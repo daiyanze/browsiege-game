@@ -9,8 +9,9 @@ import { Input } from './input';
 import { Sfx } from './audio';
 import { Host, Missions, Narrative } from './missions';
 import { hashStr } from './rng';
-import { saveProfile, saveTide, saveTideHere, send } from './store';
+import { TideBest, saveProfile, saveTide, send } from './store';
 import { Tide, TideHost } from './tide/tide';
+import { Rules, makeRules } from './tide/rules';
 import { PLAYER_ART } from './generated/player-art';
 import { PlayerArt, watchArt } from '../pack';
 import { T, ask, dec, lang, say, setLang } from '../i18n/game';
@@ -46,6 +47,18 @@ interface Shelf {
   y: number;
   /** Block health when the mode started. */
   blocks: Map<Block, number>;
+}
+
+/** A page of our own with nothing but the popup tide on it. There is no city then. */
+export interface OwnPage {
+  /** Played with a thumb, not with keys. */
+  touch: boolean;
+  rules: Rules;
+  /** Goes back to the page that lists the levels, if there is one. */
+  toHall: (() => void) | null;
+  /** Keeps the result if it is the best. Returns the best wave count before it. */
+  save(run: TideBest): number;
+  modFailed(text: string): void;
 }
 
 export class Game implements Host, View, TideHost {
@@ -111,12 +124,13 @@ export class Game implements Host, View, TideHost {
   private asked: Lang = lang;
   private exited = false;
 
-  /** `solo`: our own page with nothing but the popup tide on it, played with a thumb. There is no city then. */
-  constructor(private profile: Profile, art: PlayerArt, private onExit: () => void, readonly solo = false) {
-    this.hud = new Hud(solo);
-    const hall = solo && document.documentElement.dataset.hall;
-    this.toHall = hall ? () => window.top!.location.assign(new URL(hall, location.href)) : null;
-    this.input = new Input(solo ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
+  constructor(private profile: Profile, art: PlayerArt, private onExit: () => void, private own: OwnPage | null = null) {
+    this.solo = !!own;
+    this.touch = !!own?.touch;
+    this.rules = own?.rules || makeRules();
+    this.toHall = own?.toHall || null;
+    this.hud = new Hud(this.touch);
+    this.input = new Input(this.touch ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
     this.renderer.sprites.wear(art);
   }
 
@@ -126,12 +140,18 @@ export class Game implements Host, View, TideHost {
 
   // ---- lifecycle ------------------------------------------------------------
 
-  /** Our level pages name the hall they belong to in <html data-hall>. They run in a frame of their own site. */
+  readonly solo: boolean;
+  readonly touch: boolean;
+  readonly rules: Rules;
   readonly toHall: (() => void) | null;
+
+  modFailed(text: string): void {
+    this.own?.modFailed(text);
+  }
 
   /** Height of the strip for the thumb at the bottom of the window. The arena ends above it. */
   get deck(): number {
-    return this.solo ? Math.round(clamp(window.innerHeight * 0.23, 180, 240)) : 0;
+    return this.touch ? Math.round(clamp(window.innerHeight * 0.23, 180, 240)) : 0;
   }
 
   /** The level page lays itself out above the strip, so it has to know its height. */
@@ -376,7 +396,7 @@ export class Game implements Host, View, TideHost {
   record(waves: number, kills: number, reward: number): Promise<number> {
     this.profile.money += reward;
     this.persist();
-    if (this.solo) return Promise.resolve(saveTideHere(location.pathname.split('/').pop() || 'index', { waves, kills }));
+    if (this.own) return Promise.resolve(this.own.save({ waves, kills }));
     return saveTide(this.site, { waves, kills });
   }
 
@@ -385,7 +405,7 @@ export class Game implements Host, View, TideHost {
       {
         tagline: T.paused,
         title: T.tide.name,
-        lines: [say(this.solo ? T.tide.touchPause : T.tide.pauseText)],
+        lines: [say(this.touch ? T.tide.touchPause : T.tide.pauseText)],
         opts: [
           { key: 'E', label: T.tide.resume },
           { key: 'M', label: this.audio.muted ? T.soundOn : T.soundOff },

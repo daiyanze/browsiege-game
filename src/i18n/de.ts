@@ -173,7 +173,7 @@ export const game: GameText = {
     touchLead: 'Halten und ziehen zum Laufen, deine Waffen feuern von selbst. Halte durch, bis die Uhr abläuft, und kauf dir mit gesammelten Bytes Upgrades. Wähl deine erste Waffe:',
     touchPause: 'Halten und ziehen zum Laufen, deine Waffen feuern von selbst. Bilder geben Deckung. Aus Werbeplätzen kommen Pop-ups. Geh nah ran, dann reißen deine Waffen sie ab.',
     stickHint: 'Halten und ziehen zum Laufen',
-    toHall: 'Zurück zu allen Leveln',
+    toHall: 'Zurück zur Liste',
     restart: 'Aufgeben und neu anfangen',
     soloIncome: '{bytes} {bytes|Byte|Bytes} verdient',
     soloBest: 'Dein Rekord in diesem Level: {n} {n|Welle|Wellen}',

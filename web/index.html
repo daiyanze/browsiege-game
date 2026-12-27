@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>弹窗潮手机版</title>
-<meta name="claude:search" content="弹窗潮（Popup Tide）的手机竖屏小样，一个类幸存者的弹幕动作小游戏。按住屏幕拖动走位，武器自动开火，在一个粉色购物页上守住十波弹窗，每波之间买升级。电脑上也能用鼠标或键盘玩。">
+<title>弹窗潮</title>
+<meta name="claude:search" content="弹窗潮（Popup Tide）网页版，一个类幸存者的弹幕动作小游戏。手机竖屏按住屏幕拖动走位，电脑用 W A S D，武器自动开火，在一个粉色购物页上守住十波弹窗，每波之间买升级。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{height:100%;margin:0;overflow:hidden;background:#0b0f1a;touch-action:none;overscroll-behavior:none}
@@ -11,19 +11,23 @@ iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#
 </style>
 </head>
 <body>
-<iframe id="stage" src="level-sale.html" title="弹窗潮，午夜大促" allow="autoplay"></iframe>
+<iframe id="stage" title="弹窗潮，午夜大促" allow="autoplay"></iframe>
 <script>{
-// The game needs a field of at least 520 by 860 to be fair, which is more than a phone has. So
-// the level gets a window of that size and is drawn smaller. In a wide window it stays upright.
+// The game needs a fair field, which a phone does not have: at least 520 by 860 upright, or 1100
+// by 680 wide. So the level gets a window of that size and is drawn smaller. A computer with a
+// mouse gets the wide level, everyone else the upright one. arcade.ts does the same.
 const stage = document.getElementById('stage');
+const touch = !matchMedia('(hover:hover) and (pointer:fine)').matches || innerWidth < innerHeight;
 const fit = () => {
   const w = innerWidth, h = innerHeight;
-  const k = Math.min(w / 520, h / 860);
-  const W = Math.round(Math.min(w / k, 660)), H = Math.round(h / k);
+  const k = touch ? Math.min(w / 520, h / 860) : Math.max(Math.min(1, w / 1100, h / 680), w / 1900);
+  const W = Math.round(touch ? Math.min(w / k, 660) : w / k), H = Math.round(h / k);
   stage.style.cssText = `width:${W}px;height:${H}px;transform:translateX(${Math.max(0, (w - W * k) / 2)}px) scale(${k})`;
 };
 fit();
 addEventListener('resize', fit);
+stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';
+if (!touch) stage.onload = () => stage.focus();
 }</script>
 </body>
 </html>

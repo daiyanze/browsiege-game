@@ -1,6 +1,7 @@
 // Pictures of the popup tide's foes: little program windows with a face and feet.
 // Each one is drawn once at double resolution and then reused.
 import { FoeKind } from './data';
+import { Picture, WindowLook } from '../mod/api';
 
 const INK = '#0b0f1a';
 const DPR = 2;
@@ -40,12 +41,40 @@ const cache = new Map<string, Pic>();
 export function foePic(kind: FoeKind, step: number, text = ''): Pic {
   const key = kind + step + text;
   let pic = cache.get(key);
-  if (!pic) cache.set(key, (pic = build(kind, step, text)));
+  if (!pic) cache.set(key, (pic = build(kind, LOOKS[kind], step, text)));
   return pic;
 }
 
-function build(kind: FoeKind, step: number, text: string): Pic {
-  const k = LOOKS[kind];
+/** The picture of a foe that a mod brought: its own pixels, or a window with a face. */
+export function ownPic(id: string, look: Picture | WindowLook, step: number): Pic {
+  const n = 'frames' in look ? look.frames.length : 2;
+  const key = `mod ${id} ${step % n}`;
+  let pic = cache.get(key);
+  if (!pic) cache.set(key, (pic = 'frames' in look ? pixelPic(look, step % n) : build('', { ...look, legs: true }, 1 + (step % n), '')));
+  return pic;
+}
+
+export function pixelPic(p: Picture, frame = 0): Pic {
+  const rows = p.frames[frame];
+  const s = p.scale ?? 2;
+  const w = rows[0].length * s;
+  const h = rows.length * s;
+  const img = document.createElement('canvas');
+  img.width = w * DPR;
+  img.height = h * DPR;
+  const c = img.getContext('2d')!;
+  c.scale(s * DPR, s * DPR);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === '.') continue;
+      c.fillStyle = p.colors[row[x]];
+      c.fillRect(x, y, 1, 1);
+    }
+  });
+  return { img, w, h };
+}
+
+function build(kind: FoeKind | '', k: Look, step: number, text: string): Pic {
   const w = k.w + 4;
   const h = k.h + 4 + (k.legs ? 8 : 0);
   const img = document.createElement('canvas');

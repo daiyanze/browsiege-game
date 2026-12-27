@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{{htmlLang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>午夜大促</title>
+<title>{{sName}}</title>
 <style>
 /* The upright version of the "sale" level. Everything has a fixed place in hundredths of the
    arena, which is the window without the strip for the thumb. The top 110px lie under the
@@ -17,23 +17,24 @@ body{margin:0;position:relative;background:#ffbdd6;color:#000;font:700 17px/1.4 
 body>:not(canvas,script){position:absolute;margin:0;left:calc(var(--x)*1vw);top:calc(var(--y)*var(--v));width:calc(var(--w)*1vw);height:calc(var(--h)*var(--v))}
 img{object-fit:cover}
 h1,.ad{font-family:Site,sans-serif;font-weight:900;line-height:1.12}
-h1{font-size:min(13vw,10vh);text-align:center;white-space:nowrap}
+h1{font-size:min(calc(56vw/var(--em)),13vw);text-align:center;white-space:nowrap}
 p{text-align:center}
 .ad{background:#ffd400;padding:8px;font-size:21px;overflow:hidden}
 button{border:0;padding:0;background:#000;color:#fff;font:inherit}
+:root:not(:lang(zh)) .ad{font-size:16px;padding:6px}:root:not(:lang(zh)) button{font-size:15px}
 </style>
 </head>
-<body>
-<img src="play/shoe.svg" alt="红色运动鞋" style="--x:12;--y:23;--w:22;--h:11">
-<img src="play/headphones.svg" alt="耳机" style="--x:66;--y:23;--w:22;--h:11">
-<div class="ad" style="--x:2;--y:45;--w:16;--h:12">最后三分钟！</div>
-<h1 style="--x:20;--y:44;--w:60;--h:10">午夜大促</h1>
-<p style="--x:22;--y:56.5;--w:56;--h:5">全场都能砸，不砸不包邮。</p>
-<div class="ad" style="--x:82;--y:45;--w:16;--h:12">再不买就没了</div>
-<button type="button" style="--x:14;--y:66;--w:20;--h:5.4">领优惠券</button>
-<button type="button" style="--x:66;--y:66;--w:20;--h:5.4">加购物车</button>
-<img src="play/phone.svg" alt="手机" style="--x:12;--y:79;--w:22;--h:11">
-<img src="play/mug.svg" alt="咖啡杯" style="--x:66;--y:79;--w:22;--h:11">
+<body style="--em:{{sEm}}">
+<img src="play/shoe.svg" alt="{{sShoe}}" style="--x:12;--y:23;--w:22;--h:11">
+<img src="play/headphones.svg" alt="{{sPhones}}" style="--x:66;--y:23;--w:22;--h:11">
+<div class="ad" style="--x:2;--y:45;--w:16;--h:12">{{sAd1}}</div>
+<h1 style="--x:20;--y:44;--w:60;--h:10">{{sName}}</h1>
+<p style="--x:22;--y:56.5;--w:56;--h:5">{{sP}}</p>
+<div class="ad" style="--x:82;--y:45;--w:16;--h:12">{{sAd2}}</div>
+<button type="button" style="--x:14;--y:66;--w:20;--h:5.4">{{sBtn1}}</button>
+<button type="button" style="--x:66;--y:66;--w:20;--h:5.4">{{sBtn2}}</button>
+<img src="play/phone.svg" alt="{{sPhone}}" style="--x:12;--y:79;--w:22;--h:11">
+<img src="play/mug.svg" alt="{{sMug}}" style="--x:66;--y:79;--w:22;--h:11">
 <script src="game.js"></script>
 </body>
 </html>

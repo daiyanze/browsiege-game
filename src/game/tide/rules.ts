@@ -1,0 +1,97 @@
+// The numbers and additions one run is played with: the game's own, changed by the mods that
+// are switched on. The tables in data.ts are never written to.
+import { BoostDef, FoeDef, Hooks, ModDef, WeaponDef } from '../mod/api';
+import {
+  BOOSTS, BoostId, BoostSpec, DMG_GROWTH, ENDLESS_HP, FOES, FoeKind, FoeSpec, HP_CURVE, HP_GROWTH, PLAYER, PRICE_GROWTH, STARTERS, WAVES, WEAPONS, WEAPON_PRICE,
+  WaveSpec, WeaponId, WeaponSpec,
+} from './data';
+
+/** Weapons, foes and boosts are looked up by name, because mods bring more of them. */
+type Table<K extends string, V> = Record<K, V> & Record<string, V>;
+
+export interface Rules {
+  player: { hp: number; speed: number; magnet: number };
+  foes: Table<FoeKind, FoeSpec>;
+  weapons: Table<WeaponId, WeaponSpec>;
+  boosts: Table<BoostId, BoostSpec>;
+  waves: WaveSpec[];
+  starters: string[];
+  tune: { crowd: number; waveTime: number; bytes: number; hpGrowth: number; dmgGrowth: number; weaponPrice: number; priceGrowth: number; startBytes: number };
+  /** What mods added, and what they want to be told. */
+  own: { weapons: Record<string, WeaponDef>; foes: Record<string, FoeDef>; boosts: Record<string, BoostDef>; hooks: Hooks[] };
+}
+
+/** Most weapons to choose from at the start: a phone has no room for more. */
+const MAX_STARTERS = 4;
+
+/** Copies a table two levels deep, with a mod's numbers on top. */
+function table<T extends Record<string, object>>(base: T, change: Record<string, object | undefined> = {}): T {
+  return Object.fromEntries(Object.entries(base).map(([id, spec]) => [id, { ...spec, ...change[id] }])) as T;
+}
+
+/** The mods must have passed checkMod(). */
+export function makeRules(mods: ModDef[] = []): Rules {
+  const r: Rules = {
+    player: { hp: PLAYER.hp, speed: PLAYER.speed, magnet: PLAYER.magnet },
+    foes: table(FOES),
+    weapons: table(WEAPONS),
+    boosts: table(BOOSTS),
+    waves: WAVES.map((w) => ({ secs: w.secs, foes: { ...w.foes } })),
+    starters: STARTERS.slice(),
+    tune: { crowd: 1, waveTime: 1, bytes: 1, hpGrowth: HP_GROWTH, dmgGrowth: DMG_GROWTH, weaponPrice: WEAPON_PRICE, priceGrowth: PRICE_GROWTH, startBytes: 0 },
+    own: { weapons: {}, foes: {}, boosts: {}, hooks: [] },
+  };
+  const first: string[] = [];
+  for (const m of mods) {
+    const n = m.numbers || {};
+    Object.assign(r.player, n.player);
+    Object.assign(r.tune, n.rules);
+    r.foes = table(r.foes, n.foes);
+    r.weapons = table(r.weapons, n.weapons);
+    r.boosts = table(r.boosts, n.boosts);
+    if (n.starters) r.starters = n.starters.slice();
+    for (const [k, w] of Object.entries(n.waves || {})) {
+      const to = r.waves[+k - 1];
+      if (w.secs) to.secs = w.secs;
+      if (w.foes) to.foes = { ...w.foes };
+    }
+    for (const [id, w] of Object.entries(m.weapons || {})) {
+      r.own.weapons[id] = w;
+      r.weapons[id] = { dmg: w.dmg, cd: w.cd, range: w.range };
+      if (w.starter) first.push(id);
+    }
+    for (const [id, f] of Object.entries(m.foes || {})) {
+      const px = 'frames' in f.look ? f.look.frames[0][0].length * (f.look.scale ?? 2) : f.look.w;
+      r.own.foes[id] = f;
+      r.foes[id] = { hp: f.hp, speed: f.speed, touch: f.touch, rx: Math.max(9, px * 0.42), ry: 10, up: 0, bytes: f.bytes, flies: !!f.flies, heavy: !!f.heavy };
+      for (const [k, count] of Object.entries(f.waves || {})) if (k !== 'endless') r.waves[+k - 1].foes[id] = count;
+    }
+    for (const [id, b] of Object.entries(m.boosts || {})) {
+      r.own.boosts[id] = b;
+      r.boosts[id] = { price: b.price, max: b.max ?? 5 };
+    }
+    if (m.on) r.own.hooks.push(m.on);
+  }
+  if (first.length) r.starters = [...first, ...r.starters].slice(0, MAX_STARTERS);
+  return r;
+}
+
+/** Wave n counted from 0. Past the planned ones it is made up: every fifth has a wheel, every tenth a boss. */
+export function waveSpec(r: Rules, n: number): WaveSpec {
+  if (n < r.waves.length) return r.waves[n];
+  if ((n + 1) % 10 === 0) return { secs: 0, foes: { boss: 1 } };
+  const k = 1 + 0.06 * (n - r.waves.length + 1);
+  const foes: WaveSpec['foes'] = { popup: Math.round(44 * k), note: Math.round(12 * k), timer: Math.round(10 * k) };
+  if (n % 2) Object.assign(foes, { banner: Math.round(9 * k), video: Math.round(9 * k) });
+  else Object.assign(foes, { cookie: Math.round(9 * k), captcha: Math.round(6 * k), video: Math.round(5 * k) });
+  if ((n + 1) % 5 === 0) foes.wheel = 1;
+  for (const [id, f] of Object.entries(r.own.foes)) if (f.waves?.endless) foes[id] = Math.round(f.waves.endless * k);
+  return { secs: 60, foes };
+}
+
+export function hpGrowth(r: Rules, n: number): number {
+  const last = r.waves.length - 1;
+  const k = Math.min(n, last);
+  return (1 + r.tune.hpGrowth * k + HP_CURVE * k * k) * Math.pow(ENDLESS_HP, Math.max(0, n - last));
+}
+

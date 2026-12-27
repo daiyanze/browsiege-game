@@ -56,10 +56,22 @@ function enter(all: TideBook, place: string, run: TideBest): number {
   return old ? old.waves : 0;
 }
 
-/** The same for the game on our own pages, which keep results in the page's storage. */
+/** The results of the game on our own pages, which are in the page's storage. */
+function bookHere(): TideBook {
+  return (JSON.parse(localStorage.getItem(TIDE_KEY) || 'null') as TideBook | null) || { v: 1, best: {} };
+}
+
+export function bestTideHere(level: string): TideBest | null {
+  try {
+    return bookHere().best[level] || null;
+  } catch {
+    return null;
+  }
+}
+
 export function saveTideHere(level: string, run: TideBest): number {
   try {
-    const all = (JSON.parse(localStorage.getItem(TIDE_KEY) || 'null') as TideBook | null) || { v: 1, best: {} };
+    const all = bookHere();
     const before = enter(all, level, run);
     localStorage.setItem(TIDE_KEY, JSON.stringify(all));
     return before;
