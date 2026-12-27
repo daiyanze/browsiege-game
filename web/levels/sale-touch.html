@@ -6,13 +6,13 @@
 <title>{{sName}}</title>
 <style>
 /* The upright version of the "sale" level. Everything has a fixed place in hundredths of the
-   arena, which is the window without the game's strips at the top and at the bottom. What the game sees: img = building, .ad = ad gang turf, button = vending
+   arena, which is the window without the game's strip at the top. What the game sees: img = building, .ad = ad gang turf, button = vending
    machine, h1 and text = flat ground. */
 @font-face{font-family:Site;src:url(noto.woff2) format("woff2");font-weight:900}
 *{box-sizing:border-box}
 html,body{height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none}
 html{-webkit-text-size-adjust:none;-webkit-tap-highlight-color:transparent}
-body{margin:0;position:relative;background:#ffbdd6;color:#000;font:700 17px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--v:calc((100vh - var(--deck,23vh) - var(--bar,60px))/100)}
+body{margin:0;position:relative;background:#ffbdd6;color:#000;font:700 17px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--v:calc((100vh - var(--bar,60px))/100)}
 body>:not(canvas,script){position:absolute;margin:0;left:calc(var(--x)*1vw);top:calc(var(--bar,60px) + var(--y)*var(--v));width:calc(var(--w)*1vw);height:calc(var(--h)*var(--v))}
 img{object-fit:cover}
 h1,.ad{font-family:Site,sans-serif;font-weight:900;line-height:1.12}

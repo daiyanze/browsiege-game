@@ -91,7 +91,8 @@ try {
   check('the sound may start', await game.evaluate(() => window.__browsiege.audio.ctx?.state === 'running'));
 
   const W = d.tide.area.w;
-  const Y = d.tide.area.h + 90;
+  const Y = d.tide.area.h - 60;
+  check('the arena takes all below the strip', await game.evaluate(() => { const a = window.__browsiege.layer.area; return a.y === 60 && a.y + a.h === innerHeight; }));
   const at = async () => (await dbg()).player;
   let a = await at();
   await touch('touchStart', [[W / 2, Y]]);
@@ -129,6 +130,15 @@ try {
   d = await dbg();
   check('the pause button works with the other hand', d.dialog === '弹窗潮');
   await shot('62-pause');
+  // Weapons and items are looked up here. A tap on one tells what it does.
+  const kit = await game.evaluate(() => {
+    const u = window.__browsiege.layer.ui;
+    const b = u.kit[0].el.getBoundingClientRect();
+    return { n: u.kit.length, at: [b.left + b.width / 2, b.top + b.height / 2], before: u.kit[0].tip.textContent };
+  });
+  await tap(...kit.at);
+  const told = await game.evaluate(() => window.__browsiege.layer.ui.kit[0].tip.textContent);
+  check('the pause menu shows what the player has', kit.n === 1 && told.includes('Ping 手枪 1 级') && told !== kit.before, told);
   await tap(...(await row('E')));
   check('continue closes it', !(await dbg()).dialog);
   check('nothing scrolls', await game.evaluate(() => scrollX === 0 && scrollY === 0) && await page.evaluate(() => scrollY === 0));
@@ -201,6 +211,29 @@ try {
     await context.close();
   }
 
+  // The heart: colour and filling say how much is left, and only the last tenth moves.
+  const hearts = await open('iPhone 13');
+  await hearts.game.evaluate(() => { const g = window.__browsiege; cancelAnimationFrame(g.raf); g.input.pressed.add('Digit2'); g.layer.update(0.016); g.input.pressed.clear(); });
+  const seen = [];
+  for (const hp of [100, 65, 35, 18, 9]) {
+    seen.push(await hearts.game.evaluate((v) => {
+      const t = window.__browsiege.layer;
+      t.foes = [];
+      t.maxHp = 100;
+      t.hp = v;
+      t.update(0.001);
+      const h = t.ui.heart;
+      const px = h.getContext('2d').getImageData(0, 0, 11, 11).data;
+      let full = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i + 3] && Math.max(px[i], px[i + 1]) > 200) full++;
+      const at = (9 * 11 + 5) * 4;
+      return { full, color: [...px.slice(at, at + 3)].join(), faint: getComputedStyle(h).animationName, label: h.getAttribute('aria-label') };
+    }, hp));
+    await hearts.page.screenshot({ path: `${out}/7${seen.length}-heart.png`, clip: { x: 0, y: 0, width: 390, height: 60 } });
+  }
+  check('the heart empties and changes colour', seen.every((s, i) => !i || s.full < seen[i - 1].full) && new Set(seen.map((s) => s.color)).size === 4, JSON.stringify(seen.map((s) => [s.full, s.color])));
+  check('it breathes below a tenth only', seen.map((s) => s.faint).join() === 'none,none,none,none,faint' && seen[4].label === '生命 9 / 100', seen.map((s) => s.faint).join());
+
   // The smallest phone still sold second-hand: every card and button must be on screen.
   const small = await open('iPhone SE');
   await small.game.evaluate(() => { const t = window.__browsiege.layer; t.arms = ['hammer', 'pistol', 'shield', 'rocket'].map((id) => ({ id, level: 2, cd: 0 })); for (const b in t.boosts) t.boosts[b] = 2; t.wave = 6; t.bytes = 300; t.openShop(); });
@@ -221,6 +254,12 @@ try {
     return [box.scrollHeight <= box.clientHeight + 1, box.scrollWidth <= box.clientWidth + 1, u.hot.length, u.hot.every((h) => h.el.getBoundingClientRect().bottom <= innerHeight)];
   });
   await small.shot('69-sheet-small');
+  // Everything at once in the pause menu as well.
+  await small.game.evaluate(() => { const g = window.__browsiege; g.layer.ui.screen(null); g.pauseTide(); });
+  await sleep(100);
+  const menu = await small.game.evaluate(() => { const r = window.__browsiege.hud.dialogEl.getBoundingClientRect(); return [Math.round(r.top), Math.round(innerHeight - r.bottom)]; });
+  await small.shot('76-pause-small');
+  check('a full pause menu fits', menu.every((n) => n >= 0), menu.join());
   // French is the longest language, and these the longest texts.
   const long = await open('iPhone SE', 'fr-FR');
   const longFits = await long.game.evaluate(() => {

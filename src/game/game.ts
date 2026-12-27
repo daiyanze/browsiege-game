@@ -112,7 +112,7 @@ export class Game implements Host, View, TideHost {
   private tmp: Block[] = [];
   private shelf: Shelf | null = null;
   private onResize = () => {
-    this.fitDeck();
+    this.fitBar();
     this.renderer.resize();
     if (this.layer) this.tideResized();
   };
@@ -149,25 +149,19 @@ export class Game implements Host, View, TideHost {
     this.own?.modFailed(text);
   }
 
-  /** Height of the strip for the thumb at the bottom of the window. The arena ends above it. */
-  get deck(): number {
-    return this.touch ? Math.round(clamp(window.innerHeight * 0.23, 180, 240)) : 0;
-  }
-
-  /** Height of the strip with health and clock at the top. The arena begins below it. */
+  /** Height of the strip with health and clock at the top of a phone. The arena begins below it. */
   get bar(): number {
     return this.touch ? 60 : 0;
   }
 
-  /** The level page lays itself out between the strips, so it has to know their heights. */
-  private fitDeck(): void {
+  /** The level page lays itself out below the strip, so it has to know its height. */
+  private fitBar(): void {
     if (!this.solo) return;
-    document.documentElement.style.setProperty('--deck', this.deck + 'px');
     document.documentElement.style.setProperty('--bar', this.bar + 'px');
   }
 
   begin(): void {
-    this.fitDeck();
+    this.fitBar();
     this.fx.init();
     document.documentElement.appendChild(this.renderer.canvas);
     document.documentElement.appendChild(this.hud.host);
@@ -196,7 +190,6 @@ export class Game implements Host, View, TideHost {
     this.persist();
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onHide);
-    document.documentElement.style.removeProperty('--deck');
     document.documentElement.style.removeProperty('--bar');
     this.stopWatch();
     this.stopLang();
@@ -414,6 +407,7 @@ export class Game implements Host, View, TideHost {
         tagline: T.paused,
         title: T.tide.name,
         lines: [say(this.touch ? T.tide.touchPause : T.tide.pauseText)],
+        extra: this.layer!.gear(),
         opts: [
           { key: 'E', label: T.tide.resume },
           { key: 'M', label: this.audio.muted ? T.soundOn : T.soundOff },
@@ -477,6 +471,7 @@ export class Game implements Host, View, TideHost {
 
   private dialogKeys(): void {
     const d = this.dialogState!;
+    if (d.spec.extra) this.layer?.point(this.input.mouseX, this.input.mouseY);
     if (this.solo && this.input.clicked) {
       const cap = this.hud.optionAt(this.input.mouseX, this.input.mouseY);
       const fn = cap && d.keys[cap.length > 1 ? 'Escape' : (cap >= '0' && cap <= '9' ? 'Digit' : 'Key') + cap];

@@ -172,7 +172,6 @@ export const game: GameText = {
     // On our own level pages, which are played with a thumb and have no city.
     touchLead: 'Halten und ziehen zum Laufen, deine Waffen feuern von selbst. Halte durch, bis die Uhr abläuft, und kauf dir mit gesammelten Bytes Upgrades. Wähl deine erste Waffe:',
     touchPause: 'Halten und ziehen zum Laufen, deine Waffen feuern von selbst. Bilder geben Deckung. Aus Werbeplätzen kommen Pop-ups. Geh nah ran, dann reißen deine Waffen sie ab.',
-    stickHint: 'Halten und ziehen zum Laufen',
     toHall: 'Zurück zur Liste',
     restart: 'Aufgeben und neu anfangen',
     soloIncome: '{bytes} {bytes|Byte|Bytes} verdient',

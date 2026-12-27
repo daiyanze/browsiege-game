@@ -172,7 +172,6 @@ export const game: GameText = {
     // On our own level pages, which are played with a thumb and have no city.
     touchLead: 'Hold and drag anywhere to move, your weapons fire by themselves. Last until the clock runs out to hold a wave, and collect bytes to buy upgrades. Pick your first weapon:',
     touchPause: 'Hold and drag anywhere to move, your weapons fire by themselves. Pictures give you cover. Popups come out of ad slots, so walk up to one and your weapons will tear it down.',
-    stickHint: 'Hold and drag to move',
     toHall: 'Back to the list',
     restart: 'Give up and start over',
     soloIncome: '{bytes} {bytes|byte|bytes} earned',

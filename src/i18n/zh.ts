@@ -195,7 +195,6 @@ export const game = {
     // On our own level pages, which are played with a thumb and have no city.
     touchLead: '按住屏幕拖动来走位，武器自动开火。撑到倒计时结束就算守住一波，捡字节买升级。先选一把起手武器：',
     touchPause: '按住屏幕拖动来走位，武器自动开火。图片能挡路，广告位会冒弹窗，走近就能拆掉它。',
-    stickHint: '按住拖动，往哪推就往哪走',
     toHall: '返回列表',
     restart: '放弃这一局，重新开始',
     soloIncome: '收入 {bytes} 字节',

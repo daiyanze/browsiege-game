@@ -172,7 +172,6 @@ export const game: GameText = {
     // On our own level pages, which are played with a thumb and have no city.
     touchLead: 'Maintiens et glisse n’importe où pour bouger, tes armes tirent toutes seules. Tiens jusqu’à la fin du chrono pour repousser une vague, et ramasse des octets pour acheter des améliorations. Choisis ta première arme :',
     touchPause: 'Maintiens et glisse n’importe où pour bouger, tes armes tirent toutes seules. Les images servent d’abri. Les pop-ups sortent des emplacements pub : approche-toi et tes armes les démoliront.',
-    stickHint: 'Maintiens et glisse pour bouger',
     toHall: 'Retour à la liste',
     restart: 'Abandonner et recommencer',
     soloIncome: '{bytes} {bytes|octet gagné|octets gagnés}',

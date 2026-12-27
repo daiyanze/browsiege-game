@@ -73,6 +73,8 @@ const CSS = `
 .act{border:2px solid #2c3550;padding:6px 12px;font-size:15px}
 .act.over{border-color:#3df5ff;background:#1a2338}
 .act.off{opacity:.45}
+.gear{margin-top:10px;padding-top:8px;border-top:1px solid #232b40}
+.gear .items{margin-top:8px}
 `;
 
 // Held upright in one hand. The level pages are drawn about a quarter smaller on a phone, so
@@ -81,15 +83,15 @@ const TOUCH_CSS = `
 .touch .tide-ui .k{font-size:15px}
 .tide-ui .strip{position:absolute;left:0;right:0;top:0;height:var(--bar);background:#0b0f1a;border-bottom:3px solid #232b40}
 .touch .strip .panel{box-shadow:none;border:0;background:none}
-.touch .tide-ui .hp{left:12px;top:0;bottom:3px;width:40%;padding:0;display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-content:center;align-items:baseline}
-.touch .tide-ui .hp .k{font-size:16px;white-space:nowrap;color:#f2f5ff}
-.touch .tide-ui .hp .bar{grid-area:2/1/3/3;margin:0}
-.touch .tide-ui .hp .row{display:contents}.touch .tide-ui .hp .row .k{display:none}
-.touch .tide-ui .money{font-size:19px;line-height:1;white-space:nowrap}
-.touch .tide-ui .clock{left:calc(40% + 22px);right:72px;top:0;bottom:3px;transform:none;padding:0;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+.touch .tide-ui .hp{left:14px;top:0;bottom:3px;width:auto;padding:0;display:flex;align-items:center;gap:16px}
+.touch .tide-ui .money{font-size:23px;line-height:1;white-space:nowrap}
+.heart.faint{animation:faint 2.4s ease-in-out infinite}
+@keyframes faint{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.heart.faint{animation:none}}
+.touch .tide-ui .clock{left:150px;right:78px;top:0;bottom:3px;transform:none;padding:0;display:flex;align-items:center;justify-content:flex-end;gap:12px;white-space:nowrap}
 .touch .tide-ui .clock .k{font-size:16px}
 .touch .tide-ui .clock b{font-size:28px;line-height:1;min-width:36px}
-.touch .tide-ui .boss{left:calc(40% + 26px);right:78px;top:0;bottom:3px;width:auto;transform:none;padding:0}
+.touch .tide-ui .boss{left:165px;right:78px;top:0;bottom:3px;width:auto;transform:none;padding:0}
 .touch .tide-ui .boss.on{display:grid;align-content:center;gap:5px}
 .touch .tide-ui .boss .k{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f2f5ff}
 .touch .tide-ui .boss .bar{margin:0}
@@ -103,17 +105,10 @@ const TOUCH_CSS = `
 .touch.tide:has(.banner[style*="block"]) .toasts{top:calc(var(--bar) + 88px)}
 .touch .strip .pause{right:0;top:0;bottom:3px;width:66px;display:flex;align-items:center;justify-content:center;gap:9px;border-left:3px solid #232b40}
 .pause i{width:8px;height:26px;background:#f2f5ff}
-.deck{position:absolute;left:0;right:0;bottom:0;height:var(--deck);background:#0b0f1a;border-top:3px solid #232b40}
-.touch .tide-ui .arms{left:16px;right:auto;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(2,auto);box-shadow:none;border:0;padding:0}
-.touch .tide-ui .arms>div{width:60px;height:56px;font-size:14px}
-.touch .tide-ui .arms.words>div{width:68px;font-size:13px}
-.touch .tide-ui .arms.many{grid-template-columns:repeat(3,auto);left:8px;gap:4px}
-.touch .tide-ui .arms.many>div{width:56px;font-size:12px}
-.deck .hint{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:128px;text-align:right;color:#c4ccdf;font-size:17px}
 .stick,.stick i{position:absolute;left:0;top:0;border-radius:50%}
-.stick{width:${STICK_R * 2}px;height:${STICK_R * 2}px;margin:-${STICK_R}px;border:3px solid rgba(61,245,255,.55);background:rgba(11,15,26,.35);will-change:transform}
-.stick i{left:50%;top:50%;width:56px;height:56px;margin:-28px;background:#3df5ff;will-change:transform}
-.stick.idle{border-color:#3a4360}.stick.idle i{background:#5c6580}
+.stick{width:${STICK_R * 2}px;height:${STICK_R * 2}px;margin:-${STICK_R}px;border:3px solid rgba(11,15,26,.4);background:rgba(11,15,26,.16);will-change:transform}
+.stick i{left:50%;top:50%;width:56px;height:56px;margin:-28px;background:rgba(61,245,255,.6);border:3px solid rgba(11,15,26,.4);will-change:transform}
+.touch .gear .tip{min-height:46px}
 .touch .screen{background:rgba(5,8,16,.8);z-index:1}
 .touch .box{width:min(560px,95vw);padding:20px 18px;font-size:18px;box-shadow:none}
 .touch .box h2{font-size:28px}
@@ -151,6 +146,9 @@ const TOUCH_CSS = `
 
 /** Items in the shop's one row, on a phone and else. */
 const ROW = [9, 16];
+
+/** Below this share of health the heart breathes. */
+const FAINT = 0.1;
 
 /** Taps right after a card screen came up were still meant for the fight. */
 const SETTLE_MS = 350;
@@ -240,6 +238,41 @@ function art(pic: Pic, w: number, h: number): HTMLCanvasElement {
   return e;
 }
 
+/** Something that can be tapped or pointed at. An item says what it does in `tip`. */
+interface Hot {
+  el: HTMLElement;
+  key: string;
+  item?: Item;
+  tip?: HTMLElement;
+}
+
+/** Rows of a heart, from the left: where it is filled. */
+const HEART = ['.##...##.', '####.####', '#########', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....'];
+const HEART_COLORS: [above: number, color: string, spent: string][] = [[0.7, '#5dff8f', '#2f8a52'], [0.4, '#ffe14d', '#8f7c1f'], [0.2, '#ff9a3d', '#96531a'], [-1, '#ff4d4d', '#a02a32']];
+
+/** Health as one heart. The colour says how much is left. What is spent keeps a darker
+ * shade of it, so that those who can't tell the colours apart see a level. */
+function drawHeart(e: HTMLCanvasElement, share: number): void {
+  const c = e.getContext('2d')!;
+  const [, color, spent] = HEART_COLORS.find(([above]) => share > above)!;
+  // Never quite empty while there is any health.
+  const empty = share > 0 ? Math.min(HEART.length - 1, Math.round((1 - share) * HEART.length)) : HEART.length;
+  const put = (x: number, y: number) => {
+    if (HEART[y][x] === '#') c.fillRect(x + 1, y + 1, 1, 1);
+  };
+  c.clearRect(0, 0, e.width, e.height);
+  for (let y = 0; y < HEART.length; y++)
+    for (let x = 0; x < HEART[y].length; x++) {
+      c.fillStyle = y < empty ? spent : color;
+      put(x, y);
+    }
+  c.fillStyle = 'rgba(255,255,255,.75)';
+  if (!empty) {
+    put(2, 1);
+    put(1, 2);
+  }
+}
+
 export class TideUi {
   private style = document.createElement('style');
   private layer: HTMLElement;
@@ -256,12 +289,12 @@ export class TideUi {
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
   private screenEl: HTMLElement;
-  private hot: { el: HTMLElement; key: string; item?: Item }[] = [];
-  private tipEl: HTMLElement | null = null;
+  private hot: Hot[] = [];
   private cache: Record<string, string> = {};
   private pauseEl: HTMLElement | null = null;
   private stickEl: HTMLElement | null = null;
-  private hintEl: HTMLElement | null = null;
+  private heart: HTMLCanvasElement | null = null;
+  private kit: Hot[] = [];
   private shownAt = 0;
 
   constructor(private root: HTMLElement, private touch = false) {
@@ -272,25 +305,39 @@ export class TideUi {
     // On a phone everything at the top sits in one strip, and the arena begins below it.
     const top = touch ? div('strip', this.layer) : this.layer;
     const hp = div('panel hp', top);
-    this.hpText = div('k', hp);
-    this.hpBar = div('bar', hp);
+    this.hpText = document.createElement('div');
+    this.hpBar = document.createElement('div');
+    this.hpText.className = 'k';
+    this.hpBar.className = 'bar';
     this.fill = this.hpBar.appendChild(document.createElement('i'));
-    const row = div('row', hp);
-    this.bytesText = div('k', row);
-    this.bytes = div('money', row);
+    this.bytesText = document.createElement('div');
+    this.bytesText.className = 'k';
+    if (touch) {
+      const e = (this.heart = document.createElement('canvas'));
+      e.className = 'heart';
+      e.width = e.height = 11;
+      e.style.width = e.style.height = '44px';
+      e.setAttribute('role', 'img');
+      hp.append(e);
+      this.bytes = div('money', hp);
+    } else {
+      hp.append(this.hpText, this.hpBar);
+      const row = div('row', hp);
+      row.append(this.bytesText);
+      this.bytes = div('money', row);
+    }
     this.clock = div('panel clock', top);
     const label = div('k', this.clock);
     this.waveText = label.appendChild(document.createTextNode(''));
     this.secs = this.clock.appendChild(document.createElement('b'));
-    const deck = touch ? div('deck', this.layer) : null;
-    this.arms = div('panel arms', deck || this.layer);
-    if (deck) {
-      this.hintEl = div('hint', deck);
+    this.arms = document.createElement('div');
+    this.arms.className = 'panel arms';
+    if (touch) {
       this.pauseEl = div('panel pause', top);
       for (let i = 0; i < 2; i++) this.pauseEl.appendChild(document.createElement('i'));
-      this.stickEl = div('stick idle', this.layer);
+      this.stickEl = div('stick', this.layer);
       this.stickEl.appendChild(document.createElement('i'));
-    }
+    } else this.layer.append(this.arms);
     this.bossEl = div('panel boss', top);
     this.bossName = div('k', this.bossEl);
     this.bossFill = div('bar', this.bossEl).appendChild(document.createElement('i'));
@@ -301,7 +348,6 @@ export class TideUi {
   /** Sets what depends on the language and lets the rest be set again. */
   relabel(): void {
     this.bytesText.textContent = T.tide.bytes;
-    if (this.hintEl) this.hintEl.textContent = T.tide.stickHint;
     this.arms.classList.toggle('words', lang !== 'zh');
     this.cache = {};
   }
@@ -318,6 +364,10 @@ export class TideUi {
       this.hpText.textContent = say(T.tide.hp, { hp: shown, max: maxHp });
       this.fill.style.width = clampPct(hp / maxHp);
       this.hpBar.classList.toggle('low', hp < maxHp * 0.3);
+      if (!this.heart) return;
+      drawHeart(this.heart, Math.max(0, hp) / maxHp);
+      this.heart.classList.toggle('faint', hp > 0 && hp < maxHp * FAINT);
+      this.heart.setAttribute('aria-label', this.hpText.textContent);
     });
     this.set('bytes', String(bytes), () => (this.bytes.textContent = '◈ ' + bytes));
     this.set('wave', wave, () => (this.waveText.data = wave));
@@ -327,7 +377,6 @@ export class TideUi {
       this.clock.classList.toggle('late', late);
     });
     this.set('arms', arms.map((a) => a.label + a.level).join() + slots, () => {
-      this.arms.classList.toggle('many', slots > 4);
       this.arms.textContent = '';
       for (let i = 0; i < slots; i++) {
         const e = div(i < arms.length ? 'on l' + arms[i].level : '', this.arms);
@@ -348,19 +397,14 @@ export class TideUi {
     });
   }
 
-  /** Draws the stick under the thumb, or at rest in the middle of the strip. */
+  /** Draws the stick under the thumb. Without a thumb there is none. */
   stick(s: Stick | null, shown: boolean): void {
     const e = this.stickEl;
     if (!e) return;
-    e.style.display = shown ? '' : 'none';
-    e.classList.toggle('idle', !s);
-    const deck = this.hintEl!.parentElement!;
-    const x = s ? s.baseX : window.innerWidth / 2;
-    const y = s ? s.baseY : window.innerHeight - deck.offsetHeight / 2;
-    e.style.transform = `translate(${x}px,${y}px)`;
-    (e.firstElementChild as HTMLElement).style.transform = s ? `translate(${s.x - s.baseX}px,${s.y - s.baseY}px)` : '';
-    // Whoever has moved once knows how.
-    if (s && Math.hypot(s.x - s.baseX, s.y - s.baseY) > 20) this.hintEl!.style.display = 'none';
+    e.style.display = shown && s ? '' : 'none';
+    if (!s) return;
+    e.style.transform = `translate(${s.baseX}px,${s.baseY}px)`;
+    (e.firstElementChild as HTMLElement).style.transform = `translate(${s.x - s.baseX}px,${s.y - s.baseY}px)`;
   }
 
   /** The pause button, with some room around it for a thumb. */
@@ -416,7 +460,7 @@ export class TideUi {
         row.appendChild(document.createElement('b')).textContent = value;
       }
     }
-    if (s.items) this.items(box, s.items, !!s.cards, s.picked, s.weapons);
+    if (s.items) this.hot.push(...this.items(box, s.items, !!s.cards, s.picked, s.weapons));
     if (!s.acts.length) return;
     const acts = div('acts', box);
     for (const a of s.acts) {
@@ -440,13 +484,14 @@ export class TideUi {
     say('cost', i.cost);
   }
 
-  private items(box: HTMLElement, items: Item[], brief: boolean, picked?: string, weapons: Item[] = []): void {
+  private items(box: HTMLElement, items: Item[], brief: boolean, picked?: string, weapons: Item[] = []): Hot[] {
+    const hot: Hot[] = [];
     if (weapons.length) {
       const row = div('items', box, T.tide.ownWeapons);
       for (const item of weapons) {
         const e = div(`item gun t${item.tier} l${item.tier + 1}`, row);
         e.append(art(item.pic, 40, 28), pips(item.tier + 1));
-        this.hot.push({ el: e, key: 'item:' + item.id, item });
+        hot.push({ el: e, key: 'item:' + item.id, item });
       }
     }
     const row = div('items', box, `${T.tide.ownItems}${items.length ? '' : ' · ' + T.tide.none}`);
@@ -457,28 +502,48 @@ export class TideUi {
       const e = div(`item t${item.tier}${item.id === picked ? ' picked' : ''}`, row);
       e.append(art(item.pic, 36, 36));
       if (item.n > 1) e.appendChild(document.createElement('b')).textContent = '×' + item.n;
-      this.hot.push({ el: e, key: 'item:' + item.id, item });
+      hot.push({ el: e, key: 'item:' + item.id, item });
     }
-    if (shown.length < items.length) this.hot.push({ el: div('item t0', row, '+' + (items.length - shown.length)), key: 'KeyT' });
-    this.tipEl = items.length || weapons.length ? div('tip', box, this.touch ? T.tide.itemTap : T.tide.itemTip) : null;
-    const first = items.find((i) => i.id === picked);
+    if (shown.length < items.length) hot.push({ el: div('item t0', row, '+' + (items.length - shown.length)), key: 'KeyT' });
+    if (!items.length && !weapons.length) return hot;
+    const tip = div('tip', box, this.touch ? T.tide.itemTap : T.tide.itemTip);
+    for (const h of hot) h.tip = tip;
+    const first = hot.find((h) => h.item && h.item.id === picked);
     if (first) this.tip(first);
+    return hot;
   }
 
-  private tip(i: Item): void {
-    if (!this.tipEl) return;
-    this.tipEl.textContent = '';
-    this.tipEl.appendChild(document.createElement('b')).textContent = i.name + (i.n > 1 ? ' ×' + i.n : '');
-    this.effects(this.tipEl, i);
+  /** What the player has, for the pause menu. */
+  gear(hp: string, weapons: Item[], items: Item[]): HTMLElement {
+    const e = document.createElement('div');
+    e.className = 'gear';
+    div('', e, hp);
+    this.kit = this.items(e, items, false, undefined, weapons);
+    return e;
+  }
+
+  pointGear(x: number, y: number): void {
+    this.light(this.kit, x, y);
+  }
+
+  private tip({ item: i, tip: e }: Hot): void {
+    if (!i || !e) return;
+    e.textContent = '';
+    e.appendChild(document.createElement('b')).textContent = i.name + (i.n > 1 ? ' ×' + i.n : '');
+    this.effects(e, i);
   }
 
   /** The key of the card, item or button under the mouse. Also lights it up. */
   under(x: number, y: number): string | null {
+    return this.light(this.hot, x, y);
+  }
+
+  private light(hot: Hot[], x: number, y: number): string | null {
     let key: string | null = null;
-    for (const h of this.hot) {
+    for (const h of hot) {
       const r = h.el.getBoundingClientRect();
       const on = x >= r.left && x < r.right && y >= r.top && y < r.bottom;
-      if (on && h.item && !h.el.classList.contains('over')) this.tip(h.item);
+      if (on && !h.el.classList.contains('over')) this.tip(h);
       h.el.classList.toggle('over', on);
       if (on) key = h.key;
     }

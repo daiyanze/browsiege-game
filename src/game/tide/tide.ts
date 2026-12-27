@@ -34,7 +34,6 @@ export interface TideHost {
   /** Goes back to the page that lists the levels. Null where there is none. */
   readonly toHall: (() => void) | null;
   /** Height of the strip at the bottom of the window that belongs to the thumb. */
-  readonly deck: number;
   readonly bar: number;
   time: number;
   world: World;
@@ -299,7 +298,7 @@ export class Tide implements ModeLayer {
 
   /** Locks the mode to what is on screen now. Called again when the window changes size. */
   fitArea(): void {
-    this.area = { x: Math.round(window.scrollX), y: Math.round(window.scrollY) + this.g.bar, w: document.documentElement.clientWidth || window.innerWidth, h: window.innerHeight - this.g.deck - this.g.bar };
+    this.area = { x: Math.round(window.scrollX), y: Math.round(window.scrollY) + this.g.bar, w: document.documentElement.clientWidth || window.innerWidth, h: window.innerHeight - this.g.bar };
     for (const f of this.foes) this.keepIn(f, 14);
     this.keepIn(this.g.player, this.g.player.r);
   }
@@ -740,6 +739,16 @@ export class Tide implements ModeLayer {
       const s = this.weaponText(a.id);
       return { id: a.id, pic: this.armPic(a.id), n: 1, tier: a.level - 1, name: say(T.tide.ownWeapon, { name: s.name, n: a.level }), about: s.about };
     });
+  }
+
+  /** Health, weapons and items for the pause menu. */
+  gear(): HTMLElement {
+    return this.ui.gear(say(T.tide.hp, { hp: Math.max(0, Math.ceil(this.hp)), max: this.maxHp }), this.ownArms(), this.owned());
+  }
+
+  /** The mouse or a finger is here while the game is paused. */
+  point(x: number, y: number): void {
+    this.ui.pointGear(x, y);
   }
 
   /** What all items add up to. */

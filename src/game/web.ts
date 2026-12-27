@@ -2,7 +2,7 @@
 // on is the arena. There are two ways to run it:
 //   * A level page loads it like any script. <html data-keys> says that the level is wide and
 //     played with keys. Without it the level is upright, played with a thumb, and leaves room
-//     for the controls with var(--deck). <html data-hall> names the page to go back to.
+//     for the panels at the top with var(--bar). <html data-hall> names the page to go back to.
 //   * arcade.ts puts it into a sandboxed frame, with a FrameConfig and maybe with a mod.
 import { Game, OwnPage } from './game';
 import { loadProfile, saveTideHere } from './store';
