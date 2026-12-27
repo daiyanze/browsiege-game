@@ -96,7 +96,9 @@ export interface WeaponDef {
   starter?: boolean;
   /** Foes behind blocks do not count as targets. Default true. */
   sight?: boolean;
-  /** How the player holds it. Default 'gun'. */
+  /** One frame, pointing right. Shown beside the player and in the shop. Without it, one that fits `hold` is borrowed. */
+  picture?: Picture;
+  /** How it moves when it fires: guns kick back, hammers swing. Default 'gun'. */
   hold?: 'gun' | 'hammer' | 'launcher';
   fire(game: GameApi, shot: Aim): void;
 }

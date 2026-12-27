@@ -3,6 +3,7 @@
 
 import { T, lang, say } from '../../i18n/game';
 import { STICK_R, Stick } from '../input';
+import { Pic } from './art';
 
 const CSS = `
 .tide .city{display:none !important}
@@ -20,7 +21,8 @@ const CSS = `
 .tide-ui .boss.shut .bar i{background:#8a93a6}
 .tide:has(.boss.on) .banner{top:150px}
 .tide-ui .arms{right:14px;top:14px;padding:8px;display:flex;gap:6px}
-.tide-ui .arms div{width:46px;height:46px;display:grid;place-items:center;background:#141a29;color:#5c6580;font-size:15px}
+.tide-ui .arms div{width:52px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#141a29;color:#5c6580;font-size:13px}
+.tide-ui canvas{image-rendering:pixelated;display:block}
 .tide-ui .arms div.on{background:#1f2a45;color:#3df5ff;font-weight:700}
 .tide-ui .arms.words div{width:66px;font-size:12px;line-height:1.35;text-align:center;padding:0 2px}
 .tide .banner{top:88px}
@@ -41,6 +43,7 @@ const CSS = `
 .card .top{display:flex;justify-content:space-between;align-items:center;color:#5dff8f}
 .card.arm .top{color:#3df5ff}.card.up .top{color:#ffe14d}
 .box kbd{display:inline-block;min-width:22px;text-align:center;padding:0 6px;border:1px solid #8a93a6;border-bottom-width:3px;color:#f2f5ff;background:#1a2032;font:inherit;font-size:12px}
+.card .art{height:66px;margin-top:10px;display:grid;place-items:center;background:#0b0f1a}
 .card .name{font-size:18px;font-weight:700;margin:12px 0 5px}
 .card .about{color:#c4ccdf}
 .card .price{margin-top:auto;padding-top:8px;color:#ffe14d;font-weight:700;font-size:16px}
@@ -68,7 +71,7 @@ const TOUCH_CSS = `
 .pause i{width:8px;height:26px;background:#f2f5ff}
 .deck{position:absolute;left:0;right:0;bottom:0;height:var(--deck);background:#0b0f1a;border-top:3px solid #232b40}
 .touch .tide-ui .arms{left:16px;right:auto;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(2,auto);box-shadow:none;border:0;padding:0}
-.touch .tide-ui .arms div{width:56px;height:52px;font-size:18px}
+.touch .tide-ui .arms div{width:60px;height:56px;font-size:14px}
 .touch .tide-ui .arms.words div{width:68px;font-size:13px}
 .deck .hint{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:128px;text-align:right;color:#c4ccdf;font-size:17px}
 .stick,.stick i{position:absolute;left:0;top:0;border-radius:50%}
@@ -81,6 +84,8 @@ const TOUCH_CSS = `
 .touch .box .bytes{font-size:22px}
 .touch .cards{grid-auto-flow:row;gap:10px;margin:14px 0}
 .touch .card{min-height:84px;display:grid;grid-template-columns:1fr auto;align-content:center;gap:2px 14px;padding:11px 14px}
+.touch .card.pic{grid-template-columns:78px 1fr auto}
+.touch .card .art{order:0;grid-row:1/3;height:100%;min-height:60px;margin:0}
 .touch .card .name{order:1;margin:0;font-size:22px}
 .touch .card .top{order:2;justify-content:flex-end}
 .touch .card .about{order:3;font-size:17px;line-height:1.35}
@@ -101,6 +106,7 @@ export interface Card {
   key: string;
   tag: string;
   tone: 'arm' | 'up' | 'boost';
+  pic?: Pic;
   name: string;
   about: string;
   price?: number;
@@ -132,6 +138,20 @@ function div(cls: string, parent: Node, text = ''): HTMLElement {
   e.className = cls;
   if (text) e.textContent = text;
   parent.appendChild(e);
+  return e;
+}
+
+/** A copy of a weapon's picture that fits into a box. A canvas can only be in one place. */
+function art(pic: Pic, w: number, h: number): HTMLCanvasElement {
+  const e = document.createElement('canvas');
+  e.width = pic.img.width;
+  e.height = pic.img.height;
+  e.getContext('2d')!.drawImage(pic.img, 0, 0);
+  const k = Math.min(w / e.width, h / e.height);
+  // Whole steps keep the pixels even; small boxes can't be that picky.
+  const s = k >= 2 ? Math.floor(k) : k;
+  e.style.width = e.width * s + 'px';
+  e.style.height = e.height * s + 'px';
   return e;
 }
 
@@ -204,7 +224,7 @@ export class TideUi {
     apply();
   }
 
-  stats(hp: number, maxHp: number, bytes: number, wave: string, secs: number, late: boolean, arms: string[], slots: number): void {
+  stats(hp: number, maxHp: number, bytes: number, wave: string, secs: number, late: boolean, arms: { label: string; pic: Pic }[], slots: number): void {
     const shown = Math.max(0, Math.ceil(hp));
     this.set('hp', shown + '/' + maxHp, () => {
       this.hpText.textContent = say(T.tide.hp, { hp: shown, max: maxHp });
@@ -218,9 +238,13 @@ export class TideUi {
       this.secs.textContent = left;
       this.clock.classList.toggle('late', late);
     });
-    this.set('arms', arms.join(), () => {
+    this.set('arms', arms.map((a) => a.label).join(), () => {
       this.arms.textContent = '';
-      for (let i = 0; i < slots; i++) div(i < arms.length ? 'on' : '', this.arms, arms[i] || T.tide.empty);
+      for (let i = 0; i < slots; i++) {
+        const e = div(i < arms.length ? 'on' : '', this.arms);
+        if (arms[i]) e.append(art(arms[i].pic, 42, 26));
+        e.append(arms[i]?.label ?? T.tide.empty);
+      }
     });
   }
 
@@ -274,10 +298,11 @@ export class TideUi {
     if (s.cards) {
       const cards = div('cards', box);
       s.cards.forEach((k) => {
-        const e = div(`card ${k.tone}${k.off ? ' off' : ''}`, cards);
+        const e = div(`card ${k.tone}${k.off ? ' off' : ''}${k.pic ? ' pic' : ''}`, cards);
         const top = div('top', e);
         top.appendChild(document.createElement('kbd')).textContent = k.key.replace('Digit', '');
         div('', top, k.tag);
+        if (k.pic) div('art', e).append(art(k.pic, this.touch ? 70 : 110, 56));
         div('name', e, k.name);
         div('about', e, k.about);
         if (k.price !== undefined) div('price', e, '◈ ' + k.price);

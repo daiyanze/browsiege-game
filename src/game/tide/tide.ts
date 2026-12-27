@@ -18,6 +18,7 @@ import {
 } from './data';
 import { Rules, hpGrowth, waveSpec } from './rules';
 import { Pic, foePic, ownPic } from './art';
+import { armPic } from './arms';
 import { T, say } from '../../i18n/game';
 import { Act, Card, TideUi } from './ui';
 
@@ -115,6 +116,8 @@ export interface Shot {
   spin?: boolean;
   color?: string;
   pic?: Pic;
+  /** Only looks: it leaves the picture of the weapon that fired it, this far from the player's hand. */
+  off?: { x: number; y: number; t: number };
 }
 
 /** A foe's bullet. Always red, and stopped by cover and shields. */
@@ -147,6 +150,9 @@ interface Arm {
   id: string;
   level: number;
   cd: number;
+  /** Only looks: where it points, and when it last went off. */
+  aim?: number;
+  fireT?: number;
 }
 
 interface Ware {
@@ -162,6 +168,9 @@ const LANE_SECS = 1.1;
 const ORBIT = 44;
 /** Height of the strip at the top of the screen that the panels cover. */
 const TOP = 110;
+/** Where weapons float around the player, by slot. The first two are in front, the others behind. */
+const ARM_SPOTS = [{ x: 32, y: -8 }, { x: -32, y: -8 }, { x: 30, y: -42 }, { x: -30, y: -42 }];
+const SWING_SECS = 0.2;
 /** Colour of the pieces a foe breaks into. */
 const SPLASH: Record<FoeKind, string> = {
   popup: '#3f7be0', banner: '#ffe14d', note: '#aab3c5', timer: '#d43c2c', cookie: '#c98a4a', crumb: '#c98a4a', video: '#5b6478', captcha: '#5dbb6a',
@@ -487,9 +496,13 @@ export class Tide implements ModeLayer {
     this.ui.screen({
       title: T.tide.title,
       lead: say(this.g.touch ? T.tide.touchLead : T.tide.pickLead),
-      cards: starters.map((id, i) => ({ key: 'Digit' + (i + 1), tag: T.tide.weaponTag, tone: 'arm', name: this.weaponText(id).name, about: this.weaponText(id).about })),
+      cards: starters.map((id, i) => ({ key: 'Digit' + (i + 1), tag: T.tide.weaponTag, tone: 'arm', pic: this.armPic(id), name: this.weaponText(id).name, about: this.weaponText(id).about })),
       acts: this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity }],
     });
+  }
+
+  private armPic(id: string): Pic {
+    return armPic(id, this.rules.own.weapons[id]);
   }
 
   private weaponText(id: string): { name: string; short: string; about: string } {
@@ -549,10 +562,10 @@ export class Tide implements ModeLayer {
       const id = w.what.weapon;
       const s = this.weaponText(id);
       const own = this.arms.find((a) => a.id === id);
-      if (w.sold || !own) return { key, tag: w.sold ? T.tide.soldTag : T.tide.newTag, tone: 'arm', name: s.name, about: s.about, price, off };
+      if (w.sold || !own) return { key, tag: w.sold ? T.tide.soldTag : T.tide.newTag, tone: 'arm', pic: this.armPic(id), name: s.name, about: s.about, price, off };
       const d = (l: number) => Math.round(this.rules.weapons[id].dmg * LEVEL_MULT[l]);
       const text = id === 'shield' && own.level === 2 ? T.tide.upgradeShield : T.tide.upgrade;
-      return { key, tag: say(T.tide.levelTag, { n: own.level + 1 }), tone: 'up', name: s.name, about: say(text, { from: d(own.level), to: d(own.level + 1) }), price, off };
+      return { key, tag: say(T.tide.levelTag, { n: own.level + 1 }), tone: 'up', pic: this.armPic(id), name: s.name, about: say(text, { from: d(own.level), to: d(own.level + 1) }), price, off };
     });
     const reroll = rerollPrice(this.wave + 1) + this.rerolled * 2;
     this.keys = {
@@ -656,7 +669,7 @@ export class Tide implements ModeLayer {
     }
     for (let i = this.arcs.length - 1; i >= 0; i--) if ((this.arcs[i].t -= dt) <= 0) this.arcs.splice(i, 1);
     for (let i = this.bolts.length - 1; i >= 0; i--) if ((this.bolts[i].t -= dt) <= 0) this.bolts.splice(i, 1);
-    const names = this.arms.map((a) => `${this.weaponText(a.id).short} ${a.level}`);
+    const names = this.arms.map((a) => ({ label: `${this.weaponText(a.id).short} ${a.level}`, pic: this.armPic(a.id) }));
     const n = this.wave + 1;
     const boss = this.phase === 'fight' && this.bossWave();
     const secs = boss ? this.t : this.phase === 'fight' ? this.left : this.phase === 'pick' ? this.rules.waves[0].secs * this.rules.tune.waveTime : 0;
@@ -1200,14 +1213,15 @@ export class Tide implements ModeLayer {
     const power = 1 + this.stat('damage') * 0.15;
     const look = this.nearest(this.rules.weapons.pistol.range, false);
     if (look) p.angle = Math.atan2(this.mark(look, p.y).y - p.y, look.x - p.x);
-    const held = this.arms.map((a) => this.rules.own.weapons[a.id]?.hold ?? (this.rules.own.weapons[a.id] || a.id === 'pistol' || a.id === 'spread' ? 'gun' : a.id === 'rocket' ? 'launcher' : 'hammer'));
-    p.weapon = held.includes('gun') ? 1 : held.includes('launcher') ? 2 : 0;
+    // The mode draws every weapon itself, so the player's hands stay empty.
+    p.weapon = 0;
     const wide = 1 + this.stat('range') * 0.15;
     const more = this.stat('multi');
     for (const arm of this.arms) {
       const s = this.rules.weapons[arm.id];
       const mult = LEVEL_MULT[arm.level] * power;
       arm.cd -= dt;
+      if (g.time - (arm.fireT ?? -9) > 0.25) arm.aim = p.angle;
       if (arm.id === 'shield') {
         this.orbit += dt * 3.4 * haste;
         this.spinShield(s.dmg * mult, arm.level, s.cd / haste);
@@ -1225,7 +1239,10 @@ export class Tide implements ModeLayer {
       const tx = at ? at.x : clamp(p.x, block!.x, block!.x + block!.w);
       const ty = at ? at.y : clamp(p.y, block!.y + block!.wall, block!.y + block!.wall + block!.h);
       const a = Math.hypot(tx - p.x, ty - p.y) > 1 ? Math.atan2(ty - p.y, tx - p.x) : p.angle;
-      p.angle = a;
+      p.angle = arm.aim = a;
+      arm.fireT = g.time;
+      const from = this.armSpot(arm);
+      const before = this.shots.length;
       if (own) {
         if (foe) this.mods!.fire(arm.id, own, foe, a, s.dmg * mult, range, arm.level);
         else {
@@ -1234,6 +1251,7 @@ export class Tide implements ModeLayer {
         }
         if (own.hold === 'hammer') p.swingT = g.time;
         else p.fireT = g.time;
+        for (const b of this.shots.slice(before)) if (Math.hypot(b.x - p.x, b.y - p.y) < 30) b.off = from;
         if (this.phase !== 'fight') return;
         continue;
       }
@@ -1252,12 +1270,18 @@ export class Tide implements ModeLayer {
         const life = block && kind !== 'dart' ? Math.max(0.02, (dist(p.x, p.y, tx, ty) - 12) / sp) : (range + (arm.id === 'spread' ? 0 : 40)) / sp;
         this.shots.push({
           kind, x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16, vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp, speed: sp, life,
-          dmg: s.dmg * mult * each, mult: mult * each * (arm.id === 'spread' ? 0.4 : 1), block: i ? null : block, back: false, seen: new Set(), blast: kind === 'rocket' ? ROCKET_BLAST : 0,
+          dmg: s.dmg * mult * each, mult: mult * each * (arm.id === 'spread' ? 0.4 : 1), block: i ? null : block, back: false, seen: new Set(), blast: kind === 'rocket' ? ROCKET_BLAST : 0, off: from,
         });
       }
       p.fireT = g.time;
       g.audio.play(kind === 'rocket' ? 'rocket' : 'shot');
     }
+  }
+
+  /** The middle of a weapon's picture, from the player's hand, and the time. */
+  private armSpot(arm: Arm): { x: number; y: number; t: number } {
+    const s = ARM_SPOTS[this.arms.filter((a) => a.id !== 'shield').indexOf(arm) % ARM_SPOTS.length];
+    return { x: s.x, y: s.y + HAND_Z, t: this.g.time };
   }
 
   private swing(a: number, dmg: number, range: number, mult: number, block: Block | null): void {
@@ -1665,24 +1689,57 @@ export class Tide implements ModeLayer {
         }
       });
     }
+    if (this.g.player.dead) return;
+    this.arms.filter((a) => a.id !== 'shield').forEach((arm, i) => this.drawArm(add, arm, i));
     const shield = this.arms.find((a) => a.id === 'shield');
-    if (!shield || this.g.player.dead) return;
+    if (!shield) return;
+    const plate = this.armPic('shield');
     for (const q of this.shieldSpots(shield.level)) {
       add(q.x, q.y, 14, 40, true, (c) => {
-        const x = Math.round(q.x - 10);
-        const y = Math.round(q.y - HAND_Z - 12);
         c.fillStyle = 'rgba(8,8,24,.2)';
-        c.fillRect(x + 4, q.y + 2, 14, 4);
-        c.fillStyle = '#0b0f1a';
-        c.fillRect(x, y, 20, 20);
-        c.fillRect(x + 4, y + 20, 12, 4);
-        c.fillStyle = COLORS.cyan;
-        c.fillRect(x + 2, y + 2, 16, 14);
-        c.fillRect(x + 6, y + 16, 8, 4);
-        c.fillStyle = '#0b0f1a';
-        c.fillRect(x + 5, y + 8, 10, 3);
+        c.fillRect(q.x - 6, q.y + 2, 14, 4);
+        c.drawImage(plate.img, Math.round(q.x - plate.w / 2), Math.round(q.y - HAND_Z - plate.h / 2), plate.w, plate.h);
       });
     }
+  }
+
+  /** One weapon beside the player. It points at what it fires at, kicks back or swings. */
+  private drawArm(add: Parameters<ModeLayer['standing']>[0], arm: Arm, i: number): void {
+    // A thrown dart is gone until it comes back.
+    if (arm.id === 'dart' && this.shots.some((b) => b.kind === 'dart')) return;
+    const { player: p, time } = this.g;
+    const pic = this.armPic(arm.id);
+    const spot = ARM_SPOTS[i % ARM_SPOTS.length];
+    const own = this.rules.own.weapons[arm.id];
+    const swings = own ? own.hold === 'hammer' : arm.id === 'hammer';
+    const since = time - (arm.fireT ?? -9);
+    const aim = arm.aim ?? p.angle;
+    let turn = aim;
+    let push = 0;
+    if (swings && since < SWING_SECS) {
+      const k = since / SWING_SECS;
+      turn += (k - 0.5) * 2.6;
+      push = 16 * Math.sin(k * Math.PI);
+    } else if (!swings && since < 0.1) push = -6 * (1 - since / 0.1);
+    const x = p.x + spot.x + Math.cos(aim) * push;
+    const bob = Math.sin(time * 4 + i * 1.7) * 1.5;
+    // Sorted with the player: the front pair just before, the back pair just behind.
+    add(x, p.y + (i < 2 ? 1 : -1), pic.w / 2 + 8, 80, false, (c) => {
+      c.save();
+      c.translate(x, p.y + spot.y + bob + Math.sin(aim) * push);
+      c.rotate(turn);
+      // Never upside down.
+      if (Math.cos(aim) < 0) c.scale(1, -1);
+      c.imageSmoothingEnabled = false;
+      c.drawImage(pic.img, -pic.w / 2, -pic.h / 2, pic.w, pic.h);
+      if (!swings && arm.id !== 'dart' && since < 0.06) {
+        c.fillStyle = '#fff6a8';
+        c.beginPath();
+        c.arc(pic.w / 2 + 5, -2, 6, 0, 6.283);
+        c.fill();
+      }
+      c.restore();
+    });
   }
 
   above(c: CanvasRenderingContext2D): void {
@@ -1713,8 +1770,10 @@ export class Tide implements ModeLayer {
       }
     }
     for (const b of this.shots) {
-      const x = b.x;
-      const y = b.y - HAND_Z;
+      // It starts at the weapon and slides onto its real path.
+      const k = b.off ? Math.max(0, 1 - (this.g.time - b.off.t) / 0.15) : 0;
+      const x = b.x + (k && b.off!.x * k);
+      const y = b.y - HAND_Z + (k && b.off!.y * k);
       c.fillStyle = 'rgba(0,0,0,.18)';
       c.fillRect(x - 3, b.y - 1, 6, 3);
       if (b.pic || b.color) {

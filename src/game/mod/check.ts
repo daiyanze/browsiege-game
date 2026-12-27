@@ -130,7 +130,7 @@ const root = shape({
   numbers,
   weapons: map(ID, WHAT_ID, 12, shape({
     'name!': words(30), 'short!': words(9), 'about!': words(90), 'dmg!': num(1, 300), 'cd!': num(0.08, 10), 'range!': num(30, 800),
-    starter: flag, sight: flag, hold: oneOf(['gun', 'hammer', 'launcher']), 'fire!': fn,
+    starter: flag, sight: flag, picture, hold: oneOf(['gun', 'hammer', 'launcher']), 'fire!': fn,
   })),
   foes: map(ID, WHAT_ID, 12, shape({
     'name!': words(30), 'hp!': num(1, 40000), 'speed!': num(0, 600), 'touch!': num(0, 60), 'bytes!': num(0, 200, true), 'look!': look, color,

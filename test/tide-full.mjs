@@ -236,6 +236,33 @@ try {
   check('rockets and darts hit groups, the shotgun hits hard up close', ['rocket', 'dart'].every((id) => arms[id].slice(0, 3).every((n) => n > 0) && arms[id][3] === 0) && arms.spread[0] >= 24 && arms.spread[3] === 0, JSON.stringify(arms));
   check('more tabs, more shots', arms.multi === 3, `${arms.multi}`);
 
+  // Bought in the shop with a key, as a player would, then left to fight alone.
+  const bought = await run(() => {
+    const r = {};
+    for (const id of ['hammer', 'pistol', 'shield', 'rocket', 'spread', 'dart']) {
+      stage(3);
+      t.phase = 'shop';
+      t.bytes = 99;
+      t.wares = [{ what: { weapon: id }, price: 20, sold: false }];
+      t.drawShop();
+      press('Digit1');
+      const cards = g.hud.root.querySelectorAll('.card .art canvas').length;
+      press('KeyE');
+      t.queue = [];
+      t.hp = t.maxHp = 1e6;
+      const p = g.player;
+      // With nobody else on the field, whatever stands next to the player is the weapon.
+      let drawn = 0;
+      step(0.05);
+      t.standing((x, y) => (Math.hypot(x - p.x, y - p.y) < 60 ? drawn++ : 0));
+      const f = Object.assign(t.addFoe('cookie', p.x + 50, p.y), { hp: 1e6, maxHp: 1e6 });
+      step(3);
+      r[id] = [Math.round(1e6 - f.hp), drawn, cards, g.hud.root.querySelectorAll('.arms canvas').length];
+    }
+    return r;
+  });
+  check('every weapon bought fights, is seen beside the player, and has its picture', Object.values(bought).every(([dmg, drawn, card, slot]) => dmg > 0 && drawn > 0 && card === 1 && slot === 1), JSON.stringify(bought));
+
   const boosts = await run(() => {
     const p = stage(1);
     const lose = () => {
