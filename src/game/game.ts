@@ -114,6 +114,8 @@ export class Game implements Host, View, TideHost {
   /** `solo`: our own page with nothing but the popup tide on it, played with a thumb. There is no city then. */
   constructor(private profile: Profile, art: PlayerArt, private onExit: () => void, readonly solo = false) {
     this.hud = new Hud(solo);
+    const hall = solo && document.documentElement.dataset.hall;
+    this.toHall = hall ? () => window.top!.location.assign(new URL(hall, location.href)) : null;
     this.input = new Input(solo ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
     this.renderer.sprites.wear(art);
   }
@@ -123,6 +125,9 @@ export class Game implements Host, View, TideHost {
   }
 
   // ---- lifecycle ------------------------------------------------------------
+
+  /** Our level pages name the hall they belong to in <html data-hall>. They run in a frame of their own site. */
+  readonly toHall: (() => void) | null;
 
   /** Height of the strip for the thumb at the bottom of the window. The arena ends above it. */
   get deck(): number {
@@ -386,6 +391,7 @@ export class Game implements Host, View, TideHost {
           { key: 'M', label: this.audio.muted ? T.soundOn : T.soundOff },
           { key: 'B', label: this.solo ? T.tide.restart : T.tide.giveUp },
           ...(this.solo ? [] : [{ key: 'X', label: T.quit }]),
+          ...(this.toHall ? [{ key: 'X', label: T.tide.toHall }] : []),
         ],
       },
       {
@@ -401,6 +407,7 @@ export class Game implements Host, View, TideHost {
           this.layer!.restart();
         },
         ...(this.solo ? {} : { KeyX: () => this.exit() }),
+        ...(this.toHall ? { KeyX: this.toHall } : {}),
       },
       () => this.pauseTide(),
     );

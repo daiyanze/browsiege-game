@@ -18,11 +18,13 @@ import {
 } from './data';
 import { foePic } from './art';
 import { T, say } from '../../i18n/game';
-import { Card, TideUi } from './ui';
+import { Act, Card, TideUi } from './ui';
 
 export interface TideHost {
   /** Played on its own page with a thumb stick, without a city around it. */
   readonly solo: boolean;
+  /** Goes back to the page that lists the levels. Null where there is none. */
+  readonly toHall: (() => void) | null;
   /** Height of the strip at the bottom of the window that belongs to the thumb. */
   readonly deck: number;
   time: number;
@@ -393,6 +395,7 @@ export class Tide implements ModeLayer {
         KeyR: () => this.restart(),
       };
       if (!this.g.solo) this.keys.KeyE = () => this.g.leaveTide();
+      Object.assign(this.keys, this.hallKeys());
       if (won) {
         this.keys.KeyC = () => {
           open = false;
@@ -408,13 +411,22 @@ export class Tide implements ModeLayer {
           say(this.g.solo ? T.tide.soloIncome : T.tide.income, { bytes: this.earned, n: reward }),
           best === null ? '' : best > 0 ? say(this.g.solo ? T.tide.soloBest : T.tide.best, { n: best }) : this.g.solo ? T.tide.soloFirst : T.tide.first,
         ].filter(Boolean),
-        acts: [...(won ? [{ key: 'KeyC', cap: 'C', label: T.tide.endless }] : []), { key: 'KeyR', cap: 'R', label: T.tide.again }, ...(this.g.solo ? [] : [{ key: 'KeyE', cap: 'E', label: T.tide.toCity }])],
+        acts: [...this.hallActs(), ...(won ? [{ key: 'KeyC', cap: 'C', label: T.tide.endless }] : []), { key: 'KeyR', cap: 'R', label: T.tide.again }, ...(this.g.solo ? [] : [{ key: 'KeyE', cap: 'E', label: T.tide.toCity }])],
       });
     };
     show(null);
     this.g.record(waves, this.kills, pay).then((best) => {
       if (open && this.phase === 'end') show(best);
     });
+  }
+
+  /** The way back to the level hall, on pages that have one. */
+  private hallKeys(): Record<string, () => void> {
+    return this.g.toHall ? { Escape: this.g.toHall } : {};
+  }
+
+  private hallActs(): Act[] {
+    return this.g.toHall ? [{ key: 'Escape', cap: T.esc, label: T.tide.toHall, quiet: true }] : [];
   }
 
   /** The language changed. */
@@ -427,14 +439,14 @@ export class Tide implements ModeLayer {
 
   private openPick(): void {
     this.phase = 'pick';
-    this.keys = this.g.solo ? {} : { Escape: () => this.g.leaveTide() };
+    this.keys = this.g.solo ? this.hallKeys() : { Escape: () => this.g.leaveTide() };
     this.redraw = () => this.openPick();
     STARTERS.forEach((id, i) => (this.keys['Digit' + (i + 1)] = () => this.startRun(id)));
     this.ui.screen({
       title: T.tide.title,
       lead: say(this.g.solo ? T.tide.touchLead : T.tide.pickLead),
       cards: STARTERS.map((id, i) => ({ key: 'Digit' + (i + 1), tag: T.tide.weaponTag, tone: 'arm', name: T.tide.weapons[id].name, about: T.tide.weapons[id].about })),
-      acts: this.g.solo ? [] : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity }],
+      acts: this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity }],
     });
   }
 

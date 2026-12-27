@@ -196,6 +196,7 @@ export const game = {
     touchLead: '按住屏幕拖动来走位，武器自动开火。撑到倒计时结束就算守住一波，捡字节买升级。先选一把起手武器：',
     touchPause: '按住屏幕拖动来走位，武器自动开火。图片能挡路，广告位会冒弹窗，走近就能拆掉它。',
     stickHint: '按住拖动，往哪推就往哪走',
+    toHall: '回到关卡大厅',
     restart: '放弃这一局，重新开始',
     soloIncome: '收入 {bytes} 字节',
     soloBest: '这一关之前最好守住 {n} 波',

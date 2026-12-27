@@ -173,6 +173,7 @@ export const game: GameText = {
     touchLead: 'Segure e arraste em qualquer lugar para andar, suas armas atiram sozinhas. Aguente até o tempo acabar para segurar uma onda e junte bytes para comprar melhorias. Escolha sua primeira arma:',
     touchPause: 'Segure e arraste em qualquer lugar para andar, suas armas atiram sozinhas. As imagens servem de proteção. Os pop-ups saem dos anúncios: chegue perto e suas armas derrubam eles.',
     stickHint: 'Segure e arraste para andar',
+    toHall: 'Voltar para as fases',
     restart: 'Desistir e recomeçar',
     soloIncome: '{bytes} {bytes|byte ganho|bytes ganhos}',
     soloBest: 'Seu recorde nesta fase: {n} {n|onda|ondas}',

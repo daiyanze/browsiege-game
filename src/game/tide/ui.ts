@@ -56,6 +56,7 @@ const CSS = `
 const TOUCH_CSS = `
 .touch .tide-ui .k{font-size:15px}
 .touch .tide-ui .hp{left:10px;top:10px;width:168px;padding:8px 10px}
+.touch .tide-ui .hp .k{font-size:14px;white-space:nowrap}
 .touch .tide-ui .money{font-size:18px}
 .touch .tide-ui .clock{left:56%;top:10px;padding:6px 12px 4px;white-space:nowrap}
 .touch .tide-ui .clock b{font-size:30px}
@@ -89,7 +90,7 @@ const TOUCH_CSS = `
 .touch .box kbd{display:none}
 .touch .acts{gap:10px;margin-top:14px}
 .touch .act{flex:1 1 40%;min-height:60px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;background:#141a29}
-.touch .act:last-child{flex-basis:100%;background:#3df5ff;border-color:#3df5ff;color:#0b0f1a;font-weight:700;font-size:21px}
+.touch .act:last-child:not(.quiet){flex-basis:100%;background:#3df5ff;border-color:#3df5ff;color:#0b0f1a;font-weight:700;font-size:21px}
 @media (max-height:800px){.touch .box{padding:12px 14px}.touch .card{min-height:74px;padding:7px 12px}.touch .cards{gap:7px;margin:9px 0}.touch .acts{margin-top:9px}}
 `;
 
@@ -112,6 +113,8 @@ export interface Act {
   cap: string;
   label: string;
   off?: boolean;
+  /** Never the button that stands out. */
+  quiet?: boolean;
 }
 
 export interface Screen {
@@ -288,7 +291,7 @@ export class TideUi {
     if (!s.acts.length) return;
     const acts = div('acts', box);
     for (const a of s.acts) {
-      const e = div(a.off ? 'act off' : 'act', acts);
+      const e = div(`act${a.off ? ' off' : ''}${a.quiet ? ' quiet' : ''}`, acts);
       e.appendChild(document.createElement('kbd')).textContent = a.cap;
       e.append(' ' + a.label);
       if (!a.off) this.hot.push({ el: e, key: a.key });
