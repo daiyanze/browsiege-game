@@ -1,0 +1,193 @@
+// The zombie escape: the rules on their own, then the page with a keyboard and on an emulated
+// phone. Needs `node build.mjs --escape` first. `rules`, `keys` or `touch` runs one part.
+import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { build } from 'esbuild';
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync } from 'node:fs';
+
+mkdirSync('test/out', { recursive: true });
+let failures = 0;
+const only = process.argv[2];
+const part = (name) => !only || only === name;
+const check = (name, ok, extra = '') => {
+  if (!ok) failures++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`);
+};
+const load = async (f) => import('data:text/javascript;base64,' + Buffer.from((await build({ entryPoints: [f], bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
+const { Sim, HZ, idle } = await load('src/escape/sim.ts');
+const { STAGES, PAD } = await load('src/escape/map.ts');
+
+// ---- rules ----
+if (part('rules')) {
+{
+  const a = new Sim(5, []);
+  const b = new Sim(5, []);
+  for (let i = 0; i < 40 * HZ; i++) { a.step({}); b.step({}); }
+  check('the same seed plays the same round', a.save() === b.save());
+  // Scents are laid every twelfth step, so a copy taken right before one goes on exactly alike.
+  while (a.s.tick % 12) a.step({});
+  const c = Sim.load(a.save());
+  for (let i = 0; i < 40 * HZ; i++) { a.step({}); c.step({}); }
+  check('a round goes on from its saved text', a.save() === c.save(), `${a.save().length} bytes`);
+}
+{
+  const sim = new Sim(9, [0, 3]);
+  const [p, q] = [sim.s.people[0], sim.s.people[3]];
+  const [x, y] = [p.x, q.x];
+  for (let i = 0; i < 20; i++) sim.step({ 0: { ...idle(), mx: 1 }, 3: { ...idle(), mx: -1 } });
+  check('two people can play in one round', p.x > x + 20 && q.x < y - 20);
+}
+{
+  const sim = new Sim(3, [0]);
+  let first = null;
+  while (!sim.s.first) { sim.step({}); first = sim.events.find((e) => e.t === 'turned') || first; }
+  check('the first to turn is never the player', first && first.id !== 0, `at ${sim.s.tick / HZ} s`);
+  // A popup next to somebody who stands still.
+  const p = sim.s.people[0];
+  sim.s.people.forEach((o) => { if (o !== p) { o.x = 600; o.y = 5000; } });
+  sim.s.popups = [{ id: 500, kind: 0, face: 1, x: p.x + 30, y: p.y, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 42, slow: 0, ice: 0, claw: 0, clawCd: 0, walk: 0 }];
+  for (let i = 0; i < HZ; i++) sim.step({});
+  check('a claw turns a human into a zombie', !p.human);
+  const h = sim.humans()[0];
+  for (const o of sim.s.people) if (o !== p && o !== h) { o.human = false; o.down = 99; }
+  p.turn = 0; h.live = true;
+  p.x = h.x + 60; p.y = h.y; h.ice = 0;
+  for (let i = 0; i < HZ && h.human; i++) { h.x = 600; h.y = 5000; sim.step({ 0: { ...idle(), mx: (h.x - p.x) / 40, my: (h.y - p.y) / 40 } }); }
+  check('a player who has turned can turn others', p.bites > 0 || !h.human);
+  for (const o of sim.humans()) o.human = false;
+  sim.step({});
+  check('the round is over when everybody has turned', sim.s.phase === 'over' && sim.s.escaped === 0);
+}
+{
+  const sim = new Sim(4, [0]);
+  const p = sim.s.people[0];
+  sim.s.stage = 3; sim.s.phase = 'board'; sim.s.board = 0.05; sim.s.first = true;
+  p.x = PAD.x; p.y = PAD.y;
+  for (let i = 0; i < 10; i++) sim.step({});
+  check('only those on the button get away', p.escaped && sim.s.escaped === 1 && sim.s.phase === 'over');
+}
+{
+  // From one goal to the next there must be a way once the gate is open, and none before.
+  const sim = new Sim(1, []);
+  const mid = (s) => [(s.post.c + s.post.w / 2) * 40, (s.post.r + s.post.h / 2) * 40];
+  let shut = true, open = true;
+  for (let n = 1; n < 4; n++) {
+    const before = JSON.parse(sim.save());
+    const to = mid(STAGES[n]);
+    const from = mid(STAGES[n - 1]);
+    before.stage = n; before.bridge = n > 2 ? 12 : 0;
+    if (Sim.load(JSON.stringify(before)).goal.at(...from) >= 1e8) open = false;
+    before.stage = n - 1; before.bridge = 0;
+    if (Sim.load(JSON.stringify(before)).goal.at(...to) < 1e8) shut = false;
+  }
+  check('every gate shuts the way, and opens it', shut && open);
+}
+}
+
+// ---- the page, in a frame as strict as any it will be shown in ----
+const server = createServer((q, r) => {
+  const f = q.url.split('?')[0];
+  if (f === '/') return r.writeHead(200, { 'content-type': 'text/html' }).end('<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe sandbox="allow-scripts" src="/index.html" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>');
+  try { r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html' }).end(readFileSync('dist-escape' + f)); } catch { r.writeHead(404).end(); }
+}).listen(0);
+const browser = await chromium.launch();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function open(options) {
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => check('no page errors', false, e.message));
+  await page.goto(`http://localhost:${server.address().port}/`);
+  const game = page.frames().find((f) => f.url().includes('index.html'));
+  await game.waitForFunction(() => window.__escape);
+  return { page, game, context, me: () => game.evaluate(() => { const { sim, mode } = window.__escape; const p = sim.s.people[0]; return { mode, x: p.x, y: p.y, ammo: p.ammo, aim: p.aim, item: p.item, human: p.human, leapCd: p.leapCd, walls: sim.s.walls.length, tick: sim.s.tick }; }) };
+}
+try {
+  if (part('keys')) {
+    const { page, game, me, context } = await open({ viewport: { width: 1200, height: 750 } });
+    await game.click('#start');
+    let a = await me();
+    check('the button starts a round', a.mode === 'play' && a.tick < 60);
+    await page.keyboard.down('d');
+    await sleep(400);
+    await page.keyboard.up('d');
+    let b = await me();
+    check('D walks right', b.x > a.x + 25 && Math.abs(b.y - a.y) < 20, (b.x - a.x).toFixed(0));
+    await page.mouse.move(1100, 375);
+    await page.mouse.down();
+    await sleep(500);
+    await page.mouse.up();
+    b = await me();
+    check('the mouse aims and fires', b.ammo < 30 && Math.abs(b.aim) < 0.5, `ammo ${b.ammo}`);
+    await game.evaluate(() => (window.__escape.sim.s.people[0].item = 'wall'));
+    await page.keyboard.press('Space', { delay: 80 });
+    await sleep(80);
+    b = await me();
+    check('space uses the item', b.item === null && b.walls === 1);
+    await page.screenshot({ path: 'test/out/90-escape-play.png' });
+    await page.keyboard.press('Escape');
+    a = await me();
+    await sleep(250);
+    b = await me();
+    check('escape pauses', b.mode === 'pause' && b.tick === a.tick);
+    await game.click('#resume');
+    await sleep(150);
+    check('and the button goes on', (await me()).tick > b.tick);
+    await game.evaluate(() => { const s = window.__escape.sim; s.s.first = true; s.turn(s.s.people[0], 3, 'claw'); s.s.people[0].turn = 0.1; s.s.people[0].leapCd = 0; });
+    await sleep(400);
+    await page.keyboard.press('Space', { delay: 80 });
+    await sleep(60);
+    b = await me();
+    check('a zombie leaps with space', !b.human && b.leapCd > 3);
+    await page.screenshot({ path: 'test/out/91-escape-zombie.png' });
+    await game.evaluate(() => { for (const p of window.__escape.sim.s.people) p.human = false; });
+    await game.waitForSelector('#done:not([hidden])', { timeout: 5000 });
+    check('losing says so', (await game.textContent('#verdict')) === '全员感染');
+    await page.screenshot({ path: 'test/out/92-escape-lost.png' });
+    await game.click('#again');
+    await game.evaluate(() => { const { sim } = window.__escape; const s = sim.s; s.first = true; s.stage = 3; s.phase = 'board'; s.board = 0.4; for (const p of s.people.slice(0, 5)) { p.x = 600; p.y = 340; } });
+    await game.waitForSelector('#done:not([hidden])', { timeout: 6000 });
+    check('getting away says so', (await game.textContent('#verdict')) === '撤离成功');
+    await page.screenshot({ path: 'test/out/93-escape-won.png' });
+    await context.close();
+  }
+  if (part('touch')) for (const [name, turn] of [['iPhone 13', false], ['iPhone 13 landscape', true]]) {
+    const { page, game, me, context } = await open(devices[name]);
+    const cdp = await context.newCDPSession(page);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
+    await page.screenshot({ path: `test/out/94-escape-title${turn ? '-wide' : ''}.png` });
+    const r = await game.evaluate(() => { const q = document.getElementById('start').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.bottom <= innerHeight]; });
+    check(`${name}: the start button is in view`, r[2]);
+    await page.touchscreen.tap(r[0], r[1]);
+    await sleep(100);
+    let a = await me();
+    check(`${name}: a tap starts a round`, a.mode === 'play');
+    await touch('touchStart', [[120, 280, 1]]);
+    await touch('touchMove', [[170, 280, 1]]);
+    await sleep(400);
+    let b = await me();
+    check(`${name}: dragging walks`, b.x > a.x + 25, (b.x - a.x).toFixed(0));
+    // Second finger on the item while the first still steers.
+    await game.evaluate(() => (window.__escape.sim.s.people[0].item = 'freeze'));
+    const u = await game.evaluate(() => { const q = document.getElementById('use').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
+    await touch('touchStart', [[170, 280, 1], [...u, 2]]);
+    await sleep(120);
+    a = await me();
+    await sleep(200);
+    b = await me();
+    check(`${name}: the other thumb uses the item`, a.item === null && b.x > a.x + 8);
+    // A popup in front of the gun, which has to find it alone.
+    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, claw: 0, clawCd: 0, walk: 0 }); });
+    await sleep(500);
+    b = await me();
+    check(`${name}: the gun fires by itself`, b.ammo < 30 && Math.sin(b.aim) > 0.7);
+    await page.screenshot({ path: `test/out/95-escape-touch${turn ? '-wide' : ''}.png` });
+    await touch('touchEnd', []);
+    check(`${name}: nothing scrolls`, await game.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));
+    await context.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(failures ? `${failures} failed` : 'all passed');
+process.exit(failures ? 1 : 0);
