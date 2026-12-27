@@ -15,13 +15,14 @@ export const API_VERSION = 1;
 export type Words = string | { zh?: string; en?: string; fr?: string; de?: string; pt?: string };
 
 export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
-export type BaseWeapon = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart';
+export type BaseWeapon = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 export type BaseBoost = 'damage' | 'haste' | 'crit' | 'multi' | 'maxHp' | 'regen' | 'armor' | 'dodge' | 'speed' | 'range' | 'magnet' | 'calm';
 
 /** Everything the shop sells. */
 export type BaseItem =
   | BaseBoost | 'boldLine' | 'hotKey' | 'autoClick' | 'redDot' | 'forceQuit' | 'adminMode' | 'passLock' | 'twoFactor' | 'sandBox' | 'fireWall' | 'backupDisk'
-  | 'recycleBin' | 'autoFill' | 'softReload' | 'hardReset' | 'deskLink' | 'turboMode' | 'backKey' | 'preLoad' | 'saleCode' | 'cashBack' | 'thirdParty' | 'forYou' | 'popupSub';
+  | 'recycleBin' | 'autoFill' | 'softReload' | 'hardReset' | 'deskLink' | 'turboMode' | 'backKey' | 'preLoad' | 'saleCode' | 'cashBack' | 'thirdParty' | 'forYou' | 'popupSub'
+  | 'zoomIn' | 'doubleClick' | 'shareBtn' | 'fanCount' | 'lowBattery' | 'dockStation' | 'bookMark' | 'muteKey' | 'highPing' | 'cloudSync' | 'mousePad' | 'piggyBank';
 
 export interface ModDef {
   api: 1;

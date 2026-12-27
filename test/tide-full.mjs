@@ -236,10 +236,81 @@ try {
   check('rockets and darts hit groups, the shotgun hits hard up close', ['rocket', 'dart'].every((id) => arms[id].slice(0, 3).every((n) => n > 0) && arms[id][3] === 0) && arms.spread[0] >= 24 && arms.spread[3] === 0, JSON.stringify(arms));
   check('more tabs, more shots', arms.multi === 3, `${arms.multi}`);
 
+  const second = await run(() => {
+    const r = {};
+    const put = (p, spots, o = {}) => spots.map(([dx, dy]) => Object.assign(t.addFoe('cookie', p.x + dx, p.y + dy), { hp: 1e5, maxHp: 1e5, ...o }));
+    const lost = (fs) => fs.map((f) => Math.round((f.maxHp - f.hp) * 10) / 10);
+    let p = stage(6, ['loadBeam']);
+    let fs = put(p, [[110, 0], [180, 5], [260, -5], [120, 120], [-150, 0]]);
+    step(0.05);
+    r.beam = lost(fs);
+    p = stage(6, ['pinMine']);
+    put(p, [[600, 0]]);
+    step(0.1);
+    r.pins = t.pins.length;
+    fs = put(p, [[0, 0], [40, 0], [150, 0]]);
+    step(0.2);
+    r.early = lost(fs)[0];
+    step(0.3);
+    r.pin = [...lost(fs), t.pins.length];
+    p = stage(6, ['pinMine']);
+    put(p, [[600, 0]]);
+    for (let i = 0; i < 60; i++) {
+      step(0.4);
+      t.foes[0].x = p.x + 600;
+    }
+    r.most = t.pins.length;
+    p = stage(6, ['webCrawler']);
+    [fs] = [put(p, [[330, 0]])];
+    step(2.5);
+    r.crawl = [lost(fs)[0] > 0, t.bugs.length];
+    t.arms[0].level = 3;
+    step(0.1);
+    r.crawl.push(t.bugs.length);
+    p = stage(6, ['wifiRouter']);
+    fs = put(p, [[70, 0], [-90, 0], [0, 60], [300, 0]]);
+    step(0.05);
+    r.ring = lost(fs);
+    p = stage(6, ['scrollSaw']);
+    fs = put(p, [[45, 0], [200, 0]]);
+    step(0.5);
+    r.saw = [lost(fs)[0] >= 13, lost(fs)[1]];
+    p = stage(6, ['lagGun']);
+    fs = put(p, [[200, 0]]);
+    step(0.6);
+    const from = fs[0].x;
+    fs[0].vx = fs[0].vy = 0;
+    fs[0].lagT = 9;
+    t.arms = [];
+    t.shots = [];
+    step(0.5);
+    const slow = Math.abs(fs[0].x - from);
+    fs[0].lagT = 0;
+    const mid = fs[0].x;
+    step(0.5);
+    r.lag = [lost(fs)[0] > 0, +(slow / Math.abs(fs[0].x - mid)).toFixed(2)];
+    // Levels show as colours: three different pictures and slots.
+    const looks = new Set();
+    for (const level of [1, 2, 3]) {
+      t.arms = [{ id: 'hammer', level, cd: 0 }];
+      step(1 / 60);
+      looks.add(getComputedStyle(g.hud.root.querySelector('.arms>div')).borderBottomColor + g.hud.root.querySelectorAll('.arms .pips i').length);
+    }
+    r.looks = [...looks];
+    return r;
+  });
+  check('the beam goes through a whole line', second.beam.slice(0, 3).every((n) => n > 0) && !second.beam[3] && !second.beam[4], second.beam.join());
+  check('a pin is sharp after a moment and takes the neighbours along', second.pins === 1 && second.early === 0 && second.pin[0] > 0 && second.pin[1] > 0 && second.pin[2] === 0 && second.pin[3] === 0 && second.most <= 8, JSON.stringify([second.pin, second.most]));
+  check('the crawler hunts alone, two at level 3', second.crawl.join() === 'true,1,2', second.crawl.join());
+  check('the router hits all around', second.ring.slice(0, 3).every((n) => n > 0) && !second.ring[3], second.ring.join());
+  check('the saw bites fast and only close by', second.saw[0] && second.saw[1] === 0, second.saw.join());
+  check('lag halves the speed', second.lag[0] && Math.abs(second.lag[1] - 0.5) < 0.08, second.lag.join());
+  check('each weapon level has its colour and its pips', second.looks.length === 3 && second.looks.every((l, i) => l.endsWith(')' + (i + 1))), second.looks.join(' '));
+
   // Bought in the shop with a key, as a player would, then left to fight alone.
   const bought = await run(() => {
     const r = {};
-    for (const id of ['hammer', 'pistol', 'shield', 'rocket', 'spread', 'dart']) {
+    for (const id of Object.keys(t.rules.weapons)) {
       stage(3);
       t.phase = 'shop';
       t.bytes = 99;
@@ -297,6 +368,7 @@ try {
       t.stock();
       for (const w of t.wares) if (w.what.boost && !['damage', 'maxHp'].includes(w.what.boost)) offered += w.what.boost;
     }
+    t.boosts.dockStation = 0;
     t.phase = 'shop';
     t.bytes = 999;
     t.wares = ['rocket', 'spread'].map((weapon) => ({ what: { weapon }, price: 20, full: 20, sold: false }));
@@ -404,6 +476,48 @@ try {
     r.sale = t.wares[1].price;
     t.buy(1);
     r.admin = [t.hp, t.maxHp, t.stat('damage'), t.bytes];
+    // The second batch.
+    p = only({ fanCount: 1 });
+    t.fans = 60;
+    r.fans = [+t.power().toFixed(2)];
+    t.fans = 5000;
+    r.fans.push(+t.power().toFixed(2));
+    only({ lowBattery: 1 });
+    t.maxHp = 100;
+    t.hp = 41;
+    r.low = [t.power(), t.pace()];
+    t.hp = 39;
+    r.low.push(t.power(), t.pace());
+    only({ dockStation: 2 });
+    r.dock = t.slots;
+    p = only({ muteKey: 1 });
+    for (const x of [40, 160, 400]) t.balls.push({ x: p.x + x, y: p.y, vx: 0, vy: 0, life: 9, dmg: 1 });
+    f = foe(p, 1000, 60);
+    lose(1);
+    r.mute = [t.balls.filter((b) => b.life > 0).length, f.vx > 300];
+    only({ piggyBank: 1 });
+    t.bytes = 40;
+    const bonus = (n) => {
+      t.boosts.piggyBank = n;
+      t.bytes = 40;
+      t.phase = 'fight';
+      t.endWave();
+      return t.bytes;
+    };
+    r.pig = bonus(1) - bonus(0);
+    p = only({ shareBtn: 3 });
+    let burst = 0;
+    for (let i = 0; i < 200; i++) {
+      t.foes = [];
+      const g1 = foe(p, 100, 300);
+      const g2 = foe(p, 1e5, 340);
+      t.hit(g1, 1e3, 0);
+      step(1 / 60);
+      if (g2.hp < 1e5) burst++;
+    }
+    r.burst = burst / 200;
+    p = only({ highPing: 3 });
+    r.ping = +t.foePace({ lagT: 0 }).toFixed(2);
     // How often the better ones turn up.
     const rare = (wave) => {
       const n = [0, 0, 0];
@@ -426,7 +540,14 @@ try {
     return r;
   });
   const near = (a, b, d = 0.05) => a.every((x, i) => Math.abs(x - b[i]) <= d);
-  check('36 items, each with its own picture', items.pics === 36, items.pics);
+  check('48 items, each with its own picture', items.pics === 48, items.pics);
+  check('the follower count grows and stops', items.fans.join() === '0.03,0.3', items.fans.join());
+  check('low power helps below 40% only', items.low.map((n) => +n.toFixed(2)).join() === '0,1,0.4,1.15', items.low.join());
+  check('two docking stations, six weapons', items.dock === 6);
+  check('the mute key clears bullets near by and pushes', items.mute.join() === '1,true', items.mute.join());
+  check('the piggy bank pays its share', items.pig === 6, items.pig);
+  check('beaten foes burst at the stated rate', Math.abs(items.burst - 0.75) < 0.12, items.burst);
+  check('high ping slows foes', items.ping === 0.76, items.ping);
   check('armour adds up', items.armor === 0.77, items.armor);
   check('the unread badge counts once, force quit spares the big ones', items.redDot === 240 && !items.open && items.shut && !items.wheel, JSON.stringify(items));
   check('two-step login blocks a hit every 20 seconds', items.block[0] === 0 && items.block[1] === items.plain && items.block[2] === 0, items.block);

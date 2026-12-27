@@ -212,7 +212,7 @@ try {
   });
   await small.shot('67-shop-small');
   check('a full shop fits on a small phone', fits);
-  // All 36 items at once, more than a run ever has.
+  // All 48 items at once, more than a run ever has.
   await small.game.evaluate(() => { const t = window.__browsiege.layer; t.drawSheet('thirdParty'); });
   await sleep(100);
   const sheet = await small.game.evaluate(() => {
@@ -237,7 +237,7 @@ try {
   });
   await long.shot('70-shop-long');
   check('the longest texts fit too', longFits[0] === 'Trop d’onglets' && longFits[1] <= 1, longFits.join());
-  check('the sheet fits as well', sheet.join() === 'true,true,37,true', sheet.join());
+  check('the sheet fits as well', sheet.join() === 'true,true,53,true', sheet.join());
 } finally {
   await browser.close();
   server.close();

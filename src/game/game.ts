@@ -154,9 +154,16 @@ export class Game implements Host, View, TideHost {
     return this.touch ? Math.round(clamp(window.innerHeight * 0.23, 180, 240)) : 0;
   }
 
-  /** The level page lays itself out above the strip, so it has to know its height. */
+  /** Height of the strip with health and clock at the top. The arena begins below it. */
+  get bar(): number {
+    return this.touch ? 60 : 0;
+  }
+
+  /** The level page lays itself out between the strips, so it has to know their heights. */
   private fitDeck(): void {
-    if (this.solo) document.documentElement.style.setProperty('--deck', this.deck + 'px');
+    if (!this.solo) return;
+    document.documentElement.style.setProperty('--deck', this.deck + 'px');
+    document.documentElement.style.setProperty('--bar', this.bar + 'px');
   }
 
   begin(): void {
@@ -190,6 +197,7 @@ export class Game implements Host, View, TideHost {
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onHide);
     document.documentElement.style.removeProperty('--deck');
+    document.documentElement.style.removeProperty('--bar');
     this.stopWatch();
     this.stopLang();
     this.input.detach();

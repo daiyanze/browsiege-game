@@ -4,6 +4,7 @@
 import { T, lang, say } from '../../i18n/game';
 import { STICK_R, Stick } from '../input';
 import { Pic } from './art';
+import { LEVEL_COLORS } from './data';
 
 const CSS = `
 .tide .city{display:none !important}
@@ -21,10 +22,13 @@ const CSS = `
 .tide-ui .boss.shut .bar i{background:#8a93a6}
 .tide:has(.boss.on) .banner{top:150px}
 .tide-ui .arms{right:14px;top:14px;padding:8px;display:flex;gap:6px}
-.tide-ui .arms div{width:52px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#141a29;color:#5c6580;font-size:13px}
+.tide-ui .arms>div{width:52px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#141a29;color:#5c6580;font-size:13px}
 .tide-ui canvas{image-rendering:pixelated;display:block}
-.tide-ui .arms div.on{background:#1f2a45;color:#3df5ff;font-weight:700}
-.tide-ui .arms.words div{width:66px;font-size:12px;line-height:1.35;text-align:center;padding:0 2px}
+.tide-ui .arms>div.on{background:#1f2a45;color:#f2f5ff;font-weight:700;border-bottom:3px solid var(--lv)}
+.l1{--lv:${LEVEL_COLORS[1]}}.l2{--lv:${LEVEL_COLORS[2]}}.l3{--lv:${LEVEL_COLORS[3]}}
+.pips{display:flex;gap:3px;justify-content:center}
+.pips i{width:7px;height:5px;background:var(--lv)}
+.tide-ui .arms.words>div{width:66px;font-size:12px;line-height:1.35;text-align:center;padding:0 2px}
 .tide .banner{top:88px}
 .tide .toasts{top:190px}
 .tide:has(.screen.on) .banner{display:none !important}
@@ -41,7 +45,8 @@ const CSS = `
 .card.over{border-color:#3df5ff;background:#1a2338}
 .card.off{opacity:.45}
 .card .top{display:flex;justify-content:space-between;align-items:center;color:#5dff8f}
-.card.arm .top{color:#3df5ff}.card.up .top{color:#ffe14d}
+.card.arm,.card.up{border-top-color:var(--lv)}.card.arm .top,.card.up .top{color:var(--lv)}
+.card .art{position:relative}.card .pips{position:absolute;left:0;right:0;bottom:4px}
 .box kbd{display:inline-block;min-width:22px;text-align:center;padding:0 6px;border:1px solid #8a93a6;border-bottom-width:3px;color:#f2f5ff;background:#1a2032;font:inherit;font-size:12px}
 .card .art{height:66px;margin-top:10px;display:grid;place-items:center;background:#0b0f1a}
 .card .name{font-size:18px;font-weight:700;margin:12px 0 5px}
@@ -52,6 +57,7 @@ const CSS = `
 .card.t0 .top{color:#c9d2e6}.card.t1 .top{color:#3df5ff}.card.t2 .top{color:#ffe14d}
 .items{display:flex;flex-wrap:wrap;margin-top:12px;gap:6px;align-items:center;color:#c4ccdf}
 .item{position:relative;width:44px;height:44px;display:grid;place-items:center;background:#141a29;border-bottom:3px solid #8a93a6}
+.item.gun{width:52px;align-content:center;gap:2px}
 .item.t1{border-color:#3df5ff}.item.t2{border-color:#ffe14d}
 .item.over,.item.picked{background:#2c3550}
 .item b{position:absolute;right:2px;bottom:0;color:#fff;font-size:13px;text-shadow:1px 1px 0 #0b0f1a,-1px 1px 0 #0b0f1a,1px -1px 0 #0b0f1a,-1px -1px 0 #0b0f1a}
@@ -73,21 +79,36 @@ const CSS = `
 // sizes here are larger than they will look: 60px is about as wide as a fingertip.
 const TOUCH_CSS = `
 .touch .tide-ui .k{font-size:15px}
-.touch .tide-ui .hp{left:10px;top:10px;width:168px;padding:8px 10px}
-.touch .tide-ui .hp .k{font-size:14px;white-space:nowrap}
-.touch .tide-ui .money{font-size:18px}
-.touch .tide-ui .clock{left:56%;top:10px;padding:6px 12px 4px;white-space:nowrap}
-.touch .tide-ui .clock b{font-size:30px}
-.touch .tide-ui .boss{top:108px;width:min(420px,80vw)}
-.touch .toasts{top:104px;width:92vw}
-.touch.tide .banner{top:112px}
-.touch.tide:has(.boss.on) .banner{top:180px}
-.pause{right:10px;top:10px;width:62px;height:62px;display:flex;align-items:center;justify-content:center;gap:9px}
+.tide-ui .strip{position:absolute;left:0;right:0;top:0;height:var(--bar);background:#0b0f1a;border-bottom:3px solid #232b40}
+.touch .strip .panel{box-shadow:none;border:0;background:none}
+.touch .tide-ui .hp{left:12px;top:0;bottom:3px;width:40%;padding:0;display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-content:center;align-items:baseline}
+.touch .tide-ui .hp .k{font-size:16px;white-space:nowrap;color:#f2f5ff}
+.touch .tide-ui .hp .bar{grid-area:2/1/3/3;margin:0}
+.touch .tide-ui .hp .row{display:contents}.touch .tide-ui .hp .row .k{display:none}
+.touch .tide-ui .money{font-size:19px;line-height:1;white-space:nowrap}
+.touch .tide-ui .clock{left:calc(40% + 22px);right:72px;top:0;bottom:3px;transform:none;padding:0;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+.touch .tide-ui .clock .k{font-size:16px}
+.touch .tide-ui .clock b{font-size:28px;line-height:1;min-width:36px}
+.touch .tide-ui .boss{left:calc(40% + 26px);right:78px;top:0;bottom:3px;width:auto;transform:none;padding:0}
+.touch .tide-ui .boss.on{display:grid;align-content:center;gap:5px}
+.touch .tide-ui .boss .k{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f2f5ff}
+.touch .tide-ui .boss .bar{margin:0}
+.touch .strip:has(.boss.on) .clock{display:none}
+.touch .toasts{top:calc(var(--bar) + 6px);width:92vw;opacity:.92}
+.touch .toast{padding:2px 12px;font-size:16px}
+.touch.tide .banner{top:calc(var(--bar) + 6px)}
+.touch.tide .banner .big{font-size:20px;padding:3px 14px;border-width:2px;box-shadow:none;letter-spacing:.03em}
+.touch.tide .banner .sub{font-size:16px;margin-top:3px}
+.touch.tide .banner .sub span{padding:2px 10px}
+.touch.tide:has(.banner[style*="block"]) .toasts{top:calc(var(--bar) + 88px)}
+.touch .strip .pause{right:0;top:0;bottom:3px;width:66px;display:flex;align-items:center;justify-content:center;gap:9px;border-left:3px solid #232b40}
 .pause i{width:8px;height:26px;background:#f2f5ff}
 .deck{position:absolute;left:0;right:0;bottom:0;height:var(--deck);background:#0b0f1a;border-top:3px solid #232b40}
 .touch .tide-ui .arms{left:16px;right:auto;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(2,auto);box-shadow:none;border:0;padding:0}
-.touch .tide-ui .arms div{width:60px;height:56px;font-size:14px}
-.touch .tide-ui .arms.words div{width:68px;font-size:13px}
+.touch .tide-ui .arms>div{width:60px;height:56px;font-size:14px}
+.touch .tide-ui .arms.words>div{width:68px;font-size:13px}
+.touch .tide-ui .arms.many{grid-template-columns:repeat(3,auto);left:8px;gap:4px}
+.touch .tide-ui .arms.many>div{width:56px;font-size:12px}
 .deck .hint{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:128px;text-align:right;color:#c4ccdf;font-size:17px}
 .stick,.stick i{position:absolute;left:0;top:0;border-radius:50%}
 .stick{width:${STICK_R * 2}px;height:${STICK_R * 2}px;margin:-${STICK_R}px;border:3px solid rgba(61,245,255,.55);background:rgba(11,15,26,.35);will-change:transform}
@@ -108,7 +129,7 @@ const TOUCH_CSS = `
 .touch .items{gap:5px}
 .touch .item{width:46px;height:46px}
 .touch .tip{font-size:16px;min-height:48px;line-height:1.35}
-.touch .shop .tip,.touch .shop .arms-note{display:none}
+.touch .shop .tip{display:none}
 .touch .shop .act{flex-basis:28%;padding:6px 4px;font-size:16px;line-height:1.2}
 .touch .items{margin-top:8px}
 .touch .shop .card{position:relative}
@@ -138,6 +159,8 @@ export interface Card {
   key: string;
   tag: string;
   tone: 'arm' | 'up' | 'boost';
+  /** Weapons: the level it will have. */
+  level?: number;
   pic?: Pic;
   name: string;
   about: string;
@@ -178,6 +201,8 @@ export interface Screen {
   notes?: string[];
   /** Two columns of names and values. */
   stats?: [name: string, value: string][];
+  /** The weapons at hand, `tier` is the level less one. */
+  weapons?: Item[];
   items?: Item[];
   /** The item whose text is shown to begin with. */
   picked?: string;
@@ -190,6 +215,14 @@ function div(cls: string, parent: Node, text = ''): HTMLElement {
   e.className = cls;
   if (text) e.textContent = text;
   parent.appendChild(e);
+  return e;
+}
+
+/** The level once more, as a count: not everybody tells the colours apart. */
+function pips(level: number): HTMLElement {
+  const e = document.createElement('div');
+  e.className = 'pips';
+  for (let i = 0; i < level; i++) e.appendChild(document.createElement('i'));
   return e;
 }
 
@@ -236,14 +269,16 @@ export class TideUi {
     root.appendChild(this.style);
     root.classList.add('tide');
     this.layer = div('tide-ui', root);
-    const hp = div('panel hp', this.layer);
+    // On a phone everything at the top sits in one strip, and the arena begins below it.
+    const top = touch ? div('strip', this.layer) : this.layer;
+    const hp = div('panel hp', top);
     this.hpText = div('k', hp);
     this.hpBar = div('bar', hp);
     this.fill = this.hpBar.appendChild(document.createElement('i'));
     const row = div('row', hp);
     this.bytesText = div('k', row);
     this.bytes = div('money', row);
-    this.clock = div('panel clock', this.layer);
+    this.clock = div('panel clock', top);
     const label = div('k', this.clock);
     this.waveText = label.appendChild(document.createTextNode(''));
     this.secs = this.clock.appendChild(document.createElement('b'));
@@ -251,12 +286,12 @@ export class TideUi {
     this.arms = div('panel arms', deck || this.layer);
     if (deck) {
       this.hintEl = div('hint', deck);
-      this.pauseEl = div('panel pause', this.layer);
+      this.pauseEl = div('panel pause', top);
       for (let i = 0; i < 2; i++) this.pauseEl.appendChild(document.createElement('i'));
       this.stickEl = div('stick idle', this.layer);
       this.stickEl.appendChild(document.createElement('i'));
     }
-    this.bossEl = div('panel boss', this.layer);
+    this.bossEl = div('panel boss', top);
     this.bossName = div('k', this.bossEl);
     this.bossFill = div('bar', this.bossEl).appendChild(document.createElement('i'));
     this.screenEl = div('screen', this.layer);
@@ -277,7 +312,7 @@ export class TideUi {
     apply();
   }
 
-  stats(hp: number, maxHp: number, bytes: number, wave: string, secs: number, late: boolean, arms: { label: string; pic: Pic }[], slots: number): void {
+  stats(hp: number, maxHp: number, bytes: number, wave: string, secs: number, late: boolean, arms: { label: string; level: number; pic: Pic }[], slots: number): void {
     const shown = Math.max(0, Math.ceil(hp));
     this.set('hp', shown + '/' + maxHp, () => {
       this.hpText.textContent = say(T.tide.hp, { hp: shown, max: maxHp });
@@ -291,12 +326,14 @@ export class TideUi {
       this.secs.textContent = left;
       this.clock.classList.toggle('late', late);
     });
-    this.set('arms', arms.map((a) => a.label).join(), () => {
+    this.set('arms', arms.map((a) => a.label + a.level).join() + slots, () => {
+      this.arms.classList.toggle('many', slots > 4);
       this.arms.textContent = '';
       for (let i = 0; i < slots; i++) {
-        const e = div(i < arms.length ? 'on' : '', this.arms);
-        if (arms[i]) e.append(art(arms[i].pic, 42, 26));
+        const e = div(i < arms.length ? 'on l' + arms[i].level : '', this.arms);
+        if (arms[i]) e.append(art(arms[i].pic, 42, 24));
         e.append(arms[i]?.label ?? T.tide.empty);
+        if (arms[i]) e.append(pips(arms[i].level));
       }
     });
   }
@@ -351,11 +388,15 @@ export class TideUi {
     if (s.cards) {
       const cards = div('cards', box);
       s.cards.forEach((k) => {
-        const e = div(`card ${k.tone}${k.off ? ' off' : ''}${k.pic ? ' pic' : ''}${k.tier === undefined ? '' : ' t' + k.tier}`, cards);
+        const e = div(`card ${k.tone}${k.off ? ' off' : ''}${k.pic ? ' pic' : ''}${k.tier === undefined ? '' : ' t' + k.tier}${k.level ? ' l' + k.level : ''}`, cards);
         const top = div('top', e);
         top.appendChild(document.createElement('kbd')).textContent = k.key.replace('Digit', '');
         div('', top, k.tag);
-        if (k.pic) div('art', e).append(art(k.pic, this.touch ? 70 : 110, 56));
+        if (k.pic) {
+          const box = div('art', e);
+          box.append(art(k.pic, this.touch ? 70 : 110, k.level ? 46 : 56));
+          if (k.level) box.append(pips(k.level));
+        }
         div('name', e, k.name);
         const about = div('about', e);
         if (k.tier === undefined) about.textContent = k.about;
@@ -366,7 +407,7 @@ export class TideUi {
     }
     if (s.notes) {
       const notes = div('notes', box);
-      s.notes.forEach((n, i) => div(s.items && !i ? 'arms-note' : '', notes, n));
+      s.notes.forEach((n) => div('', notes, n));
     }
     if (s.stats) {
       const sheet = div('sheet', box);
@@ -375,7 +416,7 @@ export class TideUi {
         row.appendChild(document.createElement('b')).textContent = value;
       }
     }
-    if (s.items) this.items(box, s.items, !!s.cards, s.picked);
+    if (s.items) this.items(box, s.items, !!s.cards, s.picked, s.weapons);
     if (!s.acts.length) return;
     const acts = div('acts', box);
     for (const a of s.acts) {
@@ -399,7 +440,15 @@ export class TideUi {
     say('cost', i.cost);
   }
 
-  private items(box: HTMLElement, items: Item[], brief: boolean, picked?: string): void {
+  private items(box: HTMLElement, items: Item[], brief: boolean, picked?: string, weapons: Item[] = []): void {
+    if (weapons.length) {
+      const row = div('items', box, T.tide.ownWeapons);
+      for (const item of weapons) {
+        const e = div(`item gun t${item.tier} l${item.tier + 1}`, row);
+        e.append(art(item.pic, 40, 28), pips(item.tier + 1));
+        this.hot.push({ el: e, key: 'item:' + item.id, item });
+      }
+    }
     const row = div('items', box, `${T.tide.ownItems}${items.length ? '' : ' · ' + T.tide.none}`);
     // The shop has room for one row. The rest is on the sheet.
     const most = ROW[this.touch ? 0 : 1];
@@ -411,7 +460,7 @@ export class TideUi {
       this.hot.push({ el: e, key: 'item:' + item.id, item });
     }
     if (shown.length < items.length) this.hot.push({ el: div('item t0', row, '+' + (items.length - shown.length)), key: 'KeyT' });
-    this.tipEl = items.length ? div('tip', box, this.touch ? T.tide.itemTap : T.tide.itemTip) : null;
+    this.tipEl = items.length || weapons.length ? div('tip', box, this.touch ? T.tide.itemTap : T.tide.itemTip) : null;
     const first = items.find((i) => i.id === picked);
     if (first) this.tip(first);
   }

@@ -74,6 +74,19 @@ const ART: Record<BoostId, Rect[]> = {
   cashBack: [[YELLOW, 4, 4, 8, 8], [YELLOW, 5, 3, 6, 10], [GOLD, 5, 12, 6, 1], [GOLD, 11, 5, 1, 6], [ORANGE, 7, 5, 2, 6], [ORANGE, 6, 6, 4, 1], [ORANGE, 6, 9, 4, 1], [GREEN, 1, 2, 7, 1], [GREEN, 1, 3, 1, 5], [GREEN, 0, 6, 3, 1], [GREEN, 8, 14, 7, 1], [GREEN, 14, 8, 1, 6], [GREEN, 13, 9, 3, 1]],
   thirdParty: [['#c98a4a', 4, 2, 8, 13], ['#c98a4a', 2, 4, 12, 9], ['#e8b674', 4, 2, 6, 1], ['#e8b674', 2, 4, 1, 6], ['#6b3f1d', 5, 5, 2, 2], ['#6b3f1d', 10, 7, 2, 2], ['#6b3f1d', 6, 10, 2, 2], ['#6b3f1d', 11, 11, 1, 1], ['#0b0f1a', 11, 2, 3, 3]],
   forYou: [[LILAC, 1, 1, 14, 14], [VIOLET, 1, 13, 14, 2], [YELLOW, 7, 2, 2, 10], [YELLOW, 3, 5, 10, 3], [YELLOW, 5, 4, 6, 6], [YELLOW, 4, 10, 3, 2], [YELLOW, 9, 10, 3, 2], [WHITE, 7, 4, 1, 3]],
+  // The second batch
+  zoomIn: [[SILVER, 4, 1, 6, 1], [SILVER, 4, 10, 6, 1], [SILVER, 1, 3, 2, 6], [SILVER, 11, 3, 2, 6], [SILVER, 2, 2, 2, 2], [SILVER, 10, 2, 2, 2], [SILVER, 2, 8, 2, 2], [SILVER, 10, 8, 2, 2], [CYAN, 4, 3, 6, 6], [CYAN, 3, 4, 8, 4], [WHITE, 6, 4, 2, 4], [WHITE, 5, 5, 4, 2], ...slope(ORANGE, 11, 10, 4, 1), [ORANGE, 13, 13, 2, 2]],
+  doubleClick: [[WHITE, 5, 5, 2, 9], [WHITE, 7, 6, 1, 7], [WHITE, 8, 7, 1, 5], [WHITE, 9, 8, 1, 4], [WHITE, 10, 9, 1, 3], [WHITE, 11, 10, 2, 1], [WHITE, 8, 12, 2, 3], [CYAN, 1, 4, 2, 5], [CYAN, 3, 2, 2, 2], [CYAN, 5, 1, 4, 1], [YELLOW, 9, 3, 2, 2], [YELLOW, 11, 5, 2, 3]],
+  shareBtn: [[PAPER, 1, 6, 9, 9], [SHADE, 1, 13, 9, 2], [GREEN, 5, 5, 2, 6], [GREEN, 6, 4, 5, 2], [GREEN, 10, 1, 2, 8], [GREEN, 12, 2, 1, 6], [GREEN, 13, 3, 1, 4], [GREEN, 14, 4, 1, 2], [MINT, 6, 4, 5, 1]],
+  fanCount: [[ORANGE, 2, 2, 4, 4], [ORANGE, 1, 7, 6, 5], [SKY, 10, 2, 4, 4], [SKY, 9, 7, 6, 5], ['#ffd7b0', 6, 4, 4, 4], [HEART, 4, 9, 8, 6], [PINK, 4, 9, 8, 1], [WHITE, 7, 10, 2, 4], [WHITE, 6, 11, 4, 2]],
+  lowBattery: [[SILVER, 1, 4, 12, 9], [DARK, 2, 5, 10, 7], [SILVER, 13, 7, 2, 3], [HEART, 3, 6, 3, 5], [PINK, 3, 6, 3, 1], [YELLOW, 9, 5, 1, 2], [YELLOW, 8, 7, 3, 1], [YELLOW, 8, 8, 1, 1], [YELLOW, 8, 9, 1, 2]],
+  dockStation: [[DARK, 1, 9, 14, 5], [GREY, 1, 9, 14, 1], [CYAN, 3, 11, 2, 1], [SILVER, 6, 11, 3, 2], [SILVER, 10, 11, 3, 2], [PAPER, 5, 1, 6, 5], [SHADE, 5, 5, 6, 1], [YELLOW, 7, 6, 2, 3], ...plus(6, 1, GREEN)],
+  bookMark: [[BLUE, 2, 1, 12, 14], [SKY, 2, 1, 12, 1], [PAPER, 4, 12, 10, 2], [HEART, 6, 1, 4, 9], [HEART, 6, 10, 1, 1], [HEART, 9, 10, 1, 1], [PINK, 6, 1, 1, 9]],
+  muteKey: [[SILVER, 1, 6, 3, 4], [SILVER, 4, 5, 1, 6], [SILVER, 5, 4, 1, 8], [SILVER, 6, 2, 2, 12], [WHITE, 6, 2, 1, 12], ...slope(HEART, 9, 5, 6, 1), ...slope(HEART, 14, 5, 6, -1)],
+  highPing: [[HEART, 2, 10, 2, 5], [ORANGE, 5, 7, 2, 8], [GREY, 8, 4, 2, 11], [GREY, 11, 1, 2, 14], [VIOLET, 9, 8, 6, 6], [LILAC, 9, 8, 6, 1], [WHITE, 11, 9, 1, 3], [WHITE, 12, 11, 2, 1]],
+  cloudSync: [[WHITE, 5, 2, 6, 3], [WHITE, 3, 4, 10, 4], [WHITE, 1, 6, 14, 4], [SKY, 1, 9, 14, 1], ...heart(5, 10), [CYAN, 2, 11, 1, 2], [CYAN, 13, 11, 1, 2]],
+  mousePad: [[VIOLET, 1, 4, 14, 11], [LILAC, 1, 4, 14, 1], ['#3f2aa0', 1, 13, 14, 2], [PAPER, 5, 5, 6, 7], [PAPER, 6, 4, 4, 9], [SHADE, 5, 10, 6, 2], [DARK, 8, 5, 1, 3], [CYAN, 7, 1, 2, 3]],
+  piggyBank: [[PINK, 2, 5, 11, 7], [PINK, 12, 6, 3, 4], ['#d9707a', 14, 7, 1, 2], [PINK, 9, 3, 2, 2], ['#d9707a', 2, 11, 11, 1], ['#d9707a', 3, 12, 2, 3], ['#d9707a', 10, 12, 2, 3], [DARK, 11, 6, 1, 2], [YELLOW, 5, 1, 4, 3], [GOLD, 5, 4, 4, 1], [PINK, 0, 6, 2, 1]],
   popupSub: [[YELLOW, 7, 1, 2, 2], [YELLOW, 5, 3, 6, 3], [YELLOW, 4, 5, 8, 6], [WHITE, 5, 4, 1, 5], [GOLD, 2, 11, 12, 2], [ORANGE, 7, 13, 2, 2], [HEART, 10, 1, 5, 5], [WHITE, 12, 2, 1, 2], [WHITE, 12, 4, 1, 1]],
 };
 

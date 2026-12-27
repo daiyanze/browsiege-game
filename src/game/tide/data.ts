@@ -3,14 +3,15 @@
 // changes go in. Damage is per hit, times are seconds, distances are CSS px.
 
 export type FoeKind = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
-export type WeaponId = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart';
+export type WeaponId = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 /** New ones need a capital letter: mods can't have one in their ids, so the two never clash. */
 export type BoostId =
   | 'damage' | 'haste' | 'crit' | 'range' | 'boldLine' | 'hotKey' | 'multi' | 'autoClick' | 'redDot' | 'forceQuit' | 'adminMode'
   | 'maxHp' | 'armor' | 'dodge' | 'calm' | 'passLock' | 'twoFactor' | 'sandBox' | 'fireWall' | 'backupDisk'
   | 'regen' | 'recycleBin' | 'autoFill' | 'softReload' | 'hardReset'
   | 'speed' | 'deskLink' | 'turboMode' | 'backKey' | 'preLoad'
-  | 'magnet' | 'saleCode' | 'cashBack' | 'thirdParty' | 'forYou' | 'popupSub';
+  | 'magnet' | 'saleCode' | 'cashBack' | 'thirdParty' | 'forYou' | 'popupSub'
+  | 'zoomIn' | 'doubleClick' | 'shareBtn' | 'fanCount' | 'lowBattery' | 'dockStation' | 'bookMark' | 'muteKey' | 'highPing' | 'cloudSync' | 'mousePad' | 'piggyBank';
 
 export interface FoeSpec {
   hp: number;
@@ -68,7 +69,7 @@ export const WHEEL = { every: 4.6, spin: 1.5, at: 4 };
 export const BOSS = { guard: 5, open: 10, extra: 3, addsEvery: 4, rageAt: 120 };
 
 /** The boss's share of health on a phone, where there is less room to stay away from it. */
-export const BOSS_TOUCH_HP = 0.78;
+export const BOSS_TOUCH_HP = 0.74;
 
 export interface WaveSpec {
   secs: number;
@@ -108,7 +109,27 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
   /** Damage of each of the five pellets. */
   spread: { dmg: 6, cd: 0.9, range: 185 },
   dart: { dmg: 12, cd: 1.1, range: 240 },
+  /** Goes through everything in a line. */
+  loadBeam: { dmg: 24, cd: 1.5, range: 300 },
+  /** `range` is how far a pin's explosion reaches. */
+  pinMine: { dmg: 34, cd: 1.5, range: 58 },
+  /** `cd` is between two bites. It hunts on its own, so range means nothing. */
+  webCrawler: { dmg: 15, cd: 0.5, range: 420 },
+  wifiRouter: { dmg: 18, cd: 1.7, range: 125 },
+  scrollSaw: { dmg: 6, cd: 0.13, range: 66 },
+  lagGun: { dmg: 11, cd: 0.45, range: 270 },
 };
+/** Weapons that count as melee for items. The others are ranged. */
+export const MELEE: string[] = ['hammer', 'shield', 'wifiRouter', 'scrollSaw'];
+/** Pins on the ground: how many, how long, and how soon they are sharp. */
+export const PINS = { max: 8, secs: 14, arm: 0.35 };
+export const CRAWLER = { speed: 230, reach: 16 };
+/** What the lag gun leaves of a foe's speed, and for how long. */
+export const LAG = { pace: 0.5, secs: 1.6 };
+/** Colours of the weapon levels, the same as of common, uncommon and rare items. */
+export const LEVEL_COLORS = ['', '#c9d2e6', '#3df5ff', '#ffe14d'];
+/** With room for another weapon, how often the shop shows one to raise instead: this much for each weapon at hand. */
+export const RAISE_ODDS = 0.25;
 /** How far a rocket's explosion reaches. */
 export const ROCKET_BLAST = 70;
 /** What a run can start with. The others come from the shop. */
@@ -176,6 +197,19 @@ export const BOOSTS: Record<BoostId, BoostSpec & { gives?: Partial<Record<Stat, 
   thirdParty: { price: 22, max: 2, tier: 1 },
   forYou: { price: 30, max: 1, tier: 2 },
   popupSub: { price: 36, max: 1, tier: 2, gives: { damage: 0.25, haste: 0.2, calm: -0.15 } },
+  // The second batch, in the same order: attack, defence, healing, moving, bytes
+  zoomIn: { price: 17, max: 4, tier: 0, gives: { range: 0.08, crit: 0.07 } },
+  doubleClick: { price: 26, max: 2, tier: 1 },
+  shareBtn: { price: 26, max: 3, tier: 1 },
+  fanCount: { price: 34, max: 1, tier: 2 },
+  lowBattery: { price: 32, max: 1, tier: 2 },
+  dockStation: { price: 38, max: 2, tier: 2 },
+  bookMark: { price: 16, max: 5, tier: 0, gives: { maxHp: 10, regen: 0.3 } },
+  muteKey: { price: 18, max: 1, tier: 1 },
+  highPing: { price: 24, max: 3, tier: 1 },
+  cloudSync: { price: 22, max: 3, tier: 1 },
+  mousePad: { price: 16, max: 5, tier: 0, gives: { speed: 0.05, dodge: 0.04 } },
+  piggyBank: { price: 24, max: 1, tier: 1 },
 };
 
 /** Numbers of the items with a rule of their own. "Each" is per copy. */
@@ -200,6 +234,22 @@ export const ITEM = {
   thirdParty: { bytes: 0.2, crowd: 0.1 },
   /** How much more often better items turn up. */
   forYou: 2,
+  /** Chance that an attack is followed by another at once, each. */
+  doubleClick: 0.15,
+  /** Chance that a beaten foe bursts, each, and how much of its health its neighbours lose. */
+  shareBtn: { odds: 0.25, share: 0.4, range: 70 },
+  /** One share of damage for so many foes, up to a limit. */
+  fanCount: { foes: 20, damage: 0.01, max: 0.3 },
+  /** Below this share of health. */
+  lowBattery: { below: 0.4, damage: 0.4, speed: 0.15 },
+  /** What is swept away around the player after a blow: bullets, and foes by a push. */
+  muteKey: { balls: 170, foes: 110, push: 420 },
+  /** Foes are slower by this, each. Not the banner, the wheel and the boss. */
+  highPing: 0.08,
+  /** Chance that a byte heals one health, each. */
+  cloudSync: 0.1,
+  /** Share of the bytes in hand paid after a wave, and the most. */
+  piggyBank: { share: 0.15, max: 12 },
 };
 
 /** Lowest and highest sum of a stat. The third number is the highest with a mod, which may go further. */
@@ -231,7 +281,7 @@ export const tierOdds = (held: number): [number, number, number] => (held <= 2 ?
 
 export const WEAPON_PRICE = 20;
 /** Price of raising a weapon to level 2 and 3. */
-export const UPGRADE_PRICE = [0, 0, 22, 30];
+export const UPGRADE_PRICE = [0, 0, 20, 27];
 export const PRICE_GROWTH = 0.15;
 export const rerollPrice = (wave: number): number => 3 + wave;
 
