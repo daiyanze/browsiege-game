@@ -6,3 +6,4 @@ dist-test
 dist-web
 dist-packs
 tools/skins/out
+dist-escape

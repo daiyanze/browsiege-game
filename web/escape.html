@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>撤离 404</title>
+<meta name="claude:search" content="撤离 404（Exit 404）是一款网页丧尸撤离游戏，玩法类似丧尸逃跑地图。你和十一个电脑队友从网页底部一路跑到顶部，途中守住四个点，被抓到就变成丧尸去追其他人。斜俯视像素画面，电脑用键盘鼠标，手机用触屏。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{--ink:#2b1a30;--paper:#fff6e2;--sun:#ffd447;--hot:#e8483f;--sick:#c8ff4a;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#35203a;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{color:var(--paper);font:16px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif}
+[hidden]{display:none!important}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+.playing:not(.touch) #stage{cursor:crosshair}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.go{min-height:58px;padding:0 34px;border-radius:14px;background:var(--hot);color:#fff;font-size:22px;font-weight:900;box-shadow:0 6px 0 #8f2430}
+.go:active{transform:translateY(4px);box-shadow:0 2px 0 #8f2430}
+.plain{min-height:44px;padding:0 16px;border-radius:12px;background:#fff2;font-weight:700}
+
+#hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 2px 0 #1a0b24aa}
+.playing #hud{display:block}
+#top{position:absolute;top:calc(8px + var(--t));left:0;right:0;display:grid;justify-items:center;gap:4px;padding:0 10px}
+#strip{width:min(480px,100% - 60px);aspect-ratio:480/66;height:auto;margin-right:50px}
+#goal{font-size:21px;line-height:1.25;font-weight:900;text-align:center}
+#count{font-size:14px;font-weight:700;opacity:.9}
+#bar{position:relative;width:min(340px,80%);height:26px;border-radius:8px;background:#1a0b24bb;overflow:hidden;box-shadow:0 0 0 2px #1a0b24}
+#fill{height:100%;background:#f0a02f}
+#pct{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;font-weight:900}
+#pause{position:absolute;pointer-events:auto;top:calc(8px + var(--t));right:calc(8px + var(--r));width:46px;height:46px;border-radius:12px;background:#1a0b2499;display:grid;place-items:center}
+#pause i{width:16px;height:18px;border:solid #fff;border-width:0 5px}
+#banner{position:absolute;left:0;right:0;top:calc(148px + var(--t));text-align:center;padding:9px 16px;background:#2b1a30cc;opacity:0;transform:scaleY(.4);transition:opacity .18s,transform .18s}
+#banner.on{opacity:1;transform:none}
+#banner.bad{background:#3d5c10e6}#banner.good{background:#1d56a8e6}
+#big{font-size:clamp(26px,5.6vmin,46px);line-height:1.15;font-weight:900}
+#small{font-size:16px;font-weight:600}
+#feed{position:absolute;left:calc(12px + var(--l));top:calc(250px + var(--t));margin:0;padding:0;list-style:none;font-size:14px;font-weight:700}
+#feed span{margin-right:5px}.z{color:var(--sick)}.h{color:#fff}.y{color:var(--sun)}
+#gun{position:absolute;left:calc(16px + var(--l));bottom:calc(16px + var(--b));font-size:20px;font-weight:900}
+#use{position:absolute;pointer-events:auto;right:calc(18px + var(--r));bottom:calc(18px + var(--b));width:74px;height:74px;padding:0;border-radius:18px;background:#1a0b2477;opacity:.55;touch-action:none}
+#use canvas{width:48px;height:48px;display:block;margin:auto}
+#use.full{background:#fff3;opacity:1;box-shadow:0 0 0 3px var(--sun)}
+#use.leap{background:var(--sick);opacity:calc(1 - var(--wait)*.65)}
+#what{position:absolute;left:-20px;right:-20px;top:-24px;text-align:center;font-size:14px;font-weight:700}
+.touch #use{width:92px;height:92px;bottom:calc(46px + var(--b));border-radius:46px}
+.touch #use canvas{width:58px;height:58px}
+#stick{position:absolute;left:-56px;top:-56px;width:112px;height:112px;border-radius:50%;background:#fff2;box-shadow:inset 0 0 0 3px #fff6}
+#stick b{position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:#fffc}
+
+.panel{position:fixed;inset:0;display:grid;overflow:auto;touch-action:pan-y;padding:calc(20px + var(--t)) calc(22px + var(--r)) calc(24px + var(--b)) calc(22px + var(--l))}
+#title{align-content:end;justify-content:start;gap:16px;background:linear-gradient(#2b1a3000 18%,#2b1a30e6 62%,#2b1a30)}
+h1{margin:0;font-size:clamp(64px,17vmin,150px);line-height:.95;font-weight:900;letter-spacing:-.02em;color:var(--paper);text-shadow:0 .055em 0 var(--hot)}
+#title p{margin:0;max-width:34em;font-size:17px;font-weight:600}
+#title .how{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0;list-style:none;font-size:15px}
+#title .how b{color:var(--sun);margin-right:6px}
+.touch .pc,body:not(.touch) .ph{display:none!important}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+#paused{place-content:center;justify-items:center;gap:16px;background:#2b1a30cc;text-align:center}
+h2{margin:0;font-size:clamp(44px,11vmin,84px);line-height:1;font-weight:900}
+#done{align-content:center;grid-template-columns:minmax(0,1fr);justify-items:center;gap:18px;text-align:center;background:#3d5c10ee}
+#done.won{background:#1d56a8ee}#done.some{background:#5a2a4eee}
+#story{margin:0;max-width:30em;font-size:18px;font-weight:600}
+#faces{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:6px;width:min(620px,100%);margin:0;padding:0;list-style:none;font-size:14px;text-align:left}
+#faces li{padding:7px 10px;border-radius:8px;background:#0003;display:grid;line-height:1.35}
+#faces .out{background:var(--paper);color:var(--ink)}
+#record{font-size:14px;opacity:.85}
+@media(max-height:520px){#banner{top:calc(98px + var(--t));padding:5px}#big{font-size:24px}#small{font-size:14px}#title{gap:9px}#title p{font-size:15px}#feed{top:calc(66px + var(--t))}#strip{width:min(330px,40%);margin:0}#top{gap:1px}#goal{font-size:17px}#bar{height:20px}#faces{display:none}}
+@media(max-width:600px){#faces{grid-template-columns:repeat(3,minmax(0,1fr))}#faces li{padding:5px 7px;font-size:13px}#goal{font-size:19px}}
+@media(prefers-reduced-motion:reduce){#banner{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="撤离 404 游戏画面"></canvas>
+<div id="hud">
+  <div id="top"><canvas id="strip" width="960" height="132" aria-hidden="true"></canvas><div id="goal"></div><div id="bar" hidden><div id="fill"></div><div id="pct"></div></div><div id="count"></div></div>
+  <button id="pause" aria-label="暂停"><i></i></button>
+  <ul id="feed"></ul>
+  <div id="banner" role="status"><div id="big"></div><div id="small"></div></div>
+  <div id="gun"></div>
+  <button id="use" aria-label="使用道具"><span id="what"></span><canvas id="icon" width="96" height="96"></canvas></button>
+  <div id="stick" hidden><b></b></div>
+</div>
+<section class="panel" id="title">
+  <h1>撤离 404</h1>
+  <p>网页感染了。十二个人从页脚往顶部逃，路上守住四个点，最后挤上“新标签页”。被抓到的人会变成丧尸，回头追自己的队友。</p>
+  <ul class="how">
+    <li class="pc"><b>W A S D</b>走</li><li class="pc"><b>鼠标</b>瞄准，按住开枪</li><li class="pc"><b>空格</b>用道具，变丧尸后是猛扑</li><li class="pc"><b>R</b>装弹</li>
+    <li class="ph"><b>按住屏幕拖动</b>走</li><li class="ph"><b>开枪</b>自动</li><li class="ph"><b>右下按钮</b>用道具，变丧尸后是猛扑</li>
+  </ul>
+  <div class="row"><button class="go" id="start">开始撤离</button><button class="plain mute">关闭声音</button></div>
+</section>
+<section class="panel" id="paused" hidden><h2>暂停</h2><button class="go" id="resume">继续</button><div class="row"><button class="plain" id="restart">重新开始</button><button class="plain mute">关闭声音</button></div></section>
+<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><ul id="faces"></ul><button class="go" id="again">再来一局</button><div id="record"></div></section>
+<script src="escape.js"></script>
+</body>
+</html>

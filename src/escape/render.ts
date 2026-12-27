@@ -1,0 +1,584 @@
+// Draws a round. It only reads the state and keeps for itself what is for the eye alone: sparks,
+// stains, gates sinking into the floor.
+import { CHUNK, FONT, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, popupArt, propArt, sicken } from './art';
+import { BRIDGE, CAPTCHA, CELL, COLS, PAD, PROPS, ROWS, STAGES, WALL } from './map';
+import { GUNS, POPUPS, SHOCK, type GameEvent, type Person, type Popup, type Sim } from './sim';
+
+const TAU = Math.PI * 2;
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string }
+interface Trace { x: number; y: number; to: [number, number][]; t: number; gun: string }
+
+export class Renderer {
+  readonly g: CanvasRenderingContext2D;
+  k = 1;
+  w = 0;
+  h = 0;
+  cam = { x: 600, y: 6300 };
+  me = 0;
+  shake = 0;
+  private dpr = 1;
+  private res = 1;
+  private team!: CanvasImageSource;
+  private ill!: CanvasImageSource;
+  private popups = [0, 1, 2].map(popupArt);
+  private guns: Record<string, HTMLCanvasElement> = { rifle: gunArt('rifle'), shotgun: gunArt('shotgun'), smg: gunArt('smg') };
+  private ground = new Map<number, HTMLCanvasElement>();
+  private blocks: { img: HTMLCanvasElement; h: number }[] = [];
+  private shade: HTMLCanvasElement | null = null;
+  private bits: Bit[] = [];
+  private stains: { x: number; y: number; r: number; n: number; a: number }[] = [];
+  private traces: Trace[] = [];
+  private rings: { x: number; y: number; r: number; t: number; max: number; color: string }[] = [];
+  private flash = new Map<number, number>();
+  private sunk = [0, 0, 0, 0];
+  private tiles = new Float32Array(BRIDGE.h);
+  private click = 0;
+  private t = 0;
+
+  constructor(readonly el: HTMLCanvasElement, sheet: HTMLImageElement) {
+    this.g = el.getContext('2d', { alpha: false })!;
+    this.team = sheet;
+    this.ill = sicken(sheet);
+  }
+
+  size(w: number, h: number): void {
+    this.dpr = Math.min(2, devicePixelRatio || 1);
+    this.w = w;
+    this.h = h;
+    this.el.width = Math.round(w * this.dpr);
+    this.el.height = Math.round(h * this.dpr);
+    // Everybody sees about as much of the way, whatever they play on.
+    this.k = w < h ? Math.max(w / 560, h / 1250) : Math.max(h / 720, w / 1500);
+    const res = Math.min(2, Math.max(1, Math.ceil(this.k * this.dpr * 2) / 2));
+    if (res !== this.res || !this.blocks.length) {
+      this.res = res;
+      this.ground.clear();
+      this.blocks = PROPS.map((p, n) => propArt(p, n, res));
+    }
+    const [c, g] = canvas(w / 4, h / 4);
+    const v = g.createRadialGradient(w / 8, h / 8, Math.min(w, h) / 14, w / 8, h / 8, Math.hypot(w, h) / 7.4);
+    v.addColorStop(0, '#1a0b2400');
+    v.addColorStop(1, '#1a0b24a8');
+    g.fillStyle = v;
+    g.fillRect(0, 0, w / 4, h / 4);
+    this.shade = c;
+  }
+  reset(sim: Sim): void {
+    this.bits = []; this.stains = []; this.traces = []; this.rings = [];
+    this.flash.clear();
+    this.sunk = [0, 0, 0, 0];
+    this.tiles.fill(0);
+    this.click = 0;
+    const p = sim.s.people[this.me];
+    this.cam = { x: p.x, y: p.y - 60 };
+  }
+  /** A place on the screen, on the map. */
+  toMap(x: number, y: number): [number, number] {
+    return [(x - this.w / 2) / this.k + this.cam.x, (y - this.h / 2) / this.k + this.cam.y];
+  }
+
+  // ---- what happened -------------------------------------------------------------
+  private spill(x: number, y: number, n: number, colors: string[], force: number, size = 4): void {
+    for (let i = 0; i < n && this.bits.length < 500; i++) {
+      const a = Math.random() * TAU;
+      const v = force * (0.3 + Math.random());
+      this.bits.push({ x, y, z: 10 + Math.random() * 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 60 + Math.random() * 140, t: 0.5 + Math.random() * 0.4, size: size * (0.6 + Math.random() * 0.8), color: colors[i % colors.length] });
+    }
+  }
+  private stain(x: number, y: number, r: number): void {
+    this.stains.push({ x, y, r, n: Math.floor(Math.random() * 1000), a: 1 });
+    if (this.stains.length > 130) this.stains.shift();
+  }
+  take(sim: Sim, events: GameEvent[]): void {
+    for (const e of events) {
+      if (e.t === 'shot') {
+        this.traces.push({ x: e.x, y: e.y - 14, to: e.to, t: 0.07, gun: e.gun });
+        this.flash.set(e.id, 0.05);
+        if (e.id === this.me) this.shake = Math.max(this.shake, e.gun === 'shotgun' ? 5 : 1.6);
+      } else if (e.t === 'hit') this.spill(e.x, e.y, 2, ['#a8dc3f', '#d4f57a'], 90, 3.5);
+      else if (e.t === 'pop') {
+        this.spill(e.x, e.y, e.kind === 2 ? 26 : 14, ['#b9e84d', '#587f22', '#ff3d4d', '#ffd447'], 150, 5.5);
+        this.stain(e.x, e.y, e.kind === 2 ? 30 : 18);
+      } else if (e.t === 'floor') { this.spill(e.x, e.y, 18, ['#a8dc3f', '#d4f57a', '#fff'], 130, 5); this.stain(e.x, e.y, 24); }
+      else if (e.t === 'turned') {
+        const p = sim.s.people[e.id];
+        this.spill(p.x, p.y, 30, ['#c8ff4a', '#7fb832', '#fff'], 190, 6);
+        this.stain(p.x, p.y, 34);
+        if (e.how === 'claw') this.rings.push({ x: p.x, y: p.y, r: 0, t: 0.5, max: SHOCK, color: '#c8ff4a' });
+        this.shake = Math.max(this.shake, e.id === this.me ? 16 : 5);
+      } else if (e.t === 'freeze') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.5, max: 210, color: '#bff4ff' });
+      else if (e.t === 'pick') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: 40, color: '#fff5dc' });
+      else if (e.t === 'open') this.shake = Math.max(this.shake, 9);
+      else if (e.t === 'over' && sim.s.escaped) this.click = 0.001;
+    }
+  }
+
+  // ---- a frame --------------------------------------------------------------------------
+  /** `mix` is how far between the last two steps the clock stands. */
+  draw(sim: Sim, dt: number, mix: number, focus: { x: number; y: number } | null, look: [number, number]): void {
+    const { g } = this;
+    const s = sim.s;
+    this.t += dt;
+    const me = s.people[this.me];
+    const aim = focus || { x: me.ox + (me.x - me.ox) * mix, y: me.oy + (me.y - me.oy) * mix };
+    const ease = 1 - Math.exp(-dt * (focus ? 2.5 : 9));
+    this.cam.x += (aim.x + look[0] - this.cam.x) * ease;
+    this.cam.y += (aim.y - 30 + look[1] - this.cam.y) * ease;
+    const hw = this.w / 2 / this.k;
+    const hh = this.h / 2 / this.k;
+    this.cam.x = hw * 2 > COLS * CELL ? (COLS * CELL) / 2 : Math.max(hw, Math.min(COLS * CELL - hw, this.cam.x));
+    this.cam.y = Math.max(hh - 60, Math.min(ROWS * CELL - hh + 60, this.cam.y));
+    this.shake *= Math.exp(-dt * 9);
+    const sx = (Math.random() - 0.5) * this.shake;
+    const sy = (Math.random() - 0.5) * this.shake;
+    const f = this.dpr * this.k;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = LOOKS[lookAt(this.cam.y / CELL)].top;
+    g.fillRect(0, 0, this.el.width, this.el.height);
+    g.setTransform(f, 0, 0, f, Math.round((hw - this.cam.x + sx) * f), Math.round((hh - this.cam.y + sy) * f));
+    const x0 = this.cam.x - hw;
+    const y0 = this.cam.y - hh;
+    const y1 = this.cam.y + hh;
+
+    // Ground
+    g.imageSmoothingEnabled = true;
+    const span = CHUNK * CELL;
+    const c0 = Math.max(0, Math.floor(y0 / span));
+    const c1 = Math.min(ROWS / CHUNK - 1, Math.floor(y1 / span));
+    for (let c = c0; c <= c1; c++) {
+      let img = this.ground.get(c);
+      if (!img) this.ground.set(c, (img = groundArt(c, this.res)));
+      g.drawImage(img, 0, c * span, COLS * CELL, span + 0.5);
+    }
+    for (const c of this.ground.keys()) if (c < c0 - 1 || c > c1 + 1) this.ground.delete(c);
+    this.floor(sim, dt, y0, y1);
+
+    // Everything that stands, from the back to the front.
+    const list: [number, () => void][] = [];
+    const r0 = Math.max(0, Math.floor(y0 / CELL) - 1);
+    const r1 = Math.min(ROWS - 1, Math.ceil(y1 / CELL) + 2);
+    for (let r = r0; r <= r1; r++) list.push([(r + 1) * CELL, () => this.wallRow(sim, r)]);
+    PROPS.forEach((p, n) => {
+      const top = p.r * CELL - this.blocks[n].h;
+      const base = (p.r + p.h) * CELL;
+      if (base < y0 || top > y1) return;
+      list.push([base, () => g.drawImage(this.blocks[n].img, p.c * CELL, top, p.w * CELL, p.h * CELL + this.blocks[n].h)]);
+    });
+    STAGES.forEach((st, n) => {
+      if (!st.gate || (st.gate.r + 2) * CELL < y0 || st.gate.r * CELL - 60 > y1) return;
+      if (s.stage > n) this.sunk[n] = Math.min(1, this.sunk[n] + dt * 1.1);
+      if (this.sunk[n] < 1) list.push([(st.gate.r + st.gate.h) * CELL, () => this.gate(n, s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0)]);
+    });
+    for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y)]);
+    for (const w of s.walls) list.push([w.y, () => this.fire(w)]);
+    for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([p.y, () => this.person(sim, p, mix)]);
+    for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([z.y, () => this.popup(z, mix)]);
+    list.sort((a, b) => a[0] - b[0]);
+    g.imageSmoothingEnabled = false;
+    for (const [, fn] of list) fn();
+
+    this.air(dt);
+    if (s.crash < y1 + 40) this.crash(s.crash, x0, y1);
+    this.cursor(sim);
+    this.guide(sim, me, !!focus);
+
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.imageSmoothingEnabled = true;
+    if (this.shade) g.drawImage(this.shade, 0, 0, this.w, this.h);
+    if (!focus && !me.human) { g.fillStyle = '#7fb83222'; g.fillRect(0, 0, this.w, this.h); }
+    if (this.click > 0) {
+      this.click += dt;
+      const a = Math.max(0, 1 - this.click / 0.9);
+      g.fillStyle = `rgba(255,250,235,${a})`;
+      g.fillRect(0, 0, this.w, this.h);
+    }
+  }
+
+  private floor(sim: Sim, dt: number, y0: number, y1: number): void {
+    const { g } = this;
+    const s = sim.s;
+    for (const q of this.stains) {
+      if (q.y < y0 - 50 || q.y > y1 + 50) continue;
+      g.fillStyle = '#8fc93a';
+      g.globalAlpha = 0.5;
+      for (let i = 0; i < 7; i++) {
+        const a = chance(q.n, i) * TAU;
+        const d = chance(q.n, i, 1) * q.r;
+        const z = q.r * (0.25 + 0.4 * chance(q.n, i, 2));
+        g.fillRect(Math.round((q.x + Math.cos(a) * d) / 4) * 4, Math.round((q.y + Math.sin(a) * d * 0.7) / 4) * 4, Math.ceil(z / 4) * 4, Math.ceil(z / 7) * 4);
+      }
+    }
+    g.globalAlpha = 1;
+    // The bridge comes in tile by tile.
+    for (let n = 0; n < BRIDGE.h; n++) {
+      const r = BRIDGE.r + BRIDGE.h - 1 - n;
+      if (n < s.bridge) this.tiles[n] = Math.min(1.6, this.tiles[n] + dt * 2.6);
+      if (!this.tiles[n] || r * CELL > y1 || r * CELL < y0 - CELL) continue;
+      for (let c = 0; c < BRIDGE.w; c++) for (let q = 0; q < 4; q++) {
+        const a = Math.max(0, Math.min(1, this.tiles[n] - chance(c, r, q) * 0.6));
+        if (!a) continue;
+        const z = 20 * a;
+        const x = (BRIDGE.c + c) * CELL + (q & 1) * 20 + (20 - z) / 2;
+        const y = r * CELL + (q >> 1) * 20 + (20 - z) / 2 - (1 - a) * 60;
+        g.fillStyle = bridgeColor(c, r, q);
+        g.fillRect(x, y, z + 0.4, z + 0.4);
+      }
+      if (n === s.bridge - 1 && n < BRIDGE.h - 1) { g.fillStyle = '#fff5dc'; g.fillRect(BRIDGE.c * CELL, r * CELL, BRIDGE.w * CELL, 4); }
+    }
+    if (s.stage === 2 && s.bridge < BRIDGE.h && s.bridge === 0) {
+      g.strokeStyle = '#fff5dc77'; g.lineWidth = 3; g.setLineDash([12, 10]);
+      g.strokeRect(BRIDGE.c * CELL, BRIDGE.r * CELL, BRIDGE.w * CELL, BRIDGE.h * CELL);
+      g.setLineDash([]);
+    }
+    // The captcha.
+    if (CAPTCHA.y > y0 - 250 && CAPTCHA.y < y1 + 250) {
+      const on = s.stage === 1 && s.phase === 'hold';
+      const done = s.stage > 1 ? 1 : on ? s.done : 0;
+      g.fillStyle = '#fff6e2'; g.globalAlpha = 0.28;
+      g.beginPath(); g.arc(CAPTCHA.x, CAPTCHA.y, CAPTCHA.r, 0, TAU); g.fill();
+      g.globalAlpha = 1;
+      g.lineWidth = 7; g.strokeStyle = '#7a3329aa'; g.stroke();
+      g.strokeStyle = done >= 1 ? '#fff6e2' : '#2f7de1'; g.lineWidth = 9;
+      g.beginPath(); g.arc(CAPTCHA.x, CAPTCHA.y, CAPTCHA.r, -Math.PI / 2, -Math.PI / 2 + TAU * done); g.stroke();
+      const sign = CAPTCHA.y + 118;
+      g.fillStyle = '#fffdf5'; g.beginPath(); g.roundRect(CAPTCHA.x - 118, sign - 32, 236, 64, 6); g.fill();
+      g.strokeStyle = '#c9a985'; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = '#43292c'; g.lineWidth = 3; g.strokeRect(CAPTCHA.x - 100, sign - 14, 28, 28);
+      if (done >= 1) { g.strokeStyle = '#2f9e77'; g.lineWidth = 6; g.beginPath(); g.moveTo(CAPTCHA.x - 96, sign); g.lineTo(CAPTCHA.x - 87, sign + 9); g.lineTo(CAPTCHA.x - 70, sign - 14); g.stroke(); }
+      g.font = `800 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#43292c';
+      g.fillText('我不是丧尸', CAPTCHA.x - 58, sign + 1);
+    }
+    // The way out: a new tab.
+    if (PAD.y > y0 - 200 && PAD.y < y1 + 200) {
+      const hot = s.phase === 'board' ? 0.5 + 0.5 * Math.sin(this.t * 9) : 0;
+      g.fillStyle = '#98563a'; g.beginPath(); g.roundRect(PAD.x - PAD.r, PAD.y - PAD.r + 10, PAD.r * 2, PAD.r * 2, 38); g.fill();
+      g.fillStyle = s.phase === 'board' ? `rgb(${47 + hot * 60},${125 + hot * 60},225)` : '#fffdf5';
+      g.beginPath(); g.roundRect(PAD.x - PAD.r, PAD.y - PAD.r, PAD.r * 2, PAD.r * 2, 38); g.fill();
+      g.strokeStyle = s.phase === 'board' ? '#fffdf5' : '#e9c684'; g.lineWidth = 6; g.beginPath(); g.roundRect(PAD.x - PAD.r + 12, PAD.y - PAD.r + 12, PAD.r * 2 - 24, PAD.r * 2 - 24, 28); g.stroke();
+      g.fillStyle = s.phase === 'board' ? '#fffdf5' : '#c4744c';
+      g.fillRect(PAD.x - 40, PAD.y - 34, 80, 16); g.fillRect(PAD.x - 8, PAD.y - 66, 16, 80);
+      g.font = `900 27px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('新标签页', PAD.x, PAD.y + 62);
+    }
+    for (const [c, r, from] of STAGES[s.stage].vents) {
+      if (s.phase === 'run' || (s.phase === 'hold' && s.done < from)) continue;
+      const x = c * CELL + 20;
+      const y = r * CELL + 20;
+      if (y > s.crash || y < y0 - 60 || y > y1 + 60) continue;
+      for (let i = 3; i > 0; i--) {
+        g.fillStyle = ['#1b2b10', '#4f7d1f', '#b9e84d'][3 - i] + (i === 3 ? '' : 'dd');
+        const q = i * 11 + Math.sin(this.t * 5 + i) * 3;
+        g.beginPath(); g.ellipse(x, y, q * 1.25, q * 0.8, 0, 0, TAU); g.fill();
+      }
+    }
+  }
+
+  private wallRow(sim: Sim, r: number): void {
+    const { g } = this;
+    const k = LOOKS[lookAt(r)];
+    const wall = (c: number, q: number) => q < 0 || q >= ROWS || c < 0 || c >= COLS || (sim.grid[q * COLS + c] === WALL && !PROP_CELLS[q * COLS + c]);
+    for (let c = 0; c < COLS; c++) {
+      if (!wall(c, r)) continue;
+      let e = c;
+      while (e < COLS && wall(e, r)) e++;
+      const x = c * CELL;
+      const w = (e - c) * CELL;
+      const y = r * CELL - WALL_H;
+      g.fillStyle = k.top;
+      g.fillRect(x, y, w, CELL + 0.5);
+      for (let i = c; i < e; i++) {
+        if (chance(i, r, 5) < 0.12) { g.fillStyle = k.rim; g.fillRect(i * CELL + 8, y + 12, 14 + chance(i, r, 6) * 16, 5); }
+        if (!wall(i, r - 1)) { g.fillStyle = k.rim; g.fillRect(i * CELL, y, CELL, 5); }
+        if (i === c && c > 0) { g.fillStyle = k.rim; g.fillRect(x, y, 5, CELL); }
+        if (i === e - 1 && e < COLS) { g.fillStyle = k.rim; g.fillRect(e * CELL - 5, y, 5, CELL); }
+        if (wall(i, r + 1)) continue;
+        const fy = y + CELL;
+        g.fillStyle = k.face;
+        g.fillRect(i * CELL, fy, CELL + 0.5, WALL_H);
+        g.fillStyle = k.rim;
+        g.fillRect(i * CELL, fy - 5, CELL + 0.5, 5);
+        for (let q = 0; q < 2; q++) if (chance(i, r, 8 + q) < 0.42) {
+          g.fillStyle = k.lit;
+          g.globalAlpha = 0.35 + 0.65 * chance(i, r, 10 + q);
+          g.fillRect(i * CELL + 7 + q * 16, fy + 12, 9, 12);
+          g.globalAlpha = 1;
+        }
+      }
+      c = e;
+    }
+  }
+
+  private gate(n: number, done: number): void {
+    const { g } = this;
+    const q = STAGES[n].gate!;
+    const x = q.c * CELL;
+    const w = q.w * CELL;
+    const h = 62 * (1 - this.sunk[n]);
+    const y = q.r * CELL - h;
+    const d = q.h * CELL;
+    g.fillStyle = '#9fb0c9'; g.fillRect(x, y + d, w, h);
+    g.fillStyle = '#e9eef7'; g.fillRect(x, y, w, d);
+    g.fillStyle = '#2f7de1'; g.fillRect(x, y, w, 22);
+    g.fillStyle = '#fff'; g.font = `800 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText(n === 0 ? '正在下载 出口.zip' : '安全验证', x + 10, y + 12);
+    g.fillStyle = '#ff5a5f'; g.fillRect(x + w - 20, y + 5, 12, 12);
+    g.fillStyle = '#b8c4d8'; g.fillRect(x + 14, y + 36, w - 28, 26);
+    g.fillStyle = done >= 1 ? '#2f9e77' : '#f0a02f'; g.fillRect(x + 14, y + 36, (w - 28) * done, 26);
+    g.fillStyle = '#22304a'; g.font = `900 19px ${FONT}`; g.textAlign = 'center';
+    g.fillText(`${Math.floor(done * 100)}%`, x + w / 2, y + 50);
+  }
+
+  private pickup(kind: string, x: number, y: number): void {
+    const { g } = this;
+    const b = Math.sin(this.t * 3 + x) * 3;
+    g.fillStyle = '#0003'; g.beginPath(); g.ellipse(x, y + 4, 19, 8, 0, 0, TAU); g.fill();
+    g.fillStyle = '#fff5dc66'; g.beginPath(); g.ellipse(x, y + 2, 24, 11, 0, 0, TAU); g.fill();
+    if (kind === 'freeze' || kind === 'wall') itemIcon(g, kind, x, y - 20 + b, 32);
+    else g.drawImage(this.guns[kind], x - 24, y - 26 + b, 50, 20);
+  }
+
+  private fire(w: { x: number; y: number; dx: number; dy: number; t: number }): void {
+    const { g } = this;
+    for (let i = -10; i <= 10; i++) {
+      const x = w.x - w.dy * i * 10;
+      const y = w.y + w.dx * i * 10;
+      const h = Math.min(1, w.t * 1.5) * (26 + 16 * Math.sin(this.t * 13 + i * 2.3) + 8 * Math.sin(this.t * 29 + i));
+      g.fillStyle = '#e8483f'; g.fillRect(x - 6, y - h, 12, h + 4);
+      g.fillStyle = '#ffb21f'; g.fillRect(x - 4, y - h * 0.66, 8, h * 0.66 + 3);
+      g.fillStyle = '#fff3b0'; g.fillRect(x - 2, y - h * 0.3, 4, h * 0.3 + 2);
+    }
+  }
+
+  private person(sim: Sim, p: Person, mix: number): void {
+    const { g } = this;
+    const x = p.ox + (p.x - p.ox) * mix;
+    const y = p.oy + (p.y - p.oy) * mix;
+    const mine = p.id === this.me && !!p.live;
+    const moving = Math.hypot(p.mx, p.my) > 0.1 && !p.down && !p.turn;
+    const a = p.human ? p.aim : moving ? Math.atan2(p.my, p.mx) : p.aim;
+    const dir = Math.abs(Math.cos(a)) > 0.72 ? (Math.cos(a) > 0 ? 1 : 2) : Math.sin(a) > 0 ? 0 : 3;
+    const step = moving ? [1, 0, 2, 0][Math.floor(p.walk * 9) % 4] : 0;
+    const z = 1.22;
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 19, 8, 0, 0, TAU); g.fill();
+    if (mine) { g.strokeStyle = p.human ? '#fffdf5' : '#c8ff4a'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 1, 24, 11, 0, 0, TAU); g.stroke(); }
+    g.save();
+    g.translate(x, y + 3);
+    if (p.turn) g.translate((Math.random() - 0.5) * 5, 0);
+    if (p.down) { g.translate(0, -8); g.rotate(p.id % 2 ? 1.45 : -1.45); g.translate(0, 20); g.globalAlpha = p.down < 1 ? 0.6 + 0.4 * Math.sin(p.down * 25) : 1; }
+    if (p.leap) g.translate(0, -26 * Math.sin((p.leap / 0.34) * Math.PI));
+    const gun = () => {
+      if (!p.human) return;
+      const kick = this.flash.has(p.id) ? 4 : 0;
+      g.save();
+      g.translate(Math.cos(a) * (8 - kick), -17 + Math.sin(a) * 5);
+      g.rotate(a);
+      if (Math.cos(a) < 0) g.scale(1, -1);
+      if (p.reload) g.rotate(0.7);
+      g.drawImage(this.guns[p.gun], -8, -8, 39, 15.6);
+      if (this.flash.has(p.id)) {
+        g.fillStyle = '#fff3b0'; g.fillRect(30, -8, 13, 11); g.fillStyle = '#ffb21f'; g.fillRect(41, -5, 9, 5);
+      }
+      g.restore();
+    };
+    if (dir === 3) gun();
+    const sick = !p.human && (!p.turn || Math.floor(p.turn * 12) % 2 === 0);
+    g.drawImage(sick ? this.ill : this.team, (dir * 3 + step) * SHEET.w, p.skin * SHEET.h, SHEET.w, SHEET.h, -SHEET.ax * z, -SHEET.ay * z, SHEET.w * z, SHEET.h * z);
+    if (dir !== 3) gun();
+    if (p.claw) {
+      g.strokeStyle = '#fff'; g.lineWidth = 3;
+      for (let i = -1; i < 2; i++) { g.beginPath(); g.arc(Math.cos(a) * 16 + i * 5, -24 + Math.sin(a) * 14, 13, -1.2, 0.8); g.stroke(); }
+    }
+    g.restore();
+    if (p.ice) this.ice(x, y, 21);
+    if (p.reload) {
+      const q = 1 - p.reload / GUNS[p.gun].reload;
+      g.fillStyle = '#1a0b24aa'; g.fillRect(x - 17, y - 58, 34, 6);
+      g.fillStyle = '#ffd447'; g.fillRect(x - 16, y - 57, 32 * q, 4);
+    }
+    // A name shows which zombie was whom. In a crowd of teammates they would only cover each other.
+    if (p.down || (p.human && !mine && sim.s.people.some((q) => q !== p && !q.escaped && Math.abs(q.x - p.x) < 62 && Math.abs(q.y - p.y) < 46))) return;
+    g.font = `700 12.5px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.lineJoin = 'round';
+    g.strokeStyle = '#1a0b24cc'; g.strokeText(p.name, x, y - 68);
+    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(p.name, x, y - 68);
+  }
+  private ice(x: number, y: number, r: number): void {
+    const { g } = this;
+    g.fillStyle = '#bff4ff99'; g.fillRect(x - r, y - r * 2.1, r * 2, r * 2.3);
+    g.fillStyle = '#ffffffcc'; g.fillRect(x - r + 3, y - r * 2.1 + 3, 5, r); g.fillRect(x - r, y - r * 2.1, r * 2, 3);
+  }
+
+  private popup(z: Popup, mix: number): void {
+    const { g } = this;
+    const x = z.ox + (z.x - z.ox) * mix;
+    const y = z.oy + (z.y - z.oy) * mix;
+    const f = z.claw ? 2 : Math.floor(z.walk * (z.kind === 1 ? 9 : 6)) % 2;
+    const q = z.kind === 2 ? 1.75 : 1.35;
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, POPUPS[z.kind].r + 5, 7, 0, 0, TAU); g.fill();
+    g.save();
+    g.translate(x, y + 3 - (f === 1 && !z.ice ? 2 : 0));
+    if (z.slow && !z.ice) g.rotate(Math.sin(this.t * 40) * 0.07);
+    g.scale(z.face < 0 ? -q : q, q);
+    g.drawImage(this.popups[z.kind][f], -19, -39);
+    g.restore();
+    if (z.ice) this.ice(x, y, POPUPS[z.kind].r + 7);
+    else if (z.claw) { g.fillStyle = '#ff3d4d'; g.fillRect(x - 2.5, y - 39 * q - 12, 5, 9); g.fillRect(x - 2.5, y - 39 * q - 1, 5, 4); }
+  }
+
+  private air(dt: number): void {
+    const { g } = this;
+    for (const t of this.traces) {
+      g.strokeStyle = t.gun === 'shotgun' ? '#ffe9a8' : '#fff7d0';
+      g.lineWidth = t.gun === 'shotgun' ? 1.6 : 2.4;
+      g.globalAlpha = Math.max(0, t.t / 0.07);
+      g.beginPath();
+      for (const [x, y] of t.to) {
+        // Only the far part of the way, so that shots look like they fly.
+        const a = 0.75 * (1 - t.t / 0.07);
+        g.moveTo(t.x + (x - t.x) * a, t.y + (y - 14 - t.y) * a);
+        g.lineTo(x, y - 14);
+      }
+      g.stroke();
+      t.t -= dt;
+    }
+    g.globalAlpha = 1;
+    this.traces = this.traces.filter((t) => t.t > 0);
+    for (const b of this.bits) {
+      b.t -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vz -= 520 * dt; b.z += b.vz * dt;
+      if (b.z < 0) { b.z = 0; b.vz *= -0.35; b.vx *= 0.6; b.vy *= 0.6; }
+      g.fillStyle = b.color;
+      const q = b.size * Math.min(1, b.t * 4);
+      g.fillRect(b.x - q / 2, b.y - b.z - q / 2, q, q);
+    }
+    this.bits = this.bits.filter((b) => b.t > 0);
+    for (const r of this.rings) {
+      r.t -= dt;
+      r.r += (r.max - r.r) * (1 - Math.exp(-dt * 9));
+      g.strokeStyle = r.color; g.globalAlpha = Math.max(0, Math.min(1, r.t * 2.2)); g.lineWidth = 9;
+      g.beginPath(); g.ellipse(r.x, r.y - 8, r.r, r.r * 0.86, 0, 0, TAU); g.stroke();
+    }
+    g.globalAlpha = 1;
+    this.rings = this.rings.filter((r) => r.t > 0);
+    for (const [id, t] of this.flash) if (t - dt > 0) this.flash.set(id, t - dt); else this.flash.delete(id);
+  }
+
+  /** The blue screen that eats the page from below. */
+  private crash(y: number, x0: number, y1: number): void {
+    const { g } = this;
+    const beat = Math.floor(this.t * 10);
+    g.fillStyle = '#0f5be0';
+    g.fillRect(x0 - 20, y, 2 * (this.w / this.k), Math.max(0, y1 - y) + 40);
+    for (let c = 0; c < COLS * 2; c++) {
+      const h = 6 + chance(c, beat) * 26;
+      g.fillStyle = '#0f5be0'; g.fillRect(c * 20, y - h, 20.5, h + 1);
+      if (chance(c, beat, 1) < 0.24) { g.fillStyle = chance(c, beat, 2) < 0.5 ? '#fff' : '#7fc4ff'; g.fillRect(c * 20, y - h - 4 - chance(c, beat, 3) * 26, 20, 5); }
+    }
+    g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.font = `400 96px ${FONT}`; g.fillText(':(', 330, y + 40);
+    g.font = `600 22px ${FONT}`; g.fillText('这部分网页已经崩溃。', 332, y + 160);
+    g.fillText('别回头，往上跑。', 332, y + 192);
+  }
+
+  /** The big pointer that comes to click the new tab. */
+  private cursor(sim: Sim): void {
+    const s = sim.s;
+    if (s.stage !== 3 || (s.phase === 'run' && !this.click)) return;
+    const { g } = this;
+    const near = s.phase === 'hold' ? s.done : 1;
+    let lift = 1000 * (1 - near) ** 1.6 + 130 + Math.sin(this.t * 2.4) * 7;
+    if (s.phase === 'board' && s.board < 0.35) lift *= s.board / 0.35;
+    if (s.phase === 'over') lift = s.escaped ? 0 : lift;
+    g.fillStyle = '#1a0b2444';
+    g.beginPath(); g.ellipse(PAD.x + 34, PAD.y + 14, 62 - lift * 0.02, 26 - lift * 0.01, 0, 0, TAU); g.fill();
+    g.save();
+    g.translate(PAD.x - 6, PAD.y - 14 - lift);
+    g.scale(5.4, 5.4);
+    g.beginPath();
+    for (const [x, y] of [[0, 0], [0, 17], [4, 13.2], [7, 20], [10, 18.7], [7.1, 12.2], [12.4, 12.2]]) g.lineTo(x, y);
+    g.closePath();
+    g.lineJoin = 'round'; g.strokeStyle = '#2b1a30'; g.lineWidth = 2.2; g.stroke();
+    g.fillStyle = '#fff'; g.fill();
+    g.restore();
+  }
+
+  /** A small arrow next to the player: where to go, or whom to go after. */
+  private guide(sim: Sim, me: Person, demo: boolean): void {
+    if (demo || me.escaped || me.turn || me.down) return;
+    const s = sim.s;
+    let v: [number, number];
+    if (!me.human) v = sim.along(sim.prey, me.x, me.y);
+    else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
+    else if (s.phase === 'board' && Math.hypot(PAD.x - me.x, PAD.y - me.y) > PAD.r) v = [PAD.x - me.x, PAD.y - me.y];
+    else if (s.stage === 1 && s.phase === 'hold' && Math.hypot(CAPTCHA.x - me.x, CAPTCHA.y - me.y) > CAPTCHA.r) v = [CAPTCHA.x - me.x, CAPTCHA.y - me.y];
+    else return;
+    const { g } = this;
+    const d = 64 + Math.sin(this.t * 6) * 4;
+    const n = Math.hypot(v[0], v[1]);
+    if (!n) return;
+    this.turnTo(Math.atan2(v[1], v[0]));
+    g.save();
+    g.translate(me.x + Math.cos(this.way) * d, me.y - 14 + Math.sin(this.way) * d);
+    g.rotate(this.way);
+    g.fillStyle = me.human ? '#ffd447' : '#c8ff4a'; g.strokeStyle = '#2b1a30'; g.lineWidth = 3; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(13, 0); g.lineTo(-8, -11); g.lineTo(-3, 0); g.lineTo(-8, 11); g.closePath(); g.stroke(); g.fill();
+    g.restore();
+  }
+  private way = 0;
+  private turnTo(a: number): void {
+    const d = ((((a - this.way + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+    this.way += d * 0.14;
+  }
+
+  /** The strip on top: everybody's head, and how far everybody is. */
+  strip(sim: Sim, el: HTMLCanvasElement): void {
+    const g = el.getContext('2d')!;
+    const s = sim.s;
+    const W = 480;
+    const H = 66;
+    if (el.width !== W * 2) { el.width = W * 2; el.height = H * 2; }
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.imageSmoothingEnabled = false;
+    s.people.forEach((p, i) => {
+      const x = i * 40;
+      g.fillStyle = p.id === this.me && p.live ? '#ffd447' : '#fff3';
+      g.beginPath(); g.roundRect(x + 2, 1, 36, 36, 8); g.fill();
+      g.fillStyle = p.human ? '#4a2d48' : '#26380f';
+      g.beginPath(); g.roundRect(x + 4, 3, 32, 32, 6); g.fill();
+      g.drawImage(p.human ? this.team : this.ill, 9, p.skin * SHEET.h + 20, 36, 32, x + 3, 5, 34, 30);
+    });
+    const at = (y: number) => 12 + (1 - Math.max(0, Math.min(1, (y - PAD.y) / (6400 - PAD.y)))) * (W - 24);
+    g.fillStyle = '#1a0b24aa'; g.beginPath(); g.roundRect(6, 46, W - 12, 12, 6); g.fill();
+    if (s.crash < 6400) { g.fillStyle = '#2f7de1'; g.beginPath(); g.roundRect(6, 46, Math.max(6, at(s.crash) - 6), 12, 6); g.fill(); }
+    STAGES.forEach((st, n) => {
+      const x = at(n === 3 ? PAD.y : (st.post.r + st.post.h / 2) * CELL);
+      g.fillStyle = s.stage > n ? '#fff' : s.stage === n ? '#ffd447' : '#9b8297';
+      g.strokeStyle = '#1a0b24'; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(x - 7, 45, 14, 14, 4); g.fill(); g.stroke();
+    });
+    for (const p of [...s.people].sort((a, b) => +(a.id === this.me) - +(b.id === this.me))) {
+      if (p.escaped) continue;
+      g.fillStyle = p.id === this.me && p.live ? '#ff5a3c' : p.human ? '#fff' : '#a8dc3f';
+      g.beginPath(); g.arc(at(p.y), 52, p.id === this.me && p.live ? 6 : 4, 0, TAU); g.fill();
+      g.strokeStyle = '#1a0b24'; g.lineWidth = 1.5; g.stroke();
+    }
+  }
+}
+
+export function itemIcon(g: CanvasRenderingContext2D, kind: string, x: number, y: number, z: number): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(z / 32, z / 32);
+  g.lineJoin = 'round';
+  if (kind === 'freeze') {
+    g.fillStyle = '#e4fbff'; g.strokeStyle = '#1f6f93'; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(-13, -13, 26, 26, 7); g.stroke(); g.fill();
+    g.lineWidth = 2.6; g.strokeStyle = '#2a9ccb';
+    for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; g.beginPath(); g.moveTo(Math.cos(a) * 9, Math.sin(a) * 9); g.lineTo(-Math.cos(a) * 9, -Math.sin(a) * 9); g.stroke(); }
+  } else {
+    g.fillStyle = '#e8483f'; g.strokeStyle = '#5a1420'; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(-13, -13, 26, 26, 7); g.stroke(); g.fill();
+    g.fillStyle = '#ffd447'; g.beginPath(); g.moveTo(0, -10); g.quadraticCurveTo(9, 0, 6, 7); g.quadraticCurveTo(0, 13, -6, 7); g.quadraticCurveTo(-9, 2, -3, -2); g.quadraticCurveTo(0, -4, 0, -10); g.fill();
+    g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(0, 5, 3.4, 0, TAU); g.fill();
+  }
+  g.restore();
+}
