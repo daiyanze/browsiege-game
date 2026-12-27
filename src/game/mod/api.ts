@@ -18,6 +18,11 @@ export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb'
 export type BaseWeapon = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart';
 export type BaseBoost = 'damage' | 'haste' | 'crit' | 'multi' | 'maxHp' | 'regen' | 'armor' | 'dodge' | 'speed' | 'range' | 'magnet' | 'calm';
 
+/** Everything the shop sells. */
+export type BaseItem =
+  | BaseBoost | 'boldLine' | 'hotKey' | 'autoClick' | 'redDot' | 'forceQuit' | 'adminMode' | 'passLock' | 'twoFactor' | 'sandBox' | 'fireWall' | 'backupDisk'
+  | 'recycleBin' | 'autoFill' | 'softReload' | 'hardReset' | 'deskLink' | 'turboMode' | 'backKey' | 'preLoad' | 'saleCode' | 'cashBack' | 'thirdParty' | 'forYou' | 'popupSub';
+
 export interface ModDef {
   api: 1;
   /** Lower-case letters, digits and dashes. Never changes once the mod is out. */
@@ -40,7 +45,7 @@ export interface Numbers {
   player?: { hp?: number; speed?: number; magnet?: number };
   foes?: Partial<Record<BaseFoe, { hp?: number; speed?: number; touch?: number; bytes?: number }>>;
   weapons?: Partial<Record<BaseWeapon, { dmg?: number; cd?: number; range?: number }>>;
-  boosts?: Partial<Record<BaseBoost, { price?: number; max?: number }>>;
+  boosts?: Partial<Record<BaseItem, { price?: number; max?: number }>>;
   rules?: {
     /** Multiplies the number of foes in every wave. */
     crowd?: number;
@@ -143,6 +148,10 @@ export interface BoostDef {
   price: number;
   /** How often it can be bought. Default 5. */
   max?: number;
+  /** How seldom the shop has it. Rare ones turn up from the third wave on. Default 'common'. */
+  tier?: 'common' | 'uncommon' | 'rare';
+  /** Shown in the shop, about 16 by 16 pixels. Without one it gets a plain box. */
+  picture?: Picture;
   /** Counts as this many of the game's own boosts, for example { damage: 2, armor: -1 }. */
   like?: Partial<Record<Exclude<BaseBoost, 'maxHp'>, number>>;
   /** Called when it is bought. `count` is how many the player has now. */

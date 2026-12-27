@@ -9,7 +9,7 @@ const INK = '#0b0f1a';
 /** Size of one pixel on the page. The same as the player's own. */
 const SCALE = 1.5;
 
-type Rect = [color: string, x: number, y: number, w: number, h: number];
+export type Rect = [color: string, x: number, y: number, w: number, h: number];
 
 const DARK = '#3b4358';
 const ART: Record<WeaponId, { w: number; h: number; rects: Rect[] }> = {
@@ -81,10 +81,16 @@ export function armPic(id: string, own?: WeaponDef): Pic {
 
 function build(id: WeaponId): Pic {
   const { w, h, rects } = ART[id];
+  return rectPic(w, h, rects);
+}
+
+/** Paints rectangles with an outline around them. `edge` is extra room for it on every side. */
+export function rectPic(w: number, h: number, rects: Rect[], edge = 0): Pic {
   const img = document.createElement('canvas');
-  img.width = w;
-  img.height = h;
+  img.width = w + edge * 2;
+  img.height = h + edge * 2;
   const c = img.getContext('2d')!;
+  c.translate(edge, edge);
   // The outline is the same shape in ink, one pixel off to each side.
   c.fillStyle = INK;
   for (const [, x, y, rw, rh] of rects) {
@@ -95,5 +101,5 @@ function build(id: WeaponId): Pic {
     c.fillStyle = color;
     c.fillRect(x, y, rw, rh);
   }
-  return { img, w: w * SCALE, h: h * SCALE };
+  return { img, w: img.width * SCALE, h: img.height * SCALE };
 }

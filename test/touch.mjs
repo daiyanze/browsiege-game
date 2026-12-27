@@ -9,6 +9,8 @@ import { extname, resolve } from 'node:path';
 const out = resolve('test/out');
 mkdirSync(out, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+/** The level page is Chinese. Other languages come from its lang attribute. */
+let pageLang = 'zh-CN';
 const server = createServer((q, r) => {
   const path = q.url.split('?')[0];
   if (path === '/') {
@@ -18,7 +20,7 @@ const server = createServer((q, r) => {
   try {
     const body = readFileSync('dist-web' + path);
     r.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'access-control-allow-origin': '*' });
-    r.end(body);
+    r.end(path.startsWith('/level-') ? body.toString().replace('lang="zh-CN"', `lang="${pageLang}"`) : body);
   } catch {
     r.writeHead(404).end();
   }
@@ -32,11 +34,12 @@ const check = (name, ok, extra = '') => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function open(device) {
-  const context = await browser.newContext({ ...devices[device], locale: 'zh-CN' });
+async function open(device, locale = 'zh-CN') {
+  const context = await browser.newContext({ ...devices[device], locale });
   const page = await context.newPage();
   page.on('pageerror', (e) => check('no page errors', false, e.message));
   page.on('console', (m) => m.type() === 'error' && check('no console errors', false, m.text()));
+  pageLang = locale;
   await page.goto(url);
   let game;
   for (let i = 0; i < 100 && !game; i++) {
@@ -209,6 +212,32 @@ try {
   });
   await small.shot('67-shop-small');
   check('a full shop fits on a small phone', fits);
+  // All 36 items at once, more than a run ever has.
+  await small.game.evaluate(() => { const t = window.__browsiege.layer; t.drawSheet('thirdParty'); });
+  await sleep(100);
+  const sheet = await small.game.evaluate(() => {
+    const u = window.__browsiege.layer.ui;
+    const box = u.screenEl.firstElementChild;
+    return [box.scrollHeight <= box.clientHeight + 1, box.scrollWidth <= box.clientWidth + 1, u.hot.length, u.hot.every((h) => h.el.getBoundingClientRect().bottom <= innerHeight)];
+  });
+  await small.shot('69-sheet-small');
+  // French is the longest language, and these the longest texts.
+  const long = await open('iPhone SE', 'fr-FR');
+  const longFits = await long.game.evaluate(() => {
+    const t = window.__browsiege.layer;
+    t.arms = ['hammer', 'pistol', 'shield', 'rocket'].map((id) => ({ id, level: 2, cd: 0 }));
+    for (const b in t.boosts) t.boosts[b] = 1;
+    t.wave = 6;
+    t.bytes = 99;
+    t.openShop();
+    t.wares = ['multi', 'forceQuit', 'autoFill', 'preLoad'].map((boost) => ({ what: { boost }, price: 40, full: 40, sold: false }));
+    t.drawShop();
+    const box = t.ui.screenEl.firstElementChild;
+    return [t.ui.screenEl.querySelector('.name').textContent, box.scrollHeight - box.clientHeight];
+  });
+  await long.shot('70-shop-long');
+  check('the longest texts fit too', longFits[0] === 'Trop d’onglets' && longFits[1] <= 1, longFits.join());
+  check('the sheet fits as well', sheet.join() === 'true,true,37,true', sheet.join());
 } finally {
   await browser.close();
   server.close();

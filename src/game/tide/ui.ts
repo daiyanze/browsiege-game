@@ -46,6 +46,21 @@ const CSS = `
 .card .art{height:66px;margin-top:10px;display:grid;place-items:center;background:#0b0f1a}
 .card .name{font-size:18px;font-weight:700;margin:12px 0 5px}
 .card .about{color:#c4ccdf}
+.card .cost{display:block;margin-top:2px}
+.box .good{color:#8ff0b0}.box .cost{color:#ff9a9a}
+.card.t0{border-top-color:#8a93a6}.card.t1{border-top-color:#3df5ff}.card.t2{border-top-color:#ffe14d}
+.card.t0 .top{color:#c9d2e6}.card.t1 .top{color:#3df5ff}.card.t2 .top{color:#ffe14d}
+.items{display:flex;flex-wrap:wrap;margin-top:12px;gap:6px;align-items:center;color:#c4ccdf}
+.item{position:relative;width:44px;height:44px;display:grid;place-items:center;background:#141a29;border-bottom:3px solid #8a93a6}
+.item.t1{border-color:#3df5ff}.item.t2{border-color:#ffe14d}
+.item.over,.item.picked{background:#2c3550}
+.item b{position:absolute;right:2px;bottom:0;color:#fff;font-size:13px;text-shadow:1px 1px 0 #0b0f1a,-1px 1px 0 #0b0f1a,1px -1px 0 #0b0f1a,-1px -1px 0 #0b0f1a}
+.tip{min-height:21px;margin-top:8px;color:#c4ccdf}
+.tip b{color:#fff;margin-right:8px}.tip span{margin-right:8px}
+.sheet{display:grid;grid-template-columns:repeat(2,1fr);gap:0 34px;margin:16px 0 18px;font-size:15px}
+.sheet div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #232b40}
+.sheet b{color:#fff;white-space:nowrap}
+@media (max-height:720px){.box{padding:12px 20px}.cards{margin:10px 0}.card{padding:9px 12px;min-height:150px}.card .art{height:58px;margin-top:6px}.card .name{margin:7px 0 3px}.card .price{padding-top:4px}.box .notes{margin-top:8px}.items{margin-top:6px}.item{height:40px}.tip{margin-top:4px}.acts{margin-top:8px}.sheet{margin:8px 0}.sheet div{padding:2px 0}}
 .card .price{margin-top:auto;padding-top:8px;color:#ffe14d;font-weight:700;font-size:16px}
 .box .notes{color:#c4ccdf;margin-top:14px;display:flex;justify-content:space-between;gap:6px 24px;flex-wrap:wrap}
 .acts{display:flex;gap:10px 14px;flex-wrap:wrap;margin-top:16px}
@@ -90,14 +105,31 @@ const TOUCH_CSS = `
 .touch .card .top{order:2;justify-content:flex-end}
 .touch .card .about{order:3;font-size:17px;line-height:1.35}
 .touch .card .price{order:4;margin:0;padding:0;font-size:21px;text-align:right;align-self:center;white-space:nowrap}
+.touch .items{gap:5px}
+.touch .item{width:46px;height:46px}
+.touch .tip{font-size:16px;min-height:48px;line-height:1.35}
+.touch .shop .tip,.touch .shop .arms-note{display:none}
+.touch .shop .act{flex-basis:28%;padding:6px 4px;font-size:16px;line-height:1.2}
+.touch .items{margin-top:8px}
+.touch .shop .card{position:relative}
+.touch .shop .card .top{position:absolute;right:14px;top:9px;font-size:16px}
+.touch .shop .card .name{grid-column:2/4;padding-right:122px}
+.touch .shop .items{flex-wrap:nowrap;white-space:nowrap}
+.touch .shop .item{flex:none;width:38px;height:38px}
+.touch .shop .item b{font-size:12px}
+.touch .sheet{gap:0 20px;font-size:16px;margin:12px 0}
 .touch .box .notes{margin-top:0;font-size:16px;line-height:1.35;flex-direction:column;gap:3px}
 .touch .box.lost .notes{margin-top:14px;font-size:18px}
 .touch .box kbd{display:none}
 .touch .acts{gap:10px;margin-top:14px}
 .touch .act{flex:1 1 40%;min-height:60px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;background:#141a29}
 .touch .act:last-child:not(.quiet){flex-basis:100%;background:#3df5ff;border-color:#3df5ff;color:#0b0f1a;font-weight:700;font-size:21px}
+@media (max-height:960px){.touch .shop .card.pic{grid-template-columns:62px 1fr auto;gap:0 12px;min-height:70px}.touch .shop .card .about{font-size:15px;line-height:1.25}.touch .shop .card .name{font-size:20px}.touch .shop .act{min-height:48px}.touch .shop .cards{gap:7px;margin:10px 0}.touch .shop .card{padding:8px 12px}.touch .shop .acts{gap:8px;margin-top:10px}.touch .shop .act:last-child{min-height:56px}}
 @media (max-height:800px){.touch .box{padding:12px 14px}.touch .card{min-height:74px;padding:7px 12px}.touch .cards{gap:7px;margin:9px 0}.touch .acts{margin-top:9px}}
 `;
+
+/** Items in the shop's one row, on a phone and else. */
+const ROW = [9, 16];
 
 /** Taps right after a card screen came up were still meant for the fight. */
 const SETTLE_MS = 350;
@@ -109,8 +141,23 @@ export interface Card {
   pic?: Pic;
   name: string;
   about: string;
+  /** What it takes in return. */
+  cost?: string;
+  /** Items: 0 common, 1 uncommon, 2 rare. */
+  tier?: number;
   price?: number;
   off?: boolean;
+}
+
+/** Something the player owns, `n` times. */
+export interface Item {
+  id: string;
+  pic: Pic;
+  n: number;
+  tier: number;
+  name: string;
+  about: string;
+  cost?: string;
 }
 
 export interface Act {
@@ -129,6 +176,11 @@ export interface Screen {
   bytes?: number;
   cards?: Card[];
   notes?: string[];
+  /** Two columns of names and values. */
+  stats?: [name: string, value: string][];
+  items?: Item[];
+  /** The item whose text is shown to begin with. */
+  picked?: string;
   acts: Act[];
   lost?: boolean;
 }
@@ -171,7 +223,8 @@ export class TideUi {
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
   private screenEl: HTMLElement;
-  private hot: { el: HTMLElement; key: string }[] = [];
+  private hot: { el: HTMLElement; key: string; item?: Item }[] = [];
+  private tipEl: HTMLElement | null = null;
   private cache: Record<string, string> = {};
   private pauseEl: HTMLElement | null = null;
   private stickEl: HTMLElement | null = null;
@@ -290,7 +343,7 @@ export class TideUi {
     this.screenEl.textContent = '';
     this.screenEl.classList.toggle('on', !!s);
     if (!s) return;
-    const box = div(s.lost ? 'box lost' : 'box', this.screenEl);
+    const box = div(`box${s.lost ? ' lost' : ''}${s.items && s.cards ? ' shop' : ''}`, this.screenEl);
     const head = div('head', box);
     head.appendChild(document.createElement('h2')).textContent = s.title;
     if (s.bytes !== undefined) div('bytes', head, say(T.tide.price, { n: s.bytes }));
@@ -298,21 +351,31 @@ export class TideUi {
     if (s.cards) {
       const cards = div('cards', box);
       s.cards.forEach((k) => {
-        const e = div(`card ${k.tone}${k.off ? ' off' : ''}${k.pic ? ' pic' : ''}`, cards);
+        const e = div(`card ${k.tone}${k.off ? ' off' : ''}${k.pic ? ' pic' : ''}${k.tier === undefined ? '' : ' t' + k.tier}`, cards);
         const top = div('top', e);
         top.appendChild(document.createElement('kbd')).textContent = k.key.replace('Digit', '');
         div('', top, k.tag);
         if (k.pic) div('art', e).append(art(k.pic, this.touch ? 70 : 110, 56));
         div('name', e, k.name);
-        div('about', e, k.about);
+        const about = div('about', e);
+        if (k.tier === undefined) about.textContent = k.about;
+        else this.effects(about, k);
         if (k.price !== undefined) div('price', e, '◈ ' + k.price);
         if (!k.off) this.hot.push({ el: e, key: k.key });
       });
     }
     if (s.notes) {
       const notes = div('notes', box);
-      for (const n of s.notes) div('', notes, n);
+      s.notes.forEach((n, i) => div(s.items && !i ? 'arms-note' : '', notes, n));
     }
+    if (s.stats) {
+      const sheet = div('sheet', box);
+      for (const [name, value] of s.stats) {
+        const row = div('', sheet, name);
+        row.appendChild(document.createElement('b')).textContent = value;
+      }
+    }
+    if (s.items) this.items(box, s.items, !!s.cards, s.picked);
     if (!s.acts.length) return;
     const acts = div('acts', box);
     for (const a of s.acts) {
@@ -323,12 +386,50 @@ export class TideUi {
     }
   }
 
-  /** The key of the card or button under the mouse. Also lights it up. */
+  /** What an item does: the good in green, the price of it in red. */
+  private effects(to: HTMLElement, i: { about: string; cost?: string }): void {
+    const say = (cls: string, text: string) => {
+      const e = to.appendChild(document.createElement('span'));
+      e.className = cls;
+      e.textContent = text;
+    };
+    say('good', i.about);
+    if (!i.cost) return;
+    to.append(' ');
+    say('cost', i.cost);
+  }
+
+  private items(box: HTMLElement, items: Item[], brief: boolean, picked?: string): void {
+    const row = div('items', box, `${T.tide.ownItems}${items.length ? '' : ' · ' + T.tide.none}`);
+    // The shop has room for one row. The rest is on the sheet.
+    const most = ROW[this.touch ? 0 : 1];
+    const shown = brief && items.length > most ? items.slice(0, most - 1) : items;
+    for (const item of shown) {
+      const e = div(`item t${item.tier}${item.id === picked ? ' picked' : ''}`, row);
+      e.append(art(item.pic, 36, 36));
+      if (item.n > 1) e.appendChild(document.createElement('b')).textContent = '×' + item.n;
+      this.hot.push({ el: e, key: 'item:' + item.id, item });
+    }
+    if (shown.length < items.length) this.hot.push({ el: div('item t0', row, '+' + (items.length - shown.length)), key: 'KeyT' });
+    this.tipEl = items.length ? div('tip', box, this.touch ? T.tide.itemTap : T.tide.itemTip) : null;
+    const first = items.find((i) => i.id === picked);
+    if (first) this.tip(first);
+  }
+
+  private tip(i: Item): void {
+    if (!this.tipEl) return;
+    this.tipEl.textContent = '';
+    this.tipEl.appendChild(document.createElement('b')).textContent = i.name + (i.n > 1 ? ' ×' + i.n : '');
+    this.effects(this.tipEl, i);
+  }
+
+  /** The key of the card, item or button under the mouse. Also lights it up. */
   under(x: number, y: number): string | null {
     let key: string | null = null;
     for (const h of this.hot) {
       const r = h.el.getBoundingClientRect();
       const on = x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+      if (on && h.item && !h.el.classList.contains('over')) this.tip(h.item);
       h.el.classList.toggle('over', on);
       if (on) key = h.key;
     }
