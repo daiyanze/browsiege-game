@@ -48,6 +48,9 @@ export const DMG_GROWTH = 0.04;
 export const ENDLESS_HP = 1.16;
 export const ENDLESS_DMG = 0.07;
 export const MAX_FOES = 60;
+/** Small arenas get fewer foes, but at least this share. A phone held upright is much smaller than a window. */
+export const MIN_ROOM = 0.7;
+export const MIN_ROOM_TOUCH = 0.65;
 
 /** The countdown popup: how close it gets before it starts to count, for how long, and its blast. */
 export const TIMER = { near: 75, secs: 3, radius: 88, dmg: 24, foeDmg: 40 };
@@ -56,6 +59,9 @@ export const CAPTCHA = { every: 4.2, warn: 0.8, secs: 6, size: 126, slow: 0.5 };
 export const WHEEL = { every: 4.6, spin: 1.5, at: 4 };
 /** The boss is shielded while its ad counts down, then it can be hurt for a while. */
 export const BOSS = { guard: 5, open: 10, extra: 3, addsEvery: 4, rageAt: 120 };
+
+/** The boss's share of health on a phone, where there is less room to stay away from it. */
+export const BOSS_TOUCH_HP = 0.85;
 
 export interface WaveSpec {
   secs: number;

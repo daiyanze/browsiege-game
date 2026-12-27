@@ -20,8 +20,13 @@ export class Sfx {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     return this.ctx;
+  }
+
+  /** Phones only let sound start inside a touch, so this is called from one. */
+  wake(): void {
+    this.ac();
   }
 
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number): void {

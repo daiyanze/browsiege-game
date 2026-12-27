@@ -2,6 +2,7 @@
 // (starting weapon, shop, result). They live in the HUD's shadow root.
 
 import { T, lang, say } from '../../i18n/game';
+import { STICK_R, Stick } from '../input';
 
 const CSS = `
 .tide .city{display:none !important}
@@ -49,6 +50,51 @@ const CSS = `
 .act.over{border-color:#3df5ff;background:#1a2338}
 .act.off{opacity:.45}
 `;
+
+// Held upright in one hand. The level pages are drawn about a quarter smaller on a phone, so
+// sizes here are larger than they will look: 60px is about as wide as a fingertip.
+const TOUCH_CSS = `
+.touch .tide-ui .k{font-size:15px}
+.touch .tide-ui .hp{left:10px;top:10px;width:168px;padding:8px 10px}
+.touch .tide-ui .money{font-size:18px}
+.touch .tide-ui .clock{left:56%;top:10px;padding:6px 12px 4px;white-space:nowrap}
+.touch .tide-ui .clock b{font-size:30px}
+.touch .tide-ui .boss{top:108px;width:min(420px,80vw)}
+.touch .toasts{top:104px;width:92vw}
+.touch.tide .banner{top:112px}
+.touch.tide:has(.boss.on) .banner{top:180px}
+.pause{right:10px;top:10px;width:62px;height:62px;display:flex;align-items:center;justify-content:center;gap:9px}
+.pause i{width:8px;height:26px;background:#f2f5ff}
+.deck{position:absolute;left:0;right:0;bottom:0;height:var(--deck);background:#0b0f1a;border-top:3px solid #232b40}
+.touch .tide-ui .arms{left:16px;right:auto;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(2,auto);box-shadow:none;border:0;padding:0}
+.touch .tide-ui .arms div{width:56px;height:52px;font-size:18px}
+.touch .tide-ui .arms.words div{width:68px;font-size:13px}
+.deck .hint{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:128px;text-align:right;color:#c4ccdf;font-size:17px}
+.stick,.stick i{position:absolute;left:0;top:0;border-radius:50%}
+.stick{width:${STICK_R * 2}px;height:${STICK_R * 2}px;margin:-${STICK_R}px;border:3px solid rgba(61,245,255,.55);background:rgba(11,15,26,.35);will-change:transform}
+.stick i{left:50%;top:50%;width:56px;height:56px;margin:-28px;background:#3df5ff;will-change:transform}
+.stick.idle{border-color:#3a4360}.stick.idle i{background:#5c6580}
+.touch .screen{background:rgba(5,8,16,.8);z-index:1}
+.touch .box{width:min(560px,95vw);padding:20px 18px;font-size:18px;box-shadow:none}
+.touch .box h2{font-size:28px}
+.touch .box .bytes{font-size:22px}
+.touch .cards{grid-auto-flow:row;gap:10px;margin:14px 0}
+.touch .card{min-height:84px;display:grid;grid-template-columns:1fr auto;align-content:center;gap:2px 14px;padding:11px 14px}
+.touch .card .name{order:1;margin:0;font-size:22px}
+.touch .card .top{order:2;justify-content:flex-end}
+.touch .card .about{order:3;font-size:17px;line-height:1.35}
+.touch .card .price{order:4;margin:0;padding:0;font-size:21px;text-align:right;align-self:center;white-space:nowrap}
+.touch .box .notes{margin-top:0;font-size:16px;line-height:1.35;flex-direction:column;gap:3px}
+.touch .box.lost .notes{margin-top:14px;font-size:18px}
+.touch .box kbd{display:none}
+.touch .acts{gap:10px;margin-top:14px}
+.touch .act{flex:1 1 40%;min-height:60px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;background:#141a29}
+.touch .act:last-child{flex-basis:100%;background:#3df5ff;border-color:#3df5ff;color:#0b0f1a;font-weight:700;font-size:21px}
+@media (max-height:800px){.touch .box{padding:12px 14px}.touch .card{min-height:74px;padding:7px 12px}.touch .cards{gap:7px;margin:9px 0}.touch .acts{margin-top:9px}}
+`;
+
+/** Taps right after a card screen came up were still meant for the fight. */
+const SETTLE_MS = 350;
 
 export interface Card {
   key: string;
@@ -104,9 +150,13 @@ export class TideUi {
   private screenEl: HTMLElement;
   private hot: { el: HTMLElement; key: string }[] = [];
   private cache: Record<string, string> = {};
+  private pauseEl: HTMLElement | null = null;
+  private stickEl: HTMLElement | null = null;
+  private hintEl: HTMLElement | null = null;
+  private shownAt = 0;
 
-  constructor(private root: HTMLElement) {
-    this.style.textContent = CSS;
+  constructor(private root: HTMLElement, private touch = false) {
+    this.style.textContent = touch ? CSS + TOUCH_CSS : CSS;
     root.appendChild(this.style);
     root.classList.add('tide');
     this.layer = div('tide-ui', root);
@@ -121,7 +171,15 @@ export class TideUi {
     const label = div('k', this.clock);
     this.waveText = label.appendChild(document.createTextNode(''));
     this.secs = this.clock.appendChild(document.createElement('b'));
-    this.arms = div('panel arms', this.layer);
+    const deck = touch ? div('deck', this.layer) : null;
+    this.arms = div('panel arms', deck || this.layer);
+    if (deck) {
+      this.hintEl = div('hint', deck);
+      this.pauseEl = div('panel pause', this.layer);
+      for (let i = 0; i < 2; i++) this.pauseEl.appendChild(document.createElement('i'));
+      this.stickEl = div('stick idle', this.layer);
+      this.stickEl.appendChild(document.createElement('i'));
+    }
     this.bossEl = div('panel boss', this.layer);
     this.bossName = div('k', this.bossEl);
     this.bossFill = div('bar', this.bossEl).appendChild(document.createElement('i'));
@@ -132,6 +190,7 @@ export class TideUi {
   /** Sets what depends on the language and lets the rest be set again. */
   relabel(): void {
     this.bytesText.textContent = T.tide.bytes;
+    if (this.hintEl) this.hintEl.textContent = T.tide.stickHint;
     this.arms.classList.toggle('words', lang !== 'zh');
     this.cache = {};
   }
@@ -172,7 +231,34 @@ export class TideUi {
     });
   }
 
+  /** Draws the stick under the thumb, or at rest in the middle of the strip. */
+  stick(s: Stick | null, shown: boolean): void {
+    const e = this.stickEl;
+    if (!e) return;
+    e.style.display = shown ? '' : 'none';
+    e.classList.toggle('idle', !s);
+    const deck = this.hintEl!.parentElement!;
+    const x = s ? s.baseX : window.innerWidth / 2;
+    const y = s ? s.baseY : window.innerHeight - deck.offsetHeight / 2;
+    e.style.transform = `translate(${x}px,${y}px)`;
+    (e.firstElementChild as HTMLElement).style.transform = s ? `translate(${s.x - s.baseX}px,${s.y - s.baseY}px)` : '';
+    // Whoever has moved once knows how.
+    if (s && Math.hypot(s.x - s.baseX, s.y - s.baseY) > 20) this.hintEl!.style.display = 'none';
+  }
+
+  /** The pause button, with some room around it for a thumb. */
+  onPause(x: number, y: number): boolean {
+    if (!this.pauseEl) return false;
+    const r = this.pauseEl.getBoundingClientRect();
+    return x > r.left - 10 && y < r.bottom + 10;
+  }
+
+  settled(): boolean {
+    return !this.touch || performance.now() - this.shownAt > SETTLE_MS;
+  }
+
   screen(s: Screen | null): void {
+    if (s && !this.screenEl.classList.contains('on')) this.shownAt = performance.now();
     this.hot = [];
     this.screenEl.textContent = '';
     this.screenEl.classList.toggle('on', !!s);
@@ -199,6 +285,7 @@ export class TideUi {
       const notes = div('notes', box);
       for (const n of s.notes) div('', notes, n);
     }
+    if (!s.acts.length) return;
     const acts = div('acts', box);
     for (const a of s.acts) {
       const e = div(a.off ? 'act off' : 'act', acts);

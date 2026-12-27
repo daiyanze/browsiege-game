@@ -3,5 +3,6 @@ dist
 *.zip
 test/out
 dist-test
+dist-web
 dist-packs
 tools/skins/out

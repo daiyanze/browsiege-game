@@ -44,6 +44,30 @@ export function saveProfile(p: Profile): void {
 
 const TIDE_KEY = 'pt_tide';
 
+interface TideBook {
+  v: 1;
+  best: Record<string, TideBest>;
+}
+
+/** Writes a run into the book if it is the best one for this place. Returns the best wave count before it. */
+function enter(all: TideBook, place: string, run: TideBest): number {
+  const old = all.best[place];
+  if (!old || run.waves > old.waves || (run.waves === old.waves && run.kills > old.kills)) all.best[place] = run;
+  return old ? old.waves : 0;
+}
+
+/** The same for the game on our own pages, which keep results in the page's storage. */
+export function saveTideHere(level: string, run: TideBest): number {
+  try {
+    const all = (JSON.parse(localStorage.getItem(TIDE_KEY) || 'null') as TideBook | null) || { v: 1, best: {} };
+    const before = enter(all, level, run);
+    localStorage.setItem(TIDE_KEY, JSON.stringify(all));
+    return before;
+  } catch {
+    return 0; // storage is blocked or damaged: play on without results
+  }
+}
+
 export interface TideBest {
   waves: number;
   kills: number;
@@ -54,13 +78,10 @@ export async function saveTide(host: string, run: TideBest): Promise<number> {
   if (!ext()) return 0;
   try {
     const got = await chrome.storage.local.get(TIDE_KEY);
-    const all = (got[TIDE_KEY] as { v: 1; best: Record<string, TideBest> } | undefined) || { v: 1, best: {} };
-    const old = all.best[host];
-    if (!old || run.waves > old.waves || (run.waves === old.waves && run.kills > old.kills)) {
-      all.best[host] = run;
-      await chrome.storage.local.set({ [TIDE_KEY]: all });
-    }
-    return old ? old.waves : 0;
+    const all = (got[TIDE_KEY] as TideBook | undefined) || { v: 1, best: {} };
+    const before = enter(all, host, run);
+    if (all.best[host] === run) await chrome.storage.local.set({ [TIDE_KEY]: all });
+    return before;
   } catch {
     return 0;
   }

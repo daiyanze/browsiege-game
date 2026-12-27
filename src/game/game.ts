@@ -9,7 +9,7 @@ import { Input } from './input';
 import { Sfx } from './audio';
 import { Host, Missions, Narrative } from './missions';
 import { hashStr } from './rng';
-import { saveProfile, saveTide, send } from './store';
+import { saveProfile, saveTide, saveTideHere, send } from './store';
 import { Tide, TideHost } from './tide/tide';
 import { PLAYER_ART } from './generated/player-art';
 import { PlayerArt, watchArt } from '../pack';
@@ -67,8 +67,8 @@ export class Game implements Host, View, TideHost {
 
   private fx = new DomFx();
   private renderer = new Renderer();
-  private hud = new Hud();
-  input = new Input();
+  private hud: Hud;
+  input: Input;
   audio = new Sfx();
   private missions = new Missions(this);
   private mode: 'loading' | 'play' | 'dead' = 'loading';
@@ -99,15 +99,22 @@ export class Game implements Host, View, TideHost {
   private tmp: Block[] = [];
   private shelf: Shelf | null = null;
   private onResize = () => {
+    this.fitDeck();
     this.renderer.resize();
     if (this.layer) this.tideResized();
+  };
+  private onHide = () => {
+    if (document.hidden && this.layer?.running && !this.dialogState) this.pauseTide();
   };
   private stopWatch = () => {};
   private stopLang = () => {};
   private asked: Lang = lang;
   private exited = false;
 
-  constructor(private profile: Profile, art: PlayerArt, private onExit: () => void) {
+  /** `solo`: our own page with nothing but the popup tide on it, played with a thumb. There is no city then. */
+  constructor(private profile: Profile, art: PlayerArt, private onExit: () => void, readonly solo = false) {
+    this.hud = new Hud(solo);
+    this.input = new Input(solo ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
     this.renderer.sprites.wear(art);
   }
 
@@ -117,7 +124,18 @@ export class Game implements Host, View, TideHost {
 
   // ---- lifecycle ------------------------------------------------------------
 
+  /** Height of the strip for the thumb at the bottom of the window. The arena ends above it. */
+  get deck(): number {
+    return this.solo ? Math.round(clamp(window.innerHeight * 0.23, 180, 240)) : 0;
+  }
+
+  /** The level page lays itself out above the strip, so it has to know its height. */
+  private fitDeck(): void {
+    if (this.solo) document.documentElement.style.setProperty('--deck', this.deck + 'px');
+  }
+
   begin(): void {
+    this.fitDeck();
     this.fx.init();
     document.documentElement.appendChild(this.renderer.canvas);
     document.documentElement.appendChild(this.hud.host);
@@ -128,11 +146,12 @@ export class Game implements Host, View, TideHost {
     this.camX = window.scrollX;
     this.camY = window.scrollY;
     window.addEventListener('resize', this.onResize);
+    if (this.solo) document.addEventListener('visibilitychange', this.onHide);
     this.stopWatch = watchArt((art) => this.renderer.sprites.wear(art));
     this.stopLang = watchLang((l) => void this.speak(l));
     this.world.observe();
     this.world.startScan();
-    this.hud.banner(T.building, this.city, false, 60000);
+    if (!this.solo) this.hud.banner(T.building, this.city, false, 60000);
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -144,6 +163,8 @@ export class Game implements Host, View, TideHost {
     cancelAnimationFrame(this.raf);
     this.persist();
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('visibilitychange', this.onHide);
+    document.documentElement.style.removeProperty('--deck');
     this.stopWatch();
     this.stopLang();
     this.input.detach();
@@ -196,6 +217,10 @@ export class Game implements Host, View, TideHost {
       p.x = spot.x;
       p.y = spot.y;
       this.mode = 'play';
+    }
+    if (this.solo) {
+      if (first) this.startTide();
+      return;
     }
     const key = location.origin + location.pathname + location.search;
     const already = !!this.profile.done[key];
@@ -305,7 +330,8 @@ export class Game implements Host, View, TideHost {
     this.fx.mark();
     this.world.refreshVisible(window.scrollX, window.scrollY, window.scrollX + window.innerWidth, window.scrollY + window.innerHeight);
     this.layer = new Tide(this, this.hud.root, () => (Math.random() * 2 ** 32) | 0);
-    this.audio.play('door');
+    // Before the first touch a phone would only keep the sound for later.
+    if (!this.solo) this.audio.play('door');
   }
 
   leaveTide(): void {
@@ -345,6 +371,7 @@ export class Game implements Host, View, TideHost {
   record(waves: number, kills: number, reward: number): Promise<number> {
     this.profile.money += reward;
     this.persist();
+    if (this.solo) return Promise.resolve(saveTideHere(location.pathname.split('/').pop() || 'index', { waves, kills }));
     return saveTide(this.site, { waves, kills });
   }
 
@@ -353,12 +380,12 @@ export class Game implements Host, View, TideHost {
       {
         tagline: T.paused,
         title: T.tide.name,
-        lines: [say(T.tide.pauseText)],
+        lines: [say(this.solo ? T.tide.touchPause : T.tide.pauseText)],
         opts: [
           { key: 'E', label: T.tide.resume },
           { key: 'M', label: this.audio.muted ? T.soundOn : T.soundOff },
-          { key: 'B', label: T.tide.giveUp },
-          { key: 'X', label: T.quit },
+          { key: 'B', label: this.solo ? T.tide.restart : T.tide.giveUp },
+          ...(this.solo ? [] : [{ key: 'X', label: T.quit }]),
         ],
       },
       {
@@ -368,8 +395,12 @@ export class Game implements Host, View, TideHost {
           this.audio.muted = !this.audio.muted;
           this.pauseTide();
         },
-        KeyB: () => this.leaveTide(),
-        KeyX: () => this.exit(),
+        KeyB: () => {
+          if (!this.solo) return this.leaveTide();
+          this.close();
+          this.layer!.restart();
+        },
+        ...(this.solo ? {} : { KeyX: () => this.exit() }),
       },
       () => this.pauseTide(),
     );
@@ -411,6 +442,11 @@ export class Game implements Host, View, TideHost {
 
   private dialogKeys(): void {
     const d = this.dialogState!;
+    if (this.solo && this.input.clicked) {
+      const cap = this.hud.optionAt(this.input.mouseX, this.input.mouseY);
+      const fn = cap && d.keys[cap.length > 1 ? 'Escape' : (cap >= '0' && cap <= '9' ? 'Digit' : 'Key') + cap];
+      if (fn) return fn();
+    }
     for (const code of this.input.pressed) {
       const fn = d.keys[code];
       if (fn) {

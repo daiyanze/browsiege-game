@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>弹窗潮手机版</title>
+<meta name="claude:search" content="弹窗潮（Popup Tide）的手机竖屏小样，一个类幸存者的弹幕动作小游戏。按住屏幕拖动走位，武器自动开火，在一个粉色购物页上守住十波弹窗，每波之间买升级。电脑上也能用鼠标或键盘玩。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{height:100%;margin:0;overflow:hidden;background:#0b0f1a;touch-action:none;overscroll-behavior:none}
+iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#ffbdd6}
+</style>
+</head>
+<body>
+<iframe id="stage" src="level-sale.html" title="弹窗潮，午夜大促" allow="autoplay"></iframe>
+<script>{
+// The game needs a field of at least 520 by 860 to be fair, which is more than a phone has. So
+// the level gets a window of that size and is drawn smaller. In a wide window it stays upright.
+const stage = document.getElementById('stage');
+const fit = () => {
+  const w = innerWidth, h = innerHeight;
+  const k = Math.min(w / 520, h / 860);
+  const W = Math.round(Math.min(w / k, 660)), H = Math.round(h / k);
+  stage.style.cssText = `width:${W}px;height:${H}px;transform:translateX(${Math.max(0, (w - W * k) / 2)}px) scale(${k})`;
+};
+fit();
+addEventListener('resize', fit);
+}</script>
+</body>
+</html>
