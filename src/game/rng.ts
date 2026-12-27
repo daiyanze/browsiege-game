@@ -14,6 +14,13 @@ export class Rng {
   constructor(seed: number) {
     this.a = seed | 0;
   }
+  /** Where the sequence stands, to save it and carry on from there. */
+  get state(): number {
+    return this.a;
+  }
+  set state(v: number) {
+    this.a = v | 0;
+  }
   next(): number {
     this.a = (this.a + 0x6d2b79f5) | 0;
     let t = Math.imul(this.a ^ (this.a >>> 15), 1 | this.a);

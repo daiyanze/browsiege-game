@@ -159,3 +159,14 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 固定在屏幕上的栏（顶栏、Cookie 横幅）目前不算城市的一部分。
 - `chrome://`、Chrome 应用商店等页面浏览器不允许插件运行。
 - 跨站时默认需要再点一次图标，在设置页授权所有网站后可自动继续。
+
+## 撤离 404（丧尸撤离，独立小游戏）
+
+十二个人从网页底部跑到顶部，途中守四个点，被抓到就变成丧尸去追队友。全员变丧尸且没人到终点就失败。目前是单人加电脑队友，只有中文。
+
+- `node build.mjs --escape` 只生成 `dist-escape/`（`index.html` 和 `escape.js`），直接打开就能玩。
+- `src/escape/map.ts` 是地图和四个守点的数值，`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`art.ts`、`sound.ts` 是画面和声音，`main.ts` 是页面和操作。
+- 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，整个状态能存成文本再读回。联机时由房主运行 `Sim`，其他人发送 `Input`，接收状态和 `events`。`new Sim(seed, [0, 3])` 表示 0 号和 3 号由真人控制。
+- 调难度：`node tools/escape/balance.mjs [局数] [TIDE]` 让电脑自己打很多局并给出结果。`sim.ts` 的 `TIDE` 是总的怪物密度。
+- 队员图 `assets/escape/team.png` 由 `python3 tools/escape/sheet.py` 从主角和换装图去掉锤子生成，换主角后要重跑。
+- 测试：`node test/escape.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。
