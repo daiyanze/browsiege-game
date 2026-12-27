@@ -53,6 +53,8 @@ const CSS = `
 .map{left:14px;bottom:14px;padding:4px;line-height:0}
 .map canvas{display:block;image-rendering:pixelated}
 .district{position:absolute;left:14px;bottom:0;font-size:11px;color:#8a93a6;white-space:nowrap}
+/* Takes every touch, so that no picture or text of the page is ever the target. Safari wants the cursor. */
+.pad{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 .touch .toast{font-size:17px}
 .touch .banner .big{font-size:32px;letter-spacing:.06em;padding:8px 20px}
 .touch .banner .sub{font-size:18px;padding:0 20px}
@@ -136,6 +138,7 @@ export class Hud {
     sr.appendChild(st);
     const root = (this.root = el('div', 'root', sr));
     root.classList.toggle('touch', touch);
+    if (touch) el('div', 'pad', root);
     this.shade = el('div', 'shade', root);
 
     const tl = el('div', 'panel tl city', root);

@@ -17,17 +17,48 @@ iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#
 // by 680 wide. So the level gets a window of that size and is drawn smaller. A computer with a
 // mouse gets the wide level, everyone else the upright one. arcade.ts does the same.
 const stage = document.getElementById('stage');
+const view = document.querySelector('meta[name=viewport]');
 const touch = !matchMedia('(hover:hover) and (pointer:fine)').matches || innerWidth < innerHeight;
+let asked = 0;
 const fit = () => {
   const w = innerWidth, h = innerHeight;
-  const k = touch ? Math.min(w / 520, h / 860) : Math.max(Math.min(1, w / 1100, h / 680), w / 1900);
+  // A phone is asked to lay this page out that wide, so that nothing has to be scaled in here:
+  // touches in a scaled frame are one more thing for a phone to get wrong. Where the request does
+  // not work, as on a computer or inside another page, the frame is scaled after all.
+  const want = Math.max(520, Math.round(860 * w / h));
+  if (touch && Math.abs(want - asked) > 4) view.content = `width=${asked = want}`;
+  let k = touch ? Math.min(w / 520, h / 860) : Math.max(Math.min(1, w / 1100, h / 680), w / 1900);
+  if (Math.abs(k - 1) < .02) k = 1;
   const W = Math.round(touch ? Math.min(w / k, 660) : w / k), H = Math.round(h / k);
-  stage.style.cssText = `width:${W}px;height:${H}px;transform:translateX(${Math.max(0, (w - W * k) / 2)}px) scale(${k})`;
+  const x = Math.max(0, (w - W * k) / 2);
+  stage.style.cssText = `width:${W}px;height:${H}px;` + (k === 1 ? `left:${x}px` : `transform:translateX(${x}px) scale(${k})`);
 };
 fit();
 addEventListener('resize', fit);
+if (touch) for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
 stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';
 if (!touch) stage.onload = () => stage.focus();
+// With #debug the page shows what reaches the game, to find out what a phone does differently.
+if (location.hash === '#debug') stage.addEventListener('load', async () => {
+  const w = stage.contentWindow, box = document.body.appendChild(document.createElement('pre')), lines = [];
+  box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;margin:0;padding:8px;background:#000c;color:#3df5ff;font:15px/1.35 monospace;white-space:pre-wrap;pointer-events:none';
+  const put = (t) => {
+    lines.push(t);
+    box.textContent = [navigator.userAgent, `${innerWidth}x${innerHeight} screen ${screen.width}x${screen.height} frame ${w.innerWidth}x${w.innerHeight} ${stage.style.transform}`, ...lines.slice(-9)].join('\n');
+  };
+  const failed = w.console.error;
+  w.console.error = (...a) => { put('error ' + a.map((e) => e?.stack || e).join(' ').slice(0, 300)); failed.apply(w.console, a); };
+  w.addEventListener('error', (e) => put(`error ${e.message} ${e.lineno}:${e.colno}`));
+  while (!w.__browsiege) await new Promise((r) => setTimeout(r, 100));
+  // The game stops every event, so this has to listen before it does.
+  w.__browsiege.input.detach();
+  for (const [name, on] of [['page', window], ['game', w]]) for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'blur']) on.addEventListener(t, (e) => {
+    const p = e.changedTouches?.[0] || e;
+    put(`${name} ${t} ${Math.round(p.clientX)},${Math.round(p.clientY)} ${w.__browsiege?.debug?.().tide?.phase}`);
+  }, true);
+  w.__browsiege.input.attach();
+  put('ready');
+});
 }</script>
 </body>
 </html>

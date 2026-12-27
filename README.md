@@ -29,7 +29,8 @@
 
 - `node build.mjs --web` 生成 `dist-web/`，放到任何静态服务器都能打开。入口是 `src/game/web.ts`，页面在 `web/`。
 - 关卡是 `web/levels/sale-touch.html`（竖屏，自己留出底部操作区 `--deck`）和 `sale-keys.html`（宽屏，`<html data-keys>`），文字在同目录的 `sale.json`，五种语言。
-- `web/index.html` 按设备选关卡，把它放进至少 520×860（竖屏）或 1100×680（宽屏）的窗口再缩小显示。
+- `web/index.html` 按设备选关卡，把它放进至少 520×860（竖屏）或 1100×680（宽屏）的窗口再缩小显示。手机单独打开时改用 meta viewport 让整页变宽，窗口不缩放（避免 iPhone 上缩放窗口里的触摸出错）；套在别的页面里时才缩放。网址加 `#debug` 会显示收到的触摸和报错。
+- 手指只读 touch 事件，鼠标读 pointer 事件，见 `src/game/input.ts` 的 `attachTouch`。
 - 页面的 `<html data-hall="games.html">` 写了列表页地址，游戏里就有“返回列表”。官网用的是 `dist-web/game.js`，复制到官网仓库的 `site/play/tide.js`。
 - 代码里 `solo` 表示在我们自己的网页上，`touch` 表示用拇指玩。插件里两个都是关的。
 - 触屏的怪物数量和首领血量在 `src/game/tide/data.ts` 的 `MIN_ROOM_TOUCH`、`BOSS_TOUCH_HP`。

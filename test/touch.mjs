@@ -166,6 +166,38 @@ try {
   check('another run', (await dbg()).tide.phase === 'pick');
   await page.context().close();
 
+  // On a page of its own the phone lays the page out wide enough, and nothing is scaled. A touch
+  // whose end was never reported must not block the next, and a click without a touch counts.
+  for (const way of ['touch', 'click']) {
+    const context = await browser.newContext({ ...devices['iPhone 13'], locale: 'zh-CN' });
+    const page = await context.newPage();
+    await page.goto(url + 'index.html#debug');
+    await page.getByText('ready').waitFor();
+    await sleep(600);
+    const frame = page.frames()[1];
+    if (way === 'touch') check('a page of its own is not scaled', await page.evaluate(() => innerWidth === 520 && !document.getElementById('stage').style.transform));
+    const phase = await frame.evaluate(async (w) => {
+      const g = window.__browsiege;
+      const r = g.layer.ui.hot[1].el.getBoundingClientRect();
+      const at = { clientX: r.left + 40, clientY: r.top + 20, bubbles: true, cancelable: true };
+      const send = (type, id, down) => {
+        const t = new Touch({ identifier: id, target: document.body, ...at });
+        document.body.dispatchEvent(new TouchEvent(type, { changedTouches: [t], touches: down ? [t] : [], bubbles: true, cancelable: true }));
+      };
+      if (w === 'touch') { send('touchstart', 1, true); send('touchstart', 2, true); send('touchend', 2, false); }
+      else document.body.dispatchEvent(new MouseEvent('click', at));
+      window.dispatchEvent(new Event('blur'));
+      await new Promise((r) => setTimeout(r, 100));
+      return g.debug().tide.phase;
+    }, way);
+    check(way === 'touch' ? 'a lost touch does not block the next' : 'a click without a touch counts', phase === 'fight');
+    if (way === 'touch') {
+      check('#debug lists what arrived', (await page.locator('pre').textContent()).includes('game touchend'));
+      await page.screenshot({ path: `${out}/68-debug.png` });
+    }
+    await context.close();
+  }
+
   // The smallest phone still sold second-hand: every card and button must be on screen.
   const small = await open('iPhone SE');
   await small.game.evaluate(() => { const t = window.__browsiege.layer; t.arms = ['hammer', 'pistol', 'shield', 'rocket'].map((id) => ({ id, level: 2, cd: 0 })); for (const b in t.boosts) t.boosts[b] = 2; t.wave = 6; t.bytes = 300; t.openShop(); });
