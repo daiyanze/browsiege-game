@@ -1,0 +1,72 @@
+{
+  "zh": {
+    "sName": "午夜大促",
+    "sP": "全场都能砸，不砸不包邮。",
+    "sAd1": "最后三分钟！",
+    "sAd2": "再不买就没了",
+    "sBtn1": "领优惠券",
+    "sBtn2": "加购物车",
+    "sShoe": "红色运动鞋",
+    "sPhones": "耳机",
+    "sKeys": "键盘，DEL 键是红的",
+    "sPhone": "手机",
+    "sMug": "咖啡杯",
+    "sLamp": "台灯"
+  },
+  "en": {
+    "sName": "Midnight Sale",
+    "sP": "Everything must go. Use a hammer.",
+    "sAd1": "Last three minutes!",
+    "sAd2": "Almost gone, honest",
+    "sBtn1": "Get coupon",
+    "sBtn2": "Add to cart",
+    "sShoe": "Red sneaker",
+    "sPhones": "Headphones",
+    "sKeys": "Keyboard with a red DEL key",
+    "sPhone": "Phone",
+    "sMug": "Coffee mug",
+    "sLamp": "Desk lamp"
+  },
+  "fr": {
+    "sName": "Soldes de minuit",
+    "sP": "Tout doit disparaître. Au marteau.",
+    "sAd1": "Plus que trois minutes !",
+    "sAd2": "Presque épuisé, promis",
+    "sBtn1": "Coupon",
+    "sBtn2": "Au panier",
+    "sShoe": "Basket rouge",
+    "sPhones": "Casque audio",
+    "sKeys": "Clavier avec une touche DEL rouge",
+    "sPhone": "Téléphone",
+    "sMug": "Tasse à café",
+    "sLamp": "Lampe de bureau"
+  },
+  "de": {
+    "sName": "Nachtverkauf",
+    "sP": "Alles muss raus. Mit dem Hammer.",
+    "sAd1": "Nur noch drei Minuten!",
+    "sAd2": "Fast weg, ehrlich",
+    "sBtn1": "Gutschein",
+    "sBtn2": "In den Korb",
+    "sShoe": "Roter Turnschuh",
+    "sPhones": "Kopfhörer",
+    "sKeys": "Tastatur mit roter DEL-Taste",
+    "sPhone": "Handy",
+    "sMug": "Kaffeetasse",
+    "sLamp": "Schreibtischlampe"
+  },
+  "pt": {
+    "sName": "Queima da Noite",
+    "sP": "Tudo tem que sair. Na martelada.",
+    "sAd1": "Últimos três minutos!",
+    "sAd2": "Quase acabando, juro",
+    "sBtn1": "Pegar cupom",
+    "sBtn2": "Comprar",
+    "sShoe": "Tênis vermelho",
+    "sPhones": "Fones de ouvido",
+    "sKeys": "Teclado com a tecla DEL vermelha",
+    "sPhone": "Celular",
+    "sMug": "Caneca de café",
+    "sLamp": "Luminária"
+  }
+}

@@ -1,5 +1,6 @@
 // All numbers of the "弹窗潮" (popup tide) mode in one place, so balancing never means
-// touching the simulation. Damage is per hit, times are seconds, distances are CSS px.
+// touching the simulation. A run reads them through `Rules` (rules.ts), which is where a mod's
+// changes go in. Damage is per hit, times are seconds, distances are CSS px.
 
 export type FoeKind = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
 export type WeaponId = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart';
@@ -65,7 +66,8 @@ export const BOSS_TOUCH_HP = 0.85;
 
 export interface WaveSpec {
   secs: number;
-  foes: Partial<Record<FoeKind, number>>;
+  /** By kind. A mod can add kinds of its own. */
+  foes: Record<string, number>;
 }
 
 /** T.tide.hints has one line for each wave. The last one is the boss: it ends when the boss is gone. */
@@ -81,24 +83,6 @@ export const WAVES: WaveSpec[] = [
   { secs: 60, foes: { popup: 66, banner: 9, cookie: 8, video: 10, captcha: 6 } },
   { secs: 0, foes: { boss: 1 } },
 ];
-
-/** Wave n counted from 0. Past the planned ones it is made up: every fifth has a wheel, every tenth a boss. */
-export function waveSpec(n: number): WaveSpec {
-  if (n < WAVES.length) return WAVES[n];
-  if ((n + 1) % 10 === 0) return { secs: 0, foes: { boss: 1 } };
-  const k = 1 + 0.06 * (n - WAVES.length + 1);
-  const foes: WaveSpec['foes'] = { popup: Math.round(44 * k), note: Math.round(12 * k), timer: Math.round(10 * k) };
-  if (n % 2) Object.assign(foes, { banner: Math.round(9 * k), video: Math.round(9 * k) });
-  else Object.assign(foes, { cookie: Math.round(9 * k), captcha: Math.round(6 * k), video: Math.round(5 * k) });
-  if ((n + 1) % 5 === 0) foes.wheel = 1;
-  return { secs: 60, foes };
-}
-
-export function hpGrowth(n: number): number {
-  const last = WAVES.length - 1;
-  const k = Math.min(n, last);
-  return (1 + HP_GROWTH * k + HP_CURVE * k * k) * Math.pow(ENDLESS_HP, Math.max(0, n - last));
-}
 
 /** Bytes for surviving wave n (counted from 0). */
 export const waveBonus = (n: number): number => 6 + n * 2;
@@ -123,7 +107,6 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
 export const ROCKET_BLAST = 70;
 /** What a run can start with. The others come from the shop. */
 export const STARTERS: WeaponId[] = ['hammer', 'pistol', 'shield'];
-export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 export const LEVEL_MULT = [0, 1, 1.5, 2.2];
 export const MAX_LEVEL = 3;
 export const SLOTS = 4;
@@ -150,7 +133,6 @@ export const BOOSTS: Record<BoostId, BoostSpec> = {
   magnet: { price: 12, max: 4 },
   calm: { price: 14, max: 4 },
 };
-export const BOOST_IDS = Object.keys(BOOSTS) as BoostId[];
 
 export const WEAPON_PRICE = 20;
 /** Price of raising a weapon to level 2 and 3. */

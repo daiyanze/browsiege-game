@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="{{htmlLang}}" data-keys>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>{{sName}}</title>
+<style>
+/* The wide version of the "sale" level, for a computer: played with keys, so the arena is the
+   whole window. Everything has a fixed place in hundredths of it. The top 110px lie under the
+   game's panels. See sale-touch.html for what the game makes of each element. */
+@font-face{font-family:Site;src:url(noto.woff2) format("woff2");font-weight:900}
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{margin:0;position:relative;background:#ffbdd6;color:#000;font:700 max(15px,min(1.15vw,2vh))/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+body>:not(canvas,script){position:absolute;margin:0;left:calc(var(--x)*1vw);top:calc(var(--y)*1vh);width:calc(var(--w)*1vw);height:calc(var(--h)*1vh)}
+img{object-fit:cover}
+h1,.ad{font-family:Site,sans-serif;font-weight:900;line-height:1.12}
+h1{font-size:min(calc(26vw/var(--em)),8.4vh);text-align:center;white-space:nowrap}
+p{text-align:center}
+.ad{background:#ffd400;padding:1.6vh .9vw;font-size:min(2.3vw,3.7vh);overflow:hidden}
+button{border:0;padding:0 .4em;background:#000;color:#fff;font:inherit;line-height:1.1}
+:root:not(:lang(zh)) .ad{font-size:min(1.65vw,2.9vh)}
+</style>
+</head>
+<body style="--em:{{sEm}}">
+<img src="play/shoe.svg" alt="{{sShoe}}" style="--x:20;--y:22;--w:13;--h:15">
+<img src="play/headphones.svg" alt="{{sPhones}}" style="--x:43.5;--y:18;--w:13;--h:14">
+<img src="play/keyboard.svg" alt="{{sKeys}}" style="--x:67;--y:22;--w:13;--h:15">
+<div class="ad" style="--x:3;--y:42;--w:11;--h:18">{{sAd1}}</div>
+<button type="button" style="--x:24;--y:49;--w:10;--h:5.4">{{sBtn1}}</button>
+<h1 style="--x:36;--y:44;--w:28;--h:10">{{sName}}</h1>
+<p style="--x:36;--y:55;--w:28;--h:7">{{sP}}</p>
+<button type="button" style="--x:66;--y:49;--w:10;--h:5.4">{{sBtn2}}</button>
+<div class="ad" style="--x:86;--y:42;--w:11;--h:18">{{sAd2}}</div>
+<img src="play/phone.svg" alt="{{sPhone}}" style="--x:20;--y:66;--w:13;--h:15">
+<img src="play/mug.svg" alt="{{sMug}}" style="--x:43.5;--y:70;--w:13;--h:14">
+<img src="play/lamp.svg" alt="{{sLamp}}" style="--x:67;--y:66;--w:13;--h:15">
+<script src="game.js"></script>
+</body>
+</html>

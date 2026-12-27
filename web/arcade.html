@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>弹窗潮 Mod 试玩</title>
+<meta name="claude:search" content="弹窗潮（Popup Tide）的 Mod 试玩页。选原版或三个样例 Mod 之一，也能打开自己写的 Mod 文件，在网页里直接玩这个弹幕动作小游戏。电脑用 W A S D 走位，手机按住屏幕拖动。大色块海报风格。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Site;src:url(noto.woff2) format("woff2");font-weight:900}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#5b3fd6;color:#fff;font:17px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+header{max-width:1240px;margin:auto;padding:clamp(28px,6vh,64px) 20px clamp(22px,4vh,40px)}
+h1{margin:0;font:900 clamp(38px,6vw,68px)/1.05 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:-.02em}
+header p{margin:14px 0 0;max-width:38em;font-size:18px}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#list button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-rows:auto 1fr;background:var(--c);color:var(--i)}
+#list img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+#list button>div{padding:20px 22px 30px;display:grid;grid-template-columns:1fr auto;gap:6px 18px;align-content:start}
+#list h2{margin:0;font-size:28px;line-height:1.15}
+#list p{margin:0;grid-column:1/-1;max-width:34em}
+#list span{align-self:center;font-weight:700;white-space:nowrap}
+#list button:hover h2,#list button:focus-visible h2{text-decoration:underline;text-decoration-thickness:4px;text-underline-offset:5px}
+:focus-visible{outline:4px solid #000;outline-offset:-4px}
+footer{background:#000;padding:40px 20px 56px}
+footer>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:20px 48px;align-items:center;justify-content:space-between}
+footer h2{margin:0 0 6px;font-size:26px}footer p{margin:0;max-width:40em}
+label{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;background:#ffe14d;color:#000;font-weight:700;cursor:pointer}
+label:focus-within{outline:4px solid #fff}
+input{position:absolute;opacity:0;width:1px;height:1px}
+#stage{position:fixed;inset:0;background:#0b0f1a;overflow:hidden;touch-action:none}
+#note{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#ff4d4d;color:#000;padding:14px 20px;display:flex;gap:16px;justify-content:space-between;align-items:center}
+#note pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.4 ui-monospace,Menlo,monospace}
+#note button{min-height:44px;padding:0 18px;border:0;background:#000;color:#fff;font:inherit;flex:none;cursor:pointer}
+[hidden]{display:none!important}
+@media(max-width:700px){#list{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="menu">
+<header><h1>挑一个，马上玩</h1><p>电脑用 W A S D 走位，手机按住屏幕拖动，武器自动开火。每个 Mod 的成绩分开记，不会和原版混在一起。</p></header>
+<main id="list"></main>
+<footer><div><div><h2>玩自己写的 Mod</h2><p>选一个 .json 或 .js 文件，只在这台设备上打开，不会上传。写错了会告诉你错在哪一行。</p></div><label><input type="file" id="file" accept=".json,.js">打开文件</label></div></footer>
+</div>
+<div id="stage" hidden></div>
+<div id="note" role="alert" hidden><pre></pre><button type="button">知道了</button></div>
+<script src="mods.js"></script>
+<script src="arcade.js"></script>
+<script>{
+const $ = (id) => document.getElementById(id);
+const COLORS = [['#ffe14d', '#000'], ['#cf343a', '#fff'], ['#3df5ff', '#000'], ['#8fd694', '#000']];
+const plain = { id: 'plain', name: { zh: '原版' }, about: { zh: '没有 Mod 的弹窗潮。十波弹窗，最后一波是全屏广告。' } };
+let game = null;
+
+const cards = [plain, ...BROWSIEGE_MODS].map((m, i) => {
+  const b = document.createElement('button');
+  const [c, ink] = COLORS[i % COLORS.length];
+  b.type = 'button';
+  b.style.cssText = `--c:${c};--i:${ink}`;
+  b.innerHTML = '<img alt=""><div><h2></h2><span></span><p></p></div>';
+  b.querySelector('img').src = `shots/${m.id}.jpg`;
+  b.querySelector('h2').textContent = m.name.zh;
+  b.querySelector('p').textContent = m.about.zh;
+  const key = m === plain ? undefined : `${m.id}@${m.version}`;
+  b.onclick = () => run(key && { text: m.text, script: m.script, key });
+  $('list').append(b);
+  return () => {
+    const best = BrowsiegeArcade.best(key);
+    b.querySelector('span').textContent = best ? `最好守住 ${best.waves} 波` : '';
+  };
+});
+const refresh = () => cards.forEach((f) => f());
+
+function say(text) {
+  $('note').hidden = !text;
+  $('note').firstChild.textContent = text;
+}
+
+function run(mod) {
+  say('');
+  $('menu').hidden = true;
+  $('stage').hidden = false;
+  game = BrowsiegeArcade.play($('stage'), {
+    lang: 'zh', mod, debug: location.hash === '#debug', onExit: leave,
+    onError(text, fatal) {
+      if (fatal) leave();
+      say((fatal ? '这个 Mod 打不开：\n' : '这个 Mod 有一处出错，已经停用那一处：\n') + text);
+    },
+  });
+}
+
+function leave() {
+  game?.stop();
+  game = null;
+  $('stage').hidden = true;
+  $('menu').hidden = false;
+  refresh();
+}
+
+$('note').lastElementChild.onclick = () => say('');
+$('file').onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) run({ text: await f.text(), script: f.name.endsWith('.js'), key: 'file:' + f.name });
+};
+refresh();
+}</script>
+</body>
+</html>

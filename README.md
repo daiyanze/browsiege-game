@@ -23,16 +23,28 @@
 | Esc | 暂停菜单，可以换语言、换外观、退出并还原页面 |
 | H / M / P | 帮助 / 静音 / 性能面板 |
 
-## 手机版“弹窗潮”（小样）
+## 网页版“弹窗潮”
 
-不装插件，一个网页就能玩，只有“弹窗潮”，没有城市。竖屏，一根拇指拖动走位，武器自动开火。
+不装插件，一个网页就能玩，只有“弹窗潮”，没有城市。手机竖屏，一根拇指拖动走位；电脑用宽屏关卡，W A S D 走位，Esc 暂停，卡片能按数字键也能点。
 
 - `node build.mjs --web` 生成 `dist-web/`，放到任何静态服务器都能打开。入口是 `src/game/web.ts`，页面在 `web/`。
-- `web/index.html` 把关卡放进至少 520×860 的窗口再缩小显示，这样手机上也有足够的场地。`web/level-sale.html` 是关卡，自己留出底部操作区（`--deck`）。
-- 页面的 `<html data-hall="play.html">` 写了大厅地址，游戏里就有“回到关卡大厅”。官网用的是 `dist-web/game.js`，复制到官网仓库的 `site/play/tide.js`。
-- 触屏和这个版本特有的地方都看 `solo`（`Game` 构造函数的第四个参数），插件里是关着的。
-- 手机版的怪物数量和首领血量在 `src/game/tide/data.ts` 的 `MIN_ROOM_TOUCH`、`BOSS_TOUCH_HP`。
-- 测试：`node test/touch.mjs`，先跑上面的构建。
+- 关卡是 `web/levels/sale-touch.html`（竖屏，自己留出底部操作区 `--deck`）和 `sale-keys.html`（宽屏，`<html data-keys>`），文字在同目录的 `sale.json`，五种语言。
+- `web/index.html` 按设备选关卡，把它放进至少 520×860（竖屏）或 1100×680（宽屏）的窗口再缩小显示。
+- 页面的 `<html data-hall="games.html">` 写了列表页地址，游戏里就有“返回列表”。官网用的是 `dist-web/game.js`，复制到官网仓库的 `site/play/tide.js`。
+- 代码里 `solo` 表示在我们自己的网页上，`touch` 表示用拇指玩。插件里两个都是关的。
+- 触屏的怪物数量和首领血量在 `src/game/tide/data.ts` 的 `MIN_ROOM_TOUCH`、`BOSS_TOUCH_HP`。
+- 测试：`node test/touch.mjs`（手机）和 `node test/mods.mjs`（电脑和 Mod），先跑上面的构建。
+
+## Mod
+
+三个样例和写法在 [`mods/`](mods/README.md)。`web/arcade.html` 是试玩页。
+
+- `src/game/mod/api.ts`：Mod 能写什么、能做什么。改了会让旧 Mod 失效的地方，要把 `API_VERSION` 加一。
+- `src/game/mod/check.ts`：检查，不依赖网页，构建成 `dist-web/check-mod.mjs` 后 Node 里也能用。
+- `src/game/tide/rules.ts`：一局用的数值，`data.ts` 加上 Mod 的改动。`data.ts` 本身不会被改。
+- `src/game/mod/bridge.ts`：Mod 和游戏之间唯一的门。
+- `src/web/arcade.ts`：把游戏、关卡和 Mod 写进一个 `sandbox="allow-scripts"` 的框，用 CSP 关掉所有加载。成绩由外面的页面记，Mod 按“编号@版本”分开。`play()` 会给所在页面加上 `frame-src 'none'`，防止 Mod 把框换成别的网页，所以那个页面不能再嵌别的框。
+- 插件目前不加载 Mod。
 
 ## 网页怎么变成城市
 

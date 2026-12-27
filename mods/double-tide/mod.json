@@ -1,0 +1,27 @@
+{
+  "api": 1,
+  "id": "double-tide",
+  "version": "1.0.0",
+  "author": "Browsiege",
+  "name": { "zh": "双倍弹窗", "en": "Double Tide", "fr": "Double marée", "de": "Doppelte Flut", "pt": "Maré dupla" },
+  "about": {
+    "zh": "弹窗多出六成，但更脆。一开局就能选火箭筒、霰弹或飞镖。",
+    "en": "Far more popups, but they break sooner. Start with the rocket, the spread shot or the dart.",
+    "fr": "Bien plus de popups, mais plus fragiles. Commencez avec le lance-roquettes, la chevrotine ou la fléchette.",
+    "de": "Viel mehr Popups, aber sie zerbrechen schneller. Starte mit Raketenwerfer, Streuschuss oder Pfeil.",
+    "pt": "Muito mais popups, só que mais frágeis. Comece com o lança-foguetes, o tiro espalhado ou o dardo."
+  },
+  "numbers": {
+    "player": { "hp": 120 },
+    "rules": { "crowd": 1.6, "bytes": 0.75 },
+    "foes": {
+      "popup": { "hp": 5, "touch": 5 },
+      "banner": { "hp": 14 },
+      "note": { "hp": 4, "touch": 4 },
+      "timer": { "hp": 8 },
+      "cookie": { "hp": 26 },
+      "video": { "hp": 16 }
+    },
+    "starters": ["rocket", "spread", "dart"]
+  }
+}
