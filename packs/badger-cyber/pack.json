@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "badger-cyber",
+  "name": "赛博朋克",
+  "author": "Browsiege",
+  "version": "1.0.0",
+  "about": "霓虹耳机、单片目镜和发光的 DEL。",
+  "player": {
+    "scale": 1.5,
+    "anchor": [
+      29,
+      64
+    ],
+    "down": {
+      "idle": "player/down-0.png",
+      "walk": [
+        "player/down-1.png",
+        "player/down-0.png",
+        "player/down-2.png",
+        "player/down-0.png"
+      ],
+      "attack": "player/down-hit.png"
+    },
+    "right": {
+      "idle": "player/right-0.png",
+      "walk": [
+        "player/right-1.png",
+        "player/right-0.png",
+        "player/right-2.png",
+        "player/right-0.png"
+      ],
+      "attack": "player/right-hit.png"
+    },
+    "left": {
+      "idle": "player/left-0.png",
+      "walk": [
+        "player/left-1.png",
+        "player/left-0.png",
+        "player/left-2.png",
+        "player/left-0.png"
+      ],
+      "attack": "player/left-hit.png"
+    },
+    "up": {
+      "idle": "player/up-0.png",
+      "walk": [
+        "player/up-1.png",
+        "player/up-0.png",
+        "player/up-2.png",
+        "player/up-0.png"
+      ],
+      "attack": "player/up-hit.png"
+    }
+  }
+}

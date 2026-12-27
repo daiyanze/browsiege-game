@@ -1,0 +1,1617 @@
+// "弹窗潮" (popup tide): an arena mode on one locked screen of the page. Popups come in
+// waves, weapons fire on their own, and between waves the player buys upgrades.
+//
+// The mode has its own rules, health and currency. It borrows the page (blocks, damage
+// effects), the player figure and the particle effects from the city through `TideHost`.
+// Everything that affects the outcome draws from one seeded generator; plain Math.random
+// is only used for looks.
+import { Block, COLORS, Particle, Pickup, angDiff, clamp, dist, footDist } from '../types';
+import { World } from '../world';
+import { HAND_Z, ModeLayer, PlayerView } from '../render';
+import { Input } from '../input';
+import { Sfx } from '../audio';
+import { Rng } from '../rng';
+import {
+  BLOCK_DMG, BOOSTS, BOOST_IDS, BOSS, BoostId, CAPTCHA, DMG_GROWTH, ENDLESS_DMG, FOES, FoeKind, LEVEL_MULT, MAX_FOES, MAX_LEVEL, MAX_REWARD,
+  MAX_SPEED_BONUS, PLAYER, PRICE_GROWTH, ROCKET_BLAST, SLOTS, STARTERS, TIMER, UPGRADE_PRICE, VIDEO, WAVES, WEAPONS, WEAPON_IDS, WEAPON_PRICE,
+  WHEEL, WeaponId, hpGrowth, rerollPrice, waveBonus, waveSpec,
+} from './data';
+import { foePic } from './art';
+import { T, say } from '../../i18n/game';
+import { Card, TideUi } from './ui';
+
+export interface TideHost {
+  time: number;
+  world: World;
+  player: PlayerView & { r: number };
+  particles: Particle[];
+  pickups: Pickup[];
+  input: Input;
+  audio: Sfx;
+  banner(big: string, sub: string, bad?: boolean): void;
+  toast(text: string, tone?: 'good' | 'bad' | 'info' | 'gold'): void;
+  burst(x: number, y: number, n: number, color: string, speed: number, size: number): void;
+  puff(x: number, y: number, kind: 'smoke' | 'flash' | 'ring', size: number, color: string, life: number): void;
+  knock(x: number, y: number, vx: number, vy: number, burn: boolean): boolean;
+  /** Shows a hit on a block without deciding anything. */
+  jolt(b: Block, dx: number, dy: number): void;
+  /** Tears a block down, visually and in the world. */
+  wreck(b: Block): void;
+  /** Puts back everything the mode broke, for another run. */
+  mend(): void;
+  /** A run is over. Pays city money and keeps the best result; returns the best wave before this run. */
+  record(waves: number, kills: number, reward: number): Promise<number>;
+  pauseTide(): void;
+  leaveTide(): void;
+}
+
+interface Foe {
+  id: number;
+  kind: FoeKind;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  vx: number;
+  vy: number;
+  /**
+   * What it is doing. Banners aim, dash and rest. Countdowns, videos and wheels aim before they
+   * act. The boss is on guard or open. `t` is the time left in the state.
+   */
+  state: 'chase' | 'aim' | 'dash' | 'rest' | 'guard' | 'open';
+  t: number;
+  dir: number;
+  cd: number;
+  stuckT: number;
+  wall: Block | null;
+  detourT: number;
+  detour: number;
+  shieldT: number;
+  hitT: number;
+  walk: number;
+  text: string;
+  dead: boolean;
+  hitPlayer: boolean;
+  /** Time until the next bullets, and until the boss calls for help. */
+  fireT: number;
+  addsT: number;
+  /** What the wheel will land on: 0 bullets, 1 popups, 2 bytes. */
+  prize: number;
+  /** The boss used its trick with the countdown in this round. */
+  tricked: boolean;
+}
+
+interface Shot {
+  kind: 'ball' | 'rocket' | 'dart';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  speed: number;
+  life: number;
+  dmg: number;
+  mult: number;
+  block: Block | null;
+  /** Darts: on the way back, and whom they have hit on this leg. */
+  back: boolean;
+  seen: Set<number>;
+}
+
+/** A foe's bullet. Always red, and stopped by cover and shields. */
+interface Ball {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  dmg: number;
+}
+
+/** Squares on the ground that slow the player down. `t` runs from -CAPTCHA.warn. */
+interface Zone {
+  x: number;
+  y: number;
+  t: number;
+}
+
+/** A foe about to pop up. */
+interface Warn {
+  kind: FoeKind;
+  x: number;
+  y: number;
+  t: number;
+}
+
+interface Arm {
+  id: WeaponId;
+  level: number;
+  cd: number;
+}
+
+interface Ware {
+  what: { weapon: WeaponId } | { boost: BoostId };
+  price: number;
+  sold: boolean;
+}
+
+type Phase = 'pick' | 'fight' | 'sweep' | 'fall' | 'shop' | 'end';
+
+const WARN_SECS = 0.75;
+const LANE_SECS = 1.1;
+const ORBIT = 44;
+/** Height of the strip at the top of the screen that the panels cover. */
+const TOP = 110;
+/** Colour of the pieces a foe breaks into. */
+const SPLASH: Record<FoeKind, string> = {
+  popup: '#3f7be0', banner: '#ffe14d', note: '#aab3c5', timer: '#d43c2c', cookie: '#c98a4a', crumb: '#c98a4a', video: '#5b6478', captcha: '#5dbb6a',
+  wheel: '#ffe14d', boss: '#ff5c8a',
+};
+/** The wheel's six fields: bullets, popups and bytes, twice each. */
+const WHEEL_COLORS = ['#ff4d4d', '#3f7be0', '#ffd23f'];
+const AD_FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+const NUMBER_FONT = '800 15px ui-monospace,Menlo,"PingFang SC","Microsoft YaHei",monospace';
+
+export class Tide implements ModeLayer {
+  readonly ui: TideUi;
+  phase: Phase = 'pick';
+  /** Shows the current card screen again. */
+  private redraw = () => {};
+  wave = 0;
+  hp = PLAYER.hp;
+  maxHp = PLAYER.hp;
+  bytes = 0;
+  earned = 0;
+  kills = 0;
+  left = 0;
+  foes: Foe[] = [];
+  arms: Arm[] = [];
+  boosts = Object.fromEntries(BOOST_IDS.map((id) => [id, 0])) as Record<BoostId, number>;
+  wares: Ware[] = [];
+  /** The locked part of the page. */
+  area = { x: 0, y: 0, w: 0, h: 0 };
+
+  private rng: Rng;
+  private shots: Shot[] = [];
+  private balls: Ball[] = [];
+  private zones: Zone[] = [];
+  /** Foes that appear at the end of this step, so that one blow cannot hit them as well. */
+  private born: Foe[] = [];
+  private boss: Foe | null = null;
+  /** City money already paid for this run. */
+  private paid = 0;
+  private warns: Warn[] = [];
+  private queue: { at: number; kind: FoeKind }[] = [];
+  private keys: Record<string, () => void> = {};
+  private t = 0;
+  private phaseT = 0;
+  private graceT = 0;
+  private orbit = 0;
+  private arcs: { a: number; t: number; r: number }[] = [];
+  private nextId = 1;
+  private rerolled = 0;
+  private locked = false;
+  private flattened: Block[] = [];
+  private near: Block[] = [];
+
+  constructor(private g: TideHost, root: HTMLElement, private newSeed: () => number) {
+    this.ui = new TideUi(root);
+    this.rng = new Rng(newSeed());
+    this.fitArea();
+    this.openPick();
+  }
+
+  // ---- arena ------------------------------------------------------------------
+
+  /** Locks the mode to what is on screen now. Called again when the window changes size. */
+  fitArea(): void {
+    this.area = { x: Math.round(window.scrollX), y: Math.round(window.scrollY), w: document.documentElement.clientWidth || window.innerWidth, h: window.innerHeight };
+    for (const f of this.foes) this.keepIn(f, 14);
+    this.keepIn(this.g.player, this.g.player.r);
+  }
+
+  private keepIn(p: { x: number; y: number }, r: number): void {
+    const a = this.area;
+    p.x = clamp(p.x, a.x + r, a.x + a.w - r);
+    p.y = clamp(p.y, a.y + r, a.y + a.h - r);
+  }
+
+  private onScreen(b: Block): boolean {
+    const a = this.area;
+    return b.x < a.x + a.w && b.x + b.w > a.x && b.y < a.y + a.h && b.y + b.h > a.y;
+  }
+
+  /** Pages packed with pictures leave no room to run, so the biggest ones become ground. */
+  private clearRoom(): void {
+    const { world: w } = this.g;
+    const a = this.area;
+    const open = (): number => {
+      let n = 0;
+      let all = 0;
+      for (let y = a.y + 20; y < a.y + a.h; y += 32) {
+        for (let x = a.x + 20; x < a.x + a.w; x += 32) {
+          all++;
+          if (w.circleFree(x, y, this.g.player.r + 2)) n++;
+        }
+      }
+      return n / Math.max(1, all);
+    };
+    const solid = w.query(a.x, a.y, a.x + a.w, a.y + a.h, []).filter((b) => b.solid && !b.flat && b.alive && b.kind !== 'ad' && this.onScreen(b));
+    solid.sort((p, q) => q.w * q.h - p.w * p.h);
+    for (const b of solid) {
+      if (open() >= 0.5) return;
+      b.flat = true;
+      this.flattened.push(b);
+    }
+  }
+
+  private unflatten(): void {
+    for (const b of this.flattened) b.flat = false;
+    this.flattened = [];
+  }
+
+  // ---- runs and waves -----------------------------------------------------------
+
+  private reset(): void {
+    this.g.mend();
+    this.unflatten();
+    this.rng = new Rng(this.newSeed());
+    this.wave = 0;
+    this.hp = this.maxHp = PLAYER.hp;
+    this.bytes = this.earned = this.kills = 0;
+    this.arms = [];
+    for (const id of BOOST_IDS) this.boosts[id] = 0;
+    this.wares = [];
+    this.locked = false;
+    this.paid = 0;
+    this.clearField();
+    this.g.player.dead = false;
+  }
+
+  private clearField(): void {
+    this.foes = [];
+    this.shots = [];
+    this.balls = [];
+    this.zones = [];
+    this.born = [];
+    this.boss = null;
+    this.warns = [];
+    this.queue = [];
+    this.arcs = [];
+    this.g.pickups.length = 0;
+  }
+
+  private startRun(first: WeaponId): void {
+    this.arms = [{ id: first, level: 1, cd: 0 }];
+    this.clearRoom();
+    const p = this.g.player;
+    const a = this.area;
+    const spot = this.g.world.findFree(a.x + a.w / 2, a.y + a.h / 2, p.r + 2, Math.max(a.w, a.h) / 2);
+    if (spot) {
+      p.x = spot.x;
+      p.y = spot.y;
+    }
+    this.keepIn(p, p.r);
+    this.startWave();
+  }
+
+  private startWave(): void {
+    const spec = waveSpec(this.wave);
+    this.clearField();
+    this.ui.screen(null);
+    this.keys = {};
+    this.phase = 'fight';
+    this.t = 0;
+    this.left = spec.secs;
+    this.graceT = 1;
+    // Small windows get fewer foes, down to 70 percent.
+    const room = clamp((this.area.w * this.area.h) / (1360 * 820), 0.7, 1);
+    const kinds: FoeKind[] = [];
+    for (const kind of Object.keys(spec.foes) as FoeKind[]) {
+      if (kind === 'boss' || kind === 'wheel') continue;
+      for (let i = Math.max(1, Math.round(spec.foes[kind]! * room)); i > 0; i--) kinds.push(kind);
+    }
+    this.rng.shuffle(kinds);
+    // They come in small groups that get closer together, and the last one leaves time to fight.
+    const span = spec.secs * 0.82;
+    let i = 0;
+    while (i < kinds.length) {
+      const at = 0.4 + span * Math.pow(i / kinds.length, 0.9);
+      const n = 2 + this.rng.int(3);
+      for (let k = 0; k < n && i < kinds.length; k++, i++) this.queue.push({ at: at + k * 0.12, kind: kinds[i] });
+    }
+    if (spec.foes.wheel) this.queue.push({ at: WHEEL.at, kind: 'wheel' });
+    // The boss waits until the wave's title is gone.
+    if (spec.foes.boss) this.queue.push({ at: 2.2, kind: 'boss' });
+    this.queue.sort((p, q) => p.at - q.at);
+    this.g.banner(say(T.tide.wave, { n: this.wave + 1 }), this.hint());
+    this.g.audio.play('siren');
+  }
+
+  private bossWave(): boolean {
+    return !!waveSpec(this.wave).foes.boss;
+  }
+
+  private hint(): string {
+    if (this.wave < WAVES.length) return T.tide.hints[this.wave];
+    return this.bossWave() ? T.tide.hints[WAVES.length - 1] : T.tide.endlessHint;
+  }
+
+  private endWave(): void {
+    const g = this.g;
+    this.phase = 'sweep';
+    this.phaseT = 1.1;
+    for (const f of this.foes) g.burst(f.x, f.y - HAND_Z, 6, COLORS.white, 160, 4);
+    let lost = 0;
+    for (const k of g.pickups) if (k.type === 'coin') lost += k.value;
+    const bonus = waveBonus(this.wave) + Math.ceil(lost / 2);
+    this.clearField();
+    this.gain(bonus);
+    g.banner(T.tide.cleared, say(T.tide.clearedSub, { n: this.wave + 1, bonus }));
+    g.audio.play('ok');
+  }
+
+  private gain(n: number): void {
+    this.bytes += n;
+    this.earned += n;
+  }
+
+  private finish(won: boolean): void {
+    this.phase = 'end';
+    const waves = won ? WAVES.length : this.wave;
+    const reward = Math.min(MAX_REWARD, Math.floor(this.earned / 10));
+    const pay = reward - this.paid;
+    this.paid = reward;
+    let open = true;
+    this.clearField();
+    const show = (best: number | null) => {
+      this.redraw = () => show(best);
+      this.keys = {
+        KeyR: () => {
+          this.reset();
+          this.openPick();
+        },
+        KeyE: () => this.g.leaveTide(),
+      };
+      if (won) {
+        this.keys.KeyC = () => {
+          open = false;
+          this.openShop();
+        };
+      }
+      this.ui.screen({
+        title: won ? T.tide.wonTitle : say(T.tide.lostTitle, { n: this.wave + 1 }),
+        lead: won ? T.tide.wonLead : T.tide.lostLead,
+        lost: !won,
+        notes: [
+          say(T.tide.kills, { n: this.kills }),
+          say(T.tide.income, { bytes: this.earned, n: reward }),
+          best === null ? '' : best > 0 ? say(T.tide.best, { n: best }) : T.tide.first,
+        ].filter(Boolean),
+        acts: [...(won ? [{ key: 'KeyC', cap: 'C', label: T.tide.endless }] : []), { key: 'KeyR', cap: 'R', label: T.tide.again }, { key: 'KeyE', cap: 'E', label: T.tide.toCity }],
+      });
+    };
+    show(null);
+    this.g.record(waves, this.kills, pay).then((best) => {
+      if (open && this.phase === 'end') show(best);
+    });
+  }
+
+  /** The language changed. */
+  relabel(): void {
+    this.ui.relabel();
+    if (this.phase === 'pick' || this.phase === 'shop' || this.phase === 'end') this.redraw();
+  }
+
+  // ---- card screens ---------------------------------------------------------------
+
+  private openPick(): void {
+    this.phase = 'pick';
+    this.keys = { Escape: () => this.g.leaveTide() };
+    this.redraw = () => this.openPick();
+    STARTERS.forEach((id, i) => (this.keys['Digit' + (i + 1)] = () => this.startRun(id)));
+    this.ui.screen({
+      title: T.tide.title,
+      lead: say(T.tide.pickLead),
+      cards: STARTERS.map((id, i) => ({ key: 'Digit' + (i + 1), tag: T.tide.weaponTag, tone: 'arm', name: T.tide.weapons[id].name, about: T.tide.weapons[id].about })),
+      acts: [{ key: 'Escape', cap: T.esc, label: T.tide.toCity }],
+    });
+  }
+
+  private priced(base: number): number {
+    return Math.round(base * (1 + PRICE_GROWTH * this.wave));
+  }
+
+  private stock(): void {
+    const arms = WEAPON_IDS.filter((id) => {
+      const own = this.arms.find((a) => a.id === id);
+      return own ? own.level < MAX_LEVEL : this.arms.length < SLOTS;
+    });
+    const weapons = this.rng.shuffle(arms.slice());
+    const boosts = this.rng.shuffle(BOOST_IDS.filter((id) => this.boosts[id] < BOOSTS[id].max));
+    const n = Math.min(weapons.length, 1 + this.rng.int(2));
+    this.wares = [];
+    for (const weapon of weapons.slice(0, n)) {
+      const own = this.arms.find((a) => a.id === weapon);
+      this.wares.push({ what: { weapon }, price: this.priced(own ? UPGRADE_PRICE[own.level + 1] : WEAPON_PRICE), sold: false });
+    }
+    for (const boost of boosts.slice(0, 4 - n)) this.wares.push({ what: { boost }, price: this.priced(BOOSTS[boost].price), sold: false });
+  }
+
+  private openShop(): void {
+    this.phase = 'shop';
+    this.rerolled = 0;
+    if (!this.locked || !this.wares.some((w) => !w.sold)) this.stock();
+    this.locked = false;
+    this.drawShop();
+  }
+
+  private drawShop(): void {
+    this.redraw = () => this.drawShop();
+    const cards = this.wares.map((w, i): Card => {
+      const key = 'Digit' + (i + 1);
+      const off = w.sold || w.price > this.bytes || !this.fits(w);
+      const price = w.price;
+      if ('boost' in w.what) {
+        const b = T.tide.boosts[w.what.boost];
+        return { key, tag: w.sold ? T.tide.soldTag : T.tide.boostTag, tone: 'boost', name: b.name, about: b.about, price, off };
+      }
+      const id = w.what.weapon;
+      const s = T.tide.weapons[id];
+      const own = this.arms.find((a) => a.id === id);
+      if (w.sold || !own) return { key, tag: w.sold ? T.tide.soldTag : T.tide.newTag, tone: 'arm', name: s.name, about: s.about, price, off };
+      const d = (l: number) => Math.round(WEAPONS[id].dmg * LEVEL_MULT[l]);
+      const text = id === 'shield' && own.level === 2 ? T.tide.upgradeShield : T.tide.upgrade;
+      return { key, tag: say(T.tide.levelTag, { n: own.level + 1 }), tone: 'up', name: s.name, about: say(text, { from: d(own.level), to: d(own.level + 1) }), price, off };
+    });
+    const reroll = rerollPrice(this.wave + 1) + this.rerolled * 2;
+    this.keys = {
+      KeyR: () => {
+        if (this.bytes < reroll) return this.g.audio.play('fail');
+        this.bytes -= reroll;
+        this.rerolled++;
+        this.stock();
+        this.g.audio.play('door');
+        this.drawShop();
+      },
+      KeyL: () => {
+        this.locked = !this.locked;
+        this.g.audio.play('door');
+        this.drawShop();
+      },
+      KeyE: () => {
+        this.wave++;
+        this.startWave();
+      },
+      Escape: () => this.g.pauseTide(),
+    };
+    this.wares.forEach((_, i) => (this.keys['Digit' + (i + 1)] = () => this.buy(i)));
+    const owned = BOOST_IDS.filter((id) => this.boosts[id]).map((id) => T.tide.boosts[id].name + (this.boosts[id] > 1 ? ` ×${this.boosts[id]}` : ''));
+    this.ui.screen({
+      title: say(T.tide.shopTitle, { n: this.wave + 1 }),
+      bytes: this.bytes,
+      cards,
+      notes: [
+        say(T.tide.ownWeapons, { list: this.arms.map((a) => say(T.tide.ownWeapon, { name: T.tide.weapons[a.id].name, n: a.level })).join(T.comma) }),
+        say(T.tide.ownBoosts, { list: owned.join(T.comma) || T.tide.none }),
+        say(T.tide.hp, { hp: Math.ceil(this.hp), max: this.maxHp }),
+      ],
+      acts: [
+        { key: 'KeyR', cap: 'R', label: say(T.tide.reroll, { n: reroll }), off: this.bytes < reroll },
+        { key: 'KeyL', cap: 'L', label: this.locked ? T.tide.locked : T.tide.lock },
+        { key: 'KeyE', cap: 'E', label: say(T.tide.nextWave, { n: this.wave + 2 }) },
+      ],
+    });
+  }
+
+  /** A new weapon needs an empty slot. */
+  private fits(w: Ware): boolean {
+    if ('boost' in w.what) return true;
+    const id = w.what.weapon;
+    return this.arms.length < SLOTS || this.arms.some((a) => a.id === id);
+  }
+
+  private buy(i: number): void {
+    const w = this.wares[i];
+    if (w.sold || this.bytes < w.price || !this.fits(w)) return this.g.audio.play('fail');
+    this.bytes -= w.price;
+    w.sold = true;
+    if ('weapon' in w.what) {
+      const id = w.what.weapon;
+      const own = this.arms.find((a) => a.id === id);
+      if (own) own.level++;
+      else this.arms.push({ id, level: 1, cd: 0 });
+    } else {
+      const id = w.what.boost;
+      this.boosts[id]++;
+      if (id === 'maxHp') {
+        this.maxHp += 20;
+        this.hp += 20;
+      }
+    }
+    this.g.audio.play('coin');
+    this.drawShop();
+  }
+
+  /** Card screens take keys and clicks. */
+  private screenInput(): void {
+    const inp = this.g.input;
+    const over = this.ui.under(inp.mouseX, inp.mouseY);
+    if (inp.clicked && over && this.keys[over]) return this.keys[over]();
+    for (const code of inp.pressed) {
+      const fn = this.keys[code];
+      if (fn) return fn();
+    }
+  }
+
+  // ---- simulation -------------------------------------------------------------------
+
+  update(dt: number): void {
+    const g = this.g;
+    g.time += dt;
+    if (this.phase === 'pick' || this.phase === 'shop' || this.phase === 'end') this.screenInput();
+    else {
+      if (g.input.hit('Escape')) return g.pauseTide();
+      if (g.input.hit('KeyM')) g.audio.muted = !g.audio.muted;
+      if (this.phase !== 'fall') this.movePlayer(dt);
+      if (this.phase === 'fight') this.fight(dt);
+      else if ((this.phaseT -= dt) <= 0) {
+        if (this.phase === 'fall') this.finish(false);
+        else if (this.wave + 1 === WAVES.length) this.finish(true);
+        else this.openShop();
+      }
+    }
+    for (let i = this.arcs.length - 1; i >= 0; i--) if ((this.arcs[i].t -= dt) <= 0) this.arcs.splice(i, 1);
+    const names = this.arms.map((a) => `${T.tide.weapons[a.id].short} ${a.level}`);
+    const n = this.wave + 1;
+    const boss = this.phase === 'fight' && this.bossWave();
+    const secs = boss ? this.t : this.phase === 'fight' ? this.left : this.phase === 'pick' ? WAVES[0].secs : 0;
+    const label = n > WAVES.length ? say(T.tide.waveEndless, { n }) : say(T.tide.waveOf, { n, total: WAVES.length });
+    this.ui.stats(this.hp, this.maxHp, this.bytes, label, secs, !boss && secs <= 5, names, SLOTS);
+    const b = this.boss;
+    this.ui.boss(b && this.phase === 'fight' ? { name: T.tide.boss, left: b.hp / b.maxHp, shut: b.state === 'guard' } : null);
+  }
+
+  private fight(dt: number): void {
+    this.t += dt;
+    this.left -= dt;
+    this.graceT -= dt;
+    this.hp = Math.min(this.maxHp, this.hp + this.boosts.regen * 0.5 * dt);
+    this.spawn(dt);
+    this.moveFoes(dt);
+    if (this.phase !== 'fight') return;
+    this.moveBalls(dt);
+    if (this.phase !== 'fight') return;
+    this.fire(dt);
+    this.moveShots(dt);
+    this.foes = this.foes.filter((f) => !f.dead);
+    this.foes.push(...this.born);
+    this.born = [];
+    this.collect(dt);
+    if (this.bossWave() ? this.boss?.dead : this.left <= 0) this.endWave();
+  }
+
+  private movePlayer(dt: number): void {
+    const inp = this.g.input;
+    const p = this.g.player;
+    const mx = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
+    const my = (inp.down('KeyS', 'ArrowDown') ? 1 : 0) - (inp.down('KeyW', 'ArrowUp') ? 1 : 0);
+    p.moving = mx !== 0 || my !== 0;
+    if (p.moving) {
+      const sp = (PLAYER.speed * (1 + Math.min(MAX_SPEED_BONUS, this.boosts.speed * 0.08)) * this.drag()) / Math.hypot(mx, my);
+      p.x += mx * sp * dt;
+      p.y += my * sp * dt;
+      p.walk += dt;
+      // Look where you walk unless a weapon has something to aim at.
+      if (!this.foes.length) p.angle = Math.atan2(my, mx);
+    }
+    this.keepIn(p, p.r);
+    this.g.world.resolve(p, p.r);
+  }
+
+  /** Less than 1 while the player stands on a captcha. */
+  private drag(): number {
+    const p = this.g.player;
+    const h = CAPTCHA.size / 2;
+    return this.zones.some((z) => z.t >= 0 && Math.abs(z.x - p.x) < h && Math.abs(z.y - p.y) < h) ? CAPTCHA.slow : 1;
+  }
+
+  private spawn(dt: number): void {
+    while (this.queue.length && this.queue[0].at <= this.t && this.foes.length + this.warns.length < MAX_FOES) {
+      const { kind } = this.queue.shift()!;
+      const at = this.place(kind);
+      if (at) this.warns.push({ kind, x: at.x, y: at.y, t: WARN_SECS });
+    }
+    for (let i = this.warns.length - 1; i >= 0; i--) {
+      const w = this.warns[i];
+      if ((w.t -= dt) > 0) continue;
+      this.warns.splice(i, 1);
+      this.addFoe(w.kind, w.x, w.y);
+      this.g.puff(w.x, w.y - 12, 'ring', 26, '#9db8ff', 0.25);
+    }
+  }
+
+  /** Where a foe enters: an ad slot on the page, or the edge of the screen. */
+  private place(kind: FoeKind): { x: number; y: number } | null {
+    const a = this.area;
+    const p = this.g.player;
+    const w = this.g.world;
+    const r = this.rng;
+    if (kind === 'boss') return { x: a.x + a.w / 2, y: a.y + this.bossTop() };
+    if (kind === 'note') return { x: a.x + a.w - 40 - r.range(0, 60), y: a.y + 110 + r.range(0, 40) };
+    if (kind === 'banner') return { x: r.next() < 0.5 ? a.x + 70 : a.x + a.w - 70, y: clamp(p.y + r.range(-90, 90), a.y + 60, a.y + a.h - 24) };
+    const ads = w.query(a.x, a.y, a.x + a.w, a.y + a.h, []).filter((b) => b.kind === 'ad' && b.alive && !b.gone && this.onScreen(b));
+    for (let k = 0; k < 8; k++) {
+      let x: number;
+      let y: number;
+      if (ads.length && k < 2 && r.next() < 0.45) {
+        const b = r.pick(ads);
+        x = b.x + r.next() * b.w;
+        y = b.y + b.h + b.wall + 18;
+      } else {
+        const side = r.int(4);
+        x = side === 0 ? a.x + 26 : side === 1 ? a.x + a.w - 26 : a.x + r.next() * a.w;
+        // The top strip lies under the panels, so nobody pops up there.
+        y = side === 2 ? a.y + TOP : side === 3 ? a.y + a.h - 16 : a.y + r.range(TOP, a.h);
+      }
+      const s = w.findFree(x, y, 15, 200);
+      if (!s) continue;
+      s.x = clamp(s.x, a.x + FOES[kind].rx + 6, a.x + a.w - FOES[kind].rx - 6);
+      if (s.x < a.x + 14 || s.y < a.y + TOP - 10 || s.x > a.x + a.w - 14 || s.y > a.y + a.h - 10) continue;
+      if (dist(s.x, s.y, p.x, p.y) > 180) return s;
+    }
+    return null;
+  }
+
+  addFoe(kind: FoeKind, x: number, y: number, later = false): Foe {
+    // The elite and the boss have the health they need for the wave they first come in.
+    const first = kind === 'wheel' ? 4 : kind === 'boss' ? WAVES.length - 1 : 0;
+    const hp = (FOES[kind].hp * hpGrowth(this.wave)) / hpGrowth(Math.min(first, this.wave));
+    const f: Foe = {
+      id: this.nextId++, kind, x, y, hp, maxHp: hp, vx: 0, vy: 0, state: kind === 'banner' ? 'aim' : kind === 'boss' ? 'guard' : 'chase',
+      t: kind === 'boss' ? BOSS.guard : LANE_SECS, dir: 0, cd: 0, stuckT: 0, wall: null, detourT: 0, detour: 0, shieldT: 0, hitT: -9, walk: Math.random(),
+      text: kind === 'banner' ? this.rng.pick(T.tide.banners) : '', dead: false, hitPlayer: false,
+      fireT: this.rng.range(1, 2.2), addsT: BOSS.addsEvery, prize: 0, tricked: false,
+    };
+    if (kind === 'boss') this.boss = f;
+    if (kind === 'banner') f.dir = x < this.area.x + this.area.w / 2 ? 1 : -1;
+    (later ? this.born : this.foes).push(f);
+    return f;
+  }
+
+  private moveFoes(dt: number): void {
+    const p = this.g.player;
+    const foes = this.foes;
+    for (const f of foes) {
+      f.cd -= dt;
+      f.shieldT -= dt;
+      f.walk += dt;
+      const s = FOES[f.kind];
+      // A push from a hammer or shield wears off quickly.
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      const k = Math.max(0, 1 - 7 * dt);
+      f.vx *= k;
+      f.vy *= k;
+      if (f.dead) continue;
+      if (f.kind === 'banner') this.moveBanner(f, dt);
+      else if (f.kind === 'boss') this.moveBoss(f, dt);
+      else if (f.kind === 'wheel') this.moveWheel(f, dt);
+      else if (f.kind === 'timer' && f.state === 'aim') this.countDown(f, dt);
+      else {
+        let speed = s.speed;
+        let a = Math.atan2(p.y - f.y, p.x - f.x);
+        if (f.kind === 'note') a += Math.sin(this.t * 3 + f.id) * 0.5;
+        else if (f.detourT > 0) {
+          f.detourT -= dt;
+          a = f.detour;
+        }
+        const ox = f.x;
+        const oy = f.y;
+        const d = dist(f.x, f.y, p.x, p.y);
+        if (f.kind === 'timer' && d < TIMER.near) {
+          f.state = 'aim';
+          f.t = TIMER.secs;
+        }
+        if (f.kind === 'video' || f.kind === 'captcha') {
+          // These keep their distance and work from there.
+          const far = f.kind === 'video' ? VIDEO.range : 230;
+          if (f.kind === 'video') this.film(f, dt);
+          else this.askCaptcha(f, dt);
+          if (f.state === 'aim') speed = 0;
+          else if (d < far - 70) a += Math.PI;
+          else if (d < far) speed = 0;
+        }
+        if (d > 14 && speed) {
+          f.x += Math.cos(a) * speed * dt;
+          f.y += Math.sin(a) * speed * dt;
+        }
+        if (!s.flies && speed) this.bump(f, a, ox, oy, dt);
+        else if (!s.flies) this.g.world.resolve(f, 12);
+      }
+      if (this.phase !== 'fight') return;
+      if (!s.heavy) this.keepIn(f, 12);
+      if (s.touch && !f.dead && Math.abs(f.x - p.x) < s.rx + 9 && Math.abs(f.y - p.y) < s.ry + 9 && f.cd <= 0 && !(f.kind === 'banner' && (f.state !== 'dash' || f.hitPlayer))) {
+        f.cd = 0.8;
+        f.hitPlayer = true;
+        this.hurt(s.touch);
+        if (this.phase !== 'fight') return;
+      }
+    }
+    // Popups push each other apart so a crowd stays readable.
+    for (let i = 0; i < foes.length; i++) {
+      const a = foes[i];
+      if (FOES[a.kind].heavy) continue;
+      for (let j = i + 1; j < foes.length; j++) {
+        const b = foes[j];
+        if (FOES[b.kind].heavy || (a.kind === 'note') !== (b.kind === 'note')) continue;
+        const dx = b.x - a.x;
+        const dy = (b.y - a.y) * 1.3;
+        const d = Math.hypot(dx, dy);
+        const want = Math.max(30, (FOES[a.kind].rx + FOES[b.kind].rx) * 0.72);
+        if (d >= want) continue;
+        const push = ((want - d) / 2) * Math.min(1, dt * 12);
+        const ux = d > 0.01 ? dx / d : i % 2 ? 1 : -1;
+        const uy = d > 0.01 ? dy / d : 0;
+        a.x -= ux * push;
+        a.y -= uy * push;
+        b.x += ux * push;
+        b.y += uy * push;
+      }
+    }
+  }
+
+  /** Walks around blocks. Whoever stays stuck starts to tear the block down. */
+  private bump(f: Foe, a: number, ox: number, oy: number, dt: number): void {
+    const w = this.g.world;
+    const hit = w.resolve(f, 12);
+    const slow = Math.hypot(f.x - ox, f.y - oy) < FOES[f.kind].speed * dt * 0.55;
+    if (!hit || !slow) {
+      f.stuckT = Math.max(0, f.stuckT - dt * 0.5);
+      return;
+    }
+    f.wall = hit;
+    f.stuckT += dt;
+    if (f.detourT <= 0) {
+      const side = this.rng.next() < 0.5 ? 1 : -1;
+      f.detour = a + side * this.rng.range(1.2, 1.8);
+      f.detourT = this.rng.range(0.4, 0.8);
+    }
+    if (f.stuckT > 1.5) {
+      f.stuckT = 0.9;
+      this.damageBlock(f.wall, 16, Math.cos(a), Math.sin(a), false);
+    }
+  }
+
+  private moveBanner(f: Foe, dt: number): void {
+    const a = this.area;
+    const p = this.g.player;
+    f.t -= dt;
+    if (f.state === 'aim') {
+      if (f.t <= 0) {
+        f.state = 'dash';
+        f.hitPlayer = false;
+        this.g.audio.play('rocket');
+      }
+    } else if (f.state === 'dash') {
+      f.x += f.dir * FOES.banner.speed * dt;
+      if (Math.random() < dt * 30) this.g.knock(f.x, f.y - 6, f.dir * 160, -60, false);
+      if (f.dir > 0 ? f.x >= a.x + a.w - 70 : f.x <= a.x + 70) {
+        f.x = f.dir > 0 ? a.x + a.w - 70 : a.x + 70;
+        f.dir = -f.dir;
+        f.state = 'rest';
+        f.t = 1.3;
+      }
+    } else {
+      // Slides along the edge to the player's height, then aims again.
+      f.y += clamp(p.y - f.y, -150 * dt, 150 * dt);
+      if (f.t <= 0) {
+        f.state = 'aim';
+        f.t = LANE_SECS;
+      }
+    }
+    f.x = clamp(f.x, a.x + 70, a.x + a.w - 70);
+    f.y = clamp(f.y, a.y + 50, a.y + a.h - 12);
+  }
+
+  /** The countdown popup: creeps on while it counts, then takes everyone near it along. */
+  private countDown(f: Foe, dt: number): void {
+    const p = this.g.player;
+    const a = Math.atan2(p.y - f.y, p.x - f.x);
+    if (dist(f.x, f.y, p.x, p.y) > 24) {
+      f.x += Math.cos(a) * FOES.timer.speed * 0.35 * dt;
+      f.y += Math.sin(a) * FOES.timer.speed * 0.35 * dt;
+      this.g.world.resolve(f, 12);
+    }
+    const last = Math.ceil(f.t);
+    f.t -= dt;
+    if (f.t > 0) {
+      if (Math.ceil(f.t) !== last) this.g.audio.play('hit');
+      return;
+    }
+    f.dead = true;
+    this.blast(f.x, f.y, TIMER.radius, TIMER.foeDmg * hpGrowth(this.wave), 1.5, false);
+    if (dist(f.x, f.y, p.x, p.y) < TIMER.radius) this.hurt(TIMER.dmg);
+  }
+
+  private film(f: Foe, dt: number): void {
+    if ((f.fireT -= dt) > 0) {
+      if (f.fireT < VIDEO.warn) f.state = 'aim';
+      return;
+    }
+    f.state = 'chase';
+    f.fireT = VIDEO.every;
+    this.ring(f.x, f.y, VIDEO.shots, this.rng.next() * 6.283, VIDEO.speed, VIDEO.dmg);
+  }
+
+  private askCaptcha(f: Foe, dt: number): void {
+    if ((f.fireT -= dt) > 0) return;
+    f.fireT = CAPTCHA.every;
+    const p = this.g.player;
+    // One patch at a place is enough.
+    if (this.zones.length >= 5 || this.zones.some((z) => dist(z.x, z.y, p.x, p.y) < CAPTCHA.size)) return;
+    this.zones.push({ x: p.x, y: p.y, t: -CAPTCHA.warn });
+  }
+
+  /** The wheel drifts after the player, stops to spin, and gives what it lands on. */
+  private moveWheel(f: Foe, dt: number): void {
+    const p = this.g.player;
+    const a = this.area;
+    if (f.state === 'aim') {
+      f.t -= dt;
+      if (f.t > 0) return;
+      f.state = 'chase';
+      f.fireT = WHEEL.every;
+      if (f.prize === 0) this.ring(f.x, f.y, 16, this.rng.next() * 6.283, 150, 9);
+      else if (f.prize === 1) this.call(f.x, f.y, 5);
+      else this.drop(f.x, f.y + 24, 6);
+      this.g.audio.play(f.prize === 2 ? 'ok' : 'door');
+      return;
+    }
+    const d = dist(f.x, f.y, p.x, p.y) || 1;
+    if (d > 60) {
+      f.x += ((p.x - f.x) / d) * FOES.wheel.speed * dt;
+      f.y += ((p.y - f.y) / d) * FOES.wheel.speed * dt;
+    }
+    f.x = clamp(f.x, a.x + 44, a.x + a.w - 44);
+    f.y = clamp(f.y, a.y + TOP, a.y + a.h - 14);
+    if ((f.fireT -= dt) > 0) return;
+    f.state = 'aim';
+    f.t = WHEEL.spin;
+    f.prize = this.rng.int(3);
+  }
+
+  /** Where the boss's feet are on guard: just low enough to clear its health bar. */
+  private bossTop(): number {
+    return Math.min(TOP + 175, this.area.h * 0.45);
+  }
+
+  /** On guard it follows the player from above and fires. Open, it comes down and can be hurt. */
+  private moveBoss(f: Foe, dt: number): void {
+    const p = this.g.player;
+    const a = this.area;
+    const half = f.hp < f.maxHp / 2;
+    const angry = this.t > BOSS.rageAt ? 0.65 : 1;
+    const guard = f.state === 'guard';
+    f.t -= dt;
+    const tx = clamp(p.x, a.x + 120, a.x + a.w - 120);
+    const ty = guard ? a.y + this.bossTop() : clamp(p.y - 20, a.y + this.bossTop(), a.y + a.h - 40);
+    const d = Math.hypot(tx - f.x, ty - f.y);
+    const step = Math.min(d, (guard ? FOES.boss.speed : 48) * dt);
+    if (d > 4) {
+      f.x += ((tx - f.x) / d) * step;
+      f.y += ((ty - f.y) / d) * step;
+    }
+    // Past half its health the countdown jumps back up just before it is over.
+    if (guard && half && !f.tricked && f.t < 0.6) {
+      f.tricked = true;
+      f.t += BOSS.extra;
+      this.g.audio.play('fail');
+      this.number(f.x, f.y - 150, '+' + BOSS.extra, COLORS.red);
+    }
+    if (f.t <= 0) {
+      f.state = guard ? 'open' : 'guard';
+      f.t = guard ? BOSS.open : BOSS.guard;
+      f.tricked = false;
+      f.fireT = 1.2;
+      this.g.audio.play(guard ? 'ok' : 'siren');
+      return;
+    }
+    if ((f.addsT -= dt) <= 0) {
+      f.addsT = BOSS.addsEvery * angry;
+      for (let i = half ? 4 : 3; i > 0; i--) {
+        const at = this.place('popup');
+        if (at && this.foes.length + this.warns.length < MAX_FOES) this.warns.push({ kind: i === 1 && half ? 'note' : 'popup', x: at.x, y: at.y, t: WARN_SECS });
+      }
+    }
+    if ((f.fireT -= dt) > 0) return;
+    const y = f.y - 10;
+    const aim = Math.atan2(p.y - y, p.x - f.x);
+    if (!guard) {
+      f.fireT = 2 * angry;
+      this.fan(f.x, y, 5, aim, 0.9, 165, 9);
+    } else if (this.rng.next() < 0.5) {
+      f.fireT = 1.35 * angry;
+      this.ring(f.x, y, half ? 22 : 18, this.rng.next() * 6.283, 145, 9);
+    } else {
+      f.fireT = 1 * angry;
+      this.fan(f.x, y, half ? 9 : 7, aim, 1.3, 185, 9);
+    }
+  }
+
+  /** Puts popups in a circle around a point. */
+  private call(x: number, y: number, n: number): void {
+    for (let i = 0; i < n && this.foes.length + this.warns.length < MAX_FOES; i++) {
+      const s = this.g.world.findFree(x + Math.cos((i / n) * 6.283) * 70, y + Math.sin((i / n) * 6.283) * 50, 15, 120);
+      if (!s) continue;
+      this.keepIn(s, 14);
+      this.warns.push({ kind: 'popup', x: s.x, y: s.y, t: WARN_SECS });
+    }
+  }
+
+  // ---- foes' bullets --------------------------------------------------------------------
+
+  private ring(x: number, y: number, n: number, from: number, speed: number, dmg: number): void {
+    this.fan(x, y, n, from, 6.283 * (1 - 1 / n), speed, dmg);
+  }
+
+  /** n bullets spread evenly over `width` radians around direction `mid`. */
+  private fan(x: number, y: number, n: number, mid: number, width: number, speed: number, dmg: number): void {
+    const v = speed * (1 - 0.1 * this.boosts.calm);
+    for (let i = 0; i < n; i++) {
+      const a = mid + width * (i / (n - 1) - 0.5);
+      this.balls.push({ x: x + Math.cos(a) * 14, y: y + Math.sin(a) * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1400 / v, dmg });
+    }
+    this.g.puff(x, y - HAND_Z, 'ring', 30, '#ff4d4d', 0.25);
+    this.g.audio.play('shot');
+  }
+
+  private moveBalls(dt: number): void {
+    const g = this.g;
+    const p = g.player;
+    const a = this.area;
+    const own = this.arms.find((m) => m.id === 'shield');
+    const shields = own ? this.shieldSpots(own.level) : [];
+    for (let i = this.balls.length - 1; i >= 0; i--) {
+      const b = this.balls[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      let gone = (b.life -= dt) <= 0 || b.x < a.x || b.y < a.y || b.x > a.x + a.w || b.y > a.y + a.h;
+      if (!gone && Math.abs(b.x - p.x) < 12 && Math.abs(b.y - p.y) < 11) {
+        gone = true;
+        this.hurt(b.dmg);
+        if (this.phase !== 'fight') return;
+      }
+      if (!gone && shields.some((q) => Math.abs(q.x - b.x) < 16 && Math.abs(q.y - b.y) < 16)) {
+        gone = true;
+        g.burst(b.x, b.y - HAND_Z, 3, COLORS.cyan, 130, 3);
+      }
+      const wall = gone ? null : g.world.solidAt(b.x, b.y);
+      if (wall) {
+        gone = true;
+        this.damageBlock(wall, 3, 0, 0, false);
+        g.burst(b.x, b.y - HAND_Z, 2, '#ff8f8f', 110, 3);
+      }
+      if (gone) {
+        this.balls[i] = this.balls[this.balls.length - 1];
+        this.balls.pop();
+      }
+    }
+    for (let i = this.zones.length - 1; i >= 0; i--) if ((this.zones[i].t += dt) > CAPTCHA.secs) this.zones.splice(i, 1);
+  }
+
+  private hurt(raw: number): void {
+    const g = this.g;
+    const p = g.player;
+    if (this.graceT > 0 || this.phase !== 'fight') return;
+    this.graceT = PLAYER.graceSecs;
+    if (this.rng.next() < this.boosts.dodge * 0.08) {
+      this.number(p.x, p.y - 58, '0', COLORS.cyan);
+      return;
+    }
+    const over = Math.max(0, this.wave + 1 - WAVES.length);
+    const dmg = Math.max(1, Math.round(raw * (1 + DMG_GROWTH * this.wave + ENDLESS_DMG * over) * (1 - 0.1 * this.boosts.armor)));
+    this.hp -= dmg;
+    p.hitT = g.time;
+    this.number(p.x, p.y - 58, '-' + dmg, '#ff8f8f');
+    g.audio.play('punch');
+    if (this.hp > 0) return;
+    this.hp = 0;
+    p.dead = true;
+    this.phase = 'fall';
+    this.phaseT = 1.6;
+    g.burst(p.x, p.y - HAND_Z, 26, COLORS.cyan, 220, 5);
+    g.banner(T.tide.flooded, '', true);
+    g.audio.play('fail');
+  }
+
+  // ---- weapons ------------------------------------------------------------------------
+
+  /** How far a foe's body is from a point. Tall ones reach up from their feet. */
+  private gap(f: Foe, x: number, y: number): number {
+    const s = FOES[f.kind];
+    if (!s.up) return Math.max(0, dist(f.x, f.y, x, y) - s.rx * 0.5);
+    return Math.hypot(Math.max(0, Math.abs(f.x - x) - s.rx), y > f.y ? Math.max(0, y - f.y - s.ry) : Math.max(0, f.y - s.up - y));
+  }
+
+  /** Where to aim at a foe from height y. */
+  private mark(f: Foe, y: number): { x: number; y: number } {
+    return { x: f.x, y: clamp(y, f.y - FOES[f.kind].up, f.y) };
+  }
+
+  /** Inside a foe's body, with some room for the size of what hits it. */
+  private inside(f: Foe, x: number, y: number, rx: number, ry: number): boolean {
+    const s = FOES[f.kind];
+    return Math.abs(f.x - x) <= s.rx + rx && y <= f.y + s.ry + ry && y >= f.y - s.ry - s.up - ry;
+  }
+
+  private nearest(range: number, sight: boolean): Foe | null {
+    const p = this.g.player;
+    let best: Foe | null = null;
+    let bd = range;
+    for (const f of this.foes) {
+      if (f.dead || f.state === 'guard') continue;
+      const d = this.gap(f, p.x, p.y);
+      if (d < bd && (!sight || FOES[f.kind].up || this.g.world.segClear(p.x, p.y, f.x, f.y))) {
+        bd = d;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  /** An ad slot or button the player stands next to. Weapons turn to it when no foe is close. */
+  private nearBlock(range: number): Block | null {
+    const p = this.g.player;
+    let best: Block | null = null;
+    let bd = range;
+    for (const b of this.g.world.query(p.x - range, p.y - range, p.x + range, p.y + range, this.near)) {
+      if (!b.solid || !b.alive || (b.kind !== 'ad' && b.kind !== 'facility')) continue;
+      const d = footDist(p.x, p.y, b);
+      if (d < bd) {
+        bd = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  private fire(dt: number): void {
+    const g = this.g;
+    const p = g.player;
+    const haste = 1 + this.boosts.haste * 0.15;
+    const power = 1 + this.boosts.damage * 0.15;
+    const look = this.nearest(WEAPONS.pistol.range, false);
+    if (look) p.angle = Math.atan2(this.mark(look, p.y).y - p.y, look.x - p.x);
+    p.weapon = this.arms.some((a) => a.id === 'pistol' || a.id === 'spread') ? 1 : this.arms.some((a) => a.id === 'rocket') ? 2 : 0;
+    const wide = 1 + this.boosts.range * 0.15;
+    const more = this.boosts.multi;
+    for (const arm of this.arms) {
+      const s = WEAPONS[arm.id];
+      const mult = LEVEL_MULT[arm.level] * power;
+      arm.cd -= dt;
+      if (arm.id === 'shield') {
+        this.orbit += dt * 3.4 * haste;
+        this.spinShield(s.dmg * mult, arm.level, s.cd / haste);
+        continue;
+      }
+      if (arm.cd > 0) continue;
+      const range = s.range * wide;
+      const gun = arm.id !== 'hammer';
+      const foe = this.nearest(range, gun && arm.id !== 'dart');
+      const block = foe ? null : this.nearBlock(gun ? 90 : 44);
+      if (!foe && !block) continue;
+      arm.cd = s.cd / haste;
+      const at = foe && this.mark(foe, p.y);
+      const tx = at ? at.x : clamp(p.x, block!.x, block!.x + block!.w);
+      const ty = at ? at.y : clamp(p.y, block!.y + block!.wall, block!.y + block!.wall + block!.h);
+      const a = Math.hypot(tx - p.x, ty - p.y) > 1 ? Math.atan2(ty - p.y, tx - p.x) : p.angle;
+      p.angle = a;
+      if (!gun) {
+        this.swing(a, s.dmg * mult, range, mult, block);
+        continue;
+      }
+      // More shots, each a fifth weaker.
+      const each = Math.pow(0.8, more);
+      const n = arm.id === 'spread' ? 5 + 3 * more : 1 + more;
+      const apart = arm.id === 'spread' ? 0.8 / (n - 1) : arm.id === 'pistol' ? 0.12 : 0.3;
+      const kind = arm.id === 'rocket' ? 'rocket' : arm.id === 'dart' ? 'dart' : 'ball';
+      const sp = kind === 'rocket' ? 430 : kind === 'dart' ? 460 : 720;
+      for (let i = 0; i < n; i++) {
+        const aim = a + (i - (n - 1) / 2) * apart + this.rng.range(-0.03, 0.03);
+        const life = block && kind !== 'dart' ? Math.max(0.02, (dist(p.x, p.y, tx, ty) - 12) / sp) : (range + (arm.id === 'spread' ? 0 : 40)) / sp;
+        this.shots.push({
+          kind, x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16, vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp, speed: sp, life,
+          dmg: s.dmg * mult * each, mult: mult * each * (arm.id === 'spread' ? 0.4 : 1), block: i ? null : block, back: false, seen: new Set(),
+        });
+      }
+      p.fireT = g.time;
+      g.audio.play(kind === 'rocket' ? 'rocket' : 'shot');
+    }
+  }
+
+  private swing(a: number, dmg: number, range: number, mult: number, block: Block | null): void {
+    const g = this.g;
+    const p = g.player;
+    p.swingT = g.time;
+    this.arcs.push({ a, t: 0.16, r: range - 12 });
+    g.audio.play('punch');
+    for (const f of this.foes) {
+      if (f.dead || this.gap(f, p.x, p.y) > range) continue;
+      const at = this.mark(f, p.y);
+      if (!FOES[f.kind].up && Math.abs(angDiff(Math.atan2(at.y - p.y, at.x - p.x), a)) > 1.25) continue;
+      this.hit(f, dmg, 330);
+    }
+    if (block) this.damageBlock(block, BLOCK_DMG * mult, Math.cos(a), Math.sin(a), true);
+  }
+
+  private shieldSpots(level: number): { x: number; y: number }[] {
+    const p = this.g.player;
+    const n = level >= 3 ? 3 : 2;
+    return Array.from({ length: n }, (_, i) => {
+      const a = this.orbit + (i / n) * 6.283;
+      return { x: p.x + Math.cos(a) * ORBIT, y: p.y + Math.sin(a) * ORBIT * 0.86 };
+    });
+  }
+
+  private spinShield(dmg: number, level: number, gap: number): void {
+    for (const q of this.shieldSpots(level)) {
+      for (const f of this.foes) {
+        if (f.dead || f.shieldT > 0 || !this.inside(f, q.x, q.y, 14, 16)) continue;
+        f.shieldT = gap;
+        this.hit(f, dmg, 260);
+      }
+    }
+  }
+
+  private moveShots(dt: number): void {
+    const g = this.g;
+    const a = this.area;
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const b = this.shots[i];
+      if (b.kind === 'dart') {
+        if (this.moveDart(b, dt)) this.shots.splice(i, 1);
+        continue;
+      }
+      const steps = Math.max(1, Math.ceil((b.speed * dt) / 9));
+      let gone = false;
+      for (let s = 0; s < steps && !gone; s++) {
+        b.x += (b.vx * dt) / steps;
+        b.y += (b.vy * dt) / steps;
+        for (const f of this.foes) {
+          if (f.dead || !this.inside(f, b.x, b.y, 3, 4)) continue;
+          if (b.kind !== 'rocket') this.hit(f, b.dmg, 60, b.vx, b.vy);
+          gone = true;
+          break;
+        }
+        if (gone) break;
+        const wall = g.world.solidAt(b.x, b.y);
+        if (wall) {
+          if (b.kind !== 'rocket') this.damageBlock(wall, BLOCK_DMG * b.mult, b.vx / b.speed, b.vy / b.speed, true);
+          b.block = null;
+          g.burst(b.x, b.y - HAND_Z, 3, '#fff6a8', 130, 3);
+          gone = true;
+        } else if (b.x < a.x || b.y < a.y || b.x > a.x + a.w || b.y > a.y + a.h) gone = true;
+      }
+      if (!gone && (b.life -= dt) <= 0) {
+        gone = true;
+        if (b.kind === 'rocket') b.block = null;
+        else if (b.block) this.damageBlock(b.block, BLOCK_DMG * b.mult, 0, 1, true);
+        else g.knock(b.x, b.y - HAND_Z, b.vx * 0.25, b.vy * 0.25, false);
+      }
+      if (gone) {
+        if (b.kind === 'rocket') this.blast(b.x, b.y, ROCKET_BLAST, b.dmg, b.mult, true);
+        this.shots[i] = this.shots[this.shots.length - 1];
+        this.shots.pop();
+      }
+    }
+  }
+
+  /** Flies out, turns round and comes back to the hand. Returns true once it is caught. */
+  private moveDart(b: Shot, dt: number): boolean {
+    const p = this.g.player;
+    b.life -= dt;
+    if (!b.back && b.life <= 0) {
+      b.back = true;
+      b.seen.clear();
+      if (b.block) this.damageBlock(b.block, BLOCK_DMG * b.mult * 2, 0, 1, true);
+    }
+    if (b.back) {
+      const d = dist(b.x, b.y, p.x, p.y);
+      if (d < 18 || b.life < -4) return true;
+      b.vx = ((p.x - b.x) / d) * b.speed;
+      b.vy = ((p.y - b.y) / d) * b.speed;
+    }
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    for (const f of this.foes) {
+      if (f.dead || b.seen.has(f.id) || !this.inside(f, b.x, b.y, 7, 7)) continue;
+      b.seen.add(f.id);
+      this.hit(f, b.dmg, 40, b.vx, b.vy);
+    }
+    return false;
+  }
+
+  /** An explosion. It hits every foe and block around it; the player is up to the caller. */
+  private blast(x: number, y: number, r: number, dmg: number, mult: number, mine: boolean): void {
+    const g = this.g;
+    g.puff(x, y - 8, 'flash', r * 0.7, '#fff6a8', 0.12);
+    g.puff(x, y - 8, 'ring', r, '#ff9a3d', 0.3);
+    g.burst(x, y - HAND_Z, 14, '#ff9a3d', 260, 5);
+    for (let i = 0; i < 4; i++) g.puff(x + (Math.random() - 0.5) * r, y - 8 + (Math.random() - 0.5) * r * 0.7, 'smoke', 16, '#5b6478', 0.5);
+    for (let i = 0; i < 8; i++) g.knock(x + (Math.random() - 0.5) * r * 1.6, y + (Math.random() - 0.5) * r * 1.6, (Math.random() - 0.5) * 320, -140, true);
+    g.audio.play('boom');
+    for (const f of this.foes) if (!f.dead && this.gap(f, x, y) < r) this.hit(f, dmg, 240, f.x - x, f.y - y);
+    for (const b of g.world.query(x - r, y - r, x + r, y + r, [])) {
+      if (b.solid && b.alive && footDist(x, y, b) < r) this.damageBlock(b, BLOCK_DMG * mult * 1.5, 0, 1, mine);
+    }
+  }
+
+  private hit(f: Foe, dmg: number, push: number, dx = f.x - this.g.player.x, dy = f.y - this.g.player.y): void {
+    const g = this.g;
+    if (f.state === 'guard') {
+      g.burst(f.x + (Math.random() - 0.5) * 120, f.y - 40, 2, '#aab3c5', 120, 3);
+      return;
+    }
+    const crit = this.rng.next() < this.boosts.crit * 0.1;
+    if (crit) dmg *= 2;
+    f.hp -= dmg;
+    f.hitT = g.time;
+    this.number(f.x + (Math.random() - 0.5) * (16 + FOES[f.kind].up), f.y - 48 - FOES[f.kind].up * 0.6, Math.round(dmg) + (crit ? '!' : ''), crit ? COLORS.yellow : COLORS.white);
+    if (f.hp > 0) {
+      if (!FOES[f.kind].heavy) {
+        const d = Math.hypot(dx, dy) || 1;
+        f.vx += (dx / d) * push;
+        f.vy += (dy / d) * push;
+      }
+      g.audio.play('hit');
+      return;
+    }
+    f.dead = true;
+    this.kills++;
+    const color = SPLASH[f.kind];
+    if (FOES[f.kind].up) this.blast(f.x, f.y - 30, 120, 0, 0, false);
+    g.burst(f.x, f.y - HAND_Z, 9, color, 190, 5);
+    g.burst(f.x, f.y - HAND_Z, 5, COLORS.white, 130, 4);
+    g.puff(f.x, f.y - HAND_Z, 'ring', 24, '#ffffff', 0.2);
+    g.audio.play('crash');
+    for (let i = 0; i < 3; i++) g.knock(f.x + (Math.random() - 0.5) * 40, f.y - 4 + (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 260, -90, false);
+    if (f.kind === 'cookie') {
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * 6.283 + 0.5;
+        const c = this.addFoe('crumb', f.x + Math.cos(a) * 16, f.y + Math.sin(a) * 10, true);
+        c.vx = Math.cos(a) * 260;
+        c.vy = Math.sin(a) * 260;
+        c.cd = 0.4;
+      }
+    }
+    // The run may end with the boss, so its bytes don't have to be picked up.
+    if (f.kind === 'boss') this.gain(FOES.boss.bytes);
+    else this.drop(f.x, f.y, FOES[f.kind].bytes);
+  }
+
+  private number(x: number, y: number, text: string, color: string): void {
+    if (this.g.particles.length > 420) return;
+    this.g.particles.push({ kind: 'text', text, font: NUMBER_FONT, color, edge: '#0b0f1a', x, y, vx: 0, vy: -90, life: 0.55, max: 0.55, size: 0, rot: 0, vr: 0 });
+  }
+
+  /** Bytes fall where the foe stood, but never under a block. */
+  private drop(x: number, y: number, n: number): void {
+    const a = this.area;
+    const s = this.g.world.findFree(clamp(x, a.x + 20, a.x + a.w - 20), clamp(y, a.y + 20, a.y + a.h - 16), 9, 160) || { x, y };
+    for (let i = 0; i < n; i++) this.g.pickups.push({ x: clamp(s.x + ((i % 8) - (Math.min(n, 8) - 1) / 2) * 12, a.x + 10, a.x + a.w - 10), y: s.y + Math.floor(i / 8) * 10, type: 'coin', value: 1, t: 0, vx: 0, vy: 0 });
+  }
+
+  private damageBlock(b: Block, dmg: number, dx: number, dy: number, mine: boolean): void {
+    if (!b.alive || b.gone || !b.solid) return;
+    b.hp -= dmg;
+    b.hitT = this.g.time;
+    this.g.jolt(b, dx, dy);
+    if (b.hp > 0) return;
+    this.g.wreck(b);
+    if (!mine) return;
+    const x = b.x + b.w / 2;
+    const y = Math.min(b.y + b.h + b.wall, this.area.y + this.area.h - 24);
+    if (b.kind === 'ad') {
+      this.drop(x, y, 8);
+      this.g.toast(T.tide.sealed, 'gold');
+    } else if (b.kind === 'facility') {
+      this.g.pickups.push({ x, y, type: 'health', value: 15, t: 0, vx: 0, vy: 0 });
+    }
+  }
+
+  private collect(dt: number): void {
+    const g = this.g;
+    const p = g.player;
+    const reach = PLAYER.magnet * (1 + this.boosts.magnet * 0.5);
+    for (let i = g.pickups.length - 1; i >= 0; i--) {
+      const k = g.pickups[i];
+      k.t += dt;
+      const d = dist(k.x, k.y, p.x, p.y);
+      if (k.t > 0.2 && d < reach) {
+        const pull = Math.min(d, (460 * (1 - d / reach) + 140) * dt);
+        k.x += ((p.x - k.x) / (d || 1)) * pull;
+        k.y += ((p.y - k.y) / (d || 1)) * pull;
+      }
+      if (d > 18) continue;
+      if (k.type === 'coin') this.gain(k.value);
+      else {
+        this.hp = Math.min(this.maxHp, this.hp + k.value);
+        this.number(p.x, p.y - 58, '+' + k.value, COLORS.green);
+      }
+      g.audio.play('coin');
+      g.pickups[i] = g.pickups[g.pickups.length - 1];
+      g.pickups.pop();
+    }
+  }
+
+  // ---- drawing (called by the renderer) ---------------------------------------------------
+
+  ground(c: CanvasRenderingContext2D): void {
+    const a = this.area;
+    for (const z of this.zones) this.drawZone(c, z);
+    for (const f of this.foes) {
+      if (f.kind === 'timer' && f.state === 'aim') {
+        c.fillStyle = `rgba(255,61,60,${0.1 + 0.12 * (1 - f.t / TIMER.secs)})`;
+        c.strokeStyle = '#ff3d3c';
+        c.lineWidth = 2;
+        c.setLineDash([8, 6]);
+        c.beginPath();
+        c.arc(f.x, f.y, TIMER.radius, 0, 6.283);
+        c.fill();
+        c.stroke();
+        c.setLineDash([]);
+        c.beginPath();
+        c.arc(f.x, f.y, TIMER.radius * (1 - f.t / TIMER.secs), 0, 6.283);
+        c.stroke();
+      }
+      if (f.kind !== 'banner' || f.state !== 'aim') continue;
+      const x0 = f.dir > 0 ? f.x : a.x;
+      const x1 = f.dir > 0 ? a.x + a.w : f.x;
+      const k = 1 - f.t / LANE_SECS;
+      c.fillStyle = `rgba(255,61,100,${0.12 + 0.16 * k})`;
+      c.fillRect(x0, f.y - 20, x1 - x0, 36);
+      c.fillStyle = `rgba(255,61,100,${0.2 + 0.2 * k})`;
+      const fill = (x1 - x0) * k;
+      c.fillRect(f.dir > 0 ? x0 : x1 - fill, f.y - 20, fill, 36);
+      c.strokeStyle = '#ff3d64';
+      c.lineWidth = 2;
+      c.setLineDash([10, 8]);
+      c.strokeRect(x0, f.y - 20, x1 - x0, 36);
+      c.setLineDash([]);
+    }
+    for (const w of this.warns) {
+      const on = Math.floor(w.t * 12) % 2 === 0;
+      const rx = FOES[w.kind].rx + 4;
+      c.strokeStyle = 'rgba(11,15,26,.75)';
+      c.lineWidth = 5;
+      c.strokeRect(w.x - rx, w.y - 26, rx * 2, 30);
+      c.strokeStyle = on ? '#ff4d4d' : '#ffb3b3';
+      c.lineWidth = 2;
+      c.strokeRect(w.x - rx, w.y - 26, rx * 2, 30);
+      c.fillStyle = on ? '#ff4d4d' : '#ffb3b3';
+      c.fillRect(w.x - 2, w.y - 20, 4, 11);
+      c.fillRect(w.x - 2, w.y - 6, 4, 4);
+    }
+  }
+
+  private drawZone(c: CanvasRenderingContext2D, z: Zone): void {
+    const s = CAPTCHA.size;
+    const cell = s / 3;
+    const live = z.t >= 0;
+    const left = CAPTCHA.secs - z.t;
+    c.globalAlpha = live ? clamp(left, 0, 1) : 0.6;
+    for (let i = 0; i < 9; i++) {
+      const x = z.x - s / 2 + (i % 3) * cell + 2;
+      const y = z.y - s / 2 + Math.floor(i / 3) * cell + 2;
+      if (live) {
+        c.fillStyle = (i * 7 + Math.round(z.x)) % 4 === 0 ? 'rgba(93,187,106,.5)' : 'rgba(61,122,176,.42)';
+        c.fillRect(x, y, cell - 4, cell - 4);
+      }
+      c.strokeStyle = '#3d7ab0';
+      c.lineWidth = 2;
+      c.strokeRect(x, y, cell - 4, cell - 4);
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** The spinning disc above the wheel's stand, with a pointer on top. */
+  private drawDisc(c: CanvasRenderingContext2D, x: number, y: number, f: Foe): void {
+    // Slows down so that the prize ends up under the pointer.
+    const k = f.state === 'aim' ? f.t / WHEEL.spin : 0;
+    const turn = -Math.PI / 2 - (f.prize + 0.5) * (6.283 / 6) - k * k * 18;
+    c.fillStyle = '#0b0f1a';
+    c.beginPath();
+    c.arc(x, y, 38, 0, 6.283);
+    c.fill();
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = WHEEL_COLORS[i % 3];
+      c.beginPath();
+      c.moveTo(x, y);
+      c.arc(x, y, 34, turn + (i / 6) * 6.283, turn + ((i + 1) / 6) * 6.283);
+      c.fill();
+    }
+    c.fillStyle = '#0b0f1a';
+    c.fillRect(x - 13, y - 9, 26, 18);
+    c.fillStyle = '#ffffff';
+    c.fillRect(x - 11, y - 7, 22, 14);
+    c.fillStyle = '#0b0f1a';
+    c.fillRect(x - 7, y - 4, 4, 6);
+    c.fillRect(x + 3, y - 4, 4, 6);
+    c.beginPath();
+    c.moveTo(x - 10, y - 46);
+    c.lineTo(x + 10, y - 46);
+    c.lineTo(x, y - 26);
+    c.fill();
+  }
+
+  /** The words on the full-screen ad and its skip button, which is also its shield. */
+  private drawAd(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, f: Foe): void {
+    const shut = f.state === 'guard';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = `900 24px ${AD_FONT}`;
+    c.lineWidth = 6;
+    c.lineJoin = 'round';
+    c.strokeStyle = '#0b0f1a';
+    c.strokeText(T.tide.bossAd, f.x, y + 95, w - 20);
+    c.fillStyle = '#ffffff';
+    c.fillText(T.tide.bossAd, f.x, y + 95, w - 20);
+    const bw = 128;
+    c.fillStyle = '#0b0f1a';
+    c.fillRect(f.x - bw / 2, y + h - 22, bw, 24);
+    c.fillStyle = shut ? '#5b6478' : Math.floor(this.t * 5) % 2 ? '#5dff8f' : '#2fd46a';
+    c.fillRect(f.x - bw / 2 + 2, y + h - 20, bw - 4, 20);
+    c.font = `700 13px ${AD_FONT}`;
+    c.fillStyle = shut ? '#ffffff' : '#0b0f1a';
+    c.fillText(shut ? say(T.tide.skipIn, { n: Math.max(1, Math.ceil(f.t)) }) : T.tide.skip, f.x, y + h - 10, bw - 12);
+    if (!shut) return;
+    c.strokeStyle = `rgba(120,200,255,${0.65 + 0.25 * Math.sin(this.t * 8)})`;
+    c.lineWidth = 5;
+    c.strokeRect(x - 7, y - 7, w + 14, h + 14);
+  }
+
+  standing(add: (x: number, y: number, half: number, tall: number, flies: boolean, draw: (c: CanvasRenderingContext2D, flash: (img: HTMLCanvasElement) => HTMLCanvasElement) => void) => void): void {
+    for (const f of this.foes) {
+      const s = FOES[f.kind];
+      const still = f.kind === 'banner' ? f.state !== 'dash' : f.kind === 'wheel' && f.state === 'aim';
+      const step = f.kind === 'note' || f.kind === 'boss' || still ? 0 : 1 + (Math.floor(f.walk * (f.kind === 'banner' ? 14 : 7)) & 1);
+      const pic = foePic(f.kind, step, f.text);
+      const lift = f.kind === 'note' ? 16 + Math.sin(this.t * 6 + f.id) * 4 : f.kind === 'boss' ? 12 + Math.sin(this.t * 2) * 5 : 0;
+      add(f.x, f.y, Math.max(pic.w / 2, s.rx) + 8, pic.h + lift + (f.kind === 'wheel' ? 90 : 12), s.flies, (c, flash) => {
+        c.fillStyle = 'rgba(8,8,24,.26)';
+        c.beginPath();
+        c.ellipse(f.x + 3, f.y + 5, s.rx, 5, 0, 0, 6.283);
+        c.fill();
+        const img = this.g.time - f.hitT < 0.08 ? flash(pic.img) : pic.img;
+        const shake = f.state === 'aim' && f.kind !== 'wheel' ? Math.sin(this.t * 70) * (f.kind === 'banner' ? 2 : 1) : 0;
+        const x = Math.round(f.x - pic.w / 2 + shake);
+        const y = Math.round(f.y + 7 - pic.h - lift);
+        // The boss turns to glass while the player is behind it.
+        const p = this.g.player;
+        const hides = f.kind === 'boss' && p.y < f.y && p.y > y && Math.abs(p.x - f.x) < pic.w / 2 + 10;
+        if (hides) c.globalAlpha = 0.45;
+        c.drawImage(img, x, y, pic.w, pic.h);
+        c.globalAlpha = 1;
+        if (f.kind === 'boss') return this.drawAd(c, x, y, pic.w, pic.h, f);
+        if (f.kind === 'wheel') this.drawDisc(c, f.x, y - 30, f);
+        if (f.kind === 'timer') {
+          const n = String(f.state === 'aim' ? Math.max(1, Math.ceil(f.t)) : TIMER.secs);
+          c.font = `900 13px ${AD_FONT}`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillStyle = f.state === 'aim' && Math.floor(f.t * 8) % 2 ? '#ff3d3c' : '#7a1210';
+          c.fillText(n, f.x + shake, y + 33);
+        }
+        if (f.hp < f.maxHp) {
+          const top = f.kind === 'wheel' ? y - 86 : y - 8;
+          const w = f.kind === 'wheel' ? 40 : 16;
+          c.fillStyle = 'rgba(11,15,26,.85)';
+          c.fillRect(f.x - w, top, w * 2, 5);
+          c.fillStyle = COLORS.red;
+          c.fillRect(f.x - w + 1, top + 1, (w * 2 - 2) * clamp(f.hp / f.maxHp, 0, 1), 3);
+        }
+      });
+    }
+    const shield = this.arms.find((a) => a.id === 'shield');
+    if (!shield || this.g.player.dead) return;
+    for (const q of this.shieldSpots(shield.level)) {
+      add(q.x, q.y, 14, 40, true, (c) => {
+        const x = Math.round(q.x - 10);
+        const y = Math.round(q.y - HAND_Z - 12);
+        c.fillStyle = 'rgba(8,8,24,.2)';
+        c.fillRect(x + 4, q.y + 2, 14, 4);
+        c.fillStyle = '#0b0f1a';
+        c.fillRect(x, y, 20, 20);
+        c.fillRect(x + 4, y + 20, 12, 4);
+        c.fillStyle = COLORS.cyan;
+        c.fillRect(x + 2, y + 2, 16, 14);
+        c.fillRect(x + 6, y + 16, 8, 4);
+        c.fillStyle = '#0b0f1a';
+        c.fillRect(x + 5, y + 8, 10, 3);
+      });
+    }
+  }
+
+  above(c: CanvasRenderingContext2D): void {
+    const p = this.g.player;
+    for (const s of this.arcs) {
+      c.globalAlpha = clamp(s.t / 0.16, 0, 1) * 0.8;
+      c.strokeStyle = '#fff6a8';
+      c.lineWidth = 9;
+      c.beginPath();
+      c.ellipse(p.x, p.y - 12, s.r, s.r * 0.9, 0, s.a - 1.15, s.a + 1.15);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+    for (const b of this.shots) {
+      const x = b.x;
+      const y = b.y - HAND_Z;
+      c.fillStyle = 'rgba(0,0,0,.18)';
+      c.fillRect(x - 3, b.y - 1, 6, 3);
+      if (b.kind !== 'ball') {
+        // Rockets point forward, darts spin.
+        c.save();
+        c.translate(x, y);
+        c.rotate(b.kind === 'dart' ? this.t * 22 : Math.atan2(b.vy, b.vx));
+        if (b.kind === 'rocket') {
+          c.fillStyle = '#0b0f1a';
+          c.fillRect(-12, -6, 25, 12);
+          c.fillStyle = '#5dff8f';
+          c.fillRect(-10, -4, 15, 8);
+          c.fillStyle = COLORS.yellow;
+          c.fillRect(5, -4, 6, 8);
+        } else {
+          c.fillStyle = '#0b0f1a';
+          c.beginPath();
+          c.moveTo(-10, -12);
+          c.lineTo(14, 2);
+          c.lineTo(1, 4);
+          c.lineTo(-5, 14);
+          c.fill();
+          c.fillStyle = COLORS.cyan;
+          c.beginPath();
+          c.moveTo(-7, -7);
+          c.lineTo(8, 1);
+          c.lineTo(-1, 2);
+          c.lineTo(-5, 8);
+          c.fill();
+        }
+        c.restore();
+        continue;
+      }
+      c.fillStyle = '#0b0f1a';
+      c.fillRect(x - 6, y - 5, 12, 10);
+      c.fillStyle = COLORS.yellow;
+      c.fillRect(x - 4, y - 3, 8, 6);
+    }
+    for (const b of this.balls) {
+      const y = b.y - HAND_Z + 6;
+      c.fillStyle = 'rgba(0,0,0,.2)';
+      c.fillRect(b.x - 4, b.y + 3, 8, 3);
+      c.fillStyle = '#4a0010';
+      c.beginPath();
+      c.arc(b.x, y, 7.5, 0, 6.283);
+      c.fill();
+      c.fillStyle = '#ff2f45';
+      c.beginPath();
+      c.arc(b.x, y, 5.5, 0, 6.283);
+      c.fill();
+      c.fillStyle = '#ffd9dc';
+      c.fillRect(b.x - 2, y - 3, 3, 3);
+    }
+  }
+
+  dispose(): void {
+    this.unflatten();
+    this.clearField();
+    this.ui.dispose();
+  }
+
+  debug(): Record<string, unknown> {
+    return {
+      phase: this.phase, wave: this.wave + 1, left: this.left, hp: this.hp, bytes: this.bytes, earned: this.earned, kills: this.kills,
+      foes: this.foes.length, waiting: this.queue.length + this.warns.length, arms: this.arms.map((a) => a.id + a.level), boosts: { ...this.boosts },
+      wares: this.wares.map((w) => ({ ...w.what, price: w.price, sold: w.sold })), flattened: this.flattened.length, area: { ...this.area },
+    };
+  }
+}
