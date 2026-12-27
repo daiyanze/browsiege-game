@@ -51,36 +51,90 @@ export class Input {
     return { x: dx * k, y: dy * k };
   }
 
-  private touchDown(e: PointerEvent): void {
-    if (!this.stick && this.touch!.steers(e.clientX, e.clientY)) {
-      this.stick = { id: e.pointerId, baseX: e.clientX, baseY: e.clientY, x: e.clientX, y: e.clientY };
-    } else if (!this.tap) {
-      this.tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      this.mouseX = e.clientX;
-      this.mouseY = e.clientY;
+  private touchDown(id: number, x: number, y: number): void {
+    if (!this.stick && this.touch!.steers(x, y)) this.stick = { id, baseX: x, baseY: y, x, y };
+    else if (!this.tap) {
+      this.tap = { id, x, y };
+      this.mouseX = x;
+      this.mouseY = y;
     }
   }
 
-  private touchMove(e: PointerEvent): void {
+  private touchMove(id: number, x: number, y: number): void {
     const s = this.stick;
-    if (s?.id === e.pointerId) {
-      s.x = e.clientX;
-      s.y = e.clientY;
+    if (s?.id === id) {
+      s.x = x;
+      s.y = y;
       const d = Math.hypot(s.x - s.baseX, s.y - s.baseY);
       if (d > STICK_R) {
         s.baseX = s.x - ((s.x - s.baseX) / d) * STICK_R;
         s.baseY = s.y - ((s.y - s.baseY) / d) * STICK_R;
       }
-    } else if (this.tap?.id === e.pointerId && Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y) > TAP_SLOP) this.dropTap();
+    } else if (this.tap?.id === id && Math.hypot(x - this.tap.x, y - this.tap.y) > TAP_SLOP) this.dropTap();
   }
 
-  private touchUp(e: PointerEvent): void {
-    this.touch!.wake();
-    if (this.stick?.id === e.pointerId) this.stick = null;
-    if (this.tap?.id === e.pointerId) {
+  private touchUp(id: number): void {
+    if (this.stick?.id === id) this.stick = null;
+    if (this.tap?.id === id) {
       this.clicked = true;
       this.tap = null;
     }
+    this.touch!.wake();
+  }
+
+  private touchLost(id: number): void {
+    if (this.stick?.id === id) this.stick = null;
+    if (this.tap?.id === id) this.dropTap();
+  }
+
+  /**
+   * Fingers are read from touch events, which Safari on phones has had for longest, and which
+   * list every finger still down. So one whose end was never reported cannot block the next.
+   * A mouse on an upright page has only pointer events.
+   */
+  private attachTouch(on: <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void, passive?: boolean) => void): void {
+    const fingers = 'ontouchstart' in window;
+    let last = -Infinity;
+    const each = (fn: (id: number, x: number, y: number) => void) => (e: TouchEvent) => {
+      last = performance.now();
+      // Keeps the browser from scrolling, pulling to refresh, zooming or clicking as well.
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();
+      for (const t of Array.from(e.changedTouches)) fn(t.identifier, t.clientX, t.clientY);
+    };
+    if (fingers) {
+      const down = each((id, x, y) => this.touchDown(id, x, y));
+      on('touchstart', (e) => {
+        const old = new Set(Array.from(e.touches, (t) => t.identifier));
+        for (const t of Array.from(e.changedTouches)) old.delete(t.identifier);
+        if (this.stick && !old.has(this.stick.id)) this.stick = null;
+        if (this.tap && !old.has(this.tap.id)) this.dropTap();
+        down(e);
+      });
+      on('touchmove', each((id, x, y) => this.touchMove(id, x, y)));
+      on('touchend', each((id) => this.touchUp(id)));
+      on('touchcancel', each((id) => this.touchLost(id)));
+    }
+    const pointer = (fn: (e: PointerEvent) => void) => (e: PointerEvent) => {
+      if (!fingers || e.pointerType === 'mouse') {
+        last = performance.now();
+        fn(e);
+      }
+      e.stopImmediatePropagation();
+    };
+    on('pointerdown', pointer((e) => this.touchDown(e.pointerId, e.clientX, e.clientY)));
+    on('pointermove', pointer((e) => this.touchMove(e.pointerId, e.clientX, e.clientY)), true);
+    on('pointerup', pointer((e) => this.touchUp(e.pointerId)));
+    on('pointercancel', pointer((e) => this.touchLost(e.pointerId)), true);
+    // A click that came without a touch, as from a screen reader, is a tap too.
+    on('click', (e) => {
+      if (performance.now() - last < 700 || this.touch!.steers(e.clientX, e.clientY)) return;
+      this.mouseX = e.clientX;
+      this.mouseY = e.clientY;
+      this.clicked = true;
+      this.touch!.wake();
+    });
+    this.dropTap();
   }
 
   private dropTap(): void {
@@ -92,7 +146,9 @@ export class Input {
     this.keys.clear();
     this.mouseDown = false;
     this.stick = null;
-    if (this.touch) this.dropTap();
+    // A tap that is already complete still counts.
+    if (this.touch && !this.clicked) this.dropTap();
+    this.tap = null;
   }
 
   attach(): void {
@@ -120,35 +176,23 @@ export class Input {
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;
     };
-    if (this.touch) {
-      on('pointermove', (e) => this.touchMove(e), true);
-      // Keeps the browser from scrolling, pulling to refresh or zooming.
-      on('touchmove', (e) => e.preventDefault());
-      this.dropTap();
-    } else {
+    if (this.touch) this.attachTouch(on);
+    else {
       on('mousemove', move, true);
       on('pointermove', move, true);
-    }
-    // Pointer events carry the button state. They are stopped but not cancelled, because
-    // cancelling pointerdown would also suppress the mouse events we swallow separately.
-    on('pointerdown', (e) => {
-      if (this.touch) this.touchDown(e);
-      else {
+      // Pointer events carry the button state. They are stopped but not cancelled, because
+      // cancelling pointerdown would also suppress the mouse events we swallow separately.
+      on('pointerdown', (e) => {
         if (e.button === 0) this.mouseDown = this.clicked = true;
         move(e);
-      }
-      e.stopImmediatePropagation();
-    });
-    on('pointerup', (e) => {
-      if (this.touch) this.touchUp(e);
-      else if (e.button === 0) this.mouseDown = false;
-      e.stopImmediatePropagation();
-    });
-    on('pointercancel', (e) => {
-      this.mouseDown = false;
-      if (this.stick?.id === e.pointerId) this.stick = null;
-      if (this.tap?.id === e.pointerId) this.dropTap();
-    }, true);
+        e.stopImmediatePropagation();
+      });
+      on('pointerup', (e) => {
+        if (e.button === 0) this.mouseDown = false;
+        e.stopImmediatePropagation();
+      });
+      on('pointercancel', () => (this.mouseDown = false), true);
+    }
     on('wheel', (e) => {
       this.wheel += Math.sign(e.deltaY);
       stop(e);

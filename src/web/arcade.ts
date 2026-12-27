@@ -38,16 +38,27 @@ function page(level: string, config: FrameConfig): string {
     .replace('</body>', () => `<script>${inScript(GAME)}</script></body>`);
 }
 
-/** The game needs a fair field: 520 by 860 upright, 1100 by 680 wide. Smaller places get it drawn smaller. */
-function fit(frame: HTMLIFrameElement, box: HTMLElement, touch: boolean): void {
+/**
+ * The game needs a fair field: 520 by 860 upright, 1100 by 680 wide. Smaller places get it drawn
+ * smaller. When it fills a phone, the phone is asked to lay the page out that wide instead, which
+ * leaves the frame unscaled. web/index.html does the same.
+ */
+function fit(frame: HTMLIFrameElement, box: HTMLElement, touch: boolean, view: HTMLMetaElement | null): void {
   const w = box.clientWidth;
   const h = box.clientHeight;
   if (!w || !h) return;
-  const k = touch ? Math.min(w / 520, h / 860) : Math.max(Math.min(1, w / 1100, h / 680), w / 1900);
+  if (touch && view && Math.abs(w - innerWidth) < 2 && Math.abs(h - innerHeight) < 2) {
+    const want = Math.max(520, Math.round((860 * w) / h));
+    if (Math.abs(want - (parseInt(view.content.slice(6), 10) || 0)) > 4) view.content = `width=${want}`;
+  }
+  let k = touch ? Math.min(w / 520, h / 860) : Math.max(Math.min(1, w / 1100, h / 680), w / 1900);
+  if (Math.abs(k - 1) < 0.02) k = 1;
   const W = Math.round(touch ? Math.min(w / k, 660) : w / k);
+  const x = Math.max(0, (w - W * k) / 2);
   frame.style.width = W + 'px';
   frame.style.height = Math.round(h / k) + 'px';
-  frame.style.transform = `translateX(${Math.max(0, (w - W * k) / 2)}px) scale(${k})`;
+  frame.style.left = (k === 1 ? x : 0) + 'px';
+  frame.style.transform = k === 1 ? '' : `translateX(${x}px) scale(${k})`;
 }
 
 /** A computer with a mouse gets the wide level, unless its window is upright. */
@@ -99,16 +110,19 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
   };
   window.addEventListener('message', listen);
   window.addEventListener('focus', focus);
-  const size = new ResizeObserver(() => fit(frame, box, touch));
+  const view = document.querySelector<HTMLMetaElement>('meta[name=viewport]');
+  const before = view?.content;
+  const size = new ResizeObserver(() => fit(frame, box, touch, view));
   size.observe(box);
   box.appendChild(frame);
-  fit(frame, box, touch);
+  fit(frame, box, touch, view);
   return {
     stop() {
       size.disconnect();
       window.removeEventListener('message', listen);
       window.removeEventListener('focus', focus);
       frame.remove();
+      if (view) view.content = before!;
     },
   };
 }
