@@ -23,6 +23,17 @@
 | Esc | 暂停菜单，可以换语言、换外观、退出并还原页面 |
 | H / M / P | 帮助 / 静音 / 性能面板 |
 
+## 手机版“弹窗潮”（小样）
+
+不装插件，一个网页就能玩，只有“弹窗潮”，没有城市。竖屏，一根拇指拖动走位，武器自动开火。
+
+- `node build.mjs --web` 生成 `dist-web/`，放到任何静态服务器都能打开。入口是 `src/game/web.ts`，页面在 `web/`。
+- `web/index.html` 把关卡放进至少 520×860 的窗口再缩小显示，这样手机上也有足够的场地。`web/level-sale.html` 是关卡，自己留出底部操作区（`--deck`）。
+- 页面的 `<html data-hall="play.html">` 写了大厅地址，游戏里就有“回到关卡大厅”。官网用的是 `dist-web/game.js`，复制到官网仓库的 `site/play/tide.js`。
+- 触屏和这个版本特有的地方都看 `solo`（`Game` 构造函数的第四个参数），插件里是关着的。
+- 手机版的怪物数量和首领血量在 `src/game/tide/data.ts` 的 `MIN_ROOM_TOUCH`、`BOSS_TOUCH_HP`。
+- 测试：`node test/touch.mjs`，先跑上面的构建。
+
 ## 网页怎么变成城市
 
 | 页面元素 | 城市里的东西 |

@@ -53,6 +53,17 @@ const CSS = `
 .map{left:14px;bottom:14px;padding:4px;line-height:0}
 .map canvas{display:block;image-rendering:pixelated}
 .district{position:absolute;left:14px;bottom:0;font-size:11px;color:#8a93a6;white-space:nowrap}
+.touch .toast{font-size:17px}
+.touch .banner .big{font-size:32px;letter-spacing:.06em;padding:8px 20px}
+.touch .banner .sub{font-size:18px;padding:0 20px}
+.touch .banner .sub span{display:inline-block}
+.touch .dialog{width:min(460px,90vw);font-size:18px;padding:20px}
+.touch .dialog h2{font-size:26px}
+.touch .dialog .tagline{font-size:15px;letter-spacing:0}
+.touch .dialog .opts{gap:10px;margin-top:16px}
+.touch .dialog .opts div{min-height:62px;display:flex;align-items:center;justify-content:center;border:2px solid #2c3550;background:#141a29;font-size:20px}
+.touch .dialog .opts div:first-child{background:#3df5ff;border-color:#3df5ff;color:#0b0f1a;font-weight:700}
+.touch .dialog kbd{display:none}
 .perf{right:14px;bottom:14px;padding:6px 10px;font-size:11px;white-space:pre;color:#5dff8f;display:none}
 `;
 
@@ -102,6 +113,7 @@ export class Hud {
   private bannerSub: HTMLElement;
   private promptEl: HTMLElement;
   private dialogEl: HTMLElement;
+  private rows: { el: HTMLElement; cap: string }[] = [];
   private shade: HTMLElement;
   private mapPanel: HTMLElement;
   private map: HTMLCanvasElement;
@@ -114,7 +126,7 @@ export class Hud {
   private mapW = 132;
   private mapH = 132;
 
-  constructor() {
+  constructor(touch = false) {
     this.host = document.createElement('div');
     this.host.setAttribute('data-browsiege', '');
     this.host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none;';
@@ -123,6 +135,7 @@ export class Hud {
     st.textContent = CSS;
     sr.appendChild(st);
     const root = (this.root = el('div', 'root', sr));
+    root.classList.toggle('touch', touch);
     this.shade = el('div', 'shade', root);
 
     const tl = el('div', 'panel tl city', root);
@@ -251,6 +264,7 @@ export class Hud {
   dialog(spec: DialogSpec | null): void {
     const d = this.dialogEl;
     d.textContent = '';
+    this.rows = [];
     d.style.display = spec ? 'block' : 'none';
     this.shade.style.display = spec ? 'block' : 'none';
     if (!spec) return;
@@ -265,7 +279,17 @@ export class Hud {
       const row = el('div', o.off ? 'off' : '', opts);
       el('kbd', '', row).textContent = o.key;
       row.append(' ' + o.label);
+      if (!o.off) this.rows.push({ el: row, cap: o.key });
     }
+  }
+
+  /** The key cap of the dialog line at this point. */
+  optionAt(x: number, y: number): string | null {
+    for (const { el: row, cap } of this.rows) {
+      const r = row.getBoundingClientRect();
+      if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return cap;
+    }
+    return null;
   }
 
   district(name: string): void {

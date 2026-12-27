@@ -2,11 +2,13 @@
 // and copies static files and icons.
 // `node build.mjs` writes dist/. `node build.mjs --test` also writes dist-test/, the same
 // extension with access to every site granted up front, for automated browser tests.
+// `node build.mjs --web` writes dist-web/, the popup tide on a page of its own for phones.
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 
 const test = process.argv.includes('--test');
+const web = process.argv.includes('--web');
 
 // ---- player sprite --------------------------------------------------------
 // Reads the frames named in assets/player/sprite.json and writes them into a small
@@ -153,4 +155,9 @@ if (test) {
     delete m.optional_host_permissions;
   });
 }
-console.log('built', test ? 'dist + dist-test' : 'dist');
+if (web) {
+  rmSync('dist-web', { recursive: true, force: true });
+  cpSync('web', 'dist-web', { recursive: true });
+  await build({ entryPoints: ['src/game/web.ts'], outfile: 'dist-web/game.js', bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' });
+}
+console.log('built', ['dist', test && 'dist-test', web && 'dist-web'].filter(Boolean).join(' + '));

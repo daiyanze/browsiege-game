@@ -1,0 +1,185 @@
+// The popup tide on its own page, on an emulated phone held upright, with real touches: the
+// stick, taps on cards and buttons, pausing, and a page that must not scroll. The page runs in
+// a sandboxed frame without storage, the strictest place it has to work in.
+import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { extname, resolve } from 'node:path';
+
+const out = resolve('test/out');
+mkdirSync(out, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const server = createServer((q, r) => {
+  const path = q.url.split('?')[0];
+  if (path === '/') {
+    r.writeHead(200, { 'content-type': 'text/html' });
+    return r.end('<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe sandbox="allow-scripts" src="/index.html" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>');
+  }
+  try {
+    const body = readFileSync('dist-web' + path);
+    r.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'access-control-allow-origin': '*' });
+    r.end(body);
+  } catch {
+    r.writeHead(404).end();
+  }
+}).listen(0);
+const url = `http://localhost:${server.address().port}/`;
+const browser = await chromium.launch();
+let failures = 0;
+const check = (name, ok, extra = '') => {
+  if (!ok) failures++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function open(device) {
+  const context = await browser.newContext({ ...devices[device], locale: 'zh-CN' });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => check('no page errors', false, e.message));
+  page.on('console', (m) => m.type() === 'error' && check('no console errors', false, m.text()));
+  await page.goto(url);
+  let game;
+  for (let i = 0; i < 100 && !game; i++) {
+    await sleep(50);
+    const f = page.frames().find((x) => x.url().includes('level-'));
+    if (f && (await f.evaluate(() => window.__browsiege?.debug()?.tide?.phase).catch(() => null))) game = f;
+  }
+  const cdp = await context.newCDPSession(page);
+  const k = await page.evaluate(() => innerWidth) / (await game.evaluate(() => innerWidth));
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 0]) => ({ x: x * k, y: y * k, id })) });
+  return {
+    page, game, k, touch,
+    dbg: () => game.evaluate(() => window.__browsiege.debug()),
+    tap: async (x, y) => {
+      await touch('touchStart', [[x, y]]);
+      await sleep(40);
+      await touch('touchEnd', []);
+      await sleep(60);
+    },
+    // The game's panels are in a closed shadow root, so their places come from the game itself.
+    spot: (key) => game.evaluate((c) => {
+      const r = window.__browsiege.layer.ui.hot.find((h) => h.key === c).el.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    }, key),
+    row: (cap) => game.evaluate((c) => {
+      const r = window.__browsiege.hud.rows.find((h) => h.cap === c).el.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    }, cap),
+    shot: (n) => page.screenshot({ path: `${out}/${n}.png` }),
+  };
+}
+
+try {
+  const { page, game, k, touch, dbg, tap, spot, row, shot } = await open('iPhone 13');
+  let d = await dbg();
+  check('the page opens on the choice of weapon', d.tide.phase === 'pick', `area ${d.tide.area.w}x${d.tide.area.h}, scale ${k.toFixed(2)}`);
+  await sleep(450);
+  await shot('60-pick');
+  const [px, py] = await spot('Digit2');
+  await touch('touchStart', [[px, py]]);
+  await sleep(40);
+  await touch('touchMove', [[px, py + 90]]);
+  await touch('touchEnd', []);
+  await sleep(60);
+  check('sliding off a card picks nothing', (await dbg()).tide.phase === 'pick');
+  await tap(px, py);
+  d = await dbg();
+  check('tapping a card starts the run', d.tide.phase === 'fight' && d.tide.arms[0] === 'pistol1');
+  check('the sound may start', await game.evaluate(() => window.__browsiege.audio.ctx?.state === 'running'));
+
+  const W = d.tide.area.w;
+  const Y = d.tide.area.h + 90;
+  const at = async () => (await dbg()).player;
+  let a = await at();
+  await touch('touchStart', [[W / 2, Y]]);
+  await touch('touchMove', [[W / 2 + 50, Y]]);
+  await sleep(500);
+  await shot('61-stick');
+  let b = await at();
+  check('pushing right walks right', b.x - a.x > 60 && Math.abs(b.y - a.y) < 25, `dx=${(b.x - a.x).toFixed(0)} dy=${(b.y - a.y).toFixed(0)}`);
+  await touch('touchMove', [[W / 2 - 140, Y - 140]]);
+  a = await at();
+  await sleep(300);
+  b = await at();
+  check('turning round works at once', b.x < a.x - 20 && b.y < a.y - 20, `dx=${(b.x - a.x).toFixed(0)} dy=${(b.y - a.y).toFixed(0)}`);
+  const s = await game.evaluate(() => window.__browsiege.input.stick);
+  check('the stick follows the thumb', Math.hypot(s.x - s.baseX, s.y - s.baseY) < 58.5);
+  await touch('touchEnd', []);
+  await sleep(60);
+  a = await at();
+  await sleep(250);
+  b = await at();
+  check('letting go stops', Math.hypot(b.x - a.x, b.y - a.y) < 2 && !(await game.evaluate(() => window.__browsiege.input.stick)));
+  a = await at();
+  await touch('touchStart', [[W / 2, 400]]);
+  await touch('touchMove', [[W / 2, 450]]);
+  await sleep(300);
+  b = await at();
+  check('the stick also works on the field', b.y - a.y > 25);
+  // The second finger pauses while the first one steers.
+  await touch('touchStart', [[W / 2, 450], [W - 40, 40, 1]]);
+  await sleep(40);
+  await touch('touchEnd', [[W / 2, 450]]);
+  await sleep(80);
+  await touch('touchEnd', []);
+  await sleep(60);
+  d = await dbg();
+  check('the pause button works with the other hand', d.dialog === '弹窗潮');
+  await shot('62-pause');
+  await tap(...(await row('E')));
+  check('continue closes it', !(await dbg()).dialog);
+  check('nothing scrolls', await game.evaluate(() => scrollX === 0 && scrollY === 0) && await page.evaluate(() => scrollY === 0));
+
+  // A frame of a crowded wave.
+  await game.evaluate(() => { const t = window.__browsiege.layer; t.hp = t.maxHp = 1e5; t.wave = 7; t.startWave(); });
+  await touch('touchStart', [[W / 2, Y]]);
+  for (let i = 0; i < 24; i++) {
+    await touch('touchMove', [[W / 2 + Math.cos(i) * 45, Y + Math.sin(i) * 45]]);
+    await sleep(350);
+  }
+  await shot('63-wave8');
+  d = await dbg();
+  check('a crowded frame is cheap', d.workMs < 6, `foes=${d.tide.foes} ${d.workMs.toFixed(2)} ms, ${d.fps.toFixed(0)} fps`);
+  // The thumb is still down when the shop opens.
+  await game.evaluate(() => { const t = window.__browsiege.layer; t.wave = 0; t.hp = t.maxHp = 100; t.bytes = 200; t.left = 0.01; });
+  await sleep(1500);
+  await touch('touchEnd', []);
+  await sleep(100);
+  d = await dbg();
+  check('lifting the thumb buys nothing', d.tide.phase === 'shop' && d.tide.wares.every((w) => !w.sold));
+  await sleep(300);
+  await shot('64-shop');
+  await tap(...(await spot('Digit1')));
+  check('a tap buys', (await dbg()).tide.wares[0].sold);
+  await tap(...(await spot('KeyE')));
+  d = await dbg();
+  check('the next wave starts', d.tide.phase === 'fight' && d.tide.wave === 2);
+  await game.evaluate(() => { const t = window.__browsiege.layer; t.wave = 9; t.maxHp = t.hp = 1e5; t.startWave(); });
+  await sleep(4500);
+  await shot('65-boss');
+  await game.evaluate(() => { const t = window.__browsiege.layer; t.hp = 1; t.graceT = 0; t.boosts.dodge = 0; t.hurt(50); });
+  await sleep(2200);
+  d = await dbg();
+  check('dying shows the result', d.tide.phase === 'end');
+  await shot('66-end');
+  await tap(...(await spot('KeyR')));
+  check('another run', (await dbg()).tide.phase === 'pick');
+  await page.context().close();
+
+  // The smallest phone still sold second-hand: every card and button must be on screen.
+  const small = await open('iPhone SE');
+  await small.game.evaluate(() => { const t = window.__browsiege.layer; t.arms = ['hammer', 'pistol', 'shield', 'rocket'].map((id) => ({ id, level: 2, cd: 0 })); for (const b in t.boosts) t.boosts[b] = 2; t.wave = 6; t.bytes = 300; t.openShop(); });
+  await sleep(100);
+  const fits = await small.game.evaluate(() => {
+    const u = window.__browsiege.layer.ui;
+    const box = u.screenEl.firstElementChild;
+    return box.scrollHeight <= box.clientHeight + 1 && u.hot.every((h) => h.el.getBoundingClientRect().bottom <= innerHeight);
+  });
+  await small.shot('67-shop-small');
+  check('a full shop fits on a small phone', fits);
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
+process.exit(failures ? 1 : 0);
