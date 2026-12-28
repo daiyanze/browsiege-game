@@ -6,6 +6,8 @@ export { Keys, onPress } from './keys';
 export { Thumbs } from './thumbs';
 export type { Note } from './synth';
 export { Synth } from './synth';
+export type { Hiss } from './stereo';
+export { Stereo } from './stereo';
 export { keep, keepText, kept, keptText } from './kept';
 export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';

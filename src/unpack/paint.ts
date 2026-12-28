@@ -2,7 +2,6 @@
 // page, its floor, the covers, and the people with a rim in the colour of their team.
 import { picOf } from './arsenal';
 import type { GunId } from './data';
-import * as THREE from 'three';
 import { H, SITES, W, map } from './map';
 import type { CoverKind } from './maps';
 
@@ -17,14 +16,6 @@ export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D,
   draw(c.getContext('2d', { willReadFrequently: read })!, c.width, c.height);
   return c;
 }
-export function texture(c: HTMLCanvasElement, crisp = false): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  if (crisp) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
-  return t;
-}
-
 const PX = 64;
 export type Panel = 'picture' | 'text' | 'talk' | 'sale';
 
@@ -220,6 +211,9 @@ export const teamRing = (team: 0 | 1): HTMLCanvasElement => canvas(128, 128, (g)
   g.beginPath(); g.arc(64, 64, 54, 0, 7); g.stroke();
 });
 
+/** Around the player, seen from above. */
+export const ownRing = (): HTMLCanvasElement => canvas(256, 256, (g) => { g.lineWidth = 18.6; g.strokeStyle = '#ffd21f'; g.beginPath(); g.arc(128, 128, 111.7, 0, 7); g.stroke(); });
+
 export const FRAME = { w: 58, h: 68, foot: 64 };
 
 /** Rows of a frame that the vest covers. */
@@ -260,48 +254,4 @@ export function furOf(fig: HTMLCanvasElement): string {
   return '#' + best.toString(16).padStart(6, '0');
 }
 
-const solids = new Map<string, THREE.BufferGeometry>();
-export const paintMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-
-/** A weapon's pixel picture from the popup tide, each pixel grown into a block. It points along x. */
-export function solid(id: string, inked = true): THREE.BufferGeometry {
-  const key = id + inked;
-  const known = solids.get(key);
-  if (known) return known;
-  const img = picOf(id as GunId).img, { width: w, height: h } = img;
-  const d = img.getContext('2d')!.getImageData(0, 0, w, h).data;
-  const color = new THREE.Color();
-  // Depth of each pixel. The dark rim is thinner than what it surrounds.
-  const depth = (x: number, y: number): number => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return 0;
-    const o = (y * w + x) * 4;
-    if (d[o + 3] < 128) return 0;
-    return d[o] + d[o + 1] + d[o + 2] < 60 ? (inked ? 1.3 : 0) : 2.2;
-  };
-  const pos: number[] = [], col: number[] = [], nor: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], e: number[], n: number[]): void => {
-    for (const v of [a, b, c, a, c, e]) { pos.push(...v); nor.push(...n); col.push(color.r, color.g, color.b); }
-  };
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const t = depth(x, y);
-      if (!t) continue;
-      const o = (y * w + x) * 4;
-      color.setRGB(d[o] / 255, d[o + 1] / 255, d[o + 2] / 255, THREE.SRGBColorSpace);
-      const l = x - w / 2, r = l + 1, u = h / 2 - y, b = u - 1;
-      quad([l, b, t], [r, b, t], [r, u, t], [l, u, t], [0, 0, 1]);
-      quad([r, b, -t], [l, b, -t], [l, u, -t], [r, u, -t], [0, 0, -1]);
-      if (depth(x + 1, y) < t) quad([r, b, t], [r, b, -t], [r, u, -t], [r, u, t], [1, 0, 0]);
-      if (depth(x - 1, y) < t) quad([l, b, -t], [l, b, t], [l, u, t], [l, u, -t], [-1, 0, 0]);
-      if (depth(x, y - 1) < t) quad([l, u, t], [r, u, t], [r, u, -t], [l, u, -t], [0, 1, 0]);
-      if (depth(x, y + 1) < t) quad([l, b, -t], [r, b, -t], [r, b, t], [l, b, t], [0, -1, 0]);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  solids.set(key, g);
-  return g;
-}
 export const picture = (id: string): HTMLCanvasElement => picOf(id as GunId).img;

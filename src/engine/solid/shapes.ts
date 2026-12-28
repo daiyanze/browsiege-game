@@ -6,7 +6,7 @@ import type { Stage } from './stage';
 export type Side = string | Spot;
 
 /**
- * Everything that stands still, welded into one piece. Add boxes and faces, then `weld`. To change
+ * Everything that stands still, welded into one piece, or one thing that moves as a whole. Add boxes and faces, then `weld`. To change
  * something, `clear`, add all of it again and `weld`. Keep what changes apart from what does not.
  */
 export class Shapes {
@@ -18,7 +18,7 @@ export class Shapes {
   private tint = new THREE.Color();
 
   /** `shade` is whether it throws a shadow and shows those of others. */
-  constructor(private stage: Stage, atlas: Atlas | null, shade = true) {
+  constructor(private stage: Stage, atlas: Atlas | null, private shade = true) {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas?.map ?? null }));
     this.mesh.castShadow = this.mesh.receiveShadow = shade;
     stage.scene.add(this.mesh);
@@ -50,11 +50,16 @@ export class Shapes {
     put('position', this.pos, 3); put('normal', this.nor, 3); put('uv', this.uv, 2); put('color', this.col, 3);
     this.mesh.geometry.dispose();
     this.mesh.geometry = g;
-    this.stage.shadowsChanged();
+    this.moved();
   }
   clear(): void { this.pos = []; this.nor = []; this.uv = []; this.col = []; }
   /** Draws it lower or higher than it is. */
-  stretch(y: number): void { this.mesh.scale.y = y; this.stage.shadowsChanged(); }
+  stretch(y: number): void { this.mesh.scale.y = y; this.moved(); }
+  /** Moves all of it so that its origin is there. Better without `shade`, or the shadows are worked out anew each time. */
+  at(x: number, y: number, z: number, size = 1): void { this.mesh.position.set(x, y, z); this.mesh.scale.setScalar(size); this.moved(); }
+  /** Lets it shine by itself in a colour, 0 to 1. */
+  glow(color: string, much: number): void { (this.mesh.material as THREE.MeshLambertMaterial).emissive.set(color).multiplyScalar(much); }
+  private moved(): void { if (this.shade) this.stage.shadowsChanged(); }
   set visible(on: boolean) { this.mesh.visible = on; }
   dispose(): void { this.stage.scene.remove(this.mesh); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }

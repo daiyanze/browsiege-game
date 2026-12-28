@@ -17,7 +17,15 @@ function outside(dir) {
   return out;
 }
 /** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
-for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl', 'src/combo', 'src/siege', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl', 'src/combo', 'src/siege', 'src/unpack', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+
+{
+  const three = files('src').filter((f) => !f.startsWith('src/engine/solid/') && /(?:from|import)\s*\(?\s*'three/.test(readFileSync(f, 'utf8')));
+  check('only the solid part of the engine knows three.js', !three.length, three.join(' '));
+  const reach = files('src').filter((f) => !f.startsWith('src/engine/solid/') && /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(readFileSync(f, 'utf8')));
+  check('nobody reaches into it', !reach.length, reach.join(' '));
+  check('and the flat part does not bring it along', !/solid/.test(readFileSync('src/engine/index.ts', 'utf8')));
+}
 
 {
   // Older games that still draw with three.js themselves. Taken out as they move, never added to.

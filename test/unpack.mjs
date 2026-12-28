@@ -32,6 +32,11 @@ if (!only || only === 'rules') {
     for (let i = 0; i < 22 * HZ && sim.s.round === 1; i++) { sim.step(bots.think()); all.forEach((p, n) => { least[n] = Math.max(least[n], Math.hypot(p.x - from[n][0], p.z - from[n][1])); }); }
     check(`${id}: everybody gets going`, all.every((p, n) => p.hp <= 0 || least[n] > 1 || sim.s.round > 1), `${least.filter((d) => d < 1).length} stand`);
   }
+  {
+    const both = await build({ stdin: { contents: "export { NAMES } from './src/content/cast'; export { HERO_WORDS } from './src/escape/hero-words';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+    const { NAMES, HERO_WORDS } = await import('data:text/javascript;base64,' + Buffer.from(both.outputFiles[0].contents).toString('base64'));
+    check('everybody has the same name in every game', Object.keys(NAMES).length === 36 && Object.entries(NAMES).every(([id, n]) => HERO_WORDS.zh[id][0] === n));
+  }
   loadMap('shop');
   const { w: W, h: H } = MAPS.shop;
   const run = (sim, secs, inputs = {}) => { const all = []; for (let i = 0; i < secs * HZ; i++) { sim.step(typeof inputs === 'function' ? inputs(i) : inputs); all.push(...sim.events); } return all; };

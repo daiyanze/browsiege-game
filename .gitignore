@@ -6,10 +6,10 @@ dist-test
 dist-web
 dist-packs
 tools/skins/out
+dist-unpack
 dist-escape
 dist-hop
 dist-siege
 dist-combo
 dist-brawl
-dist-unpack
 dist-busyline

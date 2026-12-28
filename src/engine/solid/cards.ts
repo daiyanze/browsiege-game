@@ -35,13 +35,13 @@ export class Cards {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
 
-  /** `through` shows them in front of everything. `lit` ones take the light of the world. */
-  constructor(private stage: Stage, atlas: Atlas, private most: number, private how: 'stand' | 'lie' | 'face', lit = false, through = false) {
+  /** `through` shows them in front of everything. `lit` ones take the light of the world, and those that stand take `above` of it from the sky, 0 to 1. */
+  constructor(private stage: Stage, atlas: Atlas, private most: number, private how: 'stand' | 'lie' | 'face', lit = false, through = false, above = 0.6) {
     const g = new THREE.PlaneGeometry(1, 1);
     if (how === 'stand') g.translate(0, 0.5, 0);
     if (how === 'lie') g.rotateX(-Math.PI / 2);
-    // Light comes from above for a card that stands, so that it is as bright from every side.
-    if (how === 'stand') (g.attributes.normal as THREE.BufferAttribute).array.set([0, 0.6, 0.8, 0, 0.6, 0.8, 0, 0.6, 0.8, 0, 0.6, 0.8]);
+    // The more of its light comes from above, the more alike it looks from every side.
+    if (how === 'stand') { const n = [0, above, Math.sqrt(1 - above * above)]; (g.attributes.normal as THREE.BufferAttribute).array.set([...n, ...n, ...n, ...n]); }
     this.spots = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.looks = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('spot', this.spots);

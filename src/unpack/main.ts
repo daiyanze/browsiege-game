@@ -1,10 +1,10 @@
 // The page of "拆包": keyboard, mouse, panels, and the clock that drives the rules.
 import sheetUrl from 'virtual:team';
-import { CAST } from '../escape/heroes';
-import { HERO_WORDS } from '../escape/hero-words';
+import { Keys, Loop, keep, kept, onPress } from '../engine';
+import { CAST, NAMES } from '../content/cast';
 import { SHELF, T as ZH } from './words';
 import { Bots } from './bots';
-import { BODY, Buy, DT, GUNS, GunId, HZ, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
+import { BODY, Buy, GUNS, GunId, HZ, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
 import { COVER, H, HOME, MAPS, MapId, SITES, W, cast, clear, isWall, loadMap, siteAt } from './map';
 import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
@@ -16,15 +16,16 @@ const stage = $<HTMLCanvasElement>('stage'), body = document.body;
 const ME = 0;
 
 // ---- what the player chose -----------------------------------------------------------------
-const saved = ((): Record<string, unknown> => { try { return JSON.parse(localStorage.getItem('unpack') ?? '{}'); } catch { return {}; } })();
+const saved = kept('unpack');
 const chosen = {
   level: (saved.level ?? 'normal') as Level, side: (saved.side ?? 'raid') as Side, length: (saved.length ?? 'short') as Length,
   map: (String(saved.map) in MAPS ? saved.map : 'beach') as MapId,
   size: SIZES.includes(Number(saved.size)) ? Number(saved.size) : 5, hero: Number(saved.hero ?? 0) % CAST.length || 0, sens: Number(saved.sens ?? 5) || 5,
 };
-const keep = (): void => { try { localStorage.setItem('unpack', JSON.stringify(chosen)); } catch { /* private window */ } };
+const save = (): void => keep('unpack', chosen);
 
-const view = new View(stage), sound = new Sound();
+const sound = new Sound();
+let view: View;
 let sim: Sim, bots: Bots;
 let state: 'start' | 'play' | 'paused' | 'done' = 'start';
 let yaw = 0, pitch = 0, watched = ME;
@@ -33,19 +34,22 @@ let shopOpen = false;
 /** The shelf that is open in the shop. */
 let shelf: number | null = null;
 let night = false;
-const keys = new Set<string>();
+const keys = new Keys({
+  KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  KeyE: 'use', KeyR: 'reload', KeyC: 'duck', ShiftLeft: 'walk', ShiftRight: 'walk', KeyF: 'fast', Space: 'other', Tab: 'other',
+}, () => state === 'play');
 let once: Partial<Input> = {};
 let aim: [number, number] | null = null;
 let sheet: HTMLImageElement;
 
 const me = (): Person => sim.s.people[ME];
-const name = (p: Person): string => (p.id === ME ? '你' : HERO_WORDS.zh[CAST[p.hero]][0]);
+const name = (p: Person): string => (p.id === ME ? '你' : NAMES[CAST[p.hero]]);
 
 // ---- frames per second, kept apart for each view ----------------------------------------------
 /** Milliseconds between pictures, and of our own work for each, in the order they came. */
 const rates: Record<Look, { gap: number[]; work: number[] }> = { eyes: { gap: [], work: [] }, above: { gap: [], work: [] } };
 let ratesFor = 0, ratesOn = '';
-let ratio = Math.min(devicePixelRatio || 1, 2), slowFor = 0, recent: number[] = [];
+let recent: number[] = [];
 const LOOKS: Record<Look, string> = { eyes: '第一人称 3D', above: '斜俯视' };
 
 function rate(gap: number, work: number): void {
@@ -54,13 +58,11 @@ function rate(gap: number, work: number): void {
   r.gap.push(gap); r.work.push(work);
   if (r.gap.length > 20000) { r.gap.splice(0, 5000); r.work.splice(0, 5000); }
   recent.push(gap);
+  view.stage.ease(gap, 0.7 / Math.min(devicePixelRatio || 1, 2));
   if (recent.length < 60) return;
   const mean = recent.reduce((a, b) => a + b) / recent.length;
-  $('fps').textContent = `${sim.s.people.length} 人  ${LOOKS[view.look]}  ${Math.round(1000 / mean)} 帧  清晰度 ${Math.round((ratio / Math.min(devicePixelRatio || 1, 2)) * 100)}%`;
+  $('fps').textContent = `${sim.s.people.length} 人  ${LOOKS[view.look]}  ${Math.round(1000 / mean)} 帧  清晰度 ${Math.round(view.stage.sharp * 100)}%`;
   recent = [];
-  // Rather less sharp than slow.
-  slowFor = mean > 21 ? slowFor + 1 : 0;
-  if (slowFor >= 2 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.8); slowFor = 0; resize(); }
 }
 const summary = (look: Look): { fps: number; low: number; work: number } | null => {
   const { gap, work } = rates[look];
@@ -75,7 +77,7 @@ function showRates(): void {
 }
 
 // ---- start, pause, end ------------------------------------------------------------------------
-function resize(): void { view.resize(innerWidth, innerHeight, ratio); placeFps(); }
+function resize(): void { view.resize(innerWidth, innerHeight); placeFps(); }
 const placeFps = (): void => { $('fps').style.top = `${$('radar').getBoundingClientRect().height + 24}px`; };
 
 function setLook(look: Look): void {
@@ -85,7 +87,6 @@ function setLook(look: Look): void {
   // From above only so much fits the window, so nobody shoots from beyond it.
   if (bots) bots.sight = look === 'above' ? 13 : 40;
   recent = [];
-  slowFor = 0;
   $('flip').textContent = `换成${LOOKS[look === 'eyes' ? 'above' : 'eyes']}`;
   if (state === 'play') { if (look === 'eyes') lock(); else document.exitPointerLock?.(); }
 }
@@ -110,6 +111,7 @@ function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   yaw = me().yaw;
   pitch = 0;
   keys.clear();
+  loop.reset();
   shopOpen = true;
   shelf = null;
   night = false;
@@ -162,11 +164,8 @@ function choose(n: number): void {
   if (shelf === null) { if (SHELVES[n - 1]) shelf = n - 1; } else if (n === 0) shelf = null; else { const what = goodsOf(shelf)[n - 1]; if (what) order(what); }
 }
 
-addEventListener('keydown', (e) => {
+onPress((e) => {
   if (state !== 'play') { if (e.code === 'Escape' && state === 'paused') resume(); return; }
-  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (e.repeat) return;
-  keys.add(e.code);
   const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
   if (n) {
     if (inShop()) choose(+n);
@@ -179,7 +178,6 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Escape' || e.code === 'KeyP') pause();
   else if (e.code === 'Space' && me().hp > 0) once.jump = true;
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => pause());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 let locked = false;
@@ -212,7 +210,6 @@ stage.addEventListener('mousedown', (e) => {
 });
 addEventListener('mouseup', (e) => { if (e.button === 2) mouse.right = false; else mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('resize', resize);
 
 function order(what: Buy): void {
   const p = me();
@@ -229,8 +226,7 @@ function nextWatched(): void {
 /** Turns keys and mouse into what the player's person does. */
 function input(): Input {
   const p = me(), i = idle(yaw);
-  const on = (...c: string[]): number => +c.some((k) => keys.has(k));
-  const ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+  const ahead = +keys.down('ahead') - +keys.down('back'), right = +keys.down('right') - +keys.down('left');
   if (view.look === 'eyes') {
     i.mx = Math.sin(yaw) * ahead + Math.cos(yaw) * right;
     i.mz = -Math.cos(yaw) * ahead + Math.sin(yaw) * right;
@@ -258,10 +254,10 @@ function input(): Input {
   }
   i.fire = mouse.down;
   i.zoom = mouse.right;
-  i.use = keys.has('KeyE');
-  i.reload = keys.has('KeyR');
-  i.duck = keys.has('KeyC');
-  i.walk = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  i.use = keys.down('use');
+  i.reload = keys.down('reload');
+  i.duck = keys.down('duck');
+  i.walk = keys.down('walk');
   Object.assign(i, once);
   once = {};
   return i;
@@ -516,42 +512,37 @@ function radar(p: Person): void {
 }
 
 // ---- the clock -----------------------------------------------------------------------------------
-let last = 0, owed = 0;
-function frame(now: number): void {
-  requestAnimationFrame(frame);
-  const gap = now - last;
-  last = now;
+const loop = new Loop((secs) => {
   if (state !== 'play' || !sim) return;
-  const began = performance.now(), dt = Math.min(0.1, gap / 1000);
+  const began = performance.now(), dt = Math.min(0.1, secs);
   if (view.look === 'eyes' && !locked && mouse.inside && watched === ME) {
     // No lock here: near the edge of the window the view keeps turning.
     const e = (mouse.x / innerWidth) * 2 - 1;
     if (Math.abs(e) > 0.75) yaw += Math.sign(e) * (Math.abs(e) - 0.75) * 10 * dt;
   }
-  const fast = me().hp <= 0 && sim.s.phase === 'live' && keys.has('KeyF') ? 4 : 1;
-  owed = Math.min(owed + dt * fast, 0.1 * fast);
-  while (owed >= DT) {
-    owed -= DT;
-    aim = view.look === 'above' ? view.point((mouse.x / innerWidth) * 2 - 1, 1 - (mouse.y / innerHeight) * 2) : null;
+  const fast = me().hp <= 0 && sim.s.phase === 'live' && keys.down('fast') ? 4 : 1;
+  loop.steps(dt * fast, () => {
+    aim = view.look === 'above' ? view.point(mouse.x, mouse.y) : null;
     const all = bots.think([ME]);
     if (me().hp > 0) all[ME] = input();
     else once = {};
     sim.step(all);
     view.tell(sim.events, sim, watched);
     for (const e of sim.events) notice(e);
-  }
+    keys.flush();
+  });
   const p = sim.s.people[watched], own = watched === ME;
-  view.draw(sim, watched, own ? yaw : p.yaw, own ? pitch : p.pitch, owed / DT, dt, own ? aim : null);
+  view.draw(sim, watched, own ? yaw : p.yaw, own ? pitch : p.pitch, loop.between, dt, own ? aim : null);
   hud(dt);
-  rate(gap, performance.now() - began);
-}
+  rate(secs * 1000, performance.now() - began);
+}, HZ, 0.3);
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(): void {
   for (const key of ['level', 'side', 'length', 'size'] as const) {
     const all = [...$(`set-${key}`).querySelectorAll('button')];
     const show = (): void => all.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(chosen[key]))));
-    for (const b of all) b.addEventListener('click', () => { (chosen as Record<string, unknown>)[key] = key === 'size' ? Number(b.dataset.v) : b.dataset.v; keep(); show(); });
+    for (const b of all) b.addEventListener('click', () => { (chosen as Record<string, unknown>)[key] = key === 'size' ? Number(b.dataset.v) : b.dataset.v; save(); show(); });
     show();
   }
   const maps = $('maps');
@@ -579,18 +570,18 @@ function choices(): void {
     }), name, about);
     name.textContent = MAPS[id].name;
     about.textContent = MAPS[id].about;
-    b.addEventListener('click', () => { chosen.map = id; keep(); showMap(); });
+    b.addEventListener('click', () => { chosen.map = id; save(); showMap(); });
     b.dataset.map = id;
     maps.append(b);
   }
   showMap();
   const box = $('cast');
-  const show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); $('who').textContent = `你是${HERO_WORDS.zh[CAST[chosen.hero]][0]}（角色只换样子，能力都一样）`; };
+  const show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); $('who').textContent = `你是${NAMES[CAST[chosen.hero]]}（角色只换样子，能力都一样）`; };
   CAST.forEach((id, i) => {
     const b = document.createElement('button');
-    b.setAttribute('aria-label', HERO_WORDS.zh[id][0]);
+    b.setAttribute('aria-label', NAMES[id]);
     b.append(canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58)));
-    b.addEventListener('click', () => { chosen.hero = i; keep(); show(); });
+    b.addEventListener('click', () => { chosen.hero = i; save(); show(); });
     box.append(b);
   });
   show();
@@ -600,17 +591,19 @@ function choices(): void {
   const restart = (): void => { state = 'start'; body.classList.remove('on'); $('paused').hidden = $('done').hidden = true; $('start').hidden = false; };
   $('quit').addEventListener('click', restart);
   $('again').addEventListener('click', () => begin(view.look));
-  for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(15, chosen.sens + Number(b.dataset.sens))); keep(); $('sens').textContent = String(chosen.sens); });
+  for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(15, chosen.sens + Number(b.dataset.sens))); save(); $('sens').textContent = String(chosen.sens); });
 }
 
 sheet = new Image();
 sheet.onload = () => {
+  try { view = new View(stage); } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
   view.dress(sheet);
   choices();
   resize();
-  requestAnimationFrame(frame);
+  addEventListener('resize', resize);
+  loop.start();
 };
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { unpack: { get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, view, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, HZ, BODY, TEAM_COLOR } });
+Object.assign(window, { unpack: { get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, get view() { return view; }, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, HZ, BODY, TEAM_COLOR } });
