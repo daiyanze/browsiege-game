@@ -2,7 +2,7 @@
 
 // The clock, what the player does, what is heard and what is kept.
 export { Loop } from './loop';
-export { Keys } from './keys';
+export { Keys, onPress } from './keys';
 export { Thumbs } from './thumbs';
 export type { Note } from './synth';
 export { Synth } from './synth';
@@ -12,7 +12,7 @@ export { angDiff, clamp, dist, rectDist } from './math';
 
 // Drawing a flat world.
 export { Camera, fillWindow } from './camera';
-export type { BasicBit, Bit, BitArt } from './bits';
+export type { Act, BasicBit, Bit, BitArt } from './bits';
 export { Bits, star } from './bits';
 export type { Pose } from './figures';
 export { Figures } from './figures';

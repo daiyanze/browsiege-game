@@ -138,7 +138,6 @@ export class Renderer {
   /** Room that the page's panels take above and below. */
   inset = [0, 0];
   readonly cam = new Camera(W, H);
-  shake = 0;
   private dpr = 1;
   private t = 0;
   private floor: HTMLCanvasElement | null = null;
@@ -176,7 +175,7 @@ export class Renderer {
   look(at: { x: number; y: number }): void { this.cam.x = at.x; this.cam.y = at.y; }
   /** A small picture that shows this much of the floor from side to side. */
   small(w: number, h: number, wide: number): void { this.size(w, h, 0, 0); this.k = w / wide; }
-  reset(): void { this.sparks.clear(); this.rings.clear(); this.nums.clear(); this.lines = []; this.bolts = []; this.pose.clear(); this.loaded = this.slam = this.shake = this.cold = this.fresh = 0; }
+  reset(): void { this.sparks.clear(); this.rings.clear(); this.nums.clear(); this.lines = []; this.bolts = []; this.pose.clear(); this.loaded = this.slam = this.cold = this.fresh = 0; this.cam.calm(); }
 
   private spill(x: number, y: number, n: number, colors: string[], force: number, size = 5): void {
     for (let i = 0; i < n; i++) {
@@ -193,7 +192,7 @@ export class Renderer {
       case 'shot': this.lines.push({ x: e.x, y: e.y, to: e.to, t: 0, of: 0.09, kind: 'shot', color: COLOR[sim.s.people[e.id].key][1] }); break;
       case 'hit': if (e.big || e.n > 14) this.say(e.x, e.y - 14, String(e.n), '#fff', e.big ? 21 : 15); else if (Math.random() < 0.4) this.spill(e.x, e.y + 10, 1, ['#fff'], 60, 4); break;
       case 'pop': this.spill(e.x, e.y - 10, e.kind === 'popup' ? 12 : 24, ['#3f7be0', '#eef2ff', '#13262b', '#ffffff'], 170, 7); break;
-      case 'hurt': if (e.n > 5) { this.say(e.x, e.y - 60, `-${e.n}`, '#ff4d5e', e.id === 0 ? 20 : 15); if (e.id === 0) this.shake = Math.max(this.shake, Math.min(12, e.n / 3)); } break;
+      case 'hurt': if (e.n > 5) { this.say(e.x, e.y - 60, `-${e.n}`, '#ff4d5e', e.id === 0 ? 20 : 15); if (e.id === 0) this.cam.shake(Math.min(12, e.n / 3)); } break;
       case 'heal': this.say(e.x, e.y - 62, `+${e.n}`, '#38d06b', 17); this.spill(e.x, e.y - 20, 6, [COLOR.R[0], '#fff'], 60); break;
       case 'up': case 'freed': this.ring(e.x, e.y - 10, 60, COLOR.R[0]); this.spill(e.x, e.y - 20, 12, [COLOR.R[0], '#fff'], 110); break;
       case 'fall': this.spill(e.x, e.y - 20, 14, ['#fff', '#ff4d5e'], 110); break;
@@ -202,16 +201,16 @@ export class Renderer {
         this.say(e.x, e.y - 82, T.got(T.skills[e.combo][0], e.level), '#fff', e.id === 0 ? 22 : 15); break;
       case 'cast': this.cast(sim, e); break;
       case 'boom': this.ring(e.x, e.y, e.r, COLOR[e.key][0], 0.45, true); this.spill(e.x, e.y, 22, [COLOR[e.key][0], COLOR[e.key][1], '#fff'], 230, 8); break;
-      case 'fell': this.shake = 14; this.spill(W / 2, H / 2 - 60, 60, ['#bfe9ff', '#fff', '#6f86ff', '#ffd23f'], 380, 11); break;
+      case 'fell': this.cam.shake(14); this.spill(W / 2, H / 2 - 60, 60, ['#bfe9ff', '#fff', '#6f86ff', '#ffd23f'], 380, 11); break;
       case 'stage': this.fresh = 1; break;
-      case 'smash': this.spill(e.at.x + e.at.w / 2, e.at.y, 40, ['#8fabb8', '#4f6a77', '#e4eef2', INK], 260, 11); this.shake = Math.max(this.shake, 10); break;
+      case 'smash': this.spill(e.at.x + e.at.w / 2, e.at.y, 40, ['#8fabb8', '#4f6a77', '#e4eef2', INK], 260, 11); this.cam.shake(10); break;
       case 'zap': this.bolts.push({ path: [[e.x, e.y], e.to], t: 0, of: 0.14, wide: 3 }); break;
       case 'block': this.ring(e.x, e.y - 24, 40, COLOR.W[0], 0.25); if (e.n > 5) this.say(e.x, e.y - 60, T.blocked(e.n), COLOR.W[0], 14); break;
-      case 'slam': this.slam = 0.4; this.shake = Math.max(this.shake, 14); break;
-      case 'bang': this.shake = Math.max(this.shake, 7); break;
-      case 'late': this.slam = 0.6; this.shake = 16; break;
-      case 'broke': { const b = sim.bossFoe(); if (b) { this.ring(b.x, b.y, 240, '#fff', 0.6, true); this.spill(b.x, b.y - 30, 50, ['#bfe9ff', '#fff', '#6f86ff'], 330, 9); } this.shake = 12; break; }
-      case 'over': if (e.won) { this.loaded = 0.001; this.shake = 14; } break;
+      case 'slam': this.slam = 0.4; this.cam.shake(14); break;
+      case 'bang': this.cam.shake(7); break;
+      case 'late': this.slam = 0.6; this.cam.shake(16); break;
+      case 'broke': { const b = sim.bossFoe(); if (b) { this.ring(b.x, b.y, 240, '#fff', 0.6, true); this.spill(b.x, b.y - 30, 50, ['#bfe9ff', '#fff', '#6f86ff'], 330, 9); } this.cam.shake(12); break; }
+      case 'over': if (e.won) { this.loaded = 0.001; this.cam.shake(14); } break;
     }
   }
   private cast(sim: Sim, e: Extract<GameEvent, { t: 'cast' }>): void {
@@ -220,7 +219,7 @@ export class Renderer {
     this.castNew(sim, e);
     this.pose.set(e.id, 0.32);
     this.ring(e.x, e.y - 10, 44, a, 0.3);
-    if (e.id === 0) this.shake = Math.max(this.shake, 4);
+    if (e.id === 0) this.cam.shake(4);
     if (e.combo === 'HHH' || e.combo === 'HHF') {
       this.lines.push({ x: e.x, y: e.y - 24, to: [x, y], t: 0, of: 0.16, kind: 'shot', color: a });
       this.ring(x, y, e.r, a, e.combo === 'HHH' ? 0.6 : 0.42, true);
@@ -240,8 +239,8 @@ export class Renderer {
     if (e.combo === 'EEE') for (const [i, [x, y]] of hits.entries()) { this.bolts.push({ path: [[x + 40 - i * 9, y - 330], [x, y]], t: -i * 0.05, of: 0.24, wide: 8 }); this.ring(x, y, 46, a, 0.35, true); }
     else if (['HHE', 'HEE', 'FEE'].includes(e.combo)) this.bolts.push({ path: [from, ...hits], t: 0, of: 0.34, wide: 6 });
     else if (e.combo === 'FFE') this.lines.push({ x: e.x, y: e.y - 24, to: e.to, t: 0, of: 0.16, kind: 'shot', color: a });
-    else if (e.combo === 'HFE') { this.lines.push({ x: e.x, y: e.y - 24, to: e.to, t: 0, of: 0.14, kind: 'shot', color: '#fff' }); this.ring(...e.to, 80, '#fff', 0.4, true); this.spill(...e.to, 34, [COLOR.H[0], COLOR.E[0], '#fff'], 300, 10); this.shake = Math.max(this.shake, 9); }
-    else if (e.combo === 'EWW') { this.lines.push({ x: e.x, y: e.y - 18, to: [e.to[0], e.to[1] - 18], t: 0, of: 0.2, kind: 'shot', color: '#fff' }); this.ring(...e.to, e.r, a, 0.4, true); this.shake = Math.max(this.shake, 6); }
+    else if (e.combo === 'HFE') { this.lines.push({ x: e.x, y: e.y - 24, to: e.to, t: 0, of: 0.14, kind: 'shot', color: '#fff' }); this.ring(...e.to, 80, '#fff', 0.4, true); this.spill(...e.to, 34, [COLOR.H[0], COLOR.E[0], '#fff'], 300, 10); this.cam.shake(9); }
+    else if (e.combo === 'EWW') { this.lines.push({ x: e.x, y: e.y - 18, to: [e.to[0], e.to[1] - 18], t: 0, of: 0.2, kind: 'shot', color: '#fff' }); this.ring(...e.to, e.r, a, 0.4, true); this.cam.shake(6); }
     else if (e.combo === 'WWW') for (const p of sim.up()) this.ring(p.x, p.y - 20, 55, a, 0.5, true);
     else if (['REE', 'RRE', 'RWW'].includes(e.combo)) for (const to of hits) { this.lines.push({ x: e.x, y: e.y - 24, to, t: 0, of: 0.22, kind: 'shot', color: a }); this.ring(to[0], to[1], 48, a, 0.5, true); }
     else if (e.combo === 'HRE' || e.combo === 'REW') { const c = COLOR[e.combo === 'HRE' ? 'E' : 'R'][0]; this.ring(e.x, e.y - 14, 90, c, 0.5, true); this.spill(e.x, e.y - 20, 20, [c, '#fff'], 190, 7); }
@@ -283,15 +282,13 @@ export class Renderer {
     const aim = (v: number, room: number, all: number, lead: number) => (room >= all + lead ? (all - lead) / 2 : Math.max(room / 2 - lead - 8, Math.min(all - room / 2 + 12, v)));
     const [tx, ty] = [aim(fx, vw, W, 0), aim(fy, vh, H, 40)];
     this.cam.glide(tx, ty, dt, 9);
-    this.shake *= Math.exp(-dt * 9);
-    const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    const sx = still ? 0 : (Math.random() - 0.5) * this.shake;
-    const sy = still ? 0 : (Math.random() - 0.5) * this.shake;
+    this.cam.settle(dt, 0, 9);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#17424a';
     g.fillRect(0, 0, this.el.width, this.el.height);
-    const z = this.k * this.dpr;
-    g.setTransform(z, 0, 0, z, (this.w / 2) * this.dpr - (this.cam.x + sx) * z, (top + (this.h - top - bottom) / 2) * this.dpr - (this.cam.y + sy) * z);
+    const z = (this.cam.scale = this.k * this.dpr);
+    const [sx, sy] = this.cam.jitter();
+    g.setTransform(z, 0, 0, z, (this.w / 2) * this.dpr - this.cam.x * z - sx, (top + (this.h - top - bottom) / 2) * this.dpr - this.cam.y * z - sy);
     g.fillStyle = '#0e2d33'; rounded(g, -4, -34, W + 8, H + 48, 16); g.fill();
     g.drawImage(this.page(), 0, -34, W, H + 34);
     if (s.phase === 'won') this.loaded = Math.min(1, this.loaded + dt * 0.8);

@@ -1,7 +1,7 @@
 // The page around a round: clock, keys, fingers, panels. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
-import { Keys, Loop, Thumbs, keepText, keptText } from '../engine';
+import { Keys, Loop, Thumbs, keepText, keptText, onPress } from '../engine';
 import type { HeroId } from '../content/cast';
 import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, mainKey, type Combo, type Key } from './data';
 import { Demos } from './demo';
@@ -44,8 +44,7 @@ const keys = new Keys<(typeof MAP)[keyof typeof MAP]>(MAP, () => mode === 'play'
 const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!touch) { touch = true; device(); } }, 56, 1);
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 /** What the keys mean outside of the fight. */
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+onPress((e) => {
   if (touch) { touch = false; device(); }
   if (e.code === 'KeyM') mute();
   if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && resume();
