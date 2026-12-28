@@ -207,7 +207,25 @@ if (part('keys') || part('touch')) {
     await p.keyboard.press('Escape');
     const t = await p.evaluate(() => __combo.sim.s.tick); await p.waitForTimeout(200);
     check('Escape stops the clock', (await p.evaluate(() => __combo.sim.s.tick)) === t && await p.isVisible('#paused'));
-    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
+    const films = await p.evaluate(() => {
+      const { on, ids } = __combo.demos;
+      const one = [...on.values()][0];
+      const bad = [];
+      for (const id of new Set(ids.values())) {
+        const c = document.createElement('canvas');
+        const d = new one.constructor(id, c, one.art.sheet, one.art.shared);
+        let used = false;
+        for (let i = 0; i < 60; i++) { d.step(); if (d.sim.events.some((e) => e.t === 'cast' && e.combo === id && e.id === 0)) used = true; }
+        d.still();
+        if (!used) bad.push(id);
+      }
+      return { running: on.size, all: ids.size, bad };
+    });
+    check('the list of skills shows each of them at work', films.all === 70 && !films.bad.length, films.bad.join(' '));
+    check('only the films in sight are running', films.running > 0 && films.running < 30, String(films.running));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    check('and none once the list is closed', (await p.evaluate(() => __combo.demos.on.size)) === 0);
     await p.evaluate(() => { __combo.sim.startBoss(); __combo.sim.bossFoe().hp = 1; for (const q of __combo.sim.s.people) q.x = 400; });
     await p.waitForFunction(() => __combo.mode === 'done', null, { timeout: 15000 });
     check('a win is shown with what each has done', (await p.textContent('#verdict')) === '加载完成' && (await p.locator('#score tr').count()) === 5);

@@ -124,7 +124,8 @@ export class Renderer {
   private slam = 0;
   private cold = 0;
 
-  constructor(readonly el: HTMLCanvasElement, private sheet: HTMLImageElement) { this.g = el.getContext('2d', { alpha: false })!; }
+  /** With a floor of its own to draw on it is one of the small pictures in the list of skills. */
+  constructor(readonly el: HTMLCanvasElement, private sheet: HTMLImageElement, private shared: HTMLCanvasElement | null = null) { this.g = el.getContext('2d', { alpha: false })!; }
 
   size(w: number, h: number, top: number, bottom: number): void {
     this.dpr = Math.min(2, devicePixelRatio || 1);
@@ -138,6 +139,8 @@ export class Renderer {
     this.k = w < h ? Math.max(all, w / 620) : all > 0.6 ? all : Math.max(all, (h - top - bottom) / 470);
     this.floor = null;
   }
+  /** A small picture that shows this much of the floor from side to side. */
+  small(w: number, h: number, wide: number): void { this.size(w, h, 0, 0); this.k = w / wide; }
   reset(): void { this.bits = []; this.rings = []; this.nums = []; this.lines = []; this.bolts = []; this.pose.clear(); this.loaded = this.slam = this.shake = this.cold = 0; }
 
   private spill(x: number, y: number, n: number, colors: string[], force: number, size = 5): void {
@@ -210,9 +213,11 @@ export class Renderer {
 
   /** The page: grey placeholders that turn into a page once the boss is gone. */
   private page(): HTMLCanvasElement {
-    if (this.floor) return this.floor;
+    if (this.shared) return this.shared;
+    return (this.floor ??= Renderer.floorOf(Math.min(2, Math.max(1, this.k * this.dpr))));
+  }
+  static floorOf(q: number): HTMLCanvasElement {
     const c = document.createElement('canvas');
-    const q = Math.min(2, Math.max(1, this.k * this.dpr));
     c.width = W * q; c.height = (H + 34) * q;
     const g = c.getContext('2d')!;
     g.scale(q, q);
@@ -223,7 +228,7 @@ export class Renderer {
     g.translate(0, 34);
     g.fillStyle = '#cbd8de';
     for (const [x, y, w, h, r] of BLOCKS) { rounded(g, x, y, w, h, r); g.fill(); }
-    return (this.floor = c);
+    return c;
   }
 
   draw(sim: Sim, dt: number, mix: number, focus: { x: number; y: number } | null): void {
@@ -258,7 +263,7 @@ export class Renderer {
     g.save();
     g.beginPath(); g.rect(0, 0, W, H); g.clip();
     if (this.loaded) this.bloom();
-    else {
+    else if (!this.shared) {
       // The shine that runs over a page while it loads.
       const x = ((this.t * 260) % (W + 700)) - 350;
       const l = g.createLinearGradient(x - 150, 0, x + 150, 60);

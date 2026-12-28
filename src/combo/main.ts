@@ -3,6 +3,7 @@
 import SHEET_URL from 'virtual:team';
 import type { HeroId } from '../escape/heroes';
 import { COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, SLOTS, WAVES, mainKey, type Combo, type Key } from './data';
+import { Demos } from './demo';
 import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
 import { Sound } from './sound';
@@ -12,6 +13,7 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const stage = $<HTMLCanvasElement>('stage');
 const sound = new Sound();
 let art: Renderer;
+let demos: Demos;
 let sim: Sim;
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let touch = matchMedia('(pointer:coarse)').matches;
@@ -321,6 +323,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
+  demos.tick(dt);
   tickFrame(dt);
 }
 function fit(): void {
@@ -330,6 +333,7 @@ function fit(): void {
   const low = on ? innerHeight - $('dock').getBoundingClientRect().top + 4 : 0;
   $('banner').style.setProperty('--under', `${top + 6}px`);
   art.size(innerWidth, innerHeight, top, low);
+  demos.fit();
 }
 function device(): void { document.body.classList.toggle('touch', touch); text($('help'), touch ? T.touchHelp : T.keysHelp); if (art) fit(); }
 
@@ -340,6 +344,7 @@ stage.setAttribute('aria-label', T.title);
 const img = new Image();
 img.onload = () => {
   art = new Renderer(stage, img);
+  demos = new Demos(img);
   sim = new Sim((Math.random() * 1e9) | 0, []);
   // The title opens in the middle of things.
   for (let i = 0; i < HZ * 40; i++) sim.step({});
@@ -363,8 +368,11 @@ img.onload = () => {
     [...c].forEach((k, i) => cap(row.getContext('2d')!, k as Key, 32 + i * 60, 30, 48));
     const p = make('p');
     p.append(make('b', '', T.skills[c][0]), T.skills[c][1]);
-    li.append(row, p);
+    const film = make('canvas', 'film');
+    film.setAttribute('aria-hidden', 'true');
+    li.append(film, row, p);
     list.append(li);
+    demos.add(film, c);
   }
   buildHud();
   choose(hero);
@@ -376,7 +384,7 @@ img.onload = () => {
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   before = performance.now();
   // For the tests: a look inside, and a way to turn the clock by hand.
-  (window as unknown as Record<string, unknown>).__combo = { get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, tick: tickFrame };
+  (window as unknown as Record<string, unknown>).__combo = { get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame };
   requestAnimationFrame(frame);
 };
 img.src = SHEET_URL;

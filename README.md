@@ -211,5 +211,6 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 技能名按 过热 H、卡死 F、刷新 R、电流 E、防火墙 W 的顺序写，例如 `HHF`。两个一样的决定做什么，第三个决定附带效果；三个都不一样是紫色的混合技能。加一种键帽要补 `KEYS`、`COMBOS`、`SKILLS`、`sim.ts` 的 `cast()` 或 `castNew()`、`bots.ts` 的 `PLANS` 和 `useful()`、`render.ts` 的 `COLOR` 和 `glyph()`、`words.ts`。
 - 规则和画面分开，为联机准备，做法和撤离 404 一样：所有人只通过 `Input` 行动，状态能存成文本再读回，`new Sim(seed, [0, 2])` 表示 0 号和 2 号由真人控制。
 - 电脑队友比真人弱（`BOT`），反应慢一点，会把玩家附近的键帽让出来。
+- 合成表里的动图不是录好的文件，是 `demo.ts` 用真的规则和画面现场演的小场景，改了技能会自动跟着变。每个技能的场景在 `SCENES`，没写的用默认的一群小怪。只有看得见的在播放；系统设了减少动态效果时只显示一张静止画面。
 - 调难度：`node tools/combo/balance.mjs [局数] [good|bots|idle] [难度]`，分别是一个反应快的玩家、全是电脑队友、玩家站着不动。总难度是 `sim.ts` 的 `HARD`。`node tools/combo/skills.mjs` 列出每个技能平均每秒的伤害（对首领、对一群小怪）和回血，用来找过强或过弱的技能；控制、护盾类技能在这张表里是 0，不代表没用。
 - 测试：`node test/combo.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。

@@ -588,7 +588,7 @@ export class Sim {
   }
 
   // ---- foes ----------------------------------------------------------------------------------
-  private addFoe(kind: FoeKind, x: number, y: number): Foe {
+  addFoe(kind: FoeKind, x: number, y: number): Foe {
     const d = FOES[kind];
     const hp = d.hp * this.hard;
     const f: Foe = { id: this.s.next++, kind, x, y, ox: x, oy: y, hp, max: hp, r: d.r, freeze: 0, chill: 0, weak: 0, act: d.every * (0.5 + this.rng.next() * 0.5), walk: this.rng.next(), face: 1 };
