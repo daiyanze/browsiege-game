@@ -143,7 +143,7 @@ if (part('keys')) {
   check('Esc stops the match', (await S(page, `(f) => f.mode`)) === 'pause' && (await S(page, `(f) => f.sim.s.t`)) === t);
   await page.keyboard.press('Escape');
   // A goal is shown again, and any key goes on.
-  await S(page, `(f) => { const s = f.sim.s; f.step(200); s.phase = 'play'; s.set = null; s.last = s.touched = 9; Object.assign(s.ball, { held: -1, x: 95, y: 31, z: 1, vx: 25, vy: 0, vz: 0 }); }`);
+  await S(page, `(f) => { const s = f.sim.s; f.step(200); s.phase = 'play'; s.set = null; s.players[11].off = true; s.last = s.touched = 9; Object.assign(s.ball, { held: -1, x: 95, y: 31, z: 1, vx: 25, vy: 0, vz: 0 }); }`);
   await page.waitForFunction(() => window.football.sim.s.phase === 'goal');
   check('the goal is on the board', (await page.waitForFunction(() => document.getElementById('goals').textContent === '1 - 0', null, { timeout: 1000 }).then(() => true, () => false)));
   await page.waitForFunction(() => window.football.replay, null, { timeout: 8000 });
@@ -154,7 +154,7 @@ if (part('keys')) {
   check('a replay follows and can be skipped', true);
   await S(page, `(f) => { f.sim.s.players.forEach((p) => { p.off = false; }); f.sim.s.half = 2; f.sim.s.clock = 180 * 60 + 1500; f.sim.s.phase = 'play'; f.sim.s.set = null; f.sim.whistleEnd(); }`);
   await page.waitForFunction(() => window.football.mode === 'done', null, { timeout: 8000 });
-  check('the end counts everything', (await page.textContent('#final')).includes('1 - 0') && (await page.locator('#table tr').count()) === 9 && (await page.textContent('#scorers')).includes('袋鼠'));
+  check('the end counts everything', (await page.textContent('#final')).includes('1 - 0') && (await page.locator('#table tr').count()) === 9 && (await page.textContent('#scorers')).includes('袋鼠'), `${await page.textContent('#final')}, ${await page.textContent('#scorers')}`);
   await page.screenshot({ path: 'test/out/football-done.png' });
   await page.click('#again');
   check('and there is another match', (await S(page, `(f) => f.mode`)) === 'play' && (await S(page, `(f) => f.sim.s.score.join()`)) === '0,0');

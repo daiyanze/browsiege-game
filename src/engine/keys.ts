@@ -29,6 +29,8 @@ export class Keys<A extends string> {
     for (const c of this.held) if (this.map[c] === a) return true;
     return false;
   }
+  /** Only true in the step after it was pressed, for what a held key must not repeat. */
+  hit(a: A): boolean { return this.tapped.has(a); }
   /** -1, 0 or 1. Of two opposite keys the one pressed last counts. */
   axis(less: A, more: A): number {
     const [l, m] = [this.down(less), this.down(more)];

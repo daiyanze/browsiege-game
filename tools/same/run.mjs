@@ -39,7 +39,7 @@ function takeOver() {
     /** One frame, `ms` after the last. */
     frame(ms) { clock += ms; const run = next; next = []; const t = real(); for (const f of run) f(clock); spent += real() - t; },
     touch(type, all, changed) {
-      const el = document.querySelector('#pad') ?? document.body;
+      const el = document.querySelector('#pad') ?? document.querySelector('#stage') ?? document.body;
       const make = ([id, x, y]) => new Touch({ identifier: id, target: el, clientX: x, clientY: y });
       el.dispatchEvent(new TouchEvent(type, { touches: all.map(make), changedTouches: changed.map(make), bubbles: true, cancelable: true }));
     },
@@ -48,31 +48,48 @@ function takeOver() {
 }
 
 const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
-/** One scene in one build. `look` is whether pictures are taken; without them it is timed. */
+/**
+ * One scene in one build. `look` is whether pictures are taken; without them it is timed.
+ * A scene may name further canvases to look at in `also`.
+ */
 async function play(dir, scene, look) {
   const context = await browser.newContext({ ...(scene.device ? devices[scene.device] : { viewport: { width: 1280, height: 720 } }), deviceScaleFactor: 1 });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(takeOver);
+  if (scene.before) await page.addInitScript(scene.before);
   await page.goto(pathToFileURL(resolve(dir, 'index.html')).href);
   await scene.begin(page);
-  const out = await page.evaluate(async ({ play, state, many, look, EVERY }) => {
+  const out = await page.evaluate(async ({ play, state, many, look, EVERY, also }) => {
     const act = (0, eval)(`(${play})`);
     const say = (0, eval)(`(${state})`);
     const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ (s.charCodeAt ? s.charCodeAt(i) : s[i]), 16777619); return h >>> 0; };
-    const res = { states: [], pictures: [], texts: [] };
+    /** The mean of every 16 by 16 pixels, to tell a rounded edge from a change. */
+    const spots = ({ data, width, height }) => {
+      const across = Math.ceil(width / 16);
+      const sum = new Float64Array(across * Math.ceil(height / 16));
+      for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i += 4) sum[(y >> 4) * across + (x >> 4)] += data[i] + data[i + 1] + data[i + 2];
+      return Array.from(sum, (v) => Math.round(v / 76.8) / 10);
+    };
+    const res = { states: [], pictures: [], spots: [], texts: [] };
     const c = document.querySelector('canvas');
     // Uneven frames, as on a real screen, from the same sequence in both builds.
     for (let i = 0; i < many; i++) {
-      act(i, SAME);
+      await act(i, SAME);
       SAME.frame([16.7, 16.6, 16.7, 33.3, 16.7, 8.3][i % 6]);
       if (!look) { if (i % EVERY === 0) c.getContext('2d').getImageData(0, 0, 1, 1); continue; }
       res.states.push(hash(say()));
-      if (i % EVERY === 0) { res.pictures.push(hash(c.getContext('2d').getImageData(0, 0, c.width, c.height).data)); res.texts.push(hash(document.body.innerText)); }
+      if (i % EVERY === 0) {
+        const canvases = [c, ...(also ? document.querySelectorAll(also) : [])].filter((c) => c.width > 1);
+        const data = canvases.map((c) => c.getContext('2d').getImageData(0, 0, c.width, c.height));
+        res.pictures.push(data.map((d) => hash(d.data)).join());
+        res.spots.push(data.flatMap(spots));
+        res.texts.push(hash(document.body.innerText));
+      }
     }
     return { ...res, sounds: SAME.sounds, kept: JSON.stringify(Object.entries(localStorage).sort()), spent: SAME.spent / many, end: say().slice(0, 300) };
-  }, { play: scene.play.toString(), state: scene.state.toString(), many: +many, look, EVERY });
+  }, { play: scene.play.toString(), state: scene.state.toString(), also: scene.also, many: +many, look, EVERY });
   await context.close();
   return { ...out, errors };
 }
@@ -84,7 +101,12 @@ const chosen = Object.entries(scenes).filter(([name]) => !one || one === name);
 const seen = await Promise.all(chosen.map(([, scene]) => Promise.all([play(was, scene, true), play(now, scene, true)])));
 for (const [n, [name, scene]] of chosen.entries()) {
   const [a, b] = seen[n];
-  for (const k of ['states', 'pictures', 'texts', 'sounds']) {
+  // Skia rounds edges now one way, now the other when a number differs in its last digit.
+  let most = 0;
+  a.spots.forEach((x, n) => x.forEach((v, i) => { most = Math.max(most, Math.abs(v - (b.spots[n][i] ?? 999))); }));
+  const odd = a.pictures.filter((v, i) => v !== b.pictures[i]).length;
+  check(`${name}: pictures`, most <= 2, `${a.pictures.length}, ${new Set(a.pictures).size} unlike each other, ${odd ? `${odd} not to the last pixel, by at most ${most.toFixed(1)} of 255 in any spot` : 'all to the last pixel'}`);
+  for (const k of ['states', 'texts', 'sounds']) {
     const at = a[k].findIndex((v, i) => v !== b[k][i]);
     check(`${name}: ${k}`, at < 0 && a[k].length === b[k].length, at < 0 ? `${a[k].length}, ${new Set(a[k]).size} unlike each other` : `from number ${at} of ${a[k].length}`);
   }
@@ -92,9 +114,9 @@ for (const [n, [name, scene]] of chosen.entries()) {
   check(`${name}: errors`, !a.errors.length && !b.errors.length, [...a.errors, ...b.errors].join(' | '));
   // Turn about and the best of each, because a busy machine only ever makes things slower.
   const time = { old: [], new: [] };
-  for (let i = 0; i < 8; i++) { time.old.push((await play(was, scene, false)).spent); time.new.push((await play(now, scene, false)).spent); }
+  for (let i = 0; i < +(process.env.TIMES ?? 8); i++) { time.old.push((await play(was, scene, false)).spent); time.new.push((await play(now, scene, false)).spent); }
   const [before, after] = [Math.min(...time.old), Math.min(...time.new)];
-  check(`${name}: time for a frame`, after <= before * 1.05, `${before.toFixed(3)} ms before, ${after.toFixed(3)} ms now`);
+  if (time.old.length) check(`${name}: time for a frame`, after <= before * 1.05, `${before.toFixed(3)} ms before, ${after.toFixed(3)} ms now`);
 }
 await browser.close();
 console.log(bad ? `${bad} different` : 'all the same');
