@@ -148,6 +148,7 @@ node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武
 node test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
 node test/engine.mjs       # 引擎：不引用外面，搬完的游戏互不引用，各部分的单独检查
+node test/ball.mjs         # 引擎：有高度的球和高处斜看的平地
 node build.mjs --hop && node test/hop.mjs   # 引擎：不依赖游戏，样例在三种网页上能玩、能完全复原
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
