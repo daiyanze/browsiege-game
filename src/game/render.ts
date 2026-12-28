@@ -25,6 +25,10 @@ export interface PlayerView {
   car: Car | null;
   /** Passes over blocks, so none of them hides it. */
   flies?: boolean;
+  /** Hard to see. */
+  faint?: boolean;
+  /** On its side, as if it were dead. */
+  lies?: boolean;
 }
 
 /** What a game mode adds to the picture. All positions are page coordinates. */
@@ -421,7 +425,15 @@ export class Renderer {
       c.globalAlpha = 1;
       if (dir === 'up') this.gun(p, t);
       const img = t - p.hitT < 0.1 ? this.sprites.flash(pose.img) : pose.img;
-      c.drawImage(img, Math.round(p.x + pose.dx), Math.round(p.y + FOOT + pose.dy), pose.dw, pose.dh);
+      if (p.faint) c.globalAlpha = 0.4;
+      if (p.lies) {
+        c.save();
+        c.translate(p.x, p.y + FOOT - 12);
+        c.rotate(1.571);
+        c.drawImage(img, pose.dx, -pose.dh / 2, pose.dw, pose.dh);
+        c.restore();
+      } else c.drawImage(img, Math.round(p.x + pose.dx), Math.round(p.y + FOOT + pose.dy), pose.dw, pose.dh);
+      c.globalAlpha = 1;
       if (dir !== 'up') this.gun(p, t);
     };
     if (p.flies) draw();

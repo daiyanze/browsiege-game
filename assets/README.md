@@ -22,7 +22,7 @@
 
 每个角色一个文件夹，规则和主角一样，但不用画左边：没有 `left` 时，构建会把右边镜像过来。
 
-现在这几个的帧是画出来的：形状在 `tools/heroes/shapes.mjs` 和 `more.mjs`，改完运行 `node tools/heroes/draw.mjs`（需要 Playwright）。也可以直接替换 PNG。加新角色还要在 `src/game/tide/data.ts` 的 `HEROES`、`src/game/tide/heroes.ts` 和五种语言里各加一条。
+现在这几个的帧是画出来的：形状在 `tools/heroes/shapes.mjs` 、`more.mjs` 和 `rest.mjs`，改完运行 `node tools/heroes/draw.mjs`（需要 Playwright）。也可以直接替换 PNG。加新角色还要在 `src/game/tide/data.ts` 的 `HEROES`、`src/game/tide/heroes.ts` 和五种语言里各加一条。
 
 ## 图标 `icons/`
 

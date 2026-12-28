@@ -290,7 +290,8 @@ export const rerollPrice = (wave: number): number => 3 + wave;
 
 export const PLAYER = { hp: 100, speed: 190, magnet: 90, graceSecs: 0.35 };
 
-export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo' | 'raccoon' | 'goat' | 'puffer' | 'penguin' | 'octopus' | 'bat' | 'flamingo' | 'snail';
+export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo' | 'raccoon' | 'goat' | 'puffer' | 'penguin' | 'octopus' | 'bat' | 'flamingo' | 'snail'
+  | 'beaver' | 'opossum' | 'capybara' | 'hamster' | 'sloth' | 'rooster' | 'elephant' | 'chameleon' | 'crab' | 'shark' | 'bee' | 'gorilla';
 
 /**
  * Who a run can be played with. Health and speed are shares of the player's, `damage` is added to
@@ -311,6 +312,18 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   bat: { hp: 0.65, speed: 1.05, damage: -0.25, apart: 14, flies: true },
   flamingo: { hp: 0.85, speed: 1.05, damage: -0.1, apart: 8 },
   snail: { hp: 1.15, speed: 0.8, damage: -0.2, apart: 10 },
+  beaver: { hp: 1.05, speed: 0.95, damage: -0.1, apart: 12 },
+  opossum: { hp: 0.85, speed: 1.05, damage: -0.1, apart: 14 },
+  capybara: { hp: 1.2, speed: 0.82, damage: -0.2, apart: 10 },
+  hamster: { hp: 0.8, speed: 1.1, damage: -0.15, apart: 12 },
+  sloth: { hp: 1.15, speed: 0.85, damage: -0.1, apart: 14 },
+  rooster: { hp: 0.95, speed: 1.05, damage: -0.1, apart: 12 },
+  elephant: { hp: 1.1, speed: 0.85, damage: -0.2, apart: 14 },
+  chameleon: { hp: 0.8, speed: 1, damage: -0.1, apart: 12 },
+  crab: { hp: 1.15, speed: 0.92, damage: -0.15, apart: 16 },
+  shark: { hp: 1.15, speed: 1, damage: -0.15, apart: 14 },
+  bee: { hp: 0.6, speed: 1.1, damage: -0.25, apart: 14, flies: true },
+  gorilla: { hp: 1.25, speed: 0.88, damage: -0.15, apart: 14 },
 };
 /** The crocodile's bite. `heal` is for each foe it finishes. `growth` is what every hero's own attack gains with a wave. */
 export const BITE = { dmg: 40, cd: 1.5, range: 70, heal: 2, growth: 0.12 };
@@ -332,5 +345,29 @@ export const CRY = { cd: 2.8, dmg: 14, range: 150, half: 0.75, heal: 1, most: 2,
 export const LIKES = { slow: 0.9, fast: 0.24, full: 2, dmg: 9, range: 340, speed: 560 };
 /** The snail's trail: a patch every `step` px, how long it lasts, and what it does to whoever stands in it. */
 export const SLIME = { step: 16, secs: 4.5, r: 24, dmg: 7, again: 0.5, lag: 0.35 };
+/** The beaver's dams: how far ahead they go up, half their width and depth, and what whoever runs into the saw gets. */
+export const DAM = { every: 6, secs: 5, max: 2, ahead: 64, w: 46, d: 11, dmg: 12, again: 0.6 };
+/** The opossum shrieks now and then. After a blow it plays dead for `dead` seconds, then shrieks `loud` times as hard. `rest` is until it can do that again. */
+export const SHRIEK = { every: 3.6, dmg: 17, range: 125, dead: 1.2, rest: 7, loud: 2, stun: 1.2 };
+/** The capybara's loading ring: seconds for a round, and the share of health and the push at its end. */
+export const LOADER = { secs: 5.5, heal: 0.015, dmg: 12, range: 100, push: 260 };
+/** The hamster's cheeks: how many cookies fit, seconds to fill them, and seconds between two when it spits. */
+export const COOKIES = { cheeks: 14, refill: 2.4, gap: 0.08, dmg: 7, range: 290, speed: 620 };
+/** The sloth's cable: half the angle it sweeps, and how long it slows. */
+export const WHIP = { cd: 2.3, dmg: 24, range: 150, half: 1.3, lag: 2.5, push: 60 };
+/** The rooster's crow. Whoever hears it stands still for `stun` seconds. */
+export const CROW = { cd: 4.2, dmg: 15, range: 165, stun: 1.5 };
+/** The elephant breathes in for `secs`, then blows. `each` is extra damage for everyone it caught, up to `most` of them. */
+export const VACUUM = { cd: 7, secs: 1, range: 180, pull: 330, near: 50, dmg: 12, each: 1.5, most: 10, blast: 125, push: 460 };
+/** The chameleon: how often and how long nobody sees it, and its tongue, `sneak` times as strong meanwhile. */
+export const HIDE = { every: 7, secs: 2.4, cd: 1.4, dmg: 22, range: 170, sneak: 2.5 };
+/** The crab cuts to its left and right, and walks sideways faster by `side`. */
+export const SNIP = { cd: 1.15, dmg: 22, reach: 82, tall: 34, push: 140, side: 0.25 };
+/** The shark's dash. It needs someone ahead within `sight`, and nothing hurts it on the way, nor for `after` seconds more. */
+export const SURF = { cd: 3.3, secs: 0.36, speed: 640, dmg: 33, reach: 28, push: 260, sight: 230, after: 0.35 };
+/** The bee's helpers: how many at first, and after how many waves there is one more. */
+export const SWARM = { first: 2, waves: 4, dmg: 7, cd: 0.5, speed: 270, reach: 16 };
+/** The gorilla's enter key comes down `ahead` of it. */
+export const SMASH = { cd: 2.5, dmg: 38, range: 98, ahead: 36, push: 420, near: 110 };
 /** City money earned per ten bytes, and the most one run can bring home. */
 export const MAX_REWARD = 100;

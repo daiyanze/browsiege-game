@@ -68,6 +68,352 @@ export const HERO_ART = {
    ".9.9.9.9.9.9.9.9.9.9.9.9.zaa.xaa.Eaaeaaa.vaaeaaa.Caabaebab.rabebbaaa.Baabaedaa.paaedbaaa.Baabaedbaaa.naabaedbaaa.Baabbedbaaa.laabaedbbaa.Baabhaa.jaabhaa.Baabhaa.jaabhaa.uac.daabiaa.haabiaa.dac.maaeabbaa.caabjaa.faabjaa.caabbeaaa.laaebbaeaaa.baabjahbjaa.baaeabaebaa.laaecbaeaaa.aaabjdhbjaa.aaaeabaecaa.laaecbaebabbgdnbgabebbaecaa.kaaeebaebaabeddbeaabdddbeaaebbaeeaa.jaaefbaebaabcdcbndcbcaaebbaefaa.jaaegbaeaaabbdcbpdcbbaaeabaegaa.jaaegbaebbbdbbrdbbbebbaegaa.jaaehbaebdbbtdbebbaehaa.jaaeibaebdabtdaebbaeiaa.jaaeibbeabveabbeiaa.jaaejbaebbtebbaejaa.jaaekbaebbrebbaekaa.jaaelbaeabreabaelaa.jaaelbaebbpebbaelaa.jaaembaeabpeabaemaa.kadejbaeabneabaejad.paaeibaeabneabaeiaa.uaabheabaeableabaeabhaa.wadedbredad.Baaedbgebbgedaa.Faaegbdebbdegaa.Gaaeaaaedbdebbdedaaeaaa.Iaa.aabebbdebbdebab.aaa.Maaebbdebbdebaa.Paabaeabdebbdeabaaa.Paabfebbfaa.Paabfebbfaa.Paabfebbfaa.Paabnaa.Qaablaa.Saabjaa.Taaeabheaaa.Taaecbdecaa.Taagaeagaadgaeagaaa.Uac.dac.9.9.9.9.9.9.9.9.9.T"
   ]
  },
+ "beaver": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#ffe57f",
+   "#ffc91f",
+   "#e8a100",
+   "#9a5a33",
+   "#fffaf2",
+   "#ffb01f",
+   "#17151c",
+   "#25232d",
+   "#dda26b",
+   "#5f331b",
+   "#fff3d2",
+   "#3f2010",
+   "#c3cad8",
+   "#4a7dff",
+   "#7f8aa0"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.laf.Yaabfaa.Uaccabfcaac.Qaacdbfcdaa.Nabcebfceab.Kaacgbfcgaa.Jaacgbfcgaa.Iaachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Daacjbfcjaa.Cabcjbfcjab.AaadDaa.zaadDaa.zaaeadBeaaa.zaaeDaa.yaaeFaa.yaaeefbgaengafbeeaa.Aaaedfagbhbejhbgbfaedaa.Caaecfagahdgaefgahdgafaecaa.Daaecfagahdgaefgahdgafaecaa.Caaedfagbhbgbebibebgbhbgbfaedaa.Caaedfagdjbidjbgdfaedaa.Daaeffajdidjdfaefaa.Eaaefjlegaa.zae.aaaeejleeab.zaakeabeejdldjdeeaa.zaakgaceflfefab.dab.uaakfmakaabegldegaa.aadnbaa.taakembkbabefldeeadngaa.saakemakdaaepnjaa.saakamakcmakeelnnaa.saakbmekceinfobnkaa.raakemakamceenfofnjaa.taakcmbkenfojkcncpbab.uaakcmakgnaojnckeaapcaa.waakandkeognfpakeabpbaa.waanekeocnfpaeapckeaa.aab.xaanfkcnfebpbecpbeakcaa.Baankeapcecpaefac.Caangpdebpbehkbaa.Faanbpcabpbkbejkdaa.Facpbaa.aaapafakafbebaaecfbkafbaa.Jaapaaa.bag.aah.Laa.9.9.F",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.qad.Zabbdab.Uaccabfcaac.Qaacdbfcdaa.Oaacebfceaa.Maacfbfcfaa.Kaacgbfcgaa.Iaachbfchaa.Haachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Cabcjbfcjab.AaadDaa.zaadDaa.zaadDaa.zaaeDaa.yaaeFaa.yaaeffaepfaefaa.Aaaedfagbhbejhbgbfaedaa.Caaecfagbhcgaefgahcgbfaedaa.Caaecfagahdgaefgahdgafaecaa.Caaedfagbhbgbebibebgbhbgbfaedaa.Caaedfagdjaeaideajagdfaedaa.Daaeefbjdidjdfbeeaa.Daaegjlegaa.Baa.babeejleeab.Aabkaadeejdldjdeeaa.Aaakfaceejalfjaeeab.eaa.vaakgabegldegaa.badnaaa.taakfmakbaceeldeeaenfaa.saakfmakbabepnjaa.saakfmakcaaelnnaa.saakamckamakdeinsaa.raakdmckceengoenjaa.saakemakambkaeangoinakandpbab.uaakcmakgnboinckeaapcaa.vaakbndkeognfpakeabpbaa.waanekeodnepaeapckeaa.aab.xaanfkcnfeapdebpbeakcaa.Baankeapcebpbefac.Caanhpcebpbecpaedkaaa.Gaanbpckbpbkaelkbaa.Gabpcacpafakafbeekgaa.Haapbaa.bajfckafbaa.Jab.maf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.qad.Zabbdab.Uaccabfcaac.Qaacdbfcdaa.Oaacebfceaa.Maacfbfcfaa.Kaacgbfcgaa.Iaachbfchaa.Haachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Cabcjbfcjab.AaadDaa.zaadDaa.zaadDaa.zaaeDaa.yaaeFaa.yaaeffaepfaefaa.Aaaedfagbhbejhbgbfaedaa.Caaecfagbhcgaefgahcgbfaedaa.Caaecfagahdgaefgahdgafaecaa.Caaedfagbhbgbebibebgbhbgbfaedaa.Caaedfagdjaeaideajagdfaedaa.Daaeefbjdidjdfbeeaa.Daaegjlegaa.Eabeejleeab.Aad.baaeejdldjdeeaa.Aaakdab.aabeejalfjaeeab.eaa.uaakgaa.aaaegldegaa.badnaaa.saakfmakbaa.aabeeldeeaenfaa.raakfmakcabepnjaa.raakfmakdaaelnnaa.raakfmakdeinsaa.raakamieengoenjaa.saakemakdeangoinakandpbab.taakemakfnboinckeaapcaa.vaakbndkeognfpakeabpbaa.waanekeodnepaeapckeaa.aab.xaanfkcnfeapdebpbeakcaa.Baankeapcebpbefac.Caanhpcebpbecpaedkcaa.Eaanbpcabpbkaelkbaa.Gabpcabkapakdeffbkafaaa.Jaapbaa.aaakafakafcai.Lab.caf.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.laf.Yaabfaa.Uaccabfcaac.Qaacdbfcdaa.Nabcebfceab.Kaacgbfcgaa.Jaacgbfcgaa.Iaachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Daacjbfcjaa.Cabcjbfcjab.AaadDaa.zaadDaa.zaaeadBeaaa.zaaeDaa.yaaeFaa.yaaeefbgaengafbeeaa.Aaaedfagbhbejhbgbfaedaa.Caaecfagahdgaefgahdgafaecaa.Daaecfagahdgaefgahdgafaecaa.Caaedfagbhbgbebibebgbhbgbfaedaa.Caaedfagdjbidjbgdfaedaa.Daaeffajdidjdfaefaa.Eaaefjlegaa.zae.aaaeejleeab.zaakeabeejdldjdeeag.taakgaceflfjaednjaa.saakfmakaabebnyaa.saakansofnkaa.saakangkcopkcngaa.saakanfkeonkenfaa.saakanfkennkenapcab.taakanfkenfpceapceakeaapbaa.waakanbpckdebpcebpbecpbebkcabpbaa.waakcpbkcpbecpaecpbecpaedpaaa.bab.yaakbpbkcpaedpaenaa.Daakhepab.Faakgepaa.Haakfepaa.Iabkbabkbelkbaa.Kackdejkdaa.Maafbkafbebaaecfbkafbaa.Oag.aah.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.mae.Zaabeab.Uacbgcaac.Pabccbgcdaa.Naacebgceaa.Laacfbgcfaa.Jaacgbgcgaa.Iaacgbgchaa.Gaachbgchaa.Gaachbgciaa.Eaacibgciaa.Eaacibgciaa.Eaacibgciaa.Dabcibgcjad.yaadFaa.xaadFaa.yaadBac.zaakbewac.Caakbexaa.Daakaeofagaehaa.Daaeofbgbhbefaa.Daaenfbgahdgaecac.Caaenfbgahcgbecaaibaa.Baaeofagbhbgajdidaa.Aaaepfagcjeidaa.Aaaeqfajhiajaaa.Caaeqjjaa.Daaepjjaa.Daaepjiaa.bac.Aabepjdlcacncaa.Aaaeqaclcnfaa.uagenac.aablanhaa.sabkfepacnlaa.qaakdmakcepnoaa.oabkdmakcenneobniab.oaakfmakcelndofnepcaa.oaakcmekdefkcncogndpaabpbaa.paakfmeefkeogndpcaa.aaapaaa.oaakgmakdecnckfocndpbabpbaa.baa.paakfmakenfkeoandpaaapcaa.aaapaaa.saakfmakcnikcndpcabpbaa.baa.taakinnpaebpbeaaa.aab.yabkdacnkeapcecpakaaa.Dad.baanhpcebpbebkcaa.Kaandpbfapcfaebfakafakafaaa.Laanbpcacpbah.Nacpbaa.bab.Yaapaaa.3aa.J",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.qae.Zaabeaa.Vacbgac.Raaccbgccab.Nabcdbgceaa.Laacfbgcfaa.Jaacgbgcgaa.Iaacgbgchaa.Gaachbgchaa.Gaachbgciaa.Eaacibgciaa.Eaacibgciaa.Eaacibgciaa.Dabcibgcjad.yaadFaa.xaadFaa.xaadCac.zaakbewac.Caakaeyaa.Daakaeofagaehaa.Daaeofbgbhbeeaa.Eaaenfbgahdgaecaa.Eaaenfbgahdgaecad.Aaaepfagbhbgajdidaa.Aaaepfagcjeidaa.Aaaeqfajhibaa.Caaeqjjaa.Daaepjjaa.Daaepjiaa.bab.Babepjdlcacnbaa.Baaeqabldnfaa.Aaaenac.aablanhaa.vaeepacnlaa.rackeepnoaa.pabkdmakbeondobniab.paakfmakbelndofnfpbaa.paakbmakcmakdegkbndogneaapbaa.paakdmdkcefkeogndpcaa.aaapaaa.oaakgmckbednbkfocndpbabpbaa.baa.paakgmakbmbkanekeoaneaapcaa.aaapaaa.raakgmakcnikcndpcabpbaa.baa.taakfmakbnnpaebpbeaaa.aab.yaakhnkeapcecpakaaa.Cahnipbebpbebkafakaaa.Jaanfkbpcecpakafakaab.Laanbpdfbpakafakaae.Oacpbag.Waapaaa.3aa.9.F",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.qae.Zaabeaa.Vacbgac.Raaccbgccab.Nabcdbgceaa.Laacfbgcfaa.Jaacgbgcgaa.Iaacgbgchaa.Gaachbgchaa.Gaachbgciaa.Eaacibgciaa.Eaacibgciaa.Eaacibgciaa.Dabcibgcjad.yaadFaa.xaadFaa.xaadCac.zaakbewac.Caakaeyaa.Daakaeofagaehaa.Daaeofbgbhbeeaa.Eaaenfbgahdgaecaa.Eaaenfbgahdgaecad.Aaaepfagbhbgajdidaa.Aaaepfagcjeidaa.Aaaeqfajhibaa.Caaeqjjaa.Daaepjjaa.Daaepjiaa.bab.Babepjdlcacnbaa.Baaeqabldnfaa.waeenac.aablanhaa.uabkdepacnlaa.rabkfepnoaa.qaakcmakceondobniab.qaakdmakcelndofnfpbaa.qaakemakdegkbndogneaapbaa.qaakbmekcefkeogndpcaa.aaapaaa.paakfmeednbkfocndpbabpbaa.baa.qaakfmakenekeoaneaapcaa.aaapaaa.saakgmakbnikcndpcabpbaa.baa.taakfmbkannpaebpbeaaa.aab.xaakinkeapcecpaaa.Caakfabnipbebpbebkcaa.Caf.aaanfpaaapcecpakeaa.Kaanbpcaa.aaapaackafakafakafaaa.Macpbaa.baa.caf.Qaapaaa.3aa.9.F",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.mae.Zaabeab.Uacbgcaac.Pabccbgcdaa.Naacebgceaa.Laacfbgcfaa.Jaacgbgcgaa.Iaacgbgchaa.Gaachbgchaa.Gaachbgciaa.Eaacibgciaa.Eaacibgciaa.Eaacibgciaa.Dabcibgcjad.yaadFaa.xaadFaa.yaadBac.zaakbewac.Caakbexaa.Daakaeofagaehaa.Daaeofbgbhbefaa.Daaenfbgahdgaecac.Caaenfbgahcgbecaaibaa.Baaeofagbhbgajdidaa.Aaaepfagcjeidaa.Aaaeqfajhiajaaa.Caaeqjjaa.Daaepjjaa.Daaepjiaa.Eaanbepjdlcaa.Daaniekaclcaa.Aadnpeaaflcaa.yabkdnjkcnllaae.taakdmakanikdofnlae.mabkdmakbnhkfoknkaa.kaakfmakceapceanbkencojnjaa.jaakcmekdpbecpbkcpbniobnkaa.jaakfmeebpaecpbebpcebpcaapanoaa.iaakgmakdekpaecpbeaaapcabpcnhaa.iaakfmakeaaepaa.aaapbabpcaapdac.jaakfmakcacepaa.aaapaaa.baapaaa.aaapbaa.maakiaa.caaeoaa.baa.daa.baapaaa.oabkdac.eaaelkbaa.kaa.rad.haakaejkcaa.Qaafbebfaebfakafakafaaa.Sal.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.laf.Yaabfaa.Uaccabfcaac.Qaacdbfcdaa.Nabcebfceab.Kaacgbfcgaa.Jaacgbfcgaa.Iaachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Daacjbfcjaa.Cabcjbfcjab.AaadDaa.zaadDaa.zaaeadBeaaa.zaaeDaa.yaaeFaa.yaaeDaa.AaaeBaa.Caaezaa.Daaezaa.CaaeBaa.Caaezaa.Daaezaa.Eaaeyaa.Faaevab.Gaaevaa.Iaberab.Kaaeraa.Maaeoab.Naaepaa.Naaepaa.Jadefkfefad.Eaaeikheiaa.Caaejkhejaa.Baaeikbmakdmakbeiaa.Caaehkcmakbmakcehaa.Daaecabeckdmbkdecabecaa.Eac.aaaeckdmbkdecaa.aac.Jaaeckcmakbmakcecaa.Naakbeakbmakdmakbeakbaa.Maakmeakdaa.Maakpaa.Oafkdaf.Vad.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.qad.Zabbdab.Uaccabfcaac.Qaacdbfcdaa.Oaacebfceaa.Maacfbfcfaa.Kaacgbfcgaa.Iaachbfchaa.Haachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Cabcjbfcjab.AaadDaa.zaadDaa.zaadDaa.zaaeDaa.yaaeFaa.yaaeDaa.AaaeBaa.CaaeAaa.Caaezaa.CaaeBaa.Caaezaa.Daaezaa.Daaezaa.Eabevab.Gaaevaa.Iaberab.Kaaeraa.Mabenab.Naaepaa.Naaepaa.Maaeraa.Iadefkfegac.Eaaecaaeekheiaa.Caaejkamakgeiaa.Baaeikcmakcmbkaeiaa.Caaehkcmbkambkbehaa.Daaecabeckdmbkdecabecaa.Eac.aaaeckcmckdecaa.aac.Iaakceakbmbkbmakceakaaa.Oaakbeakamakdmbkbeakbaa.Oabkhmakfaa.Pabklaa.Saakeaf.Uae.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.qad.Zabbdab.Uaccabfcaac.Qaacdbfcdaa.Oaacebfceaa.Maacfbfcfaa.Kaacgbfcgaa.Iaachbfchaa.Haachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Cabcjbfcjab.AaadDaa.zaadDaa.zaadDaa.zaaeDaa.yaaeFaa.yaaeDaa.AaaeBaa.CaaeAaa.Caaezaa.CaaeBaa.Caaezaa.Daaezaa.Daaezaa.Eabevab.Gaaevaa.Iaberab.Kaaeraa.Mabenab.Naaepaa.Naaepaa.Maaeraa.Iadefkfegac.Eaaecaaeekheiaa.Caaeikgmakaejaa.Baaeikambkcmakceiaa.Caaehkbmbkambkcehaa.Daaecabeckdmbkdecabecaa.Eac.aaaeckdmckcecaa.aac.Kaakaeakcmakbmbkbeakcaa.Maakbeakbmbkdmakaeakbaa.Maakfmakhab.Oaaklab.Rafkeaa.Zae.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.laf.Yaabfaa.Uaccabfcaac.Qaacdbfcdaa.Nabcebfceab.Kaacgbfcgaa.Jaacgbfcgaa.Iaachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Daacjbfcjaa.Cabcjbfcjab.AaadDaa.zaadDaa.zaaeadBeaaa.zaaeDaa.yaaeFaa.yaaeDaa.AaaeBaa.Caaezaa.Daaezaa.CaaeBaa.Caaezaa.Daaezaa.Eaaeyaa.Faaevab.Gaaevaa.Iaberab.Kaaeraa.Maaeoab.Naaepaa.Naaepaa.Jadefkfefad.Eaaeikheiaa.Caaejkhejaa.Baaeikbmakdmakbeiaa.Caaehkcmakbmakcehaa.Daaecabeckdmbkdecabecaa.Eac.aaaeckdmbkdecaa.aac.Jaaeckcmakbmakcecaa.Naakbeakbmakdmakbeakbaa.Maakmeakdaa.Maakpaa.Oafkdaf.Vad.9.9.s"
+  ]
+ },
+ "bee": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#25232d",
+   "#ffd21f",
+   "#d8f3ff",
+   "#fffaf2",
+   "#7a3b12",
+   "#17151c",
+   "#9fd6f0",
+   "#ff9a5a",
+   "#b3172f",
+   "#e89a00"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.xac.pac.Iaabcaa.naabcaa.Haabdaa.laabdaa.Iaabdaa.jaabdaa.Kacbbaa.haabbac.Oaabbaa.faabbaa.Raabbaa.faabbaa.Saabaab.aab.baabaaa.Taabbcaaacbabcabaaa.Sabcjab.Pabcnaa.Naacqaa.zai.daacraa.dai.kaadiab.aaactaa.aabdiaa.iaadlaacvaadlaa.haadmcaebfbclfbebcadmaa.haadlcbeafbgcchgcfbeacadmaa.haadehbdecbeafbgdfaeacbeafagdfbeacbdehbdeaa.haadghbddcaeafbgdfaeacbeafagdfbeacaddhbdgaa.iaadhhbdacbeafbgcfbcdfbgcfbeacbdahbdhaa.kaadihacbebfbgafbeacdeafbgafbebcbhadiaa.maadjcbebfceacfeafcebcbdjaa.oabdgidcaebcjebcaiddgab.raadficcfefcficdfaa.uacdfcejbeajbeajbcedfac.yafcejhceaf.zachfaacnaahfac.waahjcnhjaa.uaahkcnhkaa.saahlcnhlaa.qaahlbbclbbhlaa.paahkbcclbchkaa.paahjbthjaa.qabheacbtacheab.tae.baabbcpbbaa.bae.Caabbcpbbaa.Kabcpab.Maabpaa.Oaabnaa.Qaabacjbaaa.Saacjaa.Uaabacfbaaa.Vaabbedbbaa.Waabbebbbaa.Xaabbebbbaa.Yaabdaa.0aabbaa.1aabbaa.2ab.9.9.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Bac.pac.Iaabcaa.naabcaa.Haabdaa.laabdaa.Haabeaa.jaabeaa.Iadbbaa.haabbad.Naabbaa.faabbaa.Raabbaa.faabbaa.Gad.haabaaa.bab.baabaaa.had.uaaddab.faabbabcbabbbaa.fabddaa.saadgab.cabcjab.cabdgaa.raadiaccnaa.aaadiaa.raadjcqaadjaa.raadjcrdjaa.raaddhaddctddhaddaa.raadehadbcvdbhadeaa.raadfhadacaebfbclfbebcadahadfaa.saadehacbeafbgcchgcfbeacahbdeaa.taadfcbeafbgdfacdfagdfbeacbdfaa.uaadfcaeafbgdfaeacbeafagdfbeacadfaa.waaddcbeafbgcfbcdfbgcfbeacbddaa.yaadccbebfbgbfbcdfbgbfbebcbdcaa.Aaadccbebfdcffdebcbdcaa.Caadaiccbeccheccbicdaaa.Eaaiccricaa.Bagcfjbeajbeajbcfag.vabhhcejhceaahgab.saahkaacnaahkaa.qaahmcnhmaa.oaahncnhnaa.oaahmcnhmaa.paahlbbclbbhlaa.qabhhbdclbdhhab.tahbtah.Caabtaa.Jaabbcpbbaa.Jaabbcpbbaa.Kabcpab.Maabpaa.Oaabnaa.Qaablaa.Saacjaa.Uaabacfbaaa.Vaabbedbbaa.Waabbebbbaa.Xaabbebbbaa.Yaabdaa.Zaabdaa.0aabbaa.2ab.9.9.9.9.9.9.d",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.yab.pab.Kaabbaa.naabbaa.Iaabdaa.laabdaa.Haabdaa.laabdaa.Iaabdaa.jaabdaa.Kacbbaa.haabbac.Oaabbaa.faabbaa.Saabaaa.faabaaa.Taabaahbaaa.Taabachbaab.Raacmaa.Oabcnab.Maacraa.Kabcraa.Jaacuaa.Iaacbeacpeacbaa.xai.aaacaebfbclfbebcaaa.aai.labdiaacbeafbgcfacffagcfbeacbaadiab.iaadlcbeafbgdfaeacbeafagdfbeacbdlaa.gaadncaeafbgdfaeacbeafagdfbeacadnaa.eaadncbeafbgcfbcdfbgcfbeacbdnaa.daadocbeafeeacdeafeeaccdnaa.daadfhiibcaeafceacfeafceacaibhidfaa.daadnidcpiddnaa.eaadnibcfefcfibdnaa.gaadocejbeajbeajbcedoaa.iabdlaacfjfcfaadlab.laddfhdaacnaahddfad.radhgcnhgad.waahicnhiaa.waahicphiaa.uaahibcclbchiaa.saahibdclbdhiaa.raahibthiaa.raahibthiaa.saahfabbbcpbbabhfaa.uaf.babcpab.baf.Eaacabncaaa.Oaabnaa.Paabnaa.Qaaclaa.Saacjaa.Uaabbcdbbaa.Vaabbedbbaa.Waabbebbbaa.Yaabaebbaaa.Zaabdaa.0aabbaa.1aabbaa.2ab.9.9.9.9.l",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.xac.pac.Iaabcaa.naabcaa.Haabdaa.laabdaa.Iaabdaa.jaabdaa.Kacbbaa.haabbac.Oaabbaa.faabbaa.Raabbaa.faabbaa.Gad.haabaab.aab.baabaaa.had.uaaddab.faabbcaaacbabcabaaa.fabddaa.saadgab.cabcjab.cabdgaa.raadiaccnaa.aaadiaa.raadjcqaadjaa.raadjcrdjaa.raaddhaddctddhaddaa.raadehadbcvdbhadeaa.raadfhadacaebfbclfbebcadahadfaa.saadehacbeafbgcchgcfbeacahbdeaa.taadfcbeafbgdfaeacbeafagdfbeacbdfaa.uaadfcaeafbgdfaeacbeafagdfbeacadfaa.waaddcbeafbgcfbcdfbgcfbeacbddaa.yaadccbebfbgafbeacdeafbgafbebcbdcaa.Aaadccbebfceacfeafcebcbdcaa.Caadaidcaebcjebcaiddaaa.Eaaiccfebjbebcficaa.Aahcfjbeajbeajbcfah.tabhicejhcehiab.qaahlaaccjhccaahlaa.paahmcdjfcdhmaa.oaahncnhnaa.oaahmcnhmaa.qaahkbbclbbhkaa.sabhgbdclbdhgab.vagbtag.Daabtaa.Jaabbcpbbaa.Jaabbcpbbaa.Kabcpab.Maabpaa.Oaabnaa.Qaabacjbaaa.Saacjaa.Taabbcfbbaa.Taabjaa.Uaabbeabbeabbaa.Vaabbedbbaa.Waabbebbbaa.Yaabaebbaaa.Zaabdaa.0aabbaa.1aabbaa.2ab.9.9.9.p",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.Nac.0abbcaa.Yaabeaa.bac.Saabeaa.aabbcaa.Raabaad.aaabeaa.Qaabbaa.caabfaa.Qaabaaa.caabbae.Qabbaaa.baabbaa.Tabcabacbabcabaaa.Fac.jabcjab.Cabdcac.eabcnab.zaadhab.baacraa.yaadjaa.aaacsaa.xaadkaactaa.xaadkcvaa.waadfhaddclebfbcfaa.xaadehbdccfeaceebfbgcccaa.xaadfhbdacfebfagbcbeafbgdfbcbaa.xaadfhbdaceebfagbfacaeafbgdfbcbaa.yaadfhacgeafagbfacaebfbgcfaccaa.zaadgcfebfbcbebfcgafbccaa.Aaadfcmebfdccaa.Caadecjibccebceaa.Dabddciicciaa.Fabdcciiacbjacdjbaa.Iaccljfaa.Laacpab.Laacqaa.Maacnac.Maabccjbacaab.Naabfcgbdaa.Laaccbfcfbdaa.Kaacebfcfbcaa.Jaabacfbfcdaabbaa.Jaabccgbfcaaabbaa.Jaabfcfbeac.Laabgcfbcaa.Naaccbfcfaa.Oaabacdbfccaa.Qaabacebfaa.Raabaeacfbcaa.Saabaedcdab.Taabaecbcab.Vaabbeabcaa.Xaabdab.Yaabcaa.0aabbaa.2ab.9.9.9.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Rac.1aabcaa.Zaabdaa.bab.Uaabeaa.aaabbaa.Saabbafbdaa.Eae.gaabbaa.caabfaa.Daadeaa.faabaaa.caabbae.Daadgaa.eaabaaa.baabbaa.Iaadhaa.babbbcaabcabaaa.Jaadiabciab.Iaadhcnaa.Haadehadacpab.Faadehacsaa.Eaadectaa.Faadccvaa.Eaadcclebfacgaa.Eaadccfeaceebfbgbcdaa.Faadacfebfagbcbebfagdfbcbaa.Eaadbceebfagbfacaeafbgdfbcbaa.Faacgeafagbfacaebfbgcfbcbaa.Faacgebfbcbebfbgbfbccaa.Gaacmebfdccaa.Haackiaccebceaa.Iaaciicciaa.Jaachibchjaaa.Kaacljgaa.Laacoac.Laacpaa.Maacnac.Maabccjbacaab.Naabecgbeaa.Laaccbfcfbdaa.Kaacebfcfbcaa.Jaabacfbfcdaabbaa.Jaabccfbfcbaabbaa.Jaabecfbfac.Laabgcfbcaa.Naacbbgcfaa.Oaabacdbfccaa.Paabbcebfcaaa.Qaabaeacfbcab.Raabaecceab.Taabaecbcab.Vaabbeabcaa.Xaabeaa.Yaabcab.Zaabbaa.2ab.9.9.9.9.9.9.9.g",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.Nab.2aabbaa.0aabdaa.Yaabeaa.bac.Saabbaabbaa.aabbcaa.Raabaaa.aadbeaa.Qaabbaa.baabcaabbaa.Raabaaa.baabbab.aab.Qacbaadbaaa.Tabchbaab.Raacmaa.Oabcnab.Maacraa.Laacsaa.Jaactaa.yad.faacmeachaa.uacddad.baaclebfbcfaa.taadkabcgeafacdebfbgccdaa.raadncfebfagbfacaeafbgdfbcbaa.raadoceebfagbfacaebfagdfbcbaa.raadfhbdfcgeafagbcbebfbgcfaccaa.raadghcdecgeafacdeaffccaa.saadihbdccnebfcccaa.uaadjhbdacjicciaa.vaadkhbciicchaa.xabdkhacljbccjbaa.zabdkcljeaa.Cacdgcpab.Gafcpaa.Maabbcmab.Naabdcibcaa.Naabfcgbdaa.Laaccbfcgbcaa.Kaacfbfcebcaa.Jaabbcfbfccaabbaa.Jaabdcfbfcaabbaaa.Kaabecfbeaa.aaa.Laacabgcfbaaa.Oaaccbgceaa.Oaabacebfcbaa.Qaabacfbeaa.Raabaebcfbbaa.Saabaedbcac.Taabaecbcaa.Waabbeabbab.Xaabdaa.Zaabcaa.0aabaab.2aa.9.9.9.9.9.p",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.Nac.0abbcaa.Yaabeaa.bac.Saabeaa.aabbcaa.Fab.jaabaad.aaabeaa.Eaadbab.gaabbaa.caabfaa.Daadeaa.faabaaa.caabbae.Daadgaa.dabbaaa.baabbaa.Iaadhaa.aabcabacbabcabaaa.Jaadiaacjab.Iaadhcnab.Gaadehacraa.Faadehacsaa.Eaadectaa.Faadccvaa.Eaadcclebfbcfaa.Eaadccfeaceebfbgcccaa.Faadacfebfagbcbeafbgdfbcbaa.Eaadbceebfagbfacaeafbgdfbcbaa.Faacgeafagbfacaebfbgcfaccaa.Faacgebfbcbebfcgafbccaa.Gaacmebfdccaa.Haacjibccebceaa.Iaaciiccceajaebcbaa.Jaaciiaccjaeajaebjaaa.Kaacljgaa.Kaacmjfaa.Jaacnjeaa.Kaacnae.Kaabccjbacaab.Naabfcgbdaa.Laaccbfcfbdaa.Kaacebfcfbcaa.Jaabacfbfcdaabbaa.Jaabccgbfcaaabbaa.Jaabfcfbeac.Laabgcfbcaa.Naaccbfcfaa.Oaabacdbfccaa.Paabbcebfaa.Qaabccfbcaa.Raabfcdab.Saabbeabfaa.Uaabbecbcaa.Vaabbebbcaa.Waabbeabbab.Xaabdaa.0aabbaa.2ab.9.9.9.9.9.o",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.xac.pac.Iaabcaa.naabcaa.Haabdaa.laabdaa.Iaabdaa.jaabdaa.Kacbbaa.haabbac.Oaabbaa.faabbaa.Raabbaa.faabbaa.Saabaab.aab.baabaaa.Taabbcaaacbabcabaaa.Sabcjab.Pabcnaa.Naacqaa.zai.daachkbchaa.dai.kaadiab.aaacikbciaa.aabdiaa.iaadlaacjkbcjaadlaa.haadncikbcidnaa.haadochkbchdoaa.haadehbdicgkbcgdihbdeaa.haadghbdhcfkbcfdhhbdgaa.iaadhhbdgcekbcedghbdhaa.kaadihcddcekbceddhcdiaa.maadkhadccldchadkaa.oabdmcldmab.raadlcldlaa.uacdgcpdgac.yafcraf.zachfaacnaahfac.waahjcnhjaa.uaahkcnhkaa.saahlcnhlaa.qaahlcphlaa.paahlcphlaa.paahjabbpabhjaa.qabheadbradheab.tae.daacpaa.dae.Eaacpaa.Naacpaa.Naabpaa.Oaabnaa.Qaabacjbaaa.Saacjaa.Uaabacfbaaa.Vaabbedbbaa.Waabbebbbaa.Xaabbebbbaa.Yaabdaa.0aabbaa.1aabbaa.2ab.9.9.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Bac.pac.Iaabcaa.naabcaa.Haabdaa.laabdaa.Haabeaa.jaabeaa.Iadbbaa.haabbad.Naabbaa.faabbaa.Raabbaa.faabbaa.Gad.haabaaa.bab.baabaaa.had.uaaddab.faabbabcbabbbaa.fabddaa.saadgab.cabcjab.cabdgaa.raadiaccnaa.aaadiaa.raadjcqaadjaa.raadkcgkbcgdkaa.raaddhadfcgkbcgdfhaddaa.raadehadfcfkbcfdfhadeaa.raadfhadfcekbcedfhadfaa.saadehbdecekbcedehbdeaa.taadfhadfcdkbcddfhadfaa.uaadfhadecdkbcddehadfaa.waadfhaddcdkbcdddhadfaa.yaadfhaddcckbccddhadfaa.Aaadjchdjaa.Caadhcjdhaa.Eaadgcjdgaa.Bagdccndcag.vabhgcsaahgab.saahkaacnaahkaa.qaahmcnhmaa.oaahncnhnaa.oaahmcnhmaa.paahlcphlaa.qabhhabcpabhhab.tah.aaabpaa.aah.Daabraa.Maacpaa.Naacpaa.Naacpaa.Naabpaa.Oaabnaa.Qaablaa.Saacjaa.Uaabacfbaaa.Vaabbedbbaa.Waabbebbbaa.Xaabbebbbaa.Yaabdaa.Zaabdaa.0aabbaa.2ab.9.9.9.9.9.9.d",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.yab.pab.Kaabbaa.naabbaa.Iaabdaa.laabdaa.Haabdaa.laabdaa.Iaabdaa.jaabdaa.Kacbbaa.haabbac.Oaabbaa.faabbaa.Saabaaa.faabaaa.Taabaahbaaa.Taabachbaab.Raacmaa.Oabcnab.Maacraa.Kabchkbchaa.Jaacjkbciaa.Iaacjkbcjaa.xai.aaacjkbcjaa.aai.labdiaackkbckaadiab.iaadncikbcidnaa.gaadpchkbchdpaa.eaadscfkbcfdsaa.daadscfkbcfdsaa.daadfhjdccndchjdfaa.daadscndsaa.eaadrcndraa.gaadpcpdpaa.iabdlaacraadlab.laddfhdaacnaahddfad.radhgcnhgad.waahicnhiaa.waahjcnhjaa.uaahkcnhkaa.saahkbacnbahkaa.raahjbrhjaa.raahiaabraahiaa.saahfab.aaacpaa.aabhfaa.uaf.caacpaa.caf.Eaacabncaaa.Oaabnaa.Paabnaa.Qaaclaa.Saacjaa.Uaabbcdbbaa.Vaabbedbbaa.Waabbebbbaa.Yaabaebbaaa.Zaabdaa.0aabbaa.1aabbaa.2ab.9.9.9.9.l",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.xac.pac.Iaabcaa.naabcaa.Haabdaa.laabdaa.Iaabdaa.jaabdaa.Kacbbaa.haabbac.Oaabbaa.faabbaa.Raabbaa.faabbaa.Gad.haabaab.aab.baabaaa.had.uaaddab.faabbcaaacbabcabaaa.fabddaa.saadgab.cabcjab.cabdgaa.raadiaccnaa.aaadiaa.raadjcqaadjaa.raadkcgkbcgdkaa.raaddhadgcfkbcfdghaddaa.raadehadfcfkbcfdfhadeaa.raadfhadfcekbcedfhadfaa.saadehbdecekbcedehbdeaa.taadfhbdecdkbcddehbdfaa.uaadfhadecdkbcddehadfaa.waadfhaddcdkbcdddhadfaa.yaadfhaddcckbccddhadfaa.Aaadjchdjaa.Caadhcjdhaa.Eaadgcjdgaa.Aahdacadacndacadaah.tabhicrhiab.qaahlaacnaahlaa.paahmcnhmaa.oaahncnhnaa.oaahmcnhmaa.qaahkcphkaa.sabhgabcpabhgab.vag.aaabpaa.aag.Eaabraa.Maacpaa.Naacpaa.Naacpaa.Naabpaa.Oaabnaa.Qaabacjbaaa.Saacjaa.Taabbcfbbaa.Taabjaa.Uaabbeabbeabbaa.Vaabbedbbaa.Waabbebbbaa.Yaabaebbaaa.Zaabdaa.0aabbaa.1aabbaa.2ab.9.9.9.p"
+  ]
+ },
+ "capybara": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#a5e4ff",
+   "#1fb6ff",
+   "#4f9a3c",
+   "#ffb52e",
+   "#ffe2a0",
+   "#8c552a",
+   "#c98549",
+   "#fffaf2",
+   "#ffb01f",
+   "#17151c",
+   "#25232d",
+   "#e8b47c"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.Eab.daa.Xaabbaa.baacaaa.Waabcabccaa.Waabaaa.baacaaa.Uab.baa.daa.bac.Paabbaa.daeccaa.Naabcaa.aacddaaccaa.Oac.aaaefaa.aac.Taaeafaedaa.Pab.cacebfaeeac.cab.Gaagbaa.aaabbaaehaacbaa.aaagbaa.Eaagdaabcabefabccaagdaa.Daageaabahlcaaageaa.Daagehpgeaa.Daagchtgcaa.Daagahxgaaa.Daahzaa.Daahzaa.CaahBaa.Baaiajakcjahpjakcjaiaaa.Baahaiajakajahbgnhbjakajaiahaaa.Baahbiajahbgphbjaiahbaa.Baahfgblcgflcgbhfaa.Baahdmbgclbgflbgcmbhdaa.Baahcmcgpmchcaa.Baahbmklbmkhbaa.Baahbmxhbaa.Baahbmxhbaa.Aaahcmxhcaa.zaahcmxhcaa.zaahcmklbmkhcaa.Aaahbmfllmfhbaa.Baahbmxhbaa.Baahbmxhbaa.Caahbmvhbaa.Eaahbmthbaa.Eaahfmnhfaa.Daahzaa.Daahzaa.Daahimhhiaa.Daahagchcmlhcgchaaa.Daahagdhamnhbgchaaa.Daahaggmdgdmegdhaaa.Daahbgwhaaa.Daahcguhbaa.Eaahdgrhbaa.Faahemegiheaa.Gaahfmjhfaa.Iaahhmdhhaa.Jaagfahgfaa.Kaf.haf.9.9.9.g",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Jaa.daa.Yaacaaa.baacaaa.Waacbaa.aaaccaa.Vaacbaa.aaacbaa.Uaa.bab.cab.bab.Qaacaaa.eaecbaa.Oaaccaa.babddaaccaa.Oaacbaa.aaaecdbaa.aac.Qab.aaaeafaedaa.Pab.eaaebfaeeac.cab.Gaagbaa.aadehaabbaa.aaagbaa.Eaagdaabcabefabbcaagdaa.Daageaabbaahhaabbaageaa.Daagehpgeaa.Daagchtgcaa.Daagbhvgbaa.Daahzaa.Daahzaa.CaahBaa.Baaiajakcjahpjakcjaiaaa.Baahaiajakajbhbglhbjbkajaiahaaa.Baahbiajbhagphajbiahbaa.Baahfgclbgflbgchfaa.Baahdmbgblcgflcgbmbhdaa.Baahcmcgpmchcaa.Baahcmfgdlbgdmfhcaa.Baahbmxhbaa.Baahbmxhbaa.Aaahcmxhcaa.zaahcmxhcaa.zaahcmklbmkhcaa.Aaahbmfllmfhbaa.Baahbmxhbaa.Baahbmxhbaa.Caahamxhaaa.Eaahbmthbaa.Eaahempheaa.Daahzaa.Daahzaa.Daahjmfhjaa.Daahagchcmlhcgchaaa.Daahagdhamnhbgchaaa.Daahagfmfgbmfgdhaaa.Daahbgwhaaa.Daahcguhbaa.Daahegrhcaa.Eaahemegiheaa.Gaahfmjhfaa.Iaahgmfhgaa.Kabhlgfaa.Malgfaa.Yaf.9.9.9.g",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Jaa.daa.Yaacaaa.baabaaa.Waacbaa.aaabcaa.Vaacbaa.aaabbaa.Uaa.bab.cab.bab.Qaacaaa.eaebbaa.Oaaccaa.babddaabcaa.Oaacbaa.aaaecdbaa.aac.Qab.aaaeafaedaa.Pab.eaaebfaeeac.cab.Gaagbaa.aadehaabbaa.aaagbaa.Eaagdaaccabefabbcaagdaa.Daageaacbaahhaabbaageaa.Daagehpgeaa.Daagchtgcaa.Daagbhvgbaa.Daahzaa.Daahzaa.CaahBaa.Baaiajakcjahpjakcjaiaaa.Baahaiajakajbhbglhbjbkajaiahaaa.Baahbiajbhagphajbiahbaa.Baahfgclbgflbgchfaa.Baahdmbgblcgflcgbmbhdaa.Baahcmcgpmchcaa.Baahcmfgdlbgdmfhcaa.Baahbmxhbaa.Baahbmxhbaa.Aaahcmxhcaa.zaahcmxhcaa.zaahcmklbmkhcaa.Aaahbmfllmfhbaa.Baahbmxhbaa.Baahbmxhbaa.Caahamxhaaa.Eaahbmthbaa.Eaahempheaa.Daahzaa.Daahzaa.Daahjmfhjaa.Daahagchcmlhcgchaaa.Daahagdhamnhbgchaaa.Daahagfmfgbmfgdhaaa.Daahbgwhaaa.Daahcguhbaa.Daahegrhcaa.Eaahemegiheaa.Gaahfmjhfaa.Iaahgmfhgaa.Jaagfhlab.Kaagfal.Naf.9.9.9.u",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Iab.dab.Waacbaa.baacbaa.Vaacbaa.baacbaa.Vaacbaa.aaaccaa.Waacaaa.baacaaa.caa.Oac.caa.daa.babcaaa.Maaccaa.eaecdaa.Maaccaa.aacddaaccaa.Oac.aaaefaa.aac.Taaeafaedaa.Pab.caa.aaaebfaeeaa.aaa.cab.Gaagbaccaabehabcaacgbaa.Eaagdcdabefabcdgdaa.Daagecbhlcbgeaa.Daagehpgeaa.Daagchtgcaa.Daagahxgaaa.Daahzaa.Daahzaa.CaahBaa.Baaiajakcjahpjakcjaiaaa.Baahaiajakajahbgnhbjakajaiahaaa.Baahbiajahbgphbjaiahbaa.Baahfgblcgflcgbhfaa.Baahdmbgclbgflbgcmbhdaa.Baahcmcgpmchcaa.Baahbmklbmkhbaa.Baahbmxhbaa.Baahbmxhbaa.Aaahcmxhcaa.zaahcmxhcaa.zaahcmxhcaa.Aaahbmelbmjlbmehbaa.Baahbmgljmghbaa.Baahbmxhbaa.Caahbmvhbaa.Eaahbmthbaa.Eaahfmnhfaa.Daahzaa.Daahzaa.Daahimhhiaa.Daahagchcmlhcgchaaa.Daahagdhamnhbgchaaa.Daahaggmdgdmegdhaaa.Daahbgwhaaa.Daahcguhbaa.Eaahdgrhbaa.Faahemegiheaa.Gaahfmjhfaa.Iaahhmdhhaa.Jaagfahgfaa.Kaf.haf.9.9.9.g",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.Eab.daa.Xaabbaa.baacaaa.Waabcabccaa.Waabaaa.baacaaa.Uab.baa.daa.bac.Paabbaa.daeccaa.Naabcaa.aacddaaccaa.Oac.aaaefaa.aac.Taaeafaedaa.Uacebfaeeac.Maebbaaehaacbaa.Kaagdbcabefabccaa.Jaagebahjabcaaa.Kaagdhnab.Kaagbhraa.Jaagahtaa.Iaahvaa.Haahwac.DaahAad.zaahnibjakbjahfgeaa.yaahoiajakbjahegclbgbaa.xaahpiajbhfgclbgbaa.xaahzgeaa.yaahsmigahbaa.yaahrmkhbaa.yaahrmlhaaa.yaahrmmaa.yaahqmnaa.yaahqmnaa.yaahqmnaa.yaahqmnaa.yaahqmflhaa.zaahpmnaa.zaahpmmaa.Aaahqmlaa.zaahrmkaa.zaahtmhab.Aaahyac.Caahwab.Faahwaa.Gaahhgchlaa.Gaahhgehjaa.Gaahhgoaa.Gaahignaa.Gaahkglaa.Gaahmgghcaa.Haahuaa.Jaahtaa.Kaahqgbaa.Laagfaehageaa.Naf.eaf.9.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Jaa.daa.Yaacaaa.baacaaa.Waacbaa.aaaccaa.Vaacbaa.aaacbaa.Uaa.bab.cab.bab.Qaacaaa.eaecbaa.Oaaccaa.babddaaccaa.Oaacbaa.aaaecdbaa.aac.Qab.aaaeafaedaa.Waaebfaeeac.Nagehaabbaa.Laagcbcabefabbcaa.Jaagebbaahgacbaaa.Kaagdhnaa.Laagbhqab.Jaagahtaa.Iaahvaa.Haahwac.DaahAad.zaahnibjakbjahfgeaa.yaahoiajakbjahegdlagbaa.xaahpiajbhfgclbgbaa.xaahygfaa.yaahsmhgchaaa.yaahrmkhbaa.yaahrmlhaaa.yaahrmmaa.yaahqmnaa.yaahqmnaa.yaahqmnaa.yaahqmnaa.yaahqmflhaa.zaahpmnaa.zaahpmnaa.zaahqmlaa.zaahrmkaa.zaahtmhab.Aaahwmbac.Caahwab.Faahwaa.Gaahigbhlaa.Gaahhgdhkaa.Gaahhgghcgeaa.Gaahignaa.Gaahjgmaa.Gaahlgihbaa.Haahuaa.Iaahuaa.Jaahsgaaa.Kabgfhigaab.Maagfaj.Paf.9.9.9.u",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Jaa.daa.Yaacaaa.baabaaa.Waacbaa.aaabcaa.Vaacbaa.aaabbaa.Uaa.bab.cab.bab.Qaacaaa.eaebbaa.Oaaccaa.babddaabcaa.Oaacbaa.aaaecdbaa.aac.Qab.aaaeafaedaa.Waaebfaeeac.Nagehaabbaa.Laagcccabefabbcaa.Jaagecbaahgacbaaa.Kaagdhnaa.Laagbhqab.Jaagahtaa.Iaahvaa.Haahwac.DaahAad.zaahnibjakbjahfgeaa.yaahoiajakbjahegdlagbaa.xaahpiajbhfgclbgbaa.xaahygfaa.yaahsmhgchaaa.yaahrmkhbaa.yaahrmlhaaa.yaahrmmaa.yaahqmnaa.yaahqmnaa.yaahqmnaa.yaahqmnaa.yaahqmflhaa.zaahpmnaa.zaahpmnaa.zaahqmlaa.zaahrmkaa.zaahtmhab.Aaahwmbac.Caahwab.Faahwaa.Gaahigbhlaa.Gaahhgdhkaa.Gaahhgghcgeaa.Gaahignaa.Gaahjgmaa.Gaahlgihbaa.Haahuaa.Iaahuaa.Jaahsgaaa.Kachjggaa.Najgfaa.Yaf.9.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Iab.dab.Waacbaa.baacbaa.Vaacbaa.baacbaa.Vaacbaa.aaaccaa.Waacaaa.baacaaa.caa.Oac.caa.daa.babcaaa.Maaccaa.eaecdaa.Maaccaa.aacddaaccaa.Oac.aaaefaa.aac.Taaeafaedaa.Uaa.aaaebfaeeaa.aaa.Maecaabehabcaab.Jaagdccabefabcdaa.Iaagecahjabccaa.Iaagdhnac.Jaagbhraa.Jaagahtaa.Iaahvaa.Haahwac.DaahAad.zaahnibjakbjahfgeaa.yaahoiajakbjahegclbgbaa.xaahpiajbhfgclbgbaa.xaahzgeaa.yaahsmigahbaa.yaahrmkhbaa.yaahrmlhaaa.yaahrmmaa.yaahqmnaa.yaahqmnaa.yaahqmnaa.yaahqmnaa.yaahqmflbmclbmaaa.zaahpmhldmbaa.zaahpmmaa.Aaahqmlaa.zaahrmkaa.zaahtmhab.Aaahyac.Caahwab.Faahwaa.Gaahhgchlaa.Gaahhgehjaa.Gaahhgoaa.Gaahignaa.Gaahkglaa.Gaahmgghcaa.Haahuaa.Jaahtaa.Kaahqgbaa.Laagfaehageaa.Naf.eaf.9.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.Eab.daa.Xaabbaa.baacaaa.Waabcabccaa.Waabaaa.baacaaa.Uab.baa.daa.bac.Paabbaa.daeccaa.Naabcaa.aacddaaccaa.Oac.aaaefaa.aac.Taaeafaedaa.Pab.cacebfaeeac.cab.Gaagbaa.aaabbaaehaacbaa.aaagbaa.Eaagdaabcabefabccaagdaa.Daageaabahlcaaageaa.Daagehpgeaa.Daagchtgcaa.Daagahxgaaa.Daahzaa.Daahzaa.Caahmgbhmaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahmgbhmaa.BaahBaa.BaahBaa.BaahBaa.AaahDaa.zaahDaa.zaahDaa.AaahBaa.BaahBaa.BaahBaa.Caahzaa.Eaahxaa.Eaahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Eaahkgbhkaa.Faahjgdhjaa.Gaahjgbhjaa.Iaahtaa.Jaagfahgfaa.Kaf.haf.9.9.9.g",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Jaa.daa.Yaacaaa.baacaaa.Waacbaa.aaaccaa.Vaacbaa.aaacbaa.Uaa.bab.cab.bab.Qaacaaa.eaecbaa.Oaaccaa.babddaaccaa.Oaacbaa.aaaecdbaa.aac.Qab.aaaeafaedaa.Pab.eaaebfaeeac.cab.Gaagbaa.aadehaabbaa.aaagbaa.Eaagdaabcabefabbcaagdaa.Daageaabbaahhaabbaageaa.Daagehpgeaa.Daagchtgcaa.Daagbhvgbaa.Eaahxaa.Eaahzaa.Daahlgbhlaa.Caahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahmgbhmaa.BaahBaa.BaahBaa.BaahBaa.AaahDaa.zaahDaa.zaahDaa.AaahBaa.BaahBaa.BaahBaa.Caahzaa.Eaahxaa.Eaahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Eaahjgdhjaa.Gaahjgbhjaa.Iaahtaa.Kabhlgfaa.Malgfaa.Yaf.9.9.9.g",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Jaa.daa.Yaacaaa.baabaaa.Waacbaa.aaabcaa.Vaacbaa.aaabbaa.Uaa.bab.cab.bab.Qaacaaa.eaebbaa.Oaaccaa.babddaabcaa.Oaacbaa.aaaecdbaa.aac.Qab.aaaeafaedaa.Pab.eaaebfaeeac.cab.Gaagbaa.aadehaabbaa.aaagbaa.Eaagdaaccabefabbcaagdaa.Daageaacbaahhaabbaageaa.Daagehpgeaa.Daagchtgcaa.Daagbhvgbaa.Eaahxaa.Eaahzaa.Daahlgbhlaa.Caahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahmgbhmaa.BaahBaa.BaahBaa.BaahBaa.AaahDaa.zaahDaa.zaahDaa.AaahBaa.BaahBaa.BaahBaa.Caahzaa.Eaahxaa.Eaahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Eaahjgdhjaa.Gaahjgbhjaa.Iaahtaa.Jaagfhlab.Kaagfal.Naf.9.9.9.u",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.Iab.dab.Waacbaa.baacbaa.Vaacbaa.baacbaa.Vaacbaa.aaaccaa.Waacaaa.baacaaa.caa.Oac.caa.daa.babcaaa.Maaccaa.eaecdaa.Maaccaa.aacddaaccaa.Oac.aaaefaa.aac.Taaeafaedaa.Pab.caa.aaaebfaeeaa.aaa.cab.Gaagbaccaabehabcaacgbaa.Eaagdcdabefabcdgdaa.Daagecbhlcbgeaa.Daagehpgeaa.Daagchtgcaa.Daagahxgaaa.Daahzaa.Daahzaa.Caahmgbhmaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahhgbhcgbhcgbhhaa.Baahmgbhmaa.BaahBaa.BaahBaa.BaahBaa.AaahDaa.zaahDaa.zaahDaa.AaahBaa.BaahBaa.BaahBaa.Caahzaa.Eaahxaa.Eaahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Daahzaa.Eaahkgbhkaa.Faahjgdhjaa.Gaahjgbhjaa.Iaahtaa.Jaagfahgfaa.Kaf.haf.9.9.9.g"
+  ]
+ },
+ "chameleon": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#ff8a1f",
+   "#c3e02c",
+   "#7f9c0d",
+   "#e2f36a",
+   "#fffaf2",
+   "#ff5a2a",
+   "#17151c",
+   "#aab3c5",
+   "#ffffff",
+   "#b3172f",
+   "#ff5f86"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zab.2aabbaa.0aabdaa.Yaabfaa.Waabhaa.Uaabdcbbdaa.Saabdcdbdaa.Raabbchbbaa.Qaabbcjbbaa.Oaabbclbbaa.Lacbacnbaac.Gacdccpdcac.Caadhcldhaa.Aaadceddccjdceddcaa.yaadbehdbchdbehdbaa.xaadaebfbefdachdaeffbebdaaa.waadbebfagbhagaecdbcfdbecgahagbfaebdbaa.vaadbeafagbhcgafaeadbcfdbeafagahcgbfaeadbaa.vaadbeafagbhcgafaeadbcfdbeafagahcgbfaeadbaa.vaadbebfagahcgaebdbcfdbebgahcgafaebdbaa.vaadbebfagbhagbebdachdaebgbhagbfaebdbaa.uabiadbebfbgbebdbchdbebgbfbebdbaa.uaaicjadbefdbcjdbefdbaa.uaaicjcdhcldhaa.uaaidjcibdecndfaa.vaaidjcabiacvab.vaaiajcibab.baacddbcjdbcdaa.waaiajdaa.aaa.baajacddlcdaa.xaaiajdabiaabjbiacgddcgaa.yaaiajdabiajdibcpaa.zaajaidabjaidjdcmaa.Aaajaidabjaidjdiccfbaccaa.Aaajaidaa.aaaidjaaajbidcdbbcdaa.zaajaidaa.bafjbidcdbbcdaa.zaaiajdaa.faaicjdcdbbcdaa.zaaiajdaa.faaicjdcdbbceaa.zaajdiaaa.eaaddjccdbbcaddaa.zaajcicaedejccdbbcaddaa.Aaaicjcidjaddiccdbbcaddaa.Aaaicjcidjbdbidcdbbcbdbaa.Caaibjcidjdidcdbbcdaa.Dabjaicjcidjciacdbbccaa.Gabiajdiaabiajdcdbbccaa.Iaf.aaaiajdcebacadbaa.Paaicjbcdaaddaa.Oabidafdeaa.Maaihaa.aaadgaa.Maaifaa.baadgaa.Naf.dag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.Dab.2aabbaa.0aabdaa.Yaabfaa.Waabhaa.Uaabdcbbdaa.Saabdcdbdaa.Raabccfbcaa.Qaabbcjbbaa.Paabaclbaaa.Oaabacnbaaa.Jaebacnbaae.Dabdfcndfab.Aaadceddccjdceddcaa.yaadbehdbchdbehdbaa.xaadbeafaegdachdaegfaeadbaa.waadbebfagceddbcfdbedgcfaebdbaa.vaadbeafbgahcgafaeadbcfdbeafagahcgafbeadbaa.vaadbeafagbhcgafaeadbcfdbeafagahcgbfaeadbaa.vaadbeafbgahcgaebdbcfdbebgahcgafbeadbaa.vaadbebfagbhagbebdbcfdbebgbhagbfaebdbaa.waadbebfagcebdbchdbebgcfaebdbaa.vabibdbefdbcjdbefdbaa.vaaiddicldhaa.vaaicjciadfcndfaa.vaaidjciccvab.waaidjcabiacddacldacdaa.waaiajcibab.baajacdddcdddcdaa.xaaiajdaa.aaa.baajaiacfdfcfaa.yaaiajdabiaabjbibcpaa.zaaiajdabiajdicjacmaa.Aaajaidabjaidjdibckaa.Aaajaidabjaidjdidcdbbcdaa.zaajaidaa.aaaidjdidcdbbcdaa.zaajaidaa.bafibjdcdbbcdaa.zaaiajdaa.faaicjdcdbbceaa.yaaiajdaa.faadcjdcdbbcbdcaa.zaajdiaaa.eaaddjccdbbcaddaa.zaajcicaedeiccdbbcaddaa.Aaaicjcidjbdbidcdbbcbdcaa.Aaaicjcidjdidcdbbcdaa.Caaibjcidjdidcdbbcdaa.Dabjaicjcidjdcdbbccaa.Gabiajdiaabiajdcebacadbaa.Iaf.aaaicjbceddaa.Oaaifaeddaa.Oaaifaa.caadeaa.Oaaidaa.caadgaa.Oad.daadgaa.Xag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.Dab.2aabbaa.0aabdaa.Yaabfaa.Waabhaa.Uaabdcbbdaa.Saabdcdbdaa.Raabccfbcaa.Qaabbcjbbaa.Paabaclbaaa.Oaabacnbaaa.Jaebacnbaae.Dabdfcndfab.Aaadceddccjdceddcaa.yaadbehdbchdbehdbaa.xaadbeafaegdachdaegfaeadbaa.waadbebfagceddbcfdbedgcfaebdbaa.vaadbeafbgahcgafaeadbcfdbeafagahcgafbeadbaa.vaadbeafagbhcgafaeadbcfdbeafagahcgbfaeadbaa.vaadbeafbgahcgaebdbcfdbebgahcgafbeadbaa.vaadbebfagbhagbebdbcfdbebgbhagbfaebdbaa.waadbebfagcebdbchdbebgcfaebdbaa.vabibdbefdbcjdbefdbaa.vaaiddicldhaa.vaaicjciadfcndfaa.vaaidjciccvab.waaidjcabiacddacldacdaa.waaiajcibab.baajacdddcdddcdaa.xaaiajdaa.aaa.baajaiacfdfcfaa.yaaiajdabiaabjbibcpaa.zaaiajdabiajdicjacmaa.Aaajaidabjaidjdibckaa.Aaajaidabjaidjdidcdbbcdaa.zaajaidaa.aaaidjdidcdbbcdaa.zaajaidaa.bafibjdcdbbcdaa.zaaiajdaa.faaicjdcdbbceaa.yaaiajdaa.faadcjdcdbbcbdcaa.zaajdiaaa.eaaddjccdbbcaddaa.zaajcicaedeiccdbbcaddaa.Aaaicjcidjbdbidcdbbcbdcaa.Aaaicjcidjdidcdbbcdaa.Caaibjcidjdidcdbbcdaa.Dabjaicjcidjdcdbbccaa.Gabiajdiaabiajdcebacadbaa.Iaf.aaaicjbceddab.Oaaicafdgaa.Mabidab.baadgaa.Laaihaa.babdcab.Naaifaa.eac.Qaf.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zab.2aabbaa.0aabdaa.Yaabfaa.Waabhaa.Uaabdcbbdaa.Saabdcdbdaa.Raabbchbbaa.Qaabbcjbbaa.Oaabbclbbaa.Lacbacnbaac.Gacdccpdcac.Caadhcldhaa.Aaadceddccjdceddcaa.yaadbehdbchdbehdbaa.xaadaebfbefdachdaeffbebdaaa.waadbebfagbhagaecdbcfdbecgahagbfaebdbaa.vaadbeafagbhcgafaeadbcfdbeafagahcgbfaeadbaa.vaadbeafagbhcgafaeadbcfdbeafagahcgbfaeadbaa.vaadbebfagahcgaebdbcfdbebgahcgafaebdbaa.vaadbebfagbhagbebdachdaebgbhagbfaebdbaa.uabiadbebfbgbebdbchdbebgbfbebdbaa.uaaicjadbefdbcjdbefdbaa.uaaicjcdhcldhaa.uaaidjcibdecndfaa.vaaidjcabiacvab.vaaiajcibab.baacddbcbkfcbdbcdaa.waaiajdaa.aaa.baajacddckblbkbdccdaa.xaaiajdabiaabjbiacekclbkcceaa.yaaiajdabiajdibcekblbkbceaa.zaajaidabjaidjdcdkalcceaa.Aaajaidabjaidjdiccblccabaccaa.Aaajaidaa.aaaidjaaajbidcalcbbcdaa.zaajaidaa.bafjbidcalcbbcdaa.zaaiajdaa.faaicjdcalcbbcdaa.zaaiajdaa.faaicjdcalcbbceaa.zaajdiaaa.eaaddjccalcbbcaddaa.zaajcicaedejccalcbbcaddaa.Aaaicjcidjaddiccalbcabbcaddaa.Aaaicjcidjbdbidldbbcbdbaa.Caaibjcidjdiclfbacdaa.Dabjaicjcidjbialfbaccaa.Gabiajdiaabiajclfbaccaa.Iaf.aaaiajdldcabacadbaa.Paaicjbcdaaddaa.Oabidafdeaa.Maaihaa.aaadgaa.Maaifaa.baadgaa.Naf.dag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.lad.0aabdad.Waabhab.Uaacabiac.Raacablab.Paacabnab.Naacbbacdbhcbab.Laacjbecdaa.Kaackddceaa.Jaacidhcdaa.Iaachdbegdacdaa.Haacgdbeidacdaa.Gaacgdbebfbgbecdbcdaa.Faacfdbebfbgbhbgbeadacdaa.Faacfdbebfbgbhcgaeadaceaa.Eaacfdbebfbgbhcgaeadaceaa.Eaacfdbecfagbhcgaeadaceaa.Faacfdbebfbgdeadbceaa.vaf.daacfdcecfbecdacfaa.tabicjcab.baacgdceedccfaa.saaifjdaa.aaachdhchaa.raaicjcidjbaa.aaacideciaa.qaaidjcidjcabctdcaa.qaaidjcabibjcabcgdacjdccaaa.qaaiajcibab.baajaidabcfdkccaa.raaiajdaa.aaa.baajaidjbcsaa.saaiajdabiaabjbidjdcpaa.taaiajdabiajdidjdibckac.uaajaidabjaidjdidjbccbbcbbbab.xaajaidabjaidjdidjacdbbcbbbcaaa.xaajaidaa.aaaidjdidcebbcbbbcaaa.xaajaidaa.baaicjdidcebbcbbbcbaa.waaiajdaa.baajcidjdiacdbbcbbbcbaa.waaiajdaa.baajcidjdibccbbcbbbcbaa.xaajdiaaa.aaajcidjdibcadbbbcbbbcbaa.xaajcicacjbidjdibddbacbbbdcaa.xaaicjcidjdidjacbdlaa.waaicjcidjdidcddkaa.xaaibjcidjdidcedhab.zabjaicjcidjcibcdbbcadaad.Dabiajdiaaaibjdiacdbbdbaa.Iaf.aaaicjbibcaabddaa.Paaicae.aaaddaa.Oabidab.caadeaa.Maaihaa.aaadgaa.Maaifaa.baadgaa.Naf.dag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.pac.1aabcad.Xaabgac.Uaacabiab.Saacabkab.Qaacabmab.Oaacbbbcabjcaac.Laacjbecdaa.Kaackddceaa.Jaacidhcdaa.Iaachdceedbcdaa.Haacgdbeidacdaa.Gaacgdbebfbgaeddbcdaa.Faacfdbecfagbhbgaebdacdaa.Faacfdbebfbgbhcgaeadaceaa.Eaacfdbebfbgahdgaeadaceaa.Eaacfdbecfagbhcgaeadaceaa.Faacfdbebfbgdeadbceaa.Faacfdbecfcgaebdacfaa.vaf.daacgdceedccfaa.tabicjcab.baachdicgaa.saaifjdaa.baachdfciaa.raaicjcidjbaa.aaactdbcaaa.qaaidjcidjcabcrdccaaa.raaidjcabibjcaccfdlcbaa.raaiajcibab.baajaidjbcjdccfaa.saaiajdaa.aaa.baajaidjdcpaa.taaiajdabiaabjbidjdibclab.uaaiajdabiajciajdidjbccbbcbbbac.waajaidabjaidjdidjacdbbcbbbcaaa.xaajaidabjaidjdidjacdbbcbbbcaaa.xaajaidaa.aaaidjdidcebbcbbbcbaa.waajaidaa.baajcidjdiacdbbcbbbcbaa.waaiajdaa.baajcidjdibccbbcbbbcbaa.waaiajdaa.baajcidjdibcadacabbcbbbcbaa.xaajdiaaa.baajbidjdibddbacbbbdcaa.waajcicacibjdidjacadmaa.waaicjcidjdidccdlaa.waaicjcidjdidcediaa.yaaibjcidjdidjacdbbcadaae.Aabjaicjcidjdiacdbbdbaa.Gabiajdiaabicjbibcbaaddaa.Iaf.aaaicagddaa.Oaaifaa.caaddaa.Oaaifaa.caadeaa.Oaaidaa.caadgaa.Oad.daadgaa.Xag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.pac.1aabcad.Xaabgac.Uaacabiab.Saacabkab.Qaacabmab.Oaacbbbcabjcaac.Laacjbecdaa.Kaackddceaa.Jaacidhcdaa.Iaachdceedbcdaa.Haacgdbeidacdaa.Gaacgdbebfbgaeddbcdaa.Faacfdbecfagbhbgaebdacdaa.Faacfdbebfbgbhcgaeadaceaa.Eaacfdbebfbgahdgaeadaceaa.Eaacfdbecfagbhcgaeadaceaa.Faacfdbebfbgdeadbceaa.Faacfdbecfcgaebdacfaa.vaf.daacgdceedccfaa.tabicjcab.baachdicgaa.saaifjdaa.baachdfciaa.raaicjcidjbaa.aaactdbcaaa.qaaidjcidjcabcrdccaaa.raaidjcabibjcaccfdlcbaa.raaiajcibab.baajaidjbcjdccfaa.saaiajdaa.aaa.baajaidjdcpaa.taaiajdabiaabjbidjdibclab.uaaiajdabiajciajdidjbccbbcbbbac.waajaidabjaidjdidjacdbbcbbbcaaa.xaajaidabjaidjdidjacdbbcbbbcaaa.xaajaidaa.aaaidjdidcebbcbbbcbaa.waajaidaa.baajcidjdiacdbbcbbbcbaa.waaiajdaa.baajcidjdibccbbcbbbcbaa.waaiajdaa.baajcidjdibcadacabbcbbbcbaa.xaajdiaaa.baajbidjdibddbacbbbdcaa.waajcicacibjdidjacadmaa.waaicjcidjdidccdlaa.waaicjcidjdidcediaa.yaaibjcidjdidjacdbbcadaae.Aabjaicjcidjdiacdbbdbaa.Gabiajdiaabicjbibcbaaddaa.Iaf.aaaicagddab.Oaaicaa.daadgaa.Mabidab.baadgaa.Laaihaa.babdcab.Naaifaa.eac.Qaf.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.lad.0aabdad.Waabhab.Uaacabiac.Raacablab.Paacabnab.Naacbbacdbhcbab.Laacjbecdaa.Kaackddceaa.Jaacidhcdaa.Iaachdbegdacdaa.Haacgdbeidacdaa.Gaacgdbebfbgbecdbcdaa.Faacfdbebfbgbhbgbeadacdaa.Faacfdbebfbgbhcgaeadaceaa.Eaacfdbebfbgahdgaeadaceaa.Eaacfdbecfagbhcgaeadaceaa.Faacfdbebfbgdeadbceaa.vaf.daacfdcecfbecdacfaa.tabicjcab.baacgdceedccfaa.saaifjdaa.aaachdhchaa.aac.naaicjcidjbaa.aaacidecgkacaablcaa.laaidjcidjcabcqkbljaa.kaaidjcabibjcabcmkelkaa.jaaiajcibab.baajaidabclkfljaa.jaaiajdaa.aaa.baajaidjbclkhacleaa.jaaiajdabiaabjbidjdcpab.cablaab.kaaiajdabiajdidjdibckac.gaa.maajaidabjaidjdidjbccbbcbbbab.xaajaidabjaidjdidjacdbbcbbbcaaa.xaajaidaa.aaaidjdidcebbcbbbcaaa.xaajaidaa.baaicjdidcebbcbbbcbaa.waaiajdaa.baajcidjdiacdbbcbbbcbaa.waaiajdaa.baajcidjdibccbbcbbbcbaa.xaajdiaaa.aaajcidjdibcadbbbcbbbcbaa.xaajcicacjbidjdibddbacbbbdcaa.xaaicjcidjdidjacbdlaa.waaicjcidjdidcddkaa.xaaibjcidjdidcedhab.zabjaicjcidjcibcdbbcadaad.Dabiajdiaaaibjdiacdbbdbaa.Iaf.aaaicjbibcaabddaa.Paaicae.aaaddaa.Oabidab.caadeaa.Maaihaa.aaadgaa.Maaifaa.baadgaa.Naf.dag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.vab.2aabbaa.1aabbaa.0aabdaa.Zaabdaa.Yaabfaa.Waacabfcaaa.Uaacbbfcbaa.Saaccbfccaa.Qaacdbfcdaa.Jafcebfceaf.Caadecfbfcfdeaa.Aaadgcdbhcddgaa.yaadiccbhccdiaa.waadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.waadjcbbhcbdjaa.xaadiccbhccdiaa.yaadgcdbhcddgaa.Aabdccfbhcfdcab.Dabcgbhcgab.Gaachicjbbachaa.Iaacfidjdcfaa.Kaaccibjdidjbccaa.Maacaicjdidjccaaa.Oaaicjdcaicjcaa.Oaaiejaceidaa.Oaaiajciacfjaidaa.Naaiajdcejbiccaaa.Maaibjccciajdiccaaa.Maajbicccjaidjccbaa.Laajbicccjaidjbccaa.Laajbiccdidjacdaa.Laajbiccmaa.Maaiajdckaa.Naaiajciachibcaaa.Naajdibcgicjaaa.Naajcicceidjaaa.Naaicjdidjdaa.Oaaicjdidjdaa.Nabicjdidjdaa.Maaifjcidjcdbaa.Maaihjdiaddaa.Naq.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zab.2aabbaa.1aabbaa.0aabdaa.Zaabdaa.Zaabdaa.Xabbfab.Uaacbbfcbaa.Saaccbfccaa.Qaacdbfcdaa.Jafcebfceaf.Caadeaacebfceaadeaa.Aaadgcdbhcddgaa.yaadiccbhccdiaa.xaadjcbbhcbdjaa.waadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.waadjcbbhcbdjaa.xaadiccbhccdiaa.yaadgcdbhcddgaa.Aabdccfbhcfdcab.Dabcgbhcgab.Gaachbfchaa.Iaacgicjbchaa.Kaaceidjdceaa.Maacbibjdidjbcbaa.Oaaicjdidjcaa.Paaicjdcaicjcaa.Oaaiejaceidcaaa.Naaiajciacfjaiccaaa.Naaiajdcejbiccaaa.Maaibjccciajdiccbaa.Laajbicccjaidjccbaa.Laajbicccjaidjbccaa.Laajbiccdidjacdaa.Maajaicclaa.Naaiajdckaa.Naaiajciachicaa.Naajdibcgicjaaa.Naajcicceidjaaa.Naaicjdidjdaa.Naaidjdidjdaa.Naaidjdidjdaa.Oaaicjdidjcdbaa.Oaeibjdiaddaa.Tak.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zab.2aabbaa.1aabbaa.0aabdaa.Zaabdaa.Zaabdaa.Xabbfab.Uaacbbfcbaa.Saaccbfccaa.Qaacdbfcdaa.Jafcebfceaf.Caadeaacebfceaadeaa.Aaadgcdbhcddgaa.yaadiccbhccdiaa.xaadjcbbhcbdjaa.waadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.waadjcbbhcbdjaa.xaadiccbhccdiaa.yaadgcdbhcddgaa.Aabdccfbhcfdcab.Dabcgbhcgab.Gaachbfchaa.Iaacgicjbchaa.Kaaceidjdceaa.Maacbibjdidjbcbaa.Oaaicjdidjcaa.Paaicjdcaicjcaa.Oaaiejaceidcaaa.Naaiajciacfjaiccaaa.Naaiajdcejbiccaaa.Maaibjccciajdiccbaa.Laajbicccjaidjccbaa.Laajbicccjaidjbccaa.Laajbiccdidjacdaa.Maajaicclaa.Naaiajdckaa.Naaiajciachicaa.Naajdibcgicjaaa.Naajcicceidjaaa.Naaicjdidjdaa.Oaaicjdidjddaaa.Mabicjdidjddaaa.Laaifjcidjcab.Naaihjdibaa.Qan.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.vab.2aabbaa.1aabbaa.0aabdaa.Zaabdaa.Yaabfaa.Waacabfcaaa.Uaacbbfcbaa.Saaccbfccaa.Qaacdbfcdaa.Jafcebfceaf.Caadecfbfcfdeaa.Aaadgcdbhcddgaa.yaadiccbhccdiaa.waadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.vaadkcbbhcbdkaa.waadjcbbhcbdjaa.xaadiccbhccdiaa.yaadgcdbhcddgaa.Aabdccfbhcfdcab.Dabcgbhcgab.Gaachicjbbachaa.Iaacfidjdcfaa.Kaaccibjdidjbccaa.Maacaicjdidjccaaa.Oaaicjdcaicjcaa.Oaaiejaceidaa.Oaaiajciacfjaidaa.Naaiajdcejbiccaaa.Maaibjccciajdiccaaa.Maajbicccjaidjccbaa.Laajbicccjaidjbccaa.Laajbiccdidjacdaa.Laajbiccmaa.Maaiajdckaa.Naaiajciachibcaaa.Naajdibcgicjaaa.Naajcicceidjaaa.Naaicjdidjdaa.Oaaicjdidjdaa.Nabicjdidjdaa.Maaifjcidjcdbaa.Maaihjdiaddaa.Naq.9.9.9.h"
+  ]
+ },
+ "crab": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#b8240f",
+   "#f2432b",
+   "#39415c",
+   "#fffaf2",
+   "#ffd23f",
+   "#17151c",
+   "#6d1207",
+   "#ffb48f"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.faa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabcaa.raaccaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.gaacdaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haacedgbcaa.paaccdgbeaa.haacddibbaa.paacbdibdaa.iaaccdceadaeadccbaa.aab.jab.aaacbdceadaeadcbcaa.jaaccdceadaeadccbabcbab.fabcbabcbdceadaeadcbcaa.jaaccddeaddchaa.daachddeaddcabbaa.kaacbdceadaeadccaebcfaa.baacfebcadceadaeadccbaa.laacbdceadaeadccaeafbgbccaa.baaccgbfbeacadceadaeadccbaa.laacbdhcaebfagdfacaaa.baacafagdfaebcadhcbaa.maacjebfagdfbaa.baafbgdfaebcjaa.oaachaaebfagdfbaa.baafbgdfaebaachaa.qabbdab.aaaeafbgcfaeaaa.baaeafagcfbeaaa.aabbdab.saabcaa.caaebfeaa.daafeebaa.caabcaa.taabcaa.dabedahedab.daabcaa.taabcaa.eacbbchbbac.eaabcaa.taabcaa.cabcrab.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabcwbaabbdaa.taabdcabbcubbcbbdaa.uaabccbbacybcaa.vaabbcDbbaa.waabacjhjcjbaaa.yaacihaechaebhaechaciaa.zaacihaechaebhaechaciaa.zaacihaechaebhaechaciaa.zaacihlciaa.zaacDaa.xabbacDbaab.uaabdcciactiaccbdaa.taabecbigchigcbbeaa.taabbacbacbitcbbaacbbaa.saabcaabdccipccbdaabcaa.raabbabbdabcdijcdabbdabbbaa.raabbabbbacbdclbdacbbabbbaa.qaabcabbbabbcapbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.jaa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabbaa.taacbaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.haaccaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haachdabfaa.paachdbbeaa.haacddibbaa.paacbdibdaa.haacddceadaeadccbaa.paacbdceadaeadcbdaa.iaaccdceadaeadccbae.haecbdceadaeadcbcaa.jaaccddeaddcgaa.faacgddeaddcabbaa.kaacbdceadaeadccaeacfaa.daacfeacadceadaeadccbaa.laacbdceadaeadccaeafbgacdaa.baacdgafbeacadceadaeadccbaa.laacbdhcaebfbgcfacaaa.baacafagcfbebcadhcbaa.maacjebfagdfbaa.baafbgdfaebcjaa.oaachaaebfagdfbaa.baafbgdfaebaachaa.qabbaccab.aaaeafbgcfaeaaa.baaeafagcfbeaaa.aabccbaab.saabdaa.baaebfeaa.daafeebaa.baabdaa.taabcaa.daaebfbeaaheafbebaa.daabcaa.taabcaa.eacbbchbbac.eaabcaa.taabcaa.cabcqac.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabcxabbdaa.taabdcabbcubbcbbdaa.uaabccbbacybcaa.vaabbcDbbaa.waabacjhjcjbaaa.yaacihaechaebhaechaciaa.zaacihaechaebhaechaciaa.zaacihaechaebhaechaciaa.zaacihbebhaebhaebhbciaa.zaackhhckaa.zaacDaa.zabcciactiaccab.xabbccbifcjifcbbcab.uaabfcbitcbbfaa.taabgccipccbgaa.saabcaabfccilccbfaabcaa.raabcaabbaebbclbbaebbaabcaa.raabbabbbaa.baabdajbdaa.baabbabbbaa.qaabcaabcaa.aaabcab.jabbcaa.aaabcaabcaa.paabcaabcabbcaa.naabcabbcaabcaa.paabbabbbaa.aaabcaa.naabcaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.jaa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabbaa.taacbaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.haaccaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haachdabfaa.paachdbbeaa.haacddibbaa.paacbdibdaa.haacddceadaeadccbaa.paacbdceadaeadcbdaa.iaaccdceadaeadccbae.haecbdceadaeadcbcaa.jaaccddeaddcgaa.faacgddeaddcabbaa.kaacbdceadaeadccaeacfaa.daacfeacadceadaeadccbaa.laacbdceadaeadccaeafbgacdaa.baacdgafbeacadceadaeadccbaa.laacbdhcaebfbgcfacaaa.baacafagcfbebcadhcbaa.maacjebfagdfbaa.baafbgdfaebcjaa.oaachaaebfagdfbaa.baafbgdfaebaachaa.qabbaccab.aaaeafbgcfaeaaa.baaeafagcfbeaaa.aabccbaab.saabdaa.baaebfeaa.daafeebaa.baabdaa.taabcaa.daaebfbeaaheafbebaa.daabcaa.taabcaa.eacbbchbbac.eaabcaa.taabcaa.cabcqac.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabcxabbdaa.taabdcabbcubbcbbdaa.uaabccbbacybcaa.vaabbcDbbaa.waabacjhjcjbaaa.yaacihaechaebhaechaciaa.zaacihaechaebhaechaciaa.zaacihaechaebhaechaciaa.zaacihbebhaebhaebhbciaa.zaackhhckaa.xaccDac.uaabdcciactiaccbdaa.taabecbifcjifcbbeaa.taabbadcbitcbadbbaa.saabcaa.babccipccab.baabcaa.raabbaa.aabbdccilccbdab.aaabbaa.raabbabbiclbiabbbaa.raabbabbcabbdalbdabbcabbbaa.qaabcabbbabbcab.labbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Bad.Had.oaabdab.Dabcdaa.kab.aaabfaa.Baacfaa.aab.gaacbaa.aaabfaa.fab.jab.faacfaa.aaabbaa.faacbaa.baabfaa.cabcbab.fabcbab.caacfaa.baabbaa.eaaccaa.baabfaa.baacfaa.daacfaa.baacfaa.baabcaa.daacdabcabgabebcfaa.baacfebabchabbdaa.daacedgbbabeafbgbccaa.baaccgbfbeaabcbdgbeaa.daacddicbebfagdfacaaa.baacafagdfaebcbdibdaa.daacddceadaeadccbebfagdfbaa.baafbgdfaebcbdceadaeadcbdaa.daacddceadaeadccbebfagdfbaa.baafbgdfaebcbdceadaeadcbdaa.eaaccddeaddcceafbgcfaeaaa.baaeafagcfbeaccddeaddbcaa.faaccdceadaeadccbaaebfeaa.daafeebaacbdceadaeadcbcaa.gaacbdceadaeadccbacedahedaccbdceadaeadccabaaa.iaacadicaaa.bacbbchbbac.baacadicaaa.jaacjaa.aabcrab.aaacjaa.kaachaa.aaacvaa.aaachaa.mabccbbaccwbaacbbccab.paabdaacabbcubbcbaabdaa.raabdaacbbacyaabdaa.raabdcDbdaa.saabccjhjcjbcaa.taabccihaechaebhaechacibcaa.uaabbcihaechaebhaechacibbaa.waacjhaechaebhaechacjaa.yaacihlciaa.zaacDaa.xabbacDbaab.uaabdcciactiaccbdaa.taabecbigchigcbbeaa.taabbacbacbitcbbaacbbaa.saabcaabdccipccbdaabcaa.raabbabbdabcdijcdabbdabbbaa.raabbabbbacbdclbdacbbabbbaa.qaabcabbbabbcapbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.faa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabcaa.raaccaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.gaacdaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haacedgbcaa.paaccdgbeaa.haacddibbaa.paacbdibdaa.iaaccdceadaeadccbaa.oabcbdceadaeadcbcaa.jaaccdceadaeadccbaa.mabcddceadaeadcbcaa.jaaccddeaddcbaa.dad.daacfddeaddcabbaa.kaacbdceadaeadccbaa.caacdaa.baaebcfdbeadaeadccbaa.laacbdceadaeadccbaa.caaeacdaa.aaaebfbgaccdbeadaeadccbaa.laacbdhcbaa.caaebfbgacbaaebfbgdfadhcbaa.maacjaa.daaeafbgcfaaaebfbgdfaciaa.oaachaa.eaaebfagcfaaaebfbgdfachaa.qabbdab.faaebfbgafbabebfbgbfbabbdab.saabcaa.iaaebfcaa.baaeafeaa.baabcaa.taabcaa.iabbcaeedfaaa.caabcaa.taabcaa.eadcjbcab.daabcaa.taabcaa.cabcrab.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabcdbacsabbdaa.taabdcbbaccbacubdaa.uaabccabbcybcaa.vaabbccbaczbbaa.waabacrhiccbaaa.yaacqhaedhaechaccaa.zaacqhaedhaechaccaa.zaacqhaedhaechaccaa.zaacrhiccaa.zaacDaa.xabbacDbaab.uaabdcciactiaccbdaa.taabecbigchigcbbeaa.taabbacbacbitcbbaacbbaa.saabcaabdccipccbdaabcaa.raabbabbdabcdijcdabbdabbbaa.raabbabbbacbdclbdacbbabbbaa.qaabcabbbabbcapbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.jaa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabbaa.taacbaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.haaccaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haachdabfaa.paachdbbeaa.haacddibbaa.paacbdibdaa.haacddceadaeadccbaa.paacbdceadaeadcbdaa.iaaccdceadaeadccbaa.madcbdceadaeadcbcaa.jaaccddeaddcbaa.eac.daacfddeaddcabbaa.kaacbdceadaeadccbaa.daaccaa.baaeacgdbeadaeadccbaa.laacbdceadaeadccbaa.caaeacdaa.aaaebfbcddbeadaeadccbaa.laacbdhcbaa.caaebfbgacbaaebfbgdfadhcbaa.maacjaa.daaeafbgcfaaaebfbgdfaciaa.oaachaa.eaaeafbgcfaaaebfbgdfachaa.qabbaccab.faaebfagcfaabebfbgcfaabccbaab.saabdaa.haaebfcaa.aaaebfeaa.aaabdaa.taabcaa.jaabcaeecfbaa.caabcaa.taabcaa.eaechaabcab.daabcaa.taabcaa.cabcqac.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabcdbacsabbdaa.taabdcfbacubdaa.uaabccabbcybcaa.vaabbccbaczbbaa.waabacrhiccbaaa.yaacqhaedhaechaccaa.zaacqhaedhaechaccaa.zaacqhaedhaechaccaa.zaacqhjccaa.zaacDaa.xaccDac.uaabdcciactiaccbdaa.taabecbifcjifcbbeaa.taabbadcbitcbadbbaa.saabcaa.babccipccab.baabcaa.raabbaa.aabbdccilccbdab.aaabbaa.raabbabbiclbiabbbaa.raabbabbcabbdalbdabbcabbbaa.qaabcabbbabbcab.labbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.jaa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabbaa.taacbaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.haaccaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haachdabfaa.paachdbbeaa.haacddibbaa.paacbdibdaa.haacddceadaeadccbaa.paacbdceadaeadcbdaa.iaaccdceadaeadccbaa.madcbdceadaeadcbcaa.jaaccddeaddcbaa.eac.daacfddeaddcabbaa.kaacbdceadaeadccbaa.daaccaa.baaeacgdbeadaeadccbaa.laacbdceadaeadccbaa.caaeacdaa.aaaebfbcddbeadaeadccbaa.laacbdhcbaa.caaebfbgacbaaebfbgdfadhcbaa.maacjaa.daaeafbgcfaaaebfbgdfaciaa.oaachaa.eaaeafbgcfaaaebfbgdfachaa.qabbaccab.faaebfagcfaabebfbgcfaabccbaab.saabdaa.haaebfcaa.aaaebfeaa.aaabdaa.taabcaa.jaabcaeecfbaa.caabcaa.taabcaa.eaechaabcab.daabcaa.taabcaa.cabcqac.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabcdbacsabbdaa.taabdcfbacubdaa.uaabccabbcybcaa.vaabbccbaczbbaa.waabacrhiccbaaa.yaacqhaedhaechaccaa.zaacqhaedhaechaccaa.zaacqhaedhaechaccaa.zaacqhjccaa.zaacDaa.zaacDaa.zabcciactiaccab.xabbccbifcjifcbbcab.uaabfcbitcbbfaa.taabgccipccbgaa.saabcaabfccilccbfaabcaa.raabcaabbaebbclbbaebbaabcaa.raabbabbbaa.baabdajbdaa.baabbabbbaa.qaabcaabcaa.aaabcab.jabbcaa.aaabcaabcaa.paabcaabcabbcaa.naabcabbcaabcaa.paabbabbbaa.aaabcaa.naabcaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Bad.Had.oaabdab.Dabcdaa.kab.aaabfaa.Baacfaa.aab.gaacbaa.aaabfaa.tab.daacfaa.aaabbaa.faacbaa.baabfaa.qabcbab.aaacfaa.baabbaa.eaaccaa.baabfaa.had.daacfabcfaa.baabcaa.daacdabcabgaa.faacdaa.baaebcnabbdaa.daacedgbbaa.faaeacdaa.aaaebfbgacedgbeaa.daacddicbaa.daaebfbgacbaaebfbgdfacadibdaa.daacddceadaeadccbaa.daaeafbgcfaaaebfbgdfacadceadaeadcbdaa.daacddceadaeadccbaa.daaebfagcfaaaebfbgdfacadceadaeadcbdaa.eaaccddeaddcbaa.daaebfbgafbabebfbgbfbcaddeaddbcaa.faaccdceadaeadccbaa.eaaebfcaa.baaeafecbdceadaeadcbcaa.gaacbdceadaeadccbaa.eabbcaeedfaaacbdceadaeadccabaaa.iaacadicaaa.badcjbcab.aaacadicaaa.jaacjaa.aabcrab.aaacjaa.kaachaa.aaacvaa.aaachaa.mabccbbaccdbacsacbbccab.paabdaacbbaccbacuaabdaa.raabdaacabbcyaabdaa.raabdccbaczbdaa.saabccrhiccbcaa.taabccqhaedhaechaccbcaa.uaabbcqhaedhaechaccbbaa.waacrhaedhaechacdaa.yaacrhiccaa.zaacDaa.xabbacDbaab.uaabdcciactiaccbdaa.taabecbigchigcbbeaa.taabbacbacbitcbbaacbbaa.saabcaabdccipccbdaabcaa.raabbabbdabcdijcdabbdabbbaa.raabbabbbacbdclbdacbbabbbaa.qaabcabbbabbcapbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.faa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabcaa.raaccaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.gaacdaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haacedgbcaa.paaccdgbeaa.haacddibbaa.paacbdibdaa.iaaccdceadaeadccbaa.paacbdceadaeadcbcaa.jaaccdceadaeadccbaf.fafcbdceadaeadcbcaa.jaaccddeaddcbbfaa.daabfcbddeaddcabbaa.kaacbdceadaeadccbbgaa.baabgcbdceadaeadccbaa.laacbdceadaeadccabhaa.baabhcadceadaeadccbaa.laacbdhcbbhaa.baabhcbdhcbaa.maacjaabiabbiaacjaa.oaachabbhaa.baabhabchaa.qabbdab.aaabhaa.baabhaa.aabbdab.saabcaa.daabfaa.daabfaa.daabcaa.taabcaa.eaabdahbdaa.eaabcaa.taabcaa.eacbbchbbac.eaabcaa.taabcaa.cabcrab.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabckbbckabbdaa.taabdcmbbcmbdaa.uaabccdbccnbacfbcaa.vaabbcebccmbccfbbaa.waabacfbbcmbccfbaaa.yaacubccfaa.zaacDaa.zaacDaa.zaackbccpaa.zaackbccpaa.xabbaclbacebbcjbaab.uaabdcqbbcibdaa.taabeczbeaa.taabbacbacxbaacbbaa.saabcaabdcvbdaabcaa.raabbabbdabcrabbdabbbaa.raabbabbbacbdclbdacbbabbbaa.qaabcabbbabbcapbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.jaa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabbaa.taacbaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.haaccaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haachdabfaa.paachdbbeaa.haacddibbaa.paacbdibdaa.haacddceadaeadccbaa.paacbdceadaeadcbdaa.iaaccdceadaeadccbae.haecbdceadaeadcbcaa.jaaccddeaddcbaabdaa.faabdaacbddeaddcabbaa.kaacbdceadaeadccbbfaa.daabfcbdceadaeadccbaa.laacbdceadaeadccabhaa.baabhcadceadaeadccbaa.laacbdhcbbhaa.baabhcbdhcbaa.maackbiabbickaa.oaachabbhaa.baabhabchaa.qabbaccab.aaabhaa.baabhaa.aabccbaab.saabdaa.caabfaa.daabfaa.caabdaa.taabcaa.eaabdahbdaa.eaabcaa.taabcaa.eacbbchbbab.faabcaa.taabcaa.cabcqac.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabckbbckabbdaa.taabdcmbbcmbdaa.uaabccdbccubcaa.vaabbcebccmbccfbbaa.waabacebccmbccfbaaa.yaacubccfaa.zaacDaa.zaacDaa.zaackbccpaa.zaackbccpaa.zaaclbacebbcjaa.zabcqbbciab.xabbcczbcab.uaabfcxbfaa.taabgcvbgaa.saabcaabfcrbfaabcaa.raabcaabbaebbclbbaebbaabcaa.raabbabbbaa.baabdajbdaa.baabbabbbaa.qaabcaabcaa.aaabcab.jabbcaa.aaabcaabcaa.paabcaabcabbcaa.naabcabbcaabcaa.paabbabbbaa.aaabcaa.naabcaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.jaa.xaa.Eaabaaa.vaacaaa.Daabbaa.taacbaa.tab.haabbaa.taacbaa.hab.iaacbaa.gaabcaa.raaccaa.gaabbaa.haacbaa.faabdaa.raacdaa.faabbaa.haaccaa.eaabeaa.paaceaa.eaabcaa.gaaceaebfaa.paacfaebeaa.gaacibfaa.paacjbeaa.haachdabfaa.paachdbbeaa.haacddibbaa.paacbdibdaa.haacddceadaeadccbaa.paacbdceadaeadcbdaa.iaaccdceadaeadccbae.haecbdceadaeadcbcaa.jaaccddeaddcbaabdaa.faabdaacbddeaddcabbaa.kaacbdceadaeadccbbfaa.daabfcbdceadaeadccbaa.laacbdceadaeadccabhaa.baabhcadceadaeadccbaa.laacbdhcbbhaa.baabhcbdhcbaa.maackbiabbickaa.oaachabbhaa.baabhabchaa.qabbaccab.aaabhaa.baabhaa.aabccbaab.saabdaa.caabfaa.daabfaa.caabdaa.taabcaa.eaabdahbdaa.eaabcaa.taabcaa.eacbbchbbab.faabcaa.taabcaa.cabcqac.caabcaa.taabdaa.aaacvaa.aaabdaa.taabdabckbbckabbdaa.taabdcmbbcmbdaa.uaabccdbccubcaa.vaabbcebccmbccfbbaa.waabacebccmbccfbaaa.yaacubccfaa.zaacDaa.zaacDaa.zaackbccpaa.zaackbccpaa.xacclbacebbcjac.uaabdcqbbcibdaa.taabeczbeaa.taabbadcxadbbaa.saabcaa.babcvab.baabcaa.raabbaa.aabbdcrbdab.aaabbaa.raabbabbiclbiabbbaa.raabbabbcabbdalbdabbcabbbaa.qaabcabbbabbcab.labbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Bad.Had.oaabdab.Dabcdaa.kab.aaabfaa.Baacfaa.aab.gaacbaa.aaabfaa.zaacfaa.aaabbaa.faacbaa.baabfaa.dae.fae.daacfaa.baabbaa.eaaccaa.baabfaa.caabeaa.daabeaa.caacfaa.baabcaa.daacdabcabgaa.aaabgaa.baabgaa.aaachabbdaa.daacedgbbabbhaa.baabhabcbdgbeaa.daacddicbaabhaa.baabhaacbdibdaa.daacddceadaeadcccbiabbiccdceadaeadcbdaa.daacddceadaeadcccbhaa.baabhccdceadaeadcbdaa.eaaccddeaddcbaabhaa.baabhaacbddeaddbcaa.faaccdceadaeadccbabbfaa.daabfabcbdceadaeadcbcaa.gaacbdceadaeadccbaa.aaabdahbdaa.aaacbdceadaeadccabaaa.iaacadicaaa.bacbbchbbac.baacadicaaa.jaacjaa.aabcrab.aaacjaa.kaachaa.aaacvaa.aaachaa.mabccbbacckbbckacbbccab.paabdaacmbbcmaabdaa.raabdaacdbccnbacfaabdaa.raabdcebccmbccfbdaa.saabccfbbcmbccfbcaa.taabccubccfbcaa.uaabbcDbbaa.waacFaa.yaackbccpaa.zaackbccpaa.xabbaclbacebbcjbaab.uaabdcqbbcibdaa.taabeczbeaa.taabbacbacxbaacbbaa.saabcaabdcvbdaabcaa.raabbabbdabcrabbdabbbaa.raabbabbbacbdclbdacbbabbbaa.qaabcabbbabbcapbcabbbabbcaa.paabbabbcabbcaa.naabcabbcabbbaa.paabbabbbaa.aaabbaa.paabbaa.aaabbabbbaa.qab.aaabbaa.aaabbaa.paabbaa.aaabbaa.aab.vab.baabbaa.paabbaa.bab.Eab.rab.9.9.j"
+  ]
+ },
  "croc": {
   "w": 58,
   "h": 68,
@@ -137,6 +483,73 @@ export const HERO_ART = {
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.caf.laf.Gaabfaa.iabbfaa.Eaabcfbbcaa.gaabdfbbcaa.Caabcfebbaa.faabbfebcaa.Baabbffbcaa.aab.aaabcffbbaa.Baabcfebcabdbabbcfebcaa.Baabdfcbdabdbabbdfcbdaa.Baablddblaa.Caabkddbkaa.Daabzaa.CaabBaa.Baabmdbbmaa.Baabmdbbmaa.Baablddblaa.Baablddblaa.BaabBaa.aac.xaabBabccac.uaabBabcagbhcaa.taabmdbbmabcagbhcaa.taabmdbbmabgbcahbaa.uaablddblaacagbcahbaa.uaablddblaacagbcahbaa.uaabBaacagbcahbaa.uaabBaacajbcaab.waabzabcajacaaa.yaabldbblabjbcaaa.zaabkdbbkabcajbcaaa.zaabjddbjabcajbcaaa.Aaabiddbiaa.aaacajbcaaa.Baabtaa.baacajbaa.Dabbpab.baafdaa.Eaabpaa.caafdaa.Eaabgdbbgadfeaa.Daabhdbbhfhaa.Babfabgddbgffab.Baafcbdfcddfcbdfdab.Caafdbdfjbdfaac.Eaafdbdfjbdaa.Haafcabbdfddbfcbcaa.Jaafaaa.aaabdfddbfcbcaa.Kaa.baafabcfcddfbbbaa.Naafcbcfhbafaaa.Oaafdbafkaa.Oabfcaafkaa.Pac.aabfhaa.Wah.9.9.9.i",
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.caf.laf.Gaabfaa.iabbfaa.Eaabcfbbcaa.gaabdfbbcaa.Caabcfebbaa.faabbfebcaa.Baabbffbcaa.aab.aaabcffbbaa.Baabcfebcabdbabbcfebcaa.Baabdfcbdabdbabbdfcbdaa.Baablddblaa.Caabkddbkaa.Daabzaa.CaabBaa.Baabmdbbmaa.Baabmdbbmaa.Baablddblaa.Baablddblaa.BaabBaa.aac.xaabBabccac.uaabBabcagbhcaa.taabmdbbmabcagbhcaa.taabmdbbmabgbcahbaa.uaablddblaacagbcahbaa.uaablddblaacagbcahbaa.uaabBaacagbcahbaa.uaabBaacajbcaab.waabzabcajacaaa.yaabldbblabjbcaaa.zaabkdbbkabcajbcaaa.zaabjddbjabcajbcaaa.Aaabiddbiaa.aaacajbcaaa.Baabtaa.baacajbaa.Dabbpab.baafdaa.Eaabpaa.caafdaa.Eaabgdbbgadfeaa.Daabhdbbhfhaa.Babfabgddbgffab.Baafcbdfcddfcbdfdab.Caafdbdfjbdfaac.Eaafdbdfjbdaa.Haafcabbcfcdbfdbdaa.Jaafaaa.aaabcfcdbfdbdaa.Kaa.caabbfbddfcbcfaaa.Oaafabafhbcfcaa.Maafkbafdaa.Maafkaafcab.Oaafhab.aac.Rah.9.9.9.q",
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.gaf.laf.Gaabfaa.jaabfaa.Eaabhaa.haabhaa.Caabcfebbaa.faabbfebcaa.Baabbffbcaa.aab.aaabcffbbaa.Baabcfebcabdbabbcfebcaa.Baabdfcbdabdbabbdfcbdaa.Baablddblaa.Baablddblaa.Caabzaa.CaabBaa.Baabmdbbmaa.Baabmdbbmaa.Baablddblaa.Baablddblaa.Baablddblaa.BaabBaa.BaabBaa.aad.waabmdbbmabcdab.uaabmdbbmabcagbhcaa.taablddblabcagbhcaa.taablddblabgbcahbaa.uaabBaacagbcahbaa.uaabBaacagbcahbaa.vaabzabcagbcahbaa.vaabldbblabcajbac.xaabkdbbkaa.aaacajacaaa.zaabjddbjaa.aaajbcaaa.Aaabiddbiaa.aaacajbcaaa.Baabtaa.baacajbcaaa.Cabbpab.caacajbcaaa.Eabblab.eaacajbaa.Faabnaa.daafdaa.Eaabgdbbgaa.caafdaa.Eaabgdbbgadfeaa.Cabbgddbgfhaa.Baafbbdfcddfcbdffab.Baafcbdfjbdfdab.Caafdbdfjbdad.Eaafdbdfddbfdbdaa.Haafcabbcfddbfdbcaa.Jaafaaa.aaabdfbddfbbdaa.Kaa.caabcfhbcaa.Oaafcbafhbafcaa.Maafraa.Maafpaa.Oap.9.9.9.i"
+  ]
+ },
+ "elephant": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#6690c8",
+   "#93b7e6",
+   "#e8a100",
+   "#ffd23f",
+   "#ffb1bf",
+   "#fffaf2",
+   "#ff8a3d",
+   "#17151c",
+   "#c4daf5"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.iab.2aabbac.Zaabaabbbaa.Yaabaaabbaa.Wadbaaabbad.Rabclab.Oaacpaa.Dag.baacram.paabgabcsdmaa.naabictdmaa.maabjctdmaa.laabjcvekbaaa.laabdffcvejbbaa.laabcfgcbgbhacnhagbcaeibbaa.kaabdfgcbgahbibhachhaibhbgacbeadeeabdaa.jaabdffccgahaidhacfhaidhagacbdffabdaa.jaabdffccgahaichbcfhbichagacbdffabdaa.jaabdffccgahbibhagacabdcagahaibhbgacbbacebeaa.jaabdffcdgahdcabacdbacahdgaccbacebeaa.kaabcfgcibacdbacibacebdaa.laabcfgcibacdbacibacebdaa.laabdffcnbacibacebdaa.maabcffchbacebacibacebcaa.naabdffcgbbcdbachfabacebcaa.oaabdfdbachbfchbbcebbaa.qaabiccgbcbbacggbccbccebaaa.saabhaacbgccabacebageaabccdbbaa.tabbeacgccbbacebacbgcabbacebaaa.wafgdccbacdbacabacaacbccebaaa.Caccebacbbaccbgcebaaa.Daacfbacabbcebachbaaa.Daachbbcfbachbaaa.Caacibbcfbacgbaaa.Daacfjdbbclbaaa.Eaacejgbbchbbaa.Faacdjjbhab.Gaacdjlcdab.Jaaccjlccaa.Laaccjlccaa.Laabaccjjccbaaa.Laabbccjhccbbaa.Laabdcjbdaa.Laabagabagabagabbabbbgabagabagabaaa.Maagabagabagbaa.baagbbagabagaaa.Oaf.daf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.mab.2aabbac.Zaabaabbbaa.Yaabaabbaaa.Xacbaaabaad.Tabcjab.Pabcnab.Eae.caacram.pabbeaccsdmaa.naabictdmaa.maabjctdmaa.laabjcvekaa.maabefecvejbaaa.maabdffcbgbcpgbcaeibbaa.laabcfgcbgahbibcjibhbgacaehbcaa.kaabdffccgahaichbcfhbichagacbdffabdaa.jaabdffccgahaichbcfhbichagacbdffabdaa.jaabdffccgahbibhagacbbbcbgahaibhbgacbbacebeaa.kaabcffcdgahdcabbcbbbcahdgaccbacebeaa.kaabcfgcegaccbacdbaccgacebacebeaa.kaabcfgcibacdbacibacebdaa.laabdffcnbacibacebdaa.laabdffchbacebacibacebdaa.maabdffcgbacebachfabacebdaa.maabefechbfchfabacebcaa.oaabjccgbcbbacdbacbgbccfbbacebcaa.paabiaacbgccabacebagdcabdcebbaa.rabbfacgccbbacebacagdbccebbaa.uaggdccbacdbccaacbccebaaa.Baagbaacebacbbbcabdaabccebaaa.Cabcfbacbbacebbcgbaaa.Daachbbcfbachbaaa.Daachbacgbacgbaaa.Daacfjdbbclbaaa.Eaacejfbbcibbaa.Faacejhbjaa.Gaacdjlcdac.Iaaccjlccaa.Laaccjlccaa.Laabaccjjccbaaa.Laabbccjhccbbaa.Laabdccjdccbdaa.Laabagfcdbgaa.Majbbgabagabagabaaa.Waagbbagabagaaa.Yaf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.mab.2aabbac.Zaabaabbbaa.Yaabaabbaaa.Xacbaaabaad.Tabcjab.Pabcnab.Maacram.yaacsdmaa.pahctdmaa.nabbhctdmaa.maabicvekbaaa.maabicvejbbaa.laabffcbacbgbcpgbcaeibbaa.laabdffcbgahbibcjibhbgacaehbcaa.kaabdffccgahaichbcfhbichagacbdffabdaa.jaabdffccgahaichbcfhbichagacbdffabdaa.jaabdffccgahbibhagacbbbcbgahaibhbgacbbacebeaa.jaabdffcdgahdcabbcbbbcahdgaccbacebdaa.kaabdfgcegaccbacdbaccgacebacebdaa.laabcfgcibacdbacibacebdaa.laabcfgcnbacibacebdaa.laabcfgchbacebacibacebdaa.laabdfgcgbacebachfabacebcaa.naabdffchbfchfabacebcaa.naabeffccgbcbbacdbacbgbccbccebbaa.paabefcbccbgccabacebagdcaaabccebaaa.raabjaagccbbacebacagdabbacebaaa.taabhgdccbacdbccaacbccebaaa.uabbdabgbaacebacbbbcabdaabccebaaa.wad.babcfbacbbacebbcgbaaa.Daachbbcfbachbaaa.Daachbacgbacgbaaa.Daacfjdbbclbaaa.Eaacejfbbcibbaa.Faacejhbjaa.Gaacdjlcdac.Iaaccjlccaa.Laaccjlccaa.Laabaccjjccbaaa.Laabbccjhccbbaa.Laabdccjdccbdaa.Laabgcdgfbaaa.Laabagabagabagabbaj.Naagabagabagbaa.Yaf.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.iab.2aabbac.Zaabaabbbaa.Yaabaaabbaa.Wadbaaabbad.Rabclab.Oaacpaa.Dag.baacraa.bag.saabgabctabbgaa.qaabicvbiaa.oaabjcvbjaa.maabjcxbjaa.laabdffcxffbdaa.laabcfgcbgbhacnhagbcbfgbcaa.kaabdfgcbgahbibhachhaibhbgacbfgbdaa.jaabdffccgahaidhacfhaidhagaccffbdaa.jaabdffccgahaichbcfhbichagaccffbdaa.jaabdffccgahbibhagacbbbcbgahaibhbgaccffbdaa.jaabdffcdgahdcabbcbbacbhdgacdffbdaa.kaabcfgcibacdbacifgbcaa.laabcfgcibacdbacifgbcaa.laabdffcibacdbaciffbdaa.maabcffcibacdbaciffbcaa.naabdffchbfchffbdaa.oaabdfdbachbacdbachbafdbdaa.qaabiccgbcbbacdbacbgbccbiaa.saabhaacbgccabacdbacageaabhaa.uabbeacgccbbfccgbaa.aaabeab.xafgdccbacdbaccab.cae.Faccdbacdbacdaa.Oaacebacdbaceaa.Maacfbacdbacfaa.Kaacgdfcgaa.Jaacfjadfjacfaa.Jaacejaehjaceaa.Jaacdjaejjacdaa.Jaacdjaejjacdaa.Kaaccelccaa.Laaccdlccaa.Laabacadncabaaa.Laabcdlbcaa.Laabdcjbdaa.Laabagabagabagabbabbbgabagabagabaaa.Maagabagabagbaa.baagbbagabagaaa.Oaf.daf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.kaa.3aabaaa.aab.Yaabbabbbaa.Xaabbaabaab.Wadbaaabaad.Sabckab.Paacoab.Labcraa.Iabbgcnaa.Gaablclaa.Faablclak.uaabmcidnaa.taabdfgbbcidnaa.saabdfhbbccgbhacddlaa.taabdfibaccgahbichacaejaa.uaabdfibbcbgahbichacaejaa.uaabdfibbcbgahbichacaejaa.uaabdfibbcbgbhaibhabceadfab.vaabdfibbccgbhcccbadfaa.xaabcfibbcfbacedfaa.xaabcfibbcfbacebacebaaa.waabdfhbbcfbacebacebaaa.waabdfhbbcfbacebacebaaa.xaabdffbccfbacebacebaaa.yaabdfdbdcfbgcebaaa.yaabkcfgbbacjbaaa.zabbhcfgcbacjbaaa.Baabechgdcdbacebaaa.Aaacnaagdcabbcfbaaa.zaacoacgcchbaaa.yaacqaa.aaabachbaaa.yaacsabbacgbbaa.yaacsaa.aaabacebbaa.yaactaa.baabfaa.yaabactaa.caf.zaabactaa.Haabbaacsaa.Haabaabcsbaaa.Gaabaaa.aaacqbbaa.Gaabaaa.baacobcaa.Haa.caabacmbdaa.Laabccibfaa.Laabagabagabagacabaabbbgabagabagabaaa.Maagfaa.baagfaa.Oaf.daf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.oaa.3aabaaa.aab.Zaabaabbbaa.Xaabbaabbaa.Xacbaaabaad.Sacccbacfab.Paacoab.Labcraa.Iabbgcnaa.Gaabkclaa.Gaablclak.uaabmcjdmaa.taabdfgbbcidnaa.saabdfhbbccgbhacddlaa.taabdfibaccgahbiccbekaa.taabcfjbbcbgahbichacaejaa.uaabcfjbbcbgahbichacaejaa.uaabcfjbbcbgbhaibhbbbehaa.vaabcfjbbccgahdccbadfaa.waabdfibbcfbacedfaa.xaabcfibbcfbacebacebaaa.waabcfibbcfbacebacebaaa.waabdfhbbcfbacebacebaaa.xaabdffbccfbacebacebaaa.xaabefdbccgbgcebaaa.yaabkcfgbbacjbaaa.zaabicggbbacjbaaa.Aabbechgdcdbacebaaa.Aaacogdcabbcfbaaa.zaacoacgdcgbaaa.yaacqaa.aaabachbaaa.yaacsabbachbaaa.yaacsaa.aaabacfbaaa.yaactaa.baabbcbbbaa.zaactaa.cabbbab.zaabactaa.eab.Baabactaa.Haabbaacsaa.Haabbabcqbbaa.Gaabbabcpbcaa.Haabaaa.aaabacmbdaa.Haabaaa.aaabbcjbfaa.Iaa.baabageccaabhaa.Majbbgabagabagabaaa.Waagfaa.Yaf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.oaa.3aabaaa.aab.Zaabaabbbaa.Xaabbaabbaa.Xacbaaabaad.Sacccbacfab.Paacoab.Maacraa.Jabcabccpaa.Haabjclaa.Gaablclak.uaabmcjdmaa.taabeffbbcidnaa.taabdfgbbccgbhacddlaa.taabdfibaccgahbiccbekaa.taabdfibbcbgahbichacaejaa.uaabdfibbcbgahbichacaejaa.uaabdfibbcbgbhaibhbbbehaa.vaabdfibbccgahdccbadfaa.xaabcfibbcfbacedfaa.xaabcfibccebacebacebaaa.waabdfibbcebacebacebaaa.xaabcfibbcebacebacebaaa.xaabdfgbccebacebacebaaa.yaabdfebccfbgcebaaa.yaablcegbbacjbaaa.zabbicfgbbacjbaaa.Baabfcggdcdbacebaaa.Aaacogdcabbcfbaaa.zaacoacgdcgbaaa.yaacqaa.aaabachbaaa.yaacsabbachbaaa.yaacsaa.aaabacfbaaa.yaactaa.baabbcbbbaa.zaactaa.cabbbab.zaabactaa.eab.Aaabbctaa.Haabaabcsbaaa.Faabbaa.aaacqbbaa.Faabaaa.baacpbcaa.Faabaaa.caabacmbdaa.Faabaaa.caabbckbeaa.Gaa.daabgcbabgfbaaa.Laabagabagabagabbaa.bag.Naagfaa.Yaf.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.kaa.3aabaaa.aab.Yaabbabbbaa.Xaabbaabaab.Wadbaaabaad.Sabckab.Paacoab.Labcraa.Iabbgcnaa.Gaablclaa.Faablclaa.Eaabmcmaa.Daabdfgbbcmaa.Caabdfhbbccgbhacgaa.Caabdfibaccgahbichaccaa.Caabdfibbcbgahbichaccaa.Caabdfibbcbgahbichaccaa.Caabdfibbcbgbhaibhbccaa.Caabdfibbccgbhbbeaa.Daabcfibbcfbbccbbaa.Caabcfibbcfbacebaaa.Caabdfhbbcfbacfbaaa.Baabdfhbbcfbbccbbcabaai.taabdffbccgbacbbacdbbeddcaa.taabdfdbdchbbcddbeedbaa.uaabkcfgbcabbccdceddcaa.vabbhcfgccaaabbcbdceddcaa.xaabechgdabbbdceddcaa.xaacnaagdacdceddcaa.waacoacgdaceedbaa.waacqaa.aad.baaeddcaa.vaacsaa.faaeddcaa.vaacsaa.gaaebdcaa.vaactaa.habdcaa.uaabactaa.iaadbaa.vaabactaa.jab.vaabbaacsaa.Haabaabcsbaaa.Gaabaaa.aaacqbbaa.Gaabaaa.baacobcaa.Haa.caabacmbdaa.Laabccibfaa.Laabagabagabagacabaabbbgabagabagabaaa.Maagfaa.baagfaa.Oaf.daf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.iab.2aabbac.ham.Eaabaabbbaa.faadmaa.Daabaaabbaa.gaadmaa.Aadbaaabbad.daadmaa.yabclab.caaekaa.yaacpaa.baaekaa.oag.baacraa.baaeiaa.oaabgabctabbaeiaa.naabicvbddfaa.naabjcvbddebaaa.maabjckbbckbddacadabcaa.laabjckbbckbdccbcaa.laabjckbbckbccebbaa.kaabkckbbckbccebcaa.jaabjclbbclbbcebcaa.jaabjclbbclbbcebcaa.jaabjclbbclbbcebcaa.jaabjclbbclbbcebcaa.kaabjckbbckbccebbaa.laabjckbbckbccebbaa.laabjckbbckbccdbcaa.maabicxbccdbbaa.naabjcvbccebbaa.oaabicvbccebaaa.qaabictbbcfbaaa.saabhaacraabacgaa.uabbeaa.aabcnab.aaacfaa.xae.daaclaa.caaceaa.Gaacnaa.caaccaa.Gaacpaa.cac.Gaacraa.Kaacibbciaa.Jaacibbciaa.Jaacibbciaa.Jaacibbciaa.Jaacibbciaa.Kaachbbchaa.Laachbbchaa.Laabacgbbcgbaaa.Laabbcnbbaa.Laabdcjbdaa.Laabagabagabagabbabbbgabagabagabaaa.Maagfaa.baagfaa.Oaf.daf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.mab.2aabbac.ham.Eaabaabbbaa.faadmaa.Daabaabbaaa.gaadmaa.Bacbaaabaad.eaadmaa.zabcjab.daaekaa.pae.dabcnab.baaekaa.nabbeadcraa.baaeiaa.naabjctaa.aaaeiaa.maabjcvaabcdeab.naabjcvbddfaa.maabjckbbckbcdebaaa.maabjckbbckbdccbcaa.laabjckbbckbccebbaa.kaabkckbbckbccebcaa.jaabjclbbclbbcebcaa.jaabjclbbclbbcebcaa.jaabjclbbclbbcebcaa.kaabiclbbclbbcebcaa.kaabjckbbckbccebbaa.laabjckbbckbccebbaa.laabjckbbckbccdbcaa.maabicxbccdbcaa.maabjcvbccebbaa.oaabicvbccebbaa.paabictbccebbaa.rabbfabcrbbcgbaaa.uabbaac.baacpabbacfbaaa.xaa.fabclab.baaceab.Faacnaa.caaccaa.Gaacpaa.cac.Gaacraa.Laacraa.Kaacibbciaa.Jaacjbaciaa.Jaacjbaciaa.Jaacjbbchaa.Kaacibbcgaa.Laacibbcgaa.Laabachbacgbaaa.Laabbcfbbcfbbaa.Laabdcjbdaa.Laabagfcdbgaa.Majbbgabagabagabaaa.Waagfaa.Yaf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.mab.2aabbac.ham.Eaabaabbbaa.faadmaa.Daabaabbaaa.gaadmaa.Bacbaaabaad.eaadmaa.zabcjab.daaekaa.yabcnab.baaekaa.xaacradeiaa.pag.aaactbceiaa.oaabgaacvbddebaaa.oaabicvbddebaaa.naabickbbckbcdebbaa.laabjckbbckbdccbcaa.laabjckbbckbccebbaa.kaabkckbbckbccebcaa.jaabjclbbclbbcebcaa.jaabjclbbclbbcebcaa.jaabjclbbclbbcebcaa.jaabjclbbclbbcebbaa.laabjckbbckbccebbaa.laabjckbbckbccebbaa.laabjckbbckbccdbcaa.laabjcxbccdbbaa.naabjcvbccebbaa.naabjcvbccebaaa.paabjctbccebaaa.raabjcrabcgaa.taabhabcpaa.aaacfaa.vabbeaa.babclab.baaceaa.yae.caacnaa.caaccaa.Gaacpaa.cac.Gaacraa.Laacraa.Kaacibbciaa.Jaacibacjaa.Jaacibacjaa.Jaachbbcjaa.Kaacgbbciaa.Laacgbbciaa.Laabacgbachbaaa.Laabbcfbbcfbbaa.Laabdcjbdaa.Laabgcdgfbaaa.Laabagabagabagabbaj.Naagfaa.Yaf.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.iab.2aabbac.Zaabaabbbaa.Yaabaaabbaa.Wadbaaabbad.Rabclab.Oaacpaa.Dag.baacraa.bag.saabgabctabbgaa.qaabicvbiaa.oaabjcvbjaa.maabjckbbckbjaa.laabjckbbckbjaa.laabjckbbckbjaa.kaabkckbbckbkaa.jaabjclbbclbjaa.jaabjclbbclbjaa.jaabjclbbclbjaa.jaabjclbbclbjaa.kaabjckbbckbjaa.laabjckbbckbjaa.laabjckbbckbjaa.maabicxbiaa.naabjcvbjaa.oaabicvbiaa.qaabictbiaa.saabhaacraabhaa.uabbeaa.aabcnab.aaabeab.xae.daaclaa.dae.Haacnaa.Oaacpaa.Maacraa.Kaacibbciaa.Jaacibbciaa.Jaacibbciaa.Jaacibbciaa.Jaacibbciaa.Kaachbbchaa.Laachbbchaa.Laabacgbbcgbaaa.Laabbcnbbaa.Laabdcjbdaa.Laabagabagabagabbabbbgabagabagabaaa.Maagfaa.baagfaa.Oaf.daf.9.9.9.i"
   ]
  },
  "flamingo": {
@@ -341,6 +754,146 @@ export const HERO_ART = {
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.aad.tad.Babbdab.pabbdab.xabbhab.labbhab.uaabdcabdcabbaa.jaabbcabdcabdaa.taabdcabdcabcaa.haabccabdcabdaa.saabecabaaabacbbcaa.haabccbbaaabacabeaa.qaabeac.aaacabeaa.faabecaaa.aacbeaa.paabeaa.dabbdaa.faabdab.daabeaa.paabbccaa.eaabeafbeaa.eaaccbbaa.paabdaa.gaabdaaedaabdaa.gaabdaa.paabdaa.gaabdefbdaa.gaabdaa.paabead.baaeabdefbdeaaa.badbeaa.qaabhabecbcefbcecabbhaa.raabhabecbcefbcecabbhaa.saabgaaetaabgaa.uaabeabetabbeaa.wagetag.wabffetffab.uaafhetfhaa.saafietfiaa.saafhetfhaa.uabffetffab.xafetaf.Faaeraa.Laaeraa.Laaeraa.Maaepaa.Oaaenaa.Qaaelaa.Qabelaa.Paaenab.Oaaecfbeffbecaa.Naaeffdefaa.Maaegddegaa.Laaegddegaa.Laaegddegaa.Laaegddegaa.Laaegddegaa.Maaefddefaa.Naaepaa.Oaafaelfaeaaa.Oaafaelfaaa.Paakdefkdaa.Paakeaceakeaa.Paakeaa.baakeaa.Qae.dae.9.9.9.j"
   ]
  },
+ "gorilla": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#b0a89e",
+   "#fffaf2",
+   "#2f5fe0",
+   "#b3172f",
+   "#ff6fa5",
+   "#33375a",
+   "#e0407f",
+   "#4f557c",
+   "#a7adc4",
+   "#ff7a3d",
+   "#17151c",
+   "#4b1020",
+   "#7d84a2"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.Xaa.3aabaag.Vaabacebcah.Naabaclbdag.Gaabacsbdac.Daabacbdacvbaaa.Caabacbdhcobaaa.Caabacgddcieacdbaaa.Baabactebcdbaaa.Baabbcsebccbbaa.Baabhcmebccbaaa.Dabblceeacaebccbaaa.Fafbfcdebcaeacdbaaa.Laebacbeccbeacdbaaa.Paabacbefcdbaaa.Paabaccebcgbaaa.Ead.gaabacdebcebbaa.Daafdaa.faabacggeaa.zab.aacfdae.baabgggaa.xaafbaahcfdieacbgggaa.waafdhcfciiadbcggaa.waafdhbinab.aacggaa.waafdiraa.baaibgcibaa.xaafaabiraa.caaifaa.yabiagcjlgciaaa.baaigaa.xaaibgfjfgfibaa.aaaigaa.xaaicjagfjbgfjaicaa.aaaigaa.waaidcakblbgbjbgblbkbcaidabigaa.xaaicjakblbkbjbkblbkbjaidabigaa.xaaicjacakalbkajdkalbkacajaicaa.aaaigaa.waaidjbcakbjfkbcajbidabigaa.xaaicjpicabigaa.yaaicjpicabigaa.yaaicjcmjjcicaaihaa.xacibjcmacbmacbmacbmajcikaa.wabifjbmacbmacbmacbmajbilaa.uabiijbmhjbilaa.uaailjjimaa.taaiIaa.taaiqjciajailab.uaainjjiiaa.vaaimjnifaa.waaimjnifaa.vaaimjpieaa.vaaimjbnajdnbjdnajbieaa.vaaigaaiejcnjjcieaa.vaaigabidjpidaa.waaiagfabiejnieaa.waaggaa.aaaiejlifaa.vaagiaa.aaaiejjieab.waagiaa.aaaigjfigaa.xaagbjagajagdaa.baagbingbaa.zaagajagajagcaa.caagbimgcaa.Aaageaa.daagfibabiaggaa.Bae.eaaggaa.baaggaa.Mag.dag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.Xaa.3aabaag.Vaabacebcah.Naabaclbdag.Gaabacsbdac.Daabacbdacvbaaa.Caabacbdhcobaaa.Caabacgddcieacdbaaa.Baabactebcdbaaa.Baabbcsebccbbaa.Baabhcmebccbaaa.Dabblceeacaebccbaaa.Fafbfcdebcaeacdbaaa.Laebacbeccbeacdbaaa.Paabacbefcdbaaa.Fac.gaabaccebcgbaaa.Eaafcaa.faabacdebccgacabbaa.Bacfdab.aab.baabacggeaa.yadhcfdibaaibacbgggaa.waafdhcfciibgggaa.waafdhbinacbcggaa.waafdiradggaa.xaafaabiraa.caaiagcibaa.yabiagaibjlibgaiaaa.baaigaa.xaaibgejhgeibaa.aaaigaa.xaaicggjbggicaa.aaaigaa.waaidcbkalbgbjbgblbkacbicaa.aaaigaa.xaaicjakblbkbjbkblbkbjaidabigaa.xaaicjacakalbkajdkalbkacajaicaa.aaaigaa.waaidjbcakcjdkccajbicaa.aaaigaa.xaaicjpidaaigaa.yaaicjpicabigaa.yaaicjcmjjcicaaihaa.zaaibjcmacbmacbmacbmajcikaa.yadibjbmacbmacbmacbmajbilaa.wabifjbmjjbikaa.vabijjjimaa.uaaiHaa.uaaiqjbioaa.uaainjjiiab.vaaimjligaa.waaimjnifaa.waailjpieaa.vaaimjbnajdnbjdnajbieaa.vaaigaaiejcnjjcieaa.vaaigabidjpidaa.waaigabiejnieaa.waaiagfabiejnieaa.waaggaa.aabiejjieab.waagiaa.aaaigjfigaa.xaagiaa.baagbingbaa.yaagbjagajagdaa.baagbimgcaa.zaagajagajagcaa.caagfibabibgfaa.Aaageaa.eaageab.aaaghaa.Bae.gae.daaggaa.Xag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.Xaa.3aabaag.Vaabacebcah.Naabaclbdag.Gaabacsbdac.Daabacbdacvbaaa.Caabacbdhcobaaa.Caabacgddcieacdbaaa.Baabactebcdbaaa.Baabbcsebccbbaa.Baabhcmebccbaaa.Dabblceeacaebccbaaa.Fafbfcdebcaeacdbaaa.Laebacbeccbeacdbaaa.Paabacbefcdbaaa.Fac.gaabaccebcgbaaa.Eaafcaa.faabacdebccgacabbaa.Bacfdab.aab.baabacggeaa.yadhcfdibaaibacbgggaa.waafdhcfciibgggaa.waafdhbinacbcggaa.waafdiradggaa.xaafaabiraa.caaiagcibaa.yabiagaibjlibgaiaaa.baaigaa.xaaibgejhgeibaa.aaaigaa.xaaicggjbggicaa.aaaigaa.waaidcbkalbgbjbgblbkacbicaa.aaaigaa.xaaicjakblbkbjbkblbkbjaidabigaa.xaaicjacakalbkajdkalbkacajaicaa.aaaigaa.waaidjbcakcjdkccajbicaa.aaaigaa.xaaicjpidaaigaa.yaaicjpicabigaa.yaaicjcmjjcicaaihaa.zaaibjcmacbmacbmacbmajcikaa.yadibjbmacbmacbmacbmajbilaa.wabifjbmjjbikaa.vabijjjimaa.uaaiHaa.uaaiqjbioaa.uaainjjiiab.vaaimjligaa.waaimjnifaa.waailjpieaa.vaaimjbnajdnbjdnajbieaa.vaaigaaiejcnjjcieaa.vaaigabidjpidaa.waaigabiejnieaa.waaiagfabiejnieaa.waaggaa.aabiejjieab.waagiaa.aaaigjfigaa.xaagiaa.baagbingbaa.yaagbjagajagdaa.baagbimgcaa.zaagajagajagcaa.caagfibabibgfaa.Aaageaa.daaghaa.aabgeaa.Cae.eaaggaa.dae.Oag.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Uad.0aafdaa.Uab.aacfdae.Paafbaahcfdieac.Laafdhcfciiaa.Kaafdhbinab.Iaafdiraa.Iaafaabiraa.Jabiagcjlgciaaa.Iaaibgfjfgfibaa.Haaicjagfjbgfjaicaa.Gaaidcakblbgbjbgblbkbcaidaa.Gaaicjakblbkbjbkblbkbjaidaa.Gaaicjacakalbkajdkalbkacajaicaa.Gaaidjbcakbjfkbcajbidaa.Gaaicjpicaa.Haaicjpicaa.Haaicjcmjjcicaa.Gacibjcmacbmacbmacbmajcibac.Dabifjbmacbmacbmacbmajbifab.zabiijbmhjbiiab.waailjjilaa.uaaiJaa.saaiqjciajaipaa.raainjjinaa.qaaimjnimaa.paaimjgnajcbecgbaicaa.oaailbdcubaicaa.oaaikbacybaicaa.oaaigaaicbactebccbaicaa.oaaigabibbacfdfchebcagfaa.oaaicgficbacbdichebghaa.naaibghibbacsebghaa.naaibghaaiabacsebghaa.naaibghaaiabacqebcaeagfjagaaa.oaaiagdjagajagaabbnccebcaebgfjagaaa.paagdjagajaaa.aaabncbefcbgdab.rabgdaa.baagfibabiagbbaccebcgbaaa.vad.caaggaa.baagcbaccebcfbaaa.Dag.dacbackbaaa.Qaabacabkaa.Qaabmaa.Qaabjac.k",
+   ".9.9.9.9.9.9.9.9.cad.Waebdaa.Pafbccfbaaa.Iafbcclbaaa.Eadbccrbaaa.Daabbcreacdbaaa.Caabactebccbaaa.Caabachddchebccbaaa.Caabaccdhciebcdbaaa.Baabaccdccoeacdbaaa.Caabacqebcaeacdbaaa.Caabackbbcceecdbaaa.Caabacfbhcbeecdbaaa.Caablabbacbeccfbbaa.Baabfaf.aaabacceccfbaaa.Caf.gaabacibdaa.Hae.caabacdbiaa.Gaageaa.baafbbkaa.Gaagfaa.aaafdbeae.Gaaghabfdae.Laaghhbfdicac.Kaaiagfhciafbigaa.Jaaibgdiafahailab.Haaiwaa.Gaaiwaa.Gaaiogcjdibaa.Eaaipgiaa.Eaaipjbcagfaa.Eaaipjbcakalckajaiaaa.Daaipjbcakalckajaiaaa.Daaiojccakblakajbiaaa.Eaainjdcakcjbiaaa.Eaainjjiaaa.Eaainjkaa.Eaainjdmgaa.Faaimjdmacbmacbmaaa.Faaimjdmacbmacbmaaa.Eaainjemeaa.Eabipjgaa.Eaaixaa.Faaixaa.Faaixaa.Eaaizaa.Daaizaa.Daaiyaa.Eaaizaa.Eaaiyaa.Eaaixaa.Faaisgfaa.Faaiqghaa.Faaipghaa.Faaiogiaa.Gacimghaa.Iaagailghaa.Iaagdiagciaaagjaa.Jaaggab.aaaggab.Lag.dag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.cad.Waebdaa.Pafbccfbaaa.Iafbcclbaaa.Eadbccrbaaa.Daabbcreacdbaaa.Caabactebccbaaa.Caabachddchebccbaaa.Caabaccdhciebcdbaaa.Baabaccdccoeacdbaaa.Caabacqebcaeacdbaaa.Caabackbbcceecdbaaa.Caabacfbhcbeecdbaaa.Caablabbacbeccfbbaa.Baabfaf.aaabacceccfbaaa.Caf.gaabacibdaa.Hae.caabafaccbiaa.Gaageaa.baafcbjaa.Gaagfacfdbeae.Gaaghhbfdicac.Kaaghhbfcigaa.Jaaiagfhbikab.Iaaibgdipaa.Haaiwaa.Gaairjdibaa.Faaingjaa.Eaaipjaghaa.Eaaipjbcakalckajaiaaa.Daaipjbcakalckajaiaaa.Daaiojccakblbkajaiaaa.Daaiojdcakcjbiaaa.Eaainjjiaaa.Eaainjkaa.Eaainjdmgaa.Eaainjdmacbmacbmaaa.Faaimjdmacbmacbmaaa.Eaainjemfaa.Dabipjgab.Daaixaa.Faaixaa.Faaixaa.Eaaizaa.Daaizaa.Eaaixaa.Eaaizaa.Daaizaa.Eaaixaa.Faaixaa.Gaairgfaa.Gaaipghaa.Faaipghaa.Gabimgiaa.Iaagailghaa.Iaagdibgaicgkaa.Jaageadgjaa.Lae.daaggab.Wag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.cad.Waebdaa.Pafbccfbaaa.Iafbcclbaaa.Eadbccrbaaa.Daabbcreacdbaaa.Caabactebccbaaa.Caabachddchebccbaaa.Caabaccdhciebcdbaaa.Baabaccdccoeacdbaaa.Caabacqebcaeacdbaaa.Caabackbbcceecdbaaa.Caabacfbhcbeecdbaaa.Caablabbacbeccfbbaa.Baabfaf.aaabacceccfbaaa.Caf.gaabacibdaa.Hae.caabafaccbiaa.Gaageaa.baafcbjaa.Gaagfacfdbeae.Gaaghhbfdicac.Kaaghhbfcigaa.Jaaiagfhbikab.Iaaibgdipaa.Haaiwaa.Gaairjdibaa.Faaingjaa.Eaaipjaghaa.Eaaipjbcakalckajaiaaa.Daaipjbcakalckajaiaaa.Daaiojccakblbkajaiaaa.Daaiojdcakcjbiaaa.Eaainjjiaaa.Eaainjkaa.Eaainjdmgaa.Eaainjdmacbmacbmaaa.Faaimjdmacbmacbmaaa.Eaainjemfaa.Dabipjgab.Daaixaa.Faaixaa.Faaixaa.Eaaizaa.Daaizaa.Eaaixaa.Eaaizaa.Daaizaa.Eaaixaa.Faaixaa.Gaairgfaa.Gaaipghaa.Faaipghaa.Gacilgiaa.Iaagailghaa.Iaagdibgbibaagjaa.Iaaghab.aaaghaa.Jaaggaa.dah.Lag.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.4aa.2abfaaa.0aafdaa.Tagfdac.Qaafdhcfdicac.Naafdhciafbigaa.Maafehailab.Kaafciqaa.Kabiraa.Kaaikgcjdibaa.Jaaikgiaa.Jaaikjbcagfaa.Iaailjbcakalckajaiaaa.Haailjbcakalckajaiaaa.Haaikjccakblakajbiaaa.Haaikjdcakcjbiaaa.Haaikjjiaaa.Iaaijjkaa.Iaaijjdmgaa.Gabikjdmacbmacbmaaa.Faaimjdmacbmacbmaaa.Eaainjemeaa.Eabipjgaa.Eaaixaa.Faaixab.Eaainbbijaa.Caainbacgbdibai.taainbacpbfad.paainbaccggcobaaa.oaainbacbdaghcnbaaa.paaimbacbgicnbaaa.paaimbaccghchebcdbaaa.paailbacdghchebccbaaa.raaikbbccggciebccbaaa.saaijbkcjebccbaaa.saaimblccebcaeacdbaaa.tacingdbdcbeccaeacdbaaa.vaagailgeabbacbefcdbaaa.vaagdiagciaaaghabbaccebcbeacdbaaa.vaaggab.aaaggabbacdebcfbaaa.wag.dag.aaabaclbaaa.Paabgcebbaa.Paabmaa.Raablaa.d",
+   ".9.9.9.9.9.9.9.9.6aa.Xagbaaa.Oahbccebaaa.Gagbdclbaaa.Dacbdcsbaaa.Caabacteacdbaaa.Caabactebccbaaa.Caabacgdechebccbaaa.Caabaccdhciebcdbaaa.Baabbcbdacqeacdbaaa.Caabacqebcaeacdbaaa.Caabackbbccebcbeacdbaaa.Caabacdbjcbeecdbaaa.Caablaabbcbeccfbaaa.Daabcah.aaabaccebcfbaaa.Eac.iaabackbbaa.baa.Aabgaab.gaabacebhaa.aaafaaa.yaageaa.faabmaa.aaafcaa.waaggaa.eaabjaefdaa.waaggaa.faabbiffbaahcfdaa.waaggaa.dabihfdhcfcaa.xaaggaa.caaijfehaad.yaaibgcibaa.baaikfdicaa.Aaaifaa.caairaa.zaaigaa.baaitaa.yaaigaa.aaaivaa.xaaigaa.aaaivaa.xaaigabixaa.waaigaa.aaaiwaa.waaigaa.aaaivaa.xaaigabixaa.xaaigabivaa.yaaigabivaa.yaaihaaivaa.zaaiCac.yaaiFab.xaaiGab.vaaiIaa.vaaiIaa.vabiiggiagdimaa.waaiggnilaa.xaaifgnimaa.waaiegpilaa.waaiegpimaa.uaaifgpimaa.vaaifgnifaaigaa.waaifglifabigaa.waaiggjigabgfiaaa.xaaihgfiiabggaa.yaaitacgiaa.xaaitaa.aaagiaa.yaagbingbaa.baagbjagajagajagbaa.yaagbimgcaa.caagajagajagajagaaa.zaagfibabiaggaa.daageaa.Aaaggaa.baaggaa.eae.Cag.dag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.6aa.Xagbaaa.Oahbccebaaa.Gagbdclbaaa.Dacbdcsbaaa.Caabacteacdbaaa.Caabactebccbaaa.Caabacgdechebccbaaa.Caabaccdhciebcdbaaa.Baabbcbdacqeacdbaaa.Caabacqebcaeacdbaaa.Caabackbbccebcbeacdbaaa.Caabacdbjcbeecdbaaa.Caablaabbcbeccfbaaa.Daabcah.aaabaccebcfbaaa.Ead.haabackbbaa.aac.zaagcaa.gaabacebhabfcaa.xaageaa.faabnaafdaa.waaggaa.eaabdibbaibbbaahcfdaa.waaggaa.eaaihfdhcfcaa.xaaggaa.cabiifdhcac.yaaggaa.baaikfdicaa.Aaaibgciaaa.caailfaieaa.zaaigaa.baaitaa.yaaigaa.aaaivaa.xaaigaa.aaaivaa.xaaigabiwaa.xaaigaa.aaaiwaa.waaigaa.aaaivaa.xaaigabiwaa.yaaigabiwaa.xaaigabivaa.yaaihaaivaa.zaaiCaa.AaaiBad.zaaiEab.xaaiGab.waaiHaa.waaijgcibgbiagdilaa.wabiggnilaa.xaaifgnilaa.xaaiegpilaa.waaiegpilaa.vaaifgpimaa.vaaifgninaa.waaiegnieabigaa.waaifglifabigaa.waaihghihabgfiaaa.xabitab.aaaggaa.yaaitaa.aaagiaa.yaagbingbaa.baagiaa.yaagbimgcaa.baagbjagajagajagbaa.yaagfibabibgfaa.caagajagajagajagaaa.Aaageab.aaaghaa.daageaa.Cae.daaggaa.eae.Nag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.6aa.Xagbaaa.Oahbccebaaa.Gagbdclbaaa.Dacbdcsbaaa.Caabacteacdbaaa.Caabactebccbaaa.Caabacgdechebccbaaa.Caabaccdhciebcdbaaa.Baabbcbdacqeacdbaaa.Caabacqebcaeacdbaaa.Caabackbbccebcbeacdbaaa.Caabacdbjcbeecdbaaa.Caablaabbcbeccfbaaa.Daabcah.aaabaccebcfbaaa.Ead.haabackbbaa.aac.zaagcaa.gaabacebhabfcaa.xaageaa.faabnaafdaa.waaggaa.eaabdibbaibbbaahcfdaa.waaggaa.eaaihfdhcfcaa.xaaggaa.cabiifdhcac.yaaggaa.baaikfdicaa.Aaaibgciaaa.caailfaieaa.zaaigaa.baaitaa.yaaigaa.aaaivaa.xaaigaa.aaaivaa.xaaigabiwaa.xaaigaa.aaaiwaa.waaigaa.aaaivaa.xaaigabiwaa.yaaigabiwaa.xaaigabivaa.yaaihaaivaa.zaaiCaa.AaaiBad.zaaiEab.xaaiGab.waaiHaa.waaijgcibgbiagdilaa.wabiggnilaa.xaaifgnilaa.xaaiegpilaa.waaiegpilaa.vaaifgpimaa.vaaifgninaa.waaiegnieabigaa.waaifglifabigaa.waaihghihabgfiaaa.xabitab.aaaggaa.yaaitaa.aaagiaa.yaagbingbaa.baagiaa.yaagbimgcaa.baagbjagajagajagbaa.yaagfibabibgfaa.caagajagajagajagaaa.zaaghaa.aabgeaa.eaageaa.Aaaggaa.dae.gae.Cag.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.faa.3aafaaa.1aafcaa.Oah.aacfdaa.Laciffbaahcfdaa.Jabihfdhcfcaa.Jaaijfehaad.Jaaikfdicaa.Laairaa.Kaaitaa.Iaaivaa.Haaivaa.Gaaixaa.Gaaiwaa.Gaaivaa.Gaaixaa.Gaaivaa.Haaivaa.Haaivaa.Gacitac.Dabizab.zabiDab.waaiHaa.uaaiJaa.saaimggiagdimaa.raailgnilaa.qaaimgnimaa.paailgpilaa.oaaimgpimaa.naaimgpimaa.naaigaaifgnifaaigaa.naaigabifglifabigaa.naaiagfabiggjigabgfiaaa.naaggaa.aaaihgfiiabggaa.maagiaa.aaaitacgiaa.laagiaa.aaaitaa.aaagiaa.laagbjagajagdaa.baagbingbaa.baagbjagajagajagbaa.maagajagajagcaa.caagbimgcaa.caagajagajagajagaaa.oaageaa.daagfibabiaggaa.daageaa.qae.eaaggaa.baaggaa.eae.Cag.dag.9.9.9.h"
+  ]
+ },
+ "hamster": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#e08412",
+   "#ff8f8a",
+   "#ffad33",
+   "#fffaf2",
+   "#7a431f",
+   "#17151c",
+   "#ffd9a0",
+   "#b3172f",
+   "#9c5d2b",
+   "#d49049",
+   "#5a2f16"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Had.nad.Iaabdaa.laabdaa.Gaabfaa.eaa.daabfaa.Faabccabbaa.aaddaaebbcabcaa.Eaabcccbbaabadbbbdbbadaaabaccbcaa.Daabcccdcbadbbbdbbadcccbcaa.Eaabbcbddbadbbbdbbaddcbbbaa.Gaabadfbadbbbdbbadfbaaa.Habdfbadbbbdbbadfaa.Haadkbbdjaa.Haadbebfagadjgafaebdcaa.Dacdceafbgbfbddfbgbfbeadcac.zabegfbgcfaddfagcfbegab.waaeifbgbfbddfbgbfbeiaa.uaaekfdeffdekaa.saaehccegcbegccehaa.qaaedhdceencehdedaa.paaechbecceenceechbecaa.paaechaemiaediaemhaecaa.paaeqifeqaa.paaepihepaa.paaeqifeqaa.paaeqifeqaa.qaaechaenibenhaecaa.saaebheevheebaa.uabejaadceddcaaejab.xabeeccdlcceeab.Badcedjcead.Gaaceddebddceaa.Kaaccdcefdcccaa.Mabdcehdcab.Naaddehddaa.Oaadcehdcaa.Paadcehdcaa.Paacbdbefdbcbaa.Paacbddebdcccaa.Paacedaaadbceaa.Qaf.aag.9.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Mab.pab.Jabbbab.labbbab.Gaabfaa.jaabfaa.Faabfaa.aah.aaabfaa.Eaabcccbaabdcbbdcabbaccbcaa.Daabcccdcbadbbbdbbadcccbcaa.Eaabbcbddbadbbbdbbaddcbbbaa.Faabbdfbadbbbdbbadfbbaa.Gabdfbadbbbdbbadfab.Haadjbbdjaa.Haadbebfadlfaebdcaa.Eabdceafbgbfadffagbfbeadcab.Aaceffbgcfaddfagcfbefac.waaeifbgbfbddfbgbfbeiaa.uaaekfdeffdekaa.saaehccegcbegccehaa.qaaedhdceencehdedaa.paaechbecceenceechbecaa.paaechaemiaediaemhaecaa.paaebhaeniaediaenhaebaa.paaepihepaa.paaeqifeqaa.paaeqifeqaa.qaaeqideqaa.saaebheevheebaa.uaaechaegaadbefdbaaeghaecaa.waceeccdlcceeac.Aadcedjcead.Gaaceddebddceaa.Kaaccdcefdcccaa.Maaddehddaa.Naaddehddaa.Oaadcehdcaa.Paadcehdcaa.Paacbdbefdcaa.Qaacbdceddccbaa.Qabccddceaa.Safcfaa.Yaf.9.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Mab.pab.Jabbbab.labbbab.Gaabfaa.jaabfaa.Faabfaa.aah.aaabfaa.Eaabcccbaabdcbbdcabbaccbcaa.Daabcccdcbadbbbdbbadcccbcaa.Eaabbcbddbadbbbdbbaddcbbbaa.Faabbdfbadbbbdbbadfbbaa.Gabdfbadbbbdbbadfab.Haadjbbdjaa.Haadbebfadlfaebdcaa.Eabdceafbgbfadffagbfbeadcab.Aaceffbgcfaddfagcfbefac.waaeifbgbfbddfbgbfbeiaa.uaaekfdeffdekaa.saaehccegcbegccehaa.qaaedhdceencehdedaa.paaechbecceenceechbecaa.paaechaemiaediaemhaecaa.paaebhaeniaediaenhaebaa.paaepihepaa.paaeqifeqaa.paaeqifeqaa.qaaeqideqaa.saaebheevheebaa.uaaechaegaadbefdbaaeghaecaa.waceeccdlcceeac.Aadcedjcead.Gaaceddebddceaa.Kaaccdcefdcccaa.Maaddehddaa.Naaddehddaa.Oaadcehdcaa.Paadcehdcaa.Qaadcefdccaaa.Paacbdceddccbaa.Paaceddccab.Qaacfaf.Taf.9.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Had.nad.Iaabdaa.laabdaa.Gaabfaa.eaa.daabfaa.Faabccabbaa.aaddaaebbcabcaa.Eaabcccbbaabadbbbdbbadaaabaccbcaa.Daabcccdcbadbbbdbbadcccbcaa.Eaabbcbddbadbbbdbbaddcbbbaa.Gaabadfbadbbbdbbadfbaaa.Habdfbadbbbdbbadfaa.Haadkbbdjaa.Haadbebfagadjgafaebdcaa.Faadceafbgbfbddfbgbfbeadcaa.Eabdceafagdfaddfagdfaeaddaa.Babeffbgbfbddfbgbfbefab.yaaeifdeffdeiaa.waaefccegcbegccefaa.uaaebhdceencehdebaa.taaeahbecceedifedceechbeaaa.taaeahaelicjbicelhaeaaa.taaeniajakdjaiaenaa.taaemibkfibemaa.taaemiajakfjaiaemaa.uaaeliajakdlakajaiaelaa.vaaeahaekiajakalakbjaiaekhaeaaa.waaheedabebjbkbjbebabedheaa.yacedaddcjddcadedac.Cadccdlccad.Haacedjceaa.Jaaceddebddceaa.Kaaccdcefdcccaa.Mabdcehdcab.Naaddehddaa.Oaadcehdcaa.Paadcehdcaa.Paacbdbefdbcbaa.Paacbddebdcccaa.Paacedaaadbceaa.Qaf.aag.9.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Kad.0aabdaa.Yaabfaa.aab.Uaabccabbabdabaac.Qaabccbdabadcbadcac.Naabcdcbadcbadfaa.Naabaddbadcbadgaa.Laadebbdcbadhaa.Jabdebbdcbadiaa.Haadpeadfaa.Gaadoebfagbdcaa.Gaadoeafbgcfadaaa.Gaadiegfbgcfadbaa.Faadgejfagbfadcaa.Faadfelfcedac.Caadeeicdehcbaa.Baaddedhdeaceehcbaa.Baaddechbeecdejaa.Caadbedhaepiaebaa.Eaadaedhaepiaebaa.Eaadaeuicaa.Faaeuaaiaaa.Haaerab.aaa.Iaaeqaa.Naaechbebhaehaa.Oaaechcegab.Oaadceicbaa.Paadkcdaa.Naadkceaa.Naadieccdaa.Maaeadieecaaa.Maaebdhefdaaa.Maaecdgefaa.Oaaebdheeaa.Pacdgedcaaa.Qaacbdheaccaa.Qaaccdacbdaceaa.Sal.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Oad.0aabdaa.Yaabfaa.Xaabccabbag.Qaabcccbadcbadcac.Naabcdcbadcbadfaa.Naabaddbadcbadfab.Laadebbdcbadhaa.Kaadebbdcbadiaa.Iaadoeadfaa.Gaadoebfagaddaa.Gaadoeafbgcfadaaa.Gaadjeffbgcfadbaa.Faadgejfagbfadcaa.Faadfekfdedac.Caadeejcbeicbaa.Baaddeehceaceehcbaa.Baaddedhaeecdeicaaa.Caadbedhaesaa.Eaadaedhaepiaebaa.Eaadaeuicaa.Faaeuibaa.Haaerad.Iaaeqaa.Naaechaechaehaa.Oaaechdegaa.Oaadceicbaa.Paadgebdbcdaa.Naadkceaa.Naadieccdaa.Maaeadieecaaa.Maaebdhefdaaa.Maaecdgegaa.Maaecdheeaa.Oaddgeecaaa.Qaacadheacbaa.Qaacddbcadbccaa.Saacfae.Uaf.9.9.9.q",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Oad.0aabdaa.Yaabfaa.Xaabccabbag.Qaabcccbadcbadcac.Naabcdcbadcbadfaa.Naabaddbadcbadfab.Laadebbdcbadhaa.Kaadebbdcbadiaa.Iaadoeadfaa.Gaadoebfagaddaa.Gaadoeafbgcfadaaa.Gaadjeffbgcfadbaa.Faadgejfagbfadcaa.Faadfekfdedac.Caadeejcbeicbaa.Baaddeehceaceehcbaa.Baaddedhaeecdeicaaa.Caadbedhaesaa.Eaadaedhaepiaebaa.Eaadaeuicaa.Faaeuibaa.Haaerad.Iaaeqaa.Naaechaechaehaa.Oaaechdegaa.Oaadceicbaa.Paadgebdbcdaa.Naadkceaa.Naadieccdaa.Maaeadieecaaa.Maaebdhefdaaa.Maaecdgegaa.Maaecdheeaa.Oaccadgeeaa.Raacadheacbaa.Saacbddcfaa.Saecfaa.Yaf.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Kad.0aabdaa.Yaabfaa.aab.Uaabccabbabdabaac.Qaabccbdabadcbadcac.Naabcdcbadcbadfaa.Naabaddbadcbadgaa.Laadebbdcbadhaa.Jabdebbdcbadiaa.Haadpeadfaa.Gaadoebfagbdcaa.Gaadoeafbgcfadaaa.Gaadoeafbgcfadbaa.Faadjegfagbfadcaa.Faadhejfcedac.Caadgegcdehcbaa.Baadfebhdeaceehccac.yaadfeahbeecdeficjbkbjaaa.yaadeeahaeoidkejaaa.yaadcebhaeoicjakalakdaa.yaaddeqicjakdlakajaaa.yabdbenabeaicjakblakbjaaa.Baadaenaa.aabicjakdjaaa.Cabelaa.daaiaabjdaa.Eaadahbebhaeeaa.faa.bad.Eabdbhceeab.Qaadlcbaa.Paadkcdaa.Naadkceaa.Naadieccdaa.Maaeadieecaaa.Maaebdhefdaaa.Maaecdgefaa.Oaaebdheeaa.Pacdgedcaaa.Qaacbdheaccaa.Qaaccdacbdaceaa.Sal.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Had.nad.Iaabdaa.laabdaa.Gaabfaa.eaa.daabfaa.Faabfaa.aaddaaebfaa.Eaabhaabadbbbdbbadaaabgaa.Daabfdcbadbbbdbbadcbfaa.Eaabdddbadbbbdbbaddbdaa.Gaabadfbadbbbdbbadfbaaa.Habdfbadbbbdbbadfaa.Haadkbbdjaa.Haadjbbdkaa.Dacdkbbdkac.zabecdkbbdlebab.waaeedkbbdkeeaa.uaaefdkbbdkefaa.saaegdkbbdlefaa.qaaedhceadkbbdkeahcedaa.paaechbecdkbbdjedhbecaa.paaechaeedjbbdjeehaecaa.paaejdibbdiejaa.paaejdtejaa.paaeldpelaa.paaemdnemaa.qaaeodheoaa.saaemacdeaaenaa.uabejaadjaaejab.xabeeacdlaceeab.Bae.aaadnaa.aae.Jaadnaa.Oaadpaa.Oaadnaa.Oaadpaa.Oaadfebdfaa.Paadeeddeaa.Paacbdceddccbaa.Paacbdiccaa.Paacedaaadbceaa.Qaf.aag.9.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Mab.pab.Jabbbab.labbbab.Gaabfaa.jaabfaa.Faabfaa.aah.aaabfaa.Eaabgabdcbbdcabbgaa.Daabfdcbadbbbdbbadcbfaa.Eaabdddbadbbbdbbaddbdaa.Faabbdfbadbbbdbbadfbbaa.Gabdfbadbbbdbbadfab.Haadjbbdjaa.Haadjbbdkaa.Eabdkbbdkab.Aacebdkbbdleaac.waaeedkbbdkeeaa.uaaefdkbbdkefaa.saaegdkbbdkegaa.qaaedhceadkbbdkeahcedaa.paaechbecdkbbdjedhbecaa.paaechaeedjbbdjeehaecaa.paaebhaegdibbdieghaebaa.paaejdtejaa.paaeldpelaa.paaemdnemaa.qaaeodheoaa.saaenabddacemaa.uaaekaadjaaekaa.wacefabdlabefac.Aagdnag.Jaadnaa.Oaadpaa.Oaadnaa.Oaadpaa.Oaadfebdfaa.Paadeeddeaa.Paacbdcedddaa.Qaacbdjcbaa.Qabccddceaa.Safcfaa.Yaf.9.9.9.j",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Mab.pab.Jabbbab.labbbab.Gaabfaa.jaabfaa.Faabfaa.aah.aaabfaa.Eaabgabdcbbdcabbgaa.Daabfdcbadbbbdbbadcbfaa.Eaabdddbadbbbdbbaddbdaa.Faabbdfbadbbbdbbadfbbaa.Gabdfbadbbbdbbadfab.Haadjbbdjaa.Haadjbbdkaa.Eabdkbbdkab.Aacebdkbbdleaac.waaeedkbbdkeeaa.uaaefdkbbdkefaa.saaegdkbbdkegaa.qaaedhceadkbbdkeahcedaa.paaechbecdkbbdjedhbecaa.paaechaeedjbbdjeehaecaa.paaebhaegdibbdieghaebaa.paaejdtejaa.paaeldpelaa.paaemdnemaa.qaaeodheoaa.saaenabddacemaa.uaaekaadjaaekaa.wacefabdlabefac.Aagdnag.Jaadnaa.Oaadpaa.Oaadnaa.Oaadpaa.Oaadfebdfaa.Paadeeddeaa.Qaaddedddcaaa.Paacbdjcbaa.Paaceddccab.Qaacfaf.Taf.9.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Had.nad.Iaabdaa.laabdaa.Gaabfaa.eaa.daabfaa.Faabfaa.aaddaaebfaa.Eaabhaabadbbbdbbadaaabgaa.Daabfdcbadbbbdbbadcbfaa.Eaabdddbadbbbdbbaddbdaa.Gaabadfbadbbbdbbadfbaaa.Habdfbadbbbdbbadfaa.Haadkbbdjaa.Haadjbbdkaa.Faadkbbdkaa.Eabdkbbdlaa.Babebdkbbdkebab.yaaeddkbbdkedaa.waaeedkbbdledaa.uaaebhceadkbbdkeahcebaa.taaeahbecdkbbdjedhbeaaa.taaeahaeedjbbdjeehaeaaa.taaehdibbdiehaa.taaehdtehaa.taaejdpejaa.uaaejdnejaa.vaaekabdhabekaa.waaeiaa.aacdeab.aaaeiaa.yacedab.aaadjaa.aabedac.Cad.baadlaa.bad.Kaadnaa.Paadnaa.Oaadpaa.Oaadnaa.Oaadpaa.Oaadfebdfaa.Paadeeddeaa.Paacbdceddccbaa.Paacbdiccaa.Paacedaaadbceaa.Qaf.aag.9.9.9.j"
+  ]
+ },
  "kangaroo": {
   "w": 58,
   "h": 68,
@@ -475,6 +1028,74 @@ export const HERO_ART = {
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.kah.Uacbhac.Pabbnab.Maabraa.Kaabtaa.Iaabpccbcaa.Gaabkjbbdcdbcaa.Faabkjbbecbbdaa.Eaabzaa.Daabfjbbraa.Daabfjbbraa.Caabgjbbsaa.Baabsjbbgaa.Baabsjcbfaa.Baabsjbbgaa.BaabBaa.Baabkjabpaa.Baabjjcboaa.vafgbbjjabohbaf.oaaghbejabthhaa.maagfdcbejabijbbidchfaa.laagbdggabojabhhadhhaaa.maadhgabxhadhaa.naagadggabxhadghaaa.naagadfgbaabvaahbdfhaaa.naagadageab.aaabtaa.aabhedahaaa.oacjdaa.caabraa.caajdac.raajdab.baabraa.babjdaa.taajfacbracjfaa.uaajhbrjhaa.waajhbpjhaa.yaajhbnjhaa.Aafjcbljcaf.Gaajdbjjdaa.Laajdbdabbdjeaa.Jaajebdabbdjeaa.Jaajdbeabbdaajeac.Cadjebdaa.aaabdabjgae.waajhbeaa.baabdabjkab.taajhbeaa.caabdaa.aaajlaa.raajhbfaa.caabdaa.babjjaa.raajfbgaa.daabeaa.cacjhaa.paajdabbgaa.faabdaa.fadjdaa.paajdabbfaa.gaabeaa.haajdaa.qaajbaa.aaabdab.iaabcaa.jaajbaa.sab.cad.lac.lab.9.9.5",
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.kah.Uacbhac.Pabbnab.Maabraa.Kaabtaa.Iaabpccbcaa.Gaabkjbbdcdbcaa.Faabkjbbecbbdaa.Eaabzaa.Daabfjbbraa.Daabfjbbraa.Caabgjbbsaa.Baabsjbbgaa.Baabsjcbfaa.Baabsjbbgaa.BaabBaa.Baabkjabpaa.Baabjjcboaa.vafgbbjjabohbaf.oaaghbejabthhaa.maagfdcbejabijbbidchfaa.laagbdggabojabhhadhhaaa.maadhgabxhadhaa.naagadggabxhadghaaa.naagadfgbaabvaahbdfhaaa.naagadageab.aaabtaa.aabhedahaaa.oacjdaa.caabraa.caajdac.raajdab.baabraa.babjdaa.taajfacbracjfaa.uaajhbrjhaa.waajhbpjhaa.yaajhbnjhaa.Aafjcbljcaf.Gaajdbjjdaa.Kaajebdabbdjdaa.Kaajebdabbdjeaa.Gacjeaabdabbejdaa.Baejgabbdaa.aaabdjead.vabjkabbdaa.baabejhaa.taajlaa.aaabdaa.caabejhaa.saajjab.baabdaa.caabfjhaa.qaajhac.caabeaa.daabgjfaa.qaajdad.faabdaa.faabgabjdaa.paajdaa.haabeaa.gaabfabjdaa.qaajbaa.jaabcaa.iabbdaa.aaajbaa.sab.lac.lad.cab.9.9.9",
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.gah.Uacbhac.Pabbnab.Maabraa.Kaabtaa.Iaabpccbcaa.Gaabkjbbdcdbcaa.Faabkjbbfcabdaa.Eaabzaa.Aab.aaabfjbbraa.aab.rafgbabbfjbbrabhbaf.kaagibgjbbshiaa.jaagfdbgabsjbbghadbhfaa.jaagadggabsjbbghadghaaa.jaagadggabBhadghaaa.jaagadhbBdhhaaa.jaagadggabkjabphadghaaa.kaagfabbjjcboabhfaa.mabjdaa.aaabzaa.aaajdab.oaajdaa.aaabdjbbtaa.aaajdaa.paajdaa.aaabejabijbbiaa.aaajdaa.qaajdaa.aaabojabhaa.aaajdaa.raajeabbxabjeaa.saajdaa.aaabvaa.aaajdaa.taajeabbvabjeaa.uaajfaabtaajfaa.waajgbrjgaa.yaajfbrjfaa.Aaajebrjeaa.Cabjcbrjcab.Fadbpad.Jaajbbnjbaa.Laajcbljcaa.Laajdbjjdaa.Kaajebdabbdjeaa.Iaajebeabbejeaa.Caejeaabdaa.baabdaajeae.waajjaabdaa.baabdaajjaa.uaajjaabeaa.baabeaajjaa.saajiabbeaa.daabeabjiaa.qaajhacbfaa.daabfacjhaa.paajdad.aaabfaa.faabfaa.aadjdaa.paajdaa.daabeaa.haabeaa.daajdaa.qaajbaa.faabcaa.jaabcaa.faajbaa.sab.hac.lac.hab.9.9.7"
+  ]
+ },
+ "opossum": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#fffaf2",
+   "#e5484d",
+   "#25232d",
+   "#aaa3c4",
+   "#ff9fb0",
+   "#a8683a",
+   "#7e7699",
+   "#17151c",
+   "#b3172f",
+   "#ff8f8a"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Xan.Qaabnaa.Oaabpaa.Naabacnbaaa.Naabacnbaaa.Naabacbbacabacabccabacabacabaaa.Naabacbbacabacabacabacabacabacabaaa.Naabacbbccabacabacabccabaaa.Naabacdbacabacabaccbacabaaa.eaa.bab.fae.saabacdbacabcdcbadabaaa.aadeaabebac.baadeaa.raabacidafbdcabeiaaebabdcfbdaaa.raabidafddbeaaaelabdbfddaaa.raabhdbfcdabgedbfeadafcdbaa.safgbdbfbeabiebbidafbdbaa.xaagbaadcbvdcaa.yaagbabdbbbhfbfhfbbdbaa.zaagbabebbahbbdhbbdhbbdhbbaebaa.zaagbacbbhabfhabdhabfhabbaa.Aaagbaaebbbhabbibbbhbbbhbbbibbbhabbeaaa.zaagbabeabbhabbibbbhbbbhbbbibbbhabbebaa.yaagbabebbahabfhabdhabfhabaebaa.zaagbaaecbahbbdhbbdhbbdhbbaebaa.zaagbabebbbhfbafdbahfbbecaa.yaagbaa.aaaebbchbbdfbbdhbbcebab.zaagbabecbtecaa.zaagbaa.aabebbrebab.Aaagbaa.baaecbdjhbdecaa.Baagbaa.caaebbcjjbcecaa.aab.yaagbaa.daaebbcjhbcebadfbab.waafbaa.eaceabbjfbbeaaaeaaa.aaaffaa.uaafdaa.faaebbhebab.aaafgaa.uaafeab.daaeebbeeab.aaafhaa.taafeebaeenabfdaafcaa.uaafcezfbaafcaa.vacembcekabfcaa.yaceibfehaa.aaafcaa.Badedbgedad.baafbaa.Eaaeebgeeaa.caafcaa.Faaedbgedaa.caafdaa.Gaaecbgedadfdaa.Haaedbfedfgaa.Haafcecbcedfgab.Iaafceifdad.Kaafeebaaebfeaa.Pag.aag.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Xan.Qaabnaa.Oaabpaa.Naabacnbaaa.Naabacnbaaa.Naabacbbacabacabccabacabacabaaa.Naabacbbacabacabacabacabacabacabaaa.Naabacbbccabacabacabccabaaa.eaa.jad.taabacdbacabacabacadbbacabaaa.aab.aaaeaad.aab.baaddaa.saabacdbacabcdafbbadabaabebaaefaaebabdcfbdaaa.raabachdbfcdbeaaaelabdbfcdbaa.qaabidafddaeabeefbeeadafddaaa.raabhdbfbeabiebbidafbdbaa.safgbaadceabteadcaa.yaagbaadcbchebfhebcdcaa.yaagbabebbbhabdhbbdhbbdhabbebaa.zaagbaa.aaabbhabfhabdhabfhabbeaaa.zaagbabeabbhabbibbbhbbbhbbbibbbhabbeaaa.zaagbaaebbbhabbibbbhbbbhbbbibbbhabbebaa.yaagbabeabbhabfhabdhabfhabbeaaa.zaagbaaecbahbbehabdhabehbbaebaa.zaagbabebbbhbbbhbbafdbahbbbhbbbecaa.yaagbaa.aaaeabdhcbcfbbchcbdeaab.zaagbabecbtecaa.zaagbaa.aaaecbrecaa.Aaagbaa.baaebbfjabdjabfebaa.Baagbaa.baaecbcjjbcecaa.Baagbaa.cabebbcjhbcebab.bab.yaagbaa.daaecbbjhbbebaa.babfbab.waafbaa.eacebbhebab.baaffaa.uaafdaa.gaaecbdedab.aaafhaa.taafeab.daaenabfeaafbaa.taafeebaeenabfdabfcaa.taafcembcejfbabfcaa.uacelbeejaa.aaafcaa.xacehbgehaa.baafcaa.Aaceebgeeac.caafbaa.Eaaedbgeeaa.daafcaa.Faaecbgecab.cabfcaa.Faaeebfedadfdaa.Gaafcecbcedfiaa.Haafceifiaa.Jabfcebaaebffae.Mae.aaaffaa.Yaf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Xan.Qaabnaa.Oaabpaa.Naabacnbaaa.Naabacnbaaa.Naabacbbacabacabccabacabacabaaa.Naabacbbacabacabacabacabacabacabaaa.Naabacbbccabacabacabccabaaa.eaa.jad.taabacdbacabacabacadbbacabaaa.aab.aaaeaad.aab.baaddaa.saabacdbacabcdafbbadabaabebaaefaaebabdcfbdaaa.raabachdbfcdbeaaaelabdbfcdbaa.qaabidafddaeabeefbeeadafddaaa.raabhdbfbeabiebbidafbdbaa.safgbaadceabteadcaa.yaagbaadcbchebfhebcdcaa.yaagbabebbbhabdhbbdhbbdhabbebaa.zaagbaa.aaabbhabfhabdhabfhabbeaaa.zaagbabeabbhabbibbbhbbbhbbbibbbhabbeaaa.zaagbaaebbbhabbibbbhbbbhbbbibbbhabbebaa.yaagbabeabbhabfhabdhabfhabbeaaa.zaagbaaecbahbbehabdhabehbbaebaa.zaagbabebbbhbbbhbbafdbahbbbhbbbecaa.yaagbaa.aaaeabdhcbcfbbchcbdeaab.zaagbabecbtecaa.zaagbaa.aaaecbrecaa.Aaagbaa.baaebbfjabdjabfebaa.Baagbaa.baaecbcjjbcecaa.Baagbaa.cabebbcjhbcebab.bab.yaagbaa.daaecbbjhbbebaa.babfbaa.xaafbaa.eacebbhebab.baafeaa.vaafdaa.gaaecbdedab.aaafgaa.uaafeab.daaenabfgaa.uaafeebaeenabfgaa.vaafcembcejfeaa.wacelbeejaafcaa.zacehbgehabfcaa.Caceebgeeac.aaafcaa.Faaedbgeeaa.caafbaa.Haaecbgecab.babfcaa.Haaedbfedacfdaa.Iabedbcedfiaa.Haafceifhab.Iaafeebaaebfcag.Kaaffaa.aae.Saf.9.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.8ap.Oaabpaa.Naabacnbaaa.Naabacnbaaa.Naabacbbacabacabccabacabacabaaa.Naabacbbacabacabacabacabacabacabaaa.Naabacbbccabacabacabccabaaa.Naabacdbacabacabaccbacabaaa.Naabacdbacabcccbacabaaa.Naabacnbaaa.Naabbclbbaa.Naabpaa.eaa.bab.fae.taggbaadeaa.badeaabebac.baadeaa.yaagbaadafbdcabeiaaebabdcfbdaaa.yaagbdafddbeaaaelabdbfddaaa.xaagbdbfcdabgedbfeadafcdbaa.xaagbdbfbeabiebbidafbdbaa.xaagbaadcbvdcaa.yaagbabdbbbhfbfhfbbdbaa.zaagbabebbahbbdhbbdhbbdhbbaebaa.zaagbacbbhabfhabdhabfhabbaa.Aaagbaaebbbhabbibbbhbbbhbbbibbbhabbeaaa.zaagbabeabbhabbibbbhbbbhbbbibbbhabbebaa.yaagbabebbahabfhabdhabfhabaebaa.zaagbaaecbahbbdhbbdhbbdhbbaebaa.zaagbabebbbhfbafdbahfbbecab.xaagbaa.aaaebbchbbdfbbdhbbcebaafcaa.waagbabecbgjfbgecfdaa.vaagbaa.aabebbfjabdjabfebaafeaa.vaagbaa.baaecbcjjbcecabfdaa.vaagbaa.caaebbcjjbcecabecaa.waagbaa.daaebbajlbaebacedaa.waafbaa.eaceajjeaaaeaaa.baaecfbaa.uaafdaa.faaeajckdjceaab.baaedfbaa.uaafeab.daaebjakfjaebadedaafcaa.taafeebaeedkdekabfcaa.uaafcezaa.aaafcaa.vacembceiaa.baafcaa.yaceibfeeab.caafcaa.Badedbgedaa.eaafbaa.Eaaeebgeeaa.caafcaa.Faaedbgedaa.caafdaa.Gaaecbgedadfdaa.Haaedbfedfgaa.Haafcecbcedfgab.Iaafceifdad.Kaafeebaaebfeaa.Pag.aag.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.oao.Paaboaa.Naabbcmbbaa.Maabbcnbaaa.Maabbcabacabacabccabacabacbbaaa.Maabbcabacabacabacabacabacabacbbaaa.Maabbcabccabacabacabccbbaaa.Maabbccbacabacabaccbacbbaaa.Bad.baa.baa.aaabbccbacabcccbacbbaaa.Aaaddabeaabeaabbbcnbaaa.zaadafceadaefaaebcnbaaa.yaadbfbelboaa.yaadbepacbagbag.zaaekbgeaaa.aaagbaa.Faaekbdhcbbabgbaa.Eabejbchcbahbbbaagbaa.Daaelbchabehabbgbaa.Eaaekbbhabfhbbagbaa.Daaekbchabbibbchabbgaaa.Daaekbchabciabbhbbcaa.Daaekbchbbehabeaa.Baaelbdhbbchbbfab.Aaaekbehdbhfbaa.Aaaekbofdaa.yaaelbofcaa.Aabejbpab.Caaekbfjgab.yae.baaekbigcaa.yaafeaa.baaembaebadgbaa.xaaffaa.cabelab.babgbaa.xaafbad.faaejaa.caafdaa.waafcaa.haaelaa.baafdaa.waafcaa.gaaenabfeaa.waafcaa.gaaeqfdaa.waafcaa.faaesfbaa.yaafbaa.gaaeqac.zaafcaa.faaeoab.Caafcab.daaeibfeaaa.Eaafdafehbfeaaa.Faafieibeaa.Haafheibdeaaa.Iadfbadejfbaa.Mab.baafaejfcaa.Qaafceafaebfeaa.Sal.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.oao.Paaboaa.Naabbcmbbaa.Maabbcnbaaa.Maabbcabacabacabccabacabacbbaaa.Maabbcabacabacabacabacabacabacbbaaa.Maabbcabccabacabacabccbbaaa.Bad.gaabbccbacabacabaccbacbbaaa.Aaaddahbbccbacabcccbacbbaaa.zaadbfbeadaefaaeacobaaa.zaadafcekcnbaaa.yaadbepbmaa.yaaeadaejbeeabbaabagbag.zaaekbehabbeaabgbaa.Eabejbdhebbaagbaa.Daaelbchabehabbgbaa.Eaaekbbhabfhbbagbaa.Daaekbchabbibbchabagbaa.Daaekbchabciabbhbbcaa.Daaekbchbbehabeaa.Caaekbdhbbchbbfab.Aaaekbehebgfbaa.Aaaejbpfdaa.yaaelbofcaa.Aabejbpab.Caaejbgjhaa.Eaaekbijbgbaa.zae.babelbdadgbaa.yaafeaa.baaeaaaenaa.baagbaa.yaafeaa.caa.aaaejac.babgbaa.xaafcac.eabejab.baafdaa.xaafcaa.faaenaa.aaafdaa.xaafcaa.fabemabfeaa.xaafcaa.eaaerfdaa.xaafcaa.eaaesfbaa.zaafbaa.faaeqac.Aaafbaa.eaaeibaefab.Daafcaa.eaaehbfeaaa.Faafcafehbfaa.Gaafieibdeaaa.Habfiehbbfbaa.Jacfbadejfbaa.Mab.baafdebfaeafdaa.Saaffae.Uaf.9.9.9.q",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.oao.Paaboaa.Naabbcmbbaa.Maabbcnbaaa.Maabbcabacabacabccabacabacbbaaa.Maabbcabacabacabacabacabacabacbbaaa.Maabbcabccabacabacabccbbaaa.Bad.gaabbccbacabacabaccbacbbaaa.Aaaddahbbccbacabcccbacbbaaa.zaadbfbeadaefaaeacobaaa.zaadafcekcnbaaa.yaadbepbmaa.yaaeadaejbeeabbaabagbag.zaaekbehabbeaabgbaa.Eabejbdhebbaagbaa.Daaelbchabehabbgbaa.Eaaekbbhabfhbbagbaa.Daaekbchabbibbchabagbaa.Daaekbchabciabbhbbcaa.Daaekbchbbehabeaa.Caaekbdhbbchbbfab.Aaaekbehebgfbaa.Aaaejbpfdaa.yaaelbofcaa.Aabejbpab.Caaejbgjhaa.Eaaekbijbgbaa.zae.babelbdadgbaa.yaafeaa.baaeaaaenaa.baagbaa.xaaffaa.caa.aaaejac.babgbaa.waafcad.eabejab.baafdaa.waafbaa.haaenaa.aaafdaa.vaafcaa.habemabfeaa.vaafcaa.gaaerfdaa.vaafcaa.gaaesfbaa.xaafbaa.haaeqac.yaafcaa.faaeibaefab.Caafcab.eaaehbfeaaa.Eaafdafehbfaa.Gaafieibdeaaa.Haafjehbbfaaa.Jadfbadejfbaa.Mab.daafbedffaa.Saeffaa.Yaf.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Eao.Paaboaa.Naabbcmbbaa.Maabbcnbaaa.Maabbcnbaaa.Maabbcabacabacabccabacabacbbaaa.Maabbcabacabacabacabacabacabacbbaaa.Maabbcabccabacabacabccbbaaa.Maabbccbacabacabaccbacbbaaa.Maabbccbacabcccbacbbaaa.Maabbcnbaaa.Maabqaa.Bad.baa.baa.bagbagabaag.Baaddabeaabeaaa.aaa.faagbaa.Gaadafceadaefaaeaaa.eaagbaa.Faadbfbelab.caagbaa.Faadbepaa.baagbaa.Faaekbgeaaa.aaagbaa.Faaekbdhcbbabgbaa.Eabejbchcbahbbbaagbaa.Daaelbchabehabbgbaa.Eaaekbbhabfhbbagbaa.Daaekbchabbibbchabbgaaa.Daaekbchabciabbhbbcaa.Daaekbchbbehabeaa.Baaelbdhbbchbbfab.Aaaekbehdbhfbaa.Aaaekbofdaa.yaaelbofcaa.Aabejbpab.Caaekbdjcbajabajabajbaa.yae.baaekbcjjaa.xaafeaa.baaemjiaa.xaaffaa.cabeljhaa.xaafbad.faaejaajdfdaa.waafcaa.haaelaajcfdaa.waafcaa.gaaenabfeaa.waafcaa.gaaeqfdaa.waafcaa.faaesfbaa.yaafbaa.gaaeqac.zaafcaa.faaeoab.Caafcab.daaeibfeaaa.Eaafdafehbfeaaa.Faafieibeaa.Haafheibdeaaa.Iadfbadejfbaa.Mab.baafaejfcaa.Qaafceafaebfeaa.Sal.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.tan.Qaabnaa.Oaabpaa.Naabacnbaaa.Naabacnbaaa.Naabacabacabacabccabacabacbbaaa.Naabacabacabacabacabacabacabacbbaaa.Naabacabccabacabacabccbbaaa.sae.gaa.bab.daabaccbacabacabaccbacbbaaa.raadeaa.badeaabebac.aaabadcbadabcccbacbbaaa.raadfabeiaaebabdfcibaaa.qaadgeaaaelaaeadgbiaa.qaadferdfbhaa.raaddeudegbaf.taadcevdcaagbaa.zaadbevdbabgbaa.zaaelhbelabgbaa.zabekhbekaa.aaagbaa.yaaemhbelabgbaa.zaaelhbemaagbaa.zaaelhbelabgbaa.yaaemhbelabgbaa.zaaelhbemaagbaa.Aaaekhbekacgbaa.zaaezabgbaa.Aabevab.aaagbaa.Baaevaa.baagbaa.Caaeuaa.baagbaa.Daaerab.caagbaa.Eacelaaeaaa.eaafbaa.Gaaelab.eaafdaa.Bab.aaaelab.dabfeaa.Aaaebabenadebfeaa.zaaedaaeufcaa.zaaeAac.Aaaeefaesab.Eaaecfaepad.Habfbepaa.Laafbaaeoaa.Laafceffbefaa.Maafdeefbefaa.Naafdecfcedfcaa.Naafiedfcaa.Oaafgebffaa.Pao.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.tan.Qaabnaa.Oaabpaa.Naabacnbaaa.Naabacnbaaa.Naabacabacabacabccabacabacbbaaa.Naabacabacabacabacabacabacabacbbaaa.tad.gaa.haabacabccabacabacabccbbaaa.saaddaa.bab.aaaeaad.aab.aaabacadbbacabacabaccbacbbaaa.raadfabebaaefaaebabbadcbadabcccbacbbaaa.qaadgeaaaelabdgchbaaa.qaadferdfbiaa.qaaddetdfbhaa.saadcevdcaagbaf.taadcevdcaagbaa.zaaelhbelabgbaa.Aaaekhbelabgbaa.zaaelhbelabgbaa.yaaemhbemaagbaa.zaaelhbelabgbaa.yaaemhbelabgbaa.zaaelhbemaagbaa.Aaaekhbekacgbaa.zaaelhbelabgbaa.Aaaexaa.aaagbaa.Baaevaa.baagbaa.Baaevaa.baagbaa.Caberab.caagbaa.Daaeqaa.eaagbaa.Eacelab.faafbaa.Gabejab.faafdaa.Bab.aaaenaa.cabfeaa.Aaaebabenadebfeaa.zaaezfcaa.zaaeAac.Aaaeefaesab.Eaaecfaepad.Habfbaaeoaa.Laafbaaenaa.Maafceffbefaa.Maafeedfcecfbaa.Naafeedfbecfcaa.Naafpaa.Oabfnaa.Qan.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.tan.Qaabnaa.Oaabpaa.Naabacnbaaa.Naabacnbaaa.Naabacabacabacabccabacabacbbaaa.Naabacabacabacabacabacabacabacbbaaa.tad.gaa.haabacabccabacabacabccbbaaa.saaddaa.bab.aaaeaad.aab.aaabacadbbacabacabaccbacbbaaa.raadfabebaaefaaebabbadcbadabcccbacbbaaa.qaadgeaaaelabdgchbaaa.qaadferdfbiaa.qaaddetdfbhaa.saadcevdcaagbaf.taadcevdcaagbaa.zaaelhbelabgbaa.Aaaekhbelabgbaa.zaaelhbelabgbaa.yaaemhbemaagbaa.zaaelhbelabgbaa.yaaemhbelabgbaa.zaaelhbemaagbaa.Aaaekhbekacgbaa.zaaelhbelabgbaa.Aaaexaa.aaagbaa.Baaevaa.baagbaa.Baaevaa.baagbaa.Caberab.caagbaa.Daaeqaa.eaagbaa.Eacelab.faafbaa.Gabejab.faafdaa.Bab.aaaenaa.cabfeaa.Aaaebabenadebfeaa.zaaezfcaa.zaaeAac.Aaaeefaesab.Eaaecfaepad.Habfbaaeoaa.Laafbaaenaa.Maafceffbefaa.Maafdaaecfcedfcaa.Maafdebfceefcaa.Naafhebaafcab.Paaffac.aac.Saf.9.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Eap.Oaabpaa.Naabacnbaaa.Naabacnbaaa.Naabacabacabacabccabacabacbbaaa.Naabacabacabacabacabacabacabacbbaaa.Naabacabccabacabacabccbbaaa.Naabaccbacabacabaccbacbbaaa.Naabaccbacabcccbacbbaaa.Naabacnbaaa.Naabbclbbaa.sae.gaa.bab.daabpaa.raadeaa.badeaabebac.baadeaagbag.saadfabeiaaebabdfaagbaa.xaadgeaaaelabdggbaa.xaadferdfgbaa.xaaddeudegbaa.yaadcevdcaagbaa.zaadbevdbabgbaa.zaaelhbelabgbaa.zabekhbekaa.aaagbaa.yaaemhbelabgbaa.zaaelhbemaagbaa.zaaelhbelabgbaa.yaaemhbelabgbaa.zaaelhbemaagbaa.Aaaekhbekacgbaa.zaaezabgbaa.Aabevab.aaagbaa.Baaevaa.baagbaa.Caaeuaa.baagbaa.Daaerab.caagbaa.Eacelaaeaaa.eaafbaa.Gaaelab.eaafdaa.Bab.aaaelab.dabfeaa.Aaaebabenadebfeaa.zaaedaaeufcaa.zaaeAac.Aaaeefaesab.Eaaecfaepad.Habfbepaa.Laafbaaeoaa.Laafceffbefaa.Maafdeefbefaa.Naafdecfcedfcaa.Naafiedfcaa.Oaafgebffaa.Pao.9.9.9.i"
   ]
  },
  "penguin": {
@@ -684,6 +1305,221 @@ export const HERO_ART = {
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Vad.rad.Eaafdaa.paafdaa.Daafeaa.naafeaa.Caafgaa.faa.eaafgaa.Baafhafhaaa.aacfhaa.Baafihgaahbfiaa.Baaffhnfahaffaa.Baaffhqfeaa.Baafchvfcaa.Baafchvfcaa.Caafahxab.Daahzaa.Daahzaa.CaahAaa.CaahBaa.Baahocchjaa.Baahjbdhacdhiaa.Baahjbdhacdhiaa.Caahfdnhgaa.Caahedpheaa.Daahedpheaa.Eaaheenheaa.Gaahdenhdaa.Haahdenhdaa.Iabhceebbeehbae.Fac.aaahaeebdedhbablcaa.Daalcaa.aabedbaebbaedacleaa.Baaleabhaecbfechaableaa.Baaleabhaelhaableaa.Caaldaahbelhbleaa.Daalehbelhbldaa.Faaldhbelhblcaa.Haalchbelhblaab.Jachcedhaeehcaa.Naahpaa.Oaahnaa.Oaalbhcfahhaa.Oaaldhbfehdab.Oaaldhcfchbldaa.Oaaldhelgaa.Oadhelfaa.Taahbah.Vab.9.9.u",
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Vad.rad.Eaafdaa.paafdaa.Daafeaa.naafeaa.Caafgaa.faa.eaafgaa.Baafhafhaaa.aacfhaa.Baafihgaahbfiaa.Baaffhnfahaffaa.Baaffhqfeaa.Baafchvfcaa.Baafchvfcaa.Caafahxab.Daahzaa.Daahzaa.CaahAaa.CaahBaa.Baahocchjaa.Baahjbdhacdhiaa.Baahjbdhacdhiaa.Caahfdnhgaa.Caahedpheaa.Daahedpheaa.Eaaheenheaa.Gaahdenhdaa.Haahdenhdaa.Iabhceebbeehbae.Fac.aaahaeebdedhbablcaa.Daalcaa.aabedbaebbaedacleaa.Baaleabhaecbfechaableaa.Baaleabhaelhaableaa.Caaldaahbelhbleaa.Daalehbelhbldaa.Faaldhbelhblcaa.Haalchbelhblaab.Jachceehaedhcaa.Naahpaa.Oaahnaa.Qaahhfahclbaa.Oabhdfehbldaa.Maaldhbfchcldaa.Maalgheldaa.Oaalfhead.Qahhbaa.2ab.9.9.s",
    ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.Rad.rad.Eaafdaa.paafdaa.Daafeaa.naafeaa.Caafgaa.faa.eaafgaa.Baafhafhaaefhaa.Baafihjfiaa.Baaffhpffaa.Baaffhqfeaa.Baafchvfcaa.Baafchvfcaa.Caahyab.Daahzaa.Daahzaa.CaahBaa.BaahCaa.AaahBmbaa.zaahBmcaa.yaahBmcaa.zaahedphemdaa.zaahedphelbmaaa.Aaahedphelbaa.Cabhdenhdldaa.Daahdenhdldaa.Eaahcenhdlcaa.Gaahceebbeehbaclcaa.Dac.aabeebdeehaabldaa.Caalcaa.baaedbaebbaedab.aaalcaa.Caaleabhaecbfechaabldaa.Caaleabhaelhaleaa.Eaaldaahbelhblcaa.Faalehbelhblbaa.Haaldhbelhblaaa.Jaalchcejhcaa.Lachpaa.Naahpaa.Oaahnaa.Paahdffhdaa.Oaalchcfdhclcaa.Maalehhleaa.Maalfhdlfaa.Oaghbag.Wab.9.9.t"
+  ]
+ },
+ "rooster": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#e82f3a",
+   "#fff6ea",
+   "#fffaf2",
+   "#ffb01f",
+   "#17151c",
+   "#e8860c",
+   "#16a085",
+   "#2458c9",
+   "#d8cbbd",
+   "#7a3fd0",
+   "#0e6b5c",
+   "#b3172f",
+   "#ff8f8a"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.yad.0aabdaa.Zaabeaa.Xaabfaa.Uab.aaabgaa.Saabbabbgad.Oaablaabcaa.Naabqaa.Maabqaa.Maabqaa.Maabqaa.Naabfccbgaa.Naabbckbbaa.Oaacoaa.Naacqaa.Laacbdacmdacbaa.Kaacbdaecchebdbcaaa.Jaacbdaebfceaccebfbebdacaaa.Jaacbdaebfceacceafdeadacbaa.Iaacbdaebfceacceafcebdacbaa.Iaaccdaebfaebcdeafbeadaccaa.Iaacddaekdacdaa.Iaacfeicfaa.Jaaceeaggeaceaa.Cab.faacfegcfaa.Baahbab.daacfegcfaa.Baahdaa.dabcfeccfab.Caaheaa.daacoaa.Daahfaa.caacdbacdbacfaa.Daahfaa.aaacdbccbbcceaa.Daahgaacebccbbccfaa.xafhgcfbccbbccgaa.vaaighejccdbbcdbbcdjcaa.waaifhdjdcckccdkdcbjdaa.vaaighbjecdkfbbkaccjeaa.vaaigjfcfecbdccjfaa.vaaifjgceecbdcbjgaa.waaidjhceedbbccjhaa.uaalcibjgcfefcdjgaa.taalfjfcfegcejfaa.taaliibcgegcgad.vaalkcegicfaa.zablfadcdgicdab.Caf.caacpaa.Oacckab.Saacieaaa.Rabecabcaabecab.Paaefacefaa.Paf.caf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.Dac.1aabcaa.Zaabeaa.Xaabfaa.Xaabgaa.Saebgad.Oaabdaabgaabcaa.Naabqaa.Maabqaa.Maabqaa.Maabqaa.Maabhcabhaa.Naabbckbbaa.Oaacoaa.Naacqaa.Laacpdacbaa.Kaacbdaebciebdbcaaa.Kaacadaebfceaccebfbebdacaaa.Jaacbdaebfceacceafdeadacbaa.Iaacbdaebfceacceafcebdacbaa.Iaaccdaeafbebccebfbeadaccaa.Iaacddaekdacdaa.Iaacfeicfaa.Jaaceeaggeaceaa.Kaaceeiceaa.Cab.faacfegcfaa.Baahbab.eabceeecfaa.Caahdaa.eaacoaa.Daaheaa.daacpaa.Caahfaa.baacdbccbbcceaa.Daahfabcebccbbccfaa.Caahgcfbccbbccgaa.wafhgjbcdbbcdbbcdjcaa.vaaighdjdcckccdbakccbjdaa.vaaifhcjecdkfbbkaccjeaa.uaaighajfcfecbdccjfaa.uaaigjgceecbdcbjgaa.vaaifjgceedbbccjhaa.vaaidjgcfeecejgaa.uaalcibjfcfegcejfaa.taalfjciahacgegcgaajbaa.uaalhiccfgicfac.waalkaacdgicdab.Aablfadcpaa.Eaf.daccmaa.Pabeacieaab.Paaefcbacebaa.Rah.aaaecab.Yaaefaa.Yaf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.Dac.1aabcaa.Zaabeaa.Xaabfaa.Xaabgaa.Saebgad.Oaabdaabgaabcaa.Naabqaa.Maabqaa.Maabqaa.Maabqaa.Maabhcabhaa.Naabbckbbaa.Oaacoaa.Naacqaa.Laacpdacbaa.Kaacbdaebciebdbcaaa.Kaacadaebfceaccebfbebdacaaa.Jaacbdaebfceacceafdeadacbaa.Iaacbdaebfceacceafcebdacbaa.Iaaccdaeafbebccebfbeadaccaa.Iaacddaekdacdaa.Iaacfeicfaa.Jaaceeaggeaceaa.Kaaceeiceaa.Cab.faacfegcfaa.Baahbab.eabceeecfaa.Caahdaa.eaacoaa.Daaheaa.daacpaa.Caahfaa.baacdbccbbcceaa.Daahfabcebccbbccfaa.Caahgcfbccbbccgaa.wafhgjbcdbbcdbbcdjcaa.vaaighdjdcckccdbakccbjdaa.vaaifhcjecdkfbbkaccjeaa.uaaighajfcfecbdccjfaa.uaaigjgceecbdcbjgaa.vaaifjgceedbbccjhaa.vaaidjgcfeecejgaa.uaalcibjfcfegcejfaa.taalfjciahacgegcgaajbaa.uaalhiccfgicfac.waalkaacdgicdab.Aablfadcpaa.Eaf.daccmaa.Raacieaab.Saaeaaccaaaefaa.Pabecaa.aaa.aaf.Paaefaa.Yaf.9.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.yad.0aabdaa.Zaabeaa.Xaabfaa.Uab.aaabgaa.Saabbabbgad.Oaablaabcaa.Naabqaa.Maabqaa.Maabqaa.Maabqaa.Naabfccbgaa.Naabbckbbaa.Oaacoaa.Naacqaa.Laacbdacmdacbaa.Kaacbdaecchebdbcaaa.Jaacbdaebfceaccebfbebdacaaa.Jaacbdaebfceacceafdeadacbaa.Iaacbdaebfceacceafcebdacbaa.Iaaccdaebfaegfbeadaccaa.Aad.daacddaekdacdaa.dad.raajdab.baacfedmaedcfaa.babjdaa.qaajfab.aaacgmecgaa.aabjfaa.raajgabcfmgcfabjgaa.saajhaacfmgcfaajhaa.saahajhabccmiccabjhaa.taahbjhaaccmiccaajhaa.uaahcjhcdbamancbamacdjhaa.waahcjgccbcnbbccdjhaa.waahdjecdbcnbbccejeab.safhejdcdbcmbbccejdaa.taaighfjbcdbbgdbbcejbab.vaaifhecfkccagckdceaa.waaighdcgkfbbkacgaa.waaighdchecbdcgaa.xaaifhcciecbdcfaa.zaaifhbciedbbchaa.xaalciehbchefchaa.waalfidhacgegcgaa.xaalhiccgegcgaa.yaalkcegicfaa.zablfadcdgicdab.Caf.caacpaa.Oacckab.Saacieaaa.Rabecabcaabecab.Paaefacefaa.Paf.caf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zad.0aabdaa.Zaabeaa.Xaabfaa.Uab.aaabgaa.Saabbabbgad.Oaablaabcaa.Naabqaa.Maabqaa.Maabqaa.Maabqaa.Naabfccbgaa.Naabbckbbaa.Oabcnaa.Naacpab.Maacjdacgaa.Laacidbebcdaa.Laacjdaebfceacbaa.Kaacjdaebfceaccaa.Jaacjdaebfceacbab.Jaacjdbebfaeacaedad.Eaacldbebcbehaa.Eaacqeiaa.Eaacpejaa.rab.jaacpegac.raahbaa.iaacqaf.uaahcaa.habcoaa.Aaahdab.eaacobbaa.Aaahfaa.caacobdaa.zaahfaa.babcobdaa.zaahgabcqbdaa.vafhgaacrbbcaaa.aab.raaifhhcdjicakaccbacbabkbaa.qaaighfccjkcakjaa.saaifhfcajmcdkaebbcaa.uaaifhejncdecbdaa.taaighdcajmccedbcaa.vabifhbccjkcdefaa.vablbiehcccjjcdefaa.uaalfidhccdjhcdegaa.taaliibhacpghaa.uaallcogiaa.uaclfaecqae.yaf.daacpaa.Oacclaa.Raacjebaa.Rabeccaadecab.Paaefaa.aaaefaa.Paf.caf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.Eac.1aabcaa.Zaabeaa.Yaabeaa.Xaabgaa.Saebgad.Oaabdaabgaabcaa.Naabqaa.Maabqaa.Maabqaa.Maabqaa.Naabgcabhaa.Naabbckbbaa.Paacnaa.Oaacoaa.Naacqaa.Maacidbebcdaa.Laacjdaebfbebcbaa.Kaacjdaebfceacbaa.Kaacjdaebfceacbaa.Kaacjdbeafbeead.Gaackdbebcbegab.Eaacqeiaa.Eaacpeagfecaa.Daacpegac.sab.jaacqaf.uaahbaa.jaacoaa.Aaahcaa.gaccmbbaa.Aaahdab.daacpbcaa.zaahfaa.babcobdaa.zaahfaa.aaacqbdaa.zaahgabcrbbcaaa.aab.safhgaacejhcakaccbacbabkbaa.qaaifhgccjkcakkaa.qaaighecbjmcckbebbcab.saaifhfjncdecbdaa.taaifhecajmcdecbcaa.uaaighcccjkcdefaa.wabifhcccjjcdefaa.vablbiehdcdjhcdegaa.taalfidhccogaegaa.taaliibhbcogiaa.taalkaccqae.vaclfab.baacpaa.Daf.eabcnaa.Qaacjebaa.Qaaeecbadebaa.Rag.baaecab.Yaaefaa.Yaf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.Eac.1aabcaa.Zaabeaa.Yaabeaa.Xaabgaa.Saebgad.Oaabdaabgaabcaa.Naabqaa.Maabqaa.Maabqaa.Maabqaa.Naabgcabhaa.Naabbckbbaa.Paacnaa.Oaacoaa.Naacqaa.Maacidbebcdaa.Laacjdaebfbebcbaa.Kaacjdaebfceacbaa.Kaacjdaebfceacbaa.Kaacjdbeafbeead.Gaackdbebcbegab.Eaacqeiaa.Eaacpeagfecaa.Daacpegac.sab.jaacqaf.uaahbaa.jaacoaa.Aaahcaa.gaccmbbaa.Aaahdab.daacpbcaa.zaahfaa.babcobdaa.zaahfaa.aaacqbdaa.zaahgabcrbbcaaa.aab.safhgaacejhcakaccbacbabkbaa.qaaifhgccjkcakkaa.qaaighecbjmcckbebbcab.saaifhfjncdecbdaa.taaifhecajmcdecbcaa.uaaighcccjkcdefaa.wabifhcccjjcdefaa.vablbiehdcdjhcdegaa.taalfidhccogaegaa.taaliibhbcogiaa.taalkaccqae.vaclfab.baacpaa.Daf.eabcnaa.Qaacjebab.Rabeaaacbabefaa.Pabecab.baf.Paaefaa.Yaf.9.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zad.0aabdaa.Zaabeaa.Xaabfaa.Uab.aaabgaa.Saabbabbgad.Oaablaabcaa.Naabqaa.Maabqaa.Maabqaa.Maabqaa.Naabfccbgaa.Naabbckbbaa.Oabcnaa.Naacpab.Maacjdacgaa.Laacidbebcdaa.Laacjdaebfceacbaa.Kaacjdaebfceaccag.Daacjdaebfceaccegaa.yaa.caacjdbebfaeacaeiaa.yaajaaccldbebcbegab.zaajecqecmcaa.Baajgcomfaa.vab.eaajhcmmfaa.uaahbaa.eaajickmfaa.uaahcaa.daajjcjgbmdaa.uaahdab.caajkcfbbgfab.taahfaa.caajkcdbdggaa.saahfaa.babcajjcdbdag.taahgabcdjicdbdaa.vafhgaacejgcfbbcaaa.aab.raaifhhcgjecbkaccbacbabkbaa.qaaighfcjjbcckjaa.saaifhfcrkaebbcaa.uaaifhecrecbdaa.taaighdcqedbcaa.vabifhbcrefaa.vablbiehccqefaa.uaalfidhccpegaa.taaliibhacpghaa.uaallcogiaa.uaclfaecqae.yaf.daacpaa.Oacclaa.Raacjebaa.Rabeccaadecab.Paaefaa.aaaefaa.Paf.caf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.yad.0aabdaa.Yaabfaa.Xaabfaa.Uaa.baabfaa.Taabaacbfae.Oaabdaabfaabdaa.Maabraa.Laabraa.Laabraa.Maabqaa.Maabfcdbfaa.Naabccjbcaa.Nabcoaa.Maacqab.Laacsaa.Kaacsaa.Jaactaa.Iaacvaa.Iaacuaa.Iaactaa.Iaacuaa.Jaacuaa.Iaactaa.Jaacsaa.Laacraa.Maacpaa.Naacoaa.Oaacckdcbkdccaa.Maahacekfcehaaa.Kaacahcclhccaaa.Jaacahdcjhdcaaa.Iaajbhechhejbaa.Gaajchfcfhfjcaa.Eaajdhgcdhgjdaa.Caajfhgcbhgjfaa.Baaifhgcbhgifaa.Aaajaighnigjaaa.zaajbifhnifjbaa.zaajbighligjbaa.Aacighjigac.Eaaifhjifaa.Haalbiehhielbaa.Gaaleidhfidleaa.Eaalhichdiclhaa.Eaalxaa.Gablhaacaablhab.Jacefaa.aaaefab.Oaf.caf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.Cad.0aabdaa.Yaabfaa.Xaabfaa.Xaabfaa.Taebfae.Oaabdaabfaabdaa.Maabqaa.Maabraa.Laabraa.Maabqaa.Maabpaa.Naabccjbcaa.Oaacoaa.Naacpab.Laacsaa.Kaacsaa.Jaactaa.Iaacvaa.Iaacuaa.Iaactaa.Iaacuaa.Jaacuaa.Iaactaa.Jaacsaa.Laacraa.Maacpaa.Naacoaa.Oaacckccdkcccaa.Mabhacckhcdab.Kaacbhbcpaa.Jaacbhdclhbaa.Iaajchecihdjaaa.Gaajdhfcghejbaa.Eaajehfcfhfjcaa.Caajfhgcdhgjdaa.Baajaidjbhfcchgjeaa.Aaajbifhgcahhjfaa.zaajbighniejbaa.zaajcifhmigjaaa.Aaajbighligaa.Cacifhkigaa.Faalbiehiigaa.Faaldiehgigaa.Faalgichfiflbaa.Gaalhibhdidlfaa.Gablwaa.Hableadlkaa.Kae.daaebleac.Vag.9.9.9.h",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.Cad.0aabdaa.Yaabfaa.Xaabfaa.Xaabfaa.Taebfae.Oaabdaabfaabdaa.Maabqaa.Maabraa.Laabraa.Maabqaa.Maabpaa.Naabccjbcaa.Oaacoaa.Naacpab.Laacsaa.Kaacsaa.Jaactaa.Iaacvaa.Iaacuaa.Iaactaa.Iaacuaa.Jaacuaa.Iaactaa.Jaacsaa.Laacraa.Maacpaa.Naacoaa.Oaacckccdkcccaa.Mabcdkhcchaab.Kaacphbcbaa.Jaahbclhdcbaa.Iaajahdcihejcaa.Gaajbhecghfjdaa.Eaajchfcfhfjeaa.Caajdhgcdhgjfaa.Baajehgcchfjbidjaaa.Aaajfhhcahgifjbaa.zaajbiehnigjbaa.zaajaighmifjcaa.Aaaighligjbaa.Caaighkifac.Eaaighiielbaa.Haaighgieldaa.Gaalbifhficlgaa.Eaalfidhdiblhaa.Eaalwab.Gaalkadleab.Jacleecaa.cae.Oah.9.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.yad.0aabdaa.Yaabfaa.Xaabfaa.Uaa.baabfaa.Taabaacbfae.Oaabdaabfaabdaa.Maabraa.Laabraa.Laabraa.Maabqaa.Maabfcdbfaa.Naabccjbcaa.Nabcoaa.Maacqab.Laacsaa.Kaacsaa.Jaactaa.Iaacvaa.Iaacuaa.Iaactaa.Bad.caacuaa.dad.saajdab.baacuaa.aabjdaa.raajfacctacjfaa.saajgaacsabjgaa.taajhctjhaa.uaajhaacpaajhaa.waajhcojiaa.yaajhcbkdcbkdcbjhaa.zaajfhajacdkfcdjahajfaa.Aabjdhcclhcjdab.Daajchdcjhdjcaa.Gaajbhechhejbaa.Haacbhfcfhfcbaa.Haacbhgcdhgccaa.Eaccchgcbhgccac.Caaifhgcbhgifaa.Baaighnigaa.Caaifhnifaa.Daaighligaa.Eaaighjigaa.Gaaifhjifaa.Haalbiehhielbaa.Gaaleidhfidleaa.Eaalhichdiclhaa.Eaalxaa.Gablhaacaablhab.Jacefaa.aaaefab.Oaf.caf.9.9.9.i"
+  ]
+ },
+ "shark": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#1d4c7a",
+   "#3479b5",
+   "#fffaf2",
+   "#7ff0ff",
+   "#17151c",
+   "#e9f4fb",
+   "#b3172f",
+   "#ff4f6d",
+   "#ffd23f",
+   "#ff7a3d",
+   "#ff5f57",
+   "#28c840",
+   "#6fd3ff",
+   "#ff8f8a"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.0aa.3aabaaa.1aabbaa.0aabcaa.Zaabdaa.Zaabeaa.Xaabfaa.Xaabfaa.Waabgaa.Waabgaa.Uabcgbaab.Saaclaa.Qaacnaa.Oaacpaa.Maacraa.Kaactaa.Jaactaa.Iaacvaa.Haacvaa.Gaacbdaeacpeadacbaa.Faacadaebfccjfcebdacaaa.Faacadaebfcebcfebfcebdacaaa.Eaacbdaebfcebcfebfcebdacbaa.Daacbdaebfceacheafcebdacbaa.Daaccdaeecheedaccaa.Daacddbeacleadbcdaa.Daaczaa.Daacegpceaa.Daacbgvcbaa.Daagddehadfhadegdaa.Daagchadbhadbhbdahbdahbdbhadbhagcaa.Daagchedahbdahbdahbdahegcaa.Daagchtgcaa.Daacagchrgccaaa.Daacagchrgccaaa.Daacbgdhadahcdahbdahcdahagdcbaa.Aadcbgedbhadfhadbgecbad.vabbfcagtcabfab.saabhccgpccbhaa.qaabjccgnccbjaa.paabhidjfidjfidbhaa.oaabfjcidjfidjfidjcbfaa.naabbadjcidjfidjfidjcadbbaa.oab.baajdidjfidjfidjdaa.bab.uaajcidjfidjfidjcaa.zaajcidjfidjfidjcaa.Aaajbidjfidjfidjbaa.Cabjigfjiab.Fadbacaglcabaad.Aakbccbgfcbbcak.saakkbecfbekkaa.qaakbdbladajadbmadBkbaa.paakbdalbdajbdambdAkbaa.qaakLaa.saL.9.9.7",
+   ".9.9.9.9.9.9.9.9.4aa.3aabaaa.1aabbaa.0aabcaa.Zaabdaa.Zaabeaa.Xaabfaa.Xaabfaa.Waabgaa.Waabgaa.Vabcfbaaa.Tabcjab.Qaacnaa.Oaacpaa.Maacraa.Kaactaa.Jaactaa.Iaacvaa.Haacvaa.Gaacbdaeacpeadacbaa.Faacadaebfbclfbebdacaaa.Faacadaebfceacheafcebdacaaa.Eaacbdaebfcebcfebfcebdacbaa.Daacbdaebfceacheafcebdacbaa.Daaccdaeecheedaccaa.Daacddbeacleadbcdaa.Daaczaa.Daacfgncfaa.Daacbgvcbaa.Daagddehadfhadegdaa.Daagchadbhadbhadbhbdbhadbhadbhagcaa.Daagchbdahbdahbdahbdahbdahbdahbgcaa.Daagchtgcaa.Daacagchrgccaaa.Daacagchrgccaaa.Daacbgchfdahbdahfgccbaa.Aadcbgedbhadbhbdbhadbgecbad.vabbfcagtcabfab.saabhccgpccbhaa.qaabjccgnccbjaa.paabiicjfidjficbiaa.oaabfjcidjfidjfidjcbfaa.naabbadjcidjfidjfidjcadbbaa.oab.baajdidjfidjfidjdaa.bab.taajdidjfidjfidjdaa.yaajcidjfidjfidjcaa.zaajcidjfidjfidjcaa.Aabjkidjkab.Daebacaglcabaae.zakbbcbghcbbbaa.Caakkbecfbeaa.Aabkbdbladajadbmadbknal.qaanddalbdajbdambdoklab.naanekfdakadBkbaa.laangafkndokbaa.laangaa.eaokoaa.nag.uao.9.9.b",
+   ".9.9.9.9.9.9.9.9.4aa.3aabaaa.1aabbaa.0aabcaa.Zaabdaa.Zaabeaa.Xaabfaa.Xaabfaa.Waabgaa.Waabgaa.Vabcfbaaa.Tabcjab.Qaacnaa.Oaacpaa.Maacraa.Kaactaa.Jaactaa.Iaacvaa.Haacvaa.Gaacbdaeacpeadacbaa.Faacadaebfbclfbebdacaaa.Faacadaebfceacheafcebdacaaa.Eaacbdaebfcebcfebfcebdacbaa.Daacbdaebfceacheafcebdacbaa.Daaccdaeecheedaccaa.Daacddbeacleadbcdaa.Daaczaa.Daacfgncfaa.Daacbgvcbaa.Daagddehadfhadegdaa.Daagchadbhadbhadbhbdbhadbhadbhagcaa.Daagchbdahbdahbdahbdahbdahbdahbgcaa.Daagchtgcaa.Daacagchrgccaaa.Daacagchrgccaaa.Daacbgchfdahbdahfgccbaa.Aadcbgedbhadbhbdbhadbgecbad.vabbfcagtcabfab.saabhccgpccbhaa.qaabjccgnccbjaa.paabiicjfidjficbiaa.oaabfjcidjfidjfidjcbfaa.naabbadjcidjfidjfidjcadbbaa.oab.baajdidjfidjfidjdaa.bab.taajdidjfidjfidjdaa.yaajcidjfidjfidjcaa.zaajcidjfidjfidjcaa.Aabjkidjkab.Daebacaglcabaae.Jaabbcbghcbbbak.Daabecfbekkaa.papkndjkbaa.naandkldxkbaa.maanedbladajbdamadvkgaa.maanglbdajbdamadgknah.naanekanakmao.wat.9.9.y",
+   ".9.9.9.9.9.9.9.9.9.0aa.3aabaaa.1aabbaa.0aabcaa.Zaabdaa.Zaabeaa.Xaabfaa.Xaabfaa.Waabgaa.Waabgaa.Uabcgbaab.Saaclaa.Qaacnaa.Oaacpaa.Maacraa.Kaactaa.Jaactaa.Iaacvaa.Haacvaa.Gaacbdaeacpeadacbaa.Faacadaebfccjfcebdacaaa.Faacadaebfcebcfebfcebdacaaa.Eaacbdaebfcebcfebfcebdacbaa.Daacbdaebfceacheafcebdacbaa.Daaccdaeecheedaccaa.Daacddbeacleadbcdaa.tae.eaaczaa.eae.iaabeac.baacegdhhgdceaa.bacbeaa.iaabgaccbgadchadbhadihadcgacbacbgaa.jaabjgbhbdbhadbhadfhadbhadbhbgbbjaa.kaabjgahbdbhadbhbdahbdahbdbhadbhbgabjaa.maabkhadahfdahbdahfdahabkaa.oabbihtbiab.raabghvbgaa.uabbegahtgabeab.xacbagbhtgbbaac.Baacbgbheohhegbcbaa.Daaccgahcolhcgaccaa.Eaacdhcojhccdaa.Eabcegahcofhcgaceab.Caajbidjfidjfidjbaa.Aaajcidjfidjfidjcaa.zaajcidjfidjfidjcaa.yaajdidjfidjfidjdaa.yaajcidjfidjfidjcaa.xaa.aaajcidjfidjfidjcaa.vabnaaa.aaajbidjfidjfidjbaa.uabncaa.babjigfjiag.paaneaa.dadbacaglcabaadkgaa.oaaneaa.gaabccbgfcbbckcdgkbaa.maangaa.eabbecfbedjkaaa.naangafkgdpkfaa.maanikedpkgaf.naanidajbdambdhkfah.taanjjbdamadbkfag.Caekadbkgag.Naakcag.Vac.S",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.gab.2aabbab.0aabdaa.jae.Kaabeaa.facceac.Iaabeaa.cabckab.Gaabfaccoab.Eaabgcsab.Daabecvaa.Caabecwaa.Caabccyaa.BaabbcAaa.Baabacndaebckaa.Aaacndbebfcciaa.zaacndbeafdeaciaa.yaacndbebfceaciaa.xaacpdaebfbebcjaa.waacqdaedcjaa.xaacDgbaa.xaacBgdaa.xaaczgeaa.yaacgbacbbacmgcdbgaaa.zaacgbacbbackgadchadbaa.Aaacgbacbbachddhadbhcaa.Aaacgbacbbacgdbhbdaheaa.Baacgbacbbacfgahadahhaa.Baacqgbhiaa.sad.eaacpgdhgaa.saabdab.caacogghcgbaa.taabeadcoglaa.taabhaacoglaa.uaabhcoglaa.uaabhclbbcbgjaa.waabhcibecbgeccab.xaabejbidjdbgjeidjbaa.xaabcjcidjcbhjeidjcaa.xabbajcidjbbhjfidjcaa.yaajdidjbbfibjfidjdaa.yaajcidjabeidjfidjcaa.zaajcidjfidjfidjcaa.Aaajbidjfidjfidjbaa.Cabjdcajdcdgbjdgdjaab.Fadbacighab.Aakbccigeaj.saaklbdcebdkmaa.qaakbdbladajadbmadBkbaa.paakbdalbdajbdambdAkbaa.qaakLaa.saL.9.9.7",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.kab.2aabbaa.1aabcab.jad.Laabeaa.faccdad.Iaabeaa.cabckab.Gaabfaa.aaacoab.Eaabgaacraa.Eaabfctab.Caabecwaa.Baabdcyaa.BaabbcAaa.Baabacndbeackaa.Aaacndbebfcciaa.zaacndbeafdeaciaa.yaacndbebfceaciaa.xaacpdaebfbebcjaa.waacqdaedcjaa.xaacrdackgbaa.xaacBgdaa.xaaczgeaa.yaacgbacpgcdbgaaa.zaacgbacbbackgbdbhadbaa.Aaacgbacbbacidchadbhbdaaa.Aaacgbacbbacgdbhbdaheaa.Baacgbacbbacghadahhaa.Baacqgbhiaa.tab.faacpgdhgaa.taabbac.caacpgfhdgaaa.taabeab.aaacoglaa.taabgabcoglaa.uaabhcoglaa.uaabhcmbacbgjaa.waabhcibecbgeccaa.yaabfjbicjdbgjeicjbab.xaabcjcidjcbhjeidjcaa.xaabbjcidjbbhjfidjcaa.yaajdidjbbfibjfidjdaa.xaajdidjabeidjfidjdaa.yaajcidjfidjfidjcaa.zaajcidjfidjfidjcaa.Aabjkidjfgcjbab.Daecigjab.zakbbcigfab.Aaakjaabecfbdab.Aabkbdbladajadbmadbkmam.qaanddalbdajbdambdoklab.naanekfdakadBkbaa.laangafkndokbaa.laangaa.eaokoaa.nag.uao.9.9.b",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.kab.2aabbaa.1aabcab.jad.Laabeaa.faccdad.Iaabeaa.cabckab.Gaabfaa.aaacoab.Eaabgaacraa.Eaabfctab.Caabecwaa.Baabdcyaa.BaabbcAaa.Baabacndbeackaa.Aaacndbebfcciaa.zaacndbeafdeaciaa.yaacndbebfceaciaa.xaacpdaebfbebcjaa.waacqdaedcjaa.xaacrdackgbaa.xaacBgdaa.xaaczgeaa.yaacgbacpgcdbgaaa.zaacgbacbbackgbdbhadbaa.Aaacgbacbbacidchadbhbdaaa.Aaacgbacbbacgdbhbdaheaa.Baacgbacbbacghadahhaa.Baacqgbhiaa.tab.faacpgdhgaa.taabbac.caacpgfhdgaaa.taabeab.aaacoglaa.taabgabcoglaa.uaabhcoglaa.uaabhcmbacbgjaa.waabhcibecbgeccaa.yaabfjbicjdbgjeicjbab.xaabcjcidjcbhjeidjcaa.xaabbjcidjbbhjfidjcaa.yaajdidjbbfibjfidjdaa.xaajdidjabeidjfidjdaa.yaajcidjfidjfidjcaa.zaajcidjfidjfidjcaa.Aabjkidjfgcjbab.Daecigjab.Jaabbcigfaj.Daabecfbdabkjaa.papkndjkbaa.naandkldxkbaa.maanedbladajbdamadvkgaa.maanglbdajbdamadgknah.naanekanakmao.wat.9.9.y",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.gab.2aabbab.0aabdaa.jae.Kaabeaa.facceac.Iaabeaa.cabckab.Gaabfaccoab.Eaabgcsab.Daabecvaa.Caabecwaa.Caabccyaa.BaabbcAaa.Baabacndaebckaa.Aaacndbebfcciaa.zaacndbeafdeaciaa.yaacndbebfceaciaa.xaacpdaebfbebcjaa.waacqdaedcjaa.xaacDgbaa.xaacBgahbgaaa.xaaczhbdbgaaa.yaacgbacbbacmdfaa.zaacgbacbbacjdehbdahaaa.zaacgbacbbachddhbdahdaa.zaacgbacbbacfhadbhbdahfaa.Aaacgbacbbacfhbdahiaa.Aaacqgahkaa.rad.eaacpgbhkaa.qaabdab.caacabcckgdhiaa.saabeadcabgcggehhaa.saabhaacbbhcegfhgaa.taabhccbhcdgghfaa.taabhcdbiccghhcaa.vaabhcdbhcdgeccab.xaabejbidjabgibjfidjbaa.xaabcjcidjcbdicjfidjcaa.xabbajcidjfbaicjfidjcaa.yaajdidjfidjfidjdaa.yaajcidjfidjfidjcaa.xaa.aaajcidjfidjfidjcaa.vabnaaa.aaajbidjfidjfidjbaa.uabncaa.babjdcajdcdgbjdgdjaag.paaneaa.dadbacigiaakgaa.oaaneaa.gaabccigekbdgkbaa.maangaa.eacbdcebddlkaaa.naangafkgdpkfaa.maanikedpkgaf.naanidajbdambdhkfah.taanjjbdamadbkfag.Caekadbkgag.Naakcag.Vac.S",
+   ".9.9.9.9.9.9.9.9.9.9.Tab.2aabbaa.1aabbaa.1aabbaa.0aabdaa.Zaabdaa.Zaabdaa.Zaabdaa.Zaabdaa.Waccabdcaac.Saacdbdcdaa.Qaacebdceaa.Oaacfbdcfaa.Maacgbdcgaa.Kaacgbfcgaa.Jaacgbfcgaa.Iaachbfchaa.Haachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Daackbdckaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Aadczad.vabbfcvbfab.saabhcvbhaa.qaabjctbjaa.paabhidjfidjfidbhaa.oaabfjcidjfiabbiajfidjcbfaa.naabbadjcidjfiabbiajfidjcadbbaa.oab.baajdidjfbdjfidjdaa.bab.uaajcidjfbdjfidjcaa.zaajcidjebfjeidjcaa.Aaajbidjdbhjdidjbaa.Cabjhbhjhab.Faecbbjcbae.Aambdcdbdam.saakqcdkqaa.qaakbdbladajadbmadBkbaa.paakbdalbdajbdambdAkbaa.qaakLaa.saL.9.9.7",
+   ".9.9.9.9.9.9.9.9.9.Xab.2aabbaa.1aabbaa.1aabbaa.1aabbaa.0aabdaa.Zaabdaa.Zaabdaa.Zaabdaa.Xabcabdcaab.Tabccbdccab.Qaacebdceaa.Oaacfbdcfaa.Maacgbdcgaa.Kaachbdchaa.Jaacgbfcgaa.Iaachbfchaa.Haachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Daackbdckaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Aadczad.vabbfcvbfab.saabhcvbhaa.qaabjctbjaa.paabiicjfidjficbiaa.oaabfjcidjfiabbiajfidjcbfaa.naabbadjcidjfiabbiajfidjcadbbaa.oab.baajdidjfbdjfidjdaa.bab.taajdidjfbejeidjdaa.yaajcidjfbfjdidjcaa.zaajcidjebgjdidjcaa.Aabjibijhab.Dafccbjcaaf.zaj.baacbbcccbdaa.Eaakjadbaaacfac.Dabkbdbladajadbmadbkmam.qaanddalbdajbdambdoklab.naanekfdakadBkbaa.laangafkndokbaa.laangaa.eaokoaa.nag.uao.9.9.b",
+   ".9.9.9.9.9.9.9.9.9.Xab.2aabbaa.1aabbaa.1aabbaa.1aabbaa.0aabdaa.Zaabdaa.Zaabdaa.Zaabdaa.Xabcabdcaab.Tabccbdccab.Qaacebdceaa.Oaacfbdcfaa.Maacgbdcgaa.Kaachbdchaa.Jaacgbfcgaa.Iaachbfchaa.Haachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Daackbdckaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Daaczaa.Aadczad.vabbfcvbfab.saabhcvbhaa.qaabjctbjaa.paabiicjfidjficbiaa.oaabfjcidjfiabbiajfidjcbfaa.naabbadjcidjfiabbiajfidjcadbbaa.oab.baajdidjfbdjfidjdaa.bab.taajdidjebejfidjdaa.yaajcidjdbfjfidjcaa.zaajcidjdbgjeidjcaa.Aabjhbijiab.Dafcabjccaf.Laabdccbccbaa.baj.Gaccfaabaadkjaa.paqkmdjkbaa.naandkldxkbaa.maanedbladajbdamadvkgaa.maanglbdajbdamadgknah.naanekanakmao.wat.9.9.y",
+   ".9.9.9.9.9.9.9.9.9.9.Tab.2aabbaa.1aabbaa.1aabbaa.0aabdaa.Zaabdaa.Zaabdaa.Zaabdaa.Zaabdaa.Waccabdcaac.Saacdbdcdaa.Qaacebdceaa.Oaacfbdcfaa.Maacgbdcgaa.Kaacgbfcgaa.Jaacgbfcgaa.Iaachbfchaa.Haachbfchaa.Gaacibfciaa.Faacibfciaa.Faacibfciaa.Eaacjbfcjaa.Daackbdckaa.Daaczaa.Daaczaa.tae.eaaczaa.eae.iaabeac.baaczaa.bacbeaa.iaabgacczacbgaa.jaabjczbjaa.kaabjcxbjaa.maabkctbkaa.oabbictbiab.raabgcvbgaa.uabbecvbeab.xacbacxbaac.Baaczaa.Daaczaa.Eaacxaa.Eabcxab.Caajbidjfidjfidjbaa.Aaajcidjfiabbiajfidjcaa.zaajcidjfiabbiajfidjcaa.yaajdidjfbdjfidjdaa.yaajcidjfbdjfidjcaa.xaa.aaajcidjebfjeidjcaa.vabnaaa.aaajbidjdbhjdidjbaa.uabncaa.babjhbhjhag.paaneaa.daecbbjcbaekgaa.oaaneaa.iaabdcdbdkedgkbaa.maangaa.eafkacfdokaaa.naangafkgdpkfaa.maanikedpkgaf.naanidajbdambdhkfah.taanfdancjbdamadbkfag.Caekadbkgag.Naakcag.Vac.S"
+  ]
+ },
+ "sloth": {
+  "w": 58,
+  "h": 68,
+  "scale": 1.5,
+  "anchor": [
+   29,
+   64
+  ],
+  "dirs": {
+   "down": {
+    "idle": 0,
+    "walk": [
+     1,
+     0,
+     2,
+     0
+    ],
+    "attack": 3
+   },
+   "right": {
+    "idle": 4,
+    "walk": [
+     5,
+     4,
+     6,
+     4
+    ],
+    "attack": 7
+   },
+   "up": {
+    "idle": 8,
+    "walk": [
+     9,
+     8,
+     10,
+     8
+    ],
+    "attack": 11
+   }
+  },
+  "palette": [
+   "#0b0f1a",
+   "#1c6fd6",
+   "#4fa8ff",
+   "#fffaf2",
+   "#e5484d",
+   "#66763f",
+   "#8ea05f",
+   "#f1e3c0",
+   "#5c4a35",
+   "#ffb01f",
+   "#17151c",
+   "#25232d",
+   "#dbe7f2",
+   "#e8a100",
+   "#c4cf95"
+  ],
+  "frames": [
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.sam.Pacbeccbeac.Kabbacebfcebbab.Haabacbbbalbbccbaab.Eaabacbac.lacbbcbbaaa.Daacabaaa.iad.eabbacbbaaa.Baabacaaa.iaaddaa.fabcbbaaa.Aaacabaaa.haadbabdbaa.gaacbaa.Aaacabaaa.iaf.haabacabaaa.zaacabaaa.jaaebaa.jaabacaaa.zaabacaaa.jaaebaa.kaacabaaa.yaabacadaab.haaebaa.kaacbaa.zaaddaa.fad.aab.iaabacaaa.zaadbfadaaa.badfcabfbaa.haabacabaaa.xaafeaa.aaafcaafhac.faacabaaa.xaafeabfpaa.eaacabaaa.yaafdabfpaa.eaacabaaa.yaagdaafcglfcaa.daacabaaa.xaagdaagfhhgfaa.caacabaaa.xaagdaagdhlgdaa.caabbaa.xaagghpgcaa.baabacaaa.xaagfhrgcaa.aaabacaaa.xaagfhbidhfidhbgcaa.aaabacaaa.waagfhbifhdifhbgcabbacaaa.waagfhaighdighagcabbacaaa.waagfiadajakcjaiahdiajakcjadaiagcabbacaaa.waagfiadajakcjaialdiajakcjadaiagcabbbaa.waagfibdajakajaiahaldhaiajakajadaibgcabbbaa.waagfifhclbhcifgbabmabbmaaa.vaagfiehjiegbabmeaa.vaageibhcibhfibhcibgbabmeaa.vaagdaagbheifhegbab.aaamcnamaaa.vaagihlgdaa.baamcnamaaa.vaageabgdhhgdab.caameaa.waageaagoaa.eaamdaa.yaaguaa.ead.zaaguab.Iaagvaa.Iabgiobgjaa.Jaagfofgiaa.Iaageohghaa.Iaagdojgdfcaa.Jaagcojgcfeaa.Iaagdohgdfeaa.Iaagdohgddafadafadaaa.Iaafbgcofgcfbdafadbaa.Iaafcgkfcdaaadaaa.Kaafadafadbgbaagcdbfadafaaa.aaa.Mag.aah.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.sam.Pacbeccbeac.Kabbacebfcebbab.Haabacbbbalbbccbaab.Eaabacbac.fad.bacbbcbbaaa.Daacabaaa.haaddaa.dabbacbbaaa.Baabacaaa.haadfaa.eabcbbaaa.Aaacabaaa.haadaaddaaa.gaacbaa.Aaacabaaa.iabebab.haabacabaaa.zaacabaaa.jaaebaa.jaabacaaa.zaabacaaa.jaaebaa.kaacabaaa.yaabacadaab.hac.aab.iaacbaa.zaaddaa.cab.aaafbabfbaa.haabacaaa.zaadbfadaaa.baafbaafhab.faabacabaaa.xaafeaa.aaafnaa.faacabaaa.xaafeabfpaa.eaacabaaa.yaafdabfbgkfdaa.daacabaaa.xaagdaagghfggaa.caacabaaa.xaagdaagdhlgeaa.baacabaaa.xaaghhngdaa.baabbaa.xaagghpgdaa.aaabacaaa.xaagfhbidhfidhbgcaa.aaabacaaa.waagfhbifhdifhbgbaa.aaabacaaa.waagfhaighdighagcabbacaaa.waagfibjakcjaiahdiajakcjaibgcabbacaaa.waagfiadajakcjaialdiajakcjadaiagcabbacaaa.waagfibdajakajaiahaldhaiajakajadaibgcabbbaa.waagficdajaiahbldhbiajadaicgbaa.aaabbaa.waagfiehjiegbabmabbmaaa.waageichbibhfibhbicgbabmeaa.vaagdaagbhdihhdgbab.aaameaa.vaaghhngcaa.baamcnamaaa.vaageabgchjgcab.caamcnamaaa.waageaagoaa.eaameaa.waagvaa.daamdaa.yaaguaa.ead.Aaagtab.Jaaguaa.Jabgfofghaa.Jaageohghaa.Haageojggaa.Iabgcojgdfcaa.Jaagcojgcfeaa.Iaagdohgdfeaa.Iaafbgcofgcabdafadafadaaa.Iaafbglfbdafadbaa.Kaadafadbgffedaaadaaa.Maifadbfadafaaa.aaa.Waf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.sam.Pacbeccbeac.Kabbacebfcebbab.Haabacbbbalbbccbaab.Eaabacbac.fad.bacbbcbbaaa.Daacabaaa.haaddaa.dabbacbbaaa.Baabacaaa.haadfaa.eabcbbaaa.Aaacabaaa.haadaaddaaa.gaacbaa.Aaacabaaa.iabebab.haabacabaaa.zaacabaaa.jaaebaa.jaabacaaa.zaabacaaa.jaaebaa.kaacabaaa.yaabacadaab.hac.aab.iaacbaa.zaaddaa.cab.aaafbabfbaa.haabacaaa.zaadbfadaaa.baafbaafhab.faabacabaaa.xaafeaa.aaafnaa.faacabaaa.xaafeabfpaa.eaacabaaa.yaafdabfbgkfdaa.daacabaaa.xaagdaagghfggaa.caacabaaa.xaagdaagdhlgeaa.baacabaaa.xaaghhngdaa.baabbaa.xaagghpgdaa.aaabacaaa.xaagfhbidhfidhbgcaa.aaabacaaa.waagfhbifhdifhbgbaa.aaabacaaa.waagfhaighdighagcabbacaaa.waagfibjakcjaiahdiajakcjaibgcabbacaaa.waagfiadajakcjaialdiajakcjadaiagcabbacaaa.waagfibdajakajaiahaldhaiajakajadaibgcabbbaa.waagficdajaiahbldhbiajadaicgbaa.aaabbaa.waagfiehjiegbabmabbmaaa.waageichbibhfibhbicgbabmeaa.vaagdaagbhdihhdgbab.aaameaa.vaaghhngcaa.baamcnamaaa.vaageabgchjgcab.caamcnamaaa.waageaagoaa.eaameaa.waagvaa.daamdaa.yaaguaa.ead.Aaagtab.Jaaguaa.Jabgfofghaa.Jaageohghaa.Haageojggaa.Iabgcojgdfcaa.Jaagcojgcfeaa.Iaagdohgdfeaa.Jabgcofgcfbdafadafadaaa.Iaafbglfbdafadbaa.Iaaffgfdafbdaacdaaa.Kaafadafadcai.caa.Maf.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.Dag.Uadbgae.Nabbbclbbac.Jaabaccbcadbecdbaab.Gaabacbbaad.dagbaccbaaa.Eaabacabaab.oabbacbbaaa.Daacbaa.sabbacbaa.Baabacabaaa.had.iaabacbaa.Aaabacaaa.haaddaa.iabcbaa.zaacbaa.gaadbabdbaa.iaabacabaaa.yaacabaaa.haf.kaabacaaa.yaacabaaa.iaaebaa.maacabaaa.xaabacaaa.iaaebaa.maabacaaa.xaacadaab.haaebaa.maabacabaaa.waaddaa.fad.aab.laacabaaa.waadbfadaaa.badfcabfbaa.kaabacaaa.vaafeaa.aaafcaafhac.haabacaaa.vaafeabfpaa.gaabacaaa.waafdabfpaa.gaabcaa.vaagdaafcglfcaa.faamabbaa.uaagdaagfhhgfaa.daameaa.taagdaagdhlgdaa.daameaa.taagghpgcaa.caamanamanamaaa.taagfhrgcaa.baamanamanamaaa.taagfhbidhfidhbgcaa.baameaa.saagfhbifhdifhbgcaa.aaameaa.saagfhaighdighagcaa.bae.taagfiadajakcjaiahdiajakcjadaiagcaa.Aaagfiadajakcjaialdiajakcjadaiagcaa.Aaagfibdajakajaiahaldhaiajakajadaibgcaa.Aaagfifhclbhcifgbaa.Baagfiehjiegbaa.Caageibhcibhfibhcibgbaa.Caagdaagbheifhegbab.Daagihlgdaa.Eaageabgdhhgdab.Gaageaagoaa.Jaaguaa.Iaaguab.Iaagvaa.Iabgiobgjaa.Jaagfofgiaa.Iaageohghaa.Iaagdojgdfcaa.Jaagcojgcfeaa.Iaagdohgdfeaa.Iaagdohgddafadafadaaa.Iaafbgcofgcfbdafadbaa.Iaafcgkfcdaaadaaa.Kaafadafadbgbaagcdbfadafaaa.aaa.Mag.aah.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zai.Uabbacfbbac.Qaabaccbecdbaab.Naabacabaaibbcbbaaa.Maacbaa.iacbacabaaa.Kaabacaae.iaabacbaa.Jaacabaaaddaa.iaabacbaa.Iaacabadbabdbaa.iaabacabaaa.Haacabaaf.kaabacaaa.Gaabacabaabebaa.maacabaaa.Eaadabadabaabebaa.maabacaaa.Eaadafadcaaebaa.maabacabaaa.Daadafadafadaac.aac.kaacabaaa.Daafhaafcaa.jaacabaaa.Daafmab.haacabaaa.Daafoaa.gaabacaaa.Caafqaa.faabacaaa.Caafbglfcaa.faabacaaa.Baagmhegaaa.eaabbaa.Aabgkhiaa.daabacaaa.zaaglhkaa.caacabaaa.zaagkhmaa.baacabaaa.zaagkhbiehfaa.baacabaaa.yaagkhaihhfaa.aaacabaaa.yaagkhaihhfaa.aaabbaa.yaagkiddajakcjaheaa.aaabbaa.yaagkiddajakchcldabbbmaaa.xaagkiedajchcldaameaa.xaagjifdahflbabmeaa.xaagjiehhiaaa.aaamcnamaaa.xaagkibhdibhbicaa.aaamcnamaaa.yaagkhgibhbaa.baameaa.yaaglhiaa.caamdaa.zaagnheab.ead.Baagqaa.Maagpaa.Nabgoaa.Maagqaa.Maagraa.Maagjodgcaa.Laagjofgbaa.Laagjofgbaa.Maagiogaa.Naagiofgaaa.Oaagioegaaa.Paagiocfbaa.Paafagjfcaa.Qaadafadagddafadafadaaa.Sal.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zai.Uabbacfbbac.Qaabaccbecdbaab.Naabacabaaibbcbbaaa.Maacbad.facbacabaaa.Kaabacabaddaa.haabacbaa.Jaacbdfaa.haabacbaa.Iaacadbaddaaa.iaabacabaaa.Haacabaabebab.kaabacaaa.Gaabacabaabebaa.maacabaaa.Eaadabadabaabebaa.maabacaaa.Eaadafadcac.bab.jaabacabaaa.Daadafadafadafcabfbaa.jaacabaaa.Daaflac.haacabaaa.Daafoaa.gaacabaaa.Caafqaa.faabacaaa.Caafcgkfcaa.faabacaaa.Baagmhegaaa.eaabacaaa.Baagkhiaa.daabbaa.Aaagkhkaa.caabacaaa.zaagkhmaa.baacabaaa.zaagkhciahaiahgaa.baacabaaa.yaagkhbighfaa.aaacabaaa.yaagkhaihhfaa.aaacabaaa.yaagkiddajakcjaheaa.aaabbaa.yaagkiddajakcjahbldabbbaa.yaagkiddbjakajahcldabbbmaaa.yaagjifdahflbabmeaa.xaagjifhhaa.aaameaa.xaagjidhciahdibaa.aaamcnamaaa.yaagkhfidhaaa.baamcnamaaa.yaaglhiaa.caameaa.yaagmhgaa.daamdaa.zaagrab.fad.Baagpaa.Naagpaa.Naagpaa.Maagraa.Maagjodgcaa.Maagjoegbaa.Laagjofgbaa.Maagiogaa.Naagiogaa.Naagjoegaaa.Oabgiocfbaa.Paaglfbaa.Paafdgefadafaab.Raadafadafadaaf.Uae.9.9.9.r",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.zai.Uabbacfbbac.Qaabaccbecdbaab.Naabacabaaibbcbbaaa.Maacbad.facbacabaaa.Kaabacabaddaa.haabacbaa.Jaacbdfaa.haabacbaa.Iaacadbaddaaa.iaabacabaaa.Haacabaabebab.kaabacaaa.Gaabacabaabebaa.maacabaaa.Eaadabadabaabebaa.maabacaaa.Eaadafadcac.bab.jaabacabaaa.Daadafadafadafcabfbaa.jaacabaaa.Daaflac.haacabaaa.Daafoaa.gaacabaaa.Caafqaa.faabacaaa.Caafcgkfcaa.faabacaaa.Baagmhegaaa.eaabacaaa.Baagkhiaa.daabbaa.Aaagkhkaa.caabacaaa.zaagkhmaa.baacabaaa.zaagkhciahaiahgaa.baacabaaa.yaagkhbighfaa.aaacabaaa.yaagkhaihhfaa.aaacabaaa.yaagkiddajakcjaheaa.aaabbaa.yaagkiddajakcjahbldabbbaa.yaagkiddbjakajahcldabbbmaaa.yaagjifdahflbabmeaa.xaagjifhhaa.aaameaa.xaagjidhciahdibaa.aaamcnamaaa.yaagkhfidhaaa.baamcnamaaa.yaaglhiaa.caameaa.yaagmhgaa.daamdaa.zaagrab.fad.Baagpaa.Naagpaa.Naagpaa.Maagraa.Maagjodgcaa.Maagjoegbaa.Laagjofgbaa.Maagiogaa.Naagiogaa.Naagjoegaaa.Oabgiocab.Qaafagjfcaa.Qaadafagffeaa.Ragdafadafadaaa.Zae.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.ead.0aaddaa.Yaadbabdbaa.haf.Kaf.gabbbccbaab.Jaaebaa.gaabaccbccbbaaa.Iaaebaa.cadbacbbaaebacbaa.Haaebaa.baaddcabaab.eaabacabaaa.Gac.aacdbfadabaaa.haabacaaa.Cadfcaaffdaaa.iaabacaaa.Baafoaa.jaacabaaa.zaafpaa.jaacabaaa.yaafqaa.jaacabaaa.yaafbglfcaa.jaacabaaa.xaagmhegaaa.iaacabaaa.wabgkhiaa.haacabaaa.vaaglhkaa.gaacabaaa.vaagkhmaa.eaabacaaa.waagkhbiehfaa.eaacbaa.vaagkhaihhfaa.caabcaa.vaagkhaihhfaa.baamabbaa.waagkiddajakcjaheaa.aaameaa.vaagkiddajakchcldabmeaa.vaagkiedajchcldabmanamanamaaa.waagjifdahflbabmdnamaaa.waagjiehhiaaa.aaameaa.yaagjibhdibhbicaa.baamdaa.yaagkhgibhbaa.dad.Aaagkhiaa.Kabgkheab.Maagoaa.Naagoaa.Nabgoaa.Maagqaa.Maagraa.Maagjodgcaa.Laagjofgbaa.Laagjofgbaa.Maagiogaa.Naagiofgaaa.Oaagioegaaa.Paagiocfbaa.Paafagjfcaa.Qaadafadagddafadafadaaa.Sal.9.9.9.k",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.vam.Pacbeccbeac.Kabbbcebfcebaab.Gabbaccbbalbbcbbaaa.Eaabacbbbac.laccbbaaa.Caabacbbaab.ead.iaabacaaa.Baabacbab.faaddaa.iaacabaaa.Aaacbaa.gaadbabdbaa.haabacaaa.zaabacabaaa.haf.iaabacaaa.zaacabaaa.jaaebaa.jaabacaaa.yaabacaaa.kaaebaa.jaacabaaa.yaacbaa.kaaebaa.habdacabaaa.yaacabaaa.jad.aab.eaaddaa.yaabacabaaa.fadfcabfbaa.daadafadafadaaa.xaabacaaa.faafcaafhac.aaafeaa.xaabacaaa.eaafpabfeaa.xaabacaaa.eaafpabfdaa.yaabacaaa.daafcglfcaagdaa.yaabacaaa.caagyaa.xaabbaa.babgyaa.xaacabaaa.aaagAaa.xaacabaaa.aaagkfbgnaa.xaacabaaa.aaaggfagcfbgcfagjaa.xaacabaabghfagcfbgcfagkaa.waacabaabghfagcfbgcfagkaa.waacabaabghfagcfbgcfagkaa.waabbabghfagcfbgcfagkaa.waabbabghfagcfbgcfagkaa.vaamabbmaabggfagcfbgcfagkaa.uaameabgkfbgoaa.uaameaa.aaagzaa.vaamanamcaa.baagtaagdaa.vaamanamcaa.baagtaagdaa.vaameaa.cabgpabgeaa.waamdaa.daagoabgeaa.yad.eaaguaa.Iaaguaa.Haaguaa.Iaagsab.Iabgraa.Jaagtaa.Iaagvaa.Haagtab.Iaagtaa.Kabgaaagpaa.Mabfbglfbaa.Maafcgkfdaa.Maafegbaagbffaa.Oag.aah.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.vam.Pacbeccbeac.Kabbbcebfcebaab.Gabbaccbbalbbcbbaaa.Eaabacbbbac.bad.faccbbaaa.Caabacbbaab.daaddaa.haabacaaa.Baabacbab.eaadfaa.haacabaaa.Aaacbaa.gaadaaddaaa.haabacaaa.zaabacabaaa.habebab.iaabacaaa.zaacabaaa.jaaebaa.jaabacaaa.yaabacaaa.kaaebaa.jaacabaaa.yaacbaa.kac.aab.fabdacabaaa.yaacabaaa.gab.aaafbabfbaa.daaddaa.yaabacabaaa.faafbaafhab.baadafadafadaaa.xaabacaaa.faafnaa.aaafeaa.xaabacaaa.eaafpabfeaa.xaabacaaa.dabfbgkfdaafdaa.yaabacaaa.caagyaa.xaabacaaa.caagyaa.xaabbaa.baagzaa.xaacabaaa.aaagkfbgnaa.xaacabaaa.aaaggfagcfbgcfagjaa.xaacabaabghfagcfbgcfagkaa.waacabaabghfagcfbgcfagkaa.waacabaabghfagcfbgcfagkaa.waacabaabghfagcfbgcfagkaa.waabbabghfagcfbgcfagkaa.waabbaa.aaaggfagcfbgcfagkaa.vaamabbmaabgkfbgoaa.uaameabgAaa.vaameaa.aabgtaagdaa.vaamanamcaa.baagtaagdaa.vaamanamcaa.cabgpabgeaa.vaameaa.daagoabgeaa.xaamdaa.daagvaa.yad.eaaguaa.Haaguaa.Iaagtaa.Jaagrab.Jabgraa.Jaagtaa.Iaaguaa.Iaagtaa.Jaagtaa.Kabgafcglab.Nabfbglfbaa.Oaafdgfffaa.Oaiffaa.Yaf.9.9.9.i",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.9.9.vam.Pacbeccbeac.Kabbbcebfcebaab.Gabbaccbbalbbcbbaaa.Eaabacbbbac.bad.faccbbaaa.Caabacbbaab.daaddaa.haabacaaa.Baabacbab.eaadfaa.haacabaaa.Aaacbaa.gaadaaddaaa.haabacaaa.zaabacabaaa.habebab.iaabacaaa.zaacabaaa.jaaebaa.jaabacaaa.yaabacaaa.kaaebaa.jaacabaaa.yaacbaa.kac.aab.fabdacabaaa.yaacabaaa.gab.aaafbabfbaa.daaddaa.yaabacabaaa.faafbaafhab.baadafadafadaaa.xaabacaaa.faafnaa.aaafeaa.xaabacaaa.eaafpabfeaa.xaabacaaa.dabfbgkfdaafdaa.yaabacaaa.caagyaa.xaabacaaa.caagyaa.xaabbaa.baagzaa.xaacabaaa.aaagkfbgnaa.xaacabaaa.aaaggfagcfbgcfagjaa.xaacabaabghfagcfbgcfagkaa.waacabaabghfagcfbgcfagkaa.waacabaabghfagcfbgcfagkaa.waacabaabghfagcfbgcfagkaa.waabbabghfagcfbgcfagkaa.waabbaa.aaaggfagcfbgcfagkaa.vaamabbmaabgkfbgoaa.uaameabgAaa.vaameaa.aabgtaagdaa.vaamanamcaa.baagtaagdaa.vaamanamcaa.cabgpabgeaa.vaameaa.daagoabgeaa.xaamdaa.daagvaa.yad.eaaguaa.Haaguaa.Iaagtaa.Jaagrab.Jabgraa.Jaagtaa.Iaaguaa.Iaagtaa.Jaagtaa.Kabgaacglfbaa.Mabfbglfbaa.Maaffgffdaa.Oaaffai.Qaf.9.9.9.s",
+   ".9.9.9.9.9.9.9.9.9.9.9.9.9.Gag.Taebgad.Macbbclbbab.Iabbacdbeadbcccbaaa.Gaabaccbaag.dadbacbbaaa.Eaabacbbaab.oabbacabaaa.Caacbbaab.saacbaa.Baacbbaaa.iad.haabacabaaa.zaacbab.iaaddaa.haacabaaa.yaabacabaaa.iaadbabdbaa.gaacabaaa.yaacabaaa.kaf.haabacaaa.xaabacaaa.maaebaa.iaabacaaa.xaacabaaa.maaebaa.iaacabaaa.waabacabaaa.maaebaa.habdacaaa.waabacaaa.mad.aab.eaaddaa.waacabaaa.iadfcabfbaa.daadafadafadaaa.vaacabaaa.haafcaafhac.aaafeaa.vaacabaaa.gaafpabfeaa.uaabcaa.gaafpabfdaa.vaabbmaaa.faafcglfcaagdaa.uaameaa.daagyaa.taameaa.cabgyaa.taamanamanamaaa.baagAaa.taamanamanamaaa.baagkfbgnaa.taameaa.baaggfagcfbgcfagjaa.taameaa.aaaghfagcfbgcfagkaa.tae.baaghfagcfbgcfagkaa.Aaaghfagcfbgcfagkaa.Aaaghfagcfbgcfagkaa.Aaaghfagcfbgcfagkaa.Baaggfagcfbgcfagkaa.Baagkfbgoaa.Caagzaa.Eaagtaagdaa.Eaagtaagdaa.Fabgpabgeaa.Gaagoabgeaa.Haaguaa.Iaaguaa.Haaguaa.Iaagsab.Iabgraa.Jaagtaa.Iaagvaa.Haagtab.Iaagtaa.Kabgaaagpaa.Mabfbglfbaa.Maafcgkfdaa.Maafegbaagbffaa.Oag.aah.9.9.9.i"
   ]
  },
  "snail": {

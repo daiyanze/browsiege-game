@@ -27,6 +27,8 @@ export const teeth = (x0, x1, y, h, n) => Array.from({ length: n }, (_, i) => {
 }).join('');
 /** The upper body rises a little with every step. */
 export const bob = (p, s) => G(`translate(0,${p.step ? -10 : 0})`, s);
+/** Which way something hanging swings with a step. */
+export const sway = (p, n) => (p.step === 1 ? n : p.step === 2 ? -n : 0);
 /** Makes the whole figure smaller without lifting it off the ground. */
 export const size = (k, s) => G(`translate(250,560) scale(${k}) translate(-250,-560)`, s);
 

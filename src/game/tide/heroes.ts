@@ -8,7 +8,8 @@ import { Dir } from '../sprites';
 import { HERO_ART } from '../generated/hero-art';
 import { Pic } from './art';
 import { BITE, BOUNCE, CLONE, CRY, HOOK, HeroId, LIKES, RAM, SLIME, SPIKES, TRASH } from './data';
-import { Rect, rectPic } from './arms';
+import { Rect, thrown } from './arms';
+import { MoreActs } from './heroes-more';
 import type { Foe, Shot, Tide } from './tide';
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -81,14 +82,8 @@ interface Clone {
 /** What some of them throw. */
 const BAG: Rect[] = [['#3b4358', 2, 4, 10, 9], ['#3b4358', 1, 6, 12, 6], ['#565f78', 3, 5, 3, 3], ['#3b4358', 5, 1, 4, 3], ['#e5484d', 5, 4, 4, 1]];
 const HEART: Rect[] = [['#ff3b5c', 1, 0, 3, 5], ['#ff3b5c', 6, 0, 3, 5], ['#ff3b5c', 0, 1, 10, 4], ['#ff3b5c', 2, 5, 6, 2], ['#ff3b5c', 4, 7, 2, 1], ['#ffd0dc', 1, 1, 2, 2]];
-const pics = new Map<Rect[], Pic>();
-const thrown = (rects: Rect[], w: number, h: number): Pic => {
-  let pic = pics.get(rects);
-  if (!pic) pics.set(rects, (pic = rectPic(w, h, rects, 1)));
-  return pic;
-};
 
-type Add = Parameters<Tide['standing']>[0];
+export type Add = Parameters<Tide['standing']>[0];
 
 /** What the chosen hero does by itself during a wave. */
 export class HeroAct {
@@ -115,7 +110,12 @@ export class HeroAct {
   /** Kangaroo. */
   clones: Clone[] = [];
 
-  constructor(private m: Tide) {}
+  /** The third batch of heroes. */
+  readonly more: MoreActs;
+
+  constructor(private m: Tide) {
+    this.more = new MoreActs(m, this);
+  }
 
   clear(): void {
     this.cd = 0.8;
@@ -127,17 +127,19 @@ export class HeroAct {
     this.button = null;
     this.cries = [];
     this.trail = [];
+    this.more.clear();
   }
 
   /** Extra speed right now. */
   get rush(): number {
-    return this.run >= RAM.after ? RAM.speed : 0;
+    return (this.run >= RAM.after ? RAM.speed : 0) + this.more.rush;
   }
 
   /** The player took a blow. */
   hurt(): void {
     this.run = 0;
     if (this.m.hero === 'puffer') this.burst(SPIKES.hurt);
+    this.more.hurt();
   }
 
   /** Bytes were picked up. */
@@ -146,7 +148,7 @@ export class HeroAct {
   }
 
   /** Damage of a blow, with the items for close or ranged weapons. It keeps up with the waves by itself. */
-  private might(dmg: number, kind: 'melee' | 'far'): number {
+  might(dmg: number, kind: 'melee' | 'far'): number {
     return dmg * (1 + BITE.growth * this.m.wave) * Math.max(0.2, 1 + this.m.power() + this.m.stat(kind));
   }
 
@@ -173,17 +175,19 @@ export class HeroAct {
         return this.like(dt);
       case 'snail':
         return this.smear(dt);
+      default:
+        this.more.step(dt);
     }
   }
 
   /** Something thrown at angle a. */
-  private shoot(a: number, speed: number, range: number, dmg: number, more: Partial<Shot>): void {
+  shoot(a: number, speed: number, range: number, dmg: number, more: Partial<Shot>): void {
     const { g, shots } = this.m;
     const p = g.player;
     shots.push({ kind: 'ball', x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, speed, life: range / speed, dmg, mult: 0.4, block: null, back: false, seen: new Set(), blast: 0, ...more });
   }
 
-  private pose(x: number, y: number): void {
+  pose(x: number, y: number): void {
     const p = this.m.g.player;
     p.swingT = this.m.g.time;
     if (dist(x, y, p.x, p.y) > 1) p.angle = Math.atan2(y - p.y, x - p.x);
@@ -541,6 +545,7 @@ export class HeroAct {
   // ---- drawing ----------------------------------------------------------------------
 
   ground(c: CanvasRenderingContext2D): void {
+    this.more.ground(c);
     for (const s of this.trail) {
       const k = Math.min(1, (SLIME.secs - s.t) / 1.2);
       c.globalAlpha = 0.62 * k;
@@ -565,6 +570,7 @@ export class HeroAct {
 
   standing(add: Add): void {
     const { g } = this.m;
+    this.more.standing(add);
     for (const c of this.clones) {
       // The last second blinks.
       if (c.t < 1 && Math.floor(c.t * 10) % 2) continue;
@@ -580,6 +586,7 @@ export class HeroAct {
 
   above(c: CanvasRenderingContext2D): void {
     for (const b of this.bites) this.drawBite(c, b.x, b.y - HAND_Z + 4, b.t / 0.22);
+    this.more.above(c);
     this.drawCries(c);
     this.drawButton(c);
     const h = this.hook;

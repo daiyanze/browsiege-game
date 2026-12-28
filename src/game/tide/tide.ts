@@ -14,7 +14,7 @@ import { Rng } from '../rng';
 import { Bridge, wordsOf } from '../mod/bridge';
 import {
   BLOCK_DMG, BOOSTS, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LEVEL_MULT, MAX_FOES, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
-  MAX_DASH, PINS, PLAYER, RAISE_ODDS, ROCKET_BLAST, SLOTS, SLOT_OFFER, STAT_RANGE, STEAL_PER_SEC, Stat, TIMER, UPGRADE_PRICE, VIDEO, WHEEL, WeaponId, rerollPrice, tierOdds, waveBonus,
+  MAX_DASH, PINS, PLAYER, RAISE_ODDS, ROCKET_BLAST, SLOTS, SNIP, SLOT_OFFER, STAT_RANGE, STEAL_PER_SEC, Stat, TIMER, UPGRADE_PRICE, VIDEO, WHEEL, WeaponId, rerollPrice, tierOdds, waveBonus,
 } from './data';
 import { Rules, hpGrowth, waveSpec } from './rules';
 import { Pic, foePic, ownPic } from './art';
@@ -93,6 +93,8 @@ export interface Foe {
   shieldT: number;
   /** Slowed down for so long. */
   lagT: number;
+  /** Stands still for so long. */
+  stunT?: number;
   hitT: number;
   walk: number;
   text: string;
@@ -299,7 +301,7 @@ export class Tide implements ModeLayer {
   private hovers = false;
   t = 0;
   private phaseT = 0;
-  private graceT = 0;
+  graceT = 0;
   private orbit = 0;
   private arcs: { a: number; t: number; r: number }[] = [];
   private nextId = 1;
@@ -1014,7 +1016,7 @@ export class Tide implements ModeLayer {
     p.moving = mx !== 0 || my !== 0;
     if (p.moving) {
       const sp = (this.rules.player.speed * HEROES[this.hero].speed * this.pace() * this.drag()) / Math.max(1, Math.hypot(mx, my));
-      p.x += mx * sp * dt;
+      p.x += mx * sp * (this.hero === 'crab' ? 1 + SNIP.side : 1) * dt;
       p.y += my * sp * dt;
       p.walk += dt;
       // Look where you walk unless a weapon has something to aim at.
@@ -1103,8 +1105,12 @@ export class Tide implements ModeLayer {
       f.cd -= dt;
       f.shieldT -= dt;
       f.lagT -= dt;
-      f.walk += dt;
       const s = this.rules.foes[f.kind];
+      if (f.stunT && f.stunT > 0 && !s.heavy) {
+        f.stunT -= dt;
+        continue;
+      }
+      f.walk += dt;
       const own = this.rules.own.foes[f.kind];
       // A push from a hammer or shield wears off quickly.
       f.x += f.vx * dt;
@@ -1128,7 +1134,8 @@ export class Tide implements ModeLayer {
       else if (f.kind === 'timer' && f.state === 'aim') this.countDown(f, dt);
       else {
         let speed = s.speed * this.foePace(f);
-        let a = Math.atan2(p.y - f.y, p.x - f.x);
+        const seen = this.act.more.seen || p;
+        let a = Math.atan2(seen.y - f.y, seen.x - f.x);
         if (f.kind === 'note') a += Math.sin(this.t * 3 + f.id) * 0.5;
         else if (f.detourT > 0) {
           f.detourT -= dt;
@@ -1136,7 +1143,7 @@ export class Tide implements ModeLayer {
         }
         const ox = f.x;
         const oy = f.y;
-        const d = dist(f.x, f.y, p.x, p.y);
+        const d = dist(f.x, f.y, seen.x, seen.y);
         if (f.kind === 'timer' && d < TIMER.near) {
           f.state = 'aim';
           f.t = TIMER.secs;
@@ -1442,7 +1449,7 @@ export class Tide implements ModeLayer {
   hurt(raw: number): void {
     const g = this.g;
     const p = g.player;
-    if (this.graceT > 0 || this.phase !== 'fight') return;
+    if (this.graceT > 0 || this.phase !== 'fight' || this.act.more.safe) return;
     this.graceT = PLAYER.graceSecs;
     if (this.rng.next() < this.stat('dodge')) {
       this.number(p.x, p.y - 58, '0', COLORS.cyan);
@@ -1993,7 +2000,7 @@ export class Tide implements ModeLayer {
   private collect(dt: number): void {
     const g = this.g;
     const p = g.player;
-    const reach = this.rules.player.magnet * (1 + this.stat('magnet') + (this.hero === 'raccoon' ? TRASH.magnet : 0));
+    const reach = this.rules.player.magnet * (1 + this.stat('magnet') + (this.hero === 'raccoon' ? TRASH.magnet : 0) + this.act.more.magnet);
     for (let i = g.pickups.length - 1; i >= 0; i--) {
       const k = g.pickups[i];
       k.t += dt;
@@ -2395,6 +2402,7 @@ export class Tide implements ModeLayer {
     this.clearField();
     this.g.dress(null);
     this.g.player.flies = false;
+    this.act.clear();
     this.ui.dispose();
   }
 

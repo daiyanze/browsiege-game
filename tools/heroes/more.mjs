@@ -1,8 +1,5 @@
 // The second batch of heroes. See shapes.mjs for the rules.
-import { E, G, K, MIR, P, PINK, R, RED, S, W, bob, eye, eyes, feet, foot, fuzz, size, teeth } from './lib.mjs';
-
-/** Which way something hanging swings with a step. */
-const sway = (p, n) => (p.step === 1 ? n : p.step === 2 ? -n : 0);
+import { E, G, K, MIR, P, PINK, R, RED, S, W, bob, eye, eyes, feet, foot, fuzz, size, sway, teeth } from './lib.mjs';
 
 // ---- raccoon: carries the recycle bin and throws what is in it ------------------------------
 const raccoon = (() => {

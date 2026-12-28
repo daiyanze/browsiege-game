@@ -57,7 +57,7 @@ try {
       press('Escape');
       press('ArrowRight');
     }
-    // Past the last one comes the first, and a row down is six on.
+    // Past the last one comes the first, and a row down is eight on.
     r.round = t.hero;
     press('ArrowDown');
     r.down = t.hero;
@@ -70,8 +70,8 @@ try {
     r.back = t.phase === 'pick' && t.ui.hot.length;
     return r;
   });
-  check('twelve heroes to choose from, and a way back from the weapons', pick.cards === 12 && pick.round === 'badger' && pick.down === 'puffer' && pick.click === 'bat' && pick.step === 'Digit1,Digit2,Digit3,Escape' && pick.back === 14, JSON.stringify(pick));
-  check('everyone has a look of their own, and the badger wears the player\'s', pick.own && pick.different === 12 && pick.sizes.every(Boolean));
+  check('twenty-four heroes to choose from, and a way back from the weapons', pick.cards === 24 && pick.round === 'badger' && pick.down === 'octopus' && pick.click === 'bat' && pick.step === 'Digit1,Digit2,Digit3,Escape' && pick.back === 26, JSON.stringify(pick));
+  check('everyone has a look of their own, and the badger wears the player\'s', pick.own && pick.different === 24 && pick.sizes.every(Boolean));
   check('health differs', pick.hp[0] === 100 && pick.hp[1] > 100 && pick.hp[2] < 100 && pick.hp[3] < 100, pick.hp.join());
 
   const run = (fn) => page.evaluate(`(() => { const { g, t, step, press, look, stage } = window.kit; return (${fn})(); })()`);
@@ -261,20 +261,189 @@ try {
   });
   check('the snail leaves slime that slows and hurts, for a while', Object.values(snail).every(Boolean), JSON.stringify(snail));
 
+  // ---- the third batch ----
+  const beaver = await more(() => {
+    const p = stage('beaver');
+    const f = Object.assign(t.addFoe('cookie', p.x + 220, p.y), { hp: 1e6, maxHp: 1e6 });
+    step(1.2);
+    const d = t.act.more.dams[0];
+    f.x = d.x;
+    f.y = d.y + 4;
+    t.balls.push({ x: d.x, y: d.y, vx: 0, vy: 0, life: 9, dmg: 1 });
+    step(0.1);
+    return { dams: t.act.more.dams.length, out: Math.abs(f.y - d.y) > 11 || Math.abs(f.x - d.x) > 46, sawn: f.hp < 1e6, balls: t.balls.length };
+  });
+  check('the beaver\'s dam keeps foes and bullets out and saws', beaver.dams === 1 && beaver.out && beaver.sawn && !beaver.balls, JSON.stringify(beaver));
+
+  const opossum = await more(() => {
+    const p = stage('opossum');
+    t.graceT = 0;
+    t.hurt(5);
+    const hp = t.hp;
+    const lies = p.lies;
+    const f = Object.assign(t.addFoe('cookie', p.x + 90, p.y), { hp: 1e6, maxHp: 1e6 });
+    step(0.8);
+    t.graceT = 0;
+    t.hurt(5);
+    const safe = t.hp === hp && f.hp === 1e6;
+    step(0.6);
+    const x = f.x;
+    step(0.3);
+    return { lies, safe, up: !p.lies, hurt: f.hp < 1e6, stunned: f.stunT > 0 && Math.abs(f.x - x) < 20 };
+  });
+  check('the opossum plays dead unharmed, then stuns everyone around', Object.values(opossum).every(Boolean), JSON.stringify(opossum));
+
+  const capybara = await more(() => {
+    const p = stage('capybara');
+    const f = dummy('cookie', p.x + 80, p.y);
+    t.hp = 50;
+    step(3);
+    const waits = f.hp === 1e6 && t.hp === 50;
+    while (t.act.more.load < 0.97) step(1 / 60);
+    f.x = p.x + 80;
+    step(0.4);
+    return { waits, hurt: f.hp < 1e6, pushed: f.x - p.x > 85, healed: t.hp > 50 };
+  });
+  check('the capybara pushes and heals once it has loaded', Object.values(capybara).every(Boolean), JSON.stringify(capybara));
+
+  const hamster = await more(() => {
+    const p = stage('hamster');
+    dummy('cookie', p.x + 200, p.y);
+    const count = (secs) => { let n = 0; const push = t.shots.push; t.shots.push = function (...a) { n += a.length; return push.apply(this, a); }; step(secs); delete t.shots.push; return n; };
+    return [count(1.4), count(1.6), count(2)];
+  });
+  check('the hamster spits a mouthful, fills up, and spits again', hamster[0] === 14 && !hamster[1] && hamster[2] > 8, hamster.join());
+
+  const sloth = await more(() => {
+    const p = stage('sloth');
+    const ahead = [dummy('cookie', p.x + 100, p.y), dummy('cookie', p.x + 80, p.y + 70)];
+    const behind = dummy('cookie', p.x - 120, p.y);
+    ahead.forEach((f) => (f.lagT = 0));
+    behind.lagT = 0;
+    step(1);
+    return { ahead: ahead.every((f) => f.hp < 1e6 && f.lagT > 1.5), behind: behind.hp === 1e6 && behind.lagT <= 0 };
+  });
+  check('the sloth\'s cable sweeps what is ahead and slows it', sloth.ahead && sloth.behind, JSON.stringify(sloth));
+
+  const rooster = await more(() => {
+    const p = stage('rooster');
+    const f = Object.assign(t.addFoe('cookie', p.x + 110, p.y), { hp: 1e6, maxHp: 1e6 });
+    const wheel = dummy('wheel', p.x - 120, p.y);
+    step(1);
+    const x = f.x;
+    step(0.5);
+    const stood = f.stunT > 0 && Math.abs(f.x - x) < 1;
+    step(2);
+    return { stood, hurt: f.hp < 1e6, again: Math.abs(f.x - x) > 5, wheel: wheel.hp < 1e6 };
+  });
+  check('whoever hears the rooster stands still for a while', Object.values(rooster).every(Boolean), JSON.stringify(rooster));
+
+  const elephant = await more(() => {
+    const p = stage('elephant');
+    const f = dummy('cookie', p.x + 160, p.y);
+    const bomb = dummy('timer', p.x - 170, p.y);
+    // It stands still by itself, so that only the elephant could move it.
+    bomb.stunT = 9;
+    const from = bomb.x;
+    g.pickups.push({ x: p.x, y: p.y + 160, type: 'coin', value: 1, t: 0, vx: 0, vy: 0 });
+    step(1.4);
+    const near = f.x - p.x;
+    const sucked = near < 90 && f.hp === 1e6 && bomb.x === from;
+    step(1);
+    return { near, sucked, bytes: t.bytes > 0, blown: f.hp < 1e6 && f.x - p.x > near + 20 };
+  });
+  check('the elephant breathes in, then blows', elephant.sucked && elephant.bytes && elephant.blown, JSON.stringify(elephant));
+
+  const chameleon = await more(() => {
+    const p = stage('chameleon');
+    const f = Object.assign(t.addFoe('cookie', p.x + 160, p.y), { hp: 1e6, maxHp: 1e6 });
+    const shown = !p.faint;
+    step(3.6);
+    const x = p.x;
+    const y = p.y;
+    const hidden = p.faint;
+    t.graceT = 0;
+    const hp = t.hp;
+    t.hurt(5);
+    p.x -= 260;
+    step(1);
+    const lost = Math.hypot(f.x - x, f.y - y) < 120;
+    const safe = t.hp === hp;
+    step(1.6);
+    return { shown, hidden, lost, safe, back: !p.faint, hurt: f.hp < 1e6 };
+  });
+  check('nobody finds or hurts the chameleon while it is hidden', Object.values(chameleon).every(Boolean), JSON.stringify(chameleon));
+
+  const crab = await more(() => {
+    const p = stage('crab');
+    const sides = [dummy('cookie', p.x + 70, p.y), dummy('cookie', p.x - 70, p.y)];
+    const below = dummy('cookie', p.x, p.y + 90);
+    step(1);
+    const walk = (k) => { const at = [p.x, p.y]; g.input.keys.add(k); step(0.5); g.input.keys.clear(); return Math.hypot(p.x - at[0], p.y - at[1]); };
+    const r = { sides: sides.every((f) => f.hp < 1e6), below: below.hp === 1e6 };
+    for (const f of t.foes) f.dead = true;
+    return { ...r, faster: walk('KeyD') > walk('KeyW') * 1.15 };
+  });
+  check('the crab cuts to both sides and is faster sideways', Object.values(crab).every(Boolean), JSON.stringify(crab));
+
+  const shark = await more(() => {
+    const p = stage('shark');
+    p.x -= 200;
+    const row = [120, 190].map((x) => dummy('cookie', p.x + x, p.y));
+    step(1);
+    const still = row.every((f) => f.hp === 1e6);
+    const x = p.x;
+    const hp = t.hp;
+    t.graceT = 0;
+    g.input.keys.add('KeyD');
+    step(0.2);
+    t.hurt(5);
+    const safe = t.hp === hp;
+    step(0.25);
+    g.input.keys.clear();
+    return { still, safe, far: p.x - x > 200, bitten: row.every((f) => f.hp < 1e6) };
+  });
+  check('the shark dashes where it walks, unharmed, and bites all on the way', Object.values(shark).every(Boolean), JSON.stringify(shark));
+
+  const bee = await more(() => {
+    const p = stage('bee');
+    const two = [dummy('cookie', p.x + 200, p.y), dummy('cookie', p.x - 200, p.y)];
+    step(2);
+    const n = t.act.more.minis.length;
+    const both = two.every((f) => f.hp < 1e6);
+    stage('bee', 9);
+    step(0.1);
+    return { n, both, later: t.act.more.minis.length, flies: p.flies };
+  });
+  check('the bee flies, and its helpers take one foe each', bee.n === 2 && bee.both && bee.later === 4 && bee.flies, JSON.stringify(bee));
+
+  const gorilla = await more(() => {
+    const p = stage('gorilla');
+    const near = dummy('cookie', p.x + 80, p.y);
+    const far = dummy('cookie', p.x - 220, p.y);
+    const x = near.x;
+    step(1.2);
+    return { near: near.hp < 1e6, pushed: near.x > x + 20, far: far.hp === 1e6 };
+  });
+  check('the gorilla\'s key sends those ahead flying', Object.values(gorilla).every(Boolean), JSON.stringify(gorilla));
+
   // Both survive the whole range of waves without touching what is not theirs.
-  const grow = await run(() => ['croc', 'fox', 'kangaroo', 'penguin', 'bat', 'flamingo', 'snail'].map((h) => [1, 9].map((w) => {
+  const grow = await run(() => ['croc', 'fox', 'kangaroo', 'penguin', 'bat', 'flamingo', 'snail', 'hamster', 'sloth', 'rooster', 'chameleon'].map((h) => [1, 9].map((w) => {
     const p = stage(h, w);
-    const f = Object.assign(t.addFoe('cookie', p.x + (h === 'croc' ? 45 : h === 'snail' ? 20 : h === 'bat' ? 120 : 150), p.y), { hp: 1e6, maxHp: 1e6 });
+    const f = Object.assign(t.addFoe('cookie', p.x + (h === 'croc' ? 45 : h === 'snail' ? 20 : h === 'bat' || h === 'rooster' || h === 'sloth' ? 120 : 150), p.y), { hp: 1e6, maxHp: 1e6 });
     step(1.7);
     return 1e6 - f.hp;
   })));
   check('their own attacks keep up with the waves', grow.every(([a, b]) => a > 0 && b > a * 1.5), JSON.stringify(grow));
 
   const left = await run(() => {
-    stage('fox');
+    stage('chameleon');
+    t.addFoe('cookie', g.player.x + 160, g.player.y);
+    step(3.6);
+    const faint = g.player.faint;
     const worn = look() !== g.art;
     g.leaveTide();
-    return worn && look() === g.art;
+    return worn && faint && !g.player.faint && look() === g.art;
   });
   check('back in the city everyone looks as before', left);
 } finally {

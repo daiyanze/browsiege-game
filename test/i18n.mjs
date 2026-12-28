@@ -139,7 +139,7 @@ try {
     }
     await key('KeyB');
     // Every hero once.
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 24; i++) {
       await look('tide-heroes' + (i || ''), i === 5);
       await key('ArrowRight');
     }
