@@ -4,7 +4,8 @@ import SHEET_URL from 'virtual:team';
 import type { HeroId } from '../escape/heroes';
 import { COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, SLOTS, WAVES, mainKey, type Combo, type Key } from './data';
 import { Demos } from './demo';
-import { Renderer, cap, colorsOf, skillIcon } from './render';
+import { LEVELS } from './maps';
+import { Renderer, cap, colorsOf, mapPicture, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
 import { Sound } from './sound';
 import { T } from './words';
@@ -18,6 +19,7 @@ let sim: Sim;
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let touch = matchMedia('(pointer:coarse)').matches;
 let hero: HeroId = 'badger';
+let level = 0;
 let owed = 0;
 let before = 0;
 let endIn = 0;
@@ -25,7 +27,7 @@ let cast = -1;
 let drop = false;
 let told = false;
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* no storage, no memory */ } } };
-{ const h = store.get('combo-hero') as HeroId; if (HEROES.some((x) => x.id === h)) hero = h; }
+{ const h = store.get('combo-hero') as HeroId; if (HEROES.some((x) => x.id === h)) hero = h; const n = Number(store.get('combo-level')); if (LEVELS[n]) level = n; }
 
 // ---- keys -----------------------------------------------------------------------------
 const keys = new Set<string>();
@@ -127,7 +129,7 @@ function hear(events: GameEvent[]): void {
     if (e.t === 'cast') { const c = e.combo; sound.play(mainKey(c) || 'mix', mine ? 1 : 0.35); }
     else if (e.t === 'over') sound.play(e.won ? 'won' : 'lost');
     else if (e.t === 'spin' || e.t === 'stuck' || e.t === 'locked' || e.t === 'call') sound.play('warn');
-    else if (e.t === 'late') sound.play('slam');
+    else if (e.t === 'late' || e.t === 'smash') sound.play('slam');
     else if (e.t === 'hurt') { if (mine && e.n > 3) sound.play('hurt'); }
     else if (e.t === 'block' && !mine) continue;
     else if (e.t === 'freed' || e.t === 'heal') { if (e.t === 'freed') sound.play('up', 0.6); }
@@ -252,10 +254,16 @@ function choose(h: HeroId): void {
   HEROES.forEach((x, n) => $('cast').children[n].setAttribute('aria-pressed', String(x.id === h)));
   text($('role'), `${T.role[HEROES.find((x) => x.id === h)!.key]}，${T.roleMore}`);
 }
+function pick(n: number): void {
+  level = n;
+  store.set('combo-level', String(n));
+  Array.from($('levels').children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
+  text($('about'), `${T.levels[n][1]}。${T.walls}`);
+}
 function start(): void {
   sound.wake();
   store.set('combo-hero', hero);
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero });
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, level);
   begin();
 }
 function begin(): void {
@@ -270,7 +278,7 @@ function begin(): void {
   fit();
   art.cam = { x: sim.s.people[0].x, y: sim.s.people[0].y };
   (document.activeElement as HTMLElement | null)?.blur();
-  banner(T.prepBig, T.prepSub, '', 5);
+  banner(`${T.levelN(level + 1)}：${T.levels[level][0]}`, level ? T.levels[level][1] : `${T.prepBig}，${T.prepSub}`, '', 5);
 }
 function pause(): void { mode = 'pause'; show('paused'); $('resume').focus(); }
 function resume(): void { letGo(); mode = 'play'; show(null); (document.activeElement as HTMLElement | null)?.blur(); }
@@ -284,7 +292,7 @@ function finish(): void {
   text($('verdict'), won ? T.won : T.lostTitle);
   const f = sim.bossFoe();
   let story = won ? T.wonStory(T.time(secs)) : f ? T.lostBoss(Math.ceil((f.hp / f.max) * 100)) : T.lostWave(s.wave + 1);
-  if (won) { const best = Math.min(secs, +(store.get('combo-best') || Infinity)); store.set('combo-best', String(best)); story += T.best(T.time(best)); }
+  if (won) { const best = Math.min(secs, +(store.get(`combo-best-${level}`) || Infinity)); store.set(`combo-best-${level}`, String(best)); story += T.best(T.time(best)); }
   text($('story'), story);
   const body = $('score');
   body.textContent = '';
@@ -296,8 +304,11 @@ function finish(): void {
     for (const w of [p.id === 0 ? `${T.heroes[p.hero]}（${T.you}）` : T.heroes[p.hero]!, Math.round(p.dealt), Math.round(p.healed), p.raised]) tr.append(make('td', '', String(w)));
     body.append(tr);
   }
+  const more = won && level + 1 < LEVELS.length;
+  $('next').hidden = !more;
+  $('again').className = more ? 'plain' : 'go';
   show('done');
-  $('again').focus();
+  $(more ? 'next' : 'again').focus();
 }
 
 // ---- the clock -----------------------------------------------------------------------------------
@@ -314,7 +325,7 @@ function tickFrame(dt: number): void {
     const over = sim.s.phase === 'won' || sim.s.phase === 'lost';
     if (mode === 'play' && over && (endIn -= dt) <= 0) finish();
     // Behind the title the bots play by themselves.
-    if (mode === 'title' && over) { sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(); }
+    if (mode === 'title' && over) { sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, level); art.reset(); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
   }
   art.draw(sim, mode === 'pause' ? 0 : dt, owed * HZ, mode === 'title' ? { x: 550, y: 380 } : null);
@@ -345,7 +356,7 @@ const img = new Image();
 img.onload = () => {
   art = new Renderer(stage, img);
   demos = new Demos(img);
-  sim = new Sim((Math.random() * 1e9) | 0, []);
+  sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, level);
   // The title opens in the middle of things.
   for (let i = 0; i < HZ * 40; i++) sim.step({});
   for (const { id, key } of HEROES) {
@@ -374,13 +385,23 @@ img.onload = () => {
     list.append(li);
     demos.add(film, c);
   }
+  LEVELS.forEach((_, n) => {
+    const b = make('button');
+    const c = make('canvas');
+    c.width = 264; c.height = Math.round((264 * 760) / 1100);
+    mapPicture(c.getContext('2d')!, n, 264);
+    b.append(c, make('b', '', `${n + 1} ${T.levels[n][0]}`));
+    b.addEventListener('click', () => pick(n));
+    $('levels').append(b);
+  });
   buildHud();
+  pick(level);
   choose(hero);
   device();
   fit();
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
-  for (const [id, fn] of [['start', start], ['again', start], ['restart', start], ['resume', resume], ['pause', pause], ['change', () => { mode = 'title'; show('title'); fit(); }]] as const) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['start', start], ['again', start], ['next', () => { pick(level + 1); start(); }], ['restart', start], ['resume', resume], ['pause', pause], ['change', () => { mode = 'title'; show('title'); fit(); }]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   before = performance.now();
   // For the tests: a look inside, and a way to turn the clock by hand.

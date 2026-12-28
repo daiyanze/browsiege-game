@@ -8,6 +8,7 @@ import {
   BOSS, BOT, FAVOUR, FOES, H, HEROES, HP, HZ, KEYS, MAX_LEVEL, NEAR, POWER, PREP, RAISE, REACH, REST, SHOT, SKILLS, SLOTS, SPEED, TEAM, UNLOCK, W, WAVES,
   comboOf, type Combo, type FoeKind, type Key,
 } from './data';
+import { TRAP, Ways, clear, levelOf, pushOut, trapAt, within, type Rect } from './maps';
 
 const DT = 1 / HZ;
 const TAU = Math.PI * 2;
@@ -48,6 +49,8 @@ export interface Spin { from: number; turn: number; t: number; of: number }
 export interface Boss { next: number; n: number; age: number; spin: Spin | null; shield: number; stuck: number; stun: number; was: boolean; called: number; lastLock: number }
 export type Phase = 'prep' | 'wave' | 'rest' | 'boss' | 'won' | 'lost';
 export interface State {
+  /** Which map, below nought for a bare page, and those of its walls that still stand. */
+  level: number; walls: Rect[];
   tick: number; seed: number; rng: number; next: number; phase: Phase; wave: number; t: number;
   people: Person[]; foes: Foe[]; caps: Cap[]; shots: Shot[]; fires: Fire[]; zones: Zone[]; bars: Bar[]; boss: Boss | null;
   /** Foes of this wave still to come, seconds to the next of them, keys not dropped yet and kills to go for them. */
@@ -62,6 +65,7 @@ export type GameEvent =
   | { t: 'hurt' | 'fall' | 'up' | 'locked' | 'freed' | 'heal' | 'block'; id: number; x: number; y: number; n: number }
   | { t: 'key'; id: number; key: Key; x: number; y: number }
   | { t: 'made'; id: number; combo: Combo; level: number; lost: Combo | null; x: number; y: number }
+  | { t: 'smash'; at: Rect }
   | { t: 'boom'; x: number; y: number; r: number; key: Key } | { t: 'zap'; x: number; y: number; to: [number, number] }
   | { t: 'wave'; n: number } | { t: 'rest' } | { t: 'boss' } | { t: 'spin' } | { t: 'slam' } | { t: 'bars' } | { t: 'bang' } | { t: 'dots' } | { t: 'stuck' } | { t: 'broke' } | { t: 'late' } | { t: 'call' }
   | { t: 'over'; won: boolean };
@@ -83,8 +87,11 @@ export class Sim {
   s: State;
   events: GameEvent[] = [];
   readonly rng: Rng;
+  private hard: number;
+  private map: Ways | null = null;
 
-  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private hard = HARD) {
+  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, hard?: number, level = -1) {
+    this.hard = hard ?? HARD * levelOf(level).hard;
     this.rng = new Rng(seed);
     const taken = Object.values(heroes);
     // The others make up a team with as many different keys as it can have.
@@ -109,7 +116,7 @@ export class Sim {
       });
     }
     this.s = {
-      tick: 0, seed, rng: 0, next: 100, phase: 'prep', wave: -1, t: PREP, people, foes: [], caps: [], shots: [], fires: [], zones: [], bars: [], boss: null,
+      level, walls: levelOf(level).walls.map((w) => ({ ...w })), tick: 0, seed, rng: 0, next: 100, phase: 'prep', wave: -1, t: PREP, people, foes: [], caps: [], shots: [], fires: [], zones: [], bars: [], boss: null,
       queue: [], gap: 0, owed: 0, kills: 0, capIn: 0,
     };
     // Three of each key around the team: the first skill is a matter of choosing.
@@ -122,9 +129,10 @@ export class Sim {
     this.s.rng = this.rng.state;
     return JSON.stringify(this.s);
   }
-  static load(text: string, hard = HARD): Sim {
-    const sim = new Sim(0, [], {}, hard);
-    sim.s = JSON.parse(text);
+  static load(text: string, hard?: number): Sim {
+    const s: State = JSON.parse(text);
+    const sim = new Sim(0, [], {}, hard, s.level);
+    sim.s = s;
     sim.rng.state = sim.s.rng;
     return sim;
   }
@@ -132,10 +140,15 @@ export class Sim {
   // ---- looking around ---------------------------------------------------------------
   up(): Person[] { return this.s.people.filter((p) => !p.down); }
   bossFoe(): Foe | undefined { return this.s.foes.find((f) => f.kind === 'boss'); }
-  nearestFoe(p: { x: number; y: number }, range: number): Foe | null {
+  /** Ways round the walls that stand now. */
+  get ways(): Ways { return this.map?.walls === this.s.walls ? this.map : (this.map = new Ways(this.s.walls)); }
+  sees(a: { x: number; y: number }, b: { x: number; y: number }): boolean { return clear(this.s.walls, a, b); }
+  /** How fast one gets on where one stands. */
+  private ground(p: { x: number; y: number }): number { return levelOf(this.s.level).slow.some((r) => within(r, p)) ? 0.55 : 1; }
+  nearestFoe(p: { x: number; y: number }, range: number, seen = false): Foe | null {
     let best: Foe | null = null;
     let at = range;
-    for (const f of this.s.foes) { const d = dist(f, p) - f.r; if (d < at) { at = d; best = f; } }
+    for (const f of this.s.foes) { const d = dist(f, p) - f.r; if (d < at && (!seen || f.kind === 'boss' || this.sees(p, f))) { at = d; best = f; } }
     return best;
   }
   /** Where a blast of this size gets the most. A big foe counts for more. */
@@ -166,6 +179,7 @@ export class Sim {
     this.care();
     this.keycaps();
     for (const f of s.foes) { f.ox = f.x; f.oy = f.y; if (f.kind === 'boss') this.bossActs(f); else this.foeActs(f); }
+    this.terrain();
     this.flying();
     for (const f of s.fires) {
       f.t -= DT;
@@ -176,6 +190,32 @@ export class Sim {
     this.bury();
     this.direct();
   }
+
+  /** Belts carry along, traps burn, and nobody ends up in a wall. The boss goes through them. */
+  private terrain(): void {
+    const s = this.s;
+    const { belts, traps } = levelOf(s.level);
+    const people = this.up();
+    const small = s.foes.filter((f) => f.kind !== 'boss');
+    for (const b of belts) for (const o of [...people, ...small]) if (within(b, o)) { o.x += b.vx * DT; o.y += b.vy * DT; }
+    for (const t of traps) {
+      // At once when it starts to burn, and again half way through.
+      const u = Math.round(s.tick + t.at * TRAP.every * HZ) % (TRAP.every * HZ) - (TRAP.every - TRAP.burn) * HZ;
+      if (u < 0 || Math.round(u) % 24 !== 0 || !trapAt(t, s.tick).on) continue;
+      for (const p of people) if (within(t, p)) this.hit(p, TRAP.dmg * this.hard);
+      for (const f of small) if (within(t, f)) this.burn(f, TRAP.foe);
+    }
+    const boss = this.bossFoe();
+    if (boss) {
+      const hit = s.walls.filter((w) => within(w, boss, boss.r * 0.75));
+      if (hit.length) { s.walls = s.walls.filter((w) => !hit.includes(w)); for (const at of hit) this.events.push({ t: 'smash', at }); }
+    }
+    if (!s.walls.length) return;
+    for (const p of s.people) pushOut(s.walls, p, 14);
+    for (const f of small) pushOut(s.walls, f, Math.min(f.r, 20));
+  }
+  /** Harm that nobody gets the credit for. */
+  private burn(f: Foe, n: number): void { f.hp -= n; this.events.push({ t: 'hit', x: f.x, y: f.y - f.r, n: Math.round(n), big: true }); }
 
   private act(p: Person, i: Input): void {
     for (const k of p.skills) k.cd = Math.max(0, k.cd - DT * (p.over > 0 ? 2 : 1));
@@ -202,8 +242,9 @@ export class Sim {
     const d = Math.hypot(mx, my);
     if (d > 1) { mx /= d; my /= d; }
     if (d > 0.05) {
-      p.x = clamp(p.x + mx * SPEED * DT, 18, W - 18);
-      p.y = clamp(p.y + my * SPEED * DT, 34, H - 12);
+      const v = SPEED * this.ground(p) * DT;
+      p.x = clamp(p.x + mx * v, 18, W - 18);
+      p.y = clamp(p.y + my * v, 34, H - 12);
       p.walk += DT * Math.min(1, d);
       p.face = Math.abs(mx) > Math.abs(my) * 0.9 ? (mx > 0 ? 'right' : 'left') : my > 0 ? 'down' : 'up';
     } else p.walk = 0;
@@ -214,7 +255,7 @@ export class Sim {
     }
     if (i.cast >= 0) this.cast(p, i.cast);
     if ((p.cool -= DT * (p.haste > 0 ? 1.7 : 1)) <= 0) {
-      const f = this.nearestFoe(p, SHOT.range);
+      const f = this.nearestFoe(p, SHOT.range, true);
       if (f) {
         p.cool = SHOT.every;
         this.events.push({ t: 'shot', id: p.id, x: p.x, y: p.y - 20, to: [f.x, f.y - Math.min(30, f.r)] });
@@ -554,7 +595,9 @@ export class Sim {
 
   // ---- keycaps -----------------------------------------------------------------------------
   private addCap(key: Key, x: number, y: number, not = -1): void {
-    this.s.caps.push({ id: this.s.next++, key, x: clamp(x, 40, W - 40), y: clamp(y, 60, H - 40), t: 0, not });
+    const at = { x: clamp(x, 40, W - 40), y: clamp(y, 60, H - 40) };
+    pushOut(this.s.walls, at, 24);
+    this.s.caps.push({ id: this.s.next++, key, ...at, t: 0, not });
   }
   private keycaps(): void {
     const s = this.s;
@@ -611,30 +654,30 @@ export class Sim {
     f.weak = Math.max(0, f.weak - DT);
     if (f.freeze > 0) { f.freeze -= DT; return; }
     const slow = f.chill > 0 ? 0.45 : 1;
+    const pace = slow * this.ground(f);
     f.chill = Math.max(0, f.chill - DT);
     const p = this.prey(f);
     if (!p) return;
     const d = dist(p, f);
     const def = FOES[f.kind as FoeKind];
     f.act -= DT * slow;
-    const near = f.kind === 'video' ? 250 : f.r + 8;
+    const near = f.kind === 'video' && this.sees(f, p) ? 250 : f.r + 8;
     if (d > near) {
-      let vx = (p.x - f.x) / d;
-      let vy = (p.y - f.y) / d;
+      let [vx, vy] = this.ways.to(f, p);
       for (const o of this.s.foes) {
         if (o === f) continue;
         const gap = dist(o, f);
         const want = (f.r + o.r) * 0.85;
         if (gap < want) { vx += ((f.x - o.x) / (gap || 1)) * 0.9 * (1 - gap / want); vy += ((f.y - o.y) / (gap || 1)) * 0.9 * (1 - gap / want); }
       }
-      f.x += vx * def.speed * slow * DT;
-      f.y += vy * def.speed * slow * DT;
-      f.walk += DT * slow;
+      f.x += vx * def.speed * pace * DT;
+      f.y += vy * def.speed * pace * DT;
+      f.walk += DT * pace;
       if (Math.abs(vx) > 0.2) f.face = vx > 0 ? 1 : -1;
     }
     if (f.act > 0) return;
     if (f.kind === 'video') {
-      if (d > 420) return;
+      if (d > 420 || !this.sees(f, p)) return;
       f.act = def.every;
       const a = Math.atan2(p.y - f.y, p.x - f.x);
       this.s.shots.push({ x: f.x, y: f.y - 14, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, dmg: def.dmg * this.hard, t: 5 });
@@ -646,6 +689,8 @@ export class Sim {
       b.x += b.vx * DT;
       b.y += b.vy * DT;
       if ((b.t -= DT) <= 0 || b.x < -20 || b.y < -20 || b.x > W + 20 || b.y > H + 20) return false;
+      // Walls are cover. A bullet flies a little above the floor.
+      if (s.walls.some((w) => within(w, { x: b.x, y: b.y + 14 }))) return false;
       const p = this.up().find((o) => Math.hypot(o.x - b.x, o.y - 16 - b.y) < 19);
       if (p) this.hit(p, b.dmg);
       return !p;

@@ -3,6 +3,7 @@
 import { CAST } from '../escape/heroes';
 import { foePic } from '../game/tide/art';
 import { BOSS, H, KEYS, NEAR, RAISE, SKILLS, UNLOCK, W, comboOf, mainKey, type Combo, type Key } from './data';
+import { levelOf, trapAt, type Belt, type Rect } from './maps';
 import { gapAt, pushedOut, type Foe, type GameEvent, type Person, type Sim } from './sim';
 import { T } from './words';
 
@@ -101,6 +102,40 @@ interface Bit { x: number; y: number; vx: number; vy: number; t: number; of: num
 interface Ring { x: number; y: number; r: number; t: number; of: number; color: string; fill: boolean }
 interface Num { x: number; y: number; t: number; text: string; color: string; size: number }
 
+/** The walls and floors of a map, seen from above and small, for choosing one. */
+export function mapPicture(g: Ctx, n: number, w: number): void {
+  const { walls, slow, belts, traps } = levelOf(n);
+  g.save();
+  g.scale(w / W, w / W);
+  g.fillStyle = '#dbe5ea'; g.fillRect(0, 0, W, H);
+  g.fillStyle = MUD; for (const r of slow) { rounded(g, r.x, r.y, r.w, r.h, 30); g.fill(); }
+  for (const r of belts) { g.fillStyle = BELT; g.fillRect(r.x, r.y, r.w, r.h); arrows(g, r, 0, 150, 34); }
+  g.fillStyle = '#ff4d5e'; for (const r of traps) { rounded(g, r.x, r.y, r.w, r.h, 12); g.fill(); }
+  g.fillStyle = '#4f6a77'; for (const r of walls) { rounded(g, r.x - 5, r.y - 5, r.w + 10, r.h + 10, 8); g.fill(); }
+  g.restore();
+}
+const MUD = '#b9aee0';
+const BELT = '#a9c3cf';
+/** Arrows on a belt, moved along by so much. */
+function arrows(g: Ctx, r: Belt, by: number, gap: number, size: number): void {
+  const flat = r.vx !== 0;
+  const way = Math.sign(flat ? r.vx : r.vy);
+  const long = flat ? r.w : r.h;
+  g.save();
+  g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
+  g.strokeStyle = '#6f93a3'; g.lineWidth = size * 0.36; g.lineCap = g.lineJoin = 'round';
+  for (let at = (((by * way) % gap) + gap) % gap - gap; at < long + gap; at += gap) {
+    g.beginPath();
+    for (const [i, u] of [-1, 0, 1].entries()) {
+      const along = at - (i === 1 ? 0 : way * size * 0.8);
+      const off = u * size;
+      if (flat) g.lineTo(r.x + along, r.y + r.h / 2 + off); else g.lineTo(r.x + r.w / 2 + off, r.y + along);
+    }
+    g.stroke();
+  }
+  g.restore();
+}
+
 export class Renderer {
   readonly g: Ctx;
   k = 1;
@@ -168,6 +203,7 @@ export class Renderer {
         this.say(e.x, e.y - 82, T.got(T.skills[e.combo][0], e.level), '#fff', e.id === 0 ? 22 : 15); break;
       case 'cast': this.cast(sim, e); break;
       case 'boom': this.ring(e.x, e.y, e.r, COLOR[e.key][0], 0.45, true); this.spill(e.x, e.y, 22, [COLOR[e.key][0], COLOR[e.key][1], '#fff'], 230, 8); break;
+      case 'smash': this.spill(e.at.x + e.at.w / 2, e.at.y, 40, ['#8fabb8', '#4f6a77', '#e4eef2', INK], 260, 11); this.shake = Math.max(this.shake, 10); break;
       case 'zap': this.bolts.push({ path: [[e.x, e.y], e.to], t: 0, of: 0.14, wide: 3 }); break;
       case 'block': this.ring(e.x, e.y - 24, 40, COLOR.W[0], 0.25); if (e.n > 5) this.say(e.x, e.y - 60, T.blocked(e.n), COLOR.W[0], 14); break;
       case 'slam': this.slam = 0.4; this.shake = Math.max(this.shake, 14); break;
@@ -271,6 +307,7 @@ export class Renderer {
       g.fillStyle = l; g.fillRect(x - 200, 0, 400, H);
     }
     if (this.cold > 0) { this.cold -= dt; g.fillStyle = `rgba(150,230,255,${Math.max(0, this.cold) * 0.5})`; g.fillRect(0, 0, W, H); }
+    if (!this.loaded) this.ground(sim);
     this.under(sim);
     g.restore();
     for (const r of this.rings) this.drawRing(r, dt);
@@ -280,8 +317,8 @@ export class Renderer {
       g.fillStyle = '#13262b33'; g.beginPath(); g.ellipse(c.x, c.y + 13, 15, 5, 0, 0, TAU); g.fill();
       cap(g, c.key, c.x, c.y - 6 - j, 27);
     }
-    const all = [...s.foes.map((o) => ({ y: o.y, o })), ...s.people.map((o) => ({ y: o.y, o }))].sort((a, b) => a.y - b.y);
-    for (const { o } of all) 'kind' in o ? this.foe(sim, o, ...at(o)) : this.person(o, dt, ...at(o));
+    const all: { y: number; o: Foe | Person | Rect }[] = [...s.walls.map((o) => ({ y: o.y + o.h, o })), ...s.foes.map((o) => ({ y: o.y, o })), ...s.people.map((o) => ({ y: o.y, o }))].sort((a, b) => a.y - b.y);
+    for (const { o } of all) 'w' in o ? this.wall(o) : 'kind' in o ? this.foe(sim, o, ...at(o)) : this.person(o, dt, ...at(o));
     for (const z of s.zones) if (z.kind === 'turret') this.turret(z.x, z.y, z.t);
     for (const l of this.lines) this.line(l, dt);
     for (const b of this.bolts) this.bolt(b, dt);
@@ -354,6 +391,54 @@ export class Renderer {
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     BLOCKS.forEach(([x, y, w, h, r], n) => { g.fillStyle = ['#ffb98a', '#9fdcf2', '#a5e6b8', '#c9b8f5'][n % 4]; if (h < 24) g.fillStyle = '#5b7681'; rounded(g, x, y, w, h, r); g.fill(); });
     g.restore();
+  }
+  /** What the map has on its floor. Only what is about to burn is red. */
+  private ground(sim: Sim): void {
+    const { g } = this;
+    const { slow, belts, traps } = levelOf(sim.s.level);
+    for (const r of slow) {
+      g.fillStyle = MUD; rounded(g, r.x, r.y, r.w, r.h, 26); g.fill();
+      g.fillStyle = '#8f7fc9';
+      for (let y = 0; y * 34 + 22 < r.h; y++) for (let x = 0; x * 40 + 24 < r.w; x++) {
+        const u = 0.5 + 0.5 * Math.sin(this.t * 2.4 - x * 0.9 - y * 0.6);
+        g.globalAlpha = 0.35 + 0.65 * u; g.beginPath(); g.arc(r.x + 24 + x * 38, r.y + 22 + y * 34, 5, 0, TAU); g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    for (const r of belts) {
+      g.fillStyle = BELT; g.fillRect(r.x, r.y, r.w, r.h);
+      g.strokeStyle = '#7f9fae'; g.lineWidth = 4;
+      g.beginPath(); if (r.vx) { g.moveTo(r.x, r.y); g.lineTo(r.x + r.w, r.y); g.moveTo(r.x, r.y + r.h); g.lineTo(r.x + r.w, r.y + r.h); } else { g.moveTo(r.x, r.y); g.lineTo(r.x, r.y + r.h); g.moveTo(r.x + r.w, r.y); g.lineTo(r.x + r.w, r.y + r.h); } g.stroke();
+      arrows(g, r, (sim.s.tick / 60) * Math.abs(r.vx || r.vy), 78, 15);
+    }
+    for (const r of traps) {
+      const { warn, on } = trapAt(r, sim.s.tick);
+      g.fillStyle = '#b4c5cd'; rounded(g, r.x, r.y, r.w, r.h, 12); g.fill();
+      if (warn > 0) {
+        // It fills from below, and burns when it is full.
+        g.save(); rounded(g, r.x, r.y, r.w, r.h, 12); g.clip();
+        g.fillStyle = on ? '#e8283e' : '#ff7583'; const h = r.h * warn; g.fillRect(r.x, r.y + r.h - h, r.w, h); g.restore();
+      }
+      g.strokeStyle = warn > 0 ? '#d3203a' : '#7d98a3'; g.lineWidth = 4; g.setLineDash(warn > 0 ? [] : [10, 8]); rounded(g, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 11); g.stroke(); g.setLineDash([]);
+      const [x, y, q] = [r.x + r.w / 2, r.y + r.h / 2, on ? 27 : 22];
+      g.fillStyle = warn > 0 ? '#fff' : '#7d98a3'; g.beginPath(); g.moveTo(x, y - q); g.lineTo(x + q * 1.1, y + q * 0.8); g.lineTo(x - q * 1.1, y + q * 0.8); g.closePath(); g.fill();
+      g.fillStyle = warn > 0 ? '#d3203a' : '#dbe5ea'; g.fillRect(x - 2.5, y - q * 0.4, 5, q * 0.65); g.fillRect(x - 2.5, y + q * 0.42, 5, 5);
+    }
+  }
+  /** A picture that never loaded, thick enough to hide behind. */
+  private wall(r: Rect): void {
+    const { g } = this;
+    const up = 24;
+    g.fillStyle = '#13262b33'; g.fillRect(r.x + 5, r.y + 8, r.w + 4, r.h + 2);
+    g.fillStyle = INK; rounded(g, r.x - 3, r.y - up - 3, r.w + 6, r.h + up + 6, 9); g.fill();
+    g.fillStyle = '#4f6a77'; rounded(g, r.x, r.y - up, r.w, r.h + up, 7); g.fill();
+    g.fillStyle = this.loaded ? '#9fdcf2' : '#8fabb8'; rounded(g, r.x, r.y - up, r.w, r.h, 7); g.fill();
+    // The mark for a picture, as large as there is room for.
+    const q = Math.min(r.w, r.h) * 0.32;
+    const [x, y] = [r.x + r.w / 2, r.y - up + r.h / 2];
+    g.fillStyle = '#e4eef2';
+    g.beginPath(); g.moveTo(x - q * 1.3, y + q * 0.8); g.lineTo(x - q * 0.35, y - q * 0.6); g.lineTo(x + q * 0.25, y + q * 0.2); g.lineTo(x + q * 0.6, y - q * 0.2); g.lineTo(x + q * 1.3, y + q * 0.8); g.closePath(); g.fill();
+    g.beginPath(); g.arc(x + q * 0.7, y - q * 0.7, q * 0.24, 0, TAU); g.fill();
   }
   /** What lies on the floor: fires, and what is about to hurt. */
   private under(sim: Sim): void {

@@ -10,8 +10,8 @@ let failures = 0;
 const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const bundle = await build({ stdin: { contents: "export * from './src/combo/sim'; export * from './src/combo/data';", resolveDir: '.' }, bundle: true, format: 'esm', write: false });
-const { Sim, idle, gapAt, comboOf, COMBOS, KEYS, HP, BOSS, SLOTS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const bundle = await build({ stdin: { contents: "export * from './src/combo/sim'; export * from './src/combo/data'; export * from './src/combo/maps';", resolveDir: '.' }, bundle: true, format: 'esm', write: false });
+const { Sim, idle, gapAt, comboOf, COMBOS, KEYS, HP, BOSS, SLOTS, LEVELS, trapAt } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 /** A round without teammates' help: everybody is played by nobody, with one foe or the boss. */
 const quiet = (skill, level = 1) => {
@@ -162,13 +162,73 @@ if (part('rules')) {
     check('with everybody down it is lost', end.s.phase === 'lost');
   }
   {
+    // The maps.
+    const on = (level) => { const sim = quiet(); sim.s.level = level; sim.s.walls = LEVELS[level].walls.map((w) => ({ ...w })); return sim; };
+    const go = (sim, n, input = {}) => { for (let i = 0; i < n; i++) sim.step(input); };
+    let sim = on(0);
+    let [p, q] = sim.s.people;
+    const w = sim.s.walls[0];
+    sim.s.people.forEach((o, i) => { o.x = 1000; o.y = 300 + i * 60; });
+    p.x = w.x + 80; p.y = w.y + w.h + 40;
+    go(sim, 60, { 0: { ...idle(), my: -1 } });
+    check('a wall stops people', p.y >= w.y + w.h + 13.9 && p.y < w.y + w.h + 20, p.y.toFixed(0));
+    const f = foe(sim, w.x + 80, w.y - 40, 'popup', 5000);
+    p.cool = 0;
+    go(sim, 2);
+    check('and shots, but not skills', f.hp === 5000 && (() => { p.skills = [{ id: 'HFE', level: 1, cd: 0 }]; sim.step({ 0: { ...idle(), cast: 0 } }); return f.hp < 5000; })());
+    p.hp = HP; f.act = 1e9;
+    sim.s.shots = [{ x: p.x, y: w.y - 60, vx: 0, vy: 200, dmg: 9, t: 5 }];
+    go(sim, 60);
+    check('and bullets', p.hp === HP && !sim.s.shots.length);
+    go(sim, 200);
+    check('foes find a way round it', Math.hypot(f.x - p.x, f.y - p.y) < 45, `${f.x.toFixed(0)} ${f.y.toFixed(0)}`);
+
+    sim = on(1);
+    [p, q] = sim.s.people;
+    foe(sim, 1090, 750, 'popup', 1e9).act = 1e9;
+    const [mud, belt] = [LEVELS[1].slow[0], LEVELS[1].belts[0]];
+    p.x = mud.x + 10; p.y = mud.y + 60; q.x = 550; q.y = 330;
+    go(sim, 20, { 0: { ...idle(), mx: 1 }, 1: { ...idle(), mx: 1 } });
+    check('mud slows', (p.x - mud.x - 10) / (q.x - 550) < 0.6);
+    p.x = belt.x + 50; p.y = 400;
+    go(sim, 30);
+    check('a belt carries along', Math.abs(p.y - 400 - belt.vy / 2) < 2);
+
+    sim = on(2);
+    [p, q] = sim.s.people;
+    const [hot, other] = LEVELS[2].traps;
+    const far = foe(sim, 1090, 750, 'popup', 1e9);
+    far.act = 1e9;
+    sim.s.tick = 0;
+    sim.s.people.forEach((o) => { o.x = 60; o.y = 700; });
+    p.x = hot.x + 50; p.y = hot.y + 50; q.x = other.x + 50; q.y = other.y + 50;
+    let early = false;
+    const when = [];
+    for (let i = 0; i < 6 * 60; i++) { const [a, b] = [p.hp, q.hp]; sim.step({}); if (p.hp < a && !trapAt(hot, sim.s.tick).on || q.hp < b && !trapAt(other, sim.s.tick).on) early = true; if (p.hp < a) when.push('p'); if (q.hp < b) when.push('q'); }
+    check('a trap burns in its turn, and only when it is full', !early && when.join('') === 'qqpp', when.join(''));
+
+    const boss = on(0);
+    boss.startBoss();
+    boss.s.boss.next = 1e9;
+    const b = boss.bossFoe();
+    b.x = 380; b.y = 250;
+    boss.step({});
+    check('the boss breaks walls', boss.s.walls.length === 3 && boss.events.some((e) => e.t === 'smash'));
+    const a = new Sim(11, [], {}, undefined, 2);
+    go(a, 60 * 60);
+    const c = Sim.load(a.save());
+    go(a, 20 * 60); go(c, 20 * 60);
+    check('a round on a map goes on from its saved text', a.save() === c.save());
+  }
+  {
     // Rounds by bots, looked over at every step.
     let whole = true, ended = 0, keys = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      const sim = new Sim(seed * 31, []);
+      const sim = new Sim(seed * 31, [], {}, undefined, seed % 3);
+      const inside = (o, by) => sim.s.walls.some((w) => o.x > w.x - by && o.x < w.x + w.w + by && o.y > w.y - by && o.y < w.y + w.h + by);
       while (!['won', 'lost'].includes(sim.s.phase) && sim.s.tick < 900 * 60) {
         sim.step({});
-        if (sim.s.people.some((p) => !(p.hp >= 0 && p.hp <= HP && p.x >= 18 && p.x <= 1082 && p.y >= 34 && p.y <= 748) || p.keys.length > 2 || p.skills.length > SLOTS)) whole = false;
+        if (sim.s.people.some((p) => !(p.hp >= 0 && p.hp <= HP && p.x >= 18 && p.x <= 1082 && p.y >= 34 && p.y <= 748) || inside(p, 5) || p.keys.length > 2 || p.skills.length > SLOTS) || sim.s.caps.some((c) => inside(c, 5))) whole = false;
         if (sim.events.some((e) => e.t === 'rest')) keys = Math.max(keys, sim.s.owed);
       }
       if (/null,"?y|NaN/.test(sim.save())) whole = false;
@@ -229,6 +289,12 @@ if (part('keys') || part('touch')) {
     await p.evaluate(() => { __combo.sim.startBoss(); __combo.sim.bossFoe().hp = 1; for (const q of __combo.sim.s.people) q.x = 400; });
     await p.waitForFunction(() => __combo.mode === 'done', null, { timeout: 15000 });
     check('a win is shown with what each has done', (await p.textContent('#verdict')) === '加载完成' && (await p.locator('#score tr').count()) === 5);
+    check('after a win the next level is offered', await p.isVisible('#next'));
+    await p.click('#next');
+    check('and it begins', await p.evaluate(() => __combo.mode === 'play' && __combo.sim.s.phase === 'prep' && __combo.sim.s.level === 1 && __combo.sim.s.walls.length === 6));
+    await p.evaluate(() => { __combo.sim.s.people.forEach((q) => { q.hp = 0; q.down = true; }); });
+    await p.waitForFunction(() => __combo.mode === 'done', null, { timeout: 15000 });
+    check('but not after a loss', !(await p.isVisible('#next')));
     await p.click('#again');
     check('and another round begins', await p.evaluate(() => __combo.mode === 'play' && __combo.sim.s.phase === 'prep'));
     check('no errors on the page', !p.errors.length, p.errors.join(' '));

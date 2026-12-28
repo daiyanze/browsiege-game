@@ -10,6 +10,13 @@ export const T = {
   keysHelp: 'WASD 走路，1 到 4 放技能，Q 丢掉手里的键帽，Esc 暂停。普通攻击自动打。',
   touchHelp: '按住画面任意处拖动来走路，点下面的按钮放技能。普通攻击自动打。',
   resume: '继续', restart: '重新开始', again: '再来一局', change: '换角色', paused: '暂停', soundOff: '关声音', soundOn: '开声音', recipes: '合成表',
+  next: '下一关', levelN: (n: number) => `第 ${n} 关`,
+  levels: [
+    ['首页', '四面墙能挡子弹'],
+    ['购物页', '两边有传送带，紫色地面走得慢'],
+    ['广告页', '墙更多，中间的地板会烧起来'],
+  ] as [string, string][],
+  walls: '小怪、子弹和普通攻击都过不了墙，技能可以。首领会把墙撞碎。',
   key: { H: '过热', F: '卡死', R: '刷新', E: '电流', W: '防火墙' } as Record<Key, string>,
   role: { H: '擅长过热：打得疼', F: '擅长卡死：拖住敌人', R: '擅长刷新：救队友', E: '擅长电流：一次打一串', W: '擅长防火墙：扛伤害' } as Record<Key, string>,
   roleMore: '含这个键的技能强两成',

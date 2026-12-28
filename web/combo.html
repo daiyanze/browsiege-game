@@ -72,6 +72,11 @@ h2{font-size:clamp(40px,10vmin,80px)}
 #cast canvas:first-child{width:68px;height:72px}
 #cast canvas:last-child{position:absolute;right:4px;top:4px;width:32px;height:32px}
 #cast [aria-pressed=true]{background:#fff;box-shadow:0 0 0 5px var(--heat)}
+.levels{display:flex;gap:10px;justify-content:center;width:100%}
+.levels button{width:132px;padding:4px 4px 5px;border-radius:12px;background:#ffffff22;font-weight:800;font-size:15px;touch-action:pan-y}
+.levels canvas{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:3px}
+.levels [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 0 0 4px var(--heat)}
+#about{font-size:14px;color:#c4dde2}
 .go{min-height:58px;padding:0 48px;border-radius:14px;background:var(--heat);color:var(--ink);font-size:23px;font-weight:900;box-shadow:0 6px 0 #c25a0c}
 .go:active{translate:0 4px;box-shadow:0 2px 0 #c25a0c}
 .plain{min-height:44px;padding:0 18px;border-radius:12px;background:#ffffff22;font-weight:700}
@@ -103,6 +108,7 @@ td,th{padding:5px 14px;text-align:right}td:first-child{text-align:left}th{font-s
 .recipes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .panel{gap:13px}
 }
+@media(max-width:700px) and (max-height:620px){#title{gap:9px;padding-top:12px}#title h1{font-size:34px}#title>p:first-of-type,#about{display:none}#cast button{padding:8px 2px 3px}#cast canvas:first-child{width:44px;height:46px}#title .go{min-height:50px}}
 @media(max-height:480px){#top{top:calc(4px + var(--t))}#skills button{width:70px;height:64px}#skills canvas{width:32px;height:32px}#skills b{font-size:12px}#held canvas{width:34px;height:34px}#hand{padding:4px 8px}#dock{bottom:calc(10px + var(--b))}#cast canvas:first-child{width:52px;height:55px}h1{font-size:34px}.panel{gap:9px}.go{min-height:48px}#small{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -115,9 +121,9 @@ td,th{padding:5px 14px;text-align:right}td:first-child{text-align:left}th{font-s
   <div id="dock"><div id="hand"><div id="held"></div><button id="drop" data-t="drop"></button></div><div id="skills"></div></div>
   <div id="stick" hidden><b></b></div>
 </div>
-<section class="panel" id="title"><h1 aria-label="组合键"><span>组</span><span>合</span><span>键</span></h1><p data-t="intro"></p><div id="cast"></div><p id="role"></p><button class="go" id="start" data-t="start"></button><p id="help"></p><details><summary data-t="recipes"></summary><ul class="recipes"></ul></details></section>
+<section class="panel" id="title"><h1 aria-label="组合键"><span>组</span><span>合</span><span>键</span></h1><p data-t="intro"></p><div id="cast"></div><p id="role"></p><div id="levels" class="levels"></div><p id="about"></p><button class="go" id="start" data-t="start"></button><p id="help"></p><details><summary data-t="recipes"></summary><ul class="recipes"></ul></details></section>
 <section class="panel" id="paused" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-t="resume"></button></div><div class="row"><button class="plain" id="restart" data-t="restart"></button><button class="plain mute" data-t="soundOff"></button></div><ul class="recipes"></ul></section>
-<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><table id="score"></table><button class="go" id="again" data-t="again"></button><button class="plain" id="change" data-t="change"></button></section>
+<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><table id="score"></table><button class="go" id="next" data-t="next" hidden></button><button class="go" id="again" data-t="again"></button><button class="plain" id="change" data-t="change"></button></section>
 <script src="combo.js"></script>
 </body>
 </html>

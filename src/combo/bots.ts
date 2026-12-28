@@ -2,6 +2,7 @@
 // Input. They are slower than a good player on purpose, and leave the keycaps near one alone.
 import type { Rng } from '../game/rng';
 import { H, HP, HZ, KEYS, NEAR, SHOT, SKILLS, SLOTS, W, comboOf, type Combo, type Key } from './data';
+import { levelOf, trapAt, within } from './maps';
 import { gapAt, idle, inBar, inGap, type Input, type Person, type Sim, type Skill } from './sim';
 
 const PLANS: Record<Key, Combo[]> = {
@@ -95,7 +96,7 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
   const s = sim.s;
   const go = (x: number, y: number, stop = 8): [number, number] => {
     const d = Math.hypot(x - p.x, y - p.y);
-    return d < stop ? [0, 0] : [(x - p.x) / d, (y - p.y) / d];
+    return d < stop ? [0, 0] : sim.ways.to(p, { x, y });
   };
   const boss = sim.bossFoe();
   if (boss && s.boss?.spin && awake) {
@@ -118,6 +119,12 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
     const way = Math.sign(at) || m.side;
     return bar.flat ? [0, p.y < 90 ? 1 : p.y > H - 70 ? -1 : way] : [p.x < 70 ? 1 : p.x > W - 70 ? -1 : way, 0];
   }
+  // Off a floor that is about to burn, by the shortest way.
+  const hot = levelOf(s.level).traps.find((t) => within(t, p, 6) && trapAt(t, s.tick).warn > 0.75 - m.skill * 0.6);
+  if (hot) {
+    const [dx, dy] = [p.x - hot.x - hot.w / 2, p.y - hot.y - hot.h / 2];
+    return Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1];
+  }
   // Teammates in need, but only the nearest helper goes. The player is somebody one can count on, too.
   for (const o of s.people) {
     if (o === p || !(o.down || o.lock > 0)) continue;
@@ -138,6 +145,8 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
   }
   for (const o of s.people) if (o !== p) push(o.x, o.y, 55, 1);
   push(0, p.y, 90, 2); push(W, p.y, 90, 2); push(p.x, 20, 90, 2); push(p.x, H, 90, 2);
+  for (const w of s.walls) push(Math.max(w.x, Math.min(w.x + w.w, p.x)), Math.max(w.y, Math.min(w.y + w.h, p.y)), 40, 1.6);
+  for (const t of levelOf(s.level).traps) if (trapAt(t, s.tick).warn > 0) push(t.x + t.w / 2, t.y + t.h / 2, 110, 2);
   // Keys they want, unless a player is about to have them, or has had fewer.
   const live = s.people.filter((o) => o.live);
   let cap = null;
@@ -154,7 +163,7 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
   const foe = sim.nearestFoe(p, 2000);
   if (foe) {
     const d = dist(foe, p) - foe.r;
-    if (d > SHOT.range * 0.75) { const [x, y] = go(foe.x, foe.y); vx += x; vy += y; }
+    if (d > SHOT.range * 0.75 || !sim.sees(p, foe)) { const [x, y] = go(foe.x, foe.y); vx += x; vy += y; }
   } else if (dist(p, { x: W / 2, y: H / 2 }) > 170) { const [x, y] = go(W / 2, H / 2); vx += x * 0.6; vy += y * 0.6; }
   return Math.hypot(vx, vy) < 0.25 ? [0, 0] : norm(vx, vy);
 }
