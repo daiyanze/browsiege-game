@@ -47,7 +47,7 @@ export interface Body {
   walk: number;
 }
 export interface Person extends Body {
-  name: string; skin: number;
+  skin: number;
   /** Played by a person. Without an Input for this step they stand still. */
   live: boolean;
   human: boolean; escaped: boolean;
@@ -87,7 +87,6 @@ export interface State {
   first: boolean; escaped: number;
 }
 
-export const NAMES = ['你', '已读不回', '潜水员', '沙发', '楼主', '路人甲', '课代表', '熬夜冠军', '摸鱼人', '前排', '置顶', '匿名用户'];
 const has = (q: Rect, x: number, y: number) => x >= q.c * CELL && x < (q.c + q.w) * CELL && y >= q.r * CELL && y < (q.r + q.h) * CELL;
 const mid = (q: Rect): [number, number] => [q.c + (q.w >> 1), q.r + (q.h >> 1)];
 
@@ -145,11 +144,11 @@ export class Sim {
     this.rng = new Rng(seed);
     this.grid = buildGrid();
     const rng = this.rng;
-    const people: Person[] = NAMES.slice(0, TEAM).map((name, id) => {
+    const people: Person[] = Array.from({ length: TEAM }, (_, id) => {
       const x = (START.c + 1 + (id % 4) * 3) * CELL + 20;
       const y = (START.r + 1 + Math.floor(id / 4) * 2) * CELL;
       return {
-        id, name, skin: id === 0 ? 0 : 1 + ((id + (seed & 3)) % 4), live: live.includes(id), human: true, escaped: false,
+        id, skin: id === 0 ? 0 : 1 + ((id + (seed & 3)) % 4), live: live.includes(id), human: true, escaped: false,
         x, y, ox: x, oy: y, kx: 0, ky: 0, hp: 1, slow: 0, ice: 0, claw: 0, clawCd: 0, walk: 0,
         aim: -Math.PI / 2, mx: 0, my: 0, gun: 'rifle', ammo: 30, reload: 0, cool: 0, item: null, used: false,
         turn: 0, down: 0, leap: 0, leapCd: 0, kills: 0, bites: 0,

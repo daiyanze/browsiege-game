@@ -2,6 +2,8 @@
 // and its ground. Sizes are in map pixels; `res` is how many canvas pixels go to one of them.
 import { BRIDGE, CELL, COLS, GAP, OPEN, PROPS, ROWS, STAGES, VOID, buildGrid, type Prop } from './map';
 
+import { T } from './words';
+
 export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
 export const SHEET = { w: 58, h: 68, ax: 28, ay: 64 };
 
@@ -94,6 +96,7 @@ const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22,
 
 export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasElement; h: number } {
   const h = PROP_H[p.kind];
+  const label = T.labels[p.label] || p.label;
   const w = p.w * CELL;
   const d = p.h * CELL;
   const [img, g] = canvas(w * res, (d + h) * res);
@@ -134,17 +137,17 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
     const [a, b] = [['#e8483f', '#9c2430'], ['#2f7de1', '#1b4a92'], ['#fffdf5', '#bfae97'], ['#f0b429', '#a8741a']][n % 4];
     face(a, b, 12);
     g.strokeStyle = '#fff6'; g.lineWidth = 2; g.beginPath(); g.roundRect(4, 4, w - 8, d - 8, 9); g.stroke();
-    text(p.label, w / 2, d / 2 + 1, p.w > 2 ? 19 : 16, n % 4 === 2 ? '#3a2a30' : '#fff');
+    text(label, w / 2, d / 2 + 1, p.w > 2 ? 19 : 16, n % 4 === 2 ? '#3a2a30' : '#fff');
   } else if (p.kind === 'search') {
     face('#fffdf5', '#bfae97', 16);
     g.strokeStyle = '#7d6d70'; g.lineWidth = 3.5; g.beginPath(); g.arc(22, 18, 7, 0, 7); g.moveTo(27, 23); g.lineTo(32, 29); g.stroke();
-    text(p.label, 42, d / 2 + 1, 17, '#a2928f', 'left', 600);
+    text(label, 42, d / 2 + 1, 17, '#a2928f', 'left', 600);
   } else if (p.kind === 'comment') {
     face('#fff6e2', '#c9a985');
     g.fillStyle = ['#2f7de1', '#e8483f', '#8a5bd0', '#2f9e77'][n % 4]; g.beginPath(); g.arc(24, 25, 13, 0, 7); g.fill();
     g.fillStyle = '#fff6e2'; g.beginPath(); g.arc(24, 22, 5, 0, 7); g.fill(); g.beginPath(); g.arc(24, 35, 9, Math.PI, 0); g.fill();
     bar(45, 14, w * 0.3, '#d9bd98', 6);
-    text(p.label, 45, 41, 24, '#43292c', 'left');
+    text(label, 45, 41, 24, '#43292c', 'left');
     bar(15, d - 16, w * 0.55, '#ead3b0');
   } else if (p.kind === 'ad') {
     face('#ffcf33', '#b93a2a');
@@ -152,7 +155,7 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
     g.fillStyle = '#ffb21f';
     for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; g.beginPath(); g.moveTo(w / 2, d / 2); g.lineTo(w / 2 + Math.cos(a) * w, d / 2 + Math.sin(a) * w); g.lineTo(w / 2 + Math.cos(a + 0.35) * w, d / 2 + Math.sin(a + 0.35) * w); g.fill(); }
     g.restore();
-    text(p.label, w / 2, d / 2 + 1, Math.min(38, d * 0.52), '#d32436', 'center', 900);
+    text(label, w / 2, d / 2 + 1, Math.min(38, d * 0.52), '#d32436', 'center', 900);
     g.fillStyle = '#fff'; g.fillRect(w - 20, 5, 14, 14); g.strokeStyle = '#777'; g.lineWidth = 2; g.beginPath(); g.moveTo(w - 17, 8); g.lineTo(w - 9, 16); g.moveTo(w - 9, 8); g.lineTo(w - 17, 16); g.stroke();
   } else if (p.kind === 'chart') {
     face('#fffdf5', '#bfae97');
@@ -166,18 +169,18 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
     g.fillStyle = '#fffdf5'; g.fillRect(9, d * 0.55, 26, 20); bar(12, d * 0.55 + 5, 20, '#43292c', 3); bar(12, d * 0.55 + 11, 12, '#43292c', 3);
   } else if (p.kind === 'cookie') {
     face('#7b4a2e', '#4a2a1a', 8);
-    text('接受 Cookie？', 12, d / 2 + 1, 15, '#ffe9c7', 'left');
+    text(T.cookie, 12, d / 2 + 1, 15, '#ffe9c7', 'left');
     g.fillStyle = '#ffcf33'; g.beginPath(); g.roundRect(w - 46, 9, 37, 22, 6); g.fill();
-    text('好', w - 27, 21, 14, '#4a2a1a');
+    text(T.ok, w - 27, 21, 14, '#4a2a1a');
   } else {
     face('#8d6b88', '#4c3049');
-    text(p.label, w / 2, d / 2 + 1, 17, '#fff2e0', 'center', 700);
+    text(label, w / 2, d / 2 + 1, 17, '#fff2e0', 'center', 700);
   }
   return { img, h };
 }
 
 export const CHUNK = 12;
-const WORDS: [string, number, number, number][] = [['页脚', 15, 149, 120], ['下载', 15, 125, 130], ['评论区', 15, 112, 120], ['图片', 15, 69.5, 130], ['首页', 9.5, 43.5, 90]];
+const WORDS: [string, number, number, number][] = [[T.floor[0], 15, 149, 120], [T.floor[1], 15, 125, 130], [T.floor[2], 15, 112, 120], [T.floor[3], 15, 69.5, 130], [T.floor[4], 9.5, 43.5, 90]];
 let still: Uint8Array | null = null;
 
 /** The ground of twelve rows. Walls and blocks are not on it, they stand up. */
@@ -207,7 +210,7 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
   for (const [w, x, y, size] of WORDS) {
     g.font = `900 ${size}px ${FONT}`;
     g.fillStyle = LOOKS[lookAt(y)].mark;
-    g.fillText(w, x * CELL, y * CELL);
+    g.fillText(w, x * CELL, y * CELL, size * 3.4);
   }
   // Arrows along the way out.
   for (const [x, y, a] of [[15, 146.5, 0], [7, 132, 0], [22.5, 132, 0], [15, 116, 0], [8, 95, 0], [22, 95, 0], [15, 76, 0], [15, 60.8, 0], [21.5, 38, 0], [16, 28, -1], [8.5, 22, 0]]) {
