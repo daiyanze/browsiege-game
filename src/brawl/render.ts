@@ -43,7 +43,7 @@ function look(h: HeroId, n: number, edge: string, all = ''): HTMLCanvasElement {
   return c;
 }
 
-interface Bit { x: number; y: number; vx: number; vy: number; t: number; of: number; r: number; color: string; kind: 'dot' | 'ring' | 'star' | 'beam' | 'word' | 'cone' | 'line'; a?: number; word?: string }
+interface Bit { x: number; y: number; vx: number; vy: number; t: number; of: number; r: number; color: string; kind: 'dot' | 'ring' | 'star' | 'closed' | 'word' | 'cone' | 'line'; a?: number; word?: string }
 
 export class Stage {
   private g: CanvasRenderingContext2D;
@@ -175,7 +175,7 @@ export class Stage {
           break;
         case 'ko': {
           const color = TEAMS[sim.s.fighters[e.id].team];
-          this.bit({ kind: 'beam', x: e.x, y: e.y, r: 120, t: 0.55, color, a: { left: 0, right: Math.PI, top: Math.PI / 2, bottom: -Math.PI / 2 }[e.side] });
+          this.bit({ kind: 'closed', x: e.x, y: e.y, r: 120, t: 0.7, color, a: { left: 0, right: Math.PI, top: Math.PI / 2, bottom: -Math.PI / 2 }[e.side] });
           const [x, y] = [Math.max(110, Math.min(W - 110, e.x)), Math.max(150, Math.min(H - 190, e.y))];
           this.bit({ kind: 'word', x, y, t: 1, r: 34, word: `${HERO[sim.s.fighters[e.id].hero].name} ${T.out}`, color });
           this.shake = Math.max(this.shake, e.id === me ? 18 : 9);
@@ -313,8 +313,13 @@ export class Stage {
 
     if (a.do === 'swing') this.arc(f, a.swing, a.t, a.k, x, y);
     if (a.do === 'trick') this.tool(f, a.t, x, y);
-    if (a.do === 'guard') { const k = Math.max(0.35, f.shield / 42); g.beginPath(); g.ellipse(x, y - b.h / 2, 74 * k + 6, 74 * k + 10, 0, 0, TAU); g.fillStyle = TEAMS[f.team] + '3a'; g.fill(); g.lineWidth = 5; g.strokeStyle = k < 0.5 ? '#ff4d5e' : TEAMS[f.team]; g.stroke(); }
-    if (a.do === 'dazed') for (let i = 0; i < 3; i++) this.star(x + Math.cos(tick * 0.12 + i * 2.1) * 42, y - b.h - 14 + Math.sin(tick * 0.12 + i * 2.1) * 10, 11, '#ffd43b', i);
+    if (a.do === 'guard') this.shield(x, y - b.h / 2, Math.max(0, f.shield / 42), TEAMS[f.team], f.face);
+    if (a.do === 'dazed') {
+      // It hangs, like a page that does not answer.
+      const cy = y - b.h - 26;
+      g.beginPath(); g.arc(x, cy, 17, 0, TAU); g.lineWidth = 11; g.strokeStyle = INK; g.stroke(); g.lineWidth = 6; g.strokeStyle = '#8fa0c8'; g.stroke();
+      g.beginPath(); g.arc(x, cy, 17, tick * 0.16, tick * 0.16 + 1.7); g.strokeStyle = '#ffffff'; g.stroke();
+    }
     if (f.pin > 0) { g.fillStyle = '#c4163c'; g.fillRect(x - 3, y - b.h - 12, 6, 34); g.beginPath(); g.arc(x, y - b.h - 18, 15, 0, TAU); g.fillStyle = '#ff2d55'; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); }
     if (mine) {
       const ty = y - b.h - 34 - (f.pin > 0 ? 22 : 0);
@@ -405,6 +410,30 @@ export class Stage {
     } else { g.beginPath(); g.arc(0, 0, 17, 0, TAU); g.stroke(); g.fillStyle = '#b6e84a'; g.fill(); g.beginPath(); g.arc(-5, -6, 5, 0, TAU); g.fillStyle = '#efffc4'; g.fill(); }
     g.restore();
   }
+  /** A little browser window. */
+  private window(x: number, y: number, w: number, h: number, bar: string, inside: string, cross: boolean): void {
+    const g = this.g;
+    const top = Math.min(24, h * 0.22);
+    g.beginPath(); g.roundRect(x, y, w, h, 9); g.fillStyle = inside; g.fill();
+    g.save(); g.clip(); g.fillStyle = bar; g.fillRect(x, y, w, top); g.restore();
+    g.beginPath(); g.roundRect(x, y, w, h, 9); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+    if (cross) { const r = top * 0.26; const [cx, cy] = [x + w - top * 0.7, y + top / 2]; g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = '#ffffff'; g.beginPath(); g.moveTo(cx - r, cy - r); g.lineTo(cx + r, cy + r); g.moveTo(cx + r, cy - r); g.lineTo(cx - r, cy + r); g.stroke(); }
+  }
+  /** The shield is a window held up in front. It cracks as it wears out, and its bar runs down. */
+  private shield(x: number, y: number, k: number, color: string, face: number): void {
+    const g = this.g;
+    const [w, h] = [122, 124];
+    const l = x - w / 2 + face * 8;
+    const t = y - h / 2 - 4;
+    this.window(l, t, w, h, '#8fa0c8', color + '38', false);
+    g.fillStyle = k < 0.4 ? '#ff4d5e' : color;
+    g.fillRect(l + 3, t + 3, (w - 6) * k, 19);
+    if (k > 0.7) return;
+    g.lineWidth = 4; g.strokeStyle = '#ffffff'; g.lineJoin = 'round';
+    const crack = (dots: [number, number][]) => { g.beginPath(); for (const [u, v] of dots) g.lineTo(l + u * w, t + v * h); g.stroke(); };
+    crack([[0.98, 0.3], [0.78, 0.42], [0.84, 0.56], [0.62, 0.66]]);
+    if (k < 0.4) { crack([[0.02, 0.8], [0.22, 0.7], [0.3, 0.5], [0.46, 0.46]]); crack([[0.78, 0.42], [0.6, 0.34], [0.5, 0.2]]); }
+  }
   private star(x: number, y: number, r: number, color: string, turn: number, edge = 4): void {
     const g = this.g;
     g.beginPath();
@@ -425,10 +454,17 @@ export class Stage {
       else if (b.kind === 'star') { this.star(b.x, b.y, b.r * (1.15 - u * 0.4), b.color, b.a!, 7); this.star(b.x, b.y, b.r * 0.5, '#ffffff', b.a!, 0.1); }
       else if (b.kind === 'line') { g.strokeStyle = b.color; g.lineWidth = b.r * u; g.lineCap = 'round'; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * 0.05, b.y - b.vy * 0.05); g.stroke(); }
       else if (b.kind === 'cone') { const r = b.r * (1.1 - u * 0.5); g.beginPath(); g.arc(b.x, b.y, r, (b.a! > 0 ? 0 : Math.PI) - TRICKS.bat.half, (b.a! > 0 ? 0 : Math.PI) + TRICKS.bat.half); g.lineCap = 'round'; g.lineWidth = 16 * u + 5; g.strokeStyle = INK; g.stroke(); g.lineWidth = 16 * u; g.strokeStyle = b.color; g.stroke(); }
-      else if (b.kind === 'beam') {
-        g.save(); g.translate(b.x, b.y); g.rotate(b.a!);
-        for (const [w, color] of [[1, b.color], [0.5, '#ffffff']] as const) { g.fillStyle = color; g.beginPath(); g.moveTo(-60, -b.r * w * u); g.lineTo(620 * (1.2 - u * 0.4), 0); g.lineTo(-60, b.r * w * u); g.fill(); }
-        g.restore();
+      else if (b.kind === 'closed') {
+        // Windows that shut one after the other, from the edge inwards.
+        for (let i = 3; i >= 0; i--) {
+          const age = (1 - u) * 1.5 - i * 0.12;
+          if (age < 0 || age > 1) continue;
+          const k = age < 0.25 ? age * 4 : 1 - (age - 0.25) * 0.75;
+          const [w, h] = [190 * k, 130 * k];
+          const [x, y] = [b.x + Math.cos(b.a!) * (70 + i * 105), b.y + Math.sin(b.a!) * (70 + i * 105)];
+          g.globalAlpha = Math.min(1, (1 - age) * 2);
+          this.window(x - w / 2, y - h / 2, w, h, b.color, '#ffffff', true);
+        }
       } else this.words(b.word!, b.x, b.y, b.r, b.color, b.color === '#ffffff' ? INK : '#ffffff');
     }
     g.globalAlpha = 1;
