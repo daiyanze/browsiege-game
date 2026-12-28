@@ -180,6 +180,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `src/escape/map.ts` 是地图和四个守点的数值，`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`art.ts`、`sound.ts` 是画面和声音，`main.ts` 是页面和操作。
 - 开局先选角色，一共 36 个，队友从剩下的里随机选，不重复。`heroes.ts` 是名单和数值（走路、枪伤、绝活间隔、触发距离），`gifts.ts` 是绝活，`gift-art.ts` 是绝活的画面，`hero-words.ts` 是五种语言的名字和说明。绝活都自动触发，变成丧尸后失效；电脑队友的间隔是玩家的 `LAG` 倍。
 - 加新角色：在 `heroes.ts` 末尾加一行，补 `gifts.ts` 和 `hero-words.ts`，重跑 `sheet.py`。选角色界面按 36 个排（电脑 12×3，手机 6×6），再多要滚动。
+- 跳跃：`map.ts` 里 `up` 大于 0 的东西（按钮、纸箱、台阶等，画面上有亮边和黄箭头）能跳上去，一次跳一级，`up: 2` 要从一级上去；`HOLES` 是只能跳过去的缺口，最宽 2 格。掉进缺口的人 1.3 秒后从原处爬上来，弹窗丧尸掉下去就没了。丧尸要在箱子下停一会儿（`CLIMB`）才跳得上来，挨枪会重新计时，上来之前抓不到人。寻路 `Field` 知道哪里要跳，`ahead()` 判断往前走该不该跳，电脑和手机的自动跳都用它。电脑按空格跳，道具和猛扑是 E 或右键。
 - 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，整个状态能存成文本再读回。联机时由房主运行 `Sim`，其他人发送 `Input`，接收状态和 `events`。`new Sim(seed, [0, 3])` 表示 0 号和 3 号由真人控制，第三个参数 `{ 0: 'croc' }` 指定谁用哪个角色。
 - 调难度：`node tools/escape/balance.mjs [局数] [角色] [TIDE]` 让电脑自己打很多局并给出结果。`sim.ts` 的 `TIDE` 是总的怪物密度。
 - 队员图 `assets/escape/team.png` 由 `python3 tools/escape/sheet.py` 生成，蜜獾来自 `assets/player`（去掉锤子），其余来自弹窗潮的 `assets/heroes/`。

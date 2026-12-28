@@ -14,9 +14,9 @@ const check = (name, ok, extra = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`);
 };
 const load = async (f) => import('data:text/javascript;base64,' + Buffer.from((await build({ entryPoints: [f], bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
-const { Sim, HZ, idle } = await load('src/escape/sim.ts');
+const { Sim, HZ, idle, grounded, PIT } = await load('src/escape/sim.ts');
 const { CAST, HEROES } = await load('src/escape/heroes.ts');
-const { STAGES, PAD } = await load('src/escape/map.ts');
+const { STAGES, PAD, STEP } = await load('src/escape/map.ts');
 
 // ---- rules ----
 if (part('rules')) {
@@ -47,7 +47,7 @@ if (part('rules')) {
   // A popup next to somebody who stands still.
   const p = sim.s.people[0];
   sim.s.people.forEach((o) => { if (o !== p) { o.x = 600; o.y = 5000; } });
-  sim.s.popups = [{ id: 500, kind: 0, face: 1, x: p.x + 30, y: p.y, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 42, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0 }];
+  sim.s.popups = [{ id: 500, kind: 0, face: 1, x: p.x + 30, y: p.y, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 42, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(p.x + 30, p.y) }];
   for (let i = 0; i < HZ; i++) sim.step({});
   check('a claw turns a human into a zombie', !p.human);
   const h = sim.humans()[0];
@@ -94,7 +94,7 @@ if (part('rules')) {
     for (const o of s.people) if (o.id) { o.human = false; o.down = 99; }
     const p = s.people[0];
     p.x = 600; p.y = 6200;
-    s.popups = [{ id: 500, kind: 2, face: 1, x: 630, y: 6200, ox: 630, oy: 6200, kx: 0, ky: 0, hp: 5000, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0.1, clawCd: 0, walk: 0 }];
+    s.popups = [{ id: 500, kind: 2, face: 1, x: 630, y: 6200, ox: 630, oy: 6200, kx: 0, ky: 0, hp: 5000, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0.1, clawCd: 0, walk: 0, ...grounded(630, 6200) }];
     for (let i = 0; i < steps; i++) { sim.step({ 0: input }); s.people.forEach((o) => { if (o.id) o.down = 99; }); }
     return [sim, p];
   };
@@ -107,6 +107,69 @@ if (part('rules')) {
   for (let i = 0; i < 1.5 * HZ; i++) { run.step({ 0: { ...idle(), mx: 1 } }); rammed ||= run.events.some((e) => e.t === 'gift'); }
   check('the goat rams once it is running', rammed);
   check('the fox leaves a bait', fox.s.pals.some((q) => q.kind === 'mail'));
+}
+{
+  // Jumping: over a hole, onto a box, and what comes after.
+  const alone = (x, y, hero = 'badger') => {
+    const sim = new Sim(3, [0], { 0: hero });
+    sim.s.first = true;
+    sim.s.lurked = 9;
+    sim.direct = () => {};
+    for (const o of sim.s.people) if (o.id) { o.human = false; o.down = 1e9; o.x = 60; o.y = 60; }
+    const p = sim.s.people[0];
+    [p.x, p.y] = [x, y];
+    return [sim, p];
+  };
+  const go = (sim, secs, input) => { for (let i = 0; i < secs * HZ; i++) sim.step({ 0: { ...idle(), ...(typeof input === 'function' ? input() : input) } }); };
+  const foe = (kind, x, y, hp = 1e6) => ({ id: 500, kind, face: 1, x, y, ox: x, oy: y, kx: 0, ky: 0, hp, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(x, y) });
+  let [sim, p] = alone(600, 150 * 40);
+  go(sim, 1.5, { my: -1 });
+  check('nobody walks into a hole', p.y > 149 * 40 && !p.pit, p.y.toFixed(0));
+  go(sim, 1, () => ({ my: -1, jump: sim.ahead(p, 0, -1) === 'gap' }));
+  check('a jump gets over it', p.y < 148 * 40 && !p.pit && !p.off, p.y.toFixed(0));
+  // The wide hole, for the slowest.
+  const slow = [...CAST].sort((a, b) => HEROES[a].speed - HEROES[b].speed)[0];
+  [sim, p] = alone(22 * 40, 97 * 40, slow);
+  go(sim, 2.5, () => ({ my: -1, jump: sim.ahead(p, 0, -1) === 'gap' }));
+  check('even the slowest gets over the widest hole', p.y < 94 * 40 && !p.pit, `${slow} ${p.y.toFixed(0)}`);
+  [sim, p] = alone(600, 149 * 40 + 20);
+  sim.step({ 0: { ...idle(), jump: true } });
+  p.y = p.oy = 148 * 40 + 20;
+  go(sim, 0.7, {});
+  const fell = p.pit > 0;
+  go(sim, PIT, {});
+  check('who falls in climbs out where they were', fell && !p.pit && p.y > 149 * 40, `${fell} ${p.y.toFixed(0)}`);
+  [sim, p] = alone(440, 127 * 40);
+  go(sim, 1, { my: -1 });
+  const below = p.y;
+  go(sim, 1, () => ({ my: -1, jump: sim.ahead(p, 0, -1) === 'up' && p.y > 126 * 40 }));
+  check('a jump gets onto a box, feet do not', below > 126 * 40 && Math.abs(sim.level(440, 5000) - STEP) < 0.1 && p.y < below - 40, `${below.toFixed(0)} ${p.y.toFixed(0)}`);
+  // Up there a zombie has to climb before it can bite, but bite it will, every kind of it.
+  const last = [0, 1, 2].map((kind) => {
+    const [sim, p] = alone(440, 5000);
+    p.up = STEP;
+    sim.s.popups = [foe(kind, 440, 5000 + 90)];
+    let t = 0;
+    while (p.human && t < 15 * HZ) { sim.step({}); t++; }
+    return t / HZ;
+  });
+  check('nobody is safe on a box', last.every((t) => t > 0.8 && t < 15), last.map((t) => t.toFixed(1)).join(' '));
+  // On two boxes as well, and jumping on the spot does not help.
+  const [high, q] = alone(420, 63 * 40 + 20);
+  q.up = 2 * STEP;
+  high.s.popups = [foe(0, 420, 67 * 40)];
+  go(high, 15, {});
+  check('nor on two of them', !q.human);
+  const [hops, r] = alone(600, 131.5 * 40 - 120);
+  [r.x, r.y] = [600, 126.8 * 40];
+  hops.s.popups = [foe(0, 600, 126.8 * 40 - 100)];
+  go(hops, 6, { jump: true });
+  check('nor by jumping on the spot', !r.human);
+  // Zombies follow over holes.
+  const [far, v] = alone(600, 151 * 40);
+  far.s.popups = [foe(0, 600, 146 * 40)];
+  go(far, 10, {});
+  check('zombies jump over holes', !v.human);
 }
 {
   // Wings carry over a block and no further than they should.
@@ -193,10 +256,12 @@ try {
     b = await me();
     check('the mouse aims and fires', b.ammo < 30 && Math.abs(b.aim) < 0.5, `ammo ${b.ammo}`);
     await game.evaluate(() => (window.__escape.sim.s.people[0].item = 'wall'));
-    await page.keyboard.press('Space', { delay: 80 });
+    await page.keyboard.press('KeyE', { delay: 80 });
     await sleep(80);
     b = await me();
-    check('space uses the item', b.item === null && b.walls === 1);
+    check('E uses the item', b.item === null && b.walls === 1);
+    await page.keyboard.press('Space', { delay: 60 });
+    check('space jumps', (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 5);
     await page.screenshot({ path: 'test/out/90-escape-play.png' });
     await page.keyboard.press('Escape');
     a = await me();
@@ -208,10 +273,10 @@ try {
     check('and the button goes on', (await me()).tick > b.tick);
     await game.evaluate(() => { const s = window.__escape.sim; s.s.first = true; s.turn(s.s.people[0], 3, 'claw'); s.s.people[0].turn = 0.1; s.s.people[0].leapCd = 0; for (const p of s.s.people) if (p.id) p.y -= 900; });
     await sleep(400);
-    await page.keyboard.press('Space', { delay: 80 });
+    await page.keyboard.press('KeyE', { delay: 80 });
     await sleep(60);
     b = await me();
-    check('a zombie leaps with space', !b.human && b.leapCd > 3);
+    check('a zombie leaps with E', !b.human && b.leapCd > 3);
     await page.screenshot({ path: 'test/out/91-escape-zombie.png' });
     await game.evaluate(() => { for (const p of window.__escape.sim.s.people) p.human = false; });
     await game.waitForSelector('#done:not([hidden])', { timeout: 5000 });
@@ -258,11 +323,23 @@ try {
     b = await me();
     check(`${name}: the other thumb uses the item`, a.item === null && b.x > a.x + 8);
     // A popup in front of the gun, which has to find it alone.
-    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; for (const o of sim.s.people) if (o !== p) o.y -= 900; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0 }); });
+    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; for (const o of sim.s.people) if (o !== p) o.y -= 900; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, up: 0, vup: 0, off: false, hopCd: 0, hx: 0, hy: 0, climb: 0, pit: 0, bx: p.x, by: p.y + 110 }); });
     await sleep(500);
     b = await me();
     check(`${name}: the gun fires by itself`, b.ammo < 30 && Math.sin(b.aim) > 0.7, `ammo ${b.ammo}, aim ${b.aim.toFixed(2)}`);
     await page.screenshot({ path: `test/out/95-escape-touch${turn ? '-wide' : ''}.png` });
+    await touch('touchEnd', []);
+    // Thumbs have no key to jump: walking on does it.
+    const jumped = (x, y) => game.evaluate(([x, y]) => { const { sim } = window.__escape; const p = sim.s.people[0]; sim.s.popups = []; Object.assign(p, { x, y, ox: x, oy: y, up: 0, vup: 0, off: false, pit: 0, human: true, turn: 0 }); }, [x, y]);
+    await jumped(600, 149 * 40 + 30);
+    await touch('touchStart', [[150, 300, 3]]);
+    await touch('touchMove', [[150, 240, 3]]);
+    await sleep(1100);
+    b = await me();
+    check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));
+    await jumped(440, 126 * 40 + 24);
+    await sleep(450);
+    check(`${name}: walking against a box jumps onto it`, (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 20);
     await touch('touchEnd', []);
     check(`${name}: nothing scrolls`, await game.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));
     await context.close();

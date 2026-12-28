@@ -3,8 +3,8 @@
 import { CHUNK, FONT, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, propArt, sicken } from './art';
 import { FLASH, aura, dam, flash, mail, missile, puddle, signs } from './gift-art';
 import { CAST, HEROES, RAM, WINGS, type HeroId } from './heroes';
-import { BRIDGE, CAPTCHA, CELL, COLS, PAD, PROPS, ROWS, STAGES, WALL } from './map';
-import { GUNS, POPUPS, SHOCK, type GameEvent, type Pal, type Person, type Popup, type Sim } from './sim';
+import { BRIDGE, CAPTCHA, CELL, COLS, HOLES, PAD, PROPS, ROWS, STAGES, STEP, WALL } from './map';
+import { GUNS, POPUPS, SHOCK, type Body, type GameEvent, type Pal, type Person, type Popup, type Sim } from './sim';
 import { T } from './words';
 
 const TAU = Math.PI * 2;
@@ -104,7 +104,7 @@ export class Renderer {
   take(sim: Sim, events: GameEvent[]): void {
     for (const e of events) {
       if (e.t === 'shot') {
-        this.traces.push({ x: e.x, y: e.y - 14, to: e.to, t: 0.07, gun: e.gun });
+        this.traces.push({ x: e.x, y: e.y - 14 - sim.s.people[e.id].up, to: e.to, t: 0.07, gun: e.gun });
         this.flash.set(e.id, 0.05);
         if (e.id === this.me) this.shake = Math.max(this.shake, e.gun === 'shotgun' ? 5 : 1.6);
       } else if (e.t === 'hit') this.spill(e.x, e.y, 2, ['#a8dc3f', '#d4f57a'], 90, 3.5);
@@ -127,6 +127,8 @@ export class Renderer {
         const d = Math.hypot(to[0] - e.x, to[1] - e.y);
         this.darts.push({ x: e.x, y: e.y, to, look: e.look, t: 0, of: Math.max(0.07, d / (e.look === 'trash' ? 900 : 1500)) });
       }
+      else if (e.t === 'land') this.spill(e.x, e.y, 4, ['#fff5dc', '#e9dcc8'], 60, 4);
+      else if (e.t === 'fell') { this.spill(e.x, e.y, 12, ['#5a3a7a', '#fff5dc'], 110, 5); if (e.id === this.me) this.shake = Math.max(this.shake, 8); }
       else if (e.t === 'pick') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: 40, color: '#fff5dc' });
       else if (e.t === 'open') this.shake = Math.max(this.shake, 9);
       else if (e.t === 'over' && sim.s.escaped) this.click = 0.001;
@@ -182,7 +184,13 @@ export class Renderer {
       const top = p.r * CELL - this.blocks[n].h;
       const base = (p.r + p.h) * CELL;
       if (base < y0 || top > y1) return;
-      list.push([base, () => g.drawImage(this.blocks[n].img, p.c * CELL, top, p.w * CELL, p.h * CELL + this.blocks[n].h)]);
+      // Not to lose the player behind something high.
+      const behind = !focus && me.y < p.r * CELL && me.y > top - 6 && me.x > p.c * CELL - 8 && me.x < (p.c + p.w) * CELL + 8;
+      list.push([base, () => {
+        if (behind) g.globalAlpha = 0.6;
+        g.drawImage(this.blocks[n].img, p.c * CELL, top, p.w * CELL, p.h * CELL + this.blocks[n].h);
+        g.globalAlpha = 1;
+      }]);
     });
     STAGES.forEach((st, n) => {
       if (!st.gate || (st.gate.r + 2) * CELL < y0 || st.gate.r * CELL - 60 > y1) return;
@@ -193,8 +201,8 @@ export class Renderer {
     for (const w of s.walls) list.push([w.y, () => (w.dam ? dam(g, w) : this.fire(w))]);
     for (const q of s.pals) if (q.y > y0 - 60 && q.y < y1 + 60) list.push([q.kind === 'bee' ? q.y + 60 : q.y, () => this.pal(q, mix)]);
     for (const p of s.people) if (p.hero === 'snake' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
-    for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([p.y + (p.human && sim.over(p.x, p.y) ? 200 : 0), () => this.person(sim, p, mix)]);
-    for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([z.y, () => this.popup(z, mix)]);
+    for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([this.front(sim, p) + (p.human && sim.over(p.x, p.y) ? 200 : 0), () => this.person(sim, p, mix)]);
+    for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([this.front(sim, z), () => this.popup(sim, z, mix)]);
     list.sort((a, b) => a[0] - b[0]);
     g.imageSmoothingEnabled = false;
     for (const [, fn] of list) fn();
@@ -214,6 +222,13 @@ export class Renderer {
       g.fillStyle = `rgba(255,250,235,${a})`;
       g.fillRect(0, 0, this.w, this.h);
     }
+  }
+
+  /** Where in the order from back to front somebody comes: on top of what they stand on. */
+  private front(sim: Sim, b: Body): number {
+    let y = b.y;
+    if (b.up > 1) for (const q of PROPS) if (q.up && b.x > q.c * CELL - 13 && b.x < (q.c + q.w) * CELL + 13 && b.y > q.r * CELL - 13 && b.y < (q.r + q.h) * CELL + 13 && b.up > q.up * STEP - 8) y = Math.max(y, (q.r + q.h) * CELL + 0.5);
+    return y;
   }
 
   private floor(sim: Sim, dt: number, y0: number, y1: number): void {
@@ -236,6 +251,11 @@ export class Renderer {
     for (let n = 0; n < BRIDGE.h; n++) {
       const r = BRIDGE.r + BRIDGE.h - 1 - n;
       if (n < s.bridge) this.tiles[n] = Math.min(1.6, this.tiles[n] + dt * 2.6);
+      if (HOLES.some((q) => q.r === r && q.c === BRIDGE.c)) {
+        // One row never loads. It shows once there are tiles on both sides.
+        if (n < s.bridge) { g.fillStyle = '#ffd447'; g.fillRect(BRIDGE.c * CELL, r * CELL - 5, BRIDGE.w * CELL, 5); g.fillRect(BRIDGE.c * CELL, (r + 1) * CELL, BRIDGE.w * CELL, 5); }
+        continue;
+      }
       if (!this.tiles[n] || r * CELL > y1 || r * CELL < y0 - CELL) continue;
       for (let c = 0; c < BRIDGE.w; c++) for (let q = 0; q < 4; q++) {
         const a = Math.max(0, Math.min(1, this.tiles[n] - chance(c, r, q) * 0.6));
@@ -377,6 +397,17 @@ export class Renderer {
     const x = p.ox + (p.x - p.ox) * mix;
     const y = p.oy + (p.y - p.oy) * mix;
     const mine = p.id === this.me && !!p.live;
+    if (p.pit) {
+      // Holding on by the edge they fell off.
+      g.save(); g.translate(p.bx, p.by); g.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(p.pit * 9));
+      const a = Math.atan2(y - p.by, x - p.bx);
+      g.translate(Math.cos(a) * 20, Math.sin(a) * 20 + 12);
+      g.beginPath(); g.rect(-30, -60, 60, 46); g.clip();
+      this.body(p.human ? this.team : this.ill, CAST.indexOf(p.hero), 0, 0, 1.1);
+      g.restore();
+      return;
+    }
+    const base = sim.level(x, y);
     const moving = Math.hypot(p.mx, p.my) > 0.1 && !p.down && !p.turn;
     const a = p.human ? p.aim : moving ? Math.atan2(p.my, p.mx) : p.aim;
     const dir = Math.abs(Math.cos(a)) > 0.72 ? (Math.cos(a) > 0 ? 1 : 2) : Math.sin(a) > 0 ? 0 : 3;
@@ -385,6 +416,8 @@ export class Renderer {
     const row = CAST.indexOf(p.hero);
     const z = 1.22 * (p.hero === 'pig' && p.human ? 1 + Math.min(0.2, p.kills * 0.005) : 1);
     const high = p.human && sim.over(x, y);
+    // Shadow and rings lie on whatever is below, the rest goes up with the feet.
+    g.save(); g.translate(0, -base);
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 19, 8, 0, 0, TAU); g.fill();
     if (mine) { g.strokeStyle = p.human ? '#fffdf5' : '#c8ff4a'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 1, 24, 11, 0, 0, TAU); g.stroke(); }
     // The ring of a player fills up until the gift is back.
@@ -393,6 +426,8 @@ export class Renderer {
       g.strokeStyle = full < 1 ? '#ff9d2e' : '#ffd447'; g.lineWidth = 5;
       g.beginPath(); g.ellipse(x, y + 1, 28, 13, 0, -Math.PI / 2, -Math.PI / 2 + TAU * full); g.stroke();
     }
+    g.restore();
+    g.save(); g.translate(0, -p.up);
     if (p.human && p.busy) { g.save(); g.translate(x, y); aura(g, p.hero, p.hero === 'shark' ? Math.atan2(p.dy, p.dx) : a, this.t); g.restore(); }
     g.save();
     g.translate(x, y + 3);
@@ -402,7 +437,6 @@ export class Renderer {
     if (p.human && p.busy && p.hero === 'opossum') { g.translate(0, -8); g.rotate(1.45); g.translate(0, 20); }
     if (p.human && p.busy && p.hero === 'frog') g.translate(0, -44 * Math.sin((p.busy / 0.4) * Math.PI));
     if (p.human && p.hid && !(p.busy && p.hero !== 'chameleon')) g.globalAlpha = mine ? 0.5 : 0.35;
-    if (p.leap) g.translate(0, -26 * Math.sin((p.leap / 0.34) * Math.PI));
     const gun = () => {
       if (!p.human) return;
       const kick = this.flash.has(p.id) ? 4 : 0;
@@ -434,11 +468,12 @@ export class Renderer {
       g.fillStyle = '#1a0b24aa'; g.fillRect(x - 17, y - 58, 34, 6);
       g.fillStyle = '#ffd447'; g.fillRect(x - 16, y - 57, 32 * q, 4);
     }
+    g.restore();
     // A name shows which zombie was whom. In a crowd of teammates they would only cover each other.
     if (p.down || (p.human && !mine && sim.s.people.some((q) => q !== p && !q.escaped && Math.abs(q.x - p.x) < 62 && Math.abs(q.y - p.y) < 46))) return;
     g.font = `700 12.5px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.lineJoin = 'round';
-    g.strokeStyle = '#1a0b24cc'; g.strokeText(T.names[p.id], x, y - 68);
-    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(T.names[p.id], x, y - 68);
+    g.strokeStyle = '#1a0b24cc'; g.strokeText(T.names[p.id], x, y - p.up - 68);
+    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(T.names[p.id], x, y - p.up - 68);
   }
   /** One picture of the sheet with its feet at 0, 0. Left is right in a mirror. */
   private body(sheet: CanvasImageSource, row: number, dir: number, step: number, z: number): void {
@@ -487,13 +522,15 @@ export class Renderer {
     g.fillStyle = '#ffffffcc'; g.fillRect(x - r + 3, y - r * 2.1 + 3, 5, r); g.fillRect(x - r, y - r * 2.1, r * 2, 3);
   }
 
-  private popup(z: Popup, mix: number): void {
+  private popup(sim: Sim, z: Popup, mix: number): void {
     const { g } = this;
     const x = z.ox + (z.x - z.ox) * mix;
-    const y = z.oy + (z.y - z.oy) * mix;
-    const f = z.claw ? 2 : Math.floor(z.walk * (z.kind === 1 ? 9 : 6)) % 2;
+    const base = z.oy + (z.y - z.oy) * mix;
+    const y = base - z.up;
+    // Getting ready to jump, they rock from side to side.
+    const f = z.off ? 1 : z.climb ? Math.floor(z.climb * 12) % 2 : z.claw ? 2 : Math.floor(z.walk * (z.kind === 1 ? 9 : 6)) % 2;
     const q = z.kind === 2 ? 1.75 : 1.35;
-    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, POPUPS[z.kind].r + 5, 7, 0, 0, TAU); g.fill();
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, base - sim.level(x, base) + 1, POPUPS[z.kind].r + 5, 7, 0, 0, TAU); g.fill();
     g.save();
     g.translate(x, y + 3 - (f === 1 && !z.ice ? 2 : 0));
     if (z.slow && !z.ice && !z.daze) g.rotate(Math.sin(this.t * 40) * 0.07);
@@ -602,7 +639,7 @@ export class Renderer {
   private guide(sim: Sim, me: Person, demo: boolean): void {
     if (demo || me.escaped || me.turn || me.down) return;
     const s = sim.s;
-    let v: [number, number];
+    let v: [number, number, unknown?];
     if (!me.human) v = sim.along(sim.scents, me.x, me.y);
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
     else if (s.phase === 'board' && Math.hypot(PAD.x - me.x, PAD.y - me.y) > PAD.r) v = [PAD.x - me.x, PAD.y - me.y];

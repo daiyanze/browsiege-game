@@ -73,6 +73,9 @@ export class Sound {
     else if (name === 'floor') { this.tone('sawtooth', 190, 40, 0.5, 0.12 * v); this.hiss(0.2, 0.12 * v, 700); }
     else if (name === 'turned') { this.tone('sawtooth', 130, 420, 0.5, 0.09 * v); this.tone('sawtooth', 420, 70, 0.7, 0.1 * v, 0.45); this.hiss(0.7, 0.1 * v, 900); }
     else if (name === 'leap') this.tone('sawtooth', 90, 300, 0.25, 0.1 * v);
+    else if (name === 'jump') this.tone('triangle', 260, 520, 0.12, 0.07 * v);
+    else if (name === 'land') this.hiss(0.05, 0.08 * v, 700);
+    else if (name === 'fell') this.tone('triangle', 620, 90, 0.55, 0.12 * v);
     else if (name === 'claw') this.hiss(0.1, 0.12 * v, 5200, 900);
     else if (name === 'reload') { this.tone('square', 1100, 700, 0.03, 0.03 * v); this.tone('square', 700, 1200, 0.04, 0.03 * v, 0.22); }
     else if (name === 'pick') { this.tone('triangle', 620, 620, 0.08, 0.09 * v); this.tone('triangle', 930, 930, 0.14, 0.09 * v, 0.08); }

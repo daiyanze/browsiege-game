@@ -66,7 +66,7 @@ stage.addEventListener('pointerdown', (e) => {
   else mouse.left = true;
 });
 addEventListener('pointerup', (e) => { if (e.button === 2) mouse.right = false; else mouse.left = false; });
-const letGo = () => { keys.clear(); mouse.left = mouse.right = false; stick = null; using = false; showStick(); };
+const letGo = () => { keys.clear(); mouse.left = mouse.right = false; stick = null; using = tapped = false; showStick(); };
 addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 
@@ -74,6 +74,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && mod
 // Touch events and not pointer events, as in the popup tide: phones agree on these.
 let stick: { id: number; bx: number; by: number; x: number; y: number } | null = null;
 let using = false;
+let tapped = false;
+/** Whether they have been told how to jump, or have found out. */
+let jumps = false;
+/** Seconds of walking against a step. */
+let against = 0;
 const REACH = 56;
 function showStick(): void {
   const el = $('stick');
@@ -88,7 +93,9 @@ stage.addEventListener('touchstart', (e) => {
   if (!touch) { touch = true; labels(); }
   if (stick && !Array.from(e.touches).some((t) => t.identifier === stick!.id)) stick = null;
   const t = e.changedTouches[0];
-  if (!stick) stick = { id: t.identifier, bx: t.clientX, by: t.clientY, x: t.clientX, y: t.clientY };
+  // The other thumb, anywhere but on the button, jumps.
+  if (stick) tapped = true;
+  else stick = { id: t.identifier, bx: t.clientX, by: t.clientY, x: t.clientX, y: t.clientY };
   showStick();
 }, { passive: false });
 stage.addEventListener('touchmove', (e) => {
@@ -123,8 +130,17 @@ function read(): Input {
     const d = Math.hypot(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); input.mx = (dx / d) * v; input.my = (dy / d) * v; }
   }
-  input.use = using || keys.has('Space') || mouse.right || (!me.human && mouse.left);
+  input.use = using || keys.has('KeyE') || mouse.right || (!me.human && mouse.left);
   input.reload = keys.has('KeyR');
+  input.jump = keys.has('Space') || tapped;
+  tapped = false;
+  if (touch) {
+    // With thumbs there is no key for it: walking on over an edge jumps, and so does walking against
+    // a step for a moment. Only brushing past one does not.
+    const leg = sim.ahead(me, input.mx, input.my);
+    against = leg === 'up' ? against + 1 / HZ : 0;
+    if (leg === 'gap' || against > 0.15) input.jump = true;
+  }
   if (touch) {
     // A thumb steers, the gun finds its own way.
     const foe = me.human ? sim.target(me) : null;
@@ -175,10 +191,11 @@ function hear(events: GameEvent[]): void {
     else if (e.t === 'gift' || e.t === 'dart') {
       // Those that go off all the time would be nothing but noise.
       if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === 0 ? 1 : 0.4));
-    } else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === 0 ? 1 : e.t === 'reload' || e.t === 'pick' ? 0 : 0.7));
+    } else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === 0 ? 1 : e.t === 'reload' || e.t === 'pick' ? 0 : e.t === 'jump' || e.t === 'land' ? 0.3 : 0.7));
     if (mode !== 'play') continue;
     const s = sim.s;
-    if (e.t === 'turned') {
+    if (e.t === 'jump' && e.id === 0) jumps = true;
+    else if (e.t === 'turned') {
       const p = s.people[e.id];
       sound.play('turned', Math.max(0.35, near(p.x, p.y)));
       const who = T.names[p.id];
@@ -223,6 +240,7 @@ function hud(): void {
   if (share >= 0) { $('fill').style.width = `${share * 100}%`; text('pct', s.phase === 'board' ? '' : `${Math.floor(share * 100)}%`); }
   $('gun').hidden = $('mine').hidden = !me.human;
   text('mine', `${T.heroes[me.hero][0]}  ${T.heroes[me.hero][1]}`);
+  if (!jumps && !touch && sim.ahead(me, input.mx, input.my)) { jumps = true; banner(T.jumpTip, T.jumpSub, 'good', 3); }
   if (me.human) text('gun', me.reload ? `${T.guns[me.gun]} ${T.reloading}` : `${T.guns[me.gun]} ${me.ammo} / ${GUNS[me.gun].mag}`);
   const item = me.human ? me.item || '' : 'leap';
   if (item !== drawnItem) {
