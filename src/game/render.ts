@@ -7,7 +7,8 @@
 // painting the roof over them, the part of them that overlaps the roof is left out.
 import { Block, Bullet, Car, COLORS, Decal, MTarget, Npc, Particle, Pickup, clamp, rectDist } from './types';
 import { Dir, Sprites, dirOf } from './sprites';
-import { Walls } from './walls';
+import { Walls } from '../engine';
+import { FACADE } from './facade';
 import { World } from './world';
 import { T } from '../i18n/game';
 
@@ -91,7 +92,7 @@ export class Renderer {
   private w = 0;
   private h = 0;
   readonly sprites = new Sprites();
-  private walls = new Walls();
+  private walls = new Walls<Block>(FACADE);
   private list: Block[] = [];
   private near: Block[] = [];
   private facing = new WeakMap<object, Dir>();
