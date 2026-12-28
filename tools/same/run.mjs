@@ -22,7 +22,7 @@ function takeOver() {
   globalThis.requestAnimationFrame = (f) => next.push(f);
   globalThis.cancelAnimationFrame = () => {};
   const sounds = [];
-  const param = (name, log) => new Proxy({}, { get: (_, k) => (...a) => { log.push(`${name}.${String(k)}(${a.map((v) => +(+v).toFixed(5))})`); }, set: (_, k, v) => { log.push(`${name}.${String(k)}=${v}`); return true; } });
+  const param = (name, log) => new Proxy({}, { get: (_, k) => (...a) => { log.push(`${name}.${String(k)}(${a.map((v) => +(+v).toFixed(5))})`); }, set: (_, k, v) => { log.push(`${name}.${String(k)}=${typeof v === 'number' ? +v.toFixed(5) : v}`); return true; } });
   globalThis.AudioContext = class {
     state = 'running';
     destination = {};
@@ -31,6 +31,12 @@ function takeOver() {
     #node(params) { const node = { connect: (to) => to, start: (t) => sounds.push(`start ${t.toFixed(4)}`), stop: (t) => sounds.push(`stop ${t.toFixed(4)}`), set type(v) { sounds.push(v); } }; for (const p of params) node[p] = param(p, sounds); return node; }
     createOscillator() { return this.#node(['frequency', 'detune']); }
     createGain() { return this.#node(['gain']); }
+    sampleRate = 100;
+    createStereoPanner() { return this.#node(['pan']); }
+    createBiquadFilter() { return this.#node(['frequency']); }
+    createDynamicsCompressor() { return this.#node([]); }
+    createBufferSource() { return this.#node([]); }
+    createBuffer(_, n) { const d = new Float32Array(n); return { getChannelData: () => d }; }
   };
   let spent = 0;
   globalThis.SAME = {
@@ -50,10 +56,11 @@ function takeOver() {
 const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
 /**
  * One scene in one build. `look` is whether pictures are taken; without them it is timed.
- * A scene may name further canvases to look at in `also`.
+ * A scene may name further canvases to look at in `also`, a window in `size`, and in `near` how far
+ * a spot may be off, for worlds that are drawn another way and only have to look the same.
  */
 async function play(dir, scene, look) {
-  const context = await browser.newContext({ ...(scene.device ? devices[scene.device] : { viewport: { width: 1280, height: 720 } }), deviceScaleFactor: 1 });
+  const context = await browser.newContext({ ...(scene.device ? devices[scene.device] : { viewport: scene.size ?? { width: 1280, height: 720 } }), deviceScaleFactor: 1 });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -61,7 +68,7 @@ async function play(dir, scene, look) {
   if (scene.before) await page.addInitScript(scene.before);
   await page.goto(pathToFileURL(resolve(dir, 'index.html')).href);
   await scene.begin(page);
-  const out = await page.evaluate(async ({ play, state, many, look, EVERY, also }) => {
+  const out = await page.evaluate(async ({ play, state, many, look, EVERY, also, loose }) => {
     const act = (0, eval)(`(${play})`);
     const say = (0, eval)(`(${state})`);
     const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ (s.charCodeAt ? s.charCodeAt(i) : s[i]), 16777619); return h >>> 0; };
@@ -74,22 +81,32 @@ async function play(dir, scene, look) {
     };
     const res = { states: [], pictures: [], spots: [], texts: [] };
     const c = document.querySelector('canvas');
+    // One that the graphics card draws on is copied while its picture is still there.
+    const flat = document.createElement('canvas');
+    const pen = flat.getContext('2d', { willReadFrequently: true });
+    const read = (c) => {
+      const g = c.getContext('2d');
+      if (g) return g.getImageData(0, 0, c.width, c.height);
+      Object.assign(flat, { width: c.width, height: c.height });
+      pen.drawImage(c, 0, 0);
+      return pen.getImageData(0, 0, c.width, c.height);
+    };
     // Uneven frames, as on a real screen, from the same sequence in both builds.
     for (let i = 0; i < many; i++) {
       await act(i, SAME);
       SAME.frame([16.7, 16.6, 16.7, 33.3, 16.7, 8.3][i % 6]);
-      if (!look) { if (i % EVERY === 0) c.getContext('2d').getImageData(0, 0, 1, 1); continue; }
+      if (!look) { if (i % EVERY === 0) c.getContext('2d')?.getImageData(0, 0, 1, 1); continue; }
       res.states.push(hash(say()));
       if (i % EVERY === 0) {
         const canvases = [c, ...(also ? document.querySelectorAll(also) : [])].filter((c) => c.width > 1);
-        const data = canvases.map((c) => c.getContext('2d').getImageData(0, 0, c.width, c.height));
+        const data = canvases.map(read);
         res.pictures.push(data.map((d) => hash(d.data)).join());
         res.spots.push(data.flatMap(spots));
         res.texts.push(hash(document.body.innerText));
       }
     }
-    return { ...res, sounds: SAME.sounds, kept: JSON.stringify(Object.entries(localStorage).sort()), spent: SAME.spent / many, end: say().slice(0, 300) };
-  }, { play: scene.play.toString(), state: scene.state.toString(), also: scene.also, many: +many, look, EVERY });
+    return { ...res, sounds: loose ? SAME.sounds.sort() : SAME.sounds, kept: JSON.stringify(Object.entries(localStorage).sort()), spent: SAME.spent / many, end: say().slice(0, 300) };
+  }, { play: scene.play.toString(), state: scene.state.toString(), also: scene.also, loose: scene.loose, many: +many, look, EVERY });
   await context.close();
   return { ...out, errors };
 }
@@ -102,10 +119,10 @@ const seen = await Promise.all(chosen.map(([, scene]) => Promise.all([play(was, 
 for (const [n, [name, scene]] of chosen.entries()) {
   const [a, b] = seen[n];
   // Skia rounds edges now one way, now the other when a number differs in its last digit.
-  let most = 0;
-  a.spots.forEach((x, n) => x.forEach((v, i) => { most = Math.max(most, Math.abs(v - (b.spots[n][i] ?? 999))); }));
+  let most = 0, worst = 0;
+  a.spots.forEach((x, n) => x.forEach((v, i) => { const d = Math.abs(v - (b.spots[n][i] ?? 999)); if (d > most) [most, worst] = [d, n * EVERY]; }));
   const odd = a.pictures.filter((v, i) => v !== b.pictures[i]).length;
-  check(`${name}: pictures`, most <= 2, `${a.pictures.length}, ${new Set(a.pictures).size} unlike each other, ${odd ? `${odd} not to the last pixel, by at most ${most.toFixed(1)} of 255 in any spot` : 'all to the last pixel'}`);
+  check(`${name}: pictures`, most <= (scene.near ?? 2), `${a.pictures.length}, ${new Set(a.pictures).size} unlike each other, ${odd ? `${odd} not to the last pixel, by at most ${most.toFixed(1)} of 255 in any spot, in frame ${worst}` : 'all to the last pixel'}`);
   for (const k of ['states', 'texts', 'sounds']) {
     const at = a[k].findIndex((v, i) => v !== b[k][i]);
     check(`${name}: ${k}`, at < 0 && a[k].length === b[k].length, at < 0 ? `${a[k].length}, ${new Set(a[k]).size} unlike each other` : `from number ${at} of ${a[k].length}`);
