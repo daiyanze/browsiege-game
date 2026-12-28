@@ -43,6 +43,13 @@ export class WorkshopError extends Error {
   }
 }
 
+/**
+ * Things only players in China know. The game is for every country, so the guide forbids them and
+ * this catches the usual ones. It is no full list: the guide's rule is what counts.
+ */
+const LOCAL = /红包|平头哥|包邮|抢沙发|水军|吃瓜|火钳刘明|全家桶|双十一|双11|春运|广场舞|朋友圈|微信|支付宝|淘宝|拼多多|抖音|小红书|red envelope|wechat|alipay|taobao/gi;
+export const localWords = (code: string): string[] => [...new Set(code.match(LOCAL) ?? [])];
+
 const TRIES = 3;
 /** The trial takes well under a second. Longer than this means a loop without an end. */
 const TRIAL_MS = 8000;
@@ -68,7 +75,7 @@ export function guide(): string {
   const waves = WAVES.map((w, i) => `${i + 1}: ${w.secs} 秒 ${JSON.stringify(w.foes)}`).join('\n');
   return `你在给网页小游戏“弹窗潮”做 Mod。玩家用一句话说想要什么，你写出一个能直接运行的 Mod。
 
-游戏：俯视角弹幕生存，敌人是各种弹窗和网页广告，主角是一只蜜獾，走位躲避，武器自动开火。打死敌人掉“字节”，每波之间在商店花字节买武器和物品。语气是轻松的网络梗。场地大约 1360×820（电脑）或 520×860（手机），主角高约 50 像素，小弹窗宽 36 像素。
+游戏：俯视角射击生存，敌人是各种弹窗和网页广告，主角是一只蜜獾，走位躲避，武器自动开火。打死敌人掉“字节”，每波之间在商店花字节买武器和物品。语气轻松，笑点来自各国网民都遇到过的上网烦恼。场地大约 1360×820（电脑）或 520×860（手机），主角高约 50 像素，小弹窗宽 36 像素。
 
 # 怎么回答
 先用一两句中文告诉玩家你做了什么、怎么打它。要求里有接口做不到的部分，就说清楚哪部分做不到、换成了什么。然后给一个 \`\`\`js 代码块，里面是完整的 Mod。代码块之外不要再写别的。
@@ -94,6 +101,12 @@ export function guide(): string {
 - 首领就是一个 heavy: true 的敌人，不写 waves，在 on.waveStart 里判断 game.wave === 1，用 game.after(2.5, ...) 生成，同时 game.banner() 报名字。血量 500 到 1200。出场那一波用 numbers.waves 改成 60 秒、小弹窗 12 个左右，否则时间一到它就消失了。首领要有两三种招式，放招前用 game.text() 或停顿给玩家反应时间，半血后变强。之后每隔 5 波再来一次，血量会随波数自动增长。
 - 新物品价格 12 到 25。工坊会让它第一次进商店就摆上来。
 - 新规则从第 1 波就生效，并在 on.runStart 或 waveStart 用 game.banner() 告诉玩家。
+
+# 各国玩家都要看得懂
+- 名字、台词、图案和玩法不能依赖只有中国才有的东西：节日习俗、平台和品牌、网络流行语、促销说法都算，比如红包、包邮、双十一、水军、吃瓜群众。判断方法：翻成英语后不加解释，别国玩家能不能马上明白。
+- 用各国都有的：弹窗、广告、Cookie 提示、订阅扣费、验证码、垃圾邮件、优惠券、更新重启、断网、快递箱、披萨。
+- 玩家的要求里有这类东西，就保留玩法，换成各国都懂的样子，并在说明里讲一句换成了什么。例如“红包雨”可以做成满天掉信的垃圾邮件。
+- 主角叫“蜜獾”，不要用别的名字。
 
 # 好玩的分寸
 - 玩家 ${JSON.stringify(PLAYER)}。新东西的强度参照下面的原版数值，新武器每秒伤害和起手武器差不多，可以靠独特的效果取胜。
@@ -195,6 +208,8 @@ export async function make(ask: Ask, o: MakeOptions): Promise<Made> {
       o.onStage?.({ at: 'try', go });
       const text = wrap(code);
       const report = await tryOut(text, o.signal);
+      const local = localWords(code);
+      if (local.length) report.wrong.push(`只有中国玩家才懂的词：${local.join('、')}。换成各国玩家都懂的东西，注释里也不要出现`);
       if (!report.wrong.length) return { text, note, report, tries: go };
       wrong = report.wrong;
     } else wrong = ['the answer was cut off before the code ended: write a shorter mod'];
@@ -207,4 +222,4 @@ export async function make(ask: Ask, o: MakeOptions): Promise<Made> {
   throw new WorkshopError('wrong', `after ${TRIES} tries`, wrong);
 }
 
-(globalThis as unknown as { BrowsiegeWorkshop: unknown }).BrowsiegeWorkshop = { make, tryOut, wrap, unwrap, codeOf, guide, sample: wrap(SAMPLE) };
+(globalThis as unknown as { BrowsiegeWorkshop: unknown }).BrowsiegeWorkshop = { make, tryOut, wrap, unwrap, codeOf, guide, localWords, sample: wrap(SAMPLE) };

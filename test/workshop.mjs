@@ -65,6 +65,7 @@ try {
   let page = await open([]);
   await page.waitForFunction(() => document.querySelector('#show h2').textContent === '自动续费魔王');
   await page.screenshot({ path: `${out}/80-workshop.png` });
+  check('our own texts have nothing only China knows', await page.evaluate(() => !BrowsiegeWorkshop.localWords(BrowsiegeWorkshop.sample + document.documentElement.outerHTML).length));
   const tryOut = (code) => page.evaluate((c) => BrowsiegeWorkshop.tryOut(BrowsiegeWorkshop.wrap(c)), code);
   const says = async (name, code, why) => {
     const r = await tryOut(code);
@@ -153,6 +154,14 @@ try {
   });
   check('the new foe comes in the first wave', r.phase === 'fight' && r.kinds.includes('slime'), JSON.stringify(r.kinds));
   check('the new item is in the first shop', r.wares.includes('lucky'), JSON.stringify(r.wares));
+  await page.context().close();
+
+  // ---- nothing that only one country knows --------------------------------------------
+  page = await open([answer(mod(foe('waves: { 1: 6 }')).replace('史莱姆', '红包怪')), answer(mod(foe('waves: { 1: 6 }')).replace('史莱姆', '垃圾邮件'), '红包换成了垃圾邮件。')]);
+  await wish(page, '满天掉红包');
+  await settled(page);
+  asked = await page.evaluate(() => window.asked);
+  check('a thing only China knows goes back to the AI', asked.length === 2 && asked[1][2].content.includes('红包') && (await page.textContent('#show > p')).includes('垃圾邮件'));
   await page.context().close();
 
   // ---- when it goes wrong -----------------------------------------------------------
