@@ -3,6 +3,7 @@
 import { CHUNK, FONT, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, popupArt, propArt, sicken } from './art';
 import { BRIDGE, CAPTCHA, CELL, COLS, PAD, PROPS, ROWS, STAGES, WALL } from './map';
 import { GUNS, POPUPS, SHOCK, type GameEvent, type Person, type Popup, type Sim } from './sim';
+import { T } from './words';
 
 const TAU = Math.PI * 2;
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string }
@@ -246,7 +247,7 @@ export class Renderer {
       g.strokeStyle = '#43292c'; g.lineWidth = 3; g.strokeRect(CAPTCHA.x - 100, sign - 14, 28, 28);
       if (done >= 1) { g.strokeStyle = '#2f9e77'; g.lineWidth = 6; g.beginPath(); g.moveTo(CAPTCHA.x - 96, sign); g.lineTo(CAPTCHA.x - 87, sign + 9); g.lineTo(CAPTCHA.x - 70, sign - 14); g.stroke(); }
       g.font = `800 25px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#43292c';
-      g.fillText('我不是丧尸', CAPTCHA.x - 58, sign + 1);
+      g.fillText(T.captcha, CAPTCHA.x - 58, sign + 1, 164);
     }
     // The way out: a new tab.
     if (PAD.y > y0 - 200 && PAD.y < y1 + 200) {
@@ -258,7 +259,7 @@ export class Renderer {
       g.fillStyle = s.phase === 'board' ? '#fffdf5' : '#c4744c';
       g.fillRect(PAD.x - 40, PAD.y - 34, 80, 16); g.fillRect(PAD.x - 8, PAD.y - 66, 16, 80);
       g.font = `900 27px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('新标签页', PAD.x, PAD.y + 62);
+      g.fillText(T.tab, PAD.x, PAD.y + 62, 210);
     }
     for (const [c, r, from] of STAGES[s.stage].vents) {
       if (s.phase === 'run' || (s.phase === 'hold' && s.done < from)) continue;
@@ -320,7 +321,7 @@ export class Renderer {
     g.fillStyle = '#e9eef7'; g.fillRect(x, y, w, d);
     g.fillStyle = '#2f7de1'; g.fillRect(x, y, w, 22);
     g.fillStyle = '#fff'; g.font = `800 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillText(n === 0 ? '正在下载 出口.zip' : '安全验证', x + 10, y + 12);
+    g.fillText(T.gates[n], x + 10, y + 12, w - 40);
     g.fillStyle = '#ff5a5f'; g.fillRect(x + w - 20, y + 5, 12, 12);
     g.fillStyle = '#b8c4d8'; g.fillRect(x + 14, y + 36, w - 28, 26);
     g.fillStyle = done >= 1 ? '#2f9e77' : '#f0a02f'; g.fillRect(x + 14, y + 36, (w - 28) * done, 26);
@@ -398,8 +399,8 @@ export class Renderer {
     // A name shows which zombie was whom. In a crowd of teammates they would only cover each other.
     if (p.down || (p.human && !mine && sim.s.people.some((q) => q !== p && !q.escaped && Math.abs(q.x - p.x) < 62 && Math.abs(q.y - p.y) < 46))) return;
     g.font = `700 12.5px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.lineJoin = 'round';
-    g.strokeStyle = '#1a0b24cc'; g.strokeText(p.name, x, y - 68);
-    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(p.name, x, y - 68);
+    g.strokeStyle = '#1a0b24cc'; g.strokeText(T.names[p.id], x, y - 68);
+    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(T.names[p.id], x, y - 68);
   }
   private ice(x: number, y: number, r: number): void {
     const { g } = this;
@@ -474,8 +475,8 @@ export class Renderer {
     }
     g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'top';
     g.font = `400 96px ${FONT}`; g.fillText(':(', 330, y + 40);
-    g.font = `600 22px ${FONT}`; g.fillText('这部分网页已经崩溃。', 332, y + 160);
-    g.fillText('别回头，往上跑。', 332, y + 192);
+    g.font = `600 22px ${FONT}`; g.fillText(T.crash[0], 332, y + 160);
+    g.fillText(T.crash[1], 332, y + 192);
   }
 
   /** The big pointer that comes to click the new tab. */
