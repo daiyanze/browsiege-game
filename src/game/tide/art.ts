@@ -1,8 +1,11 @@
 // Pictures of the popup tide's foes: little program windows with a face and feet.
 // Each one is drawn once at double resolution and then reused.
-import { FoeKind, LateFoe } from './data';
+import { FoeKind, LateFoe, SpecialFoe } from './data';
+import { PORTRAITS } from './art-special';
 import { FACES } from './art-late';
 import { Picture, WindowLook } from '../mod/api';
+
+type OldFoe = Exclude<FoeKind, LateFoe | SpecialFoe>;
 
 const INK = '#0b0f1a';
 const DPR = 2;
@@ -16,7 +19,7 @@ interface Look {
   legs: boolean;
 }
 
-const LOOKS: Record<Exclude<FoeKind, LateFoe>, Look> = {
+const LOOKS: Record<OldFoe, Look> = {
   popup: { w: 36, h: 28, bar: '#3f7be0', body: '#eef2ff', legs: true },
   banner: { w: 132, h: 34, bar: '#e0457b', body: '#ffe14d', legs: true },
   note: { w: 62, h: 28, bar: '#5b6478', body: '#f7f8fb', legs: false },
@@ -39,7 +42,7 @@ export interface Pic {
 
 const cache = new Map<string, Pic>();
 
-export function foePic(kind: Exclude<FoeKind, LateFoe>, step: number, text = ''): Pic {
+export function foePic(kind: OldFoe, step: number, text = ''): Pic {
   const key = kind + step + text;
   let pic = cache.get(key);
   if (!pic) cache.set(key, (pic = build(kind, LOOKS[kind], step, text)));
@@ -78,6 +81,29 @@ export function latePic(kind: LateFoe, step: number, act: boolean, text = ''): P
   return pic;
 }
 
+/** The picture of a one-of-a-kind foe. See art-special.ts for `look`. */
+export function specialPic(kind: SpecialFoe, step: number, look: number, words: string[]): Pic {
+  const key = `${kind}${step} ${look} ${words[0] || ''}`;
+  let pic = cache.get(key);
+  if (pic) return pic;
+  const { w, h, draw } = PORTRAITS[kind];
+  // Some stick out a little on both sides.
+  const wide = w + 40;
+  const img = document.createElement('canvas');
+  img.width = wide * DPR;
+  img.height = (h + 4) * DPR;
+  const c = img.getContext('2d')!;
+  c.scale(DPR, DPR);
+  c.translate(20, 4);
+  const r = (x: number, y: number, rw: number, rh: number, color: string) => {
+    c.fillStyle = color;
+    c.fillRect(x, y, rw, rh);
+  };
+  draw(c, r, step, look, words);
+  cache.set(key, (pic = { img, w: wide, h: h + 4 }));
+  return pic;
+}
+
 /** The picture of a foe that a mod brought: its own pixels, or a window with a face. */
 export function ownPic(id: string, look: Picture | WindowLook, step: number): Pic {
   const n = 'frames' in look ? look.frames.length : 2;
@@ -107,7 +133,7 @@ export function pixelPic(p: Picture, frame = 0): Pic {
   return { img, w, h };
 }
 
-function build(kind: Exclude<FoeKind, LateFoe> | '', k: Look, step: number, text: string): Pic {
+function build(kind: OldFoe | '', k: Look, step: number, text: string): Pic {
   const w = k.w + 4;
   const h = k.h + 4 + (k.legs ? 8 : 0);
   const img = document.createElement('canvas');

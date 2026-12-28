@@ -92,7 +92,7 @@ const WEAPON_IDS = Object.keys(WEAPONS);
 const BOOST_IDS = Object.keys(BOOSTS);
 /** What a mod's boost can stand for. */
 const LIKE_IDS = ['damage', 'haste', 'crit', 'multi', 'regen', 'armor', 'dodge', 'speed', 'range', 'magnet', 'calm'];
-const IN_WAVES = FOE_IDS.filter((k) => k !== 'crumb' && k !== 'chatLine' && k !== 'boss');
+const IN_WAVES = FOE_IDS.filter((k) => k !== 'crumb' && k !== 'chatLine' && !k.startsWith('app') && k !== 'popKing' && k !== 'boss');
 
 /** Health may go further for the big ones, which start high. */
 const foeNumbers = shape(Object.fromEntries(FOE_IDS.map((id) => {
