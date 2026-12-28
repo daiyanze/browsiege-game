@@ -1,0 +1,35 @@
+// The computer against itself: who wins, how rounds end and how long they last.
+// node tools/unpack/balance.mjs [matches] [level of team 0] [level of team 1] [how far they see]
+import { build } from 'esbuild';
+
+const res = await build({ stdin: { contents: "export * from './src/unpack/sim';export * from './src/unpack/bots';export * from './src/unpack/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, Bots, SKILLS, HZ } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const [n = '40', a = 'normal', b = 'normal', sight = '40'] = process.argv.slice(2);
+const sum = { matches: 0, team0: 0, rounds: 0, raid: 0, set: 0, secs: 0, stuck: 0 };
+const why = {}, guns = {}, sites = {};
+let ticks = 0;
+const t0 = performance.now();
+for (let m = 0; m < +n; m++) {
+  const sim = new Sim(m + 1, 'short', m % 2 ? 'raid' : 'guard');
+  const bots = new Bots(sim, m + 99, (p) => SKILLS[p.team ? b : a]);
+  bots.sight = +sight;
+  let live = 0;
+  while (sim.s.phase !== 'over' && ticks < 1e8) {
+    sim.step(bots.think());
+    ticks++;
+    if (sim.s.phase === 'live') live++;
+    for (const e of sim.events) {
+      if (e.t === 'kill') guns[e.gun] = (guns[e.gun] ?? 0) + 1;
+      if (e.t === 'set') { sum.set++; sites[e.site] = (sites[e.site] ?? 0) + 1; }
+      if (e.t === 'end') { sum.rounds++; if (e.side === 'raid') sum.raid++; why[`${e.side} ${e.why}`] = (why[`${e.side} ${e.why}`] ?? 0) + 1; }
+    }
+  }
+  sum.matches++;
+  sum.secs += live / HZ;
+  if (sim.s.score[0] > sim.s.score[1]) sum.team0++;
+}
+const pct = (x, of) => `${Math.round((x / of) * 100)}%`;
+console.log(`${sum.matches} matches, team 0 (${a}) wins ${pct(sum.team0, sum.matches)}; ${(sum.rounds / sum.matches).toFixed(1)} rounds each of ${(sum.secs / sum.rounds).toFixed(0)} s`);
+console.log(`attackers win ${pct(sum.raid, sum.rounds)} of rounds, bomb set in ${pct(sum.set, sum.rounds)}`, sites);
+console.log(why, guns);
+console.log(`${((performance.now() - t0) * 1000 / ticks).toFixed(1)} µs a step`);

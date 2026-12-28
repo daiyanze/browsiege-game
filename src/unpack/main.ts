@@ -1,0 +1,523 @@
+// The page of "拆包": keyboard, mouse, panels, and the clock that drives the rules.
+import sheetUrl from 'virtual:team';
+import { CAST } from '../escape/heroes';
+import { HERO_WORDS } from '../escape/hero-words';
+import { T as ZH } from './words';
+import { Bots } from './bots';
+import { BODY, Buy, DT, GUNS, GunId, HZ, Length, Level, PRICES, RULES, SKILLS } from './data';
+import { COVER, H, SITES, W, cast, clear, isWall, siteAt } from './map';
+import { Event, Input, Person, Side, Sim, idle } from './sim';
+import { FRAME, SIDE_COLOR, canvas, picture } from './paint';
+import { Look, View } from './view';
+import { Sound } from './sound';
+
+const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
+const stage = $<HTMLCanvasElement>('stage'), body = document.body;
+const ME = 0;
+
+// ---- what the player chose -----------------------------------------------------------------
+const saved = ((): Record<string, unknown> => { try { return JSON.parse(localStorage.getItem('unpack') ?? '{}'); } catch { return {}; } })();
+const chosen = {
+  level: (saved.level ?? 'normal') as Level, side: (saved.side ?? 'raid') as Side, length: (saved.length ?? 'short') as Length,
+  hero: Number(saved.hero ?? 0) % CAST.length || 0, sens: Number(saved.sens ?? 5) || 5,
+};
+const keep = (): void => { try { localStorage.setItem('unpack', JSON.stringify(chosen)); } catch { /* private window */ } };
+
+const view = new View(stage), sound = new Sound();
+let sim: Sim, bots: Bots;
+let state: 'start' | 'play' | 'paused' | 'done' = 'start';
+let yaw = 0, pitch = 0, watched = ME;
+let mouse = { x: 0, y: 0, down: false, right: false, inside: false };
+let shopOpen = false;
+const keys = new Set<string>();
+let once: Partial<Input> = {};
+let aim: [number, number] | null = null;
+let sheet: HTMLImageElement;
+
+const me = (): Person => sim.s.people[ME];
+const name = (p: Person): string => (p.id === ME ? '你' : HERO_WORDS.zh[CAST[p.hero]][0]);
+
+// ---- frames per second, kept apart for each view ----------------------------------------------
+/** Milliseconds between pictures, and of our own work for each, in the order they came. */
+const rates: Record<Look, { gap: number[]; work: number[] }> = { eyes: { gap: [], work: [] }, above: { gap: [], work: [] } };
+let ratio = Math.min(devicePixelRatio || 1, 2), slowFor = 0, recent: number[] = [];
+const LOOKS: Record<Look, string> = { eyes: '第一人称 3D', above: '斜俯视' };
+
+function rate(gap: number, work: number): void {
+  const r = rates[view.look];
+  if (gap > 250) return;
+  r.gap.push(gap); r.work.push(work);
+  if (r.gap.length > 20000) { r.gap.splice(0, 5000); r.work.splice(0, 5000); }
+  recent.push(gap);
+  if (recent.length < 60) return;
+  const mean = recent.reduce((a, b) => a + b) / recent.length;
+  $('fps').textContent = `${LOOKS[view.look]}  ${Math.round(1000 / mean)} 帧  清晰度 ${Math.round((ratio / Math.min(devicePixelRatio || 1, 2)) * 100)}%`;
+  recent = [];
+  // Rather less sharp than slow.
+  slowFor = mean > 21 ? slowFor + 1 : 0;
+  if (slowFor >= 2 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.8); slowFor = 0; resize(); }
+}
+const summary = (look: Look): { fps: number; low: number; work: number } | null => {
+  const { gap, work } = rates[look];
+  if (gap.length < 120) return null;
+  const s = [...gap].sort((a, b) => b - a), n = Math.max(1, Math.floor(s.length / 100));
+  return { fps: 1000 / (gap.reduce((a, b) => a + b) / gap.length), low: 1000 / (s.slice(0, n).reduce((a, b) => a + b) / n), work: work.reduce((a, b) => a + b) / work.length };
+};
+function showRates(): void {
+  const rows = (['eyes', 'above'] as const).map((l) => [LOOKS[l], summary(l)] as const).filter((r) => r[1]);
+  const html = rows.length ? `<table><tr><th>帧率</th><th>平均</th><th>最慢的 1%</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${r!.fps.toFixed(0)}</td><td>${r!.low.toFixed(0)}</td></tr>`).join('')}</table>` : '';
+  document.querySelectorAll('.rates').forEach((e) => { e.innerHTML = html; });
+}
+
+// ---- start, pause, end ------------------------------------------------------------------------
+function resize(): void { view.resize(innerWidth, innerHeight, ratio); placeFps(); }
+const placeFps = (): void => { $('fps').style.top = `${$('radar').getBoundingClientRect().height + 24}px`; };
+
+function setLook(look: Look): void {
+  view.setLook(look);
+  body.classList.toggle('eyes', look === 'eyes');
+  body.classList.toggle('above', look === 'above');
+  // From above only so much fits the window, so nobody shoots from beyond it.
+  if (bots) bots.sight = look === 'above' ? 13 : 40;
+  recent = [];
+  slowFor = 0;
+  $('flip').textContent = `换成${LOOKS[look === 'eyes' ? 'above' : 'eyes']}`;
+  if (state === 'play') { if (look === 'eyes') lock(); else document.exitPointerLock?.(); }
+}
+
+/** Without the lock, in frames that forbid it, the mouse still turns the view and the edges keep turning it. */
+function lock(): void {
+  if (document.pointerLockElement === stage || !stage.requestPointerLock) return;
+  try { (stage.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here */ }
+}
+
+function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
+  sim = new Sim(seed, chosen.length, chosen.side, { [ME]: chosen.hero }, CAST.length);
+  // Teammates play as well as the others, only a little less so when the game is easy.
+  bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
+  view.cast(sim);
+  $('feed').textContent = '';
+  watched = ME;
+  yaw = me().yaw;
+  pitch = 0;
+  keys.clear();
+  shopOpen = true;
+  state = 'play';
+  for (const p of ['start', 'paused', 'done']) $(p).hidden = true;
+  body.classList.add('on');
+  sound.wake();
+  setLook(look);
+  say(sideText(), 3.5);
+  placeFps();
+  stage.focus();
+}
+const sideText = (): [string, string] => sim.side(me()) === 'raid' ? ['你是进攻方', sim.s.bomb.by === ME ? '炸弹在你身上，去 A 点或 B 点按住 E 放下' : '护送带炸弹的队友去 A 点或 B 点'] : ['你是防守方', '守住 A 点和 B 点，炸弹放下后按住 E 拆掉'];
+
+function pause(): void {
+  if (state !== 'play') return;
+  state = 'paused';
+  keys.clear();
+  mouse.down = mouse.right = false;
+  showRates();
+  $('sens').textContent = String(chosen.sens);
+  $('paused').hidden = false;
+  document.exitPointerLock?.();
+}
+function resume(): void {
+  state = 'play';
+  $('paused').hidden = true;
+  if (view.look === 'eyes') lock();
+  stage.focus();
+}
+function finish(): void {
+  state = 'done';
+  document.exitPointerLock?.();
+  const [a, b] = sim.s.score, done = $('done');
+  done.querySelector('h2')!.textContent = a > b ? '你们赢了' : '你们输了';
+  done.querySelector('p')!.textContent = `${a} 比 ${b}`;
+  const rows = [...sim.s.people].sort((x, y) => x.team - y.team || y.kills - x.kills);
+  $('table').innerHTML = `<tr><th>队伍</th><th>角色</th><th>击倒</th><th>倒下</th></tr>${rows.map((p) => `<tr><td>${p.team ? '对手' : '我方'}</td><td>${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')}`;
+  showRates();
+  done.hidden = false;
+}
+
+// ---- input --------------------------------------------------------------------------------------
+const GOODS: Buy[] = ['spread', 'lagGun', 'loadBeam', 'pinMine', 'armor', 'tool'];
+
+addEventListener('keydown', (e) => {
+  if (state !== 'play') { if (e.code === 'Escape' && state === 'paused') resume(); return; }
+  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
+  if (n) {
+    if (shopOpen && sim.shop(me())) { if (GOODS[+n - 1]) order(GOODS[+n - 1]); }
+    else if (+n >= 1 && +n <= 4) once.slot = +n as 1 | 2 | 3 | 4;
+  } else if (e.code === 'KeyB') shopOpen = !shopOpen;
+  else if (e.code === 'KeyV') setLook(view.look === 'eyes' ? 'above' : 'eyes');
+  else if (e.code === 'KeyM') sound.mute(!sound.muted);
+  else if (e.code === 'Escape' || e.code === 'KeyP') pause();
+  else if (e.code === 'Space' && me().hp > 0) once.jump = true;
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => pause());
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+let locked = false;
+document.addEventListener('pointerlockchange', () => {
+  const now = document.pointerLockElement === stage;
+  // Escape takes the lock away without telling us about the key.
+  if (locked && !now && view.look === 'eyes') pause();
+  locked = now;
+});
+addEventListener('mousemove', (e) => {
+  mouse.inside = true;
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+  if (state !== 'play' || view.look !== 'eyes' || watched !== ME) return;
+  const k = 0.00044 * chosen.sens * (me().zoom ? 0.3 : 1);
+  // Some browsers report one huge jump when the lock begins.
+  if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
+  yaw += e.movementX * k;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch - e.movementY * k));
+});
+document.addEventListener('mouseleave', () => { mouse.inside = false; });
+stage.addEventListener('mousedown', (e) => {
+  if (state !== 'play') return;
+  e.preventDefault();
+  stage.focus();
+  sound.wake();
+  if (view.look === 'eyes') lock();
+  if (me().hp <= 0) { nextWatched(); return; }
+  if (e.button === 2) mouse.right = true; else mouse.down = true;
+});
+addEventListener('mouseup', (e) => { if (e.button === 2) mouse.right = false; else mouse.down = false; });
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('resize', resize);
+
+function order(what: Buy): void {
+  const p = me();
+  if (p.money < PRICES[what]) { sound.play('no'); return; }
+  once.buy = what;
+}
+function nextWatched(): void {
+  const mates = sim.s.people.filter((p) => p.team === 0 && p.hp > 0);
+  if (mates.length) watched = (mates.find((p) => p.id > watched) ?? mates[0]).id;
+}
+
+/** Turns keys and mouse into what the player's person does. */
+function input(): Input {
+  const p = me(), i = idle(yaw);
+  const on = (...c: string[]): number => +c.some((k) => keys.has(k));
+  const ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+  if (view.look === 'eyes') {
+    i.mx = Math.sin(yaw) * ahead + Math.cos(yaw) * right;
+    i.mz = -Math.cos(yaw) * ahead + Math.sin(yaw) * right;
+    i.pitch = pitch;
+  } else {
+    i.mx = right;
+    i.mz = -ahead;
+    if (aim) {
+      yaw = Math.atan2(aim[0] - p.x, -(aim[1] - p.z));
+      // The mouse gives a direction only. Up and down is found for the player: at the body of
+      // whoever stands in that direction, otherwise level across the ground.
+      const y = sim.eye(p), d = Math.max(2.5, Math.hypot(aim[0] - p.x, aim[1] - p.z));
+      let best = 0.35, tilt = Math.atan2(0.75 - y, d);
+      for (const o of sim.s.people) {
+        if (o.team === p.team || o.hp <= 0 || !view.visible(o.id)) continue;
+        const dx = o.x - p.x, dz = o.z - p.z, far = Math.hypot(dx, dz), along = dx * Math.sin(yaw) - dz * Math.cos(yaw), off = Math.abs(dx * Math.cos(yaw) + dz * Math.sin(yaw));
+        if (along < 0 || off / Math.max(1, far * 0.35) > best) continue;
+        best = off / Math.max(1, far * 0.35);
+        const low = clear(p.x, y, p.z, o.x, o.y + 0.6, o.z);
+        tilt = Math.atan2(o.y + (o.duck ? 0.5 : low ? 0.7 : 1.05) - y, far);
+      }
+      i.pitch = tilt - p.kick * 0.6;
+    }
+    i.yaw = yaw;
+  }
+  i.fire = mouse.down;
+  i.zoom = mouse.right;
+  i.use = keys.has('KeyE');
+  i.reload = keys.has('KeyR');
+  i.duck = keys.has('KeyC');
+  i.walk = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  Object.assign(i, once);
+  once = {};
+  return i;
+}
+
+// ---- what is on the screen besides the scene ---------------------------------------------------
+let sayT = 0, hurtT = 0, hitT = 0, fromT = 0, fromAt = 0, beepT = 0;
+function say([big, small]: [string, string], secs: number): void { $('big').textContent = big; $('small').textContent = small; sayT = secs; }
+const icon = (gun: string): HTMLCanvasElement => { const p = picture(gun); return canvas(p.width, p.height, (g) => g.drawImage(p, 0, 0)); };
+
+function hear(e: Event): void {
+  const ear = sim.s.people[watched];
+  const at = (what: string, x: number, z: number, loud: number, far: number): void => {
+    const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz);
+    if (d > far) return;
+    // From above, left and right are those of the map.
+    const turn = view.look === 'eyes' ? (watched === ME ? yaw : ear.yaw) : 0;
+    const side = d < 0.5 ? 0 : (dx * Math.cos(turn) + dz * Math.sin(turn)) / d;
+    sound.play(what, loud * (1 - d / far) ** 1.6, side * 0.85, d > 1 && cast(ear.x, 1, ear.z, dx / d, 0, dz / d, d, true) < d - 0.01);
+  };
+  const by = 'id' in e ? sim.s.people[e.id] : null;
+  switch (e.t) {
+    case 'shot': at(e.gun, e.x, e.z, 1, e.gun === 'hammer' || e.gun === 'pinMine' ? 9 : 38); break;
+    case 'step': at('step', by!.x, by!.z, e.id === watched ? 0.35 : 1, 11); break;
+    case 'jump': case 'reload': case 'take': case 'plant': case 'unplug': at(e.t, by!.x, by!.z, 1, 10); break;
+    case 'load': at('load', by!.x, by!.z, 1, 16); break;
+    case 'dry': if (e.id === ME) sound.play('dry'); break;
+    case 'boom': at(e.big ? 'blast' : 'boom', e.x, e.z, 1, e.big ? 80 : 30); break;
+    case 'set': sound.play('set'); break;
+    case 'bought': if (e.id === ME) sound.play('buy'); break;
+    case 'live': sound.play('live'); break;
+    case 'end': sound.play(sim.teamOf(e.side) === 0 ? 'win' : 'lose'); break;
+    case 'hit':
+      if (e.id === ME) sound.play('hurt'); else if (e.by === ME) sound.play(e.head ? 'head' : 'hit');
+      break;
+    case 'kill': at('fall', by!.x, by!.z, 1, 18); if (e.by === ME) sound.play('kill'); break;
+  }
+}
+
+function notice(e: Event): void {
+  hear(e);
+  if (e.t === 'hit') {
+    if (e.id === ME) {
+      hurtT = 0.5;
+      if (e.by >= 0) { const o = sim.s.people[e.by], p = me(); fromT = 1; fromAt = Math.atan2(o.x - p.x, -(o.z - p.z)); }
+    } else if (e.by === ME) hitT = 0.12;
+  } else if (e.t === 'kill') {
+    const li = document.createElement('li'), o = sim.s.people[e.id];
+    const who = (p: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(p); s.className = sim.side(p); return s; };
+    if (e.by >= 0) li.append(who(sim.s.people[e.by]), icon(e.gun));
+    else li.append('炸弹');
+    if (e.head) { const h = document.createElement('em'); h.textContent = '爆头'; li.append(h); }
+    li.append(who(o));
+    if (e.by === ME || e.id === ME) li.className = 'me';
+    $('feed').append(li);
+    setTimeout(() => li.remove(), 6000);
+    if (e.id === ME) { shopOpen = false; setTimeout(() => { if (me().hp <= 0 && watched === ME) nextWatched(); }, 1300); }
+    else if (e.id === watched) setTimeout(() => { if (sim.s.people[watched].hp <= 0) nextWatched(); }, 900);
+  } else if (e.t === 'round') {
+    watched = ME;
+    yaw = me().yaw;
+    pitch = 0;
+    shopOpen = true;
+    const swapped = sim.s.round === sim.rules.swap + 1;
+    const [big, small] = sideText();
+    say([swapped ? `换边，${big}` : `第 ${sim.s.round} 回合`, small], 3.5);
+  } else if (e.t === 'live') say(['开始', ''], 1);
+  else if (e.t === 'set') say([`炸弹放在 ${e.site} 点`, sim.side(me()) === 'raid' ? '守住它，直到解压完成' : `${RULES.bomb} 秒内拆掉它`], 3);
+  else if (e.t === 'end') {
+    const why = { blast: '压缩包炸开了', unplugged: '炸弹被拆掉了', dead: e.side === 'raid' ? '防守方全部倒下' : '进攻方全部倒下', time: '时间到，炸弹没放下' }[e.why];
+    say([sim.teamOf(e.side) === 0 ? '这回合赢了' : '这回合输了', why], 4);
+  } else if (e.t === 'over') setTimeout(() => { if (sim.s.phase === 'over' && state === 'play') finish(); }, 300);
+}
+
+let radarT = 0, shopKey = '', beltKey = '', topKey = '';
+function hud(dt: number): void {
+  const { s } = sim, p = s.people[watched], own = me();
+  const text = (id: string, v: string): void => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+  text('hp', String(p.hp));
+  text('armor', String(p.armor));
+  text('money', `◆ ${p.money}`);
+  const set = s.bomb.state === 'set' && s.phase === 'live', t = Math.max(0, set ? s.bomb.t : s.t);
+  text('clock', set ? `炸弹 ${Math.ceil(t)}` : s.phase === 'end' || s.phase === 'over' ? '结束' : `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`);
+  $('clock').classList.toggle('hot', set || (s.phase === 'live' && t < 15));
+  const alive = (team: 0 | 1): boolean[] => s.people.filter((q) => q.team === team).map((q) => q.hp > 0);
+  const key = `${s.score}${alive(0)}${alive(1)}${s.swapped}`;
+  if (key !== topKey) {
+    topKey = key;
+    for (const [id, team] of [['ours', 0], ['theirs', 1]] as const) {
+      const e = $(id);
+      e.className = `team ${(team === 0) !== s.swapped ? 'raid' : 'guard'}`;
+      e.querySelector('b')!.textContent = String(s.score[team]);
+      e.querySelector('.dots')!.innerHTML = alive(team).map((a) => `<i class="${a ? 'up' : ''}"></i>`).join('');
+    }
+  }
+  const a = p.ammo[p.hand];
+  const now = `${p.hand}${a?.mag}/${a?.spare}/${p.main}/${p.pins}/${p.reload > 0}/${p.tool}/${s.bomb.state === 'held' && s.bomb.by === p.id}/${watched}`;
+  if (now !== beltKey) {
+    beltKey = now;
+    $('ammo').innerHTML = `<small>${ZH[p.hand]}</small> ${p.reload > 0 ? '<b>换弹</b>' : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : p.hand === 'pinMine' ? `<b>${p.pins}</b>` : ''}`;
+    const belt = $('belt');
+    belt.textContent = '';
+    const line = (n: string, gun: GunId | null, words: string): void => { const d = document.createElement('div'); if (gun === p.hand) d.className = 'in'; d.append(words ? words : icon(gun!), n); belt.append(d); };
+    if (s.bomb.state === 'held' && s.bomb.by === p.id) line('', null, '带着炸弹');
+    if (p.tool) line('', null, '有解压工具');
+    if (p.main) line('1', p.main, '');
+    line('2', 'pistol', '');
+    line('3', 'hammer', '');
+    if (p.pins) line('4', 'pinMine', '');
+  }
+
+  // The cross opens as far as the next shot may stray.
+  const cross = $('cross'), eyes = view.look === 'eyes';
+  cross.hidden = !eyes || p.zoom || p.hp <= 0;
+  if (!cross.hidden) {
+    const gap = 4 + (Math.tan(sim.error(p)) / Math.tan((70 / 2) * (Math.PI / 180))) * (innerHeight / 2);
+    const [l, r, u, d] = cross.children as unknown as HTMLElement[];
+    l.style.left = `${-gap - 10}px`; r.style.left = `${gap}px`; u.style.top = `${-gap - 10}px`; d.style.top = `${gap}px`;
+    cross.classList.toggle('hit', hitT > 0);
+  }
+  $('scope').hidden = !(eyes && p.zoom && p.hp > 0);
+  hitT -= dt; sayT -= dt; hurtT -= dt; fromT -= dt * 0.8;
+  $('mid').style.opacity = String(Math.max(0, Math.min(1, sayT * 2)));
+  $('hurt').style.opacity = String(Math.max(0, hurtT * 1.4) + (own.hp > 0 && own.hp < 25 ? 0.25 : 0));
+  $('from').style.opacity = String(Math.max(0, fromT));
+  $('from').style.transform = `rotate(${fromAt - (eyes ? yaw : 0)}rad)`;
+
+  const bar = $('work'), g = GUNS[p.hand];
+  const full = p.work > 0 ? p.work / (sim.side(p) === 'raid' ? RULES.plant : sim.unplugTime(p)) : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0;
+  bar.hidden = full <= 0;
+  if (full > 0) (bar.firstElementChild as HTMLElement).style.width = `${Math.min(100, full * 100)}%`;
+
+  let tip = '';
+  const b = s.bomb;
+  if (own.hp <= 0) tip = watched === ME ? '你倒下了，下一回合再来' : `正在看${name(p)}，点鼠标换人，按住 F 快进`;
+  else if (s.phase === 'live' && own.work <= 0) {
+    const drop = sim.dropNear(own);
+    if (b.state === 'held' && b.by === ME && siteAt(own.x, own.z)) tip = '按住 E 放炸弹';
+    else if (b.state === 'set' && sim.side(own) === 'guard' && Math.hypot(b.x - own.x, b.z - own.z) < 1) tip = '按住 E 拆炸弹';
+    else if (drop && drop.gun !== own.main) tip = `按 E 换成${ZH[drop.gun]}`;
+  }
+  $('tip').hidden = !tip;
+  text('tip', tip);
+
+  const open = shopOpen && sim.shop(own);
+  $('shop').hidden = !open;
+  if (open) {
+    text('purse', `◆ ${own.money}`);
+    const side = sim.side(own), k = `${own.money}${own.main}${own.pins}${own.armor}${own.tool}${side}`;
+    if (k !== shopKey) {
+      shopKey = k;
+      const goods = $('goods');
+      goods.textContent = '';
+      GOODS.forEach((what, n) => {
+        if (what === 'tool' && side === 'raid') return;
+        const el = document.createElement('button'), has = what === 'armor' ? own.armor >= 100 : what === 'tool' ? own.tool : what === 'pinMine' ? own.pins >= 2 : own.main === what;
+        el.disabled = has || own.money < PRICES[what];
+        if (has) el.className = 'own';
+        if (what === 'armor' || what === 'tool') { const q = document.createElement('div'); q.className = 'no'; q.textContent = what === 'armor' ? '🛡' : '🔧'; el.append(q); } else el.append(icon(what));
+        const label = document.createElement('span'), price = document.createElement('small');
+        label.innerHTML = `<kbd>${n + 1}</kbd>${ZH[what]}`;
+        price.textContent = has ? '已有' : `◆ ${PRICES[what]}`;
+        el.append(label, price);
+        el.title = ZH.about[what];
+        el.addEventListener('mousedown', (e) => { e.preventDefault(); order(what); });
+        goods.append(el);
+      });
+    }
+  }
+  if ((radarT -= dt) <= 0) { radarT = 0.06; radar(p); }
+  if (set) { beepT -= dt; if (beepT <= 0) { beepT = b.t < 10 ? 0.35 : 1; const d = Math.hypot(b.x - p.x, b.z - p.z); sound.play('beep', Math.max(0, 1 - d / 26)); } }
+}
+
+/** The map without anybody on it, drawn once. */
+let plan: HTMLCanvasElement | null = null;
+const spotted = new Map<number, number>();
+function radar(p: Person): void {
+  const c = $<HTMLCanvasElement>('radar').getContext('2d')!, k = 400 / W, h = 296, y0 = (h - H * k) / 2;
+  plan ??= canvas(400, h, (g) => {
+    g.fillStyle = '#4b5a80';
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (!isWall(x, z)) g.fillRect(x * k, y0 + z * k, k + 0.4, k + 0.4);
+    g.fillStyle = '#27314e';
+    for (const r of COVER) g.fillRect(r.x * k, y0 + r.z * k, r.w * k, r.d * k);
+    g.fillStyle = '#ff8a75';
+    g.font = 'bold 34px system-ui';
+    g.textAlign = 'center';
+    for (const [n, r] of Object.entries(SITES)) g.fillText(n, (r.x + r.w / 2) * k, y0 + (r.z + r.d / 2) * k + 12);
+  });
+  c.clearRect(0, 0, 400, h);
+  c.drawImage(plan, 0, 0);
+  const dot = (x: number, z: number, color: string, r = 7): void => { c.fillStyle = color; c.beginPath(); c.arc(x * k, y0 + z * k, r, 0, 7); c.fill(); };
+  const { s } = sim;
+  // Enemies show while a teammate sees them, and a moment longer.
+  for (const o of s.people) {
+    if (o.team === 0) continue;
+    if (o.hp > 0 && s.people.some((q) => q.team === 0 && q.hp > 0 && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z))) spotted.set(o.id, 1);
+    const left = (spotted.get(o.id) ?? 0) - 0.07;
+    spotted.set(o.id, o.hp > 0 ? left : 0);
+    if (left > 0 && o.hp > 0) dot(o.x, o.z, '#ff4d4d');
+  }
+  for (const q of s.people) if (q.team === 0 && q.hp > 0 && q !== p) dot(q.x, q.z, '#5dff8f');
+  const b = s.bomb, knows = sim.side(me()) === 'raid' || b.state === 'set';
+  if (knows && (b.state === 'down' || b.state === 'set' || b.state === 'held')) { c.fillStyle = '#ffcf4d'; c.fillRect(b.x * k - (b.state === 'held' ? 4 : 8), y0 + b.z * k - (b.state === 'held' ? 14 : 6), b.state === 'held' ? 8 : 16, b.state === 'held' ? 6 : 12); }
+  const a = watched === ME ? yaw : p.yaw;
+  c.save();
+  c.translate(p.x * k, y0 + p.z * k);
+  c.rotate(a);
+  c.fillStyle = '#ffe14d';
+  c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(-8, 9); c.fill();
+  c.restore();
+}
+
+// ---- the clock -----------------------------------------------------------------------------------
+let last = 0, owed = 0;
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const gap = now - last;
+  last = now;
+  if (state !== 'play' || !sim) return;
+  const began = performance.now(), dt = Math.min(0.1, gap / 1000);
+  if (view.look === 'eyes' && !locked && mouse.inside && watched === ME) {
+    // No lock here: near the edge of the window the view keeps turning.
+    const e = (mouse.x / innerWidth) * 2 - 1;
+    if (Math.abs(e) > 0.75) yaw += Math.sign(e) * (Math.abs(e) - 0.75) * 10 * dt;
+  }
+  const fast = me().hp <= 0 && sim.s.phase === 'live' && keys.has('KeyF') ? 4 : 1;
+  owed = Math.min(owed + dt * fast, 0.1 * fast);
+  while (owed >= DT) {
+    owed -= DT;
+    aim = view.look === 'above' ? view.point((mouse.x / innerWidth) * 2 - 1, 1 - (mouse.y / innerHeight) * 2) : null;
+    const all = bots.think([ME]);
+    if (me().hp > 0) all[ME] = input();
+    else once = {};
+    sim.step(all);
+    view.tell(sim.events, sim, watched);
+    for (const e of sim.events) notice(e);
+  }
+  const p = sim.s.people[watched], own = watched === ME;
+  view.draw(sim, watched, own ? yaw : p.yaw, own ? pitch : p.pitch, owed / DT, dt, own ? aim : null);
+  hud(dt);
+  rate(gap, performance.now() - began);
+}
+
+// ---- the first panel ------------------------------------------------------------------------------
+function choices(): void {
+  for (const key of ['level', 'side', 'length'] as const) {
+    const all = [...$(`set-${key}`).querySelectorAll('button')];
+    const show = (): void => all.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === chosen[key])));
+    for (const b of all) b.addEventListener('click', () => { (chosen as Record<string, unknown>)[key] = b.dataset.v; keep(); show(); });
+    show();
+  }
+  const box = $('cast');
+  const show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); $('who').textContent = `你是${HERO_WORDS.zh[CAST[chosen.hero]][0]}（角色只换样子，能力都一样）`; };
+  CAST.forEach((id, i) => {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', HERO_WORDS.zh[id][0]);
+    b.append(canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58)));
+    b.addEventListener('click', () => { chosen.hero = i; keep(); show(); });
+    box.append(b);
+  });
+  show();
+  for (const b of $('looks').querySelectorAll('button')) b.addEventListener('click', () => begin(b.dataset.look as Look));
+  $('resume').addEventListener('click', resume);
+  $('flip').addEventListener('click', () => { setLook(view.look === 'eyes' ? 'above' : 'eyes'); resume(); });
+  const restart = (): void => { state = 'start'; body.classList.remove('on'); $('paused').hidden = $('done').hidden = true; $('start').hidden = false; };
+  $('quit').addEventListener('click', restart);
+  $('again').addEventListener('click', () => begin(view.look));
+  for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(15, chosen.sens + Number(b.dataset.sens))); keep(); $('sens').textContent = String(chosen.sens); });
+}
+
+sheet = new Image();
+sheet.onload = () => {
+  view.dress(sheet);
+  choices();
+  resize();
+  requestAnimationFrame(frame);
+};
+sheet.src = sheetUrl;
+
+/** For tests and for measuring. */
+Object.assign(window, { unpack: { get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, view, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, HZ, BODY, SIDE_COLOR } });

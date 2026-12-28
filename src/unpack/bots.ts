@@ -1,0 +1,330 @@
+// The computer's players. They see with eyes that look one way, hear steps and shots, tell their
+// team what they met, and act through the same Input as a person at the keyboard.
+import { Rng } from '../game/rng';
+import { H, Point, SITES, Site, W, clear, coverAt, siteAt, straight, wayTo } from './map';
+import { Buy, DT, GUNS, PRICES, RULES, SKILLS, Skill } from './data';
+import { Input, Person, Sim, idle } from './sim';
+
+/** A place to stand and what to watch from there. */
+type Post = [at: Point, look: Point];
+const HOLD: Record<Site | 'mid', Post[]> = {
+  A: [[[33.4, 3.6], [38, 12]], [[37.5, 7.6], [40, 14]], [[32, 8.2], [33, 13]], [[40.4, 6.6], [40, 14]]],
+  B: [[[6.6, 3.6], [4, 13]], [[9.6, 9.6], [4, 13]], [[11.6, 7], [11, 13]], [[2.6, 5.6], [4, 13]]],
+  mid: [[[22.5, 8.5], [22, 20]], [[20.6, 6.6], [22, 20]]],
+};
+/** Ways of the attackers, by the site they lead to. */
+const LANES: Record<Site, Point[][]> = {
+  A: [[[36, 27.5], [40, 20], [39.5, 13]], [[22, 22], [22.5, 13.5], [31, 12.6]]],
+  B: [[[8, 27.5], [4, 20], [4.5, 13]], [[22, 22], [21.5, 13.5], [12.6, 13.4]]],
+};
+/** Where the attackers wait once the bomb is set. */
+const KEEP: Record<Site, Point[]> = {
+  A: [[33.4, 3.6], [41.5, 6.5], [39.5, 11], [32.4, 7.6], [37.5, 9.5]],
+  B: [[8.6, 3.6], [2.6, 3], [4.4, 12], [11.6, 8], [8.5, 10.4]],
+};
+
+interface Mind {
+  /** Way that is left, and where it ends. */
+  path: Point[]; post: Post | null;
+  /** Whom this one sees, and for how long already. */
+  foe: number; seen: number;
+  /** Where an enemy was last known to be, and how long that is worth something. */
+  hint: Point | null; hintT: number;
+  yaw: number; pitch: number;
+  ex: number; ey: number;
+  strafe: number; strafeT: number; burst: number;
+  look: number; lookT: number;
+  stuck: number; px: number; pz: number;
+  wait: number; bought: boolean; zoom: boolean;
+}
+
+const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const toward = (x: number, z: number, x2: number, z2: number): number => Math.atan2(x2 - x, -(z2 - z));
+
+export class Bots {
+  private minds = new Map<number, Mind>();
+  private rng: Rng;
+  private round = 0;
+  private site: Site = 'A';
+  /** The team that guards knows, or believes to know, where they come. */
+  private alarm: Site | null = null;
+  /** How far anybody sees. Less when the player looks from above and has only so much on screen. */
+  sight = 40;
+
+  constructor(private sim: Sim, seed: number, private skill: (p: Person) => Skill = () => SKILLS.normal) { this.rng = new Rng(seed); }
+
+  /** Inputs for everybody not in `humans`. */
+  think(humans: number[] = []): Record<number, Input> {
+    const { sim } = this, s = sim.s;
+    if (s.round !== this.round) this.plan();
+    this.listen();
+    const out: Record<number, Input> = {};
+    for (const p of s.people) if (p.hp > 0 && !humans.includes(p.id)) out[p.id] = this.one(p);
+    return out;
+  }
+
+  private plan(): void {
+    const { sim, rng } = this;
+    this.round = sim.s.round;
+    this.alarm = null;
+    this.site = rng.pick(['A', 'B'] as const);
+    this.minds.clear();
+    const lanes = LANES[this.site], split = rng.next();
+    const posts = rng.next() < 0.5 ? ['A', 'A', 'B', 'B', 'mid'] as const : rng.next() < 0.5 ? ['A', 'A', 'B', 'B', 'A'] as const : ['A', 'A', 'B', 'B', 'B'] as const;
+    const taken = { A: 0, B: 0, mid: 0 };
+    const from = { A: rng.int(4), B: rng.int(4), mid: rng.int(2) };
+    let guard = 0;
+    for (const p of sim.s.people) {
+      const raid = sim.side(p) === 'raid';
+      const k = raid ? 'mid' : posts[guard++];
+      const all = HOLD[k];
+      const post = raid ? null : all[(from[k] + taken[k]++) % all.length];
+      const lane = lanes[split < 0.3 ? 0 : split < 0.5 ? 1 : p.id % 2];
+      const r = SITES[this.site];
+      this.minds.set(p.id, {
+        path: raid ? [...lane.map(([x, z]): Point => [x + rng.range(-0.6, 0.6), z + rng.range(-0.6, 0.6)]), [r.x + rng.range(0.7, r.w - 0.7), r.z + rng.range(0.7, r.d - 0.7)]] : [post![0]],
+        post, foe: -1, seen: 0, hint: null, hintT: 0, yaw: p.yaw, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0,
+        look: 0, lookT: 0, stuck: 0, px: p.x, pz: p.z, wait: rng.range(0, 1.5) + (raid && rng.next() < 0.3 ? 6 : 0), bought: false, zoom: false,
+      });
+    }
+  }
+
+  private listen(): void {
+    const { sim } = this, s = sim.s;
+    for (const e of sim.events) {
+      if (e.t === 'shot' || e.t === 'step') {
+        const from = s.people[e.id], far = e.t !== 'shot' ? 7 : e.gun === 'hammer' || e.gun === 'pinMine' ? 5 : 16;
+        for (const p of s.people) {
+          const m = this.minds.get(p.id);
+          if (!m || p.team === from.team || p.hp <= 0 || Math.hypot(p.x - from.x, p.z - from.z) > far) continue;
+          // Through walls the direction is only roughly right.
+          const blur = clear(p.x, 1, p.z, from.x, 1, from.z) ? 0.4 : 1.6;
+          this.tell(m, from.x + this.rng.range(-blur, blur), from.z + this.rng.range(-blur, blur), 2.5);
+        }
+      } else if (e.t === 'hit' && e.by >= 0) {
+        const m = this.minds.get(e.id), by = s.people[e.by];
+        if (m) this.tell(m, by.x, by.z, 3);
+      } else if (e.t === 'set') this.alarm = e.site;
+    }
+  }
+  private tell(m: Mind, x: number, z: number, t: number): void { m.hint = [x, z]; m.hintT = Math.max(m.hintT, t); }
+
+  private sees(p: Person, o: Person, view: number): boolean {
+    const d = Math.hypot(o.x - p.x, o.z - p.z);
+    if (d > this.sight) return false;
+    if (d > 1.6 && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) > view) return false;
+    const y = this.sim.eye(p);
+    return clear(p.x, y, p.z, o.x, o.y + (o.duck ? 0.75 : 1.1), o.z) || clear(p.x, y, p.z, o.x, o.y + 0.5, o.z);
+  }
+
+  private one(p: Person): Input {
+    const { sim, rng } = this, s = sim.s, m = this.minds.get(p.id)!, k = this.skill(p), i = idle(m.yaw);
+    if (s.phase === 'buy') { i.buy = this.shop(p, m); return i; }
+    const raid = sim.side(p) === 'raid', b = s.bomb;
+    m.hintT -= DT;
+
+    // Whom it sees. Looking around is spread over the ticks, because it costs most.
+    if ((sim.tick + p.id) % 6 === 0) {
+      let best = -1, near = Infinity;
+      for (const o of s.people) {
+        if (o.hp <= 0 || o.team === p.team || !this.sees(p, o, k.view)) continue;
+        const d = Math.hypot(o.x - p.x, o.z - p.z) * (o.id === m.foe ? 0.7 : 1);
+        if (d < near) { near = d; best = o.id; }
+      }
+      if (best !== m.foe) {
+        m.foe = best;
+        // It takes less time to react to somebody who was expected there.
+        m.seen = best >= 0 && m.hintT > 0 ? k.react * 0.35 : 0;
+        const wild = k.err * 2.2;
+        m.ex = rng.range(-wild, wild);
+        m.ey = rng.range(-wild, wild) * 0.6;
+      }
+      if (best >= 0) {
+        const o = s.people[best];
+        this.tell(m, o.x, o.z, 3);
+        // One call tells the team.
+        for (const q of s.people) if (q.team === p.team && q.id !== p.id && q.hp > 0 && Math.hypot(q.x - o.x, q.z - o.z) < 14) { const n = this.minds.get(q.id); if (n && n.hintT <= 0) this.tell(n, o.x, o.z, 1.5); }
+        if (!raid && !this.alarm && b.state !== 'set') { const at = this.near(o.x, o.z); if (at && s.people.filter((q) => q.hp > 0 && q.team !== p.team && this.near(q.x, q.z) === at).length > 1) this.alarm = at; }
+      }
+    }
+    const foe = m.foe >= 0 && s.people[m.foe].hp > 0 ? s.people[m.foe] : null;
+
+    // Where to go.
+    const work = this.errand(p, m, i, raid, !!foe);
+    const goal = m.path[0];
+    let ahead: Point | null = null;
+    if (goal && m.wait <= 0) ahead = this.steer(p, m, goal);
+    m.wait -= DT;
+
+    let want = m.yaw, tilt = 0;
+    const g = GUNS[p.hand], ammo = p.ammo[p.hand];
+    if (foe) {
+      m.seen += DT;
+      const dx = foe.x - p.x, dz = foe.z - p.z, d = Math.hypot(dx, dz);
+      // The error shrinks while it keeps the enemy in view, and comes back when that one moves.
+      const calm = 1 - DT * 2.6;
+      m.ex = m.ex * calm + rng.range(-1, 1) * k.err * (0.12 + 0.05 * Math.hypot(foe.vx, foe.vz));
+      m.ey = m.ey * calm + rng.range(-1, 1) * k.err * 0.09;
+      const chest = p.hand === 'loadBeam' || p.hand === 'spread' ? 0.58 : 0.62;
+      const hy = clear(p.x, sim.eye(p), p.z, foe.x, foe.y + 0.55, foe.z) ? chest : 1.05;
+      want = toward(p.x, p.z, foe.x, foe.z) + m.ex;
+      tilt = Math.atan2(foe.y + hy * (foe.duck ? 0.7 : 1) - sim.eye(p), d) + m.ey - p.kick * 0.75;
+      const off = Math.abs(turn(want - m.yaw));
+      if (p.hand === 'hammer' && ammo === undefined && d > 2) i.slot = p.main ? 1 : 2;
+      m.burst -= DT;
+      if (m.burst < -0.35 - d * 0.012) m.burst = d < 6 ? 1.2 : d < 13 ? 0.45 : 0.24;
+      if (m.seen > k.react && off < 0.05 + 0.35 / Math.max(1, d) && !work) {
+        // Guns that are not automatic need the button let go in between.
+        i.fire = g.auto ? m.burst > 0 : sim.tick % (d > 12 ? 20 : 13) < 3;
+        if (g.charge) { i.fire = sim.tick % 4 === 0; }
+      }
+      i.zoom = !!g.charge && d > 5;
+      // Moves sideways between bursts, stands for the long shots.
+      m.strafeT -= DT;
+      if (m.strafeT <= 0) { m.strafeT = rng.range(0.35, 0.9); m.strafe = d > 11 || g.charge ? (rng.next() < 0.6 ? 0 : rng.pick([-1, 1])) : rng.pick([-1, 1, -1, 1, 0]); }
+      if (!work) {
+        const close = p.hand === 'spread' && d > 3.5 ? 0.9 : raid && d > 9 && !g.charge ? 0.35 : 0;
+        i.mx = (-dz / d) * m.strafe * 0.8 + (dx / d) * close;
+        i.mz = (dx / d) * m.strafe * 0.8 + (dz / d) * close;
+        if (i.fire && d > 8) { i.mx *= 0.15; i.mz *= 0.15; }
+      }
+    } else {
+      m.seen = 0;
+      if (ahead && !work) {
+        const d = Math.hypot(ahead[0] - p.x, ahead[1] - p.z) || 1;
+        i.mx = (ahead[0] - p.x) / d;
+        i.mz = (ahead[1] - p.z) / d;
+        want = toward(p.x, p.z, ahead[0], ahead[1]);
+      } else if (m.post && !this.alarm) {
+        want = toward(p.x, p.z, m.post[1][0], m.post[1][1]) + this.glance(m, 0.35);
+      } else want = m.look + this.glance(m, 1.1);
+      if (m.hint && m.hintT > 0 && !work) want = toward(p.x, p.z, m.hint[0], m.hint[1]);
+      if (!foe && ammo && ammo.mag < GUNS[p.hand].mag * 0.45 && m.hintT < 0) i.reload = true;
+      if (p.main && p.hand !== p.main && !work && p.ammo[p.main]!.mag + p.ammo[p.main]!.spare > 0) i.slot = 1;
+    }
+    if (ammo && ammo.mag + ammo.spare === 0) i.slot = p.hand === p.main ? 2 : 3;
+    if (p.hand === 'pinMine' && p.cd <= 0.1 && !foe) { i.fire = sim.tick % 4 === 0; tilt = -0.7; }
+
+    const step = k.turn * DT, diff = turn(want - m.yaw);
+    m.yaw = turn(m.yaw + Math.max(-step, Math.min(step, diff * (foe ? 0.22 : 0.12))));
+    m.pitch += (tilt - m.pitch) * 0.2;
+    i.yaw = m.yaw;
+    i.pitch = m.pitch;
+    return i;
+  }
+
+  private glance(m: Mind, wide: number): number {
+    m.lookT -= DT;
+    if (m.lookT <= 0) { m.lookT = this.rng.range(1, 2.6); m.strafe = this.rng.range(-wide, wide); }
+    return m.strafe;
+  }
+  private near(x: number, z: number): Site | null { return x > 29 && z < 17 ? 'A' : x < 15 && z < 17 ? 'B' : null; }
+
+  /** Decides about the bomb and the way. True while its hands are busy with the bomb. */
+  private errand(p: Person, m: Mind, i: Input, raid: boolean, foe: boolean): boolean {
+    const { sim, rng } = this, s = sim.s, b = s.bomb;
+    if (s.phase !== 'live') return false;
+    const to = (x: number, z: number): void => { m.path = [[x, z]]; m.wait = 0; };
+    const goal = m.path.at(-1);
+    if (raid) {
+      if (b.state === 'held' && b.by === p.id) {
+        if (siteAt(p.x, p.z) && !foe) {
+          // Somewhere open, so that it can be reached.
+          if (coverAt(Math.floor(p.x), Math.floor(p.z)) === 0) { i.use = true; return true; }
+        }
+        // Late in the round there is no more waiting.
+        if (s.t < 30) m.wait = 0;
+      } else if (b.state === 'down') {
+        const first = sim.alive('raid').sort((x, y) => wayTo(b.x, b.z)[cell(x)] - wayTo(b.x, b.z)[cell(y)])[0];
+        if (first === p && (!goal || goal[0] !== b.x)) to(b.x, b.z);
+      } else if (b.state === 'held' && !m.path.length && !siteAt(s.people[b.by].x, s.people[b.by].z) && this.sim.tick % 240 === p.id) {
+        // The new carrier needs a way, the others look around.
+        const at = rng.pick(KEEP[this.site]);
+        to(at[0], at[1]);
+      } else if (b.state === 'set' && m.post === null) {
+        const at = KEEP[b.site!][p.id % 5];
+        m.post = [at, [b.x, b.z]];
+        to(at[0], at[1]);
+      }
+      if (b.state === 'held' && b.by === p.id && !m.path.length) {
+        const r = SITES[this.site];
+        to(r.x + rng.range(0.7, r.w - 0.7), r.z + rng.range(0.7, r.d - 0.7));
+      }
+      // Seconds before the bomb goes off, they run.
+      if (b.state === 'set' && b.t < 6 && Math.hypot(p.x - b.x, p.z - b.z) < RULES.blast + 1 && (!goal || goal[0] !== 22)) to(22, 20 + (p.id % 5));
+      return false;
+    }
+    if (b.state === 'set') {
+      const guards = sim.alive('guard').sort((x, y) => Math.hypot(x.x - b.x, x.z - b.z) - Math.hypot(y.x - b.x, y.z - b.z));
+      const late = b.t < sim.unplugTime(p) + 3, lost = b.t < sim.unplugTime(p) - p.work && Math.hypot(p.x - b.x, p.z - b.z) < 12;
+      if (lost) { if (!goal || goal[0] !== 22) to(22, 4 + (p.id % 5)); return false; }
+      const mine = guards[0] === p;
+      if (mine && Math.hypot(p.x - b.x, p.z - b.z) < 0.9 && (!foe || late || p.work > sim.unplugTime(p) * 0.7)) { i.use = true; return true; }
+      if (!goal || (mine ? goal[0] !== b.x : Math.hypot(goal[0] - b.x, goal[1] - b.z) > 6)) {
+        if (mine) to(b.x, b.z);
+        else { const at = rng.pick(KEEP[b.site!]); to(at[0], at[1]); m.look = toward(at[0], at[1], b.x, b.z); }
+      }
+      return false;
+    }
+    if (this.alarm && m.post && !HOLD[this.alarm].includes(m.post) && (p.id * 7 + s.round) % 5 > 0) {
+      m.post = rng.pick(HOLD[this.alarm]);
+      to(m.post[0][0], m.post[0][1]);
+      m.wait = rng.range(0.4, 1.4);
+    }
+    // A pin on the way in, once it stands at its post.
+    if (!m.path.length && p.pins > 0 && !foe && p.hand !== 'pinMine') i.slot = 4;
+    return false;
+  }
+
+  private steer(p: Person, m: Mind, goal: Point): Point | null {
+    if (Math.hypot(goal[0] - p.x, goal[1] - p.z) < (m.path.length > 1 ? 1 : 0.35)) {
+      m.path.shift();
+      if (!m.path.length) m.look = m.yaw;
+      return m.path[0] ?? null;
+    }
+    // Standing in front of something: a step aside.
+    if (this.sim.tick % 30 === p.id) {
+      m.stuck = Math.hypot(p.x - m.px, p.z - m.pz) < 0.25 ? m.stuck + 1 : 0;
+      m.px = p.x;
+      m.pz = p.z;
+      if (m.stuck > 6 && m.path.length === 1 && this.sim.s.bomb.state !== 'set') { m.path = []; m.stuck = 0; return null; }
+    }
+    if (m.stuck > 1) return [p.x + Math.cos(p.id + m.stuck * 2.4) * 2, p.z + Math.sin(p.id + m.stuck * 2.4) * 2];
+    if (straight(p.x, p.z, goal[0], goal[1])) return goal;
+    const f = wayTo(goal[0], goal[1]);
+    let x = Math.floor(p.x), z = Math.floor(p.z), best: Point | null = null;
+    // Follows the field for some cells and heads for the last one in a straight line from here.
+    for (let n = 0; n < 9; n++) {
+      let low = f[z * W + x], nx = x, nz = z;
+      if (!isFinite(low)) low = 1e9;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const cx = x + a, cz = z + b;
+        if (cx < 0 || cz < 0 || cx >= W || cz >= H || f[cz * W + cx] >= low || (a && b && (coverAt(x, cz) > 0 || coverAt(cx, z) > 0))) continue;
+        low = f[cz * W + cx]; nx = cx; nz = cz;
+      }
+      if (nx === x && nz === z) break;
+      x = nx; z = nz;
+      if (best && !straight(p.x, p.z, x + 0.5, z + 0.5)) break;
+      best = [x + 0.5, z + 0.5];
+    }
+    return best;
+  }
+
+  /** One thing at a time, a tick apart. Saves when the money is short. */
+  private shop(p: Person, m: Mind): Buy | undefined {
+    if (m.bought || (this.sim.tick + p.id * 11) % 40) return;
+    const raid = this.sim.side(p) === 'raid', c = p.money, like = (p.hero * 7 + p.id) % 10;
+    const first = this.sim.s.round === 1 || this.sim.s.round === this.sim.rules.swap + 1;
+    if (!p.main) {
+      if (c >= PRICES.loadBeam && like < 3) return 'loadBeam';
+      if (c >= PRICES.lagGun) return 'lagGun';
+      if (!first && c >= PRICES.spread && like > 5) return 'spread';
+    }
+    if (p.armor < 60 && c >= PRICES.armor && (p.main || first)) return 'armor';
+    if (!raid && !p.tool && c >= PRICES.tool && p.main) return 'tool';
+    if (!raid && p.pins < 1 && c >= PRICES.pinMine && p.main && like % 2) return 'pinMine';
+    m.bought = true;
+    return undefined;
+  }
+}
+const cell = (p: Person): number => Math.floor(p.z) * W + Math.floor(p.x);

@@ -1,0 +1,177 @@
+// "拆包": the rules on their own, then the page in each of its two views.
+// Needs `node build.mjs --unpack` first. `rules`, `eyes` or `above` runs one part.
+import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { build } from 'esbuild';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+mkdirSync('test/out', { recursive: true });
+let failures = 0;
+const only = process.argv[2];
+const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? `  ${extra}` : ''}`); };
+
+if (!only || only === 'rules') {
+  const res = await build({ stdin: { contents: ['sim', 'bots', 'data', 'map'].map((f) => `export * from './src/unpack/${f}';`).join(''), resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { Sim, Bots, idle, SITES, HOME, H, W, HZ, wayTo, coverAt, clear, RULES, PRICES, GUNS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const run = (sim, secs, inputs = {}) => { const all = []; for (let i = 0; i < secs * HZ; i++) { sim.step(typeof inputs === 'function' ? inputs(i) : inputs); all.push(...sim.events); } return all; };
+  /** A match with only two people left standing, in the open, in the middle of a round. */
+  const duel = (gun, d = 6) => {
+    const sim = new Sim(1), s = sim.s;
+    s.phase = 'live'; s.t = 90;
+    for (const p of s.people) if (p.id % 5) p.hp = 0;
+    const [a, b] = [s.people[0], s.people[5]];
+    Object.assign(a, { x: 22, z: 19 }); Object.assign(b, { x: 22, z: 19 - d, yaw: Math.PI });
+    if (GUNS[gun].slot === 1) { a.main = gun; a.ammo[gun] = { mag: GUNS[gun].mag, spare: GUNS[gun].spare }; }
+    a.hand = gun;
+    return { sim, a, b };
+  };
+  const at = (a, b, h, more = {}) => ({ ...idle(Math.atan2(b.x - a.x, -(b.z - a.z))), pitch: Math.atan2(h - 1.05, Math.hypot(b.x - a.x, b.z - a.z)), ...more });
+
+  {
+    const reach = (from, to) => isFinite(wayTo(to.x + to.w / 2, to.z + to.d / 2)[Math.floor(from.z + from.d / 2) * W + Math.floor(from.x + from.w / 2)]);
+    check('both sides can walk to both sites', Object.values(HOME).every((h) => Object.values(SITES).every((s) => reach(h, s))));
+    let open = 0, closed = 0;
+    const f = wayTo(22, 28);
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (coverAt(x, z) === 0) { open++; if (!isFinite(f[z * W + x])) closed++; }
+    check('no open cell is cut off', open > 300 && closed === 0, `${open} cells`);
+    check('walls stop the view, the middle does not', !clear(22, 1, 3, 38, 1, 20) && clear(22.5, 1.05, 25, 22.5, 1.05, 14));
+  }
+  {
+    const sim = new Sim(3), p = sim.s.people[0];
+    check('nobody walks while buying', (run(sim, 1, { 0: { ...idle(), mz: -1 } }), p.z > 28));
+    p.money = 3000;
+    sim.step({ 0: { ...idle(), buy: 'lagGun' } });
+    check('buying takes the money and puts the gun in hand', p.main === 'lagGun' && p.hand === 'lagGun' && p.money === 3000 - PRICES.lagGun);
+    sim.step({ 0: { ...idle(), buy: 'armor' } });
+    check('nobody buys on credit', p.armor === 0 && p.money === 100);
+    run(sim, 10);
+    check('then the round begins', sim.s.phase === 'live');
+    const z = p.z;
+    run(sim, 1, { 0: { ...idle(), mz: -1 } });
+    check('and people walk', z - p.z > 2.4 && z - p.z < 3.7, (z - p.z).toFixed(2));
+  }
+  {
+    const { sim, a, b } = duel('pistol');
+    run(sim, 0.05, { 0: at(a, b, 1) });
+    const ev = run(sim, 0.05, { 0: at(a, b, 1, { fire: true }) });
+    check('a shot at the head counts more', ev.some((e) => e.t === 'hit' && e.head && e.dmg > 60), JSON.stringify(ev.find((e) => e.t === 'hit')));
+    check('holding the button fires a pistol once', a.ammo.pistol.mag === 11);
+  }
+  {
+    const { sim, a, b } = duel('lagGun');
+    run(sim, 0.05, { 0: at(a, b, 0.5) });
+    run(sim, 0.12, { 0: at(a, b, 0.5, { fire: true }) });
+    check('the lag gun slows whom it hits', b.slow > 0 && b.hp < 100 && b.hp > 0, `${b.hp}`);
+    const ev = run(sim, 1.2, () => ({ 0: at(a, b, 0.5, { fire: true }) }));
+    check('and fells one who stands still', b.hp === 0 && ev.some((e) => e.t === 'kill' && e.gun === 'lagGun'));
+    check('which ends the round and pays', sim.s.phase === 'end' && sim.s.last.why === 'dead' && a.money > 3000);
+  }
+  {
+    // Behind the button at 20,15 only the beam hits a body, over it one still hits a head.
+    for (const [gun, dies] of [['pistol', false], ['loadBeam', true]]) {
+      const { sim, a, b } = duel(gun);
+      Object.assign(a, { x: 21, z: 19 }); Object.assign(b, { x: 21, z: 14.4 });
+      run(sim, 0.05, { 0: at(a, b, 0.4) });
+      run(sim, 1, { 0: at(a, b, 0.4, { fire: true, zoom: true }) });
+      check(`${gun} ${dies ? 'goes' : 'does not go'} through a cover`, (b.hp < 100) === dies, `${b.hp}`);
+    }
+  }
+  {
+    const { sim, a, b } = duel('pinMine', 4);
+    a.pins = 2;
+    run(sim, 0.1, { 0: { ...idle(), fire: true } });
+    check('a pin lies on the ground', sim.s.pins.length === 1 && a.pins === 1);
+    run(sim, 1.2);
+    Object.assign(b, { x: sim.s.pins[0].x + 0.3, z: sim.s.pins[0].z });
+    run(sim, 0.1);
+    check('and goes off under an enemy', !sim.s.pins.length && b.hp < 60, `${b.hp}`);
+  }
+  {
+    const { sim, a, b } = duel('pistol');
+    const s = sim.s, site = SITES.A;
+    Object.assign(b, { x: 22, z: 3 });
+    s.bomb = { state: 'held', by: 0, x: 0, z: 0, t: 0, site: null };
+    run(sim, 3.2, { 0: { ...idle(), use: true } });
+    check('the bomb cannot be set anywhere', s.bomb.state === 'held');
+    Object.assign(a, { x: site.x + 2.5, z: site.z + 2 });
+    run(sim, 1, { 0: { ...idle(), use: true } }); run(sim, 0.1);
+    check('letting go starts over', a.work === 0);
+    run(sim, 3.1, { 0: { ...idle(), use: true } });
+    check('it takes three seconds on a site', s.bomb.state === 'set' && s.bomb.site === 'A');
+    const copy = JSON.parse(JSON.stringify(s));
+    Object.assign(a, { x: 22, z: 25 });
+    run(sim, RULES.bomb + 0.2);
+    check('and then it goes off', s.bomb.state === 'gone' && s.last.side === 'raid' && s.last.why === 'blast' && s.score[0] === 1);
+    sim.s = copy;
+    const [c, d] = [copy.people[0], copy.people[5]];
+    Object.assign(c, { x: 22, z: 25 }); Object.assign(d, { x: copy.bomb.x, z: copy.bomb.z + 0.5, tool: false });
+    run(sim, 7.5, { 5: { ...idle(), use: true } });
+    check('unplugging takes eight seconds', copy.bomb.state === 'set');
+    run(sim, 0.7, { 5: { ...idle(), use: true } });
+    check('and wins the round, from a saved state too', copy.bomb.state === 'safe' && copy.last.why === 'unplugged');
+  }
+  {
+    // Whole matches: they end, the sides swap, and nothing turns into NaN.
+    let whole = true, ended = 0, rounds = 0;
+    for (let m = 0; m < 12; m++) {
+      const sim = new Sim(m + 50, m % 3 ? 'short' : 'long'), bots = new Bots(sim, m);
+      for (let i = 0; i < 60 * 60 * 40 && sim.s.phase !== 'over'; i++) {
+        sim.step(bots.think());
+        for (const p of sim.s.people) if (!(p.x > 0 && p.x < W && p.z > 0 && p.z < H) || (p.hp > 0 && coverAt(Math.floor(p.x), Math.floor(p.z)) > p.y + 0.06)) whole = false;
+      }
+      if (/null,"y"|NaN/.test(JSON.stringify(sim.s))) whole = false;
+      if (sim.s.phase === 'over' && Math.max(...sim.s.score) === sim.rules.win && sim.s.swapped === sim.s.round > sim.rules.swap) ended++;
+      rounds += sim.s.round;
+    }
+    check('matches run to their end', ended === 12, `${rounds} rounds`);
+    check('nobody ends up in a wall', whole);
+    const play = () => { const sim = new Sim(9), bots = new Bots(sim, 9); for (let i = 0; i < 3000; i++) sim.step(bots.think()); return JSON.stringify(sim.s); };
+    check('the same seed gives the same match', play() === play());
+  }
+}
+
+for (const look of ['eyes', 'above']) {
+  if (only && only !== look) continue;
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('file://' + resolve('dist-unpack/index.html'));
+  const get = (f) => page.evaluate(f);
+  await page.click(`[data-look=${look}]`);
+  await page.waitForFunction(() => unpack.state === 'play' && unpack.sim.tick > 5);
+  check(`${look}: the button starts that view`, (await get(() => unpack.look)) === look);
+  await get(() => { unpack.sim.s.people[0].money = 5000; });
+  await page.keyboard.press('Digit2');
+  await page.waitForFunction(() => unpack.sim.s.people[0].main === 'lagGun', null, { timeout: 8000 }).catch(() => {});
+  check(`${look}: a number key buys`, (await get(() => unpack.sim.s.people[0].main)) === 'lagGun');
+  await page.screenshot({ path: `test/out/unpack-${look}-shop.png` });
+  // Alone with one enemy that does nothing, straight up the middle.
+  await get(() => { const s = unpack.sim.s; s.phase = 'live'; s.t = 60; s.bomb.state = 'safe_'; for (const p of s.people) if (p.id % 5) { p.hp = 0; } Object.assign(s.people[0], { x: 22.5, z: 20, yaw: 0, hp: 100000 }); Object.assign(s.people[5], { x: 22.5, z: 15, hp: 100000 }); });
+  if (look === 'above') { const [x, y] = await get(() => { const c = [innerWidth / 2, innerHeight / 2]; return [c[0], c[1] - 120]; }); await page.mouse.move(x, y); } else { await page.mouse.move(480, 270); await page.waitForTimeout(100); await get(() => { setInterval(() => { const [a, , , , , b] = unpack.sim.s.people; unpack.face(Math.atan2(b.x - a.x, a.z - b.z), -0.09 - a.kick * 0.8); }, 16); }); }
+  await page.waitForTimeout(400);
+  await page.mouse.down();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `test/out/unpack-${look}-shoot.png` });
+  await page.mouse.up();
+  check(`${look}: the mouse aims and hits`, (await get(() => unpack.sim.s.people[5].hp)) < 100000, `${await get(() => 100000 - unpack.sim.s.people[5].hp)}`);
+  const before = await get(() => unpack.sim.s.people[0].x);
+  await page.keyboard.down('KeyA'); await page.waitForTimeout(700); await page.keyboard.up('KeyA');
+  const after = await get(() => unpack.sim.s.people[0].x);
+  check(`${look}: A walks to the left`, after < before - 0.3, `${before.toFixed(2)} to ${after.toFixed(2)}`);
+  await page.keyboard.press('KeyV');
+  check(`${look}: V changes the view`, (await get(() => unpack.look)) !== look);
+  await page.keyboard.press('KeyV');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('KeyP');
+  check(`${look}: P pauses`, (await get(() => unpack.state)) === 'paused' && await page.isVisible('#paused'));
+  await page.click('#resume');
+  check(`${look}: and goes on`, (await get(() => unpack.state)) === 'play');
+  await get(() => { const s = unpack.sim.s; s.score = [4, 1]; s.phase = 'end'; s.t = 0.05; });
+  await page.waitForSelector('#done:not([hidden])', { timeout: 10000 });
+  await page.screenshot({ path: `test/out/unpack-${look}-done.png` });
+  check(`${look}: no errors`, !errors.length, errors.join(' | '));
+  await browser.close();
+}
+console.log(failures ? `${failures} failed` : 'all good');
+process.exit(failures ? 1 : 0);
