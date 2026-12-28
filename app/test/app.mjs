@@ -56,7 +56,8 @@ createServer(async (q, r) => {
     let body = '';
     try { for await (const c of q) body += c; } catch { return; /* the app was closed over it */ }
     r.end();
-    if (path === 'error') return check('no errors on the page', false, body);
+    // The broken version is broken on purpose, by exactly this error.
+    if (path === 'error') return feed === 'broken' && body.endsWith('Error: 0.1.2') ? undefined : check('no errors on the page', false, body);
     const id = path.split('?')[1];
     jobs.get(id)?.(JSON.parse(body));
     return void jobs.delete(id);
@@ -144,26 +145,22 @@ try {
   const tap = async (key) => phone.tap(...(await ev(`${T} const b = u.hot.find((h) => h.key === '${key}').el.getBoundingClientRect(), f = document.querySelector('iframe').getBoundingClientRect(), k = f.width / w.innerWidth;
     return [(f.x + (b.x + b.width / 2) * k) / innerWidth, (f.y + (b.y + b.height / 2) * k) / innerHeight];`)));
   await sleep(1200);
-  // What reaches the page and the game inside it. The game stops every event, so this has to listen first.
-  await ev(`${T} window.seen = []; g.input.detach();
-    for (const [name, on] of [['page', window], ['game', w]]) for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'blur'])
-      on.addEventListener(t, (e) => { const p = e.changedTouches?.[0] || e; seen.push(name + ' ' + t + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY)); }, { capture: true, passive: true });
-    g.input.attach();`);
   phone.shot('4-tide-pick');
   await tap('KeyE'); await sleep(900);
-  const seen = await ev('return seen.splice(0)'), weapons = await ev(`${T} return u.hot.some((h) => h.key === 'Digit2')`);
-  check('a real tap reaches Popup Tide', weapons, seen.join(' | ') || 'nothing arrived');
+  const weapons = await ev(`${T} return u.hot.some((h) => h.key === 'Digit2')`);
+  check('a real tap reaches Popup Tide', weapons);
   if (weapons) await tap('Digit2');
   else {
     phone.shot('4-tide-stuck');
-    console.log('frame', await ev(`${T} const f = document.querySelector('iframe'); return [f.style.cssText, document.querySelector('meta[name=viewport]').content, innerWidth, innerHeight, visualViewport.scale, 'ontouchstart' in w, w.document.elementFromPoint(w.innerWidth / 2, w.innerHeight * .79)?.outerHTML.slice(0, 120)].join(' ; ')`));
-    for (const [name, js] of [['the same again', ''], ['no page scale', "document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,viewport-fit=cover'"], ['frame focused', "document.querySelector('iframe').focus()"]]) {
+    // What does reach the page and the game inside it. The game stops every event, so it has to listen again after this.
+    const seen = `${T} window.seen = []; for (const [name, on] of [['page', window], ['game', w]]) for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'blur'])
+      on.addEventListener(t, (e) => { const p = e.changedTouches?.[0] || e; seen.push(name + ' ' + t + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY)); }, { capture: true, passive: true });`;
+    for (const [name, js] of [['the same again', ''], ['with others listening', seen], ['after the game listens anew', `${T} g.input.detach(); ${seen} g.input.attach();`]]) {
       if (js) await ev(js);
-      await sleep(1500);
-      const there = await ev(`${T} return u.hot.some((h) => h.key === 'KeyE')`);
-      if (!there) break;
-      await tap('KeyE'); await sleep(900);
-      console.log(`tried ${name}:`, (await ev('return seen.splice(0)')).join(' | ') || 'nothing arrived');
+      await sleep(1000); await tap('KeyE'); await sleep(900);
+      const on = await ev(`${T} return u.hot.some((h) => h.key === 'Digit2')`);
+      console.log(`tried ${name}: ${on ? 'it works' : 'still nothing'};`, await ev("return (window.seen || []).splice(0).join(' | ')"));
+      if (on) break;
     }
   }
   await sleep(2500);
@@ -201,10 +198,12 @@ try {
 
   for (const [name, bin] of [['changed', '0.1.3.bin'], ['stranger', '0.1.4.bin']]) {
     feed = name;
+    const before = asked['latest.json'];
     h = await restart();
-    const fetched = asked[bin];
+    // A stranger's signature already shows in latest.json, so the update itself may not even be asked for.
+    const read = asked['latest.json'] - before, fetched = asked[bin] || 0;
     h = await restart();
-    check(`an update that was ${name === 'changed' ? 'changed on the way' : 'signed by someone else'} is refused`, fetched >= 1 && h.looked === 'false' && h.version === '0.1.1', `fetched ${fetched}, ${h.version}`);
+    check(`an update that was ${name === 'changed' ? 'changed on the way' : 'signed by someone else'} is refused`, read === 1 && (fetched || name === 'stranger') && h.looked === 'false' && h.version === '0.1.1', `fetched ${fetched}, ${h.version}`);
   }
   feed = 'shell';
   h = await restart();
@@ -212,6 +211,10 @@ try {
   feed = null;
   h = await restart();
   check('starts without the website', h.version === '0.1.1');
+  const INSET = "const d = document.body.appendChild(document.createElement('div')); d.style.cssText = 'position:fixed;height:env(safe-area-inset-top,0px)'; const v = d.offsetHeight; d.remove(); return v";
+  const early = await ev(INSET); await sleep(2000);
+  const late = await ev(INSET);
+  check('an updated version stays clear of the notch', os !== 'ios' || late > 20, `${early}, then ${late}`);
   phone.shot('7-end');
 } catch (e) { check('the test got to its end', false, e.stack); try { phone.shot('stuck'); } catch { /* no picture then */ } }
 over = true; finger?.(); await sleep(500);

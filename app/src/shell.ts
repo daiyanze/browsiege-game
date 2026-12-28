@@ -49,8 +49,9 @@ export function back(): void {
   if (shown('cast')) return void dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
   location.assign('index.html');
 }
-// The games pause by themselves when their page is hidden, but Android does not always say that it is.
-if (native && page !== 'index.html') void App.addListener('appStateChange', ({ isActive }) => { if (!isActive) pause(); });
+// The games pause by themselves when their page is hidden, but Android says that only once the next
+// app has come up, and never if you are back sooner. This comes at once.
+if (native && page !== 'index.html') void App.addListener('pause', () => void pause());
 if (native) void App.addListener('backButton', back);
 (globalThis as { appBack?: () => void }).appBack = back;
 
