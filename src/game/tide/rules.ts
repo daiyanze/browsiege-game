@@ -19,6 +19,8 @@ export interface Rules {
   tune: { crowd: number; waveTime: number; bytes: number; hpGrowth: number; dmgGrowth: number; weaponPrice: number; priceGrowth: number; startBytes: number };
   /** A mod is on. Mods may go past some limits. */
   modded: boolean;
+  /** Items that the shop shows before all others until they are bought once. */
+  fresh: string[];
   /** What mods added, and what they want to be told. */
   own: { weapons: Record<string, WeaponDef>; foes: Record<string, FoeDef>; boosts: Record<string, BoostDef>; hooks: Hooks[] };
 }
@@ -44,6 +46,7 @@ export function makeRules(mods: ModDef[] = []): Rules {
     starters: STARTERS.slice(),
     tune: { crowd: 1, waveTime: 1, bytes: 1, hpGrowth: HP_GROWTH, dmgGrowth: DMG_GROWTH, weaponPrice: WEAPON_PRICE, priceGrowth: PRICE_GROWTH, startBytes: 0 },
     modded: mods.length > 0,
+    fresh: [],
     own: { weapons: {}, foes: {}, boosts: {}, hooks: [] },
   };
   const first: string[] = [];

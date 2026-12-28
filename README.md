@@ -47,6 +47,18 @@
 - `src/web/arcade.ts`：把游戏、关卡和 Mod 写进一个 `sandbox="allow-scripts"` 的框，用 CSP 关掉所有加载。成绩由外面的页面记，Mod 按“编号@版本”分开。`play()` 会给所在页面加上 `frame-src 'none'`，防止 Mod 把框换成别的网页，所以那个页面不能再嵌别的框。
 - 插件目前不加载 Mod。
 
+## AI 工坊（私下小样）
+
+说一句话，AI 写出弹窗潮的敌人、首领、武器、物品或规则，检查和试跑都通过才能开玩。它是 `web/workshop.html` 一页，写出来的是普通 Mod，用的还是上面的 Mod 接口。
+
+- 只能放在 claude.ai 的 Artifact 里用：页面靠那里的 `sample` 能力问 Claude，花的是打开页面的人自己的额度。直接打开文件时，自带的例子能玩，AI 按钮不能用。发布后要声明 `{ sample: {} }`。
+- `node build.mjs --web` 会一起打包，发布 `dist-web/` 里的 `workshop.html`（改名 `index.html`）、`arcade.js` 和 `workshop.js`。
+- `src/web/workshop.ts` 写提示词、收答案，不过就把错误发回去重写，最多三次。提示词在打包时直接取自 `mod/api.ts`、`mod/check.ts` 和数值表，改了接口不用另改提示词。
+- `src/web/trial.ts` 在断网的隔离框里把每一波快进跑一遍，八秒没跑完就停掉。它抓得到报错、死循环、不出场的敌人、没伤害的武器和没效果的物品，抓不到“不好玩”或“太难”。
+- 新做的物品会先出现在商店里，直到买过一次（`rules.fresh`）；没有工坊内容时商店照旧。
+- 还不能做新主角、带血条的正式首领，也不能在一局中途加进去。做好的东西只存在当前浏览器里。
+- 测试：`node test/workshop.mjs`，用假的 AI 回答，不会真的去问 Claude。
+
 ## 网页怎么变成城市
 
 | 页面元素 | 城市里的东西 |

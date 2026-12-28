@@ -17,6 +17,8 @@ export interface PlayOptions {
     /** Under which name results are kept. Never taken from the mod itself, which could lie. */
     key: string;
   };
+  /** The shop shows the mod's own items first, for trying out what was just made. */
+  fresh?: boolean;
   /** The player wants to leave. */
   onExit?: () => void;
   onReady?: (mod: { id: string | null; version: string; name: string }) => void;
@@ -91,7 +93,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
   frame.allow = 'autoplay';
   frame.style.cssText = 'position:absolute;left:0;top:0;border:0;transform-origin:0 0';
   frame.srcdoc = page(LEVELS[touch ? 'touch' : 'keys'][lang], {
-    lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, debug: !!o.debug,
+    lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, fresh: !!o.fresh, debug: !!o.debug,
   });
 
   // Keys go to the frame that has the focus. A thumb needs none.

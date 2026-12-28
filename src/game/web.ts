@@ -62,12 +62,14 @@ function loadMod(mod: NonNullable<FrameConfig['mod']>): ModDef {
 
 function framed(f: FrameConfig, mod: ModDef | null): OwnPage {
   let best = 0;
+  const rules = makeRules(mod ? [mod] : []);
+  if (f.fresh) rules.fresh = Object.keys(rules.own.boosts);
   window.addEventListener('message', (e: MessageEvent<ToFrame>) => {
     if (e.source === window.parent && typeof e.data?.browsiegeBest === 'number') best = Math.max(best, e.data.browsiegeBest);
   });
   return {
     touch: f.touch,
-    rules: makeRules(mod ? [mod] : []),
+    rules,
     toHall: f.hall ? () => tell({ browsiege: 'hall' }) : null,
     save: (run) => {
       const before = best;

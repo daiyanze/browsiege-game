@@ -210,6 +210,22 @@ async function makeWeb() {
   await build({ ...common, entryPoints: ['src/web/arcade.ts'], outfile: `${out}/arcade.js`, plugins: [parts] });
   await build({ ...common, format: 'esm', platform: 'neutral', entryPoints: ['src/game/mod/check.ts'], outfile: `${out}/check-mod.mjs` });
   await listMods(out);
+  await makeWorkshop(out, common);
+}
+
+/** workshop.js, with the texts that the AI reads and the script that tries its mods out. */
+async function makeWorkshop(out, common) {
+  const trial = await build({ ...common, entryPoints: ['src/web/trial.ts'], write: false });
+  const text = (f) => readFileSync(f, 'utf8');
+  const parts = {
+    API: text('src/game/mod/api.ts'), CHECK: text('src/game/mod/check.ts'),
+    EXAMPLES: ['static-coil', 'zombie-tab'].map((id) => text(`mods/${id}/mod.js`)), TRIAL: trial.outputFiles[0].text, SAMPLE: text('src/web/sample-mod.js'),
+  };
+  const guide = { name: 'guide', setup(b) {
+    b.onResolve({ filter: /^virtual:guide$/ }, () => ({ path: 'guide', namespace: 'guide' }));
+    b.onLoad({ filter: /.*/, namespace: 'guide' }, () => ({ contents: Object.entries(parts).map(([k, v]) => `export const ${k} = ${JSON.stringify(v)};`).join('\n') }));
+  } };
+  await build({ ...common, entryPoints: ['src/web/workshop.ts'], outfile: `${out}/workshop.js`, plugins: [guide] });
 }
 
 // ---- the escape -----------------------------------------------------------------

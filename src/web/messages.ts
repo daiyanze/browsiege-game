@@ -10,6 +10,8 @@ export interface FrameConfig {
   mod: { text: string; script: boolean } | null;
   /** Whether there is a list of games to go back to. */
   hall: boolean;
+  /** The shop shows the mod's own items first. */
+  fresh: boolean;
   /** Tests look inside the game. */
   debug: boolean;
 }
