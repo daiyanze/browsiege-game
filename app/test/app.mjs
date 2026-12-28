@@ -11,7 +11,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (cmd, ...a) => execFileSync(cmd, a, { maxBuffer: 1 << 26 });
 const phone = {
   android: {
-    ready: () => run('adb', 'reverse', `tcp:${PORT}`, `tcp:${PORT}`),
+    ready: () => {
+      run('adb', 'reverse', `tcp:${PORT}`, `tcp:${PORT}`);
+      // Android explains full screen once, in a window over the app.
+      run('adb', 'shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
+    },
     start: () => run('adb', 'shell', 'am', 'start', '-W', '-n', `${ID}/.MainActivity`),
     kill: () => run('adb', 'shell', 'am', 'force-stop', ID),
     away: () => run('adb', 'shell', 'input', 'keyevent', '3'),
