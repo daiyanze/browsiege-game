@@ -1,0 +1,210 @@
+// The combo game: the rules on their own, then the page with a keyboard and on an emulated phone.
+// Needs `node build.mjs --combo` first. `rules`, `keys` or `touch` runs one part.
+import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { build } from 'esbuild';
+import { mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+mkdirSync('test/out', { recursive: true });
+let failures = 0;
+const only = process.argv[2];
+const part = (name) => !only || only === name;
+const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
+const bundle = await build({ stdin: { contents: "export * from './src/combo/sim'; export * from './src/combo/data';", resolveDir: '.' }, bundle: true, format: 'esm', write: false });
+const { Sim, idle, gapAt, comboOf, COMBOS, KEYS, HP, BOSS, SLOTS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+
+/** A round without teammates' help: everybody is played by nobody, with one foe or the boss. */
+const quiet = (skill, level = 1) => {
+  const sim = new Sim(5, [0, 1, 2, 3], { 0: 'badger' }, 1);
+  sim.s.phase = 'wave'; sim.s.wave = 0; sim.s.caps = [];
+  sim.s.people.forEach((p, i) => { p.x = p.ox = 300 + i * 60; p.y = p.oy = 400; p.cool = 1e9; });
+  if (skill) sim.s.people[0].skills = [{ id: skill, level, cd: 0 }];
+  return sim;
+};
+const foe = (sim, x, y, kind = 'popup', hp = 5000) => { const f = sim.addFoe(kind, x, y); f.hp = f.max = hp; return f; };
+const use = (sim, secs = 0.1) => { sim.step({ 0: { ...idle(), cast: 0 } }); const e = sim.events; for (let i = 0; i < secs * 60; i++) sim.step({}); return e; };
+
+if (part('rules')) {
+  {
+    const a = new Sim(7, []), b = new Sim(7, []);
+    for (let i = 0; i < 100 * 60; i++) { a.step({}); b.step({}); }
+    check('the same seed plays the same round', a.save() === b.save());
+    const c = Sim.load(a.save());
+    for (let i = 0; i < 60 * 60; i++) { a.step({}); c.step({}); }
+    check('a round goes on from its saved text', a.save() === c.save(), `${a.save().length} bytes`);
+  }
+  {
+    const all = new Set();
+    for (const a of KEYS) for (const b of KEYS) for (const c of KEYS) all.add(comboOf([a, b, c]));
+    check('any three keys make one of ten skills, in any order', all.size === 10 && COMBOS.every((c) => all.has(c)));
+    const sim = quiet();
+    const p = sim.s.people[0];
+    const eat = (keys) => { for (const k of keys) { sim.addCap(k, p.x, p.y); for (let i = 0; i < 40; i++) sim.step({}); } };
+    foe(sim, 1090, 750, 'popup', 1e9);
+    eat('RHH');
+    check('the third key makes the skill', p.skills.length === 1 && p.skills[0].id === 'HHR' && !p.keys.length);
+    eat('HRH');
+    check('the same three again raise it', p.skills.length === 1 && p.skills[0].level === 2);
+    eat('HHHFFFRRR');
+    eat('HFR');
+    check('a fifth skill takes the place of the lowest', p.skills.length === SLOTS && p.skills[1].id === 'HFR' && p.skills[0].id === 'HHR', p.skills.map((k) => k.id + k.level).join(' '));
+    eat('HF');
+    sim.step({ 0: { ...idle(), drop: true } });
+    for (let i = 0; i < 60; i++) sim.step({});
+    check('keys can be let go of, and are not taken back at once', !p.keys.length && sim.s.caps.length === 2);
+  }
+  for (const id of COMBOS) {
+    const sim = quiet(id);
+    const [p, q, r] = sim.s.people;
+    const near = foe(sim, 360, 330);
+    q.hp = 30; p.hp = 60;
+    let ok, how = '';
+    if (id === 'HRR') { use(sim); ok = q.hp > 60 && q.haste > 0; }
+    else if (id === 'RRR') { r.hp = 0; r.down = true; use(sim); ok = q.hp > 60 && p.hp > 90 && !r.down; }
+    else if (id === 'FRR') { q.hp = 80; use(sim); q.hp = 20; for (let i = 0; i < 6 * 60; i++) { near.x = 900; sim.step({}); } ok = q.hp > 75; how = q.hp.toFixed(0); }
+    else if (id === 'FFF') { use(sim); ok = near.freeze > 1; }
+    else if (id === 'FFR') { q.skills = [{ id: 'HHH', level: 1, cd: 10 }]; use(sim); ok = near.chill > 3 && q.skills[0].cd < 7.2; }
+    else if (id === 'HFR') { q.lock = 5; sim.s.shots = [{ x: 900, y: 100, vx: 0, vy: 0, dmg: 9, t: 5 }]; use(sim, 0); ok = !q.lock && !sim.s.shots.length && near.hp < 5000; }
+    else if (id === 'HHR') { use(sim, 2); ok = near.hp < 5000 && p.healed > 0; }
+    else if (id === 'HHF') { use(sim, 0); const plain = 5000 - near.hp; p.skills[0].cd = 0; near.hp = 5000; near.chill = 5; use(sim, 0); ok = plain > 50 && 5000 - near.hp > plain * 1.9; }
+    else if (id === 'HFF') { const far = foe(sim, 420, 260); use(sim, 0); ok = near.hp < 5000 && far.hp < 5000 && far.chill > 0; }
+    else { use(sim, 3); ok = near.hp < 5000 - 130 - 40 && sim.s.fires.length === 1; }
+    check(`${id} does what it says`, ok && p.skills[0].cd > 0, how);
+  }
+  {
+    const sim = quiet('HHH');
+    const e = use(sim, 0);
+    check('a blow with nobody to hit is not spent', sim.s.people[0].skills[0].cd === 0 && e.some((x) => x.t === 'no'));
+    const q = sim.s.people[1];
+    foe(sim, 1090, 750, 'popup', 1e9);
+    sim.s.people.forEach((p, i) => { p.x = 200 + i * 200; });
+    q.hp = 0; q.down = true;
+    for (let i = 0; i < 4 * 60; i++) sim.step({});
+    check('a fallen one does not rise alone', q.down);
+    sim.s.people[0].x = q.x - 30;
+    for (let i = 0; i < 3.2 * 60; i++) sim.step({});
+    check('but does with somebody next to them', !q.down && q.hp > 0);
+    q.lock = 7; q.x = 500;
+    for (let i = 0; i < 60; i++) sim.step({ 1: { ...idle(), mx: 1 } });
+    check('who is locked cannot walk', q.x === 500 && q.lock > 0);
+    sim.s.people[0].x = 470;
+    for (let i = 0; i < 1.3 * 60; i++) sim.step({});
+    check('and is freed by whoever comes near', !q.lock);
+  }
+  {
+    const sim = quiet();
+    sim.startBoss();
+    const boss = sim.bossFoe();
+    const b = sim.s.boss;
+    b.next = 1e9;
+    b.spin = { from: 1, turn: 2, t: 0, of: 3 };
+    sim.s.people.forEach((p, i) => { const a = i < 2 ? 3 : 0; p.x = boss.x + Math.cos(a) * (150 + i * 20); p.y = boss.y + Math.sin(a) * 150; });
+    while (b.spin) sim.step({});
+    const [p, q, r] = sim.s.people;
+    check('the turning gap spares those who stand in it, and nobody else', p.hp === HP && q.hp === HP && r.hp === HP - BOSS.spin.dmg, gapAt({ from: 1, turn: 2, t: 3, of: 3 }).toFixed(1));
+    boss.hp = boss.max * 0.5;
+    b.next = 0;
+    sim.s.people.forEach((o) => { o.hp = HP; });
+    sim.step({});
+    const before = boss.hp;
+    check('at half its health it gets stuck behind a shield', b.stuck > 0 && b.shield > 0);
+    sim.strike(boss, 100, 0);
+    check('the shield takes the blows', boss.hp === before && b.shield < BOSS.stuck.shield);
+    const other = Sim.load(sim.save(), 1);
+    sim.strike(boss, 1e4, 0);
+    sim.strike(boss, 100, 0);
+    check('broken in time, it lies open', b.stuck === 0 && b.stun > 0 && before - boss.hp === 100 * BOSS.stuck.open);
+    for (let i = 0; i < BOSS.stuck.t * 60 + 5; i++) other.step({});
+    check('otherwise it hurts everybody', other.s.people.every((o) => o.hp === HP - BOSS.stuck.dmg));
+    boss.hp = 0;
+    sim.step({});
+    check('without the boss the round is won', sim.s.phase === 'won');
+    const end = quiet();
+    for (const o of end.s.people) { o.hp = 0; o.down = true; }
+    end.step({});
+    check('with everybody down it is lost', end.s.phase === 'lost');
+  }
+  {
+    // Rounds by bots, looked over at every step.
+    let whole = true, ended = 0, keys = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const sim = new Sim(seed * 31, []);
+      while (!['won', 'lost'].includes(sim.s.phase) && sim.s.tick < 900 * 60) {
+        sim.step({});
+        if (sim.s.people.some((p) => !(p.hp >= 0 && p.hp <= HP && p.x >= 18 && p.x <= 1082 && p.y >= 34 && p.y <= 748) || p.keys.length > 2 || p.skills.length > SLOTS)) whole = false;
+        if (sim.events.some((e) => e.t === 'rest')) keys = Math.max(keys, sim.s.owed);
+      }
+      if (/null,"?y|NaN/.test(sim.save())) whole = false;
+      if (['won', 'lost'].includes(sim.s.phase)) ended++;
+    }
+    check('rounds end, and the numbers stay whole', whole && ended === 6);
+    check('every wave leaves all its keys behind', keys === 0, String(keys));
+  }
+}
+
+const url = pathToFileURL('dist-combo/index.html').href;
+async function page(browser, options) {
+  const p = await (await browser.newContext(options)).newPage();
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(String(e)));
+  p.on('console', (m) => m.type() === 'error' && p.errors.push(m.text()));
+  await p.goto(url);
+  await p.waitForFunction(() => window.__combo);
+  return p;
+}
+if (part('keys') || part('touch')) {
+  const browser = await chromium.launch();
+  if (part('keys')) {
+    const p = await page(browser, { viewport: { width: 1280, height: 760 } });
+    await p.click('#cast button:nth-child(3)');
+    await p.click('#start');
+    check('the chosen hero plays', (await p.evaluate(() => __combo.sim.s.people[0].hero)) === 'capybara');
+    const x = await p.evaluate(() => __combo.sim.s.people[0].x);
+    await p.keyboard.down('KeyD'); await p.waitForTimeout(400); await p.keyboard.up('KeyD');
+    check('D walks to the right', (await p.evaluate(() => __combo.sim.s.people[0].x)) > x + 25);
+    await p.evaluate(() => { const s = __combo.sim.s; s.people[0].skills = [{ id: 'HRR', level: 1, cd: 0 }, { id: 'RRR', level: 2, cd: 0 }]; s.people[0].keys = ['H']; s.caps = []; });
+    await p.keyboard.press('Digit2'); await p.waitForTimeout(150);
+    check('2 uses the second skill', await p.evaluate(() => __combo.sim.s.people[0].skills[1].cd > 0 && __combo.sim.s.people[0].skills[0].cd === 0));
+    await p.keyboard.press('KeyQ'); await p.waitForTimeout(150);
+    check('Q lets go of the keys', await p.evaluate(() => !__combo.sim.s.people[0].keys.length));
+    await p.keyboard.press('Escape');
+    const t = await p.evaluate(() => __combo.sim.s.tick); await p.waitForTimeout(200);
+    check('Escape stops the clock', (await p.evaluate(() => __combo.sim.s.tick)) === t && await p.isVisible('#paused'));
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => { __combo.sim.startBoss(); __combo.sim.bossFoe().hp = 1; for (const q of __combo.sim.s.people) q.x = 400; });
+    await p.waitForFunction(() => __combo.mode === 'done', null, { timeout: 15000 });
+    check('a win is shown with what each has done', (await p.textContent('#verdict')) === '加载完成' && (await p.locator('#score tr').count()) === 5);
+    await p.click('#again');
+    check('and another round begins', await p.evaluate(() => __combo.mode === 'play' && __combo.sim.s.phase === 'prep'));
+    check('no errors on the page', !p.errors.length, p.errors.join(' '));
+  }
+  if (part('touch')) for (const [name, options] of [['upright', devices['iPhone 13']], ['on its side', devices['iPhone 13 landscape']], ['small', { ...devices['iPhone SE'] }]]) {
+    const p = await page(browser, options);
+    await p.locator('#start').scrollIntoViewIfNeeded();
+    await p.tap('#start');
+    await p.evaluate(() => { const s = __combo.sim.s; s.people[0].skills = ['HRR', 'RRR', 'HHF', 'FFF'].map((id) => ({ id, level: 3, cd: 0 })); s.caps = []; });
+    await p.waitForTimeout(150);
+    const cdp = await p.context().newCDPSession(p);
+    const before = await p.evaluate(() => [__combo.sim.s.people[0].x, __combo.sim.s.people[0].y]);
+    const { width, height } = p.viewportSize();
+    const at = { x: width * 0.3, y: height * 0.5, id: 1 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...at, x: at.x - 50 }] });
+    await p.waitForTimeout(250);
+    const b = await p.locator('#skills button').nth(1).boundingBox();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...at, x: at.x - 50 }, { x: b.x + b.width / 2, y: b.y + b.height / 2, id: 2 }] });
+    await p.waitForTimeout(200);
+    const now = await p.evaluate(() => ({ x: __combo.sim.s.people[0].x, cd: __combo.sim.s.people[0].skills[1].cd }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    check(`${name}: one finger walks while another uses a skill`, now.x < before[0] - 20 && now.cd > 0);
+    const out = await p.evaluate(() => [...document.querySelectorAll('#skills button,#drop,#pause,#team li,#goal')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight; }).length);
+    const small = await p.evaluate(() => [...document.querySelectorAll('#skills button,#drop,#pause')].filter((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 43.5; }).length);
+    const wide = await p.evaluate(() => [...document.querySelectorAll('#skills b')].filter((e) => e.scrollWidth > e.parentElement.clientWidth).length);
+    check(`${name}: everything is on the screen, and big enough for a finger`, !out && !small && !wide, `${out} ${small} ${wide}`);
+    await p.screenshot({ path: `test/out/combo-${name.replace(/ /g, '-')}.png`, scale: 'css' });
+    check(`${name}: no errors on the page`, !p.errors.length, p.errors.join(' '));
+  }
+  await browser.close();
+}
+console.log(failures ? `${failures} failed` : 'all passed');
+process.exit(failures ? 1 : 0);

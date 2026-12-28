@@ -5,6 +5,7 @@
 // `node build.mjs --web` writes dist-web/, the popup tide on pages of our own, with mods.
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
+// `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -226,7 +227,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/combo.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -277,6 +278,26 @@ async function makeSiege() {
 if (process.argv.includes('--siege')) {
   await makeSiege();
   console.log('built dist-siege');
+  process.exit();
+}
+
+// ---- the combo game ---------------------------------------------------------------
+// A game of its own. Its heroes are those of the escape, its foes those of the popup tide.
+async function makeCombo() {
+  const out = 'dist-combo';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/combo.html', `${out}/index.html`);
+  const team = { name: 'team', setup(b) {
+    b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
+    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/escape/team.png'), loader: 'dataurl' }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/combo/main.ts'], outfile: `${out}/combo.js`, plugins: [team] });
+}
+
+if (process.argv.includes('--combo')) {
+  await makeCombo();
+  console.log('built dist-combo');
   process.exit();
 }
 
