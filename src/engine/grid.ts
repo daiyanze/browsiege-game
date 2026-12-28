@@ -1,28 +1,43 @@
 /** How far it is to a goal from every cell, counted in fifths of a cell. */
 export interface Way {
   readonly far: Uint16Array;
-  /** Whether every cell has been reached that can be. Until then some still say `NO_WAY`. */
-  done: boolean;
+  /** Whether it has been worked out once. Until then some cells still say `NO_WAY`. */
+  readonly done: boolean;
 }
 export const NO_WAY = 65535;
 
-interface Task extends Way { goal: number; buckets: number[][]; at: number; left: number; used: number }
+/** `stale` is one that the ground has changed under since its work began. */
+interface Task { far: Uint16Array; done: boolean; goal: number; stale: boolean; used: number }
 
 /**
  * Ground made of cells, each as high as what stands on it: 0 is open, `Infinity` nobody ever gets
  * over. It answers where one can stand, how far a shot goes and which way leads where. The height
  * of a cell may change at any time, and the ways follow by themselves, a part of the work per step,
- * always the same part, so that two machines that run the same rules stay the same.
+ * always the same part, so that two machines that run the same rules stay the same. Until a way is
+ * worked out anew, the old one goes on being used, so nobody stops because a wall fell somewhere.
  *
  * x goes right, z towards the camera, y up. One cell is one unit.
  */
 export class Grid {
   readonly high: Float32Array;
   private ways = new Map<number, Task>();
+  /** The one that is being worked on, and those that wait for it. */
+  private now: Task | null = null;
+  private line: Task[] = [];
+  private turn = false;
+  /** Where that work goes on: a ring of eight lists is enough, because no step costs more than seven. */
+  private into: Uint16Array;
+  private spare: Uint16Array;
+  private rings: number[][] = Array.from({ length: 8 }, () => []);
+  private dist = 0;
+  private left = 0;
   private clock = 0;
 
   /** `keep` is how many goals it remembers the way to. */
-  constructor(readonly w: number, readonly h: number, private keep = 96) { this.high = new Float32Array(w * h); }
+  constructor(readonly w: number, readonly h: number, private keep = 96) {
+    this.high = new Float32Array(w * h);
+    this.into = this.spare = new Uint16Array(w * h);
+  }
 
   /** How high the cell is. Beyond the edge nobody gets. */
   at(x: number, z: number): number { return x < 0 || z < 0 || x >= this.w || z >= this.h ? Infinity : this.high[z * this.w + x]; }
@@ -33,7 +48,7 @@ export class Grid {
     if (was === high) return;
     this.high[c] = high;
     // Only whether one can walk there matters for the ways.
-    if ((was > 0) !== (high > 0)) for (const t of this.ways.values()) this.begin(t);
+    if ((was > 0) !== (high > 0)) for (const t of this.ways.values()) if (!t.stale) { t.stale = true; if (t !== this.now) this.line.push(t); }
   }
   fill(x: number, z: number, w: number, d: number, high: number): void {
     for (let j = z; j < z + d; j++) for (let i = x; i < x + w; i++) this.set(i, j, high);
@@ -112,54 +127,67 @@ export class Grid {
     const goal = Math.floor(z) * this.w + Math.floor(x);
     let t = this.ways.get(goal);
     if (!t) {
-      if (this.ways.size >= this.keep) { let old: Task | null = null; for (const o of this.ways.values()) if (!old || o.used < old.used) old = o; this.ways.delete(old!.goal); }
-      t = { far: new Uint16Array(this.w * this.h), done: false, goal, buckets: [], at: 0, left: 0, used: 0 };
-      this.begin(t);
+      if (this.ways.size >= this.keep) {
+        let old: Task | null = null;
+        for (const o of this.ways.values()) if (!old || o.used < old.used) old = o;
+        this.ways.delete(old!.goal);
+        this.line = this.line.filter((o) => o !== old);
+        if (this.now === old) this.now = null;
+      }
+      t = { far: new Uint16Array(this.w * this.h).fill(NO_WAY), done: false, goal, stale: true, used: 0 };
+      this.line.push(t);
       this.ways.set(goal, t);
     }
     t.used = ++this.clock;
     return t;
   }
-  private begin(t: Task): void {
-    t.far.fill(NO_WAY);
-    t.far[t.goal] = 0;
-    // A ring of eight lists is enough, because no step costs more than seven.
-    t.buckets = [[t.goal], [], [], [], [], [], [], []];
-    t.at = 0;
-    t.left = 1;
-    t.done = false;
-  }
   /** Goes on with the ways that are not done, for so many cells. */
   work(cells = Infinity): void {
-    for (const t of this.ways.values()) {
-      if (t.done) continue;
-      cells = this.spread(t, cells);
-      if (cells <= 0) return;
-    }
+    while (cells > 0 && (this.now || this.begin())) cells = this.spread(this.now!, cells);
+  }
+  /** Takes the next in line. Every second time one that nobody can use yet goes first. */
+  private begin(): boolean {
+    if (!this.line.length) return false;
+    this.turn = !this.turn;
+    const fresh = this.turn ? this.line.findIndex((t) => !t.done) : -1, [t] = this.line.splice(Math.max(0, fresh), 1);
+    this.now = t;
+    t.stale = false;
+    // The first time there is nothing to lose, and what is known already is of use.
+    this.into = t.done ? this.spare : t.far;
+    this.into.fill(NO_WAY);
+    this.into[t.goal] = 0;
+    for (const r of this.rings) r.length = 0;
+    this.rings[0].push(t.goal);
+    this.dist = 0;
+    this.left = 1;
+    return true;
   }
   private spread(t: Task, cells: number): number {
-    const { w, h, high } = this, { far, buckets } = t;
-    while (t.left > 0) {
-      const now = buckets[t.at & 7];
+    const { w, h, high, into: far, rings } = this;
+    while (this.left > 0) {
+      const at = this.dist, now = rings[at & 7];
       while (now.length) {
         if (cells-- <= 0) return 0;
         const c = now.pop()!;
-        t.left--;
-        if (far[c] !== t.at) continue;
+        this.left--;
+        if (far[c] !== at) continue;
         const x = c % w, z = (c / w) | 0;
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
           const nx = x + a, nz = z + b;
           if ((!a && !b) || nx < 0 || nz < 0 || nx >= w || nz >= h || high[nz * w + nx] > 0) continue;
           // Nobody squeezes through between two corners.
           if (a && b && (high[z * w + nx] > 0 || high[nz * w + x] > 0)) continue;
-          const n = nz * w + nx, d = t.at + (a && b ? 7 : 5);
-          if (d < far[n]) { far[n] = d; buckets[d & 7].push(n); t.left++; }
+          const n = nz * w + nx, d = at + (a && b ? 7 : 5);
+          if (d < far[n]) { far[n] = d; rings[d & 7].push(n); this.left++; }
         }
       }
-      t.at++;
+      this.dist++;
     }
+    if (t.done) { this.spare = t.far; t.far = far; }
     t.done = true;
-    t.buckets = [];
+    this.now = null;
+    // Something changed meanwhile, so once more, after the others.
+    if (t.stale) this.line.push(t);
     return cells;
   }
   /**

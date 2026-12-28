@@ -96,4 +96,13 @@ export class Reliefs {
     this.flash.visible = color !== null;
     if (color) { (this.flash.material as THREE.MeshBasicMaterial).color.set(color); this.flash.rotation.z = turn; }
   }
+  dispose(): void {
+    const { scene, held } = this.stage;
+    for (const { mesh } of this.kinds.values()) { scene.remove(mesh); mesh.dispose(); mesh.geometry.dispose(); }
+    for (const g of this.bare.values()) g.dispose();
+    held.remove(this.hand, ...this.paws, this.flash);
+    held.visible = false;
+    for (const m of [...this.paws, this.flash]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+    this.mat.dispose();
+  }
 }

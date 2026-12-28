@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Atlas } from './atlas';
 
 /** The camera as somebody's eyes. `yaw` 0 looks up the map, a quarter turn looks right; `pitch` goes up. */
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; /** Degrees from top to bottom. */ fov: number; roll?: number }
@@ -18,7 +19,8 @@ export interface Light {
  * The world with depth, its light and its camera. Games put things on it with `Shapes`, `Blocks`,
  * `Cards`, `Reliefs` and `Sheet`, say where the camera is, and call `render`.
  *
- * x goes right, z towards the camera of a raised view, y up.
+ * x goes right, z towards the camera of a raised view, y up. Where the browser has no WebGL, making
+ * one throws: catch it and tell the player.
  */
 export class Stage {
   /** @internal */ readonly scene = new THREE.Scene();
@@ -143,5 +145,5 @@ export class Stage {
   /** What the last picture cost. */
   get cost(): { calls: number; triangles: number } { const { calls, triangles } = this.gl.info.render; return { calls, triangles }; }
   /** Brings a picture to the graphics card now and not in the middle of the game. */
-  ready(atlas: { map: THREE.Texture }): void { this.gl.initTexture(atlas.map); }
+  ready(atlas: Atlas): void { this.gl.initTexture(atlas.map); }
 }

@@ -9,12 +9,12 @@ export class Blocks {
   private mesh: THREE.InstancedMesh;
   private n = 0;
   private m = new THREE.Matrix4();
-  private c = new THREE.Color();
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
   private s = new THREE.Vector3();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
+  private known = new Map<string, THREE.Color>();
   private up = new THREE.Vector3(0, 0, 1);
 
   /** `lit` ones take light and shade, the others glow. `opacity` is for all of them. */
@@ -22,7 +22,7 @@ export class Blocks {
     const o = { transparent: opacity < 1, opacity, depthWrite: opacity === 1 };
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lit ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o), most);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.setColorAt(0, this.c);
+    this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     stage.scene.add(this.mesh);
@@ -45,7 +45,9 @@ export class Blocks {
   }
   private keep(color: string): void {
     this.mesh.setMatrixAt(this.n, this.m);
-    this.mesh.setColorAt(this.n++, this.c.set(color));
+    let c = this.known.get(color);
+    if (!c) this.known.set(color, (c = new THREE.Color(color)));
+    this.mesh.setColorAt(this.n++, c);
   }
   end(): void {
     this.mesh.count = this.n;
