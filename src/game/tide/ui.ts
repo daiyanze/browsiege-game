@@ -25,8 +25,8 @@ const CSS = `
 .tide-ui .arms>div{width:52px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#141a29;color:#5c6580;font-size:13px}
 .tide-ui canvas{image-rendering:pixelated;display:block}
 .tide-ui .arms>div.on{background:#1f2a45;color:#f2f5ff;font-weight:700;border-bottom:3px solid var(--lv)}
-.l1{--lv:${LEVEL_COLORS[1]}}.l2{--lv:${LEVEL_COLORS[2]}}.l3{--lv:${LEVEL_COLORS[3]}}
-.pips{display:flex;gap:3px;justify-content:center}
+.l1{--lv:${LEVEL_COLORS[1]}}.l2{--lv:${LEVEL_COLORS[2]}}.l3{--lv:${LEVEL_COLORS[3]}}.l4{--lv:${LEVEL_COLORS[4]}}.l5{--lv:${LEVEL_COLORS[5]}}
+.pips{display:flex;gap:2px;justify-content:center}
 .pips i{width:7px;height:5px;background:var(--lv)}
 .tide-ui .arms.words>div{width:66px;font-size:12px;line-height:1.35;text-align:center;padding:0 2px}
 .tide .banner{top:88px}
@@ -63,7 +63,8 @@ const CSS = `
 .card.t0 .top{color:#c9d2e6}.card.t1 .top{color:#3df5ff}.card.t2 .top{color:#ffe14d}
 .items{display:flex;flex-wrap:wrap;margin-top:12px;gap:6px;align-items:center;color:#c4ccdf}
 .item{position:relative;width:44px;height:44px;display:grid;place-items:center;background:#141a29;border-bottom:3px solid #8a93a6}
-.item.gun{width:52px;align-content:center;gap:2px}
+.item.gun{width:52px;align-content:center;gap:2px;border-color:var(--lv)}
+.tide-ui .arms.many{gap:4px}.tide-ui .arms.many>div{width:46px}
 .item.t1{border-color:#3df5ff}.item.t2{border-color:#ffe14d}
 .item.over,.item.picked{background:#2c3550}
 .item b{position:absolute;right:2px;bottom:0;color:#fff;font-size:13px;text-shadow:1px 1px 0 #0b0f1a,-1px 1px 0 #0b0f1a,1px -1px 0 #0b0f1a,-1px -1px 0 #0b0f1a}
@@ -389,6 +390,7 @@ export class TideUi {
     });
     this.set('arms', arms.map((a) => a.label + a.level).join() + slots, () => {
       this.arms.textContent = '';
+      this.arms.classList.toggle('many', slots > 6);
       for (let i = 0; i < slots; i++) {
         const e = div(i < arms.length ? 'on l' + arms[i].level : '', this.arms);
         if (arms[i]) e.append(art(arms[i].pic, 42, 24));
@@ -526,7 +528,7 @@ export class TideUi {
     if (weapons.length) {
       const row = div('items', box, T.tide.ownWeapons);
       for (const item of weapons) {
-        const e = div(`item gun t${item.tier} l${item.tier + 1}`, row);
+        const e = div(`item gun l${item.tier + 1}`, row);
         e.append(art(item.pic, 40, 28), pips(item.tier + 1));
         hot.push({ el: e, key: 'item:' + item.id, item });
       }

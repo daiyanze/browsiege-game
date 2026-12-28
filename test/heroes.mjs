@@ -203,7 +203,7 @@ try {
     const ids = t.arms.map((a) => a.id);
     return { slots: t.slots, ids, ok: ids.length === 2 && ids[0] === 'pistol' && ids[1] !== 'pistol' && t.rules.starters.includes(ids[1]) };
   });
-  check('the octopus has six hands and starts with two weapons', octopus.slots === 6 && octopus.ok, JSON.stringify(octopus));
+  check('the octopus has two more slots and starts with two weapons', octopus.slots === 4 && octopus.ok, JSON.stringify(octopus));
 
   const bat = await more(() => {
     const p = stage('bat');

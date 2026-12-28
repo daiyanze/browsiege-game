@@ -126,17 +126,20 @@ export const PINS = { max: 8, secs: 14, arm: 0.35 };
 export const CRAWLER = { speed: 230, reach: 16 };
 /** What the lag gun leaves of a foe's speed, and for how long. */
 export const LAG = { pace: 0.5, secs: 1.6 };
-/** Colours of the weapon levels, the same as of common, uncommon and rare items. */
-export const LEVEL_COLORS = ['', '#c9d2e6', '#3df5ff', '#ffe14d'];
+/** Colours of the weapon levels. The first three are those of common, uncommon and rare items. */
+export const LEVEL_COLORS = ['', '#c9d2e6', '#3df5ff', '#ffe14d', '#c58cff', '#ff6a3d'];
 /** With room for another weapon, how often the shop shows one to raise instead: this much for each weapon at hand. */
 export const RAISE_ODDS = 0.25;
 /** How far a rocket's explosion reaches. */
 export const ROCKET_BLAST = 70;
 /** What a run can start with. The others come from the shop. */
 export const STARTERS: WeaponId[] = ['hammer', 'pistol', 'shield'];
-export const LEVEL_MULT = [0, 1, 1.5, 2.2];
-export const MAX_LEVEL = 3;
-export const SLOTS = 4;
+export const LEVEL_MULT = [0, 1, 1.6, 2.4, 3.3, 4.4];
+export const MAX_LEVEL = 5;
+/** Weapon slots at the start. More are bought in the shop, as the item dockStation. */
+export const SLOTS = 2;
+/** How often the shop has a slot: with every slot taken, and with one still free. Each slot costs `step` more than the last. */
+export const SLOT_OFFER = { full: 0.7, free: 0.15, step: 5 };
 /** What a weapon does to the page's blocks, before the level multiplier. */
 export const BLOCK_DMG = 14;
 
@@ -203,7 +206,7 @@ export const BOOSTS: Record<BoostId, BoostSpec & { gives?: Partial<Record<Stat, 
   shareBtn: { price: 26, max: 3, tier: 1 },
   fanCount: { price: 34, max: 1, tier: 2 },
   lowBattery: { price: 32, max: 1, tier: 2 },
-  dockStation: { price: 38, max: 2, tier: 2 },
+  dockStation: { price: 8, max: 4, tier: 1 },
   bookMark: { price: 16, max: 5, tier: 0, gives: { maxHp: 10, regen: 0.3 } },
   muteKey: { price: 18, max: 1, tier: 1 },
   highPing: { price: 24, max: 3, tier: 1 },
@@ -279,9 +282,9 @@ export const STEAL_PER_SEC = 3;
 /** Chance of a common, uncommon and rare item in the shop, by the number of waves held. */
 export const tierOdds = (held: number): [number, number, number] => (held <= 2 ? [90, 10, 0] : held <= 5 ? [68, 28, 4] : [50, 38, 12]);
 
-export const WEAPON_PRICE = 20;
-/** Price of raising a weapon to level 2 and 3. */
-export const UPGRADE_PRICE = [0, 0, 20, 27];
+export const WEAPON_PRICE = 18;
+/** Price of raising a weapon to level 2, 3, 4 and 5. */
+export const UPGRADE_PRICE = [0, 0, 15, 20, 30, 42];
 export const PRICE_GROWTH = 0.15;
 export const rerollPrice = (wave: number): number => 3 + wave;
 
@@ -305,7 +308,7 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   penguin: { hp: 1, speed: 1, damage: -0.2, apart: 10 },
   /** `slots` more weapons, and one more to begin with. */
   octopus: { hp: 0.95, speed: 0.95, damage: -0.15, apart: 14, slots: 2 },
-  bat: { hp: 0.6, speed: 1.05, damage: -0.25, apart: 14, flies: true },
+  bat: { hp: 0.65, speed: 1.05, damage: -0.25, apart: 14, flies: true },
   flamingo: { hp: 0.85, speed: 1.05, damage: -0.1, apart: 8 },
   snail: { hp: 1.15, speed: 0.8, damage: -0.2, apart: 10 },
 };

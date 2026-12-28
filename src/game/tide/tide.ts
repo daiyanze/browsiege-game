@@ -14,7 +14,7 @@ import { Rng } from '../rng';
 import { Bridge, wordsOf } from '../mod/bridge';
 import {
   BLOCK_DMG, BOOSTS, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LEVEL_MULT, MAX_FOES, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
-  MAX_DASH, PINS, PLAYER, RAISE_ODDS, ROCKET_BLAST, SLOTS, STAT_RANGE, STEAL_PER_SEC, Stat, TIMER, UPGRADE_PRICE, VIDEO, WHEEL, WeaponId, rerollPrice, tierOdds, waveBonus,
+  MAX_DASH, PINS, PLAYER, RAISE_ODDS, ROCKET_BLAST, SLOTS, SLOT_OFFER, STAT_RANGE, STEAL_PER_SEC, Stat, TIMER, UPGRADE_PRICE, VIDEO, WHEEL, WeaponId, rerollPrice, tierOdds, waveBonus,
 } from './data';
 import { Rules, hpGrowth, waveSpec } from './rules';
 import { Pic, foePic, ownPic } from './art';
@@ -125,6 +125,8 @@ export interface Shot {
   blast: number;
   /** Slows down whom it hits. */
   lag?: boolean;
+  /** A pellet, smaller than a bullet. */
+  small?: boolean;
   /** Passes over blocks. */
   over?: boolean;
   /** Mods: goes through foes, and how it looks. */
@@ -199,9 +201,28 @@ const TOP = 110;
 /** A phone has them in a strip of their own. */
 const TOP_TOUCH = 36;
 /** Where weapons float around the player, by slot. The first two are in front, the others behind. */
-const ARM_SPOTS = [{ x: 32, y: -8 }, { x: -32, y: -8 }, { x: 30, y: -42 }, { x: -30, y: -42 }, { x: 44, y: -25 }, { x: -44, y: -25 }];
+const ARM_SPOTS = [{ x: 32, y: -8 }, { x: -32, y: -8 }, { x: 30, y: -42 }, { x: -30, y: -42 }, { x: 44, y: -25 }, { x: -44, y: -25 }, { x: 14, y: -62 }, { x: -14, y: -62 }];
 /** These are out on the field, not beside the player. */
 const AWAY = ['shield', 'webCrawler'];
+/** One more shield or crawler at level 3, and another at level 5. */
+const extra = (level: number): number => (level >= 5 ? 2 : level >= 3 ? 1 : 0);
+/** The player's bullets. Yellow is for bytes, red for what hurts. */
+const BULLET = '#2f9bff';
+/** A drop with a tail that points back to where it came from, so nobody takes it for a byte. */
+function drawBullet(c: CanvasRenderingContext2D, x: number, y: number, a: number, color: string, k: number): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(a);
+  c.scale(k, k);
+  for (const [r, tail, fill] of [[7, 21, INK], [4.6, 16, color], [2.2, 4, '#ffffff']] as const) {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.arc(0, 0, r, -1.571, 1.571);
+    c.lineTo(-tail, 0);
+    c.fill();
+  }
+  c.restore();
+}
 const SWING_SECS = 0.2;
 /** Ranged weapons that don't need a clear line to their target. */
 const BLIND = ['dart', 'loadBeam'];
@@ -264,7 +285,6 @@ export class Tide implements ModeLayer {
   private bursts: { x: number; y: number; r: number; dmg: number }[] = [];
   private pins: Pin[] = [];
   /** Whom the first crawler hunts. */
-  private prey: Foe | null = null;
   private bugs: { x: number; y: number; cd: number; walk: number; left: boolean }[] = [];
   private beams: { x: number; y: number; a: number; len: number; t: number }[] = [];
   /** Foes that appear at the end of this step, so that one blow cannot hit them as well. */
@@ -692,7 +712,11 @@ export class Tide implements ModeLayer {
       const own = this.arms.find((a) => a.id === weapon);
       this.offer({ weapon }, own ? UPGRADE_PRICE[own.level + 1] : this.rules.tune.weaponPrice);
     }
-    for (const boost of this.pickItems(4 - n)) this.offer({ boost }, this.rules.boosts[boost].price);
+    const taken = this.arms.length >= this.slots;
+    if (this.boosts.dockStation < this.rules.boosts.dockStation.max && this.rng.next() < (taken ? SLOT_OFFER.full : SLOT_OFFER.free)) {
+      this.offer({ boost: 'dockStation' }, this.rules.boosts.dockStation.price + SLOT_OFFER.step * this.boosts.dockStation);
+    }
+    for (const boost of this.pickItems(4 - this.wares.length)) this.offer({ boost }, this.rules.boosts[boost].price);
     this.reprice();
   }
 
@@ -708,7 +732,8 @@ export class Tide implements ModeLayer {
   /** Different items: first how rare, then which one. */
   private pickItems(n: number): string[] {
     const tiers: string[][] = [[], [], []];
-    for (const id of this.boostIds) if (this.boosts[id] < this.rules.boosts[id].max) tiers[this.rules.boosts[id].tier].push(id);
+    // Weapon slots have odds of their own.
+    for (const id of this.boostIds) if (id !== 'dockStation' && this.boosts[id] < this.rules.boosts[id].max) tiers[this.rules.boosts[id].tier].push(id);
     const odds = tierOdds(this.wave + 1);
     if (this.count('forYou')) for (const k of [1, 2]) odds[k] *= ITEM.forYou;
     const out: string[] = [];
@@ -747,7 +772,8 @@ export class Tide implements ModeLayer {
       const own = this.arms.find((a) => a.id === id);
       if (w.sold || !own) return { key, tag: w.sold ? T.tide.soldTag : T.tide.newTag, tone: 'arm', level: 1, pic: this.armPic(id), name: s.name, about: s.about, price, off };
       const d = (l: number) => Math.round(this.rules.weapons[id].dmg * LEVEL_MULT[l]);
-      const text = own.level === 2 && id === 'shield' ? T.tide.upgradeShield : own.level === 2 && id === 'webCrawler' ? T.tide.upgradeCrawler : T.tide.upgrade;
+      const one = extra(own.level + 1) > extra(own.level);
+      const text = one && id === 'shield' ? T.tide.upgradeShield : one && id === 'webCrawler' ? T.tide.upgradeCrawler : T.tide.upgrade;
       return { key, tag: say(T.tide.levelTag, { n: own.level + 1 }), tone: 'up', level: own.level + 1, pic: this.armPic(id), name: s.name, about: say(text, { from: d(own.level), to: d(own.level + 1) }), price, off };
     });
     const reroll = rerollPrice(this.wave + 1) + this.rerolled * 2;
@@ -779,6 +805,7 @@ export class Tide implements ModeLayer {
       cards,
       notes: [
         say(T.tide.hp, { hp: Math.ceil(this.hp), max: this.maxHp }),
+        this.slotNote(),
       ],
       weapons: this.g.touch ? undefined : this.ownArms(),
       items: this.owned(),
@@ -804,7 +831,11 @@ export class Tide implements ModeLayer {
 
   /** Health, weapons and items for the pause menu. */
   gear(): HTMLElement {
-    return this.ui.gear(T.tide.heroes[this.hero].name + ' · ' + say(T.tide.hp, { hp: Math.max(0, Math.ceil(this.hp)), max: this.maxHp }), this.ownArms(), this.owned());
+    return this.ui.gear(T.tide.heroes[this.hero].name + ' · ' + say(T.tide.hp, { hp: Math.max(0, Math.ceil(this.hp)), max: this.maxHp }) + ' · ' + this.slotNote(), this.ownArms(), this.owned());
+  }
+
+  private slotNote(): string {
+    return say(T.tide.slots, { n: this.arms.length, max: this.slots });
   }
 
   /** The mouse or a finger is here while the game is paused. */
@@ -872,9 +903,21 @@ export class Tide implements ModeLayer {
       const own = this.rules.own.boosts[id];
       for (const [k, n] of Object.entries(own?.like || {})) this.plus[k as BoostId] = (this.plus[k as BoostId] || 0) + n;
       if (own) this.mods!.bought(id, this.boosts[id]);
+      if (id === 'dockStation') this.fillSlot(i);
     }
     this.g.audio.play('coin');
     this.drawShop();
+  }
+
+  /** A new slot is no use without a weapon, so the shop puts one where the slot was. */
+  private fillSlot(i: number): void {
+    const others = this.weaponIds.filter((id) => !this.arms.some((a) => a.id === id) && !this.wares.some((w) => !w.sold && 'weapon' in w.what && w.what.weapon === id));
+    if (!others.length) return;
+    this.offer({ weapon: this.rng.pick(others) }, this.rules.tune.weaponPrice);
+    this.wares[i] = this.wares.pop()!;
+    this.reprice();
+    // The second click of a double click must not buy it.
+    this.ui.unsettle();
   }
 
   /** Card screens take keys and clicks. */
@@ -1599,7 +1642,7 @@ export class Tide implements ModeLayer {
         const life = block && kind !== 'dart' ? Math.max(0.02, (dist(p.x, p.y, tx, ty) - 12) / sp) : (range + (arm.id === 'spread' ? 0 : 40)) / sp;
         this.shots.push({
           kind, x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16, vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp, speed: sp, life,
-          dmg: s.dmg * mult * each, mult: mult * each * (arm.id === 'spread' ? 0.4 : 1), block: i ? null : block, back: false, seen: new Set(), blast: kind === 'rocket' ? ROCKET_BLAST : 0, off: from, lag: arm.id === 'lagGun', color: arm.id === 'lagGun' ? '#8f7bff' : undefined,
+          dmg: s.dmg * mult * each, mult: mult * each * (arm.id === 'spread' ? 0.4 : 1), block: i ? null : block, back: false, seen: new Set(), blast: kind === 'rocket' ? ROCKET_BLAST : 0, off: from, lag: arm.id === 'lagGun', color: arm.id === 'lagGun' ? '#8f7bff' : arm.id === 'spread' ? '#ffffff' : undefined, small: arm.id === 'spread',
         });
       }
       if (p.flies) for (const b of this.shots.slice(before)) b.over = true;
@@ -1692,23 +1735,24 @@ export class Tide implements ModeLayer {
   /** The crawlers go for whoever is nearest to them, over blocks too. */
   private crawl(arm: Arm, dmg: number, cd: number, dt: number): void {
     const p = this.g.player;
-    const n = arm.level >= 3 ? 2 : 1;
+    const n = 1 + extra(arm.level);
     while (this.bugs.length < n) this.bugs.push({ x: p.x + (this.bugs.length ? 24 : -24), y: p.y + 8, cd: 0, walk: 0, left: false });
+    // Each looks for one of its own.
+    const taken: Foe[] = [];
     this.bugs.forEach((b, i) => {
       b.cd -= dt;
       let foe: Foe | null = null;
       let bd = 1e9;
       for (const f of this.foes) {
         if (f.dead || f.state === 'guard') continue;
-        // Two of them look for different ones.
-        const d = this.gap(f, b.x, b.y) + (i && f === this.prey ? 160 : 0);
+        const d = this.gap(f, b.x, b.y) + (taken.includes(f) ? 160 : 0);
         if (d < bd) {
           bd = d;
           foe = f;
         }
       }
-      if (!i) this.prey = foe;
-      const to = foe ? this.mark(foe, b.y) : { x: p.x + (i ? 34 : -34), y: p.y + 10 };
+      if (foe) taken.push(foe);
+      const to = foe ? this.mark(foe, b.y) : { x: p.x + [-34, 34, 0][i % 3], y: p.y + 10 + (i > 1 ? 14 : 0) };
       const d = dist(b.x, b.y, to.x, to.y);
       if (foe && this.gap(foe, b.x, b.y) < CRAWLER.reach) {
         if (b.cd > 0) return;
@@ -1726,7 +1770,7 @@ export class Tide implements ModeLayer {
 
   private shieldSpots(level: number): { x: number; y: number }[] {
     const p = this.g.player;
-    const n = level >= 3 ? 3 : 2;
+    const n = 2 + extra(level);
     return Array.from({ length: n }, (_, i) => {
       const a = this.orbit + (i / n) * 6.283;
       return { x: p.x + Math.cos(a) * ORBIT, y: p.y + Math.sin(a) * ORBIT * 0.86 };
@@ -1773,7 +1817,7 @@ export class Tide implements ModeLayer {
         if (wall) {
           if (!b.blast) this.damageBlock(wall, BLOCK_DMG * b.mult, b.vx / b.speed, b.vy / b.speed, true);
           b.block = null;
-          g.burst(b.x, b.y - HAND_Z, 3, '#fff6a8', 130, 3);
+          g.burst(b.x, b.y - HAND_Z, 3, b.color || BULLET, 130, 3);
           gone = true;
         } else if (b.x < a.x || b.y < a.y || b.x > a.x + a.w || b.y > a.y + a.h) gone = true;
       }
@@ -2287,21 +2331,15 @@ export class Tide implements ModeLayer {
       const y = b.y - HAND_Z + (k && b.off!.y * k);
       c.fillStyle = 'rgba(0,0,0,.18)';
       c.fillRect(x - 3, b.y - 1, 6, 3);
-      if (b.pic || b.color) {
+      if (b.pic) {
         c.save();
         c.translate(x, y);
-        c.rotate(b.spin ? this.t * 14 : b.pic ? 0 : Math.atan2(b.vy, b.vx));
-        if (b.pic) c.drawImage(b.pic.img, -b.pic.w / 2, -b.pic.h / 2, b.pic.w, b.pic.h);
-        else {
-          c.fillStyle = '#0b0f1a';
-          c.fillRect(-7, -5, 14, 10);
-          c.fillStyle = b.color!;
-          c.fillRect(-5, -3, 10, 6);
-        }
+        if (b.spin) c.rotate(this.t * 14);
+        c.drawImage(b.pic.img, -b.pic.w / 2, -b.pic.h / 2, b.pic.w, b.pic.h);
         c.restore();
         continue;
       }
-      if (b.kind !== 'ball') {
+      if (b.kind !== 'ball' && !b.color) {
         // Rockets point forward, darts spin.
         c.save();
         c.translate(x, y);
@@ -2311,7 +2349,7 @@ export class Tide implements ModeLayer {
           c.fillRect(-12, -6, 25, 12);
           c.fillStyle = '#5dff8f';
           c.fillRect(-10, -4, 15, 8);
-          c.fillStyle = COLORS.yellow;
+          c.fillStyle = '#ff9a3d';
           c.fillRect(5, -4, 6, 8);
         } else {
           c.fillStyle = '#0b0f1a';
@@ -2332,10 +2370,7 @@ export class Tide implements ModeLayer {
         c.restore();
         continue;
       }
-      c.fillStyle = '#0b0f1a';
-      c.fillRect(x - 6, y - 5, 12, 10);
-      c.fillStyle = COLORS.yellow;
-      c.fillRect(x - 4, y - 3, 8, 6);
+      drawBullet(c, x, y, Math.atan2(b.vy, b.vx), b.color || BULLET, b.small ? 0.72 : 1);
     }
     this.act.above(c);
     for (const b of this.balls) {
