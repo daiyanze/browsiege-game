@@ -7,8 +7,9 @@ import { FONT, LOOKS, PROP_CELLS, SHEET, canvas, chance, groundArt, lookAt, prop
 import { aura, flash, mail, missile, signs } from './gift-art';
 import { ORBIT, orbit, type GunKind } from './guns';
 import { CAST, HEROES } from './heroes';
-import { CAPTCHA, CELL, COLS, GATE, LOW, OPEN, PAD, PROPS, ROWS, STAGES, STEP, TOPS, VOID, WALL, buildGrid } from './map';
-import { itemIcon, type Renderer } from './render';
+import { CAPTCHA, CELL, COLS, GATE, GATES, LOW, OPEN, PAD, PROPS, ROWS, STAGES, STEP, TOPS, VOID, WALL, buildGrid } from './map';
+import { itemIcon, type Renderer, byteIcon, gateDone, toss, traceColor } from './render';
+import { isItem } from './shop';
 import { GUNS, POPUPS, type Body, type Person, type Sim } from './sim';
 import { T } from './words';
 
@@ -187,7 +188,8 @@ export class Deep {
     this.arms = new Pool(scene, () => new THREE.Mesh(this.solids.rifle, painted));
     const beam = new THREE.BoxGeometry(1, 1, 1);
     this.lines = new Pool(scene, () => new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })));
-    for (const k of ['freeze', 'wall']) { const [c, g] = canvas(96, 96); itemIcon(g, k, 48, 48, 84); this.iconMats[k] = new THREE.SpriteMaterial({ map: tex(c) }); }
+    for (const n of [0, 1]) { const [c, g] = canvas(32, 32); byteIcon(g, 16, 16, 32, n > 0); this.iconMats[`byte${n}`] = new THREE.SpriteMaterial({ map: tex(c, true) }); }
+    for (const k of ['freeze', 'wall', 'nade']) { const [c, g] = canvas(96, 96); itemIcon(g, k, 48, 48, 84); this.iconMats[k] = new THREE.SpriteMaterial({ map: tex(c) }); }
     this.icons = new Pool(scene, () => new THREE.Sprite(this.iconMats.freeze));
     this.cubes = new THREE.InstancedMesh(beam, new THREE.MeshBasicMaterial(), 900);
     const [sc, sg] = canvas(64, 64);
@@ -322,13 +324,13 @@ export class Deep {
       b.position.set(p.c + p.w / 2, (high * U) / 2, p.r + p.h / 2);
       this.scene.add(b);
     });
-    this.gates = STAGES.map((st) => {
-      if (!st.gate) return null;
-      const [c, g] = canvas(st.gate.w * 80, GATE_UP * 2);
+    this.gates = GATES.map((q) => {
+      if (!q) return null;
+      const [c, g] = canvas(q.w * 80, GATE_UP * 2);
       const t = tex(c);
       const face = new THREE.MeshLambertMaterial({ map: t });
       const plain = new THREE.MeshLambertMaterial({ color: '#cfd8e8' });
-      const box = new THREE.Mesh(new THREE.BoxGeometry(st.gate.w, GATE_UP * U, st.gate.h * 0.5), [plain, plain, plain, plain, face, face]);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(q.w, GATE_UP * U, q.h * 0.5), [plain, plain, plain, plain, face, face]);
       this.scene.add(box);
       return { box, c: g, t, at: -1 };
     });
@@ -517,14 +519,14 @@ export class Deep {
       else if (!on && mat.map) { mat.map.dispose(); mat.map = null; mat.needsUpdate = true; }
     });
     this.floor(sim, dt, mx, my);
-    STAGES.forEach((st, n) => {
+    GATES.forEach((q, n) => {
       const g = this.gates[n];
-      if (!g || !st.gate) return;
+      if (!g || !q) return;
       const h = 1 - art.sunk[n];
       g.box.visible = h > 0.01;
-      g.box.position.set(st.gate.c + st.gate.w / 2, (h - 0.5) * GATE_UP * U, st.gate.r + st.gate.h - 0.5);
-      const done = Math.floor((s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0) * 100);
-      if (done !== g.at) { g.at = done; this.gateFace(g.c, st.gate.w * CELL, T.gates[n], done / 100); g.t.needsUpdate = true; }
+      g.box.position.set(q.c + q.w / 2, (h - 0.5) * GATE_UP * U, q.r + q.h - 0.5);
+      const done = Math.floor(gateDone(s, n) * 100);
+      if (done !== g.at) { g.at = done; this.gateFace(g.c, q.w * CELL, T.gates[n] || T.shop.shop, done / 100); g.t.needsUpdate = true; }
     });
     this.crash.visible = s.crash < my + 1400;
     this.crash.position.z = s.crash * U;
@@ -576,19 +578,31 @@ export class Deep {
     }
     for (const b of s.bolts) {
       const [x, y] = at(b);
-      if (b.kind === 'pin') { this.arm('pinMine', x, y, 13, t, 1.4); if (Math.floor(t * 3) % 2) this.cube('#fff', x, y, 30, 6); }
+      if (b.kind === 'nade') { const o = this.icons.next(); o.material = this.iconMats.nade; o.position.set(x * U, (16 + toss(b.t)) * U, y * U); o.scale.setScalar(0.6); }
+      else if (b.kind === 'pin') { this.arm('pinMine', x, y, 13, t, 1.4); if (Math.floor(t * 3) % 2) this.cube('#fff', x, y, 30, 6); }
       else if (b.kind === 'crawler') this.arm('webCrawler', x, y, 11 + Math.abs(Math.sin(t * 18 + b.id)) * 5, Math.atan2(b.dy, b.dx), 1.4);
       else if (b.kind === 'dart') { const o = this.arms.next(); o.geometry = this.solids.dart; o.position.set(x * U, 26 * U, y * U); o.rotation.set(Math.PI / 2, 0, t * 22, 'XYZ'); o.scale.setScalar(1.5 * U); }
       else { this.arm('rocket', x, y, 28, Math.atan2(b.dy, b.dx), 1.1); this.cube('#ffd447', x - b.dx * 20, y - b.dy * 20, 28, 7 + Math.random() * 6); }
       this.shade(x, y, 0, 9);
     }
+    for (const b of s.bytes) {
+      const [x, y] = at(b);
+      if (Math.hypot(x - mx, y - my) > 900 || (b.t < 3 && Math.floor(b.t * 8) % 2)) continue;
+      const z = b.n > 10 ? 20 : 14;
+      const up = sim.level(x, y);
+      this.shade(x, y, up, z * 0.5);
+      const o = this.icons.next();
+      o.material = this.iconMats[`byte${b.id % 2}`];
+      o.position.set(x * U, (up + z * 0.6 + 3 + Math.abs(Math.sin(t * 4 + b.id)) * 5) * U, y * U);
+      o.scale.setScalar(z * U);
+    }
     for (const k of s.pickups) {
       if (k.back > s.tick || Math.hypot(k.x - mx, k.y - my) > 1200) continue;
       const lift = 24 + Math.sin(t * 3 + k.x) * 3;
       this.shade(k.x, k.y, 0, 16);
-      if (k.kind === 'freeze' || k.kind === 'wall') { const o = this.icons.next(); o.material = this.iconMats[k.kind]; o.position.set(k.x * U, lift * U, k.y * U); o.scale.setScalar(0.85); }
+      if (isItem(k.kind)) { const o = this.icons.next(); o.material = this.iconMats[k.kind]; o.position.set(k.x * U, lift * U, k.y * U); o.scale.setScalar(0.85); }
       else this.arm(k.kind, k.x, k.y, lift, t * 1.4, 1.6);
-      if (Math.hypot(k.x - mx, k.y - my) < 230 && sim.sees(me, k)) this.name(k.kind === 'freeze' || k.kind === 'wall' ? T.items[k.kind] : T.guns[k.kind], k.x, k.y, 56, '#ffd447', 14);
+      if (Math.hypot(k.x - mx, k.y - my) < 230 && sim.sees(me, k)) this.name(isItem(k.kind) ? T.items[k.kind] : T.guns[k.kind], k.x, k.y, 56, '#ffd447', 14);
     }
     for (const w of s.walls) {
       if (w.dam) { this.dam(w); continue; }
@@ -608,7 +622,7 @@ export class Deep {
       const own = this.eyes && Math.hypot(q.x - me.x, from - me.y) < 40;
       for (const [x, y] of q.to) {
         const a = beam ? 0 : 0.6 * (1 - life);
-        this.line(q.x + (x - q.x) * a + (own ? -Math.sin(this.yaw) * 7 : 0), from + (y - from) * a + (own ? Math.cos(this.yaw) * 7 : 0), own ? h + 10 : h, x, y, 26, beam ? '#5dff8f' : q.gun === 'lagGun' ? '#c4b8ff' : q.gun === 'shotgun' ? '#ffe9a8' : '#fff7d0', beam ? 12 * life : 1.6, Math.min(1, life));
+        this.line(q.x + (x - q.x) * a + (own ? -Math.sin(this.yaw) * 7 : 0), from + (y - from) * a + (own ? Math.cos(this.yaw) * 7 : 0), own ? h + 10 : h, x, y, 26, beam ? '#5dff8f' : traceColor(q.gun), beam ? 12 * life : 1.6, Math.min(1, life));
       }
     }
     for (const q of art.gifts) this.on(q.x, q.y, 6, (g) => { g.scale(1, 0.62); flash(g, q.hero, this.flatAngle(q.a), Math.min(1, q.t), q.end); });
@@ -778,6 +792,7 @@ export class Deep {
   private hand(me: Person, dt: number): void {
     const { held, art } = this;
     held.geometry = this.solids[me.gun];
+    held.scale.setScalar(0.0122 * Math.min(1, 30 / art.guns[me.gun].img.width));
     this.bob += Math.hypot(me.mx, me.my) * dt * 9;
     const kick = art.flash.has(me.id) && me.gun !== 'shield' ? 1 : 0;
     const swing = (art.swings.get(me.id) || 0) / 0.22;

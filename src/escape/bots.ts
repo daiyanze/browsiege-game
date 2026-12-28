@@ -1,7 +1,8 @@
 // The minds of teammates and of those of them who have turned. They get what a player gets, the
 // state of the round, and give back what a player gives, an Input.
 import { CAPTCHA, CELL, PAD, PROPS, STAGES, STEP } from './map';
-import { CLIMB_TURNED, GUNS, HZ, type Body, type Input, type Person, type Sim } from './sim';
+import { PRICES, SHELVES, isItem, type Goods } from './shop';
+import { CLIMB_TURNED, GUNS, HZ, idle, type Body, type Input, type Person, type Sim } from './sim';
 
 const TAU = Math.PI * 2;
 const turnTo = (a: number, b: number, by: number) => {
@@ -9,8 +10,19 @@ const turnTo = (a: number, b: number, by: number) => {
   return a + Math.max(-by, Math.min(by, d));
 };
 
+/** Before the door opens: one look at the shelves, and the best thing the bytes are enough for, but nothing for close up. */
+function prepare(sim: Sim, p: Person): Input {
+  let pick: Goods | null = null;
+  if (sim.s.tick === 10 + p.id * 5) {
+    const can = SHELVES.filter((k) => !isItem(k) && !GUNS[k].near && PRICES[k] <= p.bytes).sort((a, b) => PRICES[b] - PRICES[a]);
+    if (can.length) pick = can[sim.rng.int(Math.min(3, can.length))];
+  }
+  return { ...idle(), aim: p.aim, buy: pick };
+}
+
 export function think(sim: Sim, p: Person): Input {
   const m = p.mind;
+  if (sim.s.prep) return prepare(sim, p);
   if (p.human) {
     if (--m.wait <= 0) {
       m.wait = 7;
@@ -23,9 +35,9 @@ export function think(sim: Sim, p: Person): Input {
     // Hands are slower than thoughts.
     p.aim = turnTo(p.aim, m.aim, (4 + 6 * m.skill) / HZ);
     const off = Math.abs(turnTo(0, m.aim - p.aim, Math.PI));
-    return { mx: m.dx, my: m.dy, aim: p.aim, fire: m.fire && off < 0.22, use: m.use, reload: !m.fire && p.ammo < GUNS[p.gun].mag * 0.4, jump };
+    return { ...idle(), mx: m.dx, my: m.dy, aim: p.aim, fire: m.fire && off < 0.22, use: m.use, reload: !m.fire && p.ammo < GUNS[p.gun].mag * 0.4, jump };
   }
-  if (p.turn || p.down) return { mx: 0, my: 0, aim: p.aim, fire: false, use: false, reload: false, jump: false };
+  if (p.turn || p.down) return { ...idle(), aim: p.aim };
   const [dx, dy] = p.off ? [p.hx, p.hy] : sim.hunt(p);
   if (--m.wait <= 0) {
     m.wait = 12;
@@ -35,7 +47,7 @@ export function think(sim: Sim, p: Person): Input {
       if (d > 70 && d < 150 && sim.plain(p, h) && sim.rng.next() < 0.3) m.use = true;
     }
   }
-  return { mx: dx, my: dy, aim: Math.atan2(dy, dx), fire: false, use: m.use, reload: false, jump: sim.toClimb(p, dx, dy, CLIMB_TURNED) };
+  return { ...idle(), mx: dx, my: dy, aim: Math.atan2(dy, dx), use: m.use, jump: sim.toClimb(p, dx, dy, CLIMB_TURNED) };
 }
 
 function decide(sim: Sim, p: Person): void {
@@ -56,7 +68,7 @@ function decide(sim: Sim, p: Person): void {
   if (foe) m.aim = Math.atan2(foe.y - p.y, foe.x - p.x) + sim.rng.range(-0.4, 0.4) * (1.15 - m.skill);
   else if (m.dx || m.dy) m.aim = Math.atan2(m.dy, m.dx);
   const close = near.filter((n) => n.d < 150).length;
-  m.use = p.item === 'freeze' ? close >= 3 || near.some((n) => n.d < 60) : p.item === 'wall' ? !!foe && near.filter((n) => n.d < 230).length >= 3 : false;
+  m.use = p.item === 'nade' ? !!foe && near.filter((n) => n.d > 110 && n.d < 280).length >= 3 : p.item === 'freeze' ? close >= 3 || near.some((n) => n.d < 60) : p.item === 'wall' ? !!foe && near.filter((n) => n.d < 230).length >= 3 : false;
 
   // Where to be. On the run that is wherever the way leads, in a hold a spot of one's own.
   const holding = s.phase !== 'run' && sim.goal.at(p.x, p.y) < 260;

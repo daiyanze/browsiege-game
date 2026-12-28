@@ -68,6 +68,13 @@ export class Sound {
     if (name === 'rifle') { this.tone('square', 520, 110, 0.08, 0.05 * v); this.hiss(0.08, 0.13 * v, 3200); }
     else if (name === 'smg') { this.tone('square', 680, 160, 0.05, 0.04 * v); this.hiss(0.05, 0.1 * v, 4200); }
     else if (name === 'shotgun') { this.hiss(0.26, 0.32 * v, 2200); this.tone('sine', 150, 45, 0.18, 0.2 * v); }
+    else if (name === 'capsLock' || name === 'cursor' || name === 'firewall') { this.hiss(0.2, 0.24 * v, name === 'cursor' ? 4200 : 2600); this.tone('sine', name === 'cursor' ? 260 : 190, 50, 0.18, 0.18 * v); }
+    else if (name === 'massMail') { this.hiss(0.18, 0.24 * v, 2600); this.tone('sine', 170, 50, 0.13, 0.15 * v); }
+    else if (name === 'copyPaste' || name === 'endless') { this.tone('square', name === 'endless' ? 760 : 600, 170, 0.045, 0.035 * v); this.hiss(0.045, 0.09 * v, 4600); }
+    else if (name === 'magnifier' || name === 'flooder') { this.tone('square', name === 'flooder' ? 380 : 560, 100, 0.08, 0.05 * v); this.hiss(0.09, 0.14 * v, 2900); }
+    else if (name === 'byte') { this.tone('square', 1180, 1180, 0.03, 0.035 * v); this.tone('square', 1760, 1760, 0.05, 0.035 * v, 0.035); }
+    else if (name === 'buy') { this.tone('square', 660, 660, 0.05, 0.06 * v); this.tone('square', 990, 990, 0.05, 0.06 * v, 0.06); this.tone('square', 1320, 1320, 0.1, 0.06 * v, 0.12); }
+    else if (name === 'nade') this.tone('triangle', 500, 260, 0.2, 0.08 * v);
     else if (name === 'hammer') { this.tone('sine', 170, 55, 0.16, 0.18 * v); this.hiss(0.1, 0.12 * v, 1600); }
     else if (name === 'shield') this.tone('triangle', 420, 470, 0.05, 0.025 * v);
     else if (name === 'rocket') { this.hiss(0.4, 0.2 * v, 900, 3200); this.tone('sawtooth', 120, 60, 0.2, 0.08 * v); }

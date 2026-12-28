@@ -1,14 +1,32 @@
 // Draws a round as seen from above. It only reads the state and keeps for itself what is for the eye alone: sparks,
 // stains, gates sinking into the floor.
 import { CHUNK, FONT, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, type GunPic, propArt, sicken } from './art';
+import { fromShooter, shooterPic } from './arms';
 import { FLASH, aura, dam, flash, mail, missile, puddle, signs } from './gift-art';
-import { KINDS, ORBIT, orbit, type Bolt, type GunKind } from './guns';
+import { KINDS, NADE, ORBIT, orbit, type Bolt, type GunKind } from './guns';
 import { CAST, HEROES, RAM, WINGS, type HeroId } from './heroes';
-import { BRIDGE, CAPTCHA, CELL, COLS, HOLES, PAD, PROPS, ROWS, STAGES, STEP, WALL } from './map';
-import { GUNS, POPUPS, SHOCK, type Body, type GameEvent, type Pal, type Person, type Popup, type Sim } from './sim';
+import { BRIDGE, CAPTCHA, CELL, COLS, GATES, HOLES, PAD, PROPS, ROWS, STAGES, STEP, WALL } from './map';
+import { GUNS, POPUPS, SHOCK, type Body, type GameEvent, type Pal, type Person, type Popup, type Sim, type State } from './sim';
+import { PREP, isItem } from './shop';
 import { T } from './words';
 
 const TAU = Math.PI * 2;
+/** How far a gate is from opening. The one at the start waits for the clock. */
+export const gateDone = (s: State, n: number): number => (n === STAGES.length ? 1 - s.prep / PREP : s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0);
+/** How high a grenade is with this much of its time left. */
+export const toss = (t: number): number => Math.sin(Math.PI * Math.min(1, Math.max(0, t / NADE.fuse))) * 46;
+export const traceColor = (gun: string): string => ({ lagGun: '#c4b8ff', shotgun: '#ffe9a8', massMail: '#ffe9a8', cursor: '#3df5ff', firewall: '#ff9a7a', flooder: '#8ff0ff', copyPaste: '#8fb0ff' } as Record<string, string>)[gun] || '#fff7d0';
+/** A byte: a yellow block with a one or a zero on it. Nothing else that lies about is yellow. */
+export function byteIcon(g: CanvasRenderingContext2D, x: number, y: number, z: number, one: boolean): void {
+  const q = z / 8;
+  g.fillStyle = '#5b3a00'; g.fillRect(x - 4 * q, y - 4 * q, 8 * q, 8 * q);
+  g.fillStyle = '#ffd447'; g.fillRect(x - 3 * q, y - 3 * q, 6 * q, 6 * q);
+  g.fillStyle = '#fff3b0'; g.fillRect(x - 3 * q, y - 3 * q, 6 * q, q);
+  g.fillStyle = '#7a4d00';
+  if (one) g.fillRect(x - 0.6 * q, y - 1.6 * q, 1.3 * q, 4 * q);
+  else { g.fillRect(x - 1.5 * q, y - 1.6 * q, 3 * q, 4 * q); g.fillStyle = '#ffd447'; g.fillRect(x - 0.5 * q, y - 0.6 * q, q, 2 * q); }
+}
+
 export interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string }
 export interface Trace { x: number; y: number; to: [number, number][]; t: number; gun: string; up: number }
 
@@ -40,7 +58,7 @@ export class Renderer {
   pose = new Map<number, number>();
   /** Who swings a hammer, and how long still. */
   swings = new Map<number, number>();
-  sunk = [0, 0, 0, 0];
+  sunk = GATES.map(() => 0);
   private tiles = new Float32Array(BRIDGE.h);
   click = 0;
   t = 0;
@@ -82,7 +100,7 @@ export class Renderer {
     this.pose.clear();
     this.swings.clear();
     this.flash.clear();
-    this.sunk = [0, 0, 0, 0];
+    this.sunk = GATES.map(() => 0);
     this.tiles.fill(0);
     this.click = 0;
     const p = sim.s.people[this.me];
@@ -114,14 +132,14 @@ export class Renderer {
         else if (e.gun === 'scrollSaw') this.spill(e.x + Math.cos(a) * 26, e.y + Math.sin(a) * 26, 1, ['#ffe14d', '#fff'], 110, 3);
         if (e.to.length) this.traces.push({ x: e.x, y: e.y - 14 - sim.s.people[e.id].up, up: sim.s.people[e.id].up, to: e.to, t: e.gun === 'loadBeam' ? 0.22 : 0.07, gun: e.gun });
         this.flash.set(e.id, e.gun === 'shield' ? 0.13 : 0.05);
-        if (e.id === this.me) this.shake = Math.max(this.shake, e.gun === 'shotgun' || e.gun === 'rocket' || e.gun === 'loadBeam' || e.gun === 'hammer' ? 5 : e.gun === 'shield' ? 0 : 1.6);
+        if (e.id === this.me) this.shake = Math.max(this.shake, ['shotgun', 'massMail', 'capsLock', 'cursor'].includes(e.gun) || e.gun === 'rocket' || e.gun === 'loadBeam' || e.gun === 'hammer' ? 5 : e.gun === 'shield' ? 0 : 1.6);
       } else if (e.t === 'boom') {
         this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: e.r, color: '#ffb21f' });
         this.spill(e.x, e.y, 26, ['#ffd447', '#ff9a3d', '#e8483f', '#fff3b0'], 230, 9);
         this.shake = Math.max(this.shake, 7 * Math.max(0, 1 - Math.hypot(e.x - this.cam.x, e.y - this.cam.y) / 500));
       } else if (e.t === 'hit') this.spill(e.x, e.y, 2, ['#a8dc3f', '#d4f57a'], 90, 3.5);
       else if (e.t === 'pop') {
-        this.spill(e.x, e.y, e.kind === 2 ? 26 : 14, ['#b9e84d', '#587f22', '#ff3d4d', '#ffd447'], 150, 5.5);
+        this.spill(e.x, e.y, e.kind === 2 ? 26 : 14, ['#b9e84d', '#587f22', '#ff3d4d', '#fff'], 150, 5.5);
         this.stain(e.x, e.y, e.kind === 2 ? 30 : 18);
       } else if (e.t === 'floor') { this.spill(e.x, e.y, 18, ['#a8dc3f', '#d4f57a', '#fff'], 130, 5); this.stain(e.x, e.y, 24); }
       else if (e.t === 'turned') {
@@ -204,10 +222,11 @@ export class Renderer {
         g.globalAlpha = 1;
       }]);
     });
-    STAGES.forEach((st, n) => {
-      if (!st.gate || (st.gate.r + 2) * CELL < y0 || st.gate.r * CELL - 60 > y1) return;
-      if (this.sunk[n] < 1) list.push([(st.gate.r + st.gate.h) * CELL, () => this.gate(n, s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0)]);
+    GATES.forEach((q, n) => {
+      if (!q || (q.r + 2) * CELL < y0 || q.r * CELL - 60 > y1) return;
+      if (this.sunk[n] < 1) list.push([(q.r + q.h) * CELL, () => this.gate(n, gateDone(s, n))]);
     });
+    for (const b of s.bytes) if (b.y > y0 - 30 && b.y < y1 + 30) list.push([b.y, () => this.byte(b, mix)]);
     for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y, !focus && Math.hypot(k.x - me.x, k.y - me.y) < 190)]);
     for (const b of s.bolts) if (b.y > y0 - 60 && b.y < y1 + 60) list.push([b.kind === 'pin' ? b.y - 8 : b.y, () => this.bolt(b, mix)]);
     for (const w of s.walls) list.push([w.y, () => (w.dam ? dam(g, w) : this.fire(w))]);
@@ -364,7 +383,7 @@ export class Renderer {
 
   private gate(n: number, done: number): void {
     const { g } = this;
-    const q = STAGES[n].gate!;
+    const q = GATES[n]!;
     const x = q.c * CELL;
     const w = q.w * CELL;
     const h = 62 * (1 - this.sunk[n]);
@@ -374,7 +393,7 @@ export class Renderer {
     g.fillStyle = '#e9eef7'; g.fillRect(x, y, w, d);
     g.fillStyle = '#2f7de1'; g.fillRect(x, y, w, 22);
     g.fillStyle = '#fff'; g.font = `800 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillText(T.gates[n], x + 10, y + 12, w - 40);
+    g.fillText(T.gates[n] || T.shop.shop, x + 10, y + 12, w - 40);
     g.fillStyle = '#ff5a5f'; g.fillRect(x + w - 20, y + 5, 12, 12);
     g.fillStyle = '#b8c4d8'; g.fillRect(x + 14, y + 36, w - 28, 26);
     g.fillStyle = done >= 1 ? '#2f9e77' : '#f0a02f'; g.fillRect(x + 14, y + 36, (w - 28) * done, 26);
@@ -386,6 +405,11 @@ export class Renderer {
     const { g } = this;
     const x = b.ox + (b.x - b.ox) * mix;
     const y = b.oy + (b.y - b.oy) * mix;
+    if (b.kind === 'nade') {
+      g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 9, 4, 0, 0, TAU); g.fill();
+      itemIcon(g, 'nade', x, y - 12 - toss(b.t), 24);
+      return;
+    }
     const { img, w, h } = this.guns[({ rocket: 'rocket', dart: 'dart', pin: 'pinMine', crawler: 'webCrawler' } as const)[b.kind]];
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 11, 5, 0, 0, TAU); g.fill();
     g.save();
@@ -406,12 +430,22 @@ export class Renderer {
     g.restore();
   }
 
+  private byte(b: State['bytes'][number], mix: number): void {
+    const { g } = this;
+    if (b.t < 3 && Math.floor(b.t * 8) % 2) return;
+    const x = b.ox + (b.x - b.ox) * mix;
+    const y = b.oy + (b.y - b.oy) * mix;
+    const z = b.n > 10 ? 20 : 14;
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 2, z * 0.5, z * 0.22, 0, 0, TAU); g.fill();
+    byteIcon(g, x, y - z * 0.6 - Math.abs(Math.sin(this.t * 4 + b.id)) * 4, z, b.id % 2 > 0);
+  }
+
   private pickup(kind: string, x: number, y: number, near: boolean): void {
     const { g } = this;
     const b = Math.sin(this.t * 3 + x) * 3;
     g.fillStyle = '#0003'; g.beginPath(); g.ellipse(x, y + 4, 19, 8, 0, 0, TAU); g.fill();
     g.fillStyle = '#fff5dc66'; g.beginPath(); g.ellipse(x, y + 2, 24, 11, 0, 0, TAU); g.fill();
-    if (kind === 'freeze' || kind === 'wall') itemIcon(g, kind, x, y - 20 + b, 32);
+    if (isItem(kind)) itemIcon(g, kind, x, y - 20 + b, 32);
     else {
       const { img, w, h } = this.guns[kind as GunKind];
       const z = Math.min(1.25, 46 / w);
@@ -419,7 +453,7 @@ export class Renderer {
     }
     if (!near) return;
     // What it is, for whoever comes close: walking over it takes it.
-    const name = kind === 'freeze' || kind === 'wall' ? T.items[kind] : T.guns[kind as GunKind];
+    const name = isItem(kind) ? T.items[kind] : T.guns[kind as GunKind];
     g.font = `800 14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.lineJoin = 'round';
     g.strokeStyle = '#1a0b24'; g.strokeText(name, x, y - 48); g.fillStyle = '#ffd447'; g.fillText(name, x, y - 48);
   }
@@ -529,7 +563,7 @@ export class Renderer {
   }
   /** Whether fire comes out of the front of it. */
   barks(k: GunKind): boolean {
-    return k === 'rifle' || k === 'shotgun' || k === 'smg' || k === 'rocket' || k === 'lagGun';
+    return k === 'rifle' || k === 'shotgun' || k === 'smg' || k === 'rocket' || k === 'lagGun' || fromShooter(k);
   }
   /** One picture of the sheet with its feet at 0, 0. Left is right in a mirror. */
   private body(sheet: CanvasImageSource, row: number, dir: number, step: number, z: number): void {
@@ -602,7 +636,7 @@ export class Renderer {
   age(sim: Sim, dt: number): void {
     this.t += dt;
     if (this.click > 0) this.click += dt;
-    STAGES.forEach((_, n) => { if (sim.s.stage > n) this.sunk[n] = Math.min(1, this.sunk[n] + dt * 1.1); });
+    GATES.forEach((_, n) => { if (gateDone(sim.s, n) >= 1) this.sunk[n] = Math.min(1, this.sunk[n] + dt * 1.1); });
     const live = <T extends { t: number }>(list: T[]): T[] => { for (const q of list) q.t -= dt; return list.filter((q) => q.t > 0); };
     this.traces = live(this.traces);
     for (const q of this.gifts) q.t += dt / FLASH;
@@ -626,7 +660,7 @@ export class Renderer {
     const { g } = this;
     for (const t of this.traces) {
       const beam = t.gun === 'loadBeam';
-      g.strokeStyle = beam ? '#5dff8f' : t.gun === 'lagGun' ? '#c4b8ff' : t.gun === 'shotgun' ? '#ffe9a8' : '#fff7d0';
+      g.strokeStyle = beam ? '#5dff8f' : traceColor(t.gun);
       g.lineWidth = beam ? 60 * t.t : t.gun === 'shotgun' ? 1.6 : 2.4;
       g.globalAlpha = Math.max(0, t.t / (beam ? 0.22 : 0.07));
       g.beginPath();
@@ -772,6 +806,7 @@ export class Renderer {
   }
 }
 
+let nadeImg: HTMLCanvasElement | null = null;
 export function itemIcon(g: CanvasRenderingContext2D, kind: string, x: number, y: number, z: number): void {
   g.save();
   g.translate(x, y);
@@ -782,6 +817,10 @@ export function itemIcon(g: CanvasRenderingContext2D, kind: string, x: number, y
     g.beginPath(); g.roundRect(-13, -13, 26, 26, 7); g.stroke(); g.fill();
     g.lineWidth = 2.6; g.strokeStyle = '#2a9ccb';
     for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; g.beginPath(); g.moveTo(Math.cos(a) * 9, Math.sin(a) * 9); g.lineTo(-Math.cos(a) * 9, -Math.sin(a) * 9); g.stroke(); }
+  } else if (kind === 'nade') {
+    nadeImg ??= shooterPic('nade');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(nadeImg, -13, -15, 26, 30);
   } else {
     g.fillStyle = '#e8483f'; g.strokeStyle = '#5a1420'; g.lineWidth = 3;
     g.beginPath(); g.roundRect(-13, -13, 26, 26, 7); g.stroke(); g.fill();

@@ -1,9 +1,11 @@
-// What people shoot with. The first three are the escape's own, the rest come from the popup tide,
+// What people shoot with. The first three are the escape's own, the next ten come from the popup tide
+// and the last eight from the shooter "拆包",
 // with their numbers made for a crowd that must be kept away rather than shot down.
 import { GATE, WALL } from './map';
 import type { Body, Person, Popup, Sim } from './sim';
 
-export type GunKind = 'rifle' | 'shotgun' | 'smg' | 'hammer' | 'shield' | 'rocket' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
+export type GunKind = 'rifle' | 'shotgun' | 'smg' | 'hammer' | 'shield' | 'rocket' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun'
+  | 'capsLock' | 'copyPaste' | 'massMail' | 'endless' | 'magnifier' | 'cursor' | 'firewall' | 'flooder';
 export interface Gun {
   dmg: number;
   /** Shots a second, and how many before reloading; 0 for one that never has to. */
@@ -34,6 +36,15 @@ export const GUNS: Record<GunKind, Gun> = {
   wifiRouter: gun(30, 1.35, 10, 1.8, 390, 128, { near: true }),
   scrollSaw: gun(11, 9, 110, 2.2, 60, 78, { near: true, pace: 1.03 }),
   lagGun: gun(12, 6.5, 28, 1.5, 60, 400, { spread: 0.04 }),
+  capsLock: gun(38, 2.9, 7, 1.4, 190, 430, { spread: 0.03, pace: 1.03 }),
+  copyPaste: gun(12, 10.5, 40, 2.1, 80, 340, { spread: 0.09, pace: 1.03 }),
+  massMail: gun(11, 3.4, 9, 2, 78, 270, { spread: 0.22, pellets: 7, pace: 0.97 }),
+  endless: gun(8, 16, 90, 2.3, 60, 380, { spread: 0.08 }),
+  magnifier: gun(15, 7.5, 30, 1.7, 105, 560, { spread: 0.02, pace: 0.97 }),
+  /** One bullet, a long way. */
+  cursor: gun(95, 1.25, 8, 1.6, 330, 640, { spread: 0.008, pace: 1.05 }),
+  firewall: gun(42, 4.4, 26, 2.2, 170, 560, { spread: 0.02, pace: 0.92 }),
+  flooder: gun(12, 11.5, 150, 3.4, 85, 430, { spread: 0.08, pace: 0.86 }),
 };
 export const KINDS = Object.keys(GUNS) as GunKind[];
 /** What lies about. Everybody starts with the rifle. */
@@ -43,6 +54,8 @@ export const FOUND = KINDS.filter((k) => k !== 'rifle');
 export const BLAST = 80;
 export const PIN = { reach: 68, secs: 16, arm: 0.4, most: 8 };
 export const CRAWLER = { speed: 235, secs: 9, bite: 0.4, most: 3, sight: 300 };
+/** The grenade: how far it flies, seconds until it goes off, reach, damage and push. */
+export const NADE = { far: 190, fuse: 0.75, reach: 125, dmg: 120, push: 380 };
 const LAGGED = 1.8;
 const SPEED = { rocket: 640, dart: 560 };
 /** Where the shields are at a given step. */
@@ -50,11 +63,11 @@ export const ORBIT = 50;
 export const orbit = (tick: number, n: number): number => tick * 0.12 + n * Math.PI;
 
 /** Something on its way, or lying in wait. */
-export interface Bolt { id: number; kind: 'rocket' | 'dart' | 'pin' | 'crawler'; owner: number; x: number; y: number; ox: number; oy: number; dx: number; dy: number; t: number; cd: number; back: boolean; hit: number[] }
+export interface Bolt { id: number; kind: 'rocket' | 'dart' | 'pin' | 'crawler' | 'nade'; owner: number; x: number; y: number; ox: number; oy: number; dx: number; dy: number; t: number; cd: number; back: boolean; hit: number[] }
 
 const reach = (z: Body) => ('kind' in z ? [14, 12, 19][(z as Popup).kind] : 14);
 
-function launch(sim: Sim, p: Person, kind: Bolt['kind'], t: number, most = 99): void {
+export function launch(sim: Sim, p: Person, kind: Bolt['kind'], t: number, most = 99): void {
   const { s } = sim;
   const mine = s.bolts.filter((b) => b.kind === kind && b.owner === p.id);
   if (mine.length >= most) s.bolts.splice(s.bolts.indexOf(mine[0]), 1);
@@ -124,7 +137,14 @@ export function bolts(sim: Sim, dt: number): void {
     b.t -= dt;
     b.cd = Math.max(0, b.cd - dt);
     if (!p.human || p.escaped || b.y > s.crash) { b.t = 0; continue; }
-    if (b.kind === 'rocket') {
+    if (b.kind === 'nade') {
+      const v = (NADE.far / NADE.fuse) * dt;
+      const ok = (x: number, y: number) => ![WALL, GATE].includes(sim.cell(x, y));
+      if (ok(b.x + b.dx * v, b.y + b.dy * v)) { b.x += b.dx * v; b.y += b.dy * v; }
+      if (b.t > 0) continue;
+      blast(sim, b.x, b.y, NADE.reach, NADE.dmg * sim.power(p), NADE.push, p);
+      sim.events.push({ t: 'boom', x: b.x, y: b.y, r: NADE.reach, id: p.id });
+    } else if (b.kind === 'rocket') {
       b.x += b.dx * SPEED.rocket * dt;
       b.y += b.dy * SPEED.rocket * dt;
       const v = sim.cell(b.x, b.y);

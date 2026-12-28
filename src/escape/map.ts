@@ -93,6 +93,9 @@ export const PROPS: Prop[] = [
 export const PAD = { x: 15 * CELL, y: 8.5 * CELL, r: 130 };
 export const CAPTCHA = { x: 15 * CELL, y: 85 * CELL, r: 165 };
 
+/** Shut while everybody gets ready. */
+export const START_GATE = at(11, 150, 8, 2);
+
 export const STAGES: Stage[] = [
   { kind: 'download', zone: at(6, 120, 18, 9), post: at(9, 121, 12, 5), time: 24, gate: at(12, 118, 6, 2), vents: [[5, 139, 0], [25, 139, 0], [15, 143, 0.3]], rate: 1.8, cap: 20, crash: 104 },
   { kind: 'captcha', zone: at(9, 81, 12, 9), post: at(11, 82, 8, 6), time: 24, gate: at(12, 78, 6, 2), vents: [[4, 98, 0], [26, 98, 0], [1, 86, 0.3], [28, 86, 0.5]], rate: 2, cap: 22, crash: 74 },
@@ -100,13 +103,16 @@ export const STAGES: Stage[] = [
   { kind: 'lift', zone: at(4, 4, 22, 13), post: at(12, 6, 6, 6), time: 24, gate: null, vents: [[20, 29, 0], [7, 27, 0], [1, 11, 0.25], [28, 11, 0.45]], rate: 1.3, cap: 15, crash: 21 },
 ];
 
-export type ItemKind = GunKind | 'freeze' | 'wall';
-/** One 'gun' for each kind there is to find; which lies where is up to the round. */
-export const PICKUPS: ['gun' | 'freeze' | 'wall', number, number][] = [
-  ['gun', 12, 157], ['gun', 17, 157], ['gun', 4, 145], ['gun', 25, 136], ['freeze', 11, 134], ['wall', 22, 122], ['freeze', 8, 122],
+export type ItemKind = GunKind | 'freeze' | 'wall' | 'nade';
+/** Which kind of gun lies where is up to the round. None at the start, that is what the shop is for. */
+export const PICKUPS: ['gun' | 'freeze' | 'wall' | 'nade', number, number][] = [
+  ['gun', 4, 145], ['gun', 25, 136], ['freeze', 11, 134], ['wall', 22, 122], ['freeze', 8, 122],
   ['gun', 7, 107], ['gun', 22, 107], ['gun', 15, 122], ['gun', 6, 87], ['gun', 23, 87], ['wall', 11, 97], ['freeze', 26, 100], ['wall', 8, 85], ['freeze', 22, 86],
   ['gun', 18, 74], ['freeze', 5, 61], ['wall', 24, 61], ['gun', 10, 42], ['gun', 24, 40], ['freeze', 12, 30], ['wall', 6, 20], ['freeze', 24, 6],
 ];
+
+/** Every gate by the number of its stage, and the one at the start as the last. */
+export const GATES: (Rect | null)[] = [...STAGES.map((s) => s.gate), START_GATE];
 
 /** A few zombies already stand about in the stretch before each hold. */
 export const LURKERS: [number, number][][] = [
@@ -124,7 +130,7 @@ export function buildGrid(): Uint8Array {
   for (const q of ROOMS) put(q, OPEN);
   put(GAP, VOID);
   for (const q of HOLES) put(q, VOID);
-  for (const s of STAGES) if (s.gate) put(s.gate, GATE);
+  for (const q of GATES) if (q) put(q, GATE);
   for (const p of PROPS) put(p, p.up ? LOW : WALL);
   return g;
 }

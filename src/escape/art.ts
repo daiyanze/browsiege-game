@@ -1,8 +1,9 @@
 // Pictures of the escape, drawn once into canvases: the team, the popups, the blocks of the page
 // and its ground. Sizes are in map pixels; `res` is how many canvas pixels go to one of them.
-import { BRIDGE, CELL, COLS, HOLES, OPEN, PROPS, ROWS, STAGES, STEP, VOID, buildGrid, type Prop } from './map';
+import { BRIDGE, CELL, COLS, HOLES, OPEN, PROPS, ROWS, GATES, STEP, VOID, buildGrid, type Prop } from './map';
 
 import { armPic } from '../game/tide/arms';
+import { fromShooter, shooterPic } from './arms';
 import type { GunKind } from './guns';
 import { T } from './words';
 
@@ -113,6 +114,10 @@ export function popupArt(kind: number): HTMLCanvasElement[] {
 export interface GunPic { img: HTMLCanvasElement; w: number; h: number }
 /** A gun as it is held, in map pixels, pointing right. Those from the popup tide bring their picture along. */
 export function gunArt(kind: GunKind): GunPic {
+  if (fromShooter(kind)) {
+    const img = shooterPic(kind);
+    return { img, w: img.width * 1.25, h: img.height * 1.25 };
+  }
   if (kind !== 'rifle' && kind !== 'shotgun' && kind !== 'smg') {
     const { img } = armPic(kind);
     return { img, w: img.width * 1.4, h: img.height * 1.4 };
@@ -317,6 +322,6 @@ export function bridgeColor(c: number, r: number, q: number): string {
 export const PROP_CELLS = (() => {
   const m = new Uint8Array(COLS * ROWS);
   for (const p of PROPS) for (let r = p.r; r < p.r + p.h; r++) for (let c = p.c; c < p.c + p.w; c++) m[r * COLS + c] = 1;
-  for (const s of STAGES) if (s.gate) for (let r = s.gate.r; r < s.gate.r + s.gate.h; r++) for (let c = s.gate.c; c < s.gate.c + s.gate.w; c++) m[r * COLS + c] = 1;
+  for (const q of GATES) if (q) for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) m[r * COLS + c] = 1;
   return m;
 })();

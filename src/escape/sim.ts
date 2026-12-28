@@ -5,14 +5,16 @@
 import { Rng } from '../game/rng';
 import { think } from './bots';
 import { dodges, gift, pals } from './gifts';
-import { FOUND, GUNS, after, bolts, special, type Bolt, type Gun, type GunKind } from './guns';
+import { FOUND, GUNS, NADE, after, bolts, launch, special, type Bolt, type Gun, type GunKind } from './guns';
 import { CAST, HEROES, HZ, RAM, SAVINGS, WINGS, type HeroId } from './heroes';
-import { BRIDGE, CAPTCHA, CELL, COLS, GATE, HOLES, LOW, LURKERS, OPEN, PROPS, PAD, PICKUPS, ROWS, STAGES, START, STEP, TOPS, VOID, WALL, buildGrid, type ItemKind, type Rect } from './map';
+import { BRIDGE, CAPTCHA, CELL, COLS, GATE, HOLES, LOW, LURKERS, OPEN, PROPS, PAD, PICKUPS, ROWS, STAGES, START, START_GATE, STEP, TOPS, VOID, WALL, buildGrid, type ItemKind, type Rect } from './map';
+
+import { BYTE, DROPS, DROP_TURNED, PREP, PREP_BOTS, buy, type Goods } from './shop';
 
 export { HZ };
 const DT = 1 / HZ;
 export const TEAM = 12;
-/** Seconds before somebody turns. */
+/** Seconds from the opening of the first door until somebody turns. */
 export const FUSE = 14;
 export const BOARDING = 8;
 export const SHOCK = 300;
@@ -24,9 +26,11 @@ export const TURNED_SPEED = 170;
  * left, or the first bites would decide the round. */
 export const TURNED_HP = 620;
 /** How thick the popups come, on top of the numbers in map.ts; for tuning the whole round at once. */
-export const TIDE = 2.7;
+export const TIDE = 3;
 /** How much longer teammates wait for their gifts than a player. */
 export const LAG = 2.4;
+/** The most bytes a teammate brings along. */
+const PURSE = 650;
 /** A jump: how fast it goes up, what pulls it down, and how fast it goes forward at least, so that
  * nobody is too slow for a hole. That makes 0.6 seconds, 90 across and 40 up. */
 const HOP = 267;
@@ -38,8 +42,10 @@ const CLIMB = [1, 0.5, 1.7, 0.8];
 export const PIT = 1.3;
 export const CLIMB_TURNED = CLIMB[3];
 
-export interface Input { mx: number; my: number; aim: number; fire: boolean; use: boolean; reload: boolean; jump: boolean }
-export const idle = (): Input => ({ mx: 0, my: 0, aim: -Math.PI / 2, fire: false, use: false, reload: false, jump: false });
+export interface Input { mx: number; my: number; aim: number; fire: boolean; use: boolean; reload: boolean; jump: boolean;
+  /** While getting ready: something to buy in this step, and being done with it. */
+  buy: Goods | null; ready: boolean }
+export const idle = (): Input => ({ mx: 0, my: 0, aim: -Math.PI / 2, fire: false, use: false, reload: false, jump: false, buy: null, ready: false });
 
 /** What people and popups have in common. */
 export interface Body {
@@ -76,7 +82,9 @@ export interface Person extends Body {
   human: boolean; escaped: boolean;
   aim: number; mx: number; my: number;
   gun: GunKind; ammo: number; reload: number; cool: number;
-  item: 'freeze' | 'wall' | null;
+  item: 'freeze' | 'wall' | 'nade' | null;
+  /** Bytes to spend, picked up in this round, and paid for the gun and the item in hand. */
+  bytes: number; got: number; paid: [number, number]; ready: boolean;
   used: boolean;
   /** Seconds left of turning into a zombie, of lying knocked down, of a leap and until the next. */
   turn: number; down: number; leap: number; leapCd: number;
@@ -96,17 +104,20 @@ export type GameEvent =
   | { t: 'pop'; x: number; y: number; kind: number }
   | { t: 'floor'; x: number; y: number }
   | { t: 'turned'; id: number; by: number; how: 'claw' | 'crash' | 'first' }
-  | { t: 'reload' | 'leap' | 'claw' | 'pick' | 'freeze' | 'wall'; id: number; x: number; y: number; what?: ItemKind }
+  | { t: 'reload' | 'leap' | 'claw' | 'pick' | 'freeze' | 'wall' | 'nade' | 'buy' | 'byte'; id: number; x: number; y: number; what?: ItemKind }
   | { t: 'gift'; id: number; hero: HeroId; x: number; y: number; a: number; end?: boolean }
   | { t: 'dart'; look: string; x: number; y: number; to: [number, number][]; id: number }
   | { t: 'jump' | 'land' | 'fell'; id: number; x: number; y: number }
   | { t: 'boom'; x: number; y: number; r: number; id: number }
   | { t: 'hold' | 'open' | 'board'; stage: number }
+  | { t: 'go' }
   | { t: 'over' };
 
 export interface State {
   tick: number; seed: number; rng: number; next: number;
   people: Person[]; popups: Popup[]; walls: FireWall[]; pals: Pal[]; bolts: Bolt[];
+  /** Bytes on the floor: how many, and seconds left. */
+  bytes: { id: number; x: number; y: number; ox: number; oy: number; n: number; t: number }[];
   slime: { x: number; y: number; t: number; web?: boolean }[];
   pickups: { kind: ItemKind; x: number; y: number; back: number }[];
   stage: number; phase: 'run' | 'hold' | 'board' | 'over';
@@ -116,6 +127,8 @@ export interface State {
   crash: number; crashTo: number; crashIn: number;
   owed: number; lurked: number; bridge: number;
   first: boolean; escaped: number;
+  /** Seconds left of getting ready and until somebody turns, and the step in which the door opened. */
+  prep: number; fuse: number; began: number;
 }
 
 const has = (q: Rect, x: number, y: number) => x >= q.c * CELL && x < (q.c + q.w) * CELL && y >= q.r * CELL && y < (q.r + q.h) * CELL;
@@ -195,8 +208,8 @@ export class Sim {
   /** 1 where a cell is solid because of something that stands there, which wings get over. */
   readonly props = new Uint8Array(COLS * ROWS);
 
-  /** `heroes` says who has chosen whom. The others get what is left, no two alike. */
-  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private tide = TIDE) {
+  /** `heroes` says who has chosen whom. The others get what is left, no two alike. `purse` is what players have saved up. */
+  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private tide = TIDE, purse: Record<number, number> = {}, prep = live.length ? PREP : PREP_BOTS) {
     this.rng = new Rng(seed);
     this.grid = buildGrid();
     const rng = this.rng;
@@ -209,7 +222,7 @@ export class Sim {
         id, hero: heroes[id] || rest.splice(rng.int(rest.length), 1)[0], live: live.includes(id), human: true, escaped: false,
         x, y, ox: x, oy: y, kx: 0, ky: 0, hp: 1, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(x, y),
         lag: live.includes(id) ? 1 : LAG, gift: 0, busy: 0, hid: 0, run: 0, still: 0, air: WINGS, dx: 0, dy: 0, mode: 0, trail: [],
-        aim: -Math.PI / 2, mx: 0, my: 0, gun: 'rifle', ammo: 30, reload: 0, cool: 0, item: null, used: false,
+        aim: -Math.PI / 2, mx: 0, my: 0, gun: 'rifle', ammo: 30, reload: 0, cool: 0, item: null, used: false, bytes: purse[id] ?? 0, got: 0, paid: [0, 0], ready: false,
         turn: 0, down: 0, leap: 0, leapCd: 0, kills: 0, bites: 0,
         mind: { skill: rng.range(0.35, 1), sx: 0, sy: 0, post: -1, dx: 0, dy: 0, aim: -Math.PI / 2, fire: false, use: false, wait: rng.int(20), perch: false, hop: false, leg: '' },
       };
@@ -217,12 +230,15 @@ export class Sim {
     const guns = [...FOUND];
     for (let i = guns.length - 1; i > 0; i--) { const j = rng.int(i + 1); [guns[i], guns[j]] = [guns[j], guns[i]]; }
     this.s = {
-      tick: 0, seed, rng: 0, next: 100, people, popups: [], walls: [], pals: [], bolts: [], slime: [],
+      tick: 0, seed, rng: 0, next: 100, people, popups: [], walls: [], pals: [], bolts: [], bytes: [], slime: [],
       // Where which gun lies is different in every round.
       pickups: PICKUPS.map(([kind, c, r]) => ({ kind: kind === 'gun' ? guns.pop()! : kind, x: c * CELL + 20, y: r * CELL + 20, back: 0 })),
       stage: 0, phase: 'run', done: 0, board: 0, crash: ROWS * CELL + 400, crashTo: ROWS * CELL + 400, crashIn: 0,
-      owed: 0, lurked: 0, bridge: 0, first: false, escaped: 0,
+      owed: 0, lurked: 0, bridge: 0, first: false, escaped: 0, prep, fuse: FUSE, began: 0,
     };
+    // Teammates have what they have: some a lot, most not much.
+    for (const p of people) if (!p.live) p.bytes = Math.round(rng.next() ** 2 * PURSE);
+    if (!prep) this.put(START_GATE, OPEN);
     for (const p of people) if (p.hero === 'bee') for (let n = 0; n < 2; n++) this.addPal('bee', p, p.x, p.y, 1e9, 1);
     this.aimAtGoal();
   }
@@ -239,6 +255,7 @@ export class Sim {
     const sim = new Sim(0);
     sim.s = JSON.parse(text);
     sim.rng.state = sim.s.rng;
+    if (!sim.s.prep) sim.put(START_GATE, OPEN);
     const past = sim.s.stage;
     for (let i = 0; i < past; i++) sim.openGate(i);
     sim.openBridge(sim.s.bridge);
@@ -441,6 +458,7 @@ export class Sim {
     for (const z of s.popups) { z.ox = z.x; z.oy = z.y; this.shamble(z); }
     pals(this);
     bolts(this, DT);
+    this.roll();
     this.goo();
     this.crowd();
     for (const w of s.walls) w.t -= DT;
@@ -473,6 +491,7 @@ export class Sim {
     if (p.pit) { p.used = i.use; return; }
     const pace = this.feel(p, 13) * (p.hopCd ? 0.7 : 1);
     p.aim = i.aim;
+    if (this.s.prep) { if (i.buy) buy(this, p, i.buy); if (i.ready) p.ready = true; }
     const press = i.use && !p.used;
     p.used = i.use;
     if (p.turn) {
@@ -587,6 +606,7 @@ export class Sim {
     this.events.push({ t: 'hit', x: z.x, y: z.y });
     if (z.hp > 0) return;
     by.kills++;
+    this.drop(z, 'kind' in z ? DROPS[(z as Popup).kind] : DROP_TURNED);
     if ('kind' in z) this.events.push({ t: 'pop', x: z.x, y: z.y, kind: (z as Popup).kind });
     else {
       (z as Person).down = 6;
@@ -595,10 +615,40 @@ export class Sim {
     }
   }
 
+  /** Leaves bytes where somebody went down, on firm ground. */
+  private drop(z: Body, n: number): void {
+    const { s } = this;
+    const [x, y] = this.cell(z.x, z.y) === VOID ? [z.bx, z.by] : [z.x, z.y];
+    s.bytes.push({ id: s.next++, x, y, ox: x, oy: y, n, t: BYTE.secs });
+    if (s.bytes.length > BYTE.most) s.bytes.shift();
+  }
+  /** Bytes fly to players who come near. Teammates leave them alone. */
+  private roll(): void {
+    const { s } = this;
+    if (!s.bytes.length) return;
+    const who = s.people.filter((p) => p.live && p.human && !p.escaped && !p.pit);
+    for (const b of s.bytes) {
+      b.t -= DT;
+      b.ox = b.x;
+      b.oy = b.y;
+      let near: Person | null = null;
+      let best = BYTE.magnet;
+      for (const p of who) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < best) { best = d; near = p; } }
+      if (!near) continue;
+      const v = BYTE.speed * DT;
+      if (best > v + 12) { b.x += ((near.x - b.x) / best) * v; b.y += ((near.y - b.y) / best) * v; continue; }
+      near.bytes += b.n;
+      near.got += b.n;
+      b.t = 0;
+      this.events.push({ t: 'byte', id: near.id, x: b.x, y: b.y });
+    }
+    s.bytes = s.bytes.filter((b) => b.t > 0);
+  }
+
   private pick(p: Person): void {
     for (const k of this.s.pickups) {
       if (k.back > this.s.tick || Math.abs(k.x - p.x) > 30 || Math.abs(k.y - p.y) > 30) continue;
-      if (k.kind === 'freeze' || k.kind === 'wall') {
+      if (k.kind === 'freeze' || k.kind === 'wall' || k.kind === 'nade') {
         if (p.item) continue;
         p.item = k.kind;
       } else {
@@ -624,6 +674,9 @@ export class Sim {
         z.ky += ((z.y - p.y) / d) * 260;
       }
       this.events.push({ t: 'freeze', id: p.id, x: p.x, y: p.y });
+    } else if (p.item === 'nade') {
+      launch(this, p, 'nade', NADE.fuse);
+      this.events.push({ t: 'nade', id: p.id, x: p.x, y: p.y });
     } else {
       const dx = Math.cos(p.aim);
       const dy = Math.sin(p.aim);
@@ -811,7 +864,17 @@ export class Sim {
   // ---- how the round goes --------------------------------------------------------
   private direct(): void {
     const s = this.s;
-    if (!s.first && s.tick >= FUSE * HZ) {
+    if (s.prep) {
+      const live = s.people.filter((p) => p.live);
+      s.prep = live.length && live.every((p) => p.ready) ? 0 : Math.max(0, s.prep - DT);
+      if (s.prep) return;
+      s.began = s.tick;
+      this.put(START_GATE, OPEN);
+      this.aimAtGoal();
+      this.events.push({ t: 'go' });
+    }
+    if (!s.first) s.fuse = Math.max(0, s.fuse - DT);
+    if (!s.first && !s.fuse) {
       s.first = true;
       // Never a player: the first one to turn has the longest wait.
       const pool = s.people.filter((p) => !p.live && p.human);
