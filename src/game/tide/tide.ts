@@ -8,9 +8,8 @@
 import { Block, COLORS, Particle, Pickup, angDiff, clamp, dist, footDist } from '../types';
 import { World } from '../world';
 import { HAND_Z, ModeLayer, PlayerView } from '../render';
-import { Input } from '../input';
+import { Input, Rng } from '../../engine';
 import { Sfx } from '../audio';
-import { Rng } from '../rng';
 import { Bridge, wordsOf } from '../mod/bridge';
 import {
   BLOCK_DMG, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, ENDLESS_DMG, FoeKind, LEVEL_MULT, MAX_FOES, MAX_LEVEL, MAX_REWARD, MIN_ROOM, MIN_ROOM_TOUCH,

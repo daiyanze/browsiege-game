@@ -1,12 +1,10 @@
-// Everything the game does to the page's own elements lives here, so it can all be undone.
+// Everything a game does to the page's own elements lives here, so it can all be undone.
 // Destruction is visual only and never triggers layout:
 //   * elements are hidden with `visibility` (the box keeps its space),
 //   * words are hidden with the CSS Custom Highlight API (no DOM change at all),
 //   * hit reactions use the Web Animations API on transform/opacity.
-import { Block } from './types';
+import { PageBlock } from './block';
 
-const HL_DEAD = 'browsiege-dead';
-const HL_BURN = 'browsiege-burn';
 const MAX_RANGES = 6000;
 
 export interface WordHit {
@@ -34,7 +32,7 @@ declare class Highlight {
   size: number;
 }
 
-export class DomFx {
+export class PageFx {
   private journal: Journal[] = [];
   private dead: Highlight | null = null;
   private burn: Highlight | null = null;
@@ -49,31 +47,39 @@ export class DomFx {
   /** Everything done since `mark`, so that `rollback` can undo just that. */
   private since: { journal: number; anims: Set<Animation>; words: { sr: AbstractRange; node: Node; s: number; e: number }[] } | null = null;
 
+  /**
+   * `name` keeps two games on one page apart: it is part of every class, attribute and
+   * highlight that is added. While the game runs, `<html>` has the class `<name>-on`, and
+   * `css` holds the game's own rules for that time.
+   */
+  constructor(private name: string, private css = '') {}
+
   init(): void {
+    const name = this.name;
     const css = (globalThis as any).CSS;
     if (css && css.highlights && typeof (globalThis as any).Highlight === 'function') {
       this.dead = new (globalThis as any).Highlight();
       this.burn = new (globalThis as any).Highlight();
-      css.highlights.set(HL_DEAD, this.dead);
-      css.highlights.set(HL_BURN, this.burn);
+      css.highlights.set(`${name}-dead`, this.dead);
+      css.highlights.set(`${name}-burn`, this.burn);
     }
     const st = document.createElement('style');
-    st.setAttribute('data-browsiege', '');
+    st.setAttribute(`data-${name}`, '');
     st.textContent =
-      `::highlight(${HL_DEAD}){color:transparent;text-decoration-color:transparent;text-shadow:none;}` +
-      `::highlight(${HL_BURN}){color:rgba(60,40,30,.55);background-color:rgba(30,20,10,.12);}` +
-      `html.browsiege-on,html.browsiege-on *{cursor:crosshair !important;}` +
-      `html.browsiege-on{scroll-behavior:auto !important;}` +
-      // Frames would swallow the mouse, so the crosshair could not aim at or over them.
-      `html.browsiege-on iframe,html.browsiege-on embed,html.browsiege-on object{pointer-events:none !important;}`;
+      `::highlight(${name}-dead){color:transparent;text-decoration-color:transparent;text-shadow:none;}` +
+      `::highlight(${name}-burn){color:rgba(60,40,30,.55);background-color:rgba(30,20,10,.12);}` +
+      `html.${name}-on{scroll-behavior:auto !important;}` +
+      // Frames would swallow the mouse, so nobody could aim at or over them.
+      `html.${name}-on iframe,html.${name}-on embed,html.${name}-on object{pointer-events:none !important;}` +
+      this.css;
     document.documentElement.appendChild(st);
     this.hadClass = document.documentElement.hasAttribute('class');
-    document.documentElement.classList.add('browsiege-on');
+    document.documentElement.classList.add(`${name}-on`);
     this.styleEl = st;
   }
 
   /** Quick shake when a block is hit. */
-  hit(b: Block, dx: number, dy: number): void {
+  hit(b: PageBlock, dx: number, dy: number): void {
     const el = b.el as HTMLElement;
     if (!el.animate) return;
     try {
@@ -87,7 +93,7 @@ export class DomFx {
   }
 
   /** Collapses the element, then hides it without changing the layout. */
-  destroy(b: Block): void {
+  destroy(b: PageBlock): void {
     const el = b.el as HTMLElement;
     const hide = () => {
       if (!el.style || this.disposed) return;
@@ -232,14 +238,14 @@ export class DomFx {
     this.undoJournal(0);
     const css = (globalThis as any).CSS;
     if (css && css.highlights) {
-      css.highlights.delete(HL_DEAD);
-      css.highlights.delete(HL_BURN);
+      css.highlights.delete(`${this.name}-dead`);
+      css.highlights.delete(`${this.name}-burn`);
     }
     this.dead = null;
     this.burn = null;
     this.order = [];
     this.styleEl?.remove();
-    document.documentElement.classList.remove('browsiege-on');
+    document.documentElement.classList.remove(`${this.name}-on`);
     if (!this.hadClass && !document.documentElement.getAttribute('class')) document.documentElement.removeAttribute('class');
   }
 }

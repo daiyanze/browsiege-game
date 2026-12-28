@@ -2,7 +2,7 @@
 // checkpoints and vaults. The URL seeds the generator, so a page always offers the same
 // chapter and players can compare notes.
 import { Block, MTarget, Npc, dist, footDist } from './types';
-import { Rng } from './rng';
+import { Rng } from '../engine';
 import { World, blockLabel } from './world';
 import { T, lang, say } from '../i18n/game';
 import { Vars } from '../i18n/lang';

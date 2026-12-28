@@ -30,7 +30,7 @@
 - `node build.mjs --web` 生成 `dist-web/`，放到任何静态服务器都能打开。入口是 `src/game/web.ts`，页面在 `web/`。
 - 关卡是 `web/levels/sale-touch.html`（竖屏，自己留出底部操作区 `--deck`）和 `sale-keys.html`（宽屏，`<html data-keys>`），文字在同目录的 `sale.json`，五种语言。
 - `web/index.html` 按设备选关卡，把它放进至少 520×860（竖屏）或 1100×680（宽屏）的窗口再缩小显示。手机单独打开时改用 meta viewport 让整页变宽，窗口不缩放（避免 iPhone 上缩放窗口里的触摸出错）；套在别的页面里时才缩放。网址加 `#debug` 会显示收到的触摸和报错。
-- 手指只读 touch 事件，鼠标读 pointer 事件，见 `src/game/input.ts` 的 `attachTouch`。
+- 手指只读 touch 事件，鼠标读 pointer 事件，见 `src/engine/input.ts` 的 `attachTouch`。
 - 页面的 `<html data-hall="games.html">` 写了列表页地址，游戏里就有“返回列表”。官网用的是 `dist-web/game.js`，复制到官网仓库的 `site/play/tide.js`。
 - 代码里 `solo` 表示在我们自己的网页上，`touch` 表示用拇指玩。插件里两个都是关的。
 - 触屏的怪物数量和首领血量在 `src/game/tide/data.ts` 的 `MIN_ROOM_TOUCH`、`BOSS_TOUCH_HP`。
@@ -135,6 +135,7 @@ node test/run.mjs         # 可加 article、tilt、chapter、heavy 只跑一部
 node test/tide.mjs         # 弹窗潮：进入、打一局、商店、复原、退出
 node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+node build.mjs --hop && node test/hop.mjs   # 引擎：不依赖游戏，样例在三种网页上能玩、能完全复原
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
 ```
@@ -142,12 +143,13 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 源码结构：
 - `assets/` 主角和图标素材。换素材不用改代码，替换文件后重新构建即可，说明见 `assets/README.md`
 
-- `src/game/world.ts` 页面扫描和空间网格
-- `src/game/domfx.ts` 对页面元素的全部改动，以及还原
+- `src/engine/` 引擎：把网页变成能碰撞、能打坏、能复原的地图，还有操作和随机数。不依赖任何一款游戏，用法见 `src/engine/README.md`
+- `src/samples/hop/` 只用引擎做的小样例“在网页上跳平台”
+- `src/game/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
 - `src/game/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉
 - `src/game/missions.ts` 任务生成和推进
 - `src/game/tide/` 弹窗潮：`tide.ts` 规则，`data.ts` 数值，`art.ts` 敌人画面，`ui.ts` 面板和商店。它通过 `TideHost` 借用网页、主角和特效，通过 `ModeLayer` 把画面交给渲染器
-- `src/game/render.ts`、`walls.ts`、`sprites.ts`、`hud.ts` 画面、墙面、人车和界面；`src/game/generated/` 是构建时由素材生成的，不要手改
+- `src/game/render.ts`、`facade.ts`、`sprites.ts`、`hud.ts` 画面、墙面装饰、人车和界面；`src/game/generated/` 是构建时由素材生成的，不要手改
 - `src/background.ts` 后台脚本：启动、跨页续玩、AI 剧情；`src/llm.ts` Claude 调用
 - `src/options.ts`、`static/options.html` 设置页
 - `src/pack.ts` 美术包的格式、检查和存取，`src/packzip.ts` 读 zip，`src/packui.ts` 设置页的“外观”

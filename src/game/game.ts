@@ -1,14 +1,12 @@
 // The simulation. One requestAnimationFrame loop drives everything; only entities near
 // the viewport are simulated, so cost stays flat no matter how long the page is.
 import { Block, Bullet, Car, COLORS, Decal, Npc, NpcKind, Particle, Pickup, Profile, angDiff, clamp, dist, footDist, rectDist, truncate } from './types';
-import { World, blockLabel } from './world';
-import { DomFx } from './domfx';
+import { Input, PageFx, hashStr } from '../engine';
+import { NAME, World, blockLabel } from './world';
 import { HAND_Z, Renderer, View } from './render';
 import { DialogSpec, Hud } from './hud';
-import { Input } from './input';
 import { Sfx } from './audio';
 import { Host, Missions, Narrative } from './missions';
-import { hashStr } from './rng';
 import { TideBest, saveProfile, saveTide, send } from './store';
 import { Tide, TideHost } from './tide/tide';
 import { Rules, makeRules } from './tide/rules';
@@ -78,7 +76,7 @@ export class Game implements Host, View, TideHost {
   nextPortal: Block | null = null;
   layer: Tide | null = null;
 
-  private fx = new DomFx();
+  private fx = new PageFx(NAME, `html.${NAME}-on,html.${NAME}-on *{cursor:crosshair !important;}`);
   private renderer = new Renderer();
   private hud: Hud;
   input: Input;
@@ -900,7 +898,7 @@ export class Game implements Host, View, TideHost {
         this.audio.play('door');
         return;
       }
-      const portal = w.portalAt(p.x, p.y, 14);
+      const portal = w.linkAt(p.x, p.y, 14);
       if (portal) {
         this.focus = portal;
         prompt = ask(T.askDriveRoad, 'E', blockLabel(portal) || T.link);
@@ -932,14 +930,14 @@ export class Game implements Host, View, TideHost {
     if (hold) {
       prompt = ask(T.askCrack, 'E');
     } else {
-      let vault = w.nearSolid(p.x, p.y, 24, 'vault');
-      let fac = w.nearSolid(p.x, p.y, 22, 'facility');
+      let vault = w.nearest(p.x, p.y, 24, 'field');
+      let fac = w.nearest(p.x, p.y, 22, 'button');
       // Inputs and their button often sit side by side: the nearer one is meant.
       if (vault && fac) {
         if (!vault.robbed && footDist(p.x, p.y, vault) <= footDist(p.x, p.y, fac)) fac = null;
         else vault = null;
       }
-      const portal = vault || fac ? null : w.portalAt(p.x, p.y, 16);
+      const portal = vault || fac ? null : w.linkAt(p.x, p.y, 16);
       if (vault && !vault.robbed) {
         this.focus = vault;
         prompt = ask(T.askVault, 'E', blockLabel(vault));
@@ -1808,7 +1806,7 @@ export class Game implements Host, View, TideHost {
     else this.hud.setMission(null);
     const off = this.missions.offered();
     this.hud.setOffer(off ? off.title : null);
-    const d = this.world.districtAt(p.y);
+    const d = this.world.headingAbove(p.y);
     const name = d ? blockLabel(d) : '';
     if (name !== this.district) {
       this.district = name;

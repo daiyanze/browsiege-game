@@ -2,7 +2,7 @@
 // (starting weapon, shop, result). They live in the HUD's shadow root.
 
 import { T, lang, say } from '../../i18n/game';
-import { STICK_R, Stick } from '../input';
+import { STICK_R, Stick } from '../../engine';
 
 const CSS = `
 .tide .city{display:none !important}
