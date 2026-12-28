@@ -177,6 +177,6 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 加新角色：在 `heroes.ts` 末尾加一行，补 `gifts.ts` 和 `hero-words.ts`，重跑 `sheet.py`。选角色界面按 36 个排（电脑 12×3，手机 6×6），再多要滚动。
 - 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，整个状态能存成文本再读回。联机时由房主运行 `Sim`，其他人发送 `Input`，接收状态和 `events`。`new Sim(seed, [0, 3])` 表示 0 号和 3 号由真人控制，第三个参数 `{ 0: 'croc' }` 指定谁用哪个角色。
 - 调难度：`node tools/escape/balance.mjs [局数] [角色] [TIDE]` 让电脑自己打很多局并给出结果。`sim.ts` 的 `TIDE` 是总的怪物密度。
-- 队员图 `assets/escape/team.png` 由 `python3 tools/escape/sheet.py` 生成，平头哥来自 `assets/player`（去掉锤子），其余来自弹窗潮的 `assets/heroes/`。
+- 队员图 `assets/escape/team.png` 由 `python3 tools/escape/sheet.py` 生成，蜜獾来自 `assets/player`（去掉锤子），其余来自弹窗潮的 `assets/heroes/`。
 - 更新官网：把 `dist-escape/escape.js` 复制成官网的 `site/play/escape.js`；改了 `web/escape.html` 的结构或样式，官网的 `templates/escape.html` 要一起改；画面大改后用 `node tools/escape/film.mjs <目录>` 重录卡片录像。
 - 测试：`node test/escape.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。

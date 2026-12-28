@@ -4,7 +4,7 @@ import type { HeroId } from './heroes';
 export type HeroWords = Record<HeroId, [name: string, tag: string, about: string]>;
 
 const zh: HeroWords = {
-  badger: ['平头哥', '均衡', '没有绝活，枪伤最足，走得也不慢。'],
+  badger: ['蜜獾', '均衡', '没有绝活，枪伤最足，走得也不慢。'],
   croc: ['鳄鱼', '硬汉', '谁贴上来就咬谁一口，很疼。'],
   fox: ['狐狸', '诱饵', '扔出一封钓鱼邮件，附近的丧尸都先去抢它。'],
   kangaroo: ['袋鼠', '复制粘贴', '复制一个分身陪你打几秒，还能替你挨抓。'],
