@@ -41,11 +41,16 @@ export class Camera {
   /** Shakes by this many units. The strongest one counts, they do not add up. */
   shake(by: number): void { this.jolt = Math.max(this.jolt, by); }
   calm(): void { this.jolt = 0; }
-  /** Call once a frame. `fade` is in units a second. */
-  settle(dt: number, fade = 45): void { this.jolt = Math.max(0, this.jolt - dt * fade); }
+  /** Call once a frame. `fade` is in units a second. With a `rate` it fades quickly at first and then slowly. */
+  settle(dt: number, fade = 45, rate = 0): void { this.jolt = Math.max(0, this.jolt * Math.exp(-dt * rate) - dt * fade); }
   /** How far off the picture is just now, in canvas pixels. */
   off(tick: number): [number, number] {
     const by = this.still ? 0 : this.jolt;
     return [Math.sin(tick * 1.9) * by * this.scale, Math.cos(tick * 2.3) * by * this.scale];
+  }
+  /** The same without any order to it: up to half the shake to each side. */
+  jitter(): [number, number] {
+    const by = this.still ? 0 : this.jolt * this.scale;
+    return [(Math.random() - 0.5) * by, (Math.random() - 0.5) * by];
   }
 }

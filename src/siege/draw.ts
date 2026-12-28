@@ -1,13 +1,13 @@
 // Draws the board: the page as ground, its pieces as walls, the animals, the foes and what they do.
 // A map lies on its side on an upright screen. `flip` swaps the two axes of everything that comes in,
 // so all the drawing below knows only what is seen.
+import { Bits, Camera, FONT } from '../engine';
 import { foePic } from '../content/popups';
 import { ANIMALS, FOES, KINDS, type BlockKind, type Cell, type FoeKind, type Kind, type Level } from './data';
 import { DIRS, type Bug, type Dam, type Ev, type Pet, type Sim } from './sim';
 import { T } from './words';
 
 const INK = '#0b0f1a';
-const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif';
 const FW = 58;
 const FH = 68;
 /** The frames of an animal are enlarged once, when it is first drawn, so that its pixels stay even at any size. All of them at once would be more than a phone's canvas holds. */
@@ -31,8 +31,6 @@ const turned = (c: Cell): Cell => [c[1], c[0]];
 
 export interface Look { ghost: Ghost | null; picked: number; drag: number; build: boolean; flyers: boolean }
 
-interface Fx { t: number; life: number; draw: (g: CanvasRenderingContext2D, k: number) => void; under?: boolean }
-
 /** Bold words around the middle of a spot, smaller if they are too long for it. */
 function label(g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, most: number): void {
   g.textAlign = 'center';
@@ -54,10 +52,13 @@ export class Board {
   private bugs: Bug[] = [];
   private g: CanvasRenderingContext2D;
   private art = new Map<Kind, HTMLCanvasElement>();
-  private fx: Fx[] = [];
+  /** What happens in passing: on the ground, below everybody, and above everything. */
+  private under = new Bits(INK, {}, 160);
+  private fx = new Bits(INK, {}, 160);
   private flash = new Map<number, number>();
   private time = 0;
-  private shake = 0;
+  /** Only for the shaking, in cells. */
+  private quake = new Camera(1, 1);
   private dpr = 1;
   private calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -93,7 +94,7 @@ export class Board {
     if (this.flip) [x, y] = [y, x];
     return [(x + 0.5) * this.c, (y + 0.5 + HEAD) * this.c - this.cam];
   }
-  clear(): void { this.fx = []; this.flash.clear(); }
+  clear(): void { this.under.clear(); this.fx.clear(); this.flash.clear(); }
 
   private frames(kind: Kind): HTMLCanvasElement {
     let el = this.art.get(kind);
@@ -210,7 +211,7 @@ export class Board {
   }
 
   private float(x: number, y: number, s: string, color: string, size = 0.32): void {
-    this.fx.push({ t: 0, life: 0.8, draw: (g, k) => {
+    this.fx.act(0.8, (g, k) => {
       const { c } = this;
       g.globalAlpha = Math.min(1, (1 - k) * 2);
       g.font = `900 ${c * size}px ${FONT}`;
@@ -222,7 +223,7 @@ export class Board {
       const [X, Y] = [(x + 0.5) * c, (y + 0.1 - k * 0.6) * c];
       g.strokeText(s, X, Y);
       g.fillText(s, X, Y);
-    } });
+    });
   }
   /** Something on its way from an animal to a foe. */
   private shot(e: Extract<Ev, { t: 'shot' }>, where: (id: number) => Bug | undefined): void {
@@ -230,7 +231,7 @@ export class Board {
     const tongue = e.kind === 'chameleon' || e.kind === 'octopus' || e.kind === 'spider';
     const bite = e.kind === 'croc' || e.kind === 'snake' || e.kind === 'lion' || e.kind === 'panda';
     let end = { x: e.bx, y: e.by };
-    this.fx.push({ t: -e.wait, life: bite || tongue ? 0.2 : 0.15, draw: (g, k) => {
+    this.fx.act(bite || tongue ? 0.2 : 0.15, (g, k) => {
       const { c } = this;
       const b = where(e.bug);
       if (b) end = b;
@@ -256,7 +257,7 @@ export class Board {
       if (e.kind === 'penguin') g.roundRect(x - s * 1.4, y - s, s * 2.8, s * 2, s * 0.5); else g.arc(x, y, s, 0, 7);
       g.fill(); g.stroke();
       if (e.kind === 'penguin') { g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(x - s * 0.5, y - s * 0.5); g.lineTo(x + s * 0.5, y + s * 0.5); g.moveTo(x + s * 0.5, y - s * 0.5); g.lineTo(x - s * 0.5, y + s * 0.5); g.stroke(); }
-    } });
+    }, e.wait);
   }
   /** What stands on the road for a while: a dam, a web, a decoy. */
   private dam(d: Dam): void {
@@ -284,19 +285,19 @@ export class Board {
     g.restore();
   }
   take(sim: Sim, events: Ev[]): void {
-    const ring = (x: number, y: number, r: number, color: string, life: number) => this.fx.push({ t: 0, life, under: true, draw: (g, k) => {
+    const ring = (x: number, y: number, r: number, color: string, life: number) => this.under.act(life, (g, k) => {
       const { c } = this;
       g.globalAlpha = 0.55 * (1 - k);
       g.fillStyle = color;
       g.beginPath(); g.arc((x + 0.5) * c, (y + 0.6) * c, r * c * (0.4 + 0.6 * Math.sqrt(k)), 0, 7); g.fill();
-    } });
+    });
     if (this.flip) events = events.map((e) => ('x' in e ? { ...swap(e), ...('dir' in e ? { dir: TURN[e.dir] } : {}), ...('bx' in e ? { bx: e.by, by: e.bx } : {}) } : e));
     const where = (id: number) => this.bugs.find((b) => b.id === id);
     const home = this.flip ? turned(sim.map.home) : sim.map.home;
     for (const e of events) {
       if (e.t === 'hurt') this.flash.set(e.bug, 0.09);
       else if (e.t === 'smash') ring(e.x, e.y, e.r + 0.3, '#ffb02e', 0.3);
-      else if (e.t === 'spikes') this.fx.push({ t: 0, life: 0.22, draw: (g, k) => {
+      else if (e.t === 'spikes') this.fx.act(0.22, (g, k) => {
         const { c } = this;
         g.strokeStyle = '#0fa3a3'; g.lineWidth = c * 0.07; g.lineCap = 'round';
         for (let i = 0; i < 12; i++) {
@@ -304,23 +305,23 @@ export class Board {
           const [r1, r2] = [0.3 + (e.r - 0.3) * k, 0.55 + (e.r - 0.3) * k];
           g.beginPath(); g.moveTo((e.x + 0.5 + Math.cos(a) * r1) * c, (e.y + 0.4 + Math.sin(a) * r1) * c); g.lineTo((e.x + 0.5 + Math.cos(a) * r2) * c, (e.y + 0.4 + Math.sin(a) * r2) * c); g.stroke();
         }
-      } });
-      else if (e.t === 'heart') this.fx.push({ t: 0, life: 0.14, draw: (g, k) => {
+      });
+      else if (e.t === 'heart') this.fx.act(0.14, (g, k) => {
         const { c } = this;
         const b = where(e.bug) ?? { x: e.bx, y: e.by };
         const [x, y, s] = [(e.x + (b.x - e.x) * k + 0.5) * c, (e.y - 0.3 + (b.y - e.y + 0.3) * k + 0.4) * c, c * 0.15];
         g.fillStyle = '#ff3d7f';
         g.beginPath(); g.moveTo(x, y + s); g.bezierCurveTo(x - s * 2, y - s * 0.4, x - s * 0.8, y - s * 1.5, x, y - s * 0.4); g.bezierCurveTo(x + s * 0.8, y - s * 1.5, x + s * 2, y - s * 0.4, x, y + s); g.fill();
-      } });
+      });
       else if (e.t === 'shot') this.shot(e, where);
-      else if (e.t === 'blast') { ring(e.x, e.y, e.r + 0.15, TINT[e.kind] ?? '#ffb02e', 0.35); if (e.kind === 'gorilla' || e.kind === 'duck') this.shake = Math.max(this.shake, 0.1); }
-      else if (e.t === 'shout') for (const wait of [0, 0.12]) this.fx.push({ t: -wait, life: 0.4, draw: (g, k) => {
+      else if (e.t === 'blast') { ring(e.x, e.y, e.r + 0.15, TINT[e.kind] ?? '#ffb02e', 0.35); if (e.kind === 'gorilla' || e.kind === 'duck') this.quake.shake(0.025); }
+      else if (e.t === 'shout') for (const wait of [0, 0.12]) this.fx.act(0.4, (g, k) => {
         const { c } = this;
         g.globalAlpha = 1 - k; g.strokeStyle = TINT[e.kind] ?? '#fff'; g.lineWidth = c * 0.1;
         // Whoever breathes in draws the rings to itself.
         g.beginPath(); g.arc((e.x + 0.5) * c, (e.y + 0.45) * c, (0.3 + e.r * (e.kind === 'elephant' ? 1 - k : k)) * c, 0, 7); g.stroke();
-      } });
-      else if (e.t === 'cone') this.fx.push({ t: 0, life: 0.3, draw: (g, k) => {
+      }, wait);
+      else if (e.t === 'cone') this.fx.act(0.3, (g, k) => {
         const { c } = this;
         const a = Math.atan2(e.by - e.y, e.bx - e.x);
         g.translate((e.x + 0.5) * c, (e.y + 0.4) * c);
@@ -332,8 +333,8 @@ export class Board {
           g.restore(); g.fillStyle = TINT[e.kind]!;
         } else if (e.kind === 'sloth') { const at = a - e.half + 2 * e.half * k; g.lineWidth = c * 0.07; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(Math.cos(at - 0.5) * e.r * c * 0.6, Math.sin(at - 0.5) * e.r * c * 0.6, Math.cos(at) * e.r * c, Math.sin(at) * e.r * c); g.stroke(); }
         else for (const q of [0.45, 0.7, 0.95]) { g.beginPath(); g.arc(0, 0, e.r * c * Math.min(1, q * (0.5 + k)), a - e.half, a + e.half); g.stroke(); }
-      } });
-      else if (e.t === 'line') this.fx.push({ t: 0, life: 0.26, draw: (g, k) => {
+      });
+      else if (e.t === 'line') this.fx.act(0.26, (g, k) => {
         const { c } = this;
         const [dx, dy] = DIRS[e.dir];
         g.translate((e.x + 0.5) * c, (e.y + 0.45) * c); g.rotate(Math.atan2(dy, dx));
@@ -341,36 +342,35 @@ export class Board {
         g.globalAlpha = 0.8 * (1 - k); g.fillStyle = TINT[e.kind] ?? '#fff';
         if (e.kind === 'crab') for (const q of [-1, 1]) { g.save(); g.rotate(q * 0.5 * (1 - k)); g.beginPath(); g.moveTo(c * 0.35, 0); g.lineTo(far * c, q * c * 0.06); g.lineTo(far * c * 0.8, q * c * 0.24); g.closePath(); g.fill(); g.restore(); }
         else { g.beginPath(); g.moveTo(c * 0.3, -c * 0.3); g.lineTo((0.4 + (far - 0.4) * Math.sqrt(k)) * c, -c * 0.12); g.lineTo((0.4 + far * Math.sqrt(k)) * c, 0); g.lineTo((0.4 + (far - 0.4) * Math.sqrt(k)) * c, c * 0.12); g.lineTo(c * 0.3, c * 0.3); g.closePath(); g.fill(); }
-      } });
+      });
       else if (e.t === 'back') { ring(e.x, e.y, 0.8, '#35d0e8', 0.4); this.float(e.x, e.y - 0.2, T.again, '#8ff0ff', 0.3); }
       else if (e.t === 'kept') this.float(home[0] - (this.flip ? 0 : 0.4), home[1] - 0.6, T.kept, '#7dffb0', 0.36);
       else if (e.t === 'punch' || e.t === 'heavy') {
         if (e.t === 'heavy') this.float(e.x, e.y, T.heavy, '#ffffff', 0.27);
-        this.fx.push({ t: 0, life: 0.2, draw: (g, k) => {
+        this.fx.act(0.2, (g, k) => {
           const { c } = this;
           g.globalAlpha = 1 - k;
           g.strokeStyle = '#e8263d'; g.lineWidth = c * 0.08; g.lineCap = 'round';
           for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.4; const r = (0.2 + k * 0.3) * c; g.beginPath(); g.moveTo((e.x + 0.5) * c + Math.cos(a) * r, (e.y + 0.4) * c + Math.sin(a) * r); g.lineTo((e.x + 0.5) * c + Math.cos(a) * r * 1.6, (e.y + 0.4) * c + Math.sin(a) * r * 1.6); g.stroke(); }
-        } });
-      } else if (e.t === 'hook') this.fx.push({ t: 0, life: 0.42, draw: (g) => {
+        });
+      } else if (e.t === 'hook') this.fx.act(0.42, (g) => {
         const b = where(e.bug);
         if (!b) return;
         const { c } = this;
         g.strokeStyle = '#5a3a1c'; g.lineWidth = c * 0.05;
         g.beginPath(); g.moveTo((e.x + 0.5) * c, (e.y + 0.1) * c); g.quadraticCurveTo(((e.x + b.x) / 2 + 0.5) * c, ((e.y + b.y) / 2 + 0.6) * c, (b.x + 0.5) * c, (b.y + 0.4) * c); g.stroke();
-      } });
-      else if (e.t === 'slam') { ring(e.x, e.y, 0.7, '#ffffff', 0.25); this.shake = Math.max(this.shake, 0.08); }
-      else if (e.t === 'die') { if (e.pay) this.float(e.x, e.y, `+${e.pay}`, '#ffd43b'); ring(e.x, e.y, 0.55, '#3f7be0', 0.25); if (e.kind === 'boss') this.shake = 0.5; }
+      });
+      else if (e.t === 'slam') { ring(e.x, e.y, 0.7, '#ffffff', 0.25); this.quake.shake(0.02); }
+      else if (e.t === 'die') { if (e.pay) this.float(e.x, e.y, `+${e.pay}`, '#ffd43b'); ring(e.x, e.y, 0.55, '#3f7be0', 0.25); if (e.kind === 'boss') this.quake.shake(0.125); }
       else if (e.t === 'fall') {
         this.float(e.x, e.y - 0.3, e.pay ? `+${e.pay}` : '404', '#ffd43b', 0.36);
-        this.fx.push({ t: 0, life: 0.45, draw: (g, k) => {
+        this.fx.act(0.45, (g, k) => {
           const { c } = this;
           g.translate((e.x + 0.5) * c, (e.y + 0.55) * c); g.rotate(k * 7); g.scale(1 - k, 1 - k); g.globalAlpha = 1 - k * 0.6;
           this.foe(g, e.kind, 0, c * 0.4, (c / 56) * SIZE[e.kind]);
-        } });
-      } else if (e.t === 'leak') { this.float(home[0] - (this.flip ? 0 : 0.4), home[1] - 0.6, `-${e.bite}`, '#ff5470', 0.5); this.shake = 0.25; }
+        });
+      } else if (e.t === 'leak') { this.float(home[0] - (this.flip ? 0 : 0.4), home[1] - 0.6, `-${e.bite}`, '#ff5470', 0.5); this.quake.shake(0.0625); }
     }
-    if (this.fx.length > 160) this.fx.splice(0, this.fx.length - 160);
   }
 
   private dots(g: CanvasRenderingContext2D, road: Cell[], color: string, alpha: number): void {
@@ -435,12 +435,13 @@ export class Board {
     if (ghost && flip) ghost = { ...ghost, x: ghost.y, y: ghost.x, px: ghost.py, py: ghost.px, dir: TURN[ghost.dir], roads: roads(ghost.roads), block: ghost.block && { ...ghost.block, w: ghost.block.h, h: ghost.block.w } };
     const home = way(map.home);
     this.time += dt;
-    this.shake = Math.max(0, this.shake - dt);
+    this.quake.settle(dt, 0.25);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.fillStyle = '#fffaf0';
     g.fillRect(0, 0, c * cols, c * (rows + HEAD));
-    const j = this.calm ? 0 : this.shake * c * 0.25;
-    g.translate((Math.random() - 0.5) * j, c * HEAD - this.cam + (Math.random() - 0.5) * j);
+    this.quake.scale = c;
+    const [jx, jy] = this.quake.jitter();
+    g.translate(jx, c * HEAD - this.cam + jy);
     g.fillStyle = '#fbedd4';
     for (let y = 0; y < rows; y++) for (let x = y % 2; x < cols; x += 2) g.fillRect(x * c, y * c, c, c);
 
@@ -474,7 +475,7 @@ export class Board {
     }
     const picked = pets.find((p) => p.id === look.picked);
     if (picked && !ghost) this.range(g, picked.kind, picked.x, picked.y, picked.lv, picked.dir);
-    for (const f of this.fx) if (f.under && f.t >= 0) this.effect(f);
+    this.under.draw(g, dt);
 
     // Everything that stands, from the back to the front.
     const things: [number, () => void][] = [];
@@ -486,9 +487,7 @@ export class Board {
     things.sort((a, b) => a[0] - b[0]).forEach((t) => t[1]());
     for (const b of this.bugs) if (b.kind === 'note') this.bug(sim, b, dt);
     if (picked && ANIMALS[picked.kind].turns && !ghost) this.arrow(g, picked.x, picked.y, picked.dir);
-    for (const f of this.fx) if (!f.under && f.t >= 0) this.effect(f);
-    for (const f of this.fx) f.t += dt;
-    this.fx = this.fx.filter((f) => f.t < f.life);
+    this.fx.draw(g, dt);
 
     if (ghost) {
       const [w, h] = [ghost.block?.w ?? 1, ghost.block?.h ?? 1];
@@ -501,11 +500,6 @@ export class Board {
       g.globalAlpha = 1;
       if (ghost.kind && ANIMALS[ghost.kind].turns && ghost.ok) this.arrow(g, ghost.x, ghost.y, ghost.dir);
     }
-  }
-  private effect(f: Fx): void {
-    this.g.save();
-    f.draw(this.g, Math.min(1, f.t / f.life));
-    this.g.restore();
   }
   private stand(p: Pet, look: Look): void {
     const { g, c } = this;

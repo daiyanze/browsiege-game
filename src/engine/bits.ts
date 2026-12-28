@@ -18,10 +18,13 @@ export interface Bit<K extends string> {
   /** How much faster it falls each second. */
   fall?: number;
   word?: string;
+  /** What an `act` draws, with `k` going from 0 to 1. */
+  act?: Act;
 }
+export type Act = (g: CanvasRenderingContext2D, k: number) => void;
 /** Draws one kind of bit. `u` goes from 1 to 0 while it lasts. */
 export type BitArt<K extends string> = (g: CanvasRenderingContext2D, b: Bit<K>, u: number) => void;
-export type BasicBit = 'dot' | 'ring' | 'star' | 'line' | 'word';
+export type BasicBit = 'dot' | 'ring' | 'star' | 'line' | 'word' | 'act';
 
 export function star(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, turn: number, ink: string, edge = 4): void {
   g.beginPath();
@@ -46,6 +49,7 @@ export class Bits<K extends string = never> {
       star: (g, b, u) => { star(g, b.x, b.y, b.r * (1.15 - u * 0.4), b.color, b.a ?? 0, ink, 7); star(g, b.x, b.y, b.r * 0.5, '#ffffff', b.a ?? 0, ink, 0.1); },
       line: (g, b, u) => { g.strokeStyle = b.color; g.lineWidth = b.r * u; g.lineCap = 'round'; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * 0.05, b.y - b.vy * 0.05); g.stroke(); },
       word: (g, b) => words(g, b.word ?? '', b.x, b.y, b.r, b.color, b.color === '#ffffff' ? ink : '#ffffff'),
+      act: (g, b, u) => { g.save(); g.globalAlpha = 1; b.act!(g, 1 - u); g.restore(); },
       ...more,
     };
   }
@@ -53,6 +57,10 @@ export class Bits<K extends string = never> {
     if (this.list.length >= this.most) return;
     const t = b.t ?? 0.3;
     this.list.push({ vx: 0, vy: 0, r: 10, color: '#fff', ...b, t, of: t });
+  }
+  /** Something with a drawing of its own that takes so many seconds, and begins after `wait`. */
+  act(secs: number, act: Act, wait = 0): void {
+    if (this.list.length < this.most) this.list.push({ kind: 'act', x: 0, y: 0, vx: 0, vy: 0, r: 0, color: '', t: secs + wait, of: secs, act });
   }
   /** A few dots in all directions. */
   puff(x: number, y: number, n: number, color = '#ffffff', v = 120): void {
@@ -63,6 +71,7 @@ export class Bits<K extends string = never> {
   draw(g: CanvasRenderingContext2D, dt: number): void {
     this.list = this.list.filter((b) => (b.t -= dt) > 0);
     for (const b of this.list) {
+      if (b.t > b.of) continue;
       const u = b.t / b.of;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
