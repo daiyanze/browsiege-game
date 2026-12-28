@@ -1,17 +1,19 @@
 // Plays the escape many times over with nobody but bots, and says how the rounds end.
-// node tools/escape/balance.mjs [rounds] [tide]
+// node tools/escape/balance.mjs [rounds] [hero of the good one] [tide]
 import { build } from 'esbuild';
 const res = await build({ entryPoints: ['src/escape/sim.ts'], bundle: true, format: 'esm', write: false });
 const { Sim, HZ } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const N = +process.argv[2] || 40;
-const tide = +process.argv[3] || undefined;
+const hero = process.argv[3];
+const tide = +process.argv[4] || undefined;
 const began = performance.now();
 let won = 0, mine = 0, out = 0, secs = 0, ticks = 0, worst = 0;
 const fell = [0, 0, 0, 0], left = [[], [], [], []], how = {};
 for (let seed = 1; seed <= N; seed++) {
-  const sim = new Sim(seed * 7919, [], tide);
+  const sim = new Sim(seed * 7919, [], hero ? { 0: hero } : {}, tide);
   // The first one stands for a good player.
   sim.s.people[0].mind.skill = 1;
+  sim.s.people[0].lag = 1;
   while (sim.s.phase !== 'over' && sim.s.tick < 600 * HZ) {
     const t = performance.now();
     sim.step({});

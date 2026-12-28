@@ -78,6 +78,13 @@ export class Sound {
     else if (name === 'pick') { this.tone('triangle', 620, 620, 0.08, 0.09 * v); this.tone('triangle', 930, 930, 0.14, 0.09 * v, 0.08); }
     else if (name === 'freeze') { this.tone('sine', 1900, 500, 0.5, 0.1 * v); this.hiss(0.5, 0.12 * v, 7000, 1500); }
     else if (name === 'wall') { this.hiss(0.7, 0.22 * v, 900, 200); this.tone('sawtooth', 70, 140, 0.4, 0.08 * v); }
+    else if (name === 'dart') this.tone('triangle', 900, 1500, 0.06, 0.035 * v);
+    else if (name === 'gift-rooster') { this.tone('sawtooth', 620, 980, 0.14, 0.07 * v); this.tone('sawtooth', 980, 700, 0.4, 0.07 * v, 0.14); }
+    else if (name === 'gift-rabbit' || name === 'gift-panda' || name === 'gift-chameleon' || name === 'gift-kangaroo') { this.tone('sine', 420, 1300, 0.18, 0.09 * v); }
+    else if (name === 'gift-croc' || name === 'gift-crab' || name === 'gift-lion') { this.hiss(0.07, 0.16 * v, 5200, 900); this.tone('square', 240, 90, 0.09, 0.06 * v); }
+    else if (name === 'gift-elephant') this.hiss(0.9, 0.12 * v, 500, 2600);
+    else if (name === 'gift-gorilla' || name === 'gift-goat' || name === 'gift-frog' || name === 'gift-duck' || name === 'gift-raccoon') { this.tone('sine', 150, 42, 0.24, 0.24 * v); this.hiss(0.2, 0.16 * v, 1100); }
+    else if (name.startsWith('gift-')) { this.tone('triangle', 330, 660, 0.12, 0.06 * v); this.hiss(0.16, 0.08 * v, 2600); }
     else if (name === 'hold') for (let i = 0; i < 3; i++) this.tone('square', 440, 440, 0.16, 0.06, i * 0.24);
     else if (name === 'open') [523, 659, 784, 1046].forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.12, i * 0.1));
     else if (name === 'win') [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone('triangle', f, f, 0.4, 0.13, i * 0.13));

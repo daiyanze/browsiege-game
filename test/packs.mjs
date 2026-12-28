@@ -108,6 +108,21 @@ try {
   await sleep(400);
   const after = await count('ff4f9a');
   check('the open game changes at once', after > before + 20, `${before} -> ${after} pink pixels`);
+  await page.keyboard.press('Escape');
+  await sleep(100);
+  await page.keyboard.press('KeyC');
+  await sleep(100);
+  await page.keyboard.press('ArrowRight');
+  await sleep(200);
+  await page.keyboard.press('KeyE');
+  await sleep(200);
+  const hero = await count('ff4f9a');
+  check('a hero goes over the outfit and is kept', (await store()).pt_hero === 'croc' && hero < after - 20, `${hero} pink pixels`);
+  msg = await add('dist-packs/badger-cyber.zip');
+  await page.bringToFront();
+  await sleep(400);
+  const again = await count('ff4f9a');
+  check('an outfit put on later takes its place', !(await store()).pt_hero && again > hero + 20, `${again} pink pixels`);
   await page.screenshot({ path: `test/out/40-cyber${url ? '-real' : ''}.png`, caret: 'initial' });
 
   if (!url) {

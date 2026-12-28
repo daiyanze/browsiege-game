@@ -33,6 +33,8 @@ export const MAX_PACKS = 40;
 
 const KEY = 'pt_pack:';
 export const ACTIVE_KEY = 'pt_pack_active';
+/** The hero worn in the city, over any pack. */
+const HERO_KEY = 'pt_hero';
 
 // How far the player may reach from the point between the feet, in CSS pixels. The renderer
 // clips to this area when the player stands behind something.
@@ -99,6 +101,34 @@ export async function activeId(): Promise<string | null> {
 export async function setActive(id: string | null): Promise<void> {
   if (id === null) await chrome.storage.local.remove(ACTIVE_KEY);
   else await chrome.storage.local.set({ [ACTIVE_KEY]: id });
+}
+
+export async function savedHero(): Promise<string | null> {
+  try {
+    const v = (await chrome.storage.local.get(HERO_KEY))[HERO_KEY];
+    return typeof v === 'string' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveHero(id: string | null): Promise<void> {
+  try {
+    if (id === null) await chrome.storage.local.remove(HERO_KEY);
+    else await chrome.storage.local.set({ [HERO_KEY]: id });
+  } catch {
+    /* no storage: it is worn until the game ends */
+  }
+}
+
+/** Calls back when another hero is chosen on another page or in the settings. */
+export function watchHero(use: (id: string | null) => void): () => void {
+  if (typeof chrome === 'undefined' || !chrome.storage) return () => {};
+  const on = (changes: Record<string, unknown>, area: string) => {
+    if (area === 'local' && HERO_KEY in changes) savedHero().then(use);
+  };
+  chrome.storage.onChanged.addListener(on);
+  return () => chrome.storage.onChanged.removeListener(on);
 }
 
 /** Calls back when the player picks another look while a game is open. Returns a function that stops. */

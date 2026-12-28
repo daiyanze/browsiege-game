@@ -2,7 +2,7 @@
 // Clicking again while a game is running ends it and restores the page.
 import { Game } from './game';
 import { loadProfile } from './store';
-import { activeArt } from '../pack';
+import { activeArt, savedHero } from '../pack';
 import { pickLang, savedLang } from '../i18n/lang';
 import { setLang } from '../i18n/game';
 
@@ -24,11 +24,12 @@ if (g.__browsiege) {
     },
     debug: () => null,
   };
-  Promise.all([loadProfile(), activeArt(), savedLang().then((l) => setLang(pickLang(l)))]).then(([profile, art]) => {
+  Promise.all([loadProfile(), activeArt(), savedHero(), savedLang().then((l) => setLang(pickLang(l)))]).then(([profile, art, hero]) => {
     if (cancelled) return;
     const game = new Game(profile, art, () => {
       g.__browsiege = null;
     });
+    game.wearHero(hero);
     g.__browsiege = game;
     game.begin();
   });

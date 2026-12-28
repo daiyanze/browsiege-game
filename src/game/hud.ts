@@ -1,5 +1,6 @@
 // Heads-up display. It lives in a closed shadow root so page styles cannot leak in and
 // the page cannot see it. All page-derived text is set with textContent, never as HTML.
+import { WARDROBE_CSS } from './wardrobe';
 import { COLORS, MTarget, Npc, clamp } from './types';
 import { World } from './world';
 import { T, say } from '../i18n/game';
@@ -83,6 +84,8 @@ export interface DialogSpec {
   dim?: string[];
   /** Shown above the choices. */
   extra?: HTMLElement;
+  /** As wide as what is in it. */
+  wide?: boolean;
   opts: DialogOpt[];
 }
 
@@ -137,7 +140,7 @@ export class Hud {
     this.host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none;';
     const sr = this.host.attachShadow({ mode: 'closed' });
     const st = document.createElement('style');
-    st.textContent = CSS;
+    st.textContent = CSS + WARDROBE_CSS;
     sr.appendChild(st);
     const root = (this.root = el('div', 'root', sr));
     root.classList.toggle('touch', touch);
@@ -273,6 +276,7 @@ export class Hud {
     this.rows = [];
     d.style.display = spec ? 'block' : 'none';
     this.shade.style.display = spec ? 'block' : 'none';
+    d.classList.toggle('wide', !!spec?.wide);
     if (!spec) return;
     clearTimeout(this.bannerTimer);
     this.bannerEl.style.display = 'none';
