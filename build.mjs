@@ -3,6 +3,7 @@
 // `node build.mjs` writes dist/. `node build.mjs --test` also writes dist-test/, the same
 // extension with access to every site granted up front, for automated browser tests.
 // `node build.mjs --web` writes dist-web/, the popup tide on pages of our own, with mods.
+// `node build.mjs --unpack` writes only dist-unpack/, the shooter with the bomb.
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
 // `node build.mjs --hop` writes only dist-hop/, the sample that shows the engine on its own.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
@@ -229,7 +230,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/combo.html' && f !== 'web/hop.html' && f !== 'web/brawl.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/hop.html' && f !== 'web/brawl.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -289,6 +290,27 @@ async function makeHop() {
 if (process.argv.includes('--hop')) {
   await makeHop();
   console.log('built dist-hop');
+  process.exit();
+}
+
+// ---- the unpacking ---------------------------------------------------------------
+// A shooter in rounds, seen through one's own eyes or from above. It borrows the escape's team
+// and the weapons of the popup tide.
+async function makeUnpack() {
+  const out = 'dist-unpack';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/unpack.html', `${out}/index.html`);
+  const team = { name: 'team', setup(b) {
+    b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
+    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/escape/team.png'), loader: 'dataurl' }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/unpack/main.ts'], outfile: `${out}/unpack.js`, plugins: [team] });
+}
+
+if (process.argv.includes('--unpack')) {
+  await makeUnpack();
+  console.log('built dist-unpack');
   process.exit();
 }
 
