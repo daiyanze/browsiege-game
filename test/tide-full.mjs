@@ -150,7 +150,7 @@ try {
   check('the wheel gives bullets, popups or bytes', wheel.got[0] === 16 && wheel.got[1] === 5 && wheel.got[2] === 6, JSON.stringify(wheel.got));
 
   const boss = await run(() => {
-    const p = stage(10, ['pistol']);
+    const p = stage(30, ['pistol']);
     const f = t.addFoe('boss', p.x, t.area.y + 285);
     const r = { max: f.maxHp };
     step(4);
@@ -201,12 +201,12 @@ try {
     step(2);
     return { ...r, end: t.phase, more: g.profile.money - m, want: Math.floor(t.earned / 10) - earned };
   });
-  check('endless mode goes on with wave 11', endless.shop === 'shop' && endless.wave === 11 && endless.phase === 'fight' && endless.waiting > 30, JSON.stringify(endless));
+  check('endless mode goes on with wave 31', endless.shop === 'shop' && endless.wave === 31 && endless.phase === 'fight' && endless.waiting > 30, JSON.stringify(endless));
   check('only what was earned since is paid', endless.end === 'end' && endless.more === endless.want, `${endless.more}/${endless.want}`);
 
   const late = await run(() => {
     const bad = [];
-    for (let n = 11; n <= 30; n++) {
+    for (let n = 11; n <= 40; n++) {
       stage(n);
       t.startWave();
       if (!t.queue.length || !Number.isFinite(t.queue[0].at)) bad.push(n);
@@ -214,7 +214,27 @@ try {
     }
     return bad.join();
   });
-  check('waves 11 to 30 can be made', late === '', late);
+  check('waves 11 to 40 can be made', late === '', late);
+
+  const crowd = await run(() => {
+    const most = [1, 10, 30, 40].map((n) => {
+      stage(n);
+      t.startWave();
+      for (let i = 0; i < 300; i++) t.queue.push({ at: 0, kind: 'popup' });
+      t.queue.sort((p, q) => p.at - q.at);
+      let peak = 0;
+      t.hp = t.maxHp = 1e9;
+      for (let i = 0; i < 240; i++) {
+        step(1 / 60);
+        peak = Math.max(peak, t.foes.length);
+      }
+      return peak;
+    });
+    stage(25);
+    t.startWave();
+    return { most, wheels: t.queue.filter((q) => q.kind === 'wheel').length };
+  });
+  check('more foes at once in the later waves, and never more than allowed', crowd.most[0] === 60 && crowd.most[1] <= 60 && crowd.most[2] === 120 && crowd.most[3] === 120 && crowd.wheels === 2, JSON.stringify(crowd));
 
   const arms = await run(() => {
     const r = {};

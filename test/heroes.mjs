@@ -430,7 +430,7 @@ try {
   // Both survive the whole range of waves without touching what is not theirs.
   const grow = await run(() => ['croc', 'fox', 'kangaroo', 'penguin', 'bat', 'flamingo', 'snail', 'hamster', 'sloth', 'rooster', 'chameleon'].map((h) => [1, 9].map((w) => {
     const p = stage(h, w);
-    const f = Object.assign(t.addFoe('cookie', p.x + (h === 'croc' ? 45 : h === 'snail' ? 20 : h === 'bat' || h === 'rooster' || h === 'sloth' ? 120 : 150), p.y), { hp: 1e6, maxHp: 1e6 });
+    const f = Object.assign(t.addFoe('cookie', p.x + (h === 'croc' ? 45 : h === 'snail' ? 20 : h === 'hamster' ? 60 : h === 'bat' || h === 'rooster' || h === 'sloth' ? 120 : 150), p.y), { hp: 1e6, maxHp: 1e6 });
     step(1.7);
     return 1e6 - f.hp;
   })));

@@ -46,16 +46,25 @@ export const FOES: Record<FoeKind, FoeSpec> = {
 /**
  * Foe health in wave n (from 0) is the base value times 1 + HP_GROWTH n + HP_CURVE n². The square
  * keeps up with weapons that are bought, raised and boosted at the same time. The elite and the
- * first boss are exempt.
+ * first boss are exempt. By wave 10 most of what a player can have is bought, so from then on it
+ * is multiplied by LATE_HP every wave instead.
  */
 export const HP_GROWTH = 0.35;
 export const HP_CURVE = 0.04;
+export const LATE_FROM = 9;
+export const LATE_HP = 1.14;
 /** Foes hit harder by this share with every wave. */
 export const DMG_GROWTH = 0.04;
 /** After the last planned wave health is multiplied by this every wave, and damage grows too. */
 export const ENDLESS_HP = 1.16;
 export const ENDLESS_DMG = 0.07;
-export const MAX_FOES = 60;
+/**
+ * How many foes there can be at once: the first number up to wave 10, then more and more until
+ * the last planned wave. A phone's screen is full much sooner. See README for how many a device
+ * can take.
+ */
+export const MAX_FOES = [60, 120];
+export const MAX_FOES_TOUCH = [60, 90];
 /** Small arenas get fewer foes, but at least this share. A phone held upright is much smaller than a window. */
 export const MIN_ROOM = 0.7;
 export const MIN_ROOM_TOUCH = 0.85;
@@ -77,7 +86,7 @@ export interface WaveSpec {
   foes: Record<string, number>;
 }
 
-/** T.tide.hints has one line for each wave. The last one is the boss: it ends when the boss is gone. */
+/** T.tide.hints has one line for each wave. One with a boss ends when the boss is gone. From wave 11 on each has a theme. */
 export const WAVES: WaveSpec[] = [
   { secs: 20, foes: { popup: 24 } },
   { secs: 25, foes: { popup: 28, banner: 4 } },
@@ -89,6 +98,26 @@ export const WAVES: WaveSpec[] = [
   { secs: 55, foes: { popup: 72, timer: 14, video: 11, note: 22 } },
   { secs: 60, foes: { popup: 66, banner: 9, cookie: 8, video: 10, captcha: 6 } },
   { secs: 0, foes: { boss: 1 } },
+  { secs: 45, foes: { popup: 60, note: 46 } },
+  { secs: 45, foes: { popup: 64, banner: 24 } },
+  { secs: 45, foes: { popup: 60, timer: 32 } },
+  { secs: 50, foes: { popup: 56, cookie: 24 } },
+  { secs: 50, foes: { popup: 84, note: 20, video: 8, wheel: 1 } },
+  { secs: 50, foes: { popup: 60, video: 22 } },
+  { secs: 50, foes: { popup: 96, captcha: 14, banner: 8 } },
+  { secs: 50, foes: { popup: 190 } },
+  { secs: 55, foes: { popup: 84, banner: 9, note: 18, timer: 10, cookie: 8, video: 8, captcha: 6 } },
+  { secs: 0, foes: { boss: 1, wheel: 1 } },
+  { secs: 50, foes: { popup: 80, banner: 20, timer: 20 } },
+  { secs: 50, foes: { popup: 70, note: 40, cookie: 16 } },
+  { secs: 50, foes: { popup: 80, video: 18, captcha: 12 } },
+  { secs: 50, foes: { popup: 210, note: 24 } },
+  { secs: 55, foes: { popup: 100, cookie: 12, wheel: 2 } },
+  { secs: 55, foes: { popup: 90, timer: 28, video: 14 } },
+  { secs: 55, foes: { popup: 80, banner: 26, note: 40 } },
+  { secs: 55, foes: { popup: 90, cookie: 18, video: 12, captcha: 12 } },
+  { secs: 60, foes: { popup: 130, banner: 12, note: 24, timer: 14, cookie: 12, video: 12, captcha: 8 } },
+  { secs: 0, foes: { boss: 1, wheel: 2 } },
 ];
 
 /** Bytes for surviving wave n (counted from 0). */
@@ -370,4 +399,4 @@ export const SWARM = { first: 2, waves: 4, dmg: 7, cd: 0.5, speed: 270, reach: 1
 /** The gorilla's enter key comes down `ahead` of it. */
 export const SMASH = { cd: 2.5, dmg: 38, range: 98, ahead: 36, push: 420, near: 110 };
 /** City money earned per ten bytes, and the most one run can bring home. */
-export const MAX_REWARD = 100;
+export const MAX_REWARD = 300;

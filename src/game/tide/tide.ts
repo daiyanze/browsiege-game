@@ -13,7 +13,7 @@ import { Sfx } from '../audio';
 import { Rng } from '../rng';
 import { Bridge, wordsOf } from '../mod/bridge';
 import {
-  BLOCK_DMG, BOOSTS, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LEVEL_MULT, MAX_FOES, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
+  BLOCK_DMG, BOOSTS, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LATE_FROM, LEVEL_MULT, MAX_FOES, MAX_FOES_TOUCH, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
   MAX_DASH, PINS, PLAYER, RAISE_ODDS, ROCKET_BLAST, SLOTS, SNIP, SLOT_OFFER, STAT_RANGE, STEAL_PER_SEC, Stat, TIMER, UPGRADE_PRICE, VIDEO, WHEEL, WeaponId, rerollPrice, tierOdds, waveBonus,
 } from './data';
 import { Rules, hpGrowth, waveSpec } from './rules';
@@ -490,13 +490,19 @@ export class Tide implements ModeLayer {
       const n = 2 + this.rng.int(3);
       for (let k = 0; k < n && i < kinds.length; k++, i++) this.queue.push({ at: at + k * 0.12, kind: kinds[i] });
     }
-    if (spec.foes.wheel) this.queue.push({ at: WHEEL.at, kind: 'wheel' });
+    for (let i = 0; i < (spec.foes.wheel || 0); i++) this.queue.push({ at: WHEEL.at + i * 6, kind: 'wheel' });
     // The boss waits until the wave's title is gone.
     if (spec.foes.boss) this.queue.push({ at: 2.2, kind: 'boss' });
     this.queue.sort((p, q) => p.at - q.at);
     this.g.banner(say(T.tide.wave, { n: this.wave + 1 }), this.hint());
     this.g.audio.play('siren');
     this.mods?.tell('waveStart');
+  }
+
+  /** How many foes there may be at once. */
+  private get most(): number {
+    const [from, to] = this.g.touch ? MAX_FOES_TOUCH : MAX_FOES;
+    return Math.round(from + (to - from) * clamp((this.wave - LATE_FROM) / (this.rules.waves.length - 1 - LATE_FROM), 0, 1));
   }
 
   private bossWave(): boolean {
@@ -1036,7 +1042,7 @@ export class Tide implements ModeLayer {
   }
 
   private spawn(dt: number): void {
-    while (this.queue.length && this.queue[0].at <= this.t && this.foes.length + this.warns.length < MAX_FOES) {
+    while (this.queue.length && this.queue[0].at <= this.t && this.foes.length + this.warns.length < this.most) {
       const { kind } = this.queue.shift()!;
       const at = this.place(kind);
       if (at) this.warns.push({ kind, x: at.x, y: at.y, t: WARN_SECS });
@@ -1084,7 +1090,7 @@ export class Tide implements ModeLayer {
 
   addFoe(kind: string, x: number, y: number, later = false): Foe {
     // The elite and the boss have the health they need for the wave they first come in.
-    const first = kind === 'wheel' ? 4 : kind === 'boss' ? this.rules.waves.length - 1 : 0;
+    const first = kind === 'wheel' ? 4 : kind === 'boss' ? LATE_FROM : 0;
     const hp = (this.rules.foes[kind].hp * (kind === 'boss' && this.g.touch ? BOSS_TOUCH_HP : 1) * hpGrowth(this.rules, this.wave)) / hpGrowth(this.rules, Math.min(first, this.wave));
     const f: Foe = {
       id: this.nextId++, kind, x, y, hp, maxHp: hp, vx: 0, vy: 0, state: kind === 'banner' ? 'aim' : kind === 'boss' ? 'guard' : 'chase',
@@ -1173,17 +1179,28 @@ export class Tide implements ModeLayer {
         if (this.phase !== 'fight') return;
       }
     }
-    // Popups push each other apart so a crowd stays readable.
-    for (let i = 0; i < foes.length; i++) {
-      const a = foes[i];
-      if (this.rules.foes[a.kind].heavy) continue;
-      for (let j = i + 1; j < foes.length; j++) {
-        const b = foes[j];
-        if (this.rules.foes[b.kind].heavy || (a.kind === 'note') !== (b.kind === 'note')) continue;
+    // Popups push each other apart so a crowd stays readable. Sorted from left to right, each has
+    // to look no further than the widest pair reaches.
+    const light: { f: Foe; rx: number; note: boolean }[] = [];
+    let widest = 0;
+    for (const f of foes) {
+      const { heavy, rx } = this.rules.foes[f.kind];
+      if (heavy) continue;
+      light.push({ f, rx, note: f.kind === 'note' });
+      widest = Math.max(widest, rx);
+    }
+    light.sort((a, b) => a.f.x - b.f.x);
+    const reach = Math.max(30, widest * 1.44) + 12;
+    for (let i = 0; i < light.length; i++) {
+      const { f: a, rx, note } = light[i];
+      for (let j = i + 1; j < light.length && light[j].f.x - a.x < reach; j++) {
+        if (light[j].note !== note) continue;
+        const b = light[j].f;
         const dx = b.x - a.x;
         const dy = (b.y - a.y) * 1.3;
+        const want = Math.max(30, (rx + light[j].rx) * 0.72);
+        if (Math.abs(dx) >= want || Math.abs(dy) >= want) continue;
         const d = Math.hypot(dx, dy);
-        const want = Math.max(30, (this.rules.foes[a.kind].rx + this.rules.foes[b.kind].rx) * 0.72);
         if (d >= want) continue;
         const push = ((want - d) / 2) * Math.min(1, dt * 12);
         const ux = d > 0.01 ? dx / d : i % 2 ? 1 : -1;
@@ -1362,7 +1379,7 @@ export class Tide implements ModeLayer {
       f.addsT = BOSS.addsEvery * angry;
       for (let i = half ? 4 : 3; i > 0; i--) {
         const at = this.place('popup');
-        if (at && this.foes.length + this.warns.length < MAX_FOES) this.warns.push({ kind: i === 1 && half ? 'note' : 'popup', x: at.x, y: at.y, t: WARN_SECS });
+        if (at && this.foes.length + this.warns.length < this.most) this.warns.push({ kind: i === 1 && half ? 'note' : 'popup', x: at.x, y: at.y, t: WARN_SECS });
       }
     }
     if ((f.fireT -= dt) > 0) return;
@@ -1382,7 +1399,7 @@ export class Tide implements ModeLayer {
 
   /** Puts popups in a circle around a point. */
   private call(x: number, y: number, n: number): void {
-    for (let i = 0; i < n && this.foes.length + this.warns.length < MAX_FOES; i++) {
+    for (let i = 0; i < n && this.foes.length + this.warns.length < this.most; i++) {
       const s = this.g.world.findFree(x + Math.cos((i / n) * 6.283) * 70, y + Math.sin((i / n) * 6.283) * 50, 15, 120);
       if (!s) continue;
       this.keepIn(s, 14);
@@ -1964,7 +1981,7 @@ export class Tide implements ModeLayer {
 
   /** A foe a mod asked for. Not while the field is full. */
   summon(kind: string, x: number, y: number, now: boolean): boolean {
-    if (this.phase !== 'fight' || this.foes.length + this.born.length + this.warns.length >= MAX_FOES) return false;
+    if (this.phase !== 'fight' || this.foes.length + this.born.length + this.warns.length >= this.most) return false;
     const at = { x, y };
     this.keepIn(at, 14);
     if (now) this.addFoe(kind, at.x, at.y, true);
