@@ -1,13 +1,12 @@
 // Draws the half court on one canvas, seen from high up behind the middle line. Every animal is a flat
 // picture standing on the ground; its arms and the ball are drawn on top, so that one body does for all moves.
 import PICTURES from 'virtual:players';
-import { GroundView, foresee, type Ball } from '../engine';
+import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../engine';
 import { ARC, BALL_R, BOARD, COURT, HEROES, HZ, RIM, type HeroId } from './data';
 import { RULES, SOLIDS, toRim, type Input, type Player, type Sim } from './sim';
 
 export const TEAMS = ['#1f7bff', '#ff2d3f'];
 const INK = '#17151f';
-const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
 const TAU = Math.PI * 2;
 const [PW, PH] = [58, 68];
 const PAD = 3;
@@ -80,9 +79,7 @@ export class Stage {
     this.fit();
   }
   fit(): void {
-    const d = Math.min(2, devicePixelRatio || 1);
-    this.c.width = Math.round(innerWidth * d);
-    this.c.height = Math.round(innerHeight * d);
+    fillWindow(this.c);
     this.tall = innerHeight > innerWidth * 1.05;
     // Held upright, the lower part of the screen is for the thumbs.
     const h = this.tall ? Math.min(this.c.height * 0.66, this.c.width * 1.35) : this.c.height;
@@ -350,27 +347,21 @@ export class Stage {
     list.sort(GroundView.order).forEach((q) => q.draw());
 
     // Dust, words and the big word in the middle.
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     this.bits = this.bits.filter((q) => (q.t += dt) < q.of);
     for (const q of this.bits) {
       q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
       if (!q.word) { q.vz -= 9 * dt; if (q.z < 0) q.z = 0; }
       const at = this.view.at(q.x, q.y, q.z);
       g.globalAlpha = Math.min(1, (1 - q.t / q.of) * 2.2);
-      if (q.word) { const f = Math.max(13 * (this.c.width / innerWidth), at.k * q.size); g.font = `900 ${f}px ${FONT}`; g.lineWidth = f * 0.3; g.strokeStyle = INK; g.strokeText(q.word, at.x, at.y); g.fillStyle = q.color; g.fillText(q.word, at.x, at.y); }
+      if (q.word) { const f = Math.max(13 * (this.c.width / innerWidth), at.k * q.size); words(g, q.word, at.x, at.y, f, q.color, INK); }
       else { const r = at.k * q.size; g.fillStyle = q.color; g.fillRect(at.x - r, at.y - r, r * 2, r * 2); g.fillStyle = '#ffffff'; g.fillRect(at.x - r, at.y - r, r * 2, r * 0.6); }
     }
     g.globalAlpha = 1;
     if (this.banner.t > 0) {
       this.banner.t -= dt;
       const f = Math.min(this.view.w * 0.11, this.view.h * 0.13);
-      g.font = `900 ${f}px ${FONT}`;
-      g.lineWidth = f * 0.22; g.strokeStyle = INK;
-      const y = this.view.h * 0.42;
       g.globalAlpha = Math.min(1, this.banner.t * 5);
-      g.strokeText(this.banner.word, this.view.w / 2, y);
-      g.fillStyle = this.banner.color;
-      g.fillText(this.banner.word, this.view.w / 2, y);
+      words(g, this.banner.word, this.view.w / 2, this.view.h * 0.42, f, this.banner.color, INK);
       g.globalAlpha = 1;
     }
   }

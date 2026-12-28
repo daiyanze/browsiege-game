@@ -1,28 +1,25 @@
 // The page around the court: picking an animal, the keys, the clocks and the end.
-import { Rng } from '../engine';
+import { Keys, Loop, Rng, Thumbs, keep, kept } from '../engine';
 import { HEROES, HERO_OF, HZ, ROLES, type HeroId } from './data';
 import { Stage, TEAMS, load, picture } from './render';
 import { Sim, beyond, idle, lineup, type Input } from './sim';
-import { Sound } from './sound';
-import { Touch, type Button } from './touch';
+import { sound } from './sound';
 import { DOES, HERO, KIND, ROLE, SHORT, STAT, T, type Now } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** How good the two teams are: friends, then foes. */
-const LEVELS: [number, number][] = [[0.65, 0.25], [0.62, 0.55], [0.6, 0.85]];
-const sound = new Sound();
+const LEVELS: [number, number][] = [[0.7, 0.1], [0.65, 0.5], [0.6, 0.8]];
 const stage = new Stage($<HTMLCanvasElement>('stage'));
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let hero: HeroId = 'badger';
 let level = 1;
 let sim: Sim;
 let me = 0;
-let owed = 0;
-let before = 0;
 let endIn = 0;
 let last: Input = idle();
 
 // ---- keys ----------------------------------------------------------------------------------------
+type Button = 'shoot' | 'pass' | 'move' | 'guard';
 type Key = 'left' | 'right' | 'up' | 'down' | Button;
 /** The keys of the original, and a set for those who steer with the left hand. */
 const SETS: { name: string; caps: string[]; map: Record<string, Key> }[] = [
@@ -30,18 +27,14 @@ const SETS: { name: string; caps: string[]; map: Record<string, Key> }[] = [
   { name: 'WASD + JKLI', caps: ['J', 'K', 'L', 'I'], map: { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyJ: 'shoot', KeyK: 'pass', KeyL: 'move', KeyI: 'guard' } },
 ];
 let set = 0;
-const held = new Set<Key>();
-/** Pressed since the last step, even if it is up again by now. */
-const tapped = new Set<Key>();
-try {
-  const kept = JSON.parse(localStorage.getItem('hoops') || '{}');
-  if (HEROES.includes(kept.hero)) hero = kept.hero;
-  if (LEVELS[kept.level]) level = kept.level;
-  if (SETS[kept.set]) set = kept.set;
-} catch { /* Then the usual ones. */ }
-const keep = () => { try { localStorage.setItem('hoops', JSON.stringify({ hero, level, set })); } catch { /* Not kept, then. */ } };
+const keys = SETS.map((s, i) => new Keys<Key>(s.map, () => mode === 'play' && set === i, () => { if (touch) setTouch(false); }));
+const old = kept('hoops');
+if (HEROES.includes(old.hero as HeroId)) hero = old.hero as HeroId;
+if (LEVELS[old.level as number]) level = old.level as number;
+if (SETS[old.set as number]) set = old.set as number;
+const save = () => keep('hoops', { hero, level, set });
 
-const thumbs = new Touch($('pad'), $('stick'), () => sound.wake());
+const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void {
   touch = on;
@@ -53,24 +46,24 @@ addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture:
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyM') { sound.muted = !sound.muted; return; }
-  const k = SETS[set].map[e.code];
-  if (!k || mode !== 'play') return;
-  e.preventDefault();
-  if (e.repeat) return;
-  if (touch) setTouch(false);
-  held.add(k);
-  tapped.add(k);
+  if (e.code === 'KeyM') sound.muted = !sound.muted;
 });
-addEventListener('keyup', (e) => { const k = SETS[set].map[e.code]; if (k) held.delete(k); });
+const pressed = (on: (b: Button) => boolean) => ({ shoot: on('shoot'), pass: on('pass'), move: on('move'), guard: on('guard') });
 function read(): Input {
-  if (touch) return thumbs.read();
-  const down = (k: Key) => held.has(k) || tapped.has(k);
-  let x = +down('right') - +down('left');
-  let y = +down('down') - +down('up');
-  if (x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }
-  const i = { x, y, shoot: down('shoot'), pass: down('pass'), move: down('move'), guard: down('guard') };
-  tapped.clear();
+  if (touch) {
+    const now = thumbs.take();
+    const i: Input = { ...idle(), ...pressed((b) => now.has(b)) };
+    const s = thumbs.pulled;
+    const d = s ? Math.hypot(s.dx, s.dy) : 0;
+    // Any way at all, and soon at full speed: nobody wants to walk slowly here.
+    if (s && d > 9) { const k = Math.min(1, d / 26) / d; i.x = s.dx * k; i.y = s.dy * k; }
+    return i;
+  }
+  const k = keys[set];
+  const [x, y] = [k.axis('left', 'right'), k.axis('up', 'down')];
+  const f = x && y ? Math.SQRT1_2 : 1;
+  const i = { x: x * f, y: y * f, ...pressed((b) => k.down(b)) };
+  k.flush();
   return i;
 }
 
@@ -79,21 +72,20 @@ function show(next: typeof mode): void {
   mode = next;
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play');
-  held.clear();
-  tapped.clear();
+  for (const k of keys) k.clear();
   thumbs.clear();
 }
-function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); before = 0; }
+function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
 function pause(): void { show('pause'); $('on').focus(); }
 function start(): void {
   sound.wake();
-  keep();
+  save();
   const seed = (Math.random() * 2 ** 31) | 0;
   const teams = lineup(hero, new Rng(seed));
   me = teams[0].indexOf(hero);
   sim = new Sim(seed, teams, [me], LEVELS[level]);
   stage.reset();
-  owed = 0;
+  loop.reset();
   endIn = 0;
   go();
 }
@@ -214,25 +206,20 @@ function around(): void {
   put('tip', touch ? tip : tip.replace('“投”', ` ${SETS[set].caps[0]} `));
 }
 
-function frame(t: number): void {
-  requestAnimationFrame(frame);
-  const dt = before ? Math.min(0.1, (t - before) / 1000) : 0;
-  before = t;
+const loop = new Loop((dt) => {
   if (mode !== 'play' && mode !== 'done') return;
   if (mode === 'play') {
-    owed += dt * HZ;
-    while (owed >= 1) {
-      owed--;
+    loop.steps(dt, () => {
       stage.remember(sim);
       last = read();
       sim.step({ [me]: last });
       tell();
-    }
+    });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     around();
   }
-  stage.draw(sim, me, sim.s.phase === 'over' ? 1 : owed, dt, last);
-}
+  stage.draw(sim, me, sim.s.phase === 'over' ? 1 : loop.between, dt, last);
+}, HZ);
 
 // ---- the start ------------------------------------------------------------------------------------------
 void load().then(() => {
@@ -262,13 +249,13 @@ void load().then(() => {
   const pickLevel = (n: number) => { level = n; levels.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); };
   levels.forEach((b, i) => b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pickLevel(i); }));
   pickLevel(level);
-  const keys = () => {
+  const nameKeys = () => {
     for (const b of document.querySelectorAll('.keyset')) b.textContent = `键位：${SETS[set].name}`;
     PARTS.forEach((b, i) => { for (const k of document.querySelectorAll(`[data-k=${b}]`)) k.textContent = SETS[set].caps[i]; });
     for (const k of document.querySelectorAll('[data-k=steer]')) k.textContent = set ? 'WASD' : '方向键';
   };
-  for (const b of document.querySelectorAll('.keyset')) b.addEventListener('click', () => { set = 1 - set; keep(); keys(); });
-  keys();
+  for (const b of document.querySelectorAll('.keyset')) b.addEventListener('click', () => { set = 1 - set; save(); nameKeys(); });
+  nameKeys();
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
   $('on').addEventListener('click', go);
@@ -281,5 +268,5 @@ void load().then(() => {
   // For the tests, which look at the state and cannot wait for a whole game.
   Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, stage } });
   show('title');
-  requestAnimationFrame(frame);
+  loop.start();
 });

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>打下线：6 对 6 网页大混战</title>
+<meta name="claude:search" content="打下线是一款 6 对 6 的横版平台格斗小游戏。选一个像素动物，带五个电脑队友，在网页拼成的平台上把对手打飞出窗口。电脑用键盘，手机用触屏，横竖屏都能玩，有三档难度和 12 个角色。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--blue);overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;touch-action:pan-y}
+#title{background:var(--blue)}
+#pause,#done{background:#1b2a8ae6}
+#done[data-end=lost]{background:#7a3208e8}
+h1,h2{margin:0;font-weight:900;line-height:1.05;letter-spacing:-.02em}
+h1{font-size:clamp(44px,11vmin,96px);text-shadow:0 .06em 0 var(--hot)}
+h2{font-size:clamp(40px,10vmin,80px)}
+p{margin:0;text-wrap:balance}
+.lead{font-size:18px;font-weight:600}
+#heroes{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;width:min(860px,100%)}
+#heroes button{display:grid;justify-items:center;padding:6px 0 8px;border-radius:14px;background:var(--paper);color:var(--ink)}
+#heroes button:hover{background:#ffeeb0}
+#heroes img{width:87px;height:102px;image-rendering:pixelated;margin-top:-14px}
+#heroes [aria-pressed=true],#levels [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 4px var(--hot)}
+#card{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 16px;width:min(860px,100%);min-height:78px;text-align:left}
+#card h3{grid-row:1/3;margin:0;font-size:32px;font-weight:900;min-width:4em}
+#card b{color:var(--sun);margin-right:10px}
+#more{font-size:15px;color:#d5dcff}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
+#levels{display:flex;gap:10px}
+#levels button,.plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
+.big{min-height:58px;padding:0 44px;border-radius:14px;background:var(--hot);font-size:23px;font-weight:900;box-shadow:0 6px 0 #a3134a}
+.big:active{translate:0 4px;box-shadow:0 2px 0 #a3134a}
+kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center;box-shadow:0 2px 0 #0005}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;font-size:15px;font-weight:600}
+#help{position:fixed;left:50%;top:clamp(48px,8.4vh,84px);translate:-50%;padding:5px 14px;border-radius:10px;background:#141b4dd9;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
+#table{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+table{border-collapse:collapse;background:#141b4dcc;border-radius:12px;overflow:hidden;font-size:16px;font-variant-numeric:tabular-nums}
+th,td{white-space:nowrap;padding:7px 16px;text-align:right}th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:#d5dcff}.blue th{border-bottom:4px solid #2f7bff}.orange th{border-bottom:4px solid #ff7a1a}
+.mine{background:var(--sun);color:var(--ink);font-weight:900}
+@media(max-height:760px){.panel{gap:12px}#heroes img{width:58px;height:68px;margin-top:-6px}h1{font-size:52px}}
+@media(max-width:620px){#heroes{gap:6px}#heroes img{width:44px;height:52px;margin-top:0}#heroes b{font-size:13px}}
+#side{display:contents}
+.touch .pc,body:not(.touch) .ph{display:none!important}
+/* ---- thumbs ---- */
+#pad,#score-top,#hold{display:none}
+.touch.playing #pad{display:block;position:fixed;inset:0;touch-action:none}
+#pad div{position:absolute;pointer-events:none;display:grid;place-items:center;border-radius:50%;font-weight:900}
+#stick{left:calc(34px + var(--l));bottom:calc(46px + var(--b));width:112px;height:112px;background:#141b4d40;box-shadow:inset 0 0 0 3px #ffffff80;opacity:.6}
+#stick.on{opacity:1}
+#stick i{width:52px;height:52px;border-radius:50%;background:#ffffffd9;box-shadow:0 0 0 3px #141b4d}
+#pad [data-b]{color:#fff;opacity:.86;box-shadow:0 0 0 3px #141b4d,inset 0 0 0 3px #ffffff59;text-shadow:0 1px 2px #0006}
+#pad [data-b].on{opacity:1;scale:.93;box-shadow:0 0 0 3px #141b4d,inset 0 0 0 4px #fff}
+#b-hit{right:calc(16px + var(--r));bottom:calc(18px + var(--b));width:88px;height:88px;background:var(--hot);font-size:27px}
+#b-jump{right:calc(116px + var(--r));bottom:calc(14px + var(--b));width:74px;height:74px;background:#2f7bff;font-size:20px}
+#b-trick{right:calc(14px + var(--r));bottom:calc(118px + var(--b));width:74px;height:74px;font-size:19px;background:conic-gradient(#4b4a63 var(--cd,0%),#6d5cf0 0)}
+#b-trick.long{font-size:15px;line-height:1.15;padding:0 17px}
+#b-guard{right:calc(104px + var(--r));bottom:calc(100px + var(--b));width:64px;height:64px;background:#12806a;font-size:19px}
+.touch.playing #score-top{position:fixed;top:calc(6px + var(--t));left:50%;translate:-50%;display:flex;align-items:center;gap:10px;height:32px;padding:0 6px;border-radius:16px;background:#141b4de6;font-weight:900;font-size:17px;font-variant-numeric:tabular-nums;pointer-events:none}
+#score-top b{min-width:34px;height:24px;border-radius:12px;padding:0 6px;font-size:16px;line-height:24px;text-align:center;background:#2465e0}#score-top #n-orange{background:#c95200}
+#hold{position:fixed;right:calc(8px + var(--r));top:calc(2px + var(--t));width:44px;height:44px;border-radius:12px;background:none;opacity:.8}
+.touch.playing #hold{display:block}
+#hold::before{content:"";display:block;width:14px;height:16px;margin:auto;border:solid #141b4d;border-width:0 5px}
+.touch #help{top:calc(44px + var(--t));padding:3px 12px;font-size:13px}
+.touch .panel{gap:12px}
+/* Upright. */
+@media(orientation:portrait) and (max-width:620px){
+#title{gap:9px;padding-top:calc(14px + var(--t));padding-bottom:0}#title h1{font-size:44px}#title>.lead{font-size:15px}
+#side{display:grid;gap:9px;width:100%}
+#side .row{gap:9px;position:sticky;bottom:0;padding:4px 0 calc(16px + var(--b));background:var(--blue);order:9}
+#heroes{grid-template-columns:repeat(4,1fr);gap:7px}
+#heroes button{padding:3px 0 5px}#heroes img{width:51px;height:60px;margin-top:-4px}#heroes b{font-size:14px}
+#card{grid-template-columns:1fr;min-height:126px;align-content:start;gap:2px;font-size:15px}#card h3{grid-row:auto;font-size:24px}
+#start{width:100%}#table{gap:8px}th,td{padding:4px 12px}table{font-size:15px;width:100%}
+}
+@media(orientation:portrait) and (max-width:620px) and (max-height:600px){#title h1{font-size:30px}#title>.lead,#title .ph{display:none!important}#heroes img{width:41px;height:48px}#heroes b{font-size:13px;line-height:1.2}#side .row{padding-bottom:calc(8px + var(--b))}#start{min-height:48px}#card{min-height:112px}}
+/* A phone lying down: the animals on the left, everything else on the right. */
+@media(orientation:landscape) and (max-height:500px){
+#title{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4px 18px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b));align-content:center;align-items:center}
+#title h1{font-size:34px;grid-column:1;justify-self:start}#title>.lead{display:none}
+#heroes{grid-column:1;grid-row:2;gap:6px}#heroes img{width:51px;height:60px;margin-top:-4px}#heroes b{font-size:13px;line-height:1.2}#heroes button{padding:3px 0 5px}
+#side{display:grid;grid-column:2;grid-row:1/3;gap:10px;align-content:center;width:100%}
+#card{grid-template-columns:1fr;align-content:start;gap:3px;min-height:122px;font-size:15px}#card h3{grid-row:auto;font-size:22px}#more{font-size:13px}
+#side .row{gap:10px}#levels{gap:6px}#levels button{padding:0 13px}#start{width:100%;min-height:50px}
+#title .keys{font-size:13px}.up{display:none}
+#pause .keys{max-width:640px}h2{font-size:34px}#done{gap:6px}#table{flex-wrap:nowrap;gap:8px}table{font-size:13px}th{font-size:12px}th,td{padding:2px 9px}.big{min-height:46px;font-size:19px}
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="pad"><div id="stick"><i></i></div><div data-b="guard" id="b-guard">盾</div><div data-b="jump" id="b-jump">跳</div><div data-b="trick" id="b-trick"></div><div data-b="hit" id="b-hit">打</div></div>
+<button id="hold" aria-label="暂停"></button>
+<div id="score-top"><b id="n-blue"></b><span id="clock"></span><b id="n-orange"></b></div>
+<p id="help" hidden><span id="tip"></span></p>
+<main id="title" class="panel" hidden>
+  <h1>打下线</h1>
+  <p class="lead">6 对 6。把对手打飞出窗口，先让对面用完 20 条命。</p>
+  <div id="heroes"></div>
+  <div id="side">
+  <div id="card"><h3 id="name"></h3><p><b id="trick"></b><span id="about"></span></p><p id="more"></p></div>
+  <div class="row"><div id="levels"><button>轻松</button><button>普通</button><button>难</button></div><button id="start" class="big">开打</button></div>
+  <p class="keys ph"><span>左手推着走，右手四个按键。</span><span class="up">横过来看得更宽。</span></p>
+  </div>
+  <p class="keys pc"><span><kbd>A</kbd> <kbd>D</kbd> 走</span><span><kbd>空格</kbd> 跳，能跳两次</span><span><kbd>J</kbd> 打，按住蓄力，可加 <kbd>W</kbd> <kbd>S</kbd></span><span><kbd>K</kbd> 绝活</span><span><kbd>W</kbd>+<kbd>K</kbd> 回场</span><span><kbd>L</kbd> 举盾，空中是闪避</span><span><kbd>S</kbd> 穿下平台</span></p>
+</main>
+<section id="pause" class="panel" hidden>
+  <h2>暂停</h2>
+  <p class="keys ph"><span>左手推左右走，推下穿过平台</span><span>推上或下再按“打”，上挑或下砸</span><span>按住“打”蓄力</span><span>跳两次后再按一下“跳”，回场</span></p>
+  <p class="keys pc"><span><kbd>A</kbd> <kbd>D</kbd> 走</span><span><kbd>空格</kbd> 跳</span><span><kbd>J</kbd> 打，可加 <kbd>W</kbd> <kbd>S</kbd></span><span><kbd>K</kbd> 绝活</span><span><kbd>W</kbd>+<kbd>K</kbd> 回场</span><span><kbd>L</kbd> 举盾</span><span><kbd>M</kbd> 静音</span></p>
+  <div class="row"><button id="on" class="big">继续</button><button id="leave" class="plain">换角色</button></div>
+</section>
+<section id="done" class="panel" hidden>
+  <h2 id="result"></h2>
+  <p id="score" class="lead"></p>
+  <div id="table"></div>
+  <div class="row"><button id="again" class="big">再来一局</button><button id="other" class="plain">换角色</button></div>
+</section>
+<script src="brawl.js"></script>
+</body>
+</html>
