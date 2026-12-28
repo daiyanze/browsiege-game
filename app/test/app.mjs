@@ -13,6 +13,8 @@ const phone = {
   android: {
     ready: () => {
       run('adb', 'reverse', `tcp:${PORT}`, `tcp:${PORT}`);
+      // The emulator draws without a graphics chip. At full size a frame can take seconds, and Android then calls the app stuck.
+      run('adb', 'shell', 'wm', 'size', '540x1200'); run('adb', 'shell', 'wm', 'density', '210');
       // Android explains full screen once, in a window over the app.
       run('adb', 'shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
     },
@@ -21,7 +23,7 @@ const phone = {
     away: () => run('adb', 'shell', 'input', 'keyevent', '3'),
     back: async () => { run('adb', 'shell', 'input', 'keyevent', '4'); await sleep(600); },
     tap: async (x, y) => {
-      const [w, h] = String(run('adb', 'shell', 'wm', 'size')).match(/(\d+)x(\d+)/).slice(1).map(Number);
+      const [w, h] = String(run('adb', 'shell', 'wm', 'size')).match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
       run('adb', 'shell', 'input', 'tap', String(Math.round(x * w)), String(Math.round(y * h)));
     },
     shot: (n) => writeFileSync(`${pics}/${n}.png`, run('adb', 'exec-out', 'screencap', '-p')),
