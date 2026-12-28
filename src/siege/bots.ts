@@ -1,68 +1,107 @@
-// Players that follow a plan. The title shows the first one at work, the balance tool runs them all.
-import { ANIMALS, KINDS, type Kind } from './data';
-import type { Sim } from './sim';
+// Players that think a little. The title shows one at work, the balance tool runs them all.
+import { ANIMALS, KINDS, type Cell, type Kind } from './data';
+import { DIRS, cells, type Pet, type Sim } from './sim';
 
-export interface Plan {
-  /** Blocks to drag before the first wave: [which, column, row]. */
-  moves: [number, number, number][];
-  /** Bought in this order: an animal with its place, or `['up', n]`, one more level for the n-th animal. */
-  buys: ([Kind, number, number] | ['up', number])[];
+export interface Style {
+  /** Drags the blocks about before the first wave, to make the road long. */
+  drags: boolean;
+  /** What a cell of road more is worth, next to a cell of road within reach. */
+  maze: number;
+  /** What it buys, over and over. */
+  wants: Kind[];
+  /** Animals before the first upgrade, and animals for each upgrade after. */
+  first: number;
 }
-
-export const PLANS: Record<string, Plan> = {
-  // The road runs from side to side past two pits.
-  both: {
-    moves: [[5, 4, 9]],
-    buys: [
-      ['fox', 6, 3], ['badger', 5, 3], ['flamingo', 7, 6], ['kangaroo', 6, 9], ['snail', 3, 6], ['badger', 2, 6], ['puffer', 3, 9], ['up', 1], ['up', 5],
-      ['flamingo', 6, 5], ['up', 6], ['up', 1], ['badger', 6, 10], ['up', 0], ['up', 3], ['up', 5], ['up', 2], ['flamingo', 3, 7], ['up', 6], ['up', 9], ['up', 7], ['up', 7], ['up', 2],
-    ],
-  },
-  // As long a road as can be, and nothing that shoves.
-  maze: {
-    moves: [[5, 4, 9]],
-    buys: [
-      ['badger', 6, 3], ['flamingo', 5, 3], ['flamingo', 7, 6], ['badger', 2, 6], ['snail', 3, 6], ['badger', 6, 9], ['puffer', 3, 9], ['up', 0], ['up', 3], ['up', 5],
-      ['puffer', 7, 7], ['up', 6], ['up', 1], ['up', 0], ['up', 3], ['up', 2], ['up', 7], ['up', 5], ['up', 6], ['up', 1], ['up', 7], ['up', 2], ['up', 4],
-    ],
-  },
-  // Fists and hooks at every pit, a few hearts for what flies.
-  pits: {
-    moves: [[5, 4, 9]],
-    buys: [
-      ['kangaroo', 5, 3], ['badger', 5, 4], ['flamingo', 7, 4], ['snail', 7, 2], ['flamingo', 7, 6], ['kangaroo', 6, 9], ['kangaroo', 3, 6], ['up', 1], ['up', 0], ['up', 4], ['up', 5], ['up', 2],
-      ['puffer', 3, 9], ['up', 9], ['up', 1], ['up', 0], ['badger', 7, 5], ['up', 4], ['up', 5], ['up', 2], ['puffer', 7, 7], ['up', 7], ['up', 9], ['up', 8], ['up', 10], ['up', 8],
-    ],
-  },
-  // Good animals along a road left as it is.
-  road: {
-    moves: [],
-    buys: [
-      ['badger', 6, 4], ['flamingo', 3, 5], ['badger', 2, 8], ['puffer', 4, 4], ['snail', 4, 7], ['badger', 4, 10], ['flamingo', 5, 8], ['up', 0], ['up', 2], ['up', 3], ['up', 5],
-      ['puffer', 4, 8], ['up', 1], ['up', 6], ['up', 0], ['up', 2], ['up', 3], ['up', 5], ['up', 7], ['up', 7], ['up', 1],
-    ],
-  },
+export const STYLES: Record<string, Style> = {
+  both: { drags: true, maze: 1, wants: ['badger', 'kangaroo', 'flamingo', 'fox', 'snail', 'badger', 'puffer', 'flamingo'], first: 5 },
+  maze: { drags: true, maze: 1.5, wants: ['badger', 'flamingo', 'badger', 'snail', 'puffer', 'flamingo'], first: 5 },
+  pits: { drags: true, maze: 0.5, wants: ['kangaroo', 'badger', 'fox', 'flamingo', 'kangaroo', 'snail', 'fox', 'puffer'], first: 6 },
+  /** Leaves the blocks alone and never thinks of the road. */
+  road: { drags: false, maze: 0, wants: ['badger', 'flamingo', 'puffer', 'badger', 'snail', 'kangaroo'], first: 5 },
 };
+export const only = (kind: Kind): Style => ({ drags: true, maze: 1, wants: [kind], first: 5 });
 
 export class Bot {
-  private at = 0;
-  constructor(private plan: Plan) {}
+  private bought = 0;
+  private dragged = false;
+  constructor(private style: Style) {}
+
+  private drag(sim: Sim): void {
+    this.dragged = true;
+    if (!this.style.drags) return;
+    const long = (d = sim.dist) => { const n = sim.paths(d).map((r) => r.length); return Math.min(...n) * 2 + n.reduce((a, b) => a + b, 0); };
+    for (let round = 0; round < 2; round++) for (const b of sim.s.blocks) {
+      let best: Cell = [b.x, b.y];
+      let top = long();
+      for (let x = 2; x <= sim.map.cols - 2 - b.w; x++) for (let y = 0; y <= sim.map.rows - b.h; y++) {
+        const d = sim.fits(cells(x, y, b.w, b.h), b.id);
+        if (typeof d === 'string') continue;
+        const n = long(d);
+        if (n > top) { top = n; best = [x, y]; }
+      }
+      sim.move(b, ...best);
+    }
+  }
+  /** How much road an animal has within reach from here. */
+  private reach(sim: Sim, kind: Kind, x: number, y: number, lv: number, roads: Cell[][]): number {
+    const r = ANIMALS[kind].range[lv];
+    let n = 0;
+    for (const [u, v] of roads.flat()) {
+      if (kind === 'kangaroo') {
+        const i = DIRS.findIndex(([dx, dy]) => x + dx === u && y + dy === v);
+        if (i >= 0) n = Math.max(n, 2 + (sim.isPit(u + DIRS[i][0], v + DIRS[i][1]) ? 9 : 0));
+      } else if (kind === 'fox') {
+        const d = Math.abs(u - x) + Math.abs(v - y);
+        if ((u !== x && v !== y) || d < 2 || d > r) continue;
+        const [dx, dy] = [Math.sign(u - x), Math.sign(v - y)];
+        n += 0.3;
+        for (let k = 1; k < d; k++) if (sim.isPit(x + dx * k, y + dy * k)) { n += 5; break; }
+      } else if (Math.hypot(u - x, v - y) <= r + 0.25) n++;
+    }
+    // Slime and hammers do more where others work too.
+    return n;
+  }
+  private spot(sim: Sim, kind: Kind): Cell | null {
+    const { map } = sim;
+    const now = sim.paths();
+    const long = now.reduce((n, r) => n + r.length, 0);
+    let best: Cell | null = null;
+    let top = 0.5;
+    for (let x = 1; x < map.cols - 1; x++) for (let y = 0; y < map.rows; y++) {
+      // Far from any road it can do nothing.
+      if (!now.some((r) => r.some(([u, v]) => Math.abs(u - x) + Math.abs(v - y) <= 3))) continue;
+      const d = sim.fits([[x, y]]);
+      if (typeof d === 'string') continue;
+      const roads = sim.paths(d);
+      const gain = roads.reduce((n, r) => n + r.length, 0) - long;
+      const mates = sim.s.pets.filter((p) => Math.hypot(p.x - x, p.y - y) < 3).length;
+      const score = this.reach(sim, kind, x, y, 0, roads) + gain * this.style.maze + Math.min(3, mates) * 0.3;
+      if (score > top) { top = score; best = [x, y]; }
+    }
+    return best;
+  }
   /** Does what it can afford. True when there is nothing left to do for now. */
   act(sim: Sim): boolean {
-    if (!sim.s.wave && !this.at) for (const [i, x, y] of this.plan.moves) sim.move(sim.s.blocks[i], x, y);
-    const buy = this.plan.buys[this.at];
-    if (!buy) return true;
-    if (buy[0] === 'up') {
-      const p = sim.s.pets[buy[1]];
-      if (p && p.lv < 2 && sim.s.money < sim.raiseCost(p)) return true;
-      if (p) sim.raise(p);
-      this.at++;
-      return false;
+    if (!this.dragged) this.drag(sim);
+    const { s } = sim;
+    const raise = this.bought >= this.style.first && this.bought % 3 !== 0;
+    if (raise || this.bought > 30) {
+      const roads = sim.paths();
+      const worth = (p: Pet) => (p.lv > 1 ? -1 : (this.reach(sim, p.kind, p.x, p.y, p.lv, roads) + p.kills * 0.2) / (1 + p.lv));
+      const p = s.pets.slice().sort((a, b) => worth(b) - worth(a))[0];
+      if (p && p.lv < 2) {
+        if (!sim.raise(p)) return true;
+        this.bought++;
+        return false;
+      }
     }
-    if (sim.s.money < ANIMALS[buy[0]].cost) return true;
-    // Somebody may be standing there: then once they have gone.
-    if (!sim.place(buy[0], buy[1], buy[2]) && sim.locked) return true;
-    this.at++;
+    const kind = this.style.wants[s.pets.length % this.style.wants.length];
+    if (s.money < ANIMALS[kind].cost || s.pets.length > 40) return true;
+    const at = this.spot(sim, kind);
+    if (at) sim.place(kind, ...at);
+    else if (sim.locked) return true;
+    else { const next = this.spot(sim, 'badger'); if (!next || !sim.place('badger', ...next)) return true; }
+    this.bought++;
     return false;
   }
 }
@@ -73,9 +112,9 @@ export function scatter(sim: Sim, random: () => number, byRoad: boolean): void {
     const { pets } = sim.s;
     if (pets.length && random() < 0.35) { sim.raise(pets[Math.floor(random() * pets.length)]); continue; }
     const kind = KINDS[Math.floor(random() * KINDS.length)];
-    let [x, y] = [Math.floor(random() * 9), Math.floor(random() * 14)];
+    let [x, y] = [Math.floor(random() * sim.map.cols), Math.floor(random() * sim.map.rows)];
     if (byRoad) {
-      const road = sim.path();
+      const road = sim.paths().flat();
       const [u, v] = road[Math.floor(random() * road.length)];
       [x, y] = [u + Math.floor(random() * 3) - 1, v + Math.floor(random() * 3) - 1];
     }

@@ -1,9 +1,9 @@
 // The page around the siege: the clock, the pointer, the shop and the words.
 import SHEET from 'virtual:animals';
-import { Bot, PLANS } from './bots';
-import { ANIMALS, COLS, EARLY, KINDS, LIVES, ROWS, WAVES, type Cell, type Kind } from './data';
+import { Bot, STYLES } from './bots';
+import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, type Kind } from './data';
 import { Board, HEAD, RANK, type Ghost } from './draw';
-import { HZ, Sim, type Block, type Ev, type Pet } from './sim';
+import { HZ, Sim, cells, type Block, type Ev, type Pet } from './sim';
 import { Sound } from './sound';
 import { T } from './words';
 
@@ -11,8 +11,9 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const sound = new Sound();
 const board$ = $<HTMLCanvasElement>('board');
 let board: Board;
+let level = 0;
 let sim = new Sim();
-let bot: Bot | null = new Bot(PLANS.both);
+let bot: Bot | null = null;
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let fast = false;
 let owed = 0;
@@ -23,7 +24,7 @@ let endIn = 0;
 let shop: Kind | null = null;
 let picked = 0;
 /** `lift`: a finger hides what is under it, so what it drags floats above. */
-let drag: { what: 'new' | 'pet' | 'block' | 'tap'; kind?: Kind; thing?: Pet | Block; dx: number; x: number; y: number; sx: number; sy: number; moved: boolean; lift: number; was: boolean } | null = null;
+let drag: { what: 'new' | 'pet' | 'block' | 'tap'; kind?: Kind; thing?: Pet | Block; dx: number; dy: number; x: number; y: number; sx: number; sy: number; moved: boolean; lift: number; was: boolean } | null = null;
 let hover: [number, number] | null = null;
 const petNow = () => sim.s.pets.find((p) => p.id === picked);
 
@@ -33,26 +34,27 @@ function ghost(): Ghost | null {
   let at: [number, number] | null = null;
   if (drag?.moved && drag.what !== 'tap') {
     const [x, y] = board.toCell(drag.x, drag.y - drag.lift);
-    at = [x - drag.dx, y];
+    at = [x - drag.dx, y - drag.dy];
     if (drag.what === 'block') block = drag.thing as Block;
     else kind = drag.kind;
   } else if (shop && hover && !drag) { kind = shop; at = board.toCell(...hover); }
   if (!at || (!kind && !block)) return null;
-  const w = block?.w ?? 1;
+  const { cols, rows } = sim.map;
+  const [w, h] = [block?.w ?? 1, block?.h ?? 1];
   let [x, y] = [Math.round(at[0]), Math.round(at[1])];
-  if (y < -1 || y > ROWS || x < -1 || x > COLS) return null;
-  x = Math.max(0, Math.min(COLS - w, x));
-  y = Math.max(0, Math.min(ROWS - 1, y));
+  if (y < -1 || y > rows || x < -1 || x > cols) return null;
+  x = Math.max(0, Math.min(cols - w, x));
+  y = Math.max(0, Math.min(rows - h, y));
   // A mouse that only hovers over something that stands there wants to pick that.
   if (!drag && (sim.petAt(x, y) || sim.blockAt(x, y))) return null;
   const skip = drag?.thing?.id ?? 0;
-  const d = sim.fits(Array.from({ length: w }, (_, i): Cell => [x + i, y]), skip);
+  const d = sim.fits(cells(x, y, w, h), skip);
   const ok = typeof d !== 'string';
-  return { kind, block, x, y, px: drag ? at[0] : x, py: drag ? at[1] : y, ok, road: ok ? sim.path(d) : [], dir: kind === 'kangaroo' && ok ? sim.facing(x, y) : 0 };
+  return { kind, block, x, y, px: drag ? at[0] : x, py: drag ? at[1] : y, ok, roads: ok ? sim.paths(d) : [], dir: kind === 'kangaroo' && ok ? sim.facing(x, y) : 0 };
 }
 function deny(why: string): void { toast(why); sound.play('no'); }
-function why(x: number, y: number, w = 1, skip = 0): string {
-  return sim.fits(Array.from({ length: w }, (_, i): Cell => [x + i, y]), skip) === 'closed' ? T.closed : T.taken;
+function why(x: number, y: number, w = 1, h = 1, skip = 0): string {
+  return sim.fits(cells(x, y, w, h), skip) === 'closed' ? T.closed : T.taken;
 }
 function put(kind: Kind, x: number, y: number): boolean {
   if (sim.s.money < ANIMALS[kind].cost) { deny(T.poor); return false; }
@@ -66,11 +68,13 @@ function put(kind: Kind, x: number, y: number): boolean {
   return true;
 }
 let used = false;
+/** Whether the map has been scrolled yet. */
+let looked = false;
 
 function down(x: number, y: number, finger: boolean, card: Kind | null): void {
   if (mode !== 'play' || drag) return;
   sound.wake();
-  const base = { dx: 0, x, y, sx: x, sy: y, moved: false, lift: finger ? board.c * 1.1 : 0, was: false };
+  const base = { dx: 0, dy: 0, x, y, sx: x, sy: y, moved: false, lift: finger ? board.c * 1.1 : 0, was: false };
   if (card) {
     drag = { ...base, what: 'new', kind: card, was: shop === card };
     shop = card;
@@ -82,11 +86,13 @@ function down(x: number, y: number, finger: boolean, card: Kind | null): void {
   const pet = sim.petAt(cx, cy);
   const block = sim.blockAt(cx, cy);
   if (pet) drag = { ...base, what: 'pet', kind: pet.kind, thing: pet };
-  else if (block) drag = { ...base, what: 'block', thing: block, dx: board.toCell(x, y)[0] - block.x };
+  else if (block) drag = { ...base, what: 'block', thing: block, dx: board.toCell(x, y)[0] - block.x, dy: board.toCell(x, y)[1] - block.y };
   else drag = { ...base, what: 'tap' };
 }
 function shift(x: number, y: number): void {
   if (!drag) return;
+  // Empty ground is for looking about.
+  if (drag.what === 'tap' && drag.moved) { board.scroll(drag.y - y); looked = true; }
   drag.x = x;
   drag.y = y;
   if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) > 9) {
@@ -105,13 +111,13 @@ function up(finger: boolean): void {
   } else if (d.what === 'tap') {
     if (d.moved) return;
     const [x, y] = board.toCell(d.x, d.y).map(Math.round);
-    if (shop && x >= 0 && y >= 0 && x < COLS && y < ROWS) { if (put(shop, x, y) && finger) shop = null; } else picked = 0;
+    if (shop && sim.inside(x, y)) { if (put(shop, x, y) && finger) shop = null; } else picked = 0;
   } else if (!d.moved) {
     shop = null;
     if (d.what === 'pet') { picked = picked === d.thing!.id ? 0 : d.thing!.id; sound.play('pick'); } else picked = 0;
   } else if (g) {
     const o = d.thing!;
-    if (sim.move(o, g.x, g.y)) { sound.play('place'); used = true; } else if (g.x !== o.x || g.y !== o.y) deny(why(g.x, g.y, 'w' in o ? o.w : 1, o.id));
+    if (sim.move(o, g.x, g.y)) { sound.play('place'); used = true; } else if (g.x !== o.x || g.y !== o.y) deny(why(g.x, g.y, 'w' in o ? o.w : 1, 'h' in o ? o.h : 1, o.id));
   }
 }
 const cardOf = (t: EventTarget | null) => ((t as HTMLElement | null)?.closest?.('[data-kind]') as HTMLElement | null)?.dataset.kind as Kind | undefined;
@@ -136,6 +142,7 @@ for (const el of [board$, $('shop')]) {
 }
 addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; hover = [e.clientX, e.clientY]; shift(e.clientX, e.clientY); });
 addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') up(false); });
+board$.addEventListener('wheel', (e) => { if (board.slack) { e.preventDefault(); board.scroll(e.deltaY); } }, { passive: false });
 board$.addEventListener('contextmenu', (e) => { e.preventDefault(); shop = null; picked = 0; });
 
 addEventListener('keydown', (e) => {
@@ -192,16 +199,19 @@ function icon(draw: (g: CanvasRenderingContext2D) => void, w = 88, h = 88): HTML
   return c;
 }
 let shownWave = -1;
+/** The card under the mouse. */
+let over: Kind | null = null;
 function hud(): void {
   const { s } = sim;
   text('lives', String(s.lives));
   text('money', String(s.money));
-  const wave = Math.min(WAVES.length, s.phase === 'build' ? s.wave + 1 : s.wave);
-  text('wave', T.wave(wave, WAVES.length));
+  const wave = Math.min(sim.map.waves.length, s.phase === 'build' ? s.wave + 1 : s.wave);
+  text('wave', T.wave(wave, sim.map.waves.length));
+  text('road', T.road(sim.paths().map((r) => r.length - 1)));
+  text('level', T.level(level + 1, sim.map.name));
   const p = petNow();
   if (picked && !p) picked = 0;
   hide('info', !p);
-  hide('shop', !!p && !document.body.classList.contains('wide'));
   if (p) {
     text('who', T.animals[p.kind][0]);
     text('does', T.animals[p.kind][1]);
@@ -212,13 +222,22 @@ function hud(): void {
     $<HTMLButtonElement>('raise').disabled = !cost || s.money < cost;
     hide('turn', p.kind !== 'kangaroo');
     text('sell', p.fresh ? T.back(sim.worth(p)) : T.sell(sim.worth(p)));
+    // Beside the animal: above it if there is room, else below.
+    const box = $('info');
+    const [mid, map] = [$('mid').getBoundingClientRect(), board$.getBoundingClientRect()];
+    const [x, y] = board.toPicture(p.x, p.y);
+    const [bw, bh] = [box.offsetWidth, box.offsetHeight];
+    const left = Math.max(4, Math.min(mid.width - bw - 4, map.left - mid.left + x - bw / 2));
+    const over = map.top - mid.top + y - board.c * 1.35 - bh;
+    box.style.transform = `translate(${left}px,${over >= 0 ? over : map.top - mid.top + y + board.c * 1.15}px)`;
   }
   for (const el of Array.from($('shop').children) as HTMLElement[]) {
     const k = el.dataset.kind as Kind;
     el.className = `${shop === k ? 'on' : ''} ${s.money < ANIMALS[k].cost ? 'poor' : ''}`;
   }
   // What comes next, or what the picked animal does.
-  const line = shop && !document.body.classList.contains('wide') ? T.animals[shop].join('：') : '';
+  const told = shop ?? over;
+  const line = told ? T.animals[told].join('：') : '';
   hide('coming', !!line);
   hide('about', !line);
   text('about', line);
@@ -227,7 +246,7 @@ function hud(): void {
     shownWave = next;
     const row = $('coming');
     row.textContent = '';
-    for (const [kind, n] of WAVES[Math.max(0, next)] ?? []) {
+    for (const [kind, n] of sim.map.waves[Math.max(0, next)] ?? []) {
       const li = document.createElement('li');
       li.title = T.foes[kind];
       li.append(icon((g) => { g.translate(44, 82); board.foe(g, kind, 0, 0, kind === 'boss' ? 0.38 : kind === 'popup' || kind === 'timer' ? 1.6 : 1.05); }), `${n}`);
@@ -239,7 +258,7 @@ function hud(): void {
   go.disabled = !sim.mayCall;
   text('go', s.phase === 'build' ? T.start : sim.mayCall ? T.early(EARLY) : T.running);
   text('fast', fast ? '2×' : '1×');
-  const tip = s.phase === 'build' && !used ? T.tips[s.wave] : '';
+  const tip = s.phase !== 'build' ? '' : !used ? T.tips[sim.map.id][s.wave] || '' : board.slack && !looked ? T.drag : '';
   if (tip) text('tip', tip);
   $('tip').className = tip && !drag?.moved ? 'on' : '';
 }
@@ -250,9 +269,11 @@ const show = (id: string | null) => {
   document.body.classList.toggle('playing', id !== 'title');
   fit();
 };
-function start(): void {
+function start(n = level): void {
   sound.wake();
-  sim = new Sim();
+  level = n;
+  sim = new Sim(LEVELS[n]);
+  board.cam = 0;
   bot = null;
   board.clear();
   shop = drag = null;
@@ -262,20 +283,29 @@ function start(): void {
   mode = 'play';
   show(null);
 }
+function levels(): void {
+  mode = 'title';
+  demo();
+  best();
+  show('title');
+}
 function pause(): void { if (mode !== 'play') return; mode = 'pause'; drag = null; show('paused'); $('resume').focus(); }
 function resume(): void { mode = 'play'; show(null); }
 function mute(): void {
   sound.muted = !sound.muted;
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = sound.muted ? T.soundOn : T.soundOff;
 }
-function best(won: boolean): string {
-  // One number: waves survived, and lives on top of it for a win.
-  const now = won ? 100 + sim.s.lives : sim.s.wave;
+/** Keeps the best of each level, one number: waves survived, or 100 and the lives left for a win. */
+function best(now = 0): void {
+  let all: Record<string, number> = {};
   try {
-    const n = Math.max(now, +(localStorage.getItem('siege_best') || 0));
-    localStorage.setItem('siege_best', String(n));
-    return T.best(n > 100 ? T.bestWon(n - 100) : T.bestLost(n));
-  } catch { return ''; }
+    all = JSON.parse(localStorage.getItem('siege_levels') || '{}') || {};
+    if (now > (all[sim.map.id] || 0)) { all[sim.map.id] = now; localStorage.setItem('siege_levels', JSON.stringify(all)); }
+  } catch { /* Then nothing is kept. */ }
+  const say = (n?: number) => (!n ? '' : n > 100 ? T.bestWon(n - 100) : T.bestLost(n));
+  const mine = say(all[sim.map.id] ?? now);
+  text('best', mine && T.best(mine));
+  LEVELS.forEach((l, i) => text(`best${i}`, say(all[l.id])));
 }
 function finish(): void {
   mode = 'done';
@@ -284,9 +314,12 @@ function finish(): void {
   $('done').className = `panel ${won ? 'won' : 'lost'}`;
   text('verdict', won ? T.won : T.lost);
   text('story', won ? T.wonStory(s.lives, s.stats.killed, s.stats.fell) : T.lostStory(s.wave, s.stats.killed, s.stats.fell));
-  text('best', best(won));
+  best(won ? 100 + s.lives : s.wave);
+  const next = won && level < LEVELS.length - 1;
+  hide('next', !next);
+  $('again').className = next ? 'plain' : 'big';
   show('done');
-  $('again').focus();
+  $(next ? 'next' : 'again').focus();
 }
 
 // ---- the clock -----------------------------------------------------------------------------------------
@@ -300,36 +333,44 @@ function tick(dt: number): void {
       hear(sim.events);
     }
     if (bot) {
-      if (sim.s.phase !== 'wave' || sim.s.tick % 20 === 0) while (!bot.act(sim));
+      if (sim.s.phase !== 'wave' || sim.s.tick % 90 === 0) while (!bot.act(sim));
       if (sim.s.phase === 'build') sim.call();
       if (sim.s.phase === 'won' || sim.s.phase === 'lost') demo();
     }
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if (toastFor > 0 && (toastFor -= dt) <= 0) $('toast').className = '';
   }
+  // Whatever is dragged to the upper or lower edge takes the map along.
+  if (drag?.moved && drag.what !== 'tap' && board.slack) {
+    const r = board$.getBoundingClientRect();
+    const y = drag.y - drag.lift;
+    if (y < r.top + board.c * 1.2) board.scroll(-dt * 420); else if (y > r.bottom - board.c * 1.6 && drag.y < r.bottom + board.c) board.scroll(dt * 420);
+  }
   const build = sim.s.phase === 'build';
   board.draw(sim, mode === 'pause' ? 0 : dt, {
     ghost: mode === 'play' ? ghost() : null, picked, drag: drag?.moved && drag.thing ? drag.thing.id : 0, build,
-    flyers: mode === 'play' && build && (WAVES[sim.s.wave] ?? []).some((w) => w[0] === 'note'),
+    flyers: mode === 'play' && build && (sim.map.waves[sim.s.wave] ?? []).some((w) => w[0] === 'note'),
   });
   if (mode === 'play') hud();
 }
+/** The title plays by itself, and opens in the middle of things. */
 function demo(): void {
-  sim = new Sim();
-  bot = new Bot(PLANS.both);
+  sim = new Sim(LEVELS[0]);
+  bot = new Bot(STYLES.both);
   board.clear();
-  // The title opens in the middle of things.
-  for (let i = 0; i < HZ * 150; i++) {
-    if (sim.s.phase === 'won' || sim.s.phase === 'lost') break;
-    if (i % 20 === 0) while (!bot.act(sim));
-    if (sim.s.phase === 'build') sim.call();
-    sim.step();
-  }
+  board.cam = 0;
+  sim.s.money = 900;
+  sim.s.wave = 5;
+  while (!bot.act(sim));
+  sim.call();
+  for (let i = 0; i < HZ * 9; i++) sim.step();
 }
 function fit(): void {
-  document.body.classList.toggle('wide', innerWidth > innerHeight * 0.95);
+  if (!board) return;
+  const wide = innerWidth > innerHeight * 1.02;
+  document.body.classList.toggle('wide', wide);
   const r = $('mid').getBoundingClientRect();
-  board?.size(r.width, r.height);
+  board.size(r.width - 6, r.height - 10, sim.map, !wide);
 }
 
 const img = new Image();
@@ -340,15 +381,29 @@ img.onload = () => {
     b.dataset.kind = k;
     const name = document.createElement('b');
     name.textContent = T.animals[k][0];
-    const does = document.createElement('small');
-    does.textContent = T.animals[k][1];
     const cost = document.createElement('i');
     cost.textContent = String(ANIMALS[k].cost);
-    b.append(icon((g) => board.pet(g, k, 44, 86, 78)), name, does, cost);
+    b.append(icon((g) => board.pet(g, k, 44, 86, 78)), name, cost);
     b.title = `${i + 1}`;
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') over = k; });
+    b.addEventListener('pointerleave', () => { over = null; });
     $('shop').append(b);
   }
-  for (const [id, fn] of [['start', start], ['again', start], ['restart', start], ['resume', resume], ['pause', pause], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement('button');
+    b.dataset.level = l.id;
+    const name = document.createElement('b');
+    name.textContent = T.level(i + 1, l.name);
+    const about = document.createElement('span');
+    about.textContent = `${T.waves(l.waves.length)}，${l.about}`;
+    const mine = document.createElement('i');
+    mine.id = `best${i}`;
+    b.append(Board.mini(l, 16), name, about, mine);
+    b.addEventListener('click', () => start(i));
+    $('levels').append(b);
+  });
+  best();
+  for (const [id, fn] of [['again', () => start()], ['restart', () => start()], ['next', () => start(level + 1)], ['list', levels], ['list2', levels], ['resume', resume], ['pause', pause], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   demo();
   show('title');
@@ -359,7 +414,7 @@ img.onload = () => {
   // For the tests: a look inside, and a way to turn the clock by hand.
   let own = false;
   (window as unknown as Record<string, unknown>).__siege = {
-    get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, HEAD, LIVES,
+    get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get level() { return level; }, start, HEAD, LIVES, LEVELS,
     byHand() { own = true; }, tick,
   };
   const frame = (now: number) => {

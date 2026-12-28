@@ -16,6 +16,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;gap:6px;padding:calc(6px + var(--t)) calc(6px + var(--r)) calc(6px + var(--b)) calc(6px + var(--l))}
 #top{display:flex;align-items:center;gap:12px;height:36px;padding:0 4px;font-weight:900;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #top span{display:flex;align-items:center;gap:5px}
+.wide #top #wave{margin-left:0}.wide #top #road{margin-right:auto}
 #top svg{width:20px;height:20px}
 #wave{margin-left:auto}
 .sq{flex:none;width:44px;height:36px;border-radius:10px;background:var(--deep);font-weight:900}
@@ -26,58 +27,64 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #toast{top:26%;padding:8px 18px;background:var(--ink);font-size:19px;font-weight:900;white-space:nowrap}
 #tip{bottom:10%;width:min(94%,430px);padding:9px 14px;background:var(--sun);color:var(--ink);box-shadow:0 4px 0 #b98a00}
 #toast.on,#tip.on{opacity:1}
-#dock{display:grid;gap:6px;padding-top:4px}
-#plan{display:flex;align-items:center;gap:8px;height:48px}
-#coming{flex:1;display:flex;gap:8px;margin:0;padding:0;list-style:none;overflow:hidden}
-#coming li{display:flex;align-items:center;gap:1px;font-weight:900}
-#coming canvas{width:34px;height:34px}
-#about{flex:1;font-size:14px;font-weight:700}
-#go{flex:none;height:46px;min-width:128px;padding:0 14px;border-radius:12px;background:var(--hot);font-size:17px;font-weight:900;box-shadow:0 4px 0 #a3134a}
-#go:active{translate:0 3px;box-shadow:0 1px 0 #a3134a}
-#go:disabled{background:var(--deep);box-shadow:none;color:#aab6ff}
-#shop{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-#shop button{display:grid;justify-items:center;height:82px;padding:3px 0 5px;border-radius:12px;background:var(--paper);color:var(--ink);touch-action:none;line-height:1.15}
-#shop canvas{width:44px;height:44px;pointer-events:none}
-#shop b{font-size:13px}
-#shop small{display:none}
-#shop i{font-style:normal;font-weight:900;font-size:13px;color:#a3134a}
-#shop .on{background:var(--sun);box-shadow:0 0 0 3px var(--hot)}
-#shop .poor{opacity:.5}
-#info{height:82px;display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:5px 7px 6px;border-radius:12px;background:var(--paper);color:var(--ink)}
-#info p{margin:0;font-size:14px}
+#info{position:absolute;left:0;top:0;z-index:2;width:246px;display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px;border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 0 0 3px var(--ink),0 6px 0 3px #0004}
+#info p{margin:0;font-size:14px;line-height:1.3}
 #who{font-weight:900;font-size:16px}
 #rank{display:inline-block;margin:0 6px;padding:0 8px;border-radius:9px;font-size:13px;font-weight:900;box-shadow:inset 0 0 0 1.5px var(--ink)}
-#close{width:44px;height:26px;border-radius:8px;background:#e9dcc0;font-weight:900}
-#acts{grid-column:1/-1;display:flex;gap:7px}
-#acts button{flex:1;height:41px;border-radius:10px;background:var(--blue);color:#fff;font-weight:900}
+#does{display:block}
+#close{width:36px;height:34px;border-radius:8px;background:#e9dcc0;font-weight:900}
+#acts{grid-column:1/-1;display:flex;gap:6px}
+#acts button{flex:1 1 auto;height:42px;padding:0 6px;border-radius:10px;background:var(--blue);color:#fff;font-weight:900;font-size:14px;white-space:nowrap}
 #acts #raise{background:var(--hot)}
 #acts #sell{background:#e9dcc0;color:var(--ink)}
 #acts button:disabled{background:#d8cdb6;color:#84795f}
-.wide #app{display:grid;grid-template:auto 1fr/min(100vw - 350px,(100vh - 36px)*.619) minmax(200px,350px);justify-content:center;gap:0 28px;padding:14px 18px 18px}
-.wide #top{grid-area:1/2;flex-wrap:wrap;height:auto;gap:8px 13px;font-size:19px;padding:4px 0 12px}
-.wide #wave{margin:0}
-.wide #mid{grid-area:1/1/3/2;}
-.wide #info{height:auto;padding:12px}
-.wide #dock{grid-area:2/2;align-content:start;gap:12px;overflow:auto;padding:3px}
-.wide #plan{flex-wrap:wrap;height:auto}
-.wide #coming{flex:1 0 100%;min-height:42px;gap:14px;font-size:17px}
-.wide #coming canvas{width:42px;height:42px}
-.wide #go{flex:1;height:54px;font-size:20px}
-.wide #shop{grid-template-columns:1fr;gap:7px}
-.wide #shop button{grid-template:auto auto/54px 1fr auto;justify-items:start;align-items:center;height:62px;padding:3px 14px 3px 6px;column-gap:8px;text-align:left}
-.wide #shop canvas{grid-row:1/3;width:54px;height:54px}
-.wide #shop b{font-size:16px;align-self:end}
-.wide #shop small{display:block;grid-area:2/2;font-size:13px;align-self:start}
-.wide #shop i{grid-area:1/3/3/4;font-size:19px}
-@media(max-height:700px){.wide #shop button{height:48px}.wide #shop canvas{width:42px;height:42px}.wide #shop small{display:none}.wide #shop b{grid-row:1/3;align-self:center}.wide #info{height:auto;padding:12px}
-.wide #dock{gap:7px}.wide #coming{min-height:0}.wide #coming canvas{width:32px;height:32px}.wide #go{height:44px}}
-@media(max-height:480px){.wide #shop{grid-template-columns:1fr 1fr}}
+#dock{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:4px 0 0}
+#plan{display:contents}
+#coming,#about{grid-area:1/1;align-self:center;height:48px;margin:0;padding:0}
+#coming{display:flex;align-items:center;gap:8px;list-style:none;overflow:hidden}
+#coming li{display:flex;align-items:center;gap:1px;font-weight:900}
+#coming canvas{width:34px;height:34px}
+#about{display:grid;align-items:center;font-size:14px;font-weight:700}
+#go{grid-area:1/2;height:46px;min-width:128px;padding:0 14px;border-radius:12px;background:var(--hot);font-size:17px;font-weight:900;box-shadow:0 4px 0 #a3134a}
+#go:active{translate:0 3px;box-shadow:0 1px 0 #a3134a}
+#go:disabled{background:var(--deep);box-shadow:none;color:#aab6ff}
+#shop{grid-area:2/1/3/3;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#shop button{display:grid;justify-items:center;align-content:center;height:80px;border-radius:12px;background:var(--paper);color:var(--ink);touch-action:none;line-height:1.15}
+#shop canvas{width:44px;height:44px;pointer-events:none}
+#shop b{font-size:13px}
+#shop i{font-style:normal;font-weight:900;font-size:13px;color:#a3134a}
+#shop .on{background:var(--sun);box-shadow:0 0 0 3px var(--hot)}
+#shop .poor{opacity:.5}
+#level,#road{color:#c9d2ff;font-size:15px}
+body:not(.wide) #road,body:not(.wide) #level{display:none}
+.wide #app{padding:8px 14px 12px}
+.wide #top{gap:18px}
+@media(min-width:900px){
+.wide #dock{grid-template-columns:minmax(0,1fr) minmax(0,640px) minmax(0,1fr);align-items:center;gap:18px;padding-top:8px}
+.wide #coming{flex-wrap:wrap;justify-content:flex-end;gap:2px 12px;height:auto}
+.wide #about{justify-content:end;text-align:right;height:auto;font-size:15px}
+.wide #shop{grid-area:1/2;gap:8px}
+.wide #shop button{height:92px}
+.wide #shop canvas{width:54px;height:54px}
+.wide #shop b,.wide #shop i{font-size:14px}
+.wide #go{grid-area:1/3;justify-self:start;height:60px;min-width:170px;font-size:19px}
+}
+@media(max-height:560px){.wide #shop button{height:62px}.wide #shop canvas{width:34px;height:34px}.wide #top{height:32px}.sq{height:32px}}
 
 .panel{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:16px;padding:calc(20px + var(--t)) 22px calc(24px + var(--b));text-align:center;background:#1b2a8ae0;overflow:auto}
-#title{align-content:end;background:linear-gradient(#1b2a8a00 25%,#1b2a8ae8 58%,#1b2a8a)}
+#title{align-content:center;gap:14px;background:#1b2a8ad9}
+#levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(940px,100%)}
+#levels button{display:grid;gap:3px;padding:10px 10px 12px;border-radius:14px;background:var(--paper);color:var(--ink);text-align:left;box-shadow:0 6px 0 #0004;align-content:start}
+#levels button:hover{background:var(--sun)}
+#levels canvas{width:100%;border-radius:8px;margin-bottom:5px}
+#levels b{font-size:18px;font-weight:900}
+#levels span{font-size:14px}
+#levels i{font-style:normal;font-size:14px;font-weight:900;color:#a3134a}
+@media(max-width:600px){#levels{grid-template-columns:1fr;gap:9px}#levels button{grid-template-columns:132px 1fr;column-gap:12px;padding:8px}#levels canvas{grid-row:1/5;margin:0}#levels b{font-size:17px}#title p{font-size:15px}}
 body:not(.playing) #top,body:not(.playing) #dock{visibility:hidden}
+#title .plain{min-height:40px}
 h1,h2{margin:0;font-weight:900;line-height:1.02;letter-spacing:-.02em}
-h1{font-size:clamp(66px,19vmin,140px);text-shadow:0 .06em 0 var(--hot)}
+h1{font-size:clamp(52px,13vmin,104px);text-shadow:0 .06em 0 var(--hot)}
 h2{font-size:clamp(48px,13vmin,92px)}
 .panel p{margin:0;max-width:27em;font-size:17px;font-weight:600;text-wrap:balance}
 .big{min-height:58px;padding:0 40px;border-radius:14px;background:var(--hot);font-size:22px;font-weight:900;box-shadow:0 6px 0 #a3134a}
@@ -95,19 +102,20 @@ h2{font-size:clamp(48px,13vmin,92px)}
   <div id="top">
     <span title="首页的生命"><svg viewBox="0 0 20 20" role="img" aria-label="生命"><path fill="#ff5470" d="M10 18C-4 9 3-1 10 5c7-6 14 4 0 13z"/></svg><b id="lives"></b></span>
     <span title="字节"><svg viewBox="0 0 20 20" role="img" aria-label="字节"><circle cx="10" cy="10" r="9" fill="#ffd43b"/><path d="M7 5h4a2.500 2.500 0 0 1 0 5H7zm0 5h5a2.500 2.500 0 0 1 0 5H7z" fill="none" stroke="#141b4d" stroke-width="2"/></svg><b id="money"></b></span>
-    <span id="wave"></span>
+    <span id="level"></span><span id="wave"></span><span id="road"></span>
     <button class="sq" id="fast" title="速度 (F)" aria-label="速度"></button><button class="sq" id="pause" aria-label="暂停"><i></i></button>
   </div>
-  <div id="mid"><canvas id="board" aria-label="地图"></canvas><div id="tip"></div><div id="toast" role="status"></div></div>
+  <div id="mid"><canvas id="board" aria-label="地图"></canvas>
+    <div id="info" hidden><p><span id="who"></span><span id="rank"></span><span id="does"></span></p><button id="close" aria-label="关闭">×</button><div id="acts"><button id="raise"></button><button id="turn">转向</button><button id="sell"></button></div></div>
+    <div id="tip"></div><div id="toast" role="status"></div></div>
   <div id="dock">
     <div id="plan"><ul id="coming"></ul><div id="about" hidden></div><button id="go"></button></div>
-    <div id="info" hidden><p><span id="who"></span><span id="rank"></span><span id="does"></span></p><button id="close" aria-label="关闭">×</button><div id="acts"><button id="raise"></button><button id="turn">转向</button><button id="sell"></button></div></div>
     <div id="shop"></div>
   </div>
 </div>
-<section class="panel" id="title"><h1>守住首页</h1><p>用动物和网页积木摆出迷宫，让弹窗绕远路，再把它们推进 404 坑。守住十波就赢。</p><div class="row"><button class="big" id="start">开始</button><button class="plain mute">关掉声音</button></div><p id="keys">空格开波，1 到 6 选动物，U 升级，R 转向，X 卖掉，F 加速，Esc 暂停</p></section>
-<section class="panel" id="paused" hidden><h2>暂停</h2><button class="big" id="resume">继续</button><div class="row"><button class="plain" id="restart">重新开始</button><button class="plain mute">关掉声音</button></div></section>
-<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><button class="big" id="again">再来一局</button><p id="best"></p></section>
+<section class="panel" id="title"><h1>守住首页</h1><p>用动物和网页积木摆出迷宫，让弹窗绕远路，再把它们推进 404 坑。选一关开始。</p><div id="levels"></div><button class="plain mute">关掉声音</button><p id="keys">空格开波，1 到 6 选动物，U 升级，R 转向，X 卖掉，F 加速，Esc 暂停</p></section>
+<section class="panel" id="paused" hidden><h2>暂停</h2><button class="big" id="resume">继续</button><div class="row"><button class="plain" id="restart">重新开始</button><button class="plain" id="list">换一关</button><button class="plain mute">关掉声音</button></div></section>
+<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><p id="best"></p><button class="big" id="next">下一关</button><button class="big" id="again">再来一局</button><button class="plain" id="list2">换一关</button></section>
 <script src="siege.js"></script>
 </body>
 </html>

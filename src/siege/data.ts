@@ -1,20 +1,30 @@
 // Everything about the siege that is a number: the map, the animals, the foes and the waves.
 
-export const COLS = 9;
-export const ROWS = 14;
 export type Cell = [number, number];
-export const START: Cell = [4, 0];
-export const HOME: Cell = [4, 13];
-export const PITS: Cell[] = [[7, 3], [1, 6], [8, 9]];
-
 export type BlockKind = 'image' | 'card' | 'button';
-/** Pieces of the page that the player may drag about between waves: [kind, column, row, width]. */
-export const BLOCKS: [BlockKind, number, number, number][] = [
-  ['image', 0, 3, 3], ['card', 3, 3, 2], ['card', 4, 6, 3], ['button', 8, 6, 1], ['image', 0, 9, 3], ['card', 1, 11, 2],
-];
+/** Each wave: [kind, how many, seconds between two, seconds before the first]. */
+export type Wave = [FoeKind, number, number, number][];
+/** A map is laid out for a wide screen, foes going from left to right. On an upright one it is shown on its side. */
+export interface Level {
+  id: string;
+  name: string;
+  about: string;
+  cols: number;
+  rows: number;
+  starts: Cell[];
+  home: Cell;
+  pits: Cell[];
+  /** Parts of the page that never move: [column, row, width, height]. */
+  walls: [number, number, number, number][];
+  /** Pieces that the player may drag about between waves: [kind, column, row, width, height]. */
+  blocks: [BlockKind, number, number, number, number][];
+  money: number;
+  /** Health of all foes here, 1 being as in FOES. */
+  hard: number;
+  waves: Wave[];
+}
 
 export const LIVES = 20;
-export const MONEY = 200;
 
 export type Kind = 'badger' | 'kangaroo' | 'fox' | 'flamingo' | 'snail' | 'puffer';
 export const KINDS: Kind[] = ['badger', 'kangaroo', 'fox', 'flamingo', 'snail', 'puffer'];
@@ -76,18 +86,73 @@ export const NOISE = { range: 1.7, haste: 1.3 };
 /** The full-screen ad leaves a popup behind every so many seconds. */
 export const LITTER = 5;
 
-/** Each wave: [kind, how many, seconds between two, seconds before the first]. */
-export const WAVES: [FoeKind, number, number, number][][] = [
-  [['popup', 8, 1.3, 0]],
-  [['popup', 13, 1, 0]],
-  [['popup', 8, 1, 0], ['timer', 7, 0.8, 7]],
-  [['cookie', 2, 6, 0], ['popup', 12, 1, 3]],
-  [['popup', 14, 0.8, 0], ['note', 3, 2.5, 4]],
-  [['timer', 14, 0.6, 0], ['cookie', 4, 3, 4]],
-  [['video', 3, 5, 0], ['popup', 18, 0.7, 2]],
-  [['note', 7, 1.6, 0], ['cookie', 5, 2.6, 2], ['timer', 9, 0.7, 10]],
-  [['video', 4, 4, 0], ['popup', 16, 0.7, 1], ['cookie', 4, 3, 6], ['note', 5, 2, 8]],
-  [['popup', 14, 0.8, 0], ['boss', 1, 1, 6], ['timer', 12, 0.8, 16], ['video', 2, 6, 18]],
+export const LEVELS: Level[] = [
+  {
+    id: 'shop', name: '商品页', about: '一个入口，空地多，适合练手',
+    cols: 18, rows: 10, starts: [[0, 4]], home: [17, 5],
+    pits: [[4, 8], [8, 1], [12, 8]],
+    walls: [],
+    blocks: [['image', 4, 0, 1, 3], ['card', 4, 5, 1, 2], ['card', 8, 4, 1, 3], ['button', 8, 9, 1, 1], ['image', 12, 1, 1, 3], ['card', 14, 6, 1, 2], ['card', 6, 7, 1, 2]],
+    money: 220, hard: 0.85,
+    waves: [
+      [['popup', 8, 1.3, 0]],
+      [['popup', 13, 1, 0]],
+      [['popup', 8, 1, 0], ['timer', 7, 0.8, 7]],
+      [['cookie', 2, 6, 0], ['popup', 12, 1, 3]],
+      [['popup', 14, 0.8, 0], ['note', 3, 2.5, 4]],
+      [['timer', 14, 0.6, 0], ['cookie', 4, 3, 4]],
+      [['video', 3, 5, 0], ['popup', 18, 0.7, 2]],
+      [['note', 7, 1.6, 0], ['cookie', 5, 2.6, 2], ['timer', 9, 0.7, 10]],
+      [['video', 4, 4, 0], ['popup', 16, 0.7, 1], ['cookie', 4, 3, 6], ['note', 5, 2, 8]],
+      [['popup', 14, 0.8, 0], ['boss', 1, 1, 6], ['timer', 12, 0.8, 16], ['video', 2, 6, 18]],
+    ],
+  },
+  {
+    id: 'forum', name: '评论区', about: '上下两个入口，两边都要守',
+    cols: 20, rows: 11, starts: [[0, 1], [0, 9]], home: [19, 5],
+    pits: [[4, 5], [9, 2], [9, 8], [14, 5]],
+    walls: [[1, 4, 2, 3], [6, 5, 3, 1]],
+    blocks: [['card', 4, 2, 1, 2], ['card', 4, 7, 1, 2], ['image', 12, 0, 1, 3], ['image', 12, 8, 1, 3], ['card', 14, 2, 1, 2], ['card', 14, 7, 1, 2], ['button', 17, 5, 1, 1], ['image', 16, 0, 1, 3]],
+    money: 300, hard: 1,
+    waves: [
+      [['popup', 12, 1, 0]],
+      [['popup', 12, 0.8, 0], ['timer', 6, 0.8, 6]],
+      [['popup', 10, 0.8, 0], ['cookie', 2, 5, 3]],
+      [['timer', 16, 0.5, 0], ['note', 4, 2, 4]],
+      [['cookie', 6, 2.5, 0], ['popup', 12, 0.7, 4]],
+      [['video', 2, 6, 0], ['popup', 20, 0.6, 1]],
+      [['note', 9, 1.2, 0], ['timer', 14, 0.6, 5]],
+      [['video', 4, 4, 0], ['cookie', 6, 2.4, 2], ['popup', 12, 0.6, 8]],
+      [['timer', 24, 0.4, 0], ['note', 6, 1.5, 4], ['video', 3, 4, 8]],
+      [['cookie', 10, 1.6, 0], ['popup', 20, 0.5, 3], ['note', 6, 1.5, 12]],
+      [['video', 7, 2.6, 0], ['timer', 18, 0.5, 5], ['cookie', 5, 2, 12]],
+      [['popup', 18, 0.6, 0], ['boss', 1, 1, 5], ['video', 4, 4, 12], ['timer', 16, 0.6, 18], ['note', 5, 2, 20]],
+    ],
+  },
+  {
+    id: 'checkout', name: '结算页', about: '长走廊加岔路，中途就有一个首领',
+    cols: 22, rows: 12, starts: [[0, 2], [0, 9]], home: [21, 6],
+    pits: [[5, 1], [5, 10], [10, 5], [10, 6], [16, 2], [16, 9]],
+    walls: [[2, 5, 6, 2], [13, 4, 1, 4], [18, 3, 1, 2], [18, 7, 1, 2]],
+    blocks: [['card', 5, 3, 1, 2], ['card', 5, 7, 1, 2], ['image', 10, 1, 1, 3], ['image', 10, 8, 1, 3], ['card', 13, 1, 1, 2], ['card', 13, 9, 1, 2], ['image', 16, 4, 1, 3], ['button', 18, 0, 1, 1], ['button', 18, 11, 1, 1], ['card', 8, 9, 1, 2]],
+    money: 340, hard: 0.72,
+    waves: [
+      [['popup', 14, 0.9, 0]],
+      [['timer', 14, 0.7, 0]],
+      [['popup', 14, 0.7, 0], ['cookie', 3, 4, 3]],
+      [['note', 6, 1.5, 0], ['popup', 14, 0.7, 2]],
+      [['video', 3, 5, 0], ['timer', 14, 0.6, 3]],
+      [['cookie', 8, 2, 0], ['popup', 14, 0.6, 4]],
+      [['popup', 14, 0.7, 0], ['boss', 1, 1, 6]],
+      [['note', 12, 1, 0], ['timer', 20, 0.5, 4]],
+      [['video', 6, 3, 0], ['cookie', 6, 2.4, 3], ['popup', 14, 0.6, 8]],
+      [['timer', 30, 0.35, 0], ['cookie', 8, 2, 4]],
+      [['popup', 34, 0.4, 0], ['note', 10, 1.2, 5], ['video', 3, 4, 8]],
+      [['video', 10, 2, 0], ['timer', 16, 0.6, 8]],
+      [['cookie', 14, 1.3, 0], ['note', 12, 1, 6], ['popup', 20, 0.5, 10]],
+      [['popup', 20, 0.5, 0], ['boss', 2, 12, 4], ['video', 6, 3, 10], ['timer', 20, 0.5, 18], ['note', 8, 1.5, 22]],
+    ],
+  },
 ];
 /** Health of a wave's foes, wave 0 being the first. */
 export const growth = (wave: number, hard = 1): number => (1 + 0.13 * wave + 0.022 * wave * wave) * hard;

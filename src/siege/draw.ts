@@ -1,6 +1,8 @@
 // Draws the board: the page as ground, its pieces as walls, the animals, the foes and what they do.
+// A map lies on its side on an upright screen. `flip` swaps the two axes of everything that comes in,
+// so all the drawing below knows only what is seen.
 import { foePic } from '../game/tide/art';
-import { ANIMALS, COLS, FOES, HOME, KINDS, PITS, ROWS, START, type BlockKind, type Cell, type FoeKind, type Kind } from './data';
+import { ANIMALS, FOES, KINDS, type BlockKind, type Cell, type FoeKind, type Kind, type Level } from './data';
 import { DIRS, type Bug, type Ev, type Pet, type Sim } from './sim';
 import { T } from './words';
 
@@ -16,13 +18,25 @@ export const HEAD = 0.55;
 /** How big a foe's picture is drawn. */
 const SIZE: Record<FoeKind, number> = { popup: 1, timer: 0.85, cookie: 0.72, crumb: 1, video: 0.76, note: 0.72, boss: 0.62 };
 
-export interface Ghost { kind?: Kind; block?: { kind: BlockKind; w: number }; x: number; y: number; px: number; py: number; ok: boolean; road: Cell[]; dir: number }
+export interface Ghost { kind?: Kind; block?: { kind: BlockKind; w: number; h: number }; x: number; y: number; px: number; py: number; ok: boolean; roads: Cell[][]; dir: number }
+const TURN = [1, 0, 3, 2];
+const swap = <T extends { x: number; y: number }>(o: T): T => ({ ...o, x: o.y, y: o.x });
+const turned = (c: Cell): Cell => [c[1], c[0]];
+
 export interface Look { ghost: Ghost | null; picked: number; drag: number; build: boolean; flyers: boolean }
 
 interface Fx { t: number; life: number; draw: (g: CanvasRenderingContext2D, k: number) => void; under?: boolean }
 
 export class Board {
   c = 40;
+  /** The map on its side. */
+  flip = false;
+  cols = 18;
+  rows = 10;
+  /** How far the picture is scrolled down, and how far it can be, in pixels. */
+  cam = 0;
+  slack = 0;
+  private bugs: Bug[] = [];
   private g: CanvasRenderingContext2D;
   private art: HTMLCanvasElement;
   private fx: Fx[] = [];
@@ -41,19 +55,34 @@ export class Board {
     a.imageSmoothingEnabled = false;
     a.drawImage(sheet, 0, 0, this.art.width, this.art.height);
   }
-  size(w: number, h: number): void {
+  size(w: number, h: number, map: Level, flip: boolean): void {
     this.dpr = Math.min(2, devicePixelRatio || 1);
-    this.c = Math.max(18, Math.floor(Math.min(w / COLS, h / (ROWS + HEAD))));
-    const [W, H] = [this.c * COLS, Math.round(this.c * (ROWS + HEAD))];
+    this.flip = flip;
+    [this.cols, this.rows] = flip ? [map.rows, map.cols] : [map.cols, map.rows];
+    // All of it if the cells stay big enough for a finger, else as wide as the screen, to be scrolled.
+    this.c = Math.max(16, Math.floor(Math.min(w / this.cols, h / (this.rows + HEAD))));
+    if (flip && this.c < 38) this.c = Math.max(this.c, Math.min(38, Math.floor(w / this.cols)));
+    const W = this.c * this.cols;
+    const full = Math.round(this.c * (this.rows + HEAD));
+    const H = Math.min(full, Math.floor(h));
+    this.slack = full - H;
+    this.cam = Math.max(0, Math.min(this.slack, this.cam));
     this.el.width = W * this.dpr;
     this.el.height = H * this.dpr;
     this.el.style.width = `${W}px`;
     this.el.style.height = `${H}px`;
   }
-  /** A place on the screen, in cells, with whole numbers in the middle of one. */
+  scroll(by: number): void { this.cam = Math.max(0, Math.min(this.slack, this.cam + by)); }
+  /** A place on the screen as a place on the map, with whole numbers in the middle of a cell. */
   toCell(x: number, y: number): [number, number] {
     const r = this.el.getBoundingClientRect();
-    return [(x - r.left) / this.c - 0.5, (y - r.top) / this.c - HEAD - 0.5];
+    const [u, v] = [(x - r.left) / this.c - 0.5, (y - r.top + this.cam) / this.c - HEAD - 0.5];
+    return this.flip ? [v, u] : [u, v];
+  }
+  /** The other way round: the middle of a cell, from the corner of the picture. */
+  toPicture(x: number, y: number): [number, number] {
+    if (this.flip) [x, y] = [y, x];
+    return [(x + 0.5) * this.c, (y + 0.5 + HEAD) * this.c - this.cam];
   }
   clear(): void { this.fx = []; this.flash.clear(); }
 
@@ -82,9 +111,9 @@ export class Board {
     }
     return p.h * k;
   }
-  block(g: CanvasRenderingContext2D, kind: BlockKind, x: number, y: number, w: number): void {
+  block(g: CanvasRenderingContext2D, kind: BlockKind, x: number, y: number, w: number, h = 1): void {
     const { c } = this;
-    const [X, Y, W, H] = [x + c * 0.04, y - c * 0.12, w * c - c * 0.08, c * 0.82];
+    const [X, Y, W, H] = [x + c * 0.04, y - c * 0.12, w * c - c * 0.08, h * c - c * 0.18];
     const box = (yy: number, fill: string) => { g.fillStyle = fill; g.beginPath(); g.roundRect(X, yy, W, H, c * 0.12); g.fill(); };
     box(Y + c * 0.24, INK + '30');
     box(Y + c * 0.18, kind === 'button' ? '#b4540a' : '#5b6cc9');
@@ -95,16 +124,15 @@ export class Board {
     g.clip();
     if (kind === 'image') {
       g.fillStyle = '#fff3b0';
-      g.beginPath(); g.arc(X + W * 0.78, Y + H * 0.3, H * 0.15, 0, 7); g.fill();
+      g.beginPath(); g.arc(X + W * 0.76, Y + H * 0.24, c * 0.13, 0, 7); g.fill();
       for (const [a, top, col] of [[0.3, 0.28, '#3b6fd8'], [0.6, 0.45, '#2b55b8']] as const) {
         g.fillStyle = col;
-        g.beginPath(); g.moveTo(X + W * a - H, Y + H); g.lineTo(X + W * a, Y + H * top); g.lineTo(X + W * a + H, Y + H); g.fill();
+        g.beginPath(); g.moveTo(X + W * a - Math.min(H, c * 1.1), Y + H); g.lineTo(X + W * a, Y + H * top); g.lineTo(X + W * a + Math.min(H, c * 1.1), Y + H); g.fill();
       }
     } else if (kind === 'card') {
       g.fillStyle = '#ff3d7f'; g.fillRect(X + c * 0.16, Y + c * 0.16, W * 0.42, c * 0.13);
       g.fillStyle = '#b9c1de';
-      g.fillRect(X + c * 0.16, Y + c * 0.39, W - c * 0.32, c * 0.08);
-      g.fillRect(X + c * 0.16, Y + c * 0.56, W * 0.6, c * 0.08);
+      for (let i = 0; Y + c * (0.39 + i * 0.17) < Y + H - c * 0.1; i++) g.fillRect(X + c * 0.16, Y + c * (0.39 + i * 0.17), (W - c * 0.32) * (i % 3 === 1 ? 0.65 : 1), c * 0.08);
     } else {
       g.fillStyle = '#fff'; g.font = `900 ${c * 0.28}px ${FONT}`; g.textAlign = 'center'; g.fillText('购买', X + W / 2, Y + H * 0.62);
     }
@@ -112,6 +140,41 @@ export class Board {
     g.strokeStyle = '#27336b';
     g.lineWidth = Math.max(1.5, c * 0.035);
     g.beginPath(); g.roundRect(X, Y, W, H, c * 0.12); g.stroke();
+  }
+
+  /** A part of the page that stays where it is. */
+  private wall(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+    const { c } = this;
+    const [X, Y, W, H] = [x + c * 0.03, y - c * 0.16, w * c - c * 0.06, h * c - c * 0.1];
+    g.fillStyle = '#141b4d'; g.beginPath(); g.roundRect(X, Y + c * 0.2, W, H, c * 0.1); g.fill();
+    g.fillStyle = '#3a4590'; g.beginPath(); g.roundRect(X, Y, W, H, c * 0.1); g.fill();
+    g.fillStyle = '#5663b8';
+    for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { g.beginPath(); g.roundRect(X + (u + 0.2) * c, Y + (v + 0.24) * c, c * 0.54, c * 0.42, c * 0.07); g.fill(); }
+    g.strokeStyle = '#141b4d'; g.lineWidth = Math.max(1.5, c * 0.035); g.beginPath(); g.roundRect(X, Y, W, H, c * 0.1); g.stroke();
+  }
+  private house(g: CanvasRenderingContext2D, x: number, y: number): void {
+    const { c } = this;
+    g.fillStyle = '#1b2a8a'; g.beginPath(); g.roundRect(x + c * 0.04, y + c * 0.12, c * 0.92, c * 0.86, c * 0.12); g.fill();
+    g.fillStyle = '#2f49e0'; g.beginPath(); g.roundRect(x + c * 0.04, y, c * 0.92, c * 0.84, c * 0.12); g.fill();
+    g.fillStyle = '#ff3d7f'; g.strokeStyle = '#141b4d'; g.lineWidth = c * 0.05; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x - c * 0.06, y + c * 0.12); g.lineTo(x + c * 0.5, y - c * 0.42); g.lineTo(x + c * 1.06, y + c * 0.12); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = '#fff'; g.font = `900 ${c * 0.36}px ${FONT}`; g.textAlign = 'center'; g.fillText(T.home, x + c * 0.5, y + c * 0.6);
+  }
+  /** A small picture of a whole level, for the list. */
+  static mini(map: Level, k: number): HTMLCanvasElement {
+    const el = document.createElement('canvas');
+    el.width = map.cols * k;
+    el.height = map.rows * k;
+    const g = el.getContext('2d')!;
+    const box = (x: number, y: number, w: number, h: number, color: string) => { g.fillStyle = color; g.fillRect(x * k + 1, y * k + 1, w * k - 2, h * k - 2); };
+    g.fillStyle = '#fffaf0'; g.fillRect(0, 0, el.width, el.height);
+    g.fillStyle = '#fbedd4'; for (let y = 0; y < map.rows; y++) for (let x = y % 2; x < map.cols; x += 2) g.fillRect(x * k, y * k, k, k);
+    for (const w of map.walls) box(...w, '#3a4590');
+    for (const [kind, x, y, w, h] of map.blocks) { box(x, y, w, h, '#27336b'); g.fillStyle = kind === 'button' ? '#ff9f1c' : kind === 'image' ? '#8fdcff' : '#fff'; g.fillRect(x * k + 3, y * k + 3, w * k - 6, h * k - 6); }
+    for (const [x, y] of map.pits) box(x, y, 1, 1, INK);
+    for (const [x, y] of map.starts) box(x, y, 1, 1, '#ff3d7f');
+    box(...map.home, 1, 1, '#2f49e0');
+    return el;
   }
 
   private float(x: number, y: number, s: string, color: string, size = 0.32): void {
@@ -136,7 +199,9 @@ export class Board {
       g.fillStyle = color;
       g.beginPath(); g.arc((x + 0.5) * c, (y + 0.6) * c, r * c * (0.4 + 0.6 * Math.sqrt(k)), 0, 7); g.fill();
     } });
-    const where = (id: number) => sim.s.bugs.find((b) => b.id === id);
+    if (this.flip) events = events.map((e) => ('x' in e ? { ...swap(e), ...('dir' in e ? { dir: TURN[e.dir] } : {}), ...('bx' in e ? { bx: e.by, by: e.bx } : {}) } : e));
+    const where = (id: number) => this.bugs.find((b) => b.id === id);
+    const home = this.flip ? turned(sim.map.home) : sim.map.home;
     for (const e of events) {
       if (e.t === 'hurt') this.flash.set(e.bug, 0.09);
       else if (e.t === 'smash') ring(e.x, e.y, e.r + 0.3, '#ffb02e', 0.3);
@@ -180,7 +245,7 @@ export class Board {
           g.translate((e.x + 0.5) * c, (e.y + 0.55) * c); g.rotate(k * 7); g.scale(1 - k, 1 - k); g.globalAlpha = 1 - k * 0.6;
           this.foe(g, e.kind, 0, c * 0.4, (c / 56) * SIZE[e.kind]);
         } });
-      } else if (e.t === 'leak') { this.float(HOME[0], HOME[1] - 0.6, `-${e.bite}`, '#ff5470', 0.5); this.shake = 0.25; }
+      } else if (e.t === 'leak') { this.float(home[0] - (this.flip ? 0 : 0.4), home[1] - 0.6, `-${e.bite}`, '#ff5470', 0.5); this.shake = 0.25; }
     }
     if (this.fx.length > 160) this.fx.splice(0, this.fx.length - 160);
   }
@@ -228,75 +293,78 @@ export class Board {
 
   draw(sim: Sim, dt: number, look: Look): void {
     const { g, c } = this;
-    const { s } = sim;
+    const { flip, cols, rows } = this;
+    const way = (c: Cell): Cell => (flip ? turned(c) : c);
+    const { map } = sim;
+    const pets = flip ? sim.s.pets.map((p) => ({ ...swap(p), dir: TURN[p.dir] })) : sim.s.pets;
+    const blocks = flip ? sim.s.blocks.map((b) => ({ ...swap(b), w: b.h, h: b.w })) : sim.s.blocks;
+    this.bugs = flip ? sim.s.bugs.map(swap) : sim.s.bugs;
+    const roads = (all: Cell[][]) => (flip ? all.map((r) => r.map(turned)) : all);
+    let { ghost } = look;
+    if (ghost && flip) ghost = { ...ghost, x: ghost.y, y: ghost.x, px: ghost.py, py: ghost.px, dir: TURN[ghost.dir], roads: roads(ghost.roads), block: ghost.block && { ...ghost.block, w: ghost.block.h, h: ghost.block.w } };
+    const home = way(map.home);
     this.time += dt;
     this.shake = Math.max(0, this.shake - dt);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.fillStyle = '#fffaf0';
-    g.fillRect(0, 0, c * COLS, c * (ROWS + HEAD));
+    g.fillRect(0, 0, c * cols, c * (rows + HEAD));
     const j = this.calm ? 0 : this.shake * c * 0.25;
-    g.translate((Math.random() - 0.5) * j, c * HEAD + (Math.random() - 0.5) * j);
+    g.translate((Math.random() - 0.5) * j, c * HEAD - this.cam + (Math.random() - 0.5) * j);
     g.fillStyle = '#fbedd4';
-    for (let y = 0; y < ROWS; y++) for (let x = y % 2; x < COLS; x += 2) g.fillRect(x * c, y * c, c, c);
+    for (let y = 0; y < rows; y++) for (let x = y % 2; x < cols; x += 2) g.fillRect(x * c, y * c, c, c);
 
-    // The way in and the home page.
+    // The ways in, and the home page.
     g.textAlign = 'center';
-    g.fillStyle = '#ff3d7f';
-    g.beginPath(); g.roundRect((START[0] - 0.75) * c, -c * 0.5, c * 2.5, c * 0.85, c * 0.2); g.fill();
-    g.fillStyle = '#fff'; g.font = `900 ${c * 0.36}px ${FONT}`;
-    g.fillText('弹窗入口', (START[0] + 0.5) * c, c * 0.06);
-    const hx = (HOME[0] - 1) * c;
-    const hy = HOME[1] * c;
-    g.fillStyle = '#1b2a8a'; g.beginPath(); g.roundRect(hx, hy + c * 0.12, c * 3, c * 0.84, c * 0.14); g.fill();
-    g.fillStyle = '#2f49e0'; g.beginPath(); g.roundRect(hx, hy, c * 3, c * 0.84, c * 0.14); g.fill();
-    g.fillStyle = '#fff'; g.font = `900 ${c * 0.42}px ${FONT}`; g.fillText('首页', (HOME[0] + 0.5) * c, hy + c * 0.57);
+    for (const [x, y] of map.starts.map(way)) {
+      g.fillStyle = '#ff3d7f';
+      g.beginPath(); g.roundRect((x + 0.03) * c, (y + 0.03) * c, c * 0.94, c * 0.94, c * 0.2); g.fill();
+      g.fillStyle = '#fff'; g.font = `900 ${c * 0.34}px ${FONT}`;
+      g.fillText(T.enter, (x + 0.5) * c, (y + 0.62) * c);
+    }
 
-    for (const [x, y] of PITS) {
+    for (const [x, y] of map.pits.map(way)) {
       g.fillStyle = '#c9b48f'; g.beginPath(); g.roundRect((x + 0.03) * c, (y + 0.03) * c, c * 0.94, c * 0.94, c * 0.2); g.fill();
       g.fillStyle = INK; g.beginPath(); g.roundRect((x + 0.08) * c, (y + 0.13) * c, c * 0.84, c * 0.81, c * 0.16); g.fill();
       g.fillStyle = '#ffd43b'; g.font = `900 ${c * 0.34}px ${FONT}`; g.fillText('404', (x + 0.5) * c, (y + 0.66) * c);
     }
-    for (const p of s.pets) if (p.kind === 'snail') {
+    for (const p of pets) if (p.kind === 'snail') {
       const r = ANIMALS.snail.range[p.lv] + 0.25;
       g.fillStyle = '#a6e22e66';
-      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (sim.dist[y * COLS + x] >= 0 && Math.hypot(x - p.x, y - p.y) <= r) { g.beginPath(); g.ellipse((x + 0.5) * c, (y + 0.55) * c, c * 0.42, c * 0.34, (x * 3 + y) % 3, 0, 7); g.fill(); }
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if ((flip ? sim.dist[x * map.cols + y] : sim.dist[y * map.cols + x]) >= 0 && Math.hypot(x - p.x, y - p.y) <= r) { g.beginPath(); g.ellipse((x + 0.5) * c, (y + 0.55) * c, c * 0.42, c * 0.34, (x * 3 + y) % 3, 0, 7); g.fill(); }
     }
-    const ghost = look.ghost;
-    this.dots(g, sim.path(), '#7a6cf0', look.build ? (ghost?.ok ? 0.25 : 0.9) : 0.3);
-    if (ghost?.ok) this.dots(g, ghost.road, '#ff3d7f', 0.95);
-    if (look.build) {
-      g.fillStyle = '#5a4bd0'; g.font = `900 ${Math.max(13, c * 0.32)}px ${FONT}`; g.textAlign = 'left';
-      g.fillText(T.road((ghost?.ok ? ghost.road : sim.path()).length - 1), c * 0.15, (HOME[1] + 0.6) * c);
-      g.textAlign = 'center';
-    }
+    const now = roads(sim.paths());
+    for (const r of now) this.dots(g, r, '#7a6cf0', look.build ? (ghost?.ok ? 0.25 : 0.9) : 0.3);
+    if (ghost?.ok) for (const r of ghost.roads) this.dots(g, r, '#ff3d7f', 0.95);
     if (look.flyers) {
       g.strokeStyle = '#1a9fd6'; g.lineWidth = c * 0.07; g.setLineDash([c * 0.3, c * 0.2]);
-      for (const d of [-3, 0, 3]) { g.beginPath(); g.moveTo((START[0] + d + 0.5) * c, 0); g.lineTo((HOME[0] + 0.5) * c, HOME[1] * c); g.stroke(); }
+      for (const k of [0.1, 0.5, 0.9]) { const [x, y] = way([-0.5, k * (map.rows - 1)]); g.beginPath(); g.moveTo((x + 0.5) * c, (y + 0.5) * c); g.lineTo((home[0] + 0.5) * c, (home[1] + 0.5) * c); g.stroke(); }
       g.setLineDash([]);
     }
-    const picked = s.pets.find((p) => p.id === look.picked);
+    const picked = pets.find((p) => p.id === look.picked);
     if (picked && !ghost) this.range(g, picked.kind, picked.x, picked.y, picked.lv);
     for (const f of this.fx) if (f.under) this.effect(f);
 
     // Everything that stands, from the back to the front.
     const things: [number, () => void][] = [];
-    for (const b of s.blocks) things.push([b.y + 0.2, () => { g.globalAlpha = b.id === look.drag ? 0.3 : 1; this.block(g, b.kind, b.x * c, b.y * c, b.w); g.globalAlpha = 1; }]);
-    for (const p of s.pets) things.push([p.y + 0.3, () => this.stand(p, look)]);
-    for (const b of s.bugs) if (b.kind !== 'note') things.push([b.y + 0.31, () => this.bug(sim, b, dt)]);
+    things.push([home[1] + 0.25, () => this.house(g, home[0] * c, home[1] * c)]);
+    for (const [x, y, w, h] of map.walls) things.push([(flip ? x + w : y + h) - 0.8, () => (flip ? this.wall(g, y * c, x * c, h, w) : this.wall(g, x * c, y * c, w, h))]);
+    for (const b of blocks) things.push([b.y + b.h - 0.8, () => { g.globalAlpha = b.id === look.drag ? 0.3 : 1; this.block(g, b.kind, b.x * c, b.y * c, b.w, b.h); g.globalAlpha = 1; }]);
+    for (const p of pets) things.push([p.y + 0.3, () => this.stand(p, look)]);
+    for (const b of this.bugs) if (b.kind !== 'note') things.push([b.y + 0.31, () => this.bug(sim, b, dt)]);
     things.sort((a, b) => a[0] - b[0]).forEach((t) => t[1]());
-    for (const b of s.bugs) if (b.kind === 'note') this.bug(sim, b, dt);
+    for (const b of this.bugs) if (b.kind === 'note') this.bug(sim, b, dt);
     if (picked && picked.kind === 'kangaroo' && !ghost) this.arrow(g, picked.x, picked.y, picked.dir);
     for (const f of this.fx) if (!f.under) this.effect(f);
     for (const f of this.fx) f.t += dt;
     this.fx = this.fx.filter((f) => f.t < f.life);
 
     if (ghost) {
-      const w = ghost.block?.w ?? 1;
+      const [w, h] = [ghost.block?.w ?? 1, ghost.block?.h ?? 1];
       g.fillStyle = ghost.ok ? '#2fbf7155' : '#e8263d66';
-      g.fillRect(ghost.x * c, ghost.y * c, w * c, c);
+      g.fillRect(ghost.x * c, ghost.y * c, w * c, h * c);
       if (ghost.kind && ghost.ok) this.range(g, ghost.kind, ghost.x, ghost.y, 0);
       g.globalAlpha = 0.85;
-      if (ghost.block) this.block(g, ghost.block.kind, ghost.px * c, ghost.py * c, w);
+      if (ghost.block) this.block(g, ghost.block.kind, ghost.px * c, ghost.py * c, w, h);
       else this.pet(g, ghost.kind!, (ghost.px + 0.5) * c, (ghost.py + 0.9) * c, c * 1.3, ghost.dir);
       g.globalAlpha = 1;
       if (ghost.kind === 'kangaroo' && ghost.ok) this.arrow(g, ghost.x, ghost.y, ghost.dir);

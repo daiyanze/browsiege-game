@@ -1,12 +1,12 @@
 // The rules of the siege. No drawing and no page in here: the balance tool runs it by itself.
 // The whole state is plain data. Places are in cells, whole numbers being the middle of one.
-import { ANIMALS, BLOCKS, COLS, CRUMBS, EARLY, FISTS, FOES, HOME, LITTER, LIVES, MONEY, NOISE, PITS, RAISE, REFUND, ROWS, SLAM, SLIME, START, WAVES, bonus, growth, type BlockKind, type Cell, type FoeKind, type Kind } from './data';
+import { ANIMALS, CRUMBS, EARLY, FISTS, FOES, LEVELS, LITTER, LIVES, NOISE, RAISE, REFUND, SLAM, SLIME, bonus, growth, type BlockKind, type Cell, type FoeKind, type Kind, type Level } from './data';
 
 export const HZ = 60;
 const DT = 1 / HZ;
 export const DIRS: Cell[] = [[0, 1], [1, 0], [-1, 0], [0, -1]];
 
-export interface Block { id: number; kind: BlockKind; x: number; y: number; w: number }
+export interface Block { id: number; kind: BlockKind; x: number; y: number; w: number; h: number }
 export interface Pet { id: number; kind: Kind; x: number; y: number; lv: number; cd: number; dir: number; paid: number; fresh: boolean; act: number; kills: number }
 export interface Bug {
   id: number; kind: FoeKind; x: number; y: number; hp: number; max: number;
@@ -34,80 +34,85 @@ export interface State {
   wave: number;
   phase: 'build' | 'wave' | 'won' | 'lost';
   blocks: Block[]; pets: Pet[]; bugs: Bug[];
-  queue: { at: number; kind: FoeKind; wave: number }[];
+  queue: { at: number; kind: FoeKind; wave: number; from: number }[];
   /** Waves that are begun but whose bonus is not paid. */
   owed: number[];
   stats: { killed: number; fell: number };
 }
 
-const at = (x: number, y: number) => y * COLS + x;
-const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
-export const isPit = (x: number, y: number) => PITS.some((p) => p[0] === x && p[1] === y);
-const isEnd = (x: number, y: number) => (x === START[0] && y === START[1]) || (x === HOME[0] && y === HOME[1]);
+/** The cells of a piece. */
+export const cells = (x: number, y: number, w = 1, h = 1): Cell[] => Array.from({ length: w * h }, (_, i): Cell => [x + (i % w), y + Math.floor(i / w)]);
 
 export class Sim {
   s: State;
   events: Ev[] = [];
   /** Steps to the home page from every cell, -1 where nobody can walk. */
-  dist: Int16Array = new Int16Array(COLS * ROWS);
+  dist: Int16Array;
 
-  constructor(private hard = 1, s?: State) {
+  constructor(public map: Level = LEVELS[0], private hard = 1, s?: State) {
     let id = 1;
     this.s = s ?? {
-      tick: 0, next: 100, money: MONEY, lives: LIVES, wave: 0, phase: 'build',
-      blocks: BLOCKS.map(([kind, x, y, w]) => ({ id: id++, kind, x, y, w })), pets: [], bugs: [], queue: [], owed: [], stats: { killed: 0, fell: 0 },
+      tick: 0, next: 100, money: map.money, lives: LIVES, wave: 0, phase: 'build',
+      blocks: map.blocks.map(([kind, x, y, w, h]) => ({ id: id++, kind, x, y, w, h })), pets: [], bugs: [], queue: [], owed: [], stats: { killed: 0, fell: 0 },
     };
     this.dist = this.field();
   }
+  private at(x: number, y: number): number { return y * this.map.cols + x; }
+  inside(x: number, y: number): boolean { return x >= 0 && y >= 0 && x < this.map.cols && y < this.map.rows; }
+  isPit(x: number, y: number): boolean { return this.map.pits.some((p) => p[0] === x && p[1] === y); }
+  private isEnd(x: number, y: number): boolean { return [this.map.home, ...this.map.starts].some((p) => p[0] === x && p[1] === y); }
 
   // ---- the map ------------------------------------------------------------------------------
   private solid(skip = 0): Uint8Array {
-    const g = new Uint8Array(COLS * ROWS);
-    for (const [x, y] of PITS) g[at(x, y)] = 1;
-    for (const b of this.s.blocks) if (b.id !== skip) for (let i = 0; i < b.w; i++) g[at(b.x + i, b.y)] = 1;
-    for (const p of this.s.pets) if (p.id !== skip) g[at(p.x, p.y)] = 1;
+    const g = new Uint8Array(this.map.cols * this.map.rows);
+    for (const [x, y] of this.map.pits) g[this.at(x, y)] = 1;
+    for (const w of this.map.walls) for (const [x, y] of cells(...w)) g[this.at(x, y)] = 1;
+    for (const b of this.s.blocks) if (b.id !== skip) for (const [x, y] of cells(b.x, b.y, b.w, b.h)) g[this.at(x, y)] = 1;
+    for (const p of this.s.pets) if (p.id !== skip) g[this.at(p.x, p.y)] = 1;
     return g;
   }
   /** The distances with some more cells filled, and the thing `skip` taken away. */
   field(extra: Cell[] = [], skip = 0): Int16Array {
     const g = this.solid(skip);
-    for (const [x, y] of extra) g[at(x, y)] = 1;
-    const d = new Int16Array(COLS * ROWS).fill(-1);
-    d[at(...HOME)] = 0;
-    const q: Cell[] = [HOME];
+    for (const [x, y] of extra) g[this.at(x, y)] = 1;
+    const d = new Int16Array(this.map.cols * this.map.rows).fill(-1);
+    d[this.at(...this.map.home)] = 0;
+    const q: Cell[] = [this.map.home];
     for (const [x, y] of q) for (const [dx, dy] of DIRS) {
       const [u, v] = [x + dx, y + dy];
-      if (!inside(u, v) || g[at(u, v)] || d[at(u, v)] >= 0) continue;
-      d[at(u, v)] = d[at(x, y)] + 1;
+      if (!this.inside(u, v) || g[this.at(u, v)] || d[this.at(u, v)] >= 0) continue;
+      d[this.at(u, v)] = d[this.at(x, y)] + 1;
       q.push([u, v]);
     }
     return d;
   }
   private step1(x: number, y: number, d = this.dist): Cell {
-    const n = d[at(x, y)];
-    for (const [dx, dy] of DIRS) if (inside(x + dx, y + dy) && d[at(x + dx, y + dy)] === n - 1) return [x + dx, y + dy];
+    const n = d[this.at(x, y)];
+    for (const [dx, dy] of DIRS) if (this.inside(x + dx, y + dy) && d[this.at(x + dx, y + dy)] === n - 1) return [x + dx, y + dy];
     return [x, y];
   }
-  path(d = this.dist): Cell[] {
-    const out: Cell[] = [START];
-    if (d[at(...START)] < 0) return [];
-    while (d[at(...out[out.length - 1])] > 0) out.push(this.step1(...out[out.length - 1], d));
+  /** The way from one of the entrances. */
+  path(d = this.dist, from = 0): Cell[] {
+    const out: Cell[] = [this.map.starts[from]];
+    if (d[this.at(...out[0])] < 0) return [];
+    while (d[this.at(...out[out.length - 1])] > 0) out.push(this.step1(...out[out.length - 1], d));
     return out;
   }
+  paths(d = this.dist): Cell[][] { return this.map.starts.map((_, i) => this.path(d, i)); }
   petAt(x: number, y: number): Pet | undefined { return this.s.pets.find((p) => p.x === x && p.y === y); }
-  blockAt(x: number, y: number): Block | undefined { return this.s.blocks.find((b) => b.y === y && x >= b.x && x < b.x + b.w); }
+  blockAt(x: number, y: number): Block | undefined { return this.s.blocks.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h); }
 
   /** Whether something may stand on these cells: the distances it would leave, or why not. */
-  fits(cells: Cell[], skip = 0): Int16Array | 'taken' | 'closed' {
+  fits(spots: Cell[], skip = 0): Int16Array | 'taken' | 'closed' {
     const g = this.solid(skip);
     const ground = this.s.bugs.filter((b) => b.kind !== 'note');
-    for (const [x, y] of cells) {
-      if (!inside(x, y) || g[at(x, y)] || isEnd(x, y)) return 'taken';
+    for (const [x, y] of spots) {
+      if (!this.inside(x, y) || g[this.at(x, y)] || this.isEnd(x, y)) return 'taken';
       for (const b of ground) if ((b.tx === x && b.ty === y) || (Math.round(b.x) === x && Math.round(b.y) === y) || (b.air && b.air.tx === x && b.air.ty === y)) return 'taken';
     }
-    const d = this.field(cells, skip);
-    if (d[at(...START)] < 0) return 'closed';
-    for (const b of ground) if (!b.air?.pit && d[at(b.tx, b.ty)] < 0) return 'closed';
+    const d = this.field(spots, skip);
+    if (this.map.starts.some((c) => d[this.at(...c)] < 0)) return 'closed';
+    for (const b of ground) if (!b.air?.pit && d[this.at(b.tx, b.ty)] < 0) return 'closed';
     return d;
   }
 
@@ -126,13 +131,13 @@ export class Sim {
   }
   /** The way a kangaroo had best look from here: at a pit beyond a free cell, else along the road. */
   facing(x: number, y: number): number {
-    const free = (u: number, v: number) => inside(u, v) && this.dist[at(u, v)] >= 0 && !(u === x && v === y);
+    const free = (u: number, v: number) => this.inside(u, v) && this.dist[this.at(u, v)] >= 0 && !(u === x && v === y);
     let best = 1;
     let score = -1;
-    const road = new Set(this.path().map((c) => at(...c)));
+    const road = new Set(this.paths().flat().map((c) => this.at(...c)));
     DIRS.forEach(([dx, dy], i) => {
       if (!free(x + dx, y + dy)) return;
-      const n = 1 + (isPit(x + 2 * dx, y + 2 * dy) ? 4 : 0) + (road.has(at(x + dx, y + dy)) ? 2 : 0);
+      const n = 1 + (this.isPit(x + 2 * dx, y + 2 * dy) ? 4 : 0) + (road.has(this.at(x + dx, y + dy)) ? 2 : 0);
       if (n > score) { score = n; best = i; }
     });
     return best;
@@ -156,7 +161,7 @@ export class Sim {
   /** Drags a block or an animal elsewhere, between waves only. */
   move(o: Block | Pet, x: number, y: number): boolean {
     if (this.locked) return false;
-    const d = this.fits('w' in o ? Array.from({ length: o.w }, (_, i): Cell => [x + i, y]) : [[x, y]], o.id);
+    const d = this.fits('w' in o ? cells(x, y, o.w, o.h) : [[x, y]], o.id);
     if (typeof d === 'string') return false;
     o.x = x;
     o.y = y;
@@ -164,12 +169,12 @@ export class Sim {
     if ('lv' in o) o.dir = this.facing(x, y);
     return true;
   }
-  get mayCall(): boolean { return (this.s.phase === 'build' || (this.s.phase === 'wave' && !this.s.queue.length)) && this.s.wave < WAVES.length; }
+  get mayCall(): boolean { return (this.s.phase === 'build' || (this.s.phase === 'wave' && !this.s.queue.length)) && this.s.wave < this.map.waves.length; }
   call(): boolean {
     const { s } = this;
     if (!this.mayCall) return false;
     if (s.phase === 'wave') s.money += EARLY;
-    for (const [kind, n, gap, wait] of WAVES[s.wave]) for (let i = 0; i < n; i++) s.queue.push({ at: s.tick + (wait + i * gap) * HZ, kind, wave: s.wave });
+    for (const [kind, n, gap, wait] of this.map.waves[s.wave]) for (let i = 0; i < n; i++) s.queue.push({ at: s.tick + (wait + i * gap) * HZ, kind, wave: s.wave, from: (i + s.wave) % this.map.starts.length });
     s.queue.sort((a, b) => a.at - b.at);
     s.owed.push(s.wave);
     s.wave++;
@@ -182,7 +187,7 @@ export class Sim {
   // ---- foes ---------------------------------------------------------------------------------
   private spawn(kind: FoeKind, x: number, y: number, hp: number): Bug {
     const id = this.s.next++;
-    const [tx, ty] = kind === 'note' ? HOME : [Math.round(x), Math.round(y)];
+    const [tx, ty] = kind === 'note' ? this.map.home : [Math.round(x), Math.round(y)];
     const b: Bug = { id, kind, x, y, hp, max: hp, tx, ty, slow: 0, stun: 0, hot: false, lane: ((id * 7919) % 13) / 13 - 0.5, walk: 0, litter: LITTER, air: null };
     this.s.bugs.push(b);
     return b;
@@ -201,7 +206,7 @@ export class Sim {
     this.events.push({ t: 'die', kind: b.kind, x: b.x, y: b.y, pay });
     if (b.kind === 'cookie') for (let i = 0; i < CRUMBS; i++) {
       const [x, y] = [b.air ? b.air.tx : b.tx, b.air ? b.air.ty : b.ty];
-      const from = this.dist[at(x, y)] < 0 ? null : [x, y];
+      const from = this.dist[this.at(x, y)] < 0 ? null : [x, y];
       if (!from) break;
       const c = this.spawn('crumb', b.x, b.y, FOES.crumb.hp * (b.max / FOES.cookie.hp));
       [c.tx, c.ty] = from;
@@ -214,8 +219,8 @@ export class Sim {
     const [dx, dy] = DIRS[dir];
     for (let i = 0; i < n; i++) {
       const [u, v] = [x + dx, y + dy];
-      if (inside(u, v) && isPit(u, v)) return { x: u, y: v, pit: true, wall: false, n: i + 1 };
-      if (!inside(u, v) || this.dist[at(u, v)] < 0) return { x, y, pit: false, wall: true, n: i };
+      if (this.inside(u, v) && this.isPit(u, v)) return { x: u, y: v, pit: true, wall: false, n: i + 1 };
+      if (!this.inside(u, v) || this.dist[this.at(u, v)] < 0) return { x, y, pit: false, wall: true, n: i };
       [x, y] = [u, v];
     }
     return { x, y, pit: false, wall: false, n };
@@ -235,7 +240,7 @@ export class Sim {
       if (k < 1) return;
       b.air = null;
       if (a.pit) {
-        const pay = Math.floor(FOES[b.kind].pay / 2);
+        const pay = Math.ceil(FOES[b.kind].pay / 2);
         this.s.money += pay;
         this.s.stats.fell++;
         b.hp = 0;
@@ -254,7 +259,7 @@ export class Sim {
     b.walk += go;
     if (b.kind === 'boss' && (b.litter -= DT) <= 0) {
       b.litter = LITTER;
-      const p = this.spawn('popup', b.x, b.y, FOES.popup.hp * growth(WAVES.length - 1, this.hard));
+      const p = this.spawn('popup', b.x, b.y, FOES.popup.hp * growth(this.map.waves.length - 1, this.hard * this.map.hard));
       p.tx = b.tx;
       p.ty = b.ty;
     }
@@ -266,7 +271,7 @@ export class Sim {
       b.x = b.tx;
       b.y = b.ty;
       go -= d;
-      if (b.tx === HOME[0] && b.ty === HOME[1]) {
+      if (b.tx === this.map.home[0] && b.ty === this.map.home[1]) {
         const { bite } = FOES[b.kind];
         b.hp = 0;
         this.s.lives = Math.max(0, this.s.lives - bite);
@@ -282,11 +287,11 @@ export class Sim {
   // ---- animals --------------------------------------------------------------------------------
   /** Steps left for a foe: the smaller, the more urgent. */
   private left(b: Bug): number {
-    if (b.kind === 'note') return Math.hypot(HOME[0] - b.x, HOME[1] - b.y);
-    return this.dist[at(b.tx, b.ty)] + Math.hypot(b.tx - b.x, b.ty - b.y);
+    if (b.kind === 'note') return Math.hypot(this.map.home[0] - b.x, this.map.home[1] - b.y);
+    return this.dist[this.at(b.tx, b.ty)] + Math.hypot(b.tx - b.x, b.ty - b.y);
   }
   private near(p: Pet, r: number, air: boolean): Bug[] {
-    return this.s.bugs.filter((b) => b.hp > 0 && (air || b.kind !== 'note') && b.y > -0.4 && Math.hypot(b.x - p.x, b.y - p.y) <= r + 0.25);
+    return this.s.bugs.filter((b) => b.hp > 0 && (air || b.kind !== 'note') && b.x > -0.4 && Math.hypot(b.x - p.x, b.y - p.y) <= r + 0.25);
   }
   private face(p: Pet, b: Bug): void {
     const dx = b.x - p.x;
@@ -300,7 +305,7 @@ export class Sim {
     if (p.kind === 'kangaroo') {
       const [dx, dy] = DIRS[p.dir];
       const power = a.power![p.lv];
-      const there = this.s.bugs.filter((b) => b.hp > 0 && !b.air && b.y > -0.4 && b.kind !== 'note' && Math.abs(b.x - p.x - dx) < 0.56 && Math.abs(b.y - p.y - dy) < 0.56);
+      const there = this.s.bugs.filter((b) => b.hp > 0 && !b.air && b.x > -0.4 && b.kind !== 'note' && Math.abs(b.x - p.x - dx) < 0.56 && Math.abs(b.y - p.y - dy) < 0.56);
       if (!there.length) return false;
       // Those it can shift come first, and of them the one with most health.
       there.sort((u, v) => +(this.heft(v) <= power) - +(this.heft(u) <= power) || v.hp - u.hp);
@@ -325,7 +330,7 @@ export class Sim {
       let best: { b: Bug; dir: number; n: number; to: ReturnType<Sim['throwTo']> } | null = null;
       let top = 0;
       for (const b of this.s.bugs) {
-        if (b.hp <= 0 || b.air || b.y < -0.4 || b.kind === 'note' || this.heft(b) > power) continue;
+        if (b.hp <= 0 || b.air || b.x < -0.4 || b.kind === 'note' || this.heft(b) > power) continue;
         const [x, y] = [Math.round(b.x), Math.round(b.y)];
         const [dx, dy] = [p.x - x, p.y - y];
         const n = Math.abs(dx + dy) - 1;
@@ -334,7 +339,7 @@ export class Sim {
         const to = this.throwTo(b, dir, n);
         if (to.wall && to.n < n) continue;
         // Into a pit, or back along the road. Never forward.
-        const gain = to.pit ? 100 + b.hp : this.dist[at(to.x, to.y)] - this.dist[at(b.tx, b.ty)];
+        const gain = to.pit ? 100 + b.hp : this.dist[this.at(to.x, to.y)] - this.dist[this.at(b.tx, b.ty)];
         if (gain > Math.max(1, top)) { top = gain; best = { b, dir, n, to }; }
       }
       if (!best) return false;
@@ -368,9 +373,9 @@ export class Sim {
     s.tick++;
     while (s.queue.length && s.queue[0].at <= s.tick) {
       const q = s.queue.shift()!;
-      const b = this.spawn(q.kind, START[0], -0.7, FOES[q.kind].hp * growth(q.wave, this.hard));
-      if (q.kind !== 'note') [b.tx, b.ty] = START;
-      else b.x = b.lane * 7 + START[0];
+      const b = this.spawn(q.kind, -0.7, this.map.starts[q.from][1], FOES[q.kind].hp * growth(q.wave, this.hard * this.map.hard));
+      if (q.kind !== 'note') [b.tx, b.ty] = this.map.starts[q.from];
+      else b.y = (b.lane * 0.8 + 0.5) * (this.map.rows - 1);
     }
     const noisy = s.bugs.filter((b) => b.kind === 'video');
     const snails = s.pets.filter((p) => p.kind === 'snail');
@@ -393,6 +398,6 @@ export class Sim {
     for (const n of s.owed) pay += bonus(n);
     s.owed = [];
     s.money += pay;
-    if (s.wave === WAVES.length) { s.phase = 'won'; this.events.push({ t: 'won' }); } else { s.phase = 'build'; this.events.push({ t: 'clear', n: s.wave, pay }); }
+    if (s.wave === this.map.waves.length) { s.phase = 'won'; this.events.push({ t: 'won' }); } else { s.phase = 'build'; this.events.push({ t: 'clear', n: s.wave, pay }); }
   }
 }
