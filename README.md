@@ -173,3 +173,14 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 队员图 `assets/escape/team.png` 由 `python3 tools/escape/sheet.py` 从主角和换装图去掉锤子生成，换主角后要重跑。
 - 更新官网：把 `dist-escape/escape.js` 复制成官网的 `site/play/escape.js`；改了 `web/escape.html` 的结构或样式，官网的 `templates/escape.html` 要一起改；画面大改后用 `node tools/escape/film.mjs <目录>` 重录卡片录像。
 - 测试：`node test/escape.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。
+
+## 守住首页（塔防，独立小游戏，小样）
+
+用动物和网页积木摆迷宫，让弹窗绕远路，再用袋鼠和狐狸把它们送进 404 坑，守住十波。一关，只有中文，还没上官网。
+
+- `node build.mjs --siege` 只生成 `dist-siege/`（`index.html` 和 `siege.js`），直接打开就能玩。
+- `src/siege/data.ts` 是全部数值：地图、坑、积木、动物、敌人、波次。`sim.ts` 是规则，不碰画面，状态是纯数据，没有随机。`draw.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。敌人的图借用 `src/game/tide/art.ts`。
+- 规则要点：弹窗走最短路，每次放东西都重算，会把路堵死的位置放不下；重量乘剩余血量比例不超过动物的力气才推得动；掉坑只给一半字节；开波后积木和动物不能挪。
+- 动物图 `assets/siege/animals.png` 由 `python3 tools/siege/sheet.py <带 assets/heroes 的分支>` 生成。
+- 调难度：`node tools/siege/balance.mjs [乱摆局数] [敌人血量倍数]`，跑 `bots.ts` 里的四种摆法、六种只用一种动物的摆法和乱摆的玩家。目标是乱摆几乎守不住，迷宫、推坑、两者都用这三种摆法都能赢。
+- 测试：`node test/siege.mjs`，加 `rules`、`mouse` 或 `touch` 只跑一部分。

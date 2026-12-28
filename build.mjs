@@ -4,6 +4,7 @@
 // extension with access to every site granted up front, for automated browser tests.
 // `node build.mjs --web` writes dist-web/, the popup tide on pages of our own, with mods.
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
+// `node build.mjs --siege` writes only dist-siege/, the tower defence.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -198,7 +199,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -229,6 +230,26 @@ async function makeEscape() {
 if (process.argv.includes('--escape')) {
   await makeEscape();
   console.log('built dist-escape');
+  process.exit();
+}
+
+// ---- the siege ------------------------------------------------------------------
+// A game of its own too. It borrows the pictures of the popup tide's foes.
+async function makeSiege() {
+  const out = 'dist-siege';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/siege.html', `${out}/index.html`);
+  const animals = { name: 'animals', setup(b) {
+    b.onResolve({ filter: /^virtual:animals$/ }, () => ({ path: 'animals', namespace: 'animals' }));
+    b.onLoad({ filter: /.*/, namespace: 'animals' }, () => ({ contents: readFileSync('assets/siege/animals.png'), loader: 'dataurl' }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/siege/main.ts'], outfile: `${out}/siege.js`, plugins: [animals] });
+}
+
+if (process.argv.includes('--siege')) {
+  await makeSiege();
+  console.log('built dist-siege');
   process.exit();
 }
 
