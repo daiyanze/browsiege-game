@@ -1,6 +1,9 @@
 // Who can be played. Each one trades a bit of speed and gun damage for a gift that goes off by
 // itself, as in the popup tide, so that a phone needs no further button. The gifts are in gifts.ts,
 // the words in hero-words.ts and the frames in assets/heroes/, one row of the sheet for each entry.
+import { CAST, type HeroId } from '../content/cast';
+export { CAST, type HeroId };
+
 /** Steps a second. Here, and not in sim.ts, because gifts.ts needs it before that has run. */
 export const HZ = 60;
 
@@ -14,7 +17,7 @@ export interface Hero {
 }
 const hero = (speed: number, dmg: number, cd: number, range: number, flies = false): Hero => ({ speed, dmg, cd, range, flies });
 
-/** The order is that of the sheet and of the choice. New ones go to the end. */
+/** In the order of CAST. */
 export const HEROES = {
   badger: hero(1, 1, 0, 0),
   croc: hero(0.97, 0.9, 2.4, 66),
@@ -52,9 +55,7 @@ export const HEROES = {
   llama: hero(1, 0.88, 6.5, 120),
   pig: hero(1, 0.92, 0, 0),
   lion: hero(1, 0.92, 5, 130),
-} satisfies Record<string, Hero>;
-export type HeroId = keyof typeof HEROES;
-export const CAST = Object.keys(HEROES) as HeroId[];
+} satisfies Record<HeroId, Hero>;
 
 /** The goat rams after so many seconds without a stop, that much faster. */
 export const RAM = { after: 1.1, speed: 1.1 };

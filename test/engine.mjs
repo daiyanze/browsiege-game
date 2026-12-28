@@ -12,12 +12,12 @@ function outside(dir) {
   const out = [];
   for (const f of files(dir)) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']*)'/g)) {
     const to = relative('.', join(dirname(f), m));
-    if (!`${to}/`.startsWith(`${dir}/`) && (dir === 'src/engine' || !/^src\/engine(\/index)?$/.test(to))) out.push(`${f}: ${m}`);
+    if (!`${to}/`.startsWith(`${dir}/`) && (dir === 'src/engine' || !/^src\/(engine(\/index)?|content\/\w+)$/.test(to))) out.push(`${f}: ${m}`);
   }
   return out;
 }
 /** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
-for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl', 'src/hoops']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl', 'src/hoops', 'src/combo', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
 
 // Just enough of a page for the parts that ask for one.
 let frames = [];
@@ -32,7 +32,7 @@ globalThis.addEventListener = page.addEventListener.bind(page);
 const res = await build({ entryPoints: ['src/engine/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Loop, Keys, Camera, keep, kept } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Loop, Keys, Camera, keep, keepText, kept, keptText } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -54,13 +54,15 @@ const { Loop, Keys, Camera, keep, kept } = await import('data:text/javascript;ba
   press('keydown', 'KeyA'); press('keydown', 'KeyD');
   check('the later of two sides counts', keys.axis('left', 'right') === 1);
   press('keyup', 'KeyD'); keys.flush();
+  check('a held key is not pressed again', keys.down('left') && !keys.hit('left') && (press('keydown', 'ArrowRight'), press('keyup', 'ArrowRight'), keys.hit('right')) && (keys.flush(), !keys.hit('right')));
   check('and then the other again', keys.axis('left', 'right') === -1);
   keys.clear(); on = false; press('keydown', 'KeyD');
   check('no keys while the game is off', !keys.down('right'));
 }
 {
-  store.set('bad', '{'); store.set('odd', '7'); keep('full', {}); keep('fine', { a: 1 });
+  store.set('bad', '{'); store.set('odd', '7'); keep('full', { b: 2 }); keep('fine', { a: 1 });
   check('what is kept, broken or refused does no harm', kept('fine').a === 1 && [kept('bad'), kept('odd'), kept('none')].every((v) => !Object.keys(v).length));
+  check('what the browser refuses is remembered until the page closes', kept('full').b === 2 && keptText('none') === '' && (keepText('full', 'abc'), keptText('full') === 'abc'));
 }
 {
   const cam = new Camera(1000, 500); cam.scale = 2;

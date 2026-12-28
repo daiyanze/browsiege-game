@@ -7,8 +7,11 @@ export class Loop {
   private before = 0;
   private asked = 0;
 
-  /** `dt` is in seconds and never more than `most`, so that a page that was away does not leap. */
-  constructor(private frame: (dt: number) => void, readonly hz = 60, private most = 0.1) {}
+  /**
+   * `dt` is in seconds and never more than `most`, so that a page that was away does not leap.
+   * Something with a time of its own may use `steps` and `reset` without a `frame` and without `start`.
+   */
+  constructor(private frame: (dt: number) => void = () => {}, readonly hz = 60, private most = 0.1) {}
 
   start(): void {
     cancelAnimationFrame(this.asked);
