@@ -148,6 +148,8 @@ for (const look of ['eyes', 'above']) {
   await page.screenshot({ path: `test/out/unpack-${look}-shop.png` });
   // Alone with one enemy that does nothing, straight up the middle.
   await get(() => { const s = unpack.sim.s; s.phase = 'live'; s.t = 60; s.bomb.state = 'safe_'; for (const p of s.people) if (p.id % 5) { p.hp = 0; } Object.assign(s.people[0], { x: 22.5, z: 20, yaw: 0, hp: 100000 }); Object.assign(s.people[5], { x: 22.5, z: 15, hp: 100000 }); });
+  // Pinned down, so that a mouse that stays put can hit it.
+  await get(() => { setInterval(() => Object.assign(unpack.sim.s.people[5], { x: 22.5, z: 15 }), 8); });
   if (look === 'above') { const [x, y] = await get(() => { const c = [innerWidth / 2, innerHeight / 2]; return [c[0], c[1] - 120]; }); await page.mouse.move(x, y); } else { await page.mouse.move(480, 270); await page.waitForTimeout(100); await get(() => { setInterval(() => { const [a, , , , , b] = unpack.sim.s.people; unpack.face(Math.atan2(b.x - a.x, a.z - b.z), -0.09 - a.kick * 0.8); }, 16); }); }
   await page.waitForTimeout(400);
   await page.mouse.down();
