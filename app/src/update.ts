@@ -39,7 +39,9 @@ export async function change(): Promise<void> {
 /** Looks for a newer version. True when one is here and waits for the next start. */
 export async function look(): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false;
-  const feed: Feed = await (await fetch(APP.feed, { cache: 'no-store' })).json();
+  const answer = await fetch(APP.feed, { cache: 'no-store' });
+  if (!answer.ok) return false;
+  const feed: Feed = await answer.json();
   if (!isFeed(feed) || !newer(feed.version, VERSION) || bad().includes(feed.version)) return false;
   const { bundles } = await Updater.list();
   if (bundles.some((b) => b.version === feed.version && (b.status === 'success' || b.status === 'pending'))) return true;

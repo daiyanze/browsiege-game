@@ -15,7 +15,7 @@ const phone = {
     start: () => run('adb', 'shell', 'am', 'start', '-W', '-n', `${ID}/.MainActivity`),
     kill: () => run('adb', 'shell', 'am', 'force-stop', ID),
     away: () => run('adb', 'shell', 'input', 'keyevent', '3'),
-    back: async () => { run('adb', 'shell', 'input', 'keyevent', '4'); },
+    back: async () => { run('adb', 'shell', 'input', 'keyevent', '4'); await sleep(600); },
     shot: (n) => writeFileSync(`${pics}/${n}.png`, run('adb', 'exec-out', 'screencap', '-p')),
   },
   ios: {
@@ -23,7 +23,7 @@ const phone = {
     start: () => run('xcrun', 'simctl', 'launch', 'booted', ID),
     kill: () => { try { run('xcrun', 'simctl', 'terminate', 'booted', ID); } catch { /* not running */ } },
     away: () => run('xcrun', 'simctl', 'launch', 'booted', 'com.apple.Preferences'),
-    back: () => ev('setTimeout(appBack, 50)'),
+    back: async () => { await ev('setTimeout(appBack, 50)'); await sleep(600); },
     shot: (n) => run('xcrun', 'simctl', 'io', 'booted', 'screenshot', `${pics}/${n}.png`),
   },
 }[os];
@@ -70,11 +70,12 @@ async function ev(js, ms = 30000) {
 }
 async function until(js, ms = 20000) {
   const end = Date.now() + ms;
-  for (;;) { const v = await ev(`return (${js})`, ms); if (v) return v; if (Date.now() > end) throw new Error(`never: ${js}`); await sleep(200); }
+  // A question may reach a page that is just being left. It only looks, so it can be asked again.
+  for (;;) { const v = await ev(`return (${js})`, 4000).catch((e) => { if (Date.now() > end || !/no answer|no page/.test(e.message)) throw e; }); if (v) return v; if (Date.now() > end) throw new Error(`never: ${js}`); await sleep(200); }
 }
 const home = () => until("location.pathname.endsWith('/index.html') || location.pathname === '/' ? document.documentElement.dataset.looked && {...document.documentElement.dataset, lang: document.documentElement.lang, note: document.getElementById('note').textContent} : null", 40000);
 async function restart() { phone.kill(); page = null; await sleep(700); phone.start(); return home(); }
-const go = async (g) => { await ev(`setTimeout(() => document.querySelector('.${g}').click(), 50)`); await until(`location.pathname.endsWith('/${g}.html')`); };
+const go = async (g) => { await ev(`setTimeout(() => document.querySelector('.${g}').click(), 50)`); await sleep(600); await until(`location.pathname.endsWith('/${g}.html')`); };
 const FPS = 'let k = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); k++; } return Math.round(k / 2);';
 const HIDDEN = (id) => `document.getElementById('${id}').hidden`;
 
