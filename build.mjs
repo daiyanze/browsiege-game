@@ -7,6 +7,7 @@
 // `node build.mjs --hop` writes only dist-hop/, the sample that shows the engine on its own.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `node build.mjs --unpack` writes only dist-unpack/, the shooter with the bomb.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -228,7 +229,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/hop.html' && f !== 'web/brawl.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/hop.html' && f !== 'web/brawl.html' && f !== 'web/unpack.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });

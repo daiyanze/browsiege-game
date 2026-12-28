@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>拆包（小样）</title>
+<meta name="claude:search" content="拆包（Zip Bomb）是一款网页回合制射击游戏的小样，玩法类似经典的炸弹攻防射击。每队 5、10 或 16 人和电脑打，一边放压缩包炸弹，一边守点和拆弹，每回合用赚来的钱买武器。可以在第一人称 3D 和斜俯视两种视角之间随时切换，像素动物角色，用键盘和鼠标玩。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6464;--byte:#ffe14d}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#101728;-webkit-user-select:none;user-select:none}
+body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",system-ui,sans-serif}
+[hidden]{display:none!important}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+.above.on #stage{cursor:crosshair}
+.eyes.on #stage{cursor:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.box{background:var(--box);border:2px solid var(--line)}
+.us{color:var(--us)!important}.them{color:var(--them)!important}
+
+#hud{position:fixed;inset:0;pointer-events:none;display:none;font-weight:700}
+.on #hud{display:block}
+#radar{position:absolute;left:16px;top:16px;width:200px;height:auto}
+#top{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:auto 118px auto;align-items:center;text-align:center;padding:6px 16px;white-space:nowrap}
+#top b{font-size:28px;line-height:1.15}
+#clock{font-size:26px;font-variant-numeric:tabular-nums}
+#clock.hot{color:#ff5a4d}
+.dots{display:flex;gap:4px;align-items:center}
+.dots i{width:11px;height:11px;background:currentColor;opacity:.25}
+.dots i.up{opacity:1}
+.team{display:flex;gap:12px;align-items:center}
+#feed{position:absolute;right:16px;top:16px;margin:0;padding:0;list-style:none;display:grid;gap:4px;justify-items:end}
+#feed li{display:flex;gap:9px;align-items:center;padding:3px 10px;background:var(--box)}
+#feed li.me{border:2px solid #ff5a4d}
+#feed canvas{height:20px;width:auto;image-rendering:pixelated}
+#feed em{font-style:normal;color:var(--byte)}
+#life{position:absolute;left:16px;bottom:16px;display:flex;gap:18px;align-items:baseline;padding:6px 16px}
+#life b{font-size:28px;font-variant-numeric:tabular-nums}
+#life small,#ammo small{font-size:14px;color:#9fabc8}
+#money{color:var(--byte);font-size:18px}
+#ammo{position:absolute;right:16px;bottom:16px;padding:6px 16px;text-align:right}
+#ammo b{font-size:28px;font-variant-numeric:tabular-nums}
+#belt{position:absolute;right:16px;bottom:78px;display:grid;gap:4px;justify-items:end}
+#belt div{display:flex;align-items:center;gap:8px;padding:3px 9px;background:#0b0f1a99;opacity:.62}
+#belt div.in{opacity:1;background:var(--box)}
+#belt canvas{height:22px;width:auto;image-rendering:pixelated}
+#cross{position:absolute;left:50%;top:50%;width:0;height:0}
+#cross i{position:absolute;background:#5dff8f;box-shadow:0 0 0 1px #0b0f1a88}
+#cross i:nth-child(1),#cross i:nth-child(2){width:10px;height:2px;top:-1px}
+#cross i:nth-child(3),#cross i:nth-child(4){width:2px;height:10px;left:-1px}
+#cross.hit i{background:#ff5a4d}
+#scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 39vh,#05070d 39.4vh)}
+#scope:before,#scope:after{content:"";position:absolute;background:#05070d}
+#scope:before{left:0;right:0;top:50%;height:1px}#scope:after{top:0;bottom:0;left:50%;width:1px}
+#mid{position:absolute;left:0;right:0;top:max(11%,84px);text-align:center;text-shadow:0 2px 0 var(--ink),0 0 8px var(--ink)}
+#big{font-size:clamp(26px,5vmin,44px);line-height:1.2;font-weight:900}
+#small{font-size:17px}
+#tip{position:absolute;left:50%;top:63%;transform:translateX(-50%);padding:5px 14px;background:var(--box);white-space:nowrap}
+#work{position:absolute;left:50%;top:58%;width:240px;height:16px;transform:translateX(-50%);background:var(--box);border:2px solid #fff}
+#work i{display:block;height:100%;background:#5dff8f}
+#night{position:absolute;inset:0;background:#0a5c2e;mix-blend-mode:multiply;opacity:.62}
+#mist{position:absolute;inset:0;background:#aab4c9;opacity:0}
+#white{position:absolute;inset:0;background:#fff;opacity:0;display:grid;place-items:center;color:#6d7892;font-size:22px}
+#stuck{transition:opacity .3s}
+#hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #d42a1c;opacity:0}
+#from{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+#from i{position:absolute;left:-26px;top:-120px;border:26px solid transparent;border-top:0;border-bottom:16px solid #ff5a4d}
+#fps{position:absolute;left:16px;font-size:13px;font-weight:600;padding:4px 10px;background:var(--box);font-variant-numeric:tabular-nums}
+
+#shop{position:absolute;left:50%;top:max(20%,150px);transform:translateX(-50%);width:min(760px,94vw);padding:14px 16px;pointer-events:auto}
+#shop h2{margin:0 0 10px;font-size:18px;display:flex;justify-content:space-between}
+#goods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#goods button{display:grid;grid-template-columns:78px 1fr;grid-template-rows:auto auto 1fr;gap:1px 12px;align-items:center;text-align:left;padding:9px 12px;background:#1b2540;min-height:84px}
+#goods.shelves{grid-template-columns:repeat(4,1fr)}
+#goods.shelves button{grid-template-columns:1fr;justify-items:start}
+#goods.shelves button div{grid-row:auto;height:38px}
+#goods .dear{opacity:.5}
+#goods .back{color:#9fabc8;min-height:0;align-self:start;display:block}
+#goods button:hover{background:#2a3860}
+#goods button[disabled]{opacity:.42;cursor:default}
+#goods button.own{outline:2px solid #5dff8f}
+#goods div{grid-row:span 3;display:flex;gap:10px;align-items:center;justify-content:center;min-width:0}
+#goods canvas{max-width:78px;height:36px;object-fit:contain;image-rendering:pixelated}
+#goods.shelves canvas{max-width:72px;height:32px}
+#goods div b{font-size:28px;font-weight:400;line-height:1}
+#goods i{font-style:normal;font-weight:500;font-size:13px;color:#c5cee4;line-height:1.3}
+#goods span{line-height:1.25}
+#goods small{color:var(--byte);font-weight:700}
+#goods kbd{font:inherit;color:#9fabc8;margin-right:5px}
+
+.panel{position:fixed;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:24px;background:#101728e0}
+#start{background:#101728d9;gap:14px;padding:16px}#start h1{font-size:clamp(40px,8vmin,72px)}
+h1{margin:0;font-size:clamp(52px,11vmin,96px);line-height:1;font-weight:900}
+.panel h2{margin:0;font-size:clamp(34px,7vmin,58px);line-height:1.1;font-weight:900}
+.panel p{margin:0;max-width:40em;text-align:center;font-size:16px}
+#looks{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+#looks button,.go{padding:16px 30px;background:var(--byte);color:var(--ink);font-size:21px;font-weight:900}
+#looks button:hover,.go:hover{background:#fff}
+.set{display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:center}
+.set div{display:flex;align-items:center;gap:6px}
+.set span{color:#9fabc8}
+.set button,.plain{padding:7px 14px;background:#24304f;font-weight:700}
+.set button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#maps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:min(980px,94vw)}
+#maps button{display:grid;gap:1px;padding:6px 6px 8px;background:#1b2540;text-align:left}
+#maps button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#maps canvas{width:100%;display:block;margin-bottom:4px}
+#maps small{color:#9fabc8;font-size:12px;line-height:1.3}
+#maps button[aria-pressed=true] small{color:#4b5570}
+#cast{display:grid;grid-template-columns:repeat(18,1fr);gap:4px;width:min(980px,94vw)}
+#cast button{padding:2px;background:#1b2540}
+#cast button[aria-pressed=true]{background:#fff}
+#cast canvas{width:100%;display:block;image-rendering:pixelated}
+#who{font-weight:800}
+#keys{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:center;margin:0;padding:0;list-style:none;font-size:14px;max-width:980px}
+#keys b{color:var(--byte);margin-right:5px}
+#table td,#table th{padding:2px 12px}#table.many{font-size:13px;line-height:1.2}#table.many td,#table.many th{padding:1px 12px}#table td:nth-child(4),#table th:nth-child(4){text-align:left;padding-left:44px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:4px 14px;text-align:right;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+th{color:#9fabc8;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+@media(max-width:820px){#maps{grid-template-columns:repeat(3,1fr)}#goods.shelves{grid-template-columns:1fr 1fr}#cast{grid-template-columns:repeat(9,1fr)}#radar{width:130px}#goods{grid-template-columns:1fr 1fr}}
+@media(max-height:640px){.panel{align-content:start;gap:11px}h1{font-size:44px}}
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="游戏画面"></canvas>
+<div id="hud">
+  <div id="night" hidden></div><div id="mist"></div><div id="hurt"></div><div id="scope" hidden></div><div id="white"><span id="stuck">此页面没有响应</span></div>
+  <canvas id="radar" class="box" width="400" height="296"></canvas>
+  <div id="fps"></div>
+  <div id="top" class="box"><div class="team" id="ours"><span class="dots"></span><b></b></div><div id="clock"></div><div class="team" id="theirs"><b></b><span class="dots"></span></div></div>
+  <ul id="feed"></ul>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="from"><i></i></div>
+  <div id="mid"><div id="big"></div><div id="small"></div></div>
+  <div id="work" hidden><i></i></div>
+  <div id="tip" hidden></div>
+  <div id="life" class="box"><span><small>生命</small> <b id="hp"></b></span><span><small>护甲</small> <b id="armor"></b></span><span id="money"></span></div>
+  <div id="belt"></div>
+  <div id="ammo" class="box"></div>
+  <div id="shop" class="box" hidden><h2><span id="where"></span><span id="purse"></span></h2><div id="goods"></div></div>
+</div>
+<div id="start" class="panel">
+  <h1>拆包</h1>
+  <p>一边把压缩包炸弹放到 A 点或 B 点，另一边守住或拆掉它。打的时候按 V 随时切换视角。<b class="us">蓝色▼是队友</b>，<b class="them">红色◆是敌人</b>。</p>
+  <div id="looks"><button data-look="eyes">第一人称 3D</button><button data-look="above">斜俯视</button></div>
+  <div id="maps"></div>
+  <div class="set">
+    <div id="set-size"><span>人数</span><button data-v="5">5 对 5</button><button data-v="10">10 对 10</button><button data-v="16">16 对 16</button></div>
+    <div id="set-level"><span>电脑</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button></div>
+    <div id="set-side"><span>先当</span><button data-v="raid">进攻方</button><button data-v="guard">防守方</button></div>
+    <div id="set-length"><span>先赢</span><button data-v="short">4 回合</button><button data-v="long">7 回合</button></div>
+  </div>
+  <div id="cast"></div><div id="who"></div>
+  <ul id="keys"><li><b>WASD</b>走</li><li><b>鼠标</b>瞄准开枪</li><li><b>右键</b>开镜、消音器、三连发，投掷物轻抛</li><li><b>R</b>换弹</li><li><b>E</b>按住放炸弹、拆炸弹，点一下捡枪</li><li><b>B</b>买装备</li><li><b>1 2 3 4</b>换武器，连按 4 换投掷物</li><li><b>G</b>丢下主武器</li><li><b>空格</b>跳</li><li><b>C</b>蹲</li><li><b>Shift</b>轻走，没有脚步声</li><li><b>V</b>换视角</li><li><b>M</b>静音</li></ul>
+</div>
+<div id="paused" class="panel" hidden><h2>暂停</h2><div class="row"><button class="go" id="resume">继续</button><button class="plain" id="flip"></button><button class="plain" id="quit">重新开局</button></div>
+  <div class="set"><div><span>鼠标快慢</span><button data-sens="-1">慢一点</button><b id="sens"></b><button data-sens="1">快一点</button></div></div><div class="rates"></div></div>
+<div id="done" class="panel" hidden><h2></h2><p></p><table id="table"></table><div class="rates"></div><div class="row"><button class="go" id="again">再来一局</button></div></div>
+<script src="unpack.js"></script>
+</body>
+</html>
