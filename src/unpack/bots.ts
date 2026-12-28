@@ -2,8 +2,8 @@
 // team what they met, and act through the same Input as a person at the keyboard.
 import { Rng } from '../game/rng';
 import { H, Point, SITES, Site, W, clear, coverAt, siteAt, straight, wayTo } from './map';
-import { Buy, DT, GUNS, PRICES, RULES, SKILLS, Skill } from './data';
-import { Input, Person, Sim, idle } from './sim';
+import { Buy, DT, FIRST, GUNS, MAINS, PISTOLS, PRICES, QUIET, RULES, SKILLS, Skill, TossId, forSide, isToss } from './data';
+import { Input, Person, Sim, idle, throwAt } from './sim';
 
 /** A place to stand and what to watch from there. */
 type Post = [at: Point, look: Point];
@@ -36,10 +36,14 @@ interface Mind {
   look: number; lookT: number;
   stuck: number; px: number; pz: number;
   wait: number; bought: boolean; zoom: boolean;
+  /** Something to throw, where to, and how long it may take. */
+  toss: { what: TossId; at: Point; t: number } | null;
+  /** Seconds until it thinks of throwing again. */
+  calm: number;
 }
 
 /** What standing at a post is worth: share of the reaction that is saved, and the first error of the aim. */
-const READY = { react: 0.72, err: 0.9 };
+const READY = { react: 0.85, err: 0.75 };
 
 const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (x: number, z: number, x2: number, z2: number): number => Math.atan2(x2 - x, -(z2 - z));
@@ -89,7 +93,7 @@ export class Bots {
       this.minds.set(p.id, {
         path: raid ? [...lane.map(([x, z]): Point => [x + rng.range(-0.6, 0.6), z + rng.range(-0.6, 0.6)]), [r.x + rng.range(0.7, r.w - 0.7), r.z + rng.range(0.7, r.d - 0.7)]] : [post![0]],
         post, foe: -1, seen: 0, hint: null, hintT: 0, yaw: p.yaw, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0,
-        look: 0, lookT: 0, stuck: 0, px: p.x, pz: p.z, wait: rng.range(0, 1.5) + (raid && rng.next() < 0.3 ? 6 : 0), bought: false, zoom: false,
+        look: 0, lookT: 0, stuck: 0, px: p.x, pz: p.z, wait: rng.range(0, 1.5) + (raid && rng.next() < 0.3 ? 6 : 0), bought: false, zoom: false, toss: null, calm: rng.range(2, 7),
       });
     }
   }
@@ -98,7 +102,7 @@ export class Bots {
     const { sim } = this, s = sim.s;
     for (const e of sim.events) {
       if (e.t === 'shot' || e.t === 'step') {
-        const from = s.people[e.id], far = e.t !== 'shot' ? 7 : e.gun === 'hammer' || e.gun === 'pinMine' ? 5 : 16;
+        const from = s.people[e.id], far = e.t !== 'shot' ? 7 : e.gun === 'hammer' || isToss(e.gun) || sim.quiet(from) ? QUIET.heard : 16;
         for (const p of s.people) {
           const m = this.minds.get(p.id);
           if (!m || p.team === from.team || p.hp <= 0 || Math.hypot(p.x - from.x, p.z - from.z) > far) continue;
@@ -116,7 +120,7 @@ export class Bots {
 
   private sees(p: Person, o: Person, view: number): boolean {
     const d = Math.hypot(o.x - p.x, o.z - p.z);
-    if (d > this.sight) return false;
+    if (d > this.sight || p.white > 0.5 || this.sim.smoked(p.x, p.z, o.x, o.z)) return false;
     if (d > 1.6 && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) > view) return false;
     const y = this.sim.eye(p);
     return clear(p.x, y, p.z, o.x, o.y + (o.duck ? 0.75 : 1.1), o.z) || clear(p.x, y, p.z, o.x, o.y + 0.5, o.z);
@@ -158,6 +162,7 @@ export class Bots {
 
     // Where to go.
     const work = this.errand(p, m, i, raid, !!foe);
+    const throwing = this.throws(p, m, i, raid, !!foe, work);
     const goal = m.path[0];
     let ahead: Point | null = null;
     if (goal && m.wait <= 0) ahead = this.steer(p, m, goal);
@@ -172,25 +177,25 @@ export class Bots {
       const calm = 1 - DT * 2.6;
       m.ex = m.ex * calm + rng.range(-1, 1) * k.err * (0.12 + 0.05 * Math.hypot(foe.vx, foe.vz));
       m.ey = m.ey * calm + rng.range(-1, 1) * k.err * 0.09;
-      const chest = p.hand === 'loadBeam' || p.hand === 'spread' ? 0.52 : 0.55;
+      const chest = p.hand === 'loadBeam' || g.pellets ? 0.52 : 0.55;
       const hy = clear(p.x, sim.eye(p), p.z, foe.x, foe.y + 0.55, foe.z) ? chest : 1.05;
       want = toward(p.x, p.z, foe.x, foe.z) + m.ex;
       tilt = Math.atan2(foe.y + hy * (foe.duck ? 0.7 : 1) - sim.eye(p), d) + m.ey - p.kick * 0.75;
       const off = Math.abs(turn(want - m.yaw));
-      if (p.hand === 'hammer' && ammo === undefined && d > 2) i.slot = p.main ? 1 : 2;
+      if (((p.hand === 'hammer' && d > 2) || isToss(p.hand)) && !throwing) i.slot = p.main ? 1 : 2;
       m.burst -= DT;
       if (m.burst < -0.35 - d * 0.012) m.burst = d < 6 ? 1.2 : d < 13 ? 0.45 : 0.24;
-      if (m.seen > k.react && off < 0.05 + 0.35 / Math.max(1, d) && !work) {
+      if (m.seen > k.react && !isToss(p.hand) && off < 0.05 + 0.35 / Math.max(1, d) && !work) {
         // Guns that are not automatic need the button let go in between.
         i.fire = g.auto ? m.burst > 0 : sim.tick % (d > 12 ? 20 : 13) < 3;
-        if (g.charge) { i.fire = sim.tick % 4 === 0; }
+        if (g.charge || g.alt === 'burst') i.fire = sim.tick % 4 === 0;
       }
-      i.zoom = !!g.charge && d > 5;
+      i.zoom = !!g.zoom && d > (g.blind ? 5 : 11);
       // Moves sideways between bursts, stands for the long shots.
       m.strafeT -= DT;
-      if (m.strafeT <= 0) { m.strafeT = rng.range(0.35, 0.9); m.strafe = d > 11 || g.charge ? (rng.next() < 0.6 ? 0 : rng.pick([-1, 1])) : rng.pick([-1, 1, -1, 1, 0]); }
+      if (m.strafeT <= 0) { m.strafeT = rng.range(0.35, 0.9); m.strafe = d > 11 || g.blind ? (rng.next() < 0.6 ? 0 : rng.pick([-1, 1])) : rng.pick([-1, 1, -1, 1, 0]); }
       if (!work) {
-        const close = p.hand === 'spread' && d > 3.5 ? 0.9 : raid && d > 9 && !g.charge ? 0.35 : 0;
+        const close = g.pellets && d > 3.5 ? 0.9 : raid && d > 9 && !g.blind ? 0.35 : 0;
         i.mx = (-dz / d) * m.strafe * 0.8 + (dx / d) * close;
         i.mz = (dx / d) * m.strafe * 0.8 + (dz / d) * close;
         if (i.fire && d > 8) { i.mx *= 0.15; i.mz *= 0.15; }
@@ -207,10 +212,22 @@ export class Bots {
       } else want = m.look + this.glance(m, 1.1);
       if (m.hint && m.hintT > 0 && !work) want = toward(p.x, p.z, m.hint[0], m.hint[1]);
       if (!foe && ammo && ammo.mag < GUNS[p.hand].mag * 0.45 && m.hintT < 0) i.reload = true;
-      if (p.main && p.hand !== p.main && !work && p.ammo[p.main]!.mag + p.ammo[p.main]!.spare > 0) i.slot = 1;
+      if (p.main && p.hand !== p.main && !work && !throwing && p.ammo[p.main]!.mag + p.ammo[p.main]!.spare > 0) i.slot = 1;
     }
     if (ammo && ammo.mag + ammo.spare === 0) i.slot = p.hand === p.main ? 2 : 3;
+    // The silencer goes on while nobody is near, and three at a time stay as they are.
+    if (!foe && m.hintT < 0 && g.alt === 'quiet' && ammo && !ammo.alt && p.id % 2 && !throwing) i.zoom = sim.tick % 40 === 0;
     if (p.hand === 'pinMine' && p.cd <= 0.1 && !foe) { i.fire = sim.tick % 4 === 0; tilt = -0.7; }
+
+    if (throwing) {
+      const q = m.toss!, d = Math.hypot(q.at[0] - p.x, q.at[1] - p.z);
+      want = toward(p.x, p.z, q.at[0], q.at[1]);
+      tilt = throwAt(d, true, sim.eye(p));
+      i.mx = i.mz = 0;
+      i.hold = q.what;
+      i.fire = p.hand === q.what && p.cd <= 0 && !p.held && Math.abs(turn(want - m.yaw)) < 0.05 && Math.abs(m.pitch - tilt) < 0.06;
+      if (i.fire) { m.toss = null; m.calm = rng.range(4, 9); }
+    }
 
     const step = k.turn * DT, diff = turn(want - m.yaw);
     m.yaw = turn(m.yaw + Math.max(-step, Math.min(step, diff * (foe ? 0.22 : 0.12))));
@@ -288,7 +305,39 @@ export class Bots {
       m.wait = rng.range(0.4, 1.4);
     }
     // A pin on the way in, once it stands at its post.
-    if (!m.path.length && p.pins > 0 && !foe && p.hand !== 'pinMine') i.slot = 4;
+    if (!m.path.length && p.bag.pinMine > 0 && !foe && p.hand !== 'pinMine' && !m.toss) i.hold = 'pinMine';
+    return false;
+  }
+
+  /** Whether it is about to throw something. Then it stands still and looks there. */
+  private throws(p: Person, m: Mind, i: Input, raid: boolean, foe: boolean, work: boolean): boolean {
+    const { sim, rng } = this, s = sim.s;
+    m.calm -= DT;
+    if (m.toss) {
+      m.toss.t -= DT;
+      if (m.toss.t <= 0 || foe || work || !p.bag[m.toss.what]) m.toss = null;
+      return !!m.toss;
+    }
+    if (m.calm > 0 || foe || work || s.phase !== 'live' || (sim.tick + p.id) % 20 || p.white > 0) return false;
+    const go = (what: TossId, x: number, z: number, near: number, far: number): boolean => {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (!p.bag[what] || d < near || d > far || !clear(p.x, 1.3, p.z, x, 1.3, z)) return false;
+      m.toss = { what, at: [x, z], t: 1.6 };
+      return true;
+    };
+    // Whoever was heard or seen a moment ago gets something thrown at.
+    if (m.hint && m.hintT > 0.3) {
+      const [x, z] = m.hint;
+      const done = rng.next() < 0.5 ? go('errorNade', x, z, 4.5, 14) || go('whitePage', x, z, 4, 14) : go('whitePage', x, z, 4, 14) || go('errorNade', x, z, 4.5, 14);
+      if (!done) m.calm = 0.8;
+      return done;
+    }
+    // The attackers put smoke in front of the site before they walk in.
+    if (raid && s.bomb.state !== 'set' && p.bag.mosaic) {
+      const r = SITES[this.site], x = r.x + r.w / 2, z = r.z + r.d / 2;
+      if (go('mosaic', x + rng.range(-2, 2), z + rng.range(-2, 2), 5, 15)) return true;
+    }
+    m.calm = 0.5;
     return false;
   }
 
@@ -326,19 +375,28 @@ export class Bots {
     return best;
   }
 
-  /** One thing at a time, a tick apart. Saves when the money is short. */
+  /** One thing at a time, some ticks apart. Saves when the money is short. */
   private shop(p: Person, m: Mind): Buy | undefined {
-    if (m.bought || (this.sim.tick + p.id * 11) % 40) return;
-    const raid = this.sim.side(p) === 'raid', c = p.money, like = (p.hero * 7 + p.id) % 10;
-    const first = this.sim.s.round === 1 || this.sim.s.round === this.sim.rules.swap + 1;
-    if (!p.main) {
-      if (c >= PRICES.loadBeam && like < 3) return 'loadBeam';
-      if (c >= PRICES.lagGun) return 'lagGun';
-      if (!first && c >= PRICES.spread && like > 5) return 'spread';
+    if (m.bought || (this.sim.tick + p.id * 11) % 24) return;
+    const { sim, rng } = this, side = sim.side(p), c = p.money, first = sim.s.round === 1 || sim.s.round === sim.rules.swap + 1;
+    const pick = (all: Buy[]): Buy | undefined => (all.length ? rng.pick(all) : undefined);
+    const within = (all: Buy[], most: number, least = 0): Buy[] => all.filter((g) => forSide(g, side) && PRICES[g] <= most && PRICES[g] >= least);
+    if (!p.main && !first) {
+      // A rifle or better if it can be paid with something to spare, a cheaper weapon now and then, or nothing.
+      const good = within(MAINS, c - (side === 'guard' ? 50 : 700), 2500);
+      // The dear ones are heavy and only now and then worth it.
+      const best = good.filter((g) => (PRICES[g] < 4000 && g !== 'cursor') || rng.next() < 0.3);
+      if (best.length) return pick(best);
+      const cheap = within(MAINS, c - 300, 1200);
+      if (cheap.length && rng.next() < 0.6) return pick(cheap);
     }
-    if (p.armor < 60 && c >= PRICES.armor && (p.main || first)) return 'armor';
-    if (!raid && !p.tool && c >= PRICES.tool && p.main) return 'tool';
-    if (!raid && p.pins < 1 && c >= PRICES.pinMine && p.main && like % 2) return 'pinMine';
+    if (p.armor < 60 && c >= PRICES.helmet && (p.main || c > 2200)) return 'helmet';
+    if (p.armor < 60 && c >= PRICES.armor && (p.main || (first && p.id % 3 > 0))) return 'armor';
+    if (!p.main && p.pistol === FIRST[side] && rng.next() < 0.5) { const g = pick(within(PISTOLS, Math.min(c, 800), 550)); if (g) return g; }
+    if (side === 'guard' && !p.tool && c >= PRICES.tool && (p.main || first)) return 'tool';
+    for (const [what, odds] of [['errorNade', 0.5], ['whitePage', 0.5], ['mosaic', side === 'raid' ? 0.35 : 0.1], ['pinMine', side === 'guard' ? 0.35 : 0]] as const) {
+      if (!p.bag[what] && c >= PRICES[what] + (p.main ? 0 : 200) && rng.next() < odds) return what;
+    }
     m.bought = true;
     return undefined;
   }

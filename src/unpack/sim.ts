@@ -2,30 +2,36 @@
 // the computer's players too, acts only through an Input, and the whole state is plain data, so
 // that one machine can run it for several players later.
 import { Rng } from '../game/rng';
-import { HOME, Point, Site, cast, clear, coverAt, groundAt, inside, pushOut, siteAt } from './map';
-import { ARMOR, BODY, Buy, DT, GUNS, GunId, HAMMER, LAG, LENGTHS, Length, MONEY, PIN, PRICES, RULES } from './data';
+import { HOME, Point, Site, cast, clear, coverAt, groundAt, inside, isWall, pushOut, siteAt } from './map';
+import { ARMOR, BLAST, BODY, BURST, Buy, DT, FIRST, FLY, GUNS, GunId, HAMMER, HELMET, LAG, LENGTHS, Length, MONEY, NIGHT, PIN, PRICES, QUIET, RULES, SMOKE, Side, TOSSES, TossId, WHITE, forSide, isToss } from './data';
 
-export type Side = 'raid' | 'guard';
+export type { Side };
 export interface Input {
   /** Where to walk, as a direction on the map with length 0 to 1. */
   mx: number; mz: number;
   /** 0 looks up the map, a quarter turn looks right. Pitch goes up from level. */
   yaw: number; pitch: number;
   fire?: boolean; use?: boolean; reload?: boolean; jump?: boolean; duck?: boolean; walk?: boolean;
-  /** Aims through the scope, for guns that load first. */
+  /** The right button: looks through a scope, switches what the gun can switch, or throws short. */
   zoom?: boolean;
+  /** The fourth slot goes on to the next thing with every press. */
   slot?: 1 | 2 | 3 | 4;
+  /** Takes this one thing in hand, if there is one. */
+  hold?: GunId;
+  /** Lets the main weapon fall. */
+  drop?: boolean;
   buy?: Buy;
 }
 export const idle = (yaw = 0): Input => ({ mx: 0, mz: 0, yaw, pitch: 0 });
 
-export interface Ammo { mag: number; spare: number }
+/** `alt` is whether the silencer is on, or three shots at a time. */
+export interface Ammo { mag: number; spare: number; alt?: boolean }
 export interface Person {
   id: number; team: 0 | 1; hero: number;
   x: number; z: number; y: number; vx: number; vz: number; vy: number;
   yaw: number; pitch: number;
-  hp: number; armor: number; tool: boolean; money: number;
-  main: GunId | null; pins: number; ammo: Partial<Record<GunId, Ammo>>;
+  hp: number; armor: number; helmet: boolean; tool: boolean; night: boolean; money: number;
+  main: GunId | null; pistol: GunId; bag: Record<TossId, number>; ammo: Partial<Record<GunId, Ammo>>;
   hand: GunId;
   /** Seconds until the next shot, and left of a reload. */
   cd: number; reload: number;
@@ -34,7 +40,11 @@ export interface Person {
   /** How far the bar of a gun that loads first is, 0 to 1. */
   load: number;
   /** The button was already down, so guns that are not automatic wait for a new press. */
-  held: boolean; used: boolean;
+  held: boolean; used: boolean; right: boolean;
+  /** Shots still to come of three at a time. */
+  burst: number;
+  /** Seconds until the white page is gone. */
+  white: number;
   slow: number; duck: boolean; zoom: boolean; ground: boolean;
   /** Seconds spent planting or unplugging. */
   work: number;
@@ -43,6 +53,9 @@ export interface Person {
   kills: number; deaths: number;
 }
 export interface Pin { id: number; by: number; x: number; z: number; y: number; arm: number }
+/** Something thrown, on its way. */
+export interface Flying { id: number; by: number; what: TossId; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }
+export interface Cloud { id: number; x: number; z: number; t: number }
 export interface Drop { id: number; gun: GunId; ammo: Ammo; x: number; z: number }
 export interface Bomb { state: 'held' | 'down' | 'set' | 'gone' | 'safe'; by: number; x: number; z: number; t: number; site: Site | null }
 export type Why = 'blast' | 'unplugged' | 'dead' | 'time';
@@ -52,7 +65,9 @@ export type Event =
   | { t: 'load' | 'reload' | 'dry' | 'step' | 'jump' | 'plant' | 'unplug' | 'take'; id: number }
   | { t: 'hit'; id: number; by: number; dmg: number; head: boolean }
   | { t: 'kill'; id: number; by: number; gun: GunId | 'bomb'; head: boolean }
-  | { t: 'boom'; x: number; z: number; big: boolean }
+  | { t: 'boom'; x: number; y: number; z: number; big: boolean }
+  | { t: 'white' | 'smoke' | 'bounce'; x: number; y: number; z: number }
+  | { t: 'switch'; id: number; on: boolean }
   | { t: 'set'; site: Site; id: number } | { t: 'bought'; id: number; what: Buy }
   | { t: 'live' } | { t: 'round' } | { t: 'end'; side: Side; why: Why } | { t: 'over' };
 
@@ -63,10 +78,13 @@ export interface State {
   round: number; score: [number, number]; lost: [number, number];
   /** Team 0 attacks unless the sides are swapped. */
   swapped: boolean;
-  people: Person[]; pins: Pin[]; drops: Drop[]; bomb: Bomb;
+  people: Person[]; pins: Pin[]; flying: Flying[]; clouds: Cloud[]; drops: Drop[]; bomb: Bomb;
   last: { side: Side; why: Why } | null;
   nextId: number;
 }
+
+const bag = (): Record<TossId, number> => ({ errorNade: 0, whitePage: 0, mosaic: 0, pinMine: 0 });
+const BARE = { main: null, armor: 0, helmet: false, tool: false, night: false } as const;
 
 /** Two rows of six, for teams of more than five. */
 function rows(x: number, gap: number, ...at: number[]): Point[] { return at.flatMap((z) => Array.from({ length: 6 }, (_, i): Point => [x + i * gap, z])); }
@@ -74,6 +92,19 @@ const START: Record<Side, Point[]> = {
   raid: [[19.2, 28.4], [21.8, 28.8], [24.4, 28.8], [17.4, 28.2], [26.6, 28.2], ...rows(16.4, 2.2, 27, 30)],
   guard: [[24.6, 2.8], [19.8, 3.4], [22, 3.4], [17.6, 2.8], [26.6, 3], ...rows(17, 2, 1.6, 4.8)],
 };
+
+/** Things are thrown a little higher than one looks. */
+const lift = (pitch: number): number => Math.min(1.35, pitch + 0.22 * (1 - Math.abs(pitch) / 1.6));
+/** Where to look for a throw that comes down after `d` cells, on level ground. The lower of the two ways. */
+export function throwAt(d: number, far = true, y = BODY.eye): number {
+  const v = far ? FLY.full : FLY.short;
+  let best = 0, off = Infinity;
+  for (let pitch = -1.2; pitch < 0.55; pitch += 0.02) {
+    const up = lift(pitch), vy = Math.sin(up) * v, t = (vy + Math.sqrt(vy * vy + 2 * FLY.gravity * y)) / FLY.gravity, miss = Math.abs(Math.cos(up) * v * t - d);
+    if (miss < off) { off = miss; best = pitch; }
+  }
+  return best;
+}
 
 export class Sim {
   s: State;
@@ -89,12 +120,12 @@ export class Sim {
     const free = this.rng.shuffle(Array.from({ length: cast_ }, (_, i) => i).filter((i) => !Object.values(heroes).includes(i)));
     const people = Array.from({ length: size * 2 }, (_, id): Person => ({
       id, team: id < size ? 0 : 1, hero: heroes[id] ?? free.pop()!,
-      x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, hp: 0, armor: 0, tool: false, money: MONEY.start,
-      main: null, pins: 0, ammo: {}, hand: 'pistol', cd: 0, reload: 0, heat: 0, kick: 0, load: 0, held: false, used: false,
+      x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, hp: 0, ...BARE, money: MONEY.start,
+      pistol: 'pistol', bag: bag(), ammo: {}, hand: 'pistol', cd: 0, reload: 0, heat: 0, kick: 0, load: 0, held: false, used: false, right: false, burst: 0, white: 0,
       slow: 0, duck: false, zoom: false, ground: true, work: 0, step: 0, kills: 0, deaths: 0,
     }));
     this.s = {
-      phase: 'buy', t: RULES.buy, round: 0, score: [0, 0], lost: [0, 0], swapped: first === 'guard', people, pins: [], drops: [],
+      phase: 'buy', t: RULES.buy, round: 0, score: [0, 0], lost: [0, 0], swapped: first === 'guard', people, pins: [], flying: [], clouds: [], drops: [],
       bomb: { state: 'held', by: 0, x: 0, z: 0, t: 0, site: null }, last: null, nextId: 1,
     };
     this.startRound();
@@ -109,7 +140,23 @@ export class Sim {
     const s = this.s;
     return p.hp > 0 && inside(HOME[this.side(p)], p.x, p.z) && (s.phase === 'buy' || (s.phase === 'live' && s.t > RULES.round - RULES.late && s.bomb.state !== 'set'));
   }
-  has(p: Person, gun: GunId): boolean { return gun === 'hammer' || gun === 'pistol' || (gun === 'pinMine' ? p.pins > 0 : p.main === gun); }
+  has(p: Person, gun: GunId): boolean { return gun === 'hammer' || gun === p.pistol || (isToss(gun) ? p.bag[gun] > 0 : p.main === gun); }
+  /** Whether nobody hears the next shot from afar. */
+  quiet(p: Person): boolean { const g = GUNS[p.hand]; return !!g.quiet || (g.alt === 'quiet' && !!p.ammo[p.hand]?.alt); }
+  /** Whether a cloud lies between two places. Its rim is thin, and next to each other people still see. */
+  smoked(x: number, z: number, x2: number, z2: number): boolean {
+    const dx = x2 - x, dz = z2 - z, d = Math.hypot(dx, dz);
+    if (d < 1.3) return false;
+    for (const c of this.s.clouds) {
+      const r = this.wide(c) * 0.92, mid = ((c.x - x) * dx + (c.z - z) * dz) / d, off = Math.abs((c.x - x) * dz - (c.z - z) * dx) / d;
+      if (off >= r) continue;
+      const half = Math.sqrt(r * r - off * off);
+      if (Math.min(d, mid + half) - Math.max(0, mid - half) > 0.9) return true;
+    }
+    return false;
+  }
+  /** How far a cloud reaches: it grows, stays and fades. */
+  wide(c: Cloud): number { return SMOKE.r * Math.min(1, (SMOKE.secs - c.t) / SMOKE.grow + 0.2, c.t / 1.2); }
 
   private startRound(): void {
     const s = this.s;
@@ -117,17 +164,18 @@ export class Sim {
     s.phase = 'buy';
     s.t = RULES.buy;
     s.pins = [];
+    s.flying = [];
+    s.clouds = [];
     s.drops = [];
     const at = { raid: 0, guard: 0 };
     for (const p of s.people) {
       const side = this.side(p);
       const [x, z] = START[side][at[side]++];
-      if (p.hp <= 0) { p.main = null; p.pins = 0; p.armor = 0; p.tool = false; }
+      if (p.hp <= 0 || s.round === 1) Object.assign(p, BARE, { pistol: FIRST[side], bag: bag() });
       if (side === 'raid') p.tool = false;
-      Object.assign(p, { x, z, y: 0, vx: 0, vz: 0, vy: 0, yaw: side === 'raid' ? 0 : Math.PI, pitch: 0, hp: BODY.hp, cd: 0, reload: 0, heat: 0, kick: 0, load: 0, slow: 0, duck: false, zoom: false, work: 0, step: 0 });
-      p.ammo = { pistol: this.full('pistol') };
-      if (p.main) p.ammo[p.main] = this.full(p.main);
-      p.hand = p.main ?? 'pistol';
+      Object.assign(p, { x, z, y: 0, vx: 0, vz: 0, vy: 0, yaw: side === 'raid' ? 0 : Math.PI, pitch: 0, hp: BODY.hp, cd: 0, reload: 0, heat: 0, kick: 0, load: 0, slow: 0, duck: false, zoom: false, burst: 0, white: 0, work: 0, step: 0 });
+      p.ammo = Object.fromEntries([p.pistol, p.main].filter((g) => g !== null).map((g) => [g, { ...this.full(g), alt: p.ammo[g]?.alt }]));
+      p.hand = p.main ?? p.pistol;
     }
     const by = this.rng.pick(this.alive('raid'));
     s.bomb = { state: 'held', by: by.id, x: by.x, z: by.z, t: 0, site: null };
@@ -145,6 +193,7 @@ export class Sim {
     for (const p of order) if (p.hp > 0) this.move(p, inputs[p.id] ?? idle(p.yaw));
     if (s.phase !== 'buy') for (const p of order) if (p.hp > 0) this.act(p, inputs[p.id] ?? idle(p.yaw));
     this.pins();
+    this.fly();
     this.bomb();
     this.clock();
   }
@@ -173,7 +222,7 @@ export class Sim {
   private swap(): void {
     this.s.swapped = !this.s.swapped;
     this.s.lost = [0, 0];
-    for (const p of this.s.people) Object.assign(p, { money: MONEY.start, main: null, pins: 0, armor: 0, tool: false });
+    for (const p of this.s.people) Object.assign(p, BARE, { money: MONEY.start, pistol: FIRST[this.side(p)], bag: bag() });
   }
 
   private end(side: Side, why: Why): void {
@@ -192,26 +241,33 @@ export class Sim {
   private earn(p: Person, n: number): void { p.money = Math.min(MONEY.most, p.money + n); }
 
   buy(p: Person, what: Buy): boolean {
-    if (!this.shop(p) || p.money < PRICES[what]) return false;
-    if (what === 'armor') { if (p.armor >= 100) return false; p.armor = 100; }
-    else if (what === 'tool') { if (p.tool || this.side(p) !== 'guard') return false; p.tool = true; }
-    else if (what === 'pinMine') { if (p.pins >= PIN.most) return false; p.pins++; }
-    else if (GUNS[what].slot !== 1 || p.main === what) return false;
-    else {
-      if (p.main) this.drop(p);
-      p.main = what;
-      p.ammo[what] = this.full(what);
-      this.take(p, what);
-    }
-    p.money -= PRICES[what];
+    const price = this.price(p, what);
+    if (!this.shop(p) || p.money < price || this.owns(p, what) || !forSide(what, this.side(p))) return false;
+    if (what === 'armor') p.armor = 100;
+    else if (what === 'helmet') { p.armor = 100; p.helmet = true; }
+    else if (what === 'tool' || what === 'night') p[what] = true;
+    else if (isToss(what)) p.bag[what]++;
+    else if (GUNS[what].slot === 1) { this.drop(p); p.main = what; p.ammo[what] = this.full(what); this.take(p, what); }
+    else if (GUNS[what].slot === 2) { delete p.ammo[p.pistol]; const had = p.hand; p.pistol = what; p.ammo[what] = this.full(what); if (had !== p.main) this.take(p, what); }
+    else return false;
+    p.money -= price;
     this.events.push({ t: 'bought', id: p.id, what });
     return true;
+  }
+  /** Only the helmet, if the rest is there. */
+  price(p: Person, what: Buy): number { return what === 'helmet' && p.armor >= 100 ? HELMET.only : PRICES[what]; }
+  /** Whether somebody has it already, or as many as can be carried. */
+  owns(p: Person, what: Buy): boolean {
+    if (what === 'armor') return p.armor >= 100;
+    if (what === 'helmet') return p.helmet && p.armor >= 100;
+    if (what === 'tool' || what === 'night') return p[what];
+    return isToss(what) ? p.bag[what] >= GUNS[what].most! : p.main === what || p.pistol === what;
   }
   private take(p: Person, gun: GunId): void {
     if (p.hand === gun) return;
     p.hand = gun;
     p.cd = Math.max(p.cd, 0.35);
-    p.reload = p.load = p.heat = 0;
+    p.reload = p.load = p.heat = p.burst = 0;
     p.zoom = false;
     this.events.push({ t: 'take', id: p.id });
   }
@@ -219,6 +275,7 @@ export class Sim {
     if (!p.main) return;
     this.s.drops.push({ id: this.s.nextId++, gun: p.main, ammo: p.ammo[p.main]!, x: p.x, z: p.z });
     delete p.ammo[p.main];
+    if (p.hand === p.main) this.take(p, p.pistol);
     p.main = null;
   }
   private pick(p: Person, d: Drop): void {
@@ -235,12 +292,16 @@ export class Sim {
     p.pitch = Math.max(-1.5, Math.min(1.5, i.pitch));
     if (i.buy) this.buy(p, i.buy);
     if (i.slot) {
-      const gun = i.slot === 1 ? p.main : i.slot === 2 ? 'pistol' : i.slot === 3 ? 'hammer' : 'pinMine';
-      if (gun && this.has(p, gun)) this.take(p, gun);
+      const have = TOSSES.filter((k) => p.bag[k] > 0);
+      const gun = i.slot === 1 ? p.main : i.slot === 2 ? p.pistol : i.slot === 3 ? 'hammer' : have[(have.indexOf(p.hand as TossId) + 1) % have.length];
+      if (gun) this.take(p, gun);
     }
+    if (i.hold && this.has(p, i.hold)) this.take(p, i.hold);
+    if (i.drop && p.main) this.drop(p);
+    p.white = Math.max(0, p.white - DT);
     // Up again only where nothing is in the way, which on this map is everywhere.
     p.duck = !!i.duck;
-    p.zoom = !!i.zoom && !!GUNS[p.hand].charge && p.reload <= 0;
+    p.zoom = !!i.zoom && !!GUNS[p.hand].zoom && p.reload <= 0;
     p.slow = Math.max(0, p.slow - DT);
     const len = Math.hypot(i.mx, i.mz);
     const still = s.phase === 'buy' || p.work > 0;
@@ -282,10 +343,12 @@ export class Sim {
       if (p.reload <= 0) { p.reload = 0; const n = Math.min(gun.mag - a.mag, a.spare); a.mag += n; a.spare -= n; }
     } else if (a && a.spare > 0 && p.cd <= 0 && ((i.reload && a.mag < gun.mag) || a.mag === 0)) {
       p.reload = gun.reload;
+      p.burst = 0;
       p.load = 0;
       this.events.push({ t: 'reload', id: p.id });
     }
-    const press = !!i.fire && !p.held;
+    const press = !!i.fire && !p.held, right = !!i.zoom && !p.right;
+    if (gun.alt && right && a && p.reload <= 0 && p.cd <= 0) { a.alt = !a.alt; p.cd = gun.alt === 'quiet' ? 0.9 : 0.15; this.events.push({ t: 'switch', id: p.id, on: a.alt }); }
     const ready = p.cd <= 0 && p.reload <= 0 && p.work <= 0;
     if (gun.charge) {
       // The bar fills once pressed, and then the shot goes off by itself.
@@ -294,13 +357,18 @@ export class Sim {
         p.load = ready ? p.load + DT / gun.charge : 0;
         if (p.load >= 1) { p.load = 0; this.shoot(p); }
       }
-    } else if (ready && (gun.auto ? i.fire : press)) {
+    } else if (p.burst > 0) {
+      if (ready && a!.mag > 0) { this.shoot(p); p.burst--; p.cd = p.burst ? BURST.cd : BURST.rest; } else if (ready) p.burst = 0;
+    } else if (ready && p.hand === 'pinMine' && press) this.throwPin(p);
+    else if (ready && isToss(p.hand)) { if (press || right) this.toss(p, press); }
+    else if (ready && (gun.auto ? i.fire : press)) {
       if (p.hand === 'hammer') this.swing(p);
-      else if (p.hand === 'pinMine') this.throwPin(p);
+      else if (gun.alt === 'burst' && a!.alt && a!.mag > 0) p.burst = Math.min(BURST.shots, a!.mag);
       else if (a!.mag > 0) this.shoot(p);
       else if (press) this.events.push({ t: 'dry', id: p.id });
     }
     p.held = !!i.fire;
+    p.right = !!i.zoom;
     p.used = !!i.use;
   }
 
@@ -332,11 +400,11 @@ export class Sim {
   error(p: Person): number {
     const g = GUNS[p.hand];
     const run = Math.min(1, Math.hypot(p.vx, p.vz) / BODY.speed);
-    return (g.spread * (p.duck ? 0.75 : 1) + (g.charge && !p.zoom ? 0.035 : 0) + g.run * run * run + (p.ground ? 0 : 0.08) + p.heat);
+    return (g.spread * (p.duck ? 0.75 : 1) * (p.zoom && !g.blind ? 0.7 : 1) * (this.quiet(p) && !g.quiet ? QUIET.spread : 1) + (g.blind && !p.zoom ? g.blind : 0) + g.run * run * run + (p.ground ? 0 : 0.08) + p.heat);
   }
 
   private shoot(p: Person): void {
-    const g = GUNS[p.hand], gun = p.hand;
+    const g = GUNS[p.hand], gun = p.hand, power = g.dmg * (g.alt === 'quiet' && p.ammo[gun]!.alt ? QUIET.dmg : 1);
     p.ammo[gun]!.mag--;
     p.cd = g.cd;
     const err = this.error(p), y = this.eye(p);
@@ -351,7 +419,7 @@ export class Sim {
       const met = this.met(p, y, dx, dy, dz, far);
       if (!g.pierce && met.length) { met.length = 1; far = met[0].d; }
       for (const m of met) {
-        const dmg = g.dmg * (m.head ? g.head : 1) * (m.d < g.far ? 1 : Math.max(0.5, 1 - 0.5 * (m.d / g.far - 1)));
+        const dmg = power * (m.head ? g.head : 1) * (m.d < g.far ? 1 : Math.max(0.5, 1 - 0.5 * (m.d / g.far - 1)));
         const h = hurt.get(m.p) ?? { dmg: 0, head: false };
         hurt.set(m.p, { dmg: h.dmg + dmg, head: h.head || m.head });
       }
@@ -361,7 +429,7 @@ export class Sim {
     p.kick += g.kick;
     this.events.push({ t: 'shot', id: p.id, gun, x: p.x, y, z: p.z, ends });
     for (const [o, h] of hurt) {
-      if (gun === 'lagGun') o.slow = LAG.secs;
+      if (g.lags) o.slow = LAG.secs;
       this.hurt(o, h.dmg, p.id, gun, h.head);
     }
   }
@@ -403,14 +471,72 @@ export class Sim {
 
   private throwPin(p: Person): void {
     p.cd = GUNS.pinMine.cd;
-    p.pins--;
+    p.bag.pinMine--;
     const dx = Math.sin(p.yaw), dz = -Math.cos(p.yaw);
     const down = p.pitch < -0.2 ? this.eye(p) / Math.tan(-p.pitch) : PIN.throw;
     const d = Math.max(0.2, Math.min(PIN.throw, down, cast(p.x, 0.5, p.z, dx, 0, dz, PIN.throw) - 0.25));
     const x = p.x + dx * d, z = p.z + dz * d;
     this.s.pins.push({ id: this.s.nextId++, by: p.id, x, z, y: coverAt(Math.floor(x), Math.floor(z)), arm: PIN.arm });
     this.events.push({ t: 'shot', id: p.id, gun: 'pinMine', x: p.x, y: 0.5, z: p.z, ends: [] });
-    if (!p.pins) this.take(p, p.main ?? 'pistol');
+    if (!p.bag.pinMine) this.take(p, p.main ?? p.pistol);
+  }
+
+  /** Throws what is in hand, far or short. */
+  private toss(p: Person, far: boolean): void {
+    const what = p.hand as TossId, v = far ? FLY.full : FLY.short, up = lift(p.pitch), y = this.eye(p);
+    const dx = Math.sin(p.yaw), dz = -Math.cos(p.yaw), ahead = Math.max(0, Math.min(0.35, cast(p.x, y, p.z, dx, 0, dz, 0.6) - 0.15));
+    p.cd = GUNS[what].cd;
+    p.bag[what]--;
+    this.s.flying.push({ id: this.s.nextId++, by: p.id, what, x: p.x + dx * ahead, y, z: p.z + dz * ahead, vx: dx * Math.cos(up) * v + p.vx * 0.4, vy: Math.sin(up) * v, vz: dz * Math.cos(up) * v + p.vz * 0.4, t: FLY.fuse });
+    this.events.push({ t: 'shot', id: p.id, gun: what, x: p.x, y, z: p.z, ends: [] });
+    if (!p.bag[what]) this.take(p, p.main ?? p.pistol);
+  }
+
+  /** What was thrown flies, bounces off walls, covers and the ground, and goes off. */
+  private fly(): void {
+    const s = this.s;
+    for (const c of s.clouds) c.t -= DT;
+    s.clouds = s.clouds.filter((c) => c.t > 0);
+    for (const q of [...s.flying]) {
+      q.t -= DT;
+      q.vy -= FLY.gravity * DT;
+      const hits = (x: number, z: number): boolean => isWall(Math.floor(x), Math.floor(z)) || coverAt(Math.floor(x), Math.floor(z)) > q.y;
+      let knock = false;
+      if (hits(q.x + q.vx * DT, q.z)) { q.vx *= -FLY.bounce; q.vz *= 0.8; knock = true; } else q.x += q.vx * DT;
+      if (hits(q.x, q.z + q.vz * DT)) { q.vz *= -FLY.bounce; q.vx *= 0.8; knock = true; } else q.z += q.vz * DT;
+      q.y += q.vy * DT;
+      const floor = coverAt(Math.floor(q.x), Math.floor(q.z)) + 0.1;
+      if (q.y <= floor) {
+        q.y = floor;
+        if (q.vy < -1.2) { q.vy *= -FLY.bounce; q.vx *= FLY.rub; q.vz *= FLY.rub; knock = true; } else { q.vy = 0; q.vx *= 0.9; q.vz *= 0.9; }
+      }
+      if (knock) this.events.push({ t: 'bounce', x: q.x, y: q.y, z: q.z });
+      // Smoke waits until it lies still.
+      if (q.t > 0 || (q.what === 'mosaic' && q.t > -1.5 && Math.hypot(q.vx, q.vy, q.vz) > 0.8)) continue;
+      s.flying.splice(s.flying.indexOf(q), 1);
+      if (q.what === 'mosaic') { s.clouds.push({ id: q.id, x: q.x, z: q.z, t: SMOKE.secs }); this.events.push({ t: 'smoke', x: q.x, y: q.y, z: q.z }); }
+      else if (q.what === 'whitePage') this.white(q);
+      else {
+        this.events.push({ t: 'boom', x: q.x, y: q.y, z: q.z, big: false });
+        for (const o of s.people) {
+          const d = Math.hypot(o.x - q.x, o.z - q.z);
+          // The thrower too, but nobody else of the team.
+          if (o.hp <= 0 || (o.team === s.people[q.by].team && o.id !== q.by) || d > BLAST.r || !clear(q.x, q.y + 0.3, q.z, o.x, o.y + 0.7, o.z)) continue;
+          this.hurt(o, GUNS.errorNade.dmg * (1 - (d / BLAST.r) ** 1.4), q.by, 'errorNade', false);
+        }
+      }
+    }
+  }
+  private white(q: Flying): void {
+    const s = this.s;
+    this.events.push({ t: 'white', x: q.x, y: q.y, z: q.z });
+    for (const o of s.people) {
+      const dx = q.x - o.x, dz = q.z - o.z, d = Math.hypot(dx, dz), y = this.eye(o);
+      if (o.hp <= 0 || (o.team === s.people[q.by].team && o.id !== q.by) || d > WHITE.r || !clear(o.x, y, o.z, q.x, q.y + 0.25, q.z)) continue;
+      const looks = d < 0.6 || (dx * Math.sin(o.yaw) - dz * Math.cos(o.yaw)) / d > 0.45;
+      const secs = (looks ? WHITE.secs : WHITE.away) * (1 - 0.65 * (d / WHITE.r)) * (o.night ? NIGHT.white : 1);
+      o.white = Math.max(o.white, secs);
+    }
   }
 
   private pins(): void {
@@ -420,7 +546,7 @@ export class Sim {
       const by = s.people[q.by];
       if (q.arm > 0 || !s.people.some((o) => o.hp > 0 && o.team !== by.team && Math.hypot(o.x - q.x, o.z - q.z) < PIN.near && Math.abs(o.y - q.y) < 0.6)) continue;
       s.pins.splice(s.pins.indexOf(q), 1);
-      this.events.push({ t: 'boom', x: q.x, z: q.z, big: false });
+      this.events.push({ t: 'boom', x: q.x, y: q.y, z: q.z, big: false });
       for (const o of s.people) {
         const d = Math.hypot(o.x - q.x, o.z - q.z);
         if (o.hp <= 0 || o.team === by.team || d > PIN.blast || !clear(q.x, q.y + 0.4, q.z, o.x, o.y + 0.6, o.z)) continue;
@@ -436,7 +562,7 @@ export class Sim {
     b.t -= DT;
     if (b.t > 0) return;
     b.state = 'gone';
-    this.events.push({ t: 'boom', x: b.x, z: b.z, big: true });
+    this.events.push({ t: 'boom', x: b.x, y: 0, z: b.z, big: true });
     for (const o of s.people) {
       const d = Math.hypot(o.x - b.x, o.z - b.z);
       if (o.hp > 0 && d < RULES.blast) this.hurt(o, RULES.blastDmg * (1 - d / RULES.blast), -1, 'bomb', false);
@@ -445,8 +571,8 @@ export class Sim {
 
   private hurt(o: Person, dmg: number, by: number, gun: GunId | 'bomb', head: boolean): void {
     if (o.hp <= 0) return;
-    if (o.armor > 0 && gun !== 'bomb') {
-      const off = Math.min(o.armor, dmg * ARMOR.takes);
+    if (o.armor > 0 && gun !== 'bomb' && (!head || o.helmet)) {
+      const off = Math.min(o.armor, dmg * ARMOR.takes * (1 - GUNS[gun].bite));
       o.armor = Math.round(o.armor - off);
       dmg -= off;
     }
@@ -456,7 +582,7 @@ export class Sim {
     if (o.hp > 0) return;
     o.deaths++;
     o.work = 0;
-    if (by >= 0) { this.s.people[by].kills++; this.earn(this.s.people[by], MONEY.kill); }
+    if (by >= 0 && by !== o.id) { this.s.people[by].kills++; this.earn(this.s.people[by], MONEY.kill); }
     this.drop(o);
     const b = this.s.bomb;
     if (b.state === 'held' && b.by === o.id) { b.state = 'down'; b.x = o.x; b.z = o.z; }

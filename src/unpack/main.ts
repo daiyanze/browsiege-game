@@ -2,11 +2,11 @@
 import sheetUrl from 'virtual:team';
 import { CAST } from '../escape/heroes';
 import { HERO_WORDS } from '../escape/hero-words';
-import { T as ZH } from './words';
+import { SHELF, T as ZH } from './words';
 import { Bots } from './bots';
-import { BODY, Buy, DT, GUNS, GunId, HZ, Length, Level, PRICES, RULES, SIZES, SKILLS } from './data';
+import { BODY, Buy, DT, GUNS, GunId, HZ, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
 import { COVER, H, SITES, W, cast, clear, isWall, siteAt } from './map';
-import { Event, Input, Person, Side, Sim, idle } from './sim';
+import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
 import { Sound } from './sound';
@@ -29,6 +29,9 @@ let state: 'start' | 'play' | 'paused' | 'done' = 'start';
 let yaw = 0, pitch = 0, watched = ME;
 let mouse = { x: 0, y: 0, down: false, right: false, inside: false };
 let shopOpen = false;
+/** The shelf that is open in the shop. */
+let shelf: number | null = null;
+let night = false;
 const keys = new Set<string>();
 let once: Partial<Input> = {};
 let aim: [number, number] | null = null;
@@ -105,6 +108,8 @@ function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   pitch = 0;
   keys.clear();
   shopOpen = true;
+  shelf = null;
+  night = false;
   state = 'play';
   for (const p of ['start', 'paused', 'done']) $(p).hidden = true;
   body.classList.add('on');
@@ -147,7 +152,12 @@ function finish(): void {
 }
 
 // ---- input --------------------------------------------------------------------------------------
-const GOODS: Buy[] = ['spread', 'lagGun', 'loadBeam', 'pinMine', 'armor', 'tool'];
+/** What the player's side can buy from a shelf. */
+const goodsOf = (n: number): Buy[] => SHELVES[n][1].filter((g) => forSide(g, sim.side(me())));
+const inShop = (): boolean => shopOpen && sim.shop(me());
+function choose(n: number): void {
+  if (shelf === null) { if (SHELVES[n - 1]) shelf = n - 1; } else if (n === 0) shelf = null; else { const what = goodsOf(shelf)[n - 1]; if (what) order(what); }
+}
 
 addEventListener('keydown', (e) => {
   if (state !== 'play') { if (e.code === 'Escape' && state === 'paused') resume(); return; }
@@ -156,9 +166,11 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
   if (n) {
-    if (shopOpen && sim.shop(me())) { if (GOODS[+n - 1]) order(GOODS[+n - 1]); }
+    if (inShop()) choose(+n);
     else if (+n >= 1 && +n <= 4) once.slot = +n as 1 | 2 | 3 | 4;
-  } else if (e.code === 'KeyB') shopOpen = !shopOpen;
+  } else if (e.code === 'KeyB') { shopOpen = !shopOpen; shelf = null; }
+  else if (e.code === 'KeyG') once.drop = true;
+  else if (e.code === 'KeyN' && me().night) night = !night;
   else if (e.code === 'KeyV') setLook(view.look === 'eyes' ? 'above' : 'eyes');
   else if (e.code === 'KeyM') sound.mute(!sound.muted);
   else if (e.code === 'Escape' || e.code === 'KeyP') pause();
@@ -179,7 +191,7 @@ addEventListener('mousemove', (e) => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   if (state !== 'play' || view.look !== 'eyes' || watched !== ME) return;
-  const k = 0.00044 * chosen.sens * (me().zoom ? 0.3 : 1);
+  const k = 0.00044 * chosen.sens * (me().zoom ? GUNS[me().hand].zoom! / 67 : 1);
   // Some browsers report one huge jump when the lock begins.
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
   yaw += e.movementX * k;
@@ -201,8 +213,10 @@ addEventListener('resize', resize);
 
 function order(what: Buy): void {
   const p = me();
-  if (p.money < PRICES[what]) { sound.play('no'); return; }
+  if (p.money < sim.price(p, what) || sim.owns(p, what)) { sound.play('no'); return; }
   once.buy = what;
+  // Back to the shelves, except where one takes several things.
+  if (what in GUNS && !isToss(what)) shelf = null;
 }
 function nextWatched(): void {
   const mates = sim.s.people.filter((p) => p.team === 0 && p.hp > 0);
@@ -235,7 +249,7 @@ function input(): Input {
         const low = clear(p.x, y, p.z, o.x, o.y + 0.6, o.z);
         tilt = Math.atan2(o.y + (o.duck ? 0.5 : low ? 0.7 : 1.05) - y, far);
       }
-      i.pitch = tilt - p.kick * 0.6;
+      i.pitch = isToss(p.hand) ? throwAt(Math.hypot(aim[0] - p.x, aim[1] - p.z), !mouse.right, y) : tilt - p.kick * 0.6;
     }
     i.yaw = yaw;
   }
@@ -257,20 +271,23 @@ const icon = (gun: string): HTMLCanvasElement => { const p = picture(gun); retur
 
 function hear(e: Event): void {
   const ear = sim.s.people[watched];
-  const at = (what: string, x: number, z: number, loud: number, far: number): void => {
+  const at = (what: string, x: number, z: number, loud: number, far: number, tune = 1): void => {
     const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz);
     if (d > far) return;
     // From above, left and right are those of the map.
     const turn = view.look === 'eyes' ? (watched === ME ? yaw : ear.yaw) : 0;
     const side = d < 0.5 ? 0 : (dx * Math.cos(turn) + dz * Math.sin(turn)) / d;
-    sound.play(what, loud * (1 - d / far) ** 1.6, side * 0.85, d > 1 && cast(ear.x, 1, ear.z, dx / d, 0, dz / d, d, true) < d - 0.01);
+    sound.play(what, loud * (1 - d / far) ** 1.6, side * 0.85, d > 1 && cast(ear.x, 1, ear.z, dx / d, 0, dz / d, d, true) < d - 0.01, tune);
   };
   const by = 'id' in e ? sim.s.people[e.id] : null;
   switch (e.t) {
-    case 'shot': at(e.gun, e.x, e.z, 1, e.gun === 'hammer' || e.gun === 'pinMine' ? 9 : 38); break;
+    case 'shot': { const g = GUNS[e.gun], hush = g.mag > 0 && sim.quiet(by!); at(hush ? 'hush' : g.noise, e.x, e.z, 1, hush || !g.mag ? 9 : 38, g.tone); break; }
     case 'step': at('step', by!.x, by!.z, e.id === watched ? 0.35 : 1, 11); break;
     case 'jump': case 'reload': case 'take': case 'plant': case 'unplug': at(e.t, by!.x, by!.z, 1, 10); break;
     case 'load': at('load', by!.x, by!.z, 1, 16); break;
+    case 'switch': if (e.id === ME) sound.play('switch'); break;
+    case 'white': case 'smoke': at(e.t, e.x, e.z, 1, 26); break;
+    case 'bounce': at('bounce', e.x, e.z, 0.8, 12); break;
     case 'dry': if (e.id === ME) sound.play('dry'); break;
     case 'boom': at(e.big ? 'blast' : 'boom', e.x, e.z, 1, e.big ? 80 : 30); break;
     case 'set': sound.play('set'); break;
@@ -312,6 +329,7 @@ function notice(e: Event): void {
     yaw = me().yaw;
     pitch = 0;
     shopOpen = true;
+    shelf = null;
     const swapped = sim.s.round === sim.rules.swap + 1;
     const [big, small] = sideText();
     say([swapped ? `换边，${big}` : `第 ${sim.s.round} 回合`, small], 3.5);
@@ -328,7 +346,7 @@ function hud(dt: number): void {
   const { s } = sim, p = s.people[watched], own = me();
   const text = (id: string, v: string): void => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
   text('hp', String(p.hp));
-  text('armor', String(p.armor));
+  text('armor', p.helmet && p.armor > 0 ? `${p.armor}+盔` : String(p.armor));
   text('money', `◆ ${p.money}`);
   const set = s.bomb.state === 'set' && s.phase === 'live', t = Math.max(0, set ? s.bomb.t : s.t);
   text('clock', set ? `炸弹 ${Math.ceil(t)}` : s.phase === 'end' || s.phase === 'over' ? '结束' : `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`);
@@ -346,31 +364,41 @@ function hud(dt: number): void {
     }
   }
   const a = p.ammo[p.hand];
-  const now = `${p.hand}${a?.mag}/${a?.spare}/${p.main}/${p.pins}/${p.reload > 0}/${p.tool}/${s.bomb.state === 'held' && s.bomb.by === p.id}/${watched}`;
+  const now = `${p.hand}${a?.mag}/${a?.spare}/${p.main}/${p.pistol}/${Object.values(p.bag)}/${a?.alt}/${p.night}${night}/${p.reload > 0}/${p.tool}/${s.bomb.state === 'held' && s.bomb.by === p.id}/${watched}`;
   if (now !== beltKey) {
     beltKey = now;
-    $('ammo').innerHTML = `<small>${ZH[p.hand]}</small> ${p.reload > 0 ? '<b>换弹</b>' : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : p.hand === 'pinMine' ? `<b>${p.pins}</b>` : ''}`;
+    $('ammo').innerHTML = `<small>${ZH[p.hand][0]}${a?.alt ? (GUNS[p.hand].alt === 'quiet' ? '（消音）' : '（三连发）') : ''}</small> ${p.reload > 0 ? '<b>换弹</b>' : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : isToss(p.hand) ? `<b>${p.bag[p.hand]}</b>` : ''}`;
     const belt = $('belt');
     belt.textContent = '';
     const line = (n: string, gun: GunId | null, words: string): void => { const d = document.createElement('div'); if (gun === p.hand) d.className = 'in'; d.append(words ? words : icon(gun!), n); belt.append(d); };
     if (s.bomb.state === 'held' && s.bomb.by === p.id) line('', null, '带着炸弹');
     if (p.tool) line('', null, '有解压工具');
     if (p.main) line('1', p.main, '');
-    line('2', 'pistol', '');
+    if (p.night) line('', null, night ? '夜间模式开着，按 N 关' : '按 N 开夜间模式');
+    line('2', p.pistol, '');
     line('3', 'hammer', '');
-    if (p.pins) line('4', 'pinMine', '');
+    for (const k of TOSSES) if (p.bag[k]) line(p.bag[k] > 1 ? `4  ×${p.bag[k]}` : '4', k, '');
   }
 
   // The cross opens as far as the next shot may stray.
   const cross = $('cross'), eyes = view.look === 'eyes';
-  cross.hidden = !eyes || p.zoom || p.hp <= 0;
+  cross.hidden = !eyes || (p.zoom && !!GUNS[p.hand].blind) || p.hp <= 0 || p.white > 1;
   if (!cross.hidden) {
     const gap = 4 + (Math.tan(sim.error(p)) / Math.tan((70 / 2) * (Math.PI / 180))) * (innerHeight / 2);
     const [l, r, u, d] = cross.children as unknown as HTMLElement[];
     l.style.left = `${-gap - 10}px`; r.style.left = `${gap}px`; u.style.top = `${-gap - 10}px`; d.style.top = `${gap}px`;
     cross.classList.toggle('hit', hitT > 0);
   }
-  $('scope').hidden = !(eyes && p.zoom && p.hp > 0);
+  $('scope').hidden = !(eyes && p.zoom && GUNS[p.hand].blind && p.hp > 0);
+  // A page that does not answer: white, then slowly back.
+  $('white').style.opacity = String(p.hp > 0 ? Math.min(1, p.white / 1.6) : 0);
+  $('stuck').style.opacity = p.white > 1 ? '1' : '0';
+  if (!own.night) night = false;
+  view.night = night && watched === ME && own.hp > 0;
+  $('night').hidden = !view.night;
+  // In the middle of a cloud one sees little more than grey.
+  const mist = view.night || !eyes ? 0 : Math.max(0, ...s.clouds.map((c) => (sim.wide(c) - Math.hypot(c.x - p.x, c.z - p.z)) * 1.6));
+  $('mist').style.opacity = String(Math.min(0.93, mist));
   hitT -= dt; sayT -= dt; hurtT -= dt; fromT -= dt * 0.8;
   $('mid').style.opacity = String(Math.max(0, Math.min(1, sayT * 2)));
   $('hurt').style.opacity = String(Math.max(0, hurtT * 1.4) + (own.hp > 0 && own.hp < 25 ? 0.25 : 0));
@@ -389,39 +417,57 @@ function hud(dt: number): void {
     const drop = sim.dropNear(own);
     if (b.state === 'held' && b.by === ME && siteAt(own.x, own.z)) tip = '按住 E 放炸弹';
     else if (b.state === 'set' && sim.side(own) === 'guard' && Math.hypot(b.x - own.x, b.z - own.z) < 1) tip = '按住 E 拆炸弹';
-    else if (drop && drop.gun !== own.main) tip = `按 E 换成${ZH[drop.gun]}`;
+    else if (drop && drop.gun !== own.main) tip = `按 E 换成${ZH[drop.gun][0]}`;
   }
   $('tip').hidden = !tip;
   text('tip', tip);
 
-  const open = shopOpen && sim.shop(own);
+  const open = inShop();
   $('shop').hidden = !open;
   if (open) {
     text('purse', `◆ ${own.money}`);
-    const side = sim.side(own), k = `${own.money}${own.main}${own.pins}${own.armor}${own.tool}${side}`;
-    if (k !== shopKey) {
-      shopKey = k;
-      const goods = $('goods');
-      goods.textContent = '';
-      GOODS.forEach((what, n) => {
-        if (what === 'tool' && side === 'raid') return;
-        const el = document.createElement('button'), has = what === 'armor' ? own.armor >= 100 : what === 'tool' ? own.tool : what === 'pinMine' ? own.pins >= 2 : own.main === what;
-        el.disabled = has || own.money < PRICES[what];
-        if (has) el.className = 'own';
-        if (what === 'armor' || what === 'tool') { const q = document.createElement('div'); q.className = 'no'; q.textContent = what === 'armor' ? '🛡' : '🔧'; el.append(q); } else el.append(icon(what));
-        const label = document.createElement('span'), price = document.createElement('small');
-        label.innerHTML = `<kbd>${n + 1}</kbd>${ZH[what]}`;
-        price.textContent = has ? '已有' : `◆ ${PRICES[what]}`;
-        el.append(label, price);
-        el.title = ZH.about[what];
-        el.addEventListener('mousedown', (e) => { e.preventDefault(); order(what); });
-        goods.append(el);
-      });
-    }
+    const k = `${own.money}${own.main}${own.pistol}${Object.values(own.bag)}${own.armor}${own.helmet}${own.tool}${own.night}${shelf}${sim.side(own)}`;
+    if (k !== shopKey) { shopKey = k; stock(own); }
   }
   if ((radarT -= dt) <= 0) { radarT = 0.06; radar(p); }
   if (set) { beepT -= dt; if (beepT <= 0) { beepT = b.t < 10 ? 0.35 : 1; const d = Math.hypot(b.x - p.x, b.z - p.z); sound.play('beep', Math.max(0, 1 - d / 26)); } }
 }
+
+const GEAR: Partial<Record<Buy, string>> = { armor: '🛡', helmet: '⛑', tool: '🔧', night: '🌙' };
+/** Fills the shop: its shelves, or what stands on the open one. */
+function stock(own: Person): void {
+  const goods = $('goods');
+  goods.textContent = '';
+  goods.className = shelf === null ? 'shelves' : '';
+  text2('where', shelf === null ? '买装备：先按数字选一类' : `${SHELF[SHELVES[shelf][0]]}：按数字买，按 0 返回`);
+  const card = (n: number, title: string, note: string, price: string, pics: Buy[], act: () => void): HTMLButtonElement => {
+    const el = document.createElement('button'), label = document.createElement('span'), small = document.createElement('small'), about = document.createElement('i'), row = document.createElement('div');
+    for (const what of pics) { const g = GEAR[what]; if (g) { const q = document.createElement('b'); q.textContent = g; row.append(q); } else row.append(icon(what)); }
+    label.innerHTML = `<kbd>${n}</kbd>${title}`;
+    small.textContent = price;
+    about.textContent = note;
+    el.append(row, label, small, about);
+    el.addEventListener('mousedown', (e) => { e.preventDefault(); act(); });
+    goods.append(el);
+    return el;
+  };
+  if (shelf === null) {
+    SHELVES.forEach(([id], n) => {
+      const all = goodsOf(n), least = Math.min(...all.map((g) => sim.price(own, g)));
+      const el = card(n + 1, SHELF[id], '', `◆ ${least} 起`, id === 'gear' ? ['errorNade', 'whitePage', 'mosaic'] : all.slice(-2), () => { shelf = n; });
+      if (own.money < least) el.classList.add('dear');
+    });
+    return;
+  }
+  goodsOf(shelf).forEach((what, n) => {
+    const has = sim.owns(own, what), price = sim.price(own, what), many = isToss(what) && own.bag[what] ? `，带着 ${own.bag[what]} 个` : '';
+    const el = card(n + 1, ZH[what][0], ZH[what][1], has ? (isToss(what) ? '带满了' : '已有') : `◆ ${price}${many}`, [what], () => order(what));
+    el.disabled = has || own.money < price;
+    if (has) el.classList.add('own');
+  });
+  card(0, '返回', '', '', [], () => { shelf = null; }).classList.add('back');
+}
+const text2 = (id: string, v: string): void => { $(id).textContent = v; };
 
 /** The map without anybody on it, drawn once. */
 let plan: HTMLCanvasElement | null = null;
@@ -445,7 +491,7 @@ function radar(p: Person): void {
   // Enemies show while a teammate sees them, and a moment longer.
   for (const o of s.people) {
     if (o.team === 0) continue;
-    if (o.hp > 0 && s.people.some((q) => q.team === 0 && q.hp > 0 && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z))) spotted.set(o.id, 1);
+    if (o.hp > 0 && s.people.some((q) => q.team === 0 && q.hp > 0 && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z) && !sim.smoked(q.x, q.z, o.x, o.z))) spotted.set(o.id, 1);
     const left = (spotted.get(o.id) ?? 0) - 0.07;
     spotted.set(o.id, o.hp > 0 ? left : 0);
     if (left > 0 && o.hp > 0) dot(o.x, o.z, TEAM_COLOR[1]);

@@ -24,12 +24,12 @@ export class Sound {
   mute(on: boolean): void { this.muted = on; if (this.out) this.out.gain.value = on ? 0 : 0.8; }
 
   /** `v` is how loud, 0 to 1, `side` from -1 left to 1 right, `wall` whether something stands between. */
-  play(name: string, v = 1, side = 0, wall = false): void {
+  play(name: string, v = 1, side = 0, wall = false, tune = 1): void {
     const ac = this.ac;
     if (!ac || this.muted || ac.state !== 'running' || v < 0.03) return;
     const now = ac.currentTime;
-    if (now - (this.last.get(name) ?? -1) < 0.03) return;
-    this.last.set(name, now);
+    if (now - (this.last.get(name + tune) ?? -1) < 0.03) return;
+    this.last.set(name + tune, now);
     const pan = ac.createStereoPanner(), dull = ac.createBiquadFilter();
     pan.pan.value = Math.max(-0.9, Math.min(0.9, side));
     dull.type = 'lowpass';
@@ -46,8 +46,8 @@ export class Sound {
     const tone = (type: OscillatorType, a: number, b: number, dur: number, vol: number, wait = 0): void => {
       const o = ac.createOscillator();
       o.type = type;
-      o.frequency.setValueAtTime(a, now + wait);
-      o.frequency.exponentialRampToValueAtTime(Math.max(20, b), now + wait + dur);
+      o.frequency.setValueAtTime(a * tune, now + wait);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, b * tune), now + wait + dur);
       o.connect(env(vol, dur, wait));
       o.start(now + wait);
       o.stop(now + wait + dur);
@@ -56,20 +56,28 @@ export class Sound {
       const s = ac.createBufferSource(), f = ac.createBiquadFilter();
       s.buffer = this.noise;
       f.type = 'lowpass';
-      f.frequency.setValueAtTime(from, now + wait);
+      f.frequency.setValueAtTime(from * tune, now + wait);
       f.frequency.exponentialRampToValueAtTime(to, now + wait + dur);
       s.connect(f).connect(env(vol, dur, wait));
       s.start(now + wait);
       s.stop(now + wait + dur);
     };
     switch (name) {
-      case 'pistol': tone('square', 760, 180, 0.06, 0.12); hiss(0.1, 0.35, 5200); break;
-      case 'lagGun': tone('square', 430, 90, 0.07, 0.14); hiss(0.1, 0.4, 3400); break;
-      case 'spread': hiss(0.3, 0.75, 2600); tone('sine', 160, 42, 0.2, 0.5); break;
+      case 'small': tone('square', 760, 180, 0.06, 0.12); hiss(0.1, 0.35, 5200); break;
+      case 'rifle': tone('square', 430, 90, 0.07, 0.14); hiss(0.1, 0.4, 3400); break;
+      case 'shells': hiss(0.3, 0.75, 2600); tone('sine', 160, 42, 0.2, 0.5); break;
       case 'load': tone('sawtooth', 180, 1400, 0.4, 0.07); break;
-      case 'loadBeam': tone('sawtooth', 1900, 90, 0.45, 0.22); hiss(0.35, 0.6, 7000, 200); tone('sine', 120, 38, 0.3, 0.5); break;
-      case 'hammer': hiss(0.16, 0.22, 900, 3000); break;
-      case 'pinMine': tone('square', 900, 1300, 0.05, 0.08); break;
+      case 'beam': tone('sawtooth', 1900, 90, 0.45, 0.22); hiss(0.35, 0.6, 7000, 200); tone('sine', 120, 38, 0.3, 0.5); break;
+      case 'swing': hiss(0.16, 0.22, 900, 3000); break;
+      case 'throw': hiss(0.14, 0.16, 700, 2200); break;
+      case 'heavy': tone('square', 420, 70, 0.12, 0.2); hiss(0.2, 0.65, 3800); tone('sine', 150, 45, 0.16, 0.4); break;
+      case 'fast': tone('square', 600, 160, 0.045, 0.1); hiss(0.07, 0.32, 4400); break;
+      case 'snipe': tone('sawtooth', 700, 60, 0.2, 0.2); hiss(0.42, 0.75, 5200, 150); tone('sine', 130, 40, 0.24, 0.45); break;
+      case 'hush': hiss(0.06, 0.16, 2600); tone('sine', 900, 400, 0.03, 0.05); break;
+      case 'switch': tone('square', 900, 900, 0.02, 0.06); tone('square', 1200, 1200, 0.03, 0.06, 0.09); break;
+      case 'bounce': tone('triangle', 900, 620, 0.05, 0.16); break;
+      case 'white': hiss(0.35, 0.8, 9000, 900); tone('sine', 3200, 2900, 1.1, 0.12); break;
+      case 'smoke': hiss(1.4, 0.3, 1800, 500); break;
       case 'step': tone('sine', 120, 60, 0.05, 0.16); hiss(0.05, 0.14, 800); break;
       case 'jump': hiss(0.08, 0.1, 1200); break;
       case 'hit': tone('triangle', 1250, 900, 0.05, 0.2); break;

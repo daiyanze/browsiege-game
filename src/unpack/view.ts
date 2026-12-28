@@ -1,8 +1,8 @@
 // The picture, for both ways to look at it: through the eyes of the player, or from above at an
 // angle. Both show the same scene, so that switching compares the view and nothing else.
 import * as THREE from 'three';
-import { clear, COVER, H, SITES, W, WALL_H, cast, isWall } from './map';
-import { BODY, GUNS, GunId, RULES } from './data';
+import { clear, coverAt, COVER, H, SITES, W, WALL_H, cast, isWall } from './map';
+import { BODY, GUNS, RULES, SMOKE, isToss } from './data';
 import type { Event, Person, Sim } from './sim';
 import { FRAME, Panel, TEAM_COLOR, canvas, coverSide, figure, floor, furOf, letter, paintMat, panel, solid, teamMark, teamRing, texture, zipFace } from './paint';
 
@@ -12,7 +12,8 @@ const DOT = 0.0305;
 /** From above, walls are drawn lower, so that they hide less, and figures are stretched against the slant. */
 const LOW = 0.56, TALL = 1.5;
 const SLANT = new THREE.Vector3(0, 30, 21).normalize();
-const FLASH: Partial<Record<GunId, string>> = { pistol: '#3df5ff', lagGun: '#c4b8ff', spread: '#ffc48a', loadBeam: '#5dff8f' };
+/** Cubes of one cloud, and how many clouds can be drawn. */
+const PUFFS = 90, CLOUDS = 14;
 
 interface Body { root: THREE.Group; skin: THREE.Mesh; arm: THREE.Mesh; mark: THREE.Sprite; shade: THREE.Mesh; gun: string; frame: number; hit: number; fall: number; walk: number; x: number; y: number; z: number }
 
@@ -43,6 +44,11 @@ export class View {
   private bitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 400);
   private bitAt = 0;
   private things = new Map<number, THREE.Mesh>();
+  /** Clouds are made of grey cubes, like a picture that has been made unreadable. */
+  private puffs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ transparent: true }), PUFFS * CLOUDS);
+  private white = { t: 0, m: new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, depthWrite: false })) };
+  /** Night mode: smoke is thin. */
+  night = false;
   private zip: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
   private zipStep = -1;
   private fog: { c: CanvasRenderingContext2D; t: THREE.CanvasTexture; m: THREE.Mesh };
@@ -80,6 +86,12 @@ export class View {
     this.bitMesh.frustumCulled = false;
     for (let i = 0; i < 400; i++) { this.bitMesh.setMatrixAt(i, this.mat4.makeScale(0, 0, 0)); this.bitMesh.setColorAt(i, new THREE.Color('#fff')); }
     this.scene.add(this.bitMesh);
+    this.puffs.count = 0;
+    this.puffs.frustumCulled = false;
+    const grey = new THREE.Color();
+    for (let i = 0; i < PUFFS * CLOUDS; i++) this.puffs.setColorAt(i, grey.set(['#97a3bf', '#c9d2e6', '#7d88a3', '#eef2ff', '#b3bdd2'][(i * 7 + (i >> 3)) % 5]));
+    this.white.m.visible = false;
+    this.scene.add(this.puffs, this.white.m);
     for (let i = 0; i < 90; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
       m.visible = false;
@@ -267,27 +279,31 @@ export class View {
       if (e.t === 'shot') {
         const p = sim.s.people[e.id];
         this.bodies[e.id].hit = 0.14;
-        if (e.id === me) { this.jolt = e.gun === 'loadBeam' || e.gun === 'spread' ? 1 : 0.45; if (e.gun === 'hammer') this.swing = 1; }
+        if (e.id === me) { this.jolt = GUNS[e.gun].kick >= 0.03 ? 1 : 0.45; if (e.gun === 'hammer') this.swing = 1; }
         const mine = e.id === me && this.look === 'eyes';
         const sx = Math.sin(p.yaw), sz = -Math.cos(p.yaw);
         // The line begins at the muzzle: for the player's own eyes at the lower right.
         const x = e.x + sx * 0.6 + (mine ? -sz * 0.16 : 0), z = e.z + sz * 0.6 + (mine ? sx * 0.16 : 0), y = mine ? e.y - 0.14 : p.y + (this.look === 'above' ? 0.75 : 0.6);
         for (const [ex, ey, ez, hit] of e.ends) {
-          const thick = e.gun === 'loadBeam' ? 0.09 : 0.022;
-          this.line(x, y, z, ex, ey, ez, FLASH[e.gun] ?? '#fff', this.look === 'above' ? thick * 1.8 : thick, e.gun === 'loadBeam' ? 0.35 : 0.09);
+          const g = GUNS[e.gun], thick = g.charge ? 0.09 : sim.quiet(p) ? 0.012 : g.noise === 'snipe' ? 0.035 : 0.022;
+          this.line(x, y, z, ex, ey, ez, g.color, this.look === 'above' ? thick * 1.8 : thick, g.charge ? 0.35 : g.noise === 'snipe' ? 0.16 : 0.09);
           if (!hit) this.burst(ex, ey, ez, 4, '#8b93a5', 1.4, 0.05);
         }
       } else if (e.t === 'hit') {
         const o = sim.s.people[e.id];
         if (e.id !== me || this.look === 'above') this.burst(o.x, o.y + (e.head ? 1.05 : 0.6), o.z, e.head ? 12 : 6, e.head ? '#ffe14d' : '#ff5a4d', 2.4, 0.06);
       } else if (e.t === 'boom') {
-        this.burst(e.x, 0.3, e.z, e.big ? 160 : 46, e.big ? '#ffcf4d' : '#ff5a4d', e.big ? 9 : 5, e.big ? 0.2 : 0.1);
+        this.burst(e.x, e.y + 0.3, e.z, e.big ? 160 : 46, e.big ? '#ffcf4d' : '#ff5a4d', e.big ? 9 : 5, e.big ? 0.2 : 0.1);
+        if (!e.big) this.ball(e.x, e.y + 0.3, e.z, '#ffb13d');
         const me_ = sim.s.people[me];
         this.shakeT = Math.max(this.shakeT, (e.big ? 0.9 : 0.35) * Math.max(0, 1 - Math.hypot(me_.x - e.x, me_.z - e.z) / (e.big ? 40 : 10)));
-      } else if (e.t === 'take' && e.id === me) this.raise = 1;
+      } else if (e.t === 'white') this.ball(e.x, e.y + 0.2, e.z, '#ffffff');
+      else if (e.t === 'take' && e.id === me) this.raise = 1;
       else if (e.t === 'round') { this.bits.length = 0; for (const [i, b] of this.bodies.entries()) { const p = sim.s.people[i]; b.fall = 0; b.x = p.x; b.y = p.y; b.z = p.z; } }
     }
   }
+  /** A ball of light that grows and is gone. */
+  private ball(x: number, y: number, z: number, color: string): void { this.white.t = 0.3; this.white.m.position.set(x, y, z); (this.white.m.material as THREE.MeshBasicMaterial).color.set(color); }
   private line(x: number, y: number, z: number, x2: number, y2: number, z2: number, color: string, thick: number, life: number): void {
     const l = this.lines.reduce((a, b) => (b.t < a.t ? b : a));
     const d = Math.hypot(x2 - x, y2 - y, z2 - z);
@@ -330,12 +346,12 @@ export class View {
       const shake = this.shakeT > 0 ? this.shakeT * 0.05 : 0;
       this.eyes.position.set(mine.x, mine.y + (who.hp > 0 ? sim.eye(who) - who.y : 0.35), mine.z);
       this.eyes.rotation.set(pitch + who.kick + (Math.random() - 0.5) * shake, -yaw + (Math.random() - 0.5) * shake, 0, 'YXZ');
-      const fov = who.zoom ? 20 : 70;
+      const fov = who.zoom ? GUNS[who.hand].zoom! : 70;
       this.eyes.fov += (fov - this.eyes.fov) * Math.min(1, dt * 18);
       this.eyes.updateProjectionMatrix();
     } else {
       // The camera moves ahead to where the mouse points, further through the scope.
-      const reach = who.zoom ? 0.62 : 0.36, most = who.zoom ? 9 : 5;
+      const far = who.zoom && GUNS[who.hand].blind, reach = far ? 0.62 : who.zoom ? 0.48 : 0.36, most = far ? 9 : who.zoom ? 7 : 5;
       let lx = aim ? (aim[0] - mine.x) * reach : 0, lz = aim ? (aim[1] - mine.z) * reach : 0;
       const l = Math.hypot(lx, lz);
       if (l > most) { lx *= most / l; lz *= most / l; }
@@ -379,7 +395,7 @@ export class View {
       b.skin.scale.set(1, squat * tall, 1);
       b.arm.visible = p.hp > 0;
       // The mark of an enemy shows no more than the head does, or it would betray who hides.
-      b.mark.visible = i !== me && p.hp > 0 && (friend || !eyes || clear(mine.x, sim.eye(who), mine.z, b.x, b.y + 1.05 * squat, b.z));
+      b.mark.visible = i !== me && p.hp > 0 && (friend || !eyes || (clear(mine.x, sim.eye(who), mine.z, b.x, b.y + 1.05 * squat, b.z) && (this.night || !sim.smoked(mine.x, mine.z, b.x, b.z))));
       b.mark.position.y = (1.5 * tall) * squat;
       b.mark.scale.setScalar(eyes ? 0.2 * Math.max(1, Math.hypot(b.x - mine.x, b.z - mine.z) / 7) : 0.34);
       b.shade.visible = p.hp > 0;
@@ -388,11 +404,13 @@ export class View {
       const f = 0.36 - (b.hit > 0 ? 0.08 : 0), h = 0.52 * squat * tall;
       b.arm.position.set(Math.sin(p.yaw) * f + Math.cos(p.yaw) * 0.1, h, -Math.cos(p.yaw) * f + Math.sin(p.yaw) * 0.1);
       b.arm.rotation.set(0, Math.PI / 2 - p.yaw, p.reload > 0 ? -0.7 : p.hand === 'hammer' ? (b.hit > 0 ? -0.5 : 0.9) : p.pitch);
+      if (isToss(p.hand)) b.arm.rotation.set(0, Math.PI / 2 - p.yaw, 0);
       // From above, one that points away would be hidden by its owner.
       if (!eyes) b.arm.position.z += 0.3;
     });
 
     this.loose(sim);
+    this.smoke(sim, dt);
     for (const l of this.lines) if (l.m.visible) { l.t -= dt; l.m.visible = l.t > 0; l.m.material.opacity = Math.max(0, l.t / l.life) * 0.9; }
     this.bits.forEach((q, i) => {
       if (q.t <= 0) return;
@@ -407,7 +425,7 @@ export class View {
     this.gl.info.reset();
     this.gl.clear();
     this.gl.render(this.scene, eyes ? this.eyes : this.above);
-    if (eyes && who.hp > 0 && !(who.zoom && this.eyes.fov < 40)) { this.hold(who, dt); this.gl.clearDepth(); this.gl.render(this.hands, this.handCam); }
+    if (eyes && who.hp > 0 && !(who.zoom && GUNS[who.hand].blind && this.eyes.fov < 40)) { this.hold(who, dt); this.gl.clearDepth(); this.gl.render(this.hands, this.handCam); }
   }
 
   /** The bomb, pins and dropped weapons. */
@@ -423,20 +441,46 @@ export class View {
       this.zip.scale.setScalar((this.look === 'above' ? 1.5 : 1) * (1 + beat * 0.06));
     }
     const alive = new Set<number>();
-    for (const q of [...s.pins.map((p) => ({ ...p, gun: 'pinMine' })), ...s.drops.map((d) => ({ ...d, y: 0 }))]) {
+    for (const q of [...s.pins.map((p) => ({ ...p, gun: 'pinMine' })), ...s.flying.map((f) => ({ ...f, gun: f.what })), ...s.drops.map((d) => ({ ...d, y: 0 }))]) {
       alive.add(q.id);
       let m = this.things.get(q.id);
       if (!m) {
         m = new THREE.Mesh(solid(q.gun), paintMat);
-        const pin = q.gun === 'pinMine';
+        const pin = isToss(q.gun);
         m.scale.setScalar(0.028);
         if (!pin) m.rotation.set(-Math.PI / 2, 0, q.id * 1.7);
         m.position.set(q.x, q.y + (pin ? 0.24 : 0.09), q.z);
         this.things.set(q.id, m);
         this.scene.add(m);
       }
+      if ('vx' in q) { m.position.set(q.x, q.y + 0.1, q.z); const v = Math.hypot(q.vx, q.vy, q.vz); m.rotation.z -= v * 0.02; m.rotation.y += v * 0.012; if (this.look === 'above') m.scale.setScalar(0.045); }
     }
     for (const [id, m] of this.things) if (!alive.has(id)) { this.scene.remove(m); this.things.delete(id); }
+  }
+
+  /** Clouds of cubes, and the light of a white page. */
+  private smoke(sim: Sim, dt: number): void {
+    const all = sim.s.clouds.slice(0, CLOUDS), m = this.puffs.material as THREE.MeshLambertMaterial;
+    m.opacity = this.night ? 0.06 : this.look === 'above' ? 0.8 : 1;
+    m.depthWrite = !this.night;
+    this.puffs.visible = all.length > 0;
+    this.puffs.count = all.length * PUFFS;
+    all.forEach((c, n) => {
+      const r = sim.wide(c), age = SMOKE.secs - c.t;
+      for (let i = 0; i < PUFFS; i++) {
+        // Evenly over a disc by the golden angle, in three layers, each cube stirring a little.
+        const a = i * 2.39996 + age * 0.12, d = Math.sqrt((i + 0.5) / PUFFS) * r * 0.92, h = 0.35 + (i % 4) * 0.52 + Math.sin(age * 1.3 + i) * 0.08;
+        const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
+        // None within a wall or a cover, or it would stick out on the other side.
+        const k = coverAt(Math.floor(x), Math.floor(z)) > h - 0.2 ? 0 : (0.62 + ((i * 5) % 7) * 0.05) * Math.min(1, r / SMOKE.r + 0.15);
+        this.puffs.setMatrixAt(n * PUFFS + i, this.mat4.makeScale(k, k, k).setPosition(x, h * Math.min(1, r / SMOKE.r), z));
+      }
+    });
+    if (all.length) this.puffs.instanceMatrix.needsUpdate = true;
+    const w = this.white;
+    w.t = Math.max(0, w.t - dt);
+    w.m.visible = w.t > 0;
+    if (w.t > 0) { w.m.scale.setScalar(0.4 + (0.3 - w.t) * 7); (w.m.material as THREE.MeshBasicMaterial).opacity = w.t / 0.3; }
   }
 
   /** What the player holds in front of the eyes. */
@@ -453,10 +497,10 @@ export class View {
     this.held.position.set(0.3 + Math.cos(this.bob) * sway, -0.23 - Math.abs(Math.sin(this.bob)) * sway - this.raise * 0.3 - dip * 0.22, -0.78 + this.jolt * 0.09);
     this.held.rotation.set(this.jolt * 0.12 - this.raise * 0.5 - dip * 0.5, 0, 0);
     const blow = Math.sin(this.swing * Math.PI);
-    if (p.hand === 'hammer') { this.held.rotation.set(-0.2 - blow * 1.1, blow * 0.7, 0.2); this.heldGun.rotation.z = 0.9; this.held.position.z -= blow * 0.15; } else this.heldGun.rotation.z = p.hand === 'pinMine' ? 0.3 : 0;
-    const lit = FLASH[p.hand] && this.jolt > (p.hand === 'lagGun' || p.hand === 'pistol' ? 0.28 : 0.75);
-    this.flash.visible = !!lit;
-    if (lit) { this.flash.material.color.set(FLASH[p.hand]!); this.flash.rotation.z = Math.random() * 3; }
+    if (p.hand === 'hammer') { this.held.rotation.set(-0.2 - blow * 1.1, blow * 0.7, 0.2); this.heldGun.rotation.z = 0.9; this.held.position.z -= blow * 0.15; } else this.heldGun.rotation.z = isToss(p.hand) ? 0.3 : 0;
+    const lit = g.mag > 0 && !g.quiet && !(g.alt === 'quiet' && p.ammo[p.hand]?.alt) && this.jolt > (g.kick < 0.03 ? 0.28 : 0.75);
+    this.flash.visible = lit;
+    if (lit) { this.flash.material.color.set(g.color); this.flash.rotation.z = Math.random() * 3; }
   }
 
   /** Darkens the ground out of the player's sight and notes who stands in it. */
@@ -482,7 +526,7 @@ export class View {
       // A cover hides nobody from this height, walls do. Being half round a corner is enough.
       for (const w of [0, -0.3, 0.3]) {
         const tx = dx - (dz / d) * w, tz = dz + (dx / d) * w, e = Math.hypot(tx, tz);
-        if (cast(who.x, y, who.z, tx / e, 0, tz / e, e, true) >= e - 1e-3) { this.seen.add(o.id); break; }
+        if (cast(who.x, y, who.z, tx / e, 0, tz / e, e, true) >= e - 1e-3 && (this.night || !sim.smoked(who.x, who.z, o.x, o.z))) { this.seen.add(o.id); break; }
       }
     }
   }

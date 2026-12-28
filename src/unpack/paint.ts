@@ -1,6 +1,7 @@
 // Everything that is painted into canvases before it goes onto the 3D shapes: the walls of the
 // page, its floor, the covers, and the people with a rim in the colour of their team.
-import { armPic } from '../game/tide/arms';
+import { picOf } from './arsenal';
+import type { GunId } from './data';
 import * as THREE from 'three';
 import { H, SITES, W } from './map';
 
@@ -246,7 +247,7 @@ export function solid(id: string, inked = true): THREE.BufferGeometry {
   const key = id + inked;
   const known = solids.get(key);
   if (known) return known;
-  const img = armPic(id).img, { width: w, height: h } = img;
+  const img = picOf(id as GunId).img, { width: w, height: h } = img;
   const d = img.getContext('2d')!.getImageData(0, 0, w, h).data;
   const color = new THREE.Color();
   // Depth of each pixel. The dark rim is thinner than what it surrounds.
@@ -282,4 +283,4 @@ export function solid(id: string, inked = true): THREE.BufferGeometry {
   solids.set(key, g);
   return g;
 }
-export const picture = (id: string): HTMLCanvasElement => armPic(id).img;
+export const picture = (id: string): HTMLCanvasElement => picOf(id as GunId).img;

@@ -12,7 +12,7 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 
 if (!only || only === 'rules') {
   const res = await build({ stdin: { contents: ['sim', 'bots', 'data', 'map'].map((f) => `export * from './src/unpack/${f}';`).join(''), resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bots, idle, SITES, HOME, H, W, HZ, wayTo, coverAt, clear, RULES, PRICES, GUNS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const { Sim, Bots, idle, SITES, HOME, H, W, HZ, wayTo, coverAt, clear, RULES, PRICES, GUNS, MAINS, PISTOLS, SHELVES, forSide, throwAt } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   const run = (sim, secs, inputs = {}) => { const all = []; for (let i = 0; i < secs * HZ; i++) { sim.step(typeof inputs === 'function' ? inputs(i) : inputs); all.push(...sim.events); } return all; };
   /** A match with only two people left standing, in the open, in the middle of a round. */
   const duel = (gun, d = 6) => {
@@ -22,6 +22,8 @@ if (!only || only === 'rules') {
     const [a, b] = [s.people[0], s.people[5]];
     Object.assign(a, { x: 19.5, z: 25 }); Object.assign(b, { x: 19.5, z: 25 - d, yaw: Math.PI });
     if (GUNS[gun].slot === 1) { a.main = gun; a.ammo[gun] = { mag: GUNS[gun].mag, spare: GUNS[gun].spare }; }
+    if (GUNS[gun].slot === 2) { a.pistol = gun; a.ammo = { [gun]: { mag: GUNS[gun].mag, spare: GUNS[gun].spare } }; }
+    if (GUNS[gun].slot === 4) a.bag[gun] = 2;
     a.hand = gun;
     return { sim, a, b };
   };
@@ -45,7 +47,7 @@ if (!only || only === 'rules') {
     sim.step({ 0: { ...idle(), buy: 'lagGun' } });
     check('buying takes the money and puts the gun in hand', p.main === 'lagGun' && p.hand === 'lagGun' && p.money === 3000 - PRICES.lagGun);
     sim.step({ 0: { ...idle(), buy: 'armor' } });
-    check('nobody buys on credit', p.armor === 0 && p.money === 100);
+    check('nobody buys on credit', p.armor === 0 && p.money === 500);
     run(sim, 10);
     check('then the round begins', sim.s.phase === 'live');
     Object.assign(p, { x: 19.5, z: 25 });
@@ -81,9 +83,8 @@ if (!only || only === 'rules') {
   }
   {
     const { sim, a, b } = duel('pinMine', 4);
-    a.pins = 2;
     run(sim, 0.1, { 0: { ...idle(), fire: true } });
-    check('a pin lies on the ground', sim.s.pins.length === 1 && a.pins === 1);
+    check('a pin lies on the ground', sim.s.pins.length === 1 && a.bag.pinMine === 1);
     run(sim, 1.2);
     Object.assign(b, { x: sim.s.pins[0].x + 0.3, z: sim.s.pins[0].z });
     run(sim, 0.1);
@@ -112,6 +113,64 @@ if (!only || only === 'rules') {
     check('unplugging takes eight seconds', copy.bomb.state === 'set');
     run(sim, 0.7, { 5: { ...idle(), use: true } });
     check('and wins the round, from a saved state too', copy.bomb.state === 'safe' && copy.last.why === 'unplugged');
+  }
+  {
+    check('22 guns, as many as in the model, and three things to throw besides our pin', MAINS.length + PISTOLS.length === 22 && SHELVES.at(-1)[1].length === 8);
+    check('no shelf has more than nine things or is empty for a side', SHELVES.every(([, all]) => ['raid', 'guard'].every((s) => { const n = all.filter((g) => forSide(g, s)).length; return n > 0 && n < 10; })));
+    // Every gun, bought and fired by somebody of the side it is for, hits a body a few steps away.
+    const bad = [];
+    for (const gun of [...PISTOLS, ...MAINS]) {
+      const { sim, a, b } = duel(gun, 5);
+      run(sim, 0.05, { 0: at(a, b, 0.5) });
+      run(sim, 1, (i) => ({ 0: at(a, b, 0.5, { fire: i % 20 < 10, zoom: !!GUNS[gun].zoom }) }));
+      if (b.hp >= 100) bad.push(gun);
+    }
+    check('every gun fires and hits', !bad.length, bad.join(' '));
+    const sim = new Sim(3), p = sim.s.people[0];
+    p.money = 16000;
+    const buy = (what) => { sim.step({ 0: { ...idle(), buy: what } }); };
+    buy('patcher');
+    check('a gun of the other side is not for sale', !p.main && p.money === 16000);
+    buy('armor'); buy('helmet');
+    check('the helmet costs less with armour on', p.helmet && p.money === 16000 - 650 - 350);
+    buy('whitePage'); buy('whitePage'); buy('whitePage');
+    check('two white pages at most', p.bag.whitePage === 2);
+    buy('capsLock');
+    check('a new pistol takes the place of the old', p.pistol === 'capsLock' && Object.keys(p.ammo).length === 1);
+  }
+  {
+    // A head with a helmet, one without, and the silencer and three at a time.
+    const shot = (helmet) => { const { sim, a, b } = duel('patcher'); Object.assign(b, { armor: 100, helmet, hp: 500 }); run(sim, 0.05, { 0: at(a, b, 1) }); run(sim, 0.04, { 0: at(a, b, 1, { fire: true }) }); return 500 - b.hp; };
+    check('a helmet helps the head', shot(true) < shot(false) && shot(true) > 60, `${shot(true)} and ${shot(false)}`);
+    const { sim, a, b } = duel('popGun', 5);
+    b.hp = 900;
+    run(sim, 0.05, { 0: at(a, b, 0.5, { zoom: true }) }); run(sim, 0.3, { 0: at(a, b, 0.5) });
+    run(sim, 0.6, { 0: at(a, b, 0.5, { fire: true }) });
+    check('three shots for one press', a.ammo.popGun.mag === GUNS.popGun.mag - 3, `${a.ammo.popGun.mag}`);
+    const q = duel('pistol', 5);
+    run(q.sim, 0.05, { 0: { ...idle(), zoom: true } });
+    check('the right button puts the silencer on', q.a.ammo.pistol.alt && q.sim.quiet(q.a));
+  }
+  {
+    // Things that fly.
+    const { sim, a, b } = duel('errorNade', 8);
+    const pitch = throwAt(8);
+    run(sim, 0.05, { 0: { ...idle(), pitch } });
+    run(sim, 0.05, { 0: { ...idle(), pitch, fire: true } });
+    check('a grenade flies', sim.s.flying.length === 1 && a.bag.errorNade === 1);
+    const ev = run(sim, 1.8);
+    const boom = ev.find((e) => e.t === 'boom');
+    check('lands about where it was aimed, and hurts', boom && Math.abs(a.z - boom.z - 8) < 2.6 && b.hp < 80, `${(a.z - boom.z).toFixed(1)} cells, ${b.hp} left`);
+    const w = duel('whitePage', 8);
+    Object.assign(w.b, { yaw: Math.PI });
+    run(w.sim, 0.05, { 0: { ...idle(), pitch: throwAt(4) } }); run(w.sim, 0.05, { 0: { ...idle(), pitch: throwAt(4), fire: true } }); run(w.sim, 1.6, { 5: idle(Math.PI) });
+    check('a white page blinds who looks at it', w.b.white > 1.5, w.b.white.toFixed(1));
+    const m = duel('mosaic', 10);
+    check('nothing hides them', !m.sim.smoked(m.a.x, m.a.z, m.b.x, m.b.z));
+    run(m.sim, 0.05, { 0: { ...idle(), pitch: throwAt(4) } }); run(m.sim, 0.05, { 0: { ...idle(), pitch: throwAt(4), fire: true } }); run(m.sim, 5);
+    check('then smoke does', m.sim.s.clouds.length === 1 && m.sim.smoked(m.a.x, m.a.z, m.b.x, m.b.z));
+    run(m.sim, 16);
+    check('until it is gone', !m.sim.s.clouds.length);
   }
   {
     // Whole matches: they end, the sides swap, and nothing turns into NaN.
@@ -156,9 +215,12 @@ for (const look of ['eyes', 'above']) {
   await page.waitForFunction(() => unpack.state === 'play' && unpack.sim.tick > 5);
   check(`${look}: the button starts that view`, (await get(() => unpack.look)) === look);
   await get(() => { unpack.sim.s.people[0].money = 5000; });
-  await page.keyboard.press('Digit2');
+  await page.keyboard.press('Digit4');
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `test/out/unpack-${look}-shelf.png` });
+  await page.keyboard.press('Digit1');
   await page.waitForFunction(() => unpack.sim.s.people[0].main === 'lagGun', null, { timeout: 8000 }).catch(() => {});
-  check(`${look}: a number key buys`, (await get(() => unpack.sim.s.people[0].main)) === 'lagGun');
+  check(`${look}: two number keys buy`, (await get(() => unpack.sim.s.people[0].main)) === 'lagGun');
   await page.screenshot({ path: `test/out/unpack-${look}-shop.png` });
   // Alone with one enemy that does nothing, straight up the middle.
   await get(() => { const s = unpack.sim.s; s.phase = 'live'; s.t = 60; s.bomb.state = 'safe_'; const n = s.people.length / 2; for (const p of s.people) if (p.id % n) { p.hp = 0; } Object.assign(s.people[0], { x: 19.5, z: 24.5, yaw: 0, hp: 100000 }); Object.assign(s.people[n], { x: 19.5, z: 19.5, hp: 100000 }); });
