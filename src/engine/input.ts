@@ -103,6 +103,12 @@ export class Input {
       for (const t of Array.from(e.changedTouches)) fn(t.identifier, t.clientX, t.clientY);
     };
     if (fingers) {
+      // An iPhone sends no touch at all into a frame whose only listeners are on its window. One
+      // on an element is enough, and it need not do anything.
+      const wanted = () => {};
+      const body = document.body;
+      body.addEventListener('touchstart', wanted, { passive: false });
+      this.offs.push(() => body.removeEventListener('touchstart', wanted));
       const down = each((id, x, y) => this.touchDown(id, x, y));
       on('touchstart', (e) => {
         const old = new Set(Array.from(e.touches, (t) => t.identifier));
