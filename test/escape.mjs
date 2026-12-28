@@ -258,10 +258,10 @@ try {
     b = await me();
     check(`${name}: the other thumb uses the item`, a.item === null && b.x > a.x + 8);
     // A popup in front of the gun, which has to find it alone.
-    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0 }); });
+    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; for (const o of sim.s.people) if (o !== p) o.y -= 900; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0 }); });
     await sleep(500);
     b = await me();
-    check(`${name}: the gun fires by itself`, b.ammo < 30 && Math.sin(b.aim) > 0.7);
+    check(`${name}: the gun fires by itself`, b.ammo < 30 && Math.sin(b.aim) > 0.7, `ammo ${b.ammo}, aim ${b.aim.toFixed(2)}`);
     await page.screenshot({ path: `test/out/95-escape-touch${turn ? '-wide' : ''}.png` });
     await touch('touchEnd', []);
     check(`${name}: nothing scrolls`, await game.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));

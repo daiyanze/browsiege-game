@@ -14,7 +14,13 @@ export const API_VERSION = 1;
 /** One text for every language, or one per language. Missing languages show English, then any. */
 export type Words = string | { zh?: string; en?: string; fr?: string; de?: string; pt?: string };
 
-export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
+export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss' | 'autoUpdate' | 'pageLoad' | 'helpChat' | 'chatLine' | 'payWall' | 'privateTab' | SpecialFoe;
+/** One of a kind. The game has one in every wave. `setupWizard` and `popKing` are bosses, and the other apps come with the first. */
+export type SpecialFoe =
+  | 'tourGuide' | 'fakeClose' | 'unreadDot' | 'grabCart' | 'liveRoom' | 'slideLock' | 'blueScreen'
+  | 'hungWindow' | 'textTrain' | 'stuckBar' | 'miniPlayer' | 'stopLight' | 'tabHoard' | 'flyText'
+  | 'nightMode' | 'copyPaste' | 'offLine' | 'memLeak' | 'fakeScan' | 'endlessFeed' | 'spamStorm'
+  | 'setupWizard' | 'popKing' | 'appShot' | 'appFast' | 'appWall';
 export type BaseWeapon = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 export type BaseBoost = 'damage' | 'haste' | 'crit' | 'multi' | 'maxHp' | 'regen' | 'armor' | 'dodge' | 'speed' | 'range' | 'magnet' | 'calm';
 
@@ -65,7 +71,7 @@ export interface Numbers {
   /** Which weapons a run can start with: one to four. */
   starters?: BaseWeapon[];
   /** Replaces the foes of single waves. The key is the number of the wave, from 1 to 29. Waves 10, 20 and 30 have a boss and stay as they are. */
-  waves?: Record<string, { secs?: number; foes?: Partial<Record<Exclude<BaseFoe, 'crumb' | 'boss'>, number>> }>;
+  waves?: Record<string, { secs?: number; foes?: Partial<Record<Exclude<BaseFoe, 'crumb' | 'chatLine' | 'boss' | 'setupWizard' | 'appShot' | 'appFast' | 'appWall' | 'popKing'>, number>> }>;
 }
 
 /**
