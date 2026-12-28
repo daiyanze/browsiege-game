@@ -469,7 +469,9 @@ export class Sim {
     const s = this.s;
     const x = s.p.x;
     // In a fight or before the printer the view stops where it is wanted, even if it has to come up slowly.
-    const want = Math.min(x - s.view.w * 0.36, this.stop() - s.view.w);
+    let want = Math.min(x - s.view.w * 0.36, this.stop() - s.view.w);
+    // The printer is not to be half out of the picture.
+    if (s.boss.on) want = LEVEL.boss.stop - s.view.w;
     if (want > s.cam) s.cam = Math.min(want, s.cam + Math.max(7, (want - s.cam) * 0.12));
     s.cam = clamp(s.cam, 0, LEVEL.width - s.view.w);
     if (!s.forked && x > LEVEL.fork.x - 250) { s.forked = true; this.say({ e: 'fork', x, y: 0 }); }
@@ -504,7 +506,7 @@ export class Sim {
         else { s.fight = -1; s.fought++; this.say({ e: 'go', x: right, y: 300 }); }
       }
     }
-    if (!s.boss.on && s.boss.hp > 0 && s.p.x > LEVEL.boss.from) {
+    if (!s.boss.on && s.boss.hp > 0 && s.p.x > LEVEL.boss.stop - s.view.w + 160) {
       Object.assign(s.boss, { on: true, x: LEVEL.boss.stop + BOSS.w * 0.7, y: LEVEL.ground, doing: 'come', t: 0 });
       this.say({ e: 'boss', x: s.boss.x, y: s.boss.y });
     }

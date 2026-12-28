@@ -63,7 +63,7 @@ export class Bot {
 
     // Where to go.
     let go = 1;
-    const front = near.find((f) => f.kind !== 'bell' && f.x > p.x && Math.abs(f.y - p.y) < 130);
+    const front = near.find((f) => f.kind !== 'bell' && f.x > p.x && Math.abs(f.y - p.y) < 55);
     if (front && front.x - p.x < (p.car ? 0 : 260)) go = front.x - p.x < 150 ? -1 : 0;
     if (front?.kind === 'timer' && front.doing === 'count' && !p.car) go = -1;
     const gift = s.items.find((i) => i.t > 0.3 && i.t < 5 && Math.abs(i.x - p.x) < 420 && Math.abs(i.y - p.y) < 140);

@@ -147,6 +147,8 @@ node test/tide-foes.mjs    # 弹窗潮每波的特殊怪和第 5 的倍数波的
 node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 node test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+node test/engine.mjs       # 引擎：不引用外面，搬完的游戏互不引用，各部分的单独检查
+node test/ball.mjs         # 引擎：有高度的球和高处斜看的平地
 node build.mjs --hop && node test/hop.mjs   # 引擎：不依赖游戏，样例在三种网页上能玩、能完全复原
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
@@ -203,3 +205,34 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 测试：`node test/siege.mjs`，加 `rules`、`mouse`、`touch` 或 `words` 只跑一部分。`words` 在电脑和两种手机大小上打开五种语言，查有没有放不下或没翻译的字，截图在 `test/out/`。
 - 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label` 写的是它的键。手机上中文以外的语言，工具条和挑守卫页只显示图和价钱，名字在点开后显示。
 - 更新官网：`node build.mjs --siege` 后把 `dist-siege/siege.js` 复制到官网仓库的 `site/play/`；`web/siege.html` 有改动时同步 `templates/siege.html`（只有 `<head>`、`data-hall` 和脚本地址不同）；画面变了就 `node tools/siege/film.mjs <官网仓库>/site/play` 重录卡片，需要 ffmpeg。
+
+## 打下线（6 对 6 横版混战，小样）
+
+把对手打飞出窗口的平台格斗，名字暂定。每队 6 个角色、共用 20 条命，4 分钟；你操作一个，其余 11 个是电脑。目前 12 个角色、一张地图，只有中文，电脑用键盘、手机用触屏，没有上官网。
+
+- `node build.mjs --brawl` 只生成 `dist-brawl/`（`index.html` 和 `brawl.js`），直接打开就能玩。
+- `src/brawl/data.ts` 是全部数值：平台、体型、普通攻击、绝活、回场。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，随机只来自种子，状态 `s` 是纯数据，存成文本再用 `Sim.from` 读回后结果完全一样。
+- 角色只用现有的四张侧面图（站立、两步走路、攻击），其他姿势在 `render.ts` 的 `fighter()` 里用压扁、拉长、旋转得到。
+- 一次离地最多跳两次，落地才恢复；空中挨打或放绝活都不会多给一次。
+- 只借鉴“打飞出界”的玩法，画面用网页自己的东西：盾是会裂开的窗口，晕眩是转圈的加载，出界是一串关掉的窗口。别改回圆形气泡盾、头顶绕星星、出界光柱。
+- 普通攻击全员共用一套，按轻、中、重三档体型调快慢、伤害和推力。每个角色有一个绝活，回场分飞、钩、冲三类。
+- 加角色：`data.ts` 的 `HEROES`、`STATS`、`TRICKS`，`sim.ts` 的 `trick()`，`bots.ts` 的 `WORTH`，`words.ts` 的 `HERO`；有新道具画面时再加 `render.ts` 的 `tool()`。现在一局正好用满 12 个角色。
+- 调平衡：`node tools/brawl/balance.mjs [局数] [蓝队水平] [橙队水平] [你的水平，-1 是站着不动]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
+- 主循环、按键、触屏、声音、存档、镜头、粒子和角色图都用 `src/engine/`。改引擎后用 `tools/same/` 对照新旧两版，做法见 `src/engine/README.md`。
+- 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
+- 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
+
+## 滚到底（横版射击过关，小样）
+
+边跑边开火的横版过关，名字暂定。一关“键盘平原”加首领“卡纸打印机”，4 个角色，单人，只有中文，电脑用键盘、手机横屏用触屏，没有上官网。
+
+- `node build.mjs --run` 只生成 `dist-run/`（`index.html` 和 `run.js`），直接打开就能玩。
+- `src/run/data.ts` 是全部数值，`level.ts` 是第一关：地面、道具、敌人、要清完才放行的两段、首领的位置。`sim.ts` 是规则，`bot.ts` 是代打，`art.ts` 是用矢量画的敌人、枪、车和背景，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 规则只读 `Input`，每步 1/60 秒，随机只来自种子，状态 `s` 是纯数据，能用 `Sim.from` 接着跑。画面宽度算在规则里（镜头不后退、战斗时锁住），由页面传给 `s.view`。
+- 平台和弹丸用引擎的 `moveBody`、`stepPlatforms`、`stepShots`、`sweep`。
+- 角色有 9 张不拿武器的侧面图，在 `assets/run/`，由 `tools/run/draw.mjs` 画；近身用原有的 `right-hit`。枪和手臂在 `render.ts` 的 `gun()` 里按瞄准方向画上去。
+- 约定：敌人的子弹和危险都是红色，自己的是青色。敌人的子弹打在头的高度，蹲下能躲；同时瞄准的敌人数由 `LEVELS` 的 `aims` 限制。碰到敌人不掉血，挨打才掉。
+- 只借鉴“边跑边打、救人、开车”的玩法：不用军队和战争题材、坦克外形、长胡子俘虏、字母武器箱，也不用别的游戏的武器名。
+- 调难度：`node tools/run/balance.mjs [局数]`，全由电脑打，不代表真人。加第三个参数 `v` 会列出每局在哪里受伤。
+- 测试：`node test/shooter.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。

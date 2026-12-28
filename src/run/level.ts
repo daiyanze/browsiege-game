@@ -22,7 +22,7 @@ export interface Fight { stop: number; waves: Wave[] }
 
 const pieces: Piece[] = [];
 let keys = 0;
-/** A row of keys from `x`, one for each height above the ground. `~` before it makes the key sink. */
+/** A row of keys from `x`, one for each height above the ground. A key with 'sinks' goes down under whoever stands on it. */
 function row(x: number, tops: (number | [number, 'sinks'])[]): number {
   for (const t of tops) {
     const up = typeof t === 'number' ? t : t[0];
@@ -75,7 +75,7 @@ export const LEVEL = {
   pit: G + 330,
   fork: { x: fork + 200 },
   car: { x: drive + 260 },
-  boss: { from: last + 330, stop: last + 1880 },
+  boss: { stop: last + 1960 },
   props: [
     { kind: 'cup', x: 1160, gift: 'bombs' },
     { kind: 'folder', x: 1500, gift: 'rapid', who: 'panda' },
@@ -117,6 +117,4 @@ export const LEVEL = {
       [['wall', 1, 0], ['popup', -1, 0.8], ['bell', 1, 1.6], ['timer', 1, 2.4], ['popup', 1, 2.6]],
     ] },
   ] as Fight[],
-  /** Where one comes back after all lives are gone. */
-  checks: [120, fork - 160, drive + 60, far + 60, last + 60],
 };
