@@ -24,6 +24,10 @@ export { GroundView } from './ground';
 export type { Ball, BallRules, Knock, Solid } from './ball';
 export { foresee, newBall, rollFor, rollTime, speedOf, stepBall, toss } from './ball';
 
+// Ground made of cells: standing on it, seeing and shooting over it, finding the way.
+export type { Way } from './grid';
+export { Grid, NO_WAY } from './grid';
+
 // Turning any web page into a map that can be walked on, broken and put back.
 export type { PageBlock, PageRules, Role } from './block';
 export { footDist } from './block';

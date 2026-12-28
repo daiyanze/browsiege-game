@@ -12,12 +12,20 @@ function outside(dir) {
   const out = [];
   for (const f of files(dir)) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']*)'/g)) {
     const to = relative('.', join(dirname(f), m));
-    if (!`${to}/`.startsWith(`${dir}/`) && (dir === 'src/engine' || !/^src\/engine(\/index)?$/.test(to))) out.push(`${f}: ${m}`);
+    if (!`${to}/`.startsWith(`${dir}/`) && (dir === 'src/engine' || !/^src\/engine(\/index|\/solid(\/index)?)?$/.test(to))) out.push(`${f}: ${m}`);
   }
   return out;
 }
 /** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
 for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+
+{
+  // Older games that still draw with three.js themselves. Taken out as they move, never added to.
+  const old = ['src/unpack/'];
+  const three = files('src').filter((f) => !f.startsWith('src/engine/solid/') && !old.some((o) => f.startsWith(o)) && /(?:from|import)\s*\(?\s*'three/.test(readFileSync(f, 'utf8')));
+  check('only the solid part of the engine knows three.js', !three.length, three.join(' '));
+  check('and the flat part does not bring it along', !/solid/.test(readFileSync('src/engine/index.ts', 'utf8')));
+}
 
 // Just enough of a page for the parts that ask for one.
 let frames = [];
@@ -32,7 +40,7 @@ globalThis.addEventListener = page.addEventListener.bind(page);
 const res = await build({ entryPoints: ['src/engine/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Loop, Keys, Camera, keep, kept } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Loop, Keys, Camera, keep, kept, Grid, NO_WAY } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -43,7 +51,28 @@ const { Loop, Keys, Camera, keep, kept } = await import('data:text/javascript;ba
   check('a page that was away does not leap', n <= 12, String(n));
   const had = n; loop.rest(); at(20000);
   check('nor after a pause', n === had);
-  check('the rest lies between two steps', loop.between >= 0 && loop.between < 1);
+  check('the rest lies between two steps', loop.between >= 0 && loop.be{
+  const g = new Grid(20, 12);
+  g.fill(10, 0, 1, 11, 3);
+  g.fill(4, 4, 2, 2, 1);
+  const way = g.way(18.5, 1.5), at = (x, z) => way.far[z * 20 + x];
+  check('a new way knows nothing yet', at(2, 1) === NO_WAY && !way.done);
+  let n = 0;
+  while (!way.done && n < 1000) { g.work(20); n++; }
+  check('it is worked out a part at a time', n > 5 && n < 40, `${n} parts`);
+  check('and goes around the wall', at(2, 1) > 20 * 5 && at(12, 1) < 7 * 7 && at(10, 1) === NO_WAY && at(4, 4) === NO_WAY);
+  const p = { x: 2.5, z: 1.5 };
+  for (let i = 0; i < 400 && Math.hypot(p.x - 18.5, p.z - 1.5) > 0.3; i++) { const [x, z] = g.next(way, p.x, p.z) ?? [18.5, 1.5], d = Math.hypot(x - p.x, z - p.z) || 1; p.x += ((x - p.x) / d) * Math.min(d, 0.2); p.z += ((z - p.z) / d) * Math.min(d, 0.2); g.push(p, 0.3, 0); }
+  check('whoever follows it arrives', Math.hypot(p.x - 18.5, p.z - 1.5) <= 0.3);
+  const far = at(2, 1);
+  g.fill(10, 1, 1, 1, 0); g.work();
+  check('a hole in the wall is a shorter way', way.done && at(2, 1) < far && at(2, 1) === 16 * 5);
+  check('walls stop a shot, low things only a low one', !g.clear(8.5, 1, 5.5, 14.5, 1, 5.5) && g.clear(2.5, 1.2, 4.5, 8.5, 1.2, 4.5) && !g.clear(2.5, 0.5, 4.5, 8.5, 0.5, 4.5) && g.clear(8.5, 1, 1.5, 14.5, 1, 1.5));
+  check('one stands on top of what one has reached', g.floor(4.5, 4.5, 0.3, 1.02) === 1 && g.floor(4.5, 4.5, 0.3, 0.5) === 0);
+  for (let i = 0; i < 200; i++) g.way((i % 9) + 0.5, 11.5);
+  check('nobody gets over the edge', g.at(-1, 3) === Infinity && g.over(3, 12.2) === Infinity);
+}
+tween < 1);
 }
 {
   let on = true;
