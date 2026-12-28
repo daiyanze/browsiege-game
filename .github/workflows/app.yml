@@ -68,14 +68,16 @@ jobs:
           APP_TEST=1 APP_KEY=test/keys/update-public.pem npx cap sync ios
           /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' ios/App/App/Info.plist
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | tail -40
+      - run: which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
       - name: Run it
         working-directory: app
         run: |
           mkdir -p /tmp/out
           DEV=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$DEV" && xcrun simctl bootstatus "$DEV" -b
+          (cd test/finger && xcodegen -q && xcodebuild test -project Finger.xcodeproj -scheme Finger -destination "id=$DEV" -derivedDataPath /tmp/fd > /tmp/out/finger.log 2>&1) &
           xcrun simctl install booted /tmp/dd/Build/Products/Debug-iphonesimulator/App.app
-          node test/app.mjs ios /tmp/out
+          node test/app.mjs ios /tmp/out || (tail -40 /tmp/out/finger.log; exit 1)
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios, path: /tmp/out, retention-days: 14 }

@@ -24,23 +24,33 @@ if (native) (page === 'tide.html' ? ScreenOrientation.lock({ orientation: 'portr
 
 const shown = (id: string) => { const e = document.getElementById(id); return !!e && !e.hidden; };
 
+interface Tide { debug(): { dialog: unknown; tide: { phase: string } | null }; pauseTide(): void }
+
+/** Pauses a running game. 'busy': it is running, but at a moment that cannot be paused. 'idle': nothing is running. */
+function pause(): 'done' | 'busy' | 'idle' {
+  if (page === 'tide.html') {
+    const game = (document.querySelector('iframe')?.contentWindow as unknown as { __browsiege?: Tide } | null)?.__browsiege;
+    const now = game?.debug();
+    if (!game || !now?.tide || now.dialog || now.tide.phase === 'pick' || now.tide.phase === 'end') return 'idle';
+    if (now.tide.phase !== 'fight') return 'busy';
+    game.pauseTide();
+    return 'done';
+  }
+  if (!document.body.classList.contains('playing') || shown('paused') || shown('done')) return 'idle';
+  document.getElementById('pause')?.click();
+  return 'done';
+}
+
 /** One step back: a running game pauses, a paused one goes to the list, the list leaves the app. */
 export function back(): void {
   if (page === 'index.html') return void App.minimizeApp().catch(quiet);
-  const home = () => location.assign('index.html');
-  if (page === 'tide.html') {
-    interface Tide { debug(): { dialog: unknown; tide: { phase: string } | null }; pauseTide(): void }
-    const game = (document.querySelector('iframe')?.contentWindow as unknown as { __browsiege?: Tide } | null)?.__browsiege;
-    const now = game?.debug();
-    if (!game || !now?.tide || now.dialog || now.tide.phase === 'pick' || now.tide.phase === 'end') return home();
-    // Between waves there is nothing to pause, and leaving would throw the run away.
-    if (now.tide.phase === 'fight') game.pauseTide();
-    return;
-  }
-  if (document.body.classList.contains('playing') && !shown('paused') && !shown('done')) return document.getElementById('pause')?.click();
+  // Between the waves of the tide there is nothing to pause, and leaving would throw the run away.
+  if (pause() !== 'idle') return;
   if (shown('cast')) return void dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
-  home();
+  location.assign('index.html');
 }
+// The games pause by themselves when their page is hidden, but Android does not always say that it is.
+if (native && page !== 'index.html') void App.addListener('appStateChange', ({ isActive }) => { if (!isActive) pause(); });
 if (native) void App.addListener('backButton', back);
 (globalThis as { appBack?: () => void }).appBack = back;
 

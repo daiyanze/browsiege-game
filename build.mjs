@@ -386,8 +386,15 @@ async function makeApp() {
   };
   const field = "stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';";
   const tide = readFileSync('web/index.html', 'utf8');
-  if (!tide.includes(field)) throw new Error('web/index.html: the line that loads the level has changed');
-  page('tide.html', tide.replace(field, 'stage.src = `tide/${document.documentElement.lang.slice(0, 2)}/field.html`;').replace(/const touch = .*;/, 'const touch = true;'));
+  // The website's page fills the window. Here that is the whole screen, so it has to stay clear of the notch.
+  const swap = (text, a, b) => { if (!text.includes(a)) throw new Error(`web/index.html has changed: ${a}`); return text.replace(a, () => b); };
+  let own = swap(tide, field, 'stage.src = `tide/${document.documentElement.lang.slice(0, 2)}/field.html`;');
+  own = swap(own, 'content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"');
+  own = swap(own, 'view.content = `width=${asked = want}`', 'view.content = `width=${asked = want},viewport-fit=cover`');
+  own = swap(own, '</style>', 'body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box}\n</style>');
+  own = swap(own, 'const w = innerWidth, h = innerHeight;', 'const p = getComputedStyle(document.body), top = parseFloat(p.paddingTop), w = innerWidth, h = innerHeight - top - parseFloat(p.paddingBottom);');
+  own = swap(own, 'scale(${k})`);', 'scale(${k})`) + `;top:${top}px`;');
+  page('tide.html', own.replace(/const touch = .*;/, 'const touch = true;'));
   for (const g of ['escape', 'siege']) page(`${g}.html`, readFileSync(`web/${g}.html`, 'utf8'));
   const face = (id) => `<img alt="" src="data:image/png;base64,${readFileSync(`assets/${id === 'badger' ? 'player' : `heroes/${id}`}/right-1.png`).toString('base64')}">`;
   const cast = { tide: ['badger', 'shark', 'peacock'], escape: ['fox', 'rabbit', 'frog'], siege: ['kangaroo', 'octopus', 'elephant'] };

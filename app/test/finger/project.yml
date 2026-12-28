@@ -1,0 +1,19 @@
+# A finger for the iPhone simulator: simctl cannot tap, a UI test can. Only test/app.mjs uses it.
+name: Finger
+options: { bundleIdPrefix: io.github.daiyanze.finger, deploymentTarget: { iOS: '16.0' } }
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host.swift]
+    info: { path: build/Host.plist, properties: { UILaunchScreen: {} } }
+  Finger:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Finger.swift]
+    dependencies: [{ target: Host }]
+    info: { path: build/Finger.plist, properties: { NSAppTransportSecurity: { NSAllowsArbitraryLoads: true } } }
+schemes:
+  Finger:
+    build: { targets: { Host: all, Finger: [test] } }
+    test: { targets: [Finger] }

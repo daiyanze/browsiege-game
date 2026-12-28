@@ -4,6 +4,8 @@ import { Preferences } from '@capacitor/preferences';
 
 const KEY = 'saves';
 type Saves = Record<string, string>;
+/** The updater keeps notes about the open page there too, which mean nothing the next time. */
+const ours = (k: string) => !k.startsWith('CapacitorUpdater.');
 
 async function copy(): Promise<Saves> {
   try {
@@ -23,7 +25,7 @@ export async function startSaving(): Promise<void> {
   let last = JSON.stringify(kept);
   const save = () => {
     // Nothing is ever taken out of the copy: an emptied storage must not empty it too.
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; kept[k] = localStorage.getItem(k)!; }
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (ours(k)) kept[k] = localStorage.getItem(k)!; }
     const now = JSON.stringify(kept);
     if (now === last) return;
     last = now;

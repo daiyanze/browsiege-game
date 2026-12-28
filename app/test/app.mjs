@@ -20,6 +20,10 @@ const phone = {
     kill: () => run('adb', 'shell', 'am', 'force-stop', ID),
     away: () => run('adb', 'shell', 'input', 'keyevent', '3'),
     back: async () => { run('adb', 'shell', 'input', 'keyevent', '4'); await sleep(600); },
+    tap: async (x, y) => {
+      const [w, h] = String(run('adb', 'shell', 'wm', 'size')).match(/(\d+)x(\d+)/).slice(1).map(Number);
+      run('adb', 'shell', 'input', 'tap', String(Math.round(x * w)), String(Math.round(y * h)));
+    },
     shot: (n) => writeFileSync(`${pics}/${n}.png`, run('adb', 'exec-out', 'screencap', '-p')),
   },
   ios: {
@@ -28,10 +32,19 @@ const phone = {
     kill: () => { try { run('xcrun', 'simctl', 'terminate', 'booted', ID); } catch { /* not running */ } },
     away: () => run('xcrun', 'simctl', 'launch', 'booted', 'com.apple.Preferences'),
     back: async () => { await ev('setTimeout(appBack, 50)'); await sleep(600); },
+    // Done by test/finger, a UI test that runs next to this one.
+    tap: (x, y) => new Promise((ok, no) => {
+      spots.push({ x, y });
+      tapped = ok;
+      finger?.();
+      setTimeout(() => no(new Error('no finger tapped')), 180000);
+    }),
     shot: (n) => run('xcrun', 'simctl', 'io', 'booted', 'screenshot', `${pics}/${n}.png`),
   },
 }[os];
 
+const spots = [];
+let finger = null, tapped = null, over = false;
 let feed = null, fails = 0, n = 0;
 const asked = {}, waiting = [], jobs = new Map();
 let page = null;
@@ -41,7 +54,7 @@ createServer(async (q, r) => {
   const path = q.url.slice(1);
   if (q.method === 'POST') {
     let body = '';
-    for await (const c of q) body += c;
+    try { for await (const c of q) body += c; } catch { return; /* the app was closed over it */ }
     r.end();
     if (path === 'error') return check('no errors on the page', false, body);
     const id = path.split('?')[1];
@@ -50,9 +63,14 @@ createServer(async (q, r) => {
   }
   if (path === 'poll') {
     page = r;
-    q.socket.on('close', () => { if (page === r) page = null; });
+    r.on('close', () => { if (page === r) page = null; });
     return waiting.splice(0).forEach((f) => f());
   }
+  if (path === 'finger') {
+    const give = () => { finger = null; r.end(JSON.stringify(over ? { stop: true } : spots.shift() || {})); };
+    return spots.length || over ? give() : void ((finger = give), setTimeout(() => finger === give && give(), 20000));
+  }
+  if (path === 'tapped') { r.end(); return tapped?.(); }
   asked[path] = (asked[path] || 0) + 1;
   if (path === 'latest.json') return feed ? r.end(readFileSync(`test/updates/${feed}/latest.json`)) : r.writeHead(503).end();
   const file = `test/updates/${feed}/${path}`;
@@ -115,12 +133,11 @@ try {
   await go('tide');
   const T = "const w = document.querySelector('iframe').contentWindow, g = w.__browsiege, u = g.layer.ui;";
   await until("document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick'");
-  const tap = (key) => ev(`${T} const e = u.hot.find((h) => h.key === '${key}').el, b = e.getBoundingClientRect(), d = w.document, at = d.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) || d.body;
-    const t = new w.Touch({ identifier: 1, target: at, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 });
-    at.dispatchEvent(new w.TouchEvent('touchstart', { changedTouches: [t], touches: [t], bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 60));
-    at.dispatchEvent(new w.TouchEvent('touchend', { changedTouches: [t], touches: [], bubbles: true, cancelable: true }));`);
-  await sleep(600); await tap('KeyE'); await sleep(700); await tap('Digit2'); await sleep(2500);
-  check('Popup Tide runs', (await ev(`${T} return g.debug().tide.phase`)) === 'fight', `${await ev(FPS)} frames a second, ${await ev(`${T} return innerWidth + ' wide, field ' + w.innerWidth + 'x' + w.innerHeight`)}`);
+  // Real taps, by the system: whether they reach the game is what matters here.
+  const tap = async (key) => phone.tap(...(await ev(`${T} const b = u.hot.find((h) => h.key === '${key}').el.getBoundingClientRect(), f = document.querySelector('iframe').getBoundingClientRect(), k = f.width / w.innerWidth;
+    return [(f.x + (b.x + b.width / 2) * k) / innerWidth, (f.y + (b.y + b.height / 2) * k) / innerHeight];`)));
+  await sleep(1200); phone.shot('4-tide-pick'); await tap('KeyE'); await sleep(900); await tap('Digit2'); await sleep(2500);
+  check('Popup Tide runs after two real taps', (await ev(`${T} return g.debug().tide.phase`)) === 'fight', `${await ev(FPS)} frames a second, ${await ev(`${T} return innerWidth + ' wide, field ' + w.innerWidth + 'x' + w.innerHeight`)}`);
   phone.shot('4-tide');
   await phone.back(); await sleep(700);
   check('back pauses it', !!(await ev(`${T} return g.debug().dialog`)));
@@ -139,7 +156,7 @@ try {
   h = await restart();
   check('it is there at the next start', h.version === '0.1.1', h.version);
   check('results are still there', (await ev("return localStorage.getItem('siege_levels')")) === '{"news":117}');
-  await go('siege'); await phone.back(); await home();
+  await go('siege'); await sleep(2000); await phone.back(); await home();
 
   feed = 'broken';
   h = await restart();
@@ -167,5 +184,6 @@ try {
   check('starts without the website', h.version === '0.1.1');
   phone.shot('7-end');
 } catch (e) { check('the test got to its end', false, e.stack); try { phone.shot('stuck'); } catch { /* no picture then */ } }
+over = true; finger?.(); await sleep(500);
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);
