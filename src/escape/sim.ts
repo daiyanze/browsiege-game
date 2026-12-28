@@ -5,6 +5,7 @@
 import { Rng } from '../game/rng';
 import { think } from './bots';
 import { dodges, gift, pals } from './gifts';
+import { FOUND, GUNS, after, bolts, special, type Bolt, type Gun, type GunKind } from './guns';
 import { CAST, HEROES, HZ, RAM, SAVINGS, WINGS, type HeroId } from './heroes';
 import { BRIDGE, CAPTCHA, CELL, COLS, GATE, HOLES, LOW, LURKERS, OPEN, PROPS, PAD, PICKUPS, ROWS, STAGES, START, STEP, TOPS, VOID, WALL, buildGrid, type ItemKind, type Rect } from './map';
 
@@ -16,20 +17,14 @@ export const FUSE = 14;
 export const BOARDING = 8;
 export const SHOCK = 300;
 
-export type GunKind = 'rifle' | 'shotgun' | 'smg';
-export interface Gun { dmg: number; rate: number; mag: number; reload: number; push: number; range: number; spread: number; pellets: number; pace: number }
-export const GUNS: Record<GunKind, Gun> = {
-  rifle: { dmg: 11, rate: 7.5, mag: 30, reload: 1.6, push: 95, range: 430, spread: 0.05, pellets: 1, pace: 1 },
-  shotgun: { dmg: 10, rate: 1.5, mag: 7, reload: 1.9, push: 75, range: 270, spread: 0.2, pellets: 7, pace: 1 },
-  smg: { dmg: 9, rate: 13, mag: 70, reload: 2.6, push: 62, range: 380, spread: 0.09, pellets: 1, pace: 0.93 },
-};
+export { GUNS, type GunKind };
 export const HUMAN_SPEED = 152;
 export const TURNED_SPEED = 170;
 /** What a turned teammate can take before going down. It falls with the number of humans
  * left, or the first bites would decide the round. */
 export const TURNED_HP = 620;
 /** How thick the popups come, on top of the numbers in map.ts; for tuning the whole round at once. */
-export const TIDE = 2.35;
+export const TIDE = 2.7;
 /** How much longer teammates wait for their gifts than a player. */
 export const LAG = 2.4;
 /** A jump: how fast it goes up, what pulls it down, and how fast it goes forward at least, so that
@@ -105,12 +100,13 @@ export type GameEvent =
   | { t: 'gift'; id: number; hero: HeroId; x: number; y: number; a: number; end?: boolean }
   | { t: 'dart'; look: string; x: number; y: number; to: [number, number][]; id: number }
   | { t: 'jump' | 'land' | 'fell'; id: number; x: number; y: number }
+  | { t: 'boom'; x: number; y: number; r: number; id: number }
   | { t: 'hold' | 'open' | 'board'; stage: number }
   | { t: 'over' };
 
 export interface State {
   tick: number; seed: number; rng: number; next: number;
-  people: Person[]; popups: Popup[]; walls: FireWall[]; pals: Pal[];
+  people: Person[]; popups: Popup[]; walls: FireWall[]; pals: Pal[]; bolts: Bolt[];
   slime: { x: number; y: number; t: number; web?: boolean }[];
   pickups: { kind: ItemKind; x: number; y: number; back: number }[];
   stage: number; phase: 'run' | 'hold' | 'board' | 'over';
@@ -218,9 +214,12 @@ export class Sim {
         mind: { skill: rng.range(0.35, 1), sx: 0, sy: 0, post: -1, dx: 0, dy: 0, aim: -Math.PI / 2, fire: false, use: false, wait: rng.int(20), perch: false, hop: false, leg: '' },
       };
     });
+    const guns = [...FOUND];
+    for (let i = guns.length - 1; i > 0; i--) { const j = rng.int(i + 1); [guns[i], guns[j]] = [guns[j], guns[i]]; }
     this.s = {
-      tick: 0, seed, rng: 0, next: 100, people, popups: [], walls: [], pals: [], slime: [],
-      pickups: PICKUPS.map(([kind, c, r]) => ({ kind, x: c * CELL + 20, y: r * CELL + 20, back: 0 })),
+      tick: 0, seed, rng: 0, next: 100, people, popups: [], walls: [], pals: [], bolts: [], slime: [],
+      // Where which gun lies is different in every round.
+      pickups: PICKUPS.map(([kind, c, r]) => ({ kind: kind === 'gun' ? guns.pop()! : kind, x: c * CELL + 20, y: r * CELL + 20, back: 0 })),
       stage: 0, phase: 'run', done: 0, board: 0, crash: ROWS * CELL + 400, crashTo: ROWS * CELL + 400, crashIn: 0,
       owed: 0, lurked: 0, bridge: 0, first: false, escaped: 0,
     };
@@ -441,6 +440,7 @@ export class Sim {
     }
     for (const z of s.popups) { z.ox = z.x; z.oy = z.y; this.shamble(z); }
     pals(this);
+    bolts(this, DT);
     this.goo();
     this.crowd();
     for (const w of s.walls) w.t -= DT;
@@ -513,7 +513,7 @@ export class Sim {
       if (p.reload) {
         p.reload = Math.max(0, p.reload - DT);
         if (!p.reload) p.ammo = g.mag;
-      } else if (!p.ammo || (i.reload && p.ammo < g.mag)) {
+      } else if (g.mag && (!p.ammo || (i.reload && p.ammo < g.mag))) {
         p.reload = g.reload;
         this.events.push({ t: 'reload', id: p.id, x: p.x, y: p.y });
       } else if (i.fire && !p.cool) this.shoot(p, g);
@@ -540,10 +540,15 @@ export class Sim {
     this.scratch(p, 38, 0.22, p);
   }
 
+  /** What a hero makes of the damage of a gun. */
+  power(p: Person): number {
+    return HEROES[p.hero].dmg * (p.hero === 'panda' && p.mode ? 1.3 : p.hero === 'pig' ? 1 + Math.min(SAVINGS.most, p.kills * SAVINGS.each) : 1);
+  }
   private shoot(p: Person, g: Gun): void {
     p.cool = 1 / g.rate / (p.hero === 'panda' && !p.mode ? 1.3 : 1);
-    const dmg = g.dmg * HEROES[p.hero].dmg * (p.hero === 'panda' && p.mode ? 1.3 : p.hero === 'pig' ? 1 + Math.min(SAVINGS.most, p.kills * SAVINGS.each) : 1);
-    p.ammo--;
+    const dmg = g.dmg * this.power(p);
+    if (g.mag) p.ammo--;
+    if (special(this, p, g, dmg)) return;
     const x = p.x + Math.cos(p.aim) * 22;
     const y = p.y + Math.sin(p.aim) * 22;
     const to: [number, number][] = [];
@@ -561,7 +566,7 @@ export class Sim {
         if (along > 0 && along < d && off < ('kind' in z ? POPUPS[(z as Popup).kind].r + 4 : 18)) { d = along; hit = z; }
       }
       to.push([p.x + dx * d, p.y + dy * d]);
-      if (hit) this.hurt(hit, dmg, dx * g.push, dy * g.push, p);
+      if (hit) { this.hurt(hit, dmg, dx * g.push, dy * g.push, p); after(p, hit); }
     }
     this.events.push({ t: 'shot', x, y, to, gun: p.gun, id: p.id });
   }
@@ -597,7 +602,8 @@ export class Sim {
         if (p.item) continue;
         p.item = k.kind;
       } else {
-        if (p.gun === k.kind) continue;
+        // Teammates keep the first thing they like, and leave the clubs to the brave.
+        if (p.gun === k.kind || (!p.live && (p.gun !== 'rifle' || GUNS[k.kind].near))) continue;
         p.gun = k.kind;
         p.ammo = GUNS[k.kind].mag;
         p.reload = 0;

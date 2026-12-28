@@ -1,4 +1,5 @@
 // Every word of the escape, in the five languages of the website. The page's own `lang` picks one.
+import type { GunKind } from './guns';
 import { HERO_WORDS, type HeroWords } from './hero-words';
 
 export interface Words {
@@ -7,12 +8,14 @@ export interface Words {
   keys: [string, string][]; fingers: [string, string][];
   start: string; again: string; resume: string; restart: string; paused: string; soundOff: string; soundOn: string; hall: string; useIt: string;
   /** The first one is the player. */
-  names: string[]; guns: Record<'rifle' | 'shotgun' | 'smg', string>; items: Record<'freeze' | 'wall', string>;
+  names: string[]; guns: Record<GunKind, string>; items: Record<'freeze' | 'wall', string>;
   heroes: HeroWords;
   /** Choosing one: the heading, a line on how gifts work, the two buttons, and what it costs in percent. */
   pick: string; pickSub: string; leave: string; change: string; traits(speed: number, dmg: number): string;
   /** Said once, at the first hole or box. */
   jumpTip: string; jumpSub: string;
+  /** Ways to look at it: from above, from behind the hero, through their eyes. */
+  view: string; views: [string, string, string];
   noItem: string; leap: string; reloading: string; popup: string;
   holds: [string, string][]; runs: string[]; opened: string[]; hurry: string;
   board: string; boardSub(s: number): string; boardLeft(s: number): string;
@@ -42,9 +45,10 @@ const zh: Words = {
   fingers: [['按住屏幕拖动', '走'], ['开枪', '自动'], ['跳跃', '走到箱子或缺口边自动跳，另一只手点屏幕也能跳'], ['右下按钮', '用道具，变丧尸后是猛扑']],
   start: '开始撤离', again: '再来一局', resume: '继续', restart: '重新开始', paused: '暂停', soundOff: '关闭声音', soundOn: '打开声音', hall: '全部游戏', useIt: '使用道具',
   names: ['你', '已读不回', '旁观者', '第一名', '原作者', '路人', '优等生', '夜猫子', '懒骨头', '前排观众', '置顶', '匿名用户'],
-  guns: { rifle: '步枪', shotgun: '霰弹枪', smg: '冲锋枪' }, items: { freeze: '冰冻', wall: '火墙' },
+  guns: { rifle: '步枪', shotgun: '霰弹枪', smg: '冲锋枪', hammer: 'DEL 键锤', shield: '广告拦截盾', rocket: 'DDoS 火箭筒', dart: '光标飞镖', loadBeam: '加载条光束', pinMine: '置顶图钉', webCrawler: '网络爬虫', wifiRouter: 'Wi-Fi 路由器', scrollSaw: '滚动条电锯', lagGun: '卡顿枪' }, items: { freeze: '冰冻', wall: '火墙' },
   heroes: HERO_WORDS.zh, pick: '选一个角色', pickSub: '绝活会自己触发，变成丧尸后就没有了。队友也各有绝活。', leave: '出发', change: '换角色', traits: (s, d) => `走路 ${share(s, '标准')}，枪伤 ${share(d, '标准')}`,
   jumpTip: '按空格跳', jumpSub: '亮边的箱子和台阶都能跳上去',
+  view: '视角', views: ['俯视', '3D 背后', '3D 第一人称'],
   noItem: '没有道具', leap: '猛扑', reloading: '装弹中', popup: '弹窗',
   holds: [['守住下载门', '下载完门才会开'], ['站进圈里完成验证', '圈里人越多越快'], ['守到图片加载完', '加载出来的部分就是桥'], ['守住，鼠标正在赶来', '等它来点开新标签页']],
   runs: ['往上跑，去下载门', '穿过评论区', '去断开的图片', '最后一段，冲向新标签页'],
@@ -69,9 +73,10 @@ const en: Words = {
   fingers: [['Hold and drag', 'walk'], ['Shooting', 'automatic'], ['Jumping', 'automatic at boxes and gaps, or tap with the other thumb'], ['Bottom right', 'use item, or pounce as a zombie']],
   start: 'Start running', again: 'Play again', resume: 'Resume', restart: 'Restart', paused: 'Paused', soundOff: 'Sound off', soundOn: 'Sound on', hall: 'All games', useIt: 'Use item',
   names: ['You', 'Seen 21:04', 'Lurker', 'First!', 'OP', 'Passerby', 'Hall Monitor', 'Night Owl', 'Slacker', 'Front Row', 'Pinned', 'Anonymous'],
-  guns: { rifle: 'Rifle', shotgun: 'Shotgun', smg: 'SMG' }, items: { freeze: 'Freeze', wall: 'Firewall' },
+  guns: { rifle: 'Rifle', shotgun: 'Shotgun', smg: 'SMG', hammer: 'DEL hammer', shield: 'Ad block shield', rocket: 'DDoS launcher', dart: 'Cursor dart', loadBeam: 'Loading beam', pinMine: 'Pinned post', webCrawler: 'Web crawler', wifiRouter: 'Wi-Fi router', scrollSaw: 'Scrollbar saw', lagGun: 'Lag gun' }, items: { freeze: 'Freeze', wall: 'Firewall' },
   heroes: HERO_WORDS.en, pick: 'Choose your hero', pickSub: 'Gifts go off by themselves and are gone once you turn. Your teammates have theirs too.', leave: 'Go', change: 'Change hero', traits: (s, d) => `Speed ${share(s, 'normal')}, gun damage ${share(d, 'normal')}`,
   jumpTip: 'Press space to jump', jumpSub: 'You can jump onto anything with a bright rim',
+  view: 'View', views: ['From above', '3D behind', '3D first person'],
   noItem: 'No item', leap: 'Pounce', reloading: 'reloading', popup: 'A popup',
   holds: [['Hold the download gate', 'It opens when the download is done'], ['Stand in the circle to verify', 'More people make it faster'], ['Hold until the picture loads', 'What has loaded is your bridge'], ['Hold on, the cursor is coming', 'It will click the new tab for you']],
   runs: ['Run up to the download gate', 'Cross the comments', 'Get to the broken picture', 'Last stretch, to the new tab'],
@@ -97,9 +102,10 @@ const fr: Words = {
   fingers: [['Glisser le doigt', 'marcher'], ['Tir', 'automatique'], ['Saut', 'automatique devant une caisse ou un trou, ou touchez avec l’autre pouce'], ['Bouton en bas à droite', 'objet, ou attaque en zombie']],
   start: 'Fuir', again: 'Rejouer', resume: 'Reprendre', restart: 'Recommencer', paused: 'Pause', soundOff: 'Couper le son', soundOn: 'Activer le son', hall: 'Tous les jeux', useIt: 'Utiliser l’objet',
   names: ['Vous', 'Vu à 21h04', 'Fantôme', 'Preums', 'Auteur', 'Passant', 'Premier rang', 'Insomniaque', 'Glandeur', 'Spectateur', 'Épinglé', 'Anonyme'],
-  guns: { rifle: 'Fusil', shotgun: 'Fusil à pompe', smg: 'Mitraillette' }, items: { freeze: 'Gel', wall: 'Pare-feu' },
+  guns: { rifle: 'Fusil', shotgun: 'Fusil à pompe', smg: 'Mitraillette', hammer: 'Marteau DEL', shield: 'Bouclier antipub', rocket: 'Lance-DDoS', dart: 'Fléchette curseur', loadBeam: 'Rayon de chargement', pinMine: 'Post épinglé', webCrawler: 'Robot d’indexation', wifiRouter: 'Routeur Wi-Fi', scrollSaw: 'Scie de défilement', lagGun: 'Pistolet à lag' }, items: { freeze: 'Gel', wall: 'Pare-feu' },
   heroes: HERO_WORDS.fr, pick: 'Choisissez un héros', pickSub: 'Les dons se déclenchent seuls et disparaissent une fois zombie. Vos coéquipiers ont aussi les leurs.', leave: 'Partir', change: 'Changer de héros', traits: (s, d) => `Vitesse ${share(s, 'normale')}, dégâts ${share(d, 'normaux')}`,
   jumpTip: 'Espace pour sauter', jumpSub: 'On peut monter sur tout ce qui a un bord clair',
+  view: 'Vue', views: ['De haut', '3D de dos', '3D subjective'],
   noItem: 'Aucun objet', leap: 'Attaque', reloading: 'recharge', popup: 'Un pop-up',
   holds: [['Tenez la porte', 'Elle s’ouvre à la fin du téléchargement'], ['Restez dans le cercle', 'Plus vous êtes nombreux, plus ça va vite'], ['Tenez jusqu’au bout du chargement', 'L’image chargée sert de pont'], ['Tenez bon, le curseur arrive', 'Il va cliquer sur le nouvel onglet']],
   runs: ['Montez jusqu’à la porte', 'Traversez les commentaires', 'Rejoignez l’image cassée', 'Dernière ligne droite'],
@@ -125,9 +131,10 @@ const de: Words = {
   fingers: [['Halten und ziehen', 'laufen'], ['Schießen', 'automatisch'], ['Springen', 'automatisch an Kisten und Lücken, oder mit dem anderen Daumen tippen'], ['Knopf unten rechts', 'Gegenstand, als Zombie Angriff']],
   start: 'Los, raus hier', again: 'Noch eine Runde', resume: 'Weiter', restart: 'Neu starten', paused: 'Pause', soundOff: 'Ton aus', soundOn: 'Ton an', hall: 'Alle Spiele', useIt: 'Gegenstand benutzen',
   names: ['Du', 'Gelesen 21:04', 'Mitleser', 'Erster!', 'OP', 'Passant', 'Streber', 'Nachteule', 'Faulpelz', 'Erste Reihe', 'Angepinnt', 'Anonym'],
-  guns: { rifle: 'Gewehr', shotgun: 'Schrotflinte', smg: 'MP' }, items: { freeze: 'Frost', wall: 'Firewall' },
+  guns: { rifle: 'Gewehr', shotgun: 'Schrotflinte', smg: 'MP', hammer: 'DEL-Hammer', shield: 'Werbeblocker-Schild', rocket: 'DDoS-Werfer', dart: 'Cursor-Pfeil', loadBeam: 'Ladebalken-Strahl', pinMine: 'Angepinnter Post', webCrawler: 'Web-Crawler', wifiRouter: 'WLAN-Router', scrollSaw: 'Scrollbalken-Säge', lagGun: 'Lag-Pistole' }, items: { freeze: 'Frost', wall: 'Firewall' },
   heroes: HERO_WORDS.de, pick: 'Wähle deinen Helden', pickSub: 'Gaben wirken von selbst und sind weg, sobald du Zombie bist. Dein Team hat auch welche.', leave: 'Los', change: 'Anderer Held', traits: (s, d) => `Tempo ${share(s, 'normal')}, Waffenschaden ${share(d, 'normal')}`,
   jumpTip: 'Leertaste zum Springen', jumpSub: 'Auf alles mit hellem Rand kannst du springen',
+  view: 'Ansicht', views: ['Von oben', '3D von hinten', '3D Ich-Sicht'],
   noItem: 'Kein Gegenstand', leap: 'Angriff', reloading: 'lädt nach', popup: 'Ein Pop-up',
   holds: [['Haltet das Download-Tor', 'Es öffnet, wenn der Download fertig ist'], ['Bleibt im Kreis', 'Je mehr drin stehen, desto schneller'], ['Haltet, bis das Bild geladen ist', 'Der geladene Teil ist eure Brücke'], ['Haltet durch, der Zeiger kommt', 'Er klickt den neuen Tab für euch an']],
   runs: ['Hoch zum Download-Tor', 'Durch die Kommentare', 'Zum kaputten Bild', 'Endspurt zum neuen Tab'],
@@ -153,9 +160,10 @@ const pt: Words = {
   fingers: [['Segure e arraste', 'andar'], ['Tiro', 'automático'], ['Pulo', 'automático em caixas e buracos, ou toque com o outro polegar'], ['Botão no canto direito', 'usar item, ou atacar como zumbi']],
   start: 'Começar a fuga', again: 'Jogar de novo', resume: 'Continuar', restart: 'Recomeçar', paused: 'Pausa', soundOff: 'Desligar som', soundOn: 'Ligar som', hall: 'Todos os jogos', useIt: 'Usar item',
   names: ['Você', 'Visto às 21:04', 'Fantasma', 'Primeiro!', 'Autor', 'Figurante', 'CDF', 'Coruja', 'Enrolão', 'Plateia', 'Fixado', 'Anônimo'],
-  guns: { rifle: 'Fuzil', shotgun: 'Espingarda', smg: 'Submetralhadora' }, items: { freeze: 'Gelo', wall: 'Firewall' },
+  guns: { rifle: 'Fuzil', shotgun: 'Espingarda', smg: 'Submetralhadora', hammer: 'Martelo DEL', shield: 'Escudo antianúncio', rocket: 'Lança-DDoS', dart: 'Dardo de cursor', loadBeam: 'Raio de carregamento', pinMine: 'Post fixado', webCrawler: 'Rastreador web', wifiRouter: 'Roteador Wi-Fi', scrollSaw: 'Serra de rolagem', lagGun: 'Arma de lag' }, items: { freeze: 'Gelo', wall: 'Firewall' },
   heroes: HERO_WORDS.pt, pick: 'Escolha seu herói', pickSub: 'Os dons disparam sozinhos e somem quando você vira zumbi. Seus colegas também têm os deles.', leave: 'Partir', change: 'Trocar de herói', traits: (s, d) => `Velocidade ${share(s, 'normal')}, dano das armas ${share(d, 'normal')}`,
   jumpTip: 'Espaço para pular', jumpSub: 'Dá para subir em tudo que tem borda clara',
+  view: 'Visão', views: ['De cima', '3D por trás', '3D 1ª pessoa'],
   noItem: 'Sem item', leap: 'Bote', reloading: 'recarregando', popup: 'Um pop-up',
   holds: [['Segurem o portão', 'Ele abre quando o download terminar'], ['Fiquem no círculo', 'Quanto mais gente, mais rápido'], ['Segurem até a imagem carregar', 'A parte carregada é a ponte'], ['Aguentem, o cursor está vindo', 'Ele vai clicar na nova guia']],
   runs: ['Subam até o portão', 'Atravessem os comentários', 'Vão até a imagem quebrada', 'Reta final até a nova guia'],

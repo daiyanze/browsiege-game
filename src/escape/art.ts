@@ -2,6 +2,8 @@
 // and its ground. Sizes are in map pixels; `res` is how many canvas pixels go to one of them.
 import { BRIDGE, CELL, COLS, HOLES, OPEN, PROPS, ROWS, STAGES, STEP, VOID, buildGrid, type Prop } from './map';
 
+import { armPic } from '../game/tide/arms';
+import type { GunKind } from './guns';
 import { T } from './words';
 
 export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
@@ -108,12 +110,18 @@ export function popupArt(kind: number): HTMLCanvasElement[] {
   });
 }
 
-export function gunArt(kind: string): HTMLCanvasElement {
+export interface GunPic { img: HTMLCanvasElement; w: number; h: number }
+/** A gun as it is held, in map pixels, pointing right. Those from the popup tide bring their picture along. */
+export function gunArt(kind: GunKind): GunPic {
+  if (kind !== 'rifle' && kind !== 'shotgun' && kind !== 'smg') {
+    const { img } = armPic(kind);
+    return { img, w: img.width * 1.4, h: img.height * 1.4 };
+  }
   const [c, g] = canvas(30, 12);
   if (kind === 'shotgun') paint(g, [['#1b1420', 0, 3, 28, 6], ['#b8653a', 1, 4, 7, 4], ['#8d97a8', 8, 4, 19, 2], ['#d18550', 15, 6, 6, 2], ['#1b1420', 7, 8, 3, 3]]);
   else if (kind === 'smg') paint(g, [['#1b1420', 0, 2, 27, 7], ['#ffd447', 1, 3, 5, 4], ['#596377', 6, 3, 14, 5], ['#aeb8c8', 20, 4, 6, 2], ['#1b1420', 11, 8, 6, 4], ['#ffd447', 12, 8, 4, 3]]);
   else paint(g, [['#1b1420', 0, 2, 29, 6], ['#e8483f', 1, 3, 6, 4], ['#dfe5ee', 7, 3, 12, 3], ['#8d97a8', 19, 4, 9, 2], ['#1b1420', 11, 7, 4, 4], ['#8d97a8', 12, 7, 2, 3]]);
-  return c;
+  return { img: c, w: 39, h: 15.6 };
 }
 
 // ---- the page -----------------------------------------------------------------------

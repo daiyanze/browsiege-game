@@ -1,6 +1,8 @@
 // The map of the escape: one long infected web page, walked from its footer up to the new-tab
 // button. Everything is laid out in cells, row 0 at the top. No drawing and no rules in here.
 
+import type { GunKind } from './guns';
+
 export const CELL = 40;
 export const COLS = 30;
 export const ROWS = 168;
@@ -98,11 +100,12 @@ export const STAGES: Stage[] = [
   { kind: 'lift', zone: at(4, 4, 22, 13), post: at(12, 6, 6, 6), time: 24, gate: null, vents: [[20, 29, 0], [7, 27, 0], [1, 11, 0.25], [28, 11, 0.45]], rate: 1.3, cap: 15, crash: 21 },
 ];
 
-export type ItemKind = 'shotgun' | 'smg' | 'freeze' | 'wall';
-export const PICKUPS: [ItemKind, number, number][] = [
-  ['shotgun', 4, 145], ['smg', 25, 136], ['freeze', 11, 134], ['wall', 22, 122], ['freeze', 8, 122],
-  ['smg', 7, 107], ['shotgun', 22, 107], ['wall', 11, 97], ['freeze', 26, 100], ['wall', 8, 85], ['freeze', 22, 86],
-  ['smg', 18, 74], ['freeze', 5, 61], ['wall', 24, 61], ['shotgun', 10, 42], ['smg', 24, 40], ['freeze', 12, 30], ['wall', 6, 20], ['freeze', 24, 6],
+export type ItemKind = GunKind | 'freeze' | 'wall';
+/** One 'gun' for each kind there is to find; which lies where is up to the round. */
+export const PICKUPS: ['gun' | 'freeze' | 'wall', number, number][] = [
+  ['gun', 12, 157], ['gun', 17, 157], ['gun', 4, 145], ['gun', 25, 136], ['freeze', 11, 134], ['wall', 22, 122], ['freeze', 8, 122],
+  ['gun', 7, 107], ['gun', 22, 107], ['gun', 15, 122], ['gun', 6, 87], ['gun', 23, 87], ['wall', 11, 97], ['freeze', 26, 100], ['wall', 8, 85], ['freeze', 22, 86],
+  ['gun', 18, 74], ['freeze', 5, 61], ['wall', 24, 61], ['gun', 10, 42], ['gun', 24, 40], ['freeze', 12, 30], ['wall', 6, 20], ['freeze', 24, 6],
 ];
 
 /** A few zombies already stand about in the stretch before each hold. */

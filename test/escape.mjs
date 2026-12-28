@@ -1,5 +1,5 @@
 // The zombie escape: the rules on their own, then the page with a keyboard and on an emulated
-// phone. Needs `node build.mjs --escape` first. `rules`, `keys` or `touch` runs one part.
+// phone. Needs `node build.mjs --escape` first. `rules`, `guns`, `keys`, `touch` or `deep` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
@@ -212,13 +212,48 @@ if (part('rules')) {
 }
 }
 
+// ---- guns ----
+if (part('guns')) {
+  const { GUNS, KINDS, FOUND, PIN } = await load('src/escape/guns.ts');
+  const lie = (seed) => new Sim(seed, []).s.pickups.map((k) => k.kind).filter((k) => FOUND.includes(k));
+  check('every gun lies somewhere, each round elsewhere', FOUND.every((k) => lie(1).includes(k)) && lie(1).length === FOUND.length && lie(1).join() !== lie(2).join());
+  const foe = (id, x, y, hp = 1e5) => ({ id, kind: 0, face: 1, x, y, ox: x, oy: y, kx: 0, ky: 0, hp, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 9, walk: 0, ...grounded(x, y) });
+  const range = (gun, foes, secs, fire = true) => {
+    const sim = new Sim(3, [0], { 0: 'badger' });
+    sim.s.first = true;
+    sim.s.pickups = [];
+    sim.direct = () => {};
+    for (const o of sim.s.people) if (o.id) { o.human = false; o.down = 1e9; o.x = 60; o.y = 60; }
+    const p = sim.s.people[0];
+    Object.assign(p, { x: 600, y: 6100, gun, ammo: GUNS[gun].mag });
+    sim.s.popups = foes.map(([x, y], n) => foe(500 + n, 600 + x, 6100 + y));
+    const all = [...sim.s.popups];
+    // They are to stand still.
+    for (let i = 0; i < secs * HZ; i++) { all.forEach((z) => (z.ice = 9)); sim.step({ 0: { ...idle(), aim: 0, fire } }); }
+    return { sim, p, lost: all.map((z) => 1e5 - z.hp), all };
+  };
+  for (const k of KINDS) {
+    const { sim, lost } = range(k, [[GUNS[k].near || k === 'pinMine' ? 48 : 95, 0]], 2.2);
+    check(`${k} hurts what is in front`, lost[0] > 0 && !/NaN/.test(JSON.stringify(sim.s)) && Sim.load(sim.save()).save() === sim.save(), lost[0].toFixed(0));
+  }
+  check('the beam goes through', range('loadBeam', [[60, 0], [120, 0], [180, 0]], 0.1).lost.every((v) => v > 30));
+  check('the dart comes back', range('dart', [[110, 0]], 1.1).lost[0] > 2 * 0.9 * GUNS.dart.dmg);
+  check('a rocket takes those around with it', range('rocket', [[120, 0], [130, 45]], 0.5).lost.every((v) => v > 20));
+  check('hammer and router reach behind', ['hammer', 'wifiRouter'].every((k) => range(k, [[-50, 0]], 0.3).lost[0] > 0));
+  check('the saw does not', range('scrollSaw', [[-50, 0]], 0.5).lost[0] === 0);
+  check('the lag gun slows', range('lagGun', [[100, 0]], 0.3).all[0].mire > 1);
+  const pins = range('pinMine', [], 12).sim.s.bolts.filter((b) => b.kind === 'pin').length;
+  check('no more pins than allowed', pins === PIN.most, pins);
+}
+
 // ---- the page, in a frame as strict as any it will be shown in ----
 const server = createServer((q, r) => {
   const f = q.url.split('?')[0];
   if (f === '/') return r.writeHead(200, { 'content-type': 'text/html' }).end('<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe sandbox="allow-scripts" src="/index.html" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>');
   try { r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html' }).end(readFileSync('dist-escape' + f)); } catch { r.writeHead(404).end(); }
 }).listen(0);
-const browser = await chromium.launch();
+// The three-dimensional view needs a graphics card, or one made of software.
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function open(options) {
   const context = await browser.newContext(options);
@@ -342,6 +377,69 @@ try {
     check(`${name}: walking against a box jumps onto it`, (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 20);
     await touch('touchEnd', []);
     check(`${name}: nothing scrolls`, await game.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));
+    await context.close();
+  }
+  if (part('deep')) {
+    // With the clock turned by hand: a graphics card of software is slow.
+    const start = async (options, view) => {
+      const o = await open(options);
+      await o.game.evaluate(() => { document.getElementById('start').click(); });
+      await o.game.click(`[data-view=${view}]`);
+      await o.game.click('#leave');
+      return o;
+    };
+    const run = (game, n) => game.evaluate((n) => { for (let i = 0; i < n; i++) window.__escape.tick(1 / 60); const { sim, deep, mode, input } = window.__escape; const p = sim.s.people[0]; return { x: p.x, y: p.y, up: p.up, yaw: deep?.yaw, pitch: deep?.pitch, aim: p.aim, ammo: p.ammo, mode, mx: input.mx, my: input.my }; }, n);
+    for (const view of ['behind', 'eyes']) {
+      const { page, game, context } = await start({ viewport: { width: 900, height: 600 } }, view);
+      let a = await run(game, 1);
+      check(`${view}: a round starts in depth`, a.mode === 'play' && a.yaw !== undefined && await game.evaluate(() => getComputedStyle(document.getElementById('deep')).display === 'block'));
+      await page.mouse.move(450, 300);
+      a = await run(game, 1);
+      await page.mouse.move(570, 300, { steps: 6 });
+      let b = await run(game, 1);
+      check(`${view}: the mouse turns the view`, b.yaw > a.yaw + 0.15 && b.yaw < a.yaw + 0.6, (b.yaw - a.yaw).toFixed(2));
+      await page.keyboard.down('w');
+      a = await run(game, 1);
+      b = await run(game, 14);
+      await page.keyboard.up('w');
+      const way = Math.atan2(b.my, b.mx);
+      check(`${view}: W walks where one looks`, Math.abs(way - b.yaw) < 0.05 && b.y < a.y, `${way.toFixed(2)} ${b.yaw.toFixed(2)}`);
+      await page.mouse.down();
+      b = await run(game, 20);
+      await page.mouse.up();
+      check(`${view}: and shoots there`, b.ammo < 30 && Math.abs(b.aim - b.yaw) < 0.45, `${b.aim.toFixed(2)} ${b.yaw.toFixed(2)}`);
+      // The whole way with everything there is, for errors and for the time it takes.
+      const spent = await game.evaluate(() => {
+        const { sim, tick } = window.__escape;
+        sim.s.people[0].live = false;
+        let most = 0;
+        for (let i = 0; i < 24 && sim.s.phase !== 'over'; i++) { for (let k = 0; k < 420; k++) sim.step({}); tick(1 / 60); most = Math.max(most, sim.s.popups.length); }
+        return [sim.s.stage, most];
+      });
+      check(`${view}: a whole round goes by`, spent[0] > 0, spent.join(' '));
+      await context.close();
+    }
+    const { page, game, context } = await start(devices['iPhone 13'], 'behind');
+    const cdp = await context.newCDPSession(page);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
+    let a = await run(game, 1);
+    await touch('touchStart', [[300, 400, 1]]);
+    await touch('touchMove', [[340, 400, 1]]);
+    let b = await run(game, 1);
+    check('touch: the right thumb looks around', b.yaw > a.yaw + 0.2 && Math.hypot(b.mx, b.my) < 0.01, (b.yaw - a.yaw).toFixed(2));
+    await touch('touchEnd', []);
+    await touch('touchStart', [[90, 420, 2]]);
+    await touch('touchMove', [[90, 370, 2]]);
+    a = await run(game, 1);
+    b = await run(game, 12);
+    check('touch: the left one walks', Math.hypot(b.x - a.x, b.y - a.y) > 15 && Math.abs(Math.atan2(b.my, b.mx) - b.yaw) < 0.05);
+    await game.evaluate(() => { const { sim } = window.__escape; const hop = sim.hop.bind(sim); window.hops = 0; sim.hop = (p, ...a) => { if (p.id === 0) window.hops++; return hop(p, ...a); }; });
+    await touch('touchStart', [[90, 370, 2], [310, 420, 3]]);
+    await touch('touchEnd', []);
+    await run(game, 5);
+    const hops = await game.evaluate(() => window.hops);
+    check('touch: a tap jumps', hops > 0, hops);
+    await page.screenshot({ path: 'test/out/96-escape-deep-touch.png' });
     await context.close();
   }
 } finally {

@@ -68,6 +68,17 @@ export class Sound {
     if (name === 'rifle') { this.tone('square', 520, 110, 0.08, 0.05 * v); this.hiss(0.08, 0.13 * v, 3200); }
     else if (name === 'smg') { this.tone('square', 680, 160, 0.05, 0.04 * v); this.hiss(0.05, 0.1 * v, 4200); }
     else if (name === 'shotgun') { this.hiss(0.26, 0.32 * v, 2200); this.tone('sine', 150, 45, 0.18, 0.2 * v); }
+    else if (name === 'hammer') { this.tone('sine', 170, 55, 0.16, 0.18 * v); this.hiss(0.1, 0.12 * v, 1600); }
+    else if (name === 'shield') this.tone('triangle', 420, 470, 0.05, 0.025 * v);
+    else if (name === 'rocket') { this.hiss(0.4, 0.2 * v, 900, 3200); this.tone('sawtooth', 120, 60, 0.2, 0.08 * v); }
+    else if (name === 'boom') { this.hiss(0.6, 0.38 * v, 1400); this.tone('sine', 110, 28, 0.45, 0.32 * v); }
+    else if (name === 'dart') this.tone('triangle', 1300, 500, 0.12, 0.07 * v);
+    else if (name === 'loadBeam') { this.tone('sawtooth', 220, 1400, 0.1, 0.07 * v); this.tone('square', 1500, 240, 0.24, 0.06 * v, 0.08); }
+    else if (name === 'pinMine') this.tone('square', 900, 600, 0.05, 0.05 * v);
+    else if (name === 'webCrawler') { this.tone('square', 500, 900, 0.06, 0.05 * v); this.tone('square', 700, 1200, 0.06, 0.05 * v, 0.08); }
+    else if (name === 'wifiRouter') { this.tone('sine', 700, 1100, 0.12, 0.09 * v); this.tone('sine', 1100, 1700, 0.18, 0.07 * v, 0.09); }
+    else if (name === 'scrollSaw') this.tone('sawtooth', 150, 190, 0.1, 0.05 * v);
+    else if (name === 'lagGun') this.tone('sawtooth', 900, 260, 0.09, 0.05 * v);
     else if (name === 'hit') this.hiss(0.04, 0.05 * v, 1500);
     else if (name === 'pop') { this.tone('square', 300, 60, 0.12, 0.05 * v); this.hiss(0.16, 0.1 * v, 1200); }
     else if (name === 'floor') { this.tone('sawtooth', 190, 40, 0.5, 0.12 * v); this.hiss(0.2, 0.12 * v, 700); }
@@ -81,7 +92,7 @@ export class Sound {
     else if (name === 'pick') { this.tone('triangle', 620, 620, 0.08, 0.09 * v); this.tone('triangle', 930, 930, 0.14, 0.09 * v, 0.08); }
     else if (name === 'freeze') { this.tone('sine', 1900, 500, 0.5, 0.1 * v); this.hiss(0.5, 0.12 * v, 7000, 1500); }
     else if (name === 'wall') { this.hiss(0.7, 0.22 * v, 900, 200); this.tone('sawtooth', 70, 140, 0.4, 0.08 * v); }
-    else if (name === 'dart') this.tone('triangle', 900, 1500, 0.06, 0.035 * v);
+    else if (name === 'gift-dart') this.tone('triangle', 900, 1500, 0.06, 0.035 * v);
     else if (name === 'gift-rooster') { this.tone('sawtooth', 620, 980, 0.14, 0.07 * v); this.tone('sawtooth', 980, 700, 0.4, 0.07 * v, 0.14); }
     else if (name === 'gift-rabbit' || name === 'gift-panda' || name === 'gift-chameleon' || name === 'gift-kangaroo') { this.tone('sine', 420, 1300, 0.18, 0.09 * v); }
     else if (name === 'gift-croc' || name === 'gift-crab' || name === 'gift-lion') { this.hiss(0.07, 0.16 * v, 5200, 900); this.tone('square', 240, 90, 0.09, 0.06 * v); }
