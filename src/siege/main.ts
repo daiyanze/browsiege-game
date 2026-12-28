@@ -1,14 +1,15 @@
 // The page around the siege: the clock, the pointer, the shop and the words.
 import SHEET from 'virtual:animals';
+import { Loop, keep, kept, onPress } from '../engine';
 import { Bot, STYLES } from './bots';
 import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
 import { Board, HEAD, RANK, type Ghost } from './draw';
 import { HZ, Sim, cells, type Block, type Ev, type Pet } from './sim';
-import { Sound } from './sound';
+import { newSound } from './sound';
 import { T } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-const sound = new Sound();
+const sound = newSound();
 const board$ = $<HTMLCanvasElement>('board');
 let board: Board;
 let level = 0;
@@ -16,16 +17,15 @@ let sim = new Sim();
 let bot: Bot | null = null;
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let fast = false;
-let owed = 0;
-let before = 0;
 let endIn = 0;
 
 /** The kinds taken along, in the order of the bar. */
 let team: Kind[] = KINDS.slice(0, TEAM);
-try {
-  const kept = (JSON.parse(localStorage.getItem('siege_team') || '[]') as Kind[]).filter((k, i, all) => KINDS.includes(k) && all.indexOf(k) === i).slice(0, TEAM);
-  if (kept.length) team = kept;
-} catch { /* Then the usual six. */ }
+{
+  const was = kept('siege_team');
+  const good = Array.isArray(was) ? (was as Kind[]).filter((k, i, all) => KINDS.includes(k) && all.indexOf(k) === i).slice(0, TEAM) : [];
+  if (good.length) team = good;
+}
 
 // ---- what is picked and what is being dragged -----------------------------------------------
 let shop: Kind | null = null;
@@ -152,8 +152,7 @@ addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') up(false);
 board$.addEventListener('wheel', (e) => { if (board.slack) { e.preventDefault(); board.scroll(e.deltaY); } }, { passive: false });
 board$.addEventListener('contextmenu', (e) => { e.preventDefault(); shop = null; picked = 0; });
 
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+onPress((e) => {
   if (e.code === 'KeyM') return mute();
   if (e.code === 'Escape' && mode === 'play' && (shop || picked)) { shop = null; picked = 0; return; }
   if (e.code === 'Escape' || e.code === 'KeyP') return void (mode === 'play' ? pause() : mode === 'pause' && resume());
@@ -286,7 +285,8 @@ function start(n = level): void {
   bot = null;
   board.clear();
   shop = drag = null;
-  picked = owed = endIn = 0;
+  picked = endIn = 0;
+  loop.reset();
   used = false;
   shownWave = -1;
   mode = 'play';
@@ -306,11 +306,8 @@ function mute(): void {
 }
 /** Keeps the best of each level, one number: waves survived, or 100 and the lives left for a win. */
 function best(now = 0): void {
-  let all: Record<string, number> = {};
-  try {
-    all = JSON.parse(localStorage.getItem('siege_levels') || '{}') || {};
-    if (now > (all[sim.map.id] || 0)) { all[sim.map.id] = now; localStorage.setItem('siege_levels', JSON.stringify(all)); }
-  } catch { /* Then nothing is kept. */ }
+  const all = kept('siege_levels') as Record<string, number>;
+  if (now > (all[sim.map.id] || 0)) { all[sim.map.id] = now; keep('siege_levels', all); }
   const say = (n?: number) => (!n ? '' : n > 100 ? T.bestWon(n - 100) : T.bestLost(n));
   const mine = say(all[sim.map.id] ?? now);
   text('best', mine && T.best(mine));
@@ -334,13 +331,11 @@ function finish(): void {
 // ---- the clock -----------------------------------------------------------------------------------------
 function tick(dt: number): void {
   if (mode === 'play' || mode === 'title') {
-    owed += dt * (mode === 'title' || fast ? 2 : 1);
-    while (owed >= 1 / HZ) {
-      owed -= 1 / HZ;
+    loop.steps(dt * (mode === 'title' || fast ? 2 : 1), () => {
       sim.step();
       board.take(sim, sim.events);
       hear(sim.events);
-    }
+    });
     if (bot) {
       if (sim.s.phase !== 'wave' || sim.s.tick % 90 === 0) while (!bot.act(sim));
       if (sim.s.phase === 'build') sim.call();
@@ -365,6 +360,7 @@ function tick(dt: number): void {
   });
   if (mode === 'play') hud();
 }
+const loop = new Loop(tick, HZ);
 /** The title plays by itself, and opens in the middle of things. */
 function demo(): void {
   sim = new Sim(LEVELS[0]);
@@ -467,7 +463,7 @@ function pick(play: boolean): void {
 }
 function ready(): void {
   if (!team.length) return;
-  try { localStorage.setItem('siege_team', JSON.stringify(team)); } catch { /* Then it is for now only. */ }
+  keep('siege_team', team);
   bar();
   if (thenPlay) start(); else show('title');
 }
@@ -499,19 +495,11 @@ img.onload = () => {
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  before = performance.now();
   // For the tests: a look inside, and a way to turn the clock by hand.
-  let own = false;
   (window as unknown as Record<string, unknown>).__siege = {
     get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
-    byHand() { own = true; }, tick, pick(id: number) { picked = id; },
+    byHand() { loop.stop(); }, tick, pick(id: number) { picked = id; },
   };
-  const frame = (now: number) => {
-    requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - before) / 1000);
-    before = now;
-    if (!own) tick(dt);
-  };
-  requestAnimationFrame(frame);
+  loop.start();
 };
 img.src = SHEET;
