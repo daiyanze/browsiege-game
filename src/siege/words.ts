@@ -3,7 +3,7 @@ import type { FoeKind, Kind } from './data';
 
 export const T = {
   animals: {
-    badger: ['平头哥', '砸周围一圈，一次打一群'],
+    badger: ['蜜獾', '砸周围一圈，一次打一群'],
     kangaroo: ['袋鼠', '朝前面一格出拳，把弹窗推开'],
     fox: ['狐狸', '把同一行或同一列的弹窗钓回来'],
     flamingo: ['火烈鸟', '打得远，也能打飞着的通知'],
