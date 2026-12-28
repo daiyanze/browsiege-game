@@ -147,7 +147,7 @@ export class Demo {
     if (!shoved) for (const o of stay) { o.f.x = o.f.ox = o.x; o.f.y = o.f.oy = o.y; }
     if (scene.foes?.length !== 0 && !sim.s.foes.length) this.empty++;
     this.art.take(sim, sim.events);
-    this.art.shake = 0;
+    this.art.cam.calm();
   }
   /** Lets time pass and shows where it has got to. */
   play(dt: number): void {
