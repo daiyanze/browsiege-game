@@ -61,14 +61,16 @@ export class View {
   /** Seconds since the last picture. */
   private gap = 0;
   private span = TALL;
+  private wide = 70;
   private fov = 70;
   private lead = { x: 0, z: 0 };
 
-  constructor(canvasEl: HTMLCanvasElement, private sheet: HTMLImageElement) {
-    const s = (this.stage = new Stage(canvasEl, [30, 21]));
+  /** `small` is for a phone: pictures of the ground and the shadows take a part of the memory only. */
+  constructor(canvasEl: HTMLCanvasElement, private sheet: HTMLImageElement, small = false) {
+    const s = (this.stage = new Stage(canvasEl, [30, 21], small ? 2048 : 4096));
     s.light({ sky: '#ffffff', ground: '#c9cfdd', soft: 2.1, sun: '#fff3da', hard: 1.9, from: [-10, 34, 26], over: [W / 2, H / 2], reach: Math.hypot(W, H) / 2 + 2 });
-    new Sheet(s, ground(32), W, H).at(W / 2, 0, H / 2);
-    const world = new Atlas(4096, 4096, false, 3);
+    new Sheet(s, ground(small ? 20 : 32), W, H).at(W / 2, 0, H / 2);
+    const world = new Atlas(4096, 2048, false, 3);
     this.tall = new Shapes(s, world);
     this.low = new Shapes(s, world);
     this.build(world);
@@ -148,7 +150,14 @@ export class View {
     if (eyes) this.stage.air('#a9dcf5', ['#cfe8f2', 38, 125]); else this.stage.air('#465069');
     this.lead = { x: 0, z: 0 };
   }
-  resize(w: number, h: number): void { this.stage.resize(w, h); this.span = Math.min(TALL, 20 * (h / w)); }
+  resize(w: number, h: number): void {
+    this.stage.resize(w, h);
+    // Whatever the shape of the window, about the same area is shown. A small one shows less, or nobody could be made out.
+    const near = Math.min(w, h) < 500;
+    this.span = Math.max(Math.min(near ? 7.6 : TALL, 20 * (h / w)), (near ? 7 : 9) * (h / w));
+    // An upright window would be a slit to look through, so it sees further up and down.
+    this.wide = Math.max(70, Math.min(96, (2 * Math.atan(Math.tan((27 * Math.PI) / 180) * (h / w)) * 180) / Math.PI));
+  }
   /** Where on the map the mouse points, seen from above, at the height of a chest. */
   point(px: number, py: number): [number, number] { return this.stage.under(px, py, 0.75); }
 
@@ -219,7 +228,7 @@ export class View {
   }
 
   private fromEyes(sim: Sim, who: Person, mine: Body, yaw: number, pitch: number, dt: number): void {
-    const shake = this.shake * 0.05, up = who.hp > 0, fov = up && who.zoom ? GUNS[who.hand].zoom! : up && who.run ? 76 : 70;
+    const shake = this.shake * 0.05, up = who.hp > 0, fov = up && who.zoom ? GUNS[who.hand].zoom! * (this.wide / 70) : this.wide + (up && who.run ? 6 : 0);
     this.fov += (fov - this.fov) * Math.min(1, dt * 18);
     this.stage.look({ x: mine.x, y: mine.y + (up ? sim.eye(who) - who.y : 0.35), z: mine.z, yaw: yaw + (Math.random() - 0.5) * shake, pitch: pitch + who.kick + (Math.random() - 0.5) * shake, fov: this.fov, roll: up ? 0 : 0.35 });
   }

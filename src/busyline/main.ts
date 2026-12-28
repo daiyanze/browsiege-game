@@ -1,6 +1,6 @@
 // The page of "占线": keyboard, mouse, panels, and the clock that drives the rules.
 import sheetUrl from 'virtual:team';
-import { Loop, keep, kept } from '../engine';
+import { Loop, Thumbs, keep, kept } from '../engine';
 import { CAST } from '../escape/heroes';
 import { HERO_WORDS } from '../escape/hero-words';
 import { picOf } from '../unpack/arsenal';
@@ -20,8 +20,9 @@ const ME = 0;
 // ---- what the player chose -----------------------------------------------------------------
 const old = kept('busyline'), oneOf = <T>(v: unknown, all: readonly T[], or: T): T => (all.includes(v as T) ? (v as T) : or);
 const chosen = {
-  level: oneOf(old.level, Object.keys(SKILLS) as Level[], 'normal'), length: oneOf(old.length, Object.keys(TRAFFIC) as Length[], 'middle'), size: oneOf(old.size, SIZES, 32),
+  level: oneOf(old.level, Object.keys(SKILLS) as Level[], 'normal'), length: oneOf(old.length, Object.keys(TRAFFIC) as Length[], 'middle'), size: oneOf(old.size, SIZES, matchMedia('(hover: none) and (pointer: coarse)').matches ? 16 : 32),
   hero: oneOf(old.hero, CAST.map((_, i) => i), 0), sens: Math.max(1, Math.min(20, Number(old.sens) || 5)),
+  auto: oneOf(old.auto, [true, false], true),
   main: oneOf(old.main, MAINS, KIT.main), pistol: oneOf(old.pistol, PISTOLS, KIT.pistol), toss: oneOf(old.toss, TOSSES, KIT.toss), gear: oneOf(old.gear, GEAR, KIT.gear),
 };
 const save = (): void => keep('busyline', chosen);
@@ -38,6 +39,15 @@ const mouse = { x: 0, y: 0, down: false, right: false, inside: false };
 const keys = new Set<string>();
 let once: Partial<Input> = {};
 let aim: [number, number] | null = null;
+
+/** What the buttons under the right thumb do. */
+type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'night' | 'flip' | 'pause' | 'slot1' | 'slot2' | 'slot3' | 'slot4';
+const REACH = 46;
+const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake(), REACH, 0.45);
+let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+/** Buttons that stay on until they are pressed again, those that were down a step ago, and where a throw from above would go. */
+let ducks = false, zooms = false, held = new Set<Button>(), aiming: [number, number] | null = null, onIt = 0;
+function setTouch(on: boolean): void { touch = on; body.classList.toggle('touch', on); }
 
 const me = (): Person => sim.s.people[ME];
 const name = (p: Person): string => (p.id === ME ? '你' : HERO_WORDS.zh[CAST[p.hero]][0]);
@@ -87,7 +97,7 @@ function setLook(look: Look): void {
 }
 /** Without the lock, in frames that forbid it, the mouse still turns the view and the edges keep turning it. */
 function lock(): void {
-  if (document.pointerLockElement === stage || !stage.requestPointerLock) return;
+  if (touch || document.pointerLockElement === stage || !stage.requestPointerLock) return;
   try { (stage.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here */ }
 }
 
@@ -109,16 +119,25 @@ function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   for (const p of ['start', 'paused', 'done']) $(p).hidden = true;
   body.classList.add('on');
   sound.wake();
+  if (touch) wholeScreen();
   loop.reset();
   deploying = true;
   setLook(look);
   openDeploy('选好武器就上场');
 }
+/** More room and lying on its side, where the phone allows it. Many do not. */
+function wholeScreen(): void {
+  const turned = screen.orientation as ScreenOrientation & { lock?: (way: string) => Promise<void> };
+  try { void document.documentElement.requestFullscreen?.()?.then(() => turned?.lock?.('landscape')).catch(() => {}); } catch { /* not allowed here */ }
+}
+function letGo(): void { keys.clear(); thumbs.clear(); held.clear(); mouse.down = mouse.right = ducks = zooms = false; aiming = null; }
+
 function pause(): void {
   if (state !== 'play') return;
   state = 'paused';
-  keys.clear();
-  mouse.down = mouse.right = false;
+  letGo();
+  body.classList.remove('fighting');
+  $('quit-life').hidden = deploying;
   showRates();
   text('sens', String(chosen.sens));
   $('paused').hidden = false;
@@ -133,6 +152,8 @@ function resume(): void {
 }
 function finish(): void {
   state = 'done';
+  letGo();
+  body.classList.remove('fighting', 'choosing');
   document.exitPointerLock?.();
   $('deploy').hidden = true;
   const [a, b] = sim.s.traffic.map(Math.ceil), done = $('done'), mins = sim.s.tick * DT / 60;
@@ -165,10 +186,12 @@ const places = [-1, ...FLAGS.keys()].map((at, n) => {
 function pickSpot(at: number): void { if (sim.open(0, at)) spot = at; else sound.play('no'); }
 
 const tiles: { b: HTMLElement; on: () => boolean }[] = [];
+/** The descriptions name keys, and a phone has buttons. */
+const byHand = (s: string): string => touch ? s.replace('右键放大', '“镜”按钮放大').replace(/右键(装消音器|切换三连发)/, '可以$1').replace('按 N ', '“夜间”按钮能') : s;
 function tile(row: string, pic: HTMLElement, [title, about]: readonly string[], on: () => boolean, take: () => void): void {
   const b = document.createElement('button');
   b.append(pic, title);
-  const tell = (): void => text('about', `${title}：${about}`);
+  const tell = (): void => text('about', byHand(`${title}：${about}`));
   b.addEventListener('mouseenter', tell);
   b.addEventListener('focus', tell);
   b.addEventListener('click', () => { take(); save(); tell(); showKit(); });
@@ -184,10 +207,11 @@ const showKit = (): void => { for (const t of tiles) t.b.setAttribute('aria-pres
 function openDeploy(why: string): void {
   deploying = true;
   leave = false;
-  keys.clear();
-  mouse.down = mouse.right = false;
+  letGo();
+  body.classList.remove('fighting');
+  body.classList.add('choosing');
   text('fell', why);
-  text('about', `${wordsOf(chosen.main)[0]}：${wordsOf(chosen.main)[1]}`);
+  text('about', byHand(`${wordsOf(chosen.main)[0]}：${wordsOf(chosen.main)[1]}`));
   showKit();
   $('deploy').hidden = false;
   document.exitPointerLock?.();
@@ -218,7 +242,9 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyK') leave = true;
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => pause());
+// In a frame on a phone the focus comes and goes without a reason.
+addEventListener('blur', () => { if (!touch) pause(); });
+addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === stage;
@@ -239,7 +265,7 @@ addEventListener('mousemove', (e) => {
 });
 document.addEventListener('mouseleave', () => { mouse.inside = false; });
 stage.addEventListener('mousedown', (e) => {
-  if (state !== 'play' || deploying) return;
+  if (state !== 'play' || deploying || touch) return;
   e.preventDefault();
   stage.focus();
   sound.wake();
@@ -249,10 +275,101 @@ stage.addEventListener('mousedown', (e) => {
 addEventListener('mouseup', (e) => { if (e.button === 2) mouse.right = false; else mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
+/** What two thumbs do. Pushing the left one all the way runs. */
+function readThumbs(p: Person, i: Input): void {
+  const now = thumbs.take(), hit = (b: Button): boolean => now.has(b) && !held.has(b), eyes = view.look === 'eyes', g = GUNS[p.hand], toss = isToss(p.hand);
+  if (hit('pause')) { pause(); return; }
+  if (hit('flip')) setLook(eyes ? 'above' : 'eyes');
+  if (hit('night')) night = !night;
+  if (hit('duck')) ducks = !ducks;
+  for (const n of [1, 2, 3, 4] as const) if (hit(`slot${n}`)) { i.slot = n; zooms = false; }
+  i.jump = hit('jump');
+  i.reload = now.has('reload');
+  i.use = now.has('use');
+  if (hit('zoom')) { if (g.zoom) zooms = !zooms; else i.zoom = true; }
+  if (g.zoom && zooms) i.zoom = true;
+  i.fire = now.has('fire');
+  held = now;
+
+  const s = thumbs.pulled, far = s ? Math.min(1, Math.hypot(s.dx, s.dy) / REACH) : 0;
+  if (s && far > 0.18) {
+    const right = s.dx / REACH, ahead = -s.dy / REACH, [a, b] = eyes ? [Math.sin(yaw), Math.cos(yaw)] : [0, 1];
+    i.mx = a * ahead + b * right;
+    i.mz = -b * ahead + a * right;
+    i.run = far > 0.94 && !i.fire && !i.zoom && (!eyes || ahead > 0.7);
+    if (i.run) ducks = false;
+  }
+  i.duck = ducks;
+  if (eyes) {
+    i.pitch = pitch;
+    if (chosen.auto && !toss && !i.run && onTarget(p)) i.fire = i.fire || !!g.auto || sim.s.tick % 8 < 4;
+  } else {
+    // The right thumb points and shoots. What is thrown leaves when it lets go, as far as it was pulled.
+    const r = thumbs.aimed, pull = r ? Math.min(1, Math.hypot(r.dx, r.dy) / REACH) : 0;
+    let away = 7;
+    if (r && pull > 0.25) {
+      yaw = Math.atan2(r.dx, -r.dy);
+      if (toss) { away = 2 + pull * 11; aiming = [yaw, away]; } else { yaw = toFoe(p, yaw); i.fire = pull > 0.6 && (!!g.auto || sim.s.tick % 8 < 4); }
+      i.run = false;
+    } else if (toss && aiming && !r) { [yaw, away] = aiming; aiming = null; i.fire = true; } else { aiming = null; if (far > 0.18 && !i.fire) yaw = Math.atan2(i.mx, -i.mz); }
+    aim = [p.x + Math.sin(yaw) * away, p.z - Math.cos(yaw) * away];
+    i.pitch = toss ? throwAt(away, true, sim.eye(p)) : tiltTo(p, aim) - p.kick * 0.6;
+  }
+  i.yaw = yaw;
+}
+/** Enemies in plain sight, with where they are from the player's eyes: how far, and how far to the side and up. */
+function* inSight(p: Person): Generator<{ far: number; side: number; up: number; high: number }> {
+  const y = sim.eye(p);
+  for (const o of sim.s.people) {
+    if (o.team === p.team || o.hp <= 0) continue;
+    const dx = o.x - p.x, dz = o.z - p.z, far = Math.hypot(dx, dz) || 1e-3, turn = Math.atan2(dx, -dz) - yaw, side = Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (far > 45 || Math.abs(side) > 0.3) continue;
+    const mid = o.y + (o.duck ? 0.45 : 0.65), low = sim.ground.clear(p.x, y, p.z, o.x, mid, o.z), at = low ? mid : o.y + (o.duck ? 0.75 : 1.05);
+    if ((!low && !sim.ground.clear(p.x, y, p.z, o.x, at, o.z)) || sim.smoked(p.x, p.z, o.x, o.z)) continue;
+    yield { far, side, up: Math.atan2(at - y, far) - pitch, high: (low ? BODY.top : 0.4) / 2 / far };
+  }
+}
+/** Whether the cross has been on an enemy for a moment. A finger that looks around cannot also shoot in time. */
+function onTarget(p: Person): boolean {
+  const g = GUNS[p.hand], most = p.hand === 'hammer' ? 1.4 : Math.min(45, g.far * 2.2);
+  let on = false;
+  if (!g.blind || p.zoom) for (const o of inSight(p)) if (o.far < most && Math.abs(o.side) < Math.atan(BODY.wide / o.far) && Math.abs(o.up) < o.high) { on = true; break; }
+  onIt = on ? onIt + DT : 0;
+  return onIt > 0.1;
+}
+/** From above: the direction of an enemy close to where the thumb points, or that one itself. */
+function toFoe(p: Person, to: number): number {
+  let best = 0.22, dir = to;
+  for (const o of sim.s.people) {
+    if (o.team === p.team || o.hp <= 0 || !view.visible(o.id) || Math.hypot(o.x - p.x, o.z - p.z) > 17) continue;
+    const at = Math.atan2(o.x - p.x, -(o.z - p.z)), off = Math.abs(Math.atan2(Math.sin(at - to), Math.cos(at - to)));
+    if (off < best) { best = off; dir = at; }
+  }
+  return dir;
+}
+/** Turns the view with the right thumb, once for each picture. Close to an enemy it turns slower and is drawn along a little. */
+function turnView(dt: number): void {
+  const [dx, dy] = thumbs.turned(), p = me();
+  if (view.look !== 'eyes' || p.hp <= 0) return;
+  let k = 0.00115 * chosen.sens * (p.zoom ? GUNS[p.hand].zoom! / 67 : 1);
+  if (thumbs.aimed || thumbs.pulled) for (const o of inSight(p)) {
+    const near = 0.035 + 0.5 / o.far;
+    if (Math.abs(o.side) > near || Math.abs(o.up) > near) continue;
+    if (thumbs.aimed) k *= 0.6;
+    const most = 0.45 * dt * (p.zoom ? 0.5 : 1);
+    yaw += Math.max(-most, Math.min(most, o.side * 5 * dt));
+    pitch += Math.max(-most, Math.min(most, o.up * 5 * dt));
+    break;
+  }
+  yaw += dx * k;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch - dy * k));
+}
+
 /** Turns keys and mouse into what the player's person does. */
 function input(): Input {
   const p = me(), i = idle(yaw), on = (...c: string[]): number => +c.some((k) => keys.has(k));
   if (p.hp <= 0) { if (backTo !== null) { i.back = { at: backTo, kit: kit() }; backTo = null; } once = {}; return i; }
+  if (touch) { readThumbs(p, i); Object.assign(i, once); once = {}; return i; }
   const ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
   i.run = !!on('ShiftLeft', 'ShiftRight');
   if (view.look === 'eyes') {
@@ -341,12 +458,14 @@ function notice(e: Event): void {
   else if (e.t === 'lost' && e.team === 0) say(`${NAMES[e.at]} 丢了`, '', 2);
   else if (e.t === 'back' && e.id === ME) {
     deploying = false;
+    letGo();
+    body.classList.remove('choosing');
     $('deploy').hidden = true;
     yaw = me().yaw;
     pitch = 0;
     night = false;
     stage.focus();
-    if (!me().deaths) say('去抢点', '站在圈里，旗子升满就是你们的', 3.5);
+    if (!me().deaths) say('去抢点', touch ? (view.look === 'eyes' ? '左手走，右手拖动瞄准' : '左手走，右手拖动开枪') : '站在圈里，旗子升满就是你们的', 3.5);
   }
 }
 /** Only what concerns the player or happens close by, or the list would never stand still. */
@@ -398,6 +517,7 @@ function hud(dt: number): void {
   $('mist').style.opacity = String(Math.min(0.93, mist));
   $('scope').hidden = !(eyes && p.zoom && GUNS[p.hand].blind && up);
 
+  body.classList.toggle('fighting', up);
   if (!up) {
     if (!deploying && (deadT -= dt) <= 0) openDeploy(why);
     if (deploying) deployHud(dt);
@@ -419,10 +539,11 @@ function hud(dt: number): void {
   const full = p.work > 0 ? p.work / TOOL.secs : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
   bar.hidden = full <= 0;
   if (full > 0) (bar.firstElementChild as HTMLElement).style.width = `${Math.min(100, full * 100)}%`;
-  const tip = inside(HOME[1], p.x, p.z) ? '这里是对面的起点，快离开' : p.work <= 0 && sim.pinNear(p) ? '按住 E 拆掉图钉' : '';
+  const tip = inside(HOME[1], p.x, p.z) ? '这里是对面的起点，快离开' : p.work <= 0 && sim.pinNear(p) ? `按住${touch ? '“拆”' : ' E '}拆掉图钉` : '';
   $('tip').hidden = !tip;
   text('tip', tip);
 
+  if (touch) buttons(p);
   const n = flagAt(p.x, p.z, RULES.reach), take = $('take');
   take.hidden = n < 0;
   if (n >= 0) {
@@ -434,6 +555,22 @@ function hud(dt: number): void {
     Object.assign(fill.style, { width: `${w}%`, left: `${q.own < 0 ? 50 - w : 50}%`, background: TEAM_COLOR[q.own < 0 ? 1 : 0] });
   }
   if ((radarT -= dt) <= 0) { radarT = 0.066; spy(); radar($<HTMLCanvasElement>('radar')); }
+}
+/** Shows on the buttons what they do right now. */
+const pads = Object.fromEntries([...document.querySelectorAll<HTMLElement>('#pad [data-b]')].map((b) => [b.dataset.b!, b]));
+let padKey = '';
+function buttons(p: Person): void {
+  const g = GUNS[p.hand], can = !!sim.pinNear(p), key = `${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
+  if (key === padKey) return;
+  padKey = key;
+  const slots = [p.kit.main, p.kit.pistol, 'hammer', p.kit.toss] as const;
+  slots.forEach((w, n) => { const b = pads[`slot${n + 1}`]; b.replaceChildren(icon(w), n === 3 ? `×${p.bag}` : ''); b.classList.toggle('in', p.hand === w); b.classList.toggle('none', n === 3 && !p.bag); });
+  pads.zoom.hidden = !g.zoom && !g.alt && !(isToss(p.hand) && p.hand !== 'pinMine' && view.look === 'eyes');
+  pads.zoom.textContent = g.zoom ? '镜' : g.alt === 'quiet' ? '消音' : g.alt ? '连发' : '轻抛';
+  pads.reload.hidden = !g.mag;
+  pads.use.hidden = !can;
+  pads.night.hidden = p.gear !== 'night';
+  for (const [b, on] of [['duck', ducks], ['zoom', zooms && !!g.zoom], ['night', night]] as const) pads[b].classList.toggle('stay', on);
 }
 function belt(p: Person): void {
   const a = p.ammo[p.hand], key = `${p.hand}${a?.mag}/${a?.spare}/${p.bag}/${a?.alt}/${night}/${p.reload > 0}/${p.deaths}`;
@@ -452,7 +589,7 @@ function deployHud(dt: number): void {
   if (!sim.open(0, spot)) spot = -1;
   const left = Math.ceil(me().back), go = $<HTMLButtonElement>('enter');
   go.disabled = left > 0;
-  text('enter', left > 0 ? `${left} 秒后可以上场` : `从${spot < 0 ? '起点' : ` ${NAMES[spot]} 点`}上场（空格）`);
+  text('enter', left > 0 ? `${left} 秒后可以上场` : `从${spot < 0 ? '起点' : ` ${NAMES[spot]} 点`}上场${touch ? '' : '（空格）'}`);
   for (const { at, b } of places) {
     const t = at < 0 ? '0' : String(sim.s.posts[at].team ?? '-'), open = String(+sim.open(0, at));
     if (b.dataset.t !== t) b.dataset.t = t;
@@ -511,14 +648,15 @@ const loop = new Loop((dt) => {
   const now = performance.now(), gap = now - before;
   before = now;
   if (state !== 'play' || !sim) return;
-  if (view.look === 'eyes' && !locked && !deploying && mouse.inside) {
+  if (view.look === 'eyes' && !locked && !touch && !deploying && mouse.inside) {
     // No lock here: near the edge of the window the view keeps turning.
     const e = (mouse.x / innerWidth) * 2 - 1;
     if (Math.abs(e) > 0.75) yaw += Math.sign(e) * (Math.abs(e) - 0.75) * 10 * dt;
   }
+  if (touch && !deploying) turnView(dt);
   loop.steps(dt, () => {
     if (state !== 'play') return;
-    aim = view.look === 'above' && !deploying ? view.point(mouse.x, mouse.y) : null;
+    if (!touch) aim = view.look === 'above' && !deploying ? view.point(mouse.x, mouse.y) : null;
     const all = bots.think([ME]);
     all[ME] = input();
     if (leave && me().hp > 0) { leave = false; why = ''; sim.quit(ME); }
@@ -555,7 +693,12 @@ function choices(sheet: HTMLImageElement): void {
   const flip = (): void => setLook(view.look === 'eyes' ? 'above' : 'eyes');
   $('deploy-flip').addEventListener('click', flip);
   $('flip').addEventListener('click', () => { flip(); resume(); });
-  const restart = (): void => { state = 'start'; body.classList.remove('on'); for (const p of ['paused', 'done', 'deploy']) $(p).hidden = true; $('start').hidden = false; };
+  $('quit-life').addEventListener('click', () => { leave = true; resume(); });
+  const switches = (): void => { text('auto', chosen.auto ? '开' : '关'); text('mute', sound.muted ? '关' : '开'); };
+  $('auto').addEventListener('click', () => { chosen.auto = !chosen.auto; save(); switches(); });
+  $('mute').addEventListener('click', () => { sound.mute(!sound.muted); switches(); });
+  switches();
+  const restart = (): void => { state = 'start'; body.classList.remove('on', 'choosing', 'fighting'); for (const p of ['paused', 'done', 'deploy']) $(p).hidden = true; $('start').hidden = false; };
   $('quit').addEventListener('click', restart);
   $('again').addEventListener('click', restart);
   for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(20, chosen.sens + Number(b.dataset.sens))); text('sens', String(chosen.sens)); save(); });
@@ -563,13 +706,15 @@ function choices(sheet: HTMLImageElement): void {
 
 const sheet = new Image();
 sheet.onload = () => {
-  try { view = new View(stage, sheet); } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
+  try { view = new View(stage, sheet, touch);
+  if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
   choices(sheet);
   resize();
   addEventListener('resize', resize);
   setLook('eyes');
   loop.start();
 };
+setTouch(touch);
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */

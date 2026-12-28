@@ -268,4 +268,5 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 电脑队员四人一队选点，每队每隔一阵集中打一个点（`aims`），其余看距离和人数（`order`）。玩家的三个队友跟着玩家走。全部路线在开局时算好。
 - 调平衡：`node tools/busyline.mjs [局数] [每队人数] [short|middle|long] [above]`，让电脑自己打完整局，输出胜负、时长、每把枪的击倒数和每步耗时。
 - 测试：`node test/busyline.mjs`，加 `rules` 或 `page` 只跑一部分。`page` 要先构建。
+- 手机：左拇指走（推到底跑），右拇指在第一人称里转动、在斜俯视里指方向并开枪，投掷物拉远后松手扔出。`main.ts` 的 `readThumbs` 把手指变成 `Input`，`onTarget` 对准敌人时自动开火（暂停里可关），`turnView` 在敌人附近放慢转动。默认 16 对 16、清晰度 80%，地面图和阴影图更小。样式在 `web/busyline.html` 的 phones 一段，横竖屏都有。
 - 帧率显示在左上角，暂停和结束时有两种视角各自的平均值。没有显卡的机器上只看“计算”一项。

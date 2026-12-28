@@ -140,6 +140,63 @@ if (only !== 'rules') {
   await get(() => { window.busyline.sim.s.traffic[1] = 0.001; window.busyline.sim.s.posts.forEach((q) => { q.team = 0; q.own = 1; }); });
   await until(() => !document.getElementById('done').hidden);
   check('the end says who won', await page.textContent('#done h2') === '你们赢了' && await page.locator('#table td.me').count() === 1);
+  await page.close();
+
+  // The same with two thumbs, on a phone lying on its side and then upright.
+  const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+  phone.on('pageerror', (e) => errors.push(e.message));
+  await phone.addInitScript(() => { Element.prototype.requestFullscreen = undefined; }); // a full screen cannot be given another size
+  await phone.goto(new URL('../dist-busyline/index.html', import.meta.url).href);
+  await phone.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
+  const ask = (f, a) => phone.evaluate(f, a), wait = (f) => phone.waitForFunction(f, null, { timeout: 20000 }).then(() => true, () => false), my = () => ask(() => { const p = window.busyline.sim.s.people[0]; return { ...p, mag: p.ammo[p.hand]?.mag }; });
+  const cdp = await phone.context().newCDPSession(phone), down = new Map();
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x, y })) });
+  const put = async (id, x, y) => { const was = down.has(id); down.set(id, [x, y]); await send(was ? 'touchMove' : 'touchStart'); }, lift = async (id) => { down.delete(id); await send('touchEnd'); };
+  const spot = async (b) => { const r = await phone.locator(`[data-b=${b}]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const tap = async (b) => { await put(9, ...await spot(b)); await lift(9); await phone.waitForTimeout(150); };
+  await phone.tap('[data-look=eyes]'); await phone.waitForTimeout(100);
+  check('a phone starts with half the people and says nothing of keys', await ask(() => window.busyline.sim.s.people.length) === 32 && !/右键|空格/.test(await phone.innerText('#deploy')));
+  await wait(() => !document.getElementById('enter').disabled); await phone.tap('#enter');
+  await wait(() => window.busyline.sim.s.people[0].hp > 0 && document.body.classList.contains('fighting'));
+  await ask(() => { const g = window.busyline; g.bots.think = () => ({}); });
+  for (const [w, h] of [[844, 390], [667, 375], [390, 844], [360, 640]]) {
+    await phone.setViewportSize({ width: w, height: h }); await phone.waitForTimeout(150);
+    const bad = await ask(() => {
+      const all = [...document.querySelectorAll('#pad [data-b], #stick, #radar, #top, #life, #ammo')].map((e) => [e.dataset.b ?? e.id, e.getBoundingClientRect()]).filter(([, r]) => r.width), out = [];
+      all.forEach(([n, r], i) => {
+        if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${n} outside`);
+        if (document.querySelector(`[data-b=${n}]`) && Math.min(r.width, r.height) < 42) out.push(`${n} small`);
+        const round = (q) => Math.abs(q.width - q.height) < 1 && q.width > 45;
+        for (const [m, q] of all.slice(i + 1)) if (round(r) && round(q) ? Math.hypot(r.left + r.width / 2 - q.left - q.width / 2, r.top + r.height / 2 - q.top - q.height / 2) < (r.width + q.width) / 2 : r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) out.push(`${n}+${m}`);
+      });
+      return out;
+    });
+    check(`everything has its place at ${w} by ${h}`, !bad.length, bad.join(' '));
+  }
+  await phone.setViewportSize({ width: 844, height: 390 }); await phone.waitForTimeout(150);
+  let a = await my();
+  await put(1, 120, 260); await put(1, 120, 235); await phone.waitForTimeout(700); let c = await my();
+  check('the left thumb walks', Math.hypot(c.x - a.x, c.z - a.z) > 0.5 && !c.run);
+  await put(1, 120, 200); await phone.waitForTimeout(300); check('and runs when pushed all the way', (await my()).run);
+  await put(2, 560, 200); await put(2, 640, 200); await phone.waitForTimeout(200); c = await my();
+  check('the right thumb turns at the same time', c.yaw - a.yaw > 0.2, c.yaw - a.yaw);
+  await lift(2); await lift(1);
+  a = await my(); const [fx, fy] = await spot('fire'); await put(1, fx, fy); await phone.waitForTimeout(400); await put(1, fx - 60, fy); await phone.waitForTimeout(400); await lift(1); c = await my();
+  check('the button shoots and turns too', c.mag < a.mag && c.yaw < a.yaw - 0.1, `${a.mag} ${c.mag}`);
+  await phone.waitForTimeout(300); a = await my(); await phone.waitForTimeout(400); check('and stops when let go', (await my()).mag === a.mag);
+  await tap('duck'); check('ducking stays on', await wait(() => window.busyline.sim.s.people[0].duck)); await tap('duck');
+  await tap('slot2'); check('a tap changes the weapon', await wait(() => window.busyline.sim.s.people[0].hand === window.busyline.sim.s.people[0].kit.pistol));
+  await tap('slot1'); await phone.waitForTimeout(900);
+  const duel = (dx) => ask((dx) => { const g = window.busyline, [p] = g.sim.s.people, o = g.sim.s.people[g.sim.size]; for (const q of g.sim.s.people) if (q !== p && q !== o) q.hp = 0; Object.assign(p, { x: 30, z: 41.5, y: 0, vx: 0, vz: 0 }); Object.assign(o, { x: 30 + dx, z: 41.5, y: 0, hp: 100, armor: 0, safe: 0, vx: 0, vz: 0, duck: false }); g.face(Math.PI / 2, -0.05); }, dx);
+  await duel(5); check('it shoots by itself at whom the cross is on', await wait(() => window.busyline.sim.s.people[window.busyline.sim.size].hp < 100));
+  await tap('flip'); check('a button changes the view', await ask(() => window.busyline.look) === 'above');
+  await duel(6); await put(2, 640, 200); await put(2, 684, 206);
+  check('from above the right thumb points and shoots', await wait(() => window.busyline.sim.s.people[window.busyline.sim.size].hp < 100)); await lift(2);
+  await tap('slot4'); await phone.waitForTimeout(900); a = await my();
+  await put(2, 640, 200); await put(2, 680, 200); await phone.waitForTimeout(400); const kept = (await my()).bag; await lift(2);
+  check('what is thrown leaves when the thumb does', kept === a.bag && await wait(() => window.busyline.sim.s.flying.length > 0));
+  await tap('pause'); check('there is a button to stop', await phone.isVisible('#paused'));
+  await phone.tap('#quit-life'); check('and one to choose other weapons', await wait(() => !document.getElementById('deploy').hidden));
   check('no errors and nothing asked from elsewhere', !errors.length && !asked.length, [...errors, ...asked].join(' | '));
   await browser.close();
 }

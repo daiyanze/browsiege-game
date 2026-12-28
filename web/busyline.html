@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>占线（小样）</title>
-<meta name="claude:search" content="占线（Busy Line）是一款网页占点射击游戏的小样。蓝队和红队各 32 人，由你和电脑队员组成，在一张大地图上争夺 A 到 E 五个点。开局和每次重生前可以自选武器和重生点。可以在第一人称 3D 和斜俯视两种视角之间随时切换，像素动物角色，用键盘和鼠标玩，画面上显示帧率。">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="占线（Busy Line）是一款网页占点射击游戏的小样。蓝队和红队各 32 人，由你和电脑队员组成，在一张大地图上争夺 A 到 E 五个点。开局和每次重生前可以自选武器和重生点。可以在第一人称 3D 和斜俯视两种视角之间随时切换，像素动物角色，用键盘和鼠标玩，或者在手机上用两个拇指玩，画面上显示帧率。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6b6b;--byte:#ffe14d;--dim:#a6b1cc}
+:root{--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6b6b;--byte:#ffe14d;--dim:#a6b1cc}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden;background:#1b2438;-webkit-user-select:none;user-select:none}
+html,body{height:100%;margin:0;overflow:hidden;background:#1b2438;-webkit-user-select:none;user-select:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",system-ui,sans-serif}
 [hidden]{display:none!important}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
 .above.on #stage{cursor:crosshair}
 .eyes.on #stage{cursor:none}
-button{font:inherit;color:inherit;border:0;cursor:pointer}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .box{background:var(--box);border:2px solid var(--line)}
 .us{color:var(--us)!important}.them{color:var(--them)!important}
@@ -94,6 +94,7 @@ h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
 #cast button{padding:2px;background:#2c3a5e}
 #cast canvas{width:100%;display:block;image-rendering:pixelated}
 #who{font-weight:800}
+#hands{flex-wrap:wrap;gap:4px 20px;justify-content:center;margin:0;padding:0;list-style:none;font-size:14px}#hands b{color:var(--byte);margin-right:5px}
 #keys{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:center;margin:0;padding:0;list-style:none;font-size:14px;max-width:980px}
 #keys b{color:var(--byte);margin-right:5px}
 
@@ -123,6 +124,69 @@ tr .me{color:var(--byte)}
 .rates table td:nth-child(5),.rates table th:nth-child(5){text-align:right;padding-left:12px}
 @media(max-width:900px){#deploy .two{grid-template-columns:minmax(0,560px)}#deploy{align-content:start}#cast{grid-template-columns:repeat(9,1fr)}.team{width:76px}#radar{width:160px;height:112px}#life{left:192px}}
 @media(max-height:760px){.panel{gap:10px}h1{font-size:44px}.kit button{min-height:48px}.kit{margin-bottom:6px}#deploy{padding-top:76px}#deploy .two{grid-template-columns:minmax(300px,460px) minmax(420px,620px)}}
+
+/* ---- phones ---- */
+#pad,.ph{display:none}
+.touch .pc{display:none!important}.touch .ph{display:flex}.touch span.ph{display:inline}
+.touch.fighting #pad{display:block;position:fixed;inset:0;touch-action:none}
+#pad [data-b],#aim{position:absolute;display:grid;place-items:center;border-radius:50%;background:#0b0f1a8c;border:2px solid #ffffff73;font-weight:900;font-size:15px;line-height:1.1;text-align:center}
+#pad [data-b].on{background:#ffffff70}#pad [data-b].stay{background:#ffe14d;color:var(--ink)}
+#stick{position:absolute;left:calc(34px + var(--l));bottom:calc(30px + var(--b));width:108px;height:108px;border-radius:50%;background:#0b0f1a59;border:2px solid #ffffff59}
+#stick i{position:absolute;left:29px;top:29px;width:46px;height:46px;border-radius:50%;background:#ffffffa6}
+#stick.on{border-color:#ffffffb0}
+#aim,#pad [data-b=fire]{right:calc(26px + var(--r));bottom:calc(30px + var(--b));width:84px;height:84px;font-size:17px;background:#c9402f99}
+#aim{background:#0b0f1a59}.eyes #aim,.above #pad [data-b=fire]{display:none}
+#pad [data-b=jump]{right:calc(122px + var(--r));bottom:calc(22px + var(--b));width:54px;height:54px}
+#pad [data-b=duck]{right:calc(124px + var(--r));bottom:calc(86px + var(--b));width:54px;height:54px}
+#pad [data-b=zoom]{right:calc(74px + var(--r));bottom:calc(136px + var(--b));width:54px;height:54px}
+#pad [data-b=reload]{right:calc(10px + var(--r));bottom:calc(132px + var(--b));width:54px;height:54px}
+#pad [data-b=use]{right:calc(136px + var(--r));bottom:calc(152px + var(--b));width:54px;height:54px;background:#ffe14d;color:var(--ink)}
+#pad [data-b=night]{right:calc(10px + var(--r));bottom:calc(194px + var(--b));width:48px;height:48px}
+#pad [data-b=pause],#pad [data-b=flip]{top:calc(8px + var(--t));width:46px;height:42px;border-radius:10px;font-size:14px}
+#pad [data-b=pause]{right:calc(10px + var(--r))}#pad [data-b=flip]{right:calc(64px + var(--r))}
+#slots{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(6px + var(--b));display:flex;gap:5px}
+#pad #slots [data-b]{position:relative;width:48px;height:44px;border-radius:8px;font-size:11px;align-content:center;border-color:#ffffff4d}
+#pad #slots .in{background:#ffffffd9;color:var(--ink)}#pad #slots .none{opacity:.4}
+#slots canvas{max-width:40px;max-height:22px;image-rendering:pixelated}
+.touch #belt{display:none}
+.touch #top{top:calc(6px + var(--t));gap:10px;padding:4px 9px}.touch .team{width:62px}.touch .team b{font-size:18px}.touch .team i{height:4px}
+.touch .tabs{gap:3px}.touch .tabs span{width:27px;height:26px;font-size:14px;border-radius:6px 6px 0 0}
+.touch #radar{left:calc(8px + var(--l));top:calc(6px + var(--t));bottom:auto;width:140px;height:98px}
+.touch #fps{left:calc(8px + var(--l));top:calc(108px + var(--t));font-size:11px;padding:2px 7px;background:#0b0f1a8c}
+.touch.choosing #top,.touch.choosing #fps,.touch.choosing #feed{display:none}
+.touch #feed{right:calc(10px + var(--r));top:calc(56px + var(--t));font-size:12px;gap:2px}.touch #feed canvas{height:14px}.touch #feed li:nth-last-child(n+4){display:none}
+.touch #life,.touch #ammo{bottom:calc(56px + var(--b));padding:2px 9px;gap:8px;font-size:12px;white-space:nowrap}
+.touch #life{left:auto;right:calc(50% + 3px)}.touch #ammo{right:auto;left:calc(50% + 3px)}
+.touch #life b,.touch #ammo b{font-size:17px}.touch #life small,.touch #ammo small{font-size:11px}
+.touch #take{bottom:auto;top:calc(52px + var(--t));width:216px;padding:3px 10px 6px;font-size:13px}.touch #take i{height:7px;margin-top:2px}
+.touch #mid{top:calc(98px + var(--t))}.touch #big{font-size:22px}.touch #small{font-size:14px}
+.touch .panel{padding:calc(14px + var(--t)) calc(16px + var(--r)) calc(14px + var(--b)) calc(16px + var(--l));gap:12px;-webkit-overflow-scrolling:touch}
+.touch .set button,.touch .set span,.touch .plain{white-space:nowrap}.touch .set button,.touch .plain{min-height:44px}
+.touch #deploy{display:grid;align-content:stretch;justify-items:stretch;gap:8px;overflow:hidden;grid-template-rows:auto minmax(0,1fr) auto;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}
+.touch #deploy[hidden]{display:none}
+.touch #fell{font-size:15px;text-align:center}
+.touch #deploy .two{grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:12px;min-height:0}
+.touch #kits{overflow-y:auto;height:100%;touch-action:pan-y}
+.touch #where{max-width:calc((100vh - 150px)*1.43);margin:auto}
+.touch .kit{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}.touch .kit button{min-height:54px;touch-action:pan-y}
+.touch #about{position:sticky;bottom:0;background:#1b2438;font-size:13px;padding:3px 0}
+.touch .go{padding:10px 24px;font-size:18px;min-height:46px}
+.touch #cast{grid-template-columns:repeat(12,1fr)}.touch #cast button{touch-action:pan-y}
+@media(max-height:500px){.touch h1{font-size:34px}.touch .panel p{font-size:14px}.touch .panel h2{font-size:28px}.touch #cast{grid-template-columns:repeat(18,1fr)}}
+@media(orientation:portrait){
+.touch .set button{padding-left:9px;padding-right:9px;font-size:14px}
+.touch #deploy .two{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.touch #where{width:100%;max-width:min(100%,46vh)}
+.touch #cast{grid-template-columns:repeat(9,1fr)}
+.touch #top{left:calc(8px + var(--l));transform:none}
+.touch #pad [data-b=pause]{top:calc(56px + var(--t))}.touch #pad [data-b=flip]{top:calc(56px + var(--t))}
+.touch #radar{top:calc(56px + var(--t))}.touch #fps{top:calc(158px + var(--t));white-space:pre-line}
+.touch #take{top:calc(200px + var(--t))}.touch #mid{top:calc(250px + var(--t))}.touch #feed{top:calc(104px + var(--t))}
+.touch #life,.touch #ammo{bottom:calc(56px + var(--b))}
+#stick{bottom:calc(120px + var(--b))}
+#aim,#pad [data-b=fire]{bottom:calc(120px + var(--b))}
+#pad [data-b=jump]{bottom:calc(112px + var(--b))}#pad [data-b=duck]{bottom:calc(176px + var(--b))}#pad [data-b=zoom]{bottom:calc(226px + var(--b))}#pad [data-b=reload]{bottom:calc(222px + var(--b))}#pad [data-b=use]{bottom:calc(242px + var(--b))}#pad [data-b=night]{bottom:calc(284px + var(--b))}
+}
 </style>
 </head>
 <body>
@@ -136,14 +200,15 @@ tr .me{color:var(--byte)}
     <div id="set-level"><span>电脑</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button></div>
     <div id="set-length"><span>一局</span><button data-v="short">短</button><button data-v="middle">中</button><button data-v="long">长</button></div>
   </div>
+  <ul id="hands" class="ph"><li><b>左手</b>拖动走路，推到底就跑</li><li><b>右手</b>第一人称拖动瞄准，对准敌人会自动开火；斜俯视拖动开枪</li><li><b>投掷物</b>斜俯视里拉得越远扔得越远，松手扔出</li><li>手机横过来视野更宽</li></ul>
   <div id="cast"></div><div id="who"></div>
-  <ul id="keys"><li><b>WASD</b>走</li><li><b>Shift</b>跑，跑的时候不能开枪</li><li><b>鼠标</b>瞄准开枪</li><li><b>右键</b>开镜、消音器、三连发，投掷物轻抛</li><li><b>R</b>换弹</li><li><b>1 2 3 4</b>主武器、手枪、锤子、投掷物</li><li><b>空格</b>跳</li><li><b>C</b>蹲，没有脚步声</li><li><b>V</b>换视角</li><li><b>Tab</b>看成绩</li><li><b>K</b>回去换武器</li><li><b>M</b>静音</li></ul>
+  <ul id="keys" class="pc"><li><b>WASD</b>走</li><li><b>Shift</b>跑，跑的时候不能开枪</li><li><b>鼠标</b>瞄准开枪</li><li><b>右键</b>开镜、消音器、三连发，投掷物轻抛</li><li><b>R</b>换弹</li><li><b>1 2 3 4</b>主武器、手枪、锤子、投掷物</li><li><b>空格</b>跳</li><li><b>C</b>蹲，没有脚步声</li><li><b>V</b>换视角</li><li><b>Tab</b>看成绩</li><li><b>K</b>回去换武器</li><li><b>M</b>静音</li></ul>
 </div>
 <div id="deploy" class="panel" hidden>
   <div id="fell"></div>
   <div class="two">
-    <div><h3>从哪里上场（按数字键也行）</h3><div id="where"><canvas id="plan" width="960" height="672"></canvas></div></div>
-    <div id="kits"><h3>主武器</h3><div class="kit" id="kit-main"></div><h3>手枪</h3><div class="kit" id="kit-pistol"></div><h3>投掷物和装备</h3><div class="kit" id="kit-more"></div><div id="about"></div></div>
+    <div><h3>从哪里上场<span class="pc">（按数字键也行）</span></h3><div id="where"><canvas id="plan" width="960" height="672"></canvas></div></div>
+    <div id="kits"><h3>主武器<span class="ph">，往下滑还有手枪和投掷物</span></h3><div class="kit" id="kit-main"></div><h3>手枪</h3><div class="kit" id="kit-pistol"></div><h3>投掷物和装备</h3><div class="kit" id="kit-more"></div><div id="about"></div></div>
   </div>
   <div class="row"><button class="go" id="enter"></button><button class="plain" id="deploy-flip"></button></div>
 </div>
@@ -166,8 +231,14 @@ tr .me{color:var(--byte)}
   <div id="mid"><div id="big"></div><div id="small"></div></div>
   <div id="score" class="box" hidden></div>
 </div>
-<div id="paused" class="panel" hidden><h2>暂停</h2><div class="row"><button class="go" id="resume">继续</button><button class="plain" id="flip"></button><button class="plain" id="quit">重新开局</button></div>
-  <div class="set"><div><span>鼠标快慢</span><button data-sens="-1">慢一点</button><b id="sens"></b><button data-sens="1">快一点</button></div></div><div class="rates"></div></div>
+<div id="pad">
+  <div id="stick"><i></i></div><div id="aim">瞄准<br>开枪</div>
+  <div data-b="fire" data-look>开火</div><div data-b="jump">跳</div><div data-b="duck">蹲</div><div data-b="zoom">镜</div><div data-b="reload">换弹</div><div data-b="use" hidden>拆</div><div data-b="night" hidden>夜间</div>
+  <div data-b="flip">视角</div><div data-b="pause">暂停</div>
+  <div id="slots"><div data-b="slot1"></div><div data-b="slot2"></div><div data-b="slot3"></div><div data-b="slot4"></div></div>
+</div>
+<div id="paused" class="panel" hidden><h2>暂停</h2><div class="row"><button class="go" id="resume">继续</button><button class="plain" id="flip"></button><button class="plain" id="quit-life">换武器和重生点</button><button class="plain" id="quit">重新开局</button></div>
+  <div class="set"><div><span>转动快慢</span><button data-sens="-1">慢一点</button><b id="sens"></b><button data-sens="1">快一点</button></div><div class="ph"><span>对准敌人自动开火</span><button id="auto"></button></div><div><span>声音</span><button id="mute"></button></div></div><div class="rates"></div></div>
 <div id="done" class="panel" hidden><h2></h2><p></p><div id="table"></div><div class="rates"></div><div class="row"><button class="go" id="again">再来一局</button></div></div>
 <div id="broken" class="panel" hidden><h2>画不出来</h2><p>这个浏览器没有开启 WebGL。请在浏览器设置里打开硬件加速，或者换一个浏览器。</p></div>
 <script src="busyline.js"></script>
