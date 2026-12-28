@@ -20,6 +20,7 @@ const { STAGES, PAD } = await load('src/escape/map.ts');
 
 // ---- rules ----
 if (part('rules')) {
+check('the numbers of the heroes are in the order of the sheet', Object.keys(HEROES).join() === CAST.join());
 {
   const a = new Sim(5, []);
   const b = new Sim(5, []);

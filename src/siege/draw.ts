@@ -1,7 +1,7 @@
 // Draws the board: the page as ground, its pieces as walls, the animals, the foes and what they do.
 // A map lies on its side on an upright screen. `flip` swaps the two axes of everything that comes in,
 // so all the drawing below knows only what is seen.
-import { foePic } from '../game/tide/art';
+import { foePic } from '../content/popups';
 import { ANIMALS, FOES, KINDS, type BlockKind, type Cell, type FoeKind, type Kind, type Level } from './data';
 import { DIRS, type Bug, type Dam, type Ev, type Pet, type Sim } from './sim';
 import { T } from './words';
