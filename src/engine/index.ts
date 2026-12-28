@@ -18,6 +18,12 @@ export type { Pose } from './figures';
 export { Figures } from './figures';
 export { FONT, words } from './words';
 
+// Flat ground seen from a raised camera, and a ball that flies over it.
+export type { Lens, Spot } from './ground';
+export { GroundView } from './ground';
+export type { Ball, BallRules, Knock, Solid } from './ball';
+export { foresee, newBall, rollFor, rollTime, speedOf, stepBall, toss } from './ball';
+
 // Turning any web page into a map that can be walked on, broken and put back.
 export type { PageBlock, PageRules, Role } from './block';
 export { footDist } from './block';
