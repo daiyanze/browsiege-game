@@ -19,7 +19,8 @@ for (const lang of only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']) {
   await page.evaluate(() => {
     const dice = Math.random;
     document.getElementById('start').click();
-    Math.random = () => 0.053;
+    document.querySelector('#grid button:nth-child(2)').click();
+    Math.random = () => 0.0714;
     document.getElementById('leave').click();
     Math.random = dice;
     window.__escape.sim.s.people[0].live = false;
