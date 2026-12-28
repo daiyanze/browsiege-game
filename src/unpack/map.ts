@@ -1,47 +1,44 @@
-// The first map: a product page that stands upright. Everything is laid out in cells, row 0 at the
-// top. No drawing and no rules in here, only the ground, what blocks a step and what blocks a shot.
+// The ground that is played on: what blocks a step and what blocks a shot. One map is loaded at a
+// time, for everybody. No drawing and no rules in here. The maps themselves are in maps.ts.
+import { Cover, GameMap, MAPS, MapId, Point, Rect, Site } from './maps';
 
-export const W = 44;
-export const H = 32;
+export { MAPS };
+export type { MapId, Point, Rect, Site };
+
 /** Walls reach up to here. Nobody sees or shoots over them. */
 export const WALL_H = 2.6;
 
-export interface Rect { x: number; z: number; w: number; d: number }
-export interface Cover extends Rect { h: number; kind: 'parcel' | 'button' }
-export type Site = 'A' | 'B';
-export type Point = [x: number, z: number];
-
-const at = (x: number, z: number, w: number, d: number): Rect => ({ x, z, w, d });
-const parcel = (x: number, z: number, w: number, d: number): Cover => ({ x, z, w, d, h: 1, kind: 'parcel' });
-const button = (x: number, z: number, w: number, d: number): Cover => ({ x, z, w, d, h: 0.7, kind: 'button' });
-
-/** Where each side starts, and where it can buy. */
-export const HOME = { guard: at(16, 1, 12, 5), raid: at(15, 26, 14, 5) };
-export const SITES: Record<Site, Rect> = { A: at(36, 3, 5, 4), B: at(3, 7, 4, 4) };
-
-/** Areas cut out of solid wall. */
-const ROOMS: Rect[] = [
-  HOME.guard, HOME.raid,
-  at(31, 2, 12, 10), at(1, 2, 12, 10), at(28, 2, 3, 3), at(13, 2, 3, 3),
-  // The middle, with a bend so that the two starts never see each other, and its ways to the sites.
-  at(17, 15, 4, 11), at(23, 6, 4, 6), at(9, 12, 26, 3),
-  // The long lanes with a niche each.
-  at(38, 12, 4, 14), at(2, 12, 4, 14), at(29, 26, 13, 3), at(2, 26, 13, 3), at(35, 18, 3, 4), at(6, 18, 3, 4),
-];
-
-export const COVER: Cover[] = [
-  parcel(34, 5, 2, 2), button(39, 8, 2, 1), parcel(33, 9, 1, 2), parcel(41, 3, 1, 2),
-  parcel(4, 4, 2, 2), button(8, 8, 2, 1), parcel(10, 4, 1, 2), parcel(1, 9, 1, 2),
-  button(18, 16, 2, 1), parcel(26, 9, 1, 2), parcel(20, 21, 1, 1), parcel(23, 7, 1, 1), parcel(21, 12, 1, 1),
-  parcel(38, 17, 1, 2), parcel(41, 22, 1, 1), parcel(5, 16, 1, 2), parcel(2, 22, 1, 1),
-  button(30, 13, 1, 1), parcel(14, 12, 1, 1),
-];
-
-const solid = new Uint8Array(W * H).fill(1);
-for (const r of ROOMS) for (let z = r.z; z < r.z + r.d; z++) solid.fill(0, z * W + r.x, z * W + r.x + r.w);
+export let mapId: MapId = 'shop';
+export let map: GameMap = MAPS.shop;
+export let W = 0, H = 0;
+export let HOME = map.home, SITES = map.sites;
+export let COVER: Cover[] = [];
+/** Where people of each side start, sixteen of them. */
+export let START: { guard: Point[]; raid: Point[] } = { guard: [], raid: [] };
+let solid = new Uint8Array(0);
 /** Height of the cover on each cell. */
-const cover = new Float32Array(W * H);
-for (const r of COVER) for (let z = r.z; z < r.z + r.d; z++) cover.fill(r.h, z * W + r.x, z * W + r.x + r.w);
+let cover = new Float32Array(0);
+const fields = new Map<number, Float32Array>();
+
+export function loadMap(id: MapId): void {
+  if (id === mapId && W) return;
+  mapId = id;
+  map = MAPS[id];
+  ({ w: W, h: H, home: HOME, sites: SITES, cover: COVER } = map);
+  solid = new Uint8Array(W * H).fill(1);
+  cover = new Float32Array(W * H);
+  fields.clear();
+  for (const r of [HOME.guard, HOME.raid, ...map.rooms]) for (let z = r.z; z < r.z + r.d; z++) solid.fill(0, z * W + r.x, z * W + r.x + r.w);
+  for (const r of COVER) for (let z = r.z; z < r.z + r.d; z++) cover.fill(r.h, z * W + r.x, z * W + r.x + r.w);
+  START = map.start ?? { guard: spots(HOME.guard), raid: spots(HOME.raid) };
+}
+/** Three rows over a home, those in the middle first. */
+function spots(r: Rect): Point[] {
+  const all: Point[] = [], across = 6;
+  for (let j = 0; j < 3; j++) for (let i = 0; i < across; i++) all.push([r.x + 1 + (i * (r.w - 2)) / (across - 1), r.z + 0.8 + (j * (r.d - 1.6)) / 2]);
+  const far = ([x, z]: Point): number => Math.hypot(x - r.x - r.w / 2, (z - r.z - r.d / 2) * 1.5);
+  return all.sort((a, b) => far(a) - far(b));
+}
 
 export const isWall = (x: number, z: number): boolean => x < 0 || z < 0 || x >= W || z >= H || solid[z * W + x] === 1;
 export const coverAt = (x: number, z: number): number => (isWall(x, z) ? WALL_H : cover[z * W + x]);
@@ -113,7 +110,6 @@ export function clear(x: number, y: number, z: number, x2: number, y2: number, z
 }
 
 const walkable = (x: number, z: number): boolean => coverAt(x, z) === 0;
-const fields = new Map<number, Float32Array>();
 
 /** Steps from every cell to the given one, for finding the way. Kept, because targets repeat. */
 export function wayTo(x: number, z: number): Float32Array {
@@ -145,3 +141,5 @@ export function straight(x: number, z: number, x2: number, z2: number): boolean 
   for (const s of [-r, 0, r]) if (cast(x - uz * s, 0.1, z + ux * s, ux, 0, uz, d) < d - 1e-3) return false;
   return true;
 }
+
+loadMap('shop');

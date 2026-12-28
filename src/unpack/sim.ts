@@ -2,7 +2,7 @@
 // the computer's players too, acts only through an Input, and the whole state is plain data, so
 // that one machine can run it for several players later.
 import { Rng } from '../game/rng';
-import { HOME, Point, Site, cast, clear, coverAt, groundAt, inside, isWall, pushOut, siteAt } from './map';
+import { HOME, MapId, START, Site, cast, clear, coverAt, groundAt, inside, isWall, loadMap, pushOut, siteAt } from './map';
 import { ARMOR, BLAST, BODY, BURST, Buy, DT, FIRST, FLY, GUNS, GunId, HAMMER, HELMET, LAG, LENGTHS, Length, MONEY, NIGHT, PIN, PRICES, QUIET, RULES, SMOKE, Side, TOSSES, TossId, WHITE, forSide, isToss } from './data';
 
 export type { Side };
@@ -86,13 +86,6 @@ export interface State {
 const bag = (): Record<TossId, number> => ({ errorNade: 0, whitePage: 0, mosaic: 0, pinMine: 0 });
 const BARE = { main: null, armor: 0, helmet: false, tool: false, night: false } as const;
 
-/** Two rows of six, for teams of more than five. */
-function rows(x: number, gap: number, ...at: number[]): Point[] { return at.flatMap((z) => Array.from({ length: 6 }, (_, i): Point => [x + i * gap, z])); }
-const START: Record<Side, Point[]> = {
-  raid: [[19.2, 28.4], [21.8, 28.8], [24.4, 28.8], [17.4, 28.2], [26.6, 28.2], ...rows(16.4, 2.2, 27, 30)],
-  guard: [[24.6, 2.8], [19.8, 3.4], [22, 3.4], [17.6, 2.8], [26.6, 3], ...rows(17, 2, 1.6, 4.8)],
-};
-
 /** Things are thrown a little higher than one looks. */
 const lift = (pitch: number): number => Math.min(1.35, pitch + 0.22 * (1 - Math.abs(pitch) / 1.6));
 /** Where to look for a throw that comes down after `d` cells, on level ground. The lower of the two ways. */
@@ -113,8 +106,9 @@ export class Sim {
   tick = 0;
   readonly rules: { win: number; swap: number };
 
-  /** `first` is the side team 0 begins on. `heroes` says who plays what; the rest is drawn by lot. `size` is how many each team has. */
-  constructor(seed: number, length: Length = 'short', first: Side = 'raid', heroes: Record<number, number> = {}, cast_ = 36, readonly size = 5) {
+  /** `first` is the side team 0 begins on. `heroes` says who plays what; the rest is drawn by lot. `size` is how many each team has. Its map becomes the one that is loaded. */
+  constructor(seed: number, length: Length = 'short', first: Side = 'raid', heroes: Record<number, number> = {}, cast_ = 36, readonly size = 5, readonly map: MapId = 'shop') {
+    loadMap(map);
     this.rng = new Rng(seed);
     this.rules = LENGTHS[length];
     const free = this.rng.shuffle(Array.from({ length: cast_ }, (_, i) => i).filter((i) => !Object.values(heroes).includes(i)));

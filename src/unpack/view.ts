@@ -1,7 +1,7 @@
 // The picture, for both ways to look at it: through the eyes of the player, or from above at an
 // angle. Both show the same scene, so that switching compares the view and nothing else.
 import * as THREE from 'three';
-import { clear, coverAt, COVER, H, SITES, W, WALL_H, cast, isWall } from './map';
+import { clear, coverAt, COVER, H, MapId, SITES, W, WALL_H, cast, isWall, map, mapId } from './map';
 import { BODY, GUNS, RULES, SMOKE, isToss } from './data';
 import type { Event, Person, Sim } from './sim';
 import { FRAME, Panel, TEAM_COLOR, canvas, coverSide, figure, floor, furOf, letter, paintMat, panel, solid, teamMark, teamRing, texture, zipFace } from './paint';
@@ -21,6 +21,9 @@ export class View {
   readonly gl: THREE.WebGLRenderer;
   look: Look = 'eyes';
   private scene = new THREE.Scene();
+  /** All that belongs to the map. */
+  private place = new THREE.Group();
+  private built: MapId | null = null;
   private walls = new THREE.Group();
   private mass = new THREE.MeshLambertMaterial();
   private eyes = new THREE.PerspectiveCamera(70, 1, 0.05, 90);
@@ -70,15 +73,12 @@ export class View {
     // Nothing that casts a shadow ever moves, so shadows are worked out once. People have a round one.
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.autoUpdate = false;
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#c9cfdd', 2.1), this.sun, this.sun.target, this.walls);
-    this.sun.position.set(14, 30, 38);
-    this.sun.target.position.set(22, 0, 14);
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#c9cfdd', 2.1), this.sun, this.sun.target, this.place);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(4096, 4096);
-    Object.assign(this.sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 90 });
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
-    this.build();
+    this.fog = this.build();
 
     this.zip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.22), new THREE.MeshLambertMaterial());
     this.zip.visible = false;
@@ -99,18 +99,8 @@ export class View {
       this.scene.add(m);
       this.lines.push({ m, t: 0, life: 1 });
     }
-    // What the player cannot see from above lies in the dark.
-    const c = canvas(W * 10, H * 10, () => {});
-    const t = texture(c);
-    t.generateMipmaps = false;
-    t.minFilter = THREE.LinearFilter;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(W / 2, 0.02, H / 2);
-    this.scene.add(m);
     this.ring.rotation.x = -Math.PI / 2;
     this.scene.add(this.ring, this.way);
-    this.fog = { c: c.getContext('2d')!, t, m };
 
     this.hands.add(new THREE.HemisphereLight('#fff', '#aab', 2.6), this.held);
     const lamp = new THREE.DirectionalLight('#fff', 1.6);
@@ -127,14 +117,40 @@ export class View {
     this.setLook('eyes');
   }
 
-  private build(): void {
+  /** Makes the ground, the walls and the covers of the loaded map, in place of what was there. */
+  private build(): View['fog'] {
+    this.built = mapId;
+    this.place.traverse((o) => {
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite)) return;
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+      for (const m of [o.material].flat() as THREE.MeshLambertMaterial[]) if (m !== this.mass) { m.map?.dispose(); m.dispose(); }
+    });
+    this.place.clear();
+    this.walls = new THREE.Group();
+    this.place.add(this.walls);
+    // The light comes from the same side everywhere and reaches over the whole map.
+    const reach = Math.hypot(W, H) / 2 + 3;
+    this.sun.position.set(W / 2 - 8, 30, H / 2 + 24);
+    this.sun.target.position.set(W / 2, 0, H / 2);
+    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 100 });
+    this.sun.shadow.camera.updateProjectionMatrix();
+    // What the player cannot see from above lies in the dark.
+    const c = canvas(W * 10, H * 10, () => {}), t = texture(c);
+    t.generateMipmaps = false;
+    t.minFilter = THREE.LinearFilter;
+    const dark = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    dark.rotation.x = -Math.PI / 2;
+    dark.position.set(W / 2, 0.02, H / 2);
+    this.place.add(dark);
+
     let seed = 7;
     const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshLambertMaterial({ map: texture(floor()) }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(W / 2, 0, H / 2);
     ground.receiveShadow = true;
-    this.scene.add(ground);
+    this.place.add(ground);
 
     // Solid parts as one box for each run of cells, and pictures in front of the sides that can be seen.
     const runs: [number, number, number][] = [];
@@ -173,18 +189,20 @@ export class View {
         if (!sides.has(k)) sides.set(k, new THREE.MeshLambertMaterial({ map: texture(coverSide(len, c.h, c.kind)) }));
         return sides.get(k)!;
       };
-      const top = new THREE.MeshLambertMaterial({ color: c.kind === 'parcel' ? '#e3ad72' : '#5b8bff' });
+      const top = new THREE.MeshLambertMaterial({ color: { parcel: '#e3ad72', button: '#a585f5', banner: map.theme.foot[1] }[c.kind] });
       const b = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, c.d), [side(c.d), side(c.d), top, top, side(c.w), side(c.w)]);
       b.position.set(c.x + c.w / 2, c.h / 2, c.z + c.d / 2);
       b.castShadow = b.receiveShadow = true;
-      this.scene.add(b);
+      // From above the high ones are drawn as low as the walls.
+      (c.h > 1.5 ? this.walls : this.place).add(b);
     }
     for (const [name, r] of Object.entries(SITES)) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(letter(name, '#c98500')), transparent: true, opacity: 0.85 }));
       s.position.set(r.x + r.w / 2, 2.35, r.z + r.d / 2);
       s.scale.setScalar(0.55);
-      this.scene.add(s);
+      this.place.add(s);
     }
+    return { c: c.getContext('2d')!, t, m: dark };
   }
 
   /** Has to be called once before the first person is drawn. */
@@ -192,6 +210,7 @@ export class View {
 
   /** New people, for a new match. */
   cast(sim: Sim): void {
+    if (this.built !== mapId) this.fog = this.build();
     for (const b of this.bodies) { this.scene.remove(b.root); b.skin.geometry.dispose(); }
     const marks = ([0, 1] as const).map((t) => texture(teamMark(t)));
     const spots = ([0, 1] as const).map((t) => new THREE.MeshBasicMaterial({ map: texture(teamRing(t)), transparent: true, depthWrite: false }));
@@ -219,11 +238,11 @@ export class View {
   setLook(look: Look): void {
     this.look = look;
     this.walls.scale.y = look === 'above' ? LOW : 1;
-    this.scene.fog = look === 'eyes' ? new THREE.Fog('#d8ecfb', 18, 60) : null;
+    this.scene.fog = look === 'eyes' ? new THREE.Fog(map.theme.haze, 24, 75) : null;
     this.fog.m.visible = look === 'above';
     // From above one looks at the tops of the walls most of all, so they are quiet and dark.
-    this.mass.color.set(look === 'above' ? '#6d7892' : '#c3cbd9');
-    this.scene.background = new THREE.Color(look === 'above' ? '#465069' : '#bfe3ff');
+    this.mass.color.set(look === 'above' ? map.theme.top : map.theme.mass);
+    this.scene.background = new THREE.Color(look === 'above' ? '#465069' : map.theme.sky);
     this.gl.shadowMap.needsUpdate = true;
     this.lead = { x: 0, z: 0 };
   }

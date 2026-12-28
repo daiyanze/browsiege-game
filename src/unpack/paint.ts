@@ -3,7 +3,8 @@
 import { picOf } from './arsenal';
 import type { GunId } from './data';
 import * as THREE from 'three';
-import { H, SITES, W } from './map';
+import { H, SITES, W, map } from './map';
+import type { CoverKind } from './maps';
 
 export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","WenQuanYi Zen Hei",system-ui,sans-serif';
 /** The player's team is always blue and the other one always red, whichever side they are on. Nothing else on the map has these two colours. */
@@ -25,15 +26,14 @@ export function texture(c: HTMLCanvasElement, crisp = false): THREE.CanvasTextur
 }
 
 const PX = 64;
-const TINTS = [['#2b3a67', '#5f7adb'], ['#8c1f5c', '#ff7ab8'], ['#14535c', '#3dd6c8'], ['#7a4a12', '#ffb84d'], ['#3f2aa0', '#a995ff']];
 export type Panel = 'picture' | 'text' | 'talk' | 'sale';
 
 /** One element of the page, as tall as a wall. `rnd` gives numbers from 0 to 1. */
 export function panel(len: number, tall: number, kind: Panel, rnd: () => number): HTMLCanvasElement {
   const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
   return canvas(len * PX, tall * PX, (g, w, h) => {
-    const [deep, light] = pick(TINTS), pad = 18;
-    g.fillStyle = '#fff';
+    const { tints, paper, foot } = map.theme, [deep, light] = pick(tints), pad = 18;
+    g.fillStyle = paper;
     g.fillRect(0, 0, w, h);
     if (kind === 'picture') {
       const sky = g.createLinearGradient(0, 0, w, h);
@@ -59,7 +59,7 @@ export function panel(len: number, tall: number, kind: Panel, rnd: () => number)
       for (let y = 76; y < h - 50; y += 22) g.fillRect(pad, y, (w - pad * 2) * (0.62 + rnd() * 0.38), 9);
     } else if (kind === 'talk') {
       for (let y = 16; y < h - 60; y += 50) {
-        g.fillStyle = pick(TINTS)[1];
+        g.fillStyle = pick(tints)[1];
         g.beginPath();
         g.arc(pad + 16, y + 18, 15, 0, 7);
         g.fill();
@@ -82,11 +82,11 @@ export function panel(len: number, tall: number, kind: Panel, rnd: () => number)
       g.fillText('立即购买', w / 2, h * 0.48 + 28);
     }
     // The brick foot that page elements have in the city.
-    g.fillStyle = '#9aa0ac';
+    g.fillStyle = foot[1];
     g.fillRect(0, h - 28, w, 28);
-    g.fillStyle = '#c4c9d2';
+    g.fillStyle = foot[0];
     g.fillRect(0, h - 28, w, 4);
-    g.fillStyle = '#777d8a';
+    g.fillStyle = 'rgba(20,28,50,.28)';
     for (let x = 0; x < w; x += 20) g.fillRect(x, h - 24, 2, 24);
     g.strokeStyle = '#8b93a5';
     g.lineWidth = 5;
@@ -95,9 +95,9 @@ export function panel(len: number, tall: number, kind: Panel, rnd: () => number)
 }
 
 export const floor = (): HTMLCanvasElement => canvas(W * 48, H * 48, (g, w, h) => {
-  g.fillStyle = '#e9edf2';
+  g.fillStyle = map.theme.floor;
   g.fillRect(0, 0, w, h);
-  g.fillStyle = '#d5dbe5';
+  g.fillStyle = map.theme.line;
   for (let x = 0; x < w; x += 96) g.fillRect(x, 0, 2, h);
   for (let y = 0; y < h; y += 96) g.fillRect(0, y, w, 2);
   for (const [name, r] of Object.entries(SITES)) {
@@ -113,12 +113,12 @@ export const floor = (): HTMLCanvasElement => canvas(W * 48, H * 48, (g, w, h) =
     g.fillText(name, (r.x + r.w / 2) * 48, (r.z + r.d / 2) * 48 + 46);
   }
   // The way to the sites, painted on the ground of the start and the crossings.
-  g.fillStyle = '#9aa6bd';
+  g.fillStyle = map.theme.sign;
   g.font = `bold 44px ${FONT}`;
-  for (const [s, x, z] of [['A →', 30.5, 27.8], ['← B', 13.5, 27.8], ['A →', 27, 13.8], ['← B', 17, 13.8], ['A →', 29.5, 3.8], ['← B', 14.5, 3.8]] as const) g.fillText(s, x * 48, z * 48);
+  for (const [s, x, z] of map.signs) g.fillText(s, x * 48, z * 48);
 });
 
-export const coverSide = (len: number, tall: number, kind: 'parcel' | 'button'): HTMLCanvasElement => canvas(len * 96, tall * 96, (g, w, h) => {
+export const coverSide = (len: number, tall: number, kind: CoverKind): HTMLCanvasElement => canvas(len * 96, tall * 96, (g, w, h) => {
   if (kind === 'parcel') {
     g.fillStyle = '#d79a5a';
     g.fillRect(0, 0, w, h);
@@ -130,6 +130,27 @@ export const coverSide = (len: number, tall: number, kind: 'parcel' | 'button'):
     g.fillRect(10, h * 0.5, 40, 28);
     g.fillStyle = '#1c2333';
     for (let i = 0; i < 6; i++) g.fillRect(14 + i * 6, h * 0.5 + 5, 3, 18);
+  } else if (kind === 'banner') {
+    // A strip of slides, with the arrow and the dots of a carousel.
+    const [deep, light] = map.theme.tints[Math.round(len * 3) % map.theme.tints.length];
+    g.fillStyle = deep;
+    g.fillRect(0, 0, w, h);
+    for (let x = 0, n = 0; x < w; x += 192, n++) {
+      const [a, b] = map.theme.tints[(n + Math.round(len)) % map.theme.tints.length];
+      const s = g.createLinearGradient(x, 0, x + 180, h);
+      s.addColorStop(0, a);
+      s.addColorStop(1, b);
+      g.fillStyle = s;
+      g.fillRect(x + 6, 12, Math.min(180, w - x - 12), h - 64);
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      g.fillRect(x + 22, 30, 74, 13);
+      g.fillRect(x + 22, 52, 46, 9);
+    }
+    g.fillStyle = light;
+    for (let i = 0, n = Math.max(1, Math.round(len)); i < n; i++) { g.globalAlpha = i ? 0.45 : 1; g.fillRect(w / 2 - n * 11 + i * 22, h - 40, 13, 13); }
+    g.globalAlpha = 1;
+    g.fillStyle = '#1c2333';
+    g.fillRect(0, h - 16, w, 16);
   } else {
     g.fillStyle = '#7b4fe0';
     g.fillRect(0, 0, w, h);

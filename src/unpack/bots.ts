@@ -1,27 +1,10 @@
 // The computer's players. They see with eyes that look one way, hear steps and shots, tell their
 // team what they met, and act through the same Input as a person at the keyboard.
 import { Rng } from '../game/rng';
-import { H, Point, SITES, Site, W, clear, coverAt, siteAt, straight, wayTo } from './map';
+import { H, HOME, Point, SITES, Site, W, clear, coverAt, inside, map, siteAt, straight, wayTo } from './map';
+import type { Post } from './maps';
 import { Buy, DT, FIRST, GUNS, MAINS, PISTOLS, PRICES, QUIET, RULES, SKILLS, Skill, TossId, forSide, isToss } from './data';
 import { Input, Person, Sim, idle, throwAt } from './sim';
-
-/** A place to stand and what to watch from there. */
-type Post = [at: Point, look: Point];
-const HOLD: Record<Site | 'mid', Post[]> = {
-  A: [[[33.4, 3.6], [38, 12]], [[37.5, 7.6], [40, 14]], [[32, 8.2], [33, 13]], [[40.4, 6.6], [40, 14]]],
-  B: [[[6.6, 3.6], [4, 13]], [[9.6, 9.6], [4, 13]], [[11.6, 7], [11, 13]], [[2.6, 5.6], [4, 13]]],
-  mid: [[[24.6, 8.5], [23, 14]], [[25.6, 11.4], [20, 14]]],
-};
-/** Ways of the attackers, by the site they lead to. */
-const LANES: Record<Site, Point[][]> = {
-  A: [[[36, 27.5], [40, 20], [39.5, 13]], [[19, 22], [22.5, 13.6], [31, 12.6]]],
-  B: [[[8, 27.5], [4, 20], [4.5, 13]], [[19, 22], [18, 13.6], [12.6, 13.4]]],
-};
-/** Where the attackers wait once the bomb is set. */
-const KEEP: Record<Site, Point[]> = {
-  A: [[33.4, 3.6], [41.5, 6.5], [39.5, 11], [32.4, 7.6], [37.5, 9.5]],
-  B: [[8.6, 3.6], [2.6, 3], [4.4, 12], [11.6, 8], [8.5, 10.4]],
-};
 
 interface Mind {
   /** Way that is left, and where it ends. */
@@ -40,10 +23,15 @@ interface Mind {
   toss: { what: TossId; at: Point; t: number } | null;
   /** Seconds until it thinks of throwing again. */
   calm: number;
+  /** Runs from the bomb. */
+  away: boolean;
 }
 
-/** What standing at a post is worth: share of the reaction that is saved, and the first error of the aim. */
-const READY = { react: 0.85, err: 0.75 };
+/** What standing at a post is worth: share of the reaction that is saved, and the first error of the
+ * aim. `come` is that error for guards who come to help and know what waits there. */
+const READY = { react: 0.85, err: 0.75, come: 1 };
+/** Seconds that the guards wait for each other before they go to a site under attack. */
+const GATHER = 10;
 
 const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (x: number, z: number, x2: number, z2: number): number => Math.atan2(x2 - x, -(z2 - z));
@@ -55,6 +43,8 @@ export class Bots {
   private site: Site = 'A';
   /** The team that guards knows, or believes to know, where they come. */
   private alarm: Site | null = null;
+  /** Seconds until those who come to help go in together. */
+  private gather = 0;
   /** How far anybody sees. Less when the player looks from above and has only so much on screen. */
   sight = 40;
 
@@ -64,6 +54,7 @@ export class Bots {
   think(humans: number[] = []): Record<number, Input> {
     const { sim } = this, s = sim.s;
     if (s.round !== this.round) this.plan();
+    this.gather -= DT;
     this.listen();
     const out: Record<number, Input> = {};
     for (const p of s.people) if (p.hp > 0 && !humans.includes(p.id)) out[p.id] = this.one(p);
@@ -76,24 +67,24 @@ export class Bots {
     this.alarm = null;
     this.site = rng.pick(['A', 'B'] as const);
     this.minds.clear();
-    const lanes = LANES[this.site], split = rng.next();
+    const lanes = map.lanes[this.site], split = rng.next();
     const posts = rng.next() < 0.5 ? ['A', 'A', 'B', 'B', 'mid'] as const : rng.next() < 0.5 ? ['A', 'A', 'B', 'B', 'A'] as const : ['A', 'A', 'B', 'B', 'B'] as const;
     const taken = { A: 0, B: 0, mid: 0 };
-    const from = { A: rng.int(4), B: rng.int(4), mid: rng.int(2) };
+    const from = { A: rng.int(map.hold.A.length), B: rng.int(map.hold.B.length), mid: rng.int(map.hold.mid.length) };
     let guard = 0;
     for (const p of sim.s.people) {
       const raid = sim.side(p) === 'raid';
       const k = raid ? 'mid' : posts[guard++ % posts.length];
-      const all = HOLD[k];
+      const all = map.hold[k];
       const nth = raid ? 0 : taken[k]++, base = all[(from[k] + nth) % all.length];
       // In large teams several share a post and spread out around it.
       const post: Post | null = raid ? null : nth < all.length ? base : [this.beside(base[0]), base[1]];
-      const lane = lanes[split < 0.3 ? 0 : split < 0.5 ? 1 : p.id % 2];
+      const lane = lanes[split < 0.4 ? Math.floor((split / 0.4) * lanes.length) : p.id % lanes.length];
       const r = SITES[this.site];
       this.minds.set(p.id, {
         path: raid ? [...lane.map(([x, z]): Point => [x + rng.range(-0.6, 0.6), z + rng.range(-0.6, 0.6)]), [r.x + rng.range(0.7, r.w - 0.7), r.z + rng.range(0.7, r.d - 0.7)]] : [post![0]],
         post, foe: -1, seen: 0, hint: null, hintT: 0, yaw: p.yaw, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0,
-        look: 0, lookT: 0, stuck: 0, px: p.x, pz: p.z, wait: rng.range(0, 1.5) + (raid && rng.next() < 0.3 ? 6 : 0), bought: false, zoom: false, toss: null, calm: rng.range(2, 7),
+        look: 0, lookT: 0, stuck: 0, px: p.x, pz: p.z, wait: raid ? rng.range(1, 2.5) + (rng.next() < 0.3 ? 6 : 0) : rng.range(0, 0.4), bought: false, zoom: false, toss: null, calm: rng.range(2, 7), away: false,
       });
     }
   }
@@ -113,7 +104,7 @@ export class Bots {
       } else if (e.t === 'hit' && e.by >= 0) {
         const m = this.minds.get(e.id), by = s.people[e.by];
         if (m) this.tell(m, by.x, by.z, 3);
-      } else if (e.t === 'set') this.alarm = e.site;
+      } else if (e.t === 'set') { this.alarm = e.site; this.gather = Math.max(this.gather, GATHER * 0.6); }
     }
   }
   private tell(m: Mind, x: number, z: number, t: number): void { m.hint = [x, z]; m.hintT = Math.max(m.hintT, t); }
@@ -144,9 +135,9 @@ export class Bots {
         m.foe = best;
         // It takes less time to react to somebody who was expected there.
         // And whoever stands at a post has the sights on the way in already.
-        const ready = !m.path.length && !!m.post;
-        m.seen = best < 0 ? 0 : ready ? k.react * READY.react : m.hintT > 0 ? k.react * 0.35 : 0;
-        const wild = k.err * (ready ? READY.err : 2.2);
+        const ready = (!m.path.length && !!m.post) || this.waits(p, m, raid);
+        m.seen = best < 0 ? 0 : ready ? k.react * (raid ? READY.react : 1 - (1 - READY.react) * map.calm) : m.hintT > 0 || (!raid && this.alarm) ? k.react * 0.35 : 0;
+        const wild = k.err * (ready ? READY.err * (raid ? 1 : map.calm) : !raid && this.alarm ? READY.come : 2.2);
         m.ex = rng.range(-wild, wild);
         m.ey = rng.range(-wild, wild) * 0.6;
       }
@@ -155,7 +146,7 @@ export class Bots {
         this.tell(m, o.x, o.z, 3);
         // One call tells the team.
         for (const q of s.people) if (q.team === p.team && q.id !== p.id && q.hp > 0 && Math.hypot(q.x - o.x, q.z - o.z) < 14) { const n = this.minds.get(q.id); if (n && n.hintT <= 0) this.tell(n, o.x, o.z, 1.5); }
-        if (!raid && !this.alarm && b.state !== 'set') { const at = this.near(o.x, o.z); if (at && s.people.filter((q) => q.hp > 0 && q.team !== p.team && this.near(q.x, q.z) === at).length > 1) this.alarm = at; }
+        if (!raid && !this.alarm && b.state !== 'set') { const at = this.near(o.x, o.z); if (at && s.people.filter((q) => q.hp > 0 && q.team !== p.team && this.near(q.x, q.z) === at).length > 1) { this.alarm = at; this.gather = GATHER; } }
       }
     }
     const foe = m.foe >= 0 && s.people[m.foe].hp > 0 ? s.people[m.foe] : null;
@@ -165,7 +156,7 @@ export class Bots {
     const throwing = this.throws(p, m, i, raid, !!foe, work);
     const goal = m.path[0];
     let ahead: Point | null = null;
-    if (goal && m.wait <= 0) ahead = this.steer(p, m, goal);
+    if (goal && m.wait <= 0 && !this.waits(p, m, raid)) ahead = this.steer(p, m, goal);
     m.wait -= DT;
 
     let want = m.yaw, tilt = 0;
@@ -237,6 +228,12 @@ export class Bots {
     return i;
   }
 
+  /** Whoever comes to help from elsewhere stops outside the site until the others are there too. */
+  private waits(p: Person, m: Mind, raid: boolean): boolean {
+    if (raid || !this.alarm || this.gather <= 0 || !m.path.length || this.near(p.x, p.z) === this.alarm) return false;
+    const r = SITES[this.alarm];
+    return wayTo(r.x + r.w / 2, r.z + r.d / 2)[cell(p)] < 20;
+  }
   private glance(m: Mind, wide: number): number {
     m.lookT -= DT;
     if (m.lookT <= 0) { m.lookT = this.rng.range(1, 2.6); m.strafe = this.rng.range(-wide, wide); }
@@ -250,7 +247,7 @@ export class Bots {
     }
     return [x, z];
   }
-  private near(x: number, z: number): Site | null { return x > 29 && z < 17 ? 'A' : x < 15 && z < 17 ? 'B' : null; }
+  private near(x: number, z: number): Site | null { return inside(map.zone.A, x, z) ? 'A' : inside(map.zone.B, x, z) ? 'B' : null; }
 
   /** Decides about the bomb and the way. True while its hands are busy with the bomb. */
   private errand(p: Person, m: Mind, i: Input, raid: boolean, foe: boolean): boolean {
@@ -271,10 +268,10 @@ export class Bots {
         if (first === p && (!goal || goal[0] !== b.x)) to(b.x, b.z);
       } else if (b.state === 'held' && !m.path.length && !siteAt(s.people[b.by].x, s.people[b.by].z) && (this.sim.tick + p.id * 7) % 240 === 0) {
         // The new carrier needs a way, the others look around.
-        const at = rng.pick(KEEP[this.site]);
+        const at = rng.pick(map.keep[this.site]);
         to(at[0], at[1]);
-      } else if (b.state === 'set' && m.post === null) {
-        const at = s.people.length > 10 ? this.beside(KEEP[b.site!][p.id % 5]) : KEEP[b.site!][p.id % 5];
+      } else if (b.state === 'set' && m.post === null && !m.away) {
+        const at = s.people.length > 10 ? this.beside(map.keep[b.site!][p.id % 5]) : map.keep[b.site!][p.id % 5];
         m.post = [at, [b.x, b.z]];
         to(at[0], at[1]);
       }
@@ -283,23 +280,23 @@ export class Bots {
         to(r.x + rng.range(0.7, r.w - 0.7), r.z + rng.range(0.7, r.d - 0.7));
       }
       // Seconds before the bomb goes off, they run.
-      if (b.state === 'set' && b.t < 6 && Math.hypot(p.x - b.x, p.z - b.z) < RULES.blast + 1 && (!goal || goal[0] !== 19)) to(19, 20 + (p.id % 5));
+      if (b.state === 'set' && b.t < 6 && Math.hypot(p.x - b.x, p.z - b.z) < RULES.blast + 1 && !m.away) { m.away = true; m.post = null; to(HOME.raid.x + HOME.raid.w / 2, HOME.raid.z + 0.7 + (p.id % 4)); }
       return false;
     }
     if (b.state === 'set') {
       const guards = sim.alive('guard').sort((x, y) => Math.hypot(x.x - b.x, x.z - b.z) - Math.hypot(y.x - b.x, y.z - b.z));
       const late = b.t < sim.unplugTime(p) + 3, lost = b.t < sim.unplugTime(p) - p.work && Math.hypot(p.x - b.x, p.z - b.z) < 12;
-      if (lost) { if (!goal || goal[0] !== 24.5) to(24.5, 4 + (p.id % 5)); return false; }
+      if (lost) { if (!m.away) { m.away = true; to(HOME.guard.x + HOME.guard.w / 2, HOME.guard.z + 0.7 + (p.id % 4)); } return false; }
       const mine = guards[0] === p;
       if (mine && Math.hypot(p.x - b.x, p.z - b.z) < 0.9 && (!foe || late || p.work > sim.unplugTime(p) * 0.7)) { i.use = true; return true; }
       if (!goal || (mine ? goal[0] !== b.x : Math.hypot(goal[0] - b.x, goal[1] - b.z) > 6)) {
         if (mine) to(b.x, b.z);
-        else { const at = rng.pick(KEEP[b.site!]); to(at[0], at[1]); m.look = toward(at[0], at[1], b.x, b.z); }
+        else { const at = rng.pick(map.keep[b.site!]); to(at[0], at[1]); m.look = toward(at[0], at[1], b.x, b.z); }
       }
       return false;
     }
     if (this.alarm && m.post && this.near(...m.post[0]) !== this.alarm && (p.id * 7 + s.round) % 5 > 0) {
-      const [spot, look] = rng.pick(HOLD[this.alarm]);
+      const [spot, look] = rng.pick(map.hold[this.alarm]);
       m.post = [s.people.length > 10 ? this.beside(spot) : spot, look];
       to(m.post[0][0], m.post[0][1]);
       m.wait = rng.range(0.4, 1.4);

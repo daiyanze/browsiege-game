@@ -5,7 +5,7 @@ import { HERO_WORDS } from '../escape/hero-words';
 import { SHELF, T as ZH } from './words';
 import { Bots } from './bots';
 import { BODY, Buy, DT, GUNS, GunId, HZ, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
-import { COVER, H, SITES, W, cast, clear, isWall, siteAt } from './map';
+import { COVER, H, HOME, MAPS, MapId, SITES, W, cast, clear, isWall, loadMap, siteAt } from './map';
 import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
@@ -19,6 +19,7 @@ const ME = 0;
 const saved = ((): Record<string, unknown> => { try { return JSON.parse(localStorage.getItem('unpack') ?? '{}'); } catch { return {}; } })();
 const chosen = {
   level: (saved.level ?? 'normal') as Level, side: (saved.side ?? 'raid') as Side, length: (saved.length ?? 'short') as Length,
+  map: (String(saved.map) in MAPS ? saved.map : 'beach') as MapId,
   size: SIZES.includes(Number(saved.size)) ? Number(saved.size) : 5, hero: Number(saved.hero ?? 0) % CAST.length || 0, sens: Number(saved.sens ?? 5) || 5,
 };
 const keep = (): void => { try { localStorage.setItem('unpack', JSON.stringify(chosen)); } catch { /* private window */ } };
@@ -43,7 +44,7 @@ const name = (p: Person): string => (p.id === ME ? '你' : HERO_WORDS.zh[CAST[p.
 // ---- frames per second, kept apart for each view ----------------------------------------------
 /** Milliseconds between pictures, and of our own work for each, in the order they came. */
 const rates: Record<Look, { gap: number[]; work: number[] }> = { eyes: { gap: [], work: [] }, above: { gap: [], work: [] } };
-let ratesFor = 0;
+let ratesFor = 0, ratesOn = '';
 let ratio = Math.min(devicePixelRatio || 1, 2), slowFor = 0, recent: number[] = [];
 const LOOKS: Record<Look, string> = { eyes: '第一人称 3D', above: '斜俯视' };
 
@@ -96,13 +97,15 @@ function lock(): void {
 }
 
 function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
-  sim = new Sim(seed, chosen.length, chosen.side, { [ME]: chosen.hero }, CAST.length, chosen.size);
+  sim = new Sim(seed, chosen.length, chosen.side, { [ME]: chosen.hero }, CAST.length, chosen.size, chosen.map);
   // Teammates play as well as the others, only a little less so when the game is easy.
   bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
   view.cast(sim);
   $('feed').textContent = '';
-  // Rates of matches with other numbers of people are not mixed.
-  if (sim.s.people.length !== ratesFor) { ratesFor = sim.s.people.length; for (const r of Object.values(rates)) r.gap.length = r.work.length = 0; }
+  plan = null;
+  spotted.clear();
+  // Rates of matches with other numbers of people or on other maps are not mixed.
+  if (sim.s.people.length !== ratesFor || chosen.map !== ratesOn) { ratesFor = sim.s.people.length; ratesOn = chosen.map; for (const r of Object.values(rates)) r.gap.length = r.work.length = 0; }
   watched = ME;
   yaw = me().yaw;
   pitch = 0;
@@ -473,8 +476,9 @@ const text2 = (id: string, v: string): void => { $(id).textContent = v; };
 let plan: HTMLCanvasElement | null = null;
 const spotted = new Map<number, number>();
 function radar(p: Person): void {
-  const c = $<HTMLCanvasElement>('radar').getContext('2d')!, k = 400 / W, h = 296, y0 = (h - H * k) / 2;
+  const c = $<HTMLCanvasElement>('radar').getContext('2d')!, h = 296, k = Math.min(400 / W, h / H), x0 = (400 - W * k) / 2, y0 = (h - H * k) / 2;
   plan ??= canvas(400, h, (g) => {
+    g.translate(x0, 0);
     g.fillStyle = '#4b5a80';
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (!isWall(x, z)) g.fillRect(x * k, y0 + z * k, k + 0.4, k + 0.4);
     g.fillStyle = '#27314e';
@@ -486,6 +490,8 @@ function radar(p: Person): void {
   });
   c.clearRect(0, 0, 400, h);
   c.drawImage(plan, 0, 0);
+  c.save();
+  c.translate(x0, 0);
   const dot = (x: number, z: number, color: string, r = 7): void => { c.fillStyle = color; c.beginPath(); c.arc(x * k, y0 + z * k, r, 0, 7); c.fill(); };
   const { s } = sim;
   // Enemies show while a teammate sees them, and a moment longer.
@@ -505,6 +511,7 @@ function radar(p: Person): void {
   c.rotate(a);
   c.fillStyle = '#ffe14d';
   c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(-8, 9); c.fill();
+  c.restore();
   c.restore();
 }
 
@@ -547,6 +554,36 @@ function choices(): void {
     for (const b of all) b.addEventListener('click', () => { (chosen as Record<string, unknown>)[key] = key === 'size' ? Number(b.dataset.v) : b.dataset.v; keep(); show(); });
     show();
   }
+  const maps = $('maps');
+  const showMap = (): void => [...maps.children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MAPS)[i] === chosen.map)));
+  for (const id of Object.keys(MAPS) as MapId[]) {
+    loadMap(id);
+    const b = document.createElement('button'), name = document.createElement('b'), about = document.createElement('small'), { theme } = MAPS[id];
+    // Its plan in its own colours, with the starts of both sides.
+    b.append(canvas(232, 176, (g, w, h) => {
+      const k = Math.min(w / W, h / H);
+      g.fillStyle = theme.top;
+      g.fillRect(0, 0, w, h);
+      g.translate((w - W * k) / 2, (h - H * k) / 2);
+      g.fillStyle = theme.floor;
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (!isWall(x, z)) g.fillRect(x * k, z * k, k + 0.4, k + 0.4);
+      g.fillStyle = theme.sign;
+      for (const r of COVER) g.fillRect(r.x * k, r.z * k, r.w * k, r.d * k);
+      g.textAlign = 'center';
+      g.font = 'bold 24px system-ui';
+      for (const [n, r] of Object.entries(SITES)) { g.fillStyle = '#ffcf4d'; g.fillRect(r.x * k, r.z * k, r.w * k, r.d * k); g.fillStyle = '#1c2333'; g.fillText(n, (r.x + r.w / 2) * k, (r.z + r.d / 2) * k + 9); }
+      g.fillStyle = '#1c2333';
+      g.font = 'bold 15px system-ui';
+      g.fillText('进攻', (HOME.raid.x + HOME.raid.w / 2) * k, (HOME.raid.z + HOME.raid.d / 2) * k + 5);
+      g.fillText('防守', (HOME.guard.x + HOME.guard.w / 2) * k, (HOME.guard.z + HOME.guard.d / 2) * k + 5);
+    }), name, about);
+    name.textContent = MAPS[id].name;
+    about.textContent = MAPS[id].about;
+    b.addEventListener('click', () => { chosen.map = id; keep(); showMap(); });
+    b.dataset.map = id;
+    maps.append(b);
+  }
+  showMap();
   const box = $('cast');
   const show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); $('who').textContent = `你是${HERO_WORDS.zh[CAST[chosen.hero]][0]}（角色只换样子，能力都一样）`; };
   CAST.forEach((id, i) => {

@@ -12,7 +12,28 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 
 if (!only || only === 'rules') {
   const res = await build({ stdin: { contents: ['sim', 'bots', 'data', 'map'].map((f) => `export * from './src/unpack/${f}';`).join(''), resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bots, idle, SITES, HOME, H, W, HZ, wayTo, coverAt, clear, RULES, PRICES, GUNS, MAINS, PISTOLS, SHELVES, forSide, throwAt } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const { Sim, Bots, idle, HZ, wayTo, coverAt, clear, RULES, PRICES, GUNS, MAINS, PISTOLS, SHELVES, forSide, throwAt, MAPS, loadMap, inside } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  // Each map: everything can be reached, the computer's players know real places, and it can be played.
+  for (const id of Object.keys(MAPS)) {
+    const m = MAPS[id], sim = new Sim(5, 'short', 'raid', {}, 36, 16, id), all = sim.s.people, wrong = [];
+    const mid = (r) => [r.x + r.w / 2, r.z + r.d / 2], open = ([x, z]) => coverAt(Math.floor(x), Math.floor(z)) === 0;
+    const f = wayTo(all[0].x, all[0].z), far = ([x, z]) => f[Math.floor(z) * m.w + Math.floor(x)];
+    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (coverAt(x, z) === 0 && !isFinite(f[z * m.w + x])) wrong.push(`cell ${x},${z} cut off`);
+    for (const p of all) if (!isFinite(far([p.x, p.z])) || !sim.shop(p)) wrong.push(`start ${p.x},${p.z}`);
+    for (const a of all) for (const b of all) if (a.team < b.team && clear(a.x, 1.2, a.z, b.x, 1.2, b.z)) wrong.push(`start ${a.x},${a.z} sees ${b.x},${b.z}`);
+    for (const s of ['A', 'B']) {
+      for (const p of [...m.keep[s], ...m.lanes[s].flat(), ...m.hold[s].map((h) => h[0])]) if (!open(p)) wrong.push(`${s} ${p} is not open`);
+      for (const [p, look] of [...m.hold[s], ...m.hold.mid]) if (!clear(p[0], 1.05, p[1], look[0], 1.1, look[1])) wrong.push(`${p} does not see ${look}`);
+      for (const p of m.hold[s]) if (!inside(m.zone[s], ...p[0])) wrong.push(`${p[0]} outside the zone of ${s}`);
+    }
+    const secs = (to) => Math.min(...[0.5, 2.5, 4.5].flatMap((x) => [0.5, 2.5, 3.5].map((z) => far([to.x + Math.min(x, to.w - 0.5), to.z + z])))) / 3.5;
+    check(`${id}: the ground and what the bots know`, !wrong.length, wrong.slice(0, 12).join('; ') || `A ${secs(m.sites.A).toFixed(0)} s, B ${secs(m.sites.B).toFixed(0)} s from the attackers`);
+    const bots = new Bots(sim, 5), least = all.map(() => 0), from = all.map((p) => [p.x, p.z]);
+    for (let i = 0; i < 22 * HZ && sim.s.round === 1; i++) { sim.step(bots.think()); all.forEach((p, n) => { least[n] = Math.max(least[n], Math.hypot(p.x - from[n][0], p.z - from[n][1])); }); }
+    check(`${id}: everybody gets going`, all.every((p, n) => p.hp <= 0 || least[n] > 1 || sim.s.round > 1), `${least.filter((d) => d < 1).length} stand`);
+  }
+  loadMap('shop');
+  const { w: W, h: H } = MAPS.shop;
   const run = (sim, secs, inputs = {}) => { const all = []; for (let i = 0; i < secs * HZ; i++) { sim.step(typeof inputs === 'function' ? inputs(i) : inputs); all.push(...sim.events); } return all; };
   /** A match with only two people left standing, in the open, in the middle of a round. */
   const duel = (gun, d = 6) => {
@@ -31,7 +52,7 @@ if (!only || only === 'rules') {
 
   {
     const reach = (from, to) => isFinite(wayTo(to.x + to.w / 2, to.z + to.d / 2)[Math.floor(from.z + from.d / 2) * W + Math.floor(from.x + from.w / 2)]);
-    check('both sides can walk to both sites', Object.values(HOME).every((h) => Object.values(SITES).every((s) => reach(h, s))));
+    check('both sides can walk to both sites', Object.values(MAPS.shop.home).every((h) => Object.values(MAPS.shop.sites).every((s) => reach(h, s))));
     let open = 0, closed = 0;
     const f = wayTo(22, 28);
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (coverAt(x, z) === 0) { open++; if (!isFinite(f[z * W + x])) closed++; }
@@ -47,7 +68,7 @@ if (!only || only === 'rules') {
     sim.step({ 0: { ...idle(), buy: 'lagGun' } });
     check('buying takes the money and puts the gun in hand', p.main === 'lagGun' && p.hand === 'lagGun' && p.money === 3000 - PRICES.lagGun);
     sim.step({ 0: { ...idle(), buy: 'armor' } });
-    check('nobody buys on credit', p.armor === 0 && p.money === 500);
+    check('nobody buys on credit', p.armor === 0 && p.money === 3000 - PRICES.lagGun);
     run(sim, 10);
     check('then the round begins', sim.s.phase === 'live');
     Object.assign(p, { x: 19.5, z: 25 });
@@ -60,7 +81,7 @@ if (!only || only === 'rules') {
     run(sim, 0.05, { 0: at(a, b, 1) });
     const ev = run(sim, 0.05, { 0: at(a, b, 1, { fire: true }) });
     check('a shot at the head counts more', ev.some((e) => e.t === 'hit' && e.head && e.dmg > 60), JSON.stringify(ev.find((e) => e.t === 'hit')));
-    check('holding the button fires a pistol once', a.ammo.pistol.mag === 11);
+    check('holding the button fires a pistol once', a.ammo.pistol.mag === GUNS.pistol.mag - 1);
   }
   {
     const { sim, a, b } = duel('lagGun');
@@ -92,7 +113,7 @@ if (!only || only === 'rules') {
   }
   {
     const { sim, a, b } = duel('pistol');
-    const s = sim.s, site = SITES.A;
+    const s = sim.s, site = MAPS.shop.sites.A;
     Object.assign(b, { x: 22, z: 3 });
     s.bomb = { state: 'held', by: 0, x: 0, z: 0, t: 0, site: null };
     run(sim, 3.2, { 0: { ...idle(), use: true } });
@@ -132,7 +153,7 @@ if (!only || only === 'rules') {
     buy('patcher');
     check('a gun of the other side is not for sale', !p.main && p.money === 16000);
     buy('armor'); buy('helmet');
-    check('the helmet costs less with armour on', p.helmet && p.money === 16000 - 650 - 350);
+    check('the helmet costs less with armour on', p.helmet && p.money === 16000 - PRICES.armor - 350);
     buy('whitePage'); buy('whitePage'); buy('whitePage');
     check('two white pages at most', p.bag.whitePage === 2);
     buy('capsLock');
@@ -210,6 +231,7 @@ for (const look of ['eyes', 'above']) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('file://' + resolve('dist-unpack/index.html'));
   const get = (f) => page.evaluate(f);
+  await page.click('[data-map=shop]');
   await page.click(`#set-size [data-v="${look === 'eyes' ? 5 : 16}"]`);
   await page.click(`[data-look=${look}]`);
   await page.waitForFunction(() => unpack.state === 'play' && unpack.sim.tick > 5);
