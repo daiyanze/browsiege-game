@@ -28,7 +28,7 @@ export class View {
   /** Night mode: smoke is thin. */
   night = false;
   readonly stage: Stage;
-  private folk = new Atlas(4096, 1024, true, 1);
+  private folk = new Atlas(4096, 1088, true, 1);
   private signs = new Atlas(2048, 1024);
   private tall: Shapes;
   private low: Shapes;

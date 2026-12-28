@@ -131,6 +131,11 @@ if (only !== 'rules') {
   }
   check('few pictures for the graphics card, in both views', cost.eyes > 5 && cost.above > 5 && cost.eyes < 80 && cost.above < 80, JSON.stringify(cost));
   check('V changes the view', await get(() => window.busyline.look) === 'above');
+  check('there is room for every animal in both teams', await get(() => {
+    const { sim, view } = window.busyline, was = sim.s.people.map((p) => p.hero);
+    try { for (const k of [0, 32]) { sim.s.people.forEach((p, i) => { p.hero = (i % sim.size + k) % 36; }); view.cast(sim); } return view.strips.size === 72; } catch (e) { return String(e); }
+    finally { sim.s.people.forEach((p, i) => { p.hero = was[i]; }); }
+  }) === true);
   await page.keyboard.press('Escape');
   check('Escape stops the game', await page.isVisible('#paused') && await get(() => window.busyline.state) === 'paused');
   await page.click('#resume');
