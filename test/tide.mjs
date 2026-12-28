@@ -45,6 +45,9 @@ try {
   check('the city is put aside', d.npcs === 0 && d.cars === 0);
   await shot('40-pick');
 
+  await page.keyboard.press('KeyE');
+  await sleep(100);
+  check('first a hero, then a weapon', (await dbg()).tide.phase === 'pick');
   // A card can be clicked as well as picked by number.
   await page.mouse.click(680, 400);
   await sleep(200);
@@ -153,6 +156,8 @@ try {
   await sleep(300);
   d = await dbg();
   check('another run starts fresh', d.tide.phase === 'pick' && d.tide.bytes === 0 && (await looks()) === look0);
+  await page.keyboard.press('KeyE');
+  await sleep(100);
   await page.keyboard.press('Digit1');
   await sleep(600);
   await page.evaluate(() => window.__browsiege.layer.damageBlock(window.__browsiege.world.blocks.find((b) => b.kind === 'building' && b.alive), 1e4, 0, 1, true));
@@ -173,6 +178,8 @@ try {
   await page.keyboard.press('Escape');
   await sleep(80);
   await page.keyboard.press('KeyB');
+  await sleep(100);
+  await page.keyboard.press('KeyE');
   await sleep(100);
   await page.keyboard.press('Digit1');
   await sleep(1500);
