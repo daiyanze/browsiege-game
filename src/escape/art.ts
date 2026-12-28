@@ -1,13 +1,12 @@
 // Pictures of the escape, drawn once into canvases: the team, the popups, the blocks of the page
 // and its ground. Sizes are in map pixels; `res` is how many canvas pixels go to one of them.
 import { BRIDGE, CELL, COLS, HOLES, OPEN, PROPS, ROWS, GATES, STEP, VOID, buildGrid, type Prop } from './map';
-
-import { armPic } from '../game/tide/arms';
+import { armPic } from '../content/arms';
+import { FONT } from '../engine';
 import { fromShooter, shooterPic } from './arms';
 import type { GunKind } from './guns';
 import { T } from './words';
 
-export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
 export const SHEET = { w: 58, h: 68, ax: 28, ay: 64 };
 
 type Ctx = CanvasRenderingContext2D;

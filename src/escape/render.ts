@@ -1,6 +1,7 @@
 // Draws a round as seen from above. It only reads the state and keeps for itself what is for the eye alone: sparks,
 // stains, gates sinking into the floor.
-import { CHUNK, FONT, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, type GunPic, propArt, sicken } from './art';
+import { Camera, FONT, angDiff, fillWindow } from '../engine';
+import { CHUNK, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, type GunPic, propArt, sicken } from './art';
 import { fromShooter, shooterPic } from './arms';
 import { FLASH, aura, dam, flash, mail, missile, puddle, signs } from './gift-art';
 import { KINDS, NADE, ORBIT, orbit, type Bolt, type GunKind } from './guns';
@@ -35,9 +36,8 @@ export class Renderer {
   k = 1;
   w = 0;
   h = 0;
-  cam = { x: 600, y: 6300 };
+  cam = new Camera(COLS * CELL, ROWS * CELL, 600, 6300);
   me = 0;
-  shake = 0;
   private dpr = 1;
   private res = 1;
   team!: CanvasImageSource;
@@ -74,11 +74,9 @@ export class Renderer {
   }
 
   size(w: number, h: number): void {
-    this.dpr = Math.min(2, devicePixelRatio || 1);
+    this.dpr = fillWindow(this.el);
     this.w = w;
     this.h = h;
-    this.el.width = Math.round(w * this.dpr);
-    this.el.height = Math.round(h * this.dpr);
     // Everybody sees about as much of the way, whatever they play on.
     this.k = w < h ? Math.max(w / 560, h / 1250) : Math.max(h / 720, w / 1500);
     const res = Math.min(2, Math.max(1, Math.ceil(this.k * this.dpr * 2) / 2));
@@ -104,7 +102,8 @@ export class Renderer {
     this.tiles.fill(0);
     this.click = 0;
     const p = sim.s.people[this.me];
-    this.cam = { x: p.x, y: p.y - 60 };
+    this.cam.x = p.x;
+    this.cam.y = p.y - 60;
   }
   /** A place on the screen, on the map. */
   toMap(x: number, y: number): [number, number] {
@@ -132,11 +131,11 @@ export class Renderer {
         else if (e.gun === 'scrollSaw') this.spill(e.x + Math.cos(a) * 26, e.y + Math.sin(a) * 26, 1, ['#ffe14d', '#fff'], 110, 3);
         if (e.to.length) this.traces.push({ x: e.x, y: e.y - 14 - sim.s.people[e.id].up, up: sim.s.people[e.id].up, to: e.to, t: e.gun === 'loadBeam' ? 0.22 : 0.07, gun: e.gun });
         this.flash.set(e.id, e.gun === 'shield' ? 0.13 : 0.05);
-        if (e.id === this.me) this.shake = Math.max(this.shake, ['shotgun', 'massMail', 'capsLock', 'cursor'].includes(e.gun) || e.gun === 'rocket' || e.gun === 'loadBeam' || e.gun === 'hammer' ? 5 : e.gun === 'shield' ? 0 : 1.6);
+        if (e.id === this.me) this.cam.shake(['shotgun', 'massMail', 'capsLock', 'cursor'].includes(e.gun) || e.gun === 'rocket' || e.gun === 'loadBeam' || e.gun === 'hammer' ? 5 : e.gun === 'shield' ? 0 : 1.6);
       } else if (e.t === 'boom') {
         this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: e.r, color: '#ffb21f' });
         this.spill(e.x, e.y, 26, ['#ffd447', '#ff9a3d', '#e8483f', '#fff3b0'], 230, 9);
-        this.shake = Math.max(this.shake, 7 * Math.max(0, 1 - Math.hypot(e.x - this.cam.x, e.y - this.cam.y) / 500));
+        this.cam.shake(7 * Math.max(0, 1 - Math.hypot(e.x - this.cam.x, e.y - this.cam.y) / 500));
       } else if (e.t === 'hit') this.spill(e.x, e.y, 2, ['#a8dc3f', '#d4f57a'], 90, 3.5);
       else if (e.t === 'pop') {
         this.spill(e.x, e.y, e.kind === 2 ? 26 : 14, ['#b9e84d', '#587f22', '#ff3d4d', '#fff'], 150, 5.5);
@@ -147,20 +146,20 @@ export class Renderer {
         this.spill(p.x, p.y, 30, ['#c8ff4a', '#7fb832', '#fff'], 190, 6);
         this.stain(p.x, p.y, 34);
         if (e.how === 'claw') this.rings.push({ x: p.x, y: p.y, r: 0, t: 0.5, max: SHOCK, color: '#c8ff4a' });
-        this.shake = Math.max(this.shake, e.id === this.me ? 16 : 5);
+        this.cam.shake(e.id === this.me ? 16 : 5);
       } else if (e.t === 'freeze') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.5, max: 210, color: '#bff4ff' });
       else if (e.t === 'gift') {
         this.gifts.push({ x: e.x, y: e.y, hero: e.hero, a: e.a, end: !!e.end, t: 0, id: e.id });
         if (e.hero !== 'octopus' && e.hero !== 'flamingo') this.pose.set(e.id, 0.3);
-        if (e.id === this.me && !['octopus', 'flamingo', 'panda', 'owl'].includes(e.hero)) this.shake = Math.max(this.shake, 4);
+        if (e.id === this.me && !['octopus', 'flamingo', 'panda', 'owl'].includes(e.hero)) this.cam.shake(4);
       } else if (e.t === 'dart') for (const to of e.to) {
         const d = Math.hypot(to[0] - e.x, to[1] - e.y);
         this.darts.push({ x: e.x, y: e.y, to, look: e.look, t: 0, of: Math.max(0.07, d / (e.look === 'trash' ? 900 : 1500)) });
       }
       else if (e.t === 'land') this.spill(e.x, e.y, 4, ['#fff5dc', '#e9dcc8'], 60, 4);
-      else if (e.t === 'fell') { this.spill(e.x, e.y, 12, ['#5a3a7a', '#fff5dc'], 110, 5); if (e.id === this.me) this.shake = Math.max(this.shake, 8); }
+      else if (e.t === 'fell') { this.spill(e.x, e.y, 12, ['#5a3a7a', '#fff5dc'], 110, 5); if (e.id === this.me) this.cam.shake(8); }
       else if (e.t === 'pick') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: 40, color: '#fff5dc' });
-      else if (e.t === 'open') this.shake = Math.max(this.shake, 9);
+      else if (e.t === 'open') this.cam.shake(9);
       else if (e.t === 'over' && sim.s.escaped) this.click = 0.001;
     }
   }
@@ -173,21 +172,18 @@ export class Renderer {
     this.age(sim, dt);
     const me = s.people[this.me];
     const aim = focus || { x: me.ox + (me.x - me.ox) * mix, y: me.oy + (me.y - me.oy) * mix };
-    const ease = 1 - Math.exp(-dt * (focus ? 2.5 : 9));
-    this.cam.x += (aim.x + look[0] - this.cam.x) * ease;
-    this.cam.y += (aim.y - 30 + look[1] - this.cam.y) * ease;
+    this.cam.glide(aim.x + look[0], aim.y - 30 + look[1], dt, focus ? 2.5 : 9);
     const hw = this.w / 2 / this.k;
     const hh = this.h / 2 / this.k;
     this.cam.x = hw * 2 > COLS * CELL ? (COLS * CELL) / 2 : Math.max(hw, Math.min(COLS * CELL - hw, this.cam.x));
     this.cam.y = Math.max(hh - 60, Math.min(ROWS * CELL - hh + 60, this.cam.y));
-    this.shake *= Math.exp(-dt * 9);
-    const sx = (Math.random() - 0.5) * this.shake;
-    const sy = (Math.random() - 0.5) * this.shake;
-    const f = this.dpr * this.k;
+    const f = (this.cam.scale = this.dpr * this.k);
+    this.cam.settle(dt, 0, 9);
+    const [sx, sy] = this.cam.jitter();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = LOOKS[lookAt(this.cam.y / CELL)].top;
     g.fillRect(0, 0, this.el.width, this.el.height);
-    g.setTransform(f, 0, 0, f, Math.round((hw - this.cam.x + sx) * f), Math.round((hh - this.cam.y + sy) * f));
+    g.setTransform(f, 0, 0, f, Math.round((hw - this.cam.x) * f + sx), Math.round((hh - this.cam.y) * f + sy));
     const x0 = this.cam.x - hw;
     const y0 = this.cam.y - hh;
     const y1 = this.cam.y + hh;
@@ -759,8 +755,7 @@ export class Renderer {
   }
   way = 0;
   turnTo(a: number): void {
-    const d = ((((a - this.way + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
-    this.way += d * 0.14;
+    this.way += angDiff(a, this.way) * 0.14;
   }
 
   /** The strip on top: everybody's head, and how far everybody is. */

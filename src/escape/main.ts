@@ -1,56 +1,55 @@
 // The page around a round: clock, keys, fingers, words. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
+import { Keys, Loop, Thumbs, keep, keepText, kept, keptText, onPress } from '../engine';
 import { Deep } from './deep';
 import { CAST, HEROES, type HeroId } from './heroes';
 import { Renderer, byteIcon, itemIcon } from './render';
 import { FIRST_BYTES, PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
 import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input } from './sim';
-import { Sound } from './sound';
+import { sound } from './sound';
 import { T } from './words';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $<HTMLCanvasElement>('stage');
-const sound = new Sound();
 const coarse = matchMedia('(pointer:coarse)').matches;
 
 let art: Renderer;
 let sim: Sim;
 let mode: 'title' | 'pick' | 'play' | 'pause' | 'done' = 'title';
 let touch = coarse;
-let owed = 0;
-let before = 0;
+/** Seconds until the next pulse under a hold. */
+let pulse = 0;
 let endIn = 0;
 /** Where the player turned, and whether the crash did it. */
 let turnedAt: [number, boolean] | null = null;
 let muted = false;
 /** Whom the player has chosen, also the next time. */
 let hero: HeroId = 'badger';
-try { const h = localStorage.getItem('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; } catch { /* no storage, no memory */ }
+{ const h = keptText('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; }
 /** Bytes saved up. What is spent before a round only counts once the door opens, so leaving before that costs nothing. */
 let purse = FIRST_BYTES;
-try { const n = parseInt(localStorage.getItem('exit404-bytes') ?? '', 10); if (n >= 0) purse = n; } catch { /* as above */ }
-const save = () => { purse = sim.s.people[0].bytes; try { localStorage.setItem('exit404-bytes', String(purse)); } catch { /* as above */ } };
+{ const n = parseInt(keptText('exit404-bytes'), 10); if (n >= 0) purse = n; }
+const save = () => { purse = sim.s.people[0].bytes; keepText('exit404-bytes', String(purse)); };
 const input: Input = idle();
 /** From above, from behind the hero, or through their eyes. The last two are drawn by `deep`, which is made when it is first needed. */
 type View = 'above' | 'behind' | 'eyes';
 const VIEWS: View[] = ['above', 'behind', 'eyes'];
 let view: View = 'above';
-try { const v = localStorage.getItem('exit404-view') as View; if (VIEWS.includes(v)) view = v; } catch { /* as above */ }
+{ const v = keptText('exit404-view') as View; if (VIEWS.includes(v)) view = v; }
 let deep: Deep | null = null;
 const inside = () => view !== 'above' && !!deep;
 
 // ---- keys and mouse -------------------------------------------------------------
-const keys = new Set<string>();
+type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'use' | 'reload';
+const keys = new Keys<Action>({
+  KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right',
+  Space: 'jump', KeyE: 'use', KeyR: 'reload',
+}, () => mode === 'play');
 /** How far each key moves a choice in a grid this wide. */
 const ARROWS = (cols: number): Record<string, number> => ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols, KeyA: -1, KeyD: 1, KeyW: -cols, KeyS: cols });
 const mouse = { x: 0, y: 0, left: false, right: false };
-const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (mode === 'play' && MOVES.includes(e.code)) e.preventDefault();
-  if (e.repeat) return;
-  keys.add(e.code);
+onPress((e) => {
   if (e.code === 'KeyM') mute();
   if (mode === 'play' && sim.s.prep) {
     if (e.code === 'KeyB') { shop(!shopping); return; }
@@ -74,7 +73,6 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode === 'title' ? pick() : mode === 'done' && start();
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
@@ -106,69 +104,19 @@ stage.addEventListener('pointerdown', (e) => {
   else mouse.left = true;
 });
 addEventListener('pointerup', (e) => { if (e.button === 2) mouse.right = false; else mouse.left = false; });
-const letGo = () => { keys.clear(); mouse.left = mouse.right = false; stick = gaze = null; using = tapped = false; showStick(); };
+const letGo = () => { keys.clear(); mouse.left = mouse.right = false; using = false; thumbs.clear(); };
 addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 
 // ---- fingers -------------------------------------------------------------------------
-// Touch events and not pointer events, as in the popup tide: phones agree on these.
-let stick: { id: number; bx: number; by: number; x: number; y: number } | null = null;
+/** How far the stick goes. */
+const REACH = 56;
+const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!touch) { touch = true; labels(); } }, REACH);
 let using = false;
-let tapped = false;
-/** The thumb that looks around, how far it has gone, and since when it is down. */
-let gaze: { id: number; x: number; y: number; far: number; at: number } | null = null;
 /** Whether they have been told how to jump, or have found out. */
 let jumps = false;
 /** Seconds of walking against a step. */
 let against = 0;
-const REACH = 56;
-function showStick(): void {
-  const el = $('stick');
-  el.hidden = !stick;
-  if (!stick) return;
-  el.style.transform = `translate(${stick.bx}px,${stick.by}px)`;
-  (el.firstElementChild as HTMLElement).style.transform = `translate(${stick.x - stick.bx}px,${stick.y - stick.by}px)`;
-}
-stage.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  sound.wake();
-  if (!touch) { touch = true; labels(); }
-  if (stick && !Array.from(e.touches).some((t) => t.identifier === stick!.id)) stick = null;
-  const t = e.changedTouches[0];
-  // In depth the left half walks and the right half looks around. Otherwise the first thumb walks and the other one jumps.
-  if (inside() && (stick || t.clientX > innerWidth / 2)) gaze = { id: t.identifier, x: t.clientX, y: t.clientY, far: 0, at: e.timeStamp };
-  else if (stick) tapped = true;
-  else stick = { id: t.identifier, bx: t.clientX, by: t.clientY, x: t.clientX, y: t.clientY };
-  showStick();
-}, { passive: false });
-stage.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  for (const t of Array.from(e.changedTouches)) if (gaze?.id === t.identifier) {
-    deep?.turn((t.clientX - gaze.x) * 0.0075, (t.clientY - gaze.y) * 0.005);
-    gaze.far += Math.hypot(t.clientX - gaze.x, t.clientY - gaze.y);
-    gaze.x = t.clientX;
-    gaze.y = t.clientY;
-  }
-  for (const t of Array.from(e.changedTouches)) if (stick?.id === t.identifier) {
-    stick.x = t.clientX;
-    stick.y = t.clientY;
-    const d = Math.hypot(stick.x - stick.bx, stick.y - stick.by);
-    // Pulled past its rim, the stick comes along, so turning round is always one short move away.
-    if (d > REACH) { stick.bx += (stick.x - stick.bx) * (1 - REACH / d); stick.by += (stick.y - stick.by) * (1 - REACH / d); }
-  }
-  showStick();
-}, { passive: false });
-for (const type of ['touchend', 'touchcancel'] as const) stage.addEventListener(type, (e) => {
-  e.preventDefault();
-  for (const t of Array.from(e.changedTouches)) {
-    if (stick?.id === t.identifier) stick = null;
-    if (gaze?.id !== t.identifier) continue;
-    // A tap and not a look around.
-    if (gaze.far < 12 && e.timeStamp - gaze.at < 280) tapped = true;
-    gaze = null;
-  }
-  showStick();
-}, { passive: false });
 $('use').addEventListener('touchstart', (e) => { e.preventDefault(); sound.wake(); using = true; }, { passive: false });
 for (const type of ['touchend', 'touchcancel'] as const) $('use').addEventListener(type, (e) => { e.preventDefault(); using = false; }, { passive: false });
 $('use').addEventListener('mousedown', () => (using = true));
@@ -183,12 +131,11 @@ function read(): Input {
   }
   input.buy = null;
   input.ready = done;
-  const on = (a: string, b: string) => +(keys.has(a) || keys.has(b));
-  input.mx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
-  input.my = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp');
+  input.mx = +keys.down('right') - +keys.down('left');
+  input.my = +keys.down('down') - +keys.down('up');
+  const stick = thumbs.pulled;
   if (stick) {
-    const dx = stick.x - stick.bx;
-    const dy = stick.y - stick.by;
+    const { dx, dy } = stick;
     const d = Math.hypot(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); input.mx = (dx / d) * v; input.my = (dy / d) * v; }
   }
@@ -199,16 +146,17 @@ function read(): Input {
     input.mx = c * f - s * r;
     input.my = s * f + c * r;
     // With one thumb alone, walking to the side also turns.
-    if (touch && !gaze && stick && f > -0.5) deep!.turn(r * 0.022, 0);
+    if (touch && !thumbs.aimed && stick && f > -0.5) deep!.turn(r * 0.022, 0);
     if (!touch && !locked && mouse.x > 0) {
       const edge = innerWidth * 0.12;
       deep!.turn(0.045 * (Math.max(0, 1 - (innerWidth - mouse.x) / edge) - Math.max(0, 1 - mouse.x / edge)), 0);
     }
   }
-  input.use = using || keys.has('KeyE') || mouse.right || (!me.human && mouse.left);
-  input.reload = keys.has('KeyR');
-  input.jump = keys.has('Space') || tapped;
-  tapped = false;
+  input.use = using || keys.down('use') || mouse.right || (!me.human && mouse.left);
+  input.reload = keys.down('reload');
+  // The other thumb looks around in depth, and jumps with a short touch. From above it only jumps.
+  const [landed, poked] = [thumbs.landed(), thumbs.poked()];
+  input.jump = keys.down('jump') || (inside() ? poked : landed);
   if (touch) {
     // With thumbs there is no key for it: walking on over an edge jumps, and so does walking against
     // a step for a moment. Only brushing past one does not.
@@ -472,6 +420,8 @@ function enter(): void {
   }
   if (deep) { deep.eyes = view === 'eyes'; deep.reset(); }
   document.body.classList.toggle('deep', inside());
+  // In depth the right half looks around, from above all of the window steers.
+  thumbs.side = inside() ? 0.5 : 1;
 }
 let back: 'title' | 'done' = 'title';
 function leavePick(): void {
@@ -479,7 +429,8 @@ function leavePick(): void {
   show(back);
 }
 function start(): void {
-  try { localStorage.setItem('exit404-hero', hero); localStorage.setItem('exit404-view', view); } catch { /* as above */ }
+  keepText('exit404-hero', hero);
+  keepText('exit404-view', view);
   sound.wake();
   sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: purse });
   art.reset(sim);
@@ -488,7 +439,8 @@ function start(): void {
   letGo();
   $('feed').textContent = '';
   turnedAt = null;
-  endIn = owed = 0;
+  endIn = 0;
+  loop.reset();
   drawnItem = '?';
   mode = 'play';
   want = null;
@@ -516,14 +468,13 @@ function mute(): void {
   sound.mute(muted);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = muted ? T.soundOn : T.soundOff;
 }
-function keep(won: boolean): string {
-  try {
-    const n = JSON.parse(localStorage.getItem('exit404') || '{"plays":0,"wins":0}');
-    n.plays++;
-    if (won) n.wins++;
-    localStorage.setItem('exit404', JSON.stringify(n));
-    return T.record(n.plays, n.wins);
-  } catch { return ''; }
+function record(won: boolean): string {
+  const had = kept('exit404');
+  const n = { plays: Number(had.plays) || 0, wins: Number(had.wins) || 0 };
+  n.plays++;
+  if (won) n.wins++;
+  keep('exit404', n);
+  return T.record(n.plays, n.wins);
 }
 function finish(): void {
   mode = 'done';
@@ -553,36 +504,35 @@ function finish(): void {
     row.append(li);
   }
   text('earned', T.shop.earned(me.got, me.bytes));
-  text('record', keep(won));
+  text('record', record(won));
   show('done');
   $('again').focus();
 }
 
 // ---- the clock ----------------------------------------------------------------------------------
 const drift = { x: 600, y: 6200 };
-function frame(now: number): void {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - before) / 1000);
-  before = now;
-  tickFrame(dt);
-}
+const loop = new Loop(tickFrame, HZ);
 function tickFrame(dt: number): void {
   if (mode !== 'pause') {
-    owed += dt;
-    while (owed >= 1 / HZ) {
-      owed -= 1 / HZ;
+    // Once for each picture, however many steps it takes.
+    const [dx, dy] = thumbs.turned();
+    if (inside() && mode === 'play') deep!.turn(dx * 0.0075, dy * 0.005);
+    loop.steps(dt, () => {
       sim.step(mode === 'play' ? { 0: read() } : {});
+      keys.flush();
       art.take(sim, sim.events);
       hear(sim.events);
-    }
+    });
     if (mode === 'play' && sim.s.phase === 'over' && (endIn -= dt) <= 0) finish();
-    if (mode === 'play' && sim.s.phase === 'hold') sound.beat(sim.s.done);
+    pulse -= dt;
+    // Faster towards the end of a hold.
+    if (mode === 'play' && sim.s.phase === 'hold' && pulse <= 0 && !sound.muted) { pulse = 0.62 - 0.26 * sim.s.done; sound.play('beat'); }
     // Behind the title the bots play by themselves, round after round.
     if ((mode === 'title' || mode === 'pick') && sim.s.phase === 'over') { sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
   }
   if (inside() && (mode === 'play' || mode === 'pause')) {
-    deep!.draw(sim, mode === 'pause' ? 0 : dt, owed * HZ);
+    deep!.draw(sim, mode === 'pause' ? 0 : dt, loop.between);
     if (mode === 'play') hud();
     return;
   }
@@ -595,7 +545,7 @@ function tickFrame(dt: number): void {
   }
   let look: [number, number] = [0, touch ? -20 : 0];
   if (mode === 'play' && !touch) look = [(mouse.x - art.w / 2) / art.k * 0.14, (mouse.y - art.h / 2) / art.k * 0.14];
-  art.draw(sim, mode === 'pause' ? 0 : dt, owed * HZ, focus, look);
+  art.draw(sim, mode === 'pause' ? 0 : dt, loop.between, focus, look);
   if (mode === 'play') hud();
 }
 
@@ -638,11 +588,10 @@ img.onload = () => {
   for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['again', start], ['resume', resume], ['restart', start], ['pause', pause], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; stage.focus(); }]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   for (const b of Array.from(document.querySelectorAll<HTMLElement>('#views button'))) b.addEventListener('click', () => setView(b.dataset.view as View));
-  before = performance.now();
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__escape = {
     get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, tick: tickFrame,
   };
-  requestAnimationFrame(frame);
+  loop.start();
 };
 img.src = SHEET_URL;

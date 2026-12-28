@@ -2,7 +2,7 @@
 // second on. Everybody, bots included, acts only through an Input, and the whole state is plain
 // data. That is what playing over a network will need: one machine runs this and the others send
 // their Input and draw the state and events they get back.
-import { Rng } from '../engine/rng';
+import { Rng } from '../engine';
 import { think } from './bots';
 import { dodges, gift, pals } from './gifts';
 import { FOUND, GUNS, NADE, after, bolts, launch, special, type Bolt, type Gun, type GunKind } from './guns';

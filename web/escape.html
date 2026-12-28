@@ -58,7 +58,8 @@ body:not(.touch) :is(#walk,#reopen)::after{content:'B'}body:not(.touch) :is(#rea
 #what{position:absolute;left:-20px;right:-20px;top:-24px;text-align:center;font-size:14px;font-weight:700}
 .touch #use{width:92px;height:92px;bottom:calc(46px + var(--b));border-radius:46px}
 .touch #use canvas{width:58px;height:58px}
-#stick{position:absolute;left:-56px;top:-56px;width:112px;height:112px;border-radius:50%;background:#fff2;box-shadow:inset 0 0 0 3px #fff6}
+#stick{visibility:hidden;position:absolute;left:-56px;top:-56px;width:112px;height:112px;border-radius:50%;background:#fff2;box-shadow:inset 0 0 0 3px #fff6}
+#stick.on{visibility:visible}
 #stick b{position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:#fffc}
 
 .panel{position:fixed;inset:0;display:grid;overflow:auto;touch-action:pan-y;padding:calc(20px + var(--t)) calc(22px + var(--r)) calc(24px + var(--b)) calc(22px + var(--l))}
@@ -139,7 +140,7 @@ body.shopping #hud{visibility:hidden}
   <div id="purse"><canvas class="byte" width="32" height="32" aria-hidden="true"></canvas><span id="purse-n"></span></div>
   <div id="early"><button id="reopen"></button><button id="set"></button></div>
   <button id="use"><span id="what"></span><canvas id="icon" width="96" height="96"></canvas></button>
-  <div id="stick" hidden><b></b></div>
+  <div id="stick"><b></b></div>
 </div>
 <section class="panel" id="title">
   <h1 data-t="title"></h1>

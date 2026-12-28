@@ -2,12 +2,13 @@
 // goes on keeping sparks, stains and what else is only for the eye; this draws them another way:
 // solid walls and blocks, figures as standing cards that turn to the camera, and on a second canvas
 // on top whatever is easier to draw flat, such as names.
-import * as THREE from 'three';
-import { FONT, LOOKS, PROP_CELLS, SHEET, canvas, chance, groundArt, lookAt, propArt, CHUNK } from './art';
+import { FONT, fillWindow } from '../engine';
+import { Atlas, Blocks, Cards, Reliefs, Shapes, Sheet, Stage, type Spot } from '../engine/solid';
+import { LOOKS, PROP_CELLS, SHEET, canvas, chance, groundArt, lookAt, propArt, CHUNK } from './art';
 import { aura, flash, mail, missile, signs } from './gift-art';
 import { ORBIT, orbit, type GunKind } from './guns';
 import { CAST, HEROES } from './heroes';
-import { CAPTCHA, CELL, COLS, GATE, GATES, LOW, OPEN, PAD, PROPS, ROWS, STAGES, STEP, TOPS, VOID, WALL, buildGrid } from './map';
+import { CAPTCHA, CELL, COLS, GATE, GATES, LOW, OPEN, PAD, PROPS, ROWS, STEP, TOPS, VOID, WALL, buildGrid } from './map';
 import { itemIcon, type Renderer, byteIcon, gateDone, toss, traceColor } from './render';
 import { isItem } from './shop';
 import { GUNS, POPUPS, type Body, type Person, type Sim } from './sim';
@@ -26,23 +27,12 @@ const EYE = 50;
 /** The floor that changes: stains, the bridge, the captcha. Drawn around the player only. */
 const FLOOR = { half: 620, k: 0.7 };
 
-const tex = (c: HTMLCanvasElement, crisp = false): THREE.CanvasTexture => {
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  if (crisp) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
-  return t;
-};
-
-/** Collects coloured rectangles into one mesh. */
+/** Puts coloured rectangles, given in map pixels, into one piece. */
 class Quads {
-  private pos: number[] = [];
-  private nor: number[] = [];
-  private col: number[] = [];
-  private c = new THREE.Color();
-  add(color: string, n: [number, number, number], a: number[], b: number[], c: number[], d: number[]): void {
-    this.c.set(color);
-    for (const v of [a, b, c, a, c, d]) { this.pos.push(v[0] * U, v[1] * U, v[2] * U); this.nor.push(...n); this.col.push(this.c.r, this.c.g, this.c.b); }
+  constructor(private to: Shapes) {}
+  private add(color: string, n: number[], ...corners: number[][]): void {
+    const [a, b, c, d] = corners.map((v) => v.map((q) => q * U));
+    this.to.face(a, b, c, d, n, color);
   }
   /** Lying at height h. */
   flat(color: string, x: number, z: number, w: number, d: number, h: number): void {
@@ -56,205 +46,129 @@ class Quads {
     else if (side === 1) this.add(color, [1, 0, 0], [e, h0, z + o + w], [e, h0, z + o], [e, h1, z + o], [e, h1, z + o + w]);
     else this.add(color, [-1, 0, 0], [e, h0, z + o], [e, h0, z + o + w], [e, h1, z + o + w], [e, h1, z + o]);
   }
-  mesh(m: THREE.Material): THREE.Mesh {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    return new THREE.Mesh(g, m);
+}
+
+/** A colour that goes over into another one. */
+class Tint {
+  private now: number[];
+  constructor(color: string) { this.now = Tint.of(color); }
+  private static of(c: string): number[] { return [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); }
+  to(color: string, share: number): string {
+    Tint.of(color).forEach((v, i) => (this.now[i] += (v - this.now[i]) * share));
+    return `#${this.now.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
   }
 }
 
-const painted = new THREE.MeshLambertMaterial({ vertexColors: true });
-
-/** A pixel picture, each pixel grown into a block. It points along x, one unit a pixel. */
-function solid(img: HTMLCanvasElement): THREE.BufferGeometry {
-  const { width: w, height: h } = img;
-  const d = img.getContext('2d')!.getImageData(0, 0, w, h).data;
-  const color = new THREE.Color();
-  // The dark rim is thinner than what it surrounds.
-  const depth = (x: number, y: number): number => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return 0;
-    const o = (y * w + x) * 4;
-    return d[o + 3] < 128 ? 0 : d[o] + d[o + 1] + d[o + 2] < 100 ? 1.4 : 2.3;
-  };
-  const pos: number[] = [];
-  const nor: number[] = [];
-  const col: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], e: number[], n: number[]) => { for (const v of [a, b, c, a, c, e]) { pos.push(...v); nor.push(...n); col.push(color.r, color.g, color.b); } };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const t = depth(x, y);
-    if (!t) continue;
-    const o = (y * w + x) * 4;
-    color.setRGB(d[o] / 255, d[o + 1] / 255, d[o + 2] / 255, THREE.SRGBColorSpace);
-    const [l, r, u, b] = [x - w / 2, x - w / 2 + 1, h / 2 - y, h / 2 - y - 1];
-    quad([l, b, t], [r, b, t], [r, u, t], [l, u, t], [0, 0, 1]);
-    quad([r, b, -t], [l, b, -t], [l, u, -t], [r, u, -t], [0, 0, -1]);
-    if (depth(x + 1, y) < t) quad([r, b, t], [r, b, -t], [r, u, -t], [r, u, t], [1, 0, 0]);
-    if (depth(x - 1, y) < t) quad([l, b, -t], [l, b, t], [l, u, t], [l, u, -t], [-1, 0, 0]);
-    if (depth(x, y - 1) < t) quad([l, u, t], [r, u, t], [r, u, -t], [l, u, -t], [0, 1, 0]);
-    if (depth(x, y + 1) < t) quad([l, b, -t], [r, b, -t], [r, b, t], [l, b, t], [0, -1, 0]);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return g;
-}
-
-/** Things of one kind of which there are now more and now fewer. Asking for the next one shows it, whatever was not asked for in a frame is hidden. */
-class Pool<O extends THREE.Object3D> {
-  private all: O[] = [];
-  private n = 0;
-  constructor(private scene: THREE.Object3D, private make: () => O) {}
-  next(): O {
-    let o = this.all[this.n++];
-    if (!o) { o = this.make(); this.all.push(o); this.scene.add(o); }
-    o.visible = true;
-    return o;
-  }
-  rest(): void {
-    for (let i = this.n; i < this.all.length; i++) this.all[i].visible = false;
-    this.n = 0;
-  }
-}
+/** The ground of some rows, painted when somebody comes near. */
+interface Ground { art: Atlas; piece: Shapes }
+interface Gate { piece: Shapes; art: Atlas; spot: Spot; c: CanvasRenderingContext2D; at: number }
 
 export class Deep {
-  readonly gl: THREE.WebGLRenderer;
+  readonly stage: Stage;
   yaw = -Math.PI / 2;
   pitch = 0.32;
   /** Through the player's own eyes. */
   eyes = false;
-  private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(62, 1, 0.05, 60);
+  /** Where the camera is, in cells. */
+  private cam = { x: 0, y: 0, z: 0 };
+  private fov = 60;
   private over: CanvasRenderingContext2D;
   private w = 1;
   private h = 1;
   private dpr = 1;
   private back = BACK;
   private shake = 0;
-  private fog = new THREE.Fog('#35203a', 12, 34);
-  private grounds: THREE.Mesh[] = [];
-  private gates: ({ box: THREE.Mesh; c: CanvasRenderingContext2D; t: THREE.CanvasTexture; at: number } | null)[] = [];
-  private spot: { c: CanvasRenderingContext2D; t: THREE.CanvasTexture; m: THREE.Mesh; age: number };
-  private crash: THREE.Group;
-  private cursor: THREE.Mesh;
-  private arrow: THREE.Mesh;
-  private solids = {} as Record<GunKind, THREE.BufferGeometry>;
-  private people: Pool<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>;
-  private popups: Pool<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>;
-  private arms: Pool<THREE.Mesh>;
-  private cubes: THREE.InstancedMesh;
-  private shades: THREE.InstancedMesh;
-  private lines: Pool<THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>>;
-  private icons: Pool<THREE.Sprite>;
-  private skins: [THREE.Texture, THREE.Texture];
-  private bad: THREE.MeshBasicMaterial[][];
-  private glass: THREE.MeshBasicMaterial[][];
-  private iconMats: Record<string, THREE.SpriteMaterial> = {};
-  private nCubes = 0;
-  private nShades = 0;
-  private hands = new THREE.Scene();
-  private handCam = new THREE.PerspectiveCamera(54, 1, 0.01, 10);
-  private held = new THREE.Mesh(undefined, painted);
+  private cells: [number, number][][] = [];
+  private grounds: (Ground | null)[] = [];
+  private gates: (Gate | null)[] = [];
+  private spot: { c: CanvasRenderingContext2D; sheet: Sheet; age: number };
+  private crash: Shapes;
+  /** The two sheets of the team side by side, with the popups below. */
+  private folk: Atlas;
+  private team: Spot;
+  private bad: Spot[][];
+  private signs = new Atlas(512, 512, false, 16);
+  private marks = {} as Record<string, Spot>;
+  private people: Cards;
+  /** Those one can look through. */
+  private ghosts: Cards;
+  private shades: Cards;
+  private icons: Cards;
+  private way: Cards;
+  private pointer: Cards;
+  private arms: Reliefs;
+  private cubes: Blocks;
+  private lines: Blocks;
   private bob = 0;
-  private m = new THREE.Matrix4();
-  private q = new THREE.Quaternion();
-  private v = new THREE.Vector3();
-  private s = new THREE.Vector3();
-  private c = new THREE.Color();
-  private tint = new THREE.Color(LOOKS[0].rim);
+  private tint = new Tint(LOOKS[0].rim);
 
   constructor(readonly el: HTMLCanvasElement, readonly top: HTMLCanvasElement, private art: Renderer) {
-    this.gl = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
-    this.gl.autoClear = false;
+    const stage = (this.stage = new Stage(el, undefined, 0));
     this.over = top.getContext('2d')!;
-    const { scene } = this;
-    const sun = new THREE.DirectionalLight('#fff1d6', 1.5);
-    sun.position.set(-5, 12, 8);
-    scene.add(new THREE.HemisphereLight('#ffffff', '#b9a4c4', 2.3), sun);
-    scene.fog = this.fog;
+    stage.light({ sky: '#ffffff', ground: '#b9a4c4', soft: 2.3, sun: '#fff1d6', hard: 1.5, from: [-5, 12, 8], over: [0, 0], reach: 1 });
     this.build();
 
-    const figure = () => new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ alphaTest: 0.1, transparent: true }));
-    this.skins = [new THREE.Texture(art.team as HTMLImageElement), tex(art.ill as HTMLCanvasElement, true)];
-    for (const t of this.skins) { t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
-    this.people = new Pool(scene, figure);
-    this.bad = art.popups.map((f) => f.map((c) => new THREE.MeshBasicMaterial({ map: tex(c, true), alphaTest: 0.4 })));
-    this.glass = this.bad.map((f) => f.map((m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.35; c.alphaTest = 0.1; c.depthWrite = false; return c; }));
-    const card = new THREE.PlaneGeometry(1, 1);
-    this.popups = new Pool(scene, () => new THREE.Mesh(card, this.bad[0][0]) as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>);
-    for (const k of Object.keys(art.guns) as GunKind[]) this.solids[k] = solid(art.guns[k].img);
-    this.arms = new Pool(scene, () => new THREE.Mesh(this.solids.rifle, painted));
-    const beam = new THREE.BoxGeometry(1, 1, 1);
-    this.lines = new Pool(scene, () => new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })));
-    for (const n of [0, 1]) { const [c, g] = canvas(32, 32); byteIcon(g, 16, 16, 32, n > 0); this.iconMats[`byte${n}`] = new THREE.SpriteMaterial({ map: tex(c, true) }); }
-    for (const k of ['freeze', 'wall', 'nade']) { const [c, g] = canvas(96, 96); itemIcon(g, k, 48, 48, 84); this.iconMats[k] = new THREE.SpriteMaterial({ map: tex(c) }); }
-    this.icons = new Pool(scene, () => new THREE.Sprite(this.iconMats.freeze));
-    this.cubes = new THREE.InstancedMesh(beam, new THREE.MeshBasicMaterial(), 900);
-    const [sc, sg] = canvas(64, 64);
-    const round = sg.createRadialGradient(32, 32, 6, 32, 32, 31);
-    round.addColorStop(0, '#000a'); round.addColorStop(1, '#0000');
-    sg.fillStyle = round; sg.fillRect(0, 0, 64, 64);
-    this.shades = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex(sc), transparent: true, depthWrite: false }), 200);
-    for (const i of [this.cubes, this.shades]) { i.frustumCulled = false; scene.add(i); }
-    this.cubes.setColorAt(0, this.c.set('#fff'));
+    const [w, h] = [SHEET.w * 12, SHEET.h * CAST.length];
+    this.folk = new Atlas(w * 2, h + 48, true, 0);
+    this.team = this.folk.add(art.team as HTMLImageElement);
+    this.folk.add(art.ill as HTMLCanvasElement);
+    this.bad = art.popups.map((f) => f.map((c) => this.folk.add(c)));
+    this.people = new Cards(stage, this.folk, 160, 'stand');
+    this.ghosts = new Cards(stage, this.folk, 160, 'stand', false, false, 0, { hide: false });
+
+    const mark = (name: string, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void) => { const [c, g] = canvas(w, h); paint(g); this.marks[name] = this.signs.add(c); };
+    mark('pointer', 150, 220, (g) => {
+      g.scale(9, 9); g.translate(1.5, 1.5);
+      g.beginPath();
+      for (const [x, y] of [[0, 0], [0, 17], [4, 13.2], [7, 20], [10, 18.7], [7.1, 12.2], [12.4, 12.2]]) g.lineTo(x, y);
+      g.closePath(); g.lineJoin = 'round'; g.strokeStyle = '#2b1a30'; g.lineWidth = 2.2; g.stroke(); g.fillStyle = '#fff'; g.fill();
+    });
+    for (const n of [0, 1]) mark(`byte${n}`, 128, 128, (g) => byteIcon(g, 64, 64, 128, n > 0));
+    for (const k of ['freeze', 'wall', 'nade']) mark(k, 96, 96, (g) => itemIcon(g, k, 48, 48, 84));
+    mark('shade', 64, 64, (g) => {
+      const round = g.createRadialGradient(32, 32, 6, 32, 32, 31);
+      round.addColorStop(0, '#000a'); round.addColorStop(1, '#0000');
+      g.fillStyle = round; g.fillRect(0, 0, 64, 64);
+    });
+    for (const [name, color] of [['way', '#ffd447'], ['hunt', '#c8ff4a']]) mark(name, 96, 96, (g) => {
+      g.translate(48, 48); g.scale(96, 96); g.fillStyle = color;
+      g.beginPath(); for (const [x, y] of [[0.42, 0], [-0.26, -0.34], [-0.1, 0], [-0.26, 0.34]]) g.lineTo(x, y); g.fill();
+    });
+    this.shades = new Cards(stage, this.signs, 200, 'lie');
+    this.icons = new Cards(stage, this.signs, 200, 'face');
+    this.way = new Cards(stage, this.signs, 1, 'lie', false, true);
+    this.pointer = new Cards(stage, this.signs, 1, 'stand', false, false, 0, { hazy: false });
+    this.arms = new Reliefs(stage, (k) => art.guns[k as GunKind].img, 40);
+    this.arms.fire(null);
+    this.cubes = new Blocks(stage, 900, false);
+    this.lines = new Blocks(stage, 200, false, 1, { fading: true });
 
     const size = FLOOR.half * 2 * FLOOR.k;
     const [fc, fg] = canvas(size, size);
-    const ft = tex(fc);
-    ft.generateMipmaps = false;
-    ft.minFilter = THREE.LinearFilter;
-    const fm = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.half * 2 * U, FLOOR.half * 2 * U).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false }));
-    fm.position.y = 0.012;
-    fm.renderOrder = -1;
-    scene.add(fm);
-    this.spot = { c: fg, t: ft, m: fm, age: 9 };
+    this.spot = { c: fg, sheet: new Sheet(stage, fc, FLOOR.half * 2 * U, FLOOR.half * 2 * U, false), age: 9 };
 
-    this.crash = new THREE.Group();
     const [bc, bg] = canvas(1200, 160);
     bg.fillStyle = '#0f5be0'; bg.fillRect(0, 0, 1200, 160);
     bg.fillStyle = '#fff'; bg.textBaseline = 'top';
     bg.font = `400 96px ${FONT}`; bg.fillText(':(', 330, 18);
     bg.font = `600 24px ${FONT}`; bg.fillText(T.crash[0], 450, 48); bg.fillText(T.crash[1], 450, 84);
-    const blue = new THREE.MeshBasicMaterial({ color: '#0f5be0', fog: false });
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(COLS, 4), new THREE.MeshBasicMaterial({ map: tex(bc), fog: false, side: THREE.DoubleSide }));
-    front.position.set(COLS / 2, 2, 0);
-    front.rotation.y = Math.PI;
-    const lid = new THREE.Mesh(new THREE.PlaneGeometry(COLS, 40).rotateX(-Math.PI / 2), blue);
-    lid.position.set(COLS / 2, 4, 20);
-    this.crash.add(front, lid);
-    scene.add(this.crash);
-
-    const [cc, cg] = canvas(150, 220);
-    cg.scale(9, 9); cg.translate(1.5, 1.5);
-    cg.beginPath();
-    for (const [x, y] of [[0, 0], [0, 17], [4, 13.2], [7, 20], [10, 18.7], [7.1, 12.2], [12.4, 12.2]]) cg.lineTo(x, y);
-    cg.closePath(); cg.lineJoin = 'round'; cg.strokeStyle = '#2b1a30'; cg.lineWidth = 2.2; cg.stroke(); cg.fillStyle = '#fff'; cg.fill();
-    this.cursor = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.8).translate(1.1, -1.7, 0), new THREE.MeshBasicMaterial({ map: tex(cc), alphaTest: 0.4, fog: false, side: THREE.DoubleSide }));
-    scene.add(this.cursor);
-
-    const tip = new THREE.Shape();
-    for (const [x, y] of [[0.42, 0], [-0.26, -0.34], [-0.1, 0], [-0.26, 0.34]]) tip.lineTo(x, y);
-    this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(tip).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd447', depthTest: false, transparent: true, side: THREE.DoubleSide }));
-    this.arrow.renderOrder = 5;
-    scene.add(this.arrow);
-
-    this.held.scale.setScalar(0.0122);
-    const lamp = new THREE.DirectionalLight('#fff', 1.6);
-    lamp.position.set(2, 4, 3);
-    this.hands.add(new THREE.HemisphereLight('#fff', '#aab', 2.6), lamp, this.held);
+    const blue = new Atlas(1232, 192, false, 8);
+    const front = blue.add(bc);
+    this.crash = new Shapes(stage, blue, false, { lit: false, hazy: false });
+    this.crash.face([COLS, 0, 0], [0, 0, 0], [0, 4, 0], [COLS, 4, 0], [0, 0, -1], front);
+    this.crash.face([0, 0, 0], [COLS, 0, 0], [COLS, 4, 0], [0, 4, 0], [0, 0, 1], { ...front, l: front.r, r: front.l });
+    this.crash.face([0, 4, 40], [COLS, 4, 40], [COLS, 4, 0], [0, 4, 0], [0, 1, 0], '#0f5be0');
+    this.crash.weld();
   }
 
   private build(): void {
     const grid = buildGrid();
     const at = (c: number, r: number) => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? WALL : grid[r * COLS + c]);
     const isWall = (c: number, r: number) => at(c, r) === WALL && !(c >= 0 && r >= 0 && c < COLS && r < ROWS && PROP_CELLS[r * COLS + c]);
-    const floors = new THREE.Group();
     for (let chunk = 0; chunk < ROWS / CHUNK; chunk++) {
-      const q = new Quads();
-      const pos: number[] = [];
-      const uv: number[] = [];
+      const walls = new Shapes(this.stage, null, false);
+      const q = new Quads(walls);
+      const free: [number, number][] = [];
       for (let r = chunk * CHUNK; r < (chunk + 1) * CHUNK; r++) for (let c = 0; c < COLS; c++) {
         const [x, z] = [c * CELL, r * CELL];
         const k = LOOKS[lookAt(r)];
@@ -287,67 +201,66 @@ export class Deep {
             q.wall(k.face, nx, nz, other, 0, CELL, -DEPTH, -26);
             q.wall('#ffd447', nx, nz, other, 0, CELL, -6, 0, 0.4);
           });
-        } else {
-          const [u0, u1] = [c / COLS, (c + 1) / COLS];
-          const [v0, v1] = [1 - (r - chunk * CHUNK) / CHUNK, 1 - (r + 1 - chunk * CHUNK) / CHUNK];
-          for (const [a, b, u, v] of [[c, r + 1, u0, v1], [c + 1, r + 1, u1, v1], [c + 1, r, u1, v0], [c, r + 1, u0, v1], [c + 1, r, u1, v0], [c, r, u0, v0]]) { pos.push(a, 0, b); uv.push(u, v); }
-        }
+        } else free.push([c, r]);
       }
-      this.scene.add(q.mesh(painted));
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
-      this.grounds.push(m);
-      floors.add(m);
+      walls.weld();
+      this.cells.push(free);
+      this.grounds.push(null);
     }
-    this.scene.add(floors);
 
     // The blocks of the page. The low ones look as they do from above, the tall ones stand up like billboards.
-    const part = (img: HTMLCanvasElement, x: number, y: number, w: number, h: number) => { const [c, g] = canvas(w, h); g.drawImage(img, x, y, w, h, 0, 0, w, h); return new THREE.MeshLambertMaterial({ map: tex(c) }); };
-    PROPS.forEach((p, n) => {
+    const part = (img: HTMLCanvasElement, x: number, y: number, w: number, h: number) => { const [c, g] = canvas(w, h); g.drawImage(img, x, y, w, h, 0, 0, w, h); return c; };
+    const pics: HTMLCanvasElement[] = [];
+    const boxes = PROPS.map((p, n) => {
       const [w, d] = [p.w * CELL, p.h * CELL];
       const high = p.up ? p.up * STEP : TALL_UP;
-      let mats: THREE.Material[];
-      if (p.up) {
-        const { img, h } = propArt(p, n, 2);
-        const lid = part(img, 4, 4, w * 2 - 8, d * 2 - 8);
-        const side = part(img, 4, d * 2, w * 2 - 8, h * 2 - 4);
-        const end = part(img, 4, d * 2, Math.min(w, d) * 2 - 8, h * 2 - 4);
-        mats = [end, end, lid, lid, side, side];
-      } else {
-        const face = part(propArt({ ...p, h: 2 }, n, 2).img, 2, 2, w * 2 - 4, 2 * CELL * 2 - 6);
-        const plain = new THREE.MeshLambertMaterial({ color: p.kind === 'video' ? '#1d1722' : p.kind === 'ad' ? '#c9542a' : '#d8c8b0' });
-        mats = [plain, plain, plain, plain, face, face];
-      }
-      const b = new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.04, high * U, p.h - 0.04), mats);
-      b.position.set(p.c + p.w / 2, (high * U) / 2, p.r + p.h / 2);
-      this.scene.add(b);
+      const take = (...a: Parameters<typeof part>) => pics.push(part(...a)) - 1;
+      if (!p.up) return { p, high, side: take(propArt({ ...p, h: 2 }, n, 2).img, 2, 2, w * 2 - 4, 2 * CELL * 2 - 6), plain: p.kind === 'video' ? '#1d1722' : p.kind === 'ad' ? '#c9542a' : '#d8c8b0' };
+      const { img, h } = propArt(p, n, 2);
+      return { p, high, side: take(img, 4, d * 2, w * 2 - 8, h * 2 - 4), lid: take(img, 4, 4, w * 2 - 8, d * 2 - 8), end: take(img, 4, d * 2, Math.min(w, d) * 2 - 8, h * 2 - 4) };
     });
+    // The high ones first, that way they take the least room.
+    const all = new Atlas(4096, 2048, false, 16);
+    const spots: Spot[] = [];
+    for (const n of pics.map((_, n) => n).sort((a, b) => pics[b].height - pics[a].height)) spots[n] = all.add(pics[n]);
+    const blocks = new Shapes(this.stage, all, false);
+    for (const { p, high, side, lid, end, plain } of boxes) {
+      const [s, e, t] = [spots[side], plain ?? spots[end!], plain ?? spots[lid!]];
+      blocks.box(p.c + 0.02, 0, p.r + 0.02, p.w - 0.04, high * U, p.h - 0.04, s, e, s, e, t);
+    }
+    blocks.weld();
     this.gates = GATES.map((q) => {
       if (!q) return null;
       const [c, g] = canvas(q.w * 80, GATE_UP * 2);
-      const t = tex(c);
-      const face = new THREE.MeshLambertMaterial({ map: t });
-      const plain = new THREE.MeshLambertMaterial({ color: '#cfd8e8' });
-      const box = new THREE.Mesh(new THREE.BoxGeometry(q.w, GATE_UP * U, q.h * 0.5), [plain, plain, plain, plain, face, face]);
-      this.scene.add(box);
-      return { box, c: g, t, at: -1 };
+      const art = new Atlas(q.w * 80 + 32, GATE_UP * 2 + 24, false, 8);
+      const spot = art.add(c);
+      const piece = new Shapes(this.stage, art, false);
+      piece.box(q.c, -GATE_UP * U, q.r + q.h * 0.75 - 0.5, q.w, GATE_UP * U, q.h * 0.5, spot, '#cfd8e8', spot, '#cfd8e8', '#cfd8e8');
+      piece.weld();
+      return { piece, art, spot, c: g, at: -1 };
     });
+  }
+  /** The ground where one can stand. Where there is a hole, there is none. */
+  private lay(n: number): Ground {
+    const pic = groundArt(n, 1);
+    const art = new Atlas(pic.width + 32, pic.height + 32, false, 8);
+    const { l, t, r, b } = art.add(pic);
+    const piece = new Shapes(this.stage, art, false, { lit: false });
+    const [u, v] = [(r - l) / COLS, (b - t) / CHUNK];
+    for (const [c, row] of this.cells[n]) {
+      const q = row - n * CHUNK;
+      piece.face([c, 0, row + 1], [c + 1, 0, row + 1], [c + 1, 0, row], [c, 0, row], [0, 1, 0], { l: l + c * u, r: l + (c + 1) * u, t: t + q * v, b: t + (q + 1) * v });
+    }
+    piece.weld();
+    return { art, piece };
   }
 
   size(w: number, h: number): void {
-    this.dpr = Math.min(2, devicePixelRatio || 1);
     this.w = w;
     this.h = h;
-    this.gl.setPixelRatio(this.dpr);
-    this.gl.setSize(w, h, false);
-    this.top.width = Math.round(w * this.dpr);
-    this.top.height = Math.round(h * this.dpr);
-    this.camera.aspect = this.handCam.aspect = w / h;
-    this.camera.fov = w < h ? 74 : 60;
-    this.camera.updateProjectionMatrix();
-    this.handCam.updateProjectionMatrix();
+    this.stage.resize(w, h);
+    this.dpr = fillWindow(this.top);
+    this.fov = w < h ? 74 : 60;
   }
   reset(): void {
     this.yaw = -Math.PI / 2;
@@ -392,23 +305,22 @@ export class Deep {
       cy = (free ? py : y) - fy * cp * this.back;
       cz = eye + 14 + sp * this.back;
     }
-    const s = this.shake;
-    this.camera.position.set((cx + (Math.random() - 0.5) * s) * U, (cz + (Math.random() - 0.5) * s) * U, cy * U);
-    this.v.set(this.camera.position.x + fx * Math.cos(this.pitch), this.camera.position.y - Math.sin(this.pitch), this.camera.position.z + fy * Math.cos(this.pitch));
-    this.camera.lookAt(this.v);
-    this.camera.updateMatrixWorld();
+    const [jx, jy] = this.art.cam.jitter().map((v) => (v / this.art.cam.scale) * this.shake);
+    this.cam = { x: (cx + jx) * U, y: (cz + jy) * U, z: cy * U };
+    this.stage.look({ ...this.cam, yaw: this.yaw + Math.PI / 2, pitch: -this.pitch, fov: this.fov });
   }
   /** A place in the round, on the screen: x, y, and how many screen pixels one map pixel takes there. Null behind the camera. */
   spotOf(x: number, y: number, up: number): [number, number, number] | null {
-    this.v.set(x * U, up * U, y * U).applyMatrix4(this.camera.matrixWorldInverse);
-    const depth = -this.v.z;
+    const { cam } = this;
+    const cp = Math.cos(this.pitch);
+    const depth = (x * U - cam.x) * Math.cos(this.yaw) * cp + (y * U - cam.z) * Math.sin(this.yaw) * cp - (up * U - cam.y) * Math.sin(this.pitch);
     if (depth < 0.4) return null;
-    this.v.applyMatrix4(this.camera.projectionMatrix);
-    return [((this.v.x + 1) / 2) * this.w, ((1 - this.v.y) / 2) * this.h, (this.h / 2 / Math.tan((this.camera.fov * Math.PI) / 360) / depth) * U];
+    const at = this.stage.spot(x * U, up * U, y * U);
+    return at && [...at, (this.h / 2 / Math.tan((this.fov * Math.PI) / 360) / depth) * U];
   }
   /** Which way to shoot to hit what is in the middle of the screen. */
   aim(sim: Sim, me: Person): number {
-    const p = this.camera.position;
+    const p = this.cam;
     const [x, y, h] = [p.x * CELL, p.z * CELL, p.y * CELL];
     const cp = Math.cos(this.pitch);
     const [dx, dy, dh] = [Math.cos(this.yaw) * cp, Math.sin(this.yaw) * cp, -Math.sin(this.pitch)];
@@ -428,63 +340,48 @@ export class Deep {
 
   // ---- a frame ------------------------------------------------------------------------
   private cube(color: string, x: number, y: number, up: number, w: number, h = w, d = w, turn = 0): void {
-    if (this.nCubes >= 900) return;
-    this.q.setFromAxisAngle(this.v.set(0, 1, 0), -turn);
-    this.cubes.setMatrixAt(this.nCubes, this.m.compose(this.v.set(x * U, up * U, y * U), this.q, this.s.set(w * U, h * U, d * U)));
-    this.cubes.setColorAt(this.nCubes++, this.c.set(color));
+    this.cubes.put(x * U, up * U, y * U, w * U, h * U, d * U, color, -turn);
   }
   private shade(x: number, y: number, up: number, r: number): void {
-    if (this.nShades >= 200) return;
-    this.q.identity();
-    this.shades.setMatrixAt(this.nShades++, this.m.compose(this.v.set(x * U, up * U + 0.02, y * U), this.q, this.s.set(r * 2.6 * U, 1, r * 2.6 * U)));
+    this.shades.put({ x: x * U, y: up * U + 0.02, z: y * U, w: r * 2.6 * U, h: r * 2.6 * U, spot: this.marks.shade });
   }
   /** A gun in the round. */
   private arm(kind: GunKind, x: number, y: number, up: number, a: number, k = 1.35, roll = 0): void {
-    const o = this.arms.next();
-    o.geometry = this.solids[kind];
-    o.position.set(x * U, up * U, y * U);
-    o.rotation.set(0, -a, roll, 'YXZ');
-    o.scale.setScalar(k * U);
+    this.arms.put(kind, x * U, up * U, y * U, k * U, a + Math.PI / 2, roll);
   }
   private line(x: number, y: number, h: number, x2: number, y2: number, h2: number, color: string, thick: number, alpha: number): void {
-    const o = this.lines.next();
-    o.position.set(((x + x2) / 2) * U, ((h + h2) / 2) * U, ((y + y2) / 2) * U);
-    o.lookAt(x2 * U, h2 * U, y2 * U);
-    o.scale.set(thick * U, thick * U, Math.hypot(x2 - x, y2 - y, h2 - h) * U);
-    o.material.color.set(color);
-    o.material.opacity = alpha;
+    this.lines.beam(x * U, h * U, y * U, x2 * U, h2 * U, y2 * U, thick * U, color, alpha);
+  }
+  private icon(name: string, x: number, y: number, up: number, size: number): void {
+    this.icons.put({ x: x * U, y: up * U, z: y * U, w: size, h: size, spot: this.marks[name] });
+  }
+  /** A card that faces the camera, by its middle, tipped over around it. */
+  private stand(spot: Spot, x: number, y: number, up: number, w: number, h: number, flip: boolean, fade = 1, tip = 0): void {
+    const turn = this.turned(x, y);
+    const side = (Math.sin(tip) * h) / 2;
+    (fade > 0.4 ? this.people : this.ghosts).put({ x: (x + side * Math.cos(turn)) * U, y: (up - (Math.cos(tip) * h) / 2) * U, z: (y - side * Math.sin(turn)) * U, w: w * U, h: h * U, spot, flip, turn, tip, fade });
   }
   /** One picture of the sheet as a standing card. */
   private card(ill: boolean, row: number, a: number, step: number, x: number, y: number, up: number, k: number, alpha = 1, lie = 0): void {
-    const o = this.people.next();
-    const map = this.skins[+ill];
-    if (o.material.map !== map) { o.material.map = map; o.material.needsUpdate = true; }
-    o.material.opacity = alpha;
-    o.material.depthWrite = alpha > 0.4;
     const off = a - this.look(x, y);
     const [ahead, right] = [Math.cos(off), Math.sin(off)];
     const col = Math.abs(right) > Math.abs(ahead) * 1.1 ? 1 : ahead > 0 ? 2 : 0;
-    const uv = o.geometry.attributes.uv as THREE.BufferAttribute;
-    let [l, r] = [(col * 4 + step) / 12, (col * 4 + step + 1) / 12];
-    if (col === 1 && right < 0) [l, r] = [r, l];
-    const [t, b] = [1 - row / CAST.length, 1 - (row + 1) / CAST.length];
-    uv.setXY(0, l, t); uv.setXY(1, r, t); uv.setXY(2, l, b); uv.setXY(3, r, b);
-    uv.needsUpdate = true;
+    // The sick ones are on the right half.
+    const [u, v] = [(this.team.r - this.team.l) / 12, (this.team.b - this.team.t) / CAST.length];
+    const l = (ill ? 0.5 : 0) + (col * 4 + step) * u;
     const [w, h] = [SHEET.w * k, SHEET.h * k];
     // The feet are a little above the lower edge of the picture.
     const foot = (SHEET.h - SHEET.ay) * k;
-    o.position.set(x * U, (up + (lie ? 14 : h / 2 - foot)) * U, y * U);
-    o.rotation.set(0, this.turned(x, y), lie, 'YXZ');
-    o.scale.set(w * U, h * U, 1);
+    this.stand({ l, r: l + u, t: row * v, b: (row + 1) * v }, x, y, up + (lie ? 14 : h / 2 - foot), w, h, col === 1 && right < 0, alpha, lie);
   }
   /** The direction in which the camera sees this place, and how a card there has to turn. */
   private look(x: number, y: number): number {
-    const p = this.camera.position;
+    const p = this.cam;
     return Math.atan2(y - p.z * CELL, x - p.x * CELL);
   }
   /** Closer to the camera than the player is. */
   private between(x: number, y: number): boolean {
-    const p = this.camera.position;
+    const p = this.cam;
     const [dx, dy] = [x - p.x * CELL, y - p.z * CELL];
     const ahead = dx * Math.cos(this.yaw) + dy * Math.sin(this.yaw);
     if (this.eyes || this.back < 60) return Math.hypot(dx, dy) < 52;
@@ -493,7 +390,7 @@ export class Deep {
   private turned(x: number, y: number): number { return -this.look(x, y) - Math.PI / 2; }
 
   draw(sim: Sim, dt: number, mix: number): void {
-    const { art, scene } = this;
+    const { art } = this;
     const { s } = sim;
     const me = s.people[art.me];
     art.age(sim, dt);
@@ -501,44 +398,41 @@ export class Deep {
     const [mx, my] = me.pit ? [me.bx, me.by] : at(me);
     art.cam.x = mx;
     art.cam.y = my;
-    this.shake = art.shake * (this.eyes ? 0.35 : 0.7);
-    art.shake *= Math.exp(-dt * 9);
+    for (const c of [this.people, this.ghosts, this.shades, this.icons, this.way, this.pointer, this.arms, this.cubes, this.lines]) c.begin();
+    this.shake = this.eyes ? 0.35 : 0.7;
     this.place(sim, me, mx, my, dt);
+    art.cam.settle(dt, 0, 9);
     const t = art.t;
 
     // Light and haze of this part of the page.
-    this.tint.lerp(this.c.set(LOOKS[lookAt(my / CELL)].rim), 1 - Math.exp(-dt * 2));
-    this.fog.color.copy(this.tint);
-    scene.background = this.tint;
+    const haze = this.tint.to(LOOKS[lookAt(my / CELL)].rim, 1 - Math.exp(-dt * 2));
+    this.stage.air(haze, [haze, 12, 34]);
     const near = Math.floor(my / CELL / CHUNK);
     this.grounds.forEach((g, n) => {
-      const mat = g.material as THREE.MeshBasicMaterial;
-      const on = Math.abs(n - near) < 4;
-      g.visible = on;
-      if (on && !mat.map) { mat.map = tex(groundArt(n, 1)); mat.needsUpdate = true; }
-      else if (!on && mat.map) { mat.map.dispose(); mat.map = null; mat.needsUpdate = true; }
+      if (Math.abs(n - near) < 4) this.grounds[n] ??= this.lay(n);
+      else if (g) { g.piece.dispose(); g.art.dispose(); this.grounds[n] = null; }
     });
     this.floor(sim, dt, mx, my);
     GATES.forEach((q, n) => {
       const g = this.gates[n];
       if (!g || !q) return;
       const h = 1 - art.sunk[n];
-      g.box.visible = h > 0.01;
-      g.box.position.set(q.c + q.w / 2, (h - 0.5) * GATE_UP * U, q.r + q.h - 0.5);
+      g.piece.visible = h > 0.01;
+      g.piece.at(0, h * GATE_UP * U, 0);
       const done = Math.floor(gateDone(s, n) * 100);
-      if (done !== g.at) { g.at = done; this.gateFace(g.c, q.w * CELL, T.gates[n] || T.shop.shop, done / 100); g.t.needsUpdate = true; }
+      if (done !== g.at) { g.at = done; this.gateFace(g.c, q.w * CELL, T.gates[n] || T.shop.shop, done / 100); g.art.swap(g.spot, g.c.canvas); }
     });
-    this.crash.visible = s.crash < my + 1400;
-    this.crash.position.z = s.crash * U;
-    if (this.crash.visible) for (let c = 0; c < COLS * 2; c++) if (chance(c, Math.floor(t * 10), 1) < 0.5) this.cube(chance(c, Math.floor(t * 10), 2) < 0.5 ? '#fff' : '#7fc4ff', c * 20 + 10, s.crash - 6, chance(c, Math.floor(t * 10), 3) * 170, 18, 8, 8);
-    const come = s.stage === 3 && (s.phase !== 'run' || !!art.click);
-    this.cursor.visible = come;
-    if (come) {
+    const fallen = s.crash < my + 1400;
+    this.crash.visible = fallen;
+    this.crash.at(0, 0, s.crash * U);
+    if (fallen) for (let c = 0; c < COLS * 2; c++) if (chance(c, Math.floor(t * 10), 1) < 0.5) this.cube(chance(c, Math.floor(t * 10), 2) < 0.5 ? '#fff' : '#7fc4ff', c * 20 + 10, s.crash - 6, chance(c, Math.floor(t * 10), 3) * 170, 18, 8, 8);
+    if (s.stage === 3 && (s.phase !== 'run' || !!art.click)) {
       let lift = 1000 * (1 - (s.phase === 'hold' ? s.done : 1)) ** 1.6 + 150 + Math.sin(t * 2.4) * 7;
       if (s.phase === 'board' && s.board < 0.35) lift *= s.board / 0.35;
       if (s.phase === 'over' && s.escaped) lift = 0;
-      this.cursor.position.set(PAD.x * U, lift * U + 3.4, PAD.y * U);
-      this.cursor.rotation.y = this.turned(PAD.x, PAD.y);
+      // Its tip is over the button, the rest of it to the right.
+      const turn = this.turned(PAD.x, PAD.y);
+      this.pointer.put({ x: PAD.x * U + 1.1 * Math.cos(turn), y: lift * U - 0.2, z: PAD.y * U - 1.1 * Math.sin(turn), w: 2.6, h: 3.8, spot: this.marks.pointer, turn });
       this.shade(PAD.x + 20, PAD.y + 10, 1, 60);
     }
 
@@ -546,7 +440,6 @@ export class Deep {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, this.top.width, this.top.height);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.camera.matrixWorldInverse.copy(this.camera.matrixWorld).invert();
 
     for (const p of s.people) if (!p.escaped) this.person(sim, p, at(p), p === me, mix);
     for (const z of s.popups) {
@@ -554,13 +447,10 @@ export class Deep {
       if (Math.hypot(x - mx, y - my) > 1350) continue;
       const k = z.kind === 2 ? 1.75 : 1.35;
       const f = z.off ? 1 : z.climb ? Math.floor(z.climb * 12) % 2 : z.claw ? 2 : Math.floor(z.walk * (z.kind === 1 ? 9 : 6)) % 2;
-      const o = this.popups.next();
-      o.material = (!this.eyes && this.back >= 60 && this.between(x, y) ? this.glass : this.bad)[z.kind][f];
-      o.position.set(x * U, (z.up + 20 * k - 3 + (f === 1 && !z.ice ? 2 : 0)) * U, y * U);
-      o.rotation.set(0, this.turned(x, y), z.slow && !z.ice && !z.daze ? Math.sin(t * 40) * 0.07 : 0, 'YXZ');
       // They look to the right of their picture; on this side of the camera that is the way they walk.
       const [hx, hy] = [x - z.ox || z.face, y - z.oy];
-      o.scale.set((Math.sin(Math.atan2(hy, hx) - this.look(x, y)) < 0 ? -40 : 40) * k * U, 40 * k * U, 1);
+      const glass = !this.eyes && this.back >= 60 && this.between(x, y);
+      this.stand(this.bad[z.kind][f], x, y, z.up + 20 * k - 3 + (f === 1 && !z.ice ? 2 : 0), 40 * k, 40 * k, Math.sin(Math.atan2(hy, hx) - this.look(x, y)) < 0, glass ? 0.35 : 1, z.slow && !z.ice && !z.daze ? Math.sin(t * 40) * 0.07 : 0);
       this.shade(x, y, sim.level(x, y), POPUPS[z.kind].r + 3);
       if (z.ice) this.ice(x, y, z.up, POPUPS[z.kind].r + 7);
       if (z.daze || z.mark || z.claw) this.on(x, y, z.up + 40 * k, (g) => {
@@ -578,10 +468,10 @@ export class Deep {
     }
     for (const b of s.bolts) {
       const [x, y] = at(b);
-      if (b.kind === 'nade') { const o = this.icons.next(); o.material = this.iconMats.nade; o.position.set(x * U, (16 + toss(b.t)) * U, y * U); o.scale.setScalar(0.6); }
+      if (b.kind === 'nade') this.icon('nade', x, y, 16 + toss(b.t), 0.6);
       else if (b.kind === 'pin') { this.arm('pinMine', x, y, 13, t, 1.4); if (Math.floor(t * 3) % 2) this.cube('#fff', x, y, 30, 6); }
       else if (b.kind === 'crawler') this.arm('webCrawler', x, y, 11 + Math.abs(Math.sin(t * 18 + b.id)) * 5, Math.atan2(b.dy, b.dx), 1.4);
-      else if (b.kind === 'dart') { const o = this.arms.next(); o.geometry = this.solids.dart; o.position.set(x * U, 26 * U, y * U); o.rotation.set(Math.PI / 2, 0, t * 22, 'XYZ'); o.scale.setScalar(1.5 * U); }
+      else if (b.kind === 'dart') this.arms.put('dart', x * U, 26 * U, y * U, 1.5 * U, Math.PI / 2, t * 22, Math.PI / 2);
       else { this.arm('rocket', x, y, 28, Math.atan2(b.dy, b.dx), 1.1); this.cube('#ffd447', x - b.dx * 20, y - b.dy * 20, 28, 7 + Math.random() * 6); }
       this.shade(x, y, 0, 9);
     }
@@ -591,16 +481,13 @@ export class Deep {
       const z = b.n > 10 ? 20 : 14;
       const up = sim.level(x, y);
       this.shade(x, y, up, z * 0.5);
-      const o = this.icons.next();
-      o.material = this.iconMats[`byte${b.id % 2}`];
-      o.position.set(x * U, (up + z * 0.6 + 3 + Math.abs(Math.sin(t * 4 + b.id)) * 5) * U, y * U);
-      o.scale.setScalar(z * U);
+      this.icon(`byte${b.id % 2}`, x, y, up + z * 0.6 + 3 + Math.abs(Math.sin(t * 4 + b.id)) * 5, z * U);
     }
     for (const k of s.pickups) {
       if (k.back > s.tick || Math.hypot(k.x - mx, k.y - my) > 1200) continue;
       const lift = 24 + Math.sin(t * 3 + k.x) * 3;
       this.shade(k.x, k.y, 0, 16);
-      if (isItem(k.kind)) { const o = this.icons.next(); o.material = this.iconMats[k.kind]; o.position.set(k.x * U, lift * U, k.y * U); o.scale.setScalar(0.85); }
+      if (isItem(k.kind)) this.icon(k.kind, k.x, k.y, lift, 0.85);
       else this.arm(k.kind, k.x, k.y, lift, t * 1.4, 1.6);
       if (Math.hypot(k.x - mx, k.y - my) < 230 && sim.sees(me, k)) this.name(isItem(k.kind) ? T.items[k.kind] : T.guns[k.kind], k.x, k.y, 56, '#ffd447', 14);
     }
@@ -637,16 +524,11 @@ export class Deep {
     }
 
     this.guide(sim, me, mx, my);
-    for (const p of [this.people, this.popups, this.arms, this.lines, this.icons]) p.rest();
-    this.cubes.count = this.nCubes;
-    this.cubes.instanceMatrix.needsUpdate = true;
-    this.cubes.instanceColor!.needsUpdate = true;
-    this.shades.count = this.nShades;
-    this.shades.instanceMatrix.needsUpdate = true;
-    this.nCubes = this.nShades = 0;
-    this.gl.clear();
-    this.gl.render(scene, this.camera);
     if (this.eyes && me.human && !me.pit && !me.escaped) this.hand(me, dt);
+    else this.arms.hold(null);
+    for (const c of [this.people, this.ghosts, this.shades, this.icons, this.way, this.pointer, this.arms, this.cubes, this.lines]) c.end();
+    this.stage.render();
+    this.stage.ease(dt * 1000);
     this.sights(sim, me);
   }
 
@@ -755,8 +637,8 @@ export class Deep {
     }
     c.globalAlpha = 1;
     // Behind the blue screen there is no page any more.
-    spot.m.position.set((x0 + FLOOR.half) * U, 0.012, (y0 + FLOOR.half) * U);
-    spot.t.needsUpdate = true;
+    spot.sheet.at((x0 + FLOOR.half) * U, 0.012, (y0 + FLOOR.half) * U);
+    spot.sheet.changed();
   }
   private gateFace(g: CanvasRenderingContext2D, w: number, title: string, done: number): void {
     g.setTransform(2, 0, 0, 2, 0, 0);
@@ -778,30 +660,29 @@ export class Deep {
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
     else if (s.phase === 'board' && Math.hypot(PAD.x - me.x, PAD.y - me.y) > PAD.r) v = [PAD.x - me.x, PAD.y - me.y];
     else if (s.stage === 1 && s.phase === 'hold' && Math.hypot(CAPTCHA.x - me.x, CAPTCHA.y - me.y) > CAPTCHA.r) v = [CAPTCHA.x - me.x, CAPTCHA.y - me.y];
-    this.arrow.visible = !!v && Math.hypot(v[0], v[1]) > 0;
-    if (!v || !this.arrow.visible) return;
+    if (!v || !Math.hypot(v[0], v[1])) return;
     this.art.turnTo(Math.atan2(v[1], v[0]));
     const a = this.art.way;
     const d = (this.eyes ? 92 : 62) + Math.sin(this.art.t * 6) * 4;
-    this.arrow.position.set((x + Math.cos(a) * d) * U, me.up * U + 0.06, (y + Math.sin(a) * d) * U);
-    this.arrow.rotation.y = -a;
-    (this.arrow.material as THREE.MeshBasicMaterial).color.set(me.human ? '#ffd447' : '#c8ff4a');
+    this.way.put({ x: (x + Math.cos(a) * d) * U, y: me.up * U + 0.06, z: (y + Math.sin(a) * d) * U, w: 1, h: 1, spot: this.marks[me.human ? 'way' : 'hunt'], turn: -a });
   }
 
   /** The gun in one's own hands. */
   private hand(me: Person, dt: number): void {
-    const { held, art } = this;
-    held.geometry = this.solids[me.gun];
-    held.scale.setScalar(0.0122 * Math.min(1, 30 / art.guns[me.gun].img.width));
+    const { arms, art } = this;
+    arms.hold(me.gun, null, 0, { size: 0.0122 * Math.min(1, 30 / art.guns[me.gun].img.width), rim: true });
     this.bob += Math.hypot(me.mx, me.my) * dt * 9;
     const kick = art.flash.has(me.id) && me.gun !== 'shield' ? 1 : 0;
     const swing = (art.swings.get(me.id) || 0) / 0.22;
     // The hammer goes in the left hand, where one can read it.
     const side = me.gun === 'hammer' ? -1 : 1;
-    held.position.set(side * (0.17 - swing * 0.12) + Math.sin(this.bob) * 0.006, -0.15 - Math.abs(Math.cos(this.bob)) * 0.008 - (me.reload ? 0.09 : 0) + swing * 0.08, -0.42 + kick * 0.035);
-    held.rotation.set((me.reload ? -0.5 : 0) + kick * 0.05 - swing * 1.1, Math.PI / 2 + side * 0.09, 0, 'XYZ');
-    this.gl.clearDepth();
-    this.gl.render(this.hands, this.handCam);
+    arms.sway(
+      side * (0.17 - swing * 0.12) + Math.sin(this.bob) * 0.006,
+      -0.15 - Math.abs(Math.cos(this.bob)) * 0.008 - (me.reload ? 0.09 : 0) + swing * 0.08,
+      0.42 - kick * 0.035,
+      (me.reload ? -0.5 : 0) + kick * 0.05 - swing * 1.1,
+      (side - 1) * 0.09,
+    );
   }
 
   /** The cross in the middle, what comes from outside the picture, and the look of having turned. */
