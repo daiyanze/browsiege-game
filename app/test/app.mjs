@@ -130,13 +130,43 @@ try {
   check('back pauses it', await ev(`return !${HIDDEN('paused')}`));
   await phone.back(); await home();
 
+  // The same finger on a plain page, to tell a deaf game from a finger that misses.
+  await sleep(800);
+  await phone.tap(...(await ev("const b = document.querySelector('a[href*=\"siege\"]').getBoundingClientRect(); return [(b.x + b.width / 2) / innerWidth, (b.y + b.height / 2) / innerHeight]")));
+  await sleep(2500);
+  check('a real tap opens a game from the list', (await ev('return location.pathname')).includes('siege'), await ev('return location.pathname'));
+  if ((await ev('return location.pathname')).includes('siege')) { await phone.back(); await home(); }
+
   await go('tide');
   const T = "const w = document.querySelector('iframe').contentWindow, g = w.__browsiege, u = g.layer.ui;";
   await until("document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick'");
   // Real taps, by the system: whether they reach the game is what matters here.
   const tap = async (key) => phone.tap(...(await ev(`${T} const b = u.hot.find((h) => h.key === '${key}').el.getBoundingClientRect(), f = document.querySelector('iframe').getBoundingClientRect(), k = f.width / w.innerWidth;
     return [(f.x + (b.x + b.width / 2) * k) / innerWidth, (f.y + (b.y + b.height / 2) * k) / innerHeight];`)));
-  await sleep(1200); phone.shot('4-tide-pick'); await tap('KeyE'); await sleep(900); await tap('Digit2'); await sleep(2500);
+  await sleep(1200);
+  // What reaches the page and the game inside it. The game stops every event, so this has to listen first.
+  await ev(`${T} window.seen = []; g.input.detach();
+    for (const [name, on] of [['page', window], ['game', w]]) for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'blur'])
+      on.addEventListener(t, (e) => { const p = e.changedTouches?.[0] || e; seen.push(name + ' ' + t + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY)); }, { capture: true, passive: true });
+    g.input.attach();`);
+  phone.shot('4-tide-pick');
+  await tap('KeyE'); await sleep(900);
+  const seen = await ev('return seen.splice(0)'), weapons = await ev(`${T} return u.hot.some((h) => h.key === 'Digit2')`);
+  check('a real tap reaches Popup Tide', weapons, seen.join(' | ') || 'nothing arrived');
+  if (weapons) await tap('Digit2');
+  else {
+    phone.shot('4-tide-stuck');
+    console.log('frame', await ev(`${T} const f = document.querySelector('iframe'); return [f.style.cssText, document.querySelector('meta[name=viewport]').content, innerWidth, innerHeight, visualViewport.scale, 'ontouchstart' in w, w.document.elementFromPoint(w.innerWidth / 2, w.innerHeight * .79)?.outerHTML.slice(0, 120)].join(' ; ')`));
+    for (const [name, js] of [['the same again', ''], ['no page scale', "document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,viewport-fit=cover'"], ['frame focused', "document.querySelector('iframe').focus()"]]) {
+      if (js) await ev(js);
+      await sleep(1500);
+      const there = await ev(`${T} return u.hot.some((h) => h.key === 'KeyE')`);
+      if (!there) break;
+      await tap('KeyE'); await sleep(900);
+      console.log(`tried ${name}:`, (await ev('return seen.splice(0)')).join(' | ') || 'nothing arrived');
+    }
+  }
+  await sleep(2500);
   check('Popup Tide runs after two real taps', (await ev(`${T} return g.debug().tide.phase`)) === 'fight', `${await ev(FPS)} frames a second, ${await ev(`${T} return innerWidth + ' wide, field ' + w.innerWidth + 'x' + w.innerHeight`)}`);
   phone.shot('4-tide');
   await phone.back(); await sleep(700);
