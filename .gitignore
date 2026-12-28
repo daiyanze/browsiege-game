@@ -6,8 +6,9 @@ dist-test
 dist-web
 dist-packs
 tools/skins/out
+dist-unpack
 dist-escape
 dist-hop
 dist-siege
-dist-unpack
+dist-combo
 dist-brawl

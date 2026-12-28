@@ -15,6 +15,8 @@ export interface Bit<K extends string> {
   r: number;
   color: string;
   a?: number;
+  /** How much faster it falls each second. */
+  fall?: number;
   word?: string;
 }
 /** Draws one kind of bit. `u` goes from 1 to 0 while it lasts. */
@@ -64,6 +66,7 @@ export class Bits<K extends string = never> {
       const u = b.t / b.of;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      if (b.fall) b.vy += b.fall * dt;
       g.globalAlpha = Math.min(1, u * 1.6);
       this.art[b.kind](g, b, u);
     }
