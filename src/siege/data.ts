@@ -322,7 +322,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'live', name: '直播间', about: '三面都有入口，轮流来',
+    id: 'live', name: '直播页', about: '三面都有入口，轮流来',
     ...draw(`
       ....>................
       ..........c..........
@@ -417,7 +417,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'trends', name: '热搜榜', about: '最后一关：三个入口，三次首领',
+    id: 'trends', name: '排行榜', about: '最后一关：三个入口，三次首领',
     ...draw(`
       ...........>..........
       >.....o...............
