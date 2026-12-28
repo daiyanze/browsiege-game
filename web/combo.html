@@ -56,6 +56,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #skills .empty{background:#0e2d33e0;box-shadow:inset 0 0 0 3px #ffffff50;color:#ffffffc0}
 #skills .empty canvas{display:none}
 .touch #skills i{display:none}
+#stick:not(.on){display:none}
 #stick{position:absolute;left:-56px;top:-56px;width:112px;height:112px;border-radius:50%;background:#13262b40;box-shadow:inset 0 0 0 3px #13262b90}
 #stick b{position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:#13262bcc}
 
@@ -119,7 +120,7 @@ td,th{padding:5px 14px;text-align:right}td:first-child{text-align:left}th{font-s
   <div id="top"><ul id="team"></ul><div id="goal"><span id="what"></span><div id="meter" hidden><div id="fill"></div></div></div><button id="pause"><i></i></button></div>
   <div id="banner" role="status"><div id="big"></div><div id="small"></div></div>
   <div id="dock"><div id="hand"><div id="held"></div><button id="drop" data-t="drop"></button></div><div id="skills"></div></div>
-  <div id="stick" hidden><b></b></div>
+  <div id="stick"><b></b></div>
 </div>
 <section class="panel" id="title"><h1 aria-label="组合键"><span>组</span><span>合</span><span>键</span></h1><p data-t="intro"></p><div id="cast"></div><p id="role"></p><div id="runs" class="runs"></div><p id="about" data-t="runHelp"></p><div class="row"><button class="go" id="start" data-t="start"></button></div><button class="plain" id="goon" hidden></button><p id="help"></p><details><summary data-t="recipes"></summary><ul class="recipes"></ul></details></section>
 <section class="panel" id="paused" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-t="resume"></button></div><div class="row"><button class="plain" id="restart" data-t="restart"></button><button class="plain" id="leave" data-t="change"></button><button class="plain mute" data-t="soundOff"></button></div><ul class="recipes"></ul></section>

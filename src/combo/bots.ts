@@ -1,6 +1,6 @@
 // The minds of teammates. They get the state of the round, as a player does, and give back an
 // Input. They are slower than a good player on purpose, and leave the keycaps near one alone.
-import type { Rng } from '../engine/rng';
+import type { Rng } from '../engine';
 import { BOSS, H, HP, HZ, KEYS, MAX_LEVEL, NEAR, SHOT, SKILLS, SLOTS, W, comboOf, type Combo, type Key } from './data';
 import { levelOf, trapAt, within } from './maps';
 import { gapAt, idle, inBar, inGap, inLane, oddTile, type Input, type Person, type Sim, type Skill } from './sim';

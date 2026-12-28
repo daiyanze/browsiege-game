@@ -1,6 +1,7 @@
 // Little films for the list of skills. Each is a tiny round of the real game, played over and over,
 // so what it shows is always what the skill does. Only those that can be seen are running.
-import type { HeroId } from '../escape/heroes';
+import { Loop } from '../engine';
+import type { HeroId } from '../content/cast';
 import { COMBOS, H, HP, HZ, SKILLS, W, mainKey, type Combo, type FoeKind } from './data';
 import { Renderer } from './render';
 import { Sim, idle, type Person } from './sim';
@@ -78,7 +79,7 @@ export class Demo {
   private steps = 0;
   /** Steps since the last foe was gone. */
   private empty = 0;
-  private owed = 0;
+  private clock = new Loop(undefined, HZ);
 
   constructor(readonly id: Combo, canvas: HTMLCanvasElement, sheet: HTMLImageElement, floor: HTMLCanvasElement) {
     this.art = new Renderer(canvas, sheet, floor);
@@ -114,9 +115,10 @@ export class Demo {
       if (!scene.walk) f.act = Infinity;
     }
     scene.set?.(sim, s.people[0]);
-    this.steps = this.owed = this.empty = 0;
+    this.steps = this.empty = 0;
+    this.clock.reset();
     this.art.reset();
-    this.art.cam = { ...MID };
+    this.art.look(MID);
   }
 
   step(): void {
@@ -149,12 +151,10 @@ export class Demo {
   }
   /** Lets time pass and shows where it has got to. */
   play(dt: number): void {
-    this.owed += dt;
-    while (this.owed >= 1 / HZ) {
-      this.owed -= 1 / HZ;
+    this.clock.steps(dt, () => {
       this.step();
       if (this.steps >= (SCENES[this.id]?.long || LONG) * HZ || this.empty > 1.3 * HZ) this.again();
-    }
+    });
     this.art.draw(this.sim, dt, 1, MID);
   }
   /** One picture that says the most, for those who do not want things to move. */

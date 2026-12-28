@@ -1,17 +1,18 @@
 // The page around a round: clock, keys, fingers, panels. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
-import type { HeroId } from '../escape/heroes';
+import { Keys, Loop, Thumbs, keepText, keptText } from '../engine';
+import type { HeroId } from '../content/cast';
 import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, mainKey, type Combo, type Key } from './data';
 import { Demos } from './demo';
 import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
-import { Sound } from './sound';
+import { newSound } from './sound';
 import { T } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage');
-const sound = new Sound();
+const sound = newSound();
 let art: Renderer;
 let demos: Demos;
 let sim: Sim;
@@ -21,97 +22,60 @@ let hero: HeroId = 'badger';
 let run = 10;
 /** The round as it was when the level began, to come back to. */
 const SAVED = 'combo-run-1';
-let owed = 0;
-let before = 0;
 let endIn = 0;
 /** Minutes that a run takes, as balance.mjs measures it. */
 const MINUTES: Record<number, number> = { 10: 10, 20: 20, 30: 32 };
+/** What the buttons on the page ask for. */
 let cast = -1;
 let drop = false;
 let told = false;
-/** Where the page may not store anything, it is at least remembered until it is closed. */
-const memo: Record<string, string> = {};
-const store = {
-  get: (k: string): string | null => { try { return localStorage.getItem(k) ?? memo[k] ?? null; } catch { return memo[k] ?? null; } },
-  set: (k: string, v: string) => { memo[k] = v; try { localStorage.setItem(k, v); } catch { /* memo has it */ } },
-};
-{ const h = store.get('combo-hero') as HeroId; if (HEROES.some((x) => x.id === h)) hero = h; const n = Number(store.get('combo-length')); if (RUNS.includes(n)) run = n; }
+{ const h = keptText('combo-hero') as HeroId; if (HEROES.some((x) => x.id === h)) hero = h; const n = Number(keptText('combo-length')); if (RUNS.includes(n)) run = n; }
 
-// ---- keys -----------------------------------------------------------------------------
-const keys = new Set<string>();
+// ---- keys and fingers -----------------------------------------------------------------
+/** Codes of keys, and what each stands for in the fight. */
+const MAP = {
+  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Numpad1: '1', Numpad2: '2', Numpad3: '3', Numpad4: '4', KeyQ: 'drop',
+  // Does nothing, but must not scroll the page.
+  Space: 'none',
+} as const;
+const keys = new Keys<(typeof MAP)[keyof typeof MAP]>(MAP, () => mode === 'play');
+/** Every place on the stage is good for the stick, and the buttons are not on it. */
+const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!touch) { touch = true; device(); } }, 56, 1);
+stage.addEventListener('contextmenu', (e) => e.preventDefault());
+/** What the keys mean outside of the fight. */
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (mode === 'play' && (e.code.startsWith('Arrow') || e.code === 'Space')) e.preventDefault();
-  if (e.repeat) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (touch) { touch = false; device(); }
-  keys.add(e.code);
-  const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
-  if (n && mode === 'play') cast = +n[1] - 1;
-  if (e.code === 'KeyQ') drop = true;
   if (e.code === 'KeyM') mute();
   if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && resume();
   if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode !== 'play' && start();
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
-const letGo = () => { keys.clear(); stick = null; cast = -1; drop = false; showStick(); };
+const letGo = () => { keys.clear(); thumbs.clear(); cast = -1; drop = false; };
 addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
-
-// ---- fingers ------------------------------------------------------------------------------
-let stick: { id: number; bx: number; by: number; x: number; y: number } | null = null;
-const RIM = 56;
-function showStick(): void {
-  const el = $('stick');
-  el.hidden = !stick;
-  if (!stick) return;
-  el.style.transform = `translate(${stick.bx}px,${stick.by}px)`;
-  (el.firstElementChild as HTMLElement).style.transform = `translate(${stick.x - stick.bx}px,${stick.y - stick.by}px)`;
-}
-stage.addEventListener('contextmenu', (e) => e.preventDefault());
-stage.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  sound.wake();
-  if (!touch) { touch = true; device(); }
-  if (stick && !Array.from(e.touches).some((t) => t.identifier === stick!.id)) stick = null;
-  const t = e.changedTouches[0];
-  stick ??= { id: t.identifier, bx: t.clientX, by: t.clientY, x: t.clientX, y: t.clientY };
-  showStick();
-}, { passive: false });
-stage.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  for (const t of Array.from(e.changedTouches)) if (stick?.id === t.identifier) {
-    stick.x = t.clientX;
-    stick.y = t.clientY;
-    const d = Math.hypot(stick.x - stick.bx, stick.y - stick.by);
-    // Pulled past its rim, the stick comes along, so turning round is one short move away.
-    if (d > RIM) { stick.bx += (stick.x - stick.bx) * (1 - RIM / d); stick.by += (stick.y - stick.by) * (1 - RIM / d); }
-  }
-  showStick();
-}, { passive: false });
-for (const type of ['touchend', 'touchcancel'] as const) stage.addEventListener(type, (e) => {
-  e.preventDefault();
-  for (const t of Array.from(e.changedTouches)) if (stick?.id === t.identifier) stick = null;
-  showStick();
-}, { passive: false });
 /** Buttons in the fight act on the press, and with a second finger too. */
 function press(el: HTMLElement, fn: () => void): void {
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.wake(); if (mode === 'play') fn(); });
 }
 
+/** A key for a skill does what its button does. Before the panels look at `cast`. */
+function keyed(): void { for (let n = 0; n < SLOTS; n++) if (keys.hit(`${n + 1}` as '1')) cast = n; }
 function read(): Input {
   const i = idle();
-  const on = (a: string, b: string) => +(keys.has(a) || keys.has(b));
-  i.mx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
-  i.my = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp');
-  if (stick) {
-    const [dx, dy] = [stick.x - stick.bx, stick.y - stick.by];
+  i.mx = +keys.down('right') - +keys.down('left');
+  i.my = +keys.down('down') - +keys.down('up');
+  const pull = thumbs.pulled;
+  if (pull) {
+    const { dx, dy } = pull;
     const d = Math.hypot(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); i.mx = (dx / d) * v; i.my = (dy / d) * v; }
   }
   i.cast = cast;
-  i.drop = drop;
+  i.drop = drop || keys.hit('drop');
   cast = -1;
   drop = false;
+  keys.flush();
   return i;
 }
 
@@ -139,18 +103,17 @@ function hear(events: GameEvent[]): void {
     else if (e.t === 'spin' || e.t === 'stuck' || e.t === 'locked' || e.t === 'call' || e.t === 'move') sound.play('warn');
     else if (e.t === 'late' || e.t === 'smash') sound.play('slam');
     else if (e.t === 'fell') sound.play('broke');
-
     else if (e.t === 'hurt') { if (mine && e.n > 3) sound.play('hurt'); }
     else if (e.t === 'block' && !mine) continue;
     else if (e.t === 'freed' || e.t === 'heal') { if (e.t === 'freed') sound.play('up', 0.6); }
-    else if (e.t === 'stage') { /* The rest has its own sound. */ }
+    else if (e.t === 'stage' || e.t === 'bars' || e.t === 'hit') { /* Silent. The rest has its own sound. */ }
     else if (e.t === 'key' || e.t === 'made' || e.t === 'no' || e.t === 'shot') { if (mine) sound.play(e.t); }
     else sound.play(e.t);
     if (mode !== 'play') continue;
     switch (e.t) {
       case 'wave': banner(T.foesCome, T.stage(e.n + 1, sim.s.run), 'bad'); break;
       case 'fell': banner(T.bossFell(T.bosses[lastBoss].name), T.restSub, 'good', 2.6, 6); break;
-      case 'stage': { const [name, hint] = T.levels[sim.s.level % 100]; store.set(SAVED, sim.save()); pages.push(() => banner(`${T.levelN(e.n + 1)}：${name}`, hint, 'good', 3.4, 2)); break; }
+      case 'stage': { const [name, hint] = T.levels[sim.s.level % 100]; keepText(SAVED, sim.save()); pages.push(() => banner(`${T.levelN(e.n + 1)}：${name}`, hint, 'good', 3.4, 2)); break; }
       case 'rest': banner(T.rest, T.restSub, 'good', 1.8); break;
       case 'boss': { lastBoss = sim.s.boss!.kind; const { name, sub } = T.bosses[lastBoss]; banner(name, sub, 'bad', 3.2, 3); break; }
       case 'move': banner(...T.moves[e.what], 'bad', 2, 4); break;
@@ -273,12 +236,12 @@ function choose(h: HeroId): void {
 }
 function pick(n: number): void {
   run = n;
-  store.set('combo-length', String(n));
+  keepText('combo-length', String(n));
   Array.from($('runs').children).forEach((b, i) => b.setAttribute('aria-pressed', String(RUNS[i] === n)));
 }
 /** The round that was left off, if there is one. */
 function left(): Sim | null {
-  const text = store.get(SAVED);
+  const text = keptText(SAVED);
   if (!text) return null;
   try { const s = Sim.load(text); return s.s.run && s.s.people.length ? s : null; } catch { return null; }
 }
@@ -305,9 +268,9 @@ function home(): void {
 }
 function start(): void {
   sound.wake();
-  store.set('combo-hero', hero);
+  keepText('combo-hero', hero);
   sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, run);
-  store.set(SAVED, '');
+  keepText(SAVED, '');
   begin();
 }
 function begin(): void {
@@ -316,11 +279,12 @@ function begin(): void {
   letGo();
   buildTeam();
   told = false;
-  endIn = owed = bannerFor = 0;
+  endIn = bannerFor = 0;
+  loop.reset();
   mode = 'play';
   show(null);
   fit();
-  art.cam = { x: sim.s.people[0].x, y: sim.s.people[0].y };
+  art.look(sim.s.people[0]);
   (document.activeElement as HTMLElement | null)?.blur();
   pages = [];
   const [name, hint] = T.levels[sim.s.level % 100];
@@ -338,7 +302,7 @@ function finish(): void {
   text($('verdict'), won ? T.won : T.lostTitle);
   const f = sim.bossFoe();
   let story = won ? T.wonStory(s.run, T.time(secs)) : T.lostWave(s.stage + 1, s.run) + (f ? T.lostBoss(T.bosses[s.boss!.kind].name, Math.ceil((f.hp / f.max) * 100)) : '');
-  if (won) { const best = Math.min(secs, +(store.get(`combo-best-${s.run}`) || Infinity)); store.set(`combo-best-${s.run}`, String(best)); story += T.best(T.time(best)); }
+  if (won) { const best = Math.min(secs, +(keptText(`combo-best-${s.run}`) || Infinity)); keepText(`combo-best-${s.run}`, String(best)); story += T.best(T.time(best)); }
   text($('story'), story);
   const body = $('score');
   body.textContent = '';
@@ -350,7 +314,7 @@ function finish(): void {
     for (const w of [p.id === 0 ? `${T.heroes[p.hero]}（${T.you}）` : T.heroes[p.hero]!, Math.round(p.dealt), Math.round(p.healed), p.raised]) tr.append(make('td', '', String(w)));
     body.append(tr);
   }
-  if (won) store.set(SAVED, '');
+  if (won) keepText(SAVED, '');
   const back = !won && !!left();
   $('retry').hidden = !back;
   text($('retry'), T.retry(s.stage + 1));
@@ -362,29 +326,21 @@ function finish(): void {
 // ---- the clock -----------------------------------------------------------------------------------
 function tickFrame(dt: number): void {
   if (mode !== 'pause') {
-    owed += dt;
-    while (owed >= 1 / HZ) {
-      owed -= 1 / HZ;
-      if (mode === 'play') hud();
+    loop.steps(dt, () => {
+      if (mode === 'play') { keyed(); hud(); }
       sim.step(mode === 'play' ? { 0: read() } : {});
       art.take(sim, sim.events);
       hear(sim.events);
-    }
+    });
     const over = sim.s.phase === 'won' || sim.s.phase === 'lost';
     if (mode === 'play' && over && (endIn -= dt) <= 0) finish();
     // Behind the title the bots play by themselves.
     if (mode === 'title' && over) { sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, 10); art.reset(); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) { $('banner').className = ''; pages.shift()?.(); }
   }
-  art.draw(sim, mode === 'pause' ? 0 : dt, owed * HZ, mode === 'title' ? { x: 550, y: 380 } : null);
+  art.draw(sim, mode === 'pause' ? 0 : dt, loop.between, mode === 'title' ? { x: 550, y: 380 } : null);
 }
-function frame(now: number): void {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - before) / 1000);
-  before = now;
-  demos.tick(dt);
-  tickFrame(dt);
-}
+const loop = new Loop((dt) => { demos.tick(dt); tickFrame(dt); }, HZ);
 function fit(): void {
   const on = document.body.classList.contains('playing');
   // Panels above and below do not cover the page.
@@ -449,9 +405,8 @@ img.onload = () => {
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   for (const [id, fn] of [['start', start], ['again', start], ['retry', goOn], ['goon', goOn], ['leave', home], ['restart', start], ['resume', resume], ['pause', pause], ['change', home]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
-  before = performance.now();
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__combo = { get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame };
-  requestAnimationFrame(frame);
+  loop.start();
 };
 img.src = SHEET_URL;

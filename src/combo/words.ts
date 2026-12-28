@@ -1,5 +1,5 @@
 // All words of the combo game. Only Chinese for now, as this is a first try-out.
-import type { HeroId } from '../escape/heroes';
+import type { HeroId } from '../content/cast';
 import type { Combo, Key } from './data';
 
 export const T = {

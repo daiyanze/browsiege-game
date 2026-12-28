@@ -1,6 +1,7 @@
 // Short sounds made on the spot, nothing to load.
-type Note = [wave: OscillatorType, from: number, to: number, secs: number, loud: number, wait?: number];
-const NOTES: Record<string, Note[]> = {
+import { Synth, type Note } from '../engine';
+
+const NOTES = {
   shot: [['sine', 760, 520, 0.05, 0.03]],
   key: [['square', 1300, 900, 0.03, 0.06], ['triangle', 520, 660, 0.09, 0.14, 0.03]],
   made: [['triangle', 523, 523, 0.12, 0.17], ['triangle', 659, 659, 0.12, 0.17, 0.08], ['triangle', 1046, 1046, 0.26, 0.17, 0.16]],
@@ -28,29 +29,5 @@ const NOTES: Record<string, Note[]> = {
   broke: [['triangle', 1200, 200, 0.4, 0.2], ['square', 900, 1800, 0.16, 0.06, 0.05]],
   won: [['triangle', 523, 523, 0.3, 0.2], ['triangle', 659, 659, 0.3, 0.2, 0.13], ['triangle', 784, 784, 0.3, 0.2, 0.26], ['triangle', 1046, 1046, 0.7, 0.22, 0.39]],
   lost: [['sawtooth', 330, 300, 0.4, 0.1], ['sawtooth', 208, 190, 0.4, 0.1, 0.24], ['sawtooth', 131, 60, 0.8, 0.12, 0.48]],
-};
-export class Sound {
-  muted = false;
-  private c: AudioContext | null = null;
-  private last: Record<string, number> = {};
-  /** Browsers only let sound begin from a press. */
-  wake(): void { try { this.c ??= new AudioContext(); if (this.c.state !== 'running') void this.c.resume(); } catch { /* No sound, then. */ } }
-  play(name: string, loud = 1): void {
-    const c = this.c;
-    if (!c || this.muted || c.state !== 'running' || c.currentTime - (this.last[name] ?? -1) < 0.06) return;
-    this.last[name] = c.currentTime;
-    for (const [wave, from, to, secs, v, wait = 0] of NOTES[name] || []) {
-      const o = c.createOscillator();
-      const g = c.createGain();
-      const t = c.currentTime + wait;
-      o.type = wave;
-      o.frequency.setValueAtTime(from, t);
-      o.frequency.exponentialRampToValueAtTime(to, t + secs);
-      g.gain.setValueAtTime(v * loud, t);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + secs);
-      o.connect(g).connect(c.destination);
-      o.start(t);
-      o.stop(t + secs);
-    }
-  }
-}
+} satisfies Record<string, Note[]>;
+export const newSound = () => new Synth(NOTES, 0.06, 0.0008);

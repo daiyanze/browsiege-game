@@ -1,5 +1,5 @@
 // The numbers of the combo game: keycaps, the skills three of them make, foes, waves and the boss.
-import type { HeroId } from '../escape/heroes';
+import type { HeroId } from '../content/cast';
 
 /** Steps a second. */
 export const HZ = 60;

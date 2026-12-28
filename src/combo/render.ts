@@ -1,7 +1,8 @@
 // Draws a round of the combo game. It only reads the state, and keeps for itself what is for the
 // eye alone: sparks, rings, numbers.
-import { CAST } from '../escape/heroes';
-import { foePic } from '../game/tide/art';
+import { Bits, Camera, FONT, words } from '../engine';
+import { CAST } from '../content/cast';
+import { foePic } from '../content/popups';
 import { MAX_LEVEL, BOSS, H, KEYS, NEAR, RAISE, SKILLS, UNLOCK, W, comboOf, mainKey, type Combo, type Key } from './data';
 import { levelOf, trapAt, type Belt, type Rect } from './maps';
 import { type Boss, gapAt, pushedOut, type Foe, type GameEvent, type Person, type Sim } from './sim';
@@ -9,7 +10,6 @@ import { T } from './words';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
-const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
 const INK = '#13262b';
 /** Red is only for what hurts, so heat is orange. */
 export const COLOR: Record<Key, [string, string, string]> = { H: ['#ff9a3d', '#c25a0c', '#5a2400'], F: ['#6fdcff', '#2a94bd', '#06384c'], R: ['#6be38f', '#2a9a50', '#07401d'], E: ['#ffdc4d', '#b88600', '#4a3500'], W: ['#d6deea', '#7f8da3', '#222d3f'] };
@@ -98,9 +98,13 @@ export function skillIcon(g: Ctx, c: Combo, size: number): void {
   glyph(g, other, size * 0.76, size * 0.76, size * 0.25, ink);
 }
 
-interface Bit { x: number; y: number; vx: number; vy: number; t: number; of: number; size: number; color: string }
-interface Ring { x: number; y: number; r: number; t: number; of: number; color: string; fill: boolean }
-interface Num { x: number; y: number; t: number; text: string; color: string; size: number }
+const RISE = 1.05;
+function ripple(g: Ctx, b: { x: number; y: number; r: number; color: string }, u: number, full: boolean): void {
+  g.beginPath(); g.arc(b.x, b.y, Math.max(1, b.r * (1 - u ** 3)), 0, TAU);
+  if (full) { g.fillStyle = b.color; g.globalAlpha = u * 0.5; g.fill(); }
+  g.globalAlpha = u;
+  g.strokeStyle = b.color; g.lineWidth = 9 * u + 2; g.stroke();
+}
 
 const MUD = '#b9aee0';
 const BELT = '#a9c3cf';
@@ -133,15 +137,18 @@ export class Renderer {
   h = 0;
   /** Room that the page's panels take above and below. */
   inset = [0, 0];
-  cam = { x: W / 2, y: H / 2 };
+  readonly cam = new Camera(W, H);
   shake = 0;
   private dpr = 1;
   private t = 0;
   private floor: HTMLCanvasElement | null = null;
   private loaded = 0;
-  private bits: Bit[] = [];
-  private rings: Ring[] = [];
-  private nums: Num[] = [];
+  /** Squares that fly off and fall. */
+  private sparks = new Bits<'square'>(INK, { square: (g, b, u) => { const q = b.r * u; g.globalAlpha = 1; g.fillStyle = b.color; g.fillRect(b.x - q / 2, b.y - q / 2, q, q); } }, 420);
+  /** Rings that open, some of them full. They lie on the floor, below everybody. */
+  private rings = new Bits<'open' | 'full'>(INK, { open: (g, b, u) => ripple(g, b, u, false), full: (g, b, u) => ripple(g, b, u, true) }, Infinity);
+  /** Words and numbers that rise. */
+  private nums = new Bits<'rise'>(INK, { rise: (g, b, u) => { g.globalAlpha = Math.min(1, (0.05 + u * RISE) * 3); this.text(b.word!, b.x, b.y, b.r, b.color); } }, 60);
   private lines: { x: number; y: number; to: [number, number]; t: number; of: number; kind: 'shot' | 'ice'; color: string }[] = [];
   private pose = new Map<number, number>();
   /** Lightning: a crooked line through these places. */
@@ -166,20 +173,20 @@ export class Renderer {
     this.k = w < h ? Math.max(all, w / 620) : all > 0.6 ? all : Math.max(all, (h - top - bottom) / 470);
     this.floor = null;
   }
+  look(at: { x: number; y: number }): void { this.cam.x = at.x; this.cam.y = at.y; }
   /** A small picture that shows this much of the floor from side to side. */
   small(w: number, h: number, wide: number): void { this.size(w, h, 0, 0); this.k = w / wide; }
-  reset(): void { this.bits = []; this.rings = []; this.nums = []; this.lines = []; this.bolts = []; this.pose.clear(); this.loaded = this.slam = this.shake = this.cold = this.fresh = 0; }
+  reset(): void { this.sparks.clear(); this.rings.clear(); this.nums.clear(); this.lines = []; this.bolts = []; this.pose.clear(); this.loaded = this.slam = this.shake = this.cold = this.fresh = 0; }
 
   private spill(x: number, y: number, n: number, colors: string[], force: number, size = 5): void {
-    for (let i = 0; i < n && this.bits.length < 420; i++) {
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU;
       const v = force * (0.3 + Math.random());
-      const of = 0.35 + Math.random() * 0.4;
-      this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, t: 0, of, size: size * (0.6 + Math.random() * 0.8), color: colors[i % colors.length] });
+      this.sparks.add({ kind: 'square', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, fall: 260, t: 0.35 + Math.random() * 0.4, r: size * (0.6 + Math.random() * 0.8), color: colors[i % colors.length] });
     }
   }
-  private ring(x: number, y: number, r: number, color: string, of = 0.45, fill = false): void { this.rings.push({ x, y, r, t: 0, of, color, fill }); }
-  private say(x: number, y: number, text: string, color: string, size = 15): void { if (this.nums.length < 60) this.nums.push({ x, y, t: 0, text, color, size }); }
+  private ring(x: number, y: number, r: number, color: string, of = 0.45, fill = false): void { this.rings.add({ kind: fill ? 'full' : 'open', x, y, r, t: of, color }); }
+  private say(x: number, y: number, text: string, color: string, size = 15): void { this.nums.add({ kind: 'rise', x, y, vy: -34, t: RISE, word: text, color, r: size }); }
 
   take(sim: Sim, events: GameEvent[]): void {
     for (const e of events) switch (e.t) {
@@ -275,9 +282,7 @@ export class Renderer {
     if (big && !focus) { fx += Math.max(-110, Math.min(110, (big.x - fx) * 0.4)); fy += Math.max(-120, Math.min(120, (big.y - fy) * 0.4)); }
     const aim = (v: number, room: number, all: number, lead: number) => (room >= all + lead ? (all - lead) / 2 : Math.max(room / 2 - lead - 8, Math.min(all - room / 2 + 12, v)));
     const [tx, ty] = [aim(fx, vw, W, 0), aim(fy, vh, H, 40)];
-    const f = 1 - Math.exp(-dt * 9);
-    this.cam.x += (tx - this.cam.x) * f;
-    this.cam.y += (ty - this.cam.y) * f;
+    this.cam.glide(tx, ty, dt, 9);
     this.shake *= Math.exp(-dt * 9);
     const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
     const sx = still ? 0 : (Math.random() - 0.5) * this.shake;
@@ -304,9 +309,8 @@ export class Renderer {
     if (!this.loaded) this.ground(sim);
     this.under(sim);
     g.restore();
-    for (const r of this.rings) this.drawRing(r, dt);
+    this.rings.draw(g, dt);
     if (this.fresh > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, this.fresh * 1.3)})`; g.fillRect(0, 0, W, H); this.fresh = Math.max(0, this.fresh - dt * 1.6); }
-    this.rings = this.rings.filter((r) => r.t < r.of);
     for (const c of s.caps) {
       const j = c.t < 0.5 ? Math.sin((c.t / 0.5) * Math.PI) * 34 : Math.sin(this.t * 3 + c.id) * 2.5;
       g.fillStyle = '#13262b33'; g.beginPath(); g.ellipse(c.x, c.y + 13, 15, 5, 0, 0, TAU); g.fill();
@@ -324,31 +328,15 @@ export class Renderer {
       g.fillStyle = '#ff4d5e'; g.beginPath(); g.arc(b.x, b.y, 7, 0, TAU); g.fill();
       g.fillStyle = '#fff'; g.beginPath(); g.arc(b.x - 2, b.y - 2, 2.5, 0, TAU); g.fill();
     }
-    for (const b of this.bits) {
-      b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 260 * dt;
-      const q = b.size * (1 - b.t / b.of);
-      g.fillStyle = b.color; g.fillRect(b.x - q / 2, b.y - q / 2, q, q);
-    }
-    this.bits = this.bits.filter((b) => b.t < b.of);
+    this.sparks.draw(g, dt);
     if (!focus) this.previews(sim, me);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    for (const n of this.nums) {
-      n.t += dt;
-      g.globalAlpha = Math.min(1, (1.1 - n.t) * 3);
-      this.text(n.text, n.x, n.y - n.t * 34, n.size, n.color);
-    }
-    g.globalAlpha = 1;
-    this.nums = this.nums.filter((n) => n.t < 1.05);
+    this.nums.draw(g, dt);
     if (!focus) this.pointers(sim, vw, vh);
   }
   private text(s: string, x: number, y: number, size: number, color: string): void {
-    const { g } = this;
     // Never too small to read, however far away the camera is.
     const px = Math.max(size, 12.5 / this.k);
-    g.font = `900 ${px}px ${FONT}`;
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.lineWidth = px * 0.28; g.strokeStyle = INK; g.strokeText(s, x, y);
-    g.fillStyle = color; g.fillText(s, x, y);
+    words(this.g, s, x, y, px, color, INK, 'center', px * 0.28);
   }
   /** What a third key would make, written over each one on the floor. */
   private previews(sim: Sim, me: Person): void {
@@ -531,17 +519,6 @@ export class Renderer {
     g.lineWidth = 6; g.strokeStyle = '#13262b55'; g.beginPath(); g.arc(x, y - 8, r, 0, TAU); g.stroke();
     g.strokeStyle = color; g.beginPath(); g.arc(x, y - 8, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, share)); g.stroke();
     if (!share) { g.setLineDash([10, 10]); g.lineDashOffset = -this.t * 20; g.beginPath(); g.arc(x, y - 8, r, 0, TAU); g.stroke(); g.setLineDash([]); }
-  }
-  private drawRing(r: Ring, dt: number): void {
-    const { g } = this;
-    r.t += dt;
-    const u = Math.min(1, r.t / r.of);
-    const e = 1 - (1 - u) ** 3;
-    g.globalAlpha = 1 - u;
-    g.beginPath(); g.arc(r.x, r.y, Math.max(1, r.r * e), 0, TAU);
-    if (r.fill) { g.fillStyle = r.color; g.globalAlpha = (1 - u) * 0.5; g.fill(); g.globalAlpha = 1 - u; }
-    g.strokeStyle = r.color; g.lineWidth = 9 * (1 - u) + 2; g.stroke();
-    g.globalAlpha = 1;
   }
   private line(l: Renderer['lines'][number], dt: number): void {
     const { g } = this;

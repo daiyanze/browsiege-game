@@ -1,8 +1,8 @@
 // The rules of the combo game, apart from pictures and pages so that it can be played over a
 // network later: everybody, bots included, acts only through an Input, a step is 1/60 of a second,
 // and the whole state is plain data. As in the escape, new Sim(seed, [0, 2]) has people play 0 and 2.
-import { Rng } from '../engine/rng';
-import type { HeroId } from '../escape/heroes';
+import { Rng } from '../engine';
+import type { HeroId } from '../content/cast';
 import { newMind, think, type Mind } from './bots';
 import {
   BOSS, BOSSES, BOT, FAVOUR, FOES, H, HEROES, HP, HZ, KEYS, MAX_LEVEL, NEAR, POWER, PREP, RAISE, REACH, REST, SHOT, SKILLS, SLOTS, SPEED, TEAM, UNLOCK, W,
