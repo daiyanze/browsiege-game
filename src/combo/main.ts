@@ -2,10 +2,9 @@
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
 import type { HeroId } from '../escape/heroes';
-import { COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, SLOTS, WAVES, mainKey, type Combo, type Key } from './data';
+import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, mainKey, type Combo, type Key } from './data';
 import { Demos } from './demo';
-import { LEVELS } from './maps';
-import { Renderer, cap, colorsOf, mapPicture, skillIcon } from './render';
+import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
 import { Sound } from './sound';
 import { T } from './words';
@@ -19,15 +18,24 @@ let sim: Sim;
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let touch = matchMedia('(pointer:coarse)').matches;
 let hero: HeroId = 'badger';
-let level = 0;
+let run = 10;
+/** The round as it was when the level began, to come back to. */
+const SAVED = 'combo-run-1';
 let owed = 0;
 let before = 0;
 let endIn = 0;
+/** Minutes that a run takes, as balance.mjs measures it. */
+const MINUTES: Record<number, number> = { 10: 10, 20: 20, 30: 32 };
 let cast = -1;
 let drop = false;
 let told = false;
-const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* no storage, no memory */ } } };
-{ const h = store.get('combo-hero') as HeroId; if (HEROES.some((x) => x.id === h)) hero = h; const n = Number(store.get('combo-level')); if (LEVELS[n]) level = n; }
+/** Where the page may not store anything, it is at least remembered until it is closed. */
+const memo: Record<string, string> = {};
+const store = {
+  get: (k: string): string | null => { try { return localStorage.getItem(k) ?? memo[k] ?? null; } catch { return memo[k] ?? null; } },
+  set: (k: string, v: string) => { memo[k] = v; try { localStorage.setItem(k, v); } catch { /* memo has it */ } },
+};
+{ const h = store.get('combo-hero') as HeroId; if (HEROES.some((x) => x.id === h)) hero = h; const n = Number(store.get('combo-length')); if (RUNS.includes(n)) run = n; }
 
 // ---- keys -----------------------------------------------------------------------------
 const keys = new Set<string>();
@@ -128,18 +136,24 @@ function hear(events: GameEvent[]): void {
     const mine = 'id' in e && e.id === 0;
     if (e.t === 'cast') { const c = e.combo; sound.play(mainKey(c) || 'mix', mine ? 1 : 0.35); }
     else if (e.t === 'over') sound.play(e.won ? 'won' : 'lost');
-    else if (e.t === 'spin' || e.t === 'stuck' || e.t === 'locked' || e.t === 'call') sound.play('warn');
+    else if (e.t === 'spin' || e.t === 'stuck' || e.t === 'locked' || e.t === 'call' || e.t === 'move') sound.play('warn');
     else if (e.t === 'late' || e.t === 'smash') sound.play('slam');
+    else if (e.t === 'fell') sound.play('broke');
+
     else if (e.t === 'hurt') { if (mine && e.n > 3) sound.play('hurt'); }
     else if (e.t === 'block' && !mine) continue;
     else if (e.t === 'freed' || e.t === 'heal') { if (e.t === 'freed') sound.play('up', 0.6); }
+    else if (e.t === 'stage') { /* The rest has its own sound. */ }
     else if (e.t === 'key' || e.t === 'made' || e.t === 'no' || e.t === 'shot') { if (mine) sound.play(e.t); }
     else sound.play(e.t);
     if (mode !== 'play') continue;
     switch (e.t) {
-      case 'wave': banner(T.waves[e.n], T.wave(e.n + 1, WAVES.length), 'bad'); break;
-      case 'rest': banner(T.rest, sim.s.wave + 1 < WAVES.length ? T.restSub : T.restBoss, 'good'); break;
-      case 'boss': banner(T.boss, T.bossSub, 'bad', 3.2, 3); break;
+      case 'wave': banner(T.foesCome, T.stage(e.n + 1, sim.s.run), 'bad'); break;
+      case 'fell': banner(T.bossFell(T.bosses[lastBoss].name), T.restSub, 'good', 2.6, 6); break;
+      case 'stage': { const [name, hint] = T.levels[sim.s.level % 100]; store.set(SAVED, sim.save()); pages.push(() => banner(`${T.levelN(e.n + 1)}：${name}`, hint, 'good', 3.4, 2)); break; }
+      case 'rest': banner(T.rest, T.restSub, 'good', 1.8); break;
+      case 'boss': { lastBoss = sim.s.boss!.kind; const { name, sub } = T.bosses[lastBoss]; banner(name, sub, 'bad', 3.2, 3); break; }
+      case 'move': banner(...T.moves[e.what], 'bad', 2, 4); break;
       case 'spin': banner(T.spin, T.spinSub, 'bad', 3, 4); break;
       case 'stuck': banner(T.stuck, T.stuckSub, 'bad', 3.4, 5); break;
       case 'broke': banner(T.broke, T.brokeSub, 'good', 2.6, 5); break;
@@ -159,6 +173,9 @@ function hear(events: GameEvent[]): void {
   }
 }
 let lastCast = 0;
+let lastBoss = 0;
+/** What to say once the line before it has gone. */
+let pages: (() => void)[] = [];
 
 const drawn: Record<string, string> = {};
 /** Runs fn only when what it shows has changed. */
@@ -201,14 +218,14 @@ function hud(): void {
   $('goal').hidden = false;
   const b = s.boss;
   if (f && b) {
-    const share = b.stuck > 0 ? b.shield / (f.max / 13000 * 1500) : f.hp / f.max;
-    text($('what'), b.stuck > 0 ? `${T.shield} ${Math.ceil(b.stuck)}` : T.boss);
+    const share = b.stuck > 0 ? b.shield / (f.max * BOSS.stuck.shield) : f.hp / f.max;
+    text($('what'), b.stuck > 0 ? `${T.shield} ${Math.ceil(b.stuck)}` : `${T.stage(s.stage + 1, s.run)} ${T.bosses[b.kind].name}`);
     $('meter').hidden = false;
     $('meter').className = b.stuck > 0 ? 'shield' : '';
     $('fill').style.width = `${Math.max(0, share) * 100}%`;
   } else {
     $('meter').hidden = true;
-    text($('what'), s.phase === 'prep' ? (s.t <= 3 ? T.ready : T.prep) : s.phase === 'rest' ? `${s.wave + 1 < WAVES.length ? T.restSub : T.restBoss} ${Math.ceil(s.t)}` : s.phase === 'wave' ? `${T.wave(s.wave + 1, WAVES.length)}，${T.left(s.foes.length + s.queue.length)}` : '');
+    text($('what'), s.phase === 'prep' ? (s.t <= 3 ? T.ready : T.prep) : s.phase === 'rest' ? `${T.stage(s.stage + 1, s.run)}，${bossAt(s.stage) ? T.restBoss : T.restSub} ${Math.ceil(s.t)}` : s.phase === 'wave' ? `${T.stage(s.stage + 1, s.run)}，${T.left(s.foes.length + s.queue.length)}` : '');
   }
   for (let i = 0; i < SLOTS; i++) {
     const el = $('skills').children[i] as HTMLElement;
@@ -255,15 +272,42 @@ function choose(h: HeroId): void {
   text($('role'), `${T.role[HEROES.find((x) => x.id === h)!.key]}，${T.roleMore}`);
 }
 function pick(n: number): void {
-  level = n;
-  store.set('combo-level', String(n));
-  Array.from($('levels').children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
-  text($('about'), `${T.levels[n][1]}。${T.walls}`);
+  run = n;
+  store.set('combo-length', String(n));
+  Array.from($('runs').children).forEach((b, i) => b.setAttribute('aria-pressed', String(RUNS[i] === n)));
+}
+/** The round that was left off, if there is one. */
+function left(): Sim | null {
+  const text = store.get(SAVED);
+  if (!text) return null;
+  try { const s = Sim.load(text); return s.s.run && s.s.people.length ? s : null; } catch { return null; }
+}
+/** Back to where the level began. */
+function goOn(): void {
+  const s = left();
+  if (!s) return start();
+  sound.wake();
+  sim = s;
+  // Not the very same fight again, and nobody starts it half dead.
+  sim.rng.state = (Math.random() * 2 ** 31) | 0;
+  for (const p of sim.s.people) p.hp = Math.max(p.hp, 80);
+  run = sim.s.run;
+  hero = sim.s.people[0].hero;
+  begin();
+}
+function home(): void {
+  mode = 'title';
+  const s = left();
+  $('goon').hidden = !s;
+  if (s) text($('goon'), T.goOn(s.s.stage + 1, s.s.run));
+  show('title');
+  fit();
 }
 function start(): void {
   sound.wake();
   store.set('combo-hero', hero);
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, level);
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, run);
+  store.set(SAVED, '');
   begin();
 }
 function begin(): void {
@@ -278,7 +322,9 @@ function begin(): void {
   fit();
   art.cam = { x: sim.s.people[0].x, y: sim.s.people[0].y };
   (document.activeElement as HTMLElement | null)?.blur();
-  banner(`${T.levelN(level + 1)}：${T.levels[level][0]}`, level ? T.levels[level][1] : `${T.prepBig}，${T.prepSub}`, '', 5);
+  pages = [];
+  const [name, hint] = T.levels[sim.s.level % 100];
+  banner(`${T.levelN(sim.s.stage + 1)}：${name}`, sim.s.stage ? hint : `${T.prepBig}，${T.prepSub}`, '', 5);
 }
 function pause(): void { mode = 'pause'; show('paused'); $('resume').focus(); }
 function resume(): void { letGo(); mode = 'play'; show(null); (document.activeElement as HTMLElement | null)?.blur(); }
@@ -291,8 +337,8 @@ function finish(): void {
   $('done').className = `panel ${won ? 'won' : 'lost'}`;
   text($('verdict'), won ? T.won : T.lostTitle);
   const f = sim.bossFoe();
-  let story = won ? T.wonStory(T.time(secs)) : f ? T.lostBoss(Math.ceil((f.hp / f.max) * 100)) : T.lostWave(s.wave + 1);
-  if (won) { const best = Math.min(secs, +(store.get(`combo-best-${level}`) || Infinity)); store.set(`combo-best-${level}`, String(best)); story += T.best(T.time(best)); }
+  let story = won ? T.wonStory(s.run, T.time(secs)) : T.lostWave(s.stage + 1, s.run) + (f ? T.lostBoss(T.bosses[s.boss!.kind].name, Math.ceil((f.hp / f.max) * 100)) : '');
+  if (won) { const best = Math.min(secs, +(store.get(`combo-best-${s.run}`) || Infinity)); store.set(`combo-best-${s.run}`, String(best)); story += T.best(T.time(best)); }
   text($('story'), story);
   const body = $('score');
   body.textContent = '';
@@ -304,11 +350,13 @@ function finish(): void {
     for (const w of [p.id === 0 ? `${T.heroes[p.hero]}（${T.you}）` : T.heroes[p.hero]!, Math.round(p.dealt), Math.round(p.healed), p.raised]) tr.append(make('td', '', String(w)));
     body.append(tr);
   }
-  const more = won && level + 1 < LEVELS.length;
-  $('next').hidden = !more;
-  $('again').className = more ? 'plain' : 'go';
+  if (won) store.set(SAVED, '');
+  const back = !won && !!left();
+  $('retry').hidden = !back;
+  text($('retry'), T.retry(s.stage + 1));
+  $('again').className = back ? 'plain' : 'go';
   show('done');
-  $(more ? 'next' : 'again').focus();
+  $(back ? 'retry' : 'again').focus();
 }
 
 // ---- the clock -----------------------------------------------------------------------------------
@@ -325,8 +373,8 @@ function tickFrame(dt: number): void {
     const over = sim.s.phase === 'won' || sim.s.phase === 'lost';
     if (mode === 'play' && over && (endIn -= dt) <= 0) finish();
     // Behind the title the bots play by themselves.
-    if (mode === 'title' && over) { sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, level); art.reset(); }
-    if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
+    if (mode === 'title' && over) { sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, 10); art.reset(); }
+    if (bannerFor > 0 && (bannerFor -= dt) <= 0) { $('banner').className = ''; pages.shift()?.(); }
   }
   art.draw(sim, mode === 'pause' ? 0 : dt, owed * HZ, mode === 'title' ? { x: 550, y: 380 } : null);
 }
@@ -356,7 +404,7 @@ const img = new Image();
 img.onload = () => {
   art = new Renderer(stage, img);
   demos = new Demos(img);
-  sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, level);
+  sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, 10);
   // The title opens in the middle of things.
   for (let i = 0; i < HZ * 40; i++) sim.step({});
   for (const { id, key } of HEROES) {
@@ -385,23 +433,21 @@ img.onload = () => {
     list.append(li);
     demos.add(film, c);
   }
-  LEVELS.forEach((_, n) => {
+  for (const n of RUNS) {
     const b = make('button');
-    const c = make('canvas');
-    c.width = 264; c.height = Math.round((264 * 760) / 1100);
-    mapPicture(c.getContext('2d')!, n, 264);
-    b.append(c, make('b', '', `${n + 1} ${T.levels[n][0]}`));
+    b.append(make('b', '', T.runs(n)), T.about(MINUTES[n]));
     b.addEventListener('click', () => pick(n));
-    $('levels').append(b);
-  });
+    $('runs').append(b);
+  }
   buildHud();
-  pick(level);
+  pick(run);
+  home();
   choose(hero);
   device();
   fit();
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
-  for (const [id, fn] of [['start', start], ['again', start], ['next', () => { pick(level + 1); start(); }], ['restart', start], ['resume', resume], ['pause', pause], ['change', () => { mode = 'title'; show('title'); fit(); }]] as const) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['start', start], ['again', start], ['retry', goOn], ['goon', goOn], ['leave', home], ['restart', start], ['resume', resume], ['pause', pause], ['change', home]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   before = performance.now();
   // For the tests: a look inside, and a way to turn the clock by hand.

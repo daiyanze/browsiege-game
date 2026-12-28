@@ -94,7 +94,6 @@ export class Demo {
     const sim = (this.sim = new Sim(COMBOS.indexOf(id) + 1, [0, 1, 2, 3], { 0: ACTOR[mainKey(id) || 'mix'] }, 1));
     const s = sim.s;
     s.phase = 'wave';
-    s.wave = 0;
     // One is always still to come, so the wave does not end.
     s.queue = ['popup'];
     s.gap = Infinity;

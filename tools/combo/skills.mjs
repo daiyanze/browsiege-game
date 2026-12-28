@@ -10,7 +10,7 @@ const rows = COMBOS.map((id) => {
     const sim = new Sim(3, [0, 1, 2, 3], { 0: hero }, 1);
     const s = sim.s;
     s.caps = [];
-    s.phase = 'wave'; s.wave = 0; s.queue = ['popup']; s.gap = 1e9;
+    s.phase = 'wave'; s.queue = ['popup']; s.gap = 1e9;
     s.people.forEach((p, i) => { p.x = 480 + i * 45; p.y = 480; p.cool = 1e9; });
     if (crowd) for (let i = 0; i < 12; i++) sim.addFoe('popup', 400 + (i % 6) * 60, 330 + (i > 5 ? 60 : 0));
     else sim.addFoe('banner', 550, 380);

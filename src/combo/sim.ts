@@ -5,10 +5,10 @@ import { Rng } from '../game/rng';
 import type { HeroId } from '../escape/heroes';
 import { newMind, think, type Mind } from './bots';
 import {
-  BOSS, BOT, FAVOUR, FOES, H, HEROES, HP, HZ, KEYS, MAX_LEVEL, NEAR, POWER, PREP, RAISE, REACH, REST, SHOT, SKILLS, SLOTS, SPEED, TEAM, UNLOCK, W, WAVES,
-  comboOf, type Combo, type FoeKind, type Key,
+  BOSS, BOSSES, BOT, FAVOUR, FOES, H, HEROES, HP, HZ, KEYS, MAX_LEVEL, NEAR, POWER, PREP, RAISE, REACH, REST, SHOT, SKILLS, SLOTS, SPEED, TEAM, UNLOCK, W,
+  bossAt, comboOf, fierce, swarm, tough, waveOf, type Combo, type FoeKind, type Key,
 } from './data';
-import { TRAP, Ways, clear, levelOf, pushOut, trapAt, within, type Rect } from './maps';
+import { TRAP, Ways, clear, levelOf, mapOf, pushOut, trapAt, within, type Rect } from './maps';
 
 const DT = 1 / HZ;
 const TAU = Math.PI * 2;
@@ -46,12 +46,22 @@ export interface Fire { x: number; y: number; r: number; t: number; dps: number;
 export interface Zone { kind: 'net' | 'ice' | 'safe' | 'turret' | 'mine'; x: number; y: number; r: number; t: number; act: number; pow: number; by: number }
 export interface Bar { x: number; y: number; flat: boolean; t: number; of: number }
 export interface Spin { from: number; turn: number; t: number; of: number }
-export interface Boss { next: number; n: number; age: number; spin: Spin | null; shield: number; stuck: number; stun: number; was: boolean; called: number; lastLock: number }
+/** A dash: which way, how long it has warned, and how far it still has to go. */
+export interface Rush { a: number; x: number; y: number; t: number; go: number }
+export interface Mark { x: number; y: number; r: number; t: number; of: number }
+export interface Boss {
+  /** Its place in BOSSES. */
+  kind: number; rush: Rush | null; /** Which squares burn next, and how many times more. */ tiles: { odd: number; t: number; left: number } | null;
+  marks: Mark[]; /** Rounds of marks to come, and seconds to the next. */ rain: number; rainIn: number; /** Seconds it has been drawing in, or 0. */ pull: number; spiral: number; turn: number;
+  next: number; n: number; age: number; spin: Spin | null; shield: number; stuck: number; stun: number; was: boolean; called: number; lastLock: number;
+}
 export type Phase = 'prep' | 'wave' | 'rest' | 'boss' | 'won' | 'lost';
 export interface State {
   /** Which map, below nought for a bare page, and those of its walls that still stand. */
   level: number; walls: Rect[];
-  tick: number; seed: number; rng: number; next: number; phase: Phase; wave: number; t: number;
+  tick: number; seed: number; rng: number; next: number; phase: Phase; t: number;
+  /** How many levels this run has, none for a single fight, and which it is at, from nought. */
+  run: number; stage: number;
   people: Person[]; foes: Foe[]; caps: Cap[]; shots: Shot[]; fires: Fire[]; zones: Zone[]; bars: Bar[]; boss: Boss | null;
   /** Foes of this wave still to come, seconds to the next of them, keys not dropped yet and kills to go for them. */
   queue: FoeKind[]; gap: number; owed: number; kills: number; capIn: number;
@@ -67,7 +77,8 @@ export type GameEvent =
   | { t: 'made'; id: number; combo: Combo; level: number; lost: Combo | null; x: number; y: number }
   | { t: 'smash'; at: Rect }
   | { t: 'boom'; x: number; y: number; r: number; key: Key } | { t: 'zap'; x: number; y: number; to: [number, number] }
-  | { t: 'wave'; n: number } | { t: 'rest' } | { t: 'boss' } | { t: 'spin' } | { t: 'slam' } | { t: 'bars' } | { t: 'bang' } | { t: 'dots' } | { t: 'stuck' } | { t: 'broke' } | { t: 'late' } | { t: 'call' }
+  | { t: 'stage'; n: number } | { t: 'move'; what: 'rush' | 'tiles' | 'rain' | 'pull' | 'spiral' }
+  | { t: 'wave'; n: number } | { t: 'rest' } | { t: 'boss' } | { t: 'spin' } | { t: 'slam' } | { t: 'bars' } | { t: 'bang' } | { t: 'dots' } | { t: 'stuck' } | { t: 'fell' } | { t: 'broke' } | { t: 'late' } | { t: 'call' }
   | { t: 'over'; won: boolean };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -76,6 +87,14 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const gapAt = (s: Spin): number => s.from + s.turn * (1 - (1 - Math.min(1, s.t / s.of)) ** 2);
 export const inGap = (b: { x: number; y: number }, angle: number, p: { x: number; y: number }): boolean =>
   Math.abs(((Math.atan2(p.y - b.y, p.x - b.x) - angle + Math.PI) % TAU + TAU) % TAU - Math.PI) < BOSS.spin.half;
+/** 0 or 1: which of the two sets of squares this place belongs to. */
+export const oddTile = (p: { x: number; y: number }): number => (Math.floor(p.x / BOSS.tiles.w) + Math.floor(p.y / BOSS.tiles.h)) & 1;
+/** Whether this place lies in the lane a boss is about to take. */
+export function inLane(r: Rush, p: { x: number; y: number }, by = 0): boolean {
+  const [c, s] = [Math.cos(r.a), Math.sin(r.a)];
+  const along = (p.x - r.x) * c + (p.y - r.y) * s;
+  return along > -40 && along < BOSS.rush.far + 60 && Math.abs((p.x - r.x) * s - (p.y - r.y) * c) < BOSS.rush.half + by;
+}
 export const inBar = (b: Bar, p: { x: number; y: number }): boolean => Math.abs(b.flat ? p.y - b.y : p.x - b.x) < BOSS.bars.half;
 /** Which skill a new one would push out: the lowest, and of those the oldest. */
 export function pushedOut(p: Person, id: Combo): Skill | null {
@@ -87,11 +106,13 @@ export class Sim {
   s: State;
   events: GameEvent[] = [];
   readonly rng: Rng;
+  /** For the tools: makes everything this much harder than it is, or than HARD if there is one. */
   private hard: number;
   private map: Ways | null = null;
 
-  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, hard?: number, level = -1) {
-    this.hard = hard ?? HARD * levelOf(level).hard;
+  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, hard = HARD, run = 0) {
+    this.hard = hard;
+    const level = run ? mapOf(0) : -1;
     this.rng = new Rng(seed);
     const taken = Object.values(heroes);
     // The others make up a team with as many different keys as it can have.
@@ -116,7 +137,7 @@ export class Sim {
       });
     }
     this.s = {
-      level, walls: levelOf(level).walls.map((w) => ({ ...w })), tick: 0, seed, rng: 0, next: 100, phase: 'prep', wave: -1, t: PREP, people, foes: [], caps: [], shots: [], fires: [], zones: [], bars: [], boss: null,
+      level, walls: levelOf(level).walls.map((w) => ({ ...w })), tick: 0, seed, rng: 0, next: 100, phase: 'prep', run, stage: 0, t: PREP, people, foes: [], caps: [], shots: [], fires: [], zones: [], bars: [], boss: null,
       queue: [], gap: 0, owed: 0, kills: 0, capIn: 0,
     };
     // Three of each key around the team: the first skill is a matter of choosing.
@@ -129,9 +150,9 @@ export class Sim {
     this.s.rng = this.rng.state;
     return JSON.stringify(this.s);
   }
-  static load(text: string, hard?: number): Sim {
+  static load(text: string, hard = HARD): Sim {
     const s: State = JSON.parse(text);
-    const sim = new Sim(0, [], {}, hard, s.level);
+    const sim = new Sim(0, [], {}, hard, s.run);
     sim.s = s;
     sim.rng.state = sim.s.rng;
     return sim;
@@ -142,6 +163,8 @@ export class Sim {
   bossFoe(): Foe | undefined { return this.s.foes.find((f) => f.kind === 'boss'); }
   /** Ways round the walls that stand now. */
   get ways(): Ways { return this.map?.walls === this.s.walls ? this.map : (this.map = new Ways(this.s.walls)); }
+  /** How much a blow of theirs counts here. */
+  private get fierce(): number { return this.hard * fierce(this.s.stage); }
   sees(a: { x: number; y: number }, b: { x: number; y: number }): boolean { return clear(this.s.walls, a, b); }
   /** How fast one gets on where one stands. */
   private ground(p: { x: number; y: number }): number { return levelOf(this.s.level).slow.some((r) => within(r, p)) ? 0.55 : 1; }
@@ -202,8 +225,8 @@ export class Sim {
       // At once when it starts to burn, and again half way through.
       const u = Math.round(s.tick + t.at * TRAP.every * HZ) % (TRAP.every * HZ) - (TRAP.every - TRAP.burn) * HZ;
       if (u < 0 || Math.round(u) % 24 !== 0 || !trapAt(t, s.tick).on) continue;
-      for (const p of people) if (within(t, p)) this.hit(p, TRAP.dmg * this.hard);
-      for (const f of small) if (within(t, f)) this.burn(f, TRAP.foe);
+      for (const p of people) if (within(t, p)) this.hit(p, TRAP.dmg * this.fierce);
+      for (const f of small) if (within(t, f)) this.burn(f, TRAP.foe * tough(s.stage));
     }
     const boss = this.bossFoe();
     if (boss) {
@@ -517,7 +540,7 @@ export class Sim {
         p.lock -= DT;
         p.pick = this.up().some((o) => o !== p && o.lock <= 0 && dist(o, p) < NEAR) ? p.pick + DT : Math.max(0, p.pick - DT);
         if (p.pick >= UNLOCK || p.lock <= 0) this.free(p);
-        else if (this.s.tick % 30 === 0) this.hit(p, (BOSS.lock.dps / 2) * this.hard);
+        else if (this.s.tick % 30 === 0) this.hit(p, (BOSS.lock.dps / 2) * this.fierce);
       }
       if (!p.down) continue;
       const by = this.up().find((o) => o.lock <= 0 && dist(o, p) < NEAR);
@@ -633,7 +656,7 @@ export class Sim {
   // ---- foes ----------------------------------------------------------------------------------
   addFoe(kind: FoeKind, x: number, y: number): Foe {
     const d = FOES[kind];
-    const hp = d.hp * this.hard;
+    const hp = d.hp * this.hard * tough(this.s.stage);
     const f: Foe = { id: this.s.next++, kind, x, y, ox: x, oy: y, hp, max: hp, r: d.r, freeze: 0, chill: 0, weak: 0, act: d.every * (0.5 + this.rng.next() * 0.5), walk: this.rng.next(), face: 1 };
     this.s.foes.push(f);
     return f;
@@ -680,8 +703,8 @@ export class Sim {
       if (d > 420 || !this.sees(f, p)) return;
       f.act = def.every;
       const a = Math.atan2(p.y - f.y, p.x - f.x);
-      this.s.shots.push({ x: f.x, y: f.y - 14, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, dmg: def.dmg * this.hard, t: 5 });
-    } else if (d < near + 8) { f.act = def.every; this.hit(p, def.dmg * this.hard, f); }
+      this.s.shots.push({ x: f.x, y: f.y - 14, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, dmg: def.dmg * this.fierce * swarm(this.s.stage), t: 5 });
+    } else if (d < near + 8) { f.act = def.every; this.hit(p, def.dmg * this.fierce * swarm(this.s.stage), f); }
   }
   private flying(): void {
     const s = this.s;
@@ -724,11 +747,12 @@ export class Sim {
     f.weak = Math.max(0, f.weak - DT);
     b.age += DT;
     this.barsFall(dt);
+    this.marksFall(f, b, dt);
     if ((s.capIn -= DT) <= 0) { s.capIn = 5.5; const a = this.rng.next() * TAU; this.addCap(this.rng.pick(KEYS), W / 2 + Math.cos(a) * 400, H / 2 + Math.sin(a) * 270); }
-    if (b.stun > 0) { b.stun -= DT; return; }
-    for (const p of this.up()) if (p.hurt <= 0 && dist(p, f) < f.r + 14) { p.hurt = 0.9; this.hit(p, BOSS.touch * this.hard, f); }
+    if (b.stun > 0) { b.stun -= DT; b.rush = null; b.pull = b.spiral = 0; return; }
+    for (const p of this.up()) if (p.hurt <= 0 && dist(p, f) < f.r + 14) { p.hurt = 0.9; this.hit(p, BOSS.touch * this.fierce, f); }
     if (b.stuck > 0) {
-      if ((b.stuck -= DT) <= 0) { b.stuck = 0; b.shield = 0; b.next = 2; this.events.push({ t: 'late' }); for (const p of this.up()) this.hit(p, BOSS.stuck.dmg * this.hard); }
+      if ((b.stuck -= DT) <= 0) { b.stuck = 0; b.shield = 0; b.next = 2; this.events.push({ t: 'late' }); for (const p of this.up()) this.hit(p, BOSS.stuck.dmg * this.fierce); }
       return;
     }
     if (b.spin) {
@@ -736,42 +760,50 @@ export class Sim {
         const a = gapAt(b.spin);
         b.spin = null;
         this.events.push({ t: 'slam' });
-        for (const p of this.up()) if (!inGap(f, a, p)) this.hit(p, BOSS.spin.dmg * this.hard);
+        for (const p of this.up()) if (!inGap(f, a, p)) this.hit(p, BOSS.spin.dmg * this.fierce);
       }
       return;
     }
+    if (this.busy(f, b, dt)) return;
     const goal = this.prey(f);
     if (goal) {
       // It keeps off the edges, so that there is always room for the gap.
       const d = dist(goal, f) || 1;
-      f.x = clamp(f.x + ((goal.x - f.x) / d) * BOSS.speed * dt, 300, W - 300);
-      f.y = clamp(f.y + ((goal.y - f.y) / d) * BOSS.speed * dt, 250, H - 230);
+      f.x = clamp(f.x + ((goal.x - f.x) / d) * BOSSES[b.kind].speed * dt, 300, W - 300);
+      f.y = clamp(f.y + ((goal.y - f.y) / d) * BOSSES[b.kind].speed * dt, 250, H - 230);
     }
     if ((b.next -= dt) > 0) return;
     const share = f.hp / f.max;
     const angry = b.age > BOSS.rage || share < 0.3;
     b.next = angry ? BOSS.angry : BOSS.every;
-    if (!b.was && share < 0.55) {
+    if (BOSSES[b.kind].stuck && !b.was && share < 0.55) {
       b.was = true;
       b.stuck = BOSS.stuck.t;
-      b.shield = BOSS.stuck.shield * this.hard;
+      b.shield = BOSS.stuck.shield * f.max;
       s.bars = [];
       this.events.push({ t: 'stuck' });
       return;
     }
     if (share < [0.8, 0.38, -1][b.called]) {
       b.called++;
-      s.owed += 4;
-      s.kills = 6;
-      for (let i = 0; i < 6; i++) this.enter(i === 5 ? 'video' : 'popup');
-      this.events.push({ t: 'call' });
+      this.helpers();
       return;
     }
-    const what = (['dots', 'spin', 'bars', 'lock', 'dots', 'bars', 'spin', 'lock'] as const)[b.n++ % 8];
+    const { moves } = BOSSES[b.kind];
+    const what = moves[b.n++ % moves.length];
+    if (what === 'rush' || what === 'tiles' || what === 'rain' || what === 'pull' || what === 'spiral') this.events.push({ t: 'move', what });
     if (what === 'spin') {
       b.spin = { from: this.rng.next() * TAU, turn: (this.rng.next() < 0.5 ? -1 : 1) * this.rng.range(1.6, 2.7), t: 0, of: BOSS.spin.t * (angry ? 0.86 : 1) };
       this.events.push({ t: 'spin' });
-    } else if (what === 'bars') {
+    } else if (what === 'call') { if (s.foes.length < 6) this.helpers(); else b.next = 0.6; }
+    else if (what === 'rush') {
+      const p = this.rng.pick(this.up());
+      if (p) b.rush = { a: Math.atan2(p.y - f.y, p.x - f.x), x: f.x, y: f.y, t: 0, go: BOSS.rush.far };
+    } else if (what === 'tiles') b.tiles = { odd: this.rng.int(2), t: 0, left: angry ? 2 : 1 };
+    else if (what === 'rain') { b.rain = angry ? 4 : 3; b.rainIn = 0; }
+    else if (what === 'pull') b.pull = DT;
+    else if (what === 'spiral') { b.spiral = BOSS.spiral.t; b.turn = this.rng.next() * TAU; }
+    else if (what === 'bars') {
       const flat = this.rng.next() < 0.5;
       const at = this.up();
       for (const p of this.rng.shuffle(at).slice(0, angry ? 3 : 2)) s.bars.push({ x: p.x, y: p.y, flat, t: 0, of: BOSS.bars.t });
@@ -787,17 +819,89 @@ export class Sim {
       for (let i = 0; i < n * (angry ? 2 : 1); i++) {
         const a = off + (i / n) * TAU + (i >= n ? Math.PI / n : 0);
         const v = i >= n ? speed * 0.68 : speed;
-        s.shots.push({ x: f.x + Math.cos(a) * 50, y: f.y - 20 + Math.sin(a) * 50, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dmg: dmg * this.hard, t: 7 });
+        s.shots.push({ x: f.x + Math.cos(a) * 50, y: f.y - 20 + Math.sin(a) * 50, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dmg: dmg * this.fierce, t: 7 });
       }
       this.events.push({ t: 'dots' });
     }
+  }
+  private helpers(): void {
+    this.s.owed += 4;
+    this.s.kills = 6;
+    for (let i = 0; i < 6; i++) this.enter(i === 5 ? 'video' : 'popup');
+    this.events.push({ t: 'call' });
+  }
+  /** What keeps the boss from doing anything else. */
+  private busy(f: Foe, b: Boss, dt: number): boolean {
+    const s = this.s;
+    if (b.rush) {
+      const r = b.rush;
+      if ((r.t += dt) < BOSS.rush.t) return true;
+      const by = BOSS.rush.speed * DT;
+      f.x += Math.cos(r.a) * by;
+      f.y += Math.sin(r.a) * by;
+      r.go -= by;
+      for (const p of this.up()) if (p.hurt <= 0 && dist(p, f) < f.r + 12) { p.hurt = 0.9; this.hit(p, BOSS.rush.dmg * this.fierce, f); }
+      if (r.go <= 0 || f.x < 90 || f.x > W - 90 || f.y < 110 || f.y > H - 80) {
+        f.x = clamp(f.x, 90, W - 90);
+        f.y = clamp(f.y, 110, H - 80);
+        b.rush = null;
+        this.events.push({ t: 'bang' });
+      }
+      return true;
+    }
+    if (b.pull > 0) {
+      b.pull += dt;
+      for (const p of this.up()) {
+        const d = dist(p, f) || 1;
+        if (d > f.r + 24) { p.x += ((f.x - p.x) / d) * BOSS.pull.speed * DT; p.y += ((f.y - p.y) / d) * BOSS.pull.speed * DT; }
+      }
+      if (b.pull < BOSS.pull.t) return true;
+      b.pull = 0;
+      this.events.push({ t: 'bang' }, { t: 'boom', x: f.x, y: f.y, r: BOSS.pull.r, key: 'H' });
+      for (const p of this.up()) if (dist(p, f) < BOSS.pull.r) this.hit(p, BOSS.pull.dmg * this.fierce);
+      return true;
+    }
+    if (b.spiral > 0) {
+      const { every, speed, dmg, t } = BOSS.spiral;
+      const was = Math.floor((t - b.spiral) / every);
+      b.spiral -= dt;
+      if (Math.floor((t - b.spiral) / every) === was) return true;
+      b.turn += 0.23;
+      for (const a of [b.turn, b.turn + TAU / 3, b.turn + (TAU * 2) / 3]) s.shots.push({ x: f.x + Math.cos(a) * 50, y: f.y - 20 + Math.sin(a) * 50, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dmg: dmg * this.fierce, t: 7 });
+      return true;
+    }
+    return false;
+  }
+  /** Squares and round marks on the floor go off in their own time. */
+  private marksFall(f: Foe, b: Boss, dt: number): void {
+    const q = b.tiles;
+    if (q && (q.t += dt) >= BOSS.tiles.t) {
+      for (const p of this.up()) if (oddTile(p) === q.odd) this.hit(p, BOSS.tiles.dmg * this.fierce);
+      this.events.push({ t: 'bang' });
+      b.tiles = q.left > 0 ? { odd: 1 - q.odd, t: 0, left: q.left - 1 } : null;
+    }
+    if (b.rain > 0 && (b.rainIn -= dt) <= 0) {
+      b.rain--;
+      b.rainIn = 0.95;
+      const { t, r } = BOSS.rain;
+      for (const p of this.up()) b.marks.push({ x: p.x, y: p.y, r, t: 0, of: t });
+      for (let i = 0; i < 5; i++) b.marks.push({ x: this.rng.range(80, W - 80), y: this.rng.range(80, H - 60), r, t: 0, of: t });
+    }
+    let fell = false;
+    b.marks = b.marks.filter((m) => {
+      if ((m.t += dt) < m.of) return true;
+      fell = true;
+      for (const p of this.up()) if (dist(p, m) < m.r) this.hit(p, BOSS.rain.dmg * this.fierce);
+      return false;
+    });
+    if (fell) this.events.push({ t: 'bang' });
   }
   private barsFall(dt: number): void {
     let fell = false;
     this.s.bars = this.s.bars.filter((b) => {
       if ((b.t += dt) < b.of) return true;
       fell = true;
-      for (const p of this.up()) if (inBar(b, p)) this.hit(p, BOSS.bars.dmg * this.hard);
+      for (const p of this.up()) if (inBar(b, p)) this.hit(p, BOSS.bars.dmg * this.fierce);
       return false;
     });
     if (fell) this.events.push({ t: 'bang' });
@@ -813,21 +917,18 @@ export class Sim {
       const live = s.people.filter((p) => p.live);
       const ready = (live.length ? live : s.people).every((p) => p.made > 0);
       if (ready && s.t > 3) s.t = 3;
-      if (s.t <= 0) this.startWave(0);
+      if (s.t <= 0) this.startWave();
     } else if (s.phase === 'wave') {
-      if (s.queue.length && (s.gap -= DT) <= 0) { this.enter(s.queue.pop()!); s.gap = WAVES[s.wave].secs / Math.max(1, s.kills); }
+      if (s.queue.length && (s.gap -= DT) <= 0) { this.enter(s.queue.pop()!); s.gap = waveOf(s.stage).secs / Math.max(1, s.kills); }
       if (!s.queue.length && !s.foes.length) {
-        s.phase = 'rest';
-        s.t = REST;
-        s.shots = [];
-        for (const p of s.people) { if (p.down) this.raise(p, 0.5, null); this.heal(p, 45, p.id); }
-        this.events.push({ t: 'rest' });
+        this.onward();
       }
     } else if (s.phase === 'rest') {
-      if (s.t <= 0) s.wave + 1 < WAVES.length ? this.startWave(s.wave + 1) : this.startBoss();
+      if (s.t <= 0) bossAt(s.stage) ? this.startBoss() : this.startWave();
     } else if (s.phase === 'boss') {
       const f = this.bossFoe()!;
       if (f.hp > 0) return;
+      if (s.stage + 1 < s.run) { this.events.push({ t: 'fell' }); s.boss = null; s.foes = []; s.bars = []; this.onward(); return; }
       s.phase = 'won';
       s.foes = [];
       s.shots = [];
@@ -836,25 +937,49 @@ export class Sim {
       this.events.push({ t: 'over', won: true });
     }
   }
-  private startWave(n: number): void {
+  /** A level is done: the next page opens, and there is time to look round on it. */
+  private onward(): void {
     const s = this.s;
-    const w = WAVES[n];
+    s.shots = [];
+    for (const p of s.people) { if (p.down) this.raise(p, 0.5, null); this.free(p); this.heal(p, 45, p.id); }
+    // Keys that helpers of a boss still had on them are not lost.
+    for (; s.owed > 0; s.owed--) this.addCap(this.rng.pick(KEYS), W / 2 + this.rng.range(-150, 150), H / 2 + this.rng.range(-100, 100));
+    this.events.push({ t: 'rest' });
+    if (s.stage + 1 < s.run) this.jump(s.stage + 1);
+    else { s.phase = 'rest'; s.t = REST; }
+  }
+  /** Opens the page of this level. */
+  jump(stage: number): void {
+    const s = this.s;
+    s.stage = stage;
+    s.level = mapOf(stage);
+    s.walls = levelOf(s.level).walls.map((w) => ({ ...w }));
+    s.phase = 'rest';
+    s.t = REST;
+    s.fires = [];
+    s.zones = [];
+    for (const c of s.caps) pushOut(s.walls, c, 24);
+    for (const p of s.people) pushOut(s.walls, p, 14);
+    this.events.push({ t: 'stage', n: stage });
+  }
+  private startWave(): void {
+    const s = this.s;
+    const w = waveOf(s.stage);
     s.phase = 'wave';
-    s.wave = n;
     s.queue = this.rng.shuffle((Object.entries(w.foes) as [FoeKind, number][]).flatMap(([k, c]) => Array.from({ length: c }, () => k)));
     s.kills = s.queue.length;
     s.gap = 0;
     s.owed = w.keys;
-    this.events.push({ t: 'wave', n });
+    this.events.push({ t: 'wave', n: s.stage });
   }
-  startBoss(): void {
+  startBoss(kind = Math.floor(this.s.stage / 5) % BOSSES.length): void {
     const s = this.s;
     s.phase = 'boss';
     s.capIn = 4;
     for (const p of s.people) this.heal(p, 100, p.id);
-    const hp = BOSS.hp * this.hard;
+    const hp = BOSSES[kind].hp * this.hard;
     s.foes.push({ id: s.next++, kind: 'boss', x: W / 2, y: H / 2 - 60, ox: W / 2, oy: H / 2 - 60, hp, max: hp, r: BOSS.r, freeze: 0, chill: 0, weak: 0, act: 0, walk: 0, face: 1 });
-    s.boss = { next: 3, n: 0, age: 0, spin: null, shield: 0, stuck: 0, stun: 0, was: false, called: 0, lastLock: -1 };
+    s.boss = { kind, rush: null, tiles: null, marks: [], rain: 0, rainIn: 0, pull: 0, spiral: 0, turn: 0, next: 3, n: 0, age: 0, spin: null, shield: 0, stuck: 0, stun: 0, was: false, called: 0, lastLock: -1 };
     for (const p of s.people) { const d = Math.hypot(p.x - W / 2, p.y - (H / 2 - 60)); if (d < 140) p.y = H / 2 + 120; }
     this.events.push({ t: 'boss' });
   }

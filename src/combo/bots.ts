@@ -1,9 +1,9 @@
 // The minds of teammates. They get the state of the round, as a player does, and give back an
 // Input. They are slower than a good player on purpose, and leave the keycaps near one alone.
 import type { Rng } from '../game/rng';
-import { H, HP, HZ, KEYS, NEAR, SHOT, SKILLS, SLOTS, W, comboOf, type Combo, type Key } from './data';
+import { BOSS, H, HP, HZ, KEYS, MAX_LEVEL, NEAR, SHOT, SKILLS, SLOTS, W, comboOf, type Combo, type Key } from './data';
 import { levelOf, trapAt, within } from './maps';
-import { gapAt, idle, inBar, inGap, type Input, type Person, type Sim, type Skill } from './sim';
+import { gapAt, idle, inBar, inGap, inLane, oddTile, type Input, type Person, type Sim, type Skill } from './sim';
 
 const PLANS: Record<Key, Combo[]> = {
   H: ['HHF', 'HHH', 'HHE', 'HFE', 'HHW', 'HEE', 'HHR', 'HEW'],
@@ -25,7 +25,7 @@ function wants(p: Person, key: Key): number {
     const left = [...c] as Key[];
     for (const k of have) { const at = left.indexOf(k); if (at < 0) return; left.splice(at, 1); }
     const own = p.skills.find((k) => k.id === c);
-    if (own ? own.level >= 3 : p.skills.length >= SLOTS) return;
+    if (own ? own.level >= MAX_LEVEL : p.skills.length >= SLOTS) return;
     best = Math.max(best, 8 - n);
   });
   return best;
@@ -39,7 +39,7 @@ export function think(sim: Sim, p: Person): Input {
   const boss = sim.bossFoe();
   const b = s.boss;
   // Danger is seen at once and answered a little later.
-  const danger = !!b?.spin || s.bars.some((r) => r.t > 0 && inBar(r, p));
+  const danger = !!b?.spin || (!!b && (b.pull > 0 || (!!b.rush && inLane(b.rush, p, 20)) || (!!b.tiles && oddTile(p) === b.tiles.odd) || b.marks.some((k) => dist(k, p) < k.r + 8))) || s.bars.some((r) => r.t > 0 && inBar(r, p));
   m.warned = danger ? m.warned + 1 / HZ : 0;
   if (--m.wait <= 0) {
     m.wait = 6;
@@ -118,6 +118,26 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
     const at = bar.flat ? p.y - bar.y : p.x - bar.x;
     const way = Math.sign(at) || m.side;
     return bar.flat ? [0, p.y < 90 ? 1 : p.y > H - 70 ? -1 : way] : [p.x < 70 ? 1 : p.x > W - 70 ? -1 : way, 0];
+  }
+  const b = s.boss;
+  if (awake && boss && b) {
+    if (b.rush && inLane(b.rush, p, 20)) {
+      // Out of the lane at the nearer side.
+      const [c, n] = [Math.cos(b.rush.a), Math.sin(b.rush.a)];
+      const side = Math.sign((p.x - b.rush.x) * n - (p.y - b.rush.y) * c) || m.side;
+      return [n * side, -c * side];
+    }
+    if (b.pull > 0 && dist(p, boss) < BOSS.pull.r + 45) { const d = dist(p, boss) || 1; return go(p.x + ((p.x - boss.x) / d) * 90, p.y + ((p.y - boss.y) / d) * 90); }
+    const mark = b.marks.find((k) => dist(k, p) < k.r + 8);
+    if (mark) { const d = dist(mark, p); return d < 3 ? [Math.cos(p.id * 1.7), Math.sin(p.id * 1.7)] : [(p.x - mark.x) / d, (p.y - mark.y) / d]; }
+    if (b.tiles && oddTile(p) === b.tiles.odd) {
+      // Over the nearest side of the square.
+      const { w, h } = BOSS.tiles;
+      const [ix, iy] = [p.x % w, p.y % h];
+      const ways: [number, number, number][] = [[ix, -1, 0], [w - ix, 1, 0], [iy, 0, -1], [h - iy, 0, 1]];
+      const [, dx, dy] = ways.filter(([d, x, y]) => p.x + x * (d + 14) > 18 && p.x + x * (d + 14) < W - 18 && p.y + y * (d + 14) > 34 && p.y + y * (d + 14) < H - 12).sort((x, y) => x[0] - y[0])[0] || ways[0];
+      return [dx, dy];
+    }
   }
   // Off a floor that is about to burn, by the shortest way.
   const hot = levelOf(s.level).traps.find((t) => within(t, p, 6) && trapAt(t, s.tick).warn > 0.75 - m.skill * 0.6);

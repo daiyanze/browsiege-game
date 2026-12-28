@@ -2,9 +2,9 @@
 // eye alone: sparks, rings, numbers.
 import { CAST } from '../escape/heroes';
 import { foePic } from '../game/tide/art';
-import { BOSS, H, KEYS, NEAR, RAISE, SKILLS, UNLOCK, W, comboOf, mainKey, type Combo, type Key } from './data';
+import { MAX_LEVEL, BOSS, H, KEYS, NEAR, RAISE, SKILLS, UNLOCK, W, comboOf, mainKey, type Combo, type Key } from './data';
 import { levelOf, trapAt, type Belt, type Rect } from './maps';
-import { gapAt, pushedOut, type Foe, type GameEvent, type Person, type Sim } from './sim';
+import { type Boss, gapAt, pushedOut, type Foe, type GameEvent, type Person, type Sim } from './sim';
 import { T } from './words';
 
 type Ctx = CanvasRenderingContext2D;
@@ -102,18 +102,6 @@ interface Bit { x: number; y: number; vx: number; vy: number; t: number; of: num
 interface Ring { x: number; y: number; r: number; t: number; of: number; color: string; fill: boolean }
 interface Num { x: number; y: number; t: number; text: string; color: string; size: number }
 
-/** The walls and floors of a map, seen from above and small, for choosing one. */
-export function mapPicture(g: Ctx, n: number, w: number): void {
-  const { walls, slow, belts, traps } = levelOf(n);
-  g.save();
-  g.scale(w / W, w / W);
-  g.fillStyle = '#dbe5ea'; g.fillRect(0, 0, W, H);
-  g.fillStyle = MUD; for (const r of slow) { rounded(g, r.x, r.y, r.w, r.h, 30); g.fill(); }
-  for (const r of belts) { g.fillStyle = BELT; g.fillRect(r.x, r.y, r.w, r.h); arrows(g, r, 0, 150, 34); }
-  g.fillStyle = '#ff4d5e'; for (const r of traps) { rounded(g, r.x, r.y, r.w, r.h, 12); g.fill(); }
-  g.fillStyle = '#4f6a77'; for (const r of walls) { rounded(g, r.x - 5, r.y - 5, r.w + 10, r.h + 10, 8); g.fill(); }
-  g.restore();
-}
 const MUD = '#b9aee0';
 const BELT = '#a9c3cf';
 /** Arrows on a belt, moved along by so much. */
@@ -135,6 +123,8 @@ function arrows(g: Ctx, r: Belt, by: number, gap: number, size: number): void {
   }
   g.restore();
 }
+
+interface Mood { stun: boolean; busy: boolean; /** Where the player is. */ look: number; cold: boolean }
 
 export class Renderer {
   readonly g: Ctx;
@@ -158,6 +148,8 @@ export class Renderer {
   private bolts: { path: [number, number][]; t: number; of: number; wide: number }[] = [];
   private slam = 0;
   private cold = 0;
+  /** A new page has just opened: how much of it is still white. */
+  private fresh = 0;
 
   /** With a floor of its own to draw on it is one of the small pictures in the list of skills. */
   constructor(readonly el: HTMLCanvasElement, private sheet: HTMLImageElement, private shared: HTMLCanvasElement | null = null) { this.g = el.getContext('2d', { alpha: false })!; }
@@ -176,7 +168,7 @@ export class Renderer {
   }
   /** A small picture that shows this much of the floor from side to side. */
   small(w: number, h: number, wide: number): void { this.size(w, h, 0, 0); this.k = w / wide; }
-  reset(): void { this.bits = []; this.rings = []; this.nums = []; this.lines = []; this.bolts = []; this.pose.clear(); this.loaded = this.slam = this.shake = this.cold = 0; }
+  reset(): void { this.bits = []; this.rings = []; this.nums = []; this.lines = []; this.bolts = []; this.pose.clear(); this.loaded = this.slam = this.shake = this.cold = this.fresh = 0; }
 
   private spill(x: number, y: number, n: number, colors: string[], force: number, size = 5): void {
     for (let i = 0; i < n && this.bits.length < 420; i++) {
@@ -203,6 +195,8 @@ export class Renderer {
         this.say(e.x, e.y - 82, T.got(T.skills[e.combo][0], e.level), '#fff', e.id === 0 ? 22 : 15); break;
       case 'cast': this.cast(sim, e); break;
       case 'boom': this.ring(e.x, e.y, e.r, COLOR[e.key][0], 0.45, true); this.spill(e.x, e.y, 22, [COLOR[e.key][0], COLOR[e.key][1], '#fff'], 230, 8); break;
+      case 'fell': this.shake = 14; this.spill(W / 2, H / 2 - 60, 60, ['#bfe9ff', '#fff', '#6f86ff', '#ffd23f'], 380, 11); break;
+      case 'stage': this.fresh = 1; break;
       case 'smash': this.spill(e.at.x + e.at.w / 2, e.at.y, 40, ['#8fabb8', '#4f6a77', '#e4eef2', INK], 260, 11); this.shake = Math.max(this.shake, 10); break;
       case 'zap': this.bolts.push({ path: [[e.x, e.y], e.to], t: 0, of: 0.14, wide: 3 }); break;
       case 'block': this.ring(e.x, e.y - 24, 40, COLOR.W[0], 0.25); if (e.n > 5) this.say(e.x, e.y - 60, T.blocked(e.n), COLOR.W[0], 14); break;
@@ -311,6 +305,7 @@ export class Renderer {
     this.under(sim);
     g.restore();
     for (const r of this.rings) this.drawRing(r, dt);
+    if (this.fresh > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, this.fresh * 1.3)})`; g.fillRect(0, 0, W, H); this.fresh = Math.max(0, this.fresh - dt * 1.6); }
     this.rings = this.rings.filter((r) => r.t < r.of);
     for (const c of s.caps) {
       const j = c.t < 0.5 ? Math.sin((c.t / 0.5) * Math.PI) * 34 : Math.sin(this.t * 3 + c.id) * 2.5;
@@ -365,7 +360,7 @@ export class Renderer {
       const id = comboOf([...me.keys, c.key]);
       const own = me.skills.find((k) => k.id === id);
       const out = pushedOut(me, id);
-      this.text(T.skills[id][0] + (own ? (own.level >= 3 ? ` ${T.max}` : ` ${T.level(own.level + 1)}`) : ''), c.x, c.y - 38, 15, colorsOf(id)[0]);
+      this.text(T.skills[id][0] + (own ? (own.level >= MAX_LEVEL ? ` ${T.max}` : ` ${T.level(own.level + 1)}`) : ''), c.x, c.y - 38, 15, colorsOf(id)[0]);
       if (out) this.text(T.swaps(T.skills[out.id][0]), c.x, c.y + 26, 12, '#fff');
     }
   }
@@ -483,6 +478,35 @@ export class Renderer {
       g.strokeStyle = '#d3203a'; g.lineWidth = 3; g.strokeRect(x, y, w, d);
     }
     const boss = sim.bossFoe();
+    const b = s.boss;
+    if (b?.tiles) {
+      const u = Math.min(1, b.tiles.t / BOSS.tiles.t);
+      const { w, h } = BOSS.tiles;
+      for (let y = 0; y * h < H; y++) for (let x = 0; x * w < W; x++) if (((x + y) & 1) === b.tiles.odd) {
+        g.fillStyle = `rgba(232,40,62,${0.16 + 0.12 * u})`; g.fillRect(x * w, y * h, w, h);
+        const [dx, dy] = [(w / 2) * u, (h / 2) * u];
+        g.fillStyle = 'rgba(232,40,62,.36)'; g.fillRect((x + 0.5) * w - dx, (y + 0.5) * h - dy, dx * 2, dy * 2);
+        g.strokeStyle = '#d3203a'; g.lineWidth = 3; g.strokeRect(x * w + 2, y * h + 2, w - 4, h - 4);
+      }
+    }
+    for (const m of b?.marks || []) this.fuse(m.x, m.y, m.r, m.t / m.of);
+    if (boss && b && b.pull > 0) {
+      this.fuse(boss.x, boss.y, BOSS.pull.r, b.pull / BOSS.pull.t);
+      // Rings that run inwards, for as far as it draws.
+      g.strokeStyle = '#13262b66'; g.lineWidth = 5;
+      for (let i = 0; i < 4; i++) { const u = 1 - ((this.t * 0.8 + i / 4) % 1); g.globalAlpha = 1 - u; g.beginPath(); g.arc(boss.x, boss.y, 60 + u * 420, 0, TAU); g.stroke(); }
+      g.globalAlpha = 1;
+    }
+    if (boss && b?.rush && b.rush.t < BOSS.rush.t) {
+      const { half, far, t } = BOSS.rush;
+      const u = b.rush.t / t;
+      g.save(); g.translate(b.rush.x, b.rush.y); g.rotate(b.rush.a);
+      g.fillStyle = 'rgba(232,40,62,.24)'; g.fillRect(0, -half, far + 50, half * 2);
+      g.fillStyle = 'rgba(232,40,62,.4)'; g.fillRect(0, -half, (far + 50) * u, half * 2);
+      g.strokeStyle = '#d3203a'; g.lineWidth = 4; g.strokeRect(0, -half, far + 50, half * 2);
+      g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { const at = 130 + i * 120; g.beginPath(); g.moveTo(at - 16, -20); g.lineTo(at, 0); g.lineTo(at - 16, 20); g.stroke(); }
+      g.restore();
+    }
     const spin = s.boss?.spin;
     if (boss && spin) {
       const a = gapAt(spin);
@@ -494,6 +518,13 @@ export class Renderer {
       g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke();
     }
     if (this.slam > 0) { g.fillStyle = `rgba(232,40,62,${this.slam})`; g.fillRect(0, 0, W, H); this.slam = Math.max(0, this.slam - 0.022); }
+  }
+  /** A round mark that fills from the middle, and goes off when it is full. */
+  private fuse(x: number, y: number, r: number, u: number): void {
+    const { g } = this;
+    g.fillStyle = `rgba(232,40,62,${0.16 + 0.1 * u})`; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(232,40,62,.36)'; g.beginPath(); g.arc(x, y, r * Math.min(1, u), 0, TAU); g.fill();
+    g.strokeStyle = '#d3203a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
   }
   private dial(x: number, y: number, r: number, share: number, color: string): void {
     const { g } = this;
@@ -633,43 +664,144 @@ export class Renderer {
     g.stroke();
   }
   /** A window with a wheel that never stops, and what little face there is room for inside it. */
+  /** A window with a bar on top, which is what most of them are. */
+  private pane(w: number, h: number, bar: string, title: string, body = '#f3f6ff'): void {
+    const { g } = this;
+    g.fillStyle = INK; rounded(g, -w / 2 - 4, -h / 2 - 7, w + 8, h + 8, 12); g.fill();
+    g.fillStyle = body; rounded(g, -w / 2, -h / 2 - 3, w, h, 9); g.fill();
+    g.fillStyle = bar; rounded(g, -w / 2, -h / 2 - 3, w, 26, [9, 9, 0, 0]); g.fill();
+    g.fillStyle = '#fff'; g.font = `900 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(title, -w / 2 + 9, -h / 2 + 11);
+  }
+  /** Eyes that follow the player, brows and a mouth. */
+  private mood(x: number, y: number, m: Mood, ink = INK, white = '#fff', gap = 13): void {
+    const { g } = this;
+    g.save();
+    g.translate(x, y);
+    g.fillStyle = g.strokeStyle = ink; g.lineWidth = 4; g.lineCap = 'round';
+    if (m.stun) for (const e of [-gap, gap]) { g.beginPath(); g.moveTo(e - 5, -6); g.lineTo(e + 5, 4); g.moveTo(e + 5, -6); g.lineTo(e - 5, 4); g.stroke(); }
+    else {
+      for (const e of [-gap, gap]) { g.fillStyle = ink; g.beginPath(); g.ellipse(e, -1, 8, 10, 0, 0, TAU); g.fill(); g.fillStyle = white; g.beginPath(); g.arc(e + Math.cos(m.look) * 3, -2 + Math.sin(m.look) * 4, 3.4, 0, TAU); g.fill(); }
+      g.beginPath(); g.moveTo(-gap - 11, -15); g.lineTo(-gap + 7, -10); g.moveTo(gap + 11, -15); g.lineTo(gap - 7, -10); g.stroke();
+    }
+    g.fillStyle = ink;
+    g.beginPath();
+    if (m.stun) g.arc(0, 21, 5, 0, TAU); else if (m.busy) g.ellipse(0, 19, 11, 7, 0, 0, TAU); else { g.moveTo(-9, 19); g.lineTo(9, 19); }
+    m.busy || m.stun ? g.fill() : g.stroke();
+    g.restore();
+  }
+  /** 1: it never gets there. */
+  private loading(b: Boss, m: Mood): void {
+    const { g } = this;
+    this.pane(158, 142, m.cold ? '#3fa9cf' : '#5b54d6', T.bosses[0].tag);
+    for (let i = 0; i < 3; i++) { g.fillStyle = '#ffffff99'; g.beginPath(); g.arc(68 - i * 14, -61, 4, 0, TAU); g.fill(); }
+    const turn = m.stun ? 0 : this.t * (m.busy ? 9 : 3.4);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU + Math.floor(turn * 2) * (TAU / 12);
+      g.fillStyle = m.stun ? '#b9c3cf' : `rgba(72,62,200,${0.15 + (i / 12) * 0.85})`;
+      g.beginPath(); g.arc(Math.cos(a) * 43, 4 + Math.sin(a) * 43, 7.5, 0, TAU); g.fill();
+    }
+    this.mood(0, 0, m);
+    g.fillStyle = '#ccd6ea'; rounded(g, -68, 54, 136, 8, 4); g.fill();
+    g.fillStyle = '#5b54d6'; rounded(g, -68, 54, b.stuck > 0 || b.was ? 133 : 136 * Math.min(0.97, 0.3 + b.age / 80), 8, 4); g.fill();
+  }
+  /** 2: a window whose cross keeps out of the way, with more of the same behind it. */
+  private closing(_: Boss, m: Mood): void {
+    const { g } = this;
+    for (const [i, c] of (['#6fa3ff', '#4d86f0'] as const).entries()) { g.save(); g.translate(26 - i * 13, -26 + i * 13); this.pane(150, 128, c, ''); g.restore(); }
+    this.pane(158, 138, m.cold ? '#3fa9cf' : '#2f66cf', T.bosses[1].tag);
+    this.mood(-8, 4, m);
+    for (const [i, w] of [120, 84].entries()) { g.fillStyle = '#ccd6ea'; rounded(g, -66, 40 + i * 12, w, 7, 3); g.fill(); }
+    // The cross on its little legs, running round the rim.
+    const u = m.stun ? 0.1 : (this.t * 0.35) % 1;
+    const [cx, cy] = u < 0.5 ? [84, -66 + u * 2 * 120] : [84, 54 - (u - 0.5) * 2 * 120];
+    const step = m.stun ? 0 : Math.sin(this.t * 22) * 5;
+    g.strokeStyle = INK; g.lineWidth = 4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx - 6, cy + 16); g.lineTo(cx - 6 - step, cy + 27); g.moveTo(cx + 6, cy + 16); g.lineTo(cx + 6 + step, cy + 27); g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.arc(cx, cy, 20, 0, TAU); g.fill();
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(cx, cy, 16, 0, TAU); g.fill();
+    g.lineWidth = 5; g.beginPath(); g.moveTo(cx - 6, cy - 6); g.lineTo(cx + 6, cy + 6); g.moveTo(cx + 6, cy - 6); g.lineTo(cx - 6, cy + 6); g.stroke();
+  }
+  /** 3: pick every square with a face in it. */
+  private puzzle(b: Boss, m: Mood): void {
+    const { g } = this;
+    this.pane(158, 152, m.cold ? '#3fa9cf' : '#12877c', T.bosses[2].tag);
+    const look = ['#9fd8c9', '#7cc4e8', '#f2cf7a', '#b9aee0'];
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = [-69 + (i % 3) * 47, -47 + Math.floor(i / 3) * 33];
+      g.fillStyle = b.tiles && i % 2 === b.tiles.odd ? '#13262b' : look[(i * 5 + (m.busy ? Math.floor(this.t * 6) : 0)) % 4]; g.fillRect(x, y, 44, 30);
+    }
+    g.fillStyle = '#ffffffcc'; g.beginPath(); g.arc(0, 3, 36, 0, TAU); g.fill();
+    this.mood(0, 0, m);
+    g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 3; rounded(g, -68, 54, 15, 15, 3); g.fill(); g.stroke();
+    g.fillStyle = '#ccd6ea'; rounded(g, -46, 57, 112, 9, 4); g.fill();
+    if (m.stun) { g.strokeStyle = '#12877c'; g.lineWidth = 4; g.beginPath(); g.moveTo(-65, 61); g.lineTo(-61, 66); g.lineTo(-53, 54); g.stroke(); }
+  }
+  /** 4: a bin that wants everything. */
+  private bin(b: Boss, m: Mood): void {
+    const { g } = this;
+    const open = b.pull > 0 ? 1 : m.busy ? 0.4 : 0.08 + 0.05 * Math.sin(this.t * 3);
+    const body = m.cold ? '#7cc4e0' : '#7f98a6';
+    if (b.pull > 0) for (let i = 0; i < 7; i++) {
+      const u = (this.t * 1.6 + i / 7) % 1;
+      g.fillStyle = i % 2 ? '#eef2ff' : '#6fa3ff'; g.save(); g.translate(Math.sin(i * 2.1) * 60 * (1 - u), -60 - 90 * (1 - u)); g.rotate(this.t * 5 + i); g.fillRect(-7, -9, 14, 18); g.restore();
+    }
+    g.fillStyle = INK; g.beginPath(); g.moveTo(-74, -48); g.lineTo(74, -48); g.lineTo(60, 73); g.lineTo(-60, 73); g.closePath(); g.fill();
+    g.fillStyle = body; g.beginPath(); g.moveTo(-69, -44); g.lineTo(69, -44); g.lineTo(56, 69); g.lineTo(-56, 69); g.closePath(); g.fill();
+    g.strokeStyle = '#5f7885'; g.lineWidth = 6; g.lineCap = 'round';
+    for (const u of [-0.72, 0.72]) { g.beginPath(); g.moveTo(u * 66, -30); g.lineTo(u * 58, 56); g.stroke(); }
+    g.beginPath(); g.moveTo(-18, 50); g.lineTo(-16, 58); g.moveTo(0, 50); g.lineTo(0, 58); g.moveTo(18, 50); g.lineTo(16, 58); g.stroke();
+    g.save(); g.translate(-76, -50); g.rotate(-open * 0.75);
+    g.fillStyle = INK; rounded(g, -4, -20, 160, 24, 8); g.fill(); rounded(g, 56, -32, 40, 16, 6); g.fill();
+    g.fillStyle = '#a5bac5'; rounded(g, 0, -16, 152, 16, 5); g.fill(); g.restore();
+    this.mood(0, 2, m, INK, '#fff', 17);
+  }
+  /** 5: a server that has been hot for far too long. */
+  private server(_: Boss, m: Mood): void {
+    const { g } = this;
+    g.fillStyle = INK; rounded(g, -66, -92, 132, 166, 12); g.fill();
+    for (let i = 0; i < 3; i++) {
+      const y = -87 + i * 53;
+      g.fillStyle = m.cold ? '#4c8ea6' : '#3d4f63'; rounded(g, -61, y, 122, 49, 7); g.fill();
+      for (let n = 0; n < 4; n++) { g.fillStyle = m.stun ? '#24323f' : Math.floor(this.t * 7 + n * 3 + i * 5) % 3 ? '#6be38f' : '#ffd23f'; g.fillRect(-52 + n * 11, y + 36, 7, 6); }
+      if (i !== 1) for (let n = 0; n < 5; n++) { g.fillStyle = '#24323f'; g.fillRect(6 + n * 10, y + 10, 5, 28); }
+    }
+    g.fillStyle = '#eef5f7'; rounded(g, -44, -36, 88, 56, 12); g.fill();
+    this.mood(0, -10, m);
+    if (!m.stun) for (let i = 0; i < 6; i++) { const u = (this.t * 0.7 + i / 6) % 1; g.globalAlpha = (1 - u) * 0.8; glyph(g, 'H', -44 + i * 18, -96 - u * 34, 16 + u * 10, i % 2 ? '#ff9a3d' : '#ffd9a0'); }
+    g.globalAlpha = 1;
+  }
+  /** 6: the end of everything. */
+  private crash(b: Boss, m: Mood): void {
+    const { g } = this;
+    g.fillStyle = INK; rounded(g, -12, 60, 24, 16, 3); g.fill(); rounded(g, -44, 70, 88, 10, 5); g.fill();
+    g.fillStyle = INK; rounded(g, -100, -88, 200, 152, 12); g.fill();
+    const slip = m.stun || Math.random() > 0.06 ? 0 : 5;
+    g.fillStyle = m.cold ? '#49b4dc' : b.was ? '#1b3fae' : '#2456d8'; rounded(g, -92, -80, 184, 136, 6); g.fill();
+    g.save(); g.translate(slip, 0);
+    this.mood(-34, -30, m, '#fff', '#2456d8', 15);
+    for (const [i, w] of [54, 40, 48].entries()) { g.fillStyle = '#ffffffb0'; rounded(g, 26, -52 + i * 15, w, 7, 3); g.fill(); }
+    g.fillStyle = '#ffffffd0'; for (const [i, w] of [150, 128, 90].entries()) { rounded(g, -76, 14 + i * 13, w, 6, 3); g.fill(); }
+    g.restore();
+    g.strokeStyle = '#ffffff70'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(92, -80); g.lineTo(64, -58); g.lineTo(74, -40); g.lineTo(50, -20); g.moveTo(64, -58); g.lineTo(46, -66); g.stroke();
+  }
   private boss(sim: Sim, f: Foe, x: number, y: number): void {
     const { g } = this;
     const b = sim.s.boss!;
     const stun = b.stun > 0;
-    const quick = b.spin || b.stuck > 0;
+    const busy = !!(b.spin || b.rush || b.pull > 0 || b.spiral > 0 || b.stuck > 0);
     const bob = stun ? 0 : Math.sin(this.t * 2.4) * 4;
     g.fillStyle = '#13262b44'; g.beginPath(); g.ellipse(x, y + 58, 80, 15, 0, 0, TAU); g.fill();
     g.save();
-    g.translate(x, y - 14 + bob);
+    g.translate(x + (b.rush && b.rush.t < BOSS.rush.t ? Math.sin(this.t * 60) * 3 : 0), y - 14 + bob);
     if (stun) g.rotate(Math.sin(this.t * 20) * 0.03 + 0.09);
-    g.fillStyle = INK; rounded(g, -83, -78, 166, 150, 12); g.fill();
-    g.fillStyle = '#f3f6ff'; rounded(g, -79, -74, 158, 142, 9); g.fill();
-    g.fillStyle = f.chill > 0 ? '#3fa9cf' : '#5b54d6'; rounded(g, -79, -74, 158, 26, [9, 9, 0, 0]); g.fill();
-    g.fillStyle = '#fff'; g.font = `900 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('正在加载', -70, -60);
-    for (let i = 0; i < 3; i++) { g.fillStyle = '#ffffff99'; g.beginPath(); g.arc(68 - i * 14, -61, 4, 0, TAU); g.fill(); }
-    // The wheel.
-    const turn = stun ? 0 : this.t * (quick ? 9 : 3.4);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU + Math.floor(turn * 2) * (TAU / 12);
-      g.fillStyle = stun ? '#b9c3cf' : `rgba(72,62,200,${0.15 + (i / 12) * 0.85})`;
-      g.beginPath(); g.arc(Math.cos(a) * 43, 4 + Math.sin(a) * 43, 7.500, 0, TAU); g.fill();
-    }
-    g.fillStyle = INK; g.strokeStyle = INK; g.lineWidth = 4; g.lineCap = 'round';
-    if (stun) for (const e of [-13, 13]) { g.beginPath(); g.moveTo(e - 5, -6); g.lineTo(e + 5, 4); g.moveTo(e + 5, -6); g.lineTo(e - 5, 4); g.stroke(); }
-    else {
-      const p = sim.s.people[0];
-      const l = Math.atan2(p.y - y, p.x - x);
-      for (const e of [-13, 13]) { g.beginPath(); g.ellipse(e, -1, 8, 10, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(e + Math.cos(l) * 3, -2 + Math.sin(l) * 4, 3.4, 0, TAU); g.fill(); g.fillStyle = INK; }
-      g.beginPath(); g.moveTo(-24, -15); g.lineTo(-6, -10); g.moveTo(24, -15); g.lineTo(6, -10); g.stroke();
-    }
-    g.beginPath(); stun ? g.arc(0, 21, 5, 0, TAU) : quick ? g.ellipse(0, 19, 11, 7, 0, 0, TAU) : (g.moveTo(-9, 19), g.lineTo(9, 19)); quick || stun ? g.fill() : g.stroke();
-    g.fillStyle = '#ccd6ea'; rounded(g, -68, 54, 136, 8, 4); g.fill();
-    g.fillStyle = '#5b54d6'; rounded(g, -68, 54, b.stuck > 0 || b.was ? 133 : 136 * Math.min(0.97, 0.3 + b.age / 80), 8, 4); g.fill();
+    const p = sim.s.people[0];
+    const look = Math.atan2(p.y - y, p.x - x);
+    const cold = f.chill > 0;
+    [this.loading, this.closing, this.puzzle, this.bin, this.server, this.crash][b.kind].call(this, b, { stun, busy, look, cold });
     if (f.weak > 0) this.crack(48, 30, 24);
     g.restore();
     if (b.stuck > 0) {
-      const u = b.shield / (BOSS.stuck.shield * 1.2);
+      const u = b.shield / (BOSS.stuck.shield * f.max);
       g.fillStyle = `rgba(150,190,255,${0.18 + 0.2 * u})`; g.strokeStyle = '#4b6bff'; g.lineWidth = 4 + 6 * Math.min(1, u);
       g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + this.t * 0.4; g.lineTo(x + Math.cos(a) * 118, y - 10 + Math.sin(a) * 118); } g.closePath(); g.fill(); g.stroke();
       this.text(String(Math.ceil(b.stuck)), x, y - 122, 34, '#fff');

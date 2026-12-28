@@ -11,12 +11,12 @@ const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const bundle = await build({ stdin: { contents: "export * from './src/combo/sim'; export * from './src/combo/data'; export * from './src/combo/maps';", resolveDir: '.' }, bundle: true, format: 'esm', write: false });
-const { Sim, idle, gapAt, comboOf, COMBOS, KEYS, HP, BOSS, SLOTS, LEVELS, trapAt } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const { Sim, idle, gapAt, comboOf, COMBOS, KEYS, HP, BOSS, SLOTS, LEVELS, BOSSES, RUNS, Ways, levelOf, mapOf, trapAt, bossAt, oddTile, inLane } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 /** A round without teammates' help: everybody is played by nobody, with one foe or the boss. */
 const quiet = (skill, level = 1) => {
   const sim = new Sim(5, [0, 1, 2, 3], { 0: 'badger' }, 1);
-  sim.s.phase = 'wave'; sim.s.wave = 0; sim.s.caps = [];
+  sim.s.phase = 'wave'; sim.s.caps = [];
   sim.s.people.forEach((p, i) => { p.x = p.ox = 300 + i * 60; p.y = p.oy = 400; p.cool = 1e9; });
   if (skill) sim.s.people[0].skills = [{ id: skill, level, cd: 0 }];
   return sim;
@@ -146,7 +146,7 @@ if (part('rules')) {
     const before = boss.hp;
     check('at half its health it gets stuck behind a shield', b.stuck > 0 && b.shield > 0);
     sim.strike(boss, 100, 0);
-    check('the shield takes the blows', boss.hp === before && b.shield < BOSS.stuck.shield);
+    check('the shield takes the blows', boss.hp === before && b.shield < BOSS.stuck.shield * boss.max);
     const other = Sim.load(sim.save(), 1);
     sim.strike(boss, 1e4, 0);
     sim.strike(boss, 100, 0);
@@ -183,10 +183,10 @@ if (part('rules')) {
     go(sim, 200);
     check('foes find a way round it', Math.hypot(f.x - p.x, f.y - p.y) < 45, `${f.x.toFixed(0)} ${f.y.toFixed(0)}`);
 
-    sim = on(1);
+    sim = on(2);
     [p, q] = sim.s.people;
     foe(sim, 1090, 750, 'popup', 1e9).act = 1e9;
-    const [mud, belt] = [LEVELS[1].slow[0], LEVELS[1].belts[0]];
+    const [mud, belt] = [LEVELS[2].slow[0], LEVELS[2].belts[0]];
     p.x = mud.x + 10; p.y = mud.y + 60; q.x = 550; q.y = 330;
     go(sim, 20, { 0: { ...idle(), mx: 1 }, 1: { ...idle(), mx: 1 } });
     check('mud slows', (p.x - mud.x - 10) / (q.x - 550) < 0.6);
@@ -194,9 +194,9 @@ if (part('rules')) {
     go(sim, 30);
     check('a belt carries along', Math.abs(p.y - 400 - belt.vy / 2) < 2);
 
-    sim = on(2);
+    sim = on(5);
     [p, q] = sim.s.people;
-    const [hot, other] = LEVELS[2].traps;
+    const [hot, other] = LEVELS[5].traps;
     const far = foe(sim, 1090, 750, 'popup', 1e9);
     far.act = 1e9;
     sim.s.tick = 0;
@@ -214,21 +214,59 @@ if (part('rules')) {
     b.x = 380; b.y = 250;
     boss.step({});
     check('the boss breaks walls', boss.s.walls.length === 3 && boss.events.some((e) => e.t === 'smash'));
-    const a = new Sim(11, [], {}, undefined, 2);
-    go(a, 60 * 60);
+    const a = new Sim(11, [], {}, undefined, 10);
+    go(a, 170 * 60);
     const c = Sim.load(a.save());
     go(a, 20 * 60); go(c, 20 * 60);
     check('a round on a map goes on from its saved text', a.save() === c.save());
   }
   {
+    // Every page of the longest run, and the bosses on them.
+    const from = [[-0, 380], [1099, 380], [550, 5], [550, 755], [5, 5], [1095, 755]];
+    const shut = [];
+    for (let n = 0; n < 30; n++) {
+      const { walls } = levelOf(mapOf(n));
+      const ways = new Ways(walls);
+      for (const [x, y] of from) { const p = { x, y }; for (let i = 0; i < 400 && Math.hypot(p.x - 550, p.y - 320) > 30; i++) { const [dx, dy] = ways.to(p, { x: 550, y: 320 }); p.x += dx * 6; p.y += dy * 6; } if (Math.hypot(p.x - 550, p.y - 320) > 30) shut.push(n + 1); }
+      for (const a of walls) for (const b of walls) if (a !== b) { const gx = Math.max(a.x - b.x - b.w, b.x - a.x - a.w), gy = Math.max(a.y - b.y - b.h, b.y - a.y - a.h); const gap = Math.hypot(Math.max(0, gx), Math.max(0, gy)); if (gap > 0 && gap < 44) shut.push(`${n + 1} gap ${gap}`); }
+    }
+    check('there is a way in from every side of all 30 pages', !shut.length, shut.join(' '));
+    check('and no two of them are the same', new Set(Array.from({ length: 30 }, (_, n) => mapOf(n))).size === 30);
+    const sim = quiet();
+    sim.s.run = 10;
+    sim.jump(3);
+    sim.s.phase = 'wave'; sim.s.queue = []; sim.s.foes = [];
+    sim.step({});
+    check('after a level the next page opens', sim.s.stage === 4 && sim.s.phase === 'rest' && bossAt(4));
+    for (let i = 0; i < 7.1 * 60; i++) sim.step({});
+    check('the fifth is a boss', sim.s.phase === 'boss' && sim.s.boss.kind === 0);
+    sim.bossFoe().hp = 0; sim.step({});
+    check('and the run goes on after it', sim.s.phase === 'rest' && sim.s.stage === 5 && !sim.s.boss && !sim.s.foes.length);
+    const bout = (what) => {
+      const m = quiet();
+      m.startBoss(Math.max(0, BOSSES.findIndex((b) => b.moves.includes(what))));
+      const b = m.s.boss;
+      b.n = BOSSES[b.kind].moves.indexOf(what); b.next = 0; b.called = 2; m.s.capIn = 1e9;
+      m.bossFoe().hp *= 0.9;
+      m.s.people.forEach((p, i) => { p.x = 330 + i * 150; p.y = 560; });
+      return [m, b, m.s.people];
+    };
+    { const [m, b, ps] = bout('tiles'); m.step({}); const odd = b.tiles.odd; b.next = 1e9; const where = ps.map(oddTile); for (let i = 0; i < BOSS.tiles.t * 60 + 2; i++) m.step({}); check('squares burn those who stand on them, and nobody else', where.includes(0) && where.includes(1) && ps.every((p, i) => (p.hp < HP) === (where[i] === odd)) && b.tiles.odd === 1 - odd); }
+    { const [m, b, ps] = bout('rush'); m.step({}); b.next = 1e9; const lane = ps.map((p) => inLane(b.rush, p)); for (let i = 0; i < 2.2 * 60; i++) m.step({}); check('a dash hits only in its lane', lane.includes(true) && ps.every((p, i) => lane[i] || p.hp === HP) && ps.some((p) => p.hp < HP) && !b.rush); }
+    { const [m, b, ps] = bout('rain'); m.step({}); m.step({}); b.next = 1e9; b.rain = 0; b.marks.length = 4; ps[0].y = 700; for (let i = 0; i < 1.4 * 60; i++) m.step({}); check('round marks spare those who leave them', ps[0].hp === HP && ps.slice(1).every((p) => p.hp < HP)); }
+    { const [m, b, ps] = bout('pull'); const at = ps[1].y; m.step({}); b.next = 1e9; ps[0].x = 40; ps[0].y = 720; for (let i = 0; i < BOSS.pull.t * 60 + 2; i++) m.step({}); check('it draws everybody in, and bursts', ps[1].y < at - 40 && ps[1].hp < HP && ps[0].hp === HP); }
+    { const [m, b] = bout('spiral'); m.step({}); b.next = 1e9; for (let i = 0; i < 120; i++) m.step({}); check('and bullets come round in rings', m.s.shots.length > 25); }
+  }
+  {
     // Rounds by bots, looked over at every step.
     let whole = true, ended = 0, keys = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      const sim = new Sim(seed * 31, [], {}, undefined, seed % 3);
+      const sim = new Sim(seed * 31, [], {}, undefined, RUNS[seed % 3]);
+      if (seed > 2) sim.jump(seed * 4);
       const inside = (o, by) => sim.s.walls.some((w) => o.x > w.x - by && o.x < w.x + w.w + by && o.y > w.y - by && o.y < w.y + w.h + by);
-      while (!['won', 'lost'].includes(sim.s.phase) && sim.s.tick < 900 * 60) {
+      while (!['won', 'lost'].includes(sim.s.phase) && sim.s.tick < 2400 * 60) {
         sim.step({});
-        if (sim.s.people.some((p) => !(p.hp >= 0 && p.hp <= HP && p.x >= 18 && p.x <= 1082 && p.y >= 34 && p.y <= 748) || inside(p, 5) || p.keys.length > 2 || p.skills.length > SLOTS) || sim.s.caps.some((c) => inside(c, 5))) whole = false;
+        if (sim.s.people.some((p) => !(p.hp >= 0 && p.hp <= HP && p.x >= 18 && p.x <= 1082 && p.y >= 34 && p.y <= 748) || inside(p, 5) || p.keys.length > 2 || p.skills.length > SLOTS) || sim.s.caps.some((c) => inside(c, 5))) { if (whole) console.log('  at', seed, sim.s.stage, sim.s.phase, JSON.stringify(sim.s.people.map((p) => [p.x | 0, p.y | 0, p.hp, inside(p, 5)])), JSON.stringify(sim.s.caps.filter((c) => inside(c, 5)))); whole = false; }
         if (sim.events.some((e) => e.t === 'rest')) keys = Math.max(keys, sim.s.owed);
       }
       if (/null,"?y|NaN/.test(sim.save())) whole = false;
@@ -286,17 +324,26 @@ if (part('keys') || part('touch')) {
     check('only the films in sight are running', films.running > 0 && films.running < 30, String(films.running));
     await p.keyboard.press('Escape'); await p.waitForTimeout(150);
     check('and none once the list is closed', (await p.evaluate(() => __combo.demos.on.size)) === 0);
-    await p.evaluate(() => { __combo.sim.startBoss(); __combo.sim.bossFoe().hp = 1; for (const q of __combo.sim.s.people) q.x = 400; });
+    await p.evaluate(() => { __combo.sim.jump(9); __combo.sim.startBoss(); __combo.sim.bossFoe().hp = 1; for (const q of __combo.sim.s.people) q.x = 400; });
     await p.waitForFunction(() => __combo.mode === 'done', null, { timeout: 15000 });
     check('a win is shown with what each has done', (await p.textContent('#verdict')) === '加载完成' && (await p.locator('#score tr').count()) === 5);
-    check('after a win the next level is offered', await p.isVisible('#next'));
-    await p.click('#next');
-    check('and it begins', await p.evaluate(() => __combo.mode === 'play' && __combo.sim.s.phase === 'prep' && __combo.sim.s.level === 1 && __combo.sim.s.walls.length === 6));
-    await p.evaluate(() => { __combo.sim.s.people.forEach((q) => { q.hp = 0; q.down = true; }); });
-    await p.waitForFunction(() => __combo.mode === 'done', null, { timeout: 15000 });
-    check('but not after a loss', !(await p.isVisible('#next')));
+    check('there is nothing to go back to after a win', !(await p.isVisible('#retry')));
     await p.click('#again');
     check('and another round begins', await p.evaluate(() => __combo.mode === 'play' && __combo.sim.s.phase === 'prep'));
+    await p.evaluate(() => { __combo.sim.jump(5); __combo.sim.s.stage = 5; __combo.sim.s.phase = 'wave'; __combo.sim.s.queue = []; __combo.sim.s.foes = []; });
+    await p.waitForFunction(() => __combo.sim.s.stage === 6, null, { timeout: 5000 });
+    await p.evaluate(() => { __combo.sim.s.people.forEach((q) => { q.hp = 0; q.down = true; }); });
+    await p.waitForFunction(() => __combo.mode === 'done', null, { timeout: 15000 });
+    check('after a loss one can go back to the level', (await p.textContent('#retry')) === '从第 7 关重来');
+    await p.click('#retry');
+    check('and it starts there, with everybody up', await p.evaluate(() => __combo.mode === 'play' && __combo.sim.s.stage === 6 && __combo.sim.s.people.every((q) => q.hp >= 80 && !q.down)));
+    await p.reload(); await p.waitForFunction(() => window.__combo && __combo.mode === 'title');
+    check('a run left off can be gone on with later', (await p.textContent('#goon')) === '接着玩：第 7 关，共 10 关');
+    await p.click('#goon');
+    check('from the same level', await p.evaluate(() => __combo.mode === 'play' && __combo.sim.s.stage === 6 && __combo.sim.s.people[0].hero === 'capybara'));
+    await p.keyboard.press('Escape'); await p.click('#leave');
+    await p.click('#runs button:nth-child(3)'); await p.click('#start');
+    check('a run can have thirty levels', await p.evaluate(() => __combo.sim.s.run === 30 && __combo.sim.s.stage === 0));
     check('no errors on the page', !p.errors.length, p.errors.join(' '));
   }
   if (part('touch')) for (const [name, options] of [['upright', devices['iPhone 13']], ['on its side', devices['iPhone 13 landscape']], ['small', { ...devices['iPhone SE'] }]]) {
