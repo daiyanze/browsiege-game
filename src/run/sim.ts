@@ -571,7 +571,8 @@ export class Sim {
         const stand = f.kind === 'scrap' ? 0 : f.kind === 'wall' ? 190 : 330 + (f.id % 4) * 60;
         if (far > stand || !inView) go = f.face;
         if (f.kind === 'scrap') { if (f.on >= 0 && f.cd <= 0) { f.vy = -430; f.on = -1; f.cd = 0.75; } break; }
-        if (f.cd <= 0 && inView && f.on >= 0 && far < 900) {
+        // Not from the very edge: on a phone the right thumb is there.
+        if (f.cd <= 0 && inView && f.x < s.cam + s.view.w * 0.88 && f.on >= 0 && far < 900) {
           if (this.mayAim()) { f.doing = f.kind === 'wall' ? 'open' : 'aim'; f.t = 0; this.say({ e: 'aim', x: f.x, y: f.y }); } else f.cd = 0.4;
         }
         break;
