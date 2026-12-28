@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Shows beside a camera hole where the system web view is too old to draw there. -->
+        <item name="android:windowBackground">@color/ground</item>
     </style>
 
 

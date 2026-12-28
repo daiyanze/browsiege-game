@@ -153,9 +153,9 @@ try {
   else {
     phone.shot('4-tide-stuck');
     // What does reach the page and the game inside it. The game stops every event, so it has to listen again after this.
-    const seen = `${T} window.seen = []; for (const [name, on] of [['page', window], ['game', w]]) for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'blur'])
+    const seen = `window.seen = []; for (const [name, on] of [['page', window], ['game', w]]) for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'blur'])
       on.addEventListener(t, (e) => { const p = e.changedTouches?.[0] || e; seen.push(name + ' ' + t + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY)); }, { capture: true, passive: true });`;
-    for (const [name, js] of [['the same again', ''], ['with others listening', seen], ['after the game listens anew', `${T} g.input.detach(); ${seen} g.input.attach();`]]) {
+    for (const [name, js] of [['the same again', ''], ['with others listening', T + seen], ['after the game listens anew', `${T} g.input.detach(); ${seen} g.input.attach();`]]) {
       if (js) await ev(js);
       await sleep(1000); await tap('KeyE'); await sleep(900);
       const on = await ev(`${T} return u.hot.some((h) => h.key === 'Digit2')`);
