@@ -15,6 +15,7 @@ const check = (name, ok, extra = '') => {
 };
 const load = async (f) => import('data:text/javascript;base64,' + Buffer.from((await build({ entryPoints: [f], bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
 const { Sim, HZ, idle } = await load('src/escape/sim.ts');
+const { CAST, HEROES } = await load('src/escape/heroes.ts');
 const { STAGES, PAD } = await load('src/escape/map.ts');
 
 // ---- rules ----
@@ -38,14 +39,15 @@ if (part('rules')) {
   check('two people can play in one round', p.x > x + 20 && q.x < y - 20);
 }
 {
-  const sim = new Sim(3, [0]);
+  const sim = new Sim(3, [0], { 0: 'badger' });
+  for (const o of sim.s.people) o.hero = 'badger';
   let first = null;
   while (!sim.s.first) { sim.step({}); first = sim.events.find((e) => e.t === 'turned') || first; }
   check('the first to turn is never the player', first && first.id !== 0, `at ${sim.s.tick / HZ} s`);
   // A popup next to somebody who stands still.
   const p = sim.s.people[0];
   sim.s.people.forEach((o) => { if (o !== p) { o.x = 600; o.y = 5000; } });
-  sim.s.popups = [{ id: 500, kind: 0, face: 1, x: p.x + 30, y: p.y, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 42, slow: 0, ice: 0, claw: 0, clawCd: 0, walk: 0 }];
+  sim.s.popups = [{ id: 500, kind: 0, face: 1, x: p.x + 30, y: p.y, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 42, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0 }];
   for (let i = 0; i < HZ; i++) sim.step({});
   check('a claw turns a human into a zombie', !p.human);
   const h = sim.humans()[0];
@@ -65,6 +67,69 @@ if (part('rules')) {
   p.x = PAD.x; p.y = PAD.y;
   for (let i = 0; i < 10; i++) sim.step({});
   check('only those on the button get away', p.escaped && sim.s.escaped === 1 && sim.s.phase === 'over');
+}
+{
+  // Every hero among the others, for long enough to meet zombies. A gift may not break the numbers.
+  let whole = true, same = true;
+  const used = new Set();
+  for (const [n, h] of CAST.entries()) {
+    const sim = new Sim(20 + n, [], { 0: h });
+    if (sim.s.people[0].hero !== h || new Set(sim.s.people.map((p) => p.hero)).size !== 12) same = false;
+    for (let i = 0; i < 50 * HZ; i++) { sim.step({}); for (const e of sim.events) if (e.t === 'gift') used.add(sim.s.people[e.id].hero); }
+    if (/null|NaN/.test(JSON.stringify(sim.s.people.map(({ item, ...p }) => p)) + JSON.stringify([sim.s.popups, sim.s.pals, sim.s.slime]))) whole = false;
+  }
+  check('the chosen hero plays, among eleven others', same);
+  check('gifts keep the numbers whole', whole);
+  // These have gifts that are always on and say nothing, or that answer a bite.
+  const quiet = ['badger', 'snail', 'snake', 'pig', 'bee', 'opossum', 'rabbit', 'goat'];
+  const idle = CAST.filter((h) => !used.has(h) && !quiet.includes(h));
+  check('gifts go off by themselves', !idle.length, idle.join(' '));
+}
+{
+  // Alone with one popup that is about to claw.
+  const meet = (h, steps, input = idle()) => {
+    const sim = new Sim(3, [0], { 0: h });
+    const s = sim.s;
+    s.first = true;
+    for (const o of s.people) if (o.id) { o.human = false; o.down = 99; }
+    const p = s.people[0];
+    p.x = 600; p.y = 6200;
+    s.popups = [{ id: 500, kind: 2, face: 1, x: 630, y: 6200, ox: 630, oy: 6200, kx: 0, ky: 0, hp: 5000, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0.1, clawCd: 0, walk: 0 }];
+    for (let i = 0; i < steps; i++) { sim.step({ 0: input }); s.people.forEach((o) => { if (o.id) o.down = 99; }); }
+    return [sim, p];
+  };
+  check('a claw gets the badger', !meet('badger', 12)[1].human);
+  check('the opossum and the rabbit get away once', ['opossum', 'rabbit'].every((h) => { const [, p] = meet(h, 12); return p.human && p.gift > 30; }));
+  const [fox] = meet('fox', 5);
+  const [run] = meet('goat', 0);
+  run.s.popups[0].x = 900; run.s.popups[0].claw = 0;
+  let rammed = false;
+  for (let i = 0; i < 1.5 * HZ; i++) { run.step({ 0: { ...idle(), mx: 1 } }); rammed ||= run.events.some((e) => e.t === 'gift'); }
+  check('the goat rams once it is running', rammed);
+  check('the fox leaves a bait', fox.s.pals.some((q) => q.kind === 'mail'));
+}
+{
+  // Wings carry over a block and no further than they should.
+  const fly = (h) => {
+    const sim = new Sim(3, [0], { 0: h });
+    const p = sim.s.people[0];
+    [p.x, p.y] = [6 * 40 + 60, 139 * 40];
+    let top = p.y, over = 0;
+    for (let i = 0; i < 150; i++) { sim.step({ 0: { ...idle(), my: -1 } }); top = Math.min(top, p.y); over += sim.over(p.x, p.y); }
+    // And then they may not perch up there.
+    const at = [p.x, 136 * 40 + 20];
+    [p.x, p.y] = at;
+    for (let i = 0; i < 180; i++) sim.step({ 0: idle() });
+    return [top, over, sim.over(p.x, p.y)];
+  };
+  const [a, b] = [fly('badger'), fly('bat')];
+  check('wings carry over a block, feet do not', a[0] > 138 * 40 && b[0] < 135 * 40 && b[1] > 20, `${a[0].toFixed(0)} ${b[0].toFixed(0)}`);
+  check('nobody can stay up there', !b[2]);
+  // With every block taken away, the gates still shut the way.
+  const sim = new Sim(1, []);
+  sim.props.forEach((v, i) => { if (v) sim.grid[i] = 0; });
+  sim.goal.fill(sim.grid, [Math.floor((STAGES[1].post.r + 2) * 30 + 15)]);
+  check('no way around a gate by air', sim.goal.at(600, 6300) >= 1e8);
 }
 {
   // From one goal to the next there must be a way once the gate is open, and none before.
@@ -105,6 +170,15 @@ try {
   if (part('keys')) {
     const { page, game, me, context } = await open({ viewport: { width: 1200, height: 750 } });
     await game.click('#start');
+    check('one picture for every hero', (await game.locator('#grid button').count()) === CAST.length);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    check('arrows move the choice', (await game.getAttribute('#grid [aria-pressed=true]', 'aria-label')) === '负鼠');
+    await page.screenshot({ path: 'test/out/89-escape-pick.png' });
+    await game.click('#grid button:nth-child(8)');
+    check('a click chooses, and the words follow', (await game.textContent('#name')) === '企鹅');
+    await game.click('#leave');
+    check('the round has the chosen hero', (await game.evaluate(() => window.__escape.sim.s.people[0].hero)) === 'penguin');
     let a = await me();
     check('the button starts a round', a.mode === 'play' && a.tick < 60);
     await page.keyboard.down('d');
@@ -132,7 +206,7 @@ try {
     await game.click('#resume');
     await sleep(150);
     check('and the button goes on', (await me()).tick > b.tick);
-    await game.evaluate(() => { const s = window.__escape.sim; s.s.first = true; s.turn(s.s.people[0], 3, 'claw'); s.s.people[0].turn = 0.1; s.s.people[0].leapCd = 0; });
+    await game.evaluate(() => { const s = window.__escape.sim; s.s.first = true; s.turn(s.s.people[0], 3, 'claw'); s.s.people[0].turn = 0.1; s.s.people[0].leapCd = 0; for (const p of s.s.people) if (p.id) p.y -= 900; });
     await sleep(400);
     await page.keyboard.press('Space', { delay: 80 });
     await sleep(60);
@@ -159,8 +233,16 @@ try {
     check(`${name}: the start button is in view`, r[2]);
     await page.touchscreen.tap(r[0], r[1]);
     await sleep(100);
+    const fits = await game.evaluate(() => { const c = document.getElementById('cast'); return c.scrollHeight <= c.clientHeight + 1 && document.getElementById('leave').getBoundingClientRect().bottom <= innerHeight; });
+    check(`${name}: the whole cast fits on the screen`, fits);
+    await page.screenshot({ path: `test/out/94-escape-pick${turn ? '-wide' : ''}.png` });
+    const tap = async (q) => { const [x, y] = await game.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, q); await page.touchscreen.tap(x, y); await sleep(100); };
+    await tap('#grid button:nth-child(2)');
+    check(`${name}: a tap chooses`, (await game.textContent('#name')) === '鳄鱼');
+    await tap('#grid button:nth-child(1)');
+    await tap('#leave');
     let a = await me();
-    check(`${name}: a tap starts a round`, a.mode === 'play');
+    check(`${name}: the button starts a round`, a.mode === 'play');
     await touch('touchStart', [[120, 280, 1]]);
     await touch('touchMove', [[170, 280, 1]]);
     await sleep(400);
@@ -176,10 +258,10 @@ try {
     b = await me();
     check(`${name}: the other thumb uses the item`, a.item === null && b.x > a.x + 8);
     // A popup in front of the gun, which has to find it alone.
-    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, claw: 0, clawCd: 0, walk: 0 }); });
+    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; for (const o of sim.s.people) if (o !== p) o.y -= 900; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0 }); });
     await sleep(500);
     b = await me();
-    check(`${name}: the gun fires by itself`, b.ammo < 30 && Math.sin(b.aim) > 0.7);
+    check(`${name}: the gun fires by itself`, b.ammo < 30 && Math.sin(b.aim) > 0.7, `ammo ${b.ammo}, aim ${b.aim.toFixed(2)}`);
     await page.screenshot({ path: `test/out/95-escape-touch${turn ? '-wide' : ''}.png` });
     await touch('touchEnd', []);
     check(`${name}: nothing scrolls`, await game.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));

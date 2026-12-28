@@ -14,7 +14,13 @@ export const API_VERSION = 1;
 /** One text for every language, or one per language. Missing languages show English, then any. */
 export type Words = string | { zh?: string; en?: string; fr?: string; de?: string; pt?: string };
 
-export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
+export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss' | 'autoUpdate' | 'pageLoad' | 'helpChat' | 'chatLine' | 'payWall' | 'privateTab' | SpecialFoe;
+/** One of a kind. The game has one in every wave. `setupWizard` and `popKing` are bosses, and the other apps come with the first. */
+export type SpecialFoe =
+  | 'tourGuide' | 'fakeClose' | 'unreadDot' | 'grabCart' | 'liveRoom' | 'slideLock' | 'blueScreen'
+  | 'hungWindow' | 'textTrain' | 'stuckBar' | 'miniPlayer' | 'stopLight' | 'tabHoard' | 'flyText'
+  | 'nightMode' | 'copyPaste' | 'offLine' | 'memLeak' | 'fakeScan' | 'endlessFeed' | 'spamStorm'
+  | 'setupWizard' | 'popKing' | 'appShot' | 'appFast' | 'appWall';
 export type BaseWeapon = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 export type BaseBoost = 'damage' | 'haste' | 'crit' | 'multi' | 'maxHp' | 'regen' | 'armor' | 'dodge' | 'speed' | 'range' | 'magnet' | 'calm';
 
@@ -64,8 +70,8 @@ export interface Numbers {
   };
   /** Which weapons a run can start with: one to four. */
   starters?: BaseWeapon[];
-  /** Replaces the foes of single waves. The key is the number of the wave, from 1 to 9. */
-  waves?: Record<string, { secs?: number; foes?: Partial<Record<Exclude<BaseFoe, 'crumb' | 'boss'>, number>> }>;
+  /** Replaces the foes of single waves. The key is the number of the wave, from 1 to 29. Waves 10, 20 and 30 have a boss and stay as they are. */
+  waves?: Record<string, { secs?: number; foes?: Partial<Record<Exclude<BaseFoe, 'crumb' | 'chatLine' | 'boss' | 'setupWizard' | 'appShot' | 'appFast' | 'appWall' | 'popKing'>, number>> }>;
 }
 
 /**
@@ -92,7 +98,7 @@ export interface WeaponDef {
   /** For the weapon slot: one Chinese character, up to about 7 Latin letters. */
   short: Words;
   about: Words;
-  /** Damage per hit at level 1. Levels 2 and 3 multiply it by 1.5 and 2.2. */
+  /** Damage per hit at level 1. Levels 2 to 5 multiply it by 1.6, 2.4, 3.3 and 4.4. */
   dmg: number;
   /** Seconds between two shots. */
   cd: number;
@@ -135,7 +141,7 @@ export interface FoeDef {
   heavy?: boolean;
   /** 'chase' runs at the player. With 'none', step() does all the moving. Default 'chase'. */
   move?: 'chase' | 'none';
-  /** How many come in a wave. The key is the number of the wave, or 'endless' for those after 10. */
+  /** How many come in a wave. The key is the number of the wave, or 'endless' for all after 10 that have no number of their own. */
   waves?: Record<string, number>;
   /** Called on every step of the simulation, 60 times a second or less. */
   step?(game: GameApi, foe: FoeApi, dt: number): void;

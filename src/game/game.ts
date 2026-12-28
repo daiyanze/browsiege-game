@@ -11,7 +11,11 @@ import { TideBest, saveProfile, saveTide, send } from './store';
 import { Tide, TideHost } from './tide/tide';
 import { Rules, makeRules } from './tide/rules';
 import { PLAYER_ART } from './generated/player-art';
-import { PlayerArt, watchArt } from '../pack';
+import { PlayerArt, saveHero, watchArt, watchHero } from '../pack';
+import { HERO_IDS, Wardrobe } from './wardrobe';
+import type { HeroId } from './tide/data';
+import { heroArt } from './tide/heroes';
+import type { Dir, PlayerPose } from './sprites';
 import { T, ask, dec, lang, say, setLang } from '../i18n/game';
 import { LANGS, LANG_NAMES, Lang, saveLang, watchLang } from '../i18n/lang';
 
@@ -27,6 +31,8 @@ interface Dialog {
   keys: Record<string, () => void>;
   /** Opens the dialog again, with fresh numbers or in another language. */
   again: () => void;
+  /** A click anywhere on the screen. */
+  click?: (x: number, y: number) => void;
 }
 
 /** What the city puts aside while another mode uses the page. */
@@ -117,12 +123,17 @@ export class Game implements Host, View, TideHost {
   private onHide = () => {
     if (document.hidden && this.layer?.running && !this.dialogState) this.pauseTide();
   };
+  /** Worn instead of the player's own look, for as long as a mode wants it. */
+  private costume: PlayerArt | null = null;
   private stopWatch = () => {};
+  private stopHero = () => {};
+  /** Who walks through the city, and who a run starts with. */
+  hero: HeroId = 'badger';
   private stopLang = () => {};
   private asked: Lang = lang;
   private exited = false;
 
-  constructor(private profile: Profile, art: PlayerArt, private onExit: () => void, private own: OwnPage | null = null) {
+  constructor(private profile: Profile, public art: PlayerArt, private onExit: () => void, private own: OwnPage | null = null) {
     this.solo = !!own;
     this.touch = !!own?.touch;
     this.rules = own?.rules || makeRules();
@@ -130,6 +141,22 @@ export class Game implements Host, View, TideHost {
     this.hud = new Hud(this.touch);
     this.input = new Input(this.touch ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
     this.renderer.sprites.wear(art);
+  }
+
+  dress(art: PlayerArt | null): void {
+    this.costume = art;
+    // The badger of a mode is whoever the player is without a hero.
+    this.renderer.sprites.wear(art || (!this.layer && heroArt(this.hero)) || this.art);
+  }
+
+  /** Puts on a hero for the city. Anything unknown is the player's own look. */
+  wearHero(id: string | null): void {
+    this.hero = HERO_IDS.find((h) => h === id) || 'badger';
+    if (!this.layer) this.dress(null);
+  }
+
+  figure(dir: Dir, moving: boolean, walk: number, swinging: boolean): PlayerPose {
+    return this.renderer.sprites.player(dir, moving, walk, swinging);
   }
 
   private get city(): string {
@@ -171,7 +198,16 @@ export class Game implements Host, View, TideHost {
     this.camY = window.scrollY;
     window.addEventListener('resize', this.onResize);
     if (this.solo) document.addEventListener('visibilitychange', this.onHide);
-    this.stopWatch = watchArt((art) => this.renderer.sprites.wear(art));
+    this.stopWatch = watchArt((art) => {
+      this.art = art;
+      this.dress(this.costume);
+    });
+    if (!this.solo) {
+      this.stopHero = watchHero((id) => {
+        // The page that chose it knows already.
+        if ((id || 'badger') !== this.hero) this.wearHero(id);
+      });
+    }
     this.stopLang = watchLang((l) => void this.speak(l));
     this.world.observe();
     this.world.startScan();
@@ -190,6 +226,7 @@ export class Game implements Host, View, TideHost {
     document.removeEventListener('visibilitychange', this.onHide);
     document.documentElement.style.removeProperty('--bar');
     this.stopWatch();
+    this.stopHero();
     this.stopLang();
     this.input.detach();
     this.fx.restore();
@@ -366,6 +403,7 @@ export class Game implements Host, View, TideHost {
     this.layer.dispose();
     this.layer = null;
     this.shelf = null;
+    this.dress(null);
     const p = this.player;
     this.npcs = s.npcs;
     this.cars = s.cars;
@@ -475,6 +513,7 @@ export class Game implements Host, View, TideHost {
       const fn = cap && d.keys[cap.length > 1 ? 'Escape' : (cap >= '0' && cap <= '9' ? 'Digit' : 'Key') + cap];
       if (fn) return fn();
     }
+    if (d.click && this.input.clicked) return d.click(this.input.mouseX, this.input.mouseY);
     for (const code of this.input.pressed) {
       const fn = d.keys[code];
       if (fn) {
@@ -507,6 +546,7 @@ export class Game implements Host, View, TideHost {
         opts: [
           { key: 'E', label: T.resume },
           { key: 'B', label: T.menuTide },
+          { key: 'C', label: `${T.menuHero}: ${T.tide.heroes[this.hero].name}` },
           { key: 'H', label: T.menuHelp },
           { key: 'M', label: this.audio.muted ? T.soundOn : T.soundOff },
           { key: 'P', label: this.showPerf ? T.perfOff : T.perfOn },
@@ -519,6 +559,7 @@ export class Game implements Host, View, TideHost {
         KeyE: () => this.close(),
         Escape: () => this.close(),
         KeyB: () => this.startTide(),
+        KeyC: () => this.heroes(),
         KeyH: () => this.help(),
         KeyM: () => {
           this.audio.muted = !this.audio.muted;
@@ -535,6 +576,36 @@ export class Game implements Host, View, TideHost {
       },
       () => this.menu(),
     );
+  }
+
+  /** Everyone who can walk through the city. The choice counts at once. */
+  private heroes(): void {
+    const w = new Wardrobe(this.hero, this.art);
+    const n = HERO_IDS.length;
+    const go = (id: HeroId) => {
+      this.wearHero(id);
+      void saveHero(id === 'badger' ? null : id);
+      this.audio.play('door');
+      this.heroes();
+    };
+    const by = (d: number) => () => go(HERO_IDS[(HERO_IDS.indexOf(this.hero) + d + n) % n]);
+    const [left, right, up, down] = [by(-1), by(1), by(-w.row), by(w.row)];
+    this.open(
+      {
+        tagline: T.paused,
+        title: T.menuHero,
+        lines: [T.heroNote],
+        extra: w.el,
+        wide: true,
+        opts: [{ key: 'E', label: T.resume }, { key: T.esc, label: T.back }],
+      },
+      { ArrowLeft: left, KeyA: left, ArrowRight: right, KeyD: right, ArrowUp: up, KeyW: up, ArrowDown: down, KeyS: down, KeyE: () => this.close(), Escape: () => this.menu() },
+      () => this.heroes(),
+    );
+    this.dialogState!.click = (x, y) => {
+      const id = w.at(x, y);
+      if (id) go(id);
+    };
   }
 
   private languages(): void {

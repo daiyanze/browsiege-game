@@ -26,7 +26,7 @@ export function think(sim: Sim, p: Person): Input {
   if (--m.wait <= 0) {
     m.wait = 12;
     m.use = false;
-    if (!p.leapCd) for (const h of sim.humans()) {
+    if (!p.leapCd) for (const h of sim.prey()) {
       const d = Math.hypot(h.x - p.x, h.y - p.y);
       if (d > 70 && d < 150 && sim.sees(p, h) && sim.rng.next() < 0.3) m.use = true;
     }
@@ -96,7 +96,7 @@ function decide(sim: Sim, p: Person): void {
     for (const { z, d } of near) {
       if (d > fear) continue;
       const e = Math.hypot(z.x - p.x - dx * 40, z.y - p.y - dy * 40);
-      v += ((e - d) / 40) * (1 - d / fear) * (z.ice ? 0.6 : 3.2);
+      v += ((e - d) / 40) * (1 - d / fear) * (z.ice || z.daze ? 0.6 : 3.2);
     }
     if (n >= 0) v += (dx * m.dx + dy * m.dy) * 0.15;
     if (v > best) { best = v; m.dx = dx; m.dy = dy; }

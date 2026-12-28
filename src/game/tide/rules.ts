@@ -2,7 +2,7 @@
 // are switched on. The tables in data.ts are never written to.
 import { BoostDef, FoeDef, Hooks, ModDef, WeaponDef } from '../mod/api';
 import {
-  BOOSTS, BoostId, BoostSpec, DMG_GROWTH, ENDLESS_HP, FOES, FoeKind, FoeSpec, HP_CURVE, HP_GROWTH, PLAYER, PRICE_GROWTH, STARTERS, WAVES, WEAPONS, WEAPON_PRICE,
+  BOOSTS, BOSSES, BoostId, ELITES, ODD_ONES, BoostSpec, DMG_GROWTH, ENDLESS_HP, FOES, FoeKind, FoeSpec, HP_CURVE, HP_GROWTH, LATE_FROM, LATE_HP, PLAYER, PRICE_GROWTH, STARTERS, WAVES, WEAPONS, WEAPON_PRICE,
   WaveSpec, WeaponId, WeaponSpec,
 } from './data';
 
@@ -70,6 +70,8 @@ export function makeRules(mods: ModDef[] = []): Rules {
       r.own.foes[id] = f;
       r.foes[id] = { hp: f.hp, speed: f.speed, touch: f.touch, rx: Math.max(9, px * 0.42), ry: 10, up: 0, bytes: f.bytes, flies: !!f.flies, heavy: !!f.heavy };
       for (const [k, count] of Object.entries(f.waves || {})) if (k !== 'endless') r.waves[+k - 1].foes[id] = count;
+      // 'endless' is for every wave after the tenth, unless the mod says otherwise for one of them.
+      if (f.waves?.endless) for (let n = LATE_FROM + 1; n < r.waves.length; n++) if (!r.waves[n].foes.boss) r.waves[n].foes[id] ??= f.waves.endless;
     }
     for (const [id, b] of Object.entries(m.boosts || {})) {
       r.own.boosts[id] = b;
@@ -84,19 +86,21 @@ export function makeRules(mods: ModDef[] = []): Rules {
 /** Wave n counted from 0. Past the planned ones it is made up: every fifth has a wheel, every tenth a boss. */
 export function waveSpec(r: Rules, n: number): WaveSpec {
   if (n < r.waves.length) return r.waves[n];
-  if ((n + 1) % 10 === 0) return { secs: 0, foes: { boss: 1 } };
-  const k = 1 + 0.06 * (n - r.waves.length + 1);
-  const foes: WaveSpec['foes'] = { popup: Math.round(44 * k), note: Math.round(12 * k), timer: Math.round(10 * k) };
-  if (n % 2) Object.assign(foes, { banner: Math.round(9 * k), video: Math.round(9 * k) });
-  else Object.assign(foes, { cookie: Math.round(9 * k), captcha: Math.round(6 * k), video: Math.round(5 * k) });
-  if ((n + 1) % 5 === 0) foes.wheel = 1;
+  const turn = Math.floor((n - r.waves.length) / 10);
+  if ((n + 1) % 10 === 0) return { secs: 0, foes: { [BOSSES[turn % BOSSES.length]]: 1 } };
+  const k = 1 + 0.03 * (n - r.waves.length + 1);
+  const foes: WaveSpec['foes'] = { popup: Math.round(130 * k), note: Math.round(24 * k), timer: Math.round(14 * k) };
+  if (n % 2) Object.assign(foes, { banner: Math.round(16 * k), video: Math.round(8 * k), pageLoad: Math.round(7 * k), autoUpdate: Math.round(4 * k) });
+  else Object.assign(foes, { cookie: Math.round(10 * k), captcha: Math.round(6 * k), helpChat: Math.round(6 * k), payWall: Math.round(5 * k), privateTab: Math.round(7 * k) });
+  // Seven steps on each time, so that the same one stays away for long.
+  foes[(n + 1) % 5 === 0 ? ELITES[turn % ELITES.length] : ODD_ONES[(n * 7) % ODD_ONES.length]] = 1;
   for (const [id, f] of Object.entries(r.own.foes)) if (f.waves?.endless) foes[id] = Math.round(f.waves.endless * k);
   return { secs: 60, foes };
 }
 
 export function hpGrowth(r: Rules, n: number): number {
   const last = r.waves.length - 1;
-  const k = Math.min(n, last);
-  return (1 + r.tune.hpGrowth * k + HP_CURVE * k * k) * Math.pow(ENDLESS_HP, Math.max(0, n - last));
+  const k = Math.min(n, LATE_FROM);
+  return (1 + r.tune.hpGrowth * k + HP_CURVE * k * k) * Math.pow(LATE_HP, Math.max(0, Math.min(n, last) - LATE_FROM)) * Math.pow(ENDLESS_HP, Math.max(0, n - last));
 }
 

@@ -55,14 +55,14 @@ export const GAP = at(4, 48, 22, 12);
 export const BRIDGE = at(13, 48, 4, 12);
 
 export const PROPS: Prop[] = [
-  prop('text', 9, 153, 3, 1, '© 2026'), prop('text', 18, 153, 3, 1, '友情链接'),
+  prop('text', 9, 153, 3, 1, '© 2026'), prop('text', 18, 153, 3, 1, '相关链接'),
   prop('button', 8, 160, 2, 1, '回到顶部'), prop('cart', 19, 163, 2, 2),
   prop('image', 6, 135, 4, 3), prop('ad', 12, 136, 6, 2, '恭喜中奖'), prop('image', 20, 135, 4, 3),
   prop('chart', 3, 141, 4, 3), prop('button', 9, 141, 3, 1, '联系我们'), prop('search', 14, 140, 6, 1, '搜索本站'), prop('cart', 22, 141, 3, 2),
   prop('button', 8, 127, 3, 1, '取消'), prop('button', 19, 127, 3, 1, '重试'), prop('cookie', 13, 128, 4, 1, 'Cookie'),
-  prop('comment', 5, 109, 6, 2, '沙发！'), prop('comment', 19, 109, 6, 2, '楼上说得对'),
-  prop('comment', 9, 105, 5, 2, '前排围观'), prop('video', 16, 104, 5, 3), prop('image', 3, 103, 3, 3), prop('ad', 24, 104, 3, 2, '広告'),
-  prop('comment', 5, 99, 5, 2, '已阅'), prop('comment', 13, 99, 6, 2, '有人吗？'), prop('comment', 21, 99, 4, 2, '快跑'),
+  prop('comment', 5, 109, 6, 2, '我第一个！'), prop('comment', 19, 109, 6, 2, '说得对'),
+  prop('comment', 9, 105, 5, 2, '来得真早'), prop('video', 16, 104, 5, 3), prop('image', 3, 103, 3, 3), prop('ad', 24, 104, 3, 2, '广告'),
+  prop('comment', 5, 99, 5, 2, '看过了'), prop('comment', 13, 99, 6, 2, '有人吗？'), prop('comment', 21, 99, 4, 2, '快跑'),
   prop('image', 7, 89, 3, 2), prop('image', 20, 89, 3, 2), prop('button', 6, 82, 2, 1, '换一张'), prop('button', 22, 82, 2, 1, '跳过'),
   prop('chart', 6, 67, 3, 2), prop('chart', 21, 67, 3, 2), prop('button', 13, 68, 4, 1, '图片加载失败'),
   prop('text', 9, 45, 2, 1, 'alt=""'), prop('image', 19, 44, 3, 2),

@@ -1,4 +1,6 @@
 // Every word of the escape, in the five languages of the website. The page's own `lang` picks one.
+import { HERO_WORDS, type HeroWords } from './hero-words';
+
 export interface Words {
   title: string; intro: string;
   /** What to press, and what it does. */
@@ -6,6 +8,9 @@ export interface Words {
   start: string; again: string; resume: string; restart: string; paused: string; soundOff: string; soundOn: string; hall: string; useIt: string;
   /** The first one is the player. */
   names: string[]; guns: Record<'rifle' | 'shotgun' | 'smg', string>; items: Record<'freeze' | 'wall', string>;
+  heroes: HeroWords;
+  /** Choosing one: the heading, a line on how gifts work, the two buttons, and what it costs in percent. */
+  pick: string; pickSub: string; leave: string; change: string; traits(speed: number, dmg: number): string;
   noItem: string; leap: string; reloading: string; popup: string;
   holds: [string, string][]; runs: string[]; opened: string[]; hurry: string;
   board: string; boardSub(s: number): string; boardLeft(s: number): string;
@@ -25,14 +30,18 @@ export interface Words {
   labels: Record<string, string>;
 }
 
+/** 0.9 as −10%. */
+const share = (v: number, same: string) => { const n = Math.round((v - 1) * 100); return n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}%` : same; };
+
 const zh: Words = {
   title: '撤离 404',
   intro: '网页感染了。十二个人从页脚往顶部逃，路上守住四个点，最后挤上“新标签页”。被抓到的人会变成丧尸，回头追自己的队友。',
   keys: [['W A S D', '走'], ['鼠标', '瞄准，按住开枪'], ['空格', '用道具，变丧尸后是猛扑'], ['R', '装弹']],
   fingers: [['按住屏幕拖动', '走'], ['开枪', '自动'], ['右下按钮', '用道具，变丧尸后是猛扑']],
   start: '开始撤离', again: '再来一局', resume: '继续', restart: '重新开始', paused: '暂停', soundOff: '关闭声音', soundOn: '打开声音', hall: '全部游戏', useIt: '使用道具',
-  names: ['你', '已读不回', '潜水员', '沙发', '楼主', '路人甲', '课代表', '熬夜冠军', '摸鱼人', '前排', '置顶', '匿名用户'],
+  names: ['你', '已读不回', '旁观者', '第一名', '原作者', '路人', '优等生', '夜猫子', '懒骨头', '前排观众', '置顶', '匿名用户'],
   guns: { rifle: '步枪', shotgun: '霰弹枪', smg: '冲锋枪' }, items: { freeze: '冰冻', wall: '火墙' },
+  heroes: HERO_WORDS.zh, pick: '选一个角色', pickSub: '绝活会自己触发，变成丧尸后就没有了。队友也各有绝活。', leave: '出发', change: '换角色', traits: (s, d) => `走路 ${share(s, '标准')}，枪伤 ${share(d, '标准')}`,
   noItem: '没有道具', leap: '猛扑', reloading: '装弹中', popup: '弹窗',
   holds: [['守住下载门', '下载完门才会开'], ['站进圈里完成验证', '圈里人越多越快'], ['守到图片加载完', '加载出来的部分就是桥'], ['守住，鼠标正在赶来', '等它来点开新标签页']],
   runs: ['往上跑，去下载门', '穿过评论区', '去断开的图片', '最后一段，冲向新标签页'],
@@ -58,6 +67,7 @@ const en: Words = {
   start: 'Start running', again: 'Play again', resume: 'Resume', restart: 'Restart', paused: 'Paused', soundOff: 'Sound off', soundOn: 'Sound on', hall: 'All games', useIt: 'Use item',
   names: ['You', 'Seen 21:04', 'Lurker', 'First!', 'OP', 'Passerby', 'Hall Monitor', 'Night Owl', 'Slacker', 'Front Row', 'Pinned', 'Anonymous'],
   guns: { rifle: 'Rifle', shotgun: 'Shotgun', smg: 'SMG' }, items: { freeze: 'Freeze', wall: 'Firewall' },
+  heroes: HERO_WORDS.en, pick: 'Choose your hero', pickSub: 'Gifts go off by themselves and are gone once you turn. Your teammates have theirs too.', leave: 'Go', change: 'Change hero', traits: (s, d) => `Speed ${share(s, 'normal')}, gun damage ${share(d, 'normal')}`,
   noItem: 'No item', leap: 'Leap', reloading: 'reloading', popup: 'A popup',
   holds: [['Hold the download gate', 'It opens when the download is done'], ['Stand in the circle to verify', 'More people make it faster'], ['Hold until the picture loads', 'What has loaded is your bridge'], ['Hold on, the cursor is coming', 'It will click the new tab for you']],
   runs: ['Run up to the download gate', 'Cross the comments', 'Get to the broken picture', 'Last stretch, to the new tab'],
@@ -73,7 +83,7 @@ const en: Words = {
   out: (n) => `Out, downed ${n}`, missed: 'Too late', zombie: (n) => `Zombie, infected ${n}`, record: (p, w) => `Rounds: ${p}, escapes: ${w}`,
   gates: ['Downloading exit.zip', 'Security check'], captcha: 'I’m not a zombie', tab: 'New tab', crash: ['This part of the page has crashed.', 'Don’t look back. Run up.'],
   floor: ['FOOTER', 'DOWNLOAD', 'COMMENTS', 'IMAGE', 'HOME'], cookie: 'Cookies?', ok: 'OK',
-  labels: { 友情链接: 'Links', 回到顶部: 'To top', 恭喜中奖: 'YOU WON', 联系我们: 'Contact us', 搜索本站: 'Search this site', 取消: 'Cancel', 重试: 'Try again', '沙发！': 'First!', 楼上说得对: 'This.', 前排围观: 'Here early', '広告': 'AD', 已阅: 'Read it', '有人吗？': 'Anyone?', 快跑: 'Run', 换一张: 'New one', 跳过: 'Skip', 图片加载失败: 'Image failed', 搜索: 'Search', 登录: 'Log in', 限时: 'HURRY', 导航: 'Menu', 首页: 'Home', 关于: 'About' },
+  labels: { 相关链接: 'Links', 回到顶部: 'To top', 恭喜中奖: 'YOU WON', 联系我们: 'Contact us', 搜索本站: 'Search this site', 取消: 'Cancel', 重试: 'Try again', '我第一个！': 'First!', 说得对: 'This.', 来得真早: 'Here early', '广告': 'AD', 看过了: 'Read it', '有人吗？': 'Anyone?', 快跑: 'Run', 换一张: 'New one', 跳过: 'Skip', 图片加载失败: 'Image failed', 搜索: 'Search', 登录: 'Log in', 限时: 'HURRY', 导航: 'Menu', 首页: 'Home', 关于: 'About' },
 };
 
 const fr: Words = {
@@ -84,6 +94,7 @@ const fr: Words = {
   start: 'Fuir', again: 'Rejouer', resume: 'Reprendre', restart: 'Recommencer', paused: 'Pause', soundOff: 'Couper le son', soundOn: 'Activer le son', hall: 'Tous les jeux', useIt: 'Utiliser l’objet',
   names: ['Vous', 'Vu à 21h04', 'Fantôme', 'Preums', 'Auteur', 'Passant', 'Premier rang', 'Insomniaque', 'Glandeur', 'Spectateur', 'Épinglé', 'Anonyme'],
   guns: { rifle: 'Fusil', shotgun: 'Fusil à pompe', smg: 'Mitraillette' }, items: { freeze: 'Gel', wall: 'Pare-feu' },
+  heroes: HERO_WORDS.fr, pick: 'Choisissez un héros', pickSub: 'Les dons se déclenchent seuls et disparaissent une fois zombie. Vos coéquipiers ont aussi les leurs.', leave: 'Partir', change: 'Changer de héros', traits: (s, d) => `Vitesse ${share(s, 'normale')}, dégâts ${share(d, 'normaux')}`,
   noItem: 'Aucun objet', leap: 'Bond', reloading: 'recharge', popup: 'Un pop-up',
   holds: [['Tenez la porte', 'Elle s’ouvre à la fin du téléchargement'], ['Restez dans le cercle', 'Plus vous êtes nombreux, plus ça va vite'], ['Tenez jusqu’au bout du chargement', 'L’image chargée sert de pont'], ['Tenez bon, le curseur arrive', 'Il va cliquer sur le nouvel onglet']],
   runs: ['Montez jusqu’à la porte', 'Traversez les commentaires', 'Rejoignez l’image cassée', 'Dernière ligne droite'],
@@ -99,7 +110,7 @@ const fr: Words = {
   out: (n) => `Dehors, abattus\u00a0: ${n}`, missed: 'Trop tard', zombie: (n) => `Zombie, infectés\u00a0: ${n}`, record: (p, w) => `Parties\u00a0: ${p}, évasions\u00a0: ${w}`,
   gates: ['Téléchargement de sortie.zip', 'Vérification'], captcha: 'Pas un zombie', tab: 'Nouvel onglet', crash: ['Cette partie de la page a planté.', 'Ne vous retournez pas. Montez.'],
   floor: ['PIED', 'FICHIER', 'AVIS', 'IMAGE', 'ACCUEIL'], cookie: 'Cookies\u00a0?', ok: 'OK',
-  labels: { 友情链接: 'Liens', 回到顶部: 'En haut', 恭喜中奖: 'GAGNÉ\u00a0!', 联系我们: 'Contact', 搜索本站: 'Rechercher', 取消: 'Annuler', 重试: 'Réessayer', '沙发！': 'Preums\u00a0!', 楼上说得对: 'Tout pareil', 前排围观: 'Je regarde', '広告': 'PUB', 已阅: 'Lu', '有人吗？': 'Il y a qqn\u00a0?', 快跑: 'Fuyez', 换一张: 'Autre', 跳过: 'Passer', 图片加载失败: 'Image absente', 搜索: 'Chercher', 登录: 'Connexion', 限时: 'VITE', 导航: 'Menu', 首页: 'Accueil', 关于: 'À propos' },
+  labels: { 相关链接: 'Liens', 回到顶部: 'En haut', 恭喜中奖: 'GAGNÉ\u00a0!', 联系我们: 'Contact', 搜索本站: 'Rechercher', 取消: 'Annuler', 重试: 'Réessayer', '我第一个！': 'Preums\u00a0!', 说得对: 'Tout pareil', 来得真早: 'Je regarde', '广告': 'PUB', 看过了: 'Lu', '有人吗？': 'Il y a qqn\u00a0?', 快跑: 'Fuyez', 换一张: 'Autre', 跳过: 'Passer', 图片加载失败: 'Image absente', 搜索: 'Chercher', 登录: 'Connexion', 限时: 'VITE', 导航: 'Menu', 首页: 'Accueil', 关于: 'À propos' },
 };
 
 const de: Words = {
@@ -110,6 +121,7 @@ const de: Words = {
   start: 'Los, raus hier', again: 'Noch eine Runde', resume: 'Weiter', restart: 'Neu starten', paused: 'Pause', soundOff: 'Ton aus', soundOn: 'Ton an', hall: 'Alle Spiele', useIt: 'Gegenstand benutzen',
   names: ['Du', 'Gelesen 21:04', 'Mitleser', 'Erster!', 'OP', 'Passant', 'Streber', 'Nachteule', 'Faulpelz', 'Erste Reihe', 'Angepinnt', 'Anonym'],
   guns: { rifle: 'Gewehr', shotgun: 'Schrotflinte', smg: 'MP' }, items: { freeze: 'Frost', wall: 'Firewall' },
+  heroes: HERO_WORDS.de, pick: 'Wähle deinen Helden', pickSub: 'Gaben wirken von selbst und sind weg, sobald du Zombie bist. Dein Team hat auch welche.', leave: 'Los', change: 'Anderer Held', traits: (s, d) => `Tempo ${share(s, 'normal')}, Waffenschaden ${share(d, 'normal')}`,
   noItem: 'Kein Gegenstand', leap: 'Sprung', reloading: 'lädt nach', popup: 'Ein Pop-up',
   holds: [['Haltet das Download-Tor', 'Es öffnet, wenn der Download fertig ist'], ['Bleibt im Kreis', 'Je mehr drin stehen, desto schneller'], ['Haltet, bis das Bild geladen ist', 'Der geladene Teil ist eure Brücke'], ['Haltet durch, der Zeiger kommt', 'Er klickt den neuen Tab für euch an']],
   runs: ['Hoch zum Download-Tor', 'Durch die Kommentare', 'Zum kaputten Bild', 'Endspurt zum neuen Tab'],
@@ -125,7 +137,7 @@ const de: Words = {
   out: (n) => `Entkommen, erledigt: ${n}`, missed: 'Zu spät', zombie: (n) => `Zombie, infiziert: ${n}`, record: (p, w) => `Runden: ${p}, entkommen: ${w}`,
   gates: ['Download: ausgang.zip', 'Sicherheitsprüfung'], captcha: 'Kein Zombie', tab: 'Neuer Tab', crash: ['Dieser Teil der Seite ist abgestürzt.', 'Nicht umdrehen. Nach oben.'],
   floor: ['FUSS', 'DOWNLOAD', 'FORUM', 'BILD', 'START'], cookie: 'Cookies?', ok: 'OK',
-  labels: { 友情链接: 'Links', 回到顶部: 'Hoch', 恭喜中奖: 'GEWONNEN', 联系我们: 'Kontakt', 搜索本站: 'Seite durchsuchen', 取消: 'Abbrechen', 重试: 'Nochmal', '沙发！': 'Erster!', 楼上说得对: 'Stimmt genau', 前排围观: 'Ich schau zu', '広告': 'WERBUNG', 已阅: 'Gelesen', '有人吗？': 'Jemand da?', 快跑: 'Lauft', 换一张: 'Neues', 跳过: 'Weiter', 图片加载失败: 'Bild fehlt', 搜索: 'Suche', 登录: 'Anmelden', 限时: 'NUR HEUTE', 导航: 'Menü', 首页: 'Start', 关于: 'Über uns' },
+  labels: { 相关链接: 'Links', 回到顶部: 'Hoch', 恭喜中奖: 'GEWONNEN', 联系我们: 'Kontakt', 搜索本站: 'Seite durchsuchen', 取消: 'Abbrechen', 重试: 'Nochmal', '我第一个！': 'Erster!', 说得对: 'Stimmt genau', 来得真早: 'Ich schau zu', '广告': 'WERBUNG', 看过了: 'Gelesen', '有人吗？': 'Jemand da?', 快跑: 'Lauft', 换一张: 'Neues', 跳过: 'Weiter', 图片加载失败: 'Bild fehlt', 搜索: 'Suche', 登录: 'Anmelden', 限时: 'NUR HEUTE', 导航: 'Menü', 首页: 'Start', 关于: 'Über uns' },
 };
 
 const pt: Words = {
@@ -136,6 +148,7 @@ const pt: Words = {
   start: 'Começar a fuga', again: 'Jogar de novo', resume: 'Continuar', restart: 'Recomeçar', paused: 'Pausa', soundOff: 'Desligar som', soundOn: 'Ligar som', hall: 'Todos os jogos', useIt: 'Usar item',
   names: ['Você', 'Visto às 21:04', 'Fantasma', 'Primeiro!', 'Autor', 'Figurante', 'CDF', 'Coruja', 'Enrolão', 'Plateia', 'Fixado', 'Anônimo'],
   guns: { rifle: 'Fuzil', shotgun: 'Espingarda', smg: 'Submetralhadora' }, items: { freeze: 'Gelo', wall: 'Firewall' },
+  heroes: HERO_WORDS.pt, pick: 'Escolha seu herói', pickSub: 'Os dons disparam sozinhos e somem quando você vira zumbi. Seus colegas também têm os deles.', leave: 'Partir', change: 'Trocar de herói', traits: (s, d) => `Velocidade ${share(s, 'normal')}, dano das armas ${share(d, 'normal')}`,
   noItem: 'Sem item', leap: 'Salto', reloading: 'recarregando', popup: 'Um pop-up',
   holds: [['Segurem o portão', 'Ele abre quando o download terminar'], ['Fiquem no círculo', 'Quanto mais gente, mais rápido'], ['Segurem até a imagem carregar', 'A parte carregada é a ponte'], ['Aguentem, o cursor está vindo', 'Ele vai clicar na nova guia']],
   runs: ['Subam até o portão', 'Atravessem os comentários', 'Vão até a imagem quebrada', 'Reta final até a nova guia'],
@@ -151,7 +164,7 @@ const pt: Words = {
   out: (n) => `Escapou, derrubou ${n}`, missed: 'Tarde demais', zombie: (n) => `Zumbi, infectou ${n}`, record: (p, w) => `Partidas: ${p}, fugas: ${w}`,
   gates: ['Baixando saida.zip', 'Verificação'], captcha: 'Não sou zumbi', tab: 'Nova guia', crash: ['Esta parte da página travou.', 'Não olhe para trás. Suba.'],
   floor: ['RODAPÉ', 'BAIXAR', 'FÓRUM', 'IMAGEM', 'INÍCIO'], cookie: 'Cookies?', ok: 'OK',
-  labels: { 友情链接: 'Links', 回到顶部: 'Ao topo', 恭喜中奖: 'GANHOU!', 联系我们: 'Contato', 搜索本站: 'Buscar no site', 取消: 'Cancelar', 重试: 'De novo', '沙发！': 'Primeiro!', 楼上说得对: 'Concordo', 前排围观: 'Só olhando', '広告': 'ANÚNCIO', 已阅: 'Lido', '有人吗？': 'Tem alguém?', 快跑: 'Corram', 换一张: 'Outra', 跳过: 'Pular', 图片加载失败: 'Imagem falhou', 搜索: 'Buscar', 登录: 'Entrar', 限时: 'SÓ HOJE', 导航: 'Menu', 首页: 'Início', 关于: 'Sobre' },
+  labels: { 相关链接: 'Links', 回到顶部: 'Ao topo', 恭喜中奖: 'GANHOU!', 联系我们: 'Contato', 搜索本站: 'Buscar no site', 取消: 'Cancelar', 重试: 'De novo', '我第一个！': 'Primeiro!', 说得对: 'Concordo', 来得真早: 'Só olhando', '广告': 'ANÚNCIO', 看过了: 'Lido', '有人吗？': 'Tem alguém?', 快跑: 'Corram', 换一张: 'Outra', 跳过: 'Pular', 图片加载失败: 'Imagem falhou', 搜索: 'Buscar', 登录: 'Entrar', 限时: 'SÓ HOJE', 导航: 'Menu', 首页: 'Início', 关于: 'Sobre' },
 };
 
 export const ALL = { zh, en, fr, de, pt };

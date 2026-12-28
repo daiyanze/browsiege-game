@@ -24,6 +24,14 @@ export interface PlayerView {
   fireT: number;
   swingT: number;
   car: Car | null;
+  /** Passes over blocks, so none of them hides it. */
+  flies?: boolean;
+  /** Hard to see. */
+  faint?: boolean;
+  /** On its side, as if it were dead. */
+  lies?: boolean;
+  /** In the middle of a jump, so many px above its shadow. */
+  lift?: number;
 }
 
 /** What a game mode adds to the picture. All positions are page coordinates. */
@@ -222,7 +230,7 @@ export class Renderer {
     for (const n of v.npcs) {
       if (inView(n.x, n.y)) stand.push({ z: n.y, draw: () => this.npc(n, v) });
     }
-    if (!p.dead && !p.car) stand.push({ z: p.y, draw: () => this.player(v) });
+    if (!p.dead && !p.car) stand.push({ z: p.flies || p.lift ? p.y + 1e3 : p.y, draw: () => this.player(v) });
     const flash = (img: HTMLCanvasElement) => this.sprites.flash(img);
     v.layer?.standing((x, y, half, tall, flies, draw) => {
       if (!inView(x, y)) return;
@@ -409,7 +417,7 @@ export class Renderer {
     const t = v.time;
     const dir = this.face(p, p.angle);
     const pose = this.sprites.player(dir, p.moving, p.walk, t - p.swingT < 0.18);
-    this.behind(v.world, p.x, p.y, 46, 100, 16, () => {
+    const draw = () => {
       this.spot(p.x, p.y + FOOT - 3, 18, 6);
       c.strokeStyle = COLORS.cyan;
       c.globalAlpha = 0.6 + 0.25 * Math.sin(t * 5);
@@ -420,9 +428,19 @@ export class Renderer {
       c.globalAlpha = 1;
       if (dir === 'up') this.gun(p, t);
       const img = t - p.hitT < 0.1 ? this.sprites.flash(pose.img) : pose.img;
-      c.drawImage(img, Math.round(p.x + pose.dx), Math.round(p.y + FOOT + pose.dy), pose.dw, pose.dh);
+      if (p.faint) c.globalAlpha = 0.4;
+      if (p.lies) {
+        c.save();
+        c.translate(p.x, p.y + FOOT - 12);
+        c.rotate(1.571);
+        c.drawImage(img, pose.dx, -pose.dh / 2, pose.dw, pose.dh);
+        c.restore();
+      } else c.drawImage(img, Math.round(p.x + pose.dx), Math.round(p.y + FOOT + pose.dy - (p.lift || 0)), pose.dw, pose.dh);
+      c.globalAlpha = 1;
       if (dir !== 'up') this.gun(p, t);
-    });
+    };
+    if (p.flies || p.lift) draw();
+    else this.behind(v.world, p.x, p.y, 46, 100, 16, draw);
   }
 
   private gun(p: PlayerView, t: number): void {
