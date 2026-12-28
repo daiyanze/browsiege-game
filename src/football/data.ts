@@ -48,17 +48,24 @@ export const MINDS = [-0.07, 0, 0.07] as const;
 export interface Skill { pace: number; pass: number; shot: number; duel: number; air: number }
 const k = (pace: number, pass: number, shot: number, duel: number, air: number): Skill => ({ pace, pass, shot, duel, air });
 export const SKILLS = {
-  // blue, in the order of 4-3-3
+  // Blue, in the order of 4-3-3. Animals that are blue themselves play here and reddish ones over there, so that nobody is taken for a foe.
   gorilla: k(0.4, 0.45, 0.3, 0.6, 0.7), croc: k(0.5, 0.45, 0.4, 0.68, 0.5), elephant: k(0.32, 0.45, 0.4, 0.78, 0.75), turtle: k(0.3, 0.55, 0.35, 0.8, 0.5), beaver: k(0.56, 0.5, 0.4, 0.6, 0.45),
-  fox: k(0.6, 0.7, 0.55, 0.48, 0.4), badger: k(0.55, 0.62, 0.55, 0.7, 0.45), octopus: k(0.45, 0.78, 0.5, 0.5, 0.4),
-  bee: k(0.75, 0.52, 0.52, 0.3, 0.35), kangaroo: k(0.65, 0.48, 0.68, 0.45, 0.8), rabbit: k(0.8, 0.5, 0.5, 0.3, 0.4),
-  // red
+  raccoon: k(0.6, 0.68, 0.55, 0.5, 0.4), badger: k(0.55, 0.62, 0.55, 0.7, 0.45), shark: k(0.52, 0.55, 0.6, 0.72, 0.5),
+  penguin: k(0.7, 0.55, 0.52, 0.35, 0.35), kangaroo: k(0.65, 0.48, 0.68, 0.45, 0.8), frog: k(0.76, 0.48, 0.54, 0.32, 0.6),
+  // Red.
   panda: k(0.38, 0.5, 0.3, 0.62, 0.66), pig: k(0.55, 0.48, 0.42, 0.6, 0.45), lion: k(0.5, 0.45, 0.45, 0.75, 0.68), llama: k(0.45, 0.58, 0.38, 0.65, 0.72), goat: k(0.58, 0.48, 0.4, 0.62, 0.5),
-  raccoon: k(0.6, 0.68, 0.55, 0.5, 0.4), shark: k(0.52, 0.55, 0.6, 0.72, 0.5), rooster: k(0.6, 0.72, 0.48, 0.45, 0.45),
-  penguin: k(0.7, 0.55, 0.52, 0.35, 0.35), hamster: k(0.68, 0.5, 0.7, 0.38, 0.5), frog: k(0.76, 0.48, 0.54, 0.32, 0.6),
+  fox: k(0.6, 0.7, 0.55, 0.48, 0.4), octopus: k(0.45, 0.78, 0.5, 0.5, 0.4), rooster: k(0.6, 0.72, 0.48, 0.45, 0.45),
+  bee: k(0.75, 0.52, 0.52, 0.3, 0.35), hamster: k(0.68, 0.5, 0.7, 0.38, 0.5), rabbit: k(0.8, 0.5, 0.5, 0.3, 0.4),
 } satisfies Record<string, Skill>;
 export type AnimalId = keyof typeof SKILLS;
 const IDS = Object.keys(SKILLS) as AnimalId[];
 /** Who stands in which slot: 0 keeper, then the defenders and so on. Only blue can change its formation. */
 export const TEAMS: [AnimalId[], AnimalId[]] = [IDS.slice(0, 11), IDS.slice(11)];
 export const SHIRTS = [1, 2, 4, 5, 3, 8, 6, 10, 11, 9, 7];
+
+/** The pictures every animal has. Those on the second line were drawn for the football. */
+export const LOOKS = [
+  'right-0', 'right-1', 'right-2', 'down-0', 'down-1', 'down-2', 'up-0', 'up-1', 'up-2',
+  'right-back', 'right-kick', 'right-slide', 'down-kick', 'up-kick',
+] as const;
+export type Look = (typeof LOOKS)[number];

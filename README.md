@@ -222,3 +222,19 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 主循环、按键、触屏、声音、存档、镜头、粒子和角色图都用 `src/engine/`。改引擎后用 `tools/same/` 对照新旧两版，做法见 `src/engine/README.md`。
 - 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
 - 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
+
+## 进网（11 对 11 足球，小样）
+
+转播视角的足球，名字暂定。你带蓝队，电脑带红队，一场上下半场，默认各 3 分钟。目前 22 个角色、四种阵型、三档难度，只有中文，电脑用键盘、手机用触屏，没有上官网。
+
+- `node build.mjs --football` 只生成 `dist-football/`（`index.html` 和 `football.js`），直接打开就能玩。
+- `src/football/data.ts` 是全部数值：场地、球、阵型、每个角色擅长什么。`sim.ts` 是规则，`brain.ts` 是不归人操作的球员和守门员，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 坐标：x 向右，y 向镜头，z 向上。一个单位约等于真球场的半米。半场结束两队换边，“往前”一律用 `sim.up()` 和 `sim.px()` 换算，别直接比 x。
+- 规则和画面分开：`sim.step(input)` 每次走 1/60 秒，随机只来自种子，状态 `s` 是纯数据，同种子同操作结果完全一样。电脑和玩家用同一套踢球、抢断的函数。
+- 画面只看 `Shot`（一步的样子），所以进球回放就是把最近几秒的 `Shot` 用半速、近一点的镜头再画一遍。镜头投影和球的物理是引擎的 `GroundView`、`stepBall`。
+- 敌我：蓝队一律蓝、红队一律红，守门员青色和橙色。`render.ts` 的 `dress()` 在载入时给肚子染上球衣色，再描同色的边。本身是蓝色的角色排在蓝队，偏红的排在红队，换人时留意这点。场地和广告牌不要用纯蓝纯红。
+- 动作图：站、走用 `assets/heroes/`；抬脚、踢、铲在 `assets/football/`，由 `node tools/football/draw.mjs` 从站立图生成。蜜獾在这里不拿锤子，它的图全在 `assets/football/badger/`，由 `python3 tools/football/badger.py` 生成。摔倒、扑救、庆祝用旋转和跳动得到。
+- 只借鉴玩法：队名、角色、广告牌、声音都是自己的，不放真实的球队、球员、联赛和球场。
+- 调平衡：`node tools/football/matches.mjs [场数] [蓝队水平] [红队水平] [半场秒数] [阵型] [player]`，全由电脑踢，不代表真人；加 `player` 时蓝队由一个反应慢半拍的假玩家按键。三档难度在 `main.ts` 的 `LEVELS`。
+- 测试：`node test/football.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。
+- 还没有：换人、伤病、天气、花式过人、解说、联赛和联机。

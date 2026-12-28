@@ -343,8 +343,8 @@ export function placeFor(sim: Sim, p: Player, q: SetPiece): { x: number; y: numb
   }
   if (q.kind === 'corner') {
     const s = Math.sign(q.y - MID);
-    if (ours) return [at(0, 0), at(L * 0.55, -9), at(L - 9, -2), at(L - 8, 3), at(L * 0.55, 9), at(L - 19, 6), at(L - 20, -7), at(L - 14, s * 13), at(L - 5.5, -5 * s), at(L - 6, 1.5), at(L - 5, 5 * s)][i];
-    return [at(0, 0), at(L - 3, -s * 4.5), at(L - 7, -1), at(L - 6.5, 3.5), at(L - 1, s * 4.6), at(L - 8.5, 2), at(L - 12, 0), at(L - 4.5, 1), at(L - 7, -4.5), at(L - 30, 0), at(L - 12, s * 10)][i];
+    if (ours) return [at(0, 0), at(L * 0.55, -9), at(L - 12, -4), at(L - 11, 5), at(L * 0.55, 9), at(L - 20, 8), at(L - 22, -7), at(L - 15, s * 14), at(L - 6.5, -7 * s), at(L - 8, 0.5), at(L - 5, 5.5 * s)][i];
+    return [at(0, 0), at(L - 3.5, -s * 5.5), at(L - 9.5, -3), at(L - 8.5, 5.5), at(L - 1, s * 4.6), at(L - 11.5, 1.5), at(L - 16, 3), at(L - 5, 1.5), at(L - 14, -7), at(L - 32, 0), at(L - 12, s * 11)][i];
   }
   if (q.kind === 'penalty') return ours || i > 6 ? at(L - BOX.deep - 2.5 - (i % 3) * 1.6, (i - 6) * 4) : at(L - BOX.deep - 1.4, (i - 3.5) * 5);
   if (q.kind === 'goalkick') return ours ? h : { x: sim.px(q.team, Math.max(BOX.deep + 3, sim.up(q.team, h.x))), y: h.y };

@@ -90,6 +90,8 @@ export class Sim {
   side(team: 0 | 1): Player[] { return this.s.players.filter((p) => p.team === team && !p.off); }
   keeper(team: 0 | 1): Player { return this.s.players[team * 11]; }
   owner(): Player | null { return this.s.ball.held >= 0 ? this.s.players[this.s.ball.held] : null; }
+  /** Whether the ball is blue's, or on its way from one of them to another. Then the keys are kicks. */
+  ours(): boolean { const s = this.s; const o = this.owner(); return o ? o.team === 0 : s.set ? s.set.team === 0 : s.last >= 0 && s.players[s.last].team === 0; }
   level(p: Player): number { return this.setup.level[p.team]; }
   top(p: Player): number { return (11.6 + this.skill(p).pace * 2.6) * (0.86 + 0.14 * p.breath) * (p.team === 1 || this.s.me < 0 ? 0.94 + 0.1 * this.level(p) : 1); }
   /** The line behind which an attacker of `team` is offside, counted up the pitch. */
@@ -166,7 +168,7 @@ export class Sim {
     }
     me = s.players[s.me];
     // With the ball, or with it on its way, the keys are kicks. Else they are for winning it.
-    const ours = o ? o.team === 0 : s.set ? s.set.team === 0 : s.last >= 0 && s.players[s.last].team === 0;
+    const ours = this.ours();
     if (ours) {
       for (const kind of ['pass', 'through', 'lob', 'shoot'] as const) {
         if (press(kind)) { s.charging = kind; s.charge = 0; }
@@ -195,7 +197,7 @@ export class Sim {
     if (!ours && i.pass && s.phase === 'play') {
       const b = o ? { x: s.ball.x + o.vx * 0.12, y: s.ball.y + o.vy * 0.12 } : this.reachBall(me);
       [me.tx, me.ty, me.go] = [b.x, b.y, fast ? 1 : 0.9];
-      if (o && !me.tackle) this.tackle(me, o, 1);
+      if (o && !me.tackle) this.tackle(me, o, 0.85);
     }
   }
   /** Who of blue should be the player's: whoever is first at the ball. */
@@ -375,7 +377,7 @@ export class Sim {
       const z = s.ball.z > 1.9 ? 1.2 : 0.5 + q.power * q.power * 4.6;
       const free = s.set?.kind === 'free';
       const spin = free || Math.abs(p.y - D / 2) > 6 ? -Math.sign(gx - p.x) * far * (free ? 0.45 : 0.22) : 0;
-      this.shoot(p, D / 2 + far * wide, free ? Math.max(1.6, z) : z, q.power, spin, 0.85);
+      this.shoot(p, D / 2 + far * wide, free ? Math.max(1.6, z) : z, q.power, spin, 1.05);
       return;
     }
     const kind = q.kind === 'shoot' ? 'lob' : q.kind;
