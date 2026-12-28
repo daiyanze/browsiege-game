@@ -1,7 +1,7 @@
 // The rules of "拆包": rounds, money, guns, the bomb. No drawing, no page and no clock. Everybody,
 // the computer's players too, acts only through an Input, and the whole state is plain data, so
 // that one machine can run it for several players later.
-import { Rng } from '../game/rng';
+import { Rng } from '../engine/rng';
 import { HOME, MapId, START, Site, cast, clear, coverAt, groundAt, inside, isWall, loadMap, pushOut, siteAt } from './map';
 import { ARMOR, BLAST, BODY, BURST, Buy, DT, FIRST, FLY, GUNS, GunId, HAMMER, HELMET, LAG, LENGTHS, Length, MONEY, NIGHT, PIN, PRICES, QUIET, RULES, SMOKE, Side, TOSSES, TossId, WHITE, forSide, isToss } from './data';
 
