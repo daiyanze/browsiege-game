@@ -1,6 +1,6 @@
 // The outfits part of the options page: shows installed art packs, imports new ones and
 // switches between them.
-import { ART_CHARS, FACINGS, MAX_PACKS, Pack, PlayerArt, activeId, listPacks, removePack, savePack, setActive } from './pack';
+import { ART_CHARS, FACINGS, MAX_PACKS, Pack, PlayerArt, activeId, listPacks, removePack, saveHero, savePack, setActive } from './pack';
 import { PackError, readPack } from './packzip';
 import { O, say as text } from './i18n/options';
 import { PLAYER_ART } from './game/generated/player-art';
@@ -78,6 +78,8 @@ export async function showPacks(): Promise<void> {
       pick.append(cv, name, note, state);
       pick.addEventListener('click', async () => {
         await setActive(it.id);
+        // A hero chosen in the game would hide it.
+        await saveHero(null);
         say([{ text: text(O.packPicked, { name: it.name }) }]);
         await showPacks();
       });
@@ -130,6 +132,7 @@ async function add(files: File[]): Promise<void> {
   // One new pack is put on right away. After several, the player chooses.
   if (last && files.length === 1) {
     await setActive(last.id);
+    await saveHero(null);
     lines.push({ text: O.packWorn });
   }
   say(lines);

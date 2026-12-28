@@ -90,6 +90,8 @@ try {
   await sleep(200);
   let d = await dbg(f);
   check('a computer gets the wide level', d.tide.area.w === 1360 && d.tide.area.h === 820 && !(await f.evaluate(() => window.__browsiege.touch)), JSON.stringify(d.tide.area));
+  await page.keyboard.press('KeyE');
+  await sleep(80);
   check('the choice shows the keys', /W A S D/.test(await f.evaluate(() => window.__browsiege.layer.ui.screenEl.textContent)));
   await page.screenshot({ path: `${out}/70-wide-pick.png` });
   await page.keyboard.press('Digit2');
@@ -275,6 +277,8 @@ try {
   await wrong('bad numbers', 'a.json', JSON.stringify({ ...good, numbers: { player: { hp: -5 } } }), 'numbers.player.hp');
   await local(page, 'throws.js', `Browsiege.mod({ api: 1, id: 'throws', version: '1.0.0', name: 'T</script><b>', about: 'T', on: { step(game) { game.nothing(); } } })`);
   f = await inside(page);
+  await page.keyboard.press('KeyE');
+  await sleep(80);
   await page.keyboard.press('Digit2');
   await sleep(300);
   d = await dbg(f);
