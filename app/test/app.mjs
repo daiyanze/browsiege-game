@@ -20,6 +20,8 @@ const phone = {
         try { run('adb', 'shell', 'pm', 'disable-user', '--user', '0', `com.google.android.${p}`); } catch { /* not on this image */ }
       for (let i = 0; i < 40 && parseFloat(run('adb', 'shell', 'cat', '/proc/loadavg')) > 3; i++) run('sleep', '5');
       console.log('load', String(run('adb', 'shell', 'cat', '/proc/loadavg')).trim());
+      // And when its home screen is too slow, no window about that may lie over this app and take the back key.
+      run('adb', 'shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
       // Android explains full screen once, in a window over the app.
       run('adb', 'shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
     },
@@ -114,28 +116,6 @@ try {
   let h = await restart();
   check('starts with the version it came with, and without a network answer', h.version === '0.1.0' && h.looked === 'false', JSON.stringify(h));
   await sleep(1500); phone.shot('1-home');
-  if (os === 'android') {
-    const load = () => String(run('adb', 'shell', 'cat /proc/loadavg')).trim();
-    const round = async (name, g, settle) => {
-      await restart(); await sleep(settle); await go(g); await sleep(2000);
-      const t = Date.now(); let r;
-      const l = load();
-      await phone.back();
-      try { await until("location.pathname.endsWith('/index.html') || location.pathname === '/'", 15000); r = `${Date.now() - t} ms`; } catch { r = 'never'; }
-      console.log(`EXPLORE ${name} ${g}: ${r}, load ${l}`);
-if (r === 'never') {
-        console.log(String(run('adb', 'shell', 'dumpsys window | grep -E "mCurrentFocus|mFocusedApp"')), await ev('return [location.pathname, document.hidden, performance.now()].join()', 4000).catch((e) => e.message));
-        run('adb', 'shell', 'input', 'keyevent', '4'); await sleep(4000);
-        console.log('again:', await ev('return location.pathname', 4000).catch((e) => e.message));
-        phone.shot('never-' + name.slice(0, 4) + g);
-      }
-    };
-    for (const g of ['siege', 'escape', 'siege']) await round('at once', g, 0);
-    for (const g of ['siege']) await round('settled', g, 8000);
-    feed = 'good'; await restart();
-    for (const g of ['siege', 'escape']) await round('updated, at once', g, 0);
-    throw new Error('explored');
-  }
 
   await go('escape');
   await ev("document.getElementById('start').click()"); await sleep(400);
