@@ -1,0 +1,43 @@
+// What everything sounds like.
+import { Stereo, type Hiss, type Note } from '../engine';
+
+const beeps = [0, 1, 2, 3, 4].map((i): Note => ['square', 1300 + i * 90, 1300 + i * 90, 0.04, 0.07, i * 0.17]);
+const NOTES: Record<string, (Note | Hiss)[]> = {
+  small: [['square', 760, 180, 0.06, 0.12], ['hiss', 5200, 80, 0.1, 0.35]],
+  rifle: [['square', 430, 90, 0.07, 0.14], ['hiss', 3400, 80, 0.1, 0.4]],
+  shells: [['hiss', 2600, 80, 0.3, 0.75], ['sine', 160, 42, 0.2, 0.5]],
+  load: [['sawtooth', 180, 1400, 0.4, 0.07]],
+  beam: [['sawtooth', 1900, 90, 0.45, 0.22], ['hiss', 7000, 200, 0.35, 0.6], ['sine', 120, 38, 0.3, 0.5]],
+  swing: [['hiss', 900, 3000, 0.16, 0.22]],
+  throw: [['hiss', 700, 2200, 0.14, 0.16]],
+  heavy: [['square', 420, 70, 0.12, 0.2], ['hiss', 3800, 80, 0.2, 0.65], ['sine', 150, 45, 0.16, 0.4]],
+  fast: [['square', 600, 160, 0.045, 0.1], ['hiss', 4400, 80, 0.07, 0.32]],
+  snipe: [['sawtooth', 700, 60, 0.2, 0.2], ['hiss', 5200, 150, 0.42, 0.75], ['sine', 130, 40, 0.24, 0.45]],
+  hush: [['hiss', 2600, 80, 0.06, 0.16], ['sine', 900, 400, 0.03, 0.05]],
+  switch: [['square', 900, 900, 0.02, 0.06], ['square', 1200, 1200, 0.03, 0.06, 0.09]],
+  bounce: [['triangle', 900, 620, 0.05, 0.16]],
+  white: [['hiss', 9000, 900, 0.35, 0.8], ['sine', 3200, 2900, 1.1, 0.12]],
+  smoke: [['hiss', 1800, 500, 1.4, 0.3]],
+  step: [['sine', 120, 60, 0.05, 0.16], ['hiss', 800, 80, 0.05, 0.14]],
+  jump: [['hiss', 1200, 80, 0.08, 0.1]],
+  hit: [['triangle', 1250, 900, 0.05, 0.2]],
+  head: [['triangle', 1900, 1500, 0.09, 0.3], ['triangle', 2500, 2500, 0.12, 0.14, 0.05]],
+  hurt: [['sawtooth', 190, 80, 0.12, 0.2], ['hiss', 900, 80, 0.1, 0.25]],
+  kill: [['triangle', 700, 700, 0.07, 0.18], ['triangle', 1050, 1050, 0.14, 0.18, 0.07]],
+  fall: [['hiss', 700, 80, 0.22, 0.3], ['square', 240, 50, 0.2, 0.08]],
+  reload: [['square', 1100, 700, 0.03, 0.06], ['square', 700, 1200, 0.04, 0.06, 0.55]],
+  dry: [['square', 1500, 1300, 0.02, 0.07]],
+  take: [['square', 800, 1000, 0.03, 0.05]],
+  beep: [['square', 1750, 1750, 0.06, 0.13]],
+  boom: [['hiss', 1600, 80, 0.5, 0.9], ['sine', 110, 30, 0.45, 0.7]],
+  blast: [['hiss', 2400, 80, 0.5, 1], ['sine', 90, 24, 1.4, 1], ['sawtooth', 70, 25, 0.9, 0.3]],
+  buy: [['triangle', 620, 620, 0.06, 0.16], ['triangle', 930, 930, 0.1, 0.16, 0.06]],
+  no: [['square', 220, 180, 0.12, 0.08]],
+  plant: beeps,
+  unplug: beeps,
+  live: [523, 784].map((f, i): Note => ['square', f, f, 0.12, 0.1, i * 0.12]),
+  set: [0, 1, 2].map((i): Note => ['square', 880, 660, 0.14, 0.12, i * 0.2]),
+  win: [523, 659, 784, 1046].map((f, i): Note => ['triangle', f, f, 0.32, 0.2, i * 0.12]),
+  lose: [330, 262, 208].map((f, i): Note => ['sawtooth', f, f * 0.96, 0.4, 0.1, i * 0.2]),
+};
+export class Sound extends Stereo<string> { constructor() { super(NOTES); } }
