@@ -238,3 +238,16 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 调难度：`node tools/unpack/balance.mjs [局数] [我方] [对方] [看多远] [每队人数] [地图]`，难度是 easy、normal、hard。电脑的反应、误差在 `data.ts` 的 `SKILLS`。
 - 测帧率：`node tools/unpack/fps.mjs [秒数] [宽] [高] [每队人数] [地图]`。没有显卡的机器上只看 `work`，也就是每帧自己的计算时间。玩的时候左上角也显示帧率，暂停后有两种视角各自的平均值。
 - 测试：`node test/unpack.mjs`，加 `rules`、`eyes` 或 `above` 只跑一部分。
+
+## 占线（32 对 32 占点射击，小样）
+
+两队在一张大地图上抢五个点。占得多的一方让对面的流量一直掉，每次重生也扣 1，流量先到 0 的输。武器和投掷物全部来自“拆包”，没有钱，上场前自选。目前只有占点、两种视角和电脑队员，没有载具、兵种、新武器和联机。
+
+- `node build.mjs --busyline` 只生成 `dist-busyline/`（`index.html` 和 `busyline.js`），直接打开就能玩。
+- `src/busyline/data.ts` 是这个游戏自己的数值，枪的数值直接读 `src/unpack/data.ts`。`map.ts` 是地图，只写左半边，右半边由它转半圈得到。`sim.ts` 是规则，`bots.ts` 是电脑队员。这四个不碰画面，所有人只通过 `Input` 行动，状态是能存成文本的纯数据。
+- 开枪、投掷和伤害的规则现在和 `src/unpack/sim.ts` 各写了一份，等“拆包”合并后要抽成共用的一份。
+- `view.ts` 用引擎的 `src/engine/solid` 画，不直接用 three.js。同类东西一次画完，64 人一帧约 20 到 40 次绘制。
+- 电脑队员四人一队选点，每队每隔一阵集中打一个点（`aims`），其余看距离和人数（`order`）。玩家的三个队友跟着玩家走。全部路线在开局时算好。
+- 调平衡：`node tools/busyline.mjs [局数] [每队人数] [short|middle|long] [above]`，让电脑自己打完整局，输出胜负、时长、每把枪的击倒数和每步耗时。
+- 测试：`node test/busyline.mjs`，加 `rules` 或 `page` 只跑一部分。`page` 要先构建。
+- 帧率显示在左上角，暂停和结束时有两种视角各自的平均值。没有显卡的机器上只看“计算”一项。

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>占线（小样）</title>
+<meta name="claude:search" content="占线（Busy Line）是一款网页占点射击游戏的小样。蓝队和红队各 32 人，由你和电脑队员组成，在一张大地图上争夺 A 到 E 五个点。开局和每次重生前可以自选武器和重生点。可以在第一人称 3D 和斜俯视两种视角之间随时切换，像素动物角色，用键盘和鼠标玩，画面上显示帧率。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6b6b;--byte:#ffe14d;--dim:#a6b1cc}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#1b2438;-webkit-user-select:none;user-select:none}
+body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",system-ui,sans-serif}
+[hidden]{display:none!important}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+.above.on #stage{cursor:crosshair}
+.eyes.on #stage{cursor:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.box{background:var(--box);border:2px solid var(--line)}
+.us{color:var(--us)!important}.them{color:var(--them)!important}
+
+#hud{position:fixed;inset:0;pointer-events:none;display:none;font-weight:700}
+.on #hud{display:block}
+#radar{position:absolute;left:16px;bottom:16px;width:240px;height:168px}
+#top{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;padding:7px 16px}
+.team{width:118px}
+.team b{display:block;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums}
+.team i{display:block;height:6px;background:#26304d}
+.team i span{display:block;height:100%;background:#1f7bff}
+.team.them{text-align:right}.team.them i span{background:#ff2b2b;margin-left:auto}
+.tabs{display:flex;gap:5px}
+.tabs span{position:relative;width:36px;height:34px;display:grid;place-items:center;font-size:18px;font-weight:900;border:2px solid var(--ink);border-radius:8px 8px 0 0;overflow:hidden;background:#e8ecf4;color:#1c2333}
+.tabs span[data-t="0"]{background:#1f7bff;color:#fff}.tabs span[data-t="1"]{background:#ff2b2b;color:#fff}
+.tabs span i{position:absolute;left:0;bottom:0;height:5px;background:#fff}
+.tabs span.hot{animation:hot .5s infinite alternate}
+@keyframes hot{to{box-shadow:0 0 0 3px var(--byte)}}
+@media(prefers-reduced-motion:reduce){.tabs span.hot{animation:none;box-shadow:0 0 0 3px var(--byte)}}
+#feed{position:absolute;right:16px;top:14px;margin:0;padding:0;list-style:none;display:grid;gap:4px;justify-items:end}
+#feed li{display:flex;gap:9px;align-items:center;padding:2px 10px;background:var(--box)}
+#feed li.me{border:2px solid var(--byte)}
+#feed canvas{height:19px;width:auto;image-rendering:pixelated}
+#feed em{font-style:normal;color:var(--byte)}
+#fps{position:absolute;left:16px;top:14px;font-size:13px;font-weight:600;padding:4px 10px;font-variant-numeric:tabular-nums;white-space:pre-line}
+#life{position:absolute;left:272px;bottom:16px;display:flex;gap:18px;align-items:baseline;padding:6px 16px}
+#life b{font-size:28px;font-variant-numeric:tabular-nums}
+#life small,#ammo small{font-size:14px;color:var(--dim)}
+#ammo{position:absolute;right:16px;bottom:16px;padding:6px 16px;text-align:right}
+#ammo b{font-size:28px;font-variant-numeric:tabular-nums}
+#belt{position:absolute;right:16px;bottom:78px;display:grid;gap:4px;justify-items:end}
+#belt div{display:flex;align-items:center;gap:8px;padding:3px 9px;background:#0b0f1a99;opacity:.66}
+#belt div.in{opacity:1;background:var(--box)}
+#belt canvas{height:22px;width:auto;image-rendering:pixelated}
+#take{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:300px;padding:7px 16px 10px;text-align:center}
+#take i{display:block;height:12px;margin-top:5px;background:#26304d;position:relative}
+#take i span{position:absolute;top:0;bottom:0}
+#take i:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:#fff}
+#cross{position:absolute;left:50%;top:50%;width:0;height:0}
+#cross i{position:absolute;background:#5dff8f;box-shadow:0 0 0 1px #0b0f1a88}
+#cross i:nth-child(1),#cross i:nth-child(2){width:10px;height:2px;top:-1px}
+#cross i:nth-child(3),#cross i:nth-child(4){width:2px;height:10px;left:-1px}
+#cross.hit i{background:var(--byte)}
+#scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 39vh,#05070d 39.4vh)}
+#scope:before,#scope:after{content:"";position:absolute;background:#05070d}
+#scope:before{left:0;right:0;top:50%;height:1px}#scope:after{top:0;bottom:0;left:50%;width:1px}
+#mid{position:absolute;left:0;right:0;top:max(12%,92px);text-align:center;text-shadow:0 2px 0 var(--ink),0 0 8px var(--ink)}
+#big{font-size:clamp(24px,4.4vmin,40px);line-height:1.2;font-weight:900}
+#small{font-size:17px}
+#tip{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:5px 14px;white-space:nowrap}
+#work{position:absolute;left:50%;top:58%;width:220px;height:14px;transform:translateX(-50%);background:var(--box);border:2px solid #fff}
+#work i{display:block;height:100%;background:#5dff8f}
+#night{position:absolute;inset:0;background:#0a5c2e;mix-blend-mode:multiply;opacity:.62}
+#mist{position:absolute;inset:0;background:#aab4c9;opacity:0}
+#white{position:absolute;inset:0;background:#fff;opacity:0;display:grid;place-items:center;color:#5d6880;font-size:22px}
+#stuck{transition:opacity .3s}
+#hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #d42a1c;opacity:0}
+#from{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+#from i{position:absolute;left:-26px;top:-120px;border:26px solid transparent;border-top:0;border-bottom:16px solid #ff5a4d}
+#score{position:absolute;left:50%;top:92px;transform:translateX(-50%);padding:12px 18px;font-size:13px}
+
+.panel{position:fixed;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:20px;background:#1b2438e6}
+h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
+.panel h2{margin:0;font-size:clamp(30px,6vmin,52px);line-height:1.1;font-weight:900}
+.panel p{margin:0;max-width:44em;text-align:center;font-size:16px;text-wrap:balance}
+#looks,.row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center}
+.go{padding:14px 28px;background:var(--byte);color:var(--ink);font-size:20px;font-weight:900}
+.go:hover:not([disabled]){background:#fff}.go[disabled]{background:#4a5676;color:#dfe5f3;cursor:default}
+.set{display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:center}
+.set div{display:flex;align-items:center;gap:6px}
+.set span{color:var(--dim)}
+.set button,.plain{padding:7px 14px;background:#2c3a5e;font-weight:700}
+.set button:hover,.plain:hover{background:#3b4c78}
+[aria-pressed=true]{background:#fff!important;color:var(--ink)!important}
+#cast{display:grid;grid-template-columns:repeat(18,1fr);gap:4px;width:min(980px,94vw)}
+#cast button{padding:2px;background:#2c3a5e}
+#cast canvas{width:100%;display:block;image-rendering:pixelated}
+#who{font-weight:800}
+#keys{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:center;margin:0;padding:0;list-style:none;font-size:14px;max-width:980px}
+#keys b{color:var(--byte);margin-right:5px}
+
+#deploy{background:#1b2438d9;padding:84px 20px 16px;gap:12px}
+#deploy .two{display:grid;grid-template-columns:minmax(300px,560px) minmax(420px,620px);gap:20px;align-items:start}
+#deploy h3{margin:0 0 6px;font-size:15px;color:var(--dim);font-weight:700}
+#where{position:relative;width:100%;aspect-ratio:120/84;border:2px solid var(--line)}
+#where canvas{position:absolute;inset:0;width:100%;height:100%}
+#where button{position:absolute;transform:translate(-50%,-50%);min-width:42px;height:42px;padding:0 9px;font-weight:900;font-size:19px;border:3px solid var(--ink);background:#e8ecf4;color:#1c2333}
+#where button[data-t="0"]{background:#1f7bff;color:#fff}#where button[data-t="1"]{background:#ff2b2b;color:#fff}
+#where button[disabled]{cursor:not-allowed}
+#where button[data-open="0"]{opacity:.75}
+#where button.on{outline:4px solid var(--byte);outline-offset:1px}
+.kit{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:9px}
+.kit button{display:grid;justify-items:center;align-content:center;gap:1px;padding:5px 3px;background:#2c3a5e;font-size:12px;line-height:1.25;font-weight:700;min-height:56px}
+.kit button:hover{background:#3b4c78}
+.kit canvas{max-width:62px;height:26px;object-fit:contain;image-rendering:pixelated}
+.kit b{font-size:21px;line-height:1.2;font-weight:400}
+#about{min-height:1.5em;font-weight:700}
+#fell{font-size:18px;font-weight:800;min-height:1.5em}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:2px 12px;text-align:right;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child,td:nth-child(5),th:nth-child(5){text-align:left}
+td:nth-child(5),th:nth-child(5){padding-left:36px}
+th{color:var(--dim);font-weight:600}
+tr .me{color:var(--byte)}
+.rates table td:nth-child(5),.rates table th:nth-child(5){text-align:right;padding-left:12px}
+@media(max-width:900px){#deploy .two{grid-template-columns:minmax(0,560px)}#deploy{align-content:start}#cast{grid-template-columns:repeat(9,1fr)}.team{width:76px}#radar{width:160px;height:112px}#life{left:192px}}
+@media(max-height:760px){.panel{gap:10px}h1{font-size:44px}.kit button{min-height:48px}.kit{margin-bottom:6px}#deploy{padding-top:76px}#deploy .two{grid-template-columns:minmax(300px,460px) minmax(420px,620px)}}
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="游戏画面"></canvas>
+<div id="start" class="panel">
+  <h1>占线</h1>
+  <p>一张大地图，五个点。站在点里把它抢过来，占得多的一方会让对面的流量一直掉，倒下的人每次重生也要扣流量，流量先到 0 的一方输。<b class="us">蓝色▼是队友</b>，<b class="them">红色◆是敌人</b>，黄边▼是你的小队，会跟着你走。</p>
+  <div id="looks"><button class="go" data-look="eyes">第一人称 3D</button><button class="go" data-look="above">斜俯视</button></div>
+  <div class="set">
+    <div id="set-size"><span>人数</span><button data-v="8">8 对 8</button><button data-v="16">16 对 16</button><button data-v="24">24 对 24</button><button data-v="32">32 对 32</button></div>
+    <div id="set-level"><span>电脑</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button></div>
+    <div id="set-length"><span>一局</span><button data-v="short">短</button><button data-v="middle">中</button><button data-v="long">长</button></div>
+  </div>
+  <div id="cast"></div><div id="who"></div>
+  <ul id="keys"><li><b>WASD</b>走</li><li><b>Shift</b>跑，跑的时候不能开枪</li><li><b>鼠标</b>瞄准开枪</li><li><b>右键</b>开镜、消音器、三连发，投掷物轻抛</li><li><b>R</b>换弹</li><li><b>1 2 3 4</b>主武器、手枪、锤子、投掷物</li><li><b>空格</b>跳</li><li><b>C</b>蹲，没有脚步声</li><li><b>V</b>换视角</li><li><b>Tab</b>看成绩</li><li><b>K</b>回去换武器</li><li><b>M</b>静音</li></ul>
+</div>
+<div id="deploy" class="panel" hidden>
+  <div id="fell"></div>
+  <div class="two">
+    <div><h3>从哪里上场（按数字键也行）</h3><div id="where"><canvas id="plan" width="960" height="672"></canvas></div></div>
+    <div id="kits"><h3>主武器</h3><div class="kit" id="kit-main"></div><h3>手枪</h3><div class="kit" id="kit-pistol"></div><h3>投掷物和装备</h3><div class="kit" id="kit-more"></div><div id="about"></div></div>
+  </div>
+  <div class="row"><button class="go" id="enter"></button><button class="plain" id="deploy-flip"></button></div>
+</div>
+<div id="hud">
+  <div id="night" hidden></div><div id="mist"></div><div id="hurt"></div><div id="scope" hidden></div><div id="white"><span id="stuck">此页面没有响应</span></div>
+  <div id="fps" class="box"></div>
+  <div id="top" class="box"><div class="team us" id="ours"><b></b><i><span></span></i></div><div class="tabs" id="tabs"></div><div class="team them" id="theirs"><b></b><i><span></span></i></div></div>
+  <ul id="feed"></ul>
+  <div id="alive">
+    <canvas id="radar" class="box" width="480" height="336"></canvas>
+    <div id="cross"><i></i><i></i><i></i><i></i></div>
+    <div id="from"><i></i></div>
+    <div id="work" hidden><i></i></div>
+    <div id="tip" class="box" hidden></div>
+    <div id="life" class="box"><span><small>生命</small> <b id="hp"></b></span><span><small>护甲</small> <b id="armor"></b></span></div>
+    <div id="belt"></div>
+    <div id="ammo" class="box"></div>
+    <div id="take" class="box" hidden><span></span><i><span></span></i></div>
+  </div>
+  <div id="mid"><div id="big"></div><div id="small"></div></div>
+  <div id="score" class="box" hidden></div>
+</div>
+<div id="paused" class="panel" hidden><h2>暂停</h2><div class="row"><button class="go" id="resume">继续</button><button class="plain" id="flip"></button><button class="plain" id="quit">重新开局</button></div>
+  <div class="set"><div><span>鼠标快慢</span><button data-sens="-1">慢一点</button><b id="sens"></b><button data-sens="1">快一点</button></div></div><div class="rates"></div></div>
+<div id="done" class="panel" hidden><h2></h2><p></p><div id="table"></div><div class="rates"></div><div class="row"><button class="go" id="again">再来一局</button></div></div>
+<div id="broken" class="panel" hidden><h2>画不出来</h2><p>这个浏览器没有开启 WebGL。请在浏览器设置里打开硬件加速，或者换一个浏览器。</p></div>
+<script src="busyline.js"></script>
+</body>
+</html>
