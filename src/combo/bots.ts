@@ -1,13 +1,15 @@
 // The minds of teammates. They get the state of the round, as a player does, and give back an
 // Input. They are slower than a good player on purpose, and leave the keycaps near one alone.
 import type { Rng } from '../game/rng';
-import { BOSS, H, HP, HZ, NEAR, SHOT, SKILLS, SLOTS, W, comboOf, type Combo, type Key } from './data';
+import { H, HP, HZ, KEYS, NEAR, SHOT, SKILLS, SLOTS, W, comboOf, type Combo, type Key } from './data';
 import { gapAt, idle, inBar, inGap, type Input, type Person, type Sim, type Skill } from './sim';
 
 const PLANS: Record<Key, Combo[]> = {
-  H: ['HHF', 'HHH', 'HHR', 'HFF', 'HRR'],
-  F: ['HFF', 'FFR', 'FFF', 'FRR', 'HHF'],
-  R: ['HRR', 'RRR', 'FRR', 'HFR', 'FFR'],
+  H: ['HHF', 'HHH', 'HHE', 'HFE', 'HHW', 'HEE', 'HHR', 'HEW'],
+  F: ['HFF', 'FFE', 'FEE', 'FFF', 'FFR', 'FEW', 'FFW', 'HFE'],
+  R: ['HRR', 'RRR', 'RRW', 'RRE', 'RWW', 'FRR', 'HFR', 'REW'],
+  E: ['HEE', 'EEE', 'FEE', 'HHE', 'EEW', 'HFE', 'REE', 'HRE'],
+  W: ['HWW', 'WWW', 'EWW', 'RWW', 'FWW', 'HRW', 'RRW', 'HFW'],
 };
 export interface Mind { skill: number; plan: Combo[]; wait: number; dx: number; dy: number; warned: number; off: number; side: number; hold: number }
 export const newMind = (rng: Rng, key: Key): Mind => ({ skill: rng.range(0.25, 0.8), plan: PLANS[key], wait: rng.int(12), dx: 0, dy: 0, warned: 0, off: rng.range(-1, 1), side: rng.next() < 0.5 ? -1 : 1, hold: rng.range(0.6, 2) });
@@ -23,7 +25,7 @@ function wants(p: Person, key: Key): number {
     for (const k of have) { const at = left.indexOf(k); if (at < 0) return; left.splice(at, 1); }
     const own = p.skills.find((k) => k.id === c);
     if (own ? own.level >= 3 : p.skills.length >= SLOTS) return;
-    best = Math.max(best, 5 - n);
+    best = Math.max(best, 8 - n);
   });
   return best;
 }
@@ -45,7 +47,7 @@ export function think(sim: Sim, p: Person): Input {
   out.mx = m.dx;
   out.my = m.dy;
   // Keys that lead nowhere go back on the floor for others.
-  if (p.keys.length === 2 && !(['H', 'F', 'R'] as Key[]).some((k) => wants(p, k)) && s.tick % 60 === p.id) out.drop = true;
+  if (p.keys.length === 2 && !KEYS.some((k) => wants(p, k)) && s.tick % 60 === p.id) out.drop = true;
   if ((m.hold -= 1 / HZ) <= 0) {
     const n = p.skills.findIndex((k) => k.cd <= 0 && useful(sim, p, k, boss));
     if (n >= 0) { out.cast = n; m.hold = (2.6 - m.skill * 1.6) / p.part; } else m.hold = 0.25;
@@ -69,6 +71,21 @@ function useful(sim: Sim, p: Person, k: Skill, boss: { x: number; y: number; r: 
     case 'RRR': return s.people.some((o) => o.down) || up.reduce((n, o) => n + HP - o.hp, 0) > 130;
     case 'HRR': return up.some((o) => o.hp < 62 || o.lock > 0);
     case 'FRR': return (!!s.boss?.spin && s.boss.spin.t > 1.8) || (!!s.boss?.stuck && s.boss.stuck < 3.5) || (!boss && close >= 4);
+    case 'HHE': case 'HEE': case 'FEE': case 'FFE': case 'FFW': case 'HHW': case 'EEE': return !!sim.crowd(p, 100) && (!!boss || s.foes.length >= 3);
+    case 'HFE': return s.foes.some((f) => f.max > 150);
+    case 'EEW': return close >= 2 || (!!boss && close >= 1);
+    case 'HEW': case 'HRW': return !!sim.nearestFoe(p, 230) && (!!boss || s.foes.length >= 3);
+    case 'EWW': return !!sim.nearestFoe(p, 260) && p.hp > 45 && !s.boss?.spin;
+    case 'HWW': case 'FWW': return p.hp > 35 && (close >= 1 || !!sim.nearestFoe(p, 150));
+    case 'WWW': return (!!s.boss?.spin && s.boss.spin.t > 1.5) || (!!s.boss?.stuck && s.boss.stuck < 4) || up.filter((o) => o.hp < 70).length >= 2;
+    case 'RWW': return up.some((o) => o.hp < 65 || o.lock > 0);
+    case 'RRE': return s.people.some((o) => o.down) || up.some((o) => o.hp < 50);
+    case 'RRW': return up.filter((o) => dist(o, p) < r && o.hp < 75).length >= 1;
+    case 'FRW': return (!!s.boss?.spin && s.boss.spin.of - s.boss.spin.t < 1.2) || (!!s.boss?.stuck && s.boss.stuck < 1.4) || up.some((o) => o.hp < 30);
+    case 'HFW': case 'FRE': return close >= 3 || (!!boss && p.hp < 50);
+    case 'FEW': return close >= 3 || (!!boss && close >= 1);
+    case 'REE': case 'HRE': return s.foes.length >= 5 || !!boss;
+    case 'REW': return up.some((o) => o.hp < 70) && s.foes.length > 0;
     case 'HFR': return up.some((o) => o.lock > 0) || s.shots.filter((o) => dist(o, p) < 200).length > 6 || (!boss && close >= 4);
   }
 }
@@ -128,7 +145,7 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
   for (const c of s.caps) {
     if (c.t < 1.6 || c.not === p.id || live.some((o) => !o.down && (dist(o, c) < Math.max(170, dist(p, c)) || o.took < p.took - 1) && c.t < 9)) continue;
     const w = wants(p, c.key);
-    const v = w ? (w + 4) / (90 + dist(p, c)) : 0;
+    const v = w ? (w + 5) / (90 + dist(p, c)) : 0;
     if (v > most) { most = v; cap = c; }
   }
   if (cap && !(s.phase === 'prep' && live.length && s.tick < HZ * 4)) { const [x, y] = go(cap.x, cap.y, 2); return norm(vx * 0.7 + x * 1.6, vy * 0.7 + y * 1.6); }

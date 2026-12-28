@@ -11,7 +11,7 @@ const TAU = Math.PI * 2;
 const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
 const INK = '#13262b';
 /** Red is only for what hurts, so heat is orange. */
-export const COLOR: Record<Key, [string, string, string]> = { H: ['#ff9a3d', '#c25a0c', '#5a2400'], F: ['#6fdcff', '#2a94bd', '#06384c'], R: ['#6be38f', '#2a9a50', '#07401d'] };
+export const COLOR: Record<Key, [string, string, string]> = { H: ['#ff9a3d', '#c25a0c', '#5a2400'], F: ['#6fdcff', '#2a94bd', '#06384c'], R: ['#6be38f', '#2a9a50', '#07401d'], E: ['#ffdc4d', '#b88600', '#4a3500'], W: ['#d6deea', '#7f8da3', '#222d3f'] };
 const mixColor = ['#d9c8ff', '#8a6ad0', '#2c1566'];
 export const colorsOf = (c: Combo) => { const k = mainKey(c); return k ? COLOR[k] : mixColor; };
 const FRAME = { w: 58, h: 68, ax: 28, ay: 64 };
@@ -43,6 +43,12 @@ export function glyph(g: Ctx, key: Key, x: number, y: number, size: number, colo
     }
     g.lineWidth = 2.1;
     g.stroke();
+  } else if (key === 'E') {
+    g.moveTo(3, -11); g.lineTo(-7, 2); g.lineTo(-1, 2); g.lineTo(-3, 11); g.lineTo(7, -3); g.lineTo(1, -3); g.closePath();
+    g.fill();
+  } else if (key === 'W') {
+    g.moveTo(0, -10); g.lineTo(8, -7); g.lineTo(8, 0); g.bezierCurveTo(8, 5, 4, 8.5, 0, 10.5); g.bezierCurveTo(-4, 8.5, -8, 5, -8, 0); g.lineTo(-8, -7); g.closePath();
+    g.fill();
   } else {
     g.arc(0, 0, 7, -0.5, TAU - 1.35);
     g.lineWidth = 3.2;
@@ -69,9 +75,13 @@ export function skillIcon(g: Ctx, c: Combo, size: number): void {
   const key = mainKey(c);
   g.clearRect(0, 0, size, size);
   if (!key) {
-    // Off and on again.
-    g.strokeStyle = ink; g.lineWidth = size * 0.1; g.lineCap = 'round';
-    g.beginPath(); g.arc(m, m * 1.06, size * 0.3, -Math.PI / 2 + 0.6, Math.PI * 1.5 - 0.6); g.moveTo(m, size * 0.14); g.lineTo(m, m); g.stroke();
+    // Three different ones share the room.
+    ([...c] as Key[]).forEach((k, i) => {
+      const [x, y] = [[0.5, 0.25], [0.24, 0.7], [0.76, 0.7]][i];
+      g.fillStyle = COLOR[k][0]; g.strokeStyle = ink; g.lineWidth = size * 0.045;
+      g.beginPath(); g.arc(x * size, y * size, size * 0.215, 0, TAU); g.fill(); g.stroke();
+      glyph(g, k, x * size, y * size, size * 0.27, COLOR[k][2]);
+    });
     return;
   }
   const other = [...c].find((k) => k !== key) as Key | undefined;
@@ -109,6 +119,8 @@ export class Renderer {
   private nums: Num[] = [];
   private lines: { x: number; y: number; to: [number, number]; t: number; of: number; kind: 'shot' | 'ice'; color: string }[] = [];
   private pose = new Map<number, number>();
+  /** Lightning: a crooked line through these places. */
+  private bolts: { path: [number, number][]; t: number; of: number; wide: number }[] = [];
   private slam = 0;
   private cold = 0;
 
@@ -126,7 +138,7 @@ export class Renderer {
     this.k = w < h ? Math.max(all, w / 620) : all > 0.6 ? all : Math.max(all, (h - top - bottom) / 470);
     this.floor = null;
   }
-  reset(): void { this.bits = []; this.rings = []; this.nums = []; this.lines = []; this.pose.clear(); this.loaded = this.slam = this.shake = this.cold = 0; }
+  reset(): void { this.bits = []; this.rings = []; this.nums = []; this.lines = []; this.bolts = []; this.pose.clear(); this.loaded = this.slam = this.shake = this.cold = 0; }
 
   private spill(x: number, y: number, n: number, colors: string[], force: number, size = 5): void {
     for (let i = 0; i < n && this.bits.length < 420; i++) {
@@ -152,6 +164,9 @@ export class Renderer {
       case 'made': this.ring(e.x, e.y - 10, 85, colorsOf(e.combo)[0], 0.55); this.spill(e.x, e.y - 20, 18, [colorsOf(e.combo)[0], '#fff'], 150);
         this.say(e.x, e.y - 82, T.got(T.skills[e.combo][0], e.level), '#fff', e.id === 0 ? 22 : 15); break;
       case 'cast': this.cast(sim, e); break;
+      case 'boom': this.ring(e.x, e.y, e.r, COLOR[e.key][0], 0.45, true); this.spill(e.x, e.y, 22, [COLOR[e.key][0], COLOR[e.key][1], '#fff'], 230, 8); break;
+      case 'zap': this.bolts.push({ path: [[e.x, e.y], e.to], t: 0, of: 0.14, wide: 3 }); break;
+      case 'block': this.ring(e.x, e.y - 24, 40, COLOR.W[0], 0.25); if (e.n > 5) this.say(e.x, e.y - 60, T.blocked(e.n), COLOR.W[0], 14); break;
       case 'slam': this.slam = 0.4; this.shake = Math.max(this.shake, 14); break;
       case 'bang': this.shake = Math.max(this.shake, 7); break;
       case 'late': this.slam = 0.6; this.shake = 16; break;
@@ -162,6 +177,7 @@ export class Renderer {
   private cast(sim: Sim, e: Extract<GameEvent, { t: 'cast' }>): void {
     const [a, b] = colorsOf(e.combo);
     const [x, y] = e.to;
+    this.castNew(sim, e);
     this.pose.set(e.id, 0.32);
     this.ring(e.x, e.y - 10, 44, a, 0.3);
     if (e.id === 0) this.shake = Math.max(this.shake, 4);
@@ -174,6 +190,22 @@ export class Renderer {
     else if (e.combo === 'FFR' || e.combo === 'HFR' || e.combo === 'FRR') { this.ring(e.x, e.y, e.r, a, 0.55, true); this.spill(e.x, e.y - 10, 22, [a, '#fff'], 240, 6); }
     else if (e.combo === 'RRR') for (const p of sim.up()) this.ring(p.x, p.y - 10, 75, a, 0.6, true);
     else if (e.combo === 'HRR') { this.lines.push({ x: e.x, y: e.y - 24, to: [x, y - 24], t: 0, of: 0.25, kind: 'shot', color: a }); this.ring(x, y - 10, 60, a, 0.5, true); }
+  }
+
+  /** What the skills with current or a wall in them look like when they go off. */
+  private castNew(sim: Sim, e: Extract<GameEvent, { t: 'cast' }>): void {
+    const [a] = colorsOf(e.combo);
+    const from: [number, number] = [e.x, e.y - 24];
+    const hits = e.hits || [];
+    if (e.combo === 'EEE') for (const [i, [x, y]] of hits.entries()) { this.bolts.push({ path: [[x + 40 - i * 9, y - 330], [x, y]], t: -i * 0.05, of: 0.24, wide: 8 }); this.ring(x, y, 46, a, 0.35, true); }
+    else if (['HHE', 'HEE', 'FEE'].includes(e.combo)) this.bolts.push({ path: [from, ...hits], t: 0, of: 0.34, wide: 6 });
+    else if (e.combo === 'FFE') this.lines.push({ x: e.x, y: e.y - 24, to: e.to, t: 0, of: 0.16, kind: 'shot', color: a });
+    else if (e.combo === 'HFE') { this.lines.push({ x: e.x, y: e.y - 24, to: e.to, t: 0, of: 0.14, kind: 'shot', color: '#fff' }); this.ring(...e.to, 80, '#fff', 0.4, true); this.spill(...e.to, 34, [COLOR.H[0], COLOR.E[0], '#fff'], 300, 10); this.shake = Math.max(this.shake, 9); }
+    else if (e.combo === 'EWW') { this.lines.push({ x: e.x, y: e.y - 18, to: [e.to[0], e.to[1] - 18], t: 0, of: 0.2, kind: 'shot', color: '#fff' }); this.ring(...e.to, e.r, a, 0.4, true); this.shake = Math.max(this.shake, 6); }
+    else if (e.combo === 'WWW') for (const p of sim.up()) this.ring(p.x, p.y - 20, 55, a, 0.5, true);
+    else if (['REE', 'RRE', 'RWW'].includes(e.combo)) for (const to of hits) { this.lines.push({ x: e.x, y: e.y - 24, to, t: 0, of: 0.22, kind: 'shot', color: a }); this.ring(to[0], to[1], 48, a, 0.5, true); }
+    else if (e.combo === 'HRE' || e.combo === 'REW') { const c = COLOR[e.combo === 'HRE' ? 'E' : 'R'][0]; this.ring(e.x, e.y - 14, 90, c, 0.5, true); this.spill(e.x, e.y - 20, 20, [c, '#fff'], 190, 7); }
+    else if (['HFW', 'FRE', 'FRW', 'FEW'].includes(e.combo)) { this.ring(e.x, e.y, e.r, a, 0.5, true); this.spill(e.x, e.y - 10, 26, [...e.combo].map((k) => COLOR[k as Key][0]), 280, 7); }
   }
 
   /** The page: grey placeholders that turn into a page once the boss is gone. */
@@ -245,7 +277,10 @@ export class Renderer {
     }
     const all = [...s.foes.map((o) => ({ y: o.y, o })), ...s.people.map((o) => ({ y: o.y, o }))].sort((a, b) => a.y - b.y);
     for (const { o } of all) 'kind' in o ? this.foe(sim, o, ...at(o)) : this.person(o, dt, ...at(o));
+    for (const z of s.zones) if (z.kind === 'turret') this.turret(z.x, z.y, z.t);
     for (const l of this.lines) this.line(l, dt);
+    for (const b of this.bolts) this.bolt(b, dt);
+    this.bolts = this.bolts.filter((b) => b.t < b.of);
     this.lines = this.lines.filter((l) => l.t < l.of);
     for (const b of s.shots) {
       g.fillStyle = '#7a0f1e'; g.beginPath(); g.arc(b.x, b.y, 9, 0, TAU); g.fill();
@@ -326,6 +361,23 @@ export class Renderer {
         glyph(g, 'H', f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, 17 + Math.sin(this.t * 9 + i) * 4, i % 2 ? '#ff9a3d' : '#ffd9a0');
       }
     }
+    for (const z of s.zones) {
+      if (z.kind === 'turret') continue;
+      if (z.kind === 'mine') {
+        const on = Math.floor(this.t * 3) % 2;
+        g.fillStyle = INK; g.beginPath(); g.ellipse(z.x, z.y, 16, 11, 0, 0, TAU); g.fill();
+        g.fillStyle = '#5c7480'; g.beginPath(); g.ellipse(z.x, z.y - 3, 13, 8, 0, 0, TAU); g.fill();
+        g.fillStyle = on ? COLOR.H[0] : '#fff'; g.beginPath(); g.arc(z.x, z.y - 6, 4, 0, TAU); g.fill();
+        continue;
+      }
+      const c = COLOR[z.kind === 'net' ? 'E' : z.kind === 'ice' ? 'F' : 'R'];
+      g.globalAlpha = Math.min(1, z.t);
+      g.fillStyle = c[0] + (z.kind === 'net' ? '30' : '66'); g.strokeStyle = c[1]; g.lineWidth = 4;
+      g.beginPath(); g.arc(z.x, z.y, z.r, 0, TAU); g.fill(); g.stroke();
+      const key = z.kind === 'net' ? 'E' : z.kind === 'ice' ? 'F' : 'R';
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + (z.kind === 'net' ? this.t * 1.4 : 0); glyph(g, key, z.x + Math.cos(a) * z.r * 0.76, z.y + Math.sin(a) * z.r * 0.76, 19, c[1]); }
+      g.globalAlpha = 1;
+    }
     for (const p of s.people) {
       if (p.aura > 0) { g.strokeStyle = COLOR.H[0]; g.fillStyle = '#ff9a3d33'; g.lineWidth = 5; g.beginPath(); g.arc(p.x, p.y - 8, SKILLS.HHR.r + Math.sin(this.t * 10) * 3, 0, TAU); g.fill(); g.stroke(); }
       if (p.down) this.dial(p.x, p.y, NEAR, p.raise / RAISE, COLOR.R[0]);
@@ -393,6 +445,36 @@ export class Renderer {
     g.globalAlpha = 1;
   }
 
+  private bolt(b: Renderer['bolts'][number], dt: number): void {
+    const { g } = this;
+    b.t += dt;
+    if (b.t < 0) return;
+    g.globalAlpha = Math.max(0, 1 - b.t / b.of);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath();
+    b.path.forEach(([x, y], i) => {
+      if (!i) { g.moveTo(x, y); return; }
+      const [px, py] = b.path[i - 1];
+      const n = Math.max(2, Math.round(Math.hypot(x - px, y - py) / 34));
+      for (let j = 1; j < n; j++) g.lineTo(px + ((x - px) * j) / n + (Math.random() - 0.5) * 24, py + ((y - py) * j) / n + (Math.random() - 0.5) * 24);
+      g.lineTo(x, y);
+    });
+    g.strokeStyle = COLOR.E[1]; g.lineWidth = b.wide + 5; g.stroke();
+    g.strokeStyle = '#fff3b0'; g.lineWidth = b.wide; g.stroke();
+    g.globalAlpha = 1;
+  }
+  /** A small puzzle piece with an eye and a barrel. */
+  private turret(x: number, y: number, t: number): void {
+    const { g } = this;
+    g.globalAlpha = t < 1.5 && Math.floor(this.t * 8) % 2 ? 0.45 : 1;
+    g.fillStyle = '#13262b40'; g.beginPath(); g.ellipse(x, y, 18, 6, 0, 0, TAU); g.fill();
+    g.fillStyle = INK; rounded(g, x - 17, y - 33, 34, 34, 6); g.fill(); g.beginPath(); g.arc(x, y - 35, 9, 0, TAU); g.arc(x + 18, y - 16, 9, 0, TAU); g.fill();
+    g.fillStyle = mixColor[0]; rounded(g, x - 14, y - 30, 28, 28, 4); g.fill(); g.beginPath(); g.arc(x, y - 34, 6, 0, TAU); g.arc(x + 17, y - 16, 6, 0, TAU); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 17, 8, 0, TAU); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.arc(x + Math.sin(this.t * 2) * 3, y - 17, 4, 0, TAU); g.fill();
+    g.globalAlpha = 1;
+  }
+
   /** One picture of a hero, its feet at x, y. */
   face(g: Ctx, hero: Person['hero'], x: number, y: number, scale: number, col = 0): void {
     g.imageSmoothingEnabled = false;
@@ -416,6 +498,17 @@ export class Renderer {
     if (p.hurt > 0 && Math.floor(this.t * 14) % 2) g.globalAlpha = 0.5;
     this.face(g, p.hero, 0, 0, 1, p.down ? 0 : col);
     g.restore();
+    if (p.shield > 0) {
+      g.fillStyle = '#d6deea55'; g.strokeStyle = p.thorns > 0 ? COLOR.H[0] : p.burst > 0 ? COLOR.F[1] : '#fff'; g.lineWidth = 2 + Math.min(4, p.shield / 12);
+      g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + Math.PI / 6; g.lineTo(x + Math.cos(a) * 36, y - 24 + Math.sin(a) * 41); } g.closePath(); g.fill(); g.stroke();
+    }
+    if (p.safe > 0) { g.fillStyle = '#ffffff66'; g.strokeStyle = '#8a6ad0'; g.lineWidth = 3; g.setLineDash([4, 6]); g.beginPath(); g.ellipse(x, y - 24, 31, 40, 0, 0, TAU); g.fill(); g.stroke(); g.setLineDash([]); }
+    if (p.link > 0 || p.over > 0) {
+      const key: Key = p.link > 0 ? 'R' : 'E';
+      for (let i = 0; i < 4; i++) { const a = this.t * 3.5 + (i / 4) * TAU; glyph(g, key, x + Math.cos(a) * 34, y - 14 + Math.sin(a) * 13, 14, COLOR[key][1]); }
+    }
+    if (p.taunt > 0) glyph(g, 'W', x + 24, y - 58, 18, '#5f6f88');
+    if ((p.link > 0 || p.over > 0) && Math.random() < 0.35) this.spill(x, y - 10, 1, [p.link > 0 ? COLOR.R[0] : COLOR.E[0]], 70, 6);
     if (p.haste > 0 && Math.random() < 0.3) this.spill(x, y - 10, 1, [COLOR.R[0]], 50, 5);
     if (p.lock > 0) {
       g.fillStyle = '#6f56c833'; g.strokeStyle = '#6f56c8'; g.lineWidth = 4; rounded(g, x - 27, y - 62, 54, 68, 8); g.fill(); g.stroke();
@@ -438,7 +531,16 @@ export class Renderer {
       g.fillStyle = f.freeze > 0 ? '#8fe6ffaa' : '#8fe6ff55'; rounded(g, x - (pic.w * s) / 2 - 3, y - pic.h * s - 3, pic.w * s + 6, pic.h * s + 6, 6); g.fill();
       if (f.freeze > 0) { g.strokeStyle = '#fff'; g.lineWidth = 2.500; g.stroke(); }
     }
+    if (f.weak > 0) this.crack(x, y - (pic.h * s) / 2, 15);
     if (f.hp < f.max) { g.fillStyle = INK; g.fillRect(x - 18, y - pic.h * s - 10, 36, 6); g.fillStyle = '#fff'; g.fillRect(x - 17, y - pic.h * s - 9, (34 * Math.max(0, f.hp)) / f.max, 4); }
+  }
+  /** The mark on those who take more from every blow. */
+  private crack(x: number, y: number, r: number): void {
+    const { g } = this;
+    g.strokeStyle = COLOR.F[2]; g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.4; g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r * 0.5 + 3, y + Math.sin(a) * r * 0.5 - 2); g.lineTo(x + Math.cos(a + 0.25) * r, y + Math.sin(a + 0.25) * r); }
+    g.stroke();
   }
   /** A window with a wheel that never stops, and what little face there is room for inside it. */
   private boss(sim: Sim, f: Foe, x: number, y: number): void {
@@ -474,6 +576,7 @@ export class Renderer {
     g.beginPath(); stun ? g.arc(0, 21, 5, 0, TAU) : quick ? g.ellipse(0, 19, 11, 7, 0, 0, TAU) : (g.moveTo(-9, 19), g.lineTo(9, 19)); quick || stun ? g.fill() : g.stroke();
     g.fillStyle = '#ccd6ea'; rounded(g, -68, 54, 136, 8, 4); g.fill();
     g.fillStyle = '#5b54d6'; rounded(g, -68, 54, b.stuck > 0 || b.was ? 133 : 136 * Math.min(0.97, 0.3 + b.age / 80), 8, 4); g.fill();
+    if (f.weak > 0) this.crack(48, 30, 24);
     g.restore();
     if (b.stuck > 0) {
       const u = b.shield / (BOSS.stuck.shield * 1.2);

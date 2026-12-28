@@ -204,12 +204,12 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 ## 组合键（合作打首领，独立小游戏，小样）
 
-捡三个键帽合成一个技能，和三个电脑队友守三波弹窗，再打首领“永远在加载”。玩法参考魔兽地图“元素魔法之战”，题材、技能、美术和地图是自己的。目前一关、三种键帽、10 个技能、6 个角色，只有中文，没上官网。
+捡三个键帽合成一个技能，和三个电脑队友守三波弹窗，再打首领“永远在加载”。玩法参考魔兽地图“元素魔法之战”，题材、技能、美术和地图是自己的。目前一关、五种键帽、35 个技能、10 个角色，只有中文，没上官网。
 
 - `node build.mjs --combo` 只生成 `dist-combo/`（`index.html` 和 `combo.js`），直接打开就能玩。
 - `src/combo/data.ts` 是全部数值，`sim.ts` 是规则，`bots.ts` 是电脑队友，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。角色图借用撤离 404 的 `assets/escape/team.png`，小怪图借用弹窗潮的 `foePic`。
-- 技能名按 过热 H、卡死 F、刷新 R 的顺序写，例如 `HHF`。两个一样的决定做什么，第三个决定附带效果。加一种键帽要补 `KEYS`、`COMBOS`、`SKILLS`、`sim.ts` 的 `cast()`、`bots.ts` 的 `PLANS` 和 `useful()`、`render.ts` 的 `COLOR` 和 `glyph()`、`words.ts`。
+- 技能名按 过热 H、卡死 F、刷新 R、电流 E、防火墙 W 的顺序写，例如 `HHF`。两个一样的决定做什么，第三个决定附带效果；三个都不一样是紫色的混合技能。加一种键帽要补 `KEYS`、`COMBOS`、`SKILLS`、`sim.ts` 的 `cast()` 或 `castNew()`、`bots.ts` 的 `PLANS` 和 `useful()`、`render.ts` 的 `COLOR` 和 `glyph()`、`words.ts`。
 - 规则和画面分开，为联机准备，做法和撤离 404 一样：所有人只通过 `Input` 行动，状态能存成文本再读回，`new Sim(seed, [0, 2])` 表示 0 号和 2 号由真人控制。
 - 电脑队友比真人弱（`BOT`），反应慢一点，会把玩家附近的键帽让出来。
-- 调难度：`node tools/combo/balance.mjs [局数] [good|bots|idle] [难度]`，分别是一个反应快的玩家、全是电脑队友、玩家站着不动。总难度是 `sim.ts` 的 `HARD`。
+- 调难度：`node tools/combo/balance.mjs [局数] [good|bots|idle] [难度]`，分别是一个反应快的玩家、全是电脑队友、玩家站着不动。总难度是 `sim.ts` 的 `HARD`。`node tools/combo/skills.mjs` 列出每个技能平均每秒的伤害（对首领、对一群小怪）和回血，用来找过强或过弱的技能；控制、护盾类技能在这张表里是 0，不代表没用。
 - 测试：`node test/combo.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。

@@ -26,6 +26,9 @@ export interface Person {
   keys: Key[]; skills: Skill[]; made: number; took: number;
   /** Seconds left of: faster shots, a ring of fire (and how strong), a lock (and how far it is picked), a saved health. */
   haste: number; aura: number; auraPow: number; lock: number; pick: number; save: number; saved: number;
+  /** A shield and how long it holds, what those who hit it get back, how strongly it bursts in frost; seconds of
+   * being everybody's target, of quick skills, of taking no harm, and of healing others with every blow. */
+  shield: number; shieldT: number; thorns: number; burst: number; taunt: number; over: number; safe: number; link: number;
   dealt: number; healed: number; raised: number;
   /** What they do counts for this much: 1 for people, less for bots. */
   part: number;
@@ -33,30 +36,33 @@ export interface Person {
 }
 export interface Foe {
   id: number; kind: FoeKind | 'boss'; x: number; y: number; ox: number; oy: number; hp: number; max: number; r: number;
-  freeze: number; chill: number; act: number; walk: number; face: number;
+  freeze: number; chill: number; /** Seconds of taking more from every blow. */ weak: number; act: number; walk: number; face: number;
 }
 export interface Cap { id: number; key: Key; x: number; y: number; t: number; /** Who let go of it, and may not have it back at once. */ not: number }
 export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; t: number }
 export interface Fire { x: number; y: number; r: number; t: number; dps: number; by: number }
+/** What a skill leaves on the floor for a while. */
+export interface Zone { kind: 'net' | 'ice' | 'safe' | 'turret' | 'mine'; x: number; y: number; r: number; t: number; act: number; pow: number; by: number }
 export interface Bar { x: number; y: number; flat: boolean; t: number; of: number }
 export interface Spin { from: number; turn: number; t: number; of: number }
 export interface Boss { next: number; n: number; age: number; spin: Spin | null; shield: number; stuck: number; stun: number; was: boolean; called: number; lastLock: number }
 export type Phase = 'prep' | 'wave' | 'rest' | 'boss' | 'won' | 'lost';
 export interface State {
   tick: number; seed: number; rng: number; next: number; phase: Phase; wave: number; t: number;
-  people: Person[]; foes: Foe[]; caps: Cap[]; shots: Shot[]; fires: Fire[]; bars: Bar[]; boss: Boss | null;
+  people: Person[]; foes: Foe[]; caps: Cap[]; shots: Shot[]; fires: Fire[]; zones: Zone[]; bars: Bar[]; boss: Boss | null;
   /** Foes of this wave still to come, seconds to the next of them, keys not dropped yet and kills to go for them. */
   queue: FoeKind[]; gap: number; owed: number; kills: number; capIn: number;
 }
 export type GameEvent =
-  | { t: 'cast'; id: number; combo: Combo; x: number; y: number; to: [number, number]; r: number }
+  | { t: 'cast'; id: number; combo: Combo; x: number; y: number; to: [number, number]; r: number; /** Where it went from there, one after the other or all at once. */ hits?: [number, number][] }
   | { t: 'no'; id: number; why: 'wait' | 'far' }
   | { t: 'shot'; id: number; x: number; y: number; to: [number, number] }
   | { t: 'hit'; x: number; y: number; n: number; big: boolean }
   | { t: 'pop'; x: number; y: number; kind: FoeKind }
-  | { t: 'hurt' | 'fall' | 'up' | 'locked' | 'freed' | 'heal'; id: number; x: number; y: number; n: number }
+  | { t: 'hurt' | 'fall' | 'up' | 'locked' | 'freed' | 'heal' | 'block'; id: number; x: number; y: number; n: number }
   | { t: 'key'; id: number; key: Key; x: number; y: number }
   | { t: 'made'; id: number; combo: Combo; level: number; lost: Combo | null; x: number; y: number }
+  | { t: 'boom'; x: number; y: number; r: number; key: Key } | { t: 'zap'; x: number; y: number; to: [number, number] }
   | { t: 'wave'; n: number } | { t: 'rest' } | { t: 'boss' } | { t: 'spin' } | { t: 'slam' } | { t: 'bars' } | { t: 'bang' } | { t: 'dots' } | { t: 'stuck' } | { t: 'broke' } | { t: 'late' } | { t: 'call' }
   | { t: 'over'; won: boolean };
 
@@ -81,14 +87,16 @@ export class Sim {
   constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private hard = HARD) {
     this.rng = new Rng(seed);
     const taken = Object.values(heroes);
-    // The others make up a team: whoever is there, all three keys are somebody's.
+    // The others make up a team with as many different keys as it can have.
     const rest = this.rng.shuffle(HEROES.filter((h) => !taken.includes(h.id)));
     const people: Person[] = [];
     for (let id = 0; id < TEAM; id++) {
       let hero = HEROES.find((h) => h.id === heroes[id]);
       if (!hero) {
         const lacks = (k: Key) => !people.some((p) => p.key === k) && !HEROES.some((h) => taken.includes(h.id) && h.key === k);
-        const at = Math.max(0, rest.findIndex((h) => lacks(h.key)));
+        // Somebody has to heal, and somebody has to be in the way.
+        const must = (['R', 'W'] as Key[]).find(lacks);
+        const at = Math.max(0, rest.findIndex((h) => (must ? h.key === must : lacks(h.key))));
         hero = rest.splice(at, 1)[0];
       }
       const a = (id / TEAM) * TAU + Math.PI / 4;
@@ -97,17 +105,17 @@ export class Sim {
       people.push({
         id, hero: hero.id, key: hero.key, live: live.includes(id), x, y, ox: x, oy: y, face: 'down', walk: 0,
         hp: HP, down: false, raise: 0, hurt: 0, cool: this.rng.next() * 0.4, keys: [], skills: [], made: 0, took: 0,
-        haste: 0, aura: 0, auraPow: 0, lock: 0, pick: 0, save: 0, saved: 0, dealt: 0, healed: 0, raised: 0, part: live.includes(id) ? 1 : BOT, mind: newMind(this.rng, hero.key),
+        haste: 0, aura: 0, auraPow: 0, lock: 0, pick: 0, save: 0, saved: 0, shield: 0, shieldT: 0, thorns: 0, burst: 0, taunt: 0, over: 0, safe: 0, link: 0, dealt: 0, healed: 0, raised: 0, part: live.includes(id) ? 1 : BOT, mind: newMind(this.rng, hero.key),
       });
     }
     this.s = {
-      tick: 0, seed, rng: 0, next: 100, phase: 'prep', wave: -1, t: PREP, people, foes: [], caps: [], shots: [], fires: [], bars: [], boss: null,
+      tick: 0, seed, rng: 0, next: 100, phase: 'prep', wave: -1, t: PREP, people, foes: [], caps: [], shots: [], fires: [], zones: [], bars: [], boss: null,
       queue: [], gap: 0, owed: 0, kills: 0, capIn: 0,
     };
-    // Four of each key around the team: the first skill is a matter of choosing.
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU;
-      this.addCap(KEYS[i % 3], W / 2 + Math.cos(a) * 235, H / 2 + Math.sin(a) * 185);
+    // Three of each key around the team: the first skill is a matter of choosing.
+    for (let i = 0; i < 15; i++) {
+      const a = (i / 15) * TAU;
+      this.addCap(KEYS[i % 5], W / 2 + Math.cos(a) * 235, H / 2 + Math.sin(a) * 185);
     }
   }
   save(): string {
@@ -164,12 +172,15 @@ export class Sim {
       if (s.tick % 15 === 0) for (const o of s.foes) if (dist(o, f) - o.r < f.r) this.strike(o, f.dps / 4, f.by);
     }
     s.fires = s.fires.filter((f) => f.t > 0);
+    this.zones();
     this.bury();
     this.direct();
   }
 
   private act(p: Person, i: Input): void {
-    for (const k of p.skills) k.cd = Math.max(0, k.cd - DT);
+    for (const k of p.skills) k.cd = Math.max(0, k.cd - DT * (p.over > 0 ? 2 : 1));
+    for (const k of ['taunt', 'over', 'safe', 'link'] as const) p[k] = Math.max(0, p[k] - DT);
+    if (p.shieldT > 0 && (p.shieldT -= DT) <= 0) this.unshield(p);
     p.haste = Math.max(0, p.haste - DT);
     p.hurt = Math.max(0, p.hurt - DT);
     if (p.save > 0 && (p.save -= DT) <= 0) { p.save = 0; if (p.saved > p.hp && !p.down) this.heal(p, p.saved - p.hp, p.id); }
@@ -267,8 +278,195 @@ export class Sim {
         if (f.kind !== 'boss' && d - f.r < r) { f.x = clamp(f.x + ((f.x - p.x) / (d || 1)) * 110, 0, W); f.y = clamp(f.y + ((f.y - p.y) / (d || 1)) * 110, 0, H); f.freeze = Math.max(f.freeze, 0.6); }
       }
     }
+    let hits: [number, number][] | undefined;
+    if (this.later.includes(k.id)) {
+      const done = this.castNew(p, k, pow, r);
+      if (!done) { this.events.push({ t: 'no', id: p.id, why: 'far' }); return; }
+      if (done.length) { to = done[0]; hits = done; }
+    }
     k.cd = cd;
-    this.events.push({ t: 'cast', id: p.id, combo: k.id, x: p.x, y: p.y, to, r });
+    this.events.push({ t: 'cast', id: p.id, combo: k.id, x: p.x, y: p.y, to, r, hits });
+  }
+
+  // ---- skills with current or a wall in them -----------------------------------------------
+  private readonly later: Combo[] = [
+    'HHE', 'HHW', 'FFE', 'FFW', 'RRE', 'RRW', 'EEE', 'HEE', 'FEE', 'REE', 'EEW', 'WWW', 'HWW', 'FWW', 'RWW', 'EWW',
+    'HFE', 'HFW', 'HRE', 'HRW', 'HEW', 'FRE', 'FRW', 'FEW', 'REW',
+  ];
+  /** Holds a foe where it is. The boss only slows down. */
+  private stun(f: Foe, secs: number): void { if (f.kind === 'boss') f.chill = Math.max(f.chill, secs * 1.6); else f.freeze = Math.max(f.freeze, secs); }
+  private guard(p: Person, n: number, thorns = 0, burst = 0): void {
+    p.shield = Math.max(p.shield, n);
+    p.shieldT = 8;
+    p.thorns = thorns;
+    p.burst = burst;
+  }
+  private unshield(p: Person): void {
+    p.shield = p.shieldT = p.thorns = 0;
+    const pow = p.burst;
+    p.burst = 0;
+    if (!pow) return;
+    const { r } = SKILLS.FWW;
+    for (const f of this.s.foes) if (dist(f, p) - f.r < r) { this.strike(f, 60 * pow, p.id, true); this.stun(f, 1.5 * pow); }
+    this.events.push({ t: 'boom', x: p.x, y: p.y, r, key: 'F' });
+  }
+  private shove(f: Foe, x: number, y: number, by: number): void {
+    if (f.kind === 'boss') return;
+    const d = Math.hypot(f.x - x, f.y - y) || 1;
+    f.x = clamp(f.x + ((f.x - x) / d) * by, 0, W);
+    f.y = clamp(f.y + ((f.y - y) / d) * by, 0, H);
+  }
+  /** Jumps from foe to foe, each at most so far from the last. With nobody else about it comes back to the same one, weaker. */
+  private chain(p: Person, from: Foe, n: number, each: (f: Foe, share: number) => void): [number, number][] {
+    const seen = new Set<Foe>();
+    const path: [number, number][] = [];
+    let at = from;
+    for (let i = 0; i < n; i++) {
+      const next: Foe | undefined = i ? this.s.foes.filter((f) => !seen.has(f) && f.hp > 0 && dist(f, at) - f.r < 190).sort((a, b) => dist(a, at) - dist(b, at))[0] : from;
+      if (!next) { if (at.kind === 'boss') each(at, 0.35 * (n - i)); break; }
+      seen.add(next);
+      path.push([next.x, next.y - Math.min(30, next.r)]);
+      each(next, 1);
+      at = next;
+    }
+    return path;
+  }
+  private zone(kind: Zone['kind'], x: number, y: number, t: number, p: Person, pow: number, r: number): void {
+    this.s.zones.push({ kind, x: clamp(x, 20, W - 20), y: clamp(y, 30, H - 20), r, t, act: 0, pow, by: p.id });
+  }
+  /** Where it went, or nothing at all if there was nobody to use it on. */
+  private castNew(p: Person, k: Skill, pow: number, r: number): [number, number][] | null {
+    const s = this.s;
+    const foe = this.crowd(p, r || 60);
+    const weakest = this.up().sort((a, b) => a.hp + a.shield - b.hp - b.shield)[0];
+    const around = (reach: number, fn: (f: Foe) => void) => { for (const f of [...s.foes]) if (dist(f, p) - f.r < reach) fn(f); };
+    switch (k.id) {
+      case 'HHE': {
+        if (!foe) return null;
+        const at = { x: foe.x, y: foe.y };
+        for (const f of [...s.foes]) if (dist(f, at) - f.r < r) this.strike(f, 62 * pow, p.id, true);
+        this.events.push({ t: 'boom', ...at, r, key: 'H' });
+        return this.chain(p, foe, 4, (f, share) => this.strike(f, 38 * pow * share, p.id, true));
+      }
+      case 'HHW': {
+        // Across the way to them.
+        const a = foe ? Math.atan2(foe.y - p.y, foe.x - p.x) : { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[p.face];
+        const d = foe ? Math.min(230, dist(foe, p)) : 130;
+        for (let i = -2; i <= 2; i++) s.fires.push({ x: p.x + Math.cos(a) * d - Math.sin(a) * i * 62, y: p.y + Math.sin(a) * d + Math.cos(a) * i * 62, r, t: 6, dps: 15 * pow, by: p.id });
+        return [];
+      }
+      case 'FFE': {
+        if (!foe) return null;
+        const at: [number, number] = [foe.x, foe.y];
+        for (const f of [...s.foes]) if (dist(f, foe) - f.r < r) { f.weak = Math.max(f.weak, 5.5 * pow); this.strike(f, 30 * pow, p.id, true); }
+        this.events.push({ t: 'boom', x: at[0], y: at[1], r, key: 'F' });
+        return [at];
+      }
+      case 'FFW': if (!foe) return null; this.zone('ice', foe.x, foe.y, 4 + 2 * pow, p, pow, r); return [];
+      case 'RRE': {
+        const lies = s.people.filter((o) => o.down).sort((a, b) => dist(a, p) - dist(b, p))[0];
+        const o = lies || weakest;
+        if (lies) this.raise(lies, Math.min(1, 0.6 * pow), p);
+        else { this.free(o); this.heal(o, 34 * pow, p.id); }
+        o.haste = Math.max(o.haste, 4 * pow);
+        return [[o.x, o.y - 20]];
+      }
+      case 'RRW': this.zone('safe', p.x, p.y, 4 + 2 * pow, p, pow, r); return [];
+      case 'EEE': {
+        const near = s.foes.filter((f) => dist(f, p) - f.r < REACH + 90);
+        if (!near.length) return null;
+        const path: [number, number][] = [];
+        for (let i = 0; i < 8; i++) {
+          const f = near[(i + this.rng.int(near.length)) % near.length];
+          path.push([f.x + this.rng.range(-0.5, 0.5) * f.r, f.y]);
+          this.strike(f, 42 * pow, p.id, true);
+        }
+        return path;
+      }
+      case 'HEE': {
+        if (!foe) return null;
+        s.fires.push({ x: foe.x, y: foe.y, r, t: 3, dps: 20 * pow, by: p.id });
+        return this.chain(p, foe, 5, (f, share) => this.strike(f, 48 * pow * share, p.id, true));
+      }
+      case 'FEE': if (!foe) return null; return this.chain(p, foe, 5, (f, share) => { this.strike(f, 32 * pow * share, p.id, true); this.stun(f, 1.7 * pow); });
+      case 'REE':
+        for (const o of this.up()) o.haste = Math.max(o.haste, 5 * pow);
+        for (const q of p.skills) if (q !== k) q.cd = Math.max(0, q.cd - 3 * pow);
+        return this.up().filter((o) => o !== p).map((o) => [o.x, o.y - 20]);
+      case 'EEW': this.zone('net', p.x, p.y, 6, p, pow, r); return [];
+      case 'WWW': for (const o of this.up()) this.guard(o, 36 * pow); return [];
+      case 'HWW': this.guard(p, 45 * pow, 26 * pow); p.taunt = 6; return [];
+      case 'FWW': this.guard(p, 34 * pow, 0, pow); p.taunt = 6; return [];
+      case 'RWW': this.free(weakest); this.guard(weakest, 30 * pow); this.heal(weakest, 20 * pow, p.id); return [[weakest.x, weakest.y - 20]];
+      case 'EWW': {
+        if (!foe) return null;
+        const a = Math.atan2(foe.y - p.y, foe.x - p.x);
+        const go = Math.max(0, Math.min(260, dist(foe, p) - foe.r - 14));
+        const from = { x: p.x, y: p.y };
+        p.x = clamp(p.x + Math.cos(a) * go, 18, W - 18);
+        p.y = clamp(p.y + Math.sin(a) * go, 34, H - 12);
+        this.guard(p, 18 * pow);
+        around(r, (f) => { this.strike(f, 58 * pow, p.id, true); this.stun(f, 0.9); this.shove(f, from.x, from.y, 60); });
+        return [[p.x, p.y]];
+      }
+      case 'HFE': {
+        const f = s.foes.filter((o) => dist(o, p) - o.r < REACH + 60).sort((a, b) => b.hp - a.hp)[0];
+        if (!f) return null;
+        this.strike(f, 185 * pow, p.id, true);
+        return [[f.x, f.y - 10]];
+      }
+      case 'HFW': this.guard(p, 24 * pow); around(r, (f) => { this.strike(f, 30 * pow, p.id, true); this.shove(f, p.x, p.y, 170); f.chill = Math.max(f.chill, 2); }); return [];
+      case 'HRE': p.over = 5 * pow; p.haste = Math.max(p.haste, 5 * pow); return [];
+      case 'HRW': this.zone('turret', p.x, p.y, 9, p, pow, r); return [];
+      case 'HEW': {
+        const c = foe && dist(foe, p) - foe.r < 200 ? foe : p;
+        for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + s.tick; this.zone('mine', c.x + Math.cos(a) * (c === p ? 45 : foe!.r + 24), c.y + Math.sin(a) * (c === p ? 45 : foe!.r + 24), 14, p, pow, r); }
+        return [];
+      }
+      case 'FRE':
+        if (!s.foes.length) return null;
+        around(r, (f) => {
+          this.strike(f, 24 * pow, p.id);
+          this.stun(f, f.kind === 'boss' ? 2.5 * pow : 0.8);
+          if (f.kind === 'boss') return;
+          // Back to the nearest edge, where they came from.
+          const edge = [f.x, W - f.x, f.y, H - f.y];
+          const n = edge.indexOf(Math.min(...edge));
+          if (n === 0) f.x = 0; else if (n === 1) f.x = W; else f.y = n === 2 ? 0 : H;
+          f.ox = f.x; f.oy = f.y;
+        });
+        return [];
+      case 'FRW': for (const o of this.up()) if (dist(o, p) < r) { this.free(o); o.safe = 1.7 + 0.5 * pow; } return [];
+      case 'FEW': s.shots = s.shots.filter((b) => dist(b, p) > r + 60); around(r, (f) => { this.strike(f, 34 * pow, p.id, true); this.stun(f, 1.5 * pow); }); return [];
+      case 'REW': p.link = 6 * pow; return [];
+      default: return [];
+    }
+  }
+  /** What lies about does its work. */
+  private zones(): void {
+    const s = this.s;
+    for (const z of s.zones) {
+      z.t -= DT;
+      z.act -= DT;
+      const inside = (f: Foe) => dist(f, z) - f.r < z.r;
+      if (z.kind === 'ice') {
+        for (const f of s.foes) if (inside(f)) f.chill = Math.max(f.chill, 0.3);
+        s.shots = s.shots.filter((b) => dist(b, z) > z.r);
+      }
+      if (z.act > 0) continue;
+      if (z.kind === 'net') { z.act = 0.5; for (const f of s.foes) if (inside(f)) { this.strike(f, 20 * z.pow, z.by); f.chill = Math.max(f.chill, 0.6); this.events.push({ t: 'zap', x: z.x, y: z.y, to: [f.x, f.y - 10] }); } }
+      else if (z.kind === 'ice') { z.act = 0.5; for (const f of s.foes) if (inside(f)) this.strike(f, 9 * z.pow, z.by); }
+      else if (z.kind === 'safe') { z.act = 0.5; for (const p of this.up()) if (dist(p, z) < z.r) this.heal(p, 4 * z.pow, z.by); }
+      else if (z.kind === 'turret') {
+        const f = this.nearestFoe(z, z.r);
+        if (f) { z.act = 0.45; this.strike(f, 13 * z.pow, z.by); this.events.push({ t: 'zap', x: z.x, y: z.y - 26, to: [f.x, f.y - 12] }); }
+      } else if (z.kind === 'mine' && z.t < 13.4 && s.foes.some((f) => dist(f, z) - f.r < 28)) {
+        z.t = 0;
+        for (const f of [...s.foes]) if (inside(f)) this.strike(f, 62 * z.pow, z.by, true);
+        this.events.push({ t: 'boom', x: z.x, y: z.y, r: z.r, key: 'H' });
+      }
+    }
+    s.zones = s.zones.filter((z) => z.t > 0);
   }
 
   /** Those who stand next to somebody fallen or locked help them. */
@@ -307,8 +505,19 @@ export class Sim {
     this.s.people[by].healed += v;
     if (v > 6) this.events.push({ t: 'heal', id: p.id, x: p.x, y: p.y, n: Math.round(v) });
   }
-  hit(p: Person, dmg: number): void {
+  hit(p: Person, dmg: number, from?: Foe): void {
     if (p.down) return;
+    if (from && p.shield > 0 && p.thorns > 0) this.strike(from, p.thorns, p.id, true);
+    if (p.safe > 0) return;
+    if (this.s.zones.some((z) => z.kind === 'safe' && dist(z, p) < z.r)) dmg *= 0.5;
+    if (p.shield > 0) {
+      const held = Math.min(p.shield, dmg);
+      p.shield -= held;
+      dmg -= held;
+      this.events.push({ t: 'block', id: p.id, x: p.x, y: p.y, n: Math.round(held) });
+      if (p.shield <= 0) this.unshield(p);
+      if (dmg <= 0) return;
+    }
     p.hp -= dmg;
     this.events.push({ t: 'hurt', id: p.id, x: p.x, y: p.y, n: Math.round(dmg) });
     if (p.hp > 0) return;
@@ -316,13 +525,15 @@ export class Sim {
     if (p.save > 0) { p.hp = 1; p.save = 0; this.heal(p, Math.max(20, p.saved * 0.6), p.id); p.hurt = 1; return; }
     p.hp = 0;
     p.down = true;
-    p.raise = p.lock = p.pick = p.aura = p.haste = 0;
+    p.raise = p.lock = p.pick = p.aura = p.haste = p.taunt = p.over = p.link = p.burst = 0;
     this.events.push({ t: 'fall', id: p.id, x: p.x, y: p.y, n: 0 });
   }
   strike(f: Foe, dmg: number, by: number, big = false): number {
     if (f.hp <= 0) return 0;
     const b = this.s.boss;
-    let v = dmg;
+    let v = f.weak > 0 ? dmg * 1.35 : dmg;
+    const me = this.s.people[by];
+    if (me.link > 0) { const o = this.up().sort((a, c) => a.hp - c.hp)[0]; if (o) this.heal(o, Math.min(9, v * 0.16), by); }
     if (f.kind === 'boss' && b) {
       if (b.stuck > 0) {
         this.s.people[by].dealt += Math.min(v, b.shield);
@@ -380,7 +591,7 @@ export class Sim {
   private addFoe(kind: FoeKind, x: number, y: number): Foe {
     const d = FOES[kind];
     const hp = d.hp * this.hard;
-    const f: Foe = { id: this.s.next++, kind, x, y, ox: x, oy: y, hp, max: hp, r: d.r, freeze: 0, chill: 0, act: d.every * (0.5 + this.rng.next() * 0.5), walk: this.rng.next(), face: 1 };
+    const f: Foe = { id: this.s.next++, kind, x, y, ox: x, oy: y, hp, max: hp, r: d.r, freeze: 0, chill: 0, weak: 0, act: d.every * (0.5 + this.rng.next() * 0.5), walk: this.rng.next(), face: 1 };
     this.s.foes.push(f);
     return f;
   }
@@ -389,12 +600,19 @@ export class Sim {
     const u = this.rng.next();
     this.addFoe(kind, side === 0 ? -30 : side === 1 ? W + 30 : u * W, side === 2 ? -10 : side === 3 ? H + 40 : u * H);
   }
+  /** Whom it goes for: somebody who asks for it, or else whoever is nearest. */
+  private prey(f: Foe): Person | null {
+    let p: Person | null = null;
+    const far = (o: Person) => dist(o, f) - (o.taunt > 0 ? 420 : 0);
+    for (const o of this.up()) if (!p || far(o) < far(p)) p = o;
+    return p;
+  }
   private foeActs(f: Foe): void {
+    f.weak = Math.max(0, f.weak - DT);
     if (f.freeze > 0) { f.freeze -= DT; return; }
     const slow = f.chill > 0 ? 0.45 : 1;
     f.chill = Math.max(0, f.chill - DT);
-    let p: Person | null = null;
-    for (const o of this.up()) if (!p || dist(o, f) < dist(p, f)) p = o;
+    const p = this.prey(f);
     if (!p) return;
     const d = dist(p, f);
     const def = FOES[f.kind as FoeKind];
@@ -420,7 +638,7 @@ export class Sim {
       f.act = def.every;
       const a = Math.atan2(p.y - f.y, p.x - f.x);
       this.s.shots.push({ x: f.x, y: f.y - 14, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, dmg: def.dmg * this.hard, t: 5 });
-    } else if (d < near + 8) { f.act = def.every; this.hit(p, def.dmg * this.hard); }
+    } else if (d < near + 8) { f.act = def.every; this.hit(p, def.dmg * this.hard, f); }
   }
   private flying(): void {
     const s = this.s;
@@ -458,11 +676,12 @@ export class Sim {
     // Frost slows its clock. It never stops altogether.
     const dt = DT * (f.chill > 0 ? 0.62 : 1);
     f.chill = Math.max(0, f.chill - DT);
+    f.weak = Math.max(0, f.weak - DT);
     b.age += DT;
     this.barsFall(dt);
     if ((s.capIn -= DT) <= 0) { s.capIn = 5.5; const a = this.rng.next() * TAU; this.addCap(this.rng.pick(KEYS), W / 2 + Math.cos(a) * 400, H / 2 + Math.sin(a) * 270); }
     if (b.stun > 0) { b.stun -= DT; return; }
-    for (const p of this.up()) if (p.hurt <= 0 && dist(p, f) < f.r + 14) { p.hurt = 0.9; this.hit(p, BOSS.touch * this.hard); }
+    for (const p of this.up()) if (p.hurt <= 0 && dist(p, f) < f.r + 14) { p.hurt = 0.9; this.hit(p, BOSS.touch * this.hard, f); }
     if (b.stuck > 0) {
       if ((b.stuck -= DT) <= 0) { b.stuck = 0; b.shield = 0; b.next = 2; this.events.push({ t: 'late' }); for (const p of this.up()) this.hit(p, BOSS.stuck.dmg * this.hard); }
       return;
@@ -476,7 +695,7 @@ export class Sim {
       }
       return;
     }
-    const goal = this.up().sort((p, q) => dist(p, f) - dist(q, f))[0];
+    const goal = this.prey(f);
     if (goal) {
       // It keeps off the edges, so that there is always room for the gap.
       const d = dist(goal, f) || 1;
@@ -589,7 +808,7 @@ export class Sim {
     s.capIn = 4;
     for (const p of s.people) this.heal(p, 100, p.id);
     const hp = BOSS.hp * this.hard;
-    s.foes.push({ id: s.next++, kind: 'boss', x: W / 2, y: H / 2 - 60, ox: W / 2, oy: H / 2 - 60, hp, max: hp, r: BOSS.r, freeze: 0, chill: 0, act: 0, walk: 0, face: 1 });
+    s.foes.push({ id: s.next++, kind: 'boss', x: W / 2, y: H / 2 - 60, ox: W / 2, oy: H / 2 - 60, hp, max: hp, r: BOSS.r, freeze: 0, chill: 0, weak: 0, act: 0, walk: 0, face: 1 });
     s.boss = { next: 3, n: 0, age: 0, spin: null, shield: 0, stuck: 0, stun: 0, was: false, called: 0, lastLock: -1 };
     for (const p of s.people) { const d = Math.hypot(p.x - W / 2, p.y - (H / 2 - 60)); if (d < 140) p.y = H / 2 + 120; }
     this.events.push({ t: 'boss' });

@@ -24,6 +24,42 @@ const quiet = (skill, level = 1) => {
 const foe = (sim, x, y, kind = 'popup', hp = 5000) => { const f = sim.addFoe(kind, x, y); f.hp = f.max = hp; return f; };
 const use = (sim, secs = 0.1) => { sim.step({ 0: { ...idle(), cast: 0 } }); const e = sim.events; for (let i = 0; i < secs * 60; i++) sim.step({}); return e; };
 
+/** The skills with current or a wall in them. */
+function more(id, sim, near) {
+  const [p, q, r] = sim.s.people;
+  const lost = (f = near) => f.max - f.hp;
+  const run = (secs) => { for (let i = 0; i < secs * 60; i++) sim.step({}); };
+  const far = foe(sim, 440, 300);
+  switch (id) {
+    case 'HHE': use(sim, 0); return [lost() > 60 && lost(far) > 20];
+    case 'HEE': use(sim, 1); return [lost() > 40 && lost(far) > 40 && sim.s.fires.length === 1];
+    case 'FEE': use(sim, 0); return [near.freeze > 1 && far.freeze > 1];
+    case 'EEE': use(sim, 0); return [lost() + lost(far) > 300, String(Math.round(lost() + lost(far)))];
+    case 'HHW': use(sim, 2); return [sim.s.fires.length === 5 && lost() > 15];
+    case 'FFE': { use(sim, 0); const before = near.hp; sim.strike(near, 100, 1); return [Math.round(before - near.hp) === 135]; }
+    case 'FFW': sim.s.shots = [{ x: near.x, y: near.y, vx: 0, vy: 0, dmg: 9, t: 9 }]; use(sim, 1); return [near.chill > 0 && !sim.s.shots.length && lost() > 0];
+    case 'RRE': r.hp = 0; r.down = true; r.x = 1000; use(sim, 0); return [!r.down && r.haste > 0];
+    case 'RRW': { q.hp = 50; use(sim, 1); const had = q.hp; sim.hit(q, 20); return [had > 52 && had - q.hp === 10]; }
+    case 'REE': use(sim, 0); return [q.haste > 0 && p.haste > 0];
+    case 'EEW': near.x = p.x; near.y = p.y - 60; use(sim, 1); return [lost() > 30 && near.chill > 0];
+    case 'WWW': { use(sim, 0); const had = q.hp; sim.hit(q, 20); return [q.hp === had && q.shield > 0]; }
+    case 'HWW': use(sim, 0); sim.hit(p, 10, near); return [lost() > 20 && p.taunt > 5 && sim.prey(far) === p];
+    case 'FWW': near.x = p.x + 50; near.y = p.y; use(sim, 0); sim.hit(p, 500); return [near.freeze > 1 && lost() > 40];
+    case 'RWW': use(sim, 0); return [q.hp > 45 && q.shield > 20];
+    case 'EWW': { const y = p.y; use(sim, 0); return [p.y < y && lost() > 50 && p.shield > 0]; }
+    case 'HFE': far.hp = far.max = 9000; use(sim, 0); return [lost(far) > 180 && !lost()];
+    case 'HFW': { const d = Math.hypot(near.x - p.x, near.y - p.y); use(sim, 0); return [Math.hypot(near.x - p.x, near.y - p.y) > d + 120 && p.shield > 0]; }
+    case 'HRE': p.skills[1] = { id: 'HHH', level: 1, cd: 10 }; use(sim, 1); return [Math.abs(p.skills[1].cd - 8) < 0.2];
+    case 'HRW': use(sim, 2); return [lost() + lost(far) > 40];
+    case 'HEW': near.freeze = 9; use(sim, 1.5); return [lost() > 60];
+    case 'FRE': near.x = p.x + 50; near.y = p.y; use(sim, 0); return [near.x < 5 || near.y > 755 || near.x > 1095 || near.y < 5];
+    case 'FRW': { use(sim, 0); const had = q.hp; sim.hit(q, 90); return [q.hp === had]; }
+    case 'FEW': sim.s.shots = [{ x: 330, y: 380, vx: 0, vy: 0, dmg: 9, t: 9 }]; use(sim, 0); return [near.freeze > 1 && !sim.s.shots.length];
+    case 'REW': use(sim, 0); sim.strike(near, 50, 0); return [q.hp > 35];
+    default: return [false, 'no test'];
+  }
+}
+
 if (part('rules')) {
   {
     const a = new Sim(7, []), b = new Sim(7, []);
@@ -36,7 +72,7 @@ if (part('rules')) {
   {
     const all = new Set();
     for (const a of KEYS) for (const b of KEYS) for (const c of KEYS) all.add(comboOf([a, b, c]));
-    check('any three keys make one of ten skills, in any order', all.size === 10 && COMBOS.every((c) => all.has(c)));
+    check('any three keys make one of 35 skills, in any order', all.size === 35 && COMBOS.every((c) => all.has(c)));
     const sim = quiet();
     const p = sim.s.people[0];
     const eat = (keys) => { for (const k of keys) { sim.addCap(k, p.x, p.y); for (let i = 0; i < 40; i++) sim.step({}); } };
@@ -68,6 +104,7 @@ if (part('rules')) {
     else if (id === 'HHR') { use(sim, 2); ok = near.hp < 5000 && p.healed > 0; }
     else if (id === 'HHF') { use(sim, 0); const plain = 5000 - near.hp; p.skills[0].cd = 0; near.hp = 5000; near.chill = 5; use(sim, 0); ok = plain > 50 && 5000 - near.hp > plain * 1.9; }
     else if (id === 'HFF') { const far = foe(sim, 420, 260); use(sim, 0); ok = near.hp < 5000 && far.hp < 5000 && far.chill > 0; }
+    else if (id !== 'HHH') { [ok, how] = more(id, sim, near); }
     else { use(sim, 3); ok = near.hp < 5000 - 130 - 40 && sim.s.fires.length === 1; }
     check(`${id} does what it says`, ok && p.skills[0].cd > 0, how);
   }

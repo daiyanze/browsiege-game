@@ -7,15 +7,19 @@ export const HZ = 60;
 export const W = 1100;
 export const H = 760;
 
-/** Overheat, freeze, refresh. */
-export type Key = 'H' | 'F' | 'R';
-export const KEYS: Key[] = ['H', 'F', 'R'];
+/** Overheat, freeze, refresh, current, firewall. */
+export type Key = 'H' | 'F' | 'R' | 'E' | 'W';
+export const KEYS: Key[] = ['H', 'F', 'R', 'E', 'W'];
 /** Any three keys, in any order. A name always lists them in the order of KEYS. */
-export const COMBOS = ['HHH', 'HHF', 'HHR', 'FFF', 'HFF', 'FFR', 'RRR', 'HRR', 'FRR', 'HFR'] as const;
+export const COMBOS = [
+  'HHH', 'HHF', 'HHR', 'HHE', 'HHW', 'FFF', 'HFF', 'FFR', 'FFE', 'FFW', 'RRR', 'HRR', 'FRR', 'RRE', 'RRW',
+  'EEE', 'HEE', 'FEE', 'REE', 'EEW', 'WWW', 'HWW', 'FWW', 'RWW', 'EWW',
+  'HFR', 'HFE', 'HFW', 'HRE', 'HRW', 'HEW', 'FRE', 'FRW', 'FEW', 'REW',
+] as const;
 export type Combo = (typeof COMBOS)[number];
 export const comboOf = (keys: Key[]): Combo => [...keys].sort((a, b) => KEYS.indexOf(a) - KEYS.indexOf(b)).join('') as Combo;
-/** The key that says what a skill is about: the one it has most of. The one with all three has none. */
-export const mainKey = (c: Combo): Key | null => (c === 'HFR' ? null : c[1] as Key);
+/** The key that says what a skill is about: the one it has most of. Three different ones have none. */
+export const mainKey = (c: Combo): Key | null => (new Set(c).size === 3 ? null : c[1] as Key);
 
 export const SLOTS = 4;
 export const MAX_LEVEL = 3;
@@ -34,6 +38,31 @@ export const SKILLS: Record<Combo, { cd: number; r: number }> = {
   HRR: { cd: 9, r: 0 },
   FRR: { cd: 15, r: 240 },
   HFR: { cd: 15, r: 150 },
+  HHE: { cd: 9, r: 90 },
+  HHW: { cd: 12, r: 46 },
+  FFE: { cd: 12, r: 150 },
+  FFW: { cd: 14, r: 125 },
+  RRE: { cd: 16, r: 0 },
+  RRW: { cd: 18, r: 115 },
+  EEE: { cd: 17, r: 0 },
+  HEE: { cd: 8, r: 60 },
+  FEE: { cd: 11, r: 0 },
+  REE: { cd: 14, r: 0 },
+  EEW: { cd: 13, r: 125 },
+  WWW: { cd: 22, r: 0 },
+  HWW: { cd: 13, r: 0 },
+  FWW: { cd: 13, r: 135 },
+  RWW: { cd: 10, r: 0 },
+  EWW: { cd: 8, r: 70 },
+  HFE: { cd: 12, r: 0 },
+  HFW: { cd: 13, r: 230 },
+  HRE: { cd: 18, r: 0 },
+  HRW: { cd: 15, r: 300 },
+  HEW: { cd: 11, r: 85 },
+  FRE: { cd: 16, r: 260 },
+  FRW: { cd: 24, r: 200 },
+  FEW: { cd: 14, r: 250 },
+  REW: { cd: 16, r: 0 },
 };
 /** How far away a skill can land. */
 export const REACH = 430;
@@ -41,7 +70,8 @@ export const REACH = 430;
 /** Who can be played, and the key each is good with: skills with it do a fifth more. */
 export const HEROES: { id: HeroId; key: Key }[] = [
   { id: 'badger', key: 'H' }, { id: 'penguin', key: 'F' }, { id: 'capybara', key: 'R' },
-  { id: 'fox', key: 'H' }, { id: 'owl', key: 'F' }, { id: 'panda', key: 'R' },
+  { id: 'bee', key: 'E' }, { id: 'turtle', key: 'W' },
+  { id: 'fox', key: 'H' }, { id: 'owl', key: 'F' }, { id: 'panda', key: 'R' }, { id: 'rooster', key: 'E' }, { id: 'elephant', key: 'W' },
 ];
 export const FAVOUR = 1.2;
 /** What bots do counts for this much, so that it takes the player to win. */
@@ -64,9 +94,9 @@ export const FOES: Record<FoeKind, { hp: number; speed: number; r: number; dmg: 
 };
 /** Each wave: who comes, over how many seconds, and how many keycaps they carry between them. */
 export const WAVES: { foes: Partial<Record<FoeKind, number>>; secs: number; keys: number }[] = [
-  { foes: { popup: 26 }, secs: 15, keys: 12 },
-  { foes: { popup: 30, video: 8 }, secs: 19, keys: 12 },
-  { foes: { popup: 36, video: 9, banner: 5 }, secs: 23, keys: 14 },
+  { foes: { popup: 26 }, secs: 15, keys: 14 },
+  { foes: { popup: 30, video: 8 }, secs: 19, keys: 15 },
+  { foes: { popup: 36, video: 9, banner: 5 }, secs: 23, keys: 16 },
 ];
 /** Seconds: with the first keycaps at most, and between waves. */
 export const PREP = 30;

@@ -2,7 +2,7 @@
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
 import type { HeroId } from '../escape/heroes';
-import { COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, SLOTS, WAVES, type Combo, type Key } from './data';
+import { COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, SLOTS, WAVES, mainKey, type Combo, type Key } from './data';
 import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
 import { Sound } from './sound';
@@ -122,11 +122,12 @@ const nameOf = (id: number) => T.heroes[sim.s.people[id].hero]!;
 function hear(events: GameEvent[]): void {
   for (const e of events) {
     const mine = 'id' in e && e.id === 0;
-    if (e.t === 'cast') { const c = e.combo; sound.play(c === 'HFR' ? 'mix' : c[1], mine ? 1 : 0.35); }
+    if (e.t === 'cast') { const c = e.combo; sound.play(mainKey(c) || 'mix', mine ? 1 : 0.35); }
     else if (e.t === 'over') sound.play(e.won ? 'won' : 'lost');
     else if (e.t === 'spin' || e.t === 'stuck' || e.t === 'locked' || e.t === 'call') sound.play('warn');
     else if (e.t === 'late') sound.play('slam');
     else if (e.t === 'hurt') { if (mine && e.n > 3) sound.play('hurt'); }
+    else if (e.t === 'block' && !mine) continue;
     else if (e.t === 'freed' || e.t === 'heal') { if (e.t === 'freed') sound.play('up', 0.6); }
     else if (e.t === 'key' || e.t === 'made' || e.t === 'no' || e.t === 'shot') { if (mine) sound.play(e.t); }
     else sound.play(e.t);
