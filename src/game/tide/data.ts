@@ -2,7 +2,15 @@
 // touching the simulation. A run reads them through `Rules` (rules.ts), which is where a mod's
 // changes go in. Damage is per hit, times are seconds, distances are CSS px.
 
-export type FoeKind = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
+export type FoeKind = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss' | LateFoe | SpecialFoe;
+/** Those that come in after wave 10. They have a capital letter for the same reason as new items, see below. */
+export type LateFoe = 'autoUpdate' | 'pageLoad' | 'helpChat' | 'chatLine' | 'payWall' | 'privateTab';
+/** One of a kind: each has a wave of its own. The three apps belong to the boss of wave 20. */
+export type SpecialFoe =
+  | 'tourGuide' | 'fakeClose' | 'unreadDot' | 'grabCart' | 'liveRoom' | 'slideLock' | 'blueScreen'
+  | 'hungWindow' | 'textTrain' | 'stuckBar' | 'miniPlayer' | 'stopLight' | 'tabHoard' | 'flyText'
+  | 'nightMode' | 'copyPaste' | 'offLine' | 'memLeak' | 'fakeScan' | 'endlessFeed' | 'spamStorm'
+  | 'setupWizard' | 'popKing' | 'appShot' | 'appFast' | 'appWall';
 export type WeaponId = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 /** New ones need a capital letter: mods can't have one in their ids, so the two never clash. */
 export type BoostId =
@@ -30,7 +38,44 @@ export interface FoeSpec {
   heavy: boolean;
 }
 
+export const SPECIALS: Record<SpecialFoe, FoeSpec> = {
+  tourGuide: { hp: 100, speed: 150, touch: 0, rx: 42, ry: 14, up: 40, bytes: 10, flies: true, heavy: true },
+  fakeClose: { hp: 95, speed: 72, touch: 9, rx: 38, ry: 14, up: 38, bytes: 8, flies: true, heavy: true },
+  unreadDot: { hp: 90, speed: 58, touch: 9, rx: 40, ry: 14, up: 36, bytes: 8, flies: true, heavy: true },
+  grabCart: { hp: 110, speed: 135, touch: 6, rx: 46, ry: 14, up: 36, bytes: 6, flies: true, heavy: true },
+  liveRoom: { hp: 210, speed: 60, touch: 10, rx: 36, ry: 14, up: 55, bytes: 12, flies: true, heavy: true },
+  slideLock: { hp: 180, speed: 62, touch: 10, rx: 50, ry: 14, up: 36, bytes: 12, flies: true, heavy: true },
+  blueScreen: { hp: 220, speed: 52, touch: 10, rx: 48, ry: 14, up: 42, bytes: 12, flies: true, heavy: true },
+  hungWindow: { hp: 230, speed: 128, touch: 12, rx: 46, ry: 16, up: 42, bytes: 12, flies: true, heavy: true },
+  textTrain: { hp: 230, speed: 290, touch: 11, rx: 18, ry: 14, up: 16, bytes: 14, flies: true, heavy: true },
+  stuckBar: { hp: 230, speed: 70, touch: 12, rx: 50, ry: 14, up: 38, bytes: 14, flies: true, heavy: true },
+  miniPlayer: { hp: 240, speed: 0, touch: 10, rx: 46, ry: 14, up: 40, bytes: 14, flies: true, heavy: true },
+  stopLight: { hp: 240, speed: 46, touch: 10, rx: 28, ry: 14, up: 66, bytes: 14, flies: true, heavy: true },
+  tabHoard: { hp: 280, speed: 56, touch: 12, rx: 58, ry: 14, up: 40, bytes: 10, flies: true, heavy: true },
+  flyText: { hp: 260, speed: 56, touch: 10, rx: 54, ry: 14, up: 46, bytes: 15, flies: true, heavy: true },
+  nightMode: { hp: 240, speed: 66, touch: 10, rx: 42, ry: 14, up: 46, bytes: 15, flies: true, heavy: true },
+  copyPaste: { hp: 250, speed: 64, touch: 10, rx: 50, ry: 14, up: 42, bytes: 15, flies: true, heavy: true },
+  offLine: { hp: 260, speed: 66, touch: 10, rx: 46, ry: 14, up: 46, bytes: 16, flies: true, heavy: true },
+  memLeak: { hp: 280, speed: 64, touch: 12, rx: 52, ry: 16, up: 40, bytes: 16, flies: true, heavy: true },
+  fakeScan: { hp: 270, speed: 70, touch: 10, rx: 42, ry: 14, up: 50, bytes: 16, flies: true, heavy: true },
+  endlessFeed: { hp: 270, speed: 120, touch: 11, rx: 58, ry: 16, up: 90, bytes: 25, flies: true, heavy: true },
+  spamStorm: { hp: 300, speed: 70, touch: 14, rx: 54, ry: 16, up: 86, bytes: 25, flies: true, heavy: true },
+  setupWizard: { hp: 620, speed: 60, touch: 14, rx: 84, ry: 20, up: 90, bytes: 60, flies: true, heavy: true },
+  popKing: { hp: 1050, speed: 44, touch: 16, rx: 110, ry: 22, up: 110, bytes: 80, flies: true, heavy: true },
+  appShot: { hp: 62, speed: 80, touch: 8, rx: 21, ry: 11, up: 20, bytes: 3, flies: true, heavy: true },
+  appFast: { hp: 62, speed: 96, touch: 10, rx: 21, ry: 11, up: 20, bytes: 3, flies: true, heavy: true },
+  appWall: { hp: 62, speed: 84, touch: 8, rx: 21, ry: 11, up: 20, bytes: 3, flies: true, heavy: true },
+};
+/** A wave with one of these ends when it is gone. */
+export const BOSSES = ['boss', 'setupWizard', 'popKing'];
+/** Endless waves take turns: every tenth a boss, every other fifth an elite, and one of the others in the rest. */
+export const ELITES = ['wheel', 'endlessFeed', 'spamStorm'] as const;
+export const ODD_ONES = Object.keys(SPECIALS).slice(0, 19) as SpecialFoe[];
+/** When the wave's own foe comes in, and how much later the next if a mod asks for more. */
+export const SPECIAL_AT = { first: 4, next: 6 };
+
 export const FOES: Record<FoeKind, FoeSpec> = {
+  ...SPECIALS,
   popup: { hp: 10, speed: 92, touch: 8, rx: 15, ry: 9, up: 0, bytes: 1, flies: false, heavy: false },
   banner: { hp: 22, speed: 560, touch: 16, rx: 62, ry: 15, up: 0, bytes: 2, flies: true, heavy: true },
   note: { hp: 8, speed: 135, touch: 6, rx: 26, ry: 10, up: 0, bytes: 1, flies: true, heavy: false },
@@ -39,6 +84,12 @@ export const FOES: Record<FoeKind, FoeSpec> = {
   crumb: { hp: 6, speed: 125, touch: 5, rx: 11, ry: 7, up: 0, bytes: 0, flies: false, heavy: false },
   video: { hp: 30, speed: 72, touch: 8, rx: 32, ry: 12, up: 0, bytes: 3, flies: false, heavy: false },
   captcha: { hp: 36, speed: 60, touch: 8, rx: 26, ry: 12, up: 0, bytes: 3, flies: false, heavy: false },
+  autoUpdate: { hp: 34, speed: 80, touch: 8, rx: 26, ry: 12, up: 0, bytes: 3, flies: false, heavy: false },
+  pageLoad: { hp: 34, speed: 88, touch: 12, rx: 24, ry: 12, up: 0, bytes: 3, flies: false, heavy: false },
+  helpChat: { hp: 28, speed: 84, touch: 8, rx: 26, ry: 12, up: 0, bytes: 3, flies: true, heavy: false },
+  chatLine: { hp: 2, speed: 104, touch: 8, rx: 17, ry: 10, up: 0, bytes: 0, flies: true, heavy: false },
+  payWall: { hp: 60, speed: 50, touch: 12, rx: 29, ry: 13, up: 0, bytes: 4, flies: false, heavy: false },
+  privateTab: { hp: 24, speed: 112, touch: 0, rx: 23, ry: 11, up: 0, bytes: 3, flies: false, heavy: false },
   wheel: { hp: 900, speed: 42, touch: 14, rx: 40, ry: 14, up: 50, bytes: 25, flies: true, heavy: true },
   boss: { hp: 8000, speed: 170, touch: 14, rx: 108, ry: 20, up: 90, bytes: 60, flies: true, heavy: true },
 };
@@ -52,7 +103,7 @@ export const FOES: Record<FoeKind, FoeSpec> = {
 export const HP_GROWTH = 0.35;
 export const HP_CURVE = 0.04;
 export const LATE_FROM = 9;
-export const LATE_HP = 1.14;
+export const LATE_HP = 1.105;
 /** Foes hit harder by this share with every wave. */
 export const DMG_GROWTH = 0.04;
 /** After the last planned wave health is multiplied by this every wave, and damage grows too. */
@@ -73,6 +124,47 @@ export const MIN_ROOM_TOUCH = 0.85;
 export const TIMER = { near: 75, secs: 3, radius: 88, dmg: 24, foeDmg: 40 };
 export const VIDEO = { range: 300, every: 2.8, warn: 0.6, shots: 12, speed: 150, dmg: 8 };
 export const CAPTCHA = { every: 4.2, warn: 0.8, secs: 6, size: 126, slow: 0.5 };
+/** The update stays back and loads for `every` seconds. Then everyone near it heals by a share and is faster for a while. */
+export const UPDATE = { keep: 330, first: 4, every: 6.5, r: 175, heal: 0.3, pace: 1.4, secs: 5 };
+/** The spinner marks a lane, which stands still for the last `lock` seconds, and charges down it. */
+export const SPINNER = { near: 270, aim: 1, lock: 0.45, len: 370, speed: 640, rest: 1.5, half: 17, blockDmg: 30 };
+/** Help writes from afar. Its lines follow the player for `secs` and can be shot down. */
+export const HELP = { keep: 320, first: 1.5, every: 3.6, secs: 7, max: 26 };
+/** The paywall lets `front` of the damage through from the side it faces, `cone` radians to each side. It turns slowly. */
+export const PAYWALL = { front: 0.22, cone: 1.15, turn: 0.9, push: 0.2 };
+/** The private window can't be seen or hit until it is `near`. It shows itself, jumps, and stays open for a while. */
+export const PRIVATE = { near: 105, aim: 0.6, jump: 0.32, speed: 330, dmg: 13, open: 2.8, pace: 0.45 };
+/** The tricks of the one-of-a-kind foes. */
+export const BIG = {
+  /** Seconds at each of its three stops. */
+  tour: { stay: 2.8 },
+  /** Jumps away when hit, at most this often. */
+  fake: { every: 1.1 },
+  /** Grows from one size to the other, and gains this share of its health on the way. */
+  unread: { from: 0.55, to: 1.5, secs: 20, hp: 1.1 },
+  live: { secs: 3.6, rest: 2.4, every: 0.17, arms: 2, turn: 1.9, speed: 125, dmg: 8 },
+  slide: { every: 4.2, warn: 1.1, half: 170, dmg: 12 },
+  blue: { every: 3.1, n: 6, w: 92, h: 66, warn: 1.1, dmg: 13 },
+  hung: { every: 0.3, secs: 3.2, dmg: 9 },
+  train: { cars: 7, warn: 1.1 },
+  /** At one percent nothing hurts it for a while, and it runs wild. */
+  stuck: { secs: 5, speed: 165, every: 0.95 },
+  mini: { stay: 4.2, every: 1.15, speed: 270, dmg: 10 },
+  /** Green, yellow and red. */
+  light: { secs: [4.4, 1, 1.7], grace: 0.35, dmg: 11 },
+  tabs: { n: 7, popups: 3 },
+  text: { every: 3.6, row: 54, share: 0.5, speed: 205, dmg: 9 },
+  night: { r: 230 },
+  paste: { every: 3.6, range: 520, n: 2 },
+  offline: { r: 140, on: 3, off: 3.4 },
+  leak: { every: 0.85, secs: 22, max: 26, slow: 0.62, dmg: 6, again: 0.9 },
+  /** `left` of a blow gets through to whom it protects. */
+  scan: { r: 280, n: 5, left: 0.3 },
+  feed: { rest: 5, secs: 3.2, flow: 58, every: 0.7, speed: 240, dmg: 8 },
+  rain: { rest: 2.2, secs: 5, every: 0.24, spread: 300, warn: 1.05, r: 44, dmg: 14, bombs: 0.6, bytes: 2 },
+  wizard: { open: 11 },
+  king: { pause: 2.2, adds: [5, 6, 4] },
+};
 export const WHEEL = { every: 4.6, spin: 1.5, at: 4 };
 /** The boss is shielded while its ad counts down, then it can be hurt for a while. */
 export const BOSS = { guard: 5, open: 10, extra: 3, addsEvery: 4, rageAt: 120 };
@@ -88,36 +180,36 @@ export interface WaveSpec {
 
 /** T.tide.hints has one line for each wave. One with a boss ends when the boss is gone. From wave 11 on each has a theme. */
 export const WAVES: WaveSpec[] = [
-  { secs: 20, foes: { popup: 24 } },
-  { secs: 25, foes: { popup: 28, banner: 4 } },
-  { secs: 30, foes: { popup: 32, banner: 4, note: 11 } },
-  { secs: 35, foes: { popup: 46, timer: 9, note: 14 } },
-  { secs: 40, foes: { popup: 44, banner: 6, cookie: 6, wheel: 1 } },
-  { secs: 45, foes: { popup: 58, note: 18, video: 8, timer: 9 } },
-  { secs: 50, foes: { popup: 64, banner: 9, cookie: 10, captcha: 6 } },
-  { secs: 55, foes: { popup: 72, timer: 14, video: 11, note: 22 } },
-  { secs: 60, foes: { popup: 66, banner: 9, cookie: 8, video: 10, captcha: 6 } },
+  { secs: 20, foes: { popup: 24, tourGuide: 1 } },
+  { secs: 25, foes: { popup: 28, banner: 4, fakeClose: 1 } },
+  { secs: 30, foes: { popup: 30, banner: 4, note: 8, unreadDot: 1 } },
+  { secs: 35, foes: { popup: 46, timer: 9, note: 14, grabCart: 1 } },
+  { secs: 40, foes: { popup: 42, banner: 4, cookie: 4, wheel: 1 } },
+  { secs: 45, foes: { popup: 54, note: 12, video: 3, timer: 7, liveRoom: 1 } },
+  { secs: 50, foes: { popup: 56, banner: 3, cookie: 5, captcha: 3, slideLock: 1 } },
+  { secs: 55, foes: { popup: 66, timer: 9, video: 5, note: 14, blueScreen: 1 } },
+  { secs: 60, foes: { popup: 62, banner: 6, cookie: 6, video: 5, captcha: 4, hungWindow: 1 } },
   { secs: 0, foes: { boss: 1 } },
-  { secs: 45, foes: { popup: 60, note: 46 } },
-  { secs: 45, foes: { popup: 64, banner: 24 } },
-  { secs: 45, foes: { popup: 60, timer: 32 } },
-  { secs: 50, foes: { popup: 56, cookie: 24 } },
-  { secs: 50, foes: { popup: 84, note: 20, video: 8, wheel: 1 } },
-  { secs: 50, foes: { popup: 60, video: 22 } },
-  { secs: 50, foes: { popup: 96, captcha: 14, banner: 8 } },
-  { secs: 50, foes: { popup: 190 } },
-  { secs: 55, foes: { popup: 84, banner: 9, note: 18, timer: 10, cookie: 8, video: 8, captcha: 6 } },
-  { secs: 0, foes: { boss: 1, wheel: 1 } },
-  { secs: 50, foes: { popup: 80, banner: 20, timer: 20 } },
-  { secs: 50, foes: { popup: 70, note: 40, cookie: 16 } },
-  { secs: 50, foes: { popup: 80, video: 18, captcha: 12 } },
-  { secs: 50, foes: { popup: 210, note: 24 } },
-  { secs: 55, foes: { popup: 100, cookie: 12, wheel: 2 } },
-  { secs: 55, foes: { popup: 90, timer: 28, video: 14 } },
-  { secs: 55, foes: { popup: 80, banner: 26, note: 40 } },
-  { secs: 55, foes: { popup: 90, cookie: 18, video: 12, captcha: 12 } },
-  { secs: 60, foes: { popup: 130, banner: 12, note: 24, timer: 14, cookie: 12, video: 12, captcha: 8 } },
-  { secs: 0, foes: { boss: 1, wheel: 2 } },
+  { secs: 45, foes: { popup: 60, note: 30, autoUpdate: 5 } },
+  { secs: 45, foes: { popup: 58, banner: 12, textTrain: 1 } },
+  { secs: 45, foes: { popup: 60, timer: 22, autoUpdate: 3, stuckBar: 1 } },
+  { secs: 50, foes: { popup: 60, pageLoad: 12, cookie: 7 } },
+  { secs: 50, foes: { popup: 62, note: 8, video: 2, pageLoad: 2, endlessFeed: 1 } },
+  { secs: 50, foes: { popup: 60, video: 13, autoUpdate: 3, miniPlayer: 1 } },
+  { secs: 50, foes: { popup: 90, captcha: 10, banner: 8, pageLoad: 5, stopLight: 1 } },
+  { secs: 50, foes: { popup: 110, helpChat: 13 } },
+  { secs: 55, foes: { popup: 74, banner: 5, note: 10, timer: 6, cookie: 5, video: 4, captcha: 3, autoUpdate: 2, pageLoad: 3, helpChat: 3, tabHoard: 1 } },
+  { secs: 0, foes: { setupWizard: 1 } },
+  { secs: 50, foes: { popup: 76, banner: 13, timer: 13, helpChat: 4, flyText: 1 } },
+  { secs: 50, foes: { popup: 86, note: 20, payWall: 8 } },
+  { secs: 50, foes: { popup: 76, video: 11, captcha: 7, payWall: 4, nightMode: 1 } },
+  { secs: 50, foes: { popup: 210, note: 16, autoUpdate: 4, copyPaste: 1 } },
+  { secs: 55, foes: { popup: 100, cookie: 12, spamStorm: 1 } },
+  { secs: 55, foes: { popup: 90, privateTab: 22, timer: 8 } },
+  { secs: 55, foes: { popup: 76, banner: 17, note: 24, privateTab: 5, offLine: 1 } },
+  { secs: 55, foes: { popup: 84, cookie: 10, video: 5, captcha: 5, payWall: 5, helpChat: 4, memLeak: 1 } },
+  { secs: 60, foes: { popup: 100, banner: 7, note: 13, timer: 7, cookie: 6, video: 4, captcha: 4, autoUpdate: 2, pageLoad: 4, helpChat: 3, payWall: 3, privateTab: 5, fakeScan: 1 } },
+  { secs: 0, foes: { popKing: 1 } },
 ];
 
 /** Bytes for surviving wave n (counted from 0). */
