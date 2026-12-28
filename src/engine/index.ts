@@ -11,3 +11,7 @@ export type { Stick } from './input';
 export { Input, STICK_R } from './input';
 export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';
+export type { Body, Falling, Platform } from './platforms';
+export { moveBody, stepPlatforms, topAt, under } from './platforms';
+export type { Shot } from './shots';
+export { fire, newShot, stepShots, sweep, sweepGround } from './shots';
