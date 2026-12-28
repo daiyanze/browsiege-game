@@ -7,6 +7,7 @@
 import { E, G, K, MIR, P, PINK, R, RED, S, W, bob, eye, eyes, feet, foot, size, teeth } from './lib.mjs';
 import { MORE } from './more.mjs';
 import { REST } from './rest.mjs';
+import { THIRD } from './third.mjs';
 
 // ---- crocodile: big mouth, toothbrush with a progress bar on it ---------------------------
 const croc = (() => {
@@ -103,4 +104,4 @@ const kangaroo = (() => {
 /** Letters that are put on pixel by pixel after the drawing, at the middle of a shape in it. */
 kangaroo.marks = (p, view) => (view !== 'front' ? [] : [['C', p.act ? 66 : 62, p.act ? 300 : 276], ['V', p.act ? 330 : 438, p.act ? 420 : 256]].map(([ch, x, y]) => [ch, 250 + (x - 250) * 0.82, 560 + (y - 560) * 0.82 - (p.step ? 8 : 0)]));
 
-export const HEROES = { croc, fox, kangaroo, ...MORE, ...REST };
+export const HEROES = { croc, fox, kangaroo, ...MORE, ...REST, ...THIRD };
