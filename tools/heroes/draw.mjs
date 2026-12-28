@@ -11,14 +11,14 @@ const POSES = { 0: { step: 0 }, 1: { step: 1 }, 2: { step: 2 }, hit: { step: 0, 
 // To the left they are the same, mirrored. build.mjs does that.
 const VIEWS = { down: 'front', right: 'side', up: 'back' };
 
-const LETTERS = { C: ['###', '#..', '#..', '#..', '###'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'] };
+const LETTERS = { C: ['###', '#..', '#..', '#..', '###'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'], 9: ['###', '#.#', '###', '..#', '###'], '+': ['...', '.#.', '###', '.#.', '...'] };
 
 const jobs = [];
 for (const [id, hero] of Object.entries(HEROES)) {
   for (const [dir, view] of Object.entries(VIEWS)) {
     for (const [n, pose] of Object.entries(POSES)) {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="680" viewBox="-40 -80 580 680">${hero[view](pose)}</svg>`;
-      const marks = view === 'front' && hero.marks ? hero.marks(pose).map(([ch, x, y]) => [LETTERS[ch], Math.floor((x + 40) / 10) - 1, Math.floor((y + 80) / 10) - 2]) : [];
+      const marks = (hero.marks?.(pose, view) || []).flatMap(([word, x, y]) => [...word].map((ch, i) => [LETTERS[ch], Math.floor((x + 40) / 10) - 2 * word.length + 1 + i * 4, Math.floor((y + 80) / 10) - 2]));
       jobs.push({ marks, id, name: `${dir}-${n}`, svg, colors: [...new Set(svg.match(/#[0-9a-f]{6}\b/g))] });
     }
   }
@@ -83,7 +83,7 @@ jobs.forEach((j, i) => {
 });
 if (process.argv[2]) {
   const badger = Object.keys(VIEWS).flatMap((d) => Object.keys(POSES).map((n) => 'data:image/png;base64,' + readFileSync(`assets/player/${d}-${n}.png`).toString('base64')));
-  await page.setViewportSize({ width: 12 * 120, height: 4 * 142 });
+  await page.setViewportSize({ width: 12 * 120, height: (jobs.length / 12 + 1) * 142 });
   await page.setContent(`<body style="margin:0;background:#dfe3ea;font-size:0">${[...badger, ...urls].map((u) => `<img src="${u}" width="116" height="136" style="image-rendering:pixelated;margin:2px">`).join('')}`);
   await page.screenshot({ path: `${process.argv[2]}/heroes.png` });
 }

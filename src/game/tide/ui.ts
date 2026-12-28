@@ -52,7 +52,12 @@ const CSS = `
 .card .name{font-size:18px;font-weight:700;margin:12px 0 5px}
 .card .about{color:#c4ccdf}
 .card .cost{display:block;margin-top:2px}
-.card.hero .art{height:136px}.build{color:#8a93a6;margin-top:6px}.card.hero .top{color:#ffe14d}
+.heroes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:14px 0 12px}
+.hero{border:2px solid #2c3550;background:#141a29;padding:6px 4px 5px;text-align:center;font-size:14px;color:#c4ccdf}
+.hero .figure{height:122px;display:grid;place-items:end center}
+.hero.over{border-color:#8a93a6}.hero.on{border-color:#ffe14d;background:#26304c;color:#fff;font-weight:700}
+.trick{min-height:86px}.trick .name{font-size:20px;font-weight:700;color:#fff}.trick .name span{color:#ffe14d;font-size:14px;margin-left:12px}
+.trick .about{font-size:15px;margin-top:4px}.trick .build{color:#8a93a6;margin-top:3px}
 .box .good{color:#8ff0b0}.box .cost{color:#ff9a9a}
 .card.t0{border-top-color:#8a93a6}.card.t1{border-top-color:#3df5ff}.card.t2{border-top-color:#ffe14d}
 .card.t0 .top{color:#c9d2e6}.card.t1 .top{color:#3df5ff}.card.t2 .top{color:#ffe14d}
@@ -67,7 +72,7 @@ const CSS = `
 .sheet{display:grid;grid-template-columns:repeat(2,1fr);gap:0 34px;margin:16px 0 18px;font-size:15px}
 .sheet div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #232b40}
 .sheet b{color:#fff;white-space:nowrap}
-@media (max-height:720px){.box{padding:12px 20px}.cards{margin:10px 0}.card{padding:9px 12px;min-height:150px}.card .art{height:58px;margin-top:6px}.card .name{margin:7px 0 3px}.card .price{padding-top:4px}.box .notes{margin-top:8px}.items{margin-top:6px}.item{height:40px}.tip{margin-top:4px}.acts{margin-top:8px}.sheet{margin:8px 0}.sheet div{padding:2px 0}.card.hero .art{height:132px}}
+@media (max-height:720px){.box{padding:12px 20px}.cards{margin:10px 0}.card{padding:9px 12px;min-height:150px}.card .art{height:58px;margin-top:6px}.card .name{margin:7px 0 3px}.card .price{padding-top:4px}.box .notes{margin-top:8px}.items{margin-top:6px}.item{height:40px}.tip{margin-top:4px}.acts{margin-top:8px}.sheet{margin:8px 0}.sheet div{padding:2px 0}.heroes{margin:8px 0;gap:6px}.hero .figure{height:116px}.hero{padding:3px 4px}.trick{min-height:78px}}
 .card .price{margin-top:auto;padding-top:8px;color:#ffe14d;font-weight:700;font-size:16px}
 .box .notes{color:#c4ccdf;margin-top:14px;display:flex;justify-content:space-between;gap:6px 24px;flex-wrap:wrap}
 .acts{display:flex;gap:10px 14px;flex-wrap:wrap;margin-top:16px}
@@ -118,7 +123,8 @@ const TOUCH_CSS = `
 .touch .card{min-height:84px;display:grid;grid-template-columns:1fr auto;align-content:center;gap:2px 14px;padding:11px 14px}
 .touch .card.pic{grid-template-columns:78px 1fr auto}
 .touch .card .art{order:0;grid-row:1/3;height:100%;min-height:60px;margin:0}
-.touch .card.hero{grid-template-columns:92px 1fr auto}.touch .card.hero .art{min-height:98px;height:100%}.touch .card.hero .about{grid-column:2/4}.touch .build{margin-top:2px}
+.touch .heroes{grid-template-columns:repeat(4,minmax(0,1fr))}.touch .hero{font-size:16px;padding:6px 2px}.touch .hero .figure{height:92px}
+.touch .trick{min-height:142px}.touch .trick .name{font-size:22px}.touch .trick .name span{font-size:17px}.touch .trick .about{font-size:18px;line-height:1.35}.touch .trick .build{font-size:16px}
 .touch .card .name{order:1;margin:0;font-size:22px}
 .touch .card .top{order:2;justify-content:flex-end}
 .touch .card .about{order:3;font-size:17px;line-height:1.35}
@@ -142,8 +148,8 @@ const TOUCH_CSS = `
 .touch .acts{gap:10px;margin-top:14px}
 .touch .act{flex:1 1 40%;min-height:60px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;background:#141a29}
 .touch .act:last-child:not(.quiet){flex-basis:100%;background:#3df5ff;border-color:#3df5ff;color:#0b0f1a;font-weight:700;font-size:21px}
-@media (max-height:960px){.touch .card.hero .art{min-height:98px}.touch .shop .card.pic{grid-template-columns:62px 1fr auto;gap:0 12px;min-height:70px}.touch .shop .card .about{font-size:15px;line-height:1.25}.touch .shop .card .name{font-size:20px}.touch .shop .act{min-height:48px}.touch .shop .cards{gap:7px;margin:10px 0}.touch .shop .card{padding:8px 12px}.touch .shop .acts{gap:8px;margin-top:10px}.touch .shop .act:last-child{min-height:56px}}
-@media (max-height:800px){.touch .box{padding:12px 14px}.touch .card{min-height:74px;padding:7px 12px}.touch .cards{gap:7px;margin:9px 0}.touch .acts{margin-top:9px}.touch .card.hero{padding:5px 12px}.touch .card.hero .about{font-size:16px;line-height:1.3}}
+@media (max-height:960px){.touch .shop .card.pic{grid-template-columns:62px 1fr auto;gap:0 12px;min-height:70px}.touch .shop .card .about{font-size:15px;line-height:1.25}.touch .shop .card .name{font-size:20px}.touch .shop .act{min-height:48px}.touch .shop .cards{gap:7px;margin:10px 0}.touch .shop .card{padding:8px 12px}.touch .shop .acts{gap:8px;margin-top:10px}.touch .shop .act:last-child{min-height:56px}}
+@media (max-height:800px){.touch .box{padding:12px 14px}.touch .card{min-height:74px;padding:7px 12px}.touch .cards{gap:7px;margin:9px 0}.touch .acts{margin-top:9px}.touch .hero{padding:3px 2px}.touch .hero .figure{height:84px}.touch .hero{line-height:1.2}.touch .heroes{margin:8px 0}.touch .trick{min-height:132px}.touch .trick .about{font-size:17px}}
 `;
 
 /** Items in the shop's one row, on a phone and else. */
@@ -158,13 +164,13 @@ const SETTLE_MS = 350;
 export interface Card {
   key: string;
   tag: string;
-  tone: 'arm' | 'up' | 'boost' | 'hero';
+  tone: 'arm' | 'up' | 'boost';
   /** Weapons: the level it will have. */
   level?: number;
   pic?: Pic;
   name: string;
   about: string;
-  /** What it takes in return. Heroes: how they are built. */
+  /** What it takes in return. */
   cost?: string;
   /** Items: 0 common, 1 uncommon, 2 rare. */
   tier?: number;
@@ -198,6 +204,9 @@ export interface Screen {
   lead?: string;
   bytes?: number;
   cards?: Card[];
+  /** Everyone to choose from, and what the chosen one does. */
+  heroes?: { id: string; pic: Pic; name: string }[];
+  hero?: { id: string; name: string; tag: string; about: string; cost: string };
   notes?: string[];
   /** Two columns of names and values. */
   stats?: [name: string, value: string][];
@@ -421,6 +430,11 @@ export class TideUi {
     this.shownAt = performance.now();
   }
 
+  /** Heroes in a row. */
+  get heroRow(): number {
+    return this.touch ? 4 : 6;
+  }
+
   settled(): boolean {
     return !this.touch || performance.now() - this.shownAt > SETTLE_MS;
   }
@@ -436,6 +450,22 @@ export class TideUi {
     head.appendChild(document.createElement('h2')).textContent = s.title;
     if (s.bytes !== undefined) div('bytes', head, say(T.tide.price, { n: s.bytes }));
     if (s.lead) div('lead', box, s.lead);
+    if (s.heroes && s.hero) {
+      const all = div('heroes', box);
+      for (const h of s.heroes) {
+        const e = div(`hero${h.id === s.hero.id ? ' on' : ''}`, all);
+        // One size for all, so that they can be compared.
+        const z = this.touch ? 1.5 : 2;
+        div('figure', e).append(art(h.pic, h.pic.w * z, h.pic.h * z));
+        div('', e, h.name);
+        this.hot.push({ el: e, key: 'hero:' + h.id });
+      }
+      const more = div('trick', box);
+      const name = div('name', more, s.hero.name);
+      name.appendChild(document.createElement('span')).textContent = s.hero.tag;
+      div('about', more, s.hero.about);
+      div('build', more, s.hero.cost);
+    }
     if (s.cards) {
       const cards = div('cards', box);
       s.cards.forEach((k) => {
@@ -445,17 +475,12 @@ export class TideUi {
         div('', top, k.tag);
         if (k.pic) {
           const box = div('art', e);
-          // Heroes keep their sizes next to each other.
-          const z = this.touch ? 1.5 : 2;
-          box.append(k.tone === 'hero' ? art(k.pic, k.pic.w * z, k.pic.h * z) : art(k.pic, this.touch ? 70 : 110, k.level ? 46 : 56));
+          box.append(art(k.pic, this.touch ? 70 : 110, k.level ? 46 : 56));
           if (k.level) box.append(pips(k.level));
         }
         div('name', e, k.name);
         const about = div('about', e);
-        if (k.tone === 'hero') {
-          about.textContent = k.about;
-          div('build', about, k.cost);
-        } else if (k.tier === undefined) about.textContent = k.about;
+        if (k.tier === undefined) about.textContent = k.about;
         else this.effects(about, k);
         if (k.price !== undefined) div('price', e, '◈ ' + k.price);
         if (!k.off) this.hot.push({ el: e, key: k.key });

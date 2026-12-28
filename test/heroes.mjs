@@ -48,14 +48,21 @@ try {
       return g.player;
     };
     window.kit = { g, t, step, press, look, stage };
-    const r = { cards: t.ui.hot.filter((h) => h.key.startsWith('Digit')).length, looks: [], hp: [] };
-    for (const k of ['Digit1', 'Digit2', 'Digit3', 'Digit4']) {
-      press(k);
+    const r = { cards: t.ui.hot.filter((h) => h.key.startsWith('hero:')).length, looks: [], hp: [] };
+    for (let i = 0; i < r.cards; i++) {
+      press('KeyE');
       r.looks.push(look());
       r.hp.push(t.maxHp);
       r.step = t.ui.hot.map((h) => h.key).join();
       press('Escape');
+      press('ArrowRight');
     }
+    // Past the last one comes the first, and a row down is six on.
+    r.round = t.hero;
+    press('ArrowDown');
+    r.down = t.hero;
+    press('hero:bat');
+    r.click = t.hero;
     r.own = r.looks[0] === g.art;
     r.different = new Set(r.looks).size;
     r.sizes = r.looks.map((a) => a.frames.length >= 16 && a.frames.every((f) => f.length === a.h && f.every((row) => row.length === a.w)));
@@ -63,8 +70,8 @@ try {
     r.back = t.phase === 'pick' && t.ui.hot.length;
     return r;
   });
-  check('four heroes to choose from, and a way back from the weapons', pick.cards === 4 && pick.step === 'Digit1,Digit2,Digit3,Escape' && pick.back === 5, JSON.stringify(pick));
-  check('everyone has a look of their own, and the badger wears the player\'s', pick.own && pick.different === 4 && pick.sizes.every(Boolean));
+  check('twelve heroes to choose from, and a way back from the weapons', pick.cards === 12 && pick.round === 'badger' && pick.down === 'puffer' && pick.click === 'bat' && pick.step === 'Digit1,Digit2,Digit3,Escape' && pick.back === 14, JSON.stringify(pick));
+  check('everyone has a look of their own, and the badger wears the player\'s', pick.own && pick.different === 12 && pick.sizes.every(Boolean));
   check('health differs', pick.hp[0] === 100 && pick.hp[1] > 100 && pick.hp[2] < 100 && pick.hp[3] < 100, pick.hp.join());
 
   const run = (fn) => page.evaluate(`(() => { const { g, t, step, press, look, stage } = window.kit; return (${fn})(); })()`);
@@ -134,10 +141,130 @@ try {
   });
   check('the kangaroo copies itself when there is someone to fight', !roo.idle && roo.made === 1 && roo.hurt > 20 && roo.drawn > 0 && !roo.left, JSON.stringify(roo));
 
+  const dummy = "const dummy = (kind, x, y) => Object.assign(t.addFoe(kind, x, y), { hp: 1e6, maxHp: 1e6, lagT: 99, cd: 99 });";
+  const more = (fn) => page.evaluate(`(() => { const { g, t, step, press, look, stage } = window.kit; ${dummy} return (${fn})(); })()`);
+  const raccoon = await more(() => {
+    const p = stage('raccoon');
+    const f = dummy('cookie', p.x + 200, p.y);
+    const near = dummy('cookie', p.x + 225, p.y + 20);
+    step(1);
+    const idle = f.hp === 1e6;
+    for (let i = 0; i < 5; i++) g.pickups.push({ x: p.x, y: p.y, type: 'coin', value: 1, t: 0, vx: 0, vy: 0 });
+    step(1.5);
+    return { idle, both: f.hp < 1e6 && near.hp < 1e6, bytes: t.bytes };
+  });
+  check('the raccoon throws a bag for the bytes it picks up', raccoon.idle && raccoon.both, JSON.stringify(raccoon));
+
+  const goat = await more(() => {
+    const p = stage('goat');
+    p.x -= 400;
+    const f = dummy('cookie', p.x + 60, p.y);
+    g.input.keys.add('KeyD');
+    step(0.5);
+    const soft = f.hp === 1e6;
+    p.x -= 200;
+    step(1.6);
+    const hit = f.hp < 1e6;
+    const fast = t.act.rush > 0;
+    t.graceT = 0;
+    t.hurt(5);
+    const slowed = t.act.rush === 0;
+    g.input.keys.clear();
+    return { soft, hit, fast, slowed };
+  });
+  check('the goat rams after a run, and a blow stops it', Object.values(goat).every(Boolean), JSON.stringify(goat));
+
+  const puffer = await more(() => {
+    const p = stage('puffer');
+    step(1);
+    const idle = t.shots.length === 0;
+    const around = [[90, 0], [-90, 0], [0, 90]].map(([x, y]) => dummy('cookie', p.x + x, p.y + y));
+    t.graceT = 0;
+    t.hurt(5);
+    const spikes = t.shots.length;
+    step(0.5);
+    return { idle, spikes, all: around.every((f) => f.hp < 1e6) };
+  });
+  check('the puffer fish answers a blow with spikes all around', puffer.idle && puffer.spikes === 18 && puffer.all, JSON.stringify(puffer));
+
+  const penguin = await more(() => {
+    const p = stage('penguin');
+    const row = [120, 220, 320, 420, 520, 620].map((x) => dummy('cookie', p.x + x - 250 + 130, p.y));
+    row.slice(1).forEach((f, i) => (f.x = row[0].x + (i + 1) * 90));
+    step(1.9);
+    return { hit: row.filter((f) => f.hp < 1e6).length, back: !t.act.button };
+  });
+  check('the button bounces between five and comes back', penguin.hit === 5 && penguin.back, JSON.stringify(penguin));
+
+  const octopus = await more(() => {
+    t.restart();
+    t.pickHero('octopus');
+    t.startRun('pistol');
+    const ids = t.arms.map((a) => a.id);
+    return { slots: t.slots, ids, ok: ids.length === 2 && ids[0] === 'pistol' && ids[1] !== 'pistol' && t.rules.starters.includes(ids[1]) };
+  });
+  check('the octopus has six hands and starts with two weapons', octopus.slots === 6 && octopus.ok, JSON.stringify(octopus));
+
+  const bat = await more(() => {
+    const p = stage('bat');
+    const ahead = [dummy('cookie', p.x + 110, p.y), dummy('cookie', p.x + 120, p.y + 40)];
+    const behind = dummy('cookie', p.x - 130, p.y);
+    t.hp = 20;
+    step(1);
+    const r = { ahead: ahead.every((f) => f.hp < 1e6), behind: behind.hp === 1e6, healed: t.hp > 20 };
+    // Over a block: the bat gets there, others don't, and its foes can follow.
+    t.restart();
+    const over = (hero) => {
+      t.restart();
+      t.pickHero(hero);
+      t.startRun('pistol');
+      t.queue = [];
+      t.graceT = 1e6;
+      const b = g.world.blocks.find((q) => q.solid && !q.flat && t.onScreen(q) && q.h > 30 && q.w > 60 && q.y > t.area.y + 120);
+      p.x = b.x + b.w / 2;
+      p.y = b.y + b.wall + b.h / 2;
+      step(0.1);
+      const on = !!g.world.solidAt(p.x, p.y);
+      const f = dummy('cookie', p.x + 6, p.y);
+      step(0.1);
+      return [on, on && !!g.world.solidAt(f.x, f.y)];
+    };
+    const [flies, followed] = over('bat');
+    return { ...r, flies, followed, walks: !over('badger')[0] };
+  });
+  check('the bat cries ahead, heals, and flies over blocks', Object.values(bat).every(Boolean), JSON.stringify(bat));
+
+  const flamingo = await more(() => {
+    const p = stage('flamingo');
+    dummy('cookie', p.x + 200, p.y);
+    const count = (secs) => { let n = 0; const push = t.shots.push; t.shots.push = function (...a) { n += a.length; return push.apply(this, a); }; step(secs); delete t.shots.push; return n; };
+    const cold = count(1);
+    step(1.5);
+    const warm = count(1);
+    return { cold, warm };
+  });
+  check('the flamingo shoots faster the longer it stands', flamingo.warm >= flamingo.cold * 2, JSON.stringify(flamingo));
+
+  const snail = await more(() => {
+    const p = stage('snail');
+    p.x -= 200;
+    g.input.keys.add('KeyD');
+    step(1.2);
+    g.input.keys.clear();
+    const f = Object.assign(t.addFoe('cookie', p.x - 80, p.y), { hp: 1e6, maxHp: 1e6, cd: 99 });
+    const off = dummy('cookie', p.x - 80, p.y - 130);
+    step(0.2);
+    const r = { slowed: f.lagT > 0, hurt: f.hp < 1e6, off: off.hp === 1e6 };
+    p.x += 300;
+    step(5);
+    return { ...r, dried: t.act.trail.every((s) => s.x > p.x - 60) };
+  });
+  check('the snail leaves slime that slows and hurts, for a while', Object.values(snail).every(Boolean), JSON.stringify(snail));
+
   // Both survive the whole range of waves without touching what is not theirs.
-  const grow = await run(() => ['croc', 'fox', 'kangaroo'].map((h) => [1, 9].map((w) => {
+  const grow = await run(() => ['croc', 'fox', 'kangaroo', 'penguin', 'bat', 'flamingo', 'snail'].map((h) => [1, 9].map((w) => {
     const p = stage(h, w);
-    const f = Object.assign(t.addFoe('cookie', p.x + (h === 'croc' ? 45 : 150), p.y), { hp: 1e6, maxHp: 1e6 });
+    const f = Object.assign(t.addFoe('cookie', p.x + (h === 'croc' ? 45 : h === 'snail' ? 20 : h === 'bat' ? 120 : 150), p.y), { hp: 1e6, maxHp: 1e6 });
     step(1.7);
     return 1e6 - f.hp;
   })));

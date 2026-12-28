@@ -78,7 +78,13 @@ try {
   check('the page opens on the choice of hero', d.tide.phase === 'pick', `area ${d.tide.area.w}x${d.tide.area.h}, scale ${k.toFixed(2)}`);
   await sleep(450);
   await shot('60-heroes');
-  await tap(...(await spot('Digit1')));
+  await tap(...(await spot('hero:snail')));
+  check('a tap shows a hero and stays on the choice', (await dbg()).tide.hero === 'snail');
+  await sleep(400);
+  await tap(...(await spot('hero:badger')));
+  await sleep(400);
+  const go = await spot('KeyE');
+  await tap(...go);
   await tap(...(await spot('Digit2')));
   check('a second tap in a hurry does not pick the weapon too', (await dbg()).tide.phase === 'pick');
   await sleep(400);
@@ -218,7 +224,7 @@ try {
 
   // The heart: colour and filling say how much is left, and only the last tenth moves.
   const hearts = await open('iPhone 13');
-  await hearts.game.evaluate(() => { const g = window.__browsiege; cancelAnimationFrame(g.raf); for (const k of ['Digit1', 'Digit2']) { g.input.pressed.add(k); g.layer.update(0.016); g.input.pressed.clear(); } });
+  await hearts.game.evaluate(() => { const g = window.__browsiege; cancelAnimationFrame(g.raf); for (const k of ['KeyE', 'Digit2']) { g.input.pressed.add(k); g.layer.update(0.016); g.input.pressed.clear(); } });
   const seen = [];
   for (const hp of [100, 65, 35, 18, 9]) {
     seen.push(await hearts.game.evaluate((v) => {

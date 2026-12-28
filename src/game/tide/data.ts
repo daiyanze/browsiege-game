@@ -287,18 +287,27 @@ export const rerollPrice = (wave: number): number => 3 + wave;
 
 export const PLAYER = { hp: 100, speed: 190, magnet: 90, graceSecs: 0.35 };
 
-export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo';
+export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo' | 'raccoon' | 'goat' | 'puffer' | 'penguin' | 'octopus' | 'bat' | 'flamingo' | 'snail';
 
 /**
  * Who a run can be played with. Health and speed are shares of the player's, `damage` is added to
  * that of all weapons, and `apart` moves the weapons away from wide figures. The badger is the
  * measure for the others. What each does on its own is in heroes.ts.
  */
-export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number; apart: number }> = {
+export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number; apart: number; slots?: number; flies?: boolean }> = {
   badger: { hp: 1, speed: 1, damage: 0, apart: 0 },
   croc: { hp: 1.25, speed: 0.88, damage: -0.15, apart: 10 },
   fox: { hp: 0.85, speed: 1.05, damage: -0.15, apart: 10 },
   kangaroo: { hp: 0.9, speed: 1, damage: -0.2, apart: 10 },
+  raccoon: { hp: 0.95, speed: 1.05, damage: -0.1, apart: 12 },
+  goat: { hp: 1.15, speed: 1, damage: -0.1, apart: 12 },
+  puffer: { hp: 1.1, speed: 0.95, damage: -0.2, apart: 12 },
+  penguin: { hp: 1, speed: 1, damage: -0.2, apart: 10 },
+  /** `slots` more weapons, and one more to begin with. */
+  octopus: { hp: 0.95, speed: 0.95, damage: -0.15, apart: 14, slots: 2 },
+  bat: { hp: 0.6, speed: 1.05, damage: -0.25, apart: 14, flies: true },
+  flamingo: { hp: 0.85, speed: 1.05, damage: -0.1, apart: 8 },
+  snail: { hp: 1.15, speed: 0.8, damage: -0.2, apart: 10 },
 };
 /** The crocodile's bite. `heal` is for each foe it finishes. `growth` is what every hero's own attack gains with a wave. */
 export const BITE = { dmg: 40, cd: 1.5, range: 70, heal: 2, growth: 0.12 };
@@ -306,5 +315,19 @@ export const BITE = { dmg: 40, cd: 1.5, range: 70, heal: 2, growth: 0.12 };
 export const HOOK = { dmg: 24, cd: 2, range: 330, min: 80, near: 44, speed: 900, sweep: 0.6, stun: 1.2 };
 /** The kangaroo's copies. */
 export const CLONE = { every: 6, secs: 5, max: 2, dmg: 10, cd: 0.45, speed: 260, reach: 20, splash: 22, size: 0.8 };
+/** The raccoon throws a bag for every so many bytes picked up. `bytes` and `magnet` are shares on top. */
+export const TRASH = { every: 5, dmg: 24, range: 340, blast: 62, bytes: 0.1, magnet: 0.5 };
+/** The goat rams once it has walked for `after` seconds without a stop or a blow. `again` is between two hits on the same foe. */
+export const RAM = { after: 1.2, dmg: 26, push: 420, speed: 0.2, reach: 24, again: 0.7 };
+/** The puffer fish's spikes: by itself, and `hurt` as many after a blow. */
+export const SPIKES = { every: 3.6, shots: 10, hurt: 18, dmg: 12, speed: 520, range: 190 };
+/** The penguin's button: how many foes one throw hits, and how far apart they may be. */
+export const BOUNCE = { cd: 2.4, dmg: 19, hits: 5, range: 300, hop: 190, speed: 640 };
+/** The bat's cry: half the angle of the cone, and health for each foe in it, up to `most`. */
+export const CRY = { cd: 2.8, dmg: 14, range: 150, half: 0.75, heal: 1, most: 2, push: 130 };
+/** The flamingo's hearts: seconds between two while walking, and after standing still for `full` seconds. */
+export const LIKES = { slow: 0.9, fast: 0.24, full: 2, dmg: 9, range: 340, speed: 560 };
+/** The snail's trail: a patch every `step` px, how long it lasts, and what it does to whoever stands in it. */
+export const SLIME = { step: 16, secs: 4.5, r: 24, dmg: 7, again: 0.5, lag: 0.35 };
 /** City money earned per ten bytes, and the most one run can bring home. */
 export const MAX_REWARD = 100;

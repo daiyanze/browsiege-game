@@ -4,36 +4,8 @@
 // Each hero has `front`, `side` (facing right) and `back`. They take a pose:
 //   step   0 standing, 1 and 2 with one foot in the air
 //   act    true while the hero uses its own attack
-const W = '#fffaf2', K = '#25232d', PINK = '#ff8f8a', RED = '#b3172f';
-let uid = 0;
-const P = (d, f, x = '') => `<path d="${d}" fill="${f}" ${x}/>`;
-const S = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const E = (x, y, rx, ry, f) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}"/>`;
-const R = (x, y, w, h, r, f) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`;
-const G = (t, s) => `<g transform="${t}">${s}</g>`;
-const MIR = (s) => s + G('translate(500,0) scale(-1,1)', s);
-
-function eye(x, y, r, side, { iris, skin, lid = 0.3, slant = 0.45, dx = -side * 4 }) {
-  const id = 'e' + ++uid;
-  const t = y - r * 1.1 + lid * r * 2.1;
-  const k = slant * r;
-  const inner = x - side * r * 1.3;
-  const outer = x + side * r * 1.3;
-  return `<clipPath id="${id}"><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.06}"/></clipPath><g clip-path="url(#${id})">` +
-    E(x, y, r + 1, r * 1.1, W) + E(x + dx, y + 3, r * 0.8, r * 0.88, iris) + E(x + dx * 1.3, y + 5, r * 0.45, r * 0.55, '#17151c') +
-    P(`M${inner},${y - r * 1.7} L${outer},${y - r * 1.7} L${outer},${t - k} L${inner},${t + k}Z`, skin) + '</g>';
-}
-const eyes = (l, r, y, rad, o) => eye(l, y, rad, -1, o) + eye(r, y, rad, 1, o);
-const foot = (x, c, up, claw = W) => G(`translate(${x},${up ? 522 : 540})`, E(0, 0, 44, 22, c) + (claw ? R(-28, 6, 12, 14, 3, claw) + R(-6, 8, 12, 14, 3, claw) + R(16, 6, 12, 14, 3, claw) : ''));
-const feet = (c, p, claw, l = 192, r = 308) => foot(l, c, p.step === 1, claw) + foot(r, c, p.step === 2, claw);
-const teeth = (x0, x1, y, h, n) => Array.from({ length: n }, (_, i) => {
-  const w = (x1 - x0) / n;
-  return P(`M${x0 + i * w},${y} h${w} L${x0 + (i + 0.5) * w},${y + h}Z`, W);
-}).join('');
-/** The upper body rises a little with every step. */
-const bob = (p, s) => G(`translate(0,${p.step ? -10 : 0})`, s);
-/** Makes the whole figure smaller without lifting it off the ground. */
-const size = (k, s) => G(`translate(250,560) scale(${k}) translate(-250,-560)`, s);
+import { E, G, K, MIR, P, PINK, R, RED, S, W, bob, eye, eyes, feet, foot, size, teeth } from './lib.mjs';
+import { MORE } from './more.mjs';
 
 // ---- crocodile: big mouth, toothbrush with a progress bar on it ---------------------------
 const croc = (() => {
@@ -128,6 +100,6 @@ const kangaroo = (() => {
 })();
 
 /** Letters that are put on pixel by pixel after the drawing, at the middle of a shape in it. */
-kangaroo.marks = (p) => [['C', p.act ? 66 : 62, p.act ? 300 : 276], ['V', p.act ? 330 : 438, p.act ? 420 : 256]].map(([ch, x, y]) => [ch, 250 + (x - 250) * 0.82, 560 + (y - 560) * 0.82 - (p.step ? 8 : 0)]);
+kangaroo.marks = (p, view) => (view !== 'front' ? [] : [['C', p.act ? 66 : 62, p.act ? 300 : 276], ['V', p.act ? 330 : 438, p.act ? 420 : 256]].map(([ch, x, y]) => [ch, 250 + (x - 250) * 0.82, 560 + (y - 560) * 0.82 - (p.step ? 8 : 0)]));
 
-export const HEROES = { croc, fox, kangaroo };
+export const HEROES = { croc, fox, kangaroo, ...MORE };
