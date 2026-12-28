@@ -83,6 +83,17 @@ try {
   await sleep(400);
   await tap(...(await spot('hero:badger')));
   await sleep(400);
+  await tap(...(await spot('KeyQ')));
+  const second = (await dbg()).tide.hero;
+  await sleep(400);
+  await tap(...(await spot('hero:lion')));
+  check('the second page has the rest', second === 'elephant' && (await dbg()).tide.hero === 'lion', second);
+  await shot('60-heroes2');
+  await sleep(400);
+  await tap(...(await spot('KeyQ')));
+  await sleep(400);
+  await tap(...(await spot('hero:badger')));
+  await sleep(400);
   const go = await spot('KeyE');
   await tap(...go);
   await tap(...(await spot('Digit2')));

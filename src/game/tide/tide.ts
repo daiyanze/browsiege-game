@@ -49,6 +49,8 @@ export interface TideHost {
   toast(text: string, tone?: 'good' | 'bad' | 'info' | 'gold'): void;
   /** The look the player has chosen for the city. */
   readonly art: PlayerArt;
+  /** Whom the player has chosen for the city. */
+  readonly hero: HeroId;
   /** Changes the look for the time being. Null brings back the player's own. */
   dress(art: PlayerArt | null): void;
   /** The player's figure in a pose. */
@@ -324,6 +326,7 @@ export class Tide implements ModeLayer {
     this.ui = new TideUi(root, g.touch);
     this.rng = new Rng(newSeed());
     this.fitArea();
+    this.pickHero(g.hero);
     this.openHeroes();
   }
 
@@ -611,12 +614,17 @@ export class Tide implements ModeLayer {
     };
     this.redraw = () => this.openHeroes();
     const text = T.tide.heroes[this.hero];
+    // A phone has no room for all of them at once.
+    const size = this.ui.heroPage;
+    const pages = Math.ceil(ids.length / size);
+    const page = Math.floor(at / size);
+    if (pages > 1) this.keys.KeyQ = go(at + size);
     this.ui.screen({
       title: T.tide.title,
       lead: this.g.touch ? T.tide.heroTap : say(T.tide.heroLead),
-      heroes: ids.map((id) => ({ id, pic: portrait(heroArt(id) || this.g.art), name: T.tide.heroes[id].name })),
+      heroes: ids.slice(page * size, (page + 1) * size).map((id) => ({ id, pic: portrait(heroArt(id) || this.g.art), name: T.tide.heroes[id].name })),
       hero: { ...text, id: this.hero, cost: say(text.cost, { n: Math.round(HEROES[this.hero].damage * 100) + '%' }) },
-      acts: [...(this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity, quiet: true }]), { key: 'KeyE', cap: 'E', label: T.tide.heroNext }],
+      acts: [...(this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity, quiet: true }]), ...(pages > 1 ? [{ key: 'KeyQ', cap: 'Q', label: say(T.tide.heroPage, { n: page + 1, all: pages }), quiet: true }] : []), { key: 'KeyE', cap: 'E', label: T.tide.heroNext }],
     });
   }
 
@@ -672,6 +680,7 @@ export class Tide implements ModeLayer {
   stat(stat: Stat): number {
     let n = 0;
     for (const [id, each] of GIVERS[stat]) n += each * this.count(id as BoostId);
+    if (stat === 'haste') n += this.act.last.haste;
     const [low, high, modded] = STAT_RANGE[stat] || [-99, 99, 99];
     n = clamp(n, low, this.rules.modded ? modded : high);
     return stat === 'multi' ? Math.floor(n) : n;
@@ -688,11 +697,16 @@ export class Tide implements ModeLayer {
     return !!this.count('lowBattery') && this.hp < this.maxHp * ITEM.lowBattery.below;
   }
 
+  /** All weapons are ready again. */
+  rearm(): void {
+    for (const a of this.arms) a.cd = Math.min(a.cd, 0);
+  }
+
   /** Extra damage of all weapons. */
   power(): number {
     const { foes, damage, max } = ITEM.fanCount;
     const fans = this.count('fanCount') ? Math.min(max, Math.floor(this.fans / foes) * damage) : 0;
-    return this.stat('damage') + HEROES[this.hero].damage + fans + (this.low() ? ITEM.lowBattery.damage : 0);
+    return this.stat('damage') + HEROES[this.hero].damage + this.act.last.power + fans + (this.low() ? ITEM.lowBattery.damage : 0);
   }
 
   /** The bonus at the start of a wave. */
@@ -1140,7 +1154,7 @@ export class Tide implements ModeLayer {
       else if (f.kind === 'timer' && f.state === 'aim') this.countDown(f, dt);
       else {
         let speed = s.speed * this.foePace(f);
-        const seen = this.act.more.seen || p;
+        const seen = this.act.more.seen || this.act.last.seen || p;
         let a = Math.atan2(seen.y - f.y, seen.x - f.x);
         if (f.kind === 'note') a += Math.sin(this.t * 3 + f.id) * 0.5;
         else if (f.detourT > 0) {
@@ -1466,7 +1480,7 @@ export class Tide implements ModeLayer {
   hurt(raw: number): void {
     const g = this.g;
     const p = g.player;
-    if (this.graceT > 0 || this.phase !== 'fight' || this.act.more.safe) return;
+    if (this.graceT > 0 || this.phase !== 'fight' || this.act.more.safe || this.act.last.safe) return;
     this.graceT = PLAYER.graceSecs;
     if (this.rng.next() < this.stat('dodge')) {
       this.number(p.x, p.y - 58, '0', COLORS.cyan);
@@ -1907,6 +1921,7 @@ export class Tide implements ModeLayer {
     }
     const crit = this.rng.next() < this.stat('crit');
     if (crit) dmg *= 2;
+    dmg *= this.act.last.found(f);
     if (f.hp >= f.maxHp) dmg *= 1 + ITEM.redDot * this.count('redDot');
     f.hp -= dmg;
     if (f.hp > 0 && f.hp < f.maxHp * ITEM.forceQuit && this.count('forceQuit') && this.closable(f)) f.hp = 0;

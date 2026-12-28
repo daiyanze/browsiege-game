@@ -9,6 +9,7 @@ import { HERO_ART } from '../generated/hero-art';
 import { Pic } from './art';
 import { BITE, BOUNCE, CLONE, CRY, HOOK, HeroId, LIKES, RAM, SLIME, SPIKES, TRASH } from './data';
 import { Rect, thrown } from './arms';
+import { LastActs } from './heroes-last';
 import { MoreActs } from './heroes-more';
 import type { Foe, Shot, Tide } from './tide';
 
@@ -112,9 +113,12 @@ export class HeroAct {
 
   /** The third batch of heroes. */
   readonly more: MoreActs;
+  /** The fourth. */
+  readonly last: LastActs;
 
   constructor(private m: Tide) {
     this.more = new MoreActs(m, this);
+    this.last = new LastActs(m, this);
   }
 
   clear(): void {
@@ -128,6 +132,7 @@ export class HeroAct {
     this.cries = [];
     this.trail = [];
     this.more.clear();
+    this.last.clear();
   }
 
   /** Extra speed right now. */
@@ -140,11 +145,13 @@ export class HeroAct {
     this.run = 0;
     if (this.m.hero === 'puffer') this.burst(SPIKES.hurt);
     this.more.hurt();
+    this.last.hurt();
   }
 
   /** Bytes were picked up. */
   found(n: number): void {
     if (this.m.hero === 'raccoon') this.bytes = Math.min(TRASH.every * 3, this.bytes + n);
+    this.last.eat(n);
   }
 
   /** Damage of a blow, with the items for close or ranged weapons. It keeps up with the waves by itself. */
@@ -177,6 +184,7 @@ export class HeroAct {
         return this.smear(dt);
       default:
         this.more.step(dt);
+        this.last.step(dt);
     }
   }
 
@@ -546,6 +554,7 @@ export class HeroAct {
 
   ground(c: CanvasRenderingContext2D): void {
     this.more.ground(c);
+    this.last.ground(c);
     for (const s of this.trail) {
       const k = Math.min(1, (SLIME.secs - s.t) / 1.2);
       c.globalAlpha = 0.62 * k;
@@ -571,6 +580,7 @@ export class HeroAct {
   standing(add: Add): void {
     const { g } = this.m;
     this.more.standing(add);
+    this.last.standing(add);
     for (const c of this.clones) {
       // The last second blinks.
       if (c.t < 1 && Math.floor(c.t * 10) % 2) continue;
@@ -587,6 +597,7 @@ export class HeroAct {
   above(c: CanvasRenderingContext2D): void {
     for (const b of this.bites) this.drawBite(c, b.x, b.y - HAND_Z + 4, b.t / 0.22);
     this.more.above(c);
+    this.last.above(c);
     this.drawCries(c);
     this.drawButton(c);
     const h = this.hook;

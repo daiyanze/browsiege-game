@@ -29,6 +29,8 @@ export interface PlayerView {
   faint?: boolean;
   /** On its side, as if it were dead. */
   lies?: boolean;
+  /** In the middle of a jump, so many px above its shadow. */
+  lift?: number;
 }
 
 /** What a game mode adds to the picture. All positions are page coordinates. */
@@ -227,7 +229,7 @@ export class Renderer {
     for (const n of v.npcs) {
       if (inView(n.x, n.y)) stand.push({ z: n.y, draw: () => this.npc(n, v) });
     }
-    if (!p.dead && !p.car) stand.push({ z: p.flies ? p.y + 1e3 : p.y, draw: () => this.player(v) });
+    if (!p.dead && !p.car) stand.push({ z: p.flies || p.lift ? p.y + 1e3 : p.y, draw: () => this.player(v) });
     const flash = (img: HTMLCanvasElement) => this.sprites.flash(img);
     v.layer?.standing((x, y, half, tall, flies, draw) => {
       if (!inView(x, y)) return;
@@ -432,11 +434,11 @@ export class Renderer {
         c.rotate(1.571);
         c.drawImage(img, pose.dx, -pose.dh / 2, pose.dw, pose.dh);
         c.restore();
-      } else c.drawImage(img, Math.round(p.x + pose.dx), Math.round(p.y + FOOT + pose.dy), pose.dw, pose.dh);
+      } else c.drawImage(img, Math.round(p.x + pose.dx), Math.round(p.y + FOOT + pose.dy - (p.lift || 0)), pose.dw, pose.dh);
       c.globalAlpha = 1;
       if (dir !== 'up') this.gun(p, t);
     };
-    if (p.flies) draw();
+    if (p.flies || p.lift) draw();
     else this.behind(v.world, p.x, p.y, 46, 100, 16, draw);
   }
 

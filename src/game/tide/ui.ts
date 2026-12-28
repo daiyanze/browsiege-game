@@ -52,9 +52,9 @@ const CSS = `
 .card .name{font-size:18px;font-weight:700;margin:12px 0 5px}
 .card .about{color:#c4ccdf}
 .card .cost{display:block;margin-top:2px}
-.heroes{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin:14px 0 12px}
-.hero{border:2px solid #2c3550;background:#141a29;padding:5px 2px 4px;text-align:center;font-size:13px;line-height:1.2;color:#c4ccdf}
-.hero .figure{height:92px;display:grid;place-items:end center}
+.heroes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:14px 0 12px}
+.hero{border:2px solid #2c3550;background:#141a29;padding:5px 0 4px;text-align:center;font-size:10.5px;letter-spacing:-.02em;line-height:1.2;color:#c4ccdf}
+.hero .figure{height:86px;display:grid;place-items:end center}
 .hero.over{border-color:#8a93a6}.hero.on{border-color:#ffe14d;background:#26304c;color:#fff;font-weight:700}
 .trick{min-height:86px}.trick .name{font-size:20px;font-weight:700;color:#fff}.trick .name span{color:#ffe14d;font-size:14px;margin-left:12px}
 .trick .about{font-size:15px;margin-top:4px}.trick .build{color:#8a93a6;margin-top:3px}
@@ -73,7 +73,7 @@ const CSS = `
 .sheet{display:grid;grid-template-columns:repeat(2,1fr);gap:0 34px;margin:16px 0 18px;font-size:15px}
 .sheet div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #232b40}
 .sheet b{color:#fff;white-space:nowrap}
-@media (max-height:720px){.box{padding:12px 20px}.cards{margin:10px 0}.card{padding:9px 12px;min-height:150px}.card .art{height:58px;margin-top:6px}.card .name{margin:7px 0 3px}.card .price{padding-top:4px}.box .notes{margin-top:8px}.items{margin-top:6px}.item{height:40px}.tip{margin-top:4px}.acts{margin-top:8px}.sheet{margin:8px 0}.sheet div{padding:2px 0}.heroes{margin:8px 0;gap:6px}.hero .figure{height:88px}.hero{padding:2px 2px 3px}.trick{min-height:78px}}
+@media (max-height:720px){.box{padding:12px 20px}.cards{margin:10px 0}.card{padding:9px 12px;min-height:150px}.card .art{height:58px;margin-top:6px}.card .name{margin:7px 0 3px}.card .price{padding-top:4px}.box .notes{margin-top:8px}.items{margin-top:6px}.item{height:40px}.tip{margin-top:4px}.acts{margin-top:8px}.sheet{margin:8px 0}.sheet div{padding:2px 0}.heroes{margin:8px 0}.hero .figure{height:86px}.hero{padding:2px 0 3px}.trick{min-height:78px}}
 .card .price{margin-top:auto;padding-top:8px;color:#ffe14d;font-weight:700;font-size:16px}
 .box .notes{color:#c4ccdf;margin-top:14px;display:flex;justify-content:space-between;gap:6px 24px;flex-wrap:wrap}
 .acts{display:flex;gap:10px 14px;flex-wrap:wrap;margin-top:16px}
@@ -434,7 +434,12 @@ export class TideUi {
 
   /** Heroes in a row. */
   get heroRow(): number {
-    return this.touch ? 6 : 8;
+    return this.touch ? 6 : 12;
+  }
+
+  /** How many heroes the screen shows at once. */
+  get heroPage(): number {
+    return this.touch ? 18 : 36;
   }
 
   settled(): boolean {
@@ -457,7 +462,7 @@ export class TideUi {
       for (const h of s.heroes) {
         const e = div(`hero${h.id === s.hero.id ? ' on' : ''}`, all);
         // One size for all, so that they can be compared.
-        const z = this.touch ? 1.25 : 1.5;
+        const z = 1.25;
         div('figure', e).append(art(h.pic, h.pic.w * z, h.pic.h * z));
         // Six in a row leave no room for names on a phone. The one picked is named below.
         if (this.touch) e.setAttribute('aria-label', h.name);

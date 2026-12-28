@@ -320,7 +320,8 @@ export const rerollPrice = (wave: number): number => 3 + wave;
 export const PLAYER = { hp: 100, speed: 190, magnet: 90, graceSecs: 0.35 };
 
 export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo' | 'raccoon' | 'goat' | 'puffer' | 'penguin' | 'octopus' | 'bat' | 'flamingo' | 'snail'
-  | 'beaver' | 'opossum' | 'capybara' | 'hamster' | 'sloth' | 'rooster' | 'elephant' | 'chameleon' | 'crab' | 'shark' | 'bee' | 'gorilla';
+  | 'beaver' | 'opossum' | 'capybara' | 'hamster' | 'sloth' | 'rooster' | 'elephant' | 'chameleon' | 'crab' | 'shark' | 'bee' | 'gorilla'
+  | 'panda' | 'rabbit' | 'turtle' | 'frog' | 'owl' | 'peacock' | 'spider' | 'snake' | 'duck' | 'llama' | 'pig' | 'lion';
 
 /**
  * Who a run can be played with. Health and speed are shares of the player's, `damage` is added to
@@ -353,6 +354,18 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   shark: { hp: 1.15, speed: 1, damage: -0.15, apart: 14 },
   bee: { hp: 0.6, speed: 1.1, damage: -0.25, apart: 14, flies: true },
   gorilla: { hp: 1.25, speed: 0.88, damage: -0.15, apart: 14 },
+  panda: { hp: 1.1, speed: 0.95, damage: -0.15, apart: 12 },
+  rabbit: { hp: 0.75, speed: 1.1, damage: -0.15, apart: 12 },
+  turtle: { hp: 1.2, speed: 0.82, damage: -0.2, apart: 16 },
+  frog: { hp: 0.85, speed: 1, damage: -0.25, apart: 14 },
+  owl: { hp: 0.9, speed: 1, damage: -0.15, apart: 14 },
+  peacock: { hp: 0.9, speed: 1, damage: -0.15, apart: 18 },
+  spider: { hp: 0.95, speed: 1, damage: -0.15, apart: 18 },
+  snake: { hp: 1, speed: 1.05, damage: -0.2, apart: 14 },
+  duck: { hp: 0.95, speed: 0.95, damage: -0.1, apart: 14 },
+  llama: { hp: 1, speed: 1, damage: -0.1, apart: 12 },
+  pig: { hp: 1.15, speed: 0.9, damage: -0.2, apart: 14 },
+  lion: { hp: 1.1, speed: 1, damage: -0.15, apart: 14 },
 };
 /** The crocodile's bite. `heal` is for each foe it finishes. `growth` is what every hero's own attack gains with a wave. */
 export const BITE = { dmg: 40, cd: 1.5, range: 70, heal: 2, growth: 0.12 };
@@ -398,5 +411,29 @@ export const SURF = { cd: 3.3, secs: 0.36, speed: 640, dmg: 33, reach: 28, push:
 export const SWARM = { first: 2, waves: 4, dmg: 7, cd: 0.5, speed: 270, reach: 16 };
 /** The gorilla's enter key comes down `ahead` of it. */
 export const SMASH = { cd: 2.5, dmg: 38, range: 98, ahead: 36, push: 420, near: 110 };
+/** The panda flips its switch: how much faster its weapons fire in light mode and how much harder they hit in dark mode, and the wave that goes out. */
+export const THEME = { every: 5, light: 0.22, dark: 0.26, dmg: 12, range: 120, push: 120 };
+/** The rabbit reloads all weapons. A blow takes it back to where, and how well, it was `back` seconds ago. `rest` is until it can do that again. */
+export const RELOAD = { every: 3.4, dmg: 13, range: 95, back: 2.5, rest: 18, grace: 0.8 };
+/** The turtle's wall of fire: how long it burns, how far out, and what whoever touches it gets. */
+export const FIREWALL = { every: 5.5, secs: 3, r: 66, thick: 20, dmg: 7.5, again: 0.45, push: 150 };
+/** The frog's jumps: how many in a row, how far each may be, and what it does where it lands. */
+export const HOPS = { cd: 6, jumps: 3, near: 230, hop: 180, secs: 0.24, dmg: 18, r: 46, push: 160, after: 0.15 };
+/** The owl's glass. Whoever is found takes `more` damage from everything for `secs`. */
+export const SEARCH = { every: 4, secs: 3.2, range: 330, dmg: 22, more: 0.55 };
+/** The peacock's feathers, spread over `width` radians. */
+export const FEATHERS = { cd: 2.6, n: 7, width: 1.5, dmg: 11, range: 250, speed: 520 };
+/** The spider's webs: where one goes, how wide it is, and what it does to whoever is stuck in it. */
+export const WEB = { every: 4.2, secs: 5, max: 2, range: 250, r: 66, lag: 0.3, dmg: 5, again: 0.5, line: 190 };
+/** The snake's body: squares at first, one more for every `bytes`, and at most. */
+export const TAIL = { first: 5, waves: 4, bytes: 5, max: 16, step: 19, r: 17, dmg: 9, again: 0.6, push: 110 };
+/** The duck it leaves behind. Everyone goes for it until it blows up. */
+export const DECOY = { every: 7.5, secs: 2.2, dmg: 34, r: 96, push: 260 };
+/** The llama's tricks: a spray of spit, a blast somewhere, a stun around it, a ring of words. */
+export const MADEUP = { cd: 2.1, range: 260, spit: 9, blast: 30, blastR: 70, stun: 1, stunR: 130, ring: 10, words: 10, speed: 460 };
+/** The pig throws its card. `full` bytes in the bank give the most: `more` on the card, `power` on all weapons. */
+export const BANK = { cd: 1.7, dmg: 14, range: 300, speed: 560, full: 80, more: 1, power: 0.24 };
+/** The lion pins `n` foes down for `secs`. Its bite is `more` times as hard on them. */
+export const PINNED = { every: 4.6, n: 3, range: 210, secs: 1.7, dmg: 9, bite: 28, cd: 1.3, reach: 74, more: 1.7 };
 /** City money earned per ten bytes, and the most one run can bring home. */
 export const MAX_REWARD = 300;
