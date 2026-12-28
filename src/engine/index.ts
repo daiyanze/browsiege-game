@@ -6,7 +6,7 @@ export { Keys } from './keys';
 export { Thumbs } from './thumbs';
 export type { Note } from './synth';
 export { Synth } from './synth';
-export { keep, kept } from './kept';
+export { keep, keepText, kept, keptText } from './kept';
 export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';
 
