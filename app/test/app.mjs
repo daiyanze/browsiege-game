@@ -15,6 +15,11 @@ const phone = {
       run('adb', 'reverse', `tcp:${PORT}`, `tcp:${PORT}`);
       // The emulator draws without a graphics chip. At full size a frame can take seconds, and Android then calls the app stuck.
       run('adb', 'shell', 'wm', 'size', '540x1200'); run('adb', 'shell', 'wm', 'density', '210');
+      // A new phone is busy with Google's own apps for minutes, which on two slow processors leaves nothing for this one.
+      for (const p of ['gms', 'googlequicksearchbox', 'apps.wellbeing', 'apps.messaging', 'apps.safetyhub', 'as', 'as.oss', 'settings.intelligence', 'inputmethod.latin'])
+        try { run('adb', 'shell', 'pm', 'disable-user', '--user', '0', `com.google.android.${p}`); } catch { /* not on this image */ }
+      for (let i = 0; i < 40 && parseFloat(run('adb', 'shell', 'cat', '/proc/loadavg')) > 3; i++) run('sleep', '5');
+      console.log('load', String(run('adb', 'shell', 'cat', '/proc/loadavg')).trim());
       // Android explains full screen once, in a window over the app.
       run('adb', 'shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
     },
@@ -116,14 +121,19 @@ try {
       const t = Date.now(); let r;
       const l = load();
       await phone.back();
-      try { await until("location.pathname.endsWith('/index.html') || location.pathname === '/'", 30000); r = `${Date.now() - t} ms`; } catch { r = 'never'; }
+      try { await until("location.pathname.endsWith('/index.html') || location.pathname === '/'", 15000); r = `${Date.now() - t} ms`; } catch { r = 'never'; }
       console.log(`EXPLORE ${name} ${g}: ${r}, load ${l}`);
-      if (r === 'never') { console.log(String(run('adb', 'shell', 'top -b -n 1 -m 12 | tail -14'))); try { run('adb', 'shell', 'am', 'force-stop', ID); } catch { /* gone */ } }
+if (r === 'never') {
+        console.log(String(run('adb', 'shell', 'dumpsys window | grep -E "mCurrentFocus|mFocusedApp"')), await ev('return [location.pathname, document.hidden, performance.now()].join()', 4000).catch((e) => e.message));
+        run('adb', 'shell', 'input', 'keyevent', '4'); await sleep(4000);
+        console.log('again:', await ev('return location.pathname', 4000).catch((e) => e.message));
+        phone.shot('never-' + name.slice(0, 4) + g);
+      }
     };
-    for (const g of ['siege', 'escape', 'siege', 'escape', 'siege']) await round('at once', g, 0);
-    for (const g of ['siege', 'siege']) await round('settled', g, 8000);
+    for (const g of ['siege', 'escape', 'siege']) await round('at once', g, 0);
+    for (const g of ['siege']) await round('settled', g, 8000);
     feed = 'good'; await restart();
-    for (const g of ['siege', 'escape', 'siege']) await round('updated, at once', g, 0);
+    for (const g of ['siege', 'escape']) await round('updated, at once', g, 0);
     throw new Error('explored');
   }
 
