@@ -204,7 +204,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 ## 打下线（6 对 6 横版混战，小样）
 
-把对手打飞出窗口的平台格斗，名字暂定。每队 6 个角色、共用 20 条命，4 分钟；你操作一个，其余 11 个是电脑。目前 12 个角色、一张地图，只有中文和键盘，没有上官网。
+把对手打飞出窗口的平台格斗，名字暂定。每队 6 个角色、共用 20 条命，4 分钟；你操作一个，其余 11 个是电脑。目前 12 个角色、一张地图，只有中文，电脑用键盘、手机用触屏，没有上官网。
 
 - `node build.mjs --brawl` 只生成 `dist-brawl/`（`index.html` 和 `brawl.js`），直接打开就能玩。
 - `src/brawl/data.ts` 是全部数值：平台、体型、普通攻击、绝活、回场。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
@@ -213,4 +213,5 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 普通攻击全员共用一套，按轻、中、重三档体型调快慢、伤害和推力。每个角色有一个绝活，回场分飞、钩、冲三类。
 - 加角色：`data.ts` 的 `HEROES`、`STATS`、`TRICKS`，`sim.ts` 的 `trick()`，`bots.ts` 的 `WORTH`，`words.ts` 的 `HERO`；有新道具画面时再加 `render.ts` 的 `tool()`。现在一局正好用满 12 个角色。
 - 调平衡：`node tools/brawl/balance.mjs [局数] [蓝队水平] [橙队水平] [你的水平，-1 是站着不动]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
-- 测试：`node test/brawl.mjs`，加 `rules` 或 `keys` 只跑一部分。
+- 手机：`touch.ts` 是摇杆和四个按键，只读 touch 事件。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。空中两次跳都用完后，再按“跳”就是回场。碰屏幕切到触屏，按键盘切回来。
+- 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。

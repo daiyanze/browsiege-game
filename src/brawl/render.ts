@@ -1,6 +1,6 @@
 // Draws the brawl on one canvas: the page, whoever fights on it, what flies about, and the bar below.
 import PICTURES from 'virtual:fighters';
-import { H, HEROES, HZ, PLATS, STATS, SWINGS, TRICKS, W, type HeroId } from './data';
+import { H, HEROES, HZ, PLATS, SPOTS, STATS, SWINGS, TRICKS, W, type HeroId } from './data';
 import { bodyOf, type Ev, type Fighter, type Sim, type Thing } from './sim';
 import { HERO, T } from './words';
 
@@ -13,6 +13,8 @@ const PX = 2;
 const [PW, PH] = [58, 68];
 const PAD = 3;
 const TAU = Math.PI * 2;
+/** Room for the thumbs when a phone is held upright. */
+const THUMBS = 216;
 
 const pictures = new Map<HeroId, HTMLImageElement[]>();
 export async function load(): Promise<void> {
@@ -51,6 +53,13 @@ export class Stage {
   private scale = 1;
   private ox = 0;
   private oy = 0;
+  /** On a phone the picture is closer and goes along with the player, and the bars are left to the page around it. */
+  phone = false;
+  /** CSS pixels at the bottom kept free for thumbs. */
+  private room = 0;
+  private cam = { x: W / 2, y: H / 2 };
+  /** World pixels for each CSS pixel. */
+  private css = 1;
   private from: [number, number][] = [];
   private banner = { word: '', t: 0, big: false };
   /** Less moving about for those who asked their system for it. */
@@ -65,14 +74,32 @@ export class Stage {
     this.c.width = Math.round(innerWidth * d);
     this.c.height = Math.round(innerHeight * d);
     this.scale = Math.min(this.c.width / W, this.c.height / H);
-    this.ox = (this.c.width - W * this.scale) / 2;
-    this.oy = (this.c.height - H * this.scale) / 2;
+    this.room = this.phone && innerHeight > innerWidth ? THUMBS : 0;
+    // Close enough to tell the animals apart, but as much of the page as possible.
+    if (this.phone) this.scale = Math.max(this.scale, Math.max(0.42, Math.min(0.5, (innerHeight - this.room) / 900)) * d);
+    this.css = d / this.scale;
     this.page = null;
   }
-  reset(): void { this.bits = []; this.from = []; this.banner.t = 0; this.shake = 0; }
+  reset(): void { this.cam = { x: SPOTS[0][0], y: H }; this.bits = []; this.from = []; this.banner.t = 0; this.shake = 0; }
   say(word: string, secs = 1.2, big = true): void { this.banner = { word, t: secs, big }; }
   /** Call before every step, so that what is drawn can lie between two of them. */
   remember(sim: Sim): void { this.from = sim.s.fighters.map((f) => [f.x, f.y]); }
+
+  /** Moves the picture after the player, never past the edges of the page. */
+  private follow(f: Fighter, dt: number): void {
+    const w = this.c.width / this.scale;
+    const h = this.c.height / this.scale - this.room * this.css;
+    const k = 1 - Math.exp(-dt * 7);
+    const held = (v: number, half: number, most: number) => (half * 2 >= most ? most / 2 : Math.max(half, Math.min(most - half, v)));
+    if (!f.out) {
+      this.cam.x += (f.x + (W / 2 - f.x) * 0.22 + Math.max(-160, Math.min(160, f.vx * 0.2)) - this.cam.x) * k;
+      this.cam.y += (f.y - 60 - h * 0.12 - this.cam.y) * k;
+    }
+    this.cam.x = held(this.cam.x, w / 2, W);
+    this.cam.y = held(this.cam.y, h / 2, H);
+    this.ox = (w / 2 - this.cam.x) * this.scale;
+    this.oy = (h / 2 - this.cam.y) * this.scale;
+  }
 
   // ---- the page behind it all, drawn once ----------------------------------------------------
   private drawPage(): HTMLCanvasElement {
@@ -165,6 +192,8 @@ export class Stage {
     this.page ??= this.drawPage();
     this.shake = Math.max(0, this.shake - dt * 45);
     const by = this.still ? 0 : this.shake;
+    if (this.phone) this.follow(s.fighters[me], dt);
+    else { this.ox = (this.c.width - W * this.scale) / 2; this.oy = (this.c.height - H * this.scale) / 2; }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = INK;
     g.fillRect(0, 0, this.c.width, this.c.height);
@@ -181,13 +210,36 @@ export class Stage {
     for (const f of order) if (!f.out) this.fighter(sim, f, f.id === me, between);
     for (const t of s.things) if (t.kind !== 'puddle') this.thing(sim, t);
     this.drawBits(dt);
-    if (s.tick) this.top(sim);
-    this.bar(sim, me);
+    let mid: [number, number] = [W / 2, 300];
+    let big = [120, 46];
+    if (this.phone) {
+      const w = this.c.width / this.scale;
+      const h = this.c.height / this.scale - this.room * this.css;
+      const [l, t] = [-this.ox / this.scale, -this.oy / this.scale];
+      mid = [l + w / 2, t + h * 0.36];
+      big = [64 * this.css, 20 * this.css];
+      const f = s.fighters[me];
+      if (f.out && s.phase !== 'over') this.words(T.backIn(Math.ceil(f.out / HZ)), mid[0], mid[1], big[1], '#ffffff', INK);
+      this.beyond(sim, me, l, t, w, h);
+    } else { this.top(sim); this.bar(sim, me); }
     if (this.banner.t > 0) {
       this.banner.t -= dt;
-      this.words(this.banner.word, W / 2, 300, this.banner.big ? 120 : 46, '#ffffff', INK);
+      this.words(this.banner.word, ...mid, big[+!this.banner.big], '#ffffff', INK);
     }
     g.restore();
+  }
+  /** Little arrows at the edge for foes who are not in the picture. */
+  private beyond(sim: Sim, me: number, l: number, t: number, w: number, h: number): void {
+    const g = this.g;
+    const r = 7 * this.css;
+    for (const f of sim.s.fighters) {
+      if (f.out || f.team === sim.s.fighters[me].team || (f.x > l - 20 && f.x < l + w + 20)) continue;
+      const right = f.x > l + w / 2;
+      const x = right ? l + w - r * 0.6 : l + r * 0.6;
+      const y = Math.max(t + r * 9, Math.min(t + h - r * 2, f.y - 40));
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (right ? -r : r) * 1.5, y - r); g.lineTo(x + (right ? -r : r) * 1.5, y + r); g.closePath();
+      g.lineJoin = 'round'; g.lineWidth = 3 * this.css; g.strokeStyle = '#ffffff'; g.stroke(); g.fillStyle = TEAMS[f.team]; g.fill();
+    }
   }
   private words(word: string, x: number, y: number, size: number, fill: string, edge: string, align: CanvasTextAlign = 'center'): void {
     const g = this.g;
@@ -268,8 +320,8 @@ export class Stage {
       const ty = y - b.h - 34 - (f.pin > 0 ? 22 : 0);
       g.beginPath(); g.moveTo(x - 17, ty - 16); g.lineTo(x + 17, ty - 16); g.lineTo(x, ty + 6); g.closePath();
       g.lineWidth = 6; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.stroke(); g.fillStyle = TEAMS[f.team]; g.fill();
-      this.words(T.you, x, ty - 34, 24, TEAMS[f.team], '#ffffff');
-    }
+      this.words(this.phone ? `${T.you} ${Math.round(f.pct)}%` : T.you, x, ty - (this.phone ? 18 + 8 * this.css : 34), this.phone ? 16 * this.css : 24, this.phone ? heat(f.pct) : TEAMS[f.team], this.phone ? INK : '#ffffff');
+    } else if (this.phone) this.words(`${Math.round(f.pct)}%`, x, y - b.h - 14 - 5 * this.css - (f.pin > 0 ? 26 : 0), 12 * this.css, heat(f.pct), INK);
   }
 
   /** The sweep of a blow, where it hits. */
@@ -405,7 +457,7 @@ export class Stage {
       this.words(HERO[f.hero].name, x + w - 10, y + 21, 20, '#ffffff', '', 'right');
       const p = Math.round(f.pct);
       if (f.out) this.words(`${Math.ceil(f.out / HZ)}`, x + w - 12, y + 54, 34, '#aab6ff', '', 'right');
-      else this.words(`${p}%`, x + w - 10, y + 54, p > 99 ? 29 : 34, p < 40 ? '#ffffff' : p < 80 ? '#ffd43b' : p < 120 ? '#ff9a3d' : '#ff6473', '', 'right');
+      else this.words(`${p}%`, x + w - 10, y + 54, p > 99 ? 29 : 34, heat(p), '', 'right');
       // How soon the own trick is ready again.
       g.globalAlpha = 1;
       const k = 1 - f.cd / STATS[f.hero].cd;
@@ -414,4 +466,6 @@ export class Stage {
     });
   }
 }
+/** The colour of somebody's percentage. */
+const heat = (p: number) => (p < 40 ? '#ffffff' : p < 80 ? '#ffd43b' : p < 120 ? '#ff9a3d' : '#ff6473');
 const slowness = (f: Fighter) => bodyOf(f).slow;

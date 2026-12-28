@@ -3,6 +3,7 @@ import { HEROES, HZ, STATS, type HeroId } from './data';
 import { Stage, load, picture } from './render';
 import { Sim, idle, type Input } from './sim';
 import { Sound } from './sound';
+import { Touch } from './touch';
 import { HERO, RESCUES, T } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -33,6 +34,15 @@ const held = new Set<string>();
 const tapped = new Set<string>();
 /** Of left and right the one pressed last counts. */
 let lastSide = 0;
+const thumbs = new Touch($('pad'), $('stick'), () => sound.wake());
+let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+function setTouch(on: boolean): void {
+  touch = on;
+  stage.phone = on;
+  stage.fit();
+  document.body.classList.toggle('touch', on);
+}
+addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
@@ -41,13 +51,24 @@ addEventListener('keydown', (e) => {
   if (!k || mode !== 'play') return;
   e.preventDefault();
   if (e.repeat) return;
+  if (touch) setTouch(false);
   held.add(e.code);
   tapped.add(k);
   if (k === 'left' || k === 'right') lastSide = k === 'left' ? -1 : 1;
 });
 addEventListener('keyup', (e) => held.delete(e.code));
 const down = (k: string) => tapped.has(k) || [...held].some((c) => KEYS[c] === k);
+/** Whether another jump would do nothing, and getting back is still to be had. */
+const canRescue = () => { const f = sim.s.fighters[ME]; return f.on < 0 && f.jumps >= 2 && !f.rescued && !f.out; };
+let rescuing = false;
 function read(): Input {
+  if (touch) {
+    const i = thumbs.read();
+    // With thumbs the third jump is the way back, so that nobody has to press two things while falling.
+    if (!i.jump) rescuing = false;
+    else if (!sim.s.fighters[ME].was.jump && canRescue()) rescuing = true;
+    return rescuing ? { ...i, jump: true, y: 1, trick: true } : i;
+  }
   const l = down('left');
   const r = down('right');
   const i: Input = { ...idle(), x: l && r ? lastSide : +r - +l, y: +down('up') - +down('down'), jump: down('jump'), hit: down('hit'), trick: down('trick'), guard: down('guard') };
@@ -60,8 +81,10 @@ function show(next: typeof mode): void {
   mode = next;
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   $('help').hidden = next !== 'play';
+  document.body.classList.toggle('playing', next === 'play');
   held.clear();
   tapped.clear();
+  thumbs.clear();
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); before = 0; }
 function pause(): void { show('pause'); $('on').focus(); }
@@ -74,6 +97,9 @@ function start(): void {
   endIn = 0;
   tip = 0;
   tipIn = 9;
+  $('tip').textContent = touch ? T.firstTouch : T.first;
+  $('b-trick').textContent = HERO[hero].trick;
+  $('b-trick').classList.toggle('long', HERO[hero].trick.length > 2);
   go();
 }
 function choose(h: HeroId): void {
@@ -117,6 +143,21 @@ function tell(): void {
   }
 }
 
+/** What a phone shows around the picture instead of the bars on it. */
+const shown: Record<string, string> = {};
+function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
+function around(): void {
+  const s = sim.s;
+  const f = s.fighters[ME];
+  const left = Math.max(0, Math.ceil((s.phase === 'count' ? 240 * HZ : s.left) / HZ));
+  put('n-blue', `${s.lives[0]}`);
+  put('n-orange', `${s.lives[1]}`);
+  put('clock', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+  put('b-jump', canRescue() ? T.back : T.jump);
+  const k = `${Math.round((f.cd / STATS[f.hero].cd) * 100)}%`;
+  if (shown.cd !== k) { shown.cd = k; $('b-trick').style.setProperty('--cd', k); }
+}
+
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = before ? Math.min(0.1, (now - before) / 1000) : 0;
@@ -132,7 +173,14 @@ function frame(now: number): void {
       tell();
     }
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
-    if ((tipIn -= dt) <= 0) { tipIn = 9; $('tip').textContent = T.tips[tip++ % T.tips.length]; }
+    if ((tipIn -= dt) <= 0) {
+      tipIn = 9;
+      const tips = touch ? T.tipsTouch : T.tips;
+      // A phone has no room to spare: there every tip comes once.
+      if (touch && tip >= tips.length) $('help').hidden = true;
+      else $('tip').textContent = tips[tip++ % tips.length];
+    }
+    if (touch) around();
   }
   stage.draw(sim, ME, sim.s.phase === 'over' ? 1 : owed, dt);
 }
@@ -159,9 +207,11 @@ void load().then(() => {
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
   $('on').addEventListener('click', go);
+  $('hold').addEventListener('click', pause);
+  setTouch(touch);
   for (const id of ['other', 'leave']) $(id).addEventListener('click', () => show('title'));
   addEventListener('resize', () => stage.fit());
-  addEventListener('blur', () => { if (mode === 'play') pause(); });
+  addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
   // For the tests, which look at the state and cannot wait for a whole round.
   Object.assign(globalThis, { brawl: { get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; } } });

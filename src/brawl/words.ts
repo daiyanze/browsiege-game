@@ -7,7 +7,10 @@ export const T = {
   won: '蓝队赢了', lost: '橙队赢了', draw: '平局',
   search: '搜索', button: '加载更多', broken: '盾碎了',
   charged: '蓄满', tips: ['被打得越多，百分比越高，下一次飞得越远', '掉出去了？按住 W 再按 K 回来', '按住 J 蓄力，松开打得更重', '对手举盾时，蓄力重击能把盾打碎', '空中按住 S 再按 J，可以把人砸下去'],
-  stats: ['角色', '把人打出界', '被打出界', '打出的伤害'],
+  backIn: (n: number) => `${n} 秒后回来`, back: '回场', jump: '跳',
+  first: '把对手打飞出窗口。按 Esc 暂停', firstTouch: '把对手打飞出窗口',
+  tipsTouch: ['左手推向上或下，再按“打”，能上挑或下砸', '掉出去了？跳两次后再按一下就是回场', '按住“打”蓄力，松开打得更重', '被打得越多，百分比越高，下一次飞得越远'],
+  stats: ['角色', '击飞', '出界', '伤害'],
   size: { light: '轻', middle: '中', heavy: '重' },
 };
 export const RESCUES: Record<Rescue, string> = { fly: '向上飞一段', hook: '用绳子拉回平台', dash: '向上猛冲' };

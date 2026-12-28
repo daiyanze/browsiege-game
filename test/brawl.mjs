@@ -1,6 +1,6 @@
-// The brawl: the rules on their own, then the page with a keyboard.
-// Needs `node build.mjs --brawl` first. `rules` or `keys` runs one part.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+// The brawl: the rules on their own, then the page with a keyboard and on emulated phones.
+// Needs `node build.mjs --brawl` first. `rules`, `keys` or `touch` runs one part.
+import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -159,6 +159,73 @@ if (part('keys')) {
   await page.click('#again');
   check('again starts anew', await page.evaluate(() => brawl.mode === 'play' && brawl.sim.s.phase === 'count'));
   check('no errors', !errors.length, errors.join(' | '));
+  await browser.close();
+}
+/** One phone from the start to the end, with real touches of several fingers. */
+async function phone(browser, device, name) {
+  const context = await browser.newContext({ ...devices[device] });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(pathToFileURL('dist-brawl/index.html').href);
+  await page.waitForSelector('#heroes button');
+  const ok = (what, good, extra) => check(`${name}: ${what}`, good, extra);
+  const inside = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), sel);
+  ok('start and all heroes on one screen', (await inside('#start')) && (await inside('#heroes button')) && (await page.evaluate(() => document.getElementById('title').scrollWidth <= innerWidth)));
+  await page.tap('[data-hero=shark]');
+  await page.tap('#start');
+  await page.evaluate(() => { const s = brawl.sim.s; s.phase = 'play'; s.left = 9999; for (const f of s.fighters) { f.human = true; if (f.id) f.out = 1e9; } Object.assign(s.fighters[0], { x: 700, y: 850, on: 0 }); });
+  ok('all buttons in reach, none on another', (await inside('#pad [data-b]')) && await page.evaluate(() => { const r = [...document.querySelectorAll('#pad [data-b]')].map((e) => e.getBoundingClientRect()); return r.every((a, i) => r.every((b, j) => i === j || Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2) > (a.width + b.width) / 2)); }));
+  const cdp = await context.newCDPSession(page);
+  const fingers = {};
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: Object.entries(fingers).map(([id, [x, y]]) => ({ id: +id, x, y })) });
+  const put = (id, x, y) => { const had = fingers[id]; fingers[id] = [x, y]; return send(had ? 'touchMove' : 'touchStart'); };
+  // An end names the fingers that are let go.
+  const lift = (id) => { const [x, y] = fingers[id]; delete fingers[id]; return cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ id, x, y }] }); };
+  const at = async (b) => { const r = await page.locator(`#b-${b}`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const when = (what, f) => page.waitForFunction(f, null, { timeout: 4000 }).then(() => ok(what, true), async () => ok(what, false, JSON.stringify(await page.evaluate(() => { const { x, y, on, jumps, act } = brawl.sim.s.fighters[0]; return { x, y, on, jumps, act }; }))));
+  const { width, height } = page.viewportSize();
+  const [sx, sy] = [width * 0.2, height - 90];
+  await put(1, sx, sy); await put(1, sx + 40, sy);
+  await when('the stick walks', () => brawl.sim.s.fighters[0].x > 760);
+  await put(2, ...(await at('hit')));
+  await when('and the other thumb charges meanwhile', () => { const f = brawl.sim.s.fighters[0]; return f.act.do === 'charge' && f.act.t > 10; });
+  await lift(2);
+  await when('letting go strikes', () => brawl.sim.s.fighters[0].act.do === 'swing');
+  await when('and it ends', () => brawl.sim.s.fighters[0].act.do === 'free');
+  await put(1, sx + 4, sy - 44); await put(2, ...(await at('hit')));
+  await when('stick up strikes upwards', () => brawl.sim.s.fighters[0].act.swing === 'up');
+  await lift(2); await lift(1);
+  await page.waitForFunction(() => brawl.sim.s.fighters[0].act.do === 'free');
+  await put(3, ...(await at('guard')));
+  await when('the shield goes up', () => brawl.sim.s.fighters[0].act.do === 'guard');
+  await lift(3);
+  await page.evaluate(() => Object.assign(brawl.sim.s.fighters[0], { x: 150, y: 700, on: -1, jumps: 2, vx: 0, vy: 0, act: { do: 'free' }, rescued: false }));
+  await page.waitForFunction(() => document.getElementById('b-jump').textContent === '回场').catch(() => {});
+  await put(1, sx, sy); await put(1, sx + 44, sy); await put(4, ...(await at('jump')));
+  await when('the third jump is the way back', () => brawl.sim.s.fighters[0].rescued || brawl.sim.s.fighters[0].on === 0);
+  await lift(4);
+  await when('and it gets there', () => brawl.sim.s.fighters[0].on === 0);
+  await lift(1);
+  const [w, h] = [height, width];
+  await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200);
+  ok('turned round everything still fits', (await inside('#pad [data-b]')) && await page.evaluate(() => { const c = document.getElementById('stage'); return Math.abs(c.width / c.height - innerWidth / innerHeight) < 0.02; }));
+  await page.setViewportSize({ width, height });
+  await page.tap('#hold');
+  ok('the pause button', await page.locator('#pause').isVisible());
+  await page.tap('#on');
+  await page.evaluate(() => { const s = brawl.sim.s; s.lives = [3, 1]; Object.assign(s.fighters[6], { out: 0, y: 2000 }); });
+  await page.waitForSelector('#done:not([hidden])');
+  await page.locator('#again').scrollIntoViewIfNeeded();
+  await page.tap('#again');
+  ok('the end and again', await page.evaluate(() => brawl.mode === 'play' && brawl.sim.s.phase === 'count'));
+  ok('no errors', !errors.length, errors.join(' | '));
+  await context.close();
+}
+if (part('touch')) {
+  const browser = await chromium.launch();
+  await Promise.all([phone(browser, 'iPhone 13', 'upright'), phone(browser, 'iPhone 13 landscape', 'lying'), phone(browser, 'iPhone SE', 'small'), phone(browser, 'Pixel 7 landscape', 'android')]);
   await browser.close();
 }
 console.log(failures ? `${failures} failed` : 'all passed');
