@@ -92,7 +92,7 @@ export interface WeaponDef {
   /** For the weapon slot: one Chinese character, up to about 7 Latin letters. */
   short: Words;
   about: Words;
-  /** Damage per hit at level 1. Levels 2 to 5 multiply it by 1.5, 2.2, 3.1 and 4.2. */
+  /** Damage per hit at level 1. Levels 2 to 5 multiply it by 1.6, 2.4, 3.3 and 4.4. */
   dmg: number;
   /** Seconds between two shots. */
   cd: number;
