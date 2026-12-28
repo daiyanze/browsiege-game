@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>打下线：6 对 6 网页大混战</title>
+<meta name="claude:search" content="打下线是一款 6 对 6 的横版平台格斗小游戏。选一个像素动物，带五个电脑队友，在网页拼成的平台上把对手打飞出窗口。用键盘玩，有三档难度和 12 个角色。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--blue)}
+body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:20px;overflow:auto;text-align:center}
+#title{background:var(--blue)}
+#pause,#done{background:#1b2a8ae6}
+#done[data-end=lost]{background:#7a3208e8}
+h1,h2{margin:0;font-weight:900;line-height:1.05;letter-spacing:-.02em}
+h1{font-size:clamp(44px,11vmin,96px);text-shadow:0 .06em 0 var(--hot)}
+h2{font-size:clamp(40px,10vmin,80px)}
+p{margin:0;text-wrap:balance}
+.lead{font-size:18px;font-weight:600}
+#heroes{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;width:min(860px,100%)}
+#heroes button{display:grid;justify-items:center;padding:6px 0 8px;border-radius:14px;background:var(--paper);color:var(--ink)}
+#heroes button:hover{background:#ffeeb0}
+#heroes img{width:87px;height:102px;image-rendering:pixelated;margin-top:-14px}
+#heroes [aria-pressed=true],#levels [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 4px var(--hot)}
+#card{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 16px;width:min(860px,100%);min-height:78px;text-align:left}
+#card h3{grid-row:1/3;margin:0;font-size:32px;font-weight:900;min-width:4em}
+#card b{color:var(--sun);margin-right:10px}
+#more{font-size:15px;color:#d5dcff}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
+#levels{display:flex;gap:10px}
+#levels button,.plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
+.big{min-height:58px;padding:0 44px;border-radius:14px;background:var(--hot);font-size:23px;font-weight:900;box-shadow:0 6px 0 #a3134a}
+.big:active{translate:0 4px;box-shadow:0 2px 0 #a3134a}
+kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center;box-shadow:0 2px 0 #0005}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;font-size:15px;font-weight:600}
+#help{position:fixed;left:50%;top:clamp(48px,8.4vh,84px);translate:-50%;padding:5px 14px;border-radius:10px;background:#141b4dd9;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
+#table{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+table{border-collapse:collapse;background:#141b4dcc;border-radius:12px;overflow:hidden;font-size:16px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 16px;text-align:right}th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:#d5dcff}.blue th{border-bottom:4px solid #2f7bff}.orange th{border-bottom:4px solid #ff7a1a}
+.mine{background:var(--sun);color:var(--ink);font-weight:900}
+#touch{display:none;color:var(--sun);font-weight:800}
+@media(hover:none) and (pointer:coarse){#touch{display:block}}
+@media(max-height:760px){.panel{gap:12px}#heroes img{width:58px;height:68px;margin-top:-6px}h1{font-size:52px}}
+@media(max-width:620px){#heroes{gap:6px}#heroes img{width:44px;height:52px;margin-top:0}#heroes b{font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<p id="help" hidden><span id="tip">把对手打飞出窗口。按 Esc 暂停</span></p>
+<main id="title" class="panel" hidden>
+  <h1>打下线</h1>
+  <p class="lead">6 对 6。把对手打飞出窗口，先让对面用完 20 条命。</p>
+  <p id="touch">这个小样要用键盘玩，请在电脑上打开。</p>
+  <div id="heroes"></div>
+  <div id="card"><h3 id="name"></h3><p><b id="trick"></b><span id="about"></span></p><p id="more"></p></div>
+  <div class="row"><div id="levels"><button>轻松</button><button>普通</button><button>难</button></div><button id="start" class="big">开打</button></div>
+  <p class="keys"><span><kbd>A</kbd> <kbd>D</kbd> 走</span><span><kbd>空格</kbd> 跳，能跳两次</span><span><kbd>J</kbd> 打，按住蓄力，可加 <kbd>W</kbd> <kbd>S</kbd></span><span><kbd>K</kbd> 绝活</span><span><kbd>W</kbd>+<kbd>K</kbd> 回场</span><span><kbd>L</kbd> 举盾，空中是闪避</span><span><kbd>S</kbd> 穿下平台</span></p>
+</main>
+<section id="pause" class="panel" hidden>
+  <h2>暂停</h2>
+  <p class="keys"><span><kbd>A</kbd> <kbd>D</kbd> 走</span><span><kbd>空格</kbd> 跳</span><span><kbd>J</kbd> 打，可加 <kbd>W</kbd> <kbd>S</kbd></span><span><kbd>K</kbd> 绝活</span><span><kbd>W</kbd>+<kbd>K</kbd> 回场</span><span><kbd>L</kbd> 举盾</span><span><kbd>M</kbd> 静音</span></p>
+  <div class="row"><button id="on" class="big">继续</button><button id="leave" class="plain">换角色</button></div>
+</section>
+<section id="done" class="panel" hidden>
+  <h2 id="result"></h2>
+  <p id="score" class="lead"></p>
+  <div id="table"></div>
+  <div class="row"><button id="again" class="big">再来一局</button><button id="other" class="plain">换角色</button></div>
+</section>
+<script src="brawl.js"></script>
+</body>
+</html>
