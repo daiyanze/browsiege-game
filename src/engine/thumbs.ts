@@ -1,0 +1,86 @@
+/**
+ * Playing with two thumbs: the left one steers from wherever it lands, the right one has buttons.
+ * It reads touch events and not pointer events, because phones agree on these.
+ */
+export class Thumbs<B extends string> {
+  private stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+  private on = new Map<number, B>();
+  private tapped = new Set<B>();
+  private buttons: [B, HTMLElement][];
+  private knob: HTMLElement;
+
+  /**
+   * `pad` takes the touches and holds the buttons, each with its name in `data-b`. `base` is the
+   * stick, with its knob inside. `wake` runs in a touch, the only place where a phone lets sound begin.
+   * `reach` is how far the knob goes, `side` how much of the width, from the left, belongs to the stick.
+   */
+  constructor(private pad: HTMLElement, private base: HTMLElement, wake: () => void, private reach = 46, side = 0.55) {
+    this.knob = base.firstElementChild as HTMLElement;
+    this.buttons = ([...pad.querySelectorAll('[data-b]')] as HTMLElement[]).map((el) => [el.dataset.b as B, el]);
+    const listen = (type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', fn: (e: TouchEvent) => void) =>
+      pad.addEventListener(type, (e) => { e.preventDefault(); fn(e); this.show(); }, { passive: false });
+    listen('touchstart', (e) => {
+      wake();
+      // A finger whose end never arrived must not hold anything for ever.
+      const there = new Set(Array.from(e.touches, (t) => t.identifier));
+      if (this.stick && !there.has(this.stick.id)) this.stick = null;
+      for (const id of [...this.on.keys()]) if (!there.has(id)) this.on.delete(id);
+      for (const t of Array.from(e.changedTouches)) {
+        const b = this.under(t.clientX, t.clientY, 1.25);
+        if (b) this.press(t.identifier, b);
+        else if (!this.stick && t.clientX < innerWidth * side) this.stick = { id: t.identifier, x: t.clientX, y: t.clientY, dx: 0, dy: 0 };
+      }
+    });
+    listen('touchmove', (e) => {
+      for (const t of Array.from(e.changedTouches)) {
+        if (this.stick?.id === t.identifier) this.pull(this.stick, t.clientX, t.clientY);
+        else if (this.on.has(t.identifier)) {
+          // A thumb may slide from one button to the next.
+          const b = this.under(t.clientX, t.clientY, 1);
+          if (b && b !== this.on.get(t.identifier)) this.press(t.identifier, b);
+        }
+      }
+    });
+    for (const type of ['touchend', 'touchcancel'] as const) listen(type, (e) => {
+      for (const t of Array.from(e.changedTouches)) { if (this.stick?.id === t.identifier) this.stick = null; this.on.delete(t.identifier); }
+    });
+  }
+  private press(id: number, b: B): void { this.on.set(id, b); this.tapped.add(b); }
+  private pull(s: NonNullable<typeof this.stick>, x: number, y: number): void {
+    s.dx = x - s.x;
+    s.dy = y - s.y;
+    // The middle comes along, so that turning round never takes a long way back.
+    const d = Math.hypot(s.dx, s.dy);
+    if (d > this.reach) { const k = (d - this.reach) / d; s.x += s.dx * k; s.y += s.dy * k; s.dx -= s.dx * k; s.dy -= s.dy * k; }
+  }
+  /** The button nearest to a finger, if it is within `k` times its size. */
+  private under(x: number, y: number, k: number): B | null {
+    let best: B | null = null;
+    let least = 1;
+    for (const [b, el] of this.buttons) {
+      const r = el.getBoundingClientRect();
+      const d = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) / ((r.width / 2) * k);
+      if (d < least) { least = d; best = b; }
+    }
+    return best;
+  }
+  private show(): void {
+    const s = this.stick;
+    const r = this.pad.getBoundingClientRect();
+    this.base.classList.toggle('on', !!s);
+    this.base.style.transform = s ? `translate(${s.x - r.left - this.base.offsetLeft - this.base.offsetWidth / 2}px,${s.y - r.top - this.base.offsetTop - this.base.offsetHeight / 2}px)` : '';
+    this.knob.style.transform = s ? `translate(${s.dx}px,${s.dy}px)` : '';
+    const now = new Set(this.on.values());
+    for (const [b, el] of this.buttons) el.classList.toggle('on', now.has(b));
+  }
+
+  /** How far the stick is from its middle, in CSS pixels, at most `reach`. */
+  get pulled(): { dx: number; dy: number } | null { return this.stick; }
+  /** The buttons that are down, or were since the last time. Call once a step. */
+  take(): Set<B> {
+    const now = new Set<B>([...this.on.values(), ...this.tapped]);
+    this.tapped.clear();
+    return now;
+  }
+  clear(): void { this.stick = null; this.on.clear(); this.tapped.clear(); this.show(); }
+}
