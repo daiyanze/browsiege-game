@@ -72,6 +72,24 @@ if (part('rules')) {
     check('down drops through it', a.on === 0, String(a.on));
   }
   {
+    const hurt = duel('badger'); Object.assign(hurt.b, { y: 700, on: -1, jumps: 2 }); Object.assign(hurt.a, { y: 700, on: -1 });
+    press(hurt.sim, { hit: true }, 2); press(hurt.sim, {}, 12);
+    check('a blow in the air gives no jump back', hurt.b.pct > 0 && hurt.b.jumps === 2);
+    const frog = duel('frog', 200); Object.assign(frog.a, { y: 700, on: -1, jumps: 2 }); press(frog.sim, { trick: true }, 2);
+    for (let i = 0; i < 90 && frog.a.act.do === 'trick'; i++) press(frog.sim, {});
+    check("nor does the frog's trick", frog.b.pct > 0 && frog.a.jumps === 2, String(frog.a.jumps));
+    // Whole rounds with somebody who keeps pressing jump, and nobody ever jumps three times without landing.
+    let most = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = new Sim(seed, [0]); const n = Array(12).fill(0);
+      for (let i = 0; i < 9000 && s.s.phase !== 'over'; i++) {
+        s.step({ 0: { ...idle(), jump: i % 14 < 5, trick: i % 90 === 0, hit: i % 40 < 3, x: Math.floor(i / 70) % 3 - 1 } });
+        for (const e of s.events) { if (['land', 'back', 'ko'].includes(e.e)) n[e.id] = 0; else if (e.e === 'jump') most = Math.max(most, ++n[e.id]); }
+      }
+    }
+    check('never more than two jumps without landing', most === 2, String(most));
+  }
+  {
     const { sim, a, events } = { ...duel('badger', 400), events: [] };
     press(sim, { hit: true }, 2); events.push(...press(sim, {}, 17)); press(sim, { hit: true }, 1); events.push(...press(sim, {}, 14));
     check('a blow pressed a little early still comes', events.filter((e) => e.e === 'swing').length === 2 || a.act.do === 'swing');
@@ -201,6 +219,9 @@ async function phone(browser, device, name) {
   await put(3, ...(await at('guard')));
   await when('the shield goes up', () => brawl.sim.s.fighters[0].act.do === 'guard');
   await lift(3);
+  await page.evaluate(() => Object.assign(brawl.sim.s.fighters[0], { x: 900, y: 300, on: -1, jumps: 2, vx: 0, vy: 0, act: { do: 'free' }, rescued: false }));
+  await put(5, ...(await at('jump'))); await page.waitForTimeout(150); await lift(5);
+  ok('over the page a third press does nothing', !(await page.evaluate(() => brawl.sim.s.fighters[0].rescued)));
   await page.evaluate(() => Object.assign(brawl.sim.s.fighters[0], { x: 150, y: 700, on: -1, jumps: 2, vx: 0, vy: 0, act: { do: 'free' }, rescued: false }));
   await page.waitForFunction(() => document.getElementById('b-jump').textContent === '回场').catch(() => {});
   await put(1, sx, sy); await put(1, sx + 44, sy); await put(4, ...(await at('jump')));

@@ -390,7 +390,8 @@ export class Sim {
       o.vy = -Math.sin(a) * force;
       if (o.on >= 0 && o.vy > 0) o.vy *= -0.7;
       if (o.vy < 0) o.on = -1;
-      o.jumps = Math.max(1, Math.min(o.jumps, 1));
+      // Whoever is knocked off the ground has the second jump left. In the air nobody gets one back.
+      o.jumps = Math.max(1, o.jumps);
       o.rescued = o.dodged = false;
       o.stun = Math.max(0.12, force * FLIGHT.stun);
       o.face = -dir;
@@ -590,7 +591,7 @@ export class Sim {
         const o = a.prey >= 0 ? this.s.fighters[a.prey] : null;
         if (!o || o.out) {
           const next = a.n < m.hops ? this.nearest(f, m.reach, a.hit) ?? (a.n ? this.nearest(f, m.reach * 0.6) : null) : null;
-          if (!next) { f.jumps = Math.min(f.jumps, 1); f.rescued = false; done(); return [1, 1]; }
+          if (!next) { f.jumps = Math.max(1, f.jumps); f.rescued = false; done(); return [1, 1]; }
           a.prey = next.id;
           a.t = 1;
           return [0, 0];
@@ -639,7 +640,7 @@ export class Sim {
             f.x = p[0]; f.y = p[1];
             f.pct = Math.max(0, f.pct - Math.max(0, f.pct - p[2]) * m.share);
             f.on = PLATS.findIndex((q) => Math.abs(q.y - f.y) < 1 && f.x >= q.x && f.x <= q.x + q.w);
-            if (f.on >= 0) this.stand(f, f.on); else f.jumps = 1;
+            if (f.on >= 0) this.stand(f, f.on); else f.jumps = Math.max(1, f.jumps);
           }
           f.vx = f.vy = 0;
           f.lag = 0;

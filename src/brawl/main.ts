@@ -1,5 +1,5 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
-import { HEROES, HZ, STATS, type HeroId } from './data';
+import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';
 import { Stage, load, picture } from './render';
 import { Sim, idle, type Input } from './sim';
 import { Sound } from './sound';
@@ -58,13 +58,13 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => held.delete(e.code));
 const down = (k: string) => tapped.has(k) || [...held].some((c) => KEYS[c] === k);
-/** Whether another jump would do nothing, and getting back is still to be had. */
-const canRescue = () => { const f = sim.s.fighters[ME]; return f.on < 0 && f.jumps >= 2 && !f.rescued && !f.out; };
+/** Whether the player is off the page with both jumps gone, and getting back is still to be had. */
+const canRescue = () => { const f = sim.s.fighters[ME]; return (f.x < FLOOR.x || f.x > FLOOR.x + FLOOR.w || f.y > FLOOR.y) && f.on < 0 && f.jumps >= 2 && !f.rescued && !f.out; };
 let rescuing = false;
 function read(): Input {
   if (touch) {
     const i = thumbs.read();
-    // With thumbs the third jump is the way back, so that nobody has to press two things while falling.
+    // With thumbs a third press is the way back, but only off the page, so that nobody has to press two things while falling.
     if (!i.jump) rescuing = false;
     else if (!sim.s.fighters[ME].was.jump && canRescue()) rescuing = true;
     return rescuing ? { ...i, jump: true, y: 1, trick: true } : i;

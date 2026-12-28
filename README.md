@@ -210,8 +210,9 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `src/brawl/data.ts` 是全部数值：平台、体型、普通攻击、绝活、回场。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
 - 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，随机只来自种子，状态 `s` 是纯数据，存成文本再用 `Sim.from` 读回后结果完全一样。
 - 角色只用现有的四张侧面图（站立、两步走路、攻击），其他姿势在 `render.ts` 的 `fighter()` 里用压扁、拉长、旋转得到。
+- 一次离地最多跳两次，落地才恢复；空中挨打或放绝活都不会多给一次。
 - 普通攻击全员共用一套，按轻、中、重三档体型调快慢、伤害和推力。每个角色有一个绝活，回场分飞、钩、冲三类。
 - 加角色：`data.ts` 的 `HEROES`、`STATS`、`TRICKS`，`sim.ts` 的 `trick()`，`bots.ts` 的 `WORTH`，`words.ts` 的 `HERO`；有新道具画面时再加 `render.ts` 的 `tool()`。现在一局正好用满 12 个角色。
 - 调平衡：`node tools/brawl/balance.mjs [局数] [蓝队水平] [橙队水平] [你的水平，-1 是站着不动]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
-- 手机：`touch.ts` 是摇杆和四个按键，只读 touch 事件。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。空中两次跳都用完后，再按“跳”就是回场。碰屏幕切到触屏，按键盘切回来。
+- 手机：`touch.ts` 是摇杆和四个按键，只读 touch 事件。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
 - 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
