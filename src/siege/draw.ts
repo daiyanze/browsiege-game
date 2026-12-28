@@ -33,6 +33,15 @@ export interface Look { ghost: Ghost | null; picked: number; drag: number; build
 
 interface Fx { t: number; life: number; draw: (g: CanvasRenderingContext2D, k: number) => void; under?: boolean }
 
+/** Bold words around the middle of a spot, smaller if they are too long for it. */
+function label(g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, most: number): void {
+  g.textAlign = 'center';
+  g.font = `900 ${size}px ${FONT}`;
+  const w = g.measureText(s).width;
+  if (w > most) { g.font = `900 ${(size * most) / w}px ${FONT}`; y -= size * 0.36 * (1 - most / w); }
+  g.fillText(s, x, y);
+}
+
 export class Board {
   c = 40;
   /** The map on its side. */
@@ -130,9 +139,7 @@ export class Board {
     g.drawImage(p.img, x - (p.w * k) / 2, y - p.h * k, p.w * k, p.h * k);
     if (kind === 'boss') {
       g.fillStyle = '#fff';
-      g.font = `900 ${20 * k}px ${FONT}`;
-      g.textAlign = 'center';
-      g.fillText(T.ad, x, y - 14 * k);
+      label(g, T.ad, x, y - 14 * k, 20 * k, p.w * k * 0.8);
     }
     return p.h * k;
   }
@@ -159,7 +166,7 @@ export class Board {
       g.fillStyle = '#b9c1de';
       for (let i = 0; Y + c * (0.39 + i * 0.17) < Y + H - c * 0.1; i++) g.fillRect(X + c * 0.16, Y + c * (0.39 + i * 0.17), (W - c * 0.32) * (i % 3 === 1 ? 0.65 : 1), c * 0.08);
     } else {
-      g.fillStyle = '#fff'; g.font = `900 ${c * 0.28}px ${FONT}`; g.textAlign = 'center'; g.fillText('购买', X + W / 2, Y + H * 0.62);
+      g.fillStyle = '#fff'; label(g, T.buy, X + W / 2, Y + H * 0.62, c * 0.28, W * 0.86);
     }
     g.restore();
     g.strokeStyle = '#27336b';
@@ -183,7 +190,7 @@ export class Board {
     g.fillStyle = '#2f49e0'; g.beginPath(); g.roundRect(x + c * 0.04, y, c * 0.92, c * 0.84, c * 0.12); g.fill();
     g.fillStyle = '#ff3d7f'; g.strokeStyle = '#141b4d'; g.lineWidth = c * 0.05; g.lineJoin = 'round';
     g.beginPath(); g.moveTo(x - c * 0.06, y + c * 0.12); g.lineTo(x + c * 0.5, y - c * 0.42); g.lineTo(x + c * 1.06, y + c * 0.12); g.closePath(); g.stroke(); g.fill();
-    g.fillStyle = '#fff'; g.font = `900 ${c * 0.36}px ${FONT}`; g.textAlign = 'center'; g.fillText(T.home, x + c * 0.5, y + c * 0.6);
+    g.fillStyle = '#fff'; label(g, T.home, x + c * 0.5, y + c * 0.6, c * 0.36, c * 0.84);
   }
   /** A small picture of a whole level, for the list. */
   static mini(map: Level, k: number): HTMLCanvasElement {
@@ -377,7 +384,10 @@ export class Board {
     g.setLineDash([0.01, c * 0.34]);
     g.lineDashOffset = this.calm ? 0 : -((this.time * 0.8) % 0.34) * c;
     g.beginPath();
-    road.forEach(([x, y], i) => (i ? g.lineTo((x + 0.5) * c, (y + 0.5) * c) : g.moveTo((x + 0.5) * c, (y + 0.5) * c)));
+    // It starts at the edge of the way in, so that the dots stay off its sign.
+    const [[x0, y0], [x1, y1]] = road;
+    g.moveTo((x0 + 0.5 + (x1 - x0) * 0.55) * c, (y0 + 0.5 + (y1 - y0) * 0.55) * c);
+    for (const [x, y] of road.slice(1)) g.lineTo((x + 0.5) * c, (y + 0.5) * c);
     g.stroke();
     g.restore();
   }
@@ -439,8 +449,8 @@ export class Board {
     for (const [x, y] of map.starts.map(way)) {
       g.fillStyle = '#ff3d7f';
       g.beginPath(); g.roundRect((x + 0.03) * c, (y + 0.03) * c, c * 0.94, c * 0.94, c * 0.2); g.fill();
-      g.fillStyle = '#fff'; g.font = `900 ${c * 0.34}px ${FONT}`;
-      g.fillText(T.enter, (x + 0.5) * c, (y + 0.62) * c);
+      g.fillStyle = '#fff';
+      label(g, T.enter, (x + 0.5) * c, (y + 0.62) * c, c * 0.34, c * 0.84);
     }
 
     for (const [x, y] of map.pits.map(way)) {

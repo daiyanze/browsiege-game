@@ -6,9 +6,8 @@ export type BlockKind = 'image' | 'card' | 'button';
 export type Wave = [FoeKind, number, number, number][];
 /** A map is laid out for a wide screen, foes going from left to right. On an upright one it is shown on its side. */
 export interface Level {
+  /** Its name and the line about it are in words.ts. */
   id: string;
-  name: string;
-  about: string;
   cols: number;
   rows: number;
   starts: Cell[];
@@ -195,7 +194,7 @@ function draw(text: string): Pick<Level, 'cols' | 'rows' | 'starts' | 'home' | '
 
 export const LEVELS: Level[] = [
   {
-    id: 'shop', name: '商品页', about: '一个入口，空地多，适合练手',
+    id: 'shop',
     cols: 18, rows: 10, starts: [[0, 4]], home: [17, 5],
     pits: [[4, 8], [8, 1], [12, 8]],
     walls: [],
@@ -215,7 +214,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'forum', name: '评论区', about: '两个入口，两边都要守',
+    id: 'forum',
     cols: 20, rows: 11, starts: [[0, 1], [0, 9]], home: [19, 5],
     pits: [[4, 5], [9, 2], [9, 8], [14, 5]],
     walls: [[1, 4, 2, 3], [6, 5, 3, 1]],
@@ -237,7 +236,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'checkout', name: '结算页', about: '长走廊加岔路，中途就有一个首领',
+    id: 'checkout',
     cols: 22, rows: 12, starts: [[0, 2], [0, 9]], home: [21, 6],
     pits: [[5, 1], [5, 10], [10, 5], [10, 6], [16, 2], [16, 9]],
     walls: [[2, 5, 6, 2], [13, 4, 1, 4], [18, 3, 1, 2], [18, 7, 1, 2]],
@@ -261,7 +260,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'search', name: '搜索页', about: '首页在正中间，两头夹击',
+    id: 'search',
     ...draw(`
       .....................
       ...#######.#######...
@@ -291,7 +290,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'album', name: '相册', about: '八张大图随便搬，从左上角守到右下角',
+    id: 'album',
     ...draw(`
       >...................
       ....................
@@ -322,7 +321,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'live', name: '直播页', about: '三面都有入口，轮流来',
+    id: 'live',
     ...draw(`
       ....>................
       ..........c..........
@@ -354,7 +353,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'download', name: '下载站', about: '满地是坑，敌人又重又多',
+    id: 'download',
     ...draw(`
       .....o.......o......
       .........o.......o..
@@ -384,7 +383,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'admin', name: '后台', about: '来回四条长走廊，先把墙上的缺口堵上',
+    id: 'admin',
     ...draw(`
       >.....................
       ..............b.......
@@ -417,7 +416,7 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'trends', name: '排行榜', about: '最后一关：三个入口，三次首领',
+    id: 'trends',
     ...draw(`
       ...........>..........
       >.....o...............

@@ -215,7 +215,7 @@ function hud(): void {
   const wave = Math.min(sim.map.waves.length, s.phase === 'build' ? s.wave + 1 : s.wave);
   text('wave', T.wave(wave, sim.map.waves.length));
   text('road', T.road(sim.paths().map((r) => r.length - 1)));
-  text('level', T.level(level + 1, sim.map.name));
+  text('level', T.level(level + 1, T.levels[sim.map.id][0]));
   const p = petNow();
   if (picked && !p) picked = 0;
   hide('info', !p);
@@ -223,7 +223,7 @@ function hud(): void {
     text('who', T.animals[p.kind][0]);
     text('does', T.animals[p.kind][1]);
     $('rank').style.background = RANK[p.lv];
-    text('rank', `${p.lv + 1} 级`);
+    text('rank', T.rank(p.lv + 1));
     const cost = sim.raiseCost(p);
     text('raise', cost ? T.raise(cost) : T.top);
     $<HTMLButtonElement>('raise').disabled = !cost || s.money < cost;
@@ -244,7 +244,7 @@ function hud(): void {
   }
   // What comes next, or what the picked animal does.
   const told = shop ?? over;
-  const line = told ? T.animals[told].join('：') : '';
+  const line = told ? T.animals[told].join(T.colon) : '';
   hide('coming', !!line);
   hide('about', !line);
   text('about', line);
@@ -396,6 +396,15 @@ function card(k: Kind): HTMLButtonElement {
   b.append(board.face(k), name, cost);
   return b;
 }
+/** Puts the words of this language into the page. */
+function say(): void {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-label]'))) { const s = T[el.dataset.label as 'title']; el.setAttribute('aria-label', s); if (el.tagName !== 'CANVAS') el.title = s; }
+  text('of', T.swapSub(KINDS.length, TEAM));
+  // On the website, <html data-hall> says where the list of games is.
+  const { hall } = document.documentElement.dataset;
+  for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
+}
 /** Fills the bar under the map, and the row on the title. */
 function bar(): void {
   over = null;
@@ -443,8 +452,8 @@ function mark(say = ''): void {
     b.addEventListener('click', () => choose(k));
     return b;
   }));
-  text('told', say || `${T.animals[told][0]}：${T.animals[told][1]}`);
-  text('facts', say ? '' : [T.cost(ANIMALS[told].cost), ...(ANIMALS[told].air ? [T.flies] : [])].join('，'));
+  text('told', say || `${T.animals[told][0]}${T.colon}${T.animals[told][1]}`);
+  text('facts', say ? '' : [T.cost(ANIMALS[told].cost), ...(ANIMALS[told].air ? [T.flies] : [])].join(T.comma));
   $<HTMLButtonElement>('ready').disabled = !team.length;
 }
 /** The roster, from the title or after a round. */
@@ -466,15 +475,16 @@ function ready(): void {
 const img = new Image();
 img.onload = () => {
   board = new Board(board$, img);
+  say();
   bar();
   roster();
   LEVELS.forEach((l, i) => {
     const b = document.createElement('button');
     b.dataset.level = l.id;
     const name = document.createElement('b');
-    name.textContent = T.level(i + 1, l.name);
+    name.textContent = T.level(i + 1, T.levels[l.id][0]);
     const about = document.createElement('span');
-    about.textContent = `${T.waves(l.waves.length)}，${l.about}`;
+    about.textContent = `${T.waves(l.waves.length)}${T.comma}${T.levels[l.id][1]}`;
     const mine = document.createElement('i');
     mine.id = `best${i}`;
     b.append(Board.mini(l, 16), name, about, mine);
@@ -494,7 +504,7 @@ img.onload = () => {
   let own = false;
   (window as unknown as Record<string, unknown>).__siege = {
     get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
-    byHand() { own = true; }, tick,
+    byHand() { own = true; }, tick, pick(id: number) { picked = id; },
   };
   const frame = (now: number) => {
     requestAnimationFrame(frame);

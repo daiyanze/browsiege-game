@@ -13,7 +13,7 @@ function play(map, kind, hard) {
     if (sim.s.phase === 'build' || sim.s.tick % 90 === 0) while (!bot.act(sim));
     if (sim.s.phase === 'build') sim.call();
     sim.step();
-    if (sim.s.tick > 3600 * 60) throw new Error(`never ended: ${kind}, ${map.name}`);
+    if (sim.s.tick > 3600 * 60) throw new Error(`never ended: ${kind}, ${map.id}`);
   }
   return sim;
 }

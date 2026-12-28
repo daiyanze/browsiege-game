@@ -1,5 +1,5 @@
 // The tower defence: the rules on their own, then the page with a mouse and on an emulated phone.
-// Needs `node build.mjs --siege` first. `rules`, `mouse` or `touch` runs one part.
+// Needs `node build.mjs --siege` first. `rules`, `mouse`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
@@ -24,7 +24,7 @@ if (part('rules')) {
   for (const map of LEVELS) {
     const sim = new Sim(map);
     const all = [...map.starts, map.home, ...map.pits, ...map.walls.flatMap((w) => cells(...w)), ...map.blocks.flatMap(([, ...r]) => cells(...r))];
-    check(`${map.name}: nothing overlaps or sticks out, and every entrance has a road`, new Set(all.map(String)).size === all.length && all.every(([x, y]) => sim.inside(x, y)) && sim.paths().every((r) => r.length > 1), `${map.cols} x ${map.rows}`);
+    check(`${map.id}: nothing overlaps or sticks out, and every entrance has a road`, new Set(all.map(String)).size === all.length && all.every(([x, y]) => sim.inside(x, y)) && sim.paths().every((r) => r.length > 1), `${map.cols} x ${map.rows}`);
   }
   // The first level: a pit at (12, 8), a card at (8, 4) to (8, 6).
   {
@@ -135,19 +135,19 @@ if (part('rules')) {
       if (sim.s.phase === 'build') sim.call();
       sim.step();
     }
-    check(`${map.name} can be won (${style})`, sim.s.phase === 'won', `${sim.s.lives} lives, ${(sim.s.tick / HZ).toFixed(0)} s`);
+    check(`${map.id} can be won (${style})`, sim.s.phase === 'won', `${sim.s.lives} lives, ${(sim.s.tick / HZ).toFixed(0)} s`);
   }
 }
 
 const url = pathToFileURL(resolve('dist-siege/index.html')).href;
-const browser = part('mouse') || part('touch') ? await chromium.launch() : null;
-async function open(options) {
+const browser = part('mouse') || part('touch') || part('words') ? await chromium.launch() : null;
+async function open(options, at = url) {
   const page = await (await browser.newContext(options)).newPage();
   page.setDefaultTimeout(5000);
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
-  await page.goto(url);
+  await page.goto(at);
   await page.waitForFunction('window.__siege');
   /** Middle of a cell, on the screen. */
   page.cell = (x, y) => page.evaluate(([x, y]) => { const r = document.getElementById('board').getBoundingClientRect(); const [u, v] = __siege.board.toPicture(x, y); return [r.left + u, r.top + v]; }, [x, y]);
@@ -295,6 +295,53 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   check(`${name}: the wave runs`, await page.state((s) => s.phase === 'wave' && s.bugs.length > 0));
   check(`${name}: nothing sticks out`, await page.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); const d = document.getElementById('dock').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= d.top + 6 && d.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }), `${await page.evaluate(() => __siege.board.c)} px a cell`);
   check(`${name}: no errors`, !page.errors.length, page.errors.join(' | '));
+}
+// Every language: nothing is missing, cut off or left in Chinese.
+if (part('words')) {
+  const { readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  for (const lang of ['zh-CN', 'en', 'fr', 'de', 'pt-BR']) {
+    const file = resolve(`dist-siege/test-${lang}.html`);
+    writeFileSync(file, readFileSync('dist-siege/index.html', 'utf8').replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
+    for (const [size, options] of [['wide', { viewport: { width: 1280, height: 800 } }], ['iPhone-14', { ...devices['iPhone 14'], defaultBrowserType: undefined }], ['iPhone-SE', { ...devices['iPhone SE'], defaultBrowserType: undefined }]]) {
+      const page = await open(options, pathToFileURL(file).href);
+      const bad = [];
+      const look = async (what) => {
+        await page.waitForTimeout(60);
+        await page.screenshot({ path: `test/out/siege-${lang}-${size}-${what}.png` });
+        bad.push(...(await page.evaluate(([what, zh]) => {
+          const out = [];
+          for (const e of document.querySelectorAll('button,a,b,i,span,p,h1,h2,li,#toast,#tip')) {
+            const r = e.getBoundingClientRect();
+            if (!r.width || getComputedStyle(e).visibility === 'hidden' || !e.textContent.trim() || e.closest('#levels,#all') && (r.top > innerHeight || r.bottom < 0)) continue;
+            const s = e.textContent.trim().slice(0, 30);
+            if (r.left < -1 || r.right > innerWidth + 1) out.push(`${what}: ${e.id || e.tagName} sticks out (${s})`);
+            if (getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1) out.push(`${what}: ${e.id || e.tagName} is cut off (${s})`);
+            const box = e.parentElement.getBoundingClientRect();
+            if (e.parentElement.tagName === 'BUTTON' && (r.right > box.right + 1 || r.left < box.left - 1)) out.push(`${what}: ${e.id || e.tagName} leaves its button (${s})`);
+            if (!zh && /[\u3000-\u9fff\uff00-\uffef]|undefined/.test(e.textContent)) out.push(`${what}: ${e.id || e.tagName} is not translated (${s})`);
+          }
+          return out;
+        }, [what, lang === 'zh-CN']))); 
+      };
+      await look('title');
+      await page.evaluate(() => document.getElementById('swap').click());
+      // The longest line about an animal, and the longest line about the team.
+      for (const k of ['llama', 'croc']) { await page.evaluate((k) => { document.querySelector(`#all [data-kind=${k}]`).focus(); }, k); await look(`team-${k}`); }
+      await page.evaluate(() => { for (const b of [...document.querySelectorAll('#all [aria-pressed=true]')]) b.click(); for (const k of ['goat', 'croc', 'crab', 'duck', 'turtle', 'raccoon']) document.querySelector(`#all [data-kind=${k}]`).click(); });
+      await look('team-ground');
+      await page.evaluate(() => { document.getElementById('ready').click(); __siege.start(8); __siege.sim.s.money = 1234; });
+      await look('play');
+      await page.evaluate(() => { const { sim } = __siege; const c = sim.place('goat', 5, 5) ?? sim.place('goat', 6, 7); const g = __siege; g.pick(c.id); });
+      await look('info');
+      await page.evaluate(() => { const g = __siege; g.sim.s.pets[0].fresh = false; g.pick(0); g.byHand(); g.sim.s.wave = 14; g.sim.call(); g.sim.s.queue = []; for (let i = 0; i < 3; i++) g.tick(1 / 60); });
+      await look('clear');
+      await page.evaluate(() => { const g = __siege; g.sim.s.lives = 0; g.sim.s.phase = 'wave'; for (let i = 0; i < 90; i++) g.tick(1 / 30); });
+      await look('done');
+      check(`${lang}, ${size}: all words fit`, !bad.length && !page.errors.length, [...new Set([...bad, ...page.errors])].slice(0, 12).join(' | '));
+      await page.context().close();
+    }
+    rmSync(file);
+  }
 }
 await browser?.close();
 console.log(failures ? `${failures} failed` : 'all passed');

@@ -20,7 +20,7 @@ function play(map, act, h = hard) {
 }
 const by = (style) => { const b = new Bot(style); return (sim) => { while (!b.act(sim)); }; };
 for (const map of LEVELS.filter((_, i) => !which || i === which - 1)) {
-  console.log(`\n== ${map.name}, road ${new Sim(map).paths().map((r) => r.length - 1)}`);
+  console.log(`\n== ${map.id}, road ${new Sim(map).paths().map((r) => r.length - 1)}`);
   for (const [name, style] of Object.entries(STYLES)) {
     const r = play(map, by(style));
     const more = [0.7, 0.85, 1.15, 1.3, 1.5, 1.75].filter((k) => play(map, by(style), k * hard).won);
