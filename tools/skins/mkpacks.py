@@ -15,7 +15,7 @@ https://daiyanze.github.io/browsiege/packs.html
 免费供个人使用，可以在直播、视频和截图里出现。
 请不要转卖，也不要把图片单独拿去做商品。
 '''
-for src,id,name,about in (('crime','badger-crime','现代犯罪','墨镜、金链子和酒红外套，锤子贴了警示条。'),('cyber','badger-cyber','赛博朋克','霓虹耳机、单片目镜和发光的 DEL。'),('knight','badger-knight','中世纪','红缨头盔、罩袍和铆钉铁锤。'),('odyssey','badger-odyssey','奥德赛','金色桂冠、红披风和回纹战锤。')):
+for src,id,name,about in (('crime','badger-crime','现代犯罪','墨镜、金链子和酒红外套，锤子贴了警示条。'),('cyber','badger-cyber','赛博朋克','霓虹耳机、单片目镜和发光的 DEL。'),('knight','badger-knight','中世纪','红羽毛头盔、罩袍和铆钉铁锤。'),('odyssey','badger-odyssey','奥德赛','金色桂冠、红披风和希腊花纹战锤。')):
     d=man(id,name,about)
     for f in os.listdir(f'{HERE}/out/{src}'):shutil.copy(f'{HERE}/out/{src}/{f}',d+'/player/')
     open(d+'/LICENSE.txt','w').write(LIC)

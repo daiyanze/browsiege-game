@@ -208,7 +208,7 @@ export const game = {
     heroPage: '换一页 {n}/{all}',
     otherHero: '换角色',
     heroes: {
-      badger: { name: '平头哥', tag: '均衡', about: '不偏科，全靠武器吃饭。', cost: '生命、速度、武器都是标准水平' },
+      badger: { name: '蜜獾', tag: '均衡', about: '不偏科，全靠武器吃饭。', cost: '生命、速度、武器都是标准水平' },
       croc: { name: '鳄鱼', tag: '硬汉', about: '自动咬住身边最近的一个，很疼，咬掉就回血。', cost: '生命多，走得慢，武器伤害 {n}' },
       fox: { name: '狐狸', tag: '诱饵', about: '自动甩出钓鱼邮件，把远处的敌人钩到面前。', cost: '走得快，生命少，武器伤害 {n}' },
       kangaroo: { name: '袋鼠', tag: '复制粘贴', about: '不时复制出一个分身，替你追着打几秒。', cost: '生命少，武器伤害 {n}' },
@@ -406,7 +406,7 @@ export const game = {
       recycleBin: { name: '回收站', about: '吸血 +3%：打中时有几率回复 1 生命' },
       autoFill: { name: '自动填充', about: '吸血 +7%：打中时有几率回复 1 生命', cost: '伤害 -6%' },
       softReload: { name: '后台刷新', about: '3 秒没受伤后，每秒回复 2 生命' },
-      hardReset: { name: '重启大法', about: '每波开始时回复 35% 生命' },
+      hardReset: { name: '彻底重启', about: '每波开始时回复 35% 生命' },
       deskLink: { name: '桌面快捷方式', about: '移动速度 +5%，拾取范围 +20%' },
       turboMode: { name: '极速模式', about: '移动速度 +15%', cost: '受到的伤害 +5%' },
       backKey: { name: '后退键', about: '受伤后 1.5 秒内，移动速度 +40%' },
