@@ -1,10 +1,8 @@
 // The page around the game: picking a hero, the clock, keys and thumbs, the bars and the end.
-import { Loop } from './base/loop';
-import { Sound, type Note } from './base/sound';
-import { Thumbs } from './base/thumbs';
+import { FONT, Keys, Loop, Synth, Thumbs, keep, kept, type Note } from '../engine';
 import { BAG, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
-import { FONT, Stage, itemIcon, load, picture } from './render';
-import { Sim, idle, type Input } from './sim';
+import { Stage, itemIcon, load, picture } from './render';
+import { Sim, type Input } from './sim';
 import { HERO, ITEM, T } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -14,29 +12,22 @@ const NOTES = {
   took: ['sine', 620, 1240, 0.16, 0.09], used: ['triangle', 440, 990, 0.24, 0.1], no: ['square', 150, 110, 0.12, 0.05], warn: ['square', 520, 500, 0.09, 0.04], lit: ['square', 980, 940, 0.07, 0.045], go: ['triangle', 520, 1050, 0.3, 0.1], shut: ['sawtooth', 240, 150, 0.3, 0.08],
   boss: ['sawtooth', 70, 190, 0.7, 0.13], won: ['triangle', 520, 1320, 0.8, 0.14], lost: ['sawtooth', 280, 60, 0.9, 0.12],
 } satisfies Record<string, Note>;
-const sound = new Sound<keyof typeof NOTES>(NOTES);
+const sound = new Synth<keyof typeof NOTES>(NOTES);
 const stage = new Stage($<HTMLCanvasElement>('stage'));
-const thumbs = new Thumbs($('pad'), $('stick'), () => sound.wake());
+const thumbs = new Thumbs<Exclude<keyof Input, 'x' | 'y'>>($('pad'), $('stick'), () => sound.wake());
 
 type Mode = 'title' | 'play' | 'pause' | 'done';
 let mode: Mode = 'title';
 let hero: HeroId = 'badger';
 let level = 1;
 let sim: Sim;
-try {
-  const kept = JSON.parse(localStorage.getItem('closeall') || '{}');
-  if (HEROES.includes(kept.hero)) hero = kept.hero;
-  if ([0, 1, 2].includes(kept.level)) level = kept.level;
-} catch { /* Then the usual ones. */ }
+const old = kept('closeall');
+hero = HEROES.find((h) => h === old.hero) ?? hero;
+level = [0, 1, 2].find((n) => n === old.level) ?? level;
 
 // ---- keys and thumbs ---------------------------------------------------------------------------
-const KEYS: Record<string, string> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'hit', KeyK: 'trick', KeyL: 'item', KeyQ: 'swap' };
-const held = new Set<string>();
-/** Pressed since the last step, even if it is up again by now. */
-const tapped = new Set<string>();
-/** Of two opposite keys the one pressed last counts. */
-let side = 0;
-let depth = 0;
+type Action = 'left' | 'right' | 'up' | 'down' | Exclude<keyof Input, 'x' | 'y'>;
+const keys = new Keys<Action>({ KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'hit', KeyK: 'trick', KeyL: 'item', KeyQ: 'swap' }, () => mode === 'play', () => { if (touch) setTouch(false); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const upright = matchMedia('(orientation: portrait)');
 function setTouch(on: boolean): void {
@@ -50,26 +41,17 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
   if (e.code === 'KeyM' && !e.repeat) { mute(); return; }
-  const k = KEYS[e.code];
-  if (!k || mode !== 'play') return;
-  e.preventDefault();
-  if (e.repeat) return;
-  if (touch) setTouch(false);
-  held.add(e.code);
-  tapped.add(k);
-  if (k === 'left' || k === 'right') side = k === 'left' ? -1 : 1;
-  if (k === 'up' || k === 'down') depth = k === 'up' ? -1 : 1;
 });
-addEventListener('keyup', (e) => held.delete(e.code));
-const down = (k: string) => tapped.has(k) || [...held].some((c) => KEYS[c] === k);
-const axis = (less: string, more: string, last: number) => (down(less) && down(more) ? last : +down(more) - +down(less));
+/** In eight directions, which is what fighting moves need: a thumb is never quite straight. */
+function eight(pull: { dx: number; dy: number } | null): { x: number; y: number } {
+  if (!pull || Math.hypot(pull.dx, pull.dy) < 13) return { x: 0, y: 0 };
+  const a = Math.round(Math.atan2(pull.dy, pull.dx) / (Math.PI / 4)) * (Math.PI / 4);
+  return { x: Math.sign(Math.round(Math.cos(a) * 2)), y: Math.sign(Math.round(Math.sin(a) * 2)) };
+}
 function read(): Input {
-  if (touch) {
-    const p = thumbs.read();
-    return { ...idle(), x: p.x, y: p.y, ...Object.fromEntries(p.down.map((k) => [k, true])) };
-  }
-  const i: Input = { x: axis('left', 'right', side), y: axis('up', 'down', depth), hit: down('hit'), jump: down('jump'), trick: down('trick'), item: down('item'), swap: down('swap') };
-  tapped.clear();
+  if (touch) { const on = thumbs.take(); return { ...eight(thumbs.pulled), hit: on.has('hit'), jump: on.has('jump'), trick: on.has('trick'), item: on.has('item'), swap: on.has('swap') }; }
+  const i: Input = { x: keys.axis('left', 'right'), y: keys.axis('up', 'down'), hit: keys.down('hit'), jump: keys.down('jump'), trick: keys.down('trick'), item: keys.down('item'), swap: keys.down('swap') };
+  keys.flush();
   return i;
 }
 function mute(): void {
@@ -78,22 +60,24 @@ function mute(): void {
 }
 
 // ---- screens ---------------------------------------------------------------------------------------
-const loop = new Loop(HZ, tick, draw);
+const loop = new Loop((dt) => {
+  if (mode === 'play') loop.steps(dt, () => { if (mode === 'play') tick(); });
+  draw(loop.between, dt);
+}, HZ);
 function show(next: Mode): void {
   mode = next;
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play');
-  loop.paused = next !== 'play';
-  held.clear();
-  tapped.clear();
+  keys.clear();
   thumbs.clear();
 }
-function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.go(); }
+function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
 function pause(): void { show('pause'); $('on').focus(); }
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
-  try { localStorage.setItem('closeall', JSON.stringify({ hero, level })); } catch { /* Not kept, then. */ }
+  keep('closeall', { hero, level });
   sim = new Sim(seed, [hero, ...HEROES.filter((h) => h !== hero).slice(0, 2)], level);
+  loop.reset();
   stage.reset(sim);
   shown.clear();
   line = '';
@@ -193,12 +177,12 @@ function bars(): void {
   put('ahead', free && s.tick % 240 > 60 ? '1' : '', (v) => { $('ahead').hidden = !v; });
   // The tip of a stretch is there for its first ten seconds, unless something more pressing is to be said.
   if (tipFor !== s.at && s.locked) { tipFor = s.at; tipFrom = s.tick; }
-  const text = lineIn > 0 ? line : s.locked && s.tick - tipFrom < 600 ? (touch ? T.tipsTouch : T.tips)[tipFor] : s.at === 0 && !s.locked ? (touch ? '左手推着走，往右前进' : 'W A S D 走，J 打，空格跳，往右前进') : '';
+  const text = lineIn > 0 ? line : s.locked && s.tick - tipFrom < 600 && boss?.act.do !== 'dazed' ? (touch ? T.tipsTouch : T.tips)[tipFor] : s.at === 0 && !s.locked ? (touch ? '左手推着走，往右前进' : 'W A S D 走，J 打，空格跳，往右前进') : '';
   put('say', text, (v) => { $('say').textContent = v; $('say').hidden = !v; });
 }
 function draw(between: number, dt: number): void {
   if (!sim || mode === 'title') return;
-  stage.draw(sim, between, loop.paused ? 0 : dt);
+  stage.draw(sim, between, mode === 'play' ? dt : 0);
   bars();
 }
 
@@ -240,5 +224,5 @@ void load().then(() => {
   show('title');
   loop.start();
   // For the automated test: look inside, and start a round that is always the same.
-  (window as unknown as { closeall: unknown }).closeall = { get sim() { return sim; }, get mode() { return mode; }, begin, tick, loop };
+  (window as unknown as { closeall: unknown }).closeall = { get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start() };
 });

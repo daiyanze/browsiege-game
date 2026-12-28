@@ -1,24 +1,30 @@
 // Draws the game on one canvas: the page behind the way, everybody on it, and what flies about.
 // The bars, items and words around it are ordinary elements, see main.ts.
 import PICTURES from 'virtual:fighters';
-import { Bits } from './base/bits';
-import { Camera } from './base/camera';
-import { byDepth, shadow } from './base/ground';
-import { Figures, straight } from './base/pose';
-import { BACK, BOSS, BURST, CHAIN, DEPTH, DOWN, FOE, FORWARD, HZ, LENGTH, STATS, STRETCHES, TIMER, UP, WIDE, left, type FoeId, type HeroId, type ItemId } from './data';
+import { Bits, FONT, Figures, fillWindow, words, type Pose } from '../engine';
+import { byDepth, shadow } from './ground';
+import { View } from './view';
+import { BACK, BOSS, BURST, CHAIN, DEPTH, DOWN, FOE, FORWARD, HZ, LENGTH, POSES, STATS, STRETCHES, TIMER, UP, WIDE, left, type FoeId, type HeroId, type ItemId, type PoseName } from './data';
 import { INK, drawFoe, type FoePose } from './foe-art';
 import { isHero, sizeOf, type Body, type Ev, type Sim, type Thing } from './sim';
 import { HERO, T } from './words';
 
-export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
 const PX = 2.4;
 const TAU = Math.PI * 2;
 const SUN = '#ffd43b';
 const HOT = '#ff4d5e';
 
-const figures = new Figures(58, 68, 29, 65);
+const figures = new Figures<HeroId>(58, 68, 29, 65);
 export const load = (): Promise<void> => figures.load(PICTURES);
-export const picture = (h: HeroId): HTMLImageElement => figures.image(`${h} 0`);
+export const picture = (h: HeroId): HTMLImageElement => figures.picture(h);
+
+type Mine = 'card' | 'wave' | 'word';
+/** The game's own: scraps of a window that fall, a ring that lies on the ground, and words with a dark edge. */
+const newBits = () => new Bits<Mine>(INK, {
+  card: (g, b) => { const gone = b.of - b.t; g.save(); g.translate(b.x, b.y + 750 * gone * gone); g.rotate((b.a ?? 0) + b.t * 9); g.fillStyle = b.color; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.rect(-b.r, -b.r * 0.7, b.r * 2, b.r * 1.4); g.fill(); g.stroke(); g.restore(); },
+  wave: (g, b, u) => { const r = b.r * (1 - u * u * 0.7); g.beginPath(); g.ellipse(b.x, b.y, r, r / 2, 0, 0, TAU); g.lineWidth = 12 * u + 5; g.strokeStyle = INK; g.stroke(); g.lineWidth = 11 * u; g.strokeStyle = b.color; g.stroke(); },
+  word: (g, b) => words(g, b.word ?? '', b.x, b.y, b.r, b.color, INK),
+});
 
 export function itemIcon(g: CanvasRenderingContext2D, item: ItemId, x: number, y: number, r: number): void {
   g.save();
@@ -41,8 +47,8 @@ export function itemIcon(g: CanvasRenderingContext2D, item: ItemId, x: number, y
 
 export class Stage {
   private g: CanvasRenderingContext2D;
-  private cam = new Camera();
-  private bits = new Bits(INK, FONT);
+  private cam = new View();
+  private bits = newBits();
   phone = false;
   private from = new Map<number, [number, number, number]>();
   private flash = 0;
@@ -50,9 +56,7 @@ export class Stage {
 
   constructor(private c: HTMLCanvasElement) { this.g = c.getContext('2d')!; this.fit(); }
   fit(): void {
-    const d = Math.min(2, devicePixelRatio || 1);
-    this.c.width = Math.round(innerWidth * d);
-    this.c.height = Math.round(innerHeight * d);
+    fillWindow(this.c);
     // On a phone closer, with less of the page above and a little room below for the thumbs.
     this.cam.fit(this.c, this.phone ? 640 : 900, this.phone ? 896 : 900, 1900);
   }
@@ -87,20 +91,20 @@ export class Stage {
         }
         case 'gone': {
           const h = FOE[e.kind].h;
-          for (let i = 0; i < (e.kind === 'boss' ? 40 : 9); i++) bits.add({ kind: 'card', x: e.x + (Math.random() - 0.5) * h, y: BACK + e.y - e.z - Math.random() * h, vx: (Math.random() - 0.5) * 620, vy: -160 - Math.random() * 420, g: 1500, t: 0.7, r: 5 + Math.random() * 8, a: Math.random() * TAU, color: ['#ffffff', '#5b8df0', '#ffd43b', '#ff6b7c'][i % 4] });
+          for (let i = 0; i < (e.kind === 'boss' ? 40 : 9); i++) bits.add({ kind: 'card', x: e.x + (Math.random() - 0.5) * h, y: BACK + e.y - e.z - Math.random() * h, vx: (Math.random() - 0.5) * 620, vy: -160 - Math.random() * 420, t: 0.7, r: 5 + Math.random() * 8, a: Math.random() * TAU, color: ['#ffffff', '#5b8df0', '#ffd43b', '#ff6b7c'][i % 4] });
           if (e.kind === 'boss') this.cam.shake(24);
           break;
         }
         case 'boom': {
           const hue = e.what === 'slam' ? '#ffffff' : e.what === 'timer' ? '#ff8a3d' : HOT;
-          bits.add({ kind: 'ring', x: e.x, y: BACK + e.y, r: e.r, flat: 0.5, color: hue, t: 0.36 });
+          bits.add({ kind: 'wave', x: e.x, y: BACK + e.y, r: e.r, color: hue, t: 0.36 });
           bits.puff(e.x - e.r * 0.5, BACK + e.y, 8, '#ffffff', 300);
           bits.puff(e.x + e.r * 0.5, BACK + e.y, 8, '#ffffff', 300);
           if (e.what === 'timer') bits.add({ kind: 'star', x: e.x, y: BACK + e.y - 50, r: 130, color: '#ff8a3d', t: 0.26, a: 0.2 });
           this.cam.shake(e.what === 'slam' ? 8 : 15);
           break;
         }
-        case 'burst': bits.add({ kind: 'ring', x, y: y - 40, r: BURST.r, flat: 0.55, color: SUN, t: 0.3 }); break;
+        case 'burst': bits.add({ kind: 'wave', x, y: y - 40, r: BURST.r, color: SUN, t: 0.3 }); break;
         case 'move': bits.add({ kind: 'word', x, y: y - 170, vy: -50, t: 0.9, r: 32, word: T.move(HERO[b!.kind as HeroId][e.trick]), color: SUN }); break;
         case 'empty': bits.add({ kind: 'word', x, y: y - 170, vy: -40, t: 0.7, r: 22, word: T.empty, color: '#d5dcff' }); break;
         case 'full': bits.add({ kind: 'word', x, y: y - 170, vy: -40, t: 1, r: 22, word: T.full, color: '#ffffff' }); break;
@@ -120,9 +124,10 @@ export class Stage {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#e9edf7';
     g.fillRect(0, 0, this.c.width, this.c.height);
-    cam.look(g, 0, 0.5, this.still);
+    cam.settle(dt);
+    cam.look(g, 0.5);
     this.far();
-    cam.look(g, dt, 1, this.still);
+    cam.look(g);
     this.page();
     if (s.laggy) { g.fillStyle = `rgba(80,190,255,${Math.min(0.16, s.laggy / 300)})`; g.fillRect(cam.x - 40, cam.y - 40, cam.w + 80, cam.h + 80); }
     this.warnings(sim);
@@ -223,38 +228,41 @@ export class Stage {
     const kind = b.kind as HeroId;
     const st = STATS[kind];
     const mine = b === sim.me;
-    const p = straight();
-    let n = '0';
+    const p: Required<Pick<Pose, 'turn' | 'wide' | 'tall' | 'lean'>> = { turn: 0, wide: 1, tall: 1, lean: 0 };
+    let n: PoseName = '0';
     const slow = st.slow;
     if (b.lag > 0 && (a.do === 'hurt' || a.do === 'thrown')) x += b.lag % 2 ? 3 : -3;
     switch (a.do) {
       case 'free':
-        if (Math.hypot(b.vx, b.vy) > 40) { n = ['1', '0', '2', '0'][Math.floor(tick / (b.running ? 3.5 : 5.5)) % 4]; if (b.running) { p.turn = 0.14; p.sx = 1.05; } } else p.sy = 1 + Math.sin((tick + b.id * 20) * 0.09) * 0.018;
+        if (Math.hypot(b.vx, b.vy) > 40) { n = (['1', '0', '2', '0'] as const)[Math.floor(tick / (b.running ? 3.5 : 5.5)) % 4]; if (b.running) { p.turn = 0.14; p.wide = 1.05; } } else p.tall = 1 + Math.sin((tick + b.id * 20) * 0.09) * 0.018;
         break;
       case 'chain': {
         const go = Math.min(1, a.t / Math.max(1, Math.round(CHAIN[a.n].wait * slow)));
-        if (go < 1) { n = '0'; p.turn = -0.16 * (a.n === 3 ? 2 : 1); p.sx = 0.96; } else { n = ['hit', 'second', 'hit', 'trick'][a.n]; p.skew = -0.12 - a.n * 0.04; p.sx = 1.05 + a.n * 0.03; }
+        if (go < 1) { n = '0'; p.turn = -0.16 * (a.n === 3 ? 2 : 1); p.wide = 0.96; } else { n = (['hit', 'second', 'hit', 'trick'] as const)[a.n]; p.lean = -0.12 - a.n * 0.04; p.wide = 1.05 + a.n * 0.03; }
         break;
       }
-      case 'rush': n = 'trick'; p.skew = -0.24; p.sx = 1.1; break;
-      case 'air': if (a.n) { n = 'air'; p.turn = 0.12; } else { n = '2'; p.sy = 1.08; p.sx = 0.94; p.turn = b.vz > 0 ? -0.08 : 0.08; } break;
-      case 'up': if (a.t < UP.wait * slow) { n = '0'; p.sy = 0.84; p.sx = 1.1; } else { n = 'up'; p.sy = 1.07; } break;
-      case 'down': if (a.t < DOWN.wait * slow) { n = 'up'; p.sy = 1.08; } else { n = 'slam'; p.sy = 0.9; p.sx = 1.1; } break;
-      case 'burst': n = 'second'; p.sx = a.t < BURST.live + 6 ? Math.cos(a.t * 0.9) || 0.1 : 1; break;
-      case 'use': n = '0'; p.sy = 1.05; break;
+      case 'rush': n = 'trick'; p.lean = -0.24; p.wide = 1.1; break;
+      case 'air': if (a.n) { n = 'air'; p.turn = 0.12; } else { n = '2'; p.tall = 1.08; p.wide = 0.94; p.turn = b.vz > 0 ? -0.08 : 0.08; } break;
+      case 'up': if (a.t < UP.wait * slow) { n = '0'; p.tall = 0.84; p.wide = 1.1; } else { n = 'up'; p.tall = 1.07; } break;
+      case 'down': if (a.t < DOWN.wait * slow) { n = 'up'; p.tall = 1.08; } else { n = 'slam'; p.tall = 0.9; p.wide = 1.1; } break;
+      case 'burst': n = 'second'; p.wide = a.t < BURST.live + 6 ? Math.cos(a.t * 0.9) || 0.1 : 1; break;
+      case 'use': n = '0'; p.tall = 1.05; break;
       case 'forward':
-        if (kind === 'badger') { const go = a.t >= FORWARD.badger.wait; n = go ? 'trick' : '0'; p.turn = go ? 0.1 : -0.42; p.sx = go ? 1.12 : 1; } else if (kind === 'kangaroo') { n = Math.floor(a.t / FORWARD.kangaroo.every) % 2 ? 'hit' : 'second'; p.skew = -0.14; } else if (kind === 'gorilla') n = a.t < FORWARD.gorilla.wait ? 'up' : 'trick';
+        if (kind === 'badger') { const go = a.t >= FORWARD.badger.wait; n = go ? 'trick' : '0'; p.turn = go ? 0.1 : -0.42; p.wide = go ? 1.12 : 1; } else if (kind === 'kangaroo') { n = Math.floor(a.t / FORWARD.kangaroo.every) % 2 ? 'hit' : 'second'; p.lean = -0.14; } else if (kind === 'gorilla') n = a.t < FORWARD.gorilla.wait ? 'up' : 'trick';
         else { n = a.t < FORWARD.fox.wait ? 'up' : 'trick'; p.turn = a.t < FORWARD.fox.wait ? -0.2 : 0.05; }
         break;
-      case 'hurt': n = '0'; p.turn = -0.3; p.sx = 1.06; p.sy = 0.94; break;
+      case 'hurt': n = '0'; p.turn = -0.3; p.wide = 1.06; p.tall = 0.94; break;
       case 'thrown': n = 'down'; p.turn = b.vz > 0 ? 0.35 : 0; break;
       case 'lie': case 'out': n = 'down'; break;
-      case 'rise': n = '2'; p.sy = 0.82; p.sx = 1.12; break;
+      case 'rise': n = '2'; p.tall = 0.82; p.wide = 1.12; break;
     }
-    if (a.do === 'out') g.globalAlpha = mine ? 1 : Math.max(0.3, 1 - a.t / 80);
-    else if (b.safe > 0 && a.do === 'free' && tick % 8 < 4) g.globalAlpha = 0.5;
+    let alpha = 1;
+    if (a.do === 'out') alpha = mine ? 1 : Math.max(0.3, 1 - a.t / 80);
+    else if (b.safe > 0 && a.do === 'free' && tick % 8 < 4) alpha = 0.5;
     const white = b.lag > 2 && (a.do === 'hurt' || a.do === 'thrown');
-    figures.draw(g, `${kind} ${n}`, x, y, b.face, PX, p, st.h / 2, mine ? SUN : '', white ? '#ffffff' : '');
+    // The badger has pictures of its own for facing left, so there everything is bent the other way instead.
+    const own = kind === 'badger' && b.face < 0;
+    figures.draw(g, kind, POSES.indexOf(n) + (own ? POSES.length : 0), mine ? SUN : 'transparent', { ...p, x, y, alpha, size: PX, ...(own ? { turn: -p.turn, lean: -p.lean } : { face: b.face }) }, white ? '#ffffff' : '');
     g.globalAlpha = 1;
     this.arc(b, x, y);
     if (a.do === 'use') { const last = this.used; if (last) itemIcon(g, last, x, y - 170 - a.t, 30); }
@@ -314,7 +322,7 @@ export class Stage {
     if (b.hp <= 0 && a.do === 'lie') g.globalAlpha = Math.max(0, 1 - a.t / 14);
     drawFoe(g, kind, x, y, b.face, pose, FONT, h);
     g.globalAlpha = 1;
-    if (wind && kind !== 'boss') this.bits.word(g, '!', x, y - h - 22, 38, HOT);
+    if (wind && kind !== 'boss') words(g, '!', x, y - h - 22, 38, HOT, INK);
     // How much is left, once it was hurt.
     if (kind !== 'boss' && kind !== 'box' && b.hp < b.max && b.hp > 0) { g.fillStyle = INK; g.fillRect(x - 34, y - h - 14, 68, 10); g.fillStyle = HOT; g.fillRect(x - 32, y - h - 12, 64 * (b.hp / b.max), 6); }
   }

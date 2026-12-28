@@ -1,5 +1,5 @@
 // What the foes do. Each shows what is coming before it does it, and only a few at a time go for one hero.
-import { apart } from './base/ground';
+import { apart } from './ground';
 import { BOSS, COOKIE, DEPTH, FOE, HZ, POPUP, TIMER, VIDEO, WIDE, left, type FoeId } from './data';
 import { stands, type Body, type Sim } from './sim';
 

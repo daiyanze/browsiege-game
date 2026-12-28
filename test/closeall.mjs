@@ -148,13 +148,13 @@ if (part('keys')) {
   const p = await state(page); await page.waitForTimeout(200);
   check('Escape stops the clock', p.mode === 'pause' && (await state(page)).tick === p.tick);
   await page.keyboard.press('Escape');
-  await page.evaluate(() => { closeall.begin(1000); const m = closeall.sim.me; m.human = false; m.mind.skill = 0.7; m.mind.leads = true; closeall.loop.paused = true; while (closeall.mode === 'play') closeall.tick(); });
+  await page.evaluate(() => { closeall.begin(1000); const m = closeall.sim.me; m.human = false; m.mind.skill = 0.7; m.mind.leads = true; closeall.stop(); while (closeall.mode === 'play') closeall.tick(); });
   check('the end shows how it went', await page.isVisible('#done') && (await page.textContent('#result')) === '全部关闭！' && (await page.locator('#stats div').count()) === 6);
   await page.screenshot({ path: 'test/out/closeall-done.png' });
   await page.click('#again');
   check('and again', (await state(page)).tick < 60);
   // A picture has to be made well within a sixtieth of a second, also in a crowd.
-  const ms = await page.evaluate(() => new Promise((done) => { closeall.begin(1000); const m = closeall.sim.me; m.human = false; m.mind.leads = true; closeall.loop.paused = true; while (closeall.sim.foes().length < 6 || closeall.sim.s.tick < 5000) closeall.tick(); closeall.loop.go(); let n = 0; const from = performance.now(); const f = () => (++n < 60 ? requestAnimationFrame(f) : done((performance.now() - from) / 60)); requestAnimationFrame(f); }));
+  const ms = await page.evaluate(() => new Promise((done) => { closeall.begin(1000); const m = closeall.sim.me; m.human = false; m.mind.leads = true; closeall.stop(); while (closeall.sim.foes().length < 6 || closeall.sim.s.tick < 5000) closeall.tick(); closeall.go(); let n = 0; const from = performance.now(); const f = () => (++n < 60 ? requestAnimationFrame(f) : done((performance.now() - from) / 60)); requestAnimationFrame(f); }));
   check('keeps up in a crowd', ms < 34, `${ms.toFixed(1)} ms a picture here, without a graphics card`);
   check('nothing went wrong and nothing was loaded', !wrong.length, wrong.join('; '));
 }

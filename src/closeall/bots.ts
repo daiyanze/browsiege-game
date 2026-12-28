@@ -1,6 +1,6 @@
 // The minds of those the computer plays: the player's friends, and in trials the player too.
 // They press the same keys as a player, a moment late.
-import { apart } from './base/ground';
+import { apart } from './ground';
 import { BOSS, DEPTH, ENERGY, STATS, TIMER, type HeroId } from './data';
 import { idle, stands, type Body, type Input, type Sim } from './sim';
 

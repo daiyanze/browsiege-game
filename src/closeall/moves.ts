@@ -1,6 +1,6 @@
 // What stays with this game until another one needs it too: moves such as down, forward, blow, and what a blow touches.
-import type { Spot } from './base/ground';
-import type { Pad } from './base/pad';
+import type { Spot } from './ground';
+import type { Pad } from './pad';
 
 export type Motion = 'forward' | 'up' | 'down';
 /** A move has to be done in so many ticks, and its first press may last only so long. */

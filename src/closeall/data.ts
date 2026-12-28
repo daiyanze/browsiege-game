@@ -116,3 +116,7 @@ export const LEVELS = [
   { dmg: 1.15, hp: 1, at: 2, wind: 1, pause: 1 },
   { dmg: 1.6, hp: 1.35, at: 3, wind: 0.78, pause: 0.6 },
 ] as const;
+
+/** The pictures of a hero from the side, in this order. For the badger the same again, facing left. */
+export const POSES = ['0', '1', '2', 'hit', 'second', 'up', 'slam', 'air', 'down', 'trick'] as const;
+export type PoseName = (typeof POSES)[number];

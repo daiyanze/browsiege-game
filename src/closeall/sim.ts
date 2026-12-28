@@ -1,9 +1,9 @@
 // The rules. They know nothing of the page, use no clock but `step` and no chance but the seed, and the
 // whole state `s` is plain data: saved and read again it goes on exactly the same. Heroes, friends
 // played by the computer too, act only through an Input, so that later others can join over a network.
-import { apart, spread, type Spot } from './base/ground';
-import { feed, newPad, take, type Pad } from './base/pad';
-import { Rng } from '../engine/rng';
+import { apart, spread, type Spot } from './ground';
+import { feed, newPad, take, type Pad } from './pad';
+import { Rng } from '../engine';
 import { friend, newMind, type Mind } from './bots';
 import { AIR, BAG, BOSS, BURST, CHAIN, COFFEE, CUT, DEPTH, DOWN, DROP, ENERGY, FOE, FORWARD, FRIEND, GRAVITY, HEROES, HZ, ITEMS, JUMP, LAG, LENGTH, LEVELS, RUN, RUSH, SIDEWAYS, START, STATS, STRETCHES, TRICKS, TRIES, UP, VIDEO, WIDE, left, type Blow, type FoeId, type HeroId, type ItemId, type Swing, type Trick } from './data';
 import { foe } from './foes';
