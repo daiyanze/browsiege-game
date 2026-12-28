@@ -15,8 +15,14 @@ export const API_VERSION = 1;
 export type Words = string | { zh?: string; en?: string; fr?: string; de?: string; pt?: string };
 
 export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
-export type BaseWeapon = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart';
+export type BaseWeapon = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 export type BaseBoost = 'damage' | 'haste' | 'crit' | 'multi' | 'maxHp' | 'regen' | 'armor' | 'dodge' | 'speed' | 'range' | 'magnet' | 'calm';
+
+/** Everything the shop sells. */
+export type BaseItem =
+  | BaseBoost | 'boldLine' | 'hotKey' | 'autoClick' | 'redDot' | 'forceQuit' | 'adminMode' | 'passLock' | 'twoFactor' | 'sandBox' | 'fireWall' | 'backupDisk'
+  | 'recycleBin' | 'autoFill' | 'softReload' | 'hardReset' | 'deskLink' | 'turboMode' | 'backKey' | 'preLoad' | 'saleCode' | 'cashBack' | 'thirdParty' | 'forYou' | 'popupSub'
+  | 'zoomIn' | 'doubleClick' | 'shareBtn' | 'fanCount' | 'lowBattery' | 'dockStation' | 'bookMark' | 'muteKey' | 'highPing' | 'cloudSync' | 'mousePad' | 'piggyBank';
 
 export interface ModDef {
   api: 1;
@@ -40,7 +46,7 @@ export interface Numbers {
   player?: { hp?: number; speed?: number; magnet?: number };
   foes?: Partial<Record<BaseFoe, { hp?: number; speed?: number; touch?: number; bytes?: number }>>;
   weapons?: Partial<Record<BaseWeapon, { dmg?: number; cd?: number; range?: number }>>;
-  boosts?: Partial<Record<BaseBoost, { price?: number; max?: number }>>;
+  boosts?: Partial<Record<BaseItem, { price?: number; max?: number }>>;
   rules?: {
     /** Multiplies the number of foes in every wave. */
     crowd?: number;
@@ -96,7 +102,9 @@ export interface WeaponDef {
   starter?: boolean;
   /** Foes behind blocks do not count as targets. Default true. */
   sight?: boolean;
-  /** How the player holds it. Default 'gun'. */
+  /** One frame, pointing right. Shown beside the player and in the shop. Without it, one that fits `hold` is borrowed. */
+  picture?: Picture;
+  /** How it moves when it fires: guns kick back, hammers swing. Default 'gun'. */
   hold?: 'gun' | 'hammer' | 'launcher';
   fire(game: GameApi, shot: Aim): void;
 }
@@ -141,6 +149,10 @@ export interface BoostDef {
   price: number;
   /** How often it can be bought. Default 5. */
   max?: number;
+  /** How seldom the shop has it. Rare ones turn up from the third wave on. Default 'common'. */
+  tier?: 'common' | 'uncommon' | 'rare';
+  /** Shown in the shop, about 16 by 16 pixels. Without one it gets a plain box. */
+  picture?: Picture;
   /** Counts as this many of the game's own boosts, for example { damage: 2, armor: -1 }. */
   like?: Partial<Record<Exclude<BaseBoost, 'maxHp'>, number>>;
   /** Called when it is bought. `count` is how many the player has now. */

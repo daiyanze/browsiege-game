@@ -30,6 +30,21 @@ Browsiege.mod({
       cd: 0.8,
       range: 230,
       starter: true,
+      picture: {
+        colors: { K: '#0b0f1a', B: '#c9793a', W: '#ffc48a', D: '#3b4358', G: '#8a93a6', Y: '#9fd8ff' },
+        frames: [[
+          '..KKKKKKKKKKKK....',
+          '..KBBKBBKBBKBK....',
+          'KKKBWKBWKBWKBKKKK.',
+          'KDDBBKBBKBBKBGGYYK',
+          'KDDBWKBWKBWKBGGYYK',
+          'KKKBBKBBKBBKBKKKK.',
+          '..KKKKKKKKKKKK....',
+          '....KDDK..........',
+          '....KDDK..........',
+          '....KKKK..........',
+        ]],
+      },
       fire(game, shot) {
         const struck = new Set();
         let from = game.player;

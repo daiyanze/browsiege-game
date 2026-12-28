@@ -3,8 +3,15 @@
 // changes go in. Damage is per hit, times are seconds, distances are CSS px.
 
 export type FoeKind = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
-export type WeaponId = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart';
-export type BoostId = 'damage' | 'haste' | 'crit' | 'multi' | 'maxHp' | 'regen' | 'armor' | 'dodge' | 'speed' | 'range' | 'magnet' | 'calm';
+export type WeaponId = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
+/** New ones need a capital letter: mods can't have one in their ids, so the two never clash. */
+export type BoostId =
+  | 'damage' | 'haste' | 'crit' | 'range' | 'boldLine' | 'hotKey' | 'multi' | 'autoClick' | 'redDot' | 'forceQuit' | 'adminMode'
+  | 'maxHp' | 'armor' | 'dodge' | 'calm' | 'passLock' | 'twoFactor' | 'sandBox' | 'fireWall' | 'backupDisk'
+  | 'regen' | 'recycleBin' | 'autoFill' | 'softReload' | 'hardReset'
+  | 'speed' | 'deskLink' | 'turboMode' | 'backKey' | 'preLoad'
+  | 'magnet' | 'saleCode' | 'cashBack' | 'thirdParty' | 'forYou' | 'popupSub'
+  | 'zoomIn' | 'doubleClick' | 'shareBtn' | 'fanCount' | 'lowBattery' | 'dockStation' | 'bookMark' | 'muteKey' | 'highPing' | 'cloudSync' | 'mousePad' | 'piggyBank';
 
 export interface FoeSpec {
   hp: number;
@@ -51,7 +58,7 @@ export const ENDLESS_DMG = 0.07;
 export const MAX_FOES = 60;
 /** Small arenas get fewer foes, but at least this share. A phone held upright is much smaller than a window. */
 export const MIN_ROOM = 0.7;
-export const MIN_ROOM_TOUCH = 0.65;
+export const MIN_ROOM_TOUCH = 0.85;
 
 /** The countdown popup: how close it gets before it starts to count, for how long, and its blast. */
 export const TIMER = { near: 75, secs: 3, radius: 88, dmg: 24, foeDmg: 40 };
@@ -62,7 +69,7 @@ export const WHEEL = { every: 4.6, spin: 1.5, at: 4 };
 export const BOSS = { guard: 5, open: 10, extra: 3, addsEvery: 4, rageAt: 120 };
 
 /** The boss's share of health on a phone, where there is less room to stay away from it. */
-export const BOSS_TOUCH_HP = 0.85;
+export const BOSS_TOUCH_HP = 0.92;
 
 export interface WaveSpec {
   secs: number;
@@ -102,7 +109,27 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
   /** Damage of each of the five pellets. */
   spread: { dmg: 6, cd: 0.9, range: 185 },
   dart: { dmg: 12, cd: 1.1, range: 240 },
+  /** Goes through everything in a line. */
+  loadBeam: { dmg: 24, cd: 1.5, range: 300 },
+  /** `range` is how far a pin's explosion reaches. */
+  pinMine: { dmg: 34, cd: 1.5, range: 58 },
+  /** `cd` is between two bites. It hunts on its own, so range means nothing. */
+  webCrawler: { dmg: 15, cd: 0.5, range: 420 },
+  wifiRouter: { dmg: 18, cd: 1.7, range: 125 },
+  scrollSaw: { dmg: 6, cd: 0.13, range: 66 },
+  lagGun: { dmg: 11, cd: 0.45, range: 270 },
 };
+/** Weapons that count as melee for items. The others are ranged. */
+export const MELEE: string[] = ['hammer', 'shield', 'wifiRouter', 'scrollSaw'];
+/** Pins on the ground: how many, how long, and how soon they are sharp. */
+export const PINS = { max: 8, secs: 14, arm: 0.35 };
+export const CRAWLER = { speed: 230, reach: 16 };
+/** What the lag gun leaves of a foe's speed, and for how long. */
+export const LAG = { pace: 0.5, secs: 1.6 };
+/** Colours of the weapon levels, the same as of common, uncommon and rare items. */
+export const LEVEL_COLORS = ['', '#c9d2e6', '#3df5ff', '#ffe14d'];
+/** With room for another weapon, how often the shop shows one to raise instead: this much for each weapon at hand. */
+export const RAISE_ODDS = 0.25;
 /** How far a rocket's explosion reaches. */
 export const ROCKET_BLAST = 70;
 /** What a run can start with. The others come from the shop. */
@@ -113,36 +140,151 @@ export const SLOTS = 4;
 /** What a weapon does to the page's blocks, before the level multiplier. */
 export const BLOCK_DMG = 14;
 
+/** What items change, in shares: 0.15 is 15%. `regen` is health per second, `multi` and `maxHp` are counts. */
+export type Stat = 'damage' | 'melee' | 'far' | 'haste' | 'crit' | 'multi' | 'range' | 'maxHp' | 'armor' | 'dodge' | 'calm' | 'ball' | 'regen' | 'steal' | 'speed' | 'magnet' | 'sale';
+
 export interface BoostSpec {
   price: number;
   /** How often it can be bought. */
   max: number;
+  /** 0 common, 1 uncommon, 2 rare. */
+  tier: number;
 }
 
-export const BOOSTS: Record<BoostId, BoostSpec> = {
-  damage: { price: 18, max: 99 },
-  haste: { price: 18, max: 8 },
-  crit: { price: 18, max: 6 },
-  multi: { price: 24, max: 3 },
-  maxHp: { price: 15, max: 99 },
-  regen: { price: 15, max: 6 },
-  armor: { price: 17, max: 5 },
-  dodge: { price: 17, max: 5 },
-  speed: { price: 15, max: 5 },
-  range: { price: 15, max: 4 },
-  magnet: { price: 12, max: 4 },
-  calm: { price: 14, max: 4 },
+/**
+ * The items of the shop. The code calls them boosts, as mods do. `gives` adds up over everything
+ * bought; items without it have a rule of their own, with its numbers in ITEM below.
+ */
+export const BOOSTS: Record<BoostId, BoostSpec & { gives?: Partial<Record<Stat, number>> }> = {
+  // Attack
+  damage: { price: 18, max: 99, tier: 0, gives: { damage: 0.15 } },
+  haste: { price: 18, max: 8, tier: 0, gives: { haste: 0.15 } },
+  crit: { price: 18, max: 6, tier: 0, gives: { crit: 0.1 } },
+  range: { price: 15, max: 4, tier: 0, gives: { range: 0.15 } },
+  boldLine: { price: 17, max: 5, tier: 0, gives: { melee: 0.22 } },
+  hotKey: { price: 17, max: 5, tier: 0, gives: { far: 0.22 } },
+  multi: { price: 24, max: 3, tier: 1, gives: { multi: 1 } },
+  autoClick: { price: 24, max: 3, tier: 1, gives: { haste: 0.25, damage: -0.06 } },
+  redDot: { price: 25, max: 3, tier: 1 },
+  forceQuit: { price: 36, max: 1, tier: 2 },
+  adminMode: { price: 36, max: 1, tier: 2, gives: { damage: 0.4, maxHp: -20 } },
+  // Defence
+  maxHp: { price: 15, max: 99, tier: 0, gives: { maxHp: 20 } },
+  armor: { price: 17, max: 5, tier: 0, gives: { armor: 0.1 } },
+  dodge: { price: 17, max: 5, tier: 0, gives: { dodge: 0.08 } },
+  calm: { price: 14, max: 4, tier: 0, gives: { calm: 0.1 } },
+  passLock: { price: 16, max: 4, tier: 0, gives: { maxHp: 10, armor: 0.05 } },
+  twoFactor: { price: 26, max: 2, tier: 1 },
+  sandBox: { price: 22, max: 2, tier: 1, gives: { ball: 0.2 } },
+  fireWall: { price: 24, max: 2, tier: 1, gives: { armor: 0.18, speed: -0.06 } },
+  backupDisk: { price: 40, max: 1, tier: 2 },
+  // Healing
+  regen: { price: 15, max: 6, tier: 0, gives: { regen: 0.5 } },
+  recycleBin: { price: 17, max: 5, tier: 0, gives: { steal: 0.03 } },
+  autoFill: { price: 25, max: 2, tier: 1, gives: { steal: 0.07, damage: -0.06 } },
+  softReload: { price: 25, max: 2, tier: 1 },
+  hardReset: { price: 34, max: 1, tier: 2 },
+  // Moving
+  speed: { price: 15, max: 5, tier: 0, gives: { speed: 0.08 } },
+  deskLink: { price: 15, max: 4, tier: 0, gives: { speed: 0.05, magnet: 0.2 } },
+  turboMode: { price: 19, max: 2, tier: 1, gives: { speed: 0.15, armor: -0.05 } },
+  backKey: { price: 17, max: 1, tier: 1 },
+  preLoad: { price: 22, max: 2, tier: 1 },
+  // Bytes and risks
+  magnet: { price: 12, max: 4, tier: 0, gives: { magnet: 0.5 } },
+  saleCode: { price: 16, max: 3, tier: 0, gives: { sale: 0.06 } },
+  cashBack: { price: 22, max: 2, tier: 1 },
+  thirdParty: { price: 22, max: 2, tier: 1 },
+  forYou: { price: 30, max: 1, tier: 2 },
+  popupSub: { price: 36, max: 1, tier: 2, gives: { damage: 0.25, haste: 0.2, calm: -0.15 } },
+  // The second batch, in the same order: attack, defence, healing, moving, bytes
+  zoomIn: { price: 17, max: 4, tier: 0, gives: { range: 0.08, crit: 0.07 } },
+  doubleClick: { price: 26, max: 2, tier: 1 },
+  shareBtn: { price: 26, max: 3, tier: 1 },
+  fanCount: { price: 34, max: 1, tier: 2 },
+  lowBattery: { price: 32, max: 1, tier: 2 },
+  dockStation: { price: 38, max: 2, tier: 2 },
+  bookMark: { price: 16, max: 5, tier: 0, gives: { maxHp: 10, regen: 0.3 } },
+  muteKey: { price: 18, max: 1, tier: 1 },
+  highPing: { price: 24, max: 3, tier: 1 },
+  cloudSync: { price: 22, max: 3, tier: 1 },
+  mousePad: { price: 16, max: 5, tier: 0, gives: { speed: 0.05, dodge: 0.04 } },
+  piggyBank: { price: 24, max: 1, tier: 1 },
 };
+
+/** Numbers of the items with a rule of their own. "Each" is per copy. */
+export const ITEM = {
+  /** Extra damage to foes nothing has hit yet, each. */
+  redDot: 0.4,
+  /** Foes with less than this share of health left are closed by any hit. */
+  forceQuit: 0.12,
+  /** Seconds until the next blow is blocked, with one and with two. */
+  twoFactor: [20, 12],
+  /** Share of health to get up with, once in a run. */
+  backupDisk: 0.4,
+  /** Health per second, each, after this many seconds unhurt. */
+  softReload: { heal: 2, after: 3 },
+  /** Share of health healed when a wave starts. */
+  hardReset: 0.35,
+  backKey: { speed: 0.4, secs: 1.5 },
+  /** Speed and attack speed, each, in the first seconds of a wave. */
+  preLoad: { bonus: 0.25, secs: 10 },
+  /** Bytes after a wave, each. */
+  cashBack: 8,
+  thirdParty: { bytes: 0.2, crowd: 0.1 },
+  /** How much more often better items turn up. */
+  forYou: 2,
+  /** Chance that an attack is followed by another at once, each. */
+  doubleClick: 0.15,
+  /** Chance that a beaten foe bursts, each, and how much of its health its neighbours lose. */
+  shareBtn: { odds: 0.25, share: 0.4, range: 70 },
+  /** One share of damage for so many foes, up to a limit. */
+  fanCount: { foes: 20, damage: 0.01, max: 0.3 },
+  /** Below this share of health. */
+  lowBattery: { below: 0.4, damage: 0.4, speed: 0.15 },
+  /** What is swept away around the player after a blow: bullets, and foes by a push. */
+  muteKey: { balls: 170, foes: 110, push: 420 },
+  /** Foes are slower by this, each. Not the banner, the wheel and the boss. */
+  highPing: 0.08,
+  /** Chance that a byte heals one health, each. */
+  cloudSync: 0.1,
+  /** Share of the bytes in hand paid after a wave, and the most. */
+  piggyBank: { share: 0.15, max: 12 },
+};
+
+/** Lowest and highest sum of a stat. The third number is the highest with a mod, which may go further. */
+export const STAT_RANGE: Partial<Record<Stat, [low: number, high: number, modded: number]>> = {
+  damage: [-0.45, 99, 99],
+  melee: [-0.45, 99, 99],
+  far: [-0.45, 99, 99],
+  haste: [-0.45, 99, 99],
+  crit: [0, 1, 1],
+  multi: [0, 6, 6],
+  range: [-0.45, 99, 99],
+  armor: [-0.3, 0.5, 0.8],
+  dodge: [0, 0.4, 0.64],
+  calm: [-0.3, 0.4, 0.8],
+  ball: [0, 0.4, 0.4],
+  regen: [-1.5, 5, 50],
+  steal: [0, 0.2, 0.2],
+  speed: [-0.24, 0.4, 0.4],
+  magnet: [-0.9, 99, 99],
+  sale: [0, 0.18, 0.18],
+};
+/** With the short boosts of single items the player may be this much faster. */
+export const MAX_DASH = 0.6;
+/** Lifesteal heals one health per lucky hit, and at most this much per second. */
+export const STEAL_PER_SEC = 3;
+
+/** Chance of a common, uncommon and rare item in the shop, by the number of waves held. */
+export const tierOdds = (held: number): [number, number, number] => (held <= 2 ? [90, 10, 0] : held <= 5 ? [68, 28, 4] : [50, 38, 12]);
 
 export const WEAPON_PRICE = 20;
 /** Price of raising a weapon to level 2 and 3. */
-export const UPGRADE_PRICE = [0, 0, 22, 30];
+export const UPGRADE_PRICE = [0, 0, 20, 27];
 export const PRICE_GROWTH = 0.15;
 export const rerollPrice = (wave: number): number => 3 + wave;
 
 export const PLAYER = { hp: 100, speed: 190, magnet: 90, graceSecs: 0.35 };
 /** City money earned per ten bytes, and the most one run can bring home. */
 export const MAX_REWARD = 100;
-
-/** Speed boosts add up to this much at most. */
-export const MAX_SPEED_BONUS = 0.4;
