@@ -7,6 +7,7 @@
 // `node build.mjs --hop` writes only dist-hop/, the sample that shows the engine on its own.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
 // `node build.mjs --unpack` writes only dist-unpack/, the shooter with the bomb.
+// `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -228,7 +229,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/hop.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/hop.html' && f !== 'web/brawl.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -329,6 +330,29 @@ async function makeUnpack() {
 if (process.argv.includes('--unpack')) {
   await makeUnpack();
   console.log('built dist-unpack');
+  process.exit();
+}
+
+// ---- the brawl ------------------------------------------------------------------
+// A game of its own. It takes its fighters, seen from the side, from the heroes' folders.
+async function makeBrawl() {
+  const out = 'dist-brawl';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/brawl.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/brawl/data.ts'], bundle: true, format: 'esm', write: false });
+  const { HEROES } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const pictures = Object.fromEntries(HEROES.map((id) => [id, ['0', '1', '2', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/right-${n}.png`).toString('base64')}`)]));
+  const fighters = { name: 'fighters', setup(b) {
+    b.onResolve({ filter: /^virtual:fighters$/ }, () => ({ path: 'fighters', namespace: 'fighters' }));
+    b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/brawl/main.ts'], outfile: `${out}/brawl.js`, plugins: [fighters] });
+}
+
+if (process.argv.includes('--brawl')) {
+  await makeBrawl();
+  console.log('built dist-brawl');
   process.exit();
 }
 
