@@ -51,7 +51,9 @@ const { Loop, Keys, Camera, keep, kept, Grid, NO_WAY } = await import('data:text
   check('a page that was away does not leap', n <= 12, String(n));
   const had = n; loop.rest(); at(20000);
   check('nor after a pause', n === had);
-  check('the rest lies between two steps', loop.between >= 0 && loop.be{
+  check('the rest lies between two steps', loop.between >= 0 && loop.between < 1);
+}
+{
   const g = new Grid(20, 12);
   g.fill(10, 0, 1, 11, 3);
   g.fill(4, 4, 2, 2, 1);
@@ -71,8 +73,6 @@ const { Loop, Keys, Camera, keep, kept, Grid, NO_WAY } = await import('data:text
   check('one stands on top of what one has reached', g.floor(4.5, 4.5, 0.3, 1.02) === 1 && g.floor(4.5, 4.5, 0.3, 0.5) === 0);
   for (let i = 0; i < 200; i++) g.way((i % 9) + 0.5, 11.5);
   check('nobody gets over the edge', g.at(-1, 3) === Infinity && g.over(3, 12.2) === Infinity);
-}
-tween < 1);
 }
 {
   let on = true;
