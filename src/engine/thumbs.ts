@@ -51,7 +51,7 @@ export class Thumbs<B extends string> {
     s.dy = y - s.y;
     // The middle comes along, so that turning round never takes a long way back.
     const d = Math.hypot(s.dx, s.dy);
-    if (d > this.reach) { const k = (d - this.reach) / d; s.x += s.dx * k; s.y += s.dy * k; s.dx -= s.dx * k; s.dy -= s.dy * k; }
+    if (d > this.reach) { const k = 1 - this.reach / d; s.x += s.dx * k; s.y += s.dy * k; s.dx = x - s.x; s.dy = y - s.y; }
   }
   /** The button nearest to a finger, if it is within `k` times its size. */
   private under(x: number, y: number, k: number): B | null {
