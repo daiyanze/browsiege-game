@@ -2,7 +2,9 @@
 // touching the simulation. A run reads them through `Rules` (rules.ts), which is where a mod's
 // changes go in. Damage is per hit, times are seconds, distances are CSS px.
 
-export type FoeKind = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
+export type FoeKind = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss' | LateFoe;
+/** Those that come in after wave 10. They have a capital letter for the same reason as new items, see below. */
+export type LateFoe = 'autoUpdate' | 'pageLoad' | 'helpChat' | 'chatLine' | 'payWall' | 'privateTab';
 export type WeaponId = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 /** New ones need a capital letter: mods can't have one in their ids, so the two never clash. */
 export type BoostId =
@@ -39,6 +41,12 @@ export const FOES: Record<FoeKind, FoeSpec> = {
   crumb: { hp: 6, speed: 125, touch: 5, rx: 11, ry: 7, up: 0, bytes: 0, flies: false, heavy: false },
   video: { hp: 30, speed: 72, touch: 8, rx: 32, ry: 12, up: 0, bytes: 3, flies: false, heavy: false },
   captcha: { hp: 36, speed: 60, touch: 8, rx: 26, ry: 12, up: 0, bytes: 3, flies: false, heavy: false },
+  autoUpdate: { hp: 34, speed: 80, touch: 8, rx: 26, ry: 12, up: 0, bytes: 3, flies: false, heavy: false },
+  pageLoad: { hp: 34, speed: 88, touch: 12, rx: 24, ry: 12, up: 0, bytes: 3, flies: false, heavy: false },
+  helpChat: { hp: 28, speed: 84, touch: 8, rx: 26, ry: 12, up: 0, bytes: 3, flies: true, heavy: false },
+  chatLine: { hp: 2, speed: 104, touch: 8, rx: 17, ry: 10, up: 0, bytes: 0, flies: true, heavy: false },
+  payWall: { hp: 60, speed: 50, touch: 12, rx: 29, ry: 13, up: 0, bytes: 4, flies: false, heavy: false },
+  privateTab: { hp: 24, speed: 112, touch: 0, rx: 23, ry: 11, up: 0, bytes: 3, flies: false, heavy: false },
   wheel: { hp: 900, speed: 42, touch: 14, rx: 40, ry: 14, up: 50, bytes: 25, flies: true, heavy: true },
   boss: { hp: 8000, speed: 170, touch: 14, rx: 108, ry: 20, up: 90, bytes: 60, flies: true, heavy: true },
 };
@@ -73,6 +81,16 @@ export const MIN_ROOM_TOUCH = 0.85;
 export const TIMER = { near: 75, secs: 3, radius: 88, dmg: 24, foeDmg: 40 };
 export const VIDEO = { range: 300, every: 2.8, warn: 0.6, shots: 12, speed: 150, dmg: 8 };
 export const CAPTCHA = { every: 4.2, warn: 0.8, secs: 6, size: 126, slow: 0.5 };
+/** The update stays back and loads for `every` seconds. Then everyone near it heals by a share and is faster for a while. */
+export const UPDATE = { keep: 330, first: 4, every: 6.5, r: 175, heal: 0.3, pace: 1.4, secs: 5 };
+/** The spinner marks a lane, which stands still for the last `lock` seconds, and charges down it. */
+export const SPINNER = { near: 270, aim: 1, lock: 0.45, len: 370, speed: 640, rest: 1.5, half: 17, blockDmg: 30 };
+/** Help writes from afar. Its lines follow the player for `secs` and can be shot down. */
+export const HELP = { keep: 320, first: 1.5, every: 3.6, secs: 7, max: 26 };
+/** The paywall lets `front` of the damage through from the side it faces, `cone` radians to each side. It turns slowly. */
+export const PAYWALL = { front: 0.22, cone: 1.15, turn: 0.9, push: 0.2 };
+/** The private window can't be seen or hit until it is `near`. It shows itself, jumps, and stays open for a while. */
+export const PRIVATE = { near: 105, aim: 0.6, jump: 0.32, speed: 330, dmg: 13, open: 2.8, pace: 0.45 };
 export const WHEEL = { every: 4.6, spin: 1.5, at: 4 };
 /** The boss is shielded while its ad counts down, then it can be hurt for a while. */
 export const BOSS = { guard: 5, open: 10, extra: 3, addsEvery: 4, rageAt: 120 };
@@ -98,25 +116,25 @@ export const WAVES: WaveSpec[] = [
   { secs: 55, foes: { popup: 72, timer: 14, video: 11, note: 22 } },
   { secs: 60, foes: { popup: 66, banner: 9, cookie: 8, video: 10, captcha: 6 } },
   { secs: 0, foes: { boss: 1 } },
-  { secs: 45, foes: { popup: 60, note: 46 } },
+  { secs: 45, foes: { popup: 60, note: 30, autoUpdate: 5 } },
   { secs: 45, foes: { popup: 64, banner: 24 } },
-  { secs: 45, foes: { popup: 60, timer: 32 } },
-  { secs: 50, foes: { popup: 56, cookie: 24 } },
-  { secs: 50, foes: { popup: 84, note: 20, video: 8, wheel: 1 } },
-  { secs: 50, foes: { popup: 60, video: 22 } },
-  { secs: 50, foes: { popup: 96, captcha: 14, banner: 8 } },
-  { secs: 50, foes: { popup: 190 } },
-  { secs: 55, foes: { popup: 84, banner: 9, note: 18, timer: 10, cookie: 8, video: 8, captcha: 6 } },
+  { secs: 45, foes: { popup: 60, timer: 28, autoUpdate: 4 } },
+  { secs: 50, foes: { popup: 60, pageLoad: 14, cookie: 8 } },
+  { secs: 50, foes: { popup: 84, note: 14, video: 6, pageLoad: 5, wheel: 1 } },
+  { secs: 50, foes: { popup: 60, video: 17, autoUpdate: 4 } },
+  { secs: 50, foes: { popup: 90, captcha: 10, banner: 8, pageLoad: 5 } },
+  { secs: 50, foes: { popup: 110, helpChat: 13 } },
+  { secs: 55, foes: { popup: 84, banner: 8, note: 14, timer: 8, cookie: 6, video: 6, captcha: 4, autoUpdate: 3, pageLoad: 4, helpChat: 3 } },
   { secs: 0, foes: { boss: 1, wheel: 1 } },
-  { secs: 50, foes: { popup: 80, banner: 20, timer: 20 } },
-  { secs: 50, foes: { popup: 70, note: 40, cookie: 16 } },
-  { secs: 50, foes: { popup: 80, video: 18, captcha: 12 } },
-  { secs: 50, foes: { popup: 210, note: 24 } },
+  { secs: 50, foes: { popup: 80, banner: 18, timer: 16, helpChat: 5 } },
+  { secs: 50, foes: { popup: 90, note: 24, payWall: 11 } },
+  { secs: 50, foes: { popup: 80, video: 14, captcha: 9, payWall: 5 } },
+  { secs: 50, foes: { popup: 210, note: 16, autoUpdate: 4 } },
   { secs: 55, foes: { popup: 100, cookie: 12, wheel: 2 } },
-  { secs: 55, foes: { popup: 90, timer: 28, video: 14 } },
-  { secs: 55, foes: { popup: 80, banner: 26, note: 40 } },
-  { secs: 55, foes: { popup: 90, cookie: 18, video: 12, captcha: 12 } },
-  { secs: 60, foes: { popup: 130, banner: 12, note: 24, timer: 14, cookie: 12, video: 12, captcha: 8 } },
+  { secs: 55, foes: { popup: 90, privateTab: 22, timer: 8 } },
+  { secs: 55, foes: { popup: 80, banner: 24, note: 30, privateTab: 7 } },
+  { secs: 55, foes: { popup: 90, cookie: 12, video: 6, captcha: 6, payWall: 7, helpChat: 5 } },
+  { secs: 60, foes: { popup: 120, banner: 10, note: 18, timer: 10, cookie: 8, video: 6, captcha: 5, autoUpdate: 3, pageLoad: 5, helpChat: 4, payWall: 4, privateTab: 7 } },
   { secs: 0, foes: { boss: 1, wheel: 2 } },
 ];
 

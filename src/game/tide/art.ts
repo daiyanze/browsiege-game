@@ -1,6 +1,7 @@
 // Pictures of the popup tide's foes: little program windows with a face and feet.
 // Each one is drawn once at double resolution and then reused.
-import { FoeKind } from './data';
+import { FoeKind, LateFoe } from './data';
+import { FACES } from './art-late';
 import { Picture, WindowLook } from '../mod/api';
 
 const INK = '#0b0f1a';
@@ -15,7 +16,7 @@ interface Look {
   legs: boolean;
 }
 
-const LOOKS: Record<FoeKind, Look> = {
+const LOOKS: Record<Exclude<FoeKind, LateFoe>, Look> = {
   popup: { w: 36, h: 28, bar: '#3f7be0', body: '#eef2ff', legs: true },
   banner: { w: 132, h: 34, bar: '#e0457b', body: '#ffe14d', legs: true },
   note: { w: 62, h: 28, bar: '#5b6478', body: '#f7f8fb', legs: false },
@@ -38,10 +39,42 @@ export interface Pic {
 
 const cache = new Map<string, Pic>();
 
-export function foePic(kind: FoeKind, step: number, text = ''): Pic {
+export function foePic(kind: Exclude<FoeKind, LateFoe>, step: number, text = ''): Pic {
   const key = kind + step + text;
   let pic = cache.get(key);
   if (!pic) cache.set(key, (pic = build(kind, LOOKS[kind], step, text)));
+  return pic;
+}
+
+/** The picture of a foe that comes in after wave 10. A chat line has its words in `text`. */
+export function latePic(kind: LateFoe, step: number, act: boolean, text = ''): Pic {
+  const key = `${kind}${step}${act}${text}`;
+  let pic = cache.get(key);
+  if (pic) return pic;
+  const { w, h, draw } = FACES[kind];
+  const img = document.createElement('canvas');
+  // Long words make a chat line wider.
+  const c = img.getContext('2d')!;
+  c.font = `700 12px ${FONT}`;
+  const wide = text ? Math.max(1, (c.measureText(text).width + 12) / w) : 1;
+  img.width = Math.ceil(w * wide) * DPR;
+  img.height = h * DPR;
+  c.scale(DPR, DPR);
+  draw((x, y, rw, rh, color) => {
+    c.fillStyle = color;
+    // Only the middle grows, so that the frame stays as thick as it is.
+    const x1 = x + rw > w / 2 ? x + rw + w * (wide - 1) : x + rw;
+    const x0 = x > w / 2 ? x + w * (wide - 1) : x;
+    c.fillRect(x0, y, x1 - x0, rh);
+  }, step, act);
+  if (text) {
+    c.font = `700 12px ${FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff';
+    c.fillText(text, (w * wide) / 2, 12.5);
+  }
+  cache.set(key, (pic = { img, w: Math.ceil(w * wide), h }));
   return pic;
 }
 
@@ -74,7 +107,7 @@ export function pixelPic(p: Picture, frame = 0): Pic {
   return { img, w, h };
 }
 
-function build(kind: FoeKind | '', k: Look, step: number, text: string): Pic {
+function build(kind: Exclude<FoeKind, LateFoe> | '', k: Look, step: number, text: string): Pic {
   const w = k.w + 4;
   const h = k.h + 4 + (k.legs ? 8 : 0);
   const img = document.createElement('canvas');

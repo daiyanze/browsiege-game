@@ -89,8 +89,8 @@ export function waveSpec(r: Rules, n: number): WaveSpec {
   if ((n + 1) % 10 === 0) return { secs: 0, foes: { boss: 1 } };
   const k = 1 + 0.03 * (n - r.waves.length + 1);
   const foes: WaveSpec['foes'] = { popup: Math.round(130 * k), note: Math.round(24 * k), timer: Math.round(14 * k) };
-  if (n % 2) Object.assign(foes, { banner: Math.round(16 * k), video: Math.round(14 * k) });
-  else Object.assign(foes, { cookie: Math.round(14 * k), captcha: Math.round(10 * k), video: Math.round(8 * k) });
+  if (n % 2) Object.assign(foes, { banner: Math.round(16 * k), video: Math.round(8 * k), pageLoad: Math.round(7 * k), autoUpdate: Math.round(4 * k) });
+  else Object.assign(foes, { cookie: Math.round(10 * k), captcha: Math.round(6 * k), helpChat: Math.round(6 * k), payWall: Math.round(5 * k), privateTab: Math.round(7 * k) });
   if ((n + 1) % 5 === 0) foes.wheel = 1;
   for (const [id, f] of Object.entries(r.own.foes)) if (f.waves?.endless) foes[id] = Math.round(f.waves.endless * k);
   return { secs: 60, foes };
