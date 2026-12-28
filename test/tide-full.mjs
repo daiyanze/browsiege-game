@@ -236,6 +236,104 @@ try {
   check('rockets and darts hit groups, the shotgun hits hard up close', ['rocket', 'dart'].every((id) => arms[id].slice(0, 3).every((n) => n > 0) && arms[id][3] === 0) && arms.spread[0] >= 24 && arms.spread[3] === 0, JSON.stringify(arms));
   check('more tabs, more shots', arms.multi === 3, `${arms.multi}`);
 
+  const second = await run(() => {
+    const r = {};
+    const put = (p, spots, o = {}) => spots.map(([dx, dy]) => Object.assign(t.addFoe('cookie', p.x + dx, p.y + dy), { hp: 1e5, maxHp: 1e5, ...o }));
+    const lost = (fs) => fs.map((f) => Math.round((f.maxHp - f.hp) * 10) / 10);
+    let p = stage(6, ['loadBeam']);
+    let fs = put(p, [[110, 0], [180, 5], [260, -5], [120, 120], [-150, 0]]);
+    step(0.05);
+    r.beam = lost(fs);
+    p = stage(6, ['pinMine']);
+    put(p, [[600, 0]]);
+    step(0.1);
+    r.pins = t.pins.length;
+    fs = put(p, [[0, 0], [40, 0], [150, 0]]);
+    step(0.2);
+    r.early = lost(fs)[0];
+    step(0.3);
+    r.pin = [...lost(fs), t.pins.length];
+    p = stage(6, ['pinMine']);
+    put(p, [[600, 0]]);
+    for (let i = 0; i < 60; i++) {
+      step(0.4);
+      t.foes[0].x = p.x + 600;
+    }
+    r.most = t.pins.length;
+    p = stage(6, ['webCrawler']);
+    [fs] = [put(p, [[330, 0]])];
+    step(2.5);
+    r.crawl = [lost(fs)[0] > 0, t.bugs.length];
+    t.arms[0].level = 3;
+    step(0.1);
+    r.crawl.push(t.bugs.length);
+    p = stage(6, ['wifiRouter']);
+    fs = put(p, [[70, 0], [-90, 0], [0, 60], [300, 0]]);
+    step(0.05);
+    r.ring = lost(fs);
+    p = stage(6, ['scrollSaw']);
+    fs = put(p, [[45, 0], [200, 0]]);
+    step(0.5);
+    r.saw = [lost(fs)[0] >= 13, lost(fs)[1]];
+    p = stage(6, ['lagGun']);
+    fs = put(p, [[200, 0]]);
+    step(0.6);
+    const from = fs[0].x;
+    fs[0].vx = fs[0].vy = 0;
+    fs[0].lagT = 9;
+    t.arms = [];
+    t.shots = [];
+    step(0.5);
+    const slow = Math.abs(fs[0].x - from);
+    fs[0].lagT = 0;
+    const mid = fs[0].x;
+    step(0.5);
+    r.lag = [lost(fs)[0] > 0, +(slow / Math.abs(fs[0].x - mid)).toFixed(2)];
+    // Levels show as colours: three different pictures and slots.
+    const looks = new Set();
+    for (const level of [1, 2, 3]) {
+      t.arms = [{ id: 'hammer', level, cd: 0 }];
+      step(1 / 60);
+      looks.add(getComputedStyle(g.hud.root.querySelector('.arms>div')).borderBottomColor + g.hud.root.querySelectorAll('.arms .pips i').length);
+    }
+    r.looks = [...looks];
+    return r;
+  });
+  check('the beam goes through a whole line', second.beam.slice(0, 3).every((n) => n > 0) && !second.beam[3] && !second.beam[4], second.beam.join());
+  check('a pin is sharp after a moment and takes the neighbours along', second.pins === 1 && second.early === 0 && second.pin[0] > 0 && second.pin[1] > 0 && second.pin[2] === 0 && second.pin[3] === 0 && second.most <= 8, JSON.stringify([second.pin, second.most]));
+  check('the crawler hunts alone, two at level 3', second.crawl.join() === 'true,1,2', second.crawl.join());
+  check('the router hits all around', second.ring.slice(0, 3).every((n) => n > 0) && !second.ring[3], second.ring.join());
+  check('the saw bites fast and only close by', second.saw[0] && second.saw[1] === 0, second.saw.join());
+  check('lag halves the speed', second.lag[0] && Math.abs(second.lag[1] - 0.5) < 0.08, second.lag.join());
+  check('each weapon level has its colour and its pips', second.looks.length === 3 && second.looks.every((l, i) => l.endsWith(')' + (i + 1))), second.looks.join(' '));
+
+  // Bought in the shop with a key, as a player would, then left to fight alone.
+  const bought = await run(() => {
+    const r = {};
+    for (const id of Object.keys(t.rules.weapons)) {
+      stage(3);
+      t.phase = 'shop';
+      t.bytes = 99;
+      t.wares = [{ what: { weapon: id }, price: 20, full: 20, sold: false }];
+      t.drawShop();
+      press('Digit1');
+      const cards = g.hud.root.querySelectorAll('.card .art canvas').length;
+      press('KeyE');
+      t.queue = [];
+      t.hp = t.maxHp = 1e6;
+      const p = g.player;
+      // With nobody else on the field, whatever stands next to the player is the weapon.
+      let drawn = 0;
+      step(0.05);
+      t.standing((x, y) => (Math.hypot(x - p.x, y - p.y) < 60 ? drawn++ : 0));
+      const f = Object.assign(t.addFoe('cookie', p.x + 50, p.y), { hp: 1e6, maxHp: 1e6 });
+      step(3);
+      r[id] = [Math.round(1e6 - f.hp), drawn, cards, g.hud.root.querySelectorAll('.arms canvas').length];
+    }
+    return r;
+  });
+  check('every weapon bought fights, is seen beside the player, and has its picture', Object.values(bought).every(([dmg, drawn, card, slot]) => dmg > 0 && drawn > 0 && card === 1 && slot === 1), JSON.stringify(bought));
+
   const boosts = await run(() => {
     const p = stage(1);
     const lose = () => {
@@ -263,16 +361,17 @@ try {
     }
     g.particles.length = 0;
     // Bought out boosts are no longer offered, and a fifth weapon has no slot.
-    for (const id of ['haste', 'crit', 'multi', 'regen', 'armor', 'dodge', 'speed', 'range', 'magnet', 'calm']) t.boosts[id] = 9;
+    for (const id in t.boosts) if (!['damage', 'maxHp'].includes(id)) t.boosts[id] = 9;
     let offered = '';
     t.arms = ['hammer', 'pistol', 'shield'].map((id) => ({ id, level: 3, cd: 0 }));
     for (let i = 0; i < 30; i++) {
       t.stock();
       for (const w of t.wares) if (w.what.boost && !['damage', 'maxHp'].includes(w.what.boost)) offered += w.what.boost;
     }
+    t.boosts.dockStation = 0;
     t.phase = 'shop';
     t.bytes = 999;
-    t.wares = ['rocket', 'spread'].map((weapon) => ({ what: { weapon }, price: 20, sold: false }));
+    t.wares = ['rocket', 'spread'].map((weapon) => ({ what: { weapon }, price: 20, full: 20, sold: false }));
     t.buy(0);
     t.buy(1);
     return { plain, armor, miss, crits, offered, arms: t.arms.length, bytes: t.bytes };
@@ -280,6 +379,216 @@ try {
   check('the paywall halves damage at most', boosts.plain === 20 && boosts.armor === 10, JSON.stringify(boosts));
   check('dodging and critical hits come at the stated rate', Math.abs(boosts.miss / 400 - 0.4) < 0.1 && Math.abs(boosts.crits / 400 - 0.6) < 0.1);
   check('the shop respects limits and slots', boosts.offered === '' && boosts.arms === 4 && boosts.bytes === 979);
+
+  // Every item with a rule of its own, one after the other.
+  const items = await run(() => {
+    const r = {};
+    const only = (o = {}) => {
+      const p = stage(4);
+      for (const id in t.boosts) t.boosts[id] = o[id] || 0;
+      t.revived = false;
+      t.blockT = 0;
+      return p;
+    };
+    const lose = (n = 100) => {
+      t.graceT = 0;
+      const hp = t.hp;
+      t.hurt(n);
+      return Math.round(hp - t.hp);
+    };
+    const foe = (p, hp, x = 300, kind = 'cookie') => Object.assign(t.addFoe(kind, p.x + x, p.y), { hp, maxHp: hp });
+    let p = only();
+    const plain = lose();
+    r.plain = plain;
+    only({ passLock: 1, fireWall: 1 });
+    r.armor = +(lose() / plain).toFixed(2);
+    p = only({ redDot: 1 });
+    let f = foe(p, 1000);
+    t.hit(f, 100, 0);
+    t.hit(f, 100, 0);
+    r.redDot = 1000 - f.hp;
+    p = only({ forceQuit: 1 });
+    f = foe(p, 1000);
+    t.hit(f, 870, 0);
+    r.open = f.dead;
+    t.hit(f, 20, 0);
+    r.shut = f.dead;
+    f = foe(p, 1000, 300, 'wheel');
+    t.hit(f, 950, 0);
+    r.wheel = f.dead;
+    only({ twoFactor: 1 });
+    r.block = [lose(), lose()];
+    step(20.1);
+    r.block.push(lose());
+    // A bullet kills: the backup disk works from inside the loop over bullets, once.
+    p = only({ backupDisk: 1 });
+    t.hp = 1;
+    for (let i = 0; i < 40; i++) t.balls.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 9, dmg: 50 });
+    step(0.1);
+    r.revive = [t.hp, t.phase, t.balls.length];
+    t.hp = 1;
+    lose();
+    r.again = t.phase;
+    p = only({ recycleBin: 5, autoFill: 2 });
+    r.steal = t.stat('steal');
+    t.hp = 500;
+    f = foe(p, 1e7);
+    for (let i = 0; i < 600; i++) {
+      t.hit(f, 1, 0);
+      if (i % 6 === 5) step(1 / 60);
+    }
+    r.stolen = Math.round(t.hp - 500);
+    only({ softReload: 1 });
+    t.hp = 500;
+    t.calmT = 0;
+    step(2.9);
+    r.rest = [Math.round(t.hp - 500)];
+    step(2.1);
+    r.rest.push(Math.round(t.hp - 500));
+    only({ hardReset: 1, thirdParty: 1 });
+    t.hp = 100;
+    t.startWave();
+    r.reset = t.hp;
+    const crowd = t.queue.length;
+    t.boosts.thirdParty = 0;
+    t.startWave();
+    r.crowd = crowd > t.queue.length;
+    p = only({ backKey: 1, speed: 5, turboMode: 2 });
+    t.calmT = 9;
+    r.pace = [t.pace()];
+    t.calmT = 0;
+    r.pace.push(t.pace());
+    only({ preLoad: 1 });
+    r.early = [t.pace()];
+    t.t = 11;
+    r.early.push(t.pace());
+    only({ cashBack: 2 });
+    let b = t.bytes;
+    t.endWave();
+    r.cash = t.bytes - b;
+    // The coupon also counts for what is on the counter.
+    only();
+    t.phase = 'shop';
+    t.bytes = 100;
+    t.wares = [{ what: { boost: 'saleCode' }, price: 20, full: 20, sold: false }, { what: { boost: 'adminMode' }, price: 50, full: 50, sold: false }];
+    t.hp = t.maxHp = 100;
+    t.buy(0);
+    r.sale = t.wares[1].price;
+    t.buy(1);
+    r.admin = [t.hp, t.maxHp, t.stat('damage'), t.bytes];
+    // The second batch.
+    p = only({ fanCount: 1 });
+    t.fans = 60;
+    r.fans = [+t.power().toFixed(2)];
+    t.fans = 5000;
+    r.fans.push(+t.power().toFixed(2));
+    only({ lowBattery: 1 });
+    t.maxHp = 100;
+    t.hp = 41;
+    r.low = [t.power(), t.pace()];
+    t.hp = 39;
+    r.low.push(t.power(), t.pace());
+    only({ dockStation: 2 });
+    r.dock = t.slots;
+    p = only({ muteKey: 1 });
+    for (const x of [40, 160, 400]) t.balls.push({ x: p.x + x, y: p.y, vx: 0, vy: 0, life: 9, dmg: 1 });
+    f = foe(p, 1000, 60);
+    lose(1);
+    r.mute = [t.balls.filter((b) => b.life > 0).length, f.vx > 300];
+    only({ piggyBank: 1 });
+    t.bytes = 40;
+    const bonus = (n) => {
+      t.boosts.piggyBank = n;
+      t.bytes = 40;
+      t.phase = 'fight';
+      t.endWave();
+      return t.bytes;
+    };
+    r.pig = bonus(1) - bonus(0);
+    p = only({ shareBtn: 3 });
+    let burst = 0;
+    for (let i = 0; i < 200; i++) {
+      t.foes = [];
+      const g1 = foe(p, 100, 300);
+      const g2 = foe(p, 1e5, 340);
+      t.hit(g1, 1e3, 0);
+      step(1 / 60);
+      if (g2.hp < 1e5) burst++;
+    }
+    r.burst = burst / 200;
+    p = only({ highPing: 3 });
+    r.ping = +t.foePace({ lagT: 0 }).toFixed(2);
+    // How often the better ones turn up.
+    const rare = (wave) => {
+      const n = [0, 0, 0];
+      t.wave = wave;
+      for (let i = 0; i < 1500; i++) {
+        const got = t.pickItems(3);
+        if (new Set(got).size !== 3) n[0] = -1e9;
+        n[t.rules.boosts[got[0]].tier]++;
+      }
+      return n.map((x) => +(x / 1500).toFixed(2));
+    };
+    only();
+    r.first = rare(0);
+    r.late = rare(7);
+    t.boosts.forYou = 1;
+    r.forYou = rare(7);
+    // All pictures are there and differ.
+    r.pics = new Set(t.boostIds.map((id) => t.itemPic(id).img.toDataURL())).size;
+    only();
+    return r;
+  });
+  const near = (a, b, d = 0.05) => a.every((x, i) => Math.abs(x - b[i]) <= d);
+  check('48 items, each with its own picture', items.pics === 48, items.pics);
+  check('the follower count grows and stops', items.fans.join() === '0.03,0.3', items.fans.join());
+  check('low power helps below 40% only', items.low.map((n) => +n.toFixed(2)).join() === '0,1,0.4,1.15', items.low.join());
+  check('two docking stations, six weapons', items.dock === 6);
+  check('the mute key clears bullets near by and pushes', items.mute.join() === '1,true', items.mute.join());
+  check('the piggy bank pays its share', items.pig === 6, items.pig);
+  check('beaten foes burst at the stated rate', Math.abs(items.burst - 0.75) < 0.12, items.burst);
+  check('high ping slows foes', items.ping === 0.76, items.ping);
+  check('armour adds up', items.armor === 0.77, items.armor);
+  check('the unread badge counts once, force quit spares the big ones', items.redDot === 240 && !items.open && items.shut && !items.wheel, JSON.stringify(items));
+  check('two-step login blocks a hit every 20 seconds', items.block[0] === 0 && items.block[1] === items.plain && items.block[2] === 0, items.block);
+  check('the backup disk works once, also when a bullet hits', items.revive[0] === 400 && items.revive[1] === 'fight' && items.revive[2] === 0 && items.again === 'fall', JSON.stringify([items.revive, items.again]));
+  check('lifesteal stops at 20% and 3 health a second', items.steal === 0.2 && items.stolen >= 5 && items.stolen <= 9, `${items.steal} ${items.stolen}`);
+  check('healing after a rest and at the start of a wave', items.rest[0] === 0 && near(items.rest.slice(1), [4], 1) && items.reset === 450, JSON.stringify([items.rest, items.reset]));
+  check('speed stops at 40%, with a short boost at 60%', near(items.pace, [1.4, 1.6], 1e-6) && near(items.early, [1.25, 1], 1e-6), JSON.stringify([items.pace, items.early]));
+  check('cookies bring more foes, cashback pays, the coupon counts at once', items.crowd && items.cash === 12 + 16 && items.sale === 47, JSON.stringify([items.crowd, items.cash, items.sale]));
+  check('admin rights cost health', items.admin.join() === '80,80,0.4,33', items.admin.join());
+  check('better items come later and with the for you page', near(items.first, [0.9, 0.1, 0]) && near(items.late, [0.5, 0.38, 0.12]) && near(items.forYou, [1 / 3, 0.507, 0.16]), JSON.stringify([items.first, items.late, items.forYou]));
+
+  // The sheet: opened with T, or by a click on something the player owns.
+  const sheet = await run(() => {
+    stage(3);
+    for (const id in t.boosts) t.boosts[id] = 0;
+    t.boosts.adminMode = 1;
+    t.boosts.recycleBin = 2;
+    t.bytes = 500;
+    t.phase = 'shop';
+    t.openShop();
+    const el = t.ui.screenEl;
+    const own = el.querySelectorAll('.item').length;
+    press('KeyT');
+    const text = el.textContent;
+    const box = el.querySelectorAll('.item')[1].getBoundingClientRect();
+    press('KeyT');
+    const back = el.querySelectorAll('.card').length;
+    const at = [...el.querySelectorAll('.item')].map((e) => e.getBoundingClientRect())[0];
+    Object.assign(g.input, { mouseX: at.x + 9, mouseY: at.y + 9 });
+    t.update(1 / 60);
+    const tip = el.querySelector('.tip').textContent;
+    g.input.clicked = true;
+    t.update(1 / 60);
+    g.input.clicked = false;
+    const opened = !!el.querySelector('.sheet') && el.querySelector('.tip').textContent;
+    press('KeyT');
+    press('KeyE');
+    return { own, text, wide: box.width, back, tip, opened, phase: t.phase };
+  });
+  check('the sheet adds up what the items do', sheet.own === 2 && sheet.text.includes('伤害+40%') && sheet.text.includes('吸血6%') && sheet.back === 4 && sheet.phase === 'fight', JSON.stringify(sheet));
+  check('an owned item explains itself', sheet.tip.includes('管理员权限') && sheet.tip.includes('生命上限 -20') && sheet.opened === sheet.tip, sheet.tip);
 
   // The heaviest moment: a full arena, all weapons and a boss.
   const cost = await run(() => {

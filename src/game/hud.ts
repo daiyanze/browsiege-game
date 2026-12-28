@@ -65,6 +65,7 @@ const CSS = `
 .touch .dialog .opts{gap:10px;margin-top:16px}
 .touch .dialog .opts div{min-height:62px;display:flex;align-items:center;justify-content:center;border:2px solid #2c3550;background:#141a29;font-size:20px}
 .touch .dialog .opts div:first-child{background:#3df5ff;border-color:#3df5ff;color:#0b0f1a;font-weight:700}
+.touch .dialog{z-index:2}
 .touch .dialog kbd{display:none}
 .perf{right:14px;bottom:14px;padding:6px 10px;font-size:11px;white-space:pre;color:#5dff8f;display:none}
 `;
@@ -80,6 +81,8 @@ export interface DialogSpec {
   title: string;
   lines: string[];
   dim?: string[];
+  /** Shown above the choices. */
+  extra?: HTMLElement;
   opts: DialogOpt[];
 }
 
@@ -277,6 +280,7 @@ export class Hud {
     el('h2', '', d).textContent = spec.title;
     for (const l of spec.lines) el('p', '', d).textContent = l;
     for (const l of spec.dim || []) el('p', 'dim', d).textContent = l;
+    if (spec.extra) d.appendChild(spec.extra);
     const opts = el('div', 'opts', d);
     for (const o of spec.opts) {
       const row = el('div', o.off ? 'off' : '', opts);

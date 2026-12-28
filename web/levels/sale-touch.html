@@ -6,15 +6,14 @@
 <title>{{sName}}</title>
 <style>
 /* The upright version of the "sale" level. Everything has a fixed place in hundredths of the
-   arena, which is the window without the strip for the thumb. The top 110px lie under the
-   game's panels. What the game sees: img = building, .ad = ad gang turf, button = vending
+   arena, which is the window without the game's strip at the top. What the game sees: img = building, .ad = ad gang turf, button = vending
    machine, h1 and text = flat ground. */
 @font-face{font-family:Site;src:url(noto.woff2) format("woff2");font-weight:900}
 *{box-sizing:border-box}
 html,body{height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none}
 html{-webkit-text-size-adjust:none;-webkit-tap-highlight-color:transparent}
-body{margin:0;position:relative;background:#ffbdd6;color:#000;font:700 17px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--v:calc((100vh - var(--deck,23vh))/100)}
-body>:not(canvas,script){position:absolute;margin:0;left:calc(var(--x)*1vw);top:calc(var(--y)*var(--v));width:calc(var(--w)*1vw);height:calc(var(--h)*var(--v))}
+body{margin:0;position:relative;background:#ffbdd6;color:#000;font:700 17px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--v:calc((100vh - var(--bar,60px))/100)}
+body>:not(canvas,script){position:absolute;margin:0;left:calc(var(--x)*1vw);top:calc(var(--bar,60px) + var(--y)*var(--v));width:calc(var(--w)*1vw);height:calc(var(--h)*var(--v))}
 img{object-fit:cover}
 h1,.ad{font-family:Site,sans-serif;font-weight:900;line-height:1.12}
 h1{font-size:min(calc(56vw/var(--em)),13vw);text-align:center;white-space:nowrap}
@@ -25,16 +24,16 @@ button{border:0;padding:0;background:#000;color:#fff;font:inherit}
 </style>
 </head>
 <body style="--em:{{sEm}}">
-<img src="play/shoe.svg" alt="{{sShoe}}" style="--x:12;--y:23;--w:22;--h:11">
-<img src="play/headphones.svg" alt="{{sPhones}}" style="--x:66;--y:23;--w:22;--h:11">
-<div class="ad" style="--x:2;--y:45;--w:16;--h:12">{{sAd1}}</div>
-<h1 style="--x:20;--y:44;--w:60;--h:10">{{sName}}</h1>
-<p style="--x:22;--y:56.5;--w:56;--h:5">{{sP}}</p>
-<div class="ad" style="--x:82;--y:45;--w:16;--h:12">{{sAd2}}</div>
-<button type="button" style="--x:14;--y:66;--w:20;--h:5.4">{{sBtn1}}</button>
-<button type="button" style="--x:66;--y:66;--w:20;--h:5.4">{{sBtn2}}</button>
-<img src="play/phone.svg" alt="{{sPhone}}" style="--x:12;--y:79;--w:22;--h:11">
-<img src="play/mug.svg" alt="{{sMug}}" style="--x:66;--y:79;--w:22;--h:11">
+<img src="play/shoe.svg" alt="{{sShoe}}" style="--x:12;--y:10;--w:22;--h:11">
+<img src="play/headphones.svg" alt="{{sPhones}}" style="--x:66;--y:10;--w:22;--h:11">
+<div class="ad" style="--x:2;--y:37;--w:16;--h:12">{{sAd1}}</div>
+<h1 style="--x:20;--y:36;--w:60;--h:10">{{sName}}</h1>
+<p style="--x:22;--y:49;--w:56;--h:5">{{sP}}</p>
+<div class="ad" style="--x:82;--y:37;--w:16;--h:12">{{sAd2}}</div>
+<button type="button" style="--x:14;--y:61;--w:20;--h:5.4">{{sBtn1}}</button>
+<button type="button" style="--x:66;--y:61;--w:20;--h:5.4">{{sBtn2}}</button>
+<img src="play/phone.svg" alt="{{sPhone}}" style="--x:12;--y:78;--w:22;--h:11">
+<img src="play/mug.svg" alt="{{sMug}}" style="--x:66;--y:78;--w:22;--h:11">
 <script src="game.js"></script>
 </body>
 </html>

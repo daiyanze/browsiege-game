@@ -90,6 +90,8 @@ const look: Check = (v, at, out) => {
 const FOE_IDS = Object.keys(FOES);
 const WEAPON_IDS = Object.keys(WEAPONS);
 const BOOST_IDS = Object.keys(BOOSTS);
+/** What a mod's boost can stand for. */
+const LIKE_IDS = ['damage', 'haste', 'crit', 'multi', 'regen', 'armor', 'dodge', 'speed', 'range', 'magnet', 'calm'];
 const IN_WAVES = FOE_IDS.filter((k) => k !== 'crumb' && k !== 'boss');
 
 /** Health may go further for the big ones, which start high. */
@@ -130,14 +132,15 @@ const root = shape({
   numbers,
   weapons: map(ID, WHAT_ID, 12, shape({
     'name!': words(30), 'short!': words(9), 'about!': words(90), 'dmg!': num(1, 300), 'cd!': num(0.08, 10), 'range!': num(30, 800),
-    starter: flag, sight: flag, hold: oneOf(['gun', 'hammer', 'launcher']), 'fire!': fn,
+    starter: flag, sight: flag, picture, hold: oneOf(['gun', 'hammer', 'launcher']), 'fire!': fn,
   })),
   foes: map(ID, WHAT_ID, 12, shape({
     'name!': words(30), 'hp!': num(1, 40000), 'speed!': num(0, 600), 'touch!': num(0, 60), 'bytes!': num(0, 200, true), 'look!': look, color,
     flies: flag, heavy: flag, move: oneOf(['chase', 'none']), waves: map(/^([1-9]|endless)$/, 'the number of a wave from 1 to 9, or endless,', 10, num(0, 200, true)), step: fn, dies: fn,
   })),
   boosts: map(ID, WHAT_ID, 12, shape({
-    'name!': words(30), 'about!': words(90), 'price!': num(0, 200, true), max: num(1, 99, true), like: each(BOOST_IDS.filter((k) => k !== 'maxHp'), num(-10, 10)), buy: fn,
+    'name!': words(30), 'about!': words(90), 'price!': num(0, 200, true), max: num(1, 99, true), like: each(LIKE_IDS, num(-10, 10)), buy: fn,
+    tier: oneOf(['common', 'uncommon', 'rare']), picture,
   })),
   on: shape({ runStart: fn, waveStart: fn, waveEnd: fn, step: fn, foeDies: fn, playerHurt: fn }),
 });

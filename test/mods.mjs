@@ -193,7 +193,7 @@ try {
       foes: { still: { name: 'S', hp: 30, speed: 0, touch: 0, bytes: 2, move: 'none', heavy: true, look: { w: 40, h: 30, bar: '#123456', body: '#abcdef' },
         step(game, me, dt) { me.data.t = (me.data.t || 0) + dt; me.x += 10 * dt; if (me.data.t > 0.5) { me.data.t = -99; game.bullet({ x: me.x, y: me.y, angle: 0, dmg: 3 }); } },
         dies(game, me) { seen.push('dies' + me.dead); game.blast(me.x, me.y, 100, 1000); } } },
-      boosts: { tea: { name: words('Tea'), about: 'x', price: 1, max: 2, like: { damage: 2, armor: -1 }, buy(game, n) { seen.push('tea' + n); } } },
+      boosts: { tea: { name: words('Tea'), about: 'x', price: 1, max: 2, tier: 'rare', picture: { colors: { a: '#ff0000' }, frames: [['aa', '.a']] }, like: { damage: 2, armor: -1 }, buy(game, n) { seen.push('tea' + n); } } },
       on: { runStart(game) { seen.push('run'); game.run.n = 1; }, waveStart(game) { seen.push('wave' + game.wave + ':' + game.run.n); }, waveEnd() { seen.push('end'); },
         foeDies(game, foe) { seen.push('gone:' + foe.kind); }, playerHurt(game, dmg) { game.hurtPlayer(50); return dmg * 2; } } });`);
   f = await inside(page);
@@ -221,7 +221,7 @@ try {
     t.left = 0;
     t.update(1 / 60);
     t.phase = 'shop';
-    t.wares = [{ what: { boost: 'tea' }, price: 1, sold: false }];
+    t.wares = [{ what: { boost: 'tea' }, price: 1, full: 1, sold: false }];
     t.buy(0);
     res.damage = t.stat('damage');
     res.armor = t.stat('armor');
@@ -234,7 +234,7 @@ try {
   check('a mod foe moves and shoots by itself', r.moved === 10 && r.balls === 2, `${r.moved} ${r.balls}`);
   check('playerHurt doubles the damage and cannot loop', r.lost === 20, r.lost);
   check('a chain of blasts ends', r.dead.join() === 'true,true');
-  check('a mod boost counts as the game\'s own', r.damage === 2 && r.armor === -1 && r.shop);
+  check('a mod boost counts as the game\'s own', Math.abs(r.damage - 0.3) < 1e-9 && Math.abs(r.armor + 0.1) < 1e-9 && r.shop);
   check('every hook was called', r.seen.join() === 'run,wave1:1,fire1,diestrue,diestrue,gone:still,gone:still,end,tea1'.replace('diestrue,diestrue,gone:still,gone:still', r.seen.slice(3, -2).join()) && r.seen.filter((s) => s === 'gone:still').length === 2, r.seen.join());
   await page.evaluate(() => leave());
 

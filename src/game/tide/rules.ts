@@ -17,12 +17,16 @@ export interface Rules {
   waves: WaveSpec[];
   starters: string[];
   tune: { crowd: number; waveTime: number; bytes: number; hpGrowth: number; dmgGrowth: number; weaponPrice: number; priceGrowth: number; startBytes: number };
+  /** A mod is on. Mods may go past some limits. */
+  modded: boolean;
   /** What mods added, and what they want to be told. */
   own: { weapons: Record<string, WeaponDef>; foes: Record<string, FoeDef>; boosts: Record<string, BoostDef>; hooks: Hooks[] };
 }
 
 /** Most weapons to choose from at the start: a phone has no room for more. */
 const MAX_STARTERS = 4;
+
+const TIERS = ['common', 'uncommon', 'rare'];
 
 /** Copies a table two levels deep, with a mod's numbers on top. */
 function table<T extends Record<string, object>>(base: T, change: Record<string, object | undefined> = {}): T {
@@ -39,6 +43,7 @@ export function makeRules(mods: ModDef[] = []): Rules {
     waves: WAVES.map((w) => ({ secs: w.secs, foes: { ...w.foes } })),
     starters: STARTERS.slice(),
     tune: { crowd: 1, waveTime: 1, bytes: 1, hpGrowth: HP_GROWTH, dmgGrowth: DMG_GROWTH, weaponPrice: WEAPON_PRICE, priceGrowth: PRICE_GROWTH, startBytes: 0 },
+    modded: mods.length > 0,
     own: { weapons: {}, foes: {}, boosts: {}, hooks: [] },
   };
   const first: string[] = [];
@@ -68,7 +73,7 @@ export function makeRules(mods: ModDef[] = []): Rules {
     }
     for (const [id, b] of Object.entries(m.boosts || {})) {
       r.own.boosts[id] = b;
-      r.boosts[id] = { price: b.price, max: b.max ?? 5 };
+      r.boosts[id] = { price: b.price, max: b.max ?? 5, tier: TIERS.indexOf(b.tier ?? 'common') };
     }
     if (m.on) r.own.hooks.push(m.on);
   }
