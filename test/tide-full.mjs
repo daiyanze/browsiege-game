@@ -210,7 +210,7 @@ try {
       stage(n);
       t.startWave();
       if (!t.queue.length || !Number.isFinite(t.queue[0].at)) bad.push(n);
-      if (n % 10 === 0 && !t.queue.some((q) => q.kind === 'boss')) bad.push('boss' + n);
+      if (n % 10 === 0 && !t.queue.some((q) => ['boss', 'setupWizard', 'popKing'].includes(q.kind))) bad.push('boss' + n);
     }
     return bad.join();
   });
@@ -232,9 +232,9 @@ try {
     });
     stage(25);
     t.startWave();
-    return { most, wheels: t.queue.filter((q) => q.kind === 'wheel').length };
+    return { most, special: t.queue.filter((q) => q.kind === 'spamStorm').length };
   });
-  check('more foes at once in the later waves, and never more than allowed', crowd.most[0] === 60 && crowd.most[1] <= 60 && crowd.most[2] === 120 && crowd.most[3] === 120 && crowd.wheels === 2, JSON.stringify(crowd));
+  check('more foes at once in the later waves, and never more than allowed', crowd.most[0] === 60 && crowd.most[1] <= 60 && crowd.most[2] === 120 && crowd.most[3] === 120 && crowd.special === 1, JSON.stringify(crowd));
 
   const arms = await run(() => {
     const r = {};

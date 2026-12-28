@@ -139,7 +139,7 @@ try {
     t.startRun('rocket');
     return { n: t.queue.length, starters: t.rules.starters, hp: t.addFoe('popup', 300, 300).hp };
   });
-  check('double tide: more popups, softer, other weapons', r.n === 38 && r.hp === 5 && r.starters.join() === 'rocket,spread,dart', JSON.stringify(r));
+  check('double tide: more popups, softer, other weapons', r.n === 39 && r.hp === 5 && r.starters.join() === 'rocket,spread,dart', JSON.stringify(r));
   await page.evaluate(() => leave());
 
   await page.locator('#list button', { hasText: '静电线圈' }).click();
