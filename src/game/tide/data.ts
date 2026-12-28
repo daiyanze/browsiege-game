@@ -286,5 +286,25 @@ export const PRICE_GROWTH = 0.15;
 export const rerollPrice = (wave: number): number => 3 + wave;
 
 export const PLAYER = { hp: 100, speed: 190, magnet: 90, graceSecs: 0.35 };
+
+export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo';
+
+/**
+ * Who a run can be played with. Health and speed are shares of the player's, `damage` is added to
+ * that of all weapons, and `apart` moves the weapons away from wide figures. The badger is the
+ * measure for the others. What each does on its own is in heroes.ts.
+ */
+export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number; apart: number }> = {
+  badger: { hp: 1, speed: 1, damage: 0, apart: 0 },
+  croc: { hp: 1.25, speed: 0.88, damage: -0.15, apart: 10 },
+  fox: { hp: 0.85, speed: 1.05, damage: -0.15, apart: 10 },
+  kangaroo: { hp: 0.9, speed: 1, damage: -0.2, apart: 10 },
+};
+/** The crocodile's bite. `heal` is for each foe it finishes. `growth` is what every hero's own attack gains with a wave. */
+export const BITE = { dmg: 40, cd: 1.5, range: 70, heal: 2, growth: 0.12 };
+/** The fox's line: whom it reaches, how near it pulls them, and what those in the way get of its damage. */
+export const HOOK = { dmg: 24, cd: 2, range: 330, min: 80, near: 44, speed: 900, sweep: 0.6, stun: 1.2 };
+/** The kangaroo's copies. */
+export const CLONE = { every: 6, secs: 5, max: 2, dmg: 10, cd: 0.45, speed: 260, reach: 20, splash: 22, size: 0.8 };
 /** City money earned per ten bytes, and the most one run can bring home. */
 export const MAX_REWARD = 100;

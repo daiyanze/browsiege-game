@@ -138,6 +138,8 @@ try {
       check(`${l}: and back to the same jobs`, (await page.evaluate(() => JSON.stringify([window.__browsiege.debug().missions, window.__browsiege.debug().objective]))) === before);
     }
     await key('KeyB');
+    await look('tide-heroes');
+    await key('Digit4');
     await look('tide-pick');
     await key('Digit3');
     await page.evaluate(() => {
@@ -159,6 +161,8 @@ try {
     await look('tide-end', false);
     // The boss with its words, the screen after it, and endless mode.
     await key('KeyR');
+    await key('Digit1');
+    await sleep(60);
     await key('Digit2');
     await page.evaluate(() => { const t = window.__browsiege.layer; t.hp = t.maxHp = 9999; t.wave = 9; t.startWave(); });
     await sleep(3600);

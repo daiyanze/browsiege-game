@@ -14,6 +14,7 @@ import { Tide, TideHost } from './tide/tide';
 import { Rules, makeRules } from './tide/rules';
 import { PLAYER_ART } from './generated/player-art';
 import { PlayerArt, watchArt } from '../pack';
+import type { Dir, PlayerPose } from './sprites';
 import { T, ask, dec, lang, say, setLang } from '../i18n/game';
 import { LANGS, LANG_NAMES, Lang, saveLang, watchLang } from '../i18n/lang';
 
@@ -119,12 +120,14 @@ export class Game implements Host, View, TideHost {
   private onHide = () => {
     if (document.hidden && this.layer?.running && !this.dialogState) this.pauseTide();
   };
+  /** Worn instead of the player's own look, for as long as a mode wants it. */
+  private costume: PlayerArt | null = null;
   private stopWatch = () => {};
   private stopLang = () => {};
   private asked: Lang = lang;
   private exited = false;
 
-  constructor(private profile: Profile, art: PlayerArt, private onExit: () => void, private own: OwnPage | null = null) {
+  constructor(private profile: Profile, public art: PlayerArt, private onExit: () => void, private own: OwnPage | null = null) {
     this.solo = !!own;
     this.touch = !!own?.touch;
     this.rules = own?.rules || makeRules();
@@ -132,6 +135,15 @@ export class Game implements Host, View, TideHost {
     this.hud = new Hud(this.touch);
     this.input = new Input(this.touch ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
     this.renderer.sprites.wear(art);
+  }
+
+  dress(art: PlayerArt | null): void {
+    this.costume = art;
+    this.renderer.sprites.wear(art || this.art);
+  }
+
+  figure(dir: Dir, moving: boolean, walk: number, swinging: boolean): PlayerPose {
+    return this.renderer.sprites.player(dir, moving, walk, swinging);
   }
 
   private get city(): string {
@@ -173,7 +185,10 @@ export class Game implements Host, View, TideHost {
     this.camY = window.scrollY;
     window.addEventListener('resize', this.onResize);
     if (this.solo) document.addEventListener('visibilitychange', this.onHide);
-    this.stopWatch = watchArt((art) => this.renderer.sprites.wear(art));
+    this.stopWatch = watchArt((art) => {
+      this.art = art;
+      this.dress(this.costume);
+    });
     this.stopLang = watchLang((l) => void this.speak(l));
     this.world.observe();
     this.world.startScan();
