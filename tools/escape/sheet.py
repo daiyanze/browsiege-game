@@ -1,11 +1,14 @@
-"""Makes assets/escape/team.png, the badger in five outfits without the hammer: its hands are
-needed for guns. One row an outfit; columns down 0 1 2, right 0 1 2, left 0 1 2, up 0 1 2.
-Run from the root of the repository: python3 tools/escape/sheet.py [preview.png]"""
+"""Makes assets/escape/team.png: one row a hero, in the order of src/escape/heroes.ts; columns
+down 0 1 2 hit, right 0 1 2 hit, up 0 1 2 hit. Left is right in a mirror. The badger comes from
+assets/player and loses its hammer, because its hands are needed for guns.
+Needs assets/heroes/ from the popup tide. Run from the root of the repository:
+python3 tools/escape/sheet.py [preview.png]"""
+import re
 import sys
 from PIL import Image
 
 W, H = 58, 68
-OUTFITS = ['assets/player'] + [f'packs/badger-{n}/player' for n in ('crime', 'cyber', 'knight', 'odyssey')]
+CAST = re.findall(r'^  (\w+): hero\(', open('src/escape/heroes.ts').read(), re.M)
 
 
 def load(folder, name):
@@ -40,12 +43,28 @@ def bare(folder, d, n):
 
 
 MID = {'down': 53, 'up': 58}
-sheet = Image.new('RGBA', (W * 12, H * len(OUTFITS)))
-for r, folder in enumerate(OUTFITS):
+sheet = Image.new('RGBA', (W * 12, H * len(CAST)))
+for r, name in enumerate(CAST):
     for c in range(12):
-        sheet.paste(bare(folder, ('down', 'right', 'left', 'up')[c // 3], c % 3), (c * W, r * H))
-sheet.save('assets/escape/team.png')
+        d, n = ('down', 'right', 'up')[c // 4], c % 4
+        if name == 'badger':
+            im = bare('assets/player', d, n % 3)
+        else:
+            im = load(f'assets/heroes/{name}', f"{d}-{'hit' if n == 3 else n}")
+        sheet.paste(im, (c * W, r * H))
+# Few enough colours for a palette, which halves the file. Only if nothing changes, though.
+colors = sheet.getcolors(1 << 16)
+print(len(CAST), 'heroes,', len(colors), 'colours')
+if len(colors) <= 256 and all(c[3] in (0, 255) for _, c in colors):
+    order = sorted({c if c[3] else (0, 0, 0, 0) for _, c in colors})
+    at = {c: n for n, c in enumerate(order)}
+    flat = Image.new('P', sheet.size)
+    flat.putpalette([v for c in order for v in c[:3]])
+    flat.putdata([at[c if c[3] else (0, 0, 0, 0)] for c in sheet.getdata()])
+    flat.save('assets/escape/team.png', optimize=True, transparency=0)
+else:
+    sheet.save('assets/escape/team.png', optimize=True)
 if len(sys.argv) > 1:
     big = Image.new('RGBA', sheet.size, (150, 90, 80, 255))
     big.alpha_composite(sheet)
-    big.resize((sheet.width * 2, sheet.height * 2), 0).save(sys.argv[1])
+    big.save(sys.argv[1])

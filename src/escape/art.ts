@@ -33,22 +33,47 @@ export const lookAt = (r: number) => (r >= 119 ? 0 : r >= 79 ? 1 : r >= 48 ? 2 :
 export const WALL_H = 44;
 
 // ---- people ---------------------------------------------------------------------
-/** The same badgers a while after the bite: fur gone acid green, the rest murky. */
+/** The heroes a while after the bite. Some of them are green to begin with, so what tells the
+ * sick from the sound is a glowing rim, and colours gone murky. */
 export function sicken(img: HTMLImageElement): HTMLCanvasElement {
   const [c, g] = canvas(img.width, img.height);
   g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height);
   const p = d.data;
+  const { w, h } = SHEET;
+  const rim: number[] = [];
   for (let i = 0; i < p.length; i += 4) {
-    if (!p[i + 3]) continue;
-    const hi = Math.max(p[i], p[i + 1], p[i + 2]);
-    const lo = Math.min(p[i], p[i + 1], p[i + 2]);
-    if (lo > 150) { p[i] = (p[i] * 0.66) | 0; p[i + 1] = (p[i + 1] * 0.93) | 0; p[i + 2] = (p[i + 2] * 0.24) | 0; }
-    else if (p[i] > 200 && p[i + 1] > 110) { p[i] = 255; p[i + 1] = 250; p[i + 2] = 214; }
-    else if (hi > 60) { p[i] = (p[i] * 0.6) | 0; p[i + 1] = Math.min(255, p[i + 1] * 0.75 + 34) | 0; p[i + 2] = (p[i + 2] * 0.6) | 0; }
+    const n = i / 4;
+    const x = n % c.width;
+    const y = (n / c.width) | 0;
+    if (!p[i + 3]) {
+      // Only next to the figure in the same field of the sheet.
+      if ((x % w && p[i - 1]) || (x % w < w - 1 && p[i + 7]) || (y % h && p[i - c.width * 4 + 3]) || (y % h < h - 1 && p[i + c.width * 4 + 3])) rim.push(i);
+      continue;
+    }
+    const v = p[i] * 0.3 + p[i + 1] * 0.55 + p[i + 2] * 0.15;
+    if (v < 45) continue;
+    p[i] = (p[i] * 0.3 + v * 0.42) | 0;
+    p[i + 1] = Math.min(255, p[i + 1] * 0.3 + v * 0.68 + 12) | 0;
+    p[i + 2] = (p[i + 2] * 0.3 + v * 0.22) | 0;
   }
+  for (const i of rim) { p[i] = 200; p[i + 1] = 255; p[i + 2] = 74; p[i + 3] = 255; }
   g.putImageData(d, 0, 0);
   return c;
+}
+/** The part of a row's first picture that is not empty: x, y, width, height. */
+export function outline(img: HTMLImageElement, row: number): [number, number, number, number] {
+  const [c, g] = canvas(SHEET.w, SHEET.h);
+  g.drawImage(img, 0, -row * SHEET.h);
+  const p = g.getImageData(0, 0, c.width, c.height).data;
+  let [x0, y0, x1, y1] = [c.width, c.height, 0, 0];
+  for (let i = 3; i < p.length; i += 4) if (p[i]) {
+    const n = (i - 3) / 4;
+    const x = n % c.width;
+    const y = (n / c.width) | 0;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1);
+  }
+  return [x0, row * SHEET.h + y0, x1 - x0, y1 - y0];
 }
 
 const paint = (g: Ctx, list: [string, number, number, number, number][]) => {

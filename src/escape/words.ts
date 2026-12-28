@@ -1,4 +1,6 @@
 // Every word of the escape, in the five languages of the website. The page's own `lang` picks one.
+import { HERO_WORDS, type HeroWords } from './hero-words';
+
 export interface Words {
   title: string; intro: string;
   /** What to press, and what it does. */
@@ -6,6 +8,9 @@ export interface Words {
   start: string; again: string; resume: string; restart: string; paused: string; soundOff: string; soundOn: string; hall: string; useIt: string;
   /** The first one is the player. */
   names: string[]; guns: Record<'rifle' | 'shotgun' | 'smg', string>; items: Record<'freeze' | 'wall', string>;
+  heroes: HeroWords;
+  /** Choosing one: the heading, a line on how gifts work, the two buttons, and what it costs in percent. */
+  pick: string; pickSub: string; leave: string; change: string; traits(speed: number, dmg: number): string;
   noItem: string; leap: string; reloading: string; popup: string;
   holds: [string, string][]; runs: string[]; opened: string[]; hurry: string;
   board: string; boardSub(s: number): string; boardLeft(s: number): string;
@@ -25,6 +30,9 @@ export interface Words {
   labels: Record<string, string>;
 }
 
+/** 0.9 as −10%. */
+const share = (v: number, same: string) => { const n = Math.round((v - 1) * 100); return n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}%` : same; };
+
 const zh: Words = {
   title: '撤离 404',
   intro: '网页感染了。十二个人从页脚往顶部逃，路上守住四个点，最后挤上“新标签页”。被抓到的人会变成丧尸，回头追自己的队友。',
@@ -33,6 +41,7 @@ const zh: Words = {
   start: '开始撤离', again: '再来一局', resume: '继续', restart: '重新开始', paused: '暂停', soundOff: '关闭声音', soundOn: '打开声音', hall: '全部游戏', useIt: '使用道具',
   names: ['你', '已读不回', '潜水员', '沙发', '楼主', '路人甲', '课代表', '熬夜冠军', '摸鱼人', '前排', '置顶', '匿名用户'],
   guns: { rifle: '步枪', shotgun: '霰弹枪', smg: '冲锋枪' }, items: { freeze: '冰冻', wall: '火墙' },
+  heroes: HERO_WORDS.zh, pick: '选一个角色', pickSub: '绝活会自己触发，变成丧尸后就没有了。队友也各有绝活。', leave: '出发', change: '换角色', traits: (s, d) => `走路 ${share(s, '标准')}，枪伤 ${share(d, '标准')}`,
   noItem: '没有道具', leap: '猛扑', reloading: '装弹中', popup: '弹窗',
   holds: [['守住下载门', '下载完门才会开'], ['站进圈里完成验证', '圈里人越多越快'], ['守到图片加载完', '加载出来的部分就是桥'], ['守住，鼠标正在赶来', '等它来点开新标签页']],
   runs: ['往上跑，去下载门', '穿过评论区', '去断开的图片', '最后一段，冲向新标签页'],
@@ -58,6 +67,7 @@ const en: Words = {
   start: 'Start running', again: 'Play again', resume: 'Resume', restart: 'Restart', paused: 'Paused', soundOff: 'Sound off', soundOn: 'Sound on', hall: 'All games', useIt: 'Use item',
   names: ['You', 'Seen 21:04', 'Lurker', 'First!', 'OP', 'Passerby', 'Hall Monitor', 'Night Owl', 'Slacker', 'Front Row', 'Pinned', 'Anonymous'],
   guns: { rifle: 'Rifle', shotgun: 'Shotgun', smg: 'SMG' }, items: { freeze: 'Freeze', wall: 'Firewall' },
+  heroes: HERO_WORDS.en, pick: 'Choose your hero', pickSub: 'Gifts go off by themselves and are gone once you turn. Your teammates have theirs too.', leave: 'Go', change: 'Change hero', traits: (s, d) => `Speed ${share(s, 'normal')}, gun damage ${share(d, 'normal')}`,
   noItem: 'No item', leap: 'Leap', reloading: 'reloading', popup: 'A popup',
   holds: [['Hold the download gate', 'It opens when the download is done'], ['Stand in the circle to verify', 'More people make it faster'], ['Hold until the picture loads', 'What has loaded is your bridge'], ['Hold on, the cursor is coming', 'It will click the new tab for you']],
   runs: ['Run up to the download gate', 'Cross the comments', 'Get to the broken picture', 'Last stretch, to the new tab'],
@@ -84,6 +94,7 @@ const fr: Words = {
   start: 'Fuir', again: 'Rejouer', resume: 'Reprendre', restart: 'Recommencer', paused: 'Pause', soundOff: 'Couper le son', soundOn: 'Activer le son', hall: 'Tous les jeux', useIt: 'Utiliser l’objet',
   names: ['Vous', 'Vu à 21h04', 'Fantôme', 'Preums', 'Auteur', 'Passant', 'Premier rang', 'Insomniaque', 'Glandeur', 'Spectateur', 'Épinglé', 'Anonyme'],
   guns: { rifle: 'Fusil', shotgun: 'Fusil à pompe', smg: 'Mitraillette' }, items: { freeze: 'Gel', wall: 'Pare-feu' },
+  heroes: HERO_WORDS.fr, pick: 'Choisissez un héros', pickSub: 'Les dons se déclenchent seuls et disparaissent une fois zombie. Vos coéquipiers ont aussi les leurs.', leave: 'Partir', change: 'Changer de héros', traits: (s, d) => `Vitesse ${share(s, 'normale')}, dégâts ${share(d, 'normaux')}`,
   noItem: 'Aucun objet', leap: 'Bond', reloading: 'recharge', popup: 'Un pop-up',
   holds: [['Tenez la porte', 'Elle s’ouvre à la fin du téléchargement'], ['Restez dans le cercle', 'Plus vous êtes nombreux, plus ça va vite'], ['Tenez jusqu’au bout du chargement', 'L’image chargée sert de pont'], ['Tenez bon, le curseur arrive', 'Il va cliquer sur le nouvel onglet']],
   runs: ['Montez jusqu’à la porte', 'Traversez les commentaires', 'Rejoignez l’image cassée', 'Dernière ligne droite'],
@@ -110,6 +121,7 @@ const de: Words = {
   start: 'Los, raus hier', again: 'Noch eine Runde', resume: 'Weiter', restart: 'Neu starten', paused: 'Pause', soundOff: 'Ton aus', soundOn: 'Ton an', hall: 'Alle Spiele', useIt: 'Gegenstand benutzen',
   names: ['Du', 'Gelesen 21:04', 'Mitleser', 'Erster!', 'OP', 'Passant', 'Streber', 'Nachteule', 'Faulpelz', 'Erste Reihe', 'Angepinnt', 'Anonym'],
   guns: { rifle: 'Gewehr', shotgun: 'Schrotflinte', smg: 'MP' }, items: { freeze: 'Frost', wall: 'Firewall' },
+  heroes: HERO_WORDS.de, pick: 'Wähle deinen Helden', pickSub: 'Gaben wirken von selbst und sind weg, sobald du Zombie bist. Dein Team hat auch welche.', leave: 'Los', change: 'Anderer Held', traits: (s, d) => `Tempo ${share(s, 'normal')}, Waffenschaden ${share(d, 'normal')}`,
   noItem: 'Kein Gegenstand', leap: 'Sprung', reloading: 'lädt nach', popup: 'Ein Pop-up',
   holds: [['Haltet das Download-Tor', 'Es öffnet, wenn der Download fertig ist'], ['Bleibt im Kreis', 'Je mehr drin stehen, desto schneller'], ['Haltet, bis das Bild geladen ist', 'Der geladene Teil ist eure Brücke'], ['Haltet durch, der Zeiger kommt', 'Er klickt den neuen Tab für euch an']],
   runs: ['Hoch zum Download-Tor', 'Durch die Kommentare', 'Zum kaputten Bild', 'Endspurt zum neuen Tab'],
@@ -136,6 +148,7 @@ const pt: Words = {
   start: 'Começar a fuga', again: 'Jogar de novo', resume: 'Continuar', restart: 'Recomeçar', paused: 'Pausa', soundOff: 'Desligar som', soundOn: 'Ligar som', hall: 'Todos os jogos', useIt: 'Usar item',
   names: ['Você', 'Visto às 21:04', 'Fantasma', 'Primeiro!', 'Autor', 'Figurante', 'CDF', 'Coruja', 'Enrolão', 'Plateia', 'Fixado', 'Anônimo'],
   guns: { rifle: 'Fuzil', shotgun: 'Espingarda', smg: 'Submetralhadora' }, items: { freeze: 'Gelo', wall: 'Firewall' },
+  heroes: HERO_WORDS.pt, pick: 'Escolha seu herói', pickSub: 'Os dons disparam sozinhos e somem quando você vira zumbi. Seus colegas também têm os deles.', leave: 'Partir', change: 'Trocar de herói', traits: (s, d) => `Velocidade ${share(s, 'normal')}, dano das armas ${share(d, 'normal')}`,
   noItem: 'Sem item', leap: 'Salto', reloading: 'recarregando', popup: 'Um pop-up',
   holds: [['Segurem o portão', 'Ele abre quando o download terminar'], ['Fiquem no círculo', 'Quanto mais gente, mais rápido'], ['Segurem até a imagem carregar', 'A parte carregada é a ponte'], ['Aguentem, o cursor está vindo', 'Ele vai clicar na nova guia']],
   runs: ['Subam até o portão', 'Atravessem os comentários', 'Vão até a imagem quebrada', 'Reta final até a nova guia'],

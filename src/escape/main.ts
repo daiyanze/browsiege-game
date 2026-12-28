@@ -1,6 +1,7 @@
 // The page around a round: clock, keys, fingers, words. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
+import { CAST, HEROES, type HeroId } from './heroes';
 import { Renderer, itemIcon } from './render';
 import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input } from './sim';
 import { Sound } from './sound';
@@ -13,7 +14,7 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 
 let art: Renderer;
 let sim: Sim;
-let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
+let mode: 'title' | 'pick' | 'play' | 'pause' | 'done' = 'title';
 let touch = coarse;
 let owed = 0;
 let before = 0;
@@ -21,6 +22,9 @@ let endIn = 0;
 /** Where the player turned, and whether the crash did it. */
 let turnedAt: [number, boolean] | null = null;
 let muted = false;
+/** Whom the player has chosen, also the next time. */
+let hero: HeroId = 'badger';
+try { const h = localStorage.getItem('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; } catch { /* no storage, no memory */ }
 const input: Input = idle();
 
 // ---- keys and mouse -------------------------------------------------------------
@@ -34,7 +38,16 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyM') mute();
   if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && resume();
-  if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : (mode === 'title' || mode === 'done') && start();
+  if (mode === 'pick') {
+    const cols = getComputedStyle($('grid')).gridTemplateColumns.split(' ').length;
+    const by = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols, KeyA: -1, KeyD: 1, KeyW: -cols, KeyS: cols } as Record<string, number>)[e.code];
+    const to = CAST.indexOf(hero) + (by || 0);
+    if (by && CAST[to]) { e.preventDefault(); choose(CAST[to]); }
+    if (e.code === 'Enter') { e.preventDefault(); start(); }
+    if (e.code === 'Escape') leavePick();
+    return;
+  }
+  if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode === 'title' ? pick() : mode === 'done' && start();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -159,7 +172,10 @@ function hear(events: GameEvent[]): void {
   for (const e of events) {
     if (e.t === 'shot') sound.play(e.gun, near(e.x, e.y) * (e.id === 0 ? 1 : 0.4));
     else if (e.t === 'hit' || e.t === 'pop' || e.t === 'floor') sound.play(e.t, near(e.x, e.y));
-    else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === 0 ? 1 : e.t === 'reload' || e.t === 'pick' ? 0 : 0.7));
+    else if (e.t === 'gift' || e.t === 'dart') {
+      // Those that go off all the time would be nothing but noise.
+      if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === 0 ? 1 : 0.4));
+    } else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === 0 ? 1 : e.t === 'reload' || e.t === 'pick' ? 0 : 0.7));
     if (mode !== 'play') continue;
     const s = sim.s;
     if (e.t === 'turned') {
@@ -205,7 +221,8 @@ function hud(): void {
   text('goal', goal);
   $('bar').hidden = share < 0;
   if (share >= 0) { $('fill').style.width = `${share * 100}%`; text('pct', s.phase === 'board' ? '' : `${Math.floor(share * 100)}%`); }
-  $('gun').hidden = !me.human;
+  $('gun').hidden = $('mine').hidden = !me.human;
+  text('mine', `${T.heroes[me.hero][0]}  ${T.heroes[me.hero][1]}`);
   if (me.human) text('gun', me.reload ? `${T.guns[me.gun]} ${T.reloading}` : `${T.guns[me.gun]} ${me.ammo} / ${GUNS[me.gun].mag}`);
   const item = me.human ? me.item || '' : 'leap';
   if (item !== drawnItem) {
@@ -227,12 +244,50 @@ function hud(): void {
 
 // ---- rounds -----------------------------------------------------------------------------------
 const show = (id: string | null) => {
-  for (const p of ['title', 'paused', 'done']) $(p).hidden = p !== id;
+  for (const p of ['title', 'cast', 'paused', 'done']) $(p).hidden = p !== id;
   document.body.classList.toggle('playing', id === null || id === 'paused');
 };
-function start(): void {
+/** Fills in who is chosen. */
+function choose(h: HeroId): void {
+  hero = h;
+  Array.from($('grid').children).forEach((b, n) => b.setAttribute('aria-pressed', String(CAST[n] === h)));
+  const [name, tag, about] = T.heroes[h];
+  text('name', name);
+  text('tag', tag);
+  text('gift', about);
+  text('cost', T.traits(HEROES[h].speed, HEROES[h].dmg));
+  const g = $<HTMLCanvasElement>('full').getContext('2d')!;
+  g.clearRect(0, 0, 232, 272);
+  art.face(g, h, 0, 0, 232, 272);
+}
+function pick(): void {
   sound.wake();
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [0]);
+  if (!$('grid').children.length) for (const h of CAST) {
+    const b = document.createElement('button');
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    art.face(c.getContext('2d')!, h, 4, 2, 120, 124);
+    const name = document.createElement('span');
+    name.textContent = T.heroes[h][0];
+    b.setAttribute('aria-label', T.heroes[h][0]);
+    b.append(c, name);
+    b.addEventListener('click', () => choose(h));
+    $('grid').append(b);
+  }
+  mode = 'pick';
+  choose(hero);
+  show('cast');
+}
+let back: 'title' | 'done' = 'title';
+function leavePick(): void {
+  mode = back;
+  show(back);
+}
+function start(): void {
+  try { localStorage.setItem('exit404-hero', hero); } catch { /* as above */ }
+  sound.wake();
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero });
   art.reset(sim);
   Object.assign(input, idle());
   letGo();
@@ -321,11 +376,11 @@ function tickFrame(dt: number): void {
     if (mode === 'play' && sim.s.phase === 'over' && (endIn -= dt) <= 0) finish();
     if (mode === 'play' && sim.s.phase === 'hold') sound.beat(sim.s.done);
     // Behind the title the bots play by themselves, round after round.
-    if (mode === 'title' && sim.s.phase === 'over') { sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
+    if ((mode === 'title' || mode === 'pick') && sim.s.phase === 'over') { sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
   }
   let focus: { x: number; y: number } | null = null;
-  if (mode === 'title') {
+  if (mode === 'title' || mode === 'pick') {
     const h = sim.humans().sort((a, b) => a.y - b.y);
     const p = h[h.length >> 1];
     if (p) { drift.x = p.x; drift.y = p.y; }
@@ -369,7 +424,7 @@ img.onload = () => {
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   art.reset(sim);
   labels();
-  for (const [id, fn] of [['start', start], ['again', start], ['resume', resume], ['restart', start], ['pause', pause]] as const) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['again', start], ['resume', resume], ['restart', start], ['pause', pause]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   before = performance.now();
   // For the tests: a look inside, and a way to turn the clock by hand.
