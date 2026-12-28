@@ -39,7 +39,7 @@ const zh: Words = {
   keys: [['W A S D', '走'], ['鼠标', '瞄准，按住开枪'], ['空格', '用道具，变丧尸后是猛扑'], ['R', '装弹']],
   fingers: [['按住屏幕拖动', '走'], ['开枪', '自动'], ['右下按钮', '用道具，变丧尸后是猛扑']],
   start: '开始撤离', again: '再来一局', resume: '继续', restart: '重新开始', paused: '暂停', soundOff: '关闭声音', soundOn: '打开声音', hall: '全部游戏', useIt: '使用道具',
-  names: ['你', '已读不回', '潜水员', '沙发', '楼主', '路人甲', '课代表', '熬夜冠军', '摸鱼人', '前排', '置顶', '匿名用户'],
+  names: ['你', '已读不回', '旁观者', '第一名', '原作者', '路人', '优等生', '夜猫子', '懒骨头', '前排观众', '置顶', '匿名用户'],
   guns: { rifle: '步枪', shotgun: '霰弹枪', smg: '冲锋枪' }, items: { freeze: '冰冻', wall: '火墙' },
   heroes: HERO_WORDS.zh, pick: '选一个角色', pickSub: '绝活会自己触发，变成丧尸后就没有了。队友也各有绝活。', leave: '出发', change: '换角色', traits: (s, d) => `走路 ${share(s, '标准')}，枪伤 ${share(d, '标准')}`,
   noItem: '没有道具', leap: '猛扑', reloading: '装弹中', popup: '弹窗',
@@ -83,7 +83,7 @@ const en: Words = {
   out: (n) => `Out, downed ${n}`, missed: 'Too late', zombie: (n) => `Zombie, infected ${n}`, record: (p, w) => `Rounds: ${p}, escapes: ${w}`,
   gates: ['Downloading exit.zip', 'Security check'], captcha: 'I’m not a zombie', tab: 'New tab', crash: ['This part of the page has crashed.', 'Don’t look back. Run up.'],
   floor: ['FOOTER', 'DOWNLOAD', 'COMMENTS', 'IMAGE', 'HOME'], cookie: 'Cookies?', ok: 'OK',
-  labels: { 友情链接: 'Links', 回到顶部: 'To top', 恭喜中奖: 'YOU WON', 联系我们: 'Contact us', 搜索本站: 'Search this site', 取消: 'Cancel', 重试: 'Try again', '沙发！': 'First!', 楼上说得对: 'This.', 前排围观: 'Here early', '広告': 'AD', 已阅: 'Read it', '有人吗？': 'Anyone?', 快跑: 'Run', 换一张: 'New one', 跳过: 'Skip', 图片加载失败: 'Image failed', 搜索: 'Search', 登录: 'Log in', 限时: 'HURRY', 导航: 'Menu', 首页: 'Home', 关于: 'About' },
+  labels: { 相关链接: 'Links', 回到顶部: 'To top', 恭喜中奖: 'YOU WON', 联系我们: 'Contact us', 搜索本站: 'Search this site', 取消: 'Cancel', 重试: 'Try again', '我第一个！': 'First!', 说得对: 'This.', 来得真早: 'Here early', '广告': 'AD', 看过了: 'Read it', '有人吗？': 'Anyone?', 快跑: 'Run', 换一张: 'New one', 跳过: 'Skip', 图片加载失败: 'Image failed', 搜索: 'Search', 登录: 'Log in', 限时: 'HURRY', 导航: 'Menu', 首页: 'Home', 关于: 'About' },
 };
 
 const fr: Words = {
@@ -110,7 +110,7 @@ const fr: Words = {
   out: (n) => `Dehors, abattus\u00a0: ${n}`, missed: 'Trop tard', zombie: (n) => `Zombie, infectés\u00a0: ${n}`, record: (p, w) => `Parties\u00a0: ${p}, évasions\u00a0: ${w}`,
   gates: ['Téléchargement de sortie.zip', 'Vérification'], captcha: 'Pas un zombie', tab: 'Nouvel onglet', crash: ['Cette partie de la page a planté.', 'Ne vous retournez pas. Montez.'],
   floor: ['PIED', 'FICHIER', 'AVIS', 'IMAGE', 'ACCUEIL'], cookie: 'Cookies\u00a0?', ok: 'OK',
-  labels: { 友情链接: 'Liens', 回到顶部: 'En haut', 恭喜中奖: 'GAGNÉ\u00a0!', 联系我们: 'Contact', 搜索本站: 'Rechercher', 取消: 'Annuler', 重试: 'Réessayer', '沙发！': 'Preums\u00a0!', 楼上说得对: 'Tout pareil', 前排围观: 'Je regarde', '広告': 'PUB', 已阅: 'Lu', '有人吗？': 'Il y a qqn\u00a0?', 快跑: 'Fuyez', 换一张: 'Autre', 跳过: 'Passer', 图片加载失败: 'Image absente', 搜索: 'Chercher', 登录: 'Connexion', 限时: 'VITE', 导航: 'Menu', 首页: 'Accueil', 关于: 'À propos' },
+  labels: { 相关链接: 'Liens', 回到顶部: 'En haut', 恭喜中奖: 'GAGNÉ\u00a0!', 联系我们: 'Contact', 搜索本站: 'Rechercher', 取消: 'Annuler', 重试: 'Réessayer', '我第一个！': 'Preums\u00a0!', 说得对: 'Tout pareil', 来得真早: 'Je regarde', '广告': 'PUB', 看过了: 'Lu', '有人吗？': 'Il y a qqn\u00a0?', 快跑: 'Fuyez', 换一张: 'Autre', 跳过: 'Passer', 图片加载失败: 'Image absente', 搜索: 'Chercher', 登录: 'Connexion', 限时: 'VITE', 导航: 'Menu', 首页: 'Accueil', 关于: 'À propos' },
 };
 
 const de: Words = {
@@ -137,7 +137,7 @@ const de: Words = {
   out: (n) => `Entkommen, erledigt: ${n}`, missed: 'Zu spät', zombie: (n) => `Zombie, infiziert: ${n}`, record: (p, w) => `Runden: ${p}, entkommen: ${w}`,
   gates: ['Download: ausgang.zip', 'Sicherheitsprüfung'], captcha: 'Kein Zombie', tab: 'Neuer Tab', crash: ['Dieser Teil der Seite ist abgestürzt.', 'Nicht umdrehen. Nach oben.'],
   floor: ['FUSS', 'DOWNLOAD', 'FORUM', 'BILD', 'START'], cookie: 'Cookies?', ok: 'OK',
-  labels: { 友情链接: 'Links', 回到顶部: 'Hoch', 恭喜中奖: 'GEWONNEN', 联系我们: 'Kontakt', 搜索本站: 'Seite durchsuchen', 取消: 'Abbrechen', 重试: 'Nochmal', '沙发！': 'Erster!', 楼上说得对: 'Stimmt genau', 前排围观: 'Ich schau zu', '広告': 'WERBUNG', 已阅: 'Gelesen', '有人吗？': 'Jemand da?', 快跑: 'Lauft', 换一张: 'Neues', 跳过: 'Weiter', 图片加载失败: 'Bild fehlt', 搜索: 'Suche', 登录: 'Anmelden', 限时: 'NUR HEUTE', 导航: 'Menü', 首页: 'Start', 关于: 'Über uns' },
+  labels: { 相关链接: 'Links', 回到顶部: 'Hoch', 恭喜中奖: 'GEWONNEN', 联系我们: 'Kontakt', 搜索本站: 'Seite durchsuchen', 取消: 'Abbrechen', 重试: 'Nochmal', '我第一个！': 'Erster!', 说得对: 'Stimmt genau', 来得真早: 'Ich schau zu', '广告': 'WERBUNG', 看过了: 'Gelesen', '有人吗？': 'Jemand da?', 快跑: 'Lauft', 换一张: 'Neues', 跳过: 'Weiter', 图片加载失败: 'Bild fehlt', 搜索: 'Suche', 登录: 'Anmelden', 限时: 'NUR HEUTE', 导航: 'Menü', 首页: 'Start', 关于: 'Über uns' },
 };
 
 const pt: Words = {
@@ -164,7 +164,7 @@ const pt: Words = {
   out: (n) => `Escapou, derrubou ${n}`, missed: 'Tarde demais', zombie: (n) => `Zumbi, infectou ${n}`, record: (p, w) => `Partidas: ${p}, fugas: ${w}`,
   gates: ['Baixando saida.zip', 'Verificação'], captcha: 'Não sou zumbi', tab: 'Nova guia', crash: ['Esta parte da página travou.', 'Não olhe para trás. Suba.'],
   floor: ['RODAPÉ', 'BAIXAR', 'FÓRUM', 'IMAGEM', 'INÍCIO'], cookie: 'Cookies?', ok: 'OK',
-  labels: { 友情链接: 'Links', 回到顶部: 'Ao topo', 恭喜中奖: 'GANHOU!', 联系我们: 'Contato', 搜索本站: 'Buscar no site', 取消: 'Cancelar', 重试: 'De novo', '沙发！': 'Primeiro!', 楼上说得对: 'Concordo', 前排围观: 'Só olhando', '広告': 'ANÚNCIO', 已阅: 'Lido', '有人吗？': 'Tem alguém?', 快跑: 'Corram', 换一张: 'Outra', 跳过: 'Pular', 图片加载失败: 'Imagem falhou', 搜索: 'Buscar', 登录: 'Entrar', 限时: 'SÓ HOJE', 导航: 'Menu', 首页: 'Início', 关于: 'Sobre' },
+  labels: { 相关链接: 'Links', 回到顶部: 'Ao topo', 恭喜中奖: 'GANHOU!', 联系我们: 'Contato', 搜索本站: 'Buscar no site', 取消: 'Cancelar', 重试: 'De novo', '我第一个！': 'Primeiro!', 说得对: 'Concordo', 来得真早: 'Só olhando', '广告': 'ANÚNCIO', 看过了: 'Lido', '有人吗？': 'Tem alguém?', 快跑: 'Corram', 换一张: 'Outra', 跳过: 'Pular', 图片加载失败: 'Imagem falhou', 搜索: 'Buscar', 登录: 'Entrar', 限时: 'SÓ HOJE', 导航: 'Menu', 首页: 'Início', 关于: 'Sobre' },
 };
 
 export const ALL = { zh, en, fr, de, pt };
