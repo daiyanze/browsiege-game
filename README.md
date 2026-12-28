@@ -191,12 +191,31 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 更新官网：把 `dist-escape/escape.js` 复制成官网的 `site/play/escape.js`；改了 `web/escape.html` 的结构或样式，官网的 `templates/escape.html` 要一起改；画面大改后用 `node tools/escape/film.mjs <目录>` 重录卡片录像。
 - 测试：`node test/escape.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。
 
+## 拆包（回合制射击，小样）
+
+每队 5、10 或 16 人，一边把压缩包炸弹放到 A 点或 B 点，一边守住或拆掉它，每回合用赚来的钱买武器。同一套规则有两种视角：第一人称 3D 和斜俯视，按 V 随时切换。现在只有中文、键盘鼠标，五张地图，开局前选。
+
+- `node build.mjs --unpack` 只生成 `dist-unpack/`（`index.html` 和 `unpack.js`），直接打开就能玩。
+- `src/unpack/data.ts` 是全部数值，`maps.ts` 是全部地图，`map.ts` 载入其中一张并管挡路和视线，`sim.ts` 是规则，`bots.ts` 是电脑玩家。这四个不碰画面。所有人只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，状态是能存成文本的纯数据，联机时由房主运行。
+- 加地图：在 `maps.ts` 的 `MAPS` 里加一项，按格子写房间、掩体、出生区、A 点和 B 点、配色和地上的字，再写电脑要知道的：进攻路线 `lanes`、守点和看哪里 `hold`、放好炸弹后站哪里 `keep`、算作进了哪个点的范围 `zone`。菜单、小地图和两种视角会自动带上它。`banner` 是人看不过去的高横幅，其余掩体可以跳上去。布局必须自己设计，不能照描别的游戏的地图。`node test/unpack.mjs rules` 会查每张图是否连通、出生点能否互相看见、守点看不看得到要看的地方。防守方跑去守点的路上如果会被进攻方远远看见，进攻方就会明显偏强，先用横幅挡住，再调 `calm`。
+- 用的是自研引擎：主循环、按键、存档、有方位的声音（`Stereo`）和 3D 层（`src/engine/solid`），见 `src/engine/README.md`。
+- `view.ts` 用引擎的 3D 层画两种视角，同一个世界只换镜头：第一人称是透视镜头加手上的武器，斜俯视是平行镜头，墙画矮一些，看不见的地方压暗，敌人在视线外不显示。`paint.ts` 画墙面、地面和角色的队伍描边，武器由 `src/content/arms.ts` 和 `arsenal.ts` 的像素图逐格加厚成立体。`sound.ts` 是声音表，`main.ts` 是页面和操作。
+- 和旧画法对照：`node tools/same/run.mjs unpack <旧构建> <新构建> 880`，三段分别是第一人称、斜俯视和 32 人。
+- 武器都是浏览器里的东西，名字、外形和数值是自己的，不用别的游戏的：22 把枪、锤子、手雷、闪光、烟雾、护甲、头盔、解压工具、夜间模式，外加弹窗潮的置顶图钉。`data.ts` 的 `ALL` 每行写价钱、伤害、弹匣、哪一方能买，行尾注明它的用处；名字在 `words.ts`；弹窗潮没有的武器图在 `arsenal.ts`，按像素格写矩形。加一把枪就改这三处。
+- 手雷、闪光和烟雾按 `FLY` 飞行和反弹；自己扔的手雷和闪光会伤到自己，不会伤到队友。烟雾挡住电脑的视线、小地图和敌人头顶的标志，由 `sim.smoked()` 判断。
+- 斜俯视时鼠标只给方向，上下由程序对准那个方向上的敌人；所有人最远看 13 格，免得被屏幕外的人打中。
+- 阴影只算一次，因为会动的东西不投影，人物脚下是一个圆影。画面慢于每秒 48 帧时自动降低清晰度。
+- 调难度：`node tools/unpack/balance.mjs [局数] [我方] [对方] [看多远] [每队人数] [地图]`，难度是 easy、normal、hard。电脑的反应、误差在 `data.ts` 的 `SKILLS`。
+- 测帧率：`node tools/unpack/fps.mjs [秒数] [宽] [高] [每队人数] [地图]`。没有显卡的机器上只看 `work`，也就是每帧自己的计算时间。玩的时候左上角也显示帧率，暂停后有两种视角各自的平均值。
+- 测试：`node test/unpack.mjs`，加 `rules`、`eyes` 或 `above` 只跑一部分。
+
 ## 守住首页（塔防，独立小游戏）
 
 用动物和网页积木摆迷宫，让弹窗绕远路，再用袋鼠和狐狸把它们送进 404 坑。九关：商品页、评论区、结算页、搜索页（首页在中间，左右夹击）、相册（八张大图）、直播页（三面入口）、下载站（满地坑）、后台（长走廊堵缺口）、排行榜（三个入口、三次首领），每关 10 到 16 波。五种语言，外文名 Hold the Homepage、Défendez l’accueil、Rettet die Startseite、Defenda a página inicial。官网地址是 `siege.html`。
 
 - `node build.mjs --siege` 只生成 `dist-siege/`（`index.html` 和 `siege.js`），直接打开就能玩。
-- `src/siege/data.ts` 是全部数值，关卡在 `LEVELS`：大小、入口、坑、固定墙、积木、波次。加一关就加一条，选关页自动出现；第四关起地图用 `draw()` 里的字母画，入口可以在任意一边，`words.ts` 每种语言的 `levels` 补名字和介绍、`tips` 里补一句提示。通知总从离首页远的那一侧飞来。`sim.ts` 是规则，不碰画面，状态是纯数据，没有随机。`draw.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。敌人的图借用 `src/game/tide/art.ts`。
+- `src/siege/data.ts` 是全部数值，关卡在 `LEVELS`：大小、入口、坑、固定墙、积木、波次。加一关就加一条，选关页自动出现；第四关起地图用 `draw()` 里的字母画，入口可以在任意一边，`words.ts` 每种语言的 `levels` 补名字和介绍、`tips` 里补一句提示。通知总从离首页远的那一侧飞来。`sim.ts` 是规则，不碰画面，状态是纯数据，没有随机。`draw.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。敌人的图和弹窗潮共用 `src/content/popups.ts`。
+- 主循环、快捷键、声音、存档、震动和特效的计时用 `src/engine/`。从工具条拖守卫、挪积木、上下看地图和特效的画法是这款游戏自己的。改完用 `node tools/same/run.mjs siege <旧构建> <新构建>` 对照。
 - 地图按横屏写。竖屏时 `draw.ts` 的 `flip` 把两个方向对调，规则不变；格子太小时地图比屏幕长，拖空地上下看。
 - 规则要点：弹窗走最短路，每次放东西都重算，会把任何一个入口堵死的位置放不下；重量乘剩余血量比例不超过动物的力气才推得动；掉坑给一半字节；开波后积木和动物不能挪。
 - 守卫共 36 只，每局带 6 只（`TEAM`），在首页或打完后点“换守卫”挑，存在 localStorage 的 `siege_team`。数值在 `data.ts` 的 `ANIMALS`，打法在 `sim.ts` 的 `useful()`，画面颜色在 `draw.ts` 的 `TINT`，说明在 `words.ts`。加一只：`KINDS` 末尾加 id，补这四处，再重新生成动物图。
@@ -213,7 +232,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 - `node build.mjs --combo` 只生成 `dist-combo/`（`index.html` 和 `combo.js`），直接打开就能玩。
 - `src/combo/data.ts` 是全部数值，`sim.ts` 是规则，`bots.ts` 是电脑队友，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。角色图借用撤离 404 的 `assets/escape/team.png`，小怪图和弹窗潮共用 `src/content/popups.ts`。
-- 主循环、按键、摇杆、声音、存档、镜头、粒子和飘字都用 `src/engine/`。震动、闪电、冰锥和技能图标是这款游戏自己的，留在 `render.ts`。改完用 `node tools/same/run.mjs combo <旧构建> <新构建>` 对照。
+- 主循环、按键、摇杆、声音、存档、镜头、粒子和飘字都用 `src/engine/`。闪电、冰锥和技能图标是这款游戏自己的，留在 `render.ts`。改完用 `node tools/same/run.mjs combo <旧构建> <新构建>` 对照。
 - 技能名按 过热 H、卡死 F、刷新 R、电流 E、防火墙 W 的顺序写，例如 `HHF`。两个一样的决定做什么，第三个决定附带效果；三个都不一样是紫色的混合技能。加一种键帽要补 `KEYS`、`COMBOS`、`SKILLS`、`sim.ts` 的 `cast()` 或 `castNew()`、`bots.ts` 的 `PLANS` 和 `useful()`、`render.ts` 的 `COLOR` 和 `glyph()`、`words.ts`。
 - 规则和画面分开，为联机准备，做法和撤离 404 一样：所有人只通过 `Input` 行动，状态能存成文本再读回，`new Sim(seed, [0, 2])` 表示 0 号和 2 号由真人控制。
 - 电脑队友比真人弱（`BOT`），反应慢一点，会把玩家附近的键帽让出来。
