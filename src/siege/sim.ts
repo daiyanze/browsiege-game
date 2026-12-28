@@ -57,6 +57,8 @@ export class Sim {
     };
     this.dist = this.field();
   }
+  /** Column that what flies comes from. */
+  get airSide(): number { return this.map.home[0] < this.map.cols / 2 - 1 ? this.map.cols - 0.3 : -0.7; }
   private at(x: number, y: number): number { return y * this.map.cols + x; }
   inside(x: number, y: number): boolean { return x >= 0 && y >= 0 && x < this.map.cols && y < this.map.rows; }
   isPit(x: number, y: number): boolean { return this.map.pits.some((p) => p[0] === x && p[1] === y); }
@@ -285,13 +287,15 @@ export class Sim {
   }
 
   // ---- animals --------------------------------------------------------------------------------
+  /** On the map already, so that it can be hit. */
+  private seen(b: Bug): boolean { return this.inside(Math.round(b.x), Math.round(b.y)); }
   /** Steps left for a foe: the smaller, the more urgent. */
   private left(b: Bug): number {
     if (b.kind === 'note') return Math.hypot(this.map.home[0] - b.x, this.map.home[1] - b.y);
     return this.dist[this.at(b.tx, b.ty)] + Math.hypot(b.tx - b.x, b.ty - b.y);
   }
   private near(p: Pet, r: number, air: boolean): Bug[] {
-    return this.s.bugs.filter((b) => b.hp > 0 && (air || b.kind !== 'note') && b.x > -0.4 && Math.hypot(b.x - p.x, b.y - p.y) <= r + 0.25);
+    return this.s.bugs.filter((b) => b.hp > 0 && (air || b.kind !== 'note') && this.seen(b) && Math.hypot(b.x - p.x, b.y - p.y) <= r + 0.25);
   }
   private face(p: Pet, b: Bug): void {
     const dx = b.x - p.x;
@@ -305,7 +309,7 @@ export class Sim {
     if (p.kind === 'kangaroo') {
       const [dx, dy] = DIRS[p.dir];
       const power = a.power![p.lv];
-      const there = this.s.bugs.filter((b) => b.hp > 0 && !b.air && b.x > -0.4 && b.kind !== 'note' && Math.abs(b.x - p.x - dx) < 0.56 && Math.abs(b.y - p.y - dy) < 0.56);
+      const there = this.s.bugs.filter((b) => b.hp > 0 && !b.air && this.seen(b) && b.kind !== 'note' && Math.abs(b.x - p.x - dx) < 0.56 && Math.abs(b.y - p.y - dy) < 0.56);
       if (!there.length) return false;
       // Those it can shift come first, and of them the one with most health.
       there.sort((u, v) => +(this.heft(v) <= power) - +(this.heft(u) <= power) || v.hp - u.hp);
@@ -330,7 +334,7 @@ export class Sim {
       let best: { b: Bug; dir: number; n: number; to: ReturnType<Sim['throwTo']> } | null = null;
       let top = 0;
       for (const b of this.s.bugs) {
-        if (b.hp <= 0 || b.air || b.x < -0.4 || b.kind === 'note' || this.heft(b) > power) continue;
+        if (b.hp <= 0 || b.air || !this.seen(b) || b.kind === 'note' || this.heft(b) > power) continue;
         const [x, y] = [Math.round(b.x), Math.round(b.y)];
         const [dx, dy] = [p.x - x, p.y - y];
         const n = Math.abs(dx + dy) - 1;
@@ -373,7 +377,11 @@ export class Sim {
     s.tick++;
     while (s.queue.length && s.queue[0].at <= s.tick) {
       const q = s.queue.shift()!;
-      const b = this.spawn(q.kind, -0.7, this.map.starts[q.from][1], FOES[q.kind].hp * growth(q.wave, this.hard * this.map.hard));
+      const [x, y] = this.map.starts[q.from];
+      // From beyond the edge that the way in is on. What flies comes all along the side that is far from home.
+      const { cols, rows } = this.map;
+      const off: Cell = q.kind === 'note' ? [this.airSide, y] : x === 0 ? [-0.7, y] : x === cols - 1 ? [cols - 0.3, y] : y === 0 ? [x, -0.7] : [x, rows - 0.3];
+      const b = this.spawn(q.kind, ...off, FOES[q.kind].hp * growth(q.wave, this.hard * this.map.hard));
       if (q.kind !== 'note') [b.tx, b.ty] = this.map.starts[q.from];
       else b.y = (b.lane * 0.8 + 0.5) * (this.map.rows - 1);
     }

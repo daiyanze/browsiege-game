@@ -81,15 +81,16 @@ if (part('rules')) {
     while (sim.s.phase === 'wave') sim.step();
     check('unhindered popups cost a life each', sim.s.lives === LIVES - 8 && sim.s.phase === 'build', `${sim.s.lives} left`);
   }
-  for (const map of LEVELS) {
+  // The big pictures of the album make a poor maze: there it takes guarding the road.
+  for (const map of LEVELS) for (const style of map.id === 'album' ? ['road', 'pits'] : ['maze']) {
     const sim = new Sim(map);
-    const bot = new Bot(STYLES.maze);
+    const bot = new Bot(STYLES[style]);
     while (sim.s.phase === 'build' || sim.s.phase === 'wave') {
       if (sim.s.phase === 'build' || sim.s.tick % 90 === 0) while (!bot.act(sim));
       if (sim.s.phase === 'build') sim.call();
       sim.step();
     }
-    check(`${map.name} can be won`, sim.s.phase === 'won', `${sim.s.lives} lives, ${(sim.s.tick / HZ).toFixed(0)} s`);
+    check(`${map.name} can be won (${style})`, sim.s.phase === 'won', `${sim.s.lives} lives, ${(sim.s.tick / HZ).toFixed(0)} s`);
   }
 }
 
@@ -169,6 +170,7 @@ if (part('mouse')) {
   await page.keyboard.press('KeyP');
   await page.click('#list');
   check('the list shows the best result', (await page.textContent('#best0')).includes('20'));
+  check('all nine levels fit on the screen', await page.evaluate(() => { const c = [...document.querySelectorAll('[data-level]')].map((e) => e.getBoundingClientRect()); return c.length === 9 && c.every((r) => r.top >= 0 && r.bottom <= innerHeight); }));
   await page.click('[data-level=checkout]');
   await page.waitForTimeout(80);
   check('all six animals are in the bar under the map', await page.evaluate(() => { const m = document.getElementById('board').getBoundingClientRect(); const c = [...document.querySelectorAll('#shop [data-kind]')].map((e) => e.getBoundingClientRect()); return c.length === 6 && c.every((r) => r.top >= m.bottom && r.bottom <= innerHeight && r.right <= innerWidth); }));
@@ -179,12 +181,26 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   const page = await open({ ...devices[name], defaultBrowserType: undefined });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `test/out/siege-${name.replace(' ', '-')}-title.png` });
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
+  await send('touchStart', [190, 500]);
+  for (let i = 1; i <= 10; i++) await send('touchMove', [190, 500 - i * 40]);
+  await send('touchEnd');
+  await page.waitForTimeout(500);
+  check(`${name}: a finger scrolls the list of levels`, await page.evaluate(() => __siege.mode !== 'play' && document.getElementById('title').scrollTop > 200));
+  await page.tap('[data-level=trends]');
+  await page.waitForTimeout(80);
+  check(`${name}: the last level can be reached`, await page.state((s, g) => g.mode === 'play' && g.sim.map.id === 'trends'));
+  await page.evaluate(() => { __siege.sim.s.money = 1234; __siege.sim.s.wave = 11; });
+  await page.waitForTimeout(80);
+  check(`${name}: the longest top bar has room`, await page.evaluate(() => { const c = [...document.querySelectorAll('#top > *')].map((e) => [e.getBoundingClientRect(), e]).filter(([r]) => r.width); return c.every(([r, e], i) => e.scrollWidth <= e.clientWidth + 1 && (!i || r.left >= c[i - 1][0].right)); }));
+  await page.screenshot({ path: `test/out/siege-${name.replace(' ', '-')}-nine.png` });
+  await page.tap('#pause');
+  await page.tap('#list');
   await page.tap('[data-level=shop]');
   await page.tap('[data-kind=badger]');
   await page.touchscreen.tap(...(await page.cell(5, 3)));
   check(`${name}: two taps place an animal`, await page.state((s) => s.pets.length === 1 && s.pets[0].x === 5 && s.pets[0].y === 3));
-  const cdp = await page.context().newCDPSession(page);
-  const send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
   const drag = async (from, to, shot) => { await send('touchStart', from); for (let i = 1; i <= 6; i++) await send('touchMove', [from[0] + ((to[0] - from[0]) * i) / 6, from[1] + ((to[1] - from[1]) * i) / 6]); await page.waitForTimeout(60); if (shot) await page.screenshot({ path: shot }); await send('touchEnd'); };
   // What a finger drags floats a little above it.
   const lifted = async (x, y) => { const p = await page.cell(x, y); return [p[0], p[1] + 1.1 * (await page.evaluate(() => __siege.board.c))]; };

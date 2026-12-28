@@ -269,6 +269,8 @@ const show = (id: string | null) => {
   document.body.classList.toggle('playing', id !== 'title');
   fit();
 };
+/** Seconds that a drag has been held at the edge of the map. */
+let atEdge = 0;
 function start(n = level): void {
   sound.wake();
   level = n;
@@ -340,12 +342,15 @@ function tick(dt: number): void {
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if (toastFor > 0 && (toastFor -= dt) <= 0) $('toast').className = '';
   }
-  // Whatever is dragged to the upper or lower edge takes the map along.
+  // Whatever is held at the upper or lower edge takes the map along. Passing by, on the way from the shop, does not.
+  let edge = 0;
   if (drag?.moved && drag.what !== 'tap' && board.slack) {
     const r = board$.getBoundingClientRect();
     const y = drag.y - drag.lift;
-    if (y < r.top + board.c * 1.2) board.scroll(-dt * 420); else if (y > r.bottom - board.c * 1.6 && drag.y < r.bottom + board.c) board.scroll(dt * 420);
+    if (y < r.top + board.c * 1.2) edge = -1; else if (y > r.bottom - board.c * 1.6 && drag.y < r.bottom + board.c) edge = 1;
   }
+  atEdge = edge ? atEdge + dt : 0;
+  if (atEdge > 0.25) board.scroll(edge * dt * 420);
   const build = sim.s.phase === 'build';
   board.draw(sim, mode === 'pause' ? 0 : dt, {
     ghost: mode === 'play' ? ghost() : null, picked, drag: drag?.moved && drag.thing ? drag.thing.id : 0, build,

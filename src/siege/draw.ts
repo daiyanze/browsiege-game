@@ -337,7 +337,7 @@ export class Board {
     if (ghost?.ok) for (const r of ghost.roads) this.dots(g, r, '#ff3d7f', 0.95);
     if (look.flyers) {
       g.strokeStyle = '#1a9fd6'; g.lineWidth = c * 0.07; g.setLineDash([c * 0.3, c * 0.2]);
-      for (const k of [0.1, 0.5, 0.9]) { const [x, y] = way([-0.5, k * (map.rows - 1)]); g.beginPath(); g.moveTo((x + 0.5) * c, (y + 0.5) * c); g.lineTo((home[0] + 0.5) * c, (home[1] + 0.5) * c); g.stroke(); }
+      for (const k of [0.1, 0.5, 0.9]) { const [x, y] = way([sim.airSide, k * (map.rows - 1)]); g.beginPath(); g.moveTo((x + 0.5) * c, (y + 0.5) * c); g.lineTo((home[0] + 0.5) * c, (home[1] + 0.5) * c); g.stroke(); }
       g.setLineDash([]);
     }
     const picked = pets.find((p) => p.id === look.picked);
