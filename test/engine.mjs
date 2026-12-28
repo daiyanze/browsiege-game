@@ -17,7 +17,7 @@ function outside(dir) {
   return out;
 }
 /** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
-for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl', 'src/combo', 'src/run', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl', 'src/combo', 'src/siege', 'src/run', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
 
 // Just enough of a page for the parts that ask for one.
 let frames = [];
@@ -32,7 +32,7 @@ globalThis.addEventListener = page.addEventListener.bind(page);
 const res = await build({ entryPoints: ['src/engine/index.ts'], bundle: true, format: 'esm', write: false });
 globalThis.window = globalThis;
 globalThis.innerWidth = globalThis.innerHeight = 100;
-const { Loop, Keys, Camera, keep, keepText, kept, keptText } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const { Loop, Keys, onPress, Bits, Camera, keep, keepText, kept, keptText } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 {
   let n = 0;
   const loop = new Loop((dt) => loop.steps(dt, () => n++));
@@ -58,6 +58,20 @@ const { Loop, Keys, Camera, keep, keepText, kept, keptText } = await import('dat
   check('and then the other again', keys.axis('left', 'right') === -1);
   keys.clear(); on = false; press('keydown', 'KeyD');
   check('no keys while the game is off', !keys.down('right'));
+}
+{
+  let n = 0;
+  onPress(() => n++);
+  const press = (more) => page.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyP', ...more }));
+  press({}); press({ repeat: true }); press({ ctrlKey: true });
+  check('a command runs once for each press, and not with the browser\'s own keys', n === 1);
+}
+{
+  const bits = new Bits('#000');
+  const seen = [];
+  bits.act(0.2, (g, k) => seen.push(+k.toFixed(2)), 0.08);
+  for (let i = 0; i < 8; i++) bits.draw({ save() {}, restore() {} }, 0.05);
+  check('a drawing begins after its wait and ends in time', seen.join() === '0.1,0.35,0.6,0.85', seen.join());
 }
 {
   store.set('bad', '{'); store.set('odd', '7'); keep('full', { b: 2 }); keep('fine', { a: 1 });
