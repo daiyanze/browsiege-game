@@ -4,6 +4,7 @@
 // extension with access to every site granted up front, for automated browser tests.
 // `node build.mjs --web` writes dist-web/, the popup tide on pages of our own, with mods.
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
+// `node build.mjs --hop` writes only dist-hop/, the sample that shows the engine on its own.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -226,7 +227,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/hop.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -257,6 +258,35 @@ async function makeEscape() {
 if (process.argv.includes('--escape')) {
   await makeEscape();
   console.log('built dist-escape');
+  process.exit();
+}
+
+// ---- the sample ---------------------------------------------------------------------
+// dist-hop/index.html is a page to try it on, dist-hop/extension/ starts it on any other page.
+async function makeHop() {
+  const out = 'dist-hop';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(`${out}/extension`, { recursive: true });
+  const res = await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, charset: 'utf8', legalComments: 'none', logLevel: 'warning', entryPoints: ['src/samples/hop/main.ts'], write: false });
+  const script = res.outputFiles[0].text;
+  const cloud = (hue, sat, w, h) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="hsl(${hue},${sat}%,66%)"/><g fill="#fff" fill-opacity=".92"><ellipse cx="${w * 0.5}" cy="${h * 0.62}" rx="${w * 0.32}" ry="${h * 0.15}"/><circle cx="${w * 0.4}" cy="${h * 0.5}" r="${h * 0.18}"/><circle cx="${w * 0.56}" cy="${h * 0.44}" r="${h * 0.22}"/></g></svg>`)}`;
+  const page = readFileSync('web/hop.html', 'utf8')
+    .replace(/\{\{pic:([\d,]+)\}\}/g, (_, n) => cloud(...n.split(',').map(Number)))
+    .replace('{{script}}', () => script.trim().replace(/<\/script/gi, '<\\/script'));
+  writeFileSync(`${out}/index.html`, page);
+  const ext = `${out}/extension`;
+  writeFileSync(`${ext}/hop.js`, script);
+  writeFileSync(`${ext}/background.js`, "chrome.action.onClicked.addListener((tab) => chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['hop.js'] }).catch(() => {}));\n");
+  cpSync('assets/icons/icon-128.png', `${ext}/icon128.png`);
+  writeFileSync(`${ext}/manifest.json`, JSON.stringify({
+    manifest_version: 3, name: '网页跳平台（引擎样例）', version: '0.1.0', minimum_chrome_version: '111',
+    permissions: ['activeTab', 'scripting'], background: { service_worker: 'background.js' }, action: { default_title: '开始或退出' }, icons: { 128: 'icon128.png' },
+  }, null, 2) + '\n');
+}
+
+if (process.argv.includes('--hop')) {
+  await makeHop();
+  console.log('built dist-hop');
   process.exit();
 }
 
