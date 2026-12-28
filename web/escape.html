@@ -14,9 +14,10 @@ body{color:var(--paper);font:16px/1.5 "PingFang SC","Hiragino Sans GB","Microsof
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
 .playing:not(.touch) #stage{cursor:crosshair}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .go{min-height:58px;padding:0 34px;border-radius:14px;background:var(--hot);color:#fff;font-size:22px;font-weight:900;box-shadow:0 6px 0 #8f2430}
 .go:active{transform:translateY(4px);box-shadow:0 2px 0 #8f2430}
+a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
 .plain{min-height:44px;padding:0 16px;border-radius:12px;background:#fff2;font-weight:700}
 
 #hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 2px 0 #1a0b24aa}
@@ -24,6 +25,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #top{position:absolute;top:calc(8px + var(--t));left:0;right:0;display:grid;justify-items:center;gap:4px;padding:0 10px}
 #strip{width:min(480px,100% - 60px);aspect-ratio:480/66;height:auto;margin-right:50px}
 #goal{font-size:21px;line-height:1.25;font-weight:900;text-align:center}
+#goal,#count,#feed{text-shadow:0 0 3px #1a0b24,0 0 6px #1a0b24,0 2px 0 #1a0b24aa}
 #count{font-size:14px;font-weight:700;opacity:.9}
 #bar{position:relative;width:min(340px,80%);height:26px;border-radius:8px;background:#1a0b24bb;overflow:hidden;box-shadow:0 0 0 2px #1a0b24}
 #fill{height:100%;background:#f0a02f}
@@ -36,7 +38,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #big{font-size:clamp(26px,5.6vmin,46px);line-height:1.15;font-weight:900}
 #small{font-size:16px;font-weight:600}
 #feed{position:absolute;left:calc(12px + var(--l));top:calc(250px + var(--t));margin:0;padding:0;list-style:none;font-size:14px;font-weight:700}
-#feed span{margin-right:5px}.z{color:var(--sick)}.h{color:#fff}.y{color:var(--sun)}
+.z{color:var(--sick)}.h{color:#fff}.y{color:var(--sun)}
 #gun{position:absolute;left:calc(16px + var(--l));bottom:calc(16px + var(--b));font-size:20px;font-weight:900}
 #use{position:absolute;pointer-events:auto;right:calc(18px + var(--r));bottom:calc(18px + var(--b));width:74px;height:74px;padding:0;border-radius:18px;background:#1a0b2477;opacity:.55;touch-action:none}
 #use canvas{width:48px;height:48px;display:block;margin:auto}
@@ -52,11 +54,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #title{align-content:end;justify-content:start;gap:16px;background:linear-gradient(#2b1a3000 18%,#2b1a30e6 62%,#2b1a30)}
 h1{margin:0;font-size:clamp(64px,17vmin,150px);line-height:.95;font-weight:900;letter-spacing:-.02em;color:var(--paper);text-shadow:0 .055em 0 var(--hot)}
 #title p{margin:0;max-width:34em;font-size:17px;font-weight:600}
-#title .how{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0;list-style:none;font-size:15px}
-#title .how b{color:var(--sun);margin-right:6px}
+#how{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0;list-style:none;font-size:15px}
+#how b{color:var(--sun);margin-right:6px}
 .touch .pc,body:not(.touch) .ph{display:none!important}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
-#paused{place-content:center;justify-items:center;gap:16px;background:#2b1a30cc;text-align:center}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
+#title .row{justify-content:flex-start}
+#paused{align-content:center;grid-template-columns:minmax(0,1fr);justify-items:center;gap:16px;background:#2b1a30cc;text-align:center}
 h2{margin:0;font-size:clamp(44px,11vmin,84px);line-height:1;font-weight:900}
 #done{align-content:center;grid-template-columns:minmax(0,1fr);justify-items:center;gap:18px;text-align:center;background:#3d5c10ee}
 #done.won{background:#1d56a8ee}#done.some{background:#5a2a4eee}
@@ -71,27 +74,24 @@ h2{margin:0;font-size:clamp(44px,11vmin,84px);line-height:1;font-weight:900}
 </style>
 </head>
 <body>
-<canvas id="stage" tabindex="0" aria-label="撤离 404 游戏画面"></canvas>
+<canvas id="stage" tabindex="0"></canvas>
 <div id="hud">
   <div id="top"><canvas id="strip" width="960" height="132" aria-hidden="true"></canvas><div id="goal"></div><div id="bar" hidden><div id="fill"></div><div id="pct"></div></div><div id="count"></div></div>
-  <button id="pause" aria-label="暂停"><i></i></button>
+  <button id="pause"><i></i></button>
   <ul id="feed"></ul>
   <div id="banner" role="status"><div id="big"></div><div id="small"></div></div>
   <div id="gun"></div>
-  <button id="use" aria-label="使用道具"><span id="what"></span><canvas id="icon" width="96" height="96"></canvas></button>
+  <button id="use"><span id="what"></span><canvas id="icon" width="96" height="96"></canvas></button>
   <div id="stick" hidden><b></b></div>
 </div>
 <section class="panel" id="title">
-  <h1>撤离 404</h1>
-  <p>网页感染了。十二个人从页脚往顶部逃，路上守住四个点，最后挤上“新标签页”。被抓到的人会变成丧尸，回头追自己的队友。</p>
-  <ul class="how">
-    <li class="pc"><b>W A S D</b>走</li><li class="pc"><b>鼠标</b>瞄准，按住开枪</li><li class="pc"><b>空格</b>用道具，变丧尸后是猛扑</li><li class="pc"><b>R</b>装弹</li>
-    <li class="ph"><b>按住屏幕拖动</b>走</li><li class="ph"><b>开枪</b>自动</li><li class="ph"><b>右下按钮</b>用道具，变丧尸后是猛扑</li>
-  </ul>
-  <div class="row"><button class="go" id="start">开始撤离</button><button class="plain mute">关闭声音</button></div>
+  <h1 data-t="title"></h1>
+  <p data-t="intro"></p>
+  <ul id="how"></ul>
+  <div class="row"><button class="go" id="start" data-t="start"></button><button class="plain mute" data-t="soundOff"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
-<section class="panel" id="paused" hidden><h2>暂停</h2><button class="go" id="resume">继续</button><div class="row"><button class="plain" id="restart">重新开始</button><button class="plain mute">关闭声音</button></div></section>
-<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><ul id="faces"></ul><button class="go" id="again">再来一局</button><div id="record"></div></section>
+<section class="panel" id="paused" hidden><h2 data-t="paused"></h2><button class="go" id="resume" data-t="resume"></button><div class="row"><button class="plain" id="restart" data-t="restart"></button><button class="plain mute" data-t="soundOff"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
+<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><ul id="faces"></ul><div class="row"><button class="go" id="again" data-t="again"></button><a class="plain hall" data-t="hall" hidden></a></div><div id="record"></div></section>
 <script src="escape.js"></script>
 </body>
 </html>
