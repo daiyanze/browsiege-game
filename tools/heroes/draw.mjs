@@ -1,9 +1,14 @@
 // Turns the drawings in shapes.mjs into the pixel frames under assets/heroes.
-//   node tools/heroes/draw.mjs [folder for a contact sheet]
+//   node tools/heroes/draw.mjs [folder for a contact sheet] [--moves]
 // Needs Playwright, like the tests. The frames are kept in the repository, so a build doesn't.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { HEROES } from './shapes.mjs';
+import { moves } from './moves.mjs';
+
+// `--moves` draws only the extra poses for the side-scrolling games, and leaves the rest alone.
+const MOVES_ONLY = process.argv.includes('--moves');
+const SHEET = process.argv.slice(2).find((a) => !a.startsWith('--'));
 
 const W = 58;
 const H = 68;
@@ -13,8 +18,8 @@ const VIEWS = { down: 'front', right: 'side', up: 'back' };
 
 const LETTERS = { X: ['#.#', '#.#', '.#.', '#.#', '#.#'], 4: ['#.#', '#.#', '###', '..#', '..#'], 0: ['###', '#.#', '#.#', '#.#', '###'], C: ['###', '#..', '#..', '#..', '###'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'], 9: ['###', '#.#', '###', '..#', '###'], '+': ['...', '.#.', '###', '.#.', '...'] };
 
-const jobs = [];
-for (const [id, hero] of Object.entries(HEROES)) {
+const jobs = MOVES_ONLY ? moves() : [];
+if (!MOVES_ONLY) for (const [id, hero] of Object.entries(HEROES)) {
   for (const [dir, view] of Object.entries(VIEWS)) {
     for (const [n, pose] of Object.entries(POSES)) {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="680" viewBox="-40 -80 580 680">${hero[view](pose)}</svg>`;
@@ -78,14 +83,15 @@ const urls = await page.evaluate(async ([jobs, W, H]) => {
 }, [jobs, W, H]);
 
 jobs.forEach((j, i) => {
-  mkdirSync(`assets/heroes/${j.id}`, { recursive: true });
-  writeFileSync(`assets/heroes/${j.id}/${j.name}.png`, Buffer.from(urls[i].split(',')[1], 'base64'));
+  const dir = j.id === 'badger' ? 'assets/player' : `assets/heroes/${j.id}`;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/${j.name}.png`, Buffer.from(urls[i].split(',')[1], 'base64'));
 });
-if (process.argv[2]) {
-  const badger = Object.keys(VIEWS).flatMap((d) => Object.keys(POSES).map((n) => 'data:image/png;base64,' + readFileSync(`assets/player/${d}-${n}.png`).toString('base64')));
-  await page.setViewportSize({ width: 12 * 120, height: (jobs.length / 12 + 1) * 142 });
+if (SHEET) {
+  const badger = MOVES_ONLY ? [] : Object.keys(VIEWS).flatMap((d) => Object.keys(POSES).map((n) => 'data:image/png;base64,' + readFileSync(`assets/player/${d}-${n}.png`).toString('base64')));
+  await page.setViewportSize({ width: 12 * 120, height: Math.ceil((jobs.length + (MOVES_ONLY ? 0 : 12)) / 12) * 142 });
   await page.setContent(`<body style="margin:0;background:#dfe3ea;font-size:0">${[...badger, ...urls].map((u) => `<img src="${u}" width="116" height="136" style="image-rendering:pixelated;margin:2px">`).join('')}`);
-  await page.screenshot({ path: `${process.argv[2]}/heroes.png` });
+  await page.screenshot({ path: `${SHEET}/${MOVES_ONLY ? 'moves' : 'heroes'}.png` });
 }
 await browser.close();
 console.log(jobs.length, 'frames');

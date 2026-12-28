@@ -203,3 +203,20 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 测试：`node test/siege.mjs`，加 `rules`、`mouse`、`touch` 或 `words` 只跑一部分。`words` 在电脑和两种手机大小上打开五种语言，查有没有放不下或没翻译的字，截图在 `test/out/`。
 - 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label` 写的是它的键。手机上中文以外的语言，工具条和挑守卫页只显示图和价钱，名字在点开后显示。
 - 更新官网：`node build.mjs --siege` 后把 `dist-siege/siege.js` 复制到官网仓库的 `site/play/`；`web/siege.html` 有改动时同步 `templates/siege.html`（只有 `<head>`、`data-hall` 和脚本地址不同）；画面变了就 `node tools/siege/film.mjs <官网仓库>/site/play` 重录卡片，需要 ffmpeg。
+
+## 全部关闭（横版过关，独立小游戏）
+
+带两个电脑队友，在一张网页上从左打到右，关掉所有弹窗和首领“强制重启”。名字是暂用的，没查过重名和商标。
+
+```
+node build.mjs --closeall          # 写到 dist-closeall/，直接用浏览器打开 index.html
+node test/closeall.mjs             # 规则、键盘、手机触屏；加 rules、keys 或 touch 只跑一部分
+node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、玩家水平 0 到 1、难度 0 到 2
+```
+
+- `src/closeall/data.ts` 是全部数字：角色、招式、怪物、首领、难度，和每一段出什么怪（`STRETCHES`）。
+- `sim.ts` 是规则，`foes.ts` 是怪物和首领，`bots.ts` 是队友。坐标是 x 左右、y 远近（越大越靠近镜头）、z 离地高度。状态是纯数据，存下来再读，结果完全一样。角色只通过 `Input` 行动，以后接联机不用改规则。
+- `moves.ts` 认搓招（下前、下上、下下）和判断打没打到。`render.ts` 画场景和角色，`foe-art.ts` 画怪物，不依赖规则，别的游戏也能用。
+- `base/` 是通用部分（循环、按键、触屏、镜头、特效、声音、角色变形），不引用游戏。引擎的对应部分写好后换过去，再删掉它。
+- 新动作图用 `node tools/heroes/draw.mjs /tmp/o --moves` 画，每个角色六张。加角色时先在 `tools/heroes/` 画这六张，再在 `data.ts` 和 `words.ts` 各加一条。
+- 还没做：只有一关、4 个角色和中文，没有联机。真手机、Safari 和真人难度没测。

@@ -6,6 +6,7 @@
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
 // `node build.mjs --hop` writes only dist-hop/, the sample that shows the engine on its own.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
+// `node build.mjs --closeall` writes only dist-closeall/, the side-scroller.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -227,7 +228,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/hop.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/hop.html' && f !== 'web/closeall.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -307,6 +308,34 @@ async function makeSiege() {
 if (process.argv.includes('--siege')) {
   await makeSiege();
   console.log('built dist-siege');
+  process.exit();
+}
+
+// ---- the side-scroller ----------------------------------------------------------------
+// Another game of its own, with the animals from the side: how they stand and the moves tools/heroes/moves.mjs adds.
+async function makeCloseall() {
+  const out = 'dist-closeall';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/closeall.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/closeall/data.ts'], bundle: true, format: 'esm', write: false });
+  const { HEROES } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const poses = ['0', '1', '2', 'hit', 'second', 'up', 'slam', 'air', 'down', 'trick'];
+  const pictures = Object.fromEntries(HEROES.flatMap((id) => poses.flatMap((n) => {
+    const png = (d) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${d}-${n}.png`).toString('base64')}`;
+    // The badger's key can be read from both sides, the others are mirrored.
+    return [[`${id} ${n}`, png('right')], ...(id === 'badger' ? [[`${id} ${n} <`, png('left')]] : [])];
+  })));
+  const fighters = { name: 'fighters', setup(b) {
+    b.onResolve({ filter: /^virtual:fighters$/ }, () => ({ path: 'fighters', namespace: 'fighters' }));
+    b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/closeall/main.ts'], outfile: `${out}/closeall.js`, plugins: [fighters] });
+}
+
+if (process.argv.includes('--closeall')) {
+  await makeCloseall();
+  console.log('built dist-closeall');
   process.exit();
 }
 
