@@ -1,10 +1,10 @@
 // The picture, for both ways to look at it: through the eyes of the player, or from above at an
 // angle. Both show the same scene, so that switching compares the view and nothing else.
 import * as THREE from 'three';
-import { COVER, H, SITES, W, WALL_H, cast, isWall } from './map';
+import { clear, COVER, H, SITES, W, WALL_H, cast, isWall } from './map';
 import { BODY, GUNS, GunId, RULES } from './data';
 import type { Event, Person, Sim } from './sim';
-import { FRAME, Panel, SIDE_COLOR, arrowMark, canvas, coverSide, figure, floor, furOf, letter, paintMat, panel, solid, texture, zipFace } from './paint';
+import { FRAME, Panel, TEAM_COLOR, canvas, coverSide, figure, floor, furOf, letter, paintMat, panel, solid, teamMark, teamRing, texture, zipFace } from './paint';
 
 export type Look = 'eyes' | 'above';
 /** Cells for one pixel of a figure. */
@@ -14,7 +14,7 @@ const LOW = 0.56, TALL = 1.5;
 const SLANT = new THREE.Vector3(0, 30, 21).normalize();
 const FLASH: Partial<Record<GunId, string>> = { pistol: '#3df5ff', lagGun: '#c4b8ff', spread: '#ffc48a', loadBeam: '#5dff8f' };
 
-interface Body { root: THREE.Group; skin: THREE.Mesh; arm: THREE.Mesh; mark: THREE.Sprite; shade: THREE.Mesh; gun: string; frame: number; hit: number; fall: number; walk: number; x: number; y: number; z: number; side: string }
+interface Body { root: THREE.Group; skin: THREE.Mesh; arm: THREE.Mesh; mark: THREE.Sprite; shade: THREE.Mesh; gun: string; frame: number; hit: number; fall: number; walk: number; x: number; y: number; z: number }
 
 export class View {
   readonly gl: THREE.WebGLRenderer;
@@ -168,7 +168,7 @@ export class View {
       this.scene.add(b);
     }
     for (const [name, r] of Object.entries(SITES)) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(letter(name, '#d43c2c')), transparent: true, opacity: 0.85 }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(letter(name, '#c98500')), transparent: true, opacity: 0.85 }));
       s.position.set(r.x + r.w / 2, 2.35, r.z + r.d / 2);
       s.scale.setScalar(0.55);
       this.scene.add(s);
@@ -181,25 +181,27 @@ export class View {
   /** New people, for a new match. */
   cast(sim: Sim): void {
     for (const b of this.bodies) { this.scene.remove(b.root); b.skin.geometry.dispose(); }
-    const arrow = texture(arrowMark());
-    const spot = new THREE.MeshBasicMaterial({ map: texture(canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 31); r.addColorStop(0, 'rgba(20,28,50,.5)'); r.addColorStop(1, 'rgba(20,28,50,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); })), transparent: true, depthWrite: false });
+    const marks = ([0, 1] as const).map((t) => texture(teamMark(t)));
+    const spots = ([0, 1] as const).map((t) => new THREE.MeshBasicMaterial({ map: texture(teamRing(t)), transparent: true, depthWrite: false }));
     this.bodies = sim.s.people.map((p) => {
       const root = new THREE.Group();
       const skin = new THREE.Mesh(new THREE.PlaneGeometry(FRAME.w * DOT, FRAME.h * DOT).translate(0, (FRAME.foot - FRAME.h / 2) * DOT, 0), new THREE.MeshLambertMaterial({ alphaTest: 0.5, transparent: true, side: THREE.DoubleSide }));
       const arm = new THREE.Mesh(undefined, paintMat);
       arm.scale.setScalar(0.026);
       arm.rotation.order = 'YXZ';
-      const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: arrow, depthTest: false, transparent: true }));
-      mark.scale.set(0.2, 0.15, 1);
-      const shade = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), spot);
+      const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: marks[p.team], depthTest: false, transparent: true }));
+      const shade = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), spots[p.team]);
       shade.rotation.x = -Math.PI / 2;
       root.add(skin, arm, mark, shade);
       this.scene.add(root);
-      return { root, skin, arm, mark, shade, gun: '', frame: -1, hit: 0, fall: 0, walk: 0, x: p.x, y: p.y, z: p.z, side: '' };
+      return { root, skin, arm, mark, shade, gun: '', frame: -1, hit: 0, fall: 0, walk: 0, x: p.x, y: p.y, z: p.z };
     });
     this.handGun = '';
-    // Both teams in both colours now, or the swap of the sides would stall the picture.
-    for (const p of sim.s.people) for (const side of ['raid', 'guard'] as const) this.gl.initTexture(this.skinOf(p, side));
+    sim.s.people.forEach((p, i) => {
+      const t = this.skinOf(p);
+      (this.bodies[i].skin.material as THREE.MeshLambertMaterial).map = t;
+      this.gl.initTexture(t);
+    });
   }
 
   setLook(look: Look): void {
@@ -248,11 +250,11 @@ export class View {
     uv.needsUpdate = true;
   }
 
-  private skinOf(p: Person, side: 'raid' | 'guard'): THREE.CanvasTexture {
-    const k = `${p.hero}${side}`;
+  private skinOf(p: Person): THREE.CanvasTexture {
+    const k = `${p.hero}/${p.team}`;
     let t = this.figures.get(k);
     if (!t) {
-      const c = figure(this.sheet, p.hero, SIDE_COLOR[side]);
+      const c = figure(this.sheet, p.hero, TEAM_COLOR[p.team]);
       if (!this.furs.has(p.hero)) this.furs.set(p.hero, furOf(c));
       this.figures.set(k, (t = texture(c, true)));
     }
@@ -357,10 +359,9 @@ export class View {
 
     const camYaw = eyes ? yaw : 0;
     this.bodies.forEach((b, i) => {
-      const p = s.people[i], side = sim.side(p), friend = p.team === who.team;
+      const p = s.people[i], friend = p.team === who.team;
       const own = i === me && eyes;
       b.root.visible = !own && (p.hp > 0 || b.fall < 1) && (eyes || friend || this.seen.has(i));
-      if (b.side !== side) { b.side = side; const m = b.skin.material as THREE.MeshLambertMaterial; m.map = this.skinOf(p, side); m.needsUpdate = true; }
       if (!b.root.visible) return;
       this.frameOf(b, p, eyes ? Math.atan2(b.x - mine.x, -(b.z - mine.z)) : 0, dt);
       b.root.position.set(b.x, b.y, b.z);
@@ -377,8 +378,11 @@ export class View {
       const squat = p.duck ? 0.72 : 1, tall = eyes ? 1 : TALL;
       b.skin.scale.set(1, squat * tall, 1);
       b.arm.visible = p.hp > 0;
-      b.mark.visible = friend && i !== me && p.hp > 0;
+      // The mark of an enemy shows no more than the head does, or it would betray who hides.
+      b.mark.visible = i !== me && p.hp > 0 && (friend || !eyes || clear(mine.x, sim.eye(who), mine.z, b.x, b.y + 1.05 * squat, b.z));
       b.mark.position.y = (1.5 * tall) * squat;
+      b.mark.scale.setScalar(eyes ? 0.2 * Math.max(1, Math.hypot(b.x - mine.x, b.z - mine.z) / 7) : 0.34);
+      b.shade.visible = p.hp > 0;
       b.shade.position.y = 0.03;
       if (b.gun !== p.hand) { b.gun = p.hand; b.arm.geometry = solid(p.hand); }
       const f = 0.36 - (b.hit > 0 ? 0.08 : 0), h = 0.52 * squat * tall;

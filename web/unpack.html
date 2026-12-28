@@ -6,7 +6,7 @@
 <meta name="claude:search" content="拆包（Zip Bomb）是一款网页回合制射击游戏的小样，玩法类似经典的炸弹攻防射击。每队 5、10 或 16 人和电脑打，一边放压缩包炸弹，一边守点和拆弹，每回合用赚来的钱买武器。可以在第一人称 3D 和斜俯视两种视角之间随时切换，像素动物角色，用键盘和鼠标玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--raid:#ff7a52;--guard:#3df5ff;--byte:#ffe14d}
+:root{--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6464;--byte:#ffe14d}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#101728;-webkit-user-select:none;user-select:none}
 body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",system-ui,sans-serif}
@@ -17,7 +17,7 @@ body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .box{background:var(--box);border:2px solid var(--line)}
-.raid{color:var(--raid)}.guard{color:var(--guard)}
+.us{color:var(--us)!important}.them{color:var(--them)!important}
 
 #hud{position:fixed;inset:0;pointer-events:none;display:none;font-weight:700}
 .on #hud{display:block}
@@ -127,7 +127,7 @@ th{color:#9fabc8;font-weight:600}
 </div>
 <div id="start" class="panel">
   <h1>拆包</h1>
-  <p>一边把压缩包炸弹放到 A 点或 B 点，另一边守住或拆掉它。两种视角用同一张地图、同样的武器和规则，打的时候按 V 随时切换。</p>
+  <p>一边把压缩包炸弹放到 A 点或 B 点，另一边守住或拆掉它。两种视角用同一张地图、同样的武器和规则，打的时候按 V 随时切换。<b class="us">蓝色▼是队友</b>，<b class="them">红色◆是敌人</b>。</p>
   <div id="looks"><button data-look="eyes">第一人称 3D</button><button data-look="above">斜俯视</button></div>
   <div class="set">
     <div id="set-size"><span>人数</span><button data-v="5">5 对 5</button><button data-v="10">10 对 10</button><button data-v="16">16 对 16</button></div>

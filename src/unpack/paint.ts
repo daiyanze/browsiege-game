@@ -3,10 +3,10 @@
 import { armPic } from '../game/tide/arms';
 import * as THREE from 'three';
 import { H, SITES, W } from './map';
-import type { Side } from './sim';
 
 export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","WenQuanYi Zen Hei",system-ui,sans-serif';
-export const SIDE_COLOR: Record<Side, string> = { raid: '#ff6a3d', guard: '#19c8e6' };
+/** The player's team is always blue and the other one always red, whichever side they are on. Nothing else on the map has these two colours. */
+export const TEAM_COLOR = ['#1f7bff', '#ff2b2b'] as const;
 
 export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, read = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -100,13 +100,13 @@ export const floor = (): HTMLCanvasElement => canvas(W * 48, H * 48, (g, w, h) =
   for (let x = 0; x < w; x += 96) g.fillRect(x, 0, 2, h);
   for (let y = 0; y < h; y += 96) g.fillRect(0, y, w, 2);
   for (const [name, r] of Object.entries(SITES)) {
-    g.fillStyle = 'rgba(212,60,44,.16)';
+    g.fillStyle = 'rgba(224,150,0,.2)';
     g.fillRect(r.x * 48, r.z * 48, r.w * 48, r.d * 48);
-    g.strokeStyle = '#d43c2c';
+    g.strokeStyle = '#c98500';
     g.lineWidth = 7;
     g.setLineDash([26, 16]);
     g.strokeRect(r.x * 48, r.z * 48, r.w * 48, r.d * 48);
-    g.fillStyle = '#d43c2c';
+    g.fillStyle = '#c98500';
     g.font = `bold 130px ${FONT}`;
     g.textAlign = 'center';
     g.fillText(name, (r.x + r.w / 2) * 48, (r.z + r.d / 2) * 48 + 46);
@@ -130,9 +130,9 @@ export const coverSide = (len: number, tall: number, kind: 'parcel' | 'button'):
     g.fillStyle = '#1c2333';
     for (let i = 0; i < 6; i++) g.fillRect(14 + i * 6, h * 0.5 + 5, 3, 18);
   } else {
-    g.fillStyle = '#2f6bff';
+    g.fillStyle = '#7b4fe0';
     g.fillRect(0, 0, w, h);
-    g.fillStyle = '#1d49b8';
+    g.fillStyle = '#54309f';
     g.fillRect(0, h - 14, w, 14);
     g.fillStyle = '#fff';
     g.font = `bold 30px ${FONT}`;
@@ -171,16 +171,39 @@ export const letter = (s: string, color: string): HTMLCanvasElement => canvas(12
   g.textAlign = 'center';
   g.fillText(s, 64, 95);
 });
-export const arrowMark = (): HTMLCanvasElement => canvas(32, 24, (g) => {
-  g.fillStyle = '#0b0f1a';
-  g.beginPath(); g.moveTo(0, 0); g.lineTo(32, 0); g.lineTo(16, 24); g.fill();
-  g.fillStyle = '#5dff8f';
-  g.beginPath(); g.moveTo(5, 3); g.lineTo(27, 3); g.lineTo(16, 19); g.fill();
+/** Over the head: an arrow for one's own team, a diamond with a cross for the others, so that the shape alone tells them apart. */
+export const teamMark = (team: 0 | 1): HTMLCanvasElement => canvas(64, 64, (g) => {
+  g.beginPath();
+  if (team) { g.moveTo(32, 4); g.lineTo(60, 32); g.lineTo(32, 60); g.lineTo(4, 32); } else { g.moveTo(5, 12); g.lineTo(59, 12); g.lineTo(32, 56); }
+  g.closePath();
+  g.lineJoin = 'round';
+  g.lineWidth = 8;
+  g.strokeStyle = '#fff';
+  g.stroke();
+  g.fillStyle = TEAM_COLOR[team];
+  g.fill();
+  if (!team) return;
+  g.lineWidth = 7;
+  g.beginPath(); g.moveTo(23, 23); g.lineTo(41, 41); g.moveTo(41, 23); g.lineTo(23, 41); g.stroke();
+});
+/** On the ground: a shadow within a ring. */
+export const teamRing = (team: 0 | 1): HTMLCanvasElement => canvas(128, 128, (g) => {
+  const r = g.createRadialGradient(64, 64, 8, 64, 64, 60);
+  r.addColorStop(0, 'rgba(20,28,50,.5)');
+  r.addColorStop(1, 'rgba(20,28,50,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  g.lineWidth = 11;
+  g.strokeStyle = TEAM_COLOR[team];
+  g.beginPath(); g.arc(64, 64, 54, 0, 7); g.stroke();
 });
 
 export const FRAME = { w: 58, h: 68, foot: 64 };
 
-/** One hero's twelve frames with a rim: down, right and up, each with 0 1 2 and the blow. */
+/** Rows of a frame that the vest covers. */
+const VEST = [45, 57];
+
+/** One hero's twelve frames with a rim and a vest in the colour of the team: down, right and up, each with 0 1 2 and the blow. */
 export function figure(sheet: CanvasImageSource, row: number, rim: string): HTMLCanvasElement {
   const { w, h } = FRAME;
   const cut = canvas(w * 12, h, (g) => g.drawImage(sheet, 0, row * h, w * 12, h, 0, 0, w * 12, h));
@@ -192,9 +215,17 @@ export function figure(sheet: CanvasImageSource, row: number, rim: string): HTML
       g.beginPath();
       g.rect(i * w, 0, w, h);
       g.clip();
-      for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(flat, i * w, 0, w, h, i * w + x, y, w, h);
+      for (const [x, y] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]]) g.drawImage(flat, i * w, 0, w, h, i * w + x, y, w, h);
       g.restore();
     }
+    // The vest keeps the dark lines and the shades of what it covers.
+    const c = cut.getContext('2d')!, band = c.getImageData(0, VEST[0], w * 12, VEST[1] - VEST[0]), d = band.data;
+    const n = parseInt(rim.slice(1), 16), tone = [n >> 16, (n >> 8) & 255, n & 255];
+    for (let i = 0; i < d.length; i += 4) {
+      const light = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+      if (d[i + 3] > 128 && light > 0.16) for (let k = 0; k < 3; k++) d[i + k] = tone[k] * (0.72 + light * 0.4);
+    }
+    c.putImageData(band, 0, VEST[0]);
     g.drawImage(cut, 0, 0);
   });
 }

@@ -7,7 +7,7 @@ import { Bots } from './bots';
 import { BODY, Buy, DT, GUNS, GunId, HZ, Length, Level, PRICES, RULES, SIZES, SKILLS } from './data';
 import { COVER, H, SITES, W, cast, clear, isWall, siteAt } from './map';
 import { Event, Input, Person, Side, Sim, idle } from './sim';
-import { FRAME, SIDE_COLOR, canvas, picture } from './paint';
+import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
 import { Sound } from './sound';
 
@@ -141,7 +141,7 @@ function finish(): void {
   const [ours, theirs] = [0, 1].map((t) => sim.s.people.filter((p) => p.team === t).sort((x, y) => y.kills - x.kills));
   const cells = (p: Person): string => `<td>${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td>`;
   $('table').classList.toggle('many', ours.length > 5);
-  $('table').innerHTML = `<tr><th>我方</th><th>击倒</th><th>倒下</th><th>对手</th><th>击倒</th><th>倒下</th></tr>${ours.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}`;
+  $('table').innerHTML = `<tr><th class="us">我方</th><th>击倒</th><th>倒下</th><th class="them">对手</th><th>击倒</th><th>倒下</th></tr>${ours.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}`;
   showRates();
   done.hidden = false;
 }
@@ -284,6 +284,9 @@ function hear(e: Event): void {
   }
 }
 
+/** Names of the classes that colour one's own team and the other. */
+const TEAM = ['us', 'them'] as const;
+
 function notice(e: Event): void {
   hear(e);
   if (e.t === 'hit') {
@@ -293,7 +296,7 @@ function notice(e: Event): void {
     } else if (e.by === ME) hitT = 0.12;
   } else if (e.t === 'kill') {
     const li = document.createElement('li'), o = sim.s.people[e.id];
-    const who = (p: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(p); s.className = sim.side(p); return s; };
+    const who = (p: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(p); s.className = TEAM[p.team]; return s; };
     if (e.by >= 0) li.append(who(sim.s.people[e.by]), icon(e.gun));
     else li.append('炸弹');
     if (e.head) { const h = document.createElement('em'); h.textContent = '爆头'; li.append(h); }
@@ -336,7 +339,7 @@ function hud(dt: number): void {
     topKey = key;
     for (const [id, team] of [['ours', 0], ['theirs', 1]] as const) {
       const e = $(id);
-      e.className = `team ${(team === 0) !== s.swapped ? 'raid' : 'guard'}`;
+      e.className = `team ${TEAM[team]}`;
       e.querySelector('b')!.textContent = String(s.score[team]);
       const up = alive(team);
       e.querySelector('.dots')!.innerHTML = up.length > 5 ? `剩 ${up.filter(Boolean).length} 人` : up.map((a) => `<i class="${a ? 'up' : ''}"></i>`).join('');
@@ -430,7 +433,7 @@ function radar(p: Person): void {
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (!isWall(x, z)) g.fillRect(x * k, y0 + z * k, k + 0.4, k + 0.4);
     g.fillStyle = '#27314e';
     for (const r of COVER) g.fillRect(r.x * k, y0 + r.z * k, r.w * k, r.d * k);
-    g.fillStyle = '#ff8a75';
+    g.fillStyle = '#ffcf4d';
     g.font = 'bold 34px system-ui';
     g.textAlign = 'center';
     for (const [n, r] of Object.entries(SITES)) g.fillText(n, (r.x + r.w / 2) * k, y0 + (r.z + r.d / 2) * k + 12);
@@ -445,9 +448,9 @@ function radar(p: Person): void {
     if (o.hp > 0 && s.people.some((q) => q.team === 0 && q.hp > 0 && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z))) spotted.set(o.id, 1);
     const left = (spotted.get(o.id) ?? 0) - 0.07;
     spotted.set(o.id, o.hp > 0 ? left : 0);
-    if (left > 0 && o.hp > 0) dot(o.x, o.z, '#ff4d4d');
+    if (left > 0 && o.hp > 0) dot(o.x, o.z, TEAM_COLOR[1]);
   }
-  for (const q of s.people) if (q.team === 0 && q.hp > 0 && q !== p) dot(q.x, q.z, '#5dff8f');
+  for (const q of s.people) if (q.team === 0 && q.hp > 0 && q !== p) dot(q.x, q.z, '#6fb4ff');
   const b = s.bomb, knows = sim.side(me()) === 'raid' || b.state === 'set';
   if (knows && (b.state === 'down' || b.state === 'set' || b.state === 'held')) { c.fillStyle = '#ffcf4d'; c.fillRect(b.x * k - (b.state === 'held' ? 4 : 8), y0 + b.z * k - (b.state === 'held' ? 14 : 6), b.state === 'held' ? 8 : 16, b.state === 'held' ? 6 : 12); }
   const a = watched === ME ? yaw : p.yaw;
@@ -527,4 +530,4 @@ sheet.onload = () => {
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { unpack: { get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, view, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, HZ, BODY, SIDE_COLOR } });
+Object.assign(window, { unpack: { get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, view, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, HZ, BODY, TEAM_COLOR } });
