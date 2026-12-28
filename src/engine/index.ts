@@ -1,5 +1,24 @@
-// Turns any web page into a map that can be walked on, broken and put back.
-// Nothing in this folder may import from outside of it. See README.md.
+// What all our games are built on. Nothing in this folder may import from outside of it. See README.md.
+
+// The clock, what the player does, what is heard and what is kept.
+export { Loop } from './loop';
+export { Keys } from './keys';
+export { Thumbs } from './thumbs';
+export type { Note } from './synth';
+export { Synth } from './synth';
+export { keep, kept } from './kept';
+export { Rng, hashStr } from './rng';
+export { angDiff, clamp, dist, rectDist } from './math';
+
+// Drawing a flat world.
+export { Camera, fillWindow } from './camera';
+export type { BasicBit, Bit, BitArt } from './bits';
+export { Bits, star } from './bits';
+export type { Pose } from './figures';
+export { Figures } from './figures';
+export { FONT, words } from './words';
+
+// Turning any web page into a map that can be walked on, broken and put back.
 export type { PageBlock, PageRules, Role } from './block';
 export { footDist } from './block';
 export { PageMap } from './map';
@@ -9,5 +28,3 @@ export type { Rgb, WallArt, WallStyle } from './walls';
 export { Walls } from './walls';
 export type { Stick } from './input';
 export { Input, STICK_R } from './input';
-export { Rng, hashStr } from './rng';
-export { angDiff, clamp, dist, rectDist } from './math';

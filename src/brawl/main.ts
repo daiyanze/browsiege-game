@@ -1,40 +1,37 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
+import { Keys, Loop, Thumbs, keep, kept } from '../engine';
 import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';
-import { Stage, load, picture } from './render';
+import { Stage, figures } from './render';
+import PICTURES from 'virtual:fighters';
 import { Sim, idle, type Input } from './sim';
-import { Sound } from './sound';
-import { Touch } from './touch';
+import { sound } from './sound';
 import { HERO, RESCUES, T } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
 /** How good foes and friends are. */
 const LEVELS = [[0.36, 0.5], [0.55, 0.55], [0.7, 0.6]] as const;
-const sound = new Sound();
 const stage = new Stage($<HTMLCanvasElement>('stage'));
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let hero: HeroId = 'badger';
 let level = 1;
 let sim: Sim;
-let owed = 0;
-let before = 0;
 let endIn = 0;
 let tip = 0;
 let tipIn = 0;
-try {
-  const kept = JSON.parse(localStorage.getItem('brawl') || '{}');
-  if (HEROES.includes(kept.hero)) hero = kept.hero;
-  if (LEVELS[kept.level]) level = kept.level;
-} catch { /* Then the usual ones. */ }
+const last = kept('brawl');
+if (HEROES.includes(last.hero as HeroId)) hero = last.hero as HeroId;
+if (LEVELS[last.level as number]) level = last.level as number;
 
 // ---- keys ----------------------------------------------------------------------------------------
-const KEYS: Record<string, string> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'hit', KeyK: 'trick', KeyL: 'guard' };
-const held = new Set<string>();
-/** Pressed since the last step, even if it is up again by now. */
-const tapped = new Set<string>();
-/** Of left and right the one pressed last counts. */
-let lastSide = 0;
-const thumbs = new Touch($('pad'), $('stick'), () => sound.wake());
+type Way = 'left' | 'right' | 'up' | 'down';
+type Button = 'jump' | 'hit' | 'trick' | 'guard';
+const keys = new Keys<Way | Button>(
+  { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'hit', KeyK: 'trick', KeyL: 'guard' },
+  () => mode === 'play',
+  () => { if (touch) setTouch(false); },
+);
+const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void {
   touch = on;
@@ -46,33 +43,32 @@ addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture:
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyM') { sound.muted = !sound.muted; return; }
-  const k = KEYS[e.code];
-  if (!k || mode !== 'play') return;
-  e.preventDefault();
-  if (e.repeat) return;
-  if (touch) setTouch(false);
-  held.add(e.code);
-  tapped.add(k);
-  if (k === 'left' || k === 'right') lastSide = k === 'left' ? -1 : 1;
+  if (e.code === 'KeyM') sound.muted = !sound.muted;
 });
-addEventListener('keyup', (e) => held.delete(e.code));
-const down = (k: string) => tapped.has(k) || [...held].some((c) => KEYS[c] === k);
 /** Whether the player is off the page with both jumps gone, and getting back is still to be had. */
 const canRescue = () => { const f = sim.s.fighters[ME]; return (f.x < FLOOR.x || f.x > FLOOR.x + FLOOR.w || f.y > FLOOR.y) && f.on < 0 && f.jumps >= 2 && !f.rescued && !f.out; };
 let rescuing = false;
-function read(): Input {
-  if (touch) {
-    const i = thumbs.read();
-    // With thumbs a third press is the way back, but only off the page, so that nobody has to press two things while falling.
-    if (!i.jump) rescuing = false;
-    else if (!sim.s.fighters[ME].was.jump && canRescue()) rescuing = true;
-    return rescuing ? { ...i, jump: true, y: 1, trick: true } : i;
+const pressed = (on: (b: Button) => boolean) => ({ jump: on('jump'), hit: on('hit'), trick: on('trick'), guard: on('guard') });
+function readThumbs(): Input {
+  const now = thumbs.take();
+  const i: Input = { ...idle(), ...pressed((b) => now.has(b)) };
+  const s = thumbs.pulled;
+  if (s) {
+    const { dx, dy } = s;
+    if (Math.abs(dx) > 11 && Math.abs(dx) > Math.abs(dy) * 0.45) i.x = Math.sign(dx);
+    if (dy < -20 && -dy > Math.abs(dx) * 0.75) i.y = 1;
+    // Dropping through a platform by accident is worse than having to pull harder.
+    if (dy > 24 && dy > Math.abs(dx) * 1.1) i.y = -1;
   }
-  const l = down('left');
-  const r = down('right');
-  const i: Input = { ...idle(), x: l && r ? lastSide : +r - +l, y: +down('up') - +down('down'), jump: down('jump'), hit: down('hit'), trick: down('trick'), guard: down('guard') };
-  tapped.clear();
+  // With thumbs a third press is the way back, but only off the page, so that nobody has to press two things while falling.
+  if (!i.jump) rescuing = false;
+  else if (!sim.s.fighters[ME].was.jump && canRescue()) rescuing = true;
+  return rescuing ? { ...i, jump: true, y: 1, trick: true } : i;
+}
+function read(): Input {
+  if (touch) return readThumbs();
+  const i: Input = { x: keys.axis('left', 'right'), y: +keys.down('up') - +keys.down('down'), ...pressed((b) => keys.down(b)) };
+  keys.flush();
   return i;
 }
 
@@ -82,18 +78,17 @@ function show(next: typeof mode): void {
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   $('help').hidden = next !== 'play';
   document.body.classList.toggle('playing', next === 'play');
-  held.clear();
-  tapped.clear();
+  keys.clear();
   thumbs.clear();
 }
-function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); before = 0; }
+function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
 function pause(): void { show('pause'); $('on').focus(); }
 function start(): void {
   sound.wake();
-  try { localStorage.setItem('brawl', JSON.stringify({ hero, level })); } catch { /* Not kept, then. */ }
+  keep('brawl', { hero, level });
   sim = new Sim((Math.random() * 2 ** 31) | 0, [ME], { [ME]: hero }, LEVELS[level][0], LEVELS[level][1]);
   stage.reset();
-  owed = 0;
+  loop.reset();
   endIn = 0;
   tip = 0;
   tipIn = 9;
@@ -158,20 +153,15 @@ function around(): void {
   if (shown.cd !== k) { shown.cd = k; $('b-trick').style.setProperty('--cd', k); }
 }
 
-function frame(now: number): void {
-  requestAnimationFrame(frame);
-  const dt = before ? Math.min(0.1, (now - before) / 1000) : 0;
-  before = now;
+const loop = new Loop((dt) => {
   if (mode !== 'play' && mode !== 'done') return;
   if (mode === 'play') {
-    owed += dt * HZ;
-    while (owed >= 1) {
-      owed--;
+    loop.steps(dt, () => {
       stage.remember(sim);
       sim.step({ [ME]: read() });
       stage.events(sim, ME);
       tell();
-    }
+    });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if ((tipIn -= dt) <= 0) {
       tipIn = 9;
@@ -182,15 +172,15 @@ function frame(now: number): void {
     }
     if (touch) around();
   }
-  stage.draw(sim, ME, sim.s.phase === 'over' ? 1 : owed, dt);
-}
+  stage.draw(sim, ME, sim.s.phase === 'over' ? 1 : loop.between, dt);
+}, HZ);
 
 // ---- the start ------------------------------------------------------------------------------------------
-void load().then(() => {
+void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   $('heroes').replaceChildren(...HEROES.map((h) => {
     const b = document.createElement('button');
     b.dataset.hero = h;
-    const i = picture(h).cloneNode() as HTMLImageElement;
+    const i = figures.picture(h).cloneNode() as HTMLImageElement;
     i.alt = '';
     const n = document.createElement('b');
     n.textContent = HERO[h].name;
@@ -216,5 +206,5 @@ void load().then(() => {
   // For the tests, which look at the state and cannot wait for a whole round.
   Object.assign(globalThis, { brawl: { get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; } } });
   show('title');
-  requestAnimationFrame(frame);
+  loop.start();
 });

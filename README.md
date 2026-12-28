@@ -147,6 +147,7 @@ node test/tide-foes.mjs    # 弹窗潮每波的特殊怪和第 5 的倍数波的
 node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 node test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+node test/engine.mjs       # 引擎：不引用外面，搬完的游戏互不引用，各部分的单独检查
 node build.mjs --hop && node test/hop.mjs   # 引擎：不依赖游戏，样例在三种网页上能玩、能完全复原
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
@@ -217,5 +218,6 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 普通攻击全员共用一套，按轻、中、重三档体型调快慢、伤害和推力。每个角色有一个绝活，回场分飞、钩、冲三类。
 - 加角色：`data.ts` 的 `HEROES`、`STATS`、`TRICKS`，`sim.ts` 的 `trick()`，`bots.ts` 的 `WORTH`，`words.ts` 的 `HERO`；有新道具画面时再加 `render.ts` 的 `tool()`。现在一局正好用满 12 个角色。
 - 调平衡：`node tools/brawl/balance.mjs [局数] [蓝队水平] [橙队水平] [你的水平，-1 是站着不动]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
-- 手机：`touch.ts` 是摇杆和四个按键，只读 touch 事件。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
+- 主循环、按键、触屏、声音、存档、镜头、粒子和角色图都用 `src/engine/`。改引擎后用 `tools/same/` 对照新旧两版，做法见 `src/engine/README.md`。
+- 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
 - 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
