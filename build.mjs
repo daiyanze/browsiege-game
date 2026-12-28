@@ -6,6 +6,7 @@
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
 // `node build.mjs --hop` writes only dist-hop/, the sample that shows the engine on its own.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
+// `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -227,7 +228,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/hop.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/hop.html' && f !== 'web/hoops.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -307,6 +308,27 @@ async function makeSiege() {
 if (process.argv.includes('--siege')) {
   await makeSiege();
   console.log('built dist-siege');
+  process.exit();
+}
+
+// ---- the basketball ---------------------------------------------------------------
+// A game of its own on the engine. Its players are the heroes with empty hands, from assets/hoops.
+async function makeHoops() {
+  const out = 'dist-hoops';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/hoops.html', `${out}/index.html`);
+  const pictures = Object.fromEntries(readdirSync('assets/hoops').map((id) => [id, ['down', 'right', 'up'].flatMap((d) => [0, 1, 2].map((n) => `data:image/png;base64,${readFileSync(`assets/hoops/${id}/${d}-${n}.png`).toString('base64')}`))]));
+  const players = { name: 'players', setup(b) {
+    b.onResolve({ filter: /^virtual:players$/ }, () => ({ path: 'players', namespace: 'players' }));
+    b.onLoad({ filter: /.*/, namespace: 'players' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/hoops/main.ts'], outfile: `${out}/hoops.js`, plugins: [players] });
+}
+
+if (process.argv.includes('--hoops')) {
+  await makeHoops();
+  console.log('built dist-hoops');
   process.exit();
 }
 

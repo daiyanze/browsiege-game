@@ -40,3 +40,6 @@ export function fuzz(cx, cy, rx, ry, n, d, f) {
   for (let i = 0; i < n; i++) s += `${i ? 'L' : 'M'}${at(i * st, 0)} L${at((i + 0.6) * st, d)} `;
   return P(s + 'Z', f);
 }
+
+/** Arms and whatever they carry. The basketball game leaves them out: there the arms move on their own. */
+export const held = (p, s) => (p.bare ? '' : s);
