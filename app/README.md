@@ -1,0 +1,28 @@
+# 手机 App（小样）
+
+iOS 和安卓共用的外壳（Capacitor 9），里面是“弹窗潮”“撤离 404”“守住首页”。游戏文件打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里；App 的事都在 `src/shell.ts` 里，它是每一页的第一个脚本。
+
+- `node build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `build.mjs` 的 `makeApp()` 和 `web/index.html`、`src/home.ts` 各加一处。
+- `src/saves.ts`：存档仍写 localStorage，同时抄一份到系统存储，网页存储被系统清掉时由首页补回来。
+- `src/shell.ts`：语言、震动、返回键（游戏中先暂停，再按回首页）、“弹窗潮”锁竖屏。
+- `app.json`：版本号、外壳号 `shell`、更新地址。
+
+## 热更新
+
+首页启动时读更新地址上的 `latest.json`。外壳号相同、版本更高才下载，下次冷启动时换上，不打断正在玩的一局。`src/update.ts` 是全部逻辑，签名核对和退回由 `@capgo/capacitor-updater` 做：新版本 10 秒内没有正常启动就退回上一版，并且不再下载那一版。插件自带的统计和它们的云服务都关了。
+
+发一个更新：
+
+1. 改 `app.json` 的 `version`，跑 `node build.mjs --app`。
+2. `cd app && node tools/pack.mjs www <输出文件夹> <版本号> <私钥>`，得到 `latest.json` 和 `<版本号>.bin`。
+3. 把两个文件放到官网的 `site/app/`。先放 `.bin`，再放 `latest.json`。
+
+什么能热更新：游戏里的一切网页内容。改了原生部分（插件、权限、图标、Capacitor 版本）要发商店新版本，并把 `shell` 加一，旧外壳就不会拿到配不上的内容。全新的游戏也走商店，理由见方案文档。
+
+私钥不能进仓库：拿到它就能给所有手机换代码。`keys/update-public.pem` 现在是**小样用的**；上架前用 `node tools/keys.mjs <文件夹>` 重做一对。公钥编在 App 里，换了之后旧 App 收不到更新。
+
+## 构建和测试
+
+`.github/workflows/app.yml` 构建并测试；iOS 要用云端 Mac，贵很多，提交说明里带 `[ios]` 才跑。`test/build.sh` 做一个会自测的版本和五个更新（好的、起不来的、被改过的、别人签名的、给别的外壳的），`test/app.mjs` 在模拟器上从头走一遍。
+
+`android/sample.keystore` 是公开密码的测试签名，只为了新小样能覆盖安装旧小样。上架要另做签名。
