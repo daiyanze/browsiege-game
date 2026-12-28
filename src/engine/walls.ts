@@ -3,7 +3,8 @@
 //
 // Pictures are drawn onto small canvases to give their wall the colours of the picture.
 // Those canvases are only ever drawn, never read back, so pictures from other sites work too.
-import { Block, COLORS, clamp } from './types';
+import { PageBlock } from './block';
+import { clamp } from './math';
 
 export interface WallArt {
   img: HTMLCanvasElement;
@@ -23,10 +24,18 @@ export interface WallArt {
   loaded: boolean;
 }
 
+/** How a game's walls differ from plain ones. */
+export interface WallStyle<B extends PageBlock> {
+  /** Colour of the wall. Null takes it from the element. Pictures always colour their own. */
+  side?(b: B): Rgb | null;
+  /** Paints on the finished wall, which begins `b.h` below the origin and is `b.wall` high. */
+  decorate?(c: CanvasRenderingContext2D, b: B): void;
+}
+
 const MAX_CACHE = 260;
 const CUTOUT_AREA = 40000;
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 type Pic = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
 
 function parse(color: string): [number, number, number, number] | null {
@@ -100,10 +109,12 @@ function radiusOf(el: Element, w: number, h: number): number {
   return clamp(r, 0, Math.min(w, h) / 2);
 }
 
-export class Walls {
+export class Walls<B extends PageBlock = PageBlock> {
   private cache = new Map<number, WallArt>();
   private budget = 0;
   dpr = 1;
+
+  constructor(private style: WallStyle<B> = {}) {}
 
   /** Call once per frame. Limits how many walls are painted in it. */
   begin(): void {
@@ -119,7 +130,7 @@ export class Walls {
     return this.cache.get(id);
   }
 
-  get(b: Block, time: number): WallArt | null {
+  get(b: B, time: number): WallArt | null {
     const old = this.cache.get(b.id);
     if (old && old.bw === b.w && old.bh === b.h && old.wall === b.wall && (old.loaded || time - old.born < 2)) return old;
     if (this.budget <= 0) return old || null;
@@ -133,9 +144,9 @@ export class Walls {
     return art;
   }
 
-  private build(b: Block): WallArt {
+  private build(b: B): WallArt {
     const { w, h, wall: H } = b;
-    const pic = b.kind === 'building' ? pictureOf(b.el) : null;
+    const pic = b.role === 'picture' ? pictureOf(b.el) : null;
     const loaded = !pic || sizeOf(pic)[0] > 0;
     const r = radiusOf(b.el, w, h);
     const cutout = !!pic && loaded && !(pic instanceof HTMLVideoElement) && w * h <= CUTOUT_AREA;
@@ -178,7 +189,7 @@ export class Walls {
     stamp(0);
   }
 
-  private box(c: CanvasRenderingContext2D, b: Block, pic: Pic | null, w: number, h: number, H: number, r: number): void {
+  private box(c: CanvasRenderingContext2D, b: B, pic: Pic | null, w: number, h: number, H: number, r: number): void {
     // Everything except the roof, then only the shape of the wall.
     const outside = new Path2D();
     outside.rect(-2, -2, w + 4, h + H + 4);
@@ -189,7 +200,7 @@ export class Walls {
     face.roundRect(0, from, w, h + H - from, [0, 0, r, r]);
     c.clip(face);
 
-    if (b.kind === 'building') {
+    if (b.role === 'picture') {
       c.fillStyle = '#5b6380';
       c.fillRect(0, h - r, w, H + r);
       if (pic && sizeOf(pic)[0]) {
@@ -207,45 +218,17 @@ export class Walls {
       }
       c.fillStyle = 'rgba(8,10,24,.36)';
       c.fillRect(0, h - r, w, H + r);
-      if (H >= 18 && w >= 90) this.windows(c, b.id, w, h, H);
     } else {
-      const side = b.kind === 'ad' ? ([122, 30, 88] as Rgb) : sideOf(edgeColor(b.el));
+      const side = this.style.side?.(b) || sideOf(edgeColor(b.el));
       c.fillStyle = css(side, 1);
       c.fillRect(0, h - r, w, H + r);
       c.fillStyle = 'rgba(8,10,24,.13)';
       for (let x = 16; x < w - 2; x += 16) c.fillRect(x, h - r, 2, H + r);
-      if (b.kind === 'ad' && H >= 10) {
-        c.fillStyle = COLORS.magenta;
-        for (let x = 6; x < w - 10; x += 16) c.fillRect(x, h + Math.round(H / 2) - 2, 8, 3);
-      }
     }
+    this.style.decorate?.(c, b);
     c.fillStyle = 'rgba(255,255,255,.3)';
     c.fillRect(0, h, w, H >= 8 ? 2 : 1);
     c.fillStyle = 'rgba(8,10,24,.35)';
     c.fillRect(0, h + H - (H >= 8 ? 3 : 1), w, 3);
-  }
-
-  private windows(c: CanvasRenderingContext2D, id: number, w: number, h: number, H: number): void {
-    const n = Math.floor((w - 12) / 24);
-    const off = Math.round((w - n * 24) / 2) + 6;
-    const y = h + Math.round(H * 0.25);
-    const wh = Math.round(H * 0.34);
-    const door = n >> 1;
-    for (let i = 0; i < n; i++) {
-      const x = off + i * 24;
-      c.fillStyle = '#0b0f1a';
-      if (i === door) {
-        c.fillRect(x - 4, y, 20, H);
-        c.fillStyle = '#7ee8ff';
-        c.fillRect(x - 2, y + 2, 7, H);
-        c.fillRect(x + 7, y + 2, 7, H);
-        continue;
-      }
-      c.fillRect(x - 2, y - 2, 16, wh + 4);
-      c.fillStyle = (i * 7 + id * 3) % 5 < 3 ? '#ffe08a' : '#4a5a86';
-      c.fillRect(x, y, 12, wh);
-      c.fillStyle = '#0b0f1a';
-      c.fillRect(x + 5, y, 2, wh);
-    }
   }
 }

@@ -1,7 +1,7 @@
 // The rules of the brawl. They know nothing of the page, use no clock but `step` and no chance but
 // the seed, and the whole state `s` is plain data. Everybody, bots too, acts only through an Input.
 // So a round can be saved, repeated, and later be run by one host for others in the same network.
-import { Rng } from '../game/rng';
+import { Rng } from '../engine/rng';
 import { BACK_IN, CHARGE, DODGE, FLIGHT, FLOOR, H, HEROES, HZ, LIVES, MATCH, MOVE, OUT, PLATS, RESCUE, SAFE, SHIELD, SIZES, SPOTS, STATS, SWINGS, TRICKS, W, type Blow, type HeroId, type Swing } from './data';
 import { think, newMind, type Mind } from './bots';
 
