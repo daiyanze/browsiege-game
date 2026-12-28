@@ -150,7 +150,7 @@ try {
   check('the wheel gives bullets, popups or bytes', wheel.got[0] === 16 && wheel.got[1] === 5 && wheel.got[2] === 6, JSON.stringify(wheel.got));
 
   const boss = await run(() => {
-    const p = stage(10, ['pistol']);
+    const p = stage(30, ['pistol']);
     const f = t.addFoe('boss', p.x, t.area.y + 285);
     const r = { max: f.maxHp };
     step(4);
@@ -201,12 +201,12 @@ try {
     step(2);
     return { ...r, end: t.phase, more: g.profile.money - m, want: Math.floor(t.earned / 10) - earned };
   });
-  check('endless mode goes on with wave 11', endless.shop === 'shop' && endless.wave === 11 && endless.phase === 'fight' && endless.waiting > 30, JSON.stringify(endless));
+  check('endless mode goes on with wave 31', endless.shop === 'shop' && endless.wave === 31 && endless.phase === 'fight' && endless.waiting > 30, JSON.stringify(endless));
   check('only what was earned since is paid', endless.end === 'end' && endless.more === endless.want, `${endless.more}/${endless.want}`);
 
   const late = await run(() => {
     const bad = [];
-    for (let n = 11; n <= 30; n++) {
+    for (let n = 11; n <= 40; n++) {
       stage(n);
       t.startWave();
       if (!t.queue.length || !Number.isFinite(t.queue[0].at)) bad.push(n);
@@ -214,7 +214,27 @@ try {
     }
     return bad.join();
   });
-  check('waves 11 to 30 can be made', late === '', late);
+  check('waves 11 to 40 can be made', late === '', late);
+
+  const crowd = await run(() => {
+    const most = [1, 10, 30, 40].map((n) => {
+      stage(n);
+      t.startWave();
+      for (let i = 0; i < 300; i++) t.queue.push({ at: 0, kind: 'popup' });
+      t.queue.sort((p, q) => p.at - q.at);
+      let peak = 0;
+      t.hp = t.maxHp = 1e9;
+      for (let i = 0; i < 240; i++) {
+        step(1 / 60);
+        peak = Math.max(peak, t.foes.length);
+      }
+      return peak;
+    });
+    stage(25);
+    t.startWave();
+    return { most, wheels: t.queue.filter((q) => q.kind === 'wheel').length };
+  });
+  check('more foes at once in the later waves, and never more than allowed', crowd.most[0] === 60 && crowd.most[1] <= 60 && crowd.most[2] === 120 && crowd.most[3] === 120 && crowd.wheels === 2, JSON.stringify(crowd));
 
   const arms = await run(() => {
     const r = {};
@@ -360,7 +380,7 @@ try {
       if (hp - f.hp === 20) crits++;
     }
     g.particles.length = 0;
-    // Bought out boosts are no longer offered, and a fifth weapon has no slot.
+    // Bought out boosts are no longer offered, and a third weapon has no slot.
     for (const id in t.boosts) if (!['damage', 'maxHp'].includes(id)) t.boosts[id] = 9;
     let offered = '';
     t.arms = ['hammer', 'pistol', 'shield'].map((id) => ({ id, level: 3, cd: 0 }));
@@ -369,6 +389,8 @@ try {
       for (const w of t.wares) if (w.what.boost && !['damage', 'maxHp'].includes(w.what.boost)) offered += w.what.boost;
     }
     t.boosts.dockStation = 0;
+    t.arms.pop();
+    t.arms.pop();
     t.phase = 'shop';
     t.bytes = 999;
     t.wares = ['rocket', 'spread'].map((weapon) => ({ what: { weapon }, price: 20, full: 20, sold: false }));
@@ -378,7 +400,49 @@ try {
   });
   check('the paywall halves damage at most', boosts.plain === 20 && boosts.armor === 10, JSON.stringify(boosts));
   check('dodging and critical hits come at the stated rate', Math.abs(boosts.miss / 400 - 0.4) < 0.1 && Math.abs(boosts.crits / 400 - 0.6) < 0.1);
-  check('the shop respects limits and slots', boosts.offered === '' && boosts.arms === 4 && boosts.bytes === 979);
+  check('the shop respects limits and slots', boosts.offered === '' && boosts.arms === 2 && boosts.bytes === 979);
+
+  // Two slots to begin with, more from the shop, and five levels.
+  const slots = await run(() => {
+    stage(1);
+    for (const id in t.boosts) t.boosts[id] = 0;
+    const r = { start: t.slots, seen: 0, free: 0 };
+    t.arms = ['pistol', 'hammer'].map((id) => ({ id, level: 1, cd: 0 }));
+    const has = () => t.wares.filter((w) => w.what.boost === 'dockStation').length;
+    for (let i = 0; i < 100; i++) { t.stock(); r.seen += has(); if (t.wares.length !== 4) r.short = true; }
+    t.arms.pop();
+    for (let i = 0; i < 100; i++) { t.stock(); r.free += has(); }
+    t.arms.push({ id: 'hammer', level: 1, cd: 0 });
+    while (!has()) t.stock();
+    t.phase = 'shop';
+    t.bytes = 999;
+    const at = t.wares.findIndex((w) => w.what.boost === 'dockStation');
+    t.buy(at);
+    r.after = t.slots;
+    r.next = t.wares[at].what.weapon;
+    t.buy(at);
+    r.arms = t.arms.length;
+    r.fresh = !['pistol', 'hammer'].includes(r.next);
+    t.boosts.dockStation = 4;
+    let more = 0;
+    for (let i = 0; i < 50; i++) { t.stock(); more += has(); }
+    r.more = more;
+    // Up to level five, then nothing.
+    t.arms = ['shield', 'pistol'].map((id) => ({ id, level: 1, cd: 0 }));
+    for (let i = 0; i < 4; i++) {
+      t.wares = [{ what: { weapon: 'shield' }, price: 0, full: 0, sold: false }];
+      t.drawShop();
+      t.buy(0);
+    }
+    r.level = t.arms[0].level;
+    r.plates = [1, 3, 5].map((l) => t.shieldSpots(l).length).join();
+    r.again = 0;
+    for (let i = 0; i < 50; i++) { t.stock(); r.again += t.wares.filter((w) => w.what.weapon === 'shield').length; }
+    return r;
+  });
+  check('two slots to begin with, and the shop sells more', slots.start === 2 && slots.seen > 45 && slots.free < 35 && !slots.short && slots.after === 3 && slots.more === 0, JSON.stringify(slots));
+  check('a slot comes with a new weapon to buy', slots.fresh && slots.arms === 3);
+  check('weapons go up to level five', slots.level === 5 && slots.again === 0 && slots.plates === '2,3,4');
 
   // Every item with a rule of its own, one after the other.
   const items = await run(() => {
@@ -488,7 +552,7 @@ try {
     r.low = [t.power(), t.pace()];
     t.hp = 39;
     r.low.push(t.power(), t.pace());
-    only({ dockStation: 2 });
+    only({ dockStation: 4 });
     r.dock = t.slots;
     p = only({ muteKey: 1 });
     for (const x of [40, 160, 400]) t.balls.push({ x: p.x + x, y: p.y, vx: 0, vy: 0, life: 9, dmg: 1 });
@@ -543,7 +607,7 @@ try {
   check('48 items, each with its own picture', items.pics === 48, items.pics);
   check('the follower count grows and stops', items.fans.join() === '0.03,0.3', items.fans.join());
   check('low power helps below 40% only', items.low.map((n) => +n.toFixed(2)).join() === '0,1,0.4,1.15', items.low.join());
-  check('two docking stations, six weapons', items.dock === 6);
+  check('four docking stations, six weapons', items.dock === 6);
   check('the mute key clears bullets near by and pushes', items.mute.join() === '1,true', items.mute.join());
   check('the piggy bank pays its share', items.pig === 6, items.pig);
   check('beaten foes burst at the stated rate', Math.abs(items.burst - 0.75) < 0.12, items.burst);

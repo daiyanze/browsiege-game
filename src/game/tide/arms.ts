@@ -177,3 +177,11 @@ export function rectPic(w: number, h: number, rects: Rect[], edge = 0): Pic {
   }
   return { img, w: img.width * SCALE, h: img.height * SCALE };
 }
+
+const throwns = new Map<Rect[], Pic>();
+/** The picture of something a hero throws, painted once. */
+export const thrown = (rects: Rect[], w: number, h: number): Pic => {
+  let pic = throwns.get(rects);
+  if (!pic) throwns.set(rects, (pic = rectPic(w, h, rects, 1)));
+  return pic;
+};

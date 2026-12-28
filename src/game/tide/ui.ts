@@ -25,8 +25,8 @@ const CSS = `
 .tide-ui .arms>div{width:52px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#141a29;color:#5c6580;font-size:13px}
 .tide-ui canvas{image-rendering:pixelated;display:block}
 .tide-ui .arms>div.on{background:#1f2a45;color:#f2f5ff;font-weight:700;border-bottom:3px solid var(--lv)}
-.l1{--lv:${LEVEL_COLORS[1]}}.l2{--lv:${LEVEL_COLORS[2]}}.l3{--lv:${LEVEL_COLORS[3]}}
-.pips{display:flex;gap:3px;justify-content:center}
+.l1{--lv:${LEVEL_COLORS[1]}}.l2{--lv:${LEVEL_COLORS[2]}}.l3{--lv:${LEVEL_COLORS[3]}}.l4{--lv:${LEVEL_COLORS[4]}}.l5{--lv:${LEVEL_COLORS[5]}}
+.pips{display:flex;gap:2px;justify-content:center}
 .pips i{width:7px;height:5px;background:var(--lv)}
 .tide-ui .arms.words>div{width:66px;font-size:12px;line-height:1.35;text-align:center;padding:0 2px}
 .tide .banner{top:88px}
@@ -52,12 +52,19 @@ const CSS = `
 .card .name{font-size:18px;font-weight:700;margin:12px 0 5px}
 .card .about{color:#c4ccdf}
 .card .cost{display:block;margin-top:2px}
+.heroes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:14px 0 12px}
+.hero{border:2px solid #2c3550;background:#141a29;padding:5px 0 4px;text-align:center;font-size:10.5px;letter-spacing:-.02em;line-height:1.2;color:#c4ccdf}
+.hero .figure{height:86px;display:grid;place-items:end center}
+.hero.over{border-color:#8a93a6}.hero.on{border-color:#ffe14d;background:#26304c;color:#fff;font-weight:700}
+.trick{min-height:86px}.trick .name{font-size:20px;font-weight:700;color:#fff}.trick .name span{color:#ffe14d;font-size:14px;margin-left:12px}
+.trick .about{font-size:15px;margin-top:4px}.trick .build{color:#8a93a6;margin-top:3px}
 .box .good{color:#8ff0b0}.box .cost{color:#ff9a9a}
 .card.t0{border-top-color:#8a93a6}.card.t1{border-top-color:#3df5ff}.card.t2{border-top-color:#ffe14d}
 .card.t0 .top{color:#c9d2e6}.card.t1 .top{color:#3df5ff}.card.t2 .top{color:#ffe14d}
 .items{display:flex;flex-wrap:wrap;margin-top:12px;gap:6px;align-items:center;color:#c4ccdf}
 .item{position:relative;width:44px;height:44px;display:grid;place-items:center;background:#141a29;border-bottom:3px solid #8a93a6}
-.item.gun{width:52px;align-content:center;gap:2px}
+.item.gun{width:52px;align-content:center;gap:2px;border-color:var(--lv)}
+.tide-ui .arms.many{gap:4px}.tide-ui .arms.many>div{width:46px}
 .item.t1{border-color:#3df5ff}.item.t2{border-color:#ffe14d}
 .item.over,.item.picked{background:#2c3550}
 .item b{position:absolute;right:2px;bottom:0;color:#fff;font-size:13px;text-shadow:1px 1px 0 #0b0f1a,-1px 1px 0 #0b0f1a,1px -1px 0 #0b0f1a,-1px -1px 0 #0b0f1a}
@@ -66,7 +73,7 @@ const CSS = `
 .sheet{display:grid;grid-template-columns:repeat(2,1fr);gap:0 34px;margin:16px 0 18px;font-size:15px}
 .sheet div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #232b40}
 .sheet b{color:#fff;white-space:nowrap}
-@media (max-height:720px){.box{padding:12px 20px}.cards{margin:10px 0}.card{padding:9px 12px;min-height:150px}.card .art{height:58px;margin-top:6px}.card .name{margin:7px 0 3px}.card .price{padding-top:4px}.box .notes{margin-top:8px}.items{margin-top:6px}.item{height:40px}.tip{margin-top:4px}.acts{margin-top:8px}.sheet{margin:8px 0}.sheet div{padding:2px 0}}
+@media (max-height:720px){.box{padding:12px 20px}.cards{margin:10px 0}.card{padding:9px 12px;min-height:150px}.card .art{height:58px;margin-top:6px}.card .name{margin:7px 0 3px}.card .price{padding-top:4px}.box .notes{margin-top:8px}.items{margin-top:6px}.item{height:40px}.tip{margin-top:4px}.acts{margin-top:8px}.sheet{margin:8px 0}.sheet div{padding:2px 0}.heroes{margin:8px 0}.hero .figure{height:86px}.hero{padding:2px 0 3px}.trick{min-height:78px}}
 .card .price{margin-top:auto;padding-top:8px;color:#ffe14d;font-weight:700;font-size:16px}
 .box .notes{color:#c4ccdf;margin-top:14px;display:flex;justify-content:space-between;gap:6px 24px;flex-wrap:wrap}
 .acts{display:flex;gap:10px 14px;flex-wrap:wrap;margin-top:16px}
@@ -117,6 +124,8 @@ const TOUCH_CSS = `
 .touch .card{min-height:84px;display:grid;grid-template-columns:1fr auto;align-content:center;gap:2px 14px;padding:11px 14px}
 .touch .card.pic{grid-template-columns:78px 1fr auto}
 .touch .card .art{order:0;grid-row:1/3;height:100%;min-height:60px;margin:0}
+.touch .heroes{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.touch .hero{padding:4px 0}.touch .hero .figure{height:84px}
+.touch .trick{min-height:142px}.touch .trick .name{font-size:22px}.touch .trick .name span{font-size:17px}.touch .trick .about{font-size:18px;line-height:1.35}.touch .trick .build{font-size:16px}
 .touch .card .name{order:1;margin:0;font-size:22px}
 .touch .card .top{order:2;justify-content:flex-end}
 .touch .card .about{order:3;font-size:17px;line-height:1.35}
@@ -141,7 +150,7 @@ const TOUCH_CSS = `
 .touch .act{flex:1 1 40%;min-height:60px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;background:#141a29}
 .touch .act:last-child:not(.quiet){flex-basis:100%;background:#3df5ff;border-color:#3df5ff;color:#0b0f1a;font-weight:700;font-size:21px}
 @media (max-height:960px){.touch .shop .card.pic{grid-template-columns:62px 1fr auto;gap:0 12px;min-height:70px}.touch .shop .card .about{font-size:15px;line-height:1.25}.touch .shop .card .name{font-size:20px}.touch .shop .act{min-height:48px}.touch .shop .cards{gap:7px;margin:10px 0}.touch .shop .card{padding:8px 12px}.touch .shop .acts{gap:8px;margin-top:10px}.touch .shop .act:last-child{min-height:56px}}
-@media (max-height:800px){.touch .box{padding:12px 14px}.touch .card{min-height:74px;padding:7px 12px}.touch .cards{gap:7px;margin:9px 0}.touch .acts{margin-top:9px}}
+@media (max-height:800px){.touch .box{padding:12px 14px}.touch .card{min-height:74px;padding:7px 12px}.touch .cards{gap:7px;margin:9px 0}.touch .acts{margin-top:9px}.touch .hero{padding:3px 0}.touch .hero .figure{height:76px}.touch .heroes{margin:8px 0}.touch .trick{min-height:132px}.touch .trick .about{font-size:17px}}
 `;
 
 /** Items in the shop's one row, on a phone and else. */
@@ -196,6 +205,9 @@ export interface Screen {
   lead?: string;
   bytes?: number;
   cards?: Card[];
+  /** Everyone to choose from, and what the chosen one does. */
+  heroes?: { id: string; pic: Pic; name: string }[];
+  hero?: { id: string; name: string; tag: string; about: string; cost: string };
   notes?: string[];
   /** Two columns of names and values. */
   stats?: [name: string, value: string][];
@@ -378,6 +390,7 @@ export class TideUi {
     });
     this.set('arms', arms.map((a) => a.label + a.level).join() + slots, () => {
       this.arms.textContent = '';
+      this.arms.classList.toggle('many', slots > 6);
       for (let i = 0; i < slots; i++) {
         const e = div(i < arms.length ? 'on l' + arms[i].level : '', this.arms);
         if (arms[i]) e.append(art(arms[i].pic, 42, 24));
@@ -414,6 +427,21 @@ export class TideUi {
     return x > r.left - 10 && y < r.bottom + 10;
   }
 
+  /** Another choice took the place of the last one: a second tap was still meant for that. */
+  unsettle(): void {
+    this.shownAt = performance.now();
+  }
+
+  /** Heroes in a row. */
+  get heroRow(): number {
+    return this.touch ? 6 : 12;
+  }
+
+  /** How many heroes the screen shows at once. */
+  get heroPage(): number {
+    return this.touch ? 18 : 36;
+  }
+
   settled(): boolean {
     return !this.touch || performance.now() - this.shownAt > SETTLE_MS;
   }
@@ -429,6 +457,24 @@ export class TideUi {
     head.appendChild(document.createElement('h2')).textContent = s.title;
     if (s.bytes !== undefined) div('bytes', head, say(T.tide.price, { n: s.bytes }));
     if (s.lead) div('lead', box, s.lead);
+    if (s.heroes && s.hero) {
+      const all = div('heroes', box);
+      for (const h of s.heroes) {
+        const e = div(`hero${h.id === s.hero.id ? ' on' : ''}`, all);
+        // One size for all, so that they can be compared.
+        const z = 1.25;
+        div('figure', e).append(art(h.pic, h.pic.w * z, h.pic.h * z));
+        // Six in a row leave no room for names on a phone. The one picked is named below.
+        if (this.touch) e.setAttribute('aria-label', h.name);
+        else div('', e, h.name);
+        this.hot.push({ el: e, key: 'hero:' + h.id });
+      }
+      const more = div('trick', box);
+      const name = div('name', more, s.hero.name);
+      name.appendChild(document.createElement('span')).textContent = s.hero.tag;
+      div('about', more, s.hero.about);
+      div('build', more, s.hero.cost);
+    }
     if (s.cards) {
       const cards = div('cards', box);
       s.cards.forEach((k) => {
@@ -489,7 +535,7 @@ export class TideUi {
     if (weapons.length) {
       const row = div('items', box, T.tide.ownWeapons);
       for (const item of weapons) {
-        const e = div(`item gun t${item.tier} l${item.tier + 1}`, row);
+        const e = div(`item gun l${item.tier + 1}`, row);
         e.append(art(item.pic, 40, 28), pips(item.tier + 1));
         hot.push({ el: e, key: 'item:' + item.id, item });
       }

@@ -1,8 +1,10 @@
 // Draws a round. It only reads the state and keeps for itself what is for the eye alone: sparks,
 // stains, gates sinking into the floor.
-import { CHUNK, FONT, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, popupArt, propArt, sicken } from './art';
+import { CHUNK, FONT, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, propArt, sicken } from './art';
+import { FLASH, aura, dam, flash, mail, missile, puddle, signs } from './gift-art';
+import { CAST, HEROES, RAM, WINGS, type HeroId } from './heroes';
 import { BRIDGE, CAPTCHA, CELL, COLS, PAD, PROPS, ROWS, STAGES, WALL } from './map';
-import { GUNS, POPUPS, SHOCK, type GameEvent, type Person, type Popup, type Sim } from './sim';
+import { GUNS, POPUPS, SHOCK, type GameEvent, type Pal, type Person, type Popup, type Sim } from './sim';
 import { T } from './words';
 
 const TAU = Math.PI * 2;
@@ -31,15 +33,23 @@ export class Renderer {
   private traces: Trace[] = [];
   private rings: { x: number; y: number; r: number; t: number; max: number; color: string }[] = [];
   private flash = new Map<number, number>();
+  /** Gifts that just went off, things in the air, and who strikes the pose of a blow for how long. */
+  private gifts: { x: number; y: number; hero: HeroId; a: number; end: boolean; t: number; id: number }[] = [];
+  private darts: { x: number; y: number; to: [number, number]; look: string; t: number; of: number }[] = [];
+  private pose = new Map<number, number>();
   private sunk = [0, 0, 0, 0];
   private tiles = new Float32Array(BRIDGE.h);
   private click = 0;
   private t = 0;
 
+  /** Where in the sheet each hero stands, without the air around. */
+  private boxes: [number, number, number, number][];
+
   constructor(readonly el: HTMLCanvasElement, sheet: HTMLImageElement) {
     this.g = el.getContext('2d', { alpha: false })!;
     this.team = sheet;
     this.ill = sicken(sheet);
+    this.boxes = CAST.map((_, n) => outline(sheet, n));
   }
 
   size(w: number, h: number): void {
@@ -65,7 +75,8 @@ export class Renderer {
     this.shade = c;
   }
   reset(sim: Sim): void {
-    this.bits = []; this.stains = []; this.traces = []; this.rings = [];
+    this.bits = []; this.stains = []; this.traces = []; this.rings = []; this.gifts = []; this.darts = [];
+    this.pose.clear();
     this.flash.clear();
     this.sunk = [0, 0, 0, 0];
     this.tiles.fill(0);
@@ -108,6 +119,14 @@ export class Renderer {
         if (e.how === 'claw') this.rings.push({ x: p.x, y: p.y, r: 0, t: 0.5, max: SHOCK, color: '#c8ff4a' });
         this.shake = Math.max(this.shake, e.id === this.me ? 16 : 5);
       } else if (e.t === 'freeze') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.5, max: 210, color: '#bff4ff' });
+      else if (e.t === 'gift') {
+        this.gifts.push({ x: e.x, y: e.y, hero: e.hero, a: e.a, end: !!e.end, t: 0, id: e.id });
+        if (e.hero !== 'octopus' && e.hero !== 'flamingo') this.pose.set(e.id, 0.3);
+        if (e.id === this.me && !['octopus', 'flamingo', 'panda', 'owl'].includes(e.hero)) this.shake = Math.max(this.shake, 4);
+      } else if (e.t === 'dart') for (const to of e.to) {
+        const d = Math.hypot(to[0] - e.x, to[1] - e.y);
+        this.darts.push({ x: e.x, y: e.y, to, look: e.look, t: 0, of: Math.max(0.07, d / (e.look === 'trash' ? 900 : 1500)) });
+      }
       else if (e.t === 'pick') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: 40, color: '#fff5dc' });
       else if (e.t === 'open') this.shake = Math.max(this.shake, 9);
       else if (e.t === 'over' && sim.s.escaped) this.click = 0.001;
@@ -171,8 +190,10 @@ export class Renderer {
       if (this.sunk[n] < 1) list.push([(st.gate.r + st.gate.h) * CELL, () => this.gate(n, s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0)]);
     });
     for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y)]);
-    for (const w of s.walls) list.push([w.y, () => this.fire(w)]);
-    for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([p.y, () => this.person(sim, p, mix)]);
+    for (const w of s.walls) list.push([w.y, () => (w.dam ? dam(g, w) : this.fire(w))]);
+    for (const q of s.pals) if (q.y > y0 - 60 && q.y < y1 + 60) list.push([q.kind === 'bee' ? q.y + 60 : q.y, () => this.pal(q, mix)]);
+    for (const p of s.people) if (p.hero === 'snake' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
+    for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([p.y + (p.human && sim.over(p.x, p.y) ? 200 : 0), () => this.person(sim, p, mix)]);
     for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([z.y, () => this.popup(z, mix)]);
     list.sort((a, b) => a[0] - b[0]);
     g.imageSmoothingEnabled = false;
@@ -210,6 +231,7 @@ export class Renderer {
       }
     }
     g.globalAlpha = 1;
+    for (const q of s.slime) if (q.y > y0 - 80 && q.y < y1 + 80) puddle(g, q);
     // The bridge comes in tile by tile.
     for (let n = 0; n < BRIDGE.h; n++) {
       const r = BRIDGE.r + BRIDGE.h - 1 - n;
@@ -358,14 +380,28 @@ export class Renderer {
     const moving = Math.hypot(p.mx, p.my) > 0.1 && !p.down && !p.turn;
     const a = p.human ? p.aim : moving ? Math.atan2(p.my, p.mx) : p.aim;
     const dir = Math.abs(Math.cos(a)) > 0.72 ? (Math.cos(a) > 0 ? 1 : 2) : Math.sin(a) > 0 ? 0 : 3;
-    const step = moving ? [1, 0, 2, 0][Math.floor(p.walk * 9) % 4] : 0;
-    const z = 1.22;
+    const posing = this.pose.has(p.id) && p.human;
+    const step = posing ? 3 : moving ? [1, 0, 2, 0][Math.floor(p.walk * 9) % 4] : 0;
+    const row = CAST.indexOf(p.hero);
+    const z = 1.22 * (p.hero === 'pig' && p.human ? 1 + Math.min(0.2, p.kills * 0.005) : 1);
+    const high = p.human && sim.over(x, y);
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 19, 8, 0, 0, TAU); g.fill();
     if (mine) { g.strokeStyle = p.human ? '#fffdf5' : '#c8ff4a'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 1, 24, 11, 0, 0, TAU); g.stroke(); }
+    // The ring of a player fills up until the gift is back.
+    if (mine && p.human) {
+      const full = this.ready(p);
+      g.strokeStyle = full < 1 ? '#ff9d2e' : '#ffd447'; g.lineWidth = 5;
+      g.beginPath(); g.ellipse(x, y + 1, 28, 13, 0, -Math.PI / 2, -Math.PI / 2 + TAU * full); g.stroke();
+    }
+    if (p.human && p.busy) { g.save(); g.translate(x, y); aura(g, p.hero, p.hero === 'shark' ? Math.atan2(p.dy, p.dx) : a, this.t); g.restore(); }
     g.save();
     g.translate(x, y + 3);
     if (p.turn) g.translate((Math.random() - 0.5) * 5, 0);
     if (p.down) { g.translate(0, -8); g.rotate(p.id % 2 ? 1.45 : -1.45); g.translate(0, 20); g.globalAlpha = p.down < 1 ? 0.6 + 0.4 * Math.sin(p.down * 25) : 1; }
+    if (high) g.translate(0, -34 + Math.sin(this.t * 14) * 3);
+    if (p.human && p.busy && p.hero === 'opossum') { g.translate(0, -8); g.rotate(1.45); g.translate(0, 20); }
+    if (p.human && p.busy && p.hero === 'frog') g.translate(0, -44 * Math.sin((p.busy / 0.4) * Math.PI));
+    if (p.human && p.hid && !(p.busy && p.hero !== 'chameleon')) g.globalAlpha = mine ? 0.5 : 0.35;
     if (p.leap) g.translate(0, -26 * Math.sin((p.leap / 0.34) * Math.PI));
     const gun = () => {
       if (!p.human) return;
@@ -381,16 +417,18 @@ export class Renderer {
       }
       g.restore();
     };
-    if (dir === 3) gun();
+    if (dir === 3 && !posing) gun();
     const sick = !p.human && (!p.turn || Math.floor(p.turn * 12) % 2 === 0);
-    g.drawImage(sick ? this.ill : this.team, (dir * 3 + step) * SHEET.w, p.skin * SHEET.h, SHEET.w, SHEET.h, -SHEET.ax * z, -SHEET.ay * z, SHEET.w * z, SHEET.h * z);
-    if (dir !== 3) gun();
+    this.body(sick ? this.ill : this.team, row, dir, step, z);
+    if (dir !== 3 && !posing) gun();
     if (p.claw) {
       g.strokeStyle = '#fff'; g.lineWidth = 3;
       for (let i = -1; i < 2; i++) { g.beginPath(); g.arc(Math.cos(a) * 16 + i * 5, -24 + Math.sin(a) * 14, 13, -1.2, 0.8); g.stroke(); }
     }
     g.restore();
     if (p.ice) this.ice(x, y, 21);
+    if (p.human && p.hero === 'panda') { g.fillStyle = p.mode ? '#2b2350' : '#ffd447'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x + 23, y - 56, 6, 0, TAU); g.fill(); g.stroke(); }
+    if (!p.human) signs(g, x, y - 62, p.daze, p.mark, this.t);
     if (p.reload) {
       const q = 1 - p.reload / GUNS[p.gun].reload;
       g.fillStyle = '#1a0b24aa'; g.fillRect(x - 17, y - 58, 34, 6);
@@ -401,6 +439,47 @@ export class Renderer {
     g.font = `700 12.5px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.lineJoin = 'round';
     g.strokeStyle = '#1a0b24cc'; g.strokeText(T.names[p.id], x, y - 68);
     g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(T.names[p.id], x, y - 68);
+  }
+  /** One picture of the sheet with its feet at 0, 0. Left is right in a mirror. */
+  private body(sheet: CanvasImageSource, row: number, dir: number, step: number, z: number): void {
+    const { g } = this;
+    g.save();
+    if (dir === 2) g.scale(-1, 1);
+    g.drawImage(sheet, ([0, 1, 1, 2][dir] * 4 + step) * SHEET.w, row * SHEET.h, SHEET.w, SHEET.h, -SHEET.ax * z, -SHEET.ay * z, SHEET.w * z, SHEET.h * z);
+    g.restore();
+  }
+  /** How much of a gift is back, from 0 to 1. */
+  ready(p: Person): number {
+    const h = HEROES[p.hero];
+    if (p.hero === 'goat') return Math.min(1, p.run / RAM.after);
+    if (h.flies && !h.cd) return p.air / WINGS;
+    return p.busy ? 0 : h.cd > 1 ? 1 - Math.min(1, p.gift / (h.cd * p.lag)) : 1;
+  }
+  private pal(q: Pal, mix: number): void {
+    const { g } = this;
+    const x = q.ox + (q.x - q.ox) * mix;
+    const y = q.oy + (q.y - q.oy) * mix;
+    const small = q.kind === 'bee';
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, small ? 7 : 16, small ? 3 : 7, 0, 0, TAU); g.fill();
+    g.save();
+    g.translate(x, y);
+    if (q.kind === 'mail') mail(g, q, this.t);
+    else {
+      if (small) g.translate(0, -14 + Math.sin(this.t * 11 + q.id) * 4);
+      if (q.t < 1 && Math.floor(q.t * 14) % 2) g.globalAlpha = 0.45;
+      if (q.kind === 'clone') g.globalAlpha *= 0.8;
+      this.body(this.team, CAST.indexOf(small ? 'bee' : q.kind === 'duck' ? 'duck' : 'kangaroo'), q.kind === 'duck' ? 0 : q.face < 0 ? 2 : 1, q.kind === 'clone' && q.cd > 0.25 ? 3 : Math.floor(this.t * 8) % 2, small ? 0.52 : q.kind === 'duck' ? 0.85 + 0.1 * Math.sin(this.t * (q.t < 1 ? 40 : 10)) : 1.1);
+    }
+    g.restore();
+  }
+  /** One part of the snake's body. */
+  private link(p: Person, x: number, y: number, n: number): void {
+    const { g } = this;
+    const r = 15 - n * 0.7;
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 2, r + 2, 6, 0, 0, TAU); g.fill();
+    g.fillStyle = '#4a2410'; g.fillRect(x - r, y - r * 1.7, r * 2, r * 1.8);
+    g.fillStyle = n % 2 ? '#e88a1c' : '#ffb52e'; g.fillRect(x - r + 3, y - r * 1.7 + 3, r * 2 - 6, r * 1.8 - 6);
+    g.fillStyle = '#ffe39a'; g.fillRect(x - r + 5, y - r * 1.7 + 5, 5, 3);
   }
   private ice(x: number, y: number, r: number): void {
     const { g } = this;
@@ -417,10 +496,11 @@ export class Renderer {
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, POPUPS[z.kind].r + 5, 7, 0, 0, TAU); g.fill();
     g.save();
     g.translate(x, y + 3 - (f === 1 && !z.ice ? 2 : 0));
-    if (z.slow && !z.ice) g.rotate(Math.sin(this.t * 40) * 0.07);
+    if (z.slow && !z.ice && !z.daze) g.rotate(Math.sin(this.t * 40) * 0.07);
     g.scale(z.face < 0 ? -q : q, q);
     g.drawImage(this.popups[z.kind][f], -19, -39);
     g.restore();
+    signs(g, x, y - 39 * q - 4, z.daze, z.mark, this.t);
     if (z.ice) this.ice(x, y, POPUPS[z.kind].r + 7);
     else if (z.claw) { g.fillStyle = '#ff3d4d'; g.fillRect(x - 2.5, y - 39 * q - 12, 5, 9); g.fillRect(x - 2.5, y - 39 * q - 1, 5, 4); }
   }
@@ -443,6 +523,23 @@ export class Renderer {
     }
     g.globalAlpha = 1;
     this.traces = this.traces.filter((t) => t.t > 0);
+    for (const q of this.gifts) {
+      q.t += dt / FLASH;
+      g.save(); g.translate(q.x, q.y); flash(g, q.hero, q.a, Math.min(1, q.t), q.end); g.restore();
+    }
+    this.gifts = this.gifts.filter((q) => q.t < 1);
+    for (const q of this.darts) {
+      q.t += dt / q.of;
+      const v = Math.min(1, q.t);
+      g.save();
+      g.translate(q.x + (q.to[0] - q.x) * v, q.y - 16 + (q.to[1] - q.y) * v - (q.look === 'trash' ? 50 * Math.sin(v * Math.PI) : 0));
+      g.rotate(q.look === 'heart' ? 0 : q.look === 'close' || q.look === 'trash' ? this.t * 14 : Math.atan2(q.to[1] - q.y, q.to[0] - q.x));
+      missile(g, q.look);
+      g.restore();
+      if (q.t >= 1 && q.look === 'trash') { this.gifts.push({ x: q.to[0], y: q.to[1], hero: 'duck', a: 0, end: true, t: 0, id: 0 }); this.spill(q.to[0], q.to[1], 14, ['#3f8fd6', '#fff', '#ffd447'], 170, 6); }
+    }
+    this.darts = this.darts.filter((q) => q.t < 1);
+    for (const [id, t] of this.pose) if (t - dt > 0) this.pose.set(id, t - dt); else this.pose.delete(id);
     for (const b of this.bits) {
       b.t -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vz -= 520 * dt; b.z += b.vz * dt;
       if (b.z < 0) { b.z = 0; b.vz *= -0.35; b.vx *= 0.6; b.vy *= 0.6; }
@@ -506,7 +603,7 @@ export class Renderer {
     if (demo || me.escaped || me.turn || me.down) return;
     const s = sim.s;
     let v: [number, number];
-    if (!me.human) v = sim.along(sim.prey, me.x, me.y);
+    if (!me.human) v = sim.along(sim.scents, me.x, me.y);
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
     else if (s.phase === 'board' && Math.hypot(PAD.x - me.x, PAD.y - me.y) > PAD.r) v = [PAD.x - me.x, PAD.y - me.y];
     else if (s.stage === 1 && s.phase === 'hold' && Math.hypot(CAPTCHA.x - me.x, CAPTCHA.y - me.y) > CAPTCHA.r) v = [CAPTCHA.x - me.x, CAPTCHA.y - me.y];
@@ -545,7 +642,7 @@ export class Renderer {
       g.beginPath(); g.roundRect(x + 2, 1, 36, 36, 8); g.fill();
       g.fillStyle = p.human ? '#4a2d48' : '#26380f';
       g.beginPath(); g.roundRect(x + 4, 3, 32, 32, 6); g.fill();
-      g.drawImage(p.human ? this.team : this.ill, 9, p.skin * SHEET.h + 20, 36, 32, x + 3, 5, 34, 30);
+      this.face(g, p.hero, x + 3, 4, 34, 32, !p.human);
     });
     const at = (y: number) => 12 + (1 - Math.max(0, Math.min(1, (y - PAD.y) / (6400 - PAD.y)))) * (W - 24);
     g.fillStyle = '#1a0b24aa'; g.beginPath(); g.roundRect(6, 46, W - 12, 12, 6); g.fill();
@@ -562,6 +659,13 @@ export class Renderer {
       g.beginPath(); g.arc(at(p.y), 52, p.id === this.me && p.live ? 6 : 4, 0, TAU); g.fill();
       g.strokeStyle = '#1a0b24'; g.lineWidth = 1.5; g.stroke();
     }
+  }
+  /** A hero from the front, all of it, to fill a small box from its floor up. */
+  face(g: CanvasRenderingContext2D, hero: HeroId, x: number, y: number, w: number, h: number, sick = false): void {
+    const [sx, sy, sw, sh] = this.boxes[CAST.indexOf(hero)];
+    const k = Math.min(w / sw, h / sh);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(sick ? this.ill : this.team, sx, sy, sw, sh, x + (w - sw * k) / 2, y + h - sh * k, sw * k, sh * k);
   }
 }
 
