@@ -109,6 +109,23 @@ try {
   let h = await restart();
   check('starts with the version it came with, and without a network answer', h.version === '0.1.0' && h.looked === 'false', JSON.stringify(h));
   await sleep(1500); phone.shot('1-home');
+  if (os === 'android') {
+    const load = () => String(run('adb', 'shell', 'cat /proc/loadavg')).trim();
+    const round = async (name, g, settle) => {
+      await restart(); await sleep(settle); await go(g); await sleep(2000);
+      const t = Date.now(); let r;
+      const l = load();
+      await phone.back();
+      try { await until("location.pathname.endsWith('/index.html') || location.pathname === '/'", 30000); r = `${Date.now() - t} ms`; } catch { r = 'never'; }
+      console.log(`EXPLORE ${name} ${g}: ${r}, load ${l}`);
+      if (r === 'never') { console.log(String(run('adb', 'shell', 'top -b -n 1 -m 12 | tail -14'))); try { run('adb', 'shell', 'am', 'force-stop', ID); } catch { /* gone */ } }
+    };
+    for (const g of ['siege', 'escape', 'siege', 'escape', 'siege']) await round('at once', g, 0);
+    for (const g of ['siege', 'siege']) await round('settled', g, 8000);
+    feed = 'good'; await restart();
+    for (const g of ['siege', 'escape', 'siege']) await round('updated, at once', g, 0);
+    throw new Error('explored');
+  }
 
   await go('escape');
   await ev("document.getElementById('start').click()"); await sleep(400);
