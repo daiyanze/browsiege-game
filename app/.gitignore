@@ -1,0 +1,6 @@
+node_modules
+www
+test/updates
+test/keys
+test/out
+*-private.pem

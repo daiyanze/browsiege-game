@@ -1,0 +1,166 @@
+// node test/app.mjs android|ios [folder for pictures]: the installed app on a running emulator, from the first start to
+// updates that must and must not go on. The app has to be built by test/build.sh, which makes the updates too.
+import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+const [os, pics = 'test/out'] = process.argv.slice(2);
+const ID = 'io.github.daiyanze.browsiege', PORT = 8123;
+mkdirSync(pics, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const run = (cmd, ...a) => execFileSync(cmd, a, { maxBuffer: 1 << 26 });
+const phone = {
+  android: {
+    ready: () => run('adb', 'reverse', `tcp:${PORT}`, `tcp:${PORT}`),
+    start: () => run('adb', 'shell', 'am', 'start', '-W', '-n', `${ID}/.MainActivity`),
+    kill: () => run('adb', 'shell', 'am', 'force-stop', ID),
+    away: () => run('adb', 'shell', 'input', 'keyevent', '3'),
+    back: async () => { run('adb', 'shell', 'input', 'keyevent', '4'); },
+    shot: (n) => writeFileSync(`${pics}/${n}.png`, run('adb', 'exec-out', 'screencap', '-p')),
+  },
+  ios: {
+    ready: () => {},
+    start: () => run('xcrun', 'simctl', 'launch', 'booted', ID),
+    kill: () => { try { run('xcrun', 'simctl', 'terminate', 'booted', ID); } catch { /* not running */ } },
+    away: () => run('xcrun', 'simctl', 'launch', 'booted', 'com.apple.Preferences'),
+    back: () => ev('setTimeout(appBack, 50)'),
+    shot: (n) => run('xcrun', 'simctl', 'io', 'booted', 'screenshot', `${pics}/${n}.png`),
+  },
+}[os];
+
+let feed = null, fails = 0, n = 0;
+const asked = {}, waiting = [], jobs = new Map();
+let page = null;
+const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra !== '' ? `  ${extra}` : ''}`); };
+createServer(async (q, r) => {
+  r.setHeader('access-control-allow-origin', '*');
+  const path = q.url.slice(1);
+  if (q.method === 'POST') {
+    let body = '';
+    for await (const c of q) body += c;
+    r.end();
+    if (path === 'error') return check('no errors on the page', false, body);
+    const id = path.split('?')[1];
+    jobs.get(id)?.(JSON.parse(body));
+    return void jobs.delete(id);
+  }
+  if (path === 'poll') {
+    page = r;
+    q.socket.on('close', () => { if (page === r) page = null; });
+    return waiting.splice(0).forEach((f) => f());
+  }
+  asked[path] = (asked[path] || 0) + 1;
+  if (path === 'latest.json') return feed ? r.end(readFileSync(`test/updates/${feed}/latest.json`)) : r.writeHead(503).end();
+  const file = `test/updates/${feed}/${path}`;
+  existsSync(file) ? r.end(readFileSync(file)) : r.writeHead(404).end();
+}).listen(PORT, '0.0.0.0');
+
+/** Runs this on the page that is open, and waits for one if there is none. */
+async function ev(js, ms = 30000) {
+  const end = Date.now() + ms;
+  while (!page) { if (Date.now() > end) throw new Error(`no page answers: ${js}`); await Promise.race([new Promise((r) => waiting.push(r)), sleep(500)]); }
+  const id = String(++n), r = page;
+  page = null;
+  const answer = new Promise((ok, no) => { jobs.set(id, ok); setTimeout(() => no(new Error(`no answer: ${js}`)), Math.max(1000, end - Date.now())); });
+  r.setHeader('content-type', 'application/json');
+  r.end(JSON.stringify({ id, js }));
+  const a = await answer;
+  if (a.failed) throw new Error(`${js}\n${a.failed}`);
+  return a.ok;
+}
+async function until(js, ms = 20000) {
+  const end = Date.now() + ms;
+  for (;;) { const v = await ev(`return (${js})`, ms); if (v) return v; if (Date.now() > end) throw new Error(`never: ${js}`); await sleep(200); }
+}
+const home = () => until("location.pathname.endsWith('/index.html') || location.pathname === '/' ? document.documentElement.dataset.looked && {...document.documentElement.dataset, lang: document.documentElement.lang, note: document.getElementById('note').textContent} : null", 40000);
+async function restart() { phone.kill(); page = null; await sleep(700); phone.start(); return home(); }
+const go = async (g) => { await ev(`setTimeout(() => document.querySelector('.${g}').click(), 50)`); await until(`location.pathname.endsWith('/${g}.html')`); };
+const FPS = 'let k = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); k++; } return Math.round(k / 2);';
+const HIDDEN = (id) => `document.getElementById('${id}').hidden`;
+
+try {
+  phone.ready();
+  let h = await restart();
+  check('starts with the version it came with, and without a network answer', h.version === '0.1.0' && h.looked === 'false', JSON.stringify(h));
+  await sleep(1500); phone.shot('1-home');
+
+  await go('escape');
+  await ev("document.getElementById('start').click()"); await sleep(400);
+  await ev("document.getElementById('leave').click()"); await sleep(2500);
+  check('Exit 404 runs', await ev(`return document.body.classList.contains('playing') && ${HIDDEN('paused')}`), `${await ev(FPS)} frames a second`);
+  phone.shot('2-escape');
+  phone.away(); await sleep(1500); phone.start(); await sleep(1500);
+  check('leaving the app pauses it', await ev(`return !${HIDDEN('paused')}`));
+  await ev("document.getElementById('resume').click()"); await sleep(300);
+  await phone.back(); await sleep(700);
+  check('back pauses it', await ev(`return !${HIDDEN('paused')}`));
+  await phone.back();
+  check('back again goes to the list', !!(await home()));
+
+  await go('siege');
+  await sleep(500);
+  await ev("document.querySelector('[data-level]').click()"); await sleep(800);
+  await ev("document.getElementById('go').click()"); await sleep(2000);
+  check('Hold the Homepage runs', await ev(`return document.body.classList.contains('playing') && ${HIDDEN('paused')} && ${HIDDEN('done')}`), `${await ev(FPS)} frames a second`);
+  phone.shot('3-siege');
+  await phone.back(); await sleep(700);
+  check('back pauses it', await ev(`return !${HIDDEN('paused')}`));
+  await phone.back(); await home();
+
+  await go('tide');
+  const T = "const w = document.querySelector('iframe').contentWindow, g = w.__browsiege, u = g.layer.ui;";
+  await until("document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick'");
+  const tap = (key) => ev(`${T} const e = u.hot.find((h) => h.key === '${key}').el, b = e.getBoundingClientRect(), d = w.document, at = d.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) || d.body;
+    const t = new w.Touch({ identifier: 1, target: at, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 });
+    at.dispatchEvent(new w.TouchEvent('touchstart', { changedTouches: [t], touches: [t], bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 60));
+    at.dispatchEvent(new w.TouchEvent('touchend', { changedTouches: [t], touches: [], bubbles: true, cancelable: true }));`);
+  await sleep(600); await tap('KeyE'); await sleep(700); await tap('Digit2'); await sleep(2500);
+  check('Popup Tide runs', (await ev(`${T} return g.debug().tide.phase`)) === 'fight', `${await ev(FPS)} frames a second, ${await ev(`${T} return innerWidth + ' wide, field ' + w.innerWidth + 'x' + w.innerHeight`)}`);
+  phone.shot('4-tide');
+  await phone.back(); await sleep(700);
+  check('back pauses it', !!(await ev(`${T} return g.debug().dialog`)));
+  await phone.back(); await home();
+
+  await ev(`localStorage.setItem('siege_levels', '{"news":117}'); const s = document.querySelector('select'); s.value = 'de'; s.onchange();`);
+  await sleep(2600);
+  await ev('localStorage.clear()');
+  h = await restart();
+  check('results and language come back after the page storage was emptied', h.lang === 'de' && (await ev("return localStorage.getItem('siege_levels')")) === '{"news":117}', h.lang);
+
+  feed = 'good';
+  h = await restart();
+  check('a new version is fetched, and not put on while playing', h.looked === 'true' && h.version === '0.1.0', h.note);
+  phone.shot('5-ready');
+  h = await restart();
+  check('it is there at the next start', h.version === '0.1.1', h.version);
+  check('results are still there', (await ev("return localStorage.getItem('siege_levels')")) === '{"news":117}');
+  await go('siege'); await phone.back(); await home();
+
+  feed = 'broken';
+  h = await restart();
+  check('a version that cannot start is fetched like any other', h.looked === 'true');
+  phone.kill(); page = null; await sleep(700); phone.start();
+  await sleep(4000); phone.shot('6-broken');
+  const t0 = Date.now();
+  h = await home();
+  check('it is taken back by itself', h.version === '0.1.1', `${h.version} after ${Math.round((Date.now() - t0) / 1000 + 4)} s`);
+  h = await restart();
+  check('and is not fetched again', h.version === '0.1.1' && h.looked === 'false' && asked['0.1.2.bin'] === 1, `asked ${asked['0.1.2.bin']} times`);
+
+  for (const [name, bin] of [['changed', '0.1.3.bin'], ['stranger', '0.1.4.bin']]) {
+    feed = name;
+    h = await restart();
+    const fetched = asked[bin];
+    h = await restart();
+    check(`an update that was ${name === 'changed' ? 'changed on the way' : 'signed by someone else'} is refused`, fetched >= 1 && h.looked === 'false' && h.version === '0.1.1', `fetched ${fetched}, ${h.version}`);
+  }
+  feed = 'shell';
+  h = await restart();
+  check('an update for another shell is left alone', h.looked === 'false' && !asked['0.1.5.bin'], h.version);
+  feed = null;
+  h = await restart();
+  check('starts without the website', h.version === '0.1.1');
+  phone.shot('7-end');
+} catch (e) { check('the test got to its end', false, e.stack); try { phone.shot('stuck'); } catch { /* no picture then */ } }
+console.log(fails ? `${fails} failed` : 'all passed');
+process.exit(fails ? 1 : 0);

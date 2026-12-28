@@ -8,6 +8,7 @@
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `node build.mjs --app` writes only app/www/, the three games that the phone app carries. See app/README.md.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -355,8 +356,52 @@ if (process.argv.includes('--brawl')) {
   process.exit();
 }
 
+// ---- the phone app ----------------------------------------------------------------
+// The games as they are on the website, each page with the app's shell.js in front, and a first page.
+async function makeApp() {
+  const out = process.env.APP_OUT || 'app/www';
+  const { version, shell, feed } = JSON.parse(readFileSync('app/app.json', 'utf8'));
+  const app = { version: process.env.APP_VERSION || version, shell, feed: process.env.APP_FEED || feed, test: process.env.APP_TEST || '' };
+  const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  await makeEscape();
+  await makeSiege();
+  for (const g of ['escape', 'siege']) cpSync(`dist-${g}/${g}.js`, `${out}/${g}.js`);
+  await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
+  for (const d of ['noto.woff2', 'play']) cpSync(`web/${d}`, `${out}/${d}`, { recursive: true });
+  cpSync('app/web/fonts', `${out}/fonts`, { recursive: true });
+  await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts'], outdir: out, define: { APP: JSON.stringify(app) } });
+
+  // The name of the page is the key of its results, so it is the same in every language.
+  for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
+    mkdirSync(`${out}/tide/${lang}`, { recursive: true });
+    writeFileSync(`${out}/tide/${lang}/field.html`, level('touch', lang).replace('<html ', '<html data-hall="../../index.html" ').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">'));
+  }
+  const page = (file, text) => {
+    const head = app.test ? '<script src="shell.js"></script><script src="selftest.js"></script>' : '<script src="shell.js"></script>';
+    const put = text.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/(<meta name="viewport"[^>]*>)/, (_, m) => `${m}\n${head}`);
+    if (put === text) throw new Error(`${file}: no viewport to put shell.js behind`);
+    writeFileSync(`${out}/${file}`, put);
+  };
+  const field = "stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';";
+  const tide = readFileSync('web/index.html', 'utf8');
+  if (!tide.includes(field)) throw new Error('web/index.html: the line that loads the level has changed');
+  page('tide.html', tide.replace(field, 'stage.src = `tide/${document.documentElement.lang.slice(0, 2)}/field.html`;').replace(/const touch = .*;/, 'const touch = true;'));
+  for (const g of ['escape', 'siege']) page(`${g}.html`, readFileSync(`web/${g}.html`, 'utf8'));
+  const face = (id) => `<img alt="" src="data:image/png;base64,${readFileSync(`assets/${id === 'badger' ? 'player' : `heroes/${id}`}/right-1.png`).toString('base64')}">`;
+  const cast = { tide: ['badger', 'shark', 'peacock'], escape: ['fox', 'rabbit', 'frog'], siege: ['kangaroo', 'octopus', 'elephant'] };
+  page('index.html', readFileSync('app/web/index.html', 'utf8').replace(/\{\{(\w+)\}\}/g, (_, g) => cast[g].map((id) => face(id)).join('')));
+  if (app.test) await build({ ...common, entryPoints: ['app/test/selftest.ts'], outfile: `${out}/selftest.js`, define: { APP: JSON.stringify(app) } });
+  return out;
+}
+
 genPlayerArt();
 genHeroArt();
+if (process.argv.includes('--app')) {
+  console.log('built', await makeApp());
+  process.exit();
+}
 await make('dist', true);
 if (test) {
   await make('dist-test', false, (m) => {
