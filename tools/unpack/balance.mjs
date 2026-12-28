@@ -1,16 +1,16 @@
 // The computer against itself: who wins, how rounds end and how long they last.
-// node tools/unpack/balance.mjs [matches] [level of team 0] [level of team 1] [how far they see]
+// node tools/unpack/balance.mjs [matches] [level of team 0] [level of team 1] [how far they see] [people in a team]
 import { build } from 'esbuild';
 
 const res = await build({ stdin: { contents: "export * from './src/unpack/sim';export * from './src/unpack/bots';export * from './src/unpack/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bots, SKILLS, HZ } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
-const [n = '40', a = 'normal', b = 'normal', sight = '40'] = process.argv.slice(2);
+const [n = '40', a = 'normal', b = 'normal', sight = '40', size = '5'] = process.argv.slice(2);
 const sum = { matches: 0, team0: 0, rounds: 0, raid: 0, set: 0, secs: 0, stuck: 0 };
 const why = {}, guns = {}, sites = {};
 let ticks = 0;
 const t0 = performance.now();
 for (let m = 0; m < +n; m++) {
-  const sim = new Sim(m + 1, 'short', m % 2 ? 'raid' : 'guard');
+  const sim = new Sim(m + 1, 'short', m % 2 ? 'raid' : 'guard', {}, 36, +size);
   const bots = new Bots(sim, m + 99, (p) => SKILLS[p.team ? b : a]);
   bots.sight = +sight;
   let live = 0;

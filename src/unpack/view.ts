@@ -80,7 +80,7 @@ export class View {
     this.bitMesh.frustumCulled = false;
     for (let i = 0; i < 400; i++) { this.bitMesh.setMatrixAt(i, this.mat4.makeScale(0, 0, 0)); this.bitMesh.setColorAt(i, new THREE.Color('#fff')); }
     this.scene.add(this.bitMesh);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 90; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
       m.visible = false;
       m.frustumCulled = false;
@@ -185,7 +185,7 @@ export class View {
     const spot = new THREE.MeshBasicMaterial({ map: texture(canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 31); r.addColorStop(0, 'rgba(20,28,50,.5)'); r.addColorStop(1, 'rgba(20,28,50,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); })), transparent: true, depthWrite: false });
     this.bodies = sim.s.people.map((p) => {
       const root = new THREE.Group();
-      const skin = new THREE.Mesh(new THREE.PlaneGeometry(FRAME.w * DOT, FRAME.h * DOT).translate(0, (FRAME.foot - FRAME.h / 2) * DOT, 0), new THREE.MeshLambertMaterial({ alphaTest: 0.5, side: THREE.DoubleSide }));
+      const skin = new THREE.Mesh(new THREE.PlaneGeometry(FRAME.w * DOT, FRAME.h * DOT).translate(0, (FRAME.foot - FRAME.h / 2) * DOT, 0), new THREE.MeshLambertMaterial({ alphaTest: 0.5, transparent: true, side: THREE.DoubleSide }));
       const arm = new THREE.Mesh(undefined, paintMat);
       arm.scale.setScalar(0.026);
       arm.rotation.order = 'YXZ';
@@ -198,6 +198,8 @@ export class View {
       return { root, skin, arm, mark, shade, gun: '', frame: -1, hit: 0, fall: 0, walk: 0, x: p.x, y: p.y, z: p.z, side: '' };
     });
     this.handGun = '';
+    // Both teams in both colours now, or the swap of the sides would stall the picture.
+    for (const p of sim.s.people) for (const side of ['raid', 'guard'] as const) this.gl.initTexture(this.skinOf(p, side));
   }
 
   setLook(look: Look): void {
@@ -362,6 +364,11 @@ export class View {
       if (!b.root.visible) return;
       this.frameOf(b, p, eyes ? Math.atan2(b.x - mine.x, -(b.z - mine.z)) : 0, dt);
       b.root.position.set(b.x, b.y, b.z);
+      // Team-mates right in front would fill the picture, so one looks through them.
+      const skin = b.skin.material as THREE.MeshLambertMaterial, close = eyes && friend ? Math.hypot(b.x - mine.x, b.z - mine.z) : 9;
+      skin.opacity = Math.max(0.22, Math.min(1, (close - 0.8) / 1.8));
+      skin.alphaTest = skin.opacity / 2;
+      skin.depthWrite = skin.opacity === 1;
       b.fall = p.hp > 0 ? 0 : Math.min(1, b.fall + dt * 0.9);
       // The fallen tip over and sink away.
       const down = Math.min(1, b.fall * 4);

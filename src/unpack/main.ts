@@ -4,7 +4,7 @@ import { CAST } from '../escape/heroes';
 import { HERO_WORDS } from '../escape/hero-words';
 import { T as ZH } from './words';
 import { Bots } from './bots';
-import { BODY, Buy, DT, GUNS, GunId, HZ, Length, Level, PRICES, RULES, SKILLS } from './data';
+import { BODY, Buy, DT, GUNS, GunId, HZ, Length, Level, PRICES, RULES, SIZES, SKILLS } from './data';
 import { COVER, H, SITES, W, cast, clear, isWall, siteAt } from './map';
 import { Event, Input, Person, Side, Sim, idle } from './sim';
 import { FRAME, SIDE_COLOR, canvas, picture } from './paint';
@@ -19,7 +19,7 @@ const ME = 0;
 const saved = ((): Record<string, unknown> => { try { return JSON.parse(localStorage.getItem('unpack') ?? '{}'); } catch { return {}; } })();
 const chosen = {
   level: (saved.level ?? 'normal') as Level, side: (saved.side ?? 'raid') as Side, length: (saved.length ?? 'short') as Length,
-  hero: Number(saved.hero ?? 0) % CAST.length || 0, sens: Number(saved.sens ?? 5) || 5,
+  size: SIZES.includes(Number(saved.size)) ? Number(saved.size) : 5, hero: Number(saved.hero ?? 0) % CAST.length || 0, sens: Number(saved.sens ?? 5) || 5,
 };
 const keep = (): void => { try { localStorage.setItem('unpack', JSON.stringify(chosen)); } catch { /* private window */ } };
 
@@ -40,6 +40,7 @@ const name = (p: Person): string => (p.id === ME ? '你' : HERO_WORDS.zh[CAST[p.
 // ---- frames per second, kept apart for each view ----------------------------------------------
 /** Milliseconds between pictures, and of our own work for each, in the order they came. */
 const rates: Record<Look, { gap: number[]; work: number[] }> = { eyes: { gap: [], work: [] }, above: { gap: [], work: [] } };
+let ratesFor = 0;
 let ratio = Math.min(devicePixelRatio || 1, 2), slowFor = 0, recent: number[] = [];
 const LOOKS: Record<Look, string> = { eyes: '第一人称 3D', above: '斜俯视' };
 
@@ -51,7 +52,7 @@ function rate(gap: number, work: number): void {
   recent.push(gap);
   if (recent.length < 60) return;
   const mean = recent.reduce((a, b) => a + b) / recent.length;
-  $('fps').textContent = `${LOOKS[view.look]}  ${Math.round(1000 / mean)} 帧  清晰度 ${Math.round((ratio / Math.min(devicePixelRatio || 1, 2)) * 100)}%`;
+  $('fps').textContent = `${sim.s.people.length} 人  ${LOOKS[view.look]}  ${Math.round(1000 / mean)} 帧  清晰度 ${Math.round((ratio / Math.min(devicePixelRatio || 1, 2)) * 100)}%`;
   recent = [];
   // Rather less sharp than slow.
   slowFor = mean > 21 ? slowFor + 1 : 0;
@@ -65,7 +66,7 @@ const summary = (look: Look): { fps: number; low: number; work: number } | null 
 };
 function showRates(): void {
   const rows = (['eyes', 'above'] as const).map((l) => [LOOKS[l], summary(l)] as const).filter((r) => r[1]);
-  const html = rows.length ? `<table><tr><th>帧率</th><th>平均</th><th>最慢的 1%</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${r!.fps.toFixed(0)}</td><td>${r!.low.toFixed(0)}</td></tr>`).join('')}</table>` : '';
+  const html = rows.length ? `<table><tr><th>${ratesFor} 人时的帧率</th><th>平均</th><th>最慢的 1%</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${r!.fps.toFixed(0)}</td><td>${r!.low.toFixed(0)}</td></tr>`).join('')}</table>` : '';
   document.querySelectorAll('.rates').forEach((e) => { e.innerHTML = html; });
 }
 
@@ -92,11 +93,13 @@ function lock(): void {
 }
 
 function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
-  sim = new Sim(seed, chosen.length, chosen.side, { [ME]: chosen.hero }, CAST.length);
+  sim = new Sim(seed, chosen.length, chosen.side, { [ME]: chosen.hero }, CAST.length, chosen.size);
   // Teammates play as well as the others, only a little less so when the game is easy.
   bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
   view.cast(sim);
   $('feed').textContent = '';
+  // Rates of matches with other numbers of people are not mixed.
+  if (sim.s.people.length !== ratesFor) { ratesFor = sim.s.people.length; for (const r of Object.values(rates)) r.gap.length = r.work.length = 0; }
   watched = ME;
   yaw = me().yaw;
   pitch = 0;
@@ -135,8 +138,10 @@ function finish(): void {
   const [a, b] = sim.s.score, done = $('done');
   done.querySelector('h2')!.textContent = a > b ? '你们赢了' : '你们输了';
   done.querySelector('p')!.textContent = `${a} 比 ${b}`;
-  const rows = [...sim.s.people].sort((x, y) => x.team - y.team || y.kills - x.kills);
-  $('table').innerHTML = `<tr><th>队伍</th><th>角色</th><th>击倒</th><th>倒下</th></tr>${rows.map((p) => `<tr><td>${p.team ? '对手' : '我方'}</td><td>${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')}`;
+  const [ours, theirs] = [0, 1].map((t) => sim.s.people.filter((p) => p.team === t).sort((x, y) => y.kills - x.kills));
+  const cells = (p: Person): string => `<td>${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td>`;
+  $('table').classList.toggle('many', ours.length > 5);
+  $('table').innerHTML = `<tr><th>我方</th><th>击倒</th><th>倒下</th><th>对手</th><th>击倒</th><th>倒下</th></tr>${ours.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}`;
   showRates();
   done.hidden = false;
 }
@@ -295,6 +300,7 @@ function notice(e: Event): void {
     li.append(who(o));
     if (e.by === ME || e.id === ME) li.className = 'me';
     $('feed').append(li);
+    if ($('feed').children.length > 7) $('feed').firstElementChild!.remove();
     setTimeout(() => li.remove(), 6000);
     if (e.id === ME) { shopOpen = false; setTimeout(() => { if (me().hp <= 0 && watched === ME) nextWatched(); }, 1300); }
     else if (e.id === watched) setTimeout(() => { if (sim.s.people[watched].hp <= 0) nextWatched(); }, 900);
@@ -306,7 +312,7 @@ function notice(e: Event): void {
     const swapped = sim.s.round === sim.rules.swap + 1;
     const [big, small] = sideText();
     say([swapped ? `换边，${big}` : `第 ${sim.s.round} 回合`, small], 3.5);
-  } else if (e.t === 'live') say(['开始', ''], 1);
+  } else if (e.t === 'live') { shopOpen = false; say(['开始', ''], 1); }
   else if (e.t === 'set') say([`炸弹放在 ${e.site} 点`, sim.side(me()) === 'raid' ? '守住它，直到解压完成' : `${RULES.bomb} 秒内拆掉它`], 3);
   else if (e.t === 'end') {
     const why = { blast: '压缩包炸开了', unplugged: '炸弹被拆掉了', dead: e.side === 'raid' ? '防守方全部倒下' : '进攻方全部倒下', time: '时间到，炸弹没放下' }[e.why];
@@ -332,7 +338,8 @@ function hud(dt: number): void {
       const e = $(id);
       e.className = `team ${(team === 0) !== s.swapped ? 'raid' : 'guard'}`;
       e.querySelector('b')!.textContent = String(s.score[team]);
-      e.querySelector('.dots')!.innerHTML = alive(team).map((a) => `<i class="${a ? 'up' : ''}"></i>`).join('');
+      const up = alive(team);
+      e.querySelector('.dots')!.innerHTML = up.length > 5 ? `剩 ${up.filter(Boolean).length} 人` : up.map((a) => `<i class="${a ? 'up' : ''}"></i>`).join('');
     }
   }
   const a = p.ammo[p.hand];
@@ -485,10 +492,10 @@ function frame(now: number): void {
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(): void {
-  for (const key of ['level', 'side', 'length'] as const) {
+  for (const key of ['level', 'side', 'length', 'size'] as const) {
     const all = [...$(`set-${key}`).querySelectorAll('button')];
-    const show = (): void => all.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === chosen[key])));
-    for (const b of all) b.addEventListener('click', () => { (chosen as Record<string, unknown>)[key] = b.dataset.v; keep(); show(); });
+    const show = (): void => all.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(chosen[key]))));
+    for (const b of all) b.addEventListener('click', () => { (chosen as Record<string, unknown>)[key] = key === 'size' ? Number(b.dataset.v) : b.dataset.v; keep(); show(); });
     show();
   }
   const box = $('cast');

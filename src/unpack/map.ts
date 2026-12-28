@@ -23,8 +23,8 @@ export const SITES: Record<Site, Rect> = { A: at(36, 3, 5, 4), B: at(3, 7, 4, 4)
 const ROOMS: Rect[] = [
   HOME.guard, HOME.raid,
   at(31, 2, 12, 10), at(1, 2, 12, 10), at(28, 2, 3, 3), at(13, 2, 3, 3),
-  // The middle, and its two ways to the sites.
-  at(19, 6, 6, 20), at(25, 12, 10, 3), at(9, 12, 10, 3),
+  // The middle, with a bend so that the two starts never see each other, and its ways to the sites.
+  at(17, 15, 4, 11), at(23, 6, 4, 6), at(9, 12, 26, 3),
   // The long lanes with a niche each.
   at(38, 12, 4, 14), at(2, 12, 4, 14), at(29, 26, 13, 3), at(2, 26, 13, 3), at(35, 18, 3, 4), at(6, 18, 3, 4),
 ];
@@ -32,7 +32,7 @@ const ROOMS: Rect[] = [
 export const COVER: Cover[] = [
   parcel(34, 5, 2, 2), button(39, 8, 2, 1), parcel(33, 9, 1, 2), parcel(41, 3, 1, 2),
   parcel(4, 4, 2, 2), button(8, 8, 2, 1), parcel(10, 4, 1, 2), parcel(1, 9, 1, 2),
-  button(20, 15, 2, 1), parcel(23, 10, 1, 2), parcel(21, 21, 1, 1), parcel(19, 8, 1, 1),
+  button(18, 16, 2, 1), parcel(26, 9, 1, 2), parcel(20, 21, 1, 1), parcel(23, 7, 1, 1), parcel(21, 12, 1, 1),
   parcel(38, 17, 1, 2), parcel(41, 22, 1, 1), parcel(5, 16, 1, 2), parcel(2, 22, 1, 1),
   button(30, 13, 1, 1), parcel(14, 12, 1, 1),
 ];

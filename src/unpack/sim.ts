@@ -68,9 +68,11 @@ export interface State {
   nextId: number;
 }
 
+/** Two rows of six, for teams of more than five. */
+function rows(x: number, gap: number, ...at: number[]): Point[] { return at.flatMap((z) => Array.from({ length: 6 }, (_, i): Point => [x + i * gap, z])); }
 const START: Record<Side, Point[]> = {
-  raid: [[22, 28.4], [19.6, 28.8], [24.4, 28.8], [17.4, 28.2], [26.6, 28.2]],
-  guard: [[22, 2.6], [19.8, 3.4], [24.2, 3.4], [17.6, 2.8], [26.4, 2.8]],
+  raid: [[19.2, 28.4], [21.8, 28.8], [24.4, 28.8], [17.4, 28.2], [26.6, 28.2], ...rows(16.4, 2.2, 27, 30)],
+  guard: [[24.6, 2.8], [19.8, 3.4], [22, 3.4], [17.6, 2.8], [26.6, 3], ...rows(17, 2, 1.6, 4.8)],
 };
 
 export class Sim {
@@ -80,13 +82,13 @@ export class Sim {
   tick = 0;
   readonly rules: { win: number; swap: number };
 
-  /** `first` is the side team 0 begins on. `heroes` says who plays what; the rest is drawn by lot. */
-  constructor(seed: number, length: Length = 'short', first: Side = 'raid', heroes: Record<number, number> = {}, cast_ = 36) {
+  /** `first` is the side team 0 begins on. `heroes` says who plays what; the rest is drawn by lot. `size` is how many each team has. */
+  constructor(seed: number, length: Length = 'short', first: Side = 'raid', heroes: Record<number, number> = {}, cast_ = 36, readonly size = 5) {
     this.rng = new Rng(seed);
     this.rules = LENGTHS[length];
     const free = this.rng.shuffle(Array.from({ length: cast_ }, (_, i) => i).filter((i) => !Object.values(heroes).includes(i)));
-    const people = Array.from({ length: 10 }, (_, id): Person => ({
-      id, team: id < 5 ? 0 : 1, hero: heroes[id] ?? free.pop()!,
+    const people = Array.from({ length: size * 2 }, (_, id): Person => ({
+      id, team: id < size ? 0 : 1, hero: heroes[id] ?? free.pop()!,
       x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, hp: 0, armor: 0, tool: false, money: MONEY.start,
       main: null, pins: 0, ammo: {}, hand: 'pistol', cd: 0, reload: 0, heat: 0, kick: 0, load: 0, held: false, used: false,
       slow: 0, duck: false, zoom: false, ground: true, work: 0, step: 0, kills: 0, deaths: 0,

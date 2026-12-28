@@ -20,7 +20,7 @@ if (!only || only === 'rules') {
     s.phase = 'live'; s.t = 90;
     for (const p of s.people) if (p.id % 5) p.hp = 0;
     const [a, b] = [s.people[0], s.people[5]];
-    Object.assign(a, { x: 22, z: 19 }); Object.assign(b, { x: 22, z: 19 - d, yaw: Math.PI });
+    Object.assign(a, { x: 19.5, z: 25 }); Object.assign(b, { x: 19.5, z: 25 - d, yaw: Math.PI });
     if (GUNS[gun].slot === 1) { a.main = gun; a.ammo[gun] = { mag: GUNS[gun].mag, spare: GUNS[gun].spare }; }
     a.hand = gun;
     return { sim, a, b };
@@ -34,7 +34,9 @@ if (!only || only === 'rules') {
     const f = wayTo(22, 28);
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (coverAt(x, z) === 0) { open++; if (!isFinite(f[z * W + x])) closed++; }
     check('no open cell is cut off', open > 300 && closed === 0, `${open} cells`);
-    check('walls stop the view, the middle does not', !clear(22, 1, 3, 38, 1, 20) && clear(22.5, 1.05, 25, 22.5, 1.05, 14));
+    check('walls stop the view, the middle does not', !clear(22, 1, 3, 38, 1, 20) && clear(19.5, 1.05, 25, 19.5, 1.05, 14));
+    const { people } = new Sim(1, 'short', 'raid', {}, 36, 16).s;
+    check('nobody can be seen from the other start', !people.some((a) => people.some((b) => a.team !== b.team && clear(a.x, 1.2, a.z, b.x, 1.2, b.z))));
   }
   {
     const sim = new Sim(3), p = sim.s.people[0];
@@ -46,6 +48,7 @@ if (!only || only === 'rules') {
     check('nobody buys on credit', p.armor === 0 && p.money === 100);
     run(sim, 10);
     check('then the round begins', sim.s.phase === 'live');
+    Object.assign(p, { x: 19.5, z: 25 });
     const z = p.z;
     run(sim, 1, { 0: { ...idle(), mz: -1 } });
     check('and people walk', z - p.z > 2.4 && z - p.z < 3.7, (z - p.z).toFixed(2));
@@ -67,10 +70,10 @@ if (!only || only === 'rules') {
     check('which ends the round and pays', sim.s.phase === 'end' && sim.s.last.why === 'dead' && a.money > 3000);
   }
   {
-    // Behind the button at 20,15 only the beam hits a body, over it one still hits a head.
+    // Behind the button at 18,16 only the beam hits a body, over it one still hits a head.
     for (const [gun, dies] of [['pistol', false], ['loadBeam', true]]) {
       const { sim, a, b } = duel(gun);
-      Object.assign(a, { x: 21, z: 19 }); Object.assign(b, { x: 21, z: 14.4 });
+      Object.assign(a, { x: 19, z: 20 }); Object.assign(b, { x: 19, z: 15.4 });
       run(sim, 0.05, { 0: at(a, b, 0.4) });
       run(sim, 1, { 0: at(a, b, 0.4, { fire: true, zoom: true }) });
       check(`${gun} ${dies ? 'goes' : 'does not go'} through a cover`, (b.hp < 100) === dies, `${b.hp}`);
@@ -99,12 +102,12 @@ if (!only || only === 'rules') {
     run(sim, 3.1, { 0: { ...idle(), use: true } });
     check('it takes three seconds on a site', s.bomb.state === 'set' && s.bomb.site === 'A');
     const copy = JSON.parse(JSON.stringify(s));
-    Object.assign(a, { x: 22, z: 25 });
+    Object.assign(a, { x: 19, z: 25 });
     run(sim, RULES.bomb + 0.2);
     check('and then it goes off', s.bomb.state === 'gone' && s.last.side === 'raid' && s.last.why === 'blast' && s.score[0] === 1);
     sim.s = copy;
     const [c, d] = [copy.people[0], copy.people[5]];
-    Object.assign(c, { x: 22, z: 25 }); Object.assign(d, { x: copy.bomb.x, z: copy.bomb.z + 0.5, tool: false });
+    Object.assign(c, { x: 19, z: 25 }); Object.assign(d, { x: copy.bomb.x, z: copy.bomb.z + 0.5, tool: false });
     run(sim, 7.5, { 5: { ...idle(), use: true } });
     check('unplugging takes eight seconds', copy.bomb.state === 'set');
     run(sim, 0.7, { 5: { ...idle(), use: true } });
@@ -125,6 +128,16 @@ if (!only || only === 'rules') {
     }
     check('matches run to their end', ended === 12, `${rounds} rounds`);
     check('nobody ends up in a wall', whole);
+    {
+      const sim = new Sim(4, 'short', 'raid', { 0: 3 }, 36, 16), bots = new Bots(sim, 4), all = sim.s.people;
+      let apart = Infinity, far = 0;
+      for (const a of all) for (const b of all) if (a !== b) apart = Math.min(apart, Math.hypot(a.x - b.x, a.z - b.z));
+      check('32 people start apart, inside their home, each another animal', all.length === 32 && apart > 0.6 && all.every((p) => sim.shop(p)) && new Set(all.map((p) => p.hero)).size === 32, apart.toFixed(2));
+      const from = all.map((p) => [p.x, p.z]);
+      for (let i = 0; i < 20 * HZ; i++) { sim.step(bots.think()); all.forEach((p, n) => { from[n][2] = Math.max(from[n][2] ?? 0, Math.hypot(p.x - from[n][0], p.z - from[n][1])); }); }
+      far = all.filter((p, n) => p.hp > 0 && from[n][2] < 1).length;
+      check('and nobody alive is stuck there', far === 0, `${far} of 32`);
+    }
     const play = () => { const sim = new Sim(9), bots = new Bots(sim, 9); for (let i = 0; i < 3000; i++) sim.step(bots.think()); return JSON.stringify(sim.s); };
     check('the same seed gives the same match', play() === play());
   }
@@ -138,6 +151,7 @@ for (const look of ['eyes', 'above']) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('file://' + resolve('dist-unpack/index.html'));
   const get = (f) => page.evaluate(f);
+  await page.click(`#set-size [data-v="${look === 'eyes' ? 5 : 16}"]`);
   await page.click(`[data-look=${look}]`);
   await page.waitForFunction(() => unpack.state === 'play' && unpack.sim.tick > 5);
   check(`${look}: the button starts that view`, (await get(() => unpack.look)) === look);
@@ -147,16 +161,16 @@ for (const look of ['eyes', 'above']) {
   check(`${look}: a number key buys`, (await get(() => unpack.sim.s.people[0].main)) === 'lagGun');
   await page.screenshot({ path: `test/out/unpack-${look}-shop.png` });
   // Alone with one enemy that does nothing, straight up the middle.
-  await get(() => { const s = unpack.sim.s; s.phase = 'live'; s.t = 60; s.bomb.state = 'safe_'; for (const p of s.people) if (p.id % 5) { p.hp = 0; } Object.assign(s.people[0], { x: 22.5, z: 20, yaw: 0, hp: 100000 }); Object.assign(s.people[5], { x: 22.5, z: 15, hp: 100000 }); });
+  await get(() => { const s = unpack.sim.s; s.phase = 'live'; s.t = 60; s.bomb.state = 'safe_'; const n = s.people.length / 2; for (const p of s.people) if (p.id % n) { p.hp = 0; } Object.assign(s.people[0], { x: 19.5, z: 24.5, yaw: 0, hp: 100000 }); Object.assign(s.people[n], { x: 19.5, z: 19.5, hp: 100000 }); });
   // Pinned down, so that a mouse that stays put can hit it.
-  await get(() => { setInterval(() => Object.assign(unpack.sim.s.people[5], { x: 22.5, z: 15 }), 8); });
-  if (look === 'above') { const [x, y] = await get(() => { const c = [innerWidth / 2, innerHeight / 2]; return [c[0], c[1] - 120]; }); await page.mouse.move(x, y); } else { await page.mouse.move(480, 270); await page.waitForTimeout(100); await get(() => { setInterval(() => { const [a, , , , , b] = unpack.sim.s.people; unpack.face(Math.atan2(b.x - a.x, a.z - b.z), -0.09 - a.kick * 0.8); }, 16); }); }
+  await get(() => { setInterval(() => Object.assign(unpack.sim.s.people[unpack.sim.s.people.length / 2], { x: 19.5, z: 19.5 }), 8); });
+  if (look === 'above') { const [x, y] = await get(() => { const c = [innerWidth / 2, innerHeight / 2]; return [c[0], c[1] - 120]; }); await page.mouse.move(x, y); } else { await page.mouse.move(480, 270); await page.waitForTimeout(100); await get(() => { setInterval(() => { const a = unpack.sim.s.people[0], b = unpack.sim.s.people[unpack.sim.s.people.length / 2]; unpack.face(Math.atan2(b.x - a.x, a.z - b.z), -0.09 - a.kick * 0.8); }, 16); }); }
   await page.waitForTimeout(400);
   await page.mouse.down();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `test/out/unpack-${look}-shoot.png` });
   await page.mouse.up();
-  check(`${look}: the mouse aims and hits`, (await get(() => unpack.sim.s.people[5].hp)) < 100000, `${await get(() => 100000 - unpack.sim.s.people[5].hp)}`);
+  check(`${look}: the mouse aims and hits`, (await get(() => unpack.sim.s.people[unpack.sim.s.people.length / 2].hp)) < 100000, `${await get(() => 100000 - unpack.sim.s.people[unpack.sim.s.people.length / 2].hp)}`);
   const before = await get(() => unpack.sim.s.people[0].x);
   await page.keyboard.down('KeyA'); await page.waitForTimeout(700); await page.keyboard.up('KeyA');
   const after = await get(() => unpack.sim.s.people[0].x);

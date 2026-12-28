@@ -75,6 +75,8 @@ export const RULES = {
 /** Rounds to win, and after how many the sides swap. */
 export const LENGTHS = { short: { win: 4, swap: 3 }, long: { win: 7, swap: 6 } };
 export type Length = keyof typeof LENGTHS;
+/** People in each team that can be chosen. */
+export const SIZES = [5, 10, 16];
 
 export const MONEY = { start: 800, most: 16000, kill: 300, win: 3000, planted: 500, lose: 1400, loseMore: 500, loseMost: 2900 };
 
