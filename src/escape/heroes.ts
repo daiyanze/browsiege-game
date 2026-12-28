@@ -31,7 +31,7 @@ export const HEROES = {
   beaver: hero(0.98, 0.9, 13, 150),
   opossum: hero(1.02, 0.9, 50, 0),
   capybara: hero(0.97, 0.88, 6.5, 88),
-  hamster: hero(1.05, 0.85, 6, 260),
+  hamster: hero(1.03, 0.82, 7.5, 250),
   sloth: hero(0.95, 0.88, 6.5, 140),
   rooster: hero(1.02, 0.9, 10, 120),
   elephant: hero(0.98, 0.88, 8, 140),
