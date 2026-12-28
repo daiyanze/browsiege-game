@@ -1,7 +1,7 @@
 // Pictures of the weapons that the popup tide does not have, in the same way as its own: rectangles
 // on a small grid, pointing right. The dark outline comes by itself.
-import { Rect, armPic, rectPic } from '../game/tide/arms';
-import type { Pic } from '../game/tide/art';
+import { ArmId, Rect, armPic, rectPic } from '../content/arms';
+import type { Pic } from '../content/popups';
 import type { GunId } from './data';
 
 const DARK = '#3b4358', STEEL = '#8a93a6', PALE = '#c9d2e6', WHITE = '#ffffff', PAPER = '#eef2ff', SHADE = '#aab3c5';
@@ -61,7 +61,7 @@ const ART: Partial<Record<GunId, Art>> = {
 const made = new Map<GunId, Pic>();
 export function picOf(id: GunId): Pic {
   const art = ART[id];
-  if (!art) return armPic(id);
+  if (!art) return armPic(id as ArmId);
   let pic = made.get(id);
   if (!pic) made.set(id, (pic = rectPic(art.w, art.h, art.rects)));
   return pic;

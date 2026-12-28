@@ -1,6 +1,6 @@
 // The computer's players. They see with eyes that look one way, hear steps and shots, tell their
 // team what they met, and act through the same Input as a person at the keyboard.
-import { Rng } from '../engine/rng';
+import { Rng } from '../engine';
 import { H, HOME, Point, SITES, Site, W, clear, coverAt, inside, map, siteAt, straight, wayTo } from './map';
 import type { Post } from './maps';
 import { Buy, DT, FIRST, GUNS, MAINS, PISTOLS, PRICES, QUIET, RULES, SKILLS, Skill, TossId, forSide, isToss } from './data';
