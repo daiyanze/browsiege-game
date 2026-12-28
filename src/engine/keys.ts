@@ -1,3 +1,8 @@
+/** Runs with each press of a key, for commands. Held keys and shortcuts of the browser do not count. */
+export function onPress(fn: (e: KeyboardEvent) => void): void {
+  addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) fn(e); });
+}
+
 /**
  * Keys as the actions they stand for, read once a step. For games on a page of their own;
  * a game on somebody else's page needs `Input`, which keeps the keys from that page.
