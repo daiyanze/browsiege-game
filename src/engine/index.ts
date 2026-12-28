@@ -11,3 +11,7 @@ export type { Stick } from './input';
 export { Input, STICK_R } from './input';
 export { Rng, hashStr } from './rng';
 export { angDiff, clamp, dist, rectDist } from './math';
+export type { Lens, Spot } from './ground';
+export { GroundView } from './ground';
+export type { Ball, BallRules, Knock, Solid } from './ball';
+export { foresee, newBall, rollFor, rollTime, speedOf, stepBall, toss } from './ball';
