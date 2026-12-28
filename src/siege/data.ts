@@ -26,8 +26,16 @@ export interface Level {
 
 export const LIVES = 20;
 
-export type Kind = 'badger' | 'kangaroo' | 'fox' | 'flamingo' | 'snail' | 'puffer';
-export const KINDS: Kind[] = ['badger', 'kangaroo', 'fox', 'flamingo', 'snail', 'puffer'];
+/** In the order of the rows of assets/siege/animals.png. The first six are the team to begin with. */
+export const KINDS = [
+  'badger', 'kangaroo', 'fox', 'flamingo', 'snail', 'puffer',
+  'croc', 'raccoon', 'goat', 'penguin', 'octopus', 'bat', 'beaver', 'opossum', 'capybara',
+  'hamster', 'sloth', 'rooster', 'elephant', 'chameleon', 'crab', 'shark', 'bee', 'gorilla',
+  'panda', 'rabbit', 'turtle', 'frog', 'owl', 'peacock', 'spider', 'snake', 'duck', 'llama', 'pig', 'lion',
+] as const;
+export type Kind = (typeof KINDS)[number];
+/** How many kinds one may take along. */
+export const TEAM = 6;
 export interface Animal {
   cost: number;
   /** For each of the three levels. */
@@ -37,20 +45,92 @@ export interface Animal {
   range: number[];
   /** What it can move: see `weight` below. */
   power?: number[];
+  /** Reaches what flies. */
   air?: boolean;
+  /** Works along the way it looks, and can be turned. */
+  turns?: boolean;
+  /** Gets through a thick hide. */
+  raw?: boolean;
+  /** What is its own, by level: see the comment at each. */
+  n?: number[];
+  /** Radius of a blast, or half the angle of a cone. */
+  wide?: number;
 }
 export const ANIMALS: Record<Kind, Animal> = {
   badger: { cost: 60, dmg: [15, 28, 52], cd: [1.3, 1.2, 1.05], range: [1.5, 1.5, 1.9] },
-  kangaroo: { cost: 70, dmg: [12, 22, 40], cd: [1.15, 0.95, 0.8], range: [1, 1, 1], power: [1, 1.6, 2.4] },
+  /** `n`: how many it hits at once. */
+  kangaroo: { cost: 70, dmg: [12, 22, 40], cd: [1.15, 0.95, 0.8], range: [1, 1, 1], power: [1, 1.6, 2.4], turns: true, n: [1, 2, 3] },
   fox: { cost: 70, dmg: [10, 18, 32], cd: [2.4, 1.9, 1.5], range: [4, 5, 6], power: [1.2, 1.9, 2.8] },
   flamingo: { cost: 60, dmg: [6.5, 11, 17], cd: [0.65, 0.6, 0.55], range: [2.8, 3.1, 3.5], air: true },
-  snail: { cost: 50, dmg: [2.5, 4.5, 8], cd: [0.5, 0.5, 0.5], range: [1.5, 1.5, 1.9] },
+  /** `n`: speed left to whoever walks through the slime. */
+  snail: { cost: 50, dmg: [2.5, 4.5, 8], cd: [0.5, 0.5, 0.5], range: [1.5, 1.5, 1.9], raw: true, n: [0.62, 0.54, 0.45] },
   puffer: { cost: 80, dmg: [13, 24, 40], cd: [1.7, 1.55, 1.4], range: [2.1, 2.3, 2.6], air: true },
+  /** Bites the healthiest one in reach. */
+  croc: { cost: 80, dmg: [46, 88, 165], cd: [1.9, 1.75, 1.6], range: [1.5, 1.5, 1.9], raw: true },
+  /** `n`: bytes on top for whoever it finishes. */
+  raccoon: { cost: 80, dmg: [13, 24, 43], cd: [1.5, 1.4, 1.25], range: [2.6, 2.9, 3.2], wide: 0.9, n: [1, 1, 2] },
+  goat: { cost: 80, dmg: [16, 30, 54], cd: [1.8, 1.55, 1.3], range: [2, 3, 3], power: [1.2, 2, 3], turns: true },
+  /** `n`: how many the button hits, `wide`: from one to the next. */
+  penguin: { cost: 70, dmg: [11, 20, 35], cd: [1.4, 1.3, 1.15], range: [2.4, 2.6, 2.9], n: [3, 4, 5], wide: 1.8 },
+  /** `n`: arms. */
+  octopus: { cost: 80, dmg: [9, 16.5, 29], cd: [0.95, 0.9, 0.8], range: [1.9, 1.9, 2.3], n: [4, 5, 6] },
+  /** `n`: speed left to whoever hears it, for LAG seconds. */
+  bat: { cost: 60, dmg: [8, 15, 26], cd: [1.4, 1.3, 1.2], range: [2.4, 2.7, 3], air: true, wide: 0.75, n: [0.7, 0.6, 0.5] },
+  /** `n`: seconds that a dam stops someone. */
+  beaver: { cost: 60, dmg: [12, 22, 40], cd: [4.5, 4, 3.4], range: [1.9, 2.1, 2.4], n: [1.3, 1.7, 2.1] },
+  /** `n`: cells that they run back. */
+  opossum: { cost: 70, dmg: [13, 24, 42], cd: [3.4, 3, 2.6], range: [1.5, 1.7, 1.9], power: [1.2, 2, 3], n: [2, 2, 3] },
+  /** `n`: how much faster those next to it work. */
+  capybara: { cost: 70, dmg: [0, 0, 0], cd: [1, 1, 1], range: [1.5, 1.5, 1.9], n: [0.25, 0.4, 0.55] },
+  /** `n`: cookies in its cheeks. `cd` is for filling them. */
+  hamster: { cost: 70, dmg: [5.5, 9.5, 16], cd: [2.6, 2.4, 2.1], range: [2.4, 2.6, 2.9], air: true, n: [8, 9, 11] },
+  sloth: { cost: 60, dmg: [16, 30, 54], cd: [2.4, 2.2, 2], range: [1.9, 2.1, 2.4], wide: 1.3, n: [0.6, 0.5, 0.42] },
+  /** `n`: seconds that everyone stands still. */
+  rooster: { cost: 70, dmg: [13, 24, 42], cd: [3.2, 2.9, 2.6], range: [1.9, 2.1, 2.4], air: true, n: [0.9, 1.15, 1.4] },
+  /** `n`: cells of road that it takes back at most. */
+  elephant: { cost: 80, dmg: [12, 22, 40], cd: [4.5, 4, 3.5], range: [2.2, 2.5, 2.8], power: [1.6, 2.6, 4], n: [4, 5, 7] },
+  /** `n`: times the damage to whoever is unhurt. */
+  chameleon: { cost: 70, dmg: [14, 26, 46], cd: [1.4, 1.3, 1.15], range: [3.4, 3.8, 4.3], air: true, n: [2.5, 2.5, 3] },
+  crab: { cost: 60, dmg: [19, 35, 63], cd: [1.15, 1.05, 0.95], range: [1, 2, 2], turns: true },
+  shark: { cost: 80, dmg: [21, 39, 70], cd: [2, 1.85, 1.65], range: [3, 4, 5] },
+  /** A sting hurts by `dmg` a second for `n` seconds. */
+  bee: { cost: 60, dmg: [8, 14.5, 25], cd: [1, 0.9, 0.75], range: [2.8, 3.1, 3.5], air: true, raw: true, n: [3, 3, 3.5] },
+  gorilla: { cost: 90, dmg: [33, 61, 110], cd: [2.5, 2.3, 2.1], range: [1.5, 1.7, 1.9], wide: 1.1, n: [0.3, 0.4, 0.5] },
+  /** `n`: quick pats at one, before the blow around it that is DARK times as hard. */
+  panda: { cost: 70, dmg: [9, 17, 30], cd: [0.5, 0.45, 0.4], range: [1.5, 1.5, 1.9], n: [4, 4, 4] },
+  /** Sends one back to the way in. Never the same one twice, and never the boss. */
+  rabbit: { cost: 80, dmg: [20, 38, 70], cd: [5, 4.2, 3.4], range: [2.2, 2.5, 2.8] },
+  /** `n`: how many a wave it keeps out of the home page. */
+  turtle: { cost: 80, dmg: [5, 9.5, 17], cd: [0.5, 0.5, 0.5], range: [1.5, 1.5, 1.9], raw: true, n: [1, 2, 3] },
+  /** `n`: hops, each HOP times as hard as the last. */
+  frog: { cost: 70, dmg: [7, 13, 22], cd: [1.8, 1.65, 1.45], range: [2.1, 2.3, 2.6], n: [3, 4, 4], wide: 1.8 },
+  /** `n`: share of damage that whoever is under the glass takes on top, for GLASS seconds. */
+  owl: { cost: 60, dmg: [7, 13, 22], cd: [1.8, 1.6, 1.4], range: [3.2, 3.6, 4], air: true, n: [0.3, 0.42, 0.58] },
+  peacock: { cost: 80, dmg: [15, 28, 49], cd: [1.9, 1.75, 1.55], range: [2.7, 3, 3.3], air: true, wide: 0.6 },
+  /** `n`: speed left to whoever walked into the web. */
+  spider: { cost: 50, dmg: [8, 15, 26], cd: [3.2, 2.8, 2.4], range: [2.3, 2.6, 2.9], n: [0.42, 0.36, 0.3] },
+  /** `n`: how much harder it can bite in the end, after FED foes. */
+  snake: { cost: 70, dmg: [14, 26, 46], cd: [0.95, 0.9, 0.8], range: [1.5, 1.5, 1.9], n: [1, 1, 1] },
+  duck: { cost: 70, dmg: [32, 59, 104], cd: [3.4, 3.1, 2.7], range: [2.3, 2.6, 2.9], wide: 1.3 },
+  llama: { cost: 70, dmg: [12, 22, 38], cd: [1.15, 1.05, 0.95], range: [2.4, 2.7, 3], air: true, wide: 0.9, n: [0.6, 0.5, 0.42] },
+  /** `n`: times the damage on top, with RICH bytes saved. */
+  pig: { cost: 60, dmg: [9, 16, 28], cd: [1, 0.95, 0.85], range: [2.1, 2.3, 2.6], air: true, n: [1.5, 1.5, 1.5] },
+  /** `n`: seconds that the pin holds. */
+  lion: { cost: 80, dmg: [28, 52, 94], cd: [2.1, 1.95, 1.75], range: [1.7, 1.9, 2.2], n: [0.8, 1, 1.3] },
 };
-/** Speed left to whoever walks through the slime, for each level. */
-export const SLIME = [0.62, 0.54, 0.45];
-/** The kangaroo hits this many at once. */
-export const FISTS = [1, 2, 3];
+/** Seconds that a cry or a lash slows. */
+export const LAG = 1.6;
+/** Whoever was stopped cannot be stopped again for this long after. */
+export const CALM = 2.2;
+/** Seconds that a dam and a web stand, and until the duck's decoy goes off. */
+export const STAND = { beaver: 3, spider: 6, duck: 1.3 };
+/** Seconds between two cookies out of the hamster's cheeks. */
+export const SPIT = 0.13;
+export const DARK = 2.2;
+export const HOP = 1.3;
+export const GLASS = 3.5;
+export const FED = 30;
+export const RICH = 500;
 /** A foe shoved against something takes the blow this many times over. */
 export const SLAM = 2;
 /** Upgrades cost this share of the price. */
@@ -225,7 +305,7 @@ export const LEVELS: Level[] = [
       .....o........o.....
       ....................
       ...................H`),
-    money: 260, hard: 0.55,
+    money: 260, hard: 0.64,
     waves: [
       [['popup', 12, 1, 0]],
       [['timer', 12, 0.7, 0]],

@@ -1,5 +1,5 @@
 // Plays the levels with every style and many careless players, and says how it ends.
-// node tools/siege/balance.mjs [level 1..3, 0 = all] [careless rounds] [health of the foes, 1 = as it is]
+// node tools/siege/balance.mjs [level 1..9, 0 = all] [careless rounds] [health of the foes, 1 = as it is]
 import { build } from 'esbuild';
 const res = await build({ stdin: { contents: "export * from './src/siege/sim';export * from './src/siege/bots';export * from './src/siege/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bot, STYLES, HZ, LEVELS, scatter, only, KINDS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
@@ -27,7 +27,7 @@ for (const map of LEVELS.filter((_, i) => !which || i === which - 1)) {
     console.log(`${name.padEnd(5)} ${r.won ? 'won ' : 'lost'} wave ${r.wave}, lives ${r.lives.join(' ')}, ${r.secs.toFixed(0)} s, killed ${r.killed}, fell ${r.fell}, road ${r.road}, money ${r.money}, also wins at x${more.join(' x')}`);
     console.log('     ', r.sim.s.pets.map((q) => `${q.kind}${q.lv + 1}:${q.kills}`).join(' '));
   }
-  if (N > 1) console.log('only one kind:', KINDS.map((k) => { const r = play(map, by(only(k))); return `${k} ${r.won ? `won ${r.lives.at(-1)}` : `lost in ${r.wave}`}`; }).join(', '));
+  if (N > 1) console.log('only one kind:', KINDS.slice(0, 6).map((k) => { const r = play(map, by(only(k))); return `${k} ${r.won ? `won ${r.lives.at(-1)}` : `lost in ${r.wave}`}`; }).join(', '));
   for (const byRoad of [false, true]) {
     let won = 0;
     const waves = Array(map.waves.length + 1).fill(0);

@@ -1,7 +1,7 @@
 // The page around the siege: the clock, the pointer, the shop and the words.
 import SHEET from 'virtual:animals';
 import { Bot, STYLES } from './bots';
-import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, type Kind } from './data';
+import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
 import { Board, HEAD, RANK, type Ghost } from './draw';
 import { HZ, Sim, cells, type Block, type Ev, type Pet } from './sim';
 import { Sound } from './sound';
@@ -19,6 +19,13 @@ let fast = false;
 let owed = 0;
 let before = 0;
 let endIn = 0;
+
+/** The kinds taken along, in the order of the bar. */
+let team: Kind[] = KINDS.slice(0, TEAM);
+try {
+  const kept = (JSON.parse(localStorage.getItem('siege_team') || '[]') as Kind[]).filter((k, i, all) => KINDS.includes(k) && all.indexOf(k) === i).slice(0, TEAM);
+  if (kept.length) team = kept;
+} catch { /* Then the usual six. */ }
 
 // ---- what is picked and what is being dragged -----------------------------------------------
 let shop: Kind | null = null;
@@ -50,7 +57,7 @@ function ghost(): Ghost | null {
   const skip = drag?.thing?.id ?? 0;
   const d = sim.fits(cells(x, y, w, h), skip);
   const ok = typeof d !== 'string';
-  return { kind, block, x, y, px: drag ? at[0] : x, py: drag ? at[1] : y, ok, roads: ok ? sim.paths(d) : [], dir: kind === 'kangaroo' && ok ? sim.facing(x, y) : 0 };
+  return { kind, block, x, y, px: drag ? at[0] : x, py: drag ? at[1] : y, ok, roads: ok ? sim.paths(d) : [], dir: kind && ANIMALS[kind].turns && ok ? sim.facing(x, y, kind) : 0 };
 }
 function deny(why: string): void { toast(why); sound.play('no'); }
 function why(x: number, y: number, w = 1, h = 1, skip = 0): string {
@@ -61,8 +68,8 @@ function put(kind: Kind, x: number, y: number): boolean {
   const p = sim.place(kind, x, y);
   if (!p) { deny(why(x, y)); return false; }
   sound.play('place');
-  // A kangaroo shows at once which way it looks, and can be turned.
-  if (kind === 'kangaroo') { picked = p.id; shop = null; }
+  // Whoever works along a line shows at once which way it looks, and can be turned.
+  if (ANIMALS[kind].turns) { picked = p.id; shop = null; }
   if (sim.s.money < ANIMALS[kind].cost) shop = null;
   used = true;
   return true;
@@ -152,7 +159,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') return void (mode === 'play' ? pause() : mode === 'pause' && resume());
   if (mode !== 'play') return;
   const n = +e.key;
-  if (n >= 1 && n <= KINDS.length) { shop = shop === KINDS[n - 1] ? null : KINDS[n - 1]; picked = 0; }
+  if (n >= 1 && n <= team.length) { shop = shop === team[n - 1] ? null : team[n - 1]; picked = 0; }
   else if (e.code === 'Space') { e.preventDefault(); call(); }
   else if (e.code === 'KeyF') speed();
   else if (e.code === 'KeyR') turn();
@@ -167,7 +174,7 @@ function call(): void {
   if (mode !== 'play') return;
   if (sim.call()) { shop = null; used = true; hear(sim.events); sim.events = []; }
 }
-function turn(): void { const p = petNow(); if (p?.kind === 'kangaroo') { sim.turn(p); sound.play('pick'); } }
+function turn(): void { const p = petNow(); if (p && ANIMALS[p.kind].turns) { sim.turn(p); sound.play('pick'); } }
 function raise(): void {
   const p = petNow();
   if (!p || p.lv > 1) return;
@@ -188,7 +195,7 @@ function hear(events: Ev[]): void {
     else if (e.t === 'clear') { sound.play('clear'); toast(T.clear(e.n, e.pay), 2.4); used = false; }
     else if (e.t === 'won' || e.t === 'lost') { sound.play(e.t); endIn = 1.3; }
     else if (e.t === 'leak') { sound.play('leak'); navigator.vibrate?.(60); }
-    else if (e.t !== 'hurt' && e.t !== 'heavy') sound.play(e.t);
+    else if (e.t !== 'hurt' && e.t !== 'heavy' && e.t !== 'slime') sound.play(e.t);
   }
 }
 function icon(draw: (g: CanvasRenderingContext2D) => void, w = 88, h = 88): HTMLCanvasElement {
@@ -220,7 +227,7 @@ function hud(): void {
     const cost = sim.raiseCost(p);
     text('raise', cost ? T.raise(cost) : T.top);
     $<HTMLButtonElement>('raise').disabled = !cost || s.money < cost;
-    hide('turn', p.kind !== 'kangaroo');
+    hide('turn', !ANIMALS[p.kind].turns);
     text('sell', p.fresh ? T.back(sim.worth(p)) : T.sell(sim.worth(p)));
     // Beside the animal: above it if there is room, else below.
     const box = $('info');
@@ -265,8 +272,8 @@ function hud(): void {
 
 // ---- rounds ------------------------------------------------------------------------------------------
 const show = (id: string | null) => {
-  for (const p of ['title', 'paused', 'done']) $(p).hidden = p !== id;
-  document.body.classList.toggle('playing', id !== 'title');
+  for (const p of ['title', 'paused', 'done', 'team']) $(p).hidden = p !== id;
+  document.body.classList.toggle('playing', id !== 'title' && id !== 'team');
   fit();
 };
 /** Seconds that a drag has been held at the edge of the map. */
@@ -378,22 +385,89 @@ function fit(): void {
   board.size(r.width - 6, r.height - 10, sim.map, !wide);
 }
 
-const img = new Image();
-img.onload = () => {
-  board = new Board(board$, img);
-  for (const [i, k] of KINDS.entries()) {
-    const b = document.createElement('button');
-    b.dataset.kind = k;
-    const name = document.createElement('b');
-    name.textContent = T.animals[k][0];
-    const cost = document.createElement('i');
-    cost.textContent = String(ANIMALS[k].cost);
-    b.append(icon((g) => board.pet(g, k, 44, 86, 78)), name, cost);
+/** A button with an animal on it. */
+function card(k: Kind): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.dataset.kind = k;
+  const name = document.createElement('b');
+  name.textContent = T.animals[k][0];
+  const cost = document.createElement('i');
+  cost.textContent = String(ANIMALS[k].cost);
+  b.append(board.face(k), name, cost);
+  return b;
+}
+/** Fills the bar under the map, and the row on the title. */
+function bar(): void {
+  over = null;
+  $('shop').replaceChildren(...team.map((k, i) => {
+    const b = card(k);
     b.title = `${i + 1}`;
     b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') over = k; });
     b.addEventListener('pointerleave', () => { over = null; });
-    $('shop').append(b);
+    return b;
+  }));
+  $('six').replaceChildren(...team.map((k) => board.face(k)));
+}
+/** Who is being looked at in the roster. */
+let told: Kind = 'badger';
+function roster(): void {
+  for (const k of KINDS) {
+    const b = card(k);
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { told = k; mark(); } });
+    b.addEventListener('focus', () => { told = k; mark(); });
+    b.addEventListener('click', () => choose(k));
+    $('all').append(b);
   }
+  mark();
+}
+function choose(k: Kind): void {
+  told = k;
+  if (team.includes(k)) team = team.filter((o) => o !== k);
+  else if (team.length < TEAM) team = [...team, k];
+  else { mark(T.full); sound.play('no'); return; }
+  sound.play('pick');
+  mark();
+}
+function mark(say = ''): void {
+  for (const b of Array.from($('all').children) as HTMLElement[]) {
+    const n = team.indexOf(b.dataset.kind as Kind);
+    b.setAttribute('aria-pressed', String(n >= 0));
+  }
+  text('count', T.team(team.length, TEAM, team.some((k) => ANIMALS[k].air)));
+  $('chosen').replaceChildren(...Array.from({ length: TEAM }, (_, i) => {
+    const b = document.createElement('button');
+    const k = team[i];
+    if (!k) { b.disabled = true; return b; }
+    b.append(board.face(k));
+    b.setAttribute('aria-label', T.animals[k][0]);
+    b.addEventListener('click', () => choose(k));
+    return b;
+  }));
+  text('told', say || `${T.animals[told][0]}：${T.animals[told][1]}`);
+  text('facts', say ? '' : [T.cost(ANIMALS[told].cost), ...(ANIMALS[told].air ? [T.flies] : [])].join('，'));
+  $<HTMLButtonElement>('ready').disabled = !team.length;
+}
+/** The roster, from the title or after a round. */
+let thenPlay = false;
+function pick(play: boolean): void {
+  thenPlay = play;
+  if (play) { mode = 'title'; demo(); }
+  text('ready', play ? T.fight : T.ready);
+  mark();
+  show('team');
+}
+function ready(): void {
+  if (!team.length) return;
+  try { localStorage.setItem('siege_team', JSON.stringify(team)); } catch { /* Then it is for now only. */ }
+  bar();
+  if (thenPlay) start(); else show('title');
+}
+
+const img = new Image();
+img.onload = () => {
+  board = new Board(board$, img);
+  bar();
+  roster();
   LEVELS.forEach((l, i) => {
     const b = document.createElement('button');
     b.dataset.level = l.id;
@@ -408,7 +482,7 @@ img.onload = () => {
     $('levels').append(b);
   });
   best();
-  for (const [id, fn] of [['again', () => start()], ['restart', () => start()], ['next', () => start(level + 1)], ['list', levels], ['list2', levels], ['resume', resume], ['pause', pause], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['again', () => start()], ['restart', () => start()], ['next', () => start(level + 1)], ['list', levels], ['list2', levels], ['swap', () => pick(false)], ['swap2', () => pick(true)], ['ready', ready], ['resume', resume], ['pause', pause], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   demo();
   show('title');
@@ -419,7 +493,7 @@ img.onload = () => {
   // For the tests: a look inside, and a way to turn the clock by hand.
   let own = false;
   (window as unknown as Record<string, unknown>).__siege = {
-    get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get level() { return level; }, start, HEAD, LIVES, LEVELS,
+    get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
     byHand() { own = true; }, tick,
   };
   const frame = (now: number) => {

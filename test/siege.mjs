@@ -17,9 +17,9 @@ const check = (name, ok, extra = '') => {
 
 if (part('rules')) {
   const res = await build({ stdin: { contents: "export * from './src/siege/sim';export * from './src/siege/bots';export * from './src/siege/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bot, STYLES, HZ, FOES, LIVES, LEVELS, cells } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const { Sim, Bot, STYLES, HZ, FOES, LIVES, LEVELS, KINDS, ANIMALS, cells } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   const rich = () => { const sim = new Sim(); sim.s.money = 9999; return sim; };
-  const bug = (sim, kind, x, y, hp) => { const b = { id: sim.s.next++, kind, x, y, hp: hp ?? FOES[kind].hp, max: FOES[kind].hp, tx: x, ty: y, slow: 0, stun: 0, hot: false, lane: 0, walk: 0, litter: 5, air: null }; sim.s.bugs.push(b); return b; };
+  const bug = (sim, kind, x, y, hp) => { const b = { id: sim.s.next++, kind, x, y, hp: hp ?? FOES[kind].hp, max: FOES[kind].hp, tx: x, ty: y, slow: 0, stun: 0, lag: 0, lagBy: 1, calm: 0, sting: 0, stung: 0, bee: 0, glass: 0, seen: 0, back: false, from: 0, hot: false, lane: 0, walk: 0, litter: 5, air: null }; sim.s.bugs.push(b); return b; };
   const open = (sim) => { sim.s.phase = 'wave'; sim.s.queue = [{ at: 1e9, kind: 'popup', wave: 0 }]; };
   for (const map of LEVELS) {
     const sim = new Sim(map);
@@ -75,6 +75,51 @@ if (part('rules')) {
     for (let i = 0; i < HZ; i++) sim.step();
     check('a puffer fish can', n.hp < hp);
   }
+  // Every animal at (14, 4), with a foe right below it, or one that flies past.
+  {
+    const lame = [];
+    const blind = [];
+    for (const kind of KINDS) for (const foe of ['cookie', 'note']) {
+      const sim = rich();
+      const p = sim.place(kind, 14, 4, 0);
+      open(sim);
+      const b = bug(sim, foe, foe === 'note' ? 13 : 14, foe === 'note' ? 4 : 5, 4000);
+      if (foe === 'note') [b.tx, b.ty] = sim.map.home; else if (kind === 'fox' || kind === 'elephant' || kind === 'beaver' || kind === 'spider' || kind === 'duck') { b.x = b.tx = 13; b.y = b.ty = 5; }
+      b.max = 4000 * (foe === 'cookie' ? 4 : 1);
+      if (kind === 'fox') { b.x = b.tx = 14; b.y = b.ty = 6; }
+      for (let i = 0; i < HZ * 3.5; i++) sim.step();
+      const did = b.hp < 4000;
+      if (foe === 'cookie' && !did && kind !== 'capybara' && kind !== 'fox' && kind !== 'elephant') lame.push(kind);
+      if (foe === 'note' && did !== !!ANIMALS[kind].air) blind.push(kind);
+      if (!p) lame.push(`${kind} not placed`);
+    }
+    check('every animal hurts who comes by', !lame.length, lame.join(' '));
+    check('what flies is hit by those said to reach it, and by no other', !blind.length, blind.join(' '));
+  }
+  {
+    const after = (kind, foe, at, secs, change = () => {}) => { const sim = rich(); const p = sim.place(kind, 14, 4); open(sim); const b = bug(sim, foe, ...at, 4000); change(sim, b, p); for (let i = 0; i < HZ * secs; i++) sim.step(); return { sim, b, p }; };
+    for (const [kind, what] of [['beaver', 'a dam stops'], ['spider', 'a web slows'], ['rooster', 'a crow stops'], ['sloth', 'a lash slows'], ['bat', 'a cry slows'], ['lion', 'a pin holds']]) { const x = after(kind, 'popup', [12, 4], 2.5).b; const y = after('capybara', 'popup', [12, 4], 2.5).b; const gone = (b) => Math.hypot(b.x - 12, b.y - 4); check(what, gone(x) < gone(y) - 0.3, `${gone(x).toFixed(1)} < ${gone(y).toFixed(1)}`); }
+    const r = after('rabbit', 'video', [13, 4], 0.5);
+    check('a rabbit sends one back to the way in, once', r.b.back && r.b.x < 1.5, r.b.x.toFixed(1));
+    check('and never the boss', !after('rabbit', 'boss', [13, 4], 0.5).b.back);
+    const t = after('turtle', 'popup', [16, 5], 2);
+    check('a turtle keeps the first one out', t.sim.s.lives === LIVES && t.sim.s.kept === 1);
+    const e = after('elephant', 'popup', [15, 5], 0.6, (sim, b) => { b.max = 4000 * 9; });
+    check('an elephant takes back who has got past', e.b.calm > 0, `${e.b.x.toFixed(1)}, ${e.b.y.toFixed(1)}`);
+    const sim = rich();
+    const [a, b2] = [sim.place('flamingo', 14, 4), sim.place('capybara', 14, 3)];
+    open(sim); bug(sim, 'popup', 2, 3); sim.step();
+    check('a capybara hurries its neighbours', a.haste > 0 && !b2.haste);
+    const rich2 = after('pig', 'popup', [13, 4], 0.6).b.hp;
+    const poor = after('pig', 'popup', [13, 4], 0.6, (s) => { s.s.money = 0; }).b.hp;
+    check('a pig hits harder with money saved', rich2 < poor, `${(4000 - rich2).toFixed(0)} > ${(4000 - poor).toFixed(0)}`);
+  }
+  // Teams of all sorts, twice the same way: nothing may hang, and the same game goes the same way.
+  {
+    const play = (wants) => { const sim = new Sim(LEVELS[8]); const bot = new Bot({ drags: true, maze: 1.5, wants, first: 5 }); while (sim.s.phase === 'build' || sim.s.phase === 'wave') { if (sim.s.phase === 'build' || sim.s.tick % 90 === 0) while (!bot.act(sim)); if (sim.s.phase === 'build') sim.call(); sim.step(); if (sim.s.tick > 3600 * HZ) return 'never ended'; } return JSON.stringify(sim.s); };
+    const teams = [0, 1, 2, 3, 4, 5].map((i) => KINDS.filter((_, k) => k % 6 === i));
+    check('six other teams play to an end, the same each time', teams.every((t) => { const a = play(t); return a !== 'never ended' && a === play(t); }));
+  }
   {
     const sim = new Sim();
     sim.call();
@@ -116,8 +161,21 @@ if (part('mouse')) {
   const page = await open({ viewport: { width: 1280, height: 800 } });
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test/out/siege-title.png' });
+  await page.click('#swap');
+  check('all 36 fit on the screen', await page.evaluate(() => { const c = [...document.querySelectorAll('#all button')].map((e) => e.getBoundingClientRect()); const f = document.getElementById('foot').getBoundingClientRect(); return c.length === 36 && c.every((r) => r.top >= 0 && r.bottom <= f.top) && f.bottom <= innerHeight; }));
+  await page.click('#all [data-kind=lion]');
+  check('a seventh has no room', (await page.textContent('#told')).includes('满了') && await page.evaluate(() => !__siege.team.includes('lion')));
+  await page.click('#all [data-kind=snail]');
+  await page.click('#all [data-kind=lion]');
+  await page.screenshot({ path: 'test/out/siege-team.png' });
+  await page.click('#ready');
+  check('the bar shows the new team', await page.evaluate(() => [...document.querySelectorAll('#shop [data-kind]')].map((e) => e.dataset.kind).join()) === 'badger,kangaroo,fox,flamingo,puffer,lion');
+  await page.reload();
+  await page.waitForFunction('window.__siege');
+  check('and it is kept', await page.evaluate(() => __siege.team[5] === 'lion' && !__siege.team.includes('snail')));
+  await page.evaluate(() => { __siege.team = __siege.KINDS.slice(0, 6); });
   await page.click('[data-level=shop]');
-  await page.click('[data-kind=badger]');
+  await page.click('#shop [data-kind=badger]');
   await page.mouse.move(...(await page.cell(5, 3)));
   await page.waitForTimeout(80);
   await page.screenshot({ path: 'test/out/siege-ghost.png' });
@@ -127,7 +185,7 @@ if (part('mouse')) {
   await page.keyboard.press('Escape');
   await drag(await page.cell(4, 6), await page.cell(4, 5));
   check('a block can be dragged', await page.state((s) => s.blocks[1].x === 4 && s.blocks[1].y === 4));
-  const card = await page.locator('[data-kind=kangaroo]').boundingBox();
+  const card = await page.locator('#shop [data-kind=kangaroo]').boundingBox();
   await drag([card.x + 40, card.y + 20], await page.cell(10, 8));
   check('an animal can be dragged out of the shop', await page.state((s) => s.pets.length === 2 && s.pets[1].kind === 'kangaroo' && s.pets[1].dir === 1));
   await page.click('#turn');
@@ -188,6 +246,19 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   await send('touchEnd');
   await page.waitForTimeout(500);
   check(`${name}: a finger scrolls the list of levels`, await page.evaluate(() => __siege.mode !== 'play' && document.getElementById('title').scrollTop > 200));
+  await page.evaluate(() => { document.getElementById('title').scrollTop = 0; });
+  await page.tap('#swap');
+  await send('touchStart', [160, 400]);
+  for (let i = 1; i <= 10; i++) await send('touchMove', [160, 400 - i * 30]);
+  await send('touchEnd');
+  await page.waitForTimeout(500);
+  check(`${name}: a finger scrolls the roster`, await page.evaluate(() => document.getElementById('all').scrollTop > 100));
+  await page.tap('#chosen button:nth-child(5)');
+  await page.tap('#all [data-kind=owl]');
+  check(`${name}: the roster keeps within the screen`, await page.evaluate(() => [...document.querySelectorAll('#chosen button,#ready,#foot')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })));
+  await page.tap('#ready');
+  check(`${name}: and changes the team`, await page.evaluate(() => __siege.team.join()) === 'badger,kangaroo,fox,flamingo,puffer,owl');
+  await page.evaluate(() => { __siege.team = __siege.KINDS.slice(0, 6); });
   await page.tap('[data-level=trends]');
   await page.waitForTimeout(80);
   check(`${name}: the last level can be reached`, await page.state((s, g) => g.mode === 'play' && g.sim.map.id === 'trends'));
@@ -198,7 +269,7 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   await page.tap('#pause');
   await page.tap('#list');
   await page.tap('[data-level=shop]');
-  await page.tap('[data-kind=badger]');
+  await page.tap('#shop [data-kind=badger]');
   await page.touchscreen.tap(...(await page.cell(5, 3)));
   check(`${name}: two taps place an animal`, await page.state((s) => s.pets.length === 1 && s.pets[0].x === 5 && s.pets[0].y === 3));
   const drag = async (from, to, shot) => { await send('touchStart', from); for (let i = 1; i <= 6; i++) await send('touchMove', [from[0] + ((to[0] - from[0]) * i) / 6, from[1] + ((to[1] - from[1]) * i) / 6]); await page.waitForTimeout(60); if (shot) await page.screenshot({ path: shot }); await send('touchEnd'); };
@@ -206,7 +277,7 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   const lifted = async (x, y) => { const p = await page.cell(x, y); return [p[0], p[1] + 1.1 * (await page.evaluate(() => __siege.board.c))]; };
   await drag(await page.cell(4, 5), await lifted(4, 4));
   check(`${name}: a finger drags a block`, await page.state((s) => s.blocks[1].x === 4 && s.blocks[1].y === 4));
-  const card = await page.locator('[data-kind=kangaroo]').boundingBox();
+  const card = await page.locator('#shop [data-kind=kangaroo]').boundingBox();
   await drag([card.x + 25, card.y + 30], await lifted(3, 6), `test/out/siege-${name.replace(' ', '-')}-drag.png`);
   check(`${name}: and an animal out of the shop`, await page.state((s) => s.pets.length === 2 && s.pets[1].x === 3 && s.pets[1].y === 6));
   await page.waitForTimeout(80);

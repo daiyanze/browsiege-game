@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #go:disabled{background:var(--deep);box-shadow:none;color:#aab6ff}
 #shop{grid-area:2/1/3/3;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
 #shop button{display:grid;justify-items:center;align-content:center;height:80px;border-radius:12px;background:var(--paper);color:var(--ink);touch-action:none;line-height:1.15}
-#shop canvas{width:44px;height:44px;pointer-events:none}
+#shop canvas{width:40px;height:47px;pointer-events:none}
 #shop b{font-size:13px}
 #shop i{font-style:normal;font-weight:900;font-size:13px;color:#a3134a}
 #shop .on{background:var(--sun);box-shadow:0 0 0 3px var(--hot)}
@@ -65,11 +65,11 @@ body:not(.wide) #road,body:not(.wide) #level{display:none}
 .wide #about{justify-content:end;text-align:right;height:auto;font-size:15px}
 .wide #shop{grid-area:1/2;gap:8px}
 .wide #shop button{height:92px}
-.wide #shop canvas{width:54px;height:54px}
+.wide #shop canvas{width:48px;height:56px}
 .wide #shop b,.wide #shop i{font-size:14px}
 .wide #go{grid-area:1/3;justify-self:start;height:60px;min-width:170px;font-size:19px}
 }
-@media(max-height:560px){.wide #shop button{height:62px}.wide #shop canvas{width:34px;height:34px}.wide #top{height:32px}.sq{height:32px}}
+@media(max-height:560px){.wide #shop button{height:62px}.wide #shop canvas{width:29px;height:34px}.wide #top{height:32px}.sq{height:32px}}
 
 .panel{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:calc(20px + var(--t)) 22px calc(24px + var(--b));text-align:center;background:#1b2a8ae0;overflow:auto;touch-action:pan-y}
 #title{gap:14px;background:#1b2a8ad9}
@@ -83,6 +83,27 @@ body:not(.wide) #road,body:not(.wide) #level{display:none}
 @media(max-width:960px){#levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){#levels{grid-template-columns:1fr;gap:9px}#title p{font-size:15px}}
 @media(max-width:350px){#top{gap:7px;font-size:15px;padding:0 2px}.sq{width:40px}}
+#swap{display:flex;align-items:center;gap:10px;min-height:56px;padding:4px 16px 4px 8px;border-radius:14px;background:var(--hot);box-shadow:0 5px 0 #a3134a;font-size:17px;text-align:left}
+#swap b{font-weight:900;white-space:nowrap}#swap i{font-style:normal;font-size:14px;font-weight:700}
+#six{display:flex}#six canvas{width:38px;height:45px;margin-right:-4px}
+#team{align-content:stretch;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:8px;overflow:hidden;background:#1b2a8af5;padding:calc(12px + var(--t)) 12px calc(12px + var(--b))}
+#team h2{font-size:clamp(28px,6vmin,48px)}
+#count{font-size:15px}
+#chosen{display:flex;gap:6px;max-width:100%}
+#chosen button{flex:0 1 54px;height:58px;border-radius:12px;background:var(--sun);display:grid;place-items:center}
+#chosen button:disabled{background:#fff1;box-shadow:inset 0 0 0 2px #fff5;cursor:default}
+#chosen canvas{width:44px;height:52px}
+#all{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;width:min(1000px,100%);padding:4px;overflow:auto;align-content:safe center;touch-action:pan-y}
+#all button{display:grid;justify-items:center;align-content:center;padding:5px 0 6px;border-radius:12px;background:var(--paper);color:var(--ink);line-height:1.15;touch-action:pan-y}
+#all canvas{width:58px;height:68px;pointer-events:none}
+#all b{font-size:14px}#all i{font-style:normal;font-weight:900;font-size:13px;color:#a3134a}
+#all [aria-pressed=true]{background:var(--sun);box-shadow:0 0 0 3px var(--hot)}
+#foot{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;width:min(1000px,100%);text-align:left}
+#foot p{max-width:none;font-size:16px;line-height:1.3;min-height:3.9em;display:grid;align-content:center}
+#foot span{font-size:14px;color:#c9d2ff}
+#foot .big{padding:0 28px;min-height:54px}
+#foot .big:disabled{opacity:.4}
+@media(max-width:700px){#all{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}#all canvas{width:44px;height:52px}#all b{font-size:12px}#swap i{font-size:13px}#six canvas{width:30px;height:35px}#chosen button{flex-basis:46px;height:50px}#chosen canvas{width:38px;height:45px}#foot p{font-size:15px}}
 body:not(.playing) #top,body:not(.playing) #dock{visibility:hidden}
 #title .plain{min-height:40px}
 h1,h2{margin:0;font-weight:900;line-height:1.02;letter-spacing:-.02em}
@@ -115,9 +136,10 @@ h2{font-size:clamp(48px,13vmin,92px)}
     <div id="shop"></div>
   </div>
 </div>
-<section class="panel" id="title"><h1>守住首页</h1><p>用动物和网页积木摆出迷宫，让弹窗绕远路，再把它们推进 404 坑。选一关开始。</p><div id="levels"></div><button class="plain mute">关掉声音</button><p id="keys">空格开波，1 到 6 选动物，U 升级，R 转向，X 卖掉，F 加速，Esc 暂停</p></section>
+<section class="panel" id="title"><h1>守住首页</h1><p>用动物和网页积木摆出迷宫，让弹窗绕远路，再把它们推进 404 坑。选一关开始。</p><button id="swap"><span id="six"></span><b>换守卫</b><i>36 只任选 6 只</i></button><div id="levels"></div><button class="plain mute">关掉声音</button><p id="keys">空格开波，1 到 6 选动物，U 升级，R 转向，X 卖掉，F 加速，Esc 暂停</p></section>
 <section class="panel" id="paused" hidden><h2>暂停</h2><button class="big" id="resume">继续</button><div class="row"><button class="plain" id="restart">重新开始</button><button class="plain" id="list">换一关</button><button class="plain mute">关掉声音</button></div></section>
-<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><p id="best"></p><button class="big" id="next">下一关</button><button class="big" id="again">再来一局</button><button class="plain" id="list2">换一关</button></section>
+<section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><p id="best"></p><button class="big" id="next">下一关</button><button class="big" id="again">再来一局</button><div class="row"><button class="plain" id="swap2">换守卫</button><button class="plain" id="list2">换一关</button></div></section>
+<section class="panel" id="team" hidden><h2>挑守卫</h2><p id="count"></p><div id="chosen"></div><div id="all"></div><div id="foot"><p><b id="told"></b><span id="facts"></span></p><button class="big" id="ready"></button></div></section>
 <script src="siege.js"></script>
 </body>
 </html>

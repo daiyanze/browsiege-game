@@ -19,6 +19,8 @@ export const STYLES: Record<string, Style> = {
   /** Leaves the blocks alone and never thinks of the road. */
   road: { drags: false, maze: 0, wants: ['badger', 'flamingo', 'puffer', 'badger', 'snail', 'kangaroo'], first: 5 },
 };
+/** A sound team in which this kind has the first place. */
+export const withKind = (kind: Kind): Style => ({ drags: true, maze: 1.5, wants: [kind, 'flamingo', 'badger', kind, 'snail', 'flamingo', kind, 'puffer'], first: 5 });
 export const only = (kind: Kind): Style => ({ drags: true, maze: 1, wants: [kind], first: 5 });
 
 export class Bot {
@@ -45,6 +47,18 @@ export class Bot {
   /** How much road an animal has within reach from here. */
   private reach(sim: Sim, kind: Kind, x: number, y: number, lv: number, roads: Cell[][]): number {
     const r = ANIMALS[kind].range[lv];
+    if (kind === 'capybara') return sim.s.pets.filter((p) => p.kind !== kind && Math.hypot(p.x - x, p.y - y) <= r && !sim.s.pets.some((q) => q !== p && q.kind === kind && Math.hypot(p.x - q.x, p.y - q.y) <= r)).length * 4 - 6;
+    if (kind === 'goat' || kind === 'crab' || kind === 'shark') {
+      const road = new Set(roads.flat().map(String));
+      const rows = DIRS.map(([dx, dy]) => {
+        let k = 0;
+        let pit = 0;
+        while (k < r && sim.inside(x + dx * (k + 1), y + dy * (k + 1)) && road.has(`${x + dx * (k + 1)},${y + dy * (k + 1)}`)) k++;
+        if (k && sim.isPit(x + dx * (k + 1), y + dy * (k + 1))) pit = 7;
+        return k * 1.5 + (kind === 'goat' ? pit : 0);
+      });
+      return kind === 'crab' ? Math.max(rows[0] + rows[3], rows[1] + rows[2]) * 1.3 : Math.max(...rows);
+    }
     let n = 0;
     for (const [u, v] of roads.flat()) {
       if (kind === 'kangaroo') {

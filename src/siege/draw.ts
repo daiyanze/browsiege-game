@@ -3,14 +3,14 @@
 // so all the drawing below knows only what is seen.
 import { foePic } from '../game/tide/art';
 import { ANIMALS, FOES, KINDS, type BlockKind, type Cell, type FoeKind, type Kind, type Level } from './data';
-import { DIRS, type Bug, type Ev, type Pet, type Sim } from './sim';
+import { DIRS, type Bug, type Dam, type Ev, type Pet, type Sim } from './sim';
 import { T } from './words';
 
 const INK = '#0b0f1a';
 const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif';
 const FW = 58;
 const FH = 68;
-/** The sheet is enlarged once, so that its pixels stay even at any size. */
+/** The frames of an animal are enlarged once, when it is first drawn, so that its pixels stay even at any size. All of them at once would be more than a phone's canvas holds. */
 const UP = 4;
 export const RANK = ['#ffffff', '#35d0e8', '#ffd43b'];
 /** Room above the first row for heads, in cells. */
@@ -19,6 +19,12 @@ export const HEAD = 0.55;
 const SIZE: Record<FoeKind, number> = { popup: 1, timer: 0.85, cookie: 0.72, crumb: 1, video: 0.76, note: 0.72, boss: 0.62 };
 
 export interface Ghost { kind?: Kind; block?: { kind: BlockKind; w: number; h: number }; x: number; y: number; px: number; py: number; ok: boolean; roads: Cell[][]; dir: number }
+/** The colour of what an animal does. */
+const TINT: Partial<Record<Kind, string>> = {
+  croc: '#3fae49', raccoon: '#8a90a8', goat: '#c9a27a', penguin: '#e8263d', octopus: '#c05cff', bat: '#8b5cf6', opossum: '#ff5fa2', hamster: '#c98a4b', sloth: '#2f9bd8',
+  rooster: '#ff7a1a', elephant: '#7fa8d9', chameleon: '#ff5fa2', crab: '#ff5a3c', shark: '#2f9bd8', bee: '#ffc400', gorilla: '#5b6cc9', panda: '#27336b', frog: '#4fbf3a', owl: '#35d0e8',
+  peacock: '#12a89a', snake: '#3fae49', duck: '#ffc400', llama: '#c98a4b', pig: '#ffd43b', lion: '#e08a1e',
+};
 const TURN = [1, 0, 3, 2];
 const swap = <T extends { x: number; y: number }>(o: T): T => ({ ...o, x: o.y, y: o.x });
 const turned = (c: Cell): Cell => [c[1], c[0]];
@@ -38,7 +44,7 @@ export class Board {
   slack = 0;
   private bugs: Bug[] = [];
   private g: CanvasRenderingContext2D;
-  private art: HTMLCanvasElement;
+  private art = new Map<Kind, HTMLCanvasElement>();
   private fx: Fx[] = [];
   private flash = new Map<number, number>();
   private time = 0;
@@ -46,14 +52,8 @@ export class Board {
   private dpr = 1;
   private calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-  constructor(private el: HTMLCanvasElement, sheet: HTMLImageElement) {
+  constructor(private el: HTMLCanvasElement, private sheet: HTMLImageElement) {
     this.g = el.getContext('2d')!;
-    this.art = document.createElement('canvas');
-    this.art.width = sheet.width * UP;
-    this.art.height = sheet.height * UP;
-    const a = this.art.getContext('2d')!;
-    a.imageSmoothingEnabled = false;
-    a.drawImage(sheet, 0, 0, this.art.width, this.art.height);
   }
   size(w: number, h: number, map: Level, flip: boolean): void {
     this.dpr = Math.min(2, devicePixelRatio || 1);
@@ -86,10 +86,35 @@ export class Board {
   }
   clear(): void { this.fx = []; this.flash.clear(); }
 
+  private frames(kind: Kind): HTMLCanvasElement {
+    let el = this.art.get(kind);
+    if (!el) {
+      el = document.createElement('canvas');
+      el.width = this.sheet.width * UP;
+      el.height = FH * UP;
+      const g = el.getContext('2d')!;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(this.sheet, 0, KINDS.indexOf(kind) * FH, this.sheet.width, FH, 0, 0, el.width, el.height);
+      this.art.set(kind, el);
+    }
+    return el;
+  }
+  /** A picture for a button. */
+  face(kind: Kind): HTMLCanvasElement {
+    const el = document.createElement('canvas');
+    el.width = FW * 2;
+    el.height = FH * 2;
+    const g = el.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(this.sheet, 0, KINDS.indexOf(kind) * FH, FW, FH, 0, 0, el.width, el.height);
+    return el;
+  }
   /** An animal on its feet at (x, y) in pixels, `w` pixels wide. */
   pet(g: CanvasRenderingContext2D, kind: Kind, x: number, y: number, w: number, dir = 0, act = false, step = 0): void {
     // Its hammer has letters on it and so must not be mirrored; the round ones look the same from all sides.
     if (kind === 'badger' || kind === 'snail' || kind === 'puffer') dir = 0;
+    // These hold up a sign to read: rather than mirrored they are seen from the front.
+    if (dir === 2 && (kind === 'llama' || kind === 'opossum' || kind === 'duck' || kind === 'gorilla')) dir = 0;
     const col = dir === 0 ? (act ? 2 : step) : dir === 3 ? (act ? 6 : 5) : act ? 4 : 3;
     const h = (w * FH) / FW;
     g.save();
@@ -97,7 +122,7 @@ export class Board {
     if (dir === 2) g.scale(-1, 1);
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(this.art, col * FW * UP, KINDS.indexOf(kind) * FH * UP, FW * UP, FH * UP, -w / 2, -h + w * 0.05, w, h);
+    g.drawImage(this.frames(kind), col * FW * UP, 0, FW * UP, FH * UP, -w / 2, -h + w * 0.05, w, h);
     g.restore();
   }
   foe(g: CanvasRenderingContext2D, kind: FoeKind, x: number, y: number, k: number, walk = 0): number {
@@ -192,6 +217,65 @@ export class Board {
       g.fillText(s, X, Y);
     } });
   }
+  /** Something on its way from an animal to a foe. */
+  private shot(e: Extract<Ev, { t: 'shot' }>, where: (id: number) => Bug | undefined): void {
+    const color = TINT[e.kind] ?? '#ff3d7f';
+    const tongue = e.kind === 'chameleon' || e.kind === 'octopus' || e.kind === 'spider';
+    const bite = e.kind === 'croc' || e.kind === 'snake' || e.kind === 'lion' || e.kind === 'panda';
+    let end = { x: e.bx, y: e.by };
+    this.fx.push({ t: -e.wait, life: bite || tongue ? 0.2 : 0.15, draw: (g, k) => {
+      const { c } = this;
+      const b = where(e.bug);
+      if (b) end = b;
+      const [x1, y1, x2, y2] = [(e.x + 0.5) * c, (e.y + 0.3) * c, (end.x + 0.5) * c, (end.y + 0.4) * c];
+      g.strokeStyle = g.fillStyle = color; g.lineCap = 'round';
+      if (bite) {
+        // Two jaws that close.
+        const s = c * 0.34;
+        for (const q of [-1, 1]) { const y = y2 + q * s * (1.1 - k); g.beginPath(); g.moveTo(x2 - s, y); for (let i = 0; i < 4; i++) { g.lineTo(x2 - s + (i + 0.5) * s * 0.5, y - q * s * 0.5); g.lineTo(x2 - s + (i + 1) * s * 0.5, y); } g.closePath(); g.fill(); }
+        return;
+      }
+      if (tongue) {
+        const out = Math.min(1, 2 - Math.abs(k * 4 - 2));
+        g.lineWidth = c * 0.11; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 + (x2 - x1) * out, y1 + (y2 - y1) * out); g.stroke();
+        g.beginPath(); g.arc(x1 + (x2 - x1) * out, y1 + (y2 - y1) * out, c * 0.11, 0, 7); g.fill();
+        return;
+      }
+      const hop = e.kind === 'frog' || e.kind === 'raccoon' ? Math.sin(k * Math.PI) * c * 0.6 : 0;
+      const [x, y] = [x1 + (x2 - x1) * k, y1 + (y2 - y1) * k - hop];
+      const s = c * (e.kind === 'raccoon' ? 0.2 : e.kind === 'bee' || e.kind === 'hamster' ? 0.1 : 0.15);
+      g.strokeStyle = INK; g.lineWidth = c * 0.04;
+      g.beginPath();
+      if (e.kind === 'penguin') g.roundRect(x - s * 1.4, y - s, s * 2.8, s * 2, s * 0.5); else g.arc(x, y, s, 0, 7);
+      g.fill(); g.stroke();
+      if (e.kind === 'penguin') { g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(x - s * 0.5, y - s * 0.5); g.lineTo(x + s * 0.5, y + s * 0.5); g.moveTo(x + s * 0.5, y - s * 0.5); g.lineTo(x - s * 0.5, y + s * 0.5); g.stroke(); }
+    } });
+  }
+  /** What stands on the road for a while: a dam, a web, a decoy. */
+  private dam(d: Dam): void {
+    const { g, c } = this;
+    const [x, y] = [(d.x + 0.5) * c, (d.y + 0.55) * c];
+    g.save();
+    g.lineCap = 'round';
+    if (d.kind === 'spider') {
+      g.globalAlpha = Math.min(0.9, d.t * 2);
+      g.strokeStyle = '#7d86ad'; g.lineWidth = c * 0.035;
+      for (let i = 0; i < 4; i++) { const a = i * 0.785; g.beginPath(); g.moveTo(x - Math.cos(a) * c * 0.46, y - Math.sin(a) * c * 0.46); g.lineTo(x + Math.cos(a) * c * 0.46, y + Math.sin(a) * c * 0.46); g.stroke(); }
+      for (const r of [0.16, 0.3, 0.42]) { g.beginPath(); for (let i = 0; i <= 8; i++) g[i ? 'lineTo' : 'moveTo'](x + Math.cos(i * 0.785) * r * c, y + Math.sin(i * 0.785) * r * c); g.stroke(); }
+    } else if (d.kind === 'beaver') {
+      for (const i of [-1, 0, 1]) { g.strokeStyle = INK; g.lineWidth = c * 0.27; g.beginPath(); g.moveTo(x - c * 0.32, y + i * c * 0.2); g.lineTo(x + c * 0.32, y + i * c * 0.2); g.stroke(); g.strokeStyle = '#a8703a'; g.lineWidth = c * 0.2; g.stroke(); }
+    } else {
+      // It swells before it goes off.
+      const k = 1 + Math.max(0, 0.5 - d.t) * 0.7;
+      g.translate(x, y); g.scale(k, k);
+      g.strokeStyle = INK; g.lineWidth = c * 0.05; g.fillStyle = d.t < 0.5 && Math.floor(d.t * 14) % 2 ? '#fff' : '#ffd43b';
+      g.beginPath(); g.ellipse(0, c * 0.08, c * 0.3, c * 0.2, 0, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.arc(c * 0.12, -c * 0.16, c * 0.16, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(c * 0.26, -c * 0.2); g.lineTo(c * 0.42, -c * 0.13); g.lineTo(c * 0.26, -c * 0.08); g.fill();
+      g.fillStyle = INK; g.beginPath(); g.arc(c * 0.15, -c * 0.2, c * 0.03, 0, 7); g.fill();
+    }
+    g.restore();
+  }
   take(sim: Sim, events: Ev[]): void {
     const ring = (x: number, y: number, r: number, color: string, life: number) => this.fx.push({ t: 0, life, under: true, draw: (g, k) => {
       const { c } = this;
@@ -221,6 +305,38 @@ export class Board {
         g.fillStyle = '#ff3d7f';
         g.beginPath(); g.moveTo(x, y + s); g.bezierCurveTo(x - s * 2, y - s * 0.4, x - s * 0.8, y - s * 1.5, x, y - s * 0.4); g.bezierCurveTo(x + s * 0.8, y - s * 1.5, x + s * 2, y - s * 0.4, x, y + s); g.fill();
       } });
+      else if (e.t === 'shot') this.shot(e, where);
+      else if (e.t === 'blast') { ring(e.x, e.y, e.r + 0.15, TINT[e.kind] ?? '#ffb02e', 0.35); if (e.kind === 'gorilla' || e.kind === 'duck') this.shake = Math.max(this.shake, 0.1); }
+      else if (e.t === 'shout') for (const wait of [0, 0.12]) this.fx.push({ t: -wait, life: 0.4, draw: (g, k) => {
+        const { c } = this;
+        g.globalAlpha = 1 - k; g.strokeStyle = TINT[e.kind] ?? '#fff'; g.lineWidth = c * 0.1;
+        // Whoever breathes in draws the rings to itself.
+        g.beginPath(); g.arc((e.x + 0.5) * c, (e.y + 0.45) * c, (0.3 + e.r * (e.kind === 'elephant' ? 1 - k : k)) * c, 0, 7); g.stroke();
+      } });
+      else if (e.t === 'cone') this.fx.push({ t: 0, life: 0.3, draw: (g, k) => {
+        const { c } = this;
+        const a = Math.atan2(e.by - e.y, e.bx - e.x);
+        g.translate((e.x + 0.5) * c, (e.y + 0.4) * c);
+        g.globalAlpha = 1 - k; g.strokeStyle = g.fillStyle = TINT[e.kind] ?? '#fff'; g.lineWidth = c * 0.09; g.lineCap = 'round';
+        if (e.kind === 'peacock') for (let i = -3; i <= 3; i++) {
+          g.save(); g.rotate(a + (i / 3) * e.half);
+          g.beginPath(); g.ellipse((0.4 + e.r * k) * c, 0, c * 0.24, c * 0.08, 0, 0, 7); g.fill();
+          g.fillStyle = '#2f49e0'; g.beginPath(); g.arc((0.5 + e.r * k) * c, 0, c * 0.05, 0, 7); g.fill();
+          g.restore(); g.fillStyle = TINT[e.kind]!;
+        } else if (e.kind === 'sloth') { const at = a - e.half + 2 * e.half * k; g.lineWidth = c * 0.07; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(Math.cos(at - 0.5) * e.r * c * 0.6, Math.sin(at - 0.5) * e.r * c * 0.6, Math.cos(at) * e.r * c, Math.sin(at) * e.r * c); g.stroke(); }
+        else for (const q of [0.45, 0.7, 0.95]) { g.beginPath(); g.arc(0, 0, e.r * c * Math.min(1, q * (0.5 + k)), a - e.half, a + e.half); g.stroke(); }
+      } });
+      else if (e.t === 'line') this.fx.push({ t: 0, life: 0.26, draw: (g, k) => {
+        const { c } = this;
+        const [dx, dy] = DIRS[e.dir];
+        g.translate((e.x + 0.5) * c, (e.y + 0.45) * c); g.rotate(Math.atan2(dy, dx));
+        const far = e.n + 0.5;
+        g.globalAlpha = 0.8 * (1 - k); g.fillStyle = TINT[e.kind] ?? '#fff';
+        if (e.kind === 'crab') for (const q of [-1, 1]) { g.save(); g.rotate(q * 0.5 * (1 - k)); g.beginPath(); g.moveTo(c * 0.35, 0); g.lineTo(far * c, q * c * 0.06); g.lineTo(far * c * 0.8, q * c * 0.24); g.closePath(); g.fill(); g.restore(); }
+        else { g.beginPath(); g.moveTo(c * 0.3, -c * 0.3); g.lineTo((0.4 + (far - 0.4) * Math.sqrt(k)) * c, -c * 0.12); g.lineTo((0.4 + far * Math.sqrt(k)) * c, 0); g.lineTo((0.4 + (far - 0.4) * Math.sqrt(k)) * c, c * 0.12); g.lineTo(c * 0.3, c * 0.3); g.closePath(); g.fill(); }
+      } });
+      else if (e.t === 'back') { ring(e.x, e.y, 0.8, '#35d0e8', 0.4); this.float(e.x, e.y - 0.2, T.again, '#8ff0ff', 0.3); }
+      else if (e.t === 'kept') this.float(home[0] - (this.flip ? 0 : 0.4), home[1] - 0.6, T.kept, '#7dffb0', 0.36);
       else if (e.t === 'punch' || e.t === 'heavy') {
         if (e.t === 'heavy') this.float(e.x, e.y, T.heavy, '#ffffff', 0.27);
         this.fx.push({ t: 0, life: 0.2, draw: (g, k) => {
@@ -277,15 +393,20 @@ export class Board {
     g.beginPath(); g.moveTo(-c * 0.24, -c * 0.1); g.lineTo(0, -c * 0.1); g.lineTo(0, -c * 0.24); g.lineTo(c * 0.26, 0); g.lineTo(0, c * 0.24); g.lineTo(0, c * 0.1); g.lineTo(-c * 0.24, c * 0.1); g.closePath(); g.stroke(); g.fill();
     g.restore();
   }
-  private range(g: CanvasRenderingContext2D, kind: Kind, x: number, y: number, lv: number): void {
+  private range(g: CanvasRenderingContext2D, kind: Kind, x: number, y: number, lv: number, dir: number): void {
     const { c } = this;
     const r = ANIMALS[kind].range[lv];
-    if (kind === 'kangaroo') return;
     g.fillStyle = '#ffd43b44';
     g.strokeStyle = '#d99a00';
     g.lineWidth = 1.5;
     g.beginPath();
-    if (kind === 'fox') { g.rect((x - r) * c, y * c, (2 * r + 1) * c, c); g.rect(x * c, (y - r) * c, c, (2 * r + 1) * c); g.fill(); return; }
+    if (ANIMALS[kind].turns) {
+      const [dx, dy] = DIRS[dir];
+      for (const side of kind === 'crab' ? [1, -1] : [1]) for (let k = 1; k <= r; k++) g.rect((x + dx * k * side) * c, (y + dy * k * side) * c, c, c);
+      g.fill();
+      return;
+    }
+    if (kind === 'fox' || kind === 'shark') { g.rect((x - r) * c, y * c, (2 * r + 1) * c, c); g.rect(x * c, (y - r) * c, c, (2 * r + 1) * c); g.fill(); return; }
     g.arc((x + 0.5) * c, (y + 0.5) * c, (r + 0.25) * c, 0, 7);
     g.fill();
     g.stroke();
@@ -327,11 +448,12 @@ export class Board {
       g.fillStyle = INK; g.beginPath(); g.roundRect((x + 0.08) * c, (y + 0.13) * c, c * 0.84, c * 0.81, c * 0.16); g.fill();
       g.fillStyle = '#ffd43b'; g.font = `900 ${c * 0.34}px ${FONT}`; g.fillText('404', (x + 0.5) * c, (y + 0.66) * c);
     }
-    for (const p of pets) if (p.kind === 'snail') {
-      const r = ANIMALS.snail.range[p.lv] + 0.25;
-      g.fillStyle = '#a6e22e66';
+    for (const p of pets) if (p.kind === 'snail' || p.kind === 'turtle') {
+      const r = ANIMALS[p.kind].range[p.lv] + 0.25;
+      g.fillStyle = p.kind === 'snail' ? '#a6e22e66' : '#ff8a3c55';
       for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if ((flip ? sim.dist[x * map.cols + y] : sim.dist[y * map.cols + x]) >= 0 && Math.hypot(x - p.x, y - p.y) <= r) { g.beginPath(); g.ellipse((x + 0.5) * c, (y + 0.55) * c, c * 0.42, c * 0.34, (x * 3 + y) % 3, 0, 7); g.fill(); }
     }
+    for (const d of sim.s.dams) this.dam(flip ? swap(d) : d);
     const now = roads(sim.paths());
     for (const r of now) this.dots(g, r, '#7a6cf0', look.build ? (ghost?.ok ? 0.25 : 0.9) : 0.3);
     if (ghost?.ok) for (const r of ghost.roads) this.dots(g, r, '#ff3d7f', 0.95);
@@ -341,8 +463,8 @@ export class Board {
       g.setLineDash([]);
     }
     const picked = pets.find((p) => p.id === look.picked);
-    if (picked && !ghost) this.range(g, picked.kind, picked.x, picked.y, picked.lv);
-    for (const f of this.fx) if (f.under) this.effect(f);
+    if (picked && !ghost) this.range(g, picked.kind, picked.x, picked.y, picked.lv, picked.dir);
+    for (const f of this.fx) if (f.under && f.t >= 0) this.effect(f);
 
     // Everything that stands, from the back to the front.
     const things: [number, () => void][] = [];
@@ -353,8 +475,8 @@ export class Board {
     for (const b of this.bugs) if (b.kind !== 'note') things.push([b.y + 0.31, () => this.bug(sim, b, dt)]);
     things.sort((a, b) => a[0] - b[0]).forEach((t) => t[1]());
     for (const b of this.bugs) if (b.kind === 'note') this.bug(sim, b, dt);
-    if (picked && picked.kind === 'kangaroo' && !ghost) this.arrow(g, picked.x, picked.y, picked.dir);
-    for (const f of this.fx) if (!f.under) this.effect(f);
+    if (picked && ANIMALS[picked.kind].turns && !ghost) this.arrow(g, picked.x, picked.y, picked.dir);
+    for (const f of this.fx) if (!f.under && f.t >= 0) this.effect(f);
     for (const f of this.fx) f.t += dt;
     this.fx = this.fx.filter((f) => f.t < f.life);
 
@@ -362,12 +484,12 @@ export class Board {
       const [w, h] = [ghost.block?.w ?? 1, ghost.block?.h ?? 1];
       g.fillStyle = ghost.ok ? '#2fbf7155' : '#e8263d66';
       g.fillRect(ghost.x * c, ghost.y * c, w * c, h * c);
-      if (ghost.kind && ghost.ok) this.range(g, ghost.kind, ghost.x, ghost.y, 0);
+      if (ghost.kind && ghost.ok) this.range(g, ghost.kind, ghost.x, ghost.y, 0, ghost.dir);
       g.globalAlpha = 0.85;
       if (ghost.block) this.block(g, ghost.block.kind, ghost.px * c, ghost.py * c, w, h);
       else this.pet(g, ghost.kind!, (ghost.px + 0.5) * c, (ghost.py + 0.9) * c, c * 1.3, ghost.dir);
       g.globalAlpha = 1;
-      if (ghost.kind === 'kangaroo' && ghost.ok) this.arrow(g, ghost.x, ghost.y, ghost.dir);
+      if (ghost.kind && ANIMALS[ghost.kind].turns && ghost.ok) this.arrow(g, ghost.x, ghost.y, ghost.dir);
     }
   }
   private effect(f: Fx): void {
@@ -386,6 +508,8 @@ export class Board {
     g.beginPath(); g.ellipse(x, y - c * 0.08, c * 0.41, c * 0.155, 0, 0, 7); g.fill();
     if (p.id === look.picked) { g.strokeStyle = '#ff3d7f'; g.lineWidth = c * 0.08; g.beginPath(); g.ellipse(x, y - c * 0.07, c * 0.5, c * 0.24, 0, 0, 7); g.stroke(); }
     const bob = p.act > 0 || this.calm ? 0 : Math.floor(this.time * 2 + p.id * 0.37) % 2;
+    // Hurried along by a capybara.
+    if (p.haste > 0) { g.strokeStyle = '#ff8a3c'; g.lineWidth = c * 0.05; g.setLineDash([c * 0.16, c * 0.12]); g.lineDashOffset = this.calm ? 0 : -this.time * c; g.beginPath(); g.ellipse(x, y - c * 0.07, c * 0.5, c * 0.23, 0, 0, 7); g.stroke(); g.setLineDash([]); }
     this.pet(g, p.kind, x, y - c * 0.04, c * 1.3, p.dir, p.act > 0, bob);
     g.globalAlpha = 1;
   }
@@ -412,6 +536,8 @@ export class Board {
       const w = foePic(b.kind, 1, b.kind === 'timer' ? '00:09' : '').w * k;
       g.fillRect(x - w / 2, y - up * c - h, w, h * 0.85); g.globalAlpha = 1;
     } else this.flash.delete(b.id);
+    if (b.glass > 0) { g.strokeStyle = '#35d0e8'; g.lineWidth = c * 0.07; g.beginPath(); g.arc(x, y - up * c - h * 0.5, Math.max(h * 0.62, c * 0.4), 0, 7); g.stroke(); g.beginPath(); g.moveTo(x + h * 0.45, y - up * c - h * 0.06); g.lineTo(x + h * 0.72, y - up * c + h * 0.2); g.stroke(); }
+    if (b.sting > 0) { g.fillStyle = '#ffc400'; g.strokeStyle = INK; g.lineWidth = 1.5; const q = this.time * 7 + b.id; g.beginPath(); g.ellipse(x + Math.cos(q) * c * 0.35, y - up * c - h * 0.6 + Math.sin(q * 1.7) * c * 0.15, c * 0.1, c * 0.07, 0, 0, 7); g.fill(); g.stroke(); }
     if (b.hp < b.max) {
       // Yellow: light enough by now to be shoved about.
       const power = sim.s.pets.reduce((n, p) => Math.max(n, ANIMALS[p.kind].power?.[p.lv] ?? 0), 1);

@@ -182,6 +182,8 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `src/siege/data.ts` 是全部数值，关卡在 `LEVELS`：大小、入口、坑、固定墙、积木、波次。加一关就加一条，选关页自动出现；第四关起地图用 `draw()` 里的字母画，入口可以在任意一边，`words.ts` 的 `tips` 里补一句提示。通知总从离首页远的那一侧飞来。`sim.ts` 是规则，不碰画面，状态是纯数据，没有随机。`draw.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。敌人的图借用 `src/game/tide/art.ts`。
 - 地图按横屏写。竖屏时 `draw.ts` 的 `flip` 把两个方向对调，规则不变；格子太小时地图比屏幕长，拖空地上下看。
 - 规则要点：弹窗走最短路，每次放东西都重算，会把任何一个入口堵死的位置放不下；重量乘剩余血量比例不超过动物的力气才推得动；掉坑给一半字节；开波后积木和动物不能挪。
-- 动物图 `assets/siege/animals.png` 由 `python3 tools/siege/sheet.py <带 assets/heroes 的分支>` 生成。
+- 守卫共 36 只，每局带 6 只（`TEAM`），在首页或打完后点“换守卫”挑，存在 localStorage 的 `siege_team`。数值在 `data.ts` 的 `ANIMALS`，打法在 `sim.ts` 的 `useful()`，画面颜色在 `draw.ts` 的 `TINT`，说明在 `words.ts`。加一只：`KINDS` 末尾加 id，补这四处，再重新生成动物图。
+- 动物图 `assets/siege/animals.png` 由 `python3 tools/siege/sheet.py <带 assets/heroes 的分支>` 生成，一行一只，顺序和 `KINDS` 一样。手机画布有面积上限，所以放大图是用到哪只才做哪只。
+- 单只强弱：`node tools/siege/kinds.mjs [哪几只] [哪几关]`，看以它为主的队伍能赢下多耐打的敌人，满分 24，现在大致在 11 到 21。
 - 调难度：`node tools/siege/balance.mjs [第几关] [乱摆局数] [敌人血量倍数]`，跑 `bots.ts` 里四种会思考的玩家、只用一种动物的玩家和乱摆的玩家。目标是每关至少两种打法能赢，乱摆几乎守不住；第三关只有以摆迷宫为主的打法稳定能赢，其余各关都有两种以上。每关的总难度是 `hard`。
 - 测试：`node test/siege.mjs`，加 `rules`、`mouse` 或 `touch` 只跑一部分。
