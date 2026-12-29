@@ -208,9 +208,9 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 更新官网：把 `dist-escape/escape.js` 复制成官网的 `site/play/escape.js`；改了 `web/escape.html` 的结构或样式，官网的 `templates/escape.html` 要一起改；画面大改后用 `node tools/escape/film.mjs <目录>` 重录卡片录像。
 - 测试：`node test/escape.mjs`，加 `rules`、`guns`、`shop`（字节和商店）、`keys`、`touch` 或 `deep`（3D）只跑一部分。
 
-## 拆包（回合制射击，小样）
+## 拆包（回合制射击，外文名 Zip Bomb）
 
-每队 5、10 或 16 人，一边把压缩包炸弹放到 A 点或 B 点，一边守住或拆掉它，每回合用赚来的钱买武器。同一套规则有两种视角：第一人称 3D 和斜俯视，按 V 随时切换。现在只有中文、键盘鼠标，五张地图，开局前选。
+每队 5、10 或 16 人，一边把压缩包炸弹放到 A 点或 B 点，一边守住或拆掉它，每回合用赚来的钱买武器。同一套规则有两种视角：第一人称 3D 和斜俯视，按 V 随时切换。五种语言，五张地图，开局前选。只能用键盘鼠标玩，手机和平板上只显示“请用电脑玩”。
 
 - `node build.mjs --unpack` 只生成 `dist-unpack/`（`index.html` 和 `unpack.js`），直接打开就能玩。
 - `src/unpack/data.ts` 是全部数值，`maps.ts` 是全部地图，`map.ts` 载入其中一张并管挡路和视线，`sim.ts` 是规则，`bots.ts` 是电脑玩家。这四个不碰画面。所有人只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，状态是能存成文本的纯数据，联机时由房主运行。
@@ -224,7 +224,10 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 阴影只算一次，因为会动的东西不投影，人物脚下是一个圆影。画面慢于每秒 48 帧时自动降低清晰度。
 - 调难度：`node tools/unpack/balance.mjs [局数] [我方] [对方] [看多远] [每队人数] [地图]`，难度是 easy、normal、hard。电脑的反应、误差在 `data.ts` 的 `SKILLS`。
 - 测帧率：`node tools/unpack/fps.mjs [秒数] [宽] [高] [每队人数] [地图]`。没有显卡的机器上只看 `work`，也就是每帧自己的计算时间。玩的时候左上角也显示帧率，暂停后有两种视角各自的平均值。
-- 测试：`node test/unpack.mjs`，加 `rules`、`eyes` 或 `above` 只跑一部分。
+- 文字全部在 `src/unpack/words.ts`，按 `<html lang>` 选中英法德葡，认不出的语言用英文。外文名只在 `NAME` 写一次。`T` 和 `SHELF` 是当前语言的武器名和货架名，“占线”也直接读它们；`ALL` 是五种语言的全部文字。角色名用 `src/escape/hero-words.ts` 的。武器说明里的弹匣数和秒数从 `data.ts` 取，不手写。
+- 放上官网时在 `<html>` 上加 `data-hall="games.html"`，开始、暂停和结束页就会有返回列表的链接，同时不再显示帧率。
+- 官网卡片的短片：先 `node build.mjs --unpack`，再 `node tools/unpack/film.mjs <文件夹> [语言]`，每种语言出一个 8 秒的 mp4 和一张 webp。镜头写在 `SHOTS`，种子相同对局就相同；规则或电脑玩家改过之后要重新挑镜头。
+- 测试：`node test/unpack.mjs`，加 `rules`、`eyes`、`above` 或 `words` 只跑一部分，`words` 逐页查五种语言有没有漏字和溢出。
 
 ## 守住首页（塔防，独立小游戏）
 
