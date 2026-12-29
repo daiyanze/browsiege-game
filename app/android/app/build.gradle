@@ -44,8 +44,9 @@ android {
     buildTypes {
         release {
             signingConfig signingConfigs.findByName("release") ?: signingConfigs.debug
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Not shrunk. The updater's WorkManager finds its database by name, and shrinking took that away: the app
+            // closed at its start. The code is a small part of the file, so there is little to win.
+            minifyEnabled false
         }
     }
 }

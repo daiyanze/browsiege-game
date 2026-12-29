@@ -37,7 +37,7 @@ jobs:
       - if: steps.check.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with: { name: 'browsiege-${{ steps.check.outputs.version }}', path: dist-release, retention-days: 7 }
-      # From here on as in app.yml, but as a release build: the shrinking of its code can break what works in a debug build.
+      # From here on as in app.yml, but as a release build, which can fail where a debug build works.
       - if: steps.check.outputs.go == 'true'
         name: Build that tests itself
         working-directory: app
