@@ -33,10 +33,15 @@ h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
 .big:hover{background:#fff0a0}.big:active{translate:0 2px}
 kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:5px;background:var(--chalk);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center}
 .keys{display:grid;grid-template-columns:auto auto;gap:7px 26px;justify-content:start;font-size:15px;font-weight:600}
-.keys b{color:var(--dim);font-weight:700}
+.keys>span{display:flex;flex-wrap:wrap;gap:4px 14px}.keys b{color:var(--dim);font-weight:700}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
-#pause,#done{justify-items:center;background:#0e1424e8;text-align:center}
-#pause .keys{text-align:left}
+#pause,#done,#turn{justify-items:center;background:#0e1424e8;text-align:center}
+#pause .keys{text-align:left}#pause .row,#done .row{justify-content:center}
+.hall{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
+#turn h2{font-size:32px;text-wrap:balance}#turn .lead{justify-self:center;max-width:20em}
+#phone{width:64px;height:108px;margin-bottom:14px;border:6px solid var(--chalk);border-radius:14px;animation:lie 2.4s ease-in-out infinite}
+@keyframes lie{0%,25%{rotate:0deg}60%,100%{rotate:90deg}}
+@media(prefers-reduced-motion:reduce){#phone{animation:none;rotate:90deg}}
 h2{font-size:clamp(40px,9vmin,76px)}
 #done[data-end=won] h2{color:var(--sun)}
 #final{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
@@ -62,7 +67,7 @@ td:first-child{color:#8db8ff}td:last-child{color:#ff9d98}
 #help{top:calc(70px + var(--t));left:50%;translate:-50%;padding:7px 16px;background:#0b0f1ad9;font-size:15px;font-weight:700;white-space:nowrap;max-width:94vw}
 #note{position:fixed;left:0;right:0;top:19%;display:grid;justify-items:center;pointer-events:none;animation:in .18s ease-out}
 body:not(.playing) #note{display:none}
-#big{padding:2px 34px 4px;background:var(--chalk);color:var(--ink);font-size:clamp(32px,6.6vmin,58px);font-weight:900;line-height:1.3}
+#big{max-width:96vw;text-align:center;padding:2px 34px 4px;background:var(--chalk);color:var(--ink);font-size:clamp(32px,6.6vmin,58px);font-weight:900;line-height:1.3}
 #small{padding:3px 18px;background:#0b0f1ae0;font-size:19px;font-weight:800}#small:empty{display:none}
 #note[data-kind=blue] #big{background:var(--blue);color:#fff}#note[data-kind=red] #big{background:var(--red);color:#fff}#note[data-kind=yellow] #big{background:var(--sun)}
 @keyframes in{from{opacity:0;transform:scaleX(.7)}}
@@ -70,6 +75,7 @@ body:not(.playing) #note{display:none}
 .touch .pc,body:not(.touch) .ph{display:none!important}
 .again #map,.again #man,.again #plan,.again #help,.again #pad div{display:none!important}
 /* ---- thumbs ---- */
+html:not([lang^=zh]) #pad [data-b]{font-size:13px;padding:0 2px}html:not([lang^=zh]) #pad #b-shoot,html:not([lang^=zh]) #pad #b-pass{font-size:16px!important}
 #pad,#hold{display:none}
 .touch.playing #pad{display:block;position:fixed;inset:0;touch-action:none}
 #pad div{position:absolute;pointer-events:none;display:grid;place-items:center;border-radius:50%;font-weight:900}
@@ -97,49 +103,54 @@ body:not(.playing) #note{display:none}
 @media(max-height:500px){
 .panel{gap:8px;padding-top:calc(12px + var(--t));padding-bottom:calc(12px + var(--b))}
 #title{grid-template-columns:auto 1fr;padding-left:calc(24px + var(--l));gap:8px 28px;align-items:center;background:#0e1424d9}
-#title h1{font-size:52px}#title .lead{font-size:14px;max-width:20em}#title .set{grid-column:2;grid-row:1/4}#squad{grid-column:1}#squad canvas{width:42px;height:49px;margin-right:-8px}#title .row{grid-column:1}#title>.keys{display:none}
+#title h1{font-size:52px}#title .lead{font-size:14px;max-width:20em}#title .set{grid-column:2;grid-row:1/4;grid-template-columns:1fr;gap:4px;font-size:14px}#title .pick{margin-bottom:4px}#squad{grid-column:1}#squad canvas{width:42px;height:49px;margin-right:-8px}#title .row{grid-column:1}#title>.keys{display:none}
 .big{min-height:50px;font-size:20px}h2{font-size:32px}#final{font-size:20px}td{padding:1px 16px;font-size:14px}td:nth-child(2){font-size:13px}#scorers{font-size:13px}.keys{font-size:13px;gap:5px 22px}
 #note{top:22%}
 }
-@media(max-height:500px) and (max-width:760px){#title{padding-left:calc(16px + var(--l));gap:6px 16px}#squad canvas{width:34px;height:40px}#title h1{font-size:40px}#title .set{gap:8px 10px}.pick{gap:6px}.pick button{padding:0 10px;font-size:14px}}
-@media(orientation:landscape){.up{display:none!important}}
+@media(max-height:500px) and (max-width:760px){#title{padding-left:calc(16px + var(--l));gap:6px 16px}#squad canvas{width:34px;height:40px}#title h1{font-size:40px}#title .set{gap:3px}.pick{gap:6px}.pick button{padding:0 10px;font-size:14px}}
 @media(max-width:620px){#stick{left:calc(12px + var(--l))}.touch.playing #hold{left:auto;translate:none;right:calc(8px + var(--r))}#title{padding:calc(20px + var(--t)) 20px calc(20px + var(--b));background:#0e1424d9}#squad canvas{width:38px;height:44px;margin-right:-7px}.pick button{padding:0 12px}.set{grid-template-columns:1fr;gap:5px}.big{width:100%}.row{width:100%}.touch #help{left:50%;bottom:calc(270px + var(--b));max-width:92vw}.touch #map{top:calc(46px + var(--t))}td{padding:5px 12px}}
 @media(max-width:1000px) and (min-width:621px){body:not(.touch) #map{width:150px;height:99px}#plan small{display:none}}
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="score" class="over"><span class="b">标签队</span><span id="goals"></span><span>窗口队</span><span id="clock" class="r"></span></div>
+<div id="score" class="over"><span class="b" id="blue"></span><span id="goals"></span><span id="red"></span><span id="clock" class="r"></span></div>
 <canvas id="map" class="over" width="420" height="276"></canvas>
 <div id="man" class="over"><span id="who"></span><i><b id="breath"></b></i></div>
-<div id="plan" class="over"><span id="tactic"></span><small>1 防守　2 均衡　3 进攻</small></div>
+<div id="plan" class="over"><span id="tactic"></span><small data-t="tactic"></small></div>
 <p id="help" class="over"><span id="tip"></span></p>
 <div id="note" hidden><b id="big"></b><b id="small"></b></div>
-<b id="replay" hidden>回放</b>
+<b id="replay" data-t="replay" hidden></b>
 <div id="pad"><div id="stick"><i></i></div><div data-b="sprint" id="b-sprint"></div><div data-b="through" id="b-through"></div><div data-b="lob" id="b-lob"></div><div data-b="pass" id="b-pass"></div><div data-b="shoot" id="b-shoot"></div></div>
-<button id="hold" aria-label="暂停"></button>
-<p id="load" class="panel">正在进场…</p>
+<button id="hold" data-label="paused"></button>
+<p id="load" class="panel" data-t="loading"></p>
 <main id="title" class="panel" hidden>
-  <h1>进网</h1>
-  <p class="lead">11 对 11，上下半场。你带蓝色的标签队，电脑带红色的窗口队。</p>
+  <h1 data-t="title"></h1>
+  <p class="lead" data-t="intro"></p>
   <div id="squad" aria-hidden="true"></div>
-  <div class="set"><span>阵型</span><div id="forms" class="pick"></div><span>难度</span><div id="levels" class="pick"></div><span>每半场</span><div id="halves" class="pick"></div></div>
-  <div class="row"><button id="start" class="big">开球</button><span class="ph up">横过来踢看得更宽</span></div>
-  <p class="keys pc"><span><b>有球</b></span><span><b>没球</b></span><span><kbd>S</kbd> 短传　<kbd>W</kbd> 直塞</span><span><kbd>S</kbd> 按住逼抢　<kbd>A</kbd> 铲球</span><span><kbd>A</kbd> 长传　<kbd>D</kbd> 射门，按住蓄力</span><span><kbd>Q</kbd> 换人　<kbd>D</kbd> 按住叫队友抢</span><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 跑动</span><span><kbd>Shift</kbd> 冲刺</span></p>
+  <div class="set"><span data-t="formation"></span><div id="forms" class="pick"></div><span data-t="difficulty"></span><div id="levels" class="pick"></div><span data-t="length"></span><div id="halves" class="pick"></div></div>
+  <div class="row"><button id="start" class="big" data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  <div class="keys pc"></div>
 </main>
 <section id="pause" class="panel" hidden>
-  <h2>暂停</h2>
-  <div class="set"><span>打法</span><div id="minds" class="pick"></div></div>
-  <p class="keys pc"><span><b>有球</b></span><span><b>没球</b></span><span><kbd>S</kbd> 短传　<kbd>W</kbd> 直塞</span><span><kbd>S</kbd> 按住逼抢　<kbd>A</kbd> 铲球</span><span><kbd>A</kbd> 长传　<kbd>D</kbd> 射门，按住蓄力</span><span><kbd>Q</kbd> 换人　<kbd>D</kbd> 按住叫队友抢</span><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 跑动</span><span><kbd>Shift</kbd> 冲刺　<kbd>M</kbd> 静音</span></p>
-  <p class="keys ph"><span>射门和长传按住蓄力，太久会踢高</span><span>传完接着跑，就能要回来</span><span>射门时推上或推下，选球门的边</span><span>没球时按住“逼抢”会自己贴上去</span></p>
-  <div class="row"><button id="on" class="big">继续</button><button id="leave" class="plain">重新开始</button></div>
+  <h2 data-t="paused"></h2>
+  <div class="set"><span data-t="tactics"></span><div id="minds" class="pick"></div></div>
+  <div class="keys pc"></div>
+  <div class="keys ph" id="hints"></div>
+  <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="restart"></button><a class="plain hall" data-t="hall" hidden></a></div>
+</section>
+<section id="turn" class="panel" hidden>
+  <i id="phone" aria-hidden="true"></i>
+  <h2 data-t="turn"></h2>
+  <p class="lead" data-t="turnWhy"></p>
+  <button id="upright" class="plain" data-t="upright"></button>
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2>
   <p id="final"></p>
   <p id="scorers"></p>
   <div id="table"></div>
-  <div class="row"><button id="again" class="big">再踢一场</button><button id="other" class="plain">换阵型</button></div>
+  <div class="row"><button id="again" class="big" data-t="again"></button><button id="other" class="plain" data-t="other"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
 <script src="football.js"></script>
 </body>

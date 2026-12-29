@@ -1,5 +1,6 @@
 // Draws the frames only the football match needs, from the same figures as the heroes: swinging the leg
-// back, hitting the ball (seen from the side, the front and the back) and sliding.
+// back, hitting the ball (seen from the side, the front and the back) and sliding. Whoever carries
+// something in the other games leaves it at home, and so gets frames for standing and walking too.
 //   node tools/football/draw.mjs [folder for a contact sheet]
 // Needs Playwright, like tools/heroes/draw.mjs, and turns the drawings into pixels the same way.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,31 @@ import { build } from 'esbuild';
 
 const { outputFiles } = await build({ entryPoints: ['src/football/data.ts'], bundle: true, format: 'esm', write: false });
 const { SKILLS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
-const { HEROES } = await import('../heroes/shapes.mjs');
+/** What each of them carries, by its name inside the drawing. Boxing gloves become paws. */
+const LEFT_AT_HOME = {
+  gorilla: ['key'], croc: ['brush'], elephant: ['nozzle'], beaver: ['saw'], raccoon: ['bin'], shark: ['board', 'float'], penguin: ['cross'], kangaroo: ['glove'], frog: ['link'],
+  panda: ['knob'], pig: ['card', 'coin'], lion: ['pin'], llama: ['say'], fox: ['rod'], octopus: ['tab'], rabbit: ['spin'],
+};
+const bare = { name: 'bare', setup(b) {
+  b.onLoad({ filter: /tools\/heroes\/.*\.mjs$/ }, ({ path }) => {
+    let code = readFileSync(path, 'utf8');
+    for (const [id, props] of Object.entries(LEFT_AT_HOME)) {
+      const from = code.indexOf(`const ${id} = (() => {`);
+      if (from < 0) continue;
+      const to = code.indexOf('\n})();', from);
+      let hero = code.slice(from, to);
+      for (const name of props) {
+        const was = new RegExp(`const ${name} = `);
+        if (!was.test(hero)) throw new Error(`${id} has no ${name}`);
+        hero = hero.replace(was, `const ${name} = ${name === 'float' ? "''" : name === 'glove' ? '(x, y) => E(x, y, 36, 33, d)' : "() => ''"}; const ${name}0 = `);
+      }
+      code = code.slice(0, from) + hero + code.slice(to);
+    }
+    return { contents: code, loader: 'js' };
+  });
+} };
+const shapes = await build({ entryPoints: ['tools/heroes/shapes.mjs'], bundle: true, format: 'esm', write: false, plugins: [bare] });
+const { HEROES } = await import('data:text/javascript;base64,' + Buffer.from(shapes.outputFiles[0].contents).toString('base64'));
 const W = 58;
 const H = 68;
 /** The feet are the ellipses with claws or without that `foot` in lib.mjs draws: the last one is the kicking one. */
@@ -32,6 +57,7 @@ function pose(id, p) {
     const leg = p.view === 'side' && p.lean > -40 ? `<path d="M${+last[1] - 6},496 L${x},${y - 4}" stroke="${color}" stroke-width="40" stroke-linecap="round"/>` : '';
     svg = svg.replace(last[0], leg + G(`translate(${x},${y}) rotate(${r}) scale(${k})`, last[3]));
   }
+  if (id === 'shark') svg = G('translate(0,26)', svg);
   const lean = last ? p.lean : p.lean * 1.4;
   const fit = p.lean === -52 ? 'translate(128,40) scale(.74)' : '';
   return `<g transform="${fit} rotate(${lean},250,540)">${svg}</g>`;
@@ -40,6 +66,10 @@ const jobs = Object.keys(SKILLS).filter((id) => id !== 'badger').flatMap((id) =>
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="680" viewBox="-40 -80 580 680">${pose(id, p)}</svg>`;
   return { id, name, svg, colors: [...new Set(svg.match(/#[0-9a-f]{6}\b/g))] };
 }));
+for (const id of Object.keys(LEFT_AT_HOME)) for (const [dir, view] of Object.entries({ down: 'front', right: 'side', up: 'back' })) for (const step of [0, 1, 2]) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="680" viewBox="-40 -80 580 680">${id === 'shark' ? G('translate(0,26)', HEROES[id][view]({ step })) : HEROES[id][view]({ step })}</svg>`;
+  jobs.push({ id, name: `${dir}-${step}`, svg, colors: [...new Set(svg.match(/#[0-9a-f]{6}\b/g))] });
+}
 const browser = await chromium.launch();
 const page = await browser.newPage();
 const urls = await page.evaluate(async ([jobs, W, H]) => {

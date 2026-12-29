@@ -1,8 +1,8 @@
-// The football: the rules on their own, then the page with a keyboard and on an emulated phone.
-// Needs `node build.mjs --football` first. `rules`, `keys` or `touch` runs one part.
+// The football: the rules on their own, then the page with a keyboard, on emulated phones and in every language.
+// Needs `node build.mjs --football` first. `rules`, `keys`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 mkdirSync('test/out', { recursive: true });
@@ -110,7 +110,7 @@ if (part('rules')) {
   }
 }
 
-const browser = part('keys') || part('touch') ? await chromium.launch() : null;
+const browser = part('keys') || part('touch') || part('words') ? await chromium.launch() : null;
 const ready = async (page) => { await page.goto(URL_); await page.waitForFunction(() => window.football?.mode === 'title'); };
 const S = (page, f, a) => page.evaluate(`(${f})(window.football, ${JSON.stringify(a ?? null)})`);
 /** Lets the computer play on until something happens. */
@@ -181,8 +181,14 @@ if (part('touch')) for (const [name, size] of [['iPhone 14', { width: 844, heigh
   await page.screenshot({ path: `test/out/football-title-${size.width}.png` });
   const seen = await page.locator('#start').boundingBox();
   await page.locator('#start').scrollIntoViewIfNeeded();
+  check(`${label}no list of games to go back to, for there is none`, !(await page.locator('#title a.hall').isVisible()));
   check(`${label}the button to begin is in view`, !!seen && seen.y + seen.height <= size.height, seen ? Math.round(seen.y + seen.height) : '');
   await page.tap('#start');
+  if (size.width < size.height) {
+    check(`${label}an upright phone is asked to turn, and may refuse`, (await S(page, `(f) => f.mode`)) === 'turn');
+    await page.screenshot({ path: 'test/out/football-turn.png' });
+    await page.tap('#upright');
+  }
   await S(page, `(f) => { const s = f.sim.s; s.set.team = 0; s.set.taker = 9; s.set.since = 47; }`);
   await page.waitForFunction(() => window.football.sim.s.set?.ready);
   await down(2, ...(await middle('#b-pass'))); await page.waitForTimeout(60); await lift(2);
@@ -204,6 +210,59 @@ if (part('touch')) for (const [name, size] of [['iPhone 14', { width: 844, heigh
   check(`${label}the pause button pauses, no errors`, (await S(page, `(f) => f.mode`)) === 'pause' && !errors.length, errors.join('; '));
   await page.screenshot({ path: `test/out/football-pause-${size.width}.png` });
   await context.close();
+}
+// Every language, with the link to the list of games that only the website has.
+if (part('words')) for (const lang of ['zh-CN', 'en', 'fr', 'de', 'pt-BR']) {
+  const file = `dist-football/words-${lang}.html`;
+  writeFileSync(file, readFileSync('dist-football/index.html', 'utf8').replace('<html lang="zh-CN"', `<html lang="${lang}" data-hall="games.html"`));
+  const wrong = [];
+  for (const [w, h, phone] of [[1280, 720, false], [844, 390, true], [667, 375, true], [390, 844, true]]) {
+    const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => wrong.push(e.message));
+    await page.goto(pathToFileURL(file).href);
+    await page.waitForFunction(() => window.football?.mode === 'title');
+    const look = async (what) => {
+      // What sticks out of its box or off the screen, and Chinese where none should be.
+      wrong.push(...(await page.evaluate(([zh, what]) => {
+        const out = [];
+        for (const el of document.querySelectorAll('button, a, #pad [data-b], .panel, #tip, #big, #small, h1, h2, #score, td')) {
+          const r = el.getBoundingClientRect();
+          if (!r.width || getComputedStyle(el).display === 'none') continue;
+          if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth || r.left < -1 || r.right > innerWidth + 1) out.push(`${what} ${innerWidth}: ${el.id || el.className || el.tagName} "${el.textContent.trim().slice(0, 24)}"`);
+        }
+        if (!zh && /[\u4e00-\u9fff]/.test(document.body.innerText)) out.push(`${what}: Chinese`);
+        return out;
+      }, [lang === 'zh-CN', what])));
+    };
+    await look('title');
+    const start = await page.locator('#start').boundingBox();
+    if (start.y + start.height > h) wrong.push(`title ${w}: the button to begin is out of sight`);
+    if (lang === 'fr' || lang === 'de') await page.screenshot({ path: `test/out/football-${lang}-${w}.png` });
+    await page.click('#start');
+    if (h > w) { await look('turn'); await page.click('#upright'); }
+    for (const kind of ['kickoff', 'throw', 'goalkick', 'corner', 'free', 'penalty']) {
+      await S(page, `(f, k) => { const s = f.sim.s; f.sim.begin(k, 0, k === 'corner' ? 95 : k === 'penalty' ? 85.5 : 60, k === 'throw' ? 0 : 31); s.set.since = 47; f.step(33); }`, kind);
+      await page.waitForTimeout(60);
+      await look(kind);
+    }
+    // Without the ball the buttons say something else.
+    await S(page, `(f) => { const s = f.sim.s; s.phase = 'play'; s.set = null; s.ball.held = 20; s.last = s.touched = 20; }`);
+    await page.waitForTimeout(80);
+    await look('without');
+    if (phone && w > h && (lang === 'de' || lang === 'pt-BR')) await page.screenshot({ path: `test/out/football-${lang}-play-${w}.png` });
+    await page.evaluate(() => document.getElementById('hold').click());
+    await look('pause');
+    if (lang === 'fr') await page.screenshot({ path: `test/out/football-pause-fr-${w}.png` });
+    await page.click('#on');
+    await S(page, `(f) => { f.sim.s.half = 2; f.sim.s.phase = 'play'; f.sim.s.set = null; f.sim.whistleEnd(); }`);
+    await page.waitForFunction(() => window.football.mode === 'done', null, { timeout: 8000 });
+    await look('done');
+    if ((await page.locator('#done a.hall').getAttribute('href')) !== 'games.html' || !(await page.locator('#done a.hall').isVisible())) wrong.push('no way back to the list');
+    await context.close();
+  }
+  rmSync(file);
+  check(`${lang}: every word fits, on four screens`, !wrong.length, [...new Set(wrong)].slice(0, 8).join('\n      '));
 }
 await browser?.close();
 console.log(failures ? `${failures} failed` : 'all passed');
