@@ -74,7 +74,7 @@ export class View {
   insets: Insets = { t: 0, r: 0, b: 0, l: 0 };
   private w = 1;
   private h = 1;
-  private eye: Eye = { x: 0, y: 60, z: 0, yaw: 0, pitch: -Math.PI / 2, fov: 30 };
+  eye: Eye = { x: 0, y: 60, z: 0, yaw: 0, pitch: -Math.PI / 2, fov: 30 };
   private follow = { x: 0, y: 0, angle: 0, tilt: 0.4 };
   private fresh = true;
   /** How many pixels a unit is, from above. */
@@ -263,7 +263,7 @@ export class View {
     f.angle += all || (!moved && Math.abs(short) < 0.12) ? short : near(short, moved ? 5 : 12);
     f.tilt += all ? p.tilt - f.tilt : near(p.tilt - f.tilt, 12);
     const want = this.deep ? 1 : 0;
-    this.depth = all ? want : want > this.depth ? Math.min(1, this.depth + dt * 1.8) : Math.max(0, this.depth - dt * 1.8);
+    this.depth = all ? want : want > this.depth ? Math.min(want, this.depth + dt * 1.8) : Math.max(want, this.depth - dt * 1.8);
     this.fresh = false;
     const k = this.depth * this.depth * (3 - 2 * this.depth), a = this.above(), b = this.behind(), way = b.yaw - a.yaw, yaw = way - Math.round(way / (Math.PI * 2)) * Math.PI * 2, mix = (u: number, v: number) => u + (v - u) * k;
     this.eye = { x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), yaw: a.yaw + yaw * k, pitch: mix(a.pitch, b.pitch), fov: mix(a.fov, b.fov) };

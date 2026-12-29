@@ -500,7 +500,7 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 和规则书不同的地方：中式八球在没分组时一杆打进两组球，仍算没分组；没有球进袋也没有球碰库算犯规（规则书写了“必须”，但没列进犯规表）；不做跳球。
 - 调电脑难度看 `LEVELS`，再跑 `node tools/pool/balance.mjs [nine|eight|snooker|snooker6] [局数] [难度 0-2] [难度 0-2]`，电脑互打，不代表真人。
 - 现在只有中文，字都在 `words.ts`。没做：练习、回放、联机。
-- 测试：`node test/pool.mjs`，加 `rules`、`mouse`、`games`、`touch`、`pad` 或 `sizes` 只跑一部分，几部分可以同时跑。真手机、Safari 和真手柄没测过。
+- 测试：`node test/pool.mjs`，加 `rules`、`mouse`、`camera`、`games`、`touch`、`pad` 或 `sizes` 只跑一部分，几部分可以同时跑。真手机、Safari 和真手柄没测过。
 - 手机和平板：竖屏、横屏都能玩。触屏时点一下“爬”就抓住并自己往上爬，按“跳”松手；旁边有东西可爬时“爬”变蓝。触摸监听必须装在 `document.body` 上，只装在 `window` 上时 iPhone 不会把触摸送进 iframe。改界面或文字后跑 `page`，它用五种语言在八种屏幕尺寸上检查按钮有没有出屏或被挡住。
 
 ## 全员上线（1 对 1 到 4 对 4 守线，小样）

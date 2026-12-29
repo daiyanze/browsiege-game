@@ -1,5 +1,5 @@
 // The billiards: how balls move and the three sets of rules on their own, then the page with a mouse, a gamepad
-// and a finger. Needs `node build.mjs --pool` first. `rules`, `mouse`, `games`, `touch`, `pad`
+// and a finger. Needs `node build.mjs --pool` first. `rules`, `mouse`, `camera`, `games`, `touch`, `pad`
 // or `sizes` runs one part.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
@@ -139,6 +139,17 @@ if (only !== 'rules') {
     check('what was chosen is kept', await page.evaluate(() => pool.set.kind === 'eight' && pool.set.two && pool.set.deep), await page.evaluate(() => JSON.stringify([pool.set, localStorage.getItem('pool')])));
     await c.close();
   }
+  if (part('camera')) await Promise.all(['roll', 'aim'].map(async (when) => {
+    // Changing the view in the middle of a game: the camera gets there and then stands still, both ways.
+    const [c, page] = await open({ viewport: { width: 640, height: 400 } }, { kind: 'nine', two: true });
+    await page.goto(url); await start(page); await page.evaluate(() => pool.begin(5)); await page.waitForTimeout(300);
+    if (when === 'roll') { await page.evaluate(() => pool.strike(0.9)); await toStep(page, ['roll']); }
+    const shake = () => page.evaluate(() => new Promise((done) => { const seen = []; const go = () => { const e = pool.view.eye; seen.push([e.x, e.y, e.z, e.yaw, e.pitch, e.fov]); if (seen.length < 20) requestAnimationFrame(go); else done(Math.max(...seen[0].map((_, i) => Math.max(...seen.map((s) => s[i])) - Math.min(...seen.map((s) => s[i]))))); }; go(); }));
+    const all = [];
+    for (let i = 0; i < 2; i++) { await page.keyboard.press('v'); await page.waitForTimeout(3500); all.push(await shake()); }
+    check(`the camera stands still after a change of view (${when})`, all.every((d) => d < 0.002), all.map((d) => d.toFixed(4)).join(' '));
+    await c.close();
+  }));
   if (part('games')) await Promise.all(KINDS.map(async (kind) => {
     // The computer against a player who always hits the ball in front of them, until somebody has won.
     const [c, page] = await open({ viewport: { width: 640, height: 400 } }, { kind, race: { [kind]: 1 }, reds: 6, level: 2 });

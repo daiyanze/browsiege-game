@@ -71,7 +71,7 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
 /** The balls are still: whoever comes now may play. */
 function ready(): void {
   const { s } = match;
-  pull = 0; drawing = ''; push = false; plan = null; mind = null; guideKey = '';
+  pull = 0; drawing = ''; push = false; moved = false; plan = null; mind = null; guideKey = '';
   aim.side = aim.high = 0;
   $('ask').hidden = true;
   if (s.phase === 'choose') { step = 'choose'; wait = isBot(s.turn) ? 1.3 : 0.7; }
@@ -183,6 +183,8 @@ document.body.addEventListener('touchstart', () => setTouch(true), { capture: tr
 const cloth = $('stage');
 let finger: { id: number; what: 'ball' | 'aim' | 'draw'; x: number; y: number; x0: number; y0: number; at: number; far: number } | null = null;
 let mouse = { x: -1, y: -1 };
+/** It has been moved since the view or the turn changed. One that only lies at the edge must not turn anything. */
+let moved = false;
 const towards = (x: number, y: number): number | null => { const p = view.ground(x, y); return p ? Math.atan2(p[1] - match.cue.y, p[0] - match.cue.x) : null; };
 const turn = (by: number) => { aim.angle += by; };
 cloth.addEventListener('pointerdown', (e) => {
@@ -201,7 +203,7 @@ cloth.addEventListener('pointermove', (e) => {
   if (!mine()) return;
   if (!finger) {
     if (e.pointerType !== 'mouse' || drawing) return;
-    if (view.deep) { turn(dx * (e.shiftKey ? 0.0003 : 0.0022)); tilt = clamp(tilt + dy * 0.002, 0.14, 1.25); }
+    if (view.deep) { moved = true; turn(dx * (e.shiftKey ? 0.0003 : 0.0022)); tilt = clamp(tilt + dy * 0.002, 0.14, 1.25); }
     else if (e.shiftKey) { const a = towards(e.clientX - dx, e.clientY - dy), b = towards(e.clientX, e.clientY); if (a !== null && b !== null) turn(Math.atan2(Math.sin(b - a), Math.cos(b - a)) * 0.12); }
     else { const a = towards(e.clientX, e.clientY); if (a !== null) aim.angle = a; }
     return;
@@ -231,6 +233,8 @@ const lift = (e: PointerEvent) => {
   // A tap from above points straight at it.
   else if (f.what === 'aim' && f.far < 8 && !view.deep && mine() && e.type === 'pointerup') { const a = towards(e.clientX, e.clientY); if (a !== null) aim.angle = a; }
 };
+// Coming back from a button it may be somewhere else; that is no turn.
+cloth.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !finger) mouse = { x: e.clientX, y: e.clientY }; });
 cloth.addEventListener('pointerup', lift);
 cloth.addEventListener('pointercancel', lift);
 cloth.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -305,7 +309,7 @@ function hands(dt: number): void {
   if (far > 1) { aim.side /= far; aim.high /= far; }
   if (drawing === 'key') { pull += chargeUp * dt * 0.75; if (pull >= 1) { pull = 1; chargeUp = -1; } else if (pull <= 0) { pull = 0; chargeUp = 1; } }
   // At the edge of the window a mouse can go no further, but the aim must.
-  if (view.deep && !touch && !drawing && !pad.active && mouse.x >= 0 && cloth.matches(':hover')) { if (mouse.x < 24) turn(-dt * 0.9); else if (mouse.x > innerWidth - 24) turn(dt * 0.9); }
+  if (view.deep && !touch && !drawing && !pad.active && moved && mouse.y > view.insets.t && mouse.y < innerHeight - view.insets.b && cloth.matches(':hover')) { if (mouse.x < 24) turn(-dt * 0.9); else if (mouse.x > innerWidth - 24) turn(dt * 0.9); }
 }
 
 // ---- screens ------------------------------------------------------------------------------------------------
@@ -321,7 +325,7 @@ function show(next: Mode): void {
 function pause(): void { show('pause'); $('on').focus(); }
 function resume(): void { show('play'); hud(); }
 function mute(): void { sound.muted = set.muted = !sound.muted; save(); $('mute').textContent = sound.muted ? T.loud : T.mute; }
-function swapView(): void { if (mode !== 'play') return; view.deep = set.deep = !view.deep; save(); hud(); }
+function swapView(): void { if (mode !== 'play') return; view.deep = set.deep = !view.deep; moved = false; save(); hud(); }
 function togglePush(): void { if (mine() && match.s.canPush) { push = !push; hud(); } }
 
 const face = (h: HeroId) => { const i = document.createElement('img'); i.src = PICTURES[h][1]; i.alt = ''; return i; };
