@@ -1,0 +1,35 @@
+# Releases the game when a new version reaches main: tags it here, and opens the release page with the
+# files in the public repository. A pull request that changes the version is built and checked, not released.
+# A merge that leaves the version alone releases nothing. Everything it does is in tools/release.mjs.
+name: release
+on:
+  push:
+    branches: [main]
+    paths: &paths ['package.json', 'static/manifest.json', 'releases/**', 'tools/release.mjs', '.github/workflows/release.yml']
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: check
+        run: node tools/release.mjs check
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - if: steps.check.outputs.go == 'true'
+        run: npm ci && npx tsc --noEmit && node build.mjs && node tools/release.mjs pack
+      - if: steps.check.outputs.go == 'true' && github.ref == 'refs/heads/main'
+        run: node tools/release.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
