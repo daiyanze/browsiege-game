@@ -1,5 +1,6 @@
 // The card game with hidden partners: the rules on their own, then the page.
 // Needs `node build.mjs --partners` first. `rules` or `page` runs one part.
+import { writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -168,6 +169,35 @@ if (part('page')) {
     check(`${name}: the end shows, no sideways scrolling, no errors`, !wide && !errors.length, errors.join('; '));
     await page.click('#again');
     check(`${name}: another hand begins`, await page.evaluate(() => partners.game.s.hands.flat().length === 52 && partners.game.s.first === 1));
+  }));
+  // Real touches, with the game inside a frame as on a shared page.
+  await Promise.all(['iPhone SE', 'iPhone SE landscape', 'iPhone 13'].map(async (name) => {
+    const { viewport } = devices[name];
+    const page = await (await browser.newContext(devices[name])).newPage();
+    const frame = `test/out/partners-frame-${viewport.width}.html`;
+    writeFileSync(frame, `<meta name="viewport" content="width=device-width"><body style="margin:0"><iframe src="${url}" style="border:0;display:block;width:${viewport.width}px;height:${viewport.height}px"></iframe>`);
+    await page.goto(pathToFileURL(frame).href);
+    const f = page.frames()[1];
+    await f.waitForSelector('#start');
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+    const tap = async (at) => { await touch('touchStart', at); await touch('touchEnd'); };
+    const spot = async (sel) => { const b = await f.locator(sel).boundingBox(); return [b.x + Math.min(b.width / 2, 9), b.y + Math.min(b.height / 2, 11)]; };
+    const up = () => f.evaluate(() => [...document.querySelectorAll('#hand .up')].map((e) => +e.dataset.c));
+    await tap(await spot('#start'));
+    await f.evaluate(() => { const g = partners.Game.of([[28, 24, 20, 16, 12, 5, 49, 8, 0], [29, 25, 21], [30, 26, 22], [31, 27, 23]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); partners.set(g, ['badger', 'fox', 'owl', 'pig']); });
+    await f.waitForFunction(() => partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt'));
+    await tap(await spot('[data-c="5"]')); const one = await up();
+    await tap(await spot('[data-c="5"]')); const none = await up();
+    check(`${name}: a touch picks one card, another puts it back`, one.join() === '5' && !none.length, `${one} / ${none}`);
+    const [a, b] = [await spot('[data-c="28"]'), await spot('[data-c="20"]')];
+    await touch('touchStart', a); for (let i = 1; i <= 8; i++) await touch('touchMove', [a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8]); await touch('touchEnd');
+    const swept = await up();
+    check(`${name}: a finger drawn over three cards picks those three`, swept.length === 3 && [28, 24, 20].every((c) => swept.includes(c)), swept.join());
+    // At once: Chrome gives no click this soon after a drag.
+    await tap(await spot('#acts .go'));
+    check(`${name}: a touch plays them straight away`, await f.waitForFunction(() => partners.game.s.played.length >= 3, null, { timeout: 5000 }).then(() => true, () => false));
+    await page.context().close();
   }));
   await browser.close();
 }

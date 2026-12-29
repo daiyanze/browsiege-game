@@ -10,7 +10,7 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--blue);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
-body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+body{-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation;color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer;background:none}
 button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 h1,h2,h3,p{margin:0}
@@ -19,6 +19,7 @@ h1,h2,h3,p{margin:0}
 .plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
 /* ---- a card ---- */
 .card{position:relative;display:block;flex:none;width:var(--c,var(--w));aspect-ratio:5/7;border-radius:calc(var(--c,var(--w))*.11);background:var(--paper);color:var(--ink);box-shadow:0 0 0 1.5px var(--ink);font-weight:900;text-align:left}
+.card>*{pointer-events:none}
 .card.red{color:var(--red)}
 .card>b{position:absolute;left:7%;top:3%;font-size:calc(var(--c,var(--w))*.36);line-height:1.05;letter-spacing:-.08em}
 .card>b.wide{letter-spacing:-.13em;font-size:calc(var(--c,var(--w))*.32);left:5%}
@@ -34,6 +35,7 @@ h1,h2,h3,p{margin:0}
 #bar{display:flex;align-items:center;gap:6px;height:48px;padding:0 8px 0 14px;background:var(--ink)}
 #bar b{font-size:16px;white-space:nowrap}
 #bar>button{min-height:36px;padding:0 12px;border-radius:9px;font-weight:700;font-size:14px;color:#d5dcff;white-space:nowrap}
+#bar svg{display:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #bar>button:hover{background:var(--deep)}
 #times{padding:1px 10px;border-radius:9px;background:var(--hot);font-weight:900}
 #tens{display:flex;gap:8px;margin:0 auto;--c:25px}
@@ -80,6 +82,8 @@ h1,h2,h3,p{margin:0}
 #acts .go{background:var(--hot);box-shadow:0 4px 0 #a3134a}#acts .go:active{translate:0 3px;box-shadow:none}#acts button:disabled{opacity:.42;cursor:default;box-shadow:none}
 #row{display:flex;align-items:end;gap:18px;max-width:100%}
 #hand{display:flex;padding-top:20px;touch-action:none}
+#hand>div{display:contents}
+#hand>div+div>.card:first-child{margin-left:calc(var(--w)*-.24)}#hand>div+div>.card.same:first-child{margin-left:calc(var(--w)*-.5)}
 #hand .card{--c:var(--w);transition:translate .1s,filter .15s;cursor:pointer}
 #hand .card+.card{margin-left:calc(var(--w)*-.24)}
 #hand .card+.card.same{margin-left:calc(var(--w)*-.5)}
@@ -90,10 +94,12 @@ h1,h2,h3,p{margin:0}
 /* ---- pages over it ---- */
 .page{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;-webkit-overflow-scrolling:touch}
 #title{background:var(--blue)}#done,#rules{background:#1b2a8a}
+#done .row,#rules .row{position:sticky;bottom:calc(-20px - var(--b));width:100%;padding:10px 0 calc(14px + var(--b));background:#1b2a8a}
 h1{font-size:clamp(42px,10vmin,86px);line-height:1.05;font-weight:900;text-shadow:0 .06em 0 var(--hot)}
 h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 .lead{font-size:18px;font-weight:600;text-wrap:balance}
 #show{--c:92px;display:flex}#show .card{rotate:-7deg}#show .card+.card{margin-left:-22px;rotate:8deg}
+#b-mute.off .on,#b-mute:not(.off) .off{display:none}
 #heroes{display:grid;grid-template-columns:repeat(12,1fr);gap:7px;width:min(880px,100%)}
 #heroes button{display:grid;justify-items:center;border-radius:11px;background:var(--paper);padding:3px 0}
 #heroes img{width:44px;height:51px;image-rendering:pixelated}
@@ -111,33 +117,59 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 #list div{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;--c:40px}
 @media(max-width:900px){#board{grid-template-columns:minmax(120px,170px) minmax(0,1fr) minmax(120px,170px);padding:12px}.who img{width:44px;height:51px}#s2 .did{left:calc(50% + 100px)}}
 @media(max-height:640px){.who img{width:44px;height:51px}#board{padding:8px 14px;margin-top:8px}#show{display:none}.page{gap:12px}#pile{gap:6px;--c:calc(var(--w)*.95)}}
-/* A phone lying down. */
-@media(orientation:landscape) and (max-height:500px){
-:root{--w:clamp(46px,min(7.6vw,17vh),66px)}
-#bar{height:38px}#bar>button{min-height:34px}#tens>span{padding:1px 8px 1px 3px}#tens{--c:21px}
-#board{padding:5px 8px;margin-top:4px;border-radius:14px;gap:2px 8px}
-.who{padding:2px 9px 3px 4px;column-gap:6px;border-radius:12px}.who img{width:36px;height:42px}.who b,.count{font-size:13px;line-height:1.2}.side{font-size:12px;line-height:1.3}.count i{display:none}
-.seat{gap:3px}.did{--c:26px;min-height:22px}.did em{font-size:13px}#s2 .did{left:calc(50% + 78px)}
-#pile{gap:0}#pile em{position:relative;font-size:14px;padding:1px 10px;margin-bottom:-6px}#pile p{font-size:14px}#pile .fan{order:-1}#pile em{margin:-13px 0 0}
-#my{display:none}#me{gap:0;padding:0 8px 6px}#line{min-height:46px}#acts button{min-height:42px;padding:0 20px;font-size:16px}#acts .go{box-shadow:none}#hand{padding-top:13px}#hand .card.up{translate:0 -12px}#say{font-size:14px}
-#heroes{grid-template-columns:repeat(18,1fr);gap:4px}#heroes img{width:32px;height:37px}#title h1{font-size:34px}
-.end{padding:2px 14px 2px 8px;--c:28px}.end img{width:32px;height:37px}#ends{gap:4px}.end i small{display:inline;margin-right:6px}#done{gap:7px}#done h2{font-size:26px}#done .big{min-height:46px}.end i{font-size:18px}
+/* ---- phones: signs instead of words in the bar ---- */
+@media(max-width:700px),(max-height:500px){
+#bar svg{display:block}#bar>button{display:grid;place-items:center;width:44px;height:44px;padding:0}#bar>button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.who{grid-template-columns:auto minmax(0,1fr);column-gap:5px;padding:4px 6px 5px 3px;border-radius:13px}.who img{width:38px;height:45px}
+.who b,.count{font-size:14px;line-height:1.2;overflow-wrap:normal}.side{font-size:12px;line-height:1.35;padding:0 6px;white-space:nowrap}.count i{display:none}
+.did em{font-size:14px}
+#my{display:none}#title{gap:14px}
 }
+/* Lying down: the buttons stand to the right of the hand, under the thumb. */
+@media(orientation:landscape) and (max-height:500px){
+:root{--w:clamp(48px,min(7.6vw,19vh),72px)}
+#bar{height:36px;padding-left:10px}#bar>button{height:36px;width:48px}#bar b{font-size:14px}#tens{--c:20px}#tens>span{padding:1px 8px 1px 3px}#tens img{width:22px;height:26px}
+#board{padding:5px 10px 4px;margin-top:4px;border-radius:14px;gap:2px 8px;grid-template-columns:minmax(118px,1fr) minmax(0,1.7fr) minmax(118px,1fr)}
+.who{padding:2px 8px 3px 3px}.who img{width:34px;height:40px}.who b,.count{font-size:13px}
+.seat{gap:3px;align-content:start}.did{--c:24px;min-height:22px}.did em{font-size:13px;padding:0 10px}#s2 .did{left:calc(50% + 72px)}
+#pile{gap:0;--c:clamp(38px,15.5vh,66px)}#pile em{position:relative;font-size:14px;padding:0 10px;margin:-12px 0 0;background:var(--ink)}#pile p{font-size:14px}
+#me{grid-template:"s a" auto "h a" 1fr/minmax(0,1fr) auto;gap:0 10px;padding:2px 10px 7px;align-items:end}
+#line{display:contents}#say{grid-area:s;font-size:14px;line-height:1.25;min-height:19px;align-self:center;max-width:none}
+#acts{grid-area:a;flex-direction:column;gap:5px;align-self:end;width:clamp(92px,15vw,132px)}#acts button{min-height:0;height:clamp(37px,12.5vh,46px);padding:0 6px;font-size:16px;border-radius:11px}#acts .go{box-shadow:none}
+#row{grid-area:h;justify-self:center}#hand{padding-top:11px}#hand .card.up{translate:0 -10px}
+#hand .card+.card,#hand>div+div>.card:first-child{margin-left:calc(var(--w)*-.3)}#hand .card+.card.same,#hand>div+div>.card.same:first-child{margin-left:calc(var(--w)*-.38)}
+#title{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:10px 12px}#title h1{font-size:32px;width:100%}#title .lead{width:100%;font-size:15px}
+#heroes{grid-template-columns:repeat(18,1fr);gap:4px}#heroes img{width:32px;height:37px}
+.end{padding:2px 14px 2px 8px;--c:28px}.end img{width:32px;height:37px}#ends{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;max-width:820px}.end{grid-template-columns:34px minmax(0,1fr) auto auto;gap:2px 9px}.end>span{display:none}.end i small{display:inline;margin-right:5px;white-space:nowrap}#done{gap:6px;padding-top:calc(8px + var(--t))}#done h2{font-size:24px}#done .lead{font-size:15px}.big{min-height:46px}.end i{font-size:18px}
+#done .row{padding:6px 0 calc(8px + var(--b))}
+}
+/* Very low screens: Pass and Hint share a row, everything a size smaller. */
+@media(orientation:landscape) and (max-height:320px){#title .lead{display:none}
+:root{--w:clamp(42px,min(7.4vw,16.5vh),54px)}#bar,#bar>button{height:32px;min-height:0}#board{margin-top:2px;padding:3px 8px}#pile{--c:clamp(33px,13vh,42px)}
+#acts{flex-flow:row wrap;width:clamp(124px,24vw,160px)}#acts button{flex:1 1 40%;height:40px;font-size:15px}#acts :nth-child(3),#acts:not(:has(:nth-child(3))) button{flex-basis:100%}
+#me{padding-bottom:5px}#hand{padding-top:9px}#hand .card.up{translate:0 -8px}}
+@media(orientation:landscape) and (max-height:500px) and (max-width:640px){.end{grid-template-columns:minmax(0,1fr) auto auto;padding-left:12px}.end img{display:none}}
 /* Upright: the three in a row, the cards below them, the hand in two rows. */
 @media(orientation:portrait) and (max-width:700px){
-:root{--w:min(14.2vw,11vh,84px)}
-#bar{padding-left:8px;gap:2px}#bar>b{display:none}#bar>button{padding:0 8px}#tens{margin:0 auto 0 0;gap:4px}#tens>span{padding-right:6px}
-#board{grid-template:"l t r" auto "p p p" 1fr/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);padding:8px 6px;gap:4px 6px;width:calc(100% - 12px);margin-top:6px;border-radius:16px}
-.seat{align-content:start;gap:5px}
-.who{grid-template-columns:1fr;justify-items:center;width:100%;padding:3px 2px 6px;border-radius:14px}.who img{grid-row:auto;width:51px;height:60px}.who b{font-size:14px}.count{font-size:14px}.count i{display:none}.side{justify-self:center}
+:root{--w:clamp(44px,min(14.6vw,12.4vh),86px)}
+#bar{padding:0 2px 0 8px;gap:0}#bar>b{display:none}#tens{margin:0 auto 0 0;gap:6px}#times{margin-right:4px}
+#board{grid-template:"l t r" auto "p p p" 1fr/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);padding:7px 6px;gap:2px 5px;width:calc(100% - 10px);margin-top:5px;border-radius:16px}
+.seat{align-content:start;gap:4px}.who{width:100%}
 .did{--c:25px;min-height:35px}#s2 .did{position:static}
 .did .fan .card+.card,.fan.many .card+.card{margin-left:calc(var(--c)*-.67)}
-#pile{gap:7px;--c:calc(var(--w)*1.12)}#pile em{font-size:16px;padding:2px 12px}
-#my{display:none}#me{padding:0 4px 12px;gap:4px}#line{flex-direction:column;gap:6px;min-height:82px}#acts{width:100%;justify-content:center}#acts button{flex:1;max-width:170px;padding:0 6px}
-#hand{flex-wrap:wrap;justify-content:center;padding:14px 0 calc(var(--w)*.42);width:100%}#hand .card,#hand .card+.card{margin:0 calc(var(--w)*-.02) calc(var(--w)*-.42)}#hand .card.up{translate:0 -12px}
-#heroes{grid-template-columns:repeat(9,1fr);gap:5px}#heroes img{width:33px;height:38px}#title{gap:16px}.page{gap:13px}#show{--c:70px}
+#pile{gap:6px;--c:clamp(46px,min(16vw,11.5vh),92px)}#pile em{font-size:16px;padding:2px 12px}#pile p{font-size:16px}
+#me{padding:2px 4px 10px;gap:2px}#line{flex-direction:column;gap:5px;min-height:0;padding-top:4px}#say{min-height:23px;line-height:1.35;padding:0 8px}#acts{width:100%;justify-content:center;gap:8px;padding:0 4px}#acts button{flex:1;max-width:190px;min-height:46px;padding:0 6px}
+#row{width:100%}#hand{flex-direction:column;align-items:center;width:100%;padding-top:14px}
+#hand>div{display:flex;justify-content:center}#hand>div+div{margin-top:calc(var(--w)*-.72)}
+#hand>div>.card+.card,#hand>div>.card+.card.same{margin-left:calc(var(--w)*-.06)}#hand>div+div>.card:first-child,#hand>div+div>.card.same:first-child{margin-left:0}
+#hand .card.up{translate:0 -11px}
+#heroes{grid-template-columns:repeat(9,1fr);gap:5px}#heroes img{width:33px;height:38px}#show{--c:70px}
 .end{grid-template-columns:44px 1fr auto auto;gap:2px 10px}.end .fan,.end>span{grid-column:1/-1;grid-row:2}.end>span{display:none}
+#title .big{padding:0 30px}
 }
+@media(orientation:portrait) and (max-width:385px){.who{column-gap:3px;padding:4px 3px 5px 2px}.who img{width:32px;height:38px}.side{padding:0 4px}}
+@media(orientation:portrait) and (max-width:350px){.who{column-gap:2px;padding:4px 3px 5px 1px}.who img{width:29px;height:34px}.side{padding:0 4px;font-size:11.5px}}
+@media(orientation:portrait) and (max-width:700px) and (max-height:600px){#title h1{font-size:30px}#title .lead{font-size:15px}#title{gap:9px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#hand>div+div{margin-top:calc(var(--w)*-.8)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -152,12 +184,12 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 <div class="row"><div id="levels" role="group"></div><button id="start" class="big" data-t="start"></button></div>
 <div class="row"><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain" data-t="other"></button></div></main>
 <section id="game" hidden>
-<div id="bar"><b data-t="title"></b><div id="tens"></div><span id="times" hidden></span><button id="b-rules" data-t="rules"></button><button id="b-mute"></button><button id="b-quit" data-t="quit"></button></div>
+<div id="bar"><b data-t="title"></b><div id="tens"></div><span id="times" hidden></span><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-mute"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
 <div id="board"><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div id="pile"></div><div class="seat" id="s1"></div></div>
 <div id="me"><div id="line"><p id="say" role="status"></p><div id="acts"></div></div><div id="row"><div id="my"></div><div id="hand"></div></div></div>
 </section>
 <section id="done" class="page" hidden><h2 id="result"></h2><p id="why" class="lead"></p><div id="ends"></div><div class="row"><button id="again" class="big" data-t="again"></button><button id="home" class="plain" data-t="quit"></button></div></section>
-<section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><button id="close" class="big" data-t="close"></button></section>
+<section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><div class="row"><button id="close" class="big" data-t="close"></button></div></section>
 <script src="partners.js"></script>
 </body>
 </html>

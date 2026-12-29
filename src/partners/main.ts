@@ -149,7 +149,7 @@ function drawHand(): void {
   const asked = g.s.ask === ME && g.s.phase === 'play' && resting && g.s.top;
   const useful = asked ? new Set(g.moves().flat().map(rank)) : null;
   const cards = sorted(g.s.hands[ME]).reverse();
-  $('hand').replaceChildren(...cards.map((c, i) => {
+  const buttons = cards.map((c, i) => {
     const b = card(c, true);
     b.dataset.c = String(c);
     b.style.setProperty('--i', String(i));
@@ -161,7 +161,10 @@ function drawHand(): void {
     b.onclick = (e) => { if (!e.detail) pick(c, !picked.has(c)); };
     if (focus === String(c)) queueMicrotask(() => b.focus());
     return b;
-  }));
+  });
+  // Upright phones show the halves as two rows, everybody else as one.
+  const half = cards.length > 7 ? Math.ceil(cards.length / 2) : cards.length;
+  $('hand').replaceChildren(...[buttons.slice(0, half), buttons.slice(half)].filter((h) => h.length).map((h) => { const d = el('div'); d.append(...h); return d; }));
 }
 function pick(c: Card, on: boolean): void {
   if (picked.has(c) === on) return;
@@ -177,8 +180,18 @@ function pick(c: Card, on: boolean): void {
 let sweep: boolean | null = null;
 const cardAt = (e: PointerEvent) => { const b = (document.elementFromPoint(e.clientX, e.clientY)?.closest('#hand .card') as HTMLElement | null); return b ? Number(b.dataset.c) : -1; };
 $('hand').addEventListener('pointerdown', (e) => { const c = cardAt(e); if (c < 0 || e.button) return; $('hand').classList.remove('dealt'); sweep = !picked.has(c); pick(c, sweep); });
-addEventListener('pointermove', (e) => { if (sweep === null) return; const c = cardAt(e); if (c >= 0) pick(c, sweep); });
-for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { sweep = null; });
+// On the body, not the window: Safari on phones sends no touches into a frame that only listens on its window.
+document.body.addEventListener('touchstart', () => sound.wake(), { passive: true });
+document.body.addEventListener('pointermove', (e) => { if (sweep === null) return; const c = cardAt(e); if (c >= 0) pick(c, sweep); });
+for (const end of ['pointerup', 'pointercancel']) document.body.addEventListener(end, () => { sweep = null; });
+// Chrome gives no click for a tap that follows closely on a drag, so Play would miss right after a sweep. The finger lifting counts instead.
+$('acts').addEventListener('touchend', (e) => {
+  const b = (e.target as HTMLElement).closest('button');
+  const t = e.changedTouches[0];
+  if (!b || b.disabled || !b.contains(document.elementFromPoint(t.clientX, t.clientY))) return;
+  e.preventDefault();
+  b.click();
+}, { passive: false });
 function button(text: string, go: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = go; return b; }
 function drawActs(): void {
   const g = game!;
@@ -320,7 +333,8 @@ function talk(): void {
   T = WORDS[lang];
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
-  $('b-mute').textContent = sound.muted ? T.unmute : T.mute;
+  $('b-mute').lastElementChild!.textContent = sound.muted ? T.unmute : T.mute;
+  $('b-mute').classList.toggle('off', sound.muted);
   $('levels').setAttribute('aria-label', T.level);
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; talk(); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
   $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
@@ -344,7 +358,7 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.code === 'Escape' && !$('rules').hidden) { $('rules').hidden = true; return; }
   if (!mine()) return;
-  const cards = [...$('hand').children] as HTMLElement[];
+  const cards = [...$('hand').querySelectorAll<HTMLElement>('.card')];
   const at = cards.indexOf(document.activeElement as HTMLElement);
   const moves: Record<string, () => void> = {
     ArrowLeft: () => cards[at < 0 ? cards.length - 1 : (at + cards.length - 1) % cards.length].focus(), ArrowRight: () => cards[(at + 1) % cards.length].focus(),
