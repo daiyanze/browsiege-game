@@ -20,7 +20,7 @@ export const SKILLS: Skill[] = [
 /** How many rounds a group costs: a whole one when others will surely beat it, less than none when it wins one. */
 function cost(kind: Combo['kind'], high: number, n: number): number {
   switch (kind) {
-    case 'single': return high > TWO ? 0.3 : high === TWO ? 0.45 : high === ACE - 1 ? 0.8 : 1.04 - high * 0.012;
+    case 'single': return high === TWO ? 0.3 : high === ACE ? 0.45 : high === ACE - 1 ? 0.8 : 1.04 - high * 0.012;
     case 'pair': return high === TWO ? 0.2 : high === ACE ? 0.4 : high === ACE - 1 ? 0.65 : 1.02 - high * 0.014;
     case 'run': return 0.95 - n * 0.06 - high * 0.02;
     case 'runs': return 0.6 - n * 0.02 - high * 0.02;
@@ -51,7 +51,7 @@ function plan(n: number[], red: number): number {
   for (let k = 1; k <= have; k++) {
     const kind = (['single', 'pair', 'bomb', 'four'] as const)[k - 1];
     const left = r === TEN ? Math.min(red, have - k) : red;
-    without(kind, k === 1 && r === ACE ? TWO + 1 : r, k, () => { n[r] -= k; }, () => { n[r] += k; }, left);
+    without(kind, r, k, () => { n[r] -= k; }, () => { n[r] += k; }, left);
   }
   if (r === TEN && red === 2) without('reds', 0, 2, () => { n[r] -= 2; }, () => { n[r] += 2; }, 0);
   if (r === FOUR && have >= 2 && n[ACE]) without('bomb', TWO + 1, 3, () => { n[FOUR] -= 2; n[ACE]--; }, () => { n[FOUR] += 2; n[ACE]++; });

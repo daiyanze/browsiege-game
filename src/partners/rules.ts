@@ -16,8 +16,6 @@ export const isRed10 = (c: Card) => c === REDS[0] || c === REDS[1];
 export const HOUSE = {
   /** Fewest cards in a run, and fewest pairs in a double run. */
   run: 3, runs: 3,
-  /** As a single card the ace is above the two. In pairs, bombs and fours the two is highest. */
-  singleAce: true,
   /** What every player still holding cards at the end is worth. */
   each: 1,
 };
@@ -32,7 +30,7 @@ export function read(cards: readonly Card[]): Combo | null {
   if (!n) return null;
   const r = cards.map(rank).sort((a, b) => a - b);
   const same = r[0] === r[n - 1];
-  if (n === 1) return { kind: 'single', high: HOUSE.singleAce && r[0] === ACE ? TWO + 1 : r[0], n };
+  if (n === 1) return { kind: 'single', high: r[0], n };
   if (n === 2) {
     if (!same) return null;
     if (cards.every(isRed10)) return { kind: 'reds', high: 0, n };

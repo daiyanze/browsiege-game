@@ -282,7 +282,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 - `node build.mjs --partners` 只生成 `dist-partners/`（`index.html` 和 `partners.js`），直接打开就能玩。
 - `src/partners/rules.ts` 是规则，`bots.ts` 是电脑，`words.ts` 是两种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏。牌面用网页元素画，J、Q、K 是我们的动物。随机数、声音、存档和主循环用 `src/engine/`。
-- 还没定死的规则在 `HOUSE`：龙和双龙最少多长、单张是不是 A 最大、每人几分。
+- 还没定死的规则在 `HOUSE`：龙和双龙最少多长、每人几分。
 - 叉和勾是单张之后的两个阶段 `fork`、`hook`，只问拿着同样牌的那一个人。
 - 每个座位只能拿到 `view()` 给的内容，电脑也一样，所以不会偷看。以后联机也只发这个，不能把整个状态 `s` 发给别人。
 - 本来能亮、能揪、能叉却没做的人，不能让别人看出来：`isPublic()` 为假的不显示，也不占时间。

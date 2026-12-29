@@ -27,7 +27,7 @@ if (part('rules')) {
   check('kinds', kind('3h') === 'single' && kind('3h 3s') === 'pair' && kind('3h 4s 5s') === 'run' && kind('3h 3s 4h 4s 5h 5s') === 'runs' && kind('3h 3s 3d') === 'bomb' && kind('4h 4s Ah') === 'bomb' && kind('3h 3s 3d 3c') === 'four' && kind('10h 10d') === 'reds');
   check('not kinds', !kind('3h 4s') && !kind('Kh As 2s') && !kind('As 2s 3s') && !kind('3h 3s 4h 4s') && !kind('4h As Ah') && !kind('3h 3s 3d 4d'));
   check('a run reaches the ace', kind('Qh Ks As') === 'run' && kind('8s 9s 10h Jd Qs Ks') === 'run');
-  check('single: the ace, then the two', over('As', '2s') && over('2s', 'Ks') && !over('2s', 'As') && !over('10h', 'Js'));
+  check('single: the two, then the ace', over('2s', 'As') && over('As', 'Ks') && !over('As', '2s') && !over('10h', 'Js'));
   check('pairs: the two is highest', over('2s 2h', 'As Ah') && !over('10h 10s', 'Js Jh'));
   check('runs only of one length', over('4h 5h 6h', '3h 4s 5s') && !over('4h 5h 6h 7h', '3h 4s 5s'));
   check('three beat single, pair, run, not double runs', over('3h 3s 3d', 'As') && over('3h 3s 3d', '2s 2h') && over('3h 3s 3d', 'Qh Ks As') && !over('2h 2s 2d', '3h 3s 4h 4s 5h 5s'));
