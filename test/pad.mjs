@@ -358,6 +358,99 @@ await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) =
   await pad.press('east'); check('and the right one goes on', (await now()).state === 'play');
   await pad.unplug(); check('unplugging pauses', (await now()).state === 'paused');
 });
+await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) => {
+  /** Small between the pictures: a tap is short by the clock, and large ones take long here. */
+  const small = () => page.setViewportSize({ width: 480, height: 300 }), shot = async (n) => { await page.setViewportSize({ width: 1280, height: 760 }); await pad.frames(3); await at(n); await small(); await pad.frames(3); };
+  const now = () => page.evaluate(() => { const b = busyline, p = b.sim.s.people[0], c = b.sim.s.cars[p.car]; return { t: performance.now(), state: b.state, look: b.look, yaw: b.yaw, pitch: b.pitch, x: p.x, z: p.z, hand: p.hand, main: p.kit.main, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, run: p.run, hp: p.hp, ground: p.ground, seat: p.seat, car: c && { kind: c.kind, x: c.x, y: c.y, z: c.z, yaw: c.yaw, hp: c.hp } }; });
+  await page.waitForFunction(() => document.querySelector('#cast button'));
+  await page.evaluate(() => { document.querySelector('#set-size [data-v="8"]').click(); });
+  await pad.press('up');
+  check('the list names the buttons', /Ⓛ.*Ⓡ.*LS.*RT.*LT.*X.*Y.*LB RB.*A.*B/.test(await page.textContent('#keys')), await page.textContent('#keys'));
+  await shot('title');
+  await pad.press('south');
+  check('the first button starts with the eyes', (await now()).state === 'play' && (await now()).look === 'eyes' && !(await hidden('#deploy')));
+  await pad.frames(3);
+  check('the way in is marked', (await pad.focus()) === 'enter' && /\(Y\)/.test(await page.textContent('#enter')), `${await pad.focus()} ${await page.textContent('#enter')}`);
+  await page.focus('#kit-job button:nth-child(3)'); await pad.press('right'); await pad.press('south');
+  check('a class is chosen there', /\bY\b/.test(await page.textContent('#about')) && (await page.getAttribute('#kit-job button:nth-child(4)', 'aria-pressed')) === 'true', await page.textContent('#about'));
+  await shot('deploy');
+  // Nobody else acts, and nobody can be hurt.
+  await page.evaluate(() => { const f = busyline.sim.step; busyline.sim.step = function (all) { this.s.people[0].hp &&= 100; return f.call(this, { 0: all[0] }); }; });
+  await pad.press('north'); await pad.frames(5);
+  check('the upper button goes in', (await now()).hp > 0 && (await hidden('#deploy')));
+  await page.evaluate(() => { const p = busyline.sim.s.people[0]; Object.assign(p, { x: 3.5, z: 97.5, y: busyline.sim.ground.ground(3.5, 97.5), safe: 0 }); busyline.face(Math.PI / 2); });
+  await pad.frames(4);
+  const a = await now(); await pad.stick(0, -1, false, 14); const b = await now(); await pad.press('l3'); await pad.frames(8); const r = await now(); await pad.stick(0, 0, false, 4);
+  check('the left stick walks ahead', b.x - a.x > 0.2 && !b.run, (b.x - a.x).toFixed(2));
+  check('pressed it runs until it is let go', r.run && !(await now()).run);
+  const c0 = await now(); await pad.stick(0.5, 0, true, 14); const c = await now(); await pad.stick(1, -0.4, true, 14); const d = await now(); await pad.stick(0, 0, true);
+  check('the right one turns, more when pushed further', c.yaw > c0.yaw && (d.yaw - c.yaw) / (d.t - c.t) > (c.yaw - c0.yaw) / (c.t - c0.t) * 1.6 && d.pitch > c.pitch, `${(c.yaw - c0.yaw).toFixed(2)} ${(d.yaw - c.yaw).toFixed(2)}`);
+  await pad.frames(40); const e = await now(); await pad.hold('r2', true, 6); await pad.hold('r2', false); check('the trigger fires', (await now()).mag < e.mag, `${e.mag} ${(await now()).mag}`);
+  const guns = []; for (let i = 0; i < 5; i++) { await pad.press('r1'); await pad.frames(4); guns.push((await now()).hand); }
+  check('the shoulder goes through all an engineer has', new Set(guns).size === 5 && guns[4] === e.hand && guns[3] === 'rocket', guns.join());
+  await pad.press('l1'); await pad.frames(4); check('and the other one back', (await now()).hand === guns[3]);
+  await pad.press('r1');
+  await pad.hold('east', true, 6); check('the right button ducks', (await now()).duck); await pad.hold('east', false, 20);
+  await pad.press('south'); await pad.frames(3); check('the lower one jumps', !(await now()).ground); await pad.frames(50);
+  await pad.hold('up', true, 20); check('the cross shows the scores', !(await hidden('#score')) && !!(await page.textContent('#score'))); await shot('eyes'); await pad.hold('up', false); check('until it is let go', await hidden('#score'));
+  /** Puts a car beside the player. */
+  const bring = (kind, hp = 1) => page.evaluate(([kind, hp]) => { const { s, ground } = busyline.sim, p = s.people[0], c = s.cars.find((o) => o.kind === kind && o.team === 0); for (const o of s.cars) if (o !== c && Math.hypot(o.x - p.x, o.z - p.z) < 12) o.z -= 40; Object.assign(c, { x: p.x + 2.2, z: p.z, y: ground.ground(p.x + 2.2, p.z), yaw: Math.PI / 2, vx: 0, vy: 0, vz: 0, pace: 0 }); c.hp *= hp; return c.id; }, [kind, hp]);
+  await bring('jeep', 0.5); await pad.frames(3);
+  check('beside a broken car it says both', /Y.*Y/.test(await page.textContent('#tip')), await page.textContent('#tip'));
+  const hurt = await page.evaluate(() => busyline.sim.s.cars.find((o) => o.kind === 'jeep' && o.team === 0).hp);
+  await pad.hold('north', true, 60); const mended = await page.evaluate(() => busyline.sim.s.cars.find((o) => o.kind === 'jeep' && o.team === 0).hp); await pad.hold('north', false, 4);
+  check('held, the upper button repairs', mended > hurt && !(await now()).car, `${hurt} ${mended}`);
+  await pad.hold('north', true, 1); await pad.hold('north', false, 5); let s = await now();
+  check('tapped, it gets in', s.car?.kind === 'jeep' && s.seat === 0 && /Y/.test(await page.textContent('#small')), await page.textContent('#small'));
+  await pad.stick(0.4, -1, false, 50); const far = await now(); await pad.stick(0, 0);
+  check('the left stick drives and steers, and the view comes along', Math.hypot(far.car.x - s.car.x, far.car.z - s.car.z) > 1 && far.car.yaw > s.car.yaw && far.yaw > s.yaw, `${Math.hypot(far.car.x - s.car.x, far.car.z - s.car.z).toFixed(1)} ${(far.car.yaw - s.car.yaw).toFixed(2)} ${(far.yaw - s.yaw).toFixed(2)}`);
+  await shot('car');
+  await pad.press('r1'); await pad.frames(3); check('the shoulder changes seats', (await now()).seat === 1);
+  await pad.press('north'); await pad.frames(4); check('and the upper button gets out', !(await now()).car);
+  await page.evaluate(() => { for (const o of busyline.sim.s.cars) if (o.kind === 'jeep') o.z -= 40; const p = busyline.sim.s.people[0]; Object.assign(p, { x: 3.5, z: 97.5, y: busyline.sim.ground.ground(3.5, 97.5) }); });
+  await bring('heli'); await pad.frames(3); await pad.press('north'); await pad.frames(4); s = await now();
+  await pad.hold('south', true, 70); const high = await now(); await pad.hold('south', false); await pad.hold('east', true, 50); const low = await now(); await pad.hold('east', false);
+  check('a helicopter goes up and down', s.car?.kind === 'heli' && high.car.y > s.car.y + 1 && low.car.y < high.car.y, `${s.car?.kind} ${s.car?.y.toFixed(1)} ${high.car?.y.toFixed(1)} ${low.car?.y.toFixed(1)}`);
+  await pad.press('right'); await pad.frames(4); check('the cross changes the view', (await now()).look === 'above');
+  await pad.press('north'); await page.waitForFunction(() => busyline.sim.s.people[0].ground, null, { timeout: 20000 });
+  await pad.stick(-1, 0, true, 4); await pad.stick(0, 0, true, 2); check('there the stick points', Math.abs(Math.sin((await now()).yaw) + 1) < 0.1, `${(await now()).yaw}`);
+  await shot('above');
+  await pad.press('menu'); check('the menu button pauses', (await now()).state === 'paused'); await shot('pause');
+  await pad.press('east'); check('and the right one goes on', (await now()).state === 'play');
+  await pad.press('menu'); await page.focus('#quit-life'); await pad.press('south'); await pad.frames(4);
+  check('from the pause one can choose again', !(await hidden('#deploy')) && (await now()).state === 'play');
+  await pad.unplug(); check('unplugging pauses', (await now()).state === 'paused');
+});
+await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
+  const now = () => page.evaluate(() => { const g = partners.game, s = g?.s; return { ask: s?.ask, phase: s?.phase, hand: s?.hands[0].length, resting: partners.resting, up: document.querySelectorAll('#hand .up').length, at: document.activeElement.dataset.c }; });
+  await pad.press('up');
+  check('the title names the buttons', /Ⓛ.*A.*Y.*X.*B.*[+]/.test(await page.textContent('#how')) && !(await hidden('#how')), await page.textContent('#how'));
+  check('and starts at the deal', (await pad.focus()) === 'start', await pad.focus());
+  await shot('title');
+  await pad.press('east');
+  check('the right button deals', await hidden('#title'));
+  // A hand whose holder leads, and is asked about the red ten first.
+  await page.evaluate(() => { for (let i = 1; i < 9999; i++) { const g = partners.Game.deal(i); if (g.s.ask === 0 && g.s.first === 0 && g.canShow(0) && !g.solo) { partners.set(g, ['badger', 'fox', 'cat', 'panda'].map((h, n) => n ? ['raccoon', 'flamingo', 'lion'][n - 1] : h)); return; } } });
+  await pad.frames(3);
+  check('a question is answered with its own buttons', (await now()).phase === 'show' && (await page.evaluate(() => document.querySelector('#acts').contains(document.activeElement))));
+  await shot('ask');
+  await pad.press('south');
+  const turn = async () => { await page.waitForFunction(() => partners.game.s.ask === 0 && partners.resting, null, { timeout: 15000 }); await pad.frames(3); };
+  // Others may have shown or called, which asks again.
+  for (await turn(); (await now()).phase !== 'play'; await turn()) await pad.press('south');
+  const a = await now(); await pad.press('right'); const b = await now();
+  check('the cross goes along the hand', a.at && b.at && a.at !== b.at, `${a.at} ${b.at}`);
+  await pad.press('east'); check('the right button takes a card', (await now()).up === 1); await pad.press('east'); check('and puts it back', (await now()).up === 0);
+  await pad.press('up'); const up = (await now()).up; await pad.press('down'); check('so do up and down', up === 1 && (await now()).up === 0);
+  await pad.press('west'); check('the left one gives a hint', (await now()).up > 0 && /Y/.test(await page.textContent('#acts')) && /X/.test(await page.textContent('#acts')), await page.textContent('#acts'));
+  await shot('hint');
+  await pad.press('north'); await pad.frames(3); check('the upper one plays it', (await now()).hand < 13, `${(await now()).hand}`);
+  await turn();
+  if (await page.evaluate(() => !!partners.game.s.top)) { const n = (await now()).hand; await pad.press('south'); await pad.frames(3); check('the lower one passes', !(await now()).resting && (await now()).hand === n); }
+  await pad.press('menu'); await pad.frames(2); check('the menu button leads to the bar', (await pad.focus()) === 'b-rules', await pad.focus());
+  await pad.press('east'); await pad.frames(2); check('where the rules are', !(await hidden('#rules'))); await pad.press('south'); check('and closed again', await hidden('#rules'));
+  await pad.press('right', 'right', 'east'); check('and the way back', !(await hidden('#title')));
+});
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);
