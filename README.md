@@ -199,6 +199,17 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 2. 只换外围，不动规则和数值。
 3. 在 `tools/same/<游戏>.mjs` 写几段操作，跑 `node tools/same/run.mjs <游戏> <旧构建> <新构建>`。两版用同样的时钟、随机数和操作，逐步比状态，每 15 帧逐像素比画面，再比声音、存档、页面文字和每帧用时（最多慢 5%）。页面上还有别的画布要比，写进 `also`。显卡画的画面也能比；换了画法、只求看起来一样的，用 `near` 写允许差多少，并写明差在哪里。只看对错不量用时，前面加 `TIMES=0`，几段可以同时跑。
 
+## 发布
+
+版本号变了的改动合并到 main，就会自动发布（`.github/workflows/release.yml`，逻辑都在 `tools/release.mjs`）。版本号没变就什么也不发。
+
+1. 在 PR 里把 `package.json`、`package-lock.json`（两处）和 `static/manifest.json` 的版本号改成同一个新号。
+2. 写 `releases/<版本号>.md`，这就是发布页上的更新说明。那一页是公开的，不要提还没公开的游戏。
+3. PR 上会先试构建一遍，不发布。缺说明或版本号对不上会报错。
+4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页。官网上的下载按钮不会跟着变。
+
+中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。要用到一个 Secret：`RELEASE_TOKEN`，只管 daiyanze/browsiege 的细粒度令牌，权限是 Contents 读写。
+
 ## 已知限制
 
 - 页面用内部容器滚动（而不是整个窗口滚动）时，城市只有一屏大。
