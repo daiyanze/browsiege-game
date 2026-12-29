@@ -276,9 +276,9 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
 - 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
 
-## 弹窗篮球（半场 3 对 3，小样）
+## 弹窗篮球（半场 3 对 3）
 
-街头篮球，名字暂定。你操作一名球员，两名队友和三名对手由电脑打；5 分钟一局，20 秒进攻时限，平局加时 1 分钟。目前 10 个角色（五个位置各两个）、一块球场，只有中文，电脑用键盘、手机用触屏，没有上官网。
+街头篮球，名字暂定。你操作一名球员，两名队友和三名对手由电脑打；5 分钟一局，20 秒进攻时限，平局加时 1 分钟。目前 10 个角色（五个位置各两个）、一块球场，五种语言，电脑用键盘、手机用触屏。外文名是 Popup Hoops，只写在 `words.ts` 的 `NAME`。
 
 - `node build.mjs --hoops` 只生成 `dist-hoops/`（`index.html` 和 `hoops.js`），直接打开就能玩。
 - `src/hoops/data.ts` 是全部数值：球场、角色能力、各位置能做什么、动作快慢。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
@@ -289,4 +289,6 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 只借鉴街头篮球的玩法，人物、动作名、球场和声音都用自己的。
 - 蓝队是自己人，红队是对手，球场不要用这两种颜色。
 - 调平衡：`node tools/hoops/balance.mjs [局数] [蓝队水平] [红队水平] [角色]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
-- 测试：`node test/hoops.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分，后两个先要 `--hoops` 构建。
+- 文字全在 `words.ts`，按 `<html lang>` 选；加文字要五种语言一起补，类型检查会查漏。`<html data-hall="games.html">` 写了列表页地址，菜单、暂停和结束页就有“返回列表”。
+- 官网卡片的录像：`node tools/hoops/film.mjs <文件夹> [语言]`，先要 `--hoops` 构建。
+- 测试：`node test/hoops.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分，后三个先要 `--hoops` 构建。

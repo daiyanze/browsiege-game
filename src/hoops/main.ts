@@ -4,7 +4,7 @@ import { HEROES, HERO_OF, HZ, ROLES, type HeroId } from './data';
 import { Stage, TEAMS, load, picture } from './render';
 import { Sim, beyond, idle, lineup, type Input } from './sim';
 import { sound } from './sound';
-import { DOES, HERO, KIND, ROLE, SHORT, STAT, T, type Now } from './words';
+import { STATS, T, type Now } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** How good the two teams are: friends, then foes. */
@@ -23,7 +23,7 @@ type Button = 'shoot' | 'pass' | 'move' | 'guard';
 type Key = 'left' | 'right' | 'up' | 'down' | Button;
 /** The keys of the original, and a set for those who steer with the left hand. */
 const SETS: { name: string; caps: string[]; map: Record<string, Key> }[] = [
-  { name: '方向键 + ASDW', caps: ['D', 'S', 'A', 'W'], map: { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyD: 'shoot', KeyS: 'pass', KeyA: 'move', KeyW: 'guard' } },
+  { name: `${T.arrows} + ASDW`, caps: ['D', 'S', 'A', 'W'], map: { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyD: 'shoot', KeyS: 'pass', KeyA: 'move', KeyW: 'guard' } },
   { name: 'WASD + JKLI', caps: ['J', 'K', 'L', 'I'], map: { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyJ: 'shoot', KeyK: 'pass', KeyL: 'move', KeyI: 'guard' } },
 ];
 let set = 0;
@@ -46,7 +46,7 @@ addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture:
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyM') sound.muted = !sound.muted;
+  if (e.code === 'KeyM') hush();
 });
 const pressed = (on: (b: Button) => boolean) => ({ shoot: on('shoot'), pass: on('pass'), move: on('move'), guard: on('guard') });
 function read(): Input {
@@ -93,15 +93,15 @@ function choose(h: HeroId): void {
   hero = h;
   for (const b of document.querySelectorAll<HTMLElement>('#heroes button')) b.setAttribute('aria-pressed', String(b.dataset.hero === h));
   const { role, stats } = HERO_OF[h];
-  $('name').textContent = HERO[h].name;
-  $('role').textContent = `${ROLE[role].name} ${role}`;
-  $('about').textContent = HERO[h].about;
-  $('job').textContent = ROLE[role].job;
-  $('stats').replaceChildren(...STAT.map(([k, word]) => {
+  $('name').textContent = T.heroes[h][0];
+  $('role').textContent = `${T.roles[role][0]} ${role}`;
+  $('about').textContent = T.heroes[h][1];
+  $('job').textContent = T.roles[role][1];
+  $('stats').replaceChildren(...STATS.map((k) => {
     const d = document.createElement('div');
     const n = document.createElement('span');
     const bar = document.createElement('i');
-    n.textContent = word;
+    n.textContent = T.stats[k];
     bar.style.setProperty('--v', `${stats[k] * 10}%`);
     d.append(n, bar);
     return d;
@@ -115,11 +115,12 @@ function finish(): void {
   $('final').textContent = `${s.score[0]} : ${s.score[1]}`;
   const value = (p: (typeof s.players)[number]) => p.pts + p.reb * 0.8 + p.ast * 1.2 + p.stl * 1.5 + p.blk * 1.5 - (p.tried - p.made) * 0.4;
   const best = s.players.filter((p) => p.team === s.winner).sort((a, b) => value(b) - value(a))[0];
-  $('best').textContent = `${T.best}：${HERO[best.hero].name}${best.id === me ? `（${T.you}）` : ''}`;
+  const name = (p: (typeof s.players)[number]) => (p.id === me ? T.you(T.heroes[p.hero][0]) : T.heroes[p.hero][0]);
+  $('best').textContent = T.best(name(best));
   const t = document.createElement('table');
   const row = (cells: string[], tag: 'th' | 'td', cls = '') => { const r = t.insertRow(); r.className = cls; for (const c of cells) { const d = document.createElement(tag); d.textContent = c; r.append(d); } };
   row(T.table, 'th');
-  for (const p of s.players) row([`${HERO[p.hero].name}${p.id === me ? `（${T.you}）` : ''} ${p.role}`, `${p.pts}`, `${p.reb}`, `${p.ast}`, `${p.stl}`, `${p.blk}`, `${p.made}/${p.tried}`], 'td', `${p.team ? 'red' : 'blue'}${p.id === me ? ' mine' : ''}`);
+  for (const p of s.players) row([`${name(p)} ${p.role}`, `${p.pts}`, `${p.reb}`, `${p.ast}`, `${p.stl}`, `${p.blk}`, `${p.made}/${p.tried}`], 'td', `${p.team ? 'red' : 'blue'}${p.id === me ? ' mine' : ''}`);
   $('table').replaceChildren(t);
   sound.play(won ? 'won' : 'lost');
   show('done');
@@ -136,7 +137,7 @@ function tell(): void {
     switch (e.e) {
       case 'shot': {
         sound.play('shot', loud);
-        if (mine && p) stage.word(p, `${KIND[e.kind]} ${Math.round(e.pct * 100)}%`, e.pct >= 0.45 ? '#8df0a5' : e.pct >= 0.28 ? '#ffe08a' : '#ff9c9c');
+        if (mine && p) stage.word(p, `${T.kinds[e.kind]} ${Math.round(e.pct * 100)}%`, e.pct >= 0.45 ? '#8df0a5' : e.pct >= 0.28 ? '#ffe08a' : '#ff9c9c');
         break;
       }
       case 'score': {
@@ -144,20 +145,20 @@ function tell(): void {
         sound.play(e.kind === 'dunk' ? 'dunk' : p!.team === 0 ? 'point' : 'against', e.kind === 'dunk' ? 1 : 0.8);
         stage.scored(p!.team, e.kind === 'dunk');
         stage.say(e.kind === 'dunk' ? T.dunk : e.pts === 3 ? T.three : `+${e.pts}`, 1.1, p!.team ? '#ffc2c7' : '#cfe3ff');
-        if (e.helper >= 0) stage.word(s.players[e.helper], '助攻', '#ffffff');
+        if (e.helper >= 0) stage.word(s.players[e.helper], T.assist, '#ffffff');
         break;
       }
       case 'rim': sound.play('rim', Math.min(1, e.speed / 5)); break;
       case 'board': sound.play('board', Math.min(1, e.speed / 5)); break;
       case 'bounce': sound.play('bounce', Math.min(1, e.speed / 6)); break;
-      case 'block': sound.play('block'); stage.word(p!, T.block, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.dust(s.ball.x, s.ball.y, s.ball.z, 10, TEAMS[p!.team], 2.2); break;
-      case 'steal': sound.play('steal'); stage.word(p!, T.steal, p!.team ? '#ffc2c7' : '#cfe3ff'); break;
+      case 'block': sound.play('block'); stage.word(p!, T.blocked, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.dust(s.ball.x, s.ball.y, s.ball.z, 10, TEAMS[p!.team], 2.2); break;
+      case 'steal': sound.play('steal'); stage.word(p!, T.stolen, p!.team ? '#ffc2c7' : '#cfe3ff'); break;
       case 'rebound': case 'grab': case 'catch': sound.play('catch', loud); break;
       case 'pass': sound.play('pass', loud); break;
       case 'leap': if (mine) sound.play('leap'); break;
       case 'drive': sound.play('drive', loud); stage.dust(p!.x, p!.y, 0.05, 6, '#cbb98f', 1.2); break;
       case 'bump': sound.play('bump', 0.7); stage.dust(p!.x, p!.y, 1, 5, '#ffffff', 1); break;
-      case 'fooled': stage.word(p!, '？', '#ffe08a'); break;
+      case 'fooled': stage.word(p!, T.huh, '#ffe08a'); break;
       case 'call': if (mine) { sound.play('call'); stage.word(p!, T.call); } break;
       case 'uncleared': if (mine) { sound.play('no'); stage.word(p!, T.uncleared, '#ffe08a'); } break;
       case 'stuck': if (mine) { sound.play('no'); stage.word(p!, T.stuck, '#ffe08a'); } break;
@@ -194,39 +195,65 @@ function around(): void {
   const n = now();
   const box = n !== 'air' || HERO_OF[hero].role === 'PF' || HERO_OF[hero].role === 'C';
   PARTS.forEach((b, i) => {
-    const does = i === 3 && !box ? '' : DOES[n][i];
+    const does = i === 3 && !box ? '' : T.does[n][i];
     put(`k-${b}`, does || '—');
-    put(`b-${b}`, SHORT[n][i]);
+    put(`b-${b}`, T.short[n][i]);
     const off = does ? '' : '1';
-    if (shown[`o-${b}`] !== off) { shown[`o-${b}`] = off; $(`k-${b}`).parentElement!.classList.toggle('off', !!off); $(`b-${b}`).classList.toggle('off', !!off); $(`b-${b}`).classList.toggle('long', SHORT[n][i].length > 1); }
-    else if (shown[`l-${b}`] !== SHORT[n][i]) { shown[`l-${b}`] = SHORT[n][i]; $(`b-${b}`).classList.toggle('long', SHORT[n][i].length > 1); }
+    if (shown[`o-${b}`] !== off) { shown[`o-${b}`] = off; $(`k-${b}`).parentElement!.classList.toggle('off', !!off); $(`b-${b}`).classList.toggle('off', !!off); $(`b-${b}`).classList.toggle('long', T.short[n][i].length > 1); }
+    else if (shown[`l-${b}`] !== T.short[n][i]) { shown[`l-${b}`] = T.short[n][i]; $(`b-${b}`).classList.toggle('long', T.short[n][i].length > 1); }
   });
   const p = s.players[me];
-  const tip = n === 'out' ? '先把球带出三分线' : n === 'ball' ? (p.dribble === 2 ? '已经收球，投或者传' : beyond(p) ? '按住“投”再松开就出手，轻点是假动作' : '朝篮筐跑着投，就是上篮或灌篮') : n === 'mate' ? '跑到空位，再要球' : n === 'foe' ? '站在他和篮筐之间，等他起跳再盖' : s.phase === 'tip' ? '跳球' : '到橙色圈里起跳抢板';
-  put('tip', touch ? tip : tip.replace('“投”', ` ${SETS[set].caps[0]} `));
+  const t = T.tips;
+  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(p) ? t.open(touch ? $('b-shoot').textContent! : SETS[set].caps[0]) : t.near) : n === 'mate' ? t.mate : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
 }
 
-const loop = new Loop((dt) => {
+/** Set while the game is filmed: then the computer plays for the player too. */
+let filmed = false;
+function frame(dt: number): void {
   if (mode !== 'play' && mode !== 'done') return;
   if (mode === 'play') {
     loop.steps(dt, () => {
       stage.remember(sim);
       last = read();
-      sim.step({ [me]: last });
+      sim.step(filmed ? {} : { [me]: last });
       tell();
     });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     around();
   }
   stage.draw(sim, me, sim.s.phase === 'over' ? 1 : loop.between, dt, last);
-}, HZ);
+}
+const loop = new Loop(frame, HZ);
+
+/** Puts the words of this language into the page. */
+function speak(): void {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title'];
+  $('hold').setAttribute('aria-label', T.paused);
+  for (const b of document.querySelectorAll('.mute')) b.textContent = sound.muted ? T.soundOn : T.soundOff;
+  [...$('levels').children].forEach((b, i) => { b.textContent = T.levels[i]; });
+  const cell = (tag: string, text: string, cls = '') => { const d = document.createElement(tag); d.textContent = text; d.className = cls; return d; };
+  $('how').replaceChildren(cell('span', ''), ...T.when.map((w) => cell('b', w)), ...PARTS.flatMap((b, i) => {
+    const key = cell('kbd', '', 'pc');
+    key.dataset.k = b;
+    const at = document.createElement('span');
+    at.append(key, cell('b', T.short.ball[i], 'ph'));
+    return [at, ...T.how[i].map((w) => cell('span', w))];
+  }));
+  // On the website, <html data-hall> says where the list of games is.
+  const { hall } = document.documentElement.dataset;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
+}
+function hush(): void { sound.muted = !sound.muted; for (const b of document.querySelectorAll('.mute')) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
 
 // ---- the start ------------------------------------------------------------------------------------------
+// An iPhone sends no touch into a framed page unless something inside the page's body listens for it.
+document.body.addEventListener('touchstart', () => {}, { passive: false });
+speak();
 void load().then(() => {
   $('heroes').replaceChildren(...ROLES.map((r) => {
     const d = document.createElement('div');
     const n = document.createElement('p');
-    n.textContent = ROLE[r].name;
+    n.textContent = T.roles[r][0];
     const small = document.createElement('small');
     small.textContent = r;
     n.append(small);
@@ -236,7 +263,7 @@ void load().then(() => {
       const i = picture(h).cloneNode() as HTMLImageElement;
       i.alt = '';
       const w = document.createElement('b');
-      w.textContent = HERO[h].name;
+      w.textContent = T.heroes[h][0];
       b.append(i, w);
       b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); });
       b.addEventListener('dblclick', start);
@@ -250,9 +277,9 @@ void load().then(() => {
   levels.forEach((b, i) => b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pickLevel(i); }));
   pickLevel(level);
   const nameKeys = () => {
-    for (const b of document.querySelectorAll('.keyset')) b.textContent = `键位：${SETS[set].name}`;
+    for (const b of document.querySelectorAll('.keyset')) b.textContent = T.keys(SETS[set].name);
     PARTS.forEach((b, i) => { for (const k of document.querySelectorAll(`[data-k=${b}]`)) k.textContent = SETS[set].caps[i]; });
-    for (const k of document.querySelectorAll('[data-k=steer]')) k.textContent = set ? 'WASD' : '方向键';
+    for (const k of document.querySelectorAll('[data-k=steer]')) k.textContent = set ? 'WASD' : T.arrows;
   };
   for (const b of document.querySelectorAll('.keyset')) b.addEventListener('click', () => { set = 1 - set; save(); nameKeys(); });
   nameKeys();
@@ -260,13 +287,14 @@ void load().then(() => {
   $('again').addEventListener('click', start);
   $('on').addEventListener('click', go);
   $('hold').addEventListener('click', pause);
+  for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => { sound.wake(); hush(); });
   setTouch(touch);
   for (const id of ['other', 'leave']) $(id).addEventListener('click', () => show('title'));
   addEventListener('resize', () => stage.fit());
   addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
-  // For the tests, which look at the state and cannot wait for a whole game.
-  Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, stage } });
+  // For the tests, which look at the state and cannot wait for a whole game, and for the film.
+  Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, stage, film() { filmed = true; loop.stop(); }, frame } });
   show('title');
   loop.start();
 });

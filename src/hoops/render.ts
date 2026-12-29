@@ -361,7 +361,7 @@ export class Stage {
       this.banner.t -= dt;
       const f = Math.min(this.view.w * 0.11, this.view.h * 0.13);
       g.globalAlpha = Math.min(1, this.banner.t * 5);
-      words(g, this.banner.word, this.view.w / 2, this.view.h * 0.42, f, this.banner.color, INK);
+      words(g, this.banner.word, this.view.w / 2, this.view.h * 0.66, f, this.banner.color, INK);
       g.globalAlpha = 1;
     }
   }

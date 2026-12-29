@@ -20,11 +20,11 @@ p{text-wrap:pretty}
 .panel{position:fixed;inset:0;overflow:auto;touch-action:pan-y;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l))}
 /* ---- picking an animal ---- */
 #title{display:grid;align-content:safe center;justify-content:center;grid-template-columns:minmax(0,680px) minmax(0,340px);gap:22px 36px;background:var(--violet)}
-#title header{grid-column:1/3}
+#title header{grid-column:1/3;display:grid;grid-template-columns:1fr auto;align-items:center}#title header p{grid-column:1/3}
 h1{font-size:clamp(40px,9vmin,84px)}
 #title header p{font-size:18px;margin-top:8px}
 #heroes{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
-#heroes div{display:grid;gap:10px;align-content:start}
+#heroes div{display:grid;gap:10px;align-content:start;grid-row:span 3;grid-template-rows:subgrid}
 #heroes p{font-weight:800;padding-left:2px}
 #heroes small{margin-left:6px;font-size:14px;font-weight:600;color:#d6caf7}
 #heroes button{display:grid;justify-items:center;padding:8px 0 9px;border-radius:12px;background:var(--wood);color:var(--ink)}
@@ -42,6 +42,8 @@ h1{font-size:clamp(40px,9vmin,84px)}
 #levels{display:flex;gap:8px;flex:1}
 #levels button{flex:1}
 #levels button,.plain{min-height:44px;padding:0 16px;border-radius:10px;background:var(--deep);font-weight:800}
+a.plain{display:grid;place-items:center;color:#fff;text-decoration:none}a.plain:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.keys{display:flex;gap:22px}.row{justify-content:center}#card .row{justify-content:space-between}
 .big{min-height:56px;padding:0 40px;border-radius:12px;background:var(--ball);color:var(--ink);font-size:22px;font-weight:900}
 .big:hover{background:#ffa14a}.big:active{translate:0 2px}
 #start{width:100%}
@@ -113,46 +115,52 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 .turn{position:fixed;left:50%;translate:-50%;bottom:calc(230px + var(--b));font-size:14px;font-weight:700;pointer-events:none}
 .how{gap:6px 10px;font-size:13px}table{font-size:13px}th,td{padding:5px 7px}
 }
+/* Longer words than in Chinese. */
+#heroes b{line-height:1.15;text-align:center}
+:not(:lang(zh))>body #heroes b{font-size:14px;letter-spacing:-.02em}
+:not(:lang(zh))>body #heroes p{font-size:14px;line-height:1.15;align-self:end;letter-spacing:-.01em}
+:not(:lang(zh))>body #stats div{grid-template-columns:4.6em 1fr;font-size:13px}
+
+:not(:lang(zh))>body #pad [data-b]{font-size:14px;letter-spacing:-.02em}
+:not(:lang(zh))>body #pad #b-shoot{font-size:19px}
+@media(max-width:620px),(max-height:500px){:not(:lang(zh))>body #heroes :is(b,p){font-size:12px;letter-spacing:-.04em}:not(:lang(zh))>body #levels button{padding:0 6px;font-size:14px}:not(:lang(zh))>body #tip{font-size:12px}}
+@media(orientation:landscape) and (max-height:500px){:not(:lang(zh))>body #card{gap:6px;font-size:13px;line-height:1.3}:not(:lang(zh))>body #card h3{font-size:19px}:not(:lang(zh))>body #card h3 span{font-size:14px;margin-left:7px}.panel .plain{min-height:38px;font-size:14px}}
+@media(orientation:portrait) and (max-width:620px){:not(:lang(zh))>body h1{font-size:30px}#tip,.turn{width:max-content;max-width:92vw;white-space:normal;text-align:center}#table{overflow:visible}table{font-size:12px}th{font-size:11px}th,td{padding:5px 4px}td:first-child,th:first-child{padding-left:12px;white-space:normal}h2{font-size:32px;text-align:center}
+:not(:lang(zh))>body #card{font-size:14px;line-height:1.35}:not(:lang(zh))>body #title header p{font-size:14px}}
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
 <div id="pad"><div id="stick"><i></i></div><div data-b="guard" id="b-guard"></div><div data-b="move" id="b-move"></div><div data-b="pass" id="b-pass"></div><div data-b="shoot" id="b-shoot"></div></div>
 <div id="top"><b id="n-blue"></b><span id="clock"></span><span id="shot"></span><b id="n-red"></b></div>
-<button id="hold" aria-label="暂停"></button>
+<button id="hold"></button>
 <p id="tip"></p>
-<p class="turn ph">横过来能看到整个半场</p>
+<p class="turn ph" data-t="wide"></p>
 <div id="keys"><div><kbd data-k="shoot"></kbd><span id="k-shoot"></span></div><div><kbd data-k="pass"></kbd><span id="k-pass"></span></div><div><kbd data-k="move"></kbd><span id="k-move"></span></div><div><kbd data-k="guard"></kbd><span id="k-guard"></span></div></div>
 <main id="title" class="panel" hidden>
-  <header><h1>弹窗篮球</h1><p>半场 3 对 3，打 5 分钟。你操作一名球员，两名队友由电脑帮忙。</p></header>
+  <header><h1 data-t="title"></h1><a class="plain hall" data-t="hall" hidden></a><p data-t="intro"></p></header>
   <div id="heroes"></div>
   <div id="card">
     <h3><b id="name"></b><span id="role"></span></h3>
     <p id="about"></p>
     <p id="job"></p>
     <div id="stats"></div>
-    <div class="row"><div id="levels"><button>轻松</button><button>普通</button><button>难</button></div><button id="start" class="big">上场</button></div>
+    <div class="row"><div id="levels"><button></button><button></button><button></button></div><button id="start" class="big" data-t="play"></button></div>
     <button class="keyset pc"></button>
   </div>
 </main>
 <section id="pause" class="panel" hidden>
-  <h2>暂停</h2>
-  <div class="how">
-    <span></span><b>自己拿球</b><b>队友拿球</b><b>防守</b>
-    <span><kbd class="pc" data-k="shoot"></kbd><b class="ph">投</b></span><span>按住投篮，轻点假动作</span><span></span><span>盖帽，球弹出来时抢板</span>
-    <span><kbd class="pc" data-k="pass"></kbd><b class="ph">传</b></span><span>传球，加方向选队友</span><span>要球</span><span>抢断</span>
-    <span><kbd class="pc" data-k="move"></kbd><b class="ph">突</b></span><span>加方向突破</span><span></span><span>举手干扰投篮</span>
-    <span><kbd class="pc" data-k="guard"></kbd><b class="ph">挡</b></span><span>背身顶人</span><span>给队友挡人</span><span>贴身防守，抢板时卡位</span>
-  </div>
-  <p class="pc"><kbd data-k="steer"></kbd> 移动　<kbd>M</kbd> 静音　<kbd>Esc</kbd> 继续</p>
-  <div class="row"><button id="on" class="big">继续</button><button id="leave" class="plain">换角色</button><button class="keyset pc"></button></div>
+  <h2 data-t="paused"></h2>
+  <div class="how" id="how"></div>
+  <p class="pc keys"><span><kbd data-k="steer"></kbd> <span data-t="steer"></span></span><span><kbd>M</kbd> <span data-t="mute"></span></span><span><kbd>Esc</kbd> <span data-t="resume"></span></span></p>
+  <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><button class="plain mute"></button><a class="plain hall" data-t="hall" hidden></a><button class="keyset pc"></button></div>
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2>
   <p id="final"></p>
   <p id="best"></p>
   <div id="table"></div>
-  <div class="row"><button id="again" class="big">再来一局</button><button id="other" class="plain">换角色</button></div>
+  <div class="row"><button id="again" class="big" data-t="again"></button><button id="other" class="plain" data-t="swap"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
 <script src="hoops.js"></script>
 </body>

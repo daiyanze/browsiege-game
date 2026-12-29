@@ -1,6 +1,7 @@
-// The basketball: node test/hoops.mjs [rules|keys|touch]
-// The rules run without a browser. The other two need dist-hoops: node build.mjs --hoops
+// The basketball: node test/hoops.mjs [rules|keys|touch|words]
+// The rules run without a browser. The others need dist-hoops: node build.mjs --hoops
 import { build } from 'esbuild';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const only = process.argv[2];
 let bad = 0;
@@ -237,6 +238,52 @@ async function touch() {
   });
 }
 
-for (const [name, run] of Object.entries({ rules, keys, touch })) if (!only || only === name) await run();
+/** All five languages, on the smallest phones: nothing left in Chinese, nothing cut off, and a way back to the list of games. */
+async function languages() {
+  const { chromium } = await import('playwright').catch(() => import('/opt/node22/lib/node_modules/playwright/index.mjs'));
+  const browser = await chromium.launch();
+  const html = readFileSync('dist-hoops/index.html', 'utf8');
+  await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].map(async (lang) => {
+    const file = `dist-hoops/test-${lang}.html`;
+    writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
+    const wrong = new Set();
+    for (const viewport of [{ width: 667, height: 320 }, { width: 360, height: 640 }]) {
+      const c = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+      const p = await c.newPage();
+      p.on('pageerror', (e) => wrong.add(e.message));
+      await p.goto(new URL(`../${file}`, import.meta.url).href);
+      await p.waitForSelector('#heroes button');
+      const look = async (where) => {
+        for (const w of await p.evaluate((zh) => {
+          const out = [];
+          if (!zh && /[\u3000-\u9fff\uff00-\uffef]/.test(document.body.innerText)) out.push('Chinese');
+          const seen = (e) => e.getBoundingClientRect().width > 0;
+          for (const e of document.querySelectorAll('.panel :is(h1,h2,p,button,a,td,th,kbd,b), #pad [data-b], #tip')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.left < -1 || r.right > innerWidth + 1)) out.push(`cut: ${e.textContent}`); }
+          const panel = document.querySelector('.panel:not([hidden])');
+          if (panel && ![...panel.querySelectorAll('a.hall')].some((a) => seen(a) && a.getAttribute('href') === 'games.html')) out.push('no way back');
+          return out;
+        }, lang === 'zh-CN')) wrong.add(`${where} ${viewport.width}: ${w}`);
+      };
+      await look('title');
+      await p.tap('#start');
+      await p.waitForTimeout(100);
+      await ready(p);
+      await p.waitForTimeout(60);
+      await look('game');
+      await p.tap('#hold');
+      await look('pause');
+      await p.tap('#on');
+      await p.evaluate(() => { const s = hoops.sim.s; Object.assign(s, { phase: 'live', left: 3, score: [9, 3] }); s.ball.held = hoops.me; s.players[hoops.me].act.do = 'free'; });
+      await p.waitForSelector('#done:not([hidden])', { timeout: 8000 });
+      await look('end');
+      await c.close();
+    }
+    rmSync(file);
+    check(`${lang}: all in its language, all on the screen`, !wrong.size, [...wrong].join(' | '));
+  }));
+  await browser.close();
+}
+
+for (const [name, run] of Object.entries({ rules, keys, touch, words: languages })) if (!only || only === name) await run();
 console.log(bad ? `${bad} failed` : 'all good');
 process.exit(bad ? 1 : 0);
