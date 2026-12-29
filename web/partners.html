@@ -16,6 +16,10 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 h1,h2,h3,p{margin:0}
 .big{min-height:54px;padding:0 40px;border-radius:14px;background:var(--hot);font-size:21px;font-weight:900;box-shadow:0 5px 0 #a3134a}
 .big:active{translate:0 3px;box-shadow:0 2px 0 #a3134a}
+body:not(.gamepad) .gp{display:none!important}
+.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
+.gamepad #hand .card:focus{z-index:1;translate:0 -8px;outline:5px solid var(--sun);outline-offset:1px}.gamepad #hand .card.up:focus{translate:0 -24px}
+kbd{font:inherit;font-size:.78em;margin-left:.5em;padding:.05em .5em;border-radius:.5em;background:#fff;color:var(--ink)}
 a.plain{display:inline-grid;place-items:center;text-decoration:none;color:inherit}
 .plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
 /* ---- a card ---- */
@@ -177,10 +181,11 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 </head>
 <body>
 <main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
-<div class="row"><div id="levels" role="group"></div><button id="start" class="big" data-t="start"></button></div>
+<div class="row"><div id="levels" role="group"></div><button id="start" class="big" data-first data-t="start"></button></div>
+<p id="how" class="lead gp"></p>
 <div class="row"><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
 <section id="game" hidden>
-<div id="bar"><b data-t="title"></b><div id="tens"></div><span id="times" hidden></span><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-mute"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
+<div id="bar"><b data-t="title"></b><div id="tens"></div><span id="times" hidden></span><kbd class="gp" data-cap="menu"></kbd><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-mute"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
 <div id="board"><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div id="pile"></div><div class="seat" id="s1"></div></div>
 <div id="me"><div id="line"><p id="say" role="status"></p><div id="acts"></div></div><div id="row"><div id="my"></div><div id="hand"></div></div></div>
 </section>
