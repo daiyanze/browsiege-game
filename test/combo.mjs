@@ -1,8 +1,9 @@
 // The combo game: the rules on their own, then the page with a keyboard and on an emulated phone.
-// Needs `node build.mjs --combo` first. `rules`, `keys` or `touch` runs one part.
+// Needs `node build.mjs --combo` first. `rules`, `keys`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 mkdirSync('test/out', { recursive: true });
@@ -278,12 +279,12 @@ if (part('rules')) {
 }
 
 const url = pathToFileURL('dist-combo/index.html').href;
-async function page(browser, options) {
+async function page(browser, options, at = url) {
   const p = await (await browser.newContext(options)).newPage();
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(String(e)));
   p.on('console', (m) => m.type() === 'error' && p.errors.push(m.text()));
-  await p.goto(url);
+  await p.goto(at);
   await p.waitForFunction(() => window.__combo);
   return p;
 }
@@ -372,6 +373,77 @@ if (part('keys') || part('touch')) {
     await p.screenshot({ path: `test/out/combo-${name.replace(/ /g, '-')}.png`, scale: 'css' });
     check(`${name}: no errors on the page`, !p.errors.length, p.errors.join(' '));
   }
+  await browser.close();
+}
+// Every language: nothing is missing, cut off or left in Chinese.
+if (part('words')) {
+  const browser = await chromium.launch();
+  await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].map(async (lang) => {
+    const file = resolve(`dist-combo/test-${lang}.html`);
+    writeFileSync(file, readFileSync('dist-combo/index.html', 'utf8').replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
+    for (const [size, options] of [['wide', { viewport: { width: 1280, height: 760 } }], ['iPhone-13', devices['iPhone 13']], ['iPhone-SE', devices['iPhone SE']], ['on-its-side', devices['iPhone 13 landscape']]]) {
+      const p = await page(browser, options, pathToFileURL(file).href);
+      await p.evaluate(() => { __combo.stop(); });
+      const bad = [];
+      const look = async (what, shot = false) => {
+        if (shot) await p.screenshot({ path: `test/out/combo-${lang}-${size}-${what}.png`, scale: 'css' });
+        bad.push(...(await p.evaluate(([what, zh]) => {
+          const out = [];
+          for (const e of document.querySelectorAll('button,a,b,span,p,h1,h2,th,td,summary,#big,#small,#banner,#goal,#what')) {
+            const r = e.getBoundingClientRect(), css = getComputedStyle(e);
+            const s = e.textContent.trim().slice(0, 40);
+            if (!r.width || css.visibility === 'hidden' || !s) continue;
+            const name = `${what}: ${e.id || e.tagName}`;
+            if (r.left < -1 || r.right > innerWidth + 1) out.push(`${name} sticks out (${s})`);
+            if (css.display !== 'inline' && e.scrollWidth > e.clientWidth + 1) out.push(`${name} is cut off (${s})`);
+            const box = e.parentElement.getBoundingClientRect();
+            if (e.parentElement.tagName === 'BUTTON' && (r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 1)) out.push(`${name} leaves its button (${s})`);
+            if (!zh && /[\u3000-\u9fff\uff00-\uffef]|undefined/.test(e.textContent)) out.push(`${name} is not translated (${s})`);
+          }
+          return out;
+        }, [what, lang === 'zh-CN'])));
+      };
+      await look('title', true);
+      const links = await p.evaluate(() => [...document.querySelectorAll('a.hall')].filter((a) => !a.hidden && a.getAttribute('href') === 'games.html').length);
+      await p.evaluate(() => { document.querySelector('details').open = true; });
+      await look('list');
+      await p.evaluate(() => { document.getElementById('start').click(); });
+      const all = COMBOS.slice();
+      for (let n = 0; n < all.length; n += 4) {
+        await p.evaluate((ids) => { const s = __combo.sim.s; s.people[0].skills = ids.map((id) => ({ id, level: 5, cd: 0 })); s.caps = []; __combo.tick(1 / 50); }, all.slice(n, n + 4));
+        await look(`skills ${n}`, n === 12);
+      }
+      // Whatever can be said in the middle of the page, one after the other.
+      const tall = await p.evaluate(() => {
+        const { words: T, banner } = __combo, out = [];
+        const names = Object.values(T.heroes), skills = Object.values(T.skills);
+        const says = [
+          ...skills.flatMap(([a, b]) => [[T.got(a, 5), b], [T.got(a, 1), T.first(true)]]), ...skills.map(([a]) => [T.got(a, 1), T.lost(a)]), ...names.flatMap((n) => [[T.locked(n), T.lockedSub], [T.fell(n), T.fellSub]]),
+          ...T.bosses.flatMap((b) => [[b.name, b.sub], [T.bossFell(b.name), T.restSub]]), ...Object.values(T.moves), ...T.levels.map(([a, b]) => [`${T.levelN(30)}${T.colon}${a}`, b]), [`${T.levelN(1)}${T.colon}${T.levels[0][0]}`, `${T.prepBig}${T.comma}${T.prepSub}`],
+          [T.foesCome, T.stage(30, 30)], [T.rest, T.restSub], [T.spin, T.spinSub], [T.stuck, T.stuckSub], [T.broke, T.brokeSub], [T.late, ''], [T.call, ''], [T.youLocked, T.youLockedSub], [T.youFell, T.youFellSub], [T.third, ''],
+        ];
+        const el = document.getElementById('banner'), dock = document.getElementById('dock');
+        for (const [a, b] of says) {
+          banner(a, b, 'good', 9, 99);
+          if (el.scrollWidth > el.clientWidth + 1 || el.offsetHeight > Math.max(96, innerHeight * 0.26) || el.offsetTop + el.offsetHeight > dock.offsetTop) out.push(`banner ${el.offsetHeight} (${a} / ${b})`);
+        }
+        return out;
+      });
+      bad.push(...tall);
+      await look('banner', true);
+      for (const kind of [0, 1, 2, 3, 4, 5]) {
+        await p.evaluate((kind) => { const { sim } = __combo; sim.s.run = 30; sim.s.stage = 29; sim.startBoss(kind); __combo.tick(1 / 50); }, kind);
+        await look(`boss ${kind}`, kind === 1);
+      }
+      await p.evaluate(() => { document.getElementById('pause').click(); });
+      await look('paused', true);
+      await p.evaluate(() => { document.getElementById('resume').click(); for (const q of __combo.sim.s.people) { q.hp = 0; q.down = true; } for (let i = 0; i < 200 && __combo.mode === 'play'; i++) __combo.tick(1 / 50); });
+      await look('done', true);
+      check(`${lang}, ${size}: all words fit`, !bad.length && !p.errors.length && links === 3, [links, ...new Set([...bad, ...p.errors])].slice(0, 14).join(' | '));
+      await p.context().close();
+    }
+    rmSync(file);
+  }));
   await browser.close();
 }
 console.log(failures ? `${failures} failed` : 'all passed');
