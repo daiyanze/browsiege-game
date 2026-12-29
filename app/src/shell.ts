@@ -64,8 +64,8 @@ function pause(): 'done' | 'busy' | 'idle' {
   if (page === 'partners.html') return shown('game') && !shown('done') && !shown('rules') ? 'busy' : 'idle';
   const on = document.body.classList;
   if (!(on.contains('playing') || on.contains('on')) || shown('paused') || shown('done')) return 'idle';
-  // In some games #pause is the button. In others it is the panel, and the button is #hold. The rest have the key only.
-  const button = document.getElementById('hold') ?? document.querySelector<HTMLElement>('button#pause');
+  // In some games #pause is the button. In others it is a panel, a section, and the button is #hold. The rest have the key only.
+  const button = document.getElementById('hold') ?? document.querySelector<HTMLElement>('#pause:not(section)');
   if (button) button.click(); else press('KeyP', 'p');
   return 'done';
 }

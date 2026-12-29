@@ -142,12 +142,11 @@ try {
   await phone.back(); await home();
 
   // The other games: each starts, runs, lies the way it needs, pauses on a step back, and leaves on the next.
-  const OPEN = "['paused', 'pause'].some((id) => { const e = document.getElementById(id); return e && e.tagName !== 'BUTTON' && !e.hidden && e.getClientRects().length > 0; })";
+  const OPEN = "['paused', 'pause'].some((id) => { const e = document.getElementById(id); return e && (id === 'paused' || e.tagName === 'SECTION') && !e.hidden && e.getClientRects().length > 0; })";
   for (const g of GAMES.filter((x) => !['tide', 'escape', 'siege'].includes(x.id))) {
     await go(g.id); await sleep(900);
-    if (g.id === 'unpack' && await ev(`return !!document.getElementById('phone') && !${HIDDEN('phone')}`)) { console.log('SKIP  unpack only says that it needs a computer'); await phone.back(); await home(); continue; }
-    await until("document.querySelector('button#start, #start button.go')?.getClientRects().length");
-    await ev("document.querySelector('button#start, #start button.go').click()"); await sleep(g.id === 'busyline' ? 2500 : 1200);
+    await until("document.querySelector('button#start, #start [data-look]')?.getClientRects().length");
+    await ev("document.querySelector('button#start, #start [data-look]').click()"); await sleep(g.id === 'busyline' || g.id === 'unpack' ? 2500 : 1200);
     if (g.id === 'busyline') await ev("document.getElementById('enter').click()");
     await sleep(1500);
     const at = await ev(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(g.id === 'partners' ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
