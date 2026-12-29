@@ -6,7 +6,7 @@
 <meta name="claude:search" content="全部关闭是一款横版过关清兵小游戏。选一个像素动物，带两个电脑队友，在网页上一路打倒弹窗、饼干提示、倒计时和自动播放的视频，最后关掉首领“强制重启”。电脑用键盘，手机横屏用触屏。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
-:root{--ink:#141b4d;--teal:#0d5f63;--deep:#083f45;--hot:#ff4d5e;--sun:#ffd43b;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+:root{--ink:#141b4d;--teal:#10113a;--deep:#2a2d6e;--hot:#ff4d5e;--sun:#ffd43b;--paper:#fffaf0;--night:#0d0f35;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--teal);overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -17,10 +17,10 @@ img{image-rendering:pixelated}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
 .touch .pc,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
 .panel{position:fixed;inset:0;z-index:5;display:grid;align-content:safe center;justify-items:center;gap:20px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;touch-action:pan-y}
-#title{background:var(--teal)}#pause,#done{background:#083f45eb}#done[data-end=lost]{background:#5c2230f0}
+#title{background:radial-gradient(90% 60% at 65% 100%,#38c8ff47,#0000),radial-gradient(80% 60% at 15% 105%,#ff5fa238,#0000),linear-gradient(#080a22,#141445 60%,#33246b)}#pause,#done{background:#0b0c2bea}#done[data-end=lost]{background:#5c2230f0}
 h1,h2,p{margin:0;text-wrap:balance}
 h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
-h1{font-size:clamp(44px,11vmin,92px);text-shadow:0 .06em 0 var(--ink)}h2{font-size:clamp(38px,9vmin,72px)}
+h1{font-size:clamp(44px,11vmin,92px);text-shadow:0 0 .35em #38c8ff,0 0 .12em #38c8ff}h2{font-size:clamp(38px,9vmin,72px)}
 .lead{font-size:18px;font-weight:600}
 #heroes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:min(720px,100%)}
 #heroes button{display:grid;justify-items:center;padding:4px 0 10px;border-radius:14px;background:var(--paper);color:var(--ink);font-size:18px}
@@ -30,7 +30,7 @@ h1{font-size:clamp(44px,11vmin,92px);text-shadow:0 .06em 0 var(--ink)}h2{font-si
 #card{display:grid;gap:8px;width:min(720px,100%);font-weight:600}
 #card b{color:var(--sun)}
 #meters{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;font-size:14px;text-align:left}
-#meters i{display:block;height:9px;border-radius:5px;background:linear-gradient(var(--sun) 0 0) 0/var(--v) 100% no-repeat,#052c31}
+#meters i{display:block;height:9px;border-radius:5px;background:linear-gradient(var(--sun) 0 0) 0/var(--v) 100% no-repeat,#0a0b2a}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
 #levels{display:flex;gap:10px}
 #levels button,.plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
@@ -44,28 +44,35 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 /* ---- while playing ---- */
 #hud,#pad,#hold{display:none}
 .playing #hud{display:block;position:fixed;inset:0;pointer-events:none;font-weight:800}
+/* Darker towards the corners: the browser puts this on top for nothing. */
+#hud::before{content:"";position:absolute;inset:0;background:radial-gradient(farthest-side at 50% 55%,#0000 62%,#03031473 145%)}
 #mine{position:absolute;left:calc(22px + var(--l));top:calc(18px + var(--t));display:grid;grid-template-columns:auto 300px;column-gap:12px;align-items:center}
-#face{grid-row:1/4;width:78px;height:78px;border-radius:16px;overflow:hidden;background:var(--paper);box-shadow:0 0 0 4px var(--ink)}
+#face{grid-row:1/4;width:78px;height:78px;border-radius:16px;overflow:hidden;background:var(--night);box-shadow:0 0 0 4px #38c8ff}
 #face img{display:block;width:64px;height:75px;margin:0 auto}
-#mine p{display:flex;justify-content:space-between;color:var(--ink);font-size:17px;line-height:1.2;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
-.bar{height:22px;margin-top:4px;border-radius:7px;background:#3a4167;box-shadow:0 0 0 4px var(--ink);overflow:hidden}
-.bar i{display:block;height:100%;background:#22b56b;transition:width .12s}
-#mine .thin{height:12px;margin-top:8px;width:78%}.thin i{background:#38b6ff}
+#face img{scale:1.45;transform-origin:62% 34%}#face[data-hero=badger] img{transform-origin:56% 82%}#face[data-hero=gorilla] img{transform-origin:58% 52%}
+#mine p{display:flex;justify-content:space-between;color:#fff;font-size:17px;line-height:1.2;text-shadow:0 0 3px #0d0f35,0 0 3px #0d0f35,0 0 3px #0d0f35,0 2px 0 #0d0f35}
+.bar{height:20px;margin-top:5px;border-radius:10px;background:#343a72;box-shadow:0 0 0 4px var(--night);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:10px;background:linear-gradient(#fff6 0 32%,#0000 32%),linear-gradient(90deg,#1fae67,#7bf0a8);transition:width .12s}
+#mine .thin{height:12px;margin-top:8px;width:78%}.thin i{background:linear-gradient(#fff6 0 32%,#0000 32%),linear-gradient(90deg,#2b8fe8,#a5ecff)}
 #mates{position:absolute;left:calc(434px + var(--l));top:calc(18px + var(--t));display:flex;gap:14px}
 #mates div{width:58px}#mates img{display:block;width:58px;height:68px;margin-bottom:-6px}
-#mates i{display:block;position:relative;height:10px;border-radius:4px;background:linear-gradient(#22b56b 0 0) 0/var(--hp,100%) 100% no-repeat,#3a4167;box-shadow:0 0 0 3px var(--ink)}
+#mates i{display:block;position:relative;height:10px;border-radius:4px;background:linear-gradient(90deg,#1fae67,#7bf0a8) 0/var(--hp,100%) 100% no-repeat,#343a72;box-shadow:0 0 0 3px var(--night)}
 #mates .out img{opacity:.35}
-#items{position:absolute;left:calc(22px + var(--l));bottom:calc(20px + var(--b));display:flex;align-items:center;gap:10px;color:var(--ink);text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
+#items{position:absolute;left:calc(22px + var(--l));bottom:calc(20px + var(--b));display:flex;align-items:center;gap:10px;color:#fff;text-shadow:0 0 3px #0d0f35,0 0 3px #0d0f35,0 0 3px #0d0f35,0 2px 0 #0d0f35}
 #bag{width:113px;height:36px}
 #say{position:absolute;left:50%;top:calc(120px + var(--t));translate:-50%;padding:8px 20px;border-radius:12px;background:#141b4de6;font-size:19px;line-height:1.35;width:max-content;max-width:min(860px,60vw);text-align:center;text-wrap:balance}
-#ahead{position:absolute;right:calc(34px + var(--r));top:38%;display:flex;align-items:center;gap:12px;color:var(--ink);font-size:30px;font-weight:900;text-shadow:0 0 6px #fff,0 0 6px #fff;animation:nudge .7s infinite alternate ease-in-out}
+#ahead{position:absolute;right:calc(34px + var(--r));top:38%;display:flex;align-items:center;gap:12px;color:#fff;font-size:30px;font-weight:900;text-shadow:0 0 3px #0d0f35,0 0 3px #0d0f35,0 0 3px #0d0f35,0 2px 0 #0d0f35;animation:nudge .7s infinite alternate ease-in-out}
 #ahead::after{content:"";width:58px;height:52px;background:var(--hot);clip-path:polygon(0 28%,46% 28%,46% 0,100% 50%,46% 100%,46% 72%,0 72%)}
 @keyframes nudge{to{transform:translateX(14px)}}
-#combo{position:absolute;right:calc(34px + var(--r));top:calc(74px + var(--t));color:var(--ink);font-size:22px;line-height:1;text-align:right;opacity:0;text-shadow:0 0 6px #fff,0 0 6px #fff}
-#combo.on{opacity:1}#combo b{display:inline-block;margin-right:6px;font-size:68px;font-weight:900;color:var(--hot);-webkit-text-stroke:3px var(--ink);paint-order:stroke;font-variant-numeric:tabular-nums}
+#combo{position:absolute;right:calc(34px + var(--r));top:calc(70px + var(--t));color:#fff;font-size:24px;font-style:italic;font-weight:900;line-height:1;text-align:right;opacity:0;text-shadow:0 0 3px #0d0f35,0 0 3px #0d0f35,0 0 3px #0d0f35,0 2px 0 #0d0f35}
+#combo.on{opacity:1}#combo b{display:inline-block;margin-right:.2em;font-size:92px;font-weight:900;color:var(--now);-webkit-text-stroke:10px var(--night);paint-order:stroke;text-shadow:none;font-variant-numeric:tabular-nums}
+#combo{--now:#8fe3ff}#combo:is([data-fast="1"],[data-fast="2"]){--now:var(--sun)}#combo[data-fast="3"]{--now:#ff5a8a}
+#units{display:flex;justify-content:flex-end;gap:7px;margin:7px 0 8px}#units i{width:46px;height:7px;border-radius:4px;background:#3a3f78;box-shadow:0 0 0 3px var(--night)}
+#units i:first-child,#combo:is([data-fast="1"],[data-fast="2"],[data-fast="3"]) i:nth-child(2),#combo:is([data-fast="2"],[data-fast="3"]) i:nth-child(3),#combo[data-fast="3"] i:nth-child(4){background:var(--now)}
+#speed{font-size:18px;color:var(--now)}
 #combo.hop b{animation:hop .16s}@keyframes hop{from{transform:scale(1.35)}}
-#boss{position:absolute;left:50%;bottom:calc(24px + var(--b));translate:-50%;width:min(620px,46vw);color:var(--ink);font-size:20px;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
-#boss .bar{height:18px}#boss-hp{background:var(--hot)!important}
+#boss{position:absolute;left:50%;bottom:calc(24px + var(--b));translate:-50%;width:min(620px,46vw);color:#fff;font-size:20px;text-shadow:0 0 3px #0d0f35,0 0 3px #0d0f35,0 0 3px #0d0f35,0 2px 0 #0d0f35}
+#boss .bar{height:18px}#boss-hp{background:linear-gradient(#fff6 0 32%,#0000 32%),linear-gradient(90deg,#ff2e50,#ff8a8a)!important}
 .playing #hold{display:block;position:fixed;z-index:3;right:calc(14px + var(--r));top:calc(12px + var(--t));width:48px;height:48px;border-radius:12px;background:#ffffffc4;box-shadow:0 0 0 3px var(--ink)}
 #hold::before{content:"";display:block;width:15px;height:18px;margin:auto;border:solid var(--ink);border-width:0 5px}
 /* ---- thumbs ---- */
@@ -83,11 +90,11 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 #pad .none{opacity:.3}#pad #b-swap.none{display:none}
 .touch #items{display:none}
 .touch #mine{left:calc(12px + var(--l));top:calc(8px + var(--t));grid-template-columns:auto 168px;column-gap:9px}
-.touch #face{width:48px;height:48px;border-radius:11px;box-shadow:0 0 0 3px var(--ink)}.touch #face img{width:40px;height:47px}
+.touch #face{width:48px;height:48px;border-radius:11px;box-shadow:0 0 0 3px #38c8ff}.touch #face img{width:40px;height:47px}
 .touch #mine p{font-size:13px}.touch .bar{height:13px;margin-top:2px;border-radius:5px;box-shadow:0 0 0 3px var(--ink)}.touch #mine .thin{height:7px;margin-top:6px}
 .touch #mates{left:calc(258px + var(--l));top:calc(6px + var(--t));gap:9px}.touch #mates div{width:36px}.touch #mates img{width:36px;height:42px;margin-bottom:-3px}.touch #mates i{height:6px;box-shadow:0 0 0 2px var(--ink)}
 .touch #say{top:calc(66px + var(--t));padding:4px 14px;font-size:15px}
-.touch #combo{top:calc(10px + var(--t));right:calc(76px + var(--r));font-size:15px}.touch #combo b{font-size:40px;-webkit-text-stroke-width:2px}
+.touch #combo{top:calc(10px + var(--t));right:calc(76px + var(--r));font-size:15px}.touch #combo b{font-size:40px;-webkit-text-stroke-width:6px}.touch #units{gap:4px;margin:2px 0 0}.touch #units i{width:24px;height:5px;box-shadow:0 0 0 2px var(--night)}.touch #speed{display:none}
 .touch #ahead{top:28%;font-size:20px;right:calc(20px + var(--r))}.touch #ahead::after{width:40px;height:36px}
 .touch #boss{bottom:calc(8px + var(--b));width:34vw;font-size:14px}.touch #boss .bar{height:11px}
 .touch.playing #hold{right:calc(10px + var(--r));top:calc(8px + var(--t));width:44px;height:44px}
@@ -130,7 +137,7 @@ html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-
   <div id="items"><canvas id="bag" width="226" height="72"></canvas><span id="item-name"></span></div>
   <p id="say" hidden></p>
   <div id="ahead" data-t="ahead" hidden></div>
-  <div id="combo"><b></b><span data-t="combo"></span></div>
+  <div id="combo"><p><b></b><span data-t="combo"></span></p><div id="units"><i></i><i></i><i></i><i></i></div><em id="speed"></em></div>
   <div id="boss" hidden><span data-t="boss"></span><div class="bar"><i id="boss-hp"></i></div></div>
 </div>
 <div id="pad"><div id="stick"><i></i></div><canvas data-b="item" id="b-item" width="128" height="128"></canvas><div data-b="swap" id="b-swap" data-label="swap"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div data-b="trick" id="b-trick" data-t="trick"></div><div data-b="jump" id="b-jump" data-t="jump"></div><div data-b="hit" id="b-hit" data-t="hit"></div></div>

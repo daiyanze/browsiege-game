@@ -1,5 +1,5 @@
 // The page around the game: picking a hero, the clock, keys and thumbs, the bars and the end.
-import { FONT, Keys, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Note } from '../engine';
+import { FONT, Keys, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../engine';
 import { BAG, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
 import { Stage, itemIcon, load, picture } from './render';
 import { Sim, type Input } from './sim';
@@ -7,11 +7,13 @@ import { T, forPad, plain } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
-  swing: ['triangle', 420, 190, 0.07, 0.05], hit: ['square', 230, 90, 0.08, 0.08], big: ['sawtooth', 190, 46, 0.2, 0.13], hurt: ['sawtooth', 150, 70, 0.14, 0.1], jump: ['sine', 280, 560, 0.12, 0.07],
+  swing: ['hiss', 2600, 900, 0.09, 0.09],
+  // Three weights of a hit: a slap, a punch, and one with a body and a crack to it.
+  hit: [['hiss', 3400, 700, 0.06, 0.16], ['triangle', 260, 110, 0.07, 0.11]], mid: [['hiss', 2600, 420, 0.09, 0.2], ['triangle', 210, 70, 0.11, 0.17]], big: [['hiss', 4200, 260, 0.2, 0.26], ['sine', 170, 38, 0.26, 0.34], ['square', 320, 60, 0.07, 0.06]], hurt: ['sawtooth', 150, 70, 0.14, 0.1], jump: ['sine', 280, 560, 0.12, 0.07],
   trick: ['sawtooth', 300, 760, 0.16, 0.07], move: ['square', 420, 1260, 0.2, 0.07], burst: ['sawtooth', 700, 120, 0.25, 0.09], boom: ['sawtooth', 110, 28, 0.45, 0.18], gone: ['square', 720, 180, 0.13, 0.05],
   took: ['sine', 620, 1240, 0.16, 0.09], used: ['triangle', 440, 990, 0.24, 0.1], no: ['square', 150, 110, 0.12, 0.05], warn: ['square', 520, 500, 0.09, 0.04], lit: ['square', 980, 940, 0.07, 0.045], go: ['triangle', 520, 1050, 0.3, 0.1], shut: ['sawtooth', 240, 150, 0.3, 0.08],
   boss: ['sawtooth', 70, 190, 0.7, 0.13], won: ['triangle', 520, 1320, 0.8, 0.14], lost: ['sawtooth', 280, 60, 0.9, 0.12],
-} satisfies Record<string, Note>;
+} satisfies Record<string, Note | Hiss | (Note | Hiss)[]>;
 const sound = new Synth<keyof typeof NOTES>(NOTES);
 const stage = new Stage($<HTMLCanvasElement>('stage'));
 const thumbs = new Thumbs<Exclude<keyof Input, 'x' | 'y'>>($('pad'), $('stick'), () => sound.wake());
@@ -110,6 +112,7 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   tipFor = -1;
   $('combo').classList.remove('on');
   $('mates').replaceChildren(...sim.s.bodies.filter((b) => b.team === 0 && b.id !== sim.me.id).map((b) => { const el = document.createElement('div'); el.append(picture(b.kind as HeroId).cloneNode(), document.createElement('i')); return el; }));
+  $('face').dataset.hero = hero;
   $('face').replaceChildren(picture(hero).cloneNode());
   $('who').textContent = T.heroes[hero].name;
   go();
@@ -136,6 +139,8 @@ let lineIn = 0;
 let tipFor = -1;
 let tipFrom = 0;
 let combo = 0;
+/** From this many hits on, the next unit. */
+const SPEED = [8, 20, 40];
 const say = (text: string, ticks = 150) => { line = text; lineIn = ticks; };
 function tick(): void {
   stage.remember(sim);
@@ -145,7 +150,7 @@ function tick(): void {
     const loud = 'id' in e && e.id !== me ? 0.35 : 1;
     switch (e.e) {
       case 'swing': case 'jump': case 'trick': case 'move': case 'burst': sound.play(e.e, loud); break;
-      case 'hit': sound.play(e.id === me ? 'hurt' : e.big ? 'big' : 'hit', e.by === me || e.id === me ? 1 : 0.35); break;
+      case 'hit': sound.play(e.id === me ? 'hurt' : e.big ? 'big' : e.dmg >= 8 ? 'mid' : 'hit', e.by === me || e.id === me ? 1 : 0.35); break;
       case 'boom': sound.play('boom', e.what === 'slam' ? 0.6 : 1); break;
       case 'gone': sound.play('gone'); break;
       case 'wind': case 'restart': sound.play('warn'); if (e.e === 'restart') say(T.restarting, 100); break;
@@ -192,7 +197,9 @@ function bars(): void {
     combo = s.combo;
     const el = $('combo');
     el.classList.toggle('on', combo > 2);
-    if (combo > 2) { el.firstElementChild!.textContent = `${combo}`; el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
+    const fast = SPEED.filter((n) => combo >= n).length;
+    if (combo > 2) { el.dataset.fast = `${fast}`; $('speed').textContent = `${T.speed} ${T.units[fast]}`; }
+    if (combo > 2) { el.querySelector('b')!.textContent = `${combo}`; el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
   }
   const boss = s.bodies.find((b) => b.kind === 'boss' && b.hp > 0);
   put('boss', boss ? '1' : '', (v) => { $('boss').hidden = !v; });
@@ -268,5 +275,5 @@ void load().then(() => {
   show('title');
   loop.start();
   // For the test and the film: look inside, turn the clock by hand, and start a round that is always the same.
-  (window as unknown as { closeall: unknown }).closeall = { get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { loop.steps(dt, () => { if (mode === 'play') tick(); }); draw(loop.between, dt); } };
+  (window as unknown as { closeall: unknown }).closeall = { get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { stage.byHand = true; loop.steps(dt, () => { if (mode === 'play') tick(); }); draw(loop.between, dt); } };
 });

@@ -304,6 +304,7 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 新动作图用 `node tools/heroes/draw.mjs /tmp/o --moves` 画，每个角色六张。加角色时先在 `tools/heroes/` 画这六张，再在 `data.ts` 和 `words.ts` 各加一条。
 - 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label`、`data-lines` 写的是它的键，方括号里的是按键。游戏名只写在最上面的 `NAME`。按键按位置认，所以法语说明写的是法语键盘上的字母（Z Q S D、A）。
 - 官网页面从 `web/closeall.html` 生成：`<html data-hall="games.html">` 时出现“全部游戏”链接。卡片录像用 `node tools/closeall/film.mjs <文件夹>` 重录，需要 ffmpeg。
+- 画面是夜里的深色网页。`night.ts` 画背景：天空、远处的窗口、发光的卡片和地面倒影，发光和模糊只画一次存成图片（Safari 的画布不能模糊），下一段的图在这一段打的时候每帧备一张。`light.ts` 画弧光、火花、裂纹和集中线。队友的光效调淡，出招提示画在光效上面。连续两秒低于每秒 42 帧就不画远处窗口和倒影。系统设了减少动态效果时不震动、不推近，闪白很淡。
 - 还没做：只有一关、4 个角色，没有联机。真手机、Safari 和真人难度没测，译文没请母语者校对。
 
 ## 组合键（合作打首领，独立小游戏）

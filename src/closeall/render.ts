@@ -3,8 +3,10 @@
 import PICTURES from 'virtual:fighters';
 import { Bits, FONT, Figures, fillWindow, words, type Pose } from '../engine';
 import { byDepth, shadow } from './ground';
+import { blade, burst, cracks, focus } from './light';
+import { Night, glow } from './night';
 import { View } from './view';
-import { BACK, BOSS, BURST, CHAIN, DEPTH, DOWN, FOE, FORWARD, HZ, LENGTH, POSES, STATS, STRETCHES, TIMER, UP, WIDE, left, type FoeId, type HeroId, type ItemId, type PoseName } from './data';
+import { BACK, BOSS, BURST, CHAIN, DOWN, FOE, FORWARD, HZ, LENGTH, POSES, STATS, TIMER, UP, type FoeId, type HeroId, type ItemId, type PoseName } from './data';
 import { INK, drawFoe, type FoePose } from './foe-art';
 import { isHero, sizeOf, type Body, type Ev, type Sim, type Thing } from './sim';
 import { T } from './words';
@@ -13,6 +15,9 @@ const PX = 2.4;
 const TAU = Math.PI * 2;
 const SUN = '#ffd43b';
 const HOT = '#ff4d5e';
+const PALE = '#a9c4ff';
+/** The light of a hero's blows, and the edge that sets a teammate off from the night. */
+const HUE: Record<HeroId, string> = { badger: '#ffc02e', kangaroo: '#ff8a3d', gorilla: '#b18cff', fox: '#ff6f91' };
 
 const figures = new Figures<HeroId>(58, 68, 29, 65);
 export const load = (): Promise<void> => figures.load(PICTURES);
@@ -24,14 +29,7 @@ const newBits = () => new Bits<Mine>(INK, {
   card: (g, b) => { const gone = b.of - b.t; g.save(); g.translate(b.x, b.y + 750 * gone * gone); g.rotate((b.a ?? 0) + b.t * 9); g.fillStyle = b.color; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.rect(-b.r, -b.r * 0.7, b.r * 2, b.r * 1.4); g.fill(); g.stroke(); g.restore(); },
   wave: (g, b, u) => { const r = b.r * (1 - u * u * 0.7); g.beginPath(); g.ellipse(b.x, b.y, r, r / 2, 0, 0, TAU); g.lineWidth = 12 * u + 5; g.strokeStyle = INK; g.stroke(); g.lineWidth = 11 * u; g.strokeStyle = b.color; g.stroke(); },
   word: (g, b) => words(g, b.word ?? '', b.x, b.y, b.r, b.color, INK),
-});
-
-/** The largest font up to `size` in which something is no wider than `most`. */
-function fit(g: CanvasRenderingContext2D, word: string, size: number, most: number): void {
-  g.font = `900 ${size}px ${FONT}`;
-  const w = g.measureText(word).width;
-  if (w > most) g.font = `900 ${Math.floor((size * most) / w)}px ${FONT}`;
-}
+}, 420);
 
 export function itemIcon(g: CanvasRenderingContext2D, item: ItemId, x: number, y: number, r: number): void {
   g.save();
@@ -56,7 +54,16 @@ export class Stage {
   private g: CanvasRenderingContext2D;
   private cam = new View();
   private bits = newBits();
+  /** The same behind everybody: what lies on the ground, and what they leave behind. */
+  private under = newBits();
+  private night = new Night();
+  /** Drawn last, so that no light can hide what is coming. */
+  private marks: (() => void)[] = [];
+  private ghosts = new Map<number, number>();
   phone = false;
+  /** Set while something else turns the clock: then slow frames mean nothing. */
+  byHand = false;
+  private late = 0;
   private from = new Map<number, [number, number, number]>();
   private flash = 0;
   private still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -65,9 +72,10 @@ export class Stage {
   fit(): void {
     fillWindow(this.c);
     // On a phone closer, with less of the page above and a little room below for the thumbs.
-    this.cam.fit(this.c, this.phone ? 640 : 900, this.phone ? 896 : 900, 1900);
+    this.cam.fit(this.c, this.phone ? 640 : 820, this.phone ? 896 : 900, 1900);
+    this.night.fit(this.cam.scale);
   }
-  reset(sim: Sim): void { this.bits.clear(); this.from.clear(); this.flash = 0; this.cam.jump(sim.me.x, ...this.ends(sim)); }
+  reset(sim: Sim): void { this.bits.clear(); this.under.clear(); this.ghosts.clear(); this.from.clear(); this.flash = 0; this.cam.jump(sim.me.x, ...this.ends(sim)); }
   /** What the camera may show. */
   private ends(sim: Sim): [number, number] {
     const [l, r] = sim.bounds();
@@ -82,6 +90,7 @@ export class Stage {
   events(sim: Sim): void {
     const bits = this.bits;
     const me = sim.me;
+    let first = true;
     for (const e of sim.events) {
       const b = 'id' in e ? sim.find(e.id) : undefined;
       const [x, y] = b ? [b.x, BACK + b.y - b.z] : [0, 0];
@@ -90,16 +99,33 @@ export class Stage {
         case 'fell': bits.puff(x, y, 9, '#ffffff', 220); if (b?.kind === 'boss') this.cam.shake(18); break;
         case 'hit': {
           const [hx, hy] = [e.x, BACK + e.y - e.z];
+          const by = sim.find(e.by);
+          const ours = by?.team === 0;
           const mine = e.by === me.id || e.id === me.id;
-          bits.add({ kind: 'star', x: hx, y: hy, r: e.big ? 64 : 40, color: e.id === me.id ? HOT : e.big ? '#ff8a3d' : SUN, t: e.big ? 0.2 : 0.13, a: Math.random() * TAU });
-          for (let i = 0; i < (e.big ? 9 : 4); i++) { const a = Math.random() * TAU; const v = 260 + Math.random() * 480; bits.add({ kind: 'line', x: hx, y: hy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.2, r: 5, color: '#fff3b0' }); }
-          if (mine) { bits.add({ kind: 'word', x: hx + (Math.random() - 0.5) * 40, y: hy - 40, vy: -90, t: 0.6, r: e.big ? 34 : 25, word: `${Math.max(1, Math.round(e.dmg))}`, color: e.id === me.id ? HOT : e.big ? SUN : '#ffffff' }); if (e.big) this.cam.shake(e.id === me.id ? 11 : 7); }
+          // Teammates' blows are paler, so that one's own stand out.
+          const loud = mine ? 1 : 0.45;
+          const color = !ours ? HOT : HUE[by.kind as HeroId];
+          // Of many hits at one moment only the first is large.
+          const less = first ? 1 : 0.6;
+          first = false;
+          const r = less * (e.big ? 74 : e.dmg >= 8 ? 50 : 38);
+          const dir = by && e.x < by.x ? Math.PI : 0;
+          const seed = Math.random() * 100;
+          this.bits.act(e.big ? 0.26 : 0.17, (g, k) => { g.globalAlpha = loud; burst(g, hx, hy, r, color, dir + (dir ? 0.35 : -0.35) * (e.big ? 1 : 0.3), seed, 1 - k, ours && e.big ? '#ff6a2e' : color); });
+          this.under.act(0.24, (g, k) => glow(g, hx, BACK + e.y, r * 4, color, 0.42 * less * loud * (1 - k), 0.42));
+          const foe = b && b.team === 1 && b.kind !== 'boss';
+          for (let i = 0; i < (e.big ? 8 : foe ? 2 : 0) * loud; i++) bits.add({ kind: 'card', x: hx, y: hy, vx: (dir ? -1 : 1) * (80 + Math.random() * 520), vy: -120 - Math.random() * 380, t: 0.5, r: 3 + Math.random() * 6, a: Math.random() * TAU, color: ['#ffffff', '#5b8df0', SUN, '#ff6b7c'][i % 4] });
+          if (mine) {
+            bits.add({ kind: 'word', x: hx + (Math.random() - 0.5) * 40, y: hy - 40, vx: dir ? -50 : 50, vy: -90, t: 0.6, r: e.big ? 38 : 26, word: `${Math.max(1, Math.round(e.dmg))}`, color: e.id === me.id ? HOT : e.big ? SUN : '#ffffff' });
+            if (e.big) { this.cam.shake(e.id === me.id ? 11 : 7); this.cam.punch(0.03); }
+          }
           break;
         }
         case 'gone': {
           const h = FOE[e.kind].h;
           for (let i = 0; i < (e.kind === 'boss' ? 40 : 9); i++) bits.add({ kind: 'card', x: e.x + (Math.random() - 0.5) * h, y: BACK + e.y - e.z - Math.random() * h, vx: (Math.random() - 0.5) * 620, vy: -160 - Math.random() * 420, t: 0.7, r: 5 + Math.random() * 8, a: Math.random() * TAU, color: ['#ffffff', '#5b8df0', '#ffd43b', '#ff6b7c'][i % 4] });
-          if (e.kind === 'boss') this.cam.shake(24);
+          this.under.act(0.3, (g, k) => glow(g, e.x, BACK + e.y - e.z - h / 2, h * 1.6, PALE, 0.7 * (1 - k)));
+          if (e.kind === 'boss') { this.cam.shake(24); this.cam.punch(0.12); const [fx, fy] = [e.x, BACK + e.y - h / 2]; this.under.act(0.9, (g, k) => focus(g, fx, fy, '#ff9ab0', 1 - k, this.cam)); }
           break;
         }
         case 'boom': {
@@ -107,8 +133,11 @@ export class Stage {
           bits.add({ kind: 'wave', x: e.x, y: BACK + e.y, r: e.r, color: hue, t: 0.36 });
           bits.puff(e.x - e.r * 0.5, BACK + e.y, 8, '#ffffff', 300);
           bits.puff(e.x + e.r * 0.5, BACK + e.y, 8, '#ffffff', 300);
-          if (e.what === 'timer') bits.add({ kind: 'star', x: e.x, y: BACK + e.y - 50, r: 130, color: '#ff8a3d', t: 0.26, a: 0.2 });
+          if (e.what !== 'slam') { const burnt = Math.random() * 100; bits.act(0.32, (g, k) => burst(g, e.x, BACK + e.y - 50, e.r * 0.8, SUN, -Math.PI / 2, burnt, 1 - k, '#ff6a2e')); }
+          const seed = Math.random() * 100;
+          this.under.act(0.9, (g, k) => { glow(g, e.x, BACK + e.y, e.r * 1.7, hue === '#ffffff' ? PALE : hue, 0.8 * (1 - k), 0.5); g.globalAlpha = Math.min(1, (1 - k) * 1.6); cracks(g, e.x, BACK + e.y, e.r * 1.05, hue === '#ffffff' ? '#7fdcff' : hue, seed); });
           this.cam.shake(e.what === 'slam' ? 8 : 15);
+          this.cam.punch(0.035);
           break;
         }
         case 'burst': bits.add({ kind: 'wave', x, y: y - 40, r: BURST.r, color: SUN, t: 0.3 }); break;
@@ -129,87 +158,39 @@ export class Stage {
     const s = sim.s;
     cam.follow(sim.me.x + sim.me.face * 60, ...this.ends(sim), dt, s.locked ? 5 : 6);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#e9edf7';
-    g.fillRect(0, 0, this.c.width, this.c.height);
+    // Two seconds of fewer than 42 pictures a second, and the page behind becomes simpler.
+    if (dt > 0 && !this.byHand) { this.late = Math.max(0, this.late + (dt > 1 / 42 ? dt : -dt * 2)); if (this.late > 2) this.night.plain = true; }
     cam.settle(dt);
-    cam.look(g, 0.5);
-    this.far();
-    cam.look(g);
-    this.page();
+    this.night.draw(g, cam);
+    this.night.ahead(s.locked ? s.at + 1 : s.at);
     if (s.laggy) { g.fillStyle = `rgba(80,190,255,${Math.min(0.16, s.laggy / 300)})`; g.fillRect(cam.x - 40, cam.y - 40, cam.w + 80, cam.h + 80); }
-    this.warnings(sim);
     const all = s.bodies.filter((b) => b.x > cam.x - 240 && b.x < cam.x + cam.w + 240 && !(b.team === 1 && b.act.do === 'out'));
     const at = new Map(all.map((b) => [b, this.place(b, between)]));
+    // White windows light the floor under them.
+    for (const b of all) if (b.team === 1) { const [x, y] = at.get(b)!; glow(g, x, BACK + y, sizeOf(b).w * 1.3, PALE, 0.4, 0.4); }
+    this.under.draw(g, dt);
+    this.warnings(sim);
     for (const b of all) { const [x, y, z] = at.get(b)!; shadow(g, x, BACK + y, sizeOf(b).w * 1.15, z); }
     type Any = { y: number; b?: Body; t?: Thing };
     const list: Any[] = [...all.map((b) => ({ y: at.get(b)![1], b })), ...s.things.map((t) => ({ y: t.y, t }))];
     for (const o of byDepth(list, (q) => q.b === sim.me)) { if (o.b) { const [x, y, z] = at.get(o.b)!; if (isHero(o.b)) this.hero(sim, o.b, x, BACK + y - z); else this.foe(sim, o.b, x, BACK + y - z); } else this.thing(sim, o.t!); }
     this.bits.draw(g, dt);
-    if (this.flash > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(255,255,255,${this.flash * (this.still ? 0.25 : 0.7)})`; g.fillRect(0, 0, this.c.width, this.c.height); this.flash = Math.max(0, this.flash - dt * 3.5); }
+    g.globalAlpha = 1;
+    for (const m of this.marks) m();
+    this.marks = [];
+    if (this.flash > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(255,255,255,${this.flash * (this.still ? 0.15 : 0.6)})`; g.fillRect(0, 0, this.c.width, this.c.height); this.flash = Math.max(0, this.flash - dt * 3.5); }
   }
   private place(b: Body, k: number): [number, number, number] {
     const f = this.from.get(b.id);
     return f && Math.abs(f[0] - b.x) < 90 ? [f[0] + (b.x - f[0]) * k, f[1] + (b.y - f[1]) * k, f[2] + (b.z - f[2]) * k] : [b.x, b.y, b.z];
   }
 
-  // ---- the page -----------------------------------------------------------------------------------------
-  private far(): void {
-    const g = this.g;
-    const x0 = this.cam.x * 0.5;
-    for (let i = Math.floor((x0 - 300) / 420); i * 420 < x0 + this.cam.w + 100; i++) { const h = 180 + ((i * 97) % 5 + 5) % 5 * 38; g.fillStyle = '#dde4f2'; g.beginPath(); g.roundRect(i * 420 + 40, BACK - 90 - h, 300, h + 60, 16); g.fill(); g.fillStyle = '#d1daec'; for (let k = 0; k < 3; k++) g.fillRect(i * 420 + 66, BACK - 60 - h + k * 26, 220 - k * 44, 9); }
-  }
-  private page(): void {
-    const g = this.g;
-    const { x: cx, w: cw } = this.cam;
-    const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
-    const top = BACK - 62;
-    const HUES = [['#2f49e0', '#8fb4ff', '#bfe5ff'], ['#e0457b', '#ffc4d2', '#ffd9a8'], ['#232a4f', '#9fd8ff', '#c9b8ff'], ['#16937f', '#bdeedd', '#fbe3a4'], ['#8a2438', '#ffb9b0', '#ffd8c9']];
-    for (let i = Math.max(0, Math.floor((cx - 400) / 400)); i * 400 < Math.min(LENGTH, cx + cw + 60); i++) {
-      const x = i * 400 + 16;
-      const at = Math.max(0, Math.min(STRETCHES.length - 1, Math.floor((x - left(0) + 210) / (WIDE + 420))));
-      const [main, one, two] = HUES[at];
-      const kind = (i * 7 + at) % 4;
-      const h = [318, 238, 278, 210][kind];
-      const y = top - h;
-      box(x, y, 368, h + 30, 14, '#b9c4db');
-      box(x + 3, y + 3, 362, h + 30, 12, '#ffffff');
-      if (kind === 0) {
-        g.fillStyle = INK; fit(g, T.signs[at], 40, 316); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(T.signs[at], x + 26, y + 46);
-        for (let k = 0; k < 2; k++) box(x + 26, y + 84 + k * 24, 300 - k * 70, 11, 5, '#c8d0df');
-        for (let k = 0; k < 3; k++) box(x + 26 + k * 108, y + 144, 98, 120, 9, [one, two, '#d8e6c4'][k]);
-      } else if (kind === 1) {
-        box(x + 22, y + 22, 324, 104, 9, two);
-        box(x + 22, y + 146, 250, 11, 5, '#c8d0df');
-        box(x + 22, y + 174, 190, 42, 21, main);
-        g.fillStyle = '#ffffff'; fit(g, T.buttons[at], 19, 166); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(T.buttons[at], x + 117, y + 196);
-      } else if (kind === 2) {
-        g.save(); g.beginPath(); g.roundRect(x + 22, y + 22, 324, 168, 9); g.clip();
-        g.fillStyle = one; g.fillRect(x + 22, y + 22, 324, 168);
-        g.fillStyle = '#ffffffb0'; g.beginPath(); g.arc(x + 280, y + 66, 26, 0, TAU); g.fill();
-        g.fillStyle = main; g.globalAlpha = 0.55; g.beginPath(); g.moveTo(x + 22, y + 190); g.lineTo(x + 130, y + 84); g.lineTo(x + 230, y + 190); g.fill(); g.beginPath(); g.moveTo(x + 150, y + 190); g.lineTo(x + 270, y + 112); g.lineTo(x + 390, y + 190); g.fill(); g.restore();
-        for (let k = 0; k < 2; k++) box(x + 22, y + 210 + k * 24, 310 - k * 90, 11, 5, '#c8d0df');
-      } else for (let k = 0; k < 3; k++) { g.fillStyle = [main, one, two][k]; g.beginPath(); g.arc(x + 48, y + 44 + k * 58, 19, 0, TAU); g.fill(); box(x + 80, y + 32 + k * 58, 240 - k * 30, 10, 5, '#aeb9d2'); box(x + 80, y + 50 + k * 58, 180 + k * 20, 9, 4, '#d3dae8'); }
-    }
-    // The way: a bar along the page, with depth.
-    g.fillStyle = '#56628c'; g.fillRect(cx - 40, top, cw + 80, 13);
-    const sky = g.createLinearGradient(0, top, 0, BACK + DEPTH + 60);
-    sky.addColorStop(0, '#b9c3de'); sky.addColorStop(1, '#8d9ac2');
-    g.fillStyle = sky; g.fillRect(cx - 40, top + 13, cw + 80, 600);
-    g.strokeStyle = '#7f8db8'; g.lineWidth = 3; g.globalAlpha = 0.5;
-    g.beginPath();
-    for (const y of [BACK + 20, BACK + 110, BACK + 230]) { g.moveTo(cx - 40, y); g.lineTo(cx + cw + 40, y); }
-    // Lines that run towards the viewer lean away from the middle of the picture.
-    const mid = cx + cw / 2;
-    for (let x = Math.floor((mid - 1700) / 170) * 170; x < mid + 1700; x += 170) { g.moveTo(x, top + 13); g.lineTo(mid + (x - mid) * 1.42, BACK + DEPTH + 60); }
-    g.stroke();
-    g.globalAlpha = 1;
-  }
   /** Red on the ground where it will hurt. */
   private warnings(sim: Sim): void {
     const g = this.g;
     const ring = (x: number, y: number, r: number, k: number) => {
-      g.beginPath(); g.ellipse(x, BACK + y, r, r / 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,60,80,.17)'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(214,20,50,.85)'; g.stroke();
-      g.beginPath(); g.ellipse(x, BACK + y, r * k, (r * k) / 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,60,80,.28)'; g.fill();
+      g.beginPath(); g.ellipse(x, BACK + y, r, r / 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,40,70,.24)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#ff4d6a'; g.stroke();
+      g.beginPath(); g.ellipse(x, BACK + y, r * k, (r * k) / 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,60,90,.4)'; g.fill();
     };
     for (const b of sim.foes()) {
       const a = b.act;
@@ -220,8 +201,8 @@ export class Stage {
       if (a.n === 1 && a.do === 'wind') {
         const w = BOSS.charge.blow.box.y;
         const far = (BOSS.charge.live / HZ) * BOSS.charge.speed;
-        g.fillStyle = 'rgba(255,60,80,.24)'; g.fillRect(b.face > 0 ? b.x : b.x - far, BACK + b.y - w, far, w * 2);
-        g.strokeStyle = 'rgba(214,20,50,.85)'; g.lineWidth = 7; g.lineJoin = 'round';
+        g.fillStyle = 'rgba(255,40,70,.3)'; g.fillRect(b.face > 0 ? b.x : b.x - far, BACK + b.y - w, far, w * 2);
+        g.strokeStyle = '#ff4d6a'; g.lineWidth = 7; g.lineJoin = 'round';
         for (let i = 0; i < 5; i++) { const x = b.x + b.face * (170 + i * 150 + ((sim.s.tick * 5) % 150)); g.beginPath(); g.moveTo(x - b.face * 22, BACK + b.y - 32); g.lineTo(x, BACK + b.y); g.lineTo(x - b.face * 22, BACK + b.y + 32); g.stroke(); }
       }
     }
@@ -269,9 +250,17 @@ export class Stage {
     const white = b.lag > 2 && (a.do === 'hurt' || a.do === 'thrown');
     // The badger has pictures of its own for facing left, so there everything is bent the other way instead.
     const own = kind === 'badger' && b.face < 0;
-    figures.draw(g, kind, POSES.indexOf(n) + (own ? POSES.length : 0), mine ? SUN : 'transparent', { ...p, x, y, alpha, size: PX, ...(own ? { turn: -p.turn, lean: -p.lean } : { face: b.face }) }, white ? '#ffffff' : '');
+    const pose: Pose = { ...p, x, y, alpha, size: PX, ...(own ? { turn: -p.turn, lean: -p.lean } : { face: b.face }) };
+    const shape = POSES.indexOf(n) + (own ? POSES.length : 0);
+    // Whatever is quick leaves pictures of itself behind.
+    if ((['rush', 'forward', 'up'].includes(a.do) || (a.do === 'air' && a.n) || (a.do === 'chain' && a.n === 3) || (a.do === 'free' && b.running)) && tick >= (this.ghosts.get(b.id) ?? 0)) {
+      this.ghosts.set(b.id, tick + 3);
+      const seen = a.do === 'free' ? 0.16 : mine ? 0.5 : 0.25;
+      this.under.act(0.2, (g, k) => { g.globalCompositeOperation = 'lighter'; figures.draw(g, kind, shape, 'transparent', { ...pose, alpha: seen * (1 - k) }, HUE[kind]); });
+    }
+    figures.draw(g, kind, shape, mine ? '#fff0a8' : HUE[kind], pose, white ? '#ffffff' : '');
     g.globalAlpha = 1;
-    this.arc(b, x, y);
+    this.arc(b, x, y, mine);
     if (a.do === 'use') { const last = this.used; if (last) itemIcon(g, last, x, y - 170 - a.t, 30); }
     if (mine && a.do !== 'out') {
       const ty = y - (n === 'down' ? 90 : 158);
@@ -282,7 +271,7 @@ export class Stage {
   used: ItemId | null = null;
 
   /** The sweep of a blow, where it hits. */
-  private arc(b: Body, x: number, y: number): void {
+  private arc(b: Body, x: number, y: number, mine: boolean): void {
     const g = this.g;
     const a = b.act;
     const st = STATS[b.kind as HeroId];
@@ -294,19 +283,17 @@ export class Stage {
     g.save();
     g.translate(x, y);
     g.scale(b.face, 1);
-    g.globalAlpha = 1 - u * 0.85;
-    g.lineCap = 'round';
-    const color = a.do === 'chain' && a.n < 3 ? '#ffffff' : SUN;
-    const wide = a.do === 'forward' ? 40 : a.do === 'chain' && a.n < 3 ? 16 : 25;
-    const r = (w ? w.box.x[1] * (a.do === 'chain' ? st.reach : 1) : 100) - 26;
-    g.beginPath();
-    if (a.do === 'up') g.ellipse(10, -80, 84, 118, 0, 1.1 - u * 1.4, -1.5 - u * 0.4, true);
-    else if (a.do === 'air') g.ellipse(6, -40, r, 62, 0, -0.4 + u, 1.2 + u * 0.4);
-    else if (a.do === 'forward') g.ellipse(0, -52, r, 60, 0, -2.4 + u * 2, 0.5 + u * 0.9);
-    else if (a.n === 1) g.ellipse(14, -58, r - 14, 58, 0, 0.8 - u * 0.8, -1 - u * 0.5, true);
-    else g.ellipse(14, -58, r - 14, 46, 0, -1.2 + u * 0.8, 0.4 + u * 0.8);
-    g.lineWidth = (wide + 7) * (1 - u * 0.6); g.strokeStyle = INK; g.stroke();
-    g.lineWidth = wide * (1 - u * 0.6); g.strokeStyle = color; g.stroke();
+    g.globalAlpha = (1 - u * u * u) * (mine ? 1 : 0.55);
+    const light = a.do === 'chain' && a.n < 3;
+    const color = light ? '#8fe3ff' : HUE[b.kind as HeroId];
+    const r = (w ? w.box.x[1] * (a.do === 'chain' ? st.reach : 1) : 100) - 14;
+    const thin = 1 - u * 0.7;
+    // Each sweeps the way the blow goes, and its tail catches up with it.
+    if (a.do === 'up') blade(g, 6, -78, 96, 132, 1.5 - u * 2.2, -0.9 - u * 0.9, 46 * thin, color);
+    else if (a.do === 'air') blade(g, 6, -44, r, 74, -1.4 + u * 1.5, 0.9 + u * 0.6, 34 * thin, color);
+    else if (a.do === 'forward') blade(g, 0, -52, r, 70, -3 + u * 2.6, 0.4 + u, 62 * thin, color);
+    else if (a.n === 1) blade(g, 12, -58, r - 10, 62, 1.3 - u * 1.2, -0.8 - u * 0.5, 24 * thin, color);
+    else blade(g, 12, -58, r - 10, a.n === 3 ? 74 : 50, -1.7 + u * 1.3, 0.6 + u * 0.5, (a.n === 3 ? 40 : 24) * thin, color);
     g.restore();
   }
 
@@ -329,7 +316,7 @@ export class Stage {
     if (b.hp <= 0 && a.do === 'lie') g.globalAlpha = Math.max(0, 1 - a.t / 14);
     drawFoe(g, kind, x, y, b.face, pose, FONT, h);
     g.globalAlpha = 1;
-    if (wind && kind !== 'boss') words(g, '!', x, y - h - 22, 38, HOT, INK);
+    if (wind && kind !== 'boss') this.marks.push(() => words(g, '!', x, y - h - 24, 42, HOT, '#ffffff'));
     // How much is left, once it was hurt.
     if (kind !== 'boss' && kind !== 'box' && b.hp < b.max && b.hp > 0) { g.fillStyle = INK; g.fillRect(x - 34, y - h - 14, 68, 10); g.fillStyle = HOT; g.fillRect(x - 32, y - h - 12, 64 * (b.hp / b.max), 6); }
   }

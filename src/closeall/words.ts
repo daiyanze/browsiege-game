@@ -21,6 +21,8 @@ export interface Words {
   first: string; firstTouch: string;
   /** One for each stretch. */
   tips: string[]; tipsTouch: string[];
+  /** How fast somebody hits, in the units of a download. */
+  speed: string; units: [string, string, string, string];
   ahead: string; combo: string; fight: string; clear: string; restarting: string; dazed: string; full: string; empty: string;
   move(name: string): string; took(name: string, about: string): string; about(name: string, about: string): string; tries(n: number): string;
   won: string; lost: string; stats: string[];
@@ -49,6 +51,7 @@ const zh: Words = {
   first: '[W] [A] [S] [D] 走，[J] 打，[空格]跳，往右前进', firstTouch: '左手推着走，往右前进',
   tips: ['[J] 连按四下，最后一下打飞。被围住时 [J] 和[空格]一起按', '[K] 放绝活。加 [W] 是挑飞，加 [S] 是砸地', '先按 [S] 再按 [D]，马上按 [J]：同样的绝活，能量只要一半', '[L] 用道具，[Q] 换下一个。打碎图片框能找到道具', '看地上的红圈，躲开再还手。它卡住时打得最痛快'],
   tipsTouch: ['连点“打”四下，最后一下打飞。被围住时“打”和“跳”一起按', '“绝活”加推上是挑飞，加推下是砸地', '摇杆从下转到前，马上点“打”：同样的绝活，能量只要一半', '点道具就用掉，旁边的小圆换下一个', '看地上的红圈，躲开再还手'],
+  speed: '手速', units: ['KB/s', 'MB/s', 'GB/s', 'TB/s'],
   ahead: '前进', combo: '连击', fight: '弹窗来了！', clear: '清空！', restarting: '正在重启，快躲远！', dazed: '卡住了，快打！', full: '背包满了，先用一个', empty: '能量不够',
   move: (name) => `${name}！`, took: (name, about) => `${name}：${about}`, about: (name, about) => `${name}：${about}`, tries: (n) => `再来 ${n} 次`,
   won: '全部关闭！', lost: '页面没关完', stats: ['用时', '关掉弹窗', '最高连击', '受到伤害', '搓招次数', '剩余次数'],
@@ -77,6 +80,7 @@ const en: Words = {
   first: '[W] [A] [S] [D] to walk, [J] to hit, [Space] to jump. Head right', firstTouch: 'Push with your left thumb and head right',
   tips: ['Tap [J] four times, the last hit sends them flying. Surrounded? Press [J] and [Space] together', '[K] is your special. Add [W] to launch, add [S] to slam', 'Press [S], then [D], then [J] at once: the same special for half the energy', '[L] uses an item, [Q] picks the next. Broken picture boxes hide more', 'Watch for red circles, dodge, then hit back. Strike hardest when it freezes'],
   tipsTouch: ['Tap Hit four times, the last one sends them flying. Surrounded? Hit and Jump together', 'Special with the stick up launches, with the stick down slams', 'Roll the stick from down to forward, then tap Hit: the same special for half the energy', 'Tap the item to use it, the small button picks the next', 'Watch for red circles, dodge, then hit back'],
+  speed: 'Speed', units: ['KB/s', 'MB/s', 'GB/s', 'TB/s'],
   ahead: 'Go', combo: 'hits', fight: 'Popups!', clear: 'All clear!', restarting: 'Restarting, get away!', dazed: 'It froze, hit it!', full: 'Bag full, use something first', empty: 'Not enough energy',
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 retry' : `${n} retries`),
   won: 'All closed!', lost: 'Still open', stats: ['Time', 'Popups closed', 'Best combo', 'Damage taken', 'Moves done', 'Retries left'],
@@ -106,6 +110,7 @@ const fr: Words = {
   first: '[Z] [Q] [S] [D] pour marcher, [J] pour frapper, [Espace] pour sauter. Allez à droite', firstTouch: 'Poussez du pouce gauche et allez à droite',
   tips: ['[J] quatre fois, le dernier coup les envoie valser. Encerclé\u202f? [J] et [Espace] ensemble', '[K] lance votre spécial. Avec [Z], l’envol. Avec [S], le choc au sol', '[S], puis [D], puis [J] aussitôt\u202f: le même spécial pour moitié moins d’énergie', '[L] utilise un objet, [A] passe au suivant. Cassez les cadres d’image pour en trouver', 'Évitez les cercles rouges, puis ripostez. Frappez fort quand il se fige'],
   tipsTouch: ['Touchez Coup quatre fois, le dernier les envoie valser. Encerclé\u202f? Coup et Saut ensemble', 'Spécial avec le stick en haut\u202f: envol. En bas\u202f: choc au sol', 'Roulez le stick du bas vers l’avant, puis Coup\u202f: le même spécial pour moitié moins d’énergie', 'Touchez l’objet pour l’utiliser, le petit bouton passe au suivant', 'Évitez les cercles rouges, puis ripostez'],
+  speed: 'Vitesse', units: ['Ko/s', 'Mo/s', 'Go/s', 'To/s'],
   ahead: 'Avancez', combo: 'coups', fight: 'Des pop-\u2060ups\u202f!', clear: 'Tout est fermé\u202f!', restarting: 'Il redémarre, éloignez-vous\u202f!', dazed: 'Il est figé, frappez\u202f!', full: 'Sac plein, utilisez un objet', empty: 'Pas assez d’énergie',
   move: (name) => `${name}\u202f!`, took: (name, about) => `${name}\u202f: ${about}`, about: (name, about) => `${name}\u202f: ${about}`, tries: (n) => `${n} essai${n > 1 ? 's' : ''}`,
   won: 'Tout est fermé\u202f!', lost: 'Encore ouvert', stats: ['Temps', 'Pop-\u2060ups fermés', 'Meilleur combo', 'Dégâts subis', 'Enchaînements', 'Essais restants'],
@@ -134,6 +139,7 @@ const de: Words = {
   first: '[W] [A] [S] [D] zum Laufen, [J] zum Schlagen, [Leertaste] zum Springen. Geh nach rechts', firstTouch: 'Schieb mit dem linken Daumen und geh nach rechts',
   tips: ['Viermal [J], der letzte Schlag lässt sie fliegen. Umzingelt? [J] und [Leertaste] zusammen', '[K] ist dein Spezial. Mit [W] der Hochschlag, mit [S] der Bodenschlag', 'Erst [S], dann [D], sofort [J]: dasselbe Spezial für die halbe Energie', '[L] benutzt ein Item, [Q] nimmt das nächste. In Bilderrahmen stecken noch mehr', 'Weich den roten Kreisen aus, dann schlag zurück. Hau drauf, wenn er hängt'],
   tipsTouch: ['Viermal Hau, der letzte Schlag lässt sie fliegen. Umzingelt? Hau und Sprung zusammen', 'Spezial mit Stick nach oben: Hochschlag, nach unten: Bodenschlag', 'Roll den Stick von unten nach vorn und tipp Hau: dasselbe Spezial für die halbe Energie', 'Tipp auf das Item, um es zu benutzen, der kleine Knopf nimmt das nächste', 'Weich den roten Kreisen aus, dann schlag zurück'],
+  speed: 'Tempo', units: ['KB/s', 'MB/s', 'GB/s', 'TB/s'],
   ahead: 'Weiter', combo: 'Treffer', fight: 'Pop-\u2060ups!', clear: 'Alles zu!', restarting: 'Neustart, weg da!', dazed: 'Er hängt, hau drauf!', full: 'Tasche voll, benutz erst etwas', empty: 'Zu wenig Energie',
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 Versuch' : `${n} Versuche`),
   won: 'Alles zu!', lost: 'Noch offen', stats: ['Zeit', 'Pop-\u2060ups zu', 'Beste Combo', 'Schaden', 'Eingaben', 'Versuche übrig'],
@@ -162,6 +168,7 @@ const pt: Words = {
   first: '[W] [A] [S] [D] para andar, [J] para bater, [Espaço] para pular. Vá para a direita', firstTouch: 'Empurre com o polegar esquerdo e vá para a direita',
   tips: ['[J] quatro vezes, o último golpe manda longe. Cercado? [J] e [Espaço] juntos', '[K] é o seu especial. Com [W], lançamento. Com [S], pancada no chão', '[S], depois [D], e logo [J]: o mesmo especial por metade da energia', '[L] usa um item, [Q] passa para o próximo. Quebre as molduras de imagem para achar mais', 'Fuja dos círculos vermelhos e revide. Bata forte quando ele travar'],
   tipsTouch: ['Toque em Bater quatro vezes, o último manda longe. Cercado? Bater e Pular juntos', 'Especial com o direcional para cima lança, para baixo dá a pancada', 'Gire o direcional de baixo para a frente e toque em Bater: o mesmo especial por metade da energia', 'Toque no item para usar, o botão pequeno passa para o próximo', 'Fuja dos círculos vermelhos e revide'],
+  speed: 'Ritmo', units: ['KB/s', 'MB/s', 'GB/s', 'TB/s'],
   ahead: 'Avance', combo: 'golpes', fight: 'Pop-\u2060ups!', clear: 'Tudo fechado!', restarting: 'Reiniciando, saia de perto!', dazed: 'Travou, bata nele!', full: 'Bolsa cheia, use algo antes', empty: 'Falta energia',
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 chance' : `${n} chances`),
   won: 'Tudo fechado!', lost: 'Ainda aberto', stats: ['Tempo', 'Pop-\u2060ups fechados', 'Maior combo', 'Dano sofrido', 'Sequências', 'Chances restantes'],
