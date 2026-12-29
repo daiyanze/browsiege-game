@@ -1,9 +1,9 @@
 // The billiards: how balls move and the three sets of rules on their own, then the page with a mouse, a gamepad
 // and a finger. Needs `node build.mjs --pool` first. `rules`, `mouse`, `camera`, `games`, `touch`, `pad`
-// or `sizes` runs one part.
+// or `sizes` runs one part, `sizes 1` also leaves pictures of every screen in test/out.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
@@ -246,21 +246,44 @@ if (only !== 'rules') {
     await c.close();
   }
   if (part('sizes')) {
-    const cut = [];
-    for (const [width, height] of [[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [750, 342], [820, 1106], [1106, 750], [1440, 900]]) {
-      const [c, page] = await open({ viewport: { width, height }, hasTouch: width < 1200, isMobile: width < 1200 }, { kind: 'snooker' });
-      await page.goto(url); await start(page);
-      const see = async (where, what) => cut.push(...await page.evaluate(([where, what]) => [...document.querySelectorAll(what)].filter((e) => e.offsetParent || getComputedStyle(e).position === 'fixed').flatMap((e) => { e.scrollIntoView?.({ block: 'nearest' }); const r = e.getBoundingClientRect(); return !r.width || (r.x >= -1 && r.y >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && e.scrollWidth <= e.clientWidth + 1) ? [] : [`${innerWidth} ${where} ${e.id || e.textContent}`]; }), [where, what]));
-      await see('title', '#title button'); await page.evaluate(() => { pool.set.two = true; pool.set.kind = 'eight'; pool.begin(4); const s = pool.match.s; s.groups = ['solid', 'stripe']; s.isBreak = false; s.canPush = true; pool.ready(); });
-      await page.waitForTimeout(150);
-      await see('game', '#spin,#power,#views,#push,#hand,.player,#hold,#now');
-      const over = await page.evaluate(() => { const v = pool.view, t = pool.match.table, bars = ['#hud', '#power', '#views'].map((q) => document.querySelector(q).getBoundingClientRect()), out = []; for (const h of t.holes) { const [x, y] = v.spot(h.x, h.y); if (bars.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${innerWidth} a pocket is hidden`); } return out; });
-      cut.push(...over);
-      await page.click('#hold'); await see('pause', '#pause button');
-      await page.screenshot({ path: `test/out/pool-${width}.png` });
-      await c.close();
-    }
-    check('all is on the screen, on nine sizes', !cut.length, cut.join(', '));
+    // Every size in every language: what one needs is on the screen, all of it, and nothing stays in Chinese.
+    const html = readFileSync('dist-pool/index.html', 'utf8'), SIZES = [[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [667, 375], [820, 1106], [1106, 750], [1280, 720], [1440, 900]];
+    await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].filter((l) => !process.argv[4] || l === process.argv[4]).map(async (lang) => {
+      const file = `dist-pool/test-${lang}.html`, cut = new Set();
+      writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
+      for (const touch of [true, false]) {
+        const sizes = SIZES.filter(([w]) => w < 1200 === touch), [c, page] = await open({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch }, { kind: 'snooker' });
+        await page.goto(pathToFileURL(file).href); await start(page);
+        // Without pictures it is much quicker, and the bars do not need them.
+        await page.evaluate(() => { const { draw } = pool.view; pool.view.draw = (...a) => { if (globalThis.paints > 0) { draw.apply(pool.view, a); globalThis.paints--; } }; });
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height }); await page.waitForTimeout(60);
+          const see = async (where, what) => { for (const l of await page.evaluate(([where, what]) => [...document.querySelectorAll(what)].filter((e) => e.offsetParent || (getComputedStyle(e).position === 'fixed' && getComputedStyle(e).display !== 'none')).flatMap((e) => { e.scrollIntoView?.({ block: 'nearest' }); const r = e.getBoundingClientRect(); return !r.width || (r.x >= -1 && r.y >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && e.scrollWidth <= e.clientWidth + 1) ? [] : [`${innerWidth} ${where} ${e.id || e.textContent}`]; }), [where, what])) cut.add(l); };
+          const apart = async (where, what) => { for (const l of await page.evaluate(([where, what]) => { const all = [...document.querySelectorAll(what)].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width), out = []; for (const [i, [a, p]] of all.entries()) for (const [b, q] of all.slice(i + 1)) if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(`${innerWidth} ${where} ${a.id || a.textContent} on ${b.id || b.textContent}`); return out; }, [where, what])) cut.add(l); };
+          await see('title', '#title button,#title a,#title h1'); await apart('title', '#top h1,#top a,#top p');
+          for (const kind of ['nine', 'eight', 'snooker']) {
+            await page.evaluate((kind) => { pool.set.two = kind === 'eight'; pool.set.kind = kind; pool.begin(4); const s = pool.match.s; if (kind === 'eight') { s.groups = ['solid', 'stripe']; s.isBreak = false; } if (kind === 'snooker') Object.assign(s, { stage: 'colour', called: 21, run: 34, isBreak: false }); s.fouls = [1, 2]; s.canPush = kind !== 'snooker'; pool.ready(); }, kind);
+            await see(kind, '#spin,#power,#views,#push,#hand,.player,#hold,#mid,#now,#how'); await apart(kind, '#mid,.player,#hold'); await apart(kind, '#spin,#power,#views,#push,#hand,#how');
+            await page.evaluate(() => pool.words()); await see(kind, '#news,#news *');
+            for (let i = 0; i < 4; i++) { await page.evaluate((i) => pool.words(i), i); await see(`${kind} asks`, '#ask,#ask button'); }
+            await page.evaluate(() => { document.querySelector('#ask').hidden = true; });
+          }
+          await page.evaluate(() => { globalThis.paints = 2; }); await page.waitForFunction(() => !globalThis.paints);
+          for (const l of await page.evaluate(() => { const v = pool.view, t = pool.match.table, bars = ['#hud', '#power', '#views'].map((q) => document.querySelector(q).getBoundingClientRect()), out = []; for (const h of t.holes) { const [x, y] = v.spot(h.x, h.y); if (bars.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${innerWidth} a pocket is hidden`); } return out; })) cut.add(l);
+          if (process.argv[3]) await page.screenshot({ path: `test/out/pool-${lang}-${width}-game.png` });
+          await page.click('#hold'); await see('pause', '#pause button,#pause a,#pause p');
+          await page.click('#on'); await page.evaluate(() => { pool.match.s.winner = 1; pool.finish(); }); await see('done', '#done button,#done a,#story,#result');
+          if (process.argv[3]) await page.screenshot({ path: `test/out/pool-${lang}-${width}-done.png` });
+          await page.click('#other'); if (process.argv[3]) await page.screenshot({ path: `test/out/pool-${lang}-${width}.png` });
+          const found = lang !== 'zh-CN' && await page.evaluate(() => { const e = document.body.cloneNode(true); return (e.textContent + [...e.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')).join()).match(/[\u3000-\u9fff\uff00-\uffef]+/)?.[0]; });
+          if (found) cut.add(`Chinese: ${found}`);
+          if (await page.evaluate(() => [...document.querySelectorAll('a.hall')].some((a) => a.hidden || a.getAttribute('href') !== 'games.html'))) cut.add('no way back');
+        }
+        await c.close();
+      }
+      rmSync(file);
+      check(`${lang}: all in its language and on the screen, on ten sizes`, !cut.size, [...cut].join(', '));
+    }));
   }
   check('nothing went wrong', !wrong.length, wrong.join(' | '));
   await browser.close();

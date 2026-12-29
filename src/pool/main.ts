@@ -391,7 +391,7 @@ function hud(): void {
       if (g) box.replaceChildren(...(ids.length ? ids : match.isOn(8) ? [8] : []).map((id) => chip(id))); else box.textContent = T.open;
     } else {
       box.className = 'own';
-      box.textContent = s.fouls[n] ? `犯规 ${s.fouls[n]}` : '';
+      box.textContent = s.fouls[n] ? T.count(s.fouls[n]) : '';
     }
   }
   $('frames').textContent = s.race > 1 ? T.frames(s.frames[0], s.frames[1], s.race) : T.kinds[s.kind];
@@ -426,7 +426,8 @@ function say(text: string, secs = 2.4, more = ''): void {
   n.hidden = !text;
   sayFor = secs;
 }
-const who = (n: number) => (!set.two && n === 0 ? '你' : title(n));
+/** Null is the one who plays: "you". */
+const who = (n: number) => (!set.two && n === 0 ? null : title(n));
 
 /** After a shot: what happened, in words. */
 function report(was: number): void {
@@ -434,9 +435,9 @@ function report(was: number): void {
   const lines: string[] = [];
   let bad = false;
   for (const e of news) {
-    if (e.n === 'foul') { bad = true; lines.push(`${who(e.by)}犯规：${T.fouls[e.why]}`); if (e.points) lines.push(T.points(e.points)); if (e.third === 2) lines.push(T.again3); }
+    if (e.n === 'foul') { bad = true; lines.push(T.foul(who(e.by), T.fouls[e.why])); if (e.points) lines.push(T.points(e.points)); if (e.third === 2) lines.push(T.again3); }
     else if (e.n === 'group') lines.push(T.group(who(e.who), e.group === 'solid' ? T.solid : T.stripe));
-    else if (e.n === 'pushed') lines.push(`${who(was)}${T.pushed}`);
+    else if (e.n === 'pushed') lines.push(T.pushed(who(was)));
     else if (e.n === 'free') lines.push(T.free);
     else if (e.n === 'respot') lines.push(T.respot);
     else if (e.n === 'warned') lines.push(T.warned);
@@ -448,15 +449,15 @@ function report(was: number): void {
     sound.play(set.two || over.who === 0 ? 'won' : 'lost');
     return;
   }
-  if (lines.length) say(lines[0], 3, lines.slice(1).join('，'));
+  if (lines.length) say(lines[0], 3, lines.slice(1).join(T.join));
   else if (s.turn !== was && s.phase === 'aim') say(!set.two && s.turn === 0 ? T.turnYou : T.turn(title(s.turn)), 1.3);
   if (bad) sound.play('foul'); else if (s.turn === was && s.phase === 'aim') sound.play('good'); else sound.play('turn');
 }
 function ask(): void {
   const { s, news } = match, box = $('ask'), has = (o: Option) => s.options.includes(o), foul = news.find((e) => e.n === 'foul');
-  const why = foul?.n === 'foul' ? `对手犯规：${T.fouls[foul.why]}` : has('spot') ? T.asks.black : news.some((e) => e.n === 'pushed') ? T.asks.pushed : s.kind === 'nine' ? T.asks.back : T.asks.soft;
+  const why = foul?.n === 'foul' ? T.foeFoul(T.fouls[foul.why]) : has('spot') ? T.asks.black : news.some((e) => e.n === 'pushed') ? T.asks.pushed : s.kind === 'nine' ? T.asks.back : T.asks.soft;
   const h = document.createElement('h3');
-  h.textContent = (set.two ? `${title(s.turn)}，` : '') + why;
+  h.textContent = set.two ? T.asked(title(s.turn), why) : why;
   const all = s.options.map((o) => {
     const b = document.createElement('button'), [t, more] = T.options[o], sub = o === 'play' && s.free ? T.playFree : o === 'play' && s.hand ? T.playHand : more;
     b.dataset.o = o;
@@ -544,9 +545,9 @@ function tick(dt: number): void {
     hear();
     if (!going) { const was = s.turn; match.settle(); report(was); ready(); }
   } else if (step === 'choose' && $('ask').hidden) {
-    if ((wait -= dt) <= 0) { if (isBot(s.turn)) { const o = pick(match, set.level); take(o); if ($('news').hidden) say(`${title(1)}：${T.options[o][0].replace('我', '自己').replace('对手', '你')}`, 2); } else ask(); }
+    if ((wait -= dt) <= 0) { if (isBot(s.turn)) { const o = pick(match, set.level); take(o); if ($('news').hidden) say(T.says(title(1), T.chosen[o]), 2); } else ask(); }
   } else if (step === 'between' && (wait -= dt) <= 0) {
-    if (s.phase === 'match') finish(); else { match.nextFrame(); view.scatter(() => rng.next()); view.jump(); ready(); say(s.turn === 0 && !set.two ? '你开球' : `${title(s.turn)}开球`, 1.6); }
+    if (s.phase === 'match') finish(); else { match.nextFrame(); view.scatter(() => rng.next()); view.jump(); ready(); say(T.breaks(who(s.turn)), 1.6); }
   }
 }
 function paint(dt: number): void {
@@ -624,7 +625,7 @@ async function load(): Promise<void> {
   show('title');
   const images: Record<string, HTMLImageElement> = {};
   await Promise.all(CAST.map(async (h) => { const i = new Image(); i.src = PICTURES[h][1]; await i.decode(); images[h] = i; }));
-  try { view = new View($<HTMLCanvasElement>('stage'), images); } catch { $('title').textContent = '这个浏览器不支持 3D 画面，打不开这个游戏。'; return; }
+  try { view = new View($<HTMLCanvasElement>('stage'), images); } catch { $('title').textContent = T.none; return; }
   view.deep = set.deep;
   addEventListener('resize', fit);
   fit();
@@ -633,5 +634,13 @@ async function load(): Promise<void> {
 }
 void load();
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+/** For the tests: the longest news there can be, or the panel of one of the questions. */
+function words(n = -1): void {
+  if (n < 0) { const long = (l: string[]) => l.reduce((a, b) => (b.length > a.length ? b : a)); $('ask').hidden = true; say(T.foul(who(1), long(Object.values(T.fouls))), 99, [T.points(7), T.again3].join(T.join)); return; }
+  const all = Object.keys(T.options) as Option[], { s } = match;
+  s.options = all.slice(n * 3, n * 3 + 3);
+  match.news = [{ n: 'foul', by: 1, why: 'soft' }];
+  ask();
+}
 // For the tests.
-Object.assign(globalThis, { pool: { get match() { return match; }, get mode() { return mode; }, get step() { return step; }, get view() { return view; }, aim, set, get pull() { return pull; }, begin, strike, ready, look } });
+Object.assign(globalThis, { pool: { get match() { return match; }, get mode() { return mode; }, get step() { return step; }, get view() { return view; }, aim, set, get pull() { return pull; }, begin, strike, ready, look, finish, words, frame, /** From now on only `frame` moves it. */ film: () => loop.stop() } });

@@ -502,7 +502,7 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 
 ## 清空回收站（台球）
 
-美式 9 球、中式八球（Heyball）和斯诺克，俯视和 3D 随时切换。能和电脑打，也能两个人用同一台设备打。名字暂定。
+美式 9 球、中式八球（Heyball）和斯诺克，俯视和 3D 随时切换。能和电脑打，也能两个人用同一台设备打。
 
 - `node build.mjs --pool` 只生成 `dist-pool/`（`index.html` 和 `pool.js`），直接打开就能玩。
 - `src/pool/data.ts` 是球桌尺寸、物理常数和难度；`table.ts` 算库边和袋口；`physics.ts` 是球怎么滚、怎么碰；`rules.ts` 是三种规则；`bots.ts` 是电脑；`view.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
@@ -513,8 +513,9 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 弹性和阻力照公开的测量值定（https://drdavepoolinfo.com/?p=2349 ）：库边恢复系数 0.8，袋口橡胶 0.5，滚动阻力 0.0105。球速照 https://drdavepoolinfo.com/?p=2486 ：力度条一半约 4 英里每小时，拉满约 15。
 - 碰撞声是真实录音，来源和授权见 `assets/pool/README.md`。台呢是代码画的斜纹羊毛布，见 `view.ts` 的 `weave`。
 - 调电脑难度看 `LEVELS`，再跑 `node tools/pool/balance.mjs [nine|eight|snooker|snooker6] [局数] [难度 0-2] [难度 0-2]`，电脑互打，不代表真人。
-- 现在只有中文，字都在 `words.ts`。没做：练习、回放、联机。
-- 测试：`node test/pool.mjs`，加 `rules`、`mouse`、`camera`、`games`、`touch`、`pad` 或 `sizes` 只跑一部分，几部分可以同时跑。真手机、Safari 和真手柄没测过。
+- 五种语言，文字在 `words.ts`，按页面的 `lang` 选；带名字的句子里，名字传 `null` 就是“你”。外文名 Empty Trash。没做：练习、回放、联机。
+- 官网卡片的录像：`node tools/pool/film.mjs <文件夹>`，八秒，每种语言一份。官网用 `<html data-hall>` 写“返回列表”去的地址。
+- 测试：`node test/pool.mjs`，加 `rules`、`mouse`、`camera`、`games`、`touch`、`pad` 或 `sizes` 只跑一部分，几部分可以同时跑。`sizes` 用五种语言在十种屏幕尺寸上检查，改界面或文字后要跑。真手机、Safari 和真手柄没测过。
 - 手机和平板：竖屏、横屏都能玩。触屏时点一下“爬”就抓住并自己往上爬，按“跳”松手；旁边有东西可爬时“爬”变蓝。触摸监听必须装在 `document.body` 上，只装在 `window` 上时 iPhone 不会把触摸送进 iframe。改界面或文字后跑 `page`，它用五种语言在八种屏幕尺寸上检查按钮有没有出屏或被挡住。
 
 ## 全员上线（1 对 1 到 4 对 4 守线，小样）
