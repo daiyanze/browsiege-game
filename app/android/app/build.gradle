@@ -13,7 +13,8 @@ android {
     defaultConfig {
         applicationId "io.github.daiyanze.browsiege"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionName new groovy.json.JsonSlurper().parse(file("../../app.json")).version
+        // APP_VERSION is for the build that tests itself: the updater takes no update older than the app.
+        versionName System.getenv("APP_VERSION") ?: new groovy.json.JsonSlurper().parse(file("../../app.json")).version
         // A phone only takes a newer number, so it follows the version: 0.19.0 is 19000.
         versionCode System.getenv("APP_BUILD") ? Integer.parseInt(System.getenv("APP_BUILD")) :
             versionName.split("\\.").collect { it as int }.with { it[0] * 1000000 + it[1] * 1000 + it[2] }
