@@ -476,17 +476,18 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 官网卡片的录像：`node tools/partners/film.mjs <文件夹> [语言]`，先要 `--partners` 构建。
 - 测试：`node test/partners.mjs`，加 `rules` 或 `page` 只跑一部分。
 
-## 空标签页（空当接龙）
+## 空标签页（接龙合集）
 
-标准的空当接龙，牌面和“谁是队友”共用 `src/content/cards.ts`。三档难度只差空位数（4、3、2），目前只有中文。方案见方案文档。
+一个页面里的几种单人接龙，牌面和“谁是队友”共用 `src/content/cards.ts`，目前只有中文。已有经典（翻一张、翻三张）、蜘蛛（一、二、四种花色）、空当（4、3、2 个空位）、三峰、金字塔（牌堆三遍、一遍）。
 
-- `node build.mjs --freecell` 只生成 `dist-freecell/`（`index.html` 和 `freecell.js`），直接打开就能玩。
-- `src/freecell/rules.ts` 是规则，`solve.ts` 是求解器，`words.ts` 是文字，`main.ts` 是牌桌、操作、提示和存档。
-- 局号就是发牌的种子，1 到 5000。`pool.ts` 记着每个局号在三档难度下有没有解出来，没解出来的不发。改了 `deal()` 或求解器的规则，要重跑 `node tools/freecell/pool.mjs 5000`（四核约四分钟）。
-- 求解器分小份在主循环里跑，不用 Worker，所以放进受限的网页框里也能用。`can === false` 是搜完了所有走法，肯定赢不了；`null` 是到了上限，不知道，这时不提醒。
+- `node build.mjs --patience` 只生成 `dist-patience/`（`index.html` 和 `patience.js`），直接打开就能玩。
+- `src/patience/kit.ts` 是所有玩法共用的牌、牌堆、走法和 `Rules` 接口；`games/` 里一个文件一种玩法，只写规则和求解要用的估分。牌桌、拖动、提示、撤回、键盘、手柄和存档都在 `main.ts`，照 `Rules` 办事，不认识具体玩法（只有蜘蛛牌堆的叠法例外）。
+- 加一种玩法：在 `games/` 写一个 `Rules`，加进 `games/index.ts`，在 `words.ts` 的 `games` 写名字、难度和规则，跑牌池，再跑测试。首页的小图是按 `table()` 和第 1 局自动画的。
+- 牌池 `pool.ts` 记着每个局号在每档难度下有没有解出来，没解出来的不发。改了某种玩法的 `deal()`、规则或求解器，要重跑它：`node tools/patience/pool.mjs <玩法> <局数> [上限] [只算哪一档]`。现在用的是 klondike 1000 15000、pyramid 1000 20000、pyramid 8000 20000 1（只翻一遍的一档，能赢的只有四十分之一，所以局号要多）、spider 1000、peaks 2000、freecell 5000。上限不能大过该玩法的 `cap`，不然发出来的局页面自己解不开。
+- `solve.ts` 是求解器，分小份在主循环里跑，不用 Worker，所以放进受限的网页框里也能用。`can === false` 是搜完了所有走法，肯定赢不了；`null` 是到了上限，不知道，这时不提醒。蜘蛛太长，按 `beam` 每一步只留最好的 60 个局面，所以它几乎说不出“肯定赢不了”。
 - 提示走的是求解器找到的那条路（`plan`），照着走不会来回绕。
-- 存档只记局号和走过的每一步，打开时重走一遍；规则变了、对不上的存档会被丢掉。
-- 测试：`node test/freecell.mjs`，加 `rules`、`mouse`、`keys`、`pad` 或 `touch` 只跑一部分。真手机、Safari 和真手柄没测过。
+- 存档每种玩法各记一局：局号和走过的每一步，打开时重走一遍；规则变了、对不上的会被丢掉。
+- 测试：`node test/patience.mjs`，加 `rules`、`mouse`、`win`、`keys`、`pad` 或 `touch` 只跑一部分；`win` 照提示把每种玩法的每档难度玩到赢。真手机、Safari 和真手柄没测过。
 
 ## 回到顶部（24 人往上爬竞速）
 
