@@ -219,7 +219,11 @@ export class View {
     h.fillStyle = '#2b3a93'; h.fillRect(0, 0, 1024, 1024); h.strokeStyle = '#3848ab'; h.lineWidth = 3;
     for (let i = 0; i <= 16; i++) { h.beginPath(); h.moveTo(i * 64, 0); h.lineTo(i * 64, 1024); h.moveTo(0, i * 64); h.lineTo(1024, i * 64); h.stroke(); }
     // The table's shadow on the floor.
-    { const k = 1024 / 130, x = (65 - X + 1.2) * k, y = (65 - Z + 1.2) * k; h.shadowColor = '#0a1040b0'; h.shadowBlur = 26; h.fillStyle = '#1c2768'; h.fillRect(x, y, 2 * X * k, 2 * Z * k); h.shadowBlur = 0; }
+    { const k = 1024 / 130, x = (65 - X + 1.2) * k, y = (65 - Z + 1.2) * k, w = 2 * X * k, d = 2 * Z * k;
+      // Ring by ring and not with shadowBlur: that one takes the whole Android emulator down.
+      h.lineWidth = 1;
+      for (let r = 0; r < 34; r++) { h.strokeStyle = `rgba(10,16,64,${1.38 / (1 + Math.exp(r * 0.13 + 0.7)) - 0.007})`; h.beginPath(); h.roundRect(x - r, y - r, w + 2 * r, d + 2 * r, r); h.stroke(); }
+      h.fillStyle = '#1c2768'; h.fillRect(x, y, w, d); }
     const floor = new Sheet(stage, f, 130, 130);
     floor.at(0, FLOOR, 0);
     this.parts.push(floor);
