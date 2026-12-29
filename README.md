@@ -151,6 +151,7 @@ node test/tide-new.mjs     # 第二批角色的绝活和第二批怪物的规矩
 node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 node test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+node test/legion.mjs       # 全员上线：规则、鼠标、手机、手柄，要先用 --legion 构建
 node test/engine.mjs       # 引擎只从 src/engine 引入，搬完的游戏互不引用。引擎自己的检查在它的仓库里
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
@@ -399,3 +400,18 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 官网卡片的录像：`node tools/climb/film.mjs <文件夹>`，八秒，每种语言一份。官网用 `<html data-hall>` 写“返回列表”去的地址。
 - 测试：`node test/climb.mjs`，加 `rules`、`floors` 或 `page` 只跑一部分。真手机、Safari 和真手柄没测过。
 - 手机和平板：竖屏、横屏都能玩。触屏时点一下“爬”就抓住并自己往上爬，按“跳”松手；旁边有东西可爬时“爬”变蓝。触摸监听必须装在 `document.body` 上，只装在 `window` 上时 iPhone 不会把触摸送进 iframe。改界面或文字后跑 `page`，它用五种语言在八种屏幕尺寸上检查按钮有没有出屏或被挡住。
+
+## 全员上线（1 对 1 到 4 对 4 守线，小样）
+
+名字暂定。开局选 1v1 到 4v4，每人守一条路，其余的人由电脑补。通道从上往下，弹窗从上面来，主机在下面。摆动物拦住三十波弹窗，漏掉的去打自己的主机；用带宽雇弹窗塞给对面同一条路，每波收入永久增加；先让对面主机关机的一队赢。玩法参考魔兽地图 Legion TD，题材、数值、美术和文字是自己的，那张图的脚本没有拆。3 套阵容共 18 只动物，也可以选“随机”：六个价位各抽一只。动物每次移动半格、各占一整格。多数能升到 2 级，每套有一只低级和一只中级能到 3 级（戴皇冠）。河狸、大象、蝙蝠、袋鼠、狮子带光环，四格内的队友都受益。第 10、20、30 波是首领；三档难度。只有中文，没上官网。
+
+- `node build.mjs --legion` 只生成 `dist-legion/`（`index.html` 和 `legion.js`），直接打开就能玩。
+- `src/legion/data.ts` 是全部数值：场地、攻防克制表 `TABLE`、动物 `ANIMALS`、波次 `WAVE`、可雇的弹窗 `HIRES`、经济、主机。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`draw.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `order()` 行动，`step()` 每次走 1/30 秒，随机只来自种子，状态是纯数据。
+- 动物的血和伤害都由身价算出：`stat(身价, 肉不肉, 强弱, …)`。调强弱只改“强弱”那一格。改完数值 1v1 和 4v4 都要跑：1v1 没有队友补短处，偏差最明显。加一套阵容：`SQUADS`、`KINDS`、`SQUAD`、`ANIMALS`、`words.ts`，再跑 `python3 tools/legion/sheet.py` 重新生成动物图（名单要和 `KINDS` 同一顺序）。
+- 每波该有多强的阵容是 `aim()`，弹窗强度是它乘 `EASE`；页面上的“建议”是 `aim` 的八成。
+- “提前开打”不是跳过，是把剩下的摆阵时间快进：电脑也照样摆完、带宽照样涨，谁都不吃亏。
+- “困难”的电脑每波多拿 20% 收入（`HANDICAP`），选难度时写明了。只靠更聪明的摆法拉不开和“普通”的差距。
+- 规则里通道是横的（x 朝主机），`draw.ts` 的 `at()` 画成竖的。人数只在 `Sim` 的 `f`（`Field`）里换算成路和主机；人少时主机按 `SHARE` 变弱。手机的列表分三页，横屏的列表放在右边一栏（`fit()`）。
+- 单只强弱：`node tools/legion/kinds.mjs [身价]`，100 是刚好值它的价。整局：`node tools/legion/balance.mjs [局数] [蓝队难度] [橙队难度] [蓝队全用哪套阵容，可写 drawn] [rich|rush|wall]`，前面加 `SIZE=1` 到 `4` 换人数，全由电脑打，不代表真人。
+- 测试：`node test/legion.mjs`，加 `rules`、`mouse`、`touch` 或 `pad` 只跑一部分。
