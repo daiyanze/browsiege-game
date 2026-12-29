@@ -215,12 +215,14 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 
 版本号变了的改动合并到 main，就会自动发布（`.github/workflows/release.yml`，逻辑都在 `tools/release.mjs`）。版本号没变就什么也不发。
 
-1. 在 PR 里把 `package.json`、`package-lock.json`（两处）和 `static/manifest.json` 的版本号改成同一个新号。
+1. 在 PR 里把 `package.json`、`package-lock.json`（两处）、`static/manifest.json` 和 `app/app.json` 的版本号改成同一个新号。
 2. 写 `releases/<版本号>.md`，这就是发布页上的更新说明。那一页是公开的，不要提还没公开的游戏。
-3. PR 上会先试构建一遍，不发布。缺说明或版本号对不上会报错。
-4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页。官网上的下载按钮不会跟着变。
+3. PR 上会先构建一遍，在安卓模拟器里测，不发布。文件放在那次运行的 Artifacts 里，可以先装到手机上试。缺说明或版本号对不上会报错。
+4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip、安卓 APK 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页。官网上的下载按钮不会跟着变。
 
-中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。要用到一个 Secret：`RELEASE_TOKEN`，只管 daiyanze/browsiege 的细粒度令牌，权限是 Contents 读写。
+中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。每次约 13 分钟 Linux 机器。
+
+要用到两个 Secret：`RELEASE_TOKEN` 是只管 daiyanze/browsiege 的细粒度令牌，权限是 Contents 读写；`ANDROID_SIGNING` 是 APK 的正式签名，见 `app/README.md`。
 
 ## 已知限制
 
