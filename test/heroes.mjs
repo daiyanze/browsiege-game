@@ -24,11 +24,11 @@ try {
   const pick = await page.evaluate(() => {
     const g = window.__browsiege;
     if (g.dialogState) g.close();
-    cancelAnimationFrame(g.raf);
+    g.loop.stop();
     g.audio.muted = true;
     g.startTide();
     const t = g.layer;
-    const step = (secs) => { for (let i = Math.round(secs * 60); i > 0; i--) { g.updateParticles(1 / 60); t.update(1 / 60); } };
+    const step = (secs) => { for (let i = Math.round(secs * 60); i > 0; i--) { g.bits.clear(); t.update(1 / 60); } };
     const press = (k) => { g.input.pressed.add(k); t.update(1 / 60); g.input.pressed.clear(); };
     const look = () => g.renderer.sprites.playerArt;
     // An empty stage: this hero, no foes, no weapons, no cover.

@@ -5,11 +5,12 @@
 // effects), the player figure and the particle effects from the city through `TideHost`.
 // Everything that affects the outcome draws from one seeded generator; plain Math.random
 // is only used for looks.
-import { Block, COLORS, Particle, Pickup, angDiff, clamp, dist, footDist } from '../types';
+import { Block, COLORS, Pickup, angDiff, clamp, dist, footDist } from '../types';
 import { World } from '../world';
 import { HAND_Z, ModeLayer, PlayerView } from '../render';
 import { Input, Rng } from '../../engine';
-import { Sfx } from '../audio';
+import type { Sfx } from '../audio';
+import type { Flecks } from '../bits';
 import { Bridge, wordsOf } from '../mod/bridge';
 import {
   BLOCK_DMG, BOOSTS, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LATE_FROM, LEVEL_MULT, MAX_FOES, MAX_FOES_TOUCH, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
@@ -42,7 +43,7 @@ export interface TideHost {
   time: number;
   world: World;
   player: PlayerView & { r: number };
-  particles: Particle[];
+  bits: Flecks;
   pickups: Pickup[];
   input: Input;
   audio: Sfx;
@@ -2064,8 +2065,8 @@ export class Tide implements ModeLayer {
   }
 
   number(x: number, y: number, text: string, color: string): void {
-    if (this.g.particles.length > 420) return;
-    this.g.particles.push({ kind: 'text', text, font: NUMBER_FONT, color, edge: '#0b0f1a', x, y, vx: 0, vy: -90, life: 0.55, max: 0.55, size: 0, rot: 0, vr: 0 });
+    if (this.g.bits.count > 420) return;
+    this.g.bits.add({ kind: 'text', word: text, font: NUMBER_FONT, color, edge: '#0b0f1a', x, y, vy: -90, t: 0.55, drag: 3 });
   }
 
   /** A foe a mod asked for. Not while the field is full. */
