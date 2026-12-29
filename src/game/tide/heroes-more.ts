@@ -81,7 +81,7 @@ export class MoreActs {
 
   /** The player took a blow. */
   hurt(): void {
-    if (this.m.hero !== 'opossum' || this.restT > 0 || this.m.hp <= 0) return;
+    if (this.m.role !== 'opossum' || this.restT > 0 || this.m.hp <= 0) return;
     this.deadT = SHRIEK.dead;
     this.restT = SHRIEK.rest;
     this.m.g.player.lies = true;
@@ -93,7 +93,7 @@ export class MoreActs {
     const pace = 1 + m.stat('haste') + m.early();
     this.cd -= dt * pace;
     if (this.lash && (this.lash.t += dt) > 0.22) this.lash = null;
-    switch (m.hero) {
+    switch (m.role) {
       case 'beaver':
         return this.dam(dt);
       case 'opossum':
@@ -497,7 +497,7 @@ export class MoreActs {
   ground(c: CanvasRenderingContext2D): void {
     const m = this.m;
     const p = m.g.player;
-    if (m.hero === 'capybara') {
+    if (m.role === 'capybara') {
       const n = 12;
       for (let i = 0; i < n; i++) {
         const a = -1.571 + (i / n) * 6.283;
@@ -581,7 +581,7 @@ export class MoreActs {
     const l = this.lash;
     if (!l) return;
     const k = l.t / 0.22;
-    if (m.hero === 'sloth') {
+    if (m.role === 'sloth') {
       // The cable comes round from one side to the other.
       const a = l.a - WHIP.half + k * WHIP.half * 2;
       const x = p.x + Math.cos(a) * l.x;
@@ -602,7 +602,7 @@ export class MoreActs {
       c.fillStyle = '#e8a100';
       c.fillRect(x - 5, y - 4, 3, 8);
       c.fillRect(x + 2, y - 4, 3, 8);
-    } else if (m.hero === 'chameleon') {
+    } else if (m.role === 'chameleon') {
       const out = Math.sin(Math.min(1, k) * Math.PI);
       const sx = p.x + Math.cos(l.a) * 14;
       const sy = p.y - HAND_Z - 14;
@@ -619,7 +619,7 @@ export class MoreActs {
         c.arc(x, y, r, 0, 6.283);
         c.fill();
       }
-    } else if (m.hero === 'crab') {
+    } else if (m.role === 'crab') {
       for (const s of [-1, 1]) this.drawBlades(c, p.x + s * (l.x - 34), p.y - HAND_Z + 6, s, Math.max(0, 1 - k * 2.2), k > 0.7 ? (1 - k) / 0.3 : 1);
     }
   }

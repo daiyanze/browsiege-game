@@ -1,5 +1,5 @@
 // The page around the court: picking an animal, the keys, the clocks and the end.
-import { Keys, Loop, Rng, Thumbs, keep, kept } from '../engine';
+import { Keys, Loop, Menu, Pad, Rng, Thumbs, keep, kept } from '../engine';
 import { HEROES, HERO_OF, HZ, ROLES, type HeroId } from './data';
 import { Stage, TEAMS, load, picture } from './render';
 import { Sim, beyond, idle, lineup, type Input } from './sim';
@@ -32,6 +32,23 @@ const old = kept('hoops');
 if (HEROES.includes(old.hero as HeroId)) hero = old.hero as HeroId;
 if (LEVELS[old.level as number]) level = old.level as number;
 if (SETS[old.set as number]) set = old.set as number;
+/** The buttons lie as the keys of the original do. */
+const FACES = { shoot: 'east', pass: 'south', move: 'west', guard: 'north' } as const;
+const pad = new Pad<Button>({ east: 'shoot', south: 'pass', west: 'move', north: 'guard', r2: 'move', l2: 'guard' }, () => mode === 'play', (lost) => {
+  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+  document.body.classList.toggle('gamepad', pad.active);
+  pad.caps();
+  nameKeys();
+  if (lost && mode === 'play') pause();
+});
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+/** What the buttons of a gamepad mean outside of the game. */
+function command(dt: number): void {
+  pad.read();
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else start(); }
+  else if (pad.pressed('view')) hush();
+  else menu.read(dt);
+}
 const save = () => keep('hoops', { hero, level, set });
 
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
@@ -59,6 +76,13 @@ function read(): Input {
     if (s && d > 9) { const k = Math.min(1, d / 26) / d; i.x = s.dx * k; i.y = s.dy * k; }
     return i;
   }
+  if (pad.active) {
+    const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
+    const d = Math.max(1, Math.hypot(x, y));
+    const i = { x: x / d, y: y / d, ...pressed((b) => pad.down(b)) };
+    pad.flush();
+    return i;
+  }
   const k = keys[set];
   const [x, y] = [k.axis('left', 'right'), k.axis('up', 'down')];
   const f = x && y ? Math.SQRT1_2 : 1;
@@ -73,6 +97,7 @@ function show(next: typeof mode): void {
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play');
   for (const k of keys) k.clear();
+  pad.clear();
   thumbs.clear();
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
@@ -183,6 +208,13 @@ function now(): Now {
   return s.side === 0 ? 'mate' : 'foe';
 }
 const PARTS: Button[] = ['shoot', 'pass', 'move', 'guard'];
+/** What is printed on the key or the button for one of them. */
+const cap = (i: number): string => (pad.active ? pad.cap(FACES[PARTS[i]]) : SETS[set].caps[i]);
+function nameKeys(): void {
+  for (const b of document.querySelectorAll('.keyset')) b.textContent = T.keys(SETS[set].name);
+  PARTS.forEach((b, i) => { for (const k of document.querySelectorAll(`[data-k=${b}]`)) k.textContent = cap(i); });
+  for (const k of document.querySelectorAll('[data-k=steer]')) k.textContent = set ? 'WASD' : T.arrows;
+}
 function around(): void {
   const s = sim.s;
   const left = Math.ceil(s.left / HZ);
@@ -204,12 +236,13 @@ function around(): void {
   });
   const p = s.players[me];
   const t = T.tips;
-  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(p) ? t.open(touch ? $('b-shoot').textContent! : SETS[set].caps[0]) : t.near) : n === 'mate' ? t.mate : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
+  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(p) ? t.open(touch ? $('b-shoot').textContent! : cap(0)) : t.near) : n === 'mate' ? t.mate : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
 }
 
 /** Set while the game is filmed: then the computer plays for the player too. */
 let filmed = false;
 function frame(dt: number): void {
+  command(dt);
   if (mode !== 'play' && mode !== 'done') return;
   if (mode === 'play') {
     loop.steps(dt, () => {
@@ -233,7 +266,7 @@ function speak(): void {
   [...$('levels').children].forEach((b, i) => { b.textContent = T.levels[i]; });
   const cell = (tag: string, text: string, cls = '') => { const d = document.createElement(tag); d.textContent = text; d.className = cls; return d; };
   $('how').replaceChildren(cell('span', ''), ...T.when.map((w) => cell('b', w)), ...PARTS.flatMap((b, i) => {
-    const key = cell('kbd', '', 'pc');
+    const key = cell('kbd', '', 'kb');
     key.dataset.k = b;
     const at = document.createElement('span');
     at.append(key, cell('b', T.short.ball[i], 'ph'));
@@ -276,11 +309,6 @@ void load().then(() => {
   const pickLevel = (n: number) => { level = n; levels.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); };
   levels.forEach((b, i) => b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pickLevel(i); }));
   pickLevel(level);
-  const nameKeys = () => {
-    for (const b of document.querySelectorAll('.keyset')) b.textContent = T.keys(SETS[set].name);
-    PARTS.forEach((b, i) => { for (const k of document.querySelectorAll(`[data-k=${b}]`)) k.textContent = SETS[set].caps[i]; });
-    for (const k of document.querySelectorAll('[data-k=steer]')) k.textContent = set ? 'WASD' : T.arrows;
-  };
   for (const b of document.querySelectorAll('.keyset')) b.addEventListener('click', () => { set = 1 - set; save(); nameKeys(); });
   nameKeys();
   $('start').addEventListener('click', start);

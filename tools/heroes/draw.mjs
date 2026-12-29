@@ -17,8 +17,11 @@ const VIEWS = { down: 'front', right: 'side', up: 'back' };
 
 const LETTERS = { X: ['#.#', '#.#', '.#.', '#.#', '#.#'], 4: ['#.#', '#.#', '###', '..#', '..#'], 0: ['###', '#.#', '#.#', '#.#', '###'], C: ['###', '#..', '#..', '#..', '###'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'], 9: ['###', '#.#', '###', '..#', '###'], '+': ['...', '.#.', '###', '.#.', '...'] };
 
+// HERO=cat,dog draws only these.
+const only = process.env.HERO?.split(',');
 const jobs = MOVES_ONLY ? moves() : [];
 if (!MOVES_ONLY) for (const [id, hero] of Object.entries(HEROES)) {
+  if (only && !only.includes(id)) continue;
   for (const [dir, view] of Object.entries(VIEWS)) {
     for (const [n, pose] of Object.entries(POSES)) {
       const svg = svgOf(hero[view](pose));
