@@ -1,6 +1,6 @@
 // The page around the climb: the settings, the clock, keys, gamepad and thumbs, and the end.
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../engine';
-import { CAST, NAMES, type HeroId } from '../content/cast';
+import { CAST, type HeroId } from '../content/cast';
 import PICTURES from 'virtual:climbers';
 import { HEIGHTS, HZ, LEVELS, RACERS } from './data';
 import { Stage, figures } from './render';
@@ -111,7 +111,7 @@ const press = (box: HTMLElement, n: number) => [...box.children].forEach((b, i) 
 function settings(): void {
   press($('heroes'), CAST.indexOf(hero));
   $('who').querySelector('img')!.src = figures.picture(hero).src;
-  $('who').querySelector('b')!.textContent = NAMES[hero];
+  $('who').querySelector('b')!.textContent = T.names[hero];
   $<HTMLInputElement>('racers').value = `${racers}`;
   $('n-many').textContent = T.racers(racers);
   press($('floors'), HEIGHTS.indexOf(floors as 30));
@@ -127,15 +127,15 @@ function finish(): void {
   const me = sim.s.racers[ME];
   const rank = sim.rankOf(ME);
   $('result').textContent = !me.done ? T.late : rank === 1 ? T.won : T.placed(rank);
-  let story = me.done ? T.time(exact(me.done / HZ)) : T.reached(reached(me));
-  if (me.done && !(best[floors] <= me.done / HZ)) { best[floors] = me.done / HZ; save(); story += `，${T.record}`; }
+  let story = me.done ? T.took(exact(me.done / HZ)) : T.reached(reached(me));
+  if (me.done && !(best[floors] <= me.done / HZ)) { best[floors] = me.done / HZ; save(); story = T.record(exact(me.done / HZ)); }
   $('story').textContent = story;
   $('list').replaceChildren(...sim.ranking().map((r, n) => {
     const li = document.createElement('li');
     li.className = r.id === ME ? 'mine' : r.done ? '' : 'out';
     const [a, b, c] = [0, 1, 2].map(() => document.createElement('span'));
     a.textContent = `${n + 1}`;
-    b.textContent = NAMES[r.hero] + (r.id === ME ? `（${T.you}）` : '');
+    b.textContent = r.id === ME ? T.yours(T.names[r.hero]) : T.names[r.hero];
     c.textContent = r.done ? exact(r.done / HZ) : T.unfinished(reached(r));
     li.append(a, portrait(r.hero), b, c);
     return li;
@@ -157,7 +157,7 @@ function tell(): void {
     // Others are heard only from close by, and softly.
     const near = 'y' in e ? Math.max(0, 1 - Math.abs(e.y - me.y) / 700) : 1;
     switch (e.e) {
-      case 'count': stage.say(e.n ? T.count(e.n) : T.go, e.n ? 0.85 : 0.9); sound.play(e.n ? 'count' : 'go'); break;
+      case 'count': stage.say(e.n ? `${e.n}` : T.go, e.n ? 0.85 : 0.9); sound.play(e.n ? 'count' : 'go'); break;
       case 'hurry': sound.play('hurry'); break;
       case 'over': endIn = 1.2; break;
       case 'done': if (mine) { stage.say(T.top, 1.4); sound.play('won'); if (sim.s.phase === 'race' || sim.s.racers.some((r) => !r.done)) $('skip').hidden = false; } else sound.play('done', near * 0.5); break;
@@ -184,17 +184,17 @@ function hud(dt: number): void {
     if (on !== lit) { lit = on; $('b-up').classList.toggle('near', on); }
   }
   put('time', clock((me.done || s.tick) / HZ));
-  put('rank', (small ? T.short : T.rank)(sim.rankOf(ME), s.racers.length));
+  put('rank', small ? `${sim.rankOf(ME)} / ${s.racers.length}` : T.rank(sim.rankOf(ME), s.racers.length));
   if (s.left >= 0) {
     const n = Math.ceil(s.left / HZ);
     const first = s.racers.reduce((a, b) => (b.done && (!a.done || b.done < a.done) ? b : a));
-    news(small ? T.hurryShort(n) : first.id === ME ? T.mine(n) : T.hurry(NAMES[first.hero], n));
-  } else if (me.done) news(T.up(sim.rankOf(ME)));
+    news(small ? T.hurryShort(n) : first.id === ME ? T.mine(n) : T.hurry(T.names[first.hero], n));
+  } else if (me.done) news(T.made(sim.rankOf(ME)));
   if ((tipIn -= dt) <= 0) {
     // Each comes once, the last two only where there are such things. Then nothing more is in the way.
     const more = tip < T.tips.length - (floors < 11 ? 2 : 0) && !me.done;
     $('tip').hidden = !more;
-    if (more) { const up = touch ? '点“爬”' : `按住 ${pad.active ? pad.cap('lstick') + '↑' : 'W'} `; $('tip').textContent = T.tips[tip++].replace('{up}', up); }
+    if (more) { const up = touch ? T.upTouch : T.upKey(pad.active ? `${pad.cap('lstick')}↑` : 'W'); $('tip').textContent = T.tips[tip++].replace('{up}', up); }
     tipIn = 6;
   }
   if ((lookIn -= dt) > 0) return;
@@ -209,13 +209,13 @@ function hud(dt: number): void {
     const li = document.createElement('li');
     if (r === me) li.className = 'mine';
     const [a, b, c] = [0, 1, 2].map(() => document.createElement('span'));
-    a.textContent = `${order.indexOf(r) + 1}`; b.textContent = r === me ? T.you : NAMES[r.hero]; c.textContent = r.done ? exact(r.done / HZ) : T.floor(reached(r));
+    a.textContent = `${order.indexOf(r) + 1}`; b.textContent = r === me ? T.you : T.names[r.hero]; c.textContent = r.done ? exact(r.done / HZ) : T.floor(reached(r));
     li.append(a, portrait(r.hero), b, c);
     return li;
   }));
 }
 
-const loop = new Loop((dt) => {
+function frame(dt: number): void {
   pad.read();
   if (pad.active && pad.pressed('menu')) { if (mode === 'play') return pause(); if (mode === 'pause') return go(); }
   if (pad.active && mode === 'play' && !$('skip').hidden && pad.pressed(pad.yes)) sim.stop();
@@ -234,7 +234,17 @@ const loop = new Loop((dt) => {
   if (endIn > 0 && (endIn -= dt) <= 0) return finish();
   hud(dt);
   stage.draw(sim, ME, sim.s.phase === 'over' ? 1 : loop.between, dt);
-}, HZ);
+}
+const loop = new Loop(frame, HZ);
+
+// ---- the words of this language ---
+for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title'];
+for (const el of document.querySelectorAll<HTMLElement>('[data-l]')) el.setAttribute('aria-label', T[el.dataset.l as 'title']);
+// On the website, <html data-hall> says where the list of games is.
+{
+  const { hall } = document.documentElement.dataset;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
+}
 
 // ---- the start -----------------------------------------------------------------------------------------------
 void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
@@ -242,8 +252,8 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   $('heroes').replaceChildren(...CAST.map((h) => {
     const b = document.createElement('button');
     b.append(portrait(h));
-    b.title = NAMES[h];
-    b.setAttribute('aria-label', NAMES[h]);
+    b.title = T.names[h];
+    b.setAttribute('aria-label', T.names[h]);
     click(b, () => { hero = h; document.body.classList.remove('choosing'); settings(); });
     return b;
   }));
@@ -265,8 +275,8 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   addEventListener('resize', fit);
   addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
-  // For the tests, which look at the state and cannot wait for a whole race.
-  Object.assign(globalThis, { climb: { get sim() { return sim; }, get mode() { return mode; }, stage } });
+  // For the tests, which look at the state and cannot wait for a whole race, and for the film.
+  Object.assign(globalThis, { climb: { get sim() { return sim; }, get mode() { return mode; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero = who; start(seed); } } });
   show('title');
   loop.start();
 });

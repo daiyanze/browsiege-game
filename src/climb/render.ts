@@ -4,7 +4,7 @@ import type { HeroId } from '../content/cast';
 import { BODY, CRUMBLE, DROP, HZ, MOVE, W } from './data';
 import type { Drop, Racer, Sim } from './sim';
 import type { Piece, Rope, Tower } from './tower';
-import { BUTTONS, CARDS, T } from './words';
+import { T } from './words';
 
 const INK = '#1b2440';
 const HOT = '#ff5a36';
@@ -126,9 +126,9 @@ export class Stage {
       if (f) { g.fillStyle = '#8b96ae'; g.font = `700 21px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; if ((f % 5)) g.fillText(T.floor(f), 10, tower.y(f) - 6); }
     }
   }
-  private label(text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center', bold = 700): void {
+  private label(text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center', bold = 700, room?: number): void {
     const { g } = this;
-    g.font = `${bold} ${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(text, x, y);
+    g.font = `${bold} ${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(text, x, y, room);
   }
   private piece(sim: Sim, p: Piece, tick: number): void {
     const { g } = this;
@@ -138,7 +138,7 @@ export class Stage {
       this.box(x, y, w, top ? 60 : 46, 0, top ? '#1f8f68' : INK);
       g.fillStyle = top ? '#7ff0c4' : '#4b5b8c';
       g.fillRect(x, y, w, 7);
-      this.label(p.floor ? (top ? `${T.top} · ${T.floor(p.floor)}` : T.floor(p.floor)) : T.start, x + 26, y + (top ? 35 : 28), 22, '#fff', 'left');
+      this.label(p.floor ? (top ? `${T.top} · ${T.floor(p.floor)}` : T.floor(p.floor)) : T.bottom, x + 26, y + (top ? 35 : 28), 22, '#fff', 'left');
       if (top) for (let i = 0; i < 2; i++) { const fx = i ? W - 90 : 90; g.fillStyle = INK; g.fillRect(fx, y - 170, 7, 170); for (let c = 0; c < 12; c++) { g.fillStyle = (c + (c >> 2)) % 2 ? '#fff' : INK; g.fillRect(fx + 7 + (c % 4) * 18, y - 168 + (c >> 2) * 18, 18, 18); } }
       return;
     }
@@ -162,7 +162,7 @@ export class Stage {
       g.restore();
       return;
     }
-    if (p.look === 'button') { this.box(x, y, w, 40, 20, SUN, INK); this.label(BUTTONS[p.label % BUTTONS.length], x + w / 2, y + 21, 20, INK); return; }
+    if (p.look === 'button') { this.box(x, y, w, 40, 20, SUN, INK); this.label(T.buttons[p.label % T.buttons.length], x + w / 2, y + 21, 20, INK, 'center', 700, w - 20); return; }
     if (p.look === 'picture') {
       this.box(x, y, w, 58, 10, '#a9d8ff', INK);
       g.save(); g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, 54, 8); g.clip();
@@ -179,7 +179,7 @@ export class Stage {
       return;
     }
     this.box(x, y, w, 40, 9, '#fff', INK);
-    if (p.spring < 0 || p.spring - x > 150) this.label(CARDS[p.label % CARDS.length], x + 14, y + 21, 18, INK, 'left', 600);
+    if (p.spring < 0 || p.spring - x > 150) this.label(T.cards[p.label % T.cards.length], x + 14, y + 21, 18, INK, 'left', 600, (p.spring < 0 ? w : p.spring - x - 36) - 26);
     if (p.spring >= 0) {
       this.box(p.spring - 30, y - 9, 60, 17, 8, HOT, INK);
       this.label(`${T.expand} ⌃`, p.spring, y + 23, 16, '#c93414');
@@ -216,7 +216,7 @@ export class Stage {
     this.box(p.x - w / 2, y - h, w, h, 8, '#fff', INK, 4);
     this.box(p.x - w / 2 + 2, y - h + 2, w - 4, 20, 5, HOT);
     this.label('×', p.x + w / 2 - 14, y - h + 13, 20, '#fff');
-    this.label(T.popup, p.x, y - 24, 17, '#c93414');
+    this.label(T.popup, p.x, y - 24, 17, '#c93414', 'center', 700, w - 14);
   }
 
   private racer(r: Racer, x: number, y: number, mine: boolean, tick: number): void {

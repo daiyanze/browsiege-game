@@ -2,7 +2,7 @@
 // Needs `node build.mjs --climb` first. `rules`, `floors` or `page` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
@@ -212,22 +212,30 @@ if (part('page')) {
     await page.waitForFunction((y) => climb.sim.s.racers[0].y <= y + 1, top, { timeout: 5000 }).then(() => check('up to the top', true), () => check('up to the top', false));
     await c.close();
   }
-  // Every size on which it is played by touch: what one needs is on the screen, all of it.
-  await Promise.all([[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [750, 342], [820, 1106], [1106, 750]].map(async ([width, height]) => {
-    const [c, page] = await open({ viewport: { width, height }, isMobile: true, hasTouch: true });
-    await page.goto(url); await page.waitForSelector('#start');
+  // Every size on which it is played by touch, in every language: what one needs is on the screen, all of it.
+  const html = readFileSync('dist-climb/index.html', 'utf8');
+  await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].map(async (lang) => {
+    const file = `dist-climb/test-${lang}.html`;
+    writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
     const cut = [];
-    const see = async (where, what) => cut.push(...await page.evaluate(([where, what]) => [...document.querySelectorAll(what)].filter((e) => e.offsetParent).flatMap((e) => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.bottom - 3); return r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !(e.contains(top) || top?.contains(e) && where === 'race') ? [`${where}: ${e.id || e.getAttribute('aria-label') || e.textContent}`] : []; }), [where, what]));
-    await page.touchscreen.tap(width / 2, 4); await see('title', '#title button');
+    for (const [width, height] of [[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [750, 342], [820, 1106], [1106, 750]]) {
+    const [c, page] = await open({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    await page.goto(pathToFileURL(file).href); await page.waitForSelector('#start');
+    const see = async (where, what) => cut.push(...await page.evaluate(([where, what]) => [...document.querySelectorAll(what)].filter((e) => e.offsetParent).flatMap((e) => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.bottom - 3); return r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !(e.contains(top) || top?.contains(e) && where === 'race') ? [`${innerWidth} ${where}: ${e.id || e.getAttribute('aria-label') || e.textContent}`] : []; }), [where, what]));
+    await page.touchscreen.tap(width / 2, 4); await see('title', '#title button,#title a');
     if (await page.locator('#who').isVisible()) { await page.tap('#who'); await see('choosing', '#heroes button'); await page.tap('#heroes button'); }
     await page.tap('#start'); await ready(page); await see('race', '#pad [data-b],#hold');
     const apart = await page.evaluate(() => { const [l, r, u, j] = ['left', 'right', 'up', 'jump'].map((b) => { const e = document.querySelector(`#b-${b}`).getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2, w: e.width }; }); return Math.min(Math.hypot(r.x - j.x, r.y - j.y), Math.hypot(r.x - u.x, r.y - u.y), Math.hypot(u.x - j.x, u.y - j.y)); });
     if (apart < 88) cut.push(`thumbs too close: ${Math.round(apart)}`);
-    await page.tap('#hold'); await see('pause', '#pause button'); await page.tap('#on');
+    await page.tap('#hold'); await see('pause', '#pause button,#pause a'); await page.tap('#on');
     await page.evaluate(() => { const { sim } = climb; for (let i = 0; i < 1e5 && sim.s.phase !== 'over'; i++) sim.step(); });
-    await page.waitForFunction(() => climb.mode === 'done'); await see('done', '#done button'); await see('done', '#list .mine');
-    check(`${width}x${height}: all of it on the screen`, !cut.length, cut.join(', '));
+    await page.waitForFunction(() => climb.mode === 'done'); await see('done', '#done button,#done a'); await see('done', '#list .mine');
+    if (lang !== 'zh-CN' && await page.evaluate(() => /[\u3000-\u9fff\uff00-\uffef]/.test(document.body.textContent))) cut.push(`${width}: Chinese`);
+    if (await page.evaluate(() => [...document.querySelectorAll('a.hall')].some((a) => a.hidden || a.getAttribute('href') !== 'games.html'))) cut.push('no way back');
     await c.close();
+    }
+    rmSync(file);
+    check(`${lang}: all in its language and on the screen, on eight sizes`, !cut.length, cut.join(', '));
   }));
   {
     // What a picture costs in the thick of it, on this computer.
