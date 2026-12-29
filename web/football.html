@@ -72,7 +72,7 @@ body:not(.playing) #note{display:none}
 #note[data-kind=blue] #big{background:var(--blue);color:#fff}#note[data-kind=red] #big{background:var(--red);color:#fff}#note[data-kind=yellow] #big{background:var(--sun)}
 @keyframes in{from{opacity:0;transform:scaleX(.7)}}
 #replay{position:fixed;right:calc(22px + var(--r));top:calc(18px + var(--t));padding:3px 16px;background:var(--sun);color:var(--ink);font-weight:900;font-size:20px;pointer-events:none}
-.touch .pc,body:not(.touch) .ph{display:none!important}
+.touch .pc,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
 .again #map,.again #man,.again #plan,.again #help,.again #pad div{display:none!important}
 /* ---- thumbs ---- */
 html:not([lang^=zh]) #pad [data-b]{font-size:13px;padding:0 2px}html:not([lang^=zh]) #pad #b-shoot,html:not([lang^=zh]) #pad #b-pass{font-size:16px!important}
@@ -117,7 +117,7 @@ html:not([lang^=zh]) #pad [data-b]{font-size:13px;padding:0 2px}html:not([lang^=
 <div id="score" class="over"><span class="b" id="blue"></span><span id="goals"></span><span id="red"></span><span id="clock" class="r"></span></div>
 <canvas id="map" class="over" width="420" height="276"></canvas>
 <div id="man" class="over"><span id="who"></span><i><b id="breath"></b></i></div>
-<div id="plan" class="over"><span id="tactic"></span><small data-t="tactic"></small></div>
+<div id="plan" class="over"><span id="tactic"></span><small id="minds-how" data-t="tactic"></small></div>
 <p id="help" class="over"><span id="tip"></span></p>
 <div id="note" hidden><b id="big"></b><b id="small"></b></div>
 <b id="replay" data-t="replay" hidden></b>
@@ -129,13 +129,15 @@ html:not([lang^=zh]) #pad [data-b]{font-size:13px;padding:0 2px}html:not([lang^=
   <p class="lead" data-t="intro"></p>
   <div id="squad" aria-hidden="true"></div>
   <div class="set"><span data-t="formation"></span><div id="forms" class="pick"></div><span data-t="difficulty"></span><div id="levels" class="pick"></div><span data-t="length"></span><div id="halves" class="pick"></div></div>
-  <div class="row"><button id="start" class="big" data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  <div class="row"><button id="start" class="big" data-first data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
   <div class="keys pc"></div>
+  <div class="keys gp"></div>
 </main>
 <section id="pause" class="panel" hidden>
   <h2 data-t="paused"></h2>
   <div class="set"><span data-t="tactics"></span><div id="minds" class="pick"></div></div>
   <div class="keys pc"></div>
+  <div class="keys gp"></div>
   <div class="keys ph" id="hints"></div>
   <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="restart"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>

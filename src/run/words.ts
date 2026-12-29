@@ -165,3 +165,6 @@ export async function readCaps(): Promise<void> {
 export const cap = (k: string): string => printed.get(k) ?? k;
 /** A line with the keys put in. */
 export const caps = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => cap(k));
+const BUTTONS: Record<string, string> = { W: 'up', S: 'down', J: 'r2', K: 'east', E: 'north', M: 'view', 空格: 'south', Space: 'south', Espace: 'south', Leertaste: 'south', Espaço: 'south', Shift: 'l2', Maj: 'l2', Umschalt: 'l2' };
+/** The same line for a gamepad, with its buttons as `Pad.fill` wants them. */
+export const forPad = (s: string): string => s.replace('[A] [D]', '{lstick}').replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k]}}`);

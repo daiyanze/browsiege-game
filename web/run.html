@@ -41,7 +41,7 @@ dl{display:grid;grid-template-columns:auto auto;gap:6px 22px;font-size:18px;text
 dt{color:#cfe6e8}dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums}
 #help{position:fixed;left:50%;top:clamp(96px,15vh,132px);translate:-50%;padding:6px 16px;border-radius:12px;background:#141b4de0;font-size:16px;font-weight:700;white-space:nowrap;pointer-events:none}
 body:not(.playing) #help{display:none}
-.touch .pc,body:not(.touch) .ph{display:none!important}
+.touch .pc,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
 #pad,#hold,#turn{display:none}
 .touch.playing #pad{display:block;position:fixed;inset:0;touch-action:none}
 #pad div{position:absolute;pointer-events:none;display:grid;place-items:center;border-radius:50%;font-weight:900}
@@ -88,13 +88,15 @@ body:not(.playing) #help{display:none}
   <p class="lead" data-t="intro"></p>
   <div id="heroes"></div>
   <p id="about"></p>
-  <div class="row"><div id="levels"><button data-t="easy"></button><button data-t="normal"></button></div><button id="start" class="big" data-t="start"></button><a class="hall plain" data-t="hall" hidden></a></div>
+  <div class="row"><div id="levels"><button data-t="easy"></button><button data-t="normal"></button></div><button id="start" class="big" data-first data-t="start"></button><a class="hall plain" data-t="hall" hidden></a></div>
   <p class="keys pc" id="keys"></p>
+  <p class="keys gp" id="buttons"></p>
   <p class="keys ph"><span data-t="thumbs"></span></p>
 </main>
 <section id="pause" class="panel" hidden>
   <h2 data-t="paused"></h2>
   <p class="keys pc" id="more"></p>
+  <p class="keys gp" id="more-buttons"></p>
   <p class="keys ph" id="thumbs"></p>
   <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><button id="sound" class="plain"></button></div>
 </section>
