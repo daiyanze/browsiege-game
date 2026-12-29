@@ -405,14 +405,16 @@ async function makeCloseall() {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync('web/closeall.html', `${out}/index.html`);
-  const { outputFiles } = await build({ entryPoints: ['src/closeall/data.ts'], bundle: true, format: 'esm', write: false });
-  const { HEROES, POSES } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const { outputFiles } = await build({ stdin: { contents: "export * from './src/closeall/data'; export * from './src/closeall/looks';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { HEROES, POSES, PICS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
   const png = (id, side, n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${side}-${n}.png`).toString('base64')}`;
   // The badger's key can be read from both sides, the others are mirrored.
   const pictures = Object.fromEntries(HEROES.map((id) => [id, (id === 'badger' ? ['right', 'left'] : ['right']).flatMap((side) => POSES.map((n) => png(id, side, n)))]));
+  // Their blows are larger pictures, a set for each hero.
+  const blows = Object.fromEntries(HEROES.map((id) => [id, (id === 'badger' ? ['', '-left'] : ['']).flatMap((side) => PICS[id].map((n) => png(id, 'fight', n + side)))]));
   const fighters = { name: 'fighters', setup(b) {
     b.onResolve({ filter: /^virtual:fighters$/ }, () => ({ path: 'fighters', namespace: 'fighters' }));
-    b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+    b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)}; export const BLOWS = ${JSON.stringify(blows)};` }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/closeall/main.ts'], outfile: `${out}/closeall.js`, plugins: [fighters] });
 }
