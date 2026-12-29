@@ -45,3 +45,5 @@ export function fuzz(cx, cy, rx, ry, n, d, f) {
 export const lying = (p, s) => (p.move === 'down' ? G(`translate(236,396) scale(.88) rotate(-90) translate(-250,-310)`, s) : p.move === 'air' ? G('translate(0,-20) rotate(-8,250,400)', s) : p.move === 'slam' ? G('translate(-14,0) rotate(9,220,560)', s) : p.move === 'up' ? G('rotate(-6,230,560)', s) : p.move === 'trick' || p.move === 'second' ? G('translate(-24,0) rotate(5,220,560)', s) : s);
 /** And with the feet pulled up, for `air`. */
 export const tucked = (p, s) => (p.move === 'air' ? G('translate(-20,-34)', s) : s);
+/** Arms and whatever they carry. The basketball game leaves them out: there the arms move on their own. */
+export const held = (p, s) => (p.bare ? '' : s);

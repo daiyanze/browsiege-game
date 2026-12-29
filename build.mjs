@@ -12,6 +12,7 @@
 // `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
 // `node build.mjs --football` writes only dist-football/, the football match.
 // `node build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
+// `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -233,13 +234,12 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/brawl.html' && f !== 'web/run.html' });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/busyline.html' && f !== 'web/combo.html' && f !== 'web/brawl.html' });
+  // The games that have a build of their own.
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops)\.html$/;
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
-  // The football has a build of its own.
-  rmSync(`${out}/football.html`, { force: true });
   const levels = Object.fromEntries(['touch', 'keys'].map((kind) => [kind, Object.fromEntries(['zh', 'en', 'fr', 'de', 'pt'].map((l) => [l, level(kind, l).replace('<script src="game.js"></script>\n', '')]))]));
   const parts = { name: 'parts', setup(b) {
     b.onResolve({ filter: /^virtual:parts$/ }, () => ({ path: 'parts', namespace: 'parts' }));
@@ -248,7 +248,6 @@ async function makeWeb() {
   await build({ ...common, entryPoints: ['src/web/arcade.ts'], outfile: `${out}/arcade.js`, plugins: [parts] });
   await build({ ...common, format: 'esm', platform: 'neutral', entryPoints: ['src/game/mod/check.ts'], outfile: `${out}/check-mod.mjs` });
   await listMods(out);
-  rmSync(`${out}/closeall.html`, { force: true });
 }
 
 // ---- the escape -----------------------------------------------------------------
@@ -428,6 +427,27 @@ async function makeFootball() {
 if (process.argv.includes('--football')) {
   await makeFootball();
   console.log('built dist-football');
+  process.exit();
+}
+
+// ---- the basketball ---------------------------------------------------------------
+// A game of its own on the engine. Its players are the heroes with empty hands, from assets/hoops.
+async function makeHoops() {
+  const out = 'dist-hoops';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/hoops.html', `${out}/index.html`);
+  const pictures = Object.fromEntries(readdirSync('assets/hoops').map((id) => [id, ['down', 'right', 'up'].flatMap((d) => [0, 1, 2].map((n) => `data:image/png;base64,${readFileSync(`assets/hoops/${id}/${d}-${n}.png`).toString('base64')}`))]));
+  const players = { name: 'players', setup(b) {
+    b.onResolve({ filter: /^virtual:players$/ }, () => ({ path: 'players', namespace: 'players' }));
+    b.onLoad({ filter: /.*/, namespace: 'players' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/hoops/main.ts'], outfile: `${out}/hoops.js`, plugins: [players] });
+}
+
+if (process.argv.includes('--hoops')) {
+  await makeHoops();
+  console.log('built dist-hoops');
   process.exit();
 }
 
