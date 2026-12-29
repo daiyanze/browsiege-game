@@ -137,7 +137,7 @@ for (const el of [board$, $('shop')]) {
     if (el !== board$ && !card) return;
     e.preventDefault();
     if (drag && Array.from(e.touches).some((t) => t.identifier === finger)) return;
-    drag = null; hover = null;
+    byKeys(false); drag = null; hover = null;
     const t = e.changedTouches[0];
     finger = t.identifier;
     down(t.clientX, t.clientY, true, card ?? null);
@@ -147,12 +147,12 @@ for (const el of [board$, $('shop')]) {
   el.addEventListener('touchcancel', () => { drag = null; });
   el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.button) return; const card = cardOf(e.target); if (el === board$ || card) down(e.clientX, e.clientY, false, card ?? null); });
 }
-addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; hover = [e.clientX, e.clientY]; shift(e.clientX, e.clientY); });
+addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (e.movementX || e.movementY) byKeys(false); hover = [e.clientX, e.clientY]; shift(e.clientX, e.clientY); });
 addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') up(); });
 board$.addEventListener('contextmenu', (e) => { e.preventDefault(); shop = null; picked = 0; });
 map$.addEventListener('click', (e) => { const r = map$.getBoundingClientRect(); see(View.mapPlace(e.clientX - r.left, e.clientY - r.top, r.width, r.height, sim.f.n), true); sound.play('pick'); });
 
-// ---- a gamepad ----------------------------------------------------------------------------------------
+// ---- a gamepad, and the keyboard on its own ----------------------------------------------------------------------------------------
 // A frame goes in steps of half a cell. One button leads into the lists at the side, which are a menu.
 let cell: [number, number] = [3, 3];
 let drawer = false;
@@ -173,6 +173,24 @@ function open(on: boolean): void {
   if (on) { if (!tab) turn(1); } else { (document.activeElement as HTMLElement | null)?.blur(); if (tab) turn(0); nudges.clear(); }
 }
 const keys = () => text('keys', pad.active ? pad.fill(T.padKeys) : T.keys);
+/** The arrow keys move the frame too, until the mouse or a finger does something. */
+let walking = false;
+function byKeys(on: boolean): void { if (walking !== on) { walking = on; carried = 0; drag = null; } }
+const framed = () => pad.active || walking;
+/** Half a cell further, as it looks on the screen: the yard lies on its side. */
+function walk(way: readonly [number, number]): void {
+  cell = [Math.max(0, Math.min(YARD.w - 1, cell[0] + way[1] * HALF)), Math.max(0, Math.min(YARD.h - 1, cell[1] + way[0] * HALF))];
+  if (!atHome()) see({ lane: ME }, true);
+  view.recentre();
+}
+const inFrame = () => sim.petAt(ME, cell[0] + 0.5, cell[1] + 0.5);
+/** Places, picks, takes along or puts down what is in the frame. */
+function act(): void {
+  const there = inFrame();
+  if (!atHome()) see({ lane: ME }, true);
+  else if (carried) { if (order({ do: 'move', pet: carried, x: there && there.id !== carried ? there.x : cell[0], y: there && there.id !== carried ? there.y : cell[1] }, 'place')) carried = 0; }
+  else if (there && !(shop && !sim.inWay(ME, ...cell).length)) { if (picked === there.id) { carried = there.id; picked = 0; } else { picked = there.id; shop = null; } sound.play('pick'); } else if (shop) put(shop, cell);
+}
 function command(dt: number): void {
   pad.read();
   if (!pad.active) return;
@@ -185,17 +203,14 @@ function command(dt: number): void {
   if (drawer) { if (document.body.classList.contains('tabbed') && (pad.pressed('l1') || pad.pressed('r1'))) turn(3 - tab); return menu.read(dt); }
   if (pad.right.x || pad.right.y) view.pan(pad.right.x * 700 * dt, pad.right.y * 700 * dt);
   const way = nudges.read(dt);
-  if (way) { const [y, x] = [way[0] * HALF, way[1] * HALF]; cell = [Math.max(0, Math.min(YARD.w - 1, cell[0] + x)), Math.max(0, Math.min(YARD.h - 1, cell[1] + y))]; if (!atHome()) see({ lane: ME }, true); view.recentre(); }
+  if (way) walk(way);
   const row = mine().kinds;
   if (pad.pressed('l1') || pad.pressed('r1')) { const i = shop ? row.indexOf(shop) : pad.pressed('l1') ? row.length : -1; choose(row[i + (pad.pressed('l1') ? -1 : 1)] ?? null); }
-  const there = sim.petAt(ME, cell[0] + 0.5, cell[1] + 0.5);
-  if (pad.pressed(pad.yes)) {
-    if (!atHome()) see({ lane: ME }, true);
-    else if (carried) { if (order({ do: 'move', pet: carried, x: there && there.id !== carried ? there.x : cell[0], y: there && there.id !== carried ? there.y : cell[1] }, 'place')) carried = 0; }
-    else if (there && !(shop && !sim.inWay(ME, ...cell).length)) { if (picked === there.id) { carried = there.id; picked = 0; } else { picked = there.id; shop = null; } sound.play('pick'); } else if (shop) put(shop, cell);
-  } else if (pad.pressed(pad.no)) { shop = null; picked = carried = 0; } else if (pad.pressed('west')) { picked = there?.id ?? picked; raise(); } else if (pad.pressed('l2')) { picked = there?.id ?? picked; sell(); }
+  const there = inFrame();
+  if (pad.pressed(pad.yes)) act();
+  else if (pad.pressed(pad.no)) { shop = null; picked = carried = 0; } else if (pad.pressed('west')) { picked = there?.id ?? picked; raise(); } else if (pad.pressed('l2')) { picked = there?.id ?? picked; sell(); }
 }
-/** What a gamepad has taken along. */
+/** What was taken along in the frame. */
 let carried = 0;
 
 function cycle(by = 1): void {
@@ -204,20 +219,32 @@ function cycle(by = 1): void {
 }
 onPress((e) => {
   if (e.code === 'KeyM') return mute();
-  if (e.code === 'Escape' && mode === 'play' && (shop || picked)) { shop = null; picked = 0; return; }
+  if (e.code === 'Escape' && mode === 'play' && (shop || picked || carried)) { shop = null; picked = carried = 0; return; }
   if (e.code === 'Escape' || e.code === 'KeyP') return void (mode === 'play' ? pause() : mode === 'pause' && resume());
   if (mode !== 'play') return;
   const row = mine().kinds, n = +e.key - 1, h = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyA', 'KeyS', 'KeyD', 'KeyF'].indexOf(e.code), c = ['KeyB', 'KeyN', 'KeyG', 'KeyH', 'KeyJ', 'KeyK'].indexOf(e.code);
   if (row[n]) choose(shop === row[n] ? null : row[n]);
   else if (h >= 0) hire(h);
   else if (c >= 0) eco[c]();
-  else if (e.code === 'KeyV') raise();
-  else if (e.code === 'KeyX' || e.code === 'Delete') sell();
+  // In the frame there is no need to pick an animal first.
+  else if (e.code === 'KeyV') { if (walking) picked = inFrame()?.id ?? picked; raise(); }
+  else if (e.code === 'KeyX' || e.code === 'Delete') { if (walking) picked = inFrame()?.id ?? picked; sell(); }
+  else if (e.code === 'Enter') { if (walking && document.activeElement?.tagName !== 'BUTTON') act(); }
   else if (e.code === 'Space') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); go(); }
   else if (e.code === 'KeyT') speed();
   else if (e.code === 'KeyZ') see({ lane: ME }, true);
   else if (e.code === 'KeyC') see({ hall: 0 }, true);
   else if (e.code === 'Tab') { e.preventDefault(); cycle(e.shiftKey ? -1 : 1); }
+});
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// Held down, they go on, at the pace of the keyboard.
+addEventListener('keydown', (e) => {
+  const way = ARROWS[e.code];
+  if (!way || mode !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  (document.activeElement as HTMLElement | null)?.blur();
+  // The first press only shows where the frame is.
+  if (walking && atHome()) walk(way); else { byKeys(true); if (!atHome()) see({ lane: ME }, true); }
 });
 function speed(): void { fast = !fast; }
 
@@ -426,12 +453,12 @@ function look(): Look {
   const l: Look = { place, me: ME, ghost: null, picked, drag: 0, cell: null, grid: sim.s.phase === 'break' && mode !== 'title' };
   if (mode === 'title') l.me = -1;
   if (mode !== 'play' || sim.s.phase !== 'break' || !atHome()) return l;
-  if (pad.active && !drawer) l.cell = cell;
+  if (framed() && !drawer) l.cell = cell;
   if (carried && !mine().pets.some((q) => q.id === carried)) carried = 0;
   const pet = drag?.moved && drag.what === 'pet' ? drag.pet : mine().pets.find((q) => q.id === carried), kind = pet?.kind ?? (drag?.moved && drag.what === 'new' ? drag.kind : shop);
   if (!kind) return l;
-  const free = pad.active ? null : drag?.moved ? yardAt(drag.x, drag.y - drag.lift) : hover && document.elementFromPoint(...hover) === board$ ? yardAt(...hover) : null;
-  const at = pad.active ? cell : free && (pet ? landing(free, pet) : snap(free));
+  const free = framed() ? null : drag?.moved ? yardAt(drag.x, drag.y - drag.lift) : hover && document.elementFromPoint(...hover) === board$ ? yardAt(...hover) : null;
+  const at = framed() ? cell : free && (pet ? landing(free, pet) : snap(free));
   if (pet) l.drag = pet.id;
   if (at) l.ghost = { kind, lv: pet?.lv ?? 0, x: at[0], y: at[1], ok: pet ? sim.inWay(ME, ...at, pet.id).length < 2 : !sim.inWay(ME, ...at).length && mine().bytes >= ANIMALS[kind].cost && ramOf(mine()) + ANIMALS[kind].ram <= roomOf(mine()) };
   return l;

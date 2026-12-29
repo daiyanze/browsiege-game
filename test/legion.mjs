@@ -142,6 +142,13 @@ if (part('mouse')) {
   await page.mouse.move(...await at(2.5, 3.5)); await page.mouse.down(); await page.mouse.move(...await at(4, 4.5), { steps: 4 }); await page.mouse.up();
   s = await now(); check('mouse: one is dragged elsewhere', s.pets[1].x === 4 && s.pets[1].y === 4.5);
   await page.mouse.click(...await at(4, 4.5)); await page.keyboard.press('x'); check('mouse: and sold with a key', (await now()).pets.length === 2);
+  { // The same without a mouse: the frame begins at 3, 3.
+    const keys = async (...all) => { for (const k of all) { await page.keyboard.press(k); await page.waitForTimeout(40); } };
+    await keys('1', 'ArrowDown', 'ArrowDown', 'Enter', 'Escape'); s = await now();
+    const put = s.pets.at(-1); check('keyboard: an animal is placed in the frame', s.pets.length === 3 && put.x === s.cell[0] && put.y === s.cell[1] && put.x === 3.5, JSON.stringify(s)); await shot('keys');
+    await keys('Enter', 'Enter', 'ArrowUp', 'ArrowUp', 'Enter'); s = await now(); check('keyboard: and carried on', s.pets.at(-1).x === 2.5, JSON.stringify(s.pets));
+    await keys('v', 'x'); check('keyboard: and sold', (await now()).pets.length === 2);
+  }
   await page.click('#hires button >> nth=1'); await page.keyboard.press('q'); await page.keyboard.press('b');
   s = await now(); check('mouse: popups are hired and a thread bought', s.queue === 2 && s.threads === 2);
   await page.click('#map', { position: { x: 200, y: 60 } }); s = await now(); check('mouse: the small map leads to another lane', s.place.lane >= 4, JSON.stringify(s.place));
