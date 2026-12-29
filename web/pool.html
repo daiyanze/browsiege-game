@@ -85,7 +85,7 @@ body:not(.mine) #power,body:not(.mine) #spin{opacity:.35}
 #views{display:flex;padding:3px;border-radius:12px;background:var(--ink);color:#fff;flex:none}
 #views button{min-width:58px;height:40px;border-radius:9px;font-weight:700}#views [aria-pressed=true]{background:var(--paper);color:var(--ink)}
 #push{height:46px;padding:0 16px;border-radius:12px;background:var(--ink);color:#fff;font-weight:700}#push[aria-pressed=true]{background:var(--hot);color:var(--ink)}
-#hand{white-space:nowrap}#hand,#how{padding:4px 12px;border-radius:9px;background:#141b4dd0;color:#fff;font-size:15px;font-weight:600}
+#hand,#how{padding:4px 12px;border-radius:9px;background:#141b4dd0;color:#fff;font-size:15px;font-weight:600}
 #how{margin-left:auto}#how .keys{color:#fff;gap:4px 14px}#how kbd{background:#fff;color:var(--ink)}
 body:not(.mine) #how{visibility:hidden}
 #ask{position:fixed;left:50%;top:50%;translate:-50% -50%;width:min(420px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;padding:20px;border-radius:18px;background:var(--paper);box-shadow:0 0 0 4px var(--ink);display:grid;gap:10px}
@@ -96,6 +96,7 @@ body:not(.mine) #how{visibility:hidden}
 h2{font-size:clamp(38px,8vmin,68px);text-align:center}
 #winner img{width:174px}#story{font-size:19px;font-weight:600}
 @media(min-width:1200px) and (min-height:1000px){#title{gap:30px}#kinds b{font-size:28px}#kinds button{padding:24px}}
+@media(min-width:861px){#hand{white-space:nowrap}}
 @media(max-width:1240px){#how{display:none}}
 /* A phone or a window held upright. */
 @media(orientation:portrait) and (max-width:860px){
