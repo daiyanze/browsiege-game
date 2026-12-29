@@ -8,6 +8,7 @@
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `node build.mjs --climb` writes only dist-climb/, the race to the top.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -229,7 +230,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/brawl.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/brawl.html' && f !== 'web/climb.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -344,6 +345,29 @@ async function makeBrawl() {
 if (process.argv.includes('--brawl')) {
   await makeBrawl();
   console.log('built dist-brawl');
+  process.exit();
+}
+
+// ---- the climb ------------------------------------------------------------------
+// A game of its own with everybody from the cast, seen from the side, and from behind while they climb.
+async function makeClimb() {
+  const out = 'dist-climb';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/climb.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/content/cast.ts'], bundle: true, format: 'esm', write: false });
+  const { CAST } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const pictures = Object.fromEntries(CAST.map((id) => [id, ['right-0', 'right-1', 'right-2', 'right-hit', 'up-1', 'up-2'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`).toString('base64')}`)]));
+  const climbers = { name: 'climbers', setup(b) {
+    b.onResolve({ filter: /^virtual:climbers$/ }, () => ({ path: 'climbers', namespace: 'climbers' }));
+    b.onLoad({ filter: /.*/, namespace: 'climbers' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/climb/main.ts'], outfile: `${out}/climb.js`, plugins: [climbers] });
+}
+
+if (process.argv.includes('--climb')) {
+  await makeClimb();
+  console.log('built dist-climb');
   process.exit();
 }
 
