@@ -1,6 +1,6 @@
 // The page around the siege: the clock, the pointer, the shop and the words.
 import SHEET from 'virtual:animals';
-import { Loop, keep, kept, onPress } from '../engine';
+import { Loop, Menu, Nudges, Pad, keep, kept, onPress } from '../engine';
 import { Bot, STYLES } from './bots';
 import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
 import { Board, HEAD, RANK, type Ghost } from './draw';
@@ -152,6 +152,90 @@ addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') up(false);
 board$.addEventListener('wheel', (e) => { if (board.slack) { e.preventDefault(); board.scroll(e.deltaY); } }, { passive: false });
 board$.addEventListener('contextmenu', (e) => { e.preventDefault(); shop = null; picked = 0; });
 
+// ---- a gamepad ------------------------------------------------------------------------------
+// It has a frame that goes from cell to cell. What it does there goes the same way as with the mouse.
+const pad = new Pad({}, () => false, (lost) => {
+  if (pad.active) sound.wake();
+  document.body.classList.toggle('gamepad', pad.active);
+  if (!pad.active) { drag = null; hover = null; }
+  text('keys', pad.active ? pad.fill(T.padKeys) : T.keys);
+  if (lost) pause();
+});
+const menu = new Menu(pad, () => (mode === 'play' ? null : (['title', 'paused', 'done', 'team'].map($).find((el) => !el.hidden) ?? null)), () => {
+  if (mode === 'pause') resume(); else if (!$('team').hidden) ready(); else if (mode === 'done') levels();
+});
+const nudges = new Nudges(pad);
+/** The cell under the frame, on the map. */
+let cell: [number, number] = [0, 0];
+/** The middle of that cell on the screen. */
+function spot(): [number, number] {
+  const r = board$.getBoundingClientRect();
+  const [x, y] = board.toPicture(...cell);
+  return [r.left + x, r.top + y];
+}
+function command(dt: number): void {
+  pad.read();
+  if (!pad.active) return;
+  if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
+  if (mode !== 'play') return menu.read(dt);
+  const way = nudges.read(dt);
+  if (way) {
+    const [x, y] = board.flip ? [way[1], way[0]] : way;
+    cell = [Math.max(0, Math.min(sim.map.cols - 1, cell[0] + x)), Math.max(0, Math.min(sim.map.rows - 1, cell[1] + y))];
+  }
+  if (board.slack) {
+    // The map comes along, and the other stick looks around.
+    const [, y] = board.toPicture(...cell), h = board$.getBoundingClientRect().height;
+    if (pad.right.y) board.scroll(pad.right.y * 700 * dt);
+    else if (way && y < board.c * 1.6) board.scroll(y - board.c * 1.6);
+    else if (way && y > h - board.c) board.scroll(y - h + board.c);
+  }
+  const [x, y] = spot();
+  hover = [x, y];
+  if (drag) shift(x, y);
+  if (pad.pressed('l1') || pad.pressed('r1')) {
+    const at = shop ? team.indexOf(shop) : pad.pressed('l1') ? team.length : -1;
+    shop = team[at + (pad.pressed('l1') ? -1 : 1)] ?? null;
+    drag = null;
+    picked = 0;
+    sound.play('pick');
+  }
+  if (pad.pressed(pad.yes)) {
+    if (drag) up(false);
+    else {
+      const pet = sim.petAt(...cell);
+      down(x, y, false, null);
+      // An animal is picked first, and taken along when it is pressed again. Blocks can only be taken along.
+      if (shop && !pet && !sim.blockAt(...cell)) up(false);
+      else if (pet && picked !== pet.id) up(false);
+      else if (!pet && !sim.blockAt(...cell)) up(false);
+      else if (sim.locked) { deny(T.locked); drag = null; }
+      else { shop = null; picked = 0; sound.play('pick'); }
+    }
+  } else if (pad.pressed(pad.no)) { drag = null; shop = null; picked = 0; }
+  else if (pad.pressed('west')) turn();
+  else if (pad.pressed('north')) raise();
+  else if (pad.pressed('l2')) sell();
+  else if (pad.pressed('r2')) call();
+  else if (pad.pressed('view')) speed();
+}
+/** The frame, and which button does what. */
+function guide(): void {
+  const el = $('cell');
+  const on = pad.active && mode === 'play';
+  if (el.hidden === on) el.hidden = !on;
+  if (!on) return;
+  const block = drag?.what === 'block' ? drag.thing as Block : null;
+  const mid = $('mid').getBoundingClientRect(), map = board$.getBoundingClientRect();
+  // What is held is held where it was taken, not at its corner.
+  const [x, y] = board.toPicture(cell[0] - Math.floor((drag?.dx ?? 0) + 0.5), cell[1] - Math.floor((drag?.dy ?? 0) + 0.5));
+  const [w, h] = block ? board.flip ? [block.h, block.w] : [block.w, block.h] : [1, 1];
+  el.style.width = `${board.c * w}px`;
+  el.style.height = `${board.c * h}px`;
+  el.style.transform = `translate(${map.left - mid.left + x - board.c / 2}px,${map.top - mid.top + y - board.c / 2}px)`;
+  el.classList.toggle('held', !!drag);
+}
+
 onPress((e) => {
   if (e.code === 'KeyM') return mute();
   if (e.code === 'Escape' && mode === 'play' && (shop || picked)) { shop = null; picked = 0; return; }
@@ -174,6 +258,8 @@ function call(): void {
   if (sim.call()) { shop = null; used = true; hear(sim.events); sim.events = []; }
 }
 function turn(): void { const p = petNow(); if (p && ANIMALS[p.kind].turns) { sim.turn(p); sound.play('pick'); } }
+/** The name of a button before what it does, for whoever plays with a gamepad. */
+const by = (b: 'west' | 'north' | 'l2' | 'r2' | 'view', s: string) => (pad.active ? `${pad.cap(b)} ${s}` : s);
 function raise(): void {
   const p = petNow();
   if (!p || p.lv > 1) return;
@@ -224,10 +310,11 @@ function hud(): void {
     $('rank').style.background = RANK[p.lv];
     text('rank', T.rank(p.lv + 1));
     const cost = sim.raiseCost(p);
-    text('raise', cost ? T.raise(cost) : T.top);
+    text('raise', cost ? by('north', T.raise(cost)) : T.top);
     $<HTMLButtonElement>('raise').disabled = !cost || s.money < cost;
     hide('turn', !ANIMALS[p.kind].turns);
-    text('sell', p.fresh ? T.back(sim.worth(p)) : T.sell(sim.worth(p)));
+    text('turn', by('west', T.turn));
+    text('sell', by('l2', p.fresh ? T.back(sim.worth(p)) : T.sell(sim.worth(p))));
     // Beside the animal: above it if there is room, else below.
     const box = $('info');
     const [mid, map] = [$('mid').getBoundingClientRect(), board$.getBoundingClientRect()];
@@ -262,9 +349,9 @@ function hud(): void {
   }
   const go = $<HTMLButtonElement>('go');
   go.disabled = !sim.mayCall;
-  text('go', s.phase === 'build' ? T.start : sim.mayCall ? T.early(EARLY) : T.running);
-  text('fast', fast ? '2×' : '1×');
-  const tip = s.phase !== 'build' ? '' : !used ? T.tips[sim.map.id][s.wave] || '' : board.slack && !looked ? T.drag : '';
+  text('go', s.phase === 'build' ? by('r2', T.start) : sim.mayCall ? by('r2', T.early(EARLY)) : T.running);
+  text('fast', by('view', fast ? '2×' : '1×'));
+  const tip = s.phase !== 'build' ? '' : !used ? (pad.active && !s.wave ? pad.fill(T.padTip) : T.tips[sim.map.id][s.wave] || '') : board.slack && !looked && !pad.active ? T.drag : '';
   if (tip) text('tip', tip);
   $('tip').className = tip && !drag?.moved ? 'on' : '';
 }
@@ -289,6 +376,8 @@ function start(n = level): void {
   loop.reset();
   used = false;
   shownWave = -1;
+  cell = [sim.map.cols >> 1, sim.map.rows >> 1];
+  nudges.clear();
   mode = 'play';
   show(null);
 }
@@ -299,7 +388,7 @@ function levels(): void {
   show('title');
 }
 function pause(): void { if (mode !== 'play') return; mode = 'pause'; drag = null; show('paused'); $('resume').focus(); }
-function resume(): void { mode = 'play'; show(null); }
+function resume(): void { mode = 'play'; nudges.clear(); show(null); }
 function mute(): void {
   sound.muted = !sound.muted;
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = sound.muted ? T.soundOn : T.soundOff;
@@ -359,8 +448,9 @@ function tick(dt: number): void {
     flyers: mode === 'play' && build && (sim.map.waves[sim.s.wave] ?? []).some((w) => w[0] === 'note'),
   });
   if (mode === 'play') hud();
+  guide();
 }
-const loop = new Loop(tick, HZ);
+const loop = new Loop((dt) => { command(dt); tick(dt); }, HZ);
 /** The title plays by itself, and opens in the middle of things. */
 function demo(): void {
   sim = new Sim(LEVELS[0]);
@@ -477,6 +567,7 @@ img.onload = () => {
   LEVELS.forEach((l, i) => {
     const b = document.createElement('button');
     b.dataset.level = l.id;
+    if (!i) b.dataset.first = '';
     const name = document.createElement('b');
     name.textContent = T.level(i + 1, T.levels[l.id][0]);
     const about = document.createElement('span');

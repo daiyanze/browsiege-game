@@ -7,6 +7,8 @@ export interface Words {
   title: string; intro: string;
   /** What to press, and what it does. */
   keys: [string, string][]; fingers: [string, string][];
+  /** The same for a gamepad, with {south} and the like for what is printed on its buttons. */
+  padKeys: [string, string][]; padJump: string; padTurned: string;
   start: string; again: string; resume: string; restart: string; paused: string; soundOff: string; soundOn: string; hall: string; useIt: string;
   /** The first one is the player. */
   names: string[]; guns: Record<GunKind, string>; items: Record<'freeze' | 'wall' | 'nade', string>;
@@ -45,6 +47,8 @@ const zh: Words = {
   intro: '网页感染了。十二个人从页脚往顶部逃，路上守住四个点，最后挤上“新标签页”。被抓到的人会变成丧尸，回头追自己的队友。',
   keys: [['W A S D', '走'], ['鼠标', '瞄准，按住开枪'], ['空格', '跳上箱子和台阶，跳过缺口'], ['E 或右键', '用道具，变丧尸后是猛扑'], ['R', '装弹'], ['B', SHOP_WORDS.zh.key], SHOP_WORDS.zh.fetch],
   fingers: [['按住屏幕拖动', '走'], ['开枪', '自动'], ['跳跃', '走到箱子或缺口边自动跳，另一只手点屏幕也能跳'], ['右下按钮', '用道具，变丧尸后是猛扑'], SHOP_WORDS.zh.fetch],
+  padKeys: [['{lstick}', '走'], ['{rstick}', '瞄准，不推时自动对准最近的丧尸'], ['{r2}', '开枪'], ['{south}', '跳上箱子和台阶，跳过缺口'], ['{l2} 或 {east}', '用道具，变丧尸后是猛扑'], ['{west}', '装弹'], ['{north}', SHOP_WORDS.zh.key], ['{menu}', '暂停'], SHOP_WORDS.zh.fetch],
+  padJump: '按 {south} 跳', padTurned: '去抓剩下的人，按 {r2} 可以猛扑',
   start: '开始撤离', again: '再来一局', resume: '继续', restart: '重新开始', paused: '暂停', soundOff: '关闭声音', soundOn: '打开声音', hall: '全部游戏', useIt: '使用道具',
   names: ['你', '已读不回', '旁观者', '第一名', '原作者', '路人', '优等生', '夜猫子', '懒骨头', '前排观众', '置顶', '匿名用户'],
   guns: { ...SHOP_WORDS.zh.guns, rifle: '步枪', shotgun: '霰弹枪', smg: '冲锋枪', hammer: 'DEL 键锤', shield: '广告拦截盾', rocket: 'DDoS 火箭筒', dart: '光标飞镖', loadBeam: '加载条光束', pinMine: '置顶图钉', webCrawler: '网络爬虫', wifiRouter: 'Wi-Fi 路由器', scrollSaw: '滚动条电锯', lagGun: '卡顿枪' }, items: { nade: SHOP_WORDS.zh.nade, freeze: '冰冻', wall: '火墙' },
@@ -73,6 +77,8 @@ const en: Words = {
   intro: 'The page is infected. Twelve of you run from the footer to the top, hold four spots on the way and squeeze onto “New tab”. Whoever gets caught turns into a zombie and goes after the rest.',
   keys: [['W A S D', 'walk'], ['Mouse', 'aim, hold to shoot'], ['Space', 'jump onto boxes and over gaps'], ['E or right click', 'use item, or pounce as a zombie'], ['R', 'reload'], ['B', SHOP_WORDS.en.key], SHOP_WORDS.en.fetch],
   fingers: [['Hold and drag', 'walk'], ['Shooting', 'automatic'], ['Jumping', 'automatic at boxes and gaps, or tap with the other thumb'], ['Bottom right', 'use item, or pounce as a zombie'], SHOP_WORDS.en.fetch],
+  padKeys: [['{lstick}', 'walk'], ['{rstick}', 'aim, or let go to aim at the nearest zombie'], ['{r2}', 'shoot'], ['{south}', 'jump onto boxes and over gaps'], ['{l2} or {east}', 'use item, or pounce as a zombie'], ['{west}', 'reload'], ['{north}', SHOP_WORDS.en.key], ['{menu}', 'pause'], SHOP_WORDS.en.fetch],
+  padJump: 'Press {south} to jump', padTurned: 'Catch the others. Press {r2} to pounce',
   start: 'Start running', again: 'Play again', resume: 'Resume', restart: 'Restart', paused: 'Paused', soundOff: 'Sound off', soundOn: 'Sound on', hall: 'All games', useIt: 'Use item',
   names: ['You', 'Seen 21:04', 'Lurker', 'First!', 'OP', 'Passerby', 'Hall Monitor', 'Night Owl', 'Slacker', 'Front Row', 'Pinned', 'Anonymous'],
   guns: { ...SHOP_WORDS.en.guns, rifle: 'Rifle', shotgun: 'Shotgun', smg: 'SMG', hammer: 'DEL hammer', shield: 'Ad block shield', rocket: 'DDoS launcher', dart: 'Cursor dart', loadBeam: 'Loading beam', pinMine: 'Pinned post', webCrawler: 'Web crawler', wifiRouter: 'Wi-Fi router', scrollSaw: 'Scrollbar saw', lagGun: 'Lag gun' }, items: { nade: SHOP_WORDS.en.nade, freeze: 'Freeze', wall: 'Firewall' },
@@ -102,6 +108,8 @@ const fr: Words = {
   intro: 'La page est infectée. À douze, vous courez du pied de page jusqu’en haut, vous tenez quatre positions et vous montez sur «\u00a0Nouvel onglet\u00a0». Qui se fait attraper devient zombie et poursuit les autres.',
   keys: [['W A S D', 'marcher'], ['Souris', 'viser, maintenir pour tirer'], ['Espace', 'sauter sur les caisses et les trous'], ['E ou clic droit', 'objet, ou attaque en zombie'], ['R', 'recharger'], ['B', SHOP_WORDS.fr.key], SHOP_WORDS.fr.fetch],
   fingers: [['Glisser le doigt', 'marcher'], ['Tir', 'automatique'], ['Saut', 'automatique devant une caisse ou un trou, ou touchez avec l’autre pouce'], ['Bouton en bas à droite', 'objet, ou attaque en zombie'], SHOP_WORDS.fr.fetch],
+  padKeys: [['{lstick}', 'marcher'], ['{rstick}', 'viser, ou relâcher pour viser le zombie le plus proche'], ['{r2}', 'tirer'], ['{south}', 'sauter sur les caisses et les trous'], ['{l2} ou {east}', 'objet, ou attaque en zombie'], ['{west}', 'recharger'], ['{north}', SHOP_WORDS.fr.key], ['{menu}', 'pause'], SHOP_WORDS.fr.fetch],
+  padJump: '{south} pour sauter', padTurned: 'Attrapez les autres. {r2} pour attaquer',
   start: 'Fuir', again: 'Rejouer', resume: 'Reprendre', restart: 'Recommencer', paused: 'Pause', soundOff: 'Couper le son', soundOn: 'Activer le son', hall: 'Tous les jeux', useIt: 'Utiliser l’objet',
   names: ['Vous', 'Vu à 21h04', 'Fantôme', 'Preums', 'Auteur', 'Passant', 'Premier rang', 'Insomniaque', 'Glandeur', 'Spectateur', 'Épinglé', 'Anonyme'],
   guns: { ...SHOP_WORDS.fr.guns, rifle: 'Fusil', shotgun: 'Fusil à pompe', smg: 'Mitraillette', hammer: 'Marteau DEL', shield: 'Bouclier antipub', rocket: 'Lance-DDoS', dart: 'Fléchette curseur', loadBeam: 'Rayon de chargement', pinMine: 'Post épinglé', webCrawler: 'Robot d’indexation', wifiRouter: 'Routeur Wi-Fi', scrollSaw: 'Scie de défilement', lagGun: 'Pistolet à lag' }, items: { nade: SHOP_WORDS.fr.nade, freeze: 'Gel', wall: 'Pare-feu' },
@@ -131,6 +139,8 @@ const de: Words = {
   intro: 'Die Seite ist infiziert. Zu zwölft rennt ihr von der Fußzeile nach ganz oben, haltet unterwegs vier Stellungen und drängt euch auf „Neuer Tab“. Wer erwischt wird, wird zum Zombie und jagt die anderen.',
   keys: [['W A S D', 'laufen'], ['Maus', 'zielen, gedrückt halten zum Schießen'], ['Leertaste', 'auf Kisten und über Lücken springen'], ['E oder Rechtsklick', 'Gegenstand, als Zombie Angriff'], ['R', 'nachladen'], ['B', SHOP_WORDS.de.key], SHOP_WORDS.de.fetch],
   fingers: [['Halten und ziehen', 'laufen'], ['Schießen', 'automatisch'], ['Springen', 'automatisch an Kisten und Lücken, oder mit dem anderen Daumen tippen'], ['Knopf unten rechts', 'Gegenstand, als Zombie Angriff'], SHOP_WORDS.de.fetch],
+  padKeys: [['{lstick}', 'laufen'], ['{rstick}', 'zielen, losgelassen zielst du auf den nächsten Zombie'], ['{r2}', 'schießen'], ['{south}', 'auf Kisten und über Lücken springen'], ['{l2} oder {east}', 'Gegenstand, als Zombie Angriff'], ['{west}', 'nachladen'], ['{north}', SHOP_WORDS.de.key], ['{menu}', 'Pause'], SHOP_WORDS.de.fetch],
+  padJump: '{south} zum Springen', padTurned: 'Fang die anderen. {r2} zum Angreifen',
   start: 'Los, raus hier', again: 'Noch eine Runde', resume: 'Weiter', restart: 'Neu starten', paused: 'Pause', soundOff: 'Ton aus', soundOn: 'Ton an', hall: 'Alle Spiele', useIt: 'Gegenstand benutzen',
   names: ['Du', 'Gelesen 21:04', 'Mitleser', 'Erster!', 'OP', 'Passant', 'Streber', 'Nachteule', 'Faulpelz', 'Erste Reihe', 'Angepinnt', 'Anonym'],
   guns: { ...SHOP_WORDS.de.guns, rifle: 'Gewehr', shotgun: 'Schrotflinte', smg: 'MP', hammer: 'DEL-Hammer', shield: 'Werbeblocker-Schild', rocket: 'DDoS-Werfer', dart: 'Cursor-Pfeil', loadBeam: 'Ladebalken-Strahl', pinMine: 'Angepinnter Post', webCrawler: 'Web-Crawler', wifiRouter: 'WLAN-Router', scrollSaw: 'Scrollbalken-Säge', lagGun: 'Lag-Pistole' }, items: { nade: SHOP_WORDS.de.nade, freeze: 'Frost', wall: 'Firewall' },
@@ -160,6 +170,8 @@ const pt: Words = {
   intro: 'A página foi infectada. Doze pessoas correm do rodapé até o topo, seguram quatro pontos no caminho e sobem em “Nova guia”. Quem é pego vira zumbi e vai atrás dos outros.',
   keys: [['W A S D', 'andar'], ['Mouse', 'mirar, segure para atirar'], ['Espaço', 'pular em caixas e sobre buracos'], ['E ou botão direito', 'usar item, ou atacar como zumbi'], ['R', 'recarregar'], ['B', SHOP_WORDS.pt.key], SHOP_WORDS.pt.fetch],
   fingers: [['Segure e arraste', 'andar'], ['Tiro', 'automático'], ['Pulo', 'automático em caixas e buracos, ou toque com o outro polegar'], ['Botão no canto direito', 'usar item, ou atacar como zumbi'], SHOP_WORDS.pt.fetch],
+  padKeys: [['{lstick}', 'andar'], ['{rstick}', 'mirar, ou solte para mirar no zumbi mais próximo'], ['{r2}', 'atirar'], ['{south}', 'pular em caixas e sobre buracos'], ['{l2} ou {east}', 'usar item, ou atacar como zumbi'], ['{west}', 'recarregar'], ['{north}', SHOP_WORDS.pt.key], ['{menu}', 'pausar'], SHOP_WORDS.pt.fetch],
+  padJump: '{south} para pular', padTurned: 'Pegue os outros. {r2} para atacar',
   start: 'Começar a fuga', again: 'Jogar de novo', resume: 'Continuar', restart: 'Recomeçar', paused: 'Pausa', soundOff: 'Desligar som', soundOn: 'Ligar som', hall: 'Todos os jogos', useIt: 'Usar item',
   names: ['Você', 'Visto às 21:04', 'Fantasma', 'Primeiro!', 'Autor', 'Figurante', 'CDF', 'Coruja', 'Enrolão', 'Plateia', 'Fixado', 'Anônimo'],
   guns: { ...SHOP_WORDS.pt.guns, rifle: 'Fuzil', shotgun: 'Espingarda', smg: 'Submetralhadora', hammer: 'Martelo DEL', shield: 'Escudo antianúncio', rocket: 'Lança-DDoS', dart: 'Dardo de cursor', loadBeam: 'Raio de carregamento', pinMine: 'Post fixado', webCrawler: 'Rastreador web', wifiRouter: 'Roteador Wi-Fi', scrollSaw: 'Serra de rolagem', lagGun: 'Arma de lag' }, items: { nade: SHOP_WORDS.pt.nade, freeze: 'Gelo', wall: 'Firewall' },

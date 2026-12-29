@@ -17,7 +17,7 @@ body{color:var(--paper);font:16px/1.5 "PingFang SC","Hiragino Sans GB","Microsof
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
 .playing:not(.touch) #stage{cursor:crosshair}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
-button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:focus-visible,a:focus-visible,.gamepad :is(button,a):focus{outline:3px solid #fff;outline-offset:3px}
 .go{min-height:58px;padding:0 34px;border-radius:14px;background:var(--hot);color:#fff;font-size:22px;font-weight:900;box-shadow:0 6px 0 #8f2430}
 .go:active{transform:translateY(4px);box-shadow:0 2px 0 #8f2430}
 a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
@@ -51,6 +51,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 /* With the mouse caught by the view, only keys reach these. */
 body:not(.touch) :is(#walk,#reopen,#ready,#set,#buy:enabled)::after{margin-left:9px;padding:1px 7px;border-radius:5px;background:#0003;font-size:.72em;font-weight:800;vertical-align:.1em}
 body:not(.touch) :is(#walk,#reopen)::after{content:'B'}body:not(.touch) :is(#ready,#set)::after{content:'Enter'}body:not(.touch) #buy:enabled::after{content:'E'}
+body.gamepad :is(#walk,#reopen,#ready,#set,#buy:enabled,#leave)::after{content:attr(data-key)}body.gamepad #leave::after{margin-left:9px;padding:1px 7px;border-radius:5px;background:#0003;font-size:.72em;font-weight:800;vertical-align:.1em}
 #use{position:absolute;pointer-events:auto;right:calc(18px + var(--r));bottom:calc(18px + var(--b));width:74px;height:74px;padding:0;border-radius:18px;background:#1a0b2477;opacity:.55;touch-action:none}
 #use canvas{width:48px;height:48px;display:block;margin:auto}
 #use.full{background:#fff3;opacity:1;box-shadow:0 0 0 3px var(--sun)}
@@ -68,7 +69,7 @@ h1{margin:0;font-size:clamp(64px,17vmin,150px);line-height:.95;font-weight:900;l
 #title p{margin:0;max-width:34em;font-size:17px;font-weight:600}
 #how{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0;list-style:none;font-size:15px}
 #how b{color:var(--sun);margin-right:6px}
-.touch .pc,body:not(.touch) .ph{display:none!important}
+.touch .pc,body:not(.touch) .ph,.gamepad .pc,body:not(.gamepad) .gp{display:none!important}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
 #title .row{justify-content:flex-start}
 #paused{align-content:center;grid-template-columns:minmax(0,1fr);justify-items:center;gap:16px;background:#2b1a30cc;text-align:center}
@@ -146,7 +147,7 @@ body.shopping #hud{visibility:hidden}
   <h1 data-t="title"></h1>
   <p data-t="intro"></p>
   <ul id="how"></ul>
-  <div class="row"><button class="go" id="start" data-t="start"></button><button class="plain mute" data-t="soundOff"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  <div class="row"><button class="go" id="start" data-first data-t="start"></button><button class="plain mute" data-t="soundOff"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
 <section class="panel" id="cast" hidden>
   <div id="ask"><h2 data-t="pick"></h2><p data-t="pickSub"></p></div>
