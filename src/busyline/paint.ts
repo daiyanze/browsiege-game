@@ -3,7 +3,7 @@
 import { T } from './words';
 import { FONT } from '../engine';
 import type { Team } from './data';
-import { FLAGS, H, HOME, Kind, NAMES, PIECES, W } from './map';
+import { H, HOME, NAMES, RUNWAY, Thing, W, WATER, World } from './world';
 
 /** The player's team is always blue and the other one always red. Nothing else has these two colours. */
 export const TEAM_COLOR = ['#1f7bff', '#ff2b2b'] as const;
@@ -19,7 +19,7 @@ export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D,
 }
 
 /** Pixels for one cell of a wall. */
-const PX = 44;
+const PX = 40;
 const TINTS = [['#1f6f63', '#7fd6c0'], ['#7a4a86', '#dcb1e6'], ['#8a5a1e', '#ffcf86'], ['#30685a', '#a9e0b0'], ['#6b5a3a', '#e6d3a0'], ['#5c4a92', '#c4b4f2']];
 export type Look = 'picture' | 'list' | 'talk' | 'sale' | 'form';
 export const LOOKS: Look[] = ['picture', 'list', 'sale', 'talk', 'list', 'form'];
@@ -28,7 +28,9 @@ export const LOOKS: Look[] = ['picture', 'list', 'sale', 'talk', 'list', 'form']
 export function front(len: number, tall: number, look: Look, rnd: () => number): HTMLCanvasElement {
   const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
   return canvas(len * PX, tall * PX, (g, w, h) => {
-    const [deep, light] = pick(TINTS), top = 30, foot = 20;
+    const [deep, light] = pick(TINTS), top = 36, foot = 20;
+    // What the house says stands in its bar: below it are windows, and they would cut through it.
+    let says = '';
     g.fillStyle = '#f4f1ea';
     g.fillRect(0, 0, w, h);
     g.textBaseline = 'middle';
@@ -48,11 +50,9 @@ export function front(len: number, tall: number, look: Look, rnd: () => number):
       g.fill();
     } else if (look === 'list') {
       // Columns of links, as portals had them.
-      g.fillStyle = '#1c2333';
-      g.font = `900 24px ${FONT}`;
-      g.fillText(pick(T.heads), 14, top + 22, w - 28);
+      says = pick(T.heads);
       const cols = Math.max(1, Math.round(w / 120));
-      for (let c = 0; c < cols; c++) for (let y = top + 46, n = 0; y < h - foot - 12; y += 18, n++) {
+      for (let c = 0; c < cols; c++) for (let y = top + 12, n = 0; y < h - foot - 12; y += 18, n++) {
         const x = 14 + (c * (w - 20)) / cols;
         g.fillStyle = n % 5 ? '#8c93a8' : deep;
         g.fillRect(x, y, ((w - 20) / cols - 16) * (0.5 + rnd() * 0.5), 7);
@@ -85,24 +85,24 @@ export function front(len: number, tall: number, look: Look, rnd: () => number):
     } else {
       g.fillStyle = deep;
       g.fillRect(0, 0, w, h);
-      g.fillStyle = '#fff';
-      g.textAlign = 'center';
-      g.font = `900 ${Math.min(52, w / 4)}px ${FONT}`;
-      g.fillText(pick(['-50%', 'NEW', 'FREE', 'HOT']), w / 2, h * 0.45, w - 20);
-      g.fillStyle = '#ffe14d';
-      g.fillRect(w / 2 - 58, h * 0.6, 116, 32);
-      g.fillStyle = '#1c2333';
-      g.font = `900 18px ${FONT}`;
-      g.fillText(T.click, w / 2, h * 0.6 + 17, 104);
+      g.globalAlpha = 0.28;
+      g.fillStyle = light;
+      for (let x = -h; x < w; x += 60) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.lineTo(x + h + 9, 0); g.lineTo(x + 9, h); g.fill(); }
+      g.globalAlpha = 1;
+      says = pick(['-50%', 'NEW', 'FREE', 'HOT']);
     }
     // The bar of an old window, and a foot of bricks.
     g.fillStyle = '#4d5a78';
     g.fillRect(0, 0, w, top - 6);
-    for (let i = 0; i < 3; i++) { g.fillStyle = '#d5dbe8'; g.fillRect(w - 22 - i * 20, 5, 14, 14); }
+    for (let i = 0; i < 3; i++) { g.fillStyle = '#d5dbe8'; g.fillRect(w - 22 - i * 20, 8, 14, 14); }
     g.fillStyle = '#a8adba';
     g.fillRect(0, h - foot, w, foot);
     g.fillStyle = 'rgba(20,28,50,.28)';
     for (let x = 0; x < w; x += 20) g.fillRect(x, h - foot, 2, foot);
+    g.textAlign = 'left';
+    g.fillStyle = '#fff';
+    g.font = `900 25px ${FONT}`;
+    if (says) g.fillText(says, 12, top / 2 - 2, w - 90);
     g.strokeStyle = '#39435c';
     g.lineWidth = 5;
     g.strokeRect(0, 0, w, h);
@@ -122,7 +122,7 @@ export const roof = (w: number, d: number, color: string): HTMLCanvasElement => 
 });
 
 /** One side of the lower things. */
-export const side = (kind: Exclude<Kind, 'house'>, len: number, tall: number): HTMLCanvasElement => canvas(len * 72, tall * 72, (g, w, h) => {
+export const side = (kind: Exclude<Thing, 'rubble'>, len: number, tall: number): HTMLCanvasElement => canvas(len * 72, tall * 72, (g, w, h) => {
   g.textBaseline = 'middle';
   g.textAlign = 'center';
   if (kind === 'parcel') {
@@ -169,34 +169,55 @@ export const side = (kind: Exclude<Kind, 'house'>, len: number, tall: number): H
   g.strokeRect(0, 0, w, h);
 });
 
-/** The ground: lawn in the squares of a page, streets, and the starts of both teams. Rings of the points come on top. */
-export const ground = (px: number): HTMLCanvasElement => canvas(W * px, H * px, (g, w, h) => {
-  g.fillStyle = '#cfdfbd';
-  g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#c1d3ad';
+/** The ground: lawn in the squares of a page, darker where it is low, streets, runways, and the starts of both teams. Rings of the points come on top. */
+export const ground = (px: number, world: World): HTMLCanvasElement => canvas(W * px, H * px, (g, w, h) => {
+  // The tint of the lawn follows the height, on a small picture that is then drawn large.
+  const tint = canvas(W, H, (t) => {
+    const d = t.createImageData(W, H);
+    for (let c = 0; c < W * H; c++) {
+      const y = world.ground((c % W) + 0.5, Math.floor(c / W) + 0.5), k = Math.max(0, Math.min(1, (y + 1) / 6)), wet = y < WATER;
+      const v = wet ? [196, 184, 140] : [186 + k * 38, 212 + k * 14, 164 + k * 34];
+      for (let i = 0; i < 3; i++) d.data[c * 4 + i] = v[i];
+      d.data[c * 4 + 3] = 255;
+    }
+    t.putImageData(d, 0, 0);
+  });
+  g.drawImage(tint, 0, 0, w, h);
+  g.strokeStyle = 'rgba(120,150,100,.2)';
   g.lineWidth = 1.5;
   for (let x = 0; x < w; x += px * 2) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
   for (let y = 0; y < h; y += px * 2) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-  g.lineJoin = 'round';
-  const [A, B, C, D, E] = FLAGS, streets = [[[6, 42], [W - 6, 42]], [[21, 42], [21, 26], [A.x, 26], [A.x, A.z], [A.x + 11, 16], [D.x, 11.5], [D.x, D.z]], [[E.x, E.z], [E.x - 11, 68], [B.x, 72.5], [B.x, B.z]], [[W - 21, 42], [W - 21, 58], [E.x, 58], [E.x, E.z]], [[21, 42], [21, 55], [B.x, 55.5], [B.x, B.z]], [[W - 21, 42], [W - 21, 28], [D.x, 28.5], [D.x, D.z]], [[C.x, 12], [C.x, H - 12]]];
-  for (const [color, wide] of [['#aab3c2', 4.6], ['#d9dee7', 4.1]] as const) for (const p of streets) {
-    g.strokeStyle = color;
-    g.lineWidth = wide * px;
-    g.beginPath();
-    p.forEach(([x, z], i) => (i ? g.lineTo(x * px, z * px) : g.moveTo(x * px, z * px)));
-    g.stroke();
-  }
+  g.lineJoin = g.lineCap = 'round';
+  const line = (p: [number, number][]): void => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * px, z * px) : g.moveTo(x * px, z * px))); g.stroke(); };
+  for (const [color, wide] of [['#aab3c2', 5], ['#d9dee7', 4.4]] as const) for (const p of world.roads) { g.strokeStyle = color; g.lineWidth = wide * px; line(p); }
+  for (const f of world.flags) { g.fillStyle = '#d9dee7'; g.beginPath(); g.arc(f.x * px, f.z * px, 5.6 * px, 0, 7); g.fill(); }
   g.setLineDash([px * 1.2, px * 0.9]);
+  g.lineCap = 'butt';
   g.strokeStyle = '#fff';
   g.lineWidth = px * 0.16;
-  for (const p of streets) { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * px, z * px) : g.moveTo(x * px, z * px))); g.stroke(); }
+  for (const p of world.roads) line(p);
   g.setLineDash([]);
+  for (const [a, b] of RUNWAY) {
+    const top = Math.min(a[1], b[1]) - 3, long = Math.abs(a[1] - b[1]) + 6;
+    g.fillStyle = '#9aa5b8';
+    g.fillRect((a[0] - 2.6) * px, top * px, 5.2 * px, long * px);
+    g.strokeStyle = '#fff';
+    g.strokeRect((a[0] - 2.4) * px, (top + 0.2) * px, 4.8 * px, (long - 0.4) * px);
+    g.fillStyle = '#fff';
+    for (let z = top + 3; z < top + long - 3; z += 4) g.fillRect((a[0] - 0.12) * px, z * px, 0.24 * px, 2 * px);
+  }
   HOME.forEach((r, t) => {
     g.fillStyle = TEAM_COLOR[t] + '33';
     g.fillRect(r.x * px, r.z * px, r.w * px, r.d * px);
     g.strokeStyle = TEAM_COLOR[t];
     g.lineWidth = px * 0.2;
     g.strokeRect(r.x * px, r.z * px, r.w * px, r.d * px);
+    // Where the helicopter stands.
+    const x = (t ? W - 12 : 12) * px, z = (t ? H - 33 : 33) * px;
+    g.fillStyle = '#9aa5b8';
+    g.beginPath(); g.arc(x, z, 3.2 * px, 0, 7); g.fill();
+    g.strokeStyle = '#fff';
+    g.beginPath(); g.arc(x, z, 2.7 * px, 0, 7); g.stroke();
   });
 });
 /** What a point shows on the ground: how far it reaches, and whose it is. */
@@ -314,9 +335,22 @@ export function furOf(sheet: CanvasImageSource, row: number): string {
 }
 
 /** The map from straight above, for the corner of the screen and for choosing where to come back. */
-export const plan = (k: number): HTMLCanvasElement => canvas(W * k, H * k, (g, w, h) => {
-  g.fillStyle = '#33415f';
-  g.fillRect(0, 0, w, h);
+export const plan = (k: number, world: World): HTMLCanvasElement => canvas(W * k, H * k, (g, w, h) => {
+  g.drawImage(canvas(W, H, (t) => {
+    const d = t.createImageData(W, H);
+    for (let c = 0; c < W * H; c++) {
+      const y = world.ground((c % W) + 0.5, Math.floor(c / W) + 0.5), v = y < WATER ? [46, 110, 122] : [44 + y * 7, 58 + y * 8, 86 + y * 8];
+      for (let i = 0; i < 3; i++) d.data[c * 4 + i] = v[i];
+      d.data[c * 4 + 3] = 255;
+    }
+    t.putImageData(d, 0, 0);
+  }), 0, 0, w, h);
+  g.strokeStyle = '#5b6a8c';
+  g.lineWidth = 3 * k;
+  g.lineJoin = 'round';
+  for (const p of world.roads) { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * k, z * k) : g.moveTo(x * k, z * k))); g.stroke(); }
   HOME.forEach((r, t) => { g.fillStyle = TEAM_COLOR[t] + '55'; g.fillRect(r.x * k, r.z * k, r.w * k, r.d * k); });
-  for (const c of PIECES) { g.fillStyle = c.h > 1.5 ? '#7785a8' : '#4e5c7d'; g.fillRect(c.x * k, c.z * k, c.w * k, c.d * k); }
+  // The higher a house, the lighter.
+  for (const c of world.houses) if (c.floors) { g.fillStyle = ['#6d7b9e', '#8290b2', '#96a3c2', '#abb7d1', '#c2ccdf'][c.floors - 1]; g.fillRect(c.x * k, c.z * k, c.w * k, c.d * k); }
+  for (const c of world.pieces) if (!c.gone) { g.fillStyle = c.h > 1.5 ? '#7785a8' : '#4e5c7d'; g.fillRect(c.x * k, c.z * k, c.w * k, c.d * k); }
 });

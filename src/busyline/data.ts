@@ -82,7 +82,7 @@ const none = { ...built, dmg: 0, cd: 0, mag: 0, reload: 0, spread: 0, noise: 'th
 export const GUNS: Record<Arm, Gun> = {
   ...OWNED,
   rocket: { ...built, slot: 1, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 2, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
-  topGun: { ...built, dmg: 24, cd: 0.1, mag: 60, reload: 3.2, auto: true, spread: 0.012, far: 34, noise: 'rifle', tone: 0.75, color: '#ffe0b8' },
+  topGun: { ...built, dmg: 19, cd: 0.11, mag: 60, reload: 3.2, auto: true, spread: 0.012, far: 34, noise: 'rifle', tone: 0.75, color: '#ffe0b8' },
   autoGun: { ...built, dmg: 38, cd: 0.24, mag: 16, reload: 2.6, auto: true, spread: 0.006, far: 45, noise: 'heavy', tone: 0.8, color: '#ffc48a' },
   cannon: { ...built, dmg: 115, cd: 0.5, mag: 1, reload: 2.8, spread: 0.002, noise: 'snipe', tone: 0.55, color: '#ffe14d' },
   missile: { ...built, dmg: 62, cd: 0.22, mag: 8, reload: 6, auto: true, spread: 0.014, noise: 'heavy', tone: 0.7, color: '#ffd37a' },
@@ -93,7 +93,7 @@ export const GUNS: Record<Arm, Gun> = {
 /** Those that send something that flies and bursts: how fast, how much it falls, how far it bursts, and what that does to a car that is hit and to walls. */
 export const BURSTS: Partial<Record<Arm, { v: number; drop: number; r: number; car: number; wall: number }>> = {
   rocket: { v: 32, drop: 2, r: 2.6, car: 380, wall: 260 },
-  cannon: { v: 55, drop: 4, r: 3, car: 340, wall: 330 },
+  cannon: { v: 55, drop: 4, r: 3, car: 340, wall: 270 },
   missile: { v: 42, drop: 2, r: 2.2, car: 130, wall: 130 },
   bomb: { v: 0, drop: 12, r: 4.4, car: 430, wall: 380 },
   errorNade: { v: 0, drop: 0, r: BLAST.r, car: 110, wall: 150 },

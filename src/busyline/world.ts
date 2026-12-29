@@ -33,7 +33,7 @@ const VX = W / MESH + 1, VZ = H / MESH + 1;
 export const NONE = 0, WALL = 1, WINDOW = 2, DOOR = 3, STAIRS = 4;
 const TOUGH = [0, 100, 70, 90, 160];
 /** Share of its walls that a floor needs to carry those above it. */
-const CARRIES = 0.5;
+const CARRIES = 0.42;
 
 /** What lies around. The first three can be stood on, and all give cover. */
 export type Thing = 'parcel' | 'button' | 'wall' | 'banner' | 'rubble';
