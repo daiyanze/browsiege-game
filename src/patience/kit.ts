@@ -30,6 +30,8 @@ export interface Rules {
   cap: number;
   deal(no: number, mode: number): State;
   kinds(mode: number): Kind[];
+  /** The rank the homes begin with, if it is not the ace. */
+  first?(s: State): number;
   /** `lying` is a phone on its side. */
   table(mode: number, lying: boolean): Table;
   /** How many cards move with this one, 0 if it cannot be taken. */
@@ -46,6 +48,8 @@ export interface Rules {
   won(s: State): boolean;
   /** Everything that can be done, for the solver. Several moves in one where the first of them decide nothing. */
   tries(s: State, mode: number): Move[][];
+  /** Certain signs that it cannot be won any more. Only what is beyond doubt. */
+  lost?(s: State): boolean;
   /** How far it seems to be from the end. */
   guess(s: State, mode: number): number;
   /** What a move costs next to that; half a point if not given. */
