@@ -1,5 +1,5 @@
 // One to four against as many: the rules on their own, then the page with a mouse, a finger and a gamepad.
-// Needs `node build.mjs --legion` first. `rules`, `mouse`, `touch` or `pad` runs one part.
+// Needs `node build.mjs --legion` first. `rules`, `mouse`, `words`, `touch` or `pad` runs one part.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
@@ -155,6 +155,17 @@ if (part('mouse')) {
   check('mouse: the end is told', (await page.textContent('#verdict')).length > 3); await shot('end');
   await page.click('#again'); check('mouse: and another round begins', (await now()).mode === 'play' && (await now()).wave === 1);
   await done('mouse');
+}
+
+if (part('words')) for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await page.route('**/index.html', async (r) => { const { readFileSync } = await import('node:fs'); await r.fulfill({ contentType: 'text/html', body: readFileSync('dist-legion/index.html', 'utf8').replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`) }); });
+  await page.goto(url); await page.waitForFunction('window.__legion'); await page.waitForTimeout(150);
+  check(`${lang}: the button that starts is on the screen, and the way back leads to the games`, !(await reach(page, ['#start'])).length && await page.getAttribute('#title a.hall', 'href') === 'games.html' && await page.locator('#title a.hall').count() === 1);
+  await page.tap('#start'); await page.waitForTimeout(150);
+  const chinese = await page.evaluate(() => /[\u4e00-\u9fff]/.test(document.body.innerText)), broken = await page.evaluate(() => /undefined|NaN|\[object/.test(document.body.textContent.replace(/<script.*/s, '')));
+  check(`${lang}: its own words`, chinese === (lang === 'zh') && !broken); check(`${lang}: the first line stays one line`, await page.evaluate(() => document.querySelector('#go').getBoundingClientRect().top < 30));
+  await context.close();
 }
 
 if (part('touch')) for (const [name, size] of [['upright', { width: 390, height: 844 }], ['small', { width: 360, height: 640 }], ['lying', { width: 844, height: 390 }]]) {

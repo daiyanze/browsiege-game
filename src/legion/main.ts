@@ -238,7 +238,7 @@ function hear(events: Ev[]): void {
     else if (e.t === 'clear') { if (e.own === ME && !leaked) { toast(T.cleared); sound.play('clear'); } }
     else if (e.t === 'wave') {
       const w = waveOf(e.n), extra = sim.s.zones[sim.f.zone(ME)].filter((b) => b.hired).length;
-      toast(T.coming(e.n, T.foes[w.kind]) + (extra ? `，${T.hireNote(extra)}` : ''), 2.2);
+      toast(T.coming(e.n, T.foes[w.kind]) + (extra ? `${T.comma}${T.hireNote(extra)}` : ''), 2.2);
       sound.play(BOSSES.includes(w.kind) ? 'boss' : 'wave');
       hurry = chosen = false; leaked = 0; carried = 0; shop = null; picked = 0; drag = null;
       see({ lane: ME });
@@ -272,7 +272,7 @@ function hud(): void {
     const w = waveOf(s.wave), f = FOES[w.kind], box = make('div'), line = make('p');
     box.append(make('b', `${T.foes[w.kind]} × ${w.n}`));
     line.append(`${T.attacks[f.attack]} · ${T.armours[f.armour]}`);
-    if (TABLE[best(ATTACKS, f.armour)][f.armour] > 1) line.append('，', T.fears, make('em', T.attacks[best(ATTACKS, f.armour)]));
+    if (TABLE[best(ATTACKS, f.armour)][f.armour] > 1) line.append(T.comma, T.fears, make('em', T.attacks[best(ATTACKS, f.armour)]));
     box.append(line);
     $('next').replaceChildren(mug(w.kind), box);
     marks();
@@ -284,7 +284,7 @@ function hud(): void {
     const [cost, plus] = [b.children[2].firstChild!, b.children[2].children[0] as HTMLElement];
     const say = open ? String(h.cost) : T.from(h.from);
     if (cost.textContent !== say) cost.textContent = say;
-    text(plus, open ? T.each(h.cost / PER_INCOME) : '');
+    text(plus, open ? T.pays(h.cost / PER_INCOME) : '');
     const u = b.children[3] as HTMLElement;
     if (u.hidden !== !q) u.hidden = !q;
     text(u, `${q}`);
@@ -320,9 +320,9 @@ function hud(): void {
   if (kind) {
     const a = ANIMALS[kind], lv = q?.lv ?? 0, st = a.lv[lv], nx = q ? a.lv[lv + 1] : undefined, to = (x: number, y?: number) => (y ? `${x}→${y}` : `${x}`), dps = (o: typeof st) => Math.round(o.dmg / o.cd);
     text('who', `${T.animals[kind]} ${T.level(lv + 1, a.lv.length)}`);
-    text('stats', [`${T.attacks[st.attack]} · ${T.armours[st.armour]}`, `${T.hp} ${to(st.hp, nx?.hp)}`, `${T.dmg} ${to(dps(st), nx && dps(nx))}`, st.range > 2 ? `${T.reach} ${st.range}` : T.near, q ? T.kills(q.kills) : T.takes(a.ram)].join('，'));
-    const does = T.gifts(st.gifts).join('，'), later = q ? nx : a.lv[1];
-    text('gifts', [does, later && T.gifts(later.gifts).length ? `${T.next2(q ? lv + 2 : 2)}${T.gifts(later.gifts).join('，')}` : ''].filter(Boolean).join('\n'));
+    text('stats', [`${T.attacks[st.attack]} · ${T.armours[st.armour]}`, `${T.hp} ${to(st.hp, nx?.hp)}`, `${T.dmg} ${to(dps(st), nx && dps(nx))}`, st.range > 2 ? `${T.reach} ${st.range}` : T.near, q ? T.kills(q.kills) : T.takes(a.ram)].join(T.comma));
+    const does = T.gifts(st.gifts).join(T.comma), later = q ? nx : a.lv[1];
+    text('gifts', [does, later && T.gifts(later.gifts).length ? `${T.next2(q ? lv + 2 : 2)}${T.gifts(later.gifts).join(T.comma)}` : ''].filter(Boolean).join('\n'));
     const [r, l] = [$<HTMLButtonElement>('raise'), $<HTMLButtonElement>('sell')];
     r.parentElement!.hidden = !q;
     if (q) {
@@ -473,7 +473,9 @@ function bar(): void {
   $('shop').replaceChildren(...mine().kinds.map((k, i) => {
     const b = make('button'), a = ANIMALS[k];
     b.dataset.kind = k;
-    b.append(view.face(k), make('b', T.animals[k]), make('span', String(a.cost)), make('small', `${T.attacks[a.lv[0].attack]} · ${a.lv[0].range > 2 ? T.distant : T.near}`), make('em'));
+    const trait = make('small', T.attacks[a.lv[0].attack]);
+    trait.append(make('i', ` · ${a.lv[0].range > 2 ? T.distant : T.near}`));
+    b.append(view.face(k), make('b', T.animals[k]), make('span', String(a.cost)), trait, make('em'));
     b.title = String(i + 1);
     b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') over = k; });
     b.addEventListener('pointerleave', () => { over = null; });
@@ -504,6 +506,8 @@ img.onload = () => {
   view = new View(board$, img);
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-label]'))) { const s = T[el.dataset.label as 'title']; el.setAttribute('aria-label', s); if (el.id !== 'board') el.title = s; }
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-short]'))) el.textContent = T.short[el.dataset.short as 'ram'];
+  if (!document.title.includes('|')) document.title = T.title;
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
