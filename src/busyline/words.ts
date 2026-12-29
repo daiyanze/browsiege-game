@@ -8,7 +8,7 @@ const NAME = { zh: '占线', other: 'Busy Line' };
 
 export interface Words {
   title: string;
-  /** May hold <b class="us"> and <b class="them">. */
+  /** What stands between ~two of these~, here and below, is left out when there are no vehicles. May hold <b class="us"> and <b class="them">. */
   intro: string; looks: Record<'eyes' | 'above', string>; turnTo: Record<'eyes' | 'above', string>;
   people: string; computer: string; round: string;
   easy: string; normal: string; hard: string; short: string; middle: string; long: string; versus(n: number): string;
@@ -35,6 +35,8 @@ export interface Words {
   gears: Record<Gear, [name: string, about: string]>;
   /** What each job is called and what it can do. */
   job: string; jobs: Record<Job, [name: string, about: string]>;
+  /** Whether there are any in the next match. */
+  vehicles: string; withCars: string; noCars: string;
   garage: string; cars: Record<CarKind, string>; seats(n: number): string; carHow: Record<'wheels' | 'heli' | 'plane', string>; carPad: Record<'wheels' | 'heli' | 'plane', string>;
   /** In a car: seats, and what is on the round buttons there. */
   wheel: string; seat: string; in: string; out: string; fix: string; up: string; down: string; drop: string; small: string;
@@ -48,13 +50,13 @@ export interface Words {
 
 const zh: Words = {
   title: NAME.zh,
-  intro: '一张大地图，五个点。站在点里把它抢过来，占得多的一方会让对面的流量一直掉，倒下的人每次重生也要扣流量，流量先到 0 的一方输。楼可以进、可以炸塌，车和飞机都能开。<b class="us">蓝色▼是队友</b>，<b class="them">红色◆是敌人</b>，黄边▼是你的小队。',
+  intro: '一张大地图，五个点。站在点里把它抢过来，占得多的一方会让对面的流量一直掉，倒下的人每次重生也要扣流量，流量先到 0 的一方输。楼可以进、可以炸塌~，车和飞机都能开~。<b class="us">蓝色▼是队友</b>，<b class="them">红色◆是敌人</b>，黄边▼是你的小队。',
   looks: { eyes: '第一人称 3D', above: '斜俯视' }, turnTo: { eyes: '换成第一人称 3D', above: '换成斜俯视' },
   people: '人数', computer: '电脑', round: '一局',
   easy: '简单', normal: '普通', hard: '困难', short: '短', middle: '中', long: '长', versus: (n) => `${n} 对 ${n}`,
-  hands: [['左手', '拖动走路，推到底就跑；在车里是油门和转向'], ['右手', '第一人称拖动瞄准，对准敌人会自动开火；斜俯视拖动开枪'], ['投掷物', '斜俯视里拉得越远扔得越远，松手扔出'], ['黄色按钮', '上车下车，按住拆图钉或修车'], ['', '手机横过来视野更宽']],
-  keys: [['WASD', '走，开车'], ['Shift', '跑，跑的时候不能开枪'], ['鼠标', '瞄准开枪，驾驶飞机'], ['右键', '开镜、消音器、三连发、轻抛，车上的第二件武器'], ['E', '上车下车，按住拆图钉或修车'], ['空格 C', '跳和蹲，直升机上升和下降'], ['1 到 5', '换武器，在车里换座位'], ['R', '换弹'], ['N', '夜间模式'], ['V', '换视角'], ['Tab', '看成绩'], ['K', '回去换兵种和武器'], ['M', '静音'], ['Esc', '暂停']],
-  pad: [['{lstick}', '走，开车，前后飞'], ['{rstick}', '瞄准，驾驶飞机'], ['{l3}', '按一下开始跑，松开摇杆就停'], ['{r2}', '开枪'], ['{l2}', '开镜、消音器、三连发、轻抛，车上的第二件武器'], ['{west}', '换弹'], ['{north}', '上车下车，按住拆图钉或修车'], ['{l1} {r1}', '换武器，在车里换座位'], ['{south}', '跳，直升机上升'], ['{east}', '蹲，直升机下降'], ['{up}', '按住看成绩'], ['{left}', '夜间模式'], ['{right}', '换视角'], ['{view}', '静音'], ['{menu}', '暂停，也能换兵种和武器']],
+  hands: [['左手', '拖动走路，推到底就跑~；在车里是油门和转向~'], ['右手', '第一人称拖动瞄准，对准敌人会自动开火；斜俯视拖动开枪'], ['投掷物', '斜俯视里拉得越远扔得越远，松手扔出'], ['黄色按钮', '~上车下车，~按住拆图钉~或修车~'], ['', '手机横过来视野更宽']],
+  keys: [['WASD', '走~，开车~'], ['Shift', '跑，跑的时候不能开枪'], ['鼠标', '瞄准开枪~，驾驶飞机~'], ['右键', '开镜、消音器、三连发、轻抛~，车上的第二件武器~'], ['E', '~上车下车，~按住拆图钉~或修车~'], ['空格 C', '跳和蹲~，直升机上升和下降~'], ['1 到 5', '换武器~，在车里换座位~'], ['R', '换弹'], ['N', '夜间模式'], ['V', '换视角'], ['Tab', '看成绩'], ['K', '回去换兵种和武器'], ['M', '静音'], ['Esc', '暂停']],
+  pad: [['{lstick}', '走~，开车，前后飞~'], ['{rstick}', '瞄准~，驾驶飞机~'], ['{l3}', '按一下开始跑，松开摇杆就停'], ['{r2}', '开枪'], ['{l2}', '开镜、消音器、三连发、轻抛~，车上的第二件武器~'], ['{west}', '换弹'], ['{north}', '~上车下车，~按住拆图钉~或修车~'], ['{l1} {r1}', '换武器~，在车里换座位~'], ['{south}', '跳~，直升机上升~'], ['{east}', '蹲~，直升机下降~'], ['{up}', '按住看成绩'], ['{left}', '夜间模式'], ['{right}', '换视角'], ['{view}', '静音'], ['{menu}', '暂停，也能换兵种和武器']],
   hero: (name) => `你是${name}（角色只换样子，能力都一样）`, you: '你',
   where: '从哪里上场', numbers: '（按数字键也行）', mains: '主武器（黄框是这个兵种的专长：伤害加 15%，换弹快四分之一）', more: '，往下滑还有手枪和投掷物', pistols: '手枪', gear: '投掷物和装备',
   home: '起点', key: (n) => `按 ${n}`, colon: '：',
@@ -78,9 +80,9 @@ const zh: Words = {
   },
   job: '兵种', jobs: {
     assault: ['突击兵', '步枪专长。多带一个投掷物，跑完马上能开枪'], medic: ['医疗兵', '冲锋枪专长。身边 5 格的队友持续回血'], support: ['支援兵', '机枪专长。给身边 5 格的队友补子弹和投掷物'],
-    engineer: ['工程兵', '霰弹枪专长。带火箭筒打车，按住 [E] 修车'], sniper: ['狙击兵', '狙击枪专长。枪声传得近，开枪不会暴露在小地图上'],
+    engineer: ['工程兵', '霰弹枪专长。带火箭筒~打车，按住 [E] 修车~'], sniper: ['狙击兵', '狙击枪专长。枪声传得近，开枪不会暴露在小地图上'],
   },
-  garage: '可以开的载具（× 后面是能坐几个人）', cars: { bike: '快捷摩托', jeep: '书签吉普', apc: '安装包装甲车', tank: '滚动条坦克', heli: '加载圈直升机', plane: '纸飞机' }, seats: (n) => `最多坐 ${n} 人`,
+  vehicles: '载具', withCars: '有', noCars: '没有', garage: '可以开的载具（× 后面是能坐几个人）', cars: { bike: '快捷摩托', jeep: '书签吉普', apc: '安装包装甲车', tank: '滚动条坦克', heli: '加载圈直升机', plane: '纸飞机' }, seats: (n) => `最多坐 ${n} 人`,
   carHow: { wheels: 'W S 前进后退，A D 转向，E 下车，数字键换座位', heli: '空格上升，C 下降，W S 前后，A D 转向，E 跳伞', plane: 'W 加速，鼠标定方向，右键投弹，E 跳伞' },
   carPad: { wheels: '{lstick} 前进、后退和转向，{north} 下车，{l1} {r1} 换座位', heli: '{south} 上升，{east} 下降，{lstick} 往四面飞，{rstick} 转向，{north} 跳伞', plane: '{lstick} 往前推加速，{rstick} 定方向，{l2} 投弹，{north} 跳伞' },
   wheel: '驾驶', seat: '乘客', in: '上车', out: '离开', fix: '修', up: '升', down: '降', drop: '投弹', small: '机枪',
@@ -88,20 +90,20 @@ const zh: Words = {
   arms: { rocket: '上传火箭筒', topGun: '连点机枪', autoGun: '刷新机炮', cannon: '滚动炮', missile: '推送火箭', planeGun: '机头机枪', bomb: '附件炸弹', ram: '车', wreck: '载具爆炸', fall: '摔落', rubble: '楼塌' },
   about: {
     popGun: '弹匣大，可以切换三连发', pistol: '准，可以装消音器', patcher: '很稳，可以装消音器', magnifier: '能放大瞄准', searchBox: '能放大瞄准，最准',
-    errorNade: '扔出去 1.6 秒后爆炸，能炸开墙', whitePage: '看到的敌人眼前一片白', mosaic: '挡住视线 16 秒', pinMine: '丢在地上，敌人或敌人的车压上就炸，能同时放几个',
+    errorNade: '扔出去 1.6 秒后爆炸，能炸开墙', whitePage: '看到的敌人眼前一片白', mosaic: '挡住视线 16 秒', pinMine: '丢在地上，敌人~或敌人的车~压上就炸，能同时放几个',
   },
   heads: ['网站导航', '今日要闻', '热门链接', '下载排行', '论坛精华'], send: '提交', enter: '进入网站', ok: '确定',
 };
 
 const en: Words = {
   title: NAME.other,
-  intro: 'One big map, five points. Stand on a point to take it. The team that holds more drains the other team’s traffic, and every comeback costs traffic too. First to hit 0 loses. Houses can be entered and blown up, and every vehicle can be driven. <b class="us">Blue ▼ are teammates</b>, <b class="them">red ◆ are enemies</b>, and a yellow rim marks your squad.',
+  intro: 'One big map, five points. Stand on a point to take it. The team that holds more drains the other team’s traffic, and every comeback costs traffic too. First to hit 0 loses. Houses can be entered and blown up~, and every vehicle can be driven~. <b class="us">Blue ▼ are teammates</b>, <b class="them">red ◆ are enemies</b>, and a yellow rim marks your squad.',
   looks: { eyes: 'First person 3D', above: 'From above' }, turnTo: { eyes: 'Switch to first person', above: 'Switch to view from above' },
   people: 'Players', computer: 'Bots', round: 'Match',
   easy: 'Easy', normal: 'Normal', hard: 'Hard', short: 'Short', middle: 'Medium', long: 'Long', versus: (n) => `${n} vs ${n}`,
-  hands: [['Left thumb', 'drag to walk, push all the way to run; in a vehicle it steers'], ['Right thumb', 'first person: drag to aim, and it fires by itself on target; from above: drag to shoot'], ['Throwing', 'from above, pull further to throw further, let go to throw'], ['Yellow button', 'get in or out, hold to unpin or repair'], ['', 'Turn the phone sideways to see more']],
-  keys: [['WASD', 'walk, drive'], ['Shift', 'run (no shooting)'], ['Mouse', 'aim, shoot, steer a plane'], ['Right button', 'scope, silencer, burst, short throw, second gun of a vehicle'], ['E', 'get in or out, hold to unpin or repair'], ['Space, C', 'jump and crouch, up and down in a helicopter'], ['1 to 5', 'weapons, or seats in a vehicle'], ['R', 'reload'], ['N', 'dark mode'], ['V', 'change view'], ['Tab', 'scores'], ['K', 'change class and weapons'], ['M', 'mute'], ['Esc', 'pause']],
-  pad: [['{lstick}', 'walk, drive, fly a helicopter'], ['{rstick}', 'aim, steer a plane'], ['{l3}', 'press once to run until you let go of the stick'], ['{r2}', 'shoot'], ['{l2}', 'scope, silencer, burst, short throw, second gun of a vehicle'], ['{west}', 'reload'], ['{north}', 'get in or out, hold to unpin or repair'], ['{l1} {r1}', 'weapons, or seats in a vehicle'], ['{south}', 'jump, helicopter up'], ['{east}', 'crouch, helicopter down'], ['{up}', 'hold for scores'], ['{left}', 'dark mode'], ['{right}', 'change view'], ['{view}', 'mute'], ['{menu}', 'pause, also to change class and weapons']],
+  hands: [['Left thumb', 'drag to walk, push all the way to run~; in a vehicle it steers~'], ['Right thumb', 'first person: drag to aim, and it fires by itself on target; from above: drag to shoot'], ['Throwing', 'from above, pull further to throw further, let go to throw'], ['Yellow button', '~get in or out, ~hold to unpin~ or repair~'], ['', 'Turn the phone sideways to see more']],
+  keys: [['WASD', 'walk~, drive~'], ['Shift', 'run (no shooting)'], ['Mouse', 'aim, shoot~, steer a plane~'], ['Right button', 'scope, silencer, burst, short throw~, second gun of a vehicle~'], ['E', '~get in or out, ~hold to unpin~ or repair~'], ['Space, C', 'jump and crouch~, up and down in a helicopter~'], ['1 to 5', 'weapons~, or seats in a vehicle~'], ['R', 'reload'], ['N', 'dark mode'], ['V', 'change view'], ['Tab', 'scores'], ['K', 'change class and weapons'], ['M', 'mute'], ['Esc', 'pause']],
+  pad: [['{lstick}', 'walk~, drive, fly a helicopter~'], ['{rstick}', 'aim~, steer a plane~'], ['{l3}', 'press once to run until you let go of the stick'], ['{r2}', 'shoot'], ['{l2}', 'scope, silencer, burst, short throw~, second gun of a vehicle~'], ['{west}', 'reload'], ['{north}', '~get in or out, ~hold to unpin~ or repair~'], ['{l1} {r1}', 'weapons~, or seats in a vehicle~'], ['{south}', 'jump~, helicopter up~'], ['{east}', 'crouch~, helicopter down~'], ['{up}', 'hold for scores'], ['{left}', 'dark mode'], ['{right}', 'change view'], ['{view}', 'mute'], ['{menu}', 'pause, also to change class and weapons']],
   hero: (name) => `You are: ${name} (looks only, all play the same)`, you: 'You',
   where: 'Where to come in', numbers: ' (number keys work too)', mains: 'Main gun (yellow rim: what this class is best with, +15% damage and 25% faster reload)', more: ' (scroll for pistols and gear)', pistols: 'Pistol', gear: 'Throwables and gear',
   home: 'Base', key: (n) => `Press ${n}`, colon: ': ',
@@ -125,9 +127,9 @@ const en: Words = {
   },
   job: 'Class', jobs: {
     assault: ['Assault', 'Best with rifles. Carries one more throwable and can shoot right after running'], medic: ['Medic', 'Best with submachine guns. Heals teammates within 5 cells'], support: ['Support', 'Best with machine guns. Gives ammo and throwables to teammates within 5 cells'],
-    engineer: ['Engineer', 'Best with shotguns. Has a rocket launcher, holds [E] to repair vehicles'], sniper: ['Sniper', 'Best with sniper rifles. Shots are heard less far and do not show on the map'],
+    engineer: ['Engineer', 'Best with shotguns. Has a rocket launcher~, holds [E] to repair vehicles~'], sniper: ['Sniper', 'Best with sniper rifles. Shots are heard less far and do not show on the map'],
   },
-  garage: 'Vehicles (× is how many fit in)', cars: { bike: 'Shortcut Bike', jeep: 'Bookmark Jeep', apc: 'Installer Carrier', tank: 'Scrollbar Tank', heli: 'Spinner Helicopter', plane: 'Paper Plane' }, seats: (n) => `Seats ${n}`,
+  vehicles: 'Vehicles', withCars: 'On', noCars: 'Off', garage: 'Vehicles (× is how many fit in)', cars: { bike: 'Shortcut Bike', jeep: 'Bookmark Jeep', apc: 'Installer Carrier', tank: 'Scrollbar Tank', heli: 'Spinner Helicopter', plane: 'Paper Plane' }, seats: (n) => `Seats ${n}`,
   carHow: { wheels: 'W S to drive, A D to steer, E to get out, number keys for seats', heli: 'Space up, C down, W S A D to fly, E to jump out', plane: 'W for speed, steer with the mouse, right button drops bombs, E to jump out' },
   carPad: { wheels: '{lstick} to drive and steer, {north} to get out, {l1} {r1} for seats', heli: '{south} up, {east} down, {lstick} to fly, {rstick} to turn, {north} to jump out', plane: 'push {lstick} up for speed, steer with {rstick}, {l2} drops bombs, {north} to jump out' },
   wheel: 'Drive', seat: 'Seat', in: 'Get in', out: 'Get out', fix: 'Repair', up: 'Up', down: 'Down', drop: 'Bomb', small: 'MG',
@@ -135,20 +137,20 @@ const en: Words = {
   arms: { rocket: 'Upload Launcher', topGun: 'Rapid Clicker', autoGun: 'Refresh Cannon', cannon: 'Scroll Cannon', missile: 'Push Rockets', planeGun: 'Nose Gun', bomb: 'Attachment Bomb', ram: 'Run over', wreck: 'Exploding vehicle', fall: 'Fall', rubble: 'Falling house' },
   about: {
     popGun: 'Big magazine, can fire bursts', pistol: 'Accurate, takes a silencer', patcher: 'Very steady, takes a silencer', magnifier: 'Has a scope', searchBox: 'Has a scope, the most accurate',
-    errorNade: 'Goes off 1.6 seconds after the throw and breaks walls', whitePage: 'Enemies who see it go blind for a moment', mosaic: 'Blocks the view for 16 seconds', pinMine: 'Lies on the ground until an enemy or their vehicle touches it',
+    errorNade: 'Goes off 1.6 seconds after the throw and breaks walls', whitePage: 'Enemies who see it go blind for a moment', mosaic: 'Blocks the view for 16 seconds', pinMine: 'Lies on the ground until an enemy~ or their vehicle~ touches it',
   },
   heads: ['Site map', 'Top stories', 'Hot links', 'Top downloads', 'Best of forum'], send: 'Submit', enter: 'Enter site', ok: 'OK',
 };
 
 const fr: Words = {
   title: NAME.other,
-  intro: 'Une grande carte, cinq points. Restez sur un point pour le prendre. L’équipe qui en tient le plus vide le trafic de l’autre, et chaque retour en jeu coûte aussi du trafic. Le premier à 0 perd. On peut entrer dans les maisons, les détruire et piloter tous les véhicules. <b class="us">▼ bleu : coéquipiers</b>, <b class="them">◆ rouge : ennemis</b>, bord jaune : votre escouade.',
+  intro: 'Une grande carte, cinq points. Restez sur un point pour le prendre. L’équipe qui en tient le plus vide le trafic de l’autre, et chaque retour en jeu coûte aussi du trafic. Le premier à 0 perd. On peut entrer dans les maisons et les détruire~, et piloter tous les véhicules~. <b class="us">▼ bleu : coéquipiers</b>, <b class="them">◆ rouge : ennemis</b>, bord jaune : votre escouade.',
   looks: { eyes: 'Vue subjective 3D', above: 'Vue de haut' }, turnTo: { eyes: 'Passer en vue subjective', above: 'Passer en vue de haut' },
   people: 'Joueurs', computer: 'Bots', round: 'Partie',
   easy: 'Facile', normal: 'Normal', hard: 'Difficile', short: 'Courte', middle: 'Moyenne', long: 'Longue', versus: (n) => `${n} vs ${n}`,
-  hands: [['Pouce gauche', 'glissez pour marcher, à fond pour courir ; en véhicule, il dirige'], ['Pouce droit', 'vue subjective : glissez pour viser, le tir part tout seul sur la cible ; vue de haut : glissez pour tirer'], ['Lancer', 'en vue de haut, tirez plus loin pour lancer plus loin, puis relâchez'], ['Bouton jaune', 'monter ou descendre, maintenir pour retirer un post ou réparer'], ['', 'Tournez le téléphone pour voir plus large']],
-  keys: [['ZQSD', 'marcher, conduire'], ['Maj', 'courir (sans tirer)'], ['Souris', 'viser, tirer, diriger l’avion'], ['Clic droit', 'lunette, silencieux, rafale, lancer court, deuxième arme du véhicule'], ['E', 'monter ou descendre, maintenir pour retirer un post ou réparer'], ['Espace, C', 'sauter et s’accroupir, monter et descendre en hélicoptère'], ['1 à 5', 'armes, ou places du véhicule'], ['R', 'recharger'], ['N', 'mode sombre'], ['V', 'changer de vue'], ['Tab', 'scores'], ['K', 'changer de classe et d’armes'], [',', 'couper le son'], ['Échap', 'pause']],
-  pad: [['{lstick}', 'marcher, conduire, piloter l’hélicoptère'], ['{rstick}', 'viser, diriger l’avion'], ['{l3}', 'appuyer une fois pour courir, jusqu’à relâcher le stick'], ['{r2}', 'tirer'], ['{l2}', 'lunette, silencieux, rafale, lancer court, deuxième arme du véhicule'], ['{west}', 'recharger'], ['{north}', 'monter ou descendre, maintenir pour retirer un post ou réparer'], ['{l1} {r1}', 'armes, ou places du véhicule'], ['{south}', 'sauter, monter en hélicoptère'], ['{east}', 's’accroupir, descendre en hélicoptère'], ['{up}', 'maintenir pour les scores'], ['{left}', 'mode sombre'], ['{right}', 'changer de vue'], ['{view}', 'couper le son'], ['{menu}', 'pause, et changer de classe et d’armes']],
+  hands: [['Pouce gauche', 'glissez pour marcher, à fond pour courir~ ; en véhicule, il dirige~'], ['Pouce droit', 'vue subjective : glissez pour viser, le tir part tout seul sur la cible ; vue de haut : glissez pour tirer'], ['Lancer', 'en vue de haut, tirez plus loin pour lancer plus loin, puis relâchez'], ['Bouton jaune', '~monter ou descendre, ~maintenir pour retirer un post~ ou réparer~'], ['', 'Tournez le téléphone pour voir plus large']],
+  keys: [['ZQSD', 'marcher~, conduire~'], ['Maj', 'courir (sans tirer)'], ['Souris', 'viser, tirer~, diriger l’avion~'], ['Clic droit', 'lunette, silencieux, rafale, lancer court~, deuxième arme du véhicule~'], ['E', '~monter ou descendre, ~maintenir pour retirer un post~ ou réparer~'], ['Espace, C', 'sauter et s’accroupir~, monter et descendre en hélicoptère~'], ['1 à 5', 'armes~, ou places du véhicule~'], ['R', 'recharger'], ['N', 'mode sombre'], ['V', 'changer de vue'], ['Tab', 'scores'], ['K', 'changer de classe et d’armes'], [',', 'couper le son'], ['Échap', 'pause']],
+  pad: [['{lstick}', 'marcher~, conduire, piloter l’hélicoptère~'], ['{rstick}', 'viser~, diriger l’avion~'], ['{l3}', 'appuyer une fois pour courir, jusqu’à relâcher le stick'], ['{r2}', 'tirer'], ['{l2}', 'lunette, silencieux, rafale, lancer court~, deuxième arme du véhicule~'], ['{west}', 'recharger'], ['{north}', '~monter ou descendre, ~maintenir pour retirer un post~ ou réparer~'], ['{l1} {r1}', 'armes~, ou places du véhicule~'], ['{south}', 'sauter~, monter en hélicoptère~'], ['{east}', 's’accroupir~, descendre en hélicoptère~'], ['{up}', 'maintenir pour les scores'], ['{left}', 'mode sombre'], ['{right}', 'changer de vue'], ['{view}', 'couper le son'], ['{menu}', 'pause, et changer de classe et d’armes']],
   hero: (name) => `Votre animal : ${name} (seule l’apparence change)`, you: 'Vous',
   where: 'Où entrer en jeu', numbers: ' (ou touches 1 à 6)', mains: 'Arme principale (bord jaune : spécialité de la classe, +15 % de dégâts et recharge 25 % plus courte)', more: ' (pistolets et équipement plus bas)', pistols: 'Pistolet', gear: 'Objets à lancer et équipement',
   home: 'Base', key: (n) => `Touche ${n}`, colon: ' : ',
@@ -172,9 +174,9 @@ const fr: Words = {
   },
   job: 'Classe', jobs: {
     assault: ['Assaut', 'Spécialité : fusils. Un objet à lancer de plus, tire juste après une course'], medic: ['Médecin', 'Spécialité : mitraillettes. Soigne les coéquipiers à moins de 5 cases'], support: ['Soutien', 'Spécialité : mitrailleuses. Donne munitions et objets à lancer à moins de 5 cases'],
-    engineer: ['Ingénieur', 'Spécialité : fusils à pompe. Lance-roquettes, et maintenir [E] répare les véhicules'], sniper: ['Sniper', 'Spécialité : fusils à lunette. Tirs entendus de moins loin, invisibles sur la carte'],
+    engineer: ['Ingénieur', 'Spécialité : fusils à pompe. Lance-roquettes~, et maintenir [E] répare les véhicules~'], sniper: ['Sniper', 'Spécialité : fusils à lunette. Tirs entendus de moins loin, invisibles sur la carte'],
   },
-  garage: 'Véhicules (× : nombre de places)', cars: { bike: 'Moto Raccourci', jeep: 'Jeep Favori', apc: 'Blindé Installateur', tank: 'Char Défilement', heli: 'Hélico Chargement', plane: 'Avion en papier' }, seats: (n) => `${n} places`,
+  vehicles: 'Véhicules', withCars: 'Avec', noCars: 'Sans', garage: 'Véhicules (× : nombre de places)', cars: { bike: 'Moto Raccourci', jeep: 'Jeep Favori', apc: 'Blindé Installateur', tank: 'Char Défilement', heli: 'Hélico Chargement', plane: 'Avion en papier' }, seats: (n) => `${n} places`,
   carHow: { wheels: 'Z S pour avancer et reculer, Q D pour tourner, E pour descendre, chiffres pour les places', heli: 'Espace monte, C descend, Z Q S D pour voler, E pour sauter', plane: 'Z pour accélérer, souris pour diriger, clic droit pour les bombes, E pour sauter' },
   carPad: { wheels: '{lstick} pour conduire et tourner, {north} pour descendre, {l1} {r1} pour les places', heli: '{south} monte, {east} descend, {lstick} pour voler, {rstick} pour tourner, {north} pour sauter', plane: '{lstick} vers l’avant pour accélérer, {rstick} pour diriger, {l2} pour les bombes, {north} pour sauter' },
   wheel: 'Pilote', seat: 'Place', in: 'Monter', out: 'Sortir', fix: 'Réparer', up: 'Haut', down: 'Bas', drop: 'Bombe', small: 'Mitr.',
@@ -182,20 +184,20 @@ const fr: Words = {
   arms: { rocket: 'Lance-envois', topGun: 'Clic-mitrailleuse', autoGun: 'Canon Actualiser', cannon: 'Canon Défilement', missile: 'Roquettes Push', planeGun: 'Mitrailleuse de nez', bomb: 'Bombe jointe', ram: 'Percuté', wreck: 'Véhicule explosé', fall: 'Chute', rubble: 'Maison effondrée' },
   about: {
     popGun: 'Grand chargeur, tir en rafale possible', pistol: 'Précis, silencieux possible', patcher: 'Très stable, silencieux possible', magnifier: 'Avec lunette', searchBox: 'Avec lunette, le plus précis',
-    errorNade: 'Explose 1,6 seconde après le lancer et perce les murs', whitePage: 'Aveugle un instant les ennemis qui la voient', mosaic: 'Bloque la vue pendant 16 secondes', pinMine: 'Reste au sol et explose sous un ennemi ou son véhicule',
+    errorNade: 'Explose 1,6 seconde après le lancer et perce les murs', whitePage: 'Aveugle un instant les ennemis qui la voient', mosaic: 'Bloque la vue pendant 16 secondes', pinMine: 'Reste au sol et explose sous un ennemi~ ou son véhicule~',
   },
   heads: ['Plan du site', 'À la une', 'Liens du jour', 'Top des fichiers', 'Le forum'], send: 'Envoyer', enter: 'Entrer', ok: 'OK',
 };
 
 const de: Words = {
   title: NAME.other,
-  intro: 'Eine große Karte, fünf Punkte. Stell dich auf einen Punkt, um ihn zu erobern. Wer mehr Punkte hält, lässt den Traffic der Gegner sinken, und auch jede Rückkehr kostet Traffic. Wer zuerst bei 0 ist, verliert. Häuser kann man betreten und sprengen, alle Fahrzeuge kann man fahren. <b class="us">Blau ▼ ist dein Team</b>, <b class="them">Rot ◆ sind Gegner</b>, gelber Rand: dein Trupp.',
+  intro: 'Eine große Karte, fünf Punkte. Stell dich auf einen Punkt, um ihn zu erobern. Wer mehr Punkte hält, lässt den Traffic der Gegner sinken, und auch jede Rückkehr kostet Traffic. Wer zuerst bei 0 ist, verliert. Häuser kann man betreten und sprengen~, alle Fahrzeuge kann man fahren~. <b class="us">Blau ▼ ist dein Team</b>, <b class="them">Rot ◆ sind Gegner</b>, gelber Rand: dein Trupp.',
   looks: { eyes: 'Ego-Sicht 3D', above: 'Von oben' }, turnTo: { eyes: 'Zur Ego-Sicht', above: 'Zur Sicht von oben' },
   people: 'Spieler', computer: 'Bots', round: 'Runde',
   easy: 'Leicht', normal: 'Normal', hard: 'Schwer', short: 'Kurz', middle: 'Mittel', long: 'Lang', versus: (n) => `${n} gegen ${n}`,
-  hands: [['Linker Daumen', 'ziehen zum Gehen, ganz durchziehen zum Rennen; im Fahrzeug lenkt er'], ['Rechter Daumen', 'Ego-Sicht: ziehen zum Zielen, auf dem Ziel wird von selbst gefeuert; von oben: ziehen zum Schießen'], ['Werfen', 'von oben: weiter ziehen wirft weiter, loslassen wirft'], ['Gelbe Taste', 'ein- und aussteigen, halten zum Lösen oder Reparieren'], ['', 'Im Querformat siehst du mehr']],
-  keys: [['WASD', 'gehen, fahren'], ['Umschalt', 'rennen (ohne Schießen)'], ['Maus', 'zielen, schießen, Flugzeug lenken'], ['Rechtsklick', 'Zielfernrohr, Schalldämpfer, Salve, kurzer Wurf, zweite Waffe im Fahrzeug'], ['E', 'ein- und aussteigen, halten zum Lösen oder Reparieren'], ['Leertaste, C', 'springen und ducken, im Hubschrauber hoch und runter'], ['1 bis 5', 'Waffen, im Fahrzeug die Plätze'], ['R', 'nachladen'], ['N', 'Dunkelmodus'], ['V', 'Sicht wechseln'], ['Tab', 'Punktestand'], ['K', 'Klasse und Waffen wechseln'], ['M', 'stumm'], ['Esc', 'Pause']],
-  pad: [['{lstick}', 'gehen, fahren, Hubschrauber fliegen'], ['{rstick}', 'zielen, Flugzeug lenken'], ['{l3}', 'einmal drücken zum Rennen, bis du den Stick loslässt'], ['{r2}', 'schießen'], ['{l2}', 'Zielfernrohr, Schalldämpfer, Salve, kurzer Wurf, zweite Waffe im Fahrzeug'], ['{west}', 'nachladen'], ['{north}', 'ein- und aussteigen, halten zum Lösen oder Reparieren'], ['{l1} {r1}', 'Waffen, im Fahrzeug die Plätze'], ['{south}', 'springen, Hubschrauber hoch'], ['{east}', 'ducken, Hubschrauber runter'], ['{up}', 'halten für den Punktestand'], ['{left}', 'Dunkelmodus'], ['{right}', 'Sicht wechseln'], ['{view}', 'stumm'], ['{menu}', 'Pause, auch Klasse und Waffen wechseln']],
+  hands: [['Linker Daumen', 'ziehen zum Gehen, ganz durchziehen zum Rennen~; im Fahrzeug lenkt er~'], ['Rechter Daumen', 'Ego-Sicht: ziehen zum Zielen, auf dem Ziel wird von selbst gefeuert; von oben: ziehen zum Schießen'], ['Werfen', 'von oben: weiter ziehen wirft weiter, loslassen wirft'], ['Gelbe Taste', '~ein- und aussteigen, ~halten zum Lösen~ oder Reparieren~'], ['', 'Im Querformat siehst du mehr']],
+  keys: [['WASD', 'gehen~, fahren~'], ['Umschalt', 'rennen (ohne Schießen)'], ['Maus', 'zielen, schießen~, Flugzeug lenken~'], ['Rechtsklick', 'Zielfernrohr, Schalldämpfer, Salve, kurzer Wurf~, zweite Waffe im Fahrzeug~'], ['E', '~ein- und aussteigen, ~halten zum Lösen~ oder Reparieren~'], ['Leertaste, C', 'springen und ducken~, im Hubschrauber hoch und runter~'], ['1 bis 5', 'Waffen~, im Fahrzeug die Plätze~'], ['R', 'nachladen'], ['N', 'Dunkelmodus'], ['V', 'Sicht wechseln'], ['Tab', 'Punktestand'], ['K', 'Klasse und Waffen wechseln'], ['M', 'stumm'], ['Esc', 'Pause']],
+  pad: [['{lstick}', 'gehen~, fahren, Hubschrauber fliegen~'], ['{rstick}', 'zielen~, Flugzeug lenken~'], ['{l3}', 'einmal drücken zum Rennen, bis du den Stick loslässt'], ['{r2}', 'schießen'], ['{l2}', 'Zielfernrohr, Schalldämpfer, Salve, kurzer Wurf~, zweite Waffe im Fahrzeug~'], ['{west}', 'nachladen'], ['{north}', '~ein- und aussteigen, ~halten zum Lösen~ oder Reparieren~'], ['{l1} {r1}', 'Waffen~, im Fahrzeug die Plätze~'], ['{south}', 'springen~, Hubschrauber hoch~'], ['{east}', 'ducken~, Hubschrauber runter~'], ['{up}', 'halten für den Punktestand'], ['{left}', 'Dunkelmodus'], ['{right}', 'Sicht wechseln'], ['{view}', 'stumm'], ['{menu}', 'Pause, auch Klasse und Waffen wechseln']],
   hero: (name) => `Dein Tier: ${name} (nur das Aussehen ändert sich)`, you: 'Du',
   where: 'Einstieg', numbers: ' (auch mit Zifferntasten)', mains: 'Hauptwaffe (gelber Rand: Stärke dieser Klasse, +15 % Schaden, 25 % schnelleres Nachladen)', more: ' (Pistolen und Ausrüstung weiter unten)', pistols: 'Pistole', gear: 'Wurfobjekte und Ausrüstung',
   home: 'Basis', key: (n) => `Taste ${n}`, colon: ': ',
@@ -219,9 +221,9 @@ const de: Words = {
   },
   job: 'Klasse', jobs: {
     assault: ['Sturm', 'Stark mit Gewehren. Ein Wurfobjekt mehr, schießt sofort nach dem Rennen'], medic: ['Sanitäter', 'Stark mit Maschinenpistolen. Heilt Mitspieler im Umkreis von 5 Feldern'], support: ['Versorger', 'Stark mit Maschinengewehren. Gibt im Umkreis von 5 Feldern Munition und Wurfobjekte'],
-    engineer: ['Techniker', 'Stark mit Schrotflinten. Hat einen Raketenwerfer, [E] halten repariert Fahrzeuge'], sniper: ['Scharfschütze', 'Stark mit Scharfschützengewehren. Schüsse sind weniger weit zu hören und nicht auf der Karte zu sehen'],
+    engineer: ['Techniker', 'Stark mit Schrotflinten. Hat einen Raketenwerfer~, [E] halten repariert Fahrzeuge~'], sniper: ['Scharfschütze', 'Stark mit Scharfschützengewehren. Schüsse sind weniger weit zu hören und nicht auf der Karte zu sehen'],
   },
-  garage: 'Fahrzeuge (× zeigt die Plätze)', cars: { bike: 'Verknüpfungs-Motorrad', jeep: 'Lesezeichen-Jeep', apc: 'Installer-Transporter', tank: 'Scrollbalken-Panzer', heli: 'Ladekreis-Hubschrauber', plane: 'Papierflieger' }, seats: (n) => `${n} Plätze`,
+  vehicles: 'Fahrzeuge', withCars: 'Mit', noCars: 'Ohne', garage: 'Fahrzeuge (× zeigt die Plätze)', cars: { bike: 'Verknüpfungs-Motorrad', jeep: 'Lesezeichen-Jeep', apc: 'Installer-Transporter', tank: 'Scrollbalken-Panzer', heli: 'Ladekreis-Hubschrauber', plane: 'Papierflieger' }, seats: (n) => `${n} Plätze`,
   carHow: { wheels: 'W S zum Fahren, A D zum Lenken, E zum Aussteigen, Zifferntasten für die Plätze', heli: 'Leertaste hoch, C runter, W S A D zum Fliegen, E zum Abspringen', plane: 'W gibt Gas, Maus lenkt, Rechtsklick wirft Bomben, E zum Abspringen' },
   carPad: { wheels: '{lstick} zum Fahren und Lenken, {north} zum Aussteigen, {l1} {r1} für die Plätze', heli: '{south} hoch, {east} runter, {lstick} zum Fliegen, {rstick} zum Drehen, {north} zum Abspringen', plane: '{lstick} nach vorn gibt Gas, {rstick} lenkt, {l2} wirft Bomben, {north} zum Abspringen' },
   wheel: 'Fahrer', seat: 'Platz', in: 'Rein', out: 'Raus', fix: 'Repar.', up: 'Hoch', down: 'Runter', drop: 'Bombe', small: 'MG',
@@ -229,20 +231,20 @@ const de: Words = {
   arms: { rocket: 'Upload-Werfer', topGun: 'Klick-MG', autoGun: 'Neulade-Kanone', cannon: 'Scroll-Kanone', missile: 'Push-Raketen', planeGun: 'Bug-MG', bomb: 'Anhang-Bombe', ram: 'Überfahren', wreck: 'Fahrzeugexplosion', fall: 'Sturz', rubble: 'Hauseinsturz' },
   about: {
     popGun: 'Großes Magazin, kann Salven', pistol: 'Genau, mit Schalldämpfer möglich', patcher: 'Sehr ruhig, mit Schalldämpfer möglich', magnifier: 'Mit Zielfernrohr', searchBox: 'Mit Zielfernrohr, am genauesten',
-    errorNade: 'Explodiert 1,6 Sekunden nach dem Wurf und sprengt Wände', whitePage: 'Wer sie sieht, ist kurz geblendet', mosaic: 'Nimmt 16 Sekunden die Sicht', pinMine: 'Liegt am Boden, bis ein Gegner oder sein Fahrzeug darüberkommt',
+    errorNade: 'Explodiert 1,6 Sekunden nach dem Wurf und sprengt Wände', whitePage: 'Wer sie sieht, ist kurz geblendet', mosaic: 'Nimmt 16 Sekunden die Sicht', pinMine: 'Liegt am Boden, bis ein Gegner~ oder sein Fahrzeug~ darüberkommt',
   },
   heads: ['Übersicht', 'Top-News', 'Heiße Links', 'Top-Downloads', 'Aus dem Forum'], send: 'Senden', enter: 'Zur Seite', ok: 'OK',
 };
 
 const pt: Words = {
   title: NAME.other,
-  intro: 'Um mapa enorme, cinco pontos. Fique em um ponto para tomá-lo. O time que tem mais pontos derruba o tráfego do outro, e cada volta ao jogo também custa tráfego. Quem chegar a 0 primeiro perde. Dá para entrar nas casas, derrubá-las e dirigir todos os veículos. <b class="us">▼ azul: seu time</b>, <b class="them">◆ vermelho: inimigos</b>, borda amarela: seu esquadrão.',
+  intro: 'Um mapa enorme, cinco pontos. Fique em um ponto para tomá-lo. O time que tem mais pontos derruba o tráfego do outro, e cada volta ao jogo também custa tráfego. Quem chegar a 0 primeiro perde. Dá para entrar nas casas e derrubá-las~, e dirigir todos os veículos~. <b class="us">▼ azul: seu time</b>, <b class="them">◆ vermelho: inimigos</b>, borda amarela: seu esquadrão.',
   looks: { eyes: 'Primeira pessoa 3D', above: 'Vista de cima' }, turnTo: { eyes: 'Mudar para primeira pessoa', above: 'Mudar para vista de cima' },
   people: 'Jogadores', computer: 'Bots', round: 'Partida',
   easy: 'Fácil', normal: 'Normal', hard: 'Difícil', short: 'Curta', middle: 'Média', long: 'Longa', versus: (n) => `${n} x ${n}`,
-  hands: [['Polegar esquerdo', 'arraste para andar, até o fim para correr; no veículo, ele dirige'], ['Polegar direito', 'em primeira pessoa, arraste para mirar e o tiro sai sozinho no alvo; de cima, arraste para atirar'], ['Arremesso', 'de cima, puxe mais para jogar mais longe e solte'], ['Botão amarelo', 'entrar ou sair, segurar para tirar um post ou consertar'], ['', 'Vire o celular de lado para ver mais']],
-  keys: [['WASD', 'andar, dirigir'], ['Shift', 'correr (sem atirar)'], ['Mouse', 'mirar, atirar, guiar o avião'], ['Botão direito', 'luneta, silenciador, rajada, arremesso curto, segunda arma do veículo'], ['E', 'entrar ou sair, segurar para tirar um post ou consertar'], ['Espaço, C', 'pular e agachar, subir e descer no helicóptero'], ['1 a 5', 'armas, ou lugares do veículo'], ['R', 'recarregar'], ['N', 'modo escuro'], ['V', 'mudar a vista'], ['Tab', 'placar'], ['K', 'trocar de classe e armas'], ['M', 'sem som'], ['Esc', 'pausa']],
-  pad: [['{lstick}', 'andar, dirigir, pilotar o helicóptero'], ['{rstick}', 'mirar, guiar o avião'], ['{l3}', 'aperte uma vez para correr até soltar o analógico'], ['{r2}', 'atirar'], ['{l2}', 'luneta, silenciador, rajada, arremesso curto, segunda arma do veículo'], ['{west}', 'recarregar'], ['{north}', 'entrar ou sair, segurar para tirar um post ou consertar'], ['{l1} {r1}', 'armas, ou lugares do veículo'], ['{south}', 'pular, subir no helicóptero'], ['{east}', 'agachar, descer no helicóptero'], ['{up}', 'segurar para ver o placar'], ['{left}', 'modo escuro'], ['{right}', 'mudar a vista'], ['{view}', 'sem som'], ['{menu}', 'pausa, e trocar de classe e armas']],
+  hands: [['Polegar esquerdo', 'arraste para andar, até o fim para correr~; no veículo, ele dirige~'], ['Polegar direito', 'em primeira pessoa, arraste para mirar e o tiro sai sozinho no alvo; de cima, arraste para atirar'], ['Arremesso', 'de cima, puxe mais para jogar mais longe e solte'], ['Botão amarelo', '~entrar ou sair, ~segurar para tirar um post~ ou consertar~'], ['', 'Vire o celular de lado para ver mais']],
+  keys: [['WASD', 'andar~, dirigir~'], ['Shift', 'correr (sem atirar)'], ['Mouse', 'mirar, atirar~, guiar o avião~'], ['Botão direito', 'luneta, silenciador, rajada, arremesso curto~, segunda arma do veículo~'], ['E', '~entrar ou sair, ~segurar para tirar um post~ ou consertar~'], ['Espaço, C', 'pular e agachar~, subir e descer no helicóptero~'], ['1 a 5', 'armas~, ou lugares do veículo~'], ['R', 'recarregar'], ['N', 'modo escuro'], ['V', 'mudar a vista'], ['Tab', 'placar'], ['K', 'trocar de classe e armas'], ['M', 'sem som'], ['Esc', 'pausa']],
+  pad: [['{lstick}', 'andar~, dirigir, pilotar o helicóptero~'], ['{rstick}', 'mirar~, guiar o avião~'], ['{l3}', 'aperte uma vez para correr até soltar o analógico'], ['{r2}', 'atirar'], ['{l2}', 'luneta, silenciador, rajada, arremesso curto~, segunda arma do veículo~'], ['{west}', 'recarregar'], ['{north}', '~entrar ou sair, ~segurar para tirar um post~ ou consertar~'], ['{l1} {r1}', 'armas~, ou lugares do veículo~'], ['{south}', 'pular~, subir no helicóptero~'], ['{east}', 'agachar~, descer no helicóptero~'], ['{up}', 'segurar para ver o placar'], ['{left}', 'modo escuro'], ['{right}', 'mudar a vista'], ['{view}', 'sem som'], ['{menu}', 'pausa, e trocar de classe e armas']],
   hero: (name) => `Seu bicho: ${name} (só muda a aparência)`, you: 'Você',
   where: 'Onde entrar', numbers: ' (ou teclas numéricas)', mains: 'Arma principal (borda amarela: especialidade da classe, +15% de dano e recarga 25% mais rápida)', more: ' (pistolas e equipamento mais abaixo)', pistols: 'Pistola', gear: 'Arremessos e equipamento',
   home: 'Base', key: (n) => `Tecla ${n}`, colon: ': ',
@@ -266,9 +268,9 @@ const pt: Words = {
   },
   job: 'Classe', jobs: {
     assault: ['Assalto', 'Especialista em fuzis. Leva um arremesso a mais e atira logo depois de correr'], medic: ['Médico', 'Especialista em submetralhadoras. Cura colegas a até 5 casas'], support: ['Suporte', 'Especialista em metralhadoras. Dá munição e arremessos a colegas a até 5 casas'],
-    engineer: ['Engenheiro', 'Especialista em escopetas. Tem lança-foguetes, e segurar [E] conserta veículos'], sniper: ['Atirador', 'Especialista em rifles de precisão. Tiros se ouvem menos longe e não aparecem no mapa'],
+    engineer: ['Engenheiro', 'Especialista em escopetas. Tem lança-foguetes~, e segurar [E] conserta veículos~'], sniper: ['Atirador', 'Especialista em rifles de precisão. Tiros se ouvem menos longe e não aparecem no mapa'],
   },
-  garage: 'Veículos (× é quantos cabem)', cars: { bike: 'Moto Atalho', jeep: 'Jipe Favorito', apc: 'Blindado Instalador', tank: 'Tanque Rolagem', heli: 'Helicóptero Carregando', plane: 'Avião de papel' }, seats: (n) => `${n} lugares`,
+  vehicles: 'Veículos', withCars: 'Com', noCars: 'Sem', garage: 'Veículos (× é quantos cabem)', cars: { bike: 'Moto Atalho', jeep: 'Jipe Favorito', apc: 'Blindado Instalador', tank: 'Tanque Rolagem', heli: 'Helicóptero Carregando', plane: 'Avião de papel' }, seats: (n) => `${n} lugares`,
   carHow: { wheels: 'W S para dirigir, A D para virar, E para sair, números para os lugares', heli: 'Espaço sobe, C desce, W S A D para voar, E para pular', plane: 'W acelera, mouse guia, botão direito solta bombas, E para pular' },
   carPad: { wheels: '{lstick} para dirigir e virar, {north} para sair, {l1} {r1} para os lugares', heli: '{south} sobe, {east} desce, {lstick} para voar, {rstick} para virar, {north} para pular', plane: '{lstick} para a frente acelera, {rstick} guia, {l2} solta bombas, {north} para pular' },
   wheel: 'Piloto', seat: 'Lugar', in: 'Entrar', out: 'Sair', fix: 'Consertar', up: 'Subir', down: 'Descer', drop: 'Bomba', small: 'Metr.',
@@ -276,7 +278,7 @@ const pt: Words = {
   arms: { rocket: 'Lança-uploads', topGun: 'Metralhadora Clique', autoGun: 'Canhão Atualizar', cannon: 'Canhão Rolagem', missile: 'Foguetes Push', planeGun: 'Metralhadora do nariz', bomb: 'Bomba Anexo', ram: 'Atropelamento', wreck: 'Veículo explodindo', fall: 'Queda', rubble: 'Casa caindo' },
   about: {
     popGun: 'Pente grande, atira em rajada', pistol: 'Precisa, aceita silenciador', patcher: 'Muito estável, aceita silenciador', magnifier: 'Com luneta', searchBox: 'Com luneta, o mais preciso',
-    errorNade: 'Explode 1,6 segundo depois do arremesso e abre paredes', whitePage: 'Cega por um momento os inimigos que olham', mosaic: 'Tapa a visão por 16 segundos', pinMine: 'Fica no chão até um inimigo ou o veículo dele passar',
+    errorNade: 'Explode 1,6 segundo depois do arremesso e abre paredes', whitePage: 'Cega por um momento os inimigos que olham', mosaic: 'Tapa a visão por 16 segundos', pinMine: 'Fica no chão até um inimigo~ ou o veículo dele~ passar',
   },
   heads: ['Mapa do site', 'Destaques', 'Links do dia', 'Mais baixados', 'Do fórum'], send: 'Enviar', enter: 'Entrar', ok: 'OK',
 };
@@ -287,6 +289,8 @@ export const LANG = ((l) => (l in ALL ? l : 'en'))(document.documentElement.lang
 export const T: Words = ALL[LANG];
 /** Keys stand in [brackets] in a line. The same line for a gamepad, with its buttons as `Pad.fill` wants them. */
 export const forPad = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => (k === 'N' ? '{left}' : '{north}'));
+/** What stands between ~two of these~ is only said in a match with vehicles. */
+export const withCars = (s: string, cars: boolean): string => s.replace(/~(.*?)~/g, cars ? '$1' : '');
 export const plain = (s: string): string => s.replace(/[[\]]/g, '');
 export const gun = (g: Arm): [name: string, about: string] => (g in ARMS ? [ARMS[g as GunId][0], T.about[g as GunId] ?? ARMS[g as GunId][1]] : [T.arms[g as Exclude<Arm, GunId>], '']);
 export const SIGNS: Record<Gear, string> = { armor: '🛡', helmet: '⛑', night: '🌙', tool: '🔧' };

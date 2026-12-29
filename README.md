@@ -362,7 +362,7 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - `node build.mjs --busyline` 只生成 `dist-busyline/`（`index.html` 和 `busyline.js`），直接打开就能玩。
 - `src/busyline/data.ts` 是这个游戏自己的数值：兵种（`JOB`、`FITS`、`SHELF`）、载具（`CAR`、`GARAGE`、`DRIVE`）和载具上的武器。枪的数值直接读 `src/unpack/data.ts`。`sim.ts` 是规则，`cars.ts` 是载具，`bots.ts` 是电脑队员，`drivers.ts` 是他们怎么开车和飞。这些和 `world.ts` 都不碰画面，所有人只通过 `Input` 行动，状态是能存成文本的纯数据。
 - `world.ts` 按种子生成地图，每局不同，一半由另一半转半圈得到。地面是两格一个的网，路、点和起点会压平。楼是一格一格的墙、窗、门、楼板和楼梯，最多 5 层。每面墙有自己的耐久（`chip`、`blast`、`ram`），某层剩下的墙少于 `CARRIES` 时，从那层起整栋塌下来，留下能走上去的瓦砾。人在哪一层靠 `floor`、`solid` 和 `cast` 判断，都带高度。
-- 载具：座位数就是最大承载，数字键换座位。`Seat.open` 的座位能被打中也能用自己的枪。直升机和飞机上下来自动开伞。没人用的载具一段时间后回到起点。
+- 载具：座位数就是最大承载，数字键换座位。`Seat.open` 的座位能被打中也能用自己的枪。直升机和飞机上下来自动开伞。没人用的载具一段时间后回到起点。开局能选没有载具（`Sim` 的 `vehicles`），那时谁都走路；`words.ts` 里夹在两个 `~` 之间的字只在有载具时才说。
 - 携带量：一把主武器、一把手枪、备弹两个弹匣（机枪和手枪一个）、投掷物一个（突击兵两个）、火箭两发。
 - 开枪、投掷和伤害的规则现在和 `src/unpack/sim.ts` 各写了一份，以后要抽成共用的一份。
 - `view.ts` 用引擎的 3D 层画两种视角，同一个世界只换镜头：第一人称是透视镜头加手上的武器，斜俯视是平行镜头，墙画矮一些，看不见的地方压暗，敌人在视线外不显示。`paint.ts` 画墙面、地面和角色的队伍描边，武器由 `src/content/arms.ts` 和 `arsenal.ts` 的像素图逐格加厚成立体。`sound.ts` 是声音表，`main.ts` 是页面和操作。
@@ -437,7 +437,7 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 开枪、投掷和伤害的规则现在和 `src/unpack/sim.ts` 各写了一份，以后加新武器前要抽成共用的一份。
 - `view.ts` 用引擎的 `src/engine/solid` 画，不直接用 three.js。同类东西一次画完，64 人一帧大多 30 到 60 次绘制，最多见过 108 次。`scenery.ts` 画地面和楼，分块重建，哪块被炸了只重建哪块；`models.ts` 用方块拼载具；`pics.ts` 是载具和新武器的图标。斜俯视时地面高度按 `LOW` 压扁，只露出玩家所在的那一层。
 - 电脑队员四人一队选点，每队每隔一阵集中打一个点（`aims`），其余看距离和人数（`order`）。玩家的三个队友跟着玩家走。全部路线在开局时算好。
-- 调平衡：`node tools/busyline.mjs [局数] [每队人数] [short|middle|long] [above]`，让电脑自己打完整局，输出胜负、时长、每把枪的击倒数和每步耗时。
+- 调平衡：`node tools/busyline.mjs [局数] [每队人数] [short|middle|long] [above|eyes] [walk]`（`walk` 是没有载具），让电脑自己打完整局，输出胜负、时长、每把枪的击倒数和每步耗时。
 - 测试：`node test/busyline.mjs`，加 `rules` 或 `page` 只跑一部分。`page` 要先构建。
 - 手机：左拇指走（推到底跑），右拇指在第一人称里转动、在斜俯视里指方向并开枪，投掷物拉远后松手扔出。`main.ts` 的 `readThumbs` 把手指变成 `Input`，`onTarget` 对准敌人时自动开火（暂停里可关），`turnView` 在敌人附近放慢转动。默认 16 对 16、清晰度 80%，地面图和阴影图更小。样式在 `web/busyline.html` 的 phones 一段，横竖屏都有。
 - 文字全在 `src/busyline/words.ts`，五种语言，按 `<html lang>` 选；名字只写在 `NAME`。`<html data-hall="games.html">` 时出现“返回列表”，帧率不再显示，网址加 `#fps` 才有。

@@ -114,8 +114,8 @@ export class Sim {
   events: Event[] = [];
   readonly full: number;
 
-  /** `hero` is what the first one of the blue team plays, the rest is drawn by lot. */
-  constructor(seed: number, readonly size = 32, length: Length = 'middle', hero = 0, heroes = 36, private rng = new Rng(seed)) {
+  /** `hero` is what the first one of the blue team plays, the rest is drawn by lot. Without `vehicles` everybody goes on foot. */
+  constructor(seed: number, readonly size = 32, length: Length = 'middle', hero = 0, heroes = 36, readonly vehicles = true, private rng = new Rng(seed)) {
     this.full = TRAFFIC[length];
     this.ground = new World(seed);
     // Within a team nobody looks like another, as long as there are enough to go around.

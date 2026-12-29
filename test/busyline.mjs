@@ -163,6 +163,9 @@ if (only !== 'page') {
     check('everybody stays on the map and out of walls', s.people.every((p) => (p.car >= 0 || (p.x > 0.2 && p.z > 0.2 && p.x < W - 0.2 && p.z < H - 0.2)) && (p.hp <= 0 || p.car >= 0 || p.y > a.sim.ground.ground(p.x, p.z) - 0.3)));
     const sim = new Sim(4, 8, 'short'), bots = new Bots(sim, 5);
     while (sim.s.over === null && sim.s.tick < HZ * 2400) sim.step(bots.think());
+    const foot = new Sim(4, 8, 'short', 0, 36, false), minds = new Bots(foot, 5), odd = [];
+    while (foot.s.over === null && foot.s.tick < HZ * 2400) { foot.step(minds.think()); for (const e of foot.events) if (e.t === 'kill' && ['ram', 'wreck', 'topGun', 'cannon'].includes(e.gun)) odd.push(e.gun); }
+    check('without vehicles there are none, and a match still comes to an end', !foot.s.cars.length && !odd.length && foot.s.over !== null && foot.s.people.every((p) => p.car < 0), `${(foot.s.tick / HZ / 60).toFixed(1)} min`);
     check('a match comes to an end', sim.s.over !== null && sim.s.traffic[1 - sim.s.over] === 0 && TRAFFIC.short === sim.full, `${(sim.s.tick / HZ / 60).toFixed(1)} min`);
   }
 }
@@ -176,6 +179,15 @@ if (only !== 'rules') {
   await page.goto(new URL('../dist-busyline/index.html', import.meta.url).href);
   await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const get = (f, a) => page.evaluate(f, a), until = (f) => page.waitForFunction(f, null, { timeout: 20000 });
+  // Vehicles are there unless one says otherwise, and that is remembered.
+  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.v, list: !document.getElementById('garage').hidden, said: /~/.test(document.getElementById('start').textContent), cars: /车|载具|飞/.test(['intro', 'keys', 'hands', 'about'].map((id) => document.getElementById(id).textContent).join()) }));
+  const had = await shown();
+  await page.click('#set-vehicles [data-v=off]'); const none = await shown();
+  await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
+  const again = await shown(); await get(() => window.busyline.begin('eyes', 5));
+  check('one can choose a match without vehicles', had.on === 'on' && had.list && had.cars && [none, again].every((s) => s.on === 'off' && !s.list && !s.cars && !s.said) && !had.said && await get(() => window.busyline.sim.s.cars.length) === 0, JSON.stringify([had, none, again]));
+  await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
+  await page.click('#set-vehicles [data-v=on]');
   await page.click('[data-look=eyes]');
   await until(() => !document.getElementById('enter').disabled);
   await page.click('#kit-job button:nth-child(4)'); await page.click('#kit-main button:nth-child(5)'); await page.click('#kit-more button:nth-child(4)');

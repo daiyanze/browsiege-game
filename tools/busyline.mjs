@@ -1,14 +1,14 @@
 // Plays whole matches of "占线" among the computer's players and says how they went.
-//   node tools/busyline.mjs [matches] [people per team] [short|middle|long] [above]
+//   node tools/busyline.mjs [matches] [people per team] [short|middle|long] [above|eyes] [walk]
 import { build } from 'esbuild';
 
 const res = await build({ stdin: { contents: "export * from './src/busyline/sim'; export * from './src/busyline/bots'; export * from './src/busyline/world'; export * from './src/busyline/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bots, HZ, SIGHT, HOME, inside, FLOOR } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
-const [n = 6, size = 32, length = 'middle', look] = process.argv.slice(2), add = (o, k, v = 1) => { o[k] = (o[k] ?? 0) + v; };
+const [n = 6, size = 32, length = 'middle', look, walks] = process.argv.slice(2), add = (o, k, v = 1) => { o[k] = (o[k] ?? 0) + v; };
 const wins = [0, 0], guns = {}, held = {}, times = [], kills = [], rows = [], rangeSum = {}, deaths = {};
 let at, back = {}, steps = 0, busy = 0, taken = 0, first = [], stuck = 0, seen = 0, aliens = 0, walk = [], cars = {}, rides = {}, high = 0, fell = 0, houses = 0, crashed = {}, jobs = {};
 for (let m = 0; m < n; m++) {
-  const sim = new Sim(1000 + m * 7, +size, length), bots = new Bots(sim, 77 + m * 13), last = sim.s.people.map(() => [0, 0]), born = {};
+  const sim = new Sim(1000 + m * 7, +size, length, 0, 36, walks !== 'walk'), bots = new Bots(sim, 77 + m * 13), last = sim.s.people.map(() => [0, 0]), born = {};
   if (look === 'above') bots.sight = SIGHT.above;
   let got = false;
   for (; sim.s.over === null && sim.s.tick < HZ * 3600;) {

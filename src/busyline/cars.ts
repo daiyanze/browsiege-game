@@ -28,6 +28,7 @@ const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), within
 
 export class Cars {
   constructor(private sim: Sim) {
+    if (!sim.vehicles) return;
     const { s, size } = sim, kit = GARAGE[size] ?? GARAGE[size > 24 ? 32 : 8];
     for (const team of [0, 1] as const) {
       let wheels = 0;

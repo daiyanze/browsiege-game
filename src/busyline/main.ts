@@ -11,7 +11,7 @@ import { picOfArm } from './pics';
 import { FRAME, TEAM_COLOR, canvas, colorOf, plan } from './paint';
 import { Event, Input, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
-import { LANG, SIGNS, T, forPad, gun as wordsOf, plain } from './words';
+import { LANG, SIGNS, T, forPad, gun as wordsOf, plain, withCars } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -22,7 +22,7 @@ const old = kept('busyline'), oneOf = <T>(v: unknown, all: readonly T[], or: T):
 const chosen = {
   level: oneOf(old.level, Object.keys(SKILLS) as Level[], 'normal'), length: oneOf(old.length, Object.keys(TRAFFIC) as Length[], 'middle'), size: oneOf(old.size, SIZES, matchMedia('(hover: none) and (pointer: coarse)').matches ? 16 : 32),
   hero: oneOf(old.hero, CAST.map((_, i) => i), 0), sens: Math.max(1, Math.min(20, Number(old.sens) || 5)),
-  auto: oneOf(old.auto, [true, false], true),
+  auto: oneOf(old.auto, [true, false], true), vehicles: oneOf(old.vehicles, [true, false], true),
   job: oneOf(old.job, JOBS, KIT.job), main: oneOf(old.main, MAINS, KIT.main), pistol: oneOf(old.pistol, PISTOLS, KIT.pistol), toss: oneOf(old.toss, TOSSES, KIT.toss), gear: oneOf(old.gear, GEAR, KIT.gear),
 };
 const save = (): void => keep('busyline', chosen);
@@ -113,7 +113,7 @@ function lock(): void {
 }
 
 function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
-  sim = new Sim(seed, chosen.size, chosen.length, chosen.hero, CAST.length);
+  sim = new Sim(seed, chosen.size, chosen.length, chosen.hero, CAST.length, chosen.vehicles);
   // Teammates play as well as the others, only a little less so when the game is easy.
   bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
   view.cast(sim);
@@ -250,7 +250,7 @@ function enter(): void {
 
 // ---- the gamepad ----------------------------------------------------------------------------------
 /** A line that is written for keys, for what the player holds. */
-const told = (line: string): string => (pad.active ? pad.fill(forPad(line)) : plain(line));
+const told = (line: string): string => { const said = withCars(line, chosen.vehicles); return pad.active ? pad.fill(forPad(said)) : plain(said); };
 const menu = new Menu(pad, () => (state !== 'play' ? $(state) : deploying ? $('deploy') : null), () => { if (state === 'paused') resume(); else if (state === 'done') $('again').click(); });
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
@@ -928,17 +928,18 @@ const loop = new Loop((dt) => {
 /** What the page says about keys or buttons. */
 function hints(): void {
   body.classList.toggle('gamepad', pad.active);
+  $('intro').innerHTML = withCars(T.intro, chosen.vehicles);
+  $('hands').replaceChildren(...T.hands.map(line));
+  $('garage').hidden = $('garage-title').hidden = !chosen.vehicles;
   $('keys').replaceChildren(...(pad.active ? T.pad.map(([b, what]) => [pad.fill(b), what]) : T.keys).map(line));
   text('about', told(T.jobs[chosen.job].join(T.colon)));
 }
-const line = ([key, what]: string[]): HTMLElement => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, what); return li; };
+const line = ([key, what]: string[]): HTMLElement => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, withCars(what, chosen.vehicles)); return li; };
 /** Puts the words of this language into the page. */
 function words(): void {
   type Plain = 'title';
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as Plain];
-  $('intro').innerHTML = T.intro;
   $('garage').replaceChildren(...CARS.map((k) => { const d = document.createElement('div'); d.append(icon(k), T.cars[k], ` ×${CAR[k].seats.length}`); d.title = T.seats(CAR[k].seats.length); return d; }));
-  $('hands').replaceChildren(...T.hands.map(line));
   hints();
   for (const b of $('looks').querySelectorAll('button')) b.textContent = T.looks[b.dataset.look as Look];
   for (const b of $('set-size').querySelectorAll('button')) b.textContent = T.versus(Number(b.dataset.v));
@@ -956,6 +957,9 @@ function choices(sheet: HTMLImageElement): void {
     for (const b of all) b.addEventListener('click', () => { Object.assign(chosen, { [key]: key === 'size' ? Number(b.dataset.v) : b.dataset.v }); save(); show(); });
     show();
   }
+  const rides = [...$('set-vehicles').querySelectorAll('button')], ridden = (): void => rides.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === chosen.vehicles)));
+  for (const b of rides) b.addEventListener('click', () => { chosen.vehicles = b.dataset.v === 'on'; save(); ridden(); hints(); });
+  ridden();
   const box = $('cast'), show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); text('who', T.hero(HERO_WORDS[LANG][CAST[chosen.hero]][0])); };
   CAST.forEach((id, i) => {
     const b = document.createElement('button');
