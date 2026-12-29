@@ -1,0 +1,180 @@
+// Everything the game says, in the five languages of the website. {a} and {b} are lords, {who} and {whom} officers.
+import type { HeroId } from '../content/cast';
+import { HERO_WORDS } from '../content/words';
+import type { CityId, Form, Job, Plot, Skill, Stat } from './data';
+import type { Event } from './sim';
+
+const zh = {
+  title: '合并所有窗口', lead: '三位君主各占一片网站。发展城市、招揽部将、出兵攻城，把八座城全部收到自己名下。', hall: '返回列表', hero: (h: HeroId) => HERO_WORDS.zh[h][0],
+  start: '新的一局', resume: '接着上次', level: '电脑强弱', levels: ['轻松', '普通', '困难'], levelNote: ['电脑君主每十天的收入少三成、少下两道命令，头 60 天和你停战', '电脑君主的收入和命令跟你一样，头 30 天和你停战', '电脑君主的收入多三成、多下一道命令，一开始就能打你'], lord: '你是谁', rules: '怎么玩', quit: '回到首页', mute: '静音', unmute: '开声音', close: '知道了', paused: '暂停', back: '继续', menu: '菜单',
+  cities: { post: '邮局', album: '相册', recipes: '菜谱镇', forum: '论坛', mall: '商城', library: '图书馆', bank: '银行', code: '代码库' } as Record<CityId, string>, nobody: '无主',
+  date: (y: number, m: number, d: number) => `第 ${y} 年 ${m} 月 ${d} 日`, bytes: '字节', power: '电量', orders: '命令',
+  tabs: { city: '城市', march: '出征', people: '部将', lords: '外交' }, prev: '上一座城', next: '下一座城', go: '开始这十天', speed: (n: number) => `速度 ${n} 倍`, skip: '跳到第 10 天',
+  stat: { troops: '光标兵', spirit: '士气', shop: '商店', plant: '电站', wall: '防火墙', stars: '好评' }, stats: { lead: '统率', might: '武力', wit: '智力', craft: '政治' } as Record<Stat, string>, loyal: '忠诚',
+  tasks: '这十天做什么', job: { shop: '扩商店', plant: '建电站', wall: '修防火墙', recruit: '招兵', drill: '训练', search: '找人才' } as Record<Job, string>, full: '已经到顶', noOne: '城里没有空闲的部将', noOrders: '命令用完了', noBytes: '字节不够', swap: '换人', chance: (n: number) => `${n}%`,
+  given: '已经下令', undo: '取消', theirs: (n: string) => `这座城属于${n}`, attack: '从这里出兵攻打', nowhere: '附近没有你的城能出兵', idle: '在城里',
+  where: '去哪里', whoGoes: '谁去（最多五个，前三个更常出招）', formation: '阵形', soldiers: '带多少兵', max: '最多', send: '出征', days: (n: number) => `${n} 天到`, eats: (n: string) => `带走 ${n} 电量`, asNow: '按现在的守军看', odds: ['很难打下', '不好说', '有把握', '很有把握'], move: '调动到自己的城', noPower: '电量不够', noTroops: '至少要 500 兵', atPeace: '停战中，不能攻打',
+  form: { arrow: '箭头 >', ring: '圆圈 O', slash: '斜杠 /', block: '方块 #' } as Record<Form, string>, formNote: { arrow: '走得快，打得狠，不耐打', ring: '最耐打，走得慢', slash: '样样中等，擅长远射', block: '拆墙最快，擅长计策' } as Record<Form, string>,
+  skill: { rush: '猛冲', melee: '近战', shoot: '远射', plan: '计策' } as Record<Skill, string>, chain: (n: number) => (n > 1 ? `${n} 人连锁` : '出招'), froze: '死机了',
+  army: (n: string) => `${n}的军队`, food: (n: number) => `电量够 ${n} 天`, goTo: (c: string) => `去${c}`, recall: '撤回', home: '正在撤退', plot: { fake: '假消息', freeze: '让它死机', cheer: '鼓劲' } as Record<Plot, string>, plotNote: { fake: '骗它撤军回家', freeze: '三天不能动', cheer: '士气大涨' } as Record<Plot, string>,
+  warm: '关系', truce: (n: number) => `停战，还剩 ${n} 回合`, war: '敌对', out: '已经出局', gift: '送礼', askTruce: '提议停战', lure: '挖人', lureNote: '忠诚低的部将可以挖过来', none: '现在没有能挖的人', reward: '赏字节', jail: '关着的部将', talk: '劝降', release: '放走', known: (n: number) => `${n} 座城`,
+  offer: (n: string) => `${n}想和你停战 60 天`, yes: '答应', no: '不答应', log: '这十天', quiet: '没有大事', last: '上十天',
+  tips: ['先在“城市”里派部将扩商店、招兵，一共能下 6 道命令。', '无主的“商城”和“菜谱镇”最好打。去“出征”看看。', '敌军在路上时，点它就能用计策。'],
+  won: '所有窗口合并成一个了', lost: '你的窗口被关掉了', wonNote: (y: number, n: number, k: number) => `用了 ${y ? `${y} 年 ` : ''}${n} 个月，抓过 ${k} 个部将。`, lostNote: (n: string) => `最后一座城被${n}拿走了。`, again: '再来一局',
+  ev: {
+    work: '{who}在“{city}”{job}，{n}', found: '{who}找来了{whom}', coins: '{who}找人才，只找到 {n} 字节', nothing: '{who}没找到人才', left: '{who}带 {n} 兵去“{city}”', fight: '{who}和{whom}在路上开打', siege: '{who}开始攻打“{city}”', fell: '{a}拿下了“{city}”', beaten: '{who}的军队被打散了', rout: '{who}士气太低，撤退了', caught: '{a}抓住了{whom}', plot: '{who}对{whom}用“{plot}”，{ok}', gift: '{who}给{b}送了礼', truce: '{a}和{b}停战', refused: '{b}不肯和{a}停战', lured: '{who}去挖{whom}，{ok}', talked: '{who}劝降{whom}，{ok}', gone: '{a}的窗口被关掉了', hungry: '{who}的军队没电了', back: '{who}带 {n} 兵进了“{city}”',
+  } as Record<Event['kind'], string>, worked: '成功', failed: '没成',
+  keys: '方向键 选择　回车 确定　Q E 换城　1–4 换页　WASD 移动地图　+ − 缩放　R 看军队　空格 开始', pad: '{lstick} 选择　{yes} 确定　{l1} {r1} 换城　{west} 换页　{rstick} 移动地图　{l2} {r2} 缩放　{view} 看军队　{north} 开始',
+  keysRun: '空格 跳到第 10 天　F 换速度　Esc 暂停', padRun: '{north} 跳到第 10 天　{west} 换速度　{menu} 暂停',
+  book: [
+    ['目标', '八座城都归你就赢。一座城都不剩就输。'],
+    ['一回合十天', '先给城市和军队下命令，再看三家的命令同时执行。这十天里不能改命令。城越多，每回合能下的命令越多。'],
+    ['城市', '商店每回合给字节（钱），电站给电量（军粮）。兵太多，电量会不够吃。招兵会掉好评，好评低的城收入少。'],
+    ['部将', '派谁做事很要紧：扩建看政治，招兵和带兵看统率，出招看武力，计策和找人才看智力。忠诚低的会被挖走，可以赏字节。'],
+    ['阵形', '每种阵形只能用两类招式：箭头是猛冲和近战，圆圈是近战和计策，斜杠是远射和猛冲，方块是计策和远射。带会这些招的部将去。'],
+    ['连锁', '一个人出招，会同类招式的同伴可能跟上，越往后伤害越高。交情好的更容易跟上，比如蜜獾和袋鼠、狮子和大象。'],
+    ['攻城', '防火墙打没了，或者守军打光了，城就归你。守军和你的兵一样会还手，带的兵太少会被打退。'],
+    ['计策', '点路上的军队：对敌人用假消息，骗它回家，或者让它死机三天；对自己人鼓劲。智力比对方高才容易成功。'],
+  ] as [string, string][],
+};
+export type Words = typeof zh;
+
+const en: Words = {
+  title: 'Merge All Windows', lead: 'Three lords each hold a corner of the web. Build cities, win officers, march out, and bring all eight cities under one name.', hall: 'All games', hero: (h) => HERO_WORDS.en[h][0],
+  start: 'New game', resume: 'Carry on', level: 'Computer lords', levels: ['Easy', 'Normal', 'Hard'], levelNote: ['Computer lords earn 30% less, give two orders fewer and keep a truce with you for 60 days', 'Computer lords earn and order as you do and keep a truce with you for 30 days', 'Computer lords earn 30% more, give one order more and may attack at once'], lord: 'You are', rules: 'How to play', quit: 'Front page', mute: 'Mute', unmute: 'Sound on', close: 'Got it', paused: 'Paused', back: 'Resume', menu: 'Menu',
+  cities: { post: 'Mail', album: 'Album', recipes: 'Recipes', forum: 'Forum', mall: 'Shop', library: 'Library', bank: 'Bank', code: 'Code' }, nobody: 'Nobody',
+  date: (y, m, d) => `${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m - 1]} ${d}, year ${y}`, bytes: 'Bytes', power: 'Power', orders: 'Orders',
+  tabs: { city: 'City', march: 'March', people: 'Officers', lords: 'Lords' }, prev: 'Prev city', next: 'Next city', go: 'Run ten days', speed: (n) => `Speed ×${n}`, skip: 'Skip to day 10',
+  stat: { troops: 'Cursors', spirit: 'Spirit', shop: 'Shops', plant: 'Power plant', wall: 'Firewall', stars: 'Rating' }, stats: { lead: 'Command', might: 'Might', wit: 'Wit', craft: 'Craft' }, loyal: 'Loyalty',
+  tasks: 'Orders for these ten days', job: { shop: 'Build shops', plant: 'Build power', wall: 'Mend firewall', recruit: 'Recruit', drill: 'Drill', search: 'Seek talent' }, full: 'As good as it gets', noOne: 'No officer is free here', noOrders: 'No orders left', noBytes: 'Not enough bytes', swap: 'Swap', chance: (n) => `${n}%`,
+  given: 'Already ordered', undo: 'Undo', theirs: (n) => `This city belongs to: ${n}`, attack: 'Attack it from', nowhere: 'None of your cities is near enough', idle: 'In the city',
+  where: 'Where to', whoGoes: 'Who goes (up to five, the first three strike more)', formation: 'Formation', soldiers: 'Soldiers', max: 'Most', send: 'March', days: (n) => `${n} day${n === 1 ? '' : 's'} away`, eats: (n) => `takes ${n} power`, asNow: 'As the garrison stands', odds: ['Very hard', 'Could go either way', 'Good chance', 'Very good chance'], move: 'Move to your own city', noPower: 'Not enough power', noTroops: 'Takes 500 soldiers or more', atPeace: 'Truce, no attacks',
+  form: { arrow: 'Arrow >', ring: 'Circle O', slash: 'Slash /', block: 'Hash #' }, formNote: { arrow: 'Fast, hits hard, breaks easily', ring: 'Toughest, but slow', slash: 'Fair at everything, shoots well', block: 'Best against walls, good at schemes' },
+  skill: { rush: 'Rush', melee: 'Melee', shoot: 'Volley', plan: 'Scheme' }, chain: (n) => (n > 1 ? `Chain of ${n}` : 'Strike'), froze: 'Frozen',
+  army: (n) => `Army of ${n}`, food: (n) => `Power for ${n} days`, goTo: (c) => `To ${c}`, recall: 'Call back', home: 'Falling back', plot: { fake: 'False news', freeze: 'Freeze', cheer: 'Cheer' }, plotNote: { fake: 'Tricks it into going home', freeze: 'Stuck for three days', cheer: 'Lifts its spirit' },
+  warm: 'Relations', truce: (n) => `Truce, ${n} turn${n === 1 ? '' : 's'} left`, war: 'At war', out: 'Out of the game', gift: 'Send gift', askTruce: 'Offer truce', lure: 'Lure', lureNote: 'Officers with low loyalty can be won over', none: 'Nobody can be lured now', reward: 'Reward', jail: 'Prisoners', talk: 'Win over', release: 'Let go', known: (n) => `${n} ${n === 1 ? 'city' : 'cities'}`,
+  offer: (n) => `${n} offers you a truce for 60 days`, yes: 'Agree', no: 'Refuse', log: 'These ten days', quiet: 'Nothing much happened', last: 'The last ten days',
+  tips: ['Start under City: have officers build shops and recruit. You have 6 orders.', 'Shop and Recipes belong to nobody and are easiest to take. See March.', 'When an enemy army is on the road, choose it to use a scheme.'],
+  won: 'All windows are one', lost: 'Your window was closed', wonNote: (y, n, k) => `It took ${y ? `${y} year${y > 1 ? 's' : ''} and ` : ''}${n} month${n === 1 ? '' : 's'}. Prisoners taken: ${k}.`, lostNote: (n) => `Your last city went to: ${n}.`, again: 'Play again',
+  ev: {
+    work: '{who} in {city}: {job}, {n}', found: '{who} brought in {whom}', coins: '{who} sought talent and found {n} bytes', nothing: '{who} found no talent', left: '{who} marches to {city} with {n}', fight: '{who} and {whom} clash on the road', siege: '{who} attacks {city}', fell: '{a} took {city}', beaten: 'The army of {who} is scattered', rout: '{who} lost heart and falls back', caught: '{a} captured {whom}', plot: '{who} tried “{plot}” on {whom}: {ok}', gift: '{who} brought gifts to {b}', truce: '{a} and {b} agreed on a truce', refused: '{b} refused a truce with {a}', lured: '{who} tried to lure {whom}: {ok}', talked: '{who} talked to {whom}: {ok}', gone: 'The window of {a} was closed', hungry: 'The army of {who} is out of power', back: '{who} entered {city} with {n}',
+  }, worked: 'it worked', failed: 'it failed',
+  keys: 'Arrows choose · Enter confirm · Q E city · 1–4 page · WASD map · + − zoom · R armies · Space run', pad: '{lstick} choose · {yes} confirm · {l1} {r1} city · {west} page · {rstick} map · {l2} {r2} zoom · {view} armies · {north} run',
+  keysRun: 'Space skip to day 10 · F speed · Esc pause', padRun: '{north} skip to day 10 · {west} speed · {menu} pause',
+  book: [
+    ['The goal', 'Hold all eight cities and you win. Lose your last one and you are out.'],
+    ['A turn is ten days', 'Give orders to cities and armies, then watch everybody’s orders run at once. Nothing can be changed during the ten days. More cities mean more orders a turn.'],
+    ['Cities', 'Each turn shops bring bytes (money) and power plants bring power (food). Too many soldiers eat more than you make. Recruiting lowers the rating, and a low rating lowers income.'],
+    ['Officers', 'Choose well: building needs craft, recruiting and leading need command, strikes need might, schemes and seeking talent need wit. Those with low loyalty may be lured away, so reward them.'],
+    ['Formations', 'Each formation allows two kinds of moves. Arrow: rush and melee. Circle: melee and scheme. Slash: volley and rush. Hash: scheme and volley. Bring officers who know them.'],
+    ['Chains', 'When one officer strikes, others who know that kind of move may follow, each hitting harder. Friends follow more often, such as badger and kangaroo, or lion and elephant.'],
+    ['Taking a city', 'It is yours once the firewall or the garrison is gone. The garrison strikes back, so a small army will be thrown out.'],
+    ['Schemes', 'Choose an army on the road. Send an enemy home with false news or freeze it for three days, or cheer on your own. It helps to have more wit than they do.'],
+  ],
+};
+
+const fr: Words = {
+  title: 'Merge All Windows', lead: 'Trois seigneurs tiennent chacun un coin du web. Développez vos villes, gagnez des officiers, partez en campagne et réunissez les huit villes.', hall: 'Tous les jeux', hero: (h) => HERO_WORDS.fr[h][0],
+  start: 'Nouvelle partie', resume: 'Reprendre', level: 'Seigneurs adverses', levels: ['Facile', 'Normal', 'Difficile'], levelNote: ['Ils gagnent 30\u00a0% de moins, donnent deux ordres de moins et respectent 60 jours de trêve', 'Ils gagnent et ordonnent autant que vous et respectent 30 jours de trêve', 'Ils gagnent 30\u00a0% de plus, donnent un ordre de plus et peuvent attaquer aussitôt'], lord: 'Vous êtes', rules: 'Règles', quit: 'Accueil', mute: 'Couper le son', unmute: 'Activer le son', close: 'Compris', paused: 'Pause', back: 'Continuer', menu: 'Menu',
+  cities: { post: 'Courrier', album: 'Album', recipes: 'Recettes', forum: 'Forum', mall: 'Boutique', library: 'Biblio', bank: 'Banque', code: 'Code' }, nobody: 'Personne',
+  date: (y, m, d) => `${d} ${'janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.'.split(' ')[m - 1]}, an ${y}`, bytes: 'Octets', power: 'Énergie', orders: 'Ordres',
+  tabs: { city: 'Ville', march: 'Marche', people: 'Officiers', lords: 'Seigneurs' }, prev: 'Précédente', next: 'Suivante', go: 'Lancer 10 jours', speed: (n) => `Vitesse ×${n}`, skip: 'Aller au jour 10',
+  stat: { troops: 'Curseurs', spirit: 'Moral', shop: 'Commerces', plant: 'Centrale', wall: 'Pare-feu', stars: 'Avis' }, stats: { lead: 'Commandement', might: 'Force', wit: 'Ruse', craft: 'Gestion' }, loyal: 'Loyauté',
+  tasks: 'Ordres pour ces dix jours', job: { shop: 'Commerces', plant: 'Centrale', wall: 'Pare-feu', recruit: 'Recruter', drill: 'Entraîner', search: 'Chercher un talent' }, full: 'Au maximum', noOne: 'Aucun officier libre ici', noOrders: 'Plus d’ordres', noBytes: 'Pas assez d’octets', swap: 'Changer', chance: (n) => `${n}\u00a0%`,
+  given: 'Déjà ordonné', undo: 'Annuler', theirs: (n) => `Cette ville est à\u00a0: ${n}`, attack: 'L’attaquer depuis', nowhere: 'Aucune de vos villes n’est assez proche', idle: 'En ville',
+  where: 'Destination', whoGoes: 'Qui part (cinq au plus, les trois premiers frappent plus)', formation: 'Formation', soldiers: 'Soldats', max: 'Max', send: 'En marche', days: (n) => `à ${n} jour${n === 1 ? '' : 's'}`, eats: (n) => `emporte ${n} d’énergie`, asNow: 'Garnison actuelle', odds: ['Très difficile', 'Incertain', 'Bonnes chances', 'Très bonnes chances'], move: 'Vers votre ville', noPower: 'Pas assez d’énergie', noTroops: 'Il faut 500 soldats', atPeace: 'Trêve, pas d’attaque',
+  form: { arrow: 'Flèche >', ring: 'Cercle O', slash: 'Barre /', block: 'Dièse #' }, formNote: { arrow: 'Rapide, frappe fort, fragile', ring: 'La plus solide, mais lente', slash: 'Moyenne partout, tire bien', block: 'Meilleure contre les murs, bonne en ruses' },
+  skill: { rush: 'Charge', melee: 'Mêlée', shoot: 'Salve', plan: 'Stratagème' }, chain: (n) => (n > 1 ? `Chaîne de ${n}` : 'Attaque'), froze: 'Figée',
+  army: (n) => `Armée\u00a0: ${n}`, food: (n) => `Énergie pour ${n} jours`, goTo: (c) => `Vers ${c}`, recall: 'Rappeler', home: 'En retraite', plot: { fake: 'Fausse nouvelle', freeze: 'Figer', cheer: 'Encourager' }, plotNote: { fake: 'La fait rentrer chez elle', freeze: 'Bloquée trois jours', cheer: 'Remonte le moral' },
+  warm: 'Relations', truce: (n) => `Trêve, encore ${n} tour${n === 1 ? '' : 's'}`, war: 'En guerre', out: 'Éliminé', gift: 'Offrir un cadeau', askTruce: 'Proposer une trêve', lure: 'Débaucher', lureNote: 'Les officiers peu loyaux peuvent changer de camp', none: 'Personne à débaucher', reward: 'Récompenser', jail: 'Prisonniers', talk: 'Rallier', release: 'Libérer', known: (n) => `${n} ville${n === 1 ? '' : 's'}`,
+  offer: (n) => `${n} vous propose 60 jours de trêve`, yes: 'Accepter', no: 'Refuser', log: 'Ces dix jours', quiet: 'Rien de spécial', last: 'Les dix derniers jours',
+  tips: ['Commencez par Ville\u00a0: commerces et recrues. Vous avez 6 ordres.', 'Boutique et Recettes n’ont pas de seigneur et sont les plus faciles à prendre. Voir Marche.', 'Quand une armée ennemie est en route, choisissez-la pour ruser.'],
+  won: 'Toutes les fenêtres n’en font qu’une', lost: 'Votre fenêtre a été fermée', wonNote: (y, n, k) => `En ${y ? `${y} an${y > 1 ? 's' : ''} et ` : ''}${n} mois. Prisonniers\u00a0: ${k}.`, lostNote: (n) => `Votre dernière ville est à\u00a0: ${n}.`, again: 'Rejouer',
+  ev: {
+    work: '{who}, {city}\u00a0: {job}, {n}', found: '{who} a trouvé\u00a0: {whom}', coins: '{who} n’a trouvé que {n} octets', nothing: '{who} n’a trouvé personne', left: '{who} marche vers {city} avec {n}', fight: '{who} et {whom} se battent en route', siege: '{who} attaque {city}', fell: '{a} prend {city}', beaten: 'L’armée de {who} est dispersée', rout: '{who} perd courage et se replie', caught: '{a} capture {whom}', plot: '{who} tente «\u00a0{plot}\u00a0» sur {whom}\u00a0: {ok}', gift: '{who} offre des cadeaux à {b}', truce: 'Trêve entre {a} et {b}', refused: '{b} refuse la trêve avec {a}', lured: '{who} veut débaucher {whom}\u00a0: {ok}', talked: '{who} parle à {whom}\u00a0: {ok}', gone: 'La fenêtre de {a} est fermée', hungry: 'L’armée de {who} n’a plus d’énergie', back: '{who} entre dans {city} avec {n}',
+  }, worked: 'réussi', failed: 'raté',
+  keys: 'Flèches choisir · Entrée valider · Q E ville · 1–4 page · WASD carte · + − zoom · R armées · Espace lancer', pad: '{lstick} choisir · {yes} valider · {l1} {r1} ville · {west} page · {rstick} carte · {l2} {r2} zoom · {view} armées · {north} lancer',
+  keysRun: 'Espace jour 10 · F vitesse · Échap pause', padRun: '{north} jour 10 · {west} vitesse · {menu} pause',
+  book: [
+    ['Le but', 'Tenez les huit villes pour gagner. Sans aucune ville, vous êtes éliminé.'],
+    ['Un tour dure dix jours', 'Donnez vos ordres, puis regardez ceux de tous s’exécuter en même temps. Rien ne change pendant ces dix jours. Plus de villes, plus d’ordres.'],
+    ['Villes', 'À chaque tour, les commerces rapportent des octets (l’argent) et la centrale de l’énergie (les vivres). Trop de soldats consomment trop. Recruter fait baisser les avis, et de mauvais avis baissent les revenus.'],
+    ['Officiers', 'Choisissez bien\u00a0: construire demande de la gestion, recruter et mener du commandement, frapper de la force, ruser et chercher un talent de la ruse. Récompensez ceux dont la loyauté est basse.'],
+    ['Formations', 'Chacune permet deux sortes d’attaques. Flèche\u00a0: charge et mêlée. Cercle\u00a0: mêlée et stratagème. Barre\u00a0: salve et charge. Dièse\u00a0: stratagème et salve. Emmenez des officiers qui les connaissent.'],
+    ['Chaînes', 'Quand un officier frappe, d’autres qui connaissent ce genre d’attaque peuvent suivre, chacun plus fort. Les amis suivent plus souvent, comme le ratel et le kangourou.'],
+    ['Prendre une ville', 'Elle est à vous quand le pare-feu ou la garnison est à zéro. La garnison riposte\u00a0: une petite armée sera repoussée.'],
+    ['Stratagèmes', 'Choisissez une armée en route. Renvoyez un ennemi avec une fausse nouvelle, figez-le trois jours, ou encouragez les vôtres. Mieux vaut être plus rusé que lui.'],
+  ],
+};
+
+const de: Words = {
+  title: 'Merge All Windows', lead: 'Drei Herrscher halten je eine Ecke des Netzes. Baue Städte aus, gewinne Offiziere, zieh los und vereine alle acht Städte.', hall: 'Alle Spiele', hero: (h) => HERO_WORDS.de[h][0],
+  start: 'Neues Spiel', resume: 'Weiterspielen', level: 'Computergegner', levels: ['Leicht', 'Normal', 'Schwer'], levelNote: ['Sie verdienen 30\u00a0% weniger, geben zwei Befehle weniger und halten 60 Tage Waffenruhe mit dir', 'Sie verdienen und befehlen so viel wie du und halten 30 Tage Waffenruhe mit dir', 'Sie verdienen 30\u00a0% mehr, geben einen Befehl mehr und dürfen sofort angreifen'], lord: 'Du bist', rules: 'Anleitung', quit: 'Startseite', mute: 'Ton aus', unmute: 'Ton an', close: 'Verstanden', paused: 'Pause', back: 'Weiter', menu: 'Menü',
+  cities: { post: 'Post', album: 'Album', recipes: 'Rezepte', forum: 'Forum', mall: 'Shop', library: 'Bücherei', bank: 'Bank', code: 'Code' }, nobody: 'Niemand',
+  date: (y, m, d) => `${d}. ${'Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez.'.split(' ')[m - 1]}, Jahr ${y}`, bytes: 'Bytes', power: 'Strom', orders: 'Befehle',
+  tabs: { city: 'Stadt', march: 'Marsch', people: 'Offiziere', lords: 'Herrscher' }, prev: 'Vorige', next: 'Nächste', go: 'Zehn Tage los', speed: (n) => `Tempo ×${n}`, skip: 'Zu Tag 10',
+  stat: { troops: 'Mauszeiger', spirit: 'Moral', shop: 'Läden', plant: 'Kraftwerk', wall: 'Firewall', stars: 'Bewertung' }, stats: { lead: 'Führung', might: 'Kraft', wit: 'List', craft: 'Verwaltung' }, loyal: 'Treue',
+  tasks: 'Befehle für diese zehn Tage', job: { shop: 'Läden bauen', plant: 'Kraftwerk bauen', wall: 'Firewall flicken', recruit: 'Anwerben', drill: 'Üben', search: 'Talente suchen' }, full: 'Mehr geht nicht', noOne: 'Hier ist kein Offizier frei', noOrders: 'Keine Befehle mehr', noBytes: 'Zu wenig Bytes', swap: 'Tauschen', chance: (n) => `${n}\u00a0%`,
+  given: 'Schon befohlen', undo: 'Zurück', theirs: (n) => `Diese Stadt gehört: ${n}`, attack: 'Angreifen aus', nowhere: 'Keine deiner Städte ist nah genug', idle: 'In der Stadt',
+  where: 'Wohin', whoGoes: 'Wer geht (höchstens fünf, die ersten drei schlagen öfter zu)', formation: 'Formation', soldiers: 'Soldaten', max: 'Alle', send: 'Losziehen', days: (n) => `${n} Tag${n === 1 ? '' : 'e'} entfernt`, eats: (n) => `nimmt ${n} Strom mit`, asNow: 'Bei jetziger Besatzung', odds: ['Sehr schwer', 'Offen', 'Gute Chancen', 'Sehr gute Chancen'], move: 'In die eigene Stadt', noPower: 'Zu wenig Strom', noTroops: 'Mindestens 500 Soldaten', atPeace: 'Waffenruhe, kein Angriff',
+  form: { arrow: 'Pfeil >', ring: 'Kreis O', slash: 'Strich /', block: 'Raute #' }, formNote: { arrow: 'Schnell, schlägt hart zu, hält wenig aus', ring: 'Am zähesten, aber langsam', slash: 'Überall mittel, schießt gut', block: 'Am besten gegen Mauern, gut für Listen' },
+  skill: { rush: 'Sturm', melee: 'Nahkampf', shoot: 'Salve', plan: 'Finte' }, chain: (n) => (n > 1 ? `${n}er-Kette` : 'Angriff'), froze: 'Hängt',
+  army: (n) => `Heer: ${n}`, food: (n) => `Strom für ${n} Tage`, goTo: (c) => `Nach ${c}`, recall: 'Zurückrufen', home: 'Auf dem Rückzug', plot: { fake: 'Falschmeldung', freeze: 'Aufhängen', cheer: 'Anfeuern' }, plotNote: { fake: 'Lockt es nach Hause', freeze: 'Steht drei Tage still', cheer: 'Hebt die Moral' },
+  warm: 'Beziehung', truce: (n) => `Waffenruhe, noch ${n} Runde${n === 1 ? '' : 'n'}`, war: 'Im Krieg', out: 'Ausgeschieden', gift: 'Geschenk senden', askTruce: 'Waffenruhe anbieten', lure: 'Abwerben', lureNote: 'Offiziere mit wenig Treue lassen sich abwerben', none: 'Gerade ist niemand abzuwerben', reward: 'Belohnen', jail: 'Gefangene', talk: 'Überreden', release: 'Freilassen', known: (n) => `${n} ${n === 1 ? 'Stadt' : 'Städte'}`,
+  offer: (n) => `${n} bietet dir 60 Tage Waffenruhe an`, yes: 'Annehmen', no: 'Ablehnen', log: 'Diese zehn Tage', quiet: 'Nichts Besonderes', last: 'Die letzten zehn Tage',
+  tips: ['Fang unter Stadt an: Läden bauen und anwerben. Du hast 6 Befehle.', 'Shop und Rezepte gehören niemandem und sind am leichtesten zu nehmen. Siehe Marsch.', 'Ist ein feindliches Heer unterwegs, wähle es für eine List aus.'],
+  won: 'Alle Fenster sind eins', lost: 'Dein Fenster wurde geschlossen', wonNote: (y, n, k) => `Nach ${y ? `${y} Jahr${y > 1 ? 'en' : ''} und ` : ''}${n} Monat${n === 1 ? '' : 'en'}. Gefangene: ${k}.`, lostNote: (n) => `Deine letzte Stadt ging an: ${n}.`, again: 'Noch einmal',
+  ev: {
+    work: '{who} in {city}: {job}, {n}', found: '{who} bringt {whom} mit', coins: '{who} fand nur {n} Bytes', nothing: '{who} fand kein Talent', left: '{who} zieht mit {n} nach {city}', fight: '{who} und {whom} kämpfen unterwegs', siege: '{who} greift {city} an', fell: '{a} nimmt {city} ein', beaten: 'Das Heer von {who} ist zerstreut', rout: '{who} verliert den Mut und weicht', caught: '{a} fängt {whom}', plot: '{who} versucht „{plot}“ bei {whom}: {ok}', gift: '{who} bringt {b} Geschenke', truce: 'Waffenruhe zwischen {a} und {b}', refused: '{b} lehnt die Waffenruhe mit {a} ab', lured: '{who} will {whom} abwerben: {ok}', talked: '{who} redet mit {whom}: {ok}', gone: 'Das Fenster von {a} ist zu', hungry: 'Das Heer von {who} hat keinen Strom mehr', back: '{who} erreicht {city} mit {n}',
+  }, worked: 'geklappt', failed: 'misslungen',
+  keys: 'Pfeile wählen · Enter bestätigen · Q E Stadt · 1–4 Seite · WASD Karte · + − Zoom · R Heere · Leertaste los', pad: '{lstick} wählen · {yes} bestätigen · {l1} {r1} Stadt · {west} Seite · {rstick} Karte · {l2} {r2} Zoom · {view} Heere · {north} los',
+  keysRun: 'Leertaste zu Tag 10 · F Tempo · Esc Pause', padRun: '{north} zu Tag 10 · {west} Tempo · {menu} Pause',
+  book: [
+    ['Das Ziel', 'Halte alle acht Städte, dann gewinnst du. Ohne Stadt bist du raus.'],
+    ['Eine Runde hat zehn Tage', 'Gib Städten und Heeren Befehle, dann laufen die Befehle aller zugleich ab. In den zehn Tagen lässt sich nichts ändern. Mehr Städte, mehr Befehle.'],
+    ['Städte', 'Läden bringen jede Runde Bytes (Geld), Kraftwerke Strom (Verpflegung). Zu viele Soldaten verbrauchen zu viel. Anwerben senkt die Bewertung, und eine schlechte Bewertung senkt die Einnahmen.'],
+    ['Offiziere', 'Wähle gut: Bauen braucht Verwaltung, Anwerben und Anführen Führung, Angriffe Kraft, Finten und Talentsuche List. Wer wenig Treue hat, wird leicht abgeworben. Belohne ihn.'],
+    ['Formationen', 'Jede erlaubt zwei Arten von Angriffen. Pfeil: Sturm und Nahkampf. Kreis: Nahkampf und Finte. Strich: Salve und Sturm. Raute: Finte und Salve. Nimm Offiziere mit, die sie können.'],
+    ['Ketten', 'Schlägt einer zu, können andere mit derselben Art folgen, jeder stärker als der vorige. Freunde folgen öfter, etwa Honigdachs und Känguru.'],
+    ['Eine Stadt nehmen', 'Sie gehört dir, sobald Firewall oder Besatzung weg ist. Die Besatzung wehrt sich, ein kleines Heer wird verjagt.'],
+    ['Listen', 'Wähle ein Heer auf der Straße. Schick Feinde mit einer Falschmeldung heim, lass sie drei Tage hängen oder feuere eigene an. Dafür solltest du listiger sein als sie.'],
+  ],
+};
+
+const pt: Words = {
+  title: 'Merge All Windows', lead: 'Três senhores dominam cada um um canto da web. Desenvolva cidades, conquiste oficiais, marche e reúna as oito cidades.', hall: 'Todos os jogos', hero: (h) => HERO_WORDS.pt[h][0],
+  start: 'Novo jogo', resume: 'Continuar', level: 'Senhores rivais', levels: ['Fácil', 'Normal', 'Difícil'], levelNote: ['Eles ganham 30% menos, dão duas ordens a menos e mantêm trégua com você por 60 dias', 'Eles ganham e ordenam tanto quanto você e mantêm trégua com você por 30 dias', 'Eles ganham 30% mais, dão uma ordem a mais e podem atacar logo'], lord: 'Você é', rules: 'Como jogar', quit: 'Início', mute: 'Sem som', unmute: 'Com som', close: 'Entendi', paused: 'Pausa', back: 'Continuar', menu: 'Menu',
+  cities: { post: 'Correio', album: 'Álbum', recipes: 'Receitas', forum: 'Fórum', mall: 'Loja', library: 'Biblioteca', bank: 'Banco', code: 'Código' }, nobody: 'Ninguém',
+  date: (y, m, d) => `${d} ${'jan. fev. mar. abr. maio jun. jul. ago. set. out. nov. dez.'.split(' ')[m - 1]}, ano ${y}`, bytes: 'Bytes', power: 'Energia', orders: 'Ordens',
+  tabs: { city: 'Cidade', march: 'Marcha', people: 'Oficiais', lords: 'Senhores' }, prev: 'Anterior', next: 'Próxima', go: 'Rodar dez dias', speed: (n) => `Ritmo ×${n}`, skip: 'Ir ao dia 10',
+  stat: { troops: 'Cursores', spirit: 'Moral', shop: 'Comércio', plant: 'Usina', wall: 'Firewall', stars: 'Avaliação' }, stats: { lead: 'Comando', might: 'Força', wit: 'Astúcia', craft: 'Gestão' }, loyal: 'Lealdade',
+  tasks: 'Ordens para estes dez dias', job: { shop: 'Abrir lojas', plant: 'Ampliar usina', wall: 'Reforçar firewall', recruit: 'Recrutar', drill: 'Treinar', search: 'Buscar talento' }, full: 'No máximo', noOne: 'Nenhum oficial livre aqui', noOrders: 'Acabaram as ordens', noBytes: 'Faltam bytes', swap: 'Trocar', chance: (n) => `${n}%`,
+  given: 'Já ordenado', undo: 'Desfazer', theirs: (n) => `Esta cidade é de: ${n}`, attack: 'Atacar a partir de', nowhere: 'Nenhuma cidade sua está perto', idle: 'Na cidade',
+  where: 'Para onde', whoGoes: 'Quem vai (até cinco, os três primeiros atacam mais)', formation: 'Formação', soldiers: 'Soldados', max: 'Máx.', send: 'Marchar', days: (n) => `a ${n} dia${n === 1 ? '' : 's'}`, eats: (n) => `leva ${n} de energia`, asNow: 'Com a guarnição atual', odds: ['Muito difícil', 'Incerto', 'Boa chance', 'Ótima chance'], move: 'Ir para sua cidade', noPower: 'Falta energia', noTroops: 'No mínimo 500 soldados', atPeace: 'Trégua, sem ataques',
+  form: { arrow: 'Seta >', ring: 'Círculo O', slash: 'Barra /', block: 'Cerquilha #' }, formNote: { arrow: 'Rápida, bate forte, frágil', ring: 'A mais resistente, mas lenta', slash: 'Média em tudo, atira bem', block: 'Melhor contra muros, boa em truques' },
+  skill: { rush: 'Investida', melee: 'Corpo a corpo', shoot: 'Rajada', plan: 'Truque' }, chain: (n) => (n > 1 ? `Corrente de ${n}` : 'Ataque'), froze: 'Travou',
+  army: (n) => `Exército: ${n}`, food: (n) => `Energia para ${n} dias`, goTo: (c) => `Para ${c}`, recall: 'Chamar de volta', home: 'Em retirada', plot: { fake: 'Notícia falsa', freeze: 'Travar', cheer: 'Animar' }, plotNote: { fake: 'Faz voltar para casa', freeze: 'Parado por três dias', cheer: 'Levanta a moral' },
+  warm: 'Relações', truce: (n) => `Trégua, mais ${n} turno${n === 1 ? '' : 's'}`, war: 'Em guerra', out: 'Eliminado', gift: 'Mandar presente', askTruce: 'Propor trégua', lure: 'Atrair', lureNote: 'Oficiais pouco leais podem mudar de lado', none: 'Ninguém para atrair agora', reward: 'Premiar', jail: 'Prisioneiros', talk: 'Convencer', release: 'Soltar', known: (n) => `${n} cidade${n === 1 ? '' : 's'}`,
+  offer: (n) => `${n} propõe a você 60 dias de trégua`, yes: 'Aceitar', no: 'Recusar', log: 'Estes dez dias', quiet: 'Nada de especial', last: 'Os últimos dez dias',
+  tips: ['Comece em Cidade: abra lojas e recrute. Você tem 6 ordens.', 'Loja e Receitas não têm senhor e são as mais fáceis de tomar. Veja Marcha.', 'Quando um exército inimigo estiver na estrada, escolha-o para usar um truque.'],
+  won: 'Todas as janelas viraram uma', lost: 'Sua janela foi fechada', wonNote: (y, n, k) => `Levou ${y ? `${y} ano${y > 1 ? 's' : ''} e ` : ''}${n} ${n === 1 ? 'mês' : 'meses'}. Prisioneiros: ${k}.`, lostNote: (n) => `Sua última cidade ficou com: ${n}.`, again: 'Jogar de novo',
+  ev: {
+    work: '{who} em {city}: {job}, {n}', found: '{who} trouxe {whom}', coins: '{who} só achou {n} bytes', nothing: '{who} não achou ninguém', left: '{who} marcha para {city} com {n}', fight: '{who} e {whom} lutam na estrada', siege: '{who} ataca {city}', fell: '{a} tomou {city}', beaten: 'O exército de {who} se dispersou', rout: '{who} perdeu o ânimo e recua', caught: '{a} capturou {whom}', plot: '{who} tentou “{plot}” em {whom}: {ok}', gift: '{who} levou presentes a {b}', truce: 'Trégua entre {a} e {b}', refused: '{b} recusou a trégua com {a}', lured: '{who} quis atrair {whom}: {ok}', talked: '{who} falou com {whom}: {ok}', gone: 'A janela de {a} foi fechada', hungry: 'O exército de {who} ficou sem energia', back: '{who} entrou em {city} com {n}',
+  }, worked: 'deu certo', failed: 'não deu',
+  keys: 'Setas escolher · Enter confirmar · Q E cidade · 1–4 página · WASD mapa · + − zoom · R exércitos · Espaço rodar', pad: '{lstick} escolher · {yes} confirmar · {l1} {r1} cidade · {west} página · {rstick} mapa · {l2} {r2} zoom · {view} exércitos · {north} rodar',
+  keysRun: 'Espaço dia 10 · F ritmo · Esc pausa', padRun: '{north} dia 10 · {west} ritmo · {menu} pausa',
+  book: [
+    ['O objetivo', 'Tenha as oito cidades para vencer. Sem nenhuma cidade, você está fora.'],
+    ['Um turno são dez dias', 'Dê ordens a cidades e exércitos e veja as ordens de todos rodarem ao mesmo tempo. Nada muda durante os dez dias. Mais cidades, mais ordens.'],
+    ['Cidades', 'A cada turno o comércio rende bytes (dinheiro) e a usina rende energia (comida). Soldados demais gastam demais. Recrutar baixa a avaliação, e avaliação baixa reduz a renda.'],
+    ['Oficiais', 'Escolha bem: construir pede gestão, recrutar e liderar pedem comando, atacar pede força, truques e busca de talento pedem astúcia. Premie quem tem pouca lealdade.'],
+    ['Formações', 'Cada uma permite dois tipos de ataque. Seta: investida e corpo a corpo. Círculo: corpo a corpo e truque. Barra: rajada e investida. Cerquilha: truque e rajada. Leve oficiais que os conheçam.'],
+    ['Correntes', 'Quando um oficial ataca, outros que conhecem esse tipo de ataque podem seguir, cada um mais forte. Amigos seguem mais, como o ratel e o canguru.'],
+    ['Tomar uma cidade', 'Ela é sua quando o firewall ou a guarnição acaba. A guarnição revida, e um exército pequeno é expulso.'],
+    ['Truques', 'Escolha um exército na estrada. Mande um inimigo para casa com uma notícia falsa, trave-o por três dias ou anime os seus. É melhor ser mais astuto que ele.'],
+  ],
+};
+
+export const WORDS = { zh, en, fr, de, pt };
+export type Lang = keyof typeof WORDS;
+export const TONGUES: Record<Lang, string> = { zh: '中文', en: 'English', fr: 'Français', de: 'Deutsch', pt: 'Português' };
