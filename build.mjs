@@ -8,6 +8,7 @@
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -229,7 +230,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/brawl.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/brawl.html' && f !== 'web/legion.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -344,6 +345,26 @@ async function makeBrawl() {
 if (process.argv.includes('--brawl')) {
   await makeBrawl();
   console.log('built dist-brawl');
+  process.exit();
+}
+
+// ---- the legion -----------------------------------------------------------------
+// A game of its own. It shares the popups, the weapons and the animals with the rest.
+async function makeLegion() {
+  const out = 'dist-legion';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/legion.html', `${out}/index.html`);
+  const animals = { name: 'animals', setup(b) {
+    b.onResolve({ filter: /^virtual:animals$/ }, () => ({ path: 'animals', namespace: 'animals' }));
+    b.onLoad({ filter: /.*/, namespace: 'animals' }, () => ({ contents: readFileSync('assets/legion/animals.png'), loader: 'dataurl' }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/legion/main.ts'], outfile: `${out}/legion.js`, plugins: [animals] });
+}
+
+if (process.argv.includes('--legion')) {
+  await makeLegion();
+  console.log('built dist-legion');
   process.exit();
 }
 

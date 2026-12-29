@@ -147,6 +147,7 @@ node test/tide-foes.mjs    # 弹窗潮每波的特殊怪和第 5 的倍数波的
 node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 node test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+node test/legion.mjs       # 全员上线：规则、鼠标、手机、手柄，要先用 --legion 构建
 node test/engine.mjs       # 引擎只从 src/engine 引入，搬完的游戏互不引用。引擎自己的检查在它的仓库里
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
@@ -284,3 +285,18 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 主循环、按键、触屏、声音、存档、镜头、粒子和角色图都用 `src/engine/`。改引擎后用 `tools/same/` 对照新旧两版，做法见引擎的 README。
 - 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
 - 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
+
+## 全员上线（4 对 4 守线，小样）
+
+名字暂定。你守一条路，三个电脑队友守三条，对面四个电脑。摆动物拦住三十波弹窗，漏掉的去打自己的主机；用带宽雇弹窗塞给对面同一条路，每波收入永久增加；先让对面主机关机的一队赢。玩法参考魔兽地图 Legion TD，题材、数值、美术和文字是自己的，那张图的脚本没有拆。3 套阵容共 18 只动物，每只升一级；第 10、20、30 波是首领；三档难度。只有中文，没上官网。
+
+- `node build.mjs --legion` 只生成 `dist-legion/`（`index.html` 和 `legion.js`），直接打开就能玩。
+- `src/legion/data.ts` 是全部数值：场地、攻防克制表 `TABLE`、动物 `ANIMALS`、波次 `WAVE`、可雇的弹窗 `HIRES`、经济、主机。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`draw.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `order()` 行动，`step()` 每次走 1/30 秒，随机只来自种子，状态是纯数据。
+- 动物的血和伤害都由身价算出：`stat(身价, 肉不肉, 强弱, …)`。调强弱只改“强弱”那一格。加一套阵容：`SQUADS`、`KINDS`、`SQUAD`、`ANIMALS`、`words.ts`，再跑 `python3 tools/legion/sheet.py` 重新生成动物图（名单要和 `KINDS` 同一顺序）。
+- 每波该有多强的阵容是 `aim()`，弹窗强度是它乘 `EASE`；页面上的“建议”是 `aim` 的八成。
+- “提前开打”不是跳过，是把剩下的摆阵时间快进：电脑也照样摆完、带宽照样涨，谁都不吃亏。
+- “困难”的电脑每波多拿 20% 收入（`HANDICAP`），选难度时写明了。只靠更聪明的摆法拉不开和“普通”的差距。
+- 竖屏时 `draw.ts` 的 `flip` 把两个方向对调，规则不变。手机的列表分三页，横屏的列表放在右边一栏（`fit()`）。
+- 单只强弱：`node tools/legion/kinds.mjs [身价]`，100 是刚好值它的价。整局：`node tools/legion/balance.mjs [局数] [蓝队难度] [橙队难度] [蓝队全用哪套阵容] [rich|rush|wall]`，全由电脑打，不代表真人。
+- 测试：`node test/legion.mjs`，加 `rules`、`mouse`、`touch` 或 `pad` 只跑一部分。
