@@ -1,6 +1,6 @@
 // What drives and flies in "占线": getting in and out, seats, driving, flying, the guns that are built
 // in, and breaking. It is a part of the rules and works on the same plain state as `Sim`.
-import { Arm, BODY, BURSTS, CAR, CARS, CarKind, CarType, DRIVE, DT, GARAGE, GUNS, Seat, Team } from './data';
+import { Arm, BODY, BURSTS, CAR, CarKind, CarType, DRIVE, DT, GARAGE, GUNS, HAUL, Seat, TRUCKS, Team } from './data';
 import type { Input, Person, Sim } from './sim';
 import { H, HOME, Point, RUNWAY, W, WATER, inside } from './world';
 
@@ -15,33 +15,39 @@ export interface Car {
   seats: number[]; mounts: (Mount | null)[];
   /** Seconds since the last hit and without anybody in it, and who hit it last. */
   calm: number; left: number; by: number;
+  /** Seconds for which all of the others know of it. */
+  marked: number;
+  /** What a truck carries or a station has left, seconds of work spent on it, and the step in which somebody last did. */
+  load: number; work: number; tended: number;
   ground: boolean;
 }
 
 /** Where cars wait at home: first for those with wheels, then the helicopters, then the planes on their runway. */
 function placeOf(team: Team, kind: CarKind, n: number): { x: number; z: number; yaw: number } {
   let p: Point, yaw: number;
-  if (kind === 'heli') { p = [12, 33 - n * 6]; yaw = Math.PI / 2; } else if (kind === 'plane') { p = [RUNWAY[0][0][0] + n * 5.5, RUNWAY[0][0][1] - 2 - n * 5]; yaw = 0; } else { p = [16.5, [41, 86, 45.5, 81.5, 50, 77, 54.5, 72.5, 58, 69][n]]; yaw = Math.PI / 2; }
+  if (kind === 'heli') { p = [12, 33 - n * 6]; yaw = Math.PI / 2; } else if (kind === 'plane') { p = [RUNWAY[0][0][0] + n * 5.5, RUNWAY[0][0][1] - 2 - n * 5]; yaw = 0; } else if (kind === 'base' || kind === 'truck') { p = kind === 'base' ? [16.5, 63.5] : [10.5, 61.5 + n * 4]; yaw = Math.PI / 2; } else { p = [16.5, [41, 86, 45.5, 81.5, 50, 77, 54.5, 72.5, 58, 69][n]]; yaw = Math.PI / 2; }
   return team ? { x: W - p[0], z: H - p[1], yaw: yaw + Math.PI } : { x: p[0], z: p[1], yaw };
 }
 const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), within = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
 
 export class Cars {
   constructor(private sim: Sim) {
-    const { s, size } = sim, kit = GARAGE[size] ?? GARAGE[size > 24 ? 32 : 8];
+    const { s, size } = sim, kit = { ...(GARAGE[size] ?? GARAGE[size > 24 ? 32 : 8]), base: 1, truck: TRUCKS(size) };
     for (const team of [0, 1] as const) {
       let wheels = 0;
-      for (const kind of ['tank', 'jeep', 'bike', 'apc', 'heli', 'plane'] as const) for (let n = 0; n < kit[kind]; n++) {
-        const c: Car = { id: s.cars.length, kind, team, place: CAR[kind].air ? n : wheels++, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, roll: 0, pace: 0, hp: 0, back: 0, seats: [], mounts: [], calm: 0, left: 0, by: -1, ground: true };
+      for (const kind of [...(sim.vehicles ? (['tank', 'jeep', 'bike', 'apc', 'heli', 'plane'] as const) : []), 'base', 'truck'] as const) for (let n = 0; n < kit[kind]; n++) {
+        const c: Car = { id: s.cars.length, kind, team, place: CAR[kind].air || kind === 'base' || kind === 'truck' ? n : wheels++, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, roll: 0, pace: 0, hp: 0, back: 0, seats: [], mounts: [], calm: 0, left: 0, by: -1, marked: 0, load: 0, work: 0, tended: -1, ground: true };
         s.cars.push(c);
         this.fresh(c);
       }
     }
   }
+  /** Its place at home. */
+  stand(c: Car): { x: number; z: number; yaw: number } { return placeOf(c.team, c.kind, c.place); }
   /** Puts a new one at its place at home. */
   private fresh(c: Car): void {
     const at = placeOf(c.team, c.kind, c.place), t = CAR[c.kind];
-    Object.assign(c, { ...at, y: this.sim.ground.ground(at.x, at.z), vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, pace: 0, hp: t.hp, back: 0, calm: 99, left: 0, by: -1, ground: true, seats: t.seats.map(() => -1), mounts: t.seats.map((q) => (q.guns ? { yaw: at.yaw, pitch: 0, guns: q.guns.map((g) => ({ mag: GUNS[g].mag, reload: 0, cd: 0 })) } : null)) });
+    Object.assign(c, { ...at, y: this.sim.ground.ground(at.x, at.z), vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, pace: 0, hp: t.hp, back: 0, calm: 99, left: 0, by: -1, marked: 0, load: 0, work: 0, ground: true, seats: t.seats.map(() => -1), mounts: t.seats.map((q) => (q.guns ? { yaw: at.yaw, pitch: 0, guns: q.guns.map((g) => ({ mag: GUNS[g].mag, reload: 0, cd: 0 })) } : null)) });
   }
 
   /** A place of the car itself in the world. */
@@ -67,7 +73,7 @@ export class Cars {
     let best: Car | null = null, least = DRIVE.near;
     if (p.car >= 0) return null;
     for (const c of this.sim.s.cars) {
-      if (c.hp <= 0 || c.team !== p.team || Math.abs(c.y - p.y) > 1.6 || Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5 || !c.seats.includes(-1)) continue;
+      if (c.hp <= 0 || c.team !== p.team || Math.abs(c.y - p.y) > 1.6 || Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5 || !c.seats.some((_, n) => this.may(p, c, n))) continue;
       const d = this.gap(c, p.x, p.z);
       if (d < least) { least = d; best = c; }
     }
@@ -80,8 +86,10 @@ export class Cars {
   }
   /** The damaged car next to an engineer. */
   broken(p: Person, far: number): Car | null { return p.car >= 0 ? null : this.sim.s.cars.find((c) => c.hp > 0 && c.team === p.team && c.hp < CAR[c.kind].hp && Math.abs(c.y - p.y) < 1.6 && this.gap(c, p.x, p.z) < far) ?? null; }
-  enter(p: Person, c: Car, seat = c.seats.indexOf(-1)): boolean {
-    if (p.car >= 0 || c.hp <= 0 || c.seats[seat] !== -1 || c.team !== p.team) return false;
+  /** Only supporters drive a truck. */
+  may(p: Person, c: Car, seat: number): boolean { return c.seats[seat] === -1 && (seat > 0 || c.kind !== 'truck' || p.kit.job === 'support'); }
+  enter(p: Person, c: Car, seat = c.seats.findIndex((_, n) => this.may(p, c, n))): boolean {
+    if (p.car >= 0 || !this.may(p, c, seat) || c.hp <= 0 || c.seats[seat] !== -1 || c.team !== p.team) return false;
     c.seats[seat] = p.id;
     Object.assign(p, { car: c.id, seat, zoom: false, load: 0, burst: 0, reload: 0, work: 0, duck: false, run: false, chute: false, held: true, right: true });
     this.sim.events.push({ t: 'enter', id: p.id, car: c.id });
@@ -90,7 +98,7 @@ export class Cars {
   /** Moves over to another seat, if that one is free. */
   change(p: Person, seat: number): void {
     const c = this.sim.s.cars[p.car];
-    if (seat >= c.seats.length || c.seats[seat] !== -1) return;
+    if (!this.may(p, c, seat)) return;
     c.seats[p.seat] = -1;
     c.seats[seat] = p.id;
     p.seat = seat;
@@ -112,8 +120,55 @@ export class Cars {
     x = Math.max(1.5, Math.min(W - 1.5, x));
     z = Math.max(1.5, Math.min(H - 1.5, z));
     y = Math.max(y, g.floor(x, z, BODY.r, y));
-    Object.assign(p, { x, y, z, vx: c.vx * 0.5, vz: c.vz * 0.5, vy: 0, ground: false, chute: y - g.floor(x, z, BODY.r, y) > 4, held: true, cd: Math.max(p.cd, 0.3) });
+    Object.assign(p, { x, y, z, vx: c.vx * 0.5, vz: c.vz * 0.5, vy: 0, ground: false, cut: false, top: y, chute: y - g.floor(x, z, BODY.r, y) > 4, held: true, cd: Math.max(p.cd, 0.3) });
     this.sim.events.push({ t: 'leave', id: p.id, car: c.id });
+  }
+
+  // ---- the station and what is brought there ------------------------------------------------------
+
+  /** A team's station, as long as it stands. */
+  station(team: Team): Car | null { return this.sim.s.cars.find((c) => c.kind === 'station' && c.team === team && c.hp > 0) ?? null; }
+  /** The point of its own that a base stands at, or -1. */
+  site(c: Car): number {
+    const { ground: g, s } = this.sim;
+    return !c.ground || g.wet(c.x, c.z) ? -1 : g.flags.findIndex((f, n) => s.posts[n].team === c.team && Math.hypot(f.x - c.x, f.z - c.z) <= HAUL.reach);
+  }
+  /** What somebody could do by holding a key, from a seat or from next to it. */
+  chore(p: Person): { c: Car; what: 'deploy' | 'load' | 'unload' } | null {
+    const { job } = p.kit;
+    if (job !== 'engineer' && job !== 'support') return null;
+    for (const c of p.car >= 0 ? [this.sim.s.cars[p.car]] : this.sim.s.cars) {
+      if (c.hp <= 0 || c.team !== p.team || c.kind !== (job === 'engineer' ? 'base' : 'truck') || Math.hypot(c.vx, c.vz) > 0.6 || (p.car < 0 && (Math.abs(c.y - p.y) > 1.6 || this.gap(c, p.x, p.z) > DRIVE.near))) continue;
+      if (c.kind === 'base') { if (this.site(c) >= 0) return { c, what: 'deploy' }; continue; }
+      if (c.load < HAUL.load && inside(HOME[c.team], c.x, c.z)) return { c, what: 'load' };
+      const to = this.station(c.team);
+      if (to && c.load > 0 && to.load < HAUL.most && this.gap(to, c.x, c.z) < HAUL.r) return { c, what: 'unload' };
+    }
+    return null;
+  }
+  /** Goes on with that for one step. Whoever lets go or drives off starts over. */
+  toil(p: Person, i: Input): boolean {
+    const { sim } = this, { s } = sim, job = i.use && (p.car >= 0 || (p.ground && !sim.pinNear(p))) ? this.chore(p) : null;
+    if (!job) { if (p.car >= 0) p.work = 0; return false; }
+    const { c, what } = job;
+    if (c.tended < s.tick) { c.tended = s.tick; c.work += DT; if (s.tick % 24 === 0) sim.events.push({ t: 'mend', id: p.id }); }
+    p.work = c.work;
+    if (c.work < HAUL.secs) return true;
+    c.work = p.work = 0;
+    if (what === 'deploy') this.deploy(c, p);
+    else if (what === 'load') { c.load = HAUL.load; sim.events.push({ t: 'loaded', id: p.id, car: c.id, n: c.load }); } else {
+      const to = this.station(c.team)!, n = Math.min(c.load, HAUL.most - to.load);
+      to.load += n;
+      c.load -= n;
+      sim.events.push({ t: 'unloaded', id: p.id, car: c.id, n });
+    }
+    return true;
+  }
+  private deploy(c: Car, by: Person): void {
+    for (const id of [...c.seats]) if (id >= 0) this.leave(this.sim.s.people[id]);
+    const { hp } = CAR.station;
+    Object.assign(c, { kind: 'station', hp: hp * Math.max(0.5, c.hp / CAR.base.hp), load: HAUL.first, seats: [], mounts: [], vx: 0, vy: 0, vz: 0, pace: 0, pitch: 0, roll: 0, y: this.sim.ground.ground(c.x, c.z) } satisfies Partial<Car>);
+    this.sim.events.push({ t: 'deployed', id: by.id, car: c.id });
   }
 
   // ---- one step -----------------------------------------------------------------------------------
@@ -121,12 +176,15 @@ export class Cars {
   step(inputs: Record<number, Input>): void {
     const { s } = this.sim;
     for (const c of s.cars) {
+      if (c.tended < s.tick) c.work = 0;
       if (c.hp <= 0) {
+        if (!CAR[c.kind].back) continue;
         c.back -= DT;
         const at = placeOf(c.team, c.kind, c.place);
         if (c.back <= 0 && !s.cars.some((o) => o !== c && o.hp > 0 && Math.hypot(o.x - at.x, o.z - at.z) < 3) && !s.people.some((p) => p.hp > 0 && p.car < 0 && Math.hypot(p.x - at.x, p.z - at.z) < 2)) this.fresh(c);
         continue;
       }
+      if (c.kind === 'station') { c.calm += DT; this.bump(c, CAR.station); continue; }
       const t = CAR[c.kind], driver = c.seats[0] >= 0 ? s.people[c.seats[0]] : null, i = driver ? inputs[driver.id] : undefined;
       if (t.air === 'heli') this.hover(c, t, i); else if (t.air === 'plane') this.glide(c, t, i); else this.roll(c, t, i);
       if (c.hp <= 0) continue;
@@ -137,7 +195,7 @@ export class Cars {
       if (c.hp < t.hp && (home ? c.calm > 2 : c.calm > DRIVE.calm)) c.hp = Math.min(t.hp, c.hp + t.hp * (home ? DRIVE.home : DRIVE.mends) * DT);
       // Whoever leaves one somewhere gets another one at home after a while.
       if (c.seats.some((q) => q >= 0)) c.left = 0;
-      else if (!home && (c.left += DT) > DRIVE.left) { c.hp = 0; c.back = 1; this.sim.events.push({ t: 'gone', car: c.id }); continue; }
+      else if (!home && t.back && (c.left += DT) > (c.kind === 'truck' ? HAUL.left : DRIVE.left)) { c.hp = 0; c.back = 1; this.sim.events.push({ t: 'gone', car: c.id }); continue; }
       c.mounts.forEach((m, n) => {
         if (!m) return;
         const seat = t.seats[n], p = c.seats[n] >= 0 ? s.people[c.seats[n]] : null, want = p ? inputs[p.id] : undefined;
@@ -303,11 +361,12 @@ export class Cars {
       if (o.id <= c.id || o.hp <= 0 || Math.abs(o.y - c.y) > 1.5) continue;
       const u = CAR[o.kind], dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1, gap = (t.wide + t.long) * 0.25 + (u.wide + u.long) * 0.25;
       if (d >= gap) continue;
-      const [a, b] = [t.hp, u.hp], k = (gap - d) / d;
-      c.x -= dx * k * (b / (a + b)); c.z -= dz * k * (b / (a + b));
-      o.x += dx * k * (a / (a + b)); o.z += dz * k * (a / (a + b));
+      // The heavier one moves less, and a station not at all.
+      const k = (gap - d) / d, w = !t.top ? 0 : !u.top ? 1 : u.hp / (t.hp + u.hp);
+      c.x -= dx * k * w; c.z -= dz * k * w;
+      o.x += dx * k * (1 - w); o.z += dz * k * (1 - w);
       const hard = Math.hypot(c.vx - o.vx, c.vz - o.vz);
-      if (hard > 5 && c.team !== o.team && c.calm > 0.3) { this.hurt(o, hard * a * 0.018, c.seats[0], 'ram'); this.hurt(c, hard * b * 0.018, o.seats[0], 'ram'); }
+      if (hard > 5 && c.team !== o.team && c.calm > 0.3) { this.hurt(o, hard * t.hp * 0.018, c.seats[0] ?? -1, 'ram'); this.hurt(c, hard * u.hp * 0.018, o.seats[0] ?? -1, 'ram'); }
     }
     for (const p of s.people) {
       if (p.hp <= 0 || p.car >= 0 || p.y > c.y + t.tall || p.y + 1.2 < c.y || Math.abs(p.x - c.x) > 4 || Math.abs(p.z - c.z) > 4) continue;
@@ -375,7 +434,7 @@ export class Cars {
     c.seats.fill(-1);
     sim.events.push({ t: 'burst', car: c.id, by, x: c.x, y: c.y, z: c.z });
     if (by >= 0 && s.people[by].team !== c.team) s.people[by].cars++;
-    for (const id of inside) sim.hurt(s.people[id], 9999, by, gun, false);
+    for (const id of inside) { sim.hurt(s.people[id], 9999, by, gun, false); s.people[id].down = 0; }
     sim.explode(c.x, c.y + 0.6, c.z, 'wreck', by, false);
   }
   /** Hurts all of the others' that are near where something burst. */
@@ -383,9 +442,10 @@ export class Cars {
     const b = BURSTS[arm]!;
     for (const c of this.sim.s.cars) {
       if (c.hp <= 0 || c.team === team) continue;
-      if (c === straight) { this.hurt(c, b.car, by, arm); continue; }
-      const t = CAR[c.kind], d = Math.hypot(this.gap(c, x, z), Math.max(0, Math.abs(y - c.y - t.tall / 2) - t.tall / 2));
-      if (d < b.r) this.hurt(c, b.car * 0.7 * (1 - d / b.r), by, arm);
+      const t = CAR[c.kind], full = b.car * (t.hard ?? 1);
+      if (c === straight) { this.hurt(c, full, by, arm); continue; }
+      const d = Math.hypot(this.gap(c, x, z), Math.max(0, Math.abs(y - c.y - t.tall / 2) - t.tall / 2));
+      if (d < b.r) this.hurt(c, full * 0.7 * (1 - d / b.r), by, arm);
     }
   }
 }

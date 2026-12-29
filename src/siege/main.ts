@@ -136,6 +136,7 @@ for (const el of [board$, $('shop')]) {
     if (el !== board$ && !card) return;
     e.preventDefault();
     if (drag && Array.from(e.touches).some((t) => t.identifier === finger)) return;
+    byKeys(false);
     drag = null;
     const t = e.changedTouches[0];
     finger = t.identifier;
@@ -147,12 +148,12 @@ for (const el of [board$, $('shop')]) {
   el.addEventListener('touchcancel', () => { drag = null; });
   el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.button) return; const card = cardOf(e.target); if (el === board$ || card) down(e.clientX, e.clientY, false, card ?? null); });
 }
-addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; hover = [e.clientX, e.clientY]; shift(e.clientX, e.clientY); });
+addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (e.movementX || e.movementY) byKeys(false); hover = [e.clientX, e.clientY]; shift(e.clientX, e.clientY); });
 addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') up(false); });
 board$.addEventListener('wheel', (e) => { if (board.slack) { e.preventDefault(); board.scroll(e.deltaY); } }, { passive: false });
 board$.addEventListener('contextmenu', (e) => { e.preventDefault(); shop = null; picked = 0; });
 
-// ---- a gamepad ------------------------------------------------------------------------------
+// ---- a gamepad, and the keyboard on its own ----------------------------------------------------
 // It has a frame that goes from cell to cell. What it does there goes the same way as with the mouse.
 const pad = new Pad({}, () => false, (lost) => {
   if (pad.active) sound.wake();
@@ -173,26 +174,48 @@ function spot(): [number, number] {
   const [x, y] = board.toPicture(...cell);
   return [r.left + x, r.top + y];
 }
+/** The arrow keys move the frame too, until the mouse or a finger does something. */
+let walking = false;
+function byKeys(on: boolean): void {
+  if (walking === on) return;
+  walking = on;
+  drag = null;
+  hover = null;
+}
+/** One cell further, as it looks on the screen, and the map comes along. */
+function go(way: readonly [number, number]): void {
+  const [x, y] = board.flip ? [way[1], way[0]] : way;
+  cell = [Math.max(0, Math.min(sim.map.cols - 1, cell[0] + x)), Math.max(0, Math.min(sim.map.rows - 1, cell[1] + y))];
+  if (!board.slack) return;
+  const [, at] = board.toPicture(...cell), h = board$.getBoundingClientRect().height;
+  if (at < board.c * 1.6) board.scroll(at - board.c * 1.6); else if (at > h - board.c) board.scroll(at - h + board.c);
+}
+/** Places, picks, takes along or puts down what is in the frame. */
+function act(): void {
+  if (drag) return up(false);
+  const pet = sim.petAt(...cell), block = sim.blockAt(...cell);
+  down(...spot(), false, null);
+  // An animal is picked first, and taken along when it is pressed again. Blocks can only be taken along.
+  if ((!pet && !block) || (pet && picked !== pet.id)) up(false);
+  else if (sim.locked) { deny(T.locked); drag = null; }
+  else { shop = null; picked = 0; sound.play('pick'); }
+}
+/** What is held, and what would be placed, are where the frame is. */
+function follow(): void {
+  const at = spot();
+  hover = at;
+  if (drag) shift(...at);
+}
 function command(dt: number): void {
   pad.read();
-  if (!pad.active) return;
+  if (!pad.active) { if (walking && mode === 'play') follow(); return; }
   if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
   if (mode !== 'play') return menu.read(dt);
   const way = nudges.read(dt);
-  if (way) {
-    const [x, y] = board.flip ? [way[1], way[0]] : way;
-    cell = [Math.max(0, Math.min(sim.map.cols - 1, cell[0] + x)), Math.max(0, Math.min(sim.map.rows - 1, cell[1] + y))];
-  }
-  if (board.slack) {
-    // The map comes along, and the other stick looks around.
-    const [, y] = board.toPicture(...cell), h = board$.getBoundingClientRect().height;
-    if (pad.right.y) board.scroll(pad.right.y * 700 * dt);
-    else if (way && y < board.c * 1.6) board.scroll(y - board.c * 1.6);
-    else if (way && y > h - board.c) board.scroll(y - h + board.c);
-  }
-  const [x, y] = spot();
-  hover = [x, y];
-  if (drag) shift(x, y);
+  if (way) go(way);
+  // The other stick looks around.
+  if (board.slack && pad.right.y) board.scroll(pad.right.y * 700 * dt);
+  follow();
   if (pad.pressed('l1') || pad.pressed('r1')) {
     const at = shop ? team.indexOf(shop) : pad.pressed('l1') ? team.length : -1;
     shop = team[at + (pad.pressed('l1') ? -1 : 1)] ?? null;
@@ -200,19 +223,8 @@ function command(dt: number): void {
     picked = 0;
     sound.play('pick');
   }
-  if (pad.pressed(pad.yes)) {
-    if (drag) up(false);
-    else {
-      const pet = sim.petAt(...cell);
-      down(x, y, false, null);
-      // An animal is picked first, and taken along when it is pressed again. Blocks can only be taken along.
-      if (shop && !pet && !sim.blockAt(...cell)) up(false);
-      else if (pet && picked !== pet.id) up(false);
-      else if (!pet && !sim.blockAt(...cell)) up(false);
-      else if (sim.locked) { deny(T.locked); drag = null; }
-      else { shop = null; picked = 0; sound.play('pick'); }
-    }
-  } else if (pad.pressed(pad.no)) { drag = null; shop = null; picked = 0; }
+  if (pad.pressed(pad.yes)) act();
+  else if (pad.pressed(pad.no)) { drag = null; shop = null; picked = 0; }
   else if (pad.pressed('west')) turn();
   else if (pad.pressed('north')) raise();
   else if (pad.pressed('l2')) sell();
@@ -222,7 +234,7 @@ function command(dt: number): void {
 /** The frame, and which button does what. */
 function guide(): void {
   const el = $('cell');
-  const on = pad.active && mode === 'play';
+  const on = (pad.active || walking) && mode === 'play';
   if (el.hidden === on) el.hidden = !on;
   if (!on) return;
   const block = drag?.what === 'block' ? drag.thing as Block : null;
@@ -238,7 +250,7 @@ function guide(): void {
 
 onPress((e) => {
   if (e.code === 'KeyM') return mute();
-  if (e.code === 'Escape' && mode === 'play' && (shop || picked)) { shop = null; picked = 0; return; }
+  if (e.code === 'Escape' && mode === 'play' && (shop || picked || (walking && drag))) { shop = null; picked = 0; if (walking) drag = null; return; }
   if (e.code === 'Escape' || e.code === 'KeyP') return void (mode === 'play' ? pause() : mode === 'pause' && resume());
   if (mode !== 'play') return;
   const n = +e.key;
@@ -249,7 +261,21 @@ onPress((e) => {
   else if (e.code === 'KeyU') raise();
   else if (e.code === 'KeyX') sell();
   // The keyboard's own way to use the shop.
-  else if (e.code === 'Enter') { const k = cardOf(document.activeElement); if (k) { shop = k; picked = 0; } }
+  else if (e.code === 'Enter') {
+    const k = cardOf(document.activeElement);
+    if (k) { shop = k; picked = 0; } else if (walking && document.activeElement?.tagName !== 'BUTTON') { follow(); act(); }
+  }
+});
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// Held down, they go on, at the pace of the keyboard.
+addEventListener('keydown', (e) => {
+  const way = ARROWS[e.code];
+  if (!way || mode !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  (document.activeElement as HTMLElement | null)?.blur();
+  // The first press only shows where the frame is.
+  if (walking) go(way); else byKeys(true);
+  follow();
 });
 
 // ---- buttons ----------------------------------------------------------------------------------
@@ -588,7 +614,7 @@ img.onload = () => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__siege = {
-    get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
+    get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get cell() { return cell; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
     byHand() { loop.stop(); }, tick, pick(id: number) { picked = id; },
   };
   loop.start();

@@ -1,0 +1,32 @@
+# 手机 App（小样）
+
+iOS 和安卓共用的外壳（Capacitor 9），里面是官网上的 14 款游戏，名单、颜色、文字在 `games.json`。游戏文件打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里；App 的事都在 `src/shell.ts` 里，它是每一页的第一个脚本。
+
+- `node build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `games.json` 加一条，在 `build.mjs` 末尾的 `makeApp()` 里加上它的构建函数。`way` 写 `landscape` 或 `portrait` 就锁住方向。标题用得意黑的字表 `web/fonts/smiley.woff2`，它和官网 `site/home/` 里的是同一个文件，新标题有新字时要一起换。
+- `src/saves.ts`：存档仍写 localStorage，同时抄一份到系统存储，网页存储被系统清掉时由首页补回来。
+- `src/shell.ts`：语言、震动、返回键（游戏中先暂停，再按回首页；不能暂停的先提醒一次）、按 `games.json` 锁横竖屏。它靠这些约定控制游戏：进行中 body 带 `playing`（“占线”是 `on`），暂停按钮是 `#hold` 或 `#pause`（是 `section` 时它是暂停面板），都没有就按 P 键，暂停面板是 `#paused` 或 `#pause`，结束面板是 `#done`。
+- `app.json`：版本号、外壳号 `shell`、更新地址。
+
+## 热更新
+
+首页启动时读更新地址上的 `latest.json`。外壳号相同、版本更高才下载，下次冷启动时换上，不打断正在玩的一局。`src/update.ts` 是全部逻辑，签名核对和退回由 `@capgo/capacitor-updater` 做：新版本 10 秒内没有正常启动就退回上一版，并且不再下载那一版。插件自带的统计和它们的云服务都关了。
+
+发一个更新：
+
+1. 改 `app.json` 的 `version`，跑 `node build.mjs --app`。
+2. `cd app && node tools/pack.mjs www <输出文件夹> <版本号> <私钥>`，得到 `latest.json` 和 `<版本号>.bin`。
+3. 把两个文件放到官网的 `site/app/`。先放 `.bin`，再放 `latest.json`。
+
+什么能热更新：游戏里的一切网页内容。改了原生部分（插件、权限、图标、Capacitor 版本）要发商店新版本，并把 `shell` 加一，旧外壳就不会拿到配不上的内容。全新的游戏也走商店，理由见方案文档。
+
+私钥不能进仓库：拿到它就能给所有手机换代码。`keys/update-public.pem` 是正式的公钥（0.19.0 起；0.1.0 小样用的是另一对），私钥由 Grant 保管。公钥编在 App 里，换了之后旧 App 收不到更新。
+
+## 构建和测试
+
+`node app/test/home.mjs`（先 `node build.mjs --app`）一分钟内在手机尺寸的浏览器里查：五种语言的首页放得下，触屏、手柄、键盘都能选游戏，每款能开、按返回先暂停再离开。改了 `app/` 或加了游戏先跑它，再上模拟器。
+
+`.github/workflows/app.yml` 构建并测试，只在 `app/` 或它自己变动时跑；只改了游戏代码时，要测就在 Actions 页手动启动（手动启动也会跑 iOS）。iOS 要用云端 Mac，贵很多，提交说明里带 `[ios]` 才跑。`test/build.sh` 做一个会自测的版本和五个更新（好的、起不来的、被改过的、别人签名的、给别的外壳的），`test/app.mjs` 在模拟器上从头走一遍。
+
+`android/sample.keystore` 是公开密码的测试签名，只为了新小样能覆盖安装旧小样。
+
+正式版用另一个签名，由发布流程（仓库根目录 README 的“发布”）从 Secret `ANDROID_SIGNING` 里取，内容是一行 `密码:base64 的 p12`。`keys/android-cert.sha256` 是它的指纹，签错了会停下来不发布。这个签名丢了就没有第二个：已经装了的人再也收不到新版，只能卸载重装。没有这个 Secret 时，PR 上的 APK 用测试签名。

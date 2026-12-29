@@ -1,5 +1,6 @@
 // The picture: a camera high above the near sideline, the animals standing on the pitch as flat figures.
 // It draws `Shot`s, which are what one step looked like, so that a replay is drawn just like the match.
+import { image } from '../content/image';
 import { Figures, GroundView, clamp, fillWindow, words, type Spot } from '../engine';
 import { BALL, BOX, D, GH, GW, HZ, L, LOOKS, RING, SHIRTS, SIX, SPOT, TEAMS, type AnimalId, type Look } from './data';
 import type { Move, Player, Sim } from './sim';
@@ -47,9 +48,7 @@ export async function dress(pictures: Record<string, string[]>, sharp: number): 
     const col = [1, 3, 5].map((i) => parseInt(kit.slice(i, i + 2), 16));
     all[id] = [];
     for (const [k, src] of pictures[id].entries()) {
-      const img = new Image();
-      img.src = `data:image/png;base64,${src}`;
-      await img.decode();
+      const img = await image(`data:image/png;base64,${src}`);
       g.clearRect(0, 0, W, H);
       g.drawImage(img, 0, 0);
       const pic = g.getImageData(0, 0, W, H);

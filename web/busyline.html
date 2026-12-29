@@ -115,6 +115,8 @@ h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
 .kit b{font-size:21px;line-height:1.2;font-weight:400}
 #about{min-height:1.5em;font-weight:700;margin-bottom:6px}
 #fell{font-size:18px;font-weight:800;min-height:1.5em}
+#rescue{font-weight:700;padding:3px 12px;background:#fff;color:var(--ink)}.touch #rescue{font-size:13px;text-align:center;justify-self:center}
+#belt .own b{color:var(--byte)}#belt .own.in b{color:inherit}
 table{border-collapse:collapse;font-variant-numeric:tabular-nums}
 td,th{padding:2px 12px;text-align:right;border-bottom:1px solid var(--line)}
 td:first-child,th:first-child,td:nth-child(5),th:nth-child(5){text-align:left}
@@ -126,6 +128,8 @@ tr .me{color:var(--byte)}
 @media(max-height:760px){.panel{gap:10px}h1{font-size:44px}.kit button{min-height:48px}.kit{margin-bottom:6px}#deploy{padding-top:76px}#deploy .two{grid-template-columns:minmax(300px,460px) minmax(420px,620px)}}
 
 html:not([lang^=zh]) .kit button{font-size:11px;hyphens:auto;overflow-wrap:anywhere;min-width:0}
+/* ---- gamepads ---- */
+.gamepad :is(button,a):focus{outline:4px solid #fff!important;outline-offset:3px}.gamepad [data-t=numbers]{display:none}.gamepad.on #stage{cursor:none}
 a.plain{color:inherit;text-decoration:none;display:inline-block}
 [hidden]{display:none!important}
 #aim{white-space:pre-line}
@@ -143,6 +147,7 @@ h4{margin:0;color:var(--dim);font-size:14px}
 #bore{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border:2px solid #ffe14d;border-radius:50%;box-shadow:0 0 0 1px #0b0f1a88,inset 0 0 0 1px #0b0f1a88}
 /* ---- phones ---- */
 .touch #garage{gap:6px 14px;font-size:12px}.touch #garage canvas{height:30px}
+body.driving:not(.touch) #take{bottom:162px}
 .touch #car{left:calc(8px + var(--l));bottom:auto;top:calc(108px + var(--t));min-width:0;width:140px;padding:3px 8px 6px;font-size:12px}.touch.driving #fps{display:none}
 .touch #car>div:first-child{display:block}.touch #car small{display:block;font-size:11px}.touch #car i{height:5px;margin:3px 0 0}.touch #seats{display:none}
 #pad [data-b=use].both{box-shadow:0 0 0 3px #fff}
@@ -153,7 +158,7 @@ h4{margin:0;color:var(--dim);font-size:14px}
 html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not([lang^=zh]) #pad [data-b=fire],html:not([lang^=zh]) #aim{font-size:14px}
 .touch a.plain{display:inline-grid;align-items:center}
 #pad,.ph{display:none}
-.touch .pc{display:none!important}.touch .ph{display:flex}.touch span.ph{display:inline}
+body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.touch .ph{display:flex}.touch span.ph{display:inline}
 .touch.fighting #pad{display:block;position:fixed;inset:0;touch-action:none}
 #pad [data-b],#aim{position:absolute;display:grid;place-items:center;border-radius:50%;background:#0b0f1a8c;border:2px solid #ffffff73;font-weight:900;font-size:15px;line-height:1.1;text-align:center}
 #pad [data-b].on{background:#ffffff70}#pad [data-b].stay{background:#ffe14d;color:var(--ink)}
@@ -167,6 +172,7 @@ html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not
 #pad [data-b=zoom]{right:calc(74px + var(--r));bottom:calc(136px + var(--b));width:54px;height:54px}
 #pad [data-b=reload]{right:calc(10px + var(--r));bottom:calc(132px + var(--b));width:54px;height:54px}
 #pad [data-b=use]{right:calc(136px + var(--r));bottom:calc(152px + var(--b));width:54px;height:54px;background:#ffe14d;color:var(--ink)}
+#pad [data-b=item]{right:calc(190px + var(--r));bottom:calc(114px + var(--b));width:58px;height:58px;border-color:#fff;font-size:11px;align-content:center}#pad [data-b=item] canvas{max-width:36px;max-height:20px;image-rendering:pixelated}#pad [data-b=item].none{opacity:.5}
 #pad [data-b=night]{right:calc(10px + var(--r));bottom:calc(194px + var(--b));width:48px;height:48px}
 #pad [data-b=pause],#pad [data-b=flip]{top:calc(8px + var(--t));width:46px;height:42px;border-radius:10px;font-size:14px}
 #pad [data-b=pause]{right:calc(10px + var(--r))}#pad [data-b=flip]{right:calc(64px + var(--r))}
@@ -188,12 +194,12 @@ html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not
 .touch #mid{top:calc(98px + var(--t))}.touch #big{font-size:22px}.touch #small{font-size:14px}
 .touch .panel{padding:calc(14px + var(--t)) calc(16px + var(--r)) calc(14px + var(--b)) calc(16px + var(--l));gap:12px;-webkit-overflow-scrolling:touch}
 .touch .set button,.touch .set span,.touch .plain{white-space:nowrap}.touch .set button,.touch .plain{min-height:44px}
-.touch #deploy{display:grid;align-content:stretch;justify-items:stretch;gap:8px;overflow:hidden;grid-template-rows:auto minmax(0,1fr) auto;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}
-.touch #deploy[hidden]{display:none}
+.touch #deploy{display:grid;align-content:stretch;justify-items:stretch;gap:8px;overflow:hidden;grid-template-rows:auto auto minmax(0,1fr) auto;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}
+.touch #deploy[hidden]{display:none}.touch #deploy:has(#rescue[hidden]){grid-template-rows:auto minmax(0,1fr) auto}
 .touch #fell{font-size:15px;text-align:center}
-.touch #deploy .two{grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:12px;min-height:0}
-.touch #kits{overflow-y:auto;height:100%;touch-action:pan-y}
-.touch #where{max-width:calc((100vh - 150px)*1.43);margin:auto}
+.touch #deploy .two{grid-template-columns:minmax(0,44%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:12px;min-height:0}
+.touch #kits{overflow-y:auto;min-height:0;touch-action:pan-y}
+.touch #where{max-width:calc((100vh - 150px)*1.43);max-width:calc((100dvh - 150px)*1.43);margin:auto}
 .touch .kit{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}.touch .kit button{min-height:54px;touch-action:pan-y}
 .touch #about{font-size:13px}
 .touch .go{padding:10px 24px;font-size:18px;min-height:46px}
@@ -213,7 +219,7 @@ html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not
 .touch #life,.touch #ammo{bottom:calc(56px + var(--b))}
 #stick{bottom:calc(120px + var(--b))}
 #aim,#pad [data-b=fire]{bottom:calc(120px + var(--b))}
-#pad [data-b=jump]{bottom:calc(112px + var(--b))}#pad [data-b=duck]{bottom:calc(176px + var(--b))}#pad [data-b=zoom]{bottom:calc(226px + var(--b))}#pad [data-b=reload]{bottom:calc(222px + var(--b))}#pad [data-b=use]{bottom:calc(242px + var(--b))}#pad [data-b=night]{bottom:calc(284px + var(--b))}
+#pad [data-b=jump]{bottom:calc(112px + var(--b))}#pad [data-b=duck]{bottom:calc(176px + var(--b))}#pad [data-b=zoom]{bottom:calc(226px + var(--b))}#pad [data-b=reload]{bottom:calc(222px + var(--b))}#pad [data-b=use]{bottom:calc(242px + var(--b))}#pad [data-b=night]{bottom:calc(284px + var(--b))}#pad [data-b=item]{right:calc(74px + var(--r));bottom:calc(288px + var(--b))}
 }
 </style>
 </head>
@@ -227,20 +233,22 @@ html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not
     <div id="set-size"><span data-t="people"></span><button data-v="8"></button><button data-v="16"></button><button data-v="24"></button><button data-v="32"></button></div>
     <div id="set-level"><span data-t="computer"></span><button data-v="easy" data-t="easy"></button><button data-v="normal" data-t="normal"></button><button data-v="hard" data-t="hard"></button></div>
     <div id="set-length"><span data-t="round"></span><button data-v="short" data-t="short"></button><button data-v="middle" data-t="middle"></button><button data-v="long" data-t="long"></button></div>
+    <div id="set-vehicles"><span data-t="vehicles"></span><button data-v="on" data-t="withCars"></button><button data-v="off" data-t="noCars"></button></div>
   </div>
   <ul id="hands" class="ph"></ul>
   <div id="cast"></div><div id="who"></div>
   <ul id="keys" class="pc"></ul>
-  <h4 data-t="garage"></h4><div id="garage"></div>
+  <h4 id="garage-title" data-t="garage"></h4><div id="garage"></div>
   <a class="plain hall" data-t="hall" hidden></a>
 </div>
 <div id="deploy" class="panel" hidden>
   <div id="fell"></div>
+  <div id="rescue" hidden></div>
   <div class="two">
     <div><h3><span data-t="where"></span><span class="pc" data-t="numbers"></span></h3><div id="where"><canvas id="plan" width="960" height="672"></canvas></div></div>
     <div id="kits"><h3 data-t="job"></h3><div class="kit" id="kit-job"></div><div id="about"></div><h3><span data-t="mains"></span><span class="ph" data-t="more"></span></h3><div class="kit" id="kit-main"></div><h3 data-t="pistols"></h3><div class="kit" id="kit-pistol"></div><h3 data-t="gear"></h3><div class="kit" id="kit-more"></div></div>
   </div>
-  <div class="row"><button class="go" id="enter"></button><button class="plain" id="deploy-flip"></button></div>
+  <div class="row"><button class="go" id="enter" data-first></button><button class="plain" id="deploy-flip"></button></div>
 </div>
 <div id="hud">
   <div id="night" hidden></div><div id="mist"></div><div id="hurt"></div><div id="scope" hidden></div><div id="white"><span id="stuck" data-t="stuck"></span></div>
@@ -265,7 +273,7 @@ html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not
 </div>
 <div id="pad">
   <div id="stick"><i></i></div><div id="aim" data-t="aim"></div>
-  <div data-b="fire" data-look data-t="fire"></div><div data-b="jump" data-t="jump"></div><div data-b="duck" data-t="duck"></div><div data-b="zoom" data-t="zoom"></div><div data-b="reload" data-t="reload"></div><div data-b="use" hidden data-t="use"></div><div data-b="night" hidden data-t="night"></div>
+  <div data-b="fire" data-look data-t="fire"></div><div data-b="jump" data-t="jump"></div><div data-b="duck" data-t="duck"></div><div data-b="zoom" data-t="zoom"></div><div data-b="reload" data-t="reload"></div><div data-b="use" hidden data-t="use"></div><div data-b="item" data-look></div><div data-b="night" hidden data-t="night"></div>
   <div data-b="flip" data-t="view"></div><div data-b="pause" data-t="pause"></div>
   <div id="slots"><div data-b="slot1"></div><div data-b="slot2"></div><div data-b="slot3"></div><div data-b="slot4"></div><div data-b="slot5"></div></div>
 </div>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Browsiege</string>
+    <string name="title_activity_main">Browsiege</string>
+    <string name="package_name">io.github.daiyanze.browsiege</string>
+    <string name="custom_url_scheme">io.github.daiyanze.browsiege</string>
+</resources>

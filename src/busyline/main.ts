@@ -1,17 +1,17 @@
 // The page of "占线": keyboard, mouse, panels, and the clock that drives the rules.
 import sheetUrl from 'virtual:team';
-import { Loop, Thumbs, keep, kept } from '../engine';
+import { Loop, Menu, Pad, Thumbs, keep, kept } from '../engine';
 import { CAST } from '../escape/heroes';
 import { HERO_WORDS } from '../content/words';
 import { Sound } from './sound';
 import { Bots } from './bots';
-import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
+import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, HAUL, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
 import { H, HOME, NAMES, W, inside } from './world';
 import { picOfArm } from './pics';
 import { FRAME, TEAM_COLOR, canvas, colorOf, plan } from './paint';
 import { Event, Input, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
-import { LANG, SIGNS, T, gun as wordsOf } from './words';
+import { LANG, SIGNS, T, forPad, gun as wordsOf, plain, withCars } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -22,7 +22,7 @@ const old = kept('busyline'), oneOf = <T>(v: unknown, all: readonly T[], or: T):
 const chosen = {
   level: oneOf(old.level, Object.keys(SKILLS) as Level[], 'normal'), length: oneOf(old.length, Object.keys(TRAFFIC) as Length[], 'middle'), size: oneOf(old.size, SIZES, matchMedia('(hover: none) and (pointer: coarse)').matches ? 16 : 32),
   hero: oneOf(old.hero, CAST.map((_, i) => i), 0), sens: Math.max(1, Math.min(20, Number(old.sens) || 5)),
-  auto: oneOf(old.auto, [true, false], true),
+  auto: oneOf(old.auto, [true, false], true), vehicles: oneOf(old.vehicles, [true, false], true),
   job: oneOf(old.job, JOBS, KIT.job), main: oneOf(old.main, MAINS, KIT.main), pistol: oneOf(old.pistol, PISTOLS, KIT.pistol), toss: oneOf(old.toss, TOSSES, KIT.toss), gear: oneOf(old.gear, GEAR, KIT.gear),
 };
 const save = (): void => keep('busyline', chosen);
@@ -41,17 +41,28 @@ let once: Partial<Input> = {};
 let aim: [number, number] | null = null;
 
 /** What the buttons under the right thumb do. */
-type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'night' | 'flip' | 'pause' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5';
+type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'item' | 'night' | 'flip' | 'pause' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5';
 const REACH = 46;
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake(), REACH, 0.45);
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 /** Buttons that stay on until they are pressed again, those that were down a step ago, and where a throw from above would go. */
 let ducks = false, zooms = false, held = new Set<Button>(), aiming: [number, number] | null = null, onIt = 0;
 function setTouch(on: boolean): void { touch = on; body.classList.toggle('touch', on); }
+const pad = new Pad<'fire' | 'zoom' | 'use' | 'reload' | 'duck' | 'jump' | 'item'>({ down: 'item', r2: 'fire', l2: 'zoom', north: 'use', west: 'reload', east: 'duck', south: 'jump' }, () => state === 'play' && !deploying, (lost) => {
+  if (pad.active) { sound.wake(); mouse.down = mouse.right = false; if (touch) setTouch(false); }
+  hints();
+  if (lost) pause();
+});
+/** Where the right stick points when seen from above, and how far. It stays there when the stick is let go. */
+let points = { x: 0, z: -1, far: 7 };
+/** Running goes on until the stick is let go, and whether the upper button is still down. */
+let runs = false, using = false;
 
 const me = (): Person => sim.s.people[ME];
+/** How much slower the view turns through a scope or the glass. */
+const lens = (p: Person): number => (p.glass ? ITEM.glass.zoom / 50 : p.zoom ? GUNS[p.hand].zoom! / 67 : 1);
 const name = (p: Person): string => (p.id === ME ? T.you : HERO_WORDS[LANG][CAST[p.hero]][0]);
-const icon = (g: Arm | CarKind): HTMLCanvasElement => { const img = picOfArm(g); return canvas(img.width, img.height, (c) => c.drawImage(img, 0, 0)); };
+const icon = (g: Parameters<typeof picOfArm>[0]): HTMLCanvasElement => { const img = picOfArm(g); return canvas(img.width, img.height, (c) => c.drawImage(img, 0, 0)); };
 const text = (id: string, v: string): void => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
 
 // ---- frames per second, kept apart for each view ----------------------------------------------
@@ -99,12 +110,12 @@ function setLook(look: Look): void {
 }
 /** Without the lock, in frames that forbid it, the mouse still turns the view and the edges keep turning it. */
 function lock(): void {
-  if (touch || document.pointerLockElement === stage || !stage.requestPointerLock) return;
+  if (touch || pad.active || document.pointerLockElement === stage || !stage.requestPointerLock) return;
   try { (stage.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here */ }
 }
 
 function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
-  sim = new Sim(seed, chosen.size, chosen.length, chosen.hero, CAST.length);
+  sim = new Sim(seed, chosen.size, chosen.length, chosen.hero, CAST.length, chosen.vehicles);
   // Teammates play as well as the others, only a little less so when the game is easy.
   bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
   view.cast(sim);
@@ -134,7 +145,7 @@ function wholeScreen(): void {
   const turned = screen.orientation as ScreenOrientation & { lock?: (way: string) => Promise<void> };
   try { void document.documentElement.requestFullscreen?.()?.then(() => turned?.lock?.('landscape')).catch(() => {}); } catch { /* not allowed here */ }
 }
-function letGo(): void { keys.clear(); thumbs.clear(); held.clear(); mouse.down = mouse.right = ducks = zooms = false; aiming = null; }
+function letGo(): void { keys.clear(); pad.clear(); runs = using = false; thumbs.clear(); held.clear(); mouse.down = mouse.right = ducks = zooms = false; aiming = null; }
 
 function pause(): void {
   if (state !== 'play') return;
@@ -200,7 +211,7 @@ const tiles: { b: HTMLElement; on: () => boolean }[] = [];
 function tile(row: string, pic: HTMLElement, [title, about]: readonly string[], on: () => boolean, take: () => void): void {
   const b = document.createElement('button');
   b.append(pic, title);
-  const tell = (): void => text('about', `${title}${T.colon}${about}`);
+  const tell = (): void => text('about', `${title}${T.colon}${told(about)}`);
   b.addEventListener('mouseenter', tell);
   b.addEventListener('focus', tell);
   b.addEventListener('click', () => { take(); save(); tell(); showKit(); });
@@ -225,7 +236,7 @@ function openDeploy(why: string): void {
   body.classList.remove('fighting');
   body.classList.add('choosing');
   text('fell', why);
-  text('about', T.jobs[chosen.job].join(T.colon));
+  text('about', told(T.jobs[chosen.job].join(T.colon)));
   showKit();
   $('deploy').hidden = false;
   document.exitPointerLock?.();
@@ -237,6 +248,64 @@ function enter(): void {
   backTo = spot;
   sound.wake();
   if (view.look === 'eyes') lock();
+}
+
+// ---- the gamepad ----------------------------------------------------------------------------------
+/** A line that is written for keys, for what the player holds. */
+const told = (line: string): string => { const said = withCars(line, chosen.vehicles); return pad.active ? pad.fill(forPad(said)) : plain(said); };
+const menu = new Menu(pad, () => (state !== 'play' ? $(state) : deploying ? $('deploy') : null), () => { if (state === 'paused') resume(); else if (state === 'done') $('again').click(); });
+/** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
+function command(dt: number): void {
+  pad.read();
+  if (pad.pressed('menu')) { if (state === 'play') pause(); else if (state === 'paused') resume(); else if (state === 'done') $('again').click(); else begin(view.look); return; }
+  if (pad.pressed('view')) $('mute').click();
+  if (state === 'play' && pad.active) {
+    if (pad.pressed('right') && !deploying) setLook(view.look === 'eyes' ? 'above' : 'eyes');
+    if (deploying) { if (pad.pressed('north')) enter(); } else if (me().hp > 0) {
+      if (pad.pressed('south')) once.jump = true;
+      if (pad.pressed('north')) { using = true; useKey(true); } else if (using && pad.pull('north') < 0.2) { using = false; useKey(false); }
+      if (pad.pressed('r1')) next(1);
+      if (pad.pressed('l1')) next(-1);
+      if (pad.pressed('left') && me().gear === 'night') night = !night;
+      if (pad.pressed('l3')) runs = true;
+      if (view.look === 'eyes') { turnView(dt); follow(dt); } else point();
+    }
+  }
+  menu.read(dt);
+}
+/** The next thing to hold, or in a car the next seat that is free. */
+function next(step: number): void {
+  const p = me(), car = p.car >= 0 ? sim.s.cars[p.car] : null;
+  const all = car ? CAR[car.kind].seats.map((_, n) => n).filter((n) => n === p.seat || car.seats[n] < 0) : [p.kit.main, p.kit.pistol, 'hammer', p.kit.toss, 'rocket'].map((_, n) => n).filter((n) => n < 3 || (n === 3 ? p.bag > 0 : p.kit.job === 'engineer'));
+  const now = car ? p.seat : p.hand === p.kit.main ? 0 : p.hand === p.kit.pistol ? 1 : p.hand === 'hammer' ? 2 : p.hand === 'rocket' ? 4 : 3;
+  // The last one thrown is no longer there to count from.
+  const at = all.includes(now) ? all.indexOf(now) : all.findIndex((n) => n > now) - +(step > 0);
+  const to = all[(at + step + all.length) % all.length];
+  if (to !== now) once.slot = to + 1;
+}
+/** From above: whoever does not aim looks where they walk. */
+function point(): void {
+  const { x, y } = pad.right, d = Math.hypot(x, y), l = pad.left, w = Math.hypot(l.x, l.y);
+  if (d > 0.25) points = { x: x / d, z: y / d, far: 2 + d * 11 };
+  else if (w > 0.25 && !pad.down('fire') && !pad.down('zoom')) points = { x: l.x / w, z: l.y / w, far: 7 };
+}
+/** Where that is on the ground: at an enemy or their car close to that line, if there is one. */
+function aimed(p: Person): [number, number] {
+  yaw = Math.atan2(points.x, -points.z);
+  const riding = p.car >= 0, away = riding ? 14 : points.far;
+  let at: [number, number] = [p.x + points.x * away, p.z + points.z * away], best = 0.17;
+  if (isToss(p.hand) && !riding) return at;
+  for (const o of [...sim.s.people.filter((q) => q.team !== p.team && q.hp > 0 && q.car < 0 && view.visible(q.id)), ...sim.s.cars.filter((c) => c.team !== p.team && c.hp > 0 && c.seats.some((id) => id >= 0))]) {
+    const dx = o.x - p.x, dz = o.z - p.z, off = Math.abs(Math.atan2(dx * points.z - dz * points.x, dx * points.x + dz * points.z));
+    if (off < best && Math.hypot(dx, dz) < (riding ? 30 : 17)) { best = off; at = [o.x, o.z]; }
+  }
+  return at;
+}
+/** At the wheel the view comes round behind the car, as long as nobody aims. What flies turns to where one looks. */
+function follow(dt: number): void {
+  const p = me(), c = p.car >= 0 && p.seat === 0 ? sim.s.cars[p.car] : null;
+  if (!c || CAR[c.kind].air || pad.right.x || pad.right.y || pad.down('fire') || pad.down('zoom') || Math.hypot(c.vx, c.vz) < 1 || pad.left.y > 0) return;
+  yaw += Math.atan2(Math.sin(c.yaw - yaw), Math.cos(c.yaw - yaw)) * Math.min(1, dt * 1.8);
 }
 
 // ---- input --------------------------------------------------------------------------------------
@@ -275,7 +344,7 @@ addEventListener('mousemove', (e) => {
   if (state !== 'play' || deploying || view.look !== 'eyes') return;
   // Some browsers report one huge jump when the lock begins.
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
-  const k = 0.00044 * chosen.sens * (me().zoom ? GUNS[me().hand].zoom! / 67 : 1);
+  const k = 0.00044 * chosen.sens * lens(me());
   yaw += e.movementX * k;
   pitch = Math.max(-1.45, Math.min(1.45, pitch - e.movementY * k));
 });
@@ -293,11 +362,11 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 /** One key for getting in and out and for work that takes a while: where there is both, a tap gets in and holding it works. */
 let usedAt = 0;
-const works = (p: Person): boolean => !!sim.pinNear(p) || (p.kit.job === 'engineer' && !!sim.cars.broken(p, 1.6));
+const works = (p: Person): boolean => !!sim.pinNear(p) || !!sim.cars.chore(p) || (p.kit.job === 'engineer' && (!!sim.cars.broken(p, 1.6) || !!sim.items.torn(p)));
 function useKey(down: boolean): void {
   if (state !== 'play' || deploying) return;
   const p = me();
-  if (down) { usedAt = performance.now(); if (p.car >= 0 || !works(p)) { once.enter = true; usedAt = 0; } } else if (usedAt && performance.now() - usedAt < 260) once.enter = true;
+  if (down) { usedAt = performance.now(); if (!works(p)) { once.enter = true; usedAt = 0; } } else if (usedAt && performance.now() - usedAt < 260) once.enter = true;
 }
 /**
  * In a car one looks from behind it, and the gun is somewhere else: finds what the cross is on and
@@ -346,6 +415,7 @@ function readThumbs(p: Person, i: Input): void {
   i.jump = hit('jump');
   i.reload = now.has('reload');
   i.use = now.has('use');
+  i.item = now.has('item');
   if (hit('use')) useKey(true); else if (held.has('use') && !now.has('use')) useKey(false);
   const riding = p.car >= 0;
   if (riding) { i.up = +now.has('jump') - +now.has('duck'); ducks = false; }
@@ -420,15 +490,18 @@ function toFoe(p: Person, to: number): number {
   }
   return dir;
 }
-/** Turns the view with the right thumb, once for each picture. Close to an enemy it turns slower and is drawn along a little. */
+/** Turns the view with the right thumb or stick, once for each picture. Close to an enemy it turns slower and is drawn along a little. */
 function turnView(dt: number): void {
-  const [dx, dy] = thumbs.turned(), p = me();
+  const p = me(), stick = pad.active, { x, y } = pad.right, d = Math.hypot(x, y);
+  // Of a finger it is the way it went, of a stick how fast to turn: small pushes turn slowly.
+  const [dx, dy] = stick ? [x * d ** 0.7 * dt * 700, y * d ** 0.7 * dt * 420] : thumbs.turned();
   if (view.look !== 'eyes' || p.hp <= 0) return;
-  let k = 0.00115 * chosen.sens * (p.zoom ? GUNS[p.hand].zoom! / 67 : 1);
-  if (thumbs.aimed || thumbs.pulled) for (const o of inSight(p)) {
+  const aims = stick ? d > 0 : !!thumbs.aimed;
+  let k = 0.00115 * chosen.sens * lens(p);
+  if (aims || (stick ? pad.left.x || pad.left.y : thumbs.pulled)) for (const o of inSight(p)) {
     const near = 0.035 + 0.5 / o.far;
     if (Math.abs(o.side) > near || Math.abs(o.up) > near) continue;
-    if (thumbs.aimed) k *= 0.6;
+    if (aims) k *= stick ? 0.45 : 0.6;
     const most = 0.45 * dt * (p.zoom ? 0.5 : 1);
     yaw += Math.max(-most, Math.min(most, o.side * 5 * dt));
     pitch += Math.max(-most, Math.min(most, o.up * 5 * dt));
@@ -443,8 +516,11 @@ function input(): Input {
   const p = me(), i = idle(yaw), on = (...c: string[]): number => +c.some((k) => keys.has(k));
   if (p.hp <= 0) { if (backTo !== null) { i.back = { at: backTo, kit: kit() }; backTo = null; } once = {}; return i; }
   if (touch) { readThumbs(p, i); Object.assign(i, once); once = {}; return i; }
-  const ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
-  i.run = !!on('ShiftLeft', 'ShiftRight');
+  const stick = pad.active, ahead = stick ? -pad.left.y : on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = stick ? pad.left.x : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+  i.fire = mouse.down || pad.down('fire');
+  i.zoom = mouse.right || pad.down('zoom');
+  if (i.fire || i.zoom || Math.hypot(ahead, right) < 0.6 || (view.look === 'eyes' && ahead < 0.3)) runs = false;
+  i.run = stick ? runs : !!on('ShiftLeft', 'ShiftRight');
   if (view.look === 'eyes') {
     i.mx = Math.sin(yaw) * ahead + Math.cos(yaw) * right;
     i.mz = -Math.cos(yaw) * ahead + Math.sin(yaw) * right;
@@ -454,20 +530,19 @@ function input(): Input {
     i.mz = -ahead;
     if (aim) {
       yaw = Math.atan2(aim[0] - p.x, -(aim[1] - p.z));
-      i.pitch = isToss(p.hand) ? throwAt(Math.hypot(aim[0] - p.x, aim[1] - p.z), !mouse.right, sim.eye(p)) : tiltTo(p, aim) - p.kick * 0.6;
+      i.pitch = isToss(p.hand) ? throwAt(Math.hypot(aim[0] - p.x, aim[1] - p.z), !i.zoom, sim.eye(p)) : tiltTo(p, aim) - p.kick * 0.6;
     }
     // From above one runs where the keys say and not where the mouse points, unless that is about the same.
-    if (i.run && (right || ahead) && !mouse.down) yaw = Math.atan2(right, ahead);
+    if (i.run && (right || ahead) && !i.fire) yaw = Math.atan2(right, ahead);
     i.yaw = yaw;
   }
-  i.fire = mouse.down;
-  i.zoom = mouse.right;
-  i.use = keys.has('KeyE');
-  i.reload = keys.has('KeyR');
-  i.duck = keys.has('KeyC');
+  i.use = keys.has('KeyE') || pad.down('use');
+  i.item = keys.has('KeyF') || pad.down('item');
+  i.reload = keys.has('KeyR') || pad.down('reload');
+  i.duck = keys.has('KeyC') || pad.down('duck');
   if (p.car >= 0) {
     if (view.look === 'eyes') i.drive = { go: ahead, turn: right };
-    i.up = on('Space') - on('KeyC');
+    i.up = Math.max(on('Space'), +pad.down('jump')) - +i.duck;
     aimCar(p, i);
   }
   Object.assign(i, once);
@@ -509,7 +584,7 @@ function hear(e: Event): void {
     const turn = view.look === 'eyes' ? yaw : 0, side = d < 0.5 ? 0 : (dx * Math.cos(turn) + dz * Math.sin(turn)) / d;
     sound.play(what, loud * (1 - d / far) ** 1.8, side * 0.85, d > 1 && !sim.ground.clear(ear.x, sim.eye(ear) + 0.3, ear.z, x, sim.ground.ground(x, z) + 1.3, z, true), tune);
   };
-  const by = 'id' in e ? sim.s.people[e.id] : null, own = by?.id === ME;
+  const by = 'id' in e && !(e.t === 'marked' && e.car) ? sim.s.people[e.id] : null, own = by?.id === ME;
   switch (e.t) {
     case 'shot': { const g = GUNS[e.gun], hush = g.mag > 0 && by!.car < 0 && sim.quiet(by!); at(hush ? 'hush' : g.noise, e.x, e.z, own ? 1 : 0.75, hush || !g.mag ? 9 : 34, g.tone); break; }
     case 'step': at('step', by!.x, by!.z, own ? 0.35 : by!.team ? 1 : 0.4, 10); break;
@@ -521,8 +596,17 @@ function hear(e: Event): void {
     case 'bounce': at('bounce', e.x, e.z, 0.8, 11); break;
     case 'boom': at(e.r > 4 ? 'blast' : 'boom', e.x, e.z, 1, 30 + e.r * 7); break;
     case 'break': at(e.what === 'house' ? 'crumble' : 'crack', e.x, e.z, e.what === 'house' ? 1 : 0.6, e.what === 'house' ? 60 : 22); break;
-    case 'burst': at('blast', e.x, e.z, 1, 70); break;
+    case 'burst': { at('blast', e.x, e.z, 1, 70); const { kind } = sim.s.cars[e.car]; if (kind === 'station' || kind === 'base') sound.play('relayOff', 0.8); break; }
+    case 'deployed': sound.play(sim.s.cars[e.car].team ? 'set' : 'relay', 0.8); break;
+    case 'loaded': case 'unloaded': at('crate', by!.x, by!.z, own ? 1 : 0.6, 12); break;
     case 'enter': case 'leave': at('door', by!.x, by!.z, own ? 1 : 0.5, 9); break;
+    case 'boost': at('boost', by!.x, by!.z, own ? 0.8 : 0.4, 8); break;
+    case 'up': at('shock', by!.x, by!.z, own || e.by === ME ? 1 : 0.6, 14); break;
+    case 'box': case 'built': at('crate', by!.x, by!.z, own ? 0.9 : 0.6, 12); break;
+    case 'got': if (own) sound.play('got', 0.6); break;
+    case 'chute': case 'cut': at('silk', by!.x, by!.z, own ? 0.9 : 0.5, 12); break;
+    case 'cannot': if (own) sound.play('no', 0.7); break;
+    case 'marked': if (e.by === ME || (!e.car && e.id === ME) || (e.car && e.id === ear.car)) sound.play(e.by === ME ? 'spot' : 'known'); break;
     case 'mend': at('mend', by!.x, by!.z, own ? 0.7 : 0.4, 9); break;
     case 'dent': if (e.by === ME) sound.play('clank', 0.7); else if (me().car === e.car) sound.play('clank', 1); break;
     case 'hit': if (own) sound.play('hurt'); else if (e.by === ME) sound.play(e.head ? 'head' : 'hit'); break;
@@ -544,23 +628,38 @@ function notice(e: Event): void {
     } else if (e.by === ME) hitT = 0.12;
   } else if (e.t === 'dent') { if (e.by === ME) hitT = 0.12; if (me().car === e.car && e.by >= 0) { hurtT = 0.25; const o = sim.s.people[e.by], p = me(); fromT = 1; fromAt = Math.atan2(o.x - p.x, -(o.z - p.z)); }
   } else if (e.t === 'shot') { const p = sim.s.people[e.id]; if (p.team && GUNS[e.gun].mag && (p.car >= 0 || (!sim.quiet(p) && p.kit.job !== 'sniper'))) spotted.set(p.id, 1.2); }
+  else if (e.t === 'deployed') { const { team } = sim.s.cars[e.car]; say(T.up1[team], team ? '' : T.up1[2], 3); }
+  else if (e.t === 'loaded' || e.t === 'unloaded') { if (e.id === ME) say(e.t === 'loaded' ? T.loaded : T.unloaded(Math.round(e.n)), '', 1.6); }
+  else if (e.t === 'burst' && (sim.s.cars[e.car].kind === 'base' || sim.s.cars[e.car].kind === 'station')) { const { team, kind } = sim.s.cars[e.car]; say(T.down1[kind as 'base' | 'station'][team], team || kind === 'base' ? T.noStation : T.blind, 3.5); }
   else if (e.t === 'burst') { if (e.by === ME && sim.s.cars[e.car].team) say(T.broke(T.cars[sim.s.cars[e.car].kind]), '', 1.6); }
-  else if (e.t === 'enter' && e.id === ME) { yaw = sim.s.cars[e.car].yaw; pitch = -0.08; say(T.cars[sim.s.cars[e.car].kind], touch ? '' : T.carHow[CAR[sim.s.cars[e.car].kind].air ?? 'wheels'], 4); }
-  else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) say(T.chute, '', 1.6); }
+  else if (e.t === 'enter' && e.id === ME) { yaw = sim.s.cars[e.car].yaw; pitch = -0.08; say(T.cars[sim.s.cars[e.car].kind], touch ? '' : pad.active ? pad.fill(T.carPad[CAR[sim.s.cars[e.car].kind].air ?? 'wheels']) : T.carHow[CAR[sim.s.cars[e.car].kind].air ?? 'wheels'], 4); }
+  else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) notice({ t: 'chute', id: ME }); }
   else if (e.t === 'kill') fell(e);
   else if (e.t === 'taken') say(e.team ? T.theyTook(NAMES[e.at]) : T.weTook(NAMES[e.at]), '', 2);
-  else if (e.t === 'lost' && e.team === 0) say(T.gone(NAMES[e.at]), '', 2);
+  else if (e.t === 'chute' && e.id === ME) say(T.chute, T.chuteOff(touch ? T.jump : pad.active ? pad.cap('south') : T.space.replace(/[ ()（）]/g, '')), 2);
+  else if (e.t === 'marked') { if (e.car ? me().car === e.id : e.id === ME) say(T.found, '', 1.8); }
+  else if (e.t === 'cannot' && e.id === ME) { if (me().kit.job === 'engineer' && me().item > 0) say('', T.noRoom, 0.8); }
+  else if (e.t === 'up') {
+    if (e.id === ME) { if (deploying || deadT > 0) comeIn(); say(T.upBy(name(sim.s.people[e.by])), '', 2); }
+    else if (e.by === ME) say(T.helped(name(sim.s.people[e.id])), '', 1.6);
+  } else if (e.t === 'lost' && e.team === 0) say(T.gone(NAMES[e.at]), '', 2);
   else if (e.t === 'back' && e.id === ME) {
-    deploying = false;
-    letGo();
-    body.classList.remove('choosing');
-    $('deploy').hidden = true;
+    comeIn();
     yaw = me().yaw;
     pitch = 0;
     night = false;
     stage.focus();
     if (!me().deaths) say(T.go, touch ? (view.look === 'eyes' ? T.goEyes : T.goAbove) : T.goHow, 3.5);
   }
+}
+/** Away with the panel, whether one came back or was helped up. */
+function comeIn(): void {
+  const was = deploying;
+  deploying = false;
+  letGo();
+  body.classList.remove('choosing');
+  $('deploy').hidden = true;
+  if (was && view.look === 'eyes') lock();
 }
 /** Only what concerns the player or happens close by, or the list would never stand still. */
 function fell(e: Event & { t: 'kill' }): void {
@@ -598,9 +697,10 @@ function hud(dt: number): void {
   $('mid').style.opacity = String(Math.max(0, Math.min(1, sayT * 2)));
   $('hurt').style.opacity = String(Math.max(0, hurtT * 1.4) + (up && p.hp < 25 ? 0.25 : 0));
   $('alive').hidden = !up;
-  $('score').hidden = !keys.has('Tab') || deploying;
-  if (!$('score').hidden && s.tick % 15 === 0 || (keys.has('Tab') && !$('score').innerHTML)) $('score').innerHTML = table(12);
-  if (!keys.has('Tab')) $('score').innerHTML = '';
+  const tab = keys.has('Tab') || (pad.active && pad.pull('up') > 0.5);
+  $('score').hidden = !tab || deploying;
+  if (!$('score').hidden && s.tick % 15 === 0 || (tab && !$('score').innerHTML)) $('score').innerHTML = table(12);
+  if (!tab) $('score').innerHTML = '';
   // A page that does not answer: white, then slowly back.
   $('white').style.opacity = String(up ? Math.min(1, p.white / 1.6) : 0);
   $('stuck').style.opacity = p.white > 1 ? '1' : '0';
@@ -609,7 +709,7 @@ function hud(dt: number): void {
   // In the middle of a cloud one sees little more than grey.
   const mist = view.night || !eyes || !up ? 0 : Math.max(0, ...s.clouds.map((c) => (sim.wide(c) - Math.hypot(c.x - p.x, c.z - p.z) - Math.max(0, p.y - c.y - 1) * 2) * 1.6));
   $('mist').style.opacity = String(Math.min(0.93, mist));
-  $('scope').hidden = !(eyes && p.zoom && GUNS[p.hand].blind && up && !sim.cars.mount(p));
+  $('scope').hidden = !(eyes && (p.glass || (p.zoom && GUNS[p.hand].blind)) && up && !sim.cars.mount(p));
 
   body.classList.toggle('fighting', up);
   if (!up) {
@@ -624,7 +724,7 @@ function hud(dt: number): void {
   motors(p, dt);
   // The cross opens as far as the next shot may stray.
   const cross = $('cross'), g = GUNS[p.hand];
-  cross.hidden = !eyes || (p.zoom && !!g.blind) || p.white > 1 || p.run || (p.car >= 0 && !sim.cars.bare(p) && !sim.cars.mount(p));
+  cross.hidden = !eyes || p.glass || (p.zoom && !!g.blind) || p.white > 1 || p.run || (p.car >= 0 && !sim.cars.bare(p) && !sim.cars.mount(p));
   if (!cross.hidden) {
     const gap = 4 + (Math.tan(sim.cars.mount(p) ? 0.012 : sim.error(p)) / Math.tan((70 / 2) * (Math.PI / 180))) * (innerHeight / 2), [l, r, u, d] = cross.children as unknown as HTMLElement[];
     l.style.left = `${-gap - 10}px`; r.style.left = `${gap}px`; u.style.top = `${-gap - 10}px`; d.style.top = `${gap}px`;
@@ -632,13 +732,15 @@ function hud(dt: number): void {
   }
   $('from').style.opacity = String(Math.max(0, fromT));
   $('from').style.transform = `rotate(${fromAt - (eyes ? yaw : 0)}rad)`;
-  const full = p.work > 0 ? p.work / TOOL.secs : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
+  const chore = sim.pinNear(p) ? null : sim.cars.chore(p);
+  const full = p.build > 0 ? p.build / ITEM.cover.secs : p.eyeT > 0 && p.eyed !== -1 && (p.glass || p.eyeT > 0.2) ? p.eyeT / (p.glass ? ITEM.glass.secs : ITEM.glass.scope) : p.work > 0 ? p.work / (chore ? HAUL.secs : TOOL.secs) : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
   bar.hidden = full <= 0;
   if (full > 0) (bar.firstElementChild as HTMLElement).style.width = `${Math.min(100, full * 100)}%`;
-  const near = sim.cars.near(p), hold = p.work <= 0 && works(p) ? (sim.pinNear(p) ? T.pin : T.mend) : '', key = touch ? '' : 'E  ';
-  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : T.fix) : '';
+  const near = sim.cars.near(p), hold = p.work <= 0 && works(p) ? (sim.pinNear(p) ? T.pin : chore ? T.chores[chore.what][0] : T.mend) : '', key = touch ? '' : '[E]  ';
+  const fallen = p.kit.job === 'medic' && p.car < 0 && p.item > 0 && p.cool <= 0 ? sim.items.fallen(p) : null;
+  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : fallen ? T.canHelp(name(fallen)) : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : chore ? T.chores[chore.what][1] : T.fix) : hauls(p);
   $('tip').hidden = !tip;
-  text('tip', tip);
+  text('tip', told(tip));
 
   if (touch) buttons(p);
   const n = sim.flagAt(p), take = $('take');
@@ -653,13 +755,28 @@ function hud(dt: number): void {
   }
   if ((radarT -= dt) <= 0) { radarT = 0.066; spy(); radar($<HTMLCanvasElement>('radar')); }
 }
+/** What to do next with the base or a truck, and what the station next to one has left. */
+function hauls(p: Person): string {
+  const c = p.car >= 0 ? sim.s.cars[p.car] : null, to = sim.cars.station(0);
+  if (!c) return to && sim.cars.gap(to, p.x, p.z) < HAUL.r ? T.store(Math.round(to.load), HAUL.most) : '';
+  if (c.kind === 'truck' && c.seats[0] < 0) return T.truckWho;
+  if (p.seat || Math.hypot(c.vx, c.vz) > 5) return '';
+  if (c.kind === 'base') return sim.cars.site(c) < 0 ? T.baseHow : T.baseWho;
+  if (c.kind !== 'truck') return '';
+  if (c.load < 1) return inside(HOME[0], c.x, c.z) ? T.truckWho : T.truckFill;
+  return !to ? T.truckNone : sim.cars.gap(to, c.x, c.z) < HAUL.r ? (p.kit.job === 'support' ? T.store(Math.round(to.load), HAUL.most) : T.truckWho) : T.truckGo(Math.round(c.load));
+}
 /** Shows on the buttons what they do right now. */
 const pads = Object.fromEntries([...document.querySelectorAll<HTMLElement>('#pad [data-b]')].map((b) => [b.dataset.b!, b]));
 let padKey = '';
 function buttons(p: Person): void {
-  const g = GUNS[p.hand], car = p.car >= 0 ? sim.s.cars[p.car] : null, near = sim.cars.near(p), can = !!car || !!near || works(p), key = `${p.car}${p.seat}${near?.id}${car?.seats}${works(p)}${p.kit.job}${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
+  const g = GUNS[p.hand], what = ITEMS[p.kit.job], car = p.car >= 0 ? sim.s.cars[p.car] : null, near = sim.cars.near(p), can = !!car || !!near || works(p), key = `${p.item}/${Math.ceil(p.cool)}/${p.rush > 0}/${what === 'shock' && !!sim.items.fallen(p)}${p.car}${p.seat}${near?.id}${car?.seats}${works(p)}${sim.cars.chore(p)?.what}${p.kit.job}${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
   if (key === padKey) return;
   padKey = key;
+  pads.item.hidden = !!car;
+  pads.item.replaceChildren(icon(what), T.items[what][2], ...(p.cool > 0 ? [` ${Math.ceil(p.cool)}`] : what === 'glass' ? [] : [` ×${p.item}`]));
+  pads.item.classList.toggle('none', what !== 'glass' && (!p.item || p.cool > 0));
+  pads.item.classList.toggle('stay', p.rush > 0 || !!sim.items.fallen(p) && what === 'shock' && p.item > 0 && p.cool <= 0);
   const slots: (Arm | null)[] = [p.kit.main, p.kit.pistol, 'hammer', p.kit.toss, p.kit.job === 'engineer' ? 'rocket' : null];
   for (let n = 0; n < 5; n++) {
     const b = pads[`slot${n + 1}`], w = slots[n], seat = car ? CAR[car.kind].seats[n] : null;
@@ -673,7 +790,9 @@ function buttons(p: Person): void {
   pads.jump.textContent = heli ? T.up : T.jump;
   pads.duck.textContent = heli ? T.down : T.duck;
   pads.use.textContent = car ? T.out : near ? T.in : sim.pinNear(p) ? T.use : T.fix;
-  pads.use.classList.toggle('both', !!near && works(p));
+  const chore = sim.pinNear(p) ? null : sim.cars.chore(p);
+  if (chore) pads.use.textContent = T.chores[chore.what][1];
+  pads.use.classList.toggle('both', (!!near || !!car) && works(p));
   pads.zoom.hidden = !g.zoom && !g.alt && !(isToss(p.hand) && p.hand !== 'pinMine' && view.look === 'eyes');
   if (car && !own) pads.zoom.hidden = !second;
   pads.zoom.textContent = g.zoom ? T.zoom : g.alt === 'quiet' ? T.quiet : g.alt ? T.burst : T.lob;
@@ -725,16 +844,22 @@ function belt(p: Person): void {
     if (html !== beltKey) { beltKey = html; $('ammo').innerHTML = html; $('belt').textContent = ''; }
     return;
   }
-  const a = p.ammo[p.hand], key = `${p.hand}${a?.mag}/${a?.spare}/${p.bag}/${a?.alt}/${night}/${p.reload > 0}/${p.deaths}/${p.car}/${p.ammo.rocket ? p.ammo.rocket.mag + p.ammo.rocket.spare : ''}`;
+  const what = ITEMS[p.kit.job], a = p.ammo[p.hand], key = `${p.item}/${Math.ceil(p.cool)}/${Math.ceil(p.rush)}/${p.hand}${a?.mag}/${a?.spare}/${p.bag}/${a?.alt}/${night}/${p.reload > 0}/${p.deaths}/${p.car}/${p.ammo.rocket ? p.ammo.rocket.mag + p.ammo.rocket.spare : ''}/${pad.active}${pad.kind}`;
   if (key === beltKey) return;
   beltKey = key;
   $('ammo').innerHTML = `<small>${wordsOf(p.hand)[0]}${a?.alt ? (GUNS[p.hand].alt === 'quiet' ? T.isQuiet : T.isBurst) : ''}</small> ${p.reload > 0 ? `<b>${T.loading}</b>` : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : isToss(p.hand) ? `<b>${p.bag}</b>` : ''}`;
   const box = $('belt');
   box.textContent = '';
   const line = (n: string, g: Arm | null, words = ''): void => { const d = document.createElement('div'); if (g === p.hand) d.className = 'in'; d.append(g ? icon(g) : words, n); box.append(d); };
-  if (p.gear === 'night') line('', null, night ? T.nightOn : T.nightOff);
+  if (p.gear === 'night') line('', null, told(night ? T.nightOn : T.nightOff));
   if (p.gear === 'tool') line('', null, T.hasTool);
   if (p.car >= 0) return;
+  // What the job has for itself, with its own key.
+  const own = document.createElement('div');
+  own.className = p.rush > 0 ? 'own in' : 'own';
+  own.append(icon(what), T.items[what][0], ` ${p.rush > 0 ? `${Math.ceil(p.rush)} s` : p.cool > 0 && p.item ? `${Math.ceil(p.cool)} s` : what === 'glass' ? '' : `×${p.item}`} `);
+  const cap = document.createElement('b'); cap.textContent = pad.active ? pad.cap('down') : 'F'; own.append(cap);
+  box.append(own);
   line('1', p.kit.main); line('2', p.kit.pistol); line('3', 'hammer');
   if (p.bag) line(p.bag > 1 ? `4  ×${p.bag}` : '4', p.kit.toss);
   const r = p.ammo.rocket;
@@ -742,9 +867,12 @@ function belt(p: Person): void {
 }
 function deployHud(dt: number): void {
   if (!sim.open(0, spot)) spot = -1;
+  const d = me().down, near = d > 0 ? sim.items.medic(me()) : null;
+  $('rescue').hidden = d <= 0;
+  if (d > 0) text('rescue', T.waits(Math.ceil(d), near && near.d < 60 ? Math.round(near.d) : null));
   const left = Math.ceil(me().back), go = $<HTMLButtonElement>('enter');
   go.disabled = left > 0;
-  text('enter', left > 0 ? T.wait(left) : T.from(spot < 0 ? null : NAMES[spot]) + (touch ? '' : T.space));
+  text('enter', left > 0 ? T.wait(left) : T.from(spot < 0 ? null : NAMES[spot]) + (touch ? '' : pad.active ? ` (${pad.cap('north')})` : T.space));
   for (const { at, b } of places) {
     const t = at < 0 ? '0' : String(sim.s.posts[at].team ?? '-'), open = String(+sim.open(0, at));
     if (b.dataset.t !== t) b.dataset.t = t;
@@ -755,7 +883,7 @@ function deployHud(dt: number): void {
 }
 
 // ---- the map in the corner -------------------------------------------------------------------------
-/** Enemies that a team-mate sees or that shot, and for how much longer they show. */
+/** Enemies that a team-mate sees or that shot, and for how much longer they show. Without a station there are none. */
 const spotted = new Map<number, number>();
 let turn = 0;
 /** Floors of all houses when the plan was drawn. It is drawn again when some came down. */
@@ -763,6 +891,8 @@ let planned = 0;
 const plans = new Map<number, HTMLCanvasElement>();
 /** Goes through a part of the enemies each time, because looking for all of them costs too much. */
 function spy(): void {
+  // Only a station brings together what everybody sees.
+  if (!sim.cars.station(0)) { spotted.clear(); return; }
   for (const [id, t] of spotted) if (t <= 0 || sim.s.people[id].hp <= 0) spotted.delete(id); else spotted.set(id, t - 0.066);
   const { people } = sim.s, size = sim.size;
   for (let n = 0; n < 6; n++) {
@@ -789,18 +919,32 @@ function radar(el: HTMLCanvasElement): void {
   });
   // Cars are arrows, ours always and theirs while somebody knows of them.
   for (const q of s.cars) {
-    if (q.hp <= 0 || (q.team && !q.seats.some((id) => id >= 0 && spotted.has(id)))) continue;
+    if (q.hp <= 0 || (q.team && q.marked <= 0 && !q.seats.some((id) => id >= 0 && spotted.has(id)))) continue;
+    // What everything hangs on is larger, with a sign of its own.
+    if (q.kind === 'station' || q.kind === 'base') {
+      const u = r * (q.kind === 'station' ? 2.6 : 2);
+      if (q.kind === 'station' && !q.team) { c.strokeStyle = '#ffe14d'; c.lineWidth = r * 0.3; c.beginPath(); c.arc(q.x * k, q.z * k, (HAUL.r + 1.6) * k, 0, 7); c.stroke(); }
+      dot(q.x, q.z, '#fff', u * 1.2); dot(q.x, q.z, TEAM_COLOR[q.team], u);
+      c.fillStyle = '#fff';
+      if (q.kind === 'station') for (const n of [-1, 0, 1]) c.fillRect(q.x * k + n * u * 0.45 - u * 0.12, q.z * k - (n ? 0.2 : 0.62) * u, u * 0.24, (n ? 0.75 : 1.17) * u); else { c.fillRect(q.x * k - u * 0.6, q.z * k - u * 0.3, u * 1.2, u * 0.6); }
+      continue;
+    }
     c.save();
     c.translate(q.x * k, q.z * k);
     c.rotate(q.yaw);
-    c.fillStyle = TEAM_COLOR[q.team];
+    c.fillStyle = q.kind === 'truck' && !q.team ? '#ffe14d' : TEAM_COLOR[q.team];
     c.strokeStyle = q.seats[0] >= 0 ? '#fff' : '#0b0f1a';
     c.lineWidth = r * 0.45;
     const u = r * (CAR[q.kind].long > 3 ? 1.9 : 1.4), v = CAR[q.kind].air ? u * 1.05 : u * 0.7;
     c.beginPath(); c.moveTo(0, -u * 1.25); c.lineTo(v, u); if (CAR[q.kind].air) c.lineTo(0, u * 0.4); c.lineTo(-v, u); c.closePath(); c.stroke(); c.fill();
     c.restore();
   }
-  for (const id of spotted.keys()) { const o = s.people[id]; if (o.car < 0) dot(o.x, o.z, TEAM_COLOR[1]); }
+  for (const id of spotted.keys()) { const o = s.people[id]; if (o.car < 0 && o.marked <= 0) dot(o.x, o.z, TEAM_COLOR[1]); }
+  // Whom a sniper found has a white rim.
+  for (const o of s.people) if (o.team && o.hp > 0 && o.car < 0 && o.marked > 0) { dot(o.x, o.z, '#fff', r * 1.55); dot(o.x, o.z, TEAM_COLOR[1], r * 1.1); }
+  // Team-mates who can still be helped up, for those who can do it.
+  if (me().kit.job === 'medic') for (const q of s.people) if (!q.team && q.hp <= 0 && q.down > 0 && q.id !== ME) { c.fillStyle = '#fff'; c.fillRect((q.x - 0.4) * k, (q.z - 1.3) * k, 0.8 * k, 2.6 * k); c.fillRect((q.x - 1.3) * k, (q.z - 0.4) * k, 2.6 * k, 0.8 * k); }
+  for (const b of s.boxes) if (!b.team) { c.fillStyle = '#ffe14d'; c.fillRect((b.x - 0.8) * k, (b.z - 0.6) * k, 1.6 * k, 1.2 * k); }
   for (const q of s.people) if (q.team === 0 && q.hp > 0 && q.car < 0 && q.id !== ME) dot(q.x, q.z, q.squad === 0 ? '#ffe14d' : '#6fb4ff');
   const p = me();
   if (p.hp <= 0) return;
@@ -819,8 +963,9 @@ let pilot = false;
 const loop = new Loop((dt) => {
   const now = performance.now(), gap = now - before;
   before = now;
+  command(dt);
   if (state !== 'play' || !sim) return;
-  if (view.look === 'eyes' && !locked && !touch && !deploying && mouse.inside) {
+  if (view.look === 'eyes' && !locked && !touch && !pad.active && !deploying && mouse.inside) {
     // No lock here: near the edge of the window the view keeps turning.
     const e = (mouse.x / innerWidth) * 2 - 1;
     if (Math.abs(e) > 0.75) yaw += Math.sign(e) * (Math.abs(e) - 0.75) * 10 * dt;
@@ -828,9 +973,10 @@ const loop = new Loop((dt) => {
   if (touch && !deploying) turnView(dt);
   loop.steps(dt, () => {
     if (state !== 'play') return;
-    if (!touch) aim = view.look === 'above' && !deploying ? view.point(mouse.x, mouse.y, me().car >= 0 ? sim.ground.ground(me().x, me().z) : me().y) : null;
+    if (!touch) aim = view.look === 'above' && !deploying ? pad.active ? aimed(me()) : view.point(mouse.x, mouse.y, me().car >= 0 ? sim.ground.ground(me().x, me().z) : me().y) : null;
     const all = bots.think(pilot ? [] : [ME]);
     if (!pilot) all[ME] = input();
+    pad.flush();
     if (leave && me().hp > 0) { leave = false; why = ''; sim.quit(ME); }
     sim.step(all);
     view.tell(sim.events, sim, ME);
@@ -851,13 +997,21 @@ const loop = new Loop((dt) => {
   rate(gap, rules, performance.now() - now);
 });
 
+/** What the page says about keys or buttons. */
+function hints(): void {
+  body.classList.toggle('gamepad', pad.active);
+  $('garage').replaceChildren(...[...(chosen.vehicles ? CARS : []), 'base' as const, 'truck' as const].map((k) => { const d = document.createElement('div'); d.append(icon(k), T.cars[k], ` ×${CAR[k].seats.length}`); d.title = T.seats(CAR[k].seats.length); return d; }));
+  $('intro').innerHTML = withCars(T.intro, chosen.vehicles);
+  $('hands').replaceChildren(...T.hands.map(line));
+  $('keys').replaceChildren(...(pad.active ? T.pad.map(([b, what]) => [pad.fill(b), what]) : T.keys).map(line));
+  text('about', told(T.jobs[chosen.job].join(T.colon)));
+}
+const line = ([key, what]: string[]): HTMLElement => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, withCars(what, chosen.vehicles)); return li; };
 /** Puts the words of this language into the page. */
 function words(): void {
   type Plain = 'title';
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as Plain];
-  $('intro').innerHTML = T.intro;
-  $('garage').replaceChildren(...CARS.map((k) => { const d = document.createElement('div'); d.append(icon(k), T.cars[k], ` ×${CAR[k].seats.length}`); d.title = T.seats(CAR[k].seats.length); return d; }));
-  for (const id of ['hands', 'keys'] as const) $(id).replaceChildren(...T[id].map(([key, what]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, what); return li; }));
+  hints();
   for (const b of $('looks').querySelectorAll('button')) b.textContent = T.looks[b.dataset.look as Look];
   for (const b of $('set-size').querySelectorAll('button')) b.textContent = T.versus(Number(b.dataset.v));
   // On the website, <html data-hall> says where the list of games is.
@@ -874,6 +1028,9 @@ function choices(sheet: HTMLImageElement): void {
     for (const b of all) b.addEventListener('click', () => { Object.assign(chosen, { [key]: key === 'size' ? Number(b.dataset.v) : b.dataset.v }); save(); show(); });
     show();
   }
+  const rides = [...$('set-vehicles').querySelectorAll('button')], ridden = (): void => rides.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === chosen.vehicles)));
+  for (const b of rides) b.addEventListener('click', () => { chosen.vehicles = b.dataset.v === 'on'; save(); ridden(); hints(); });
+  ridden();
   const box = $('cast'), show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); text('who', T.hero(HERO_WORDS[LANG][CAST[chosen.hero]][0])); };
   CAST.forEach((id, i) => {
     const b = document.createElement('button');
@@ -914,4 +1071,4 @@ setTouch(touch);
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { busyline: { get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get view() { return view; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });
+Object.assign(window, { busyline: { get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, get spots() { return [...spotted.keys()]; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });
