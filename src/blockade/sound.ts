@@ -7,7 +7,7 @@ import { KM } from './data';
 const takes = (name: string): string[] => Object.keys(GUNS).filter((k) => k === name || k.startsWith(`${name}-`)).map((k) => GUNS[k]);
 
 const NOTES = {
-  dd: takes('dd'), ca: takes('ca'), bb: takes('bb'), far: takes('far'), over: takes('over'), splash: takes('splash'), hit: takes('hit'), deep: takes('bb'),
+  dd: takes('dd'), ca: takes('ca'), bb: takes('bb'), cv: takes('dd'), flak: takes('dd'), far: takes('far'), over: takes('over'), splash: takes('splash'), hit: takes('hit'), deep: takes('bb'),
   small: [['hiss', 3800, 200, 0.12, 0.25], ['square', 240, 80, 0.06, 0.06]],
   clang: [['triangle', 620, 540, 0.3, 0.2], ['triangle', 910, 800, 0.22, 0.12]],
   mark: [['triangle', 1200, 1200, 0.05, 0.16]],
@@ -23,6 +23,9 @@ const NOTES = {
   pick: [['triangle', 420, 520, 0.05, 0.14]],
   use: [['sine', 300, 700, 0.2, 0.16]],
   dry: [['square', 170, 150, 0.05, 0.08]],
+  // Paper through the air, and paper that is torn.
+  whoosh: [['hiss', 400, 2200, 0.7, 0.3], ['hiss', 900, 3200, 0.5, 0.2, 0.25]],
+  tear: [['hiss', 5200, 1400, 0.16, 0.3], ['hiss', 3000, 700, 0.2, 0.22, 0.12]],
   won: [['triangle', 523, 523, 0.18, 0.2], ['triangle', 659, 659, 0.18, 0.2, 0.16], ['triangle', 784, 1046, 0.6, 0.22, 0.32]],
   lost: [['sawtooth', 240, 60, 0.9, 0.14]],
 } satisfies Record<string, (Note | Hiss)[] | string[]>;

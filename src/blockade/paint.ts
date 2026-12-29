@@ -33,3 +33,11 @@ export const foam = (): HTMLCanvasElement => canvas(128, 128, (g) => { for (let 
 export const bow = (): HTMLCanvasElement => canvas(256, 512, (g, w, h) => {
   for (let i = 0; i < 1500; i++) { const t = rnd() ** 0.8, s = rnd() < 0.5 ? -1 : 1, x = w / 2 + s * (14 + t * 96 - rnd() ** 2 * 18), y = 10 + t * (h - 24), a = (1 - t) * 0.8 * rnd() + 0.03; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, y, 1.6 + rnd() * 4, 3 + rnd() * 9, s * -0.24, 0, 7); g.fill(); }
 });
+/** A flight deck from the stern at the bottom to the bow at the top. */
+export const runway = (): HTMLCanvasElement => canvas(128, 768, (g, w, h) => {
+  g.fillStyle = '#59657c'; g.fillRect(0, 0, w, h); g.fillStyle = '#525e74'; for (let y = 0; y < h; y += 24) g.fillRect(0, y, w, 2);
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(6, 6, w - 12, h - 12); g.lineWidth = 5; g.setLineDash([30, 20]); g.beginPath(); g.moveTo(w / 2, 20); g.lineTo(w / 2, h - 20); g.stroke();
+  // Wires to land on, and an arrow to take off by: the pointer of a mouse.
+  g.fillStyle = '#9aa5b8'; for (let y = h - 90; y > h - 270; y -= 34) g.fillRect(8, y, w - 16, 3);
+  g.fillStyle = '#ffd43b'; g.beginPath(); g.moveTo(64, 46); g.lineTo(100, 118); g.lineTo(72, 108); g.lineTo(72, 146); g.lineTo(56, 146); g.lineTo(56, 108); g.lineTo(28, 118); g.fill();
+});

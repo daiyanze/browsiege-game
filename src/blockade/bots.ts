@@ -1,11 +1,12 @@
 // The computer's captains. They know what their team sees and nothing else, and act through an
 // `Order` like the player.
-import { CLOSE, EDGE, FULL, HULL, HZ, KM, LEVELS, TORP_SEEN, type Ammo } from './data';
+import { glide, type Fly, type Squad } from './air';
+import { CLOSE, DROP, EDGE, FULL, GUARD, HULL, HZ, KM, LEVELS, PLANES, SQUAD, TORP_SEEN, WING, type Ammo, type Plane } from './data';
 import { idle, wrap, type Order, type Ship, type Sim } from './sim';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 /** How far from the foe each likes to be, as a share of what its guns reach. */
-const LIKES = { dd: 0.62, ca: 0.62, bb: 0.52 };
+const LIKES = { dd: 0.62, ca: 0.62, bb: 0.52, cv: 1 };
 
 export class Mind {
   /** Which group it sails with, for those who do not know of us yet. */
@@ -30,6 +31,8 @@ export class Mind {
   /** How far beside its way it steers because of a shore. */
   safe: number | null = null;
   still = 0;
+  /** A carrier's planes: whom they go for, from where, and whether they are on their way in. */
+  prey = -1; from: [number, number] = [0, 0]; inbound = false; err = [0, 0]; again = 0;
   constructor(sim: Sim, s: Ship) {
     this.side = sim.rng.next() < 0.5 ? 1 : -1;
     this.goal = this.way = [s.x, s.z];
@@ -42,9 +45,10 @@ export class Mind {
 
 export function think(sim: Sim, s: Ship, m: Mind): Order {
   const o = m.order, lv = LEVELS[sim.few && !s.team ? Math.max(1, sim.set.level) : sim.set.level];
-  o.fire = 0; o.torp = null; o.control = false; o.use = [false, false];
+  o.fire = 0; o.torp = null; o.control = false; o.use = [false, false]; o.fly = null;
   if (m.next-- <= 0) { m.next = 20; plan(sim, s, m, lv); }
   steer(sim, s, m, lv);
+  if (s.kind === 'cv') o.fly = lead(sim, s, m, lv);
   shoot(sim, s, m, lv);
   care(sim, s, m, o);
   return o;
@@ -62,11 +66,12 @@ function plan(sim: Sim, s: Ship, m: Mind, lv: (typeof LEVELS)[number]): void {
   for (const f of foes) {
     const d = Math.hypot(f.x - s.x, f.z - s.z);
     if (d > sim.range(s) * 1.25) continue;
-    const v = (d > sim.range(s) ? -1 : 0) - d / g.range + (1 - f.hp / f.max) * 0.5 + (f.id === m.foe ? 0.35 : 0) + (s.kind === 'dd' && f.kind === 'dd' ? 0.35 : 0) + (s.kind === 'ca' && f.kind === 'dd' ? 0.3 : 0) + (s.kind === 'bb' && f.kind === 'ca' ? 0.25 : 0) - (s.kind === 'bb' && f.kind === 'dd' && d > 5 * KM ? 0.3 : 0);
+    const v = (d > sim.range(s) ? -1 : 0) - d / g.range + (1 - f.hp / f.max) * 0.5 + (f.id === m.foe ? 0.35 : 0) + (s.kind === 'dd' && f.kind === 'dd' ? 0.35 : 0) + (s.kind === 'ca' && f.kind === 'dd' ? 0.3 : 0) + (s.kind === 'bb' && f.kind === 'ca' ? 0.25 : 0) - (s.kind === 'bb' && f.kind === 'dd' && d > 5 * KM ? 0.3 : 0) + (f.kind === 'cv' ? 0.3 : 0);
     if (v > best) { best = v; foe = f; }
   }
   if ((foe?.id ?? -1) !== m.foe) { m.foe = foe?.id ?? -1; m.salvos = 0; m.waited = lv.react * HZ * (0.7 + rng.next() * 0.6); m.off = [rng.range(-1, 1), rng.range(-1, 1)]; }
 
+  if (s.kind === 'cv') { keep(sim, s, m, foes); return; }
   // Where to go.
   const near = foes.reduce<Ship | null>((a, f) => (!a || Math.hypot(f.x - s.x, f.z - s.z) < Math.hypot(a.x - s.x, a.z - s.z) ? f : a), null);
   const late = sim.left < 420 ? 0.8 : 1, ring = sim.ring;
@@ -116,13 +121,18 @@ function steer(sim: Sim, s: Ship, m: Mind, lv: (typeof LEVELS)[number]): void {
   }
   if (m.dodge !== null) want = m.dodge;
   else {
+    // Towards planes that come: then their torpedoes pass along the sides and bombs meet the narrow way.
+    if (((s.id * 3) % 10) / 10 < lv.dodge) for (const q of sim.air.squads) if (q.team !== s.team && q.seen && !q.home) {
+      const dx = q.x - s.x, dz = q.z - s.z, d = Math.hypot(dx, dz);
+      if (d < 130 && Math.abs(wrap(Math.atan2(-dx, dz) - q.yaw)) < 0.5) { want = Math.atan2(dx, -dz); if (Math.abs(wrap(want - s.yaw)) > 1.9) want += Math.PI; break; }
+    }
     // Not into one's own.
     for (const f of sim.ships) {
       if (f === s || !f.alive) continue;
       const dx = f.x - s.x, dz = f.z - s.z, d = Math.hypot(dx, dz), room = (h.long + HULL[f.kind].long) * 0.9 + 6;
       if (d > room) continue;
       const rel = wrap(Math.atan2(dx, -dz) - s.yaw);
-      if (Math.abs(rel) < 1.5) { want = s.yaw - (Math.sign(rel) || 1) * 0.9; if (d < room * 0.6 && Math.abs(rel) < 0.7) bell = 2; }
+      if (Math.abs(rel) < 1.5) { want = s.yaw - (Math.sign(rel) || 1) * 0.9; if (s.id > f.id && d < room * 0.6 && Math.abs(rel) < 0.7) bell = 2; }
     }
     // A little to and fro under fire, so that shells miss.
     if (s.seen > 0 && m.foe >= 0) want += Math.sin(sim.tick / (HZ * (s.kind === 'dd' ? 2.6 : 5)) + s.id) * (s.kind === 'dd' ? 0.55 : 0.3) * lv.dodge;
@@ -200,6 +210,7 @@ function care(sim: Sim, s: Ship, m: Mind, o: Order): void {
   HULL[s.kind].skills.forEach(([k], i) => {
     const c = s.skills[i];
     if (!c.left || c.on || c.wait) return;
+    if (k === 'guard') o.use[i] = sim.air.squads.some((q) => q.team !== s.team && q.seen && !q.home && sim.alive(s.team).some((f) => Math.hypot(q.x - f.x, q.z - f.z) < 170 && Math.hypot(f.x - s.x, f.z - s.z) < GUARD.radius));
     if (k === 'heal') o.use[i] = s.hp / s.max < 0.78 && (s.hp / s.max < 0.5 || !s.fires.length);
     if (k === 'smoke') o.use[i] = s.seen > 0 && sim.tick - m.hurt < HZ * 2 && s.hp / s.max < 0.75;
     if (k === 'boost') o.use[i] = s.seen > 0 || (m.foe >= 0 && s.tubes.some((t) => !t));
@@ -207,3 +218,79 @@ function care(sim: Sim, s: Ship, m: Mind, o: Order): void {
     if (k === 'spotter') o.use[i] = m.foe < 0 ? false : Math.hypot(sim.ships[m.foe].x - s.x, sim.ships[m.foe].z - s.z) > HULL.bb.guns.range;
   });
 }
+
+// ---- carriers ------------------------------------------------------------------------------------------
+/** A carrier stays behind the others, away from any foe, and near enough for its planes. */
+function keep(sim: Sim, s: Ship, m: Mind, foes: Ship[]): void {
+  const near = foes.reduce<Ship | null>((a, f) => (!a || Math.hypot(f.x - s.x, f.z - s.z) < Math.hypot(a.x - s.x, a.z - s.z) ? f : a), null), ours = sim.alive(s.team).filter((f) => f !== s), k = s.team ? -1 : 1;
+  if (near && Math.hypot(near.x - s.x, near.z - s.z) < 12 * KM) {
+    // Away, but not into a corner: more along the edge the closer it is.
+    const a = Math.atan2(s.x - near.x, s.z - near.z), edge = Math.max(Math.abs(s.x), Math.abs(s.z)) > EDGE - 110, turn = m.side * (edge ? 1.5 : 0.35);
+    const lim = EDGE - 100; m.goal = spot(sim, clamp(s.x + Math.sin(a + turn) * 190, -lim, lim), clamp(s.z + Math.cos(a + turn) * 190, -lim, lim));
+    if (edge && sim.rng.next() < 0.03) m.side = -m.side as 1 | -1;
+  } else if (Math.hypot(m.goal[0] - s.x, m.goal[1] - s.z) < 70 || sim.tick < 40 || sim.rng.next() < 0.01) {
+    const n = ours.length || 1, x = ours.reduce((q, f) => q + f.x, 0) / n, z = ours.length ? ours.reduce((q, f) => q + f.z, 0) / n : s.z;
+    m.goal = spot(sim, x * 0.7 + sim.rng.range(-130, 130), clamp(z + k * 210, -EDGE + 60, EDGE - 60) + sim.rng.range(-40, 40));
+  }
+  if (sim.ring < 900 && Math.hypot(...m.goal) > sim.ring * 0.85) { const q = (sim.ring * 0.7) / Math.hypot(...m.goal); m.goal = spot(sim, m.goal[0] * q, m.goal[1] * q); }
+  m.way = sim.ways.next(s.x, s.z, ...m.goal);
+}
+/** How good a target is for a squadron: near, by itself, and of the kind that sort is good against. */
+const GOOD: Record<Plane, Record<Ship['kind'], number>> = { rocket: { dd: 1, ca: 0.3, bb: -0.4, cv: 0.2 }, torp: { dd: -0.6, ca: 0.4, bb: 0.9, cv: 1 }, bomb: { dd: 0, ca: 0.8, bb: 0.6, cv: 0.9 } };
+function prey(sim: Sim, from: { x: number; z: number }, team: number, what: Plane, now: number): [Ship | null, number] {
+  let best: Ship | null = null, most = -Infinity;
+  const foes = sim.ships.filter((f) => f.alive && f.team !== team && f.seen > 0);
+  for (const f of foes) {
+    const flak = foes.reduce((n, o) => n + (Math.hypot(o.x - f.x, o.z - f.z) < HULL[o.kind].flak.range * 0.8 ? HULL[o.kind].flak.hit : 0), 0);
+    const v = GOOD[what][f.kind] - Math.hypot(f.x - from.x, f.z - from.z) / 700 - flak / 320 + (1 - f.hp / f.max) * 0.7 + (f.id === now ? 0.35 : 0);
+    if (v > most) { most = v; best = f; }
+  }
+  return [best, most];
+}
+/** What the captain tells the planes. */
+function lead(sim: Sim, s: Ship, m: Mind, lv: (typeof LEVELS)[number]): Fly {
+  const o = glide(), q = sim.air.of(s), h = sim.air.hangars.get(s.id)!;
+  if (!m.awake) return o;
+  if (!q) {
+    m.prey = -1; m.inbound = false;
+    if (sim.tick < m.again) return o;
+    // The sort that has the best target, or whatever is ready to go and look for some.
+    let best = -Infinity;
+    for (const p of PLANES) { if (h.ready[p] < SQUAD.flight * 2) continue; const v = prey(sim, s, s.team, p, -1)[1], w = Math.max(v, -5) + h.ready[p] * 0.04 + sim.rng.next() * 0.3; if (w > best) { best = w; o.launch = p; } }
+    m.again = sim.tick + HZ * 2 * (1 + lv.react);
+    return o;
+  }
+  if (q.home) return o;
+  const w = WING[q.what], [f] = prey(sim, q, s.team, q.what, m.prey);
+  if (!f) {
+    // Nobody in sight: to where they come from.
+    m.prey = -1;
+    if ((sim.tick + s.id) % (HZ * 6) === 0 || Math.hypot(m.from[0] - q.x, m.from[1] - q.z) < 60) m.from = [sim.rng.range(-420, 420), (s.team ? 1 : -1) * sim.rng.range(-80, 480)];
+    o.turn = to(q, ...m.from);
+    return o;
+  }
+  if (f.id !== m.prey || (!m.inbound && sim.tick % 30 === 0)) {
+    if (f.id !== m.prey) m.inbound = false;
+    m.prey = f.id;
+    // Torpedoes from the side, bombs and rockets along the ship, from whichever end is nearer.
+    const a = f.yaw + (q.what === 'torp' ? Math.PI / 2 : 0), n = Math.sin(a), c = -Math.cos(a), side = (q.x - f.x) * n + (q.z - f.z) * c > 0 ? 1 : -1, d = q.what === 'torp' ? 175 : 135;
+    m.from = [f.x + n * side * d, f.z + c * side * d];
+  }
+  const far = Math.hypot(f.x - q.x, f.z - q.z);
+  if (!m.inbound) {
+    o.turn = to(q, ...m.from);
+    const angle = Math.abs(wrap(Math.atan2(f.x - q.x, -(f.z - q.z)) - (q.what === 'torp' ? f.yaw + Math.PI / 2 : f.yaw)));
+    // Near enough to that line to go in, or already there.
+    if (!q.wait && (Math.hypot(m.from[0] - q.x, m.from[1] - q.z) < 45 || (far > 95 && far < 190 && Math.min(angle, Math.PI - angle) < 0.35))) { m.inbound = true; m.err = [sim.rng.range(-1, 1), sim.rng.range(-1, 1)]; }
+    o.push = far > 260 ? 1 : 0;
+    return o;
+  }
+  // In: at where it will be when it lands.
+  const vx = Math.sin(f.yaw) * f.speed, vz = -Math.cos(f.yaw) * f.speed, air = Math.max(0, far - w.reach) / q.speed, water = q.what === 'torp' ? 46 / DROP.speed : 0.9, t = Math.min(air, 6) + water, x = f.x + vx * t + m.err[0] * lv.off * 170, z = f.z + vz * t + m.err[1] * lv.off * 170;
+  const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz), off = wrap(Math.atan2(dx, -dz) - q.yaw), stop = q.what === 'torp' ? w.reach + 44 : w.reach;
+  o.turn = clamp(off * 3, -1, 1);
+  if (!q.run) { if (d < stop + q.speed * (w.steady + 0.5) && Math.abs(off) < 0.35) o.strike = true; else if (far < stop || (Math.abs(off) > 1.3 && far < 90)) m.inbound = false; return o; }
+  if (d < stop + q.speed * 0.05 || Math.abs(off) > 0.9) { if (q.run > HZ * 0.4) { o.strike = true; m.inbound = false; } }
+  return o;
+}
+const to = (q: Squad, x: number, z: number): number => clamp(wrap(Math.atan2(x - q.x, -(z - q.z)) - q.yaw) * 2, -1, 1);

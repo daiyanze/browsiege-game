@@ -3,7 +3,8 @@ import { Keys, Loop, keep, kept, onPress } from '../engine';
 import { CAST, NAMES, type HeroId } from '../content/cast';
 import { Mind, mark, sail } from './bots';
 import { CHARTS, type ChartId } from './chart';
-import { DUELS, EDGE, FEWS, FULL, HULL, HZ, KINDS, KM, KNOT, SKILL, SMOKE, STOP, TEAM, type Ammo, type Kind, type Mode } from './data';
+import { glide, type Squad } from './air';
+import { DROP, DUELS, EDGE, FEWS, FULL, GUARD, HULL, HZ, KINDS, KM, KNOT, PLANES, SKILL, SMOKE, SQUAD, STOP, TEAM, WING, type Ammo, type Kind, type Mode, type Plane } from './data';
 import { Sim, half, idle, wrap, type Order, type Setup, type Ship } from './sim';
 import { PAINTS, coat, loadAnimals, portrait, wears, type Dress, type Paint } from './dress';
 import { across, sound, type Sound } from './sound';
@@ -32,11 +33,17 @@ const save = (): void => keep('blockade', { ...set, best });
 const setup = (seed: number, watch = false): Setup => ({ seed, mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, kind: set.kind, hero: set.flag, level: set.level, watch });
 
 // ---- the bridge: what the player does ------------------------------------------------------------
-type Act = 'port' | 'starboard' | 'score';
-const keys = new Keys<Act>({ KeyA: 'port', ArrowLeft: 'port', KeyD: 'starboard', ArrowRight: 'starboard', Tab: 'score' }, () => mode === 'play');
+type Act = 'port' | 'starboard' | 'fast' | 'slow' | 'score';
+const keys = new Keys<Act>({ KeyA: 'port', ArrowLeft: 'port', KeyD: 'starboard', ArrowRight: 'starboard', KeyW: 'fast', ArrowUp: 'fast', KeyS: 'slow', ArrowDown: 'slow', Tab: 'score' }, () => mode === 'play');
 const cam = { yaw: 0, pitch: -0.12, off: 0, tip: 0, free: false, scope: false, zoom: 1 };
 const ZOOMS = [14, 8, 4.8, 3];
-const want = { bell: FULL, helm: 0, ammo: 'he' as Ammo, torp: false, wide: false, fire: 0 as 0 | 1 | 2, control: false, use: [false, false] as [boolean, boolean] };
+const want = { bell: FULL, helm: 0, ammo: 'he' as Ammo, torp: false, wide: false, fire: 0 as 0 | 1 | 2, control: false, use: [false, false] as [boolean, boolean], launch: null as Plane | null, strike: false, home: false };
+/** The player's planes, while they are out. Then the view goes with them and the ship keeps its course. */
+const wing = (): Squad | null => (mode !== 'title' && mode !== 'dress' && me()?.alive && me().kind === 'cv' ? sim.air.of(me()) : null);
+/** After the last ones have let go one still sees what comes of it. */
+let after = { x: 0, y: 0, z: 0, yaw: 0, left: 0 };
+/** They were called back: then there is nothing more to watch. */
+let recalled = false;
 let lock = -1;
 let pilot: Mind | null = null;
 let watching = -1;
@@ -83,6 +90,7 @@ canvas.addEventListener('mousedown', (e) => {
   want.fire = now - mouse.last < 300 ? 2 : 1;
   mouse.last = want.fire === 2 ? -1e9 : now;
   mouse.down = true; mouse.next = 0.35;
+  if (me().kind === 'cv') { if (wing()) want.strike = true; else if (after.left > 0) after.left = 0; else { tell(T.fly.take, 2.5); sound.play('dry', 0.7); } want.fire = 0; return; }
   if (playing()) tryFire();
 });
 /** A sound for a gun that is not ready, so that a click never does nothing. */
@@ -99,7 +107,15 @@ onPress((e) => {
   if (mode !== 'play') return;
   if (e.code === 'KeyM') return chart(!!$('chart').hidden);
   if (!playing()) return;
-  const s = me();
+  const s = me(), q = wing();
+  if (s.kind === 'cv') {
+    const what = ({ Digit1: 'rocket', Digit2: 'torp', Digit3: 'bomb' } as Record<string, Plane>)[e.code];
+    if (what) { takeOff(what); e.preventDefault(); return; }
+    if (e.code === 'KeyF') { if (q) want.home = recalled = true; after.left = 0; return; }
+    // The bells and the rudder of the ship are left alone while one flies.
+    if (q && ['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(e.code)) { e.preventDefault(); return; }
+    if (e.code.startsWith('Shift')) return;
+  }
   switch (e.code) {
     case 'KeyW': case 'ArrowUp': case 'KeyS': case 'ArrowDown': { const n = clamp(want.bell + (e.code === 'KeyW' || e.code === 'ArrowUp' ? 1 : -1), 0, FULL); if (n !== want.bell) { want.bell = n; sound.play('bell', 0.6); } break; }
     case 'KeyQ': want.helm = clamp(want.helm - 0.5, -1, 1); pilot = null; break;
@@ -116,6 +132,11 @@ onPress((e) => {
   }
   e.preventDefault();
 });
+function takeOff(what: Plane): void {
+  if (wing()) { sound.play('dry', 0.6); return; }
+  if (sim.air.hangars.get(ME)!.ready[what] < SQUAD.flight) { tell(T.fly.none, 2); sound.play('dry', 0.7); return; }
+  want.launch = what; after.left = 0; recalled = false; cam.yaw = me().yaw; cam.pitch = -0.16;
+}
 /** Into the spyglass or out of it, still looking at the same place. */
 function scope(on: boolean): void {
   if (on === cam.scope || !me().alive) return;
@@ -130,6 +151,14 @@ function next(): void { const all = sim.alive(0).length ? sim.alive(0) : sim.ali
 // ---- where one looks and aims ----------------------------------------------------------------------
 function look(): void {
   const id = me().alive || mode !== 'play' ? ME : watching >= 0 ? watching : ME, s = sim.ships[id], p = view.poses[id], h = HULL[s.kind], yaw = cam.yaw + cam.off, pitch = cam.pitch + cam.tip, e = view.eye;
+  const q = wing(), w = q ? view.flights.get(q.id) : after.left > 0 ? after : null;
+  if (w && id === ME) {
+    if (q) after = { x: w.x, y: w.y, z: w.z, yaw: cam.yaw, left: recalled ? 0 : 2.6 };
+    const c = Math.cos(pitch), far = 21;
+    Object.assign(e, { x: w.x - Math.sin(yaw) * c * far, y: Math.max(2.5, w.y + 4.5 - Math.sin(pitch) * far), z: w.z + Math.cos(yaw) * c * far, yaw, pitch, fov: 56 });
+    e.y = Math.max(e.y, sim.chart.height(e.x, e.z) + 2);
+    return;
+  }
   if (cam.scope) { Object.assign(e, { x: p.x, y: h.eye, z: p.z, yaw, pitch, fov: ZOOMS[cam.zoom] }); return; }
   const far = h.long * 1.35 + 9, up = h.long * 0.27 + 3.2, c = Math.cos(pitch);
   Object.assign(e, { x: p.x - Math.sin(yaw) * c * far, y: Math.max(1.6, up - Math.sin(pitch) * far), z: p.z + Math.cos(yaw) * c * far, yaw, pitch, fov: 50 });
@@ -170,7 +199,19 @@ function order(): Order {
   const o = idle(), s = me();
   o.bell = want.bell; o.ammo = want.ammo; o.aim = aim; o.control = want.control; o.use = want.use;
   if (want.fire) { if (want.torp) o.torp = want.fire ? { yaw: bearing(), wide: want.wide } : null; else o.fire = want.fire; }
-  const a = keys.axis('port', 'starboard');
+  let a = keys.axis('port', 'starboard');
+  const q = wing();
+  if (s.kind === 'cv') {
+    const f = (o.fly = glide());
+    Object.assign(f, { launch: want.launch, strike: want.strike, home: want.home });
+    want.launch = null; want.strike = want.home = false;
+    if (q) {
+      // They fly to where one looks, and A and D turn that.
+      if (a) cam.yaw = wrap(q.yaw + clamp(wrap(cam.yaw - q.yaw) + a * 0.12, -0.8, 0.8));
+      f.turn = clamp(wrap(cam.yaw - q.yaw) * 2.6, -1, 1); f.push = keys.axis('slow', 'fast');
+      a = 0;
+    }
+  }
   if (a) { pilot = null; want.helm = 0; o.helm = a; } else o.helm = want.helm;
   if (pilot) {
     if (Math.hypot(pilot.goal[0] - s.x, pilot.goal[1] - s.z) < 32) { pilot = null; want.bell = STOP; } else {
@@ -199,7 +240,8 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sim = new Sim(setup(seed));
   view.reset(sim, suit); loop.reset(); started = true;
   Object.assign(cam, { yaw: 0, pitch: -0.1, off: 0, tip: 0, free: false, scope: false, zoom: 1 });
-  Object.assign(want, { bell: FULL, helm: 0, ammo: 'he', torp: false, wide: false, fire: 0, control: false, use: [false, false] });
+  Object.assign(want, { bell: FULL, helm: 0, ammo: 'he', torp: false, wide: false, fire: 0, control: false, use: [false, false], launch: null, strike: false, home: false });
+  after.left = 0;
   document.body.classList.remove('scope');
   lock = -1; pilot = null; watching = -1; endIn = 0; aim = null; dealt.length = 0; warned = 0;
   for (const id of ['feed', 'ribbons']) $(id).replaceChildren();
@@ -249,41 +291,45 @@ const put = (id: string, text: string): void => { if (shown[id] !== text) $(id).
 const css = (id: string, k: string, v: string): void => { const n = `${id}|${k}`; if (shown[n] !== v) { shown[n] = v; $(id).style.setProperty(k, v); } };
 const SHELL = (c: string): string => `<svg width="26" height="26" viewBox="0 0 30 30"><path d="M15 2C20 7 21 12 21 17V27H9V17C9 12 10 7 15 2Z" fill="${c}"/><path d="M9 20H21V23H9Z" fill="#141b4d"/></svg>`;
 const FISH = '<svg width="34" height="26" viewBox="0 0 34 26"><path d="M2 7V19L8 16H26C31 16 33 14 33 13S31 10 26 10H8Z" fill="#ff8f2e"/></svg>';
+const DART = Object.fromEntries(([['rocket', '#4ade80'], ['torp', '#ff8f2e'], ['bomb', '#ffd43b']] as const).map(([p, c]) => [p, `<svg width="34" height="26" viewBox="0 0 34 26"><path d="M32 4L2 12L12 15Z" fill="#fff"/><path d="M32 4L12 15L15 23Z" fill="#b9c6dc"/><path d="M32 4L16 17L24 21Z" fill="#eef3fb"/><circle cx="27" cy="20" r="5" fill="${c}"/></svg>`])) as Record<Plane, string>;
 let cells: { el: HTMLElement; bar: HTMLElement; count: HTMLElement }[] = [];
 function belt(): void {
   const s = me(), sk = HULL[s.kind].skills;
-  const rows: ([string, string, string] | null)[] = [['1', SHELL('#ffb020'), T.he], ['2', SHELL('#eef3fb'), T.ap], ...(s.tubes.length ? [['3', FISH, T.torp] as [string, string, string]] : []), null, ['R', '⚒', T.control], ...sk.map(([k], i) => [i ? 'Y' : 'T', T.signs[k], T.skills[k]] as [string, string, string])];
+  const arms: [string, string, string][] = s.kind === 'cv' ? PLANES.map((p, i) => [`${i + 1}`, DART[p], T.planes[p]]) : [['1', SHELL('#ffb020'), T.he], ['2', SHELL('#eef3fb'), T.ap], ...(s.tubes.length ? [['3', FISH, T.torp] as [string, string, string]] : [])];
+  const rows: ([string, string, string] | null)[] = [...arms, null, ['R', '⚒', T.control], ...sk.map(([k], i) => [i ? 'Y' : 'T', T.signs[k], T.skills[k]] as [string, string, string])];
   $('belt').innerHTML = rows.map((r) => (r ? `<div class="cell"><b>${r[0]}</b><em></em><u>${r[1]}</u><span>${r[2]}</span><i></i></div>` : '<div class="gap"></div>')).join('');
   cells = [...$('belt').querySelectorAll<HTMLElement>('.cell')].map((el) => ({ el, bar: el.querySelector('i')!, count: el.querySelector('em')! }));
   $('bells').innerHTML = T.bells.map((b) => `<span>${b}</span>`).join('');
 }
-const SHIP = (kind: Kind, c: string): string => `<svg width="${{ dd: 15, ca: 20, bb: 25 }[kind]}" height="13" viewBox="0 0 26 13" preserveAspectRatio="none"><path d="M1 7H25L22 12H4Z M8 7V3H12V0H14V3H18V7Z" fill="${c}"/></svg>`;
+const SHIP = (kind: Kind, c: string): string => `<svg width="${{ dd: 15, ca: 20, bb: 25, cv: 25 }[kind]}" height="13" viewBox="0 0 26 13" preserveAspectRatio="none"><path d="${kind === 'cv' ? 'M0 5H26V7L23 12H4L0 7Z M15 5V1H20V5Z' : 'M1 7H25L22 12H4Z M8 7V3H12V0H14V3H18V7Z'}" fill="${c}"/></svg>`;
 function fleet(): void { for (const [id, t] of [['r-us', 0], ['r-them', 1]] as const) $(id).innerHTML = sim.ships.filter((s) => s.team === t).map((s) => `<span data-s="${s.id}">${SHIP(s.kind, t ? '#ff5a5a' : '#5aa0ff')}</span>`).join(''); }
 let newsIn = 0;
 function tell(text: string, secs = 3): void { put('news', text); newsIn = secs; }
 function line(box: string, html: string, cls: string, secs: number, most: number): HTMLElement { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $(box).append(d); while ($(box).children.length > most) $(box).firstChild!.remove(); setTimeout(() => d.remove(), secs * 1000); return d; }
 /** Hits of the last seconds, counted together. */
 const dealt: { how: string; n: number; damage: number; el: HTMLElement; until: number }[] = [];
-function ribbon(how: keyof typeof T.hits, damage = 0): void {
+function ribbon(how: keyof typeof T.hits | 'plane', damage = 0): void {
   const now = performance.now();
   let r = dealt.find((d) => d.how === how && d.until > now && d.el.isConnected);
   if (!r) { r = { how, n: 0, damage: 0, el: line('ribbons', '', how, 6, 6), until: now + 3500 }; dealt.push(r); if (dealt.length > 12) dealt.shift(); }
   r.n++; r.damage += damage;
-  r.el.textContent = `${T.hits[how]}${r.n > 1 ? ` ×${r.n}` : ''}${r.damage ? `  ${Math.round(r.damage)}` : ''}`;
+  r.el.textContent = `${how === 'plane' ? T.fly.downed : T.hits[how]}${r.n > 1 ? ` ×${r.n}` : ''}${r.damage ? `  ${Math.round(r.damage)}` : ''}`;
 }
 let warned = 0;
 const whistled = new Set<number>();
 let overIn = 0;
 function hear(name: Sound, x: number, z: number, loud = 1, tune = 1, wait = 0): void {
-  const e = view.eye, own = view.poses[ME];
+  const e = view.eye, own = wing() ? e : view.poses[ME];
   across(name, Math.hypot(x - own.x, z - own.z), Math.sin(Math.atan2(x - e.x, -(z - e.z)) - e.yaw), loud, tune, wait);
 }
+/** Heard from where one looks, which may be far from the ship when one flies. */
+function close(name: Sound, at: { x: number; z: number }, loud: number, tune = 1): void { const e = view.eye, d = Math.hypot(at.x - e.x, at.z - e.z); if (d < 500) across(name, d, Math.sin(Math.atan2(at.x - e.x, -(at.z - e.z)) - e.yaw), loud, tune); }
 /** Each gun has its own voice, and the turrets of a salvo do not fire in the same instant. */
 function boom(e: { id: number; turret: number; x: number; z: number }): void {
-  const s = sim.ships[e.id], own = view.poses[ME], far = Math.hypot(e.x - own.x, e.z - own.z) / KM, tune = 0.95 + Math.random() * 0.1;
+  const s = sim.ships[e.id], own = wing() ? view.eye : view.poses[ME], far = Math.hypot(e.x - own.x, e.z - own.z) / KM, tune = 0.95 + Math.random() * 0.1;
   if (far < 9) hear(s.kind, e.x, e.z, e.id === ME ? 1 : 0.9, tune, e.turret * 0.055);
   // From afar only the roll over the water is left.
-  if (far > 5 && e.turret === 0) hear('far', e.x, e.z, { dd: 0.7, ca: 1.3, bb: 2.2 }[s.kind] * Math.min(1, (far - 4) / 4), tune * { dd: 1.2, ca: 1, bb: 0.8 }[s.kind]);
+  if (far > 5 && e.turret === 0) hear('far', e.x, e.z, { dd: 0.7, ca: 1.3, bb: 2.2, cv: 0.7 }[s.kind] * Math.min(1, (far - 4) / 4), tune * { dd: 1.2, ca: 1, bb: 0.8, cv: 1.2 }[s.kind]);
 }
 /** Shells that come in are heard before they are there. */
 function whistles(dt: number): void {
@@ -294,7 +340,7 @@ function whistles(dt: number): void {
     const x = s.x - b.x, z = s.z - b.z, d = Math.hypot(x, z), v = Math.hypot(b.vx, b.vz);
     if (d > v * 1.1 || (x * b.vx + z * b.vz) / (d * v || 1) < 0.96) continue;
     whistled.add(b.id); overIn = 0.35;
-    sound.hear('over', { loud: 0.55, side: Math.sin(Math.atan2(-x, z) - view.eye.yaw), tune: { dd: 1.25, ca: 1, bb: 0.8 }[b.kind] + Math.random() * 0.06 });
+    sound.hear('over', { loud: 0.55, side: Math.sin(Math.atan2(-x, z) - view.eye.yaw), tune: { dd: 1.25, ca: 1, bb: 0.8, cv: 1.1 }[b.kind] + Math.random() * 0.06 });
     return;
   }
   if (whistled.size > 2000) whistled.clear();
@@ -302,7 +348,7 @@ function whistles(dt: number): void {
 function news(): void {
   for (const e of sim.events) switch (e.e) {
     case 'shot': if (!e.small) boom(e); else if (view.shown(sim, sim.ships[e.id])) hear('small', e.x, e.z, 0.5); break;
-    case 'splash': if (!e.small) hear('splash', e.x, e.z, { dd: 0.4, ca: 0.6, bb: 0.9 }[e.kind], { dd: 1.3, ca: 1.05, bb: 0.75 }[e.kind] + Math.random() * 0.08); break;
+    case 'splash': if (!e.small) hear('splash', e.x, e.z, { dd: 0.4, ca: 0.6, bb: 0.9, cv: 0.5 }[e.kind], { dd: 1.3, ca: 1.05, bb: 0.75, cv: 1.1 }[e.kind] + Math.random() * 0.08); break;
     case 'hit': {
       const own = e.id === ME;
       if (own || view.shown(sim, sim.ships[e.id])) hear(e.how === 'deep' || e.how === 'torp' ? 'deep' : e.how === 'bounce' || e.how === 'stop' ? 'clang' : 'hit', e.x, e.z, own ? 0.9 : 0.6, 0.92 + Math.random() * 0.16);
@@ -314,6 +360,10 @@ function news(): void {
     case 'broke': if (e.id === ME) tell(T.broke[e.what], 2.5); break;
     case 'control': case 'use': if (e.id === ME) sound.play('use'); break;
     case 'launch': if (view.shown(sim, sim.ships[e.id])) hear('launch', e.x, e.z, 0.8); break;
+    case 'takeoff': if (e.id === ME) hear('whoosh', e.x, e.z, 1); break;
+    case 'drop': if (e.id === ME || sim.ships[e.id].team === 0 || Math.hypot(e.x - view.eye.x, e.z - view.eye.z) < 150) close(e.what === 'torp' ? 'launch' : e.what === 'bomb' ? 'over' : 'whoosh', e, 0.8); break;
+    case 'flak': close('flak', e, 0.3, 1.7 + Math.random() * 0.3); break;
+    case 'down': close('tear', e, 0.7); if (e.by === ME && sim.ships[e.id].team) { ribbon('plane'); sound.play('mark', 0.6); } if (e.id === ME && !sim.air.squads.some((q) => q.by === ME && q.planes > 0)) tell(T.fly.lost, 2.5); break;
     case 'spotted': if (e.id === ME) sound.play('seen'); break;
     case 'sunk': {
       const s = sim.ships[e.id], k = e.by >= 0 ? sim.ships[e.by] : null, c = (q: Ship): string => `<span class="${q.team ? 'them' : 'us'}">${label(q)}（${T.kinds[q.kind]}）</span>`;
@@ -356,7 +406,7 @@ function hud(dt: number): void {
   // The belt.
   const all = sim.reload(s) * HZ, load = Math.min(...s.turrets.map((t) => t.load + t.out)), t = s.tubes.length ? Math.min(...s.tubes) : 0;
   let i = 0;
-  for (const a of ['he', 'ap'] as const) { const on = !want.torp && want.ammo === a; cd(i++, on ? load : 0, all, on, false, false, on ? secs(load) : ''); }
+  if (s.kind === 'cv') { const h = sim.air.hangars.get(ME)!, q = wing(); for (const p of PLANES) { const n = h.ready[p]; cd(i++, n < SQUAD.flight ? WING[p].build * HZ - h.made[p] : 0, WING[p].build * HZ, q?.what === p, false, n < SQUAD.flight && q?.what !== p, `×${q?.what === p ? q.planes : n}`); } } else for (const a of ['he', 'ap'] as const) { const on = !want.torp && want.ammo === a; cd(i++, on ? load : 0, all, on, false, false, on ? secs(load) : ''); }
   if (s.tubes.length) cd(i++, t, h.tubes!.reload * HZ, want.torp, false, false, t ? secs(t) : `×${s.tubes.filter((q) => !q).length}`);
   cd(i++, s.control, h.control * HZ, false, s.safe > 0, false, secs(s.control));
   s.skills.forEach((k, n) => { const w = SKILL[h.skills[n][0]]; cd(i++, k.on ? 0 : k.wait, w.wait * HZ, false, k.on > 0, !k.left && !k.on, k.on ? secs(k.on) : k.wait ? secs(k.wait) : `×${k.left}`); });
@@ -364,8 +414,10 @@ function hud(dt: number): void {
   // Torpedoes that come this way.
   const near = s.alive && sim.torps.some((q) => q.team !== s.team && q.seen && Math.hypot(q.x - s.x, q.z - s.z) < 110 && (s.x - q.x) * Math.sin(q.yaw) - (s.z - q.z) * Math.cos(q.yaw) > -5);
   if (near && (warned -= dt) <= 0) { sound.play('torp'); warned = 1.6; } else if (!near) warned = 0;
-  put('warn', near ? T.torpWarn : !s.alive ? (watching >= 0 ? T.watch(NAMES[sim.ships[watching].hero]) : '') : Math.hypot(s.x, s.z) > sim.ring ? T.outside : s.aground && Math.abs(s.speed) < 1 ? T.aground : pilot ? T.auto : '');
-  css('warn', 'font-size', near ? '26px' : '17px'); css('warn', 'color', near ? '#ff8f7a' : '#fff');
+  // Planes that come for the player's ship.
+  const raid = s.alive && sim.air.squads.some((q) => q.team !== s.team && q.seen && !q.home && Math.hypot(q.x - s.x, q.z - s.z) < 190 && (s.x - q.x) * Math.sin(q.yaw) - (s.z - q.z) * Math.cos(q.yaw) > Math.hypot(q.x - s.x, q.z - s.z) * 0.9);
+  put('warn', !near && raid ? T.fly.raid : near ? T.torpWarn : !s.alive ? (watching >= 0 ? T.watch(NAMES[sim.ships[watching].hero]) : '') : Math.hypot(s.x, s.z) > sim.ring ? T.outside : s.aground && Math.abs(s.speed) < 1 ? T.aground : pilot ? T.auto : '');
+  css('warn', 'font-size', near || raid ? '26px' : '17px'); css('warn', 'color', near || raid ? '#ff8f7a' : '#fff');
   const score = keys.down('score'); $('table').hidden = !score; if (score) $('table').innerHTML = table();
 }
 
@@ -385,14 +437,23 @@ function marks(): void {
     for (let n = 0; n < 6 && full.some(([a, b]) => Math.abs(a - x) < 78 && Math.abs(b - y) < 40); n++) y -= 41;
     if (y < 50) continue;
     full.push([x, y]);
-    const c = q.team ? '#ff5a5a' : '#5aa0ff', d = Math.hypot(p.x - s.x, p.z - s.z), hot = q === aim?.foe, w = hot ? 96 : 58;
+    const c = q.team ? '#ff5a5a' : '#5aa0ff', from = view.flights.get(wing()?.id ?? -1) ?? s, d = Math.hypot(p.x - from.x, p.z - from.z), hot = q === aim?.foe, w = hot ? 96 : 58;
     if (q.team || d < 9 * KM || hot) text(hot ? `${NAMES[q.hero]} · ${T.kinds[q.kind]}` : T.kinds[q.kind], x, y - 10, '#fff', hot ? 14 : 12);
     g.fillStyle = '#0b1034c0'; g.fillRect(x - w / 2 - 1, y - 6, w + 2, 7); g.fillStyle = c; g.fillRect(x - w / 2, y - 5, (w * q.hp) / q.max, 5);
     if (q.team) text(`${T.km(d / KM)}${hot ? `  ${Math.abs(q.speed / KNOT).toFixed(0)} ${T.knots}` : ''}`, x, y + 15, '#ffd7d7', 12);
     if (q.id === lock) { g.strokeStyle = '#ffd43b'; g.lineWidth = 2; g.strokeRect(x - w / 2 - 5, y - 27, w + 10, 48); }
     if (q.fires.length) text('▲', x + w / 2 + 9, y + 1, '#ff9a3d', 11);
   }
+  for (const q of sim.air.squads) {
+    const f = view.flights.get(q.id);
+    if (!f || (q.team && !q.seen) || q === wing()) continue;
+    const at = view.stage.spot(f.x, f.y + 3.5, f.z);
+    if (at && at[0] > 0 && at[0] < W && at[1] > 50 && at[1] < H) text(`${T.planes[q.what]} ×${q.planes}`, at[0], at[1], q.team ? '#ffb0a8' : '#b8d4ff', 12);
+  }
   if (!s.alive || sim.over) return;
+  const flying = wing();
+  if (flying) { pilots(flying); return; }
+  if (after.left > 0) return;
   const cx = W / 2, cy = H / 2, tall = Math.tan((view.eye.fov * Math.PI) / 360), px = (a: number): number => (Math.tan(a) / tall) * (H / 2);
   g.save(); g.shadowColor = '#0b1034'; g.shadowBlur = 4; g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 1.6;
   const L = (x1: number, y1: number, x2: number, y2: number): void => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); const w = g.lineWidth, c = g.strokeStyle; g.lineWidth = w + 2.4; g.strokeStyle = '#0b1034a0'; g.stroke(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
@@ -402,7 +463,7 @@ function marks(): void {
     const k = KNOT / HULL[s.kind].guns.speed;
     L(cx - px(k * 40), cy, cx - 14, cy); L(cx + 14, cy, cx + px(k * 40), cy); L(cx, cy + 14, cx, cy + H * 0.18);
     for (let n = 5; n <= 40; n += 5) for (const d of [-1, 1]) { const x = cx + d * px(k * n); if (x < 20 || x > W - 20) continue; L(x, cy - (n % 10 ? 5 : 10), x, cy + (n % 10 ? 5 : 10)); if (n % 10 === 0) { g.shadowBlur = 0; text(`${n}`, x, cy + 26, '#fff', 12); g.shadowBlur = 3; } }
-  } else { for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) L(cx + a * 9, cy + b * 9, cx + a * 22, cy + b * 22); }
+  } else if (s.kind !== 'cv') { for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) L(cx + a * 9, cy + b * 9, cx + a * 22, cy + b * 22); }
   g.beginPath(); g.arc(cx, cy, 2, 0, 7); g.fill(); g.restore();
   // One ring for each turret: where it points, and whether it is loaded.
   if (!want.torp) s.turrets.forEach((t, i) => {
@@ -411,10 +472,41 @@ function marks(): void {
     g.strokeStyle = t.out ? '#ff5a5a' : off === null ? '#8791c4' : k >= 1 ? (there ? '#4ade80' : '#ffd43b') : '#fff'; g.beginPath(); g.arc(x0, y, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (t.out ? 1 : k)); g.stroke();
     if (off === null) { g.lineWidth = 2; L(x0 - 4, y - 4, x0 + 4, y + 4); }
   });
+  if (s.kind === 'cv') { if (!sim.air.squads.some((q) => q.by === ME) || sim.tick % 240 < 120) text(T.fly.take, cx, Math.max(150, H * 0.22), '#fff', 15); return; }
   if (aim) {
     const far = aim.far > sim.range(s);
     text(want.torp ? `${T.torp}  ${T.km(HULL[s.kind].tubes!.range / KM)}` : far ? T.far : `${T.km(aim.far / KM)}   ${T.secs(aim.secs)}`, cx, cy + 74, far && !want.torp ? '#ff9a8a' : aim.auto ? '#9dffb0' : '#fff', 14);
   }
+}
+
+/** What a pilot needs to know: how many are left, whether the next three are ready, and how much is left for flying faster. */
+function pilots(q: Squad): void {
+  const cx = W / 2, y = Math.max(150, H * 0.22), tight = q.run && q.loose < 0.35;
+  text(q.run ? T.fly.drop : q.wait ? T.fly.wait(q.wait / HZ) : T.fly.start, cx, y, tight ? '#7dff9a' : q.wait && !q.run ? '#c3cdf6' : '#fff', 17);
+  if (q.run && q.what === 'torp') text(T.fly.live, cx, y + 21, '#ffb59a', 13);
+  const n = q.planes, w = 15;
+  for (let i = 0; i < n; i++) { const x = cx + (i - (n - 1) / 2) * w + Math.floor(i / 3) * 5 - 5, Y = y + 38; g.beginPath(); g.moveTo(x, Y - 7); g.lineTo(x + 5.5, Y + 6); g.lineTo(x, Y + 3); g.lineTo(x - 5.5, Y + 6); g.closePath(); g.fillStyle = i < SQUAD.flight ? '#ffd43b' : '#fff'; g.strokeStyle = '#0b1034b0'; g.lineWidth = 3; g.stroke(); g.fill(); }
+  g.fillStyle = '#0b1034c0'; g.fillRect(cx - 51, y + 52, 102, 8); g.fillStyle = '#6fb0ff'; g.fillRect(cx - 50, y + 53, q.fuel * 100, 6);
+  text(`W ${T.fly.fast}`, cx - 58, y + 61, '#fff', 12, 'right'); text(T.fly.back, cx + 58, y + 61, '#fff', 12, 'left');
+}
+/** Where it would land just now, and where the one it is meant for will be by then. */
+function dropping(q: Squad): NonNullable<Parameters<View['draw']>[6]> {
+  const f = view.flights.get(q.id), w = WING[q.what];
+  if (!f) return [];
+  const at = { x: f.x + Math.sin(f.yaw) * w.reach, z: f.z - Math.cos(f.yaw) * w.reach, yaw: f.yaw }, color = q.run ? (q.loose < 0.35 ? '#5dff8a' : '#ffe58a') : '#ffffff';
+  const all: NonNullable<Parameters<View['draw']>[6]> = [q.what === 'torp' ? { ...at, wide: w.wide * ((q.run ? q.loose : 1) - 0.25), deep: 0, color, lane: DROP.range, live: DROP.live } : { ...at, wide: w.wide * (q.run ? q.loose : 1) + 1.5, deep: w.deep * (q.run ? q.loose : 1) + 1, color }];
+  const foe = prey(f);
+  if (foe) {
+    const p = view.poses[foe.id], d = Math.hypot(p.x - f.x, p.z - f.z), swim = q.what === 'torp' ? Math.min(d, 60) : 0, t = Math.max(0, d - w.reach - swim) / q.speed + (q.what === 'torp' ? swim / DROP.speed : q.what === 'bomb' ? w.reach / 27 : w.reach / 95);
+    all.push({ x: p.x + Math.sin(p.yaw) * foe.speed * t, z: p.z - Math.cos(p.yaw) * foe.speed * t, yaw: p.yaw, wide: 2.2, deep: 2.2, color: '#ffd43b' });
+  }
+  return all;
+}
+/** The foe ahead of the planes. */
+function prey(f: { x: number; z: number; yaw: number }): Ship | null {
+  let best: Ship | null = null, least = 0.7;
+  for (const s of sim.ships) { if (!s.team || !s.alive || !s.seen) continue; const d = Math.hypot(s.x - f.x, s.z - f.z), a = Math.abs(wrap(Math.atan2(s.x - f.x, -(s.z - f.z)) - f.yaw)) + d / 900; if (d < 420 && a < least) { least = a; best = s; } }
+  return best;
 }
 
 // ---- the small chart and the large one ------------------------------------------------------------------------
@@ -434,15 +526,17 @@ function plot(el: HTMLCanvasElement, big: boolean): void {
   if (sim.ring < 900) { c.strokeStyle = '#ff5a5a'; c.beginPath(); c.arc(at(0), at(0), sim.ring * k, 0, 7); c.stroke(); }
   if (s.alive) {
     const w = cam.scope ? 0.1 : 0.42, yaw = cam.yaw + cam.off - Math.PI / 2;
-    c.fillStyle = '#ffffff38'; c.beginPath(); c.moveTo(at(s.x), at(s.z)); c.arc(at(s.x), at(s.z), sim.range(s) * k, yaw - w, yaw + w); c.fill();
+    c.fillStyle = '#ffffff38'; c.beginPath(); c.moveTo(at(s.x), at(s.z)); c.arc(at(s.x), at(s.z), (sim.range(s) || 200) * k, yaw - w, yaw + w); c.fill();
     c.setLineDash([6 * u, 6 * u]); c.strokeStyle = '#ffffffb0'; c.beginPath(); c.arc(at(s.x), at(s.z), sim.range(s) * k, 0, 7); c.stroke();
     c.strokeStyle = '#ffd43bb0'; c.beginPath(); c.arc(at(s.x), at(s.z), sim.shows(s) * k, 0, 7); c.stroke(); c.setLineDash([]);
     if (pilot) { c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(at(s.x), at(s.z)); c.lineTo(at(pilot.way[0]), at(pilot.way[1])); c.lineTo(at(pilot.goal[0]), at(pilot.goal[1])); c.stroke(); }
   }
   for (const t of sim.torps) if (t.team === 0 || t.seen) { c.fillStyle = t.team ? '#ff5a5a' : '#ffb13d'; c.fillRect(at(t.x) - 1.5 * u, at(t.z) - 1.5 * u, 3 * u, 3 * u); }
+  for (const f of sim.air.guards) { c.strokeStyle = f.team ? '#ff5a5a' : '#6fb0ff'; c.beginPath(); c.arc(at(f.x), at(f.z), GUARD.radius * k, 0, 7); c.stroke(); }
+  for (const f of sim.air.squads) if (!f.team || f.seen) { const z = 7 * u * (big ? 0.8 : 1); c.save(); c.translate(at(f.x), at(f.z)); c.rotate(f.yaw); c.beginPath(); c.moveTo(0, -z); c.lineTo(z, z * 0.8); c.lineTo(0, z * 0.2); c.lineTo(-z, z * 0.8); c.closePath(); c.fillStyle = f.by === ME ? '#ffd43b' : f.team ? '#ff9a90' : '#b8d4ff'; c.fill(); c.strokeStyle = '#0b1034'; c.lineWidth = 1.5 * u; c.stroke(); c.restore(); }
   for (const q of sim.ships) {
     if (!q.alive || (q.team && !q.seen)) continue;
-    const z = ({ dd: 6, ca: 8, bb: 10 }[q.kind] + (q.id === ME ? 2 : 0)) * u * (big ? 0.8 : 1);
+    const z = ({ dd: 6, ca: 8, bb: 10, cv: 10 }[q.kind] + (q.id === ME ? 2 : 0)) * u * (big ? 0.8 : 1);
     c.save(); c.translate(at(q.x), at(q.z)); c.rotate(q.yaw); c.beginPath(); c.moveTo(0, -z * 1.4); c.lineTo(z * 0.75, z); c.lineTo(-z * 0.75, z); c.closePath(); c.fillStyle = q.id === ME ? '#fff' : TEAM[q.team]; c.fill(); c.strokeStyle = q === aim?.foe ? '#ffd43b' : '#0b1034'; c.lineWidth = 2 * u; c.stroke(); c.restore();
   }
 }
@@ -478,14 +572,18 @@ function frame(dt: number): void {
   view.place(sim, k, dt);
   if (!s.alive && watching < 0) next();
   look();
+  if (!wing()) after.left -= dt;
+  // In the run one looks down at where it will land.
+  else if (wing()!.run) cam.pitch += ({ rocket: -0.3, torp: -0.16, bomb: -0.52 }[wing()!.what] - cam.pitch) * Math.min(1, dt * 2.5);
   if (s.alive) range(); else aim = null;
+  const flying = wing();
   const lanes: Parameters<View['draw']>[5] = [];
   if (want.torp && s.alive) {
     const t = HULL[s.kind].tubes!, yaw = bearing(), able = s.tubes.some((_, i) => sim.tube(s, i, yaw));
     lanes.push({ yaw, range: t.range, wide: ((t.each - 1) / 2) * (want.wide ? 0.07 : 0.025), color: able ? '#7dff9a' : '#ff8f8f' });
     if (aim?.foe) { const to = sim.lead(s, aim.foe, t.speed); lanes.push({ yaw: Math.atan2(to.x - s.x, -(to.z - s.z)), range: Math.min(t.range, Math.hypot(to.x - s.x, to.z - s.z)), wide: 0, color: '#ffffff' }); }
   }
-  view.draw(sim, s.alive ? ME : watching >= 0 ? watching : ME, k, dt, cam.scope, lanes);
+  view.draw(sim, s.alive ? ME : watching >= 0 ? watching : ME, k, dt, cam.scope, lanes, flying ? dropping(flying) : []);
   view.stage.ease(dt * 1000);
   marks(); hud(dt);
   if ((plotIn -= dt) <= 0) { plotIn = 0.1; plot($('mini').querySelector('canvas')!, false); if (!$('chart').hidden) plot($('chart').querySelector('canvas')!, true); }
@@ -513,7 +611,7 @@ function settings(): void {
   const stars = best[`${set.few}-${set.level}`] ?? 0;
   $('about').textContent = duel ? '两队船数和舰种一样，打沉对面全部船就赢。' : `敌人多，一开始就全在场，但还没发现你们。你们装弹快、更耐打，每打沉一艘就回血。${stars ? `最好成绩 ${T.wonFew(stars)}` : ''}`;
 }
-$('kinds').innerHTML = KINDS.map((k) => { const h = HULL[k], bar = (n: string, v: number): string => `<em style="font-style:normal">${n}</em><i style="--v:${Math.round(v * 100)}%"></i>`; return `<button><b>${T.kinds[k]}</b><span>${T.about[k]}</span><div class="stat">${bar('血量', h.hp / 62000)}${bar('航速', h.knots / 38)}${bar('射程', h.guns.range / (19 * KM))}${bar('隐蔽', 1.12 - h.seen / (17 * KM))}</div></button>`; }).join('');
+$('kinds').innerHTML = KINDS.map((k) => { const h = HULL[k], bar = (n: string, v: number): string => `<em style="font-style:normal">${n}</em><i style="--v:${Math.round(v * 100)}%"></i>`; return `<button><b>${T.kinds[k]}</b><span>${T.about[k]}</span><div class="stat">${bar('血量', h.hp / 62000)}${bar('航速', h.knots / 38)}${bar('射程', k === 'cv' ? 1 : h.guns.range / (19 * KM))}${bar('隐蔽', 1.12 - h.seen / (17 * KM))}</div></button>`; }).join('');
 [...$('kinds').children].forEach((b, i) => b.addEventListener('click', () => { set.kind = KINDS[i]; sound.wake(); sound.play('pick'); settings(); wear(); }));
 for (const c of CHARTS) { const b = document.createElement('button'); b.textContent = T.charts[c]; b.onclick = () => { set.chart = c; sound.wake(); sound.play('pick'); settings(); demo(); wear(); }; $('charts').append(b); }
 [...$('levels').querySelectorAll('button')].forEach((b, i) => { b.onclick = () => { set.level = i; sound.wake(); sound.play('pick'); settings(); }; });
@@ -546,7 +644,7 @@ addEventListener('resize', fit);
 addEventListener('blur', () => { if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 // For the tests and for pictures.
-Object.assign(globalThis, { blockade: { sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed } } });
+Object.assign(globalThis, { blockade: { sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
 fit(); settings();
 // Without the animals the flags are only blank, so a picture that fails stops nothing.
 void loadAnimals().catch(() => {}).then(() => {

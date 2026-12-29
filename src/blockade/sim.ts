@@ -5,8 +5,9 @@
 // x goes right and z down the map. A yaw of 0 looks up the map, a quarter turn looks right.
 import { Rng } from '../engine';
 import { CAST, type HeroId } from '../content/cast';
-import { BELLS, BLOOM, BREAK, CLOSE, EDGE, FARTHER, FASTER, FEWS, FIRE, FLASH, FLEETS, FLOOD, FULL, GRAVITY, HEAL, HULL, HZ, KNOT, MATES, RADAR, RING, ROUND, SKILL, SMOKE, STOP, TORP_SEEN, type Ammo, type Kind, type Mode, type Skill } from './data';
+import { AID, ALOFT, BELLS, BLOOM, BREAK, CLOSE, EDGE, FARTHER, FASTER, FEWS, FIRE, FLASH, FLEETS, FLOOD, FULL, GRAVITY, HEAL, HULL, HZ, KNOT, MATES, RADAR, RING, ROUND, SKILL, SMOKE, STOP, TORP_SEEN, WING, type Ammo, type Kind, type Mode, type Plane, type Skill } from './data';
 import { Chart, type ChartId, Ways } from './chart';
+import { Air, type Fly } from './air';
 import { Mind, think } from './bots';
 
 export interface Order {
@@ -22,8 +23,10 @@ export interface Order {
   control: boolean;
   /** The two things a ship can call for. */
   use: [boolean, boolean];
+  /** What the planes of a carrier are told. */
+  fly: Fly | null;
 }
-export const idle = (): Order => ({ bell: STOP, helm: 0, aim: null, fire: 0, ammo: 'he', torp: null, control: false, use: [false, false] });
+export const idle = (): Order => ({ bell: STOP, helm: 0, aim: null, fire: 0, ammo: 'he', torp: null, control: false, use: [false, false], fly: null });
 
 export interface Turret { /** From where it rests, to the right. */ yaw: number; load: number; out: number }
 export interface Ship {
@@ -41,10 +44,10 @@ export interface Ship {
   /** In the haze of its own or another's smoke. */
   hidden: boolean;
   aground: boolean;
-  did: { damage: number; hits: number; shots: number; sunk: number; fires: number; floods: number; torps: number; spotted: number };
+  did: { damage: number; hits: number; shots: number; sunk: number; fires: number; floods: number; torps: number; spotted: number; planes: number };
 }
-export interface Shell { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; team: 0 | 1; by: number; ammo: Ammo; kind: Kind; small: boolean; from: [number, number]; t: number }
-export interface Torp { id: number; x: number; z: number; yaw: number; speed: number; left: number; team: 0 | 1; by: number; kind: Kind; seen: boolean }
+export interface Shell { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; team: 0 | 1; by: number; ammo: Ammo; kind: Kind; small: boolean; from: [number, number]; t: number; /** From a plane. */ air?: Plane }
+export interface Torp { id: number; x: number; z: number; yaw: number; speed: number; left: number; team: 0 | 1; by: number; kind: Kind; seen: boolean; damage: number; flood: number; /** How far it still runs before it is live. */ live: number }
 export interface Puff { x: number; z: number; left: number }
 export type HitKind = 'deep' | 'hit' | 'over' | 'bounce' | 'stop' | 'torp';
 export type Event =
@@ -57,6 +60,8 @@ export type Event =
   | { e: 'launch'; id: number; x: number; z: number }
   | { e: 'use'; id: number; what: Skill }
   | { e: 'spotted'; id: number }
+  /** A squadron takes off or lets go of what it carries, a burst in the air, a plane that comes down and whose it was. */
+  | { e: 'takeoff'; id: number; x: number; y: number; z: number } | { e: 'drop'; id: number; what: Plane; x: number; y: number; z: number } | { e: 'flak'; x: number; y: number; z: number } | { e: 'down'; id: number; by: number; x: number; y: number; z: number }
   | { e: 'ring' } | { e: 'over'; winner: -1 | 0 | 1 };
 
 export interface Setup { seed: number; mode: Mode; /** Ships in a duel, or which of FEWS. */ size: number; chart: ChartId; kind: Kind; hero: HeroId; level: number; /** For trials: nobody plays. */ watch?: boolean }
@@ -73,6 +78,7 @@ export class Sim {
   shells: Shell[] = [];
   torps: Torp[] = [];
   puffs: Puff[] = [];
+  readonly air = new Air(this);
   minds = new Map<number, Mind>();
   tick = 0;
   over = false;
@@ -97,9 +103,11 @@ export class Sim {
         g.forEach((k, i) => { const s = this.add(1, k, name(), ...this.free(x + (i - (g.length - 1) / 2) * 44, z - (i % 2) * 30), Math.PI + a); this.minds.get(s.id)!.group = n; });
       });
     } else {
-      const fleet = [...FLEETS[set.size]], mine = fleet.indexOf(set.kind), n = fleet.length;
+      const fleet = [...FLEETS[set.size]];
+      if (!fleet.includes(set.kind)) fleet[fleet.length - 1] = set.kind;
+      const mine = fleet.indexOf(set.kind), n = fleet.length;
       // The small ones ahead, the big ones behind, all across the width.
-      const place = (i: number): [number, number] => { const k = fleet[i], same = fleet.map((f, j) => (f === k ? j : -1)).filter((j) => j >= 0), at = same.indexOf(i); return [((at + 0.5) / same.length - 0.5) * (k === 'dd' ? 860 : 700) + (k === 'ca' ? 35 : 0), EDGE - (k === 'dd' ? 120 : k === 'ca' ? 80 : 45)]; };
+      const place = (i: number): [number, number] => { const k = fleet[i], same = fleet.map((f, j) => (f === k ? j : -1)).filter((j) => j >= 0), at = same.indexOf(i); return [((at + 0.5) / same.length - 0.5) * (k === 'dd' ? 860 : 700) + (k === 'ca' ? 35 : k === 'cv' ? 90 : 0), EDGE - { dd: 120, ca: 80, bb: 45, cv: 28 }[k]]; };
       for (const team of [0, 1] as const) for (let j = 0; j < n; j++) {
         const i = team ? j : (j + mine) % n, [x, z] = place(i), k = team ? -1 : 1;
         this.add(team, fleet[i], !team && !j ? set.hero : name(), ...this.free(x * k, z * k), team ? Math.PI : 0);
@@ -112,14 +120,15 @@ export class Sim {
     return [clamp(x, -EDGE + 20, EDGE - 20), clamp(z, -EDGE + 20, EDGE - 20)];
   }
   private add(team: 0 | 1, kind: Kind, hero: HeroId, x: number, z: number, yaw: number): Ship {
-    const h = HULL[kind], hp = h.hp * (this.few && !team ? this.few.hp : 1);
+    const h = HULL[kind], hp = h.hp * (this.few && !team ? this.few.hp * (kind === 'cv' ? AID.hp : 1) : 1);
     const s: Ship = {
       id: this.ships.length, team, kind, hero, x, z, yaw, speed: h.knots * KNOT * 0.5, bell: FULL, rudder: 0, turning: 0, hp, max: hp, alive: true, sunk: 0, by: -1,
       turrets: h.guns.at.map(() => ({ yaw: 0, load: 0, out: 0 })), tubes: h.tubes ? h.tubes.at.map(() => 0) : [], ammo: 'he', swap: 0, fires: [], floods: [], rudderOut: 0, engineOut: 0, control: 0, safe: 0,
       skills: h.skills.map(([, n]) => ({ left: n, wait: 0, on: 0 })), bloom: 0, second: 0, seen: 0, hidden: false, aground: false,
-      did: { damage: 0, hits: 0, shots: 0, sunk: 0, fires: 0, floods: 0, torps: 0, spotted: 0 },
+      did: { damage: 0, hits: 0, shots: 0, sunk: 0, fires: 0, floods: 0, torps: 0, spotted: 0, planes: 0 },
     };
     this.ships.push(s);
+    if (kind === 'cv') this.air.deck(s);
     this.minds.set(s.id, new Mind(this, s));
     return s;
   }
@@ -164,9 +173,11 @@ export class Sim {
     this.events = [];
     if (this.over) { this.sink(); return; }
     this.tick++;
+    this.air.told.clear();
     if (this.tick % 6 === 0) this.look();
     for (const s of this.ships) if (s.alive) this.sail(s, orders[s.id] ?? (this.minds.has(s.id) ? think(this, s, this.minds.get(s.id)!) : idle()));
     this.bump();
+    this.air.step();
     this.fly();
     this.swim();
     for (const s of this.ships) if (s.alive) this.suffer(s);
@@ -181,6 +192,7 @@ export class Sim {
 
   private sail(s: Ship, o: Order): void {
     const h = HULL[s.kind], g = h.guns, dt = 1 / HZ;
+    if (o.fly) this.air.told.set(s.id, o.fly);
     s.bell = clamp(Math.round(o.bell), 0, FULL);
     if (s.rudderOut) s.rudderOut--; else s.rudder = towards(s.rudder, clamp(o.helm, -1, 1), dt / h.helm);
     if (s.engineOut) s.engineOut--;
@@ -214,7 +226,7 @@ export class Sim {
       if (i >= 0) {
         s.tubes[i] = h.tubes.reload * HZ * (this.few && !s.team ? this.few.load : 1);
         const [x, z] = this.on(s, h.tubes.at[i][0]), n = h.tubes.each, step = o.torp!.wide ? 0.07 : 0.025;
-        for (let k = 0; k < n; k++) this.torps.push({ id: this.ids++, x, z, yaw: o.torp!.yaw + (k - (n - 1) / 2) * step, speed: h.tubes.speed, left: h.tubes.range, team: s.team, by: s.id, kind: s.kind, seen: false });
+        for (let k = 0; k < n; k++) this.torps.push({ id: this.ids++, x, z, yaw: o.torp!.yaw + (k - (n - 1) / 2) * step, speed: h.tubes.speed, left: h.tubes.range, team: s.team, by: s.id, kind: s.kind, seen: false, damage: h.tubes.damage, flood: h.tubes.flood, live: 0 });
         s.did.torps += n;
         this.events.push({ e: 'launch', id: s.id, x, z });
       }
@@ -237,7 +249,7 @@ export class Sim {
         if (what === 'smoke' && k.on % Math.round(SMOKE.every * HZ) === 0) { const [x, z] = this.on(s, -h.long * 0.3); this.puffs.push({ x, z, left: SMOKE.secs * HZ }); }
         if (!k.on) k.wait = SKILL[what].wait * HZ;
       } else if (k.wait > 0) k.wait--;
-      else if (o.use[i] && k.left > 0) { k.left--; k.on = SKILL[what].secs * HZ; this.events.push({ e: 'use', id: s.id, what }); if (what === 'radar') this.look(); }
+      else if (o.use[i] && k.left > 0) { k.left--; k.on = SKILL[what].secs * HZ; this.events.push({ e: 'use', id: s.id, what }); if (what === 'radar') this.look(); if (what === 'guard') this.air.guard(s); }
     });
     if (s.bloom > 0) s.bloom--;
   }
@@ -271,7 +283,9 @@ export class Sim {
     this.events.push({ e: 'shot', id: s.id, turret: i, small: false, x: x + n * 2, y: up, z: z + c * 2, yaw });
   }
   /** Chance with most near the middle and none past 1. */
-  private bell(): number { const r = this.rng; return ((r.next() + r.next() + r.next()) / 1.5 - 1) * 0.9; }
+  bell(): number { const r = this.rng; return ((r.next() + r.next() + r.next()) / 1.5 - 1) * 0.9; }
+  /** Another number for something that flies or swims. */
+  number(): number { return this.ids++; }
   private fire(s: Ship, x: number, y: number, z: number, tx: number, ty: number, tz: number, speed: number, small: boolean): void {
     const d = Math.hypot(tx - x, tz - z) || 1, t = d / speed;
     this.shells.push({ id: this.ids++, x, y, z, vx: ((tx - x) / d) * speed, vy: (ty - y + 0.5 * GRAVITY * t * t) / t, vz: ((tz - z) / d) * speed, team: s.team, by: s.id, ammo: small ? 'he' : s.ammo, kind: s.kind, small, from: [x, z], t: 0 });
@@ -326,7 +340,12 @@ export class Sim {
   private pierce(b: Shell, s: Ship, f: number, up: number, square: number, hull: boolean, x: number, z: number): void {
     const from = HULL[b.kind], to = HULL[s.kind], g = from.guns, middle = Math.abs(f) < to.long * 0.3;
     let how: HitKind, damage = 0;
-    if (b.small) { damage = hull && middle && to.belt > 3 ? 0 : from.second!.damage * 0.33; how = damage ? 'hit' : 'stop'; } else if (b.ammo === 'he') {
+    if (b.air) {
+      // It comes from above, where the armour is a third as thick.
+      const w = WING[b.air];
+      how = hull && middle && to.belt * (b.air === 'bomb' ? 0.35 : 1) > w.pen ? 'stop' : 'hit';
+      damage = w.damage * (how === 'hit' ? 0.33 : 0.06) * (this.few && !b.team ? AID.damage : 1);
+    } else if (b.small) { damage = hull && middle && to.belt > 3 ? 0 : from.second!.damage * 0.33; how = damage ? 'hit' : 'stop'; } else if (b.ammo === 'he') {
       // On thick armour it only scorches the paint.
       how = hull && middle && to.belt > g.hePen ? 'stop' : 'hit';
       damage = g.he * (how === 'hit' ? 0.33 : 0.06);
@@ -343,7 +362,7 @@ export class Sim {
     this.events.push({ e: 'hit', id: s.id, by: b.by, x, y: up, z, how, damage: Math.round(damage), small: b.small });
     this.hurt(s, damage, b.by);
     if (!s.alive) return;
-    if (b.ammo === 'he' && s.fires.length < FIRE.most && !s.safe && this.rng.next() < (b.small ? 0.03 : g.fire) * (s.kind === 'dd' ? 0.7 : 1)) { s.fires.push({ left: FIRE.secs * HZ, by: b.by }); by.did.fires++; this.events.push({ e: 'fire', id: s.id, by: b.by }); }
+    if (b.ammo === 'he' && s.fires.length < FIRE.most && !s.safe && this.rng.next() < (b.air ? WING[b.air].fire : b.small ? 0.03 : g.fire) * (s.kind === 'dd' ? 0.7 : 1)) { s.fires.push({ left: FIRE.secs * HZ, by: b.by }); by.did.fires++; this.events.push({ e: 'fire', id: s.id, by: b.by }); }
     if (how === 'stop' || !damage || s.safe || b.small || this.rng.next() > BREAK.odds) return;
     const i = to.guns.at.findIndex(([a]) => Math.abs(a - f) < 1.5);
     if (i >= 0) { s.turrets[i].out = BREAK.turret * HZ; this.events.push({ e: 'broke', id: s.id, what: 'turret' }); } else if (f < -to.long * 0.36) { s.rudderOut = BREAK.rudder * HZ; this.events.push({ e: 'broke', id: s.id, what: 'rudder' }); } else if (Math.abs(f) < to.long * 0.15) { s.engineOut = BREAK.engine * HZ; this.events.push({ e: 'broke', id: s.id, what: 'engine' }); }
@@ -369,7 +388,7 @@ export class Sim {
     const keep: Torp[] = [];
     for (const t of this.torps) {
       const d = t.speed / HZ;
-      t.x += Math.sin(t.yaw) * d; t.z -= Math.cos(t.yaw) * d; t.left -= d;
+      t.x += Math.sin(t.yaw) * d; t.z -= Math.cos(t.yaw) * d; t.left -= d; t.live -= d;
       if (t.left <= 0 || Math.abs(t.x) > EDGE + 40 || Math.abs(t.z) > EDGE + 40 || ((t.id + this.tick) % 4 === 0 && this.chart.height(t.x, t.z, false) > -0.6)) continue;
       let hit: Ship | null = null;
       for (const s of this.ships) {
@@ -378,14 +397,14 @@ export class Sim {
         if (far > 130) continue;
         if (!t.seen && Math.hypot(dx, dz) < TORP_SEEN) t.seen = true;
         const f = dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw), r = dx * Math.cos(s.yaw) + dz * Math.sin(s.yaw);
-        if (Math.abs(f) < HULL[s.kind].long / 2 && Math.abs(r) < half(s.kind, f) + 0.25) { hit = s; break; }
+        if (t.live <= 0 && Math.abs(f) < HULL[s.kind].long / 2 && Math.abs(r) < half(s.kind, f) + 0.25) { hit = s; break; }
       }
       if (!hit) { keep.push(t); continue; }
-      const w = HULL[t.kind].tubes!, damage = w.damage * (hit.kind === 'bb' ? 0.7 : hit.kind === 'dd' ? 0.75 : 1) * (0.9 + this.rng.next() * 0.2);
+      const damage = t.damage * (hit.kind === 'bb' ? 0.7 : hit.kind === 'dd' ? 0.75 : 1) * (0.9 + this.rng.next() * 0.2);
       this.ships[t.by].did.hits++;
       this.events.push({ e: 'hit', id: hit.id, by: t.by, x: t.x, y: 0.3, z: t.z, how: 'torp', damage: Math.round(damage), small: false });
       this.hurt(hit, damage, t.by);
-      if (hit.alive && !hit.safe && hit.floods.length < FLOOD.most && this.rng.next() < w.flood) { hit.floods.push({ left: FLOOD.secs * HZ, by: t.by }); this.ships[t.by].did.floods++; this.events.push({ e: 'flood', id: hit.id, by: t.by }); }
+      if (hit.alive && !hit.safe && hit.floods.length < FLOOD.most && this.rng.next() < t.flood) { hit.floods.push({ left: FLOOD.secs * HZ, by: t.by }); this.ships[t.by].did.floods++; this.events.push({ e: 'flood', id: hit.id, by: t.by }); }
     }
     this.torps = keep;
   }
@@ -409,7 +428,9 @@ export class Sim {
         if (d > r) continue;
         const k = ((r - d) / d) * 0.25, w = lb.hp / (la.hp + lb.hp);
         a.x += dx * k * w; a.z += dz * k * w; b.x -= dx * k * (1 - w); b.z -= dz * k * (1 - w);
-        a.speed *= 0.985; b.speed *= 0.985;
+        // Friends slide past each other, or two that meet would never get apart.
+        const drag = a.team === b.team ? 0.998 : 0.985;
+        a.speed *= drag; b.speed *= drag;
         if (a.team !== b.team) { if (this.tick % 15 === 0) this.events.push({ e: 'ram', id: a.id, by: b.id }); const [x, y] = [a.max, b.max]; this.hurt(a, (y * 0.12) / HZ, b.id); this.hurt(b, (x * 0.12) / HZ, a.id); }
       }
     }
@@ -423,6 +444,8 @@ export class Sim {
       const was = s.seen > 0;
       let by = -1;
       for (const o of this.ships) if (o.alive && o.team !== s.team && this.sees(o, s)) { by = o.id; break; }
+      // Planes see it from closer by, and over the islands.
+      if (by < 0) for (const q of this.air.squads) if (q.team !== s.team && Math.hypot(q.x - s.x, q.z - s.z) < HULL[s.kind].seen * ALOFT.spots && !s.hidden) { by = q.by; break; }
       if (by >= 0) { s.seen = 60; if (!was) { this.events.push({ e: 'spotted', id: s.id }); this.ships[by].did.spotted++; } } else s.seen = Math.max(0, s.seen - 6);
     }
   }
