@@ -1,4 +1,4 @@
-// The page of the sea battle: the bridge, the spyglass, the panels and the clock.
+// The page of the sea battle: the bridge, what one points at, the panels and the clock.
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../engine';
 import { CAST, type HeroId } from '../content/cast';
 import { Mind, mark, sail } from './bots';
@@ -8,7 +8,7 @@ import { DROP, DUELS, EDGE, FEWS, FULL, GUARD, HULL, HZ, KINDS, KM, KNOT, PLANES
 import { Sim, half, idle, wrap, type Order, type Setup, type Ship } from './sim';
 import { PAINTS, coat, loadAnimals, portrait, wears, type Dress, type Paint } from './dress';
 import { across, sound, type Sound } from './sound';
-import { View } from './view';
+import { NARROW, SLANT, View } from './view';
 import { SIGNS, T, heroName, stars as score, type Said } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
@@ -28,11 +28,15 @@ let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const say = ([keys, pads, thumb]: Said): string => (pad.active ? pad.fill(pads) : touch ? thumb : keys);
 function setTouch(on: boolean): void { if (touch === on) return; touch = on; hints(); }
 type Act = 'port' | 'starboard' | 'fast' | 'slow' | 'score';
-type Button = 'fire' | 'scope' | 'zoom' | 'lock' | 'more' | 'less' | 'map' | 'pause' | 'k0' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5';
+type Button = 'fire' | 'home' | 'zoom' | 'lock' | 'more' | 'less' | 'map' | 'pause' | 'k0' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5';
 const REACH = 46;
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => { sound.wake(); setTouch(true); }, REACH, 0.42);
 document.body.addEventListener('touchstart', () => setTouch(true), { passive: true, capture: true });
-const pad = new Pad<'fire' | 'score'>({ r2: 'fire', l1: 'score' }, () => mode === 'play' && !!$('chart').hidden, (lost) => {
+/** A finger that comes and goes at once and not on a button: it picks a ship or a place on the sea. */
+let poked: { x: number; y: number } | null = null, poking: { id: number; x: number; y: number; at: number } | null = null;
+$('pad').addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; poking = (e.target as HTMLElement).closest('[data-b],#stick') ? null : { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp }; });
+$('pad').addEventListener('touchend', (e) => { const t = e.changedTouches[0], p = poking; if (p && p.id === t.identifier && e.timeStamp - p.at < 280 && Math.hypot(t.clientX - p.x, t.clientY - p.y) < 12) poked = { x: t.clientX, y: t.clientY }; });
+const pad = new Pad<'fire' | 'score' | 'fast' | 'slow'>({ r2: 'fire', l1: 'score', up: 'fast', down: 'slow' }, () => mode === 'play' && !!$('chart').hidden, (lost) => {
   if (pad.active) { sound.wake(); mouse.down = false; touch = false; }
   hints();
   if (lost && mode === 'play') pause();
@@ -51,68 +55,50 @@ const setup = (seed: number, watch = false): Setup => ({ seed, mode: set.mode, s
 
 // ---- the bridge: what the player does ------------------------------------------------------------
 const keys = new Keys<Act>({ KeyA: 'port', ArrowLeft: 'port', KeyD: 'starboard', ArrowRight: 'starboard', KeyW: 'fast', ArrowUp: 'fast', KeyS: 'slow', ArrowDown: 'slow', Tab: 'score' }, () => mode === 'play');
-const cam = { yaw: 0, pitch: -0.12, off: 0, tip: 0, free: false, scope: false, zoom: 1 };
-const ZOOMS = [14, 8, 4.8, 3];
+/** Where in the window one points, from -1 to 1 to the right and up. The picture leans that way, so that one sees as far as the guns reach. */
+const cam = { u: 0, v: 0.3, zoom: 1, far: 0, x: 0, z: 0 };
+/** How far up the camera is for each ship, how much one can change that, and how far the picture leans, as a share of what it shows. */
+const HIGH: Record<Kind, number> = { dd: 460, ca: 540, bb: 660, cv: 620 }, ZOOMS = [0.7, 1, 1.4, 1.9], LEAN = 0.75;
 const want = { bell: FULL, helm: 0, ammo: 'he' as Ammo, torp: false, wide: false, fire: 0 as 0 | 1 | 2, control: false, use: [false, false] as [boolean, boolean], launch: null as Plane | null, strike: false, home: false };
 /** The player's planes, while they are out. Then the view goes with them and the ship keeps its course. */
-/** What the stick, the left thumb and the buttons ask for: to the side, and faster. */
-const hand = { side: 0, push: 0, down: new Set<Button>(), next: 0, plane: 0, x: 0, z: 0 };
+/** What the stick, the left thumb and the buttons ask for: which way to go on the map, and faster. */
+const hand = { head: null as number | null, push: 0, down: new Set<Button>(), next: 0, plane: 0, x: 0, z: 0 };
 const wing = (): Squad | null => (mode !== 'title' && mode !== 'dress' && me()?.alive && me().kind === 'cv' ? sim.air.of(me()) : null);
 /** After the last ones have let go one still sees what comes of it. */
-let after = { x: 0, y: 0, z: 0, yaw: 0, left: 0 };
+let after = { x: 0, z: 0, left: 0 };
 /** They were called back: then there is nothing more to watch. */
 let recalled = false;
 let lock = -1;
 let pilot: Mind | null = null;
 let watching = -1;
 let mouse = { down: false, at: 0, last: -1e9, next: 0, x: 0, y: 0, inside: false };
-let locked = false;
-/** We gave the mouse back ourselves, for the large chart or a panel. */
-let freed = false;
-function release(): void { if (document.pointerLockElement === canvas) { freed = true; document.exitPointerLock(); } }
 /** Where the guns are meant to hit just now, and at what distance. */
-let aim: { x: number; z: number; y: number; far: number; secs: number; foe: Ship | null; auto: boolean } | null = null;
+let aim: { x: number; z: number; y: number; far: number; secs: number; foe: Ship | null; /** Where that one will be when they get there. */ lead: { x: number; z: number } | null; auto: boolean } | null = null;
 
 const me = (): Ship => sim.ships[ME];
 const playing = (): boolean => mode === 'play' && me().alive && !sim.over;
-function grab(): void {
-  if (touch || pad.active) return;
-  if ((document.pointerLockElement === canvas && !freed) || !canvas.requestPointerLock) return;
-  try { (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* Frames may forbid it. Then the mouse turns the view as it is, and the edges keep turning it. */ }
-}
-document.addEventListener('pointerlockchange', () => {
-  const now = document.pointerLockElement === canvas;
-  // Escape takes the lock away without telling us about the key.
-  if (locked && !now && !freed && mode === 'play') pause();
-  if (!now) freed = false;
-  locked = now;
-});
 addEventListener('mousemove', (e) => {
   if (touch) return;
   mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true;
-  if (mode !== 'play' || !$('chart').hidden || Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
-  turn(e.movementX, e.movementY);
+  if (mode === 'play' && $('chart').hidden) { cam.u = clamp((mouse.x / W) * 2 - 1, -1, 1); cam.v = clamp(1 - (mouse.y / H) * 2, -1, 1); }
 });
 document.documentElement.addEventListener('mouseleave', () => { mouse.inside = false; });
-function turn(dx: number, dy: number): void {
-  const k = 0.0019 * (cam.scope ? (ZOOMS[cam.zoom] / 50) * 1.15 : 1);
-  if (cam.free) { cam.off += dx * k; cam.tip = clamp(cam.tip - dy * k, -0.7, 0.5); return; }
-  cam.yaw = wrap(cam.yaw + dx * k);
-  cam.pitch = clamp(cam.pitch - dy * k * (cam.scope ? 0.7 : 1), cam.scope ? -0.2 : -0.9, 0.22);
-}
+/** Half of what the picture shows of the sea, to the side and up the map. */
+const shows = (): [number, number] => { const t = cam.far * Math.tan((NARROW * Math.PI) / 360); return [t * (W / H), t / -Math.sin(SLANT)]; };
+/** Moves what one points at, as a stick or a thumb does. Over a place where shells would meet a foe it goes slower. */
+function push(du: number, dv: number): void { const k = aim?.auto && lock < 0 ? 0.4 : 1; cam.u = clamp(cam.u + du * k, -1, 1); cam.v = clamp(cam.v + dv * k, -1, 1); }
+/** Points at a place on the sea. */
+function point(x: number, z: number, k = 1): void { const [a, b] = shows(), s = me(); cam.u += (clamp((x - s.x) / (a * (1 + LEAN)), -1, 1) - cam.u) * k; cam.v += (clamp((s.z - z) / (b * (1 + LEAN)), -1, 1) - cam.v) * k; }
 canvas.addEventListener('mousedown', (e) => {
   setTouch(false);
   if (mode !== 'play') return;
-  grab();
-  if (e.button === 2) { cam.free = true; return; }
+  if (e.button === 2) { if (playing() && me().kind !== 'cv') locks(); return; }
   if (e.button) return;
-  const now = performance.now(), all = now - mouse.last < 300;
-  mouse.last = all ? -1e9 : now;
-  mouse.down = true; mouse.next = 0.35;
-  trigger(all);
+  mouse.down = true;
+  trigger();
 });
-/** Fires one turret or all, or tells the planes to begin or to let go. */
-function trigger(all: boolean): void {
+/** Fires all that is ready and points there, or tells the planes to begin or to let go. */
+function trigger(): void {
   if (!me().alive) { next(); return; }
   if (me().kind === 'cv') {
     if (wing()) want.strike = true;
@@ -121,7 +107,7 @@ function trigger(all: boolean): void {
     else { tell(say(T.fly.take), 2.5); sound.play('dry', 0.7); }
     return;
   }
-  want.fire = all ? 2 : 1;
+  want.fire = 2;
   if (playing()) tryFire();
 }
 /** Picks what is fired, or sends the planes of that place. Torpedoes once more: close together or spread out. */
@@ -130,70 +116,71 @@ function arm(i: number): void {
   if (i < 2) { want.torp = false; want.ammo = i ? 'ap' : 'he'; } else {
     if (!me().tubes.length) return;
     if (want.torp) want.wide = !want.wide;
-    want.torp = true; if (cam.scope) scope(false);
+    want.torp = true;
   }
   sound.play('pick');
 }
-function ring(by: number): void { const n = clamp(want.bell + by, 0, FULL); if (n !== want.bell) { want.bell = n; sound.play('bell', 0.6); } }
-function locks(): void { const f = aimed(0.5); lock = f && f.id !== lock ? f.id : -1; if (lock >= 0) sound.play('pick'); }
+function telegraph(by: number): void { const n = clamp(want.bell + by, 0, FULL); if (n !== want.bell) { want.bell = n; sound.play('bell', 0.6); } }
+function locks(): void { const f = near(130); lock = f && f.id !== lock ? f.id : -1; if (lock >= 0) sound.play('pick'); }
 function recall(): void { if (wing()) want.home = recalled = true; after.left = 0; }
-function magnify(): void { cam.zoom = (cam.zoom + 1) % ZOOMS.length; }
-/** Looking round with a stick or a thumb goes slower over a foe. */
-function sweep(dx: number, dy: number): void { const k = aimed(cam.scope ? 0.022 : 0.05) ? 0.55 : 1; turn(dx * k, dy * k); }
+function magnify(): void { cam.zoom = (cam.zoom + 1) % ZOOMS.length; sound.play('pick', 0.6); }
 /** The left stick or thumb, the buttons, and what the right one turns. Once for every picture, before the steps. */
 function hands(dt: number): void {
   pad.read(); menu.read(dt);
   document.body.classList.toggle('flying', mode === 'play' && !!wing());
-  if (mode !== 'play') { hand.side = hand.push = 0; hand.down = thumbs.take(); return; }
+  if (mode !== 'play') { hand.head = null; hand.push = 0; hand.down = thumbs.take(); poked = null; return; }
   const now = thumbs.take(), was = hand.down, hit = (b: Button): boolean => now.has(b) && !was.has(b), flies = !!wing(), look = thumbs.turned(), P = pad;
   if (P.pressed('menu') || hit('pause')) { hand.down = now; pause(); return; }
   if (!$('chart').hidden) {
     // The cross on the chart goes where the stick pushes it.
-    hand.down = now; hand.side = hand.push = 0;
+    hand.down = now; hand.head = null; hand.push = 0;
     hand.x = clamp(hand.x + P.left.x * dt * 620, -EDGE, EDGE); hand.z = clamp(hand.z + P.left.y * dt * 620, -EDGE, EDGE);
     if (P.pressed('south')) { course(hand.x, hand.z); chart(false); } else if (P.pressed('east') || P.pressed('view')) chart(false);
     return;
   }
-  const s = thumbs.pulled, dx = s ? clamp(s.dx / REACH, -1, 1) : 0;
-  hand.side = Math.abs(dx) > 0.2 ? dx : P.left.x;
-  hand.push = flies ? +now.has('more') - +now.has('less') || -P.left.y : 0;
-  if (look[0] || look[1]) sweep(look[0] * 2.4, look[1] * 2.4);
-  if (P.right.x || P.right.y) { const k = 1150 * dt; sweep(P.right.x * Math.abs(P.right.x) * k, P.right.y * Math.abs(P.right.y) * k); }
+  const s = thumbs.pulled, [sx, sy] = s ? [s.dx / REACH, s.dy / REACH] : [P.left.x, P.left.y];
+  hand.head = Math.hypot(sx, sy) > 0.35 ? Math.atan2(sx, -sy) : null;
+  hand.push = flies ? +(now.has('more') || P.down('fast')) - +(now.has('less') || P.down('slow')) : 0;
+  if (look[0] || look[1]) { if (Math.hypot(...look) > 6) lock = -1; push((look[0] / W) * 3, (-look[1] / H) * 3); }
+  if (P.right.x || P.right.y) { const k = 1.7 * dt, n = Math.hypot(P.right.x, P.right.y); if (n > 0.6) lock = -1; push(P.right.x * n * k * Math.min(1, H / W * 1.4), -P.right.y * n * k); }
   if (hit('map') || P.pressed('view')) { Object.assign(hand, { x: me().x, z: me().z }); chart(true); }
-  if (thumbs.poked() && !me().alive) next();
-  const fired = hit('fire'), shot = P.hit('fire');
-  if (fired) { trigger(true); hand.next = 0.3; } else if (shot) { trigger(false); hand.next = 0.35; }
+  if (poked) {
+    const p = poked, [x, z] = view.under((p.x / W) * 2 - 1, 1 - (p.y / H) * 2, W / H);
+    poked = null;
+    if (!me().alive) next();
+    else if (me().kind !== 'cv') { const f = near(34, [x, z]); lock = f ? f.id : -1; if (f) sound.play('pick'); else point(x, z); }
+  }
+  if (hit('fire') || P.hit('fire')) trigger();
   // Held on, it goes on firing.
-  else if ((now.has('fire') || P.down('fire')) && playing() && me().kind !== 'cv' && !want.torp && (hand.next -= dt) <= 0) { want.fire = now.has('fire') ? 2 : 1; hand.next = 0.22; }
+  else if ((now.has('fire') || P.down('fire')) && playing() && me().kind !== 'cv' && !want.torp) want.fire = 2;
   P.flush();
   hand.down = now;
   if (!playing()) return;
-  if (P.pressed('r1')) trigger(true);
-  if (!flies) { if (hit('more') || P.pressed('up')) ring(1); if (hit('less') || P.pressed('down')) ring(-1); }
+  if (!flies) { if (hit('more') || P.pressed('up')) telegraph(1); if (hit('less') || P.pressed('down')) telegraph(-1); }
   for (const i of [0, 1, 2]) if (hit(`k${i}` as Button)) arm(i);
   const step = +P.pressed('right') - +P.pressed('left');
   if (step && me().kind === 'cv') { hand.plane = (hand.plane + step + 3) % 3; sound.play('pick'); } else if (step) {
     // Shells of both kinds, torpedoes close together and spread out.
     const n = me().tubes.length ? 4 : 2, at = ((want.torp ? 2 + +want.wide : +(want.ammo === 'ap')) + step + n) % n;
-    want.torp = at > 1; if (at < 2) want.ammo = at ? 'ap' : 'he'; else { want.wide = at === 3; if (cam.scope) scope(false); }
+    want.torp = at > 1; if (at < 2) want.ammo = at ? 'ap' : 'he'; else { want.wide = at === 3; }
     sound.play('pick');
   }
   if (hit('k3') || P.pressed('west')) want.control = true;
   if (hit('k4') || P.pressed('north')) want.use[0] = true;
   if (hit('k5') || (P.pressed('east') && !flies)) want.use[1] = true;
   if (P.pressed('east') && flies) recall();
-  if (hit('scope') || P.pressed('l2')) { if (me().kind === 'cv') { if (!P.pressed('l2')) recall(); } else scope(!cam.scope); }
-  if ((hit('zoom') || P.pressed('r3')) && cam.scope) magnify();
-  if (hit('lock') || P.pressed('south')) locks();
+  if (hit('home') && flies) recall();
+  if (hit('zoom') || P.pressed('l2')) magnify();
+  if (me().kind !== 'cv' && (hit('lock') || P.pressed('south') || P.pressed('r1'))) locks();
 }
 /** A sound for a gun that is not ready, so that a click never does nothing. */
 function tryFire(): void {
   const s = me();
   if (want.torp ? !aim || !s.tubes.some((_, i) => sim.tube(s, i, bearing())) : s.turrets.every((t) => t.load > 0 || t.out)) sound.play('dry', 0.7);
 }
-addEventListener('mouseup', (e) => { if (e.button === 2) { cam.free = false; cam.off = cam.tip = 0; } else if (!e.button) mouse.down = false; });
+addEventListener('mouseup', (e) => { if (!e.button) mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('wheel', (e) => { if (mode !== 'play') return; if (!cam.scope) { if (e.deltaY < 0) scope(true); return; } if (e.deltaY < 0) cam.zoom = Math.min(ZOOMS.length - 1, cam.zoom + 1); else if (cam.zoom) cam.zoom--; else scope(false); }, { passive: true });
+addEventListener('wheel', (e) => { if (mode === 'play' && $('chart').hidden && e.deltaY) cam.zoom = clamp(cam.zoom + Math.sign(e.deltaY), 0, ZOOMS.length - 1); }, { passive: true });
 onPress((e) => {
   setTouch(false);
   if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('chart').hidden) chart(false); else if (mode === 'dress') $('dressed').click(); else if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
@@ -206,11 +193,11 @@ onPress((e) => {
     if (e.code === 'KeyF') { recall(); return; }
     // The bells and the rudder of the ship are left alone while one flies.
     if (q && ['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(e.code)) { e.preventDefault(); return; }
-    if (e.code.startsWith('Shift')) return;
+    if (e.code === 'KeyX') return;
   }
   switch (e.code) {
-    case 'KeyW': case 'ArrowUp': ring(1); break;
-    case 'KeyS': case 'ArrowDown': ring(-1); break;
+    case 'KeyW': case 'ArrowUp': telegraph(1); break;
+    case 'KeyS': case 'ArrowDown': telegraph(-1); break;
     case 'KeyQ': want.helm = clamp(want.helm - 0.5, -1, 1); pilot = null; break;
     case 'KeyE': want.helm = clamp(want.helm + 0.5, -1, 1); pilot = null; break;
     case 'Digit1': arm(0); break;
@@ -220,7 +207,7 @@ onPress((e) => {
     case 'KeyR': want.control = true; break;
     case 'KeyT': want.use[0] = true; break;
     case 'KeyY': want.use[1] = true; break;
-    case 'ShiftLeft': case 'ShiftRight': scope(!cam.scope); break;
+    case 'KeyZ': magnify(); break;
     default: return;
   }
   e.preventDefault();
@@ -228,84 +215,80 @@ onPress((e) => {
 function takeOff(what: Plane): void {
   if (wing()) { sound.play('dry', 0.6); return; }
   if (sim.air.hangars.get(ME)!.ready[what] < SQUAD.flight) { tell(T.fly.none, 2); sound.play('dry', 0.7); return; }
-  want.launch = what; after.left = 0; recalled = false; cam.yaw = me().yaw; cam.pitch = -0.16;
-}
-/** Into the spyglass or out of it, still looking at the same place. */
-function scope(on: boolean): void {
-  if (on === cam.scope || !me().alive) return;
-  const at = aim;
-  if (on && want.torp) want.torp = false;
-  cam.scope = on; if (on) cam.zoom = at && at.far > 9 * KM ? 2 : 1;
-  if (at) { look(); const e = view.eye, d = Math.hypot(at.x - e.x, at.z - e.z); cam.yaw = Math.atan2(at.x - e.x, -(at.z - e.z)); cam.pitch = Math.atan2(at.y - e.y, d); }
-  document.body.classList.toggle('scope', on);
+  want.launch = what; after.left = 0; recalled = false;
 }
 function next(): void { const all = sim.alive(0).length ? sim.alive(0) : sim.alive(1).filter((s) => s.seen > 0); watching = (all.find((s) => s.id > watching) ?? all[0])?.id ?? -1; }
 
 // ---- where one looks and aims ----------------------------------------------------------------------
-function look(): void {
-  const id = me().alive || mode !== 'play' ? ME : watching >= 0 ? watching : ME, s = sim.ships[id], p = view.poses[id], h = HULL[s.kind], yaw = cam.yaw + cam.off, pitch = cam.pitch + cam.tip, e = view.eye;
-  const q = wing(), w = q ? view.flights.get(q.id) : after.left > 0 ? after : null;
-  if (w && id === ME) {
-    if (q) after = { x: w.x, y: w.y, z: w.z, yaw: cam.yaw, left: recalled ? 0 : 2.6 };
-    const c = Math.cos(pitch), far = 21;
-    Object.assign(e, { x: w.x - Math.sin(yaw) * c * far, y: Math.max(2.5, w.y + 4.5 - Math.sin(pitch) * far), z: w.z + Math.cos(yaw) * c * far, yaw, pitch, fov: 56 });
-    e.y = Math.max(e.y, sim.chart.height(e.x, e.z) + 2);
-    return;
-  }
-  if (cam.scope) { Object.assign(e, { x: p.x, y: h.eye, z: p.z, yaw, pitch, fov: ZOOMS[cam.zoom] }); return; }
-  const far = h.long * 1.35 + 9, up = h.long * 0.27 + 3.2, c = Math.cos(pitch);
-  Object.assign(e, { x: p.x - Math.sin(yaw) * c * far, y: Math.max(1.6, up - Math.sin(pitch) * far), z: p.z + Math.cos(yaw) * c * far, yaw, pitch, fov: 50 });
-  // Not into a hill.
-  e.y = Math.max(e.y, sim.chart.height(e.x, e.z) + 2);
+/** Whom the picture is about: the player's ship, its planes, or whoever is watched after that. */
+let subject = '', from = { x: 0, z: 0 };
+function look(dt: number): void {
+  const id = me().alive || mode !== 'play' ? ME : watching >= 0 ? watching : ME, p = view.poses[id], q = wing(), w = q ? view.flights.get(q.id) : null;
+  if (q && w) after = { x: w.x, z: w.z, left: recalled ? 0 : 2.6 };
+  const flown = id === ME && (!!w || after.left > 0), at = flown ? after : p, name = flown ? 'planes' : `${id}`;
+  // From one to the other the picture glides.
+  if (subject && name !== subject) { cam.x += from.x - at.x; cam.z += from.z - at.z; }
+  subject = name; from = { x: at.x, z: at.z };
+  // Upright a phone shows little to the sides, so there one looks from higher up.
+  const wide = W / H, far = HIGH[me().kind] * ZOOMS[cam.zoom] * (wide < 1.25 ? Math.min(2, 1.25 / wide) : 1) * (H < 500 ? 0.84 : 1), k = Math.min(1, dt * 5);
+  cam.far = cam.far ? cam.far + (far - cam.far) * k : far;
+  const [a, b] = shows();
+  let x = cam.u * LEAN * a, z = -cam.v * LEAN * b;
+  if (id !== ME) x = z = 0;
+  // Planes are seen from behind their way, whoever steers them with a stick has nothing else to point with.
+  if (flown) { const yaw = w?.yaw ?? 0, n = w ? b * 0.45 : 0; x = Math.sin(yaw) * n; z = -Math.cos(yaw) * n; }
+  cam.x += (x - cam.x) * k; cam.z += (z - cam.z) * k;
+  view.over(at.x + cam.x, at.z + cam.z, cam.far);
 }
-/** The foe nearest to the crosshair, within so many radians. */
-function aimed(within: number): Ship | null {
-  const e = view.eye;
-  let best: Ship | null = null, least = within;
-  for (const s of sim.ships) {
-    if (s.team === 0 || !s.alive || !s.seen) continue;
-    const p = view.poses[s.id], d = Math.hypot(p.x - e.x, p.z - e.z), a = Math.hypot(wrap(Math.atan2(p.x - e.x, -(p.z - e.z)) - cam.yaw), (Math.atan2(1 - e.y, d) - cam.pitch) * 0.6);
-    if (a < least) { least = a; best = s; }
+/** The foe nearest to what one points at, or to where shells would meet it. `within` is for the usual height of the camera. */
+function near(within: number, at = view.under(cam.u, cam.v, W / H)): Ship | null {
+  const s = me();
+  let best: Ship | null = null, least = within * (cam.far / 540);
+  for (const f of sim.ships) {
+    if (!f.team || !f.alive || !f.seen) continue;
+    const p = view.poses[f.id], to = sim.lead(s, f, pace()), d = Math.min(Math.hypot(p.x - at[0], p.z - at[1]), Math.hypot(to.x - at[0], to.z - at[1]));
+    if (d < least) { least = d; best = f; }
   }
   return best;
 }
+/** How fast what is fired next goes. */
+const pace = (): number => { const h = HULL[me().kind]; return want.torp && h.tubes ? h.tubes.speed : h.guns.speed; };
 function range(): void {
-  const s = me(), e = view.eye, gun = HULL[s.kind].guns, n = Math.sin(cam.yaw), c = -Math.cos(cam.yaw), wide = cam.scope ? ((ZOOMS[cam.zoom] * Math.PI) / 180) * 0.75 : 0.11;
+  const s = me(), at = view.under(cam.u, cam.v, W / H);
   if (lock >= 0 && (!sim.ships[lock].alive || !sim.ships[lock].seen)) lock = -1;
-  const foe = lock >= 0 ? sim.ships[lock] : aimed(wide);
-  // Where the line of sight meets the sea, but no farther than the guns reach.
-  let far = cam.pitch < -0.0005 ? e.y / Math.tan(-cam.pitch) : 9999, auto = false;
-  if (foe) {
-    const p = view.poses[foe.id], d = Math.hypot(p.x - e.x, p.z - e.z), side = Math.abs(wrap(Math.atan2(p.x - e.x, -(p.z - e.z)) - cam.yaw));
-    // The rangefinder knows how far away a foe near the crosshair will be when the shells arrive.
-    if (side < Math.max(wide, 0.16) && Math.abs(Math.atan2(1 - e.y, d) - cam.pitch) < Math.max(0.03, wide * 0.6)) { const to = sim.lead(s, foe, gun.speed); far = (to.x - e.x) * n + (to.z - e.z) * c; auto = true; }
-  }
-  let x = e.x + n * far, z = e.z + c * far;
-  const d = Math.hypot(x - s.x, z - s.z), most = sim.range(s) * 1.6;
-  if (d > most) { far = most; x = s.x + n * most; z = s.z + c * most; }
-  const real = Math.hypot(x - s.x, z - s.z);
-  aim = { x, z, y: auto && foe ? mark(foe, want.ammo) : 0, far: real, secs: real / gun.speed, foe, auto };
+  const foe = lock >= 0 ? sim.ships[lock] : near(48, at), to = foe && sim.lead(s, foe, pace());
+  // Close to where shells would meet a foe the guns take exactly that. A thumb and a stick need more of that than a mouse.
+  const auto = !!to && (lock >= 0 || Math.hypot(to.x - at[0], to.z - at[1]) < (touch || pad.active ? 20 : 9) * (cam.far / 540));
+  const [x, z] = auto ? [to!.x, to!.z] : at, far = Math.hypot(x - s.x, z - s.z);
+  // Without a mouse the picture goes along with a ship that is locked.
+  if (lock >= 0 && (touch || pad.active)) point(x, z, 0.12);
+  const over = foe && Math.hypot(foe.x - x, foe.z - z) < HULL[foe.kind].long * 0.6;
+  aim = { x, z, y: foe && (auto || over) ? mark(foe, want.ammo) : 0, far, secs: far / pace(), foe, lead: to, auto };
 }
-const bearing = (): number => { const s = me(); return aim ? Math.atan2(aim.x - s.x, -(aim.z - s.z)) : cam.yaw; };
+const bearing = (): number => { const s = me(); return aim ? Math.atan2(aim.x - s.x, -(aim.z - s.z)) : s.yaw; };
 
 function order(): Order {
   const o = idle(), s = me();
   o.bell = want.bell; o.ammo = want.ammo; o.aim = aim; o.control = want.control; o.use = want.use;
   if (want.fire) { if (want.torp) o.torp = want.fire ? { yaw: bearing(), wide: want.wide } : null; else o.fire = want.fire; }
-  let a = keys.axis('port', 'starboard') || hand.side;
+  let a = keys.axis('port', 'starboard');
   const q = wing();
   if (s.kind === 'cv') {
     const f = (o.fly = glide());
     Object.assign(f, { launch: want.launch, strike: want.strike, home: want.home });
     want.launch = null; want.strike = want.home = false;
     if (q) {
-      // They fly to where one looks, and A and D turn that.
-      if (a) cam.yaw = wrap(q.yaw + clamp(wrap(cam.yaw - q.yaw) + a * 0.12, -0.8, 0.8));
-      f.turn = clamp(wrap(cam.yaw - q.yaw) * 2.6, -1, 1); f.push = keys.axis('slow', 'fast') || clamp(hand.push, -1, 1);
+      // They fly to where the mouse is or the stick points, and A and D turn them.
+      const at = view.under(cam.u, cam.v, W / H), dx = at[0] - q.x, dz = at[1] - q.z, to = hand.head ?? (touch || pad.active || !mouse.inside || Math.hypot(dx, dz) < 14 ? q.yaw : Math.atan2(dx, -dz));
+      f.turn = a || clamp(wrap(to - q.yaw) * 2.6, -1, 1); f.push = keys.axis('slow', 'fast') || hand.push;
       a = 0;
     }
   }
-  if (a) { pilot = null; want.helm = 0; o.helm = a; } else o.helm = want.helm;
+  if (a) { pilot = null; want.helm = 0; o.helm = a; } else if (hand.head !== null && !q) {
+    // The stick says where to, and the helmsman does the rest, also astern.
+    pilot = null; want.helm = 0;
+    o.helm = clamp(wrap(hand.head - s.yaw - s.turning * HULL[s.kind].helm * 0.7) * 2.2, -1, 1) * (s.speed < 0 ? -1 : 1);
+  } else o.helm = want.helm;
   if (pilot) {
     if (Math.hypot(pilot.goal[0] - s.x, pilot.goal[1] - s.z) < 32) { pilot = null; want.bell = STOP; } else {
       if (sim.tick % 15 === 0) pilot.way = sim.ways.next(s.x, s.z, ...pilot.goal);
@@ -322,34 +305,33 @@ function show(next: typeof mode): void {
   mode = next;
   for (const [id, of] of [['title', 'title'], ['outfit', 'dress'], ['paused', 'pause'], ['done', 'done']] as const) $(id).hidden = of !== next;
   document.body.classList.toggle('playing', next === 'play'); document.body.classList.toggle('battle', next === 'play' || (next === 'pause' && started));
-  if (next !== 'play') { chart(false); mouse.down = false; cam.free = false; cam.off = cam.tip = 0; release(); }
+  if (next !== 'play') { chart(false); mouse.down = false; }
+  view.lit(next === 'play' || next === 'pause');
   keys.clear(); pad.clear(); thumbs.clear();
-  if (next !== 'play') Object.assign(hand, { side: 0, push: 0 });
+  if (next !== 'play') Object.assign(hand, { head: null, push: 0 });
 }
-function go(): void { if (!started) { show('title'); return; } show('play'); (document.activeElement as HTMLElement | null)?.blur(); grab(); loop.rest(); }
+function go(): void { if (!started) { show('title'); return; } show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
 let started = false;
 function pause(): void { $('p-title').textContent = T.paused; $('on').textContent = T.resume; $('quit').hidden = false; $('so-far').innerHTML = table(); $('so-far').hidden = false; show('pause'); $('on').focus(); }
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
   sim = new Sim(setup(seed));
   view.reset(sim, suit); loop.reset(); started = true;
-  Object.assign(cam, { yaw: 0, pitch: -0.1, off: 0, tip: 0, free: false, scope: false, zoom: 1 });
+  Object.assign(cam, { u: 0, v: 0.3, zoom: 1, far: 0, x: 0, z: 0 }); subject = '';
   Object.assign(want, { bell: FULL, helm: 0, ammo: 'he', torp: false, wide: false, fire: 0, control: false, use: [false, false], launch: null, strike: false, home: false });
   after.left = 0;
-  document.body.classList.remove('scope');
   lock = -1; pilot = null; watching = -1; endIn = 0; aim = null; dealt.length = 0; warned = 0;
   for (const id of ['feed', 'ribbons']) $(id).replaceChildren();
   belt(); fleet(); sea();
-  view.place(sim, 1, 0); look();
+  view.place(sim, 1, 0); look(0);
   tell(T.begin[set.mode], 5);
   go();
 }
 /** A battle by itself behind the title. */
-function demo(): void { sim = new Sim({ ...setup((Math.random() * 1e6) | 0, true), mode: 'duel', size: 9, level: 1 }); view.reset(sim, suit); loop.reset(); cam.scope = false; document.body.classList.remove('scope'); for (let i = 0; i < HZ * 26; i++) { view.remember(sim); sim.step({}); } }
+function demo(): void { sim = new Sim({ ...setup((Math.random() * 1e6) | 0, true), mode: 'duel', size: 9, level: 1 }); view.reset(sim, suit); loop.reset(); for (let i = 0; i < HZ * 26; i++) { view.remember(sim); sim.step({}); } }
 function chart(on: boolean): void {
   if (on === !$('chart').hidden) return;
   $('chart').hidden = !on;
-  if (on) release(); else if (mode === 'play') grab();
 }
 /** Sets a course, and the ship sails there by itself. */
 function course(x: number, z: number): void {
@@ -396,7 +378,7 @@ const cells = [...$('belt').querySelectorAll<HTMLElement>('.cell')].map((el) => 
 /** Three things to fire, damage control and two abilities. A ship without torpedoes has no third. */
 function belt(): void {
   const s = me(), sk = HULL[s.kind].skills;
-  const rows: [string, string][] = [...(s.kind === 'cv' ? PLANES.map((p): [string, string] => [DART[p], T.planes[p]]) : [[SHELL('#ffb020'), T.he], [SHELL('#eef3fb'), T.ap], [FISH, T.torp]] as [string, string][]), ['⚒', T.control], ...sk.map(([k]): [string, string] => [SIGNS[k], T.skills[k]])];
+  const rows: [string, string][] = [...(s.kind === 'cv' ? PLANES.map((p): [string, string] => [DART[p], T.planes[p]]) : [[SHELL('#ffb020'), T.he], [SHELL('#eef3fb'), T.ap], [FISH, T.torp]] as [string, string][]), ['↻', T.control], ...sk.map(([k]): [string, string] => [SIGNS[k], T.skills[k]])];
   cells.forEach((c, i) => { c.el.querySelector('u')!.innerHTML = rows[i][0]; c.el.querySelector('span')!.textContent = rows[i][1]; c.el.hidden = i === 2 && s.kind !== 'cv' && !s.tubes.length; });
   $('bells').innerHTML = T.bells.map((b) => `<span>${b}</span>`).join('');
   document.body.classList.toggle('carrier', s.kind === 'cv');
@@ -427,15 +409,17 @@ function ribbon(how: keyof typeof T.hits, damage = 0): void {
 let warned = 0;
 const whistled = new Set<number>();
 let overIn = 0;
+/** To which side of the picture a sound is, -1 to 1. */
+const aside = (x: number): number => clamp((x - view.focus.x) / 320, -1, 1);
 function hear(name: Sound, x: number, z: number, loud = 1, tune = 1, wait = 0): void {
-  const e = view.eye, own = wing() ? e : view.poses[ME];
-  across(name, Math.hypot(x - own.x, z - own.z), Math.sin(Math.atan2(x - e.x, -(z - e.z)) - e.yaw), loud, tune, wait);
+  const own = wing() ? view.focus : view.poses[ME];
+  across(name, Math.hypot(x - own.x, z - own.z), aside(x), loud, tune, wait);
 }
 /** Heard from where one looks, which may be far from the ship when one flies. */
-function close(name: Sound, at: { x: number; z: number }, loud: number, tune = 1): void { const e = view.eye, d = Math.hypot(at.x - e.x, at.z - e.z); if (d < 500) across(name, d, Math.sin(Math.atan2(at.x - e.x, -(at.z - e.z)) - e.yaw), loud, tune); }
+function close(name: Sound, at: { x: number; z: number }, loud: number, tune = 1): void { const e = view.focus, d = Math.hypot(at.x - e.x, at.z - e.z); if (d < 500) across(name, d, aside(at.x), loud, tune); }
 /** Each gun has its own voice, and the turrets of a salvo do not fire in the same instant. */
 function boom(e: { id: number; turret: number; x: number; z: number }): void {
-  const s = sim.ships[e.id], own = wing() ? view.eye : view.poses[ME], far = Math.hypot(e.x - own.x, e.z - own.z) / KM, tune = 0.95 + Math.random() * 0.1;
+  const s = sim.ships[e.id], own = wing() ? view.focus : view.poses[ME], far = Math.hypot(e.x - own.x, e.z - own.z) / KM, tune = 0.95 + Math.random() * 0.1;
   if (far < 9) hear(s.kind, e.x, e.z, e.id === ME ? 1 : 0.9, tune, e.turret * 0.055);
   // From afar only the roll over the water is left.
   if (far > 5 && e.turret === 0) hear('far', e.x, e.z, { dd: 0.7, ca: 1.3, bb: 2.2, cv: 0.7 }[s.kind] * Math.min(1, (far - 4) / 4), tune * { dd: 1.2, ca: 1, bb: 0.8, cv: 1.2 }[s.kind]);
@@ -449,7 +433,7 @@ function whistles(dt: number): void {
     const x = s.x - b.x, z = s.z - b.z, d = Math.hypot(x, z), v = Math.hypot(b.vx, b.vz);
     if (d > v * 1.1 || (x * b.vx + z * b.vz) / (d * v || 1) < 0.96) continue;
     whistled.add(b.id); overIn = 0.35;
-    sound.hear('over', { loud: 0.55, side: Math.sin(Math.atan2(-x, z) - view.eye.yaw), tune: { dd: 1.25, ca: 1, bb: 0.8, cv: 1.1 }[b.kind] + Math.random() * 0.06 });
+    sound.hear('over', { loud: 0.55, side: -x / d, tune: { dd: 1.25, ca: 1, bb: 0.8, cv: 1.1 }[b.kind] + Math.random() * 0.06 });
     return;
   }
   if (whistled.size > 2000) whistled.clear();
@@ -470,7 +454,7 @@ function news(): void {
     case 'control': case 'use': if (e.id === ME) sound.play('use'); break;
     case 'launch': if (view.shown(sim, sim.ships[e.id])) hear('launch', e.x, e.z, 0.8); break;
     case 'takeoff': if (e.id === ME) hear('whoosh', e.x, e.z, 1); break;
-    case 'drop': if (e.id === ME || sim.ships[e.id].team === 0 || Math.hypot(e.x - view.eye.x, e.z - view.eye.z) < 150) close(e.what === 'torp' ? 'launch' : e.what === 'bomb' ? 'over' : 'whoosh', e, 0.8); break;
+    case 'drop': if (e.id === ME || sim.ships[e.id].team === 0 || Math.hypot(e.x - view.focus.x, e.z - view.focus.z) < 150) close(e.what === 'torp' ? 'launch' : e.what === 'bomb' ? 'over' : 'whoosh', e, 0.8); break;
     case 'flak': close('flak', e, 0.3, 1.7 + Math.random() * 0.3); break;
     case 'down': close('tear', e, 0.7); if (e.by === ME && sim.ships[e.id].team) { ribbon('plane'); sound.play('mark', 0.6); } if (e.id === ME && !sim.air.squads.some((q) => q.by === ME && q.planes > 0)) tell(T.fly.lost, 2.5); break;
     case 'spotted': if (e.id === ME) sound.play('seen'); break;
@@ -479,7 +463,7 @@ function news(): void {
       hear('deep', s.x, s.z);
       line('feed', k ? T.sank(c(k), c(s)) : T.lost(c(s)), '', 8, 5);
       if (e.by === ME) { ribbon('sunk'); tell(T.kill(heroName(s.hero)), 3); sound.play('sunk'); }
-      if (e.id === ME) { cam.scope = false; document.body.classList.remove('scope'); watching = -1; next(); }
+      if (e.id === ME) { lock = -1; watching = -1; next(); }
       else if (e.id === watching) next();
       break;
     }
@@ -539,13 +523,13 @@ function marks(): void {
   const s = me(), full: [number, number][] = [];
   // The one that is aimed at comes first and keeps its place; the others move up out of its way.
   for (const q of [...sim.ships].sort((a, b) => Number(b === aim?.foe) - Number(a === aim?.foe))) {
-    if (!q.alive || (q.id === ME && s.alive) || (q.team && !q.seen) || (cam.scope && !q.team)) continue;
+    if (!q.alive || (q.id === ME && s.alive) || (q.team && !q.seen)) continue;
     const p = view.poses[q.id], at = view.stage.spot(p.x, HULL[q.kind].above.reduce((m, a) => Math.max(m, a[3]), 0) + 2.4, p.z);
     if (!at || at[0] < -60 || at[0] > W + 60 || at[1] < -30 || at[1] > H) continue;
     const x = at[0];
-    let y = Math.max(60, at[1]);
+    let y = Math.max(34, at[1]);
     for (let n = 0; n < 6 && full.some(([a, b]) => Math.abs(a - x) < 78 && Math.abs(b - y) < 40); n++) y -= 41;
-    if (y < 50) continue;
+    if (y < 24) continue;
     full.push([x, y]);
     const c = q.team ? '#ff5a5a' : '#5aa0ff', from = view.flights.get(wing()?.id ?? -1) ?? s, d = Math.hypot(p.x - from.x, p.z - from.z), hot = q === aim?.foe, w = hot ? 96 : 58;
     if (q.team || d < 9 * KM || hot) text(hot ? `${heroName(q.hero)} · ${T.kinds[q.kind]}` : T.kinds[q.kind], x, y - 10, '#fff', hot ? 14 : 12);
@@ -562,31 +546,47 @@ function marks(): void {
   }
   if (!s.alive || sim.over) return;
   const flying = wing();
-  if (flying) { pilots(flying); return; }
+  if (flying) { pilots(flying); if (!touch && !pad.active) mousePoint(-99, -99); return; }
   if (after.left > 0) return;
-  const cx = W / 2, cy = H / 2, tall = Math.tan((view.eye.fov * Math.PI) / 360), px = (a: number): number => (Math.tan(a) / tall) * (H / 2);
-  g.save(); g.shadowColor = '#0b1034'; g.shadowBlur = 4; g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 1.6;
-  const L = (x1: number, y1: number, x2: number, y2: number): void => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); const w = g.lineWidth, c = g.strokeStyle; g.lineWidth = w + 2.4; g.strokeStyle = '#0b1034a0'; g.stroke(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
-  if (cam.free) { g.restore(); return; }
-  if (cam.scope) {
-    // How far a ship gets while the shell flies is always the same angle, whatever the distance.
-    const k = KNOT / HULL[s.kind].guns.speed;
-    L(cx - px(k * 40), cy, cx - 14, cy); L(cx + 14, cy, cx + px(k * 40), cy); L(cx, cy + 14, cx, cy + H * 0.18);
-    for (let n = 5; n <= 40; n += 5) for (const d of [-1, 1]) { const x = cx + d * px(k * n); if (x < 20 || x > W - 20) continue; L(x, cy - (n % 10 ? 5 : 10), x, cy + (n % 10 ? 5 : 10)); if (n % 10 === 0) { g.shadowBlur = 0; text(`${n}`, x, cy + 26, '#fff', 12); g.shadowBlur = 3; } }
-  } else if (s.kind !== 'cv') { for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) L(cx + a * 9, cy + b * 9, cx + a * 22, cy + b * 22); }
-  g.beginPath(); g.arc(cx, cy, 2, 0, 7); g.fill(); g.restore();
-  // One ring for each turret: where it points, and whether it is loaded.
-  if (!want.torp) s.turrets.forEach((t, i) => {
-    const x0 = cx + (i - (s.turrets.length - 1) / 2) * 20, y = cy + 44, off = aim ? sim.off(s, i, Math.atan2(aim.x - sim.on(s, HULL[s.kind].guns.at[i][0])[0], -(aim.z - sim.on(s, HULL[s.kind].guns.at[i][0])[1]))) : null, there = off !== null && Math.abs(off) < 0.035, k = clamp(1 - t.load / (sim.reload(s) * HZ), 0, 1);
-    g.lineWidth = 3; g.strokeStyle = '#0b103490'; g.beginPath(); g.arc(x0, y, 7, 0, 7); g.stroke();
-    g.strokeStyle = t.out ? '#ff5a5a' : off === null ? '#8791c4' : k >= 1 ? (there ? '#4ade80' : '#ffd43b') : '#fff'; g.beginPath(); g.arc(x0, y, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (t.out ? 1 : k)); g.stroke();
-    if (off === null) { g.lineWidth = 2; L(x0 - 4, y - 4, x0 + 4, y + 4); }
-  });
+  // How far one is seen, and how far the guns reach.
+  ring(s, sim.shows(s), '#ffd43b80'); if (s.kind !== 'cv') ring(s, sim.range(s), '#ffffff70');
+  const own = view.poses[ME], up = view.stage.spot(own.x, HULL[s.kind].above.reduce((m, a) => Math.max(m, a[3]), 0) + 4, own.z), cx = W / 2;
+  if (up) { g.fillStyle = '#fff'; g.strokeStyle = '#0b1034'; g.lineWidth = 3; g.beginPath(); g.moveTo(up[0], up[1]); g.lineTo(up[0] - 7, up[1] - 11); g.lineTo(up[0] + 7, up[1] - 11); g.closePath(); g.stroke(); g.fill(); }
   if (s.kind === 'cv') { if (!sim.air.squads.some((q) => q.by === ME) || sim.tick % 240 < 120) text(say(T.fly.take), cx, high(), '#fff', 15); return; }
-  if (aim) {
-    const far = aim.far > sim.range(s);
-    text(want.torp ? `${T.torp}  ${T.km(HULL[s.kind].tubes!.range / KM)}` : far ? T.far : `${T.km(aim.far / KM)}   ${T.secs(aim.secs)}`, cx, cy + 74, far && !want.torp ? '#ff9a8a' : aim.auto ? '#9dffb0' : '#fff', 14);
+  if (!aim) return;
+  const far = aim.far > (want.torp ? HULL[s.kind].tubes!.range : sim.range(s)), at = view.stage.spot(aim.x, 0, aim.z), G = HULL[s.kind].guns;
+  if (!at) return;
+  const [x, y] = at, color = far ? '#ff9a8a' : aim.auto ? '#7dff9a' : '#fff';
+  if (aim.foe && aim.lead) {
+    // From the foe to where it will be. That is where to point.
+    const p = view.stage.spot(view.poses[aim.foe.id].x, 0, view.poses[aim.foe.id].z), t = view.stage.spot(aim.lead.x, 0, aim.lead.z);
+    if (p && t) { g.setLineDash([4, 5]); g.strokeStyle = '#ffd43b'; g.lineWidth = 2; g.beginPath(); g.moveTo(...p); g.lineTo(...t); g.stroke(); g.setLineDash([]); g.beginPath(); g.moveTo(t[0], t[1] - 8); g.lineTo(t[0] + 8, t[1]); g.lineTo(t[0], t[1] + 8); g.lineTo(t[0] - 8, t[1]); g.closePath(); g.lineWidth = 4; g.strokeStyle = '#0b1034a0'; g.stroke(); g.lineWidth = 2; g.strokeStyle = '#ffd43b'; g.stroke(); }
   }
+  if (!want.torp) {
+    // Where the shells will fall, as wide and as deep as they scatter there.
+    const yaw = bearing(), n = Math.sin(yaw), c = -Math.cos(yaw), k = 0.12 + 0.88 * Math.min(1, aim.far / G.range);
+    g.beginPath(); for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2, f = Math.cos(a) * G.deep * k * 0.7, r = Math.sin(a) * G.wide * k * 0.7, p = view.stage.spot(aim.x + n * f - c * r, 0, aim.z + c * f + n * r); if (p) g.lineTo(...p); }
+    g.fillStyle = far ? '#ff9a8a22' : '#ffffff22'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = color; g.stroke();
+    // Round it a piece for each turret: it fills while that one loads, and is green when it is loaded and points there.
+    const all = s.turrets.length, part = (Math.PI * 2) / all;
+    s.turrets.forEach((t, i) => {
+      const [gx, gz] = sim.on(s, G.at[i][0]), off = sim.off(s, i, Math.atan2(aim!.x - gx, -(aim!.z - gz))), there = off !== null && Math.abs(off) < 0.035, k = t.out ? 1 : clamp(1 - t.load / (sim.reload(s) * HZ), 0, 1), a = -Math.PI / 2 + i * part + 0.12, b = part - 0.24;
+      g.lineWidth = 5; g.strokeStyle = '#0b1034a0'; g.beginPath(); g.arc(x, y, 27, a, a + b); g.stroke();
+      g.lineWidth = 3; g.strokeStyle = t.out ? '#ff5a5a' : off === null ? '#8791c4' : k >= 1 ? (there ? '#4ade80' : '#ffd43b') : '#fff'; g.beginPath(); g.arc(x, y, 27, a, a + b * k); g.stroke();
+    });
+  }
+  g.fillStyle = color; g.strokeStyle = '#0b1034a0'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 3, 0, 7); g.stroke(); g.fill();
+  text(far ? T.far : `${T.km(aim.far / KM)}   ${T.secs(aim.secs)}`, x, y + 46, color, 13);
+  // The mouse itself, when the guns point elsewhere.
+  if (!touch && !pad.active) mousePoint(x, y);
+}
+function mousePoint(x: number, y: number): void { if (!mouse.inside || Math.hypot(mouse.x - x, mouse.y - y) < 4) return; g.fillStyle = '#fff'; g.strokeStyle = '#0b1034'; g.lineWidth = 3; g.beginPath(); g.arc(mouse.x, mouse.y, 3.5, 0, 7); g.stroke(); g.fill(); }
+/** A dashed circle on the water. */
+function ring(at: { x: number; z: number }, r: number, color: string): void {
+  const n = Math.min(160, Math.round(r / 3)), p = (i: number): [number, number] | null => view.stage.spot(at.x + Math.cos((i / n) * Math.PI * 2) * r, 0, at.z + Math.sin((i / n) * Math.PI * 2) * r);
+  g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i < n; i++) { const a = p(i), b = p(i + 0.5); if (a && b) { g.moveTo(...a); g.lineTo(...b); } }
+  g.stroke();
 }
 
 /** What a pilot needs to know: how many are left, whether the next three are ready, and how much is left for flying faster. */
@@ -601,11 +601,11 @@ function pilots(q: Squad): void {
   text(`${pad.active || touch ? '' : 'W '}${T.fast}`, cx - 58, y + 61, '#fff', 12, 'right'); text(`${pad.active ? `${pad.cap('east')} ` : touch ? '' : 'F '}${T.home}`, cx + 58, y + 61, '#fff', 12, 'left');
 }
 /** Where it would land just now, and where the one it is meant for will be by then. */
-function dropping(q: Squad): NonNullable<Parameters<View['draw']>[6]> {
+function dropping(q: Squad): NonNullable<Parameters<View['draw']>[5]> {
   const f = view.flights.get(q.id), w = WING[q.what];
   if (!f) return [];
   const at = { x: f.x + Math.sin(f.yaw) * w.reach, z: f.z - Math.cos(f.yaw) * w.reach, yaw: f.yaw }, color = q.run ? (q.loose < 0.35 ? '#5dff8a' : '#ffe58a') : '#ffffff';
-  const all: NonNullable<Parameters<View['draw']>[6]> = [q.what === 'torp' ? { ...at, wide: w.wide * ((q.run ? q.loose : 1) - 0.25), deep: 0, color, lane: DROP.range, live: DROP.live } : { ...at, wide: w.wide * (q.run ? q.loose : 1) + 1.5, deep: w.deep * (q.run ? q.loose : 1) + 1, color }];
+  const all: NonNullable<Parameters<View['draw']>[5]> = [q.what === 'torp' ? { ...at, wide: w.wide * ((q.run ? q.loose : 1) - 0.25), deep: 0, color, lane: DROP.range, live: DROP.live } : { ...at, wide: w.wide * (q.run ? q.loose : 1) + 1.5, deep: w.deep * (q.run ? q.loose : 1) + 1, color }];
   const foe = prey(f);
   if (foe) {
     const p = view.poses[foe.id], d = Math.hypot(p.x - f.x, p.z - f.z), swim = q.what === 'torp' ? Math.min(d, 60) : 0, t = Math.max(0, d - w.reach - swim) / q.speed + (q.what === 'torp' ? swim / DROP.speed : q.what === 'bomb' ? w.reach / 27 : w.reach / 95);
@@ -635,9 +635,9 @@ function plot(el: HTMLCanvasElement, big: boolean): void {
   c.lineWidth = 2 * u;
   for (const p of sim.puffs) { c.fillStyle = '#ffffff70'; c.beginPath(); c.arc(at(p.x), at(p.z), SMOKE.radius * k, 0, 7); c.fill(); }
   if (sim.ring < 900) { c.strokeStyle = '#ff5a5a'; c.beginPath(); c.arc(at(0), at(0), sim.ring * k, 0, 7); c.stroke(); }
+  // What the picture shows.
+  c.fillStyle = '#ffffff22'; c.strokeStyle = '#ffffff90'; c.beginPath(); for (const [i, j] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) { const [x, z] = view.under(i, j, W / H); c.lineTo(at(x), at(z)); } c.closePath(); c.fill(); c.stroke();
   if (s.alive) {
-    const w = cam.scope ? 0.1 : 0.42, yaw = cam.yaw + cam.off - Math.PI / 2;
-    c.fillStyle = '#ffffff38'; c.beginPath(); c.moveTo(at(s.x), at(s.z)); c.arc(at(s.x), at(s.z), (sim.range(s) || 200) * k, yaw - w, yaw + w); c.fill();
     c.setLineDash([6 * u, 6 * u]); c.strokeStyle = '#ffffffb0'; c.beginPath(); c.arc(at(s.x), at(s.z), sim.range(s) * k, 0, 7); c.stroke();
     c.strokeStyle = '#ffd43bb0'; c.beginPath(); c.arc(at(s.x), at(s.z), sim.shows(s) * k, 0, 7); c.stroke(); c.setLineDash([]);
     if (pilot) { c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(at(s.x), at(s.z)); c.lineTo(at(pilot.way[0]), at(pilot.way[1])); c.lineTo(at(pilot.goal[0]), at(pilot.goal[1])); c.stroke(); }
@@ -670,33 +670,25 @@ function frame(dt: number): void {
     const yaw = near ? p.yaw - Math.PI / 2 + Math.sin(spin) * 0.75 : p.yaw + spin, far = near ? l * 1.3 + 4 : l * 1.05 + 9, slide = near ? Math.tan(0.4) * far * Math.min(0.62, (W / H) * 0.34) : 0;
     Object.assign(view.eye, { x: p.x - Math.sin(yaw) * far + Math.cos(yaw) * slide, y: near ? l * 0.13 + 2 : l * 0.3 + 3, z: p.z + Math.cos(yaw) * far + Math.sin(yaw) * slide, yaw, pitch: near ? -0.1 : -0.36, fov: 46 });
     view.eye.y = Math.max(view.eye.y, sim.chart.height(view.eye.x, view.eye.z) + 3);
-    view.draw(sim, s.id, runs ? loop.between : 1, dt, false);
+    view.draw(sim, s.id, runs ? loop.between : 1, dt);
     g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
     return;
   }
-  if (!locked && !touch && !pad.active && $('chart').hidden && mouse.inside && !cam.free) {
-    // No lock here: near the edge of the window the view keeps turning.
-    const m = Math.min(110, W * 0.12), x = mouse.x < m ? mouse.x / m - 1 : mouse.x > W - m ? 1 - (W - mouse.x) / m : 0;
-    if (x) turn(x * 900 * dt, 0);
-  }
-  if (mouse.down && playing() && !want.torp && (mouse.next -= dt) <= 0) { want.fire = 1; mouse.next = 0.22; }
+  if (mouse.down && playing() && !want.torp && me().kind !== 'cv') want.fire = 2;
   loop.steps(dt, () => { view.remember(sim); sim.step(me().alive ? { [ME]: order() } : {}); keys.flush(); view.events(sim, ME); news(); whistles(1 / HZ); breech(); });
   const k = loop.between, s = me();
   view.place(sim, k, dt);
   if (!s.alive && watching < 0) next();
-  look();
   if (!wing()) after.left -= dt;
-  // In the run one looks down at where it will land.
-  else if (wing()!.run) cam.pitch += ({ rocket: -0.3, torp: -0.16, bomb: -0.52 }[wing()!.what] - cam.pitch) * Math.min(1, dt * 2.5);
+  look(dt);
   if (s.alive) range(); else aim = null;
   const flying = wing();
-  const lanes: Parameters<View['draw']>[5] = [];
+  const lanes: Parameters<View['draw']>[4] = [];
   if (want.torp && s.alive) {
     const t = HULL[s.kind].tubes!, yaw = bearing(), able = s.tubes.some((_, i) => sim.tube(s, i, yaw));
     lanes.push({ yaw, range: t.range, wide: ((t.each - 1) / 2) * (want.wide ? 0.07 : 0.025), color: able ? '#7dff9a' : '#ff8f8f' });
-    if (aim?.foe) { const to = sim.lead(s, aim.foe, t.speed); lanes.push({ yaw: Math.atan2(to.x - s.x, -(to.z - s.z)), range: Math.min(t.range, Math.hypot(to.x - s.x, to.z - s.z)), wide: 0, color: '#ffffff' }); }
   }
-  view.draw(sim, s.alive ? ME : watching >= 0 ? watching : ME, k, dt, cam.scope, lanes, flying ? dropping(flying) : []);
+  view.draw(sim, s.alive ? ME : watching >= 0 ? watching : ME, k, dt, lanes, flying ? dropping(flying) : []);
   view.stage.ease(dt * 1000);
   marks(); hud(dt);
   if ((plotIn -= dt) <= 0) { plotIn = 0.1; plot($('mini').querySelector('canvas')!, false); if (!$('chart').hidden) plot($('chart').querySelector('canvas')!, true); }

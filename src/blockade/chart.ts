@@ -1,7 +1,7 @@
 // The three seas. Half of each is written down, the other half is the same turned by half a turn, so
 // that nobody has the better side. An island is a hill with a wavy shore, and most have a browser
 // window or two that got stranded on them; both stop shells and sight.
-import { EDGE } from './data';
+import { EDGE, MAP } from './data';
 
 export interface Board { x: number; z: number; yaw: number; w: number; h: number; base: number; look: number }
 export interface Isle { x: number; z: number; r: number; h: number; seed: number; boards: Board[] }
@@ -20,7 +20,7 @@ const HALF: Record<ChartId, Row[]> = {
 export class Chart {
   readonly isles: Isle[];
   constructor(readonly id: ChartId) {
-    this.isles = HALF[id].flatMap(([x, z, r, h, n], i) => [make(x, z, r, h, n, i + 1, 0), make(-x, -z, r, h, n, i + 1, Math.PI)]);
+    this.isles = HALF[id].flatMap(([x, z, r, h, n], i) => [make(x * MAP, z * MAP, r * 0.9, h, n, i + 1, 0), make(-x * MAP, -z * MAP, r * 0.9, h, n, i + 1, Math.PI)]);
   }
   /** How high the ground is, below 0 under water. Far from any island it is just deep. `boards` counts what stands on it too. */
   height(x: number, z: number, boards = true): number {
@@ -62,7 +62,8 @@ function make(x: number, z: number, r: number, h: number, n: number, seed: numbe
   for (let k = 0; k < n; k++) {
     const a = seed * 2.1 + k * 2.6 + turn, d = r * (n > 1 ? 0.34 : 0.12), dx = Math.cos(a) * d, dz = Math.sin(a) * d;
     const ground = rise(isle, dx, dz, d), w = r * (0.62 - k * 0.12);
-    isle.boards.push({ x: x + dx, z: z + dz, yaw: seed * 0.9 + k * 0.7 + turn, w, h: w * 0.72, base: ground - 2, look: (seed + k) % 5 });
+    // They face the one who looks down from the south, more or less.
+    isle.boards.push({ x: x + dx, z: z + dz, yaw: Math.sin(seed * 2.3 + k * 1.9) * 0.55 + turn, w, h: w * 0.72, base: ground - 2, look: (seed + k) % 5 });
   }
   return isle;
 }
@@ -77,7 +78,7 @@ export class Ways {
     this.shut = new Uint8Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = (i + 0.5) * cell - EDGE, z = (j + 0.5) * cell - EDGE;
-      if (chart.isles.some((s) => Math.hypot(s.x - x, s.z - z) < s.r * 1.22 + 17)) this.shut[j * n + i] = 1;
+      if (chart.isles.some((s) => Math.hypot(s.x - x, s.z - z) < s.r * 1.22 + 22)) this.shut[j * n + i] = 1;
     }
   }
   private at(v: number): number { return Math.max(0, Math.min(this.n - 1, Math.floor((v + EDGE) / this.cell))); }

@@ -1,7 +1,7 @@
 // The computer's captains. They know what their team sees and nothing else, and act through an
 // `Order` like the player.
 import { glide, type Fly, type Squad } from './air';
-import { CLOSE, DROP, EDGE, FULL, GUARD, HULL, HZ, KM, LEVELS, PLANES, SQUAD, TORP_SEEN, WING, type Ammo, type Plane } from './data';
+import { CLOSE, DROP, EDGE, FULL, GUARD, HULL, HZ, KM, LEVELS, MAP, PLANES, SQUAD, TORP_SEEN, WING, type Ammo, type Plane } from './data';
 import { idle, wrap, type Order, type Ship, type Sim } from './sim';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -77,9 +77,9 @@ function plan(sim: Sim, s: Ship, m: Mind, lv: (typeof LEVELS)[number]): void {
   const late = sim.left < 420 ? 0.8 : 1, ring = sim.ring;
   if (!m.awake) {
     // Once around its own corner of the sea.
-    if (Math.hypot(m.goal[0] - s.x, m.goal[1] - s.z) < 60 || !m.round) { m.round++; const a = m.group * 2.1 + m.round * 1.9, n = sim.few!.them.length, x = n > 1 ? (m.group / (n - 1) - 0.5) * 760 : 0; m.goal = spot(sim, x + Math.cos(a) * 120, -230 + Math.sin(a) * 150); }
+    if (Math.hypot(m.goal[0] - s.x, m.goal[1] - s.z) < 60 || !m.round) { m.round++; const a = m.group * 2.1 + m.round * 1.9, n = sim.few!.them.length, x = n > 1 ? (m.group / (n - 1) - 0.5) * 760 * MAP : 0; m.goal = spot(sim, x + Math.cos(a) * 100, -230 * MAP + Math.sin(a) * 120); }
   } else if (near) {
-    const d = Math.hypot(near.x - s.x, near.z - s.z), weak = s.hp / s.max < 0.35 && !sim.few, crowd = foes.filter((f) => Math.hypot(f.x - s.x, f.z - s.z) < sim.range(f)).length, mates = sim.alive(s.team).filter((f) => Math.hypot(f.x - s.x, f.z - s.z) < 350).length;
+    const d = Math.hypot(near.x - s.x, near.z - s.z), weak = s.hp / s.max < 0.35 && !sim.few, crowd = foes.filter((f) => Math.hypot(f.x - s.x, f.z - s.z) < sim.range(f)).length, mates = sim.alive(s.team).filter((f) => Math.hypot(f.x - s.x, f.z - s.z) < 350 * MAP).length;
     let like = g.range * LIKES[s.kind] * late * (weak ? 1.35 : 1) * (crowd > mates + 1 ? 1.2 : 1) / lv.bold;
     // A destroyer stays where it sees and is not seen, and goes in when its torpedoes are ready.
     if (s.kind === 'dd') { const ready = s.tubes.some((t) => t < HZ * 6); like = ready && near.kind !== 'dd' && !weak ? HULL.dd.tubes!.range * 0.66 : h.seen * 1.12; if (s.seen > 0 && sim.tick - m.hurt < HZ * 5) like *= 1.35; }
@@ -89,10 +89,10 @@ function plan(sim: Sim, s: Ship, m: Mind, lv: (typeof LEVELS)[number]): void {
   } else if (Math.hypot(m.goal[0] - s.x, m.goal[1] - s.z) < 70 || sim.tick < 40 || rng.next() < 0.02) {
     // Nobody in sight: ahead, each in its own lane, later to where the last ones must be.
     const k = s.team ? -1 : 1, t = sim.tick / HZ;
-    if (t < 75) m.goal = spot(sim, s.x * 0.85 + rng.range(-40, 40), k * (s.kind === 'dd' ? 20 : s.kind === 'ca' ? 130 : 210) * (1 - t / 150));
+    if (t < 75) m.goal = spot(sim, s.x * 0.85 + rng.range(-40, 40), k * MAP * (s.kind === 'dd' ? 20 : s.kind === 'ca' ? 130 : 210) * (1 - t / 150));
     else {
       const rest = sim.alive(s.team === 0 ? 1 : 0), f = rest[rng.int(rest.length)];
-      m.goal = f && rng.next() < 0.6 ? spot(sim, f.x + rng.range(-170, 170), f.z + rng.range(-170, 170)) : spot(sim, rng.range(-380, 380), rng.range(-380, 380));
+      m.goal = f && rng.next() < 0.6 ? spot(sim, f.x + rng.range(-130, 130), f.z + rng.range(-130, 130)) : spot(sim, rng.range(-300, 300), rng.range(-300, 300));
     }
   }
   if (ring < 900 && Math.hypot(...m.goal) > ring * 0.8) { const k = (ring * 0.7) / Math.hypot(...m.goal); m.goal = spot(sim, m.goal[0] * k, m.goal[1] * k); }
@@ -215,7 +215,6 @@ function care(sim: Sim, s: Ship, m: Mind, o: Order): void {
     if (k === 'smoke') o.use[i] = s.seen > 0 && sim.tick - m.hurt < HZ * 2 && s.hp / s.max < 0.75;
     if (k === 'boost') o.use[i] = s.seen > 0 || (m.foe >= 0 && s.tubes.some((t) => !t));
     if (k === 'radar') o.use[i] = sim.ships.some((f) => f.alive && f.team !== s.team && !f.seen && f.kind === 'dd' && Math.hypot(f.x - s.x, f.z - s.z) < 8.5 * KM && Math.hypot(f.x - s.x, f.z - s.z) > CLOSE && sim.torps.some((t) => t.by === f.id && t.seen));
-    if (k === 'spotter') o.use[i] = m.foe < 0 ? false : Math.hypot(sim.ships[m.foe].x - s.x, sim.ships[m.foe].z - s.z) > HULL.bb.guns.range;
   });
 }
 
@@ -226,11 +225,11 @@ function keep(sim: Sim, s: Ship, m: Mind, foes: Ship[]): void {
   if (near && Math.hypot(near.x - s.x, near.z - s.z) < 12 * KM) {
     // Away, but not into a corner: more along the edge the closer it is.
     const a = Math.atan2(s.x - near.x, s.z - near.z), edge = Math.max(Math.abs(s.x), Math.abs(s.z)) > EDGE - 110, turn = m.side * (edge ? 1.5 : 0.35);
-    const lim = EDGE - 100; m.goal = spot(sim, clamp(s.x + Math.sin(a + turn) * 190, -lim, lim), clamp(s.z + Math.cos(a + turn) * 190, -lim, lim));
+    const lim = EDGE - 100; m.goal = spot(sim, clamp(s.x + Math.sin(a + turn) * 160, -lim, lim), clamp(s.z + Math.cos(a + turn) * 160, -lim, lim));
     if (edge && sim.rng.next() < 0.03) m.side = -m.side as 1 | -1;
   } else if (Math.hypot(m.goal[0] - s.x, m.goal[1] - s.z) < 70 || sim.tick < 40 || sim.rng.next() < 0.01) {
     const n = ours.length || 1, x = ours.reduce((q, f) => q + f.x, 0) / n, z = ours.length ? ours.reduce((q, f) => q + f.z, 0) / n : s.z;
-    m.goal = spot(sim, x * 0.7 + sim.rng.range(-130, 130), clamp(z + k * 210, -EDGE + 60, EDGE - 60) + sim.rng.range(-40, 40));
+    m.goal = spot(sim, x * 0.7 + sim.rng.range(-100, 100), clamp(z + k * 170, -EDGE + 60, EDGE - 60) + sim.rng.range(-40, 40));
   }
   if (sim.ring < 900 && Math.hypot(...m.goal) > sim.ring * 0.85) { const q = (sim.ring * 0.7) / Math.hypot(...m.goal); m.goal = spot(sim, m.goal[0] * q, m.goal[1] * q); }
   m.way = sim.ways.next(s.x, s.z, ...m.goal);
@@ -265,7 +264,7 @@ function lead(sim: Sim, s: Ship, m: Mind, lv: (typeof LEVELS)[number]): Fly {
   if (!f) {
     // Nobody in sight: to where they come from.
     m.prey = -1;
-    if ((sim.tick + s.id) % (HZ * 6) === 0 || Math.hypot(m.from[0] - q.x, m.from[1] - q.z) < 60) m.from = [sim.rng.range(-420, 420), (s.team ? 1 : -1) * sim.rng.range(-80, 480)];
+    if ((sim.tick + s.id) % (HZ * 6) === 0 || Math.hypot(m.from[0] - q.x, m.from[1] - q.z) < 60) m.from = [sim.rng.range(-330, 330), (s.team ? 1 : -1) * sim.rng.range(-60, 380)];
     o.turn = to(q, ...m.from);
     return o;
   }

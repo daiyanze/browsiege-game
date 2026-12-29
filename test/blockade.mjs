@@ -15,7 +15,7 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 if (part('rules')) {
   const bundle = await build({ stdin: { contents: "export * from './src/blockade/sim';export * from './src/blockade/data';export * from './src/blockade/chart';export { glide } from './src/blockade/air'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
   const air = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
-  const { Sim, idle, HULL, KNOT, KINDS, CHARTS, DUELS, FEWS, FULL, STOP, HZ, KM, ROUND, SKILL } = air;
+  const { Sim, idle, HULL, KNOT, KINDS, CHARTS, DUELS, FEWS, FULL, STOP, HZ, KM, EDGE, ROUND, SKILL } = air;
   /** The player and one foe on open water, everybody else gone, and the foe doing nothing. */
   const two = (kind, foe, far, more = {}) => {
     const sim = new Sim({ seed: 5, mode: 'duel', size: 9, chart: 'strip', kind, hero: 'badger', level: 1, ...more });
@@ -79,7 +79,8 @@ if (part('rules')) {
     const strike = (what, foe, { yaw = Math.PI / 2, let: go2 = true, turn = 0, flak = false } = {}) => {
       const { sim, me, it } = two('cv', foe, 330), was = HULL[foe].flak; it.yaw = yaw; const still = hold(it), home = hold(me), all = [];
       if (!flak) HULL[foe].flak = { ...was, hit: 0, burst: 0 };
-      for (let i = 0; i < HZ * 26; i++) {
+      for (const k of it.skills) k.left = 0;
+      for (let i = 0; i < HZ * 36; i++) {
         still(); home(); const q = sim.air.of(me), fly = glide();
         if (!i) fly.launch = what;
         if (q) { const d = Math.hypot(it.x - q.x, it.z - q.z), stop = what === 'torp' ? 55 : WING[what].reach; fly.turn = turn || Math.max(-1, Math.min(1, Math.atan2(it.x - q.x, -(it.z - q.z)) - q.yaw)) * 2; if (go2) fly.strike = q.run ? d < stop : !q.wait && d < stop + q.speed * 2.2; if (q.planes < SQUAD.size) fly.home = !flak; }
@@ -90,7 +91,7 @@ if (part('rules')) {
     };
     for (const [what, foe, yaw] of [['rocket', 'dd', 0], ['torp', 'bb', Math.PI / 2], ['bomb', 'ca', 0]]) {
       const a = strike(what, foe, { yaw }), h = a.sim.air.hangars.get(0);
-      check(`${what}: takes off, attacks, hits and comes home`, a.all.filter((e) => e.e === 'takeoff').length === 1 && a.all.some((e) => e.e === 'drop' && e.what === what) && a.hits > 0 && a.it.hp < a.it.max && !a.sim.air.squads.length && h.ready[what] === SQUAD.hangar, `${a.hits} hits, ${Math.round(a.it.max - a.it.hp)} damage`);
+      check(`${what}: takes off, attacks, hits and comes home`, a.all.filter((e) => e.e === 'takeoff').length === 1 && a.all.some((e) => e.e === 'drop' && e.what === what) && a.hits > 0 && a.it.hp < a.it.max && !a.sim.air.squads.length && h.ready[what] === SQUAD.hangar, `${a.hits} hits, ${Math.round(a.it.max - a.it.hp)} damage, ${JSON.stringify([h.ready, a.sim.air.squads.length, a.lost, a.all.filter((e) => e.e === 'drop').length])}`);
     }
     const near = strike('bomb', 'ca', { let: false, flak: true });
     check('a cruiser shoots planes down', near.lost >= 3 && near.it.did.planes === near.lost && near.all.some((e) => e.e === 'flak'), `${near.lost}`);
@@ -123,7 +124,7 @@ if (part('rules')) {
     for (const mode of ['duel', 'few']) {
       const sim = new Sim({ seed: 21, mode, size: mode === 'duel' ? 5 : 1, chart: 'popups', kind: 'ca', hero: 'badger', level: 1, watch: true });
       let bad = '';
-      while (!sim.over && sim.tick < (ROUND + 5) * HZ) { sim.step({}); for (const s of sim.ships) if (![s.x, s.z, s.yaw, s.hp, s.speed].every(Number.isFinite) || Math.max(Math.abs(s.x), Math.abs(s.z)) > 600 || s.hp > s.max + 1) bad ||= `${s.id} at ${sim.tick}`; }
+      while (!sim.over && sim.tick < (ROUND + 5) * HZ) { sim.step({}); for (const s of sim.ships) if (![s.x, s.z, s.yaw, s.hp, s.speed].every(Number.isFinite) || Math.max(Math.abs(s.x), Math.abs(s.z)) > EDGE || s.hp > s.max + 1) bad ||= `${s.id} at ${sim.tick}`; }
       check(`${mode}: ends by itself with a winner`, sim.over && !bad && (!sim.alive(0).length || !sim.alive(1).length || sim.left <= 0), `${(sim.tick / HZ / 60).toFixed(1)} min ${bad}`);
     }
   }
@@ -151,16 +152,38 @@ if (part('page')) {
   check('the round is what was picked', await page.evaluate(() => { const { sim } = blockade; return sim.ships[0].kind === 'dd' && sim.alive(0).length === 1 && sim.alive(1).length === 4; }));
   // From here the clock is ours, so that a slow computer makes no difference.
   await page.evaluate(() => { blockade.stop(); globalThis.run = (n) => { for (let i = 0; i < n; i++) blockade.frame(1 / 30); }; });
-  const run = (n) => page.evaluate((k) => run(k), n), at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, speed: s.speed, bell: blockade.want.bell, scope: blockade.cam.scope, look: blockade.cam.yaw, ammo: blockade.want.ammo, torp: blockade.want.torp, shots: s.did.shots, mode: blockade.mode }; });
+  const run = (n) => page.evaluate((k) => run(k), n), at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, speed: s.speed, bell: blockade.want.bell, u: blockade.cam.u, v: blockade.cam.v, far: blockade.cam.far, ammo: blockade.want.ammo, torp: blockade.want.torp, shots: s.did.shots, mode: blockade.mode }; });
   await run(60); await page.keyboard.press('s'); await page.keyboard.press('s');
   const slow = await at(); await page.keyboard.down('d'); await run(60); await page.keyboard.up('d');
   const turned = await at();
   check('S takes the bell down and D turns right', slow.bell === 3 && turned.yaw > slow.yaw + 0.05, `${turned.yaw.toFixed(2)}`);
-  await page.mouse.move(400, 300); await page.mouse.move(500, 300); const looked = await at();
-  check('the mouse turns the view', looked.look > turned.look + 0.05);
-  await page.keyboard.press('Shift'); await run(2); const zoomed = await at();
+  {
+    // The picture never turns: north is up, the tilt stays, whatever the ship and the mouse do.
+    const seen = () => page.evaluate(() => { const V = blockade.view, h = innerWidth / innerHeight, [a, b] = [V.under(-0.5, 0, h), V.under(0.5, 0, h)], [c, d] = [V.under(0, -0.5, h), V.under(0, 0.5, h)]; return { across: [b[0] - a[0], b[1] - a[1]], up: [d[0] - c[0], d[1] - c[1]], aim: blockade.aim && [blockade.aim.x, blockade.aim.z], u: V.under(blockade.cam.u, blockade.cam.v, h), ship: [blockade.view.poses[0].x, blockade.view.poses[0].z] }; });
+    const flat = (q) => q.across[0] > 50 && Math.abs(q.across[1]) < 0.5 && q.up[1] < -50 && Math.abs(q.up[0]) < 0.5;
+    await page.mouse.move(700, 200); await run(40); const right = await seen(); await page.mouse.move(250, 450); await run(40); const left = await seen();
+    check('the picture is fixed: north stays up however one steers and points', flat(right) && flat(left) && (await page.evaluate(() => document.pointerLockElement)) === null);
+    check('the guns aim at the place on the sea under the mouse', [right, left].every((q) => q.aim && Math.hypot(q.aim[0] - q.u[0], q.aim[1] - q.u[1]) < 12) && right.aim[0] > right.ship[0] + 30 && left.aim[0] < left.ship[0] - 30 && right.aim[1] < left.aim[1] - 60, JSON.stringify([right.aim, left.aim]));
+  }
+  const before = await at(); await page.mouse.wheel(0, 100); await page.waitForFunction(() => blockade.cam.zoom > 1); await run(40); const wider = await at(); await page.mouse.wheel(0, -100); await page.waitForFunction(() => blockade.cam.zoom === 1); await run(40);
   await page.keyboard.press('2'); await run(1); const armour = await at();
-  check('Shift is the spyglass, 2 armour piercing', zoomed.scope && armour.ammo === 'ap');
+  check('the wheel shows more, 2 is armour piercing', wider.far > before.far * 1.2 && armour.ammo === 'ap', JSON.stringify([before, wider, armour]));
+  {
+    // A foe that steams across: near the mark in front of it the guns take exactly that, and X keeps them on it.
+    const got = await page.evaluate(() => {
+      const { sim, view, cam } = blockade, f = sim.ships.find((s) => s.team), s = sim.ships[0], was = sim.chart.height; sim.chart.height = () => -30;
+      const put = () => { Object.assign(f, { x: s.x + 40, z: s.z - 150, yaw: Math.PI / 2, speed: 6, seen: 30, alive: true, hp: f.max }); s.hp = s.max; };
+      put(); run(1);
+      const far = () => Math.hypot(blockade.aim.x - blockade.aim.lead.x, blockade.aim.z - blockade.aim.lead.z);
+      // Where on the screen the mark is.
+      const find = () => { let best = [9e9]; for (let u = -1; u <= 1; u += 0.02) for (let v = -1; v <= 1; v += 0.02) { const [x, z] = view.under(u, v, innerWidth / innerHeight), d = Math.hypot(x - blockade.aim.lead.x, z - blockade.aim.lead.z); if (d < best[0]) best = [d, u, v]; } return best; };
+      const [x, z] = [f.x, f.z]; for (let i = 0; i < 12; i++) { let best = [9e9]; for (let u = -1; u <= 1; u += 0.04) for (let v = -1; v <= 1; v += 0.04) { const p = view.under(u, v, innerWidth / innerHeight), d = Math.hypot(p[0] - x - 8, p[1] - z); if (d < best[0]) best = [d, u, v]; } cam.u = best[1]; cam.v = best[2]; put(); run(1); if (blockade.aim.lead) break; }
+      const seen = !!blockade.aim.lead; for (let i = 0; i < 8; i++) { const [, u, v] = find(); cam.u = u; cam.v = v; put(); run(1); }
+      const snap = seen && blockade.aim.auto && far() < 0.01, ahead = blockade.aim.lead.x > f.x + 3; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyX' })); cam.u = -0.9; cam.v = -0.5; put(); run(1);
+      const held = blockade.aim.foe === f && blockade.aim.auto; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyX' })); sim.chart.height = was; return { seen, snap, ahead, held };
+    });
+    check('the mark in front of a moving foe takes the guns, and X keeps them there', got.seen && got.snap && got.ahead && got.held, JSON.stringify(got));
+  }
   await run(150);
   await page.mouse.down(); await run(2); await page.mouse.up(); const single = await at();
   check('a click fires', single.shots > armour.shots, `${single.shots}`);
@@ -177,15 +200,15 @@ if (part('page')) {
   }
   {
     const trail = await page.evaluate(() => {
-      const V = blockade.view, { sim } = blockade, s = sim.ships[0], look = (speed) => { sim.chart.height = () => -30; for (let i = 0; i < 180; i++) { Object.assign(s, { yaw: 0, speed, x: 0 }); if (!i) { s.z = 200; run(1); V.smokes = []; } s.hp = s.max; s.alive = true; run(1); } const p = V.poses[0], m = V.smokes.filter((q) => q.id === 0 && q.t > 4); return m.reduce((a, q) => [a[0] + (q.x - p.x) / m.length, a[1] + (q.z - p.z) / m.length], [0, 0]); };
-      const fast = look(7), slow = look(3); return { fast, slow };
+      const V = blockade.view, { sim } = blockade, s = sim.ships[0], HULL_KNOTS = 10, look = (speed) => { sim.chart.height = () => -30; for (let i = 0; i < 180; i++) { Object.assign(s, { yaw: 0, speed, x: 0 }); if (!i) { s.z = 200; run(1); V.smokes = []; } s.hp = s.max; s.alive = true; run(1); } const p = V.poses[0], m = V.smokes.filter((q) => q.id === 0 && q.t > 4); return m.reduce((a, q) => [a[0] + (q.x - p.x) / m.length, a[1] + (q.z - p.z) / m.length], [0, 0]); };
+      const top = HULL_KNOTS, fast = look(top), slow = look(top * 0.4); return { fast, slow };
     });
     check('smoke lies astern, and the farther the faster the ship', trail.fast[1] > 25 && Math.abs(trail.fast[0]) < 3 && trail.slow[1] > 5 && trail.slow[1] < trail.fast[1] * 0.7, JSON.stringify(trail));
   }
   await page.keyboard.press('3'); await run(2); const fish = await at();
   await page.screenshot({ path: 'test/out/blockade-torps.png' });
   await page.mouse.down(); await run(3); await page.mouse.up();
-  check('3 is torpedoes, out of the spyglass', fish.torp && !fish.scope);
+  check('3 is torpedoes, and a click launches them', fish.torp && await page.evaluate(() => blockade.sim.torps.some((t) => t.by === 0)));
   await page.keyboard.press('m'); await run(4); await page.mouse.click(480, 200); await page.keyboard.press('m'); await run(4);
   check('the large chart sets a course', (await page.textContent('#warn')).includes('自动航行'));
   await page.keyboard.press('Escape'); await page.waitForFunction(() => blockade.mode === 'pause');
@@ -198,18 +221,18 @@ if (part('page')) {
   {
     // The carrier: 2 launches, the mouse steers, a click begins the run and the next lets go, F calls them back.
     await page.click('#kinds button:nth-child(4)'); await page.click('[data-mode=duel]'); await page.click('#sizes button:nth-child(1)'); await page.click('#start');
-    await page.waitForFunction(() => blockade.mode === 'play'); await page.evaluate(() => { blockade.stop(); globalThis.wing = () => { const q = blockade.sim.air.squads.find((s) => s.by === 0); return q && { what: q.what, planes: q.planes, run: q.run, home: q.home, yaw: q.yaw, speed: q.speed, x: q.x, z: q.z }; }; });
+    await page.waitForFunction(() => blockade.mode === 'play'); await page.evaluate(() => { blockade.stop(); blockade.sim.chart.height = () => -30; globalThis.wing = () => { const q = blockade.sim.air.squads.find((s) => s.by === 0); return q && { what: q.what, planes: q.planes, run: q.run, home: q.home, yaw: q.yaw, speed: q.speed, x: q.x, z: q.z }; }; });
     const wing = () => page.evaluate(() => wing());
     check('five a side with a carrier when one is picked', await page.evaluate(() => [0, 1].every((t) => blockade.sim.alive(t).filter((s) => s.kind === 'cv').length === 1 && blockade.sim.alive(t).length === 5)));
     await page.keyboard.press('2'); await run(60); const up = await wing();
-    await page.mouse.move(400, 300); await page.mouse.move(700, 300); await run(40); const right = await wing();
+    await page.mouse.move(480, 300); await page.mouse.move(900, 330); await run(40); const right = await wing();
     await page.keyboard.down('a'); await run(40); await page.keyboard.up('a'); const back = await wing();
     await page.keyboard.down('w'); await run(20); await page.keyboard.up('w'); const fast = await wing();
     check('2 sends torpedo planes, the mouse and A turn them, W is faster', up.what === 'torp' && up.planes === 9 && right.yaw > up.yaw + 0.2 && back.yaw < right.yaw - 0.2 && fast.speed > back.speed + 3 && await page.evaluate(() => blockade.want.bell === 5));
     await run(20); await page.mouse.down(); await page.mouse.up(); await run(30); const going = await wing(); await page.screenshot({ path: 'test/out/blockade-planes.png' });
     await page.mouse.down(); await page.mouse.up(); await run(3); const let3 = await wing();
-    check('a click begins the run, the next one lets three go', going.run > 0 && let3.planes === 6 && !let3.run && await page.evaluate(() => blockade.sim.torps.filter((t) => t.by === 0).length === 3));
-    await page.keyboard.press('f'); await run(3); const eye = await page.evaluate(() => { const e = blockade.view.eye, s = blockade.sim.ships[0]; return Math.hypot(e.x - s.x, e.z - s.z); });
+    check('a click begins the run, the next one lets three go', going.run > 0 && let3.planes === 6 && !let3.run && await page.evaluate(() => blockade.sim.torps.filter((t) => t.by === 0).length === 3), JSON.stringify([going, let3]));
+    await page.keyboard.press('f'); await run(3); await page.mouse.move(480, 300); await run(60); const eye = await page.evaluate(() => { const e = blockade.view.focus, s = blockade.sim.ships[0]; return Math.hypot(e.x - s.x, e.z - s.z); });
     check('F calls them home and the view goes back to the ship', !(await wing())?.run && eye < 60, eye.toFixed(0));
     await page.keyboard.press('Escape'); await page.click('#quit'); await page.click('[data-mode=few]'); await page.click('#sizes button:nth-child(1)');
   }
@@ -245,32 +268,38 @@ if (part('touch')) {
   await page.goto(pathToFileURL('dist-blockade/index.html').href); await page.waitForFunction(() => globalThis.ready);
   const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x, y })) });
   const put = async (id, x, y) => { const was = down.has(id); down.set(id, [x, y]); await send(was ? 'touchMove' : 'touchStart'); }, lift = async (id) => { down.delete(id); await send('touchEnd'); };
-  const run = (n) => page.evaluate((k) => run(k), n), at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, look: blockade.cam.yaw, scope: blockade.cam.scope, zoom: blockade.cam.zoom, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
+  const run = (n) => page.evaluate((k) => run(k), n), at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, u: blockade.cam.u, v: blockade.cam.v, zoom: blockade.cam.zoom, far: blockade.cam.far, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
   const tap = async (b) => { await page.tap(`#pad [data-b=${b}]`); await run(2); };
   await page.tap('#dress'); await page.tap('#flags button:nth-child(5)'); await page.tap('#dressed');
   await page.tap('#kinds button:nth-child(2)'); await page.tap('[data-mode=few]'); await page.tap('#sizes button:nth-child(1)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
   await run(20); const first = await at();
   await put(1, 90, 300); await put(1, 134, 300); await run(70); const turned = await at();
   await put(2, 560, 200); await put(2, 640, 200); await run(2); const looked = await at(); await lift(1); await lift(2);
-  check('touch: the left thumb steers while the right one looks', turned.yaw > first.yaw + 0.05 && looked.look > first.look + 0.05, `${turned.yaw.toFixed(2)}`);
+  check('touch: the left thumb steers while the right one aims', turned.yaw > first.yaw + 0.05 && looked.u > first.u + 0.1, `${turned.yaw.toFixed(2)}`);
   await tap('less'); await tap('less'); const slow = await at(); await tap('more'); const faster = await at();
   check('touch: two buttons for the bells', slow.bell === 3 && faster.bell === 4);
-  await tap('scope'); const near = await at(); await tap('zoom'); const nearer = await at();
-  check('touch: the spyglass and its zoom', near.scope && nearer.zoom !== near.zoom && !(await crowded(page)).length, (await crowded(page)).join(', '));
+  const near = await at(); await tap('zoom'); const nearer = await at();
+  check('touch: one button shows more or less', nearer.zoom !== near.zoom && !(await crowded(page)).length, (await crowded(page)).join(', '));
+  {
+    // A tap on a foe locks it, wherever the thumb goes on to.
+    const spot = await page.evaluate(() => { const { sim, view } = blockade, f = sim.ships.find((s) => s.team), s = sim.ships[0]; sim.chart.height = () => -30; globalThis.still = () => { Object.assign(f, { x: s.x + 30, z: s.z - 90, yaw: Math.PI / 2, speed: 0, seen: 30 }); s.hp = s.max; }; blockade.cam.u = blockade.cam.v = 0; for (let i = 0; i < 40; i++) { still(); run(1); } let best = [9e9]; for (let u = -1; u <= 1; u += 0.02) for (let v = -1; v <= 1; v += 0.02) { const p = view.under(u, v, innerWidth / innerHeight), d = Math.hypot(p[0] - f.x, p[1] - f.z); if (d < best[0]) best = [d, u, v]; } return [(best[1] + 1) / 2 * innerWidth, (1 - best[2]) / 2 * innerHeight]; });
+    await page.touchscreen.tap(...spot); await page.evaluate(() => { still(); run(2); }); const foe = await page.evaluate(() => { const { sim, aim } = blockade; return !!aim.foe && aim.auto && aim.foe === sim.ships.find((s) => s.team) || JSON.stringify([aim, sim.ships[0].alive, sim.ships.filter((s) => s.team).map((s) => [s.x, s.z, s.seen, s.alive])]); });
+    check('touch: a tap on a ship locks it', foe === true, JSON.stringify(spot) + foe); await tap('lock');
+  }
   await page.evaluate(() => { for (const t of blockade.sim.ships[0].turrets) t.load = 0; }); await run(120);
   await tap('fire'); await run(3); const salvo = await at(); check('touch: the button fires all that bear', salvo.shots - nearer.shots >= 3, `${salvo.shots - nearer.shots}`);
   await tap('k1'); const armour = await at(); await tap('k2'); const fish = await at(); await tap('k2'); const wide = await at();
-  check('touch: the icons pick shells and torpedoes', armour.ammo === 'ap' && fish.torp && !fish.scope && wide.wide !== fish.wide);
+  check('touch: the icons pick shells and torpedoes', armour.ammo === 'ap' && fish.torp && wide.wide !== fish.wide);
   await tap('k3'); await tap('k4'); const calls = await at(); check('touch: damage control and abilities', calls.control > 0 && calls.used[0]);
   await tap('map'); const open = await page.isVisible('#chart'); await page.tap('#chart canvas', { position: { x: 150, y: 120 } }); await run(2);
-  check('touch: the small map opens, and a tap sets a course', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('自动航行') && !/[A-Z]/.test(await page.textContent('#warn')));
+  check('touch: the small map opens, and a tap sets a course', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('自动航行') && !/[A-Z]/.test(await page.textContent('#warn')), await page.textContent('#warn') + (await at()).mode);
   await page.screenshot({ path: 'test/out/blockade-phone.png' });
   await tap('pause'); check('touch: pause, without a word about keys', (await at()).mode === 'pause' && !/单击|Shift|Esc/.test(await page.innerText('#paused')));
   await page.tap('#quit'); await page.tap('#kinds button:nth-child(4)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
   await run(5); await tap('k1'); await run(50); const up = await page.evaluate(() => wing());
   await put(1, 90, 300); await put(1, 136, 300); await run(40); await lift(1); const right = await page.evaluate(() => wing());
   await tap('fire'); await run(25); const going = await page.evaluate(() => wing()), crowd = await crowded(page); await tap('fire'); const dropped = await page.evaluate(() => wing());
-  await page.screenshot({ path: 'test/out/blockade-phone-planes.png' }); await tap('scope'); const back = await page.evaluate(() => wing());
+  await page.screenshot({ path: 'test/out/blockade-phone-planes.png' }); await tap('home'); const back = await page.evaluate(() => wing());
   check('touch: planes take off, turn, attack, drop and come back', up?.what === 'torp' && right.yaw > up.yaw + 0.2 && going.run > 0 && dropped.planes === up.planes - 3 && !back && !crowd.length, JSON.stringify([up, right, going, dropped, back, crowd]));
   await page.evaluate(() => { const { sim } = blockade; for (const s of sim.ships) if (s.team) sim.hurt(s, 1e9, 0); run(200); });
   await page.tap('#again'); await page.waitForFunction(() => blockade.mode === 'play'); check('touch: on to another round', (await at()).mode === 'play');
@@ -289,24 +318,29 @@ if (part('pad')) {
   // Every step of the clock is ours here, too.
   pad.frames = null; const step = (n = 2) => page.evaluate((k) => run(k), n), ORDER = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
   const hold = async (b, on = true) => { await page.evaluate(([i, v]) => { gamepad.buttons[i] = { pressed: v, value: +v }; }, [ORDER.indexOf(b), on]); await step(1); }, press = async (...all) => { for (const b of all) { await hold(b); await hold(b, false); } }, stick = async (x, y, right = false, n = 2) => { await page.evaluate(([x, y, at]) => { gamepad.axes[at] = x; gamepad.axes[at + 1] = y; }, [x, y, right ? 2 : 0]); await step(n); };
-  const at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, look: blockade.cam.yaw, scope: blockade.cam.scope, zoom: blockade.cam.zoom, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
+  const at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, u: blockade.cam.u, v: blockade.cam.v, zoom: blockade.cam.zoom, far: blockade.cam.far, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
   await press('south'); const first = await page.evaluate(() => document.activeElement.id);
   await page.evaluate(() => document.querySelector('#kinds button:nth-child(1)').focus()); await press('right'); await press('south'); await page.evaluate(() => document.getElementById('start').focus()); await press('south'); await page.evaluate(() => blockade.stop());
   check('pad: the title has the focus on the button to begin, and that begins', first === 'start' && (await at()).mode === 'play' && await page.evaluate(() => blockade.sim.ships[0].kind === 'ca'), first);
   await step(20); const a = await at(); await stick(1, 0, false, 70); const b = await at(); await stick(0, 0); await stick(0.8, 0, true, 15); const c = await at(); await stick(0, 0, true);
-  check('pad: the left stick steers, the right one looks', b.yaw > a.yaw + 0.05 && c.look > b.look + 0.1);
+  check('pad: the left stick steers, the right one aims', b.yaw > a.yaw + 0.05 && c.u > b.u + 0.1);
   await press('down', 'down'); const slow = await at(); await press('up'); const up1 = await at(); check('pad: up and down are the bells', slow.bell === 3 && up1.bell === 4);
-  await press('l2'); const near = await at(); await press('r3'); const nearer = await at(); check('pad: the spyglass and its zoom', near.scope && nearer.zoom !== near.zoom);
-  await step(150); await press('r2'); await step(2); const shot = await at(); await page.evaluate(() => { for (const t of blockade.sim.ships[0].turrets) t.load = 0; }); await press('r1'); await step(2); const all = await at();
-  check('pad: one trigger fires one turret, the shoulder all', shot.shots - nearer.shots === 3 && all.shots - shot.shots >= 3, `${shot.shots - nearer.shots}, ${all.shots - shot.shots}`);
-  await press('right'); const armour = await at(); await press('right'); const fish = await at(); await press('right'); const wide = await at(); check('pad: left and right pick shells and torpedoes', armour.ammo === 'ap' && fish.torp && !fish.wide && wide.wide && !fish.scope);
+  const near = await at(); await press('l2'); const nearer = await at(); check('pad: one shoulder shows more or less', nearer.zoom !== near.zoom);
+  await page.evaluate(() => { for (const t of blockade.sim.ships[0].turrets) t.load = 0; }); await step(120); await press('r2'); await step(3); const shot = await at();
+  check('pad: the trigger fires all that bear', shot.shots - nearer.shots >= 3, `${shot.shots - nearer.shots}`);
+  {
+    const held = await page.evaluate(() => { const { sim, cam } = blockade, f = sim.ships.find((s) => s.team), s = sim.ships[0]; sim.chart.height = () => -30; globalThis.still = () => { Object.assign(f, { x: s.x + 10, z: s.z - 110, yaw: Math.PI / 2, speed: 0, seen: 30 }); s.hp = s.max; }; cam.u = 0; cam.v = 0.35; for (let i = 0; i < 40; i++) { still(); run(1); } return true; });
+    await page.evaluate(() => still()); await press('r1'); await page.evaluate(() => { still(); run(2); }); const foe = await page.evaluate(() => blockade.aim.foe?.team === 1 && blockade.aim.auto); await press('r1');
+    check('pad: the other shoulder locks the nearest foe', held && foe);
+  }
+  await press('right'); const armour = await at(); await press('right'); const fish = await at(); await press('right'); const wide = await at(); check('pad: left and right pick shells and torpedoes', armour.ammo === 'ap' && fish.torp && !fish.wide && wide.wide);
   await press('west', 'north'); const calls = await at(); check('pad: damage control and abilities', calls.control > 0 && calls.used[0]);
   check('pad: the belt shows its buttons', (await page.innerText('#belt')).includes('□') && !(await page.innerText('#belt')).includes('R\n'));
   await press('view'); const open = await page.isVisible('#chart'); await stick(0.7, -0.7, false, 14); await stick(0, 0); await page.screenshot({ path: 'test/out/blockade-pad-chart.png' }); await press('south'); await step(2);
   check('pad: a course is set on the chart', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('Ⓛ'), await page.textContent('#warn'));
   await press('menu'); const stopped = await at(); await press('east'); check('pad: pause and back', stopped.mode === 'pause' && (await at()).mode === 'play');
   await page.evaluate(() => { blockade.set.kind = 'cv'; blockade.start(3); blockade.stop(); run(10); }); await press('right'); await press('r2'); await step(50); const up = await page.evaluate(() => wing());
-  await stick(1, 0, false, 30); const right = await page.evaluate(() => wing()); await stick(0, -1, false, 25); const fast = await page.evaluate(() => wing()); await stick(0, 0, false, 20);
+  await stick(1, 0, false, 30); const right = await page.evaluate(() => wing()); await stick(0, 0); await hold('up'); await step(25); const fast = await page.evaluate(() => wing()); await hold('up', false); await step(20);
   await press('r2'); await step(25); const going = await page.evaluate(() => wing()); await press('r2'); await step(1); const dropped = await page.evaluate(() => wing()); await press('east'); await step(2); const back = await page.evaluate(() => wing());
   check('pad: planes take off, turn, speed up, attack, drop and come back', up?.what === 'torp' && right.yaw > up.yaw + 0.2 && fast.speed > up.speed + 3 && going.run > 0 && dropped.planes === up.planes - 3 && !back, JSON.stringify([up, right, fast, going, dropped, back]));
   await page.evaluate(() => { globalThis.gamepad = null; run(1); }); check('pad: unplugged, it pauses', (await at()).mode === 'pause');

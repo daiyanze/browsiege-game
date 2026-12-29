@@ -111,10 +111,10 @@ export class Air {
     for (let i = 0; i < n; i++) for (let k = 0; k < w.each; k++) {
       const side = i - (n - 1) / 2;
       if (q.what === 'torp') {
-        sim.torps.push({ ...base, id: sim.number(), x: at.x - c * side * 3.4, z: at.z + s * side * 3.4, yaw: q.yaw + side * w.wide * (q.loose - 0.25), speed: DROP.speed, left: DROP.range, seen: false, damage: w.damage * (sim.few && !q.team ? AID.damage : 1), flood: w.fire, live: DROP.live });
+        sim.torps.push({ ...base, id: sim.number(), x: at.x - c * side * 5, z: at.z + s * side * 5, yaw: q.yaw + side * w.wide * (q.loose - 0.25), speed: DROP.speed, left: DROP.range, seen: false, damage: w.damage * (sim.few && !q.team ? AID.damage : 1), flood: w.fire, live: DROP.live });
         continue;
       }
-      const off = sim.bell() * w.wide * q.loose + side * 0.6, long = sim.bell() * w.deep * q.loose, tx = at.x + s * long - c * off, tz = at.z + c * long + s * off, x = q.x - c * side * 2.6, z = q.z + s * side * 2.6, d = Math.hypot(tx - x, tz - z), v = q.what === 'rocket' ? 95 : 27, t = d / v;
+      const off = sim.bell() * w.wide * q.loose + side * 0.6, long = sim.bell() * w.deep * q.loose, tx = at.x + s * long - c * off, tz = at.z + c * long + s * off, x = q.x - c * side * 4, z = q.z + s * side * 4, d = Math.hypot(tx - x, tz - z), v = q.what === 'rocket' ? 95 : 27, t = d / v;
       sim.shells.push({ ...base, id: sim.number(), x, y: q.y, z, vx: (tx - x) / t, vy: (0.4 - q.y + 0.5 * GRAVITY * t * t) / t, vz: (tz - z) / t, ammo: 'he', small: false, from: [x, z], t: 0, air: q.what });
     }
     sim.ships[q.by].did[q.what === 'torp' ? 'torps' : 'shots'] += n * w.each;

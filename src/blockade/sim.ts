@@ -5,7 +5,7 @@
 // x goes right and z down the map. A yaw of 0 looks up the map, a quarter turn looks right.
 import { Rng } from '../engine';
 import { CAST, type HeroId } from '../content/cast';
-import { AID, ALOFT, BELLS, BLOOM, BREAK, CLOSE, EDGE, FARTHER, FASTER, FEWS, FIRE, FLASH, FLEETS, FLOOD, FULL, GRAVITY, HEAL, HULL, HZ, KNOT, MATES, RADAR, RING, ROUND, SKILL, SMOKE, STOP, TORP_SEEN, WING, type Ammo, type Kind, type Mode, type Plane, type Skill } from './data';
+import { AID, ALOFT, BELLS, BIG, BLOOM, BREAK, CLOSE, EDGE, FASTER, FEWS, FIRE, FLASH, FLEETS, FLOOD, FULL, GRAVITY, HEAL, HULL, HZ, KNOT, MAP, MATES, RADAR, RING, ROUND, SKILL, SMOKE, STOP, TORP_SEEN, WING, type Ammo, type Kind, type Mode, type Plane, type Skill } from './data';
 import { Chart, type ChartId, Ways } from './chart';
 import { Air, type Fly } from './air';
 import { Mind, think } from './bots';
@@ -99,7 +99,7 @@ export class Sim {
       // The many come in groups, each on its own round.
       this.few.them.forEach((g, n) => {
         const a = this.few!.them.length > 1 ? (n / (this.few!.them.length - 1) - 0.5) * 1.5 : 0;
-        const x = Math.sin(a) * 430, z = -Math.cos(a) * 430 + 40 + (n % 2) * 90;
+        const x = Math.sin(a) * 430 * MAP, z = -Math.cos(a) * 430 * MAP + 40 + (n % 2) * 90;
         g.forEach((k, i) => { const s = this.add(1, k, name(), ...this.free(x + (i - (g.length - 1) / 2) * 44, z - (i % 2) * 30), Math.PI + a); this.minds.get(s.id)!.group = n; });
       });
     } else {
@@ -107,7 +107,7 @@ export class Sim {
       if (!fleet.includes(set.kind)) fleet[fleet.length - 1] = set.kind;
       const mine = fleet.indexOf(set.kind), n = fleet.length;
       // The small ones ahead, the big ones behind, all across the width.
-      const place = (i: number): [number, number] => { const k = fleet[i], same = fleet.map((f, j) => (f === k ? j : -1)).filter((j) => j >= 0), at = same.indexOf(i); return [((at + 0.5) / same.length - 0.5) * (k === 'dd' ? 860 : 700) + (k === 'ca' ? 35 : k === 'cv' ? 90 : 0), EDGE - { dd: 120, ca: 80, bb: 45, cv: 28 }[k]]; };
+      const place = (i: number): [number, number] => { const k = fleet[i], same = fleet.map((f, j) => (f === k ? j : -1)).filter((j) => j >= 0), at = same.indexOf(i); return [((at + 0.5) / same.length - 0.5) * (k === 'dd' ? 860 : 700) * MAP + (k === 'ca' ? 35 : k === 'cv' ? 90 : 0), EDGE - { dd: 120, ca: 80, bb: 45, cv: 28 }[k]]; };
       for (const team of [0, 1] as const) for (let j = 0; j < n; j++) {
         const i = team ? j : (j + mine) % n, [x, z] = place(i), k = team ? -1 : 1;
         this.add(team, fleet[i], !team && !j ? set.hero : name(), ...this.free(x * k, z * k), team ? Math.PI : 0);
@@ -134,7 +134,7 @@ export class Sim {
   }
 
   // ---- what others ask -------------------------------------------------------------------------
-  range(s: Ship): number { return HULL[s.kind].guns.range * (this.active(s, 'spotter') ? FARTHER : 1); }
+  range(s: Ship): number { return HULL[s.kind].guns.range; }
   reload(s: Ship): number { return HULL[s.kind].guns.reload * (this.few && !s.team ? this.few.load : 1); }
   active(s: Ship, k: Skill): boolean { return HULL[s.kind].skills.some(([n], i) => n === k && s.skills[i].on > 0); }
   top(s: Ship): number { return HULL[s.kind].knots * KNOT * (this.active(s, 'boost') ? FASTER : 1) * (s.floods.length ? FLOOD.slow : 1) * (s.engineOut ? 0.4 : 1); }
@@ -270,12 +270,12 @@ export class Sim {
     if (Math.abs(s.x) > lim || Math.abs(s.z) > lim) { s.x = clamp(s.x, -lim, lim); s.z = clamp(s.z, -lim, lim); s.speed *= 0.97; }
   }
   private shoot(s: Ship, i: number, x: number, z: number, aim: { x: number; z: number; y: number }): void {
-    const g = HULL[s.kind].guns, most = this.range(s), yaw = this.heading(s, i), full = Math.hypot(aim.x - x, aim.z - z), far = clamp(full, 20, most), up = g.at[i][1] + 0.4, n = Math.sin(yaw), c = -Math.cos(yaw);
+    const g = HULL[s.kind].guns, most = this.range(s), yaw = this.heading(s, i), full = Math.hypot(aim.x - x, aim.z - z), far = clamp(full, 30, most), up = g.at[i][1] + 0.4, n = Math.sin(yaw), c = -Math.cos(yaw);
     s.turrets[i].load = Math.round(this.reload(s) * HZ * (0.98 + this.rng.next() * 0.04));
     s.bloom = BLOOM * HZ;
     const share = far / g.range;
     for (let b = 0; b < g.barrels; b++) {
-      const side = (b - (g.barrels - 1) / 2) * 0.45, off = this.bell() * g.wide * (0.12 + 0.88 * share), long = this.bell() * g.deep * (0.12 + 0.88 * share);
+      const side = (b - (g.barrels - 1) / 2) * 0.45 * BIG, off = this.bell() * g.wide * (0.12 + 0.88 * share), long = this.bell() * g.deep * (0.12 + 0.88 * share);
       const px = x + n * 1.6 - c * side, pz = z + c * 1.6 + n * side;
       this.fire(s, px, up, pz, aim.x + (x - aim.x) * (1 - far / full) + n * long - c * off, far < full ? 0 : aim.y, aim.z + (z - aim.z) * (1 - far / full) + c * long + n * off, g.speed, false);
     }
@@ -294,8 +294,8 @@ export class Sim {
     const w = HULL[s.kind].second!, foe = this.nearest(s, w.range);
     s.second = foe ? w.reload * HZ : 10;
     if (!foe) return;
-    const to = this.lead(s, foe, 75), yaw = Math.atan2(to.x - s.x, -(to.z - s.z)), side = Math.sign(wrap(yaw - s.yaw)) || 1, [x, z] = this.on(s, 0, side * 1.4);
-    for (let i = 0; i < w.shells; i++) this.fire(s, x + (i - 1) * Math.sin(s.yaw) * 1.8, 2.4, z - (i - 1) * Math.cos(s.yaw) * 1.8, to.x + this.bell() * 9, 0.8, to.z + this.bell() * 9, 75, true);
+    const to = this.lead(s, foe, 100), yaw = Math.atan2(to.x - s.x, -(to.z - s.z)), side = Math.sign(wrap(yaw - s.yaw)) || 1, [x, z] = this.on(s, 0, side * 2);
+    for (let i = 0; i < w.shells; i++) this.fire(s, x + (i - 1) * Math.sin(s.yaw) * 1.8, 2.4, z - (i - 1) * Math.cos(s.yaw) * 1.8, to.x + this.bell() * 12, 0.8, to.z + this.bell() * 12, 100, true);
     this.events.push({ e: 'shot', id: s.id, turret: -1, small: true, x, y: 2.4, z, yaw });
   }
   nearest(s: Ship, within = Infinity): Ship | null {
@@ -313,7 +313,7 @@ export class Sim {
       b.x += b.vx * dt; b.y += ((vy + b.vy) / 2) * dt; b.z += b.vz * dt;
       let done = false;
       if (b.y < 14) for (const s of this.ships) {
-        if (s.team === b.team || !s.alive || Math.abs(s.x - b.x) > 18 || Math.abs(s.z - b.z) > 18) continue;
+        if (s.team === b.team || !s.alive || Math.abs(s.x - b.x) > 27 || Math.abs(s.z - b.z) > 27) continue;
         if (this.strike(b, s, x, y, z)) { done = true; break; }
       }
       if (!done && b.y < 40 && b.t % 2 === 0) { const h = this.chart.height(b.x, b.z); if (h > 0 && b.y < h) { this.events.push({ e: 'dust', x: b.x, y: Math.min(h, y), z: b.z }); done = true; } }
@@ -364,7 +364,7 @@ export class Sim {
     if (!s.alive) return;
     if (b.ammo === 'he' && s.fires.length < FIRE.most && !s.safe && this.rng.next() < (b.air ? WING[b.air].fire : b.small ? 0.03 : g.fire) * (s.kind === 'dd' ? 0.7 : 1)) { s.fires.push({ left: FIRE.secs * HZ, by: b.by }); by.did.fires++; this.events.push({ e: 'fire', id: s.id, by: b.by }); }
     if (how === 'stop' || !damage || s.safe || b.small || this.rng.next() > BREAK.odds) return;
-    const i = to.guns.at.findIndex(([a]) => Math.abs(a - f) < 1.5);
+    const i = to.guns.at.findIndex(([a]) => Math.abs(a - f) < 1.5 * BIG);
     if (i >= 0) { s.turrets[i].out = BREAK.turret * HZ; this.events.push({ e: 'broke', id: s.id, what: 'turret' }); } else if (f < -to.long * 0.36) { s.rudderOut = BREAK.rudder * HZ; this.events.push({ e: 'broke', id: s.id, what: 'rudder' }); } else if (Math.abs(f) < to.long * 0.15) { s.engineOut = BREAK.engine * HZ; this.events.push({ e: 'broke', id: s.id, what: 'engine' }); }
   }
   hurt(s: Ship, damage: number, by: number): void {

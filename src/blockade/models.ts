@@ -1,7 +1,7 @@
 // The ships and islands, put together from boxes, prisms and one long hull each. The bow is towards
-// -z. Our ships are web things: the radar is a Wi-Fi sign, the islands are full of stranded windows.
+// -z. All is built in the size that is written down, and the picture makes it BIG. Our ships are web things: the radar is a Wi-Fi sign, the islands are full of stranded windows.
 import type { Faces, Shapes, Spot } from '../engine/solid';
-import { HULL, TEAM, type Kind, type Plane } from './data';
+import { BIG, HULL, TEAM, type Kind, type Plane } from './data';
 import { Chart } from './chart';
 import { half } from './sim';
 
@@ -35,9 +35,9 @@ function pipe(m: Faces, r: number, y: number, f: number, r1: number, r2: number,
   }
 }
 function ribs(kind: Kind): [V, V, V][] {
-  const { long, deck } = HULL[kind], n = 26, rows: [V, V, V][] = [];
+  const long = HULL[kind].long / BIG, deck = HULL[kind].deck / BIG, n = 26, rows: [V, V, V][] = [];
   for (let i = 0; i <= n; i++) {
-    const t = i / n, f = (t - 0.5) * long, b = Math.max(0.03, half(kind, f)), flare = t > 0.8 ? (t - 0.8) * 5 : 0, back = flare * flare * long * 0.035, top = deck * (0.92 + 0.36 * t ** 4);
+    const t = i / n, f = (t - 0.5) * long, b = Math.max(0.03, half(kind, f * BIG) / BIG), flare = t > 0.8 ? (t - 0.8) * 5 : 0, back = flare * flare * long * 0.035, top = deck * (0.92 + 0.36 * t ** 4);
     rows.push([[b * 0.72 * (1 - flare * 0.5), -0.8, -(f - back)], [b * (0.95 - flare * 0.35), 0.14, -(f - back)], [b, top, -f]]);
   }
   return rows;
@@ -56,7 +56,7 @@ function hull(m: Faces, kind: Kind, pic: Pictures): void {
   for (const [k, c] of [[0, RED], [1, HULL_GREY]] as const) quad(m, left(s[k]), s[k], s[k + 1], left(s[k + 1]), c);
   // The staff for the ensign.
   const { ahead, up } = STAFFS[kind][1];
-  post(m, 0, HULL[kind].deck * 0.6, ahead, 0.06, 0.05, up + 0.1 - HULL[kind].deck * 0.6, DARK, 5);
+  post(m, 0, (HULL[kind].deck / BIG) * 0.6, ahead, 0.06, 0.05, up + 0.1 - (HULL[kind].deck / BIG) * 0.6, DARK, 5);
 }
 /** The sides above the water, which wear the coat. It runs from the stern to the bow on both. */
 export function buildSkin(m: Faces, kind: Kind, coat: Spot): void {
@@ -118,7 +118,7 @@ export function buildShip(m: Faces, kind: Kind, team: 0 | 1, pic: Pictures): voi
     for (const r of [-0.66, 0.66]) for (const f of [-0.1, -2.6]) light(r, 1.66, f);
   } else if (kind === 'cv') {
     // The flight deck on its props, the island to the right, and three planes that wait at the stern.
-    const L = HULL.cv.long / 2, y = 2.75, w = (f: number): number => (f > L - 3 ? 1.75 : 2.45), fs = [-L - 0.2, L - 3, L + 0.1];
+    const L = HULL.cv.long / BIG / 2, y = 2.75, w = (f: number): number => (f > L - 3 ? 1.75 : 2.45), fs = [-L - 0.2, L - 3, L + 0.1];
     box(m, 0, 2.2, -0.8, 2.9, 0.75, 21, HULL_GREY);
     for (const r of [-1.75, 1.75]) for (let f = -11; f < 11; f += 2.4) post(m, r, 1.5, f, 0.1, 0.1, 1.1, DARK, 5);
     for (let i = 0; i < 2; i++) {

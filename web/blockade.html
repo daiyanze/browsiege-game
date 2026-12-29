@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>封锁端口</title>
-<meta name="claude:search" content="封锁端口（Port Blocked）是一款网页海战游戏。驱逐舰、巡洋舰、战列舰、航母在网页变成的群岛之间对打，开船用第三人称，瞄准用第一人称望远镜。有两队歼灭战和以少胜多两种模式，和电脑打，用键盘和鼠标玩。">
+<meta name="claude:search" content="封锁端口（Port Blocked）是一款网页海战游戏。驱逐舰、巡洋舰、战列舰、航母在网页变成的群岛之间对打，全程斜着俯视海面，指哪里打哪里。有两队歼灭战和以少胜多两种模式，和电脑打，手机、手柄、键盘鼠标都能玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{--ink:#141b4d;--box:#141b4de0;--cell:#26307a;--y:#ffd43b;--dim:#c3cdf6;--us:#6fb0ff;--them:#ff6b6b;--ok:#4ade80}
@@ -20,34 +20,34 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .box{background:var(--box);border-radius:12px}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;font-weight:700;font-variant-numeric:tabular-nums}
 .battle #hud{display:block}
-#scope{position:absolute;inset:0;box-shadow:inset 0 0 22vmin 6vmin #050a20d0;opacity:0}
-.scope #scope{opacity:1}
-#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:7px 16px;white-space:nowrap}
+#top{position:absolute;top:14px;right:16px;display:flex;align-items:center;gap:12px;padding:7px 16px;white-space:nowrap}
 #top .row{display:flex;gap:3px}
 #top b{font-size:25px;line-height:1}
 #top svg{display:block}
 #clock{color:var(--dim);font-size:14px;font-weight:400}
-#seen{position:absolute;top:66px;left:50%;transform:translateX(-50%);padding:4px 12px;font-size:14px;border-radius:9px;background:#e0263c;white-space:nowrap}
-#news{position:absolute;top:104px;left:0;right:0;text-align:center;font-size:20px;text-shadow:0 2px 6px #000a}
-#warn{position:absolute;top:27%;left:0;right:0;text-align:center;font-size:26px;color:#ff8f7a;text-shadow:0 2px 6px #000c}
-#me{position:absolute;left:16px;bottom:16px;display:flex;gap:14px;align-items:flex-end;padding:10px 14px}
-#bells{display:flex;flex-direction:column-reverse;gap:3px;width:58px;font-size:12px}
-#bells span{padding:1px 7px;border-radius:5px;background:var(--cell);white-space:nowrap}
-#bells .on{background:var(--y);color:var(--ink)}
-#hull{width:214px}
+#seen{position:absolute;top:14px;left:50%;transform:translateX(-50%);padding:4px 12px;font-size:14px;border-radius:9px;background:#e0263c;white-space:nowrap}
+#news{position:absolute;top:64px;left:0;right:0;text-align:center;font-size:20px;text-shadow:0 2px 6px #000a}
+#warn{position:absolute;bottom:128px;left:0;right:0;text-align:center;font-size:26px;color:#ff8f7a;text-shadow:0 2px 6px #000c}
+/* The state of the ship lies along the bottom like a player's progress bar, with a slider for the bells. */
+#me{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:460px;display:grid;gap:8px;padding:10px 16px}
+#bells{display:grid;grid-template-columns:repeat(6,1fr);font-size:12px;text-align:center;border-radius:8px;overflow:hidden;background:var(--cell)}
+#bells span{padding:2px 4px;white-space:nowrap}
+#bells .on{background:var(--y);color:var(--ink);border-radius:8px}
+#hull{display:grid;grid-template-columns:auto 90px 1fr;gap:0 14px;align-items:center}
+#harm{grid-column:1/-1}#who{display:none}#hull .bar{height:14px;border-radius:7px}#hp{position:absolute;right:24px;bottom:13px;line-height:17px;text-shadow:0 1px 2px #000,0 0 3px #000}
 #speed{font-size:28px;line-height:1}
 #speed small{font-size:14px;color:var(--dim);font-weight:400}
-#rudder{position:relative;height:24px;margin:6px 0}
+#rudder{position:relative;height:24px}
 #rudder:before{content:"";position:absolute;left:0;right:0;top:10px;height:4px;border-radius:2px;background:#0b1034}
 #rudder i{position:absolute;top:5px;width:2px;height:14px;background:#7f8bd0}
 #rudder b{position:absolute;top:2px;width:14px;height:20px;margin-left:-7px;border-radius:4px;background:var(--y)}
 .bar{height:10px;border-radius:5px;background:#0b1034;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--ok)}
-#hp{font-size:13px;color:var(--dim);font-weight:400}
-#harm{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;font-size:13px}
+#hp{font-size:12px;font-weight:700}
+#harm{display:flex;gap:6px;flex-wrap:wrap;font-size:13px}
 #harm span{padding:1px 8px;border-radius:6px;background:#c2410c}
 #harm .wet{background:#0369a1}#harm .bad{background:#7f1d1d}
-#belt{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;padding:9px;white-space:nowrap}
+#belt{position:absolute;right:16px;bottom:14px;display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:6px;padding:9px;white-space:nowrap}
 .cell{position:relative;width:64px;height:62px;border-radius:9px;background:var(--cell);text-align:center;overflow:hidden}
 .cell.on{box-shadow:inset 0 0 0 3px var(--y)}
 .cell.run{background:#167a4a}
@@ -58,16 +58,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .cell u svg{display:block;margin:2px auto 0}
 .cell span{position:absolute;left:0;right:0;bottom:3px;font-size:12px;line-height:16px;font-weight:400}
 .cell i{position:absolute;left:0;right:0;bottom:0;background:#0008;height:0}
-.gap{width:10px}
-#side{position:absolute;right:16px;top:14px;text-align:right;display:grid;gap:5px;justify-items:end}
+.gap{display:none}
+#side{position:absolute;right:16px;top:64px;text-align:right;display:grid;gap:5px;justify-items:end}
 #did{padding:6px 14px;font-size:14px}#did b{color:var(--y);font-size:20px}
 #ribbons{display:grid;gap:4px;justify-items:end}
 #ribbons div{padding:2px 12px;border-radius:8px;background:var(--box);border-right:5px solid var(--y);font-size:15px}
 #ribbons .deep,#ribbons .sunk,#ribbons .torp{background:#8a5a00;border-color:#fff}
 #ribbons .bounce,#ribbons .stop{border-color:#8791c4;color:var(--dim)}
-#feed{position:absolute;left:16px;top:14px;display:grid;gap:3px;justify-items:start;font-size:13px}
+#feed{position:absolute;left:16px;top:252px;display:grid;gap:3px;justify-items:start;font-size:13px}
 #feed div{padding:2px 10px;border-radius:7px;background:var(--box)}
-#mini{position:absolute;right:16px;bottom:16px;padding:7px}
+#mini{position:absolute;left:16px;top:14px;padding:7px}
 #mini canvas{width:212px;height:212px;border-radius:7px}
 .us{color:var(--us)}.them{color:var(--them)}
 #chart{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#0b1034b8;font-weight:700}
@@ -115,7 +115,8 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 #paints canvas{width:100%;border-radius:6px}
 #closet .go{position:sticky;bottom:0;flex:none}
 @media(orientation:portrait){#outfit{align-content:end;justify-items:center}#closet{width:100%;height:56vh}}
-@media(max-width:1240px){.cell{width:54px}#hull{width:160px}#mini canvas{width:170px;height:170px}}
+@media(max-width:1240px){#me{width:400px}#mini canvas{width:170px;height:170px}#feed{top:210px}}
+@media(max-width:1100px){#top .row{display:none}}
 @media(max-width:900px){.keys{grid-template-columns:repeat(2,auto)}}
 @media(max-height:720px){#kinds span{min-height:0}#title{gap:9px;padding-bottom:12px}#kinds .stat{display:none}}
 .list{padding:12px 16px;max-width:100%;overflow:auto;flex:none}
@@ -135,22 +136,21 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 .touch [data-b=more]{left:calc(12px + var(--l));top:calc(136px + var(--t));width:48px;height:48px;font-size:18px}
 .touch [data-b=less]{left:calc(68px + var(--l));top:calc(136px + var(--t));width:48px;height:48px;font-size:18px}
 .touch [data-b=fire]{right:calc(16px + var(--r));bottom:calc(18px + var(--b));width:84px;height:84px;font-size:17px;background:#b45309d0}
-.touch [data-b=scope]{right:calc(108px + var(--r));bottom:calc(14px + var(--b))}
-.touch [data-b=zoom],.touch [data-b=lock]{right:calc(168px + var(--r));bottom:calc(14px + var(--b))}
-.touch [data-b=zoom]{display:none}.touch.scope [data-b=zoom]{display:grid}.touch.scope [data-b=lock],.touch.carrier [data-b=lock]{display:none}
-.touch.carrier:not(.flying) [data-b=scope]{display:none}
+.touch [data-b=zoom]{right:calc(108px + var(--r));bottom:calc(14px + var(--b))}
+.touch [data-b=lock],.touch [data-b=home]{right:calc(168px + var(--r));bottom:calc(14px + var(--b))}
+.touch.carrier [data-b=lock],.touch:not(.flying) [data-b=home]{display:none}
 .touch #pause{right:calc(10px + var(--r));top:calc(8px + var(--t));width:46px;height:46px;font-size:12px}
-.touch #belt{left:auto;transform:none;right:calc(10px + var(--r));bottom:calc(110px + var(--b));display:grid;grid-template-columns:repeat(3,54px);gap:5px;padding:0;background:none}
-.touch .cell{width:54px;height:50px;border:2px solid #ffffff44;background:#26307ad0}.touch .cell:nth-child(-n+3){order:2}.touch .gap,.touch .cell b{display:none}
+.touch #belt{grid-auto-flow:row;grid-template-rows:none;right:calc(10px + var(--r));bottom:calc(110px + var(--b));display:grid;grid-template-columns:repeat(3,54px);gap:5px;padding:0;background:none}
+.touch .cell{width:54px;height:50px;border:2px solid #ffffff44;background:#26307ad0}.touch .cell:nth-child(-n+3){order:2}.touch .cell b{display:none}
 .touch .cell u{top:5px;font-size:19px}.touch .cell u svg{margin-top:0;height:22px}.touch .cell span{font-size:10px;line-height:13px;bottom:2px}.touch .cell em{right:3px;top:0;font-size:11px;text-shadow:0 1px 2px #000}
 .touch #mini{right:auto;bottom:auto;left:calc(8px + var(--l));top:calc(8px + var(--t));padding:4px}.touch #mini canvas{width:112px;height:112px}
 .touch [data-b=map]{display:block;position:absolute;left:calc(8px + var(--l));top:calc(8px + var(--t));width:120px;height:120px}
-.touch #top{top:calc(8px + var(--t));padding:4px 12px;gap:9px}.touch #top .row{display:none}.touch #top b{font-size:20px}
-.touch #me{left:50%;transform:translateX(-50%);bottom:calc(10px + var(--b));padding:6px 10px;gap:8px;width:190px}
-.touch #bells{width:auto}.touch #bells span:not(.on){display:none}.touch #hull{width:auto;flex:1;min-width:0}.touch #rudder,.touch #who{display:none}.touch #speed{font-size:18px}.touch #speed small{font-size:12px}.touch #hp{font-size:11px;white-space:nowrap}.touch #harm{font-size:11px;gap:3px;margin-bottom:3px}
+.touch #top{right:auto;left:50%;transform:translateX(-50%);top:calc(8px + var(--t));padding:4px 12px;gap:9px}.touch #top .row{display:none}.touch #top b{font-size:20px}
+.touch #me{left:50%;transform:translateX(-50%);bottom:calc(10px + var(--b));padding:6px 10px;gap:8px;width:190px;display:flex;align-items:flex-end}
+.touch #bells{display:block;overflow:visible;background:none}.touch #hull{display:block}.touch #hull .bar{height:10px}.touch #hp{position:static}.touch #bells span:not(.on){display:none}.touch #hull{width:auto;flex:1;min-width:0}.touch #rudder,.touch #who{display:none}.touch #speed{font-size:18px}.touch #speed small{font-size:12px}.touch #hp{font-size:11px;white-space:nowrap}.touch #harm{font-size:11px;gap:3px;margin-bottom:3px}
 .touch #side{right:calc(64px + var(--r));top:calc(8px + var(--t));gap:3px}.touch #did{padding:2px 10px;font-size:12px}.touch #did b{font-size:16px}.touch #ribbons div{font-size:12px;padding:1px 8px}.touch #ribbons div:nth-last-child(n+4){display:none}
 .touch #feed{left:calc(136px + var(--l));top:calc(8px + var(--t));font-size:11px;max-width:26vw}.touch #feed div:nth-last-child(n+3){display:none}
-.touch #seen{top:calc(46px + var(--t));font-size:12px;padding:2px 10px}.touch #news{top:calc(74px + var(--t));font-size:15px;padding:0 140px}.touch #warn{top:calc(104px + var(--t));padding:0 140px}
+.touch #seen{top:calc(46px + var(--t));font-size:12px;padding:2px 10px}.touch #news{top:calc(74px + var(--t));font-size:15px;padding:0 140px}.touch #warn{bottom:auto;top:calc(104px + var(--t));padding:0 140px}
 .touch .panel{padding:calc(12px + var(--t)) calc(14px + var(--r)) calc(12px + var(--b)) calc(14px + var(--l));gap:10px;-webkit-overflow-scrolling:touch}
 .touch .set button,.touch .plain{min-height:44px;white-space:nowrap}.touch .set{gap:8px 16px}.touch .set>div{flex-wrap:wrap;justify-content:center}
 .touch .go{min-height:46px;padding:8px 30px;font-size:19px}
@@ -169,10 +169,10 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 .touch #top{left:calc(136px + var(--l));transform:none}
 .touch #side{right:calc(10px + var(--r));top:calc(60px + var(--t))}
 .touch #me{bottom:auto;top:calc(196px + var(--t));left:calc(8px + var(--l));transform:none}
-.touch #feed{top:calc(270px + var(--t));left:calc(8px + var(--l));max-width:60vw}
-.touch #seen{left:calc(136px + var(--l));transform:none}.touch #news{top:calc(330px + var(--t));padding:0 16px}.touch #warn{top:calc(360px + var(--t));padding:0 16px}
+.touch #feed{top:calc(292px + var(--t));left:calc(8px + var(--l));max-width:60vw}
+.touch #seen{left:calc(136px + var(--l));transform:none}.touch #news{top:calc(264px + var(--t));padding:0 16px}.touch #warn{bottom:auto;top:calc(360px + var(--t));padding:0 16px}
 .touch #closet{width:100%;height:56vh}.touch .keys{grid-template-columns:1fr}
-.touch [data-b=scope]{right:calc(28px + var(--r));bottom:calc(224px + var(--b))}.touch [data-b=zoom],.touch [data-b=lock]{right:calc(94px + var(--r));bottom:calc(224px + var(--b))}
+.touch [data-b=zoom]{right:calc(28px + var(--r));bottom:calc(224px + var(--b))}.touch [data-b=lock],.touch [data-b=home]{right:calc(94px + var(--r));bottom:calc(224px + var(--b))}
 }
 </style>
 </head>
@@ -180,7 +180,6 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 <canvas id="stage" tabindex="0"></canvas>
 <canvas id="marks"></canvas>
 <div id="hud">
-  <div id="scope"></div>
   <div id="top" class="box"><div class="row" id="r-us"></div><b><span class="us" id="n-us"></span> : <span class="them" id="n-them"></span></b><div class="row" id="r-them"></div><span id="clock"></span></div>
   <div id="seen"></div><div id="news"></div><div id="warn"></div>
   <div id="feed"></div>
@@ -192,7 +191,7 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
     <div id="belt" class="box"><div class="cell" data-b="k0"><b></b><em></em><u></u><span></span><i></i></div><div class="cell" data-b="k1"><b></b><em></em><u></u><span></span><i></i></div><div class="cell" data-b="k2"><b></b><em></em><u></u><span></span><i></i></div><div class="gap"></div><div class="cell" data-b="k3"><b></b><em></em><u></u><span></span><i></i></div><div class="cell" data-b="k4"><b></b><em></em><u></u><span></span><i></i></div><div class="cell" data-b="k5"><b></b><em></em><u></u><span></span><i></i></div></div>
     <button class="tb" data-b="more" data-t="more"></button><button class="tb" data-b="less" data-t="less"></button>
     <button class="tb" data-b="fire" data-look><span class="gun" data-t="fire"></span><span class="air" data-t="strike"></span></button>
-    <button class="tb" data-b="scope"><span class="gun" data-t="scope"></span><span class="air" data-t="home"></span></button><button class="tb" data-b="zoom" data-t="zoom"></button><button class="tb" data-b="lock" data-t="lock"></button>
+    <button class="tb" data-b="home" data-t="home"></button><button class="tb" data-b="zoom" data-t="zoom"></button><button class="tb" data-b="lock" data-t="lock"></button>
     <div data-b="map"></div><button class="tb" data-b="pause" id="pause" data-t="pause"></button>
   </div>
   <div id="table" class="box" hidden></div>
