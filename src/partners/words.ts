@@ -15,7 +15,7 @@ const zh = {
   title: '谁是队友', lead: '两张红色的 10 决定谁和谁一队。先别说，慢慢猜。', name: (h: HeroId) => NAMES[h],
   start: '发牌', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则', quit: '回到首页', mute: '静音', unmute: '开声音', other: 'English', close: '知道了',
   you: '你', friend: '队友', foe: '对手', unsure: '还不知道', red: '有红十', plain: '没有红十', left: (n: number) => `${n} 张`, place: (n: number) => `第 ${n} 个出完`,
-  play: '出牌', pass: '不要', hint: '提示', yourLead: '轮到你，随便出', yourTurn: '轮到你', nothing: '没有能压过的牌', wrong: '这几张不能一起出', small: '压不过桌上的牌', waiting: (n: string) => `等${n}出牌`,
+  play: '出牌', pass: '不要', hint: '提示', yourLead: '轮到你', yourTurn: '轮到你', nothing: '没有能压过的牌', wrong: '这几张不能一起出', small: '压不过桌上的牌', waiting: (n: string) => `等${n}出牌`, leads: (n: string) => (n ? `${n}先出` : '你先出，什么牌都可以'), takes: (_me: boolean) => '收下这一轮',
   asks: {
     show: '你有红十，要亮出来吗？分数翻倍，大家都知道谁和谁一队。', showTwo: '两张红十都在你手里，要亮吗？分数翻倍，你一个打三个。', call: '你有炸弹，要揪红十吗？拿红十的人必须亮出来，分数翻倍。',
     raise: '对方翻倍了，要顶回去吗？分数再翻倍。', yield: '有人揪红十，两张都在你手里。要投降吗？只按没翻倍算输。',
@@ -44,7 +44,7 @@ const en: Words = {
   title: 'Hidden Partners', lead: 'Two red tens decide who is on whose side. Nobody tells. Work it out.', name: (h) => ENGLISH[h],
   start: 'Deal', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', rules: 'Rules', quit: 'Front page', mute: 'Mute', unmute: 'Sound on', other: '中文', close: 'Got it',
   you: 'You', friend: 'Partner', foe: 'Opponent', unsure: 'Unknown', red: 'Red ten', plain: 'No red ten', left: (n) => `${n} card${n === 1 ? '' : 's'}`, place: (n) => `Out ${['first', 'second', 'third', 'fourth'][n - 1]}`,
-  play: 'Play', pass: 'Pass', hint: 'Hint', yourLead: 'Your lead: play anything', yourTurn: 'Your turn', nothing: 'You have nothing higher', wrong: 'Those cards don’t go together', small: 'That doesn’t beat the table', waiting: (n) => `Waiting for ${n}`,
+  play: 'Play', pass: 'Pass', hint: 'Hint', yourLead: 'Your turn', yourTurn: 'Your turn', nothing: 'You have nothing higher', wrong: 'Those cards don’t go together', small: 'That doesn’t beat the table', waiting: (n) => `Waiting for ${n}`, leads: (n) => (n ? `${n} leads` : 'You lead with anything'), takes: (me) => (me ? 'win the round' : 'wins the round'),
   asks: {
     show: 'You hold a red ten. Show it? The score doubles and everyone sees the teams.', showTwo: 'You hold both red tens. Show them? The score doubles and you face all three.', call: 'You hold a bomb. Call out the red tens? Their holders must show them, and the score doubles.',
     raise: 'The other side doubled. Double again?', yield: 'Someone called and you hold both red tens. Give up? You lose only the undoubled score.',

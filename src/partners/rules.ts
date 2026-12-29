@@ -16,6 +16,8 @@ export const isRed10 = (c: Card) => c === REDS[0] || c === REDS[1];
 export const HOUSE = {
   /** Fewest cards in a run, and fewest pairs in a double run. */
   run: 3, runs: 3,
+  /** So many shuffles are made and the plainest is dealt. 1 is pure chance, in which half of all hands hold three of a kind. */
+  shuffles: 5,
   /** What every player still holding cards at the end is worth. */
   each: 1,
 };
@@ -77,6 +79,15 @@ export function combos(hand: readonly Card[]): Card[][] {
   return out;
 }
 
+/** How lucky a hand looks: three and four of a kind, 4 4 A and long runs. Red tens do not count, so the teams stay pure chance. */
+export function splendour(hand: readonly Card[]): number {
+  const n = RANKS.map((_, r) => hand.filter((c) => rank(c) === r).length);
+  let run = 0;
+  let longest = 0;
+  for (let r = 0; r <= ACE; r++) { run = n[r] ? run + 1 : 0; longest = Math.max(longest, run); }
+  return n.reduce((v, k) => v + (k === 4 ? 5 : k === 3 ? 2 : 0), 0) + +(n[FOUR] > 1 && n[ACE] > 0) + Math.max(0, longest - 4);
+}
+
 export type Phase = 'show' | 'raise' | 'yield' | 'play' | 'fork' | 'hook' | 'over';
 export type Act =
   | { do: 'no' }                     // not now: keep quiet, pass, let it be
@@ -124,9 +135,16 @@ export class Game {
   /** `first` leads. Without it, whoever has the three of hearts. */
   static deal(seed: number, first = -1): Game {
     const rng = new Rng(seed);
-    const deck = Array.from({ length: 52 }, (_, i) => i);
-    for (let i = 51; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-    return Game.of(SEATS.map((p) => deck.slice(p * 13, p * 13 + 13).sort((a, b) => b - a)), first, seed);
+    let best: Card[][] = [];
+    let least = Infinity;
+    for (let n = 0; n < HOUSE.shuffles; n++) {
+      const deck = rng.shuffle(Array.from({ length: 52 }, (_, i) => i));
+      const hands = SEATS.map((p) => deck.slice(p * 13, p * 13 + 13));
+      // Squared, so that one splendid hand weighs more than two fair ones. All seats count alike.
+      const v = hands.reduce((sum, h) => sum + splendour(h) ** 2, 0);
+      if (v < least) { least = v; best = hands; }
+    }
+    return Game.of(best.map((h) => h.sort((a, b) => b - a)), first, seed);
   }
   static of(hands: Card[][], first = -1, seed = 0): Game {
     const has = (c: Card) => hands.findIndex((h) => h.includes(c));

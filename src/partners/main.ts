@@ -29,7 +29,6 @@ let wait = 0;
 let resting = true;
 let picked = new Set<Card>();
 let hint = -1;
-let note = '';
 const save = () => keep('partners', { lang, level, hero, muted: sound.muted });
 
 // ---- drawing ---------------------------------------------------------------------------------------
@@ -43,7 +42,7 @@ function card(c: Card, button = false): HTMLElement {
   const e = el(button ? 'button' : 'span', `card${suit(c) < 2 ? ' red' : ''}${isRed10(c) ? ' ten' : ''}`);
   if (!button) e.setAttribute('role', 'img');
   e.setAttribute('aria-label', nameOf(c));
-  e.append(el('b', '', RANKS[rank(c)]), pip(suit(c), 'tiny'));
+  e.append(el('b', rank(c) === TEN ? 'wide' : '', RANKS[rank(c)]), pip(suit(c), 'tiny'));
   const court = COURT[rank(c)];
   e.append(court ? pic(court) : pip(suit(c), 'pip'));
   return e;
@@ -56,8 +55,8 @@ function called(cards: readonly Card[]): string {
   return c.blackTens ? T.blackTens : c.kind === 'bomb' && c.high > ACE + 1 ? T.topBomb : T.kinds[c.kind];
 }
 
-/** What each seat last did in this round. */
-function shown(): (Said | null)[] {
+/** What each seat last did in this round. While the round's last word is still to be seen, that is the round just won. */
+function round(): (Said | null)[] {
   const log = game!.s.log;
   let from = log.length;
   if (!resting && log[from - 1]?.act === 'lead') from--;
@@ -65,68 +64,121 @@ function shown(): (Said | null)[] {
   while (a > 0 && log[a - 1].act !== 'lead') a--;
   const out: (Said | null)[] = [null, null, null, null];
   const early = log.slice(a, from).some((e) => e.act === 'play');
-  for (const e of log.slice(a, from)) {
-    if (!isPublic(e)) continue;
-    if (early && ['show', 'call', 'raise'].includes(e.act)) continue;
-    out[e.seat] = e;
-  }
+  for (const e of log.slice(a, from)) if (isPublic(e) && !(early && ['show', 'call', 'raise'].includes(e.act))) out[e.seat] = e;
   return out;
 }
 /** The last thing everybody saw. */
 const latest = () => [...game!.s.log].reverse().find((e) => e.act !== 'lead' && isPublic(e));
+const nameOfSeat = (p: number) => (p === ME ? T.you : T.name(who[p]));
 
-function laid(box: HTMLElement, e: Said | null): void {
-  const s = game!.s;
-  box.replaceChildren();
-  const fresh = !!e && e === latest() && !resting;
-  const top = !!e?.cards && [...s.log].reverse().find((x) => x.act === 'play' || x.act === 'fork' || x.act === 'hook') === e;
-  box.className = `laid${fresh ? ' new' : ''}${e?.cards && !top && e.act !== 'call' ? ' old' : ''}`;
-  if (!e) return;
-  if (e.cards) box.append(fan(e.cards));
-  const loud = e.act !== 'play' && e.act !== 'no';
-  if (loud) box.classList.add('loud');
-  box.append(el('em', '', e.act === 'no' ? T.pass : loud ? T.does[e.act as keyof typeof T.does] : called(e.cards!)));
+/** The cards to beat, large in the middle, with whose they are. */
+function drawPile(did: (Said | null)[]): void {
+  const log = game!.s.log;
+  const pile = $('pile');
+  pile.className = '';
+  const top = did.filter((e) => !!e?.cards).sort((a, b) => log.indexOf(b!) - log.indexOf(a!))[0];
+  if (!top) { pile.replaceChildren(el('p', '', game!.s.phase === 'play' && resting ? T.leads(game!.s.ask === ME ? '' : T.name(who[game!.s.ask])) : '')); return; }
+  const e = el('em');
+  const won = !resting && log[log.length - 1].act === 'lead';
+  const cut = top.act !== 'play';
+  e.append(el('b', '', nameOfSeat(top.seat)), won ? T.takes(top.seat === ME) : cut ? T.does[top.act as keyof typeof T.does] : called(top.cards!));
+  if (cut && !won) pile.classList.add('loud');
+  if (top === latest() && !resting && !won) pile.classList.add('new');
+  const [x, y, a] = [['0', '40%', '0deg'], ['60%', '0', '14deg'], ['0', '-60%', '0deg'], ['-60%', '0', '-14deg']][top.seat];
+  pile.style.setProperty('--x', x);
+  pile.style.setProperty('--y', y);
+  pile.style.setProperty('--a', a);
+  const f = fan(top.cards!);
+  f.classList.toggle('many', top.cards!.length > 6);
+  pile.replaceChildren(f, e);
+}
+/** Beside each seat: a pass, a word, or the cards that somebody has beaten since. */
+function drawDid(e: Said | null, inPile: boolean): HTMLElement {
+  const box = el('div', 'did');
+  if (!e || (inPile && e.cards)) return box;
+  if (e === latest() && !resting) box.classList.add('new');
+  if (e.cards) { box.append(fan(e.cards)); return box; }
+  if (e.act !== 'no') box.classList.add('loud');
+  box.append(el('em', '', e.act === 'no' ? T.pass : T.does[e.act as keyof typeof T.does]));
+  return box;
 }
 
 function badge(p: number): HTMLElement {
   const g = game!;
-  const v = view(g, ME);
   const s = g.s;
-  const e = el('div', `who${s.ask === p && !s.end && resting ? ' now' : ''}`);
+  const f = p === ME ? 0.5 : foe(view(g, ME), p);
+  const e = el('div', `who${s.ask === p && !s.end && resting ? ' now' : ''}${f === 1 ? ' foe' : f === 0 ? ' friend' : ''}`);
   const doing = s.log[s.log.length - 1];
-  e.append(pic(who[p], !resting && doing?.seat === p && !!doing.cards), el('b', '', p === ME ? T.you : T.name(who[p])));
-  const place = s.out.indexOf(p);
-  e.append(el('span', '', place >= 0 ? T.place(place + 1) : T.left(s.hands[p].length)));
-  if (p === ME) { const red = g.team(ME) === 1; e.append(el('span', `side${red ? ' tens' : ''}`, red ? T.red : T.plain)); return e; }
-  const f = foe(v, p);
-  e.append(el('span', `side${f === 1 ? ' foe' : f === 0 ? ' friend' : ''}`, f === 1 ? T.foe : f === 0 ? T.friend : T.unsure));
+  e.append(pic(who[p], !resting && doing?.seat === p && !!doing.cards), el('b', '', nameOfSeat(p)));
+  const n = s.hands[p].length;
+  const count = el('span', `count${n && n <= 3 ? ' few' : ''}`);
+  if (n && p !== ME) { const backs = el('i'); backs.append(...Array.from({ length: n }, () => el('u'))); count.append(backs); }
+  count.append(n ? (p === ME ? T.left(n) : String(n)) : T.place(s.out.indexOf(p) + 1));
+  if (n) count.setAttribute('aria-label', T.left(n));
+  e.append(count);
+  const red = g.team(ME) === 1;
+  e.append(p === ME ? el('span', `side${red ? ' tens' : ''}`, red ? T.red : T.plain) : el('span', 'side', f === 1 ? T.foe : f === 0 ? T.friend : T.unsure));
   return e;
 }
 
 function draw(): void {
   const g = game!;
   const s = g.s;
-  const now = shown();
-  for (const p of [1, 2, 3]) { const box = $(`s${p}`); const l = el('div'); laid(l, now[p]); box.replaceChildren(badge(p), l); }
-  laid($('mine-laid'), now[ME]);
+  const did = round();
+  const last = did.filter((e) => !!e?.cards).sort((a, b) => s.log.indexOf(b!) - s.log.indexOf(a!))[0];
+  for (const p of [1, 2, 3]) $(`s${p}`).replaceChildren(badge(p), drawDid(did[p], did[p] === last));
+  drawPile(did);
   $('my').replaceChildren(badge(ME));
   $('times').hidden = s.times === 1;
   $('times').textContent = T.times(s.times);
+  $('tens').replaceChildren(...view(g, ME).reds.map((p, i) => {
+    const e = el('span');
+    e.append(card(REDS[i]));
+    if (p < 0) e.append('?'); else if (p === ME) e.append(T.you); else e.append(pic(who[p]));
+    e.setAttribute('aria-label', `${nameOf(REDS[i])}: ${p < 0 ? T.unsure : nameOfSeat(p)}`);
+    e.title = e.getAttribute('aria-label')!;
+    return e;
+  }));
   drawHand();
   drawActs();
 }
 function drawHand(): void {
+  const g = game!;
   const focus = (document.activeElement as HTMLElement | null)?.dataset.c;
-  $('hand').replaceChildren(...sorted(game!.s.hands[ME]).reverse().map((c) => {
+  // On my turn, what cannot be part of any answer steps back.
+  const asked = g.s.ask === ME && g.s.phase === 'play' && resting && g.s.top;
+  const useful = asked ? new Set(g.moves().flat().map(rank)) : null;
+  const cards = sorted(g.s.hands[ME]).reverse();
+  $('hand').replaceChildren(...cards.map((c, i) => {
     const b = card(c, true);
     b.dataset.c = String(c);
+    b.style.setProperty('--i', String(i));
     b.classList.toggle('up', picked.has(c));
+    b.classList.toggle('same', i > 0 && rank(cards[i - 1]) === rank(c));
+    b.classList.toggle('dim', !!useful && !useful.has(rank(c)));
     b.setAttribute('aria-pressed', String(picked.has(c)));
-    b.onclick = () => { sound.play('pick'); if (!picked.delete(c)) picked.add(c); hint = -1; note = ''; drawHand(); drawActs(); };
+    // A press is dealt with below, so that a finger can sweep over several. This is for the keyboard.
+    b.onclick = (e) => { if (!e.detail) pick(c, !picked.has(c)); };
     if (focus === String(c)) queueMicrotask(() => b.focus());
     return b;
   }));
 }
+function pick(c: Card, on: boolean): void {
+  if (picked.has(c) === on) return;
+  sound.play('pick');
+  if (on) picked.add(c); else picked.delete(c);
+  hint = -1;
+  const b = $('hand').querySelector(`[data-c="${c}"]`)!;
+  b.classList.toggle('up', on);
+  b.setAttribute('aria-pressed', String(on));
+  drawActs();
+}
+/** While a sweep over the hand goes on: whether it picks cards or puts them back. */
+let sweep: boolean | null = null;
+const cardAt = (e: PointerEvent) => { const b = (document.elementFromPoint(e.clientX, e.clientY)?.closest('#hand .card') as HTMLElement | null); return b ? Number(b.dataset.c) : -1; };
+$('hand').addEventListener('pointerdown', (e) => { const c = cardAt(e); if (c < 0 || e.button) return; $('hand').classList.remove('dealt'); sweep = !picked.has(c); pick(c, sweep); });
+addEventListener('pointermove', (e) => { if (sweep === null) return; const c = cardAt(e); if (c >= 0) pick(c, sweep); });
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { sweep = null; });
 function button(text: string, go: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = go; return b; }
 function drawActs(): void {
   const g = game!;
@@ -141,7 +193,7 @@ function drawActs(): void {
     const cards = [...picked];
     const ok = g.fits(cards);
     const can = g.moves().length > 0;
-    $('say').textContent = note || (!can ? T.nothing : cards.length && !read(cards) && cards.length > 1 ? T.wrong : cards.length && read(cards) && !ok ? T.small : s.top ? T.yourTurn : T.yourLead);
+    $('say').textContent = (!can ? T.nothing : cards.length && !read(cards) && cards.length > 1 ? T.wrong : cards.length && read(cards) && !ok ? T.small : s.top ? T.yourTurn : T.yourLead);
     if (s.top) acts.append(button(T.pass, pass, can ? '' : 'go'));
     acts.append(button(T.hint, suggest, '', !can), button(T.play, play, 'go', !ok));
     return;
@@ -179,7 +231,6 @@ function after(): void {
   if (!isPublic(e)) { resting = true; draw(); return; }
   picked = new Set([...picked].filter((c) => s.hands[ME].includes(c)));
   hint = -1;
-  note = '';
   const kind = e.cards && read(e.cards)?.kind;
   sound.play(e.act === 'no' ? 'pass' : e.act === 'play' ? (kind === 'reds' ? 'reds' : kind === 'bomb' || kind === 'four' ? 'bomb' : 'lay') : e.act === 'fork' || e.act === 'hook' ? 'cut' : 'show');
   wait = s.end ? 1.6 : e.act === 'no' ? PACE * 0.7 : e.act === 'play' ? PACE : PACE * 1.7;
@@ -222,6 +273,8 @@ function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   resting = true;
   wait = 0.9;
   sound.play('deal');
+  $('hand').classList.add('dealt');
+  setTimeout(() => $('hand').classList.remove('dealt'), 750);
   show('game');
   draw();
   if (game.s.ask === ME) step();

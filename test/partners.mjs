@@ -95,6 +95,11 @@ if (part('rules')) {
     check('a red ten on the table tells', view(t, 2).reds.join() === '0,-1' && foe(view(t, 2), 0) === 1 && foe(view(t, 1), 0) === 0);
     check('a quiet no stays quiet', t.s.log.filter((e) => e.phase === 'show').every((e) => !isPublic(e)));
   }
+  {
+    const three = Array.from({ length: 1500 }, (_, i) => Game.deal(i).s.hands).flat().filter((h) => combos(h).some((c) => ['bomb', 'four'].includes(read(c).kind) && c.every((x) => x >> 2 === c[0] >> 2))).length / 6000;
+    const seats = [0, 1, 2, 3].map((p) => Array.from({ length: 1500 }, (_, i) => +(combos(Game.deal(i).s.hands[p]).some((c) => read(c).kind === 'bomb'))).reduce((a, b) => a + b));
+    check('three of a kind in about a third of hands, alike for all seats', three > 0.28 && three < 0.4 && Math.max(...seats) - Math.min(...seats) < 130, `${(three * 100).toFixed(0)}%  ${seats}`);
+  }
   let kinds = new Set();
   let hold = true;
   let same = true;
@@ -123,8 +128,8 @@ if (part('page')) {
     await page.screenshot({ path: `test/out/partners-${name}-rules.png` });
     await page.click('#close');
     await page.click('#start');
-    const ready = () => page.waitForFunction(() => partners.game?.s.end || (partners.resting && partners.game.s.ask === 0), null, { timeout: 60000 });
-    const outside = () => page.evaluate(() => [...document.querySelectorAll('#hand .card, #acts button, .who, .laid .card, .laid em')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || (e.closest('#board') && r.bottom > document.getElementById('board').getBoundingClientRect().bottom + 1)); }).length);
+    const ready = () => page.waitForFunction(() => partners.game?.s.end || (partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt')), null, { timeout: 60000 });
+    const outside = () => page.evaluate(() => [...document.querySelectorAll('#hand .card, #acts button, #bar > *, .who, .did .card, .did em, #pile .card, #pile em')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && ((e.matches('.who') && r.width < 84) || r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || (e.closest('#board') && r.bottom > document.getElementById('board').getBoundingClientRect().bottom + 1)); }).length);
     let off = 0;
     let shot = 0;
     await page.evaluate(() => partners.deal(11));
@@ -141,6 +146,10 @@ if (part('page')) {
     // Tap single cards, and one that cannot go together.
     await page.evaluate(() => { const c = (t) => t; const g = partners.Game.of([[28, 24, 20, 16, 12, 5, 49], [29, 25, 21], [30, 26, 22], [31, 27, 23]].map((h) => h.map(c)), 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); partners.set(g, ['badger', 'fox', 'owl', 'pig']); });
     await ready();
+    const at = async (c) => { const b = await page.locator(`[data-c="${c}"]`).boundingBox(); return [b.x + 6, b.y + 8]; };
+    await page.mouse.move(...(await at(28))); await page.mouse.down(); await page.mouse.move(...(await at(20)), { steps: 12 }); await page.mouse.up();
+    check(`${name}: a sweep picks several`, (await page.locator('#hand .up').count()) >= 3);
+    for (const e of await page.locator('#hand .up').all().then((l) => Promise.all(l.map((x) => x.getAttribute('data-c'))))) await page.mouse.click(...(await at(e)));
     await page.click('[data-c="5"]'); await page.click('[data-c="49"]');
     const bad = await page.locator('#acts button').last().isDisabled();
     await page.click('[data-c="49"]');
