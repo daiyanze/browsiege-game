@@ -618,7 +618,7 @@ export class Renderer {
   private foe(sim: Sim, f: Foe, x: number, y: number): void {
     if (f.kind === 'boss') return this.boss(sim, f, x, y);
     const { g } = this;
-    const pic = foePic(f.kind, f.freeze > 0 ? 0 : 1 + (Math.floor(f.walk * 7) % 2), f.kind === 'banner' ? '广告' : '');
+    const pic = foePic(f.kind, f.freeze > 0 ? 0 : 1 + (Math.floor(f.walk * 7) % 2), f.kind === 'banner' ? T.ad : '');
     const s = f.kind === 'banner' ? 0.95 : 1.2;
     g.fillStyle = '#13262b33'; g.beginPath(); g.ellipse(x, y, f.r * 1.1, 7, 0, 0, TAU); g.fill();
     g.drawImage(pic.img, x - (pic.w * s) / 2, y - pic.h * s, pic.w * s, pic.h * s);

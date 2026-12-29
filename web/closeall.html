@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>全部关闭：一路关掉弹窗</title>
+<meta name="claude:search" content="全部关闭是一款横版过关清兵小游戏。选一个像素动物，带两个电脑队友，在网页上一路打倒弹窗、饼干提示、倒计时和自动播放的视频，最后关掉首领“强制重启”。电脑用键盘，手机横屏用触屏。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{--ink:#141b4d;--teal:#0d5f63;--deep:#083f45;--hot:#ff4d5e;--sun:#ffd43b;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--teal);overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+img{image-rendering:pixelated}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.touch .pc,body:not(.touch) .ph{display:none!important}
+.panel{position:fixed;inset:0;z-index:5;display:grid;align-content:safe center;justify-items:center;gap:20px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;touch-action:pan-y}
+#title{background:var(--teal)}#pause,#done{background:#083f45eb}#done[data-end=lost]{background:#5c2230f0}
+h1,h2,p{margin:0;text-wrap:balance}
+h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
+h1{font-size:clamp(44px,11vmin,92px);text-shadow:0 .06em 0 var(--ink)}h2{font-size:clamp(38px,9vmin,72px)}
+.lead{font-size:18px;font-weight:600}
+#heroes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:min(720px,100%)}
+#heroes button{display:grid;justify-items:center;padding:4px 0 10px;border-radius:14px;background:var(--paper);color:var(--ink);font-size:18px}
+#heroes button:hover{background:#ffeeb0}
+#heroes img{width:116px;height:136px;margin-top:-8px}
+#heroes [aria-pressed=true],#levels [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 4px var(--ink)}
+#card{display:grid;gap:8px;width:min(720px,100%);font-weight:600}
+#card b{color:var(--sun)}
+#meters{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;font-size:14px;text-align:left}
+#meters i{display:block;height:9px;border-radius:5px;background:linear-gradient(var(--sun) 0 0) 0/var(--v) 100% no-repeat,#052c31}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
+#levels{display:flex;gap:10px}
+#levels button,.plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
+.big{min-height:58px;padding:0 44px;border-radius:14px;background:var(--sun);color:var(--ink);font-size:23px;font-weight:900;box-shadow:0 6px 0 var(--ink)}
+.big:active{translate:0 4px;box-shadow:0 2px 0 var(--ink)}
+kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center;box-shadow:0 2px 0 #0005}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;max-width:900px;font-size:15px;font-weight:600}
+#grade{width:112px;height:112px;border-radius:24px;background:var(--sun);color:var(--ink);font-size:80px;font-weight:900;line-height:112px;rotate:-6deg}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 34px;font-size:15px}
+#stats div{display:grid}#stats b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+/* ---- while playing ---- */
+#hud,#pad,#hold{display:none}
+.playing #hud{display:block;position:fixed;inset:0;pointer-events:none;font-weight:800}
+#mine{position:absolute;left:calc(22px + var(--l));top:calc(18px + var(--t));display:grid;grid-template-columns:auto 300px;column-gap:12px;align-items:center}
+#face{grid-row:1/4;width:78px;height:78px;border-radius:16px;overflow:hidden;background:var(--paper);box-shadow:0 0 0 4px var(--ink)}
+#face img{display:block;width:64px;height:75px;margin:0 auto}
+#mine p{display:flex;justify-content:space-between;color:var(--ink);font-size:17px;line-height:1.2;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
+.bar{height:22px;margin-top:4px;border-radius:7px;background:#3a4167;box-shadow:0 0 0 4px var(--ink);overflow:hidden}
+.bar i{display:block;height:100%;background:#22b56b;transition:width .12s}
+#mine .thin{height:12px;margin-top:8px;width:78%}.thin i{background:#38b6ff}
+#mates{position:absolute;left:calc(434px + var(--l));top:calc(18px + var(--t));display:flex;gap:14px}
+#mates div{width:58px}#mates img{display:block;width:58px;height:68px;margin-bottom:-6px}
+#mates i{display:block;position:relative;height:10px;border-radius:4px;background:linear-gradient(#22b56b 0 0) 0/var(--hp,100%) 100% no-repeat,#3a4167;box-shadow:0 0 0 3px var(--ink)}
+#mates .out img{opacity:.35}
+#items{position:absolute;left:calc(22px + var(--l));bottom:calc(20px + var(--b));display:flex;align-items:center;gap:10px;color:var(--ink);text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
+#bag{width:113px;height:36px}
+#say{position:absolute;left:50%;top:calc(120px + var(--t));translate:-50%;padding:8px 20px;border-radius:12px;background:#141b4de6;font-size:19px;line-height:1.35;width:max-content;max-width:min(860px,60vw);text-align:center;text-wrap:balance}
+#ahead{position:absolute;right:calc(34px + var(--r));top:38%;display:flex;align-items:center;gap:12px;color:var(--ink);font-size:30px;font-weight:900;text-shadow:0 0 6px #fff,0 0 6px #fff;animation:nudge .7s infinite alternate ease-in-out}
+#ahead::after{content:"";width:58px;height:52px;background:var(--hot);clip-path:polygon(0 28%,46% 28%,46% 0,100% 50%,46% 100%,46% 72%,0 72%)}
+@keyframes nudge{to{transform:translateX(14px)}}
+#combo{position:absolute;right:calc(34px + var(--r));top:calc(74px + var(--t));color:var(--ink);font-size:22px;line-height:1;text-align:right;opacity:0;text-shadow:0 0 6px #fff,0 0 6px #fff}
+#combo.on{opacity:1}#combo b{display:inline-block;margin-right:6px;font-size:68px;font-weight:900;color:var(--hot);-webkit-text-stroke:3px var(--ink);paint-order:stroke;font-variant-numeric:tabular-nums}
+#combo.hop b{animation:hop .16s}@keyframes hop{from{transform:scale(1.35)}}
+#boss{position:absolute;left:50%;bottom:calc(24px + var(--b));translate:-50%;width:min(620px,46vw);color:var(--ink);font-size:20px;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
+#boss .bar{height:18px}#boss-hp{background:var(--hot)!important}
+.playing #hold{display:block;position:fixed;z-index:3;right:calc(14px + var(--r));top:calc(12px + var(--t));width:48px;height:48px;border-radius:12px;background:#ffffffc4;box-shadow:0 0 0 3px var(--ink)}
+#hold::before{content:"";display:block;width:15px;height:18px;margin:auto;border:solid var(--ink);border-width:0 5px}
+/* ---- thumbs ---- */
+.touch.playing #pad{display:block;position:fixed;inset:0;z-index:2;touch-action:none}
+#pad>*{position:absolute;pointer-events:none;display:grid;place-items:center;border-radius:50%;font-weight:900}
+#stick{left:calc(34px + var(--l));bottom:calc(34px + var(--b));width:116px;height:116px;background:#141b4d40;box-shadow:inset 0 0 0 3px #ffffff8c;opacity:.65}
+#stick.on{opacity:1}#stick i{width:54px;height:54px;border-radius:50%;background:#ffffffd9;box-shadow:0 0 0 3px var(--ink)}
+#pad [data-b]{color:#fff;opacity:.88;box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px #ffffff59}
+#pad [data-b].on{opacity:1;scale:.93;box-shadow:0 0 0 3px var(--ink),inset 0 0 0 4px #fff}
+#b-hit{right:calc(18px + var(--r));bottom:calc(20px + var(--b));width:92px;height:92px;background:#d92a45;font-size:28px}
+#b-jump{right:calc(122px + var(--r));bottom:calc(14px + var(--b));width:74px;height:74px;background:#2465e0;font-size:21px}
+#b-trick{right:calc(100px + var(--r));bottom:calc(98px + var(--b));width:74px;height:74px;background:#6d4fd8;font-size:19px}
+#b-item{right:calc(18px + var(--r));bottom:calc(126px + var(--b));width:64px;height:64px;background:var(--paper)}
+#b-swap{right:calc(2px + var(--r));bottom:calc(196px + var(--b));width:44px;height:44px;background:var(--ink);font-size:14px}
+#pad .none{opacity:.3}#pad #b-swap.none{display:none}
+.touch #items{display:none}
+.touch #mine{left:calc(12px + var(--l));top:calc(8px + var(--t));grid-template-columns:auto 168px;column-gap:9px}
+.touch #face{width:48px;height:48px;border-radius:11px;box-shadow:0 0 0 3px var(--ink)}.touch #face img{width:40px;height:47px}
+.touch #mine p{font-size:13px}.touch .bar{height:13px;margin-top:2px;border-radius:5px;box-shadow:0 0 0 3px var(--ink)}.touch #mine .thin{height:7px;margin-top:6px}
+.touch #mates{left:calc(258px + var(--l));top:calc(6px + var(--t));gap:9px}.touch #mates div{width:36px}.touch #mates img{width:36px;height:42px;margin-bottom:-3px}.touch #mates i{height:6px;box-shadow:0 0 0 2px var(--ink)}
+.touch #say{top:calc(66px + var(--t));padding:4px 14px;font-size:15px}
+.touch #combo{top:calc(10px + var(--t));right:calc(76px + var(--r));font-size:15px}.touch #combo b{font-size:40px;-webkit-text-stroke-width:2px}
+.touch #ahead{top:28%;font-size:20px;right:calc(20px + var(--r))}.touch #ahead::after{width:40px;height:36px}
+.touch #boss{bottom:calc(8px + var(--b));width:34vw;font-size:14px}.touch #boss .bar{height:11px}
+.touch.playing #hold{right:calc(10px + var(--r));top:calc(8px + var(--t));width:44px;height:44px}
+#turn{display:none}
+@media(orientation:portrait){.touch #turn{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:26px;background:var(--teal);font-size:22px;font-weight:900;text-align:center}
+#turn i{width:64px;height:112px;border:6px solid #fff;border-radius:14px;animation:turn 2s infinite ease-in-out}@keyframes turn{35%,100%{rotate:-90deg}}}
+@media(max-height:760px){.panel{gap:14px}#heroes img{width:87px;height:102px}}
+/* A phone lying down: the animals on the left, everything else on the right. */
+@media(orientation:landscape) and (max-height:500px){
+#title{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px 20px;align-items:center;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}
+#title h1{grid-column:1;justify-self:start;font-size:38px}#title>.lead{display:none}
+#heroes{grid-column:1;grid-row:2;gap:8px}#heroes img{width:87px;height:102px;margin-top:-6px}#heroes button{font-size:15px;padding-bottom:6px}
+#side{grid-column:2;grid-row:1/3;display:grid;gap:12px;width:100%}#card{font-size:15px;min-height:104px;align-content:start}#meters{gap:10px;font-size:13px}#levels{gap:8px;width:100%}#levels button{flex:1;padding:0}#start{width:100%;min-height:50px}
+#done{gap:8px}#grade{width:58px;height:58px;font-size:42px;line-height:58px;border-radius:14px}#stats{grid-template-columns:repeat(6,auto);gap:22px;font-size:13px}#stats b{font-size:22px}.big{min-height:48px;font-size:19px}
+}
+#side{display:contents}
+@media(orientation:landscape) and (max-height:500px){#side{display:grid}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}#turn i{rotate:-90deg}}
+a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:none}a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.nobr{white-space:nowrap}
+html:not(:lang(zh)) #b-hit{font-size:23px}html:not(:lang(zh)) #b-jump{font-size:17px}html:not(:lang(zh)) #b-trick{font-size:16px}
+#turn span{max-width:80vw}
+html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-size:14.5px}
+@media(orientation:landscape) and (max-height:500px){#meters{grid-template-columns:1fr 1fr}#pause{gap:12px}#pause .row{gap:10px}.plain{padding:0 14px}}
+/* The smallest phones. */
+@media(orientation:landscape) and (max-height:340px),(orientation:landscape) and (max-width:700px) and (max-height:500px){
+.panel{padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
+#title{gap:4px 12px}#title h1{font-size:30px}#heroes{gap:6px}#heroes img{width:58px;height:68px;margin-top:0}#heroes button{font-size:13px;line-height:1.2}
+#side{gap:8px}#card{font-size:13px;gap:5px}#side .row{gap:7px}#levels button{font-size:13px}#start{min-height:44px}#meters{gap:4px 10px}#meters i{height:7px}
+#pause h2,#done h2{font-size:28px}#pause .keys{font-size:13px;gap:4px 14px}#pause .big,#done .big{padding:0 20px;font-size:16px;min-height:44px}#pause .plain,#done .plain{padding:0 10px;font-size:13px}#pause .row,#done .row{gap:7px}
+#stats{gap:10px;font-size:13px}#stats b{font-size:19px}
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="hud">
+  <div id="mine"><div id="face"></div><p><span id="who"></span><span id="tries"></span></p><div class="bar"><i id="hp"></i></div><div class="bar thin"><i id="energy"></i></div></div>
+  <div id="mates"></div>
+  <div id="items"><canvas id="bag" width="226" height="72"></canvas><span id="item-name"></span></div>
+  <p id="say" hidden></p>
+  <div id="ahead" data-t="ahead" hidden></div>
+  <div id="combo"><b></b><span data-t="combo"></span></div>
+  <div id="boss" hidden><span data-t="boss"></span><div class="bar"><i id="boss-hp"></i></div></div>
+</div>
+<div id="pad"><div id="stick"><i></i></div><canvas data-b="item" id="b-item" width="128" height="128"></canvas><div data-b="swap" id="b-swap" data-label="swap"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div data-b="trick" id="b-trick" data-t="trick"></div><div data-b="jump" id="b-jump" data-t="jump"></div><div data-b="hit" id="b-hit" data-t="hit"></div></div>
+<button id="hold" data-label="paused"></button>
+<main id="title" class="panel" hidden>
+  <h1 data-t="title"></h1>
+  <p class="lead" data-t="intro"></p>
+  <div id="heroes"></div>
+  <div id="side">
+    <div id="card"><p><span id="about"></span> <span class="nobr"><span data-t="special"></span> <b id="trick"></b></span></p><div id="meters"></div></div>
+    <div class="row"><div id="levels"></div><button id="start" class="big" data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  </div>
+  <p class="keys pc" data-lines="keys"></p>
+</main>
+<section id="pause" class="panel" hidden>
+  <h2 data-t="paused"></h2>
+  <p class="keys pc" data-lines="more"></p>
+  <p class="keys ph" data-lines="thumbs"></p>
+  <div class="row"><button id="on" class="big" data-t="resume"></button><button class="plain mute" data-t="soundOff"></button><button id="leave" class="plain" data-t="other"></button><a class="plain hall" data-t="hall" hidden></a></div>
+</section>
+<section id="done" class="panel" hidden>
+  <h2 id="result"></h2><div id="grade"></div><div id="stats"></div>
+  <div class="row"><button id="again" class="big" data-t="again"></button><button id="other" class="plain" data-t="other"></button><a class="plain hall" data-t="hall" hidden></a></div>
+</section>
+<div id="turn"><i></i><span data-t="turn"></span></div>
+<script src="closeall.js"></script>
+</body>
+</html>

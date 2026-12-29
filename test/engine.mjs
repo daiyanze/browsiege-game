@@ -16,7 +16,7 @@ function outside(dir, own = /^$/) {
   return out;
 }
 /** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
-for (const dir of ['src/brawl', 'src/combo', 'src/siege', 'src/unpack', 'src/escape', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+for (const dir of ['src/brawl', 'src/hoops', 'src/combo', 'src/siege', 'src/unpack', 'src/escape', 'src/run', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
 /** The city and the popup tide are one program, with their texts, their art packs and their page beside them. */
 { const o = outside('src/game', /^src\/(i18n\/\w+|pack|web\/messages)$/); check('src/game stands on its own', !o.length, o.join(' | ')); }
 
@@ -27,5 +27,6 @@ for (const dir of ['src/brawl', 'src/combo', 'src/siege', 'src/unpack', 'src/esc
   check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
   check('src/engine only passes it on', files('src/engine').every((f) => readFileSync(f, 'utf8').split('\n').every((l) => !l || /^(\/\/|export \* from 'browsiegine(\/solid)?';)/.test(l))));
 }
+{ const o = outside('src/closeall'); check('src/closeall stands on its own', !o.length, o.join(' | ')); }
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);
