@@ -7,7 +7,7 @@ import { copy, last as end, rank, suit, tidy, up, type Card, type Kind, type Mov
 import { POOL } from './pool';
 import { Search } from './solve';
 import { sound } from './sound';
-import { T } from './words';
+import { TONGUES, WORDS, type Lang } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const SIGNS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -19,6 +19,12 @@ interface Record1 { mode: number; wins: number[]; fewest: number[]; day: string;
 
 // ---- what is kept ---------------------------------------------------------------------------------
 const last = kept('patience');
+const html = document.documentElement;
+const LANGS = Object.keys(WORDS) as Lang[];
+const tongue = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
+// On the website every language has a page of its own, and <html data-hall> says where the list of games is.
+let lang: Lang = html.dataset.hall ? tongue(html.lang) ?? 'en' : tongue(last.lang) ?? tongue(navigator.language) ?? 'en';
+let T = WORDS[lang];
 const num = (v: unknown, or = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
 const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 const row = (v: unknown, n: number) => Array.from({ length: n }, (_, i) => (Array.isArray(v) ? num(v[i]) : 0));
@@ -53,7 +59,7 @@ const now = () => states[states.length - 1];
 const kinds = () => game.kinds(mode);
 const save = () => {
   if (no) book().play = over ? null : { no, mode, daily, auto0, steps, time: Math.round(time) };
-  keep('patience', { auto, warn, muted: sound.muted, last: game.id, games: books });
+  keep('patience', { lang, auto, warn, muted: sound.muted, last: game.id, games: books });
 };
 
 /** Does one step on the table and what follows by itself. Gives the moves that followed. */
@@ -107,7 +113,7 @@ function resume(k: Play): boolean {
   no = k.no; daily = typeof k.daily === 'string' ? k.daily : ''; auto0 = !!k.auto0; steps = k.steps; states = all; can = [true]; can.length = all.length; time = num(k.time); over = false;
   return true;
 }
-function reset(): void { plan.clear(); search = null; seek = -1; asked = false; told = false; carry = null; before = null; cur = null; hinted = null; say(); }
+function reset(): void { ending = 0; plan.clear(); search = null; seek = -1; asked = false; told = false; carry = null; before = null; cur = null; hinted = null; say(); }
 
 // ---- looking ahead -------------------------------------------------------------------------------
 /** From positions on a known way to win to the next move. */
@@ -262,7 +268,7 @@ function finish(n: number): void {
   if (daily && daily !== b.day) { b.streak = b.day === dayKey(-1, daily) ? b.streak + 1 : 1; b.day = daily; }
   save();
   $('how').textContent = T.wonAbout(c, clock());
-  $('more').textContent = daily ? T.todayDone(b.streak) : record && !first ? T.record : `${T.best(b.fewest[mode])}，${T.total(b.wins[mode])}`;
+  $('more').textContent = daily ? T.todayDone(b.streak) : record && !first ? T.record : `${T.best(b.fewest[mode])}${T.and}${T.total(b.wins[mode])}`;
   ending = 0.5 + n * 0.06;
 }
 /** Seconds until the last page. */
@@ -703,9 +709,21 @@ for (const [id, go] of [['b-undo', undo], ['b-hint', hint], ['b-again', again], 
 addEventListener('resize', () => { if (!$('game').hidden && states.length) { layout(); place(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && no) save(); });
 
-for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
-$('b-menu').setAttribute('aria-label', T.menu);
-$('levels').setAttribute('aria-label', T.level);
+/** Everything on the page that is not written anew when it is shown. */
+function talk(): void {
+  T = WORDS[lang];
+  if (!html.dataset.hall) html.lang = lang === 'zh' ? 'zh-CN' : lang;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !html.dataset.hall; if (html.dataset.hall) a.href = html.dataset.hall; }
+  const after = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
+  $('lang').hidden = !!html.dataset.hall;
+  $('lang').textContent = TONGUES[after];
+  $('lang').lang = after;
+  for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
+  $('b-menu').setAttribute('aria-label', T.menu);
+  $('levels').setAttribute('aria-label', T.level);
+}
+talk();
+$('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; talk(); caps(); save(); list(); };
 $('cheer').replaceChildren(...['raccoon', 'lion', 'flamingo'].map((id) => { const i = new Image(); i.src = FACES[id][0]; i.alt = ''; return i; }));
 caps();
 choose(game);

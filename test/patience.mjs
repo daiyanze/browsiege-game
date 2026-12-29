@@ -1,8 +1,8 @@
 // The patiences: the rules and the solver on their own, then the page.
-// Needs `node build.mjs --patience` first. `rules`, `mouse`, `win`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it.
+// Needs `node build.mjs --patience` first. `rules`, `mouse`, `win`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it.
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
@@ -130,13 +130,13 @@ if (part('rules')) {
 const { chromium, devices } = createRequire('/')('playwright');
 const file = pathToFileURL('dist-patience/index.html').href;
 let browser;
-async function open(opts, ready) {
+async function open(opts, ready, url = file) {
   browser ??= await chromium.launch();
   const ctx = await browser.newContext({ locale: 'zh-CN', ...opts });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const extra = await ready?.(page);
-  await page.goto(file);
+  await page.goto(url);
   const f = {
     page, extra,
     now: () => page.evaluate(() => ({ s: patience.s, steps: patience.steps.length, page: patience.page, can: patience.can.at(-1), say: document.querySelector('#say').textContent, cur: patience.cur, carry: patience.carry })),
@@ -243,6 +243,31 @@ if (part('win')) {
     if (!mode) await shot(`${g.id}-won`);
   }
   await done('win');
+}
+
+if (part('words')) {
+  // Every language on the website's own pages, on small and large screens: nothing is cut off or runs over its box.
+  const web = (lang) => { const f = `dist-patience/words-${lang}.html`; writeFileSync(f, readFileSync('dist-patience/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`)); return f; };
+  const over = (page) => page.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('button:not(.card),a.plain,h1,h2,h3,p,#bar>*,#say,label,#keys')) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') bad.push(`${e.id || e.tagName}:${e.textContent.trim().slice(0, 30)}`); } const b = document.querySelector('#bar'); if (b.offsetWidth && b.scrollWidth > b.clientWidth + 1) bad.push('bar'); const a = document.querySelector('#acts'); if (a.offsetWidth && a.scrollWidth > a.clientWidth + 1) bad.push('acts'); return bad; });
+  for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
+    const path = web(lang), bad = [];
+    for (const [w, h] of [[1280, 720], [390, 844], [320, 568], [667, 375]]) {
+      const { page, begin, shot, done } = await open({ viewport: { width: w, height: h }, hasTouch: w < 1000, isMobile: w < 1000 }, null, pathToFileURL(path).href);
+      const look = async (at) => { for (const x of await over(page)) bad.push(`${w} ${at} ${x}`); };
+      await look('list'); if (w === 390) await shot(`${lang}-list`);
+      if (w === 1280) check(`${lang}: the way back to the list of games`, await page.getAttribute('#list a.hall', 'href') === 'games.html' && await page.isHidden('#lang'));
+      for (let i = 1; i <= GAMES.length; i++) {
+        await page.click(`#games button:nth-child(${i})`); await look(`title ${i}`); if (w === 390 && i === 2) await shot(`${lang}-title`);
+        await page.click('#read'); await look(`rules ${i}`); if (w === 390 && i === 5) await shot(`${lang}-rules`); await page.click('#close'); await page.click('#t-back');
+      }
+      await begin('klondike', 1, 1); await look('game');
+      await page.evaluate(() => { patience.begin(713, 1); document.querySelector('#steps').textContent = document.querySelector('#steps').textContent.replace('0', '128'); }); await look('bar'); if (w === 390) await shot(`${lang}-game`);
+      await page.click('#b-menu'); await look('menu'); if (w === 320) await shot(`${lang}-menu`);
+      await done(`${lang} ${w}`);
+    }
+    check(`${lang}: everything fits`, !bad.length, bad.join(' | '));
+    rmSync(path);
+  }
 }
 
 if (part('keys')) {
