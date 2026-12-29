@@ -1,8 +1,8 @@
 // The side-scrolling shooter: the rules on their own, then the page with keys and on an emulated phone.
-// Needs `node build.mjs --run` first. `rules`, `keys` or `touch` runs one part.
+// Needs `node build.mjs --run` first. `rules`, `keys`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -128,8 +128,7 @@ if (part('rules')) {
   }
 }
 
-const url = pathToFileURL(resolve('dist-run/index.html')).href;
-const open = async (browser, opts) => {
+const open = async (browser, opts, url = pathToFileURL(resolve('dist-run/index.html')).href) => {
   const page = await (await browser.newContext(opts)).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -171,7 +170,7 @@ if (part('keys')) {
   await page.click('#on');
   await page.evaluate(() => { const s = run.sim.s; s.p.lives = 0; s.p.hearts = 0; s.p.out = 0.05; });
   await page.waitForSelector('#done:not([hidden])');
-  check('at the end one can go on from here', await page.isVisible('#again') && (await page.textContent('#facts')).includes('用时'));
+  check('at the end one can go on from here', await page.isVisible('#again') && (await page.locator('#facts dd').count()) === 4);
   await page.click('#again');
   await page.waitForTimeout(100);
   check('and does', await page.evaluate(() => run.mode === 'play' && run.sim.s.phase === 'play' && run.sim.s.p.lives === 2));
@@ -227,6 +226,46 @@ if (part('touch')) {
   await page.waitForTimeout(80);
   check('a small phone shows all buttons', await page.evaluate(() => [...document.querySelectorAll('#pad [data-b],#hold')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })));
   check('no errors', !errors.length, errors.join(' | '));
+  await browser.close();
+}
+if (part('words')) {
+  const browser = await chromium.launch();
+  const html = readFileSync('dist-run/index.html', 'utf8');
+  /** What does not fit where it stands. */
+  const tight = (page) => page.evaluate(() => {
+    const out = [];
+    for (const e of document.querySelectorAll('.panel:not([hidden]),.panel:not([hidden]) :is(button,a,h1,h2),#pad [data-b]')) {
+      const r = e.getBoundingClientRect();
+      if (!r.width) continue;
+      const q = document.createRange(); q.selectNodeContents(e);
+      if (r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 1 || (e.matches('.panel') && e.scrollHeight > e.clientHeight + 1) || (e.matches('[data-b]') && q.getBoundingClientRect().width > r.width * 0.92)) out.push(e.id || e.textContent);
+    }
+    return out;
+  });
+  for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
+    const file = resolve(`dist-run/words-${lang}.html`);
+    writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
+    const bad = [];
+    for (const [kind, opts] of [['pc', { viewport: { width: 1000, height: 640 } }], ['phone', { ...devices['iPhone SE landscape'] }]]) {
+      const { page, errors } = await open(browser, opts, pathToFileURL(file).href);
+      const look = async (at) => { for (const w of await tight(page)) bad.push(`${kind} ${at}: ${w}`); };
+      await look('title');
+      if (await page.getAttribute('#title a.hall', 'href') !== 'games.html' || !(await page.isVisible('#title a.hall'))) bad.push('no way back');
+      await page.evaluate(() => document.querySelector('#start').click());
+      await page.waitForTimeout(120);
+      await look('play');
+      await page.evaluate(() => document.querySelector('#hold').click());
+      await look('pause');
+      await page.evaluate(() => { document.querySelector('#on').click(); const s = run.sim.s; s.saved = ['panda', 'frog', 'rabbit', 'owl']; s.p.lives = 0; s.p.hearts = 0; s.p.out = 0.05; });
+      await page.waitForSelector('#done:not([hidden])');
+      await look('done');
+      if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(await page.evaluate(() => document.body.textContent))) bad.push('Chinese left over');
+      bad.push(...errors);
+      await page.close();
+    }
+    rmSync(file);
+    check(`${lang}: everything is said and fits`, !bad.length, bad.join(' | '));
+  }
   await browser.close();
 }
 console.log(failures ? `${failures} failed` : 'all passed');

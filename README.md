@@ -257,7 +257,9 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 地图在 `maps.ts` 的 `LEVELS`：墙（挡人、小怪、子弹和普通攻击，不挡技能，首领会撞碎）、慢速区、传送带、定时烧起来的陷阱，`mapOf` 决定第几关用哪张。第 5、10 张是首领关，中间要空。小怪和电脑队友用同一个文件里的 `Ways` 绕路。加地图只要加一条数据和 `words.ts` 里的名字。墙之间至少留 50 的宽度，不然大横幅过不去。`new Sim` 不给关卡就是没有障碍的空页面，合成表的动图用它。
 - 每关来多少怪是 `data.ts` 的 `waveOf()`，越往后越硬、越疼是 `tough()`、`fierce()`、`swarm()`；首领的血量和招式顺序在 `BOSSES`，招式数值在 `BOSS`，画法在 `render.ts`。每关开始时存一次进度（`main.ts` 的 `SAVED`），倒下后从那里重来；改了 `State` 的结构要换这个名字。
 - 调难度：`node tools/combo/balance.mjs [局数] [good|bots|idle] [关数] [难度]`，分别是一个反应快的玩家、全是电脑队友、玩家站着不动。总难度是 `sim.ts` 的 `HARD`。`node tools/combo/skills.mjs` 列出每个技能平均每秒的伤害（对首领、对一群小怪）和回血，用来找过强或过弱的技能；控制、护盾类技能在这张表里是 0，不代表没用。
-- 测试：`node test/combo.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。
+- 测试：`node test/combo.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。
+- 文字全在 `words.ts`，按 `<html lang>` 选。名字只写在那里的 `NAME`。按键写成 `[A]`，页面会换成键盘上真正印的字（法语键盘是 Q D Z S）。`<html data-hall="games.html">` 时菜单和结束页会出现“全部游戏”。
+- 官网卡片的录像：`node tools/run/film.mjs <目录> [语言]`，每种语言 8 秒加一张封面，要先 `--run`，要有 ffmpeg。
 
 ## 打下线（6 对 6 横版混战，小样）
 
@@ -274,11 +276,13 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 调平衡：`node tools/brawl/balance.mjs [局数] [蓝队水平] [橙队水平] [你的水平，-1 是站着不动]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
 - 主循环、按键、触屏、声音、存档、镜头、粒子和角色图都用 `src/engine/`。改引擎后用 `tools/same/` 对照新旧两版，做法见引擎的 README。
 - 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
-- 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
+- 测试：`node test/brawl.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。
+- 文字全在 `words.ts`，按 `<html lang>` 选。名字只写在那里的 `NAME`。按键写成 `[A]`，页面会换成键盘上真正印的字（法语键盘是 Q D Z S）。`<html data-hall="games.html">` 时菜单和结束页会出现“全部游戏”。
+- 官网卡片的录像：`node tools/run/film.mjs <目录> [语言]`，每种语言 8 秒加一张封面，要先 `--run`，要有 ffmpeg。`touch` 用真的多指触摸模拟四种手机。
 
-## 滚到底（横版射击过关，小样）
+## 滚到底（横版射击过关）
 
-边跑边开火的横版过关，名字暂定。一关“键盘平原”加首领“卡纸打印机”，4 个角色，单人，只有中文，电脑用键盘、手机横屏用触屏，没有上官网。
+边跑边开火的横版过关，名字暂定。一关“键盘平原”加首领“卡纸打印机”，4 个角色，单人，中英法德葡五种语言，电脑用键盘、手机横屏用触屏。
 
 - `node build.mjs --run` 只生成 `dist-run/`（`index.html` 和 `run.js`），直接打开就能玩。
 - `src/run/data.ts` 是全部数值，`level.ts` 是第一关：地面、道具、敌人、要清完才放行的两段、首领的位置。`sim.ts` 是规则，`bot.ts` 是代打，`art.ts` 是用矢量画的敌人、枪、车和背景，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
@@ -288,4 +292,6 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 约定：敌人的子弹和危险都是红色，自己的是青色。敌人的子弹打在头的高度，蹲下能躲；同时瞄准的敌人数由 `LEVELS` 的 `aims` 限制。碰到敌人不掉血，挨打才掉。
 - 只借鉴“边跑边打、救人、开车”的玩法：不用军队和战争题材、坦克外形、长胡子俘虏、字母武器箱，也不用别的游戏的武器名。
 - 调难度：`node tools/run/balance.mjs [局数]`，全由电脑打，不代表真人。加第三个参数 `v` 会列出每局在哪里受伤。
-- 测试：`node test/shooter.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。
+- 测试：`node test/shooter.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。
+- 文字全在 `words.ts`，按 `<html lang>` 选。名字只写在那里的 `NAME`。按键写成 `[A]`，页面会换成键盘上真正印的字（法语键盘是 Q D Z S）。`<html data-hall="games.html">` 时菜单和结束页会出现“全部游戏”。
+- 官网卡片的录像：`node tools/run/film.mjs <目录> [语言]`，每种语言 8 秒加一张封面，要先 `--run`，要有 ffmpeg。

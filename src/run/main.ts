@@ -4,7 +4,7 @@ import { HEROES, HZ, type HeroId, type Level } from './data';
 import { Stage, figures, load } from './render';
 import { Sim, idle, type Input } from './sim';
 import { heard, sound } from './sound';
-import { HERO, T, WHO } from './words';
+import { T, TIPS_AT, cap, caps, name, readCaps } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
@@ -41,11 +41,12 @@ function fit(): void {
 }
 /** A phone held upright shows too little of what comes. */
 const upright = () => touch && innerHeight > innerWidth;
-addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
+// On the body and not on the window: Safari on a phone sends no touches into a framed page that only listens on its window.
+document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyM') sound.muted = !sound.muted;
+  if (e.code === 'KeyM') mute();
 });
 function readThumbs(): Input {
   const now = thumbs.take();
@@ -61,7 +62,10 @@ function readThumbs(): Input {
   i.hold = far < 25;
   return i;
 }
+/** Plays instead of the keys, for the film on the website. */
+let driver: ((sim: Sim) => Input) | null = null;
 function read(): Input {
+  if (driver) return driver(sim);
   if (touch) return readThumbs();
   const i: Input = { x: keys.axis('left', 'right'), y: +keys.down('down') - +keys.down('up'), fire: keys.down('fire'), jump: keys.down('jump'), bomb: keys.down('bomb'), enter: keys.down('enter'), hold: keys.down('hold') };
   keys.flush();
@@ -102,7 +106,7 @@ function again(): void {
 function choose(h: HeroId): void {
   hero = h;
   for (const b of $('heroes').children) (b as HTMLElement).setAttribute('aria-pressed', String((b as HTMLElement).dataset.hero === h));
-  $('about').textContent = `${HERO[h].name}：${HERO[h].about}`;
+  $('about').textContent = T.heroes[h].join(T.colon);
 }
 function finish(): void {
   const s = sim.s;
@@ -112,12 +116,37 @@ function finish(): void {
   $('result').textContent = won ? T.won : T.over;
   $('score').textContent = T.score(s.score);
   $('facts').replaceChildren(...[
-    ['用时', `${Math.floor(secs / 60)} 分 ${secs % 60} 秒`], ['打掉', `${s.kills} 只怪`], ['倒下', `${s.falls} 次`], ['救出', s.saved.length ? s.saved.map((w) => WHO[w]).join('、') : '还没有'],
+    [T.time, T.took(Math.floor(secs / 60), secs % 60)], [T.beaten, T.foes(s.kills)], [T.fell, T.times(s.falls)], [T.rescued, s.saved.length ? s.saved.map((w) => T.friends[w as 'panda']).join(T.comma) : T.nobody],
   ].flatMap(([a, b]) => { const t = document.createElement('dt'); const d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
   $('again').hidden = won;
   $('new').className = won ? 'big' : 'plain';
   show('done');
   $(won ? 'new' : 'again').focus();
+}
+
+// ---- words -----------------------------------------------------------------------------------------------
+function mute(off = !sound.muted): void { sound.muted = off; $('sound').textContent = off ? T.soundOn : T.soundOff; }
+/** Fills a line of keys, `[A]` as a key and the rest as it is. */
+function keyLine(el: HTMLElement, list: [string, string][]): void {
+  el.replaceChildren(...list.map(([k, what]) => {
+    const one = document.createElement('span');
+    for (const bit of k.split(/(\[.+?\])/)) if (bit.startsWith('[')) { const b = document.createElement('kbd'); b.textContent = cap(bit.slice(1, -1)); one.append(b); } else one.append(bit);
+    one.append(` ${what}`);
+    return one;
+  }));
+}
+/** Puts the words of this language into the page. */
+function say(): void {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
+  $('name').textContent = name;
+  $('hold').setAttribute('aria-label', T.paused);
+  keyLine($('keys'), T.keys);
+  keyLine($('more'), [...T.keys, ...T.more]);
+  $('thumbs').replaceChildren(...T.moreThumbs.map((w) => { const one = document.createElement('span'); one.textContent = w; return one; }));
+  // On the website, <html data-hall> says where the list of games is.
+  const { hall } = document.documentElement.dataset;
+  for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
+  mute(sound.muted);
 }
 
 // ---- what happened, for the ears --------------------------------------------------------------------------
@@ -141,11 +170,11 @@ function around(): void {
 }
 function tips(): void {
   const x = sim.s.p.x;
-  while (tip < T.tips.length && x >= T.tips[tip][0]) { put('help', T.tips[tip][touch ? 2 : 1]); $('help').hidden = false; tip++; }
-  if (tip === T.tips.length && x > T.tips[tip - 1][0] + 1100) $('help').hidden = true;
+  while (tip < TIPS_AT.length && x >= TIPS_AT[tip]) { put('help', caps(T.tips[tip][touch ? 1 : 0])); $('help').hidden = false; tip++; }
+  if (tip === TIPS_AT.length && x > TIPS_AT[tip - 1] + 1100) $('help').hidden = true;
 }
 
-const loop = new Loop((dt) => {
+function turn(dt: number): void {
   if (upright()) return;
   if (mode === 'play') {
     // The end goes by slowly.
@@ -160,17 +189,19 @@ const loop = new Loop((dt) => {
     if (touch) around();
   } else if (mode !== 'done') return;
   stage.draw(sim, mode === 'done' ? 1 : loop.between, dt);
-}, HZ);
+}
+const loop = new Loop(turn, HZ);
 
 // ---- the start ------------------------------------------------------------------------------------------------
-void load().then(() => {
+void Promise.all([load(), readCaps()]).then(() => {
+  say();
   $('heroes').replaceChildren(...HEROES.map((h) => {
     const b = document.createElement('button');
     b.dataset.hero = h;
     const i = figures.picture(h).cloneNode() as HTMLImageElement;
     i.alt = '';
     const n = document.createElement('b');
-    n.textContent = HERO[h].name;
+    n.textContent = T.heroes[h][0];
     b.append(i, n);
     b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); });
     b.addEventListener('dblclick', start);
@@ -186,13 +217,14 @@ void load().then(() => {
   $('again').addEventListener('click', again);
   $('on').addEventListener('click', go);
   $('hold').addEventListener('click', pause);
+  $('sound').addEventListener('click', () => { sound.wake(); mute(); });
   for (const id of ['other', 'leave']) $(id).addEventListener('click', () => show('title'));
   setTouch(touch);
   addEventListener('resize', fit);
   addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
-  // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { run: { get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; } } });
+  // For the tests, which look at the state and cannot wait for a whole round, and for tools/run/film.mjs.
+  Object.assign(globalThis, { run: { get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   show('title');
   loop.start();
 });

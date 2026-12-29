@@ -1,11 +1,11 @@
 // Draws the shooter. It only looks at the state and at what happened, it changes neither.
-import { Bits, Camera, Figures, fillWindow, words } from '../engine';
+import { Bits, Camera, FONT, Figures, fillWindow, words } from '../engine';
 import PICTURES from 'virtual:runners';
 import { INK, POPUPS, key, loadArt, put, putAt, ruler, sizeArt, strip } from './art';
 import { BOSS, CAR, HOLD, HZ, LEVELS, TIMER, type GunId, type HeroId } from './data';
 import { LEVEL, type Piece } from './level';
 import type { Ev, Foe, Sim, Thing } from './sim';
-import { GUN, T } from './words';
+import { T, caps } from './words';
 
 /** In the order the build puts them in. */
 const POSES = ['stand', 'run-0', 'run-1', 'run-2', 'run-3', 'crouch', 'air', 'throw', 'down', 'hit'];
@@ -21,6 +21,12 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export async function load(): Promise<void> {
   await Promise.all([figures.load({ ...PICTURES.heroes, ...Object.fromEntries(Object.entries(PICTURES.captives).map(([k, v]) => [k, [v]])) }), loadArt()]);
+}
+
+/** The size at which a word is at most `room` wide, or `size` if it fits anyway. */
+function fits(g: CanvasRenderingContext2D, word: string, size: number, room: number): number {
+  g.font = `900 ${size}px ${FONT}`;
+  return Math.min(size, (size * room) / g.measureText(word).width);
 }
 
 export class Stage {
@@ -92,8 +98,8 @@ export class Stage {
       case 'broken':
         for (let i = 0; i < 7; i++) b.add({ kind: 'scrap', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 480, vy: -Math.random() * 460, r: 5 + Math.random() * 8, a: Math.random() * 6, color: e.kind === 'ink' ? RED : e.kind === 'cup' ? '#ffffff' : '#d8a26c', t: 0.5 });
         break;
-      case 'freed': b.add({ kind: 'ring', x: e.x, y: e.y - 50, r: 110, color: '#8ff0cf', t: 0.45 }); this.tell(T.freed(e.who), 2.2); break;
-      case 'got': b.add({ kind: 'word', x: e.x, y: e.y - 50, vy: -60, r: 26, color: '#ffffff', word: e.gift === 'bombs' ? T.bombs : e.gift === 'heart' ? T.heart : GUN[e.gift as GunId] ?? '', t: 1 }); break;
+      case 'freed': b.add({ kind: 'ring', x: e.x, y: e.y - 50, r: 110, color: '#8ff0cf', t: 0.45 }); this.tell(T.freed[e.who as 'panda'], 2.2); break;
+      case 'got': b.add({ kind: 'word', x: e.x, y: e.y - 50, vy: -60, r: 26, color: '#ffffff', word: e.gift === 'bombs' ? T.bombs : e.gift === 'heart' ? T.heart : T.guns[e.gift as GunId] ?? '', t: 1 }); break;
       case 'hurt': this.red = 0.4; this.cam.shake(e.car ? 8 : 11); b.puff(e.x, e.y, 8, '#ff8b9d', 260); break;
       case 'down': this.cam.shake(16); break;
       case 'fell': b.puff(e.x, e.y - 130, 12, '#ffffff', 260); break;
@@ -163,8 +169,8 @@ export class Stage {
   }
   private sign(word: string, x: number, y: number, color: string): void {
     const g = this.g;
-    g.font = '900 24px sans-serif';
-    const w = [...word].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 24 : 13), 0) + 34;
+    g.font = `900 24px ${FONT}`;
+    const w = g.measureText(word).width + 34;
     g.beginPath();
     g.roundRect(x - w / 2, y - 23, w, 46, 23);
     g.fillStyle = color;
@@ -334,7 +340,8 @@ export class Stage {
     [-225, -115, 115, 225].forEach((lx, i) => putAt(g, 'leg', lx, walk ? -Math.max(0, Math.sin(walk + i * 1.7)) * 14 : 0));
     g.translate(0, crouch + Math.sin(tick * 0.05) * 3);
     put(g, 'printer');
-    words(g, jam ? T.jammed : T.ready, -127, -333, 34, jam ? '#ff8b9d' : '#7dff9a');
+    const line = jam ? T.jammed : T.ready;
+    words(g, line, -127, -333, fits(g, line, 34, 190), jam ? '#ff8b9d' : '#7dff9a');
     g.save();
     g.translate(104, -334);
     put(g, 'eyes');
@@ -382,8 +389,8 @@ export class Stage {
   private hints(sim: Sim, x: number, y: number): void {
     if (this.phone) return;
     const { car: c, p } = sim.s;
-    if (sim.nearCar()) this.sign(T.enterKey, c.x, c.y - 190, INK);
-    else if (p.car && c.x > sim.carEnd() - 130) this.sign(T.leaveKey, x, y - 190, INK);
+    if (sim.nearCar()) this.sign(caps(T.enterKey), c.x, c.y - 190, INK);
+    else if (p.car && c.x > sim.carEnd() - 130) this.sign(caps(T.leaveKey), x, y - 190, INK);
   }
 
   // ---- what lies over it ---------------------------------------------------------------------------------------
@@ -415,7 +422,7 @@ export class Stage {
     g.drawImage(figures.picture(p.hero, POSE.stand), x + 10, 14, 70, 82);
     g.imageSmoothingEnabled = true;
     for (let i = 0; i < most; i++) putAt(g, i < p.hearts ? 'heart' : 'heartOff', x + 112 + i * 42, 44, 0, 0.72);
-    words(g, T.lives(p.lives), x + 92, 80, 18, '#ffffff', '', 'left');
+    words(g, T.lives(p.lives), x + 92, 80, fits(g, T.lives(p.lives), 18, Math.max(wide, 250) - 102), '#ffffff', '', 'left');
     x += Math.max(wide, 250) + 14;
     if (p.car) {
       this.box(x, 16, 220, 84);
@@ -425,14 +432,14 @@ export class Stage {
     } else {
       this.box(x, 16, 220, 84);
       putAt(g, p.gun === 'rocket' ? 'rocketgun' : p.gun, x + 26, 54, 0, 0.95);
-      words(g, GUN[p.gun], x + 154, 40, 18, '#d5dcff');
+      words(g, T.guns[p.gun], x + 148, 40, fits(g, T.guns[p.gun], 18, 132), '#d5dcff');
       words(g, p.gun === 'pistol' ? '∞' : `${p.ammo}`, x + 154, 74, 30, BLUE);
       x += 234;
     }
     if (!this.phone) { this.box(x, 16, 130, 84); putAt(g, 'bomb', x + 40, 58, 0, 1.1); words(g, `×${p.bombs}`, x + 88, 60, 28, '#ffffff'); }
     const right = w - 20 - inset - (this.phone ? 110 : 0);
     this.box(right - 220, 16, 220, 84);
-    words(g, T.saved(s.saved.length), right - 110, 42, 22, '#ffffff');
+    words(g, T.saved(s.saved.length), right - 110, 42, fits(g, T.saved(s.saved.length), 22, 200), '#ffffff');
     words(g, `${s.score}`, right - 110, 76, 24, '#d5dcff');
 
     if (s.boss.on && s.boss.doing !== 'dead') {
@@ -445,8 +452,10 @@ export class Stage {
       g.fill();
       words(g, T.boss, w / 2, by + 20, 20, '#ffffff', INK);
     }
-    if ((this.banner.t -= dt) > 0) words(g, this.banner.word, w / 2, h * 0.3, 76, this.banner.color, INK);
-    if ((this.note.t -= dt) > 0) words(g, this.note.word, w / 2, h * 0.3 + (this.banner.t > 0 ? 76 : 0), 34, '#ffffff', INK);
+    // On a phone the line with the tips reaches further down.
+    const top = h * (this.phone ? 0.36 : 0.3);
+    if ((this.banner.t -= dt) > 0) words(g, this.banner.word, w / 2, top, fits(g, this.banner.word, this.phone ? 60 : 76, w - 80), this.banner.color, INK);
+    if ((this.note.t -= dt) > 0) words(g, this.note.word, w / 2, top + (this.banner.t > 0 ? 76 : 0), fits(g, this.note.word, 34, w - 80), '#ffffff', INK);
   }
   private inset(): number { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe')) || 0; }
 }

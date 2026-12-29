@@ -2,8 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>滚到底：横版射击过关</title>
-<meta name="claude:search" content="滚到底是一款横版射击过关小游戏。选一只像素动物，在巨大的键盘上边跑边开火，捡枪、扔刷新弹、开鼠标车、救出锁在文件夹里的动物，最后打卡纸的打印机。电脑用键盘，手机横屏用触屏。">
+<title>Scroll to End</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 :root{--ink:#141b4d;--deep:#1d5a63;--hot:#d92f5c;--paper:#fff6ea;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
@@ -69,34 +68,41 @@ body:not(.playing) #help{display:none}
 #about{font-size:15px}.keys{font-size:14px;gap:5px 16px}.big{min-height:48px;font-size:19px}dl{font-size:15px;gap:2px 18px}
 }
 @media(orientation:portrait){.touch.playing #turn{display:grid;position:fixed;inset:0;place-content:center;justify-items:center;gap:14px;background:#2c7a80;font-size:24px;font-weight:900;z-index:9}#turn i{width:96px;height:54px;border:6px solid #fff;border-radius:12px}}
+.hall{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
+/* Longer words than in Chinese. */
+:not(:lang(zh))>body #heroes b{font-size:16px;letter-spacing:-.01em;white-space:nowrap}
+:not(:lang(zh))>body #b-fire{font-size:20px}:not(:lang(zh))>body #b-jump{font-size:17px}:not(:lang(zh))>body :is(#b-bomb,#b-enter){font-size:14px}
+:not(:lang(zh))>body #levels button{line-height:1.15}@media(orientation:portrait){#about{min-height:auto}}#turn{padding:24px;text-align:center;text-wrap:balance}
+@media(orientation:landscape) and (max-height:500px){.row{gap:9px}#levels{gap:8px}:not(:lang(zh))>body :is(#levels button,.plain){padding:0 9px;font-size:13px}:not(:lang(zh))>body .big{padding:0 22px}:not(:lang(zh))>body #heroes b{font-size:13px}:not(:lang(zh))>body .keys{font-size:13px}}
+@media(orientation:portrait) and (max-width:700px){:not(:lang(zh))>body #heroes b{font-size:11px}:not(:lang(zh))>body #levels button{padding:0 12px}}
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="pad"><div id="stick"><i></i></div><div data-b="bomb" id="b-bomb"><span>弹<br><span id="n-bomb">10</span></span></div><div data-b="enter" id="b-enter" class="off">上车</div><div data-b="jump" id="b-jump">跳</div><div data-b="fire" id="b-fire">开火</div></div>
-<button id="hold" aria-label="暂停"></button>
-<div id="turn"><i></i>把手机横过来玩</div>
+<div id="pad"><div id="stick"><i></i></div><div data-b="bomb" id="b-bomb"><span><b data-t="bomb"></b><br><span id="n-bomb">10</span></span></div><div data-b="enter" id="b-enter" class="off" data-t="enter"></div><div data-b="jump" id="b-jump" data-t="jump"></div><div data-b="fire" id="b-fire" data-t="fire"></div></div>
+<button id="hold"></button>
+<div id="turn"><i></i><span data-t="turn"></span></div>
 <p id="help" hidden></p>
 <main id="title" class="panel" hidden>
-  <h1>滚到底</h1>
-  <p class="lead">在巨大的键盘上边跑边开火，救出锁在文件夹里的动物，打到最后那台卡纸的打印机。</p>
+  <h1 id="name"></h1>
+  <p class="lead" data-t="intro"></p>
   <div id="heroes"></div>
   <p id="about"></p>
-  <div class="row"><div id="levels"><button>轻松 5 颗心</button><button>普通 3 颗心</button></div><button id="start" class="big">出发</button></div>
-  <p class="keys pc"><span><kbd>A</kbd> <kbd>D</kbd> 走</span><span><kbd>W</kbd> <kbd>S</kbd> 朝上瞄、蹲下</span><span><kbd>J</kbd> 开火，按住连发</span><span><kbd>空格</kbd> 跳</span><span><kbd>K</kbd> 刷新弹</span><span><kbd>E</kbd> 上下车</span><span><kbd>Shift</kbd> 站着瞄准</span></p>
-  <p class="keys ph"><span>横过来玩。左手推着走和瞄准，右手按住“开火”。</span></p>
+  <div class="row"><div id="levels"><button data-t="easy"></button><button data-t="normal"></button></div><button id="start" class="big" data-t="start"></button><a class="hall plain" data-t="hall" hidden></a></div>
+  <p class="keys pc" id="keys"></p>
+  <p class="keys ph"><span data-t="thumbs"></span></p>
 </main>
 <section id="pause" class="panel" hidden>
-  <h2>暂停</h2>
-  <p class="keys pc"><span><kbd>A</kbd> <kbd>D</kbd> 走</span><span><kbd>W</kbd> <kbd>S</kbd> 朝上瞄、蹲下</span><span><kbd>J</kbd> 开火</span><span><kbd>空格</kbd> 跳</span><span><kbd>S</kbd>+<kbd>空格</kbd> 跳下平台</span><span><kbd>K</kbd> 刷新弹</span><span><kbd>E</kbd> 上下车</span><span><kbd>Shift</kbd> 站着瞄准</span><span><kbd>M</kbd> 静音</span></p>
-  <p class="keys ph"><span>推到底是走，轻推只瞄准</span><span>往下推蹲下</span><span>往下推再按“跳”，跳下平台</span><span>走到鼠标车旁边会出现“上车”</span></p>
-  <div class="row"><button id="on" class="big">继续</button><button id="leave" class="plain">换角色</button></div>
+  <h2 data-t="paused"></h2>
+  <p class="keys pc" id="more"></p>
+  <p class="keys ph" id="thumbs"></p>
+  <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><button id="sound" class="plain"></button></div>
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2>
   <p id="score" class="lead"></p>
   <dl id="facts"></dl>
-  <div class="row"><button id="again" class="big">从这里继续</button><button id="new" class="big">再玩一次</button><button id="other" class="plain">换角色</button></div>
+  <div class="row"><button id="again" class="big" data-t="again"></button><button id="new" class="big" data-t="anew"></button><button id="other" class="plain" data-t="swap"></button><a class="hall plain" data-t="hall" hidden></a></div>
 </section>
 <script src="run.js"></script>
 </body>
