@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>谁是队友：藏着队伍的四人扑克</title>
+<meta name="claude:search" content="谁是队友是一款四人扑克小游戏。拿到两张红色 10 的人是一队，但谁也不知道队友是谁，要一边出牌一边猜。一个人对三个电脑，有三档难度，电脑和手机都能玩，中文和英文。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0;--red:#d81e46;--w:clamp(50px,min(6.6vw,10.4vh),88px);--s:calc(var(--w)*.88);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--blue);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer;background:none}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.big{min-height:54px;padding:0 40px;border-radius:14px;background:var(--hot);font-size:21px;font-weight:900;box-shadow:0 5px 0 #a3134a}
+.big:active{translate:0 3px;box-shadow:0 2px 0 #a3134a}
+.plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
+/* ---- a card ---- */
+.card{position:relative;display:block;flex:none;width:var(--c,var(--w));aspect-ratio:5/7;border-radius:calc(var(--c,var(--w))*.11);background:var(--paper);color:var(--ink);box-shadow:0 0 0 1.5px var(--ink);font-weight:900;text-align:left}
+.card.red{color:var(--red)}
+.card>b{position:absolute;left:7%;top:3%;font-size:calc(var(--c,var(--w))*.36);line-height:1.05;letter-spacing:-.08em}
+.card>svg{position:absolute;fill:currentColor}
+.card>.tiny{left:8%;top:31%;width:24%}
+.card>.pip{right:9%;bottom:8%;width:54%}
+.card>img{position:absolute;right:0;bottom:3%;width:78%;image-rendering:pixelated}
+.card.ten{background:var(--sun);box-shadow:0 0 0 1.5px var(--ink),inset 0 0 0 calc(var(--c,var(--w))*.05) var(--red)}
+.fan{display:flex}
+.fan .card+.card{margin-left:calc(var(--c,var(--w))*-.52)}
+/* ---- the window with the table ---- */
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:var(--t) var(--r) var(--b) var(--l)}
+#bar{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 14px;background:var(--ink)}
+#bar b{font-size:16px;margin-right:auto;white-space:nowrap}
+#bar button{min-height:36px;padding:0 12px;border-radius:9px;font-weight:700;font-size:14px;color:#d5dcff}
+#bar button:hover{background:var(--deep)}
+#times{padding:1px 10px;border-radius:9px;background:var(--hot);font-weight:900}
+#board{position:relative;display:grid;grid-template:"t t t" auto "l m r" 1fr/minmax(170px,1fr) minmax(0,2fr) minmax(170px,1fr);gap:4px;padding:16px 20px 0;overflow:hidden;width:min(1080px,100% - 24px);margin:12px auto 0;border-radius:20px;background:#2439c0}
+.seat{display:flex;align-items:center;gap:12px}
+#s1{grid-area:r;flex-direction:row-reverse}#s2{grid-area:t;justify-content:center}#s3{grid-area:l}
+.who{display:grid;justify-items:center;flex:none;width:112px;padding:4px 6px 8px;border-radius:14px;background:var(--deep);line-height:1.25;text-align:center;box-shadow:0 0 0 0 var(--sun);transition:box-shadow .15s}
+.who.now{box-shadow:0 0 0 4px var(--sun)}
+.who img{width:58px;height:68px;image-rendering:pixelated}
+.who b{font-size:15px}.who span{font-size:14px;font-variant-numeric:tabular-nums}
+.side{justify-self:stretch;margin-top:4px;border-radius:7px;font-weight:800;background:#ffffff24}
+.side.friend{background:#12806a}.side.foe{background:#b4124e}.side.tens{background:var(--sun);color:var(--ink)}
+.laid{--c:var(--s);display:grid;justify-items:center;gap:6px;min-width:calc(var(--s)*1.5)}
+.laid em{font-style:normal;font-weight:900;font-size:15px;padding:1px 10px;border-radius:8px;background:#141b4d99;white-space:nowrap}
+.laid.old{opacity:.5}
+.laid.new .fan,.laid.new>em:only-child{animation:lay .18s ease-out}
+.laid.loud em{background:var(--hot);font-size:19px}
+@keyframes lay{from{transform:translateY(var(--from,-18px)) scale(1.12);opacity:0}}
+#s1 .laid{justify-items:end}#s3 .laid{justify-items:start}
+#mine-laid{grid-area:m;align-self:end;justify-self:center;--from:26px;padding-bottom:6px}
+/* ---- my side ---- */
+#me{display:grid;justify-items:center;gap:8px;padding:4px 14px 14px}
+#line{display:flex;align-items:center;justify-content:center;gap:12px;min-height:50px;width:100%}
+#say{font-weight:700;text-align:center;text-wrap:balance;max-width:34em}
+#acts{display:flex;gap:10px;flex:none}
+#acts button{min-height:46px;padding:0 22px;border-radius:12px;background:var(--deep);font-weight:900;font-size:17px;white-space:nowrap}
+#acts .go{background:var(--hot)}#acts button:disabled{opacity:.42;cursor:default}
+#row{display:flex;align-items:end;gap:16px;max-width:100%}
+#my .who{padding:4px 6px 6px}
+#hand{display:flex;flex-wrap:nowrap;padding-top:20px}
+#hand .card{--c:var(--w);transition:translate .1s;cursor:pointer}
+#hand .card+.card{margin-left:calc(var(--w)*-.3)}
+#hand .card.up{translate:0 -18px;box-shadow:0 0 0 3px var(--hot)}
+@media(hover:hover){#hand .card:not(.up):hover{translate:0 -6px}}
+/* ---- pages over it ---- */
+.page{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;-webkit-overflow-scrolling:touch}
+#title{background:var(--blue)}#done,#rules{background:#1b2a8a}
+h1{font-size:clamp(42px,10vmin,86px);line-height:1.05;font-weight:900;text-shadow:0 .06em 0 var(--hot)}
+h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
+.lead{font-size:18px;font-weight:600;text-wrap:balance}
+#show{--c:92px;display:flex}#show .card{rotate:-7deg}#show .card+.card{margin-left:-22px;rotate:8deg}
+#heroes{display:grid;grid-template-columns:repeat(12,1fr);gap:7px;width:min(880px,100%)}
+#heroes button{display:grid;justify-items:center;border-radius:11px;background:var(--paper);padding:3px 0}
+#heroes img{width:44px;height:51px;image-rendering:pixelated}
+#heroes [aria-pressed=true],#levels [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 3px var(--hot)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
+#levels{display:flex;gap:8px}
+#ends{display:grid;gap:8px;width:min(760px,100%)}
+.end{display:grid;grid-template-columns:52px 8.5em 1fr auto auto;align-items:center;gap:4px 14px;padding:6px 16px 6px 10px;border-radius:12px;background:#141b4d99;text-align:left;--c:38px}
+.end.win{background:#12806a}
+.end img{width:44px;height:51px;image-rendering:pixelated}.end .card img{width:78%;height:auto}
+.end small{display:block;font-size:14px}.end i{font-style:normal;font-weight:900;font-size:22px;font-variant-numeric:tabular-nums;text-align:right;min-width:2.2em}
+.end i small{font-weight:600;font-size:13px}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px 28px;width:min(1000px,100%);text-align:left}
+#list h3{font-size:18px;color:var(--sun)}
+#list div{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;--c:40px}
+@media(max-height:500px),(max-width:700px){.laid .fan+em{position:relative;margin-top:-13px;background:var(--ink)}.laid.loud .fan+em{background:var(--hot);font-size:15px}}
+@media(max-height:640px){.who img{width:44px;height:51px}.who{width:98px;padding:2px 4px 5px}#board{padding-top:6px}#s2 .who{grid-template-columns:auto auto;width:auto;text-align:left;column-gap:8px}#s2 .who img{grid-row:1/4}.side{padding:0 8px;text-align:center}#show{display:none}.page{gap:12px}}
+/* A phone lying down. */
+@media(orientation:landscape) and (max-height:500px){
+:root{--w:clamp(46px,min(7.6vw,17vh),66px)}
+#bar{height:34px}#bar button{min-height:32px}
+:root{--s:calc(var(--w)*.72)}.who,#s2 .who{grid-template-columns:auto auto;width:auto;column-gap:6px;padding:2px 6px 4px;text-align:left}.who img{grid-row:1/4;width:36px;height:42px}.who b,.who span{font-size:13px}.side{padding:0 7px;text-align:center}.seat{gap:8px}.laid{gap:2px}.laid em{font-size:13px;padding:0 8px}
+#board{grid-template-columns:minmax(120px,1fr) minmax(0,1fr) minmax(120px,1fr);padding:4px 10px 0;gap:0;margin-top:5px;border-radius:12px}#mine-laid{padding-bottom:2px}
+#my{display:none}#me{gap:0;padding:0 8px 6px}#line{min-height:44px}#acts button{min-height:42px;padding:0 18px}#hand{padding-top:14px}#hand .card.up{translate:0 -13px}#say{font-size:14px}
+#heroes{grid-template-columns:repeat(18,1fr);gap:4px}#heroes img{width:32px;height:37px}#title h1{font-size:34px}
+.end{padding:2px 14px 2px 8px;--c:28px}.end img{width:32px;height:37px}#ends{gap:4px}.end i small{display:inline;margin-right:6px}#done{gap:7px}#done h2{font-size:26px}#done .big{min-height:46px}.end i{font-size:18px}
+}
+/* Upright: the hand in two rows. */
+@media(orientation:portrait) and (max-width:700px){
+:root{--w:min(14.2vw,11vh,84px);--s:calc(var(--w)*.84)}
+#bar button{padding:0 9px}
+#board{grid-template:"t t" auto "l r" auto "m m" 1fr/1fr 1fr;padding:8px 8px 0;gap:8px 4px;width:calc(100% - 12px);margin-top:6px;border-radius:14px}#s2{min-height:calc(var(--s)*1.4 + 14px)}.laid{gap:3px}.laid em{font-size:14px}
+.who img{width:40px;height:46px}.who{padding:2px 7px 4px}
+.seat{gap:8px;align-items:start}#s1,#s3{min-height:calc(var(--s)*1.4 + 80px);gap:4px}#s1,#s3{flex-direction:column;align-items:center}#s1 .laid,#s3 .laid{justify-items:center}
+#s1 .who,#s3 .who,#s2 .who{grid-template-columns:auto auto;width:auto;text-align:left;column-gap:8px}.who img{grid-row:1/4}.side{padding:0 8px;text-align:center}
+#my{display:none}#me{padding:0 4px 12px;gap:4px}#line{flex-direction:column;gap:6px;min-height:82px}#acts{width:100%;justify-content:center}#acts button{flex:1;max-width:170px;padding:0 6px}
+#hand{flex-wrap:wrap;justify-content:center;gap:0;padding:14px 0 calc(var(--w)*.42);width:100%}#hand .card+.card{margin-left:0}#hand .card{margin:0 calc(var(--w)*-.02) calc(var(--w)*-.42)!important}#hand .card.up{translate:0 -12px}
+.fan .card+.card{margin-left:calc(var(--c,var(--w))*-.6)}
+#heroes{grid-template-columns:repeat(9,1fr);gap:5px}#heroes img{width:33px;height:38px}#title{gap:16px}.page{gap:13px}#show{--c:70px}
+.end{grid-template-columns:44px 1fr auto auto;gap:2px 10px}.end .fan,.end>span{grid-column:1/-1;grid-row:2}.end>span{display:none}.end .fan:empty{display:none}
+}
+@media(max-width:380px){#bar b{visibility:hidden;width:0}#bar button{white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.laid.new .fan,.laid.new>em:only-child{animation:none}#hand .card,.who{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="h" viewBox="0 0 20 20"><path d="M10 18.5 2.2 10.4A4.9 4.9 0 0 1 9.2 3.6l.8.9.8-.9a4.9 4.9 0 0 1 7 6.8z"/></symbol>
+<symbol id="d" viewBox="0 0 20 20"><path d="M10 1 17 10 10 19 3 10z"/></symbol>
+<symbol id="s" viewBox="0 0 20 20"><path d="M10 1.2C12.4 5 18 7.8 18 11.8a4 4 0 0 1-6.7 3c.2 1.700.8 3 1.700 4H7c.9-1 1.500-2.300 1.700-4a4 4 0 0 1-6.700-3C2 7.800 7.600 5 10 1.200z"/></symbol>
+<symbol id="c" viewBox="0 0 20 20"><path d="M10 1.300a4.100 4.100 0 0 1 3.500 6.300 4.200 4.200 0 1 1-2.200 6.600c.2 1.900.8 3.400 1.700 4.500H7c.9-1.100 1.500-2.600 1.700-4.500a4.200 4.200 0 1 1-2.200-6.600A4.100 4.100 0 0 1 10 1.300z"/></symbol>
+</defs></svg>
+<main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
+<div class="row"><div id="levels" role="group"></div><button id="start" class="big" data-t="start"></button></div>
+<div class="row"><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain" data-t="other"></button></div></main>
+<section id="game" hidden>
+<div id="bar"><b data-t="title"></b><span id="times" hidden></span><button id="b-rules" data-t="rules"></button><button id="b-mute"></button><button id="b-quit" data-t="quit"></button></div>
+<div id="board"><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div class="laid" id="mine-laid"></div><div class="seat" id="s1"></div></div>
+<div id="me"><div id="line"><p id="say" role="status"></p><div id="acts"></div></div><div id="row"><div id="my"></div><div id="hand"></div></div></div>
+</section>
+<section id="done" class="page" hidden><h2 id="result"></h2><p id="why" class="lead"></p><div id="ends"></div><div class="row"><button id="again" class="big" data-t="again"></button><button id="home" class="plain" data-t="quit"></button></div></section>
+<section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><button id="close" class="big" data-t="close"></button></section>
+<script src="partners.js"></script>
+</body>
+</html>
