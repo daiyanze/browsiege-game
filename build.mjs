@@ -544,7 +544,7 @@ genPlayerArt();
 genHeroArt();
 if (process.argv.includes('--app')) {
   const { makeApp } = await import('./app/tools/web.mjs');
-  console.log('built', await makeApp({ level, makeEscape, makeSiege }));
+  console.log('built', await makeApp({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack } }));
   process.exit();
 }
 await make('dist', true);

@@ -1,14 +1,16 @@
-// The first page: the three games.
+// The first page: all the games of games.json.
+import { Menu, Pad } from '../../src/engine';
+import GAMES from '../games.json';
 import { LANGS, Lang, chooseLang, pickLang } from './lang';
 import { restore, startSaving } from './saves';
 import { VERSION, change, look, started } from './update';
 
-const WORDS: Record<Lang, Record<string, string>> = {
-  zh: { tide: '弹窗潮', tideSub: '边躲边打，守住三十波', escape: '撤离 404', escapeSub: '和队友往顶部逃，别被抓到', siege: '守住首页', siegeSub: '摆迷宫，把弹窗推进坑里', lang: '语言', ready: '新版本已下好，下次打开时换上' },
-  en: { tide: 'Popup Tide', tideSub: 'Dodge, shoot, hold out for thirty waves', escape: 'Exit 404', escapeSub: 'Run for the top with your team', siege: 'Hold the Homepage', siegeSub: 'Build a maze, shove popups into the pit', lang: 'Language', ready: 'New version downloaded, ready at the next start' },
-  fr: { tide: 'Marée de pop-ups', tideSub: 'Esquivez, tirez, tenez trente vagues', escape: 'Exit 404', escapeSub: 'Fuyez vers le haut avec votre équipe', siege: 'Défendez l’accueil', siegeSub: 'Un labyrinthe, et les pop-ups au trou', lang: 'Langue', ready: 'Nouvelle version prête au prochain démarrage' },
-  de: { tide: 'Pop-up-Flut', tideSub: 'Ausweichen, schießen, dreißig Wellen halten', escape: 'Exit 404', escapeSub: 'Flieh mit deinem Team nach oben', siege: 'Rettet die Startseite', siegeSub: 'Bau ein Labyrinth, schubs Pop-ups ins Loch', lang: 'Sprache', ready: 'Neue Version geladen, bereit beim nächsten Start' },
-  pt: { tide: 'Maré de pop-ups', tideSub: 'Desvie, atire e aguente trinta ondas', escape: 'Exit 404', escapeSub: 'Fuja para o topo com sua equipe', siege: 'Defenda a página inicial', siegeSub: 'Monte um labirinto e jogue pop-ups no buraco', lang: 'Idioma', ready: 'Nova versão pronta na próxima abertura' },
+const WORDS: Record<Lang, { lang: string; ready: string }> = {
+  zh: { lang: '语言', ready: '新版本已下好，下次打开时换上' },
+  en: { lang: 'Language', ready: 'New version downloaded, ready at the next start' },
+  fr: { lang: 'Langue', ready: 'Nouvelle version prête au prochain démarrage' },
+  de: { lang: 'Sprache', ready: 'Neue Version geladen, bereit beim nächsten Start' },
+  pt: { lang: 'Idioma', ready: 'Nova versão pronta na próxima abertura' },
 };
 
 const root = document.documentElement;
@@ -18,7 +20,7 @@ const note = document.getElementById('note')!;
 let waiting = false;
 function say(): void {
   const t = WORDS[code()];
-  for (const e of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) e.textContent = t[e.dataset.t!];
+  for (const g of GAMES) { const e = document.getElementById(g.id)!; e.querySelector('b')!.textContent = g.name[code()]; e.querySelector('span')!.textContent = g.line[code()]; }
   pick.setAttribute('aria-label', t.lang);
   note.textContent = waiting ? t.ready : VERSION;
 }
@@ -41,3 +43,16 @@ void (async () => {
   say();
   root.dataset.looked = String(waiting);
 })();
+
+// The list is longer than the screen. Whoever comes back from a game finds that game in the middle of it, also
+// when the phone is still turning back.
+for (const g of GAMES) document.getElementById(g.id)!.addEventListener('click', () => sessionStorage.setItem('played', g.id));
+const there = (): void => document.getElementById(sessionStorage.getItem('played') ?? '')?.scrollIntoView({ block: 'center' });
+there();
+addEventListener('resize', there);
+setTimeout(() => removeEventListener('resize', there), 3000);
+
+const pad = new Pad({}, () => true), menu = new Menu(pad, () => (root.classList.contains('up') ? document.body : null));
+let last = performance.now();
+const step = (now: number): void => { pad.read(); menu.read(Math.min(0.1, (now - last) / 1000)); last = now; requestAnimationFrame(step); };
+requestAnimationFrame(step);
