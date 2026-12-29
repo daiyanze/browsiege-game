@@ -1,4 +1,4 @@
-// The rules of "拆包": rounds, money, guns, the bomb. No drawing, no page and no clock. Everybody,
+// The rules of the shooter: rounds, money, guns, the bomb. No drawing, no page and no clock. Everybody,
 // the computer's players too, acts only through an Input, and the whole state is plain data, so
 // that one machine can run it for several players later.
 import { Rng } from '../engine';

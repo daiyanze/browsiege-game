@@ -1,4 +1,4 @@
-// The maps, laid out in cells, row 0 at the top. The attackers start at the bottom and the guards
+// The maps, whose names are in words.ts, laid out in cells, row 0 at the top. The attackers start at the bottom and the guards
 // at the top. Besides the ground each has its colours, and what the computer's players must know:
 // ways, places to stand and what to watch from there. All of them are our own: each begins with a kind
 // of page and how that is laid out. No map of another game is traced or followed, and none may be.
@@ -20,7 +20,6 @@ export interface Theme {
   sky: string; haze: string;
 }
 export interface GameMap {
-  name: string; about: string;
   w: number; h: number;
   /** Areas cut out of solid wall, besides the starts. */
   rooms: Rect[];
@@ -54,7 +53,6 @@ const rows = (x: number, gap: number, ...z: number[]): Point[] => z.flatMap((b) 
 
 export const MAPS = {
   shop: {
-    name: '商品页', about: '小，对称，三条路',
     w: 44, h: 32,
     home: { guard: at(16, 1, 12, 5), raid: at(15, 26, 14, 5) },
     start: {
@@ -100,7 +98,6 @@ export const MAPS = {
 
   // A beach around a rock. Through the rock leads a cave with two mouths, outside on the right a pier.
   beach: {
-    name: '海边壁纸', about: '绕着礁石走，中间有岔开的洞',
     w: 56, h: 42,
     home: { guard: at(23, 2, 12, 5), raid: at(20, 36, 16, 5) },
     sites: { A: at(43, 15, 5, 5), B: at(7, 10, 5, 5) },
@@ -142,7 +139,6 @@ export const MAPS = {
   // A page of frames from long ago: a strip of links down the left, a table of six cells with a door
   // in each border, and the bar at the bottom.
   retro: {
-    name: '旧版首页', about: '六个格子，门对着门，左边一条长导航',
     w: 55, h: 42,
     home: { guard: at(22, 2, 14, 5), raid: at(34, 36, 16, 5) },
     sites: { A: at(42, 11, 5, 5), B: at(15, 20, 5, 5) },
@@ -183,7 +179,6 @@ export const MAPS = {
 
   // A long recipe that winds down the page, with the kitchen in the middle and a garden at the side.
   bistro: {
-    name: '美食博客', about: '像菜谱一样绕，厨房通两边，侧边有花园',
     w: 54, h: 44,
     home: { guard: at(25, 1, 14, 6), raid: at(4, 38, 15, 5) },
     sites: { A: at(8, 9, 5, 5), B: at(40, 18, 5, 5) },
@@ -226,7 +221,6 @@ export const MAPS = {
 
   // One hall. Slides taller than a person stand across it, with a site at either end.
   carousel: {
-    name: '轮播大厅', about: '一个大厅，高横幅隔成窄道',
     w: 58, h: 41,
     home: { guard: at(22, 1, 14, 5), raid: at(21, 35, 16, 5) },
     sites: { A: at(46, 12, 5, 5), B: at(7, 18, 5, 5) },
