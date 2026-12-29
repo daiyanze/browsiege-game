@@ -255,9 +255,28 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label` 写的是它的键。手机上中文以外的语言，工具条和挑守卫页只显示图和价钱，名字在点开后显示。
 - 更新官网：`node build.mjs --siege` 后把 `dist-siege/siege.js` 复制到官网仓库的 `site/play/`；`web/siege.html` 有改动时同步 `templates/siege.html`（只有 `<head>`、`data-hall` 和脚本地址不同）；画面变了就 `node tools/siege/film.mjs <官网仓库>/site/play` 重录卡片，需要 ffmpeg。
 
-## 组合键（合作打首领，独立小游戏，小样）
+## 全部关闭（横版过关，独立小游戏）
 
-捡三个键帽合成一个技能，和三个电脑队友一关一关守住弹窗，每 5 关打一个首领。玩法参考魔兽地图“元素魔法之战”，题材、技能、美术和地图是自己的。一局可选 10、20、30 关（`RUNS`），六个首领，10 张地图加左右、上下翻转共 30 种，五种键帽、35 个技能、10 个角色，只有中文，没上官网。
+带两个电脑队友，在一张网页上从左打到右，关掉所有弹窗和首领“强制重启”。名字是暂用的，没查过重名和商标。
+
+```
+node build.mjs --closeall          # 写到 dist-closeall/，直接用浏览器打开 index.html
+node test/closeall.mjs             # 规则、键盘、手机触屏、五种语言；加 rules、keys、touch 或 words 只跑一部分
+node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、玩家水平 0 到 1、难度 0 到 2
+```
+
+- `src/closeall/data.ts` 是全部数字：角色、招式、怪物、首领、难度，和每一段出什么怪（`STRETCHES`）。
+- `sim.ts` 是规则，`foes.ts` 是怪物和首领，`bots.ts` 是队友。坐标是 x 左右、y 远近（越大越靠近镜头）、z 离地高度。状态是纯数据，存下来再读，结果完全一样。角色只通过 `Input` 行动，以后接联机不用改规则。
+- `moves.ts` 认搓招（下前、下上、下下）和判断打没打到。`render.ts` 画场景和角色，`foe-art.ts` 画怪物，不依赖规则，别的游戏也能用。
+- 主循环、按键、触屏、声音、存档、特效、角色图、镜头的震动和平滑都用 `src/engine/`。引擎还没有的留在游戏里：`pad.ts`（提前按、连按两下跑、方向记录）、`ground.ts`（有纵深的距离、互相推开、影子）、`view.ts`（锁住一段的镜头）。
+- 新动作图用 `node tools/heroes/draw.mjs /tmp/o --moves` 画，每个角色六张。加角色时先在 `tools/heroes/` 画这六张，再在 `data.ts` 和 `words.ts` 各加一条。
+- 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label`、`data-lines` 写的是它的键，方括号里的是按键。游戏名只写在最上面的 `NAME`。按键按位置认，所以法语说明写的是法语键盘上的字母（Z Q S D、A）。
+- 官网页面从 `web/closeall.html` 生成：`<html data-hall="games.html">` 时出现“全部游戏”链接。卡片录像用 `node tools/closeall/film.mjs <文件夹>` 重录，需要 ffmpeg。
+- 还没做：只有一关、4 个角色，没有联机。真手机、Safari 和真人难度没测，译文没请母语者校对。
+
+## 组合键（合作打首领，独立小游戏）
+
+捡三个键帽合成一个技能，和三个电脑队友一关一关守住弹窗，每 5 关打一个首领。玩法参考魔兽地图“元素魔法之战”，题材、技能、美术和地图是自己的。一局可选 10、20、30 关（`RUNS`），六个首领，10 张地图加左右、上下翻转共 30 种，五种键帽、35 个技能、10 个角色，五种语言（外文名 Key Combo）。
 
 - `node build.mjs --combo` 只生成 `dist-combo/`（`index.html` 和 `combo.js`），直接打开就能玩。
 - `src/combo/data.ts` 是全部数值，`sim.ts` 是规则，`bots.ts` 是电脑队友，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。角色图借用撤离 404 的 `assets/escape/team.png`，小怪图和弹窗潮共用 `src/content/popups.ts`。
@@ -269,11 +288,13 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 地图在 `maps.ts` 的 `LEVELS`：墙（挡人、小怪、子弹和普通攻击，不挡技能，首领会撞碎）、慢速区、传送带、定时烧起来的陷阱，`mapOf` 决定第几关用哪张。第 5、10 张是首领关，中间要空。小怪和电脑队友用同一个文件里的 `Ways` 绕路。加地图只要加一条数据和 `words.ts` 里的名字。墙之间至少留 50 的宽度，不然大横幅过不去。`new Sim` 不给关卡就是没有障碍的空页面，合成表的动图用它。
 - 每关来多少怪是 `data.ts` 的 `waveOf()`，越往后越硬、越疼是 `tough()`、`fierce()`、`swarm()`；首领的血量和招式顺序在 `BOSSES`，招式数值在 `BOSS`，画法在 `render.ts`。每关开始时存一次进度（`main.ts` 的 `SAVED`），倒下后从那里重来；改了 `State` 的结构要换这个名字。
 - 调难度：`node tools/combo/balance.mjs [局数] [good|bots|idle] [关数] [难度]`，分别是一个反应快的玩家、全是电脑队友、玩家站着不动。总难度是 `sim.ts` 的 `HARD`。`node tools/combo/skills.mjs` 列出每个技能平均每秒的伤害（对首领、对一群小怪）和回血，用来找过强或过弱的技能；控制、护盾类技能在这张表里是 0，不代表没用。
-- 测试：`node test/combo.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。
+- 测试：`node test/combo.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`words` 在五种语言、五种屏幕上查漏译和放不下的字。
+- 文字都在 `words.ts`，按 `<html lang>` 选；游戏名只写在 `NAME` 一处。技能名会出现在小按钮上，一个词尽量不超过 10 个字母。手机和小窗口上，中文以外的语言不显示队友名字。`<html data-hall="games.html">` 写了列表页地址时，菜单、暂停和结束页有“返回列表”。
+- 更新官网：`node build.mjs --combo` 后把 `dist-combo/combo.js` 复制过去；`web/combo.html` 有改动时同步官网的页面模板。卡片录像用 `node tools/combo/film.mjs <文件夹>` 重录，需要 ffmpeg；规则或数值一改，里面的种子和时间点要重新挑。
 
-## 打下线（6 对 6 横版混战，小样）
+## 打下线（6 对 6 横版混战）
 
-把对手打飞出窗口的平台格斗，名字暂定。每队 6 个角色、共用 20 条命，4 分钟；你操作一个，其余 11 个是电脑。目前 12 个角色、一张地图，只有中文，电脑用键盘、手机用触屏，没有上官网。
+把对手打飞出窗口的平台格斗，名字暂定。每队 6 个角色、共用 20 条命，4 分钟；你操作一个，其余 11 个是电脑。目前 12 个角色、一张地图、五种语言，电脑用键盘、手机用触屏。中文以外都叫 Knocked Offline。
 
 - `node build.mjs --brawl` 只生成 `dist-brawl/`（`index.html` 和 `brawl.js`），直接打开就能玩。
 - `src/brawl/data.ts` 是全部数值：平台、体型、普通攻击、绝活、回场。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
@@ -282,11 +303,49 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 一次离地最多跳两次，落地才恢复；空中挨打或放绝活都不会多给一次。
 - 只借鉴“打飞出界”的玩法，画面用网页自己的东西：盾是会裂开的窗口，晕眩是转圈的加载，出界是一串关掉的窗口。别改回圆形气泡盾、头顶绕星星、出界光柱。
 - 普通攻击全员共用一套，按轻、中、重三档体型调快慢、伤害和推力。每个角色有一个绝活，回场分飞、钩、冲三类。
-- 加角色：`data.ts` 的 `HEROES`、`STATS`、`TRICKS`，`sim.ts` 的 `trick()`，`bots.ts` 的 `WORTH`，`words.ts` 的 `HERO`；有新道具画面时再加 `render.ts` 的 `tool()`。现在一局正好用满 12 个角色。
+- 加角色：`data.ts` 的 `HEROES`、`STATS`、`TRICKS`，`sim.ts` 的 `trick()`，`bots.ts` 的 `WORTH`，`words.ts` 每种语言的 `heroes`；有新道具画面时再加 `render.ts` 的 `tool()`。现在一局正好用满 12 个角色。
 - 调平衡：`node tools/brawl/balance.mjs [局数] [蓝队水平] [橙队水平] [你的水平，-1 是站着不动]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
 - 主循环、按键、触屏、声音、存档、镜头、粒子和角色图都用 `src/engine/`。改引擎后用 `tools/same/` 对照新旧两版，做法见引擎的 README。
 - 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
-- 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
+- 测试：`node test/brawl.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。`words` 把五种语言在六种屏幕上各走一遍，查漏译、溢出和“返回列表”，截图在 `test/out/brawl-*.jpg`。
+- 文字都在 `words.ts`，五种语言，按 `<html lang>` 选，游戏名只写在开头的 `NAME`。网页里用 `data-t` 引用。方括号里的是按键，W、A、S、D 会按玩家的键盘换成实际印的字母（法语键盘是 Z、Q、S、D）。圆按钮上的字太长会自动缩小。
+- 官网：`<html data-hall="games.html">` 时，开始、暂停、结束三处出现“全部游戏”，标题也由官网自己写。官网卡片的录像用 `node tools/brawl/film.mjs <文件夹> [语言]` 重录，镜头在它的 `SHOTS`。
+- 触摸监听装在 `document.body` 上，不要改回 `window`：iPhone 的 Safari 不把触摸送进只有 `window` 监听的 iframe。
+
+## 滚到底（横版射击过关）
+
+边跑边开火的横版过关，名字暂定。一关“键盘平原”加首领“卡纸打印机”，4 个角色，单人，中英法德葡五种语言，电脑用键盘、手机横屏用触屏。
+
+- `node build.mjs --run` 只生成 `dist-run/`（`index.html` 和 `run.js`），直接打开就能玩。
+- `src/run/data.ts` 是全部数值，`level.ts` 是第一关：地面、道具、敌人、要清完才放行的两段、首领的位置。`sim.ts` 是规则，`bot.ts` 是代打，`art.ts` 是用矢量画的敌人、枪、车和背景，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 规则只读 `Input`，每步 1/60 秒，随机只来自种子，状态 `s` 是纯数据，能用 `Sim.from` 接着跑。画面宽度算在规则里（镜头不后退、战斗时锁住），由页面传给 `s.view`。
+- 平台和弹丸在 `platforms.ts`、`shots.ts`（`moveBody`、`stepPlatforms`、`stepShots`、`sweep`），不依赖这款游戏的其他代码。有第二款游戏要用时再搬进引擎。
+- 角色有 9 张不拿武器的侧面图，在 `assets/run/`，由 `tools/run/draw.mjs` 画；近身用原有的 `right-hit`。枪和手臂在 `render.ts` 的 `gun()` 里按瞄准方向画上去。
+- 约定：敌人的子弹和危险都是红色，自己的是青色。敌人的子弹打在头的高度，蹲下能躲；同时瞄准的敌人数由 `LEVELS` 的 `aims` 限制。碰到敌人不掉血，挨打才掉。
+- 只借鉴“边跑边打、救人、开车”的玩法：不用军队和战争题材、坦克外形、长胡子俘虏、字母武器箱，也不用别的游戏的武器名。
+- 调难度：`node tools/run/balance.mjs [局数]`，全由电脑打，不代表真人。加第三个参数 `v` 会列出每局在哪里受伤。
+- 测试：`node test/shooter.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。
+- 文字全在 `words.ts`，按 `<html lang>` 选。名字只写在那里的 `NAME`。按键写成 `[A]`，页面会换成键盘上真正印的字（法语键盘是 Q D Z S）。`<html data-hall="games.html">` 时菜单和结束页会出现“全部游戏”。
+- 官网卡片的录像：`node tools/run/film.mjs <目录> [语言]`，每种语言 8 秒加一张封面，要先 `--run`，要有 ffmpeg。
+
+## 进网（11 对 11 足球）
+
+转播视角的足球，名字暂定。你带蓝队，电脑带红队，一场上下半场，默认各 3 分钟。目前 22 个角色、四种阵型、三档难度、五种语言，电脑用键盘、手机用触屏。
+
+- `node build.mjs --football` 只生成 `dist-football/`（`index.html` 和 `football.js`），直接打开就能玩。
+- `src/football/data.ts` 是全部数值：场地、球、阵型、每个角色擅长什么。`sim.ts` 是规则，`brain.ts` 是不归人操作的球员和守门员，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 文字：全在 `words.ts`，按 `<html lang>` 选，外文名只写在开头的 `TITLE` 一处。官网的页面由官网仓库从 `web/football.html` 生成，加上 `<html data-hall="games.html">` 就会出现“全部游戏”的链接。
+- 坐标：x 向右，y 向镜头，z 向上。一个单位约等于真球场的半米。半场结束两队换边，“往前”一律用 `sim.up()` 和 `sim.px()` 换算，别直接比 x。
+- 规则和画面分开：`sim.step(input)` 每次走 1/60 秒，随机只来自种子，状态 `s` 是纯数据，同种子同操作结果完全一样。电脑和玩家用同一套踢球、抢断的函数。
+- 画面只看 `Shot`（一步的样子），所以进球回放就是把最近几秒的 `Shot` 用半速、近一点的镜头再画一遍。镜头投影和球的物理是引擎的 `GroundView`、`stepBall`。
+- 敌我：蓝队一律蓝、红队一律红，守门员青色和橙色。`render.ts` 的 `dress()` 在载入时给肚子染上球衣色，再描同色的边。本身是蓝色的角色排在蓝队，偏红的排在红队，换人时留意这点。场地和广告牌不要用纯蓝纯红。
+- 动作图：站、走用 `assets/heroes/`；抬脚、踢、铲在 `assets/football/`，由 `node tools/football/draw.mjs` 生成。在别的游戏里拿着东西的动物，这里都空着手，站和走也在这个文件夹里另画了一份，拿掉什么写在脚本的 `LEFT_AT_HOME`。蜜獾在这里不拿锤子，它的图全在 `assets/football/badger/`，由 `python3 tools/football/badger.py` 生成。摔倒、扑救、庆祝用旋转和跳动得到。
+- 只借鉴玩法：队名、角色、广告牌、声音都是自己的，不放真实的球队、球员、联赛和球场。
+- 调平衡：`node tools/football/matches.mjs [场数] [蓝队水平] [红队水平] [半场秒数] [阵型] [player]`，全由电脑踢，不代表真人；加 `player` 时蓝队由一个反应慢半拍的假玩家按键。三档难度在 `main.ts` 的 `LEVELS`。
+- 手机竖着拿时先提示转成横屏，也可以选择竖着踢。
+- 官网卡片的录像：`node tools/football/film.mjs <文件夹> [语言]`，录固定种子里的一个进球和回放。改了规则或数值，那一步可能不再进球，脚本会报错，要重新找种子。
+- 测试：`node test/football.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`words` 在五种语言、四种屏幕上查有没有放不下的字。
+- 还没有：换人、伤病、天气、花式过人、解说、联赛和联机。
 
 ## 占线（32 对 32 占点射击）
 
@@ -376,3 +435,20 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 文字全在 `src/busyline/words.ts`，五种语言，按 `<html lang>` 选；名字只写在 `NAME`。`<html data-hall="games.html">` 时出现“返回列表”，帧率不再显示，网址加 `#fps` 才有。
 - 官网卡片录像：`node tools/busyline/film.mjs <文件夹> [语言]`，自动找玩家打得最热闹的四秒，两种视角各一段。
 - 帧率显示在左上角，暂停和结束时有两种视角各自的平均值。没有显卡的机器上只看“计算”一项。
+
+## 弹窗篮球（半场 3 对 3）
+
+街头篮球，名字暂定。你操作一名球员，两名队友和三名对手由电脑打；5 分钟一局，20 秒进攻时限，平局加时 1 分钟。目前 10 个角色（五个位置各两个）、一块球场，五种语言，电脑用键盘、手机用触屏。外文名是 Popup Hoops，只写在 `words.ts` 的 `NAME`。
+
+- `node build.mjs --hoops` 只生成 `dist-hoops/`（`index.html` 和 `hoops.js`），直接打开就能玩。
+- `src/hoops/data.ts` 是全部数值：球场、角色能力、各位置能做什么、动作快慢。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 规则和画面分开：所有人（包括电脑）只通过 `Input` 行动，随机只来自种子，存成文本再用 `Sim.from` 读回后结果一样。
+- 命中看能力、距离和干扰，没有松手时机条。出手时先定进不进；不中的球会先预演落点，保证不会自己弹进去，所以显示的命中率是真的（测试里有对照）。
+- 换球权后要先把球带出三分线才能投；收球后不能再运；没有犯规。
+- 身体图是空手的，在 `assets/hoops/`，用 `node tools/hoops/draw.mjs` 生成；手臂和球由 `render.ts` 的 `player()` 画，所以一套身体能做所有动作。
+- 只借鉴街头篮球的玩法，人物、动作名、球场和声音都用自己的。
+- 蓝队是自己人，红队是对手，球场不要用这两种颜色。
+- 调平衡：`node tools/hoops/balance.mjs [局数] [蓝队水平] [红队水平] [角色]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
+- 文字全在 `words.ts`，按 `<html lang>` 选；加文字要五种语言一起补，类型检查会查漏。`<html data-hall="games.html">` 写了列表页地址，菜单、暂停和结束页就有“返回列表”。
+- 官网卡片的录像：`node tools/hoops/film.mjs <文件夹> [语言]`，先要 `--hoops` 构建。
+- 测试：`node test/hoops.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分，后三个先要 `--hoops` 构建。
