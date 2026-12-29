@@ -2,7 +2,7 @@
 import { Stereo, type Hiss, type Note } from '../engine';
 
 const beeps = [0, 1, 2, 3, 4].map((i): Note => ['square', 1300 + i * 90, 1300 + i * 90, 0.04, 0.07, i * 0.17]);
-const NOTES: Record<string, (Note | Hiss)[]> = {
+export const NOTES: Record<string, (Note | Hiss)[]> = {
   small: [['square', 760, 180, 0.06, 0.12], ['hiss', 5200, 80, 0.1, 0.35]],
   rifle: [['square', 430, 90, 0.07, 0.14], ['hiss', 3400, 80, 0.1, 0.4]],
   shells: [['hiss', 2600, 80, 0.3, 0.75], ['sine', 160, 42, 0.2, 0.5]],
