@@ -368,7 +368,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - `node build.mjs --busyline` 只生成 `dist-busyline/`（`index.html` 和 `busyline.js`），直接打开就能玩。
 - `src/busyline/data.ts` 是这个游戏自己的数值，枪的数值直接读 `src/unpack/data.ts`。`map.ts` 是地图，只写左半边，右半边由它转半圈得到。`sim.ts` 是规则，`bots.ts` 是电脑队员。这四个不碰画面，所有人只通过 `Input` 行动，状态是能存成文本的纯数据。
 - 开枪、投掷和伤害的规则现在和 `src/unpack/sim.ts` 各写了一份，以后加新武器前要抽成共用的一份。
-- `view.ts` 用引擎的 `src/engine/solid` 画，不直接用 three.js。同类东西一次画完，64 人一帧约 30 到 70 次绘制。`scenery.ts` 画地面和楼，分块重建，哪块被炸了只重建哪块；`models.ts` 用方块拼载具；`pics.ts` 是载具和新武器的图标。斜俯视时地面高度按 `LOW` 压扁，只露出玩家所在的那一层。
+- `view.ts` 用引擎的 `src/engine/solid` 画，不直接用 three.js。同类东西一次画完，64 人一帧大多 30 到 60 次绘制，最多见过 108 次。`scenery.ts` 画地面和楼，分块重建，哪块被炸了只重建哪块；`models.ts` 用方块拼载具；`pics.ts` 是载具和新武器的图标。斜俯视时地面高度按 `LOW` 压扁，只露出玩家所在的那一层。
 - 电脑队员四人一队选点，每队每隔一阵集中打一个点（`aims`），其余看距离和人数（`order`）。玩家的三个队友跟着玩家走。全部路线在开局时算好。
 - 调平衡：`node tools/busyline.mjs [局数] [每队人数] [short|middle|long] [above]`，让电脑自己打完整局，输出胜负、时长、每把枪的击倒数和每步耗时。
 - 测试：`node test/busyline.mjs`，加 `rules` 或 `page` 只跑一部分。`page` 要先构建。

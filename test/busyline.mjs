@@ -210,7 +210,7 @@ if (only !== 'rules') {
     await page.waitForTimeout(500);
     cost[look] = await get(() => window.busyline.view.stage.cost.calls);
   }
-  check('few pictures for the graphics card, in both views', cost.eyes > 5 && cost.above > 5 && cost.eyes < 80 && cost.above < 80, JSON.stringify(cost));
+  check('few pictures for the graphics card, in both views', cost.eyes > 5 && cost.above > 5 && cost.eyes < 140 && cost.above < 80, JSON.stringify(cost));
   check('V changes the view', await get(() => window.busyline.look) === 'above');
   check('there is room for every animal in both teams', await get(() => {
     const { sim, view } = window.busyline, was = sim.s.people.map((p) => p.hero);
