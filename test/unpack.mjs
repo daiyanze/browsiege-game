@@ -33,7 +33,7 @@ if (!only || only === 'rules') {
     check(`${id}: everybody gets going`, all.every((p, n) => p.hp <= 0 || least[n] > 1 || sim.s.round > 1), `${least.filter((d) => d < 1).length} stand`);
   }
   {
-    const both = await build({ stdin: { contents: "export { NAMES } from './src/content/cast'; export { HERO_WORDS } from './src/escape/hero-words';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+    const both = await build({ stdin: { contents: "export { NAMES } from './src/content/cast'; export { HERO_WORDS } from './src/content/words';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
     const { NAMES, HERO_WORDS } = await import('data:text/javascript;base64,' + Buffer.from(both.outputFiles[0].contents).toString('base64'));
     check('everybody has the same name in every game', Object.keys(NAMES).length === 36 && Object.entries(NAMES).every(([id, n]) => HERO_WORDS.zh[id][0] === n));
   }
