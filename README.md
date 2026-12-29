@@ -181,6 +181,18 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `npm link ../browsiegine`。
 - 完整的例子：`src/brawl/main.ts`、`src/combo/main.ts`，鼠标和手指拖放的 `src/siege/main.ts`，3D 的 `src/unpack/view.ts` 和 `src/escape/deep.ts`，把网页变成地图的 `src/game/world.ts` 和 `src/game/facade.ts`。
 
+### 手机、手柄、键盘
+
+**每款游戏都要能只用手机触屏、只用手柄、只用键盘（可以加鼠标）从开局玩到结束，菜单和商店也算。** 新游戏从第一版就这样做，加新功能时三种操作一起加（Grant 2026-12-29 定）。
+
+- 提示跟着玩家手上的东西换：手机上不出现键名和“点鼠标”，手柄显示自己的键名，五种语言都写。
+- 手机：横屏竖屏都不能有按钮重叠、出界或小于 42 像素；两个拇指的操作用引擎的 `Thumbs`；页面避开刘海（`viewport-fit=cover` 和 `safe-area-inset`）。触摸要在 `document.body` 上监听，只监听 window 时 iPhone 在框架里收不到。
+- 手柄：见下一节。
+- 键盘：靠光标摆放的游戏，方向键移动格子、回车放下或拿起（“守住首页”“全员上线”是样例）。射击和瞄准可以用鼠标。
+- 每款的测试都要有触屏、手柄和键盘三部分。真手机和真手柄这里测不了，合并时写明。
+- 新游戏照这个页面约定做，手机 App 靠它们控制游戏：开局后 `body` 带 `playing`，`#pause` 点一下就暂停，暂停页和结束页是 `#paused`、`#done`，返回列表的地址在 `<html data-hall>`。
+- 例外只有开放世界：它是电脑版 Chrome 的插件，没有手机版。
+
 ### 手柄
 
 Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”和“谁是队友”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
@@ -198,6 +210,17 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 1. 留一份旧版的构建。
 2. 只换外围，不动规则和数值。
 3. 在 `tools/same/<游戏>.mjs` 写几段操作，跑 `node tools/same/run.mjs <游戏> <旧构建> <新构建>`。两版用同样的时钟、随机数和操作，逐步比状态，每 15 帧逐像素比画面，再比声音、存档、页面文字和每帧用时（最多慢 5%）。页面上还有别的画布要比，写进 `also`。显卡画的画面也能比；换了画法、只求看起来一样的，用 `near` 写允许差多少，并写明差在哪里。只看对错不量用时，前面加 `TIMES=0`，几段可以同时跑。
+
+## 发布
+
+版本号变了的改动合并到 main，就会自动发布（`.github/workflows/release.yml`，逻辑都在 `tools/release.mjs`）。版本号没变就什么也不发。
+
+1. 在 PR 里把 `package.json`、`package-lock.json`（两处）和 `static/manifest.json` 的版本号改成同一个新号。
+2. 写 `releases/<版本号>.md`，这就是发布页上的更新说明。那一页是公开的，不要提还没公开的游戏。
+3. PR 上会先试构建一遍，不发布。缺说明或版本号对不上会报错。
+4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页。官网上的下载按钮不会跟着变。
+
+中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。要用到一个 Secret：`RELEASE_TOKEN`，只管 daiyanze/browsiege 的细粒度令牌，权限是 Contents 读写。
 
 ## 已知限制
 
@@ -227,11 +250,12 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 
 ## 拆包（回合制射击，外文名 Zip Bomb）
 
-每队 5、10 或 16 人，一边把压缩包炸弹放到 A 点或 B 点，一边守住或拆掉它，每回合用赚来的钱买武器。同一套规则有两种视角：第一人称 3D 和斜俯视，按 V 随时切换。五种语言，五张地图，开局前选。只能用键盘鼠标玩，手机和平板上只显示“请用电脑玩”。
+每队 5、10 或 16 人，一边把压缩包炸弹放到 A 点或 B 点，一边守住或拆掉它，每回合用赚来的钱买武器。同一套规则有两种视角：第一人称 3D 和斜俯视，按 V 随时切换。五种语言，五张地图，开局前选。键盘鼠标、手柄和手机都能玩。
 
 - `node build.mjs --unpack` 只生成 `dist-unpack/`（`index.html` 和 `unpack.js`），直接打开就能玩。
 - `src/unpack/data.ts` 是全部数值，`maps.ts` 是全部地图，`map.ts` 载入其中一张并管挡路和视线，`sim.ts` 是规则，`bots.ts` 是电脑玩家。这四个不碰画面。所有人只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，状态是能存成文本的纯数据，联机时由房主运行。
 - 加地图：在 `maps.ts` 的 `MAPS` 里加一项，按格子写房间、掩体、出生区、A 点和 B 点、配色和地上的字，再写电脑要知道的：进攻路线 `lanes`、守点和看哪里 `hold`、放好炸弹后站哪里 `keep`、算作进了哪个点的范围 `zone`。菜单、小地图和两种视角会自动带上它。`banner` 是人看不过去的高横幅，其余掩体可以跳上去。布局必须自己设计，不能照描别的游戏的地图。`node test/unpack.mjs rules` 会查每张图是否连通、出生点能否互相看见、守点看不看得到要看的地方。防守方跑去守点的路上如果会被进攻方远远看见，进攻方就会明显偏强，先用横幅挡住，再调 `calm`。
+- 手机上左手走，右手在第一人称里拖动转视角，准星停在敌人身上会自动开火（暂停页能关），在斜俯视里拖动瞄准开枪、松手扔投掷物。按钮只在用得上时出现，见 `main.ts` 的 `press`、`thumbed` 和 `buttons`；文字里的 `[E]` 这类键由 `words.ts` 的 `forTouch` 换成按钮上的字。
 - 用的是自研引擎：主循环、按键、存档、有方位的声音（`Stereo`）和 3D 层（`src/engine/solid`），见引擎的 README。
 - `view.ts` 用引擎的 3D 层画两种视角，同一个世界只换镜头：第一人称是透视镜头加手上的武器，斜俯视是平行镜头，墙画矮一些，看不见的地方压暗，敌人在视线外不显示。`paint.ts` 画墙面、地面和角色的队伍描边，武器由 `src/content/arms.ts` 和 `arsenal.ts` 的像素图逐格加厚成立体。`sound.ts` 是声音表，`main.ts` 是页面和操作。
 - 和旧画法对照：`node tools/same/run.mjs unpack <旧构建> <新构建> 880`，三段分别是第一人称、斜俯视和 32 人。
@@ -244,7 +268,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 文字全部在 `src/unpack/words.ts`，按 `<html lang>` 选中英法德葡，认不出的语言用英文。外文名只在 `NAME` 写一次。`T` 和 `SHELF` 是当前语言的武器名和货架名，“占线”也直接读它们；`ALL` 是五种语言的全部文字。角色名用 `src/content/words.ts` 的。武器说明里的弹匣数和秒数从 `data.ts` 取，不手写。
 - 放上官网时在 `<html>` 上加 `data-hall="games.html"`，开始、暂停和结束页就会有返回列表的链接，同时不再显示帧率。
 - 官网卡片的短片：先 `node build.mjs --unpack`，再 `node tools/unpack/film.mjs <文件夹> [语言]`，每种语言出一个 8 秒的 mp4 和一张 webp。镜头写在 `SHOTS`，种子相同对局就相同；规则或电脑玩家改过之后要重新挑镜头。
-- 测试：`node test/unpack.mjs`，加 `rules`、`eyes`、`above` 或 `words` 只跑一部分，`words` 逐页查五种语言有没有漏字和溢出。
+- 测试：`node test/unpack.mjs`，加 `rules`、`eyes`、`above`、`touch` 或 `words` 只跑一部分，`touch` 用两个手指玩一遍，`words` 逐页查五种语言有没有漏字和溢出。
 
 ## 守住首页（塔防，独立小游戏）
 

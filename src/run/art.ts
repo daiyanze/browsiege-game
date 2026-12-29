@@ -1,5 +1,7 @@
 // Everything but the animals is drawn from the shapes in here. They are made into pictures once,
 // at the size they are needed, because drawing vectors anew for every frame is slow on a phone.
+import { image } from '../content/image';
+
 export const INK = '#141b4d';
 const rr = (x: number, y: number, w: number, h: number, r: number, f: string, sw = 5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"${sw ? ` stroke="${INK}" stroke-width="${sw}"` : ''}/>`;
 const face = (x: number, y: number, k: number, mad = 1) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M-22,-14 L-6,-8 M22,-14 L6,-8" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><circle cx="-13" r="5" fill="${INK}"/><circle cx="13" r="5" fill="${INK}"/><path d="${mad ? 'M-10,16 H10' : 'M-10,20 Q0,8 10,20'}" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/></g>`;
@@ -68,12 +70,8 @@ const loaded = new Map<string, HTMLImageElement>();
 const made = new Map<string, Made>();
 let scale = 1;
 
-async function picture(svg: string, x: number, y: number, w: number, h: number): Promise<HTMLImageElement> {
-  const i = new Image();
-  i.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${svg}</svg>`);
-  await i.decode();
-  return i;
-}
+const picture = (svg: string, x: number, y: number, w: number, h: number): Promise<HTMLImageElement> =>
+  image('data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${svg}</svg>`));
 export async function loadArt(): Promise<void> {
   await Promise.all([
     ...Object.entries(ART).map(async ([id, a]) => { loaded.set(id, await picture(...a)); }),

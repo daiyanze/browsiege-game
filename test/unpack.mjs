@@ -1,5 +1,5 @@
-// "拆包": the rules on their own, then the page in each of its two views.
-// Needs `node build.mjs --unpack` first. `rules`, `eyes`, `above` or `words` runs one part.
+// "拆包": the rules on their own, then the page in each of its two views, and on a phone.
+// Needs `node build.mjs --unpack` first. `rules`, `eyes`, `above`, `touch` or `words` runs one part.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -278,6 +278,93 @@ for (const look of ['eyes', 'above']) {
   check(`${look}: no errors`, !errors.length, errors.join(' | '));
   await browser.close();
 }
+if (!only || only === 'touch') {
+  // With two thumbs, on a phone lying on its side and then upright.
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage(), errors = [];
+  phone.on('pageerror', (e) => errors.push(e.message));
+  await phone.addInitScript(() => { Element.prototype.requestFullscreen = undefined; }); // a full screen cannot be given another size
+  await phone.goto('file://' + resolve('dist-unpack/index.html'));
+  await phone.waitForSelector('#cast button');
+  const ask = (f, a) => phone.evaluate(f, a), wait = (f) => phone.waitForFunction(f, null, { timeout: 15000 }).then(() => true, () => false), rest = (ms) => phone.waitForTimeout(ms);
+  const my = () => ask(() => { const p = unpack.sim.s.people[0]; return { ...p, mag: p.ammo[p.hand]?.mag, yaw: unpack.yaw, look: unpack.look }; });
+  const shot = async (n) => { if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/unpack-${n}.png` }); };
+  const cdp = await phone.context().newCDPSession(phone), down = new Map();
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x, y })) });
+  const put = async (id, x, y) => { const had = down.has(id); down.set(id, [x, y]); await send(had ? 'touchMove' : 'touchStart'); }, lift = async (id) => { down.delete(id); await send('touchEnd'); };
+  const spot = async (b) => { const r = await phone.locator(`[data-b=${b}]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const tap = async (b) => { await put(9, ...await spot(b)); await rest(60); await lift(9); await rest(150); };
+  await shot('start');
+  await phone.tap('[data-map=shop]'); await phone.tap('[data-look=eyes]');
+  await wait(() => unpack.state === 'play' && unpack.sim.tick > 5);
+  await ask(() => { unpack.sim.s.people[0].money = 9000; unpack.sim.s.t = 60; });
+  check('touch: a tap starts, and the shop is open', await phone.isVisible('#goods') && !await phone.isVisible('#stick'));
+  await rest(200); await shot('shop');
+  await phone.tap('#goods button >> nth=3'); await rest(200); await shot('shelf'); await phone.tap('#goods button >> nth=0');
+  check('touch: two taps buy', await wait(() => unpack.sim.s.people[0].main === 'lagGun'));
+  await rest(150); await phone.tap('#goods button >> nth=6'); await rest(150); await phone.tap('#goods button:has-text("报错手雷")'); await rest(200);
+  check('touch: and something to throw', await ask(() => unpack.sim.s.people[0].bag.errorNade) === 1);
+  await phone.tap('#shut'); await rest(150);
+  check('touch: the shop closes, and a button opens it again', !await phone.isVisible('#goods') && await phone.isVisible('[data-b=buy]'));
+  await tap('buy'); check('touch: like this', await phone.isVisible('#goods')); await phone.tap('#shut');
+  await ask(() => {
+    const { sim } = unpack, s = sim.s, n = s.people.length / 2; s.phase = 'live'; s.t = 1e4; s.bomb.state = 'safe_';
+    for (const p of s.people) if (p.id % n) p.hp = 0;
+    Object.assign(s.people[0], { night: true }); window.foe = s.people[n];
+    // The enemy only stands there.
+    sim.step = ((f) => function (all) { for (const k of Object.keys(all)) if (+k) all[k] = { ...all[k], mx: 0, mz: 0, fire: false }; return f.call(this, all); })(sim.step);
+    window.duel = (far) => { Object.assign(s.people[0], { x: 19.5, z: 24.5, vx: 0, vz: 0, hp: 1e5 }); Object.assign(foe, { x: 19.5, z: 24.5 - far, y: 0, vx: 0, vz: 0, hp: 1e5 }); };
+    duel(5); foe.x = 25; foe.z = 40; s.drops.push({ id: 9999, gun: 'refresher', ammo: { mag: 32, spare: 90 }, x: 19.5, z: 24.5 });
+  });
+  await ask(() => { Object.assign(unpack.sim.s.people[0], { hp: 100, armor: 100, helmet: true, money: 16000 }); });
+  await rest(300);
+  const places = () => {
+    const all = [...document.querySelectorAll('#pad [data-b], #stick, #radar, #top, #life, #ammo, #tip')].map((e) => [e.dataset.b ?? e.id, e.getBoundingClientRect()]).filter(([, r]) => r.width), out = [];
+    all.forEach(([n, r], i) => {
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${n} outside`);
+      if (document.querySelector(`[data-b=${n}]`) && Math.min(r.width, r.height) < 42) out.push(`${n} small`);
+      const round = (q) => Math.abs(q.width - q.height) < 1 && q.width > 45;
+      for (const [m, q] of all.slice(i + 1)) if (round(r) && round(q) ? Math.hypot(r.left + r.width / 2 - q.left - q.width / 2, r.top + r.height / 2 - q.top - q.height / 2) < (r.width + q.width) / 2 : r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) out.push(`${n}+${m}`);
+    });
+    return out;
+  };
+  for (const [w, h] of [[844, 390], [667, 375], [390, 844], [360, 640]]) {
+    await phone.setViewportSize({ width: w, height: h }); await rest(200);
+    const bad = await ask(places); await shot(w);
+    check(`touch: everything has its place at ${w} by ${h}`, !bad.length, bad.join(' '));
+  }
+  await phone.setViewportSize({ width: 844, height: 390 }); await rest(200);
+  await tap('use'); check('touch: a button takes the gun from the ground', await wait(() => unpack.sim.s.people[0].main === 'refresher'));
+  let a = await my();
+  await put(1, 120, 260); await put(1, 120, 215); await rest(600); let c = await my();
+  check('touch: the left thumb walks', Math.hypot(c.x - a.x, c.z - a.z) > 0.5, `${a.x},${a.z} ${c.x},${c.z}`);
+  await put(2, 560, 200); await put(2, 640, 200); await rest(200); c = await my();
+  check('touch: the right thumb turns at the same time', c.yaw - a.yaw > 0.2, c.yaw - a.yaw);
+  await lift(2); await lift(1); await rest(900);
+  a = await my(); const [fx, fy] = await spot('fire'); await put(1, fx, fy); await rest(400); await put(1, fx - 60, fy); await rest(300); await lift(1); await rest(100); c = await my();
+  check('touch: the button shoots and turns too', c.mag < a.mag && c.yaw < a.yaw - 0.1, `${a.mag} ${c.mag}`);
+  await rest(400); check('touch: and stops when let go', (await my()).mag === c.mag);
+  await tap('duck'); check('touch: ducking stays on', (await my()).duck); await tap('duck');
+  await tap('slot2'); check('touch: a tap changes the weapon', (await my()).hand === a.pistol);
+  await rest(900); await ask(() => { duel(5); unpack.face(0, -0.06); });
+  check('touch: even a pistol shoots by itself at whom the cross is on', await wait(() => foe.hp < 1e5 - 40));
+  await tap('slot1'); await rest(900); await tap('flip'); check('touch: a button changes the view', (await my()).look === 'above');
+  await ask(() => { duel(5); }); await put(2, 640, 200); await put(2, 646, 156);
+  check('touch: from above the right thumb points and shoots', await wait(() => foe.hp < 1e5)); await shot('above'); await lift(2);
+  await tap('slot4'); await rest(1000); await put(2, 640, 200); await put(2, 680, 200); await rest(400);
+  const kept = (await my()).bag.errorNade; await lift(2);
+  check('touch: what is thrown leaves when the thumb does', kept === 1 && await wait(() => !unpack.sim.s.people[0].bag.errorNade));
+  await tap('pause'); check('touch: there is a button to stop', await phone.isVisible('#paused') && await phone.isVisible('#auto')); await shot('pause');
+  await phone.tap('#auto'); check('touch: shooting by itself can be turned off', await ask(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.includes('unpack'))[1]).auto) === false);
+  await phone.tap('#resume'); await ask(() => { const s = unpack.sim.s; s.people[1].hp = 100; s.people[2].hp = 100; s.people[0].hp = 0; }); await rest(1600);
+  const watched = await phone.textContent('#tip'); await tap('next'); await rest(200);
+  check('touch: whoever is down watches the others', (await phone.textContent('#tip')) !== watched && await phone.isVisible('[data-b=fast]'), watched); await shot('down');
+  await ask(() => { const s = unpack.sim.s; s.score = [4, 1]; s.phase = 'end'; s.t = 0.05; });
+  await phone.waitForSelector('#done:not([hidden])', { timeout: 10000 }); await shot('done');
+  await phone.tap('#again'); check('touch: and plays again', await wait(() => unpack.state === 'play'));
+  check('touch: no errors', !errors.length, errors.join(' | '));
+  await browser.close();
+}
 if (!only || only === 'words') {
   // The five languages, as the website puts them: with their own `lang` and a list of games to go back to.
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
@@ -328,7 +415,23 @@ if (!only || only === 'words') {
     const phone = await browser.newContext({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
     const small = await phone.newPage();
     await small.goto(url);
-    if (!await small.isVisible('#phone a.hall') || await small.isVisible('#start')) bad.push('a phone does not get its page');
+    await small.waitForSelector('#cast button');
+    await small.waitForTimeout(100);
+    // Nothing on a phone speaks of keys or a mouse, and no word leaves its round button.
+    bad.push(...await small.evaluate((lang) => {
+      const out = [], text = document.body.innerText;
+      if (/\[|WASD|Shift|undefined/.test(text) || (lang !== 'zh' && /[\u3400-\u9fff]/.test(text))) out.push('phone: words for a keyboard, or none');
+      if (document.documentElement.scrollWidth > innerWidth) out.push('phone: the start is too wide');
+      unpack.begin('eyes', 5);
+      const { s } = unpack.sim, p = s.people[0];
+      p.night = true; p.main = 'searchBox'; p.ammo.searchBox = { mag: 9, spare: 9 };
+      return out;
+    }, lang));
+    await small.waitForTimeout(400);
+    bad.push(...await small.evaluate(() => { const g = document.querySelector('#shop'); return g.scrollWidth > g.clientWidth + 1 ? ['phone: the shop is too wide'] : []; }));
+    await small.tap('#shut'); await small.waitForTimeout(300);
+    bad.push(...await small.evaluate(() => [...document.querySelectorAll('#pad [data-b], #aim')].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return e.offsetWidth && r.getBoundingClientRect().width > e.offsetWidth + 1; }).map((e) => `phone: ${e.textContent} leaves its button`)));
+    if (process.env.SHOTS) await small.screenshot({ path: `${process.env.SHOTS}/unpack-${lang}.png` });
     await phone.close();
     rmSync(file);
     check(`${lang}: every page has its words, in their boxes, and a way back`, !bad.length, bad.join(' | '));

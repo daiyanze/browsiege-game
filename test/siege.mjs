@@ -151,7 +151,7 @@ async function open(options, at = url) {
   await page.waitForFunction('window.__siege');
   /** Middle of a cell, on the screen. */
   page.cell = (x, y) => page.evaluate(([x, y]) => { const r = document.getElementById('board').getBoundingClientRect(); const [u, v] = __siege.board.toPicture(x, y); return [r.left + u, r.top + v]; }, [x, y]);
-  page.state = (f) => page.evaluate(`(${f})(__siege.sim.s, __siege)`);
+  page.state = (f, x = null) => page.evaluate(`(${f})(__siege.sim.s, __siege, ${JSON.stringify(x)})`);
   return page;
 }
 /** Plays on by hand, so that a wave takes no time. */
@@ -192,6 +192,18 @@ if (part('mouse')) {
   check('a kangaroo can be turned', await page.state((s) => s.pets[1].dir !== 1));
   await page.click('#sell');
   check('and handed back', await page.state((s) => s.pets.length === 1 && s.money === 160));
+  // The same without a mouse: the frame begins in the middle.
+  const keys = async (...all) => { for (const k of all) { await page.keyboard.press(k); await page.waitForTimeout(40); } };
+  const from = await page.evaluate(() => { const m = __siege.sim.map; return [m.cols >> 1, m.rows >> 1]; });
+  await page.evaluate(() => { __siege.sim.s.money = 999; });
+  await keys('1', 'ArrowRight', 'ArrowRight', 'Enter');
+  check('keyboard: an animal is placed in the frame', await page.state((s, g, [x, y]) => s.pets.length === 2 && s.pets[1].x === x + 1 && s.pets[1].y === y, from), JSON.stringify(from));
+  await page.screenshot({ path: 'test/out/siege-keys.png' });
+  await keys('Escape', 'Enter', 'Enter', 'ArrowDown', 'Enter');
+  check('keyboard: and carried on', await page.state((s, g, [x, y]) => s.pets[1].x === x + 1 && s.pets[1].y === y + 1, from));
+  await keys('Enter', 'x');
+  check('keyboard: and handed back', await page.state((s, g) => s.pets.length === 1 && g.mode === 'play'));
+  await page.evaluate(() => { __siege.sim.s.money = 160; });
   await page.keyboard.press('4');
   await page.mouse.click(...(await page.cell(6, 5)));
   await page.keyboard.press('Space');
