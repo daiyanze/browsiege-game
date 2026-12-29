@@ -8,7 +8,7 @@ function grow(pic: HTMLCanvasElement, inked: boolean): THREE.BufferGeometry {
   const depth = (x: number, y: number): number => {
     const o = (y * w + x) * 4;
     if (x < 0 || y < 0 || x >= w || y >= h || px[o + 3] < 128) return 0;
-    return px[o] + px[o + 1] + px[o + 2] < 60 ? (inked ? 1.3 : 0) : 2.2;
+    return px[o] + px[o + 1] + px[o + 2] < 100 ? (inked ? 1.3 : 0) : 2.2;
   };
   const pos: number[] = [], col: number[] = [], nor: number[] = [];
   const quad = (a: number[], b: number[], c: number[], d: number[], n: number[]): void => { for (const v of [a, b, c, a, c, d]) { pos.push(...v); nor.push(...n); col.push(color.r, color.g, color.b); } };
@@ -50,7 +50,6 @@ export class Reliefs {
   constructor(private stage: Stage, private pic: (name: string) => HTMLCanvasElement, private most: number) {
     const pads = new THREE.MeshLambertMaterial();
     this.hand = new THREE.Mesh(undefined, this.mat);
-    this.hand.scale.setScalar(0.0165);
     this.paws = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.3), pads));
     this.paws[0].position.set(0.03, -0.14, 0.2);
     this.paws[0].rotation.set(-0.5, 0.15, 0);
@@ -76,15 +75,18 @@ export class Reliefs {
   }
   end(): void { for (const { mesh, n } of this.kinds.values()) { mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = n > 0; } }
 
-  /** What the player holds in front of the eyes, with paws in the given colour. Null puts it away. */
-  hold(name: string | null, paw = '#444', lift = 0): void {
+  /** What the player holds in front of the eyes, with paws in the given colour or none. Null puts it away. `rim` keeps the dark edge of the picture. */
+  hold(name: string | null, paw: string | null = '#444', lift = 0, { size = 0.0165, rim = false } = {}): void {
     this.stage.held.visible = name !== null;
     if (name === null) return;
-    let g = this.bare.get(name);
-    if (!g) this.bare.set(name, (g = grow(this.pic(name), false)));
+    const key = rim ? `${name} rim` : name;
+    let g = this.bare.get(key);
+    if (!g) this.bare.set(key, (g = grow(this.pic(name), rim)));
     this.hand.geometry = g;
+    this.hand.scale.setScalar(size);
     this.hand.rotation.set(0, Math.PI / 2 + 0.09, lift);
-    (this.paws[0].material as THREE.MeshLambertMaterial).color.set(paw);
+    for (const p of this.paws) p.visible = paw !== null;
+    if (paw) (this.paws[0].material as THREE.MeshLambertMaterial).color.set(paw);
   }
   /** Moves it: to the right, up and ahead, and turns it up, right and over. */
   sway(right: number, up: number, ahead: number, pitch = 0, yaw = 0, roll = 0): void {

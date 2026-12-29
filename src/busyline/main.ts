@@ -244,7 +244,8 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 // In a frame on a phone the focus comes and goes without a reason.
 addEventListener('blur', () => { if (!touch) pause(); });
-addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
+// On an element and not on the window: an iPhone sends no touches into a frame that listens on its window only.
+document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === stage;
