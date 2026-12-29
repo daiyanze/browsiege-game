@@ -1,5 +1,5 @@
 // The city's reading of the page: which kind of building an element is, how much it takes and
-// how high it stands. Finding the elements is the engine's part, see src/engine/map.ts.
+// how high it stands. Finding the elements is the engine's part, see src/map.ts there.
 import { PageBlock, PageMap, PageRules, Role, clamp } from '../engine';
 import { Block, Kind, truncate } from './types';
 import { T } from '../i18n/game';

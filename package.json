@@ -11,12 +11,11 @@
   "license": "ISC",
   "devDependencies": {
     "@types/chrome": "^0.3.10",
-    "@types/three": "^0.188.0",
     "esbuild": "^0.28.2",
-    "three": "^0.188.0",
     "typescript": "^7.1.2"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0"
+    "@anthropic-ai/sdk": "^1.25.0",
+    "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#cd8e6496de63af15f7b882843256976a20f138aa"
   }
 }
