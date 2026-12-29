@@ -4,7 +4,7 @@ import { topAt, type Platform } from './platforms';
 
 export interface Shot {
   live: boolean;
-  /** What the game calls it. The engine doesn't look at this, nor at `side` and `dmg`. */
+  /** What the game calls it. This file doesn't look at this, nor at `side` and `dmg`. */
   kind: string;
   side: number;
   dmg: number;

@@ -30,7 +30,7 @@
 - `node build.mjs --web` 生成 `dist-web/`，放到任何静态服务器都能打开。入口是 `src/game/web.ts`，页面在 `web/`。
 - 关卡是 `web/levels/sale-touch.html`（竖屏，自己留出顶部信息栏 `--bar`）和 `sale-keys.html`（宽屏，`<html data-keys>`），文字在同目录的 `sale.json`，五种语言。
 - `web/index.html` 按设备选关卡，把它放进至少 520×860（竖屏）或 1100×680（宽屏）的窗口再缩小显示。手机单独打开时改用 meta viewport 让整页变宽，窗口不缩放（避免 iPhone 上缩放窗口里的触摸出错）；套在别的页面里时才缩放。网址加 `#debug` 会显示收到的触摸和报错。
-- 手指只读 touch 事件，鼠标读 pointer 事件，见 `src/engine/input.ts` 的 `attachTouch`。iPhone 不会把触摸送进只有 window 监听的 iframe，所以 `document.body` 上必须留一个 touchstart 监听；脚本造的触摸测不出这个问题，要用官网仓库的 `ios-check`（真 Safari、系统级点击）。
+- 手指只读 touch 事件，鼠标读 pointer 事件，见引擎的 `src/input.ts` 里的 `attachTouch`。iPhone 不会把触摸送进只有 window 监听的 iframe，所以 `document.body` 上必须留一个 touchstart 监听；脚本造的触摸测不出这个问题，要用官网仓库的 `ios-check`（真 Safari、系统级点击）。
 - 页面的 `<html data-hall="games.html">` 写了列表页地址，游戏里就有“返回列表”。官网用的是 `dist-web/game.js`，复制到官网仓库的 `site/play/tide.js`。
 - 代码里 `solo` 表示在我们自己的网页上，`touch` 表示用拇指玩。插件里两个都是关的。
 - 触屏的怪物数量和首领血量在 `src/game/tide/data.ts` 的 `MIN_ROOM_TOUCH`、`BOSS_TOUCH_HP`。
@@ -147,9 +147,7 @@ node test/tide-foes.mjs    # 弹窗潮每波的特殊怪和第 5 的倍数波的
 node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 node test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
-node test/engine.mjs       # 引擎：不引用外面，搬完的游戏互不引用，各部分的单独检查
-node test/ball.mjs         # 引擎：有高度的球和高处斜看的平地
-node build.mjs --hop && node test/hop.mjs   # 引擎：不依赖游戏，样例在三种网页上能玩、能完全复原
+node test/engine.mjs       # 引擎只从 src/engine 引入，搬完的游戏互不引用。引擎自己的检查在它的仓库里
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
 ```
@@ -158,8 +156,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `assets/` 主角和图标素材。换素材不用改代码，替换文件后重新构建即可，说明见 `assets/README.md`
 
 - `src/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`。只能引用引擎
-- `src/engine/` 引擎：把网页变成能碰撞、能打坏、能复原的地图，还有操作和随机数。不依赖任何一款游戏，用法见 `src/engine/README.md`
-- `src/samples/hop/` 只用引擎做的小样例“在网页上跳平台”
+- `src/engine/` 只转交引擎。引擎在单独的仓库 [browsiegine](https://github.com/daiyanze/browsiegine)，用法见它的 README，这里用哪一版写在 `package.json`
 - `src/game/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
 - `src/game/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉
 - `src/game/missions.ts` 任务生成和推进
@@ -169,6 +166,20 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `src/options.ts`、`static/options.html` 设置页
 - `src/pack.ts` 美术包的格式、检查和存取，`src/packzip.ts` 读 zip，`src/packui.ts` 设置页的“外观”
 - `tools/skins/` 生成四套换装像素图的脚本
+
+### 引擎
+
+所有游戏都建在自研引擎上，它在单独的仓库 [browsiegine](https://github.com/daiyanze/browsiegine)。`npm install` 会按 `package.json` 里写的版本把它装好，需要能访问那个仓库。
+
+- 游戏只从 `src/engine`、`src/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `src/content/`。
+- 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `npm link ../browsiegine`。
+- 完整的例子：`src/brawl/main.ts`、`src/combo/main.ts`，鼠标和手指拖放的 `src/siege/main.ts`，3D 的 `src/unpack/view.ts` 和 `src/escape/deep.ts`，把网页变成地图的 `src/game/world.ts` 和 `src/game/facade.ts`。
+
+### 搬一款旧游戏
+
+1. 留一份旧版的构建。
+2. 只换外围，不动规则和数值。
+3. 在 `tools/same/<游戏>.mjs` 写几段操作，跑 `node tools/same/run.mjs <游戏> <旧构建> <新构建>`。两版用同样的时钟、随机数和操作，逐步比状态，每 15 帧逐像素比画面，再比声音、存档、页面文字和每帧用时（最多慢 5%）。页面上还有别的画布要比，写进 `also`。显卡画的画面也能比；换了画法、只求看起来一样的，用 `near` 写允许差多少，并写明差在哪里。只看对错不量用时，前面加 `TIMES=0`，几段可以同时跑。
 
 ## 已知限制
 
@@ -203,7 +214,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `node build.mjs --unpack` 只生成 `dist-unpack/`（`index.html` 和 `unpack.js`），直接打开就能玩。
 - `src/unpack/data.ts` 是全部数值，`maps.ts` 是全部地图，`map.ts` 载入其中一张并管挡路和视线，`sim.ts` 是规则，`bots.ts` 是电脑玩家。这四个不碰画面。所有人只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，状态是能存成文本的纯数据，联机时由房主运行。
 - 加地图：在 `maps.ts` 的 `MAPS` 里加一项，按格子写房间、掩体、出生区、A 点和 B 点、配色和地上的字，再写电脑要知道的：进攻路线 `lanes`、守点和看哪里 `hold`、放好炸弹后站哪里 `keep`、算作进了哪个点的范围 `zone`。菜单、小地图和两种视角会自动带上它。`banner` 是人看不过去的高横幅，其余掩体可以跳上去。布局必须自己设计，不能照描别的游戏的地图。`node test/unpack.mjs rules` 会查每张图是否连通、出生点能否互相看见、守点看不看得到要看的地方。防守方跑去守点的路上如果会被进攻方远远看见，进攻方就会明显偏强，先用横幅挡住，再调 `calm`。
-- 用的是自研引擎：主循环、按键、存档、有方位的声音（`Stereo`）和 3D 层（`src/engine/solid`），见 `src/engine/README.md`。
+- 用的是自研引擎：主循环、按键、存档、有方位的声音（`Stereo`）和 3D 层（`src/engine/solid`），见引擎的 README。
 - `view.ts` 用引擎的 3D 层画两种视角，同一个世界只换镜头：第一人称是透视镜头加手上的武器，斜俯视是平行镜头，墙画矮一些，看不见的地方压暗，敌人在视线外不显示。`paint.ts` 画墙面、地面和角色的队伍描边，武器由 `src/content/arms.ts` 和 `arsenal.ts` 的像素图逐格加厚成立体。`sound.ts` 是声音表，`main.ts` 是页面和操作。
 - 和旧画法对照：`node tools/same/run.mjs unpack <旧构建> <新构建> 880`，三段分别是第一人称、斜俯视和 32 人。
 - 武器都是浏览器里的东西，名字、外形和数值是自己的，不用别的游戏的：22 把枪、锤子、手雷、闪光、烟雾、护甲、头盔、解压工具、夜间模式，外加弹窗潮的置顶图钉。`data.ts` 的 `ALL` 每行写价钱、伤害、弹匣、哪一方能买，行尾注明它的用处；名字在 `words.ts`；弹窗潮没有的武器图在 `arsenal.ts`，按像素格写矩形。加一把枪就改这三处。
@@ -260,7 +271,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 普通攻击全员共用一套，按轻、中、重三档体型调快慢、伤害和推力。每个角色有一个绝活，回场分飞、钩、冲三类。
 - 加角色：`data.ts` 的 `HEROES`、`STATS`、`TRICKS`，`sim.ts` 的 `trick()`，`bots.ts` 的 `WORTH`，`words.ts` 的 `HERO`；有新道具画面时再加 `render.ts` 的 `tool()`。现在一局正好用满 12 个角色。
 - 调平衡：`node tools/brawl/balance.mjs [局数] [蓝队水平] [橙队水平] [你的水平，-1 是站着不动]`，全由电脑打，不代表真人。三档难度在 `main.ts` 的 `LEVELS`。
-- 主循环、按键、触屏、声音、存档、镜头、粒子和角色图都用 `src/engine/`。改引擎后用 `tools/same/` 对照新旧两版，做法见 `src/engine/README.md`。
+- 主循环、按键、触屏、声音、存档、镜头、粒子和角色图都用 `src/engine/`。改引擎后用 `tools/same/` 对照新旧两版，做法见引擎的 README。
 - 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
 - 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
 

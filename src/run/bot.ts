@@ -1,5 +1,6 @@
 // Plays by itself, for balancing and for the tests. It sees what a person sees, a moment late.
-import { Rng, topAt } from '../engine';
+import { Rng } from '../engine';
+import { topAt } from './platforms';
 import { LEVEL } from './level';
 import { idle, type Input, type Sim } from './sim';
 

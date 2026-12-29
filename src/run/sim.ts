@@ -1,6 +1,8 @@
 // The rules of the side-scrolling shooter. They know nothing of the page, use no clock but `step`
 // and no chance but the seed, and the whole state `s` is plain data. So a run can be saved and repeated.
-import { Rng, clamp, fire, moveBody, stepPlatforms, stepShots, sweep, sweepGround, topAt, under, type Body, type Shot } from '../engine';
+import { Rng, clamp } from '../engine';
+import { moveBody, stepPlatforms, topAt, under, type Body } from './platforms';
+import { fire, stepShots, sweep, sweepGround, type Shot } from './shots';
 import { BODY, BOMBS, BOSS, CAR, FOES, GUNS, HERO, HOLD, HZ, LEVELS, LIVES, MOVE, SAFE, SCORE, SLAP, TIMER, type FoeId, type GunId, type HeroId, type Level } from './data';
 import { LEVEL, type Gift, type Piece } from './level';
 

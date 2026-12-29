@@ -1,5 +1,5 @@
 // The first level, the plain of keys: what stands where. Nothing in here moves by itself.
-import type { Platform } from '../engine';
+import type { Platform } from './platforms';
 import type { FoeId, GunId } from './data';
 
 export const KEY = 210;
