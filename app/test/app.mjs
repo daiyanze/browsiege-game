@@ -127,8 +127,7 @@ async function gamepad() {
   const press = async (key) => { await set(1, key, 1, 350); await set(1, key, 0, 450); };
   const A = 304, B = 305, START = 315, down = async () => { await set(3, 17, 1, 350); await set(3, 17, 0, 450); };
   await press(A);
-  // A fresh frame has the browser's own answer, before the app says anything about it.
-  console.log('the browser says', await ev("const f = document.body.appendChild(document.createElement('iframe')); await new Promise((r) => setTimeout(r, 100)); const s = JSON.stringify(Array.from(f.contentWindow.navigator.getGamepads()).filter(Boolean).map((p) => [p.id, p.mapping, p.buttons.length, p.axes.length])); f.remove(); return s"));
+  console.log('the app says', await ev('return globalThis.NativePads?.read()'));
   const at = () => ev("return document.activeElement.id");
   let was = await at();
   check('an unknown gamepad shows where one is in the list', was === 'tide', was);
@@ -144,6 +143,9 @@ async function gamepad() {
   check('its menu button pauses', (await ev(mode)) === 'pause', await ev(mode));
   await press(B); await sleep(300);
   check('and another goes on', (await ev(mode)) === 'play', await ev(mode));
+  await set(3, 0, 32767, 600);
+  const seen = JSON.parse(await ev('return NativePads.read()'))[0]; await set(3, 0, 0, 200);
+  check('its left stick arrives', seen.axes[0] > 0.9, JSON.stringify(seen));
   phone.shot('pad-brawl');
   await ev("setTimeout(() => location.assign('index.html'), 50)"); await sleep(600); await home();
   // This one is played in a frame of its own.
@@ -152,7 +154,9 @@ async function gamepad() {
   await sleep(1000); await press(A); await sleep(300); await press(A); await sleep(900);
   check('it reaches Popup Tide too', await ev("return document.querySelector('iframe').contentWindow.__browsiege.layer.ui.hot.some((h) => h.key === 'Digit2') || document.querySelector('iframe').contentWindow.__browsiege.debug().tide.phase === 'fight'"));
   phone.shot('pad-tide');
-  it.stdin.end(); it.kill(); await sleep(500);
+  it.stdin.end(); await sleep(1500);
+  check('a gamepad that is gone is gone', (await ev('return NativePads.read()')) === '[]');
+  it.kill();
 }
 
 try {

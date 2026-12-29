@@ -5,7 +5,7 @@ iOS 和安卓共用的外壳（Capacitor 9），里面是官网上的 14 款游�
 - `node build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `games.json` 加一条，在 `build.mjs` 末尾的 `makeApp()` 里加上它的构建函数。`way` 写 `landscape` 或 `portrait` 就锁住方向。标题用得意黑的字表 `web/fonts/smiley.woff2`，它和官网 `site/home/` 里的是同一个文件，新标题有新字时要一起换。
 - `src/saves.ts`：存档仍写 localStorage，同时抄一份到系统存储，网页存储被系统清掉时由首页补回来。
 - `src/shell.ts`：语言、震动、返回键（游戏中先暂停，再按回首页；不能暂停的先提醒一次）、按 `games.json` 锁横竖屏。它靠这些约定控制游戏：进行中 body 带 `playing`（“占线”是 `on`），暂停按钮是 `#hold` 或 `#pause`（是 `section` 时它是暂停面板），都没有就按 P 键，暂停面板是 `#paused` 或 `#pause`，结束面板是 `#done`。
-- `src/pads.ts`：安卓只认得少数几种手柄，其余的都标成“不确定”，游戏会忽略。这里统一当成标准手柄，掌机自带的也能用，不用按型号写。
+- `src/pads.ts` 和安卓的 `Pads.java`：安卓上由 App 自己读手柄，再按网页的标准顺序交给游戏。App 里的浏览器不可靠，不认识的手柄收不到或标成“不确定”，游戏会忽略。任何手柄都行，掌机自带的也行，不用按型号写。
 - `app.json`：版本号、外壳号 `shell`、更新地址。
 
 ## 热更新
