@@ -22,6 +22,7 @@ for (const lang of only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']) {
     document.querySelector('#grid button:nth-child(2)').click();
     Math.random = () => 0.0714;
     document.getElementById('leave').click();
+    document.getElementById('ready').click();
     Math.random = dice;
     window.__escape.sim.s.people[0].live = false;
   });

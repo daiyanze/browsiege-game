@@ -39,14 +39,23 @@ export class Atlas {
     if (this.x + w + gap * 2 > c.width) { this.x = 0; this.y += this.row; this.row = 0; }
     if (w + gap * 2 > c.width || this.y + h + gap * 2 > c.height) throw new Error(`atlas is full: ${w}×${h} does not fit`);
     const x = this.x + gap, y = this.y + gap;
-    // The outermost pixels are carried on into the gap, or a light line would show where two pictures meet.
-    const across = [[0, 1, x - gap, gap], [0, w, x, w], [w - 1, 1, x + w, gap]], down = [[0, 1, y - gap, gap], [0, h, y, h], [h - 1, 1, y + h, gap]];
-    if (gap) for (const [sy, sh, dy, dh] of down) for (const [sx, sw, dx, dw] of across) if (sw !== w || sh !== h) this.g.drawImage(pic, sx, sy, sw, sh, dx, dy, dw, dh);
-    this.g.drawImage(pic, x, y);
+    this.paint(pic, x, y);
     const whole = (n: number): number => (gap ? Math.ceil(n / gap) * gap : n) + gap * 2;
     this.x += whole(w);
     this.row = Math.max(this.row, whole(h));
     return { l: x / c.width, t: y / c.height, r: (x + w) / c.width, b: (y + h) / c.height };
+  }
+  /** Puts another picture of the same size in the place of one. */
+  swap(at: Spot, pic: HTMLCanvasElement | HTMLImageElement): void {
+    this.paint(pic, Math.round(at.l * this.canvas.width), Math.round(at.t * this.canvas.height));
+    this.changed();
+  }
+  private paint(pic: HTMLCanvasElement | HTMLImageElement, x: number, y: number): void {
+    const { width: w, height: h } = pic, { gap } = this;
+    // The outermost pixels are carried on into the gap, or a light line would show where two pictures meet.
+    const across = [[0, 1, x - gap, gap], [0, w, x, w], [w - 1, 1, x + w, gap]], down = [[0, 1, y - gap, gap], [0, h, y, h], [h - 1, 1, y + h, gap]];
+    if (gap) for (const [sy, sh, dy, dh] of down) for (const [sx, sw, dx, dw] of across) if (sw !== w || sh !== h) this.g.drawImage(pic, sx, sy, sw, sh, dx, dy, dw, dh);
+    this.g.drawImage(pic, x, y);
   }
   changed(): void { this.map.needsUpdate = true; }
   dispose(): void { this.map.dispose(); }

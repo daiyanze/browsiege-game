@@ -256,7 +256,7 @@ async function makeEscape() {
     b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
     b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/escape/team.png'), loader: 'dataurl' }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/escape/main.ts'], outfile: `${out}/escape.js`, plugins: [team] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['src/escape/main.ts'], outfile: `${out}/escape.js`, plugins: [team] });
 }
 
 if (process.argv.includes('--escape')) {

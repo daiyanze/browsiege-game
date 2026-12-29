@@ -17,7 +17,7 @@ function outside(dir) {
   return out;
 }
 /** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
-for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl', 'src/combo', 'src/siege', 'src/unpack', 'src/run', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+for (const dir of ['src/engine', 'src/samples/hop', 'src/brawl', 'src/combo', 'src/siege', 'src/unpack', 'src/escape', 'src/run', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
 
 {
   const three = files('src').filter((f) => !f.startsWith('src/engine/solid/') && /(?:from|import)\s*\(?\s*'three/.test(readFileSync(f, 'utf8')));

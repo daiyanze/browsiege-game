@@ -35,8 +35,8 @@ export class Cards {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
 
-  /** `through` shows them in front of everything. `lit` ones take the light of the world, and those that stand take `above` of it from the sky, 0 to 1. */
-  constructor(private stage: Stage, atlas: Atlas, private most: number, private how: 'stand' | 'lie' | 'face', lit = false, through = false, above = 0.6) {
+  /** `through` shows them in front of everything. `lit` ones take the light of the world, and those that stand take `above` of it from the sky, 0 to 1. The haze does not reach those that are not `hazy`. Those that do not `hide` anything are for whatever one looks through: marks and other cards behind them still show. */
+  constructor(private stage: Stage, atlas: Atlas, private most: number, private how: 'stand' | 'lie' | 'face', lit = false, through = false, above = 0.6, { hazy = true, hide = true } = {}) {
     const g = new THREE.PlaneGeometry(1, 1);
     if (how === 'stand') g.translate(0, 0.5, 0);
     if (how === 'lie') g.rotateX(-Math.PI / 2);
@@ -46,7 +46,7 @@ export class Cards {
     this.looks = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('spot', this.spots);
     g.setAttribute('look', this.looks);
-    const o = { map: atlas.map, transparent: true, side: THREE.DoubleSide, depthTest: !through, depthWrite: how === 'stand' && !through };
+    const o = { map: atlas.map, transparent: true, side: THREE.DoubleSide, depthTest: !through, depthWrite: how === 'stand' && !through && hide, fog: hazy };
     const mat = lit ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o);
     const cut = how === 'stand' ? 'if (texel.a < 0.5) discard; texel.a = 1.0;' : '';
     mat.onBeforeCompile = (sh) => {
@@ -60,7 +60,9 @@ export class Cards {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
-    this.mesh.renderOrder = through ? 9 : how === 'lie' ? 1 : 2;
+    // Crowds of one sort are drawn in the order in which they were made, wherever they stand.
+    this.mesh.boundingSphere = new THREE.Sphere();
+    this.mesh.renderOrder = through ? 9 : how === 'lie' ? 1 : how === 'face' ? 2.5 : hide ? 2 : 2.7;
     stage.scene.add(this.mesh);
   }
   begin(): void { this.list.length = 0; }
