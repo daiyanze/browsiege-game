@@ -2,7 +2,7 @@
 // shoots and throws, and all act through the same Input as a person at the keyboard. Looking and
 // shooting are those of the unpacking's players, on a larger ground.
 import { Rng, Way } from '../engine';
-import { Arm, CAR, DT, GEAR, GUNS, HEARD, JOB, Job, Kit, MAINS, PINS, PISTOLS, QUIET, RULES, SHELF, SIGHT, SKILLS, SQUAD, Skill, TOSSES, Team, TossId, isToss } from './data';
+import { Arm, CAR, DOWN, DT, GEAR, GUNS, HEARD, ITEM, JOB, Job, Kit, MAINS, PINS, PISTOLS, QUIET, RULES, SHELF, SIGHT, SKILLS, SQUAD, Skill, TOSSES, Team, TossId, isToss } from './data';
 import type { Car } from './cars';
 import { Drivers } from './drivers';
 import { FLOOR, H, HOME, House, NONE, Point, W, WINDOW, inside } from './world';
@@ -27,6 +27,8 @@ export interface Mind {
   car: number; prey: Car | null; wait: number; run: number;
   /** A window upstairs from which it looks at the point. */
   perch: Perch | null;
+  /** Whom a medic goes to, which way a cover should face and for how long that is tried, whom a sniper looks at through the glass, and when the next of these is due. */
+  aid: number; wall: number; wallT: number; spy: number; spyT: number; next: number;
 }
 interface Perch { house: House; level: number; at: Point }
 export interface Squad { team: Team; ids: number[]; at: number; node: number; t: number }
@@ -91,7 +93,7 @@ export class Bots {
       }
       return out;
     }));
-    this.minds = s.people.map((p) => ({ spot: this.rng.int(10), via: false, foe: -1, seen: 0, hint: null, hintT: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0, look: 0, lookT: 0, stuck: 0, px: 0, pz: 0, toss: null, calm: this.rng.range(3, 10), kit: this.arm(p), car: -1, prey: null, wait: 0, run: 0, perch: null }));
+    this.minds = s.people.map((p) => ({ spot: this.rng.int(10), via: false, foe: -1, seen: 0, hint: null, hintT: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0, look: 0, lookT: 0, stuck: 0, px: 0, pz: 0, toss: null, calm: this.rng.range(3, 10), kit: this.arm(p), car: -1, prey: null, wait: 0, run: 0, perch: null, aid: -1, wall: 0, wallT: 0, spy: -1, spyT: 0, next: this.rng.range(4, 20) }));
     for (const p of s.people) {
       if (p.id % sim.size % SQUAD === 0) this.squads.push({ team: p.team, ids: [], at: -1, node: -1, t: 0 });
       this.squads.at(-1)!.ids.push(p.id);
@@ -180,6 +182,8 @@ export class Bots {
   private down(p: Person): Input {
     const i = idle();
     if (p.back > 0 || (this.sim.s.tick + p.id * 5) % 30) return i;
+    // With a medic around it is worth waiting: getting up costs nothing.
+    if (p.down > 0 && (this.sim.items.medic(p)?.d ?? 99) < DOWN.near) return i;
     const q = this.squadOf(p), goal = this.spots[q.at][0];
     // Empty cars at home are worth a longer way.
     const cars = this.sim.s.cars.filter((c) => c.hp > 0 && c.team === p.team && c.seats[0] < 0 && c.kind !== 'bike' && inside(HOME[p.team], c.x, c.z)).length;
@@ -187,7 +191,7 @@ export class Bots {
     this.sim.s.posts.forEach((o, n) => { if (!this.sim.open(p.team, n)) return; const d = this.far(goal, ...this.spots[n][0]); if (d < best) { best = d; at = n; } });
     const m = this.minds[p.id];
     if (p.deaths % 3 === 2) m.kit = this.arm(p);
-    m.foe = -1; m.hint = null; m.hintT = 0; m.toss = null; m.stuck = 0; m.pitch = 0; m.via = at >= 0; m.car = -1; m.prey = null; m.wait = 0; m.run = 0; m.yaw = p.team ? -Math.PI / 2 : Math.PI / 2;
+    m.foe = -1; m.hint = null; m.hintT = 0; m.toss = null; m.stuck = 0; m.pitch = 0; m.via = at >= 0; m.car = -1; m.prey = null; m.aid = -1; m.wallT = m.spyT = 0; m.wait = 0; m.run = 0; m.yaw = p.team ? -Math.PI / 2 : Math.PI / 2;
     i.back = { at, kit: m.kit };
     return i;
   }
@@ -266,7 +270,8 @@ export class Bots {
     const foe = m.foe >= 0 && s.people[m.foe].hp > 0 ? s.people[m.foe] : null;
     const throwing = this.throws(p, m, i, !!foe);
     const here = sim.flagAt(p) === q.at, spots = this.spots[q.at], goal = spots[m.spot % spots.length];
-    const ahead = car ? this.walk(p, m, car) : this.past(p, this.steer(p, m, q.node >= 0 && !m.via && !here ? this.nodes[q.node] : goal, goal));
+    const errand = car ? null : this.errand(p, m, i);
+    const ahead = car ? this.walk(p, m, car) : errand ? this.past(p, this.go(p, m, errand)) : this.past(p, this.steer(p, m, q.node >= 0 && !m.via && !here ? this.nodes[q.node] : goal, goal));
 
     let want = m.yaw, tilt = 0;
     const g = GUNS[p.hand], ammo = p.ammo[p.hand], arms: Arm[] = [p.kit.main, p.kit.pistol];
@@ -306,7 +311,7 @@ export class Bots {
       if (m.strafeT <= 0) { m.strafeT = rng.range(0.35, 0.9); m.strafe = d > 14 || g.blind ? (rng.next() < 0.6 ? 0 : rng.pick([-1, 1])) : rng.pick([-1, 1, -1, 1, 0]); }
       // Goes on towards the point while it shoots, unless it is there.
       let fx = 0, fz = 0;
-      if (ahead && !here && !g.blind) { const e = Math.hypot(ahead[0] - p.x, ahead[1] - p.z) || 1; fx = ((ahead[0] - p.x) / e) * 0.5; fz = ((ahead[1] - p.z) / e) * 0.5; }
+      if (ahead && (!here || errand) && !g.blind) { const e = Math.hypot(ahead[0] - p.x, ahead[1] - p.z) || 1; fx = ((ahead[0] - p.x) / e) * 0.5; fz = ((ahead[1] - p.z) / e) * 0.5; }
       if (g.pellets && d > 3.5) { fx = (dx / d) * 0.9; fz = (dz / d) * 0.9; }
       i.mx = (-dz / d) * m.strafe * 0.8 + fx;
       i.mz = (dx / d) * m.strafe * 0.8 + fz;
@@ -330,7 +335,10 @@ export class Bots {
       const main = p.ammo[p.kit.main]!;
       if (p.hand !== p.kit.main && !throwing && main.mag + main.spare > 0) i.slot = 1;
       if (g.alt === 'quiet' && ammo && !ammo.alt && p.id % 2 && m.hintT < 0) i.zoom = s.tick % 40 === 0;
-      if ((sim.pinNear(p) || (p.kit.job === 'engineer' && sim.cars.broken(p, JOB.engineer.r))) && m.hintT < 0) { i.use = true; i.mx = i.mz = 0; }
+      if ((sim.pinNear(p) || (p.kit.job === 'engineer' && (sim.cars.broken(p, JOB.engineer.r) || sim.items.torn(p)))) && m.hintT < 0) { i.use = true; i.mx = i.mz = 0; }
+      const own = this.own(p, m, i, here, !!ahead);
+      if (own !== null) want = own;
+      if (m.spyT > 0) tilt = this.spies(p, m);
       // Pins go to where it stands guard.
       if (p.kit.toss === 'pinMine' && here && !ahead && p.bag > 0 && post.team === p.team && m.calm < 0 && s.pins.filter((o) => o.by === p.id).length < PINS) {
         if (p.hand !== 'pinMine') i.slot = 4;
@@ -357,6 +365,81 @@ export class Bots {
     i.pitch = m.pitch;
     return i;
   }
+
+  /** Where somebody has to go before anything else: to who is down, or to a box when there is little left to shoot. */
+  private errand(p: Person, m: Mind, i: Input): Point | null {
+    const { sim } = this, { s } = sim, look = (s.tick + p.id * 3) % 30 === 0;
+    if (p.kit.job === 'medic') {
+      if (look || (m.aid >= 0 && s.people[m.aid].down <= 0)) {
+        m.aid = -1;
+        let least: number = DOWN.near;
+        if (p.item > 0 && p.cool < 4) for (const o of s.people) {
+          if (o.team !== p.team || o.hp > 0 || o.down < 3 || Math.abs(o.y - p.y) > 1.6) continue;
+          const d = Math.hypot(o.x - p.x, o.z - p.z);
+          // One medic for each is enough.
+          if (d < least && !this.minds.some((q, n) => q.aid === o.id && n !== p.id && s.people[n].hp > 0 && Math.hypot(s.people[n].x - o.x, s.people[n].z - o.z) < d)) { least = d; m.aid = o.id; }
+        }
+      }
+      if (m.aid >= 0) {
+        const o = s.people[m.aid];
+        if (Math.hypot(o.x - p.x, o.z - p.z) < ITEM.shock.r - 0.2 && p.cool <= 0) i.item = s.tick % 2 === 0;
+        return [o.x, o.z];
+      }
+    }
+    const a = p.ammo[p.kit.main]!, full = GUNS[p.kit.main].mag;
+    if (a.mag + a.spare > full * 0.5) return null;
+    let best: Point | null = null, least = 30;
+    for (const b of s.boxes) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (b.team === p.team && b.left >= 1 && d < least && Math.abs(b.y - p.y) < 2.5) { least = d; best = [b.x, b.z]; } }
+    return best && least > ITEM.box.r * 0.6 ? best : null;
+  }
+  /** Straight there, or along the way. */
+  private go(p: Person, m: Mind, to: Point): Point | null {
+    const g = this.sim.ground.walk, d = Math.hypot(to[0] - p.x, to[1] - p.z);
+    if (d < 0.9) return null;
+    if ((this.sim.s.tick + p.id) % 30 === 0) { m.stuck = Math.hypot(p.x - m.px, p.z - m.pz) < 0.25 ? m.stuck + 1 : 0; m.px = p.x; m.pz = p.z; }
+    if (m.stuck > 1) return [p.x + Math.cos(p.id + m.stuck * 2.4) * 2, p.z + Math.sin(p.id + m.stuck * 2.4) * 2];
+    return d < 12 && g.straight(p.x, p.z, to[0], to[1]) ? to : g.next(g.way(...to), p.x, p.z);
+  }
+  /** Uses what its job has for itself while nobody is in sight. Says where it has to look for that. */
+  private own(p: Person, m: Mind, i: Input, here: boolean, walks: boolean): number | null {
+    const { sim, rng } = this, { s } = sim, { job } = p.kit;
+    m.next -= DT;
+    if (m.wallT > 0) {
+      m.wallT -= DT;
+      i.mx = i.mz = 0;
+      i.item = Math.abs(turn(m.wall - p.yaw)) < 0.2;
+      if (m.wallT <= 0 || m.hintT > 2.5 || !p.item) { m.wallT = 0; m.next = rng.range(12, 30); }
+      return m.wall;
+    }
+    if (m.spyT > 0) {
+      const o = s.people[m.spy];
+      m.spyT -= DT;
+      if (o.hp <= 0 || o.marked > 9) { m.spyT = 0; return null; }
+      i.mx = i.mz = 0;
+      i.item = true;
+      return toward(p.x, p.z, o.x, o.z);
+    }
+    if (m.next > 0 || (s.tick + p.id) % 12) return null;
+    if (job === 'assault') {
+      if (p.item > 0 && p.rush <= 0 && walks && i.run && !here) { i.item = true; m.next = rng.range(12, 30); }
+    } else if (job === 'support') {
+      if (!p.item || s.boxes.some((b) => b.team === p.team && b.left > 8 && Math.hypot(b.x - p.x, b.z - p.z) < 8)) return null;
+      const poor = s.people.filter((o) => o.team === p.team && o.hp > 0 && o.car < 0 && Math.hypot(o.x - p.x, o.z - p.z) < 7 && o.ammo[o.kit.main]!.spare < GUNS[o.kit.main].mag * 0.5).length;
+      if (poor > 1 || (here && !walks)) { i.item = true; m.next = 3; }
+    } else if (job === 'engineer') {
+      if (!here || walks || !p.item || m.hintT > 0 || p.y > sim.ground.ground(p.x, p.z) + 0.3) return null;
+      const f = sim.ground.flags[this.squadOf(p).at], out = m.hint ? toward(p.x, p.z, ...m.hint) : toward(f.x, f.z, p.x, p.z);
+      m.next = rng.range(3, 6);
+      if (sim.items.place({ ...p, yaw: out })) { m.wall = out; m.wallT = ITEM.cover.secs + 1.5; }
+    } else if (job === 'sniper' && !walks) {
+      m.next = rng.range(3, 7);
+      const all = s.people.filter((o) => o.team !== p.team && o.hp > 0 && o.marked <= 0 && sim.cars.bare(o) && Math.hypot(o.x - p.x, o.z - p.z) < ITEM.glass.far && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) < 1.6);
+      // Looks for a few only, that is enough work.
+      for (let n = 0; n < 4 && all.length; n++) { const [o] = all.splice(rng.int(all.length), 1); if (sim.ground.clear(p.x, sim.eye(p), p.z, o.x, o.y + 0.95, o.z) && !sim.smoked(p.x, p.z, o.x, o.z, p.y, o.y)) { m.spy = o.id; m.spyT = 2.2; break; } }
+    }
+    return null;
+  }
+  private spies(p: Person, m: Mind): number { const o = this.sim.s.people[m.spy]; return Math.atan2(o.y + 0.65 - this.sim.eye(p), Math.hypot(o.x - p.x, o.z - p.z)); }
 
   /** Whether it is about to throw something. Then it stands still and looks there. */
   private throws(p: Person, m: Mind, i: Input, foe: boolean): boolean {
@@ -452,7 +535,8 @@ function local(h: House, x: number, z: number): Point {
 /** Where to go next within a house to get to a floor, or null once one is there. */
 export function climb(h: House, p: { x: number; y: number; z: number }, want: number): Point | null {
   const [u, v] = local(h, p.x, p.z), high = (p.y - h.base) / FLOOR, level = Math.floor(high + 0.06), beside = v > 0.55, steps = !beside && u > 0.42 && u < 3.62 && high - level > 0.03;
-  const near = (a: Point): boolean => Math.hypot(a[0] - p.x, a[1] - p.z) < 0.4, over = (a: Point, k: number): Point => [a[0] + h.up[0] * k, a[1] + h.up[1] * k];
+  // Wide enough to reach where "beside" ends, or somebody would turn back and forth between the two.
+  const near = (a: Point): boolean => Math.hypot(a[0] - p.x, a[1] - p.z) < 0.5, over = (a: Point, k: number): Point => [a[0] + h.up[0] * k, a[1] + h.up[1] * k];
   if (level < want) {
     if (steps || (!beside && u < 0.6)) return over(h.head, 0.25);
     if (!beside) return u > 2 ? h.headBeside : h.footBeside;

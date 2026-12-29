@@ -5,7 +5,7 @@ import { CAST } from '../escape/heroes';
 import { HERO_WORDS } from '../content/words';
 import { Sound } from './sound';
 import { Bots } from './bots';
-import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
+import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
 import { H, HOME, NAMES, W, inside } from './world';
 import { picOfArm } from './pics';
 import { FRAME, TEAM_COLOR, canvas, colorOf, plan } from './paint';
@@ -41,14 +41,14 @@ let once: Partial<Input> = {};
 let aim: [number, number] | null = null;
 
 /** What the buttons under the right thumb do. */
-type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'night' | 'flip' | 'pause' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5';
+type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'item' | 'night' | 'flip' | 'pause' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5';
 const REACH = 46;
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake(), REACH, 0.45);
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 /** Buttons that stay on until they are pressed again, those that were down a step ago, and where a throw from above would go. */
 let ducks = false, zooms = false, held = new Set<Button>(), aiming: [number, number] | null = null, onIt = 0;
 function setTouch(on: boolean): void { touch = on; body.classList.toggle('touch', on); }
-const pad = new Pad<'fire' | 'zoom' | 'use' | 'reload' | 'duck' | 'jump'>({ r2: 'fire', l2: 'zoom', north: 'use', west: 'reload', east: 'duck', south: 'jump' }, () => state === 'play' && !deploying, (lost) => {
+const pad = new Pad<'fire' | 'zoom' | 'use' | 'reload' | 'duck' | 'jump' | 'item'>({ down: 'item', r2: 'fire', l2: 'zoom', north: 'use', west: 'reload', east: 'duck', south: 'jump' }, () => state === 'play' && !deploying, (lost) => {
   if (pad.active) { sound.wake(); mouse.down = mouse.right = false; if (touch) setTouch(false); }
   hints();
   if (lost) pause();
@@ -59,8 +59,10 @@ let points = { x: 0, z: -1, far: 7 };
 let runs = false, using = false;
 
 const me = (): Person => sim.s.people[ME];
+/** How much slower the view turns through a scope or the glass. */
+const lens = (p: Person): number => (p.glass ? ITEM.glass.zoom / 50 : p.zoom ? GUNS[p.hand].zoom! / 67 : 1);
 const name = (p: Person): string => (p.id === ME ? T.you : HERO_WORDS[LANG][CAST[p.hero]][0]);
-const icon = (g: Arm | CarKind): HTMLCanvasElement => { const img = picOfArm(g); return canvas(img.width, img.height, (c) => c.drawImage(img, 0, 0)); };
+const icon = (g: Parameters<typeof picOfArm>[0]): HTMLCanvasElement => { const img = picOfArm(g); return canvas(img.width, img.height, (c) => c.drawImage(img, 0, 0)); };
 const text = (id: string, v: string): void => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
 
 // ---- frames per second, kept apart for each view ----------------------------------------------
@@ -342,7 +344,7 @@ addEventListener('mousemove', (e) => {
   if (state !== 'play' || deploying || view.look !== 'eyes') return;
   // Some browsers report one huge jump when the lock begins.
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
-  const k = 0.00044 * chosen.sens * (me().zoom ? GUNS[me().hand].zoom! / 67 : 1);
+  const k = 0.00044 * chosen.sens * lens(me());
   yaw += e.movementX * k;
   pitch = Math.max(-1.45, Math.min(1.45, pitch - e.movementY * k));
 });
@@ -360,7 +362,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 /** One key for getting in and out and for work that takes a while: where there is both, a tap gets in and holding it works. */
 let usedAt = 0;
-const works = (p: Person): boolean => !!sim.pinNear(p) || (p.kit.job === 'engineer' && !!sim.cars.broken(p, 1.6));
+const works = (p: Person): boolean => !!sim.pinNear(p) || (p.kit.job === 'engineer' && (!!sim.cars.broken(p, 1.6) || !!sim.items.torn(p)));
 function useKey(down: boolean): void {
   if (state !== 'play' || deploying) return;
   const p = me();
@@ -413,6 +415,7 @@ function readThumbs(p: Person, i: Input): void {
   i.jump = hit('jump');
   i.reload = now.has('reload');
   i.use = now.has('use');
+  i.item = now.has('item');
   if (hit('use')) useKey(true); else if (held.has('use') && !now.has('use')) useKey(false);
   const riding = p.car >= 0;
   if (riding) { i.up = +now.has('jump') - +now.has('duck'); ducks = false; }
@@ -494,7 +497,7 @@ function turnView(dt: number): void {
   const [dx, dy] = stick ? [x * d ** 0.7 * dt * 700, y * d ** 0.7 * dt * 420] : thumbs.turned();
   if (view.look !== 'eyes' || p.hp <= 0) return;
   const aims = stick ? d > 0 : !!thumbs.aimed;
-  let k = 0.00115 * chosen.sens * (p.zoom ? GUNS[p.hand].zoom! / 67 : 1);
+  let k = 0.00115 * chosen.sens * lens(p);
   if (aims || (stick ? pad.left.x || pad.left.y : thumbs.pulled)) for (const o of inSight(p)) {
     const near = 0.035 + 0.5 / o.far;
     if (Math.abs(o.side) > near || Math.abs(o.up) > near) continue;
@@ -534,6 +537,7 @@ function input(): Input {
     i.yaw = yaw;
   }
   i.use = keys.has('KeyE') || pad.down('use');
+  i.item = keys.has('KeyF') || pad.down('item');
   i.reload = keys.has('KeyR') || pad.down('reload');
   i.duck = keys.has('KeyC') || pad.down('duck');
   if (p.car >= 0) {
@@ -580,7 +584,7 @@ function hear(e: Event): void {
     const turn = view.look === 'eyes' ? yaw : 0, side = d < 0.5 ? 0 : (dx * Math.cos(turn) + dz * Math.sin(turn)) / d;
     sound.play(what, loud * (1 - d / far) ** 1.8, side * 0.85, d > 1 && !sim.ground.clear(ear.x, sim.eye(ear) + 0.3, ear.z, x, sim.ground.ground(x, z) + 1.3, z, true), tune);
   };
-  const by = 'id' in e ? sim.s.people[e.id] : null, own = by?.id === ME;
+  const by = 'id' in e && !(e.t === 'marked' && e.car) ? sim.s.people[e.id] : null, own = by?.id === ME;
   switch (e.t) {
     case 'shot': { const g = GUNS[e.gun], hush = g.mag > 0 && by!.car < 0 && sim.quiet(by!); at(hush ? 'hush' : g.noise, e.x, e.z, own ? 1 : 0.75, hush || !g.mag ? 9 : 34, g.tone); break; }
     case 'step': at('step', by!.x, by!.z, own ? 0.35 : by!.team ? 1 : 0.4, 10); break;
@@ -594,6 +598,13 @@ function hear(e: Event): void {
     case 'break': at(e.what === 'house' ? 'crumble' : 'crack', e.x, e.z, e.what === 'house' ? 1 : 0.6, e.what === 'house' ? 60 : 22); break;
     case 'burst': at('blast', e.x, e.z, 1, 70); break;
     case 'enter': case 'leave': at('door', by!.x, by!.z, own ? 1 : 0.5, 9); break;
+    case 'boost': at('boost', by!.x, by!.z, own ? 0.8 : 0.4, 8); break;
+    case 'up': at('shock', by!.x, by!.z, own || e.by === ME ? 1 : 0.6, 14); break;
+    case 'box': case 'built': at('crate', by!.x, by!.z, own ? 0.9 : 0.6, 12); break;
+    case 'got': if (own) sound.play('got', 0.6); break;
+    case 'chute': case 'cut': at('silk', by!.x, by!.z, own ? 0.9 : 0.5, 12); break;
+    case 'cannot': if (own) sound.play('no', 0.7); break;
+    case 'marked': if (e.by === ME || (!e.car && e.id === ME) || (e.car && e.id === ear.car)) sound.play(e.by === ME ? 'spot' : 'known'); break;
     case 'mend': at('mend', by!.x, by!.z, own ? 0.7 : 0.4, 9); break;
     case 'dent': if (e.by === ME) sound.play('clank', 0.7); else if (me().car === e.car) sound.play('clank', 1); break;
     case 'hit': if (own) sound.play('hurt'); else if (e.by === ME) sound.play(e.head ? 'head' : 'hit'); break;
@@ -617,21 +628,33 @@ function notice(e: Event): void {
   } else if (e.t === 'shot') { const p = sim.s.people[e.id]; if (p.team && GUNS[e.gun].mag && (p.car >= 0 || (!sim.quiet(p) && p.kit.job !== 'sniper'))) spotted.set(p.id, 1.2); }
   else if (e.t === 'burst') { if (e.by === ME && sim.s.cars[e.car].team) say(T.broke(T.cars[sim.s.cars[e.car].kind]), '', 1.6); }
   else if (e.t === 'enter' && e.id === ME) { yaw = sim.s.cars[e.car].yaw; pitch = -0.08; say(T.cars[sim.s.cars[e.car].kind], touch ? '' : pad.active ? pad.fill(T.carPad[CAR[sim.s.cars[e.car].kind].air ?? 'wheels']) : T.carHow[CAR[sim.s.cars[e.car].kind].air ?? 'wheels'], 4); }
-  else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) say(T.chute, '', 1.6); }
+  else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) notice({ t: 'chute', id: ME }); }
   else if (e.t === 'kill') fell(e);
   else if (e.t === 'taken') say(e.team ? T.theyTook(NAMES[e.at]) : T.weTook(NAMES[e.at]), '', 2);
-  else if (e.t === 'lost' && e.team === 0) say(T.gone(NAMES[e.at]), '', 2);
+  else if (e.t === 'chute' && e.id === ME) say(T.chute, T.chuteOff(touch ? T.jump : pad.active ? pad.cap('south') : T.space.replace(/[ ()（）]/g, '')), 2);
+  else if (e.t === 'marked') { if (e.car ? me().car === e.id : e.id === ME) say(T.found, '', 1.8); }
+  else if (e.t === 'cannot' && e.id === ME) { if (me().kit.job === 'engineer' && me().item > 0) say('', T.noRoom, 0.8); }
+  else if (e.t === 'up') {
+    if (e.id === ME) { if (deploying || deadT > 0) comeIn(); say(T.upBy(name(sim.s.people[e.by])), '', 2); }
+    else if (e.by === ME) say(T.helped(name(sim.s.people[e.id])), '', 1.6);
+  } else if (e.t === 'lost' && e.team === 0) say(T.gone(NAMES[e.at]), '', 2);
   else if (e.t === 'back' && e.id === ME) {
-    deploying = false;
-    letGo();
-    body.classList.remove('choosing');
-    $('deploy').hidden = true;
+    comeIn();
     yaw = me().yaw;
     pitch = 0;
     night = false;
     stage.focus();
     if (!me().deaths) say(T.go, touch ? (view.look === 'eyes' ? T.goEyes : T.goAbove) : T.goHow, 3.5);
   }
+}
+/** Away with the panel, whether one came back or was helped up. */
+function comeIn(): void {
+  const was = deploying;
+  deploying = false;
+  letGo();
+  body.classList.remove('choosing');
+  $('deploy').hidden = true;
+  if (was && view.look === 'eyes') lock();
 }
 /** Only what concerns the player or happens close by, or the list would never stand still. */
 function fell(e: Event & { t: 'kill' }): void {
@@ -681,7 +704,7 @@ function hud(dt: number): void {
   // In the middle of a cloud one sees little more than grey.
   const mist = view.night || !eyes || !up ? 0 : Math.max(0, ...s.clouds.map((c) => (sim.wide(c) - Math.hypot(c.x - p.x, c.z - p.z) - Math.max(0, p.y - c.y - 1) * 2) * 1.6));
   $('mist').style.opacity = String(Math.min(0.93, mist));
-  $('scope').hidden = !(eyes && p.zoom && GUNS[p.hand].blind && up && !sim.cars.mount(p));
+  $('scope').hidden = !(eyes && (p.glass || (p.zoom && GUNS[p.hand].blind)) && up && !sim.cars.mount(p));
 
   body.classList.toggle('fighting', up);
   if (!up) {
@@ -696,7 +719,7 @@ function hud(dt: number): void {
   motors(p, dt);
   // The cross opens as far as the next shot may stray.
   const cross = $('cross'), g = GUNS[p.hand];
-  cross.hidden = !eyes || (p.zoom && !!g.blind) || p.white > 1 || p.run || (p.car >= 0 && !sim.cars.bare(p) && !sim.cars.mount(p));
+  cross.hidden = !eyes || p.glass || (p.zoom && !!g.blind) || p.white > 1 || p.run || (p.car >= 0 && !sim.cars.bare(p) && !sim.cars.mount(p));
   if (!cross.hidden) {
     const gap = 4 + (Math.tan(sim.cars.mount(p) ? 0.012 : sim.error(p)) / Math.tan((70 / 2) * (Math.PI / 180))) * (innerHeight / 2), [l, r, u, d] = cross.children as unknown as HTMLElement[];
     l.style.left = `${-gap - 10}px`; r.style.left = `${gap}px`; u.style.top = `${-gap - 10}px`; d.style.top = `${gap}px`;
@@ -704,11 +727,12 @@ function hud(dt: number): void {
   }
   $('from').style.opacity = String(Math.max(0, fromT));
   $('from').style.transform = `rotate(${fromAt - (eyes ? yaw : 0)}rad)`;
-  const full = p.work > 0 ? p.work / TOOL.secs : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
+  const full = p.build > 0 ? p.build / ITEM.cover.secs : p.eyeT > 0 && p.eyed !== -1 && (p.glass || p.eyeT > 0.2) ? p.eyeT / (p.glass ? ITEM.glass.secs : ITEM.glass.scope) : p.work > 0 ? p.work / TOOL.secs : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
   bar.hidden = full <= 0;
   if (full > 0) (bar.firstElementChild as HTMLElement).style.width = `${Math.min(100, full * 100)}%`;
   const near = sim.cars.near(p), hold = p.work <= 0 && works(p) ? (sim.pinNear(p) ? T.pin : T.mend) : '', key = touch ? '' : '[E]  ';
-  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : T.fix) : '';
+  const fallen = p.kit.job === 'medic' && p.car < 0 && p.item > 0 && p.cool <= 0 ? sim.items.fallen(p) : null;
+  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : fallen ? T.canHelp(name(fallen)) : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : T.fix) : '';
   $('tip').hidden = !tip;
   text('tip', told(tip));
 
@@ -729,9 +753,13 @@ function hud(dt: number): void {
 const pads = Object.fromEntries([...document.querySelectorAll<HTMLElement>('#pad [data-b]')].map((b) => [b.dataset.b!, b]));
 let padKey = '';
 function buttons(p: Person): void {
-  const g = GUNS[p.hand], car = p.car >= 0 ? sim.s.cars[p.car] : null, near = sim.cars.near(p), can = !!car || !!near || works(p), key = `${p.car}${p.seat}${near?.id}${car?.seats}${works(p)}${p.kit.job}${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
+  const g = GUNS[p.hand], what = ITEMS[p.kit.job], car = p.car >= 0 ? sim.s.cars[p.car] : null, near = sim.cars.near(p), can = !!car || !!near || works(p), key = `${p.item}/${Math.ceil(p.cool)}/${p.rush > 0}/${what === 'shock' && !!sim.items.fallen(p)}${p.car}${p.seat}${near?.id}${car?.seats}${works(p)}${p.kit.job}${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
   if (key === padKey) return;
   padKey = key;
+  pads.item.hidden = !!car;
+  pads.item.replaceChildren(icon(what), T.items[what][2], ...(p.cool > 0 ? [` ${Math.ceil(p.cool)}`] : what === 'glass' ? [] : [` ×${p.item}`]));
+  pads.item.classList.toggle('none', what !== 'glass' && (!p.item || p.cool > 0));
+  pads.item.classList.toggle('stay', p.rush > 0 || !!sim.items.fallen(p) && what === 'shock' && p.item > 0 && p.cool <= 0);
   const slots: (Arm | null)[] = [p.kit.main, p.kit.pistol, 'hammer', p.kit.toss, p.kit.job === 'engineer' ? 'rocket' : null];
   for (let n = 0; n < 5; n++) {
     const b = pads[`slot${n + 1}`], w = slots[n], seat = car ? CAR[car.kind].seats[n] : null;
@@ -797,7 +825,7 @@ function belt(p: Person): void {
     if (html !== beltKey) { beltKey = html; $('ammo').innerHTML = html; $('belt').textContent = ''; }
     return;
   }
-  const a = p.ammo[p.hand], key = `${p.hand}${a?.mag}/${a?.spare}/${p.bag}/${a?.alt}/${night}/${p.reload > 0}/${p.deaths}/${p.car}/${p.ammo.rocket ? p.ammo.rocket.mag + p.ammo.rocket.spare : ''}/${pad.active}${pad.kind}`;
+  const what = ITEMS[p.kit.job], a = p.ammo[p.hand], key = `${p.item}/${Math.ceil(p.cool)}/${Math.ceil(p.rush)}/${p.hand}${a?.mag}/${a?.spare}/${p.bag}/${a?.alt}/${night}/${p.reload > 0}/${p.deaths}/${p.car}/${p.ammo.rocket ? p.ammo.rocket.mag + p.ammo.rocket.spare : ''}/${pad.active}${pad.kind}`;
   if (key === beltKey) return;
   beltKey = key;
   $('ammo').innerHTML = `<small>${wordsOf(p.hand)[0]}${a?.alt ? (GUNS[p.hand].alt === 'quiet' ? T.isQuiet : T.isBurst) : ''}</small> ${p.reload > 0 ? `<b>${T.loading}</b>` : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : isToss(p.hand) ? `<b>${p.bag}</b>` : ''}`;
@@ -807,6 +835,12 @@ function belt(p: Person): void {
   if (p.gear === 'night') line('', null, told(night ? T.nightOn : T.nightOff));
   if (p.gear === 'tool') line('', null, T.hasTool);
   if (p.car >= 0) return;
+  // What the job has for itself, with its own key.
+  const own = document.createElement('div');
+  own.className = p.rush > 0 ? 'own in' : 'own';
+  own.append(icon(what), T.items[what][0], ` ${p.rush > 0 ? `${Math.ceil(p.rush)} s` : p.cool > 0 && p.item ? `${Math.ceil(p.cool)} s` : what === 'glass' ? '' : `×${p.item}`} `);
+  const cap = document.createElement('b'); cap.textContent = pad.active ? pad.cap('down') : 'F'; own.append(cap);
+  box.append(own);
   line('1', p.kit.main); line('2', p.kit.pistol); line('3', 'hammer');
   if (p.bag) line(p.bag > 1 ? `4  ×${p.bag}` : '4', p.kit.toss);
   const r = p.ammo.rocket;
@@ -814,6 +848,9 @@ function belt(p: Person): void {
 }
 function deployHud(dt: number): void {
   if (!sim.open(0, spot)) spot = -1;
+  const d = me().down, near = d > 0 ? sim.items.medic(me()) : null;
+  $('rescue').hidden = d <= 0;
+  if (d > 0) text('rescue', T.waits(Math.ceil(d), near && near.d < 60 ? Math.round(near.d) : null));
   const left = Math.ceil(me().back), go = $<HTMLButtonElement>('enter');
   go.disabled = left > 0;
   text('enter', left > 0 ? T.wait(left) : T.from(spot < 0 ? null : NAMES[spot]) + (touch ? '' : pad.active ? ` (${pad.cap('north')})` : T.space));
@@ -861,7 +898,7 @@ function radar(el: HTMLCanvasElement): void {
   });
   // Cars are arrows, ours always and theirs while somebody knows of them.
   for (const q of s.cars) {
-    if (q.hp <= 0 || (q.team && !q.seats.some((id) => id >= 0 && spotted.has(id)))) continue;
+    if (q.hp <= 0 || (q.team && q.marked <= 0 && !q.seats.some((id) => id >= 0 && spotted.has(id)))) continue;
     c.save();
     c.translate(q.x * k, q.z * k);
     c.rotate(q.yaw);
@@ -872,7 +909,12 @@ function radar(el: HTMLCanvasElement): void {
     c.beginPath(); c.moveTo(0, -u * 1.25); c.lineTo(v, u); if (CAR[q.kind].air) c.lineTo(0, u * 0.4); c.lineTo(-v, u); c.closePath(); c.stroke(); c.fill();
     c.restore();
   }
-  for (const id of spotted.keys()) { const o = s.people[id]; if (o.car < 0) dot(o.x, o.z, TEAM_COLOR[1]); }
+  for (const id of spotted.keys()) { const o = s.people[id]; if (o.car < 0 && o.marked <= 0) dot(o.x, o.z, TEAM_COLOR[1]); }
+  // Whom a sniper found has a white rim.
+  for (const o of s.people) if (o.team && o.hp > 0 && o.car < 0 && o.marked > 0) { dot(o.x, o.z, '#fff', r * 1.55); dot(o.x, o.z, TEAM_COLOR[1], r * 1.1); }
+  // Team-mates who can still be helped up, for those who can do it.
+  if (me().kit.job === 'medic') for (const q of s.people) if (!q.team && q.hp <= 0 && q.down > 0 && q.id !== ME) { c.fillStyle = '#fff'; c.fillRect((q.x - 0.4) * k, (q.z - 1.3) * k, 0.8 * k, 2.6 * k); c.fillRect((q.x - 1.3) * k, (q.z - 0.4) * k, 2.6 * k, 0.8 * k); }
+  for (const b of s.boxes) if (!b.team) { c.fillStyle = '#ffe14d'; c.fillRect((b.x - 0.8) * k, (b.z - 0.6) * k, 1.6 * k, 1.2 * k); }
   for (const q of s.people) if (q.team === 0 && q.hp > 0 && q.car < 0 && q.id !== ME) dot(q.x, q.z, q.squad === 0 ? '#ffe14d' : '#6fb4ff');
   const p = me();
   if (p.hp <= 0) return;

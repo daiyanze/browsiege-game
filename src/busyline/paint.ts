@@ -148,6 +148,15 @@ export const side = (kind: Exclude<Thing, 'rubble'>, len: number, tall: number):
       for (const [x, s] of [[20, 1], [w - 20, -1]]) { g.beginPath(); g.moveTo(x - 9 * s, h / 2); g.lineTo(x + 8 * s, h / 2 - 14); g.lineTo(x + 8 * s, h / 2 + 14); g.fill(); }
       for (let i = -1; i <= 1; i++) g.fillRect(w / 2 + i * 12 - 2, h / 2 - 20, 4, 40);
     }
+  } else if (kind === 'cover') {
+    // The barrier of a page that is still being built.
+    g.fillStyle = '#ffd21f'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2a3145';
+    for (let x = -h; x < w + h; x += 36) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 18, h); g.lineTo(x + 18 + h * 0.6, 0); g.lineTo(x + h * 0.6, 0); g.fill(); }
+    g.fillStyle = '#f4f7ff'; g.fillRect(w * 0.06, h * 0.27, w * 0.88, h * 0.46);
+    g.fillStyle = '#1c2333';
+    g.font = `900 24px ${FONT}`;
+    g.fillText(len > 1 ? T.building : '404', w / 2, h * 0.5, w * 0.8);
   } else {
     // A strip of pictures that takes turns.
     g.fillStyle = '#2f4a56'; g.fillRect(0, 0, w, h);
@@ -274,6 +283,13 @@ export const mark = (team: Team, squad = false): HTMLCanvasElement => canvas(64,
   if (!team) return;
   g.lineWidth = 7;
   g.beginPath(); g.moveTo(23, 23); g.lineTo(41, 41); g.moveTo(41, 23); g.lineTo(23, 41); g.stroke();
+});
+/** Over a team-mate who is down and can still be helped up. */
+export const help = (): HTMLCanvasElement => canvas(64, 64, (g) => {
+  g.beginPath(); g.arc(32, 32, 26, 0, 7);
+  g.fillStyle = TEAM_COLOR[0]; g.fill();
+  g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.fillRect(27, 15, 10, 34); g.fillRect(15, 27, 34, 10);
 });
 /** On the ground: a shadow within a ring. */
 export const ring = (color: string, wide = 11): HTMLCanvasElement => canvas(128, 128, (g) => {

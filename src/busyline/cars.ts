@@ -15,6 +15,8 @@ export interface Car {
   seats: number[]; mounts: (Mount | null)[];
   /** Seconds since the last hit and without anybody in it, and who hit it last. */
   calm: number; left: number; by: number;
+  /** Seconds for which all of the others know of it. */
+  marked: number;
   ground: boolean;
 }
 
@@ -33,7 +35,7 @@ export class Cars {
     for (const team of [0, 1] as const) {
       let wheels = 0;
       for (const kind of ['tank', 'jeep', 'bike', 'apc', 'heli', 'plane'] as const) for (let n = 0; n < kit[kind]; n++) {
-        const c: Car = { id: s.cars.length, kind, team, place: CAR[kind].air ? n : wheels++, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, roll: 0, pace: 0, hp: 0, back: 0, seats: [], mounts: [], calm: 0, left: 0, by: -1, ground: true };
+        const c: Car = { id: s.cars.length, kind, team, place: CAR[kind].air ? n : wheels++, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, roll: 0, pace: 0, hp: 0, back: 0, seats: [], mounts: [], calm: 0, left: 0, by: -1, marked: 0, ground: true };
         s.cars.push(c);
         this.fresh(c);
       }
@@ -42,7 +44,7 @@ export class Cars {
   /** Puts a new one at its place at home. */
   private fresh(c: Car): void {
     const at = placeOf(c.team, c.kind, c.place), t = CAR[c.kind];
-    Object.assign(c, { ...at, y: this.sim.ground.ground(at.x, at.z), vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, pace: 0, hp: t.hp, back: 0, calm: 99, left: 0, by: -1, ground: true, seats: t.seats.map(() => -1), mounts: t.seats.map((q) => (q.guns ? { yaw: at.yaw, pitch: 0, guns: q.guns.map((g) => ({ mag: GUNS[g].mag, reload: 0, cd: 0 })) } : null)) });
+    Object.assign(c, { ...at, y: this.sim.ground.ground(at.x, at.z), vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, pace: 0, hp: t.hp, back: 0, calm: 99, left: 0, by: -1, marked: 0, ground: true, seats: t.seats.map(() => -1), mounts: t.seats.map((q) => (q.guns ? { yaw: at.yaw, pitch: 0, guns: q.guns.map((g) => ({ mag: GUNS[g].mag, reload: 0, cd: 0 })) } : null)) });
   }
 
   /** A place of the car itself in the world. */
@@ -113,7 +115,7 @@ export class Cars {
     x = Math.max(1.5, Math.min(W - 1.5, x));
     z = Math.max(1.5, Math.min(H - 1.5, z));
     y = Math.max(y, g.floor(x, z, BODY.r, y));
-    Object.assign(p, { x, y, z, vx: c.vx * 0.5, vz: c.vz * 0.5, vy: 0, ground: false, chute: y - g.floor(x, z, BODY.r, y) > 4, held: true, cd: Math.max(p.cd, 0.3) });
+    Object.assign(p, { x, y, z, vx: c.vx * 0.5, vz: c.vz * 0.5, vy: 0, ground: false, cut: false, top: y, chute: y - g.floor(x, z, BODY.r, y) > 4, held: true, cd: Math.max(p.cd, 0.3) });
     this.sim.events.push({ t: 'leave', id: p.id, car: c.id });
   }
 
@@ -376,7 +378,7 @@ export class Cars {
     c.seats.fill(-1);
     sim.events.push({ t: 'burst', car: c.id, by, x: c.x, y: c.y, z: c.z });
     if (by >= 0 && s.people[by].team !== c.team) s.people[by].cars++;
-    for (const id of inside) sim.hurt(s.people[id], 9999, by, gun, false);
+    for (const id of inside) { sim.hurt(s.people[id], 9999, by, gun, false); s.people[id].down = 0; }
     sim.explode(c.x, c.y + 0.6, c.z, 'wreck', by, false);
   }
   /** Hurts all of the others' that are near where something burst. */
