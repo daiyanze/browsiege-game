@@ -386,12 +386,15 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
   const c0 = await now(); await pad.stick(0.5, 0, true, 14); const c = await now(); await pad.stick(1, -0.4, true, 14); const d = await now(); await pad.stick(0, 0, true);
   check('the right one turns, more when pushed further', c.yaw > c0.yaw && (d.yaw - c.yaw) / (d.t - c.t) > (c.yaw - c0.yaw) / (c.t - c0.t) * 1.6 && d.pitch > c.pitch, `${(c.yaw - c0.yaw).toFixed(2)} ${(d.yaw - c.yaw).toFixed(2)}`);
   await pad.frames(40); const e = await now(); await pad.hold('r2', true, 6); await pad.hold('r2', false); check('the trigger fires', (await now()).mag < e.mag, `${e.mag} ${(await now()).mag}`);
+  await page.evaluate(() => { busyline.sim.s.people[0].bag = 1; });
   const guns = []; for (let i = 0; i < 5; i++) { await pad.press('r1'); await pad.frames(4); guns.push((await now()).hand); }
   check('the shoulder goes through all an engineer has', new Set(guns).size === 5 && guns[4] === e.hand && guns[3] === 'rocket', guns.join());
   await pad.press('l1'); await pad.frames(4); check('and the other one back', (await now()).hand === guns[3]);
   await pad.press('r1');
   await pad.hold('east', true, 6); check('the right button ducks', (await now()).duck); await pad.hold('east', false, 20);
   await pad.press('south'); await pad.frames(3); check('the lower one jumps', !(await now()).ground); await pad.frames(50);
+  await page.evaluate(() => { const p = busyline.sim.s.people[0]; Object.assign(p, { x: 30.5, z: 63.5, y: busyline.sim.ground.ground(30.5, 63.5), item: 2 }); busyline.sim.ground.roomFor = () => true; });
+  await pad.hold('down', true, 220); await pad.hold('down', false, 6); check('the lower cross builds a cover', await page.evaluate(() => busyline.sim.s.covers.length === 1), await page.evaluate(() => busyline.sim.s.people[0].build)); await page.evaluate(() => { const { sim } = busyline, p = sim.s.people[0]; for (const c of sim.s.covers) sim.ground.tear(c.piece); Object.assign(p, { x: 3.5, z: 97.5, y: sim.ground.ground(3.5, 97.5) }); });
   await pad.hold('up', true, 20); check('the cross shows the scores', !(await hidden('#score')) && !!(await page.textContent('#score'))); await shot('eyes'); await pad.hold('up', false); check('until it is let go', await hidden('#score'));
   /** Puts a car beside the player. */
   const bring = (kind, hp = 1) => page.evaluate(([kind, hp]) => { const { s, ground } = busyline.sim, p = s.people[0], c = s.cars.find((o) => o.kind === kind && o.team === 0); for (const o of s.cars) if (o !== c && Math.hypot(o.x - p.x, o.z - p.z) < 12) o.z -= 40; Object.assign(c, { x: p.x + 2.2, z: p.z, y: ground.ground(p.x + 2.2, p.z), yaw: Math.PI / 2, vx: 0, vy: 0, vz: 0, pace: 0 }); c.hp *= hp; return c.id; }, [kind, hp]);

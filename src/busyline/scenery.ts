@@ -7,7 +7,7 @@ import { DOOR, FLOOR, FLOORS, H, House, MESH, NONE, STAIRS, SILL, THIN, W, WALL,
 
 const LONG = [6, 8, 10, 12], KINDS = 2, INNER = ['#efe9dc', '#e2e8dd', '#e8dfe8', '#ece2d2'], BOARDS = ['#b99a72', '#a88b68'], LID = '#d5d2c6';
 /** Colours of what is lying around, from above. */
-const TOPS = { parcel: '#e3ad72', button: '#a585f5', wall: '#dfe4ee', banner: '#6f8a94', rubble: '#b3aea3' };
+const TOPS = { parcel: '#e3ad72', button: '#a585f5', wall: '#dfe4ee', banner: '#6f8a94', rubble: '#b3aea3', cover: '#ffd21f' };
 
 export class Scenery {
   private atlas = new Atlas(4096, 4096, false, 3);
@@ -29,7 +29,7 @@ export class Scenery {
     const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647, add = (key: string, make: () => HTMLCanvasElement): void => { this.spots.set(key, this.atlas.add(make())); };
     // Every size there can be, once and for all matches. The highest first, so that rows are filled well.
     for (let f = FLOORS; f > 0; f--) for (const len of LONG) for (let v = 0; v < KINDS; v++) add(`${len}/${f}/${v}`, () => front(len, f * FLOOR, LOOKS[(v * 3 + len / 2 + f * 2) % LOOKS.length], rnd));
-    for (const kind of ['wall', 'banner', 'parcel', 'button'] as const) for (const len of kind === 'wall' ? [1, 3, 4, 5] : kind === 'banner' ? [1, 4] : [1, 2]) add(`${kind}${len}`, () => side(kind, len, { wall: 2.3, banner: 2, parcel: 0.7, button: 0.6 }[kind]));
+    for (const kind of ['wall', 'banner', 'parcel', 'button', 'cover'] as const) for (const len of kind === 'cover' ? [1, 3] : kind === 'wall' ? [1, 3, 4, 5] : kind === 'banner' ? [1, 4] : [1, 2]) add(`${kind}${len}`, () => side(kind, len, { wall: 2.3, banner: 2, parcel: 0.7, button: 0.6, cover: 0.85 }[kind]));
     ROOFS.forEach((c, i) => add(`roof${i}`, () => roof(8, 8, c)));
     this.sea = new Sheet(stage, canvas(8, 8, (g) => { g.fillStyle = '#4fb3ad'; g.fillRect(0, 0, 8, 8); }), W, H);
     this.beyond = new Sheet(stage, canvas(8, 8, (g) => { g.fillStyle = '#c3d3b0'; g.fillRect(0, 0, 8, 8); }), W + 240, H + 240);
