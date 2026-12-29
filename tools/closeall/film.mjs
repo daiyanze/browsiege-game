@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 const [to, only] = process.argv.slice(2);
 const FPS = 24;
 // Seed, hero (from 0), stretch (from 0), seconds after it closed.
-const SHOTS = [[1000, 0, 2, 14], [1077, 1, 4, 14]];
+const SHOTS = [[1000, 0, 2, 14], [1023, 1, 4, 5]];
 mkdirSync(to, { recursive: true });
 const browser = await chromium.launch();
 await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (lang) => {
@@ -47,6 +47,6 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
   rmSync(file);
   const run = (...a) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: 'inherit' }); if (r.status) process.exit(1); };
   run('-framerate', `${FPS}`, '-i', `${frames}/%04d.jpg`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', `${to}/closeall-${lang}.mp4`);
-  run('-i', `${frames}/0188.jpg`, '-c:v', 'libwebp', '-quality', '82', `${to}/closeall-${lang}.webp`);
+  run('-i', `${frames}/0148.jpg`, '-c:v', 'libwebp', '-quality', '82', `${to}/closeall-${lang}.webp`);
 }));
 await browser.close();
