@@ -38,6 +38,7 @@ export class Blocks {
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
+    this.mesh.boundingSphere = new THREE.Sphere();
     // What one looks through comes after the people behind it, which hide it by themselves where they are nearer.
     if (fading) this.mesh.renderOrder = 3;
     stage.scene.add(this.mesh);
