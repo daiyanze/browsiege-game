@@ -149,6 +149,7 @@ export class View {
 
   /** Builds the table for a game, and who stands around it. */
   setUp(kind: Kind, who: string[]): void {
+    const no = (k: string): boolean => String((globalThis as { TRY?: string }).TRY || '').split(' ').includes(k);
     this.fresh = true;
     this.sinking.clear();
     this.invite(who, TABLES[kind].w, TABLES[kind].h);
@@ -161,15 +162,15 @@ export class View {
     stage.light({ sky: '#ffffff', ground: '#9fb0d8', soft: 1.75, sun: '#fff6e0', hard: 1.9, from: [6, 40, -9], over: [0, 0], reach: X + 2 });
 
     // The cloth with its lines, and the pockets as holes painted on it: whatever sinks there disappears below.
-    const wide = matchMedia('(pointer: coarse)').matches ? 3072 : 4096, px = wide / (2 * X), [c, g] = canvas(wide, Math.round(2 * Z * px)), at = (x: number, y: number): [number, number] => [(x * U + X) * px, (y * U + Z) * px], m = U * px;
+    const wide = matchMedia('(pointer: coarse)').matches ? (no('3072') ? 1024 : no('3073') ? 2048 : 3072) : 4096, px = wide / (2 * X), [c, g] = canvas(wide, Math.round(2 * Z * px)), at = (x: number, y: number): [number, number] => [(x * U + X) * px, (y * U + Z) * px], m = U * px;
     const wool = weave(512, 3.2);
-    g.fillStyle = g.createPattern(dyed(wool, cloth), 'repeat')!; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = no('weave') ? cloth : g.createPattern(dyed(wool, cloth), 'repeat')!; g.fillRect(0, 0, c.width, c.height);
     // Brighter under the lamp, and worn or chalky in places, but only just.
-    { const f = g.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width * 0.56); f.addColorStop(0, '#fff2'); f.addColorStop(0.55, '#fff0'); f.addColorStop(1, '#0003'); g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); }
-    { const rng = new Rng(5); for (let i = 0; i < 160; i++) { const x = rng.next() * c.width, y = rng.next() * c.height, r = rng.range(0.4, 2.2) * px, f = g.createRadialGradient(x, y, 0, x, y, r), k = i % 2 ? '#000000' : '#ffffff'; f.addColorStop(0, k + '05'); f.addColorStop(1, k + '00'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); } }
+    if (!no('lamp')) { const f = g.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width * 0.56); f.addColorStop(0, '#fff2'); f.addColorStop(0.55, '#fff0'); f.addColorStop(1, '#0003'); g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); }
+    if (!no('patches')) { const rng = new Rng(5); for (let i = 0; i < 160; i++) { const x = rng.next() * c.width, y = rng.next() * c.height, r = rng.range(0.4, 2.2) * px, f = g.createRadialGradient(x, y, 0, x, y, r), k = i % 2 ? '#000000' : '#ffffff'; f.addColorStop(0, k + '05'); f.addColorStop(1, k + '00'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); } }
     // The shadow of the cushions.
     g.lineJoin = 'round'; g.strokeStyle = '#0000001c';
-    for (const w of [0.12, 0.26, 0.42, 0.62]) { g.lineWidth = w * px; g.beginPath(); for (const l of t.lines) l.forEach(([x, y], i) => { if (i) g.lineTo(...at(x, y)); else g.moveTo(...at(x, y)); }); g.stroke(); }
+    for (const w of no('lines') ? [] : [0.12, 0.26, 0.42, 0.62]) { g.lineWidth = w * px; g.beginPath(); for (const l of t.lines) l.forEach(([x, y], i) => { if (i) g.lineTo(...at(x, y)); else g.moveTo(...at(x, y)); }); g.stroke(); }
     g.strokeStyle = '#ffffff90'; g.lineWidth = 0.045 * px;
     g.beginPath(); g.moveTo(...at(t.line, -t.h / 2)); g.lineTo(...at(t.line, t.h / 2)); g.stroke();
     if (kind === 'snooker') { g.beginPath(); g.arc(...at(t.line, 0), D * m, Math.PI / 2, Math.PI * 1.5); g.stroke(); }
@@ -184,7 +185,7 @@ export class View {
     }
     const sheet = new Sheet(stage, c, 2 * X - 0.3, 2 * Z - 0.3);
     // The sheet is a little smaller than the wood, so its picture is too.
-    { const [k, q] = canvas(c.width, c.height), f = 0.15 * px; q.drawImage(c, f, f, c.width - 2 * f, c.height - 2 * f, 0, 0, k.width, k.height); g.drawImage(k, 0, 0); sheet.changed(); }
+    if (!no('copy')) { const [k, q] = canvas(c.width, c.height), f = 0.15 * px; q.drawImage(c, f, f, c.width - 2 * f, c.height - 2 * f, 0, 0, k.width, k.height); g.drawImage(k, 0, 0); sheet.changed(); }
     this.parts.push(sheet);
 
     // The cushions wear the same cloth: their long sides in pieces of one unit, each with a part of it.
@@ -207,7 +208,7 @@ export class View {
       { const m = p.findIndex((_, i) => i + 1 < n && Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) > 5), a = p[m], b = p[m + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d; if (nx * (mx - a[0]) + nz * (mz - a[1]) < 0) { nx = -nx; nz = -nz; }
         for (const [end, from, to] of [[a, 0, m], [b, m + 1, n - 1]] as [number[], number, number][]) { const back = [end[0] + nx * out, end[1] + nz * out], fan = [back, ...p.slice(from, to + 1)]; for (let i = 1; i + 1 < fan.length; i++) this.face(s, [fan[0], fan[i], fan[i + 1]].map((q) => [q[0], NOSE, q[1]]), [0, 1, 0], part(sk, 0.4, 0.4)); } }
     }
-    this.wood(s, t, W + out - 0.01, H + out - 0.01, X, Z);
+    if (!no('wood')) this.wood(s, t, W + out - 0.01, H + out - 0.01, X, Z);
     const dot = (x: number, z: number) => this.face(s, [[x - 0.1, WOOD + 0.02, z], [x, WOOD + 0.02, z + 0.1], [x + 0.1, WOOD + 0.02, z], [x, WOOD + 0.02, z - 0.1]], [0, 1, 0], SUN);
     for (let i = 1; i < 8; i++) if (i !== 4) for (const q of [-1, 1]) dot(-W + (2 * W * i) / 8, q * (H + 1.02));
     for (let i = 1; i < 4; i++) for (const q of [-1, 1]) dot(q * (W + 1.02), -H + (2 * H * i) / 4);
@@ -222,14 +223,14 @@ export class View {
     { const k = 1024 / 130, x = (65 - X + 1.2) * k, y = (65 - Z + 1.2) * k, w = 2 * X * k, d = 2 * Z * k;
       // Ring by ring and not with shadowBlur: that one takes the whole Android emulator down.
       h.lineWidth = 1;
-      for (let r = 0; r < 34; r++) { h.strokeStyle = `rgba(10,16,64,${1.38 / (1 + Math.exp(r * 0.13 + 0.7)) - 0.007})`; h.beginPath(); h.roundRect(x - r, y - r, w + 2 * r, d + 2 * r, r); h.stroke(); }
+      for (let r = no('ring') ? 34 : 0; r < 34; r++) { h.strokeStyle = `rgba(10,16,64,${1.38 / (1 + Math.exp(r * 0.13 + 0.7)) - 0.007})`; h.beginPath(); h.roundRect(x - r, y - r, w + 2 * r, d + 2 * r, r); h.stroke(); }
       h.fillStyle = '#1c2768'; h.fillRect(x, y, w, d); }
     const floor = new Sheet(stage, f, 130, 130);
     floor.at(0, FLOOR, 0);
     this.parts.push(floor);
 
     const same = kind === 'snooker' ? skin(1, true) : null;
-    this.balls = new Balls(stage, t.r * U, Array.from({ length: 22 }, (_, i) => (same && i && i < YELLOW ? same : skin(i, kind === 'snooker'))), 0.55);
+    this.balls = new Balls(stage, t.r * U, Array.from({ length: 22 }, (_, i) => (no('balls') ? wool : same && i && i < YELLOW ? same : skin(i, kind === 'snooker'))), 0.55);
     this.parts.push(this.balls);
   }
   /** The frame: its inside follows the cushions and goes around the pockets, its outside is a rounded box. */
