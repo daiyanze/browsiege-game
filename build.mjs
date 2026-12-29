@@ -9,6 +9,7 @@
 // `node build.mjs --closeall` writes only dist-closeall/, the side-scroller.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `node build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
 // `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
 // `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
 // `node build.mjs --football` writes only dist-football/, the football match.
@@ -237,7 +238,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -353,6 +354,28 @@ async function makeBrawl() {
 if (process.argv.includes('--brawl')) {
   await makeBrawl();
   console.log('built dist-brawl');
+  process.exit();
+}
+
+// ---- the card game --------------------------------------------------------------
+// A game of its own. The heroes sit around the table and are seen from the front.
+async function makePartners() {
+  const out = 'dist-partners';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/partners.html', `${out}/index.html`);
+  const folders = ['badger', ...readdirSync('assets/heroes').filter((f) => !f.includes('.'))];
+  const pictures = Object.fromEntries(folders.map((id) => [id, ['0', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/down-${n}.png`).toString('base64')}`)]));
+  const faces = { name: 'faces', setup(b) {
+    b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
+    b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/partners/main.ts'], outfile: `${out}/partners.js`, plugins: [faces] });
+}
+
+if (process.argv.includes('--partners')) {
+  await makePartners();
+  console.log('built dist-partners');
   process.exit();
 }
 
