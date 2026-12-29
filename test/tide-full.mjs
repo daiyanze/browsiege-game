@@ -25,13 +25,13 @@ try {
   await page.evaluate(() => {
     const g = window.__browsiege;
     g.close();
-    cancelAnimationFrame(g.raf);
+    g.loop.stop();
     g.audio.muted = true;
     g.startTide();
     const t = g.layer;
     const step = (secs) => {
       for (let i = Math.round(secs * 60); i > 0; i--) {
-        g.updateParticles(1 / 60);
+        g.bits.clear();
         t.update(1 / 60);
       }
     };
@@ -379,7 +379,7 @@ try {
       t.hit(f, 10, 0);
       if (hp - f.hp === 20) crits++;
     }
-    g.particles.length = 0;
+    g.bits.clear();
     // Bought out boosts are no longer offered, and a third weapon has no slot.
     for (const id in t.boosts) if (!['damage', 'maxHp'].includes(id)) t.boosts[id] = 9;
     let offered = '';

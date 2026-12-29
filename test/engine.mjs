@@ -7,16 +7,18 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const files = (dir) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
 /** Every file outside of `dir`, engine aside, that something in `dir` imports. */
-function outside(dir) {
+function outside(dir, own = /^$/) {
   const out = [];
   for (const f of files(dir)) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']*)'/g)) {
     const to = relative('.', join(dirname(f), m));
-    if (!`${to}/`.startsWith(`${dir}/`) && !/^src\/(engine(\/index|\/solid(\/index)?)?|content\/\w+)$/.test(to)) out.push(`${f}: ${m}`);
+    if (!`${to}/`.startsWith(`${dir}/`) && !/^src\/(engine(\/index|\/solid(\/index)?)?|content\/\w+)$/.test(to) && !own.test(to)) out.push(`${f}: ${m}`);
   }
   return out;
 }
 /** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
 for (const dir of ['src/brawl', 'src/combo', 'src/siege', 'src/unpack', 'src/escape', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+/** The city and the popup tide are one program, with their texts, their art packs and their page beside them. */
+{ const o = outside('src/game', /^src\/(i18n\/\w+|pack|web\/messages)$/); check('src/game stands on its own', !o.length, o.join(' | ')); }
 
 {
   const past = files('src').filter((f) => /(?:from|import)\s*\(?\s*'three/.test(readFileSync(f, 'utf8')) || (!f.startsWith('src/engine/') && /'browsiegine/.test(readFileSync(f, 'utf8'))));
