@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
+const GAMES = JSON.parse(readFileSync('games.json', 'utf8'));
 const [os, pics = 'test/out'] = process.argv.slice(2);
 const ID = 'io.github.daiyanze.browsiege', PORT = 8123;
 mkdirSync(pics, { recursive: true });
@@ -107,7 +108,7 @@ async function until(js, ms = 20000) {
 }
 const home = () => until("location.pathname.endsWith('/index.html') || location.pathname === '/' ? document.documentElement.dataset.looked && {...document.documentElement.dataset, lang: document.documentElement.lang, note: document.getElementById('note').textContent} : null", 40000);
 async function restart() { phone.kill(); page = null; await sleep(700); phone.start(); return home(); }
-const go = async (g) => { await ev(`setTimeout(() => document.querySelector('.${g}').click(), 50)`); await sleep(600); await until(`location.pathname.endsWith('/${g}.html')`); };
+const go = async (g) => { await ev(`setTimeout(() => document.getElementById('${g}').click(), 50)`); await sleep(600); await until(`location.pathname.endsWith('/${g}.html')`); };
 const FPS = 'let k = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); k++; } return Math.round(k / 2);';
 const HIDDEN = (id) => `document.getElementById('${id}').hidden`;
 
@@ -139,6 +140,27 @@ try {
   await phone.back(); await sleep(700);
   check('back pauses it', await ev(`return !${HIDDEN('paused')}`));
   await phone.back(); await home();
+
+  // The other games: each starts, runs, lies the way it needs, pauses on a step back, and leaves on the next.
+  const OPEN = "['paused', 'pause'].some((id) => { const e = document.getElementById(id); return e && e.tagName !== 'BUTTON' && !e.hidden && e.getClientRects().length > 0; })";
+  for (const g of GAMES.filter((x) => !['tide', 'escape', 'siege'].includes(x.id))) {
+    await go(g.id); await sleep(900);
+    if (g.id === 'unpack' && await ev(`return !!document.getElementById('phone') && !${HIDDEN('phone')}`)) { console.log('SKIP  unpack only says that it needs a computer'); await phone.back(); await home(); continue; }
+    await until("document.querySelector('button#start, #start button.go')?.getClientRects().length");
+    await ev("document.querySelector('button#start, #start button.go').click()"); await sleep(g.id === 'busyline' ? 2500 : 1200);
+    if (g.id === 'busyline') await ev("document.getElementById('enter').click()");
+    await sleep(1500);
+    const at = await ev(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(g.id === 'partners' ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
+    phone.shot(`g-${g.id}`);
+    check(`${g.name.en} runs`, at.on && !at.stopped && at.wide === (g.way === 'landscape'), `${await ev(FPS, 60000)} frames a second, ${at.wide ? 'wide' : 'upright'}`);
+    await phone.back(); await sleep(700);
+    // At cards there is nothing to pause. The first step back warns.
+    check('back stops it first', await ev(g.id === 'partners' ? "return !!document.querySelector('[role=status][style*=fixed]')" : `return ${OPEN}`, 60000));
+    await phone.back(); await home();
+  }
+  await sleep(1500);
+  check('the list is upright again', await ev('return innerWidth < innerHeight'));
+  await ev("document.querySelector('main').scrollTop = 0"); await sleep(300);
 
   // The same finger on a plain page, to tell a deaf game from a finger that misses.
   await sleep(800);
