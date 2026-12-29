@@ -274,7 +274,11 @@ if (only !== 'rules') {
   await tap('duck'); check('ducking stays on', await wait(() => window.busyline.sim.s.people[0].duck)); await tap('duck');
   await tap('slot2'); check('a tap changes the weapon', await wait(() => window.busyline.sim.s.people[0].hand === window.busyline.sim.s.people[0].kit.pistol));
   await tap('slot1'); await phone.waitForTimeout(900);
-  const duel = (dx) => ask((dx) => { const g = window.busyline, [p] = g.sim.s.people, o = g.sim.s.people[g.sim.size]; for (const q of g.sim.s.people) if (q !== p && q !== o) q.hp = 0; Object.assign(p, { x: 30, z: 41.5, y: 0, vx: 0, vz: 0 }); Object.assign(o, { x: 30 + dx, z: 41.5, y: 0, hp: 100, armor: 0, safe: 0, vx: 0, vz: 0, duck: false }); g.face(Math.PI / 2, -0.05); }, dx);
+  const duel = (dx) => ask((dx) => { const g = window.busyline, [p] = g.sim.s.people, o = g.sim.s.people[g.sim.size]; for (const q of g.sim.s.people) if (q !== p && q !== o) q.hp = 0; const w = g.sim.ground, open = (x, z) => { for (let d = -1; d <= 8; d++) if (Math.abs(w.ground(x + d, z) - w.ground(x, z)) > 0.15 || w.houseAt(x + d, z) || w.walk.over(x + d, z) > 0) return false; return w.clear(x, w.ground(x, z) + 1, z, x + 8, w.ground(x, z) + 1, z); };
+    // Every match has another map: somewhere level with nothing in between.
+    let x0 = 0, z0 = 0; for (let z = 5.5; z < 120 && !x0; z++) for (let x = 24.5; x < 90 && !x0; x++) if (open(x, z)) { x0 = x; z0 = z; }
+    for (const c of g.sim.s.cars) if (Math.hypot(c.x - x0 - 4, c.z - z0) < 12) c.x = 170;
+    const at = (d) => ({ x: x0 + d, z: z0, y: w.ground(x0 + d, z0) }); Object.assign(p, { ...at(0), vx: 0, vz: 0 }); Object.assign(o, { ...at(dx), hp: 100, armor: 0, safe: 0, vx: 0, vz: 0, duck: false }); g.face(Math.PI / 2, -0.05); }, dx);
   await duel(5); check('it shoots by itself at whom the cross is on', await wait(() => window.busyline.sim.s.people[window.busyline.sim.size].hp < 100));
   await tap('flip'); check('a button changes the view', await ask(() => window.busyline.look) === 'above');
   await duel(6); await put(2, 640, 200); await put(2, 684, 206);
