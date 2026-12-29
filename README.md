@@ -474,6 +474,18 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 官网卡片的录像：`node tools/partners/film.mjs <文件夹> [语言]`，先要 `--partners` 构建。
 - 测试：`node test/partners.mjs`，加 `rules` 或 `page` 只跑一部分。
 
+## 空标签页（空当接龙）
+
+标准的空当接龙，牌面和“谁是队友”共用 `src/content/cards.ts`。三档难度只差空位数（4、3、2），目前只有中文。方案见方案文档。
+
+- `node build.mjs --freecell` 只生成 `dist-freecell/`（`index.html` 和 `freecell.js`），直接打开就能玩。
+- `src/freecell/rules.ts` 是规则，`solve.ts` 是求解器，`words.ts` 是文字，`main.ts` 是牌桌、操作、提示和存档。
+- 局号就是发牌的种子，1 到 5000。`pool.ts` 记着每个局号在三档难度下有没有解出来，没解出来的不发。改了 `deal()` 或求解器的规则，要重跑 `node tools/freecell/pool.mjs 5000`（四核约四分钟）。
+- 求解器分小份在主循环里跑，不用 Worker，所以放进受限的网页框里也能用。`can === false` 是搜完了所有走法，肯定赢不了；`null` 是到了上限，不知道，这时不提醒。
+- 提示走的是求解器找到的那条路（`plan`），照着走不会来回绕。
+- 存档只记局号和走过的每一步，打开时重走一遍；规则变了、对不上的存档会被丢掉。
+- 测试：`node test/freecell.mjs`，加 `rules`、`mouse`、`keys`、`pad` 或 `touch` 只跑一部分。真手机、Safari 和真手柄没测过。
+
 ## 回到顶部（24 人往上爬竞速）
 
 从网页最底下跳上去、爬上去，比谁最先到顶，名字暂定。2 到 24 人，除玩家外都是电脑；能选 10、20、30、50 层，四档电脑难度，以及“第一个人到顶后其他人还剩 10 秒”开或关。36 个角色只换样子。五种语言都写在 `words.ts`，外文名 Back to Top 只写在那里的 `NAME`；键盘、手柄和手机触屏都能玩。
