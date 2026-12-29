@@ -11,6 +11,7 @@
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
 // `node build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
+// `node build.mjs --merge` writes only dist-merge/, three lords and eight cities.
 // `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
 // `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
 // `node build.mjs --football` writes only dist-football/, the football match.
@@ -239,7 +240,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|merge)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -372,6 +373,27 @@ async function makePartners() {
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/partners/main.ts'], outfile: `${out}/partners.js`, plugins: [faces] });
+}
+
+// ---- three lords and eight cities ---------------------------------------------------------------------
+async function makeMerge() {
+  const out = 'dist-merge';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/merge.html', `${out}/index.html`);
+  const heroes = [...readFileSync('src/merge/data.ts', 'utf8').matchAll(/^  p\('(\w+)'/gm)].map((m) => m[1]);
+  const url = (file, type) => `data:${type};base64,${readFileSync(file).toString('base64')}`;
+  const pictures = Object.fromEntries(heroes.map((id) => [id, ['down-0', 'right-0', 'right-1', 'right-2', 'right-hit'].map((n) => url(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`, 'image/png'))]));
+  const parts = { name: 'parts', setup(b) {
+    b.onResolve({ filter: /^virtual:(marchers|font)$/ }, (a) => ({ path: a.path, namespace: 'parts' }));
+    b.onLoad({ filter: /.*/, namespace: 'parts' }, (a) => ({ contents: `export default ${JSON.stringify(a.path.endsWith('font') ? url('assets/merge/font.woff2', 'font/woff2') : pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/merge/main.ts'], outfile: `${out}/merge.js`, plugins: [parts] });
+}
+if (process.argv.includes('--merge')) {
+  await makeMerge();
+  console.log('built dist-merge');
+  process.exit();
 }
 
 if (process.argv.includes('--partners')) {
