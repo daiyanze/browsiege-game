@@ -23,6 +23,6 @@ iOS 和安卓共用的外壳（Capacitor 9），里面是“弹窗潮”“撤�
 
 ## 构建和测试
 
-`.github/workflows/app.yml` 构建并测试；iOS 要用云端 Mac，贵很多，提交说明里带 `[ios]` 才跑。`test/build.sh` 做一个会自测的版本和五个更新（好的、起不来的、被改过的、别人签名的、给别的外壳的），`test/app.mjs` 在模拟器上从头走一遍。
+`.github/workflows/app.yml` 构建并测试，只在 `app/` 或它自己变动时跑；只改了游戏代码时，要测就在 Actions 页手动启动（手动启动也会跑 iOS）。iOS 要用云端 Mac，贵很多，提交说明里带 `[ios]` 才跑。`test/build.sh` 做一个会自测的版本和五个更新（好的、起不来的、被改过的、别人签名的、给别的外壳的），`test/app.mjs` 在模拟器上从头走一遍。
 
 `android/sample.keystore` 是公开密码的测试签名，只为了新小样能覆盖安装旧小样。上架要另做签名。

@@ -1,10 +1,11 @@
 # The phone app: builds it, runs it on an emulator, and leaves the Android sample to be installed.
 # The iPhone part runs on a Mac, which costs far more, so only when the commit message has [ios] in it.
+# Changes to the games alone do not start it: twelve minutes for each would use up the free allowance in days.
 name: app
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['app/**', 'src/**', 'web/**', 'assets/**', 'build.mjs', '.github/workflows/app.yml']
+    paths: ['app/**', '.github/workflows/app.yml']
   workflow_dispatch:
 permissions:
   contents: read
