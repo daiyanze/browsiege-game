@@ -432,6 +432,22 @@ export const game = {
     // Written on the banner foes, which have room for about 15 Latin letters. Keep three.
     banners: ['全场 1 折 冲啊', '恭喜你中奖了', '点这里领礼物'],
   },
+  /** The same as further up, for a gamepad. The names of its buttons are filled in. */
+  pad: {
+    cityStart: '第 {n} 章 · 按 {view} 查看操作',
+    carBurning: '车要炸了，按 {north} 跳车！',
+    newMission: '✉ 你收到一条新私信，按 {up} 查看',
+    helpLines: [
+      '{move} 移动，推到底是奔跑。{rstick} 瞄准，{r2} 攻击。',
+      '{l1} {r1} 切换武器。{north} 上车下车，车里 {r2} 油门，{l2} 刹车和倒车，{east} 手刹。',
+      '{south} 互动：链接是高速入口，按钮是售货机，输入框是金库。',
+      '{up} 查看任务私信。图片、标题、按钮都能拆，文字能被打飞。',
+    ],
+    helpDim: '破坏只是视觉效果，不会真的点击或提交任何东西。按 {menu} 可以暂停或退出并还原页面。',
+    heroNote: '只换样子。各自的绝活在“弹窗潮”里用得上。{move} 可以换。',
+    heroLead: '选一个角色，{move} 可以换：',
+    itemTip: '移到物品上看说明',
+  },
 };
 
 export const options = {

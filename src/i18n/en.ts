@@ -408,6 +408,21 @@ export const game: GameText = {
     },
     banners: ['90% OFF! GO!', 'YOU WON!', 'FREE GIFT HERE'],
   },
+  pad: {
+    cityStart: 'Chapter {n} · Press {view} for the controls',
+    carBurning: 'The car is about to blow! Press {north} to jump out!',
+    newMission: '✉ You have a new message. Press {up} to read it',
+    helpLines: [
+      '{move} to walk, all the way to run. {rstick} to aim, {r2} to attack.',
+      '{l1} {r1} to switch weapons. {north} to get in or out of a car. In it, {r2} is the gas, {l2} brakes and reverses, {east} is the handbrake.',
+      '{south} to use things: links are highway ramps, buttons are vending machines, input boxes are vaults.',
+      '{up} to read job messages. Pictures, headings and buttons can be torn down, and words can be sent flying.',
+    ],
+    helpDim: 'The damage is only a visual effect. Nothing is really clicked or submitted. Press {menu} to pause, or to quit and restore the page.',
+    heroNote: 'Only the look changes here. Their tricks work in Popup Tide. Change with {move}.',
+    heroLead: 'Pick a hero. Change with {move}:',
+    itemTip: 'Move to an item to see what it does',
+  },
 };
 
 export const options: OptionsText = {

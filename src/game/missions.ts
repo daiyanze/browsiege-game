@@ -4,7 +4,7 @@
 import { Block, MTarget, Npc, dist, footDist } from './types';
 import { Rng } from '../engine';
 import { World, blockLabel } from './world';
-import { T, lang, say } from '../i18n/game';
+import { T, lang, pad, say } from '../i18n/game';
 import { Vars } from '../i18n/lang';
 
 export type Obj =
@@ -358,7 +358,7 @@ export class Missions {
       this.delay -= dt;
       if (this.delay <= 0) {
         m.state = 'offered';
-        this.host.toast(T.newMission, 'info');
+        this.host.toast(pad ? say(T.pad.newMission) : T.newMission, 'info');
       }
       return;
     }

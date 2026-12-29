@@ -5,6 +5,8 @@ import type { FoeKind, Kind } from './data';
 export type Animals = Record<Kind, [string, string]>;
 export interface Words {
   title: string; intro: string; keys: string;
+  /** The same on a gamepad, and a first hint for it. Names in braces become what is printed on its buttons. */
+  padKeys: string; padTip: string;
   /** The name of an animal, and what it does. */
   animals: Animals; foes: Record<FoeKind, string>;
   /** By the id of the level: its name, and a line about it. */
@@ -32,6 +34,8 @@ export interface Words {
 const zh: Words = {
   title: '守住首页',
   intro: '用动物和网页积木摆出迷宫，让弹窗绕远路，再把它们推进 404 坑。选一关开始。',
+  padKeys: '{l1} {r1} 选动物，{yes} 放下或拿起，{no} 取消，{west} 转向，{north} 升级，{l2} 卖掉，{r2} 开波，{view} 加速，{menu} 暂停',
+  padTip: '按 {l1} {r1} 选一只动物，移到空地上按 {yes} 放下。按 {yes} 也能拿起图片和卡片',
   keys: '空格开波，1 到 6 选动物，U 升级，R 转向，X 卖掉，F 加速，Esc 暂停',
   animals: {
     badger: ['蜜獾', '砸周围一圈，一次打一群'],
@@ -122,6 +126,8 @@ const zh: Words = {
 const en: Words = {
   title: 'Hold the Homepage',
   intro: 'Build a maze out of animals and pieces of the page, send the popups the long way round, then shove them into a 404 pit. Pick a level.',
+  padKeys: '{l1} {r1} pick an animal, {yes} place or lift, {no} cancel, {west} turn, {north} upgrade, {l2} sell, {r2} start a wave, {view} faster, {menu} pause',
+  padTip: 'Pick an animal with {l1} {r1}, move to an empty spot and press {yes}. {yes} also lifts pictures and cards',
   keys: 'Space starts a wave, 1 to 6 pick an animal, U upgrade, R turn, X sell, F faster, Esc pause',
   animals: {
     badger: ['Honey badger', 'Smashes everyone around it at once'],
@@ -212,6 +218,8 @@ const en: Words = {
 const fr: Words = {
   title: 'Défendez l’accueil',
   intro: 'Construisez un labyrinthe avec des animaux et des morceaux de page, rallongez la route des pop-\u2060ups, puis poussez-les dans un trou 404. Choisissez un niveau.',
+  padKeys: '{l1} {r1} choisir un animal, {yes} poser ou soulever, {no} annuler, {west} tourner, {north} améliorer, {l2} vendre, {r2} lancer la vague, {view} accélérer, {menu} pause',
+  padTip: 'Choisissez un animal avec {l1} {r1}, allez sur une case vide et appuyez sur {yes}. {yes} soulève aussi images et fiches',
   keys: 'Espace lance la vague, 1 à 6 choisissent un animal, U améliorer, R tourner, X vendre, F accélérer, Échap pause',
   animals: {
     badger: ['Ratel', 'Frappe tout le monde autour de lui d’un coup'],
@@ -302,6 +310,8 @@ const fr: Words = {
 const de: Words = {
   title: 'Rettet die Startseite',
   intro: 'Bau aus Tieren und Teilen der Seite ein Labyrinth, schick die Pop-\u2060ups auf Umwege und stoß sie in eine 404-Grube. Wähle ein Level.',
+  padKeys: '{l1} {r1} Tier wählen, {yes} setzen oder anheben, {no} abbrechen, {west} drehen, {north} verbessern, {l2} verkaufen, {r2} Welle starten, {view} schneller, {menu} Pause',
+  padTip: 'Wähl mit {l1} {r1} ein Tier, geh auf ein freies Feld und drück {yes}. Mit {yes} hebst du auch Bilder und Karten an',
   keys: 'Leertaste startet die Welle, 1 bis 6 wählen ein Tier, U verbessern, R drehen, X verkaufen, F schneller, Esc Pause',
   animals: {
     badger: ['Honigdachs', 'Trifft alle ringsum auf einmal'],
@@ -392,6 +402,8 @@ const de: Words = {
 const pt: Words = {
   title: 'Defenda a página inicial',
   intro: 'Monte um labirinto com bichos e pedaços da página, faça os pop-\u2060ups darem a volta e empurre todos para um buraco 404. Escolha uma fase.',
+  padKeys: '{l1} {r1} escolhem um bicho, {yes} põe ou levanta, {no} cancela, {west} vira, {north} melhora, {l2} vende, {r2} começa a onda, {view} acelera, {menu} pausa',
+  padTip: 'Escolha um bicho com {l1} {r1}, vá até um espaço vazio e aperte {yes}. {yes} também levanta imagens e cartões',
   keys: 'Espaço começa a onda, 1 a 6 escolhem um bicho, U melhorar, R virar, X vender, F acelerar, Esc pausa',
   animals: {
     badger: ['Ratel', 'Acerta todos em volta de uma vez'],
