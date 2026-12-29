@@ -1,10 +1,10 @@
 # 手机 App（小样）
 
-iOS 和安卓共用的外壳（Capacitor 9），里面是“弹窗潮”“撤离 404”“守住首页”。游戏文件打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里；App 的事都在 `src/shell.ts` 里，它是每一页的第一个脚本。
+iOS 和安卓共用的外壳（Capacitor 9），里面是官网上的 14 款游戏，名单、颜色、文字在 `games.json`。游戏文件打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里；App 的事都在 `src/shell.ts` 里，它是每一页的第一个脚本。
 
-- `node build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `build.mjs` 的 `makeApp()` 和 `web/index.html`、`src/home.ts` 各加一处。
+- `node build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `games.json` 加一条，在 `build.mjs` 末尾的 `makeApp()` 里加上它的构建函数。`way` 写 `landscape` 或 `portrait` 就锁住方向。标题用得意黑的字表 `web/fonts/smiley.woff2`，它和官网 `site/home/` 里的是同一个文件，新标题有新字时要一起换。
 - `src/saves.ts`：存档仍写 localStorage，同时抄一份到系统存储，网页存储被系统清掉时由首页补回来。
-- `src/shell.ts`：语言、震动、返回键（游戏中先暂停，再按回首页）、“弹窗潮”锁竖屏。
+- `src/shell.ts`：语言、震动、返回键（游戏中先暂停，再按回首页；不能暂停的先提醒一次）、按 `games.json` 锁横竖屏。它靠这些约定控制游戏：进行中 body 带 `playing`（“占线”是 `on`），暂停按钮是 `#hold` 或 `#pause`（是 `section` 时它是暂停面板），都没有就按 P 键，暂停面板是 `#paused` 或 `#pause`，结束面板是 `#done`。
 - `app.json`：版本号、外壳号 `shell`、更新地址。
 
 ## 热更新
@@ -22,6 +22,8 @@ iOS 和安卓共用的外壳（Capacitor 9），里面是“弹窗潮”“撤�
 私钥不能进仓库：拿到它就能给所有手机换代码。`keys/update-public.pem` 现在是**小样用的**；上架前用 `node tools/keys.mjs <文件夹>` 重做一对。公钥编在 App 里，换了之后旧 App 收不到更新。
 
 ## 构建和测试
+
+`node app/test/home.mjs`（先 `node build.mjs --app`）一分钟内在手机尺寸的浏览器里查：五种语言的首页放得下，触屏、手柄、键盘都能选游戏，每款能开、按返回先暂停再离开。改了 `app/` 或加了游戏先跑它，再上模拟器。
 
 `.github/workflows/app.yml` 构建并测试，只在 `app/` 或它自己变动时跑；只改了游戏代码时，要测就在 Actions 页手动启动（手动启动也会跑 iOS）。iOS 要用云端 Mac，贵很多，提交说明里带 `[ios]` 才跑。`test/build.sh` 做一个会自测的版本和五个更新（好的、起不来的、被改过的、别人签名的、给别的外壳的），`test/app.mjs` 在模拟器上从头走一遍。
 
