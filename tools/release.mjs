@@ -1,6 +1,7 @@
-// Releases the game. .github/workflows/release.yml runs the three steps in this order; see README, "发布".
+// Releases the game. .github/workflows/release.yml runs the steps in this order; see README, "发布".
 //   node tools/release.mjs check     is there a version to release? Writes go=true or go=false for the workflow
-//   node tools/release.mjs pack      dist/ into dist-release/: the zip and its checksum
+//   node tools/release.mjs apk       the Android app, signed
+//   node tools/release.mjs pack      the extension from dist/ and the app into dist-release/, with their checksums
 //   node tools/release.mjs publish   the tag here, the release page in the public repository
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -43,7 +44,7 @@ function check() {
   };
   if (!/^\d+\.\d+\.\d+$/.test(version)) stop(`package.json: ${version} is not a version like 0.19.0`);
   const lock = json('package-lock.json');
-  for (const [file, v] of [['static/manifest.json', json('static/manifest.json').version], ['package-lock.json', lock.version], ['package-lock.json (packages)', lock.packages[''].version]]) {
+  for (const [file, v] of [['static/manifest.json', json('static/manifest.json').version], ['app/app.json', json('app/app.json').version], ['package-lock.json', lock.version], ['package-lock.json (packages)', lock.packages[''].version]]) {
     if (v !== version) stop(`package.json says ${version}, ${file} says ${v}`);
   }
   if (!existsSync(notes)) {
@@ -59,6 +60,44 @@ function check() {
   answer(true, `${tag} is new`);
 }
 
+const APK = 'app/android/app/build/outputs/apk/release/app-release.apk';
+/** What the APK says about itself: its version and the fingerprint of the key it is signed with. */
+function look() {
+  const dir = `${process.env.ANDROID_HOME}/build-tools`;
+  const tools = `${dir}/${readdirSync(dir).filter((d) => /^[\d.]+$/.test(d)).sort((a, b) => (newer(a, b) ? 1 : -1)).pop()}`;
+  const [, code, name] = /versionCode='(\d+)' versionName='([^']+)'/.exec(execFileSync(`${tools}/aapt2`, ['dump', 'badging', APK], { encoding: 'utf8' }));
+  const [, cert] = /certificate SHA-256 digest: (\w+)/.exec(execFileSync(`${tools}/apksigner`, ['verify', '--print-certs', APK], { encoding: 'utf8' }));
+  return { code, name, cert };
+}
+
+function apk() {
+  // ANDROID_SIGNING is one line, the password and the key store in base64: password:base64
+  const secret = (process.env.ANDROID_SIGNING || '').trim();
+  const releasing = process.env.GITHUB_REF === 'refs/heads/main';
+  if (!secret && releasing) stop('The secret ANDROID_SIGNING is missing: without it the app cannot be signed');
+  const env = { ...process.env, ANDROID_SIGNING: '', APP_BUILD: '' };
+  const store = `${process.env.RUNNER_TEMP || '/tmp'}/release.p12`;
+  if (secret) {
+    const cut = secret.indexOf(':');
+    writeFileSync(store, Buffer.from(secret.slice(cut + 1), 'base64'), { mode: 0o600 });
+    Object.assign(env, { APP_KEYSTORE: store, APP_KEYSTORE_PASSWORD: secret.slice(0, cut) });
+    if (process.env.GITHUB_ACTIONS) console.log(`::add-mask::${env.APP_KEYSTORE_PASSWORD}`);
+  }
+  try {
+    const run = (cwd, cmd, ...args) => execFileSync(cmd, args, { cwd, env, stdio: 'inherit' });
+    run('.', 'node', 'build.mjs', '--app');
+    run('app', 'npx', 'cap', 'sync', 'android');
+    run('app/android', './gradlew', '--no-daemon', '-q', 'assembleRelease');
+  } finally {
+    rmSync(store, { force: true });
+  }
+  const { code, name, cert } = look();
+  if (name !== version) stop(`The app is ${name}, not ${version}`);
+  const ours = cert === readFileSync('app/keys/android-cert.sha256', 'utf8').trim();
+  if (secret && !ours) stop(`The app is signed with another key than app/keys/android-cert.sha256 names: ${cert}`);
+  console.log(`${name} (${code}), signed ${ours ? 'for release' : 'as a sample, because ANDROID_SIGNING is not set'}`);
+}
+
 function pack() {
   const built = json('dist/manifest.json').version;
   if (built !== version) stop(`dist/ is ${built}, not ${version}: build it again`);
@@ -68,6 +107,7 @@ function pack() {
   cpSync('dist', `${OUT}/browsiege`, { recursive: true });
   execFileSync('zip', ['-q', '-X', '-9', '-r', `browsiege-${version}.zip`, 'browsiege'], { cwd: OUT });
   rmSync(`${OUT}/browsiege`, { recursive: true });
+  cpSync(APK, `${OUT}/browsiege-${version}.apk`);
   const sums = readdirSync(OUT).map((f) => `${createHash('sha256').update(readFileSync(`${OUT}/${f}`)).digest('hex')}  ${f}\n`).join('');
   writeFileSync(`${OUT}/SHA256SUMS.txt`, sums);
   console.log(sums.trim());
@@ -90,8 +130,8 @@ function publish() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `[Browsiege ${version}](${url})\n`);
 }
 
-const step = { check, pack, publish }[process.argv[2]];
-if (!step) stop('check, pack or publish?');
+const step = { check, apk, pack, publish }[process.argv[2]];
+if (!step) stop('check, apk, pack or publish?');
 try {
   step();
 } catch (e) {

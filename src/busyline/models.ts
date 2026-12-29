@@ -1,8 +1,9 @@
 // The cars of "占线", put together from blocks: a scroll bar with tracks, a bookmark on wheels, an
 // installer with its progress, a shortcut to ride on, a waiting ring that lifts something, and the
-// folded paper of a send button. Also what flies out of them.
+// folded paper of a send button. Also a router on wheels that opens into the station of a team, the
+// truck that brings parcels of data there, and what flies out of them.
 import type { Blocks } from '../engine/solid';
-import { CAR } from './data';
+import { CAR, HAUL } from './data';
 import type { Car, Mount } from './cars';
 import { TEAM_COLOR } from './paint';
 
@@ -78,6 +79,42 @@ export function drawCar(b: Blocks, c: Car, k: number, dt: number, pose: { x: num
       for (const s of [-1, 1]) { p(s * 1.7, 0.99, -1.76, 1, 0.09, 0.4, team); p(s * 0.62, 1.15, -1.72, 0.08, 0.5, 0.5, team); p(s * 0.55, 0.2, -0.7, 0.14, 0.4, 0.4, TYRE); }
       p(0, 0.2, 1.1, 0.14, 0.4, 0.4, TYRE); p(0, 1.12, 0.35, 0.42, 0.32, 0.8, GLASS); p(0, 1.1, -0.5, 0.42, 0.26, 0.6, DARK);
       p(0, 0.9, -2.15, 0.36, 0.3, 0.12, busy ? '#ffd37a' : DARK);
+      break;
+    }
+    case 'base': {
+      for (const x of [-0.92, 0.92]) for (const z of [1.45, -0.55, -1.45]) wheel(x, z, 0.44, 0.3);
+      p(0, 0.62, 0, 1.6, 0.4, 4.1, DARK); p(0, 1.1, -0.65, 1.95, 0.75, 2.8, WHITE); p(0, 1.5, -0.65, 1.8, 0.1, 2.65, PALE);
+      // The cabin, and the lights of a router along the box.
+      p(0, 1.1, 1.45, 1.8, 0.75, 1.1, '#4d5b7c'); p(0, 1.55, 1.3, 1.6, 0.3, 0.8, '#6b7a9e'); p(0, 1.35, 2.01, 1.5, 0.42, 0.06, GLASS); p(0, 0.75, 2.05, 1.5, 0.16, 0.08, team);
+      for (const x of [-0.99, 0.99]) { p(x, 0.85, -0.65, 0.05, 0.2, 2.7, team); for (let i = 0; i < 5; i++) p(x, 1.22, -1.65 + i * 0.5, 0.05, 0.13, 0.2, busy && Math.floor(now * 0.7 + i * 1.7) % 3 ? '#5dff8f' : i % 2 ? '#ffe14d' : '#8b98b5'); }
+      // Its aerials lie folded on the roof.
+      for (const x of [-0.6, 0, 0.6]) { p(x, 1.62, -0.6, 0.14, 0.14, 2.5, DARK); p(x, 1.68, -1.75, 0.22, 0.24, 0.24, STEEL); }
+      p(0, 1.25, -2.08, 1.2, 0.4, 0.06, team);
+      break;
+    }
+    case 'truck': {
+      for (const x of [-0.78, 0.78]) { wheel(x, 1.25, 0.42, 0.28); wheel(x, -0.75, 0.42, 0.28); wheel(x, -1.5, 0.42, 0.28); }
+      p(0, 0.62, -0.1, 1.4, 0.25, 3.8, DARK); p(0, 1, 1.55, 1.6, 0.6, 0.8, '#6f8f78'); p(0, 1.35, 0.72, 1.6, 0.9, 0.1, '#5f7a68'); p(0, 1.5, 1.4, 1.4, 0.45, 0.05, GLASS); p(0, 0.95, 1.98, 0.9, 0.3, 0.05, team);
+      for (const x of [-0.55, 0.55]) p(x, 1, 1.98, 0.22, 0.18, 0.06, '#ffe9a8');
+      p(0, 0.85, -0.7, 1.7, 0.14, 2.5, '#5f7a68');
+      for (const x of [-0.83, 0.83]) { p(x, 1.05, -0.7, 0.06, 0.3, 2.5, '#6f8f78'); p(x * 1.02, 1.05, -0.7, 0.06, 0.12, 1.6, team); }
+      // One can see how much is on it.
+      const n = Math.ceil((c.load / HAUL.load) * 8);
+      for (let i = 0; i < n; i++) { const x = i % 2 ? 0.38 : -0.38, z = -0.1 - (Math.floor(i / 2) % 3) * 0.62, y = i < 6 ? 1.2 : 1.76; p(x, y, z, 0.66, 0.54, 0.56, i % 3 ? '#c8a56a' : '#dcbb80'); p(x, y + 0.275, z, 0.14, 0.02, 0.56, '#f3e3bd'); }
+      break;
+    }
+    case 'station': {
+      spin.set(c.id, was + dt * 2.2);
+      p(0, 0.2, 0, 3.2, 0.4, 3.2, '#4d5b7c'); p(0, 0.95, 0, 2.5, 1.15, 2.5, WHITE); p(0, 1.56, 0, 2.6, 0.1, 2.6, PALE);
+      for (const s of [-1, 1]) { p(s * 1.28, 0.62, 0, 0.05, 0.22, 2.5, team); p(0, 0.62, s * 1.28, 2.5, 0.22, 0.05, team); for (let i = 0; i < 5; i++) { const on = Math.floor(was * 1.6 + i * 1.7 + s) % 3 ? '#5dff8f' : '#ffe14d'; p(s * 1.28, 1.15, -0.9 + i * 0.45, 0.05, 0.16, 0.2, on); p(-0.9 + i * 0.45, 1.15, s * 1.28, 0.2, 0.16, 0.05, on); } }
+      // The mast with three aerials around it, and the bows of a signal that come and go.
+      p(0, 3.4, 0, 0.26, 3.7, 0.26, STEEL); p(0, 5.3, 0, 0.5, 0.3, 0.5, team);
+      for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { p(x, 2.6, z, 0.16, 2, 0.16, DARK); p(x, 3.65, z, 0.26, 0.26, 0.26, STEEL); }
+      const now3 = Math.floor(was * 0.9) % 4;
+      for (let i = 0; i < 3; i++) if (i < now3) for (const s of [-1, 1]) { const r = 0.6 + i * 0.42, h = 0.5 + i * 0.42; p(s * r, 5.3, 0, 0.12, h, 0.12, '#ffe14d'); p(s * (r - 0.1), 5.3 + h / 2 + 0.05, 0, 0.12, 0.16, 0.12, '#ffe14d'); p(s * (r - 0.1), 5.3 - h / 2 - 0.05, 0, 0.12, 0.16, 0.12, '#ffe14d'); }
+      // Parcels beside it for what is in store.
+      const n = Math.ceil((c.load / HAUL.most) * 6);
+      for (let i = 0; i < n; i++) p(-1 + i * 0.4, 1.8 + (i % 2) * 0.02, 0.95, 0.36, 0.36, 0.36, i % 2 ? '#c8a56a' : '#dcbb80');
       break;
     }
   }

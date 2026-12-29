@@ -22,8 +22,8 @@ export const RULES = {
   back: 8, safe: 2,
   /** Seconds without a hit until one gets better, and how much of the body's strength comes back in a second. */
   rest: 7, heal: 12,
-  /** At a point of one's own, or at the start, there is a new magazine every so many seconds, and something to throw. */
-  ammo: 2.5, toss: 14,
+  /** At the start, at a station and at a box one gets one thing after the other, every so many seconds. */
+  supply: 1.2,
   /** Hurt in a second within the start of the others. */
   alien: 30,
 };
@@ -37,6 +37,9 @@ export const SQUAD = 4;
 /** Running: faster, but the weapon is down and needs a moment. */
 export const RUN = { pace: 1.45, ready: 0.22 };
 
+/** Falling: from how high above what is below a parachute opens by itself, and from what height on a landing without one hurts, for each cell more. Five floors are 11 cells. */
+export const FALL = { chute: 3, free: 2.5, hurt: 10.5 };
+
 /** What one of these does is told in words.ts. */
 export const GEAR = ['armor', 'helmet', 'night', 'tool'] as const;
 export type Gear = (typeof GEAR)[number];
@@ -44,8 +47,8 @@ export type Gear = (typeof GEAR)[number];
 export const HEAVY = 0.95;
 /** How far the tool shows pins of the others, and the seconds it takes to lift one. */
 export const TOOL = { r: 6, near: 1.3, secs: 0.8 };
-/** How many of a kind one carries. */
-export const CARRY: Record<TossId, number> = { errorNade: 1, whitePage: 1, mosaic: 1, pinMine: 2 };
+/** How many things to throw one carries. Only an assault comes in with it. */
+export const CARRY = 1;
 /** Pins of one person that lie around at once. */
 export const PINS = 4;
 
@@ -57,17 +60,35 @@ export type Job = (typeof JOBS)[number];
 export const SHELF: Record<Job, Gun['shelf']> = { assault: 'rifles', medic: 'smgs', support: 'machine', engineer: 'shotguns', sniper: 'snipers' };
 export const FITS = { dmg: 1.15, reload: 0.75 };
 export const JOB = {
-  /** What an assault can throw more, and how much sooner the gun is up after a run. */
-  assault: { toss: 1, ready: 0.4 },
+  /** How much sooner the gun of an assault is up after a run. */
+  assault: { ready: 0.4 },
   /** How far a medic helps, how much strength that is in a second, and how long nobody may have hit them. */
   medic: { r: 5, heal: 7, calm: 1.5 },
-  /** A supporter hands out a magazine to those around every so many seconds, and something to throw. */
-  support: { r: 5, ammo: 6, toss: 24 },
   /** What an engineer mends in a second, and from how far. */
   engineer: { mends: 80, r: 1.6 },
   /** How much of a shot others hear of a sniper. It does not show on the map either. */
   sniper: { heard: 0.5 },
 };
+
+/** What each job has for itself, on one key. All but the glass run out. */
+export const ITEMS = { assault: 'boost', medic: 'shock', support: 'box', engineer: 'cover', sniper: 'glass' } as const;
+export type Item = (typeof ITEMS)[Job];
+export const ITEM = {
+  /** Seconds it lasts and how much faster one walks and runs. */
+  boost: { n: 2, secs: 10, pace: 1.15 },
+  /** Seconds between two, how far it reaches, and the strength that somebody gets up with. */
+  shock: { n: 3, cool: 10, r: 2, hp: 50 },
+  /** How far a box helps, and what is in it. */
+  box: { n: 1, r: 5, holds: 40 },
+  /** Seconds to build one, how wide it is, and how many of one person stand at once. */
+  cover: { n: 2, secs: 3, wide: 3, most: 4 },
+  /** Seconds on somebody until all know of them, for how long then, how far it reaches, and how far it opens. The scope of a rifle takes longer. */
+  glass: { n: 0, secs: 0.5, scope: 1, shows: 10, far: 70, zoom: 14 },
+};
+/** Whoever goes down can be helped up for so many seconds. The computer's players wait for a medic who is that near. */
+export const DOWN = { secs: 30, near: 20 };
+/** What each thing takes out of a box. */
+export const COST = { magazine: 1, toss: 3, rocket: 4, boost: 3, shock: 5, cover: 5, box: 20, glass: 0 };
 
 export interface Kit { job: Job; main: GunId; pistol: GunId; toss: TossId; gear: Gear }
 export const KIT: Kit = { job: 'assault', main: 'patcher', pistol: 'tabGun', toss: 'errorNade', gear: 'armor' };
@@ -81,7 +102,7 @@ const built = { slot: 1, shelf: null, price: 0, head: 1, bite: 0.8, spare: 0, ru
 const none = { ...built, dmg: 0, cd: 0, mag: 0, reload: 0, spread: 0, noise: 'throw', tone: 1, color: '#fff' } as const;
 export const GUNS: Record<Arm, Gun> = {
   ...OWNED,
-  rocket: { ...built, slot: 1, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 2, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
+  rocket: { ...built, slot: 1, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 1, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
   topGun: { ...built, dmg: 19, cd: 0.11, mag: 60, reload: 3.2, auto: true, spread: 0.012, far: 34, noise: 'rifle', tone: 0.75, color: '#ffe0b8' },
   autoGun: { ...built, dmg: 38, cd: 0.24, mag: 16, reload: 2.6, auto: true, spread: 0.006, far: 45, noise: 'heavy', tone: 0.8, color: '#ffc48a' },
   cannon: { ...built, dmg: 115, cd: 0.5, mag: 1, reload: 2.8, spread: 0.002, noise: 'snipe', tone: 0.55, color: '#ffe14d' },
@@ -102,20 +123,22 @@ export const BURSTS: Partial<Record<Arm, { v: number; drop: number; r: number; c
 };
 /** What a bullet does to a wall and to what lies around, as a share of what it does to a body. */
 export const CHIPS = { wall: 0.03, piece: 0.1, autoWall: 0.7 };
-export const spareOf = (g: Arm): number => (g === 'rocket' ? 2 : GUNS[g].mag * (GUNS[g].shelf === 'machine' || GUNS[g].slot === 2 ? 1 : 2));
+/** One magazine more for a main gun, half of one for the large ones, none for a pistol. */
+export const spareOf = (g: Arm): number => (g === 'rocket' ? 1 : GUNS[g].slot === 2 ? 0 : Math.ceil(GUNS[g].mag * (GUNS[g].shelf === 'machine' ? 0.5 : 1)));
 
 // ---- cars, and what flies --------------------------------------------------------------------------
 
 export const CARS = ['bike', 'jeep', 'apc', 'tank', 'heli', 'plane'] as const;
-export type CarKind = (typeof CARS)[number];
+/** What there is besides those that fight: one that becomes the team's station, that station, and what brings things to it. */
+export type CarKind = (typeof CARS)[number] | 'base' | 'truck' | 'station';
 /** `at` is where its person sits: to the right, up and ahead of the middle. Whoever sits in the `open` can be shot, and shoots with own weapons unless there is a gun. */
 export interface Seat { at: [right: number, up: number, ahead: number]; open?: boolean; guns?: Arm[]; /** Where that gun turns, how long it is and how fast it follows. */ gun?: { at: [number, number, number]; long: number; turn: number } }
 export interface CarType {
   hp: number; /** Cells in a second, how soon it gets there, and how fast it turns. */ top: number; gain: number; turn: number;
   long: number; wide: number; tall: number;
   /** Share of a bullet's damage that gets through. */
-  soft: number; /** What it does to a wall when it drives into it. */ smash: number;
-  air?: 'heli' | 'plane'; seats: Seat[]; /** Seconds until there is another one. */ back: number;
+  soft: number; /** Share of what bursts that gets through, all of it if there is none. */ hard?: number; /** What it does to a wall when it drives into it. */ smash: number;
+  air?: 'heli' | 'plane'; seats: Seat[]; /** Seconds until there is another one, or 0 for never. */ back: number;
 }
 const TOP = { turn: 7 };
 export const CAR: Record<CarKind, CarType> = {
@@ -140,11 +163,24 @@ export const CAR: Record<CarKind, CarType> = {
     hp: 380, top: 23, gain: 0.55, turn: 1.15, long: 4.2, wide: 1.4, tall: 1.2, soft: 0.35, smash: 0, air: 'plane', back: 45,
     seats: [{ at: [0, 0.35, 0.4], guns: ['planeGun', 'bomb'], gun: { at: [0, 0.6, 1.6], long: 0.8, ...TOP } }, { at: [0, 0.35, -0.5], guns: ['topGun'], gun: { at: [0, 1.25, -0.6], long: 0.6, ...TOP } }],
   },
+  base: { hp: 1200, top: 7, gain: 0.8, turn: 1.5, long: 4.2, wide: 2.1, tall: 1.9, soft: 0.04, smash: 120, back: 0, seats: [{ at: [-0.45, 0.6, 1.3] }, { at: [0.45, 0.6, 1.3] }, { at: [-0.45, 0.6, 0.3] }, { at: [0.45, 0.6, 0.3] }] },
+  truck: { hp: 450, top: 9.5, gain: 1, turn: 1.8, long: 4, wide: 1.8, tall: 1.7, soft: 0.3, smash: 40, back: 40, seats: [{ at: [-0.4, 0.6, 1.2], open: true }, { at: [0.4, 0.6, 1.2], open: true }, { at: [0, 0.75, -1.5], open: true }] },
+  station: { hp: 1800, top: 0, gain: 0, turn: 0, long: 3.2, wide: 3.2, tall: 3, soft: 0.03, hard: 0.3, smash: 0, back: 0, seats: [] },
 };
-/** How many of each a team has, by its size. */
-export const GARAGE: Record<number, Record<CarKind, number>> = {
+/** How many of each a team has, by its size. Trucks and the base are there in every match. */
+export const GARAGE: Record<number, Record<(typeof CARS)[number], number>> = {
   8: { bike: 1, jeep: 1, apc: 1, tank: 1, heli: 1, plane: 1 }, 16: { bike: 2, jeep: 2, apc: 1, tank: 1, heli: 1, plane: 1 },
   24: { bike: 2, jeep: 3, apc: 1, tank: 2, heli: 1, plane: 1 }, 32: { bike: 3, jeep: 3, apc: 2, tank: 2, heli: 1, plane: 2 },
+};
+export const TRUCKS = (size: number): number => (size > 16 ? 2 : 1);
+/** The base becomes a station, and trucks bring things there. */
+export const HAUL = {
+  /** Seconds that putting it up, loading and unloading take, and how far from a flag of one's own the base may stand for it. */
+  secs: 5, reach: 12,
+  /** How far a station hands things out, what is in it at first and at most, and what a truck takes. */
+  r: 6, first: 50, most: 200, load: 100,
+  /** Seconds a truck waits somewhere without anybody, and that a base waits for a player before the computer takes it. */
+  left: 90, wait: 20,
 };
 export const DRIVE = {
   /** From how far one gets in, and how long a car waits for somebody away from home. */
@@ -160,6 +196,8 @@ export const DRIVE = {
 /** How far the computer's players see and shoot, through eyes and when the player looks from above and has only so much on screen. */
 export const SIGHT = { eyes: 32, above: 15 };
 /** What somebody hears of the others, in cells: shots, and steps. Those who duck make none. */
+/** How far one sees the mark over an enemy whom no sniper has found, and over a car. */
+export const MARK = { far: 15, car: 30 };
 export const HEARD = { shot: 20, step: 7 };
 /** How good the computer's players are. With so many of them around, each is a worse shot than in the unpacking. */
 export const SKILLS = {
