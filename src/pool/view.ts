@@ -27,7 +27,7 @@ export interface Picture {
   balls: Ball[]; radius: number; guide: Guide | null; rings: { x: number; y: number; hot: boolean }[];
   cue: { x: number; y: number; angle: number; back: number; side: number; high: number } | null;
   /** Where the camera stands behind: the white one and the way it is aimed. */
-  behind: { x: number; y: number; angle: number }; tilt: number;
+  behind: { x: number; y: number; angle: number; /** Looking around, on top of that. */ turned: number; /** How far away, 1 as usual. */ back: number }; tilt: number;
 }
 export interface Insets { t: number; r: number; b: number; l: number }
 
@@ -105,7 +105,7 @@ export class View {
   private w = 1;
   private h = 1;
   eye: Eye = { x: 0, y: 60, z: 0, yaw: 0, pitch: -Math.PI / 2, fov: 30 };
-  private follow = { x: 0, y: 0, angle: 0, tilt: 0.4 };
+  private follow = { x: 0, y: 0, angle: 0, tilt: 0.4, back: 1 };
   private fresh = true;
   /** How many pixels a unit is, from above. */
   scale = 1;
@@ -276,7 +276,7 @@ export class View {
     return upright ? { x: oy, y, z: -ox, yaw: Math.PI / 2, pitch: -Math.PI / 2, fov } : { x: -ox, y, z: -oy, yaw: 0, pitch: -Math.PI / 2, fov };
   }
   private behind(): Eye {
-    const { follow: f } = this, tall = this.h > this.w, far = (tall ? 7.5 : 6) + f.tilt * 5, c = Math.cos(f.tilt), a = f.angle;
+    const { follow: f } = this, tall = this.h > this.w, far = ((tall ? 7.5 : 6) + f.tilt * 5) * f.back, c = Math.cos(f.tilt), a = f.angle;
     return { x: f.x * U - Math.cos(a) * far * c, y: 0.4 + far * Math.sin(f.tilt), z: f.y * U - Math.sin(a) * far * c, yaw: a + Math.PI / 2, pitch: -f.tilt * 0.86 + (tall ? 0.02 : 0.1), fov: tall ? 66 : 50 };
   }
   /** The place on the cloth, in metres, under a point of the window. */
@@ -300,10 +300,11 @@ export class View {
   draw(p: Picture, dt: number): void {
     const { stage, balls, flat, lines, t } = this, r = p.radius * U, near = (a: number, k: number) => a * (1 - Math.exp(-dt * k));
     // The camera glides after the white one, and turns with the aim at once.
-    const f = this.follow, turn = p.behind.angle - f.angle, short = turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2, all = this.fresh ? 1 : 0;
+    const f = this.follow, turn = p.behind.angle + p.behind.turned - f.angle, short = turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2, all = this.fresh ? 1 : 0;
     const moved = Math.hypot(p.behind.x - f.x, p.behind.y - f.y) > 0.002;
     f.x += all ? p.behind.x - f.x : near(p.behind.x - f.x, 5); f.y += all ? p.behind.y - f.y : near(p.behind.y - f.y, 5);
     f.angle += all || (!moved && Math.abs(short) < 0.12) ? short : near(short, moved ? 5 : 12);
+    f.back += all ? p.behind.back - f.back : near(p.behind.back - f.back, 12);
     f.tilt += all ? p.tilt - f.tilt : near(p.tilt - f.tilt, 12);
     const want = this.deep ? 1 : 0;
     this.depth = all ? want : want > this.depth ? Math.min(want, this.depth + dt * 1.8) : Math.max(want, this.depth - dt * 1.8);

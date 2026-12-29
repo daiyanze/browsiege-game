@@ -143,8 +143,10 @@ if (only !== 'rules') {
     await toStep(page, ['roll']); n = await get(page); check('keys: spin and a shot', n.side > 0.2 && n.shots === 2, n.side.toFixed(2));
     await page.keyboard.press('Escape'); const paused = (await get(page)).mode; await page.click('#on');
     check('pause and on again', paused === 'pause' && (await get(page)).mode === 'play');
-    await page.keyboard.press('Escape'); await page.waitForTimeout(500); await page.reload(); await start(page);
-    check('what was chosen is kept', await page.evaluate(() => pool.set.kind === 'eight' && pool.set.two && pool.set.deep), await page.evaluate(() => JSON.stringify([pool.set, localStorage.getItem('pool')])));
+    await page.keyboard.press('Escape'); 
+    // A second page, as what a page from a file has kept is sometimes not there yet when it is loaded again at once.
+    const next = await c.newPage(); await next.goto(url); await start(next);
+    check('what was chosen is kept', await next.evaluate(() => pool.set.kind === 'eight' && pool.set.two && pool.set.deep));
     await c.close();
   }
   if (part('camera')) await Promise.all(['roll', 'aim'].map(async (when) => {
@@ -158,6 +160,30 @@ if (only !== 'rules') {
     check(`the camera stands still after a change of view (${when})`, all.every((d) => d < 0.002), all.map((d) => d.toFixed(4)).join(' '));
     await c.close();
   }));
+  if (part('camera')) {
+    // In depth one looks around while the balls roll: with a mouse, with keys and with a finger. The shot stays as it is.
+    for (const touch of [false, true]) {
+      const [c, page] = await open({ viewport: { width: 640, height: 480 }, hasTouch: touch, isMobile: touch }, { kind: 'nine', two: true, deep: true });
+      await page.goto(url); await start(page); await page.evaluate(() => pool.begin(5)); await page.waitForTimeout(400);
+      await page.evaluate(() => pool.strike(0.9)); await toStep(page, ['roll']);
+      const see = () => page.evaluate(() => ({ yaw: pool.view.eye.yaw, pitch: pool.view.eye.pitch, aim: pool.aim.angle, step: pool.step, y: pool.view.eye.y }));
+      const a = await see();
+      if (touch) {
+        const cdp = await c.newCDPSession(page), send = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] });
+        await send('touchStart', 200, 250); for (let i = 1; i <= 5; i++) await send('touchMove', 200 + i * 25, 250 + i * 10); await send('touchEnd');
+      } else { await page.mouse.move(200, 250); await page.mouse.move(400, 300, { steps: 4 }); }
+      await page.waitForTimeout(500); const b = await see();
+      check(`${touch ? 'touch' : 'mouse'}: one looks around while they roll`, b.step === 'roll' && Math.abs(b.yaw - a.yaw) > 0.2 && Math.abs(b.pitch - a.pitch) > 0.02 && a.aim === b.aim, `${b.step} ${(b.yaw - a.yaw).toFixed(2)} ${(b.pitch - a.pitch).toFixed(2)}`);
+      if (!touch) {
+        await page.mouse.wheel(0, 300); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(500); await page.keyboard.up('ArrowRight'); const d = await see();
+        check('keys turn it too, and the wheel goes further away', d.yaw - b.yaw > 0.1 && d.y > b.y + 0.2, `${(d.yaw - b.yaw).toFixed(2)} ${(d.y - b.y).toFixed(2)}`);
+      }
+      await toStep(page, ['aim', 'choose']); await page.evaluate(() => { document.querySelector('#ask button')?.click(); }); await page.waitForTimeout(2500);
+      if ((await see()).step === 'choose') { await page.evaluate(() => document.querySelector('#ask button')?.click()); await page.waitForTimeout(1500); }
+      const e = await see(); check('and on one\'s own turn one stands behind the cue again', e.step === 'aim' && Math.abs(Math.sin((e.yaw - e.aim - Math.PI / 2) / 2)) < 0.01, `${e.step} ${(e.yaw - e.aim).toFixed(2)}`);
+      await c.close();
+    }
+  }
   if (part('games')) await Promise.all(KINDS.map(async (kind) => {
     // The computer against a player who always hits the ball in front of them, until somebody has won.
     const [c, page] = await open({ viewport: { width: 640, height: 400 } }, { kind, race: { [kind]: 1 }, reds: 6, level: 2 });

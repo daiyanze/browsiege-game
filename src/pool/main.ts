@@ -38,6 +38,9 @@ let pull = 0;
 let drawing: '' | 'mouse' | 'bar' | 'key' = '';
 let chargeUp = 1;
 let tilt = 0.32;
+/** How far one has turned away from the cue while it is not one's own shot, and how far back one stands. */
+let gaze = 0;
+let back = 1;
 let push = false;
 /** The aim has not changed since the lines were worked out. */
 let guide: Guide | null = null;
@@ -51,6 +54,8 @@ let rng = new Rng(1);
 let told = 0;
 const isBot = (who: number) => !set.two && who === 1;
 const mine = () => mode === 'play' && step === 'aim' && !isBot(match.s.turn);
+/** In depth one may look around while the balls roll and while the other one plays. */
+const looks = () => mode === 'play' && view.deep && !mine();
 const title = (who: number) => nameOf(heroes[who]);
 
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
@@ -71,7 +76,7 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
 /** The balls are still: whoever comes now may play. */
 function ready(): void {
   const { s } = match;
-  pull = 0; drawing = ''; push = false; moved = false; plan = null; mind = null; guideKey = '';
+  pull = 0; drawing = ''; push = false; moved = false; gaze = 0; plan = null; mind = null; guideKey = '';
   aim.side = aim.high = 0;
   $('ask').hidden = true;
   if (s.phase === 'choose') { step = 'choose'; wait = isBot(s.turn) ? 1.3 : 0.7; }
@@ -181,16 +186,17 @@ function setTouch(on: boolean): void { if (touch === on) return; touch = on; doc
 // On the body and not on the window: an iPhone sends no touches into a frame in which only the window listens.
 document.body.addEventListener('touchstart', () => setTouch(true), { capture: true, passive: true });
 const cloth = $('stage');
-let finger: { id: number; what: 'ball' | 'aim' | 'draw'; x: number; y: number; x0: number; y0: number; at: number; far: number } | null = null;
+let finger: { id: number; what: 'ball' | 'aim' | 'draw' | 'look'; x: number; y: number; x0: number; y0: number; at: number; far: number } | null = null;
 let mouse = { x: -1, y: -1 };
 /** It has been moved since the view or the turn changed. One that only lies at the edge must not turn anything. */
 let moved = false;
 const towards = (x: number, y: number): number | null => { const p = view.ground(x, y); return p ? Math.atan2(p[1] - match.cue.y, p[0] - match.cue.x) : null; };
-const turn = (by: number) => { aim.angle += by; };
+const turn = (by: number) => { if (mine()) aim.angle += by; else gaze += by; };
 cloth.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') setTouch(false);
   wake();
   $('spin').classList.remove('big');
+  if (looks() && !finger) { finger = { id: e.pointerId, what: 'look', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp, far: 99 }; cloth.setPointerCapture(e.pointerId); return; }
   if (!mine() || finger || drawing || (e.pointerType === 'mouse' && e.button)) return;
   const c = match.s.hand ? view.spot(match.cue.x, match.cue.y) : null, near = !!c && Math.hypot(c[0] - e.clientX, c[1] - e.clientY) < (e.pointerType === 'mouse' ? 26 : 46);
   finger = { id: e.pointerId, what: near ? 'ball' : e.pointerType === 'mouse' ? 'draw' : 'aim', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp, far: 0 };
@@ -200,7 +206,7 @@ cloth.addEventListener('pointerdown', (e) => {
 cloth.addEventListener('pointermove', (e) => {
   const dx = e.clientX - (finger?.x ?? mouse.x), dy = e.clientY - (finger?.y ?? mouse.y);
   if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY };
-  if (!mine()) return;
+  if (!mine() && !looks()) return;
   if (!finger) {
     if (e.pointerType !== 'mouse' || drawing) return;
     if (view.deep) { moved = true; turn(dx * (e.shiftKey ? 0.0003 : 0.0022)); tilt = clamp(tilt + dy * 0.002, 0.14, 1.25); }
@@ -211,7 +217,10 @@ cloth.addEventListener('pointermove', (e) => {
   if (e.pointerId !== finger.id) return;
   const quick = Math.hypot(dx, dy) / Math.max(1, e.timeStamp - finger.at);
   finger.far = Math.max(finger.far, Math.hypot(e.clientX - finger.x0, e.clientY - finger.y0));
-  if (finger.what === 'ball') { const p = view.ground(e.clientX, e.clientY); if (p && match.place(p[0], p[1])) { aim.angle = toFirst(); } }
+  if (finger.what === 'look' || !mine()) {
+    // A drag that began while they rolled is over once it is one's own turn, so that it does not turn the cue.
+    if (looks()) { turn(dx * 0.0042); tilt = clamp(tilt + dy * 0.003, 0.14, 1.25); }
+  } else if (finger.what === 'ball') { const p = view.ground(e.clientX, e.clientY); if (p && match.place(p[0], p[1])) { aim.angle = toFirst(); } }
   else if (finger.what === 'draw') {
     // From above against the way one aims, from behind the cue simply down.
     let way: [number, number] = [0, 1];
@@ -237,6 +246,7 @@ const lift = (e: PointerEvent) => {
 cloth.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !finger) mouse = { x: e.clientX, y: e.clientY }; });
 cloth.addEventListener('pointerup', lift);
 cloth.addEventListener('pointercancel', lift);
+cloth.addEventListener('wheel', (e) => { e.preventDefault(); if (view.deep && mode === 'play') back = clamp(back * Math.exp(clamp(e.deltaY, -120, 120) * 0.002), 0.6, 4); }, { passive: false });
 cloth.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /** The bar at the side: pull down, let go. */
@@ -282,8 +292,21 @@ const pad = new Pad<never>({}, () => mode === 'play', (lost) => {
 const panel = () => (mode === 'play' ? ($('ask').hidden ? null : $('ask')) : $(mode));
 const menu = new Menu(pad, panel, () => { if (mode === 'pause') resume(); else if (mode === 'title') document.body.classList.remove('choosing'); else if (mode === 'done') show('title'); });
 let pulling = false;
+/** At the edge of the window a mouse can go no further, but the aim must. */
+function edge(dt: number): void {
+  if (!view.deep || touch || drawing || finger || pad.active || !moved || mouse.y <= view.insets.t || mouse.y >= innerHeight - view.insets.b || !cloth.matches(':hover')) return;
+  if (mouse.x < 24) turn(-dt * 0.9); else if (mouse.x > innerWidth - 24) turn(dt * 0.9);
+}
 function hands(dt: number): void {
-  if (!mine()) { pulling = false; return; }
+  if (!mine()) {
+    pulling = false;
+    if (!looks()) return;
+    const key = (a: string, b: string) => +held.has(b) - +held.has(a), both = pad.active ? { x: pad.left.x + pad.right.x, y: pad.left.y + pad.right.y } : { x: 0, y: 0 };
+    turn((key('ArrowLeft', 'ArrowRight') * 1.2 + both.x * 1.7) * dt);
+    tilt = clamp(tilt + (key('ArrowDown', 'ArrowUp') * 0.8 - both.y * 0.9) * dt, 0.14, 1.25);
+    edge(dt);
+    return;
+  }
   const slow = held.has('ShiftLeft') || held.has('ShiftRight') ? 0.15 : 1, key = (a: string, b: string) => +held.has(b) - +held.has(a);
   if (!drawing || drawing === 'key') turn(key('ArrowLeft', 'ArrowRight') * dt * 0.45 * slow);
   if (view.deep) tilt = clamp(tilt + key('ArrowDown', 'ArrowUp') * dt * 0.8, 0.14, 1.25);
@@ -308,8 +331,7 @@ function hands(dt: number): void {
   const far = Math.hypot(aim.side, aim.high);
   if (far > 1) { aim.side /= far; aim.high /= far; }
   if (drawing === 'key') { pull += chargeUp * dt * 0.75; if (pull >= 1) { pull = 1; chargeUp = -1; } else if (pull <= 0) { pull = 0; chargeUp = 1; } }
-  // At the edge of the window a mouse can go no further, but the aim must.
-  if (view.deep && !touch && !drawing && !pad.active && moved && mouse.y > view.insets.t && mouse.y < innerHeight - view.insets.b && cloth.matches(':hover')) { if (mouse.x < 24) turn(-dt * 0.9); else if (mouse.x > innerWidth - 24) turn(dt * 0.9); }
+  edge(dt);
 }
 
 // ---- screens ------------------------------------------------------------------------------------------------
@@ -537,8 +559,8 @@ function paint(dt: number): void {
   view.draw({
     balls: s.balls, radius: match.table.r, guide: human ? guide : null, rings, tilt,
     cue: aiming && cue.on ? { x: cue.x, y: cue.y, angle: aim.angle, back: pull * 0.32 + (step === 'stroke' ? 0 : 0.015), side: aim.side, high: aim.high } : null,
-    // While they roll the camera stays.
-    behind: step === 'roll' || step === 'choose' || step === 'between' ? stay : (stay = { x: cue.x, y: cue.y, angle: aim.angle }),
+    // While they roll the camera stays, unless one looks around.
+    behind: { ...(step === 'roll' || step === 'choose' || step === 'between' ? stay : (stay = { x: cue.x, y: cue.y, angle: aim.angle })), turned: gaze, back },
   }, dt);
   const key = `${Math.round(pull * 100)},${aim.side.toFixed(2)},${aim.high.toFixed(2)}`;
   if (key === hudKey) return;
