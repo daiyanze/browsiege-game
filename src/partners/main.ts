@@ -5,7 +5,7 @@ import { CAST, type HeroId } from '../content/cast';
 import { SKILLS, decide, foe, hints } from './bots';
 import { ACE, Game, RANKS, REDS, TEN, isPublic, isRed10, rank, read, suit, view, type Act, type Card, type Said } from './rules';
 import { sound } from './sound';
-import { WORDS, type Lang } from './words';
+import { TONGUES, WORDS, type Lang } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -15,7 +15,11 @@ const PACE = 0.95;
 const COURT: Partial<Record<number, HeroId>> = { 8: 'raccoon', 9: 'flamingo', 10: 'lion' };
 
 const last = kept('partners');
-let lang: Lang = last.lang === 'en' || last.lang === 'zh' ? last.lang : navigator.language.startsWith('zh') ? 'zh' : 'en';
+const page = document.documentElement;
+const LANGS = Object.keys(WORDS) as Lang[];
+const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
+// On the website every language has a page of its own, and <html data-hall> says where the list of games is.
+let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
 let level = SKILLS[last.level as number] ? (last.level as number) : 1;
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 sound.muted = last.muted === true;
@@ -36,8 +40,7 @@ function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.
 function pic(h: HeroId, slap = false): HTMLImageElement { const i = new Image(); i.src = FACES[h][+slap]; i.alt = ''; i.draggable = false; return i; }
 const SVG = 'http://www.w3.org/2000/svg';
 function pip(s: number, cls: string): SVGElement { const v = document.createElementNS(SVG, 'svg'); v.setAttribute('class', cls); v.setAttribute('viewBox', '0 0 20 20'); const u = document.createElementNS(SVG, 'use'); u.setAttribute('href', `#${'hdsc'[s]}`); v.append(u); return v; }
-const suitName = () => (lang === 'zh' ? ['红桃', '方片', '黑桃', '梅花'] : ['hearts', 'diamonds', 'spades', 'clubs']);
-const nameOf = (c: Card) => (lang === 'zh' ? `${suitName()[suit(c)]} ${RANKS[rank(c)]}` : `${RANKS[rank(c)]} of ${suitName()[suit(c)]}`);
+const nameOf = (c: Card) => T.card(RANKS[rank(c)], suit(c));
 function card(c: Card, button = false): HTMLElement {
   const e = el(button ? 'button' : 'span', `card${suit(c) < 2 ? ' red' : ''}${isRed10(c) ? ' ten' : ''}`);
   if (!button) e.setAttribute('role', 'img');
@@ -265,7 +268,7 @@ function step(): void {
   if (g.s.ask === ME && !g.s.end) sound.play('turn');
   draw();
 }
-const loop = new Loop((dt) => {
+const tick = (dt: number): void => {
   if (!game || $('game').hidden || !$('rules').hidden || !$('done').hidden) return;
   if (resting && !game.s.end && game.s.ask === ME) return;
   wait -= dt;
@@ -273,7 +276,8 @@ const loop = new Loop((dt) => {
   if (game.s.end) { finish(); return; }
   if (!resting) { resting = true; draw(); if (game.s.ask !== ME) { wait = 0.25; return; } }
   step();
-});
+};
+const loop = new Loop(tick);
 
 // ---- pages ----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void { for (const p of ['title', 'game', 'done', 'rules']) $(p).hidden = p !== id; }
@@ -331,7 +335,12 @@ function finish(): void {
 const parse = (t: string) => t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1) as (typeof RANKS)[number]) * 4 + 'hdsc'.indexOf(x.slice(-1)));
 function talk(): void {
   T = WORDS[lang];
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !page.dataset.hall; if (page.dataset.hall) a.href = page.dataset.hall; }
+  const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
+  $('lang').hidden = !!page.dataset.hall;
+  $('lang').textContent = TONGUES[next];
+  $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('b-mute').lastElementChild!.textContent = sound.muted ? T.unmute : T.mute;
   $('b-mute').classList.toggle('off', sound.muted);
@@ -352,7 +361,7 @@ $('again').onclick = () => deal();
 $('home').onclick = $('b-quit').onclick = () => { game = null; show('title'); };
 $('read').onclick = $('b-rules').onclick = rules;
 $('close').onclick = () => { $('rules').hidden = true; };
-$('lang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; save(); talk(); };
+$('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
 $('b-mute').onclick = () => { sound.muted = !sound.muted; save(); talk(); if (game) draw(); };
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -370,5 +379,6 @@ addEventListener('keydown', (e) => {
 talk();
 show('title');
 loop.start();
-// For the tests.
-Object.assign(window, { partners: { deal, get game() { return game; }, get resting() { return resting; }, set(g: Game, names: HeroId[]) { game = g; who = names; resting = true; wait = 0.1; picked.clear(); show('game'); draw(); if (g.s.ask === ME) step(); }, Game } });
+// For the tests and the film.
+Object.assign(window, { partners: { deal, get game() { return game; }, get resting() { return resting; }, set(g: Game, names: HeroId[]) { game = g; who = names; resting = true; wait = 0.1; picked.clear(); show('game'); draw(); if (g.s.ask === ME) step(); }, Game,
+  film: () => loop.stop(), frame: tick, choose(cards: Card[]) { picked = new Set(cards); drawHand(); drawActs(); }, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });

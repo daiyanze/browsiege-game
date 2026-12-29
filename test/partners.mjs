@@ -1,8 +1,7 @@
 // The card game with hidden partners: the rules on their own, then the page.
 // Needs `node build.mjs --partners` first. `rules` or `page` runs one part.
-import { writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 mkdirSync('test/out', { recursive: true });
@@ -197,6 +196,29 @@ if (part('page')) {
     // At once: Chrome gives no click this soon after a drag.
     await tap(await spot('#acts .go'));
     check(`${name}: a touch plays them straight away`, await f.waitForFunction(() => partners.game.s.played.length >= 3, null, { timeout: 5000 }).then(() => true, () => false));
+    await page.context().close();
+  }));
+  // The website's page of every language: its own words everywhere, the way back to the list, nothing wider than the phone.
+  await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
+    const file = `dist-partners/test-${lang}.html`;
+    writeFileSync(file, readFileSync('dist-partners/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
+    const page = await (await browser.newContext({ ...devices['iPhone SE'], locale: 'ja-JP' })).newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(pathToFileURL(file).href);
+    const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), document.getElementById('lang').hidden, document.body.innerText.includes('undefined')]);
+    await page.click('#read');
+    const wide = () => page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth));
+    let over = await wide();
+    await page.screenshot({ path: `test/out/partners-${lang}-rules.png` });
+    await page.click('#close');
+    await page.click('#start');
+    await page.evaluate(() => { const g = partners.Game.of([[0], [21, 22, 23, 5, 9], [16, 18], [41, 45, 46]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [0] }); while (!g.s.end) { const c = g.s.top ? null : g.s.hands[g.s.ask][0]; g.act(g.s.ask, c === null || g.s.phase !== 'play' ? { do: 'no' } : { do: 'play', cards: [c] }); } partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); });
+    await page.waitForSelector('#done:not([hidden])');
+    over ||= await wide();
+    await page.screenshot({ path: `test/out/partners-${lang}-end.png` });
+    check(`${lang}: its own page, the way back, nothing too wide`, said.join() === `${lang},games.html,true,false` && !over && !errors.length, [...said, over, ...errors].join(' '));
+    rmSync(file);
     await page.context().close();
   }));
   await browser.close();
