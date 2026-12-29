@@ -1,10 +1,10 @@
-// The page of "拆包": keyboard, mouse, panels, and the clock that drives the rules.
+// The page of the shooter: keyboard, mouse, panels, and the clock that drives the rules.
 import sheetUrl from 'virtual:team';
 import { Keys, Loop, keep, kept, onPress } from '../engine';
-import { CAST, NAMES } from '../content/cast';
-import { SHELF, T as ZH } from './words';
+import { CAST } from '../content/cast';
+import { S, SHELF, T, heroName } from './words';
 import { Bots } from './bots';
-import { BODY, Buy, GUNS, GunId, HZ, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
+import { BODY, Buy, GUNS, GunId, HZ, LENGTHS, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
 import { COVER, H, HOME, MAPS, MapId, SITES, W, cast, clear, isWall, loadMap, siteAt } from './map';
 import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
@@ -14,6 +14,10 @@ import { Sound } from './sound';
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
 const ME = 0;
+/** On the website, <html data-hall> says where the list of games is. The frame rates are for us, so not shown there. */
+const { hall } = document.documentElement.dataset;
+/** A phone or a tablet without a mouse. */
+const fingers = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 
 // ---- what the player chose -----------------------------------------------------------------
 const saved = kept('unpack');
@@ -43,14 +47,14 @@ let aim: [number, number] | null = null;
 let sheet: HTMLImageElement;
 
 const me = (): Person => sim.s.people[ME];
-const name = (p: Person): string => (p.id === ME ? '你' : NAMES[CAST[p.hero]]);
+const name = (p: Person): string => (p.id === ME ? S.you : heroName(CAST[p.hero]));
 
 // ---- frames per second, kept apart for each view ----------------------------------------------
 /** Milliseconds between pictures, and of our own work for each, in the order they came. */
 const rates: Record<Look, { gap: number[]; work: number[] }> = { eyes: { gap: [], work: [] }, above: { gap: [], work: [] } };
 let ratesFor = 0, ratesOn = '';
 let recent: number[] = [];
-const LOOKS: Record<Look, string> = { eyes: '第一人称 3D', above: '斜俯视' };
+const LOOKS: Record<Look, string> = { eyes: S.eyes, above: S.above };
 
 function rate(gap: number, work: number): void {
   const r = rates[view.look];
@@ -61,7 +65,7 @@ function rate(gap: number, work: number): void {
   view.stage.ease(gap, 0.7 / Math.min(devicePixelRatio || 1, 2));
   if (recent.length < 60) return;
   const mean = recent.reduce((a, b) => a + b) / recent.length;
-  $('fps').textContent = `${sim.s.people.length} 人  ${LOOKS[view.look]}  ${Math.round(1000 / mean)} 帧  清晰度 ${Math.round(view.stage.sharp * 100)}%`;
+  $('fps').textContent = S.fps(sim.s.people.length, LOOKS[view.look], Math.round(1000 / mean), Math.round(view.stage.sharp * 100));
   recent = [];
 }
 const summary = (look: Look): { fps: number; low: number; work: number } | null => {
@@ -71,8 +75,9 @@ const summary = (look: Look): { fps: number; low: number; work: number } | null 
   return { fps: 1000 / (gap.reduce((a, b) => a + b) / gap.length), low: 1000 / (s.slice(0, n).reduce((a, b) => a + b) / n), work: work.reduce((a, b) => a + b) / work.length };
 };
 function showRates(): void {
+  if (hall) return;
   const rows = (['eyes', 'above'] as const).map((l) => [LOOKS[l], summary(l)] as const).filter((r) => r[1]);
-  const html = rows.length ? `<table><tr><th>${ratesFor} 人时的帧率</th><th>平均</th><th>最慢的 1%</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${r!.fps.toFixed(0)}</td><td>${r!.low.toFixed(0)}</td></tr>`).join('')}</table>` : '';
+  const html = rows.length ? `<table><tr><th>${S.rates(ratesFor)}</th><th>${S.mean}</th><th>${S.low}</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${r!.fps.toFixed(0)}</td><td>${r!.low.toFixed(0)}</td></tr>`).join('')}</table>` : '';
   document.querySelectorAll('.rates').forEach((e) => { e.innerHTML = html; });
 }
 
@@ -87,7 +92,7 @@ function setLook(look: Look): void {
   // From above only so much fits the window, so nobody shoots from beyond it.
   if (bots) bots.sight = look === 'above' ? 13 : 40;
   recent = [];
-  $('flip').textContent = `换成${LOOKS[look === 'eyes' ? 'above' : 'eyes']}`;
+  $('flip').textContent = look === 'eyes' ? S.toAbove : S.toEyes;
   if (state === 'play') { if (look === 'eyes') lock(); else document.exitPointerLock?.(); }
 }
 
@@ -124,7 +129,7 @@ function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   placeFps();
   stage.focus();
 }
-const sideText = (): [string, string] => sim.side(me()) === 'raid' ? ['你是进攻方', sim.s.bomb.by === ME ? '炸弹在你身上，去 A 点或 B 点按住 E 放下' : '护送带炸弹的队友去 A 点或 B 点'] : ['你是防守方', '守住 A 点和 B 点，炸弹放下后按住 E 拆掉'];
+const sideText = (): [string, string] => sim.side(me()) === 'raid' ? [S.youRaid, sim.s.bomb.by === ME ? S.raidCarry : S.raidEscort] : [S.youGuard, S.guardJob];
 
 function pause(): void {
   if (state !== 'play') return;
@@ -146,12 +151,12 @@ function finish(): void {
   state = 'done';
   document.exitPointerLock?.();
   const [a, b] = sim.s.score, done = $('done');
-  done.querySelector('h2')!.textContent = a > b ? '你们赢了' : '你们输了';
-  done.querySelector('p')!.textContent = `${a} 比 ${b}`;
+  done.querySelector('h2')!.textContent = a > b ? S.won : S.lost;
+  done.querySelector('p')!.textContent = S.score(a, b);
   const [ours, theirs] = [0, 1].map((t) => sim.s.people.filter((p) => p.team === t).sort((x, y) => y.kills - x.kills));
   const cells = (p: Person): string => `<td>${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td>`;
   $('table').classList.toggle('many', ours.length > 5);
-  $('table').innerHTML = `<tr><th class="us">我方</th><th>击倒</th><th>倒下</th><th class="them">对手</th><th>击倒</th><th>倒下</th></tr>${ours.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}`;
+  $('table').innerHTML = `<tr><th class="us">${S.ours}</th><th>${S.kills}</th><th>${S.deaths}</th><th class="them">${S.theirs}</th><th>${S.kills}</th><th>${S.deaths}</th></tr>${ours.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}`;
   showRates();
   done.hidden = false;
 }
@@ -174,7 +179,7 @@ onPress((e) => {
   else if (e.code === 'KeyG') once.drop = true;
   else if (e.code === 'KeyN' && me().night) night = !night;
   else if (e.code === 'KeyV') setLook(view.look === 'eyes' ? 'above' : 'eyes');
-  else if (e.code === 'KeyM') sound.mute(!sound.muted);
+  else if (e.code === 'KeyM' || e.key.toLowerCase() === 'm') sound.mute(!sound.muted);
   else if (e.code === 'Escape' || e.code === 'KeyP') pause();
   else if (e.code === 'Space' && me().hp > 0) once.jump = true;
 });
@@ -314,8 +319,8 @@ function notice(e: Event): void {
     const li = document.createElement('li'), o = sim.s.people[e.id];
     const who = (p: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(p); s.className = TEAM[p.team]; return s; };
     if (e.by >= 0) li.append(who(sim.s.people[e.by]), icon(e.gun));
-    else li.append('炸弹');
-    if (e.head) { const h = document.createElement('em'); h.textContent = '爆头'; li.append(h); }
+    else li.append(S.bomb);
+    if (e.head) { const h = document.createElement('em'); h.textContent = S.head; li.append(h); }
     li.append(who(o));
     if (e.by === ME || e.id === ME) li.className = 'me';
     $('feed').append(li);
@@ -331,12 +336,12 @@ function notice(e: Event): void {
     shelf = null;
     const swapped = sim.s.round === sim.rules.swap + 1;
     const [big, small] = sideText();
-    say([swapped ? `换边，${big}` : `第 ${sim.s.round} 回合`, small], 3.5);
-  } else if (e.t === 'live') { shopOpen = false; say(['开始', ''], 1); }
-  else if (e.t === 'set') say([`炸弹放在 ${e.site} 点`, sim.side(me()) === 'raid' ? '守住它，直到解压完成' : `${RULES.bomb} 秒内拆掉它`], 3);
+    say([swapped ? S.swapped(big) : S.round(sim.s.round), small], 3.5);
+  } else if (e.t === 'live') { shopOpen = false; say([S.go, ''], 1); }
+  else if (e.t === 'set') say([S.set(e.site), sim.side(me()) === 'raid' ? S.setRaid : S.setGuard(RULES.bomb)], 3);
   else if (e.t === 'end') {
-    const why = { blast: '压缩包炸开了', unplugged: '炸弹被拆掉了', dead: e.side === 'raid' ? '防守方全部倒下' : '进攻方全部倒下', time: '时间到，炸弹没放下' }[e.why];
-    say([sim.teamOf(e.side) === 0 ? '这回合赢了' : '这回合输了', why], 4);
+    const why = { blast: S.blast, unplugged: S.unplugged, dead: e.side === 'raid' ? S.guardsDown : S.raidersDown, time: S.time }[e.why];
+    say([sim.teamOf(e.side) === 0 ? S.roundWon : S.roundLost, why], 4);
   } else if (e.t === 'over') setTimeout(() => { if (sim.s.phase === 'over' && state === 'play') finish(); }, 300);
 }
 
@@ -345,10 +350,10 @@ function hud(dt: number): void {
   const { s } = sim, p = s.people[watched], own = me();
   const text = (id: string, v: string): void => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
   text('hp', String(p.hp));
-  text('armor', p.helmet && p.armor > 0 ? `${p.armor}+盔` : String(p.armor));
+  text('armor', p.helmet && p.armor > 0 ? `${p.armor} ⛑` : String(p.armor));
   text('money', `◆ ${p.money}`);
   const set = s.bomb.state === 'set' && s.phase === 'live', t = Math.max(0, set ? s.bomb.t : s.t);
-  text('clock', set ? `炸弹 ${Math.ceil(t)}` : s.phase === 'end' || s.phase === 'over' ? '结束' : `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`);
+  text('clock', set ? S.bombT(Math.ceil(t)) : s.phase === 'end' || s.phase === 'over' ? S.over : `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`);
   $('clock').classList.toggle('hot', set || (s.phase === 'live' && t < 15));
   const alive = (team: 0 | 1): boolean[] => s.people.filter((q) => q.team === team).map((q) => q.hp > 0);
   const key = `${s.score}${alive(0)}${alive(1)}${s.swapped}`;
@@ -359,21 +364,21 @@ function hud(dt: number): void {
       e.className = `team ${TEAM[team]}`;
       e.querySelector('b')!.textContent = String(s.score[team]);
       const up = alive(team);
-      e.querySelector('.dots')!.innerHTML = up.length > 5 ? `剩 ${up.filter(Boolean).length} 人` : up.map((a) => `<i class="${a ? 'up' : ''}"></i>`).join('');
+      e.querySelector('.dots')!.innerHTML = up.length > 5 ? S.left(up.filter(Boolean).length) : up.map((a) => `<i class="${a ? 'up' : ''}"></i>`).join('');
     }
   }
   const a = p.ammo[p.hand];
   const now = `${p.hand}${a?.mag}/${a?.spare}/${p.main}/${p.pistol}/${Object.values(p.bag)}/${a?.alt}/${p.night}${night}/${p.reload > 0}/${p.tool}/${s.bomb.state === 'held' && s.bomb.by === p.id}/${watched}`;
   if (now !== beltKey) {
     beltKey = now;
-    $('ammo').innerHTML = `<small>${ZH[p.hand][0]}${a?.alt ? (GUNS[p.hand].alt === 'quiet' ? '（消音）' : '（三连发）') : ''}</small> ${p.reload > 0 ? '<b>换弹</b>' : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : isToss(p.hand) ? `<b>${p.bag[p.hand]}</b>` : ''}`;
+    $('ammo').innerHTML = `<small>${T[p.hand][0]}${a?.alt ? (GUNS[p.hand].alt === 'quiet' ? S.quiet : S.burst) : ''}</small> ${p.reload > 0 ? `<b>${S.reload}</b>` : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : isToss(p.hand) ? `<b>${p.bag[p.hand]}</b>` : ''}`;
     const belt = $('belt');
     belt.textContent = '';
     const line = (n: string, gun: GunId | null, words: string): void => { const d = document.createElement('div'); if (gun === p.hand) d.className = 'in'; d.append(words ? words : icon(gun!), n); belt.append(d); };
-    if (s.bomb.state === 'held' && s.bomb.by === p.id) line('', null, '带着炸弹');
-    if (p.tool) line('', null, '有解压工具');
+    if (s.bomb.state === 'held' && s.bomb.by === p.id) line('', null, S.carrying);
+    if (p.tool) line('', null, S.hasTool);
     if (p.main) line('1', p.main, '');
-    if (p.night) line('', null, night ? '夜间模式开着，按 N 关' : '按 N 开夜间模式');
+    if (p.night) line('', null, night ? S.nightOn : S.nightOff);
     line('2', p.pistol, '');
     line('3', 'hammer', '');
     for (const k of TOSSES) if (p.bag[k]) line(p.bag[k] > 1 ? `4  ×${p.bag[k]}` : '4', k, '');
@@ -411,12 +416,12 @@ function hud(dt: number): void {
 
   let tip = '';
   const b = s.bomb;
-  if (own.hp <= 0) tip = watched === ME ? '你倒下了，下一回合再来' : `正在看${name(p)}，点鼠标换人，按住 F 快进`;
+  if (own.hp <= 0) tip = watched === ME ? S.down : S.watching(name(p));
   else if (s.phase === 'live' && own.work <= 0) {
     const drop = sim.dropNear(own);
-    if (b.state === 'held' && b.by === ME && siteAt(own.x, own.z)) tip = '按住 E 放炸弹';
-    else if (b.state === 'set' && sim.side(own) === 'guard' && Math.hypot(b.x - own.x, b.z - own.z) < 1) tip = '按住 E 拆炸弹';
-    else if (drop && drop.gun !== own.main) tip = `按 E 换成${ZH[drop.gun][0]}`;
+    if (b.state === 'held' && b.by === ME && siteAt(own.x, own.z)) tip = S.plant;
+    else if (b.state === 'set' && sim.side(own) === 'guard' && Math.hypot(b.x - own.x, b.z - own.z) < 1) tip = S.unplug;
+    else if (drop && drop.gun !== own.main) tip = S.swap(T[drop.gun][0]);
   }
   $('tip').hidden = !tip;
   text('tip', tip);
@@ -438,7 +443,7 @@ function stock(own: Person): void {
   const goods = $('goods');
   goods.textContent = '';
   goods.className = shelf === null ? 'shelves' : '';
-  text2('where', shelf === null ? '买装备：先按数字选一类' : `${SHELF[SHELVES[shelf][0]]}：按数字买，按 0 返回`);
+  text2('where', shelf === null ? S.shop : S.shelf(SHELF[SHELVES[shelf][0]]));
   const card = (n: number, title: string, note: string, price: string, pics: Buy[], act: () => void): HTMLButtonElement => {
     const el = document.createElement('button'), label = document.createElement('span'), small = document.createElement('small'), about = document.createElement('i'), row = document.createElement('div');
     for (const what of pics) { const g = GEAR[what]; if (g) { const q = document.createElement('b'); q.textContent = g; row.append(q); } else row.append(icon(what)); }
@@ -453,18 +458,18 @@ function stock(own: Person): void {
   if (shelf === null) {
     SHELVES.forEach(([id], n) => {
       const all = goodsOf(n), least = Math.min(...all.map((g) => sim.price(own, g)));
-      const el = card(n + 1, SHELF[id], '', `◆ ${least} 起`, id === 'gear' ? ['errorNade', 'whitePage', 'mosaic'] : all.slice(-2), () => { shelf = n; });
+      const el = card(n + 1, SHELF[id], '', S.from(least), id === 'gear' ? ['errorNade', 'whitePage', 'mosaic'] : all.slice(-2), () => { shelf = n; });
       if (own.money < least) el.classList.add('dear');
     });
     return;
   }
   goodsOf(shelf).forEach((what, n) => {
-    const has = sim.owns(own, what), price = sim.price(own, what), many = isToss(what) && own.bag[what] ? `，带着 ${own.bag[what]} 个` : '';
-    const el = card(n + 1, ZH[what][0], ZH[what][1], has ? (isToss(what) ? '带满了' : '已有') : `◆ ${price}${many}`, [what], () => order(what));
+    const has = sim.owns(own, what), price = sim.price(own, what), many = isToss(what) && own.bag[what] ? S.bag(own.bag[what]) : '';
+    const el = card(n + 1, T[what][0], T[what][1], has ? (isToss(what) ? S.full : S.have) : `◆ ${price}${many}`, [what], () => order(what));
     el.disabled = has || own.money < price;
     if (has) el.classList.add('own');
   });
-  card(0, '返回', '', '', [], () => { shelf = null; }).classList.add('back');
+  card(0, S.back, '', '', [], () => { shelf = null; }).classList.add('back');
 }
 const text2 = (id: string, v: string): void => { $(id).textContent = v; };
 
@@ -512,7 +517,9 @@ function radar(p: Person): void {
 }
 
 // ---- the clock -----------------------------------------------------------------------------------
-const loop = new Loop((secs) => {
+/** For films: the computer plays you too, and the view follows it. */
+let auto = false;
+const frame = (secs: number): void => {
   if (state !== 'play' || !sim) return;
   const began = performance.now(), dt = Math.min(0.1, secs);
   if (view.look === 'eyes' && !locked && mouse.inside && watched === ME) {
@@ -523,19 +530,34 @@ const loop = new Loop((secs) => {
   const fast = me().hp <= 0 && sim.s.phase === 'live' && keys.down('fast') ? 4 : 1;
   loop.steps(dt * fast, () => {
     aim = view.look === 'above' ? view.point(mouse.x, mouse.y) : null;
-    const all = bots.think([ME]);
-    if (me().hp > 0) all[ME] = input();
+    const all = bots.think(auto ? [] : [ME]);
+    if (auto) aim = null;
+    else if (me().hp > 0) all[ME] = input();
     else once = {};
     sim.step(all);
     view.tell(sim.events, sim, watched);
     for (const e of sim.events) notice(e);
     keys.flush();
+    if (auto) ({ yaw, pitch } = me());
   });
   const p = sim.s.people[watched], own = watched === ME;
   view.draw(sim, watched, own ? yaw : p.yaw, own ? pitch : p.pitch, loop.between, dt, own ? aim : null);
   hud(dt);
-  rate(secs * 1000, performance.now() - began);
-}, HZ, 0.3);
+  if (!auto) rate(secs * 1000, performance.now() - began);
+};
+const loop = new Loop(frame, HZ, 0.3);
+
+// ---- the words of the page --------------------------------------------------------------------------
+/** Puts the words of this language into the page. */
+function speak(): void {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = S[el.dataset.t as 'title'];
+  for (const b of $('set-size').querySelectorAll('button')) b.textContent = S.versus(Number(b.dataset.v));
+  for (const b of $('set-length').querySelectorAll('button')) b.textContent = S.rounds(LENGTHS[b.dataset.v as Length].win);
+  stage.setAttribute('aria-label', S.stage);
+  $('keys').replaceChildren(...S.keys.map(([key, does]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, does); return li; }));
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
+  $('fps').hidden = !!hall;
+}
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(): void {
@@ -565,21 +587,20 @@ function choices(): void {
       for (const [n, r] of Object.entries(SITES)) { g.fillStyle = '#ffcf4d'; g.fillRect(r.x * k, r.z * k, r.w * k, r.d * k); g.fillStyle = '#1c2333'; g.fillText(n, (r.x + r.w / 2) * k, (r.z + r.d / 2) * k + 9); }
       g.fillStyle = '#1c2333';
       g.font = 'bold 15px system-ui';
-      g.fillText('进攻', (HOME.raid.x + HOME.raid.w / 2) * k, (HOME.raid.z + HOME.raid.d / 2) * k + 5);
-      g.fillText('防守', (HOME.guard.x + HOME.guard.w / 2) * k, (HOME.guard.z + HOME.guard.d / 2) * k + 5);
+      g.fillText(S.raidShort, (HOME.raid.x + HOME.raid.w / 2) * k, (HOME.raid.z + HOME.raid.d / 2) * k + 5);
+      g.fillText(S.guardShort, (HOME.guard.x + HOME.guard.w / 2) * k, (HOME.guard.z + HOME.guard.d / 2) * k + 5);
     }), name, about);
-    name.textContent = MAPS[id].name;
-    about.textContent = MAPS[id].about;
+    [name.textContent, about.textContent] = S.maps[id];
     b.addEventListener('click', () => { chosen.map = id; save(); showMap(); });
     b.dataset.map = id;
     maps.append(b);
   }
   showMap();
   const box = $('cast');
-  const show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); $('who').textContent = `你是${NAMES[CAST[chosen.hero]]}（角色只换样子，能力都一样）`; };
+  const show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); $('who').textContent = S.hero(heroName(CAST[chosen.hero])); };
   CAST.forEach((id, i) => {
     const b = document.createElement('button');
-    b.setAttribute('aria-label', NAMES[id]);
+    b.setAttribute('aria-label', heroName(id));
     b.append(canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58)));
     b.addEventListener('click', () => { chosen.hero = i; save(); show(); });
     box.append(b);
@@ -603,7 +624,8 @@ sheet.onload = () => {
   addEventListener('resize', resize);
   loop.start();
 };
-sheet.src = sheetUrl;
+speak();
+if (fingers) { $('start').hidden = true; $('phone').hidden = false; } else sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { unpack: { get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, get view() { return view; }, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, HZ, BODY, TEAM_COLOR } });
+Object.assign(window, { unpack: { get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, get view() { return view; }, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, film(skip: number) { auto = true; loop.stop(); while (skip-- > 0) sim.step(bots.think([])); }, tick: frame, HZ, BODY, TEAM_COLOR } });

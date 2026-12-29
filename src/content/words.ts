@@ -1,5 +1,5 @@
-// Name, trade and gift of every hero in the five languages, in the order of heroes.ts.
-import type { HeroId } from './heroes';
+// Name, trade and gift of every hero in the five languages, in the order of cast.ts. The names serve every game, trade and gift are those of 撤离 404.
+import type { HeroId } from './cast';
 
 export type HeroWords = Record<HeroId, [name: string, tag: string, about: string]>;
 
