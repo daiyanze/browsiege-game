@@ -57,6 +57,21 @@ for (const [device, locale] of [['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-DE'], 
   check('gamepad: a button opens the game', page.url().endsWith(`${GAMES[9].id}.html`), page.url());
   await page.context().close();
 }
+{
+  // What Android's browser says of nearly every gamepad.
+  const page = await (await browser.newContext({ ...devices['Pixel 7'], locale: 'en-US' })).newPage();
+  const pad = await plug(page, 'xbox');
+  await page.addInitScript(() => { gamepad.id = 'Handheld Controller (Vendor: 7777 Product: 0001)'; gamepad.mapping = ''; });
+  await page.goto('http://localhost:8099/');
+  await page.waitForSelector('.up');
+  await pad.press('down');
+  check('a gamepad Android does not know works in the list', (await page.evaluate(() => document.activeElement.id)) === 'tide');
+  await page.goto('http://localhost:8099/tide.html');
+  const inside = () => page.frames().find((f) => f.url().includes('field.html'));
+  await page.waitForFunction(() => document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
+  check('and in the frame of Popup Tide', await inside().evaluate(() => navigator.getGamepads()[0].mapping === 'standard'));
+  await page.context().close();
+}
 
 const page = await open('iPhone 13', 'zh-CN'), upright = devices['iPhone 13'].viewport, wide = devices['iPhone 13 landscape'].viewport;
 for (const { id, way } of GAMES) {

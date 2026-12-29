@@ -20,12 +20,12 @@ export async function makeApp({ level, make }) {
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
   for (const d of ['noto.woff2', 'play']) cpSync(`web/${d}`, `${out}/${d}`, { recursive: true });
   cpSync('app/web/fonts', `${out}/fonts`, { recursive: true });
-  await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts'], outdir: out, define: { APP: JSON.stringify(app), WAYS: JSON.stringify(Object.fromEntries(games.filter((g) => g.way).map((g) => [`${g.id}.html`, g.way]))) } });
+  await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts', 'app/src/pads.ts'], outdir: out, define: { APP: JSON.stringify(app), WAYS: JSON.stringify(Object.fromEntries(games.filter((g) => g.way).map((g) => [`${g.id}.html`, g.way]))) } });
 
   // The name of the page is the key of its results, so it is the same in every language.
   for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
     mkdirSync(`${out}/tide/${lang}`, { recursive: true });
-    writeFileSync(`${out}/tide/${lang}/field.html`, level('touch', lang).replace('<html ', '<html data-hall="../../index.html" ').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">'));
+    writeFileSync(`${out}/tide/${lang}/field.html`, level('touch', lang).replace('<html ', '<html data-hall="../../index.html" ').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">\n<script src="pads.js"></script>'));
   }
   const page = (file, text) => {
     const head = app.test ? '<script src="shell.js"></script><script src="selftest.js"></script>' : '<script src="shell.js"></script>';

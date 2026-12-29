@@ -5,6 +5,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Haptics } from '@capacitor/haptics';
 import { ScreenOrientation, type OrientationLockType } from '@capacitor/screen-orientation';
+import './pads';
 import { startSaving } from './saves';
 import { Lang, pickLang } from './lang';
 
