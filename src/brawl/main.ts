@@ -1,5 +1,5 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
-import { Keys, Loop, Thumbs, keep, kept } from '../engine';
+import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../engine';
 import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';
 import { Stage, figures } from './render';
 import PICTURES from 'virtual:fighters';
@@ -33,6 +33,25 @@ const keys = new Keys<Way | Button>(
 );
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const pad = new Pad<Button>(
+  { south: 'jump', west: 'hit', east: 'trick', north: 'trick', l1: 'guard', r1: 'guard', l2: 'guard', r2: 'guard' },
+  () => mode === 'play',
+  (lost) => {
+    if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    pad.caps();
+    if (mode === 'play') tipIn = 0;
+    if (lost && mode === 'play') pause();
+  },
+);
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+/** What the buttons mean outside of the fight. */
+function command(dt: number): void {
+  pad.read();
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else start(); }
+  else if (pad.pressed('view')) sound.muted = !sound.muted;
+  else menu.read(dt);
+}
 function setTouch(on: boolean): void {
   touch = on;
   stage.phone = on;
@@ -62,13 +81,28 @@ function readThumbs(): Input {
     // Dropping through a platform by accident is worse than having to pull harder.
     if (dy > 24 && dy > Math.abs(dx) * 1.1) i.y = -1;
   }
-  // With thumbs a third press is the way back, but only off the page, so that nobody has to press two things while falling.
+  return wayBack(i);
+}
+/** With thumbs and on a gamepad a third press is the way back, but only off the page, so that nobody has to press two things while falling. */
+function wayBack(i: Input): Input {
   if (!i.jump) rescuing = false;
   else if (!sim.s.fighters[ME].was.jump && canRescue()) rescuing = true;
   return rescuing ? { ...i, jump: true, y: 1, trick: true } : i;
 }
+function readPad(): Input {
+  const i: Input = { ...idle(), ...pressed((b) => pad.down(b)) };
+  const x = pad.left.x + pad.pull('right') - pad.pull('left');
+  const y = pad.left.y + pad.pull('down') - pad.pull('up');
+  if (Math.abs(x) > 0.3 && Math.abs(x) > Math.abs(y) * 0.45) i.x = Math.sign(x);
+  if (y < -0.5) i.y = 1;
+  if (y > 0.6 && y > Math.abs(x)) i.y = -1;
+  pad.flush();
+  keys.flush();
+  return wayBack(i);
+}
 function read(): Input {
   if (touch) return readThumbs();
+  if (pad.active) return readPad();
   const i: Input = { x: keys.axis('left', 'right'), y: +keys.down('up') - +keys.down('down'), ...pressed((b) => keys.down(b)) };
   keys.flush();
   return i;
@@ -81,13 +115,15 @@ const plain = (s: string) => s.replace(/\[(.+?)\]/g, (_, k: string) => caps[k] ?
 /** Puts the words of this language into the page, with the keys as keys. */
 function say(): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) {
-    el.replaceChildren(...(T[el.dataset.t as 'title']).split(/(\[.+?\])/).map((s) => {
-      if (s[0] !== '[') return s;
+    el.replaceChildren(...(T[el.dataset.t as 'title']).split(/(\[.+?\]|\{.+?\})/).map((s) => {
+      if (s[0] !== '[' && s[0] !== '{') return s;
       const k = document.createElement('kbd');
-      k.textContent = plain(s);
+      if (s[0] === '{') k.dataset.cap = s.slice(1, -1);
+      else k.textContent = plain(s);
       return k;
     }));
   }
+  pad.caps();
   $('hold').setAttribute('aria-label', T.paused);
 }
 async function readCaps(): Promise<void> {
@@ -109,6 +145,7 @@ function show(next: typeof mode): void {
   $('help').hidden = next !== 'play';
   document.body.classList.toggle('playing', next === 'play');
   keys.clear();
+  pad.clear();
   thumbs.clear();
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
@@ -122,7 +159,7 @@ function start(): void {
   endIn = 0;
   tip = 0;
   tipIn = 9;
-  $('tip').textContent = touch ? T.firstTouch : plain(T.first);
+  $('tip').textContent = touch ? T.firstTouch : pad.active ? pad.fill(T.firstPad) : plain(T.first);
   // Four Chinese characters go on two lines.
   const trick = T.heroes[hero][1];
   $('b-trick').textContent = trick;
@@ -185,6 +222,7 @@ function around(): void {
 }
 
 function frame(dt: number): void {
+  command(dt);
   if (mode !== 'play' && mode !== 'done') return;
   if (mode === 'play') {
     loop.steps(dt, () => {
@@ -196,7 +234,7 @@ function frame(dt: number): void {
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if ((tipIn -= dt) <= 0) {
       tipIn = 9;
-      const tips = touch ? T.tipsTouch : T.tips;
+      const tips = touch ? T.tipsTouch : pad.active ? T.tipsPad.map((t) => pad.fill(t)) : T.tips;
       // A phone has no room to spare: there every tip comes once.
       if (touch && tip >= tips.length) $('help').hidden = true;
       else $('tip').textContent = plain(tips[tip++ % tips.length]);

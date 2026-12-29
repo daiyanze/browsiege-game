@@ -1,6 +1,7 @@
 // Pictures of the one-of-a-kind foes, one for each wave, and of the elites and bosses at every
 // fifth. One unit is one CSS pixel, as in art.ts. `look` is what changes about a foe: a number to
 // show, how many parts are left, or which light is on.
+import { NEW_SPECIAL } from './art-new';
 import { SpecialFoe } from './data';
 
 const INK = '#0b0f1a';
@@ -63,6 +64,7 @@ function app(r: Rect, x: number, y: number, s: number, color: string): void {
 }
 
 export const PORTRAITS: Record<SpecialFoe, Portrait> = {
+  ...NEW_SPECIAL,
   tourGuide: {
     w: 92,
     h: 84,

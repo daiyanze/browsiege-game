@@ -38,6 +38,8 @@ export class Stage {
     scrap: (g, b, u) => { g.save(); g.translate(b.x, b.y); g.rotate((b.a ?? 0) + u * 7); b.vy += 26; g.fillStyle = b.color; g.strokeStyle = INK; g.lineWidth = 3; g.fillRect(-b.r, -b.r * 0.7, b.r * 2, b.r * 1.4); g.strokeRect(-b.r, -b.r * 0.7, b.r * 2, b.r * 1.4); g.restore(); },
   });
   phone = false;
+  /** Puts the names of keys or buttons into a line. */
+  keyed = (line: string): string => caps(line);
   /** Canvas pixels for one of the world's, and for one of CSS. */
   private k = 1;
   private d = 1;
@@ -389,8 +391,8 @@ export class Stage {
   private hints(sim: Sim, x: number, y: number): void {
     if (this.phone) return;
     const { car: c, p } = sim.s;
-    if (sim.nearCar()) this.sign(caps(T.enterKey), c.x, c.y - 190, INK);
-    else if (p.car && c.x > sim.carEnd() - 130) this.sign(caps(T.leaveKey), x, y - 190, INK);
+    if (sim.nearCar()) this.sign(this.keyed(T.enterKey), c.x, c.y - 190, INK);
+    else if (p.car && c.x > sim.carEnd() - 130) this.sign(this.keyed(T.leaveKey), x, y - 190, INK);
   }
 
   // ---- what lies over it ---------------------------------------------------------------------------------------

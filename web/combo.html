@@ -13,7 +13,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);touch-action
 body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:focus-visible,.gamepad :is(button,summary,a):focus{outline:3px solid #fff;outline-offset:3px}
 #hud{position:fixed;inset:0;pointer-events:none;visibility:hidden}
 .playing #hud{visibility:visible}
 #top{position:absolute;top:calc(8px + var(--t));left:calc(12px + var(--l));right:calc(12px + var(--r));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px) minmax(0,1fr);align-items:center;gap:12px}

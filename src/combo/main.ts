@@ -1,7 +1,7 @@
 // The page around a round: clock, keys, fingers, panels. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
-import { Keys, Loop, Thumbs, keepText, keptText, onPress } from '../engine';
+import { Keys, Loop, Menu, Pad, Thumbs, keepText, keptText, onPress } from '../engine';
 import type { HeroId } from '../content/cast';
 import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, mainKey, type Combo, type Key } from './data';
 import { Demos } from './demo';
@@ -43,6 +43,21 @@ const keys = new Keys<(typeof MAP)[keyof typeof MAP]>(MAP, () => mode === 'play'
 /** Every place on the stage is good for the stick, and the buttons are not on it. */
 const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!touch) { touch = true; device(); } }, 56, 1);
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
+/** The four buttons under the right thumb are the four places for skills. */
+const FACES = ['south', 'east', 'west', 'north'] as const;
+const pad = new Pad<'1' | '2' | '3' | '4' | 'drop'>({ south: '1', east: '2', west: '3', north: '4', l1: 'drop', l2: 'drop' }, () => mode === 'play', (lost) => {
+  if (pad.active) { touch = false; sound.wake(); }
+  device();
+  if (lost && mode === 'play') pause();
+});
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode === 'pause' ? 'paused' : mode)), () => { if (mode === 'pause') resume(); else if (mode === 'done') home(); });
+/** What the buttons mean outside of the fight. */
+function command(dt: number): void {
+  pad.read();
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); else start(); }
+  else if (pad.pressed('view')) mute();
+  else menu.read(dt);
+}
 /** What the keys mean outside of the fight. */
 onPress((e) => {
   if (touch) { touch = false; device(); }
@@ -50,7 +65,7 @@ onPress((e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && resume();
   if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode !== 'play' && start();
 });
-const letGo = () => { keys.clear(); thumbs.clear(); cast = -1; drop = false; };
+const letGo = () => { keys.clear(); pad.clear(); thumbs.clear(); cast = -1; drop = false; };
 addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 /** Buttons in the fight act on the press, and with a second finger too. */
@@ -59,7 +74,7 @@ function press(el: HTMLElement, fn: () => void): void {
 }
 
 /** A key for a skill does what its button does. Before the panels look at `cast`. */
-function keyed(): void { for (let n = 0; n < SLOTS; n++) if (keys.hit(`${n + 1}` as '1')) cast = n; }
+function keyed(): void { for (let n = 0; n < SLOTS; n++) if (keys.hit(`${n + 1}` as '1') || pad.hit(`${n + 1}` as '1')) cast = n; }
 function read(): Input {
   const i = idle();
   i.mx = +keys.down('right') - +keys.down('left');
@@ -70,11 +85,17 @@ function read(): Input {
     const d = Math.hypot(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); i.mx = (dx / d) * v; i.my = (dy / d) * v; }
   }
+  if (pad.active && !i.mx && !i.my) {
+    const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
+    const d = Math.max(1, Math.hypot(x, y));
+    i.mx = x / d; i.my = y / d;
+  }
   i.cast = cast;
-  i.drop = drop || keys.hit('drop');
+  i.drop = drop || keys.hit('drop') || pad.hit('drop');
   cast = -1;
   drop = false;
   keys.flush();
+  pad.flush();
   return i;
 }
 
@@ -125,7 +146,7 @@ function hear(events: GameEvent[]): void {
       case 'fall': mine ? banner(T.youFell, T.youFellSub, 'bad', 4, 7) : banner(T.fell(nameOf(e.id)), T.fellSub, 'bad', 2.4, 2); if (mine) navigator.vibrate?.(200); break;
       case 'made': if (mine) {
         const [name, does] = T.skills[e.combo];
-        banner(T.got(name, e.level), e.lost ? T.lost(T.skills[e.lost][0]) : told ? does : T.first(touch), 'good', 3, 2);
+        banner(T.got(name, e.level), e.lost ? T.lost(T.skills[e.lost][0]) : told ? does : pad.active ? pad.fill(T.firstPad) : T.first(touch), 'good', 3, 2);
         told = true;
       } break;
       case 'key': if (mine && sim.s.people[0].keys.length === 2 && !told) banner(T.third, '', '', 4, 1); break;
@@ -339,7 +360,7 @@ function tickFrame(dt: number): void {
   }
   art.draw(sim, mode === 'pause' ? 0 : dt, loop.between, mode === 'title' ? { x: 550, y: 380 } : null);
 }
-const loop = new Loop((dt) => { demos.tick(dt); tickFrame(dt); }, HZ);
+const loop = new Loop((dt) => { command(dt); demos.tick(dt); tickFrame(dt); }, HZ);
 function fit(): void {
   const on = document.body.classList.contains('playing');
   // Panels above and below do not cover the page.
@@ -349,7 +370,14 @@ function fit(): void {
   art.size(innerWidth, innerHeight, top, low);
   demos.fit();
 }
-function device(): void { document.body.classList.toggle('touch', touch); text($('help'), touch ? T.touchHelp : T.keysHelp); if (art) fit(); }
+function device(): void {
+  document.body.classList.toggle('touch', touch);
+  document.body.classList.toggle('gamepad', pad.active);
+  text($('help'), touch ? T.touchHelp : pad.active ? pad.fill(T.padHelp) : T.keysHelp);
+  text($('drop'), pad.active ? `${pad.cap('l1')} ${T.drop}` : T.drop);
+  Array.from($('skills').children).forEach((b, n) => text(b.querySelector('i')!, pad.active ? pad.cap(FACES[n]) : String(n + 1)));
+  if (art) fit();
+}
 
 for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
 $('pause').setAttribute('aria-label', T.paused);
