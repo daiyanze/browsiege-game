@@ -2,18 +2,21 @@
 // what those at the built in guns shoot at.
 import { Rng } from '../engine';
 import type { Mind, Squad } from './bots';
-import { BURSTS, CAR, CarKind, DT, GUNS, RULES, Skill } from './data';
+import { BURSTS, CAR, CarKind, DT, GUNS, HAUL, HZ, RULES, Skill } from './data';
 import type { Car } from './cars';
 import { Input, Person, Sim, idle } from './sim';
 import { FLOOR, HOME, inside } from './world';
 
 const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (x: number, z: number, x2: number, z2: number): number => Math.atan2(x2 - x, -(z2 - z));
-/** How soon each kind fills up: those who fight first. */
-const LIKES: Record<CarKind, number> = { tank: 5, heli: 4.5, plane: 4.5, apc: 4, jeep: 3, bike: 2 };
+/** How soon each kind fills up: those who fight first. The rest goes to those who are told to. */
+const LIKES: Record<CarKind, number> = { tank: 5, heli: 4.5, plane: 4.5, apc: 4, jeep: 3, bike: 2, base: -99, truck: -99, station: -99 };
 
 export class Drivers {
-  constructor(private sim: Sim, private rng: Rng) {}
+  constructor(private sim: Sim, private rng: Rng) {
+    // The way back with a truck, so that it is there when somebody needs it.
+    for (const c of sim.s.cars) if (c.kind === 'truck') sim.ground.drive.way(c.x, c.z);
+  }
 
   /** The car that somebody at home should take, or null. */
   choose(p: Person, m: Mind, far: number, taken: (car: number) => number): Car | null {
@@ -36,6 +39,7 @@ export class Drivers {
     const { sim } = this, { s } = sim, c = s.cars[p.car], t = CAR[c.kind], i = idle(m.yaw), f = sim.ground.flags[q.at], d = Math.hypot(f.x - p.x, f.z - p.z);
     const mount = c.mounts[p.seat];
     i.pitch = 0;
+    if (c.kind === 'base' || c.kind === 'truck') { this.haul(p, m, c, i); return i; }
     if (mount) this.aim(p, m, c, i, k); else if (m.foe >= 0 && s.people[m.foe].hp > 0) {
       const o = s.people[m.foe], far = Math.hypot(o.x - p.x, o.z - p.z);
       m.seen += DT;
@@ -55,19 +59,52 @@ export class Drivers {
   }
 
   private drive(p: Person, m: Mind, c: Car, i: Input, q: Squad, f: { x: number; z: number }, d: number): void {
-    const { sim } = this, { s, ground } = sim, t = CAR[c.kind], heavy = c.kind === 'tank' || c.kind === 'apc';
+    const { s } = this.sim, heavy = c.kind === 'tank' || c.kind === 'apc';
     // Waits a moment at home for those who are coming.
     if (m.wait > 0) { m.wait -= DT; i.mx = i.mz = 0; return; }
     if (!heavy && d < RULES.reach + 1) { if (Math.hypot(c.vx, c.vz) < 5) i.enter = true; return; }
     if (heavy && d < RULES.reach - 1) return;
     // A tank that has something in front of its barrel stays where it is.
     if (heavy && m.prey && s.tick % 240 < 150) return;
+    this.head(p, m, c, i, f, d);
+  }
+  /** Along the way to a place, and back and forth when something is in it. */
+  private head(p: Person, m: Mind, c: Car, i: Input, f: { x: number; z: number }, d: number): void {
+    const { ground, s } = this.sim, t = CAR[c.kind], heavy = t.top < 9;
     if ((s.tick + p.id) % 30 === 0) { m.stuck = Math.hypot(c.x - m.px, c.z - m.pz) < 0.5 ? m.stuck + 1 : 0; m.px = c.x; m.pz = c.z; }
     if (m.stuck > 2) { const back = m.stuck % 5 < 3; i.drive = { go: back ? -1 : 1, turn: (m.stuck + p.id) % 2 ? 1 : -1 }; if (m.stuck > 16) i.enter = true; return; }
     const way = ground.drive.way(f.x, f.z), at = ground.drive.next(way, c.x, c.z, 11) ?? (d < 14 ? [f.x, f.z] : null);
     if (!at) { m.stuck = 3; return; }
     const off = turn(toward(c.x, c.z, at[0], at[1]) - c.yaw), slow = Math.abs(off) > 0.9 ? 0.3 : Math.abs(off) > 0.4 ? 0.6 : 1;
     i.drive = { go: Math.min(slow, heavy ? 1 : 0.35 + d / 25) * (t.top > 10 ? 0.85 : 1), turn: Math.max(-1, Math.min(1, off * 2.6)) };
+  }
+
+  /** The base to the nearest point of their own, where it becomes a station, and a truck between home and there. */
+  private haul(p: Person, m: Mind, c: Car, i: Input): void {
+    const { sim } = this, { s, ground: { flags } } = sim, still = Math.hypot(c.vx, c.vz) < 0.6;
+    i.yaw = m.yaw = turn(m.yaw + turn(c.yaw - m.yaw) * 0.05);
+    i.mx = i.mz = 0;
+    if (m.duty !== c.id) { if (still) i.enter = true; return; }
+    if (p.seat > 0) {
+      // Next to a player who drives: puts it up once that one stops somewhere it can stand.
+      if (c.seats[0] >= 0) { m.wait = 0; i.use = !!sim.cars.chore(p) && s.people[c.seats[0]].kit.job !== p.kit.job; } else if ((m.wait += DT) > 4) { m.wait = 0; i.slot = 1; }
+      return;
+    }
+    let to: { x: number; z: number } | null = null, near = 0;
+    if (c.kind === 'base') {
+      let least = Infinity;
+      flags.forEach((f, n) => { const d = Math.hypot(f.x - c.x, f.z - c.z) + s.posts[n].here[1 - c.team] * 12; if (s.posts[n].team === c.team && d < least) { least = d; to = f; } });
+      near = m.stuck > 4 ? HAUL.reach - 0.5 : HAUL.reach - 3.5;
+    } else {
+      const at = sim.cars.station(c.team), full = c.load >= (inside(HOME[c.team], c.x, c.z) ? HAUL.load : 1);
+      if (!at) return;
+      if (full) { to = at; near = CAR.station.long / 2 + 3.5; } else { to = { x: c.team ? HOME[1].x + HOME[1].w - 8.5 : 10.5, z: sim.cars.stand(c).z }; near = inside(HOME[c.team], c.x, c.z) ? 99 : 0; }
+      if (full && at.load + 20 > HAUL.most) return;
+    }
+    if (!to) return;
+    const d = Math.hypot(to.x - c.x, to.z - c.z);
+    if (d < near) { if (still) i.use = s.tick % HZ > 0 || c.work > 0; m.stuck = 0; i.drive = { go: 0, turn: 0 }; return; }
+    this.head(p, m, c, i, to, d);
   }
 
   private hover(m: Mind, c: Car, i: Input, f: { x: number; z: number }): void {

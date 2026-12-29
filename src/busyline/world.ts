@@ -35,9 +35,9 @@ const TOUGH = [0, 100, 70, 90, 160];
 /** Share of its walls that a floor needs to carry those above it. */
 const CARRIES = 0.42;
 
-/** What lies around. The first three can be stood on, and all give cover. */
-export type Thing = 'parcel' | 'button' | 'wall' | 'banner' | 'rubble';
-export const THINGS: Record<Thing, { h: number; hp: number }> = { parcel: { h: 0.7, hp: 60 }, button: { h: 0.6, hp: 80 }, wall: { h: 2.3, hp: 220 }, banner: { h: 2, hp: 90 }, rubble: { h: 0.55, hp: 150 } };
+/** What lies around. The first two can be stood on, and all give cover. The last one is what engineers build. */
+export type Thing = 'parcel' | 'button' | 'wall' | 'banner' | 'rubble' | 'cover';
+export const THINGS: Record<Thing, { h: number; hp: number }> = { parcel: { h: 0.7, hp: 60 }, button: { h: 0.6, hp: 80 }, wall: { h: 2.3, hp: 220 }, banner: { h: 2, hp: 90 }, rubble: { h: 0.55, hp: 150 }, cover: { h: 0.85, hp: 200 } };
 export interface Piece extends Rect { id: number; kind: Thing; h: number; gone?: boolean }
 
 export interface House extends Rect {
@@ -99,10 +99,10 @@ export class World {
   private spans = new Float64Array(48);
   private sort = new Uint8Array(24);
   private layer = new Uint8Array(24);
-  private gather(c: number, lo: number, hi: number, x: number, z: number, noPieces = false): number {
+  private gather(c: number, lo: number, hi: number, x: number, z: number, through: boolean | 'thin' = false): number {
     const b = this.base[c], s = this.spans;
     let n = 0;
-    if (this.high[c] > 0 && !noPieces) { s[0] = b - 9; s[1] = b + this.high[c]; this.sort[0] = 3; this.layer[0] = 0; n = 1; }
+    if (this.high[c] > 0 && (!through || (through === 'thin' && this.pieces[this.piece[c]]?.kind === 'cover'))) { s[0] = b - 9; s[1] = b + this.high[c]; this.sort[0] = 3; this.layer[0] = 0; n = 1; }
     const h = this.house[c];
     if (h < 0) return n;
     const add = (from: number, to: number, what: number, l: number): void => { s[n * 2] = from; s[n * 2 + 1] = to; this.sort[n] = what; this.layer[n++] = l; };
@@ -175,8 +175,8 @@ export class World {
     return low;
   }
 
-  /** How far a ray gets. Its direction has length 1. With `through`, what lies around does not stop it. */
-  cast(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number, through = false): number {
+  /** How far a ray gets. Its direction has length 1. With `through`, what lies around does not stop it; if that is 'thin', what engineers build does. */
+  cast(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number, through: boolean | 'thin' = false): number {
     let cx = Math.floor(x), cz = Math.floor(z), t = 0, f = y - this.ground(x, z);
     const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, ix = Math.abs(1 / dx), iz = Math.abs(1 / dz);
     let tx = dx === 0 ? Infinity : (dx > 0 ? cx + 1 - x : x - cx) * ix, tz = dz === 0 ? Infinity : (dz > 0 ? cz + 1 - z : z - cz) * iz;
@@ -245,6 +245,30 @@ export class World {
     this.dirtyPieces = true;
     this.broken.push({ x: p.x + p.w / 2, y: this.base[p.z * W + p.x] + p.h / 2, z: p.z + p.d / 2, what: p.kind, size: Math.min(3, p.w * p.d) });
     for (let z = p.z; z < p.z + p.d; z++) for (let x = p.x; x < p.x + p.w; x++) { const c = z * W + x; if (this.piece[c] === id) { this.piece[c] = -1; this.high[c] = 0; this.pave(c); } }
+  }
+  /** What lies on a cell, if it is something that somebody built. */
+  builtAt(c: number): Piece | null { const p = this.pieces[this.piece[c]]; return p?.kind === 'cover' ? p : null; }
+  /** How much of a piece is left, as a share. */
+  left(id: number): number { return this.pieces[id].gone ? 0 : this.pieceHp[id] / THINGS[this.pieces[id].kind].hp; }
+  mendPiece(id: number, hp: number): void { this.pieceHp[id] = Math.min(THINGS[this.pieces[id].kind].hp, this.pieceHp[id] + hp); }
+  tear(id: number): void { this.hurtPiece(id, Infinity); }
+  /** Whether an engineer can build there: open and level, away from flags, houses and both starts, and not in a pond. */
+  roomFor(r: Rect): boolean {
+    let low = Infinity, high = -Infinity;
+    for (let z = r.z - 1; z <= r.z + r.d; z++) for (let x = r.x - 1; x <= r.x + r.w; x++) {
+      const c = this.cell(x, z), own = x >= r.x && z >= r.z && x < r.x + r.w && z < r.z + r.d;
+      if (c < 0 || this.house[c] >= 0 || (own && this.high[c] > 0)) return false;
+      if (own) for (const [a, b] of [[0, 0], [1, 1]]) { const y = this.ground(x + a, z + b); low = Math.min(low, y); high = Math.max(high, y); }
+    }
+    const mx = r.x + r.w / 2, mz = r.z + r.d / 2;
+    return high - low < 0.9 && low > WATER && r.x > 1 && r.z > 1 && r.x + r.w < W - 1 && r.z + r.d < H - 1 && !HOME.some((h) => r.x < h.x + h.w && h.x < r.x + r.w && r.z < h.z + h.d && h.z < r.z + r.d) && !this.flags.some((f) => Math.hypot(Math.max(0, Math.abs(f.x - mx) - r.w / 2), Math.max(0, Math.abs(f.z - mz) - r.d / 2)) < 1.2);
+  }
+  /** Puts up what an engineer built, and says which piece it is. */
+  build(r: Rect): number {
+    this.lay('cover', r.x, r.z, r.w, r.d);
+    for (let z = r.z; z < r.z + r.d; z++) for (let x = r.x; x < r.x + r.w; x++) this.pave(z * W + x);
+    this.dirtyPieces = true;
+    return this.pieces.length - 1;
   }
   /** Floors that nothing carries any more come down, and all above them. */
   private settle(): void {

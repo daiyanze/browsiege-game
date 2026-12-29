@@ -1,6 +1,6 @@
 {
   "name": "browsiege",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -16,6 +16,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#4530f63ac1090d19bb83bfedb2ab942d9befe2bc"
+    "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#0b5e58c7f9fccd21ca97a48301de8843a1e4e380"
   }
 }
