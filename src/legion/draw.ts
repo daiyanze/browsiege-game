@@ -1,16 +1,20 @@
 // Draws the ground of one team, whoever fights there, and the small map of all lanes.
-// Everything is in cells of the rules. On an upright screen a lane goes down instead of to the right.
+// Everything is in cells of the rules. The rules run
+// their lanes to the right; here they come down the screen, side by side, with the host at the lower end.
 import { Bits, Camera, FONT } from '../engine';
 import { armPic } from '../content/arms';
 import { foePic, windowPic } from '../content/popups';
-import { ANIMALS, BOSSES, FOES, HALL_W, HOST, KINDS, LANES, LANE_H, LANE_L, PITCH, TEAM_H, YARD, type Attack, type Kind } from './data';
-import { HALL, hallOf, hostMax, teamOf, top, zoneOf, type Body, type Ev, type Sim } from './sim';
+import { ANIMALS, AURA, AURAS, BOSSES, FOES, HALL_W, HOST, KINDS, LANE_H, LANE_L, YARD, auraOf, type Attack, type Aura, type Gifts, type Kind, type Lv } from './data';
+import { hostMax, type Body, type Ev, type Sim } from './sim';
 import { T } from './words';
 
 const INK = '#0b0f1a';
 const FW = 58, FH = 68;
-/** The columns of the sheet: front and side, each standing, stepping (the side only) and hitting. */
-export const FRAMES = ['down-0', 'down-1', 'down-hit', 'right-0', 'right-1', 'right-hit'];
+/** The columns of the sheet: front, side and back, each standing, stepping and hitting. */
+export const FRAMES = ['down-0', 'down-1', 'down-hit', 'right-0', 'right-1', 'right-hit', 'up-0', 'up-1', 'up-hit'];
+export type Facing = 'down' | 'side' | 'left' | 'up';
+const COLUMN: Record<Facing, number> = { down: 0, side: 3, left: 3, up: 6 };
+export const GLOW: Record<Aura, string> = { heal: '#2fdc7a', guard: '#3fa9ff', thirst: '#c23bff', haste: '#ffb300', power: '#ff4a3d' };
 /** The pixels are enlarged once, so that they stay even at any size. */
 const UP = 3;
 export const SIDE = ['#3f7bff', '#ff8a1f'];
@@ -22,13 +26,12 @@ export type Place = { lane: number } | { hall: number };
 export interface Look {
   place: Place; me: number;
   /** What would be placed here, or is being carried. */
-  ghost: { kind: Kind; lv: 0 | 1; x: number; y: number; ok: boolean } | null;
+  ghost: { kind: Kind; lv: Lv; x: number; y: number; ok: boolean } | null;
   picked: number; drag: number; cell: [number, number] | null; grid: boolean;
 }
 
 export class View {
   c = 40;
-  flip = false;
   /** What the picture looks at, in cells, and how far the player has moved it from there. */
   x = 14; y = 3.5;
   private off = { x: 0, y: 0 };
@@ -43,6 +46,8 @@ export class View {
   private flash = new Map<number, number>();
   /** Where everybody was a step ago. */
   private was = new Map<number, [number, number]>();
+  /** Which way each animal looks. */
+  private faces = new Map<number, Facing>();
   private time = 0;
   private seen = -1;
   private hostHit = [0, 0];
@@ -51,48 +56,44 @@ export class View {
 
   constructor(private el: HTMLCanvasElement, private sheet: HTMLImageElement) { this.g = el.getContext('2d')!; }
 
-  size(w: number, h: number, flip: boolean): void {
+  /** `clear` is how much of the upper end the small map covers. */
+  size(w: number, h: number, clear = 0): void {
     const d = Math.min(2, devicePixelRatio || 1);
-    if (w === this.w && h === this.h && flip === this.flip && d === this.dpr) return;
-    this.dpr = d;
-    [this.w, this.h, this.flip] = [w, h, flip];
-    this.c = flip ? Math.max(28, Math.min(w / 7.5, h / 11.5)) : Math.max(24, Math.min(h / 7.7, w / (w > 900 ? 21 : 17)));
-    this.el.width = w * this.dpr;
-    this.el.height = h * this.dpr;
+    if (w === this.w && h === this.h && clear === this.clear && d === this.dpr) return;
+    [this.w, this.h, this.clear, this.dpr] = [w, h, clear, d];
+    // The yard and what comes at it, and on a phone the whole width of a lane.
+    this.c = Math.max(24, Math.min(w / 7.5, h / (clear ? 11.9 : 12.6)));
+    this.el.width = w * d;
+    this.el.height = h * d;
     this.seen = -1;
   }
-  private at(x: number, y: number): [number, number] {
-    const { c } = this;
-    return this.flip ? [(y - this.y) * c + this.w / 2, (x - this.x) * c + this.h / 2] : [(x - this.x) * c + this.w / 2, (y - this.y) * c + this.h / 2];
-  }
+  private clear = 0;
+  private at(x: number, y: number): [number, number] { const { c } = this; return [(y - this.y) * c + this.w / 2, (x - this.x) * c + this.h / 2]; }
   /** A place on the screen in cells, and back. */
-  toCell(px: number, py: number): [number, number] {
-    const r = this.el.getBoundingClientRect(), u = (px - r.left - this.w / 2) / this.c, v = (py - r.top - this.h / 2) / this.c;
-    return this.flip ? [v + this.x, u + this.y] : [u + this.x, v + this.y];
-  }
+  toCell(px: number, py: number): [number, number] { const r = this.el.getBoundingClientRect(); return [(py - r.top - this.h / 2) / this.c + this.x, (px - r.left - this.w / 2) / this.c + this.y]; }
   toScreen(x: number, y: number): [number, number] { const r = this.el.getBoundingClientRect(), [a, b] = this.at(x, y); return [r.left + a, r.top + b]; }
-  pan(px: number, py: number): void { const [u, v] = [px / this.c, py / this.c]; this.off.x += this.flip ? v : u; this.off.y += this.flip ? u : v; }
+  pan(px: number, py: number): void { this.off.x += py / this.c; this.off.y += px / this.c; }
   recentre(): void { this.off = { x: 0, y: 0 }; }
   get moved(): boolean { return Math.hypot(this.off.x, this.off.y) > 1; }
 
   private look(sim: Sim, l: Look, dt: number): void {
-    const { s } = sim;
+    const { s, f } = sim;
     let x: number, y: number;
-    if ('hall' in l.place) { x = HOST.x - 1.4; y = TEAM_H / 2; } else {
-      y = top(l.place.lane) + LANE_H / 2;
-      const half = (this.flip ? this.h : this.w) / this.c / 2;
-      if (s.phase === 'break') x = this.flip ? YARD.x + YARD.w + 0.4 - half : YARD.x + YARD.w / 2 - (half > 7 ? half - 6.5 : 0); // Upright, the small map lies over the upper end.
+    if ('hall' in l.place) { x = HOST.x - 1.4; y = f.mid; } else {
+      y = f.top(l.place.lane) + LANE_H / 2;
+      const half = this.h / this.c / 2;
+      if (s.phase === 'break') x = YARD.x + YARD.w + 0.4 - half;
       else {
-        const all = s.zones[zoneOf(l.place.lane)];
+        const all = s.zones[f.zone(l.place.lane)];
         // Between the first of both sides, and never past what matters.
         const foe = all.reduce((n, b) => (b.foe ? Math.max(n, b.x) : n), 0);
-        x = Math.max(Math.min(half - 0.8, 12), Math.min(LANE_L - half + 2.5, foe + 1));
+        x = Math.max(YARD.x + 3.5 - half * 0.45, Math.min(LANE_L - half + 1.5, foe + 0.5));
       }
     }
     const key = 'hall' in l.place ? 100 + l.place.hall : l.place.lane;
     // Never so far off that nothing is to be seen.
     this.off.x = Math.max(-x, Math.min(LANE_L + HALL_W - x, this.off.x));
-    this.off.y = Math.max(-y, Math.min(TEAM_H - y, this.off.y));
+    this.off.y = Math.max(-y, Math.min(f.size - y, this.off.y));
     if (this.seen !== key) { this.seen = key; this.x = x + this.off.x; this.y = y + this.off.y; this.under.clear(); this.fx.clear(); return; }
     const k = this.moved ? 1 : 1 - Math.exp(-dt * 5);
     this.x += (x + this.off.x - this.x) * k;
@@ -102,18 +103,22 @@ export class View {
   /** Call before each step, for smooth ways between them. */
   before(sim: Sim, team: number): void {
     this.was.clear();
-    for (let z = hallOf(team) - HALL; z <= hallOf(team); z++) for (const b of sim.s.zones[z]) this.was.set(b.id, [b.x, b.y]);
+    if (this.faces.size > 900) this.faces.clear();
+    for (let z = team * (sim.s.n + 1), end = sim.f.hall(team); z <= end; z++) for (const b of sim.s.zones[z]) this.was.set(b.id, [b.x, b.y]);
   }
   /** What happened in a step, as far as it is in sight. */
-  take(events: Ev[], team: number, me: number): void {
-    const first = hallOf(team) - HALL;
+  take(sim: Sim, events: Ev[], team: number, me: number): void {
+    const first = team * (sim.s.n + 1), last = sim.f.hall(team), mid = sim.f.mid;
     for (const e of events) {
       if (e.t === 'host') this.alarm[e.team] = 1.2;
       if (e.t === 'over') this.quake.shake(0.35);
-      if ('z' in e && (e.z < first || e.z > first + HALL)) continue;
+      if ('z' in e && (e.z < first || e.z > last)) continue;
       if ('team' in e && e.team !== team) continue;
       if (e.t === 'hit') {
         this.acts.set(e.from, 0.22);
+        // Up the screen is where the popups come from.
+        const [across, along] = [e.ty - e.y, e.tx - e.x];
+        this.faces.set(e.from, Math.abs(across) > Math.abs(along) * 1.3 ? (across < 0 ? 'left' : 'side') : along > 0 ? 'down' : 'up');
         const color = TINT[e.attack];
         this.act(e.far ? 0.16 : 0.2, (g, k) => {
           const [ax, ay] = this.at(e.x, e.y), [bx, by] = this.at(e.tx, e.ty), { c } = this, up = c * 0.45;
@@ -135,9 +140,9 @@ export class View {
           this.act(0.7, (g, k) => { const [x, y] = this.at(e.x, e.y); g.globalAlpha = 1 - k * k; this.words(g, say, x, y - this.c * (0.7 + k * 0.7), this.c * 0.34, '#ffd43b'); });
         }
       } else if (e.t === 'shot') {
-        this.act(0.18, (g, k) => { const [ax, ay] = this.at(HOST.x, HOST.y), [bx, by] = this.at(e.x, e.y); g.globalAlpha = 1 - k; g.strokeStyle = '#8fdcff'; g.lineWidth = this.c * 0.26 * (1 - k); g.lineCap = 'round'; g.beginPath(); g.moveTo(ax, ay - this.c); g.lineTo(bx, by - this.c * 0.3); g.stroke(); });
+        this.act(0.18, (g, k) => { const [ax, ay] = this.at(HOST.x, mid), [bx, by] = this.at(e.x, e.y); g.globalAlpha = 1 - k; g.strokeStyle = '#8fdcff'; g.lineWidth = this.c * 0.26 * (1 - k); g.lineCap = 'round'; g.beginPath(); g.moveTo(ax, ay - this.c); g.lineTo(bx, by - this.c * 0.3); g.stroke(); });
         this.ring(e.x, e.y, 1.3, '#8fdcff', 0);
-      } else if (e.t === 'pulse') { this.ring(HOST.x, HOST.y, 4.5, '#ffffff', 0, 0.5); this.quake.shake(0.15); }
+      } else if (e.t === 'pulse') { this.ring(HOST.x, mid, 4.5, '#ffffff', 0, 0.5); this.quake.shake(0.15); }
       else if (e.t === 'host') { this.hostHit[e.team] = 0.15; }
     }
   }
@@ -162,9 +167,14 @@ export class View {
       g.imageSmoothingEnabled = false;
       g.drawImage(this.sheet, 0, KINDS.indexOf(kind) * FH, this.sheet.width, FH, 0, 0, el.width, el.height);
       this.art.set(kind, el);
+      // Where the head begins, for the crown.
+      const px = g.getImageData(0, 0, FW * UP, el.height).data, rows: number[] = [];
+      for (let y = 0; y < el.height; y++) { let n = 0; for (let x = FW * UP * 0.35; x < FW * UP * 0.65; x++) if (px[(y * FW * UP + (x | 0)) * 4 + 3] > 99) n++; rows.push(n); }
+      this.heads.set(kind, Math.max(0, rows.findIndex((n) => n > FW * UP * 0.09)) / el.height);
     }
     return el;
   }
+  private heads = new Map<Kind, number>();
   /** A picture for a button. */
   face(kind: Kind): HTMLCanvasElement {
     const el = document.createElement('canvas');
@@ -174,29 +184,73 @@ export class View {
     g.drawImage(this.sheet, 0, KINDS.indexOf(kind) * FH, FW, FH, 0, 0, el.width, el.height);
     return el;
   }
-  /** An animal standing at (x, y) in pixels. One that is raised is bigger, stands on gold and carries something. */
-  pet(g: CanvasRenderingContext2D, kind: Kind, lv: number, x: number, y: number, left: boolean, act: boolean, step: number, k = this.c): void {
-    const front = left && FRONT.has(kind), w = k * (1.02 + Math.min(0.42, ANIMALS[kind].cost / 620) + lv * 0.2), h = (w * FH) / FW;
-    const col = front ? (act ? 2 : step) : act ? 5 : 3 + step;
+  /** An animal standing at (x, y) in pixels. One that is raised is bigger, stands on gold and carries something; at the third level it wears a crown. */
+  pet(g: CanvasRenderingContext2D, kind: Kind, lv: number, x: number, y: number, face: Facing, act: boolean, step: number, k = this.c): void {
+    if (face === 'left' && FRONT.has(kind)) face = 'down';
+    const w = k * (0.98 + Math.min(0.36, ANIMALS[kind].cost / 720) + lv * 0.14), h = (w * FH) / FW, left = face === 'left';
     g.fillStyle = '#0b0f1a2e';
     g.beginPath(); g.ellipse(x, y, w * 0.36, w * 0.13, 0, 0, 7); g.fill();
-    if (lv) { g.strokeStyle = '#ffc400'; g.lineWidth = Math.max(2, k * 0.07); g.beginPath(); g.ellipse(x, y, w * 0.42, w * 0.17, 0, 0, 7); g.stroke(); }
-    g.save();
-    g.translate(x, y);
-    if (left && !front) g.scale(-1, 1);
-    if (act && !front) g.translate(k * 0.08, 0);
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
-    g.drawImage(this.frames(kind), col * FW * UP, 0, FW * UP, FH * UP, -w / 2, -h + w * 0.08, w, h);
-    if (lv && kind !== 'badger') {
-      const p = armPic(ANIMALS[kind].arm), s = (w * 0.52) / Math.max(p.w, p.h * 1.2);
+    for (let i = 0; i < lv; i++) { g.strokeStyle = i ? '#ff8a00' : '#ffc400'; g.lineWidth = Math.max(1.5, k * 0.055); g.beginPath(); g.ellipse(x, y, w * (0.4 + i * 0.09), w * (0.16 + i * 0.045), 0, 0, 7); g.stroke(); }
+    const arm = () => {
+      if (!lv || kind === 'badger') return;
+      const p = armPic(ANIMALS[kind].arm), s = (w * 0.5) / Math.max(p.w, p.h * 1.2);
+      g.save();
       g.imageSmoothingEnabled = false;
-      g.translate((front ? -1 : 1) * w * 0.3, -h * 0.27);
-      // The key of the hammer has letters on it.
-      if (front || (left && ANIMALS[kind].arm === 'hammer')) g.scale(-1, 1);
+      g.translate((face === 'side' ? 1 : -1) * w * 0.31, -h * (face === 'up' ? 0.42 : 0.27));
+      // The key of the hammer has letters on it, and always faces us.
+      if (face !== 'side' && ANIMALS[kind].arm !== 'hammer') g.scale(-1, 1);
       if (act) g.rotate(-0.35);
       g.drawImage(p.img, (-p.w * s) / 2, (-p.h * s) / 2, p.w * s, p.h * s);
+      g.restore();
+    };
+    g.save();
+    g.translate(x, y + (act ? (face === 'up' ? -k * 0.08 : face === 'down' ? k * 0.08 : 0) : 0));
+    if (face === 'up') arm();
+    g.save();
+    if (left) g.scale(-1, 1);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
+    g.drawImage(this.frames(kind), (COLUMN[face] + (act ? 2 : step)) * FW * UP, 0, FW * UP, FH * UP, -w / 2, -h + w * 0.08, w, h);
+    g.restore();
+    if (face !== 'up') arm();
+    if (lv > 1) {
+      const u = k * 0.05, y0 = -h + w * 0.08 + h * this.heads.get(kind)! + k * 0.07;
+      g.fillStyle = INK; g.beginPath(); for (const [a, b] of [[-5, 1], [-5, -5], [-2.5, -2.5], [0, -6], [2.5, -2.5], [5, -5], [5, 1]]) g.lineTo(a * u * 1.25, y0 + b * u * 1.2); g.fill();
+      g.fillStyle = '#ffd43b'; g.beginPath(); for (const [a, b] of [[-4, 0], [-4, -3.4], [-2, -1.6], [0, -4.6], [2, -1.6], [4, -3.4], [4, 0]]) g.lineTo(a * u * 1.15, y0 + b * u * 1.15); g.fill();
     }
     g.restore();
+  }
+
+  // ---- auras ----------------------------------------------------------------------------------------------
+  /** A sign for each kind of aura, about `r` pixels big. */
+  private sign(g: CanvasRenderingContext2D, a: Aura, x: number, y: number, r: number): void {
+    g.save(); g.translate(x, y); g.beginPath();
+    const line = (...p: number[]) => { g.moveTo(p[0] * r, p[1] * r); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * r, p[i + 1] * r); g.closePath(); };
+    if (a === 'heal') line(-0.3, -0.9, 0.3, -0.9, 0.3, -0.3, 0.9, -0.3, 0.9, 0.3, 0.3, 0.3, 0.3, 0.9, -0.3, 0.9, -0.3, 0.3, -0.9, 0.3, -0.9, -0.3, -0.3, -0.3);
+    else if (a === 'guard') line(-0.8, -0.8, 0.8, -0.8, 0.8, 0.1, 0, 1, -0.8, 0.1);
+    else if (a === 'power') line(0, -1.1, 0.35, -0.6, 0.35, 0.25, 0.8, 0.25, 0.8, 0.55, 0.2, 0.55, 0.2, 1, -0.2, 1, -0.2, 0.55, -0.8, 0.55, -0.8, 0.25, -0.35, 0.25, -0.35, -0.6);
+    else if (a === 'haste') { line(-0.9, 0, 0, -0.9, 0.9, 0, 0.5, 0.3, 0, -0.2, -0.5, 0.3); line(-0.9, 0.7, 0, -0.2, 0.9, 0.7, 0.5, 1, 0, 0.5, -0.5, 1); }
+    else { g.moveTo(0, -1.1); g.bezierCurveTo(1.1 * r, 0.2 * r, 0.7 * r, r, 0, r); g.bezierCurveTo(-0.7 * r, r, -1.1 * r, 0.2 * r, 0, -1.1 * r); }
+    g.lineJoin = 'round'; g.lineWidth = r * 0.5; g.strokeStyle = '#ffffff'; g.stroke(); g.fillStyle = GLOW[a]; g.fill();
+    g.restore();
+  }
+  /** Under whoever gives one: a wheel of light with its signs going round, and waves that run out as far as it reaches. */
+  private aura(g: CanvasRenderingContext2D, a: Aura, x: number, y: number, seed: number): void {
+    const { c } = this, t = this.time + seed * 0.37, col = GLOW[a], reach = AURA * c;
+    g.save(); g.translate(x, y); g.scale(1, 0.8);
+    const light = g.createRadialGradient(0, 0, c * 0.2, 0, 0, c * 1.5);
+    light.addColorStop(0, `${col}88`); light.addColorStop(1, `${col}00`);
+    g.fillStyle = light; g.beginPath(); g.arc(0, 0, c * 1.5, 0, 7); g.fill();
+    const k = (t * 0.45) % 1;
+    g.globalAlpha = (1 - k) * 0.5; g.strokeStyle = col; g.lineWidth = c * 0.1 * (1 - k) + 1; g.beginPath(); g.arc(0, 0, c * 0.6 + (reach - c * 0.6) * k, 0, 7); g.stroke();
+    g.globalAlpha = 1; g.lineWidth = c * 0.075; g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { const u = t * 0.9 + (i * Math.PI * 2) / 3; g.beginPath(); g.arc(0, 0, c * 0.82, u, u + 1.35); g.stroke(); }
+    g.restore();
+    for (let i = 0; i < 3; i++) { const u = t * 0.9 + 1.72 + (i * Math.PI * 2) / 3; this.sign(g, a, x + Math.cos(u) * c * 0.82, y + Math.sin(u) * c * 0.66, c * 0.12); }
+  }
+  /** Beside the feet of whoever has one: a small sign for each. */
+  private blessed(g: CanvasRenderingContext2D, has: Aura[], x: number, y: number): void {
+    const { c } = this;
+    has.forEach((a, i) => this.sign(g, a, x + (i - (has.length - 1) / 2) * c * 0.27, y + c * 0.17, c * 0.095));
   }
   /** A popup, `k` pixels for each cell of its width. Gives back its height. */
   foe(g: CanvasRenderingContext2D, kind: string, x: number, y: number, k: number, walk = 0): number {
@@ -209,11 +263,12 @@ export class View {
   }
   private wide(b: Body): number { return b.size * (BOSSES.includes(b.kind) ? 2.9 : 2.7) * this.c; }
 
+  private team = 0;
   private body(g: CanvasRenderingContext2D, b: Body, at: number, me: number): void {
     const o = this.was.get(b.id) ?? [b.x, b.y];
     // Those that go over to the host are there at once.
     const far = Math.abs(o[0] - b.x) + Math.abs(o[1] - b.y) > 1;
-    const [x, y] = this.at(far ? b.x : o[0] + (b.x - o[0]) * at, (far ? b.y : o[1] + (b.y - o[1]) * at) + (this.flip ? 0 : b.size * 0.5));
+    const [x, y] = this.at(far ? b.x : o[0] + (b.x - o[0]) * at, far ? b.y : o[1] + (b.y - o[1]) * at);
     if (x < -this.c * 2 || y < -this.c || x > this.w + this.c * 2 || y > this.h + this.c * 3) return;
     const { c } = this, act = (this.acts.get(b.id) ?? 0) > 0, step = b.moving ? Math.floor(this.time * 7 + b.id) % 2 : 0;
     let h: number;
@@ -221,8 +276,12 @@ export class View {
       const w = this.wide(b);
       g.fillStyle = '#0b0f1a2e'; g.beginPath(); g.ellipse(x, y, w * 0.45, w * 0.13, 0, 0, 7); g.fill();
       h = this.foe(g, b.kind, x + (act ? b.dir * c * 0.08 : 0), y, w, b.moving ? this.time * 7 + b.id : 0);
-      if (b.hired) { g.fillStyle = SIDE[1 - teamOf(b.own)]; g.beginPath(); g.moveTo(x - c * 0.16, y - h - c * 0.36); g.lineTo(x + c * 0.16, y - h - c * 0.36); g.lineTo(x, y - h - c * 0.18); g.fill(); }
-    } else { this.pet(g, b.kind as Kind, b.lv, x, y, this.flip ? b.id % 2 > 0 : b.dir < 0, act, step); h = c * (1.15 + b.size * 0.8); }
+      if (b.hired) { g.fillStyle = SIDE[1 - this.team]; g.beginPath(); g.moveTo(x - c * 0.16, y - h - c * 0.36); g.lineTo(x + c * 0.16, y - h - c * 0.36); g.lineTo(x, y - h - c * 0.18); g.fill(); }
+    } else { 
+      if (b.moving && !act) { const [across, along] = [b.y - o[1], b.x - o[0]]; if (Math.abs(across) + Math.abs(along) > 0.004 && !far) this.faces.set(b.id, Math.abs(across) > Math.abs(along) * 1.6 ? (across < 0 ? 'left' : 'side') : along > 0 ? 'down' : 'up'); }
+      this.pet(g, b.kind as Kind, b.lv, x, y, this.faces.get(b.id) ?? 'up', act, step); h = c * (1.15 + b.size * 0.8);
+      this.blessed(g, AURAS.filter((a) => (a === 'heal' ? b.mend : b[a]) > 0), x, y);
+    }
     if (b.stun > 0) { for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * 2.1; g.fillStyle = '#ffd43b'; g.fillRect(x + Math.cos(a) * c * 0.3 - 2, y - h + Math.sin(a) * c * 0.09 - 2, 4, 4); } }
     if (b.hp < b.max || b.kind === 'king') {
       const w = c * (BOSSES.includes(b.kind) ? 2.6 : 0.8), y0 = y - h - c * 0.12, t = Math.max(2, c * 0.075);
@@ -235,17 +294,19 @@ export class View {
   // ---- the ground -----------------------------------------------------------------------------------------
   private box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): [number, number, number, number] {
     const [a, b] = this.at(x, y), { c } = this;
-    return this.flip ? [a, b, h * c, w * c] : [a, b, w * c, h * c];
+    return [a, b, h * c, w * c];
   }
+  /** The team of who looks on. */
+  private mine(sim: Sim, l: Look): number { return l.me < 0 ? 0 : sim.f.team(l.me); }
   private ground(g: CanvasRenderingContext2D, sim: Sim, team: number, l: Look): void {
-    const { c } = this, side = SIDE[team];
+    const { c } = this, side = SIDE[team], { f } = sim;
     g.fillStyle = team ? '#4a2a12' : '#17236e';
     g.fillRect(-60, -60, this.w + 120, this.h + 120); // Past the edges, for when it shakes.
     const fill = (color: string, ...r: [number, number, number, number]) => { g.fillStyle = color; g.fillRect(...this.box(g, ...r)); };
     // The hall runs along the ends of all four lanes.
-    fill(team ? '#ffe3c9' : '#d6e0ff', LANE_L, -0.4, HALL_W, TEAM_H + 0.8);
-    for (let i = 0; i < LANES; i++) {
-      const y = i * PITCH, p = team * LANES + i, mine = p === l.me;
+    fill(team ? '#ffe3c9' : '#d6e0ff', LANE_L, -0.4, HALL_W, f.size + 0.8);
+    for (let i = 0; i < f.n; i++) {
+      const p = team * f.n + i, y = f.top(p), mine = p === l.me;
       fill('#0b0f1a55', -9, y + LANE_H, LANE_L + 9, 0.35);
       fill('#f8faff', -9, y, LANE_L + 9.05, LANE_H);
       const [a, b, w, h] = this.box(g, -9, y, 11.2, LANE_H);
@@ -254,6 +315,9 @@ export class View {
       // The yard.
       fill(mine ? '#e6edff' : '#eff2fa', YARD.x, y, YARD.w, YARD.h);
       if (l.grid && mine) {
+        // Whole cells, and a dot where a half begins.
+        g.fillStyle = '#9fb2ee';
+        for (let u = 0.5; u < YARD.w; u += 0.5) for (let v = 0.5; v < YARD.h; v += 0.5) if (u % 1 || v % 1) { const [a0, b0] = this.at(YARD.x + u, y + v); g.fillRect(a0 - 1, b0 - 1, 2, 2); }
         g.strokeStyle = '#b4c4f5'; g.lineWidth = 1; g.beginPath();
         for (let k = 0; k <= YARD.w; k++) { const [x0, y0] = this.at(YARD.x + k, y), [x1, y1] = this.at(YARD.x + k, y + YARD.h); g.moveTo(x0, y0); g.lineTo(x1, y1); }
         for (let k = 0; k <= YARD.h; k++) { const [x0, y0] = this.at(YARD.x, y + k), [x1, y1] = this.at(YARD.x + YARD.w, y + k); g.moveTo(x0, y0); g.lineTo(x1, y1); }
@@ -262,18 +326,18 @@ export class View {
       fill(side, LANE_L - 0.12, y, 0.24, LANE_H);
       g.save();
       const [tx, ty] = this.at(LANE_L - 1.4, y + LANE_H / 2);
-      g.translate(tx, ty); if (!this.flip) g.rotate(-Math.PI / 2);
-      g.globalAlpha = 0.4; g.fillStyle = side; g.font = `900 ${c * 0.62}px ${FONT}`; g.textAlign = 'center'; g.fillText(T.laneOf(team === teamOf(l.me), i + 1, mine), 0, c * 0.2);
+      g.translate(tx, ty);
+      g.globalAlpha = 0.4; g.fillStyle = side; g.font = `900 ${c * 0.62}px ${FONT}`; g.textAlign = 'center'; g.fillText(T.laneOf(team === this.mine(sim, l), i + 1, mine), 0, c * 0.2);
       g.restore();
-      const [ex, ey] = this.at(this.flip ? 0.8 : 1, y + LANE_H / 2);
-      g.save(); g.translate(ex, ey); if (!this.flip) g.rotate(-Math.PI / 2); g.fillStyle = '#e0457b66'; g.font = `900 ${c * 0.62}px ${FONT}`; g.textAlign = 'center'; g.fillText(T.entry, 0, 0); g.restore();
+      const [ex, ey] = this.at(0.8, y + LANE_H / 2);
+      g.save(); g.translate(ex, ey); g.fillStyle = '#e0457b66'; g.font = `900 ${c * 0.62}px ${FONT}`; g.textAlign = 'center'; g.fillText(T.entry, 0, 0); g.restore();
     }
-    const [hx, hy] = this.at(HOST.x, HOST.y);
+    const [hx, hy] = this.at(HOST.x, f.mid);
     g.strokeStyle = side + '55'; g.lineWidth = c * 0.12; g.beginPath(); g.arc(hx, hy, c * 2.5, 0, 7); g.stroke();
   }
   private host(g: CanvasRenderingContext2D, sim: Sim, team: number, us: boolean): void {
     const { c } = this, t = sim.s.teams[team], part = Math.max(0, t.hp / hostMax(t)), hit = this.hostHit[team] > 0;
-    const [x, y0] = this.at(HOST.x, HOST.y), y = y0 + c * 1.1, w = c * 2.5, h = c * 3.3, X = x - w / 2 + (hit ? Math.sin(this.time * 90) * c * 0.05 : 0), Y = y - h;
+    const [x, y0] = this.at(HOST.x, sim.f.mid), y = y0 + c * 1.1, w = c * 2.5, h = c * 3.3, X = x - w / 2 + (hit ? Math.sin(this.time * 90) * c * 0.05 : 0), Y = y - h;
     g.fillStyle = '#0b0f1a33'; g.beginPath(); g.ellipse(x, y, w * 0.62, c * 0.42, 0, 0, 7); g.fill();
     const box = (a: number, b: number, bw: number, bh: number, r: number, color: string) => { g.fillStyle = color; g.beginPath(); g.roundRect(X + a * c, Y + b * c, bw * c, bh * c, r * c); g.fill(); };
     box(0, 0, 2.5, 3.3, 0.2, INK); box(0.1, 0.1, 2.3, 3.1, 0.14, SIDE[team]); box(0.1, 2.0, 2.3, 1.2, 0.14, team ? '#c25e08' : '#2450c4');
@@ -291,7 +355,8 @@ export class View {
 
   /** `at` is how far time is from the step before last to the last one. */
   draw(sim: Sim, dt: number, at: number, l: Look): void {
-    const { g, c } = this, { s } = sim, team = 'hall' in l.place ? l.place.hall : teamOf(l.place.lane), first = hallOf(team) - HALL;
+    const { g, c } = this, { s, f } = sim, team = 'hall' in l.place ? l.place.hall : f.team(l.place.lane), first = team * (f.n + 1), last = f.hall(team);
+    this.team = team;
     this.time += dt;
     for (const m of [this.acts, this.flash]) for (const [id, t] of m) if (t <= dt) m.delete(id); else m.set(id, t - dt);
     for (const a of [this.hostHit, this.alarm]) for (const i of [0, 1]) a[i] = Math.max(0, a[i] - dt);
@@ -302,61 +367,76 @@ export class View {
     g.setTransform(this.dpr, 0, 0, this.dpr, jx, jy);
     this.ground(g, sim, team, l);
     this.under.draw(g, dt);
-    const all: { y: number; draw: () => void }[] = [{ y: this.at(HOST.x, HOST.y)[1] + c, draw: () => this.host(g, sim, team, team === teamOf(l.me)) }];
-    if (s.phase === 'break' || s.phase === 'over') for (let i = 0; i < LANES; i++) {
-      const p = team * LANES + i;
-      if (s.phase === 'break') for (const q of s.players[p].pets) if (q.id !== l.drag) {
-        const [x, y] = this.stand(p, q.x, q.y);
-        all.push({ y, draw: () => { if (q.id === l.picked) this.mark(g, x, y); this.pet(g, q.kind, q.lv, x, y, !this.flip || q.id % 2 > 0, false, Math.floor(this.time * 1.6 + q.id * 0.7) % 4 ? 0 : FRONT.has(q.kind) ? 1 : 0); } });
+    const all: { y: number; draw: () => void }[] = [{ y: this.at(HOST.x, f.mid)[1] + c, draw: () => this.host(g, sim, team, team === this.mine(sim, l)) }];
+    if (s.phase === 'break') for (let p = team * f.n; p < (team + 1) * f.n; p++) {
+      const pets = s.players[p].pets.filter((q) => q.id !== l.drag), gives = (q: { kind: Kind; lv: Lv }) => auraOf(ANIMALS[q.kind].lv[q.lv].gifts);
+      // Until the fight begins they look at us.
+      for (const q of pets) {
+        const [x, y] = this.stand(sim, p, q.x, q.y), a = gives(q);
+        if (a) this.aura(g, a, x, y, q.id);
+        const has = AURAS.filter((k) => pets.some((o) => (ANIMALS[o.kind].lv[o.lv].gifts as Gifts)[k] && Math.hypot(o.x - q.x, o.y - q.y) <= AURA));
+        all.push({ y, draw: () => { if (q.id === l.picked) this.mark(g, x, y); this.pet(g, q.kind, q.lv, x, y, 'down', false, Math.floor(this.time * 1.6 + q.id * 0.7) % 4 ? 0 : 1); this.blessed(g, has, x, y); } });
+        if (q.id === l.picked && a) this.reach(g, a, x, y);
       }
     }
-    for (let z = first; z <= first + HALL; z++) for (const b of s.zones[z]) all.push({ y: this.at(b.x, b.y)[1], draw: () => this.body(g, b, at, l.me) });
+    for (let z = first; z <= last; z++) for (const b of s.zones[z]) {
+      const a = b.foe ? auraOf(b.gifts) : auraOf(ANIMALS[b.kind as Kind].lv[b.lv].gifts), o = this.was.get(b.id) ?? [b.x, b.y];
+      if (a) { const [x, y] = this.at(o[0] + (b.x - o[0]) * at, o[1] + (b.y - o[1]) * at); this.aura(g, a, x, y, b.id); }
+      all.push({ y: this.at(b.x, b.y)[1], draw: () => this.body(g, b, at, l.me) });
+    }
     all.sort((a, b) => a.y - b.y);
     for (const o of all) o.draw();
     this.fx.draw(g, dt);
     if (l.ghost) {
-      const o = l.ghost, y = top(l.me), [a, b, w, h] = this.box(g, YARD.x + o.x, y + o.y, 1, 1), [px, py] = this.stand(l.me, o.x, o.y);
+      const o = l.ghost, y = f.top(l.me), [a, b, w, h] = this.box(g, YARD.x + o.x, y + o.y, 1, 1), [px, py] = this.stand(sim, l.me, o.x, o.y);
       g.fillStyle = o.ok ? '#3ddc8455' : '#ff547055'; g.fillRect(a, b, w, h); g.strokeStyle = o.ok ? '#12a150' : '#d4213d'; g.lineWidth = 2.5; g.strokeRect(a, b, w, h);
-      const r = ANIMALS[o.kind].lv[o.lv].range;
+      const r = ANIMALS[o.kind].lv[o.lv].range, a2 = auraOf(ANIMALS[o.kind].lv[o.lv].gifts);
+      if (a2) this.reach(g, a2, px, py);
       if (r > 2) { g.setLineDash([6, 6]); g.strokeStyle = '#2f49e0aa'; g.lineWidth = 2; g.beginPath(); g.arc(a + w / 2, b + h / 2, r * c, 0, 7); g.stroke(); g.setLineDash([]); }
-      g.globalAlpha = 0.75; this.pet(g, o.kind, o.lv, px, py, !this.flip, false, 0); g.globalAlpha = 1;
+      g.globalAlpha = 0.75; this.pet(g, o.kind, o.lv, px, py, 'down', false, 0); g.globalAlpha = 1;
     }
-    if (l.cell) { const [a, b, w, h] = this.box(g, YARD.x + l.cell[0], top(l.me) + l.cell[1], 1, 1); g.strokeStyle = INK; g.lineWidth = 6; g.strokeRect(a, b, w, h); g.strokeStyle = '#ffd43b'; g.lineWidth = 3; g.strokeRect(a, b, w, h); }
+    if (l.cell) { const [a, b, w, h] = this.box(g, YARD.x + l.cell[0], f.top(l.me) + l.cell[1], 1, 1); g.strokeStyle = INK; g.lineWidth = 6; g.strokeRect(a, b, w, h); g.strokeStyle = '#ffd43b'; g.lineWidth = 3; g.strokeRect(a, b, w, h); }
   }
   /** Where the feet of an animal in a cell of the yard are. */
-  stand(p: number, x: number, y: number): [number, number] { const [a, b] = this.at(YARD.x + x + 0.5, top(p) + y + 0.5); return [a, b + this.c * 0.34]; }
+  stand(sim: Sim, p: number, x: number, y: number): [number, number] { const [a, b] = this.at(YARD.x + x + 0.5, sim.f.top(p) + y + 0.5); return [a, b + this.c * 0.34]; }
+  /** How far an aura goes, while its giver is being placed or is picked. */
+  private reach(g: CanvasRenderingContext2D, a: Aura, x: number, y: number): void {
+    g.fillStyle = `${GLOW[a]}22`; g.strokeStyle = GLOW[a]; g.lineWidth = 2; g.setLineDash([8, 6]); g.beginPath(); g.arc(x, y - this.c * 0.34, AURA * this.c, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
+  }
   private mark(g: CanvasRenderingContext2D, x: number, y: number): void {
     const { c } = this; g.fillStyle = '#ff3d7f44'; g.strokeStyle = '#ff3d7f'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y - c * 0.04, c * 0.6, c * 0.28, 0, 0, 7); g.fill(); g.stroke();
   }
 
   // ---- all lanes at a glance ----------------------------------------------------------------------------------
-  /** The small map: both teams, each lane a strip, the hosts at the ends. Gives the places for the pointer. */
+  /** The small map: both teams side by side, their lanes coming down to their hosts. */
   map(el: HTMLCanvasElement, sim: Sim, place: Place, me: number): void {
-    const g = el.getContext('2d')!, w = el.clientWidth, h = el.clientHeight, d = this.dpr, { s } = sim;
+    const g = el.getContext('2d')!, w = el.clientWidth, h = el.clientHeight, d = this.dpr, { s, f } = sim;
     if (!w) return;
-    if (el.width !== Math.round(w * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d); }
+    if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d); }
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, w, h);
+    const tw = w / 2 - 4, hh = Math.max(17, h * 0.2), lh = h - hh - 2, lane = tw / f.n;
     for (const team of [0, 1]) {
-      const [ox, tw] = [team ? w / 2 + 3 : 0, w / 2 - 3], lane = h / LANES, hw = tw * 0.24, lw = tw - hw - 2, t = s.teams[team], part = Math.max(0, t.hp / hostMax(t));
+      const ox = team ? w / 2 + 4 : 0, t = s.teams[team], part = Math.max(0, t.hp / hostMax(t)), top = lh + 2;
       const here = 'hall' in place && place.hall === team, warn = this.alarm[team] > 0 && Math.sin(this.time * 14) > 0;
-      g.fillStyle = warn ? '#ff5470' : team ? '#5b3413' : '#1b2f7d'; g.beginPath(); g.roundRect(ox + lw + 2, 1, hw, h - 2, 4); g.fill();
-      g.fillStyle = part > 0.55 ? SIDE[team] : part > 0.25 ? '#ffd43b' : '#ff5470'; g.beginPath(); g.roundRect(ox + lw + 2, 1 + (h - 2) * (1 - part), hw, (h - 2) * part, 4); g.fill();
-      g.font = `900 ${Math.min(13, hw * 0.42)}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 3; g.lineJoin = 'round'; g.strokeText(`${Math.ceil(part * 100)}`, ox + lw + 2 + hw / 2, h / 2 + 4); g.fillText(`${Math.ceil(part * 100)}`, ox + lw + 2 + hw / 2, h / 2 + 4);
-      if (here) { g.strokeStyle = '#ffd43b'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(ox + lw + 2, 1, hw, h - 2, 4); g.stroke(); }
-      for (let i = 0; i < LANES; i++) {
-        const p = team * LANES + i, y = i * lane + 1, lh = lane - 2;
-        g.fillStyle = p === me ? '#ffffff' : team ? '#ffe3c9' : '#d6e0ff'; g.beginPath(); g.roundRect(ox, y, lw, lh, 3); g.fill();
-        const dot = (x: number, yy: number, color: string, r = 1.4) => { g.fillStyle = color; g.fillRect(ox + Math.max(1, Math.min(lw - 3, (x / LANE_L) * lw)) - r, y + (yy / LANE_H) * lh - r, r * 2, r * 2); };
+      g.fillStyle = warn ? '#ff5470' : team ? '#5b3413' : '#1b2f7d'; g.beginPath(); g.roundRect(ox, top, tw, hh - 1, 4); g.fill();
+      g.fillStyle = part > 0.55 ? SIDE[team] : part > 0.25 ? '#ffd43b' : '#ff5470'; g.beginPath(); g.roundRect(ox, top, tw * part, hh - 1, 4); g.fill();
+      g.font = `900 13px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 3; g.lineJoin = 'round';
+      const say = `${Math.ceil(part * 100)}`; g.strokeText(say, ox + tw / 2, top + hh / 2 + 4); g.fillText(say, ox + tw / 2, top + hh / 2 + 4);
+      if (here) { g.strokeStyle = '#ffd43b'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(ox + 1, top + 1, tw - 2, hh - 3, 4); g.stroke(); }
+      for (let i = 0; i < f.n; i++) {
+        const p = team * f.n + i, x = ox + i * lane, lw = lane - 2;
+        g.fillStyle = p === me ? '#ffffff' : team ? '#ffe3c9' : '#d6e0ff'; g.beginPath(); g.roundRect(x, 0, lw, lh, 3); g.fill();
+        const dot = (along: number, across: number, color: string, r = 1.4) => { g.fillStyle = color; g.fillRect(x + (across / LANE_H) * lw - r, Math.max(1, Math.min(lh - 3, (along / LANE_L) * lh)) - r, r * 2, r * 2); };
         if (s.phase === 'break') for (const q of s.players[p].pets) dot(YARD.x + q.x + 0.5, q.y + 0.5, SIDE[team]);
-        else for (const b of s.zones[zoneOf(p)]) dot(b.x, b.y - top(p), b.foe ? '#e8123f' : SIDE[team], b.size > 1 ? 3 : 1.5);
-        if ('lane' in place && place.lane === p) { g.strokeStyle = '#ffd43b'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(ox + 1, y + 0.5, lw - 1, lh - 1, 3); g.stroke(); }
+        else for (const b of s.zones[f.zone(p)]) dot(b.x, b.y - f.top(p), b.foe ? '#e8123f' : SIDE[team], b.size > 1 ? 3 : 1.5);
+        if ('lane' in place && place.lane === p) { g.strokeStyle = '#ffd43b'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x + 1, 1, lw - 2, lh - 2, 3); g.stroke(); }
       }
     }
   }
-  static mapPlace(x: number, y: number, w: number, h: number): Place {
-    const team = +(x > w / 2), u = x - (team ? w / 2 + 3 : 0);
-    return u > (w / 2 - 3) * 0.75 ? { hall: team } : { lane: team * LANES + Math.max(0, Math.min(LANES - 1, Math.floor((y / h) * LANES))) };
+  static mapPlace(x: number, y: number, w: number, h: number, n: number): Place {
+    const team = +(x > w / 2), u = x - (team ? w / 2 + 4 : 0);
+    return y > h - Math.max(17, h * 0.2) - 2 ? { hall: team } : { lane: team * n + Math.max(0, Math.min(n - 1, Math.floor((u / (w / 2 - 4)) * n))) };
   }
 }
 

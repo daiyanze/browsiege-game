@@ -3,11 +3,11 @@ import SHEET from 'virtual:animals';
 import { Loop, Menu, Nudges, Pad, Rng, keep, kept, onPress } from '../engine';
 import { Bot, MINDS } from './bots';
 import {
-  ANIMALS, ATTACKS, BOOST, BOSSES, BREAK, FIRST_BREAK, FOES, HANDICAP, HIRES, HOSTS, HOST_UP, HZ, LANES, LEVELS, PER_INCOME, RAM, RATE, SQUAD, SQUADS, TABLE, THREAD, WAVES, YARD, aim,
+  ANIMALS, ATTACKS, BOOST, BOSSES, BREAK, FIRST_BREAK, FOES, HANDICAP, HIRES, HOSTS, HOST_UP, HALF, HZ, LEVELS, MOST, PER_INCOME, RAM, RATE, SQUAD, SQUADS, TABLE, THREAD, WAVES, YARD, aim, drawn,
   type Armour, type Attack, type Kind, type Level, type Squad,
 } from './data';
 import { View, type Look, type Place } from './draw';
-import { Sim, hallOf, ramOf, roomOf, sellFor, teamOf, top, waveOf, worthOf, zoneOf, type Ev, type Order, type Pet } from './sim';
+import { Sim, ramOf, roomOf, sellFor, waveOf, worthOf, type Ev, type Order, type Pet } from './sim';
 import { newSound, type Sound } from './sound';
 import { T } from './words';
 
@@ -19,8 +19,8 @@ const make = (tag: string, words = '', cls = ''): HTMLElement => { const e = doc
 
 const sound = newSound();
 const board$ = $<HTMLCanvasElement>('board'), map$ = $<HTMLCanvasElement>('map');
-/** The second lane of the blue team. */
-const ME = 1;
+/** Where the player sits: the second lane of the blue team, or the only one. */
+let ME = 1;
 let view: View;
 let sim: Sim;
 let bots: Bot[] = [];
@@ -36,10 +36,11 @@ let place: Place = { lane: ME };
 let chosen = false;
 let hover: [number, number] | null = null;
 let tab = 0;
-let squad: Squad = 'site', level: Level = 'easy';
+let squad: Squad | 'drawn' = 'site', level: Level = 'easy', size = MOST;
 {
   const was = kept('legion');
-  if (SQUADS.includes(was.squad as Squad)) squad = was.squad as Squad;
+  if (was.squad === 'drawn' || SQUADS.includes(was.squad as Squad)) squad = was.squad as Squad;
+  if ([1, 2, 3, 4].includes(was.size as number)) size = was.size as number;
   if (LEVELS.includes(was.level as Level)) level = was.level as Level;
 }
 const mine = () => sim.s.players[ME];
@@ -63,11 +64,23 @@ function sell(): void { const q = petNow(); if (q && order({ do: 'sell', pet: q.
 function go(): void { if (sim.s.phase === 'break') { hurry = true; shop = null; sound.play('pick'); } }
 function choose(k: Kind | null): void { shop = k; picked = 0; if (k) { see({ lane: ME }); sound.play('pick'); } }
 function see(p: Place, byHand = false): void { place = p; if (byHand) { chosen = true; picked = 0; } view.recentre(); }
-/** The cell of the own yard at a place on the screen. */
-function cellAt(x: number, y: number): [number, number] | null {
+/** Where in the own yard that is, in cells, or null outside of it. */
+function yardAt(x: number, y: number): [number, number] | null {
   if (!atHome()) return null;
-  const [u, v] = view.toCell(x, y), a = Math.floor(u - YARD.x), b = Math.floor(v - top(ME));
+  const [u, v] = view.toCell(x, y), a = u - YARD.x, b = v - sim.f.top(ME);
   return a >= 0 && b >= 0 && a < YARD.w && b < YARD.h ? [a, b] : null;
+}
+/** The corner for an animal with its middle there: the nearest step of half a cell, or the nearest free one if that is as good as the same. */
+function snap([x, y]: [number, number]): [number, number] {
+  const near = (v: number, most: number) => Math.max(0, Math.min(most - 1, Math.round((v - 0.5) / HALF) * HALF));
+  const at: [number, number] = [near(x, YARD.w), near(y, YARD.h)];
+  if (!sim.inWay(ME, ...at).length) return at;
+  let best = at, d = 0.8;
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+    const [a, b] = [at[0] + i * HALF, at[1] + j * HALF], e = Math.hypot(a + 0.5 - x, b + 0.5 - y);
+    if (e < d && sim.inYard(a, b) && !sim.inWay(ME, a, b).length) { d = e; best = [a, b]; }
+  }
+  return best;
 }
 
 // ---- mouse and fingers -----------------------------------------------------------------------------
@@ -78,7 +91,9 @@ function down(x: number, y: number, finger: boolean, card: Kind | null): void {
   sound.wake();
   const base = { x, y, sx: x, sy: y, moved: false, lift: finger ? view.c * 0.9 : 0, was: false };
   if (card) { drag = { ...base, what: 'new', kind: card, was: shop === card }; choose(card); return; }
-  const at = cellAt(x, y), pet = at && sim.s.phase === 'break' ? sim.petAt(ME, ...at) : undefined;
+  const at = yardAt(x, y), there = at && sim.s.phase === 'break' ? sim.petAt(ME, ...at) : undefined;
+  // With a card in hand the edge of an animal is still ground, if there is room beside it.
+  const pet = there && !(shop && !sim.inWay(ME, ...snap(at!)).length) ? there : undefined;
   drag = pet ? { ...base, what: 'pet', pet, kind: pet.kind } : { ...base, what: 'ground' };
 }
 function shift(x: number, y: number): void {
@@ -91,7 +106,7 @@ function up(): void {
   const d = drag;
   drag = null;
   if (!d || mode !== 'play') return;
-  const at = cellAt(d.x, d.y - (d.moved ? d.lift : 0));
+  const free = yardAt(d.x, d.y - (d.moved ? d.lift : 0)), at = free && (d.what === 'pet' ? landing(free, d.pet!) : snap(free));
   if (d.what === 'new') { if (!d.moved) { if (d.was) shop = null; } else if (at) put(d.kind!, at); if (d.moved) shop = null; return; }
   if (d.what === 'pet') {
     if (d.moved) { if (at && (at[0] !== d.pet!.x || at[1] !== d.pet!.y)) order({ do: 'move', pet: d.pet!.id, x: at[0], y: at[1] }, 'place'); return; }
@@ -100,6 +115,13 @@ function up(): void {
   }
   if (d.moved) return;
   if (shop && at) put(shop, at); else picked = 0;
+}
+/** Where an animal that is carried would go: onto another one to change places, else like a new one. */
+function landing(free: [number, number], pet: Pet): [number, number] {
+  const other = sim.petAt(ME, ...free);
+  if (other && other !== pet) return [other.x, other.y];
+  const near = (v: number, most: number) => Math.max(0, Math.min(most - 1, Math.round((v - 0.5) / HALF) * HALF));
+  return [near(free[0], YARD.w), near(free[1], YARD.h)];
 }
 function put(kind: Kind, [x, y]: [number, number]): void {
   if (!order({ do: 'place', kind, x, y }, 'place')) return;
@@ -128,10 +150,10 @@ for (const el of [board$, $('shop')]) {
 addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; hover = [e.clientX, e.clientY]; shift(e.clientX, e.clientY); });
 addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') up(); });
 board$.addEventListener('contextmenu', (e) => { e.preventDefault(); shop = null; picked = 0; });
-map$.addEventListener('click', (e) => { const r = map$.getBoundingClientRect(); see(View.mapPlace(e.clientX - r.left, e.clientY - r.top, r.width, r.height), true); sound.play('pick'); });
+map$.addEventListener('click', (e) => { const r = map$.getBoundingClientRect(); see(View.mapPlace(e.clientX - r.left, e.clientY - r.top, r.width, r.height, sim.f.n), true); sound.play('pick'); });
 
 // ---- a gamepad ----------------------------------------------------------------------------------------
-// A frame goes from cell to cell. One button leads into the lists at the side, which are a menu.
+// A frame goes in steps of half a cell. One button leads into the lists at the side, which are a menu.
 let cell: [number, number] = [3, 3];
 let drawer = false;
 const pad = new Pad({}, () => false, (lost) => {
@@ -163,30 +185,29 @@ function command(dt: number): void {
   if (drawer) { if (document.body.classList.contains('tabbed') && (pad.pressed('l1') || pad.pressed('r1'))) turn(3 - tab); return menu.read(dt); }
   if (pad.right.x || pad.right.y) view.pan(pad.right.x * 700 * dt, pad.right.y * 700 * dt);
   const way = nudges.read(dt);
-  if (way) { const [x, y] = view.flip ? [way[1], way[0]] : way; cell = [Math.max(0, Math.min(YARD.w - 1, cell[0] + x)), Math.max(0, Math.min(YARD.h - 1, cell[1] + y))]; if (!atHome()) see({ lane: ME }, true); view.recentre(); }
-  const row = SQUAD[mine().squad];
+  if (way) { const [y, x] = [way[0] * HALF, way[1] * HALF]; cell = [Math.max(0, Math.min(YARD.w - 1, cell[0] + x)), Math.max(0, Math.min(YARD.h - 1, cell[1] + y))]; if (!atHome()) see({ lane: ME }, true); view.recentre(); }
+  const row = mine().kinds;
   if (pad.pressed('l1') || pad.pressed('r1')) { const i = shop ? row.indexOf(shop) : pad.pressed('l1') ? row.length : -1; choose(row[i + (pad.pressed('l1') ? -1 : 1)] ?? null); }
-  const there = sim.petAt(ME, ...cell);
+  const there = sim.petAt(ME, cell[0] + 0.5, cell[1] + 0.5);
   if (pad.pressed(pad.yes)) {
     if (!atHome()) see({ lane: ME }, true);
-    else if (carried) { if (order({ do: 'move', pet: carried, x: cell[0], y: cell[1] }, 'place')) carried = 0; }
-    else if (there) { if (picked === there.id) { carried = there.id; picked = 0; } else { picked = there.id; shop = null; } sound.play('pick'); } else if (shop) put(shop, cell);
+    else if (carried) { if (order({ do: 'move', pet: carried, x: there && there.id !== carried ? there.x : cell[0], y: there && there.id !== carried ? there.y : cell[1] }, 'place')) carried = 0; }
+    else if (there && !(shop && !sim.inWay(ME, ...cell).length)) { if (picked === there.id) { carried = there.id; picked = 0; } else { picked = there.id; shop = null; } sound.play('pick'); } else if (shop) put(shop, cell);
   } else if (pad.pressed(pad.no)) { shop = null; picked = carried = 0; } else if (pad.pressed('west')) { picked = there?.id ?? picked; raise(); } else if (pad.pressed('l2')) { picked = there?.id ?? picked; sell(); }
 }
 /** What a gamepad has taken along. */
 let carried = 0;
 
 function cycle(by = 1): void {
-  const at = 'lane' in place ? place.lane + (place.lane >= LANES ? 1 : 0) : place.hall * (LANES + 1) + LANES;
-  const n = (at + by + 10) % 10, team = n >= 5 ? 1 : 0, i = n % 5;
-  see(i === LANES ? { hall: team } : { lane: team * LANES + i }, true);
+  const n = sim.f.n, all = (n + 1) * 2, at = 'lane' in place ? sim.f.zone(place.lane) : sim.f.hall(place.hall), to = (at + by + all) % all, team = sim.f.teamAt(to);
+  see(sim.f.isHall(to) ? { hall: team } : { lane: team * n + (to % (n + 1)) }, true);
 }
 onPress((e) => {
   if (e.code === 'KeyM') return mute();
   if (e.code === 'Escape' && mode === 'play' && (shop || picked)) { shop = null; picked = 0; return; }
   if (e.code === 'Escape' || e.code === 'KeyP') return void (mode === 'play' ? pause() : mode === 'pause' && resume());
   if (mode !== 'play') return;
-  const row = SQUAD[mine().squad], n = +e.key - 1, h = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyA', 'KeyS', 'KeyD', 'KeyF'].indexOf(e.code), c = ['KeyB', 'KeyN', 'KeyG', 'KeyH', 'KeyJ', 'KeyK'].indexOf(e.code);
+  const row = mine().kinds, n = +e.key - 1, h = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyA', 'KeyS', 'KeyD', 'KeyF'].indexOf(e.code), c = ['KeyB', 'KeyN', 'KeyG', 'KeyH', 'KeyJ', 'KeyK'].indexOf(e.code);
   if (row[n]) choose(shop === row[n] ? null : row[n]);
   else if (h >= 0) hire(h);
   else if (c >= 0) eco[c]();
@@ -205,24 +226,24 @@ let toastFor = 0;
 function toast(s: string, secs = 1.7): void { text('toast', s); $('toast').className = 'on'; toastFor = secs; }
 let leaked = 0, said = 0;
 function hear(events: Ev[]): void {
-  const team = 'hall' in place ? place.hall : teamOf(place.lane), first = hallOf(team) - LANES;
+  const team = 'hall' in place ? place.hall : sim.f.team(place.lane);
   // Only who can be seen can be heard.
-  const near = 'hall' in place ? hallOf(place.hall) : zoneOf(place.lane);
+  const near = 'hall' in place ? sim.f.hall(place.hall) : sim.f.zone(place.lane);
   for (const e of events) {
     if (e.t === 'hit') { if (e.z === near) sound.play(e.attack, 0.7); }
     else if (e.t === 'die') { if (e.z === near) sound.play(e.foe ? 'die' : 'fell'); }
-    else if (e.t === 'shot' || e.t === 'pulse') { if (near === first + LANES && e.team === team) sound.play(e.t); }
+    else if (e.t === 'shot' || e.t === 'pulse') { if (near === sim.f.hall(team) && e.team === team) sound.play(e.t); }
     else if (e.t === 'leak') { if (e.own === ME) { leaked++; sound.play('leak'); navigator.vibrate?.(40); } }
-    else if (e.t === 'host') { if (e.team === 0 && sim.s.tick - said > HZ * 12) { said = sim.s.tick; sound.play('alarm'); if (near !== hallOf(0)) toast(T.alarm); } }
+    else if (e.t === 'host') { if (e.team === 0 && sim.s.tick - said > HZ * 12) { said = sim.s.tick; sound.play('alarm'); if (near !== sim.f.hall(0)) toast(T.alarm); } }
     else if (e.t === 'clear') { if (e.own === ME && !leaked) { toast(T.cleared); sound.play('clear'); } }
     else if (e.t === 'wave') {
-      const w = waveOf(e.n), extra = sim.s.zones[zoneOf(ME)].filter((b) => b.hired).length;
+      const w = waveOf(e.n), extra = sim.s.zones[sim.f.zone(ME)].filter((b) => b.hired).length;
       toast(T.coming(e.n, T.foes[w.kind]) + (extra ? `，${T.hireNote(extra)}` : ''), 2.2);
       sound.play(BOSSES.includes(w.kind) ? 'boss' : 'wave');
       hurry = chosen = false; leaked = 0; carried = 0; shop = null; picked = 0; drag = null;
       see({ lane: ME });
     } else if (e.t === 'break') { chosen = false; see({ lane: ME }); picked = 0; if (leaked) toast(T.leaked(leaked)); }
-    else if (e.t === 'over') { sound.play(e.won === teamOf(ME) ? 'won' : 'lost'); see({ hall: 1 - e.won }); endIn = 2.4; }
+    else if (e.t === 'over') { sound.play(e.won === sim.f.team(ME) ? 'won' : 'lost'); see({ hall: 1 - e.won }); endIn = 2.4; }
   }
 }
 function icon(draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement { const c = document.createElement('canvas'); c.width = c.height = 88; draw(c.getContext('2d')!); return c; }
@@ -235,7 +256,7 @@ let shownNext = -1, over: Kind | null = null;
 function hud(): void {
   const { s } = sim, p = mine();
   text('wave', T.wave(s.wave, WAVES));
-  const still = s.zones[zoneOf(ME)].reduce((n, b) => n + +b.foe, 0), all = s.phase === 'break';
+  const still = s.zones[sim.f.zone(ME)].reduce((n, b) => n + +b.foe, 0), all = s.phase === 'break';
   text('left', all ? (hurry ? T.going : T.breakLeft(Math.ceil(s.left))) : still ? T.fighting(still, Math.floor(s.since)) : T.helping);
   $('bar').style.transform = `scaleX(${all ? s.left / (s.wave === 1 ? FIRST_BREAK : BREAK) : 1 - Math.min(1, still / Math.max(1, waveOf(s.wave).n))})`;
   text('bytes', String(Math.floor(p.bytes)));
@@ -290,27 +311,28 @@ function hud(): void {
   $('gauge').style.transform = `scaleX(${Math.min(1, worth / want)})`;
   $('gauge').style.background = worth >= want ? '#6df0a4' : worth > want * 0.75 ? '#ffd43b' : '#ff7a95';
   // Back home, or over to the host when it needs looking at.
-  const hall = !all && s.zones[hallOf(0)].some((b) => b.foe), here = atHome();
+  const hall = !all && s.zones[sim.f.hall(0)].some((b) => b.foe), here = atHome();
   hide('home', here && !hall);
   text('home', here ? T.hostOf(true) : T.laneOf(true, ME + 1, true));
   flag($('home'), 'on', here && hall);
   const q = petNow(), kind = q?.kind ?? over;
   hide('info', !kind || !!drag?.moved || drawer);
   if (kind) {
-    const a = ANIMALS[kind], lv = q?.lv ?? 0, st = a.lv[lv], nx = q && !lv ? a.lv[1] : null, to = (x: number, y?: number) => (y ? `${x}→${y}` : `${x}`), dps = (o: typeof st) => Math.round(o.dmg / o.cd);
-    text('who', T.animals[kind] + (lv ? ` · ${T.raised}` : ''));
-    text('stats', [`${T.attacks[st.attack]} · ${T.armours[st.armour]}`, `${T.hp} ${to(st.hp, nx?.hp)}`, `${T.dmg} ${to(dps(st), nx && dps(nx) || undefined)}`, st.range > 2 ? `${T.reach} ${st.range}` : T.near, q ? T.kills(q.kills) : T.takes(a.ram)].join('，'));
-    text('gifts', T.gifts((q ? st : a.lv[1]).gifts).join('，') && (q ? (nx ? `${T.raised}：${T.gifts(nx.gifts).join('，')}` : T.gifts(st.gifts).join('，')) : `${T.raised}：${T.gifts(a.lv[1].gifts).join('，')}`));
+    const a = ANIMALS[kind], lv = q?.lv ?? 0, st = a.lv[lv], nx = q ? a.lv[lv + 1] : undefined, to = (x: number, y?: number) => (y ? `${x}→${y}` : `${x}`), dps = (o: typeof st) => Math.round(o.dmg / o.cd);
+    text('who', `${T.animals[kind]} ${T.level(lv + 1, a.lv.length)}`);
+    text('stats', [`${T.attacks[st.attack]} · ${T.armours[st.armour]}`, `${T.hp} ${to(st.hp, nx?.hp)}`, `${T.dmg} ${to(dps(st), nx && dps(nx))}`, st.range > 2 ? `${T.reach} ${st.range}` : T.near, q ? T.kills(q.kills) : T.takes(a.ram)].join('，'));
+    const does = T.gifts(st.gifts).join('，'), later = q ? nx : a.lv[1];
+    text('gifts', [does, later && T.gifts(later.gifts).length ? `${T.next2(q ? lv + 2 : 2)}${T.gifts(later.gifts).join('，')}` : ''].filter(Boolean).join('\n'));
     const [r, l] = [$<HTMLButtonElement>('raise'), $<HTMLButtonElement>('sell')];
     r.parentElement!.hidden = !q;
     if (q) {
       const by = (b: 'west' | 'l2', w: string) => (pad.active ? `${pad.cap(b)} ${w}` : w);
-      text(r, q.lv ? T.raised : by('west', T.raise(a.up))); r.disabled = !!q.lv || p.bytes < a.up || !all;
+      const cost = a.ups[q.lv]; text(r, cost ? by('west', T.raise(cost)) : T.raised); r.disabled = !cost || p.bytes < cost || !all;
       text(l, by('l2', q.fresh ? T.back(sellFor(q)) : T.sell(sellFor(q)))); l.disabled = !all;
     }
     const box = $('info'), mid = $('mid').getBoundingClientRect(), [bw, bh] = [box.offsetWidth, box.offsetHeight];
     let x: number, y: number;
-    if (q) { const [a0, b0] = view.toScreen(YARD.x + q.x + 0.5, top(ME) + q.y + 0.5); x = a0 - mid.left - bw / 2; y = b0 - mid.top - view.c * 1.4 - bh; if (y < 4) y = b0 - mid.top + view.c * 0.8; } else { const r2 = $('shop').querySelector(`[data-kind=${kind}]`)!.getBoundingClientRect(); x = r2.left - mid.left; y = mid.height - bh - 6; }
+    if (q) { const [a0, b0] = view.toScreen(YARD.x + q.x + 0.5, sim.f.top(ME) + q.y + 0.5); x = a0 - mid.left - bw / 2; y = b0 - mid.top - view.c * 1.4 - bh; if (y < 4) y = b0 - mid.top + view.c * 0.8; } else { const r2 = $('shop').querySelector(`[data-kind=${kind}]`)!.getBoundingClientRect(); x = r2.left - mid.left; y = mid.height - bh - 6; }
     box.style.transform = `translate(${Math.round(Math.max(4, Math.min(mid.width - bw - 4, x)))}px,${Math.round(Math.max(4, Math.min(mid.height - bh - 4, y)))}px)`;
   }
 
@@ -329,7 +351,7 @@ function marks(): void {
 function table(id: string): void {
   const t = document.createElement('table'), row = (cells: string[], tag: string, cls = '') => { const r = make('tr', '', cls); for (const c of cells) r.append(make(tag, c)); return r; };
   t.append(row(T.table, 'th'));
-  sim.s.players.forEach((p, i) => t.append(row([`${teamOf(i) ? T.them : T.us} ${i === ME ? T.you : T.seat((i % LANES) + 1)}`, T.squads[p.squad][0], `${worthOf(p)}`, `${p.kills}`, `${p.leaks}`, `${p.sent}`], 'td', `t${teamOf(i)}${i === ME ? ' me' : ''}`)));
+  sim.s.players.forEach((p, i) => t.append(row([`${sim.f.team(i) ? T.them : T.us} ${i === ME ? T.you : T.seat((i % sim.f.n) + 1)}`, p.squad === 'drawn' ? T.drawn[0] : T.squads[p.squad][0], `${worthOf(p)}`, `${p.kills}`, `${p.leaks}`, `${p.sent}`], 'td', `t${sim.f.team(i)}${i === ME ? ' me' : ''}`)));
   $(id).replaceChildren(t);
 }
 
@@ -339,26 +361,32 @@ const show = (id: string | null) => {
   document.body.classList.toggle('playing', mode !== 'title');
   fit();
 };
-/** Both teams have each squad at least once. */
-function round(seed: number, mineIs: Squad | null, foes: Level): void {
-  const rng = new Rng(seed), mix = (first: Squad | null) => { const rest = first ? SQUADS.filter((k) => k !== first) : [...SQUADS]; while (rest.length < (first ? 3 : 4)) rest.push(rng.pick([...SQUADS])); for (let i = rest.length - 1; i > 0; i--) { const j = rng.int(i + 1); [rest[i], rest[j]] = [rest[j], rest[i]]; } if (first) rest.splice(ME, 0, first); return rest; };
+/** Every team has as many different squads as it has players for. */
+function round(seed: number, mineIs: Squad | 'drawn' | null, foes: Level, n: number): void {
+  const rng = new Rng(seed);
+  ME = n > 1 ? 1 : 0;
+  const mix = (first: Squad | 'drawn' | null): (Squad | 'drawn')[] => {
+    const rest: Squad[] = [], left = [...SQUADS].filter((k) => k !== first);
+    while (rest.length < n) rest.push(left.length ? left.splice(rng.int(left.length), 1)[0] : rng.pick([...SQUADS]));
+    return first ? [...rest.slice(0, ME), first, ...rest.slice(ME, n - 1)] : rest;
+  };
   const all = [...mix(mineIs), ...mix(null)];
-  sim = new Sim(seed, all.map((k, i) => ({ squad: k, human: true, more: teamOf(i) ? HANDICAP[foes] : 0 })));
-  bots = all.map((_, i) => new Bot(i, MINDS[teamOf(i) ? foes : 'normal'], seed)).filter((b) => !mineIs || b.me !== ME);
+  sim = new Sim(seed, all.map((k, i) => ({ squad: k, kinds: k === 'drawn' ? drawn(rng) : undefined, human: true, more: i >= n ? HANDICAP[foes] : 0 })));
+  bots = all.map((_, i) => new Bot(i, MINDS[i >= n ? foes : 'normal'], seed)).filter((b) => !mineIs || b.me !== ME);
 }
 function step(): void {
   for (const b of bots) b.act(sim);
-  const team = 'hall' in place ? place.hall : teamOf(place.lane);
+  const team = 'hall' in place ? place.hall : sim.f.team(place.lane);
   view.before(sim, team);
   sim.step();
-  view.take(sim.events, team, mode === 'title' ? -1 : ME);
+  view.take(sim, sim.events, team, mode === 'title' ? -1 : ME);
   if (mode === 'play') hear(sim.events);
   sim.events.length = 0;
 }
 function start(seed = (Math.random() * 1e9) | 0): void {
   sound.wake();
-  keep('legion', { ...kept('legion'), squad, level });
-  round(seed, squad, level);
+  keep('legion', { ...kept('legion'), squad, level, size });
+  round(seed, squad, level, size);
   mode = 'play';
   shop = drag = null;
   picked = endIn = leaked = said = carried = 0;
@@ -371,8 +399,8 @@ function start(seed = (Math.random() * 1e9) | 0): void {
 }
 /** The title shows a round that the computer plays with itself, in the middle of things. */
 function demo(): void {
-  round((Math.random() * 1e6) | 0, null, 'normal');
-  place = { lane: (Math.random() * LANES) | 0 };
+  round((Math.random() * 1e6) | 0, null, 'normal', MOST);
+  place = { lane: (Math.random() * MOST) | 0 };
   while (!(sim.s.wave === 7 && sim.s.phase === 'fight' && sim.s.since > 5) && sim.s.phase !== 'over') { for (const b of bots) b.act(sim); sim.step(); sim.events.length = 0; }
 }
 function leave(): void { mode = 'title'; demo(); score(); show('title'); $('start').focus({ preventScroll: true }); }
@@ -383,7 +411,7 @@ function loudness(): void { for (const b of Array.from(document.querySelectorAll
 function score(): void { const k = kept('legion'); text('best', T.best(Number(k.won) || 0, Number(k.of) || 0)); }
 function finish(): void {
   mode = 'done';
-  const won = sim.s.won === teamOf(ME), k = kept('legion');
+  const won = sim.s.won === sim.f.team(ME), k = kept('legion');
   keep('legion', { ...k, won: (Number(k.won) || 0) + +won, of: (Number(k.of) || 0) + 1 });
   $('done').className = `panel ${won ? 'won' : 'lost'}`;
   text('verdict', won ? T.won : T.lost);
@@ -402,9 +430,10 @@ function look(): Look {
   if (carried && !mine().pets.some((q) => q.id === carried)) carried = 0;
   const pet = drag?.moved && drag.what === 'pet' ? drag.pet : mine().pets.find((q) => q.id === carried), kind = pet?.kind ?? (drag?.moved && drag.what === 'new' ? drag.kind : shop);
   if (!kind) return l;
-  const at = pad.active ? cell : drag?.moved ? cellAt(drag.x, drag.y - drag.lift) : hover && document.elementFromPoint(...hover) === board$ ? cellAt(...hover) : null;
+  const free = pad.active ? null : drag?.moved ? yardAt(drag.x, drag.y - drag.lift) : hover && document.elementFromPoint(...hover) === board$ ? yardAt(...hover) : null;
+  const at = pad.active ? cell : free && (pet ? landing(free, pet) : snap(free));
   if (pet) l.drag = pet.id;
-  if (at) l.ghost = { kind, lv: pet?.lv ?? 0, x: at[0], y: at[1], ok: pet ? true : !sim.petAt(ME, ...at) && mine().bytes >= ANIMALS[kind].cost && ramOf(mine()) + ANIMALS[kind].ram <= roomOf(mine()) };
+  if (at) l.ghost = { kind, lv: pet?.lv ?? 0, x: at[0], y: at[1], ok: pet ? sim.inWay(ME, ...at, pet.id).length < 2 : !sim.inWay(ME, ...at).length && mine().bytes >= ANIMALS[kind].cost && ramOf(mine()) + ANIMALS[kind].ram <= roomOf(mine()) };
   return l;
 }
 function tick(dt: number): void {
@@ -414,7 +443,7 @@ function tick(dt: number): void {
     if (mode === 'title' && sim.s.phase === 'break') sim.s.left = 0;
     if (mode === 'title' && (sim.s.phase === 'over' || sim.s.wave > 16)) demo();
     // With the own lane safe, the host is where things happen.
-    if (mode === 'play' && !chosen && atHome() && sim.s.phase === 'fight' && !sim.s.zones[zoneOf(ME)].length && sim.s.zones[hallOf(0)].some((b) => b.foe)) see({ hall: 0 });
+    if (mode === 'play' && !chosen && atHome() && sim.s.phase === 'fight' && !sim.s.zones[sim.f.zone(ME)].length && sim.s.zones[sim.f.hall(0)].some((b) => b.foe)) see({ hall: 0 });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if (toastFor > 0 && (toastFor -= dt) <= 0) $('toast').className = '';
   }
@@ -437,11 +466,11 @@ function fit(): void {
   const nest = up ? $('mid') : $('side');
   if ($('mapbox').parentElement !== nest) nest.prepend($('mapbox'));
   const r = $('mid').getBoundingClientRect();
-  if (r.width && r.height) view.size(r.width, r.height, up);
+  if (r.width && r.height) view.size(r.width, r.height, up ? 84 : 0);
 }
 function turn(n: number): void { tab = n; T.tabs.forEach((_, i) => { document.body.classList.toggle(`t${i}`, i === n); $('tabs').children[i]?.setAttribute('aria-pressed', String(i === n)); }); }
 function bar(): void {
-  $('shop').replaceChildren(...SQUAD[mine().squad].map((k, i) => {
+  $('shop').replaceChildren(...mine().kinds.map((k, i) => {
     const b = make('button'), a = ANIMALS[k];
     b.dataset.kind = k;
     b.append(view.face(k), make('b', T.animals[k]), make('span', String(a.cost)), make('small', `${T.attacks[a.lv[0].attack]} · ${a.lv[0].range > 2 ? T.distant : T.near}`), make('em'));
@@ -453,7 +482,7 @@ function bar(): void {
   }));
 }
 function picks(): void {
-  const mark = () => { for (const [id, v] of [['squads', squad], ['levels', level]]) for (const b of Array.from($(id).querySelectorAll('button'))) b.setAttribute('aria-pressed', String(b.dataset.v === v)); };
+  const mark = () => { for (const [id, v] of [['squads', squad], ['levels', level], ['sizes', String(size)]]) for (const b of Array.from($(id).querySelectorAll('button'))) b.setAttribute('aria-pressed', String(b.dataset.v === v)); };
   const add = (id: string, v: string, [name, about]: [string, string], fn: () => void, faces: Kind[] = []) => {
     const b = make('button');
     b.dataset.v = v;
@@ -464,6 +493,9 @@ function picks(): void {
   };
   for (const k of SQUADS) add('squads', k, T.squads[k], () => { squad = k; }, SQUAD[k]);
   for (const k of LEVELS) add('levels', k, T.levels[k], () => { level = k; });
+  add('squads', 'drawn', T.drawn, () => { squad = 'drawn'; });
+  $('squads').querySelector('[data-v=drawn]')!.prepend(make('i', '?', 'lot'));
+  for (let n = 1; n <= MOST; n++) add('sizes', String(n), [`${n}v${n}`, ''], () => { size = n; });
   mark();
 }
 
@@ -489,7 +521,7 @@ img.onload = () => {
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__legion = {
     get sim() { return sim; }, get mode() { return mode; }, get view() { return view; }, get shop() { return shop; }, get picked() { return picked; }, get place() { return place; }, get tab() { return tab; }, get cell() { return cell; }, get drawer() { return drawer; },
-    ME, start, step, tick, see, YARD, top, byHand() { loop.stop(); }, helper() { bots.push(new Bot(ME, MINDS.normal, 5)); },
+    get ME() { return ME; }, start, step, tick, see, YARD, get top() { return (p: number) => sim.f.top(p); }, set size(n: number) { size = n; }, set squad(k: Squad | 'drawn') { squad = k; }, byHand() { loop.stop(); }, helper() { bots.push(new Bot(ME, MINDS.normal, 5)); },
   };
   loop.start();
 };

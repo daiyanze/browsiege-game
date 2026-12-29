@@ -2,27 +2,30 @@
 // seed, and players act only through `order`, so that a round could be played over a network.
 import { Rng } from '../engine';
 import {
-  ANIMALS, BOOST, BOSSES, BREAK, EASE, EASE_UP, FIRST_BREAK, FOES, HALL_W, HIRES, HOST, HOST_STAT, HOST_UP, HZ, INCOME, LANES, LANE_H, LANE_L, LATE, LATE_UP, OVER,
-  PER_INCOME, PITCH, QUEUE, RAM, RATE, SELL, SQUAD, START, TABLE, TEAM_H, THREAD, WAVE, WAVES, YARD, aim, bounty,
-  type Attack, type Armour, type Gifts, type HostPart, type Kind, type Squad, type Stat,
+  ANIMALS, BOOST, BOSSES, BREAK, EASE, EASE_UP, FIRST_BREAK, FOES, HALL_W, HIRES, HOST, HOST_STAT, HOST_UP, HZ, INCOME, AURA, HALF, LANE_H, LANE_L, LATE, LATE_UP, OVER,
+  PER_INCOME, PITCH, QUEUE, RAM, RATE, SELL, SHARE, SQUAD, START, TABLE, THREAD, WAVE, WAVES, YARD, aim, bounty,
+  type Attack, type Armour, type Gifts, type HostPart, type Kind, type Lv, type Squad, type Stat,
 } from './data';
 
 /** An animal in its place. What fights is a `Body` made from it. */
-export interface Pet { id: number; kind: Kind; lv: 0 | 1; x: number; y: number; paid: number; fresh: boolean; kills: number; }
+export interface Pet { id: number; kind: Kind; lv: Lv; x: number; y: number; paid: number; fresh: boolean; kills: number; }
 export interface Body {
   id: number; foe: boolean; kind: string; lv: number; own: number; pet: number;
   x: number; y: number; hp: number; max: number; dmg: number; cd: number; range: number; speed: number; size: number; attack: Attack; armour: Armour; gifts: Gifts;
   wait: number; aim: number; slow: number; slowBy: number; stun: number; sick: number; sickBy: number;
-  /** From friends nearby, looked up now and then. */
-  power: number; haste: number; guard: number; mend: number;
+  /** From auras nearby, looked up now and then. */
+  power: number; haste: number; guard: number; mend: number; thirst: number;
   pay: number; hired: boolean; dir: number; moving: boolean; woken: boolean;
 }
 export interface Player {
-  squad: Squad; human: boolean; more?: number; bytes: number; band: number; threads: number; boost: number; ram: number; income: number;
+  /** `kinds` are the animals to choose from. Those of a squad, unless they were drawn. */
+  squad: Squad | 'drawn'; kinds: Kind[]; human: boolean; more?: number; bytes: number; band: number; threads: number; boost: number; ram: number; income: number;
   pets: Pet[]; queue: number[]; sent: number; leaks: number; kills: number; ready: boolean;
 }
-export interface Team { hp: number; up: Record<HostPart, number>; wait: number; pulse: number; }
+export interface Team { base: number; hp: number; up: Record<HostPart, number>; wait: number; pulse: number; }
 export interface State {
+  /** Lanes of each team, 1 to 4. */
+  n: number;
   tick: number; wave: number; phase: 'break' | 'fight' | 'over'; left: number; since: number; next: number; won: number;
   players: Player[]; teams: Team[];
   /** Four lanes and the hall for each team. */
@@ -37,14 +40,22 @@ export type Ev =
   | { t: 'die'; z: number; x: number; y: number; foe: boolean; kind: string; pay: number; own: number } | { t: 'host'; team: number } | { t: 'pulse'; team: number } | { t: 'shot'; team: number; x: number; y: number }
   | { t: 'leak'; own: number; kind: string } | { t: 'wave'; n: number } | { t: 'break'; n: number } | { t: 'clear'; own: number } | { t: 'over'; won: number };
 
-export const HALL = LANES;
-export const teamOf = (p: number): number => (p < LANES ? 0 : 1);
-export const zoneOf = (p: number): number => teamOf(p) * (LANES + 1) + (p % LANES);
-export const hallOf = (team: number): number => team * (LANES + 1) + HALL;
-/** Whom a player's popups go to: the same lane of the other team. */
-export const rivalOf = (p: number): number => (p + LANES) % (LANES * 2);
-/** Upper edge of a player's lane, in the ground of their team. */
-export const top = (p: number): number => (p % LANES) * PITCH;
+/** Who and what is where, with `n` players in a team: player 0 to n-1 are the first team, and each team has a zone for every lane and one for its hall. */
+export class Field {
+  constructor(readonly n: number) {}
+  team(p: number): number { return p < this.n ? 0 : 1; }
+  zone(p: number): number { return this.team(p) * (this.n + 1) + (p % this.n); }
+  hall(team: number): number { return team * (this.n + 1) + this.n; }
+  isHall(z: number): boolean { return z % (this.n + 1) === this.n; }
+  teamAt(z: number): number { return z > this.n ? 1 : 0; }
+  /** Whom a player's popups go to: the same lane of the other team. */
+  rival(p: number): number { return (p + this.n) % (this.n * 2); }
+  /** The edge of a player's lane, in the ground of their team. */
+  top(p: number): number { return (p % this.n) * PITCH; }
+  /** The width of all lanes, and where in it the host stands. */
+  get size(): number { return PITCH * this.n - 2; }
+  get mid(): number { return this.size / 2; }
+}
 
 /** The strength of one popup out of `n` that are together worth `v`. */
 export function foeStat(kind: string, v: number, n: number, tank = 1, gifts: Gifts = {}): Stat {
@@ -61,7 +72,7 @@ export function foeStat(kind: string, v: number, n: number, tank = 1, gifts: Gif
 export const worthOf = (p: Player): number => p.pets.reduce((n, q) => n + q.paid, 0);
 export const ramOf = (p: Player): number => p.pets.reduce((n, q) => n + ANIMALS[q.kind].ram, 0);
 export const roomOf = (p: Player): number => START.ram + p.ram * RAM.add;
-export const hostMax = (t: Team): number => HOST_STAT.hp + t.up.hp * HOST_STAT.hpUp;
+export const hostMax = (t: Team): number => t.base + t.up.hp * HOST_STAT.hpUp;
 export const bandOf = (p: Player): number => p.threads * (RATE + p.boost * BOOST.add);
 export const sellFor = (q: Pet): number => (q.fresh ? q.paid : Math.floor(q.paid * SELL));
 export function waveOf(n: number): { n: number; kind: string; v: number } {
@@ -72,19 +83,28 @@ export function waveOf(n: number): { n: number; kind: string; v: number } {
 export class Sim {
   s: State;
   events: Ev[] = [];
+  readonly f: Field;
   private rng: Rng;
 
-  constructor(seed: number, players: { squad: Squad; human: boolean; more?: number }[]) {
+  /** Two teams of the same size, one after the other. */
+  constructor(seed: number, players: { squad: Squad | 'drawn'; kinds?: Kind[]; human: boolean; more?: number }[]) {
+    const n = players.length / 2, base = Math.round(HOST_STAT.hp * SHARE[n]);
+    this.f = new Field(n);
     this.rng = new Rng(seed);
-    const team = (): Team => ({ hp: HOST_STAT.hp, up: { hp: 0, dmg: 0, regen: 0 }, wait: 0, pulse: 0 });
+    const team = (): Team => ({ base, hp: base, up: { hp: 0, dmg: 0, regen: 0 }, wait: 0, pulse: 0 });
     this.s = {
-      tick: 0, wave: 1, phase: 'break', left: FIRST_BREAK, since: 0, next: 1, won: -1, rng: 0, teams: [team(), team()], zones: Array.from({ length: (LANES + 1) * 2 }, () => []),
-      players: players.map((p) => ({ ...p, bytes: START.bytes, band: START.band, threads: START.threads, boost: 0, ram: 0, income: INCOME, pets: [], queue: [], sent: 0, leaks: 0, kills: 0, ready: false })),
+      n, tick: 0, wave: 1, phase: 'break', left: FIRST_BREAK, since: 0, next: 1, won: -1, rng: 0, teams: [team(), team()], zones: Array.from({ length: (n + 1) * 2 }, () => []),
+      players: players.map((p) => ({ ...p, kinds: p.kinds ?? SQUAD[p.squad as Squad], bytes: START.bytes, band: START.band, threads: START.threads, boost: 0, ram: 0, income: INCOME, pets: [], queue: [], sent: 0, leaks: 0, kills: 0, ready: false })),
     };
   }
 
   // ---- what players do ------------------------------------------------------------------------------
-  petAt(p: number, x: number, y: number): Pet | undefined { return this.s.players[p].pets.find((q) => q.x === x && q.y === y); }
+  /** Who takes up the place (x, y), counted in cells from the corner of the yard. */
+  petAt(p: number, x: number, y: number): Pet | undefined { return this.s.players[p].pets.find((q) => x >= q.x && y >= q.y && x < q.x + 1 && y < q.y + 1); }
+  /** Who stands in the way of an animal whose corner is at (x, y). */
+  inWay(p: number, x: number, y: number, but = 0): Pet[] { return this.s.players[p].pets.filter((q) => q.id !== but && Math.abs(q.x - x) < 1 && Math.abs(q.y - y) < 1); }
+  /** Whether that is a place in the yard, on a step of half a cell. */
+  inYard(x: number, y: number): boolean { return x >= 0 && y >= 0 && x <= YARD.w - 1 && y <= YARD.h - 1 && Number.isInteger(x / HALF) && Number.isInteger(y / HALF); }
   /** Does it, or says why not. */
   order(p: number, o: Order): No | null {
     const { s } = this, me = s.players[p];
@@ -95,13 +115,13 @@ export class Sim {
       return null;
     };
     const pet = 'pet' in o ? me.pets.find((q) => q.id === o.pet) : undefined;
-    const free = (x: number, y: number) => x >= 0 && y >= 0 && x < YARD.w && y < YARD.h && !this.petAt(p, x, y);
+    const free = (x: number, y: number) => this.inYard(x, y) && !this.inWay(p, x, y).length;
     if (s.phase === 'over') return 'locked';
     switch (o.do) {
       case 'place': {
         const a = ANIMALS[o.kind];
         if (s.phase !== 'break') return 'locked';
-        if (!SQUAD[me.squad].includes(o.kind) || !free(o.x, o.y)) return 'taken';
+        if (!me.kinds.includes(o.kind) || !free(o.x, o.y)) return 'taken';
         if (ramOf(me) + a.ram > roomOf(me)) return 'ram';
         const no = pay(a.cost);
         if (no) return no;
@@ -110,19 +130,23 @@ export class Sim {
       }
       case 'move': {
         if (s.phase !== 'break') return 'locked';
-        if (!pet || o.x < 0 || o.y < 0 || o.x >= YARD.w || o.y >= YARD.h) return 'taken';
-        const other = this.petAt(p, o.x, o.y);
-        if (other) [other.x, other.y] = [pet.x, pet.y];
-        [pet.x, pet.y] = [o.x, o.y];
+        if (!pet || !this.inYard(o.x, o.y)) return 'taken';
+        const others = this.inWay(p, o.x, o.y, pet.id);
+        if (others.length > 1) return 'taken';
+        // Onto one other: they change places.
+        const [other] = others;
+        if (other) { const [x, y] = [other.x, other.y]; [other.x, other.y] = [pet.x, pet.y]; [pet.x, pet.y] = [x, y]; } else [pet.x, pet.y] = [o.x, o.y];
         return null;
       }
       case 'raise': {
         if (s.phase !== 'break') return 'locked';
-        if (!pet || pet.lv) return 'most';
-        const no = pay(ANIMALS[pet.kind].up);
+        if (!pet) return 'taken';
+        const cost = ANIMALS[pet.kind].ups[pet.lv];
+        if (!cost) return 'most';
+        const no = pay(cost);
         if (no) return no;
-        pet.lv = 1;
-        pet.paid += ANIMALS[pet.kind].up;
+        pet.lv++;
+        pet.paid += cost;
         return null;
       }
       case 'sell': {
@@ -147,7 +171,7 @@ export class Sim {
       case 'boost': { if (me.boost >= BOOST.most) return 'most'; const no = pay(BOOST.bytes(me.boost), BOOST.band(me.boost)); if (!no) me.boost++; return no; }
       case 'ram': { if (me.ram >= RAM.most) return 'most'; const no = pay(RAM.bytes(me.ram), RAM.band(me.ram)); if (!no) me.ram++; return no; }
       case 'host': {
-        const t = s.teams[teamOf(p)];
+        const t = s.teams[this.f.team(p)];
         if (t.up[o.part] >= HOST_UP.most) return 'most';
         const no = pay(0, HOST_UP.cost);
         if (no) return no;
@@ -164,7 +188,7 @@ export class Sim {
   private body(st: Stat, o: Partial<Body>): Body {
     return {
       id: this.s.next++, foe: false, kind: '', lv: 0, own: 0, pet: 0, x: 0, y: 0, max: st.hp, wait: this.rng.next() * 0.4, aim: 0, slow: 0, slowBy: 0, stun: 0, sick: 0, sickBy: 0,
-      power: 0, haste: 0, guard: 0, mend: 0, pay: 0, hired: false, dir: -1, moving: false, woken: false, ...st, gifts: st.gifts, ...o,
+      power: 0, haste: 0, guard: 0, mend: 0, thirst: 0, pay: 0, hired: false, dir: -1, moving: false, woken: false, ...st, gifts: st.gifts, ...o,
     };
   }
   private begin(): void {
@@ -172,12 +196,12 @@ export class Sim {
     s.phase = 'fight';
     s.since = 0;
     s.players.forEach((p, i) => {
-      const zone = s.zones[zoneOf(i)], y0 = top(i);
+      const zone = s.zones[this.f.zone(i)], y0 = this.f.top(i);
       for (const q of p.pets) { q.fresh = false; zone.push(this.body(ANIMALS[q.kind].lv[q.lv], { kind: q.kind, lv: q.lv, own: i, pet: q.id, x: YARD.x + q.x + 0.5, y: y0 + q.y + 0.5, dir: -1 })); }
       const rows = Math.min(5, w.n);
       const st = foeStat(w.kind, w.v, w.n);
       for (let k = 0; k < w.n; k++) zone.push(this.body(st, { foe: true, kind: w.kind, own: i, dir: 1, pay: bounty(s.wave) / w.n, x: 0.8 - Math.floor(k / rows) * 1.1, y: y0 + ((k % rows) + 0.5) * (LANE_H / rows) }));
-      const queue = all[rivalOf(i)];
+      const queue = all[this.f.rival(i)];
       queue.forEach((n, k) => {
         const h = HIRES[n];
         // They grow a little with the waves, so that early kinds stay of use.
@@ -219,24 +243,24 @@ export class Sim {
   private hosts(): void {
     const { s } = this, H = HOST_STAT, dt = 1 / HZ;
     s.teams.forEach((t, i) => {
-      const hall = s.zones[hallOf(i)];
+      const hall = s.zones[this.f.hall(i)];
       t.hp = Math.min(hostMax(t), t.hp + (H.regen + t.up.regen * H.regenUp) * dt);
       t.wait -= dt;
       t.pulse += dt;
-      const hit = H.dmg * (1 + t.up.dmg * H.dmgUp) * (1 + H.grow * (s.wave - 1));
+      const hit = H.dmg * SHARE[s.n] * (1 + t.up.dmg * H.dmgUp) * (1 + H.grow * (s.wave - 1));
       if (t.wait <= 0) {
         let best: Body | undefined, d = H.range;
-        for (const b of hall) if (b.foe) { const e = Math.hypot(b.x - HOST.x, b.y - HOST.y); if (e < d) { d = e; best = b; } }
+        for (const b of hall) if (b.foe) { const e = Math.hypot(b.x - HOST.x, b.y - this.f.mid); if (e < d) { d = e; best = b; } }
         if (best) {
           t.wait = H.cd;
           this.events.push({ t: 'shot', team: i, x: best.x, y: best.y });
-          for (const b of hall) if (b.foe) { const e = Math.hypot(b.x - best.x, b.y - best.y); if (e < 1.4) this.hurt(hallOf(i), b, b === best ? hit : hit * 0.5, null); }
+          for (const b of hall) if (b.foe) { const e = Math.hypot(b.x - best.x, b.y - best.y); if (e < 1.4) this.hurt(this.f.hall(i), b, b === best ? hit : hit * 0.5, null); }
         }
       }
-      if (t.pulse >= H.wave.every && hall.some((b) => b.foe && Math.hypot(b.x - HOST.x, b.y - HOST.y) < H.wave.r)) {
+      if (t.pulse >= H.wave.every && hall.some((b) => b.foe && Math.hypot(b.x - HOST.x, b.y - this.f.mid) < H.wave.r)) {
         t.pulse = 0;
         this.events.push({ t: 'pulse', team: i });
-        for (const b of [...hall]) if (b.foe && Math.hypot(b.x - HOST.x, b.y - HOST.y) < H.wave.r) { b.stun = Math.max(b.stun, H.wave.stun); this.hurt(hallOf(i), b, hit * H.wave.dmg, null); }
+        for (const b of [...hall]) if (b.foe && Math.hypot(b.x - HOST.x, b.y - this.f.mid) < H.wave.r) { b.stun = Math.max(b.stun, H.wave.stun); this.hurt(this.f.hall(i), b, hit * H.wave.dmg, null); }
       }
     });
     const down = s.teams.map((t) => t.hp <= 0);
@@ -251,8 +275,8 @@ export class Sim {
   private zone(z: number): void {
     const { s } = this, list = s.zones[z], dt = 1 / HZ;
     if (!list.length) return;
-    const lane = z % (LANES + 1), hall = lane === HALL, team = z >= LANES + 1 ? 1 : 0;
-    const y0 = hall ? 0 : lane * PITCH, y1 = hall ? TEAM_H : y0 + LANE_H, x0 = hall ? LANE_L : -9, x1 = LANE_L + (hall ? HALL_W : 0.1);
+    const hall = this.f.isHall(z), team = this.f.teamAt(z), lane = z % (s.n + 1);
+    const y0 = hall ? 0 : lane * PITCH, y1 = hall ? this.f.size : y0 + LANE_H, x0 = hall ? LANE_L : -9, x1 = LANE_L + (hall ? HALL_W : 0.1);
     if (s.tick % 10 === z % 10) this.auras(list);
     const angry = 1 + Math.max(0, s.since - LATE) * LATE_UP;
     let foes = 0;
@@ -279,7 +303,7 @@ export class Sim {
       let [gx, gy] = [b.x, b.y];
       let reach = b.range + b.size;
       const atHost = !t && b.foe && hall;
-      if (t) { gx = t.x; gy = t.y; reach += t.size; } else if (atHost) { gx = HOST.x; gy = HOST.y; reach += HOST.r; } else if (b.foe) { gx = LANE_L + 1; gy = b.y; reach = 0; } else continue;
+      if (t) { gx = t.x; gy = t.y; reach += t.size; } else if (atHost) { gx = HOST.x; gy = this.f.mid; reach += HOST.r; } else if (b.foe) { gx = LANE_L + 1; gy = b.y; reach = 0; } else continue;
       const [dx, dy] = [gx - b.x, gy - b.y], d = Math.hypot(dx, dy) || 1e-6;
       if (Math.abs(dx) > 0.05) b.dir = Math.sign(dx);
       if (d <= reach) {
@@ -287,7 +311,7 @@ export class Sim {
         b.wait = b.cd;
         const dmg = b.dmg * (1 + b.power) * (b.foe ? angry : 1);
         if (t) this.strike(z, b, t, dmg);
-        else { s.teams[team].hp -= dmg / (1 + HOST_STAT.harder * (s.wave - 1)); this.events.push({ t: 'hit', z, from: b.id, x: b.x, y: b.y, tx: HOST.x, ty: HOST.y, attack: b.attack, far: b.range > 2, splash: false, crit: false, own: b.own }, { t: 'host', team }); }
+        else { s.teams[team].hp -= dmg / (1 + HOST_STAT.harder * (s.wave - 1)); this.events.push({ t: 'hit', z, from: b.id, x: b.x, y: b.y, tx: HOST.x, ty: this.f.mid, attack: b.attack, far: b.range > 2, splash: false, crit: false, own: b.own }, { t: 'host', team }); }
         continue;
       }
       b.moving = true;
@@ -298,7 +322,7 @@ export class Sim {
         b.x = LANE_L + 0.4;
         b.aim = 0;
         list.splice(list.indexOf(b), 1);
-        s.zones[team * (LANES + 1) + HALL].push(b);
+        s.zones[this.f.hall(team)].push(b);
         s.players[b.own].leaks++;
         this.events.push({ t: 'leak', own: b.own, kind: b.kind });
       }
@@ -317,28 +341,29 @@ export class Sim {
     for (const b of list) {
       b.y = Math.max(y0 + b.size, Math.min(y1 - b.size, b.y));
       if (!(b.foe && !hall)) b.x = Math.max(x0 + b.size, Math.min(x1 - b.size, b.x));
-      if (hall && b.hp > 0) { const dx = b.x - HOST.x, dy = b.y - HOST.y, d = Math.hypot(dx, dy) || 1, r = HOST.r + b.size; if (d < r) { b.x = HOST.x + (dx / d) * r; b.y = HOST.y + (dy / d) * r; } }
+      if (hall && b.hp > 0) { const dx = b.x - HOST.x, dy = b.y - this.f.mid, d = Math.hypot(dx, dy) || 1, r = HOST.r + b.size; if (d < r) { b.x = HOST.x + (dx / d) * r; b.y = this.f.mid + (dy / d) * r; } }
     }
     if (list.some((b) => b.hp <= 0)) s.zones[z] = list.filter((b) => b.hp > 0);
     // A lane that is done sends whoever still stands to help at the host.
     if (!hall && !foes && s.zones[z].length && !s.zones[z].some((b) => b.foe)) {
       const mine = s.zones[z], own = mine[0].own;
-      mine.forEach((b, i) => { b.x = HOST.x - 2.2 - (i % 2) * 0.8; b.y = HOST.y + ((i >> 1) - mine.length / 4) * 0.8; b.aim = 0; b.dir = -1; });
-      s.zones[hallOf(team)].push(...mine);
+      mine.forEach((b, i) => { b.x = HOST.x - 2.2 - (i % 2) * 0.8; b.y = this.f.mid + ((i >> 1) - mine.length / 4) * 0.8; b.aim = 0; b.dir = -1; });
+      s.zones[this.f.hall(team)].push(...mine);
       s.zones[z] = [];
       this.events.push({ t: 'clear', own });
     }
   }
 
   private auras(list: Body[]): void {
-    const give = list.filter((b) => b.hp > 0 && (b.gifts.power || b.gifts.haste || b.gifts.guard || b.gifts.heal));
+    const give = list.filter((b) => b.hp > 0 && (b.gifts.power || b.gifts.haste || b.gifts.guard || b.gifts.heal || b.gifts.thirst));
     for (const b of list) {
-      b.power = b.haste = b.guard = b.mend = 0;
+      b.power = b.haste = b.guard = b.mend = b.thirst = 0;
       for (const g of give) {
-        if (g.foe !== b.foe || Math.hypot(g.x - b.x, g.y - b.y) > 4) continue;
+        if (g.foe !== b.foe || Math.hypot(g.x - b.x, g.y - b.y) > AURA) continue;
         b.power = Math.max(b.power, g.gifts.power ?? 0);
         b.haste = Math.max(b.haste, g.gifts.haste ?? 0);
         b.guard = Math.max(b.guard, g.gifts.guard ?? 0);
+        b.thirst = Math.max(b.thirst, g.gifts.thirst ?? 0);
         b.mend = Math.max(b.mend, (g.gifts.heal ?? 0) * g.dmg);
       }
     }
@@ -373,7 +398,8 @@ export class Sim {
     if (by) {
       if (b.gifts.dodge && this.rng.next() < b.gifts.dodge) return;
       dmg *= TABLE[by.attack][b.armour] * (1 - b.guard);
-      if (by.gifts.leech) by.hp = Math.min(by.max, by.hp + Math.min(dmg, b.hp) * by.gifts.leech);
+      const leech = (by.gifts.leech ?? 0) + by.thirst;
+      if (leech) by.hp = Math.min(by.max, by.hp + Math.min(dmg, b.hp) * leech);
     }
     b.hp -= dmg;
     if (by && b.gifts.thorns && by.range < 2 && by.hp > 0) { by.hp -= dmg * b.gifts.thorns; if (by.hp <= 0) this.fall(z, by, b); }
@@ -386,7 +412,7 @@ export class Sim {
       const own = by && !by.foe ? by.own : b.own, me = s.players[own];
       me.kills++;
       // What gets through pays the one who let it through half, and whoever helps the other half.
-      const leaked = z % (LANES + 1) === HALL;
+      const leaked = this.f.isHall(z);
       pay = leaked ? b.pay * 0.5 : b.pay;
       s.players[b.own].bytes += pay;
       if (leaked && by && own !== b.own) me.bytes += pay;

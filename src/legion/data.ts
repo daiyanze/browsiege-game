@@ -4,8 +4,8 @@ import type { HeroId } from '../content/cast';
 import type { Look } from '../content/popups';
 
 export const HZ = 30;
-/** Lanes of one team. */
-export const LANES = 4;
+/** The most lanes, and so players, of one team. */
+export const MOST = 4;
 export const WAVES = 30;
 
 // ---- the ground, in cells. A team's four lanes lie above each other and end in one hall. ----------
@@ -15,10 +15,11 @@ export const LANE_H = 7;
 /** From one lane to the next. */
 export const PITCH = 9;
 export const HALL_W = 7;
-export const TEAM_H = PITCH * LANES - 2;
 /** Where animals are placed. */
 export const YARD = { x: 10, w: 10, h: LANE_H };
-export const HOST = { x: LANE_L + HALL_W / 2 + 0.4, y: TEAM_H / 2, r: 1.3 };
+export const HOST = { x: LANE_L + HALL_W / 2 + 0.4, r: 1.3 };
+/** Animals stand in steps of half a cell, and each takes up a whole one. */
+export const HALF = 0.5;
 
 // ---- who beats whom --------------------------------------------------------------------------------
 export const ATTACKS = ['stab', 'hit', 'zap', 'blast', 'all'] as const;
@@ -51,10 +52,12 @@ export interface Gifts {
   leech?: number;
   /** Health a second for friends within four cells, as a part of the giver's damage. */
   heal?: number;
-  /** For friends within four cells. Of several of a kind only the best counts. */
+  /** Auras, as `heal`: for friends within `AURA` cells. Of several of a kind only the best counts. */
   power?: number;
   haste?: number;
   guard?: number;
+  /** Part of the damage that heals the friend who deals it. */
+  thirst?: number;
   /** How much faster below half of its health. */
   rage?: number;
   /** Part of the damage taken close up that goes back. */
@@ -64,6 +67,11 @@ export interface Gifts {
   /** Damage when it falls, as a part of its health, within two cells. */
   burst?: number;
 }
+/** How far an aura reaches, in cells. */
+export const AURA = 4;
+export const AURAS = ['heal', 'guard', 'thirst', 'haste', 'power'] as const satisfies readonly (keyof Gifts)[];
+export type Aura = (typeof AURAS)[number];
+export const auraOf = (g: Gifts): Aura | undefined => AURAS.find((a) => g[a]);
 export interface Stat { hp: number; dmg: number; cd: number; range: number; speed: number; size: number; attack: Attack; armour: Armour; gifts: Gifts; }
 
 const HP = 8.2;
@@ -88,36 +96,43 @@ export const SQUAD: Record<Squad, Kind[]> = {
   rush: ['duck', 'rabbit', 'bee', 'penguin', 'kangaroo', 'lion'],
 };
 
-export interface Animal { cost: number; up: number; ram: number; arm: ArmId; lv: [Stat, Stat]; }
-type Row = [cost: number, up: number, tank: number, part: number, cd: number, range: number, attack: Attack, armour: Armour, arm: ArmId, first: Gifts, second: Gifts, more?: number];
-const animal = ([cost, up, tank, part, cd, range, attack, armour, arm, first, second, more = part]: Row): Animal => {
+/** What an animal can be raised to: most stop at the second level. */
+export type Lv = 0 | 1 | 2;
+/** `ups` are the prices of the next levels. */
+export interface Animal { cost: number; ups: number[]; ram: number; arm: ArmId; lv: Stat[]; }
+type Row = [cost: number, up: number, tank: number, part: number, cd: number, range: number, attack: Attack, armour: Armour, arm: ArmId, first: Gifts, second: Gifts, more?: number, third?: [up: number, part: number, gifts: Gifts]];
+const animal = ([cost, up, tank, part, cd, range, attack, armour, arm, first, second, more = part, third]: Row): Animal => {
   const size = 0.38 + Math.min(0.2, cost / 1500);
-  return { cost, up, ram: cost < 100 ? 1 : 2, arm, lv: [stat(cost, tank, part, cd, range, 2.4, size, attack, armour, first), stat(cost + up, tank, more, cd, range, 2.5, size + 0.09, attack, armour, second)] };
+  const lv = [stat(cost, tank, part, cd, range, 2.4, size, attack, armour, first), stat(cost + up, tank, more, cd, range, 2.5, size + 0.06, attack, armour, second)];
+  if (third) lv.push(stat(cost + up + third[0], tank, third[1], cd, range, 2.6, size + 0.12, attack, armour, third[2]));
+  return { cost, ups: third ? [up, third[0]] : [up], ram: cost < 100 ? 1 : 2, arm, lv };
 };
 const M = 0.7;
 export const ANIMALS: Record<Kind, Animal> = {
   // The building site: thick skins, close up.
-  pig: animal([20, 70, 1.35, 1.113, 1, M, 'hit', 'medium', 'hammer', {}, { thorns: 0.25 }]),
-  beaver: animal([45, 105, 0.85, 1.123, 1.1, 1, 'zap', 'light', 'scrollSaw', {}, { crit: 0.12 }]),
-  goat: animal([80, 135, 1.15, 1.079, 1.2, M, 'blast', 'heavy', 'rocket', { stun: 0.08 }, { stun: 0.16 }]),
-  crab: animal([130, 170, 1.5, 1.065, 0.9, M, 'hit', 'solid', 'shield', { rage: 0.3 }, { rage: 0.6 }]),
-  badger: animal([185, 215, 0.95, 1.066, 0.8, 0.9, 'all', 'heavy', 'hammer', { leech: 0.12 }, { leech: 0.22 }]),
-  elephant: animal([280, 330, 1.35, 0.847, 1.5, 1.3, 'blast', 'heavy', 'rocket', { splash: 0.4 }, { splash: 0.55, guard: 0.12 }]),
+  pig: animal([20, 70, 1.35, 1.135, 1, M, 'hit', 'medium', 'hammer', {}, { thorns: 0.25 }, 1.113, [150, 1.05, { thorns: 0.4, stun: 0.06 }]]),
+  beaver: animal([45, 105, 0.85, 1.123, 1.1, 1, 'zap', 'light', 'scrollSaw', { heal: 0.18 }, { heal: 0.3, crit: 0.1 }]),
+  goat: animal([80, 135, 1.15, 1.079, 1.2, M, 'blast', 'heavy', 'rocket', { stun: 0.08 }, { stun: 0.16 }, 1.079, [260, 0.98, { stun: 0.2, splash: 0.3 }]]),
+  crab: animal([130, 170, 1.5, 1.097, 0.9, M, 'hit', 'solid', 'shield', { rage: 0.3 }, { rage: 0.6 }]),
+  badger: animal([185, 215, 0.95, 1.109, 0.8, 0.9, 'all', 'heavy', 'hammer', { leech: 0.12 }, { leech: 0.22 }]),
+  elephant: animal([280, 330, 1.35, 0.864, 1.5, 1.3, 'blast', 'heavy', 'rocket', { splash: 0.4, guard: 0.08 }, { splash: 0.5, guard: 0.15 }]),
   // The night shift: from afar, with tricks.
-  hamster: animal([15, 60, 1.3, 1.196, 0.8, M, 'hit', 'heavy', 'shield', {}, { dodge: 0.2 }]),
-  frog: animal([50, 110, 0.95, 1.176, 0.9, 3.6, 'zap', 'light', 'wifiRouter', {}, { poison: 0.45 }, 1.2]),
-  owl: animal([90, 140, 0.9, 1.101, 1.2, 4.6, 'stab', 'coded', 'dart', { slow: 0.2 }, { slow: 0.35 }, 1.16]),
-  bat: animal([125, 165, 1.35, 1.04, 1, 1, 'hit', 'medium', 'lagGun', { leech: 0.15 }, { leech: 0.2, splash: 0.15 }]),
-  octopus: animal([180, 220, 1, 0.998, 1.3, 3.8, 'zap', 'coded', 'pistol', { chain: 1 }, { chain: 3 }]),
-  shark: animal([270, 320, 1.35, 0.958, 1.1, 0.9, 'hit', 'heavy', 'scrollSaw', { crit: 0.12 }, { crit: 0.2, rage: 0.3 }]),
+  hamster: animal([15, 60, 1.3, 1.218, 0.8, M, 'hit', 'heavy', 'shield', {}, { dodge: 0.2 }, 1.196, [140, 1.08, { dodge: 0.32, thorns: 0.15 }]]),
+  frog: animal([50, 110, 0.95, 1.151, 0.9, 3.6, 'zap', 'light', 'wifiRouter', {}, { poison: 0.45 }, 1.2]),
+  owl: animal([90, 140, 0.9, 1.1, 1.2, 4.6, 'stab', 'coded', 'dart', { slow: 0.2 }, { slow: 0.35 }, 1.16, [270, 1.1, { slow: 0.45, crit: 0.15 }]]),
+  bat: animal([125, 165, 1.35, 1.123, 1, 1, 'hit', 'medium', 'lagGun', { thirst: 0.08 }, { thirst: 0.16, splash: 0.15 }]),
+  octopus: animal([180, 220, 1, 0.967, 1.3, 3.8, 'zap', 'coded', 'pistol', { chain: 1 }, { chain: 3 }]),
+  shark: animal([270, 320, 1.35, 0.926, 1.1, 0.9, 'blast', 'heavy', 'scrollSaw', { crit: 0.12 }, { crit: 0.2, rage: 0.3 }]),
   // The express: many, fast, and good for each other.
-  duck: animal([20, 65, 1.1, 1.04, 0.7, M, 'stab', 'light', 'pistol', {}, { burst: 0.2 }]),
-  rabbit: animal([40, 95, 1.05, 1.051, 0.6, M, 'hit', 'medium', 'webCrawler', { dodge: 0.1 }, { dodge: 0.22 }]),
-  bee: animal([75, 130, 0.8, 1.159, 0.7, 3.2, 'stab', 'light', 'pinMine', { poison: 0.25 }, { poison: 0.4 }]),
-  penguin: animal([120, 160, 0.9, 0.952, 1.3, 4.2, 'zap', 'medium', 'dart', { slow: 0.15 }, { splash: 0.5, slow: 0.2 }]),
-  kangaroo: animal([170, 210, 1.3, 1.072, 0.9, 0.9, 'hit', 'heavy', 'spread', { stun: 0.08 }, { stun: 0.1, haste: 0.12 }]),
-  lion: animal([265, 320, 1.2, 0.98, 1, 1, 'all', 'heavy', 'spread', { power: 0.1 }, { power: 0.18, splash: 0.2 }]),
+  duck: animal([20, 65, 1.1, 1.103, 0.7, M, 'stab', 'light', 'pistol', {}, { burst: 0.2 }]),
+  rabbit: animal([40, 95, 1.05, 1.115, 0.6, M, 'hit', 'medium', 'webCrawler', { dodge: 0.1 }, { dodge: 0.22 }, 1.051, [190, 1.04, { dodge: 0.3, crit: 0.15 }]]),
+  bee: animal([75, 130, 0.8, 1.218, 0.7, 3.2, 'stab', 'light', 'pinMine', { poison: 0.25 }, { poison: 0.4 }, 1.159, [250, 1.13, { poison: 0.5, chain: 1 }]]),
+  penguin: animal([120, 160, 0.9, 1.02, 1.3, 4.2, 'zap', 'medium', 'dart', { slow: 0.15 }, { splash: 0.5, slow: 0.2 }]),
+  kangaroo: animal([170, 210, 1.3, 1.195, 0.9, 0.9, 'hit', 'heavy', 'spread', { haste: 0.08 }, { haste: 0.16, stun: 0.08 }]),
+  lion: animal([265, 320, 1.2, 1.081, 1, 1, 'all', 'heavy', 'spread', { power: 0.1 }, { power: 0.18, splash: 0.2 }]),
 };
+/** A squad drawn by lot: one animal of every price, from all squads. */
+export function drawn(rng: { int(n: number): number }): Kind[] { return SQUAD.site.map((_, i) => SQUAD[SQUADS[rng.int(SQUADS.length)]][i]); }
 /** Back for an animal that has already fought. One from the same break gives everything back. */
 export const SELL = 0.7;
 
@@ -196,5 +211,7 @@ export const LATE_UP = 0.04;
 export const LEVELS = ['easy', 'normal', 'hard'] as const;
 export type Level = (typeof LEVELS)[number];
 
+/** How much of a host there is for a team of so many, since fewer leak into it. */
+export const SHARE = [0, 0.6, 0.7, 0.86, 1];
 /** Every wave the computer on the other side earns this much of its income more or less. The title says so. */
 export const HANDICAP: Record<Level, number> = { easy: 0, normal: 0, hard: 0.2 };
