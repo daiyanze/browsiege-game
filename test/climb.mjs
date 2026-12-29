@@ -197,6 +197,39 @@ if (part('page')) {
     await c.close();
   }
   {
+    // Climbing with a thumb: one short press on the way, then by itself, and the jump lets go.
+    const [c, page] = await open({ ...devices['iPhone 13'], defaultBrowserType: undefined });
+    await page.addInitScript(() => { const add = HTMLBodyElement.prototype.addEventListener; window.heard = []; HTMLBodyElement.prototype.addEventListener = function (t, ...a) { if (this === document.body) window.heard.push(t); return add.call(this, t, ...a); }; });
+    await page.goto(url); await page.waitForSelector('#start');
+    check('the body listens for touches, without which an iPhone sends none into a frame', await page.evaluate(() => heard.includes('touchstart')));
+    await page.fill('#racers', '2'); await page.tap('#start'); await ready(page);
+    const top = await page.evaluate(() => { const { sim } = climb; const r = sim.s.racers[0]; const rope = sim.tower.ropes.filter((l) => l.bottom - l.top > 120).at(-1); Object.assign(r, { x: rope.x, y: rope.bottom - 6, on: -1, vx: 0, vy: 0 }); return rope.top; });
+    await page.tap('#pad', { position: await page.evaluate(() => { const p = document.querySelector('#pad').getBoundingClientRect(), b = document.querySelector('#b-up').getBoundingClientRect(); return { x: b.x + b.width / 2 - p.x, y: b.y + b.height / 2 - p.y }; }) });
+    await page.waitForTimeout(60);
+    const hung = await me(page), lit = await page.evaluate(() => document.querySelector('#b-up').classList.contains('near'));
+    await page.waitForTimeout(350); const s = await me(page);
+    check('one press climbs on by itself, and the button is lit', hung.rope >= 0 && lit && s.y < hung.y - 30, `${Math.round(hung.y - s.y)}`);
+    await page.waitForFunction((y) => climb.sim.s.racers[0].y <= y + 1, top, { timeout: 5000 }).then(() => check('up to the top', true), () => check('up to the top', false));
+    await c.close();
+  }
+  // Every size on which it is played by touch: what one needs is on the screen, all of it.
+  await Promise.all([[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [750, 342], [820, 1106], [1106, 750]].map(async ([width, height]) => {
+    const [c, page] = await open({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    await page.goto(url); await page.waitForSelector('#start');
+    const cut = [];
+    const see = async (where, what) => cut.push(...await page.evaluate(([where, what]) => [...document.querySelectorAll(what)].filter((e) => e.offsetParent).flatMap((e) => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.bottom - 3); return r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !(e.contains(top) || top?.contains(e) && where === 'race') ? [`${where}: ${e.id || e.getAttribute('aria-label') || e.textContent}`] : []; }), [where, what]));
+    await page.touchscreen.tap(width / 2, 4); await see('title', '#title button');
+    if (await page.locator('#who').isVisible()) { await page.tap('#who'); await see('choosing', '#heroes button'); await page.tap('#heroes button'); }
+    await page.tap('#start'); await ready(page); await see('race', '#pad [data-b],#hold');
+    const apart = await page.evaluate(() => { const [l, r, u, j] = ['left', 'right', 'up', 'jump'].map((b) => { const e = document.querySelector(`#b-${b}`).getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2, w: e.width }; }); return Math.min(Math.hypot(r.x - j.x, r.y - j.y), Math.hypot(r.x - u.x, r.y - u.y), Math.hypot(u.x - j.x, u.y - j.y)); });
+    if (apart < 88) cut.push(`thumbs too close: ${Math.round(apart)}`);
+    await page.tap('#hold'); await see('pause', '#pause button'); await page.tap('#on');
+    await page.evaluate(() => { const { sim } = climb; for (let i = 0; i < 1e5 && sim.s.phase !== 'over'; i++) sim.step(); });
+    await page.waitForFunction(() => climb.mode === 'done'); await see('done', '#done button'); await see('done', '#list .mine');
+    check(`${width}x${height}: all of it on the screen`, !cut.length, cut.join(', '));
+    await c.close();
+  }));
+  {
     // What a picture costs in the thick of it, on this computer.
     const [c, page] = await open({ ...devices['iPhone 13'], defaultBrowserType: undefined });
     await page.goto(url); await page.waitForSelector('#start'); await page.tap('#start');

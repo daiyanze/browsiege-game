@@ -10,11 +10,12 @@ const INK = '#1b2440';
 const HOT = '#ff5a36';
 const SUN = '#ffd43b';
 const SKY = '#f3f5f9';
-/** Size of one pixel of an animal. */
+/** Size of one pixel of an animal, and on a phone, where everything is smaller. */
 const SIZE = 1.3;
+const SIZE_PHONE = 1.55;
 /** CSS pixels for the thumbs at the bottom of an upright phone, and for the bar on the right. */
-const THUMBS = 190;
-const BAR = 46;
+const THUMBS = 150;
+const BAR = 14;
 
 export const figures = new Figures<HeroId>(58, 68, 29, 65, 3);
 
@@ -36,7 +37,7 @@ export class Stage {
     this.room = this.phone && upright ? THUMBS : 0;
     this.wide = innerWidth - (innerWidth < 900 ? BAR : 0);
     // About three floors at once; on something narrow, most of the width instead.
-    this.cam.scale = Math.max(Math.min(this.wide / W, innerHeight / 980), Math.min(this.wide / 740, (innerHeight - this.room) / 780)) * d;
+    this.cam.scale = Math.max(Math.min(this.wide / W, innerHeight / 980), Math.min(this.wide / 690, (innerHeight - this.room) / (this.phone ? 660 : 780))) * d;
     this.css = d / this.cam.scale;
   }
   /** Where the tower ends on the left, in CSS pixels, for what the page puts beside it. */
@@ -71,7 +72,8 @@ export class Stage {
     cam.settle(dt);
     // The player stays below the middle: what matters lies above. In a fall it hurries after them.
     const fall = s.racers[me].vy > 700 ? 14 : 7;
-    cam.glide(mx, my - h * 0.1 + (this.room * this.css) / 2, dt, fall);
+    // On a phone the sides are cut off: it looks ahead to where the player runs.
+    cam.glide(mx + (w < W ? s.racers[me].vx * 0.18 : 0), my - h * 0.1 + (this.room * this.css) / 2, dt, fall);
     cam.y = Math.min(cam.y, tower.height - h / 2 + this.room * this.css);
     const half = Math.min(w, W) / 2;
     cam.x = Math.max(half, Math.min(W - half, cam.x));
@@ -219,7 +221,7 @@ export class Stage {
 
   private racer(r: Racer, x: number, y: number, mine: boolean, tick: number): void {
     const { g } = this;
-    const pose = { x, y, face: r.face, size: SIZE, wide: 1, tall: 1, turn: 0, middle: 0, alpha: 1 };
+    const pose = { x, y, face: r.face, size: this.phone ? SIZE_PHONE : SIZE, wide: 1, tall: 1, turn: 0, middle: 0, alpha: 1 };
     let n = 0;
     if (r.rope >= 0) { n = 4 + (Math.floor(r.steps / 26) % 2); pose.face = 1; if (r.vy) pose.turn = Math.sin(r.steps / 13) * 0.07; }
     else if (r.on < 0) { n = 2; if (r.vy < 0) { pose.wide = 0.93; pose.tall = 1.08; pose.turn = -0.12; } else { pose.wide = 0.97; pose.tall = 1.04; pose.turn = 0.08; } if (r.jumps === 2 && r.vy < -200) { pose.turn = (-(r.vy + MOVE.again) / (MOVE.again - 200)) * Math.PI * 2 * -1; pose.middle = 42; } }
@@ -230,7 +232,7 @@ export class Stage {
     figures.draw(g, r.hero, n, mine ? HOT : INK, pose);
     if (r.stun) for (let i = 0; i < 3; i++) { const a = tick * 0.12 + (i * Math.PI * 2) / 3; this.box(x + Math.cos(a) * 26 - 4, y - 62 + Math.sin(a) * 7 - 4, 9, 9, 2, SUN, INK, 2); }
     if (mine) {
-      const top = y - BODY.tall - 40 - Math.sin(tick * 0.1) * 4;
+      const top = y - BODY.tall - (this.phone ? 56 : 40) - Math.sin(tick * 0.1) * 4;
       g.beginPath(); g.moveTo(x - 14, top); g.lineTo(x + 14, top); g.lineTo(x, top + 18); g.closePath();
       g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.fillStyle = HOT; g.fill();
     }
@@ -241,13 +243,13 @@ export class Stage {
     const { g } = this;
     const { tower, s } = sim;
     const big = innerWidth >= 900;
-    const right = big ? Math.min(innerWidth - 60, (this.cam.ox + W * this.cam.scale) / (this.css * this.cam.scale) + Math.max(60, (innerWidth - (this.cam.ox + W * this.cam.scale) / (this.css * this.cam.scale)) / 2)) : innerWidth - 12;
-    const top = big ? 116 : 92;
-    const end = innerHeight - (this.room || (big ? 40 : 24)) - 12;
+    const right = big ? Math.min(innerWidth - 60, (this.cam.ox + W * this.cam.scale) / (this.css * this.cam.scale) + Math.max(60, (innerWidth - (this.cam.ox + W * this.cam.scale) / (this.css * this.cam.scale)) / 2)) : innerWidth - BAR / 2;
+    const top = big ? 116 : 78;
+    const end = innerHeight - (this.phone ? (this.room ? 226 : 200) : big ? 40 : 24) - 12;
     const y = (floor: number) => end - ((end - top) * floor) / tower.floors;
-    if (!big) { g.fillStyle = '#f3f5f9e6'; g.fillRect(innerWidth - BAR, 0, BAR, innerHeight); }
+    if (!big) { g.fillStyle = '#dde3ee'; g.fillRect(innerWidth - BAR, 0, BAR, innerHeight); }
     this.box(right - 4, top, 8, end - top, 4, '#b4bfd2');
-    for (let f = 0; f <= tower.floors; f += 5) this.box(right - 8, y(f) - 1.5, 16, 3, 1, f === tower.floors ? '#1f8f68' : '#7b879f');
+    for (let f = 0; f <= tower.floors; f += 5) this.box(right - (big ? 8 : 5), y(f) - 1.5, big ? 16 : 10, 3, 1, f === tower.floors ? '#1f8f68' : '#7b879f');
     if (big) this.label(`${T.top} ${T.floor(tower.floors)}`, right, top - 22, 16, INK);
     // The player always, and on something narrow only a few of the others, or nobody could tell them apart.
     const order = sim.ranking();

@@ -19,6 +19,8 @@ let endIn = 0;
 let tip = 0;
 let tipIn = 0;
 let lookIn = 0;
+/** Steps for which a thumb on "climb" still counts. */
+let grab = 0;
 
 // ---- what is kept: the settings and the best time for each height ------------------------------------
 const last = kept('climb');
@@ -50,7 +52,8 @@ const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if 
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
 function fit(): void { stage.phone = touch; stage.fit(); }
-addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
+// On the body and not on the window: an iPhone sends no touches into a frame in which only the window listens.
+document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); }
@@ -70,6 +73,11 @@ function read(): Input {
     if (!i.y && y < -0.45) i.y = 1; else if (!i.y && y > 0.75) i.y = -1;
   }
   i.jump = down('jump');
+  if (touch) {
+    // With thumbs a short press on the way to a rope is enough, and once on it the climbing goes by itself until the jump.
+    grab = held.has('up') ? Math.round(0.35 * HZ) : Math.max(0, grab - 1);
+    if (grab || sim.s.racers[ME].rope >= 0) i.y = 1;
+  }
   keys.flush();
   pad.flush();
   return i;
@@ -93,7 +101,7 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sim = new Sim({ seed, racers, floors, level, limit, hero });
   stage.reset(sim);
   loop.reset();
-  endIn = 0; lookIn = 0; tip = 0; tipIn = 3;
+  endIn = 0; lookIn = 0; grab = 0; tip = 0; tipIn = 3;
   news('');
   go();
 }
@@ -135,6 +143,9 @@ function finish(): void {
   sound.play(me.done && rank <= 3 ? 'won' : 'lost');
   show('done');
   $('done').scrollTop = 0;
+  // The list may be longer than a phone: the player's own line in the middle of it.
+  const [box, own] = [$('list'), $('list').querySelector<HTMLElement>('.mine')!];
+  box.scrollTop = own.offsetTop - box.offsetTop - box.clientHeight / 2 + own.offsetHeight / 2;
   $('again').focus({ preventScroll: true });
 }
 
@@ -161,11 +172,17 @@ function tell(): void {
 }
 const shown: Record<string, string> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
+/** Whether "climb" is lit, because there is something to climb. */
+let lit = false;
 const news = (text: string) => put('news', text);
 function hud(dt: number): void {
   const { s } = sim;
   const me = s.racers[ME];
   const small = innerWidth < 700;
+  if (touch) {
+    const on = sim.canGrab(me);
+    if (on !== lit) { lit = on; $('b-up').classList.toggle('near', on); }
+  }
   put('time', clock((me.done || s.tick) / HZ));
   put('rank', (small ? T.short : T.rank)(sim.rankOf(ME), s.racers.length));
   if (s.left >= 0) {
@@ -177,7 +194,7 @@ function hud(dt: number): void {
     // Each comes once, the last two only where there are such things. Then nothing more is in the way.
     const more = tip < T.tips.length - (floors < 11 ? 2 : 0) && !me.done;
     $('tip').hidden = !more;
-    if (more) { const up = touch ? '爬' : pad.active ? pad.cap('lstick') + '↑' : 'W'; $('tip').textContent = T.tips[tip++].replace('{up}', up); }
+    if (more) { const up = touch ? '点“爬”' : `按住 ${pad.active ? pad.cap('lstick') + '↑' : 'W'} `; $('tip').textContent = T.tips[tip++].replace('{up}', up); }
     tipIn = 6;
   }
   if ((lookIn -= dt) > 0) return;

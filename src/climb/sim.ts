@@ -68,6 +68,8 @@ export class Sim {
     this.s.rng = rng.state;
   }
 
+  /** Whether there is something to climb within an arm's length. */
+  canGrab(r: Racer): boolean { return r.rope >= 0 || (!r.done && this.tower.ropesNear(r.y - 110, r.y + 10).some((l) => Math.abs(l.x - r.x) < 60 && r.y - 110 < l.bottom && r.y > l.top + 14)); }
   /** Whether a piece is there just now. */
   whole(id: number): boolean { return !(this.s.worn[id] < 0); }
   /** From the first to the last: who is up, by time, then the others by how high they are. */
