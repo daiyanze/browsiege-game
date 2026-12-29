@@ -1,7 +1,7 @@
 // Pictures of the popup tide's own foes. Those that other games have too are in content/popups.ts.
 // Each one is drawn once at double resolution and then reused.
 import { foePic, windowPic, type Pic } from '../../content/popups';
-import { NEW_SMALL } from './art-new';
+import { NEW_SMALL } from '../../content/foes';
 import { LateFoe, NewSmall, SpecialFoe } from './data';
 import { PORTRAITS, type Portrait } from './art-special';
 import { FACES } from './art-late';

@@ -1,0 +1,168 @@
+// Everything Full Stack says. So far in Chinese only; another language is another object like `zh`.
+// In texts [ ] are numbers, {0} the first number of a card, {d} its damage as things stand, and
+// words in < > are explained in `terms`. {south} and the like are buttons of a gamepad.
+import type { CardId, Kind } from './cards';
+import type { FoeId } from './foes';
+import type { Stop } from './map';
+import type { CookieId, EventId, PlugId, Why } from './rules';
+
+export const T = {
+  title: '全栈', lead: '一台电脑被勒索软件占了。带上蜜獾，一层层打上去。',
+  start: '新的一局', resume: '接着打', seed: '局号', seedHint: '留空就随机', how: '怎么玩', close: '知道了', back: '返回', sample: '小样：第一层，网页层',
+  sure: '现在这一局会作废，确定重开？', yes: '重开', no: '不，接着打',
+  gold: '流量', deck: '牌组', drawPile: '牌堆', tossPile: '弃牌', gonePile: '用掉的', power: '电量', end: '结束回合', clip: '剪贴板', clipEmpty: '剪一张牌进来，以后再打', clipFull: '这回合已经剪过', clipHere: '放进剪贴板',
+  menu: '菜单', mute: '静音', unmute: '开声音', home: '回首页，下次接着打', giveUp: '放弃这一局',
+  layer: '网页层', station: (n: number) => (n > 8 ? '首领' : `第 ${n} 站`), enemy: '对方行动', rage: '怒气', fury: '暴怒', furyTip: '下一张攻击牌伤害翻倍',
+  map: '网站地图', mapLead: '从下往上走，每次选一条相连的路。', layers: [['机房层', '以后开放'], ['系统层', '以后开放'], ['网页层', '订阅陷阱']], bossAt: (n: number) => (n > 1 ? `还有 ${n} 站到首领` : '下一站就是首领'),
+  stops: { fight: '弹窗', elite: '精英', event: '未知链接', shop: '商店', rest: '重启点', load: '下载' } satisfies Record<Stop, string>,
+  stopTips: { fight: '普通战斗，赢了挑一张牌', elite: '难打，但给一个插件', event: '不知道会遇上什么', shop: '买牌、插件和 Cookie，也能删牌', rest: '回血，或者改进一张牌', load: '白拿一个插件' } satisfies Record<Stop, string>,
+  bossName: '首领',
+  won: '打赢了', gotGold: (n: number) => `流量 +${n}`, takeCard: '挑一张牌', takePlug: '拿一个插件', load: '下载完成', loadLead: '两个里拿一个', skip: '不要牌，继续', go: '继续', cookieFull: 'Cookie 带满了，先吃掉或丢掉一个', bookmarkGot: '翻到了几张旧牌',
+  rest: '重启点', restLead: '这里很安静，没有弹窗。', nap: (n: number) => `重启，回 ${n} 点血`, improve: '改进一张牌', improveNone: '没有能改进的牌了',
+  shop: '商店', leave: '离开', removeAt: (n: number) => `删掉一张牌，${n} 流量`, removed: '这家店已经帮你删过牌', sold: '卖掉了', poor: '流量不够',
+  why: { improve: '改进哪一张？', remove: '删掉哪一张？', double: '复制哪一张？', change: '换掉哪一张？' } satisfies Record<Why, string>, confirm: { improve: '改进', remove: '删掉', double: '复制', change: '换掉' } satisfies Record<Why, string>, becomes: '亮框里是改进后的样子',
+  victory: '网页层清空了', victoryLead: '订阅陷阱关掉了，它再也不会每月扣钱。上面的系统层还在做。', defeat: '被弹窗淹没了', defeatLead: (who: string) => `这次倒在${who}手里。换条路再试试。`, stats: { row: '到了', fights: '打赢', dealt: '总伤害', cards: '牌组', seed: '局号' }, fightsN: (n: number) => `${n} 场`, cardsN: (n: number) => `${n} 张`, again: '再来一局', same: '同一局再打一次',
+  kinds: { hit: '攻击', guard: '防守', trick: '操作', run: '后台', junk: '垃圾' } satisfies Record<Kind, string>, rares: ['', '普通', '少见', '稀有'],
+  eat: '吃掉', throwAt: '点一个敌人扔出去', drop: '丢掉', notNow: '只能在战斗里吃', needClip: '剪贴板里要有一张牌',
+  noPower: '电量不够', dead: '这张牌打不出去', pickFoe: '点一个敌人', playIt: '再点一下打出去', handFull: '手牌满了',
+  intent: { block: '上盾', boost: '变强', heal: '回血', open: '露破绽', trouble: '使坏', none: '发呆' },
+  marks: { hole: '漏洞', lag: '卡顿', boost: '超频', spike: '带刺', block: '护盾' },
+  terms: {
+    护盾: '先替你挡伤害，到你的下一回合清空。', 漏洞: '每次挨打多掉 3 点血。每回合少一层。', 卡顿: '每次出手伤害少 3 点。每回合少一层。', 超频: '每次出手伤害加这么多，一直有效。', 带刺: '每打它一下，你掉这么多血。',
+    怒气: '被打掉血就涨 1 点，最多 8 点。满 8 点暴怒：下一张攻击牌伤害翻倍，然后清零。', 一次性: '打出去之后，这场战斗里不再出现。', 剪贴板: '每回合能免费剪一张手牌放进去，留到以后任何一回合再打。', 后台: '打出去之后，整场战斗一直有效。', 广告: '占手牌的垃圾。花 1 格电可以关掉。',
+  } as Record<string, string>,
+  rules: [
+    ['出牌', '每回合抽 5 张牌，有 3 格电。牌左上角的数字是耗电。点一张牌，再点敌人；也可以直接把牌拖过去。'],
+    ['看敌人', '敌人头顶写着它下一步要做什么。红色数字是要打你多少，来得及就先上护盾，来不及就先打倒它。'],
+    ['剪贴板', '回合结束时手牌全部弃掉，剪贴板里的那张会留下。每回合能免费剪一张进去，适合攒着大招或救命的牌。'],
+    ['怒气', '蜜獾被打掉血会涨怒气。满 8 点就暴怒，下一张攻击牌伤害翻倍。有些牌怒气越多越强。'],
+    ['往上走', '打赢挑一张牌，精英和下载站给插件。重启点能回血，也能改进一张牌。牌不是越多越好，不合适就不要。'],
+    ['键盘', '数字键选牌，← → 换目标，回车打出去，C 剪切，V 选剪贴板，E 结束回合，D 看牌组。'],
+    ['手柄', '{cross} 选牌，{yes} 打出去，{west} 剪切，{north} 结束回合，{l1} 看牌组，{r1} 选顶栏的 Cookie，{menu} 菜单。'],
+  ] as [string, string][],
+  hints: ['先看敌人头顶：它这回合要打多少？', '剪贴板空着。把这回合用不上的好牌剪进去，下回合再打。', '怒气满了，下一张攻击牌翻倍，留给最疼的那张。'],
+};
+
+/** Names and texts of the cards. */
+export const CARD_TEXT: Record<CardId, [name: string, text: string]> = {
+  tap: ['敲', '造成 {d} 点伤害'],
+  wall: ['防火墙', '获得 {0} 点<护盾>'],
+  slam: ['抡锤', '造成 {d} 点伤害，每点<怒气>加 {1}'],
+  shrug: ['不在乎', '掉 {0} 点血，<怒气>加 {1}'],
+  double: ['双击', '造成 {d} 点伤害，打两下'],
+  closeAll: ['全部关闭', '对所有敌人造成 {d} 点伤害'],
+  drag: ['拖拽', '造成 {d} 点伤害，抽 {1} 张牌'],
+  enter: ['回车', '造成 {d} 点伤害'],
+  shove: ['顶回去', '造成 {d} 点伤害，获得 {1} 点<护盾>'],
+  probe: ['找漏洞', '造成 {d} 点伤害，加 {1} 层<漏洞>'],
+  bite: ['咬一口', '造成 {d} 点伤害。<怒气>有 {1} 点时多 {2}'],
+  rightClick: ['右键', '造成 {d} 点伤害，加 {1} 层<卡顿>'],
+  hold: ['长按', '造成 {d} 点伤害。从<剪贴板>打出时翻倍'],
+  curl: ['缩成一团', '获得 {0} 点<护盾>'],
+  isolate: ['隔离', '获得 {0} 点<护盾>，所有敌人加 {1} 层<卡顿>'],
+  saveAs: ['另存为', '获得 {0} 点<护盾>。<剪贴板>里有牌时多 {1}'],
+  grudge: ['记仇', '获得 {0} 点<护盾>，<怒气>加 {1}'],
+  reload: ['刷新', '弃掉手牌，抽同样多张'],
+  search: ['搜索', '抽 {0} 张牌'],
+  unlock: ['拆锁', '拆掉目标的<护盾>，再造成 {d} 点伤害'],
+  mash: ['连点', '造成 {d} 点伤害，打 {1} 下'],
+  sweep: ['大扫除', '对所有敌人造成 {d} 点伤害。用光<怒气>，每点加 {1}'],
+  charge: ['蓄力', '造成 {d} 点伤害。在<剪贴板>里每过一回合加 {1}'],
+  snapBack: ['反咬', '造成 {d} 点伤害，刚才被打掉多少血就加多少'],
+  forceQuit: ['强制退出', '造成 {d} 点伤害。小怪剩 {1} 点血以下就直接关掉'],
+  headbutt: ['头铁', '掉 {1} 点血，造成 {d} 点伤害'],
+  copy: ['复制', '下一张牌打出两次'],
+  paste: ['粘贴', '<剪贴板>里的牌这次不耗电'],
+  breathe: ['深呼吸', '用光<怒气>，获得 {0} 点<护盾>，每点怒气加 {1}'],
+  plugIn: ['插电', '多 {0} 格电。<一次性>'],
+  hush: ['静音', '所有敌人加 {0} 层<卡顿>，抽 {1} 张牌。<一次性>'],
+  backup: ['备份', '获得 {0} 点<护盾>，把<剪贴板>里的牌复制一张到手里。<一次性>'],
+  stand: ['硬扛', '获得 {0} 点<护盾>。这回合挨打，挡住了也涨<怒气>'],
+  preload: ['预加载', '获得 {0} 点<护盾>。下回合多抽 {1} 张，多 {2} 格电'],
+  autoUpdate: ['自动更新', '每回合开始，<怒气>加 {0}'],
+  resident: ['常驻防护', '每回合结束，获得 {0} 点<护盾>'],
+  thick: ['厚脸皮', '每次涨<怒气>，获得 {0} 点<护盾>'],
+  overclock: ['超频', '攻击每一下多 {0} 点伤害'],
+  blocker: ['弹窗拦截', '每次挨打，打你的敌人掉 {0} 点血'],
+  erase: ['彻底删除', '造成 {d} 点伤害。用光<怒气>，每点加 {1}。<一次性>'],
+  frenzy: ['抓狂', '随机打一个敌人 {d} 点。每有 2 点<怒气>就多打一下'],
+  cloud: ['云同步', '每回合第一张从<剪贴板>打出的牌，打出两次'],
+  awake: ['常亮', '<怒气>加 {0}。暴怒之后，怒气回到 {0}'],
+  restore: ['还原点', '回 {0} 点血。<一次性>'],
+  ad: ['广告', '什么用也没有。花 1 格电关掉它。<一次性>'],
+  bundle: ['捆绑软件', '打不出去。可以在商店删掉'],
+};
+/** Where the improved card says something else. */
+export const BETTER: Partial<Record<CardId, string>> = { reload: '弃掉手牌，抽同样多张，再抽 [1] 张', paste: '<剪贴板>里的牌这次不耗电，抽 [1] 张牌' };
+
+export const PLUG_TEXT: Record<PlugId, [name: string, text: string]> = {
+  dark: ['深色模式', '每场战斗第一回合多 [1] 格电'],
+  adblock: ['广告拦截', '战斗开始时有 [10] 点<护盾>'],
+  passwords: ['密码管家', '每场战斗第一回合多抽 [2] 张牌'],
+  autofill: ['自动填充', '每打赢一场回 [5] 点血'],
+  keyboard: ['表情键盘', '战斗开始时<怒气>加 [2]'],
+  speaker: ['音量增强', '战斗开始时，所有敌人有 [2] 层<漏洞>'],
+  eraser: ['橡皮擦', '每打出一张<一次性>的牌，获得 [5] 点<护盾>'],
+  coupons: ['比价助手', '商店里全部打七折'],
+  screenshot: ['截图工具', '拿到时随机改进 [2] 张牌'],
+  disk: ['大硬盘', '最大血量加 [10]'],
+  spelling: ['拼写检查', '“敲”多 [3] 点伤害'],
+  mug: ['咖啡杯', '在重启点多回 [10] 点血'],
+  history: ['剪贴历史', '每从<剪贴板>打出一张牌，获得 [3] 点<护盾>'],
+  counter: ['点击计数', '每第 [6] 张攻击牌伤害翻倍'],
+  headphones: ['降噪耳机', '每场战斗第一次被重重打中，只掉 [1] 点血'],
+  jar: ['Cookie 罐', '能多带 [1] 个 Cookie'],
+  translator: ['划词翻译', '打赢后从 [4] 张牌里挑'],
+  redButton: ['红色按钮', '暴怒用掉时，所有敌人掉 [8] 点血'],
+  shaker: ['窗口抖动', '每回合开始，随机一个敌人掉 [3] 点血'],
+  pinned: ['固定栏', '每场战斗第一张从<剪贴板>打出的牌不耗电'],
+  saver: ['省电模式', '没用完的电留到下回合'],
+  battery: ['备用电池', '血量不到一半时，每回合多 [1] 格电'],
+};
+export const COOKIE_TEXT: Record<CookieId, [name: string, text: string]> = {
+  chocolate: ['巧克力 Cookie', '扔向一个敌人，掉 [20] 点血'],
+  mint: ['薄荷 Cookie', '获得 [16] 点<护盾>'],
+  chili: ['辣椒 Cookie', '<怒气>加 [5]'],
+  oat: ['燕麦 Cookie', '回 [14] 点血，随时能吃'],
+  espresso: ['咖啡 Cookie', '多 [2] 格电'],
+  cream: ['夹心 Cookie', '抽 [3] 张牌'],
+  sour: ['酸味 Cookie', '所有敌人加 [3] 层<卡顿>'],
+  crumbs: ['碎 Cookie', '所有敌人加 [3] 层<漏洞>'],
+  lucky: ['幸运 Cookie', '把<剪贴板>里的牌复制一张到手里，不耗电'],
+};
+/** Names of the foes and of what they do. */
+export const FOE_TEXT: Record<FoeId, [name: string, moves: Record<string, string>]> = {
+  mailAsk: ['留个邮箱', { cling: '缠住', jump: '扑过来' }],
+  rateUs: ['求好评', { beg: '求求你', stars: '打星' }],
+  allowBox: ['允许通知', { ding: '叮', press: '催你点允许' }],
+  popup: ['小弹窗', { bump: '撞' }],
+  deadLink: ['断开的链接', { spark: '放电', plug: '插头', short: '短路' }],
+  noImage: ['裂开的图片', { shards: '碎片', edge: '割' }],
+  floatBall: ['悬浮球', { orbit: '绕圈', ram: '冲撞' }],
+  toolTip: ['小提示', { tips: '塞广告', poke: '扎' }],
+  dropMenu: ['下拉菜单', { unfold: '拉长', slap: '甩' }],
+  loudAd: ['自动播放', { blast: '吹飞剪贴板', volume: '调大音量', shout: '大喊' }],
+  fakeMouse: ['假鼠标', { aim: '瞄准', dive: '扎下来', stuck: '卡在地上' }],
+  fillText: ['占位文字', { lorem: '乱码', ipsum: '排队' }],
+  lowPower: ['电量不足', { sip: '偷电', zap: '漏电' }],
+  weakPass: ['弱密码', { lock: '上锁', digits: '1234', lid: '砸锁' }],
+  lootBox: ['盲盒', { prize: '大奖', confetti: '彩带', padding: '塞泡沫', coupons: '优惠券' }],
+  jamPrint: ['卡纸打印机', { flyers: '印传单', feed: '吐纸', pile: '传单雨', jam: '卡纸了' }],
+  trapSub: ['订阅陷阱', { renew: '自动续费', hide: '藏起取消按钮', fineprint: '小字条款', yearly: '年度账单', stay: '再想想吧' }],
+};
+export const SIGN = ['继续订阅', '取消'];
+
+/** What an unknown link turns out to be. `after` is told once a choice was made; {note} is what came out of it. */
+export const EVENT_TEXT: Record<EventId, { head: string; text: string; take: [string, string][]; after: [string, string] }> = {
+  trial: { head: '免费试用', text: '“领三个 Cookie，完全免费。”下面有一行很小很小的字。', take: [['领 Cookie', '得到 3 个 Cookie，牌组里多一张“捆绑软件”'], ['关掉它', '回 6 点血']], after: ['Cookie 很香。桌面上多了一个你没见过的图标。', '关掉的感觉真好。'] },
+  bookmark: { head: '旧书签', text: '一个很久以前存的网址。路上全是坏掉的脚本，但里面好像有好东西。', take: [['闯进去', '掉 7 点血，从几张更好的牌里挑一张'], ['卖掉书签', '得到 20 流量']], after: ['', '有人出了 20 流量。'] },
+  cleanup: { head: '磁盘清理', text: '“发现可以删除的内容。”', take: [['清理', '删掉一张牌'], ['先歇会儿', '回 12 点血']], after: ['干净多了。', '硬盘转了一会儿，你也歇了一会儿。'] },
+  wheel: { head: '幸运转盘', text: '转一次 30 流量。三格分别写着：插件、75 流量、谢谢参与。每格机会一样大。', take: [['转一次', '花 30 流量'], ['走开', '什么也不发生']], after: ['', '转盘在背后自己转了起来。'] },
+  update: { head: '有新版本', text: '“现在更新，还是稍后提醒？”', take: [['现在更新', '掉 8 点血，随机改进 2 张牌'], ['稍后提醒', '回 5 点血']], after: ['更新完成。改进了：{note}。', '它说明天再来。'] },
+  terms: { head: '用户协议', text: '一共八十七页。“我已阅读并同意。”', take: [['直接同意', '得到一个插件，牌组里多一张“捆绑软件”'], ['真的读完', '掉 5 点血，得到 45 流量']], after: ['装好了：{note}。还顺便装了点别的。', '第八十六页写着：读到这里的人有奖励。'] },
+  copier: { head: '复印机', text: '它亮着灯，还有一点纸。', take: [['复印一张牌', '牌组里多一张一样的'], ['把纸卖掉', '得到 25 流量']], after: ['还热着。', '25 流量到手。'] },
+  duck: { head: '小黄鸭', text: '桌上有一只小黄鸭。有人说，把问题讲给它听，就能想明白。', take: [['讲给它听', '回 18 点血'], ['请它同行', '最大血量加 5']], after: ['讲到一半你就明白了。', '小黄鸭没说话，但你觉得更踏实了。'] },
+  lostFile: { head: '丢失的文件', text: '一个文件夹，里面的东西名字都乱了。也许能换点什么。', take: [['换一张牌', '一张牌变成同样稀有的另一张，并且改进过'], ['只拿零钱', '得到 35 流量']], after: ['换成了：{note}。', '35 流量到手。'] },
+  robot: { head: '你是机器人吗', text: '一个方框挡在路上，等你打勾。', take: [['不打勾，直接闯', '打一场，赢了得到一个插件'], ['乖乖打勾', '得到 25 流量']], after: ['', '“谢谢配合。”'] },
+};
+export const WHEEL = { nothing: '谢谢参与。', gold: '转到了 75 流量！', plug: '转到了插件：{note}！' };

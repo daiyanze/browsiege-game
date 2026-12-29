@@ -10,6 +10,7 @@
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
 // `node build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
+// `node build.mjs --stack` writes only dist-stack/, the climb with a deck of cards.
 // `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
 // `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
 // `node build.mjs --football` writes only dist-football/, the football match.
@@ -238,7 +239,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|stack)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -376,6 +377,27 @@ async function makePartners() {
 if (process.argv.includes('--partners')) {
   await makePartners();
   console.log('built dist-partners');
+  process.exit();
+}
+
+// ---- the climb with a deck of cards ------------------------------------------------
+// A game of its own. The honey badger is seen from the side.
+async function makeStack() {
+  const out = 'dist-stack';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/stack.html', `${out}/index.html`);
+  const pictures = Object.fromEntries(['0', 'hit', 'slam', 'second', 'trick', 'up', 'down'].map((n) => [n, `data:image/png;base64,${readFileSync(`assets/player/right-${n}.png`).toString('base64')}`]));
+  const poses = { name: 'poses', setup(b) {
+    b.onResolve({ filter: /^virtual:poses$/ }, () => ({ path: 'poses', namespace: 'poses' }));
+    b.onLoad({ filter: /.*/, namespace: 'poses' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/stack/main.ts'], outfile: `${out}/stack.js`, plugins: [poses] });
+}
+
+if (process.argv.includes('--stack')) {
+  await makeStack();
+  console.log('built dist-stack');
   process.exit();
 }
 

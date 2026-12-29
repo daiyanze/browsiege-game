@@ -1,7 +1,7 @@
 // Pictures of the one-of-a-kind foes, one for each wave, and of the elites and bosses at every
 // fifth. One unit is one CSS pixel, as in art.ts. `look` is what changes about a foe: a number to
 // show, how many parts are left, or which light is on.
-import { NEW_SPECIAL } from './art-new';
+import { NEW_SPECIAL, type Portrait } from '../../content/foes';
 import { SpecialFoe } from './data';
 
 const INK = '#0b0f1a';
@@ -10,11 +10,7 @@ const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
 type Ctx = CanvasRenderingContext2D;
 type Rect = (x: number, y: number, w: number, h: number, color: string) => void;
 
-export interface Portrait {
-  w: number;
-  h: number;
-  draw(c: Ctx, r: Rect, step: number, look: number, words: string[]): void;
-}
+export type { Portrait };
 
 function txt(c: Ctx, s: string, x: number, y: number, px: number, color: string): void {
   c.font = `900 ${px}px ui-monospace,Menlo,${FONT}`;
