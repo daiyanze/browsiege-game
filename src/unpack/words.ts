@@ -1,6 +1,6 @@
 // Every word of the shooter, in the five languages of the website. The page's own `lang` picks one.
 // Numbers of the weapons come from data.ts, so that a change there never leaves a wrong one here.
-import { HERO_WORDS } from '../escape/hero-words';
+import { HERO_WORDS } from '../content/words';
 import type { HeroId } from '../content/cast';
 import { FLY, GUNS, SMOKE, type Buy, type GunId, type Shelf } from './data';
 import type { MapId } from './maps';

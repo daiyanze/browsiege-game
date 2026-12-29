@@ -1,6 +1,6 @@
 // Who can be played. Each one trades a bit of speed and gun damage for a gift that goes off by
 // itself, as in the popup tide, so that a phone needs no further button. The gifts are in gifts.ts,
-// the words in hero-words.ts and the frames in assets/heroes/, one row of the sheet for each entry.
+// the words in src/content/words.ts and the frames in assets/heroes/, one row of the sheet for each entry.
 import { CAST, type HeroId } from '../content/cast';
 export { CAST, type HeroId };
 
