@@ -2,7 +2,7 @@
 // are switched on. The tables in data.ts are never written to.
 import { BoostDef, FoeDef, Hooks, ModDef, WeaponDef } from '../mod/api';
 import {
-  BOOSTS, BOSSES, BoostId, ELITES, ODD_ONES, BoostSpec, DMG_GROWTH, ENDLESS_HP, FOES, FoeKind, FoeSpec, HP_CURVE, HP_GROWTH, LATE_FROM, LATE_HP, PLAYER, PRICE_GROWTH, STARTERS, WAVES, WEAPONS, WEAPON_PRICE,
+  BOOSTS, BOSSES, BoostId, CROWDS, ELITES, ODD_ONES, BoostSpec, DMG_GROWTH, ENDLESS_HP, FOES, FoeKind, FoeSpec, HP_CURVE, HP_GROWTH, LATE_FROM, LATE_HP, PLAYER, PRICE_GROWTH, STARTERS, TWINS, WAVES, WEAPONS, WEAPON_PRICE,
   WaveSpec, WeaponId, WeaponSpec,
 } from './data';
 
@@ -14,7 +14,8 @@ export interface Rules {
   foes: Table<FoeKind, FoeSpec>;
   weapons: Table<WeaponId, WeaponSpec>;
   boosts: Table<BoostId, BoostSpec>;
-  waves: WaveSpec[];
+  /** `fixed` ones are a mod's own: no other foe takes the place of one in them. */
+  waves: (WaveSpec & { fixed?: boolean })[];
   starters: string[];
   tune: { crowd: number; waveTime: number; bytes: number; hpGrowth: number; dmgGrowth: number; weaponPrice: number; priceGrowth: number; startBytes: number };
   /** A mod is on. Mods may go past some limits. */
@@ -58,7 +59,10 @@ export function makeRules(mods: ModDef[] = []): Rules {
     for (const [k, w] of Object.entries(n.waves || {})) {
       const to = r.waves[+k - 1];
       if (w.secs) to.secs = w.secs;
-      if (w.foes) to.foes = { ...w.foes };
+      if (w.foes) {
+        to.foes = { ...w.foes };
+        to.fixed = true;
+      }
     }
     for (const [id, w] of Object.entries(m.weapons || {})) {
       r.own.weapons[id] = w;
@@ -83,9 +87,27 @@ export function makeRules(mods: ModDef[] = []): Rules {
   return r;
 }
 
-/** Wave n counted from 0. Past the planned ones it is made up: every fifth has a wheel, every tenth a boss. */
-export function waveSpec(r: Rules, n: number): WaveSpec {
-  if (n < r.waves.length) return r.waves[n];
+/** Whether wave n of the run with this seed brings its new foe instead of the old one. Half of them do. */
+export function swapped(r: Rules, n: number, seed: number): boolean {
+  if (n >= r.waves.length || r.waves[n].fixed) return false;
+  let h = Math.imul(seed ^ (n + 1) * 0x9e3779b1, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) & 1) === 1;
+}
+
+/** Wave n counted from 0. Past the planned ones it is made up: every fifth has an elite, every tenth a boss. */
+export function waveSpec(r: Rules, n: number, seed: number): WaveSpec {
+  if (n < r.waves.length) {
+    const w = r.waves[n];
+    if (!swapped(r, n, seed)) return w;
+    const crowd = CROWDS[n + 1];
+    const foes: WaveSpec['foes'] = {};
+    for (const [k, count] of Object.entries(w.foes)) {
+      if (crowd?.was === k) Object.assign(foes, crowd.foes);
+      else foes[TWINS[k] ?? k] = count;
+    }
+    return { secs: w.secs, foes };
+  }
   const turn = Math.floor((n - r.waves.length) / 10);
   if ((n + 1) % 10 === 0) return { secs: 0, foes: { [BOSSES[turn % BOSSES.length]]: 1 } };
   const k = 1 + 0.03 * (n - r.waves.length + 1);

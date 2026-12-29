@@ -5,24 +5,31 @@ import { FoeKind, HELP, LateFoe, PAYWALL, PRIVATE, SPINNER, UPDATE } from "./dat
 import { Foe, Tide } from './tide';
 import { angDiff, clamp, dist } from '../types';
 import { FACES } from './art-late';
+import { NewFoes, isNewSmall } from './foes-new';
 
 const HAND_Z = 18;
 const GREEN = '#17b890';
 
 export function isLate(kind: string): kind is LateFoe {
-  return kind in FACES;
+  return kind in FACES || isNewSmall(kind);
 }
 
 /** It can't be seen, so nothing aims at it or hits it. */
 export function unseen(f: Foe): boolean {
-  return f.kind === 'privateTab' && f.state === 'guard';
+  return (f.kind === 'privateTab' && f.state === 'guard') || (f.kind === 'toolTip' && (f.state === 'guard' || f.state === 'aim'));
 }
 
 export class LateFoes {
-  constructor(private readonly m: Tide) {}
+  /** The second batch. */
+  readonly fresh: NewFoes;
+
+  constructor(private readonly m: Tide) {
+    this.fresh = new NewFoes(m);
+  }
 
   /** What a new one starts with. */
   born(f: Foe): void {
+    if (isNewSmall(f.kind)) return this.fresh.born(f);
     const p = this.m.g.player;
     if (f.kind === 'autoUpdate') f.fireT = UPDATE.first;
     if (f.kind === 'helpChat') f.fireT = HELP.first;
@@ -32,6 +39,7 @@ export class LateFoes {
   }
 
   move(f: Foe, speed: number, to: { x: number; y: number }, dt: number): void {
+    if (isNewSmall(f.kind)) return this.fresh.move(f, speed, to, dt);
     const a = Math.atan2(to.y - f.y, to.x - f.x);
     const d = dist(f.x, f.y, to.x, to.y);
     switch (f.kind as LateFoe) {
@@ -153,6 +161,7 @@ export class LateFoes {
 
   /** On the ground, below everyone: the spinner's lane and the reach of an update about to finish. */
   ground(c: CanvasRenderingContext2D): void {
+    this.fresh.ground(c);
     for (const f of this.m.foes) {
       if (f.kind === 'pageLoad' && f.state === 'aim') {
         const k = 1 - f.t / SPINNER.aim;
@@ -194,6 +203,7 @@ export class LateFoes {
 
   /** What is drawn over a foe's picture, whose upper left corner is at x, y. */
   over(c: CanvasRenderingContext2D, f: Foe, x: number, y: number): void {
+    if (isNewSmall(f.kind)) this.fresh.over(c, f);
     if (f.kind === 'autoUpdate') {
       const k = clamp(1 - f.fireT / UPDATE.every, 0, 1);
       c.fillStyle = k > 0.77 && Math.floor(f.fireT * 8) % 2 ? '#ffffff' : GREEN;
@@ -212,7 +222,8 @@ export class LateFoes {
   }
 
   /** Which of its pictures a foe shows. */
-  look(f: Foe): { step: number; act: boolean } {
+  look(f: Foe): { step: number; act: boolean | number } {
+    if (isNewSmall(f.kind)) return this.fresh.look(f);
     const walks = f.state === 'aim' || f.state === 'guard' ? 0 : 1 + (Math.floor(f.walk * 7) & 1);
     switch (f.kind as FoeKind) {
       case 'autoUpdate':

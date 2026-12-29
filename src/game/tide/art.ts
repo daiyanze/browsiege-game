@@ -1,8 +1,9 @@
 // Pictures of the popup tide's own foes. Those that other games have too are in content/popups.ts.
 // Each one is drawn once at double resolution and then reused.
 import { foePic, windowPic, type Pic } from '../../content/popups';
-import { LateFoe, SpecialFoe } from './data';
-import { PORTRAITS } from './art-special';
+import { NEW_SMALL } from './art-new';
+import { LateFoe, NewSmall, SpecialFoe } from './data';
+import { PORTRAITS, type Portrait } from './art-special';
 import { FACES } from './art-late';
 import { Picture, WindowLook } from '../mod/api';
 
@@ -14,11 +15,12 @@ const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
 const cache = new Map<string, Pic>();
 
 /** The picture of a foe that comes in after wave 10. A chat line has its words in `text`. */
-export function latePic(kind: LateFoe, step: number, act: boolean, text = ''): Pic {
+export function latePic(kind: LateFoe, step: number, act: boolean | number, text = ''): Pic {
+  if (kind in NEW_SMALL) return portraitPic(kind, NEW_SMALL[kind as NewSmall], step, +act, []);
   const key = `${kind}${step}${act}${text}`;
   let pic = cache.get(key);
   if (pic) return pic;
-  const { w, h, draw } = FACES[kind];
+  const { w, h, draw } = FACES[kind as Exclude<LateFoe, NewSmall>];
   const img = document.createElement('canvas');
   // Long words make a chat line wider.
   const c = img.getContext('2d')!;
@@ -33,7 +35,7 @@ export function latePic(kind: LateFoe, step: number, act: boolean, text = ''): P
     const x1 = x + rw > w / 2 ? x + rw + w * (wide - 1) : x + rw;
     const x0 = x > w / 2 ? x + w * (wide - 1) : x;
     c.fillRect(x0, y, x1 - x0, rh);
-  }, step, act);
+  }, step, !!act);
   if (text) {
     c.font = `700 12px ${FONT}`;
     c.textAlign = 'center';
@@ -47,10 +49,13 @@ export function latePic(kind: LateFoe, step: number, act: boolean, text = ''): P
 
 /** The picture of a one-of-a-kind foe. See art-special.ts for `look`. */
 export function specialPic(kind: SpecialFoe, step: number, look: number, words: string[]): Pic {
+  return portraitPic(kind, PORTRAITS[kind], step, look, words);
+}
+
+function portraitPic(kind: string, { w, h, draw }: Portrait, step: number, look: number, words: string[]): Pic {
   const key = `${kind}${step} ${look} ${words[0] || ''}`;
   let pic = cache.get(key);
   if (pic) return pic;
-  const { w, h, draw } = PORTRAITS[kind];
   // Some stick out a little on both sides.
   const wide = w + 40;
   const img = document.createElement('canvas');
@@ -59,11 +64,16 @@ export function specialPic(kind: SpecialFoe, step: number, look: number, words: 
   const c = img.getContext('2d')!;
   c.scale(DPR, DPR);
   c.translate(20, 4);
+  // The second half of a link looks the other way.
+  if (kind === 'deadLink' && look & 2) {
+    c.translate(w, 0);
+    c.scale(-1, 1);
+  }
   const r = (x: number, y: number, rw: number, rh: number, color: string) => {
     c.fillStyle = color;
     c.fillRect(x, y, rw, rh);
   };
-  draw(c, r, step, look, words);
+  draw(c, r, step, kind === 'deadLink' ? look & 1 : look, words);
   cache.set(key, (pic = { img, w: wide, h: h + 4 }));
   return pic;
 }

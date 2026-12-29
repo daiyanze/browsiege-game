@@ -90,7 +90,8 @@ try {
   check('the second page has the rest', second === 'elephant' && (await dbg()).tide.hero === 'lion', second);
   await shot('60-heroes2');
   await sleep(400);
-  await tap(...(await spot('KeyQ')));
+  // Two more pages of heroes, then back to the first.
+  for (let i = 0; i < 3; i++) await tap(...(await spot('KeyQ')));
   await sleep(400);
   await tap(...(await spot('hero:badger')));
   await sleep(400);
