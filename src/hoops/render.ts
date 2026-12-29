@@ -1,5 +1,6 @@
 // Draws the half court on one canvas, seen from high up behind the middle line. Every animal is a flat
 // picture standing on the ground; its arms and the ball are drawn on top, so that one body does for all moves.
+import { image } from '../content/image';
 import PICTURES from 'virtual:players';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../engine';
 import { ARC, BALL_R, BOARD, COURT, HEROES, HZ, RIM, type HeroId } from './data';
@@ -22,9 +23,7 @@ const ARMS: Record<HeroId, [string, string]> = {
 const pictures = new Map<HeroId, HTMLImageElement[]>();
 export async function load(): Promise<void> {
   await Promise.all(HEROES.map(async (h) => {
-    const list = PICTURES[h].map((src) => { const i = new Image(); i.src = src; return i; });
-    await Promise.all(list.map((i) => i.decode()));
-    pictures.set(h, list);
+    pictures.set(h, await Promise.all(PICTURES[h].map(image)));
   }));
 }
 export const picture = (h: HeroId): HTMLImageElement => pictures.get(h)![0];
