@@ -10,6 +10,7 @@
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
 // `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
+// `node build.mjs --football` writes only dist-football/, the football match.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -235,6 +236,8 @@ async function makeWeb() {
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
+  // The football has a build of its own.
+  rmSync(`${out}/football.html`, { force: true });
   const levels = Object.fromEntries(['touch', 'keys'].map((kind) => [kind, Object.fromEntries(['zh', 'en', 'fr', 'de', 'pt'].map((l) => [l, level(kind, l).replace('<script src="game.js"></script>\n', '')]))]));
   const parts = { name: 'parts', setup(b) {
     b.onResolve({ filter: /^virtual:parts$/ }, () => ({ path: 'parts', namespace: 'parts' }));
@@ -399,6 +402,30 @@ async function makeRun() {
 if (process.argv.includes('--run')) {
   await makeRun();
   console.log('built dist-run');
+  process.exit();
+}
+
+// ---- the football -----------------------------------------------------------------
+// A game of its own. Most pictures come from the heroes' folders, those of kicking and sliding from its own.
+async function makeFootball() {
+  const out = 'dist-football';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/football.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/football/data.ts'], bundle: true, format: 'esm', write: false });
+  const { TEAMS, LOOKS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const file = (id, look) => { const own = `assets/football/${id}/${look}.png`; return existsSync(own) ? own : `assets/heroes/${id}/${look}.png`; };
+  const pictures = Object.fromEntries(TEAMS.flat().map((id) => [id, LOOKS.map((look) => readFileSync(file(id, look)).toString('base64'))]));
+  const players = { name: 'players', setup(b) {
+    b.onResolve({ filter: /^virtual:players$/ }, () => ({ path: 'players', namespace: 'players' }));
+    b.onLoad({ filter: /.*/, namespace: 'players' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/football/main.ts'], outfile: `${out}/football.js`, plugins: [players] });
+}
+
+if (process.argv.includes('--football')) {
+  await makeFootball();
+  console.log('built dist-football');
   process.exit();
 }
 

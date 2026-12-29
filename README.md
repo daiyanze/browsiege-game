@@ -324,3 +324,22 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 测试：`node test/shooter.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。
 - 文字全在 `words.ts`，按 `<html lang>` 选。名字只写在那里的 `NAME`。按键写成 `[A]`，页面会换成键盘上真正印的字（法语键盘是 Q D Z S）。`<html data-hall="games.html">` 时菜单和结束页会出现“全部游戏”。
 - 官网卡片的录像：`node tools/run/film.mjs <目录> [语言]`，每种语言 8 秒加一张封面，要先 `--run`，要有 ffmpeg。
+
+## 进网（11 对 11 足球）
+
+转播视角的足球，名字暂定。你带蓝队，电脑带红队，一场上下半场，默认各 3 分钟。目前 22 个角色、四种阵型、三档难度、五种语言，电脑用键盘、手机用触屏。
+
+- `node build.mjs --football` 只生成 `dist-football/`（`index.html` 和 `football.js`），直接打开就能玩。
+- `src/football/data.ts` 是全部数值：场地、球、阵型、每个角色擅长什么。`sim.ts` 是规则，`brain.ts` 是不归人操作的球员和守门员，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 文字：全在 `words.ts`，按 `<html lang>` 选，外文名只写在开头的 `TITLE` 一处。官网的页面由官网仓库从 `web/football.html` 生成，加上 `<html data-hall="games.html">` 就会出现“全部游戏”的链接。
+- 坐标：x 向右，y 向镜头，z 向上。一个单位约等于真球场的半米。半场结束两队换边，“往前”一律用 `sim.up()` 和 `sim.px()` 换算，别直接比 x。
+- 规则和画面分开：`sim.step(input)` 每次走 1/60 秒，随机只来自种子，状态 `s` 是纯数据，同种子同操作结果完全一样。电脑和玩家用同一套踢球、抢断的函数。
+- 画面只看 `Shot`（一步的样子），所以进球回放就是把最近几秒的 `Shot` 用半速、近一点的镜头再画一遍。镜头投影和球的物理是引擎的 `GroundView`、`stepBall`。
+- 敌我：蓝队一律蓝、红队一律红，守门员青色和橙色。`render.ts` 的 `dress()` 在载入时给肚子染上球衣色，再描同色的边。本身是蓝色的角色排在蓝队，偏红的排在红队，换人时留意这点。场地和广告牌不要用纯蓝纯红。
+- 动作图：站、走用 `assets/heroes/`；抬脚、踢、铲在 `assets/football/`，由 `node tools/football/draw.mjs` 生成。在别的游戏里拿着东西的动物，这里都空着手，站和走也在这个文件夹里另画了一份，拿掉什么写在脚本的 `LEFT_AT_HOME`。蜜獾在这里不拿锤子，它的图全在 `assets/football/badger/`，由 `python3 tools/football/badger.py` 生成。摔倒、扑救、庆祝用旋转和跳动得到。
+- 只借鉴玩法：队名、角色、广告牌、声音都是自己的，不放真实的球队、球员、联赛和球场。
+- 调平衡：`node tools/football/matches.mjs [场数] [蓝队水平] [红队水平] [半场秒数] [阵型] [player]`，全由电脑踢，不代表真人；加 `player` 时蓝队由一个反应慢半拍的假玩家按键。三档难度在 `main.ts` 的 `LEVELS`。
+- 手机竖着拿时先提示转成横屏，也可以选择竖着踢。
+- 官网卡片的录像：`node tools/football/film.mjs <文件夹> [语言]`，录固定种子里的一个进球和回放。改了规则或数值，那一步可能不再进球，脚本会报错，要重新找种子。
+- 测试：`node test/football.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`words` 在五种语言、四种屏幕上查有没有放不下的字。
+- 还没有：换人、伤病、天气、花式过人、解说、联赛和联机。
