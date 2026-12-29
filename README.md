@@ -308,3 +308,19 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 文字都在 `words.ts`，五种语言，按 `<html lang>` 选，游戏名只写在开头的 `NAME`。网页里用 `data-t` 引用。方括号里的是按键，W、A、S、D 会按玩家的键盘换成实际印的字母（法语键盘是 Z、Q、S、D）。圆按钮上的字太长会自动缩小。
 - 官网：`<html data-hall="games.html">` 时，开始、暂停、结束三处出现“全部游戏”，标题也由官网自己写。官网卡片的录像用 `node tools/brawl/film.mjs <文件夹> [语言]` 重录，镜头在它的 `SHOTS`。
 - 触摸监听装在 `document.body` 上，不要改回 `window`：iPhone 的 Safari 不把触摸送进只有 `window` 监听的 iframe。
+
+## 滚到底（横版射击过关）
+
+边跑边开火的横版过关，名字暂定。一关“键盘平原”加首领“卡纸打印机”，4 个角色，单人，中英法德葡五种语言，电脑用键盘、手机横屏用触屏。
+
+- `node build.mjs --run` 只生成 `dist-run/`（`index.html` 和 `run.js`），直接打开就能玩。
+- `src/run/data.ts` 是全部数值，`level.ts` 是第一关：地面、道具、敌人、要清完才放行的两段、首领的位置。`sim.ts` 是规则，`bot.ts` 是代打，`art.ts` 是用矢量画的敌人、枪、车和背景，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 规则只读 `Input`，每步 1/60 秒，随机只来自种子，状态 `s` 是纯数据，能用 `Sim.from` 接着跑。画面宽度算在规则里（镜头不后退、战斗时锁住），由页面传给 `s.view`。
+- 平台和弹丸在 `platforms.ts`、`shots.ts`（`moveBody`、`stepPlatforms`、`stepShots`、`sweep`），不依赖这款游戏的其他代码。有第二款游戏要用时再搬进引擎。
+- 角色有 9 张不拿武器的侧面图，在 `assets/run/`，由 `tools/run/draw.mjs` 画；近身用原有的 `right-hit`。枪和手臂在 `render.ts` 的 `gun()` 里按瞄准方向画上去。
+- 约定：敌人的子弹和危险都是红色，自己的是青色。敌人的子弹打在头的高度，蹲下能躲；同时瞄准的敌人数由 `LEVELS` 的 `aims` 限制。碰到敌人不掉血，挨打才掉。
+- 只借鉴“边跑边打、救人、开车”的玩法：不用军队和战争题材、坦克外形、长胡子俘虏、字母武器箱，也不用别的游戏的武器名。
+- 调难度：`node tools/run/balance.mjs [局数]`，全由电脑打，不代表真人。加第三个参数 `v` 会列出每局在哪里受伤。
+- 测试：`node test/shooter.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。
+- 文字全在 `words.ts`，按 `<html lang>` 选。名字只写在那里的 `NAME`。按键写成 `[A]`，页面会换成键盘上真正印的字（法语键盘是 Q D Z S）。`<html data-hall="games.html">` 时菜单和结束页会出现“全部游戏”。
+- 官网卡片的录像：`node tools/run/film.mjs <目录> [语言]`，每种语言 8 秒加一张封面，要先 `--run`，要有 ffmpeg。

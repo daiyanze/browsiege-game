@@ -9,6 +9,7 @@
 // `node build.mjs --closeall` writes only dist-closeall/, the side-scroller.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -230,7 +231,7 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/brawl.html' });
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/brawl.html' && f !== 'web/run.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -371,6 +372,33 @@ async function makeCloseall() {
 if (process.argv.includes('--closeall')) {
   await makeCloseall();
   console.log('built dist-closeall');
+  process.exit();
+}
+
+// ---- the shooter ----------------------------------------------------------------
+// A game of its own. Its heroes have poses without a weapon, drawn by tools/run/draw.mjs.
+async function makeRun() {
+  const out = 'dist-run';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/run.html', `${out}/index.html`);
+  const png = (f) => `data:image/png;base64,${readFileSync(f).toString('base64')}`;
+  // The order is POSES in src/run/render.ts. The blow is the one everybody has already.
+  const poses = ['stand', 'run-0', 'run-1', 'run-2', 'run-3', 'crouch', 'air', 'throw', 'down'];
+  const pictures = {
+    heroes: Object.fromEntries(['badger', 'kangaroo', 'gorilla', 'fox'].map((id) => [id, [...poses.map((p) => png(`assets/run/${id}/${p}.png`)), png(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/right-hit.png`)]])),
+    captives: Object.fromEntries(['panda', 'frog', 'rabbit', 'owl'].map((id) => [id, png(`assets/heroes/${id}/down-0.png`)])),
+  };
+  const runners = { name: 'runners', setup(b) {
+    b.onResolve({ filter: /^virtual:runners$/ }, () => ({ path: 'runners', namespace: 'runners' }));
+    b.onLoad({ filter: /.*/, namespace: 'runners' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/run/main.ts'], outfile: `${out}/run.js`, plugins: [runners] });
+}
+
+if (process.argv.includes('--run')) {
+  await makeRun();
+  console.log('built dist-run');
   process.exit();
 }
 
