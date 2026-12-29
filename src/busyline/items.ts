@@ -2,7 +2,7 @@
 // assault's boost, the medic's shock that gets somebody up again, the supporter's box, the
 // engineer's covers and the sniper's glass. It is a part of the rules and works on the same plain
 // state as `Sim`.
-import { BODY, CAR, CARRY, COST, DT, GUNS, ITEM, ITEMS, JOB, RULES, spareOf } from './data';
+import { BODY, CAR, CARRY, COST, DT, GUNS, HAUL, ITEM, ITEMS, JOB, RULES, spareOf } from './data';
 import type { Box, Cover, Input, Person, Sim } from './sim';
 import { HOME, Rect, W, inside } from './world';
 
@@ -123,8 +123,8 @@ export class Items {
     if (p.rush > 0) p.rush = Math.max(0, p.rush - DT);
     p.stock += DT;
     if (p.stock < RULES.supply) return;
-    const give = (from: { left: number } | null): boolean => {
-      const need = this.lacks(p, from ? from.left : Infinity, !!from);
+    const give = (from: { left: number } | null, box = !!from): boolean => {
+      const need = this.lacks(p, from ? from.left : Infinity, box);
       if (!need) return false;
       need.give();
       if (from) from.left -= need.cost;
@@ -136,8 +136,8 @@ export class Items {
     if ((s.tick + p.id) % 6) return;
     const b = this.boxNear(p);
     if (b && give(b)) return;
-    const n = p.stock >= RULES.ammo ? this.sim.flagAt(p) : -1, main = p.ammo[p.kit.main]!, most = spareOf(p.kit.main);
-    if (n >= 0 && s.posts[n].team === p.team && main.spare < most) { main.spare = Math.min(most, main.spare + GUNS[p.kit.main].mag); p.stock = 0; this.sim.events.push({ t: 'got', id: p.id }); }
+    const c = this.sim.cars.station(p.team), store = c && c.load > 0 && Math.abs(c.y - p.y) < 3 && this.sim.cars.gap(c, p.x, p.z) < HAUL.r ? { left: c.load } : null;
+    if (c && store && give(store, false)) c.load = store.left;
   }
 
   // ---- once for each step ---------------------------------------------------------------------------------

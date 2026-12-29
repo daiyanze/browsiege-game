@@ -9,7 +9,7 @@ const only = process.argv[2];
 
 if (only !== 'page') {
   const res = await build({ stdin: { contents: "export * from './src/busyline/sim'; export * from './src/busyline/bots'; export * from './src/busyline/world'; export * from './src/busyline/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bots, World, idle, HOME, W, H, RULES, HZ, GUNS, MAINS, PISTOLS, TOSSES, KIT, TRAFFIC, JOBS, SHELF, CAR, CARS, FLOOR, FLOORS, GARAGE, inside, ITEM, ITEMS, DOWN, FALL, spareOf } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const { Sim, Bots, World, idle, HOME, W, H, RULES, HZ, GUNS, MAINS, PISTOLS, TOSSES, KIT, TRAFFIC, JOBS, SHELF, CAR, CARS, FLOOR, FLOORS, GARAGE, inside, ITEM, ITEMS, DOWN, FALL, HAUL, spareOf } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   /** A match in which nobody acts but those the test moves. */
   const quiet = (size = 8) => { const sim = new Sim(3, size, 'short'); const run = (secs, f = () => ({})) => { const all = []; for (let i = 0; i < secs * HZ; i++) { sim.step(f(i)); all.push(...sim.events); } return all; }; return { sim, run, p: sim.s.people }; };
   const enter = (sim, id, x, z, yaw = 0, kit = KIT) => { sim.step({ [id]: { ...idle(yaw), back: { at: -1, kit } } }); Object.assign(sim.s.people[id], { x, z, y: sim.ground.ground(x, z), yaw, vy: 0, safe: 0, cd: 0, vx: 0, vz: 0 }); return sim.s.people[id]; };
@@ -185,6 +185,41 @@ if (only !== 'page') {
     check('and mend their own', mine.hp > 360, mine.hp);
   }
   {
+    // The base of a team becomes its station, once in a match, and a truck fills that up.
+    const { sim, run, p } = quiet(), g = sim.ground, f = g.flags[0], own = (kind) => sim.s.cars.find((c) => c.team === 0 && c.kind === kind), base = own('base'), truck = own('truck'), hold = (...ids) => () => Object.fromEntries(ids.map((id) => [id, { ...idle(), use: true }]));
+    let at = null;
+    for (let r = 7; r < 11 && !at; r += 0.5) for (let a = 0; a < 6.3 && !at; a += 0.2) { const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; let ok = !g.wet(x, z); for (let u = -4; u <= 4; u++) for (let v = -4; v <= 4; v++) if (g.walk.over(x + u, z + v)) ok = false; if (ok) at = [x, z]; }
+    const put = (o, x, z) => Object.assign(o, { x, z, y: g.ground(x, z), vx: 0, vz: 0, pace: 0 });
+    enter(sim, 0, 5, 45, Q, { ...KIT, job: 'engineer' }); enter(sim, 1, 5, 47, Q, { ...KIT, job: 'support' }); enter(sim, 2, 5, 49, Q, { ...KIT, job: 'medic' });
+    put(base, ...at); put(p[0], at[0] - 2.2, at[1]); put(p[2], at[0] + 2.2, at[1]);
+    run(HAUL.secs + 0.5, hold(0)); const early = base.kind;
+    sim.s.posts[0].team = 0; sim.s.posts[0].own = 1;
+    run(HAUL.secs + 0.5, hold(2)); const medic = base.kind;
+    run(HAUL.secs - 0.5, hold(0)); run(0.1); run(HAUL.secs - 0.5, hold(0)); const broke = base.kind;
+    run(0.1); sim.cars.enter(p[2], base); run(HAUL.secs + 0.1, hold(0));
+    check('an engineer turns the base into a station next to a point of their own, in one go', early === 'base' && medic === 'base' && broke === 'base' && base.kind === 'station' && base.load > HAUL.first - 12 && base.hp === CAR.station.hp && p[2].car < 0 && sim.cars.station(0) === base, [early, medic, broke, base.kind, base.load].join());
+    const from = [base.x, base.z]; put(truck, at[0] + 1, at[1]); run(1);
+    check('it stays where it is', base.x === from[0] && base.z === from[1] && sim.cars.gap(base, truck.x, truck.z) > 0);
+    // Handing out: magazines from what is in store, and nothing at a point.
+    put(p[0], at[0] - 3, at[1]); p[0].ammo[p[0].kit.main].spare = 0; const had = base.load; run(1.6);
+    check('it hands out from its store', p[0].ammo[p[0].kit.main].spare === spareOf(p[0].kit.main) && base.load < had, `${had} ${base.load}`);
+    put(p[2], ...[0, 1, 2, 3].map((n) => [g.flags[2].x + n * 0.5, g.flags[2].z]).find(([x, z]) => !g.walk.over(x, z))); sim.s.posts[2].team = 0; sim.s.posts[2].own = 1; p[2].ammo[p[2].kit.main].spare = 0; run(4);
+    check('a point alone hands out nothing', p[2].ammo[p[2].kit.main].spare === 0);
+    // The truck: only a supporter drives and loads it.
+    const home = sim.cars.stand(truck); put(truck, home.x, home.z); put(p[0], home.x, home.z + 1.6); put(p[1], home.x, home.z - 1.6);
+    const seat = sim.cars.enter(p[0], truck) && p[0].seat; run(HAUL.secs + 0.2, hold(0)); const engineer = truck.load; sim.cars.leave(p[0]);
+    sim.cars.enter(p[1], truck); run(HAUL.secs + 0.2, hold(1));
+    check('only a supporter drives and loads a truck', seat === 1 && engineer === 0 && p[1].seat === 0 && truck.load === HAUL.load, [seat, engineer, p[1].seat, truck.load].join());
+    put(truck, at[0] + 5, at[1]); base.load = 150; run(HAUL.secs + 0.2, hold(1));
+    check('and brings things to the station until that is full', base.load === HAUL.most && truck.load === HAUL.load - 50, `${base.load} ${truck.load}`);
+    sim.cars.hurt(truck, 9999, 8, 'cannon'); put(p[0], at[0] - 6, at[1]); run(CAR.truck.back + 0.5);
+    check('a truck comes back empty', truck.hp === CAR.truck.hp && truck.load === 0);
+    base.hp = 500; base.calm = 0; put(p[0], at[0] - 2.2, at[1]); p[0].hp = 100; run(1, hold(0)); const mended = base.hp;
+    sim.s.posts[0].team = 1; run(1); const stays = base.hp > 0;
+    sim.cars.hurt(base, 9999, 8, 'cannon'); run(90);
+    check('an engineer mends the station, and a broken one never comes back', mended > 560 && stays && base.hp <= 0 && !sim.cars.station(0), mended);
+  }
+  {
     // From a tank at a house of five floors.
     const { sim, run, p } = quiet(), g = sim.ground, h = g.houses.find((o) => o.floors === 5), tank = sim.s.cars.find((c) => c.team === 0 && c.kind === 'tank'), x = h.x + h.w / 2, z = h.z + h.d + 9;
     Object.assign(tank, { x, z, yaw: 0, y: g.ground(x, z) }); enter(sim, 0, x, z + 3); sim.cars.enter(p[0], tank);
@@ -203,8 +238,8 @@ if (only !== 'page') {
     const sim = new Sim(4, 8, 'short'), bots = new Bots(sim, 5);
     while (sim.s.over === null && sim.s.tick < HZ * 2400) sim.step(bots.think());
     const foot = new Sim(4, 8, 'short', 0, 36, false), minds = new Bots(foot, 5), odd = [];
-    while (foot.s.over === null && foot.s.tick < HZ * 2400) { foot.step(minds.think()); for (const e of foot.events) if (e.t === 'kill' && ['ram', 'wreck', 'topGun', 'cannon'].includes(e.gun)) odd.push(e.gun); }
-    check('without vehicles there are none, and a match still comes to an end', !foot.s.cars.length && !odd.length && foot.s.over !== null && foot.s.people.every((p) => p.car < 0), `${(foot.s.tick / HZ / 60).toFixed(1)} min`);
+    while (foot.s.over === null && foot.s.tick < HZ * 2400) { foot.step(minds.think()); for (const e of foot.events) if (e.t === 'kill' && ['topGun', 'cannon', 'autoGun', 'missile'].includes(e.gun)) odd.push(e.gun); }
+    check('without vehicles there are only the bases and the trucks, and a match still comes to an end', foot.s.cars.every((c) => ['base', 'station', 'truck'].includes(c.kind)) && !odd.length && foot.s.over !== null, `${(foot.s.tick / HZ / 60).toFixed(1)} min`);
     check('a match comes to an end', sim.s.over !== null && sim.s.traffic[1 - sim.s.over] === 0 && TRAFFIC.short === sim.full, `${(sim.s.tick / HZ / 60).toFixed(1)} min`);
   }
 }
@@ -219,12 +254,12 @@ if (only !== 'rules') {
   await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const get = (f, a) => page.evaluate(f, a), until = (f) => page.waitForFunction(f, null, { timeout: 20000 });
   // Vehicles are there unless one says otherwise, and that is remembered.
-  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.v, list: !document.getElementById('garage').hidden, said: /~/.test(document.getElementById('start').textContent), cars: /车|载具|飞/.test(['intro', 'keys', 'hands', 'about'].map((id) => document.getElementById(id).textContent).join()) }));
+  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.v, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(['intro', 'keys', 'hands', 'about'].map((id) => document.getElementById(id).textContent).join()) }));
   const had = await shown();
   await page.click('#set-vehicles [data-v=off]'); const none = await shown();
   await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const again = await shown(); await get(() => window.busyline.begin('eyes', 5));
-  check('one can choose a match without vehicles', had.on === 'on' && had.list && had.cars && [none, again].every((s) => s.on === 'off' && !s.list && !s.cars && !s.said) && !had.said && await get(() => window.busyline.sim.s.cars.length) === 0, JSON.stringify([had, none, again]));
+  check('one can choose a match without vehicles', had.on === 'on' && had.list === 8 && had.cars && [none, again].every((s) => s.on === 'off' && s.list === 2 && !s.cars && !s.said) && !had.said && await get(() => window.busyline.sim.s.cars.every((c) => c.kind === 'base' || c.kind === 'truck')), JSON.stringify([had, none, again]));
   await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   await page.click('#set-vehicles [data-v=on]');
   await page.click('[data-look=eyes]');

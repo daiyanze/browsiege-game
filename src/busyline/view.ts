@@ -20,7 +20,7 @@ const PUFFS = 80, GREYS = ['#97a3bf', '#c9d2e6', '#7d88a3', '#eef2ff', '#b3bdd2'
 /** The dark over what cannot be seen from above: how many cells it covers, and pixels for each. */
 const DARK = { cells: 72, px: 6 };
 /** How far behind and above a car the eyes are that follow it. */
-const CHASE: Record<CarKind, [back: number, up: number]> = { bike: [3.6, 1.5], jeep: [4.8, 2.1], apc: [5.8, 2.7], tank: [6.4, 2.7], heli: [8, 3], plane: [8.5, 2.6] };
+const CHASE: Record<CarKind, [back: number, up: number]> = { bike: [3.6, 1.5], jeep: [4.8, 2.1], apc: [5.8, 2.7], tank: [6.4, 2.7], heli: [8, 3], plane: [8.5, 2.6], base: [7, 3.1], truck: [6.4, 2.8], station: [7, 3] };
 /** How a camera from above moves for something that is `y` high: this much further up the map. */
 const LEAN = 21 / 30;
 const DUST: Record<string, string> = { wall: '#d8d0c0', house: '#cfc7b6', parcel: '#d79a5a', cover: '#ffd21f', button: '#7b4fe0', banner: '#7fb0b8', rubble: '#b3aea3' };

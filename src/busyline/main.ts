@@ -5,7 +5,7 @@ import { CAST } from '../escape/heroes';
 import { HERO_WORDS } from '../content/words';
 import { Sound } from './sound';
 import { Bots } from './bots';
-import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
+import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, HAUL, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
 import { H, HOME, NAMES, W, inside } from './world';
 import { picOfArm } from './pics';
 import { FRAME, TEAM_COLOR, canvas, colorOf, plan } from './paint';
@@ -362,11 +362,11 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 /** One key for getting in and out and for work that takes a while: where there is both, a tap gets in and holding it works. */
 let usedAt = 0;
-const works = (p: Person): boolean => !!sim.pinNear(p) || (p.kit.job === 'engineer' && (!!sim.cars.broken(p, 1.6) || !!sim.items.torn(p)));
+const works = (p: Person): boolean => !!sim.pinNear(p) || !!sim.cars.chore(p) || (p.kit.job === 'engineer' && (!!sim.cars.broken(p, 1.6) || !!sim.items.torn(p)));
 function useKey(down: boolean): void {
   if (state !== 'play' || deploying) return;
   const p = me();
-  if (down) { usedAt = performance.now(); if (p.car >= 0 || !works(p)) { once.enter = true; usedAt = 0; } } else if (usedAt && performance.now() - usedAt < 260) once.enter = true;
+  if (down) { usedAt = performance.now(); if (!works(p)) { once.enter = true; usedAt = 0; } } else if (usedAt && performance.now() - usedAt < 260) once.enter = true;
 }
 /**
  * In a car one looks from behind it, and the gun is somewhere else: finds what the cross is on and
@@ -596,7 +596,9 @@ function hear(e: Event): void {
     case 'bounce': at('bounce', e.x, e.z, 0.8, 11); break;
     case 'boom': at(e.r > 4 ? 'blast' : 'boom', e.x, e.z, 1, 30 + e.r * 7); break;
     case 'break': at(e.what === 'house' ? 'crumble' : 'crack', e.x, e.z, e.what === 'house' ? 1 : 0.6, e.what === 'house' ? 60 : 22); break;
-    case 'burst': at('blast', e.x, e.z, 1, 70); break;
+    case 'burst': { at('blast', e.x, e.z, 1, 70); const { kind } = sim.s.cars[e.car]; if (kind === 'station' || kind === 'base') sound.play('relayOff', 0.8); break; }
+    case 'deployed': sound.play(sim.s.cars[e.car].team ? 'set' : 'relay', 0.8); break;
+    case 'loaded': case 'unloaded': at('crate', by!.x, by!.z, own ? 1 : 0.6, 12); break;
     case 'enter': case 'leave': at('door', by!.x, by!.z, own ? 1 : 0.5, 9); break;
     case 'boost': at('boost', by!.x, by!.z, own ? 0.8 : 0.4, 8); break;
     case 'up': at('shock', by!.x, by!.z, own || e.by === ME ? 1 : 0.6, 14); break;
@@ -626,6 +628,9 @@ function notice(e: Event): void {
     } else if (e.by === ME) hitT = 0.12;
   } else if (e.t === 'dent') { if (e.by === ME) hitT = 0.12; if (me().car === e.car && e.by >= 0) { hurtT = 0.25; const o = sim.s.people[e.by], p = me(); fromT = 1; fromAt = Math.atan2(o.x - p.x, -(o.z - p.z)); }
   } else if (e.t === 'shot') { const p = sim.s.people[e.id]; if (p.team && GUNS[e.gun].mag && (p.car >= 0 || (!sim.quiet(p) && p.kit.job !== 'sniper'))) spotted.set(p.id, 1.2); }
+  else if (e.t === 'deployed') { const { team } = sim.s.cars[e.car]; say(T.up1[team], team ? '' : T.up1[2], 3); }
+  else if (e.t === 'loaded' || e.t === 'unloaded') { if (e.id === ME) say(e.t === 'loaded' ? T.loaded : T.unloaded(Math.round(e.n)), '', 1.6); }
+  else if (e.t === 'burst' && (sim.s.cars[e.car].kind === 'base' || sim.s.cars[e.car].kind === 'station')) { const { team, kind } = sim.s.cars[e.car]; say(T.down1[kind as 'base' | 'station'][team], T.noStation, 3.5); }
   else if (e.t === 'burst') { if (e.by === ME && sim.s.cars[e.car].team) say(T.broke(T.cars[sim.s.cars[e.car].kind]), '', 1.6); }
   else if (e.t === 'enter' && e.id === ME) { yaw = sim.s.cars[e.car].yaw; pitch = -0.08; say(T.cars[sim.s.cars[e.car].kind], touch ? '' : pad.active ? pad.fill(T.carPad[CAR[sim.s.cars[e.car].kind].air ?? 'wheels']) : T.carHow[CAR[sim.s.cars[e.car].kind].air ?? 'wheels'], 4); }
   else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) notice({ t: 'chute', id: ME }); }
@@ -727,12 +732,13 @@ function hud(dt: number): void {
   }
   $('from').style.opacity = String(Math.max(0, fromT));
   $('from').style.transform = `rotate(${fromAt - (eyes ? yaw : 0)}rad)`;
-  const full = p.build > 0 ? p.build / ITEM.cover.secs : p.eyeT > 0 && p.eyed !== -1 && (p.glass || p.eyeT > 0.2) ? p.eyeT / (p.glass ? ITEM.glass.secs : ITEM.glass.scope) : p.work > 0 ? p.work / TOOL.secs : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
+  const chore = sim.pinNear(p) ? null : sim.cars.chore(p);
+  const full = p.build > 0 ? p.build / ITEM.cover.secs : p.eyeT > 0 && p.eyed !== -1 && (p.glass || p.eyeT > 0.2) ? p.eyeT / (p.glass ? ITEM.glass.secs : ITEM.glass.scope) : p.work > 0 ? p.work / (chore ? HAUL.secs : TOOL.secs) : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
   bar.hidden = full <= 0;
   if (full > 0) (bar.firstElementChild as HTMLElement).style.width = `${Math.min(100, full * 100)}%`;
-  const near = sim.cars.near(p), hold = p.work <= 0 && works(p) ? (sim.pinNear(p) ? T.pin : T.mend) : '', key = touch ? '' : '[E]  ';
+  const near = sim.cars.near(p), hold = p.work <= 0 && works(p) ? (sim.pinNear(p) ? T.pin : chore ? T.chores[chore.what][0] : T.mend) : '', key = touch ? '' : '[E]  ';
   const fallen = p.kit.job === 'medic' && p.car < 0 && p.item > 0 && p.cool <= 0 ? sim.items.fallen(p) : null;
-  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : fallen ? T.canHelp(name(fallen)) : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : T.fix) : '';
+  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : fallen ? T.canHelp(name(fallen)) : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : chore ? T.chores[chore.what][1] : T.fix) : hauls(p);
   $('tip').hidden = !tip;
   text('tip', told(tip));
 
@@ -749,11 +755,22 @@ function hud(dt: number): void {
   }
   if ((radarT -= dt) <= 0) { radarT = 0.066; spy(); radar($<HTMLCanvasElement>('radar')); }
 }
+/** What to do next with the base or a truck, and what the station next to one has left. */
+function hauls(p: Person): string {
+  const c = p.car >= 0 ? sim.s.cars[p.car] : null, to = sim.cars.station(0);
+  if (!c) return to && sim.cars.gap(to, p.x, p.z) < HAUL.r ? T.store(Math.round(to.load), HAUL.most) : '';
+  if (c.kind === 'truck' && c.seats[0] < 0) return T.truckWho;
+  if (p.seat || Math.hypot(c.vx, c.vz) > 5) return '';
+  if (c.kind === 'base') return sim.cars.site(c) < 0 ? T.baseHow : T.baseWho;
+  if (c.kind !== 'truck') return '';
+  if (c.load < 1) return inside(HOME[0], c.x, c.z) ? T.truckWho : T.truckFill;
+  return !to ? T.truckNone : sim.cars.gap(to, c.x, c.z) < HAUL.r ? (p.kit.job === 'support' ? T.store(Math.round(to.load), HAUL.most) : T.truckWho) : T.truckGo(Math.round(c.load));
+}
 /** Shows on the buttons what they do right now. */
 const pads = Object.fromEntries([...document.querySelectorAll<HTMLElement>('#pad [data-b]')].map((b) => [b.dataset.b!, b]));
 let padKey = '';
 function buttons(p: Person): void {
-  const g = GUNS[p.hand], what = ITEMS[p.kit.job], car = p.car >= 0 ? sim.s.cars[p.car] : null, near = sim.cars.near(p), can = !!car || !!near || works(p), key = `${p.item}/${Math.ceil(p.cool)}/${p.rush > 0}/${what === 'shock' && !!sim.items.fallen(p)}${p.car}${p.seat}${near?.id}${car?.seats}${works(p)}${p.kit.job}${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
+  const g = GUNS[p.hand], what = ITEMS[p.kit.job], car = p.car >= 0 ? sim.s.cars[p.car] : null, near = sim.cars.near(p), can = !!car || !!near || works(p), key = `${p.item}/${Math.ceil(p.cool)}/${p.rush > 0}/${what === 'shock' && !!sim.items.fallen(p)}${p.car}${p.seat}${near?.id}${car?.seats}${works(p)}${sim.cars.chore(p)?.what}${p.kit.job}${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
   if (key === padKey) return;
   padKey = key;
   pads.item.hidden = !!car;
@@ -773,7 +790,9 @@ function buttons(p: Person): void {
   pads.jump.textContent = heli ? T.up : T.jump;
   pads.duck.textContent = heli ? T.down : T.duck;
   pads.use.textContent = car ? T.out : near ? T.in : sim.pinNear(p) ? T.use : T.fix;
-  pads.use.classList.toggle('both', !!near && works(p));
+  const chore = sim.pinNear(p) ? null : sim.cars.chore(p);
+  if (chore) pads.use.textContent = T.chores[chore.what][1];
+  pads.use.classList.toggle('both', (!!near || !!car) && works(p));
   pads.zoom.hidden = !g.zoom && !g.alt && !(isToss(p.hand) && p.hand !== 'pinMine' && view.look === 'eyes');
   if (car && !own) pads.zoom.hidden = !second;
   pads.zoom.textContent = g.zoom ? T.zoom : g.alt === 'quiet' ? T.quiet : g.alt ? T.burst : T.lob;
@@ -899,10 +918,19 @@ function radar(el: HTMLCanvasElement): void {
   // Cars are arrows, ours always and theirs while somebody knows of them.
   for (const q of s.cars) {
     if (q.hp <= 0 || (q.team && q.marked <= 0 && !q.seats.some((id) => id >= 0 && spotted.has(id)))) continue;
+    // What everything hangs on is larger, with a sign of its own.
+    if (q.kind === 'station' || q.kind === 'base') {
+      const u = r * (q.kind === 'station' ? 2.6 : 2);
+      if (q.kind === 'station' && !q.team) { c.strokeStyle = '#ffe14d'; c.lineWidth = r * 0.3; c.beginPath(); c.arc(q.x * k, q.z * k, (HAUL.r + 1.6) * k, 0, 7); c.stroke(); }
+      dot(q.x, q.z, '#fff', u * 1.2); dot(q.x, q.z, TEAM_COLOR[q.team], u);
+      c.fillStyle = '#fff';
+      if (q.kind === 'station') for (const n of [-1, 0, 1]) c.fillRect(q.x * k + n * u * 0.45 - u * 0.12, q.z * k - (n ? 0.2 : 0.62) * u, u * 0.24, (n ? 0.75 : 1.17) * u); else { c.fillRect(q.x * k - u * 0.6, q.z * k - u * 0.3, u * 1.2, u * 0.6); }
+      continue;
+    }
     c.save();
     c.translate(q.x * k, q.z * k);
     c.rotate(q.yaw);
-    c.fillStyle = TEAM_COLOR[q.team];
+    c.fillStyle = q.kind === 'truck' && !q.team ? '#ffe14d' : TEAM_COLOR[q.team];
     c.strokeStyle = q.seats[0] >= 0 ? '#fff' : '#0b0f1a';
     c.lineWidth = r * 0.45;
     const u = r * (CAR[q.kind].long > 3 ? 1.9 : 1.4), v = CAR[q.kind].air ? u * 1.05 : u * 0.7;
@@ -970,9 +998,9 @@ const loop = new Loop((dt) => {
 /** What the page says about keys or buttons. */
 function hints(): void {
   body.classList.toggle('gamepad', pad.active);
+  $('garage').replaceChildren(...[...(chosen.vehicles ? CARS : []), 'base' as const, 'truck' as const].map((k) => { const d = document.createElement('div'); d.append(icon(k), T.cars[k], ` ×${CAR[k].seats.length}`); d.title = T.seats(CAR[k].seats.length); return d; }));
   $('intro').innerHTML = withCars(T.intro, chosen.vehicles);
   $('hands').replaceChildren(...T.hands.map(line));
-  $('garage').hidden = $('garage-title').hidden = !chosen.vehicles;
   $('keys').replaceChildren(...(pad.active ? T.pad.map(([b, what]) => [pad.fill(b), what]) : T.keys).map(line));
   text('about', told(T.jobs[chosen.job].join(T.colon)));
 }
@@ -981,7 +1009,6 @@ const line = ([key, what]: string[]): HTMLElement => { const li = document.creat
 function words(): void {
   type Plain = 'title';
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as Plain];
-  $('garage').replaceChildren(...CARS.map((k) => { const d = document.createElement('div'); d.append(icon(k), T.cars[k], ` ×${CAR[k].seats.length}`); d.title = T.seats(CAR[k].seats.length); return d; }));
   hints();
   for (const b of $('looks').querySelectorAll('button')) b.textContent = T.looks[b.dataset.look as Look];
   for (const b of $('set-size').querySelectorAll('button')) b.textContent = T.versus(Number(b.dataset.v));

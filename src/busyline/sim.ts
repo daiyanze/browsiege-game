@@ -92,7 +92,9 @@ export type Event =
   | { t: 'kill'; id: number; by: number; gun: Arm | 'alien'; head: boolean }
   | { t: 'white' | 'smoke' | 'bounce'; x: number; y: number; z: number }
   | { t: 'boom'; x: number; y: number; z: number; r: number }
-  | { t: 'enter' | 'leave'; id: number; car: number }
+  | { t: 'enter' | 'leave' | 'deployed'; id: number; car: number }
+  /** With how much. */
+  | { t: 'loaded' | 'unloaded'; id: number; car: number; n: number }
   | { t: 'dent'; car: number; by: number; dmg: number }
   | { t: 'burst'; car: number; by: number; x: number; y: number; z: number }
   | { t: 'gone'; car: number }
@@ -133,7 +135,7 @@ export class Sim {
   events: Event[] = [];
   readonly full: number;
 
-  /** `hero` is what the first one of the blue team plays, the rest is drawn by lot. Without `vehicles` everybody goes on foot. */
+  /** `hero` is what the first one of the blue team plays, the rest is drawn by lot. Without `vehicles` there are only the base and the trucks. */
   constructor(seed: number, readonly size = 32, length: Length = 'middle', hero = 0, heroes = 36, readonly vehicles = true, private rng = new Rng(seed)) {
     this.full = TRAFFIC[length];
     this.ground = new World(seed);
@@ -385,6 +387,7 @@ export class Sim {
   // ---- shooting ---------------------------------------------------------------------------------
 
   private act(p: Person, i: Input): void {
+    if (this.cars.toil(p, i)) { p.held = p.right = true; return; }
     if (this.cars.mount(p)) { this.cars.fire(p, i); return; }
     if (p.car >= 0 && !this.cars.bare(p)) { p.held = p.right = true; return; }
     this.liftPin(p, i);

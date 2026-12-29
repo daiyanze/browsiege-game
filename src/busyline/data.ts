@@ -22,8 +22,8 @@ export const RULES = {
   back: 8, safe: 2,
   /** Seconds without a hit until one gets better, and how much of the body's strength comes back in a second. */
   rest: 7, heal: 12,
-  /** At a point of one's own there is a new magazine every so many seconds. At the start and at a box one gets one thing after the other, all of them. */
-  ammo: 2.5, supply: 1.2,
+  /** At the start, at a station and at a box one gets one thing after the other, every so many seconds. */
+  supply: 1.2,
   /** Hurt in a second within the start of the others. */
   alien: 30,
 };
@@ -129,15 +129,16 @@ export const spareOf = (g: Arm): number => (g === 'rocket' ? 1 : GUNS[g].slot ==
 // ---- cars, and what flies --------------------------------------------------------------------------
 
 export const CARS = ['bike', 'jeep', 'apc', 'tank', 'heli', 'plane'] as const;
-export type CarKind = (typeof CARS)[number];
+/** What there is besides those that fight: one that becomes the team's station, that station, and what brings things to it. */
+export type CarKind = (typeof CARS)[number] | 'base' | 'truck' | 'station';
 /** `at` is where its person sits: to the right, up and ahead of the middle. Whoever sits in the `open` can be shot, and shoots with own weapons unless there is a gun. */
 export interface Seat { at: [right: number, up: number, ahead: number]; open?: boolean; guns?: Arm[]; /** Where that gun turns, how long it is and how fast it follows. */ gun?: { at: [number, number, number]; long: number; turn: number } }
 export interface CarType {
   hp: number; /** Cells in a second, how soon it gets there, and how fast it turns. */ top: number; gain: number; turn: number;
   long: number; wide: number; tall: number;
   /** Share of a bullet's damage that gets through. */
-  soft: number; /** What it does to a wall when it drives into it. */ smash: number;
-  air?: 'heli' | 'plane'; seats: Seat[]; /** Seconds until there is another one. */ back: number;
+  soft: number; /** Share of what bursts that gets through, all of it if there is none. */ hard?: number; /** What it does to a wall when it drives into it. */ smash: number;
+  air?: 'heli' | 'plane'; seats: Seat[]; /** Seconds until there is another one, or 0 for never. */ back: number;
 }
 const TOP = { turn: 7 };
 export const CAR: Record<CarKind, CarType> = {
@@ -162,11 +163,24 @@ export const CAR: Record<CarKind, CarType> = {
     hp: 380, top: 23, gain: 0.55, turn: 1.15, long: 4.2, wide: 1.4, tall: 1.2, soft: 0.35, smash: 0, air: 'plane', back: 45,
     seats: [{ at: [0, 0.35, 0.4], guns: ['planeGun', 'bomb'], gun: { at: [0, 0.6, 1.6], long: 0.8, ...TOP } }, { at: [0, 0.35, -0.5], guns: ['topGun'], gun: { at: [0, 1.25, -0.6], long: 0.6, ...TOP } }],
   },
+  base: { hp: 1200, top: 7, gain: 0.8, turn: 1.5, long: 4.2, wide: 2.1, tall: 1.9, soft: 0.04, smash: 120, back: 0, seats: [{ at: [-0.45, 0.6, 1.3] }, { at: [0.45, 0.6, 1.3] }, { at: [-0.45, 0.6, 0.3] }, { at: [0.45, 0.6, 0.3] }] },
+  truck: { hp: 450, top: 9.5, gain: 1, turn: 1.8, long: 4, wide: 1.8, tall: 1.7, soft: 0.3, smash: 40, back: 40, seats: [{ at: [-0.4, 0.6, 1.2], open: true }, { at: [0.4, 0.6, 1.2], open: true }, { at: [0, 0.75, -1.5], open: true }] },
+  station: { hp: 1800, top: 0, gain: 0, turn: 0, long: 3.2, wide: 3.2, tall: 3, soft: 0.03, hard: 0.3, smash: 0, back: 0, seats: [] },
 };
-/** How many of each a team has, by its size. */
-export const GARAGE: Record<number, Record<CarKind, number>> = {
+/** How many of each a team has, by its size. Trucks and the base are there in every match. */
+export const GARAGE: Record<number, Record<(typeof CARS)[number], number>> = {
   8: { bike: 1, jeep: 1, apc: 1, tank: 1, heli: 1, plane: 1 }, 16: { bike: 2, jeep: 2, apc: 1, tank: 1, heli: 1, plane: 1 },
   24: { bike: 2, jeep: 3, apc: 1, tank: 2, heli: 1, plane: 1 }, 32: { bike: 3, jeep: 3, apc: 2, tank: 2, heli: 1, plane: 2 },
+};
+export const TRUCKS = (size: number): number => (size > 16 ? 2 : 1);
+/** The base becomes a station, and trucks bring things there. */
+export const HAUL = {
+  /** Seconds that putting it up, loading and unloading take, and how far from a flag of one's own the base may stand for it. */
+  secs: 5, reach: 12,
+  /** How far a station hands things out, what is in it at first and at most, and what a truck takes. */
+  r: 6, first: 50, most: 200, load: 100,
+  /** Seconds a truck waits somewhere without anybody, and that a base waits for a player before the computer takes it. */
+  left: 90, wait: 20,
 };
 export const DRIVE = {
   /** From how far one gets in, and how long a car waits for somebody away from home. */

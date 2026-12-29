@@ -2,7 +2,7 @@
 // shoots and throws, and all act through the same Input as a person at the keyboard. Looking and
 // shooting are those of the unpacking's players, on a larger ground.
 import { Rng, Way } from '../engine';
-import { Arm, CAR, DOWN, DT, GEAR, GUNS, HEARD, ITEM, JOB, Job, Kit, MAINS, PINS, PISTOLS, QUIET, RULES, SHELF, SIGHT, SKILLS, SQUAD, Skill, TOSSES, Team, TossId, isToss } from './data';
+import { Arm, CAR, DOWN, DT, GEAR, GUNS, HAUL, HEARD, HZ, ITEM, JOB, Job, Kit, MAINS, PINS, PISTOLS, QUIET, RULES, SHELF, SIGHT, SKILLS, SQUAD, Skill, TOSSES, Team, TossId, isToss } from './data';
 import type { Car } from './cars';
 import { Drivers } from './drivers';
 import { FLOOR, H, HOME, House, NONE, Point, W, WINDOW, inside } from './world';
@@ -29,6 +29,8 @@ export interface Mind {
   perch: Perch | null;
   /** Whom a medic goes to, which way a cover should face and for how long that is tried, whom a sniper looks at through the glass, and when the next of these is due. */
   aid: number; wall: number; wallT: number; spy: number; spyT: number; next: number;
+  /** The base or the truck that it has to drive, or -1. */
+  duty: number;
 }
 interface Perch { house: House; level: number; at: Point }
 export interface Squad { team: Team; ids: number[]; at: number; node: number; t: number }
@@ -93,7 +95,7 @@ export class Bots {
       }
       return out;
     }));
-    this.minds = s.people.map((p) => ({ spot: this.rng.int(10), via: false, foe: -1, seen: 0, hint: null, hintT: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0, look: 0, lookT: 0, stuck: 0, px: 0, pz: 0, toss: null, calm: this.rng.range(3, 10), kit: this.arm(p), car: -1, prey: null, wait: 0, run: 0, perch: null, aid: -1, wall: 0, wallT: 0, spy: -1, spyT: 0, next: this.rng.range(4, 20) }));
+    this.minds = s.people.map((p) => ({ spot: this.rng.int(10), via: false, foe: -1, seen: 0, hint: null, hintT: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0, look: 0, lookT: 0, stuck: 0, px: 0, pz: 0, toss: null, calm: this.rng.range(3, 10), kit: this.arm(p), car: -1, prey: null, wait: 0, run: 0, perch: null, aid: -1, wall: 0, wallT: 0, spy: -1, spyT: 0, next: this.rng.range(4, 20), duty: -1 }));
     for (const p of s.people) {
       if (p.id % sim.size % SQUAD === 0) this.squads.push({ team: p.team, ids: [], at: -1, node: -1, t: 0 });
       this.squads.at(-1)!.ids.push(p.id);
@@ -122,9 +124,38 @@ export class Bots {
     this.listen();
     this.aims();
     this.squads.forEach((q, n) => { q.t -= DT; if (q.t <= 0) this.order(q, n, q.ids.find((id) => humans.includes(id))); });
+    if (s.tick % 30 === 0) this.crew(humans);
     const out: Record<number, Input> = {};
     for (const p of s.people) if (!humans.includes(p.id)) out[p.id] = p.hp > 0 ? this.one(p) : this.down(p);
     return out;
+  }
+
+  /** Sees to it that somebody takes the base out, and a truck whenever the station runs low. */
+  private crew(humans: number[]): void {
+    const { sim } = this, { s } = sim;
+    for (const c of s.cars) {
+      if (c.kind !== 'base' && c.kind !== 'truck') { if (c.kind === 'station') for (const m of this.minds) if (m.duty === c.id) m.duty = -1; continue; }
+      const has = this.minds.findIndex((m, n) => m.duty === c.id && !humans.includes(n)), to = c.kind === 'truck' ? sim.cars.station(c.team) : null, lead = c.seats[0] >= 0 && humans.includes(c.seats[0]) ? s.people[c.seats[0]] : null;
+      // An engineer at the wheel needs nobody, and a truck has one driver.
+      const wants = c.hp > 0 && (c.kind === 'base' ? lead?.kit.job !== 'engineer' : !lead && !!to && to.load < (has >= 0 ? HAUL.most * 0.8 : HAUL.most / 2));
+      if (has >= 0) { const p = s.people[has]; if (!wants || p.hp <= 0) { this.minds[has].duty = -1; } else continue; }
+      if (!wants || (c.kind === 'truck' && s.cars.some((o) => o !== c && o.kind === 'truck' && o.team === c.team && this.minds.some((m) => m.duty === o.id)) && to!.load > 20)) continue;
+      let best = -1, least = c.kind === 'base' ? 90 : 60;
+      for (const p of s.people) {
+        if (p.team !== c.team || p.hp <= 0 || p.car >= 0 || p.kit.job !== this.hand(c) || humans.includes(p.id) || this.minds[p.id].duty >= 0) continue;
+        // Those who go with the player stay with them, if there is anybody else.
+        const d = Math.hypot(p.x - c.x, p.z - c.z) + (humans.some((id) => s.people[id].team === p.team && s.people[id].squad === p.squad) ? 30 : 0);
+        if (d < least) { least = d; best = p.id; }
+      }
+      if (best >= 0) { this.minds[best].duty = c.id; this.minds[best].stuck = 0; }
+    }
+  }
+  private hand(c: Car): Job { return c.kind === 'base' ? 'engineer' : 'support'; }
+  /** On the way to what somebody has to drive, and into it. */
+  private duty(p: Person, m: Mind, i: Input): Point | null {
+    const { sim } = this, c = sim.s.cars[m.duty], gap = sim.cars.gap(c, p.x, p.z), early = c.kind === 'base' && c.seats[0] < 0 && sim.s.tick < HAUL.wait * HZ;
+    if (gap < 1.4 && !early && sim.cars.near(p) === c) { i.enter = true; m.wait = 0; m.stuck = 0; return null; }
+    return gap < (early ? 2.5 : 0.6) ? null : [c.x, c.z];
   }
 
   // ---- what the squads do -----------------------------------------------------------------------
@@ -141,7 +172,9 @@ export class Bots {
     this.main = [0, 1].map((t) => { const all = FLAGS.map((_, i) => i).filter((i) => s.posts[i].team !== t); return all.length ? rng.pick(all) : -1; });
   }
 
-  private order(q: Squad, n: number, lead?: number): void {
+  private order(q: Squad, at: number, lead?: number): void {
+    // Counted within the team, or a small one would not play like the other.
+    const n = at % (this.sim.size / SQUAD);
     const { sim, rng } = this, { s, ground: { flags: FLAGS } } = sim;
     q.t = rng.range(3, 5);
     const up = q.ids.map((id) => s.people[id]).filter((p) => p.hp > 0), had = q.at;
@@ -184,13 +217,16 @@ export class Bots {
     if (p.back > 0 || (this.sim.s.tick + p.id * 5) % 30) return i;
     // With a medic around it is worth waiting: getting up costs nothing.
     if (p.down > 0 && (this.sim.items.medic(p)?.d ?? 99) < DOWN.near) return i;
-    const q = this.squadOf(p), goal = this.spots[q.at][0];
+    const q = this.squadOf(p), goal = this.spots[q.at][0], old = this.minds[p.id];
+    old.duty = -1;
     // Empty cars at home are worth a longer way.
-    const cars = this.sim.s.cars.filter((c) => c.hp > 0 && c.team === p.team && c.seats[0] < 0 && c.kind !== 'bike' && inside(HOME[p.team], c.x, c.z)).length;
+    const cars = this.sim.s.cars.filter((c) => c.hp > 0 && c.team === p.team && c.seats[0] < 0 && c.kind !== 'bike' && c.kind !== 'base' && c.kind !== 'truck' && inside(HOME[p.team], c.x, c.z)).length;
     let at = -1, best = this.far(goal, HOME[p.team].x + 9, HOME[p.team].z + 25) * (cars > 1 && p.id % 3 === 0 ? 0.25 : 0.85);
     this.sim.s.posts.forEach((o, n) => { if (!this.sim.open(p.team, n)) return; const d = this.far(goal, ...this.spots[n][0]); if (d < best) { best = d; at = n; } });
+    // Somebody is needed there.
+    if (this.sim.s.cars.some((c) => c.hp > 0 && c.team === p.team && c.seats[0] < 0 && p.kit.job === this.hand(c) && inside(HOME[p.team], c.x, c.z) && (c.kind === 'base' || (c.kind === 'truck' && (this.sim.cars.station(p.team)?.load ?? 999) < HAUL.most / 2)) && !this.minds.some((o) => o.duty === c.id))) at = -1;
     const m = this.minds[p.id];
-    if (p.deaths % 3 === 2) m.kit = this.arm(p);
+    if (at >= 0 && p.deaths % 3 === 2) m.kit = this.arm(p);
     m.foe = -1; m.hint = null; m.hintT = 0; m.toss = null; m.stuck = 0; m.pitch = 0; m.via = at >= 0; m.car = -1; m.prey = null; m.aid = -1; m.wallT = m.spyT = 0; m.wait = 0; m.run = 0; m.yaw = p.team ? -Math.PI / 2 : Math.PI / 2;
     i.back = { at, kit: m.kit };
     return i;
@@ -237,6 +273,8 @@ export class Bots {
       m.prey = null;
       let least = this.sight * (p.car >= 0 ? 2 : 1.25);
       for (const c of s.cars) {
+        // At a station they shoot now and then only, or none would stand for long.
+        if (c.kind === 'station' && (s.tick + p.team * HZ * 30) % (HZ * 60) > HZ * 12) continue;
         if (c.hp <= 0 || c.team === p.team || (!hard && (CAR[c.kind].soft < 0.2 || c.seats.every((q) => q < 0))) || (c.seats.every((q) => q < 0) && c.calm > 4 && inside(HOME[c.team], c.x, c.z))) continue;
         const d = Math.hypot(c.x - p.x, c.z - p.z);
         if (d < least && (p.car >= 0 || Math.abs(turn(toward(p.x, p.z, c.x, c.z) - p.yaw)) < k.view * 1.3) && sim.ground.clear(p.x, sim.eye(p) + (p.car >= 0 ? 1 : 0), p.z, c.x, c.y + 0.9, c.z)) { least = d; m.prey = c; }
@@ -266,11 +304,11 @@ export class Bots {
     if ((s.tick + p.id) % 8 === 0) this.scan(p, m, k);
     if (m.prey && m.prey.hp <= 0) m.prey = null;
     if (p.car >= 0) { m.car = -1; return this.drivers.ride(p, m, q, k); }
-    const car = this.board(p, m, i);
+    const duty = m.duty >= 0 ? this.duty(p, m, i) : null, car = m.duty >= 0 ? null : this.board(p, m, i);
     const foe = m.foe >= 0 && s.people[m.foe].hp > 0 ? s.people[m.foe] : null;
     const throwing = this.throws(p, m, i, !!foe);
     const here = sim.flagAt(p) === q.at, spots = this.spots[q.at], goal = spots[m.spot % spots.length];
-    const errand = car ? null : this.errand(p, m, i);
+    const errand = car ? null : m.duty >= 0 ? duty ?? [p.x, p.z] as Point : this.errand(p, m, i);
     const ahead = car ? this.walk(p, m, car) : errand ? this.past(p, this.go(p, m, errand)) : this.past(p, this.steer(p, m, q.node >= 0 && !m.via && !here ? this.nodes[q.node] : goal, goal));
 
     let want = m.yaw, tilt = 0;
@@ -386,9 +424,16 @@ export class Bots {
         return [o.x, o.z];
       }
     }
+    // Everything hangs on the station, so engineers come back to it.
+    const post = p.kit.job === 'engineer' ? sim.cars.station(p.team) : null;
+    if (post && post.hp < CAR.station.hp * 0.8 && Math.hypot(post.x - p.x, post.z - p.z) < 38) return sim.cars.gap(post, p.x, p.z) < JOB.engineer.r - 0.4 ? [p.x, p.z] : [post.x, post.z];
     const a = p.ammo[p.kit.main]!, full = GUNS[p.kit.main].mag;
     if (a.mag + a.spare > full * 0.5) return null;
     let best: Point | null = null, least = 30;
+    const c = sim.cars.station(p.team), low = a.mag + a.spare < full * 0.2;
+    if (c && c.load >= 1) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < HAUL.r) return null; if (d < (low ? 80 : 45)) { least = d - HAUL.r; best = [c.x, c.z]; } }
+    // Nothing left at all: back to the start, if that is not across half of the map.
+    if (!best && a.mag + a.spare <= 0 && p.ammo[p.kit.pistol]!.mag < 4) { const h = HOME[p.team], at: Point = [h.x + 9, h.z + 25], d = Math.hypot(at[0] - p.x, at[1] - p.z); if (d < 70 && !inside(h, p.x, p.z)) best = at; }
     for (const b of s.boxes) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (b.team === p.team && b.left >= 1 && d < least && Math.abs(b.y - p.y) < 2.5) { least = d; best = [b.x, b.z]; } }
     return best && least > ITEM.box.r * 0.6 ? best : null;
   }
