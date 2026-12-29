@@ -1,23 +1,16 @@
 // All numbers of the "弹窗潮" (popup tide) mode in one place, so balancing never means
 // touching the simulation. A run reads them through `Rules` (rules.ts), which is where a mod's
 // changes go in. Damage is per hit, times are seconds, distances are CSS px.
+import type { SpecialFoe } from '../../content/bigfoes';
+import type { NewSmall, NewSpecial } from '../../content/foes';
+import type { OldLate } from '../../content/latefoes';
 
 export type FoeKind = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss' | LateFoe | SpecialFoe;
 /** Those that come in after wave 10. They have a capital letter for the same reason as new items, see below. */
-export type LateFoe = 'autoUpdate' | 'pageLoad' | 'helpChat' | 'chatLine' | 'payWall' | 'privateTab' | NewSmall;
-/** The second batch of small ones. `picBit` is a piece of a broken picture. */
-export type NewSmall = 'mailAsk' | 'rateUs' | 'allowBox' | 'deadLink' | 'noImage' | 'picBit' | 'floatBall' | 'toolTip' | 'dropMenu' | 'loudAd' | 'fakeMouse' | 'fillText' | 'lowPower';
-/** The second batch of one-of-a-kind foes, and what four of them bring along. */
-export type NewSpecial =
-  | 'dateBook' | 'mapPin' | 'weakPass' | 'trashCan' | 'rainApp' | 'survey' | 'brokeDisk' | 'jamPrint' | 'voiceBot' | 'zoomLens'
-  | 'zipPack' | 'groupCall' | 'mixLang' | 'topThree' | 'adWall' | 'hotServer' | 'badCert' | 'sendAway' | 'undoArrow'
-  | 'lootBox' | 'lostRoute' | 'botNet' | 'trapSub' | 'dataHall' | 'lockGang' | 'appQuit' | 'appNode' | 'appKey' | 'appBit';
-/** One of a kind: each wave has one of two. Those that begin with `app` belong to one of the big ones. */
-export type SpecialFoe =
-  | 'tourGuide' | 'fakeClose' | 'unreadDot' | 'grabCart' | 'liveRoom' | 'slideLock' | 'blueScreen'
-  | 'hungWindow' | 'textTrain' | 'stuckBar' | 'miniPlayer' | 'stopLight' | 'tabHoard' | 'flyText'
-  | 'nightMode' | 'copyPaste' | 'offLine' | 'memLeak' | 'fakeScan' | 'endlessFeed' | 'spamStorm'
-  | 'setupWizard' | 'popKing' | 'appShot' | 'appFast' | 'appWall' | NewSpecial;
+export type LateFoe = OldLate | NewSmall;
+/** The second batch, which other games use too, is in src/content/foes.ts. `picBit` is a piece of a broken picture. */
+export type { NewSmall, NewSpecial };
+export type { SpecialFoe };
 export type WeaponId = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 /** New ones need a capital letter: mods can't have one in their ids, so the two never clash. */
 export type BoostId =

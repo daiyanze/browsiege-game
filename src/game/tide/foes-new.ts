@@ -1,10 +1,10 @@
 // The second batch of small foes. Each asks for something of its own: walk one off, shoot the
 // head first, don't stand still, step out from under a menu. Numbers are in data.ts, pictures in
-// art-new.ts. foes-late.ts calls this.
+// content/foes.ts. foes-late.ts calls this.
 import { ALLOW, DRAIN, FLOAT, LETTERS, LOUD, MAIL, MENU, NewSmall, PIECES, SPARK, STAB, STARS, TIP } from './data';
 import { Foe, Tide } from './tide';
 import { angDiff, clamp, dist } from '../types';
-import { NEW_SMALL } from './art-new';
+import { NEW_SMALL } from '../../content/foes';
 
 const HAND_Z = 18;
 const INK = '#0b0f1a';

@@ -11,6 +11,7 @@
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
 // `node build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
+// `node build.mjs --patch` writes only dist-patch/, the turn-based map with towns and battles.
 // `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
 // `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
 // `node build.mjs --football` writes only dist-football/, the football match.
@@ -239,7 +240,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patch)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -517,6 +518,27 @@ async function makeClimb() {
 if (process.argv.includes('--climb')) {
   await makeClimb();
   console.log('built dist-climb');
+  process.exit();
+}
+
+// ---- the patch day --------------------------------------------------------------
+// A game of its own: a map in days, a town and battles on six-sided cells. Its troops are the popups.
+async function makePatch() {
+  const out = 'dist-patch', poses = ['down-0', 'right-0', 'right-1', 'right-2', 'right-hit'];
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/patch.html', `${out}/index.html`);
+  const pictures = Object.fromEntries(['badger', 'kangaroo', 'hamster', 'owl', 'shark', 'fox', 'octopus', 'elephant'].flatMap((id) => poses.map((n) => [`${id}/${n}`, `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`).toString('base64')}`])));
+  const heroes = { name: 'heroes', setup(b) {
+    b.onResolve({ filter: /^virtual:patch-heroes$/ }, () => ({ path: 'heroes', namespace: 'heroes' }));
+    b.onLoad({ filter: /.*/, namespace: 'heroes' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/patch/main.ts'], outfile: `${out}/patch.js`, plugins: [heroes] });
+}
+
+if (process.argv.includes('--patch')) {
+  await makePatch();
+  console.log('built dist-patch');
   process.exit();
 }
 

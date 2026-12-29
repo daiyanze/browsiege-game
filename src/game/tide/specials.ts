@@ -1,11 +1,11 @@
 // The one-of-a-kind foes: every wave has one, and every fifth an elite or a boss. Each breaks a
 // rule of its own. They share a few dangers on the ground (`Danger`), so that all of them give
-// the same warning. Numbers are in data.ts, pictures in art-special.ts.
+// the same warning. Numbers are in data.ts, pictures in content/bigfoes.ts.
 import { BIG, BOSSES, SPECIALS, SpecialFoe, UPDATE } from './data';
 import type { Foe, Tide } from './tide';
 import { clamp, dist } from '../types';
 import { specialPic } from './art';
-import { PORTRAITS } from './art-special';
+import { PORTRAITS } from '../../content/bigfoes';
 import { NewSpecials, isNewSpecial } from './specials-new';
 import { T } from '../../i18n/game';
 
@@ -600,7 +600,7 @@ export class Specials {
 
   // ---- pictures -----------------------------------------------------------------------
 
-  /** What a foe's picture shows, see art-special.ts. */
+  /** What a foe's picture shows, see content/bigfoes.ts. */
   look(f: Foe): number {
     if (isNewSpecial(f.kind)) return this.fresh.look(f);
     switch (f.kind as SpecialFoe) {
