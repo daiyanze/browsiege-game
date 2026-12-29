@@ -56,7 +56,7 @@ function takeOver() {
 const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
 /**
  * One scene in one build. `look` is whether pictures are taken; without them it is timed.
- * A scene may name further canvases to look at in `also`, a window in `size`, and in `near` how far
+ * A scene may name its `page` and its `canvas`, further canvases to look at in `also`, a window in `size`, and in `near` how far
  * a spot may be off, for worlds that are drawn another way and only have to look the same.
  */
 async function play(dir, scene, look) {
@@ -66,9 +66,9 @@ async function play(dir, scene, look) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(takeOver);
   if (scene.before) await page.addInitScript(scene.before);
-  await page.goto(pathToFileURL(resolve(dir, 'index.html')).href);
-  await scene.begin(page);
-  const out = await page.evaluate(async ({ play, state, many, look, EVERY, also, loose }) => {
+  await page.goto(pathToFileURL(resolve(dir, scene.page ?? 'index.html')).href);
+  await scene.begin(page, dir);
+  const out = await page.evaluate(async ({ play, state, many, look, EVERY, also, loose, canvas }) => {
     const act = (0, eval)(`(${play})`);
     const say = (0, eval)(`(${state})`);
     const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ (s.charCodeAt ? s.charCodeAt(i) : s[i]), 16777619); return h >>> 0; };
@@ -80,7 +80,7 @@ async function play(dir, scene, look) {
       return Array.from(sum, (v) => Math.round(v / 76.8) / 10);
     };
     const res = { states: [], pictures: [], spots: [], texts: [] };
-    const c = document.querySelector('canvas');
+    const c = document.querySelector(canvas ?? 'canvas');
     // One that the graphics card draws on is copied while its picture is still there.
     const flat = document.createElement('canvas');
     const pen = flat.getContext('2d', { willReadFrequently: true });
@@ -106,7 +106,7 @@ async function play(dir, scene, look) {
       }
     }
     return { ...res, sounds: loose ? SAME.sounds.sort() : SAME.sounds, kept: JSON.stringify(Object.entries(localStorage).sort()), spent: SAME.spent / many, end: say().slice(0, 300) };
-  }, { play: scene.play.toString(), state: scene.state.toString(), also: scene.also, loose: scene.loose, many: +many, look, EVERY });
+  }, { play: scene.play.toString(), state: scene.state.toString(), also: scene.also, loose: scene.loose, canvas: scene.canvas, many: +many, look, EVERY });
   await context.close();
   return { ...out, errors };
 }
