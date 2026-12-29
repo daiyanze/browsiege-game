@@ -17,7 +17,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 2, persist-credentials: false }
@@ -54,13 +54,15 @@ jobs:
           mkdir -p /tmp/out
       - if: steps.check.outputs.go == 'true'
         uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 22
+        timeout-minutes: 30
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          # The default, swiftshader_indirect, crashes by itself when the pool table opens.
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
           working-directory: app
           script: |
             sh test/android.sh android/app/build/outputs/apk/release/app-release.apk /tmp/out

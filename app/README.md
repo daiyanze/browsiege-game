@@ -25,7 +25,7 @@ iOS 和安卓共用的外壳（Capacitor 9），里面是官网上的 16 款游�
 
 `node app/test/home.mjs`（先 `node build.mjs --app`）一分钟内在手机尺寸的浏览器里查：五种语言的首页放得下，触屏、手柄、键盘都能选游戏，每款能开、按返回先暂停再离开。改了 `app/` 或加了游戏先跑它，再上模拟器。
 
-游戏里给网页画布画阴影别用 `shadowBlur`：台球的地板用过一次，安卓模拟器（SwiftShader）每次都整个退出。改成一圈一圈地画。测试失败时 `test/android.sh` 会打印内存和崩溃记录。
+模拟器用 `-gpu lavapipe` 画图，不用默认的 `swiftshader_indirect`：后者在台球开局时 8 次有 5 次自己崩溃（SIGSEGV），同一个包换 lavapipe 和 swangle_indirect 各 8 次都正常。它慢一半，所以测试的帧数更低。测试失败时 `test/android.sh` 会打印内存和崩溃记录。
 
 `.github/workflows/app.yml` 构建并测试，只在 `app/` 或它自己变动时跑；只改了游戏代码时，要测就在 Actions 页手动启动（手动启动也会跑 iOS）。iOS 要用云端 Mac，贵很多，提交说明里带 `[ios]` 才跑。`test/build.sh` 做一个会自测的版本和五个更新（好的、起不来的、被改过的、别人签名的、给别的外壳的），`test/app.mjs` 在模拟器上从头走一遍。
 
