@@ -1,0 +1,38 @@
+// What bytes buy before a round starts. Rules only; the page draws the shelves.
+import { GUNS, type GunKind } from './guns';
+import type { ItemKind } from './map';
+import type { Person, Sim } from './sim';
+
+/** Seconds to get ready before the first door opens, when there is a player. Bots alone need no more than a moment. */
+export const PREP = 20;
+export const PREP_BOTS = 2;
+/** What somebody has who has never played, so that the shop is not all greyed out. */
+export const FIRST_BYTES = 300;
+/** Bytes that fall from popups by kind, and from someone who had turned. */
+export const DROPS = [8, 8, 25];
+export const DROP_TURNED = 40;
+/** Seconds they lie there, how far away they start to fly to a player, and how fast. */
+export const BYTE = { secs: 16, magnet: 105, speed: 520, most: 90 };
+
+export type Goods = Exclude<GunKind, 'rifle'> | 'freeze' | 'wall' | 'nade';
+/** On the shelves in this order. */
+export const PRICES: Record<Goods, number> = {
+  capsLock: 200, copyPaste: 250, shotgun: 200, smg: 400, endless: 500, massMail: 600, magnifier: 450, cursor: 400, firewall: 700, flooder: 900,
+  lagGun: 350, dart: 300, rocket: 500, loadBeam: 450, pinMine: 350, webCrawler: 600, hammer: 800, scrollSaw: 700, shield: 500, wifiRouter: 400,
+  freeze: 120, wall: 120, nade: 100,
+};
+export const SHELVES = Object.keys(PRICES) as Goods[];
+export const isItem = (k: string): k is 'freeze' | 'wall' | 'nade' => k === 'freeze' || k === 'wall' || k === 'nade';
+
+/** What somebody would have to pay for this now. What they bought before in its place goes back for its full price. */
+export const change = (p: Person, k: Goods): number => PRICES[k] - p.paid[isItem(k) ? 1 : 0];
+export const owns = (p: Person, k: ItemKind): boolean => (isItem(k) ? p.item === k : p.gun === k);
+
+export function buy(sim: Sim, p: Person, k: Goods): boolean {
+  if (!sim.s.prep || !p.human || !(k in PRICES) || owns(p, k) || change(p, k) > p.bytes) return false;
+  p.bytes -= change(p, k);
+  if (isItem(k)) { p.item = k; p.paid[1] = PRICES[k]; }
+  else { p.gun = k; p.ammo = GUNS[k].mag; p.reload = 0; p.paid[0] = PRICES[k]; }
+  sim.events.push({ t: 'buy', id: p.id, x: p.x, y: p.y, what: k });
+  return true;
+}

@@ -1,5 +1,6 @@
 // Save data and messaging. Inside the extension this uses chrome.storage and the service
 // worker. In the plain-page test harness (no extension APIs) it falls back to memory.
+import { keep, kept } from '../engine';
 import { Profile } from './types';
 
 // The "pt_" prefix dates from the game's first working title. It stays so that saves survive the rename.
@@ -58,26 +59,19 @@ function enter(all: TideBook, place: string, run: TideBest): number {
 
 /** The results of the game on our own pages, which are in the page's storage. */
 function bookHere(): TideBook {
-  return (JSON.parse(localStorage.getItem(TIDE_KEY) || 'null') as TideBook | null) || { v: 1, best: {} };
+  const book = kept(TIDE_KEY) as Partial<TideBook>;
+  return book.best && typeof book.best === 'object' ? (book as TideBook) : { v: 1, best: {} };
 }
 
 export function bestTideHere(level: string): TideBest | null {
-  try {
-    return bookHere().best[level] || null;
-  } catch {
-    return null;
-  }
+  return bookHere().best[level] || null;
 }
 
 export function saveTideHere(level: string, run: TideBest): number {
-  try {
-    const all = bookHere();
-    const before = enter(all, level, run);
-    localStorage.setItem(TIDE_KEY, JSON.stringify(all));
-    return before;
-  } catch {
-    return 0; // storage is blocked or damaged: play on without results
-  }
+  const all = bookHere();
+  const before = enter(all, level, run);
+  keep(TIDE_KEY, all);
+  return before;
 }
 
 export interface TideBest {

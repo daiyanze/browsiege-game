@@ -85,24 +85,6 @@ export interface Pickup {
   vy: number;
 }
 
-export interface Particle {
-  kind: 'sq' | 'smoke' | 'ring' | 'text' | 'flash';
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  max: number;
-  size: number;
-  color: string;
-  rot: number;
-  vr: number;
-  text?: string;
-  font?: string;
-  /** Outline colour, for text that must stay readable on any page. */
-  edge?: string;
-}
-
 export interface Decal {
   type: 'scorch' | 'rubble';
   x: number;

@@ -1,46 +1,67 @@
-// Draws a round. It only reads the state and keeps for itself what is for the eye alone: sparks,
+// Draws a round as seen from above. It only reads the state and keeps for itself what is for the eye alone: sparks,
 // stains, gates sinking into the floor.
-import { CHUNK, FONT, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, propArt, sicken } from './art';
+import { Camera, FONT, angDiff, fillWindow } from '../engine';
+import { CHUNK, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, type GunPic, propArt, sicken } from './art';
+import { fromShooter, shooterPic } from './arms';
 import { FLASH, aura, dam, flash, mail, missile, puddle, signs } from './gift-art';
+import { KINDS, NADE, ORBIT, orbit, type Bolt, type GunKind } from './guns';
 import { CAST, HEROES, RAM, WINGS, type HeroId } from './heroes';
-import { BRIDGE, CAPTCHA, CELL, COLS, PAD, PROPS, ROWS, STAGES, WALL } from './map';
-import { GUNS, POPUPS, SHOCK, type GameEvent, type Pal, type Person, type Popup, type Sim } from './sim';
+import { BRIDGE, CAPTCHA, CELL, COLS, GATES, HOLES, PAD, PROPS, ROWS, STAGES, STEP, WALL } from './map';
+import { GUNS, POPUPS, SHOCK, type Body, type GameEvent, type Pal, type Person, type Popup, type Sim, type State } from './sim';
+import { PREP, isItem } from './shop';
 import { T } from './words';
 
 const TAU = Math.PI * 2;
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string }
-interface Trace { x: number; y: number; to: [number, number][]; t: number; gun: string }
+/** How far a gate is from opening. The one at the start waits for the clock. */
+export const gateDone = (s: State, n: number): number => (n === STAGES.length ? 1 - s.prep / PREP : s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0);
+/** How high a grenade is with this much of its time left. */
+export const toss = (t: number): number => Math.sin(Math.PI * Math.min(1, Math.max(0, t / NADE.fuse))) * 46;
+export const traceColor = (gun: string): string => ({ lagGun: '#c4b8ff', shotgun: '#ffe9a8', massMail: '#ffe9a8', cursor: '#3df5ff', firewall: '#ff9a7a', flooder: '#8ff0ff', copyPaste: '#8fb0ff' } as Record<string, string>)[gun] || '#fff7d0';
+/** A byte: a yellow block with a one or a zero on it. Nothing else that lies about is yellow. */
+export function byteIcon(g: CanvasRenderingContext2D, x: number, y: number, z: number, one: boolean): void {
+  const q = z / 8;
+  g.fillStyle = '#5b3a00'; g.fillRect(x - 4 * q, y - 4 * q, 8 * q, 8 * q);
+  g.fillStyle = '#ffd447'; g.fillRect(x - 3 * q, y - 3 * q, 6 * q, 6 * q);
+  g.fillStyle = '#fff3b0'; g.fillRect(x - 3 * q, y - 3 * q, 6 * q, q);
+  g.fillStyle = '#7a4d00';
+  if (one) g.fillRect(x - 0.6 * q, y - 1.6 * q, 1.3 * q, 4 * q);
+  else { g.fillRect(x - 1.5 * q, y - 1.6 * q, 3 * q, 4 * q); g.fillStyle = '#ffd447'; g.fillRect(x - 0.5 * q, y - 0.6 * q, q, 2 * q); }
+}
+
+export interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string }
+export interface Trace { x: number; y: number; to: [number, number][]; t: number; gun: string; up: number }
 
 export class Renderer {
-  readonly g: CanvasRenderingContext2D;
+  g: CanvasRenderingContext2D;
   k = 1;
   w = 0;
   h = 0;
-  cam = { x: 600, y: 6300 };
+  cam = new Camera(COLS * CELL, ROWS * CELL, 600, 6300);
   me = 0;
-  shake = 0;
   private dpr = 1;
   private res = 1;
-  private team!: CanvasImageSource;
-  private ill!: CanvasImageSource;
-  private popups = [0, 1, 2].map(popupArt);
-  private guns: Record<string, HTMLCanvasElement> = { rifle: gunArt('rifle'), shotgun: gunArt('shotgun'), smg: gunArt('smg') };
+  team!: CanvasImageSource;
+  ill!: CanvasImageSource;
+  popups = [0, 1, 2].map(popupArt);
+  readonly guns = Object.fromEntries(KINDS.map((k) => [k, gunArt(k)])) as Record<GunKind, GunPic>;
   private ground = new Map<number, HTMLCanvasElement>();
   private blocks: { img: HTMLCanvasElement; h: number }[] = [];
   private shade: HTMLCanvasElement | null = null;
-  private bits: Bit[] = [];
+  bits: Bit[] = [];
   private stains: { x: number; y: number; r: number; n: number; a: number }[] = [];
-  private traces: Trace[] = [];
-  private rings: { x: number; y: number; r: number; t: number; max: number; color: string }[] = [];
-  private flash = new Map<number, number>();
+  traces: Trace[] = [];
+  rings: { x: number; y: number; r: number; t: number; max: number; color: string }[] = [];
+  flash = new Map<number, number>();
   /** Gifts that just went off, things in the air, and who strikes the pose of a blow for how long. */
-  private gifts: { x: number; y: number; hero: HeroId; a: number; end: boolean; t: number; id: number }[] = [];
-  private darts: { x: number; y: number; to: [number, number]; look: string; t: number; of: number }[] = [];
-  private pose = new Map<number, number>();
-  private sunk = [0, 0, 0, 0];
+  gifts: { x: number; y: number; hero: HeroId; a: number; end: boolean; t: number; id: number }[] = [];
+  darts: { x: number; y: number; to: [number, number]; look: string; t: number; of: number }[] = [];
+  pose = new Map<number, number>();
+  /** Who swings a hammer, and how long still. */
+  swings = new Map<number, number>();
+  sunk = GATES.map(() => 0);
   private tiles = new Float32Array(BRIDGE.h);
-  private click = 0;
-  private t = 0;
+  click = 0;
+  t = 0;
 
   /** Where in the sheet each hero stands, without the air around. */
   private boxes: [number, number, number, number][];
@@ -53,11 +74,9 @@ export class Renderer {
   }
 
   size(w: number, h: number): void {
-    this.dpr = Math.min(2, devicePixelRatio || 1);
+    this.dpr = fillWindow(this.el);
     this.w = w;
     this.h = h;
-    this.el.width = Math.round(w * this.dpr);
-    this.el.height = Math.round(h * this.dpr);
     // Everybody sees about as much of the way, whatever they play on.
     this.k = w < h ? Math.max(w / 560, h / 1250) : Math.max(h / 720, w / 1500);
     const res = Math.min(2, Math.max(1, Math.ceil(this.k * this.dpr * 2) / 2));
@@ -77,12 +96,14 @@ export class Renderer {
   reset(sim: Sim): void {
     this.bits = []; this.stains = []; this.traces = []; this.rings = []; this.gifts = []; this.darts = [];
     this.pose.clear();
+    this.swings.clear();
     this.flash.clear();
-    this.sunk = [0, 0, 0, 0];
+    this.sunk = GATES.map(() => 0);
     this.tiles.fill(0);
     this.click = 0;
     const p = sim.s.people[this.me];
-    this.cam = { x: p.x, y: p.y - 60 };
+    this.cam.x = p.x;
+    this.cam.y = p.y - 60;
   }
   /** A place on the screen, on the map. */
   toMap(x: number, y: number): [number, number] {
@@ -104,12 +125,20 @@ export class Renderer {
   take(sim: Sim, events: GameEvent[]): void {
     for (const e of events) {
       if (e.t === 'shot') {
-        this.traces.push({ x: e.x, y: e.y - 14, to: e.to, t: 0.07, gun: e.gun });
-        this.flash.set(e.id, 0.05);
-        if (e.id === this.me) this.shake = Math.max(this.shake, e.gun === 'shotgun' ? 5 : 1.6);
+        const a = sim.s.people[e.id].aim;
+        if (e.gun === 'wifiRouter') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.4, max: GUNS.wifiRouter.range, color: '#3df5ff' });
+        else if (e.gun === 'hammer') this.swings.set(e.id, 0.22);
+        else if (e.gun === 'scrollSaw') this.spill(e.x + Math.cos(a) * 26, e.y + Math.sin(a) * 26, 1, ['#ffe14d', '#fff'], 110, 3);
+        if (e.to.length) this.traces.push({ x: e.x, y: e.y - 14 - sim.s.people[e.id].up, up: sim.s.people[e.id].up, to: e.to, t: e.gun === 'loadBeam' ? 0.22 : 0.07, gun: e.gun });
+        this.flash.set(e.id, e.gun === 'shield' ? 0.13 : 0.05);
+        if (e.id === this.me) this.cam.shake(['shotgun', 'massMail', 'capsLock', 'cursor'].includes(e.gun) || e.gun === 'rocket' || e.gun === 'loadBeam' || e.gun === 'hammer' ? 5 : e.gun === 'shield' ? 0 : 1.6);
+      } else if (e.t === 'boom') {
+        this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: e.r, color: '#ffb21f' });
+        this.spill(e.x, e.y, 26, ['#ffd447', '#ff9a3d', '#e8483f', '#fff3b0'], 230, 9);
+        this.cam.shake(7 * Math.max(0, 1 - Math.hypot(e.x - this.cam.x, e.y - this.cam.y) / 500));
       } else if (e.t === 'hit') this.spill(e.x, e.y, 2, ['#a8dc3f', '#d4f57a'], 90, 3.5);
       else if (e.t === 'pop') {
-        this.spill(e.x, e.y, e.kind === 2 ? 26 : 14, ['#b9e84d', '#587f22', '#ff3d4d', '#ffd447'], 150, 5.5);
+        this.spill(e.x, e.y, e.kind === 2 ? 26 : 14, ['#b9e84d', '#587f22', '#ff3d4d', '#fff'], 150, 5.5);
         this.stain(e.x, e.y, e.kind === 2 ? 30 : 18);
       } else if (e.t === 'floor') { this.spill(e.x, e.y, 18, ['#a8dc3f', '#d4f57a', '#fff'], 130, 5); this.stain(e.x, e.y, 24); }
       else if (e.t === 'turned') {
@@ -117,18 +146,20 @@ export class Renderer {
         this.spill(p.x, p.y, 30, ['#c8ff4a', '#7fb832', '#fff'], 190, 6);
         this.stain(p.x, p.y, 34);
         if (e.how === 'claw') this.rings.push({ x: p.x, y: p.y, r: 0, t: 0.5, max: SHOCK, color: '#c8ff4a' });
-        this.shake = Math.max(this.shake, e.id === this.me ? 16 : 5);
+        this.cam.shake(e.id === this.me ? 16 : 5);
       } else if (e.t === 'freeze') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.5, max: 210, color: '#bff4ff' });
       else if (e.t === 'gift') {
         this.gifts.push({ x: e.x, y: e.y, hero: e.hero, a: e.a, end: !!e.end, t: 0, id: e.id });
         if (e.hero !== 'octopus' && e.hero !== 'flamingo') this.pose.set(e.id, 0.3);
-        if (e.id === this.me && !['octopus', 'flamingo', 'panda', 'owl'].includes(e.hero)) this.shake = Math.max(this.shake, 4);
+        if (e.id === this.me && !['octopus', 'flamingo', 'panda', 'owl'].includes(e.hero)) this.cam.shake(4);
       } else if (e.t === 'dart') for (const to of e.to) {
         const d = Math.hypot(to[0] - e.x, to[1] - e.y);
         this.darts.push({ x: e.x, y: e.y, to, look: e.look, t: 0, of: Math.max(0.07, d / (e.look === 'trash' ? 900 : 1500)) });
       }
+      else if (e.t === 'land') this.spill(e.x, e.y, 4, ['#fff5dc', '#e9dcc8'], 60, 4);
+      else if (e.t === 'fell') { this.spill(e.x, e.y, 12, ['#5a3a7a', '#fff5dc'], 110, 5); if (e.id === this.me) this.cam.shake(8); }
       else if (e.t === 'pick') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: 40, color: '#fff5dc' });
-      else if (e.t === 'open') this.shake = Math.max(this.shake, 9);
+      else if (e.t === 'open') this.cam.shake(9);
       else if (e.t === 'over' && sim.s.escaped) this.click = 0.001;
     }
   }
@@ -138,24 +169,21 @@ export class Renderer {
   draw(sim: Sim, dt: number, mix: number, focus: { x: number; y: number } | null, look: [number, number]): void {
     const { g } = this;
     const s = sim.s;
-    this.t += dt;
+    this.age(sim, dt);
     const me = s.people[this.me];
     const aim = focus || { x: me.ox + (me.x - me.ox) * mix, y: me.oy + (me.y - me.oy) * mix };
-    const ease = 1 - Math.exp(-dt * (focus ? 2.5 : 9));
-    this.cam.x += (aim.x + look[0] - this.cam.x) * ease;
-    this.cam.y += (aim.y - 30 + look[1] - this.cam.y) * ease;
+    this.cam.glide(aim.x + look[0], aim.y - 30 + look[1], dt, focus ? 2.5 : 9);
     const hw = this.w / 2 / this.k;
     const hh = this.h / 2 / this.k;
     this.cam.x = hw * 2 > COLS * CELL ? (COLS * CELL) / 2 : Math.max(hw, Math.min(COLS * CELL - hw, this.cam.x));
     this.cam.y = Math.max(hh - 60, Math.min(ROWS * CELL - hh + 60, this.cam.y));
-    this.shake *= Math.exp(-dt * 9);
-    const sx = (Math.random() - 0.5) * this.shake;
-    const sy = (Math.random() - 0.5) * this.shake;
-    const f = this.dpr * this.k;
+    const f = (this.cam.scale = this.dpr * this.k);
+    this.cam.settle(dt, 0, 9);
+    const [sx, sy] = this.cam.jitter();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = LOOKS[lookAt(this.cam.y / CELL)].top;
     g.fillRect(0, 0, this.el.width, this.el.height);
-    g.setTransform(f, 0, 0, f, Math.round((hw - this.cam.x + sx) * f), Math.round((hh - this.cam.y + sy) * f));
+    g.setTransform(f, 0, 0, f, Math.round((hw - this.cam.x) * f + sx), Math.round((hh - this.cam.y) * f + sy));
     const x0 = this.cam.x - hw;
     const y0 = this.cam.y - hh;
     const y1 = this.cam.y + hh;
@@ -182,24 +210,31 @@ export class Renderer {
       const top = p.r * CELL - this.blocks[n].h;
       const base = (p.r + p.h) * CELL;
       if (base < y0 || top > y1) return;
-      list.push([base, () => g.drawImage(this.blocks[n].img, p.c * CELL, top, p.w * CELL, p.h * CELL + this.blocks[n].h)]);
+      // Not to lose the player behind something high.
+      const behind = !focus && me.y < p.r * CELL && me.y > top - 6 && me.x > p.c * CELL - 8 && me.x < (p.c + p.w) * CELL + 8;
+      list.push([base, () => {
+        if (behind) g.globalAlpha = 0.6;
+        g.drawImage(this.blocks[n].img, p.c * CELL, top, p.w * CELL, p.h * CELL + this.blocks[n].h);
+        g.globalAlpha = 1;
+      }]);
     });
-    STAGES.forEach((st, n) => {
-      if (!st.gate || (st.gate.r + 2) * CELL < y0 || st.gate.r * CELL - 60 > y1) return;
-      if (s.stage > n) this.sunk[n] = Math.min(1, this.sunk[n] + dt * 1.1);
-      if (this.sunk[n] < 1) list.push([(st.gate.r + st.gate.h) * CELL, () => this.gate(n, s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0)]);
+    GATES.forEach((q, n) => {
+      if (!q || (q.r + 2) * CELL < y0 || q.r * CELL - 60 > y1) return;
+      if (this.sunk[n] < 1) list.push([(q.r + q.h) * CELL, () => this.gate(n, gateDone(s, n))]);
     });
-    for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y)]);
+    for (const b of s.bytes) if (b.y > y0 - 30 && b.y < y1 + 30) list.push([b.y, () => this.byte(b, mix)]);
+    for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y, !focus && Math.hypot(k.x - me.x, k.y - me.y) < 190)]);
+    for (const b of s.bolts) if (b.y > y0 - 60 && b.y < y1 + 60) list.push([b.kind === 'pin' ? b.y - 8 : b.y, () => this.bolt(b, mix)]);
     for (const w of s.walls) list.push([w.y, () => (w.dam ? dam(g, w) : this.fire(w))]);
     for (const q of s.pals) if (q.y > y0 - 60 && q.y < y1 + 60) list.push([q.kind === 'bee' ? q.y + 60 : q.y, () => this.pal(q, mix)]);
     for (const p of s.people) if (p.hero === 'snake' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
-    for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([p.y + (p.human && sim.over(p.x, p.y) ? 200 : 0), () => this.person(sim, p, mix)]);
-    for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([z.y, () => this.popup(z, mix)]);
+    for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([this.front(sim, p) + (p.human && sim.over(p.x, p.y) ? 200 : 0), () => this.person(sim, p, mix)]);
+    for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([this.front(sim, z), () => this.popup(sim, z, mix)]);
     list.sort((a, b) => a[0] - b[0]);
     g.imageSmoothingEnabled = false;
     for (const [, fn] of list) fn();
 
-    this.air(dt);
+    this.air();
     if (s.crash < y1 + 40) this.crash(s.crash, x0, y1);
     this.cursor(sim);
     this.guide(sim, me, !!focus);
@@ -209,14 +244,20 @@ export class Renderer {
     if (this.shade) g.drawImage(this.shade, 0, 0, this.w, this.h);
     if (!focus && !me.human) { g.fillStyle = '#7fb83222'; g.fillRect(0, 0, this.w, this.h); }
     if (this.click > 0) {
-      this.click += dt;
       const a = Math.max(0, 1 - this.click / 0.9);
       g.fillStyle = `rgba(255,250,235,${a})`;
       g.fillRect(0, 0, this.w, this.h);
     }
   }
 
-  private floor(sim: Sim, dt: number, y0: number, y1: number): void {
+  /** Where in the order from back to front somebody comes: on top of what they stand on. */
+  private front(sim: Sim, b: Body): number {
+    let y = b.y;
+    if (b.up > 1) for (const q of PROPS) if (q.up && b.x > q.c * CELL - 13 && b.x < (q.c + q.w) * CELL + 13 && b.y > q.r * CELL - 13 && b.y < (q.r + q.h) * CELL + 13 && b.up > q.up * STEP - 8) y = Math.max(y, (q.r + q.h) * CELL + 0.5);
+    return y;
+  }
+
+  floor(sim: Sim, dt: number, y0: number, y1: number): void {
     const { g } = this;
     const s = sim.s;
     for (const q of this.stains) {
@@ -236,6 +277,11 @@ export class Renderer {
     for (let n = 0; n < BRIDGE.h; n++) {
       const r = BRIDGE.r + BRIDGE.h - 1 - n;
       if (n < s.bridge) this.tiles[n] = Math.min(1.6, this.tiles[n] + dt * 2.6);
+      if (HOLES.some((q) => q.r === r && q.c === BRIDGE.c)) {
+        // One row never loads. It shows once there are tiles on both sides.
+        if (n < s.bridge) { g.fillStyle = '#ffd447'; g.fillRect(BRIDGE.c * CELL, r * CELL - 5, BRIDGE.w * CELL, 5); g.fillRect(BRIDGE.c * CELL, (r + 1) * CELL, BRIDGE.w * CELL, 5); }
+        continue;
+      }
       if (!this.tiles[n] || r * CELL > y1 || r * CELL < y0 - CELL) continue;
       for (let c = 0; c < BRIDGE.w; c++) for (let q = 0; q < 4; q++) {
         const a = Math.max(0, Math.min(1, this.tiles[n] - chance(c, r, q) * 0.6));
@@ -333,7 +379,7 @@ export class Renderer {
 
   private gate(n: number, done: number): void {
     const { g } = this;
-    const q = STAGES[n].gate!;
+    const q = GATES[n]!;
     const x = q.c * CELL;
     const w = q.w * CELL;
     const h = 62 * (1 - this.sunk[n]);
@@ -343,7 +389,7 @@ export class Renderer {
     g.fillStyle = '#e9eef7'; g.fillRect(x, y, w, d);
     g.fillStyle = '#2f7de1'; g.fillRect(x, y, w, 22);
     g.fillStyle = '#fff'; g.font = `800 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillText(T.gates[n], x + 10, y + 12, w - 40);
+    g.fillText(T.gates[n] || T.shop.shop, x + 10, y + 12, w - 40);
     g.fillStyle = '#ff5a5f'; g.fillRect(x + w - 20, y + 5, 12, 12);
     g.fillStyle = '#b8c4d8'; g.fillRect(x + 14, y + 36, w - 28, 26);
     g.fillStyle = done >= 1 ? '#2f9e77' : '#f0a02f'; g.fillRect(x + 14, y + 36, (w - 28) * done, 26);
@@ -351,13 +397,61 @@ export class Renderer {
     g.fillText(`${Math.floor(done * 100)}%`, x + w / 2, y + 50);
   }
 
-  private pickup(kind: string, x: number, y: number): void {
+  private bolt(b: Bolt, mix: number): void {
+    const { g } = this;
+    const x = b.ox + (b.x - b.ox) * mix;
+    const y = b.oy + (b.y - b.oy) * mix;
+    if (b.kind === 'nade') {
+      g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 9, 4, 0, 0, TAU); g.fill();
+      itemIcon(g, 'nade', x, y - 12 - toss(b.t), 24);
+      return;
+    }
+    const { img, w, h } = this.guns[({ rocket: 'rocket', dart: 'dart', pin: 'pinMine', crawler: 'webCrawler' } as const)[b.kind]];
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 11, 5, 0, 0, TAU); g.fill();
+    g.save();
+    if (b.kind === 'pin') {
+      g.translate(x, y + 2);
+      g.drawImage(img, -w / 2, -h, w, h);
+      if (b.t < 14 && Math.floor(this.t * 3) % 2) { g.fillStyle = '#fff'; g.fillRect(-3, -h + 3, 6, 5); }
+    } else if (b.kind === 'crawler') {
+      g.translate(x, y - Math.abs(Math.sin(this.t * 18 + b.id)) * 4);
+      if (b.dx < 0) g.scale(-1, 1);
+      g.drawImage(img, -w / 2, -h + 3, w, h);
+    } else {
+      g.translate(x, y - 16);
+      g.rotate(b.kind === 'dart' ? this.t * 22 : Math.atan2(b.dy, b.dx));
+      g.drawImage(img, -w / 2, -h / 2, w, h);
+      if (b.kind === 'rocket') { g.fillStyle = '#ffd447'; g.fillRect(-w / 2 - 9 - Math.random() * 9, -4, 12, 8); }
+    }
+    g.restore();
+  }
+
+  private byte(b: State['bytes'][number], mix: number): void {
+    const { g } = this;
+    if (b.t < 3 && Math.floor(b.t * 8) % 2) return;
+    const x = b.ox + (b.x - b.ox) * mix;
+    const y = b.oy + (b.y - b.oy) * mix;
+    const z = b.n > 10 ? 20 : 14;
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 2, z * 0.5, z * 0.22, 0, 0, TAU); g.fill();
+    byteIcon(g, x, y - z * 0.6 - Math.abs(Math.sin(this.t * 4 + b.id)) * 4, z, b.id % 2 > 0);
+  }
+
+  private pickup(kind: string, x: number, y: number, near: boolean): void {
     const { g } = this;
     const b = Math.sin(this.t * 3 + x) * 3;
     g.fillStyle = '#0003'; g.beginPath(); g.ellipse(x, y + 4, 19, 8, 0, 0, TAU); g.fill();
     g.fillStyle = '#fff5dc66'; g.beginPath(); g.ellipse(x, y + 2, 24, 11, 0, 0, TAU); g.fill();
-    if (kind === 'freeze' || kind === 'wall') itemIcon(g, kind, x, y - 20 + b, 32);
-    else g.drawImage(this.guns[kind], x - 24, y - 26 + b, 50, 20);
+    if (isItem(kind)) itemIcon(g, kind, x, y - 20 + b, 32);
+    else {
+      const { img, w, h } = this.guns[kind as GunKind];
+      const z = Math.min(1.25, 46 / w);
+      g.drawImage(img, x - (w * z) / 2, y - 16 + b - (h * z) / 2, w * z, h * z);
+    }
+    if (!near) return;
+    // What it is, for whoever comes close: walking over it takes it.
+    const name = isItem(kind) ? T.items[kind] : T.guns[kind as GunKind];
+    g.font = `800 14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.lineJoin = 'round';
+    g.strokeStyle = '#1a0b24'; g.strokeText(name, x, y - 48); g.fillStyle = '#ffd447'; g.fillText(name, x, y - 48);
   }
 
   private fire(w: { x: number; y: number; dx: number; dy: number; t: number }): void {
@@ -377,6 +471,17 @@ export class Renderer {
     const x = p.ox + (p.x - p.ox) * mix;
     const y = p.oy + (p.y - p.oy) * mix;
     const mine = p.id === this.me && !!p.live;
+    if (p.pit) {
+      // Holding on by the edge they fell off.
+      g.save(); g.translate(p.bx, p.by); g.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(p.pit * 9));
+      const a = Math.atan2(y - p.by, x - p.bx);
+      g.translate(Math.cos(a) * 20, Math.sin(a) * 20 + 12);
+      g.beginPath(); g.rect(-30, -60, 60, 46); g.clip();
+      this.body(p.human ? this.team : this.ill, CAST.indexOf(p.hero), 0, 0, 1.1);
+      g.restore();
+      return;
+    }
+    const base = sim.level(x, y);
     const moving = Math.hypot(p.mx, p.my) > 0.1 && !p.down && !p.turn;
     const a = p.human ? p.aim : moving ? Math.atan2(p.my, p.mx) : p.aim;
     const dir = Math.abs(Math.cos(a)) > 0.72 ? (Math.cos(a) > 0 ? 1 : 2) : Math.sin(a) > 0 ? 0 : 3;
@@ -385,6 +490,8 @@ export class Renderer {
     const row = CAST.indexOf(p.hero);
     const z = 1.22 * (p.hero === 'pig' && p.human ? 1 + Math.min(0.2, p.kills * 0.005) : 1);
     const high = p.human && sim.over(x, y);
+    // Shadow and rings lie on whatever is below, the rest goes up with the feet.
+    g.save(); g.translate(0, -base);
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 19, 8, 0, 0, TAU); g.fill();
     if (mine) { g.strokeStyle = p.human ? '#fffdf5' : '#c8ff4a'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 1, 24, 11, 0, 0, TAU); g.stroke(); }
     // The ring of a player fills up until the gift is back.
@@ -393,6 +500,8 @@ export class Renderer {
       g.strokeStyle = full < 1 ? '#ff9d2e' : '#ffd447'; g.lineWidth = 5;
       g.beginPath(); g.ellipse(x, y + 1, 28, 13, 0, -Math.PI / 2, -Math.PI / 2 + TAU * full); g.stroke();
     }
+    g.restore();
+    g.save(); g.translate(0, -p.up);
     if (p.human && p.busy) { g.save(); g.translate(x, y); aura(g, p.hero, p.hero === 'shark' ? Math.atan2(p.dy, p.dx) : a, this.t); g.restore(); }
     g.save();
     g.translate(x, y + 3);
@@ -402,7 +511,6 @@ export class Renderer {
     if (p.human && p.busy && p.hero === 'opossum') { g.translate(0, -8); g.rotate(1.45); g.translate(0, 20); }
     if (p.human && p.busy && p.hero === 'frog') g.translate(0, -44 * Math.sin((p.busy / 0.4) * Math.PI));
     if (p.human && p.hid && !(p.busy && p.hero !== 'chameleon')) g.globalAlpha = mine ? 0.5 : 0.35;
-    if (p.leap) g.translate(0, -26 * Math.sin((p.leap / 0.34) * Math.PI));
     const gun = () => {
       if (!p.human) return;
       const kick = this.flash.has(p.id) ? 4 : 0;
@@ -411,8 +519,11 @@ export class Renderer {
       g.rotate(a);
       if (Math.cos(a) < 0) g.scale(1, -1);
       if (p.reload) g.rotate(0.7);
-      g.drawImage(this.guns[p.gun], -8, -8, 39, 15.6);
-      if (this.flash.has(p.id)) {
+      const { img, w, h } = this.guns[p.gun];
+      const swing = this.swings.get(p.id);
+      if (swing) g.rotate((swing / 0.22) * TAU);
+      g.drawImage(img, p.gun === 'wifiRouter' || p.gun === 'shield' || p.gun === 'webCrawler' ? 4 : -8, -h / 2, w, h);
+      if (this.flash.has(p.id) && this.barks(p.gun)) {
         g.fillStyle = '#fff3b0'; g.fillRect(30, -8, 13, 11); g.fillStyle = '#ffb21f'; g.fillRect(41, -5, 9, 5);
       }
       g.restore();
@@ -421,6 +532,11 @@ export class Renderer {
     const sick = !p.human && (!p.turn || Math.floor(p.turn * 12) % 2 === 0);
     this.body(sick ? this.ill : this.team, row, dir, step, z);
     if (dir !== 3 && !posing) gun();
+    if (p.human && p.gun === 'shield' && this.flash.has(p.id)) for (let n = 0; n < 2; n++) {
+      const q = orbit(sim.s.tick + mix, n);
+      const { img, w, h } = this.guns.shield;
+      g.drawImage(img, Math.cos(q) * ORBIT - w / 2, Math.sin(q) * ORBIT - 16 - h / 2, w, h);
+    }
     if (p.claw) {
       g.strokeStyle = '#fff'; g.lineWidth = 3;
       for (let i = -1; i < 2; i++) { g.beginPath(); g.arc(Math.cos(a) * 16 + i * 5, -24 + Math.sin(a) * 14, 13, -1.2, 0.8); g.stroke(); }
@@ -434,11 +550,16 @@ export class Renderer {
       g.fillStyle = '#1a0b24aa'; g.fillRect(x - 17, y - 58, 34, 6);
       g.fillStyle = '#ffd447'; g.fillRect(x - 16, y - 57, 32 * q, 4);
     }
+    g.restore();
     // A name shows which zombie was whom. In a crowd of teammates they would only cover each other.
     if (p.down || (p.human && !mine && sim.s.people.some((q) => q !== p && !q.escaped && Math.abs(q.x - p.x) < 62 && Math.abs(q.y - p.y) < 46))) return;
     g.font = `700 12.5px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.lineJoin = 'round';
-    g.strokeStyle = '#1a0b24cc'; g.strokeText(T.names[p.id], x, y - 68);
-    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(T.names[p.id], x, y - 68);
+    g.strokeStyle = '#1a0b24cc'; g.strokeText(T.names[p.id], x, y - p.up - 68);
+    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(T.names[p.id], x, y - p.up - 68);
+  }
+  /** Whether fire comes out of the front of it. */
+  barks(k: GunKind): boolean {
+    return k === 'rifle' || k === 'shotgun' || k === 'smg' || k === 'rocket' || k === 'lagGun' || fromShooter(k);
   }
   /** One picture of the sheet with its feet at 0, 0. Left is right in a mirror. */
   private body(sheet: CanvasImageSource, row: number, dir: number, step: number, z: number): void {
@@ -487,13 +608,15 @@ export class Renderer {
     g.fillStyle = '#ffffffcc'; g.fillRect(x - r + 3, y - r * 2.1 + 3, 5, r); g.fillRect(x - r, y - r * 2.1, r * 2, 3);
   }
 
-  private popup(z: Popup, mix: number): void {
+  private popup(sim: Sim, z: Popup, mix: number): void {
     const { g } = this;
     const x = z.ox + (z.x - z.ox) * mix;
-    const y = z.oy + (z.y - z.oy) * mix;
-    const f = z.claw ? 2 : Math.floor(z.walk * (z.kind === 1 ? 9 : 6)) % 2;
+    const base = z.oy + (z.y - z.oy) * mix;
+    const y = base - z.up;
+    // Getting ready to jump, they rock from side to side.
+    const f = z.off ? 1 : z.climb ? Math.floor(z.climb * 12) % 2 : z.claw ? 2 : Math.floor(z.walk * (z.kind === 1 ? 9 : 6)) % 2;
     const q = z.kind === 2 ? 1.75 : 1.35;
-    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, POPUPS[z.kind].r + 5, 7, 0, 0, TAU); g.fill();
+    g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, base - sim.level(x, base) + 1, POPUPS[z.kind].r + 5, 7, 0, 0, TAU); g.fill();
     g.save();
     g.translate(x, y + 3 - (f === 1 && !z.ice ? 2 : 0));
     if (z.slow && !z.ice && !z.daze) g.rotate(Math.sin(this.t * 40) * 0.07);
@@ -505,58 +628,68 @@ export class Renderer {
     else if (z.claw) { g.fillStyle = '#ff3d4d'; g.fillRect(x - 2.5, y - 39 * q - 12, 5, 9); g.fillRect(x - 2.5, y - 39 * q - 1, 5, 4); }
   }
 
-  private air(dt: number): void {
+  /** Time for everything that is only for the eye, whoever draws it. */
+  age(sim: Sim, dt: number): void {
+    this.t += dt;
+    if (this.click > 0) this.click += dt;
+    GATES.forEach((_, n) => { if (gateDone(sim.s, n) >= 1) this.sunk[n] = Math.min(1, this.sunk[n] + dt * 1.1); });
+    const live = <T extends { t: number }>(list: T[]): T[] => { for (const q of list) q.t -= dt; return list.filter((q) => q.t > 0); };
+    this.traces = live(this.traces);
+    for (const q of this.gifts) q.t += dt / FLASH;
+    this.gifts = this.gifts.filter((q) => q.t < 1);
+    for (const q of this.darts) {
+      q.t += dt / q.of;
+      if (q.t >= 1 && q.look === 'trash') { this.gifts.push({ x: q.to[0], y: q.to[1], hero: 'duck', a: 0, end: true, t: 0, id: 0 }); this.spill(q.to[0], q.to[1], 14, ['#3f8fd6', '#fff', '#ffd447'], 170, 6); }
+    }
+    this.darts = this.darts.filter((q) => q.t < 1);
+    for (const map of [this.swings, this.pose, this.flash]) for (const [id, t] of map) if (t - dt > 0) map.set(id, t - dt); else map.delete(id);
+    for (const b of this.bits) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.vz -= 520 * dt; b.z += b.vz * dt;
+      if (b.z < 0) { b.z = 0; b.vz *= -0.35; b.vx *= 0.6; b.vy *= 0.6; }
+    }
+    this.bits = live(this.bits);
+    for (const r of this.rings) r.r += (r.max - r.r) * (1 - Math.exp(-dt * 9));
+    this.rings = live(this.rings);
+  }
+
+  private air(): void {
     const { g } = this;
     for (const t of this.traces) {
-      g.strokeStyle = t.gun === 'shotgun' ? '#ffe9a8' : '#fff7d0';
-      g.lineWidth = t.gun === 'shotgun' ? 1.6 : 2.4;
-      g.globalAlpha = Math.max(0, t.t / 0.07);
+      const beam = t.gun === 'loadBeam';
+      g.strokeStyle = beam ? '#5dff8f' : traceColor(t.gun);
+      g.lineWidth = beam ? 60 * t.t : t.gun === 'shotgun' ? 1.6 : 2.4;
+      g.globalAlpha = Math.max(0, t.t / (beam ? 0.22 : 0.07));
       g.beginPath();
       for (const [x, y] of t.to) {
         // Only the far part of the way, so that shots look like they fly.
-        const a = 0.75 * (1 - t.t / 0.07);
+        const a = beam ? 0 : 0.75 * (1 - t.t / 0.07);
         g.moveTo(t.x + (x - t.x) * a, t.y + (y - 14 - t.y) * a);
         g.lineTo(x, y - 14);
       }
       g.stroke();
-      t.t -= dt;
     }
     g.globalAlpha = 1;
-    this.traces = this.traces.filter((t) => t.t > 0);
     for (const q of this.gifts) {
-      q.t += dt / FLASH;
       g.save(); g.translate(q.x, q.y); flash(g, q.hero, q.a, Math.min(1, q.t), q.end); g.restore();
     }
-    this.gifts = this.gifts.filter((q) => q.t < 1);
     for (const q of this.darts) {
-      q.t += dt / q.of;
       const v = Math.min(1, q.t);
       g.save();
       g.translate(q.x + (q.to[0] - q.x) * v, q.y - 16 + (q.to[1] - q.y) * v - (q.look === 'trash' ? 50 * Math.sin(v * Math.PI) : 0));
       g.rotate(q.look === 'heart' ? 0 : q.look === 'close' || q.look === 'trash' ? this.t * 14 : Math.atan2(q.to[1] - q.y, q.to[0] - q.x));
       missile(g, q.look);
       g.restore();
-      if (q.t >= 1 && q.look === 'trash') { this.gifts.push({ x: q.to[0], y: q.to[1], hero: 'duck', a: 0, end: true, t: 0, id: 0 }); this.spill(q.to[0], q.to[1], 14, ['#3f8fd6', '#fff', '#ffd447'], 170, 6); }
     }
-    this.darts = this.darts.filter((q) => q.t < 1);
-    for (const [id, t] of this.pose) if (t - dt > 0) this.pose.set(id, t - dt); else this.pose.delete(id);
     for (const b of this.bits) {
-      b.t -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vz -= 520 * dt; b.z += b.vz * dt;
-      if (b.z < 0) { b.z = 0; b.vz *= -0.35; b.vx *= 0.6; b.vy *= 0.6; }
       g.fillStyle = b.color;
       const q = b.size * Math.min(1, b.t * 4);
       g.fillRect(b.x - q / 2, b.y - b.z - q / 2, q, q);
     }
-    this.bits = this.bits.filter((b) => b.t > 0);
     for (const r of this.rings) {
-      r.t -= dt;
-      r.r += (r.max - r.r) * (1 - Math.exp(-dt * 9));
       g.strokeStyle = r.color; g.globalAlpha = Math.max(0, Math.min(1, r.t * 2.2)); g.lineWidth = 9;
       g.beginPath(); g.ellipse(r.x, r.y - 8, r.r, r.r * 0.86, 0, 0, TAU); g.stroke();
     }
     g.globalAlpha = 1;
-    this.rings = this.rings.filter((r) => r.t > 0);
-    for (const [id, t] of this.flash) if (t - dt > 0) this.flash.set(id, t - dt); else this.flash.delete(id);
   }
 
   /** The blue screen that eats the page from below. */
@@ -602,7 +735,7 @@ export class Renderer {
   private guide(sim: Sim, me: Person, demo: boolean): void {
     if (demo || me.escaped || me.turn || me.down) return;
     const s = sim.s;
-    let v: [number, number];
+    let v: [number, number, unknown?];
     if (!me.human) v = sim.along(sim.scents, me.x, me.y);
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
     else if (s.phase === 'board' && Math.hypot(PAD.x - me.x, PAD.y - me.y) > PAD.r) v = [PAD.x - me.x, PAD.y - me.y];
@@ -620,10 +753,9 @@ export class Renderer {
     g.beginPath(); g.moveTo(13, 0); g.lineTo(-8, -11); g.lineTo(-3, 0); g.lineTo(-8, 11); g.closePath(); g.stroke(); g.fill();
     g.restore();
   }
-  private way = 0;
-  private turnTo(a: number): void {
-    const d = ((((a - this.way + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
-    this.way += d * 0.14;
+  way = 0;
+  turnTo(a: number): void {
+    this.way += angDiff(a, this.way) * 0.14;
   }
 
   /** The strip on top: everybody's head, and how far everybody is. */
@@ -669,6 +801,7 @@ export class Renderer {
   }
 }
 
+let nadeImg: HTMLCanvasElement | null = null;
 export function itemIcon(g: CanvasRenderingContext2D, kind: string, x: number, y: number, z: number): void {
   g.save();
   g.translate(x, y);
@@ -679,6 +812,10 @@ export function itemIcon(g: CanvasRenderingContext2D, kind: string, x: number, y
     g.beginPath(); g.roundRect(-13, -13, 26, 26, 7); g.stroke(); g.fill();
     g.lineWidth = 2.6; g.strokeStyle = '#2a9ccb';
     for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; g.beginPath(); g.moveTo(Math.cos(a) * 9, Math.sin(a) * 9); g.lineTo(-Math.cos(a) * 9, -Math.sin(a) * 9); g.stroke(); }
+  } else if (kind === 'nade') {
+    nadeImg ??= shooterPic('nade');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(nadeImg, -13, -15, 26, 30);
   } else {
     g.fillStyle = '#e8483f'; g.strokeStyle = '#5a1420'; g.lineWidth = 3;
     g.beginPath(); g.roundRect(-13, -13, 26, 26, 7); g.stroke(); g.fill();

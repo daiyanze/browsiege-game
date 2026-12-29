@@ -110,7 +110,7 @@ try {
   await tap(px, py);
   d = await dbg();
   check('tapping a card starts the run', d.tide.phase === 'fight' && d.tide.arms[0] === 'pistol1');
-  check('the sound may start', await game.evaluate(() => window.__browsiege.audio.ctx?.state === 'running'));
+  check('the sound may start', await game.evaluate(() => window.__browsiege.audio.c?.state === 'running'));
 
   const W = d.tide.area.w;
   const Y = d.tide.area.h - 60;
@@ -235,7 +235,7 @@ try {
 
   // The heart: colour and filling say how much is left, and only the last tenth moves.
   const hearts = await open('iPhone 13');
-  await hearts.game.evaluate(() => { const g = window.__browsiege; cancelAnimationFrame(g.raf); for (const k of ['KeyE', 'Digit2']) { g.input.pressed.add(k); g.layer.update(0.016); g.input.pressed.clear(); } });
+  await hearts.game.evaluate(() => { const g = window.__browsiege; g.loop.stop(); for (const k of ['KeyE', 'Digit2']) { g.input.pressed.add(k); g.layer.update(0.016); g.input.pressed.clear(); } });
   const seen = [];
   for (const hp of [100, 65, 35, 18, 9]) {
     seen.push(await hearts.game.evaluate((v) => {
