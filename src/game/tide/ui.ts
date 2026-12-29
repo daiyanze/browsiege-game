@@ -477,7 +477,11 @@ export class TideUi {
         div('figure', e).append(art(h.pic, h.pic.w * z, h.pic.h * z));
         // Six in a row leave no room for names on a phone. The one picked is named below.
         if (this.touch) e.setAttribute('aria-label', h.name);
-        else div('', e, h.name);
+        else {
+          const name = div('', e, h.name);
+          // Long names in smaller letters, so that they fit.
+          if (h.name.length > 11) name.style.fontSize = Math.floor(110 / h.name.length) + 'px';
+        }
         this.hot.push({ el: e, key: 'hero:' + h.id });
       }
       const more = div('trick', box);

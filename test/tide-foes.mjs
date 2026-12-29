@@ -62,30 +62,58 @@ try {
   });
   const run = (fn) => page.evaluate(`(() => { const { g, t, step, press, stage, foe } = window.kit; return (${fn})(); })()`);
 
-  // ---- one of its own for every wave -------------------------------------------------
+  // ---- one of two for every wave -------------------------------------------------------
+  // Which of the two comes hangs on the seed alone. `side` starts wave n with one or the other.
   const own = await run(() => {
-    const seen = {};
-    for (let n = 1; n <= 30; n++) {
+    const at = (n, seed) => {
       stage(n);
+      t.seed = seed;
       t.startWave();
-      for (const k of new Set(t.queue.map((q) => q.kind))) (seen[k] ||= []).push(n);
+      return [...new Set(t.queue.map((q) => q.kind))].sort().join();
+    };
+    const ways = [];
+    const seeds = [];
+    for (let n = 1; n <= 30; n++) {
+      const got = [];
+      seeds.push([]);
+      for (let s = 1; s < 60; s++) {
+        const w = at(n, s);
+        if (!got.includes(w)) {
+          got.push(w);
+          seeds[n - 1].push(s);
+        }
+      }
+      ways.push(got);
     }
-    return seen;
+    window.kit.seeds = seeds;
+    return { ways, same: at(7, 5) === at(7, 5) };
   });
-  const alone = new Set(Object.values(own).filter((w) => w.length === 1).map((w) => w[0]));
-  const crowds = { 11: 'autoUpdate', 14: 'pageLoad', 18: 'helpChat', 22: 'payWall', 26: 'privateTab' };
-  const without = Array.from({ length: 30 }, (_, i) => i + 1).filter((n) => !alone.has(n) && own[crowds[n]]?.[0] !== n);
-  check('every wave has a special foe that no earlier wave had', without.length === 0, without.join());
-  const fifth = [5, 10, 15, 20, 25, 30].map((n) => ['wheel', 'boss', 'endlessFeed', 'setupWizard', 'spamStorm', 'popKing'].find((k) => own[k]?.includes(n)));
-  check('the big ones at every fifth wave are six different ones', new Set(fifth).size === 6 && !fifth.includes(undefined), fifth.join());
+  check('each wave comes in one of two ways, and a seed always gives the same one', own.ways.every((w) => w.length === 2) && own.same, own.ways.map((w) => w.length).join());
+  const crowds = { 11: ['autoUpdate', 'fillText'], 14: ['pageLoad', 'fakeMouse'], 18: ['helpChat', 'loudAd'], 22: ['payWall', 'lowPower'], 26: ['privateTab', 'toolTip'] };
+  const stars = own.ways.map(([a, b]) => [a, b].map((w, i) => w.split(',').filter((k) => ![b, a][i].split(',').includes(k)).join()));
+  const lone = stars.filter((_, i) => !crowds[i + 1]).flat();
+  check('in every wave they differ in one foe, and all of these are different', lone.length === 50 && new Set(lone).size === 50 && lone.every((k) => k && !k.includes(',')) && Object.entries(crowds).every(([n, k]) => stars[n - 1].slice().sort().join() === k.slice().sort().join()), JSON.stringify(stars));
+  const fair = await run(() => {
+    let n = 0;
+    for (let s = 0; s < 40; s++) for (let w = 1; w <= 30; w += 3) {
+      t.seed = s * 7919;
+      t.wave = w - 1;
+      t.startWave();
+      n += t.queue.some((q) => ['dateBook', 'trashCan', 'survey', 'trapSub', 'zoomLens', 'zipPack', 'mixLang', 'badCert', 'sendAway'].includes(q.kind));
+    }
+    return n;
+  });
+  // Nine of the ten waves asked have one of these on one side; the tenth is the crowd of wave 22.
+  check('about half of the time it is the new one', fair > 120 && fair < 240, String(fair));
 
   const all = await run(() => {
     const bad = [];
-    for (let n = 1; n <= 30; n++) {
+    for (let n = 1; n <= 30; n++) for (const seed of window.kit.seeds[n - 1]) {
       stage(n);
+      t.seed = seed;
       t.startWave();
       t.maxHp = t.hp = 1e6;
-      step(14);
+      step(12);
       const a = t.area;
       if (!t.foes.length) bad.push(`${n}: nobody`);
       for (const f of t.foes) {
@@ -93,11 +121,11 @@ try {
         else if (/[A-Z]/.test(f.kind) && f.kind !== 'textTrain' && f.kind !== 'chatLine' && (Math.abs(f.x - a.x - a.w / 2) > a.w || Math.abs(f.y - a.y - a.h / 2) > a.h)) bad.push(`${n}: ${f.kind} is far off`);
       }
       if (!Number.isFinite(t.hp)) bad.push(`${n}: no health`);
-      g.render?.();
+      g.renderer.draw(g);
     }
     return bad;
   });
-  check('all 30 waves run for a while', all.length === 0, all.slice(0, 5).join('; '));
+  check('all 30 waves run for a while, both ways', all.length === 0, all.slice(0, 5).join('; '));
 
   // ---- the crowds from wave 11 on ----------------------------------------------------
   const late = await run(() => {

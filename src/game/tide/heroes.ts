@@ -3,71 +3,17 @@
 // their pictures assets/heroes.
 import { COLORS, angDiff, clamp, dist } from '../types';
 import { HAND_Z } from '../render';
-import { PlayerArt } from '../../pack';
 import { Dir } from '../sprites';
-import { HERO_ART } from '../generated/hero-art';
-import { Pic } from './art';
-import { BITE, BOUNCE, CLONE, CRY, HOOK, HeroId, LIKES, RAM, SLIME, SPIKES, TRASH } from './data';
+import { BITE, BOUNCE, CLONE, CRY, HOOK, LIKES, RAM, SLIME, SPIKES, TRASH } from './data';
 import { Rect, thrown } from './arms';
 import { LastActs } from './heroes-last';
 import { MoreActs } from './heroes-more';
+import { NewActs } from './heroes-new';
 import type { Foe, Shot, Tide } from './tide';
 
-const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const INK = '#0b0f1a';
-const arts = new Map<string, PlayerArt>();
 
-/** A hero's look. Null for the badger, who wears whatever the player has chosen. */
-export function heroArt(id: HeroId): PlayerArt | null {
-  if (id === 'badger') return null;
-  let art = arts.get(id);
-  if (!art) arts.set(id, (art = unpack(HERO_ART[id])));
-  return art;
-}
-
-/** Undoes what genHeroArt() in build.mjs did: pairs of a colour and how often it follows. */
-function unpack(a: (typeof HERO_ART)[keyof typeof HERO_ART]): PlayerArt {
-  const rows = a.frames.map((s) => {
-    let all = '';
-    for (let i = 0; i < s.length; i += 2) all += s[i].repeat(CHARS.indexOf(s[i + 1]) + 1);
-    return Array.from({ length: a.h }, (_, y) => all.slice(y * a.w, (y + 1) * a.w));
-  });
-  const { down, right, up } = a.dirs;
-  const n = rows.length;
-  const flip = (i: number) => rows.push(rows[i].map((r) => [...r].reverse().join(''))) - 1;
-  const twin = new Map<number, number>();
-  const left = (i: number) => twin.get(i) ?? (twin.set(i, flip(i)), rows.length - 1);
-  const art = { w: a.w, h: a.h, scale: a.scale, anchor: a.anchor as [number, number], palette: a.palette, frames: rows, dirs: { down, right, up, left: { idle: left(right.idle), walk: right.walk.map(left), attack: left(right.attack) } } };
-  if (rows.length <= n) throw new Error('hero without a side');
-  return art as PlayerArt;
-}
-
-const portraits = new WeakMap<PlayerArt, Pic>();
-
-/** The figure as it stands, cut out close, for its card. */
-export function portrait(art: PlayerArt): Pic {
-  let pic = portraits.get(art);
-  if (pic) return pic;
-  const rows = art.frames[art.dirs.down.idle];
-  const used = rows.map((r, y) => (/[^.]/.test(r) ? y : -1)).filter((y) => y >= 0);
-  const x0 = Math.min(...rows.map((r) => r.search(/[^.]/)).filter((x) => x >= 0));
-  const x1 = Math.max(...rows.map((r) => r.trimEnd().replace(/\.+$/, '').length));
-  const y0 = used[0];
-  const img = document.createElement('canvas');
-  img.width = x1 - x0;
-  img.height = used[used.length - 1] - y0 + 1;
-  const c = img.getContext('2d')!;
-  for (let y = 0; y < img.height; y++) {
-    for (let x = 0; x < img.width; x++) {
-      const ch = rows[y + y0][x + x0];
-      if (ch === '.') continue;
-      c.fillStyle = art.palette[CHARS.indexOf(ch)];
-      c.fillRect(x, y, 1, 1);
-    }
-  }
-  portraits.set(art, (pic = { img, w: img.width, h: img.height }));
-  return pic;
-}
+export { heroArt, portrait } from './hero-looks';
 
 interface Clone {
   x: number;
@@ -115,10 +61,13 @@ export class HeroAct {
   readonly more: MoreActs;
   /** The fourth. */
   readonly last: LastActs;
+  /** The second thirty-six. */
+  readonly fresh: NewActs;
 
   constructor(private m: Tide) {
     this.more = new MoreActs(m, this);
     this.last = new LastActs(m, this);
+    this.fresh = new NewActs(m, this);
   }
 
   clear(): void {
@@ -133,24 +82,26 @@ export class HeroAct {
     this.trail = [];
     this.more.clear();
     this.last.clear();
+    this.fresh.clear();
   }
 
   /** Extra speed right now. */
   get rush(): number {
-    return (this.run >= RAM.after ? RAM.speed : 0) + this.more.rush;
+    return (this.run >= RAM.after ? RAM.speed : 0) + this.more.rush + this.fresh.rush;
   }
 
   /** The player took a blow. */
   hurt(): void {
     this.run = 0;
-    if (this.m.hero === 'puffer') this.burst(SPIKES.hurt);
+    if (this.m.role === 'puffer') this.burst(SPIKES.hurt);
     this.more.hurt();
     this.last.hurt();
+    this.fresh.hurt();
   }
 
   /** Bytes were picked up. */
   found(n: number): void {
-    if (this.m.hero === 'raccoon') this.bytes = Math.min(TRASH.every * 3, this.bytes + n);
+    if (this.m.role === 'raccoon') this.bytes = Math.min(TRASH.every * 3, this.bytes + n);
     this.last.eat(n);
   }
 
@@ -161,7 +112,7 @@ export class HeroAct {
 
   step(dt: number): void {
     this.cd -= dt * (1 + this.m.stat('haste') + this.m.early());
-    switch (this.m.hero) {
+    switch (this.m.role) {
       case 'croc':
         return this.bite(dt);
       case 'fox':
@@ -185,6 +136,7 @@ export class HeroAct {
       default:
         this.more.step(dt);
         this.last.step(dt);
+        this.fresh.step(dt);
     }
   }
 
@@ -555,6 +507,7 @@ export class HeroAct {
   ground(c: CanvasRenderingContext2D): void {
     this.more.ground(c);
     this.last.ground(c);
+    this.fresh.ground(c);
     for (const s of this.trail) {
       const k = Math.min(1, (SLIME.secs - s.t) / 1.2);
       c.globalAlpha = 0.62 * k;
@@ -567,7 +520,7 @@ export class HeroAct {
     c.fillStyle = '#efffc0';
     for (let i = 0; i < this.trail.length; i += 3) c.fillRect(this.trail[i].x - 7 + ((i * 5) % 11), this.trail[i].y - 5, 5, 3);
     c.globalAlpha = 1;
-    if (this.m.hero !== 'flamingo' || !this.calm) return;
+    if (this.m.role !== 'flamingo' || !this.calm) return;
     // The spotlight fills up while it poses.
     const p = this.m.g.player;
     c.strokeStyle = '#ff5c9e';
@@ -581,6 +534,7 @@ export class HeroAct {
     const { g } = this.m;
     this.more.standing(add);
     this.last.standing(add);
+    this.fresh.standing(add);
     for (const c of this.clones) {
       // The last second blinks.
       if (c.t < 1 && Math.floor(c.t * 10) % 2) continue;
@@ -598,6 +552,7 @@ export class HeroAct {
     for (const b of this.bites) this.drawBite(c, b.x, b.y - HAND_Z + 4, b.t / 0.22);
     this.more.above(c);
     this.last.above(c);
+    this.fresh.above(c);
     this.drawCries(c);
     this.drawButton(c);
     const h = this.hook;
