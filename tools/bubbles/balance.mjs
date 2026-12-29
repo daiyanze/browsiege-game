@@ -1,0 +1,28 @@
+// Lets the computer play and says how it goes. It is no measure of real people.
+// node tools/bubbles/balance.mjs [matches] [clear|haul] [four|two|solo] [level 0-2] [level of the player's stand-in] [map, -1 for any]
+import { build } from 'esbuild';
+const res = await build({ stdin: { contents: "export * from './src/bubbles/sim';export * from './src/bubbles/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, HZ, styleOf } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const [N = 20, mode = 'clear', sides = 'four', level = 1, alone = level, map = -1] = process.argv.slice(2).map((v) => (isNaN(v) ? v : +v));
+const n = { rounds: 0, secs: 0, shut: 0, draws: 0, hung: 0, self: 0, mate: 0, freed: 0, out: 0, sent: 0, boxes: 0, items: 0, score: 0, dur: [], won: {} };
+const styles = {}; let ticks = 0; const t0 = performance.now(); let stuck = 0;
+for (let i = 0; i < N; i++) {
+  const sim = new Sim({ seed: 100 + i * 37, mode, sides, map, level, hero: 'badger' }, alone);
+  let from = 0;
+  while (sim.s.phase !== 'over' && sim.s.tick < 3000 * HZ) {
+    const clock = sim.s.clock; sim.step(); ticks++;
+    for (const e of sim.events) {
+      if (e.e === 'hung') { n.hung++; if (e.by === e.id) n.self++; else if (sim.s.people[e.by].team === sim.s.people[e.id].team) n.mate++; }
+      if (e.e === 'freed') n.freed++; if (e.e === 'out') n.out++; if (e.e === 'send') n.sent++; if (e.e === 'box') n.boxes++; if (e.e === 'item') n.items++; if (e.e === 'score') n.score++;
+      if (e.e === 'round' || e.e === 'over') { n.rounds++; n.dur.push(sim.s.clock / HZ); if (sim.s.shut) n.shut++; if (e.team < 0) n.draws++; }
+    }
+  }
+  if (sim.s.phase !== 'over') stuck++;
+  n.won[sim.s.won] = (n.won[sim.s.won] || 0) + 1;
+  for (const p of sim.s.people) { const k = (styles[styleOf(p.hero)] ||= [0, 0]); k[0]++; k[1] += p.team === sim.s.won; }
+}
+n.dur.sort((a, b) => a - b);
+const r = (v) => (v / n.rounds).toFixed(1);
+console.log(`${N} ${mode} ${sides} level ${level}/${alone} map ${map}: ${n.rounds} rounds, median ${n.dur[n.dur.length >> 1].toFixed(0)} s (${n.dur[0].toFixed(0)} to ${n.dur.at(-1).toFixed(0)}), page closed in ${n.shut}, draws ${n.draws}, endless ${stuck}`);
+console.log(`a round: sent ${r(n.sent)}, boxes ${r(n.boxes)}, items ${r(n.items)}, hung ${r(n.hung)} (own ${r(n.self)}, mate ${r(n.mate)}), freed ${r(n.freed)}, out ${r(n.out)}, scored ${r(n.score)}; won by team ${JSON.stringify(n.won)}; ${(((performance.now() - t0) * 1000) / ticks).toFixed(0)} us a tick`);
+console.log('won by style', Object.entries(styles).map(([k, [a, b]]) => `${k} ${((b / a) * 100).toFixed(0)}% of ${a}`).join(', '));
