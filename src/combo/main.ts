@@ -1,7 +1,7 @@
 // The page around a round: clock, keys, fingers, panels. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
-import { Keys, Loop, Thumbs, keepText, keptText, onPress } from '../engine';
+import { Keys, Loop, Menu, Pad, Thumbs, keepText, keptText, onPress } from '../engine';
 import type { HeroId } from '../content/cast';
 import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, mainKey, type Combo, type Key } from './data';
 import { Demos } from './demo';
@@ -43,6 +43,21 @@ const keys = new Keys<(typeof MAP)[keyof typeof MAP]>(MAP, () => mode === 'play'
 /** Every place on the stage is good for the stick, and the buttons are not on it. */
 const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!touch) { touch = true; device(); } }, 56, 1);
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
+/** The four buttons under the right thumb are the four places for skills. */
+const FACES = ['south', 'east', 'west', 'north'] as const;
+const pad = new Pad<'1' | '2' | '3' | '4' | 'drop'>({ south: '1', east: '2', west: '3', north: '4', l1: 'drop', l2: 'drop' }, () => mode === 'play', (lost) => {
+  if (pad.active) { touch = false; sound.wake(); }
+  device();
+  if (lost && mode === 'play') pause();
+});
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode === 'pause' ? 'paused' : mode)), () => { if (mode === 'pause') resume(); else if (mode === 'done') home(); });
+/** What the buttons mean outside of the fight. */
+function command(dt: number): void {
+  pad.read();
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); else start(); }
+  else if (pad.pressed('view')) mute();
+  else menu.read(dt);
+}
 /** What the keys mean outside of the fight. */
 onPress((e) => {
   if (touch) { touch = false; device(); }
@@ -50,7 +65,7 @@ onPress((e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && resume();
   if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode !== 'play' && start();
 });
-const letGo = () => { keys.clear(); thumbs.clear(); cast = -1; drop = false; };
+const letGo = () => { keys.clear(); pad.clear(); thumbs.clear(); cast = -1; drop = false; };
 addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 /** Buttons in the fight act on the press, and with a second finger too. */
@@ -59,7 +74,7 @@ function press(el: HTMLElement, fn: () => void): void {
 }
 
 /** A key for a skill does what its button does. Before the panels look at `cast`. */
-function keyed(): void { for (let n = 0; n < SLOTS; n++) if (keys.hit(`${n + 1}` as '1')) cast = n; }
+function keyed(): void { for (let n = 0; n < SLOTS; n++) if (keys.hit(`${n + 1}` as '1') || pad.hit(`${n + 1}` as '1')) cast = n; }
 function read(): Input {
   const i = idle();
   i.mx = +keys.down('right') - +keys.down('left');
@@ -70,11 +85,17 @@ function read(): Input {
     const d = Math.hypot(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); i.mx = (dx / d) * v; i.my = (dy / d) * v; }
   }
+  if (pad.active && !i.mx && !i.my) {
+    const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
+    const d = Math.max(1, Math.hypot(x, y));
+    i.mx = x / d; i.my = y / d;
+  }
   i.cast = cast;
-  i.drop = drop || keys.hit('drop');
+  i.drop = drop || keys.hit('drop') || pad.hit('drop');
   cast = -1;
   drop = false;
   keys.flush();
+  pad.flush();
   return i;
 }
 
@@ -112,7 +133,7 @@ function hear(events: GameEvent[]): void {
     switch (e.t) {
       case 'wave': banner(T.foesCome, T.stage(e.n + 1, sim.s.run), 'bad'); break;
       case 'fell': banner(T.bossFell(T.bosses[lastBoss].name), T.restSub, 'good', 2.6, 6); break;
-      case 'stage': { const [name, hint] = T.levels[sim.s.level % 100]; keepText(SAVED, sim.save()); pages.push(() => banner(`${T.levelN(e.n + 1)}：${name}`, hint, 'good', 3.4, 2)); break; }
+      case 'stage': { const [name, hint] = T.levels[sim.s.level % 100]; keepText(SAVED, sim.save()); pages.push(() => banner(`${T.levelN(e.n + 1)}${T.colon}${name}`, hint, 'good', 3.4, 2)); break; }
       case 'rest': banner(T.rest, T.restSub, 'good', 1.8); break;
       case 'boss': { lastBoss = sim.s.boss!.kind; const { name, sub } = T.bosses[lastBoss]; banner(name, sub, 'bad', 3.2, 3); break; }
       case 'move': banner(...T.moves[e.what], 'bad', 2, 4); break;
@@ -122,10 +143,10 @@ function hear(events: GameEvent[]): void {
       case 'late': banner(T.late, '', 'bad', 2, 5); break;
       case 'call': banner(T.call, '', 'bad', 1.8, 2); break;
       case 'locked': mine ? banner(T.youLocked, T.youLockedSub, 'bad', 3, 6) : banner(T.locked(nameOf(e.id)), T.lockedSub, 'bad', 3, 3); break;
-      case 'fall': mine ? banner(T.youFell, T.youFellSub, 'bad', 4, 7) : banner(T.fell(nameOf(e.id)), T.lockedSub.split('，')[0].replace('解开', '拉起来'), 'bad', 2.4, 2); if (mine) navigator.vibrate?.(200); break;
+      case 'fall': mine ? banner(T.youFell, T.youFellSub, 'bad', 4, 7) : banner(T.fell(nameOf(e.id)), T.fellSub, 'bad', 2.4, 2); if (mine) navigator.vibrate?.(200); break;
       case 'made': if (mine) {
         const [name, does] = T.skills[e.combo];
-        banner(T.got(name, e.level), e.lost ? T.lost(T.skills[e.lost][0]) : told ? does : T.first(touch), 'good', 3, 2);
+        banner(T.got(name, e.level), e.lost ? T.lost(T.skills[e.lost][0]) : told ? does : pad.active ? pad.fill(T.firstPad) : T.first(touch), 'good', 3, 2);
         told = true;
       } break;
       case 'key': if (mine && sim.s.people[0].keys.length === 2 && !told) banner(T.third, '', '', 4, 1); break;
@@ -187,7 +208,7 @@ function hud(): void {
     $('fill').style.width = `${Math.max(0, share) * 100}%`;
   } else {
     $('meter').hidden = true;
-    text($('what'), s.phase === 'prep' ? (s.t <= 3 ? T.ready : T.prep) : s.phase === 'rest' ? `${T.stage(s.stage + 1, s.run)}，${bossAt(s.stage) ? T.restBoss : T.restSub} ${Math.ceil(s.t)}` : s.phase === 'wave' ? `${T.stage(s.stage + 1, s.run)}，${T.left(s.foes.length + s.queue.length)}` : '');
+    text($('what'), s.phase === 'prep' ? (s.t <= 3 ? T.ready : T.prep) : s.phase === 'rest' ? `${T.stage(s.stage + 1, s.run)}${T.comma}${bossAt(s.stage) ? T.restBoss : T.restSub} ${Math.ceil(s.t)}` : s.phase === 'wave' ? `${T.stage(s.stage + 1, s.run)}${T.comma}${T.left(s.foes.length + s.queue.length)}` : '');
   }
   for (let i = 0; i < SLOTS; i++) {
     const el = $('skills').children[i] as HTMLElement;
@@ -199,7 +220,7 @@ function hud(): void {
       g.clearRect(0, 0, 96, 96);
       name.textContent = k ? T.skills[k.id][0] : T.emptySlot;
       lv.textContent = k ? '●'.repeat(k.level) + '○'.repeat(MAX_LEVEL - k.level) : '';
-      el.setAttribute('aria-label', k ? `${T.skills[k.id][0]}，${T.skills[k.id][1]}` : T.emptySlot);
+      el.setAttribute('aria-label', k ? `${T.skills[k.id][0]}${T.colon}${T.skills[k.id][1]}` : T.emptySlot);
       el.title = k ? T.skills[k.id][1] : '';
       if (!k) return;
       skillIcon(g, k.id, 96);
@@ -231,7 +252,7 @@ function show(id: string | null): void {
 function choose(h: HeroId): void {
   hero = h;
   HEROES.forEach((x, n) => $('cast').children[n].setAttribute('aria-pressed', String(x.id === h)));
-  text($('role'), `${T.role[HEROES.find((x) => x.id === h)!.key]}，${T.roleMore}`);
+  text($('role'), `${T.role[HEROES.find((x) => x.id === h)!.key]}${T.stop}${T.roleMore}`);
 }
 function pick(n: number): void {
   run = n;
@@ -277,7 +298,7 @@ function begin(): void {
   for (const k in drawn) delete drawn[k];
   letGo();
   buildTeam();
-  told = false;
+  told = sim.s.people[0].skills.length > 0;
   endIn = bannerFor = 0;
   loop.reset();
   mode = 'play';
@@ -287,7 +308,7 @@ function begin(): void {
   (document.activeElement as HTMLElement | null)?.blur();
   pages = [];
   const [name, hint] = T.levels[sim.s.level % 100];
-  banner(`${T.levelN(sim.s.stage + 1)}：${name}`, sim.s.stage ? hint : `${T.prepBig}，${T.prepSub}`, '', 5);
+  banner(`${T.levelN(sim.s.stage + 1)}${T.colon}${name}`, sim.s.stage ? hint : `${T.prepBig}${T.comma}${T.prepSub}`, '', 5);
 }
 function pause(): void { mode = 'pause'; show('paused'); $('resume').focus(); }
 function resume(): void { letGo(); mode = 'play'; show(null); (document.activeElement as HTMLElement | null)?.blur(); }
@@ -300,8 +321,8 @@ function finish(): void {
   $('done').className = `panel ${won ? 'won' : 'lost'}`;
   text($('verdict'), won ? T.won : T.lostTitle);
   const f = sim.bossFoe();
-  let story = won ? T.wonStory(s.run, T.time(secs)) : T.lostWave(s.stage + 1, s.run) + (f ? T.lostBoss(T.bosses[s.boss!.kind].name, Math.ceil((f.hp / f.max) * 100)) : '');
-  if (won) { const best = Math.min(secs, +(keptText(`combo-best-${s.run}`) || Infinity)); keepText(`combo-best-${s.run}`, String(best)); story += T.best(T.time(best)); }
+  let story = won ? T.wonStory(s.run, T.time(secs)) : T.lostWave(s.stage + 1, s.run) + (f ? T.gap + T.lostBoss(T.bosses[s.boss!.kind].name, Math.ceil((f.hp / f.max) * 100)) : '');
+  if (won) { const best = Math.min(secs, +(keptText(`combo-best-${s.run}`) || Infinity)); keepText(`combo-best-${s.run}`, String(best)); story += T.gap + T.best(T.time(best)); }
   text($('story'), story);
   const body = $('score');
   body.textContent = '';
@@ -310,7 +331,7 @@ function finish(): void {
   body.append(head);
   for (const p of s.people) {
     const tr = make('tr', p.id === 0 ? 'me' : '');
-    for (const w of [p.id === 0 ? `${T.heroes[p.hero]}（${T.you}）` : T.heroes[p.hero]!, Math.round(p.dealt), Math.round(p.healed), p.raised]) tr.append(make('td', '', String(w)));
+    for (const w of [p.id === 0 ? T.meYou(T.heroes[p.hero]!) : T.heroes[p.hero]!, Math.round(p.dealt), Math.round(p.healed), p.raised]) tr.append(make('td', '', String(w)));
     body.append(tr);
   }
   if (won) keepText(SAVED, '');
@@ -339,7 +360,7 @@ function tickFrame(dt: number): void {
   }
   art.draw(sim, mode === 'pause' ? 0 : dt, loop.between, mode === 'title' ? { x: 550, y: 380 } : null);
 }
-const loop = new Loop((dt) => { demos.tick(dt); tickFrame(dt); }, HZ);
+const loop = new Loop((dt) => { command(dt); demos.tick(dt); tickFrame(dt); }, HZ);
 function fit(): void {
   const on = document.body.classList.contains('playing');
   // Panels above and below do not cover the page.
@@ -349,11 +370,24 @@ function fit(): void {
   art.size(innerWidth, innerHeight, top, low);
   demos.fit();
 }
-function device(): void { document.body.classList.toggle('touch', touch); text($('help'), touch ? T.touchHelp : T.keysHelp); if (art) fit(); }
+function device(): void {
+  document.body.classList.toggle('touch', touch);
+  document.body.classList.toggle('gamepad', pad.active);
+  text($('help'), touch ? T.touchHelp : pad.active ? pad.fill(T.padHelp) : T.keysHelp);
+  text($('drop'), pad.active ? `${pad.cap('l1')} ${T.drop}` : T.drop);
+  Array.from($('skills').children).forEach((b, n) => text(b.querySelector('i')!, pad.active ? pad.cap(FACES[n]) : String(n + 1)));
+  if (art) fit();
+}
 
 for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
 $('pause').setAttribute('aria-label', T.paused);
 stage.setAttribute('aria-label', T.title);
+$('name').setAttribute('aria-label', T.title);
+$('name').append(...(T.gap ? T.title.split(' ') : Array.from(T.title)).map((s) => make('span', '', s)));
+// On the website, <html data-hall> says where the list of games is.
+{ const { hall } = document.documentElement.dataset; for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; } }
+// An iPhone sends no touch into a framed page that listens on its window alone. This need not do anything.
+document.body.addEventListener('touchstart', () => {}, { passive: true });
 
 const img = new Image();
 img.onload = () => {
@@ -372,6 +406,7 @@ img.onload = () => {
     k.width = k.height = 64;
     cap(k.getContext('2d')!, key, 32, 30, 50);
     b.append(c, make('b', '', T.heroes[id]!), k);
+    b.setAttribute('aria-label', T.heroes[id]!);
     b.addEventListener('click', () => choose(id));
     $('cast').append(b);
   }
@@ -405,7 +440,7 @@ img.onload = () => {
   for (const [id, fn] of [['start', start], ['again', start], ['retry', goOn], ['goon', goOn], ['leave', home], ['restart', start], ['resume', resume], ['pause', pause], ['change', home]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   // For the tests: a look inside, and a way to turn the clock by hand.
-  (window as unknown as Record<string, unknown>).__combo = { get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame };
+  (window as unknown as Record<string, unknown>).__combo = { get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame, stop: () => loop.stop(), begin, banner, words: T };
   loop.start();
 };
 img.src = SHEET_URL;

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Scroll to End</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{--ink:#141b4d;--deep:#1d5a63;--hot:#d92f5c;--paper:#fff6ea;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#2c7a80;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:20px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;touch-action:pan-y}
+#title{background:#2c7a80}
+#pause,#done{background:#123f47e6}
+#done[data-end=over]{background:#5e1a2fe6}
+h1,h2,p,dl{margin:0}
+h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
+h1{font-size:clamp(48px,12vmin,104px);text-shadow:0 .06em 0 var(--ink)}
+h2{font-size:clamp(40px,10vmin,80px)}
+p{text-wrap:balance}
+.lead{font-size:19px;font-weight:600;max-width:34em}
+#heroes{display:grid;grid-template-columns:repeat(4,150px);gap:14px}
+#heroes button{display:grid;justify-items:center;padding:8px 0 10px;border-radius:14px;background:var(--paper);color:var(--ink);font-size:18px}
+#heroes button:hover{background:#fff}
+#heroes img{width:116px;height:136px;image-rendering:pixelated;margin-top:-20px}
+#heroes [aria-pressed=true]{box-shadow:0 0 0 5px var(--hot)}
+#about{min-height:1.5em;font-size:18px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
+#levels{display:flex;gap:10px}
+#levels button,.plain{min-height:46px;padding:0 20px;border-radius:12px;background:var(--deep);font-weight:800}
+#levels [aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.big{min-height:58px;padding:0 46px;border-radius:14px;background:var(--hot);font-size:23px;font-weight:900;box-shadow:0 6px 0 #7f1434}
+.big:active{translate:0 4px;box-shadow:0 2px 0 #7f1434}
+kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center;box-shadow:0 2px 0 #0005}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 22px;font-size:16px;font-weight:600;max-width:880px}
+dl{display:grid;grid-template-columns:auto auto;gap:6px 22px;font-size:18px;text-align:left}
+dt{color:#cfe6e8}dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums}
+#help{position:fixed;left:50%;top:clamp(96px,15vh,132px);translate:-50%;padding:6px 16px;border-radius:12px;background:#141b4de0;font-size:16px;font-weight:700;white-space:nowrap;pointer-events:none}
+body:not(.playing) #help{display:none}
+.touch .pc,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
+#pad,#hold,#turn{display:none}
+.touch.playing #pad{display:block;position:fixed;inset:0;touch-action:none}
+#pad div{position:absolute;pointer-events:none;display:grid;place-items:center;border-radius:50%;font-weight:900}
+#stick{left:calc(34px + var(--l));bottom:calc(40px + var(--b));width:112px;height:112px;background:#141b4d40;box-shadow:inset 0 0 0 3px #ffffff90;opacity:.7}
+#stick.on{opacity:1}
+#stick i{width:52px;height:52px;border-radius:50%;background:#ffffffd9;box-shadow:0 0 0 3px #141b4d}
+#pad [data-b]{color:#fff;opacity:.88;box-shadow:0 0 0 3px #141b4d,inset 0 0 0 3px #ffffff59}
+#pad [data-b].on{opacity:1;scale:.93;box-shadow:0 0 0 3px #141b4d,inset 0 0 0 4px #fff}
+#b-fire{right:calc(16px + var(--r));bottom:calc(20px + var(--b));width:92px;height:92px;background:var(--hot);font-size:24px}
+#b-jump{right:calc(122px + var(--r));bottom:calc(14px + var(--b));width:76px;height:76px;background:#2765c9;font-size:22px}
+#b-bomb{right:calc(100px + var(--r));bottom:calc(104px + var(--b));width:66px;height:66px;background:#0b7d5f;font-size:18px;line-height:1.1;text-align:center}
+#b-enter{right:calc(18px + var(--r));bottom:calc(128px + var(--b));width:66px;height:66px;background:#5a46c9;font-size:18px}
+#b-enter.off{visibility:hidden}
+#hold{position:fixed;right:calc(10px + var(--r));top:calc(6px + var(--t));width:46px;height:46px;border-radius:12px;background:#141b4de6}
+.touch.playing #hold{display:block}
+#hold::before{content:"";display:block;width:14px;height:16px;margin:auto;border:solid #fff;border-width:0 5px}
+.touch #help{top:calc(62px + var(--t));padding:3px 12px;font-size:13px}
+@media(max-height:760px){.panel{gap:13px}#heroes img{width:87px;height:102px;margin-top:-12px}h1{font-size:60px}}
+@media(max-width:700px){#heroes{grid-template-columns:repeat(4,1fr);gap:8px;width:100%}#heroes img{width:58px;height:68px;margin-top:0}#heroes b{font-size:14px}}
+@media(orientation:landscape) and (max-height:500px){
+.panel{gap:9px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}
+#title h1{font-size:36px}#title .lead{display:none}h2{font-size:36px}
+#heroes{grid-template-columns:repeat(4,112px);gap:10px;width:auto}#heroes img{width:70px;height:82px;margin-top:-8px}#heroes b{font-size:15px;line-height:1.2}#heroes button{padding:4px 0 6px}
+#about{font-size:15px}.keys{font-size:14px;gap:5px 16px}.big{min-height:48px;font-size:19px}dl{font-size:15px;gap:2px 18px}
+}
+@media(orientation:portrait){.touch.playing #turn{display:grid;position:fixed;inset:0;place-content:center;justify-items:center;gap:14px;background:#2c7a80;font-size:24px;font-weight:900;z-index:9}#turn i{width:96px;height:54px;border:6px solid #fff;border-radius:12px}}
+.hall{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
+/* Longer words than in Chinese. */
+:not(:lang(zh))>body #heroes b{font-size:16px;letter-spacing:-.01em;white-space:nowrap}
+:not(:lang(zh))>body #b-fire{font-size:20px}:not(:lang(zh))>body #b-jump{font-size:17px}:not(:lang(zh))>body :is(#b-bomb,#b-enter){font-size:14px}
+:not(:lang(zh))>body #levels button{line-height:1.15}@media(orientation:portrait){#about{min-height:auto}}#turn{padding:24px;text-align:center;text-wrap:balance}
+@media(orientation:landscape) and (max-height:500px){.row{gap:9px}#levels{gap:8px}:not(:lang(zh))>body :is(#levels button,.plain){padding:0 9px;font-size:13px}:not(:lang(zh))>body .big{padding:0 22px}:not(:lang(zh))>body #heroes b{font-size:13px}:not(:lang(zh))>body .keys{font-size:13px}}
+@media(orientation:portrait) and (max-width:700px){:not(:lang(zh))>body #heroes b{font-size:11px}:not(:lang(zh))>body #levels button{padding:0 12px}}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="pad"><div id="stick"><i></i></div><div data-b="bomb" id="b-bomb"><span><b data-t="bomb"></b><br><span id="n-bomb">10</span></span></div><div data-b="enter" id="b-enter" class="off" data-t="enter"></div><div data-b="jump" id="b-jump" data-t="jump"></div><div data-b="fire" id="b-fire" data-t="fire"></div></div>
+<button id="hold"></button>
+<div id="turn"><i></i><span data-t="turn"></span></div>
+<p id="help" hidden></p>
+<main id="title" class="panel" hidden>
+  <h1 id="name"></h1>
+  <p class="lead" data-t="intro"></p>
+  <div id="heroes"></div>
+  <p id="about"></p>
+  <div class="row"><div id="levels"><button data-t="easy"></button><button data-t="normal"></button></div><button id="start" class="big" data-first data-t="start"></button><a class="hall plain" data-t="hall" hidden></a></div>
+  <p class="keys pc" id="keys"></p>
+  <p class="keys gp" id="buttons"></p>
+  <p class="keys ph"><span data-t="thumbs"></span></p>
+</main>
+<section id="pause" class="panel" hidden>
+  <h2 data-t="paused"></h2>
+  <p class="keys pc" id="more"></p>
+  <p class="keys gp" id="more-buttons"></p>
+  <p class="keys ph" id="thumbs"></p>
+  <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><button id="sound" class="plain"></button></div>
+</section>
+<section id="done" class="panel" hidden>
+  <h2 id="result"></h2>
+  <p id="score" class="lead"></p>
+  <dl id="facts"></dl>
+  <div class="row"><button id="again" class="big" data-t="again"></button><button id="new" class="big" data-t="anew"></button><button id="other" class="plain" data-t="swap"></button><a class="hall plain" data-t="hall" hidden></a></div>
+</section>
+<script src="run.js"></script>
+</body>
+</html>

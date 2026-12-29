@@ -1,6 +1,6 @@
 // Every word of the escape, in the five languages of the website. The page's own `lang` picks one.
 import type { GunKind } from './guns';
-import { HERO_WORDS, type HeroWords } from './hero-words';
+import { HERO_WORDS, type HeroWords } from '../content/words';
 import { SHOP_WORDS, type ShopWords } from './shop-words';
 
 export interface Words {

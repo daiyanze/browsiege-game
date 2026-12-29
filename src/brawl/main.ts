@@ -1,11 +1,11 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
-import { Keys, Loop, Thumbs, keep, kept } from '../engine';
+import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../engine';
 import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';
 import { Stage, figures } from './render';
 import PICTURES from 'virtual:fighters';
 import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
-import { HERO, RESCUES, T } from './words';
+import { LANG, T } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -33,17 +33,38 @@ const keys = new Keys<Way | Button>(
 );
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const pad = new Pad<Button>(
+  { south: 'jump', west: 'hit', east: 'trick', north: 'trick', l1: 'guard', r1: 'guard', l2: 'guard', r2: 'guard' },
+  () => mode === 'play',
+  (lost) => {
+    if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    pad.caps();
+    if (mode === 'play') tipIn = 0;
+    if (lost && mode === 'play') pause();
+  },
+);
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+/** What the buttons mean outside of the fight. */
+function command(dt: number): void {
+  pad.read();
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else start(); }
+  else if (pad.pressed('view')) sound.muted = !sound.muted;
+  else menu.read(dt);
+}
 function setTouch(on: boolean): void {
   touch = on;
   stage.phone = on;
   stage.fit();
   document.body.classList.toggle('touch', on);
 }
-addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
+// On the body and not on the window: Safari on a phone sends no touches at all into a frame where only the window listens.
+document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyM') sound.muted = !sound.muted;
+  // By what is printed on it, because it is somewhere else on a French keyboard.
+  if (e.key.toLowerCase() === 'm') sound.muted = !sound.muted;
 });
 /** Whether the player is off the page with both jumps gone, and getting back is still to be had. */
 const canRescue = () => { const f = sim.s.fighters[ME]; return (f.x < FLOOR.x || f.x > FLOOR.x + FLOOR.w || f.y > FLOOR.y) && f.on < 0 && f.jumps >= 2 && !f.rescued && !f.out; };
@@ -60,17 +81,62 @@ function readThumbs(): Input {
     // Dropping through a platform by accident is worse than having to pull harder.
     if (dy > 24 && dy > Math.abs(dx) * 1.1) i.y = -1;
   }
-  // With thumbs a third press is the way back, but only off the page, so that nobody has to press two things while falling.
+  return wayBack(i);
+}
+/** With thumbs and on a gamepad a third press is the way back, but only off the page, so that nobody has to press two things while falling. */
+function wayBack(i: Input): Input {
   if (!i.jump) rescuing = false;
   else if (!sim.s.fighters[ME].was.jump && canRescue()) rescuing = true;
   return rescuing ? { ...i, jump: true, y: 1, trick: true } : i;
 }
+function readPad(): Input {
+  const i: Input = { ...idle(), ...pressed((b) => pad.down(b)) };
+  const x = pad.left.x + pad.pull('right') - pad.pull('left');
+  const y = pad.left.y + pad.pull('down') - pad.pull('up');
+  if (Math.abs(x) > 0.3 && Math.abs(x) > Math.abs(y) * 0.45) i.x = Math.sign(x);
+  if (y < -0.5) i.y = 1;
+  if (y > 0.6 && y > Math.abs(x)) i.y = -1;
+  pad.flush();
+  keys.flush();
+  return wayBack(i);
+}
 function read(): Input {
   if (touch) return readThumbs();
+  if (pad.active) return readPad();
   const i: Input = { x: keys.axis('left', 'right'), y: +keys.down('up') - +keys.down('down'), ...pressed((b) => keys.down(b)) };
   keys.flush();
   return i;
 }
+
+// ---- words ---------------------------------------------------------------------------------------
+/** What is printed on the keys that walk. The browser only tells on pages with https, and not every one does. */
+let caps: Record<string, string> = LANG === 'fr' ? { W: 'Z', A: 'Q' } : {};
+const plain = (s: string) => s.replace(/\[(.+?)\]/g, (_, k: string) => caps[k] ?? k);
+/** Puts the words of this language into the page, with the keys as keys. */
+function say(): void {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) {
+    el.replaceChildren(...(T[el.dataset.t as 'title']).split(/(\[.+?\]|\{.+?\})/).map((s) => {
+      if (s[0] !== '[' && s[0] !== '{') return s;
+      const k = document.createElement('kbd');
+      if (s[0] === '{') k.dataset.cap = s.slice(1, -1);
+      else k.textContent = plain(s);
+      return k;
+    }));
+  }
+  pad.caps();
+  $('hold').setAttribute('aria-label', T.paused);
+}
+async function readCaps(): Promise<void> {
+  const map = await (navigator as unknown as { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard?.getLayoutMap();
+  const found = map ? ['W', 'A', 'S', 'D'].map((k) => [k, (map.get(`Key${k}`) ?? '').toUpperCase()]) : [];
+  if (found.length && found.every(([, c]) => /^[A-Z]$/.test(c))) { caps = Object.fromEntries(found); say(); }
+}
+/** Makes a word fit its round button. */
+function fit(el: HTMLElement, most: number): void {
+  const longest = Math.max(...el.textContent!.split(/[ -]/).map((w) => { ruler.font = `900 100px ${getComputedStyle(el).fontFamily}`; return ruler.measureText(w).width / 100; }));
+  el.style.fontSize = `${Math.min(most, (el.clientWidth * 0.86) / longest).toFixed(1)}px`;
+}
+const ruler = document.createElement('canvas').getContext('2d')!;
 
 // ---- screens -------------------------------------------------------------------------------------
 function show(next: typeof mode): void {
@@ -79,6 +145,7 @@ function show(next: typeof mode): void {
   $('help').hidden = next !== 'play';
   document.body.classList.toggle('playing', next === 'play');
   keys.clear();
+  pad.clear();
   thumbs.clear();
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
@@ -92,31 +159,32 @@ function start(): void {
   endIn = 0;
   tip = 0;
   tipIn = 9;
-  $('tip').textContent = touch ? T.firstTouch : T.first;
-  $('b-trick').textContent = HERO[hero].trick;
-  $('b-trick').classList.toggle('long', HERO[hero].trick.length > 2);
+  $('tip').textContent = touch ? T.firstTouch : pad.active ? pad.fill(T.firstPad) : plain(T.first);
+  // Four Chinese characters go on two lines.
+  const trick = T.heroes[hero][1];
+  $('b-trick').textContent = trick;
+  $('b-trick').classList.toggle('long', LANG === 'zh' && trick.length > 2);
   go();
+  if (LANG !== 'zh') { fit($('b-trick'), 19); fit($('b-hit'), 27); fit($('b-guard'), 19); }
 }
 function choose(h: HeroId): void {
   hero = h;
   for (const b of $('heroes').children) (b as HTMLElement).setAttribute('aria-pressed', String((b as HTMLElement).dataset.hero === h));
   const st = STATS[h];
-  $('name').textContent = HERO[h].name;
-  $('trick').textContent = HERO[h].trick;
-  $('about').textContent = HERO[h].about;
-  $('more').textContent = `体型：${T.size[st.size]}　回场：${RESCUES[st.rescue]}　绝活间隔 ${st.cd} 秒`;
+  [$('name').textContent, $('trick').textContent, $('about').textContent] = T.heroes[h];
+  $('more').textContent = T.more(st.size, st.rescue, st.cd);
 }
 function finish(): void {
   const w = sim.s.winner;
   $('done').dataset.end = w === 0 ? 'won' : w === 1 ? 'lost' : 'draw';
   $('result').textContent = w === 0 ? T.won : w === 1 ? T.lost : T.draw;
-  $('score').textContent = `${T.blue}${T.lives(sim.s.lives[0])}，${T.orange}${T.lives(sim.s.lives[1])}`;
+  $('score').textContent = T.score(sim.s.lives[0], sim.s.lives[1]);
   $('table').replaceChildren(...[0, 1].map((team) => {
     const t = document.createElement('table');
     const row = (cells: string[], tag: 'th' | 'td', mine = false) => { const r = t.insertRow(); if (mine) r.className = 'mine'; for (const c of cells) { const d = document.createElement(tag); d.textContent = c; r.append(d); } };
     t.className = team ? 'orange' : 'blue';
     row(T.stats, 'th');
-    for (const f of sim.s.fighters.filter((q) => q.team === team).sort((a, b) => b.kos - a.kos || b.dealt - a.dealt)) row([HERO[f.hero].name + (f.id === ME ? `（${T.you}）` : ''), `${f.kos}`, `${f.falls}`, `${Math.round(f.dealt)}`], 'td', f.id === ME);
+    for (const f of sim.s.fighters.filter((q) => q.team === team).sort((a, b) => b.kos - a.kos || b.dealt - a.dealt)) row([f.id === ME ? T.me(T.heroes[f.hero][0]) : T.heroes[f.hero][0], `${f.kos}`, `${f.falls}`, `${Math.round(f.dealt)}`], 'td', f.id === ME);
     return t;
   }));
   sound.play(w === 0 ? 'won' : 'lost');
@@ -140,7 +208,7 @@ function tell(): void {
 
 /** What a phone shows around the picture instead of the bars on it. */
 const shown: Record<string, string> = {};
-function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
+function put(id: string, text: string): boolean { if (shown[id] === text) return false; $(id).textContent = shown[id] = text; return true; }
 function around(): void {
   const s = sim.s;
   const f = s.fighters[ME];
@@ -148,12 +216,13 @@ function around(): void {
   put('n-blue', `${s.lives[0]}`);
   put('n-orange', `${s.lives[1]}`);
   put('clock', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
-  put('b-jump', canRescue() ? T.back : T.jump);
+  if (put('b-jump', canRescue() ? T.back : T.jump) && LANG !== 'zh') fit($('b-jump'), 20);
   const k = `${Math.round((f.cd / STATS[f.hero].cd) * 100)}%`;
   if (shown.cd !== k) { shown.cd = k; $('b-trick').style.setProperty('--cd', k); }
 }
 
-const loop = new Loop((dt) => {
+function frame(dt: number): void {
+  command(dt);
   if (mode !== 'play' && mode !== 'done') return;
   if (mode === 'play') {
     loop.steps(dt, () => {
@@ -165,15 +234,16 @@ const loop = new Loop((dt) => {
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if ((tipIn -= dt) <= 0) {
       tipIn = 9;
-      const tips = touch ? T.tipsTouch : T.tips;
+      const tips = touch ? T.tipsTouch : pad.active ? T.tipsPad.map((t) => pad.fill(t)) : T.tips;
       // A phone has no room to spare: there every tip comes once.
       if (touch && tip >= tips.length) $('help').hidden = true;
-      else $('tip').textContent = tips[tip++ % tips.length];
+      else $('tip').textContent = plain(tips[tip++ % tips.length]);
     }
     if (touch) around();
   }
   stage.draw(sim, ME, sim.s.phase === 'over' ? 1 : loop.between, dt);
-}, HZ);
+}
+const loop = new Loop(frame, HZ);
 
 // ---- the start ------------------------------------------------------------------------------------------
 void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
@@ -183,7 +253,8 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
     const i = figures.picture(h).cloneNode() as HTMLImageElement;
     i.alt = '';
     const n = document.createElement('b');
-    n.textContent = HERO[h].name;
+    n.textContent = T.heroes[h][0];
+    b.setAttribute('aria-label', T.heroes[h][0]);
     b.append(i, n);
     b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); });
     b.addEventListener('dblclick', start);
@@ -203,8 +274,15 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   addEventListener('resize', () => stage.fit());
   addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
-  // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { brawl: { get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; } } });
+  say();
+  void readCaps().catch(() => { /* not allowed here */ });
+  // On the website, <html data-hall> says where the list of games is, and the page has a title of its own.
+  const { hall } = document.documentElement.dataset;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
+  document.body.classList.toggle('listed', !!hall);
+  if (!hall) document.title = T.title;
+  // For the tests, which look at the state and cannot wait for a whole round, and for filming, which turns the clock by hand.
+  Object.assign(globalThis, { brawl: { stage, frame, byHand: () => loop.stop(), get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; } } });
   show('title');
   loop.start();
 });

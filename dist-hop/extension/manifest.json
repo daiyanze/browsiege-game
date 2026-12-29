@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "网页跳平台（引擎样例）",
+  "version": "0.1.0",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "开始或退出"
+  },
+  "icons": {
+    "128": "icon128.png"
+  }
+}
