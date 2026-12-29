@@ -6,6 +6,7 @@ import type { Foe, Tide } from './tide';
 import { clamp, dist } from '../types';
 import { specialPic } from './art';
 import { PORTRAITS } from './art-special';
+import { NewSpecials, isNewSpecial } from './specials-new';
 import { T } from '../../i18n/game';
 
 const HAND_Z = 18;
@@ -44,17 +45,24 @@ export class Specials {
   private red = -1;
   private burnT = 0;
 
-  constructor(private readonly m: Tide) {}
+  /** The second batch. */
+  readonly fresh: NewSpecials;
+
+  constructor(private readonly m: Tide) {
+    this.fresh = new NewSpecials(m, this);
+  }
 
   clear(): void {
     this.dangers = [];
     this.flow = 0;
     this.red = -1;
+    this.fresh.clear();
   }
 
   born(f: Foe): void {
     f.n = 0;
     f.fireT = 1.6;
+    if (isNewSpecial(f.kind)) return this.fresh.born(f);
     if (f.kind === 'tourGuide') f.t = BIG.tour.stay;
     if (f.kind === 'tabHoard') f.n = BIG.tabs.n;
     if (f.kind === 'unreadDot') f.size = BIG.unread.from;
@@ -80,12 +88,12 @@ export class Specials {
     return this.dangers.some((d) => d.kind === 'puddle' && dist(d.x, d.y * 1.4, p.x, p.y * 1.4) < d.rx) ? BIG.leak.slow : 1;
   }
 
-  private near(f: Foe, a: number, d: number, far: number, speed: number, dt: number): void {
+  near(f: Foe, a: number, d: number, far: number, speed: number, dt: number): void {
     const way = d > far ? 1 : d < far - 70 ? -1 : 0;
     this.go(f, Math.cos(a) * way * speed * dt, Math.sin(a) * way * speed * dt);
   }
 
-  private go(f: Foe, dx: number, dy: number): void {
+  go(f: Foe, dx: number, dy: number): void {
     const a = this.m.area;
     const w = Math.min(this.m.rules.foes[f.kind].rx, a.w / 2 - 10);
     f.x = clamp(f.x + dx, a.x + w, a.x + a.w - w);
@@ -102,6 +110,7 @@ export class Specials {
     const speed = m.rules.foes[f.kind].speed * m.foePace(f);
     const a = Math.atan2(p.y - f.y, p.x - f.x);
     const d = dist(f.x, f.y, p.x, p.y);
+    if (isNewSpecial(f.kind)) return this.fresh.move(f, a, d, speed, dt);
     switch (f.kind as SpecialFoe) {
       case 'tourGuide': {
         // Three stops, then it is gone.
@@ -310,21 +319,21 @@ export class Specials {
   }
 
   /** Counts down to a foe's next trick. */
-  private due(f: Foe, dt: number, every: number): boolean {
+  due(f: Foe, dt: number, every: number): boolean {
     if ((f.fireT -= dt) > 0) return false;
     f.fireT += every;
     return true;
   }
 
   /** The nearest ordinary foes. */
-  private around(f: Foe, r: number): Foe[] {
+  around(f: Foe, r: number): Foe[] {
     return this.m.foes
       .filter((o) => !o.dead && !isSpecial(o.kind) && !this.m.rules.foes[o.kind].heavy && dist(o.x, o.y, f.x, f.y) < r)
       .sort((x, y) => dist(x.x, x.y, f.x, f.y) - dist(y.x, y.y, f.x, f.y));
   }
 
   /** A place on the page this far from the player. */
-  private spot(away: number): { x: number; y: number } {
+  spot(away: number): { x: number; y: number } {
     const { area: a, rng, g } = this.m;
     let best = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
     for (let i = 0; i < 12; i++) {
@@ -335,13 +344,13 @@ export class Specials {
     return best;
   }
 
-  private ball(x: number, y: number, a: number, speed: number, dmg: number, heart: boolean): void {
+  ball(x: number, y: number, a: number, speed: number, dmg: number, heart: boolean): void {
     const v = speed * this.m.calm();
     this.m.balls.push({ x: x + Math.cos(a) * 24, y: y + Math.sin(a) * 18, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1100 / v, dmg, heart });
   }
 
   /** Tiles that turn blue and go off: one under the player, the others around. */
-  private tiles(n: number, dmg: number): void {
+  tiles(n: number, dmg: number): void {
     const { player: p } = this.m.g;
     const { w, h, warn } = BIG.blue;
     const cx = Math.floor(p.x / w);
@@ -501,6 +510,7 @@ export class Specials {
   /** What is left of a blow. */
   taken(f: Foe, dmg: number): number {
     if (f.wardT && f.wardT > 0) dmg *= BIG.scan.left;
+    if (isNewSpecial(f.kind)) return this.fresh.taken(f, dmg);
     if (f.kind !== 'stuckBar' || f.n === 2) return dmg;
     if (f.n === 1) return 0;
     if (f.hp - dmg > f.maxHp * 0.01) return dmg;
@@ -525,6 +535,7 @@ export class Specials {
   }
 
   died(f: Foe): void {
+    if (isNewSpecial(f.kind)) return this.fresh.died(f);
     if (f.kind === 'grabCart') this.m.drop(f.x, f.y, f.n!);
     if (f.kind === 'stopLight') this.red = -1;
     if (f.kind === 'memLeak') for (const d of this.dangers) if (d.kind === 'puddle') d.life = Math.min(d.life, 1);
@@ -563,6 +574,7 @@ export class Specials {
     }
     const a = m.area;
     this.dangers = this.dangers.filter((d) => d.life > 0 && d.x > a.x - 200 && d.y < a.y + a.h + 40);
+    this.fresh.step(dt);
   }
 
   /** The moment a warning is over. */
@@ -590,6 +602,7 @@ export class Specials {
 
   /** What a foe's picture shows, see art-special.ts. */
   look(f: Foe): number {
+    if (isNewSpecial(f.kind)) return this.fresh.look(f);
     switch (f.kind as SpecialFoe) {
       case 'tourGuide':
         return Math.min(3, f.n! + 1);
@@ -605,11 +618,12 @@ export class Specials {
   }
 
   words(f: Foe): string[] {
-    return f.kind === 'flyText' ? T.tide.comments : [...T.tide.train];
+    return f.kind === 'flyText' ? T.tide.comments : f.kind === 'trapSub' || f.kind === 'appQuit' ? T.tide.trap : [...T.tide.train];
   }
 
   ground(c: CanvasRenderingContext2D): void {
     const { area: a, g } = this.m;
+    this.fresh.ground(c);
     if (this.flow) {
       // Lines on the ground show which way it runs.
       c.fillStyle = 'rgba(43,51,80,.16)';
@@ -704,6 +718,7 @@ export class Specials {
 
   /** Around a foe that someone protects. */
   over(c: CanvasRenderingContext2D, f: Foe, w: number, h: number): void {
+    if (isNewSpecial(f.kind)) this.fresh.over(c, f, w, h);
     const shut = f.kind === 'setupWizard' && f.state === 'guard';
     if (!f.wardT && !shut) return;
     c.strokeStyle = shut ? '#9db8ff' : '#4fd07f';
@@ -717,7 +732,7 @@ export class Specials {
 
   /** The name of a one-of-a-kind foe hovers over it. Bosses have it in their bar. */
   tag(c: CanvasRenderingContext2D, f: Foe, top: number): void {
-    if (BOSSES.includes(f.kind) || APPS.includes(f.kind)) return;
+    if (BOSSES.includes(f.kind) || f.kind.startsWith('app')) return;
     c.font = '800 12px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -732,6 +747,7 @@ export class Specials {
   /** Over everything that stands. */
   above(c: CanvasRenderingContext2D): void {
     const { area: a, g } = this.m;
+    this.fresh.above(c);
     for (const d of this.dangers) {
       if (d.kind === 'line') {
         c.font = '800 15px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';

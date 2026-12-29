@@ -5,6 +5,7 @@ import type { SetKind } from './sim';
 /** What the game is called everywhere but in Chinese. It is written here and nowhere else in the game. */
 const TITLE = 'Into the Net';
 
+/** What stands in [ ] is a key. */
 type Pair = [keys: string, touch: string];
 export interface Words {
   title: string; intro: string; loading: string;
@@ -41,10 +42,10 @@ const zh: Words = {
   saved: (who) => `${who}扑出去了！`, post: '打中门框！', miss: '踢偏了', replay: '回放',
   right: '向右进攻 →', left: '← 向左进攻', won: '赢了！', lost: '输了', draw: '踢平了',
   how: {
-    kickoff: ['按 S 传球开球', '按“传球”开球'], throw: ['方向键选人，按 S 掷球', '推摇杆选人，按“传球”掷球'], goalkick: ['S 短传，按住 A 开大脚', '“传球”短传，按住“长传”开大脚'],
-    corner: ['按住 A 传到门前，S 短传', '按住“长传”传到门前'], free: ['离门近时按住 D 射门，S 传球', '离门近时按住“射门”，或者“传球”'], penalty: ['按住上或下选边，再按 D 射门', '推摇杆选边，再按“射门”'],
+    kickoff: ['按 [S] 传球开球', '按“传球”开球'], throw: ['[方向键]选人，按 [S] 掷球', '推摇杆选人，按“传球”掷球'], goalkick: ['[S] 短传，按住 [A] 开大脚', '“传球”短传，按住“长传”开大脚'],
+    corner: ['按住 [A] 传到门前，[S] 短传', '按住“长传”传到门前'], free: ['离门近时按住 [D] 射门，[S] 传球', '离门近时按住“射门”，或者“传球”'], penalty: ['按住上或下选边，再按 [D] 射门', '推摇杆选边，再按“射门”'],
   },
-  first: ['方向键跑，S 传球，按住 D 射门。没球时 S 逼抢，A 铲球，Q 换人', '左手推着跑，右手传球和射门。没球时按键会变成抢球'],
+  first: ['[方向键]跑，[S] 传球，按住 [D] 射门。没球时 [S] 逼抢，[A] 铲球，[Q] 换人', '左手推着跑，右手传球和射门。没球时按键会变成抢球'],
   stats: ['控球', '射门', '射正', '传球成功', '扑救', '角球', '犯规', '越位', '黄牌 / 红牌'],
   buttons: { shoot: ['射门', '叫人抢'], pass: ['传球', '逼抢'], through: ['直塞', '换人'], lob: ['长传', '铲球'], sprint: ['冲刺', '冲刺'] },
   formation: '阵型', difficulty: '难度', length: '每半场', tactics: '打法', tactic: '1 防守　2 均衡　3 进攻',
@@ -68,10 +69,10 @@ const en: Words = {
   saved: (who) => `${who} saves!`, post: 'Off the woodwork!', miss: 'Wide!', replay: 'Replay',
   right: 'Attack this way →', left: '← Attack this way', won: 'You won!', lost: 'You lost', draw: 'A draw',
   how: {
-    kickoff: ['Press S to pass and kick off', 'Tap Pass to kick off'], throw: ['Aim with the arrows, press S to throw', 'Aim with the stick, tap Pass to throw'], goalkick: ['S plays it short, hold A to go long', 'Pass plays it short, hold Lob to go long'],
-    corner: ['Hold A to cross it, S plays it short', 'Hold Lob to cross it'], free: ['Close to goal hold D to shoot, S passes', 'Close to goal hold Shoot, or tap Pass'], penalty: ['Hold up or down to pick a side, then D', 'Push the stick to pick a side, then Shoot'],
+    kickoff: ['Press [S] to pass and kick off', 'Tap Pass to kick off'], throw: ['Aim with [the arrows], press [S] to throw', 'Aim with the stick, tap Pass to throw'], goalkick: ['[S] plays it short, hold [A] to go long', 'Pass plays it short, hold Lob to go long'],
+    corner: ['Hold [A] to cross it, [S] plays it short', 'Hold Lob to cross it'], free: ['Close to goal hold [D] to shoot, [S] passes', 'Close to goal hold Shoot, or tap Pass'], penalty: ['Hold up or down to pick a side, then [D]', 'Push the stick to pick a side, then Shoot'],
   },
-  first: ['Arrows run, S passes, hold D to shoot. Without the ball: S press, A slide, Q switch', 'Left thumb runs, right thumb plays the ball. Without it, the buttons win it back'],
+  first: ['[Arrows] run, [S] passes, hold [D] to shoot. Without the ball: [S] press, [A] slide, [Q] switch', 'Left thumb runs, right thumb plays the ball. Without it, the buttons win it back'],
   stats: ['Possession', 'Shots', 'On target', 'Passes completed', 'Saves', 'Corners', 'Fouls', 'Offsides', 'Yellow / red cards'],
   buttons: { shoot: ['Shoot', 'Help'], pass: ['Pass', 'Press'], through: ['Through', 'Switch'], lob: ['Lob', 'Slide'], sprint: ['Sprint', 'Sprint'] },
   formation: 'Formation', difficulty: 'Difficulty', length: 'Each half', tactics: 'Tactics', tactic: '1 defend · 2 balanced · 3 attack',
@@ -95,10 +96,10 @@ const fr: Words = {
   saved: (who) => `Arrêt : ${who} !`, post: 'Sur le montant !', miss: 'À côté !', replay: 'Ralenti',
   right: 'Attaquez par ici →', left: '← Attaquez par ici', won: 'Gagné !', lost: 'Perdu', draw: 'Match nul',
   how: {
-    kickoff: ['S pour passer et engager', '« Passe » pour engager'], throw: ['Visez avec les flèches, S pour lancer', 'Visez avec le stick, « Passe » pour lancer'], goalkick: ['S joue court, maintenez A pour dégager', '« Passe » joue court, maintenez « Long »'],
-    corner: ['Maintenez A pour centrer, S joue court', 'Maintenez « Long » pour centrer'], free: ['Près du but, maintenez D pour tirer, S passe', 'Près du but, maintenez « Tir », ou « Passe »'], penalty: ['Haut ou bas pour choisir le côté, puis D', 'Stick pour choisir le côté, puis « Tir »'],
+    kickoff: ['[S] pour passer et engager', '« Passe » pour engager'], throw: ['Visez avec [les flèches], [S] pour lancer', 'Visez avec le stick, « Passe » pour lancer'], goalkick: ['[S] joue court, maintenez [A] pour dégager', '« Passe » joue court, maintenez « Long »'],
+    corner: ['Maintenez [A] pour centrer, [S] joue court', 'Maintenez « Long » pour centrer'], free: ['Près du but, maintenez [D] pour tirer, [S] passe', 'Près du but, maintenez « Tir », ou « Passe »'], penalty: ['Haut ou bas pour choisir le côté, puis [D]', 'Stick pour choisir le côté, puis « Tir »'],
   },
-  first: ['Flèches : courir, S : passe, D maintenu : tir. Sans ballon, S : presser, A : tacle, Q : changer', 'Pouce gauche pour courir, pouce droit pour jouer. Sans ballon, les boutons servent à le reprendre'],
+  first: ['[Flèches] : courir, [S] : passe, [D] maintenu : tir. Sans ballon, [S] : presser, [A] : tacle, [Q] : changer', 'Pouce gauche pour courir, pouce droit pour jouer. Sans ballon, les boutons servent à le reprendre'],
   stats: ['Possession', 'Tirs', 'Tirs cadrés', 'Passes réussies', 'Arrêts', 'Corners', 'Fautes', 'Hors-jeu', 'Cartons jaunes / rouges'],
   buttons: { shoot: ['Tir', 'Aide'], pass: ['Passe', 'Presser'], through: ['Prof.', 'Changer'], lob: ['Long', 'Tacle'], sprint: ['Sprint', 'Sprint'] },
   formation: 'Système', difficulty: 'Difficulté', length: 'Mi-temps', tactics: 'Tactique', tactic: '1 défense · 2 équilibre · 3 attaque',
@@ -122,10 +123,10 @@ const de: Words = {
   saved: (who) => `${who} hält!`, post: 'Aluminium!', miss: 'Vorbei!', replay: 'Zeitlupe',
   right: 'Angriff hier lang →', left: '← Angriff hier lang', won: 'Gewonnen!', lost: 'Verloren', draw: 'Unentschieden',
   how: {
-    kickoff: ['S zum Anstoß', '„Pass“ zum Anstoß'], throw: ['Mit den Pfeilen zielen, S wirft ein', 'Mit dem Stick zielen, „Pass“ wirft ein'], goalkick: ['S spielt kurz, A halten für weit', '„Pass“ spielt kurz, „Hoch“ halten für weit'],
-    corner: ['A halten zum Flanken, S spielt kurz', '„Hoch“ halten zum Flanken'], free: ['Nah am Tor D halten zum Schuss, S passt', 'Nah am Tor „Schuss“ halten, oder „Pass“'], penalty: ['Hoch oder runter wählt die Ecke, dann D', 'Stick wählt die Ecke, dann „Schuss“'],
+    kickoff: ['[S] zum Anstoß', '„Pass“ zum Anstoß'], throw: ['Mit [den Pfeilen] zielen, [S] wirft ein', 'Mit dem Stick zielen, „Pass“ wirft ein'], goalkick: ['[S] spielt kurz, [A] halten für weit', '„Pass“ spielt kurz, „Hoch“ halten für weit'],
+    corner: ['[A] halten zum Flanken, [S] spielt kurz', '„Hoch“ halten zum Flanken'], free: ['Nah am Tor [D] halten zum Schuss, [S] passt', 'Nah am Tor „Schuss“ halten, oder „Pass“'], penalty: ['Hoch oder runter wählt die Ecke, dann [D]', 'Stick wählt die Ecke, dann „Schuss“'],
   },
-  first: ['Pfeile laufen, S passt, D halten schießt. Ohne Ball: S Druck, A Grätsche, Q Wechsel', 'Linker Daumen läuft, rechter spielt. Ohne Ball holen die Tasten ihn zurück'],
+  first: ['[Pfeile] laufen, [S] passt, [D] halten schießt. Ohne Ball: [S] Druck, [A] Grätsche, [Q] Wechsel', 'Linker Daumen läuft, rechter spielt. Ohne Ball holen die Tasten ihn zurück'],
   stats: ['Ballbesitz', 'Schüsse', 'Aufs Tor', 'Angekommene Pässe', 'Paraden', 'Ecken', 'Fouls', 'Abseits', 'Gelbe / Rote Karten'],
   buttons: { shoot: ['Schuss', 'Hilfe'], pass: ['Pass', 'Druck'], through: ['Steil', 'Wechsel'], lob: ['Hoch', 'Grätsche'], sprint: ['Sprint', 'Sprint'] },
   formation: 'Formation', difficulty: 'Stufe', length: 'Halbzeit', tactics: 'Taktik', tactic: '1 defensiv · 2 normal · 3 offensiv',
@@ -149,10 +150,10 @@ const pt: Words = {
   saved: (who) => `Defesa: ${who}!`, post: 'Na trave!', miss: 'Para fora!', replay: 'Replay',
   right: 'Ataque para lá →', left: '← Ataque para lá', won: 'Vitória!', lost: 'Derrota', draw: 'Empate',
   how: {
-    kickoff: ['Aperte S para dar a saída', 'Toque em “Passe” para dar a saída'], throw: ['Mire com as setas, S cobra', 'Mire com o direcional, “Passe” cobra'], goalkick: ['S sai curto, segure A para o chutão', '“Passe” sai curto, segure “Longa” para o chutão'],
-    corner: ['Segure A para cruzar, S toca curto', 'Segure “Longa” para cruzar'], free: ['Perto do gol segure D para chutar, S passa', 'Perto do gol segure “Chute”, ou “Passe”'], penalty: ['Cima ou baixo escolhe o canto, depois D', 'O direcional escolhe o canto, depois “Chute”'],
+    kickoff: ['Aperte [S] para dar a saída', 'Toque em “Passe” para dar a saída'], throw: ['Mire com [as setas], [S] cobra', 'Mire com o direcional, “Passe” cobra'], goalkick: ['[S] sai curto, segure [A] para o chutão', '“Passe” sai curto, segure “Longa” para o chutão'],
+    corner: ['Segure [A] para cruzar, [S] toca curto', 'Segure “Longa” para cruzar'], free: ['Perto do gol segure [D] para chutar, [S] passa', 'Perto do gol segure “Chute”, ou “Passe”'], penalty: ['Cima ou baixo escolhe o canto, depois [D]', 'O direcional escolhe o canto, depois “Chute”'],
   },
-  first: ['Setas correm, S passa, segure D para chutar. Sem a bola: S pressiona, A carrinho, Q troca', 'Polegar esquerdo corre, o direito joga. Sem a bola, os botões servem para roubá-la'],
+  first: ['[Setas] correm, [S] passa, segure [D] para chutar. Sem a bola: [S] pressiona, [A] carrinho, [Q] troca', 'Polegar esquerdo corre, o direito joga. Sem a bola, os botões servem para roubá-la'],
   stats: ['Posse de bola', 'Chutes', 'No gol', 'Passes certos', 'Defesas', 'Escanteios', 'Faltas', 'Impedimentos', 'Amarelos / vermelhos'],
   buttons: { shoot: ['Chute', 'Ajuda'], pass: ['Passe', 'Pressão'], through: ['Enfiada', 'Trocar'], lob: ['Longa', 'Carrinho'], sprint: ['Correr', 'Correr'] },
   formation: 'Formação', difficulty: 'Dificuldade', length: 'Cada tempo', tactics: 'Tática', tactic: '1 defesa · 2 equilíbrio · 3 ataque',
@@ -165,3 +166,7 @@ const pt: Words = {
 
 export const ALL = { zh, en, fr, de, pt };
 export const T: Words = ALL[document.documentElement.lang.slice(0, 2).toLowerCase() as 'zh'] || en;
+const BUTTONS: Record<string, string> = { S: 'south', W: 'north', A: 'west', D: 'east', Q: 'l1' };
+/** The same line for a gamepad, with its buttons as `Pad.fill` wants them. Whatever else is a key are the arrows. */
+export const forPad = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k] ?? 'lstick'}}`);
+export const plain = (s: string): string => s.replace(/[[\]]/g, '');

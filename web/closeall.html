@@ -15,7 +15,7 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;c
 button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 img{image-rendering:pixelated}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
-.touch .pc,body:not(.touch) .ph{display:none!important}
+.touch .pc,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
 .panel{position:fixed;inset:0;z-index:5;display:grid;align-content:safe center;justify-items:center;gap:20px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;touch-action:pan-y}
 #title{background:var(--teal)}#pause,#done{background:#083f45eb}#done[data-end=lost]{background:#5c2230f0}
 h1,h2,p{margin:0;text-wrap:balance}
@@ -141,13 +141,15 @@ html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-
   <div id="heroes"></div>
   <div id="side">
     <div id="card"><p><span id="about"></span> <span class="nobr"><span data-t="special"></span> <b id="trick"></b></span></p><div id="meters"></div></div>
-    <div class="row"><div id="levels"></div><button id="start" class="big" data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
+    <div class="row"><div id="levels"></div><button id="start" class="big" data-first data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
   </div>
   <p class="keys pc" data-lines="keys"></p>
+  <p class="keys gp" data-lines="keys"></p>
 </main>
 <section id="pause" class="panel" hidden>
   <h2 data-t="paused"></h2>
   <p class="keys pc" data-lines="more"></p>
+  <p class="keys gp" data-lines="more"></p>
   <p class="keys ph" data-lines="thumbs"></p>
   <div class="row"><button id="on" class="big" data-t="resume"></button><button class="plain mute" data-t="soundOff"></button><button id="leave" class="plain" data-t="other"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
