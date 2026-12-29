@@ -173,7 +173,7 @@ async function play(page, name, hand, ms) {
   await does(START);
   await does(() => { globalThis.mind = new patch.Mind(0); patch.rate = 6; });
   let refused = '';
-  for (let i = 0; i < 900 && Date.now() < until && !refused; i++) {
+  for (let i = 0; i < 900 && !refused && (Date.now() < until || (!(did.end > 2) && Date.now() < until + ms)); i++) {
     await ready();
     const s = await does(() => ({ ask: !document.getElementById('ask').hidden, sheet: !document.getElementById('sheet').hidden, done: !document.getElementById('done').hidden, fight: !!patch.arena }));
     if (s.done) break;
