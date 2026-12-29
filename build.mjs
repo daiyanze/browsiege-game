@@ -16,6 +16,7 @@
 // `node build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
 // `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
 // `node build.mjs --climb` writes only dist-climb/, the race to the top.
+// `node build.mjs --pool` writes only dist-pool/, the billiards game.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -238,7 +239,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|pool)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -516,6 +517,29 @@ async function makeClimb() {
 if (process.argv.includes('--climb')) {
   await makeClimb();
   console.log('built dist-climb');
+  process.exit();
+}
+
+// ---- the pool table ------------------------------------------------------------------
+// A game of its own. Everybody from the cast is a player, or stands around the table.
+async function makePool() {
+  const out = 'dist-pool';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/pool.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/content/cast.ts'], bundle: true, format: 'esm', write: false });
+  const { CAST } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const pictures = Object.fromEntries(CAST.map((id) => [id, ['right-0', 'down-0'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`).toString('base64')}`)]));
+  const players = { name: 'players', setup(b) {
+    b.onResolve({ filter: /^virtual:players$/ }, () => ({ path: 'players', namespace: 'players' }));
+    b.onLoad({ filter: /.*/, namespace: 'players' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['src/pool/main.ts'], outfile: `${out}/pool.js`, plugins: [players] });
+}
+
+if (process.argv.includes('--pool')) {
+  await makePool();
+  console.log('built dist-pool');
   process.exit();
 }
 

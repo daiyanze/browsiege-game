@@ -1,0 +1,224 @@
+// The billiards: how balls move and the three sets of rules on their own, then the page with a mouse, a gamepad
+// and a finger. Needs `node build.mjs --pool` first. `rules`, `mouse`, `games`, `touch`, `pad`
+// or `sizes` runs one part.
+import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { build } from 'esbuild';
+import { mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { plug } from './gamepad.mjs';
+
+mkdirSync('test/out', { recursive: true });
+let failures = 0;
+const only = process.argv[2];
+const part = (name) => !only || only === name;
+const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
+const bundle = await build({ stdin: { contents: "export * from './src/pool/rules';export * from './src/pool/physics';export * from './src/pool/bots';export * from './src/pool/data';export * from './src/pool/table'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Match, YELLOW, BLACKBALL, table, KINDS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+
+/** A game after the break with only these balls: { id: [x, y] }, the white one is 0. */
+function lay(kind, at, more = {}) {
+  const m = Match.start({ kind, race: 1, seed: 3, reds: 15 });
+  for (const b of m.s.balls) { const p = at[b.id]; b.on = !!p; if (p) { b.x = p[0]; b.y = p[1]; } }
+  Object.assign(m.s, { isBreak: false, hand: null, turn: 0, breaker: 0, canPush: false, ...more });
+  return m;
+}
+/** Aims so that this ball goes to that pocket. */
+function at(m, id, hole, force = 0.45, more = {}) {
+  const o = m.get(id), h = m.table.holes[hole], c = m.cue, d = Math.hypot(h.x - o.x, h.y - o.y), r = 2 * m.table.r, gx = o.x - ((h.x - o.x) / d) * r, gy = o.y - ((h.y - o.y) / d) * r;
+  return { angle: Math.atan2(gy - c.y, gx - c.x), force, side: 0, high: 0, ...more };
+}
+const news = (m, n) => m.news.find((e) => e.n === n);
+
+if (part('rules')) {
+  const holes = table('nine').holes, right = holes.findIndex((h) => h.x > 0 && h.y > 0);
+  for (const kind of KINDS) {
+    const m = Match.start({ kind, race: 1, seed: 8 }), t = m.table;
+    m.play({ angle: Math.atan2(-m.cue.y, t.w / 4 - m.cue.x), force: 1, side: 0, high: 0 });
+    check(`${kind}: a break spreads the balls and none leaves the table`, m.physics.still && m.s.balls.every((b) => !b.on || (Math.abs(b.x) < t.w / 2 + 0.02 && Math.abs(b.y) < t.h / 2 + 0.02)) && m.physics.knocks.length > 20, `${m.physics.knocks.length} knocks`);
+    const again = Match.start({ kind, race: 1, seed: 8 });
+    again.play({ angle: Math.atan2(-again.cue.y, t.w / 4 - again.cue.x), force: 1, side: 0, high: 0 });
+    check(`${kind}: the same shot ends the same way`, JSON.stringify(again.s) === JSON.stringify(m.s));
+  }
+  {
+    // Straight into a corner, so that only the white one is left to look at.
+    const h = holes[right], ux = Math.SQRT1_2, uy = ux, on = (d) => [h.x - ux * d, h.y - uy * d];
+    const run = (high) => { const m = lay('nine', { 0: on(1), 1: on(0.45), 9: [-1, 0.4] }); m.play({ angle: Math.atan2(uy, ux), force: 0.5, side: 0, high }); return m.cue.on && !m.get(1).on ? 1 - Math.hypot(h.x - m.cue.x, h.y - m.cue.y) : NaN; };
+    const [draw, stun] = [run(-1), run(-0.35)];
+    const m = lay('nine', { 0: [-0.9, 0.1], 1: [-0.4, 0.1], 9: [1, -0.4] }); m.play({ angle: 0, force: 0.4, side: 0, high: 1 });
+    check('low comes back, high goes on', draw < 0.4 && stun > draw + 0.1 && m.cue.x > -0.3, `${draw.toFixed(2)} ${stun.toFixed(2)} ${m.cue.x.toFixed(2)} m`);
+  }
+  // 9-ball
+  {
+    const spot = { 0: [0.5, 0.05], 1: [0.95, 0.35], 9: [0, -0.3] }, m = lay('nine', spot);
+    m.play(at(m, 1, right));
+    check('nine: a pot keeps the turn', !m.get(1).on && m.s.turn === 0 && m.s.phase === 'aim');
+    const f = lay('nine', { ...spot, 2: [0.7, -0.4] }); f.play(at(f, 2, right));
+    check('nine: the lowest must be hit first, else the other one has the white in hand', news(f, 'foul')?.why === 'wrong' && f.s.turn === 1 && f.s.hand === 'any');
+    const n = lay('nine', { 0: [0.5, 0.05], 1: [1, -0.5], 9: [0.95, 0.35] }); n.play(at(n, 9, right));
+    check('nine: the 9 from a foul comes back', n.get(9).on && n.s.phase === 'aim');
+    const w = lay('nine', { 0: [0.5, 0.05], 9: [0.95, 0.35] }); w.play(at(w, 9, right));
+    check('nine: the 9 wins', w.s.phase === 'match' && w.s.winner === 0);
+    const three = lay('nine', { 0: [0, 0], 1: [1, 0.5], 9: [1, -0.5] }, { fouls: [2, 0] }); three.play({ angle: Math.PI / 2, force: 0.1, side: 0, high: 0 });
+    check('nine: three fouls lose', three.s.winner === 1 && news(three, 'frame')?.why === 'fouls');
+    const p = lay('nine', { 0: [0, 0], 1: [1, 0.5], 9: [1, -0.5] }, { canPush: true }); p.play({ angle: 1.2, force: 0.2, side: 0, high: 0 }, true);
+    check('nine: after a push the other one chooses', !news(p, 'foul') && p.s.phase === 'choose' && p.s.turn === 1 && p.s.options.join() === 'play,back');
+  }
+  // 8-ball
+  {
+    const m = lay('eight', { 0: [0.5, 0.05], 3: [0.95, 0.35], 11: [0, -0.3], 8: [-0.5, 0] });
+    check('eight: on an open table all but the 8 may be hit', m.legal().join() === '3,11');
+    m.play(at(m, 3, right));
+    check('eight: the first pot decides who has which', m.s.groups.join() === 'solid,stripe' && m.s.turn === 0 && m.legal().join() === '8');
+    const early = lay('eight', { 0: [0.5, 0.05], 8: [0.95, 0.35], 3: [0, 0.3], 11: [0, -0.3] }, { groups: ['solid', 'stripe'] }); early.play(at(early, 8, right));
+    check('eight: the 8 too early loses', early.s.winner === 1);
+    const end = lay('eight', { 0: [0.5, 0.05], 8: [0.95, 0.35], 11: [0, -0.3] }, { groups: ['solid', 'stripe'] }); end.play(at(end, 8, right));
+    check('eight: the 8 after all of one\'s own wins', end.s.winner === 0);
+    const soft = Match.start({ kind: 'eight', race: 1, seed: 1 }); soft.play({ angle: 0, force: 0.05, side: 0, high: 0 });
+    check('eight: too soft a break lets the other one choose', soft.s.phase === 'choose' && soft.s.turn !== soft.s.breaker);
+  }
+  // Snooker
+  {
+    const T = table('snooker'), h = T.holes[right], [x, y] = [h.x - 0.35, h.y - 0.25], red = { 0: [x - 0.5, y - 0.3], 1: [x, y], 2: [-1, 0.5], 21: [1.4, -0.3], 16: [-1.05, -0.3] };
+    const m = lay('snooker', red); m.play(at(m, 1, right));
+    check('snooker: a red one counts one and a colour is next', m.s.score[0] === 1 && m.s.stage === 'colour' && m.mustCall && m.s.turn === 0, `${m.s.score}`);
+    const c = lay('snooker', { ...red, 1: undefined, 21: [x, y] }, { stage: 'colour' }); c.call(BLACKBALL); c.play(at(c, 21, right));
+    check('snooker: the black one counts seven and comes back', c.s.score[0] === 7 && c.get(21).on && c.s.stage === 'red');
+    const f = lay('snooker', { ...red, 1: [1, 0.5], 21: [x, y] }); f.play(at(f, 21, right));
+    check('snooker: black instead of red gives seven away', f.s.score[1] === 7 && f.s.phase === 'choose' && f.s.turn === 1 && f.get(21).on);
+    const free = lay('snooker', { 0: [0, 0], 1: [0.8, 0], 21: [0.45, 0], 2: [1, 0.01], 16: [-1.2, 0.5], 20: [0.4, 0.2] }); free.play({ angle: Math.PI, force: 0.3, side: 0, high: 0 });
+    check('snooker: air is a foul worth at least four', free.s.score[1] >= 4 && !!news(free, 'foul'));
+    const last = lay('snooker', { 0: [x - 0.5, y - 0.3], 21: [x, y] }, { stage: 'clear', score: [10, 5] }); last.play(at(last, 21, right));
+    check('snooker: the last black one ends it', last.s.winner === 0 && last.s.score[0] === 17);
+    const even = lay('snooker', { 0: [x - 0.5, y - 0.3], 21: [x, y] }, { stage: 'clear', score: [0, 7] }); even.play(at(even, 21, right));
+    check('snooker: with equal points the black one is played again', even.s.phase === 'aim' && even.get(21).on && even.s.hand === 'd');
+    check('snooker: at the start 147 are left', Match.start({ kind: 'snooker', race: 1, seed: 1 }).remaining === 147 && YELLOW === 16);
+  }
+}
+
+if (only !== 'rules') {
+  const url = pathToFileURL('dist-pool/index.html').href, wrong = [];
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const open = async (options, kept = {}) => {
+    const c = await browser.newContext(options), page = await c.newPage();
+    page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
+    page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) wrong.push(`asks for ${r.url()}`); });
+    await page.addInitScript((k) => { if (!localStorage.getItem('pool')) localStorage.setItem('pool', JSON.stringify(k)); }, kept);
+    return [c, page];
+  };
+  const start = (page) => page.waitForSelector('#start:not([disabled])', { timeout: 60000 });
+  const get = (page) => page.evaluate(() => ({ mode: pool.mode, step: pool.step, pull: pool.pull, shots: pool.match.s.shots, turn: pool.match.s.turn, deep: pool.view.deep, angle: pool.aim.angle, side: pool.aim.side, high: pool.aim.high, x: pool.match.cue.x, y: pool.match.cue.y, white: pool.view.spot(pool.match.cue.x, pool.match.cue.y) }));
+  const toStep = (page, s) => page.waitForFunction((s) => s.includes(pool.step), s, { timeout: 60000 });
+  if (part('mouse')) {
+    // A mouse: choose a game, move the white one, aim, pull back, let go, and in depth.
+    const [c, page] = await open({ viewport: { width: 1280, height: 800 } });
+    await page.goto(url); await start(page);
+    await page.click('[data-kind=eight]'); await page.click('#foe button:nth-child(2)'); await page.click('#start');
+    await page.waitForFunction(() => pool.step === 'aim'); await page.waitForTimeout(300);
+    let s = await get(page);
+    await page.mouse.move(...s.white); await page.mouse.down(); await page.mouse.move(s.white[0] - 60, s.white[1] + 50, { steps: 4 }); await page.mouse.up();
+    let n = await get(page);
+    check('mouse: the white one is dragged', Math.abs(n.white[0] - s.white[0] + 60) < 4 && Math.abs(n.white[1] - s.white[1] - 50) < 4 && n.shots === 0);
+    const aim = await page.evaluate(() => pool.view.spot(pool.match.get(1).x, pool.match.get(1).y));
+    await page.mouse.move(...aim); s = await get(page);
+    check('mouse: it aims at the pointer', Math.abs(Math.tan(s.angle) - (aim[1] - n.white[1]) / (aim[0] - n.white[0])) < 0.01);
+    await page.mouse.down(); await page.mouse.move(aim[0] - 150, aim[1], { steps: 5 }); s = await get(page);
+    await page.mouse.move(aim[0], aim[1], { steps: 3 }); await page.mouse.up(); n = await get(page);
+    check('mouse: pulling back is power, and going back calls it off', s.pull > 0.4 && n.pull === 0 && n.shots === 0 && Math.abs(n.angle - s.angle) < 1e-9, s.pull.toFixed(2));
+    await page.mouse.down(); await page.mouse.move(aim[0] - 240, aim[1], { steps: 5 }); await page.mouse.up();
+    await toStep(page, ['roll']); check('mouse: letting go shoots', (await get(page)).shots === 1);
+    await toStep(page, ['aim', 'choose']); await page.waitForTimeout(900);
+    if ((await get(page)).step === 'choose') await page.click('#ask button');
+    await page.keyboard.press('v'); await page.waitForTimeout(900);
+    await page.mouse.move(600, 300); s = await get(page); await page.mouse.move(700, 300); n = await get(page);
+    check('mouse: in depth it turns', n.deep && Math.abs(n.angle - s.angle) > 0.1);
+    await page.keyboard.down('d'); await page.waitForTimeout(400); await page.keyboard.up('d'); await page.keyboard.down('Space'); await page.waitForTimeout(400); await page.keyboard.up('Space');
+    await toStep(page, ['roll']); n = await get(page); check('keys: spin and a shot', n.side > 0.2 && n.shots === 2, n.side.toFixed(2));
+    await page.keyboard.press('Escape'); const paused = (await get(page)).mode; await page.click('#on');
+    check('pause and on again', paused === 'pause' && (await get(page)).mode === 'play');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(500); await page.reload(); await start(page);
+    check('what was chosen is kept', await page.evaluate(() => pool.set.kind === 'eight' && pool.set.two && pool.set.deep), await page.evaluate(() => JSON.stringify([pool.set, localStorage.getItem('pool')])));
+    await c.close();
+  }
+  if (part('games')) await Promise.all(KINDS.map(async (kind) => {
+    // The computer against a player who always hits the ball in front of them, until somebody has won.
+    const [c, page] = await open({ viewport: { width: 640, height: 400 } }, { kind, race: { [kind]: 1 }, reds: 6, level: 2 });
+    await page.goto(url); await start(page);
+    // Without pictures: only the game counts here, and it is much quicker.
+    await page.evaluate(() => { pool.view.draw = () => {}; pool.begin(11); });
+    if (kind === 'snooker') await page.evaluate(() => { const s = pool.match.s; for (const b of s.balls) if (b.id && b.id < 6) b.on = false; });
+    const done = await page.evaluate(async () => {
+      const seen = new Set(); let bot = 0, last = -1;
+      for (const end = performance.now() + 70000; performance.now() < end && pool.mode !== 'done';) {
+        await new Promise((f) => setTimeout(f, 60)); seen.add(pool.step);
+        const s = pool.match.s;
+        if (s.turn === 1 && s.shots !== last && pool.step === 'roll') { bot++; last = s.shots; }
+        if (pool.step === 'aim' && s.turn === 0 && s.shots <= 3) pool.strike(s.isBreak ? 0.9 : 0.35);
+        const b = document.querySelector('#ask:not([hidden]) button'); if (b) b.click();
+        // Nobody has to watch all of it.
+        if (s.shots > 3 && pool.step === 'aim') { document.querySelector('#hold').click(); document.querySelector('#give').click(); }
+      }
+      return { mode: pool.mode, bot, text: document.querySelector('#result').textContent, story: document.querySelector('#story').textContent };
+    });
+    check(`${kind}: a game against the computer comes to its end`, done.mode === 'done' && done.bot > 0 && !!done.text, `${done.bot} shots of the computer, ${done.text} ${done.story}`);
+    await c.close();
+  }));
+  if (part('touch')) {
+    // A finger: turning the aim, a tap that points, the bar at the side, the large white one.
+    const [c, page] = await open({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, { kind: 'nine', two: true });
+    await page.goto(url); await start(page); await page.tap('#start'); await page.waitForTimeout(500);
+    const cdp = await c.newCDPSession(page);
+    const drag = async (x, y, X, Y, n = 6, up = true) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); for (let i = 1; i <= n; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + ((X - x) * i) / n, y: y + ((Y - y) * i) / n }] }); if (up) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    let s = await get(page); await drag(120, 300, 200, 300); let n = await get(page);
+    check('touch: a finger on the cloth turns the aim', n.angle !== s.angle && n.shots === 0, (n.angle - s.angle).toFixed(3));
+    await page.touchscreen.tap(100, 200); n = await get(page);
+    const to = await page.evaluate(() => pool.view.ground(100, 200));
+    check('touch: a tap points there', Math.abs(n.angle - Math.atan2(to[1] - n.y, to[0] - n.x)) < 0.01);
+    await drag(n.white[0], n.white[1], n.white[0] + 40, n.white[1] + 20); s = await get(page);
+    check('touch: the white one goes with the finger', Math.abs(s.white[0] - n.white[0] - 40) < 6);
+    await page.tap('#spin'); await page.waitForTimeout(100); const box = await page.locator('#spin').boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8); n = await get(page);
+    check('touch: the white one grows and is hit low', box.width > 150 && n.high < -0.4, n.high.toFixed(2));
+    await page.touchscreen.tap(200, 400);
+    const bar = await page.locator('#power').boundingBox();
+    await drag(bar.x + 15, bar.y + 30, bar.x + 15, bar.y + 250); await toStep(page, ['roll']);
+    check('touch: the bar shoots', (await get(page)).shots === 1);
+    await page.screenshot({ path: 'test/out/pool-phone.png' });
+    await c.close();
+  }
+  if (part('pad')) {
+    const [c, page] = await open({ viewport: { width: 1000, height: 640 } }, { kind: 'nine', two: true });
+    const pad = await plug(page); await page.goto(url); await start(page); await pad.frames(4);
+    await pad.press('down'); await page.evaluate(() => document.querySelector('#start').focus()); await pad.press('south'); await page.waitForFunction(() => pool.mode === 'play' && pool.step === 'aim');
+    let s = await get(page); await pad.stick(1, 0, false, 10); await pad.stick(0, 0); let n = await get(page);
+    check('pad: the left stick turns the aim', Math.abs(n.angle - s.angle) > 0.05);
+    await pad.hold('l2'); await pad.stick(0, 1, false, 10); await pad.stick(0, 0); await pad.hold('l2', false); s = await get(page);
+    check('pad: with L2 it moves the white one', Math.hypot(s.x - n.x, s.y - n.y) > 0.02);
+    await pad.stick(0, -1, true, 10); await pad.stick(0, 0, true); await pad.press('north'); n = await get(page);
+    check('pad: spin and the other view', n.high > 0.1 && n.deep);
+    await pad.hold('r2', true, 12); await pad.press('east'); await pad.hold('r2', false); s = await get(page);
+    await pad.hold('r2', true, 20); await pad.hold('r2', false); await toStep(page, ['roll']);
+    check('pad: R2 shoots, and the button for no calls it off', s.shots === 0 && (await get(page)).shots === 1);
+    await pad.press('menu'); const m = (await get(page)).mode; await pad.press('south'); await pad.unplug(); check('pad: pause, on, and a lost pad pauses', m === 'pause' && (await get(page)).mode === 'pause');
+    await c.close();
+  }
+  if (part('sizes')) {
+    const cut = [];
+    for (const [width, height] of [[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [750, 342], [820, 1106], [1106, 750], [1440, 900]]) {
+      const [c, page] = await open({ viewport: { width, height }, hasTouch: width < 1200, isMobile: width < 1200 }, { kind: 'snooker' });
+      await page.goto(url); await start(page);
+      const see = async (where, what) => cut.push(...await page.evaluate(([where, what]) => [...document.querySelectorAll(what)].filter((e) => e.offsetParent || getComputedStyle(e).position === 'fixed').flatMap((e) => { e.scrollIntoView?.({ block: 'nearest' }); const r = e.getBoundingClientRect(); return !r.width || (r.x >= -1 && r.y >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && e.scrollWidth <= e.clientWidth + 1) ? [] : [`${innerWidth} ${where} ${e.id || e.textContent}`]; }), [where, what]));
+      await see('title', '#title button'); await page.evaluate(() => { pool.set.two = true; pool.set.kind = 'eight'; pool.begin(4); const s = pool.match.s; s.groups = ['solid', 'stripe']; s.isBreak = false; s.canPush = true; pool.ready(); });
+      await page.waitForTimeout(150);
+      await see('game', '#spin,#power,#views,#push,#hand,.player,#hold,#now');
+      const over = await page.evaluate(() => { const v = pool.view, t = pool.match.table, bars = ['#hud', '#power', '#views'].map((q) => document.querySelector(q).getBoundingClientRect()), out = []; for (const h of t.holes) { const [x, y] = v.spot(h.x, h.y); if (bars.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${innerWidth} a pocket is hidden`); } return out; });
+      cut.push(...over);
+      await page.click('#hold'); await see('pause', '#pause button');
+      await page.screenshot({ path: `test/out/pool-${width}.png` });
+      await c.close();
+    }
+    check('all is on the screen, on nine sizes', !cut.length, cut.join(', '));
+  }
+  check('nothing went wrong', !wrong.length, wrong.join(' | '));
+  await browser.close();
+}
+console.log(failures ? `${failures} failed` : 'all passed');
+process.exit(failures ? 1 : 0);
