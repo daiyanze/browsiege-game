@@ -252,6 +252,25 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label` 写的是它的键。手机上中文以外的语言，工具条和挑守卫页只显示图和价钱，名字在点开后显示。
 - 更新官网：`node build.mjs --siege` 后把 `dist-siege/siege.js` 复制到官网仓库的 `site/play/`；`web/siege.html` 有改动时同步 `templates/siege.html`（只有 `<head>`、`data-hall` 和脚本地址不同）；画面变了就 `node tools/siege/film.mjs <官网仓库>/site/play` 重录卡片，需要 ffmpeg。
 
+## 全部关闭（横版过关，独立小游戏）
+
+带两个电脑队友，在一张网页上从左打到右，关掉所有弹窗和首领“强制重启”。名字是暂用的，没查过重名和商标。
+
+```
+node build.mjs --closeall          # 写到 dist-closeall/，直接用浏览器打开 index.html
+node test/closeall.mjs             # 规则、键盘、手机触屏、五种语言；加 rules、keys、touch 或 words 只跑一部分
+node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、玩家水平 0 到 1、难度 0 到 2
+```
+
+- `src/closeall/data.ts` 是全部数字：角色、招式、怪物、首领、难度，和每一段出什么怪（`STRETCHES`）。
+- `sim.ts` 是规则，`foes.ts` 是怪物和首领，`bots.ts` 是队友。坐标是 x 左右、y 远近（越大越靠近镜头）、z 离地高度。状态是纯数据，存下来再读，结果完全一样。角色只通过 `Input` 行动，以后接联机不用改规则。
+- `moves.ts` 认搓招（下前、下上、下下）和判断打没打到。`render.ts` 画场景和角色，`foe-art.ts` 画怪物，不依赖规则，别的游戏也能用。
+- 主循环、按键、触屏、声音、存档、特效、角色图、镜头的震动和平滑都用 `src/engine/`。引擎还没有的留在游戏里：`pad.ts`（提前按、连按两下跑、方向记录）、`ground.ts`（有纵深的距离、互相推开、影子）、`view.ts`（锁住一段的镜头）。
+- 新动作图用 `node tools/heroes/draw.mjs /tmp/o --moves` 画，每个角色六张。加角色时先在 `tools/heroes/` 画这六张，再在 `data.ts` 和 `words.ts` 各加一条。
+- 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label`、`data-lines` 写的是它的键，方括号里的是按键。游戏名只写在最上面的 `NAME`。按键按位置认，所以法语说明写的是法语键盘上的字母（Z Q S D、A）。
+- 官网页面从 `web/closeall.html` 生成：`<html data-hall="games.html">` 时出现“全部游戏”链接。卡片录像用 `node tools/closeall/film.mjs <文件夹>` 重录，需要 ffmpeg。
+- 还没做：只有一关、4 个角色，没有联机。真手机、Safari 和真人难度没测，译文没请母语者校对。
+
 ## 组合键（合作打首领，独立小游戏）
 
 捡三个键帽合成一个技能，和三个电脑队友一关一关守住弹窗，每 5 关打一个首领。玩法参考魔兽地图“元素魔法之战”，题材、技能、美术和地图是自己的。一局可选 10、20、30 关（`RUNS`），六个首领，10 张地图加左右、上下翻转共 30 种，五种键帽、35 个技能、10 个角色，五种语言（外文名 Key Combo）。

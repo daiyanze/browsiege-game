@@ -9,5 +9,6 @@ tools/skins/out
 dist-unpack
 dist-escape
 dist-siege
+dist-closeall
 dist-combo
 dist-brawl

@@ -27,5 +27,6 @@ for (const dir of ['src/brawl', 'src/combo', 'src/siege', 'src/unpack', 'src/esc
   check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
   check('src/engine only passes it on', files('src/engine').every((f) => readFileSync(f, 'utf8').split('\n').every((l) => !l || /^(\/\/|export \* from 'browsiegine(\/solid)?';)/.test(l))));
 }
+{ const o = outside('src/closeall'); check('src/closeall stands on its own', !o.length, o.join(' | ')); }
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);
