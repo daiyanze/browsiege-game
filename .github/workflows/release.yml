@@ -54,6 +54,7 @@ jobs:
           mkdir -p /tmp/out
       - if: steps.check.outputs.go == 'true'
         uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 22
         with:
           api-level: 35
           target: google_apis
@@ -62,8 +63,7 @@ jobs:
           disable-animations: true
           working-directory: app
           script: |
-            adb install -r android/app/build/outputs/apk/release/app-release.apk
-            node test/app.mjs android /tmp/out || (adb logcat -d | grep -iE "capacitor|capgo|chromium|AndroidRuntime" | tail -150; exit 1)
+            sh test/android.sh android/app/build/outputs/apk/release/app-release.apk /tmp/out
             sh test/smoke.sh ../dist-release/browsiege-${{ steps.check.outputs.version }}.apk /tmp/out/release.png
       - if: failure() && steps.check.outputs.go == 'true'
         uses: actions/upload-artifact@v4
