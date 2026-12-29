@@ -1,0 +1,215 @@
+// The picture. It only looks at the state of the rules and at what happened in the last step.
+import { Atlas, Blocks, Cards, Copies, Sea, Shapes, Stage, type Eye, type Spot } from '../engine/solid';
+import { HULL, HZ, KINDS, SMOKE, type Kind } from './data';
+import { PIVOT, buildBarrels, buildIslands, buildShip, buildTree, buildTubes, buildTurret } from './models';
+import { bow, column, flash, foam, page, planks, puff } from './paint';
+import type { Event, Ship, Sim } from './sim';
+import { wrap } from './sim';
+
+interface Pose { x: number; z: number; yaw: number; y: number; pitch: number; roll: number }
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; w: number; h: number; grow: number; t: number; life: number; fade: number; spot: Spot; /** Falls back again. */ heavy?: boolean }
+interface Foam { x: number; z: number; w: number; h: number; grow: number; t: number; life: number; turn: number; fade: number }
+const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+/** Where the sun stands, seen from anywhere. */
+const SUN: [number, number, number] = [-66, 74, -54];
+const LOW = '#cfe6f7';
+
+export class View {
+  readonly stage: Stage;
+  private sea: Sea;
+  private atlas = new Atlas(2048, 1024, false, 8);
+  private land: Shapes | null = null;
+  private trees: Copies;
+  private hulls: Copies[][];
+  private turrets: Record<Kind, Copies>;
+  private barrels: Record<Kind, Copies>;
+  private tubes: Partial<Record<Kind, Copies>> = {};
+  private air: Cards;
+  private mist: Cards;
+  private water: Cards;
+  private tracers: Blocks;
+  private fish: Blocks;
+  private lanes: Blocks;
+  private pics: { white: Spot; grey: Spot; black: Spot; flash: Spot; column: Spot; foam: Spot; bow: Spot; pages: Spot[]; planks: Spot };
+  private bits: Bit[] = [];
+  private foams: Foam[] = [];
+  private was = new Map<number, { x: number; z: number; yaw: number; aims: number[] }>();
+  poses: Pose[] = [];
+  private wood: [number, number, number, number][] = [];
+  private time = 0;
+  private drop = 0;
+  eye: Eye = { x: 0, y: 40, z: 0, yaw: 0, pitch: -0.3, fov: 50 };
+  shake = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    const st = (this.stage = new Stage(canvas, [30, 21], 2048)), a = this.atlas;
+    st.reach(1, 4200);
+    st.light({ sky: '#dff0ff', ground: '#3d6f9e', soft: 1.7, sun: '#fff1d6', hard: 2.6, from: SUN, over: [0, 0], reach: 42 });
+    st.air(LOW, [LOW, 700, 2300]);
+    this.sea = new Sea(st, { deep: '#0e4582', shallow: '#1386b3', mirror: '#9dd0f5', high: '#3885e6', low: LOW, sun: SUN, haze: [600, 2300] });
+    this.pics = { planks: a.add(planks()), pages: [0, 1, 2, 3, 4].map((i) => a.add(page(i))), white: a.add(puff('255,255,255')), grey: a.add(puff('150,160,178')), black: a.add(puff('38,45,62')), flash: a.add(flash()), column: a.add(column()), foam: a.add(foam()), bow: a.add(bow()) };
+    this.trees = new Copies(st, null, 900);
+    buildTree(this.trees); this.trees.weld();
+    this.hulls = ([0, 1] as const).map((team) => KINDS.map((k) => { const m = new Copies(st, a, 14, true); buildShip(m, k, team, this.pics); m.weld(); return m; }));
+    const each = (build: (m: Copies, k: Kind) => void, most: number): Record<Kind, Copies> => Object.fromEntries(KINDS.map((k) => { const m = new Copies(st, null, most, true); build(m, k); m.weld(); return [k, m]; })) as Record<Kind, Copies>;
+    this.turrets = each(buildTurret, 80);
+    this.barrels = each(buildBarrels, 80);
+    for (const k of KINDS) { const t = HULL[k].tubes; if (t) { const m = (this.tubes[k] = new Copies(st, null, 60, true)); buildTubes(m, t.each); m.weld(); } }
+    this.water = new Cards(st, a, 2600, 'lie');
+    this.lanes = new Blocks(st, 40, false, 0.5);
+    this.fish = new Blocks(st, 300, false);
+    this.tracers = new Blocks(st, 900, false);
+    this.air = new Cards(st, a, 1600, 'face');
+    this.mist = new Cards(st, a, 900, 'face', false, false, 0.6, { hazy: false });
+    st.ready(a);
+  }
+  /** A new sea. */
+  reset(sim: Sim): void {
+    this.land?.dispose();
+    this.land = new Shapes(this.stage, this.atlas, true);
+    this.wood = buildIslands(this.land, sim.chart, this.pics);
+    this.land.weld();
+    this.trees.begin(); for (const [x, y, z, s] of this.wood) this.trees.put(x, y, z, x, 0, 0, s); this.trees.end();
+    this.bits = []; this.foams = []; this.was.clear(); this.poses = []; this.shake = 0;
+    this.remember(sim);
+  }
+  /** Before each step: where everything was. */
+  remember(sim: Sim): void { for (const s of sim.ships) this.was.set(s.id, { x: s.x, z: s.z, yaw: s.yaw, aims: s.turrets.map((t) => t.yaw) }); }
+
+  private bit(b: Partial<Bit> & { x: number; y: number; z: number; spot: Spot; w: number }): void {
+    if (this.bits.length > 1300) this.bits.shift();
+    this.bits.push({ vx: 0, vy: 0, vz: 0, h: b.w, grow: 0, t: 0, life: 1, fade: 1, ...b });
+  }
+  private foam(f: Partial<Foam> & { x: number; z: number; w: number }): void { if (this.foams.length > 2300) this.foams.shift(); this.foams.push({ h: f.w, grow: 0, t: 0, life: 5, turn: Math.random() * 6, fade: 0.8, ...f }); }
+  events(sim: Sim, me: number): void {
+    const R = Math.random, p = this.pics;
+    for (const e of sim.events) switch (e.e) {
+      case 'shot': {
+        if (!this.shown(sim, sim.ships[e.id])) break;
+        const n = Math.sin(e.yaw), c = -Math.cos(e.yaw), k = e.small ? 0.4 : { dd: 0.7, ca: 1.1, bb: 2 }[sim.ships[e.id].kind];
+        this.bit({ x: e.x + n * k, y: e.y + 0.4, z: e.z + c * k, spot: p.flash, w: 2.6 * k, grow: 4 * k, life: 0.13 });
+        if (!e.small) for (let i = 0; i < 5; i++) this.bit({ x: e.x + n * k * (0.6 + i * 0.7), y: e.y + 0.4, z: e.z + c * k * (0.6 + i * 0.7), vx: n * (3 + R() * 5) * k, vy: 0.8 + R(), vz: c * (3 + R() * 5) * k, spot: p.grey, w: 1.6 * k, grow: 2.4 * k, life: 1.1 + R() * 0.9, fade: 0.7 });
+        if (e.id === me && !e.small) this.shake = Math.min(1, this.shake + k * 0.22);
+        break;
+      }
+      case 'splash': {
+        const h = e.small ? 2.4 : { dd: 4, ca: 6.5, bb: 11 }[e.kind];
+        this.bit({ x: e.x, y: h * 0.42, z: e.z, spot: p.column, w: h * 0.5, h, grow: h * 0.12, life: 1.5, vy: h * 0.3, heavy: true });
+        this.foam({ x: e.x, z: e.z, w: h * 0.5, grow: h * 0.35, life: 3 });
+        break;
+      }
+      case 'dust': for (let i = 0; i < 4; i++) this.bit({ x: e.x + R() * 2 - 1, y: e.y + 0.5, z: e.z + R() * 2 - 1, vx: R() * 4 - 2, vy: 2 + R() * 3, vz: R() * 4 - 2, spot: p.grey, w: 2, grow: 3, life: 1.2 }); this.bit({ x: e.x, y: e.y, z: e.z, spot: p.flash, w: 3, life: 0.15 }); break;
+      case 'hit': {
+        if (!this.shown(sim, sim.ships[e.id])) break;
+        const k = e.how === 'torp' ? 4 : e.how === 'deep' ? 2.6 : e.how === 'hit' ? 1.5 : 0.8;
+        this.bit({ x: e.x, y: e.y + 0.4, z: e.z, spot: p.flash, w: k * 1.8, grow: k * 6, life: 0.2 });
+        for (let i = 0; i < k * 3; i++) this.bit({ x: e.x, y: e.y + 0.3, z: e.z, vx: R() * 6 - 3, vy: 1.5 + R() * 5, vz: R() * 6 - 3, spot: i % 2 ? p.black : p.grey, w: 0.9 + k * 0.4, grow: 2, life: 0.8 + R() * 0.9, fade: 0.8 });
+        if (e.how === 'torp') { this.bit({ x: e.x, y: 6, z: e.z, spot: p.column, w: 8, h: 14, grow: 3, life: 1.8, vy: 4, heavy: true }); this.foam({ x: e.x, z: e.z, w: 6, grow: 5, life: 4 }); }
+        if (e.id === me) this.shake = Math.min(1.4, this.shake + k * 0.14);
+        break;
+      }
+      case 'sunk': { const s = sim.ships[e.id], l = HULL[s.kind].long; for (let i = 0; i < 16; i++) { const [x, z] = sim.on(s, (R() - 0.5) * l * 0.7); this.bit({ x, y: 1.5 + R() * 2, z, vx: R() * 6 - 3, vy: 3 + R() * 7, vz: R() * 6 - 3, spot: i % 3 ? p.black : p.flash, w: 3 + R() * 3, grow: 4, life: i % 3 ? 2 + R() * 1.5 : 0.5 }); } break; }
+      case 'launch': if (this.shown(sim, sim.ships[e.id])) this.foam({ x: e.x, z: e.z, w: 3, grow: 1.5, life: 2 }); break;
+      default:
+    }
+  }
+  /** The foe is only there while somebody sees it. A wreck stays until it is gone. */
+  shown(sim: Sim, s: Ship): boolean { return s.team === 0 || s.seen > 0 || !s.alive || sim.over; }
+
+  /** Works out where everything is between two steps. Call before the camera is placed. */
+  place(sim: Sim, k: number, dt: number): void {
+    this.time += dt;
+    for (const s of sim.ships) {
+      const w = this.was.get(s.id)!, t = s.sunk / HZ, big = HULL[s.kind].long;
+      const p: Pose = { x: lerp(w.x, s.x, k), z: lerp(w.z, s.z, k), yaw: w.yaw + wrap(s.yaw - w.yaw) * k, y: Math.sin(this.time * 0.9 + s.id) * 0.05, pitch: Math.sin(this.time * 0.8 + s.id * 2) * (0.12 / big), roll: Math.sin(this.time * 0.6 + s.id) * 0.012 - Math.max(-0.13, Math.min(0.13, s.turning * 0.5)) };
+      if (!s.alive) { p.y -= Math.min(12, t * t * 0.02 + t * 0.12); p.pitch += Math.min(0.5, t * 0.018) * (s.id % 2 ? 1 : -1); p.roll += Math.min(0.9, t * 0.035) * (s.id % 3 ? 1 : -1); }
+      this.poses[s.id] = p;
+    }
+  }
+  draw(sim: Sim, me: number, k: number, dt: number, scope: boolean, lanes: { yaw: number; range: number; wide: number; color: string }[] = []): void {
+    const { stage: st, pics } = this, e = { ...this.eye };
+    this.shake = Math.max(0, this.shake - dt * 2.2);
+    if (this.shake) { const j = this.shake ** 2 * (scope ? 0.0022 : 0.008); e.yaw += Math.sin(this.time * 61) * j; e.pitch += Math.sin(this.time * 47) * j; }
+    st.look(e);
+    this.sea.flow(dt);
+    const own = this.poses[me] ?? { x: 0, z: 0 };
+    st.follow(Math.round(own.x), Math.round(own.z));
+
+    // The ships and all that turns on them.
+    for (const row of this.hulls) for (const m of row) m.begin();
+    for (const set of [this.turrets, this.barrels, this.tubes]) for (const m of Object.values(set)) m.begin();
+    this.water.begin(); this.air.begin(); this.mist.begin();
+    for (const s of sim.ships) {
+      const p = this.poses[s.id], h = HULL[s.kind], w = this.was.get(s.id)!;
+      if (!this.shown(sim, s) || s.sunk > HZ * 24) continue;
+      const tint = s.alive ? '#fff' : '#77706e', a = [p.x, p.y, p.z, p.yaw, p.pitch, p.roll] as const;
+      const m = this.hulls[s.team][KINDS.indexOf(s.kind)];
+      // Through the spyglass one stands on the bridge and does not see one's own ship, nor a friend close by, whose mast would fill the glass.
+      if (!(scope && (s.id === me || (s.team === 0 && Math.hypot(p.x - own.x, p.z - own.z) < 70)))) {
+        m.put(...a, 1, tint);
+        const T = this.turrets[s.kind], B = this.barrels[s.kind], [ahead, up] = PIVOT(s.kind);
+        T.frame(...a); B.frame(...a);
+        h.guns.at.forEach(([f, y, astern], i) => {
+          const t = s.turrets[i], yaw = astern * Math.PI + lerp(w.aims[i], t.yaw, k), kick = Math.max(0, 1 - (sim.reload(s) - t.load / HZ) * 2) * 0.35 * (t.load > 0 ? 1 : 0), n = Math.sin(yaw), c = Math.cos(yaw), tone = t.out ? '#4a4240' : tint;
+          T.put(0, y + 0.1, -f, yaw, 0, 0, 1, tone);
+          B.put(n * (ahead - kick), y + 0.1 + up, -f - c * (ahead - kick), yaw, t.out ? -0.12 : 0.16, 0, 1, tone);
+        });
+        const Q = this.tubes[s.kind];
+        if (Q) { Q.frame(...a); h.tubes!.at.forEach(([f, side], i) => Q.put(side * h.beam * 0.36, h.deck + 0.42, -f, s.tubes[i] > 0 ? 0.2 : side ? side * 1.4 : 1.2, 0, 0, 1, tint)); }
+      }
+      // White water at the bow, and along what it has sailed.
+      const pace = Math.min(1, Math.abs(s.speed) / 6);
+      if (s.alive && pace > 0.12 && s.speed > 0) this.water.put({ x: p.x - Math.sin(p.yaw) * h.long * 0.22, y: 0.14, z: p.z + Math.cos(p.yaw) * h.long * 0.22, w: h.beam * 5.4, h: h.long * 1.56, turn: -p.yaw, spot: pics.bow, fade: pace });
+      if (s.fires.length || !s.alive) this.burn(sim, s, dt);
+    }
+    if ((this.drop -= dt) < 0) {
+      this.drop = 0.22;
+      for (const s of sim.ships) if (s.alive && Math.abs(s.speed) > 0.8 && this.shown(sim, s)) { const [x, z] = sim.on(s, -HULL[s.kind].long * 0.46 * Math.sign(s.speed)), b = HULL[s.kind].beam; this.foam({ x: x + Math.random() - 0.5, z: z + Math.random() - 0.5, w: b * 1.25, grow: b * 0.3, life: 9, fade: 0.55 * Math.min(1, Math.abs(s.speed) / 5) }); }
+      for (const t of sim.torps) if (t.team === 0 || t.seen) this.foam({ x: t.x - Math.sin(t.yaw), z: t.z + Math.cos(t.yaw), w: 1.1, grow: 0.25, life: 4, fade: 0.75 });
+    }
+    for (const row of this.hulls) for (const m of row) m.end();
+    for (const set of [this.turrets, this.barrels, this.tubes]) for (const m of Object.values(set)) m.end();
+
+    // Shells as streaks, a little thicker when they are far away.
+    this.tracers.begin();
+    for (const b of sim.shells) {
+      if (b.t < 2) continue;
+      const q = (k - 1) / HZ, x = b.x + b.vx * q, y = b.y + b.vy * q, z = b.z + b.vz * q, l = (b.small ? 1.2 : 2.6) / 90, d = Math.hypot(x - e.x, z - e.z), thick = Math.max(b.small ? 0.07 : { dd: 0.12, ca: 0.17, bb: 0.28 }[b.kind], d * 0.0011 * (e.fov / 50));
+      this.tracers.beam(x, y, z, x - b.vx * l, y - b.vy * l, z - b.vz * l, thick, b.team ? '#ff8f6b' : b.ammo === 'ap' ? '#f4f8ff' : '#ffd43b');
+    }
+    this.tracers.end();
+    this.fish.begin();
+    for (const t of sim.torps) if (t.team === 0 || t.seen) { const q = ((k - 1) / HZ) * t.speed, x = t.x + Math.sin(t.yaw) * q, z = t.z - Math.cos(t.yaw) * q, d = Math.hypot(x - e.x, z - e.z), big = Math.max(1, d * 0.008 * (e.fov / 50)); this.fish.put(x, 0.12, z, 0.3 * big, 0.16 * big, 1.7 * big, t.team ? '#ff4d3d' : '#ff9a3d', -t.yaw); }
+    this.fish.end();
+    this.lanes.begin();
+    for (const l of lanes) { const a = own as Pose; for (const side of l.wide ? [-1, 0, 1] : [0]) { const yaw = l.yaw + side * l.wide, x = Math.sin(yaw), z = -Math.cos(yaw), f = 9; this.lanes.put(a.x + x * (f + l.range / 2), 0.2, a.z + z * (f + l.range / 2), side ? 0.5 : 0.8, 0.05, l.range, l.color, -yaw); } }
+    this.lanes.end();
+
+    // What floats on the water and in the air.
+    for (const f of this.foams) { f.t += dt; const g = f.t / f.life; if (g < 1) this.water.put({ x: f.x, y: 0.1, z: f.z, w: f.w + f.grow * f.t, h: f.h + f.grow * f.t, turn: f.turn, spot: pics.foam, fade: f.fade * (1 - g) * Math.min(1, f.t * 5) }); }
+    this.foams = this.foams.filter((f) => f.t < f.life);
+    for (const b of this.bits) {
+      b.t += dt;
+      const g = b.t / b.life;
+      if (g >= 1) continue;
+      b.x += b.vx * dt; b.y += b.vy * dt * (b.heavy ? 1 - g * 2.4 : 1); b.z += b.vz * dt; b.vx *= 1 - dt; b.vz *= 1 - dt;
+      this.air.put({ x: b.x, y: b.y, z: b.z, w: b.w + b.grow * b.t, h: b.h + b.grow * b.t, spot: b.spot, fade: b.fade * (1 - g * g) });
+    }
+    this.bits = this.bits.filter((b) => b.t < b.life);
+    for (const p of sim.puffs) {
+      const age = SMOKE.secs - p.left / HZ, fade = Math.min(1, age * 0.6, p.left / HZ / 6);
+      for (let i = 0; i < 6; i++) { const a = i * 2.4 + p.x, d = i ? SMOKE.radius * 0.62 : 0; this.mist.put({ x: p.x + Math.cos(a) * d, y: 3.5 + (i % 3) * 1.8, z: p.z + Math.sin(a) * d, w: SMOKE.radius * 1.25, h: SMOKE.radius * 0.72, spot: i % 3 ? pics.white : pics.grey, fade: fade * (i % 3 ? 0.6 : 0.8) }); }
+    }
+    this.water.end(); this.air.end(); this.mist.end();
+    st.render();
+  }
+  private burn(sim: Sim, s: Ship, dt: number): void {
+    const n = s.alive ? s.fires.length : s.sunk < HZ * 14 ? 2 : 0, h = HULL[s.kind];
+    for (let i = 0; i < n; i++) {
+      if (Math.random() > dt * 14) continue;
+      const [x, z] = sim.on(s, [0.05, -0.24, 0.27][i] * h.long), y = Math.max(0.5, this.poses[s.id].y + h.deck + 0.8), k = { dd: 0.8, ca: 1.1, bb: 1.5 }[s.kind], R = Math.random;
+      this.bit({ x: x + R() - 0.5, y, z: z + R() - 0.5, vy: 2.5 * k, spot: this.pics.flash, w: 1.4 * k, life: 0.45 });
+      this.bit({ x: x + R() - 0.5, y: y + 1, z: z + R() - 0.5, vx: 1.2, vy: 2.6 + R(), vz: 0.8, spot: this.pics.black, w: 1.5 * k, grow: 1.5 * k, life: 3 + R(), fade: 0.7 });
+    }
+  }
+}

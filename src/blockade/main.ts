@@ -1,0 +1,498 @@
+// The page of the sea battle: the bridge, the spyglass, the panels and the clock.
+import { Keys, Loop, keep, kept, onPress } from '../engine';
+import { NAMES } from '../content/cast';
+import { Mind, mark, sail } from './bots';
+import { CHARTS, type ChartId } from './chart';
+import { DUELS, EDGE, FEWS, FULL, HULL, HZ, KINDS, KM, KNOT, SKILL, SMOKE, STOP, TEAM, type Ammo, type Kind, type Mode } from './data';
+import { Sim, half, idle, wrap, type Order, type Setup, type Ship } from './sim';
+import { sound, type Sound } from './sound';
+import { View } from './view';
+import { T } from './words';
+
+const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
+const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+const ME = 0;
+const canvas = $<HTMLCanvasElement>('stage'), over = $<HTMLCanvasElement>('marks'), g = over.getContext('2d')!;
+let view: View;
+try { view = new View(canvas); } catch (e) { $('title').innerHTML = `<h1>${T.title}</h1><p>${T.no3d}</p>`; throw e; }
+
+let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
+let sim: Sim;
+let endIn = 0;
+
+// ---- what is kept ------------------------------------------------------------------------------
+const last = kept('blockade');
+const one = <V>(v: unknown, of: readonly V[], or: V): V => (of.includes(v as V) ? (v as V) : or);
+const set = { kind: one<Kind>(last.kind, KINDS, 'ca'), mode: one<Mode>(last.mode, ['duel', 'few'], 'duel'), duel: one<number>(last.duel, DUELS, 9), few: one<number>(last.few, [0, 1, 2], 1), chart: one<ChartId>(last.chart, CHARTS, 'strip'), level: one<number>(last.level, [0, 1, 2], 1) };
+const best = (last.best && typeof last.best === 'object' ? last.best : {}) as Record<string, number>;
+const save = (): void => keep('blockade', { ...set, best });
+const setup = (seed: number, watch = false): Setup => ({ seed, mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, kind: set.kind, hero: 'badger', level: set.level, watch });
+
+// ---- the bridge: what the player does ------------------------------------------------------------
+type Act = 'port' | 'starboard' | 'score';
+const keys = new Keys<Act>({ KeyA: 'port', ArrowLeft: 'port', KeyD: 'starboard', ArrowRight: 'starboard', Tab: 'score' }, () => mode === 'play');
+const cam = { yaw: 0, pitch: -0.12, off: 0, tip: 0, free: false, scope: false, zoom: 1 };
+const ZOOMS = [14, 8, 4.8, 3];
+const want = { bell: FULL, helm: 0, ammo: 'he' as Ammo, torp: false, wide: false, fire: 0 as 0 | 1 | 2, control: false, use: [false, false] as [boolean, boolean] };
+let lock = -1;
+let pilot: Mind | null = null;
+let watching = -1;
+let mouse = { down: false, at: 0, last: -1e9, next: 0, x: 0, y: 0, inside: false };
+let locked = false;
+/** We gave the mouse back ourselves, for the large chart or a panel. */
+let freed = false;
+function release(): void { if (document.pointerLockElement === canvas) { freed = true; document.exitPointerLock(); } }
+/** Where the guns are meant to hit just now, and at what distance. */
+let aim: { x: number; z: number; y: number; far: number; secs: number; foe: Ship | null; auto: boolean } | null = null;
+
+const me = (): Ship => sim.ships[ME];
+const playing = (): boolean => mode === 'play' && me().alive && !sim.over;
+function grab(): void {
+  if ((document.pointerLockElement === canvas && !freed) || !canvas.requestPointerLock) return;
+  try { (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* Frames may forbid it. Then the mouse turns the view as it is, and the edges keep turning it. */ }
+}
+document.addEventListener('pointerlockchange', () => {
+  const now = document.pointerLockElement === canvas;
+  // Escape takes the lock away without telling us about the key.
+  if (locked && !now && !freed && mode === 'play') pause();
+  if (!now) freed = false;
+  locked = now;
+});
+addEventListener('mousemove', (e) => {
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true;
+  if (mode !== 'play' || !$('chart').hidden || Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
+  turn(e.movementX, e.movementY);
+});
+document.documentElement.addEventListener('mouseleave', () => { mouse.inside = false; });
+function turn(dx: number, dy: number): void {
+  const k = 0.0019 * (cam.scope ? (ZOOMS[cam.zoom] / 50) * 1.15 : 1);
+  if (cam.free) { cam.off += dx * k; cam.tip = clamp(cam.tip - dy * k, -0.7, 0.5); return; }
+  cam.yaw = wrap(cam.yaw + dx * k);
+  cam.pitch = clamp(cam.pitch - dy * k * (cam.scope ? 0.7 : 1), cam.scope ? -0.2 : -0.9, 0.22);
+}
+canvas.addEventListener('mousedown', (e) => {
+  if (mode !== 'play') return;
+  grab();
+  if (e.button === 2) { cam.free = true; return; }
+  if (e.button) return;
+  if (!me().alive) { next(); return; }
+  const now = performance.now();
+  want.fire = now - mouse.last < 300 ? 2 : 1;
+  mouse.last = want.fire === 2 ? -1e9 : now;
+  mouse.down = true; mouse.next = 0.35;
+  if (playing()) tryFire();
+});
+/** A sound for a gun that is not ready, so that a click never does nothing. */
+function tryFire(): void {
+  const s = me();
+  if (want.torp ? !aim || !s.tubes.some((_, i) => sim.tube(s, i, bearing())) : s.turrets.every((t) => t.load > 0 || t.out)) sound.play('dry', 0.7);
+}
+addEventListener('mouseup', (e) => { if (e.button === 2) { cam.free = false; cam.off = cam.tip = 0; } else if (!e.button) mouse.down = false; });
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('wheel', (e) => { if (mode !== 'play') return; if (!cam.scope) { if (e.deltaY < 0) scope(true); return; } if (e.deltaY < 0) cam.zoom = Math.min(ZOOMS.length - 1, cam.zoom + 1); else if (cam.zoom) cam.zoom--; else scope(false); }, { passive: true });
+onPress((e) => {
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('chart').hidden) chart(false); else if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
+  if (e.code === 'KeyN') { sound.mute(!sound.muted); return; }
+  if (mode !== 'play') return;
+  if (e.code === 'KeyM') return chart(!!$('chart').hidden);
+  if (!playing()) return;
+  const s = me();
+  switch (e.code) {
+    case 'KeyW': case 'ArrowUp': case 'KeyS': case 'ArrowDown': { const n = clamp(want.bell + (e.code === 'KeyW' || e.code === 'ArrowUp' ? 1 : -1), 0, FULL); if (n !== want.bell) { want.bell = n; sound.play('bell', 0.6); } break; }
+    case 'KeyQ': want.helm = clamp(want.helm - 0.5, -1, 1); pilot = null; break;
+    case 'KeyE': want.helm = clamp(want.helm + 0.5, -1, 1); pilot = null; break;
+    case 'Digit1': want.torp = false; want.ammo = 'he'; sound.play('pick'); break;
+    case 'Digit2': want.torp = false; want.ammo = 'ap'; sound.play('pick'); break;
+    case 'Digit3': if (s.tubes.length) { if (want.torp) want.wide = !want.wide; want.torp = true; if (cam.scope) scope(false); sound.play('pick'); } break;
+    case 'KeyX': { const f = aimed(0.5); lock = f && f.id !== lock ? f.id : -1; if (lock >= 0) sound.play('pick'); break; }
+    case 'KeyR': want.control = true; break;
+    case 'KeyT': want.use[0] = true; break;
+    case 'KeyY': want.use[1] = true; break;
+    case 'ShiftLeft': case 'ShiftRight': scope(!cam.scope); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+/** Into the spyglass or out of it, still looking at the same place. */
+function scope(on: boolean): void {
+  if (on === cam.scope || !me().alive) return;
+  const at = aim;
+  if (on && want.torp) want.torp = false;
+  cam.scope = on; if (on) cam.zoom = at && at.far > 9 * KM ? 2 : 1;
+  if (at) { look(); const e = view.eye, d = Math.hypot(at.x - e.x, at.z - e.z); cam.yaw = Math.atan2(at.x - e.x, -(at.z - e.z)); cam.pitch = Math.atan2(at.y - e.y, d); }
+  document.body.classList.toggle('scope', on);
+}
+function next(): void { const all = sim.alive(0).length ? sim.alive(0) : sim.alive(1).filter((s) => s.seen > 0); watching = (all.find((s) => s.id > watching) ?? all[0])?.id ?? -1; }
+
+// ---- where one looks and aims ----------------------------------------------------------------------
+function look(): void {
+  const id = me().alive || mode !== 'play' ? ME : watching >= 0 ? watching : ME, s = sim.ships[id], p = view.poses[id], h = HULL[s.kind], yaw = cam.yaw + cam.off, pitch = cam.pitch + cam.tip, e = view.eye;
+  if (cam.scope) { Object.assign(e, { x: p.x, y: h.eye, z: p.z, yaw, pitch, fov: ZOOMS[cam.zoom] }); return; }
+  const far = h.long * 1.35 + 9, up = h.long * 0.27 + 3.2, c = Math.cos(pitch);
+  Object.assign(e, { x: p.x - Math.sin(yaw) * c * far, y: Math.max(1.6, up - Math.sin(pitch) * far), z: p.z + Math.cos(yaw) * c * far, yaw, pitch, fov: 50 });
+  // Not into a hill.
+  e.y = Math.max(e.y, sim.chart.height(e.x, e.z) + 2);
+}
+/** The foe nearest to the crosshair, within so many radians. */
+function aimed(within: number): Ship | null {
+  const e = view.eye;
+  let best: Ship | null = null, least = within;
+  for (const s of sim.ships) {
+    if (s.team === 0 || !s.alive || !s.seen) continue;
+    const p = view.poses[s.id], d = Math.hypot(p.x - e.x, p.z - e.z), a = Math.hypot(wrap(Math.atan2(p.x - e.x, -(p.z - e.z)) - cam.yaw), (Math.atan2(1 - e.y, d) - cam.pitch) * 0.6);
+    if (a < least) { least = a; best = s; }
+  }
+  return best;
+}
+function range(): void {
+  const s = me(), e = view.eye, gun = HULL[s.kind].guns, n = Math.sin(cam.yaw), c = -Math.cos(cam.yaw), wide = cam.scope ? ((ZOOMS[cam.zoom] * Math.PI) / 180) * 0.75 : 0.11;
+  if (lock >= 0 && (!sim.ships[lock].alive || !sim.ships[lock].seen)) lock = -1;
+  const foe = lock >= 0 ? sim.ships[lock] : aimed(wide);
+  // Where the line of sight meets the sea, but no farther than the guns reach.
+  let far = cam.pitch < -0.0005 ? e.y / Math.tan(-cam.pitch) : 9999, auto = false;
+  if (foe) {
+    const p = view.poses[foe.id], d = Math.hypot(p.x - e.x, p.z - e.z), side = Math.abs(wrap(Math.atan2(p.x - e.x, -(p.z - e.z)) - cam.yaw));
+    // The rangefinder knows how far away a foe near the crosshair will be when the shells arrive.
+    if (side < Math.max(wide, 0.16) && Math.abs(Math.atan2(1 - e.y, d) - cam.pitch) < Math.max(0.03, wide * 0.6)) { const to = sim.lead(s, foe, gun.speed); far = (to.x - e.x) * n + (to.z - e.z) * c; auto = true; }
+  }
+  let x = e.x + n * far, z = e.z + c * far;
+  const d = Math.hypot(x - s.x, z - s.z), most = sim.range(s) * 1.6;
+  if (d > most) { far = most; x = s.x + n * most; z = s.z + c * most; }
+  const real = Math.hypot(x - s.x, z - s.z);
+  aim = { x, z, y: auto && foe ? mark(foe, want.ammo) : 0, far: real, secs: real / gun.speed, foe, auto };
+}
+const bearing = (): number => { const s = me(); return aim ? Math.atan2(aim.x - s.x, -(aim.z - s.z)) : cam.yaw; };
+
+function order(): Order {
+  const o = idle(), s = me();
+  o.bell = want.bell; o.ammo = want.ammo; o.aim = aim; o.control = want.control; o.use = want.use;
+  if (want.fire) { if (want.torp) o.torp = want.fire ? { yaw: bearing(), wide: want.wide } : null; else o.fire = want.fire; }
+  const a = keys.axis('port', 'starboard');
+  if (a) { pilot = null; want.helm = 0; o.helm = a; } else o.helm = want.helm;
+  if (pilot) {
+    if (Math.hypot(pilot.goal[0] - s.x, pilot.goal[1] - s.z) < 32) { pilot = null; want.bell = STOP; } else {
+      if (sim.tick % 15 === 0) pilot.way = sim.ways.next(s.x, s.z, ...pilot.goal);
+      sail(sim, s, pilot, Math.atan2(pilot.way[0] - s.x, -(pilot.way[1] - s.z)), Math.max(2, want.bell));
+      o.helm = pilot.order.helm; o.bell = pilot.order.bell;
+    }
+  }
+  want.fire = 0; want.control = false; want.use = [false, false];
+  return o;
+}
+
+// ---- screens -----------------------------------------------------------------------------------------
+function show(next: typeof mode): void {
+  mode = next;
+  for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
+  document.body.classList.toggle('playing', next === 'play' || next === 'pause');
+  if (next !== 'play') { chart(false); mouse.down = false; cam.free = false; cam.off = cam.tip = 0; release(); }
+  keys.clear();
+}
+function go(): void { if (!started) { show('title'); return; } show('play'); (document.activeElement as HTMLElement | null)?.blur(); grab(); loop.rest(); }
+let started = false;
+function pause(): void { $('p-title').textContent = '暂停'; $('on').textContent = '继续'; $('quit').hidden = false; show('pause'); $('on').focus(); }
+function start(seed = (Math.random() * 2 ** 31) | 0): void {
+  sound.wake(); save();
+  sim = new Sim(setup(seed));
+  view.reset(sim); loop.reset(); started = true;
+  Object.assign(cam, { yaw: 0, pitch: -0.1, off: 0, tip: 0, free: false, scope: false, zoom: 1 });
+  Object.assign(want, { bell: FULL, helm: 0, ammo: 'he', torp: false, wide: false, fire: 0, control: false, use: [false, false] });
+  document.body.classList.remove('scope');
+  lock = -1; pilot = null; watching = -1; endIn = 0; aim = null; dealt.length = 0; warned = 0;
+  for (const id of ['feed', 'ribbons']) $(id).replaceChildren();
+  belt(); fleet(); sea();
+  view.place(sim, 1, 0); look();
+  tell(T.begin[set.mode], 5);
+  go();
+}
+/** A battle by itself behind the title. */
+function demo(): void { sim = new Sim({ ...setup((Math.random() * 1e6) | 0, true), mode: 'duel', size: 9, level: 1 }); view.reset(sim); loop.reset(); cam.scope = false; document.body.classList.remove('scope'); for (let i = 0; i < HZ * 26; i++) { view.remember(sim); sim.step({}); } }
+function chart(on: boolean): void {
+  if (on === !$('chart').hidden) return;
+  $('chart').hidden = !on;
+  if (on) release(); else if (mode === 'play') grab();
+}
+$('chart').addEventListener('click', (e) => {
+  const c = $('chart').querySelector('canvas')!, r = c.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * 2 * EDGE, z = ((e.clientY - r.top) / r.height - 0.5) * 2 * EDGE;
+  if (Math.abs(x) > EDGE || Math.abs(z) > EDGE || !playing()) return chart(false);
+  pilot = new Mind(sim, me());
+  pilot.goal = [clamp(x, -EDGE + 30, EDGE - 30), clamp(z, -EDGE + 30, EDGE - 30)];
+  pilot.way = sim.ways.next(me().x, me().z, ...pilot.goal);
+  if (want.bell < 2) want.bell = FULL;
+  want.helm = 0;
+  sound.play('bell', 0.6);
+});
+const clock = (secs: number): string => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
+const label = (s: Ship): string => (s.id === ME && started ? T.you : NAMES[s.hero]);
+function table(): string {
+  const all = [...sim.ships].sort((a, b) => a.team - b.team || b.did.damage - a.did.damage);
+  return `<table><tr><th>舰长</th><th>舰种</th><th>伤害</th><th>击沉</th><th>命中</th><th>起火</th><th>漏水</th></tr>${all.map((s) => `<tr class="${s.id === ME ? 'mine' : ''} ${s.alive ? '' : 'dead'}"><td class="${s.team ? 'them' : 'us'}">${label(s)}</td><td>${T.kinds[s.kind]}</td><td>${Math.round(s.did.damage)}</td><td>${s.did.sunk}</td><td>${s.did.hits}</td><td>${s.did.fires}</td><td>${s.did.floods}</td></tr>`).join('')}</table>`;
+}
+function finish(): void {
+  const { winner } = sim, w = winner === 0, st = sim.stars, t = sim.left <= 0;
+  $('stars').hidden = !sim.few; $('stars').textContent = T.wonFew(st);
+  $('result').textContent = winner < 0 ? T.even : w ? T.won : T.defeat;
+  $('story').textContent = `${t ? (sim.few ? T.story.timeFew : w ? T.story.timeUs : T.story.timeThem) : w ? T.story.sunkAll : T.story.allLost} · ${T.took(clock(sim.tick / HZ))}`;
+  $('list').innerHTML = table();
+  if (sim.few) { const k = `${set.few}-${set.level}`; if (st > (best[k] ?? 0)) { best[k] = st; save(); } }
+  sound.play(w ? 'won' : 'lost');
+  started = false;
+  show('done'); $('again').focus();
+}
+
+// ---- the things on the screen ----------------------------------------------------------------------------
+const shown: Record<string, string> = {};
+const put = (id: string, text: string): void => { if (shown[id] !== text) $(id).textContent = shown[id] = text; };
+const css = (id: string, k: string, v: string): void => { const n = `${id}|${k}`; if (shown[n] !== v) { shown[n] = v; $(id).style.setProperty(k, v); } };
+const SHELL = (c: string): string => `<svg width="26" height="26" viewBox="0 0 30 30"><path d="M15 2C20 7 21 12 21 17V27H9V17C9 12 10 7 15 2Z" fill="${c}"/><path d="M9 20H21V23H9Z" fill="#141b4d"/></svg>`;
+const FISH = '<svg width="34" height="26" viewBox="0 0 34 26"><path d="M2 7V19L8 16H26C31 16 33 14 33 13S31 10 26 10H8Z" fill="#ff8f2e"/></svg>';
+let cells: { el: HTMLElement; bar: HTMLElement; count: HTMLElement }[] = [];
+function belt(): void {
+  const s = me(), sk = HULL[s.kind].skills;
+  const rows: ([string, string, string] | null)[] = [['1', SHELL('#ffb020'), T.he], ['2', SHELL('#eef3fb'), T.ap], ...(s.tubes.length ? [['3', FISH, T.torp] as [string, string, string]] : []), null, ['R', '⚒', T.control], ...sk.map(([k], i) => [i ? 'Y' : 'T', T.signs[k], T.skills[k]] as [string, string, string])];
+  $('belt').innerHTML = rows.map((r) => (r ? `<div class="cell"><b>${r[0]}</b><em></em><u>${r[1]}</u><span>${r[2]}</span><i></i></div>` : '<div class="gap"></div>')).join('');
+  cells = [...$('belt').querySelectorAll<HTMLElement>('.cell')].map((el) => ({ el, bar: el.querySelector('i')!, count: el.querySelector('em')! }));
+  $('bells').innerHTML = T.bells.map((b) => `<span>${b}</span>`).join('');
+}
+const SHIP = (kind: Kind, c: string): string => `<svg width="${{ dd: 15, ca: 20, bb: 25 }[kind]}" height="13" viewBox="0 0 26 13" preserveAspectRatio="none"><path d="M1 7H25L22 12H4Z M8 7V3H12V0H14V3H18V7Z" fill="${c}"/></svg>`;
+function fleet(): void { for (const [id, t] of [['r-us', 0], ['r-them', 1]] as const) $(id).innerHTML = sim.ships.filter((s) => s.team === t).map((s) => `<span data-s="${s.id}">${SHIP(s.kind, t ? '#ff5a5a' : '#5aa0ff')}</span>`).join(''); }
+let newsIn = 0;
+function tell(text: string, secs = 3): void { put('news', text); newsIn = secs; }
+function line(box: string, html: string, cls: string, secs: number, most: number): HTMLElement { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $(box).append(d); while ($(box).children.length > most) $(box).firstChild!.remove(); setTimeout(() => d.remove(), secs * 1000); return d; }
+/** Hits of the last seconds, counted together. */
+const dealt: { how: string; n: number; damage: number; el: HTMLElement; until: number }[] = [];
+function ribbon(how: keyof typeof T.hits, damage = 0): void {
+  const now = performance.now();
+  let r = dealt.find((d) => d.how === how && d.until > now && d.el.isConnected);
+  if (!r) { r = { how, n: 0, damage: 0, el: line('ribbons', '', how, 6, 6), until: now + 3500 }; dealt.push(r); if (dealt.length > 12) dealt.shift(); }
+  r.n++; r.damage += damage;
+  r.el.textContent = `${T.hits[how]}${r.n > 1 ? ` ×${r.n}` : ''}${r.damage ? `  ${Math.round(r.damage)}` : ''}`;
+}
+let warned = 0;
+function hear(name: Sound, x: number, z: number, loud = 1): void {
+  const e = view.eye, own = view.poses[ME], d = Math.hypot(x - own.x, z - own.z);
+  sound.play(name, loud * clamp(1.15 - d / 520, 0.06, 1), Math.sin(Math.atan2(x - e.x, -(z - e.z)) - e.yaw) * Math.min(1, d / 40));
+}
+function news(): void {
+  for (const e of sim.events) switch (e.e) {
+    case 'shot': if (view.shown(sim, sim.ships[e.id]) || !e.small) hear(e.small ? 'small' : sim.ships[e.id].kind, e.x, e.z, e.id === ME ? 1 : 0.55); break;
+    case 'splash': if (!e.small) hear('splash', e.x, e.z, 0.6); break;
+    case 'hit': {
+      const own = e.id === ME;
+      if (own || view.shown(sim, sim.ships[e.id])) hear(e.how === 'deep' || e.how === 'torp' ? 'deep' : e.how === 'bounce' || e.how === 'stop' ? 'clang' : 'hit', e.x, e.z, own ? 0.9 : 0.4);
+      if (e.by === ME && !e.small) { ribbon(e.how, e.damage); sound.play(e.how === 'deep' || e.how === 'torp' ? 'crit' : 'mark', e.damage ? 1 : 0.4); }
+      break;
+    }
+    case 'fire': if (e.by === ME) ribbon('fire'); if (e.id === ME) sound.play('fire'); break;
+    case 'flood': if (e.by === ME) ribbon('flood'); if (e.id === ME) sound.play('fire'); break;
+    case 'broke': if (e.id === ME) tell(T.broke[e.what], 2.5); break;
+    case 'control': case 'use': if (e.id === ME) sound.play('use'); break;
+    case 'launch': if (view.shown(sim, sim.ships[e.id])) hear('launch', e.x, e.z, 0.8); break;
+    case 'spotted': if (e.id === ME) sound.play('seen'); break;
+    case 'sunk': {
+      const s = sim.ships[e.id], k = e.by >= 0 ? sim.ships[e.by] : null, c = (q: Ship): string => `<span class="${q.team ? 'them' : 'us'}">${label(q)}（${T.kinds[q.kind]}）</span>`;
+      hear('deep', s.x, s.z);
+      line('feed', k ? T.sank(c(k), c(s)) : T.lost(c(s)), '', 8, 5);
+      if (e.by === ME) { ribbon('sunk'); tell(T.kill(NAMES[s.hero]), 3); sound.play('sunk'); }
+      if (e.id === ME) { cam.scope = false; document.body.classList.remove('scope'); watching = -1; next(); }
+      else if (e.id === watching) next();
+      break;
+    }
+    case 'ring': tell(T.ring, 5); sound.play('torp'); break;
+    case 'over': endIn = 4; tell(e.winner < 0 ? T.even : e.winner === 0 ? T.won : T.defeat, 9); break;
+    default:
+  }
+}
+const cd = (i: number, left: number, all: number, on: boolean, run: boolean, off: boolean, count: string): void => {
+  const c = cells[i];
+  if (!c) return;
+  c.el.classList.toggle('on', on); c.el.classList.toggle('run', run); c.el.classList.toggle('off', off);
+  const h = `${all ? Math.round((clamp(left / all, 0, 1)) * 100) : 0}%`;
+  if (c.bar.style.height !== h) c.bar.style.height = h;
+  if (c.count.textContent !== count) c.count.textContent = count;
+};
+const secs = (t: number): string => (t > 0 ? `${Math.ceil(t / HZ)}` : '');
+function hud(dt: number): void {
+  const s = me(), h = HULL[s.kind];
+  if ((newsIn -= dt) <= 0) put('news', '');
+  put('n-us', `${sim.alive(0).length}`); put('n-them', `${sim.alive(1).length}`); put('clock', clock(sim.left));
+  for (const q of sim.ships) if (!q.alive) { const el = document.querySelector<HTMLElement>(`[data-s="${q.id}"]`); if (el && !el.style.opacity) el.style.opacity = '.25'; }
+  $('seen').hidden = !s.seen || !s.alive; put('seen', T.seen);
+  [...$('bells').children].forEach((b, i) => b.classList.toggle('on', i === want.bell));
+  put('speed', ''); $('speed').innerHTML = `${Math.abs(s.speed / KNOT).toFixed(0)}<small> ${T.knots}</small>`;
+  $('rudder').querySelector('b')!.style.left = `${50 + s.rudder * 48}%`;
+  put('who', T.kinds[s.kind]); css('hpbar', 'width', `${(s.hp / s.max) * 100}%`); css('hpbar', 'background', s.hp / s.max > 0.5 ? '#4ade80' : s.hp / s.max > 0.25 ? '#ffd43b' : '#ff5a5a'); put('hp', `${Math.round(s.hp)} / ${Math.round(s.max)}`);
+  const harm = [s.fires.length ? `<span>${T.fires(s.fires.length)}</span>` : '', s.floods.length ? `<span class="wet">${T.floods(s.floods.length)}</span>` : '', s.rudderOut ? `<span class="bad">${T.broke.rudder}</span>` : '', s.engineOut ? `<span class="bad">${T.broke.engine}</span>` : ''].join('');
+  if (shown.harm !== harm) $('harm').innerHTML = shown.harm = harm;
+  // The belt.
+  const all = sim.reload(s) * HZ, load = Math.min(...s.turrets.map((t) => t.load + t.out)), t = s.tubes.length ? Math.min(...s.tubes) : 0;
+  let i = 0;
+  for (const a of ['he', 'ap'] as const) { const on = !want.torp && want.ammo === a; cd(i++, on ? load : 0, all, on, false, false, on ? secs(load) : ''); }
+  if (s.tubes.length) cd(i++, t, h.tubes!.reload * HZ, want.torp, false, false, t ? secs(t) : `×${s.tubes.filter((q) => !q).length}`);
+  cd(i++, s.control, h.control * HZ, false, s.safe > 0, false, secs(s.control));
+  s.skills.forEach((k, n) => { const w = SKILL[h.skills[n][0]]; cd(i++, k.on ? 0 : k.wait, w.wait * HZ, false, k.on > 0, !k.left && !k.on, k.on ? secs(k.on) : k.wait ? secs(k.wait) : `×${k.left}`); });
+  $('did').innerHTML = `${T.damage} <b>${Math.round(s.did.damage)}</b>`;
+  // Torpedoes that come this way.
+  const near = s.alive && sim.torps.some((q) => q.team !== s.team && q.seen && Math.hypot(q.x - s.x, q.z - s.z) < 110 && (s.x - q.x) * Math.sin(q.yaw) - (s.z - q.z) * Math.cos(q.yaw) > -5);
+  if (near && (warned -= dt) <= 0) { sound.play('torp'); warned = 1.6; } else if (!near) warned = 0;
+  put('warn', near ? T.torpWarn : !s.alive ? (watching >= 0 ? T.watch(NAMES[sim.ships[watching].hero]) : '') : Math.hypot(s.x, s.z) > sim.ring ? T.outside : s.aground && Math.abs(s.speed) < 1 ? T.aground : pilot ? T.auto : '');
+  css('warn', 'font-size', near ? '26px' : '17px'); css('warn', 'color', near ? '#ff8f7a' : '#fff');
+  const score = keys.down('score'); $('table').hidden = !score; if (score) $('table').innerHTML = table();
+}
+
+// ---- marks over the picture: names, the crosshair -----------------------------------------------------------
+let W = 1, H = 1, R = 1;
+function text(s: string, x: number, y: number, color = '#fff', size = 13, align: CanvasTextAlign = 'center'): void { g.font = `700 ${size}px "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",sans-serif`; g.textAlign = align; g.lineWidth = 3; g.strokeStyle = '#0b1034b0'; g.strokeText(s, x, y); g.fillStyle = color; g.fillText(s, x, y); }
+function marks(): void {
+  g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
+  const s = me(), full: [number, number][] = [];
+  // The one that is aimed at comes first and keeps its place; the others move up out of its way.
+  for (const q of [...sim.ships].sort((a, b) => Number(b === aim?.foe) - Number(a === aim?.foe))) {
+    if (!q.alive || (q.id === ME && s.alive) || (q.team && !q.seen) || (cam.scope && !q.team)) continue;
+    const p = view.poses[q.id], at = view.stage.spot(p.x, HULL[q.kind].above.reduce((m, a) => Math.max(m, a[3]), 0) + 2.4, p.z);
+    if (!at || at[0] < -60 || at[0] > W + 60 || at[1] < -30 || at[1] > H) continue;
+    const x = at[0];
+    let y = Math.max(60, at[1]);
+    for (let n = 0; n < 6 && full.some(([a, b]) => Math.abs(a - x) < 78 && Math.abs(b - y) < 40); n++) y -= 41;
+    if (y < 50) continue;
+    full.push([x, y]);
+    const c = q.team ? '#ff5a5a' : '#5aa0ff', d = Math.hypot(p.x - s.x, p.z - s.z), hot = q === aim?.foe, w = hot ? 96 : 58;
+    if (q.team || d < 9 * KM || hot) text(hot ? `${NAMES[q.hero]} · ${T.kinds[q.kind]}` : T.kinds[q.kind], x, y - 10, '#fff', hot ? 14 : 12);
+    g.fillStyle = '#0b1034c0'; g.fillRect(x - w / 2 - 1, y - 6, w + 2, 7); g.fillStyle = c; g.fillRect(x - w / 2, y - 5, (w * q.hp) / q.max, 5);
+    if (q.team) text(`${T.km(d / KM)}${hot ? `  ${Math.abs(q.speed / KNOT).toFixed(0)} ${T.knots}` : ''}`, x, y + 15, '#ffd7d7', 12);
+    if (q.id === lock) { g.strokeStyle = '#ffd43b'; g.lineWidth = 2; g.strokeRect(x - w / 2 - 5, y - 27, w + 10, 48); }
+    if (q.fires.length) text('▲', x + w / 2 + 9, y + 1, '#ff9a3d', 11);
+  }
+  if (!s.alive || sim.over) return;
+  const cx = W / 2, cy = H / 2, tall = Math.tan((view.eye.fov * Math.PI) / 360), px = (a: number): number => (Math.tan(a) / tall) * (H / 2);
+  g.save(); g.shadowColor = '#0b1034'; g.shadowBlur = 4; g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 1.6;
+  const L = (x1: number, y1: number, x2: number, y2: number): void => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); const w = g.lineWidth, c = g.strokeStyle; g.lineWidth = w + 2.4; g.strokeStyle = '#0b1034a0'; g.stroke(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+  if (cam.free) { g.restore(); return; }
+  if (cam.scope) {
+    // How far a ship gets while the shell flies is always the same angle, whatever the distance.
+    const k = KNOT / HULL[s.kind].guns.speed;
+    L(cx - px(k * 40), cy, cx - 14, cy); L(cx + 14, cy, cx + px(k * 40), cy); L(cx, cy + 14, cx, cy + H * 0.18);
+    for (let n = 5; n <= 40; n += 5) for (const d of [-1, 1]) { const x = cx + d * px(k * n); if (x < 20 || x > W - 20) continue; L(x, cy - (n % 10 ? 5 : 10), x, cy + (n % 10 ? 5 : 10)); if (n % 10 === 0) { g.shadowBlur = 0; text(`${n}`, x, cy + 26, '#fff', 12); g.shadowBlur = 3; } }
+  } else { for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) L(cx + a * 9, cy + b * 9, cx + a * 22, cy + b * 22); }
+  g.beginPath(); g.arc(cx, cy, 2, 0, 7); g.fill(); g.restore();
+  // One ring for each turret: where it points, and whether it is loaded.
+  if (!want.torp) s.turrets.forEach((t, i) => {
+    const x0 = cx + (i - (s.turrets.length - 1) / 2) * 20, y = cy + 44, off = aim ? sim.off(s, i, Math.atan2(aim.x - sim.on(s, HULL[s.kind].guns.at[i][0])[0], -(aim.z - sim.on(s, HULL[s.kind].guns.at[i][0])[1]))) : null, there = off !== null && Math.abs(off) < 0.035, k = clamp(1 - t.load / (sim.reload(s) * HZ), 0, 1);
+    g.lineWidth = 3; g.strokeStyle = '#0b103490'; g.beginPath(); g.arc(x0, y, 7, 0, 7); g.stroke();
+    g.strokeStyle = t.out ? '#ff5a5a' : off === null ? '#8791c4' : k >= 1 ? (there ? '#4ade80' : '#ffd43b') : '#fff'; g.beginPath(); g.arc(x0, y, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (t.out ? 1 : k)); g.stroke();
+    if (off === null) { g.lineWidth = 2; L(x0 - 4, y - 4, x0 + 4, y + 4); }
+  });
+  if (aim) {
+    const far = aim.far > sim.range(s);
+    text(want.torp ? `${T.torp}  ${T.km(HULL[s.kind].tubes!.range / KM)}` : far ? T.far : `${T.km(aim.far / KM)}   ${T.secs(aim.secs)}`, cx, cy + 74, far && !want.torp ? '#ff9a8a' : aim.auto ? '#9dffb0' : '#fff', 14);
+  }
+}
+
+// ---- the small chart and the large one ------------------------------------------------------------------------
+let ground: HTMLCanvasElement;
+function sea(): void {
+  const n = 600; ground = document.createElement('canvas'); ground.width = ground.height = n;
+  const c = ground.getContext('2d')!, im = c.createImageData(n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = sim.chart.height(((i + 0.5) / n - 0.5) * 2 * EDGE, ((j + 0.5) / n - 0.5) * 2 * EDGE, false), [r, q, b] = h > 1.6 ? [124, 195, 106] : h > 0 ? [241, 221, 166] : h > -3 ? [74, 160, 214] : [42, 118, 178], k = (j * n + i) * 4; im.data[k] = r; im.data[k + 1] = q; im.data[k + 2] = b; im.data[k + 3] = 255; }
+  c.putImageData(im, 0, 0);
+  c.strokeStyle = '#ffffff26'; for (let i = 1; i < 6; i++) { c.beginPath(); c.moveTo((i * n) / 6, 0); c.lineTo((i * n) / 6, n); c.moveTo(0, (i * n) / 6); c.lineTo(n, (i * n) / 6); c.stroke(); }
+}
+function plot(el: HTMLCanvasElement, big: boolean): void {
+  const c = el.getContext('2d')!, n = el.width, k = n / (EDGE * 2), at = (v: number): number => (v + EDGE) * k, s = me(), u = n / 424;
+  c.drawImage(ground, 0, 0, n, n);
+  c.lineWidth = 2 * u;
+  for (const p of sim.puffs) { c.fillStyle = '#ffffff70'; c.beginPath(); c.arc(at(p.x), at(p.z), SMOKE.radius * k, 0, 7); c.fill(); }
+  if (sim.ring < 900) { c.strokeStyle = '#ff5a5a'; c.beginPath(); c.arc(at(0), at(0), sim.ring * k, 0, 7); c.stroke(); }
+  if (s.alive) {
+    const w = cam.scope ? 0.1 : 0.42, yaw = cam.yaw + cam.off - Math.PI / 2;
+    c.fillStyle = '#ffffff38'; c.beginPath(); c.moveTo(at(s.x), at(s.z)); c.arc(at(s.x), at(s.z), sim.range(s) * k, yaw - w, yaw + w); c.fill();
+    c.setLineDash([6 * u, 6 * u]); c.strokeStyle = '#ffffffb0'; c.beginPath(); c.arc(at(s.x), at(s.z), sim.range(s) * k, 0, 7); c.stroke();
+    c.strokeStyle = '#ffd43bb0'; c.beginPath(); c.arc(at(s.x), at(s.z), sim.shows(s) * k, 0, 7); c.stroke(); c.setLineDash([]);
+    if (pilot) { c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(at(s.x), at(s.z)); c.lineTo(at(pilot.way[0]), at(pilot.way[1])); c.lineTo(at(pilot.goal[0]), at(pilot.goal[1])); c.stroke(); }
+  }
+  for (const t of sim.torps) if (t.team === 0 || t.seen) { c.fillStyle = t.team ? '#ff5a5a' : '#ffb13d'; c.fillRect(at(t.x) - 1.5 * u, at(t.z) - 1.5 * u, 3 * u, 3 * u); }
+  for (const q of sim.ships) {
+    if (!q.alive || (q.team && !q.seen)) continue;
+    const z = ({ dd: 6, ca: 8, bb: 10 }[q.kind] + (q.id === ME ? 2 : 0)) * u * (big ? 0.8 : 1);
+    c.save(); c.translate(at(q.x), at(q.z)); c.rotate(q.yaw); c.beginPath(); c.moveTo(0, -z * 1.4); c.lineTo(z * 0.75, z); c.lineTo(-z * 0.75, z); c.closePath(); c.fillStyle = q.id === ME ? '#fff' : TEAM[q.team]; c.fill(); c.strokeStyle = q === aim?.foe ? '#ffd43b' : '#0b1034'; c.lineWidth = 2 * u; c.stroke(); c.restore();
+  }
+}
+
+// ---- the clock --------------------------------------------------------------------------------------------------
+let plotIn = 0, spin = 0.7;
+function frame(dt: number): void {
+  if (mode === 'pause') return;
+  if (mode === 'title' || mode === 'done') {
+    if (mode === 'title') loop.steps(dt, () => { view.remember(sim); sim.step({}); view.events(sim, -1); });
+    if (sim.over && mode === 'title') demo();
+    view.place(sim, mode === 'title' ? loop.between : 1, dt);
+    // Around the ship that is picked.
+    const s = sim.ships.find((q) => !q.team && q.alive && q.kind === set.kind) ?? sim.ships.find((q) => q.alive) ?? sim.ships[0], p = view.poses[s.id], l = HULL[s.kind].long;
+    spin += dt * 0.09;
+    const yaw = p.yaw + spin, far = l * 1.05 + 9;
+    Object.assign(view.eye, { x: p.x - Math.sin(yaw) * far, y: l * 0.3 + 3, z: p.z + Math.cos(yaw) * far, yaw, pitch: -0.36, fov: 46 });
+    view.eye.y = Math.max(view.eye.y, sim.chart.height(view.eye.x, view.eye.z) + 3);
+    view.draw(sim, s.id, mode === 'title' ? loop.between : 1, dt, false);
+    g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
+    return;
+  }
+  if (!locked && $('chart').hidden && mouse.inside && !cam.free) {
+    // No lock here: near the edge of the window the view keeps turning.
+    const m = Math.min(110, W * 0.12), x = mouse.x < m ? mouse.x / m - 1 : mouse.x > W - m ? 1 - (W - mouse.x) / m : 0;
+    if (x) turn(x * 900 * dt, 0);
+  }
+  if (mouse.down && playing() && !want.torp && (mouse.next -= dt) <= 0) { want.fire = 1; mouse.next = 0.22; }
+  loop.steps(dt, () => { view.remember(sim); sim.step(me().alive ? { [ME]: order() } : {}); keys.flush(); view.events(sim, ME); news(); });
+  const k = loop.between, s = me();
+  view.place(sim, k, dt);
+  if (!s.alive && watching < 0) next();
+  look();
+  if (s.alive) range(); else aim = null;
+  const lanes: Parameters<View['draw']>[5] = [];
+  if (want.torp && s.alive) {
+    const t = HULL[s.kind].tubes!, yaw = bearing(), able = s.tubes.some((_, i) => sim.tube(s, i, yaw));
+    lanes.push({ yaw, range: t.range, wide: ((t.each - 1) / 2) * (want.wide ? 0.07 : 0.025), color: able ? '#7dff9a' : '#ff8f8f' });
+    if (aim?.foe) { const to = sim.lead(s, aim.foe, t.speed); lanes.push({ yaw: Math.atan2(to.x - s.x, -(to.z - s.z)), range: Math.min(t.range, Math.hypot(to.x - s.x, to.z - s.z)), wide: 0, color: '#ffffff' }); }
+  }
+  view.draw(sim, s.alive ? ME : watching >= 0 ? watching : ME, k, dt, cam.scope, lanes);
+  view.stage.ease(dt * 1000);
+  marks(); hud(dt);
+  if ((plotIn -= dt) <= 0) { plotIn = 0.1; plot($('mini').querySelector('canvas')!, false); if (!$('chart').hidden) plot($('chart').querySelector('canvas')!, true); }
+  if (endIn > 0 && (endIn -= dt) <= 0) finish();
+}
+const loop = new Loop(frame, HZ);
+function fit(): void { W = innerWidth; H = innerHeight; R = Math.min(2, devicePixelRatio || 1); over.width = W * R; over.height = H * R; view.stage.resize(W, H); }
+
+// ---- the title ----------------------------------------------------------------------------------------------------
+const press = (el: HTMLElement, on: boolean): void => el.setAttribute('aria-pressed', String(on));
+function settings(): void {
+  [...$('kinds').children].forEach((b, i) => press(b as HTMLElement, KINDS[i] === set.kind));
+  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) press(b, b.dataset.mode === set.mode);
+  const duel = set.mode === 'duel';
+  $('sizes').replaceChildren(...(duel ? DUELS.map((n) => [n, T.duels(n)] as const) : FEWS.map((f, i) => [i, T.fews(f.us, f.them.flat().length)] as const)).map(([v, t]) => { const b = document.createElement('button'); b.textContent = t; press(b, v === (duel ? set.duel : set.few)); b.onclick = () => { if (duel) set.duel = v; else set.few = v; sound.wake(); sound.play('pick'); settings(); }; return b; }));
+  [...$('charts').querySelectorAll('button')].forEach((b, i) => press(b, CHARTS[i] === set.chart));
+  [...$('levels').querySelectorAll('button')].forEach((b, i) => press(b, i === set.level));
+  const stars = best[`${set.few}-${set.level}`] ?? 0;
+  $('about').textContent = duel ? '两队船数和舰种一样，打沉对面全部船就赢。' : `敌人多，一开始就全在场，但还没发现你们。你们装弹快、更耐打，每打沉一艘就回血。${stars ? `最好成绩 ${T.wonFew(stars)}` : ''}`;
+}
+$('kinds').innerHTML = KINDS.map((k) => { const h = HULL[k], bar = (n: string, v: number): string => `<em style="font-style:normal">${n}</em><i style="--v:${Math.round(v * 100)}%"></i>`; return `<button><b>${T.kinds[k]}</b><span>${T.about[k]}</span><div class="stat">${bar('血量', h.hp / 62000)}${bar('航速', h.knots / 38)}${bar('射程', h.guns.range / (19 * KM))}${bar('隐蔽', 1.12 - h.seen / (17 * KM))}</div></button>`; }).join('');
+[...$('kinds').children].forEach((b, i) => b.addEventListener('click', () => { set.kind = KINDS[i]; sound.wake(); sound.play('pick'); settings(); }));
+for (const c of CHARTS) { const b = document.createElement('button'); b.textContent = T.charts[c]; b.onclick = () => { set.chart = c; sound.wake(); sound.play('pick'); settings(); demo(); }; $('charts').append(b); }
+[...$('levels').querySelectorAll('button')].forEach((b, i) => { b.onclick = () => { set.level = i; sound.wake(); sound.play('pick'); settings(); }; });
+for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.onclick = () => { set.mode = b.dataset.mode as Mode; sound.wake(); sound.play('pick'); settings(); };
+$('start').onclick = () => start();
+$('again').onclick = () => start();
+$('help').onclick = () => { $('p-title').textContent = '操作'; $('on').textContent = '返回'; $('quit').hidden = true; show('pause'); document.body.classList.remove('playing'); $('on').focus(); };
+$('on').onclick = go;
+const home = (): void => { started = false; show('title'); settings(); demo(); };
+$('quit').onclick = home;
+$('other').onclick = home;
+{ const { hall } = document.documentElement.dataset; for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; } }
+if (matchMedia('(hover: none) and (pointer: coarse)').matches) { const p = document.createElement('p'); p.textContent = T.desk; $('title').append(p); }
+addEventListener('resize', fit);
+addEventListener('blur', () => { if (mode === 'play') pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+// For the tests and for pictures.
+Object.assign(globalThis, { blockade: { get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed } } });
+fit(); settings(); demo(); show('title');
+loop.start();

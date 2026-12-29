@@ -16,6 +16,7 @@
 // `node build.mjs --football` writes only dist-football/, the football match.
 // `node build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
 // `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
+// `node build.mjs --blockade` writes only dist-blockade/, the sea battle.
 // `node build.mjs --climb` writes only dist-climb/, the race to the top.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -239,7 +240,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|blockade)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -537,6 +538,18 @@ async function makeLegion() {
 if (process.argv.includes('--legion')) {
   await makeLegion();
   console.log('built dist-legion');
+  process.exit();
+}
+
+// ---- the sea battle -------------------------------------------------------------
+// A game of its own. Everything in it is drawn on the spot.
+if (process.argv.includes('--blockade')) {
+  const out = 'dist-blockade';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/blockade.html', `${out}/index.html`);
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['src/blockade/main.ts'], outfile: `${out}/blockade.js` });
+  console.log('built dist-blockade');
   process.exit();
 }
 

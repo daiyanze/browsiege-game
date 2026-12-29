@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>封锁端口</title>
+<meta name="claude:search" content="封锁端口（Port Blocked）是一款网页海战游戏。驱逐舰、巡洋舰、战列舰在网页变成的群岛之间对打，开船用第三人称，瞄准用第一人称望远镜。有两队歼灭战和以少胜多两种模式，和电脑打，用键盘和鼠标玩。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--ink:#141b4d;--box:#141b4de0;--cell:#26307a;--y:#ffd43b;--dim:#c3cdf6;--us:#6fb0ff;--them:#ff6b6b;--ok:#4ade80}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#1c5a9c;-webkit-user-select:none;user-select:none}
+body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",system-ui,sans-serif}
+[hidden]{display:none!important}
+canvas{display:block}
+#stage,#marks{position:fixed;inset:0;width:100%;height:100%;outline:0}
+#marks{pointer-events:none}
+.playing #stage{cursor:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.box{background:var(--box);border-radius:12px}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;font-weight:700;font-variant-numeric:tabular-nums}
+.playing #hud{display:block}
+#scope{position:absolute;inset:0;box-shadow:inset 0 0 22vmin 6vmin #050a20d0;opacity:0}
+.scope #scope{opacity:1}
+#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:7px 16px;white-space:nowrap}
+#top .row{display:flex;gap:3px}
+#top b{font-size:25px;line-height:1}
+#top svg{display:block}
+#clock{color:var(--dim);font-size:14px;font-weight:400}
+#seen{position:absolute;top:66px;left:50%;transform:translateX(-50%);padding:4px 12px;font-size:14px;border-radius:9px;background:#e0263c;white-space:nowrap}
+#news{position:absolute;top:104px;left:0;right:0;text-align:center;font-size:20px;text-shadow:0 2px 6px #000a}
+#warn{position:absolute;top:27%;left:0;right:0;text-align:center;font-size:26px;color:#ff8f7a;text-shadow:0 2px 6px #000c}
+#me{position:absolute;left:16px;bottom:16px;display:flex;gap:14px;align-items:flex-end;padding:10px 14px}
+#bells{display:flex;flex-direction:column-reverse;gap:3px;width:58px;font-size:12px}
+#bells span{padding:1px 7px;border-radius:5px;background:var(--cell);white-space:nowrap}
+#bells .on{background:var(--y);color:var(--ink)}
+#hull{width:214px}
+#speed{font-size:28px;line-height:1}
+#speed small{font-size:14px;color:var(--dim);font-weight:400}
+#rudder{position:relative;height:24px;margin:6px 0}
+#rudder:before{content:"";position:absolute;left:0;right:0;top:10px;height:4px;border-radius:2px;background:#0b1034}
+#rudder i{position:absolute;top:5px;width:2px;height:14px;background:#7f8bd0}
+#rudder b{position:absolute;top:2px;width:14px;height:20px;margin-left:-7px;border-radius:4px;background:var(--y)}
+.bar{height:10px;border-radius:5px;background:#0b1034;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+#hp{font-size:13px;color:var(--dim);font-weight:400}
+#harm{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;font-size:13px}
+#harm span{padding:1px 8px;border-radius:6px;background:#c2410c}
+#harm .wet{background:#0369a1}#harm .bad{background:#7f1d1d}
+#belt{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;padding:9px;white-space:nowrap}
+.cell{position:relative;width:64px;height:62px;border-radius:9px;background:var(--cell);text-align:center;overflow:hidden}
+.cell.on{box-shadow:inset 0 0 0 3px var(--y)}
+.cell.run{background:#167a4a}
+.cell.off{opacity:.45}
+.cell b{position:absolute;left:6px;top:2px;font-size:12px;color:var(--dim)}
+.cell em{position:absolute;right:6px;top:2px;font-size:12px;font-style:normal;color:var(--y)}
+.cell u{position:absolute;left:0;right:0;top:14px;font-size:23px;line-height:28px;text-decoration:none}
+.cell u svg{display:block;margin:2px auto 0}
+.cell span{position:absolute;left:0;right:0;bottom:3px;font-size:12px;line-height:16px;font-weight:400}
+.cell i{position:absolute;left:0;right:0;bottom:0;background:#0008;height:0}
+.gap{width:10px}
+#side{position:absolute;right:16px;top:14px;text-align:right;display:grid;gap:5px;justify-items:end}
+#did{padding:6px 14px;font-size:14px}#did b{color:var(--y);font-size:20px}
+#ribbons{display:grid;gap:4px;justify-items:end}
+#ribbons div{padding:2px 12px;border-radius:8px;background:var(--box);border-right:5px solid var(--y);font-size:15px}
+#ribbons .deep,#ribbons .sunk,#ribbons .torp{background:#8a5a00;border-color:#fff}
+#ribbons .bounce,#ribbons .stop{border-color:#8791c4;color:var(--dim)}
+#feed{position:absolute;left:16px;top:14px;display:grid;gap:3px;justify-items:start;font-size:13px}
+#feed div{padding:2px 10px;border-radius:7px;background:var(--box)}
+#mini{position:absolute;right:16px;bottom:16px;padding:7px}
+#mini canvas{width:212px;height:212px;border-radius:7px}
+.us{color:var(--us)}.them{color:var(--them)}
+#chart{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#0b1034b8;font-weight:700}
+#chart canvas{width:min(78vh,90vw);height:min(78vh,90vw);border-radius:10px;cursor:crosshair}
+#table{position:absolute;top:104px;left:50%;transform:translateX(-50%);padding:12px 18px}
+table{border-collapse:collapse;font-size:14px;font-weight:400;font-variant-numeric:tabular-nums}
+td,th{padding:2px 10px;text-align:right;white-space:nowrap}
+td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+th{color:var(--dim);font-weight:400}
+tr.mine td{background:var(--y);color:var(--ink);font-weight:800}
+tr.dead:not(.mine){opacity:.55}
+.panel{position:fixed;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:20px;background:#0b1034a6}
+#title{align-content:safe end;background:linear-gradient(#0b103400 0,#0b103400 34%,#0b1034d9 62%);justify-items:center;gap:13px;padding-bottom:26px}
+h1{margin:0;font-size:clamp(40px,8vmin,78px);line-height:1;font-weight:900;text-shadow:0 4px 0 #0b1034,0 6px 24px #0b103499}
+h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
+#stars{font-size:46px;line-height:1;color:var(--y)}
+.panel p{margin:0;text-align:center}
+#kinds{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+#kinds button{width:264px;padding:12px 16px;border-radius:12px;background:var(--box);text-align:left}
+#kinds b{display:block;font-size:21px}
+#kinds span{display:block;font-size:14px;color:var(--dim);min-height:3em}
+#kinds .stat{display:grid;grid-template-columns:auto 1fr;gap:3px 9px;align-items:center;font-size:12px;margin-top:7px;min-height:0}
+#kinds .stat i{height:6px;border-radius:3px;background:#0b1034;display:block;overflow:hidden}#kinds .stat i:after{content:"";display:block;height:100%;width:var(--v);background:var(--ok)}
+[aria-pressed=true]{box-shadow:0 0 0 3px var(--y)}
+.set{display:flex;flex-wrap:wrap;gap:9px 24px;justify-content:center}
+.set>div{display:flex;align-items:center;gap:6px}
+.set span{color:var(--dim)}
+.set button,.plain{padding:6px 14px;border-radius:9px;background:var(--cell);font-weight:700;color:#fff;text-decoration:none}
+.set button:hover,.plain:hover{background:#3a46a0}
+.set [aria-pressed=true]{background:var(--y);color:var(--ink);box-shadow:none}
+.go{padding:12px 44px;border-radius:12px;background:var(--y);color:var(--ink);font-size:22px;font-weight:900}
+.go:hover{background:#fff}
+.line{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}
+.keys{display:grid;grid-template-columns:repeat(3,auto);gap:5px 26px;font-size:14px;max-width:1080px}
+.keys b{display:inline-block;min-width:22px;padding:0 6px;margin-right:4px;border-radius:5px;background:#fffaf0;color:var(--ink);text-align:center;font-size:13px}
+#again{margin-top:2px}
+@media(max-width:1240px){.cell{width:54px}#hull{width:160px}#mini canvas{width:170px;height:170px}}
+@media(max-width:900px){.keys{grid-template-columns:repeat(2,auto)}}
+@media(max-height:720px){#kinds span{min-height:0}#title{gap:9px;padding-bottom:12px}#kinds .stat{display:none}}
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0"></canvas>
+<canvas id="marks"></canvas>
+<div id="hud">
+  <div id="scope"></div>
+  <div id="top" class="box"><div class="row" id="r-us"></div><b><span class="us" id="n-us"></span> : <span class="them" id="n-them"></span></b><div class="row" id="r-them"></div><span id="clock"></span></div>
+  <div id="seen"></div><div id="news"></div><div id="warn"></div>
+  <div id="feed"></div>
+  <div id="side"><div id="did" class="box"></div><div id="ribbons"></div></div>
+  <div id="me" class="box"><div id="bells"></div><div id="hull"><div id="harm"></div><div id="speed"></div><div id="rudder"><i style="left:0"></i><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:calc(100% - 2px)"></i><b></b></div><div id="who"></div><div class="bar"><i id="hpbar"></i></div><div id="hp"></div></div></div>
+  <div id="belt" class="box"></div>
+  <div id="mini" class="box"><canvas width="424" height="424"></canvas></div>
+  <div id="table" class="box" hidden></div>
+</div>
+<div id="chart" hidden><canvas width="1200" height="1200"></canvas><div>点一下海面，船就自己开过去。按 M 关掉。</div></div>
+<div id="title" class="panel">
+  <h1>封锁端口</h1>
+  <div id="kinds"></div>
+  <div class="set">
+    <div><span>模式</span><button data-mode="duel">歼灭战</button><button data-mode="few">以少胜多</button></div>
+    <div id="sizes"></div>
+    <div id="charts"><span>海域</span></div>
+    <div id="levels"><span>电脑</span><button>轻松</button><button>普通</button><button>困难</button></div>
+  </div>
+  <p id="about"></p>
+  <div class="line"><button class="go" id="start">开船</button><button class="plain" id="help">看操作</button><a class="plain hall" hidden>返回列表</a></div>
+</div>
+<div id="pause" class="panel" hidden>
+  <h2 id="p-title">暂停</h2>
+  <div class="keys">
+    <div><b>W</b><b>S</b>加一档、减一档</div><div><b>A</b><b>D</b>转舵，松开回正</div><div><b>Q</b><b>E</b>把舵定住</div>
+    <div><b>Shift</b>进出瞄准镜</div><div><b>滚轮</b>瞄准镜倍数</div><div><b>右键</b>按住看四周，炮不动</div>
+    <div><b>单击</b>打一座炮塔</div><div><b>双击</b>齐射</div><div><b>按住</b>一座接一座打</div>
+    <div><b>1</b><b>2</b>高爆弹、穿甲弹</div><div><b>3</b>鱼雷，再按换宽窄</div><div><b>X</b>锁定准星旁的敌舰</div>
+    <div><b>R</b>损管：灭火、堵漏</div><div><b>T</b><b>Y</b>两个技能</div><div><b>M</b>大地图，点一下自动航行</div>
+    <div><b>Tab</b>按住看战绩</div><div><b>N</b>静音</div><div><b>Esc</b>暂停</div>
+  </div>
+  <p>瞄准镜里的横线标着 10、20、30 节：敌舰横着走多少节，就把它放在那条线上，炮弹正好打中。</p>
+  <div class="line"><button class="go" id="on">继续</button><button class="plain" id="quit">退出这一局</button></div>
+</div>
+<div id="done" class="panel" hidden>
+  <div id="stars"></div><h2 id="result"></h2><p id="story"></p>
+  <div id="list" class="box" style="padding:12px 16px;max-width:96vw;overflow:auto"></div>
+  <div class="line"><button class="go" id="again">再来一局</button><button class="plain" id="other">改设置</button></div>
+</div>
+<script src="blockade.js"></script>
+</body>
+</html>
