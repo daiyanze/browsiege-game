@@ -22,12 +22,14 @@ async function ev(js, ms = 20000) {
   return a.ok;
 }
 const until = async (js, ms = 60000) => { const end = Date.now() + ms; for (;;) { try { if (await ev(`return (${js})`, 4000)) return; } catch { /* again */ } if (Date.now() > end) throw new Error(`never: ${js}`); await sleep(200); } };
+const MODE = process.argv[4];
 let emu = null, saved = false;
 const LOG = `${OUT}/emulator.txt`;
 const stop = async () => { if (emu) { emu.kill('SIGKILL'); try { execSync('pkill -9 qemu-system'); } catch { /* gone */ } await sleep(1500); } emu = null; };
 function start(...more) {
   const o = openSync(LOG, 'w');
-  emu = spawn(EMU, ['-port', '5554', '-avd', 'test', '-no-window', '-gpu', 'swiftshader_indirect', '-noaudio', '-no-boot-anim', ...more], { stdio: ['ignore', o, o] });
+  emu = spawn(EMU, ['-port', '5554', '-avd', 'test', '-no-window', '-gpu', MODE, '-noaudio', '-no-boot-anim', ...more], { stdio: ['ignore', o, o] });
+  emu.on('exit', (code, signal) => console.log(`  emulator over: ${code} ${signal}, ${Math.round((Date.now() - began) / 1000)} s after the start`));
 }
 async function booted(ms) { const end = Date.now() + ms; while (adb('shell', 'getprop', 'sys.boot_completed') !== '1') { if (Date.now() > end) return false; await sleep(1000); } return true; }
 async function boot() {
@@ -49,10 +51,18 @@ async function boot() {
   console.log(`  started anew in ${Math.round((Date.now() - t) / 1000)} s`);
 }
 const T = (k) => `globalThis.TRY = '${k}';`;
-const ONE = 'const A = window.AudioContext; let c; window.AudioContext = function () { return (c ??= new A()); };';
-const NONE = 'window.AudioContext = undefined;';
-const WAYS = [['one sound context 1', ONE], ['one 2', ONE], ['one 3', ONE], ['two, as it is 1', ''], ['one 4', ONE], ['one 5', ONE], ['two 2', ''], ['one 6', ONE], ['one 7', ONE], ['two 3', ''], ['none 1', NONE], ['none 2', NONE], ['one 8', ONE], ['two 4', '']];
-const over = Date.now() + 16 * 60000;
+const WAYS = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => [`${MODE} ${k}`, '']);
+const over = Date.now() + 11 * 60000;
+let looked = 0;
+const look = (when) => {
+  try {
+    const pid = execSync("ps -eo pid,rss,comm | awk '/qemu/ && $2 > 1000 { print $1 }' | head -1").toString().trim();
+    console.log(`  ${when}: process ${pid}`);
+    if (!pid) return;
+    console.log(execSync(`top -H -b -d 1 -n 2 -p ${pid} | awk '/PID/ { n++ } n == 2' | head -14 | cut -c1-110`).toString());
+    if (looked++ < 2) console.log(execSync(`sudo timeout 90 gdb -p ${pid} -batch -ex 'set pagination off' -ex 'thread apply all bt 16' 2>&1 | grep -E '^(Thread|#)' | cut -c1-200 | head -900`, { maxBuffer: 1 << 26 }).toString());
+  } catch (x) { console.log('  no look inside:', x.message.slice(0, 300)); }
+};
 let good = false, began = Date.now();
 for (const [name, js] of WAYS) {
   if (Date.now() > over) { console.log('no time for', name); continue; }
@@ -66,12 +76,14 @@ for (const [name, js] of WAYS) {
     await until("location.pathname.endsWith('/pool.html') && document.querySelector('button#start:enabled')");
     began = Date.now(); const t = began;
     const ms = await ev(`${js}\nconst t = performance.now(); document.getElementById('start').click(); return Math.round(performance.now() - t);`, 40000);
-    let last = 0;
-    for (let i = 0; i < 8; i++) { await ev('await new Promise(requestAnimationFrame); return 1', 40000); last = Date.now() - t; await sleep(700); }
+    let last = 0, answered = false;
+    const watch = setTimeout(() => { if (!answered) look('silent for 14 s'); }, 14000);
+    for (let i = 0; i < 8; i++) { await ev('await new Promise(requestAnimationFrame); return 1', 40000); if (i === 3) { answered = true; clearTimeout(watch); } last = Date.now() - t; await sleep(700); }
     const fps = await ev('let k = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); k++; } return k / 2;', 40000);
     console.log(`RUNS   ${name}: start took ${ms} ms, ${fps} frames a second, last answer after ${last} ms`);
     good = true;
   } catch (e) {
+    if (e.message === 'no boot') { console.log(execSync(`tail -30 ${LOG} | cut -c1-300`).toString()); break; }
     console.log(`HANGS  ${name}: ${e.message} after ${Math.round((Date.now() - began) / 1000)} s; adb ${adb('shell', 'echo', 'ok') || 'gone'}`);
     await sleep(1000); console.log(execSync(`tail -4 ${LOG} | cut -c1-300`).toString());
   }
