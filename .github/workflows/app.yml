@@ -5,7 +5,7 @@ name: app
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['app/**', '.github/workflows/app.yml']
+    paths: ['app/**', '!app/app.json', '.github/workflows/app.yml']
   workflow_dispatch:
 permissions:
   contents: read

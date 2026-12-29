@@ -13,8 +13,10 @@ android {
     defaultConfig {
         applicationId "io.github.daiyanze.browsiege"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode Integer.parseInt(System.getenv("APP_BUILD") ?: "1")
         versionName new groovy.json.JsonSlurper().parse(file("../../app.json")).version
+        // A phone only takes a newer number, so it follows the version: 0.19.0 is 19000.
+        versionCode System.getenv("APP_BUILD") ? Integer.parseInt(System.getenv("APP_BUILD")) :
+            versionName.split("\\.").collect { it as int }.with { it[0] * 1000000 + it[1] * 1000 + it[2] }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,7 +25,8 @@ android {
         }
     }
     // Samples are all signed with this one public key, so that a newer sample installs over an older one.
-    // It proves nothing about who made the app. The store gets a key of its own that is not in here.
+    // It proves nothing about who made the app. Releases are signed with a key that is not in here:
+    // tools/release.mjs hands it over, see app/README.md.
     signingConfigs {
         debug {
             storeFile file("../sample.keystore")
@@ -31,9 +34,16 @@ android {
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
+        if (System.getenv("APP_KEYSTORE")) release {
+            storeFile file(System.getenv("APP_KEYSTORE"))
+            storePassword System.getenv("APP_KEYSTORE_PASSWORD")
+            keyAlias "browsiege"
+            keyPassword System.getenv("APP_KEYSTORE_PASSWORD")
+        }
     }
     buildTypes {
         release {
+            signingConfig signingConfigs.findByName("release") ?: signingConfigs.debug
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
