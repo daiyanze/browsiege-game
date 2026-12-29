@@ -79,6 +79,14 @@ function decide(sim: Sim, b: Body): void {
     if (luck < 0.45 + m.skill * 0.5) press('hit');
     return;
   }
+  // After somebody it threw up, blow after blow, and now and then down on the ground with them.
+  if (b.act.do === 'lift' || b.act.do === 'up' || (b.act.do === 'air' && (b.act.x || b.act.n))) { m.y = b.act.do === 'air' && b.act.n > 1 && luck < 0.12 ? 1 : 0; if (luck < 0.4 + m.skill * 0.55) press('hit'); return; }
+  if (b.act.do === 'chain' && b.act.n >= 1 && b.act.ok) {
+    // Now and then up, and now and then straight into a special.
+    const plan = (b.id * 7 + Math.floor(s.tick / 90)) % 5;
+    if (o.kind !== 'boss' && plan < 2 && luck < 0.3 + m.skill * 0.6) { m.y = -1; press('hit'); return; }
+    if (b.act.n >= 2 && plan === 2 && b.energy >= ENERGY.cost.forward + 10 && luck < 0.35) { m.y = Math.floor(s.tick / 90) % 3 - 1; press('trick'); return; }
+  }
   if (b.act.do === 'chain') { m.x = Math.abs(dx) > 20 ? Math.sign(dx) : 0; if (luck < 0.4 + m.skill * 0.55) press('hit'); return; }
   // From the side where it already is, and past others in depth.
   const side = Math.sign(b.x - o.x) || 1;

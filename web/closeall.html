@@ -118,7 +118,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 html:not(:lang(zh)) #b-hit{font-size:23px}html:not(:lang(zh)) #b-jump{font-size:17px}html:not(:lang(zh)) #b-trick{font-size:16px}
 #turn span{max-width:80vw}
 html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-size:14.5px}
-@media(orientation:landscape) and (max-height:500px){#meters{grid-template-columns:1fr 1fr}#pause{gap:12px}#pause .row{gap:10px}.plain{padding:0 14px}}
+@media(orientation:landscape) and (max-height:500px){.specials{display:none}#meters{grid-template-columns:1fr 1fr}#pause{gap:12px}#pause .row{gap:10px}.plain{padding:0 14px}}
 /* The smallest phones. */
 @media(orientation:landscape) and (max-height:340px),(orientation:landscape) and (max-width:700px) and (max-height:500px){
 .panel{padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
@@ -147,7 +147,7 @@ html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-
   <p class="lead" data-t="intro"></p>
   <div id="heroes"></div>
   <div id="side">
-    <div id="card"><p><span id="about"></span> <span class="nobr"><span data-t="special"></span> <b id="trick"></b></span></p><div id="meters"></div></div>
+    <div id="card"><p><span id="about"></span> <span class="specials"><span data-t="special"></span> <b id="trick"></b></span></p><div id="meters"></div></div>
     <div class="row"><div id="levels"></div><button id="start" class="big" data-first data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
   </div>
   <p class="keys pc" data-lines="keys"></p>

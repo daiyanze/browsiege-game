@@ -1,12 +1,14 @@
 // Draws the game on one canvas: the page behind the way, everybody on it, and what flies about.
 // The bars, items and words around it are ordinary elements, see main.ts.
-import PICTURES from 'virtual:fighters';
+import PICTURES, { BLOWS } from 'virtual:fighters';
 import { Bits, FONT, Figures, fillWindow, words, type Pose } from '../engine';
 import { byDepth, shadow } from './ground';
-import { blade, burst, cracks, focus } from './light';
+import { blade, burst, cracks, focus, halo, spear } from './light';
+import { KITS, OWN, type Move } from './kits';
+import { FIGHT, LOOKS, PICS, type Look } from './looks';
 import { Night, glow } from './night';
 import { View } from './view';
-import { BACK, BOSS, BURST, CHAIN, DOWN, FOE, FORWARD, HZ, LENGTH, POSES, STATS, TIMER, UP, type FoeId, type HeroId, type ItemId, type PoseName } from './data';
+import { BACK, BOSS, BURST, FOE, FORWARD, HZ, LENGTH, POSES, TIMER, type FoeId, type HeroId, type ItemId, type PoseName } from './data';
 import { INK, drawFoe, type FoePose } from './foe-art';
 import { isHero, sizeOf, type Body, type Ev, type Sim, type Thing } from './sim';
 import { T } from './words';
@@ -20,7 +22,9 @@ const PALE = '#a9c4ff';
 const HUE: Record<HeroId, string> = { badger: '#ffc02e', kangaroo: '#ff8a3d', gorilla: '#b18cff', fox: '#ff6f91' };
 
 const figures = new Figures<HeroId>(58, 68, 29, 65);
-export const load = (): Promise<void> => figures.load(PICTURES);
+/** The same heroes in the middle of a blow. */
+const fighting = new Figures<HeroId>(FIGHT.w, FIGHT.h, FIGHT.x, FIGHT.y, 3);
+export const load = (): Promise<unknown> => Promise.all([figures.load(PICTURES), fighting.load(BLOWS)]);
 export const picture = (h: HeroId): HTMLImageElement => figures.picture(h);
 
 type Mine = 'card' | 'wave' | 'word';
@@ -108,16 +112,18 @@ export class Stage {
           // Of many hits at one moment only the first is large.
           const less = first ? 1 : 0.6;
           first = false;
-          const r = less * (e.big ? 74 : e.dmg >= 8 ? 50 : 38);
+          // Blows that only keep somebody in the air are light ones too: the light must not hide who strikes.
+          const heavy = e.big && e.dmg >= 8.5;
+          const r = less * (heavy ? 70 : e.dmg >= 6.5 ? 44 : 34);
           const dir = by && e.x < by.x ? Math.PI : 0;
           const seed = Math.random() * 100;
-          this.bits.act(e.big ? 0.26 : 0.17, (g, k) => { g.globalAlpha = loud; burst(g, hx, hy, r, color, dir + (dir ? 0.35 : -0.35) * (e.big ? 1 : 0.3), seed, 1 - k, ours && e.big ? '#ff6a2e' : color); });
+          this.bits.act(heavy ? 0.26 : 0.17, (g, k) => { g.globalAlpha = loud; burst(g, hx, hy, r, color, dir + (dir ? 0.35 : -0.35) * (heavy ? 1 : 0.3), seed, 1 - k, ours && heavy ? '#ff6a2e' : color); });
           this.under.act(0.24, (g, k) => glow(g, hx, BACK + e.y, r * 4, color, 0.42 * less * loud * (1 - k), 0.42));
           const foe = b && b.team === 1 && b.kind !== 'boss';
-          for (let i = 0; i < (e.big ? 8 : foe ? 2 : 0) * loud; i++) bits.add({ kind: 'card', x: hx, y: hy, vx: (dir ? -1 : 1) * (80 + Math.random() * 520), vy: -120 - Math.random() * 380, t: 0.5, r: 3 + Math.random() * 6, a: Math.random() * TAU, color: ['#ffffff', '#5b8df0', SUN, '#ff6b7c'][i % 4] });
+          for (let i = 0; i < (heavy ? 8 : foe ? 2 : 0) * loud; i++) bits.add({ kind: 'card', x: hx, y: hy, vx: (dir ? -1 : 1) * (80 + Math.random() * 520), vy: -120 - Math.random() * 380, t: 0.5, r: 3 + Math.random() * 6, a: Math.random() * TAU, color: ['#ffffff', '#5b8df0', SUN, '#ff6b7c'][i % 4] });
           if (mine) {
-            bits.add({ kind: 'word', x: hx + (Math.random() - 0.5) * 40, y: hy - 40, vx: dir ? -50 : 50, vy: -90, t: 0.6, r: e.big ? 38 : 26, word: `${Math.max(1, Math.round(e.dmg))}`, color: e.id === me.id ? HOT : e.big ? SUN : '#ffffff' });
-            if (e.big) { this.cam.shake(e.id === me.id ? 11 : 7); this.cam.punch(0.03); }
+            bits.add({ kind: 'word', x: hx + (Math.random() - 0.5) * 40, y: hy - 40, vx: dir ? -50 : 50, vy: -90, t: 0.6, r: heavy ? 38 : 26, word: `${Math.max(1, Math.round(e.dmg))}`, color: e.id === me.id ? HOT : heavy ? SUN : '#ffffff' });
+            if (heavy) { this.cam.shake(e.id === me.id ? 11 : 7); this.cam.punch(0.03); }
           }
           break;
         }
@@ -129,7 +135,7 @@ export class Stage {
           break;
         }
         case 'boom': {
-          const hue = e.what === 'slam' ? '#ffffff' : e.what === 'timer' ? '#ff8a3d' : HOT;
+          const hue = e.what === 'slam' ? '#ffffff' : e.what === 'timer' ? '#ff8a3d' : e.what === 'mail' ? HUE.fox : HOT;
           bits.add({ kind: 'wave', x: e.x, y: BACK + e.y, r: e.r, color: hue, t: 0.36 });
           bits.puff(e.x - e.r * 0.5, BACK + e.y, 8, '#ffffff', 300);
           bits.puff(e.x + e.r * 0.5, BACK + e.y, 8, '#ffffff', 300);
@@ -140,8 +146,20 @@ export class Stage {
           this.cam.punch(0.035);
           break;
         }
+        case 'wall': {
+          // Back from the edge: the light stands upright where it hit.
+          const seed = Math.random() * 100;
+          const dir = b && b.vx > 0 ? 0 : Math.PI;
+          bits.act(0.3, (g, k) => burst(g, x, y - 60, 88, '#7fdcff', dir, seed, 1 - k, '#5b8df0'));
+          this.cam.shake(13); this.cam.punch(0.03); bits.puff(x, y - 40, 10, '#ffffff', 340);
+          break;
+        }
+        case 'floor': { const seed = Math.random() * 100; const at = BACK + (b?.y ?? 0); this.under.act(0.6, (g, k) => { g.globalAlpha = Math.min(1, (1 - k) * 1.6); cracks(g, x, at, 92, '#7fdcff', seed); }); bits.puff(x, at, 8, '#ffffff', 300); this.cam.shake(9); break; }
+        case 'chase': { const hue = b ? HUE[b.kind as HeroId] : SUN; bits.puff(x, y, 8); this.under.act(0.26, (g, k) => { g.globalAlpha = 1 - k; spear(g, x, y + 10, 210, 60 * (1 - k), -Math.PI / 2, hue); }); break; }
+        case 'dig': bits.puff(x + (b?.face ?? 1) * 40, y, 12, '#c9d4ff', 260); break;
+        case 'grab': bits.add({ kind: 'ring', x: x + (b?.face ?? 1) * 60, y: y - 60, r: 70, color: HUE.gorilla, t: 0.25 }); break;
         case 'burst': bits.add({ kind: 'wave', x, y: y - 40, r: BURST.r, color: SUN, t: 0.3 }); break;
-        case 'move': bits.add({ kind: 'word', x, y: y - 170, vy: -50, t: 0.9, r: 32, word: T.move(T.heroes[b!.kind as HeroId][e.trick]), color: SUN }); break;
+        case 'move': case 'trick': if (b === me || e.e === 'move') bits.add({ kind: 'word', x, y: y - 196, vy: -50, t: 0.9, r: e.e === 'move' ? 32 : 25, word: T.move(T.heroes[b!.kind as HeroId][e.trick]), color: e.e === 'move' ? SUN : '#ffffff' }); break;
         case 'empty': bits.add({ kind: 'word', x, y: y - 170, vy: -40, t: 0.7, r: 22, word: T.empty, color: '#d5dcff' }); break;
         case 'full': bits.add({ kind: 'word', x, y: y - 170, vy: -40, t: 1, r: 22, word: T.full, color: '#ffffff' }); break;
         case 'dazed': bits.add({ kind: 'word', x, y: y - 300, vy: -30, t: 1.5, r: 36, word: T.dazed, color: SUN }); this.cam.shake(10); break;
@@ -171,8 +189,9 @@ export class Stage {
     this.under.draw(g, dt);
     this.warnings(sim);
     for (const b of all) { const [x, y, z] = at.get(b)!; shadow(g, x, BACK + y, sizeOf(b).w * 1.15, z); }
+    // Whoever strikes is seen in front of whom they strike.
     type Any = { y: number; b?: Body; t?: Thing };
-    const list: Any[] = [...all.map((b) => ({ y: at.get(b)![1], b })), ...s.things.map((t) => ({ y: t.y, t }))];
+    const list: Any[] = [...all.map((b) => ({ y: at.get(b)![1] + (isHero(b) && b.act.t && ['chain', 'lift', 'rush', 'air', 'dive', 'up', 'down', 'forward'].includes(b.act.do) ? 46 : 0), b })), ...s.things.map((t) => ({ y: t.y, t }))];
     for (const o of byDepth(list, (q) => q.b === sim.me)) { if (o.b) { const [x, y, z] = at.get(o.b)!; if (isHero(o.b)) this.hero(sim, o.b, x, BACK + y - z); else this.foe(sim, o.b, x, BACK + y - z); } else this.thing(sim, o.t!); }
     this.bits.draw(g, dt);
     g.globalAlpha = 1;
@@ -214,31 +233,17 @@ export class Stage {
     const a = b.act;
     const tick = sim.s.tick;
     const kind = b.kind as HeroId;
-    const st = STATS[kind];
     const mine = b === sim.me;
     const p: Required<Pick<Pose, 'turn' | 'wide' | 'tall' | 'lean'>> = { turn: 0, wide: 1, tall: 1, lean: 0 };
     let n: PoseName = '0';
-    const slow = st.slow;
     if (b.lag > 0 && (a.do === 'hurt' || a.do === 'thrown')) x += b.lag % 2 ? 3 : -3;
     switch (a.do) {
       case 'free':
         if (Math.hypot(b.vx, b.vy) > 40) { n = (['1', '0', '2', '0'] as const)[Math.floor(tick / (b.running ? 3.5 : 5.5)) % 4]; if (b.running) { p.turn = 0.14; p.wide = 1.05; } } else p.tall = 1 + Math.sin((tick + b.id * 20) * 0.09) * 0.018;
         break;
-      case 'chain': {
-        const go = Math.min(1, a.t / Math.max(1, Math.round(CHAIN[a.n].wait * slow)));
-        if (go < 1) { n = '0'; p.turn = -0.16 * (a.n === 3 ? 2 : 1); p.wide = 0.96; } else { n = (['hit', 'second', 'hit', 'trick'] as const)[a.n]; p.lean = -0.12 - a.n * 0.04; p.wide = 1.05 + a.n * 0.03; }
-        break;
-      }
-      case 'rush': n = 'trick'; p.lean = -0.24; p.wide = 1.1; break;
-      case 'air': if (a.n) { n = 'air'; p.turn = 0.12; } else { n = '2'; p.tall = 1.08; p.wide = 0.94; p.turn = b.vz > 0 ? -0.08 : 0.08; } break;
-      case 'up': if (a.t < UP.wait * slow) { n = '0'; p.tall = 0.84; p.wide = 1.1; } else { n = 'up'; p.tall = 1.07; } break;
-      case 'down': if (a.t < DOWN.wait * slow) { n = 'up'; p.tall = 1.08; } else { n = 'slam'; p.tall = 0.9; p.wide = 1.1; } break;
+      case 'air': if (!a.n) { n = '2'; p.tall = 1.08; p.wide = 0.94; p.turn = b.vz > 0 ? -0.08 : 0.08; } break;
       case 'burst': n = 'second'; p.wide = a.t < BURST.live + 6 ? Math.cos(a.t * 0.9) || 0.1 : 1; break;
       case 'use': n = '0'; p.tall = 1.05; break;
-      case 'forward':
-        if (kind === 'badger') { const go = a.t >= FORWARD.badger.wait; n = go ? 'trick' : '0'; p.turn = go ? 0.1 : -0.42; p.wide = go ? 1.12 : 1; } else if (kind === 'kangaroo') { n = Math.floor(a.t / FORWARD.kangaroo.every) % 2 ? 'hit' : 'second'; p.lean = -0.14; } else if (kind === 'gorilla') n = a.t < FORWARD.gorilla.wait ? 'up' : 'trick';
-        else { n = a.t < FORWARD.fox.wait ? 'up' : 'trick'; p.turn = a.t < FORWARD.fox.wait ? -0.2 : 0.05; }
-        break;
       case 'hurt': n = '0'; p.turn = -0.3; p.wide = 1.06; p.tall = 0.94; break;
       case 'thrown': n = 'down'; p.turn = b.vz > 0 ? 0.35 : 0; break;
       case 'lie': case 'out': n = 'down'; break;
@@ -248,19 +253,37 @@ export class Stage {
     if (a.do === 'out') alpha = mine ? 1 : Math.max(0.3, 1 - a.t / 80);
     else if (b.safe > 0 && a.do === 'free' && tick % 8 < 4) alpha = 0.5;
     const white = b.lag > 2 && (a.do === 'hurt' || a.do === 'thrown');
-    // The badger has pictures of its own for facing left, so there everything is bent the other way instead.
-    const own = kind === 'badger' && b.face < 0;
-    const pose: Pose = { ...p, x, y, alpha, size: PX, ...(own ? { turn: -p.turn, lean: -p.lean } : { face: b.face }) };
-    const shape = POSES.indexOf(n) + (own ? POSES.length : 0);
-    // Whatever is quick leaves pictures of itself behind.
-    if ((['rush', 'forward', 'up'].includes(a.do) || (a.do === 'air' && a.n) || (a.do === 'chain' && a.n === 3) || (a.do === 'free' && b.running)) && tick >= (this.ghosts.get(b.id) ?? 0)) {
-      this.ghosts.set(b.id, tick + 3);
-      const seen = a.do === 'free' ? 0.16 : mine ? 0.5 : 0.25;
-      this.under.act(0.2, (g, k) => { g.globalCompositeOperation = 'lighter'; figures.draw(g, kind, shape, 'transparent', { ...pose, alpha: seen * (1 - k) }, HUE[kind]); });
+    const now = this.blow(sim, b);
+    if (now?.pic === '') { this.mound(x, y, tick); return; }
+    let set = figures;
+    let middle = 0;
+    let shape = POSES.indexOf(n);
+    let half: number = POSES.length;
+    let face = b.face;
+    if (now) {
+      set = fighting;
+      shape = PICS[kind].indexOf(now.pic);
+      half = PICS[kind].length;
+      p.turn = now.turn; p.wide = now.wide; p.tall = 2 - now.wide; p.lean = 0;
+      middle = now.turn || b.z > 0 ? 50 : 0;
+      face *= now.back ? -1 : 1;
     }
-    figures.draw(g, kind, shape, mine ? '#fff0a8' : HUE[kind], pose, white ? '#ffffff' : '');
+    // The badger has pictures of its own for facing left, so there everything is bent the other way instead.
+    const own = kind === 'badger' && face < 0;
+    if (own) shape += half;
+    const pose: Pose = { ...p, x, y, alpha, size: PX, middle, ...(own ? { turn: -p.turn, lean: -p.lean } : { face }) };
+    // Whatever is quick leaves pictures of itself behind.
+    if ((now?.hot || (a.do === 'free' && b.running)) && tick >= (this.ghosts.get(b.id) ?? 0)) {
+      this.ghosts.set(b.id, tick + 3);
+      const seen = a.do === 'free' ? 0.16 : mine ? 0.42 : 0.2;
+      this.under.act(0.18, (g, k) => { g.globalCompositeOperation = 'lighter'; set.draw(g, kind, shape, 'transparent', { ...pose, alpha: seen * (1 - k) }, HUE[kind]); });
+    }
+    // What goes straight ahead starts behind the hero, so that fist or teeth can be seen in it.
+    const ahead = !!now?.look?.light && 'jab' in now.look.light;
+    if (ahead) { this.light(b, now!.look!, now!.at, x, y, mine); g.globalAlpha = 1; }
+    set.draw(g, kind, shape, mine ? '#fff0a8' : HUE[kind], pose, white ? '#ffffff' : '');
     g.globalAlpha = 1;
-    this.arc(b, x, y, mine);
+    if (now?.look && !ahead) this.light(b, now.look, now.at, x, y, mine);
     if (a.do === 'use') { const last = this.used; if (last) itemIcon(g, last, x, y - 170 - a.t, 30); }
     if (mine && a.do !== 'out') {
       const ty = y - (n === 'down' ? 90 : 158);
@@ -270,30 +293,76 @@ export class Stage {
   }
   used: ItemId | null = null;
 
-  /** The sweep of a blow, where it hits. */
-  private arc(b: Body, x: number, y: number, mine: boolean): void {
-    const g = this.g;
+  /** What a hero in the middle of a blow looks like, or null. `at` is how far the hitting part has come, below 0 before it. */
+  private blow(sim: Sim, b: Body): { pic: string; turn: number; wide: number; back: boolean; hot: boolean; look?: Look; at: number } | null {
     const a = b.act;
-    const st = STATS[b.kind as HeroId];
-    const w = a.do === 'chain' ? CHAIN[a.n] : a.do === 'up' ? UP : a.do === 'forward' && b.kind === 'badger' ? FORWARD.badger : null;
-    if (!w && !(a.do === 'air' && a.n)) return;
-    const from = w ? Math.round(w.wait * st.slow) : 6;
-    const u = (a.t - from) / ((w?.live ?? 8) + 5);
-    if (u < 0 || u > 1) return;
+    const kind = b.kind as HeroId;
+    const kit = KITS[kind];
+    const just = (pic: string, hot = false, more: { turn?: number; back?: boolean; wide?: number } = {}) => ({ pic, turn: 0, wide: 1, back: false, at: -1, hot, ...more });
+    let name = a.do as string;
+    let w: Move | undefined;
+    switch (a.do) {
+      case 'chain': w = kit.chain[a.n]; name += a.n; break;
+      case 'lift': w = kit.lift; break;
+      case 'rush': w = kit.rush; break;
+      case 'air': if (!a.n) return null; w = kit.air[a.n - 1]; name += a.n; break;
+      case 'dive': if (a.n) return just(LOOKS[kind].dive.s[0], false, { wide: 1.12 - Math.min(0.12, a.t * 0.02) }); w = kit.dive; break;
+      case 'up':
+        if (kind !== 'gorilla') { w = kit.up!; break; }
+        if (!a.n) return just('grab', a.t > OWN.gorilla.grab.wait);
+        return a.n < 0 ? just('over1', false, { wide: 1.1 }) : just(b.vz < 0 ? 'over1' : 'lift', a.t > OWN.gorilla.grab.hold);
+      case 'down': {
+        if (kind === 'kangaroo') { w = kit.down!; break; }
+        if (kind === 'badger') return a.n === 0 ? just('dig', false, { turn: a.t * 0.03 }) : a.n === 1 ? just('') : just(LOOKS.badger.up.s[Math.floor(a.t / 2) % 4], true, { back: Math.floor(a.t / 4) % 2 === 1 });
+        if (kind === 'fox') return just('hop', true);
+        const { at } = OWN.gorilla.pound;
+        return a.t < at[0] ? just('over0') : a.t < at[1] ? just('pound1') : a.t < at[2] ? just('pound2') : a.t < at[2] + 6 ? just('over1', true, { wide: 1.12 }) : just('roar', false, { wide: 1 + Math.sin(a.t * 1.3) * 0.03 });
+      }
+      case 'forward': {
+        const f = FORWARD;
+        if (kind === 'badger') { w = f.badger; break; }
+        if (kind === 'kangaroo') {
+          const k = Math.floor((a.t - f.kangaroo.wait) / f.kangaroo.every);
+          const last = k >= f.kangaroo.punches - 1;
+          const look = LOOKS.kangaroo[last ? 'mega' : 'forward'];
+          return { ...just(k < 0 ? 'guard' : last ? 'mega' : look.s[k % 3], k >= 0), look, at: k < 0 ? -1 : last ? (a.t - f.kangaroo.wait - k * f.kangaroo.every) / 10 : ((a.t - f.kangaroo.wait) % f.kangaroo.every) / f.kangaroo.every };
+        }
+        if (kind === 'gorilla') return just(a.t < f.gorilla.wait ? 'throw0' : 'throw1');
+        const line = sim.s.things.find((t) => t.kind === 'hook' && t.by === b.id);
+        return just(a.t < f.fox.wait ? 'cast0' : line && line.t > 40 ? 'cast1' : 'lash1');
+      }
+      default: return null;
+    }
+    const look = LOOKS[kind][name];
+    const t = a.t - w.wait;
+    if (t <= 0) return { ...just(look.w), wide: 0.95 };
+    const hot = t <= w.live + 2;
+    const i = Math.floor(t / (look.each ?? 1)) % look.s.length;
+    return { pic: look.s[hot ? i : 0], turn: look.spin && hot ? t * look.spin : 0, back: false, hot, look, at: t / (Math.min(w.live, w.every && !look.each && !look.spin ? w.every : w.live) + 5), wide: 1 + 0.13 * Math.max(0, 1 - t / 5) };
+  }
+  /** Somebody comes along below the page. */
+  private mound(x: number, y: number, tick: number): void {
+    const g = this.g;
+    g.save();
+    g.translate(x, y);
+    for (let i = 0; i < 5; i++) { const k = i - 2; const h = 26 - Math.abs(k) * 8 + ((tick + i * 3) % 6); g.save(); g.translate(k * 25, 2); g.rotate(k * 0.24); g.fillStyle = i % 2 ? '#c9d4ff' : '#ffffff'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.moveTo(-17, 0); g.lineTo(-6, -h); g.lineTo(12, -h + 6); g.lineTo(18, 0); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+    g.restore();
+  }
+
+  /** The light of a blow, where it hits. `u` is how far it has come. */
+  private light(b: Body, look: Look, u: number, x: number, y: number, mine: boolean): void {
+    const l = look.light;
+    if (!l || u < 0 || u > 1) return;
+    const g = this.g;
+    const color = HUE[b.kind as HeroId];
+    const thin = 1 - u * 0.7;
     g.save();
     g.translate(x, y);
     g.scale(b.face, 1);
-    g.globalAlpha = (1 - u * u * u) * (mine ? 1 : 0.55);
-    const light = a.do === 'chain' && a.n < 3;
-    const color = light ? '#8fe3ff' : HUE[b.kind as HeroId];
-    const r = (w ? w.box.x[1] * (a.do === 'chain' ? st.reach : 1) : 100) - 14;
-    const thin = 1 - u * 0.7;
-    // Each sweeps the way the blow goes, and its tail catches up with it.
-    if (a.do === 'up') blade(g, 6, -78, 96, 132, 1.5 - u * 2.2, -0.9 - u * 0.9, 46 * thin, color);
-    else if (a.do === 'air') blade(g, 6, -44, r, 74, -1.4 + u * 1.5, 0.9 + u * 0.6, 34 * thin, color);
-    else if (a.do === 'forward') blade(g, 0, -52, r, 70, -3 + u * 2.6, 0.4 + u, 62 * thin, color);
-    else if (a.n === 1) blade(g, 12, -58, r - 10, 62, 1.3 - u * 1.2, -0.8 - u * 0.5, 24 * thin, color);
-    else blade(g, 12, -58, r - 10, a.n === 3 ? 74 : 50, -1.7 + u * 1.3, 0.6 + u * 0.5, (a.n === 3 ? 40 : 24) * thin, color);
+    g.globalAlpha = (1 - u * u * u) * (mine ? 1 : 0.5);
+    if ('cut' in l) { const [cx, cy, rx, ry, from, to, thick] = l.cut; const way = to - from; blade(g, cx, cy, rx, ry, from + way * Math.min(0.8, u), from + way * Math.min(1.15, 0.8 + u), thick * thin, color); }
+    else if ('jab' in l) { const [cx, cy, long, thick, turn = 0] = l.jab; spear(g, cx + Math.cos(turn) * u * 26, cy + Math.sin(turn) * u * 26, long * (0.75 + u * 0.35), thick * thin, turn, color); }
+    else { const [cy, rx, ry, thick] = l.ring; halo(g, 0, cy, rx, ry, b.act.t * 0.75, thick * (0.6 + 0.4 * thin), color); }
     g.restore();
   }
 
@@ -308,7 +377,7 @@ export class Stage {
     const air = a.do === 'thrown' && !a.n;
     const pose: FoePose = {
       step: a.do === 'strike' && kind === 'cookie' ? a.t * 0.16 : tick * (kind === 'boss' ? 0.14 : 0.24) + b.id, walking: a.do === 'free' && Math.hypot(b.vx, b.vy) > 20, wind, act: a.do === 'strike' || (kind === 'boss' && a.do === 'thrown'), hurt: a.do === 'hurt' || air || a.do === 'dazed', dead: b.hp <= 0,
-      turn: air ? -(b.act.t * 0.13) : a.do === 'lie' ? -1.5 : a.do === 'hurt' ? -0.22 : a.do === 'dazed' ? Math.sin(tick * 0.16) * 0.09 : a.do === 'strike' && kind === 'boss' && a.n === 0 ? 0 : 0,
+      turn: air ? -(b.act.t * 0.13) : a.do === 'lie' ? -1.5 : a.do === 'hurt' ? (a.n === 99 ? -1.4 : -0.22) : a.do === 'dazed' ? Math.sin(tick * 0.16) * 0.09 : a.do === 'strike' && kind === 'boss' && a.n === 0 ? 0 : 0,
       tint: b.id, label: kind === 'boss' ? T.bossTitle : `00:0${Math.ceil(b.fuse / HZ) || 9}`, done: 1 - b.hp / b.max, flash: (b.lag > 2 && tick % 2 === 0) || (b.fuse > 0 && tick % (b.fuse < 60 ? 8 : 22) < 4),
     };
     if (b.lag > 0) x += b.lag % 2 ? 4 : -4;
@@ -339,11 +408,21 @@ export class Stage {
       g.beginPath(); g.moveTo(-42, -32); g.lineTo(42, -32); g.lineTo(42, 34); g.lineTo(2, 34); g.lineTo(2, 4); g.lineTo(-42, 4); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 11; g.strokeStyle = INK; g.stroke(); g.fillStyle = '#fffaf2'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#b0a89e'; g.stroke();
       g.lineWidth = 6; g.strokeStyle = '#d3203f'; g.beginPath(); g.moveTo(26, -18); g.lineTo(26, 18); g.lineTo(10, 18); g.stroke();
       g.restore();
+    } else if (t.kind === 'mail') {
+      // It hops before it goes off, and shows how far that will reach.
+      const k = 1 - t.t / OWN.fox.fuse;
+      g.beginPath(); g.ellipse(x, BACK + t.y, OWN.fox.r * k, (OWN.fox.r * k) / 2, 0, 0, TAU); g.lineWidth = 4; g.strokeStyle = HUE.fox; g.globalAlpha = 0.7; g.stroke(); g.globalAlpha = 1;
+      g.save(); g.translate(x, y - 22 - Math.abs(Math.sin(t.t * 0.4)) * 14 * k); g.rotate(Math.sin(t.t * 0.9) * 0.2 * k);
+      g.beginPath(); g.roundRect(-34, -22, 68, 44, 6); g.fillStyle = t.t % 8 < 4 && t.t < 24 ? '#ffd9df' : '#ffffff'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+      g.lineWidth = 5; g.strokeStyle = '#e5484d'; g.beginPath(); g.moveTo(-26, -13); g.lineTo(0, 7); g.lineTo(26, -13); g.stroke();
+      g.beginPath(); g.arc(32, -22, 11, 0, TAU); g.fillStyle = HOT; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
+      g.restore();
     } else {
       const by = sim.find(t.by);
       if (!by) return;
-      const sx = by.x + by.face * 58;
-      const sy = BACK + by.y - 92;
+      // From the tip of the rod, which goes up again while the line comes in.
+      const sx = by.x + by.face * (t.t > 40 ? 112 : 96);
+      const sy = BACK + by.y - (t.t > 40 ? 66 : 118);
       for (const [w, c] of [[8, INK], [4, '#ffffff']] as const) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + x) / 2, Math.max(sy, y) + 18, x, y); g.stroke(); }
       g.beginPath(); g.roundRect(x - 23, y - 16, 46, 32, 5); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
       g.lineWidth = 4; g.strokeStyle = '#e5484d'; g.beginPath(); g.moveTo(x - 18, y - 10); g.lineTo(x, y + 4); g.lineTo(x + 18, y - 10); g.stroke();

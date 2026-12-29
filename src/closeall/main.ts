@@ -115,6 +115,7 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   $('face').dataset.hero = hero;
   $('face').replaceChildren(picture(hero).cloneNode());
   $('who').textContent = T.heroes[hero].name;
+  lines();
   go();
 }
 function finish(): void {
@@ -150,8 +151,13 @@ function tick(): void {
     const loud = 'id' in e && e.id !== me ? 0.35 : 1;
     switch (e.e) {
       case 'swing': case 'jump': case 'trick': case 'move': case 'burst': sound.play(e.e, loud); break;
-      case 'hit': sound.play(e.id === me ? 'hurt' : e.big ? 'big' : e.dmg >= 8 ? 'mid' : 'hit', e.by === me || e.id === me ? 1 : 0.35); break;
+      case 'hit': sound.play(e.id === me ? 'hurt' : e.big && e.dmg >= 8.5 ? 'big' : e.dmg >= 6.5 ? 'mid' : 'hit', e.by === me || e.id === me ? 1 : 0.35); break;
       case 'boom': sound.play('boom', e.what === 'slam' ? 0.6 : 1); break;
+      case 'wall': sound.play('big'); sound.play('boom', 0.7); break;
+      case 'floor': sound.play('mid'); sound.play('boom', 0.4); break;
+      case 'chase': sound.play('jump', loud); break;
+      case 'dig': sound.play('boom', 0.3 * loud); break;
+      case 'grab': sound.play('took', loud); break;
       case 'gone': sound.play('gone'); break;
       case 'wind': case 'restart': sound.play('warn'); if (e.e === 'restart') say(T.restarting, 100); break;
       case 'lit': sound.play('lit'); break;
@@ -224,7 +230,7 @@ function pick(): void {
   const w = T.heroes[hero];
   const st = STATS[hero];
   $('about').textContent = T.about(w.name, w.about);
-  $('trick').textContent = w.forward;
+  $('trick').textContent = [w.forward, w.up, w.down].join(' · ');
   const share: [string, number][] = [[T.meters[0], st.hp / 160], [T.meters[1], st.dmg / 1.45], [T.meters[2], st.walk / 330], [T.meters[3], 0.82 / st.slow]];
   $('meters').replaceChildren(...share.map(([name, v]) => { const el = document.createElement('div'); el.append(name); const bar = document.createElement('i'); bar.style.setProperty('--v', `${Math.min(100, v * 100)}%`); el.append(bar); return el; }));
 }
@@ -236,11 +242,16 @@ function line$(text: string): HTMLElement {
   for (const part of text.split(/(\[.+?\]|\{.+?\})/)) if (/^[[{]/.test(part)) { const k = document.createElement('kbd'); if (part[0] === '{') k.dataset.cap = part.slice(1, -1); else k.textContent = part.slice(1, -1); el.append(k); } else el.append(part);
   return el;
 }
+/** The keys, and what they do for the hero that was picked. */
+function lines(): void {
+  const { forward, up, down } = T.heroes[hero];
+  for (const el of document.querySelectorAll<HTMLElement>('[data-lines]')) el.replaceChildren(...T[el.dataset.lines as 'keys'].map((l) => { const mine = l.replace(/%f/g, forward).replace(/%u/g, up).replace(/%d/g, down); return line$(el.classList.contains('gp') ? forPad(mine) : mine); }));
+  pad.caps();
+}
 function write(): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title'];
   for (const el of document.querySelectorAll<HTMLElement>('[data-label]')) el.setAttribute('aria-label', T[el.dataset.label as 'title']);
-  for (const el of document.querySelectorAll<HTMLElement>('[data-lines]')) el.replaceChildren(...T[el.dataset.lines as 'keys'].map((l) => line$(el.classList.contains('gp') ? forPad(l) : l)));
-  pad.caps();
+  lines();
   $('levels').replaceChildren(...T.levels.map((name) => { const b = document.createElement('button'); b.textContent = name; return b; }));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;

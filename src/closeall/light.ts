@@ -28,6 +28,25 @@ export function blade(g: G, x: number, y: number, rx: number, ry: number, a: num
   g.fillStyle = '#ffffff'; path(-1, thick * 0.5);
 }
 
+/** Straight ahead: pointed in front, open behind, with a few lines beside it that show how fast it was. */
+export function spear(g: G, x: number, y: number, long: number, thick: number, turn: number, color: string): void {
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  const had = g.globalAlpha;
+  const path = (l: number, w: number, back: number) => { g.beginPath(); g.moveTo(l, 0); g.quadraticCurveTo(l * 0.5, -w * 0.75, -back, -w * 0.42); g.lineTo(-back * 0.35, 0); g.lineTo(-back, w * 0.42); g.quadraticCurveTo(l * 0.5, w * 0.75, l, 0); g.fill(); };
+  g.fillStyle = color;
+  g.globalAlpha = had * 0.35; path(long + 16, thick + 24, 30);
+  g.globalAlpha = had; path(long, thick, 16);
+  g.fillStyle = '#ffffff'; path(long * 0.9, thick * 0.5, 4);
+  for (const [k, l] of [[-0.95, 0.7], [0.9, 0.85]]) { g.beginPath(); g.moveTo(-34, k * thick); g.lineTo(long * l, k * thick - 1.5); g.lineTo(-34, k * thick + 3); g.fill(); }
+  g.restore();
+}
+/** All around: two blades that chase each other. */
+export function halo(g: G, x: number, y: number, rx: number, ry: number, turn: number, thick: number, color: string): void {
+  for (const k of [0, Math.PI]) blade(g, x, y, rx, ry, turn + k, turn + k + 2.1, thick, color);
+}
+
 /** `warm` is its edge. `u` goes from 1 to 0. `dir` is the way the blow went, `seed` makes each one different. */
 export function burst(g: G, x: number, y: number, r: number, color: string, dir: number, seed: number, u: number, warm = color): void {
   const rnd = (n: number) => { const v = Math.sin((n + seed) * 127.1) * 43758.5453; return v - Math.floor(v); };
