@@ -1,5 +1,5 @@
 // The patiences: the rules and the solver on their own, then the page.
-// Needs `node build.mjs --patience` first. `rules`, `mouse`, `win`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it.
+// Needs `node build.mjs --patience` first. `rules`, `mouse`, `win`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -94,18 +94,70 @@ if (part('rules')) {
   const q = [0, 1].map((m) => { const x = y.deal(1, m); let n = 0; while (y.legal(x, [28, 0, 28], m)) { y.run(x, [28, 0, 28], m); n++; } return n; });
   check('pyramid: three times through the stock, or once', q.join() === '74,24', q.join());
 
+  const o = G.golf, O = (hand, piles) => { const x = put('golf', 0, piles); x.p[8] = cards(hand); return x; };
+  check('golf: one up or down, but not from king to ace', o.legal(O('5h', ['9c 6h', '4c']), [0, 1, 8], 0) && o.legal(O('5h', ['9c 6h', '4c']), [1, 0, 8], 0) && !o.legal(O('Kh', ['Ac']), [0, 0, 8], 0) && o.legal(O('Qh', ['Kc']), [0, 0, 8], 0) && !o.legal(O('5h', ['6h 9c']), [0, 0, 8], 0));
+
+  const v = G.yukon, V = (piles) => put('yukon', 0, piles), v1 = V(['#5h 8d 2c Js', '9s', '', '#2h Kd 3s']);
+  check('yukon: dealt in seven, one of them alone', v.deal(1, 0).p.map((c) => `${c.length}${c.filter((x) => x < 0).length}`).slice(0, 7).join() === '10,61,72,83,94,105,116');
+  check('yukon: any open card with all that lies on it', v.legal(v1, [0, 1, 1], 0) && !v.taken(v1, 0, 0, 0) && !v.legal(v1, [0, 2, 1], 0) && v.legal(v1, [3, 1, 2], 0) && !v.legal(v1, [0, 1, 2], 0));
+  v.run(v1, [0, 1, 1], 0); check('yukon: they all go, and what was under them is turned over', v1.p[1].length === 4 && v1.p[0].join() === String(card('5h')));
+  const v2 = V(['2h', '9s Ac 4d', '', '', '', '', '', upTo('h', 1)]); check('yukon: a two is not put away while an ace may still want to lie on it', v.safe(v2, 0) === null && v.legal(v2, [0, 0, 7], 0));
+
+  const c = G.scorpion, C = (piles) => put('scorpion', 0, piles), c1 = C(['#5h 8d 2c Js', '9d', '9h', '', '#2h Kd 3s']);
+  check('scorpion: only onto the next one of its suit, and a king into an empty column', c.legal(c1, [0, 1, 1], 0) && !c.legal(c1, [0, 1, 2], 0) && c.legal(c1, [4, 1, 3], 0) && !c.legal(c1, [0, 1, 3], 0));
+  const c2 = c.deal(4, 0), first3 = c2.p.slice(0, 3).map((x) => x.length); c.run(c2, [7, 0, 7], 0); check('scorpion: the stock gives the first three one each, once', c2.p.slice(0, 3).every((x, i) => x.length === first3[i] + 1 && x.at(-1) >= 0) && !c.legal(c2, [7, 0, 7], 0));
+  const whole4 = ['h', 'd', 's', 'c'].map((x) => upTo(x, 13).reverse()); check('scorpion: won with four whole suits in their columns, and not before', c.won(C(whole4)) && !c.won(C([whole4[0], whole4[1], whole4[2], whole4[3].slice(0, 12), [card('Ac')]])));
+
+  const n = G.canfield, N = (base, piles) => { const x = put('canfield', 0, piles); x.n = base; return x; };
+  check('canfield: dealt with thirteen aside, one of them open, and one at home', (() => { const x = n.deal(9, 0); return x.p.map((y) => y.length).slice(0, 7).join() === '1,1,1,1,34,0,13' && x.p[6].filter((y) => y >= 0).length === 1 && x.p.slice(7).flat().length === 1 && rank(x.p.slice(7).flat()[0]) === x.n; })());
+  const n1 = N(10, ['As', 'Kh', '9s 8h', '', '', '', '', '', '', 'Js Qs Ks']);
+  check('canfield: a king lies on an ace, and an ace goes home after a king', n.legal(n1, [1, 0, 0], 0) && n.legal(n1, [0, 0, 9], 0) && !n.legal(n1, [2, 1, 9], 0));
+  const n2 = N(4, ['8h', '9s', '2c', '3c', '', '', '#4d 10d']); n.run(n2, [0, 0, 1], 0);
+  check('canfield: an empty column is filled from the thirteen', n2.p[0].join() === String(card('10d')) && n2.p[6].join() === String(card('4d')) && n2.p[1].length === 2);
+  check('canfield: a home begins only at that rank', n.legal(N(4, ['5h']), [0, 0, 7], 0) && !n.legal(N(4, ['Ah']), [0, 0, 7], 0) && n.first(N(4, [])) === 4);
+  const n3 = n.deal(9, 0), n0 = JSON.stringify(n3); for (let i = 0; i < 13; i++) n.run(n3, [4, 0, 4], 0); check('canfield: three at a time, and the stock begins again as it was', JSON.stringify(n3) === n0);
+
+  const b = G.forty, B = (piles) => put('forty', 0, piles), b1 = B(['Kh 9h 8h', '9h', '9d', '']);
+  check('forty: one card at a time onto its own suit', b.legal(b1, [0, 2, 1], 0) && !b.legal(b1, [0, 2, 2], 0) && !b.taken(b1, 0, 1, 0) && b.legal(b1, [0, 2, 3], 0));
+  const b2 = B(['Ah', '9s']); check('forty: either home of a suit, but no other', b.legal(b2, [0, 0, 12], 0) && b.legal(b2, [0, 0, 16], 0) && !b.legal(b2, [0, 0, 13], 0));
+  const b3 = b.deal(2, 0); let turns = 0; while (b.legal(b3, [10, 0, 10], 0)) { b.run(b3, [10, 0, 10], 0); turns++; } check('forty: once through the stock', turns === 64 && b3.p[11].length === 64);
+
+  const z = G.baker, Z = (piles) => put('baker', 0, piles);
+  check('baker: only onto its own suit, and no more at once than there is room for', z.legal(Z(['Ks 8h 7h', '9h', '9s', 'Kc']), [0, 1, 1], 0) && !z.legal(Z(['Ks 8h 7h', '9h', '9s']), [0, 1, 2], 0) && z.taken(Z(['9h 8s']), 0, 0, 0) === 0);
+  check('the deals of the day stay as they were: new games stand at the end', GAMES.map((g) => g.id).join().startsWith('klondike,spider,freecell,peaks,pyramid,golf,yukon,scorpion,canfield,forty,baker'));
+
   // Tables small enough to try everything: the solver must agree each time.
   const few = (id, mode, no) => {
     const g = G[id], x = g.deal(no, mode), home = g.kinds(mode).indexOf('home');
     if (id === 'peaks') { const keep = [18, 19, 20, 9, 10, 0]; x.p = x.p.map((c, i) => (i < 28 && !keep.includes(i) ? [] : i === 28 ? c.slice(0, 7) : c)); return x; }
     if (id === 'pyramid') { const deck = x.p.flat().map(up).filter((c) => rank(c) > 2 && rank(c) < 9); x.p = x.p.map((c, i) => (i < 6 ? [deck[i]] : i === 28 ? deck.slice(6, 18).map((z) => -1 - z) : [])); return x; }
+    if (id === 'golf') { x.p = x.p.map((c, i) => (i < 7 ? c.slice(0, i < 4 ? 2 : 0) : i === 7 ? c.slice(0, 9) : c)); return x; }
+    if (id === 'scorpion') {
+      // Two suits are done, the ends of the others lie about.
+      const some = x.p.flat().map(up).filter((z) => z >= 26 && rank(z) < 7);
+      x.p = [upTo('h', 13).reverse(), upTo('d', 13).reverse(), upTo('s', 13).reverse().slice(0, 6), upTo('c', 13).reverse().slice(0, 6), some.slice(0, 5), some.slice(5, 9), some.slice(9)].concat([[]]);
+      x.p[4][0] = -1 - x.p[4][0];
+      return x;
+    }
+    if (id === 'canfield') {
+      const deck = x.p.flat().map(up).filter((z) => (rank(z) - x.n + 13) % 13 > 7);
+      x.p = x.p.map((_, i) => (i < 4 ? [deck[i]] : i === 4 ? deck.slice(13).map((z) => -1 - z) : i === 6 ? deck.slice(4, 13).map((z, j) => (j < 8 ? -1 - z : z)) : i > 6 ? range(8).map((v) => (i - 7) * 13 + (x.n + v) % 13) : []));
+      return x;
+    }
+    if (id === 'forty') {
+      // Kings on top in most columns, so that there is little room.
+      const deck = x.p.flat().map(up).filter((z) => rank(z) > 8), kings = deck.filter((z) => rank(z) === 12).slice(0, 7), rest = deck.filter((z) => !kings.includes(z));
+      x.p = x.p.map((_, i) => (i < 3 ? rest.slice(i * 3, i * 3 + 3) : i < 10 ? [...rest.slice(i * 2 + 3, i * 2 + 5), kings[i - 3]] : i === 10 ? rest.slice(23).map((z) => -1 - z) : i > 11 ? range(9).map((v) => i % 4 * 13 + v + (i > 15 ? 52 : 0)) : []));
+      return x;
+    }
     // The last cards of each suit only, the others are home.
-    const from = id === 'freecell' ? 6 : 9;
-    x.p = x.p.map((c, i) => (i >= home ? range(from).map((v) => (i - home) * 13 + v) : c.filter((z) => rank(up(z)) >= from).map((z, j, l) => (id === 'klondike' && i < 7 ? (j === l.length - 1 ? up(z) : -1 - up(z)) : z))));
-    if (id === 'freecell') for (const c of x.p.slice(0, 8)) if (no % 3) c.sort((m, n) => rank(m) - rank(n));
+    const from = id === 'freecell' || id === 'baker' ? 6 : 9;
+    x.p = x.p.map((c, i) => (i >= home ? range(from).map((v) => (i - home) * 13 + v) : c.filter((z) => rank(up(z)) >= from).map((z, j, l) => (/klondike|yukon/.test(id) && i < 7 ? (j === l.length - 1 ? up(z) : -1 - up(z)) : z))));
+    if (home > 7 && home < 13 && from === 6) for (const c of x.p.slice(0, 8)) if (no % 3) c.sort((m, n) => rank(m) - rank(n));
+    if (id === 'baker') for (const h of [0, 1, 2, 3]) { const v = h * 13 + 12; x.p = x.p.map((c, i) => (i === 8 + h ? [v] : c.filter((z) => z !== v))); }
     return x;
   };
-  for (const [id, mode] of [['freecell', 2], ['klondike', 0], ['klondike', 1], ['peaks', 0], ['pyramid', 0], ['pyramid', 1]]) {
+  for (const [id, mode] of [['freecell', 2], ['klondike', 0], ['klondike', 1], ['peaks', 0], ['pyramid', 0], ['pyramid', 1], ['golf', 0], ['yukon', 0], ['scorpion', 0], ['canfield', 0], ['forty', 0], ['baker', 0]]) {
     let same = 0, cannot = 0, n = 0;
     for (let no = 1; no <= 30; no++) { const x = few(id, mode, no), can = brute(G[id], x, mode); if (can === null) continue; n++; cannot += +!can; same += +(solve(G[id], x, mode).can === can); }
     check(`${id} ${mode}: the solver agrees with trying everything`, same === n && n > 14, `${same} of ${n}, ${cannot} cannot be won`);
@@ -227,6 +279,12 @@ if (part('mouse')) {
   await page.click(el('Kd')); check('pyramid: a king goes alone', !(await now()).s.p[25].length);
   await begin('spider', 1, 0); await page.evaluate(() => { const s = patience.s.p[10].at(-1); document.querySelector(`#table [data-c="${-1 - s}"]`).id = 'top2'; }); await page.click('#top2'); await page.waitForTimeout(900);
   check('spider: a press on the stock deals ten', (await now()).s.p[10].length === 40);
+  const ca = put('canfield', 0, ['8h', '9s', '2c', '3c', '', '', '#4d 10d', '', '', '5s']); ca.n = 4; ca.p[4] = range(52).filter((c) => !ca.p.flat().map(up).includes(c)).map((c) => -1 - c);
+  await set('canfield', ca); await page.click(el('8h')); g = await now(); check('canfield: a press, and the gap is filled from the thirteen', g.s.p[1].length === 2 && g.s.p[0][0] === card('10d') && g.steps === 1);
+  check('canfield: the empty homes say what comes first', await page.locator('.home b').allTextContents().then((x) => x.join() === '5,5,5,5'));
+  const sc = put('scorpion', 0, ['Kh 8d 2c Js', '9d']); sc.p[5] = range(52).filter((c) => !sc.p.flat().includes(c)); await set('scorpion', sc);
+  a = await mid(el('8d')); b = await mid(el('9d')); await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(b[0] + 5, b[1] + 40, { steps: 4 }); await page.mouse.up(); check('scorpion: a pile in no order is dragged as one', (await now()).s.p[1].length === 4);
+  await begin('golf', 1); await page.evaluate(() => { const s = patience.s.p[7].at(-1); document.querySelector(`#table [data-c="${-1 - s}"]`).id = 'top3'; }); await page.click('#top3'); g = await now(); check('golf: a press on the stock gives another card in hand', g.s.p[8].length === 2 && g.s.p[7].length === 15);
   await done('mouse');
 }
 
@@ -249,7 +307,7 @@ if (part('words')) {
   // Every language on the website's own pages, on small and large screens: nothing is cut off or runs over its box.
   const web = (lang) => { const f = `dist-patience/words-${lang}.html`; writeFileSync(f, readFileSync('dist-patience/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`)); return f; };
   const over = (page) => page.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('button:not(.card),a.plain,h1,h2,h3,p,#bar>*,#say,label,#keys')) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') bad.push(`${e.id || e.tagName}:${e.textContent.trim().slice(0, 30)}`); if (/BUTTON|^A$/.test(e.tagName) && (r.width < 42 || r.height < 42)) bad.push(`small ${e.id}:${e.textContent.trim().slice(0, 30)} ${r.width | 0}x${r.height | 0}`); } const b = document.querySelector('#bar'); if (b.offsetWidth && b.scrollWidth > b.clientWidth + 1) bad.push('bar'); const a = document.querySelector('#acts'); if (a.offsetWidth && a.scrollWidth > a.clientWidth + 1) bad.push('acts'); return bad; });
-  for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
+  for (const lang of ['zh', 'en', 'fr', 'de', 'pt'].filter((l) => !process.argv[3] || l === process.argv[3])) {
     const path = web(lang), bad = [];
     for (const [w, h] of [[1280, 720], [390, 844], [320, 568], [667, 375]]) {
       const { page, begin, shot, done } = await open({ viewport: { width: w, height: h }, hasTouch: w < 1000, isMobile: w < 1000 }, null, pathToFileURL(path).href);
@@ -280,11 +338,13 @@ if (part('keys')) {
   await k('ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowUp'); check('keys: up along what hangs together', String((await now()).cur) === '3,0', String((await now()).cur));
   await k('Escape'); check('keys: escape opens the menu', (await now()).page === 'paused'); await k('Escape'); check('keys: and closes it', (await now()).page === 'game');
   for (const g of GAMES) {
-    await page.evaluate((id) => { patience.choose(id); patience.begin(12, 0); }, g.id); await page.waitForTimeout(200);
+    await page.evaluate((id) => { patience.choose(id); patience.begin(12, 0); const k = patience.game.kinds(0).indexOf('stock'); if (k >= 0 && id !== 'spider') patience.move([k, 0, k]); }, g.id); await page.waitForTimeout(200);
     const been = new Set();
     for (const x of ['ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowRight']) for (let i = 0; i < 12; i++) { await k(x); been.add((await now()).cur?.[0]); }
     const st = g.kinds(0).indexOf('stock');
-    check(`keys: ${g.id}: gets around`, been.size > 3 && (st < 0 || been.has(st)), `${been.size} piles`);
+    // Beside the columns too: the stock, what it shows, and cards put aside.
+    const side = await page.evaluate(() => patience.s.p.flatMap((c, p) => (c.length && patience.game.kinds(0)[p] === 'waste' && patience.game.taken(patience.s, p, c.length - 1, 0) ? [p] : [])));
+    check(`keys: ${g.id}: gets around`, been.size > 3 && (st < 0 || been.has(st)) && side.every((p) => been.has(p)), `${been.size} piles`);
   }
   await done('keys');
 }
@@ -302,7 +362,7 @@ if (part('pad')) {
 
 if (part('touch')) {
   const sizes = { iphone: devices['iPhone 14'], se: devices['iPhone SE'], lying: devices['iPhone 14 landscape'], selying: devices['iPhone SE landscape'], ipad: devices['iPad Mini'], narrow: { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true } };
-  for (const [name, d] of Object.entries(sizes)) {
+  for (const [name, d] of Object.entries(sizes).filter(([n]) => !process.argv[3] || n === process.argv[3])) {
     const { defaultBrowserType: _, ...opts } = d;
     const { page, now, begin, set, shot, done } = await open(opts);
     await shot(`${name}-title`);

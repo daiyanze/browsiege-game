@@ -1,5 +1,6 @@
 // Eight columns, everything face up, and four, three or two spare places. Piles: columns, spare places, homes.
-import { allHome, alternates, homeOf, isRed, last, rank, run, shift, shuffled, cards, range, suit, text, type Card, type Kind, type Move, type Rules, type State } from '../kit';
+// The same table is played in two ways: red on black, or each suit on its own.
+import { allHome, alternates, follows, homeOf, isRed, last, rank, run, shift, shuffled, cards, range, suit, text, type Card, type Kind, type Move, type Rules, type State } from '../kit';
 
 const SPARE = [4, 3, 2];
 const cells = (mode: number) => range(SPARE[mode]).map((i) => 8 + i);
@@ -14,8 +15,8 @@ export function most(s: State, mode: number, toEmpty: boolean): number {
 }
 const goes = (s: State, c: Card, mode: number) => rank(c) === s.p[8 + SPARE[mode] + suit(c)].length;
 
-export const freecell: Rules = {
-  id: 'freecell', modes: 3, cap: 120_000,
+const spares = (id: string, modes: number, fits: (c: Card, on: Card) => boolean): Rules => ({
+  id, modes, cap: 120_000,
   deal(no, mode) {
     const p: Card[][] = Array.from({ length: 12 + SPARE[mode] }, () => []);
     shuffled(no, cards(52)).forEach((c, i) => p[i % 8].push(c));
@@ -28,7 +29,7 @@ export const freecell: Rules = {
   taken(s, p, i, mode) {
     const c = s.p[p], n = c.length - i;
     if (n < 1 || p >= 8 + SPARE[mode]) return 0;
-    return n <= run(c, alternates) ? n : 0;
+    return n <= run(c, fits) ? n : 0;
   },
   legal(s, [from, i, to], mode) {
     const n = this.taken(s, from, i, mode);
@@ -36,7 +37,7 @@ export const freecell: Rules = {
     const c = s.p[from][i], d = s.p[to];
     if (to >= 8 + SPARE[mode]) return n === 1 && to === 8 + SPARE[mode] + suit(c) && goes(s, c, mode);
     if (to >= 8) return n === 1 && !d.length;
-    return d.length ? alternates(c, last(d)) && n <= most(s, mode, false) : n <= most(s, mode, true);
+    return d.length ? fits(c, last(d)) && n <= most(s, mode, false) : n <= most(s, mode, true);
   },
   run: shift,
   best(s, p, i, mode) {
@@ -45,7 +46,7 @@ export const freecell: Rules = {
     const home = homeOf(this, s, p, mode);
     if (n === 1 && home) return home;
     const cols = range(8).filter((j) => this.legal(s, [p, i, j], mode));
-    const on = cols.filter((j) => s.p[j].length).sort((a, b) => run(s.p[b], alternates) - run(s.p[a], alternates))[0];
+    const on = cols.filter((j) => s.p[j].length).sort((a, b) => run(s.p[b], fits) - run(s.p[a], fits))[0];
     if (on !== undefined) return [p, i, on];
     // A whole column into an empty one changes nothing.
     const empty = p < 8 && !i ? undefined : cols[0];
@@ -59,7 +60,7 @@ export const freecell: Rules = {
     for (let p = h - 1; p >= 0; p--) {
       const c = last(s.p[p]);
       if (c === undefined || !goes(s, c, mode)) continue;
-      if (rank(c) < 2 || (isRed(c) ? Math.min(s.p[h + 2].length, s.p[h + 3].length) : Math.min(s.p[h].length, s.p[h + 1].length)) >= rank(c)) return [p, s.p[p].length - 1, h + suit(c)];
+      if (fits === follows || rank(c) < 2 || (isRed(c) ? Math.min(s.p[h + 2].length, s.p[h + 3].length) : Math.min(s.p[h].length, s.p[h + 1].length)) >= rank(c)) return [p, s.p[p].length - 1, h + suit(c)];
     }
     return null;
   },
@@ -77,12 +78,12 @@ export const freecell: Rules = {
       if (end < 0) continue;
       if (goes(s, c[end], mode)) out.push([[i, end, h + suit(c[end])]]);
       if (cell >= 0) out.push([[i, end, cell]]);
-      const l = run(c, alternates);
+      const l = run(c, fits);
       for (let j = 0; j < 8; j++) {
         const d = s.p[j];
         if (j === i || !d.length) continue;
         const n = rank(last(d)) - rank(c[end]);
-        if (n > 0 && n <= l && n <= most1 && alternates(c[end + 1 - n], last(d))) out.push([[i, end + 1 - n, j]]);
+        if (n > 0 && n <= l && n <= most1 && fits(c[end + 1 - n], last(d))) out.push([[i, end + 1 - n, j]]);
       }
       for (let n = 1; n <= Math.min(l, end, most0); n++) out.push([[i, end + 1 - n, gap]]);
     }
@@ -90,7 +91,7 @@ export const freecell: Rules = {
       const c = s.p[p][0];
       if (c === undefined) continue;
       if (goes(s, c, mode)) out.push([[p, 0, h + suit(c)]]);
-      for (let j = 0; j < 8; j++) { const d = s.p[j]; if (d.length ? alternates(c, last(d)) : j === gap) out.push([[p, 0, j]]); }
+      for (let j = 0; j < 8; j++) { const d = s.p[j]; if (d.length ? fits(c, last(d)) : j === gap) out.push([[p, 0, j]]); }
     }
     return out;
   },
@@ -102,7 +103,7 @@ export const freecell: Rules = {
       const c = s.p[p];
       if (!c.length) g -= 3;
       for (let i = 0, low = 99; i < c.length; i++) {
-        if (i && !alternates(c[i], c[i - 1])) g += 2;
+        if (i && !fits(c[i], c[i - 1])) g += 2;
         if (rank(c[i]) > low) g += 2; else low = rank(c[i]);
         if (goes(s, c[i], mode)) g += (c.length - 1 - i) * 2;
       }
@@ -115,7 +116,10 @@ export const freecell: Rules = {
     // It would fit somewhere if fewer cards hung on it.
     const n = this.taken(s, p, i, mode), c = s.p[p][i];
     if (n < 2) return null;
-    const max = Math.max(0, ...range(8).filter((j) => j !== p && (!s.p[j].length || alternates(c, last(s.p[j])))).map((j) => most(s, mode, !s.p[j].length)));
+    const max = Math.max(0, ...range(8).filter((j) => j !== p && (!s.p[j].length || fits(c, last(s.p[j])))).map((j) => most(s, mode, !s.p[j].length)));
     return max && n > max ? ['tooMany', n, max] : null;
   },
-};
+});
+export const freecell = spares('freecell', 3, alternates);
+/** Much tighter: what lies on a card can only be the next one of its suit. */
+export const baker = spares('baker', 1, follows);

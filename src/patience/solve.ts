@@ -22,7 +22,7 @@ export class Search {
     const s = copy(start);
     tidy(g, s, mode);
     this.seen.add(g.key(s, mode));
-    this.put({ s, g: 0, up: null, m: [] });
+    if (!g.lost?.(s)) this.put({ s, g: 0, up: null, m: [] });
   }
   private put(x: Node): void {
     if (this.g.beam) { this.next.push({ x, h: this.g.guess(x.s, this.mode) }); return; }
@@ -54,7 +54,7 @@ export class Search {
         for (const one of m) g.run(s, one, mode);
         tidy(g, s, mode);
         const k = g.key(s, mode);
-        if (!this.seen.has(k)) { this.seen.add(k); this.put({ s, g: x.g + 1, up: x, m }); }
+        if (!this.seen.has(k)) { this.seen.add(k); if (!g.lost?.(s)) this.put({ s, g: x.g + 1, up: x, m }); }
       }
       if (!(this.n & 15) && performance.now() > until) break;
     }
