@@ -1,8 +1,8 @@
 // "拆包": the rules on their own, then the page in each of its two views.
-// Needs `node build.mjs --unpack` first. `rules`, `eyes` or `above` runs one part.
+// Needs `node build.mjs --unpack` first. `rules`, `eyes`, `above` or `words` runs one part.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 mkdirSync('test/out', { recursive: true });
@@ -276,6 +276,63 @@ for (const look of ['eyes', 'above']) {
   await page.waitForSelector('#done:not([hidden])', { timeout: 10000 });
   await page.screenshot({ path: `test/out/unpack-${look}-done.png` });
   check(`${look}: no errors`, !errors.length, errors.join(' | '));
+  await browser.close();
+}
+if (!only || only === 'words') {
+  // The five languages, as the website puts them: with their own `lang` and a list of games to go back to.
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  await Promise.all(['zh', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
+    const file = resolve(`dist-unpack/test-${lang}.html`), url = 'file://' + file, bad = [];
+    writeFileSync(file, readFileSync('dist-unpack/index.html', 'utf8').replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
+    const page = await browser.newPage({ viewport: { width: 1088, height: 656 } });
+    page.on('pageerror', (e) => bad.push(e.message));
+    await page.goto(url);
+    await page.waitForSelector('#cast button');
+    // Words that stick out of their box, words left out, and Chinese where it does not belong.
+    const look = async (where) => bad.push(...await page.evaluate(([where, lang]) => {
+      const seen = [...document.querySelectorAll('body *')].filter((e) => e.offsetParent !== null || e.closest('.panel:not([hidden])')), out = [];
+      for (const e of seen) if (e.matches('button,.box,#tip,.panel p,.panel h2,#shop,#belt div') && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1)) out.push(`${where}: ${e.textContent.slice(0, 30)} sticks out`);
+      for (const e of seen) if (e.dataset.t && !e.textContent) out.push(`${where}: ${e.dataset.t} is empty`);
+      const text = document.body.innerText;
+      if (/undefined|null|NaN/.test(text)) out.push(`${where}: a word is missing`);
+      if (lang !== 'zh' && /[\u3400-\u9fff]/.test(text)) out.push(`${where}: ${text.match(/.*[\u3400-\u9fff].*/)[0]}`);
+      return out;
+    }, [where, lang]));
+    const back = (id) => page.$eval(`${id} a.hall`, (a) => !a.hidden && a.getAttribute('href') === 'games.html' && a.offsetWidth > 0);
+    await look('start');
+    if (!await back('#start')) bad.push('no way back from the start');
+    await page.click('[data-look=eyes]');
+    await page.waitForFunction(() => unpack.state === 'play' && unpack.sim.tick > 2);
+    await page.evaluate(() => { unpack.sim.s.people[0].money = 16000; });
+    for (const n of ['1', '2', '3', '4', '5', '6', '7']) {
+      await page.keyboard.press(`Digit${n}`);
+      await page.waitForTimeout(150);
+      await look(`shelf ${n}`);
+      await page.keyboard.press('Digit0');
+      await page.waitForTimeout(60);
+    }
+    await page.evaluate(() => { const { s } = unpack.sim, p = s.people[0]; s.phase = 'live'; s.t = 60; Object.assign(p, { tool: true, night: true, helmet: true, armor: 100, main: 'searchBox', hp: 1e5 }); Object.assign(s.bomb, { state: 'set', site: 'A', t: 33 }); });
+    await page.waitForTimeout(300);
+    await look('play');
+    // The time of the bomb is longer than that of the round, in some languages much longer.
+    if (await page.evaluate(() => { const at = (q) => document.querySelector(q).getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('#clock')); const c = r.getBoundingClientRect(); return !(c.width > 20) || c.left < at('#ours b').right || c.right > at('#theirs b').left; })) bad.push('the clock runs into the score');
+    await page.keyboard.press('KeyP');
+    await look('pause');
+    if (!await back('#paused')) bad.push('no way back from the pause');
+    await page.click('#resume');
+    await page.evaluate(() => { const { s } = unpack.sim; s.score = [4, 1]; s.phase = 'end'; s.t = 0.05; });
+    await page.waitForSelector('#done:not([hidden])', { timeout: 20000 });
+    await look('done');
+    if (!await back('#done')) bad.push('no way back from the end');
+    await page.close();
+    const phone = await browser.newContext({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
+    const small = await phone.newPage();
+    await small.goto(url);
+    if (!await small.isVisible('#phone a.hall') || await small.isVisible('#start')) bad.push('a phone does not get its page');
+    await phone.close();
+    rmSync(file);
+    check(`${lang}: every page has its words, in their boxes, and a way back`, !bad.length, bad.join(' | '));
+  }));
   await browser.close();
 }
 console.log(failures ? `${failures} failed` : 'all good');
