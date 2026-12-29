@@ -48,18 +48,15 @@ export type Sides = 'four' | 'two' | 'solo';
 export const SIDES: Sides[] = ['four', 'two', 'solo'];
 export const LEVELS = ['easy', 'normal', 'hard'] as const;
 
-/** What one begins with. All end at the same limits. */
-export type Style = 'even' | 'many' | 'long' | 'quick';
-export const STYLES: Record<Style, { more: number; far: number; fast: number; tool: Tool | '' }> = {
-  even: { more: 1, far: 2, fast: 0, tool: 'redo' },
-  many: { more: 2, far: 2, fast: 0, tool: '' },
-  long: { more: 1, far: 3, fast: 0, tool: '' },
-  quick: { more: 1, far: 2, fast: 1, tool: '' },
-};
-const MANY: HeroId[] = ['octopus', 'hamster', 'beaver', 'pig', 'panda', 'spider', 'crab', 'puffer', 'duck'];
-const LONG: HeroId[] = ['elephant', 'chameleon', 'owl', 'peacock', 'flamingo', 'llama', 'frog', 'lion', 'rooster'];
-const QUICK: HeroId[] = ['fox', 'kangaroo', 'rabbit', 'bat', 'bee', 'shark', 'goat', 'raccoon', 'penguin'];
-export const styleOf = (h: HeroId): Style => (MANY.includes(h) ? 'many' : LONG.includes(h) ? 'long' : QUICK.includes(h) ? 'quick' : 'even');
+/** What everybody begins with. Who one is makes no difference. */
+export const BASE = { more: 1, far: 2, fast: 0 };
+/** What one may take along into every round, '' for nothing, and then the others have nothing either. All end at the same limits. */
+export type Skill = Exclude<Item, 'timer'> | '';
+export const SKILLS: Skill[] = ['', 'more', 'far', 'fast', 'push', 'redo', 'mute'];
+/** How much of it, for those that add up. */
+export const EXTRA = { more: 2, far: 2, fast: 1 };
+/** Alone, "refresh" would be a second life, because nobody else can help. */
+export const mayTake = (k: Skill, solo: boolean): boolean => !(solo && k === 'redo');
 export { CAST, type HeroId };
 
 /** What is on a field. */

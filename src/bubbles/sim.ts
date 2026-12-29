@@ -3,14 +3,14 @@
 // chance comes from the seed alone and the state is plain data, so that a host can run it for others later.
 import { Rng } from '../engine';
 import { think, type Mind } from './bots';
-import { BELT, CAST, CLOSE, COLS, FASTER, FLAME, FLOOR, FOLD, FUSE, HANG, HAUL, HELD, HOME1, HOME2, HZ, ITEMS, LEFT, LINK1, LINK2, MOST, MUTE, ODDS, PHOTO, PLANS, RIGHT, ROUND, ROUNDS, ROWS, SAFE, SHUT, SLIDE, SPIRAL, STYLES, TORN, TOUCH, WALK, WARN, WINS, hard, isTool, lay, soft, styleOf, type HeroId, type Item, type Mode, type Sides, type Tool } from './data';
+import { BASE, BELT, CAST, CLOSE, COLS, EXTRA, FASTER, FLAME, FLOOR, FOLD, FUSE, HANG, HAUL, HELD, HOME1, HOME2, HZ, ITEMS, LEFT, LINK1, LINK2, MOST, MUTE, ODDS, PHOTO, PLANS, RIGHT, ROUND, ROUNDS, ROWS, SAFE, SHUT, SLIDE, SPIRAL, SKILLS, TORN, TOUCH, WALK, WARN, WINS, hard, isTool, lay, mayTake, soft, type HeroId, type Item, type Mode, type Sides, type Skill, type Tool } from './data';
 
 /** `x` and `y` say where to, both for "whichever way is open". The other two count when they go down. */
 export interface Input { x: number; y: number; drop: boolean; use: boolean }
 export const idle = (): Input => ({ x: 0, y: 0, drop: false, use: false });
 
 export interface Person {
-  id: number; hero: HeroId; team: number;
+  id: number; hero: HeroId; team: number; skill: Skill;
   /** In fields, the middle of the first is 0.5. */
   x: number; y: number;
   /** 0 down, 1 right, 2 left, 3 up. */
@@ -28,7 +28,7 @@ export interface Bubble { id: number; by: number; team: number; x: number; y: nu
 export interface Flame { cell: number; by: number; team: number; t: number }
 export interface Thing { cell: number; kind: Item; t: number }
 export interface Pack { cell: number; /** From whose folder. */ team: number }
-export interface Setup { seed: number; mode: Mode; sides: Sides; map: number; level: number; hero: HeroId }
+export interface Setup { seed: number; mode: Mode; sides: Sides; map: number; level: number; hero: HeroId; skill: Skill }
 export interface State {
   tick: number; rng: number; phase: 'count' | 'play' | 'between' | 'over'; wait: number;
   round: number; wins: number[]; won: number; clock: number; shut: number; map: number; next: number; gift: number;
@@ -59,8 +59,10 @@ export class Sim {
     this.teams = solo ? 8 : 2;
     if (state) { this.s = state; return; }
     const others = this.rng.shuffle(CAST.filter((h) => h !== set.hero));
+    const own = mayTake(set.skill, solo) ? set.skill : '';
+    const pool = SKILLS.filter((k) => k && mayTake(k, solo));
     const people = Array.from({ length: n }, (_, id): Person => ({
-      id, hero: id ? others[id - 1] : set.hero, team: solo ? id : id < n / 2 ? 0 : 1, x: 0, y: 0, dir: 0, walk: 0, moving: false,
+      id, hero: id ? others[id - 1] : set.hero, team: solo ? id : id < n / 2 ? 0 : 1, skill: id && own ? this.rng.pick(pool) : own, x: 0, y: 0, dir: 0, walk: 0, moving: false,
       more: 1, far: 2, fast: 0, push: false, tool: '', hang: 0, safe: 0, mute: 0, out: false, gone: -1, by: -1, load: false, pull: 0, linked: false,
       hits: 0, helps: 0, goods: 0, held: { drop: false, use: false }, mind: id || alone >= 0 ? { level: id ? set.level : alone, wait: 0, path: [], goal: '', act: '' } : null,
     }));
@@ -88,11 +90,17 @@ export class Sim {
     const k = this.teams > 2 ? p.id : p.id % (this.s.people.length / 2);
     const cell = all[this.teams > 2 || this.s.people.length > 4 ? k : [0, 3][k]];
     p.x = (cell % COLS) + 0.5; p.y = Math.floor(cell / COLS) + 0.5;
-    const from = STYLES[styleOf(p.hero)];
-    if (fresh) { p.more = from.more; p.far = from.far; p.fast = from.fast; p.push = false; p.tool = from.tool; }
+    if (fresh) { Object.assign(p, this.first(p)); p.push = p.skill === 'push'; p.tool = p.skill && isTool(p.skill) ? p.skill : ''; }
     p.hang = 0; p.safe = fresh ? 0 : 2; p.mute = 0; p.out = false; p.gone = -1; p.load = false; p.pull = 0; p.linked = false; p.moving = false;
     p.dir = p.x < COLS / 2 ? 1 : 2;
     if (p.mind) { p.mind.path = []; p.mind.goal = ''; p.mind.act = ''; p.mind.wait = this.rng.int(20); }
+  }
+
+  /** How far, how many and how fast at the beginning. */
+  private first(p: Person): { more: number; far: number; fast: number } {
+    const all = { ...BASE };
+    if (p.skill === 'more' || p.skill === 'far' || p.skill === 'fast') all[p.skill] += EXTRA[p.skill];
+    return all;
   }
 
   // ---- what is where -----------------------------------------------------------------------------
@@ -286,10 +294,10 @@ export class Sim {
     this.events.push({ e: 'out', id: p.id, by: p.by, x: p.x, y: p.y });
     this.unload(p);
     // Half of what they had lies about for the others.
-    const from = STYLES[styleOf(p.hero)];
+    const from = this.first(p);
     const lost: Item[] = [];
     for (const k of ['more', 'far', 'fast'] as const) { const n = Math.ceil((p[k] - from[k]) / 2); for (let i = 0; i < n; i++) lost.push(k); p[k] -= Math.max(0, n); }
-    if (p.push) { lost.push('push'); p.push = false; }
+    if (p.push && p.skill !== 'push') { lost.push('push'); p.push = false; }
     p.tool = '';
     const near = s.grid.map((v, i) => i).filter((i) => this.bare(i)).map((i) => [i, Math.hypot((i % COLS) + 0.5 - p.x, Math.floor(i / COLS) + 0.5 - p.y) + this.rng.next()] as const).sort((a, b) => a[1] - b[1]);
     this.rng.shuffle(lost).slice(0, 6).forEach((kind, i) => { if (near[i]) s.things.push({ cell: near[i][0], kind, t: s.tick }); });
@@ -414,7 +422,7 @@ export class Sim {
     }
     const left = new Set(s.people.filter((p) => this.up(p)).map((p) => p.team));
     if (left.size > 1) return;
-    s.won = left.size ? [...left][0] : this.first();
+    s.won = left.size ? [...left][0] : this.ahead();
     if (s.won >= 0) s.wins[s.won]++;
     for (const p of s.people) if (p.hang) { p.hang = 0; if (p.team === s.won) p.safe = 9; else this.lose(p); }
     const top = Math.max(...s.wins);
@@ -423,7 +431,7 @@ export class Sim {
     this.events.push({ e: 'round', team: s.won });
   }
   /** The last ones went at once: whoever has knocked out more so far takes the round, or nobody. */
-  private first(): number {
+  private ahead(): number {
     const teams = new Set(this.s.people.filter((p) => p.hang).map((p) => p.team));
     for (const e of this.events) if (e.e === 'out') teams.add(this.s.people[e.id].team);
     const hits = [...teams].map((team) => ({ team, n: this.s.people.reduce((n, p) => n + (p.team === team ? p.hits : 0), 0) })).sort((a, b) => b.n - a.n);

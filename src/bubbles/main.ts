@@ -2,7 +2,7 @@
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../engine';
 import { image } from '../content/image';
 import TEAM from 'virtual:team';
-import { CAST, HAUL, HZ, LEVELS, PLANS, ROUND, SIDES, WINS, isTool, styleOf, type HeroId, type Item, type Mode, type Sides } from './data';
+import { CAST, HAUL, HZ, LEVELS, PLANS, ROUND, SIDES, SKILLS, WINS, isTool, mayTake, type HeroId, type Item, type Mode, type Sides, type Skill } from './data';
 import { Stage, TEAMS, icon } from './render';
 import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
@@ -29,9 +29,10 @@ let game: Mode = last.game === 'haul' ? 'haul' : 'clear';
 let sides: Sides = SIDES.includes(last.sides as Sides) ? (last.sides as Sides) : 'four';
 let map = whole(last.map, -1, PLANS.length - 1, -1);
 let level = whole(last.level, 0, LEVELS.length - 1, 0);
+let skill: Skill = SKILLS.includes(last.skill as Skill) ? (last.skill as Skill) : '';
 /** Tips are for the first few games. */
 let played = whole(last.played, 0, 1e6, 0);
-const save = () => keep('bubbles', { hero, game, sides, map, level, played });
+const save = () => keep('bubbles', { hero, game, sides, map, level, skill, played });
 
 // ---- what the player does ------------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'drop' | 'use';
@@ -101,7 +102,7 @@ function pause(): void { show('paused'); $('on').focus(); }
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
-  sim = new Sim({ seed, mode: game, sides: game === 'haul' && sides === 'solo' ? 'four' : sides, map, level, hero });
+  sim = new Sim({ seed, mode: game, sides: game === 'haul' && sides === 'solo' ? 'four' : sides, map, level, hero, skill });
   document.body.classList.toggle('solo', sim.teams > 2);
   document.body.classList.toggle('haul', game === 'haul');
   faces();
@@ -134,13 +135,19 @@ function sign(kind: Item, px: number): HTMLCanvasElement {
 const press = (id: string, n: number) => [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 function settings(): void {
   press('heroes', CAST.indexOf(hero));
-  const style = T.styles[styleOf(hero)];
-  for (const el of [$('who'), $('chosen')]) { el.querySelector('img')!.src = portrait(hero).src; el.querySelector('b')!.textContent = T.names[hero]; el.querySelector('small')!.textContent = `${style[0]}: ${style[1]}`.replace(': ', T.title === '群发' ? '：' : ': '); }
+  for (const el of [$('who'), $('chosen')]) { el.querySelector('img')!.src = portrait(hero).src; el.querySelector('b')!.textContent = T.names[hero]; }
   press('modes', game === 'haul' ? 1 : 0);
   $('n-mode').textContent = game === 'haul' ? T.haulIs : T.clearIs;
   if (game === 'haul' && sides === 'solo') sides = 'four';
   ($('sides').children[2] as HTMLButtonElement).disabled = game === 'haul';
   press('sides', SIDES.indexOf(sides));
+  const solo = sides === 'solo';
+  if (!mayTake(skill, solo)) skill = '';
+  SKILLS.forEach((k, i) => { ($('skills').children[i] as HTMLButtonElement).disabled = !mayTake(k, solo); });
+  press('skills', SKILLS.indexOf(skill));
+  const [b, about] = [document.createElement('b'), T.skills[skill]];
+  b.textContent = skill ? T.items[skill][0] : T.bare;
+  $('n-skill').replaceChildren(b, ` ${about}`);
   press('maps', map + 1);
   $('n-map').textContent = map < 0 ? T.anyIs : T.maps[PLANS[map].id][1];
   press('levels', level);
@@ -311,6 +318,13 @@ void image(TEAM).then((img) => {
   }));
   $('modes').replaceChildren(button(T.clear, () => { game = 'clear'; settings(); }), button(T.haul, () => { game = 'haul'; settings(); }));
   $('sides').replaceChildren(...SIDES.map((v) => button(T[v], () => { sides = v; settings(); })));
+  $('skills').replaceChildren(...SKILLS.map((k) => {
+    const b = button('', () => { skill = k; settings(); }), name = k ? T.items[k][0] : T.bare;
+    b.append(k ? sign(k, 30) : document.createElement('i'));
+    b.title = name;
+    b.setAttribute('aria-label', name);
+    return b;
+  }));
   $('maps').replaceChildren(...[-1, ...PLANS.keys()].map((n) => button(n < 0 ? T.any : T.maps[PLANS[n].id][0], () => { map = n; settings(); })));
   $('levels').replaceChildren(...LEVELS.map((v, n) => button(T[v], () => { level = n; settings(); })));
   $('items').replaceChildren(...(Object.keys(T.items) as Item[]).map((k) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = T.items[k][0]; s.textContent = T.items[k][1]; li.className = isTool(k) ? 'tool' : ''; li.append(sign(k, 30), b, s); return li; }));

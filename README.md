@@ -524,12 +524,13 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 
 - `node build.mjs --bubbles` 只生成 `dist-bubbles/`（`index.html` 和 `bubbles.js`），直接打开就能玩。
 - 两种玩法：“清场”让对面全部出局，先赢两局，2 分半后网页从外圈往里关；“搬附件”从对面的文件夹取附件搬回自己的，先到五个赢，出局 5 秒后回来。清场能 4 对 4、2 对 2 或各打各的。
-- `src/bubbles/data.ts` 是全部数值、道具概率、四种开局和四张地图；`sim.ts` 是规则；`bots.ts` 是电脑；`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- `src/bubbles/data.ts` 是全部数值、道具概率、开局技能和四张地图；`sim.ts` 是规则；`bots.ts` 是电脑；`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
 - 规则和“打下线”一样分开写：所有人只通过 `Input` 行动，每步 1/60 秒，随机只来自种子，状态是纯数据，`Sim.from` 能从存下的状态接着算，以后联机从这里接。
+- 36 个角色只换样子。开局技能（`SKILLS`）由玩家在开打前选，和角色无关：不带、多两个气泡、多飞两格、走得快、转发、刷新、免打扰。选“不带”时大家都没有；选了一个，电脑也各随机带一个。“各打各的”没人能救，刷新等于多一条命，所以不能选（Grant 2026-12-29 要求取消角色自带的开局，改成可选）。
 - 地图在 `PLANS` 里只画左半边和中间一列，右半边自动镜像，符号见上面的注释。每个起点要有拐角能躲第一个气泡，测试会查。
 - 最后几个人同时出局时，这局给打出局人数多的一方，一样多才算平。
 - 竖着拿手机时镜头跟着人左右移动，其余情况看全图。出局后可以快进到这局结束。
-- 调难度看 `bots.ts` 的 `SKILL`，再跑 `node tools/bubbles/balance.mjs [场数] [clear|haul] [four|two|solo] [难度 0-2] [替身难度] [地图]`，全由电脑跑，不代表真人。
+- 调难度看 `bots.ts` 的 `SKILL`，再跑 `node tools/bubbles/balance.mjs [场数] [clear|haul] [four|two|solo] [难度 0-2] [替身难度] [地图] [技能]`，会列出每个技能的胜率，全由电脑跑，不代表真人。
 - 测试：`node test/bubbles.mjs`，加 `rules`、`page` 或 `sizes` 只跑一部分，三部分可以同时跑。真手机、Safari 和真手柄没测过，外文没请母语者校对。
 
 ## 清空回收站（台球）

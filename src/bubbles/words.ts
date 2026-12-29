@@ -1,6 +1,6 @@
 // Every word of the bubbles, in the five languages of the website. The page's own `lang` picks one.
 import { HERO_WORDS } from '../content/words';
-import type { HeroId, Item, Style } from './data';
+import type { HeroId, Item, Skill } from './data';
 
 export interface Words {
   title: string; intro: string; swap: string; hero: string; hall: string; start: string;
@@ -10,7 +10,8 @@ export interface Words {
   /** What the keys do, each after its key. */
   walk: string; space: string; drop: string; use: string; mute: string; pause: string; thumbs: string;
   resume: string; anew: string; settings: string; again: string; skip: string;
-  styles: Record<Style, [name: string, about: string]>;
+  /** What one takes along. */
+  skill: string; bare: string; skills: Record<Skill, string>;
   items: Record<Item, [name: string, about: string]>; none: string;
   go: string; round(n: number): string; you: string; ad: string; hung: string;
   /** Over the field, while one plays. */
@@ -32,7 +33,7 @@ const zh: Words = {
   level: '电脑难度', easy: '轻松', normal: '普通', hard: '困难',
   walk: '走', space: '空格', drop: '放气泡', use: '用道具', mute: '静音', pause: '暂停', thumbs: '左手拖动走路，右手放气泡、用道具。横着、竖着都能玩。',
   resume: '继续', anew: '重新开始', settings: '改设置', again: '再来一局', skip: '快进',
-  styles: { even: ['均衡', '开局带一次刷新'], many: ['话多', '开局能多放一个气泡'], long: ['嗓门大', '开局消息多飞一格'], quick: ['腿快', '开局走得更快'] },
+  skill: '开局技能', bare: '不带', skills: { '': '大家都不带，全靠捡', more: '能多放两个气泡', far: '消息多飞两格', fast: '走得更快', push: '走向气泡就能把它推走', redo: '每局一次，卡住时救自己', mute: '每局一次，3 秒内打不中你' },
   items: { more: ['多一条', '能同时多放一个气泡'], far: ['传更远', '消息多飞一格'], fast: ['网速', '走得更快'], push: ['转发', '走向气泡就能把它推走'], redo: ['刷新', '卡住时救自己一次'], mute: ['免打扰', '3 秒内打不中你'], timer: ['定时发送', '放下后再按一次才发出去'] }, none: '没有道具',
   go: '开始！', round: (n) => `第 ${n} 局`, you: '你', ad: '广告', hung: '未响应',
   stuck: '你卡住了，等队友来碰你一下', stuckSolo: '你卡住了', stuckTool: (k) => `你卡住了，按 ${k} 恢复`, helped: '刷新好了，快走', out: '你出局了', back: (n) => `${n} 秒后回来`, closing: '网页要关了，往中间走！', carry: '搬回自己的文件夹', pull: '正在取附件，别走开', last: '只剩你一个了', decide: '时间到，下一个附件定胜负',
@@ -48,7 +49,7 @@ const en: Words = {
   level: 'Computer level', easy: 'Easy', normal: 'Normal', hard: 'Hard',
   walk: 'move', space: 'Space', drop: 'drop a bubble', use: 'use item', mute: 'mute', pause: 'Pause', thumbs: 'Drag with your left thumb to move. Right thumb for bubbles and items. Works upright and sideways.',
   resume: 'Resume', anew: 'Restart', settings: 'Settings', again: 'Play again', skip: 'Fast forward',
-  styles: { even: ['All-rounder', 'Starts with one Refresh'], many: ['Chatty', 'Starts with one more bubble'], long: ['Loud', 'Starts with longer messages'], quick: ['Quick', 'Starts out faster'] },
+  skill: 'Starting skill', bare: 'Nothing', skills: { '': 'Nobody has one, you find it all', more: 'Two more bubbles at a time', far: 'Messages fly two tiles further', fast: 'You walk faster', push: 'Walk into a bubble to push it', redo: 'Once a round, frees you when frozen', mute: 'Once a round, nothing hits you for 3 s' },
   items: { more: ['One more', 'One more bubble at a time'], far: ['Reach', 'Messages fly one tile further'], fast: ['Bandwidth', 'You walk faster'], push: ['Forward', 'Walk into a bubble to push it'], redo: ['Refresh', 'Frees you once when frozen'], mute: ['Do not disturb', 'Nothing hits you for 3 s'], timer: ['Send later', 'Goes out when you press again'] }, none: 'No item',
   go: 'Go!', round: (n) => `Round ${n}`, you: 'You', ad: 'AD', hung: 'Frozen',
   stuck: 'Frozen! A teammate can touch you to help', stuckSolo: 'Frozen!', stuckTool: (k) => `Frozen! Press ${k} to recover`, helped: 'You are back. Run!', out: 'You are out', back: (n) => `Back in ${n} s`, closing: 'The page is closing. Get to the middle!', carry: 'Carry it to your folder', pull: 'Getting the file, stay there', last: 'You are the last one', decide: 'Time is up. The next file wins',
@@ -64,7 +65,7 @@ const fr: Words = {
   level: 'Niveau de l’ordinateur', easy: 'Facile', normal: 'Normal', hard: 'Difficile',
   walk: 'marcher', space: 'Espace', drop: 'poser une bulle', use: 'utiliser l’objet', mute: 'couper le son', pause: 'Pause', thumbs: 'Glissez le pouce gauche pour marcher. Pouce droit pour les bulles et les objets. Dans les deux sens.',
   resume: 'Reprendre', anew: 'Recommencer', settings: 'Réglages', again: 'Rejouer', skip: 'Avance rapide',
-  styles: { even: ['Équilibré', 'Commence avec une actualisation'], many: ['Bavard', 'Commence avec une bulle de plus'], long: ['Voix forte', 'Ses messages vont plus loin'], quick: ['Rapide', 'Commence plus vite'] },
+  skill: 'Atout de départ', bare: 'Rien', skills: { '': 'Personne n’en a, tout se trouve en jeu', more: 'Deux bulles de plus à la fois', far: 'Les messages vont deux cases plus loin', fast: 'Vous marchez plus vite', push: 'Marchez vers une bulle pour la pousser', redo: 'Une fois par manche, vous libère', mute: 'Une fois par manche, rien ne vous touche pendant 3 s' },
   items: { more: ['Une de plus', 'Une bulle de plus à la fois'], far: ['Portée', 'Les messages vont plus loin'], fast: ['Débit', 'Vous marchez plus vite'], push: ['Transférer', 'Marchez vers une bulle pour la pousser'], redo: ['Actualiser', 'Vous libère une fois'], mute: ['Ne pas déranger', 'Rien ne vous touche pendant 3 s'], timer: ['Envoi différé', 'Part quand vous appuyez encore'] }, none: 'Aucun objet',
   go: 'Partez !', round: (n) => `Manche ${n}`, you: 'Vous', ad: 'PUB', hung: 'Figé',
   stuck: 'Figé ! Un équipier peut vous libérer en vous touchant', stuckSolo: 'Figé !', stuckTool: (k) => `Figé ! ${k} pour repartir`, helped: 'C’est reparti, filez !', out: 'Vous êtes éliminé', back: (n) => `Retour dans ${n} s`, closing: 'La page se ferme. Tous au centre !', carry: 'Rapportez-le à votre dossier', pull: 'Fichier en cours, restez là', last: 'Vous êtes le dernier', decide: 'Temps écoulé. Le prochain fichier gagne',
@@ -80,7 +81,7 @@ const de: Words = {
   level: 'Computerstärke', easy: 'Leicht', normal: 'Normal', hard: 'Schwer',
   walk: 'laufen', space: 'Leertaste', drop: 'Blase legen', use: 'Gegenstand nutzen', mute: 'Ton aus', pause: 'Pause', thumbs: 'Mit dem linken Daumen ziehen zum Laufen, rechts Blasen und Gegenstände. Hoch und quer.',
   resume: 'Weiter', anew: 'Neu starten', settings: 'Optionen', again: 'Noch mal', skip: 'Vorspulen',
-  styles: { even: ['Allrounder', 'Beginnt mit einmal Neu laden'], many: ['Plaudertasche', 'Beginnt mit einer Blase mehr'], long: ['Laut', 'Nachrichten fliegen anfangs weiter'], quick: ['Flink', 'Beginnt schneller'] },
+  skill: 'Startfähigkeit', bare: 'Nichts', skills: { '': 'Niemand hat eine, alles wird gefunden', more: 'Zwei Blasen mehr zugleich', far: 'Nachrichten fliegen zwei Felder weiter', fast: 'Du läufst schneller', push: 'Lauf gegen eine Blase und schieb sie', redo: 'Einmal pro Runde, befreit dich', mute: 'Einmal pro Runde, 3 s lang trifft dich nichts' },
   items: { more: ['Eine mehr', 'Eine Blase mehr zugleich'], far: ['Reichweite', 'Nachrichten fliegen weiter'], fast: ['Bandbreite', 'Du läufst schneller'], push: ['Weiterleiten', 'Lauf gegen eine Blase und schieb sie'], redo: ['Neu laden', 'Befreit dich einmal'], mute: ['Nicht stören', '3 s lang trifft dich nichts'], timer: ['Später senden', 'Geht los, wenn du noch mal drückst'] }, none: 'Kein Gegenstand',
   go: 'Los!', round: (n) => `Runde ${n}`, you: 'Du', ad: 'AD', hung: 'Hängt',
   stuck: 'Du hängst! Dein Team kann dich durch Berühren befreien', stuckSolo: 'Du hängst!', stuckTool: (k) => `Du hängst! ${k} befreit dich`, helped: 'Läuft wieder. Weg hier!', out: 'Du bist raus', back: (n) => `Zurück in ${n} s`, closing: 'Die Seite schließt. Ab in die Mitte!', carry: 'Bring sie in deinen Ordner', pull: 'Datei wird geholt, bleib stehen', last: 'Du bist allein übrig', decide: 'Zeit um. Die nächste Datei gewinnt',
@@ -96,7 +97,7 @@ const pt: Words = {
   level: 'Nível do computador', easy: 'Fácil', normal: 'Normal', hard: 'Difícil',
   walk: 'andar', space: 'Espaço', drop: 'soltar balão', use: 'usar item', mute: 'sem som', pause: 'Pausa', thumbs: 'Arraste o polegar esquerdo para andar. O direito solta balões e usa itens. Em pé ou deitado.',
   resume: 'Continuar', anew: 'Recomeçar', settings: 'Ajustes', again: 'De novo', skip: 'Acelerar',
-  styles: { even: ['Equilibrado', 'Começa com um Atualizar'], many: ['Tagarela', 'Começa com um balão a mais'], long: ['Voz alta', 'As mensagens começam indo mais longe'], quick: ['Veloz', 'Começa mais rápido'] },
+  skill: 'Habilidade inicial', bare: 'Nada', skills: { '': 'Ninguém tem, tudo se acha no jogo', more: 'Dois balões a mais por vez', far: 'As mensagens vão duas casas mais longe', fast: 'Você anda mais rápido', push: 'Ande contra um balão para empurrá-lo', redo: 'Uma vez por rodada, solta você', mute: 'Uma vez por rodada, nada acerta você por 3 s' },
   items: { more: ['Mais um', 'Um balão a mais por vez'], far: ['Alcance', 'As mensagens vão mais longe'], fast: ['Banda larga', 'Você anda mais rápido'], push: ['Encaminhar', 'Ande contra um balão para empurrá-lo'], redo: ['Atualizar', 'Solta você uma vez'], mute: ['Não perturbe', 'Nada acerta você por 3 s'], timer: ['Enviar depois', 'Sai quando você aperta de novo'] }, none: 'Sem item',
   go: 'Já!', round: (n) => `Rodada ${n}`, you: 'Você', ad: 'AD', hung: 'Travou',
   stuck: 'Você travou! Um colega pode soltar você com um toque', stuckSolo: 'Você travou!', stuckTool: (k) => `Você travou! ${k} solta você`, helped: 'Voltou. Corra!', out: 'Você saiu', back: (n) => `Volta em ${n} s`, closing: 'A página está fechando. Vá para o meio!', carry: 'Leve para a sua pasta', pull: 'Pegando o arquivo, fique aí', last: 'Só sobrou você', decide: 'Acabou o tempo. O próximo arquivo vence',

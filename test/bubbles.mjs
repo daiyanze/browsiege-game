@@ -17,7 +17,7 @@ const secs = (n) => Math.ceil(n * HZ) + 1;
 
 /** An empty field on which nobody does anything by themselves: the first is at 5, 5, the rest far off in the corners. */
 function field(more = {}) {
-  const sim = new Sim({ seed: 7, mode: 'clear', sides: 'two', map: 0, level: 1, hero: 'badger', ...more });
+  const sim = new Sim({ seed: 7, mode: 'clear', sides: 'two', map: 0, level: 1, hero: 'badger', skill: '', ...more });
   const { s } = sim;
   s.phase = 'play';
   s.grid = s.grid.map((v) => (v === HOME1 || v === HOME2 ? v : FLOOR));
@@ -103,6 +103,14 @@ if (part('rules')) {
     s.goods[0] = HAUL.goal - 1; put(me, ...cell(HOME1)); go(1); check('five win', sim.s.phase === 'over' && s.won === 0);
   }
   {
+    const kit = (skill, sides = 'four', hero = 'badger') => new Sim({ seed: 3, mode: 'clear', sides, map: 0, level: 1, hero, skill }).s.people;
+    const plain = CAST.every((hero) => kit('', 'four', hero).every((p) => p.more === 1 && p.far === 2 && !p.fast && !p.push && !p.tool));
+    check('who one is makes no difference, and without a skill nobody has one', plain);
+    const [m, f, q, u, r, n] = ['more', 'far', 'fast', 'push', 'redo', 'mute'].map((k) => kit(k)[0]);
+    check('one begins with the skill one took, and the others have one too', m.more === 3 && f.far === 4 && q.fast === 1 && u.push && r.tool === 'redo' && n.tool === 'mute' && kit('more').every((p) => p.skill));
+    check('alone nobody begins with "refresh"', kit('redo', 'solo').every((p) => !p.skill) && Array.from({ length: 30 }, (_, seed) => new Sim({ seed, mode: 'clear', sides: 'solo', map: 0, level: 1, hero: 'fox', skill: 'far' }).s.people).flat().every((p) => p.tool !== 'redo'));
+  }
+  {
     const { sim, s, me, go } = field(); s.clock = (ROUND + 40) * HZ; me.hits = 1; const e = go(1);
     check('when the page shuts on all at once, who knocked out more has the round', e.some((q) => q.e === 'round' && q.team === 0) && s.wins[0] === 1);
     s.wins[0] = WINS - 1; s.phase = 'play'; s.people.forEach((p, i) => { p.out = i > 1; p.hang = 0; }); go(1); check('two rounds win', sim.s.phase === 'over' && s.won === 0);
@@ -121,14 +129,14 @@ if (part('rules')) {
     check('four maps, the same for both sides, nobody shut in', PLANS.length === 4 && !bad.length, bad.join(', '));
   }
   {
-    const run = () => { const sim = new Sim({ seed: 99, mode: 'clear', sides: 'four', map: -1, level: 1, hero: 'fox' }, 1); for (let i = 0; i < 60 * HZ; i++) sim.step(); return sim; };
+    const run = () => { const sim = new Sim({ seed: 99, mode: 'clear', sides: 'four', map: -1, level: 1, hero: 'fox', skill: 'push' }, 1); for (let i = 0; i < 60 * HZ; i++) sim.step(); return sim; };
     const a = run(), copy = Sim.from(a.set, JSON.stringify(a.s), 1);
     check('the same seed gives the same game', JSON.stringify(a.s) === JSON.stringify(run().s));
     for (let i = 0; i < 20 * HZ; i++) { a.step(); copy.step(); }
     check('and it goes on the same from its written state', JSON.stringify(a.s) === JSON.stringify(copy.s));
     let bad = 0;
     for (const [mode, sides] of [['clear', 'four'], ['clear', 'two'], ['clear', 'solo'], ['haul', 'four'], ['haul', 'two']]) for (let seed = 1; seed < 4; seed++) {
-      const sim = new Sim({ seed, mode, sides, map: -1, level: 1, hero: 'pig' }, 1);
+      const sim = new Sim({ seed, mode, sides, map: -1, level: 1, hero: 'pig', skill: ['', 'more', 'mute'][seed - 1] }, 1);
       while (sim.s.phase !== 'over' && sim.s.tick < 1500 * HZ) { sim.step(); for (const p of sim.s.people) if (!p.out && hard(sim.at(Math.floor(p.x), Math.floor(p.y)))) bad++; }
       if (sim.s.phase !== 'over') bad++;
     }
@@ -156,11 +164,11 @@ if (part('page')) await Promise.all([
     const [c, page] = await open({ viewport: { width: 1280, height: 760 } });
     await page.goto(url); await page.waitForSelector('#start');
     await page.focus('[aria-label="狐狸"]'); await page.keyboard.press('Enter');
-    await page.focus('#sides button:nth-child(2)'); await page.keyboard.press('Enter'); await page.focus('#levels button:nth-child(3)'); await page.keyboard.press('Enter'); await page.focus('#maps button:nth-child(2)'); await page.keyboard.press('Enter');
+    await page.focus('#skills button:nth-child(4)'); await page.keyboard.press('Enter'); await page.focus('#sides button:nth-child(2)'); await page.keyboard.press('Enter'); await page.focus('#levels button:nth-child(3)'); await page.keyboard.press('Enter'); await page.focus('#maps button:nth-child(2)'); await page.keyboard.press('Enter');
     await page.screenshot({ path: 'test/out/bubbles-title.png' });
     await page.focus('#start'); await page.keyboard.press('Enter');
     let s = await look(page);
-    check('keys: the settings are what is played', s.n === 4 && s.level === 2 && s.map === 0 && s.hero === 'fox' && s.game === 'clear', JSON.stringify(s));
+    check('keys: the settings are what is played', s.n === 4 && s.level === 2 && s.map === 0 && s.hero === 'fox' && s.skill === 'fast' && s.game === 'clear', JSON.stringify(s));
     await ready(page); await calm(page); const at = await look(page);
     await page.keyboard.down('d'); await page.waitForTimeout(350); await page.keyboard.up('d'); s = await look(page);
     await page.keyboard.press('Space'); await page.waitForTimeout(60); const sent = (await look(page)).sent;
@@ -204,7 +212,7 @@ if (part('page')) await Promise.all([
     const [c, page] = await open({ ...devices[device], defaultBrowserType: undefined });
     await page.goto(url); await page.waitForSelector('#start');
     await page.screenshot({ path: `test/out/bubbles-${name}-title.png` });
-    await page.tap('#who'); await page.screenshot({ path: `test/out/bubbles-${name}-choose.png` }); await page.tap('[aria-label="小猪"]'); await page.tap('#modes button:nth-child(2)'); await page.tap('#maps button:nth-child(5)'); await page.tap('#start'); await ready(page); await calm(page);
+    await page.tap('#who'); await page.screenshot({ path: `test/out/bubbles-${name}-choose.png` }); await page.tap('[aria-label="小猪"]'); await page.tap('#skills button:nth-child(2)'); await page.tap('#modes button:nth-child(2)'); await page.tap('#maps button:nth-child(5)'); await page.tap('#start'); await ready(page); await calm(page);
     const cdp = await c.newCDPSession(page);
     const spot = async (b) => { const r = await page.locator(b).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
     const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -213,7 +221,7 @@ if (part('page')) await Promise.all([
     await send('touchStart', on, b); await page.waitForTimeout(80);
     const s = await look(page); await page.screenshot({ path: `test/out/bubbles-${name}.png` });
     await send('touchEnd');
-    check(`${name}: one thumb walks while the other drops`, s.game === 'haul' && s.map === 3 && s.hero === 'pig' && s.x - at.x > 0.7 && s.sent === 1, `${(s.x - at.x).toFixed(2)} ${s.sent}`);
+    check(`${name}: one thumb walks while the other drops`, s.game === 'haul' && s.map === 3 && s.hero === 'pig' && s.skill === 'more' && s.x - at.x > 0.7 && s.sent === 1, `${(s.x - at.x).toFixed(2)} ${s.sent}`);
     await page.evaluate(() => { bubbles.sim.s.people[0].tool = 'mute'; }); await page.waitForTimeout(40);
     await send('touchStart', { ...(await spot('#b-use')), id: 3 }); await page.waitForTimeout(80); await send('touchEnd');
     check(`${name}: and uses the tool`, (await look(page)).tool === '');
