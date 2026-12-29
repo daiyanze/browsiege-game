@@ -42,15 +42,15 @@ export class Stage {
   private frames = 0;
   private time = 0;
 
-  /** `slant` is the way from the ground to a raised camera, as height and distance towards the viewer. */
+  /** `slant` is the way from the ground to a raised camera, as height and distance towards the viewer. `shadows` is how fine they are, 0 for none. */
   constructor(private canvas: HTMLCanvasElement, private slant: [up: number, back: number] = [30, 21], shadows = 4096) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.autoClear = false;
     this.gl.info.autoReset = false;
     // Only what stands still throws shadows, so they are worked out once and again when it changes.
-    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.enabled = shadows > 0;
     this.gl.shadowMap.autoUpdate = false;
-    this.sun.castShadow = true;
+    this.sun.castShadow = shadows > 0;
     this.sun.shadow.mapSize.set(shadows, shadows);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
@@ -77,8 +77,11 @@ export class Stage {
   }
   /** The colour behind everything, and that of the haze between two distances, if there is any. */
   air(sky: string, haze?: [color: string, near: number, far: number]): void {
-    this.scene.background = new THREE.Color(sky);
-    this.scene.fog = haze ? new THREE.Fog(...haze) : null;
+    // Changed and not made anew, so that a sky may change with every picture.
+    if (this.scene.background instanceof THREE.Color) this.scene.background.set(sky); else this.scene.background = new THREE.Color(sky);
+    const f = this.scene.fog;
+    if (haze && f instanceof THREE.Fog) { f.color.set(haze[0]); f.near = haze[1]; f.far = haze[2]; }
+    else this.scene.fog = haze ? new THREE.Fog(...haze) : null;
   }
   shadowsChanged(): void { this.gl.shadowMap.needsUpdate = true; }
 
