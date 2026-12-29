@@ -28,7 +28,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
     };
   });
   await page.goto(`file://${file}`);
-  await page.addStyleTag({ content: '#foot{display:none!important}#steps,#time,#b-menu{visibility:hidden}' });
+  await page.addStyleTag({ content: '#foot{display:none!important}#steps,#time,#pause{visibility:hidden}' });
   const frames = `/tmp/patience-film-${lang}`;
   rmSync(frames, { recursive: true, force: true });
   mkdirSync(frames, { recursive: true });

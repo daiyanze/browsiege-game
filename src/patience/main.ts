@@ -561,7 +561,7 @@ onPress((e) => {
   if ((e.code === 'Enter' || e.code === 'Space') && f?.matches('button:focus-visible')) return;
   const all: Record<string, () => void> = {
     Enter: press, NumpadEnter: press, Space: lift, KeyZ: undo, Backspace: undo, KeyH: hint,
-    Escape: () => (carry ? drop() : open('menu')),
+    Escape: () => (carry ? drop() : open('paused')),
   };
   if (all[e.code]) { e.preventDefault(); sound.wake(); all[e.code](); }
 });
@@ -578,7 +578,7 @@ const pad = new Pad({}, () => false, (lost) => {
   if (pad.active) keyed = true;
   caps();
   marks();
-  if (lost && page === 'game') open('menu');
+  if (lost && page === 'game') open('paused');
 });
 const menu = new Menu(pad, () => (page === 'game' ? null : $(page)), () => leave());
 const nudges = new Nudges(pad);
@@ -590,7 +590,7 @@ function caps(): void {
 function command(dt: number): void {
   pad.read();
   if (!pad.active) return;
-  if (pad.pressed('menu') && (page === 'game' || page === 'menu')) return page === 'game' ? open('menu') : leave();
+  if (pad.pressed('menu') && (page === 'game' || page === 'paused')) return page === 'game' ? open('paused') : leave();
   if (page !== 'game') return menu.read(dt);
   if (pad.pressed(pad.yes)) press();
   if (pad.pressed('west')) lift();
@@ -601,26 +601,28 @@ function command(dt: number): void {
 }
 
 // ---- pages ------------------------------------------------------------------------------------------------
-type Page = 'list' | 'title' | 'game' | 'menu' | 'done' | 'rules';
+type Page = 'list' | 'title' | 'game' | 'paused' | 'done' | 'rules';
 let page: Page = 'list';
 /** Where the rules were opened from. */
 let from: Page = 'title';
 function show(p: Page): void {
   page = p;
-  for (const x of ['list', 'title', 'menu', 'done', 'rules'] as Page[]) $(x).hidden = x !== p;
+  // The phone app goes by this, by #pause, #paused and #done.
+  document.body.classList.toggle('playing', p === 'game');
+  for (const x of ['list', 'title', 'paused', 'done', 'rules'] as Page[]) $(x).hidden = x !== p;
   $('game').hidden = p === 'title' || p === 'list' || (p === 'rules' && from === 'title');
   if (p === 'list') list();
   if (p === 'title') title();
   if (p !== 'game') { $(p).scrollTop = 0; ([...$(p).querySelectorAll<HTMLElement>('[data-first],.main')].find((e) => !e.hidden))?.focus({ preventScroll: true }); }
 }
-function open(p: 'menu' | 'rules'): void {
+function open(p: 'paused' | 'rules'): void {
   if (drag) { drag = null; place(); }
   drop();
   if (p === 'rules') { from = page; text('list1', [...T.games[game.id].rules, ...T.rulesAll]); }
   settings();
   show(p);
 }
-function leave(): void { if (page === 'menu') show('game'); else if (page === 'rules') show(from); else if (page === 'done') show('title'); else if (page === 'title') show('list'); }
+function leave(): void { if (page === 'paused') show('game'); else if (page === 'rules') show(from); else if (page === 'done') show('title'); else if (page === 'title') show('list'); }
 function text(id: string, all: [string, string][]): void {
   $(id).replaceChildren(...all.map(([head, t]) => { const a = document.createElement('article'), b = document.createElement('h3'), p = document.createElement('p'); b.textContent = head; p.textContent = t; a.append(b, p); return a; }));
 }
@@ -705,7 +707,7 @@ $('m-quit').onclick = $('d-quit').onclick = () => { save(); show('title'); };
 $('m-sound').onclick = () => { sound.muted = !sound.muted; settings(); save(); };
 $('m-auto').onclick = () => { auto = !auto; settings(); save(); };
 $('m-warn').onclick = () => { warn = !warn; settings(); save(); };
-for (const [id, go] of [['b-undo', undo], ['b-hint', hint], ['b-again', again], ['b-menu', () => open('menu')]] as [string, () => void][]) $(id).onclick = (e) => { if (e.detail) $(id).blur(); go(); };
+for (const [id, go] of [['b-undo', undo], ['b-hint', hint], ['b-again', again], ['pause', () => open('paused')]] as [string, () => void][]) $(id).onclick = (e) => { if (e.detail) $(id).blur(); go(); };
 addEventListener('resize', () => { if (!$('game').hidden && states.length) { layout(); place(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && no) save(); });
 
@@ -719,7 +721,7 @@ function talk(): void {
   $('lang').textContent = TONGUES[after];
   $('lang').lang = after;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
-  $('b-menu').setAttribute('aria-label', T.menu);
+  $('pause').setAttribute('aria-label', T.menu);
   $('levels').setAttribute('aria-label', T.level);
 }
 talk();

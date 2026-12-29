@@ -154,8 +154,8 @@ const small = put('freecell', 0, ['Kd 8h', '9s', '10d', 'Ks Qh', '5c', '', 'Jc 3
 // Whatever is not of interest lies in the last column, under a king.
 small.p[7] = range(52).filter((c) => !small.p.flat().includes(c)).sort((a, b) => +(a === card('Kh')) - +(b === card('Kh')));
 /** Cards that hang out of the table, and buttons that are too small or covered. */
-const see = (page) => page.evaluate(() => { const t = document.querySelector('#table').getBoundingClientRect(); const bad = [...document.querySelectorAll('#table .card')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + .5 || r.right > t.right + 1 || r.top < t.top || r.bottom > t.bottom + 1; }).length; const off = [...document.querySelectorAll('#acts button,#b-menu')].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 36 || r.height < 36 || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length; return { bad, off, w: Math.round(document.querySelector('#table .card').getBoundingClientRect().width) }; });
-const home = async (page) => { await page.click('#b-menu'); await page.click('#m-quit'); };
+const see = (page) => page.evaluate(() => { const t = document.querySelector('#table').getBoundingClientRect(); const bad = [...document.querySelectorAll('#table .card')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + .5 || r.right > t.right + 1 || r.top < t.top || r.bottom > t.bottom + 1; }).length; const off = [...document.querySelectorAll('#acts button,#pause')].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 42 || r.height < 42 || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length; return { bad, off, w: Math.round(document.querySelector('#table .card').getBoundingClientRect().width) }; });
+const home = async (page) => { await page.click('#pause'); await page.click('#m-quit'); };
 
 if (part('mouse')) {
   const { page, now, begin, set, calm, mid, shot, done } = await open({ viewport: { width: 1280, height: 800 } });
@@ -203,13 +203,13 @@ if (part('mouse')) {
   check('the list says that a game is waiting', await page.locator('#games .going').count() === 1); await page.click('#games button:nth-child(3)');
   check('the title offers to go on', await page.isVisible('#resume')); await page.click('#resume'); await page.waitForTimeout(300);
   check('the game is as it was left', JSON.stringify((await now()).s) === was);
-  await page.click('#b-menu'); await shot('menu'); await page.click('#m-auto'); check('settings', await page.getAttribute('#m-auto', 'aria-pressed') === 'false'); await page.click('#m-auto');
+  await page.click('#pause'); await shot('menu'); await page.click('#m-auto'); check('settings', await page.getAttribute('#m-auto', 'aria-pressed') === 'false'); await page.click('#m-auto');
   await page.click('#m-rules'); await shot('rules'); await page.click('#close'); await page.click('#m-quit');
   await page.fill('#num', '99999'); await page.fill('#num', '27'); await page.click('#pick button'); await page.waitForTimeout(100);
   check('a deal by its number', /27/.test(await page.textContent('#no')) && (await now()).s.p.flat().length === 52);
-  await page.click('#b-menu'); await page.click('#m-quit'); await page.click('#today'); await page.waitForTimeout(100);
+  await page.click('#pause'); await page.click('#m-quit'); await page.click('#today'); await page.waitForTimeout(100);
   const day1 = JSON.stringify((await now()).s); check('the deal of the day', /月/.test(await page.textContent('#no')), await page.textContent('#no'));
-  await page.click('#b-menu'); await page.click('#m-quit'); await page.click('#today'); check('is the same when opened again', JSON.stringify((await now()).s) === day1);
+  await page.click('#pause'); await page.click('#m-quit'); await page.click('#today'); check('is the same when opened again', JSON.stringify((await now()).s) === day1);
 
   // The other games, by hand.
   await home(page); await page.click('#t-back'); await page.click('#games button:nth-child(1)'); await page.click('#start'); await page.waitForTimeout(850);
@@ -248,7 +248,7 @@ if (part('win')) {
 if (part('words')) {
   // Every language on the website's own pages, on small and large screens: nothing is cut off or runs over its box.
   const web = (lang) => { const f = `dist-patience/words-${lang}.html`; writeFileSync(f, readFileSync('dist-patience/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`)); return f; };
-  const over = (page) => page.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('button:not(.card),a.plain,h1,h2,h3,p,#bar>*,#say,label,#keys')) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') bad.push(`${e.id || e.tagName}:${e.textContent.trim().slice(0, 30)}`); } const b = document.querySelector('#bar'); if (b.offsetWidth && b.scrollWidth > b.clientWidth + 1) bad.push('bar'); const a = document.querySelector('#acts'); if (a.offsetWidth && a.scrollWidth > a.clientWidth + 1) bad.push('acts'); return bad; });
+  const over = (page) => page.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('button:not(.card),a.plain,h1,h2,h3,p,#bar>*,#say,label,#keys')) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') bad.push(`${e.id || e.tagName}:${e.textContent.trim().slice(0, 30)}`); if (/BUTTON|^A$/.test(e.tagName) && (r.width < 42 || r.height < 42)) bad.push(`small ${e.id}:${e.textContent.trim().slice(0, 30)} ${r.width | 0}x${r.height | 0}`); } const b = document.querySelector('#bar'); if (b.offsetWidth && b.scrollWidth > b.clientWidth + 1) bad.push('bar'); const a = document.querySelector('#acts'); if (a.offsetWidth && a.scrollWidth > a.clientWidth + 1) bad.push('acts'); return bad; });
   for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
     const path = web(lang), bad = [];
     for (const [w, h] of [[1280, 720], [390, 844], [320, 568], [667, 375]]) {
@@ -262,7 +262,7 @@ if (part('words')) {
       }
       await begin('klondike', 1, 1); await look('game');
       await page.evaluate(() => { patience.begin(713, 1); document.querySelector('#steps').textContent = document.querySelector('#steps').textContent.replace('0', '128'); }); await look('bar'); if (w === 390) await shot(`${lang}-game`);
-      await page.click('#b-menu'); await look('menu'); if (w === 320) await shot(`${lang}-menu`);
+      await page.click('#pause'); await look('menu'); if (w === 320) await shot(`${lang}-menu`);
       await done(`${lang} ${w}`);
     }
     check(`${lang}: everything fits`, !bad.length, bad.join(' | '));
@@ -278,7 +278,7 @@ if (part('keys')) {
   await k('KeyZ'); check('keys: Z takes it back', (await now()).s.p[1].length === 1);
   await k('Space', 'ArrowUp', 'ArrowRight', 'Enter'); check('keys: carried to the second spare place', (await now()).s.p[9][0] === card('8h'), JSON.stringify((await now()).s.p.slice(8, 12)));
   await k('ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowUp'); check('keys: up along what hangs together', String((await now()).cur) === '3,0', String((await now()).cur));
-  await k('Escape'); check('keys: escape opens the menu', (await now()).page === 'menu'); await k('Escape'); check('keys: and closes it', (await now()).page === 'game');
+  await k('Escape'); check('keys: escape opens the menu', (await now()).page === 'paused'); await k('Escape'); check('keys: and closes it', (await now()).page === 'game');
   for (const g of GAMES) {
     await page.evaluate((id) => { patience.choose(id); patience.begin(12, 0); }, g.id); await page.waitForTimeout(200);
     const been = new Set();
@@ -296,7 +296,7 @@ if (part('pad')) {
   await set('freecell', small); await pad.press('south'); check('pad: sends a card', (await now()).s.p[1].length === 2);
   await pad.press('east'); check('pad: takes it back', (await now()).s.p[1].length === 1);
   await pad.press('west', 'right', 'right', 'west'); check('pad: refuses what does not fit', (await now()).s.p[2].length === 1 && (await now()).carry === null); await shot('pad');
-  await pad.press('menu'); check('pad: menu', (await now()).page === 'menu'); await pad.press('east'); check('pad: back', (await now()).page === 'game');
+  await pad.press('menu'); check('pad: menu', (await now()).page === 'paused'); await pad.press('east'); check('pad: back', (await now()).page === 'game');
   await done('pad');
 }
 
@@ -311,7 +311,8 @@ if (part('touch')) {
     await set('freecell', tall); await shot(`${name}-tall`);
     let r = await see(page); check(`${name}: the longest column and the buttons fit`, !r.bad && !r.off, JSON.stringify(r));
     for (const g of GAMES) { await begin(g.id, 1); r = await see(page); check(`${name}: ${g.id} fits`, !r.bad && !r.off, `card ${r.w} px${r.bad ? `, ${r.bad} out` : ''}`); await shot(`${name}-${g.id}`); }
-    await set('freecell', small); await page.tap(el('8h')); check(`${name}: a tap sends a card`, (await now()).s.p[1].length === 2);
+    await set('freecell', small); await page.tap(el('8h')); check(`${name}: what the phone app goes by`, await page.evaluate(() => { const on = document.body.classList.contains('playing'), box = document.getElementById('paused'), was = box.hidden; document.getElementById('pause').click(); const stopped = !box.hidden && !document.body.classList.contains('playing'); document.getElementById('m-back').click(); return on && was && stopped && box.hidden && document.body.classList.contains('playing'); }));
+    check(`${name}: a tap sends a card`, (await now()).s.p[1].length === 2);
     await done(name);
   }
 }

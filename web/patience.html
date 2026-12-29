@@ -37,7 +37,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #game{position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);background:radial-gradient(ellipse at 50% 60%,#3f5bf5,var(--blue) 70%);padding:var(--t) var(--r) 0 var(--l)}
 #bar{display:flex;align-items:center;gap:6px 16px;height:48px;padding:0 6px 0 16px;background:var(--ink);white-space:nowrap;font-weight:700}
 #bar b{font-size:17px}#bar span{color:#d5dcff;font-variant-numeric:tabular-nums}#steps{margin-left:auto}
-#b-menu{width:44px;height:44px;display:grid;place-items:center;border-radius:10px}#b-menu:hover{background:var(--deep)}
+#pause{width:44px;height:44px;display:grid;place-items:center;border-radius:10px}#pause:hover{background:var(--deep)}
 #table{position:relative;touch-action:none;overflow:hidden}
 #table .card{transition:transform .2s cubic-bezier(.2,.8,.3,1);transition-delay:var(--wait,0ms);will-change:transform;cursor:pointer}
 #table.still .card{transition:none}
@@ -69,8 +69,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #say button{min-height:44px;padding:0 16px;border-radius:10px;background:var(--deep);font-weight:900}#say .go{background:var(--hot)}
 @keyframes rise{from{translate:0 10px;opacity:0}}
 /* Lying phones: the buttons stand at the right. */
-#game.land{grid-template:36px minmax(0,1fr)/minmax(0,1fr) auto}
-.land #bar{grid-column:1/-1;height:36px}.land #b-menu{height:36px}
+#game.land{grid-template:42px minmax(0,1fr)/minmax(0,1fr) auto}
+.land #bar{grid-column:1/-1;height:42px}.land #pause{height:42px}
 .land #foot{padding:6px 6px calc(6px + var(--b));align-content:center;position:static}
 .land #acts{flex-direction:column;gap:8px}.land #acts button{flex-direction:column;gap:2px;font-size:13px;width:78px;min-height:62px;padding:0}
 .land #say{bottom:calc(8px + var(--b));right:94px}
@@ -79,7 +79,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 @media(max-width:350px){#bar b{display:none}#bar{font-size:14px}#acts .i{display:none}#pick{gap:6px}#pick .plain{padding:0 12px}#pick input{width:6em}}
 /* ---- pages over it ---- */
 .page{position:fixed;inset:0;z-index:20;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;background:var(--blue)}
-#rules,#menu{background:var(--deep)}#done{background:#1b2a8aee}
+#rules,#paused{background:var(--deep)}#done{background:#1b2a8aee}
 h1{font-size:clamp(42px,11vmin,84px);line-height:1.05;font-weight:900;text-shadow:0 .06em 0 var(--hot)}
 h2{font-size:clamp(28px,7vmin,48px);line-height:1.15;font-weight:900}
 .lead{font-size:18px;font-weight:600;text-wrap:balance;max-width:26em}
@@ -118,7 +118,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 </head>
 <body>
 <section id="game" hidden>
-<div id="bar"><b id="name"></b><span id="no"></span><span id="lv"></span><span id="steps"></span><span id="time"></span><button id="b-menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+<div id="bar"><b id="name"></b><span id="no"></span><span id="lv"></span><span id="steps"></span><span id="time"></span><button id="pause"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
 <div id="table"></div>
 <div id="foot"><div id="say" role="status"></div><div id="acts">
 <button id="b-undo"><svg class="i" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/></svg><span data-t="undo"></span><kbd></kbd></button>
@@ -133,7 +133,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 <div class="row"><button id="today" class="plain"></button><button id="read" class="plain" data-t="rules"></button></div>
 <form id="pick"><label for="num" data-t="number"></label><input id="num" inputmode="numeric" maxlength="4" autocomplete="off"><button class="plain" data-t="go"></button></form>
 <p id="keys"></p></main>
-<section id="menu" class="page" hidden><h2 data-t="paused"></h2><div id="opts"><button id="m-back" class="main" data-t="back" data-first></button><button id="m-new" class="plain" data-t="fresh"></button>
+<section id="paused" class="page" hidden><h2 data-t="paused"></h2><div id="opts"><button id="m-back" class="main" data-t="back" data-first></button><button id="m-new" class="plain" data-t="fresh"></button>
 <button id="m-sound" class="plain set"><span data-t="mute"></span><i></i></button><button id="m-auto" class="plain set"><span data-t="auto"></span><i></i></button><button id="m-warn" class="plain set"><span data-t="warn"></span><i></i></button>
 <button id="m-rules" class="plain" data-t="rules"></button><button id="m-list" class="plain" data-t="others"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
 <section id="done" class="page" hidden><div id="cheer"></div><h2 data-t="won"></h2><p id="how" class="lead"></p><p id="more" class="lead"></p><div class="row"><button id="next" class="main" data-t="fresh" data-first></button><button id="d-again" class="plain" data-t="restart"></button><button id="d-quit" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
