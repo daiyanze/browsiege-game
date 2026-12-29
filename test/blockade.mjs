@@ -1,9 +1,10 @@
 // The sea battle: the rules on their own, then the page with keys and mouse.
-// Needs `node build.mjs --blockade` first. `rules` or `page` runs one part.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+// Needs `node build.mjs --blockade` first. `rules`, `page`, `touch`, `pad` or `words` runs one part.
+import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { plug } from './gamepad.mjs';
 
 mkdirSync('test/out', { recursive: true });
 let failures = 0;
@@ -220,9 +221,118 @@ if (part('page')) {
     }
     check('nothing on the screen covers anything else', !over.length, over.join(', '));
   }
-  const phone = await browser.newPage({ ...devices['iPhone 13'], defaultBrowserType: undefined });
-  await phone.goto(url); check('a phone is told to use a computer', (await phone.textContent('#title')).includes('请在电脑上玩'));
   check('nothing went wrong', !wrong.length, wrong.join(' | '));
+  await browser.close();
+}
+
+const ARGS = { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+/** What is on the screen just now: nothing off it, nothing over anything else, nothing too small for a thumb. */
+const crowded = (page) => page.evaluate(() => {
+  const all = [...document.querySelectorAll('#pad [data-b], #stick, #mini, #top, #me, #did')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.dataset.b !== 'map').map((e) => [e.dataset.b || e.id, e.getBoundingClientRect(), 'b' in e.dataset]), bad = [];
+  for (const [a, r, b] of all) {
+    if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push(`${a} off`);
+    if (b && Math.min(r.width, r.height) < 42) bad.push(`${a} small`);
+    for (const [c, q] of all) if (a < c && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) bad.push(`${a} over ${c}`);
+  }
+  return bad;
+});
+const own = (page) => page.evaluate(() => { blockade.stop(); globalThis.run = (n) => { for (let i = 0; i < n; i++) blockade.frame(1 / 30); }; globalThis.wing = () => { const q = blockade.sim.air.squads.find((s) => s.by === 0 && !s.home); return q && { what: q.what, planes: q.planes, run: q.run, yaw: q.yaw, speed: q.speed }; }; });
+
+if (part('touch')) {
+  // From the title to the end with two thumbs alone.
+  const wrong = [], browser = await chromium.launch(ARGS), context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), page = await context.newPage(), cdp = await context.newCDPSession(page), down = new Map();
+  page.on('pageerror', (e) => wrong.push(e.message));
+  await page.goto(pathToFileURL('dist-blockade/index.html').href); await page.waitForFunction(() => globalThis.ready);
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x, y })) });
+  const put = async (id, x, y) => { const was = down.has(id); down.set(id, [x, y]); await send(was ? 'touchMove' : 'touchStart'); }, lift = async (id) => { down.delete(id); await send('touchEnd'); };
+  const run = (n) => page.evaluate((k) => run(k), n), at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, look: blockade.cam.yaw, scope: blockade.cam.scope, zoom: blockade.cam.zoom, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
+  const tap = async (b) => { await page.tap(`#pad [data-b=${b}]`); await run(2); };
+  await page.tap('#dress'); await page.tap('#flags button:nth-child(5)'); await page.tap('#dressed');
+  await page.tap('#kinds button:nth-child(2)'); await page.tap('[data-mode=few]'); await page.tap('#sizes button:nth-child(1)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
+  await run(20); const first = await at();
+  await put(1, 90, 300); await put(1, 134, 300); await run(70); const turned = await at();
+  await put(2, 560, 200); await put(2, 640, 200); await run(2); const looked = await at(); await lift(1); await lift(2);
+  check('touch: the left thumb steers while the right one looks', turned.yaw > first.yaw + 0.05 && looked.look > first.look + 0.05, `${turned.yaw.toFixed(2)}`);
+  await tap('less'); await tap('less'); const slow = await at(); await tap('more'); const faster = await at();
+  check('touch: two buttons for the bells', slow.bell === 3 && faster.bell === 4);
+  await tap('scope'); const near = await at(); await tap('zoom'); const nearer = await at();
+  check('touch: the spyglass and its zoom', near.scope && nearer.zoom !== near.zoom && !(await crowded(page)).length, (await crowded(page)).join(', '));
+  await page.evaluate(() => { for (const t of blockade.sim.ships[0].turrets) t.load = 0; }); await run(120);
+  await tap('fire'); await run(3); const salvo = await at(); check('touch: the button fires all that bear', salvo.shots - nearer.shots >= 3, `${salvo.shots - nearer.shots}`);
+  await tap('k1'); const armour = await at(); await tap('k2'); const fish = await at(); await tap('k2'); const wide = await at();
+  check('touch: the icons pick shells and torpedoes', armour.ammo === 'ap' && fish.torp && !fish.scope && wide.wide !== fish.wide);
+  await tap('k3'); await tap('k4'); const calls = await at(); check('touch: damage control and abilities', calls.control > 0 && calls.used[0]);
+  await tap('map'); const open = await page.isVisible('#chart'); await page.tap('#chart canvas', { position: { x: 150, y: 120 } }); await run(2);
+  check('touch: the small map opens, and a tap sets a course', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('自动航行') && !/[A-Z]/.test(await page.textContent('#warn')));
+  await page.screenshot({ path: 'test/out/blockade-phone.png' });
+  await tap('pause'); check('touch: pause, without a word about keys', (await at()).mode === 'pause' && !/单击|Shift|Esc/.test(await page.innerText('#paused')));
+  await page.tap('#quit'); await page.tap('#kinds button:nth-child(4)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
+  await run(5); await tap('k1'); await run(50); const up = await page.evaluate(() => wing());
+  await put(1, 90, 300); await put(1, 136, 300); await run(40); await lift(1); const right = await page.evaluate(() => wing());
+  await tap('fire'); await run(25); const going = await page.evaluate(() => wing()), crowd = await crowded(page); await tap('fire'); const dropped = await page.evaluate(() => wing());
+  await page.screenshot({ path: 'test/out/blockade-phone-planes.png' }); await tap('scope'); const back = await page.evaluate(() => wing());
+  check('touch: planes take off, turn, attack, drop and come back', up?.what === 'torp' && right.yaw > up.yaw + 0.2 && going.run > 0 && dropped.planes === up.planes - 3 && !back && !crowd.length, JSON.stringify([up, right, going, dropped, back, crowd]));
+  await page.evaluate(() => { const { sim } = blockade; for (const s of sim.ships) if (s.team) sim.hurt(s, 1e9, 0); run(200); });
+  await page.tap('#again'); await page.waitForFunction(() => blockade.mode === 'play'); check('touch: on to another round', (await at()).mode === 'play');
+  const bad = [];
+  for (const [width, height] of [[667, 375], [844, 390], [360, 640], [390, 844], [820, 1180]]) for (const kind of ['bb', 'dd', 'cv']) { await page.setViewportSize({ width, height }); await page.evaluate((k) => { blockade.set.kind = k; blockade.start(1); blockade.stop(); run(2); }, kind); bad.push(...(await crowded(page)).map((b) => `${width}x${height} ${kind}: ${b}`)); }
+  check('touch: nothing overlaps, sticks out or is too small, upright or on its side', !bad.length, bad.slice(0, 6).join(', '));
+  check('touch: nothing went wrong', !wrong.length, wrong.join(' | ')); await browser.close();
+}
+
+if (part('pad')) {
+  // From the title to the end with a gamepad alone.
+  const wrong = [], browser = await chromium.launch(ARGS), page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  page.on('pageerror', (e) => wrong.push(e.message));
+  const pad = await plug(page, 'playstation');
+  await page.goto(pathToFileURL('dist-blockade/index.html').href); await page.waitForFunction(() => globalThis.ready); await own(page);
+  // Every step of the clock is ours here, too.
+  pad.frames = null; const step = (n = 2) => page.evaluate((k) => run(k), n), ORDER = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
+  const hold = async (b, on = true) => { await page.evaluate(([i, v]) => { gamepad.buttons[i] = { pressed: v, value: +v }; }, [ORDER.indexOf(b), on]); await step(1); }, press = async (...all) => { for (const b of all) { await hold(b); await hold(b, false); } }, stick = async (x, y, right = false, n = 2) => { await page.evaluate(([x, y, at]) => { gamepad.axes[at] = x; gamepad.axes[at + 1] = y; }, [x, y, right ? 2 : 0]); await step(n); };
+  const at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, look: blockade.cam.yaw, scope: blockade.cam.scope, zoom: blockade.cam.zoom, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
+  await press('south'); const first = await page.evaluate(() => document.activeElement.id);
+  await page.evaluate(() => document.querySelector('#kinds button:nth-child(1)').focus()); await press('right'); await press('south'); await page.evaluate(() => document.getElementById('start').focus()); await press('south'); await page.evaluate(() => blockade.stop());
+  check('pad: the title has the focus on the button to begin, and that begins', first === 'start' && (await at()).mode === 'play' && await page.evaluate(() => blockade.sim.ships[0].kind === 'ca'), first);
+  await step(20); const a = await at(); await stick(1, 0, false, 70); const b = await at(); await stick(0, 0); await stick(0.8, 0, true, 15); const c = await at(); await stick(0, 0, true);
+  check('pad: the left stick steers, the right one looks', b.yaw > a.yaw + 0.05 && c.look > b.look + 0.1);
+  await press('down', 'down'); const slow = await at(); await press('up'); const up1 = await at(); check('pad: up and down are the bells', slow.bell === 3 && up1.bell === 4);
+  await press('l2'); const near = await at(); await press('r3'); const nearer = await at(); check('pad: the spyglass and its zoom', near.scope && nearer.zoom !== near.zoom);
+  await step(150); await press('r2'); await step(2); const shot = await at(); await page.evaluate(() => { for (const t of blockade.sim.ships[0].turrets) t.load = 0; }); await press('r1'); await step(2); const all = await at();
+  check('pad: one trigger fires one turret, the shoulder all', shot.shots - nearer.shots === 3 && all.shots - shot.shots >= 3, `${shot.shots - nearer.shots}, ${all.shots - shot.shots}`);
+  await press('right'); const armour = await at(); await press('right'); const fish = await at(); await press('right'); const wide = await at(); check('pad: left and right pick shells and torpedoes', armour.ammo === 'ap' && fish.torp && !fish.wide && wide.wide && !fish.scope);
+  await press('west', 'north'); const calls = await at(); check('pad: damage control and abilities', calls.control > 0 && calls.used[0]);
+  check('pad: the belt shows its buttons', (await page.innerText('#belt')).includes('□') && !(await page.innerText('#belt')).includes('R\n'));
+  await press('view'); const open = await page.isVisible('#chart'); await stick(0.7, -0.7, false, 14); await stick(0, 0); await page.screenshot({ path: 'test/out/blockade-pad-chart.png' }); await press('south'); await step(2);
+  check('pad: a course is set on the chart', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('Ⓛ'), await page.textContent('#warn'));
+  await press('menu'); const stopped = await at(); await press('east'); check('pad: pause and back', stopped.mode === 'pause' && (await at()).mode === 'play');
+  await page.evaluate(() => { blockade.set.kind = 'cv'; blockade.start(3); blockade.stop(); run(10); }); await press('right'); await press('r2'); await step(50); const up = await page.evaluate(() => wing());
+  await stick(1, 0, false, 30); const right = await page.evaluate(() => wing()); await stick(0, -1, false, 25); const fast = await page.evaluate(() => wing()); await stick(0, 0, false, 20);
+  await press('r2'); await step(25); const going = await page.evaluate(() => wing()); await press('r2'); await step(1); const dropped = await page.evaluate(() => wing()); await press('east'); await step(2); const back = await page.evaluate(() => wing());
+  check('pad: planes take off, turn, speed up, attack, drop and come back', up?.what === 'torp' && right.yaw > up.yaw + 0.2 && fast.speed > up.speed + 3 && going.run > 0 && dropped.planes === up.planes - 3 && !back, JSON.stringify([up, right, fast, going, dropped, back]));
+  await page.evaluate(() => { globalThis.gamepad = null; run(1); }); check('pad: unplugged, it pauses', (await at()).mode === 'pause');
+  check('pad: nothing went wrong', !wrong.length, wrong.join(' | ')); await browser.close();
+}
+
+if (part('words')) {
+  const browser = await chromium.launch(ARGS), html = readFileSync('dist-blockade/index.html', 'utf8');
+  await Promise.all(['en', 'fr', 'de', 'pt-BR'].map(async (lang) => {
+    const file = `dist-blockade/test-${lang}.html`, bad = [], wrong = []; writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await context.newPage(); page.on('pageerror', (e) => wrong.push(e.message));
+    await page.goto(pathToFileURL(file).href); await page.waitForFunction(() => globalThis.ready); await own(page);
+    const look = async (name) => bad.push(...(await page.evaluate(() => {
+      const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n; (n = walk.nextNode());) if (/[\u4e00-\u9fff]/.test(n.data) && !/SCRIPT|STYLE/.test(n.parentElement.tagName)) out.push(n.data.slice(0, 20));
+      for (const e of document.querySelectorAll('button, .cell span, .plain')) if (e.getClientRects().length && e.scrollWidth > e.clientWidth + 1) out.push(`too long: ${e.textContent}`);
+      return out;
+    })).map((t) => `${name}: ${t}`));
+    await look('title'); check(`words: ${lang} has a way back to the list`, await page.isVisible('#title .hall'));
+    for (const kind of ['dd', 'ca', 'bb', 'cv']) { await page.evaluate((k) => { blockade.set.kind = k; blockade.start(2); blockade.stop(); run(10); }, kind); await look(kind); }
+    await page.evaluate(() => { document.body.dispatchEvent(new TouchEvent('touchstart', { bubbles: true })); run(1); });
+    for (const kind of ['dd', 'ca', 'bb', 'cv']) { await page.setViewportSize({ width: 667, height: 375 }); await page.evaluate((k) => { blockade.set.kind = k; blockade.start(2); blockade.stop(); run(3); }, kind); await look(`phone ${kind}`); bad.push(...await crowded(page)); }
+    await page.evaluate(() => { blockade.show('pause'); }); await look('pause');
+    await page.evaluate(() => { blockade.show('play'); const { sim } = blockade; for (const s of sim.ships) if (s.team) sim.hurt(s, 1e9, 0); run(200); }); await look('end');
+    check(`words: ${lang} is translated and fits`, !bad.length && !wrong.length, [...new Set([...bad, ...wrong])].slice(0, 8).join(' | ')); await context.close(); rmSync(file);
+  }));
   await browser.close();
 }
 console.log(failures ? `${failures} failed` : 'all passed');

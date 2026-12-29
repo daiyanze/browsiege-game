@@ -19,7 +19,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .box{background:var(--box);border-radius:12px}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;font-weight:700;font-variant-numeric:tabular-nums}
-.playing #hud{display:block}
+.battle #hud{display:block}
 #scope{position:absolute;inset:0;box-shadow:inset 0 0 22vmin 6vmin #050a20d0;opacity:0}
 .scope #scope{opacity:1}
 #top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:7px 16px;white-space:nowrap}
@@ -118,6 +118,62 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 @media(max-width:1240px){.cell{width:54px}#hull{width:160px}#mini canvas{width:170px;height:170px}}
 @media(max-width:900px){.keys{grid-template-columns:repeat(2,auto)}}
 @media(max-height:720px){#kinds span{min-height:0}#title{gap:9px;padding-bottom:12px}#kinds .stat{display:none}}
+.list{padding:12px 16px;max-width:100%;overflow:auto;flex:none}
+#pad{position:absolute;inset:0}
+.tb,#stick,[data-b=map]{display:none}
+.carrier .gun,body:not(.carrier) .air{display:none}
+.gamepad :focus{outline:3px solid #fff;outline-offset:2px}
+.hall{display:inline-grid;align-items:center}
+/* Two thumbs: the ship on the left, the guns on the right. */
+.touch{--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.touch.playing #pad{pointer-events:auto;touch-action:none}
+.touch .tb{display:grid;place-items:center;position:absolute;width:54px;height:54px;padding:0;border-radius:50%;background:#141b4db8;border:2px solid #ffffff66;color:#fff;font-size:13px;line-height:1.1;font-weight:700}
+.touch .tb.on,.touch .cell.on.on{border-color:var(--y)}
+.touch .tb.on{background:#3a46a0}
+.touch #stick{display:block;position:absolute;left:calc(34px + var(--l));bottom:calc(26px + var(--b));width:104px;height:104px;border-radius:50%;background:#141b4d66;border:2px solid #ffffff55}
+.touch #stick i{position:absolute;left:29px;top:29px;width:42px;height:42px;border-radius:50%;background:#ffffffa0}
+.touch [data-b=more]{left:calc(12px + var(--l));top:calc(136px + var(--t));width:48px;height:48px;font-size:18px}
+.touch [data-b=less]{left:calc(68px + var(--l));top:calc(136px + var(--t));width:48px;height:48px;font-size:18px}
+.touch [data-b=fire]{right:calc(16px + var(--r));bottom:calc(18px + var(--b));width:84px;height:84px;font-size:17px;background:#b45309d0}
+.touch [data-b=scope]{right:calc(108px + var(--r));bottom:calc(14px + var(--b))}
+.touch [data-b=zoom],.touch [data-b=lock]{right:calc(168px + var(--r));bottom:calc(14px + var(--b))}
+.touch [data-b=zoom]{display:none}.touch.scope [data-b=zoom]{display:grid}.touch.scope [data-b=lock],.touch.carrier [data-b=lock]{display:none}
+.touch.carrier:not(.flying) [data-b=scope]{display:none}
+.touch #pause{right:calc(10px + var(--r));top:calc(8px + var(--t));width:46px;height:46px;font-size:12px}
+.touch #belt{left:auto;transform:none;right:calc(10px + var(--r));bottom:calc(110px + var(--b));display:grid;grid-template-columns:repeat(3,54px);gap:5px;padding:0;background:none}
+.touch .cell{width:54px;height:50px;border:2px solid #ffffff44;background:#26307ad0}.touch .cell:nth-child(-n+3){order:2}.touch .gap,.touch .cell b{display:none}
+.touch .cell u{top:5px;font-size:19px}.touch .cell u svg{margin-top:0;height:22px}.touch .cell span{font-size:10px;line-height:13px;bottom:2px}.touch .cell em{right:3px;top:0;font-size:11px;text-shadow:0 1px 2px #000}
+.touch #mini{right:auto;bottom:auto;left:calc(8px + var(--l));top:calc(8px + var(--t));padding:4px}.touch #mini canvas{width:112px;height:112px}
+.touch [data-b=map]{display:block;position:absolute;left:calc(8px + var(--l));top:calc(8px + var(--t));width:120px;height:120px}
+.touch #top{top:calc(8px + var(--t));padding:4px 12px;gap:9px}.touch #top .row{display:none}.touch #top b{font-size:20px}
+.touch #me{left:50%;transform:translateX(-50%);bottom:calc(10px + var(--b));padding:6px 10px;gap:8px;width:190px}
+.touch #bells{width:auto}.touch #bells span:not(.on){display:none}.touch #hull{width:auto;flex:1;min-width:0}.touch #rudder,.touch #who{display:none}.touch #speed{font-size:18px}.touch #speed small{font-size:12px}.touch #hp{font-size:11px;white-space:nowrap}.touch #harm{font-size:11px;gap:3px;margin-bottom:3px}
+.touch #side{right:calc(64px + var(--r));top:calc(8px + var(--t));gap:3px}.touch #did{padding:2px 10px;font-size:12px}.touch #did b{font-size:16px}.touch #ribbons div{font-size:12px;padding:1px 8px}.touch #ribbons div:nth-last-child(n+4){display:none}
+.touch #feed{left:calc(136px + var(--l));top:calc(8px + var(--t));font-size:11px;max-width:26vw}.touch #feed div:nth-last-child(n+3){display:none}
+.touch #seen{top:calc(46px + var(--t));font-size:12px;padding:2px 10px}.touch #news{top:calc(74px + var(--t));font-size:15px;padding:0 140px}.touch #warn{top:calc(104px + var(--t));padding:0 140px}
+.touch .panel{padding:calc(12px + var(--t)) calc(14px + var(--r)) calc(12px + var(--b)) calc(14px + var(--l));gap:10px;-webkit-overflow-scrolling:touch}
+.touch .set button,.touch .plain{min-height:44px;white-space:nowrap}.touch .set{gap:8px 16px}.touch .set>div{flex-wrap:wrap;justify-content:center}
+.touch .go{min-height:46px;padding:8px 30px;font-size:19px}
+.touch h1{font-size:34px}.touch h2{font-size:28px}.touch p{font-size:14px}
+.touch #title{align-content:safe end}
+.touch #kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:800px}.touch #kinds button{width:auto;min-height:44px;padding:8px 10px}.touch #kinds b{font-size:16px;overflow-wrap:anywhere}.touch #kinds .stat{display:none}.touch #kinds span{min-height:0;font-size:12px}
+.touch .keys{grid-template-columns:repeat(2,1fr);font-size:13px}
+.touch #closet{width:min(430px,56vw)}.touch #flags button,.touch #paints button{min-height:58px}
+.touch #chart{gap:8px;grid-auto-flow:row}.touch #chart canvas{width:min(76vh,92vw);height:min(76vh,92vw)}
+.touch #paused,.touch #done{background:#0b1034e8}
+.touch td,.touch th{padding:2px 6px;font-size:12px}
+#pick{display:none}
+@media(max-height:500px){.touch #kinds span{display:none}.touch #pick{display:block}.touch #title{gap:7px}.touch h1{font-size:28px}.touch #kinds b{text-align:center}}
+@media(orientation:portrait){
+.touch #kinds{grid-template-columns:1fr 1fr}
+.touch #top{left:calc(136px + var(--l));transform:none}
+.touch #side{right:calc(10px + var(--r));top:calc(60px + var(--t))}
+.touch #me{bottom:auto;top:calc(196px + var(--t));left:calc(8px + var(--l));transform:none}
+.touch #feed{top:calc(270px + var(--t));left:calc(8px + var(--l));max-width:60vw}
+.touch #seen{left:calc(136px + var(--l));transform:none}.touch #news{top:calc(330px + var(--t));padding:0 16px}.touch #warn{top:calc(360px + var(--t));padding:0 16px}
+.touch #closet{width:100%;height:56vh}.touch .keys{grid-template-columns:1fr}
+.touch [data-b=scope]{right:calc(28px + var(--r));bottom:calc(224px + var(--b))}.touch [data-b=zoom],.touch [data-b=lock]{right:calc(94px + var(--r));bottom:calc(224px + var(--b))}
+}
 </style>
 </head>
 <body>
@@ -130,50 +186,50 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
   <div id="feed"></div>
   <div id="side"><div id="did" class="box"></div><div id="ribbons"></div></div>
   <div id="me" class="box"><div id="bells"></div><div id="hull"><div id="harm"></div><div id="speed"></div><div id="rudder"><i style="left:0"></i><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:calc(100% - 2px)"></i><b></b></div><div id="who"></div><div class="bar"><i id="hpbar"></i></div><div id="hp"></div></div></div>
-  <div id="belt" class="box"></div>
   <div id="mini" class="box"><canvas width="424" height="424"></canvas></div>
+  <div id="pad">
+    <div id="stick"><i></i></div>
+    <div id="belt" class="box"><div class="cell" data-b="k0"><b></b><em></em><u></u><span></span><i></i></div><div class="cell" data-b="k1"><b></b><em></em><u></u><span></span><i></i></div><div class="cell" data-b="k2"><b></b><em></em><u></u><span></span><i></i></div><div class="gap"></div><div class="cell" data-b="k3"><b></b><em></em><u></u><span></span><i></i></div><div class="cell" data-b="k4"><b></b><em></em><u></u><span></span><i></i></div><div class="cell" data-b="k5"><b></b><em></em><u></u><span></span><i></i></div></div>
+    <button class="tb" data-b="more" data-t="more"></button><button class="tb" data-b="less" data-t="less"></button>
+    <button class="tb" data-b="fire" data-look><span class="gun" data-t="fire"></span><span class="air" data-t="strike"></span></button>
+    <button class="tb" data-b="scope"><span class="gun" data-t="scope"></span><span class="air" data-t="home"></span></button><button class="tb" data-b="zoom" data-t="zoom"></button><button class="tb" data-b="lock" data-t="lock"></button>
+    <div data-b="map"></div><button class="tb" data-b="pause" id="pause" data-t="pause"></button>
+  </div>
   <div id="table" class="box" hidden></div>
 </div>
-<div id="chart" hidden><canvas width="1200" height="1200"></canvas><div>点一下海面，船就自己开过去。按 M 关掉。</div></div>
+<div id="chart" hidden><canvas width="1200" height="1200"></canvas><div id="how"></div><button class="plain" id="shut" data-t="close"></button></div>
 <div id="title" class="panel">
-  <h1>封锁端口</h1>
+  <h1 data-t="title"></h1>
   <div id="kinds"></div>
+  <p id="pick"></p>
   <div class="set">
-    <div><span>模式</span><button data-mode="duel">歼灭战</button><button data-mode="few">以少胜多</button></div>
+    <div><span data-t="mode"></span><button data-mode="duel" data-t="duel"></button><button data-mode="few" data-t="few"></button></div>
     <div id="sizes"></div>
-    <div id="charts"><span>海域</span></div>
-    <div id="levels"><span>电脑</span><button>轻松</button><button>普通</button><button>困难</button></div>
+    <div id="charts"><span data-t="sea"></span></div>
+    <div id="levels"><span data-t="computer"></span><button data-t="levels.0"></button><button data-t="levels.1"></button><button data-t="levels.2"></button></div>
   </div>
   <p id="about"></p>
-  <div class="line"><button class="plain" id="dress">换旗帜和涂漆</button><span id="worn"></span></div>
-  <div class="line"><button class="go" id="start">开船</button><button class="plain" id="help">看操作</button><a class="plain hall" hidden>返回列表</a></div>
+  <div class="line"><button class="plain" id="dress" data-t="dress"></button><span id="worn"></span></div>
+  <div class="line"><button class="go" id="start" data-first data-t="start"></button><button class="plain" id="help" data-t="help"></button><a class="plain hall" hidden data-t="hall"></a></div>
 </div>
 <div id="outfit" class="panel" hidden>
   <div id="closet" class="box">
-    <h3>旗帜</h3><div id="flags"></div>
-    <h3>船体涂漆</h3><div id="paints"></div>
-    <button class="go" id="dressed">选好了</button>
+    <h3 data-t="flag"></h3><div id="flags"></div>
+    <h3 data-t="coat"></h3><div id="paints"></div>
+    <button class="go" id="dressed" data-t="dressed"></button>
   </div>
 </div>
-<div id="pause" class="panel" hidden>
-  <h2 id="p-title">暂停</h2>
-  <div class="keys">
-    <div><b>W</b><b>S</b>加一档、减一档</div><div><b>A</b><b>D</b>转舵，松开回正</div><div><b>Q</b><b>E</b>把舵定住</div>
-    <div><b>Shift</b>进出瞄准镜</div><div><b>滚轮</b>瞄准镜倍数</div><div><b>右键</b>按住看四周，炮不动</div>
-    <div><b>单击</b>打一座炮塔</div><div><b>双击</b>齐射</div><div><b>按住</b>一座接一座打</div>
-    <div><b>1</b><b>2</b>高爆弹、穿甲弹</div><div><b>3</b>鱼雷，再按换宽窄</div><div><b>X</b>锁定准星旁的敌舰</div>
-    <div><b>R</b>损管：灭火、堵漏</div><div><b>T</b><b>Y</b>两个技能</div><div><b>M</b>大地图，点一下自动航行</div>
-    <div><b>1</b><b>2</b><b>3</b>航母：起飞一个中队</div><div><b>鼠标</b><b>A</b><b>D</b>飞机转向</div><div><b>W</b><b>S</b>飞机加速、减速</div>
-    <div><b>单击</b>飞机进攻，再按投下</div><div><b>F</b>召回飞机</div><div><b>T</b>战斗机守住一片天</div>
-    <div><b>Tab</b>按住看战绩</div><div><b>N</b>静音</div><div><b>Esc</b>暂停</div>
-  </div>
-  <p>瞄准镜里的横线标着 10、20、30 节：敌舰横着走多少节，就把它放在那条线上，炮弹正好打中。</p>
-  <div class="line"><button class="go" id="on">继续</button><button class="plain" id="quit">退出这一局</button></div>
+<div id="paused" class="panel" hidden>
+  <h2 id="p-title"></h2>
+  <div class="line"><button class="go" id="on"></button><button class="plain" id="voice"></button><button class="plain" id="quit" data-t="quit"></button></div>
+  <div id="keys" class="keys"></div>
+  <p data-t="marks"></p>
+  <div id="so-far" class="box list" tabindex="0"></div>
 </div>
 <div id="done" class="panel" hidden>
   <div id="stars"></div><h2 id="result"></h2><p id="story"></p>
-  <div id="list" class="box" style="padding:12px 16px;max-width:96vw;overflow:auto"></div>
-  <div class="line"><button class="go" id="again">再来一局</button><button class="plain" id="other">改设置</button></div>
+  <div class="line order"><button class="go" id="again" data-t="again"></button><button class="plain" id="other" data-t="settings"></button><a class="plain hall" hidden data-t="hall"></a></div>
+  <div id="list" class="box list" tabindex="0"></div>
 </div>
 <script src="blockade.js"></script>
 </body>
