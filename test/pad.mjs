@@ -263,6 +263,11 @@ await game('closeall', 'playstation', async (page, pad, { check, hidden, shot })
   await page.evaluate(() => { closeall.sim.me.energy = 100; });
   await pad.stick(0, 1, false, 4); await pad.stick(0.7, 0.7, false, 2); await pad.stick(1, 0, false, 3); await pad.press('west'); await pad.stick(0, 0);
   check('down, forward and hit is a move', (await me()).moves === 1, JSON.stringify(await me()));
+  await pad.frames(60);
+  await page.evaluate(() => { const s = closeall.sim; s.s.bodies = [s.me]; Object.assign(s.s, { locked: true, wave: 0, wait: 1e9 }); s.begin(s.me, 'free'); Object.assign(s.me, { x: 1000, y: 160, z: 0, face: 1 }); Object.assign(s.body(1, 'video', 1080, 160), { inside: true, hp: 900, max: 900 }); window.did = new Set(); const step = s.step.bind(s); s.step = (i) => { for (const f of s.foes()) if (f.act.do === 'free') f.lag = 2; step(i); did.add(s.me.act.do); }; });
+  for (let i = 0; i < 9; i++) { if (i === 2) await pad.stick(0, -1, false, 1); if (i === 5) await pad.stick(0, 0); await pad.hold('west', true, 3); await pad.hold('west', false); await pad.frames(4); }
+  const did = await page.evaluate(() => [...did]);
+  check('hit, hit, stick up and hit throws high and goes after', did.includes('lift') && did.includes('air'), did.join());
   await page.evaluate(() => { closeall.sim.s.bag.splice(0, 9, 'coffee', 'lag'); });
   await pad.frames(40);
   await pad.press('r1'); await pad.frames(3); check('the shoulder swaps the items', (await page.evaluate(() => closeall.sim.s.bag[0])) === 'lag');

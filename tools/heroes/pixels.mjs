@@ -5,7 +5,7 @@ export const H = 68;
 export const svgOf = (s) => `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="680" viewBox="-40 -80 580 680">${s}</svg>`;
 export const colorsOf = (svg) => [...new Set(svg.match(/#[0-9a-f]{6}\b/g))];
 /** `jobs` are { svg, colors, marks }. Gives a data URL for each. */
-export const pixelate = (page, jobs) => page.evaluate(async ([jobs, W, H]) => {
+export const pixelate = (page, jobs, w = W, h = H) => page.evaluate(async ([jobs, W, H]) => {
   const out = [];
   for (const { svg, colors, marks } of jobs) {
     const img = new Image();
@@ -54,4 +54,4 @@ export const pixelate = (page, jobs) => page.evaluate(async ([jobs, W, H]) => {
     out.push(cv.toDataURL());
   }
   return out;
-}, [jobs, W, H]);
+}, [jobs, w, h]);

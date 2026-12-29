@@ -12,6 +12,7 @@
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
 // `node build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
 // `node build.mjs --patch` writes only dist-patch/, the turn-based map with towns and battles.
+// `node build.mjs --patience` writes only dist-patience/, the patiences.
 // `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
 // `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
 // `node build.mjs --football` writes only dist-football/, the football match.
@@ -241,7 +242,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|pool|patch)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|pool|patch)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -382,6 +383,26 @@ if (process.argv.includes('--partners')) {
   process.exit();
 }
 
+// ---- the patiences --------------------------------------------------------------
+// The other card game. It only needs the three animals on the court cards.
+async function makePatience() {
+  const out = 'dist-patience';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/patience.html', `${out}/index.html`);
+  const faces = { name: 'faces', setup(b) {
+    b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
+    b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(Object.fromEntries(['raccoon', 'flamingo', 'lion'].map((id) => [id, ['0', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`assets/heroes/${id}/down-${n}.png`).toString('base64')}`)])))};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/patience/main.ts'], outfile: `${out}/patience.js`, plugins: [faces] });
+}
+
+if (process.argv.includes('--patience')) {
+  await makePatience();
+  console.log('built dist-patience');
+  process.exit();
+}
+
 // ---- the side-scroller ----------------------------------------------------------------
 // Another game of its own, with the animals from the side: how they stand and the moves tools/heroes/moves.mjs adds.
 async function makeCloseall() {
@@ -389,14 +410,16 @@ async function makeCloseall() {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync('web/closeall.html', `${out}/index.html`);
-  const { outputFiles } = await build({ entryPoints: ['src/closeall/data.ts'], bundle: true, format: 'esm', write: false });
-  const { HEROES, POSES } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const { outputFiles } = await build({ stdin: { contents: "export * from './src/closeall/data'; export * from './src/closeall/looks';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { HEROES, POSES, PICS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
   const png = (id, side, n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${side}-${n}.png`).toString('base64')}`;
   // The badger's key can be read from both sides, the others are mirrored.
   const pictures = Object.fromEntries(HEROES.map((id) => [id, (id === 'badger' ? ['right', 'left'] : ['right']).flatMap((side) => POSES.map((n) => png(id, side, n)))]));
+  // Their blows are larger pictures, a set for each hero.
+  const blows = Object.fromEntries(HEROES.map((id) => [id, (id === 'badger' ? ['', '-left'] : ['']).flatMap((side) => PICS[id].map((n) => png(id, 'fight', n + side)))]));
   const fighters = { name: 'fighters', setup(b) {
     b.onResolve({ filter: /^virtual:fighters$/ }, () => ({ path: 'fighters', namespace: 'fighters' }));
-    b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+    b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)}; export const BLOWS = ${JSON.stringify(blows)};` }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/closeall/main.ts'], outfile: `${out}/closeall.js`, plugins: [fighters] });
 }
@@ -594,7 +617,7 @@ genPlayerArt();
 genHeroArt();
 if (process.argv.includes('--app')) {
   const { makeApp } = await import('./app/tools/web.mjs');
-  console.log('built', await makeApp({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack } }));
+  console.log('built', await makeApp({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack, pool: makePool, patience: makePatience } }));
   process.exit();
 }
 await make('dist', true);

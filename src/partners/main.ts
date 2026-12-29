@@ -1,6 +1,7 @@
 // The page around the card game: the table, my hand, the pace of the computer players and the end.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../engine';
 import FACES from 'virtual:faces';
+import { cardFace } from '../content/cards';
 import { CAST, type HeroId } from '../content/cast';
 import { SKILLS, decide, foe, hints } from './bots';
 import { ACE, Game, RANKS, REDS, TEN, isPublic, isRed10, rank, read, suit, view, type Act, type Card, type Said } from './rules';
@@ -11,8 +12,6 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const ME = 0;
 /** Seconds between what one player does and what the next does. */
 const PACE = 0.95;
-/** Who is drawn on the jack, the queen and the king. */
-const COURT: Partial<Record<number, HeroId>> = { 8: 'raccoon', 9: 'flamingo', 10: 'lion' };
 
 const last = kept('partners');
 const page = document.documentElement;
@@ -38,16 +37,10 @@ const save = () => keep('partners', { lang, level, hero, muted: sound.muted });
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 function pic(h: HeroId, slap = false): HTMLImageElement { const i = new Image(); i.src = FACES[h][+slap]; i.alt = ''; i.draggable = false; return i; }
-const SVG = 'http://www.w3.org/2000/svg';
-function pip(s: number, cls: string): SVGElement { const v = document.createElementNS(SVG, 'svg'); v.setAttribute('class', cls); v.setAttribute('viewBox', '0 0 20 20'); const u = document.createElementNS(SVG, 'use'); u.setAttribute('href', `#${'hdsc'[s]}`); v.append(u); return v; }
 const nameOf = (c: Card) => T.card(RANKS[rank(c)], suit(c));
 function card(c: Card, button = false): HTMLElement {
-  const e = el(button ? 'button' : 'span', `card${suit(c) < 2 ? ' red' : ''}${isRed10(c) ? ' ten' : ''}`);
-  if (!button) e.setAttribute('role', 'img');
-  e.setAttribute('aria-label', nameOf(c));
-  e.append(el('b', rank(c) === TEN ? 'wide' : '', RANKS[rank(c)]), pip(suit(c), 'tiny'));
-  const court = COURT[rank(c)];
-  e.append(court ? pic(court) : pip(suit(c), 'pip'));
+  const e = cardFace(RANKS[rank(c)], suit(c), nameOf(c), (h) => FACES[h][0], button);
+  e.classList.toggle('ten', isRed10(c));
   return e;
 }
 /** In the order they are read: by rank, and in 4 4 A the ace last. */

@@ -1,14 +1,17 @@
 // Turns the drawings in shapes.mjs into the pixel frames under assets/heroes.
-//   node tools/heroes/draw.mjs [folder for a contact sheet] [--moves]
+//   node tools/heroes/draw.mjs [folder for a contact sheet] [--moves | --fight]
 // Needs Playwright, like the tests. The frames are kept in the repository, so a build doesn't.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { colorsOf, pixelate, svgOf } from './pixels.mjs';
 import { HEROES } from './shapes.mjs';
 import { moves } from './moves.mjs';
+import { FIGHT, fights } from './fight.mjs';
 
 // `--moves` draws only the extra poses for the side-scrolling games, and leaves the rest alone.
 const MOVES_ONLY = process.argv.includes('--moves');
+// `--fight` draws the blows of "Close All", which are larger.
+const FIGHTS_ONLY = process.argv.includes('--fight');
 const SHEET = process.argv.slice(2).find((a) => !a.startsWith('--'));
 
 const POSES = { 0: { step: 0 }, 1: { step: 1 }, 2: { step: 2 }, hit: { step: 0, act: true } };
@@ -19,8 +22,8 @@ const LETTERS = { X: ['#.#', '#.#', '.#.', '#.#', '#.#'], 4: ['#.#', '#.#', '###
 
 // HERO=cat,dog draws only these.
 const only = process.env.HERO?.split(',');
-const jobs = MOVES_ONLY ? moves() : [];
-if (!MOVES_ONLY) for (const [id, hero] of Object.entries(HEROES)) {
+const jobs = MOVES_ONLY ? moves() : FIGHTS_ONLY ? fights().filter((j) => !only || only.includes(j.id)) : [];
+if (!MOVES_ONLY && !FIGHTS_ONLY) for (const [id, hero] of Object.entries(HEROES)) {
   if (only && !only.includes(id)) continue;
   for (const [dir, view] of Object.entries(VIEWS)) {
     for (const [n, pose] of Object.entries(POSES)) {
@@ -33,14 +36,19 @@ if (!MOVES_ONLY) for (const [id, hero] of Object.entries(HEROES)) {
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
-const urls = await pixelate(page, jobs);
+const urls = await (FIGHTS_ONLY ? pixelate(page, jobs, FIGHT.W, FIGHT.H) : pixelate(page, jobs));
 
 jobs.forEach((j, i) => {
   const dir = j.id === 'badger' ? 'assets/player' : `assets/heroes/${j.id}`;
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}/${j.name}.png`, Buffer.from(urls[i].split(',')[1], 'base64'));
 });
-if (SHEET) {
+if (SHEET && FIGHTS_ONLY) {
+  const seen = jobs.map((j, i) => [j, urls[i]]).filter(([j]) => !j.name.endsWith('-left'));
+  await page.setViewportSize({ width: 7 * 262, height: Math.ceil(seen.length / 7) * 242 });
+  await page.setContent(`<body style="margin:0;background:#20264d;font:14px sans-serif;color:#fff;line-height:0">${seen.map(([j, u]) => `<div style="display:inline-block;width:260px;margin:1px;position:relative;background:#2b3266"><b style="position:absolute;left:4px;top:12px">${j.id} ${j.name.slice(6)}</b><img src="${u}" width="260" height="240" style="image-rendering:pixelated;object-fit:contain"></div>`).join('')}`);
+  await page.screenshot({ path: `${SHEET}/fight.png` });
+} else if (SHEET) {
   const badger = MOVES_ONLY ? [] : Object.keys(VIEWS).flatMap((d) => Object.keys(POSES).map((n) => 'data:image/png;base64,' + readFileSync(`assets/player/${d}-${n}.png`).toString('base64')));
   await page.setViewportSize({ width: 12 * 120, height: Math.ceil((jobs.length + (MOVES_ONLY ? 0 : 12)) / 12) * 142 });
   await page.setContent(`<body style="margin:0;background:#dfe3ea;font-size:0">${[...badger, ...urls].map((u) => `<img src="${u}" width="116" height="136" style="image-rendering:pixelated;margin:2px">`).join('')}`);

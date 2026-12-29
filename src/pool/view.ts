@@ -111,7 +111,8 @@ export class View {
   scale = 1;
 
   constructor(canvasOf: HTMLCanvasElement, pictures: Record<string, HTMLImageElement>) {
-    this.stage = new Stage(canvasOf, [60, 1], 2048);
+    // Without the engine's shadows: Safari on an iPhone simulator had the whole table in the dark. The few there are are painted.
+    this.stage = new Stage(canvasOf, [60, 1], 0);
     const mark = (paint: (g: CanvasRenderingContext2D) => void): Spot => { const [c, g] = canvas(96, 96); paint(g); return this.atlas.add(c); };
     const round = (colour: string, wide: number) => mark((g) => { g.strokeStyle = colour; g.lineWidth = wide; g.beginPath(); g.arc(48, 48, 45 - wide / 2, 0, 7); g.stroke(); });
     this.ring = round('#fff', 6);
@@ -166,6 +167,9 @@ export class View {
     // Brighter under the lamp, and worn or chalky in places, but only just.
     { const f = g.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width * 0.56); f.addColorStop(0, '#fff2'); f.addColorStop(0.55, '#fff0'); f.addColorStop(1, '#0003'); g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); }
     { const rng = new Rng(5); for (let i = 0; i < 160; i++) { const x = rng.next() * c.width, y = rng.next() * c.height, r = rng.range(0.4, 2.2) * px, f = g.createRadialGradient(x, y, 0, x, y, r), k = i % 2 ? '#000000' : '#ffffff'; f.addColorStop(0, k + '05'); f.addColorStop(1, k + '00'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); } }
+    // The shadow of the cushions.
+    g.lineJoin = 'round'; g.strokeStyle = '#0000001c';
+    for (const w of [0.12, 0.26, 0.42, 0.62]) { g.lineWidth = w * px; g.beginPath(); for (const l of t.lines) l.forEach(([x, y], i) => { if (i) g.lineTo(...at(x, y)); else g.moveTo(...at(x, y)); }); g.stroke(); }
     g.strokeStyle = '#ffffff90'; g.lineWidth = 0.045 * px;
     g.beginPath(); g.moveTo(...at(t.line, -t.h / 2)); g.lineTo(...at(t.line, t.h / 2)); g.stroke();
     if (kind === 'snooker') { g.beginPath(); g.arc(...at(t.line, 0), D * m, Math.PI / 2, Math.PI * 1.5); g.stroke(); }
@@ -214,6 +218,8 @@ export class View {
     const [f, h] = canvas(1024, 1024);
     h.fillStyle = '#2b3a93'; h.fillRect(0, 0, 1024, 1024); h.strokeStyle = '#3848ab'; h.lineWidth = 3;
     for (let i = 0; i <= 16; i++) { h.beginPath(); h.moveTo(i * 64, 0); h.lineTo(i * 64, 1024); h.moveTo(0, i * 64); h.lineTo(1024, i * 64); h.stroke(); }
+    // The table's shadow on the floor.
+    { const k = 1024 / 130, x = (65 - X + 1.2) * k, y = (65 - Z + 1.2) * k; h.shadowColor = '#0a1040b0'; h.shadowBlur = 26; h.fillStyle = '#1c2768'; h.fillRect(x, y, 2 * X * k, 2 * Z * k); h.shadowBlur = 0; }
     const floor = new Sheet(stage, f, 130, 130);
     floor.at(0, FLOOR, 0);
     this.parts.push(floor);

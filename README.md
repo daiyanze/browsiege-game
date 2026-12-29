@@ -162,7 +162,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `assets/` 主角和图标素材。换素材不用改代码，替换文件后重新构建即可，说明见 `assets/README.md`
 
 - `src/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`。只能引用引擎
-- `src/engine/` 只转交引擎。引擎在单独的仓库 [browsiegine](https://github.com/daiyanze/browsiegine)，用法见它的 README，这里用哪一版写在 `package.json`
+- `src/engine/` 只转交引擎。引擎在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)，用法见它的 README，这里用哪一版写在 `package.json`
 - `src/game/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
 - `src/game/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉。城市和弹窗潮是同一个程序：主循环、操作、声音、存档、粒子、网页地图和墙都用引擎，规则按上一帧的时长走，不是固定步长
 - `src/game/audio.ts` 声音表，`src/game/bits.ts` 碎屑、烟、闪光和飞字的画法，两种玩法共用
@@ -176,10 +176,10 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 ### 引擎
 
-所有游戏都建在自研引擎上，它在单独的仓库 [browsiegine](https://github.com/daiyanze/browsiegine)。`npm install` 会按 `package.json` 里写的版本把它装好，需要能访问那个仓库。
+所有游戏都建在自研引擎上，它在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)。`npm install` 会按 `package.json` 里写的版本把它装好，需要能访问那个仓库。
 
 - 游戏只从 `src/engine`、`src/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `src/content/`。
-- 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `npm link ../browsiegine`。
+- 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `npm link ../syndroo`。
 - 完整的例子：`src/brawl/main.ts`、`src/combo/main.ts`，鼠标和手指拖放的 `src/siege/main.ts`，3D 的 `src/unpack/view.ts` 和 `src/escape/deep.ts`，把网页变成地图的 `src/game/world.ts` 和 `src/game/facade.ts`。
 
 ### 手机、手柄、键盘
@@ -196,7 +196,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”和“谁是队友”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“谁是队友”和“空标签页”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `src/game/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -204,7 +204,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`node test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”的手柄在 `test/legion.mjs`、`test/climb.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`node test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”的手柄在 `test/legion.mjs`、`test/climb.mjs`、`test/patience.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 搬一款旧游戏
 
@@ -300,13 +300,16 @@ node test/closeall.mjs             # 规则、键盘、手机触屏、五种语�
 node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、玩家水平 0 到 1、难度 0 到 2
 ```
 
-- `src/closeall/data.ts` 是全部数字：角色、招式、怪物、首领、难度，和每一段出什么怪（`STRETCHES`）。
+- `src/closeall/data.ts` 是角色、怪物、首领、难度的数字，和每一段出什么怪（`STRETCHES`）。
+- 每个角色的招式互不相同：`kits.ts` 写时间、范围、伤害（`chain` 地面一套，`lift` 挑空，`air` 空中，`dive` 砸下，`rush` 跑打，`OWN` 是钻地、抱摔这类特殊的），`looks.ts` 写每招用哪几张图和什么光。加角色两边都要写，不要共用别人的招。
+- 连招靠 `sim.ts` 的 `swing()`：打中以后下一招马上能接（`open`），没打中要等收招；定格时按的键不会过期。普通招能接绝活，绝活能接别的绝活。每次浮空里，砸地弹起、撞边弹回各一次，挑空第二次变低，受击越多落得越快，所以没有无限连，`test/closeall.mjs rules` 会查。
 - `sim.ts` 是规则，`foes.ts` 是怪物和首领，`bots.ts` 是队友。坐标是 x 左右、y 远近（越大越靠近镜头）、z 离地高度。状态是纯数据，存下来再读，结果完全一样。角色只通过 `Input` 行动，以后接联机不用改规则。
 - `moves.ts` 认搓招（下前、下上、下下）和判断打没打到。`render.ts` 画场景和角色，`foe-art.ts` 画怪物，不依赖规则，别的游戏也能用。
 - 主循环、按键、触屏、声音、存档、特效、角色图、镜头的震动和平滑都用 `src/engine/`。引擎还没有的留在游戏里：`pad.ts`（提前按、连按两下跑、方向记录）、`ground.ts`（有纵深的距离、互相推开、影子）、`view.ts`（锁住一段的镜头）。
-- 新动作图用 `node tools/heroes/draw.mjs /tmp/o --moves` 画，每个角色六张。加角色时先在 `tools/heroes/` 画这六张，再在 `data.ts` 和 `words.ts` 各加一条。
+- 被打、倒地这些图用 `node tools/heroes/draw.mjs /tmp/o --moves` 画，每个角色六张，“滚到底”也用。出招的图更大（104×88），姿势写在 `tools/heroes/fight.mjs`，用 `HERO=fox node tools/heroes/draw.mjs /tmp/o --fight` 画，`/tmp/o/fight.png` 是总览。加角色时先画这两种，再在 `data.ts`、`kits.ts`、`looks.ts`、`words.ts` 各加一条。
 - 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label`、`data-lines` 写的是它的键，方括号里的是按键。游戏名只写在最上面的 `NAME`。按键按位置认，所以法语说明写的是法语键盘上的字母（Z Q S D、A）。
 - 官网页面从 `web/closeall.html` 生成：`<html data-hall="games.html">` 时出现“全部游戏”链接。卡片录像用 `node tools/closeall/film.mjs <文件夹>` 重录，需要 ffmpeg。
+- 画面是夜里的深色网页。`night.ts` 画背景：天空、远处的窗口、发光的卡片和地面倒影，发光和模糊只画一次存成图片（Safari 的画布不能模糊），下一段的图在这一段打的时候每帧备一张。`light.ts` 画弧光、火花、裂纹和集中线。队友的光效调淡，出招提示画在光效上面。连续两秒低于每秒 42 帧就不画远处窗口和倒影。系统设了减少动态效果时不震动、不推近，闪白很淡。
 - 还没做：只有一关、4 个角色，没有联机。真手机、Safari 和真人难度没测，译文没请母语者校对。
 
 ## 组合键（合作打首领，独立小游戏）
@@ -486,6 +489,21 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 调平衡：`node tools/partners/balance.mjs [局数] [水平] [水平]`，每副牌换座位打两次。
 - 官网卡片的录像：`node tools/partners/film.mjs <文件夹> [语言]`，先要 `--partners` 构建。
 - 测试：`node test/partners.mjs`，加 `rules` 或 `page` 只跑一部分。
+
+## 空标签页（接龙合集）
+
+一个页面里的几种单人接龙，牌面和“谁是队友”共用 `src/content/cards.ts`。五种语言都写在 `words.ts`，外文名 Blank Tabs，译文没请母语者校对。已有十一种：经典（翻一张、翻三张）、蜘蛛（一、二、四种花色）、空当（4、3、2 个空位）、三峰、金字塔（牌堆三遍、一遍），以及只有一档的高尔夫、育空、蝎子、坎菲尔德、四十大盗、同花空当。
+
+- `node build.mjs --patience` 只生成 `dist-patience/`（`index.html` 和 `patience.js`），直接打开就能玩。
+- `src/patience/kit.ts` 是所有玩法共用的牌、牌堆、走法和 `Rules` 接口；`games/` 里一个文件一种玩法，只写规则和求解要用的估分。牌桌、拖动、提示、撤回、键盘、手柄和存档都在 `main.ts`，照 `Rules` 办事，不认识具体玩法（只有蜘蛛牌堆的叠法例外）。
+- 加一种玩法：在 `games/` 写一个 `Rules`，加在 `games/index.ts` 的最后（每日一局按排在第几算，插到中间会换掉别的玩法当天的牌），在 `words.ts` 每种语言的 `games` 写名字、难度和规则（开头的 `lead` 写着一共几种，也要改），跑牌池，再跑测试。首页的小图是按 `table()` 和第 1 局自动画的。
+- 牌池 `pool.ts` 记着每个局号在每档难度下有没有解出来，没解出来的不发。改了某种玩法的 `deal()`、规则或求解器，要重跑它：`node tools/patience/pool.mjs <玩法> <局数> [上限] [只算哪一档]`。现在用的是 klondike 1000 15000、pyramid 1000 20000、pyramid 8000 20000 1（只翻一遍的一档，能赢的只有四十分之一，所以局号要多）、spider 1000、peaks 2000、freecell 5000、golf 2000 60000、yukon 1000 15000、scorpion 4000 20000、canfield 1000 15000、forty 1600 20000、baker 3000 30000。上限不能大过该玩法的 `cap`，不然发出来的局页面自己解不开。
+- `solve.ts` 是求解器，分小份在主循环里跑，不用 Worker，所以放进受限的网页框里也能用。`can === false` 是搜完了所有走法，肯定赢不了；`null` 是到了上限，不知道，这时不提醒。蜘蛛太长，按 `beam` 每一步只留最好的 60 个局面，所以它几乎说不出“肯定赢不了”。玩法可以写 `lost()`，一眼看出已经输了的局面就不再往下搜，只能写绝对确定的：蝎子靠它（几张牌互相等着对方先走）才搜得动，十副里约有一副能赢。
+- 规则上的取舍：高尔夫的 A 和 K 不相连；蝎子排好的四条留在列里，不收走；坎菲尔德一次翻三张、不限次数，排好的一串能只搬一部分，书签里的第一张不能拿回来；四十大盗一次只搬一张，牌堆只有一遍。
+- 提示走的是求解器找到的那条路（`plan`），照着走不会来回绕。
+- 官网卡片的录像：`node tools/patience/film.mjs <文件夹> [语言]`，八秒，经典、三峰、蜘蛛各一段。官网用 `<html data-hall>` 写“返回列表”去的地址，这时语言跟着网页走，不显示语言按钮。
+- 存档每种玩法各记一局：局号和走过的每一步，打开时重走一遍；规则变了、对不上的会被丢掉。
+- 测试：`node test/patience.mjs`，加 `rules`、`mouse`、`win`、`words`、`keys`、`pad` 或 `touch` 只跑一部分；`words` 用五种语言在四种屏幕上找放不下的字，后面加语言、`win` 后面加玩法、`touch` 后面加设备名可以只跑一份，几份能同时跑；`win` 照提示把每种玩法的每档难度玩到赢。真手机、Safari 和真手柄没测过。
 
 ## 回到顶部（24 人往上爬竞速）
 
