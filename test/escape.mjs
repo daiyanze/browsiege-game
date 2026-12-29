@@ -1,5 +1,5 @@
 // The zombie escape: the rules on their own, then the page with a keyboard and on an emulated
-// phone. Needs `node build.mjs --escape` first. `rules`, `keys` or `touch` runs one part.
+// phone. Needs `node build.mjs --escape` first. `rules`, `guns`, `shop`, `keys`, `touch` or `deep` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
@@ -14,9 +14,11 @@ const check = (name, ok, extra = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`);
 };
 const load = async (f) => import('data:text/javascript;base64,' + Buffer.from((await build({ entryPoints: [f], bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
-const { Sim, HZ, idle } = await load('src/escape/sim.ts');
+const { Sim: Whole, HZ, idle, grounded, PIT } = await load('src/escape/sim.ts');
+// Without the time to get ready, which has its own part.
+const Sim = class extends Whole { constructor(seed, live, heroes, tide) { super(seed, live, heroes, tide, {}, 0); } };
 const { CAST, HEROES } = await load('src/escape/heroes.ts');
-const { STAGES, PAD } = await load('src/escape/map.ts');
+const { STAGES, PAD, STEP } = await load('src/escape/map.ts');
 
 // ---- rules ----
 if (part('rules')) {
@@ -48,7 +50,7 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
   // A popup next to somebody who stands still.
   const p = sim.s.people[0];
   sim.s.people.forEach((o) => { if (o !== p) { o.x = 600; o.y = 5000; } });
-  sim.s.popups = [{ id: 500, kind: 0, face: 1, x: p.x + 30, y: p.y, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 42, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0 }];
+  sim.s.popups = [{ id: 500, kind: 0, face: 1, x: p.x + 30, y: p.y, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 42, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(p.x + 30, p.y) }];
   for (let i = 0; i < HZ; i++) sim.step({});
   check('a claw turns a human into a zombie', !p.human);
   const h = sim.humans()[0];
@@ -95,7 +97,7 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
     for (const o of s.people) if (o.id) { o.human = false; o.down = 99; }
     const p = s.people[0];
     p.x = 600; p.y = 6200;
-    s.popups = [{ id: 500, kind: 2, face: 1, x: 630, y: 6200, ox: 630, oy: 6200, kx: 0, ky: 0, hp: 5000, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0.1, clawCd: 0, walk: 0 }];
+    s.popups = [{ id: 500, kind: 2, face: 1, x: 630, y: 6200, ox: 630, oy: 6200, kx: 0, ky: 0, hp: 5000, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0.1, clawCd: 0, walk: 0, ...grounded(630, 6200) }];
     for (let i = 0; i < steps; i++) { sim.step({ 0: input }); s.people.forEach((o) => { if (o.id) o.down = 99; }); }
     return [sim, p];
   };
@@ -108,6 +110,69 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
   for (let i = 0; i < 1.5 * HZ; i++) { run.step({ 0: { ...idle(), mx: 1 } }); rammed ||= run.events.some((e) => e.t === 'gift'); }
   check('the goat rams once it is running', rammed);
   check('the fox leaves a bait', fox.s.pals.some((q) => q.kind === 'mail'));
+}
+{
+  // Jumping: over a hole, onto a box, and what comes after.
+  const alone = (x, y, hero = 'badger') => {
+    const sim = new Sim(3, [0], { 0: hero });
+    sim.s.first = true;
+    sim.s.lurked = 9;
+    sim.direct = () => {};
+    for (const o of sim.s.people) if (o.id) { o.human = false; o.down = 1e9; o.x = 60; o.y = 60; }
+    const p = sim.s.people[0];
+    [p.x, p.y] = [x, y];
+    return [sim, p];
+  };
+  const go = (sim, secs, input) => { for (let i = 0; i < secs * HZ; i++) sim.step({ 0: { ...idle(), ...(typeof input === 'function' ? input() : input) } }); };
+  const foe = (kind, x, y, hp = 1e6) => ({ id: 500, kind, face: 1, x, y, ox: x, oy: y, kx: 0, ky: 0, hp, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(x, y) });
+  let [sim, p] = alone(600, 150 * 40);
+  go(sim, 1.5, { my: -1 });
+  check('nobody walks into a hole', p.y > 149 * 40 && !p.pit, p.y.toFixed(0));
+  go(sim, 1, () => ({ my: -1, jump: sim.ahead(p, 0, -1) === 'gap' }));
+  check('a jump gets over it', p.y < 148 * 40 && !p.pit && !p.off, p.y.toFixed(0));
+  // The wide hole, for the slowest.
+  const slow = [...CAST].sort((a, b) => HEROES[a].speed - HEROES[b].speed)[0];
+  [sim, p] = alone(22 * 40, 97 * 40, slow);
+  go(sim, 2.5, () => ({ my: -1, jump: sim.ahead(p, 0, -1) === 'gap' }));
+  check('even the slowest gets over the widest hole', p.y < 94 * 40 && !p.pit, `${slow} ${p.y.toFixed(0)}`);
+  [sim, p] = alone(600, 149 * 40 + 20);
+  sim.step({ 0: { ...idle(), jump: true } });
+  p.y = p.oy = 148 * 40 + 20;
+  go(sim, 0.7, {});
+  const fell = p.pit > 0;
+  go(sim, PIT, {});
+  check('who falls in climbs out where they were', fell && !p.pit && p.y > 149 * 40, `${fell} ${p.y.toFixed(0)}`);
+  [sim, p] = alone(440, 127 * 40);
+  go(sim, 1, { my: -1 });
+  const below = p.y;
+  go(sim, 1, () => ({ my: -1, jump: sim.ahead(p, 0, -1) === 'up' && p.y > 126 * 40 }));
+  check('a jump gets onto a box, feet do not', below > 126 * 40 && Math.abs(sim.level(440, 5000) - STEP) < 0.1 && p.y < below - 40, `${below.toFixed(0)} ${p.y.toFixed(0)}`);
+  // Up there a zombie has to climb before it can bite, but bite it will, every kind of it.
+  const last = [0, 1, 2].map((kind) => {
+    const [sim, p] = alone(440, 5000);
+    p.up = STEP;
+    sim.s.popups = [foe(kind, 440, 5000 + 90)];
+    let t = 0;
+    while (p.human && t < 15 * HZ) { sim.step({}); t++; }
+    return t / HZ;
+  });
+  check('nobody is safe on a box', last.every((t) => t > 0.8 && t < 15), last.map((t) => t.toFixed(1)).join(' '));
+  // On two boxes as well, and jumping on the spot does not help.
+  const [high, q] = alone(420, 63 * 40 + 20);
+  q.up = 2 * STEP;
+  high.s.popups = [foe(0, 420, 67 * 40)];
+  go(high, 15, {});
+  check('nor on two of them', !q.human);
+  const [hops, r] = alone(600, 131.5 * 40 - 120);
+  [r.x, r.y] = [600, 126.8 * 40];
+  hops.s.popups = [foe(0, 600, 126.8 * 40 - 100)];
+  go(hops, 6, { jump: true });
+  check('nor by jumping on the spot', !r.human);
+  // Zombies follow over holes.
+  const [far, v] = alone(600, 151 * 40);
+  far.s.popups = [foe(0, 600, 146 * 40)];
+  go(far, 10, {});
+  check('zombies jump over holes', !v.human);
 }
 {
   // Wings carry over a block and no further than they should.
@@ -150,13 +215,104 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
 }
 }
 
+// ---- guns ----
+if (part('guns')) {
+  const { GUNS, KINDS, FOUND, PIN } = await load('src/escape/guns.ts');
+  const lie = (seed) => new Sim(seed, []).s.pickups.map((k) => k.kind).filter((k) => FOUND.includes(k));
+  check('ten different guns lie about, others in each round', new Set(lie(1)).size === 10 && lie(1).length === 10 && lie(1).join() !== lie(2).join());
+  const foe = (id, x, y, hp = 1e5) => ({ id, kind: 0, face: 1, x, y, ox: x, oy: y, kx: 0, ky: 0, hp, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 9, walk: 0, ...grounded(x, y) });
+  const range = (gun, foes, secs, fire = true) => {
+    const sim = new Sim(3, [0], { 0: 'badger' });
+    sim.s.first = true;
+    sim.s.pickups = [];
+    sim.direct = () => {};
+    for (const o of sim.s.people) if (o.id) { o.human = false; o.down = 1e9; o.x = 60; o.y = 60; }
+    const p = sim.s.people[0];
+    Object.assign(p, { x: 600, y: 6100, gun, ammo: GUNS[gun].mag });
+    sim.s.popups = foes.map(([x, y], n) => foe(500 + n, 600 + x, 6100 + y));
+    const all = [...sim.s.popups];
+    // They are to stand still.
+    for (let i = 0; i < secs * HZ; i++) { all.forEach((z) => (z.ice = 9)); sim.step({ 0: { ...idle(), aim: 0, fire } }); }
+    return { sim, p, lost: all.map((z) => 1e5 - z.hp), all };
+  };
+  for (const k of KINDS) {
+    const { sim, lost } = range(k, [[GUNS[k].near || k === 'pinMine' ? 48 : 95, 0]], 2.2);
+    check(`${k} hurts what is in front`, lost[0] > 0 && !/NaN/.test(JSON.stringify(sim.s)) && Sim.load(sim.save()).save() === sim.save(), lost[0].toFixed(0));
+  }
+  check('the beam goes through', range('loadBeam', [[60, 0], [120, 0], [180, 0]], 0.1).lost.every((v) => v > 30));
+  check('the dart comes back', range('dart', [[110, 0]], 1.1).lost[0] > 2 * 0.9 * GUNS.dart.dmg);
+  check('a rocket takes those around with it', range('rocket', [[120, 0], [130, 45]], 0.5).lost.every((v) => v > 20));
+  check('hammer and router reach behind', ['hammer', 'wifiRouter'].every((k) => range(k, [[-50, 0]], 0.3).lost[0] > 0));
+  check('the saw does not', range('scrollSaw', [[-50, 0]], 0.5).lost[0] === 0);
+  check('the lag gun slows', range('lagGun', [[100, 0]], 0.3).all[0].mire > 1);
+  const pins = range('pinMine', [], 12).sim.s.bolts.filter((b) => b.kind === 'pin').length;
+  check('no more pins than allowed', pins === PIN.most, pins);
+}
+
+// ---- bytes and the shop ----
+if (part('shop')) {
+  const { PRICES, SHELVES, PREP, DROPS } = await load('src/escape/shop.ts');
+  const { GUNS } = await load('src/escape/guns.ts');
+  const make = (bytes, seed = 3) => new Whole(seed, [0], { 0: 'badger' }, undefined, { 0: bytes });
+  const run = (sim, n, more = {}) => { for (let i = 0; i < n; i++) sim.step({ 0: { ...idle(), ...more } }); };
+  let sim = make(500);
+  let p = sim.s.people[0];
+  run(sim, 5 * HZ, { my: -1 });
+  check('nobody gets out before the door opens', p.y > 152 * 40 && sim.s.prep > 14 && !sim.s.first, `${p.y.toFixed(0)}`);
+  run(sim, 1, { buy: 'smg' });
+  check('buying costs bytes', p.gun === 'smg' && p.ammo === GUNS.smg.mag && p.bytes === 500 - PRICES.smg);
+  run(sim, 1, { buy: 'endless' });
+  check('changing one\u2019s mind gives the price back', p.gun === 'endless' && p.bytes === 500 - PRICES.endless);
+  run(sim, 1, { buy: 'flooder' });
+  check('nothing without the bytes for it', p.gun === 'endless' && p.bytes === 500 - PRICES.endless);
+  const twin = Whole.load(sim.save());
+  while (sim.s.prep) { sim.step({}); twin.step({}); }
+  check(`the door opens after ${PREP} seconds`, Math.abs(sim.s.tick / HZ - PREP) < 0.1 && sim.save() === twin.save(), (sim.s.tick / HZ).toFixed(2));
+  run(sim, 1, { buy: 'pinMine' });
+  check('and the shop shuts', p.gun === 'endless');
+  run(sim, 13 * HZ, { mx: 0, my: -1 });
+  check('the first one turns some time after that', !sim.s.first);
+  run(sim, 1.2 * HZ);
+  check('and not later', sim.s.first);
+  sim = make(9999);
+  p = sim.s.people[0];
+  for (const k of SHELVES) { run(sim, 1, { buy: k }); if (p.gun !== k && p.item !== k) check(`${k} can be bought`, false); }
+  check('everything on the shelves can be bought', p.bytes === 9999 - p.paid[0] - p.paid[1]);
+  run(sim, 1, { ready: true });
+  check('being ready opens the door at once', !sim.s.prep && sim.s.tick < HZ);
+  const mates = [1, 2, 3, 4, 5].flatMap((n) => { const q = make(0, n); run(q, PREP * HZ + 5); return q.s.people.slice(1); });
+  const with2 = mates.filter((q) => q.gun !== 'rifle').length;
+  check('some teammates buy as well, for close up none', with2 > 10 && with2 < 50 && !mates.some((q) => GUNS[q.gun].near || q.bytes < 0), `${with2} of 55`);
+  // A popup goes down some way off; walking there picks the bytes up.
+  sim = new Sim(3, [0], { 0: 'badger' });
+  p = sim.s.people[0];
+  for (const o of sim.s.people) if (o.id) { o.x = 60; o.y = 60; o.human = false; o.down = 1e9; }
+  sim.direct = () => {};
+  Object.assign(p, { x: 600, y: 6100 });
+  const z = { id: 500, kind: 2, face: 1, x: 600, y: 5900, ox: 600, oy: 5900, kx: 0, ky: 0, hp: 1, slow: 0, ice: 9, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 9, walk: 0, ...grounded(600, 5900) };
+  sim.s.popups = [z];
+  sim.hurt(z, 5, 0, 0, p);
+  run(sim, HZ);
+  check('a zombie leaves bytes behind', sim.s.bytes.length === 1 && p.bytes === 0);
+  p.y = 5990;
+  run(sim, HZ);
+  check('coming close picks them up', !sim.s.bytes.length && p.bytes === DROPS[2] && p.got === DROPS[2]);
+  // A grenade goes off among some of them.
+  p.item = 'nade';
+  sim.s.popups = [0, 1, 2].map((n) => ({ ...z, id: 600 + n, hp: 80, kind: 0, x: 690 + n * 20, y: 5990, ox: 690, oy: 5990, ...grounded(690, 5990) }));
+  run(sim, 1, { aim: 0, use: true });
+  run(sim, HZ);
+  check('the grenade blows up a crowd', !p.item && sim.s.popups.length === 0, sim.s.popups.length);
+}
+
 // ---- the page, in a frame as strict as any it will be shown in ----
 const server = createServer((q, r) => {
   const f = q.url.split('?')[0];
   if (f === '/') return r.writeHead(200, { 'content-type': 'text/html' }).end('<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe sandbox="allow-scripts" src="/index.html" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>');
   try { r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html' }).end(readFileSync('dist-escape' + f)); } catch { r.writeHead(404).end(); }
 }).listen(0);
-const browser = await chromium.launch();
+// The three-dimensional view needs a graphics card, or one made of software.
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function open(options) {
   const context = await browser.newContext(options);
@@ -182,6 +338,31 @@ try {
     check('the round has the chosen hero', (await game.evaluate(() => window.__escape.sim.s.people[0].hero)) === 'penguin');
     let a = await me();
     check('the button starts a round', a.mode === 'play' && a.tick < 60);
+    const till = () => game.evaluate(() => { const p = window.__escape.sim.s.people[0]; return { gun: p.gun, bytes: p.bytes, prep: window.__escape.sim.s.prep, open: !document.getElementById('shop').hidden, saved: window.__escape.purse }; });
+    let t = await till();
+    check('the shop is open, with something to spend', t.open && t.bytes === 300 && t.prep > 18);
+    await page.keyboard.press('d');
+    await page.keyboard.press('e');
+    await sleep(80);
+    t = await till();
+    check('keys choose and buy', t.gun === 'copyPaste' && t.bytes === 50, `${t.gun} ${t.bytes}`);
+    await page.screenshot({ path: 'test/out/89-escape-shop.png' });
+    await game.click('#shelves button:nth-child(3)');
+    await game.click('#buy');
+    await sleep(80);
+    t = await till();
+    check('so do clicks, with the first gun going back', t.gun === 'shotgun' && t.bytes === 100 && t.saved === 300, `${t.gun} ${t.bytes}`);
+    await page.keyboard.press('b');
+    await sleep(60);
+    check('B shuts the shop', !(await till()).open);
+    await page.keyboard.press('b');
+    await sleep(60);
+    check('and opens it', (await till()).open);
+    await game.click('#ready');
+    await sleep(100);
+    t = await till();
+    check('being ready starts the round, and only now the bytes are spent', !t.open && t.prep === 0 && t.saved === 100, t.saved);
+    await game.evaluate(() => { const p = window.__escape.sim.s.people[0]; p.gun = 'rifle'; p.ammo = 30; });
     await page.keyboard.down('d');
     await sleep(400);
     await page.keyboard.up('d');
@@ -194,10 +375,12 @@ try {
     b = await me();
     check('the mouse aims and fires', b.ammo < 30 && Math.abs(b.aim) < 0.5, `ammo ${b.ammo}`);
     await game.evaluate(() => (window.__escape.sim.s.people[0].item = 'wall'));
-    await page.keyboard.press('Space', { delay: 80 });
+    await page.keyboard.press('KeyE', { delay: 80 });
     await sleep(80);
     b = await me();
-    check('space uses the item', b.item === null && b.walls === 1);
+    check('E uses the item', b.item === null && b.walls === 1);
+    await page.keyboard.press('Space', { delay: 60 });
+    check('space jumps', (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 5);
     await page.screenshot({ path: 'test/out/90-escape-play.png' });
     await page.keyboard.press('Escape');
     a = await me();
@@ -209,16 +392,17 @@ try {
     check('and the button goes on', (await me()).tick > b.tick);
     await game.evaluate(() => { const s = window.__escape.sim; s.s.first = true; s.turn(s.s.people[0], 3, 'claw'); s.s.people[0].turn = 0.1; s.s.people[0].leapCd = 0; for (const p of s.s.people) if (p.id) p.y -= 900; });
     await sleep(400);
-    await page.keyboard.press('Space', { delay: 80 });
+    await page.keyboard.press('KeyE', { delay: 80 });
     await sleep(60);
     b = await me();
-    check('a zombie leaps with space', !b.human && b.leapCd > 3);
+    check('a zombie leaps with E', !b.human && b.leapCd > 3);
     await page.screenshot({ path: 'test/out/91-escape-zombie.png' });
     await game.evaluate(() => { for (const p of window.__escape.sim.s.people) p.human = false; });
     await game.waitForSelector('#done:not([hidden])', { timeout: 5000 });
     check('losing says so', (await game.textContent('#verdict')) === '全员感染');
     await page.screenshot({ path: 'test/out/92-escape-lost.png' });
     await game.click('#again');
+    await game.click('#ready');
     await game.evaluate(() => { const { sim } = window.__escape; const s = sim.s; s.first = true; s.stage = 3; s.phase = 'board'; s.board = 0.4; for (const p of s.people.slice(0, 5)) { p.x = 600; p.y = 340; } });
     await game.waitForSelector('#done:not([hidden])', { timeout: 6000 });
     check('getting away says so', (await game.textContent('#verdict')) === '撤离成功');
@@ -244,6 +428,13 @@ try {
     await tap('#leave');
     let a = await me();
     check(`${name}: the button starts a round`, a.mode === 'play');
+    check(`${name}: the whole shop fits on the screen`, await game.evaluate(() => { const c = document.getElementById('shop'); return !c.hidden && c.scrollHeight <= c.clientHeight + 1; }));
+    await tap('#shelves button:nth-child(3)');
+    await tap('#buy');
+    await page.screenshot({ path: `test/out/94-escape-shop${turn ? '-wide' : ''}.png` });
+    check(`${name}: taps buy`, await game.evaluate(() => window.__escape.sim.s.people[0].gun === 'shotgun'));
+    await tap('#ready');
+    await game.evaluate(() => { const p = window.__escape.sim.s.people[0]; p.gun = 'rifle'; p.ammo = 30; });
     await touch('touchStart', [[120, 280, 1]]);
     await touch('touchMove', [[170, 280, 1]]);
     await sleep(400);
@@ -259,13 +450,89 @@ try {
     b = await me();
     check(`${name}: the other thumb uses the item`, a.item === null && b.x > a.x + 8);
     // A popup in front of the gun, which has to find it alone.
-    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; for (const o of sim.s.people) if (o !== p) o.y -= 900; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0 }); });
+    await game.evaluate(() => { const { sim } = window.__escape; const p = sim.s.people[0]; p.ammo = 30; for (const o of sim.s.people) if (o !== p) o.y -= 900; sim.s.popups.push({ id: 900, kind: 2, face: 1, x: p.x, y: p.y + 110, ox: p.x, oy: p.y, kx: 0, ky: 0, hp: 900, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, up: 0, vup: 0, off: false, hopCd: 0, hx: 0, hy: 0, climb: 0, pit: 0, bx: p.x, by: p.y + 110 }); });
     await sleep(500);
     b = await me();
     check(`${name}: the gun fires by itself`, b.ammo < 30 && Math.sin(b.aim) > 0.7, `ammo ${b.ammo}, aim ${b.aim.toFixed(2)}`);
     await page.screenshot({ path: `test/out/95-escape-touch${turn ? '-wide' : ''}.png` });
     await touch('touchEnd', []);
+    // Thumbs have no key to jump: walking on does it.
+    const jumped = (x, y) => game.evaluate(([x, y]) => { const { sim } = window.__escape; const p = sim.s.people[0]; sim.s.popups = []; Object.assign(p, { x, y, ox: x, oy: y, up: 0, vup: 0, off: false, pit: 0, human: true, turn: 0 }); }, [x, y]);
+    await jumped(600, 149 * 40 + 30);
+    await touch('touchStart', [[150, 300, 3]]);
+    await touch('touchMove', [[150, 240, 3]]);
+    await sleep(1100);
+    b = await me();
+    check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));
+    await jumped(440, 126 * 40 + 24);
+    await sleep(450);
+    check(`${name}: walking against a box jumps onto it`, (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 20);
+    await touch('touchEnd', []);
     check(`${name}: nothing scrolls`, await game.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));
+    await context.close();
+  }
+  if (part('deep')) {
+    // With the clock turned by hand: a graphics card of software is slow.
+    const start = async (options, view) => {
+      const o = await open(options);
+      await o.game.evaluate(() => { document.getElementById('start').click(); });
+      await o.game.click(`[data-view=${view}]`);
+      await o.game.click('#leave');
+      await o.game.click('#ready');
+      return o;
+    };
+    const run = (game, n) => game.evaluate((n) => { for (let i = 0; i < n; i++) window.__escape.tick(1 / 60); const { sim, deep, mode, input } = window.__escape; const p = sim.s.people[0]; return { x: p.x, y: p.y, up: p.up, yaw: deep?.yaw, pitch: deep?.pitch, aim: p.aim, ammo: p.ammo, mode, mx: input.mx, my: input.my }; }, n);
+    for (const view of ['behind', 'eyes']) {
+      const { page, game, context } = await start({ viewport: { width: 900, height: 600 } }, view);
+      let a = await run(game, 1);
+      check(`${view}: a round starts in depth`, a.mode === 'play' && a.yaw !== undefined && await game.evaluate(() => getComputedStyle(document.getElementById('deep')).display === 'block'));
+      await page.mouse.move(450, 300);
+      a = await run(game, 1);
+      await page.mouse.move(570, 300, { steps: 6 });
+      let b = await run(game, 1);
+      check(`${view}: the mouse turns the view`, b.yaw > a.yaw + 0.15 && b.yaw < a.yaw + 0.6, (b.yaw - a.yaw).toFixed(2));
+      await page.keyboard.down('w');
+      a = await run(game, 1);
+      b = await run(game, 14);
+      await page.keyboard.up('w');
+      const way = Math.atan2(b.my, b.mx);
+      check(`${view}: W walks where one looks`, Math.abs(way - b.yaw) < 0.05 && b.y < a.y, `${way.toFixed(2)} ${b.yaw.toFixed(2)}`);
+      await page.mouse.down();
+      b = await run(game, 20);
+      await page.mouse.up();
+      check(`${view}: and shoots there`, b.ammo < 30 && Math.abs(b.aim - b.yaw) < 0.45, `${b.aim.toFixed(2)} ${b.yaw.toFixed(2)}`);
+      // The whole way with everything there is, for errors and for the time it takes.
+      const spent = await game.evaluate(() => {
+        const { sim, tick } = window.__escape;
+        sim.s.people[0].live = false;
+        let most = 0;
+        for (let i = 0; i < 24 && sim.s.phase !== 'over'; i++) { for (let k = 0; k < 420; k++) sim.step({}); tick(1 / 60); most = Math.max(most, sim.s.popups.length); }
+        return [sim.s.stage, most];
+      });
+      check(`${view}: a whole round goes by`, spent[0] > 0, spent.join(' '));
+      await context.close();
+    }
+    const { page, game, context } = await start(devices['iPhone 13'], 'behind');
+    const cdp = await context.newCDPSession(page);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
+    let a = await run(game, 1);
+    await touch('touchStart', [[300, 400, 1]]);
+    await touch('touchMove', [[340, 400, 1]]);
+    let b = await run(game, 1);
+    check('touch: the right thumb looks around', b.yaw > a.yaw + 0.2 && Math.hypot(b.mx, b.my) < 0.01, (b.yaw - a.yaw).toFixed(2));
+    await touch('touchEnd', []);
+    await touch('touchStart', [[90, 420, 2]]);
+    await touch('touchMove', [[90, 370, 2]]);
+    a = await run(game, 1);
+    b = await run(game, 12);
+    check('touch: the left one walks', Math.hypot(b.x - a.x, b.y - a.y) > 15 && Math.abs(Math.atan2(b.my, b.mx) - b.yaw) < 0.05);
+    await game.evaluate(() => { const { sim } = window.__escape; const hop = sim.hop.bind(sim); window.hops = 0; sim.hop = (p, ...a) => { if (p.id === 0) window.hops++; return hop(p, ...a); }; });
+    await touch('touchStart', [[90, 370, 2], [310, 420, 3]]);
+    await touch('touchEnd', []);
+    await run(game, 5);
+    const hops = await game.evaluate(() => window.hops);
+    check('touch: a tap jumps', hops > 0, hops);
+    await page.screenshot({ path: 'test/out/96-escape-deep-touch.png' });
     await context.close();
   }
 } finally {

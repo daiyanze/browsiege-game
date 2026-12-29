@@ -122,6 +122,6 @@ export function mail(g: Ctx, q: Pal, time: number): void {
 
 /** Dazed: stars going round. Marked: a red lens. */
 export function signs(g: Ctx, x: number, y: number, daze: number, mark: number, time: number): void {
-  if (daze > 0.05) for (let i = 0; i < 3; i++) { const a = time * 6 + (i * TAU) / 3; const [u, v] = [x + Math.cos(a) * 15, y + Math.sin(a) * 5]; box(g, INK, u - 4, v - 4, 8, 8); box(g, '#ffd447', u - 2.5, v - 2.5, 5, 5); }
+  if (daze > 0.05) for (let i = 0; i < 3; i++) { const a = time * 6 + (i * TAU) / 3; const [u, v] = [x + Math.cos(a) * 15, y + Math.sin(a) * 5]; box(g, INK, u - 4, v - 4, 8, 8); box(g, '#bfefff', u - 2.5, v - 2.5, 5, 5); }
   if (mark) { g.strokeStyle = '#ff3d4d'; g.lineWidth = 3; g.beginPath(); g.arc(x, y + 26, 21, 0, TAU); g.moveTo(x - 27, y + 26); g.lineTo(x - 15, y + 26); g.moveTo(x + 15, y + 26); g.lineTo(x + 27, y + 26); g.stroke(); }
 }
