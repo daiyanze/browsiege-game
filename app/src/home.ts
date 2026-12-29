@@ -44,10 +44,13 @@ void (async () => {
   root.dataset.looked = String(waiting);
 })();
 
-// The list is longer than the screen. Whoever comes back from a game finds it where they left it.
-const list = document.querySelector('main')!;
-list.scrollTop = Number(sessionStorage.getItem('list')) || 0;
-addEventListener('pagehide', () => sessionStorage.setItem('list', String(list.scrollTop)));
+// The list is longer than the screen. Whoever comes back from a game finds that game in the middle of it, also
+// when the phone is still turning back.
+for (const g of GAMES) document.getElementById(g.id)!.addEventListener('click', () => sessionStorage.setItem('played', g.id));
+const there = (): void => document.getElementById(sessionStorage.getItem('played') ?? '')?.scrollIntoView({ block: 'center' });
+there();
+addEventListener('resize', there);
+setTimeout(() => removeEventListener('resize', there), 3000);
 
 const pad = new Pad({}, () => true), menu = new Menu(pad, () => (root.classList.contains('up') ? document.body : null));
 let last = performance.now();
