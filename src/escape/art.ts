@@ -1,10 +1,12 @@
 // Pictures of the escape, drawn once into canvases: the team, the popups, the blocks of the page
 // and its ground. Sizes are in map pixels; `res` is how many canvas pixels go to one of them.
-import { BRIDGE, CELL, COLS, GAP, OPEN, PROPS, ROWS, STAGES, VOID, buildGrid, type Prop } from './map';
-
+import { BRIDGE, CELL, COLS, HOLES, OPEN, PROPS, ROWS, GATES, STEP, VOID, buildGrid, type Prop } from './map';
+import { armPic } from '../content/arms';
+import { FONT } from '../engine';
+import { fromShooter, shooterPic } from './arms';
+import type { GunKind } from './guns';
 import { T } from './words';
 
-export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
 export const SHEET = { w: 58, h: 68, ax: 28, ay: 64 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -108,19 +110,29 @@ export function popupArt(kind: number): HTMLCanvasElement[] {
   });
 }
 
-export function gunArt(kind: string): HTMLCanvasElement {
+export interface GunPic { img: HTMLCanvasElement; w: number; h: number }
+/** A gun as it is held, in map pixels, pointing right. Those from the popup tide bring their picture along. */
+export function gunArt(kind: GunKind): GunPic {
+  if (fromShooter(kind)) {
+    const img = shooterPic(kind);
+    return { img, w: img.width * 1.25, h: img.height * 1.25 };
+  }
+  if (kind !== 'rifle' && kind !== 'shotgun' && kind !== 'smg') {
+    const { img } = armPic(kind);
+    return { img, w: img.width * 1.4, h: img.height * 1.4 };
+  }
   const [c, g] = canvas(30, 12);
   if (kind === 'shotgun') paint(g, [['#1b1420', 0, 3, 28, 6], ['#b8653a', 1, 4, 7, 4], ['#8d97a8', 8, 4, 19, 2], ['#d18550', 15, 6, 6, 2], ['#1b1420', 7, 8, 3, 3]]);
   else if (kind === 'smg') paint(g, [['#1b1420', 0, 2, 27, 7], ['#ffd447', 1, 3, 5, 4], ['#596377', 6, 3, 14, 5], ['#aeb8c8', 20, 4, 6, 2], ['#1b1420', 11, 8, 6, 4], ['#ffd447', 12, 8, 4, 3]]);
   else paint(g, [['#1b1420', 0, 2, 29, 6], ['#e8483f', 1, 3, 6, 4], ['#dfe5ee', 7, 3, 12, 3], ['#8d97a8', 19, 4, 9, 2], ['#1b1420', 11, 7, 4, 4], ['#8d97a8', 12, 7, 2, 3]]);
-  return c;
+  return { img: c, w: 39, h: 15.6 };
 }
 
 // ---- the page -----------------------------------------------------------------------
-const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22, search: 20, comment: 26, ad: 42, chart: 30, cart: 38, text: 14, cookie: 26 };
+const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22, search: 20, comment: 26, ad: 42, chart: 30, cart: 38, text: 14, cookie: 26, box: 26, stair: 26 };
 
 export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasElement; h: number } {
-  const h = PROP_H[p.kind];
+  const h = p.up ? p.up * STEP : PROP_H[p.kind];
   const label = T.labels[p.label] || p.label;
   const w = p.w * CELL;
   const d = p.h * CELL;
@@ -133,6 +145,19 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
     g.fillRect(1, d + h - 7, w - 2, 5);
     g.fillStyle = top;
     g.beginPath(); g.roundRect(1, 1, w - 2, d - 1, r); g.fill();
+  };
+  // Whatever can be jumped on has a bright rim and small arrows on its front.
+  const steps = () => {
+    if (!p.up) return;
+    g.fillStyle = '#fff5dc';
+    g.fillRect(4, d - 4, w - 8, 3);
+    const n = Math.max(1, Math.round(w / 80));
+    for (let i = 0; i < n; i++) for (let q = 0; q < p.up; q++) {
+      const x = ((i + 0.5) * w) / n;
+      const y = d + 7 + q * STEP;
+      g.fillStyle = '#ffd447';
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 9, y + 9); g.lineTo(x + 3.5, y + 9); g.lineTo(x + 3.5, y + 14); g.lineTo(x - 3.5, y + 14); g.lineTo(x - 3.5, y + 9); g.lineTo(x - 9, y + 9); g.fill();
+    }
   };
   const text = (s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center', weight = 800) => {
     g.font = `${weight} ${size}px ${FONT}`;
@@ -197,10 +222,29 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
     text(T.cookie, 12, d / 2 + 1, 15, '#ffe9c7', 'left');
     g.fillStyle = '#ffcf33'; g.beginPath(); g.roundRect(w - 46, 9, 37, 22, 6); g.fill();
     text(T.ok, w - 27, 21, 14, '#4a2a1a');
+  } else if (p.kind === 'box') {
+    // Parcels, taped shut.
+    const [a, b] = p.up > 1 ? ['#e6b06f', '#a4683a'] : ['#d8995e', '#94582f'];
+    for (let c = 0; c < p.w; c += 2) for (let r = 0; r < p.h; r += 2) {
+      const bw = Math.min(2, p.w - c) * CELL;
+      const bd = Math.min(2, p.h - r) * CELL;
+      g.save(); g.translate(c * CELL, r * CELL);
+      g.fillStyle = b; g.beginPath(); g.roundRect(1, 4, bw - 2, bd + h - 5, 4); g.fill();
+      g.fillStyle = a; g.beginPath(); g.roundRect(1, 1, bw - 2, bd - 1, 4); g.fill();
+      g.fillStyle = '#f3d29b'; g.fillRect(bw / 2 - 5, 1, 10, bd - 1);
+      g.fillStyle = '#7a4524'; g.fillRect(bw / 2 - 5, bd, 10, h - 3);
+      g.restore();
+    }
+  } else if (p.kind === 'stair') {
+    face(p.up > 1 ? '#fffdf5' : '#e9dcc8', p.up > 1 ? '#bfae97' : '#a8957c', 2);
+    g.fillStyle = '#0000000f';
+    for (let x = 0; x < w; x += 80) g.fillRect(x, 1, 40, d - 2);
+    if (label) text(label, w / 2, d / 2 + 1, 19, '#6d5a50');
   } else {
     face('#8d6b88', '#4c3049');
     text(label, w / 2, d / 2 + 1, 17, '#fff2e0', 'center', 700);
   }
+  steps();
   return { img, h };
 }
 
@@ -253,11 +297,16 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
     if (v === VOID) {
       // Where the picture is missing: the checks of nothing, going down.
       for (let i = 0; i < 4; i++) { g.fillStyle = ((i & 1) ^ (i >> 1)) ? '#2a1638' : '#22112f'; g.fillRect(x * CELL + (i & 1) * 20, r * CELL + (i >> 1) * 20, 20, 20); }
-      if (r === GAP.r) { g.fillStyle = k.face; g.fillRect(x * CELL, r * CELL, CELL, 26); g.fillStyle = '#0005'; g.fillRect(x * CELL, r * CELL + 26, CELL, 14); }
+      if (grid[(r - 1) * COLS + x] !== VOID) { g.fillStyle = k.face; g.fillRect(x * CELL, r * CELL, CELL, 26); g.fillStyle = '#0005'; g.fillRect(x * CELL, r * CELL + 26, CELL, 14); }
     } else if (v === OPEN) {
       if (solid(x, r - 1)) { g.fillStyle = k.edge; g.fillRect(x * CELL, r * CELL, CELL, 9); }
       if (solid(x - 1, r)) { g.fillStyle = k.edge; g.fillRect(x * CELL, r * CELL, 6, CELL); }
-      if (r === GAP.r - 1 || r === GAP.r + GAP.h) { g.fillStyle = '#fff5dc88'; g.fillRect(x * CELL, r === GAP.r - 1 ? r * CELL + 34 : r * CELL, CELL, 6); }
+      const hole = (q: number) => HOLES.some((o) => q >= o.r && q < o.r + o.h && x >= o.c && x < o.c + o.w);
+      for (const [q, y] of [[r + 1, 34], [r - 1, 0]]) {
+        if (grid[q * COLS + x] !== VOID) continue;
+        g.fillStyle = hole(q) ? '#ffd447' : '#fff5dc88';
+        g.fillRect(x * CELL, r * CELL + y, CELL, 6);
+      }
     }
   }
   return c;
@@ -272,6 +321,6 @@ export function bridgeColor(c: number, r: number, q: number): string {
 export const PROP_CELLS = (() => {
   const m = new Uint8Array(COLS * ROWS);
   for (const p of PROPS) for (let r = p.r; r < p.r + p.h; r++) for (let c = p.c; c < p.c + p.w; c++) m[r * COLS + c] = 1;
-  for (const s of STAGES) if (s.gate) for (let r = s.gate.r; r < s.gate.r + s.gate.h; r++) for (let c = s.gate.c; c < s.gate.c + s.gate.w; c++) m[r * COLS + c] = 1;
+  for (const q of GATES) if (q) for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) m[r * COLS + c] = 1;
   return m;
 })();

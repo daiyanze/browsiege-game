@@ -5,11 +5,12 @@
 // effects), the player figure and the particle effects from the city through `TideHost`.
 // Everything that affects the outcome draws from one seeded generator; plain Math.random
 // is only used for looks.
-import { Block, COLORS, Particle, Pickup, angDiff, clamp, dist, footDist } from '../types';
+import { Block, COLORS, Pickup, angDiff, clamp, dist, footDist } from '../types';
 import { World } from '../world';
 import { HAND_Z, ModeLayer, PlayerView } from '../render';
 import { Input, Rng } from '../../engine';
-import { Sfx } from '../audio';
+import type { Sfx } from '../audio';
+import type { Flecks } from '../bits';
 import { Bridge, wordsOf } from '../mod/bridge';
 import {
   BLOCK_DMG, BOOSTS, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LATE_FROM, LEVEL_MULT, MAX_FOES, MAX_FOES_TOUCH, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
@@ -24,7 +25,8 @@ import { itemPic } from './icons';
 import { HeroAct, heroArt, portrait } from './heroes';
 import type { PlayerArt } from '../../pack';
 import type { Dir, PlayerPose } from '../sprites';
-import { T, dec, say } from '../../i18n/game';
+import { T, dec, pad, say } from '../../i18n/game';
+import type { Choice, Hand } from '../hand';
 import { Act, Card, Item, TideUi } from './ui';
 
 export interface TideHost {
@@ -42,9 +44,10 @@ export interface TideHost {
   time: number;
   world: World;
   player: PlayerView & { r: number };
-  particles: Particle[];
+  bits: Flecks;
   pickups: Pickup[];
   input: Input;
+  readonly hand: Hand;
   audio: Sfx;
   banner(big: string, sub: string, bad?: boolean): void;
   toast(text: string, tone?: 'good' | 'bad' | 'info' | 'gold'): void;
@@ -339,7 +342,7 @@ export class Tide implements ModeLayer {
     this.hp = this.maxHp = this.rules.player.hp;
     this.bytes = this.rules.tune.startBytes;
     this.mods = Bridge.needed(this.rules) ? new Bridge(this) : null;
-    this.ui = new TideUi(root, g.touch);
+    this.ui = new TideUi(root, g.touch, (code, shop, grid) => g.hand.screenCap(code, shop, grid));
     this.rng = new Rng(newSeed());
     this.fitArea();
     this.pickHero(g.hero);
@@ -642,7 +645,7 @@ export class Tide implements ModeLayer {
     if (pages > 1) this.keys.KeyQ = go(at + size);
     this.ui.screen({
       title: T.tide.title,
-      lead: this.g.touch ? T.tide.heroTap : say(T.tide.heroLead),
+      lead: pad ? say(T.pad.heroLead) : this.g.touch ? T.tide.heroTap : say(T.tide.heroLead),
       heroes: ids.slice(page * size, (page + 1) * size).map((id) => ({ id, pic: portrait(heroArt(id) || this.g.art), name: T.tide.heroes[id].name })),
       hero: { ...text, id: this.hero, cost: say(text.cost, { n: Math.round(HEROES[this.hero].damage * 100) + '%' }) },
       acts: [...(this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity, quiet: true }]), ...(pages > 1 ? [{ key: 'KeyQ', cap: 'Q', label: say(T.tide.heroPage, { n: page + 1, all: pages }), quiet: true }] : []), { key: 'KeyE', cap: 'E', label: T.tide.heroNext }],
@@ -668,7 +671,7 @@ export class Tide implements ModeLayer {
     starters.forEach((id, i) => (this.keys['Digit' + (i + 1)] = () => this.startRun(id)));
     this.ui.screen({
       title: T.tide.title,
-      lead: say(this.g.touch ? T.tide.touchLead : T.tide.pickLead),
+      lead: say(this.g.touch && !pad ? T.tide.touchLead : T.tide.pickLead),
       cards: starters.map((id, i) => ({ key: 'Digit' + (i + 1), tag: T.tide.weaponTag, tone: 'arm', level: 1, pic: this.armPic(id), name: this.weaponText(id).name, about: this.weaponText(id).about })),
       acts: [{ key: 'Escape', cap: T.esc, label: T.tide.otherHero, quiet: true }],
     });
@@ -881,6 +884,18 @@ export class Tide implements ModeLayer {
     return say(T.tide.slots, { n: this.arms.length, max: this.slots });
   }
 
+  /** What a gamepad can choose from, while cards are shown. */
+  choice(): Choice | null {
+    if (this.phase !== 'pick' && this.phase !== 'shop' && this.phase !== 'end') return null;
+    const { kind } = this.ui, shop = this.phase === 'shop';
+    return { id: kind + this.wave, ...this.ui.spots(), grid: 'ArrowLeft' in this.keys, shop, menu: shop };
+  }
+
+  /** What can be looked at in the pause menu. */
+  gearSpots(): HTMLElement[] {
+    return this.ui.gearSpots();
+  }
+
   /** The mouse or a finger is here while the game is paused. */
   point(x: number, y: number): void {
     this.ui.pointGear(x, y);
@@ -1053,7 +1068,7 @@ export class Tide implements ModeLayer {
   private movePlayer(dt: number): void {
     const inp = this.g.input;
     const p = this.g.player;
-    const push = inp.push();
+    const push = this.g.hand.walk() ?? inp.push();
     const mx = push ? push.x : (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
     const my = push ? push.y : (inp.down('KeyS', 'ArrowDown') ? 1 : 0) - (inp.down('KeyW', 'ArrowUp') ? 1 : 0);
     p.moving = mx !== 0 || my !== 0;
@@ -2064,8 +2079,8 @@ export class Tide implements ModeLayer {
   }
 
   number(x: number, y: number, text: string, color: string): void {
-    if (this.g.particles.length > 420) return;
-    this.g.particles.push({ kind: 'text', text, font: NUMBER_FONT, color, edge: '#0b0f1a', x, y, vx: 0, vy: -90, life: 0.55, max: 0.55, size: 0, rot: 0, vr: 0 });
+    if (this.g.bits.count > 420) return;
+    this.g.bits.add({ kind: 'text', word: text, font: NUMBER_FONT, color, edge: '#0b0f1a', x, y, vy: -90, t: 0.55, drag: 3 });
   }
 
   /** A foe a mod asked for. Not while the field is full. */

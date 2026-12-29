@@ -5,11 +5,15 @@
 // `node build.mjs --web` writes dist-web/, the popup tide on pages of our own, with mods.
 // `node build.mjs --unpack` writes only dist-unpack/, the shooter with the bomb.
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
-// `node build.mjs --hop` writes only dist-hop/, the sample that shows the engine on its own.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
+// `node build.mjs --closeall` writes only dist-closeall/, the side-scroller.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
 // `node build.mjs --app` writes only app/www/, the three games that the phone app carries. See app/README.md.
+// `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
+// `node build.mjs --football` writes only dist-football/, the football match.
+// `node build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
+// `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -231,7 +235,9 @@ async function makeWeb() {
   const out = 'dist-web';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && f !== 'web/escape.html' && f !== 'web/siege.html' && f !== 'web/unpack.html' && f !== 'web/combo.html' && f !== 'web/hop.html' && f !== 'web/brawl.html' });
+  // The games that have a build of their own.
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops)\.html$/;
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -256,41 +262,12 @@ async function makeEscape() {
     b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
     b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/escape/team.png'), loader: 'dataurl' }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/escape/main.ts'], outfile: `${out}/escape.js`, plugins: [team] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['src/escape/main.ts'], outfile: `${out}/escape.js`, plugins: [team] });
 }
 
 if (process.argv.includes('--escape')) {
   await makeEscape();
   console.log('built dist-escape');
-  process.exit();
-}
-
-// ---- the sample ---------------------------------------------------------------------
-// dist-hop/index.html is a page to try it on, dist-hop/extension/ starts it on any other page.
-async function makeHop() {
-  const out = 'dist-hop';
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(`${out}/extension`, { recursive: true });
-  const res = await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, charset: 'utf8', legalComments: 'none', logLevel: 'warning', entryPoints: ['src/samples/hop/main.ts'], write: false });
-  const script = res.outputFiles[0].text;
-  const cloud = (hue, sat, w, h) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="hsl(${hue},${sat}%,66%)"/><g fill="#fff" fill-opacity=".92"><ellipse cx="${w * 0.5}" cy="${h * 0.62}" rx="${w * 0.32}" ry="${h * 0.15}"/><circle cx="${w * 0.4}" cy="${h * 0.5}" r="${h * 0.18}"/><circle cx="${w * 0.56}" cy="${h * 0.44}" r="${h * 0.22}"/></g></svg>`)}`;
-  const page = readFileSync('web/hop.html', 'utf8')
-    .replace(/\{\{pic:([\d,]+)\}\}/g, (_, n) => cloud(...n.split(',').map(Number)))
-    .replace('{{script}}', () => script.trim().replace(/<\/script/gi, '<\\/script'));
-  writeFileSync(`${out}/index.html`, page);
-  const ext = `${out}/extension`;
-  writeFileSync(`${ext}/hop.js`, script);
-  writeFileSync(`${ext}/background.js`, "chrome.action.onClicked.addListener((tab) => chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['hop.js'] }).catch(() => {}));\n");
-  cpSync('assets/icons/icon-128.png', `${ext}/icon128.png`);
-  writeFileSync(`${ext}/manifest.json`, JSON.stringify({
-    manifest_version: 3, name: '网页跳平台（引擎样例）', version: '0.1.0', minimum_chrome_version: '111',
-    permissions: ['activeTab', 'scripting'], background: { service_worker: 'background.js' }, action: { default_title: '开始或退出' }, icons: { 128: 'icon128.png' },
-  }, null, 2) + '\n');
-}
-
-if (process.argv.includes('--hop')) {
-  await makeHop();
-  console.log('built dist-hop');
   process.exit();
 }
 
@@ -423,6 +400,123 @@ async function makeApp() {
   page('index.html', readFileSync('app/web/index.html', 'utf8').replace(/\{\{(\w+)\}\}/g, (_, g) => cast[g].map((id) => face(id)).join('')));
   if (app.test) await build({ ...common, entryPoints: ['app/test/selftest.ts'], outfile: `${out}/selftest.js`, define: { APP: JSON.stringify(app) } });
   return out;
+}
+
+// ---- the side-scroller ----------------------------------------------------------------
+// Another game of its own, with the animals from the side: how they stand and the moves tools/heroes/moves.mjs adds.
+async function makeCloseall() {
+  const out = 'dist-closeall';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/closeall.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/closeall/data.ts'], bundle: true, format: 'esm', write: false });
+  const { HEROES, POSES } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const png = (id, side, n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${side}-${n}.png`).toString('base64')}`;
+  // The badger's key can be read from both sides, the others are mirrored.
+  const pictures = Object.fromEntries(HEROES.map((id) => [id, (id === 'badger' ? ['right', 'left'] : ['right']).flatMap((side) => POSES.map((n) => png(id, side, n)))]));
+  const fighters = { name: 'fighters', setup(b) {
+    b.onResolve({ filter: /^virtual:fighters$/ }, () => ({ path: 'fighters', namespace: 'fighters' }));
+    b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/closeall/main.ts'], outfile: `${out}/closeall.js`, plugins: [fighters] });
+}
+
+if (process.argv.includes('--closeall')) {
+  await makeCloseall();
+  console.log('built dist-closeall');
+  process.exit();
+}
+
+// ---- the shooter ----------------------------------------------------------------
+// A game of its own. Its heroes have poses without a weapon, drawn by tools/run/draw.mjs.
+async function makeRun() {
+  const out = 'dist-run';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/run.html', `${out}/index.html`);
+  const png = (f) => `data:image/png;base64,${readFileSync(f).toString('base64')}`;
+  // The order is POSES in src/run/render.ts. The blow is the one everybody has already.
+  const poses = ['stand', 'run-0', 'run-1', 'run-2', 'run-3', 'crouch', 'air', 'throw', 'down'];
+  const pictures = {
+    heroes: Object.fromEntries(['badger', 'kangaroo', 'gorilla', 'fox'].map((id) => [id, [...poses.map((p) => png(`assets/run/${id}/${p}.png`)), png(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/right-hit.png`)]])),
+    captives: Object.fromEntries(['panda', 'frog', 'rabbit', 'owl'].map((id) => [id, png(`assets/heroes/${id}/down-0.png`)])),
+  };
+  const runners = { name: 'runners', setup(b) {
+    b.onResolve({ filter: /^virtual:runners$/ }, () => ({ path: 'runners', namespace: 'runners' }));
+    b.onLoad({ filter: /.*/, namespace: 'runners' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/run/main.ts'], outfile: `${out}/run.js`, plugins: [runners] });
+}
+
+if (process.argv.includes('--run')) {
+  await makeRun();
+  console.log('built dist-run');
+  process.exit();
+}
+
+// ---- the football -----------------------------------------------------------------
+// A game of its own. Most pictures come from the heroes' folders, those of kicking and sliding from its own.
+async function makeFootball() {
+  const out = 'dist-football';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/football.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/football/data.ts'], bundle: true, format: 'esm', write: false });
+  const { TEAMS, LOOKS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const file = (id, look) => { const own = `assets/football/${id}/${look}.png`; return existsSync(own) ? own : `assets/heroes/${id}/${look}.png`; };
+  const pictures = Object.fromEntries(TEAMS.flat().map((id) => [id, LOOKS.map((look) => readFileSync(file(id, look)).toString('base64'))]));
+  const players = { name: 'players', setup(b) {
+    b.onResolve({ filter: /^virtual:players$/ }, () => ({ path: 'players', namespace: 'players' }));
+    b.onLoad({ filter: /.*/, namespace: 'players' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/football/main.ts'], outfile: `${out}/football.js`, plugins: [players] });
+}
+
+if (process.argv.includes('--football')) {
+  await makeFootball();
+  console.log('built dist-football');
+  process.exit();
+}
+
+// ---- the basketball ---------------------------------------------------------------
+// A game of its own on the engine. Its players are the heroes with empty hands, from assets/hoops.
+async function makeHoops() {
+  const out = 'dist-hoops';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/hoops.html', `${out}/index.html`);
+  const pictures = Object.fromEntries(readdirSync('assets/hoops').map((id) => [id, ['down', 'right', 'up'].flatMap((d) => [0, 1, 2].map((n) => `data:image/png;base64,${readFileSync(`assets/hoops/${id}/${d}-${n}.png`).toString('base64')}`))]));
+  const players = { name: 'players', setup(b) {
+    b.onResolve({ filter: /^virtual:players$/ }, () => ({ path: 'players', namespace: 'players' }));
+    b.onLoad({ filter: /.*/, namespace: 'players' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/hoops/main.ts'], outfile: `${out}/hoops.js`, plugins: [players] });
+}
+
+if (process.argv.includes('--hoops')) {
+  await makeHoops();
+  console.log('built dist-hoops');
+  process.exit();
+}
+
+// ---- the busy line ---------------------------------------------------------------
+// 32 against 32 over five points. It shares the team and the weapons with the unpacking.
+async function makeBusyline() {
+  const out = 'dist-busyline';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/busyline.html', `${out}/index.html`);
+  const team = { name: 'team', setup(b) {
+    b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
+    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/escape/team.png'), loader: 'dataurl' }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['src/busyline/main.ts'], outfile: `${out}/busyline.js`, plugins: [team] });
+}
+
+if (process.argv.includes('--busyline')) {
+  await makeBusyline();
+  console.log('built dist-busyline');
+  process.exit();
 }
 
 genPlayerArt();

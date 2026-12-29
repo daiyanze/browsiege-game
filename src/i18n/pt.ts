@@ -408,6 +408,21 @@ export const game: GameText = {
     },
     banners: ['90% OFF! CORRE', 'VOCÊ GANHOU!', 'BRINDE AQUI!'],
   },
+  pad: {
+    cityStart: 'Capítulo {n} · Aperte {view} para ver os controles',
+    carBurning: 'O carro vai explodir! Aperte {north} para pular!',
+    newMission: '✉ Você recebeu uma mensagem. Aperte {up} para ler',
+    helpLines: [
+      '{move} para andar, até o fim para correr. Mire com {rstick} e ataque com {r2}.',
+      '{l1} {r1} para trocar de arma. {north} para entrar no carro e sair dele. No carro, {r2} acelera, {l2} freia e dá ré, {east} é o freio de mão.',
+      '{south} para interagir: links são acessos à rodovia, botões são máquinas de venda, campos são cofres.',
+      '{up} para ler as missões. Imagens, títulos e botões podem ser demolidos, e as palavras saem voando.',
+    ],
+    helpDim: 'O estrago é só um efeito visual. Nada é clicado nem enviado de verdade. Aperte {menu} para pausar ou para sair e restaurar a página.',
+    heroNote: 'Aqui só muda a aparência. Os truques valem na Maré de pop-ups. Troque com {move}.',
+    heroLead: 'Escolha um herói. Troque com {move}:',
+    itemTip: 'Vá até um item para ver o que ele faz',
+  },
 };
 
 export const options: OptionsText = {

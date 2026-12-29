@@ -25,13 +25,13 @@ try {
   await page.evaluate(() => {
     const g = window.__browsiege;
     g.close();
-    cancelAnimationFrame(g.raf);
+    g.loop.stop();
     g.audio.muted = true;
     g.startTide();
     const t = g.layer;
     const step = (secs) => {
       for (let i = Math.round(secs * 60); i > 0; i--) {
-        g.updateParticles(1 / 60);
+        g.bits.clear();
         t.update(1 / 60);
       }
     };

@@ -1,7 +1,7 @@
 // Panels of the popup tide: health, wave clock, weapon slots, and the card screens
 // (starting weapon, shop, result). They live in the HUD's shadow root.
 
-import { T, lang, say } from '../../i18n/game';
+import { T, lang, pad, say } from '../../i18n/game';
 import { STICK_R, Stick } from '../../engine';
 import { Pic } from './art';
 import { LEVEL_COLORS } from './data';
@@ -308,8 +308,11 @@ export class TideUi {
   private heart: HTMLCanvasElement | null = null;
   private kit: Hot[] = [];
   private shownAt = 0;
+  /** Another one for every kind of screen, and where a choice begins there. */
+  kind = '';
+  private start: HTMLElement | undefined;
 
-  constructor(private root: HTMLElement, private touch = false) {
+  constructor(private root: HTMLElement, private touch = false, private caps: (code: string, shop: boolean, grid: boolean) => { cap: string; always: boolean } | null = () => null) {
     this.style.textContent = touch ? CSS + TOUCH_CSS : CSS;
     root.appendChild(this.style);
     root.classList.add('tide');
@@ -449,6 +452,14 @@ export class TideUi {
   screen(s: Screen | null): void {
     if (s && !this.screenEl.classList.contains('on')) this.shownAt = performance.now();
     this.hot = [];
+    this.kind = !s ? '' : s.heroes ? 'heroes' : s.cards ? (s.items ? 'shop' : 'arms') : s.stats ? 'sheet' : 'end';
+    this.start = undefined;
+    const cap = (e: HTMLElement, code: string, plain: string) => {
+      const b = this.caps(code, this.kind === 'shop' || this.kind === 'sheet', this.kind === 'heroes');
+      const k = e.appendChild(document.createElement('kbd'));
+      k.textContent = b?.cap ?? plain;
+      if (b && !b.always) k.className = 'if';
+    };
     this.screenEl.textContent = '';
     this.screenEl.classList.toggle('on', !!s);
     if (!s) return;
@@ -480,7 +491,7 @@ export class TideUi {
       s.cards.forEach((k) => {
         const e = div(`card ${k.tone}${k.off ? ' off' : ''}${k.pic ? ' pic' : ''}${k.tier === undefined ? '' : ' t' + k.tier}${k.level ? ' l' + k.level : ''}`, cards);
         const top = div('top', e);
-        top.appendChild(document.createElement('kbd')).textContent = k.key.replace('Digit', '');
+        cap(top, k.key, k.key.replace('Digit', ''));
         div('', top, k.tag);
         if (k.pic) {
           const box = div('art', e);
@@ -511,10 +522,12 @@ export class TideUi {
     const acts = div('acts', box);
     for (const a of s.acts) {
       const e = div(`act${a.off ? ' off' : ''}${a.quiet ? ' quiet' : ''}`, acts);
-      e.appendChild(document.createElement('kbd')).textContent = a.cap;
+      cap(e, a.key, a.cap);
       e.append(' ' + a.label);
       if (!a.off) this.hot.push({ el: e, key: a.key });
     }
+    const by = (key: string) => this.hot.find((h) => h.key.startsWith(key))?.el;
+    this.start = by('Digit') ?? by(s.cards ? 'KeyE' : s.stats ? 'KeyT' : 'KeyR');
   }
 
   /** What an item does: the good in green, the price of it in red. */
@@ -552,7 +565,7 @@ export class TideUi {
     }
     if (shown.length < items.length) hot.push({ el: div('item t0', row, '+' + (items.length - shown.length)), key: 'KeyT' });
     if (!items.length && !weapons.length) return hot;
-    const tip = div('tip', box, this.touch ? T.tide.itemTap : T.tide.itemTip);
+    const tip = div('tip', box, pad ? T.pad.itemTip : this.touch ? T.tide.itemTap : T.tide.itemTip);
     for (const h of hot) h.tip = tip;
     const first = hot.find((h) => h.item && h.item.id === picked);
     if (first) this.tip(first);
@@ -566,6 +579,16 @@ export class TideUi {
     div('', e, hp);
     this.kit = this.items(e, items, false, undefined, weapons);
     return e;
+  }
+
+  /** Everything that can be chosen on the card screen, and where to begin. */
+  spots(): { els: HTMLElement[]; first: HTMLElement | undefined } {
+    return { els: this.hot.map((h) => h.el), first: this.start ?? this.hot[0]?.el };
+  }
+
+  /** The things in the pause menu. */
+  gearSpots(): HTMLElement[] {
+    return this.kit.map((h) => h.el);
   }
 
   pointGear(x: number, y: number): void {

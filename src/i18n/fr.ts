@@ -408,6 +408,21 @@ export const game: GameText = {
     },
     banners: ['-90 % ! FONCE', 'TU AS GAGNÉ !', 'CADEAU ICI !'],
   },
+  pad: {
+    cityStart: 'Chapitre {n} · {view} pour voir les commandes',
+    carBurning: 'La voiture va exploser ! Saute avec {north} !',
+    newMission: '✉ Tu as un nouveau message. Appuie sur {up} pour le lire',
+    helpLines: [
+      '{move} pour marcher, à fond pour courir. Vise avec {rstick}, attaque avec {r2}.',
+      '{l1} {r1} pour changer d’arme. {north} pour monter en voiture ou en descendre. Au volant, {r2} accélère, {l2} freine et recule, {east} sert de frein à main.',
+      '{south} pour interagir : les liens sont des bretelles, les boutons des distributeurs, les champs des coffres.',
+      '{up} pour lire les missions reçues. Images, titres et boutons se démolissent, et les mots s’envolent.',
+    ],
+    helpDim: 'Les dégâts sont un simple effet visuel. Rien n’est vraiment cliqué ni envoyé. {menu} met en pause et permet de quitter en rétablissant la page.',
+    heroNote: 'Ici, seule l’apparence change. Leurs talents servent dans la Marée de pop-ups. Change avec {move}.',
+    heroLead: 'Choisis un héros. Change avec {move} :',
+    itemTip: 'Va sur un objet pour voir son effet',
+  },
 };
 
 export const options: OptionsText = {

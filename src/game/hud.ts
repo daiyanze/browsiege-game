@@ -50,6 +50,9 @@ const CSS = `
 .dialog .opts{margin-top:12px;display:flex;flex-direction:column;gap:5px}
 .dialog .opts div{color:#f2f5ff}
 .dialog .opts div.off{color:#5c6580}
+/* With a gamepad the choice is marked, and only what is marked shows a button. */
+.dialog .opts div.over{outline:2px solid #3df5ff;outline-offset:2px;background:#1a2338}
+.pads kbd.if{visibility:hidden}.pads .over kbd.if{visibility:visible}
 .shade{position:absolute;inset:0;background:rgba(5,8,16,.45);display:none}
 .map{left:14px;bottom:14px;padding:4px;line-height:0}
 .map canvas{display:block;image-rendering:pixelated}
@@ -133,6 +136,8 @@ export class Hud {
   private bannerTimer = 0;
   private mapW = 132;
   private mapH = 132;
+  /** What to write on key caps instead of these keys. Set while a gamepad is in use. */
+  caps: { city(key: string): string; screen(code: string, shop: boolean, grid: boolean): { cap: string; always: boolean } | null } | null = null;
 
   constructor(touch = false) {
     this.host = document.createElement('div');
@@ -172,7 +177,7 @@ export class Hud {
     this.dmText = el('div', 't', this.dm);
     const dmKey = el('div', 'k', this.dm);
     this.label(dmKey.appendChild(document.createTextNode('')), () => T.dmOpen[0]);
-    el('kbd', '', dmKey).textContent = 'T';
+    this.label(el('kbd', '', dmKey), () => this.caps?.city('T') ?? 'T');
     this.label(dmKey.appendChild(document.createTextNode('')), () => T.dmOpen[1]);
 
     this.toasts = el('div', 'toasts', root);
@@ -247,7 +252,7 @@ export class Hud {
       this.promptEl.textContent = '';
       if (!parts) return;
       parts.forEach((p, i) => {
-        if (i % 2) el('kbd', '', this.promptEl).textContent = p;
+        if (i % 2) el('kbd', '', this.promptEl).textContent = this.caps?.city(p) ?? p;
         else if (p) this.promptEl.append(p);
       });
     });
@@ -288,9 +293,23 @@ export class Hud {
     const opts = el('div', 'opts', d);
     for (const o of spec.opts) {
       const row = el('div', o.off ? 'off' : '', opts);
-      el('kbd', '', row).textContent = o.key;
+      const pad = this.caps?.screen(o.key.length > 1 ? 'Escape' : o.key, false, !!spec.wide);
+      el('kbd', pad && !pad.always ? 'if' : '', row).textContent = pad?.cap ?? o.key;
       row.append(' ' + o.label);
       if (!o.off) this.rows.push({ el: row, cap: o.key });
+    }
+  }
+
+  /** The lines of the dialog that can be chosen. */
+  options(): HTMLElement[] {
+    return this.rows.map((r) => r.el);
+  }
+
+  /** Marks the line at this point. */
+  mark(x: number, y: number): void {
+    for (const { el: row } of this.rows) {
+      const r = row.getBoundingClientRect();
+      row.classList.toggle('over', x >= r.left && x < r.right && y >= r.top && y < r.bottom);
     }
   }
 
