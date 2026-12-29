@@ -1,7 +1,7 @@
 // The page around a round: clock, keys, fingers, words. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
-import { Keys, Loop, Thumbs, keep, keepText, kept, keptText, onPress } from '../engine';
+import { Keys, Loop, Menu, Pad, Thumbs, keep, keepText, kept, keptText, onPress } from '../engine';
 import { Deep } from './deep';
 import { CAST, HEROES, type HeroId } from './heroes';
 import { Renderer, byteIcon, itemIcon } from './render';
@@ -42,6 +42,12 @@ const inside = () => view !== 'above' && !!deep;
 
 // ---- keys and mouse -------------------------------------------------------------
 type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'use' | 'reload';
+// Made before anything else listens, so that it always hears of the keyboard and the mouse.
+const pad = new Pad<'jump' | 'use' | 'reload' | 'fire'>({ south: 'jump', east: 'use', l2: 'use', west: 'reload', r2: 'fire' }, () => mode === 'play' && !shopping, (lost) => {
+  if (pad.active) { sound.wake(); touch = false; mouse.left = mouse.right = false; thumbs.clear(); }
+  labels();
+  if (lost && mode === 'play') pause();
+});
 const keys = new Keys<Action>({
   KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right',
   Space: 'jump', KeyE: 'use', KeyR: 'reload',
@@ -84,7 +90,7 @@ addEventListener('pointermove', (e) => {
 let locked = false;
 /** Frames may forbid it. Then the mouse still turns the view, and at the edges of the window it keeps turning. */
 function lock(): void {
-  if (touch || !inside() || document.pointerLockElement === stage || !stage.requestPointerLock) return;
+  if (touch || pad.active || !inside() || document.pointerLockElement === stage || !stage.requestPointerLock) return;
   try { (stage.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not here */ }
 }
 document.addEventListener('pointerlockchange', () => {
@@ -104,7 +110,7 @@ stage.addEventListener('pointerdown', (e) => {
   else mouse.left = true;
 });
 addEventListener('pointerup', (e) => { if (e.button === 2) mouse.right = false; else mouse.left = false; });
-const letGo = () => { keys.clear(); mouse.left = mouse.right = false; using = false; thumbs.clear(); };
+const letGo = () => { keys.clear(); pad.clear(); mouse.left = mouse.right = false; using = false; thumbs.clear(); };
 addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 
@@ -121,6 +127,38 @@ $('use').addEventListener('touchstart', (e) => { e.preventDefault(); sound.wake(
 for (const type of ['touchend', 'touchcancel'] as const) $('use').addEventListener(type, (e) => { e.preventDefault(); using = false; }, { passive: false });
 $('use').addEventListener('mousedown', () => (using = true));
 addEventListener('mouseup', () => (using = false));
+
+// ---- a gamepad ------------------------------------------------------------------------
+const menu = new Menu(pad, () => (mode === 'play' ? (shopping ? $('shop') : null) : $(mode === 'pick' ? 'cast' : mode === 'pause' ? 'paused' : mode)), () => {
+  if (mode === 'play') shop(false); else if (mode === 'pause') resume(); else if (mode === 'pick') leavePick();
+});
+/** Where the right stick last pointed, for the view from above. */
+let pointed: number | null = null;
+/** Slow near the middle, for small corrections. */
+const bend = (v: number) => Math.sign(v) * Math.abs(v) ** 1.7;
+const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+/** A stick is less exact than a mouse: a shot that nearly points at a zombie in range goes there. */
+function help(me: Sim['s']['people'][0], aim: number, within: number): number {
+  let best = aim, least = within;
+  if (me.human) for (const z of sim.zombies()) {
+    if (Math.hypot(z.x - me.x, z.y - me.y) > GUNS[me.gun].range) continue;
+    const a = Math.atan2(z.y - me.y, z.x - me.x), d = apart(a, aim);
+    if (d < least && sim.sees(me, z)) { least = d; best = a; }
+  }
+  return best;
+}
+function command(dt: number): void {
+  pad.read();
+  if (!pad.active) return;
+  if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : mode === 'pick' ? start() : undefined;
+  if (mode === 'play' && sim.s.prep) {
+    if (pad.pressed('north')) return shop(!shopping);
+    if (pad.pressed('view')) return ready();
+  }
+  if (mode !== 'play' || shopping) return menu.read(dt);
+  if (inside()) deep!.turn(bend(pad.right.x) * 3.4 * dt, bend(pad.right.y) * 1.9 * dt);
+  pointed = Math.hypot(pad.right.x, pad.right.y) > 0.3 ? Math.atan2(pad.right.y, pad.right.x) : null;
+}
 
 function read(): Input {
   const me = sim.s.people[0];
@@ -139,6 +177,7 @@ function read(): Input {
     const d = Math.hypot(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); input.mx = (dx / d) * v; input.my = (dy / d) * v; }
   }
+  if (pad.active) { input.mx = pad.left.x; input.my = pad.left.y; }
   if (inside()) {
     // Keys and stick are meant as seen from where the player looks.
     const [f, r] = [-input.my, input.mx];
@@ -147,7 +186,7 @@ function read(): Input {
     input.my = s * f + c * r;
     // With one thumb alone, walking to the side also turns.
     if (touch && !thumbs.aimed && stick && f > -0.5) deep!.turn(r * 0.022, 0);
-    if (!touch && !locked && mouse.x > 0) {
+    if (!touch && !pad.active && !locked && mouse.x > 0) {
       const edge = innerWidth * 0.12;
       deep!.turn(0.045 * (Math.max(0, 1 - (innerWidth - mouse.x) / edge) - Math.max(0, 1 - mouse.x / edge)), 0);
     }
@@ -164,7 +203,17 @@ function read(): Input {
     against = leg === 'up' ? against + 1 / HZ : 0;
     if (leg === 'gap' || against > 0.15) input.jump = true;
   }
-  if (touch) {
+  if (pad.active) {
+    input.fire = pad.down('fire');
+    input.use = pad.down('use') || (!me.human && input.fire);
+    input.reload = pad.down('reload');
+    input.jump = pad.down('jump');
+    const foe = me.human && !inside() && pointed === null ? sim.target(me) : null;
+    if (inside()) input.aim = help(me, deep!.aim(sim, me), 0.07);
+    else if (pointed !== null) input.aim = help(me, pointed, 0.2);
+    else if (foe) input.aim = Math.atan2(foe.y - me.y, foe.x - me.x);
+    else if (input.mx || input.my) input.aim = Math.atan2(input.my, input.mx);
+  } else if (touch) {
     // A thumb steers, the gun finds its own way.
     const foe = me.human ? sim.target(me) : null;
     if (foe) input.aim = Math.atan2(foe.y - me.y, foe.x - me.x);
@@ -207,6 +256,11 @@ function feed(line: string, a: [string, string], b?: [string, string]): void {
 }
 function labels(): void {
   document.body.classList.toggle('touch', touch);
+  document.body.classList.toggle('gamepad', pad.active);
+  if (!pad.active) return;
+  // Which button of the gamepad does the same as these.
+  for (const [id, b] of [['walk', 'north'], ['reopen', 'north'], ['ready', 'view'], ['set', 'view'], ['buy', 'yes'], ['leave', 'menu']] as const) $(id).dataset.key = pad.cap(b);
+  Array.from(document.querySelectorAll('#how .gp b')).forEach((b, n) => (b.textContent = pad.fill(T.padKeys[n][0])));
 }
 
 function hear(events: GameEvent[]): void {
@@ -234,7 +288,7 @@ function hear(events: GameEvent[]): void {
       else feed(T.fed.bite, [e.by < 0 ? T.popup : T.names[e.by], 'z'], [who, 'h']);
       if (p.id === 0) {
         turnedAt = [s.stage + 1, e.how === 'crash'];
-        banner(T.youTurned, touch ? T.youTurnedTouch : T.youTurnedKeys, 'bad', 4);
+        banner(T.youTurned, pad.active ? pad.fill(T.padTurned) : touch ? T.youTurnedTouch : T.youTurnedKeys, 'bad', 4);
         navigator.vibrate?.(200);
       }
     } else if (e.t === 'hold') { sound.play('hold'); banner(T.holds[e.stage][0], T.holds[e.stage][1]); }
@@ -274,7 +328,7 @@ function hud(): void {
   if (share >= 0) { $('fill').style.width = `${share * 100}%`; text('pct', s.phase === 'board' ? '' : `${Math.floor(share * 100)}%`); }
   $('gun').hidden = $('mine').hidden = !me.human;
   text('mine', `${T.heroes[me.hero][0]}  ${T.heroes[me.hero][1]}`);
-  if (!jumps && !touch && !wait && sim.ahead(me, input.mx, input.my)) { jumps = true; banner(T.jumpTip, T.jumpSub, 'good', 3); }
+  if (!jumps && !touch && !wait && sim.ahead(me, input.mx, input.my)) { jumps = true; banner(pad.active ? pad.fill(T.padJump) : T.jumpTip, T.jumpSub, 'good', 3); }
   if (me.human) text('gun', me.reload ? `${T.guns[me.gun]} ${T.reloading}` : GUNS[me.gun].mag ? `${T.guns[me.gun]} ${me.ammo} / ${GUNS[me.gun].mag}` : T.guns[me.gun]);
   const item = me.human ? me.item || '' : 'leap';
   if (item !== drawnItem) {
@@ -331,6 +385,8 @@ function shop(on: boolean): void {
   document.body.classList.toggle('shopping', on);
   stage.focus();
 }
+/** Back to the keys of the game. With a gamepad the focus stays where it is, because it shows what is chosen. */
+const settle = () => { if (!pad.active) stage.focus(); };
 function ready(): void { done = true; shop(false); }
 /** Puts a finger on something, and says what it is. */
 function look(k: Goods): void {
@@ -352,12 +408,14 @@ function shelves(): void {
     b.append(c, name, price);
     b.setAttribute('aria-label', `${nameOf(k)} ${PRICES[k]}`);
     // A second click on the same thing buys it.
-    b.addEventListener('click', () => { if (shelf === k) want = k; else look(k); stage.focus(); });
+    b.addEventListener('click', () => { if (shelf === k) want = k; else look(k); settle(); });
+    b.addEventListener('focus', () => { if (pad.active) look(k); });
     $('shelves').append(b);
   }
   Array.from($('shelves').children).forEach((b, n) => {
     const k = SHELVES[n];
     b.setAttribute('aria-pressed', String(k === shelf));
+    (b as HTMLElement).toggleAttribute('data-first', k === shelf);
     b.className = owns(me, k) ? 'own' : change(me, k) > me.bytes ? 'dear' : '';
   });
   goods($<HTMLCanvasElement>('thing').getContext('2d')!, shelf, 240, 120);
@@ -394,13 +452,16 @@ function pick(): void {
     name.textContent = T.heroes[h][0];
     b.setAttribute('aria-label', T.heroes[h][0]);
     b.append(c, name);
-    b.addEventListener('click', () => choose(h));
+    // With a gamepad the one in focus is chosen already, so a press is the way out.
+    b.addEventListener('click', () => { if (pad.active && hero === h) start(); else choose(h); });
+    b.addEventListener('focus', () => { if (pad.active) choose(h); });
     $('grid').append(b);
   }
   mode = 'pick';
   setView(view);
   choose(hero);
   show('cast');
+  if (pad.active) ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus();
 }
 function setView(v: View): void {
   view = v;
@@ -511,7 +572,7 @@ function finish(): void {
 
 // ---- the clock ----------------------------------------------------------------------------------
 const drift = { x: 600, y: 6200 };
-const loop = new Loop(tickFrame, HZ);
+const loop = new Loop((dt) => { command(dt); tickFrame(dt); }, HZ);
 function tickFrame(dt: number): void {
   if (mode !== 'pause') {
     // Once for each picture, however many steps it takes.
@@ -520,6 +581,7 @@ function tickFrame(dt: number): void {
     loop.steps(dt, () => {
       sim.step(mode === 'play' ? { 0: read() } : {});
       keys.flush();
+      pad.flush();
       art.take(sim, sim.events);
       hear(sim.events);
     });
@@ -544,7 +606,8 @@ function tickFrame(dt: number): void {
     focus = drift;
   }
   let look: [number, number] = [0, touch ? -20 : 0];
-  if (mode === 'play' && !touch) look = [(mouse.x - art.w / 2) / art.k * 0.14, (mouse.y - art.h / 2) / art.k * 0.14];
+  if (mode === 'play' && pad.active) look = [pad.right.x * 70, pad.right.y * 70];
+  else if (mode === 'play' && !touch) look = [(mouse.x - art.w / 2) / art.k * 0.14, (mouse.y - art.h / 2) / art.k * 0.14];
   art.draw(sim, mode === 'pause' ? 0 : dt, loop.between, focus, look);
   if (mode === 'play') hud();
 }
@@ -552,7 +615,7 @@ function tickFrame(dt: number): void {
 /** Puts the words of this language into the page. */
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
-  for (const [list, device] of [[T.keys, 'pc'], [T.fingers, 'ph']] as const) for (const [key, does] of list) {
+  for (const [list, device] of [[T.keys, 'pc'], [T.fingers, 'ph'], [T.padKeys, 'gp']] as const) for (const [key, does] of list) {
     const li = document.createElement('li');
     const b = document.createElement('b');
     li.className = device;
@@ -585,12 +648,12 @@ img.onload = () => {
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   art.reset(sim);
   labels();
-  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['again', start], ['resume', resume], ['restart', start], ['pause', pause], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; stage.focus(); }]] as const) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['again', start], ['resume', resume], ['restart', start], ['pause', pause], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; settle(); }]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   for (const b of Array.from(document.querySelectorAll<HTMLElement>('#views button'))) b.addEventListener('click', () => setView(b.dataset.view as View));
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__escape = {
-    get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, tick: tickFrame,
+    get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, tick: tickFrame, get view() { return view; }, get shopping() { return shopping; },
   };
   loop.start();
 };

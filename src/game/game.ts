@@ -17,7 +17,8 @@ import { HERO_IDS, Wardrobe } from './wardrobe';
 import type { HeroId } from './tide/data';
 import { heroArt } from './tide/heroes';
 import type { Dir, PlayerPose } from './sprites';
-import { T, ask, dec, lang, say, setLang } from '../i18n/game';
+import { T, ask, dec, lang, pad, say, setLang } from '../i18n/game';
+import { Choice, Hand, HandHost } from './hand';
 import { LANGS, LANG_NAMES, Lang, saveLang, watchLang } from '../i18n/lang';
 
 /** Hammer, pistol, rocket launcher. Their names are T.weapons. */
@@ -65,7 +66,7 @@ export interface OwnPage {
   modFailed(text: string): void;
 }
 
-export class Game implements Host, View, TideHost {
+export class Game implements Host, View, TideHost, HandHost {
   world = new World();
   time = 0;
   player = { x: 0, y: 0, r: PLAYER_ART.radius, angle: 0, walk: 0, moving: false, hitT: -9, dead: false, weapon: 1, fireT: -9, swingT: -9, car: null as Car | null, hp: 100, cd: 0 };
@@ -83,10 +84,11 @@ export class Game implements Host, View, TideHost {
   nextPortal: Block | null = null;
   layer: Tide | null = null;
 
-  private fx = new PageFx(NAME, `html.${NAME}-on,html.${NAME}-on *{cursor:crosshair !important;}`);
+  private fx = new PageFx(NAME, `html.${NAME}-on,html.${NAME}-on *{cursor:crosshair !important;}html.${NAME}-on.${NAME}-pad,html.${NAME}-on.${NAME}-pad *{cursor:none !important;}`);
   private renderer = new Renderer();
   private hud: Hud;
   input: Input;
+  readonly hand: Hand;
   audio = makeSfx();
   private missions = new Missions(this);
   private mode: 'loading' | 'play' | 'dead' = 'loading';
@@ -142,7 +144,40 @@ export class Game implements Host, View, TideHost {
     this.toHall = own?.toHall || null;
     this.hud = new Hud(this.touch);
     this.input = new Input(this.touch ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
+    // Before the input is attached, which lets nobody after it hear of the keys.
+    this.hand = new Hand(this);
     this.renderer.sprites.wear(art);
+  }
+
+  // ---- a gamepad ------------------------------------------------------------
+
+  get tiding(): boolean {
+    return !!this.layer;
+  }
+  get cross(): { x: number; y: number } | null {
+    return this.mode === 'play' ? this.hand.cross : null;
+  }
+  threats(): Npc[] {
+    return this.npcs.filter((n) => !n.dead && n.kind !== 'visitor' && n.kind !== 'bot');
+  }
+  choice(): Choice | null {
+    const d = this.dialogState;
+    if (!d) return this.layer?.choice() ?? null;
+    const els = this.hud.options();
+    return { id: 'dialog ' + d.spec.title, els: d.spec.extra && this.layer ? [...els, ...this.layer.gearSpots()] : els, first: els[0], grid: 'ArrowLeft' in d.keys, shop: false, menu: true };
+  }
+  handChanged(lost: boolean): void {
+    if (this.hand.active) this.audio.wake();
+    document.documentElement.classList.toggle(`${NAME}-pad`, this.hand.active);
+    this.hud.caps = this.hand.active ? { city: (key) => this.hand.cap(key), screen: (code, shop, grid) => this.hand.screenCap(code, shop, grid) } : null;
+    this.hud.root.classList.toggle('pads', this.hand.active);
+    this.hud.relabel();
+    if (this.mode === 'loading') return;
+    this.updateHud();
+    this.layer?.relabel();
+    if (this.dialogState) this.dialogState.again();
+    else if (lost && this.layer?.running) this.pauseTide();
+    else if (lost && !this.layer && this.mode === 'play') this.menu();
   }
 
   dress(art: PlayerArt | null): void {
@@ -231,6 +266,8 @@ export class Game implements Host, View, TideHost {
     this.stopHero();
     this.stopLang();
     this.input.detach();
+    this.hand.close();
+    document.documentElement.classList.remove(`${NAME}-pad`);
     this.fx.restore();
     this.world.dispose();
     this.hud.dispose();
@@ -252,6 +289,7 @@ export class Game implements Host, View, TideHost {
     this.fps += (1000 / Math.max(1, t0 - this.last) - this.fps) * 0.05;
     this.last = t0;
     this.bitTime = 0;
+    this.hand.read(dt);
     // A browser lets sound begin only after a key or a click. Touches do it themselves.
     if (!this.audio.muted && (this.input.pressed.size || this.input.clicked)) this.audio.wake();
     try {
@@ -292,7 +330,7 @@ export class Game implements Host, View, TideHost {
     this.missions.generate(hashStr(key), this.profile.chapter, () => this.city, already);
     this.nextPortal = null;
     this.profile.pages++;
-    this.hud.banner(this.city, already ? T.cityDone : say(T.cityStart, { n: this.profile.chapter }), false, 3200);
+    this.hud.banner(this.city, already ? T.cityDone : say(pad ? T.pad.cityStart : T.cityStart, { n: this.profile.chapter }), false, 3200);
     this.updateHud();
     if (first) {
       for (let i = 0; i < 6; i++) this.spawnWalker(true);
@@ -445,7 +483,7 @@ export class Game implements Host, View, TideHost {
       {
         tagline: T.paused,
         title: T.tide.name,
-        lines: [say(this.touch ? T.tide.touchPause : T.tide.pauseText)],
+        lines: [say(this.touch && !pad ? T.tide.touchPause : T.tide.pauseText)],
         extra: this.layer!.gear(),
         opts: [
           { key: 'E', label: T.tide.resume },
@@ -511,7 +549,8 @@ export class Game implements Host, View, TideHost {
   private dialogKeys(): void {
     const d = this.dialogState!;
     if (d.spec.extra) this.layer?.point(this.input.mouseX, this.input.mouseY);
-    if (this.solo && this.input.clicked) {
+    if (this.hand.active) this.hud.mark(this.input.mouseX, this.input.mouseY);
+    if ((this.solo || this.hand.active) && this.input.clicked) {
       const cap = this.hud.optionAt(this.input.mouseX, this.input.mouseY);
       const fn = cap && d.keys[cap.length > 1 ? 'Escape' : (cap >= '0' && cap <= '9' ? 'Digit' : 'Key') + cap];
       if (fn) return fn();
@@ -531,8 +570,8 @@ export class Game implements Host, View, TideHost {
       {
         tagline: T.helpTag,
         title: T.helpTitle,
-        lines: T.helpLines.map((l) => say(l)),
-        dim: [T.helpDim],
+        lines: (pad ? [...T.pad.helpLines, T.helpLines[4]] : T.helpLines).map((l) => say(l)),
+        dim: [pad ? say(T.pad.helpDim) : T.helpDim],
         opts: [{ key: 'E', label: T.begin }],
       },
       { KeyE: () => this.close(), Escape: () => this.close(), Enter: () => this.close() },
@@ -597,7 +636,7 @@ export class Game implements Host, View, TideHost {
       {
         tagline: T.paused,
         title: T.menuHero,
-        lines: [T.heroNote],
+        lines: [pad ? say(T.pad.heroNote) : T.heroNote],
         extra: w.el,
         wide: true,
         opts: [{ key: 'E', label: T.resume }, { key: T.esc, label: T.back }],
@@ -876,8 +915,16 @@ export class Game implements Host, View, TideHost {
     const p = this.player;
     const mx = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
     const my = (inp.down('KeyS', 'ArrowDown') ? 1 : 0) - (inp.down('KeyW', 'ArrowUp') ? 1 : 0);
-    p.moving = mx !== 0 || my !== 0;
-    if (p.moving) {
+    const push = this.hand.walk();
+    p.moving = push ? !!(push.x || push.y) : mx !== 0 || my !== 0;
+    if (p.moving && push) {
+      // All the way is running.
+      const far = Math.hypot(push.x, push.y);
+      const sp = (far > 0.9 ? 240 : 155 * Math.min(1, far / 0.7)) / far;
+      p.x += push.x * sp * dt;
+      p.y += push.y * sp * dt;
+      p.walk += dt;
+    } else if (p.moving) {
       const sp = (inp.down('ShiftLeft', 'ShiftRight') ? 240 : 155) / Math.hypot(mx, my);
       p.x += mx * sp * dt;
       p.y += my * sp * dt;
@@ -890,11 +937,12 @@ export class Game implements Host, View, TideHost {
   private drive(car: Car, dt: number): void {
     const inp = this.input;
     const p = this.player;
-    const thr = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
-    const steer = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
+    const hand = this.hand.drive();
+    const thr = hand ? hand.gas : (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
+    const steer = hand ? hand.turn : (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
     if (car.burnT <= 0) {
-      if (thr > 0) car.speed += (car.speed < 0 ? 800 : 480) * dt;
-      else if (thr < 0) car.speed -= (car.speed > 0 ? 800 : 320) * dt;
+      if (thr > 0) car.speed += thr * (car.speed < 0 ? 800 : 480) * dt;
+      else if (thr < 0) car.speed += thr * (car.speed > 0 ? 800 : 320) * dt;
     }
     if (thr === 0 || car.burnT > 0) car.speed *= Math.max(0, 1 - 1.3 * dt);
     if (inp.down('Space')) car.speed *= Math.max(0, 1 - 4.5 * dt);
@@ -1674,7 +1722,7 @@ export class Game implements Host, View, TideHost {
       }
       if (c.hp <= 0 && c.burnT <= 0) {
         c.burnT = 1.5;
-        if (c.driven) this.hud.toast(T.carBurning, 'bad');
+        if (c.driven) this.hud.toast(pad ? say(T.pad.carBurning) : T.carBurning, 'bad');
       }
       if (c.burnT > 0) {
         c.burnT -= dt;

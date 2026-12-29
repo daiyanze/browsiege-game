@@ -12,6 +12,11 @@ const ALL: Record<Lang, GameText> = { zh, en, fr, de, pt };
 export let lang: Lang = 'zh';
 export let T: GameText = zh;
 let move = 'W A S D';
+/** What is printed on the buttons of the gamepad in use, else null. */
+export let pad: Vars | null = null;
+export function setPad(names: Vars | null): void {
+  pad = names;
+}
 
 export async function setLang(l: Lang): Promise<void> {
   const caps = await moveKeys(l);
@@ -20,9 +25,9 @@ export async function setLang(l: Lang): Promise<void> {
   move = caps.join(' ');
 }
 
-/** Fills a text. {move} is always known. */
+/** Fills a text. {move} is always known, and the buttons of a gamepad while one is in use. */
 export function say(tpl: string, vars: Vars = {}): string {
-  return fill(tpl, { move, ...vars });
+  return fill(tpl, { move, ...pad, ...vars });
 }
 
 /** A key prompt for Hud.prompt: text, key cap, text. */

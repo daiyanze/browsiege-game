@@ -408,6 +408,21 @@ export const game: GameText = {
     },
     banners: ['90 % RABATT!', 'DU GEWINNST!', 'GRATIS! KLICK!'],
   },
+  pad: {
+    cityStart: 'Kapitel {n} · {view} zeigt die Steuerung',
+    carBurning: 'Das Auto fliegt gleich in die Luft! Spring mit {north} raus!',
+    newMission: '✉ Du hast eine neue Nachricht. Mit {up} lesen',
+    helpLines: [
+      '{move} zum Laufen, ganz durchgedrückt rennst du. Zielen mit {rstick}, Angriff mit {r2}.',
+      '{l1} {r1} wechselt die Waffe. Mit {north} steigst du ein und aus. Im Auto gibt {r2} Gas, {l2} bremst und fährt rückwärts, {east} ist die Handbremse.',
+      '{south} benutzt Dinge: Links sind Auffahrten, Knöpfe sind Automaten, Eingabefelder sind Tresore.',
+      '{up} öffnet Nachrichten mit Aufträgen. Bilder, Titel und Knöpfe kannst du abreißen, Wörter fliegen durch die Luft.',
+    ],
+    helpDim: 'Der Schaden ist nur ein Effekt. Nichts wird wirklich angeklickt oder abgeschickt. Mit {menu} machst du Pause oder beendest das Spiel und stellst die Seite wieder her.',
+    heroNote: 'Hier ändert sich nur das Aussehen. Die Tricks gibt es in der Pop-up-Flut. Wechseln mit {move}.',
+    heroLead: 'Wähl einen Helden. Wechseln mit {move}:',
+    itemTip: 'Geh auf ein Item, um seine Wirkung zu sehen',
+  },
 };
 
 export const options: OptionsText = {

@@ -66,6 +66,8 @@ export interface View {
   nextPortal: Block | null;
   /** Set while a mode other than the city runs. City-only hints are left out then. */
   layer: ModeLayer | null;
+  /** The crosshair, in the window, when there is no mouse. */
+  cross: { x: number; y: number } | null;
 }
 
 /** Hands, guns and bullets are this far above the ground. */
@@ -293,6 +295,19 @@ export class Renderer {
     else if (v.nextPortal) {
       const b = v.nextPortal;
       this.edgeArrow(b.x + b.w / 2 - sx, b.y + b.h / 2 - sy, Math.hypot(b.x + b.w / 2 - p.x, b.y + b.h / 2 - p.y), COLORS.cyan);
+    }
+    if (v.cross) {
+      const { x, y } = v.cross;
+      for (const [color, width] of [['#0b0f1a', 6], [COLORS.white, 2.5]] as const) {
+        c.strokeStyle = color;
+        c.lineWidth = width;
+        c.beginPath();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          c.moveTo(x + dx * 5, y + dy * 5);
+          c.lineTo(x + dx * 13, y + dy * 13);
+        }
+        c.stroke();
+      }
     }
   }
 
