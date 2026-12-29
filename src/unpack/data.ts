@@ -1,4 +1,4 @@
-// All numbers of "拆包". Lengths are cells of the map, times are seconds.
+// All numbers of the shooter. Lengths are cells of the map, times are seconds.
 
 export const HZ = 60;
 export const DT = 1 / HZ;

@@ -204,8 +204,8 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 
 - `node build.mjs --escape` 只生成 `dist-escape/`（`index.html` 和 `escape.js`），直接打开就能玩。
 - `src/escape/map.ts` 是地图和四个守点的数值，`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`art.ts`、`sound.ts` 是画面和声音，`main.ts` 是页面和操作。
-- 开局先选角色，一共 36 个，队友从剩下的里随机选，不重复。`heroes.ts` 是名单和数值（走路、枪伤、绝活间隔、触发距离），`gifts.ts` 是绝活，`gift-art.ts` 是绝活的画面，`hero-words.ts` 是五种语言的名字和说明。绝活都自动触发，变成丧尸后失效；电脑队友的间隔是玩家的 `LAG` 倍。
-- 加新角色：在 `heroes.ts` 末尾加一行，补 `gifts.ts` 和 `hero-words.ts`，重跑 `sheet.py`。选角色界面按 36 个排（电脑 12×3，手机 6×6），再多要滚动。
+- 开局先选角色，一共 36 个，队友从剩下的里随机选，不重复。`heroes.ts` 是名单和数值（走路、枪伤、绝活间隔、触发距离），`gifts.ts` 是绝活，`gift-art.ts` 是绝活的画面，`src/content/words.ts` 是五种语言的名字和说明。绝活都自动触发，变成丧尸后失效；电脑队友的间隔是玩家的 `LAG` 倍。
+- 加新角色：在 `heroes.ts` 末尾加一行，补 `gifts.ts` 和 `src/content/words.ts`，重跑 `sheet.py`。选角色界面按 36 个排（电脑 12×3，手机 6×6），再多要滚动。
 - 跳跃：`map.ts` 里 `up` 大于 0 的东西（按钮、纸箱、台阶等，画面上有亮边和黄箭头）能跳上去，一次跳一级，`up: 2` 要从一级上去；`HOLES` 是只能跳过去的缺口，最宽 2 格。掉进缺口的人 1.3 秒后从原处爬上来，弹窗丧尸掉下去就没了。丧尸要在箱子下停一会儿（`CLIMB`）才跳得上来，挨枪会重新计时，上来之前抓不到人。寻路 `Field` 知道哪里要跳，`ahead()` 判断往前走该不该跳，电脑和手机的自动跳都用它。电脑按空格跳，道具和猛扑是 E 或右键。
 - 武器：`guns.ts` 的 `GUNS` 是 21 把武器的数值，`mag` 为 0 的不用换弹，`near` 表示贴身才打得到、队友不去捡也不买。步枪、霰弹枪、冲锋枪是原有的；10 把来自弹窗潮，图和它共用 `src/content/arms.ts`；8 把和报错手雷来自“拆包”，图在 `arms.ts`。会飞、会爬、会埋的东西是 `s.bolts`，在 `bolts()` 里走。每局把 10 把不同的武器随机放到 `map.ts` 的 10 个位置，起点没有。
 - 字节和商店：`shop.ts` 是价格、掉落和准备时间（`PREP` 20 秒，全是电脑时 2 秒）。丧尸倒地掉字节，只有真人玩家能捡，走近会自己飞过来。准备时起点的门（`START_GATE`）关着，买东西走 `Input.buy`，`Input.ready` 提前开门；同一格换买会全额退回。字节存在 `exit404-bytes`，开门时才扣，所以准备时退出不亏。队友开局有随机的零钱（`PURSE`），买得起就买。文字在 `shop-words.ts`。黄色方块只留给字节。
@@ -217,9 +217,9 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 更新官网：把 `dist-escape/escape.js` 复制成官网的 `site/play/escape.js`；改了 `web/escape.html` 的结构或样式，官网的 `templates/escape.html` 要一起改；画面大改后用 `node tools/escape/film.mjs <目录>` 重录卡片录像。
 - 测试：`node test/escape.mjs`，加 `rules`、`guns`、`shop`（字节和商店）、`keys`、`touch` 或 `deep`（3D）只跑一部分。
 
-## 拆包（回合制射击，小样）
+## 拆包（回合制射击，外文名 Zip Bomb）
 
-每队 5、10 或 16 人，一边把压缩包炸弹放到 A 点或 B 点，一边守住或拆掉它，每回合用赚来的钱买武器。同一套规则有两种视角：第一人称 3D 和斜俯视，按 V 随时切换。现在只有中文、键盘鼠标，五张地图，开局前选。
+每队 5、10 或 16 人，一边把压缩包炸弹放到 A 点或 B 点，一边守住或拆掉它，每回合用赚来的钱买武器。同一套规则有两种视角：第一人称 3D 和斜俯视，按 V 随时切换。五种语言，五张地图，开局前选。只能用键盘鼠标玩，手机和平板上只显示“请用电脑玩”。
 
 - `node build.mjs --unpack` 只生成 `dist-unpack/`（`index.html` 和 `unpack.js`），直接打开就能玩。
 - `src/unpack/data.ts` 是全部数值，`maps.ts` 是全部地图，`map.ts` 载入其中一张并管挡路和视线，`sim.ts` 是规则，`bots.ts` 是电脑玩家。这四个不碰画面。所有人只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，状态是能存成文本的纯数据，联机时由房主运行。
@@ -233,7 +233,10 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 阴影只算一次，因为会动的东西不投影，人物脚下是一个圆影。画面慢于每秒 48 帧时自动降低清晰度。
 - 调难度：`node tools/unpack/balance.mjs [局数] [我方] [对方] [看多远] [每队人数] [地图]`，难度是 easy、normal、hard。电脑的反应、误差在 `data.ts` 的 `SKILLS`。
 - 测帧率：`node tools/unpack/fps.mjs [秒数] [宽] [高] [每队人数] [地图]`。没有显卡的机器上只看 `work`，也就是每帧自己的计算时间。玩的时候左上角也显示帧率，暂停后有两种视角各自的平均值。
-- 测试：`node test/unpack.mjs`，加 `rules`、`eyes` 或 `above` 只跑一部分。
+- 文字全部在 `src/unpack/words.ts`，按 `<html lang>` 选中英法德葡，认不出的语言用英文。外文名只在 `NAME` 写一次。`T` 和 `SHELF` 是当前语言的武器名和货架名，“占线”也直接读它们；`ALL` 是五种语言的全部文字。角色名用 `src/content/words.ts` 的。武器说明里的弹匣数和秒数从 `data.ts` 取，不手写。
+- 放上官网时在 `<html>` 上加 `data-hall="games.html"`，开始、暂停和结束页就会有返回列表的链接，同时不再显示帧率。
+- 官网卡片的短片：先 `node build.mjs --unpack`，再 `node tools/unpack/film.mjs <文件夹> [语言]`，每种语言出一个 8 秒的 mp4 和一张 webp。镜头写在 `SHOTS`，种子相同对局就相同；规则或电脑玩家改过之后要重新挑镜头。
+- 测试：`node test/unpack.mjs`，加 `rules`、`eyes`、`above` 或 `words` 只跑一部分，`words` 逐页查五种语言有没有漏字和溢出。
 
 ## 守住首页（塔防，独立小游戏）
 
