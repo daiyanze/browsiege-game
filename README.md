@@ -176,6 +176,15 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `npm link ../browsiegine`。
 - 完整的例子：`src/brawl/main.ts`、`src/combo/main.ts`，鼠标和手指拖放的 `src/siege/main.ts`，3D 的 `src/unpack/view.ts` 和 `src/escape/deep.ts`，把网页变成地图的 `src/game/world.ts` 和 `src/game/facade.ts`。
 
+### 手柄
+
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”和“守住首页”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+
+- 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `src/game/hand.ts`，另外两款在各自的 `main.ts`。
+- 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
+- 文字里的键写成 `{south}`、`{r2}` 这样，显示时换成手柄上印的字，五种语言都有。按位置起名，因为各家印的字不一样。
+- 测试：`node test/pad.mjs`，加 `siege`、`escape` 或 `city` 只跑一部分，要先用 `--siege`、`--escape`、`--test` 构建。手柄是假的，真手柄没测过。
+
 ### 搬一款旧游戏
 
 1. 留一份旧版的构建。
