@@ -202,6 +202,23 @@ if (only !== 'rules') {
   check('what is thrown leaves when the thumb does', kept === a.bag && await wait(() => window.busyline.sim.s.flying.length > 0));
   await tap('pause'); check('there is a button to stop', await phone.isVisible('#paused'));
   await phone.tap('#quit-life'); check('and one to choose other weapons', await wait(() => !document.getElementById('deploy').hidden));
+  // The other languages, as on the website.
+  const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('../dist-busyline/index.html', import.meta.url), 'utf8');
+  for (const lang of ['en', 'fr', 'de', 'pt-BR']) {
+    const other = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    other.on('pageerror', (e) => errors.push(e.message));
+    await other.route('**/other.html', (r) => r.fulfill({ contentType: 'text/html', body: html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`) }));
+    await other.goto(new URL('../dist-busyline/other.html', import.meta.url).href);
+    await other.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
+    const left = await other.evaluate(() => {
+      window.busyline.begin('eyes', 5); window.busyline.sim.s.traffic[1] = 0.001;
+      return [...document.querySelectorAll('body *')].filter((e) => !['SCRIPT', 'STYLE'].includes(e.tagName)).flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && /\p{Script=Han}|undefined/u.test(n.data)).map((n) => n.data)).concat([...document.querySelectorAll('[data-t]')].filter((e) => !e.textContent).map((e) => `${e.dataset.t} is empty`));
+    });
+    check(`nothing is left untranslated in ${lang}`, !left.length, left.slice(0, 8).join(' | '));
+    const hall = await other.evaluate(() => [...document.querySelectorAll('a.hall')].map((a) => a.getAttribute('href') + a.hidden));
+    check('and there is a way back to the list', hall.length === 3 && hall.every((h) => h === 'games.htmlfalse') && !await other.isVisible('#fps'), hall.join());
+    await other.close();
+  }
   check('no errors and nothing asked from elsewhere', !errors.length && !asked.length, [...errors, ...asked].join(' | '));
   await browser.close();
 }

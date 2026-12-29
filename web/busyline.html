@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>占线（小样）</title>
-<meta name="claude:search" content="占线（Busy Line）是一款网页占点射击游戏的小样。蓝队和红队各 32 人，由你和电脑队员组成，在一张大地图上争夺 A 到 E 五个点。开局和每次重生前可以自选武器和重生点。可以在第一人称 3D 和斜俯视两种视角之间随时切换，像素动物角色，用键盘和鼠标玩，或者在手机上用两个拇指玩，画面上显示帧率。">
+<title>占线</title>
+<meta name="claude:search" content="占线（Busy Line）是一款网页占点射击游戏。蓝队和红队各 32 人，由你和电脑队员组成，在一张大地图上争夺 A 到 E 五个点。开局和每次重生前可以自选武器和重生点。可以在第一人称 3D 和斜俯视两种视角之间随时切换，像素动物角色，用键盘和鼠标玩，或者在手机上用两个拇指玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6b6b;--byte:#ffe14d;--dim:#a6b1cc}
@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #belt div{display:flex;align-items:center;gap:8px;padding:3px 9px;background:#0b0f1a99;opacity:.66}
 #belt div.in{opacity:1;background:var(--box)}
 #belt canvas{height:22px;width:auto;image-rendering:pixelated}
-#take{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:300px;padding:7px 16px 10px;text-align:center}
+#take{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:300px;padding:7px 16px 10px;text-align:center}
 #take i{display:block;height:12px;margin-top:5px;background:#26304d;position:relative}
 #take i span{position:absolute;top:0;bottom:0}
 #take i:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:#fff}
@@ -125,7 +125,16 @@ tr .me{color:var(--byte)}
 @media(max-width:900px){#deploy .two{grid-template-columns:minmax(0,560px)}#deploy{align-content:start}#cast{grid-template-columns:repeat(9,1fr)}.team{width:76px}#radar{width:160px;height:112px}#life{left:192px}}
 @media(max-height:760px){.panel{gap:10px}h1{font-size:44px}.kit button{min-height:48px}.kit{margin-bottom:6px}#deploy{padding-top:76px}#deploy .two{grid-template-columns:minmax(300px,460px) minmax(420px,620px)}}
 
+html:not([lang^=zh]) .kit button{font-size:11px;hyphens:auto;overflow-wrap:anywhere;min-width:0}
+a.plain{color:inherit;text-decoration:none;display:inline-block}
+[hidden]{display:none!important}
+#aim{white-space:pre-line}
 /* ---- phones ---- */
+.touch #table table{font-size:12px}.touch #table td,.touch #table th{padding:2px 5px;white-space:nowrap}.touch #table td:nth-child(5),.touch #table th:nth-child(5){padding-left:16px}
+.touch #ammo small:first-child:not(:last-child){display:none}
+.touch .set div{flex-wrap:wrap;justify-content:center}
+html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not([lang^=zh]) #pad [data-b=fire],html:not([lang^=zh]) #aim{font-size:14px}
+.touch a.plain{display:inline-grid;align-items:center}
 #pad,.ph{display:none}
 .touch .pc{display:none!important}.touch .ph{display:flex}.touch span.ph{display:inline}
 .touch.fighting #pad{display:block;position:fixed;inset:0;touch-action:none}
@@ -174,13 +183,15 @@ tr .me{color:var(--byte)}
 .touch #cast{grid-template-columns:repeat(12,1fr)}.touch #cast button{touch-action:pan-y}
 @media(max-height:500px){.touch h1{font-size:34px}.touch .panel p{font-size:14px}.touch .panel h2{font-size:28px}.touch #cast{grid-template-columns:repeat(18,1fr)}}
 @media(orientation:portrait){
+.touch #table table{font-size:11px}.touch #table td,.touch #table th{padding:2px 4px}.touch #table td:nth-child(5),.touch #table th:nth-child(5){padding-left:9px}
+.touch #table td:nth-child(4n+3),.touch #table th:nth-child(4n+3){display:none}
 .touch .set button{padding-left:9px;padding-right:9px;font-size:14px}
 .touch #deploy .two{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .touch #where{width:100%;max-width:min(100%,46vh)}
 .touch #cast{grid-template-columns:repeat(9,1fr)}
 .touch #top{left:calc(8px + var(--l));transform:none}
 .touch #pad [data-b=pause]{top:calc(56px + var(--t))}.touch #pad [data-b=flip]{top:calc(56px + var(--t))}
-.touch #radar{top:calc(56px + var(--t))}.touch #fps{top:calc(158px + var(--t));white-space:pre-line}
+.touch #radar{top:calc(56px + var(--t))}.touch #fps{top:calc(158px + var(--t))}
 .touch #take{top:calc(200px + var(--t))}.touch #mid{top:calc(250px + var(--t))}.touch #feed{top:calc(104px + var(--t))}
 .touch #life,.touch #ammo{bottom:calc(56px + var(--b))}
 #stick{bottom:calc(120px + var(--b))}
@@ -190,30 +201,31 @@ tr .me{color:var(--byte)}
 </style>
 </head>
 <body>
-<canvas id="stage" tabindex="0" aria-label="游戏画面"></canvas>
+<canvas id="stage" tabindex="0"></canvas>
 <div id="start" class="panel">
-  <h1>占线</h1>
-  <p>一张大地图，五个点。站在点里把它抢过来，占得多的一方会让对面的流量一直掉，倒下的人每次重生也要扣流量，流量先到 0 的一方输。<b class="us">蓝色▼是队友</b>，<b class="them">红色◆是敌人</b>，黄边▼是你的小队，会跟着你走。</p>
-  <div id="looks"><button class="go" data-look="eyes">第一人称 3D</button><button class="go" data-look="above">斜俯视</button></div>
+  <h1 data-t="title"></h1>
+  <p id="intro"></p>
+  <div id="looks"><button class="go" data-look="eyes"></button><button class="go" data-look="above"></button></div>
   <div class="set">
-    <div id="set-size"><span>人数</span><button data-v="8">8 对 8</button><button data-v="16">16 对 16</button><button data-v="24">24 对 24</button><button data-v="32">32 对 32</button></div>
-    <div id="set-level"><span>电脑</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button></div>
-    <div id="set-length"><span>一局</span><button data-v="short">短</button><button data-v="middle">中</button><button data-v="long">长</button></div>
+    <div id="set-size"><span data-t="people"></span><button data-v="8"></button><button data-v="16"></button><button data-v="24"></button><button data-v="32"></button></div>
+    <div id="set-level"><span data-t="computer"></span><button data-v="easy" data-t="easy"></button><button data-v="normal" data-t="normal"></button><button data-v="hard" data-t="hard"></button></div>
+    <div id="set-length"><span data-t="round"></span><button data-v="short" data-t="short"></button><button data-v="middle" data-t="middle"></button><button data-v="long" data-t="long"></button></div>
   </div>
-  <ul id="hands" class="ph"><li><b>左手</b>拖动走路，推到底就跑</li><li><b>右手</b>第一人称拖动瞄准，对准敌人会自动开火；斜俯视拖动开枪</li><li><b>投掷物</b>斜俯视里拉得越远扔得越远，松手扔出</li><li>手机横过来视野更宽</li></ul>
+  <ul id="hands" class="ph"></ul>
   <div id="cast"></div><div id="who"></div>
-  <ul id="keys" class="pc"><li><b>WASD</b>走</li><li><b>Shift</b>跑，跑的时候不能开枪</li><li><b>鼠标</b>瞄准开枪</li><li><b>右键</b>开镜、消音器、三连发，投掷物轻抛</li><li><b>R</b>换弹</li><li><b>1 2 3 4</b>主武器、手枪、锤子、投掷物</li><li><b>空格</b>跳</li><li><b>C</b>蹲，没有脚步声</li><li><b>V</b>换视角</li><li><b>Tab</b>看成绩</li><li><b>K</b>回去换武器</li><li><b>M</b>静音</li></ul>
+  <ul id="keys" class="pc"></ul>
+  <a class="plain hall" data-t="hall" hidden></a>
 </div>
 <div id="deploy" class="panel" hidden>
   <div id="fell"></div>
   <div class="two">
-    <div><h3>从哪里上场<span class="pc">（按数字键也行）</span></h3><div id="where"><canvas id="plan" width="960" height="672"></canvas></div></div>
-    <div id="kits"><h3>主武器<span class="ph">，往下滑还有手枪和投掷物</span></h3><div class="kit" id="kit-main"></div><h3>手枪</h3><div class="kit" id="kit-pistol"></div><h3>投掷物和装备</h3><div class="kit" id="kit-more"></div><div id="about"></div></div>
+    <div><h3><span data-t="where"></span><span class="pc" data-t="numbers"></span></h3><div id="where"><canvas id="plan" width="960" height="672"></canvas></div></div>
+    <div id="kits"><h3><span data-t="mains"></span><span class="ph" data-t="more"></span></h3><div class="kit" id="kit-main"></div><h3 data-t="pistols"></h3><div class="kit" id="kit-pistol"></div><h3 data-t="gear"></h3><div class="kit" id="kit-more"></div><div id="about"></div></div>
   </div>
   <div class="row"><button class="go" id="enter"></button><button class="plain" id="deploy-flip"></button></div>
 </div>
 <div id="hud">
-  <div id="night" hidden></div><div id="mist"></div><div id="hurt"></div><div id="scope" hidden></div><div id="white"><span id="stuck">此页面没有响应</span></div>
+  <div id="night" hidden></div><div id="mist"></div><div id="hurt"></div><div id="scope" hidden></div><div id="white"><span id="stuck" data-t="stuck"></span></div>
   <div id="fps" class="box"></div>
   <div id="top" class="box"><div class="team us" id="ours"><b></b><i><span></span></i></div><div class="tabs" id="tabs"></div><div class="team them" id="theirs"><b></b><i><span></span></i></div></div>
   <ul id="feed"></ul>
@@ -223,7 +235,7 @@ tr .me{color:var(--byte)}
     <div id="from"><i></i></div>
     <div id="work" hidden><i></i></div>
     <div id="tip" class="box" hidden></div>
-    <div id="life" class="box"><span><small>生命</small> <b id="hp"></b></span><span><small>护甲</small> <b id="armor"></b></span></div>
+    <div id="life" class="box"><span><small data-t="life"></small> <b id="hp"></b></span><span><small data-t="armor"></small> <b id="armor"></b></span></div>
     <div id="belt"></div>
     <div id="ammo" class="box"></div>
     <div id="take" class="box" hidden><span></span><i><span></span></i></div>
@@ -232,15 +244,15 @@ tr .me{color:var(--byte)}
   <div id="score" class="box" hidden></div>
 </div>
 <div id="pad">
-  <div id="stick"><i></i></div><div id="aim">瞄准<br>开枪</div>
-  <div data-b="fire" data-look>开火</div><div data-b="jump">跳</div><div data-b="duck">蹲</div><div data-b="zoom">镜</div><div data-b="reload">换弹</div><div data-b="use" hidden>拆</div><div data-b="night" hidden>夜间</div>
-  <div data-b="flip">视角</div><div data-b="pause">暂停</div>
+  <div id="stick"><i></i></div><div id="aim" data-t="aim"></div>
+  <div data-b="fire" data-look data-t="fire"></div><div data-b="jump" data-t="jump"></div><div data-b="duck" data-t="duck"></div><div data-b="zoom" data-t="zoom"></div><div data-b="reload" data-t="reload"></div><div data-b="use" hidden data-t="use"></div><div data-b="night" hidden data-t="night"></div>
+  <div data-b="flip" data-t="view"></div><div data-b="pause" data-t="pause"></div>
   <div id="slots"><div data-b="slot1"></div><div data-b="slot2"></div><div data-b="slot3"></div><div data-b="slot4"></div></div>
 </div>
-<div id="paused" class="panel" hidden><h2>暂停</h2><div class="row"><button class="go" id="resume">继续</button><button class="plain" id="flip"></button><button class="plain" id="quit-life">换武器和重生点</button><button class="plain" id="quit">重新开局</button></div>
-  <div class="set"><div><span>转动快慢</span><button data-sens="-1">慢一点</button><b id="sens"></b><button data-sens="1">快一点</button></div><div class="ph"><span>对准敌人自动开火</span><button id="auto"></button></div><div><span>声音</span><button id="mute"></button></div></div><div class="rates"></div></div>
-<div id="done" class="panel" hidden><h2></h2><p></p><div id="table"></div><div class="rates"></div><div class="row"><button class="go" id="again">再来一局</button></div></div>
-<div id="broken" class="panel" hidden><h2>画不出来</h2><p>这个浏览器没有开启 WebGL。请在浏览器设置里打开硬件加速，或者换一个浏览器。</p></div>
+<div id="paused" class="panel" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-t="resume"></button><button class="plain" id="flip"></button><button class="plain" id="quit-life" data-t="other"></button><button class="plain" id="quit" data-t="restart"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  <div class="set"><div><span data-t="turning"></span><button data-sens="-1" data-t="slower"></button><b id="sens"></b><button data-sens="1" data-t="faster"></button></div><div class="ph"><span data-t="auto"></span><button id="auto"></button></div><div><span data-t="sound"></span><button id="mute"></button></div></div><div class="rates"></div></div>
+<div id="done" class="panel" hidden><h2></h2><p></p><div id="table"></div><div class="rates"></div><div class="row"><button class="go" id="again" data-t="again"></button><a class="plain hall" data-t="hall" hidden></a></div></div>
+<div id="broken" class="panel" hidden><h2 data-t="broken"></h2><p data-t="brokenWhy"></p></div>
 <script src="busyline.js"></script>
 </body>
 </html>

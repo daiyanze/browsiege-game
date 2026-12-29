@@ -276,7 +276,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 手机：摇杆和四个按键是引擎的 `Thumbs`，推多远算什么在 `main.ts` 的 `readThumbs()`。`render.ts` 的 `phone` 打开后镜头拉近、跟着玩家走，百分比画在头顶，屏幕外的对手用边上的小箭头表示；竖屏底部留 `THUMBS` 像素给手指。掉到擂台外且两次跳都用完后，“跳”变成“回场”；在擂台上方按第三下没有反应。碰屏幕切到触屏，按键盘切回来。
 - 测试：`node test/brawl.mjs`，加 `rules`、`keys` 或 `touch` 只跑一部分。`touch` 用真的多指触摸模拟四种手机。
 
-## 占线（32 对 32 占点射击，小样）
+## 占线（32 对 32 占点射击）
 
 两队在一张大地图上抢五个点。占得多的一方让对面的流量一直掉，每次重生也扣 1，流量先到 0 的输。武器和投掷物全部来自“拆包”，没有钱，上场前自选。目前只有占点、两种视角和电脑队员，没有载具、兵种、新武器和联机。
 
@@ -288,4 +288,6 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 调平衡：`node tools/busyline.mjs [局数] [每队人数] [short|middle|long] [above]`，让电脑自己打完整局，输出胜负、时长、每把枪的击倒数和每步耗时。
 - 测试：`node test/busyline.mjs`，加 `rules` 或 `page` 只跑一部分。`page` 要先构建。
 - 手机：左拇指走（推到底跑），右拇指在第一人称里转动、在斜俯视里指方向并开枪，投掷物拉远后松手扔出。`main.ts` 的 `readThumbs` 把手指变成 `Input`，`onTarget` 对准敌人时自动开火（暂停里可关），`turnView` 在敌人附近放慢转动。默认 16 对 16、清晰度 80%，地面图和阴影图更小。样式在 `web/busyline.html` 的 phones 一段，横竖屏都有。
+- 文字全在 `src/busyline/words.ts`，五种语言，按 `<html lang>` 选；名字只写在 `NAME`。`<html data-hall="games.html">` 时出现“返回列表”，帧率不再显示，网址加 `#fps` 才有。
+- 官网卡片录像：`node tools/busyline/film.mjs <文件夹> [语言]`，自动找玩家打得最热闹的四秒，两种视角各一段。
 - 帧率显示在左上角，暂停和结束时有两种视角各自的平均值。没有显卡的机器上只看“计算”一项。

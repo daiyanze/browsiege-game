@@ -11,7 +11,7 @@ import { FLAGS, H, HOME, NAMES, W, flagAt, inside } from './map';
 import { FRAME, TEAM_COLOR, canvas, colorOf, plan } from './paint';
 import { Event, Input, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
-import { GEARS, gun as wordsOf } from './words';
+import { LANG, SIGNS, T, gun as wordsOf } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -50,14 +50,15 @@ let ducks = false, zooms = false, held = new Set<Button>(), aiming: [number, num
 function setTouch(on: boolean): void { touch = on; body.classList.toggle('touch', on); }
 
 const me = (): Person => sim.s.people[ME];
-const name = (p: Person): string => (p.id === ME ? '你' : HERO_WORDS.zh[CAST[p.hero]][0]);
+const name = (p: Person): string => (p.id === ME ? T.you : HERO_WORDS[LANG][CAST[p.hero]][0]);
 const icon = (g: GunId): HTMLCanvasElement => { const { img } = picOf(g); return canvas(img.width, img.height, (c) => c.drawImage(img, 0, 0)); };
 const text = (id: string, v: string): void => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
 
 // ---- frames per second, kept apart for each view ----------------------------------------------
 /** Milliseconds between pictures, and of our own work for each: the rules, and all of it. */
 const rates: Record<Look, { gap: number[]; rules: number[]; work: number[] }> = { eyes: { gap: [], rules: [], work: [] }, above: { gap: [], rules: [], work: [] } };
-const LOOKS: Record<Look, string> = { eyes: '第一人称 3D', above: '斜俯视' };
+/** How well it runs, for whoever measures: always on our own page, on the website with #fps. English, like all measuring. */
+const measures = !document.documentElement.dataset.hall || location.hash === '#fps';
 let ratesFor = 0, recent: number[] = [];
 const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -68,7 +69,7 @@ function rate(gap: number, rules: number, work: number): void {
   recent.push(gap);
   if (view.stage.ease(gap)) recent = [];
   if (recent.length < 60) return;
-  $('fps').textContent = `${sim.s.people.length} 人  ${LOOKS[view.look]}  ${Math.round(1000 / mean(recent))} 帧\n清晰度 ${Math.round(view.stage.sharp * 100)}%  每帧绘制 ${view.stage.cost.calls} 次  计算 ${mean(r.work.slice(-60)).toFixed(1)} 毫秒`;
+  $('fps').textContent = `${Math.round(1000 / mean(recent))} FPS  ${sim.s.people.length}P\n${Math.round(view.stage.sharp * 100)}%  ${view.stage.cost.calls} calls  ${mean(r.work.slice(-60)).toFixed(1)} ms`;
   recent = [];
 }
 const summary = (look: Look): { fps: number; low: number; rules: number; work: number } | null => {
@@ -78,8 +79,9 @@ const summary = (look: Look): { fps: number; low: number; rules: number; work: n
   return { fps: 1000 / mean(gap), low: 1000 / mean(s.slice(0, Math.max(1, Math.floor(s.length / 100)))), rules: mean(rules), work: mean(work) };
 };
 function showRates(): void {
-  const rows = (['eyes', 'above'] as const).map((l) => [LOOKS[l], summary(l)] as const).filter((r) => r[1]);
-  const html = rows.length ? `<table><tr><th>${ratesFor} 人时的帧率</th><th>平均</th><th>最慢的 1%</th><th>规则和电脑队员</th><th>每帧全部计算</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${r!.fps.toFixed(0)}</td><td>${r!.low.toFixed(0)}</td><td>${r!.rules.toFixed(1)} 毫秒</td><td>${r!.work.toFixed(1)} 毫秒</td></tr>`).join('')}</table>` : '';
+  if (!measures) return;
+  const rows = (['eyes', 'above'] as const).map((l) => [T.looks[l], summary(l)] as const).filter((r) => r[1]);
+  const html = rows.length ? `<table><tr><th>${ratesFor}P</th><th>FPS</th><th>1% low</th><th>rules</th><th>frame</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${r!.fps.toFixed(0)}</td><td>${r!.low.toFixed(0)}</td><td>${r!.rules.toFixed(1)} ms</td><td>${r!.work.toFixed(1)} ms</td></tr>`).join('')}</table>` : '';
   document.querySelectorAll('.rates').forEach((e) => { e.innerHTML = html; });
 }
 
@@ -91,7 +93,7 @@ function setLook(look: Look): void {
   body.classList.toggle('above', look === 'above');
   if (bots) bots.sight = SIGHT[look];
   recent = [];
-  $('flip').textContent = $('deploy-flip').textContent = `换成${LOOKS[look === 'eyes' ? 'above' : 'eyes']}`;
+  $('flip').textContent = $('deploy-flip').textContent = T.turnTo[look === 'eyes' ? 'above' : 'eyes'];
   if (state !== 'play' || deploying) return;
   if (look === 'eyes') lock(); else document.exitPointerLock?.();
 }
@@ -123,7 +125,7 @@ function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   loop.reset();
   deploying = true;
   setLook(look);
-  openDeploy('选好武器就上场');
+  openDeploy(T.ready);
 }
 /** More room and lying on its side, where the phone allows it. Many do not. */
 function wholeScreen(): void {
@@ -157,8 +159,8 @@ function finish(): void {
   document.exitPointerLock?.();
   $('deploy').hidden = true;
   const [a, b] = sim.s.traffic.map(Math.ceil), done = $('done'), mins = sim.s.tick * DT / 60;
-  done.querySelector('h2')!.textContent = sim.s.over === 0 ? '你们赢了' : '你们输了';
-  done.querySelector('p')!.textContent = `剩余流量 ${a} 比 ${b}，打了 ${Math.floor(mins)} 分 ${Math.round((mins % 1) * 60)} 秒`;
+  done.querySelector('h2')!.textContent = sim.s.over === 0 ? T.won : T.lost;
+  done.querySelector('p')!.textContent = T.story(a, b, Math.floor(mins), Math.floor((mins % 1) * 60));
   $('table').innerHTML = table(8);
   showRates();
   done.hidden = false;
@@ -169,16 +171,17 @@ function table(most: number): string {
   const left = ours.slice(0, most), rank = (p: Person): number => (p.team ? theirs : ours).indexOf(p) + 1;
   if (own >= most) left[most - 1] = me();
   const cells = (p: Person): string => `<td${p.id === ME ? ' class="me"' : ''}>${rank(p)}. ${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td><td>${p.taken}</td>`;
-  return `<table><tr><th class="us">我方</th><th>击倒</th><th>倒下</th><th>占点</th><th class="them">对手</th><th>击倒</th><th>倒下</th><th>占点</th></tr>${left.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}</table>`;
+  const count = `<th>${T.kills}</th><th>${T.deaths}</th><th>${T.taken}</th>`;
+  return `<table><tr><th class="us">${T.ours}</th>${count}<th class="them">${T.theirs}</th>${count}</tr>${left.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}</table>`;
 }
 
 // ---- where to come back, and with what ---------------------------------------------------------
 const places = [-1, ...FLAGS.keys()].map((at, n) => {
   const b = document.createElement('button'), [x, z] = at < 0 ? [HOME[0].x + HOME[0].w / 2, HOME[0].z + HOME[0].d / 2] : [FLAGS[at].x, FLAGS[at].z];
-  b.textContent = at < 0 ? '起点' : NAMES[at];
+  b.textContent = at < 0 ? T.home : NAMES[at];
   b.style.left = `${(x / W) * 100}%`;
   b.style.top = `${(z / H) * 100}%`;
-  b.title = `按 ${n + 1}`;
+  b.title = T.key(n + 1);
   b.addEventListener('click', () => pickSpot(at));
   $('where').append(b);
   return { at, b };
@@ -186,12 +189,10 @@ const places = [-1, ...FLAGS.keys()].map((at, n) => {
 function pickSpot(at: number): void { if (sim.open(0, at)) spot = at; else sound.play('no'); }
 
 const tiles: { b: HTMLElement; on: () => boolean }[] = [];
-/** The descriptions name keys, and a phone has buttons. */
-const byHand = (s: string): string => touch ? s.replace('右键放大', '“镜”按钮放大').replace(/右键(装消音器|切换三连发)/, '可以$1').replace('按 N ', '“夜间”按钮能') : s;
 function tile(row: string, pic: HTMLElement, [title, about]: readonly string[], on: () => boolean, take: () => void): void {
   const b = document.createElement('button');
   b.append(pic, title);
-  const tell = (): void => text('about', byHand(`${title}：${about}`));
+  const tell = (): void => text('about', `${title}${T.colon}${about}`);
   b.addEventListener('mouseenter', tell);
   b.addEventListener('focus', tell);
   b.addEventListener('click', () => { take(); save(); tell(); showKit(); });
@@ -201,7 +202,7 @@ function tile(row: string, pic: HTMLElement, [title, about]: readonly string[], 
 for (const g of MAINS) tile('kit-main', icon(g), wordsOf(g), () => chosen.main === g, () => { chosen.main = g; });
 for (const g of PISTOLS) tile('kit-pistol', icon(g), wordsOf(g), () => chosen.pistol === g, () => { chosen.pistol = g; });
 for (const g of TOSSES) tile('kit-more', icon(g), wordsOf(g), () => chosen.toss === g, () => { chosen.toss = g as TossId; });
-for (const g of GEAR) { const s = document.createElement('b'); s.textContent = GEARS[g][2]; tile('kit-more', s, GEARS[g], () => chosen.gear === g, () => { chosen.gear = g as Gear; }); }
+for (const g of GEAR) { const s = document.createElement('b'); s.textContent = SIGNS[g]; tile('kit-more', s, T.gears[g], () => chosen.gear === g, () => { chosen.gear = g as Gear; }); }
 const showKit = (): void => { for (const t of tiles) t.b.setAttribute('aria-pressed', String(t.on())); };
 
 function openDeploy(why: string): void {
@@ -211,7 +212,7 @@ function openDeploy(why: string): void {
   body.classList.remove('fighting');
   body.classList.add('choosing');
   text('fell', why);
-  text('about', byHand(`${wordsOf(chosen.main)[0]}：${wordsOf(chosen.main)[1]}`));
+  text('about', wordsOf(chosen.main).join(T.colon));
   showKit();
   $('deploy').hidden = false;
   document.exitPointerLock?.();
@@ -455,8 +456,8 @@ function notice(e: Event): void {
     } else if (e.by === ME) hitT = 0.12;
   } else if (e.t === 'shot') { const p = sim.s.people[e.id]; if (p.team && GUNS[e.gun].mag && !sim.quiet(p)) spotted.set(p.id, 1.2); }
   else if (e.t === 'kill') fell(e);
-  else if (e.t === 'taken') say(e.team ? `对面占了 ${NAMES[e.at]}` : `我们占了 ${NAMES[e.at]}`, '', 2);
-  else if (e.t === 'lost' && e.team === 0) say(`${NAMES[e.at]} 丢了`, '', 2);
+  else if (e.t === 'taken') say(e.team ? T.theyTook(NAMES[e.at]) : T.weTook(NAMES[e.at]), '', 2);
+  else if (e.t === 'lost' && e.team === 0) say(T.gone(NAMES[e.at]), '', 2);
   else if (e.t === 'back' && e.id === ME) {
     deploying = false;
     letGo();
@@ -466,7 +467,7 @@ function notice(e: Event): void {
     pitch = 0;
     night = false;
     stage.focus();
-    if (!me().deaths) say('去抢点', touch ? (view.look === 'eyes' ? '左手走，右手拖动瞄准' : '左手走，右手拖动开枪') : '站在圈里，旗子升满就是你们的', 3.5);
+    if (!me().deaths) say(T.go, touch ? (view.look === 'eyes' ? T.goEyes : T.goAbove) : T.goHow, 3.5);
   }
 }
 /** Only what concerns the player or happens close by, or the list would never stand still. */
@@ -474,13 +475,13 @@ function fell(e: Event & { t: 'kill' }): void {
   const o = sim.s.people[e.id], by = e.by >= 0 ? sim.s.people[e.by] : null, p = me();
   if (e.id === ME) {
     deadT = 1.4;
-    why = !by ? '你在对面的起点待太久了' : by === o ? '你被自己的手雷炸倒了' : `${name(by)}用${wordsOf(e.gun as GunId)[0]}打倒了你，相距 ${Math.round(Math.hypot(by.x - o.x, by.z - o.z))} 格`;
+    why = !by ? T.tooLong : by === o ? T.own : T.by(name(by), wordsOf(e.gun as GunId)[0], Math.round(Math.hypot(by.x - o.x, by.z - o.z)));
   }
   if (e.id !== ME && e.by !== ME && Math.hypot(o.x - p.x, o.z - p.z) > 26 && o.squad + o.team > 0) return;
   const li = document.createElement('li'), who = (q: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(q); s.className = TEAM[q.team]; return s; };
   if (by && by !== o) li.append(who(by));
   if (e.gun !== 'alien') li.append(icon(e.gun));
-  if (e.head) { const h = document.createElement('em'); h.textContent = '爆头'; li.append(h); }
+  if (e.head) { const h = document.createElement('em'); h.textContent = T.head; li.append(h); }
   li.append(who(o));
   if (e.by === ME || e.id === ME) li.className = 'me';
   $('feed').append(li);
@@ -525,7 +526,7 @@ function hud(dt: number): void {
     return;
   }
   text('hp', String(p.hp));
-  text('armor', p.gear === 'helmet' && p.armor > 0 ? `${p.armor}+盔` : String(p.armor));
+  text('armor', p.gear === 'helmet' && p.armor > 0 ? `${p.armor}${T.helmet}` : String(p.armor));
   belt(p);
   // The cross opens as far as the next shot may stray.
   const cross = $('cross'), g = GUNS[p.hand];
@@ -540,7 +541,7 @@ function hud(dt: number): void {
   const full = p.work > 0 ? p.work / TOOL.secs : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
   bar.hidden = full <= 0;
   if (full > 0) (bar.firstElementChild as HTMLElement).style.width = `${Math.min(100, full * 100)}%`;
-  const tip = inside(HOME[1], p.x, p.z) ? '这里是对面的起点，快离开' : p.work <= 0 && sim.pinNear(p) ? `按住${touch ? '“拆”' : ' E '}拆掉图钉` : '';
+  const tip = inside(HOME[1], p.x, p.z) ? T.leave : p.work <= 0 && sim.pinNear(p) ? touch ? T.pinTouch : T.pin : '';
   $('tip').hidden = !tip;
   text('tip', tip);
 
@@ -549,8 +550,8 @@ function hud(dt: number): void {
   take.hidden = n < 0;
   if (n >= 0) {
     const q = s.posts[n], [a, b] = q.here, more = a - b;
-    const word = more > 0 ? (q.own >= 1 ? '守着' : q.own < 0 ? '正在拔掉对面的旗' : '正在占领') : more < 0 ? (q.own <= -1 ? '对面守着' : '对面正在占领') : q.own >= 1 && !b ? '守着' : '人数一样，僵住了';
-    const label = `${NAMES[n]} 点  ${word}  ${a} 对 ${b}`, line = take.firstElementChild as HTMLElement, fill = take.querySelector<HTMLElement>('i span')!;
+    const word = more > 0 ? (q.own >= 1 ? T.holding : q.own < 0 ? T.lowering : T.taking) : more < 0 ? (q.own <= -1 ? T.theyHold : T.theyTake) : q.own >= 1 && !b ? T.holding : T.even;
+    const label = T.post(NAMES[n], word, a, b), line = take.firstElementChild as HTMLElement, fill = take.querySelector<HTMLElement>('i span')!;
     if (line.textContent !== label) line.textContent = label;
     const w = Math.abs(q.own) * 50;
     Object.assign(fill.style, { width: `${w}%`, left: `${q.own < 0 ? 50 - w : 50}%`, background: TEAM_COLOR[q.own < 0 ? 1 : 0] });
@@ -567,7 +568,7 @@ function buttons(p: Person): void {
   const slots = [p.kit.main, p.kit.pistol, 'hammer', p.kit.toss] as const;
   slots.forEach((w, n) => { const b = pads[`slot${n + 1}`]; b.replaceChildren(icon(w), n === 3 ? `×${p.bag}` : ''); b.classList.toggle('in', p.hand === w); b.classList.toggle('none', n === 3 && !p.bag); });
   pads.zoom.hidden = !g.zoom && !g.alt && !(isToss(p.hand) && p.hand !== 'pinMine' && view.look === 'eyes');
-  pads.zoom.textContent = g.zoom ? '镜' : g.alt === 'quiet' ? '消音' : g.alt ? '连发' : '轻抛';
+  pads.zoom.textContent = g.zoom ? T.zoom : g.alt === 'quiet' ? T.quiet : g.alt ? T.burst : T.lob;
   pads.reload.hidden = !g.mag;
   pads.use.hidden = !can;
   pads.night.hidden = p.gear !== 'night';
@@ -577,12 +578,12 @@ function belt(p: Person): void {
   const a = p.ammo[p.hand], key = `${p.hand}${a?.mag}/${a?.spare}/${p.bag}/${a?.alt}/${night}/${p.reload > 0}/${p.deaths}`;
   if (key === beltKey) return;
   beltKey = key;
-  $('ammo').innerHTML = `<small>${wordsOf(p.hand)[0]}${a?.alt ? (GUNS[p.hand].alt === 'quiet' ? '（消音）' : '（三连发）') : ''}</small> ${p.reload > 0 ? '<b>换弹</b>' : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : isToss(p.hand) ? `<b>${p.bag}</b>` : ''}`;
+  $('ammo').innerHTML = `<small>${wordsOf(p.hand)[0]}${a?.alt ? (GUNS[p.hand].alt === 'quiet' ? T.isQuiet : T.isBurst) : ''}</small> ${p.reload > 0 ? `<b>${T.loading}</b>` : a ? `<b>${a.mag}</b> <small>/ ${a.spare}</small>` : isToss(p.hand) ? `<b>${p.bag}</b>` : ''}`;
   const box = $('belt');
   box.textContent = '';
   const line = (n: string, g: GunId | null, words = ''): void => { const d = document.createElement('div'); if (g === p.hand) d.className = 'in'; d.append(g ? icon(g) : words, n); box.append(d); };
-  if (p.gear === 'night') line('', null, night ? '夜间模式开着，按 N 关' : '按 N 开夜间模式');
-  if (p.gear === 'tool') line('', null, '有解压工具');
+  if (p.gear === 'night') line('', null, night ? T.nightOn : T.nightOff);
+  if (p.gear === 'tool') line('', null, T.hasTool);
   line('1', p.kit.main); line('2', p.kit.pistol); line('3', 'hammer');
   if (p.bag) line(p.bag > 1 ? `4  ×${p.bag}` : '4', p.kit.toss);
 }
@@ -590,7 +591,7 @@ function deployHud(dt: number): void {
   if (!sim.open(0, spot)) spot = -1;
   const left = Math.ceil(me().back), go = $<HTMLButtonElement>('enter');
   go.disabled = left > 0;
-  text('enter', left > 0 ? `${left} 秒后可以上场` : `从${spot < 0 ? '起点' : ` ${NAMES[spot]} 点`}上场${touch ? '' : '（空格）'}`);
+  text('enter', left > 0 ? T.wait(left) : T.from(spot < 0 ? null : NAMES[spot]) + (touch ? '' : T.space));
   for (const { at, b } of places) {
     const t = at < 0 ? '0' : String(sim.s.posts[at].team ?? '-'), open = String(+sim.open(0, at));
     if (b.dataset.t !== t) b.dataset.t = t;
@@ -645,6 +646,8 @@ function radar(el: HTMLCanvasElement): void {
 
 // ---- the clock -----------------------------------------------------------------------------------
 let before = 0;
+/** For films: the computer plays for the player too, and the camera follows. */
+let pilot = false;
 const loop = new Loop((dt) => {
   const now = performance.now(), gap = now - before;
   before = now;
@@ -658,12 +661,20 @@ const loop = new Loop((dt) => {
   loop.steps(dt, () => {
     if (state !== 'play') return;
     if (!touch) aim = view.look === 'above' && !deploying ? view.point(mouse.x, mouse.y) : null;
-    const all = bots.think([ME]);
-    all[ME] = input();
+    const all = bots.think(pilot ? [] : [ME]);
+    if (!pilot) all[ME] = input();
     if (leave && me().hp > 0) { leave = false; why = ''; sim.quit(ME); }
     sim.step(all);
     view.tell(sim.events, sim, ME);
     for (const e of sim.events) notice(e);
+    if (pilot && me().hp > 0) {
+      const p = me();
+      if (deploying) notice({ t: 'back', id: ME } as Event);
+      const turn = Math.atan2(Math.sin(p.yaw - yaw), Math.cos(p.yaw - yaw));
+      yaw += turn * 0.2;
+      pitch += (p.pitch - pitch) * 0.2;
+      aim = view.look === 'above' ? [p.x + Math.sin(yaw) * 5, p.z - Math.cos(yaw) * 5] : null;
+    }
   });
   const rules = performance.now() - now;
   if (sim.s.over !== null) { finish(); return; }
@@ -672,6 +683,21 @@ const loop = new Loop((dt) => {
   rate(gap, rules, performance.now() - now);
 });
 
+/** Puts the words of this language into the page. */
+function words(): void {
+  type Plain = 'title';
+  for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as Plain];
+  $('intro').innerHTML = T.intro;
+  for (const id of ['hands', 'keys'] as const) $(id).replaceChildren(...T[id].map(([key, what]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, what); return li; }));
+  for (const b of $('looks').querySelectorAll('button')) b.textContent = T.looks[b.dataset.look as Look];
+  for (const b of $('set-size').querySelectorAll('button')) b.textContent = T.versus(Number(b.dataset.v));
+  // On the website, <html data-hall> says where the list of games is.
+  const { hall } = document.documentElement.dataset;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
+  $('fps').hidden = !measures;
+  stage.setAttribute('aria-label', T.title);
+}
+
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(sheet: HTMLImageElement): void {
   for (const key of ['level', 'length', 'size'] as const) {
@@ -679,10 +705,10 @@ function choices(sheet: HTMLImageElement): void {
     for (const b of all) b.addEventListener('click', () => { Object.assign(chosen, { [key]: key === 'size' ? Number(b.dataset.v) : b.dataset.v }); save(); show(); });
     show();
   }
-  const box = $('cast'), show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); text('who', `你是${HERO_WORDS.zh[CAST[chosen.hero]][0]}（角色只换样子，能力都一样）`); };
+  const box = $('cast'), show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); text('who', T.hero(HERO_WORDS[LANG][CAST[chosen.hero]][0])); };
   CAST.forEach((id, i) => {
     const b = document.createElement('button');
-    b.setAttribute('aria-label', HERO_WORDS.zh[id][0]);
+    b.setAttribute('aria-label', HERO_WORDS[LANG][id][0]);
     b.append(canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58)));
     b.addEventListener('click', () => { chosen.hero = i; save(); show(); });
     box.append(b);
@@ -695,7 +721,7 @@ function choices(sheet: HTMLImageElement): void {
   $('deploy-flip').addEventListener('click', flip);
   $('flip').addEventListener('click', () => { flip(); resume(); });
   $('quit-life').addEventListener('click', () => { leave = true; resume(); });
-  const switches = (): void => { text('auto', chosen.auto ? '开' : '关'); text('mute', sound.muted ? '关' : '开'); };
+  const switches = (): void => { text('auto', chosen.auto ? T.on : T.off); text('mute', sound.muted ? T.off : T.on); };
   $('auto').addEventListener('click', () => { chosen.auto = !chosen.auto; save(); switches(); });
   $('mute').addEventListener('click', () => { sound.mute(!sound.muted); switches(); });
   switches();
@@ -705,10 +731,10 @@ function choices(sheet: HTMLImageElement): void {
   for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(20, chosen.sens + Number(b.dataset.sens))); text('sens', String(chosen.sens)); save(); });
 }
 
+words();
 const sheet = new Image();
 sheet.onload = () => {
-  try { view = new View(stage, sheet, touch);
-  if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
+  try { view = new View(stage, sheet, touch); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
   choices(sheet);
   resize();
   addEventListener('resize', resize);
@@ -719,4 +745,4 @@ setTouch(touch);
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { busyline: { get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get view() { return view; }, begin, enter, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });
+Object.assign(window, { busyline: { get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get view() { return view; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });

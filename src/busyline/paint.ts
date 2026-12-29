@@ -1,5 +1,6 @@
 // Everything of "占线" that is painted into canvases before the engine puts it on the world: the
 // blocks of the old portal page, its ground, and the people with a rim in the colour of their team.
+import { T } from './words';
 import { FONT } from '../engine';
 import type { Team } from './data';
 import { FLAGS, H, HOME, Kind, NAMES, PIECES, W } from './map';
@@ -49,7 +50,7 @@ export function front(len: number, tall: number, look: Look, rnd: () => number):
       // Columns of links, as portals had them.
       g.fillStyle = '#1c2333';
       g.font = `900 24px ${FONT}`;
-      g.fillText(pick(['网站导航', '今日头条', '热门链接', '下载排行', '论坛精华']), 14, top + 22, w - 28);
+      g.fillText(pick(T.heads), 14, top + 22, w - 28);
       const cols = Math.max(1, Math.round(w / 120));
       for (let c = 0; c < cols; c++) for (let y = top + 46, n = 0; y < h - foot - 12; y += 18, n++) {
         const x = 14 + (c * (w - 20)) / cols;
@@ -80,7 +81,7 @@ export function front(len: number, tall: number, look: Look, rnd: () => number):
       g.fillStyle = '#1c2333';
       g.font = `900 17px ${FONT}`;
       g.textAlign = 'center';
-      g.fillText('提交', 16 + Math.min(110, w - 32) / 2, h - foot - 24);
+      g.fillText(T.send, 16 + Math.min(110, w - 32) / 2, h - foot - 24, Math.min(100, w - 40));
     } else {
       g.fillStyle = deep;
       g.fillRect(0, 0, w, h);
@@ -92,7 +93,7 @@ export function front(len: number, tall: number, look: Look, rnd: () => number):
       g.fillRect(w / 2 - 58, h * 0.6, 116, 32);
       g.fillStyle = '#1c2333';
       g.font = `900 18px ${FONT}`;
-      g.fillText('点这里', w / 2, h * 0.6 + 17);
+      g.fillText(T.click, w / 2, h * 0.6 + 17, 104);
     }
     // The bar of an old window, and a foot of bricks.
     g.fillStyle = '#4d5a78';
@@ -136,7 +137,7 @@ export const side = (kind: Exclude<Kind, 'house'>, len: number, tall: number): H
     g.fillStyle = '#54309f'; g.fillRect(0, h - 10, w, 10);
     g.fillStyle = '#fff';
     g.font = `900 22px ${FONT}`;
-    g.fillText(len > 1 ? '进入网站' : '确定', w / 2, h * 0.45, w - 8);
+    g.fillText(len > 1 ? T.enter : T.ok, w / 2, h * 0.45, w - 8);
   } else if (kind === 'wall') {
     // A bar to scroll with, laid on its side.
     g.fillStyle = '#c6ccd9'; g.fillRect(0, 0, w, h);
