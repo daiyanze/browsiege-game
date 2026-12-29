@@ -13,12 +13,13 @@ import type { Sfx } from '../audio';
 import type { Flecks } from '../bits';
 import { Bridge, wordsOf } from '../mod/bridge';
 import {
-  BLOCK_DMG, BOOSTS, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LATE_FROM, LEVEL_MULT, MAX_FOES, MAX_FOES_TOUCH, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
+  BLOCK_DMG, BOOSTS, ECHO, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LATE_FROM, LEVEL_MULT, MAX_FOES, MAX_FOES_TOUCH, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
   MAX_DASH, PINS, PLAYER, RAISE_ODDS, ROCKET_BLAST, SLOTS, SNIP, SLOT_OFFER, LateFoe, SpecialFoe, BOSSES, SPECIAL_AT, PAYWALL, UPDATE, STAT_RANGE, STEAL_PER_SEC, Stat, TIMER, UPGRADE_PRICE, VIDEO, WHEEL, WeaponId, rerollPrice, tierOdds, waveBonus,
 } from './data';
-import { Rules, hpGrowth, waveSpec } from './rules';
+import { Rules, hpGrowth, swapped, waveSpec } from './rules';
 import { Pic, foePic, latePic, ownPic, specialPic } from './art';
 import { Specials, isSpecial } from './specials';
+import { isNewSpecial } from './specials-new';
 import { LateFoes, isLate, unseen } from './foes-late';
 import { INK, armPic, leveled } from './arms';
 import { itemPic } from './icons';
@@ -102,6 +103,10 @@ export interface Foe {
   lagT: number;
   /** Stands still for so long. */
   stunT?: number;
+  /** Half of a pair, the letter ahead, or whose part it is. */
+  mate?: Foe;
+  /** The weapon a key unlocks. */
+  arm?: { lockT?: number };
   /** Faster for so long, after an update. */
   fastT?: number;
   /** Someone protects it for so long. */
@@ -198,6 +203,8 @@ interface Arm {
   /** A WeaponId, or one that a mod brought. */
   id: string;
   level: number;
+  /** Locked by the last boss for so long. */
+  lockT?: number;
   cd: number;
   /** Only looks: where it points, and when it last went off. */
   aim?: number;
@@ -250,7 +257,8 @@ const BLIND = ['dart', 'loadBeam'];
 /** Colour of the pieces a foe breaks into. */
 const SPLASH: Record<Exclude<FoeKind, SpecialFoe>, string> = {
   popup: '#3f7be0', banner: '#ffe14d', note: '#aab3c5', timer: '#d43c2c', cookie: '#c98a4a', crumb: '#c98a4a', video: '#5b6478', captcha: '#5dbb6a',
-  wheel: '#ffe14d', boss: '#ff5c8a', autoUpdate: '#17b890', pageLoad: '#7c62d8', helpChat: '#37a8ff', chatLine: '#e0405a', payWall: '#6f86b4', privateTab: '#6a6f86',
+  wheel: '#ffe14d', boss: '#ff5c8a', mailAsk: '#7a5cf0', rateUs: '#e8a100', allowBox: '#3f7be0', deadLink: '#4a7dff', noImage: '#dfe6f2', picBit: '#7ac07a', floatBall: '#28c3a2', toolTip: '#2b3042', dropMenu: '#cfe0ff', loudAd: '#ff9a3d', fakeMouse: '#ffffff', fillText: '#f7f3e8', lowPower: '#e9ecf4',
+  autoUpdate: '#17b890', pageLoad: '#7c62d8', helpChat: '#37a8ff', chatLine: '#e0405a', payWall: '#6f86b4', privateTab: '#6a6f86',
 };
 /** Which items add to a stat, and how much each. */
 const GIVERS = {} as Record<Stat, [id: string, n: number][]>;
@@ -264,6 +272,8 @@ export class Tide implements ModeLayer {
   readonly ui: TideUi;
   phase: Phase = 'pick';
   hero: HeroId = 'badger';
+  /** Whose tricks it does. The platypus borrows them. */
+  role: HeroId = 'badger';
   /** What the hero does on its own. */
   private act = new HeroAct(this);
   private late = new LateFoes(this);
@@ -271,6 +281,8 @@ export class Tide implements ModeLayer {
   /** Shows the current card screen again. */
   private redraw = () => {};
   wave = 0;
+  /** What this run was made from. It also decides which of two foes each wave brings. */
+  seed = 0;
   hp = PLAYER.hp;
   maxHp = PLAYER.hp;
   bytes = 0;
@@ -343,7 +355,7 @@ export class Tide implements ModeLayer {
     this.bytes = this.rules.tune.startBytes;
     this.mods = Bridge.needed(this.rules) ? new Bridge(this) : null;
     this.ui = new TideUi(root, g.touch, (code, shop, grid) => g.hand.screenCap(code, shop, grid));
-    this.rng = new Rng(newSeed());
+    this.rng = new Rng((this.seed = newSeed()));
     this.fitArea();
     this.pickHero(g.hero);
     this.openHeroes();
@@ -408,7 +420,7 @@ export class Tide implements ModeLayer {
   private reset(): void {
     this.g.mend();
     this.unflatten();
-    this.rng = new Rng(this.newSeed());
+    this.rng = new Rng((this.seed = this.newSeed()));
     this.wave = 0;
     this.pickHero(this.hero);
     this.bytes = this.rules.tune.startBytes;
@@ -482,7 +494,7 @@ export class Tide implements ModeLayer {
   }
 
   private startWave(): void {
-    const spec = waveSpec(this.rules, this.wave);
+    const spec = waveSpec(this.rules, this.wave, this.seed);
     const { tune } = this.rules;
     const secs = spec.secs * tune.waveTime;
     this.clearField();
@@ -520,7 +532,8 @@ export class Tide implements ModeLayer {
       else if (isSpecial(kind)) for (let i = 0; i < spec.foes[kind]; i++) this.queue.push({ at: SPECIAL_AT.first + i * SPECIAL_AT.next, kind });
     }
     this.queue.sort((p, q) => p.at - q.at);
-    this.g.banner(say(T.tide.wave, { n: this.wave + 1 }), this.hint());
+    this.act.fresh.begin();
+    this.g.banner(say(T.tide.wave, { n: this.wave + 1 }), this.hero === 'platypus' ? say(T.tide.borrowed, { name: T.tide.heroes[this.role].name, tag: T.tide.heroes[this.role].tag }) : this.hint());
     this.g.audio.play('siren');
     this.mods?.tell('waveStart');
   }
@@ -532,12 +545,12 @@ export class Tide implements ModeLayer {
   }
 
   private bossWave(): boolean {
-    const { foes } = waveSpec(this.rules, this.wave);
+    const { foes } = waveSpec(this.rules, this.wave, this.seed);
     return BOSSES.some((k) => foes[k]);
   }
 
   private hint(): string {
-    if (this.wave < this.rules.waves.length) return T.tide.hints[this.wave];
+    if (this.wave < this.rules.waves.length) return (swapped(this.rules, this.wave, this.seed) ? T.tide.newHints : T.tide.hints)[this.wave];
     return T.tide.endlessHint;
   }
 
@@ -653,7 +666,7 @@ export class Tide implements ModeLayer {
   }
 
   private pickHero(id: HeroId): void {
-    this.hero = id;
+    this.hero = this.role = id;
     this.g.dress(heroArt(id));
     this.hp = this.maxHp = Math.max(10, Math.round(this.rules.player.hp * HEROES[id].hp));
   }
@@ -704,10 +717,26 @@ export class Tide implements ModeLayer {
   stat(stat: Stat): number {
     let n = 0;
     for (const [id, each] of GIVERS[stat]) n += each * this.count(id as BoostId);
-    if (stat === 'haste') n += this.act.last.haste;
+    if (stat === 'haste') n += this.act.last.haste + this.act.fresh.haste;
+    if (stat === 'range') n += this.act.fresh.reach;
     const [low, high, modded] = STAT_RANGE[stat] || [-99, 99, 99];
     n = clamp(n, low, this.rules.modded ? modded : high);
     return stat === 'multi' ? Math.floor(n) : n;
+  }
+
+  /** The player passes over blocks. */
+  get flies(): boolean {
+    return !!HEROES[this.hero].flies || this.act.fresh.winged;
+  }
+
+  /** A hero's picture. */
+  face(id: HeroId): Pic {
+    return portrait(heroArt(id) || this.g.art);
+  }
+
+  /** Neither heavy nor one of a kind. */
+  small(f: Foe): boolean {
+    return !this.rules.foes[f.kind].heavy && !isSpecial(f.kind);
   }
 
   /** How much faster the player moves, with what helps only for a moment. */
@@ -1021,7 +1050,7 @@ export class Tide implements ModeLayer {
     this.ui.stats(this.hp, this.maxHp, this.bytes, label, secs, !boss && secs <= 5, names, this.slots);
     this.ui.stick(g.input.stick, this.running);
     const b = this.boss;
-    this.ui.boss(b && this.phase === 'fight' ? { name: b.kind === 'boss' ? T.tide.boss : T.tide.names[b.kind as SpecialFoe], left: b.hp / b.maxHp, shut: b.state === 'guard' } : null);
+    this.ui.boss(b && this.phase === 'fight' ? { name: b.kind === 'boss' ? T.tide.boss : T.tide.names[b.kind as SpecialFoe], left: b.hp / b.maxHp, shut: b.state === 'guard' && b.kind !== 'trapSub' } : null);
   }
 
   private fight(dt: number): void {
@@ -1035,6 +1064,7 @@ export class Tide implements ModeLayer {
     this.mods?.step(dt);
     if (this.phase !== 'fight') return;
     this.spawn(dt);
+    this.late.fresh.step(dt);
     this.moveFoes(dt);
     if (this.phase !== 'fight') return;
     this.special.step(dt);
@@ -1069,8 +1099,9 @@ export class Tide implements ModeLayer {
     const inp = this.g.input;
     const p = this.g.player;
     const push = this.g.hand.walk() ?? inp.push();
-    const mx = push ? push.x : (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
+    const side = push ? push.x : (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
     const my = push ? push.y : (inp.down('KeyS', 'ArrowDown') ? 1 : 0) - (inp.down('KeyW', 'ArrowUp') ? 1 : 0);
+    const mx = this.phase === 'fight' && this.special.fresh.mixed ? -side : side;
     p.moving = mx !== 0 || my !== 0;
     if (p.moving) {
       const sp = (this.rules.player.speed * HEROES[this.hero].speed * this.pace() * this.drag()) / Math.max(1, Math.hypot(mx, my));
@@ -1081,7 +1112,7 @@ export class Tide implements ModeLayer {
       if (!this.foes.length) p.angle = Math.atan2(my, mx);
     }
     this.keepIn(p, p.r);
-    p.flies = HEROES[this.hero].flies;
+    p.flies = this.flies;
     if (!p.flies) this.g.world.resolve(p, p.r);
     this.hovers = !!p.flies && !!this.g.world.solidAt(p.x, p.y);
   }
@@ -1090,7 +1121,7 @@ export class Tide implements ModeLayer {
   private drag(): number {
     const p = this.g.player;
     const h = CAPTCHA.size / 2;
-    return this.zones.some((z) => z.t >= 0 && Math.abs(z.x - p.x) < h && Math.abs(z.y - p.y) < h) ? CAPTCHA.slow : this.special.drag;
+    return this.zones.some((z) => z.t >= 0 && Math.abs(z.x - p.x) < h && Math.abs(z.y - p.y) < h) ? CAPTCHA.slow : this.special.drag * this.late.fresh.drag;
   }
 
   private spawn(dt: number): void {
@@ -1142,7 +1173,7 @@ export class Tide implements ModeLayer {
 
   addFoe(kind: string, x: number, y: number, later = false): Foe {
     // The elite and the boss have the health they need for the wave they first come in.
-    const first = kind === 'wheel' ? 4 : kind === 'boss' ? LATE_FROM : 0;
+    const first = kind === 'wheel' || kind === 'lootBox' ? 4 : kind === 'boss' || kind === 'trapSub' ? LATE_FROM : 0;
     const hp = (this.rules.foes[kind].hp * (BOSSES.includes(kind) && this.g.touch ? BOSS_TOUCH_HP : 1) * hpGrowth(this.rules, this.wave)) / hpGrowth(this.rules, Math.min(first, this.wave));
     const f: Foe = {
       id: this.nextId++, kind, x, y, hp, maxHp: hp, vx: 0, vy: 0, state: kind === 'banner' ? 'aim' : kind === 'boss' ? 'guard' : 'chase',
@@ -1196,10 +1227,10 @@ export class Tide implements ModeLayer {
       else if (f.kind === 'wheel') this.moveWheel(f, dt);
       else if (f.kind === 'timer' && f.state === 'aim') this.countDown(f, dt);
       else if (isSpecial(f.kind)) this.special.move(f, dt);
-      else if (isLate(f.kind)) this.late.move(f, s.speed * this.foePace(f), this.act.more.seen || this.act.last.seen || p, dt);
+      else if (isLate(f.kind)) this.late.move(f, s.speed * this.foePace(f), this.act.more.seen || this.act.last.seen || this.act.fresh.seen || p, dt);
       else {
         let speed = s.speed * this.foePace(f);
-        const seen = this.act.more.seen || this.act.last.seen || p;
+        const seen = this.act.more.seen || this.act.last.seen || this.act.fresh.seen || p;
         let a = Math.atan2(seen.y - f.y, seen.x - f.x);
         if (f.kind === 'note') a += Math.sin(this.t * 3 + f.id) * 0.5;
         else if (f.detourT > 0) {
@@ -1541,14 +1572,14 @@ export class Tide implements ModeLayer {
   hurt(raw: number): void {
     const g = this.g;
     const p = g.player;
-    if (this.graceT > 0 || this.phase !== 'fight' || this.act.more.safe || this.act.last.safe) return;
+    if (this.graceT > 0 || this.phase !== 'fight' || this.act.more.safe || this.act.last.safe || this.act.fresh.safe) return;
     this.graceT = PLAYER.graceSecs;
     if (this.rng.next() < this.stat('dodge')) {
       this.number(p.x, p.y - 58, '0', COLORS.cyan);
       return;
     }
     if (this.mods) raw = this.mods.playerHurt(raw);
-    if (raw <= 0) return;
+    if (raw <= 0 || this.act.fresh.block()) return;
     const codes = this.count('twoFactor');
     if (codes && this.blockT <= 0) {
       this.blockT = ITEM.twoFactor[Math.min(codes, 2) - 1];
@@ -1557,7 +1588,7 @@ export class Tide implements ModeLayer {
       return;
     }
     const over = Math.max(0, this.wave + 1 - this.rules.waves.length);
-    const dmg = Math.max(1, Math.round(raw * (1 + this.rules.tune.dmgGrowth * this.wave + ENDLESS_DMG * over) * (1 - this.stat('armor'))));
+    const dmg = this.act.fresh.soak(Math.max(1, Math.round(raw * (1 + this.rules.tune.dmgGrowth * this.wave + ENDLESS_DMG * over) * (1 - this.stat('armor')))));
     this.calmT = 0;
     this.hp -= dmg;
     p.hitT = g.time;
@@ -1634,7 +1665,7 @@ export class Tide implements ModeLayer {
     for (const f of this.foes) {
       if (f.dead || f.state === 'guard') continue;
       const d = this.gap(f, p.x, p.y);
-      if (d < bd && (!sight || HEROES[this.hero].flies || this.rules.foes[f.kind].up || this.g.world.segClear(p.x, p.y, f.x, f.y))) {
+      if (d < bd && (!sight || this.flies || this.rules.foes[f.kind].up || this.g.world.segClear(p.x, p.y, f.x, f.y))) {
         bd = d;
         best = f;
       }
@@ -1661,7 +1692,7 @@ export class Tide implements ModeLayer {
   private fire(dt: number): void {
     const g = this.g;
     const p = g.player;
-    const haste = 1 + this.stat('haste') + this.early();
+    const haste = (1 + this.stat('haste') + this.early()) * this.late.fresh.power;
     const near = 1 + this.power() + this.stat('melee');
     const away = 1 + this.power() + this.stat('far');
     const look = this.nearest(this.rules.weapons.pistol.range, false);
@@ -1671,8 +1702,10 @@ export class Tide implements ModeLayer {
     const wide = 1 + this.stat('range');
     const more = this.stat('multi');
     for (const arm of this.arms) {
+      if (arm.lockT! > 0) continue;
       const s = this.rules.weapons[arm.id];
-      const mult = LEVEL_MULT[arm.level] * Math.max(0.2, this.melee(arm.id) ? near : away);
+      const echo = this.act.fresh.echo(arm);
+      const mult = LEVEL_MULT[arm.level] * Math.max(0.2, this.melee(arm.id) ? near : away) * (echo ? ECHO.power : 1);
       arm.cd -= dt;
       if (g.time - (arm.fireT ?? -9) > 0.25) arm.aim = p.angle;
       if (arm.id === 'shield') {
@@ -1684,12 +1717,16 @@ export class Tide implements ModeLayer {
         this.crawl(arm, s.dmg * mult, s.cd / haste, dt);
         continue;
       }
-      if (arm.cd > 0) continue;
+      if (arm.cd > 0 && !echo) continue;
       const range = s.range * wide;
       const gun = !MELEE.includes(arm.id);
       if (arm.id === 'pinMine') {
         if (this.foes.length && this.pins.length < PINS.max) {
-          arm.cd = s.cd / haste;
+          if (echo) this.act.fresh.echoed();
+          else {
+            arm.cd = s.cd / haste;
+            this.act.fresh.heard(arm);
+          }
           arm.fireT = g.time;
           this.pins.push({ x: p.x, y: p.y, t: 0, r: range, dmg: s.dmg * mult, mult });
         }
@@ -1699,7 +1736,11 @@ export class Tide implements ModeLayer {
       const foe = this.nearest(range, own ? own.sight !== false : gun && !BLIND.includes(arm.id));
       const block = foe ? null : this.nearBlock(gun ? 90 : 44);
       if (!foe && !block) continue;
-      arm.cd = this.rng.next() < this.count('doubleClick') * ITEM.doubleClick ? Math.min(0.07, s.cd / haste) : s.cd / haste;
+      if (echo) this.act.fresh.echoed();
+      else {
+        arm.cd = this.rng.next() < this.count('doubleClick') * ITEM.doubleClick ? Math.min(0.07, s.cd / haste) : s.cd / haste;
+        this.act.fresh.heard(arm);
+      }
       const at = foe && this.mark(foe, p.y);
       const tx = at ? at.x : clamp(p.x, block!.x, block!.x + block!.w);
       const ty = at ? at.y : clamp(p.y, block!.y + block!.wall, block!.y + block!.wall + block!.h);
@@ -2007,8 +2048,10 @@ export class Tide implements ModeLayer {
     }
     const crit = this.rng.next() < this.stat('crit');
     if (crit) dmg *= 2;
-    dmg *= this.act.last.found(f);
+    dmg *= this.act.last.found(f) * this.act.fresh.found(f);
+    dmg *= this.late.fresh.taken(f);
     if (f.wardT || isSpecial(f.kind)) dmg = this.special.taken(f, dmg);
+    if (f.dead) return;
     if (f.hp >= f.maxHp) dmg *= 1 + ITEM.redDot * this.count('redDot');
     f.hp -= dmg;
     if (f.hp > 0 && f.hp < f.maxHp * ITEM.forceQuit && this.count('forceQuit') && this.closable(f)) f.hp = 0;
@@ -2027,7 +2070,10 @@ export class Tide implements ModeLayer {
     }
     f.dead = true;
     this.kills++;
+    this.act.fresh.died(f);
     if (isSpecial(f.kind)) this.special.died(f);
+    else this.special.fresh.gone(f);
+    if (isLate(f.kind)) this.late.fresh.died(f);
     if (this.count('fanCount')) this.fans++;
     const own = this.rules.own.foes[f.kind];
     const color = own ? own.color || '#5b6478' : isSpecial(f.kind) ? COLORS.cyan : SPLASH[f.kind as Exclude<FoeKind, SpecialFoe>];
@@ -2292,6 +2338,10 @@ export class Tide implements ModeLayer {
     const size = f.size || 1;
     const step = f.state === 'guard' || this.special.halt ? 0 : 1 + (Math.floor(f.walk * 6) & 1);
     const p = this.g.player;
+    if (this.special.fresh.hidden(f)) {
+      if (f.kind === 'mapPin') add(f.x, f.y, 60, 360, true, (c) => this.special.fresh.flying(c, f));
+      return;
+    }
     this.special.parts(f).forEach((at, i) => {
       const pic = specialPic(f.kind as SpecialFoe, step, f.kind === 'textTrain' ? i : this.special.look(f), this.special.words(f));
       const w = pic.w * size;
@@ -2340,15 +2390,17 @@ export class Tide implements ModeLayer {
         c.fill();
         const img = this.g.time - f.hitT < 0.08 ? flash(pic.img) : pic.img;
         const shake = f.state === 'aim' && f.kind !== 'wheel' ? Math.sin(this.t * 70) * (f.kind === 'banner' ? 2 : 1) : 0;
-        const x = Math.round(f.x - pic.w / 2 + shake);
-        const y = Math.round(f.y + 7 - pic.h - lift);
+        const k = f.size || 1;
+        const x = Math.round(f.x - (pic.w * k) / 2 + shake);
+        const y = Math.round(f.y + 7 - pic.h * k - lift);
         // The boss turns to glass while the player is behind it.
         const p = this.g.player;
         const hides = f.kind === 'boss' && p.y < f.y && p.y > y && Math.abs(p.x - f.x) < pic.w / 2 + 10;
         if (hides) c.globalAlpha = 0.45;
-        c.drawImage(img, x, y, pic.w, pic.h);
+        if (f.kind !== 'toolTip' || !ghost) c.drawImage(img, x, y, pic.w * k, pic.h * k);
         c.globalAlpha = 1;
         if (ghost) return;
+        this.special.fresh.medal(c, f, y);
         if (late || f.fastT) this.late.over(c, f, x, y);
         this.special.over(c, f, s.rx * 2, pic.h);
         if (f.kind === 'boss') return this.drawAd(c, x, y, pic.w, pic.h, f);
@@ -2412,7 +2464,7 @@ export class Tide implements ModeLayer {
   /** One weapon beside the player. It points at what it fires at, kicks back or swings. */
   private drawArm(add: Parameters<ModeLayer['standing']>[0], arm: Arm, i: number): void {
     // A thrown dart is gone until it comes back.
-    if (arm.id === 'dart' && this.shots.some((b) => b.kind === 'dart')) return;
+    if (arm.id === 'dart' && this.shots.some((b) => b.kind === 'dart' && !b.pic)) return;
     const { player: p, time } = this.g;
     const pic = leveled(this.armPic(arm.id), arm.level);
     const spot = this.beside(i);

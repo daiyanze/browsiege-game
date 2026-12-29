@@ -33,6 +33,12 @@ export interface PlayerView {
   lies?: boolean;
   /** In the middle of a jump, so many px above its shadow. */
   lift?: number;
+  /** So many times its size. */
+  big?: number;
+  /** Rolled up: turned this far. */
+  spin?: number;
+  /** Below the ground. */
+  gone?: boolean;
 }
 
 /** What a game mode adds to the picture. All positions are page coordinates. */
@@ -233,7 +239,7 @@ export class Renderer {
     for (const n of v.npcs) {
       if (inView(n.x, n.y)) stand.push({ z: n.y, draw: () => this.npc(n, v) });
     }
-    if (!p.dead && !p.car) stand.push({ z: p.flies || p.lift ? p.y + 1e3 : p.y, draw: () => this.player(v) });
+    if (!p.dead && !p.car && !p.gone) stand.push({ z: p.flies || p.lift ? p.y + 1e3 : p.y, draw: () => this.player(v) });
     const flash = (img: HTMLCanvasElement) => this.sprites.flash(img);
     v.layer?.standing((x, y, half, tall, flies, draw) => {
       if (!inView(x, y)) return;
@@ -400,7 +406,16 @@ export class Renderer {
         c.rotate(1.571);
         c.drawImage(img, pose.dx, -pose.dh / 2, pose.dw, pose.dh);
         c.restore();
-      } else c.drawImage(img, Math.round(p.x + pose.dx), Math.round(p.y + FOOT + pose.dy - (p.lift || 0)), pose.dw, pose.dh);
+      } else if (p.spin) {
+        c.save();
+        c.translate(p.x, p.y + FOOT - 24);
+        c.rotate(p.spin);
+        c.drawImage(img, pose.dx, pose.dy + 24, pose.dw, pose.dh);
+        c.restore();
+      } else {
+        const k = p.big || 1;
+        c.drawImage(img, Math.round(p.x + pose.dx * k), Math.round(p.y + FOOT + pose.dy * k - (p.lift || 0)), pose.dw * k, pose.dh * k);
+      }
       c.globalAlpha = 1;
       if (dir !== 'up') this.gun(p, t);
     };
