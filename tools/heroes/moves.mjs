@@ -40,11 +40,16 @@ function pixels(file) {
 // key, and the key is drawn anew wherever the pose wants it.
 const OUTLINE = '#0b0f1a';
 const DARK = '#25232d';
-function body(shut) {
+/** Its frame is read once and then cut into head, body, tail and, for the games that need no more, all of it. */
+const PART = { head: (x, y) => y < 51 && !(y > 47 && x < 20), torso: (x, y) => y >= 49 && y < 61 && x >= 20, tail: (x, y) => y >= 51 && x < 21 };
+const at0 = {};
+export const badgerBody = (part) => (at0[part] ??= body(false, PART[part]));
+function body(shut, part) {
   const at = pixels('assets/player/right-hit.png');
   let s = '';
   for (let y = 0; y < 68; y++) for (let x = 0; x < 58; x++) {
     let c = at(x, y);
+    if (part && !part(x, y)) continue;
     if (!c || (y >= 37 && x >= 40) || (y >= 48 && y <= 53 && x >= 36)) continue;
     // The arm and the stick lie across the chest, the outline comes back by itself.
     if (y >= 47 && y <= 53 && x >= 24 && ['#ff8f8a', '#c98f63', '#8a5a35', OUTLINE].includes(c)) { if (x > 34) continue; c = DARK; }
@@ -60,6 +65,9 @@ let back = false;
 const key = (x, y, r, k = 1) => G(`translate(${x},${y}) rotate(${r})`, R(-7, -130, 14, 160, 4, '#c98f63') + G(`translate(0,${-150 - 20 * k}) scale(${k})`, G('rotate(-90)', R(-60, -80, 120, 160, 12, '#7d7771') + R(-60, -80, 108, 160, 12, '#aaa39c') + R(-50, -70, 88, 140, 6, '#f6f3ee') +
   // DEL, read along the key.
   G(`translate(-6,0) rotate(90)${back ? ' scale(-1,1) translate(4,0)' : ''}`, ['M-52,-24 h16 q14,0 14,14 v20 q0,14 -14,14 h-16Z', 'M8,-24 h-24 v48 h24 M-16,0 h20', 'M22,-24 v48 h26'].map((d) => `<path d="${d}" fill="none" stroke="#e5484d" stroke-width="11"/>`).join('')))));
+export const badgerKey = key;
+/** Draws something with the letters of the key turned round, or not. */
+export const turnLetters = (on, draw) => { back = on; const s = draw(); back = false; return s; };
 const hand = (x, y) => R(x - 20, y - 15, 40, 30, 10, '#403c4c');
 const BADGER = {
   second: () => G('translate(-20,0) rotate(6,220,560)', body() + key(330, 420, 48) + hand(330, 420)),

@@ -209,7 +209,7 @@ if (part('page')) {
   await page.screenshot({ path: 'test/out/blockade-torps.png' });
   await page.mouse.down(); await run(3); await page.mouse.up();
   check('3 is torpedoes, and a click launches them', fish.torp && await page.evaluate(() => blockade.sim.torps.some((t) => t.by === 0)));
-  await page.keyboard.press('m'); await run(4); await page.mouse.click(480, 200); await page.keyboard.press('m'); await run(4);
+  /* A warning of torpedoes would stand in place of the course. */ await page.evaluate(() => { blockade.sim.torps.length = 0; }); await page.keyboard.press('m'); await run(4); await page.mouse.click(480, 200); await page.keyboard.press('m'); await run(4);
   check('the large chart sets a course', (await page.textContent('#warn')).includes('自动航行'));
   await page.keyboard.press('Escape'); await page.waitForFunction(() => blockade.mode === 'pause');
   await page.click('#on'); check('Escape stops and the button goes on', (await at()).mode === 'play');
@@ -291,7 +291,7 @@ if (part('touch')) {
   await tap('k1'); const armour = await at(); await tap('k2'); const fish = await at(); await tap('k2'); const wide = await at();
   check('touch: the icons pick shells and torpedoes', armour.ammo === 'ap' && fish.torp && wide.wide !== fish.wide);
   await tap('k3'); await tap('k4'); const calls = await at(); check('touch: damage control and abilities', calls.control > 0 && calls.used[0]);
-  await tap('map'); const open = await page.isVisible('#chart'); await page.tap('#chart canvas', { position: { x: 150, y: 120 } }); await run(2);
+  await tap('map'); const open = await page.isVisible('#chart'); await page.evaluate(() => { blockade.sim.torps.length = 0; }); await page.tap('#chart canvas', { position: { x: 150, y: 120 } }); await run(2);
   check('touch: the small map opens, and a tap sets a course', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('自动航行') && !/[A-Z]/.test(await page.textContent('#warn')), await page.textContent('#warn') + (await at()).mode);
   await page.screenshot({ path: 'test/out/blockade-phone.png' });
   await tap('pause'); check('touch: pause, without a word about keys', (await at()).mode === 'pause' && !/单击|Shift|Esc/.test(await page.innerText('#paused')));
@@ -336,7 +336,7 @@ if (part('pad')) {
   await press('right'); const armour = await at(); await press('right'); const fish = await at(); await press('right'); const wide = await at(); check('pad: left and right pick shells and torpedoes', armour.ammo === 'ap' && fish.torp && !fish.wide && wide.wide);
   await press('west', 'north'); const calls = await at(); check('pad: damage control and abilities', calls.control > 0 && calls.used[0]);
   check('pad: the belt shows its buttons', (await page.innerText('#belt')).includes('□') && !(await page.innerText('#belt')).includes('R\n'));
-  await press('view'); const open = await page.isVisible('#chart'); await stick(0.7, -0.7, false, 14); await stick(0, 0); await page.screenshot({ path: 'test/out/blockade-pad-chart.png' }); await press('south'); await step(2);
+  await press('view'); const open = await page.isVisible('#chart'); await stick(0.7, -0.7, false, 14); await stick(0, 0); await page.screenshot({ path: 'test/out/blockade-pad-chart.png' }); await page.evaluate(() => { blockade.sim.torps.length = 0; }); await press('south'); await step(2);
   check('pad: a course is set on the chart', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('Ⓛ'), await page.textContent('#warn'));
   await press('menu'); const stopped = await at(); await press('east'); check('pad: pause and back', stopped.mode === 'pause' && (await at()).mode === 'play');
   await page.evaluate(() => { blockade.set.kind = 'cv'; blockade.start(3); blockade.stop(); run(10); }); await press('right'); await press('r2'); await step(50); const up = await page.evaluate(() => wing());

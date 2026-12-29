@@ -10,8 +10,8 @@ let failures = 0;
 const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const bundle = await build({ stdin: { contents: "export * from './src/closeall/sim'; export * from './src/closeall/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Sim, idle, HEROES, ENERGY, HZ, STRETCHES, TRIES, STATS, left } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const bundle = await build({ stdin: { contents: "export * from './src/closeall/sim'; export * from './src/closeall/data'; export * from './src/closeall/kits'; export * from './src/closeall/looks';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, idle, HEROES, ENERGY, HZ, STRETCHES, TRIES, STATS, left, KITS, LOOKS, PICS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 /** The player alone with one foe that only stands there, `gap` in front and `deep` nearer to the camera. */
 function duel(hero = 'badger', gap = 80, deep = 0, kind = 'video') {
@@ -42,8 +42,8 @@ if (part('rules')) {
     tap(sim, { hit: true });
     check('a blow hurts', b.hp < 500 && b.act.do !== 'thrown', `${(500 - b.hp).toFixed(1)}`);
     const seen = [];
-    for (let i = 0; i < 100; i++) seen.push(...press(sim, { hit: i % 6 < 3 }, 1));
-    check('the fourth in a row throws', seen.some((e) => e.e === 'hit' && e.big) && seen.some((e) => e.e === 'fell'));
+    for (let i = 0; i < 260; i++) seen.push(...press(sim, { hit: i % 6 < 3 }, 1));
+    check('the last of a row throws', seen.some((e) => e.e === 'hit' && e.big) && seen.some((e) => e.e === 'fell'));
     check('and all count as one combo', sim.s.best >= 4, sim.s.best);
   }
   {
@@ -62,6 +62,69 @@ if (part('rules')) {
     press(by.sim, { y: 1 }, 4); press(by.sim, { x: 1 }, 3);
     const moved = press(by.sim, { x: 1, hit: true }, 2);
     check(`${hero}: down, forward, blow is the same trick for half`, moved.some((e) => e.e === 'move' && e.trick === 'forward') && 100 - by.a.energy <= ENERGY.cost.forward * ENERGY.move + 1 && key > 0, `${(100 - by.a.energy).toFixed(0)} energy`);
+  }
+  // ---- everybody fights in their own way, and one blow flows into the next
+  {
+    const all = HEROES.flatMap((h) => PICS[h].map((n) => readFileSync(`${h === 'badger' ? 'assets/player' : `assets/heroes/${h}`}/fight-${n}.png`).toString('base64')));
+    check('every picture of a blow is there, and no two are the same', new Set(all).size === all.length, `${all.length}`);
+    check('every blow has a look', HEROES.every((h) => [...KITS[h].chain.map((_, i) => `chain${i}`), ...KITS[h].air.map((_, i) => `air${i + 1}`), 'lift', 'rush', 'dive'].every((n) => LOOKS[h][n])));
+    const same = HEROES.flatMap((h, i) => HEROES.slice(i + 1).flatMap((o) => KITS[h].chain.filter((m) => KITS[o].chain.some((q) => JSON.stringify(q) === JSON.stringify(m)))));
+    check('no hero has a blow of another', !same.length);
+  }
+  /** Taps all the time; `how` adds to it. Stops when the foe lies on the ground. */
+  const mash = (hero, how = () => ({}), kind = 'popup', most = 900) => {
+    const { sim, a, b } = duel(hero, 90, 0, kind);
+    b.hp = b.max = 5000;
+    const out = { hits: [], did: [], events: [], ticks: 0, sim, a, b };
+    for (let i = 0; i < most; i++) {
+      out.events.push(...press(sim, { hit: i % 6 < 2, ...how(a, i) }));
+      if (sim.events.some((e) => e.e === 'hit' && e.id === b.id)) out.hits.push(i);
+      if (out.did.at(-1) !== a.act.do + a.act.n) out.did.push(a.act.do + a.act.n);
+      out.ticks = i;
+      if (sim.events.some((e) => e.e === 'fell' && e.id === b.id)) break;
+    }
+    out.gap = Math.max(...out.hits.slice(1).map((t, i) => t - out.hits[i]));
+    return out;
+  };
+  const above = (a) => ({ y: a.act.do === 'chain' && a.act.n >= 1 ? -1 : 0 });
+  for (const hero of HEROES) {
+    const row = mash(hero);
+    const n = KITS[hero].chain.length;
+    const first = row.did.slice(row.did.indexOf('chain0'), row.did.indexOf('chain0') + n);
+    const gap = Math.max(...row.hits.slice(1, n).map((t, i) => t - row.hits[i]));
+    check(`${hero}: only tapping plays the whole row, without a stop`, first.join() === Array.from({ length: n }, (_, i) => `chain${i}`).join() && gap <= 24 && !row.events.some((e) => e.e === 'hit' && e.id === row.a.id), `${n} blows, at most ${gap} ticks between two`);
+    const up = mash(hero, above);
+    const air = up.did.filter((d) => /^air[1-9]/.test(d)).length;
+    check(`${hero}: up throws high, and tapping on goes after`, up.did.includes('lift0') && up.events.some((e) => e.e === 'chase') && air >= KITS[hero].air.length && up.sim.s.best >= 6, `${up.sim.s.best} in a row`);
+    const down = mash(hero, (a) => ({ y: above(a).y || (a.act.do === 'air' && a.act.n > 1 ? 1 : 0) }));
+    check(`${hero}: from the air down on the ground`, down.did.some((d) => d.startsWith('dive')));
+    check(`${hero}: whoever is in the air comes down in the end`, [row, up, down].every((o) => o.ticks < 600), [row, up, down].map((o) => o.ticks).join());
+    const special = duel(hero); special.b.hp = 5000;
+    press(special.sim, { hit: true }, 2); press(special.sim, {}, 7);
+    const during = special.a.act.do; press(special.sim, { trick: true, y: -1 }, 2); press(special.sim, {}, 10);
+    check(`${hero}: a blow that landed goes straight into a special`, during === 'chain' && special.a.act.do === 'up', `${during} ${special.a.act.do}`);
+  }
+  {
+    const wall = duel('kangaroo', 90, 0, 'popup'); wall.b.hp = 5000; wall.a.x = left(0) + 1600 - 330; wall.b.x = wall.a.x + 90;
+    const seen = []; for (let i = 0; i < 120; i++) seen.push(...press(wall.sim, { hit: i % 6 < 2 }));
+    check('the edge sends them back', seen.filter((e) => e.e === 'wall').length === 1);
+    const floor = mash('kangaroo', above);
+    check('the ground sends them up again, once', floor.events.filter((e) => e.e === 'floor').length === 1);
+    const { sim, a, b } = duel('gorilla', 100, 0, 'popup'); b.hp = 5000;
+    press(sim, { y: -1, trick: true }, 2); press(sim, {}, 20);
+    const held = b.z; const seen2 = press(sim, {}, 60);
+    check('the gorilla lifts somebody and comes down with them', held > 60 && seen2.some((e) => e.e === 'boom') && b.hp < 5000 - 30, `${held.toFixed(0)} up`);
+    const mole = duel('badger', 300, 0, 'popup'); mole.b.hp = 5000;
+    press(mole.sim, { y: 1, trick: true }, 2); press(mole.sim, {}, 14); const under = mole.a.act.n === 1 && mole.a.safe > 0; const s3 = press(mole.sim, {}, 40);
+    check('the badger comes out under somebody far away', under && s3.some((e) => e.e === 'hit' && e.id === mole.b.id));
+    const mail = duel('fox', 60, 0, 'popup'); mail.b.hp = 5000; const from = mail.a.x;
+    press(mail.sim, { y: 1, trick: true }, 2); const s4 = press(mail.sim, {}, 70);
+    check('the fox leaves a letter that goes off', mail.a.x < from - 80 && s4.some((e) => e.e === 'boom' && e.what === 'mail') && mail.b.hp < 5000);
+    const head = duel('kangaroo', 60, 0, 'popup'); head.b.hp = 5000;
+    press(head.sim, { jump: true }, 2); press(head.sim, {}, 14); press(head.sim, { y: 1, hit: true }, 2); const s5 = press(head.sim, {}, 30);
+    check('the kangaroo jumps off a head again', s5.some((e) => e.e === 'hit') && head.a.hops >= 1 && head.a.z > 0, `${head.a.hops}`);
+    const boss = duel('gorilla', 120, 0, 'boss'); boss.b.hp = 5000; press(boss.sim, { y: -1, trick: true }, 2); press(boss.sim, {}, 30);
+    check('nobody lifts the boss', boss.b.z === 0 && boss.b.hp < 5000);
   }
   {
     const up = duel(); press(up.sim, { y: -1, trick: true }, 2); const a = press(up.sim, {}, 30);
@@ -144,6 +207,16 @@ if (part('keys')) {
   await page.keyboard.press('j'); await page.waitForTimeout(60);
   check('J hits', (await state(page)).do === 'chain');
   await page.waitForTimeout(500);
+  // With real keys: three blows, the third of them with up, and on into the air.
+  await page.evaluate(() => { const s = closeall.sim; s.s.bodies = [s.me]; Object.assign(s.s, { locked: true, wave: 0, wait: 1e9 }); Object.assign(s.me, { x: 1000, y: 160 }); Object.assign(s.body(1, 'video', 1080, 160), { inside: true, hp: 900, max: 900 }); window.did = new Set(); const step = s.step.bind(s); s.step = (i) => { for (const f of s.foes()) if (f.act.do === 'free') f.lag = 2; step(i); did.add(s.me.act.do); }; });
+  await page.keyboard.press('j', { delay: 40 }); await page.waitForTimeout(60); await page.keyboard.press('j', { delay: 40 }); await page.waitForTimeout(60);
+  await page.keyboard.down('w'); for (let i = 0; i < 3; i++) { await page.keyboard.press('j', { delay: 40 }); await page.waitForTimeout(60); } await page.keyboard.up('w');
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('j', { delay: 40 }); await page.waitForTimeout(60); }
+  const did = await page.evaluate(() => [...did]);
+  check('J, J, W+J throws high and J goes after', did.includes('lift') && did.includes('air'), did.join());
+  await page.keyboard.press('Escape');
+  check('the pause names the three specials of the hero', /升空连踢[\s\S]*旋风尾/.test(await page.textContent('#pause')));
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   const p = await state(page); await page.waitForTimeout(200);
   check('Escape stops the clock', p.mode === 'pause' && (await state(page)).tick === p.tick);
@@ -184,9 +257,17 @@ if (part('touch')) {
   check('down, forward, blow works with thumbs', (await page.evaluate(() => closeall.sim.s.moves)) === moves + 1, `energy ${before.toFixed(0)} to ${(await state(page)).energy.toFixed(0)}`);
   await page.waitForTimeout(900);
   const hp = await page.evaluate(() => closeall.sim.me.hp);
-  await put(1, ...(await middle('#b-hit'))); await put(2, ...(await middle('#b-jump'))); await page.waitForTimeout(80);
+  // Both places are looked up first: on a busy machine that alone would keep the thumbs apart.
+  const [left1, right1] = [await middle('#b-hit'), await middle('#b-jump')];
+  await put(1, ...left1); await put(2, ...right1); await page.waitForTimeout(80);
   check('both buttons at once push away', (await state(page)).do === 'burst' && (await page.evaluate(() => closeall.sim.me.hp)) < hp);
   await lift(1); await lift(2);
+  // Tapping on with the thumb, and the stick up from the third on.
+  await page.evaluate(() => { const s = closeall.sim; s.s.bodies = [s.me]; Object.assign(s.s, { locked: true, wave: 0, wait: 1e9 }); s.begin(s.me, 'free'); Object.assign(s.me, { x: 1000, y: 160, z: 0, face: 1 }); Object.assign(s.body(1, 'video', 1080, 160), { inside: true, hp: 900, max: 900 }); window.did = new Set(); const step = s.step.bind(s); s.step = (i) => { for (const f of s.foes()) if (f.act.do === 'free') f.lag = 2; step(i); did.add(s.me.act.do); }; });
+  const hit = await middle('#b-hit');
+  for (let i = 0; i < 9; i++) { if (i === 2) { await put(1, 120, 260); await put(1, 120, 210); } if (i === 5) await lift(1); await put(2, ...hit); await page.waitForTimeout(40); await lift(2); await page.waitForTimeout(50); }
+  const did = await page.evaluate(() => [...did]);
+  check('tap, tap, up and tap throws high and goes after', did.includes('lift') && did.includes('air'), did.join());
   const overlap = await page.evaluate(() => { const r = [...document.querySelectorAll('#pad [data-b]')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return r.some((p, i) => r.some((q, k) => k > i && Math.hypot(p.x + p.width / 2 - q.x - q.width / 2, p.y + p.height / 2 - q.y - q.height / 2) < (p.width + q.width) / 2 - 1)) || r.some((p) => p.right > innerWidth || p.bottom > innerHeight); });
   check('the buttons do not touch and are all on the screen', !overlap);
   await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(200);

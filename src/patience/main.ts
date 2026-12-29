@@ -299,7 +299,12 @@ function build(): void {
     e.className = `slot ${k}`;
     e.dataset.p = String(p);
     if (k === 'cell') e.innerHTML = SVG('M12 5v14M5 12h14');
-    if (k === 'home') e.append(pip(homes++, 'ghost'));
+    if (k === 'home') {
+      e.append(pip(homes++ % 4, 'ghost'));
+      // Where not the ace comes first, it says what does.
+      const n = game.first?.(now());
+      if (n !== undefined) { const b = document.createElement('b'); b.textContent = SIGNS[n]; e.append(b); }
+    }
     if (k === 'stock') e.innerHTML = SVG('M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5');
     return e;
   });
@@ -606,6 +611,7 @@ let page: Page = 'list';
 /** Where the rules were opened from. */
 let from: Page = 'title';
 function show(p: Page): void {
+  const was = page;
   page = p;
   // The phone app goes by this, by #pause, #paused and #done.
   document.body.classList.toggle('playing', p === 'game');
@@ -614,6 +620,8 @@ function show(p: Page): void {
   if (p === 'list') list();
   if (p === 'title') title();
   if (p !== 'game') { $(p).scrollTop = 0; ([...$(p).querySelectorAll<HTMLElement>('[data-first],.main')].find((e) => !e.hidden))?.focus({ preventScroll: true }); }
+  // Back to the game that was open, which may be far down on a phone.
+  if (p === 'list' && was !== 'list') $('games').querySelector('[data-first]')?.scrollIntoView({ block: 'nearest' });
 }
 function open(p: 'paused' | 'rules'): void {
   if (drag) { drag = null; place(); }

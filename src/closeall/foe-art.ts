@@ -1,5 +1,7 @@
 // The foes, drawn on the spot. They know nothing of the rules: give them a pose and they stand at 0, 0, facing right.
 export const INK = '#141b4d';
+/** A thin light edge around everything, so that it stands out from the night. */
+const EDGE = '#a9b8ff';
 export type FoeKind = 'popup' | 'cookie' | 'timer' | 'video' | 'box' | 'boss';
 /** `step` goes round with walking, `wind` is from 0 to 1 while it gets ready, `act` while it strikes. */
 export interface FoePose { step: number; walking: boolean; wind: number; act: boolean; hurt: boolean; dead: boolean; turn: number; tint: number; label: string; done: number; flash: boolean }
@@ -8,17 +10,18 @@ const BARS = ['#2f6fd8', '#e0457b', '#16937f', '#8a4fd0', '#d8661c'];
 type G = CanvasRenderingContext2D;
 
 function legs(g: G, w: number, top: number, p: FoePose, thick = 7): void {
-  g.lineWidth = thick;
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  g.strokeStyle = INK;
-  for (const side of [-1, 1]) {
+  for (const [w, color] of [[thick + 5, EDGE], [thick, INK]] as const) for (const side of [-1, 1]) {
+    g.lineWidth = w; g.strokeStyle = color;
     const k = p.walking ? Math.sin(p.step + (side > 0 ? Math.PI : 0)) : 0;
     const x = side * w * 0.2 + k * 7;
     const y = -Math.max(0, p.walking ? Math.cos(p.step + (side > 0 ? Math.PI : 0)) * 6 : 0);
     g.beginPath(); g.moveTo(side * w * 0.2, top - 4); g.lineTo(x, y - 3); g.lineTo(x + thick * 1.4, y - 3); g.stroke();
   }
 }
+/** The dark edge of the path that is there, with the light one around it. Call before filling. */
+function edge(g: G, w = 5): void { g.lineWidth = w + 5; g.strokeStyle = EDGE; g.stroke(); g.lineWidth = w; g.strokeStyle = INK; g.stroke(); }
 function face(g: G, x: number, y: number, k: number, p: FoePose): void {
   g.save();
   g.translate(x, y);
@@ -37,7 +40,7 @@ function face(g: G, x: number, y: number, k: number, p: FoePose): void {
   g.restore();
 }
 function panel(g: G, x: number, y: number, w: number, h: number, bar: string, inside = '#ffffff', top = 26): void {
-  g.beginPath(); g.roundRect(x, y, w, h, 9); g.fillStyle = inside; g.fill();
+  g.beginPath(); g.roundRect(x, y, w, h, 9); edge(g); g.fillStyle = inside; g.fill();
   g.save(); g.clip(); g.fillStyle = bar; g.fillRect(x, y, w, top); g.restore();
   g.beginPath(); g.roundRect(x, y, w, h, 9); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
 }
@@ -59,7 +62,7 @@ const DRAW: Record<FoeKind, (g: G, p: FoePose, font: string, mirrored: boolean) 
     g.save();
     g.translate(0, roll ? -38 : -50);
     if (roll) g.rotate(p.step * 2.4);
-    g.beginPath(); g.arc(0, 0, 37, 0, TAU); g.fillStyle = p.wind > 0 ? '#eda03c' : '#d99a4e'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.arc(0, 0, 37, 0, TAU); edge(g); g.fillStyle = p.wind > 0 ? '#eda03c' : '#d99a4e'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
     g.fillStyle = '#7a4520';
     for (const [x, y] of [[-19, -20], [18, -22], [25, 13], [-15, 24], [4, 28]]) { g.beginPath(); g.arc(x, y, 4.5, 0, TAU); g.fill(); }
     face(g, 0, 0, 0.78, p);
@@ -68,7 +71,7 @@ const DRAW: Record<FoeKind, (g: G, p: FoePose, font: string, mirrored: boolean) 
   timer(g, p, font, mirrored) {
     legs(g, 84, -20, p);
     g.fillStyle = INK; g.fillRect(-20, -112, 12, 12); g.fillRect(8, -112, 12, 12);
-    g.beginPath(); g.roundRect(-44, -102, 88, 84, 17); g.fillStyle = p.flash ? '#ffffff' : '#ff5a6a'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.roundRect(-44, -102, 88, 84, 17); edge(g); g.fillStyle = p.flash ? '#ffffff' : '#ff5a6a'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
     g.beginPath(); g.roundRect(-34, -92, 68, 28, 5); g.fillStyle = INK; g.fill();
     g.save();
     if (mirrored) g.scale(-1, 1);
@@ -78,7 +81,7 @@ const DRAW: Record<FoeKind, (g: G, p: FoePose, font: string, mirrored: boolean) 
   },
   video(g, p) {
     legs(g, 110, -20, p);
-    g.beginPath(); g.roundRect(-56, -114, 112, 96, 11); g.fillStyle = '#232a4f'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.roundRect(-56, -114, 112, 96, 11); edge(g); g.fillStyle = '#232a4f'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
     g.beginPath(); g.roundRect(-46, -105, 92, 62, 6); g.fillStyle = p.wind > 0 ? '#ffb3c0' : '#9fd8ff'; g.fill();
     face(g, 0, -78, 0.8, p);
     g.fillStyle = '#5a669c'; g.fillRect(-28, -34, 72, 6);
@@ -87,7 +90,7 @@ const DRAW: Record<FoeKind, (g: G, p: FoePose, font: string, mirrored: boolean) 
     if (p.wind > 0) { g.strokeStyle = '#ff4d5e'; g.lineWidth = 6; for (let i = 0; i < 3; i++) { g.globalAlpha = Math.max(0, Math.min(1, p.wind * 3 - i)); g.beginPath(); g.arc(54, -62, 14 + i * 13, -0.7, 0.7); g.stroke(); } g.globalAlpha = 1; }
   },
   box(g) {
-    g.beginPath(); g.roundRect(-46, -84, 92, 84, 8); g.fillStyle = '#eef2fa'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.roundRect(-46, -84, 92, 84, 8); edge(g); g.fillStyle = '#eef2fa'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
     g.setLineDash([9, 7]); g.lineWidth = 3; g.strokeStyle = '#8793b8'; g.strokeRect(-35, -73, 70, 62); g.setLineDash([]);
     g.fillStyle = '#8793b8'; g.beginPath(); g.moveTo(-28, -18); g.lineTo(-10, -44); g.lineTo(4, -26); g.lineTo(13, -36); g.lineTo(28, -18); g.closePath(); g.fill();
     g.beginPath(); g.arc(16, -56, 7, 0, TAU); g.fill();
@@ -98,7 +101,7 @@ const DRAW: Record<FoeKind, (g: G, p: FoePose, font: string, mirrored: boolean) 
     const bad = p.wind > 0 || p.act;
     // Its fists are the two buttons nobody wants to press.
     const lift = p.wind * 46;
-    const fist = (x: number, y: number, color: string) => { g.beginPath(); g.roundRect(x - 34, y - 21, 68, 42, 14); g.fillStyle = color; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); };
+    const fist = (x: number, y: number, color: string) => { g.beginPath(); g.roundRect(x - 34, y - 21, 68, 42, 14); edge(g, 6); g.fillStyle = color; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); };
     fist(-116, -96 - lift, '#9aa6c8');
     panel(g, -104, -256, 208, 226, bad ? '#c4163c' : '#2438a8', p.flash ? '#fff2a8' : '#ffffff', 42);
     cross(g, 80, -235, 8);
