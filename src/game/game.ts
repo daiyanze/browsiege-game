@@ -632,6 +632,7 @@ export class Game implements Host, View, TideHost, HandHost {
     };
     const by = (d: number) => () => go(HERO_IDS[(HERO_IDS.indexOf(this.hero) + d + n) % n]);
     const [left, right, up, down] = [by(-1), by(1), by(-w.row), by(w.row)];
+    const next = () => go(HERO_IDS[w.page + 1 < w.pages ? (w.page + 1) * w.size : 0]);
     this.open(
       {
         tagline: T.paused,
@@ -639,9 +640,9 @@ export class Game implements Host, View, TideHost, HandHost {
         lines: [pad ? say(T.pad.heroNote) : T.heroNote],
         extra: w.el,
         wide: true,
-        opts: [{ key: 'E', label: T.resume }, { key: T.esc, label: T.back }],
+        opts: [...(w.pages > 1 ? [{ key: 'Q', label: say(T.tide.heroPage, { n: w.page + 1, all: w.pages }) }] : []), { key: 'E', label: T.resume }, { key: T.esc, label: T.back }],
       },
-      { ArrowLeft: left, KeyA: left, ArrowRight: right, KeyD: right, ArrowUp: up, KeyW: up, ArrowDown: down, KeyS: down, KeyE: () => this.close(), Escape: () => this.menu() },
+      { ...(w.pages > 1 ? { KeyQ: next } : {}), ArrowLeft: left, KeyA: left, ArrowRight: right, KeyD: right, ArrowUp: up, KeyW: up, ArrowDown: down, KeyS: down, KeyE: () => this.close(), Escape: () => this.menu() },
       () => this.heroes(),
     );
     this.dialogState!.click = (x, y) => {

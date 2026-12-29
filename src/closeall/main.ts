@@ -1,9 +1,9 @@
 // The page around the game: picking a hero, the clock, keys and thumbs, the bars and the end.
-import { FONT, Keys, Loop, Synth, Thumbs, keep, kept, type Note } from '../engine';
+import { FONT, Keys, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Note } from '../engine';
 import { BAG, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
 import { Stage, itemIcon, load, picture } from './render';
 import { Sim, type Input } from './sim';
-import { T } from './words';
+import { T, forPad, plain } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -30,6 +30,22 @@ type Action = 'left' | 'right' | 'up' | 'down' | Exclude<keyof Input, 'x' | 'y'>
 const keys = new Keys<Action>({ KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'hit', KeyK: 'trick', KeyL: 'item', KeyQ: 'swap' }, () => mode === 'play', () => { if (touch) setTouch(false); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const upright = matchMedia('(orientation: portrait)');
+const pad = new Pad<'hit' | 'jump' | 'trick' | 'item' | 'swap'>({ west: 'hit', south: 'jump', east: 'trick', north: 'item', r1: 'swap', l1: 'swap' }, () => mode === 'play', (lost) => {
+  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+  document.body.classList.toggle('gamepad', pad.active);
+  pad.caps();
+  if (lost && mode === 'play') pause();
+});
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+/** What the buttons of a gamepad mean outside of the fight. */
+function command(dt: number): void {
+  pad.read();
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else begin(); }
+  else if (pad.pressed('view')) mute();
+  else menu.read(dt);
+}
+/** A line that is written for keys, for what the player holds. */
+const held = (line: string): string => (pad.active ? pad.fill(forPad(line)) : plain(line));
 function setTouch(on: boolean): void {
   touch = on;
   stage.phone = on;
@@ -50,6 +66,12 @@ function eight(pull: { dx: number; dy: number } | null): { x: number; y: number 
 }
 function read(): Input {
   if (touch) { const on = thumbs.take(); return { ...eight(thumbs.pulled), hit: on.has('hit'), jump: on.has('jump'), trick: on.has('trick'), item: on.has('item'), swap: on.has('swap') }; }
+  if (pad.active) {
+    const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
+    const i: Input = { ...eight({ dx: x * 32, dy: y * 32 }), hit: pad.down('hit'), jump: pad.down('jump'), trick: pad.down('trick'), item: pad.down('item'), swap: pad.down('swap') };
+    pad.flush();
+    return i;
+  }
   const i: Input = { x: keys.axis('left', 'right'), y: keys.axis('up', 'down'), hit: keys.down('hit'), jump: keys.down('jump'), trick: keys.down('trick'), item: keys.down('item'), swap: keys.down('swap') };
   keys.flush();
   return i;
@@ -61,6 +83,7 @@ function mute(): void {
 
 // ---- screens ---------------------------------------------------------------------------------------
 const loop = new Loop((dt) => {
+  command(dt);
   if (mode === 'play') loop.steps(dt, () => { if (mode === 'play') tick(); });
   draw(loop.between, dt);
 }, HZ);
@@ -69,6 +92,7 @@ function show(next: Mode): void {
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play');
   keys.clear();
+  pad.clear();
   thumbs.clear();
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
@@ -177,7 +201,7 @@ function bars(): void {
   put('ahead', free && s.tick % 240 > 60 ? '1' : '', (v) => { $('ahead').hidden = !v; });
   // The tip of a stretch is there for its first ten seconds, unless something more pressing is to be said.
   if (tipFor !== s.at && s.locked) { tipFor = s.at; tipFrom = s.tick; }
-  const text = lineIn > 0 ? line : s.locked && s.tick - tipFrom < 600 && boss?.act.do !== 'dazed' ? (touch ? T.tipsTouch : T.tips)[tipFor] : s.at === 0 && !s.locked ? (touch ? T.firstTouch : T.first) : '';
+  const text = lineIn > 0 ? line : s.locked && s.tick - tipFrom < 600 && boss?.act.do !== 'dazed' ? (touch ? T.tipsTouch[tipFor] : held(T.tips[tipFor])) : s.at === 0 && !s.locked ? (touch ? T.firstTouch : held(T.first)) : '';
   put('say', text, (v) => { $('say').textContent = v; $('say').hidden = !v; });
 }
 function draw(between: number, dt: number): void {
@@ -199,16 +223,17 @@ function pick(): void {
 }
 function turned(): void { if (touch && upright.matches && mode === 'play') pause(); }
 
-/** Writes a line in which what stands in [ ] is a key. */
+/** Writes a line in which what stands in [ ] is a key, and in { } a button. */
 function line$(text: string): HTMLElement {
   const el = document.createElement('span');
-  for (const [i, part] of text.split(/[[\]]/).entries()) if (i % 2) { const k = document.createElement('kbd'); k.textContent = part; el.append(k); } else el.append(part);
+  for (const part of text.split(/(\[.+?\]|\{.+?\})/)) if (/^[[{]/.test(part)) { const k = document.createElement('kbd'); if (part[0] === '{') k.dataset.cap = part.slice(1, -1); else k.textContent = part.slice(1, -1); el.append(k); } else el.append(part);
   return el;
 }
 function write(): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title'];
   for (const el of document.querySelectorAll<HTMLElement>('[data-label]')) el.setAttribute('aria-label', T[el.dataset.label as 'title']);
-  for (const el of document.querySelectorAll<HTMLElement>('[data-lines]')) el.replaceChildren(...T[el.dataset.lines as 'keys'].map(line$));
+  for (const el of document.querySelectorAll<HTMLElement>('[data-lines]')) el.replaceChildren(...T[el.dataset.lines as 'keys'].map((l) => line$(el.classList.contains('gp') ? forPad(l) : l)));
+  pad.caps();
   $('levels').replaceChildren(...T.levels.map((name) => { const b = document.createElement('button'); b.textContent = name; return b; }));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;

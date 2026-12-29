@@ -94,13 +94,13 @@ export class LastActs {
 
   /** On top of how fast all weapons fire. */
   get haste(): number {
-    return this.m.hero === 'panda' && !this.dark ? THEME.light : 0;
+    return this.m.role === 'panda' && !this.dark ? THEME.light : 0;
   }
 
   /** On top of the damage of all weapons. */
   get power(): number {
-    if (this.m.hero === 'panda') return this.dark ? THEME.dark : 0;
-    return this.m.hero === 'pig' ? BANK.power * this.savings : 0;
+    if (this.m.role === 'panda') return this.dark ? THEME.dark : 0;
+    return this.m.role === 'pig' ? BANK.power * this.savings : 0;
   }
 
   /** How many times the damage a foe takes. */
@@ -116,7 +116,7 @@ export class LastActs {
   /** The player took a blow, perhaps the last one. */
   hurt(): void {
     const m = this.m;
-    if (m.hero !== 'rabbit' || this.restT > 0 || !this.past.length) return;
+    if (m.role !== 'rabbit' || this.restT > 0 || !this.past.length) return;
     const p = m.g.player;
     const to = this.past[0];
     this.restT = RELOAD.rest;
@@ -133,7 +133,7 @@ export class LastActs {
     const m = this.m;
     this.cd -= dt * (1 + m.stat('haste') + m.early());
     this.restT -= dt;
-    switch (m.hero) {
+    switch (m.role) {
       case 'panda':
         return this.flip();
       case 'rabbit':
@@ -538,7 +538,7 @@ export class LastActs {
   ground(c: CanvasRenderingContext2D): void {
     const m = this.m;
     const p = m.g.player;
-    if (m.hero === 'panda' && m.phase !== 'pick') {
+    if (m.role === 'panda' && m.phase !== 'pick') {
       c.globalAlpha = 0.5;
       c.fillStyle = this.dark ? '#33313f' : '#fff3c4';
       c.beginPath();
@@ -655,7 +655,7 @@ export class LastActs {
         c.stroke();
       }
     }
-    if (m.hero === 'lion') {
+    if (m.role === 'lion') {
       for (const f of m.foes) if ((f.stunT || 0) > 0 && !f.dead && !m.rules.foes[f.kind].heavy) this.drawPin(c, Math.round(f.x), Math.round(f.y - 34));
     }
     const s = this.claw;

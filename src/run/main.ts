@@ -1,10 +1,10 @@
 // The page around the shooter: picking a hero, the keys, the thumbs and the end.
-import { Keys, Loop, Thumbs, keep, kept } from '../engine';
+import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../engine';
 import { HEROES, HZ, type HeroId, type Level } from './data';
 import { Stage, figures, load } from './render';
 import { Sim, idle, type Input } from './sim';
 import { heard, sound } from './sound';
-import { T, TIPS_AT, cap, caps, name, readCaps } from './words';
+import { T, TIPS_AT, cap, caps, forPad, name, readCaps } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
@@ -29,6 +29,22 @@ const keys = new Keys<Way | Button | 'hold'>(
 );
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const pad = new Pad<Button | 'hold'>({ r2: 'fire', west: 'fire', south: 'jump', east: 'bomb', north: 'enter', l2: 'hold', l1: 'hold' }, () => mode === 'play', (lost) => {
+  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+  document.body.classList.toggle('gamepad', pad.active);
+  pad.caps();
+  if (tip) put('help', helpful(tip - 1));
+  if (lost && mode === 'play') pause();
+});
+stage.keyed = (line) => (pad.active ? pad.fill(forPad(line)) : caps(line));
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+/** What the buttons of a gamepad mean outside of the fight. */
+function command(dt: number): void {
+  pad.read();
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else if (mode === 'done' && sim.s.phase !== 'won') again(); else start(); }
+  else if (pad.pressed('view')) mute();
+  else menu.read(dt);
+}
 function setTouch(on: boolean): void {
   touch = on;
   stage.phone = on;
@@ -48,16 +64,26 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
   if (e.code === 'KeyM') mute();
 });
+/** Which ways a stick means. */
+function ways(dx: number, dy: number): { x: number; y: number } {
+  const a = Math.atan2(Math.abs(dy), Math.abs(dx)) * (180 / Math.PI);
+  // Crouching by accident in the middle of a run is worse than having to pull straighter.
+  return { x: a < 68 ? Math.sign(dx) : 0, y: (dy < 0 ? a > 24 : a > 48) ? Math.sign(dy) : 0 };
+}
+function readPad(): Input {
+  const i: Input = { ...idle(), fire: pad.down('fire'), jump: pad.down('jump'), bomb: pad.down('bomb'), enter: pad.down('enter'), hold: pad.down('hold') };
+  const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
+  if (Math.hypot(x, y) > 0.3) Object.assign(i, ways(x, y));
+  pad.flush();
+  return i;
+}
 function readThumbs(): Input {
   const now = thumbs.take();
   const i: Input = { ...idle(), fire: now.has('fire'), jump: now.has('jump'), bomb: now.has('bomb'), enter: now.has('enter') };
   const s = thumbs.pulled;
   const far = s ? Math.hypot(s.dx, s.dy) : 0;
   if (!s || far < 11) return i;
-  const a = Math.atan2(Math.abs(s.dy), Math.abs(s.dx)) * (180 / Math.PI);
-  if (a < 68) i.x = Math.sign(s.dx);
-  // Crouching by accident in the middle of a run is worse than having to pull straighter.
-  if (s.dy < 0 ? a > 24 : a > 48) i.y = Math.sign(s.dy);
+  Object.assign(i, ways(s.dx, s.dy));
   // A light push only aims.
   i.hold = far < 25;
   return i;
@@ -67,6 +93,7 @@ let driver: ((sim: Sim) => Input) | null = null;
 function read(): Input {
   if (driver) return driver(sim);
   if (touch) return readThumbs();
+  if (pad.active) return readPad();
   const i: Input = { x: keys.axis('left', 'right'), y: +keys.down('down') - +keys.down('up'), fire: keys.down('fire'), jump: keys.down('jump'), bomb: keys.down('bomb'), enter: keys.down('enter'), hold: keys.down('hold') };
   keys.flush();
   return i;
@@ -78,6 +105,7 @@ function show(next: typeof mode): void {
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play');
   keys.clear();
+  pad.clear();
   thumbs.clear();
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
@@ -126,11 +154,11 @@ function finish(): void {
 
 // ---- words -----------------------------------------------------------------------------------------------
 function mute(off = !sound.muted): void { sound.muted = off; $('sound').textContent = off ? T.soundOn : T.soundOff; }
-/** Fills a line of keys, `[A]` as a key and the rest as it is. */
+/** Fills a line of keys, `[A]` as a key, `{south}` as a button and the rest as it is. */
 function keyLine(el: HTMLElement, list: [string, string][]): void {
   el.replaceChildren(...list.map(([k, what]) => {
     const one = document.createElement('span');
-    for (const bit of k.split(/(\[.+?\])/)) if (bit.startsWith('[')) { const b = document.createElement('kbd'); b.textContent = cap(bit.slice(1, -1)); one.append(b); } else one.append(bit);
+    for (const bit of k.split(/(\[.+?\]|\{.+?\})/)) if (/^[[{]/.test(bit)) { const b = document.createElement('kbd'); if (bit[0] === '{') b.dataset.cap = bit.slice(1, -1); else b.textContent = cap(bit.slice(1, -1)); one.append(b); } else one.append(bit);
     one.append(` ${what}`);
     return one;
   }));
@@ -142,6 +170,10 @@ function say(): void {
   $('hold').setAttribute('aria-label', T.paused);
   keyLine($('keys'), T.keys);
   keyLine($('more'), [...T.keys, ...T.more]);
+  const buttons = (list: [string, string][]) => list.map(([k, what]): [string, string] => [forPad(k), what]);
+  keyLine($('buttons'), buttons(T.keys));
+  keyLine($('more-buttons'), buttons([...T.keys, ...T.more]));
+  pad.caps();
   $('thumbs').replaceChildren(...T.moreThumbs.map((w) => { const one = document.createElement('span'); one.textContent = w; return one; }));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
@@ -168,13 +200,15 @@ function around(): void {
   if (car) put('b-enter', car);
   $('b-enter').classList.toggle('off', !car);
 }
+const helpful = (n: number): string => { const [keyed, thumbed] = T.tips[n]; return touch ? thumbed : pad.active ? pad.fill(forPad(keyed)) : caps(keyed); };
 function tips(): void {
   const x = sim.s.p.x;
-  while (tip < TIPS_AT.length && x >= TIPS_AT[tip]) { put('help', caps(T.tips[tip][touch ? 1 : 0])); $('help').hidden = false; tip++; }
+  while (tip < TIPS_AT.length && x >= TIPS_AT[tip]) { put('help', helpful(tip)); $('help').hidden = false; tip++; }
   if (tip === TIPS_AT.length && x > TIPS_AT[tip - 1] + 1100) $('help').hidden = true;
 }
 
 function turn(dt: number): void {
+  command(dt);
   if (upright()) return;
   if (mode === 'play') {
     // The end goes by slowly.

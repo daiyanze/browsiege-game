@@ -1,0 +1,8 @@
+{
+  "scale": 1.5,
+  "anchor": [29, 64],
+  "radius": 9,
+  "down": {"idle": "down-0.png", "walk": ["down-1.png", "down-0.png", "down-2.png", "down-0.png"], "attack": "down-hit.png"},
+  "right": {"idle": "right-0.png", "walk": ["right-1.png", "right-0.png", "right-2.png", "right-0.png"], "attack": "right-hit.png"},
+  "up": {"idle": "up-0.png", "walk": ["up-1.png", "up-0.png", "up-2.png", "up-0.png"], "attack": "up-hit.png"}
+}
