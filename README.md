@@ -257,7 +257,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - 地图在 `maps.ts` 的 `LEVELS`：墙（挡人、小怪、子弹和普通攻击，不挡技能，首领会撞碎）、慢速区、传送带、定时烧起来的陷阱，`mapOf` 决定第几关用哪张。第 5、10 张是首领关，中间要空。小怪和电脑队友用同一个文件里的 `Ways` 绕路。加地图只要加一条数据和 `words.ts` 里的名字。墙之间至少留 50 的宽度，不然大横幅过不去。`new Sim` 不给关卡就是没有障碍的空页面，合成表的动图用它。
 - 每关来多少怪是 `data.ts` 的 `waveOf()`，越往后越硬、越疼是 `tough()`、`fierce()`、`swarm()`；首领的血量和招式顺序在 `BOSSES`，招式数值在 `BOSS`，画法在 `render.ts`。每关开始时存一次进度（`main.ts` 的 `SAVED`），倒下后从那里重来；改了 `State` 的结构要换这个名字。
 - 调难度：`node tools/combo/balance.mjs [局数] [good|bots|idle] [关数] [难度]`，分别是一个反应快的玩家、全是电脑队友、玩家站着不动。总难度是 `sim.ts` 的 `HARD`。`node tools/combo/skills.mjs` 列出每个技能平均每秒的伤害（对首领、对一群小怪）和回血，用来找过强或过弱的技能；控制、护盾类技能在这张表里是 0，不代表没用。
-- 测试：`node test/combo.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`words` 在五种语言、四种屏幕上查漏译和放不下的字。
+- 测试：`node test/combo.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`words` 在五种语言、五种屏幕上查漏译和放不下的字。
 - 文字都在 `words.ts`，按 `<html lang>` 选；游戏名只写在 `NAME` 一处。技能名会出现在小按钮上，一个词尽量不超过 10 个字母。手机和小窗口上，中文以外的语言不显示队友名字。`<html data-hall="games.html">` 写了列表页地址时，菜单、暂停和结束页有“返回列表”。
 - 更新官网：`node build.mjs --combo` 后把 `dist-combo/combo.js` 复制过去；`web/combo.html` 有改动时同步官网的页面模板。卡片录像用 `node tools/combo/film.mjs <文件夹>` 重录，需要 ffmpeg；规则或数值一改，里面的种子和时间点要重新挑。
 

@@ -381,7 +381,7 @@ if (part('words')) {
   await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].map(async (lang) => {
     const file = resolve(`dist-combo/test-${lang}.html`);
     writeFileSync(file, readFileSync('dist-combo/index.html', 'utf8').replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
-    for (const [size, options] of [['wide', { viewport: { width: 1280, height: 760 } }], ['iPhone-13', devices['iPhone 13']], ['iPhone-SE', devices['iPhone SE']], ['on-its-side', devices['iPhone 13 landscape']]]) {
+    for (const [size, options] of [['wide', { viewport: { width: 1280, height: 760 } }], ['card', { viewport: { width: 1088, height: 656 } }], ['iPhone-13', devices['iPhone 13']], ['iPhone-SE', devices['iPhone SE']], ['on-its-side', devices['iPhone 13 landscape']]]) {
       const p = await page(browser, options, pathToFileURL(file).href);
       await p.evaluate(() => { __combo.stop(); });
       const bad = [];
