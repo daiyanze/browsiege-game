@@ -278,7 +278,8 @@ export class Sim {
       this.rest(p);
       return;
     }
-    if (i.enter && p.work <= 0) { const c = this.cars.near(p); if (c && this.cars.enter(p, c)) return; }
+    // Let go of the key, a tap has only just begun to work on something.
+    if (i.enter && (p.work <= 0 || !i.use)) { const c = this.cars.near(p); if (c && this.cars.enter(p, c)) return; }
     if (i.slot) { const gun = ([p.kit.main, p.kit.pistol, 'hammer', p.kit.toss, 'rocket'] as const)[i.slot - 1]; if (gun && this.has(p, gun)) this.take(p, gun); }
     // Under something low one stays down.
     p.duck = !!i.duck || (p.duck && g.over(p.x, p.z, BODY.r * 0.8, p.y + BODY.topLow) < p.y + BODY.top + 0.02);

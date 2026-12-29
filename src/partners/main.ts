@@ -1,5 +1,5 @@
 // The page around the card game: the table, my hand, the pace of the computer players and the end.
-import { Loop, keep, kept } from '../engine';
+import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../engine';
 import FACES from 'virtual:faces';
 import { CAST, type HeroId } from '../content/cast';
 import { SKILLS, decide, foe, hints } from './bots';
@@ -196,6 +196,8 @@ $('acts').addEventListener('touchend', (e) => {
   b.click();
 }, { passive: false });
 function button(text: string, go: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = go; return b; }
+/** With a gamepad every button says which of its buttons does the same. */
+function capped(b: HTMLButtonElement, cap: PadCap | 'yes' | 'no'): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', pad.cap(cap))); return b; }
 function drawActs(): void {
   const g = game!;
   const s = g.s;
@@ -210,8 +212,8 @@ function drawActs(): void {
     const ok = g.fits(cards);
     const can = g.moves().length > 0;
     $('say').textContent = (!can ? T.nothing : cards.length && !read(cards) && cards.length > 1 ? T.wrong : cards.length && read(cards) && !ok ? T.small : s.top ? T.yourTurn : T.yourLead);
-    if (s.top) acts.append(button(T.pass, pass, can ? '' : 'go'));
-    acts.append(button(T.hint, suggest, '', !can), button(T.play, play, 'go', !ok));
+    if (s.top) acts.append(capped(button(T.pass, pass, can ? '' : 'go'), 'no'));
+    acts.append(capped(button(T.hint, suggest, '', !can), 'west'), capped(button(T.play, play, 'go', !ok), 'north'));
     return;
   }
   const r = s.top ? RANKS[rank(s.top.cards[0])] : '';
@@ -277,10 +279,42 @@ const tick = (dt: number): void => {
   if (!resting) { resting = true; draw(); if (game.s.ask !== ME) { wait = 0.25; return; } }
   step();
 };
-const loop = new Loop(tick);
+
+// ---- a gamepad --------------------------------------------------------------------------------------
+/** Whether the buttons in the bar are being chosen from, and where in the hand one was last. */
+let bar = false, stood = 0;
+const pad = new Pad({}, () => false, () => {
+  if (pad.active) sound.wake();
+  document.body.classList.toggle('gamepad', pad.active);
+  bar &&= pad.active;
+  pad.caps();
+  $('how').textContent = pad.fill(T.pad);
+  if (game) draw();
+});
+const asked = () => mine() && game!.s.phase !== 'play';
+const menu = new Menu(pad, () => ['rules', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : asked() ? $('acts') : null), () => { if (!$('rules').hidden) $('close').click(); else if (bar) bar = false; else if (asked()) $('acts').querySelector('button')!.click(); });
+const nudges = new Nudges(pad);
+function command(dt: number): void {
+  pad.read();
+  if (!pad.active) return;
+  if (pad.pressed('view')) $('b-mute').click();
+  if (pad.pressed('menu')) {
+    if (!$('rules').hidden) $('close').click(); else if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); }
+    return;
+  }
+  if (bar || !mine() || asked()) return menu.read(dt);
+  menu.read(dt);
+  const cards = [...$('hand').querySelectorAll<HTMLElement>('.card')], at = cards.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return cards[Math.min(stood, cards.length - 1)].focus();
+  stood = at;
+  const way = nudges.read(dt), c = Number(cards[at].dataset.c);
+  if (way?.[0]) cards[(at + way[0] + cards.length) % cards.length].focus(); else if (way) pick(c, way[1] < 0);
+  if (pad.pressed(pad.yes)) pick(c, !picked.has(c)); else if (pad.pressed(pad.no)) pass(); else if (pad.pressed('west')) suggest(); else if (pad.pressed('north')) play();
+}
+const loop = new Loop((dt) => { command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
-function show(id: 'title' | 'game'): void { for (const p of ['title', 'game', 'done', 'rules']) $(p).hidden = p !== id; }
+function show(id: 'title' | 'game'): void { bar = false; for (const p of ['title', 'game', 'done', 'rules']) $(p).hidden = p !== id; }
 function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
@@ -289,6 +323,7 @@ function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   hint = -1;
   resting = true;
   wait = 0.9;
+  stood = 0;
   sound.play('deal');
   $('hand').classList.add('dealt');
   setTimeout(() => $('hand').classList.remove('dealt'), 750);
@@ -342,6 +377,7 @@ function talk(): void {
   $('lang').textContent = TONGUES[next];
   $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
+  $('how').textContent = pad.fill(T.pad);
   $('b-mute').lastElementChild!.textContent = sound.muted ? T.unmute : T.mute;
   $('b-mute').classList.toggle('off', sound.muted);
   $('levels').setAttribute('aria-label', T.level);
