@@ -16,6 +16,7 @@ body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei
 .eyes.on #stage{cursor:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.gamepad :is(button,a):focus{outline:4px solid #fff!important;outline-offset:3px}.gamepad #goods kbd{display:none}.gamepad.on #stage{cursor:none}
 .box{background:var(--box);border:2px solid var(--line)}
 .us{color:var(--us)!important}.them{color:var(--them)!important}
 
@@ -150,7 +151,7 @@ th{color:#9fabc8;font-weight:600}
   <h1 data-t="title"></h1>
   <p data-t="intro"></p>
   <p id="marks"><b class="us" data-t="mates"></b> <b class="them" data-t="foes"></b></p>
-  <div id="looks"><button data-look="eyes" data-t="eyes"></button><button data-look="above" data-t="above"></button></div>
+  <div id="looks"><button data-first data-look="eyes" data-t="eyes"></button><button data-look="above" data-t="above"></button></div>
   <div id="maps"></div>
   <div class="set">
     <div id="set-size"><span data-t="size"></span><button data-v="5"></button><button data-v="10"></button><button data-v="16"></button></div>

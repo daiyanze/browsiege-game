@@ -11,7 +11,7 @@ export interface Words {
   /** Beside a hero: what the special is called, and what the four bars are. */
   special: string; meters: [string, string, string, string];
   levels: [string, string, string]; start: string;
-  /** Under the start page and in the pause, with keys and with thumbs. What stands in [ ] is a key. */
+  /** Under the start page and in the pause, with keys and with thumbs. What stands in [ ] is a key, here and in the tips. */
   keys: string[]; more: string[]; thumbs: string[];
   /** On the thumb buttons, as short as can be. */
   hit: string; jump: string; trick: string; swap: string;
@@ -46,8 +46,8 @@ const zh: Words = {
   signs: ['首页', '限时特价', '自动播放', '最新评论', '系统更新'],
   buttons: ['了解更多', '加入购物车', '播放下一个', '展开回复', '稍后提醒'],
   boss: '强制重启', bossTitle: '正在更新',
-  first: 'W A S D 走，J 打，空格跳，往右前进', firstTouch: '左手推着走，往右前进',
-  tips: ['J 连按四下，最后一下打飞。被围住时 J 和空格一起按', 'K 放绝活。加 W 是挑飞，加 S 是砸地', '先按 S 再按 D，马上按 J：同样的绝活，能量只要一半', 'L 用道具，Q 换下一个。打碎图片框能找到道具', '看地上的红圈，躲开再还手。它卡住时打得最痛快'],
+  first: '[W] [A] [S] [D] 走，[J] 打，[空格]跳，往右前进', firstTouch: '左手推着走，往右前进',
+  tips: ['[J] 连按四下，最后一下打飞。被围住时 [J] 和[空格]一起按', '[K] 放绝活。加 [W] 是挑飞，加 [S] 是砸地', '先按 [S] 再按 [D]，马上按 [J]：同样的绝活，能量只要一半', '[L] 用道具，[Q] 换下一个。打碎图片框能找到道具', '看地上的红圈，躲开再还手。它卡住时打得最痛快'],
   tipsTouch: ['连点“打”四下，最后一下打飞。被围住时“打”和“跳”一起按', '“绝活”加推上是挑飞，加推下是砸地', '摇杆从下转到前，马上点“打”：同样的绝活，能量只要一半', '点道具就用掉，旁边的小圆换下一个', '看地上的红圈，躲开再还手'],
   ahead: '前进', combo: '连击', fight: '弹窗来了！', clear: '清空！', restarting: '正在重启，快躲远！', dazed: '卡住了，快打！', full: '背包满了，先用一个', empty: '能量不够',
   move: (name) => `${name}！`, took: (name, about) => `${name}：${about}`, about: (name, about) => `${name}：${about}`, tries: (n) => `再来 ${n} 次`,
@@ -74,8 +74,8 @@ const en: Words = {
   signs: ['Home', 'Flash sale', 'Autoplay', 'New comments', 'System update'],
   buttons: ['Learn more', 'Add to cart', 'Play next', 'Show replies', 'Remind me later'],
   boss: 'Forced Restart', bossTitle: 'Updating',
-  first: 'W A S D to walk, J to hit, Space to jump. Head right', firstTouch: 'Push with your left thumb and head right',
-  tips: ['Tap J four times, the last hit sends them flying. Surrounded? Press J and Space together', 'K is your special. Add W to launch, add S to slam', 'Press S, then D, then J at once: the same special for half the energy', 'L uses an item, Q picks the next. Broken picture boxes hide more', 'Watch for red circles, dodge, then hit back. Strike hardest when it freezes'],
+  first: '[W] [A] [S] [D] to walk, [J] to hit, [Space] to jump. Head right', firstTouch: 'Push with your left thumb and head right',
+  tips: ['Tap [J] four times, the last hit sends them flying. Surrounded? Press [J] and [Space] together', '[K] is your special. Add [W] to launch, add [S] to slam', 'Press [S], then [D], then [J] at once: the same special for half the energy', '[L] uses an item, [Q] picks the next. Broken picture boxes hide more', 'Watch for red circles, dodge, then hit back. Strike hardest when it freezes'],
   tipsTouch: ['Tap Hit four times, the last one sends them flying. Surrounded? Hit and Jump together', 'Special with the stick up launches, with the stick down slams', 'Roll the stick from down to forward, then tap Hit: the same special for half the energy', 'Tap the item to use it, the small button picks the next', 'Watch for red circles, dodge, then hit back'],
   ahead: 'Go', combo: 'hits', fight: 'Popups!', clear: 'All clear!', restarting: 'Restarting, get away!', dazed: 'It froze, hit it!', full: 'Bag full, use something first', empty: 'Not enough energy',
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 retry' : `${n} retries`),
@@ -103,8 +103,8 @@ const fr: Words = {
   signs: ['Accueil', 'Vente flash', 'Lecture auto', 'Commentaires', 'Mise à jour'],
   buttons: ['En savoir plus', 'Au panier', 'Vidéo suivante', 'Voir les réponses', 'Plus tard'],
   boss: 'Redémarrage Forcé', bossTitle: 'Mise à jour',
-  first: 'Z Q S D pour marcher, J pour frapper, Espace pour sauter. Allez à droite', firstTouch: 'Poussez du pouce gauche et allez à droite',
-  tips: ['J quatre fois, le dernier coup les envoie valser. Encerclé\u202f? J et Espace ensemble', 'K lance votre spécial. Avec Z, l’envol. Avec S, le choc au sol', 'S, puis D, puis J aussitôt\u202f: le même spécial pour moitié moins d’énergie', 'L utilise un objet, A passe au suivant. Cassez les cadres d’image pour en trouver', 'Évitez les cercles rouges, puis ripostez. Frappez fort quand il se fige'],
+  first: '[Z] [Q] [S] [D] pour marcher, [J] pour frapper, [Espace] pour sauter. Allez à droite', firstTouch: 'Poussez du pouce gauche et allez à droite',
+  tips: ['[J] quatre fois, le dernier coup les envoie valser. Encerclé\u202f? [J] et [Espace] ensemble', '[K] lance votre spécial. Avec [Z], l’envol. Avec [S], le choc au sol', '[S], puis [D], puis [J] aussitôt\u202f: le même spécial pour moitié moins d’énergie', '[L] utilise un objet, [A] passe au suivant. Cassez les cadres d’image pour en trouver', 'Évitez les cercles rouges, puis ripostez. Frappez fort quand il se fige'],
   tipsTouch: ['Touchez Coup quatre fois, le dernier les envoie valser. Encerclé\u202f? Coup et Saut ensemble', 'Spécial avec le stick en haut\u202f: envol. En bas\u202f: choc au sol', 'Roulez le stick du bas vers l’avant, puis Coup\u202f: le même spécial pour moitié moins d’énergie', 'Touchez l’objet pour l’utiliser, le petit bouton passe au suivant', 'Évitez les cercles rouges, puis ripostez'],
   ahead: 'Avancez', combo: 'coups', fight: 'Des pop-\u2060ups\u202f!', clear: 'Tout est fermé\u202f!', restarting: 'Il redémarre, éloignez-vous\u202f!', dazed: 'Il est figé, frappez\u202f!', full: 'Sac plein, utilisez un objet', empty: 'Pas assez d’énergie',
   move: (name) => `${name}\u202f!`, took: (name, about) => `${name}\u202f: ${about}`, about: (name, about) => `${name}\u202f: ${about}`, tries: (n) => `${n} essai${n > 1 ? 's' : ''}`,
@@ -131,8 +131,8 @@ const de: Words = {
   signs: ['Startseite', 'Blitzangebot', 'Autoplay', 'Kommentare', 'Systemupdate'],
   buttons: ['Mehr erfahren', 'In den Korb', 'Nächstes Video', 'Antworten zeigen', 'Später erinnern'],
   boss: 'Zwangsneustart', bossTitle: 'Update läuft',
-  first: 'W A S D zum Laufen, J zum Schlagen, Leertaste zum Springen. Geh nach rechts', firstTouch: 'Schieb mit dem linken Daumen und geh nach rechts',
-  tips: ['Viermal J, der letzte Schlag lässt sie fliegen. Umzingelt? J und Leertaste zusammen', 'K ist dein Spezial. Mit W der Hochschlag, mit S der Bodenschlag', 'Erst S, dann D, sofort J: dasselbe Spezial für die halbe Energie', 'L benutzt ein Item, Q nimmt das nächste. In Bilderrahmen stecken noch mehr', 'Weich den roten Kreisen aus, dann schlag zurück. Hau drauf, wenn er hängt'],
+  first: '[W] [A] [S] [D] zum Laufen, [J] zum Schlagen, [Leertaste] zum Springen. Geh nach rechts', firstTouch: 'Schieb mit dem linken Daumen und geh nach rechts',
+  tips: ['Viermal [J], der letzte Schlag lässt sie fliegen. Umzingelt? [J] und [Leertaste] zusammen', '[K] ist dein Spezial. Mit [W] der Hochschlag, mit [S] der Bodenschlag', 'Erst [S], dann [D], sofort [J]: dasselbe Spezial für die halbe Energie', '[L] benutzt ein Item, [Q] nimmt das nächste. In Bilderrahmen stecken noch mehr', 'Weich den roten Kreisen aus, dann schlag zurück. Hau drauf, wenn er hängt'],
   tipsTouch: ['Viermal Hau, der letzte Schlag lässt sie fliegen. Umzingelt? Hau und Sprung zusammen', 'Spezial mit Stick nach oben: Hochschlag, nach unten: Bodenschlag', 'Roll den Stick von unten nach vorn und tipp Hau: dasselbe Spezial für die halbe Energie', 'Tipp auf das Item, um es zu benutzen, der kleine Knopf nimmt das nächste', 'Weich den roten Kreisen aus, dann schlag zurück'],
   ahead: 'Weiter', combo: 'Treffer', fight: 'Pop-\u2060ups!', clear: 'Alles zu!', restarting: 'Neustart, weg da!', dazed: 'Er hängt, hau drauf!', full: 'Tasche voll, benutz erst etwas', empty: 'Zu wenig Energie',
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 Versuch' : `${n} Versuche`),
@@ -159,8 +159,8 @@ const pt: Words = {
   signs: ['Início', 'Oferta relâmpago', 'Reprodução', 'Comentários', 'Atualização'],
   buttons: ['Saiba mais', 'Pôr no carrinho', 'Ver o próximo', 'Ver respostas', 'Lembrar depois'],
   boss: 'Reinício Forçado', bossTitle: 'Atualizando',
-  first: 'W A S D para andar, J para bater, Espaço para pular. Vá para a direita', firstTouch: 'Empurre com o polegar esquerdo e vá para a direita',
-  tips: ['J quatro vezes, o último golpe manda longe. Cercado? J e Espaço juntos', 'K é o seu especial. Com W, lançamento. Com S, pancada no chão', 'S, depois D, e logo J: o mesmo especial por metade da energia', 'L usa um item, Q passa para o próximo. Quebre as molduras de imagem para achar mais', 'Fuja dos círculos vermelhos e revide. Bata forte quando ele travar'],
+  first: '[W] [A] [S] [D] para andar, [J] para bater, [Espaço] para pular. Vá para a direita', firstTouch: 'Empurre com o polegar esquerdo e vá para a direita',
+  tips: ['[J] quatro vezes, o último golpe manda longe. Cercado? [J] e [Espaço] juntos', '[K] é o seu especial. Com [W], lançamento. Com [S], pancada no chão', '[S], depois [D], e logo [J]: o mesmo especial por metade da energia', '[L] usa um item, [Q] passa para o próximo. Quebre as molduras de imagem para achar mais', 'Fuja dos círculos vermelhos e revide. Bata forte quando ele travar'],
   tipsTouch: ['Toque em Bater quatro vezes, o último manda longe. Cercado? Bater e Pular juntos', 'Especial com o direcional para cima lança, para baixo dá a pancada', 'Gire o direcional de baixo para a frente e toque em Bater: o mesmo especial por metade da energia', 'Toque no item para usar, o botão pequeno passa para o próximo', 'Fuja dos círculos vermelhos e revide'],
   ahead: 'Avance', combo: 'golpes', fight: 'Pop-\u2060ups!', clear: 'Tudo fechado!', restarting: 'Reiniciando, saia de perto!', dazed: 'Travou, bata nele!', full: 'Bolsa cheia, use algo antes', empty: 'Falta energia',
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 chance' : `${n} chances`),
@@ -170,3 +170,8 @@ const pt: Words = {
 
 export const ALL = { zh, en, fr, de, pt };
 export const T: Words = ALL[document.documentElement.lang.slice(0, 2).toLowerCase() as 'zh'] || en;
+/** The keys of the texts on a gamepad. They are where they are, so French has other letters for them. */
+const BUTTONS: Record<string, string> = { W: 'up', A: 'left', S: 'down', D: 'right', J: 'west', K: 'east', L: 'north', Q: 'r1', ...(T === fr ? { Z: 'up', Q: 'left', A: 'r1' } : {}) };
+/** The same line for a gamepad, with its buttons as `Pad.fill` wants them. Whatever else is a key is the space bar. */
+export const forPad = (s: string): string => s.replace(/(\[\w\] ){3}\[\w\]/, '{lstick}').replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k] ?? 'south'}}`);
+export const plain = (s: string): string => s.replace(/[[\]]/g, '');
