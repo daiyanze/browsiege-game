@@ -72,11 +72,11 @@ const dbg = (f) => f.evaluate(() => window.__browsiege.debug());
 /** Stops the clock, so that tests step it by hand. */
 const hold = (f) => f.evaluate(() => {
   const g = window.__browsiege;
-  cancelAnimationFrame(g.raf);
+  g.loop.stop();
   g.audio.muted = true;
   window.step = (secs) => {
     for (let i = Math.round(secs * 60); i > 0; i--) {
-      g.updateParticles(1 / 60);
+      g.bits.clear();
       g.layer.update(1 / 60);
     }
   };

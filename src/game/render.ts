@@ -5,9 +5,10 @@
 // the walls below raised elements stand on it and are painted from back to front. Someone
 // behind a block is partly hidden by it: the canvas lies above the page, so instead of
 // painting the roof over them, the part of them that overlaps the roof is left out.
-import { Block, Bullet, Car, COLORS, Decal, MTarget, Npc, Particle, Pickup, clamp, rectDist } from './types';
+import { Block, Bullet, Car, COLORS, Decal, MTarget, Npc, Pickup, clamp, rectDist } from './types';
 import { Dir, Sprites, dirOf } from './sprites';
-import { Walls } from '../engine';
+import { Walls, fillWindow } from '../engine';
+import type { Flecks } from './bits';
 import { FACADE } from './facade';
 import { World } from './world';
 import { T } from '../i18n/game';
@@ -54,7 +55,9 @@ export interface View {
   cars: Car[];
   bullets: Bullet[];
   pickups: Pickup[];
-  particles: Particle[];
+  bits: Flecks;
+  /** Seconds that have passed for the bits since the last picture, 0 while the game waits. */
+  bitTime: number;
   decals: Decal[];
   target: MTarget | null;
   checkpoints: { pts: MTarget[]; i: number } | null;
@@ -110,15 +113,13 @@ export class Renderer {
   }
 
   resize(): void {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = fillWindow(this.canvas);
     this.w = window.innerWidth;
     this.h = window.innerHeight;
     if (this.walls.dpr !== this.dpr) {
       this.walls.dpr = this.dpr;
       this.walls.clear();
     }
-    this.canvas.width = Math.round(this.w * this.dpr);
-    this.canvas.height = Math.round(this.h * this.dpr);
   }
 
   draw(v: View): void {
@@ -283,58 +284,7 @@ export class Renderer {
       c.stroke();
     }
 
-    for (const q of v.particles) {
-      if (!inView(q.x, q.y)) continue;
-      const a = clamp(q.life / q.max, 0, 1);
-      switch (q.kind) {
-        case 'sq':
-          c.globalAlpha = Math.min(1, a * 2);
-          c.fillStyle = q.color;
-          c.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
-          break;
-        case 'smoke':
-          c.globalAlpha = a * 0.45;
-          c.fillStyle = q.color;
-          c.beginPath();
-          c.arc(q.x, q.y, q.size * (1.6 - a), 0, 6.283);
-          c.fill();
-          break;
-        case 'flash':
-          c.globalAlpha = a;
-          c.fillStyle = q.color;
-          c.beginPath();
-          c.arc(q.x, q.y, q.size * (0.4 + 0.6 * a), 0, 6.283);
-          c.fill();
-          break;
-        case 'ring':
-          c.globalAlpha = a;
-          c.strokeStyle = q.color;
-          c.lineWidth = 3 + 5 * a;
-          c.beginPath();
-          c.arc(q.x, q.y, q.size * (1 - a), 0, 6.283);
-          c.stroke();
-          break;
-        case 'text':
-          c.globalAlpha = Math.min(1, a * 1.6);
-          c.save();
-          c.translate(q.x, q.y);
-          c.rotate(q.rot);
-          c.font = q.font || '14px sans-serif';
-          c.textBaseline = 'middle';
-          c.textAlign = 'center';
-          if (q.edge) {
-            c.strokeStyle = q.edge;
-            c.lineWidth = 4;
-            c.lineJoin = 'round';
-            c.strokeText(q.text || '', 0, 0);
-          }
-          c.fillStyle = q.color;
-          c.fillText(q.text || '', 0, 0);
-          c.restore();
-          break;
-      }
-    }
-    c.globalAlpha = 1;
+    v.bits.draw(c, v.bitTime);
 
     // Edge arrow to the current objective when it is off screen.
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);

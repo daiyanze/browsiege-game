@@ -158,8 +158,9 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `src/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`。只能引用引擎
 - `src/engine/` 只转交引擎。引擎在单独的仓库 [browsiegine](https://github.com/daiyanze/browsiegine)，用法见它的 README，这里用哪一版写在 `package.json`
 - `src/game/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
-- `src/game/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉
-- `src/game/missions.ts` 任务生成和推进
+- `src/game/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉。城市和弹窗潮是同一个程序：主循环、操作、声音、存档、粒子、网页地图和墙都用引擎，规则按上一帧的时长走，不是固定步长
+- `src/game/audio.ts` 声音表，`src/game/bits.ts` 碎屑、烟、闪光和飞字的画法，两种玩法共用
+- `src/game/missions.ts` 任务生成和推进。改完用 `node tools/same/run.mjs game <旧构建> <新构建>` 对照，`touch`、`keys` 用 `dist-web`，`inside`、`city` 用 `dist-test`
 - `src/game/tide/` 弹窗潮：`tide.ts` 规则，`data.ts` 数值，`art.ts` 敌人画面，`ui.ts` 面板和商店。它通过 `TideHost` 借用网页、主角和特效，通过 `ModeLayer` 把画面交给渲染器
 - `src/game/render.ts`、`facade.ts`、`sprites.ts`、`hud.ts` 画面、墙面装饰、人车和界面；`src/game/generated/` 是构建时由素材生成的，不要手改
 - `src/background.ts` 后台脚本：启动、跨页续玩、AI 剧情；`src/llm.ts` Claude 调用
