@@ -42,10 +42,16 @@ if (part('rules')) {
   {
     // Straight into a corner, so that only the white one is left to look at.
     const h = holes[right], ux = Math.SQRT1_2, uy = ux, on = (d) => [h.x - ux * d, h.y - uy * d];
-    const run = (high) => { const m = lay('nine', { 0: on(1), 1: on(0.45), 9: [-1, 0.4] }); m.play({ angle: Math.atan2(uy, ux), force: 0.5, side: 0, high }); return m.cue.on && !m.get(1).on ? 1 - Math.hypot(h.x - m.cue.x, h.y - m.cue.y) : NaN; };
+    const run = (high) => { const m = lay('nine', { 0: on(1), 1: on(0.45), 9: [-1, 0.4] }); m.play({ angle: Math.atan2(uy, ux), force: 0.65, side: 0, high }); return m.cue.on && !m.get(1).on ? 1 - Math.hypot(h.x - m.cue.x, h.y - m.cue.y) : NaN; };
     const [draw, stun] = [run(-1), run(-0.35)];
     const m = lay('nine', { 0: [-0.9, 0.1], 1: [-0.4, 0.1], 9: [1, -0.4] }); m.play({ angle: 0, force: 0.4, side: 0, high: 1 });
     check('low comes back, high goes on', draw < 0.4 && stun > draw + 0.1 && m.cue.x > -0.3, `${draw.toFixed(2)} ${stun.toFixed(2)} ${m.cue.x.toFixed(2)} m`);
+  }
+  {
+    // A ball that rolls square into a cushion comes back with about half its speed, and with less out of a pocket's jaw.
+    const back = (v) => { const m = lay('nine', { 0: [0.3, 0], 9: [-1, 0] }), b = m.cue, r = m.table.r; b.vy = v; b.wx = -v / r; m.physics.run(() => m.physics.knocks.length > 0); const was = v; m.physics.run(() => Math.abs(b.vy + r * b.wx) < 1e-3); return Math.abs(b.vy) / was; };
+    const all = [1, 2, 3].map(back);
+    check('a cushion gives back about half', all.every((k) => k > 0.42 && k < 0.6), all.map((k) => k.toFixed(2)).join(' '));
   }
   // 9-ball
   {
@@ -111,6 +117,7 @@ if (only !== 'rules') {
   if (part('mouse')) {
     // A mouse: choose a game, move the white one, aim, pull back, let go, and in depth.
     const [c, page] = await open({ viewport: { width: 1280, height: 800 } });
+    await page.addInitScript(() => { globalThis.heard = []; const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { heard.push(this.buffer.duration); return s.apply(this, a); }; });
     await page.goto(url); await start(page);
     await page.click('[data-kind=eight]'); await page.click('#foe button:nth-child(2)'); await page.click('#start');
     await page.waitForFunction(() => pool.step === 'aim'); await page.waitForTimeout(300);
@@ -126,6 +133,7 @@ if (only !== 'rules') {
     check('mouse: pulling back is power, and going back calls it off', s.pull > 0.4 && n.pull === 0 && n.shots === 0 && Math.abs(n.angle - s.angle) < 1e-9, s.pull.toFixed(2));
     await page.mouse.down(); await page.mouse.move(aim[0] - 240, aim[1], { steps: 5 }); await page.mouse.up();
     await toStep(page, ['roll']); check('mouse: letting go shoots', (await get(page)).shots === 1);
+    await page.waitForTimeout(600); const heard = await page.evaluate(() => globalThis.heard); check('and one hears recordings', heard.some((l) => l < 0.13) && heard.length > 1 && new Set(heard).size > 1, heard.map((l) => l.toFixed(2)).join(' '));
     await toStep(page, ['aim', 'choose']); await page.waitForTimeout(900);
     if ((await get(page)).step === 'choose') await page.click('#ask button');
     await page.keyboard.press('v'); await page.waitForTimeout(900);
@@ -166,7 +174,7 @@ if (only !== 'rules') {
         if (pool.step === 'aim' && s.turn === 0 && s.shots <= 3) pool.strike(s.isBreak ? 0.9 : 0.35);
         const b = document.querySelector('#ask:not([hidden]) button'); if (b) b.click();
         // Nobody has to watch all of it.
-        if (s.shots > 3 && pool.step === 'aim') { document.querySelector('#hold').click(); document.querySelector('#give').click(); }
+        if (s.shots > 3 && bot && ['aim', 'think'].includes(pool.step)) { document.querySelector('#hold').click(); document.querySelector('#give').click(); }
       }
       return { mode: pool.mode, bot, text: document.querySelector('#result').textContent, story: document.querySelector('#story').textContent };
     });

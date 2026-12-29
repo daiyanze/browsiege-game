@@ -118,13 +118,13 @@ export function* think(m: Match, level: number, rng: Rng): Generator<undefined, 
   // ---- what could go in ---------------------------------------------------------------------------
   const all = s.isBreak ? [] : chances(m, L.aim);
   let tries = L.tries;
-  const forces = [0.34, 0.5, 0.24, 0.7], spins: [number, number][] = [[0, 0], [0, -0.7], [0, 0.7], [0.5, 0], [-0.5, 0]];
+  const forces = [0.48, 0.65, 0.37, 0.85], spins: [number, number][] = [[0, 0], [0, -0.7], [0, 0.7], [0.5, 0], [-0.5, 0]];
   for (const [n, c] of all.slice(0, 5).entries()) {
     if (c.sure < 0.04 || (n && c.sure < all[0].sure * 0.35)) break;
     const from = c.at ? m.copy() : m;
     if (c.at) from.place(...c.at);
     // Enough for the ball to arrive, whatever else.
-    const least = Math.min(0.75, 0.2 + 0.1 * (c.far + 0.35) / Math.max(0.25, Math.cos(c.cut)));
+    const least = Math.min(0.85, 0.32 + 0.11 * (c.far + 0.35) / Math.max(0.25, Math.cos(c.cut)));
     const ways = level === 0 ? 2 : n === 0 ? 16 : 7;
     for (let w = 0; w < ways && tries > 0; w++) {
       const [side, high] = spins[(w % 5) % (level === 2 ? 5 : 3)], force = Math.min(0.95, Math.max(least, forces[Math.floor(w / 3) % 4]));
@@ -143,7 +143,7 @@ export function* think(m: Match, level: number, rng: Rng): Generator<undefined, 
     const { cue, table: t } = m;
     if (s.canPush && L.safe && good < 15) {
       for (let n = 0; n < 8; n++) {
-        const c = m.copy(), shot = { angle: rng.next() * TAU, force: rng.range(0.1, 0.3), side: 0, high: 0 };
+        const c = m.copy(), shot = { angle: rng.next() * TAU, force: rng.range(0.2, 0.45), side: 0, high: 0 };
         c.play(shot, true);
         // Neither too easy nor hopeless: the other one chooses who plays it.
         if (c.s.phase === 'choose' && !c.news.some((q) => q.n === 'foul')) take(20 - Math.abs(ease(c) - 0.45) * 40, { shot, call: 0, push: true, at: null });
@@ -154,14 +154,14 @@ export function* think(m: Match, level: number, rng: Rng): Generator<undefined, 
     const seen = on.filter((id) => m.sees(cue.x, cue.y, id)).sort((a, b) => dist(m, a) - dist(m, b)).slice(0, s.isBreak ? 15 : 4);
     for (const id of seen) {
       const o = m.get(id)!, a = Math.atan2(o.y - cue.y, o.x - cue.x), edge = Math.asin(Math.min(1, (2 * t.r) / Math.max(2 * t.r, Math.hypot(o.x - cue.x, o.y - cue.y))));
-      for (const thin of s.isBreak ? [-0.8, 0.8, -0.6, 0.6] : [0, 0.5, -0.5, 0.8, -0.8]) for (const force of s.isBreak ? [0.42, 0.5] : [0.16, 0.3, 0.46]) ideas.push({ shot: { angle: a + edge * thin, force, side: 0, high: 0 }, call: id });
+      for (const thin of s.isBreak ? [-0.8, 0.8, -0.6, 0.6] : [0, 0.5, -0.5, 0.8, -0.8]) for (const force of s.isBreak ? [0.55, 0.64] : [0.27, 0.43, 0.6]) ideas.push({ shot: { angle: a + edge * thin, force, side: 0, high: 0 }, call: id });
     }
     if (!seen.length) {
       // Nothing in sight: off the cushions.
       const start = rng.next() * TAU;
       for (let n = 0; n < 240; n++) {
         const angle = start + (n / 240) * TAU, p = copyOf(m);
-        const force = 0.45;
+        const force = 0.6;
         p.shoot(p.balls[0], { angle, force, side: 0, high: 0 });
         let first = 0;
         p.run(() => { const k = p.knocks.at(-1); if (k?.e === 'hit') first = k.a || k.b; return !!k && k.e !== 'rail'; }, 5);
@@ -181,7 +181,7 @@ export function* think(m: Match, level: number, rng: Rng): Generator<undefined, 
   }
   if (!best) {
     const on = m.legal()[0], o = m.get(on)!;
-    best = { shot: { angle: Math.atan2(o.y - m.cue.y, o.x - m.cue.x), force: 0.4, side: 0, high: 0 }, call: on, push: false, at: null };
+    best = { shot: { angle: Math.atan2(o.y - m.cue.y, o.x - m.cue.x), force: 0.55, side: 0, high: 0 }, call: on, push: false, at: null };
   }
   return shaky(best);
 }

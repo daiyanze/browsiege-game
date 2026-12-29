@@ -7,7 +7,7 @@ import { pick, think, type Plan } from './bots';
 import { KINDS, RACES, type Kind } from './data';
 import { HZ, Physics, type Shot } from './physics';
 import { Match, YELLOW, groupOf, type Option } from './rules';
-import { sound } from './sound';
+import { hush, sound, table as real, wake } from './sound';
 import { PAINT, RED, SNOOKER, View, type Guide } from './view';
 import { T, nameOf } from './words';
 
@@ -29,7 +29,7 @@ const set = {
 };
 for (const k of KINDS) set.race[k] = oneOf((last.race as Record<string, unknown> | undefined)?.[k], RACES[k], set.race[k]);
 const save = () => keep('pool', set);
-sound.muted = set.muted;
+hush(set.muted);
 
 // ---- one shot ------------------------------------------------------------------------------------------
 const aim = { angle: 0, side: 0, high: 0 };
@@ -54,7 +54,7 @@ const mine = () => mode === 'play' && step === 'aim' && !isBot(match.s.turn);
 const title = (who: number) => nameOf(heroes[who]);
 
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
-  sound.wake();
+  wake();
   save();
   rng = new Rng(seed ^ 0x5bd1e995);
   const others = rng.shuffle(CAST.filter((h) => h !== set.hero));
@@ -108,7 +108,7 @@ function strike(force: number): void {
 function away(): void {
   const s: Shot = { angle: aim.angle, force: from, side: aim.side, high: aim.high };
   match.shoot(s, push);
-  sound.play('cue', 0.25 + from * 0.75);
+  real.play('cue', 0.12 + from * 0.88);
   told = 0;
   step = 'roll';
   hud();
@@ -116,7 +116,7 @@ function away(): void {
 
 // ---- where it will go ------------------------------------------------------------------------------------
 function look(): void {
-  const { s, cue, table: t } = match, force = pull > 0.03 ? pull : 0.45, key = [aim.angle, aim.side, aim.high, force, cue.x, cue.y, set.guide, s.free, s.shots].join();
+  const { s, cue, table: t } = match, force = pull > 0.03 ? pull : 0.55, key = [aim.angle, aim.side, aim.high, force, cue.x, cue.y, set.guide, s.free, s.shots].join();
   if (key === guideKey) return;
   guideKey = key;
   const p = new Physics(t, s.balls.map((b) => ({ ...b }))), white = p.balls[0];
@@ -189,7 +189,7 @@ const towards = (x: number, y: number): number | null => { const p = view.ground
 const turn = (by: number) => { aim.angle += by; };
 cloth.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') setTouch(false);
-  sound.wake();
+  wake();
   $('spin').classList.remove('big');
   if (!mine() || finger || drawing || (e.pointerType === 'mouse' && e.button)) return;
   const c = match.s.hand ? view.spot(match.cue.x, match.cue.y) : null, near = !!c && Math.hypot(c[0] - e.clientX, c[1] - e.clientY) < (e.pointerType === 'mouse' ? 26 : 46);
@@ -242,7 +242,7 @@ cloth.addEventListener('contextmenu', (e) => e.preventDefault());
 /** The bar at the side: pull down, let go. */
 const bar = $('power');
 let barFrom = -1;
-bar.addEventListener('pointerdown', (e) => { if (!mine() || drawing) return; sound.wake(); drawing = 'bar'; barFrom = e.clientY; bar.setPointerCapture(e.pointerId); });
+bar.addEventListener('pointerdown', (e) => { if (!mine() || drawing) return; wake(); drawing = 'bar'; barFrom = e.clientY; bar.setPointerCapture(e.pointerId); });
 bar.addEventListener('pointermove', (e) => { if (drawing === 'bar') pull = clamp((e.clientY - barFrom - 4) / (Math.min(bar.clientHeight, innerHeight - barFrom + 20) * 0.8), 0, 1); });
 const letGo = (e: PointerEvent) => { if (drawing !== 'bar') return; drawing = ''; if (e.type === 'pointerup' && pull > 0.03 && mine()) strike(pull); else pull = 0; };
 bar.addEventListener('pointerup', letGo);
@@ -271,10 +271,10 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { held.delete(e.code); if (e.code === 'Space' && drawing === 'key' && !pad.active) release(); });
 addEventListener('blur', () => { held.clear(); if (drawing === 'key') { drawing = ''; pull = 0; } });
-function charge(): void { drawing = 'key'; pull = 0; chargeUp = 1; sound.wake(); }
+function charge(): void { drawing = 'key'; pull = 0; chargeUp = 1; wake(); }
 function release(): void { drawing = ''; if (pull > 0.03 && mine()) strike(pull); else pull = 0; }
 const pad = new Pad<never>({}, () => mode === 'play', (lost) => {
-  if (pad.active) { sound.wake(); setTouch(false); }
+  if (pad.active) { wake(); setTouch(false); }
   document.body.classList.toggle('gamepad', pad.active);
   pad.caps();
   if (lost && mode === 'play') pause();
@@ -324,7 +324,7 @@ function show(next: Mode): void {
 }
 function pause(): void { show('pause'); $('on').focus(); }
 function resume(): void { show('play'); hud(); }
-function mute(): void { sound.muted = set.muted = !sound.muted; save(); $('mute').textContent = sound.muted ? T.loud : T.mute; }
+function mute(): void { hush((set.muted = !set.muted)); save(); $('mute').textContent = sound.muted ? T.loud : T.mute; }
 function swapView(): void { if (mode !== 'play') return; view.deep = set.deep = !view.deep; moved = false; save(); hud(); }
 function togglePush(): void { if (mine() && match.s.canPush) { push = !push; hud(); } }
 
@@ -470,8 +470,9 @@ function finish(): void {
 function hear(): void {
   const { knocks } = match.physics;
   for (; told < knocks.length; told++) {
-    const e = knocks[told], loud = clamp(e.v / 3.5, 0, 1) ** 0.8;
-    if (e.e === 'pot') { view.sink(match.get(e.a)!, e.hole); sound.play('pot', 0.45 + loud * 0.55); } else if (loud > 0.015) sound.play(e.e, loud);
+    const e = knocks[told], loud = clamp(e.v / 5, 0, 1) ** 0.75;
+    if (e.e === 'pot') { view.sink(match.get(e.a)!, e.hole); real.play('pot', 0.5 + loud * 0.5); }
+    else if (loud > 0.015) { real.play(e.e, e.e === 'rail' ? Math.min(1, loud * 1.4) : loud); if (e.e === 'hit' && told < 3 && loud > 0.55 && knocks.length > 8) real.play('crack', loud); }
   }
 }
 const loop = new Loop(frame, HZ, 0.05);

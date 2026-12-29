@@ -1,7 +1,7 @@
 // Balls on cloth. They slide, then roll; they carry spin into each other and into the cushions. The same
 // shot always ends the same way, so the computer can try one in its mind and a replay is the shot once more.
 // Balls never leave the cloth except into a pocket.
-import { BOUNCE, CUSHION, G, GRIP, ROLL, SLIDE, TIP, TWIRL } from './data';
+import { BOUNCE, CUSHION, JAW, G, GRIP, ROLL, SLIDE, TIP, TWIRL } from './data';
 import type { Table } from './table';
 
 export interface Ball {
@@ -27,7 +27,7 @@ const HARD = 4.2e9;
 const TINY = 5e-6;
 
 export function ball(id: number, x: number, y: number): Ball { return { id, on: true, x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0 }; }
-export const speedAt = (t: Table, force: number): number => 0.12 + (t.most - 0.12) * force ** 1.7;
+export const speedAt = (t: Table, force: number): number => 0.12 + (t.most - 0.12) * force ** 2;
 
 export class Physics {
   t = 0;
@@ -67,7 +67,7 @@ export class Physics {
       left -= dt;
       this.t += dt;
       if (!met) break;
-      if (!met.b) { this.bank(met.a, met.nx, met.ny); continue; }
+      if (!met.b) { this.bank(met.a, met.nx, met.ny, met.jaw ? JAW : CUSHION); continue; }
       const heap = this.heap(met.a, met.b);
       if (heap.length > 2) left = Math.max(0, left - this.burst(heap)); else this.clash(met.a, met.b);
       for (const b of heap) if (!m.includes(b)) m.push(b);
@@ -96,7 +96,7 @@ export class Physics {
     b.wy = b.vx / r; b.wx = -b.vy / r;
   }
 
-  private met: { t: number; a: Ball; b: Ball | null; nx: number; ny: number } = { t: 0, a: null!, b: null, nx: 0, ny: 0 };
+  private met: { t: number; a: Ball; b: Ball | null; nx: number; ny: number; jaw: boolean } = { t: 0, a: null!, b: null, nx: 0, ny: 0, jaw: false };
   /** What is met first within so many seconds. */
   private next(within: number): Physics['met'] | null {
     const { table: T, balls, moving, met } = this, r = T.r;
@@ -131,7 +131,7 @@ export class Physics {
         if (t >= best) continue;
         const s = ((a.x + a.vx * t - w.ax) * (w.bx - w.ax) + (a.y + a.vy * t - w.ay) * (w.by - w.ay)) / w.long;
         if (s < 0 || s > w.long) continue;
-        best = t; found = true; met.a = a; met.b = null; met.nx = w.nx; met.ny = w.ny;
+        best = t; found = true; met.a = a; met.b = null; met.nx = w.nx; met.ny = w.ny; met.jaw = w.jaw;
       }
       for (const k of T.knobs) {
         const dx = k.x - a.x, dy = k.y - a.y, near = dx * a.vx + dy * a.vy;
@@ -141,7 +141,7 @@ export class Physics {
         if (c > 0) { const q = near * near - v2 * c; if (q <= 0) continue; t = (near - Math.sqrt(q)) / v2; }
         if (t >= best) continue;
         const nx = (a.x + a.vx * t - k.x) / R, ny = (a.y + a.vy * t - k.y) / R;
-        best = t; found = true; met.a = a; met.b = null; met.nx = nx; met.ny = ny;
+        best = t; found = true; met.a = a; met.b = null; met.nx = nx; met.ny = ny; met.jaw = true;
       }
     }
     if (!found) return null;
@@ -211,18 +211,18 @@ export class Physics {
   }
 
   /** `n` points away from the cushion. */
-  private bank(b: Ball, nx: number, ny: number): void {
+  private bank(b: Ball, nx: number, ny: number, C: typeof CUSHION): void {
     const r = this.table.r, v = -(b.vx * nx + b.vy * ny), tx = -ny, ty = nx;
     this.knocks.push({ e: 'rail', t: this.t, a: b.id, v });
-    const j = (1 + Math.max(0.5, CUSHION.bounce - CUSHION.loss * v)) * v;
+    const j = (1 + Math.max(C.least, C.bounce - C.loss * v)) * v;
     b.vx += j * nx; b.vy += j * ny;
     const k = 2.5 / r;
     // It is met above its middle, which takes away most of its forward roll.
-    b.wx -= k * CUSHION.high * j * ny; b.wy += k * CUSHION.high * j * nx;
+    b.wx -= k * C.high * j * ny; b.wy += k * C.high * j * nx;
     const side = b.vx * tx + b.vy * ty - r * b.wz, up = r * (b.wy * nx - b.wx * ny);
     const s = Math.hypot(side, up);
     if (s < 1e-9) return;
-    const f = Math.min(CUSHION.grip * j, (s * 2) / 7), fs = (f * side) / s, fu = (f * up) / s;
+    const f = Math.min(C.grip * j, (s * 2) / 7), fs = (f * side) / s, fu = (f * up) / s;
     b.vx -= fs * tx; b.vy -= fs * ty;
     b.wz += k * fs;
     b.wy -= k * fu * nx; b.wx += k * fu * ny;

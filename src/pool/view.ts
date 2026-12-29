@@ -1,6 +1,7 @@
 // The table in depth, seen from straight above or from behind the cue. Both are the same camera, so one
 // turns into the other. Ten units are a metre; x runs along the table and z across it.
-import { Atlas, Balls, Blocks, Cards, Shapes, Sheet, Stage, type Eye, type Spot } from '../engine/solid';
+import { Rng } from '../engine';
+import { Atlas, Balls, Blocks, Cards, Shapes, Sheet, Stage, type Eye, type Side, type Spot } from '../engine/solid';
 import { D, RUBBER, TABLES, BLACK, type Kind } from './data';
 import type { Ball } from './physics';
 import { YELLOW } from './rules';
@@ -8,13 +9,15 @@ import { table, type Table } from './table';
 
 const U = 10;
 const INK = '#141b4d', PAPER = '#fffaf0', SUN = '#ffd43b', STEEL = '#9fb0d8';
-const CLOTH: Record<Kind, [cloth: string, rubber: string, side: string]> = { nine: ['#2f6df6', '#2558d0', '#1b46ad'], eight: ['#1fa37a', '#188763', '#0f6a4c'], snooker: ['#1f9d63', '#187f4f', '#10633c'] };
+const CLOTH: Record<Kind, [cloth: string, rubber: string, side: string]> = { nine: ['#2a68cf', '#2459b4', '#1b4590'], eight: ['#1e8f6b', '#197a5b', '#115a42'], snooker: ['#1d8a52', '#187544', '#105632'] };
 export const PAINT = [PAPER, '#ffc21a', '#2456e6', '#e8322b', '#7a3bd1', '#ff7a1a', '#12954f', '#8f1d2c', '#1b1b26'];
 export const RED = '#d3202c';
 export const SNOOKER = ['#ffcf1a', '#0c7a45', '#8a4a22', '#2456e6', '#ff86b4', '#15151c'];
 /** How high the cushions are, and the wood around them. */
 const NOSE = 0.37;
 const WOOD = 0.43;
+/** How much of the cushions one square of cloth covers, in units. */
+const PIECE = 3.4;
 /** How far the wood reaches beyond the cloth. */
 const EDGE = 1.5;
 const FLOOR = -8;
@@ -48,6 +51,33 @@ function skin(id: number, snooker: boolean): HTMLCanvasElement {
     g.fillText(`${id}`, x, 65.5);
     if (id === 6 || id === 9) g.fillRect(x - 8, 77, 16, 3);
   }
+  return c;
+}
+
+/** A square of woven wool that goes on without a seam: twill threads, hairs that all lie one way, and a little that is uneven. */
+function weave(size: number, thread: number): HTMLCanvasElement {
+  const [c, g] = canvas(size, size), rng = new Rng(77), p = g.createImageData(size, size), rough = new Float32Array(size * size), at = (x: number, y: number) => ((y + size) % size) * size + ((x + size) % size);
+  // Hairs, most of them along the table, as it is brushed.
+  for (let i = 0; i < size * size * 0.055; i++) {
+    let x = rng.range(0, size), y = rng.range(0, size), a = (rng.next() - 0.5) * 0.9;
+    const long = rng.range(4, 15), much = (rng.next() - 0.5) * 0.5;
+    for (let k = 0; k < long; k++) { rough[at(Math.floor(x), Math.floor(y))] += much; x += Math.cos(a); y += Math.sin(a); a += (rng.next() - 0.5) * 0.2; }
+  }
+  const n = Math.round(size / thread);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    // Each thread goes over two and under two, one further in every row: that makes the slanted ribs.
+    const u = (x / size) * n, v = (y / size) * n, over = (Math.floor(u) + Math.floor(v)) % 4 < 2, across = over ? v % 1 : u % 1, round = 1 - (2 * across - 1) ** 2;
+    const l = 128 + (round - 0.6) * 14 + (over ? 6 : -6) + rough[at(x, y)] * 40 + (rng.next() - 0.5) * 16, i = at(x, y) * 4;
+    p.data[i] = p.data[i + 1] = p.data[i + 2] = l; p.data[i + 3] = 255;
+  }
+  g.putImageData(p, 0, 0);
+  return c;
+}
+/** The weave in a colour. */
+function dyed(cloth: HTMLCanvasElement, colour: string): HTMLCanvasElement {
+  const [c, g] = canvas(cloth.width, cloth.height);
+  g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'hard-light'; g.globalAlpha = 0.62; g.drawImage(cloth, 0, 0);
   return c;
 }
 
@@ -95,7 +125,7 @@ export class View {
     this.stage.air('#202c78');
   }
 
-  private face(s: Shapes, p: number[][], n: number[], c: string): void {
+  private face(s: Shapes, p: number[][], n: number[], c: Side): void {
     // Faces only show on the side from which their corners go against the clock.
     const [a, b, d] = p, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     const k = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
@@ -130,8 +160,12 @@ export class View {
     stage.light({ sky: '#ffffff', ground: '#9fb0d8', soft: 1.75, sun: '#fff6e0', hard: 1.9, from: [6, 40, -9], over: [0, 0], reach: X + 2 });
 
     // The cloth with its lines, and the pockets as holes painted on it: whatever sinks there disappears below.
-    const wide = 2048, px = wide / (2 * X), [c, g] = canvas(wide, Math.round(2 * Z * px)), at = (x: number, y: number): [number, number] => [(x * U + X) * px, (y * U + Z) * px], m = U * px;
-    g.fillStyle = cloth; g.fillRect(0, 0, c.width, c.height);
+    const wide = matchMedia('(pointer: coarse)').matches ? 3072 : 4096, px = wide / (2 * X), [c, g] = canvas(wide, Math.round(2 * Z * px)), at = (x: number, y: number): [number, number] => [(x * U + X) * px, (y * U + Z) * px], m = U * px;
+    const wool = weave(512, 3.2);
+    g.fillStyle = g.createPattern(dyed(wool, cloth), 'repeat')!; g.fillRect(0, 0, c.width, c.height);
+    // Brighter under the lamp, and worn or chalky in places, but only just.
+    { const f = g.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width * 0.56); f.addColorStop(0, '#fff2'); f.addColorStop(0.55, '#fff0'); f.addColorStop(1, '#0003'); g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); }
+    { const rng = new Rng(5); for (let i = 0; i < 160; i++) { const x = rng.next() * c.width, y = rng.next() * c.height, r = rng.range(0.4, 2.2) * px, f = g.createRadialGradient(x, y, 0, x, y, r), k = i % 2 ? '#000000' : '#ffffff'; f.addColorStop(0, k + '05'); f.addColorStop(1, k + '00'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); } }
     g.strokeStyle = '#ffffff90'; g.lineWidth = 0.045 * px;
     g.beginPath(); g.moveTo(...at(t.line, -t.h / 2)); g.lineTo(...at(t.line, t.h / 2)); g.stroke();
     if (kind === 'snooker') { g.beginPath(); g.arc(...at(t.line, 0), D * m, Math.PI / 2, Math.PI * 1.5); g.stroke(); }
@@ -149,16 +183,25 @@ export class View {
     { const [k, q] = canvas(c.width, c.height), f = 0.15 * px; q.drawImage(c, f, f, c.width - 2 * f, c.height - 2 * f, 0, 0, k.width, k.height); g.drawImage(k, 0, 0); sheet.changed(); }
     this.parts.push(sheet);
 
-    const s = new Shapes(stage, null);
+    // The cushions wear the same cloth: their long sides in pieces of one unit, each with a part of it.
+    const skins = new Atlas(1024, 2048, false, 8), sk = skins.add(dyed(wool, rubber)), sd = skins.add(dyed(wool, side)), s = new Shapes(stage, skins);
+    const part = (a: Spot, high: number, w: number): Spot => ({ l: a.l, t: a.t, r: a.l + (a.r - a.l) * w, b: a.t + (a.b - a.t) * high });
     for (const l of t.lines) {
       const p = l.map(([x, y]) => [x * U, y * U]), n = p.length, mx = (p[0][0] + p[n - 1][0]) / 2, mz = (p[0][1] + p[n - 1][1]) / 2;
       for (let i = 0; i + 1 < n; i++) {
         const [a, b] = [p[i], p[i + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         let nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d;
         if (nx * (mx - a[0]) + nz * (mz - a[1]) > 0) { nx = -nx; nz = -nz; }
-        this.face(s, [[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], NOSE, b[1]], [a[0], NOSE, a[1]]], [nx, 0, nz], side);
+        const parts = Math.max(1, Math.round(d / PIECE));
+        for (let k = 0; k < parts; k++) {
+          const at = (q: number): [number, number] => [a[0] + ((b[0] - a[0]) * q) / parts, a[1] + ((b[1] - a[1]) * q) / parts], u = at(k), v = at(k + 1), w = Math.min(1, d / parts / PIECE);
+          this.face(s, [[u[0], 0, u[1]], [v[0], 0, v[1]], [v[0], NOSE, v[1]], [u[0], NOSE, u[1]]], [nx, 0, nz], part(sd, NOSE / PIECE, w));
+          if (d > 5) { const o = out - 0.005; this.face(s, [[u[0], NOSE, u[1]], [v[0], NOSE, v[1]], [v[0] - nx * o, NOSE, v[1] - nz * o], [u[0] - nx * o, NOSE, u[1] - nz * o]], [0, 1, 0], part(sk, out / PIECE, w)); }
+        }
       }
-      for (let i = 1; i + 1 < n; i++) this.face(s, [[p[0][0], NOSE, p[0][1]], [p[i][0], NOSE, p[i][1]], [p[i + 1][0], NOSE, p[i + 1][1]]], [0, 1, 0], rubber);
+      // What is left at both ends, around the jaws.
+      { const m = p.findIndex((_, i) => i + 1 < n && Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) > 5), a = p[m], b = p[m + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d; if (nx * (mx - a[0]) + nz * (mz - a[1]) < 0) { nx = -nx; nz = -nz; }
+        for (const [end, from, to] of [[a, 0, m], [b, m + 1, n - 1]] as [number[], number, number][]) { const back = [end[0] + nx * out, end[1] + nz * out], fan = [back, ...p.slice(from, to + 1)]; for (let i = 1; i + 1 < fan.length; i++) this.face(s, [fan[0], fan[i], fan[i + 1]].map((q) => [q[0], NOSE, q[1]]), [0, 1, 0], part(sk, 0.4, 0.4)); } }
     }
     this.wood(s, t, W + out - 0.01, H + out - 0.01, X, Z);
     const dot = (x: number, z: number) => this.face(s, [[x - 0.1, WOOD + 0.02, z], [x, WOOD + 0.02, z + 0.1], [x + 0.1, WOOD + 0.02, z], [x, WOOD + 0.02, z - 0.1]], [0, 1, 0], SUN);

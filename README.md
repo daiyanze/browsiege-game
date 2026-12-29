@@ -498,6 +498,8 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 规则只有一份状态 `State`，是纯数据。页面和电脑都只调用 `shoot`、`choose`、`place`、`call`，以后做联机也从这里接。
 - 两种视角是同一个镜头，只是站的地方不同。滚动的球用引擎的 `Balls`。
 - 和规则书不同的地方：中式八球在没分组时一杆打进两组球，仍算没分组；没有球进袋也没有球碰库算犯规（规则书写了“必须”，但没列进犯规表）；不做跳球。
+- 弹性和阻力照公开的测量值定（https://drdavepoolinfo.com/?p=2349 ）：库边恢复系数 0.8，袋口橡胶 0.5，滚动阻力 0.0105。球速照 https://drdavepoolinfo.com/?p=2486 ：力度条一半约 4 英里每小时，拉满约 15。
+- 碰撞声是真实录音，来源和授权见 `assets/pool/README.md`。台呢是代码画的斜纹羊毛布，见 `view.ts` 的 `weave`。
 - 调电脑难度看 `LEVELS`，再跑 `node tools/pool/balance.mjs [nine|eight|snooker|snooker6] [局数] [难度 0-2] [难度 0-2]`，电脑互打，不代表真人。
 - 现在只有中文，字都在 `words.ts`。没做：练习、回放、联机。
 - 测试：`node test/pool.mjs`，加 `rules`、`mouse`、`camera`、`games`、`touch`、`pad` 或 `sizes` 只跑一部分，几部分可以同时跑。真手机、Safari 和真手柄没测过。

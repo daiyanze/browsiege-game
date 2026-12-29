@@ -1,7 +1,7 @@
 // What the balls run into: cushions with their jaws, and six holes.
 import { RUBBER, TABLES, type Kind, type TableData } from './data';
 
-export interface Wall { ax: number; ay: number; bx: number; by: number; /** Points at the cloth. */ nx: number; ny: number; long: number }
+export interface Wall { ax: number; ay: number; bx: number; by: number; /** Points at the cloth. */ nx: number; ny: number; long: number; /** In a pocket. */ jaw: boolean }
 /** A round edge, or a sharp one of radius 0. */
 export interface Knob { x: number; y: number; r: number }
 export interface Hole { x: number; y: number; r: number }
@@ -24,18 +24,18 @@ function jaw(j: TableData['corner'], isSide: boolean): { knob: Knob; from: [numb
 function build(d: TableData): Table {
   const t: Table = { ...d, walls: [], knobs: [], holes: [], lines: [] };
   const W = d.w / 2, H = d.h / 2, corner = jaw(d.corner, false), side = jaw(d.side, true);
-  const wall = (a: [number, number], b: [number, number], inside: [number, number]) => {
+  const wall = (a: [number, number], b: [number, number], inside: [number, number], jaw = true) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], long = Math.hypot(dx, dy);
     let nx = -dy / long, ny = dx / long;
     // The front is where the rubber is not.
     if (nx * (inside[0] - a[0]) + ny * (inside[1] - a[1]) > 0) { nx = -nx; ny = -ny; }
-    t.walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], nx, ny, long });
+    t.walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], nx, ny, long, jaw });
   };
   /** Puts one cushion there: `at` takes the place on the cushion and how far behind its front. */
   const cushion = (at: (s: number, out: number) => [number, number], lo: number, loJaw: typeof corner, hi: number, hiJaw: typeof corner) => {
     const a = ([x, y]: [number, number]) => at(lo - x, y), b = ([x, y]: [number, number]) => at(hi + x, y);
     const inside = at((lo + hi) / 2, RUBBER);
-    wall(a(loJaw.arc[0]), b(hiJaw.arc[0]), inside);
+    wall(a(loJaw.arc[0]), b(hiJaw.arc[0]), inside, false);
     wall(a(loJaw.from), a(loJaw.to), inside);
     wall(b(hiJaw.from), b(hiJaw.to), inside);
     for (const [f, j] of [[a, loJaw], [b, hiJaw]] as const) { const [x, y] = f([j.knob.x, j.knob.y]); t.knobs.push({ x, y, r: j.knob.r }); }
