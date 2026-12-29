@@ -49,8 +49,10 @@ async function boot() {
   console.log(`  started anew in ${Math.round((Date.now() - t) / 1000)} s`);
 }
 const T = (k) => `globalThis.TRY = '${k}';`;
-const WAYS = [['as it is', ''], ...['patches lamp weave lines copy ring', 'ring', '3073', '3072', 'patches', 'lamp', 'weave', 'lines', 'copy', 'wood', 'balls'].map((k) => [`without ${k}`, T(k)]), ['nothing drawn in 3D', 'for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) WebGL2RenderingContext.prototype[k] = () => {};'], ['as it is, again', '']];
-const over = Date.now() + 18 * 60000;
+const ONE = 'const A = window.AudioContext; let c; window.AudioContext = function () { return (c ??= new A()); };';
+const NONE = 'window.AudioContext = undefined;';
+const WAYS = [['one sound context 1', ONE], ['one 2', ONE], ['one 3', ONE], ['two, as it is 1', ''], ['one 4', ONE], ['one 5', ONE], ['two 2', ''], ['one 6', ONE], ['one 7', ONE], ['two 3', ''], ['none 1', NONE], ['none 2', NONE], ['one 8', ONE], ['two 4', '']];
+const over = Date.now() + 16 * 60000;
 let good = false, began = Date.now();
 for (const [name, js] of WAYS) {
   if (Date.now() > over) { console.log('no time for', name); continue; }
@@ -71,7 +73,7 @@ for (const [name, js] of WAYS) {
     good = true;
   } catch (e) {
     console.log(`HANGS  ${name}: ${e.message} after ${Math.round((Date.now() - began) / 1000)} s; adb ${adb('shell', 'echo', 'ok') || 'gone'}`);
-    await sleep(1000); console.log(execSync(`tail -25 ${LOG} | cut -c1-300`).toString());
+    await sleep(1000); console.log(execSync(`tail -4 ${LOG} | cut -c1-300`).toString());
   }
 }
 try { execSync('pkill -9 qemu-system'); } catch { /* gone */ }
