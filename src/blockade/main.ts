@@ -1,11 +1,12 @@
 // The page of the sea battle: the bridge, the spyglass, the panels and the clock.
 import { Keys, Loop, keep, kept, onPress } from '../engine';
-import { NAMES } from '../content/cast';
+import { CAST, NAMES, type HeroId } from '../content/cast';
 import { Mind, mark, sail } from './bots';
 import { CHARTS, type ChartId } from './chart';
 import { DUELS, EDGE, FEWS, FULL, HULL, HZ, KINDS, KM, KNOT, SKILL, SMOKE, STOP, TEAM, type Ammo, type Kind, type Mode } from './data';
 import { Sim, half, idle, wrap, type Order, type Setup, type Ship } from './sim';
-import { sound, type Sound } from './sound';
+import { PAINTS, coat, loadAnimals, portrait, wears, type Dress, type Paint } from './dress';
+import { across, sound, type Sound } from './sound';
 import { View } from './view';
 import { T } from './words';
 
@@ -16,17 +17,19 @@ const canvas = $<HTMLCanvasElement>('stage'), over = $<HTMLCanvasElement>('marks
 let view: View;
 try { view = new View(canvas); } catch (e) { $('title').innerHTML = `<h1>${T.title}</h1><p>${T.no3d}</p>`; throw e; }
 
-let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
+let mode: 'title' | 'dress' | 'play' | 'pause' | 'done' = 'title';
 let sim: Sim;
 let endIn = 0;
 
 // ---- what is kept ------------------------------------------------------------------------------
 const last = kept('blockade');
 const one = <V>(v: unknown, of: readonly V[], or: V): V => (of.includes(v as V) ? (v as V) : or);
-const set = { kind: one<Kind>(last.kind, KINDS, 'ca'), mode: one<Mode>(last.mode, ['duel', 'few'], 'duel'), duel: one<number>(last.duel, DUELS, 9), few: one<number>(last.few, [0, 1, 2], 1), chart: one<ChartId>(last.chart, CHARTS, 'strip'), level: one<number>(last.level, [0, 1, 2], 1) };
+const set = { kind: one<Kind>(last.kind, KINDS, 'ca'), mode: one<Mode>(last.mode, ['duel', 'few'], 'duel'), duel: one<number>(last.duel, DUELS, 9), few: one<number>(last.few, [0, 1, 2], 1), chart: one<ChartId>(last.chart, CHARTS, 'strip'), level: one<number>(last.level, [0, 1, 2], 1), flag: one<HeroId>(last.flag, CAST, 'badger'), paint: one<Paint>(last.paint, PAINTS, 'badger') };
+/** The player wears what was picked, everybody else what suits them. */
+const suit = (s: Ship): Dress => (s.id === ME ? { flag: set.flag, paint: set.paint } : wears(s.hero, s.id));
 const best = (last.best && typeof last.best === 'object' ? last.best : {}) as Record<string, number>;
 const save = (): void => keep('blockade', { ...set, best });
-const setup = (seed: number, watch = false): Setup => ({ seed, mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, kind: set.kind, hero: 'badger', level: set.level, watch });
+const setup = (seed: number, watch = false): Setup => ({ seed, mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, kind: set.kind, hero: set.flag, level: set.level, watch });
 
 // ---- the bridge: what the player does ------------------------------------------------------------
 type Act = 'port' | 'starboard' | 'score';
@@ -91,7 +94,7 @@ addEventListener('mouseup', (e) => { if (e.button === 2) { cam.free = false; cam
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => { if (mode !== 'play') return; if (!cam.scope) { if (e.deltaY < 0) scope(true); return; } if (e.deltaY < 0) cam.zoom = Math.min(ZOOMS.length - 1, cam.zoom + 1); else if (cam.zoom) cam.zoom--; else scope(false); }, { passive: true });
 onPress((e) => {
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('chart').hidden) chart(false); else if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('chart').hidden) chart(false); else if (mode === 'dress') $('dressed').click(); else if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
   if (e.code === 'KeyN') { sound.mute(!sound.muted); return; }
   if (mode !== 'play') return;
   if (e.code === 'KeyM') return chart(!!$('chart').hidden);
@@ -183,7 +186,7 @@ function order(): Order {
 // ---- screens -----------------------------------------------------------------------------------------
 function show(next: typeof mode): void {
   mode = next;
-  for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
+  for (const [id, of] of [['title', 'title'], ['outfit', 'dress'], ['pause', 'pause'], ['done', 'done']] as const) $(id).hidden = of !== next;
   document.body.classList.toggle('playing', next === 'play' || next === 'pause');
   if (next !== 'play') { chart(false); mouse.down = false; cam.free = false; cam.off = cam.tip = 0; release(); }
   keys.clear();
@@ -194,7 +197,7 @@ function pause(): void { $('p-title').textContent = '暂停'; $('on').textConten
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
   sim = new Sim(setup(seed));
-  view.reset(sim); loop.reset(); started = true;
+  view.reset(sim, suit); loop.reset(); started = true;
   Object.assign(cam, { yaw: 0, pitch: -0.1, off: 0, tip: 0, free: false, scope: false, zoom: 1 });
   Object.assign(want, { bell: FULL, helm: 0, ammo: 'he', torp: false, wide: false, fire: 0, control: false, use: [false, false] });
   document.body.classList.remove('scope');
@@ -206,7 +209,7 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   go();
 }
 /** A battle by itself behind the title. */
-function demo(): void { sim = new Sim({ ...setup((Math.random() * 1e6) | 0, true), mode: 'duel', size: 9, level: 1 }); view.reset(sim); loop.reset(); cam.scope = false; document.body.classList.remove('scope'); for (let i = 0; i < HZ * 26; i++) { view.remember(sim); sim.step({}); } }
+function demo(): void { sim = new Sim({ ...setup((Math.random() * 1e6) | 0, true), mode: 'duel', size: 9, level: 1 }); view.reset(sim, suit); loop.reset(); cam.scope = false; document.body.classList.remove('scope'); for (let i = 0; i < HZ * 26; i++) { view.remember(sim); sim.step({}); } }
 function chart(on: boolean): void {
   if (on === !$('chart').hidden) return;
   $('chart').hidden = !on;
@@ -269,17 +272,40 @@ function ribbon(how: keyof typeof T.hits, damage = 0): void {
   r.el.textContent = `${T.hits[how]}${r.n > 1 ? ` ×${r.n}` : ''}${r.damage ? `  ${Math.round(r.damage)}` : ''}`;
 }
 let warned = 0;
-function hear(name: Sound, x: number, z: number, loud = 1): void {
-  const e = view.eye, own = view.poses[ME], d = Math.hypot(x - own.x, z - own.z);
-  sound.play(name, loud * clamp(1.15 - d / 520, 0.06, 1), Math.sin(Math.atan2(x - e.x, -(z - e.z)) - e.yaw) * Math.min(1, d / 40));
+const whistled = new Set<number>();
+let overIn = 0;
+function hear(name: Sound, x: number, z: number, loud = 1, tune = 1, wait = 0): void {
+  const e = view.eye, own = view.poses[ME];
+  across(name, Math.hypot(x - own.x, z - own.z), Math.sin(Math.atan2(x - e.x, -(z - e.z)) - e.yaw), loud, tune, wait);
+}
+/** Each gun has its own voice, and the turrets of a salvo do not fire in the same instant. */
+function boom(e: { id: number; turret: number; x: number; z: number }): void {
+  const s = sim.ships[e.id], own = view.poses[ME], far = Math.hypot(e.x - own.x, e.z - own.z) / KM, tune = 0.95 + Math.random() * 0.1;
+  if (far < 9) hear(s.kind, e.x, e.z, e.id === ME ? 1 : 0.9, tune, e.turret * 0.055);
+  // From afar only the roll over the water is left.
+  if (far > 5 && e.turret === 0) hear('far', e.x, e.z, { dd: 0.7, ca: 1.3, bb: 2.2 }[s.kind] * Math.min(1, (far - 4) / 4), tune * { dd: 1.2, ca: 1, bb: 0.8 }[s.kind]);
+}
+/** Shells that come in are heard before they are there. */
+function whistles(dt: number): void {
+  const s = me();
+  if (!s.alive || (overIn -= dt) > 0) return;
+  for (const b of sim.shells) {
+    if (b.team === s.team || b.small || whistled.has(b.id)) continue;
+    const x = s.x - b.x, z = s.z - b.z, d = Math.hypot(x, z), v = Math.hypot(b.vx, b.vz);
+    if (d > v * 1.1 || (x * b.vx + z * b.vz) / (d * v || 1) < 0.96) continue;
+    whistled.add(b.id); overIn = 0.35;
+    sound.hear('over', { loud: 0.55, side: Math.sin(Math.atan2(-x, z) - view.eye.yaw), tune: { dd: 1.25, ca: 1, bb: 0.8 }[b.kind] + Math.random() * 0.06 });
+    return;
+  }
+  if (whistled.size > 2000) whistled.clear();
 }
 function news(): void {
   for (const e of sim.events) switch (e.e) {
-    case 'shot': if (view.shown(sim, sim.ships[e.id]) || !e.small) hear(e.small ? 'small' : sim.ships[e.id].kind, e.x, e.z, e.id === ME ? 1 : 0.55); break;
-    case 'splash': if (!e.small) hear('splash', e.x, e.z, 0.6); break;
+    case 'shot': if (!e.small) boom(e); else if (view.shown(sim, sim.ships[e.id])) hear('small', e.x, e.z, 0.5); break;
+    case 'splash': if (!e.small) hear('splash', e.x, e.z, { dd: 0.4, ca: 0.6, bb: 0.9 }[e.kind], { dd: 1.3, ca: 1.05, bb: 0.75 }[e.kind] + Math.random() * 0.08); break;
     case 'hit': {
       const own = e.id === ME;
-      if (own || view.shown(sim, sim.ships[e.id])) hear(e.how === 'deep' || e.how === 'torp' ? 'deep' : e.how === 'bounce' || e.how === 'stop' ? 'clang' : 'hit', e.x, e.z, own ? 0.9 : 0.4);
+      if (own || view.shown(sim, sim.ships[e.id])) hear(e.how === 'deep' || e.how === 'torp' ? 'deep' : e.how === 'bounce' || e.how === 'stop' ? 'clang' : 'hit', e.x, e.z, own ? 0.9 : 0.6, 0.92 + Math.random() * 0.16);
       if (e.by === ME && !e.small) { ribbon(e.how, e.damage); sound.play(e.how === 'deep' || e.how === 'torp' ? 'crit' : 'mark', e.damage ? 1 : 0.4); }
       break;
     }
@@ -303,6 +329,9 @@ function news(): void {
     default:
   }
 }
+let loading = 0;
+/** One hears the breech of the last turret close. */
+function breech(): void { const s = me(), n = s.turrets.filter((t) => t.load > 0).length; if (s.alive && loading && !n && s.kind !== 'dd') sound.play('load', 0.8); loading = n; }
 const cd = (i: number, left: number, all: number, on: boolean, run: boolean, off: boolean, count: string): void => {
   const c = cells[i];
   if (!c) return;
@@ -419,20 +448,22 @@ function plot(el: HTMLCanvasElement, big: boolean): void {
 }
 
 // ---- the clock --------------------------------------------------------------------------------------------------
-let plotIn = 0, spin = 0.7;
+let plotIn = 0, spin = 0.7, shownShip = -1;
 function frame(dt: number): void {
   if (mode === 'pause') return;
-  if (mode === 'title' || mode === 'done') {
-    if (mode === 'title') loop.steps(dt, () => { view.remember(sim); sim.step({}); view.events(sim, -1); });
-    if (sim.over && mode === 'title') demo();
-    view.place(sim, mode === 'title' ? loop.between : 1, dt);
-    // Around the ship that is picked.
-    const s = sim.ships.find((q) => !q.team && q.alive && q.kind === set.kind) ?? sim.ships.find((q) => q.alive) ?? sim.ships[0], p = view.poses[s.id], l = HULL[s.kind].long;
-    spin += dt * 0.09;
-    const yaw = p.yaw + spin, far = l * 1.05 + 9;
-    Object.assign(view.eye, { x: p.x - Math.sin(yaw) * far, y: l * 0.3 + 3, z: p.z + Math.cos(yaw) * far, yaw, pitch: -0.36, fov: 46 });
+  if (mode === 'title' || mode === 'dress' || mode === 'done') {
+    const runs = mode !== 'done';
+    if (runs) loop.steps(dt, () => { view.remember(sim); sim.step({}); view.events(sim, -1); });
+    if (sim.over && runs) { demo(); wear(); }
+    view.place(sim, runs ? loop.between : 1, dt);
+    // Around the ship that is picked. When one dresses it, it is seen from the side and from near.
+    const s = model(), p = view.poses[s.id], l = HULL[s.kind].long, near = mode === 'dress';
+    spin += dt * (near ? 0.16 : 0.09);
+    if (s.id !== shownShip) { shownShip = s.id; if (runs) wear(); }
+    const yaw = near ? p.yaw - Math.PI / 2 + Math.sin(spin) * 0.75 : p.yaw + spin, far = near ? l * 1.3 + 4 : l * 1.05 + 9, slide = near ? Math.tan(0.4) * far * Math.min(0.62, (W / H) * 0.34) : 0;
+    Object.assign(view.eye, { x: p.x - Math.sin(yaw) * far + Math.cos(yaw) * slide, y: near ? l * 0.13 + 2 : l * 0.3 + 3, z: p.z + Math.cos(yaw) * far + Math.sin(yaw) * slide, yaw, pitch: near ? -0.1 : -0.36, fov: 46 });
     view.eye.y = Math.max(view.eye.y, sim.chart.height(view.eye.x, view.eye.z) + 3);
-    view.draw(sim, s.id, mode === 'title' ? loop.between : 1, dt, false);
+    view.draw(sim, s.id, runs ? loop.between : 1, dt, false);
     g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
     return;
   }
@@ -442,7 +473,7 @@ function frame(dt: number): void {
     if (x) turn(x * 900 * dt, 0);
   }
   if (mouse.down && playing() && !want.torp && (mouse.next -= dt) <= 0) { want.fire = 1; mouse.next = 0.22; }
-  loop.steps(dt, () => { view.remember(sim); sim.step(me().alive ? { [ME]: order() } : {}); keys.flush(); view.events(sim, ME); news(); });
+  loop.steps(dt, () => { view.remember(sim); sim.step(me().alive ? { [ME]: order() } : {}); keys.flush(); view.events(sim, ME); news(); whistles(1 / HZ); breech(); });
   const k = loop.between, s = me();
   view.place(sim, k, dt);
   if (!s.alive && watching < 0) next();
@@ -465,6 +496,13 @@ function fit(): void { W = innerWidth; H = innerHeight; R = Math.min(2, devicePi
 
 // ---- the title ----------------------------------------------------------------------------------------------------
 const press = (el: HTMLElement, on: boolean): void => el.setAttribute('aria-pressed', String(on));
+/** The ship behind the title: one of the picked kind, and it wears what was picked. */
+function model(): Ship { return sim.ships.find((q) => !q.team && q.alive && q.kind === set.kind) ?? sim.ships.find((q) => q.alive) ?? sim.ships[0]; }
+function wear(): void {
+  const m = model();
+  for (const s of sim.ships) view.dress(s, s === m ? { flag: set.flag, paint: set.paint } : wears(s.hero, s.id));
+  $('worn').textContent = `${T.flag} ${NAMES[set.flag]} · ${T.paint} ${set.paint === 'plain' ? T.plain : NAMES[set.paint]}`;
+}
 function settings(): void {
   [...$('kinds').children].forEach((b, i) => press(b as HTMLElement, KINDS[i] === set.kind));
   for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) press(b, b.dataset.mode === set.mode);
@@ -476,15 +514,30 @@ function settings(): void {
   $('about').textContent = duel ? '两队船数和舰种一样，打沉对面全部船就赢。' : `敌人多，一开始就全在场，但还没发现你们。你们装弹快、更耐打，每打沉一艘就回血。${stars ? `最好成绩 ${T.wonFew(stars)}` : ''}`;
 }
 $('kinds').innerHTML = KINDS.map((k) => { const h = HULL[k], bar = (n: string, v: number): string => `<em style="font-style:normal">${n}</em><i style="--v:${Math.round(v * 100)}%"></i>`; return `<button><b>${T.kinds[k]}</b><span>${T.about[k]}</span><div class="stat">${bar('血量', h.hp / 62000)}${bar('航速', h.knots / 38)}${bar('射程', h.guns.range / (19 * KM))}${bar('隐蔽', 1.12 - h.seen / (17 * KM))}</div></button>`; }).join('');
-[...$('kinds').children].forEach((b, i) => b.addEventListener('click', () => { set.kind = KINDS[i]; sound.wake(); sound.play('pick'); settings(); }));
-for (const c of CHARTS) { const b = document.createElement('button'); b.textContent = T.charts[c]; b.onclick = () => { set.chart = c; sound.wake(); sound.play('pick'); settings(); demo(); }; $('charts').append(b); }
+[...$('kinds').children].forEach((b, i) => b.addEventListener('click', () => { set.kind = KINDS[i]; sound.wake(); sound.play('pick'); settings(); wear(); }));
+for (const c of CHARTS) { const b = document.createElement('button'); b.textContent = T.charts[c]; b.onclick = () => { set.chart = c; sound.wake(); sound.play('pick'); settings(); demo(); wear(); }; $('charts').append(b); }
 [...$('levels').querySelectorAll('button')].forEach((b, i) => { b.onclick = () => { set.level = i; sound.wake(); sound.play('pick'); settings(); }; });
 for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.onclick = () => { set.mode = b.dataset.mode as Mode; sound.wake(); sound.play('pick'); settings(); };
+{
+  // Each flag and coat is a button, so a mouse, a finger and the keyboard can all pick.
+  const pick = <V extends string>(box: string, all: readonly V[], name: (v: V) => string, art: (v: V) => HTMLElement, now: () => V, take: (v: V) => void): (() => void) => {
+    const mark = (): void => [...$(box).children].forEach((b, i) => press(b as HTMLElement, all[i] === now()));
+    $(box).replaceChildren(...all.map((v) => { const b = document.createElement('button'), t = document.createElement('span'); t.textContent = name(v); b.append(art(v), t); b.onclick = () => { take(v); sound.wake(); sound.play('pick'); mark(); wear(); save(); }; return b; }));
+    return mark;
+  };
+  const marks = [
+    pick<HeroId>('flags', CAST, (h) => NAMES[h], (h) => { const i = new Image(); i.src = portrait(h); i.alt = ''; return i; }, () => set.flag, (h) => { set.flag = h; }),
+    pick<Paint>('paints', PAINTS, (p) => (p === 'plain' ? T.plain : NAMES[p]), (p) => { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return c; }, () => set.paint, (p) => { set.paint = p; }),
+  ];
+  for (const m of marks) m();
+  $('dress').onclick = () => { wear(); show('dress'); $('flags').querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); };
+  $('dressed').onclick = () => { show('title'); wear(); settings(); $('dress').focus(); };
+}
 $('start').onclick = () => start();
 $('again').onclick = () => start();
 $('help').onclick = () => { $('p-title').textContent = '操作'; $('on').textContent = '返回'; $('quit').hidden = true; show('pause'); document.body.classList.remove('playing'); $('on').focus(); };
 $('on').onclick = go;
-const home = (): void => { started = false; show('title'); settings(); demo(); };
+const home = (): void => { started = false; show('title'); settings(); demo(); wear(); };
 $('quit').onclick = home;
 $('other').onclick = home;
 { const { hall } = document.documentElement.dataset; for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; } }
@@ -493,6 +546,11 @@ addEventListener('resize', fit);
 addEventListener('blur', () => { if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 // For the tests and for pictures.
-Object.assign(globalThis, { blockade: { get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed } } });
-fit(); settings(); demo(); show('title');
-loop.start();
+Object.assign(globalThis, { blockade: { sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed } } });
+fit(); settings();
+// Without the animals the flags are only blank, so a picture that fails stops nothing.
+void loadAnimals().catch(() => {}).then(() => {
+  // Somebody may have been quicker than the pictures.
+  if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); show('title'); }
+  loop.start(); Object.assign(globalThis, { ready: true });
+});

@@ -103,7 +103,16 @@ if (part('page')) {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
-  await page.goto(url); await page.waitForSelector('#start');
+  await page.goto(url); await page.waitForFunction(() => globalThis.ready);
+  {
+    // By keyboard alone: to the closet, another flag, another coat, and back.
+    await page.focus('#dress'); await page.keyboard.press('Enter');
+    await page.focus('#flags button:nth-child(22)'); await page.keyboard.press('Enter');
+    await page.focus('#paints button:nth-child(24)'); await page.keyboard.press('Enter');
+    await page.screenshot({ path: 'test/out/blockade-dress.png' });
+    await page.keyboard.press('Escape');
+    check('a flag and a coat can be picked, and are kept', (await page.textContent('#worn')) === '旗帜 鲨鱼 · 涂漆 蜜蜂' && await page.evaluate(() => { const k = JSON.stringify({ ...localStorage }); return blockade.mode === 'title' && k.includes('shark') && k.includes('bee'); }));
+  }
   await page.click('#kinds button:nth-child(1)'); await page.click('[data-mode=few]'); await page.click('#sizes button:nth-child(1)');
   await page.click('#start');
   await page.waitForFunction(() => blockade.mode === 'play');
@@ -123,6 +132,24 @@ if (part('page')) {
   await run(150);
   await page.mouse.down(); await run(2); await page.mouse.up(); const single = await at();
   check('a click fires', single.shots > armour.shots, `${single.shots}`);
+  {
+    // What is heard: the real recordings, near ones at once and clear, far ones late and dull.
+    const heard = await page.evaluate(() => {
+      const { sound, sim } = blockade, s = sim.ships[0], q = sim.ships.find((o) => o.kind === 'bb'), all = [], was = sound.hear;
+      sound.hear = (name, how) => { all.push({ name, ...how }); };
+      const shoot = (o, far) => { all.length = 0; const at = blockade.view.poses[0]; const step = sim.step; sim.step = () => { sim.events = [{ e: 'shot', id: o.id, turret: 0, small: false, x: at.x + far, y: 2, z: at.z, yaw: 0 }]; }; run(1); sim.step = step; return all.filter((a) => ['dd', 'ca', 'bb', 'far'].includes(a.name)).map((a) => ({ ...a })); };
+      const own = shoot(s, 0), near = shoot(q, 100), far = shoot(q, 700); sound.hear = was;
+      return { own, near, far };
+    });
+    check('each calibre has its own gun, far ones are late, dull and quiet', heard.own[0].name === 'dd' && heard.own[0].wait < 0.05 && heard.near[0].name === 'bb' && heard.far.length === 1 && heard.far[0].name === 'far' && heard.far[0].wait > heard.near[0].wait + 1 && heard.far[0].dull < heard.near[0].dull / 4, JSON.stringify(heard.far));
+  }
+  {
+    const trail = await page.evaluate(() => {
+      const V = blockade.view, { sim } = blockade, s = sim.ships[0], look = (speed) => { sim.chart.height = () => -30; for (let i = 0; i < 180; i++) { Object.assign(s, { yaw: 0, speed, x: 0 }); if (!i) { s.z = 200; run(1); V.smokes = []; } s.hp = s.max; s.alive = true; run(1); } const p = V.poses[0], m = V.smokes.filter((q) => q.id === 0 && q.t > 4); return m.reduce((a, q) => [a[0] + (q.x - p.x) / m.length, a[1] + (q.z - p.z) / m.length], [0, 0]); };
+      const fast = look(7), slow = look(3); return { fast, slow };
+    });
+    check('smoke lies astern, and the farther the faster the ship', trail.fast[1] > 25 && Math.abs(trail.fast[0]) < 3 && trail.slow[1] > 5 && trail.slow[1] < trail.fast[1] * 0.7, JSON.stringify(trail));
+  }
   await page.keyboard.press('3'); await run(2); const fish = await at();
   await page.screenshot({ path: 'test/out/blockade-torps.png' });
   await page.mouse.down(); await run(3); await page.mouse.up();

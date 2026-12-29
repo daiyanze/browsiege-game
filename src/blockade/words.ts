@@ -15,6 +15,7 @@ export const T = {
   he: '高爆弹', ap: '穿甲弹', torp: '鱼雷', control: '损管',
   hits: { deep: '击中核心', hit: '击穿', over: '过穿', bounce: '弹开', stop: '没打穿', torp: '鱼雷命中', fire: '起火', flood: '漏水', sunk: '击沉', spotted: '发现' } as Record<HitKind | 'fire' | 'flood' | 'sunk' | 'spotted', string>,
   broke: { turret: '炮塔被打坏', rudder: '舵机被打坏', engine: '发动机被打坏' },
+  flag: '旗帜', paint: '涂漆', plain: '原色',
   knots: '节', km: (n: number) => `${n.toFixed(1)} km`, secs: (n: number) => `${n.toFixed(1)} 秒`,
   seen: '被发现', hidden: '没被发现', damage: '伤害', fires: (n: number) => `起火 ×${n}`, floods: (n: number) => `漏水 ×${n}`, aground: '搁浅了，倒车退出来', far: '超出射程', auto: '自动航行中，按 A 或 D 取消',
   begin: { duel: '击沉所有敌舰', few: '敌人还没发现你，逐个打' }, ring: '可活动的海域开始缩小', outside: '你在圈外，正在掉血',

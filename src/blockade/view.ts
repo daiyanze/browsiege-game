@@ -1,7 +1,8 @@
 // The picture. It only looks at the state of the rules and at what happened in the last step.
 import { Atlas, Blocks, Cards, Copies, Sea, Shapes, Stage, type Eye, type Spot } from '../engine/solid';
 import { HULL, HZ, KINDS, SMOKE, type Kind } from './data';
-import { PIVOT, buildBarrels, buildIslands, buildShip, buildTree, buildTubes, buildTurret } from './models';
+import { FLAG, SIDE, coat, flag, type Dress } from './dress';
+import { FUNNELS, PIVOT, STAFFS, buildBarrels, buildFlag, buildIslands, buildShip, buildSkin, buildTree, buildTubes, buildTurret } from './models';
 import { bow, column, flash, foam, page, planks, puff } from './paint';
 import type { Event, Ship, Sim } from './sim';
 import { wrap } from './sim';
@@ -9,6 +10,9 @@ import { wrap } from './sim';
 interface Pose { x: number; z: number; yaw: number; y: number; pitch: number; roll: number }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; w: number; h: number; grow: number; t: number; life: number; fade: number; spot: Spot; /** Falls back again. */ heavy?: boolean }
 interface Foam { x: number; z: number; w: number; h: number; grow: number; t: number; life: number; turn: number; fade: number }
+interface Smoke { id: number; x: number; y: number; z: number; w: number; t: number; dark: boolean; pace: number }
+/** So many ships there are at most, and so long funnel smoke hangs in the air. */
+const SHIPS = 24, HANGS = 7.5;
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 /** Where the sun stands, seen from anywhere. */
 const SUN: [number, number, number] = [-66, 74, -54];
@@ -33,6 +37,13 @@ export class View {
   private pics: { white: Spot; grey: Spot; black: Spot; flash: Spot; column: Spot; foam: Spot; bow: Spot; pages: Spot[]; planks: Spot };
   private bits: Bit[] = [];
   private foams: Foam[] = [];
+  /** The coats and flags of all ships, a place for each. */
+  private wardrobe = new Atlas(2048, 2048, false, 8);
+  private skins: { spot: Spot; m: Copies }[] = [];
+  private flags: { spot: Spot; m: Copies }[] = [];
+  private smokes: Smoke[] = [];
+  private smoke: Cards;
+  private puffIn: number[] = [];
   private was = new Map<number, { x: number; z: number; yaw: number; aims: number[] }>();
   poses: Pose[] = [];
   private wood: [number, number, number, number][] = [];
@@ -61,10 +72,16 @@ export class View {
     this.tracers = new Blocks(st, 900, false);
     this.air = new Cards(st, a, 1600, 'face');
     this.mist = new Cards(st, a, 900, 'face', false, false, 0.6, { hazy: false });
-    st.ready(a);
+    this.smoke = new Cards(st, a, 3000, 'face', false, false, 0.6, { hide: false });
+    const blank = ([w, h]: readonly [number, number]): HTMLCanvasElement => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    for (let i = 0; i < SHIPS; i++) this.skins.push({ spot: this.wardrobe.add(blank(SIDE)), m: new Copies(st, this.wardrobe, 1, true) });
+    for (let i = 0; i < SHIPS; i++) { const spot = this.wardrobe.add(blank(FLAG)), m = new Copies(st, this.wardrobe, 2, true); buildFlag(m, spot); m.weld(); this.flags.push({ spot, m }); }
+    st.ready(a); st.ready(this.wardrobe);
   }
   /** A new sea. */
-  reset(sim: Sim): void {
+  reset(sim: Sim, wears: (s: Ship) => Dress): void {
+    for (const s of sim.ships) { const { m, spot } = this.skins[s.id]; buildSkin(m, s.kind, spot); m.weld(); this.dress(s, wears(s)); }
+    this.smokes = []; this.puffIn = [];
     this.land?.dispose();
     this.land = new Shapes(this.stage, this.atlas, true);
     this.wood = buildIslands(this.land, sim.chart, this.pics);
@@ -73,6 +90,8 @@ export class View {
     this.bits = []; this.foams = []; this.was.clear(); this.poses = []; this.shake = 0;
     this.remember(sim);
   }
+  /** Another flag and another coat. */
+  dress(s: Ship, d: Dress): void { this.wardrobe.swap(this.skins[s.id].spot, coat(d.paint)); this.wardrobe.swap(this.flags[s.id].spot, flag(d.flag, s.team)); }
   /** Before each step: where everything was. */
   remember(sim: Sim): void { for (const s of sim.ships) this.was.set(s.id, { x: s.x, z: s.z, yaw: s.yaw, aims: s.turrets.map((t) => t.yaw) }); }
 
@@ -138,6 +157,9 @@ export class View {
     // The ships and all that turns on them.
     for (const row of this.hulls) for (const m of row) m.begin();
     for (const set of [this.turrets, this.barrels, this.tubes]) for (const m of Object.values(set)) m.begin();
+    for (const { m } of this.skins) m.begin();
+    for (const { m } of this.flags) m.begin();
+    this.smoke.begin();
     this.water.begin(); this.air.begin(); this.mist.begin();
     for (const s of sim.ships) {
       const p = this.poses[s.id], h = HULL[s.kind], w = this.was.get(s.id)!;
@@ -147,6 +169,11 @@ export class View {
       // Through the spyglass one stands on the bridge and does not see one's own ship, nor a friend close by, whose mast would fill the glass.
       if (!(scope && (s.id === me || (s.team === 0 && Math.hypot(p.x - own.x, p.z - own.z) < 70)))) {
         m.put(...a, 1, tint);
+        this.skins[s.id].m.put(...a, 1, tint);
+        // Flags stream with the wind that the ship makes for itself, which is from ahead, or astern of it when it backs.
+        const F = this.flags[s.id].m, lazy = 1 - Math.min(1, Math.abs(s.speed) / 3);
+        F.frame(...a);
+        STAFFS[s.kind].forEach((q, i) => F.put(0, q.up, -q.ahead, (s.speed < -0.5 ? Math.PI : 0) + Math.sin(this.time * (5 - lazy * 3) + s.id + i * 2) * (0.16 + lazy * 0.2) + s.turning * 2, lazy * 0.5 + Math.sin(this.time * 3.4 + i + s.id) * 0.05, 0, q.size, tint));
         const T = this.turrets[s.kind], B = this.barrels[s.kind], [ahead, up] = PIVOT(s.kind);
         T.frame(...a); B.frame(...a);
         h.guns.at.forEach(([f, y, astern], i) => {
@@ -167,6 +194,10 @@ export class View {
       for (const s of sim.ships) if (s.alive && Math.abs(s.speed) > 0.8 && this.shown(sim, s)) { const [x, z] = sim.on(s, -HULL[s.kind].long * 0.46 * Math.sign(s.speed)), b = HULL[s.kind].beam; this.foam({ x: x + Math.random() - 0.5, z: z + Math.random() - 0.5, w: b * 1.25, grow: b * 0.3, life: 9, fade: 0.55 * Math.min(1, Math.abs(s.speed) / 5) }); }
       for (const t of sim.torps) if (t.team === 0 || t.seen) this.foam({ x: t.x - Math.sin(t.yaw), z: t.z + Math.cos(t.yaw), w: 1.1, grow: 0.25, life: 4, fade: 0.75 });
     }
+    this.fumes(sim, dt, scope ? me : -1);
+    for (const { m } of this.skins) m.end();
+    for (const { m } of this.flags) m.end();
+    this.smoke.end();
     for (const row of this.hulls) for (const m of row) m.end();
     for (const set of [this.turrets, this.barrels, this.tubes]) for (const m of Object.values(set)) m.end();
 
@@ -202,6 +233,32 @@ export class View {
     }
     this.water.end(); this.air.end(); this.mist.end();
     st.render();
+  }
+  /**
+   * Smoke from the funnels. It stays where it was let out and only rises, so the trail points back the way the ship
+   * came, and the faster it goes the longer and flatter the trail is. A ship that lies still has a column straight up.
+   */
+  private fumes(sim: Sim, dt: number, glass: number): void {
+    const { smoke, pics } = this, own = glass >= 0 ? this.poses[glass] : null;
+    for (const s of sim.ships) {
+      if (!s.alive || (this.puffIn[s.id] = (this.puffIn[s.id] ?? Math.random() * 0.2) - dt) > 0) continue;
+      const p = this.poses[s.id], e = this.eye;
+      // Close enough together to be one trail, and fewer where nobody can tell.
+      this.puffIn[s.id] += Math.hypot(p.x - e.x, p.z - e.z) * (e.fov / 50) > 500 ? 0.26 : 0.13;
+      if (this.puffIn[s.id] < 0) this.puffIn[s.id] = 0;
+      const n = Math.sin(p.yaw), c = -Math.cos(p.yaw), pace = Math.abs(s.speed) / 6, mouths = FUNNELS[s.kind];
+      for (const f of mouths) this.smokes.push({ id: s.id, x: p.x + n * f.ahead, y: p.y + f.up, z: p.z + c * f.ahead, w: f.wide, t: 0, dark: s.bell >= 5 || s.engineOut > 0, pace: Math.min(1.2, pace) });
+    }
+    for (const q of this.smokes) {
+      q.t += dt;
+      const s = sim.ships[q.id];
+      if (!this.shown(sim, s)) continue;
+      // Through the glass one does not look through one's own smoke, nor through that of a friend close by.
+      if (own && (q.id === glass || (s.team === 0 && Math.hypot(this.poses[q.id].x - own.x, this.poses[q.id].z - own.z) < 70))) continue;
+      const k = q.t / HANGS, up = (1 - Math.exp(-q.t * 0.55)) * (4.6 - q.pace * 2.4), w = q.w * (1.35 + q.t * (1.05 - q.pace * 0.2)), sway = q.id + q.t;
+      smoke.put({ x: q.x + Math.sin(sway) * 0.12 * q.t, y: q.y + up, z: q.z + Math.cos(sway * 1.3) * 0.12 * q.t, w, h: w * 0.9, spot: q.dark ? pics.black : pics.grey, fade: (q.dark ? 0.42 : 0.34) * Math.min(1, q.t * 5) * (1 - k) ** 1.2 });
+    }
+    this.smokes = this.smokes.filter((q) => q.t < HANGS);
   }
   private burn(sim: Sim, s: Ship, dt: number): void {
     const n = s.alive ? s.fires.length : s.sunk < HZ * 14 ? 2 : 0, h = HULL[s.kind];

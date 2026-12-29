@@ -34,23 +34,55 @@ function pipe(m: Faces, r: number, y: number, f: number, r1: number, r2: number,
     m.face(p(b, r2, -f - l), p(a, r2, -f - l), [r, y, -f - l], [r, y, -f - l], [0, 0, -1], c);
   }
 }
-function hull(m: Faces, kind: Kind, pic: Pictures): void {
+function ribs(kind: Kind): [V, V, V][] {
   const { long, deck } = HULL[kind], n = 26, rows: [V, V, V][] = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, f = (t - 0.5) * long, b = Math.max(0.03, half(kind, f)), flare = t > 0.8 ? (t - 0.8) * 5 : 0, back = flare * flare * long * 0.035, top = deck * (0.92 + 0.36 * t ** 4);
     rows.push([[b * 0.72 * (1 - flare * 0.5), -0.8, -(f - back)], [b * (0.95 - flare * 0.35), 0.14, -(f - back)], [b, top, -f]]);
   }
-  const left = (v: V): V => [-v[0], v[1], v[2]];
+  return rows;
+}
+const left = (v: V): V => [-v[0], v[1], v[2]];
+function hull(m: Faces, kind: Kind, pic: Pictures): void {
+  const rows = ribs(kind), n = rows.length - 1;
   for (let i = 0; i < n; i++) {
     const [a, b] = [rows[i], rows[i + 1]];
-    for (const [k, c] of [[0, RED], [1, HULL_GREY]] as const) { quad(m, a[k], b[k], b[k + 1], a[k + 1], c); quad(m, left(b[k]), left(a[k]), left(a[k + 1]), left(b[k + 1]), c); }
+    quad(m, a[0], b[0], b[1], a[1], RED); quad(m, left(b[0]), left(a[0]), left(a[1]), left(b[1]), RED);
     const planks = i > n - 3 ? HULL_GREY : pic.planks;
     quad(m, [0, a[2][1], a[2][2]], a[2], b[2], [0, b[2][1], b[2][2]], planks);
     quad(m, left(a[2]), [0, a[2][1], a[2][2]], [0, b[2][1], b[2][2]], left(b[2]), planks);
   }
   const s = rows[0];
   for (const [k, c] of [[0, RED], [1, HULL_GREY]] as const) quad(m, left(s[k]), s[k], s[k + 1], left(s[k + 1]), c);
+  // The staff for the ensign.
+  const { ahead, up } = STAFFS[kind][1];
+  post(m, 0, 0.4, ahead, 0.06, 0.05, up - 0.3, DARK, 5);
 }
+/** The sides above the water, which wear the coat. It runs from the stern to the bow on both. */
+export function buildSkin(m: Faces, kind: Kind, coat: Spot): void {
+  const rows = ribs(kind), n = rows.length - 1, u = (i: number): number => coat.l + ((coat.r - coat.l) * i) / n;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [rows[i], rows[i + 1]];
+    quad(m, a[1], b[1], b[2], a[2], { l: u(i), r: u(i + 1), t: coat.t, b: coat.b });
+    quad(m, left(b[1]), left(a[1]), left(a[2]), left(b[2]), { l: u(i + 1), r: u(i), t: coat.t, b: coat.b });
+  }
+}
+/** A flag one wide that hangs from its upper corner at the origin and streams astern in waves. Both sides show the picture the right way round. */
+export function buildFlag(m: Faces, pic: Spot): void {
+  const n = 6, at = (i: number, y: number, o: number): V => [Math.sin(i * 1.15) * 0.06 * Math.min(1, i / 2) + o, y, i / n], h = -0.69, u = (i: number): number => pic.l + ((pic.r - pic.l) * i) / n;
+  for (let i = 0; i < n; i++) {
+    quad(m, at(i + 1, h, 0.012), at(i, h, 0.012), at(i, 0, 0.012), at(i + 1, 0, 0.012), { l: u(n - i - 1), r: u(n - i), t: pic.t, b: pic.b });
+    quad(m, at(i, h, -0.012), at(i + 1, h, -0.012), at(i + 1, 0, -0.012), at(i, 0, -0.012), { l: u(i), r: u(i + 1), t: pic.t, b: pic.b });
+  }
+}
+/** Where the flags fly, at the mast and at the stern, and how large they are. */
+export const STAFFS: Record<Kind, { ahead: number; up: number; size: number }[]> = {
+  dd: [{ ahead: 1.05, up: 4.75, size: 1.6 }, { ahead: -5.6, up: 2.2, size: 1.7 }], ca: [{ ahead: 1.65, up: 6.5, size: 2.1 }, { ahead: -8.9, up: 3, size: 2.4 }], bb: [{ ahead: 1.85, up: 8.6, size: 2.6 }, { ahead: -12.2, up: 3.8, size: 3.1 }],
+};
+/** The mouths of the funnels. */
+export const FUNNELS: Record<Kind, { ahead: number; up: number; wide: number }[]> = {
+  dd: [{ ahead: 0.2, up: 2.4, wide: 0.7 }, { ahead: -1.5, up: 2.25, wide: 0.7 }], ca: [{ ahead: 0.1, up: 3.46, wide: 0.95 }, { ahead: -1.9, up: 3.26, wide: 0.95 }], bb: [{ ahead: -0.9, up: 5, wide: 1.5 }],
+};
 /** Storeys with windows all around, each a little smaller. Gives the height of the roof. */
 function bridge(m: Faces, f: number, y: number, l: number, w: number, n: number): number {
   for (let i = 0; i < n; i++) {
@@ -62,7 +94,7 @@ function bridge(m: Faces, f: number, y: number, l: number, w: number, n: number)
 function funnel(m: Faces, f: number, y: number, r: number, h: number, c: string): void {
   post(m, 0, y, f, r, r * 0.86, h * 0.62, PALE, 12, 1.45); post(m, 0, y + h * 0.62, f, r * 0.92, r * 0.88, h * 0.24, c, 12, 1.45); post(m, 0, y + h * 0.86, f, r * 0.86, r * 0.86, h * 0.14, INK, 12, 1.45);
 }
-function mast(m: Faces, f: number, y: number, h: number, c: string): void {
+function mast(m: Faces, f: number, y: number, h: number): void {
   post(m, 0, y, f, 0.09, 0.05, h, DARK, 6); box(m, 0, y + h * 0.55, f, 1.5, 0.06, 0.06, DARK); box(m, 0, y + h * 0.8, f, 1, 0.06, 0.06, DARK);
   // The Wi-Fi sign.
   for (let i = 0; i < 3; i++) for (let k = -2; k < 2; k++) {
@@ -70,22 +102,21 @@ function mast(m: Faces, f: number, y: number, h: number, c: string): void {
     quad(m, p(k + 1, r, 0.05), p(k, r, 0.05), p(k, r + 0.11, 0.05), p(k + 1, r + 0.11, 0.05), YELLOW); quad(m, p(k, r, -0.05), p(k + 1, r, -0.05), p(k + 1, r + 0.11, -0.05), p(k, r + 0.11, -0.05), YELLOW);
     quad(m, p(k, r + 0.11, 0.05), p(k + 1, r + 0.11, 0.05), p(k + 1, r + 0.11, -0.05), p(k, r + 0.11, -0.05), YELLOW);
   }
-  box(m, 0, y + h * 0.68, f - 0.6, 0.05, 0.62, 1.1, c);
 }
 export function buildShip(m: Faces, kind: Kind, team: 0 | 1, pic: Pictures): void {
   const c = TEAM[team], light = (r: number, y: number, f: number): void => { post(m, r, y, f, 0.2, 0.16, 0.2, DARK, 8); box(m, r, y + 0.32, f + 0.16, 0.06, 0.06, 0.6, DARK); }, boat = (r: number, y: number, f: number): void => box(m, r, y, f, 0.36, 0.24, 1, YELLOW);
   hull(m, kind, pic);
   if (kind === 'dd') {
     box(m, 0, 0.98, -0.3, 0.96, 0.34, 5.6, PALE);
-    mast(m, 1.1, bridge(m, 1.7, 1.1, 1.5, 1, 2), 2.1, c); funnel(m, 0.2, 1.1, 0.4, 1.3, c); funnel(m, -1.5, 1.1, 0.4, 1.15, c); light(0.3, 1.05, 2.6);
+    mast(m, 1.1, bridge(m, 1.7, 1.1, 1.5, 1, 2), 2.1); funnel(m, 0.2, 1.1, 0.4, 1.3, c); funnel(m, -1.5, 1.1, 0.4, 1.15, c); light(0.3, 1.05, 2.6);
   } else if (kind === 'ca') {
     box(m, 0, 1.42, -0.2, 1.65, 0.5, 8.4, PALE); post(m, 0, 1.1, 4.35, 0.6, 0.55, 0.5, PALE);
-    mast(m, 1.7, bridge(m, 2.4, 1.66, 2, 1.5, 3), 2.4, c); funnel(m, 0.1, 1.66, 0.55, 1.8, c); funnel(m, -1.9, 1.66, 0.55, 1.6, c); bridge(m, -3.6, 1.66, 1.2, 1.1, 1);
+    mast(m, 1.7, bridge(m, 2.4, 1.66, 2, 1.5, 3), 2.4); funnel(m, 0.1, 1.66, 0.55, 1.8, c); funnel(m, -1.9, 1.66, 0.55, 1.6, c); bridge(m, -3.6, 1.66, 1.2, 1.1, 1);
     for (const r of [-0.86, 0.86]) for (const f of [1, -0.9, -2.8]) boat(r, 1.75, f);
     for (const r of [-0.66, 0.66]) for (const f of [-0.1, -2.6]) light(r, 1.66, f);
   } else {
     box(m, 0, 1.8, -0.6, 2.7, 0.7, 11, PALE); box(m, 0, 2.4, -0.6, 2, 0.6, 7, PALE); post(m, 0, 1.4, 5.4, 0.95, 0.9, 0.85, PALE);
-    const y = bridge(m, 2.7, 2.7, 2.5, 1.9, 4); post(m, 0, y, 3, 0.6, 0.5, 0.3, YELLOW); mast(m, 1.9, y, 2.6, c); funnel(m, -0.9, 2.7, 0.85, 2.3, c); mast(m, -3.9, bridge(m, -3.9, 2.7, 1.6, 1.5, 2), 1.6, c);
+    const y = bridge(m, 2.7, 2.7, 2.5, 1.9, 4); post(m, 0, y, 3, 0.6, 0.5, 0.3, YELLOW); mast(m, 1.9, y, 2.6); funnel(m, -0.9, 2.7, 0.85, 2.3, c); mast(m, -3.9, bridge(m, -3.9, 2.7, 1.6, 1.5, 2), 1.6);
     for (const r of [-1.35, 1.35]) for (let f = 2.6; f > -5; f -= 1.8) { post(m, r, 2.15, f, 0.3, 0.28, 0.12, DARK, 8); box(m, r, 2.42, f, 0.5, 0.36, 0.55, PALE); box(m, r + Math.sign(r) * 0.42, 2.5, f, 0.6, 0.07, 0.07, DARK); }
     for (const r of [-0.9, 0.9]) for (const f of [0.6, -2.4]) light(r, 2.7, f);
   }

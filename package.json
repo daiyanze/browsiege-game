@@ -16,6 +16,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#249298b8986b70dc0785d898170613f8fb9ecea3"
+    "browsiegine": "git+https://github.com/daiyanze/browsiegine.git#4530f63ac1090d19bb83bfedb2ab942d9befe2bc"
   }
 }

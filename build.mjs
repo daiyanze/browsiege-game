@@ -542,13 +542,21 @@ if (process.argv.includes('--legion')) {
 }
 
 // ---- the sea battle -------------------------------------------------------------
-// A game of its own. Everything in it is drawn on the spot.
+// A game of its own. The ships and seas are drawn on the spot.
 if (process.argv.includes('--blockade')) {
   const out = 'dist-blockade';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync('web/blockade.html', `${out}/index.html`);
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['src/blockade/main.ts'], outfile: `${out}/blockade.js` });
+  // The real guns, and the animals for the flags.
+  const guns = Object.fromEntries(readdirSync('assets/blockade').filter((f) => f.endsWith('.mp3')).map((f) => [f.slice(0, -4), `data:audio/mpeg;base64,${readFileSync(`assets/blockade/${f}`).toString('base64')}`]));
+  const cast = [...readFileSync('src/content/cast.ts', 'utf8').split('] as const')[0].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  const crew = Object.fromEntries(cast.map((id) => [id, `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/down-0.png`).toString('base64')}`]));
+  const data = { name: 'blockade', setup(b) {
+    b.onResolve({ filter: /^virtual:(guns|crew)$/ }, (a) => ({ path: a.path.slice(8), namespace: 'blockade' }));
+    b.onLoad({ filter: /.*/, namespace: 'blockade' }, (a) => ({ contents: `export default ${JSON.stringify({ guns, crew }[a.path])};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['src/blockade/main.ts'], outfile: `${out}/blockade.js`, plugins: [data] });
   console.log('built dist-blockade');
   process.exit();
 }
