@@ -1,11 +1,12 @@
-// The simulation. One requestAnimationFrame loop drives everything; only entities near
+// The simulation. One loop drives everything, in steps as long as the last frame took; only entities near
 // the viewport are simulated, so cost stays flat no matter how long the page is.
-import { Block, Bullet, Car, COLORS, Decal, Npc, NpcKind, Particle, Pickup, Profile, angDiff, clamp, dist, footDist, rectDist, truncate } from './types';
-import { Input, PageFx, hashStr } from '../engine';
+import { Block, Bullet, Car, COLORS, Decal, Npc, NpcKind, Pickup, Profile, angDiff, clamp, dist, footDist, rectDist, truncate } from './types';
+import { Input, Loop, PageFx, hashStr } from '../engine';
 import { NAME, World, blockLabel } from './world';
 import { HAND_Z, Renderer, View } from './render';
 import { DialogSpec, Hud } from './hud';
-import { Sfx } from './audio';
+import { makeSfx } from './audio';
+import { MOST, makeFlecks } from './bits';
 import { Host, Missions, Narrative } from './missions';
 import { TideBest, saveProfile, saveTide, send } from './store';
 import { Tide, TideHost } from './tide/tide';
@@ -22,7 +23,6 @@ import { LANGS, LANG_NAMES, Lang, saveLang, watchLang } from '../i18n/lang';
 /** Hammer, pistol, rocket launcher. Their names are T.weapons. */
 const WEAPONS = [{ cd: 0.3 }, { cd: 0.19 }, { cd: 0.95 }];
 const MOD_COUNT = [0, 2, 3, 4, 6, 7];
-const MAX_PARTICLES = 520;
 const rand = Math.random;
 const oneOf = <V>(list: V[]): V => list[Math.floor(rand() * list.length)];
 
@@ -73,7 +73,8 @@ export class Game implements Host, View, TideHost {
   cars: Car[] = [];
   bullets: Bullet[] = [];
   pickups: Pickup[] = [];
-  particles: Particle[] = [];
+  readonly bits = makeFlecks();
+  bitTime = 0;
   decals: Decal[] = [];
   target: View['target'] = null;
   checkpoints: View['checkpoints'] = null;
@@ -86,11 +87,12 @@ export class Game implements Host, View, TideHost {
   private renderer = new Renderer();
   private hud: Hud;
   input: Input;
-  audio = new Sfx();
+  audio = makeSfx();
   private missions = new Missions(this);
   private mode: 'loading' | 'play' | 'dead' = 'loading';
   private dialogState: Dialog | null = null;
-  private raf = 0;
+  private loop = new Loop((dt) => this.frame(dt), 60, 0.05);
+  /** When the last frame began, for the frame rate shown. */
   private last = 0;
   private heat = 0;
   private calmT = 0;
@@ -213,14 +215,14 @@ export class Game implements Host, View, TideHost {
     this.world.startScan();
     if (!this.solo) this.hud.banner(T.building, this.city, false, 60000);
     this.last = performance.now();
-    this.raf = requestAnimationFrame(this.frame);
+    this.loop.start();
   }
 
   exit(): void {
     if (this.exited) return;
     this.leaveTide();
     this.exited = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.persist();
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onHide);
@@ -233,7 +235,7 @@ export class Game implements Host, View, TideHost {
     this.world.dispose();
     this.hud.dispose();
     this.renderer.canvas.remove();
-    this.audio.dispose();
+    this.audio.close();
     this.onExit();
   }
 
@@ -244,13 +246,14 @@ export class Game implements Host, View, TideHost {
     saveProfile(this.profile);
   }
 
-  private frame = (ts: number): void => {
-    if (this.exited) return;
-    this.raf = requestAnimationFrame(this.frame);
-    const dt = clamp((ts - this.last) / 1000, 0.001, 0.05);
-    this.fps += (1000 / Math.max(1, ts - this.last) - this.fps) * 0.05;
-    this.last = ts;
+  private frame(passed: number): void {
+    const dt = Math.max(0.001, passed);
     const t0 = performance.now();
+    this.fps += (1000 / Math.max(1, t0 - this.last) - this.fps) * 0.05;
+    this.last = t0;
+    this.bitTime = 0;
+    // A browser lets sound begin only after a key or a click. Touches do it themselves.
+    if (!this.audio.muted && (this.input.pressed.size || this.input.clicked)) this.audio.wake();
     try {
       if (this.mode === 'loading') {
         if (this.world.scanStep(8)) this.cityReady(true);
@@ -266,7 +269,7 @@ export class Game implements Host, View, TideHost {
     }
     this.input.endFrame();
     this.workMs += (performance.now() - t0 - this.workMs) * 0.08;
-  };
+  }
 
   /** Called when a scan finishes for a page we have not set up yet. */
   private cityReady(first: boolean): void {
@@ -427,7 +430,7 @@ export class Game implements Host, View, TideHost {
     this.fx.rollback();
     for (const [b, hp] of this.shelf!.blocks) this.world.revive(b, hp);
     this.decals = this.shelf!.decals.slice();
-    this.particles.length = 0;
+    this.bits.clear();
   }
 
   record(waves: number, kills: number, reward: number): Promise<number> {
@@ -488,7 +491,7 @@ export class Game implements Host, View, TideHost {
     }
     this.tendWorld(dt);
     t.update(dt);
-    this.updateParticles(dt);
+    this.bitTime = dt;
   }
 
   // ---- dialogs --------------------------------------------------------------
@@ -814,7 +817,7 @@ export class Game implements Host, View, TideHost {
     this.updateBullets(dt);
     this.updatePickups(dt);
     this.updateHeat(dt);
-    this.updateParticles(dt);
+    this.bitTime = dt;
     if (this.mode !== 'dead') this.missions.update(dt);
     this.target = this.missions.target();
     this.checkpoints = this.missions.checkpoints();
@@ -1130,28 +1133,28 @@ export class Game implements Host, View, TideHost {
   knock(x: number, y: number, vx: number, vy: number, burn: boolean): boolean {
     const hit = this.fx.knockWord(x - window.scrollX, y - window.scrollY, burn);
     if (!hit) return false;
-    if (this.particles.length < MAX_PARTICLES) {
-      this.particles.push({
-        kind: 'text', text: hit.text, font: hit.font, color: hit.color,
+    if (this.bits.count < MOST) {
+      this.bits.add({
+        kind: 'text', word: hit.text, font: hit.font, color: hit.color,
         x: hit.x + hit.w / 2 + window.scrollX, y: hit.y + hit.h / 2 + window.scrollY,
-        vx: vx + (rand() - 0.5) * 80, vy: vy + (rand() - 0.5) * 80, life: 0.9, max: 0.9, size: 0, rot: 0, vr: (rand() - 0.5) * 9,
+        vx: vx + (rand() - 0.5) * 80, vy: vy + (rand() - 0.5) * 80, t: 0.9, drag: 3, spin: (rand() - 0.5) * 9,
       });
     }
     return true;
   }
 
   burst(x: number, y: number, n: number, color: string, speed: number, size: number): void {
-    for (let i = 0; i < n && this.particles.length < MAX_PARTICLES; i++) {
+    for (let i = 0; i < n && this.bits.count < MOST; i++) {
       const a = rand() * 6.283;
       const s = speed * (0.3 + rand() * 0.7);
       const life = 0.3 + rand() * 0.4;
-      this.particles.push({ kind: 'sq', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: size * (0.6 + rand() * 0.8), color, rot: 0, vr: 0 });
+      this.bits.add({ kind: 'sq', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: life, r: size * (0.6 + rand() * 0.8), color, drag: 3 });
     }
   }
 
   puff(x: number, y: number, kind: 'smoke' | 'flash' | 'ring', size: number, color: string, life: number): void {
-    if (this.particles.length >= MAX_PARTICLES) return;
-    this.particles.push({ kind, x, y, vx: (rand() - 0.5) * 20, vy: kind === 'smoke' ? -20 - rand() * 20 : 0, life, max: life, size, color, rot: 0, vr: 0 });
+    if (this.bits.count >= MOST) return;
+    this.bits.add({ kind: kind === 'ring' ? 'blast' : kind, x, y, vx: (rand() - 0.5) * 20, vy: kind === 'smoke' ? -20 - rand() * 20 : 0, t: life, r: size, color });
   }
 
   private damageBlock(b: Block, dmg: number, dx: number, dy: number, mine: boolean): void {
@@ -1823,27 +1826,6 @@ export class Game implements Host, View, TideHost {
     }
   }
 
-  private updateParticles(dt: number): void {
-    const ps = this.particles;
-    for (let i = ps.length - 1; i >= 0; i--) {
-      const q = ps[i];
-      q.life -= dt;
-      if (q.life <= 0) {
-        ps[i] = ps[ps.length - 1];
-        ps.pop();
-        continue;
-      }
-      q.x += q.vx * dt;
-      q.y += q.vy * dt;
-      q.rot += q.vr * dt;
-      if (q.kind === 'sq' || q.kind === 'text') {
-        const k = Math.max(0, 1 - 3 * dt);
-        q.vx *= k;
-        q.vy *= k;
-      }
-    }
-  }
-
   // ---- camera and HUD -----------------------------------------------------------
 
   private camera(dt: number): void {
@@ -1893,7 +1875,7 @@ export class Game implements Host, View, TideHost {
       this.hud.perf(
         say(T.perf, {
           fps: this.fps.toFixed(0), ms: dec(this.workMs, 2), blocks: w.blocks.length, scan: dec(w.scanMs, 1), seen: w.visited,
-          people: this.npcs.length, cars: this.cars.length, bits: this.particles.length, words: this.fx.wordsHidden,
+          people: this.npcs.length, cars: this.cars.length, bits: this.bits.count, words: this.fx.wordsHidden,
         }),
       );
     }
@@ -1929,7 +1911,7 @@ export class Game implements Host, View, TideHost {
       mode: this.mode, dialog: this.dialogState ? this.dialogState.spec.title : null, fps: this.fps, workMs: this.workMs,
       blocks: w.blocks.length, counts: w.counts(), scanMs: w.scanMs, visited: w.visited, scans: w.scanCount,
       page: [w.pageW, w.pageH], walls: w.blocks.filter((b) => b.alive && b.wall > 3).length, player: { x: this.player.x, y: this.player.y, hp: this.player.hp, car: !!this.player.car },
-      npcs: this.npcs.length, cars: this.cars.length, particles: this.particles.length, words: this.fx.wordsHidden,
+      npcs: this.npcs.length, cars: this.cars.length, particles: this.bits.count, words: this.fx.wordsHidden,
       heat: this.heat, money: this.profile.money, ammo: this.profile.ammo, destroyed: this.profile.destroyed,
       missions: this.missions.list.map((m) => ({ id: m.id, title: m.title, state: m.state, brief: m.brief })),
       objective: this.missions.objective(), cur: this.missions.cur, chapter: this.profile.chapter, finished: this.missions.finished,
