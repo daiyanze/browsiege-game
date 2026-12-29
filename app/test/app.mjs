@@ -125,9 +125,10 @@ async function gamepad() {
   await sleep(2500);
   const set = async (type, code, v, ms) => { say({ command: 'inject', events: [type, code, v, 0, 0, 0] }); await sleep(ms); };
   const press = async (key) => { await set(1, key, 1, 350); await set(1, key, 0, 450); };
+  const PAD = 'return JSON.stringify(nativePads.get().map((p) => ({ id: p.id, axes: p.axes, buttons: p.buttons.map((b) => b.value) })))';
   const A = 304, B = 305, START = 315, down = async () => { await set(3, 17, 1, 350); await set(3, 17, 0, 450); };
   await press(A);
-  console.log('the app says', await ev('return globalThis.NativePads?.read()'));
+  console.log('the page has', await ev(PAD));
   const at = () => ev("return document.activeElement.id");
   let was = await at();
   check('an unknown gamepad shows where one is in the list', was === 'tide', was);
@@ -144,7 +145,7 @@ async function gamepad() {
   await press(B); await sleep(300);
   check('and another goes on', (await ev(mode)) === 'play', await ev(mode));
   await set(3, 0, 32767, 600);
-  const seen = JSON.parse(await ev('return NativePads.read()'))[0]; await set(3, 0, 0, 200);
+  const seen = JSON.parse(await ev(PAD))[0]; await set(3, 0, 0, 200);
   check('its left stick arrives', seen.axes[0] > 0.9, JSON.stringify(seen));
   phone.shot('pad-brawl');
   await ev("setTimeout(() => location.assign('index.html'), 50)"); await sleep(600); await home();
@@ -155,7 +156,7 @@ async function gamepad() {
   check('it reaches Popup Tide too', await ev("return document.querySelector('iframe').contentWindow.__browsiege.layer.ui.hot.some((h) => h.key === 'Digit2') || document.querySelector('iframe').contentWindow.__browsiege.debug().tide.phase === 'fight'"));
   phone.shot('pad-tide');
   it.stdin.end(); await sleep(1500);
-  check('a gamepad that is gone is gone', (await ev('return NativePads.read()')) === '[]');
+  check('a gamepad that is gone is gone', (await ev(PAD)) === '[]');
   it.kill();
 }
 
@@ -164,9 +165,6 @@ try {
   let h = await restart();
   check('starts with the version it came with, and without a network answer', h.version === '0.1.0' && h.looked === 'false', JSON.stringify(h));
   await sleep(1500); phone.shot('1-home');
-
-  if (os === 'android') await gamepad().catch((e) => { check('the gamepad test got to its end', false, e.stack); phone.shot('pad-stuck'); });
-  h = await restart();
 
   await go('escape');
   await ev("document.getElementById('start').click()"); await sleep(400);
@@ -217,6 +215,10 @@ try {
   await sleep(2500);
   check('a real tap opens a game from the list', (await ev('return location.pathname')).includes('siege'), await ev('return location.pathname'));
   if ((await ev('return location.pathname')).includes('siege')) { await phone.back(); await home(); }
+
+  // Not sooner: the first pictures of a game can hold up the emulator for longer than Android lets a key wait.
+  if (os === 'android') await gamepad().catch((e) => { check('the gamepad test got to its end', false, e.stack); phone.shot('pad-stuck'); });
+  h = await restart();
 
   await go('tide');
   const T = "const w = document.querySelector('iframe').contentWindow, g = w.__browsiege, u = g.layer.ui;";

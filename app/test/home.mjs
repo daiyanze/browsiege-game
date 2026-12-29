@@ -70,6 +70,13 @@ for (const [device, locale] of [['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-DE'], 
   const inside = () => page.frames().find((f) => f.url().includes('field.html'));
   await page.waitForFunction(() => document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
   check('and in the frame of Popup Tide', await inside().evaluate(() => navigator.getGamepads()[0].mapping === 'standard'));
+  // And what the app itself tells of a press that is already over.
+  const told = await inside().evaluate(() => {
+    const p = (v) => [{ index: 7, id: 'Handheld Controller', axes: [0, 0, 0, 0], buttons: [v, ...Array(16).fill(0)] }], see = () => navigator.getGamepads().map((q) => `${q.index} ${q.buttons[0].pressed}`).join();
+    top.nativePads.set(p(1)); top.nativePads.set(p(0));
+    return [see(), see()].join('; ');
+  });
+  check('a quick press the app tells of is seen once, in the frame too', told === '7 true; 7 false', told);
   await page.context().close();
 }
 

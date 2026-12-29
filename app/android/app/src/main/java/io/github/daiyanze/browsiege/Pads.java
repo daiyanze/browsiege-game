@@ -2,10 +2,10 @@ package io.github.daiyanze.browsiege;
 
 import android.content.Context;
 import android.hardware.input.InputManager;
+import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
-import android.webkit.JavascriptInterface;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.LinkedHashMap;
@@ -18,7 +18,7 @@ import org.json.JSONObject;
 /**
  * Gamepads for the pages. The browser inside an app does not hand them on reliably, whatever their make. Android itself
  * knows what every button of them is, so they are read here and laid out in the order of the web's standard gamepad.
- * The pages ask for them with NativePads.read(), see src/pads.ts.
+ * Every change goes to the page at once, see src/pads.ts. A page that asked for them would have to wait in every frame.
  */
 @CapacitorPlugin(name = "Pads")
 public class Pads extends Plugin implements InputManager.InputDeviceListener {
@@ -43,18 +43,14 @@ public class Pads extends Plugin implements InputManager.InputDeviceListener {
     }
 
     private final Map<Integer, State> pads = new LinkedHashMap<>();
-    private volatile String now = "[]";
+    private String told = "[]";
+    /** Stick movements come faster than pictures. While one is on its way, only the latest of the others is kept. */
+    private boolean busy, more;
+    private long since;
 
     @Override
     public void load() {
-        // Before the first page is loaded, or that page would not have it.
-        getBridge().getWebView().addJavascriptInterface(this, "NativePads");
         ((InputManager) getContext().getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(this, null);
-    }
-
-    @JavascriptInterface
-    public String read() {
-        return now;
     }
 
     /** Whether it was for a game. Then nobody else gets it: Android would make a click or a step back of it. */
@@ -66,7 +62,7 @@ public class Pads extends Plugin implements InputManager.InputDeviceListener {
         if (s == null) return false;
         if (e.getAction() == KeyEvent.ACTION_DOWN) s.keys[at] = true;
         else if (e.getAction() == KeyEvent.ACTION_UP) s.keys[at] = false;
-        write();
+        write(true);
         return true;
     }
 
@@ -85,7 +81,7 @@ public class Pads extends Plugin implements InputManager.InputDeviceListener {
         s.pulled[DOWN] = y > 0.5f ? 1 : 0;
         s.pulled[LEFT] = x < -0.5f ? 1 : 0;
         s.pulled[RIGHT] = x > 0.5f ? 1 : 0;
-        write();
+        write(false);
         return true;
     }
 
@@ -97,7 +93,7 @@ public class Pads extends Plugin implements InputManager.InputDeviceListener {
             java.util.Arrays.fill(s.pulled, 0);
             java.util.Arrays.fill(s.sticks, 0);
         }
-        write();
+        write(true);
     }
 
     private State of(InputDevice d) {
@@ -123,7 +119,9 @@ public class Pads extends Plugin implements InputManager.InputDeviceListener {
         return r != null && r.getMin() < 0;
     }
 
-    private void write() {
+    private void write(boolean always) {
+        // A page that is being left may never answer.
+        if (busy && !always && SystemClock.uptimeMillis() - since < 300) { more = true; return; }
         try {
             JSONArray all = new JSONArray();
             for (Map.Entry<Integer, State> e : pads.entrySet()) {
@@ -133,9 +131,17 @@ public class Pads extends Plugin implements InputManager.InputDeviceListener {
                 for (int i = 0; i < KEYS.length; i++) buttons.put((double) Math.max(s.keys[i] ? 1 : 0, s.pulled[i]));
                 all.put(new JSONObject().put("index", e.getKey()).put("id", s.id).put("axes", axes).put("buttons", buttons));
             }
-            now = all.toString();
+            String now = all.toString();
+            if (now.equals(told)) return;
+            told = now;
+            busy = true;
+            since = SystemClock.uptimeMillis();
+            getBridge().getWebView().evaluateJavascript("globalThis.nativePads&&nativePads.set(" + now + ")", (x) -> {
+                busy = false;
+                if (more) { more = false; write(false); }
+            });
         } catch (JSONException e) {
-            now = "[]";
+            // Only numbers that are none could do this.
         }
     }
 
@@ -144,7 +150,7 @@ public class Pads extends Plugin implements InputManager.InputDeviceListener {
 
     @Override
     public void onInputDeviceRemoved(int id) {
-        if (pads.remove(id) != null) write();
+        if (pads.remove(id) != null) write(true);
     }
 
     /** Its axes may be others now. It is looked at anew when it is next used. */
