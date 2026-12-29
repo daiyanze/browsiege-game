@@ -346,3 +346,19 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 官网卡片的录像：`node tools/football/film.mjs <文件夹> [语言]`，录固定种子里的一个进球和回放。改了规则或数值，那一步可能不再进球，脚本会报错，要重新找种子。
 - 测试：`node test/football.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`words` 在五种语言、四种屏幕上查有没有放不下的字。
 - 还没有：换人、伤病、天气、花式过人、解说、联赛和联机。
+
+## 占线（32 对 32 占点射击）
+
+两队在一张大地图上抢五个点。占得多的一方让对面的流量一直掉，每次重生也扣 1，流量先到 0 的输。武器和投掷物全部来自“拆包”，没有钱，上场前自选。目前只有占点、两种视角和电脑队员，没有载具、兵种、新武器和联机。
+
+- `node build.mjs --busyline` 只生成 `dist-busyline/`（`index.html` 和 `busyline.js`），直接打开就能玩。
+- `src/busyline/data.ts` 是这个游戏自己的数值，枪的数值直接读 `src/unpack/data.ts`。`map.ts` 是地图，只写左半边，右半边由它转半圈得到。`sim.ts` 是规则，`bots.ts` 是电脑队员。这四个不碰画面，所有人只通过 `Input` 行动，状态是能存成文本的纯数据。
+- 开枪、投掷和伤害的规则现在和 `src/unpack/sim.ts` 各写了一份，以后加新武器前要抽成共用的一份。
+- `view.ts` 用引擎的 `src/engine/solid` 画，不直接用 three.js。同类东西一次画完，64 人一帧约 20 到 40 次绘制。
+- 电脑队员四人一队选点，每队每隔一阵集中打一个点（`aims`），其余看距离和人数（`order`）。玩家的三个队友跟着玩家走。全部路线在开局时算好。
+- 调平衡：`node tools/busyline.mjs [局数] [每队人数] [short|middle|long] [above]`，让电脑自己打完整局，输出胜负、时长、每把枪的击倒数和每步耗时。
+- 测试：`node test/busyline.mjs`，加 `rules` 或 `page` 只跑一部分。`page` 要先构建。
+- 手机：左拇指走（推到底跑），右拇指在第一人称里转动、在斜俯视里指方向并开枪，投掷物拉远后松手扔出。`main.ts` 的 `readThumbs` 把手指变成 `Input`，`onTarget` 对准敌人时自动开火（暂停里可关），`turnView` 在敌人附近放慢转动。默认 16 对 16、清晰度 80%，地面图和阴影图更小。样式在 `web/busyline.html` 的 phones 一段，横竖屏都有。
+- 文字全在 `src/busyline/words.ts`，五种语言，按 `<html lang>` 选；名字只写在 `NAME`。`<html data-hall="games.html">` 时出现“返回列表”，帧率不再显示，网址加 `#fps` 才有。
+- 官网卡片录像：`node tools/busyline/film.mjs <文件夹> [语言]`，自动找玩家打得最热闹的四秒，两种视角各一段。
+- 帧率显示在左上角，暂停和结束时有两种视角各自的平均值。没有显卡的机器上只看“计算”一项。
