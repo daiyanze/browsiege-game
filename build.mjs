@@ -10,11 +10,13 @@
 // `node build.mjs --closeall` writes only dist-closeall/, the side-scroller.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `node build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
 // `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
 // `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
 // `node build.mjs --football` writes only dist-football/, the football match.
 // `node build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
 // `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
+// `node build.mjs --climb` writes only dist-climb/, the race to the top.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -237,7 +239,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|legion|run|football|hoops)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -356,51 +358,26 @@ if (process.argv.includes('--brawl')) {
   process.exit();
 }
 
-// ---- the phone app ----------------------------------------------------------------
-// The games as they are on the website, each page with the app's shell.js in front, and a first page.
-async function makeApp() {
-  const out = process.env.APP_OUT || 'app/www';
-  const { version, shell, feed } = JSON.parse(readFileSync('app/app.json', 'utf8'));
-  const app = { version: process.env.APP_VERSION || version, shell, feed: process.env.APP_FEED || feed, test: process.env.APP_TEST || '' };
-  const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
+// ---- the card game --------------------------------------------------------------
+// A game of its own. The heroes sit around the table and are seen from the front.
+async function makePartners() {
+  const out = 'dist-partners';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  await makeEscape();
-  await makeSiege();
-  for (const g of ['escape', 'siege']) cpSync(`dist-${g}/${g}.js`, `${out}/${g}.js`);
-  await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
-  for (const d of ['noto.woff2', 'play']) cpSync(`web/${d}`, `${out}/${d}`, { recursive: true });
-  cpSync('app/web/fonts', `${out}/fonts`, { recursive: true });
-  await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts'], outdir: out, define: { APP: JSON.stringify(app) } });
+  cpSync('web/partners.html', `${out}/index.html`);
+  const folders = ['badger', ...readdirSync('assets/heroes').filter((f) => !f.includes('.'))];
+  const pictures = Object.fromEntries(folders.map((id) => [id, ['0', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/down-${n}.png`).toString('base64')}`)]));
+  const faces = { name: 'faces', setup(b) {
+    b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
+    b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/partners/main.ts'], outfile: `${out}/partners.js`, plugins: [faces] });
+}
 
-  // The name of the page is the key of its results, so it is the same in every language.
-  for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
-    mkdirSync(`${out}/tide/${lang}`, { recursive: true });
-    writeFileSync(`${out}/tide/${lang}/field.html`, level('touch', lang).replace('<html ', '<html data-hall="../../index.html" ').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">'));
-  }
-  const page = (file, text) => {
-    const head = app.test ? '<script src="shell.js"></script><script src="selftest.js"></script>' : '<script src="shell.js"></script>';
-    const put = text.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/(<meta name="viewport"[^>]*>)/, (_, m) => `${m}\n${head}`);
-    if (put === text) throw new Error(`${file}: no viewport to put shell.js behind`);
-    writeFileSync(`${out}/${file}`, put);
-  };
-  const field = "stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';";
-  const tide = readFileSync('web/index.html', 'utf8');
-  // The website's page fills the window. Here that is the whole screen, so it has to stay clear of the notch.
-  const swap = (text, a, b) => { if (!text.includes(a)) throw new Error(`web/index.html has changed: ${a}`); return text.replace(a, () => b); };
-  let own = swap(tide, field, 'stage.src = `tide/${document.documentElement.lang.slice(0, 2)}/field.html`;');
-  own = swap(own, 'content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"');
-  own = swap(own, 'view.content = `width=${asked = want}`', 'view.content = `width=${asked = want},viewport-fit=cover`');
-  own = swap(own, '</style>', 'body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box}\n</style>');
-  own = swap(own, 'const w = innerWidth, h = innerHeight;', 'const p = getComputedStyle(document.body), top = parseFloat(p.paddingTop), w = innerWidth, h = innerHeight - top - parseFloat(p.paddingBottom);');
-  own = swap(own, 'scale(${k})`);', 'scale(${k})`) + `;top:${top}px`;');
-  page('tide.html', own.replace(/const touch = .*;/, 'const touch = true;'));
-  for (const g of ['escape', 'siege']) page(`${g}.html`, readFileSync(`web/${g}.html`, 'utf8'));
-  const face = (id) => `<img alt="" src="data:image/png;base64,${readFileSync(`assets/${id === 'badger' ? 'player' : `heroes/${id}`}/right-1.png`).toString('base64')}">`;
-  const cast = { tide: ['badger', 'shark', 'peacock'], escape: ['fox', 'rabbit', 'frog'], siege: ['kangaroo', 'octopus', 'elephant'] };
-  page('index.html', readFileSync('app/web/index.html', 'utf8').replace(/\{\{(\w+)\}\}/g, (_, g) => cast[g].map((id) => face(id)).join('')));
-  if (app.test) await build({ ...common, entryPoints: ['app/test/selftest.ts'], outfile: `${out}/selftest.js`, define: { APP: JSON.stringify(app) } });
-  return out;
+if (process.argv.includes('--partners')) {
+  await makePartners();
+  console.log('built dist-partners');
+  process.exit();
 }
 
 // ---- the side-scroller ----------------------------------------------------------------
@@ -520,6 +497,29 @@ if (process.argv.includes('--busyline')) {
   process.exit();
 }
 
+// ---- the climb ------------------------------------------------------------------
+// A game of its own with everybody from the cast, seen from the side, and from behind while they climb.
+async function makeClimb() {
+  const out = 'dist-climb';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/climb.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/content/cast.ts'], bundle: true, format: 'esm', write: false });
+  const { CAST } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const pictures = Object.fromEntries(CAST.map((id) => [id, ['right-0', 'right-1', 'right-2', 'right-hit', 'up-1', 'up-2'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`).toString('base64')}`)]));
+  const climbers = { name: 'climbers', setup(b) {
+    b.onResolve({ filter: /^virtual:climbers$/ }, () => ({ path: 'climbers', namespace: 'climbers' }));
+    b.onLoad({ filter: /.*/, namespace: 'climbers' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/climb/main.ts'], outfile: `${out}/climb.js`, plugins: [climbers] });
+}
+
+if (process.argv.includes('--climb')) {
+  await makeClimb();
+  console.log('built dist-climb');
+  process.exit();
+}
+
 // ---- the legion -----------------------------------------------------------------
 // A game of its own. It shares the popups, the weapons and the animals with the rest.
 async function makeLegion() {
@@ -543,7 +543,8 @@ if (process.argv.includes('--legion')) {
 genPlayerArt();
 genHeroArt();
 if (process.argv.includes('--app')) {
-  console.log('built', await makeApp());
+  const { makeApp } = await import('./app/tools/web.mjs');
+  console.log('built', await makeApp({ level, makeEscape, makeSiege }));
   process.exit();
 }
 await make('dist', true);
