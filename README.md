@@ -161,7 +161,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 - `assets/` 主角和图标素材。换素材不用改代码，替换文件后重新构建即可，说明见 `assets/README.md`
 
 - `src/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`。只能引用引擎
-- `src/engine/` 只转交引擎。引擎在单独的仓库 [browsiegine](https://github.com/daiyanze/browsiegine)，用法见它的 README，这里用哪一版写在 `package.json`
+- `src/engine/` 只转交引擎。引擎在单独的仓库 [@syndroo/engine](https://github.com/daiyanze/syndroo)，用法见它的 README，这里用哪一版写在 `package.json`
 - `src/game/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
 - `src/game/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉。城市和弹窗潮是同一个程序：主循环、操作、声音、存档、粒子、网页地图和墙都用引擎，规则按上一帧的时长走，不是固定步长
 - `src/game/audio.ts` 声音表，`src/game/bits.ts` 碎屑、烟、闪光和飞字的画法，两种玩法共用
@@ -175,10 +175,10 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 ### 引擎
 
-所有游戏都建在自研引擎上，它在单独的仓库 [browsiegine](https://github.com/daiyanze/browsiegine)。`npm install` 会按 `package.json` 里写的版本把它装好，需要能访问那个仓库。
+所有游戏都建在自研引擎上，它在单独的仓库 [@syndroo/engine](https://github.com/daiyanze/syndroo)。`npm install` 会按 `package.json` 里写的版本把它装好，需要能访问那个仓库。
 
 - 游戏只从 `src/engine`、`src/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `src/content/`。
-- 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `npm link ../browsiegine`。
+- 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `npm link ../syndroo`。
 - 完整的例子：`src/brawl/main.ts`、`src/combo/main.ts`，鼠标和手指拖放的 `src/siege/main.ts`，3D 的 `src/unpack/view.ts` 和 `src/escape/deep.ts`，把网页变成地图的 `src/game/world.ts` 和 `src/game/facade.ts`。
 
 ### 手机、手柄、键盘

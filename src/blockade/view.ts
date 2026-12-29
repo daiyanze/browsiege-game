@@ -65,7 +65,9 @@ export class View {
   shake = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    const st = (this.stage = new Stage(canvas, [30, 21], 2048)), a = this.atlas;
+    // Safari, which is every browser on an iPhone, has had whole worlds in the dark with the engine's shadows. There it goes without.
+    const safari = /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent);
+    const st = (this.stage = new Stage(canvas, [30, 21], safari ? 0 : 2048)), a = this.atlas;
     st.reach(4, 6000);
     this.lit(false);
     st.air(LOW, [LOW, 2600, 4800]);
