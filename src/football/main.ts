@@ -1,11 +1,11 @@
 // The page around the match: the choices before it, the keys, what is written over the picture, replays and the end.
-import { Keys, Loop, Thumbs, clamp, keep, kept } from '../engine';
+import { Keys, Loop, Menu, Pad, Thumbs, clamp, keep, kept } from '../engine';
 import { FORMATIONS, HZ } from './data';
 import { Stage, dress, map, portrait, shot, type Hud, type Shot } from './render';
 import PICTURES from 'virtual:players';
 import { Sim, idle, type Event, type Input } from './sim';
 import { crowd, sound } from './sound';
-import { T } from './words';
+import { T, forPad, plain } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** How good blue's helpers are, and red. */
@@ -32,6 +32,28 @@ const keys = new Keys<Action>(
 const wake = () => { sound.wake(); crowd.wake(); };
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => { wake(); if (replay) skip = true; });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const pad = new Pad<'swap' | Button>({ south: 'pass', north: 'through', west: 'lob', east: 'shoot', l1: 'swap', l2: 'swap', r1: 'sprint', r2: 'sprint' }, () => mode === 'play', (lost) => {
+  if (pad.active) { wake(); if (touch) setTouch(false); }
+  document.body.classList.toggle('gamepad', pad.active);
+  pad.caps();
+  $('minds-how').textContent = pad.active ? T.mind.map((w, i) => `${pad.cap(MINDS[i])} ${w}`).join('　') : T.tactic;
+  if (lost && mode === 'play') pause();
+});
+/** The cross sets how blue plays: held back, as usual, forward. */
+const MINDS = ['left', 'up', 'right'] as const;
+const menu = new Menu(pad, () => (mode === 'play' || mode === 'load' ? null : $(mode)), () => { if (mode === 'pause' || mode === 'turn') go(); else if (mode === 'done') title(); });
+/** What the buttons of a gamepad mean outside of the match. */
+function command(dt: number): void {
+  pad.read();
+  if (mode === 'load') return;
+  if (replay && mode === 'play' && (['south', 'east', 'west', 'north'] as const).some((b) => pad.pressed(b))) { skip = true; pad.clear(); }
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause' || mode === 'turn') go(); else start(); }
+  else if (pad.pressed('view')) sound.muted = !sound.muted;
+  else if (mode === 'play') MINDS.forEach((b, i) => { if (pad.pressed(b)) setMind(i); });
+  else menu.read(dt);
+}
+/** A line that is written for keys, for what the player holds. */
+const held = ([keyed, thumbed]: [string, string]): string => (touch ? thumbed : pad.active ? pad.fill(forPad(keyed)) : plain(keyed));
 function setTouch(on: boolean): void {
   touch = on;
   stage.phone = on && Math.min(innerWidth, innerHeight) < 600;
@@ -65,6 +87,11 @@ function read(): Input {
     const ours = sim.ours();
     const k = far > 9 ? Math.min(1, far / 30) / far : 0;
     return { x: p ? p.dx * k : 0, y: p ? p.dy * k : 0, sprint: now.has('sprint'), pass: now.has('pass'), through: ours && now.has('through'), lob: now.has('lob'), shoot: now.has('shoot'), swap: !ours && now.has('through') };
+  }
+  if (pad.active) {
+    const i: Input = { x: pad.left.x, y: pad.left.y, sprint: pad.down('sprint'), pass: pad.down('pass'), through: pad.down('through'), lob: pad.down('lob'), shoot: pad.down('shoot'), swap: pad.down('swap') };
+    pad.flush();
+    return i;
   }
   const on = (a: Action) => keys.down(a);
   const i: Input = { x: keys.axis('left', 'right'), y: keys.axis('up', 'down'), sprint: on('sprint'), pass: on('pass'), through: on('through'), lob: on('lob'), shoot: on('shoot'), swap: on('swap') };
@@ -170,9 +197,9 @@ function board(dt: number): void {
   if (me) { put('who', `${me.shirt}  ${T.names[me.animal]}`); $('breath').style.transform = `scaleX(${me.breath})`; $('breath').classList.toggle('low', me.breath < 0.4); }
   put('tactic', T.mind[s.mind[0]]);
   const set = s.set;
-  const mine = set?.ready && set.team === 0 ? T.how[set.kind][touch ? 1 : 0] : '';
+  const mine = set?.ready && set.team === 0 ? held(T.how[set.kind]) : '';
   if (first > 0 && s.phase === 'play') first -= dt;
-  put('tip', replay ? '' : mine || (first > 0 ? T.first[touch ? 1 : 0] : ''));
+  put('tip', replay ? '' : mine || (first > 0 ? held(T.first) : ''));
   $('help').hidden = !written.get('tip');
   if (touch) { const n = sim.ours() ? 0 : 1; for (const b of Object.keys(T.buttons) as Button[]) put(`b-${b}`, T.buttons[b][n]); $('pad').classList.toggle('without', !!n); }
   if ((noteLeft -= dt) <= 0 && !$('note').hidden) $('note').hidden = true;
@@ -183,13 +210,14 @@ function board(dt: number): void {
 const small = $<HTMLCanvasElement>('map');
 let mapIn = 0;
 const loop = new Loop((dt) => {
+  command(dt);
   if (mode === 'load') return;
   const human = mode !== 'title';
   if (replay) {
     // At half speed, and the match waits.
     if (mode === 'play') replay.at += dt * HZ * 0.5;
     const i = Math.floor(replay.at);
-    if (skip || i + 1 >= replay.shots.length) { replay = null; $('replay').hidden = true; document.body.classList.remove('again'); stage.cut(); before = now; loop.reset(); keys.flush(); thumbs.take(); }
+    if (skip || i + 1 >= replay.shots.length) { replay = null; $('replay').hidden = true; document.body.classList.remove('again'); stage.cut(); before = now; loop.reset(); keys.flush(); pad.flush(); thumbs.take(); }
     else { stage.draw(replay.shots[i], replay.shots[i + 1], replay.at - i, mode === 'play' ? dt : 0, NO_HUD, true); if (mode === 'play') board(dt); return; }
   }
   if (mode === 'play' || mode === 'title') loop.steps(dt, () => { if (!replay) step(human); });
@@ -222,6 +250,7 @@ function show(next: typeof mode): void {
   for (const id of ['load', 'title', 'pause', 'turn', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play');
   keys.clear();
+  pad.clear();
   thumbs.clear();
   if (next !== 'play') crowd.hush();
 }
@@ -285,12 +314,14 @@ function write(): void {
   $('red').textContent = T.team[1];
   $('hints').replaceChildren(...T.hints.map((h) => { const p = document.createElement('span'); p.textContent = h; return p; }));
   // The keys, in two columns: with the ball on the left, without it on the right.
-  const rows: [string, string][][] = [[['S', T.k.pass], ['W', T.k.through]], [['S', T.k.press], ['A', T.k.slide]], [['A', T.k.lob], ['D', T.k.shoot]], [['Q', T.k.swap], ['D', T.k.help]], [['↑ ↓ ← →', T.k.run]], [['Shift', T.k.sprint], ['M', T.k.mute]]];
-  for (const box of document.querySelectorAll<HTMLElement>('.keys.pc')) {
+  const table = (pass: string, through: string, lob: string, shoot: string, swap: string, run: string, sprint: string, mute: string): [string, string][][] => [
+    [[pass, T.k.pass], [through, T.k.through]], [[pass, T.k.press], [lob, T.k.slide]], [[lob, T.k.lob], [shoot, T.k.shoot]], [[swap, T.k.swap], [shoot, T.k.help]], [[run, T.k.run]], [[sprint, T.k.sprint], [mute, T.k.mute]]];
+  const ways = { pc: table('S', 'W', 'A', 'D', 'Q', '↑ ↓ ← →', 'Shift', 'M'), gp: table('{south}', '{north}', '{west}', '{east}', '{l1}', '{lstick}', '{r2}', '{view}') };
+  for (const box of document.querySelectorAll<HTMLElement>('.keys:not(.ph)')) {
     const heads = [T.withBall, T.without].map((w) => { const b = document.createElement('b'); b.textContent = w; return b; });
-    box.replaceChildren(...heads, ...rows.map((row) => {
+    box.replaceChildren(...heads, ...ways[box.classList.contains('gp') ? 'gp' : 'pc'].map((row) => {
       const cell = document.createElement('span');
-      for (const [codes, what] of row) { const one = document.createElement('span'); for (const c of codes.split(' ')) { const k = document.createElement('kbd'); k.textContent = c; one.append(k, ' '); } one.append(what); cell.append(one); }
+      for (const [codes, what] of row) { const one = document.createElement('span'); for (const c of codes.split(' ')) { const k = document.createElement('kbd'); if (c[0] === '{') k.dataset.cap = c.slice(1, -1); else k.textContent = c; one.append(k, ' '); } one.append(what); cell.append(one); }
       return cell;
     }));
   }

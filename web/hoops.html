@@ -64,7 +64,7 @@ kbd{display:inline-block;min-width:1.8em;padding:0 7px;border-radius:6px;backgro
 #hold{display:none;position:fixed;right:calc(8px + var(--r));top:calc(8px + var(--t));width:44px;height:44px;border-radius:10px;background:#17151f8c}
 .playing #hold{display:block}
 #hold::before{content:"";display:block;width:14px;height:16px;margin:auto;border:solid #fff;border-width:0 5px}
-.touch .pc,body:not(.touch) .ph{display:none!important}
+.touch .pc,.touch .kb,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
 /* ---- pause and end ---- */
 #pause,#done{display:grid;align-content:safe center;justify-items:center;gap:18px;background:#2c2150eb}
 h2{font-size:clamp(34px,8vmin,64px)}
@@ -145,7 +145,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
     <p id="about"></p>
     <p id="job"></p>
     <div id="stats"></div>
-    <div class="row"><div id="levels"><button></button><button></button><button></button></div><button id="start" class="big" data-t="play"></button></div>
+    <div class="row"><div id="levels"><button></button><button></button><button></button></div><button id="start" class="big" data-first data-t="play"></button></div>
     <button class="keyset pc"></button>
   </div>
 </main>
@@ -153,6 +153,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
   <h2 data-t="paused"></h2>
   <div class="how" id="how"></div>
   <p class="pc keys"><span><kbd data-k="steer"></kbd> <span data-t="steer"></span></span><span><kbd>M</kbd> <span data-t="mute"></span></span><span><kbd>Esc</kbd> <span data-t="resume"></span></span></p>
+  <p class="gp keys"><span><kbd data-cap="lstick"></kbd> <span data-t="steer"></span></span><span><kbd data-cap="view"></kbd> <span data-t="mute"></span></span><span><kbd data-cap="menu"></kbd> <span data-t="resume"></span></span></p>
   <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><button class="plain mute"></button><a class="plain hall" data-t="hall" hidden></a><button class="keyset pc"></button></div>
 </section>
 <section id="done" class="panel" hidden>
