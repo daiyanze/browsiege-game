@@ -38,7 +38,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
       for (let i = 0; i < 24000 && B.sim.s.over === null; i++) {
         B.sim.step(B.bots.think([]));
         const p = B.sim.s.people[0];
-        if (i % 6 === 0) close = p.hp <= 0 ? 0 : B.sim.s.people.filter((o) => { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; return o !== p && o.hp > 0 && d < (look === 'above' ? 9 : 16) && (look === 'above' || (dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / d > 0.8) && B.sim.ground.clear(p.x, 1, p.z, o.x, 1, o.z); }).reduce((s, o) => s + (o.team ? 1 : 0.4), 0);
+        if (i % 6 === 0) close = p.hp <= 0 ? 0 : B.sim.s.people.filter((o) => { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; return o !== p && o.hp > 0 && d < (look === 'above' ? 9 : 16) && (look === 'above' || (dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / d > 0.8) && B.sim.ground.clear(p.x, B.sim.eye(p), p.z, o.x, o.y + 0.8, o.z); }).reduce((s, o) => s + (o.team ? 1 : 0.4), 0);
         seen.push(p.hp > 0); value.push(Math.min(6, close) / 60 + (p.kills - kills) * 3);
         kills = p.kills;
       }

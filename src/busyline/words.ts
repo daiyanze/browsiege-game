@@ -81,7 +81,7 @@ const zh: Words = {
   },
   garage: '可以开的载具（× 后面是能坐几个人）', cars: { bike: '快捷摩托', jeep: '书签吉普', apc: '安装包装甲车', tank: '滚动条坦克', heli: '加载圈直升机', plane: '纸飞机' }, seats: (n) => `最多坐 ${n} 人`,
   carHow: { wheels: 'W S 前进后退，A D 转向，E 下车，数字键换座位', heli: '空格上升，C 下降，W S 前后，A D 转向，E 跳伞', plane: 'W 加速，鼠标定方向，右键投弹，E 跳伞' },
-  wheel: '驾驶', seat: '乘客', in: '上车', out: '下车', fix: '修', up: '升', down: '降', drop: '投弹', small: '机枪',
+  wheel: '驾驶', seat: '乘客', in: '上车', out: '离开', fix: '修', up: '升', down: '降', drop: '投弹', small: '机枪',
   speed: (n) => `时速 ${n}`, flight: (n, high) => `时速 ${n}  高度 ${high}`,
   arms: { rocket: '上传火箭筒', topGun: '连点机枪', autoGun: '刷新机炮', cannon: '滚动炮', missile: '推送火箭', planeGun: '机头机枪', bomb: '附件炸弹', ram: '车', wreck: '载具爆炸', fall: '摔落', rubble: '楼塌' },
   about: {
