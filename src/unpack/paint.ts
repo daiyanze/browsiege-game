@@ -4,6 +4,7 @@ import { picOf } from './arsenal';
 import type { GunId } from './data';
 import { H, SITES, W, map } from './map';
 import type { CoverKind } from './maps';
+import { S } from './words';
 
 export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","WenQuanYi Zen Hei",system-ui,sans-serif';
 /** The player's team is always blue and the other one always red, whichever side they are on. Nothing else on the map has these two colours. */
@@ -15,6 +16,13 @@ export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D,
   c.height = Math.round(h);
   draw(c.getContext('2d', { willReadFrequently: read })!, c.width, c.height);
   return c;
+}
+/** Writes as large as `size`, or smaller where the words would not fit. */
+function fit(g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, most: number): void {
+  g.font = `bold ${size}px ${FONT}`;
+  const w = g.measureText(s).width;
+  if (w > most) g.font = `bold ${Math.floor((size * most) / w)}px ${FONT}`;
+  g.fillText(s, x, y);
 }
 const PX = 64;
 export type Panel = 'picture' | 'text' | 'talk' | 'sale';
@@ -44,8 +52,7 @@ export function panel(len: number, tall: number, kind: Panel, rnd: () => number)
       g.fill();
     } else if (kind === 'text') {
       g.fillStyle = '#1c2333';
-      g.font = `bold 34px ${FONT}`;
-      g.fillText(pick(['今日热门', '相关推荐', '编辑精选', '新品上架']), pad, 52, w - pad * 2);
+      fit(g, pick(S.heads), pad, 52, 34, w - pad * 2);
       g.fillStyle = '#c3cad8';
       for (let y = 76; y < h - 50; y += 22) g.fillRect(pad, y, (w - pad * 2) * (0.62 + rnd() * 0.38), 9);
     } else if (kind === 'talk') {
@@ -69,8 +76,7 @@ export function panel(len: number, tall: number, kind: Panel, rnd: () => number)
       g.fillStyle = '#ffe14d';
       g.fillRect(w / 2 - 68, h * 0.48, 136, 40);
       g.fillStyle = '#1c2333';
-      g.font = `bold 22px ${FONT}`;
-      g.fillText('立即购买', w / 2, h * 0.48 + 28);
+      fit(g, S.buy, w / 2, h * 0.48 + 28, 22, 120);
     }
     // The brick foot that page elements have in the city.
     g.fillStyle = foot[1];
@@ -148,9 +154,8 @@ export const coverSide = (len: number, tall: number, kind: CoverKind): HTMLCanva
     g.fillStyle = '#54309f';
     g.fillRect(0, h - 14, w, 14);
     g.fillStyle = '#fff';
-    g.font = `bold 30px ${FONT}`;
     g.textAlign = 'center';
-    g.fillText(len > 1 ? '加入购物车' : '确定', w / 2, h * 0.55);
+    fit(g, len > 1 ? S.cart : S.ok, w / 2, h * 0.55, 30, w - 24);
   }
   g.strokeStyle = '#0b0f1a';
   g.lineWidth = 5;

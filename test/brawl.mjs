@@ -1,8 +1,8 @@
 // The brawl: the rules on their own, then the page with a keyboard and on emulated phones.
-// Needs `node build.mjs --brawl` first. `rules`, `keys` or `touch` runs one part.
+// Needs `node build.mjs --brawl` first. `rules`, `keys`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 mkdirSync('test/out', { recursive: true });
@@ -247,6 +247,63 @@ async function phone(browser, device, name) {
 if (part('touch')) {
   const browser = await chromium.launch();
   await Promise.all([phone(browser, 'iPhone 13', 'upright'), phone(browser, 'iPhone 13 landscape', 'lying'), phone(browser, 'iPhone SE', 'small'), phone(browser, 'Pixel 7 landscape', 'android')]);
+  await browser.close();
+}
+/** One language as the website shows it, with a link back to the list, at several sizes. */
+async function language(browser, lang) {
+  const file = `dist-brawl/test-${lang}.html`;
+  writeFileSync(file, readFileSync('dist-brawl/index.html', 'utf8').replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
+  const sizes = { wide: [1280, 720], low: [1024, 600], upright: [390, 664], small: [320, 568], lying: [750, 342], short: [568, 320] };
+  for (const [name, [width, height]] of Object.entries(sizes)) {
+    const touch = !['wide', 'low'].includes(name);
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(pathToFileURL(file).href);
+    await page.waitForSelector('#heroes button');
+    const wrong = [];
+    // Everything that can be seen of a screen: nothing cut off at the sides, no word wider than its box, nothing on the link.
+    const look = async (where, sel, all) => wrong.push(...(await page.evaluate(([q, everything]) => {
+      const seen = [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length);
+      const box = (e) => e.getBoundingClientRect();
+      const bad = seen.filter((e) => box(e).left < -0.5 || box(e).right > innerWidth + 0.5 || (everything && (box(e).top < 0 || box(e).bottom > innerHeight + 0.5)) || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => `${e.id || e.className || e.tagName}: ${e.textContent.slice(0, 30)}`);
+      const link = seen.find((e) => e.matches('#title>.hall'));
+      if (link) for (const e of seen) if (e !== link && !e.contains(link) && !link.contains(e)) { const range = document.createRange(); range.selectNodeContents(e); const [a, b] = [box(link), range.getBoundingClientRect()]; if (b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`link on ${e.id || e.tagName}`); }
+      return bad;
+    }, [sel, all])).map((b) => `${where} ${b}`));
+    await look('title', '#title>.hall, #title h1, #heroes button, #start, #levels button', true);
+    await look('title', '#title *', false);
+    let tall = 0;
+    for (const h of HEROES) { await page.evaluate((id) => document.querySelector(`[data-hero=${id}]`).click(), h); tall = Math.max(tall, await page.evaluate(() => { const t = document.getElementById('title'); return t.scrollHeight - t.clientHeight; })); }
+    if (tall > 0 && name !== 'small') wrong.push(`title scrolls by ${tall}`);
+    const shot = (what) => page.screenshot({ path: `test/out/brawl-${lang}-${name}-${what}.jpg`, type: 'jpeg', quality: 80 });
+    await shot('title');
+    for (const h of HEROES) {
+      await page.evaluate((id) => { document.querySelector(`[data-hero=${id}]`).click(); document.getElementById('start').click(); }, h);
+      if (touch) { await page.waitForFunction(() => document.getElementById('b-jump').textContent); await look(h, '#pad [data-b]', true); }
+      await page.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); });
+      if (h === 'badger') { await look('pause', '#pause *', false); await shot('pause'); }
+      await page.click('#leave');
+    }
+    await page.evaluate(() => { document.getElementById('start').click(); const s = brawl.sim.s; s.phase = 'play'; s.fighters.forEach((f, i) => { f.pct = i * 13; }); Object.assign(s.fighters[7], { y: 2000 }); });
+    await page.waitForTimeout(350);
+    await look('play', '#help, #score-top', true);
+    await shot('play');
+    await page.evaluate(() => { const s = brawl.sim.s; s.lives = [3, 1]; Object.assign(s.fighters[6], { out: 0, y: 2000 }); });
+    await page.waitForSelector('#done:not([hidden])');
+    await look('done', '#done *', false);
+    await shot('done');
+    if ((await page.locator('a.hall:not([hidden])').count()) !== 3 || !(await page.locator('#done .hall').getAttribute('href')).endsWith('games.html')) wrong.push('no way back to the list');
+    if (lang !== 'zh-CN' && /[\u3000-\u9fff]/.test(await page.evaluate(() => { const c = document.body.cloneNode(true); for (const e of c.querySelectorAll('script')) e.remove(); return c.textContent; }))) wrong.push('Chinese left over');
+    check(`${lang} ${name}`, !wrong.length && !errors.length, [...new Set([...wrong, ...errors])].slice(0, 8).join(' | '));
+    await context.close();
+  }
+}
+if (part('words')) {
+  const browser = await chromium.launch();
+  await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].map((lang) => language(browser, lang)));
   await browser.close();
 }
 console.log(failures ? `${failures} failed` : 'all passed');

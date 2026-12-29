@@ -9,6 +9,11 @@ tools/skins/out
 dist-unpack
 dist-escape
 dist-siege
+dist-closeall
 dist-combo
 dist-brawl
+dist-run
+dist-football
+dist-busyline
+dist-hoops
 dist-legion
