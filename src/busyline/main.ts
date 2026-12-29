@@ -2,7 +2,7 @@
 import sheetUrl from 'virtual:team';
 import { Loop, Thumbs, keep, kept } from '../engine';
 import { CAST } from '../escape/heroes';
-import { HERO_WORDS } from '../escape/hero-words';
+import { HERO_WORDS } from '../content/words';
 import { picOf } from '../unpack/arsenal';
 import { Sound } from '../unpack/sound';
 import { Bots } from './bots';
