@@ -249,7 +249,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 ```
 node build.mjs --closeall          # 写到 dist-closeall/，直接用浏览器打开 index.html
-node test/closeall.mjs             # 规则、键盘、手机触屏；加 rules、keys 或 touch 只跑一部分
+node test/closeall.mjs             # 规则、键盘、手机触屏、五种语言；加 rules、keys、touch 或 words 只跑一部分
 node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、玩家水平 0 到 1、难度 0 到 2
 ```
 
@@ -258,7 +258,9 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - `moves.ts` 认搓招（下前、下上、下下）和判断打没打到。`render.ts` 画场景和角色，`foe-art.ts` 画怪物，不依赖规则，别的游戏也能用。
 - 主循环、按键、触屏、声音、存档、特效、角色图、镜头的震动和平滑都用 `src/engine/`。引擎还没有的留在游戏里：`pad.ts`（提前按、连按两下跑、方向记录）、`ground.ts`（有纵深的距离、互相推开、影子）、`view.ts`（锁住一段的镜头）。
 - 新动作图用 `node tools/heroes/draw.mjs /tmp/o --moves` 画，每个角色六张。加角色时先在 `tools/heroes/` 画这六张，再在 `data.ts` 和 `words.ts` 各加一条。
-- 还没做：只有一关、4 个角色和中文，没有联机。真手机、Safari 和真人难度没测。
+- 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label`、`data-lines` 写的是它的键，方括号里的是按键。游戏名只写在最上面的 `NAME`。按键按位置认，所以法语说明写的是法语键盘上的字母（Z Q S D、A）。
+- 官网页面从 `web/closeall.html` 生成：`<html data-hall="games.html">` 时出现“全部游戏”链接。卡片录像用 `node tools/closeall/film.mjs <文件夹>` 重录，需要 ffmpeg。
+- 还没做：只有一关、4 个角色，没有联机。真手机、Safari 和真人难度没测，译文没请母语者校对。
 
 ## 组合键（合作打首领，独立小游戏，小样）
 

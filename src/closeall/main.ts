@@ -3,7 +3,7 @@ import { FONT, Keys, Loop, Synth, Thumbs, keep, kept, type Note } from '../engin
 import { BAG, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
 import { Stage, itemIcon, load, picture } from './render';
 import { Sim, type Input } from './sim';
-import { HERO, ITEM, T } from './words';
+import { T } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -56,7 +56,7 @@ function read(): Input {
 }
 function mute(): void {
   sound.muted = !sound.muted;
-  $('mute').textContent = sound.muted ? '打开声音' : '静音';
+  for (const b of document.querySelectorAll('.mute')) b.textContent = sound.muted ? T.soundOn : T.soundOff;
 }
 
 // ---- screens ---------------------------------------------------------------------------------------
@@ -87,7 +87,7 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   $('combo').classList.remove('on');
   $('mates').replaceChildren(...sim.s.bodies.filter((b) => b.team === 0 && b.id !== sim.me.id).map((b) => { const el = document.createElement('div'); el.append(picture(b.kind as HeroId).cloneNode(), document.createElement('i')); return el; }));
   $('face').replaceChildren(picture(hero).cloneNode());
-  $('who').textContent = HERO[hero].name;
+  $('who').textContent = T.heroes[hero].name;
   go();
 }
 function finish(): void {
@@ -127,7 +127,7 @@ function tick(): void {
       case 'wind': case 'restart': sound.play('warn'); if (e.e === 'restart') say(T.restarting, 100); break;
       case 'lit': sound.play('lit'); break;
       case 'empty': case 'full': sound.play('no'); break;
-      case 'took': sound.play('took'); say(T.took(ITEM[e.item].name, ITEM[e.item].about)); break;
+      case 'took': sound.play('took'); say(T.took(T.items[e.item].name, T.items[e.item].about)); break;
       case 'used': stage.used = e.item; sound.play('used'); break;
       case 'locked': sound.play('shut'); if (sim.s.at < 4) say(T.fight, 70); break;
       case 'cleared': sound.play('go'); say(T.clear, 110); break;
@@ -162,7 +162,7 @@ function bars(): void {
     if (s.bag[0]) itemIcon(now, s.bag[0], 64, 64, 40);
     $('b-item').classList.toggle('none', !s.bag.length);
     $('b-swap').classList.toggle('none', s.bag.length < 2);
-    $('item-name').textContent = s.bag[0] ? ITEM[s.bag[0]].name : '';
+    $('item-name').textContent = s.bag[0] ? T.items[s.bag[0]].name : '';
   });
   if (s.combo !== combo) {
     combo = s.combo;
@@ -177,7 +177,7 @@ function bars(): void {
   put('ahead', free && s.tick % 240 > 60 ? '1' : '', (v) => { $('ahead').hidden = !v; });
   // The tip of a stretch is there for its first ten seconds, unless something more pressing is to be said.
   if (tipFor !== s.at && s.locked) { tipFor = s.at; tipFrom = s.tick; }
-  const text = lineIn > 0 ? line : s.locked && s.tick - tipFrom < 600 && boss?.act.do !== 'dazed' ? (touch ? T.tipsTouch : T.tips)[tipFor] : s.at === 0 && !s.locked ? (touch ? '左手推着走，往右前进' : 'W A S D 走，J 打，空格跳，往右前进') : '';
+  const text = lineIn > 0 ? line : s.locked && s.tick - tipFrom < 600 && boss?.act.do !== 'dazed' ? (touch ? T.tipsTouch : T.tips)[tipFor] : s.at === 0 && !s.locked ? (touch ? T.firstTouch : T.first) : '';
   put('say', text, (v) => { $('say').textContent = v; $('say').hidden = !v; });
 }
 function draw(between: number, dt: number): void {
@@ -190,22 +190,41 @@ function draw(between: number, dt: number): void {
 function pick(): void {
   HEROES.forEach((h, i) => $('heroes').children[i].setAttribute('aria-pressed', `${h === hero}`));
   [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', `${i === level}`));
-  const w = HERO[hero];
+  const w = T.heroes[hero];
   const st = STATS[hero];
-  $('about').textContent = `${w.name}：${w.about}`;
+  $('about').textContent = T.about(w.name, w.about);
   $('trick').textContent = w.forward;
-  const share: [string, number][] = [['血量', st.hp / 160], ['力量', st.dmg / 1.45], ['速度', st.walk / 330], ['出手', 0.82 / st.slow]];
+  const share: [string, number][] = [[T.meters[0], st.hp / 160], [T.meters[1], st.dmg / 1.45], [T.meters[2], st.walk / 330], [T.meters[3], 0.82 / st.slow]];
   $('meters').replaceChildren(...share.map(([name, v]) => { const el = document.createElement('div'); el.append(name); const bar = document.createElement('i'); bar.style.setProperty('--v', `${Math.min(100, v * 100)}%`); el.append(bar); return el; }));
 }
 function turned(): void { if (touch && upright.matches && mode === 'play') pause(); }
 
+/** Writes a line in which what stands in [ ] is a key. */
+function line$(text: string): HTMLElement {
+  const el = document.createElement('span');
+  for (const [i, part] of text.split(/[[\]]/).entries()) if (i % 2) { const k = document.createElement('kbd'); k.textContent = part; el.append(k); } else el.append(part);
+  return el;
+}
+function write(): void {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title'];
+  for (const el of document.querySelectorAll<HTMLElement>('[data-label]')) el.setAttribute('aria-label', T[el.dataset.label as 'title']);
+  for (const el of document.querySelectorAll<HTMLElement>('[data-lines]')) el.replaceChildren(...T[el.dataset.lines as 'keys'].map(line$));
+  $('levels').replaceChildren(...T.levels.map((name) => { const b = document.createElement('button'); b.textContent = name; return b; }));
+  // On the website, <html data-hall> says where the list of games is.
+  const { hall } = document.documentElement.dataset;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
+  // An iPhone sends no touch into a frame unless something on the page itself listens for it.
+  document.body.addEventListener('touchstart', () => {}, { passive: false });
+}
+
 void load().then(() => {
+  write();
   document.documentElement.style.setProperty('--font', FONT);
   setTouch(touch);
   $('heroes').append(...HEROES.map((h) => {
     const b = document.createElement('button');
     const name = document.createElement('b');
-    name.textContent = HERO[h].name;
+    name.textContent = T.heroes[h].name;
     b.append(picture(h).cloneNode(), name);
     b.onclick = () => { hero = h; pick(); };
     return b;
@@ -215,7 +234,7 @@ void load().then(() => {
   $('on').onclick = () => { sound.wake(); go(); };
   $('leave').onclick = $('other').onclick = () => show('title');
   $('hold').onclick = pause;
-  $('mute').onclick = mute;
+  for (const b of document.querySelectorAll<HTMLElement>('.mute')) b.onclick = mute;
   addEventListener('resize', () => { stage.fit(); if (sim) stage.reset(sim); });
   upright.addEventListener('change', turned);
   addEventListener('blur', () => { if (mode === 'play') pause(); });
@@ -223,6 +242,6 @@ void load().then(() => {
   pick();
   show('title');
   loop.start();
-  // For the automated test: look inside, and start a round that is always the same.
-  (window as unknown as { closeall: unknown }).closeall = { get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start() };
+  // For the test and the film: look inside, turn the clock by hand, and start a round that is always the same.
+  (window as unknown as { closeall: unknown }).closeall = { get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { loop.steps(dt, () => { if (mode === 'play') tick(); }); draw(loop.between, dt); } };
 });

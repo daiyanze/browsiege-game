@@ -7,7 +7,7 @@ import { View } from './view';
 import { BACK, BOSS, BURST, CHAIN, DEPTH, DOWN, FOE, FORWARD, HZ, LENGTH, POSES, STATS, STRETCHES, TIMER, UP, WIDE, left, type FoeId, type HeroId, type ItemId, type PoseName } from './data';
 import { INK, drawFoe, type FoePose } from './foe-art';
 import { isHero, sizeOf, type Body, type Ev, type Sim, type Thing } from './sim';
-import { HERO, T } from './words';
+import { T } from './words';
 
 const PX = 2.4;
 const TAU = Math.PI * 2;
@@ -25,6 +25,13 @@ const newBits = () => new Bits<Mine>(INK, {
   wave: (g, b, u) => { const r = b.r * (1 - u * u * 0.7); g.beginPath(); g.ellipse(b.x, b.y, r, r / 2, 0, 0, TAU); g.lineWidth = 12 * u + 5; g.strokeStyle = INK; g.stroke(); g.lineWidth = 11 * u; g.strokeStyle = b.color; g.stroke(); },
   word: (g, b) => words(g, b.word ?? '', b.x, b.y, b.r, b.color, INK),
 });
+
+/** The largest font up to `size` in which something is no wider than `most`. */
+function fit(g: CanvasRenderingContext2D, word: string, size: number, most: number): void {
+  g.font = `900 ${size}px ${FONT}`;
+  const w = g.measureText(word).width;
+  if (w > most) g.font = `900 ${Math.floor((size * most) / w)}px ${FONT}`;
+}
 
 export function itemIcon(g: CanvasRenderingContext2D, item: ItemId, x: number, y: number, r: number): void {
   g.save();
@@ -105,7 +112,7 @@ export class Stage {
           break;
         }
         case 'burst': bits.add({ kind: 'wave', x, y: y - 40, r: BURST.r, color: SUN, t: 0.3 }); break;
-        case 'move': bits.add({ kind: 'word', x, y: y - 170, vy: -50, t: 0.9, r: 32, word: T.move(HERO[b!.kind as HeroId][e.trick]), color: SUN }); break;
+        case 'move': bits.add({ kind: 'word', x, y: y - 170, vy: -50, t: 0.9, r: 32, word: T.move(T.heroes[b!.kind as HeroId][e.trick]), color: SUN }); break;
         case 'empty': bits.add({ kind: 'word', x, y: y - 170, vy: -40, t: 0.7, r: 22, word: T.empty, color: '#d5dcff' }); break;
         case 'full': bits.add({ kind: 'word', x, y: y - 170, vy: -40, t: 1, r: 22, word: T.full, color: '#ffffff' }); break;
         case 'dazed': bits.add({ kind: 'word', x, y: y - 300, vy: -30, t: 1.5, r: 36, word: T.dazed, color: SUN }); this.cam.shake(10); break;
@@ -167,14 +174,14 @@ export class Stage {
       box(x, y, 368, h + 30, 14, '#b9c4db');
       box(x + 3, y + 3, 362, h + 30, 12, '#ffffff');
       if (kind === 0) {
-        g.fillStyle = INK; g.font = `900 40px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(T.signs[at], x + 26, y + 46);
+        g.fillStyle = INK; fit(g, T.signs[at], 40, 316); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(T.signs[at], x + 26, y + 46);
         for (let k = 0; k < 2; k++) box(x + 26, y + 84 + k * 24, 300 - k * 70, 11, 5, '#c8d0df');
         for (let k = 0; k < 3; k++) box(x + 26 + k * 108, y + 144, 98, 120, 9, [one, two, '#d8e6c4'][k]);
       } else if (kind === 1) {
         box(x + 22, y + 22, 324, 104, 9, two);
         box(x + 22, y + 146, 250, 11, 5, '#c8d0df');
         box(x + 22, y + 174, 190, 42, 21, main);
-        g.fillStyle = '#ffffff'; g.font = `800 19px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(T.button[at], x + 117, y + 196);
+        g.fillStyle = '#ffffff'; fit(g, T.buttons[at], 19, 166); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(T.buttons[at], x + 117, y + 196);
       } else if (kind === 2) {
         g.save(); g.beginPath(); g.roundRect(x + 22, y + 22, 324, 168, 9); g.clip();
         g.fillStyle = one; g.fillRect(x + 22, y + 22, 324, 168);

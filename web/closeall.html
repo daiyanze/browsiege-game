@@ -57,7 +57,7 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 #mates .out img{opacity:.35}
 #items{position:absolute;left:calc(22px + var(--l));bottom:calc(20px + var(--b));display:flex;align-items:center;gap:10px;color:var(--ink);text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
 #bag{width:113px;height:36px}
-#say{position:absolute;left:50%;top:calc(120px + var(--t));translate:-50%;padding:8px 20px;border-radius:12px;background:#141b4de6;font-size:19px;white-space:nowrap}
+#say{position:absolute;left:50%;top:calc(120px + var(--t));translate:-50%;padding:8px 20px;border-radius:12px;background:#141b4de6;font-size:19px;line-height:1.35;width:max-content;max-width:min(860px,60vw);text-align:center;text-wrap:balance}
 #ahead{position:absolute;right:calc(34px + var(--r));top:38%;display:flex;align-items:center;gap:12px;color:var(--ink);font-size:30px;font-weight:900;text-shadow:0 0 6px #fff,0 0 6px #fff;animation:nudge .7s infinite alternate ease-in-out}
 #ahead::after{content:"";width:58px;height:52px;background:var(--hot);clip-path:polygon(0 28%,46% 28%,46% 0,100% 50%,46% 100%,46% 72%,0 72%)}
 @keyframes nudge{to{transform:translateX(14px)}}
@@ -106,6 +106,20 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 #side{display:contents}
 @media(orientation:landscape) and (max-height:500px){#side{display:grid}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}#turn i{rotate:-90deg}}
+a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:none}a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.nobr{white-space:nowrap}
+html:not(:lang(zh)) #b-hit{font-size:23px}html:not(:lang(zh)) #b-jump{font-size:17px}html:not(:lang(zh)) #b-trick{font-size:16px}
+#turn span{max-width:80vw}
+html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-size:14.5px}
+@media(orientation:landscape) and (max-height:500px){#meters{grid-template-columns:1fr 1fr}#pause{gap:12px}#pause .row{gap:10px}.plain{padding:0 14px}}
+/* The smallest phones. */
+@media(orientation:landscape) and (max-height:340px),(orientation:landscape) and (max-width:700px) and (max-height:500px){
+.panel{padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
+#title{gap:4px 12px}#title h1{font-size:30px}#heroes{gap:6px}#heroes img{width:58px;height:68px;margin-top:0}#heroes button{font-size:13px;line-height:1.2}
+#side{gap:8px}#card{font-size:13px;gap:5px}#side .row{gap:7px}#levels button{font-size:13px}#start{min-height:44px}#meters{gap:4px 10px}#meters i{height:7px}
+#pause h2,#done h2{font-size:28px}#pause .keys{font-size:13px;gap:4px 14px}#pause .big,#done .big{padding:0 20px;font-size:16px;min-height:44px}#pause .plain,#done .plain{padding:0 10px;font-size:13px}#pause .row,#done .row{gap:7px}
+#stats{gap:10px;font-size:13px}#stats b{font-size:19px}
+}
 </style>
 </head>
 <body>
@@ -115,33 +129,33 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
   <div id="mates"></div>
   <div id="items"><canvas id="bag" width="226" height="72"></canvas><span id="item-name"></span></div>
   <p id="say" hidden></p>
-  <div id="ahead" hidden>前进</div>
-  <div id="combo"><b></b>连击</div>
-  <div id="boss" hidden>强制重启<div class="bar"><i id="boss-hp"></i></div></div>
+  <div id="ahead" data-t="ahead" hidden></div>
+  <div id="combo"><b></b><span data-t="combo"></span></div>
+  <div id="boss" hidden><span data-t="boss"></span><div class="bar"><i id="boss-hp"></i></div></div>
 </div>
-<div id="pad"><div id="stick"><i></i></div><canvas data-b="item" id="b-item" width="128" height="128"></canvas><div data-b="swap" id="b-swap">换</div><div data-b="trick" id="b-trick">绝活</div><div data-b="jump" id="b-jump">跳</div><div data-b="hit" id="b-hit">打</div></div>
-<button id="hold" aria-label="暂停"></button>
+<div id="pad"><div id="stick"><i></i></div><canvas data-b="item" id="b-item" width="128" height="128"></canvas><div data-b="swap" id="b-swap" data-label="swap"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div data-b="trick" id="b-trick" data-t="trick"></div><div data-b="jump" id="b-jump" data-t="jump"></div><div data-b="hit" id="b-hit" data-t="hit"></div></div>
+<button id="hold" data-label="paused"></button>
 <main id="title" class="panel" hidden>
-  <h1>全部关闭</h1>
-  <p class="lead">带两个队友一路打过去，把弹窗全关掉，最后关掉“强制重启”。</p>
+  <h1 data-t="title"></h1>
+  <p class="lead" data-t="intro"></p>
   <div id="heroes"></div>
   <div id="side">
-    <div id="card"><p><span id="about"></span> 绝活 <b id="trick"></b></p><div id="meters"></div></div>
-    <div class="row"><div id="levels"><button>轻松</button><button>普通</button><button>难</button></div><button id="start" class="big">出发</button></div>
+    <div id="card"><p><span id="about"></span> <span class="nobr"><span data-t="special"></span> <b id="trick"></b></span></p><div id="meters"></div></div>
+    <div class="row"><div id="levels"></div><button id="start" class="big" data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
   </div>
-  <p class="keys pc"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 走，连按两下跑</span><span><kbd>J</kbd> 打</span><span><kbd>空格</kbd> 跳</span><span><kbd>K</kbd> 绝活，可加 <kbd>W</kbd> <kbd>S</kbd></span><span><kbd>L</kbd> 用道具</span><span><kbd>Q</kbd> 换道具</span></p>
+  <p class="keys pc" data-lines="keys"></p>
 </main>
 <section id="pause" class="panel" hidden>
-  <h2>暂停</h2>
-  <p class="keys pc"><span><kbd>J</kbd> 连按四下是一套</span><span><kbd>K</kbd> 绝活</span><span><kbd>W</kbd>+<kbd>K</kbd> 挑飞</span><span><kbd>S</kbd>+<kbd>K</kbd> 砸地</span><span><kbd>J</kbd>+<kbd>空格</kbd> 震开，花一点血</span><span>搓招省一半能量：<kbd>S</kbd> 再 <kbd>D</kbd> 再 <kbd>J</kbd> 绝活，<kbd>S</kbd> 再 <kbd>W</kbd> 再 <kbd>J</kbd> 挑飞，<kbd>S</kbd> <kbd>S</kbd> 再 <kbd>J</kbd> 砸地</span></p>
-  <p class="keys ph"><span>“打”连点四下是一套</span><span>推上加“绝活”是挑飞，推下是砸地</span><span>“打”和“跳”一起按能震开，花一点血</span><span>搓招省一半能量：下、前、打是绝活，下、上、打是挑飞，下、下、打是砸地</span></p>
-  <div class="row"><button id="on" class="big">继续</button><button id="mute" class="plain">静音</button><button id="leave" class="plain">换角色</button></div>
+  <h2 data-t="paused"></h2>
+  <p class="keys pc" data-lines="more"></p>
+  <p class="keys ph" data-lines="thumbs"></p>
+  <div class="row"><button id="on" class="big" data-t="resume"></button><button class="plain mute" data-t="soundOff"></button><button id="leave" class="plain" data-t="other"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2><div id="grade"></div><div id="stats"></div>
-  <div class="row"><button id="again" class="big">再来一次</button><button id="other" class="plain">换角色</button></div>
+  <div class="row"><button id="again" class="big" data-t="again"></button><button id="other" class="plain" data-t="other"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
-<div id="turn"><i></i>把手机横过来玩</div>
+<div id="turn"><i></i><span data-t="turn"></span></div>
 <script src="closeall.js"></script>
 </body>
 </html>

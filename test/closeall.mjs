@@ -1,8 +1,8 @@
 // The side-scroller: the rules on their own, then the page with a keyboard and on an emulated phone.
-// Needs `node build.mjs --closeall` first. `rules`, `keys` or `touch` runs one part.
+// Needs `node build.mjs --closeall` first. `rules`, `keys`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 mkdirSync('test/out', { recursive: true });
@@ -116,13 +116,13 @@ if (part('rules')) {
 }
 
 const url = pathToFileURL('dist-closeall/index.html').href;
-const browser = part('keys') || part('touch') ? await chromium.launch() : null;
-async function open(opts) {
+const browser = part('keys') || part('touch') || part('words') ? await chromium.launch() : null;
+async function open(opts, at = url) {
   const page = await (await browser.newContext(opts)).newPage();
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(e.message));
   page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) wrong.push(`asks for ${r.url()}`); });
-  await page.goto(url);
+  await page.goto(at);
   await page.waitForFunction(() => window.closeall && !document.getElementById('title').hidden);
   return { page, wrong };
 }
@@ -192,6 +192,56 @@ if (part('touch')) {
   await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(200);
   check('upright it stops and asks to be turned', (await state(page)).mode === 'pause' && await page.isVisible('#turn'));
   check('nothing went wrong and nothing was loaded', !wrong.length, wrong.join('; '));
+}
+if (part('words')) {
+  /** What is cut off, sticks out of the window or lies on something else that is written. */
+  const wrong = () => {
+    const out = [];
+    const seen = [...document.querySelectorAll('h1,h2,p,b,button,a,#say,#who,#tries,#item-name,#ahead,#combo,#boss,#stats div,#meters div,#pad [data-b],kbd,#turn span')].filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== '0');
+    for (const e of seen) {
+      const r = e.getBoundingClientRect();
+      const name = `${e.id || e.className || e.tagName} "${e.textContent.trim().slice(0, 24)}"`;
+      if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push(`${name} sticks out`);
+      if (!e.matches('#heroes button') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(`${name} is cut`);
+    }
+    // The letters on a thumb button have to stay inside of its circle.
+    for (const e of document.querySelectorAll('#pad [data-t]')) if (e.offsetWidth) { const g = document.createRange(); g.selectNodeContents(e); if (g.getBoundingClientRect().width > e.offsetWidth - 12) out.push(`${e.id} is too long`); }
+    const row = document.querySelector('#who').getBoundingClientRect(), tries = document.querySelector('#tries').getBoundingClientRect();
+    if (row.width && row.right > tries.left) out.push('name and tries touch');
+    const say = document.querySelector('#say').getBoundingClientRect();
+    if (say.width) for (const id of ['mine', 'mates', 'hold', 'combo']) { const r = document.getElementById(id).getBoundingClientRect(); if (getComputedStyle(document.getElementById(id)).opacity !== '0' && r.width && r.left < say.right && r.right > say.left && r.top < say.bottom && r.bottom > say.top) out.push(`the line lies on ${id}`); }
+    if (/undefined|null|\[|\]/.test(document.body.innerText)) out.push('something is missing');
+    return out;
+  };
+  const sizes = { wide: { viewport: { width: 1280, height: 720 } }, phone: { ...devices['iPhone 13 landscape'] }, small: { ...devices['iPhone SE landscape'], viewport: { width: 568, height: 320 } } };
+  await Promise.all(['zh', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
+    const file = `dist-closeall/test-${lang}.html`;
+    writeFileSync(file, readFileSync('dist-closeall/index.html', 'utf8').replace('<html lang="zh-CN"', `<html data-hall="games.html" lang="${lang}"`));
+    for (const [size, opts] of Object.entries(sizes)) {
+      const { page, wrong: errors } = await open(opts, pathToFileURL(file).href);
+      const found = [];
+      const look = async (name) => { for (const w of await page.evaluate(wrong)) found.push(`${name}: ${w}`); if (size !== 'small') await page.screenshot({ path: `test/out/closeall-${lang}-${size}-${name}.png` }); };
+      for (let i = 1; i <= 4; i++) { await page.click(`#heroes button:nth-child(${i})`); for (const w of await page.evaluate(wrong)) found.push(`hero ${i}: ${w}`); }
+      await look('title');
+      if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.ariaLabel)))) found.push('Chinese is left');
+      check(`${lang} ${size}: the way back to the games`, await page.locator('#title a.hall').getAttribute('href') === 'games.html' && await page.isVisible('#title a.hall'));
+      await page.evaluate(() => { closeall.begin(1000); const m = closeall.sim.me; m.human = false; m.mind.skill = 0.7; m.mind.leads = true; closeall.stop(); });
+      for (let i = 0; i < 5; i++) {
+        await page.evaluate((i) => { while (!(closeall.sim.s.at === i && closeall.sim.s.locked) && closeall.mode === 'play') closeall.tick(); for (let k = 0; k < 200; k++) closeall.tick(); closeall.go(); }, i);
+        await page.waitForTimeout(120);
+        await look(`play${i}`);
+        await page.evaluate(() => closeall.stop());
+      }
+      await page.evaluate(() => { while (closeall.mode === 'play') closeall.tick(); });
+      await look('done');
+      await page.click('#again'); await page.keyboard.press('Escape'); await page.waitForTimeout(50);
+      await look('pause');
+      if (size === 'phone') { await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(100); if (!await page.isVisible('#turn')) found.push('no word on turning'); await page.screenshot({ path: `test/out/closeall-${lang}-turn.png` }); }
+      check(`${lang} ${size}: every word fits`, !found.length && !errors.length, [...new Set([...found, ...errors])].join('; '));
+      await page.context().close();
+    }
+    rmSync(file);
+  }));
 }
 await browser?.close();
 console.log(failures ? `${failures} failed` : 'all passed');
