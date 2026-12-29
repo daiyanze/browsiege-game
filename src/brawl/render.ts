@@ -2,7 +2,7 @@
 import { Bits, Camera, Figures, FONT, fillWindow, words } from '../engine';
 import { H, HEROES, HZ, PLATS, SPOTS, STATS, SWINGS, TRICKS, W, type HeroId } from './data';
 import { bodyOf, type Ev, type Fighter, type Sim, type Thing } from './sim';
-import { HERO, T } from './words';
+import { T } from './words';
 
 export const TEAMS = ['#2f7bff', '#ff7a1a'];
 const INK = '#141b4d';
@@ -136,8 +136,10 @@ export class Stage {
         case 'ko': {
           const color = TEAMS[sim.s.fighters[e.id].team];
           this.bits.add({ kind: 'closed', x: e.x, y: e.y, r: 120, t: 0.7, color, a: { left: 0, right: Math.PI, top: Math.PI / 2, bottom: -Math.PI / 2 }[e.side] });
-          const [x, y] = [Math.max(110, Math.min(W - 110, e.x)), Math.max(150, Math.min(H - 190, e.y))];
-          this.bits.add({ kind: 'word', x, y, t: 1, r: 34, word: `${HERO[sim.s.fighters[e.id].hero].name} ${T.out}`, color });
+          const word = T.out(T.heroes[sim.s.fighters[e.id].hero][0]);
+          const half = Math.max(110, this.wide(word, 34) / 2 + 16);
+          const [x, y] = [Math.max(half, Math.min(W - half, e.x)), Math.max(150, Math.min(H - 190, e.y))];
+          this.bits.add({ kind: 'word', x, y, t: 1, r: 34, word, color });
           this.cam.shake(e.id === me ? 18 : 9);
           break;
         }
@@ -185,7 +187,9 @@ export class Stage {
     } else { this.top(sim); this.bar(sim, me); }
     if (this.banner.t > 0) {
       this.banner.t -= dt;
-      words(g, this.banner.word, ...mid, big[+!this.banner.big], '#ffffff', INK);
+      const size = big[+!this.banner.big];
+      const room = (this.phone ? this.c.width / this.cam.scale : W) * 0.92;
+      words(g, this.banner.word, ...mid, Math.min(size, (size * room) / this.wide(this.banner.word, size)), '#ffffff', INK);
     }
     g.restore();
   }
@@ -376,6 +380,9 @@ export class Stage {
     if (k < 0.4) { crack([[0.02, 0.8], [0.22, 0.7], [0.3, 0.5], [0.46, 0.46]]); crack([[0.78, 0.42], [0.6, 0.34], [0.5, 0.2]]); }
   }
 
+  /** How wide a word gets at that size. */
+  private wide(word: string, size: number): number { this.g.font = `900 ${size}px ${FONT}`; return this.g.measureText(word).width; }
+
   // ---- numbers ------------------------------------------------------------------------------------
   private top(sim: Sim): void {
     const g = this.g;
@@ -397,7 +404,10 @@ export class Stage {
       if (mine) { g.lineWidth = 3; g.strokeStyle = TEAMS[f.team]; g.stroke(); }
       g.globalAlpha = f.out ? 0.35 : 1;
       g.drawImage(figures.look(f.hero, 0, INK), x - 3, y + 19, 58, 67);
-      words(g, HERO[f.hero].name, x + w - 10, y + 21, 20, '#ffffff', '', 'right');
+      // A long name goes over the ears.
+      const name = T.heroes[f.hero][0];
+      const long = this.wide(name, 20);
+      words(g, name, x + w - 10, y + 21, Math.min(20, (20 * (w - 20)) / long), '#ffffff', long > 84 ? INK : '', 'right');
       const p = Math.round(f.pct);
       if (f.out) words(g, `${Math.ceil(f.out / HZ)}`, x + w - 12, y + 54, 34, '#aab6ff', '', 'right');
       else words(g, `${p}%`, x + w - 10, y + 54, p > 99 ? 29 : 34, heat(p), '', 'right');
