@@ -23,7 +23,11 @@ export interface Words {
   maps: Record<MapId, [name: string, about: string]>;
   you: string; hero(name: string): string;
   keys: [key: string, does: string][]; pad: [button: string, does: string][];
-  stage: string; hall: string; phone: string; phoneWhy: string; broken: string; brokenWhy: string;
+  /** The same for two thumbs, and what stands on the buttons under them, as short as can be. */
+  thumbs: [thumb: string, does: string][]; quotes: [string, string];
+  aim: string; fire: string; hop: string; duck: string; zoom: string; hush: string; salvo: string; lob: string; load: string; use: string; dark: string; view: string; stop: string; store: string; lay: string; next: string; fast: string;
+  shut: string; autoFire: string; sound: string; on: string; off: string; touchShop: string; touchShelf(name: string): string; seeing(name: string): string;
+  stage: string; hall: string; broken: string; brokenWhy: string;
   paused: string; resume: string; toEyes: string; toAbove: string; quit: string; sens: string; slower: string; faster: string; again: string;
   won: string; lost: string; score(a: number, b: number): string; ours: string; theirs: string; kills: string; deaths: string;
   fps(people: number, look: string, fps: number, sharp: number): string; rates(people: number): string; mean: string; low: string;
@@ -58,7 +62,10 @@ const zh: Words = {
   you: '你', hero: (n) => `你是${n}（角色只换样子，能力都一样）`,
   keys: [['WASD', '走'], ['鼠标', '瞄准开枪'], ['右键', '开镜、消音器、三连发，投掷物轻抛'], ['R', '换弹'], ['E', '按住放炸弹、拆炸弹，点一下捡枪'], ['B', '买装备'], ['1 2 3 4', '换武器，连按 4 换投掷物'], ['G', '丢下主武器'], ['空格', '跳'], ['C', '蹲'], ['Shift', '轻走，没有脚步声'], ['V', '换视角'], ['M', '静音'], ['P', '暂停']],
   pad: [['{lstick}', '走，轻推没有脚步声'], ['{rstick}', '瞄准'], ['{r2}', '开枪'], ['{l2}', '开镜、消音器、三连发，投掷物轻抛'], ['{west}', '换弹'], ['{north}', '按住放炸弹、拆炸弹，点一下捡枪'], ['{l1} {r1}', '换武器'], ['{south}', '跳'], ['{east}', '蹲'], ['{up}', '买装备'], ['{down}', '丢下主武器'], ['{right}', '换视角'], ['{view}', '静音'], ['{menu}', '暂停']],
-  stage: '游戏画面', hall: '全部游戏', phone: '请用电脑玩', phoneWhy: '这个游戏要用键盘和鼠标，手机和平板上还玩不了。', broken: '打不开', brokenWhy: '这个浏览器没有打开 WebGL，画不了立体画面。请换一个浏览器，或者在设置里打开硬件加速。',
+  thumbs: [['左手', '走，轻推没有脚步声'], ['右手', '第一人称：拖动瞄准，对准敌人自动开火'], ['右手', '斜俯视：拖动瞄准开枪，松手扔出投掷物'], ['下面一排', '换武器，再点一下投掷物换下一种']], quotes: ['“', '”'],
+  aim: '瞄准\n开枪', fire: '开火', hop: '跳', duck: '蹲', zoom: '镜', hush: '消音', salvo: '连发', lob: '轻抛', load: '换弹', use: '使用', dark: '夜间', view: '视角', stop: '暂停', store: '买', lay: '丢下', next: '换人', fast: '快进',
+  shut: '关闭', autoFire: '对准敌人自动开火', sound: '声音', on: '开', off: '关', touchShop: '买装备：点一类', touchShelf: (s) => `${s}：点一下就买`, seeing: (n) => `正在看${n}`,
+  stage: '游戏画面', hall: '全部游戏', broken: '打不开', brokenWhy: '这个浏览器没有打开 WebGL，画不了立体画面。请换一个浏览器，或者在设置里打开硬件加速。',
   paused: '暂停', resume: '继续', toEyes: '换成第一人称 3D', toAbove: '换成斜俯视', quit: '重新开局', sens: '瞄准快慢', slower: '慢一点', faster: '快一点', again: '再来一局',
   won: '你们赢了', lost: '你们输了', score: (a, b) => `${a} 比 ${b}`, ours: '我方', theirs: '对手', kills: '击倒', deaths: '倒下',
   fps: (p, l, f, s) => `${p} 人  ${l}  ${f} 帧  清晰度 ${s}%`, rates: (n) => `${n} 人时的帧率`, mean: '平均', low: '最慢的 1%',
@@ -125,7 +132,10 @@ const en: Words = {
   you: 'You', hero: (n) => `You are the ${n.toLowerCase()} (only the looks differ, all play the same)`,
   keys: [['WASD', 'move'], ['Mouse', 'aim and shoot'], ['Right button', 'scope, silencer, burst, short throw'], ['R', 'reload'], ['E', 'hold to plant or defuse, tap to pick up a gun'], ['B', 'buy'], ['1 2 3 4', 'weapons, 4 again for the next throwable'], ['G', 'drop your main gun'], ['Space', 'jump'], ['C', 'crouch'], ['Shift', 'walk without a sound'], ['V', 'view'], ['M', 'mute'], ['P', 'pause']],
   pad: [['{lstick}', 'move, push lightly to walk without a sound'], ['{rstick}', 'aim'], ['{r2}', 'shoot'], ['{l2}', 'scope, silencer, burst, short throw'], ['{west}', 'reload'], ['{north}', 'hold to plant or defuse, tap to pick up a gun'], ['{l1} {r1}', 'weapons'], ['{south}', 'jump'], ['{east}', 'crouch'], ['{up}', 'buy'], ['{down}', 'drop your main gun'], ['{right}', 'view'], ['{view}', 'mute'], ['{menu}', 'pause']],
-  stage: 'The game', hall: 'All games', phone: 'Play this on a computer', phoneWhy: 'This game needs a keyboard and a mouse. It does not work on phones and tablets yet.', broken: 'It won’t open', brokenWhy: 'This browser has WebGL turned off, so it can’t draw in 3D. Try another browser, or turn on hardware acceleration in the settings.',
+  thumbs: [['Left thumb', 'move, push lightly to walk without a sound'], ['Right thumb', 'first person: drag to aim, it shoots by itself on target'], ['Right thumb', 'from above: drag to aim and shoot, let go to throw'], ['Bottom row', 'weapons, again for the next throwable']], quotes: ['“', '”'],
+  aim: 'AIM\nSHOOT', fire: 'FIRE', hop: 'Jump', duck: 'Crouch', zoom: 'Scope', hush: 'Quiet', salvo: 'Burst', lob: 'Lob', load: 'Reload', use: 'Use', dark: 'Dark', view: 'View', stop: 'Pause', store: 'Buy', lay: 'Drop', next: 'Next', fast: 'Faster',
+  shut: 'Close', autoFire: 'Auto-fire on target', sound: 'Sound', on: 'On', off: 'Off', touchShop: 'Buy: tap a shelf', touchShelf: (s) => `${s}: tap to buy`, seeing: (n) => `Watching: ${n}`,
+  stage: 'The game', hall: 'All games', broken: 'It won’t open', brokenWhy: 'This browser has WebGL turned off, so it can’t draw in 3D. Try another browser, or turn on hardware acceleration in the settings.',
   paused: 'Paused', resume: 'Resume', toEyes: 'Switch to first person', toAbove: 'Switch to the view from above', quit: 'New match', sens: 'Aim speed', slower: 'Slower', faster: 'Faster', again: 'Play again',
   won: 'You won', lost: 'You lost', score: (a, b) => `${a} to ${b}`, ours: 'Your team', theirs: 'Enemies', kills: 'Kills', deaths: 'Deaths',
   fps: (p, l, f, s) => `${p} players  ${l}  ${f} fps  sharpness ${s}%`, rates: (n) => `Frame rate with ${n} players`, mean: 'Average', low: 'Slowest 1%',
@@ -192,7 +202,10 @@ const fr: Words = {
   you: 'Vous', hero: (n) => `Votre personnage : ${n} (seule l’apparence change)`,
   keys: [['WASD / ZQSD', 'se déplacer'], ['Souris', 'viser et tirer'], ['Clic droit', 'lunette, silencieux, rafale, lancer court'], ['R', 'recharger'], ['E', 'maintenir pour poser ou désamorcer, appuyer pour ramasser une arme'], ['B', 'acheter'], ['1 2 3 4', 'armes, encore 4 pour le projectile suivant'], ['G', 'lâcher l’arme principale'], ['Espace', 'sauter'], ['C', 's’accroupir'], ['Maj', 'marcher sans bruit'], ['V', 'vue'], ['M', 'couper le son'], ['P', 'pause']],
   pad: [['{lstick}', 'se déplacer, pousser un peu pour marcher sans bruit'], ['{rstick}', 'viser'], ['{r2}', 'tirer'], ['{l2}', 'lunette, silencieux, rafale, lancer court'], ['{west}', 'recharger'], ['{north}', 'maintenir pour poser ou désamorcer, appuyer pour ramasser une arme'], ['{l1} {r1}', 'armes'], ['{south}', 'sauter'], ['{east}', 's’accroupir'], ['{up}', 'acheter'], ['{down}', 'lâcher l’arme principale'], ['{right}', 'vue'], ['{view}', 'couper le son'], ['{menu}', 'pause']],
-  stage: 'Le jeu', hall: 'Tous les jeux', phone: 'À jouer sur ordinateur', phoneWhy: 'Ce jeu demande un clavier et une souris. Il ne fonctionne pas encore sur téléphone ni sur tablette.', broken: 'Impossible d’ouvrir le jeu', brokenWhy: 'WebGL est désactivé dans ce navigateur, la 3D ne peut pas s’afficher. Essayez un autre navigateur ou activez l’accélération matérielle dans les réglages.',
+  thumbs: [['Pouce gauche', 'se déplacer, doucement pour marcher sans bruit'], ['Pouce droit', 'première personne : glisser pour viser, le tir part seul sur la cible'], ['Pouce droit', 'vue du dessus : glisser pour viser et tirer, lâcher pour lancer'], ['Rangée du bas', 'armes, encore une fois pour le projectile suivant']], quotes: ['« ', ' »'],
+  aim: 'VISER\nTIRER', fire: 'FEU', hop: 'Saut', duck: 'Accroupi', zoom: 'Lunette', hush: 'Discret', salvo: 'Rafale', lob: 'Court', load: 'Charger', use: 'Agir', dark: 'Sombre', view: 'Vue', stop: 'Pause', store: 'Achats', lay: 'Lâcher', next: 'Suivant', fast: 'Vite',
+  shut: 'Fermer', autoFire: 'Tir auto sur la cible', sound: 'Son', on: 'Oui', off: 'Non', touchShop: 'Achats : touchez un rayon', touchShelf: (s) => `${s} : touchez pour acheter`, seeing: (n) => `Vous suivez : ${n}`,
+  stage: 'Le jeu', hall: 'Tous les jeux', broken: 'Impossible d’ouvrir le jeu', brokenWhy: 'WebGL est désactivé dans ce navigateur, la 3D ne peut pas s’afficher. Essayez un autre navigateur ou activez l’accélération matérielle dans les réglages.',
   paused: 'Pause', resume: 'Reprendre', toEyes: 'Passer à la première personne', toAbove: 'Passer à la vue du dessus', quit: 'Nouvelle partie', sens: 'Vitesse de visée', slower: 'Moins vite', faster: 'Plus vite', again: 'Rejouer',
   won: 'Victoire', lost: 'Défaite', score: (a, b) => `${a} à ${b}`, ours: 'Votre équipe', theirs: 'Ennemis', kills: 'Éliminations', deaths: 'Chutes',
   fps: (p, l, f, s) => `${p} joueurs  ${l}  ${f} i/s  netteté ${s} %`, rates: (n) => `Images par seconde à ${n} joueurs`, mean: 'Moyenne', low: '1 % les plus lentes',
@@ -259,7 +272,10 @@ const de: Words = {
   you: 'Du', hero: (n) => `Deine Figur: ${n} (nur das Aussehen ist anders)`,
   keys: [['WASD', 'gehen'], ['Maus', 'zielen und schießen'], ['Rechtsklick', 'Zielfernrohr, Schalldämpfer, Dreierstoß, kurzer Wurf'], ['R', 'nachladen'], ['E', 'halten zum Legen oder Entschärfen, tippen zum Aufheben'], ['B', 'kaufen'], ['1 2 3 4', 'Waffen, nochmal 4 für das nächste Wurfgeschoss'], ['G', 'Hauptwaffe ablegen'], ['Leertaste', 'springen'], ['C', 'ducken'], ['Umschalt', 'leise gehen'], ['V', 'Ansicht'], ['M', 'Ton aus'], ['P', 'Pause']],
   pad: [['{lstick}', 'gehen, leicht drücken geht leise'], ['{rstick}', 'zielen'], ['{r2}', 'schießen'], ['{l2}', 'Zielfernrohr, Schalldämpfer, Dreierstoß, kurzer Wurf'], ['{west}', 'nachladen'], ['{north}', 'halten zum Legen oder Entschärfen, tippen zum Aufheben'], ['{l1} {r1}', 'Waffen'], ['{south}', 'springen'], ['{east}', 'ducken'], ['{up}', 'kaufen'], ['{down}', 'Hauptwaffe ablegen'], ['{right}', 'Ansicht'], ['{view}', 'Ton aus'], ['{menu}', 'Pause']],
-  stage: 'Das Spiel', hall: 'Alle Spiele', phone: 'Bitte am Computer spielen', phoneWhy: 'Dieses Spiel braucht Tastatur und Maus. Auf Handys und Tablets läuft es noch nicht.', broken: 'Lässt sich nicht öffnen', brokenWhy: 'In diesem Browser ist WebGL aus, deshalb geht 3D nicht. Nimm einen anderen Browser oder schalte in den Einstellungen die Hardwarebeschleunigung ein.',
+  thumbs: [['Linker Daumen', 'gehen, leicht drücken für lautlose Schritte'], ['Rechter Daumen', 'Ich-Sicht: ziehen zum Zielen, auf dem Ziel schießt es von selbst'], ['Rechter Daumen', 'von oben: ziehen zum Zielen und Schießen, loslassen zum Werfen'], ['Untere Reihe', 'Waffen, noch einmal für das nächste Wurfgerät']], quotes: ['„', '“'],
+  aim: 'ZIELEN\nFEUERN', fire: 'FEUER', hop: 'Sprung', duck: 'Ducken', zoom: 'Zoom', hush: 'Leise', salvo: 'Salve', lob: 'Kurz', load: 'Laden', use: 'Nutzen', dark: 'Dunkel', view: 'Sicht', stop: 'Pause', store: 'Kaufen', lay: 'Ablegen', next: 'Nächster', fast: 'Schnell',
+  shut: 'Schließen', autoFire: 'Automatisch feuern', sound: 'Ton', on: 'An', off: 'Aus', touchShop: 'Kaufen: Regal antippen', touchShelf: (s) => `${s}: antippen zum Kaufen`, seeing: (n) => `Du siehst: ${n}`,
+  stage: 'Das Spiel', hall: 'Alle Spiele', broken: 'Lässt sich nicht öffnen', brokenWhy: 'In diesem Browser ist WebGL aus, deshalb geht 3D nicht. Nimm einen anderen Browser oder schalte in den Einstellungen die Hardwarebeschleunigung ein.',
   paused: 'Pause', resume: 'Weiter', toEyes: 'Zur Ich-Sicht wechseln', toAbove: 'Zur Ansicht von oben wechseln', quit: 'Neues Spiel', sens: 'Zieltempo', slower: 'Langsamer', faster: 'Schneller', again: 'Noch einmal',
   won: 'Gewonnen', lost: 'Verloren', score: (a, b) => `${a} zu ${b}`, ours: 'Dein Team', theirs: 'Gegner', kills: 'Treffer', deaths: 'Ausfälle',
   fps: (p, l, f, s) => `${p} Spieler  ${l}  ${f} FPS  Schärfe ${s} %`, rates: (n) => `Bildrate mit ${n} Spielern`, mean: 'Schnitt', low: 'Langsamstes 1 %',
@@ -326,7 +342,10 @@ const pt: Words = {
   you: 'Você', hero: (n) => `Seu personagem: ${n} (só a aparência muda)`,
   keys: [['WASD', 'andar'], ['Mouse', 'mirar e atirar'], ['Botão direito', 'mira, silenciador, rajada, arremesso curto'], ['R', 'recarregar'], ['E', 'segure para plantar ou desarmar, toque para pegar uma arma'], ['B', 'comprar'], ['1 2 3 4', 'armas, 4 de novo para o próximo arremessável'], ['G', 'largar a arma principal'], ['Espaço', 'pular'], ['C', 'agachar'], ['Shift', 'andar sem barulho'], ['V', 'visão'], ['M', 'desligar o som'], ['P', 'pausa']],
   pad: [['{lstick}', 'andar, empurre de leve para não fazer barulho'], ['{rstick}', 'mirar'], ['{r2}', 'atirar'], ['{l2}', 'mira, silenciador, rajada, arremesso curto'], ['{west}', 'recarregar'], ['{north}', 'segure para plantar ou desarmar, toque para pegar uma arma'], ['{l1} {r1}', 'armas'], ['{south}', 'pular'], ['{east}', 'agachar'], ['{up}', 'comprar'], ['{down}', 'largar a arma principal'], ['{right}', 'visão'], ['{view}', 'desligar o som'], ['{menu}', 'pausa']],
-  stage: 'O jogo', hall: 'Todos os jogos', phone: 'Jogue no computador', phoneWhy: 'Este jogo precisa de teclado e mouse. Ainda não funciona em celulares e tablets.', broken: 'Não foi possível abrir', brokenWhy: 'O WebGL está desligado neste navegador, então o 3D não aparece. Tente outro navegador ou ligue a aceleração de hardware nas configurações.',
+  thumbs: [['Polegar esquerdo', 'andar, de leve para não fazer barulho'], ['Polegar direito', 'primeira pessoa: arraste para mirar, atira sozinho no alvo'], ['Polegar direito', 'de cima: arraste para mirar e atirar, solte para lançar'], ['Fileira de baixo', 'armas, de novo para o próximo arremesso']], quotes: ['“', '”'],
+  aim: 'MIRAR\nATIRAR', fire: 'FOGO', hop: 'Pular', duck: 'Agachar', zoom: 'Luneta', hush: 'Silêncio', salvo: 'Rajada', lob: 'Curto', load: 'Recarga', use: 'Usar', dark: 'Escuro', view: 'Vista', stop: 'Pausa', store: 'Loja', lay: 'Largar', next: 'Próximo', fast: 'Rápido',
+  shut: 'Fechar', autoFire: 'Tiro automático no alvo', sound: 'Som', on: 'Sim', off: 'Não', touchShop: 'Comprar: toque numa prateleira', touchShelf: (s) => `${s}: toque para comprar`, seeing: (n) => `Assistindo: ${n}`,
+  stage: 'O jogo', hall: 'Todos os jogos', broken: 'Não foi possível abrir', brokenWhy: 'O WebGL está desligado neste navegador, então o 3D não aparece. Tente outro navegador ou ligue a aceleração de hardware nas configurações.',
   paused: 'Pausa', resume: 'Continuar', toEyes: 'Mudar para primeira pessoa', toAbove: 'Mudar para a visão de cima', quit: 'Nova partida', sens: 'Velocidade da mira', slower: 'Mais lento', faster: 'Mais rápido', again: 'Jogar de novo',
   won: 'Vocês venceram', lost: 'Vocês perderam', score: (a, b) => `${a} a ${b}`, ours: 'Seu time', theirs: 'Inimigos', kills: 'Abates', deaths: 'Quedas',
   fps: (p, l, f, s) => `${p} jogadores  ${l}  ${f} fps  nitidez ${s}%`, rates: (n) => `Quadros por segundo com ${n} jogadores`, mean: 'Média', low: '1% mais lentos',
@@ -389,5 +408,7 @@ export const SHELF: Record<Shelf, string> = S.shelves;
 const BUTTONS: Record<string, string> = { V: 'right', N: 'left', E: 'north', F: 'east', 点鼠标: 'south', Click: 'south', Clic: 'south', Klick: 'south', Clique: 'south' };
 /** The same line for a gamepad, with its buttons as `Pad.fill` wants them. Whatever is left is the right mouse button. */
 export const forPad = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k] ?? 'l2'}}`);
+/** The same for two thumbs, with what stands on the buttons. `right` is what the right mouse button would do. */
+export const forTouch = (s: string, right = S.zoom): string => s.replace(/\[(.+?)\]/g, (_, k: string) => S.quotes.join({ right: S.view, left: S.dark, north: S.use, east: S.fast, south: S.next }[BUTTONS[k]] ?? right));
 export const plain = (s: string): string => s.replace(/[[\]]/g, '');
 export const heroName = (id: HeroId): string => HERO_WORDS[LANG][id][0];
