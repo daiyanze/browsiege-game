@@ -191,9 +191,9 @@ html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not
 .touch #deploy{display:grid;align-content:stretch;justify-items:stretch;gap:8px;overflow:hidden;grid-template-rows:auto minmax(0,1fr) auto;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}
 .touch #deploy[hidden]{display:none}
 .touch #fell{font-size:15px;text-align:center}
-.touch #deploy .two{grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:12px;min-height:0}
-.touch #kits{overflow-y:auto;height:100%;touch-action:pan-y}
-.touch #where{max-width:calc((100vh - 150px)*1.43);margin:auto}
+.touch #deploy .two{grid-template-columns:minmax(0,44%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:12px;min-height:0}
+.touch #kits{overflow-y:auto;min-height:0;touch-action:pan-y}
+.touch #where{max-width:calc((100vh - 150px)*1.43);max-width:calc((100dvh - 150px)*1.43);margin:auto}
 .touch .kit{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}.touch .kit button{min-height:54px;touch-action:pan-y}
 .touch #about{font-size:13px}
 .touch .go{padding:10px 24px;font-size:18px;min-height:46px}
