@@ -1,8 +1,8 @@
 // All numbers of "占线". Lengths are cells of the map, times are seconds. The weapons and what they
 // do are those of the unpacking and come from there; only what this game does differently is here.
-import { ARMOR, BLAST, BODY, BURST, FIRST, FLY, GUNS, GunId, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../unpack/data';
+import { ARMOR, BLAST, BODY, BURST, FIRST, FLY, GUNS as OWNED, Gun, GunId, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../unpack/data';
 
-export { ARMOR, BLAST, BODY, BURST, FIRST, FLY, GUNS, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
+export { ARMOR, BLAST, BODY, BURST, FIRST, FLY, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
 export type { GunId, Skill, TossId };
 
 export const HZ = 60;
@@ -23,7 +23,7 @@ export const RULES = {
   /** Seconds without a hit until one gets better, and how much of the body's strength comes back in a second. */
   rest: 7, heal: 12,
   /** At a point of one's own, or at the start, there is a new magazine every so many seconds, and something to throw. */
-  ammo: 2.5, toss: 12,
+  ammo: 2.5, toss: 14,
   /** Hurt in a second within the start of the others. */
   alien: 30,
 };
@@ -45,15 +45,120 @@ export const HEAVY = 0.95;
 /** How far the tool shows pins of the others, and the seconds it takes to lift one. */
 export const TOOL = { r: 6, near: 1.3, secs: 0.8 };
 /** How many of a kind one carries. */
-export const CARRY: Record<TossId, number> = { errorNade: 2, whitePage: 2, mosaic: 2, pinMine: 3 };
+export const CARRY: Record<TossId, number> = { errorNade: 1, whitePage: 1, mosaic: 1, pinMine: 2 };
 /** Pins of one person that lie around at once. */
 export const PINS = 4;
 
-export interface Kit { main: GunId; pistol: GunId; toss: TossId; gear: Gear }
-export const KIT: Kit = { main: 'patcher', pistol: 'tabGun', toss: 'errorNade', gear: 'armor' };
+// ---- the five jobs ---------------------------------------------------------------------------
+
+export const JOBS = ['assault', 'medic', 'support', 'engineer', 'sniper'] as const;
+export type Job = (typeof JOBS)[number];
+/** The shelf that each knows best. Anybody may take any weapon, but only with one's own it is faster and stronger. */
+export const SHELF: Record<Job, Gun['shelf']> = { assault: 'rifles', medic: 'smgs', support: 'machine', engineer: 'shotguns', sniper: 'snipers' };
+export const FITS = { dmg: 1.15, reload: 0.75 };
+export const JOB = {
+  /** What an assault can throw more, and how much sooner the gun is up after a run. */
+  assault: { toss: 1, ready: 0.4 },
+  /** How far a medic helps, how much strength that is in a second, and how long nobody may have hit them. */
+  medic: { r: 5, heal: 7, calm: 1.5 },
+  /** A supporter hands out a magazine to those around every so many seconds, and something to throw. */
+  support: { r: 5, ammo: 6, toss: 24 },
+  /** What an engineer mends in a second, and from how far. */
+  engineer: { mends: 80, r: 1.6 },
+  /** How much of a shot others hear of a sniper. It does not show on the map either. */
+  sniper: { heard: 0.5 },
+};
+
+export interface Kit { job: Job; main: GunId; pistol: GunId; toss: TossId; gear: Gear }
+export const KIT: Kit = { job: 'assault', main: 'patcher', pistol: 'tabGun', toss: 'errorNade', gear: 'armor' };
+export const fits = (job: Job, gun: Arm): boolean => GUNS[gun].shelf === SHELF[job];
+
+// ---- weapons that only this game has -----------------------------------------------------------
+
+/** The launcher, what is built into the cars, and what else somebody can fall to. */
+export type Arm = GunId | 'rocket' | 'topGun' | 'autoGun' | 'cannon' | 'missile' | 'planeGun' | 'bomb' | 'ram' | 'wreck' | 'fall' | 'rubble';
+const built = { slot: 1, shelf: null, price: 0, head: 1, bite: 0.8, spare: 0, run: 0, heat: 0, kick: 0, far: 60, pace: 1 } as const;
+const none = { ...built, dmg: 0, cd: 0, mag: 0, reload: 0, spread: 0, noise: 'throw', tone: 1, color: '#fff' } as const;
+export const GUNS: Record<Arm, Gun> = {
+  ...OWNED,
+  rocket: { ...built, slot: 1, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 2, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
+  topGun: { ...built, dmg: 24, cd: 0.1, mag: 60, reload: 3.2, auto: true, spread: 0.012, far: 34, noise: 'rifle', tone: 0.75, color: '#ffe0b8' },
+  autoGun: { ...built, dmg: 38, cd: 0.24, mag: 16, reload: 2.6, auto: true, spread: 0.006, far: 45, noise: 'heavy', tone: 0.8, color: '#ffc48a' },
+  cannon: { ...built, dmg: 115, cd: 0.5, mag: 1, reload: 2.8, spread: 0.002, noise: 'snipe', tone: 0.55, color: '#ffe14d' },
+  missile: { ...built, dmg: 62, cd: 0.22, mag: 8, reload: 6, auto: true, spread: 0.014, noise: 'heavy', tone: 0.7, color: '#ffd37a' },
+  planeGun: { ...built, dmg: 26, cd: 0.07, mag: 70, reload: 3.5, auto: true, spread: 0.012, far: 60, noise: 'rifle', tone: 1.2, color: '#ffe0b8' },
+  bomb: { ...built, dmg: 150, cd: 0.45, mag: 3, reload: 9, spread: 0, noise: 'throw', tone: 0.6, color: '#fff' },
+  ram: none, wreck: none, fall: none, rubble: none,
+};
+/** Those that send something that flies and bursts: how fast, how much it falls, how far it bursts, and what that does to a car that is hit and to walls. */
+export const BURSTS: Partial<Record<Arm, { v: number; drop: number; r: number; car: number; wall: number }>> = {
+  rocket: { v: 32, drop: 2, r: 2.6, car: 380, wall: 260 },
+  cannon: { v: 55, drop: 4, r: 3, car: 340, wall: 330 },
+  missile: { v: 42, drop: 2, r: 2.2, car: 130, wall: 130 },
+  bomb: { v: 0, drop: 12, r: 4.4, car: 430, wall: 380 },
+  errorNade: { v: 0, drop: 0, r: BLAST.r, car: 110, wall: 150 },
+  pinMine: { v: 0, drop: 0, r: PIN.blast, car: 430, wall: 90 },
+  wreck: { v: 0, drop: 0, r: 3.2, car: 60, wall: 120 },
+};
+/** What a bullet does to a wall and to what lies around, as a share of what it does to a body. */
+export const CHIPS = { wall: 0.03, piece: 0.1, autoWall: 0.7 };
+export const spareOf = (g: Arm): number => (g === 'rocket' ? 2 : GUNS[g].mag * (GUNS[g].shelf === 'machine' || GUNS[g].slot === 2 ? 1 : 2));
+
+// ---- cars, and what flies --------------------------------------------------------------------------
+
+export const CARS = ['bike', 'jeep', 'apc', 'tank', 'heli', 'plane'] as const;
+export type CarKind = (typeof CARS)[number];
+/** `at` is where its person sits: to the right, up and ahead of the middle. Whoever sits in the `open` can be shot, and shoots with own weapons unless there is a gun. */
+export interface Seat { at: [right: number, up: number, ahead: number]; open?: boolean; guns?: Arm[]; /** Where that gun turns, how long it is and how fast it follows. */ gun?: { at: [number, number, number]; long: number; turn: number } }
+export interface CarType {
+  hp: number; /** Cells in a second, how soon it gets there, and how fast it turns. */ top: number; gain: number; turn: number;
+  long: number; wide: number; tall: number;
+  /** Share of a bullet's damage that gets through. */
+  soft: number; /** What it does to a wall when it drives into it. */ smash: number;
+  air?: 'heli' | 'plane'; seats: Seat[]; /** Seconds until there is another one. */ back: number;
+}
+const TOP = { turn: 7 };
+export const CAR: Record<CarKind, CarType> = {
+  bike: { hp: 130, top: 14, gain: 1.6, turn: 3, long: 1.9, wide: 0.7, tall: 0.9, soft: 0.8, smash: 0, back: 15, seats: [{ at: [0, 0.35, 0.05], open: true }, { at: [0, 0.42, -0.6], open: true }] },
+  jeep: {
+    hp: 320, top: 11.5, gain: 1.2, turn: 2.2, long: 3, wide: 1.6, tall: 1.05, soft: 0.35, smash: 40, back: 25,
+    seats: [{ at: [-0.38, 0.35, 0.1], open: true }, { at: [0, 0.8, -0.85], open: true, guns: ['topGun'], gun: { at: [0, 1.75, -0.6], long: 0.9, ...TOP } }, { at: [0.38, 0.35, 0.1], open: true }, { at: [0.45, 0.4, -1], open: true }],
+  },
+  apc: {
+    hp: 750, top: 8.5, gain: 0.9, turn: 1.6, long: 3.6, wide: 2, tall: 1.6, soft: 0.05, smash: 160, back: 40,
+    seats: [{ at: [0, 0.4, 0.8], guns: ['autoGun'], gun: { at: [0, 1.85, 0.2], long: 1.3, turn: 3.4 } }, { at: [0, 0.4, -0.2], guns: ['topGun'], gun: { at: [0.5, 2.1, -0.9], long: 0.8, ...TOP } }, { at: [-0.5, 0.4, -0.6] }, { at: [0.5, 0.4, -0.6] }, { at: [-0.5, 0.4, -1.2] }, { at: [0.5, 0.4, -1.2] }],
+  },
+  tank: {
+    hp: 1050, top: 6.2, gain: 0.8, turn: 1.4, long: 3.8, wide: 2.3, tall: 1.55, soft: 0.02, smash: 320, back: 50,
+    seats: [{ at: [0, 0.4, 0.3], guns: ['cannon', 'topGun'], gun: { at: [0, 1.5, 0], long: 2.3, turn: 2.2 } }, { at: [0, 0.6, -0.4], guns: ['topGun'], gun: { at: [0.45, 2, -0.3], long: 0.8, ...TOP } }],
+  },
+  heli: {
+    hp: 520, top: 13, gain: 1.1, turn: 2.4, long: 4, wide: 1.6, tall: 1.8, soft: 0.25, smash: 0, air: 'heli', back: 50,
+    seats: [{ at: [0, 0.35, 1], guns: ['missile'], gun: { at: [0, 0.5, 0.9], long: 0.8, ...TOP } }, { at: [0, 0.2, 1.5], guns: ['topGun'], gun: { at: [0, 0.15, 1.6], long: 0.6, ...TOP } }, { at: [-0.75, 0.35, -0.1], open: true }, { at: [0.75, 0.35, -0.1], open: true }],
+  },
+  plane: {
+    hp: 380, top: 23, gain: 0.55, turn: 1.15, long: 4.2, wide: 1.4, tall: 1.2, soft: 0.35, smash: 0, air: 'plane', back: 45,
+    seats: [{ at: [0, 0.35, 0.4], guns: ['planeGun', 'bomb'], gun: { at: [0, 0.6, 1.6], long: 0.8, ...TOP } }, { at: [0, 0.35, -0.5], guns: ['topGun'], gun: { at: [0, 1.25, -0.6], long: 0.6, ...TOP } }],
+  },
+};
+/** How many of each a team has, by its size. */
+export const GARAGE: Record<number, Record<CarKind, number>> = {
+  8: { bike: 1, jeep: 1, apc: 1, tank: 1, heli: 1, plane: 1 }, 16: { bike: 2, jeep: 2, apc: 1, tank: 1, heli: 1, plane: 1 },
+  24: { bike: 2, jeep: 3, apc: 1, tank: 2, heli: 1, plane: 1 }, 32: { bike: 3, jeep: 3, apc: 2, tank: 2, heli: 1, plane: 2 },
+};
+export const DRIVE = {
+  /** From how far one gets in, and how long a car waits for somebody away from home. */
+  near: 1.7, left: 35,
+  /** Hurt for each cell in a second that somebody is run over with, and from what pace on. */
+  ram: 11, from: 4,
+  /** Seconds without a hit until it mends itself, and the share of its strength a second, away from home and at home. */
+  calm: 12, mends: 0.012, home: 0.08,
+  /** How high they fly at most, how slowly a plane can, and how fast one falls on the way down from there. */
+  high: 34, stall: 11, chute: 4.2,
+};
 
 /** How far the computer's players see and shoot, through eyes and when the player looks from above and has only so much on screen. */
-export const SIGHT = { eyes: 28, above: 15 };
+export const SIGHT = { eyes: 32, above: 15 };
 /** What somebody hears of the others, in cells: shots, and steps. Those who duck make none. */
 export const HEARD = { shot: 20, step: 7 };
 /** How good the computer's players are. With so many of them around, each is a worse shot than in the unpacking. */
