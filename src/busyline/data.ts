@@ -196,6 +196,8 @@ export const DRIVE = {
 /** How far the computer's players see and shoot, through eyes and when the player looks from above and has only so much on screen. */
 export const SIGHT = { eyes: 32, above: 15 };
 /** What somebody hears of the others, in cells: shots, and steps. Those who duck make none. */
+/** How far one sees the mark over an enemy whom no sniper has found, and over a car. */
+export const MARK = { far: 15, car: 30 };
 export const HEARD = { shot: 20, step: 7 };
 /** How good the computer's players are. With so many of them around, each is a worse shot than in the unpacking. */
 export const SKILLS = {

@@ -282,6 +282,19 @@ if (only !== 'rules') {
   await get(() => { const { sim } = window.busyline, [p] = sim.s.people; window.busyline.bots.think = () => ({}); p.kit = { ...p.kit, job: 'support' }; p.item = 1; });
   await page.keyboard.press('KeyF');
   check('F puts a box down', await until(() => window.busyline.sim.s.boxes.length === 1 && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false));
+  // Without a station the map shows nobody of the others, unless a sniper found them.
+  await get(() => { const { sim } = window.busyline, [p] = sim.s.people, o = sim.s.people[sim.size], b = sim.s.cars.find((c) => c.team === 0 && c.kind === 'base'), g = sim.ground, f = g.flags[0]; for (const c of sim.s.cars) for (const id of c.seats) if (id >= 0) sim.cars.leave(sim.s.people[id]); window.had = { ...p, kit: { ...p.kit } }; sim.s.posts[0].team = 0; sim.s.posts[0].own = 1;
+    let at; for (let r = 7; r < 11 && !at; r += 0.5) for (let a = 0; a < 6.3 && !at; a += 0.2) { const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; let ok = !g.wet(x, z); for (let u = -4; u <= 7; u++) for (let v = -3; v <= 3; v++) if (g.walk.over(x + u, z + v)) ok = false; if (ok) at = [x, z]; }
+    Object.assign(b, { kind: 'base', hp: 1200, x: at[0], z: at[1], y: g.ground(...at), vx: 0, vz: 0, pace: 0 }); Object.assign(p, { x: at[0], z: at[1] + 1.9, y: g.ground(at[0], at[1] + 1.9), safe: 99 }); p.kit.job = 'engineer';
+    Object.assign(o, { hp: 100, back: 0, x: at[0] + 1.5, z: at[1] + 2.4, y: g.ground(at[0] + 1.5, at[1] + 2.4), car: -1 }); Object.assign(sim.s.people[1], { hp: 100, car: -1, x: at[0] - 2.5, z: at[1] + 1.9, y: g.ground(at[0] - 2.5, at[1] + 1.9) }); window.busyline.bots.think = () => ({ 1: { mx: 0, mz: 0, yaw: Math.PI / 2, pitch: 0 }, [o.id]: { mx: 0, mz: 0, yaw: 0, pitch: 0 } }); });
+  await page.waitForTimeout(700);
+  const blind = await get(() => window.busyline.spots.length);
+  await page.keyboard.down('KeyE');
+  check('holding E turns the base into a station, with a word on it', await until(() => window.busyline.sim.cars.station(0) && /通信基站还有/.test(document.getElementById('tip').textContent)).then(() => true, () => false) && /基站建好了/.test(await page.textContent('#big')));
+  await page.keyboard.up('KeyE');
+  check('only then the map shows others', await until(() => window.busyline.spots.includes(window.busyline.sim.size)).then(() => true, () => false) && blind === 0, await get((n) => { const { sim, spots } = window.busyline, [p, q] = sim.s.people, o = sim.s.people[sim.size]; return JSON.stringify([n, spots, sim.size, window.busyline.state, sim.s.over, [o.x, o.z, o.y, o.hp, o.car], [q.x, q.z, q.y, q.hp, q.car, q.yaw], sim.ground.clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z)]); }, blind));
+  await get(() => { const { sim } = window.busyline, [p] = sim.s.people; const { cars } = sim, go = cars.step.bind(cars); cars.step = (i) => { cars.step = go; cars.hurt(cars.station(0), 1e5, -1, 'cannon'); go(i); Object.assign(p, window.had, { hp: 100, safe: 0, down: 0 }); }; sim.s.people[sim.size].hp = 0; window.busyline.bots.think = () => ({}); });
+  check('and no longer once it is gone', await until(() => !window.busyline.spots.length && /基站被毁了/.test(document.getElementById('big').textContent)).then(() => true, () => false));
   // Into a car with one key, away with it, to another seat, and out.
   await get(() => { const { sim } = window.busyline, [p] = sim.s.people, c = sim.s.cars.find((o) => o.team === 0 && o.kind === 'jeep'); window.busyline.bots.think = () => ({}); for (const id of c.seats) if (id >= 0) sim.cars.leave(sim.s.people[id]); Object.assign(c, { x: 5, z: 97.5, y: sim.ground.ground(5, 97.5), yaw: Math.PI / 2, pace: 0, vx: 0, vz: 0 }); Object.assign(p, { x: 5, z: 99.2, y: sim.ground.ground(5, 99.2), hp: 100 }); window.ours = c.id; });
   await until(() => /上书签吉普/.test(document.getElementById('tip').textContent));
@@ -369,7 +382,7 @@ if (only !== 'rules') {
   await tap('duck'); check('ducking stays on', await wait(() => window.busyline.sim.s.people[0].duck)); await tap('duck');
   await tap('slot2'); check('a tap changes the weapon', await wait(() => window.busyline.sim.s.people[0].hand === window.busyline.sim.s.people[0].kit.pistol));
   await tap('slot1'); await phone.waitForTimeout(900);
-  const duel = (dx) => ask((dx) => { const g = window.busyline, [p] = g.sim.s.people, o = g.sim.s.people[g.sim.size]; for (const q of g.sim.s.people) if (q !== p && q !== o) q.hp = 0; const w = g.sim.ground, open = (x, z) => { for (let d = -1; d <= 8; d++) if (Math.abs(w.ground(x + d, z) - w.ground(x, z)) > 0.15 || w.houseAt(x + d, z) || w.walk.over(x + d, z) > 0) return false; return w.clear(x, w.ground(x, z) + 1, z, x + 8, w.ground(x, z) + 1, z); };
+  const duel = (dx) => ask((dx) => { const g = window.busyline, [p] = g.sim.s.people, o = g.sim.s.people[g.sim.size]; for (const q of g.sim.s.people) { if (q.car >= 0) g.sim.cars.leave(q); if (q !== p && q !== o) q.hp = 0; } const w = g.sim.ground, open = (x, z) => { for (let d = -1; d <= 8; d++) if (Math.abs(w.ground(x + d, z) - w.ground(x, z)) > 0.15 || w.houseAt(x + d, z) || w.walk.over(x + d, z) > 0) return false; return w.clear(x, w.ground(x, z) + 1, z, x + 8, w.ground(x, z) + 1, z); };
     // Every match has another map: somewhere level with nothing in between.
     let x0 = 0, z0 = 0; for (let z = 5.5; z < 120 && !x0; z++) for (let x = 24.5; x < 90 && !x0; x++) if (open(x, z)) { x0 = x; z0 = z; }
     for (const c of g.sim.s.cars) if (Math.hypot(c.x - x0 - 4, c.z - z0) < 12) c.x = 170;

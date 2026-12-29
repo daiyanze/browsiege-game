@@ -630,7 +630,7 @@ function notice(e: Event): void {
   } else if (e.t === 'shot') { const p = sim.s.people[e.id]; if (p.team && GUNS[e.gun].mag && (p.car >= 0 || (!sim.quiet(p) && p.kit.job !== 'sniper'))) spotted.set(p.id, 1.2); }
   else if (e.t === 'deployed') { const { team } = sim.s.cars[e.car]; say(T.up1[team], team ? '' : T.up1[2], 3); }
   else if (e.t === 'loaded' || e.t === 'unloaded') { if (e.id === ME) say(e.t === 'loaded' ? T.loaded : T.unloaded(Math.round(e.n)), '', 1.6); }
-  else if (e.t === 'burst' && (sim.s.cars[e.car].kind === 'base' || sim.s.cars[e.car].kind === 'station')) { const { team, kind } = sim.s.cars[e.car]; say(T.down1[kind as 'base' | 'station'][team], T.noStation, 3.5); }
+  else if (e.t === 'burst' && (sim.s.cars[e.car].kind === 'base' || sim.s.cars[e.car].kind === 'station')) { const { team, kind } = sim.s.cars[e.car]; say(T.down1[kind as 'base' | 'station'][team], team || kind === 'base' ? T.noStation : T.blind, 3.5); }
   else if (e.t === 'burst') { if (e.by === ME && sim.s.cars[e.car].team) say(T.broke(T.cars[sim.s.cars[e.car].kind]), '', 1.6); }
   else if (e.t === 'enter' && e.id === ME) { yaw = sim.s.cars[e.car].yaw; pitch = -0.08; say(T.cars[sim.s.cars[e.car].kind], touch ? '' : pad.active ? pad.fill(T.carPad[CAR[sim.s.cars[e.car].kind].air ?? 'wheels']) : T.carHow[CAR[sim.s.cars[e.car].kind].air ?? 'wheels'], 4); }
   else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) notice({ t: 'chute', id: ME }); }
@@ -883,7 +883,7 @@ function deployHud(dt: number): void {
 }
 
 // ---- the map in the corner -------------------------------------------------------------------------
-/** Enemies that a team-mate sees or that shot, and for how much longer they show. */
+/** Enemies that a team-mate sees or that shot, and for how much longer they show. Without a station there are none. */
 const spotted = new Map<number, number>();
 let turn = 0;
 /** Floors of all houses when the plan was drawn. It is drawn again when some came down. */
@@ -891,6 +891,8 @@ let planned = 0;
 const plans = new Map<number, HTMLCanvasElement>();
 /** Goes through a part of the enemies each time, because looking for all of them costs too much. */
 function spy(): void {
+  // Only a station brings together what everybody sees.
+  if (!sim.cars.station(0)) { spotted.clear(); return; }
   for (const [id, t] of spotted) if (t <= 0 || sim.s.people[id].hp <= 0) spotted.delete(id); else spotted.set(id, t - 0.066);
   const { people } = sim.s, size = sim.size;
   for (let n = 0; n < 6; n++) {
@@ -1069,4 +1071,4 @@ setTouch(touch);
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { busyline: { get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });
+Object.assign(window, { busyline: { get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, get spots() { return [...spotted.keys()]; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });

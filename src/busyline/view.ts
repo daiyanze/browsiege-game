@@ -2,7 +2,7 @@
 // the state of the rules. Everything of one sort is one piece for the graphics card, so sixty-four
 // people cost hardly more pictures than eight.
 import { Atlas, Blocks, Cards, Reliefs, Sheet, Spot, Stage } from '../engine/solid';
-import { Arm, BODY, BURSTS, CAR, CarKind, GUNS, HAMMER, ITEM, SMOKE, TALL, TOOL, isToss } from './data';
+import { Arm, BODY, BURSTS, CAR, CarKind, GUNS, HAMMER, ITEM, MARK, SMOKE, TALL, TOOL, isToss } from './data';
 import type { Car } from './cars';
 import { drawCar, drawMount } from './models';
 import { FRAME, FREE, TEAM_COLOR, canvas, cloth, figure, furOf, glow, help, letter, mark, reachRing, ring } from './paint';
@@ -374,10 +374,10 @@ export class View {
   private tag(sim: Sim, who: Person, p: Person, i: number, x: number, y: number, z: number): void {
     const eyes = this.look === 'eyes', friend = p.team === who.team, mine = this.bodies[who.id], squat = p.duck ? 0.72 : 1, far = Math.hypot(x - mine.x, z - mine.z), car = p.car >= 0, known = !friend && (p.marked > 0 || (car && sim.s.cars[p.car].marked > 0));
     if (i === who.id || (car && p.car === who.car) || (car && p.seat > 0 && !sim.cars.bare(p)) || (!eyes && !friend && !this.seen.has(i) && !known)) return;
-    const night = this.night || !sim.smoked(mine.x, mine.z, x, z, mine.y, y), ok = !eyes || known || (friend ? far < 60 : far < (car ? 90 : 50) && night && sim.ground.clear(mine.x, sim.eye(who) + (who.car >= 0 ? 1.4 : 0), mine.z, x, y + 1.05 * squat, z));
+    const night = this.night || !sim.smoked(mine.x, mine.z, x, z, mine.y, y), ok = !eyes || known || (friend ? far < 60 : far < (car ? MARK.car : MARK.far) && night && sim.ground.clear(mine.x, sim.eye(who) + (who.car >= 0 ? 1.4 : 0), mine.z, x, y + 1.05 * squat, z));
     if (!ok) return;
-    const size = (eyes ? 0.2 * Math.max(1, far / 8) : 0.36) * (known ? 1.5 : 1);
-    this.marks.put({ x, y: y * this.k + 1.52 * (eyes ? 1 : STRETCH) * squat + size / 2 - 0.1, z, w: size, h: size, spot: this.spot[friend && p.team === 0 && p.squad === who.squad ? 'squad' : `mark${p.team}`], fade: eyes && friend ? Math.max(0.45, 1 - far / 60) : 1 });
+    const size = (eyes ? 0.2 * Math.max(1, far / 8) : 0.36) * (known ? 1.5 : friend ? 1 : 0.75);
+    this.marks.put({ x, y: y * this.k + 1.52 * (eyes ? 1 : STRETCH) * squat + size / 2 - 0.1, z, w: size, h: size, spot: this.spot[friend && p.team === 0 && p.squad === who.squad ? 'squad' : `mark${p.team}`], fade: friend ? (eyes ? Math.max(0.45, 1 - far / 60) : 1) : known ? 1 : 0.55 });
   }
 
   /** The points: their rings on the ground, their flags, and letters that can be seen from anywhere. */

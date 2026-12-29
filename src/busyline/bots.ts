@@ -27,7 +27,7 @@ export interface Mind {
   car: number; prey: Car | null; wait: number; run: number;
   /** A window upstairs from which it looks at the point. */
   perch: Perch | null;
-  /** Whom a medic goes to, which way a cover should face and for how long that is tried, whom a sniper looks at through the glass, and when the next of these is due. */
+  /** Whom a medic goes to, which way a cover should face and for how long that is tried, whom a sniper looks at through the glass (-2 minus a car), and when the next of these is due. */
   aid: number; wall: number; wallT: number; spy: number; spyT: number; next: number;
   /** The base or the truck that it has to drive, or -1. */
   duty: number;
@@ -246,6 +246,10 @@ export class Bots {
           if (dx > far || dx < -far || dz > far || dz < -far || m.hintT > 2 || Math.hypot(dx, dz) > far) continue;
           this.tell(m, from.x + rng.range(-1.5, 1.5), from.z + rng.range(-1.5, 1.5), e.t === 'step' ? 2 : 1.2);
         }
+      } else if (e.t === 'marked') {
+        // What a sniper finds is known to those around it.
+        const o = e.car ? s.cars[e.id] : s.people[e.id], { team } = s.people[e.by];
+        for (const p of s.people) if (p.team === team && p.hp > 0 && this.minds[p.id].hintT <= 0 && Math.hypot(p.x - o.x, p.z - o.z) < 25) this.tell(this.minds[p.id], o.x, o.z, 1.5);
       } else if (e.t === 'hit' && e.by >= 0) { const by = s.people[e.by]; this.tell(this.minds[e.id], by.x, by.z, 3); }
     }
   }
@@ -457,9 +461,9 @@ export class Bots {
       return m.wall;
     }
     if (m.spyT > 0) {
-      const o = s.people[m.spy];
+      const o = this.spied(m);
       m.spyT -= DT;
-      if (o.hp <= 0 || o.marked > 9) { m.spyT = 0; return null; }
+      if (o.hp <= 0 || o.marked > 9) { m.spyT = 0; m.next = 0.2; return null; }
       i.mx = i.mz = 0;
       i.item = true;
       return toward(p.x, p.z, o.x, o.z);
@@ -476,15 +480,23 @@ export class Bots {
       const f = sim.ground.flags[this.squadOf(p).at], out = m.hint ? toward(p.x, p.z, ...m.hint) : toward(f.x, f.z, p.x, p.z);
       m.next = rng.range(3, 6);
       if (sim.items.place({ ...p, yaw: out })) { m.wall = out; m.wallT = ITEM.cover.secs + 1.5; }
-    } else if (job === 'sniper' && !walks) {
-      m.next = rng.range(3, 7);
-      const all = s.people.filter((o) => o.team !== p.team && o.hp > 0 && o.marked <= 0 && sim.cars.bare(o) && Math.hypot(o.x - p.x, o.z - p.z) < ITEM.glass.far && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) < 1.6);
+    } else if (job === 'sniper') {
+      // On the way it stops for it, too, but not as often.
+      m.next = walks ? rng.range(6, 12) : rng.range(2, 4);
+      const all = [...s.people, ...s.cars].filter((o) => o.team !== p.team && o.hp > 0 && o.marked <= 0 && ('kind' in o || sim.cars.bare(o)) && Math.hypot(o.x - p.x, o.z - p.z) < ITEM.glass.far && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) < 1.6);
       // Looks for a few only, that is enough work.
-      for (let n = 0; n < 4 && all.length; n++) { const [o] = all.splice(rng.int(all.length), 1); if (sim.ground.clear(p.x, sim.eye(p), p.z, o.x, o.y + 0.95, o.z) && !sim.smoked(p.x, p.z, o.x, o.z, p.y, o.y)) { m.spy = o.id; m.spyT = 2.2; break; } }
+      for (let n = 0; n < 14 && all.length; n++) {
+        const [o] = all.splice(rng.int(all.length), 1);
+        if (!sim.ground.clear(p.x, sim.eye(p), p.z, o.x, o.y + 0.95, o.z) || sim.smoked(p.x, p.z, o.x, o.z, p.y, o.y)) continue;
+        m.spy = 'kind' in o ? -2 - o.id : o.id;
+        m.spyT = 2.2;
+        break;
+      }
     }
     return null;
   }
-  private spies(p: Person, m: Mind): number { const o = this.sim.s.people[m.spy]; return Math.atan2(o.y + 0.65 - this.sim.eye(p), Math.hypot(o.x - p.x, o.z - p.z)); }
+  private spied(m: Mind): Person | Car { const { s } = this.sim; return m.spy < -1 ? s.cars[-2 - m.spy] : s.people[m.spy]; }
+  private spies(p: Person, m: Mind): number { const o = this.spied(m); return Math.atan2(o.y + ('kind' in o ? CAR[o.kind].tall / 2 : 0.65) - this.sim.eye(p), Math.hypot(o.x - p.x, o.z - p.z)); }
 
   /** Whether it is about to throw something. Then it stands still and looks there. */
   private throws(p: Person, m: Mind, i: Input, foe: boolean): boolean {
