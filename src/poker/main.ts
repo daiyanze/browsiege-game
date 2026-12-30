@@ -94,9 +94,12 @@ function drawSeats(): void {
     if (out) continue;
     if (s.end && won.has(p)) { const m = el('em', 'plus'); m.append(coins(gain(p))); m.prepend('+'); box.append(m); continue; }
     if (open && s.end) { box.append(el('em', '', T.made(made([...s.hole[p], ...s.board])))); continue; }
-    if (e && (!open || e.all)) { const m = el('em', e.all ? 'all' : e.act === 'bet' || e.act === 'raise' ? 'hot' : '', e.all ? T.all : T.did[e.act]); if (s.bets[p] && e.street === s.street && e.act !== 'fold') m.append(coins(s.bets[p])); if (e === newest) m.classList.add('new'); box.append(m); }
+    if (e && (!open || e.all)) { const m = el('em', e.all ? 'all' : e.act === 'bet' || e.act === 'raise' ? 'hot' : '', e.all ? T.all : T.did[e.act]); if (s.bets[p] && e.street === s.street && e.act !== 'fold') m.append(coins(s.bets[p])); if (e === newest && s.log.length !== popped) m.classList.add('new'); box.append(m); }
   }
+  popped = s.log.length;
 }
+/** How much was said when the newest label came up, so that it does so once. */
+let popped = 0;
 /** What a seat got out of the middle. */
 const gain = (p: number) => game!.s.stacks[p] - game!.s.before[p] + game!.s.put[p];
 /** The cards that win, once they are shown. */
@@ -122,7 +125,10 @@ function drawMiddle(): void {
 function drawMe(): void {
   const g = game!, s = g.s, hole = s.hole[ME], folded = s.folded[ME], e = lately(ME);
   $('me').className = `${folded ? 'out' : ''}${s.end?.pots.some((p) => p.won.includes(ME)) ? ' win' : ''}`;
-  $('hand').replaceChildren(...hole.map((c) => card(c, best.has(c) ? 'lit' : '')));
+  // The same two cards stay where they are: new ones would come in from below again at every bet.
+  const hand = $('hand'), key = `${s.seed} ${s.hand} ${hole}`;
+  if (hand.dataset.key !== key) { hand.dataset.key = key; hand.replaceChildren(...hole.map((c) => card(c))); }
+  hole.forEach((c, i) => hand.children[i].classList.toggle('lit', best.has(c)));
   const mine = coins(s.stacks[ME]);
   mine.id = 'stack';
   $('mine').replaceChildren(mine);

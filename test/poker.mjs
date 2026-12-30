@@ -216,6 +216,18 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     check('the rest can be skipped', s.end && /下一手/.test(await page.textContent('#b-go')));
     await page.click('#b-go'); await page.waitForFunction(() => poker.game.s.hand === 31 && !poker.game.s.end);
     check('and the next hand comes', true);
+    // My cards come in once a hand and then lie still, whatever the others do.
+    await page.evaluate(() => { window.moved = 0; document.addEventListener('animationstart', (e) => { if (e.target.closest('#hand')) moved++; }, true); });
+    await stage(page, FULL, FIRST);
+    await page.waitForTimeout(500);
+    const still = await page.evaluate(async () => {
+      const g = poker.game, cards = [...document.querySelectorAll('#hand .card')], at = () => JSON.stringify(cards.map((c) => { const r = c.getBoundingClientRect(); return [r.x, r.y, r.width]; })), first = at(), came = moved;
+      let same = true, steps = 0;
+      const next = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+      for (; !g.s.end && steps < 40; steps++) { if (g.s.ask < 0) g.next(); else { const c = g.can(); g.act(g.s.ask, g.s.ask === 1 && !g.s.street && c.most && g.s.log.length < 6 ? { do: 'raise', to: c.least } : { do: 'call' }); } poker.redraw(); await next(); if (at() !== first || cards.some((c) => !c.isConnected)) same = false; }
+      return { same, steps, came, again: moved - came };
+    });
+    check('my cards come in once and then lie still', still.same && still.came === 2 && !still.again && still.steps > 15, JSON.stringify(still));
     // Left in the middle and taken up again.
     await stage(page, FULL, FLOP);
     await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
@@ -327,8 +339,8 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const file = `dist-poker/test-${lang}.html`;
     writeFileSync(file, readFileSync('dist-poker/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
     for (const [size, opts] of Object.entries({ desk: { viewport: { width: 1280, height: 720 } }, small: { viewport: { width: 1024, height: 640 } }, tablet: { viewport: { width: 768, height: 1024 } }, 'iPhone SE': devices['iPhone SE'], 'iPhone SE landscape': devices['iPhone SE landscape'], 'iPhone 13': devices['iPhone 13'], 'iPhone 13 landscape': devices['iPhone 13 landscape'], 'iPhone 15 Pro Max': devices['iPhone 15 Pro Max'] })) {
-      const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = [];
-      const look = async (what) => { await settle(page); bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); await page.screenshot({ path: `test/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
+      const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = []; let lies;
+      const look = async (what) => { await settle(page); bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await page.screenshot({ path: `test/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
       const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await page.screenshot({ path: `test/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
       if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
       await wide('title');

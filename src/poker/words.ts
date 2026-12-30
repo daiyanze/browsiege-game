@@ -115,7 +115,7 @@ const de: Words = {
   pad: '{no} aussteigen, {yes} mitgehen, {west} erhöhen, {cross} Betrag, {l1} halber Pot, {r1} Pot, {north} halten alles, {menu} Menü',
   you: 'Du', hand: (n) => `Hand ${n}`, blinds: (s, b) => `Blinds ${s} / ${b}`, up: (n) => `steigen in ${n}`, pot: 'Pot', dealer: 'Dealer-Button',
   fold: 'Aussteigen', check: 'Schieben', call: 'Mitgehen', bet: 'Setzen', raise: 'Erhöhen', allIn: 'All-in', half: '½ Pot', full: 'Pot', amount: 'Höhe des Einsatzes',
-  sureFold: 'Kostet nichts. Trotzdem raus?', sureAll: 'Wirklich all-in?', skip: 'Zum Ergebnis', next: 'Nächste Hand',
+  sureFold: 'Gratis. Doch raus?', sureAll: 'Wirklich all-in?', skip: 'Zum Ergebnis', next: 'Nächste Hand',
   did: { small: 'Small Blind', big: 'Big Blind', fold: 'Raus', check: 'Schiebt', call: 'Geht mit', bet: 'Setzt', raise: 'Erhöht' }, all: 'All-in',
   turn: 'Du bist dran', waiting: (n) => `${n} ist dran`, wins: (n, amount, hand) => `${n}: +${amount}${hand && `, ${hand}`}`,
   made: (m) => {

@@ -76,7 +76,7 @@ em.new{animation:pop .18s ease-out}
 @keyframes rise{from{translate:0 50px;opacity:0}}
 /* ---- my side ---- */
 #me{position:absolute;left:50cqw;bottom:1.6cqh;translate:-50% 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;width:58cqw}
-#hand{display:flex;gap:7px;--c:min(8.6cqw,15.5cqh,108px)}
+#hand{align-self:end;display:flex;gap:7px;--c:min(8.6cqw,15.5cqh,108px)}
 #hand.dealt .card{animation:rise .28s ease-out backwards}#hand.dealt .card+.card{animation-delay:80ms}
 #me.out #hand{opacity:.45}
 #mine{display:grid;justify-items:center;justify-self:end;gap:6px}
