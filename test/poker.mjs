@@ -1,5 +1,5 @@
 // Texas hold'em: the hands, the rules and the computer players on their own, then the page with a mouse, keys, a gamepad and fingers.
-// Needs `node build.mjs --poker` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --poker` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

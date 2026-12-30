@@ -1,6 +1,6 @@
 // How strong is every animal for its price? An army of it, half of it pigs if it fights from afar, meets
 // waves of all sorts; what is told is the worth of the wave it can just stop, 100 being its own.
-// node tools/legion/kinds.mjs [worth of the army]
+// bun tools/legion/kinds.mjs [worth of the army]
 import { build } from 'esbuild';
 const res = await build({ stdin: { contents: "export * from './src/legion/sim';export * from './src/legion/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, SQUADS, KINDS, ANIMALS, SQUAD, foeStat, YARD } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));

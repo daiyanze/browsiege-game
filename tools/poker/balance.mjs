@@ -1,5 +1,5 @@
 // Whole tournaments between computer players: who wins, how long it takes, and how everybody plays.
-// node tools/poker/balance.mjs [tournaments] [skill] [rock,hunter,caller,liar,reader,reader:2]   (a style may have a skill of its own)
+// bun tools/poker/balance.mjs [tournaments] [skill] [rock,hunter,caller,liar,reader,reader:2]   (a style may have a skill of its own)
 import { build } from 'esbuild';
 const [n = 100, skill = 1, who = 'rock,hunter,caller,liar,reader,reader'] = process.argv.slice(2);
 const out = await build({ stdin: { contents: "export * from './src/poker/rules'; export * from './src/poker/bots';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });

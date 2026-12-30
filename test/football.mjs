@@ -1,5 +1,5 @@
 // The football: the rules on their own, then the page with a keyboard, on emulated phones and in every language.
-// Needs `node build.mjs --football` first. `rules`, `keys`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --football` first. `rules`, `keys`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

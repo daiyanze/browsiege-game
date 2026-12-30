@@ -1,5 +1,5 @@
 // The side-scrolling shooter: the rules on their own, then the page with keys and on an emulated phone.
-// Needs `node build.mjs --run` first. `rules`, `keys`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --run` first. `rules`, `keys`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
