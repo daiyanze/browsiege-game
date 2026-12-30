@@ -14,7 +14,7 @@ export const CALL_BOSS = 18;
 export const BOSS_EVERY = 4;
 
 export type Mode = 'rescue' | 'endless';
-export type BuildKind = 'wall' | 'spikes' | 'fire' | 'turret';
+export type BuildKind = 'wall' | 'spikes' | 'fire' | 'turret' | 'garden' | 'mill' | 'quarry' | 'catapult' | 'fan' | 'mender';
 export type GearKind = 'tool' | 'bow' | 'coat';
 export interface Cost { wood: number; stone: number }
 
@@ -23,7 +23,20 @@ export const BUILDS: Record<BuildKind, Cost & { hp: number }> = {
   spikes: { wood: 3, stone: 2, hp: 90 },
   fire: { wood: 6, stone: 3, hp: 80 },
   turret: { wood: 14, stone: 9, hp: 100 },
+  garden: { wood: 10, stone: 2, hp: 70 },
+  mill: { wood: 12, stone: 8, hp: 90 },
+  quarry: { wood: 16, stone: 4, hp: 90 },
+  catapult: { wood: 20, stone: 18, hp: 120 },
+  fan: { wood: 12, stone: 12, hp: 90 },
+  mender: { wood: 18, stone: 10, hp: 90 },
 };
+/** Every building has three levels. What it does, what it stands and what the step to the next one costs, as a multiple of the first. */
+export const TOP = 3;
+export const POWER = [1, 1.5, 2.2];
+export const TOUGH = [1, 1.8, 3];
+const STEP = [1.25, 2.25];
+/** The walls get stone and then more of it, so the step up asks for some. */
+export const upgrade = (k: BuildKind, level: number): Cost => ({ wood: Math.ceil(BUILDS[k].wood * STEP[level - 1]), stone: Math.ceil(Math.max(BUILDS[k].stone, 2) * STEP[level - 1]) });
 export const GEAR: Record<GearKind, Cost> = { tool: { wood: 10, stone: 8 }, bow: { wood: 16, stone: 6 }, coat: { wood: 8, stone: 18 } };
 export const BUILD_LIST = Object.keys(BUILDS) as BuildKind[];
 export const GEAR_LIST = Object.keys(GEAR) as GearKind[];
@@ -34,18 +47,31 @@ export const FULL = 250;
 export const MEAL = { fill: 22, heal: 5 };
 export const FIRE = { r: 125, heal: 4, slow: 0.62 };
 export const TURRET = { r: 270, every: 0.85, hit: 10 };
+/** Seconds for one piece of food, wood or stone. */
+export const MAKES: Partial<Record<BuildKind, ['food' | 'wood' | 'stone', number]>> = { garden: ['food', 17], mill: ['wood', 8], quarry: ['stone', 11] };
+export const CATAPULT = { r: 330, near: 70, every: 3.2, hit: 26, blast: 62 };
+export const FAN = { r: 130, slow: [0.68, 0.55, 0.42] };
+export const MENDER = { r: 150, hp: 5 };
 export const SPIKES = { hit: 26, wear: 9 };
 
-export const DINOS: Record<Dino, { hp: number; speed: number; r: number; bite: number; every: number; food: number; sees: number }> = {
-  scroll: { hp: 70, speed: 46, r: 26, bite: 0, every: 9, food: 7, sees: 0 },
+export const DINOS: Record<Dino, { hp: number; speed: number; r: number; bite: number; every: number; food: number; sees: number; smash?: number; flies?: true; shy?: true; spits?: number; shell?: number }> = {
+  scroll: { hp: 70, speed: 46, r: 26, bite: 0, every: 9, food: 7, sees: 0, shy: true },
   quick: { hp: 28, speed: 112, r: 13, bite: 7, every: 0.95, food: 2, sees: 150 },
   horn: { hp: 120, speed: 52, r: 23, bite: 20, every: 1.3, food: 6, sees: 0 },
-  cache: { hp: 620, speed: 66, r: 34, bite: 27, every: 1.5, food: 20, sees: 9999 },
+  crumb: { hp: 11, speed: 128, r: 8, bite: 3, every: 0.8, food: 1, sees: 120 },
+  plate: { hp: 95, speed: 40, r: 25, bite: 14, every: 1.4, food: 7, sees: 0 },
+  dome: { hp: 60, speed: 88, r: 16, bite: 11, every: 1.2, food: 3, sees: 110, smash: 2.4 },
+  flip: { hp: 24, speed: 122, r: 14, bite: 6, every: 1.1, food: 2, sees: 130, flies: true },
+  spit: { hp: 40, speed: 72, r: 16, bite: 8, every: 2, food: 3, sees: 190, spits: 185 },
+  tank: { hp: 170, speed: 42, r: 24, bite: 17, every: 1.6, food: 8, sees: 90, smash: 1.8, shell: 0.45 },
+  cache: { hp: 700, speed: 66, r: 34, bite: 27, every: 1.5, food: 20, sees: 9999, smash: 2.2 },
 };
-/** What the big one does to walls, compared with animals. */
-export const SMASH = 2.2;
-export const LEVELS = [{ bite: 0.65, many: 0.7 }, { bite: 1, many: 1 }, { bite: 1.35, many: 1.35 }];
+/** Who lives on the island by day, and how many of each. */
+export const HERDS: [Dino, number][] = [['scroll', 11], ['plate', 7], ['horn', 6], ['quick', 9], ['crumb', 12], ['dome', 4], ['flip', 5], ['spit', 3], ['tank', 2]];
+/** Who comes at night: from which night on, and how often compared with the others. */
+export const RAIDERS: [Dino, from: number, share: number][] = [['quick', 1, 5], ['crumb', 1, 4], ['flip', 2, 2], ['dome', 2, 2], ['spit', 3, 2], ['tank', 4, 1], ['horn', 4, 1]];
+export const LEVELS = [{ bite: 0.65, many: 0.7 }, { bite: 1, many: 1 }, { bite: 1.5, many: 1.5 }];
 export const MAST_HP = 420;
 
 /** How many come in a night. */
-export const pack = (night: number, level: number): number => Math.round((2 + night * 2.2) * LEVELS[level].many);
+export const pack = (night: number, level: number): number => Math.round((3 + night * 3.6) * LEVELS[level].many);

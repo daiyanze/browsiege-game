@@ -3,7 +3,7 @@ import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../engine';
 import { image } from '../content/image';
 import PICTURES from 'virtual:badger';
 import * as A from './art';
-import { BUILDS, BUILD_LIST, GEAR, GEAR_LIST, HZ, type BuildKind, type GearKind, type Mode } from './data';
+import { BUILDS, BUILD_LIST, GEAR, GEAR_LIST, HZ, TOP, upgrade, type BuildKind, type GearKind, type Mode } from './data';
 import { Stage } from './render';
 import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
@@ -32,13 +32,13 @@ let fastest = number(last.fastest);
 const save = () => keep('history', { mode, level, nights, fastest });
 
 // ---- what the player does ---------------------------------------------------------------------------
-type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 'shoot' | 'eat' | 'build' | 'stop';
+type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 'shoot' | 'eat' | 'build' | 'stop' | 'raise';
 const keys = new Keys<Act>(
-  { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'hit', KeyJ: 'hit', KeyK: 'shoot', KeyE: 'eat', KeyB: 'build', KeyX: 'stop' },
+  { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'hit', KeyJ: 'hit', KeyK: 'shoot', KeyE: 'eat', KeyB: 'build', KeyX: 'stop', KeyF: 'raise' },
   () => screen === 'play', () => { if (touch) setTouch(false); },
 );
 const thumbs = new Thumbs<Act>($('pad'), $('stick'), () => sound.wake(), 46, 0.5);
-const pad = new Pad<Act>({ south: 'hit', west: 'hit', r2: 'shoot', r1: 'shoot', east: 'stop', l1: 'eat', l2: 'eat', north: 'build', left: 'left', right: 'right', up: 'up', down: 'down' }, () => screen === 'play', (lost) => {
+const pad = new Pad<Act>({ south: 'hit', west: 'raise', r2: 'shoot', r1: 'shoot', east: 'stop', l1: 'eat', l2: 'eat', north: 'build', left: 'left', right: 'right', up: 'up', down: 'down' }, () => screen === 'play', (lost) => {
   if (pad.active) { sound.wake(); if (touch) setTouch(false); }
   document.body.classList.toggle('gamepad', pad.active);
   pad.caps();
@@ -55,7 +55,7 @@ onPress((e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') { if (e.code === 'Escape' && sim.plan) sim.choose(null); else pause(); } else if (screen === 'paused' || screen === 'shop') go(); }
   else if (e.code === 'KeyM') sound.muted = !sound.muted;
   else if (screen === 'shop' && e.code === 'KeyB') go();
-  else if (screen === 'play' || screen === 'shop') { const n = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (n) pick(THINGS[+n[1] - 1]); }
+  else if (screen === 'play' || screen === 'shop') { const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (n) pick(BUILD_LIST[(+n[1] + 9) % 10]); }
   else if (screen === 'title' && e.code === 'Enter' && document.activeElement === document.body) start();
 });
 /** The arrow keys go from button to button in every panel, like the cross of a gamepad. */
@@ -84,6 +84,7 @@ function read(): Input {
   i.shoot = down('shoot') && !sim.plan;
   // While something is in hand, the button for eating puts it away on a phone.
   if (sim.plan && (hit('stop') || (held.has('eat') && !before.has('eat')))) { sim.choose(null); sound.play('pick'); } else i.eat = hit('eat');
+  i.up = hit('raise');
   if (hit('build')) openShop = true;
   before = held;
   keys.flush(); pad.flush();
@@ -97,7 +98,7 @@ let openShop = false;
 const THINGS: (BuildKind | GearKind)[] = [...BUILD_LIST, ...GEAR_LIST];
 const cost = (k: BuildKind | GearKind) => (k in GEAR ? GEAR[k as GearKind] : BUILDS[k as BuildKind]);
 function pick(k: BuildKind | GearKind): void {
-  if (k in GEAR && sim.gear[k as GearKind]) return;
+  if (!k || (k in GEAR && sim.gear[k as GearKind])) return;
   if (!sim.choose(k)) { sound.play('no'); news(T.say.poor); return; }
   fresh = true;
   if (k in GEAR) { stage.events(sim.events.splice(0), sim); sound.play('built'); news(T.things[k][0]); } else sound.play('pick');
@@ -161,7 +162,8 @@ function tell(): void {
     case 'swing': break;
     case 'none': sound.play('no'); news(e.n ? T.say.noWood : T.say.noFood); break;
     case 'full': news(T.say.full); break;
-    case 'poor': sound.play('no'); news(sim.plan && !sim.can(BUILDS[sim.plan]) ? T.say.poor : T.say.noRoom); break;
+    case 'top': sound.play('no'); news(T.topLevel); break;
+    case 'poor': sound.play('no'); news(e.what === 'upgrade' ? T.say.poor : sim.plan && !sim.can(BUILDS[sim.plan]) ? T.say.poor : T.say.noRoom); break;
     case 'starve': sound.play('no'); news(T.say.hungry); break;
     case 'night': sound.play('night'); news(T.say.night, 3.5); break;
     case 'day': sound.play('day'); news(T.say.day); break;
@@ -177,7 +179,7 @@ function tell(): void {
 const shown: Record<string, string> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
 function width(id: string, k: number): void { const w = `${Math.round(Math.max(0, k) * 100)}%`; if (shown[id] !== w) $(id).style.width = shown[id] = w; }
-const hand = (key: string, button: 'south' | 'l1' | 'north', word: string) => (touch ? `“${word}”` : pad.active ? pad.cap(button) : key);
+const hand = (key: string, button: 'south' | 'l1' | 'north' | 'west', word: string) => (touch ? `“${word}”` : pad.active ? pad.cap(button) : key);
 function hud(dt: number): void {
   const { me, bag } = sim;
   width('hp', me.hp / 100); width('full', me.full / 100);
@@ -188,6 +190,10 @@ function hud(dt: number): void {
   put('goal', sim.set.mode === 'endless' ? '' : sim.call >= 0 ? `${T.mast} ${Math.max(0, Math.ceil((mast!.hp / mast!.max) * 100))}%` : sim.parts.some((p) => p.at === 'hand') ? T.bring : T.parts(sim.parts.filter((p) => p.at === 'mast').length));
   document.body.classList.toggle('planning', !!sim.plan);
   document.body.classList.toggle('archer', sim.gear.bow);
+  const w = sim.plan ? undefined : sim.facing(), more = !!w && w.level < TOP;
+  document.body.classList.toggle('raising', more);
+  $('b-raise').classList.toggle('dear', more && !sim.can(upgrade(w!.kind as BuildKind, w!.level)));
+  stage.hint = touch ? '↑' : pad.active ? pad.cap('west') : 'F';
   put('l-hit', sim.plan ? T.put : ''); put('l-eat', sim.plan ? '✕' : '');
   put('p-what', sim.plan ? T.things[sim.plan][0] : '');
   if ((newsIn -= dt) <= 0) $('news').textContent = '';
@@ -195,7 +201,7 @@ function hud(dt: number): void {
   if ((tipIn -= dt) <= 0) {
     const more = tip < T.tips.length && !(tip === 1 && sim.set.mode === 'endless');
     $('tip').hidden = !more || !!sim.plan;
-    if (more) $('tip').textContent = T.tips[tip].replace('{hit}', touch ? `“${T.chop}”` : pad.active ? pad.cap('south') : T.space).replace('{eat}', hand('E', 'l1', T.eat)).replace('{build}', hand('B', 'north', T.build));
+    if (more) $('tip').textContent = T.tips[tip].replace('{hit}', touch ? `“${T.chop}”` : pad.active ? pad.cap('south') : T.space).replace('{eat}', hand('E', 'l1', T.eat)).replace('{build}', hand('B', 'north', T.build)).replace('{raise}', hand('F', 'west', T.raise));
     tip++;
     tipIn = more ? 7 : tip > T.tips.length ? 1e9 : 0;
   }
@@ -234,9 +240,8 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-l]')) el.setAttri
 void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await image(src)] as const)).then((all) => {
   stage = new Stage($<HTMLCanvasElement>('stage'), Object.fromEntries(all));
   const icon = (p: A.Pic) => { const c = document.createElement('canvas'); c.width = p.w; c.height = p.h; c.getContext('2d')!.drawImage(p.img, 0, 0); return c; };
-  const art = { wall: A.wall, spikes: A.spikes, fire: () => A.fire(0), turret: A.turret, tool: () => A.gear('tool'), bow: () => A.gear('bow'), coat: () => A.gear('coat') };
   for (const el of document.querySelectorAll<HTMLElement>('[data-i]')) el.prepend(icon(el.dataset.i === 'tool' || el.dataset.i === 'bow' ? A.gear(el.dataset.i) : A.good(el.dataset.i as A.Good)));
-  for (const k of ['quick', 'cache', 'scroll'] as A.Dino[]) $('show').append(icon(A.dino(k)[0]));
+  for (const k of ['crumb', 'quick', 'spit', 'cache', 'plate', 'scroll'] as A.Dino[]) $('show').append(icon(A.dino(k)[0]));
   $('things').replaceChildren(...THINGS.map((k, n) => {
     const b = document.createElement('button');
     b.dataset.kind = k;
@@ -244,8 +249,8 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
     const c = document.createElement('span'); c.className = 'cost';
     for (const g of ['wood', 'stone'] as const) if (cost(k)[g]) c.append(icon(A.good(g)), text('i', '', `${cost(k)[g]}`));
     const words = document.createElement('span'); words.className = 'what'; words.append(text('b', '', T.things[k][0]), text('small', '', T.things[k][1]));
-    const pic = document.createElement('span'); pic.className = 'pic'; pic.append(icon(art[k]()));
-    b.append(pic, words, c, text('span', 'has', T.owned), text('kbd', 'pc', `${n + 1}`));
+    const pic = document.createElement('span'); pic.className = 'pic'; pic.append(icon(k in GEAR ? A.gear(k as GearKind) : A.house(k as BuildKind, 1)));
+    b.append(pic, words, c, text('span', 'has', T.owned), ...(n < 10 ? [text('kbd', 'pc', `${(n + 1) % 10}`)] : []));
     b.addEventListener('click', () => { sound.wake(); pick(k); });
     return b;
   }));

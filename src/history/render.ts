@@ -1,13 +1,14 @@
 // Draws the island. The ground is made once, small, and drawn large, so that its pixels match those of the figures.
 import { Bits, Camera, fillWindow, words } from '../engine';
 import * as A from './art';
-import { BUILDS, CELL, DINOS, FIRE, H, TURRET, W } from './data';
+import { BUILDS, BUILD_LIST, CATAPULT, CELL, DINOS, FAN, FIRE, H, MENDER, TOP, TURRET, W, upgrade, type BuildKind } from './data';
 import { RAFT, SAND, shore } from './land';
 import type { Beast, Event, Sim } from './sim';
 import { T } from './words';
 
 const STEP = 4;
 const INK = '#1d1230';
+const RANGE: Partial<Record<BuildKind, number>> = { turret: TURRET.r, fire: FIRE.r, catapult: CATAPULT.r, fan: FAN.r, mender: MENDER.r };
 type G = CanvasRenderingContext2D;
 
 export class Stage {
@@ -22,7 +23,7 @@ export class Stage {
   private was = new Map<number, { x: number; y: number }>();
   private me = { x: 0, y: 0 };
   private pics = {
-    tree: [0, 1].map(A.tree), stump: A.stump(), rock: [0, 1].map(A.rock), bush: [A.bush(false), A.bush(true)], wall: A.wall(), spikes: A.spikes(), fire: [0, 1, 2].map(A.fire), turret: A.turret(), mast: [0, 1, 2, 3].map(A.mast), part: A.part(), raft: A.raft(),
+    tree: [0, 1].map(A.tree), stump: A.stump(), rock: [0, 1].map(A.rock), bush: [A.bush(false), A.bush(true)], houses: Object.fromEntries(BUILD_LIST.map((k) => [k, [1, 2, 3].map((l) => (k === 'fire' ? [0, 1, 2] : [0]).map((n) => A.house(k, l, n)))])) as Record<BuildKind, A.Pic[][]>, goods: { wood: A.good('wood'), stone: A.good('stone'), food: A.good('food') }, mast: [0, 1, 2, 3].map(A.mast), part: A.part(), raft: A.raft(),
     beasts: Object.fromEntries((Object.keys(DINOS) as A.Dino[]).map((k) => { const r = A.dino(k); return [k, [r, r.map(A.flip)]]; })) as Record<A.Dino, A.Pic[][]>,
   };
   constructor(private c: HTMLCanvasElement, private badger: Record<string, HTMLImageElement>) { this.g = c.getContext('2d')!; this.fit(); }
@@ -45,6 +46,9 @@ export class Stage {
       case 'bitten': this.chips(e.x, e.y - 12, 4, '#bd844c'); break;
       case 'broke': this.chips(e.x, e.y - 12, 18, '#a9713f'); this.cam.shake(5); break;
       case 'built': this.chips(e.x, e.y, 8, '#e5c48a'); break;
+      case 'made': this.word(e.x, e.y - 44, '+1', e.what === 'wood' ? '#e5b47a' : e.what === 'stone' ? '#d8d4f0' : '#ffb08a'); break;
+      case 'blast': this.chips(e.x, e.y - 4, e.what === 'stone' ? 14 : 6, e.what === 'stone' ? '#bcb8d8' : '#a77bf0'); if (e.what === 'stone') this.cam.shake(3); break;
+      case 'upgrade': this.chips(e.x, e.y - 20, 20, '#ffd35c'); this.word(e.x, e.y - 76, T.level2('', e.n!).trim(), '#ffd35c'); break;
       case 'repair': this.word(e.x, e.y - 34, '+', '#8ff0c0'); break;
       case 'hurt': this.cam.shake(4); this.chips(sim.me.x, sim.me.y - 20, 5, '#e8506a'); break;
       case 'boss': this.cam.shake(12); break;
@@ -87,7 +91,7 @@ export class Stage {
     const fixed = sim.parts.filter((p) => p.at === 'mast').length;
     for (const w of sim.builds) if (seen(w.x, w.y, 120)) list.push([w.kind === 'spikes' ? w.y - 6 : w.y + 14, () => {
       const foot = w.y + 16;
-      if (w.kind === 'mast') put(pics.mast[fixed], w.x, foot + 8, 0.36); else if (w.kind === 'fire') put(pics.fire[Math.floor(this.time * 8 + w.id) % 3], w.x, foot); else put(pics[w.kind], w.x, foot);
+      if (w.kind === 'mast') put(pics.mast[fixed], w.x, foot + 8, 0.36); else { const all = pics.houses[w.kind][w.level - 1]; put(all[Math.floor(this.time * 8 + w.id) % all.length], w.x, foot); }
       if (w.hp < w.max) this.bar(w.x, foot + 5, 32, w.hp / w.max, '#8ff0c0');
       if (w.kind === 'mast' && sim.call >= 0) for (let k = 0; k < 3; k++) { const q = (this.time * 0.8 + k / 3) % 1; g.strokeStyle = `rgba(92,240,138,${1 - q})`; g.lineWidth = 3; g.beginPath(); g.arc(w.x, foot - 124, 8 + q * 46, -2.6, -0.5); g.stroke(); }
     }]);
@@ -96,25 +100,47 @@ export class Stage {
     list.sort((a, b) => a[0] - b[0]);
     for (const [, fn] of list) fn();
     g.fillStyle = '#fff6df';
-    for (const a of sim.shots) { g.save(); g.translate(a.x, a.y - 8); g.rotate(Math.atan2(a.vy, a.vx)); g.fillStyle = INK; g.fillRect(-13, -2.5, 25, 5); g.fillStyle = '#fff6df'; g.fillRect(-12, -1.5, 18, 3); g.fillStyle = '#ffd35c'; g.fillRect(6, -1.5, 5, 3); g.restore(); }
-    if (sim.plan) this.plan(sim);
+    for (const a of sim.shots) {
+      if (a.kind === 'arrow') { g.save(); g.translate(a.x, a.y - 8); g.rotate(Math.atan2(a.vy, a.vx)); g.fillStyle = INK; g.fillRect(-13, -2.5, 25, 5); g.fillStyle = '#fff6df'; g.fillRect(-12, -1.5, 18, 3); g.fillStyle = '#ffd35c'; g.fillRect(6, -1.5, 5, 3); g.restore(); continue; }
+      // These fly high and have a shadow below them.
+      const up = Math.sin(Math.PI * (a.left / a.of)) * (a.kind === 'stone' ? 90 : 40) + 12, r = a.kind === 'stone' ? 8 : 5;
+      g.fillStyle = '#1d123055'; g.beginPath(); g.ellipse(a.x, a.y, r, r * 0.4, 0, 0, 7); g.fill();
+      g.fillStyle = INK; g.beginPath(); g.arc(a.x, a.y - up, r + 2, 0, 7); g.fill(); g.fillStyle = a.kind === 'stone' ? '#bcb8d8' : '#a77bf0'; g.beginPath(); g.arc(a.x, a.y - up, r, 0, 7); g.fill();
+    }
+    if (sim.plan) this.plan(sim); else { const w = sim.facing(), r = w && RANGE[w.kind as BuildKind]; if (w && r && this.hint) { g.strokeStyle = '#fff6df50'; g.lineWidth = 2; g.setLineDash([8, 7]); g.beginPath(); g.arc(w.x, w.y, r, 0, 7); g.stroke(); g.setLineDash([]); } }
     this.shade(sim, x0, y0, vw, vh, dt, mx, my);
     g.setTransform(s, 0, 0, s, Math.round(cam.ox + jx), Math.round(cam.oy + jy));
     this.bits.draw(g, dt);
     for (const b of sim.beasts) if (b.kind === 'cache') { this.bar(b.x, b.y - 128, 90, b.hp / b.top, '#e8506a'); words(g, T.boss, b.x, b.y - 140, 12, '#ffb0ba', INK); }
+    this.level(sim);
     this.arrows(sim, mx, my);
+  }
+  /** What the player presses to upgrade, or empty where nothing is said about it. */
+  hint = '';
+  /** Over the building in front of the player: what it is and what the next level costs. */
+  private level(sim: Sim): void {
+    const w = sim.facing();
+    if (!w || sim.plan || !this.hint || sim.phase !== 'play') return;
+    const { g } = this, kind = w.kind as BuildKind, y = w.y - 62;
+    words(g, T.level2(T.things[kind][0], w.level), w.x, y, 12, '#fff6df', INK);
+    if (w.level >= TOP) return words(g, T.topLevel, w.x, y + 15, 11, '#ffd35c', INK);
+    const c = upgrade(kind, w.level), all = (['wood', 'stone'] as const).filter((k) => c[k]);
+    let x = w.x - 14 - all.length * 17;
+    words(g, this.hint, x + 8, y + 16, 12, '#ffd35c', INK);
+    x += 22;
+    for (const k of all) { g.drawImage(this.pics.goods[k].img, x, y + 8, 15, 15); words(g, `${c[k]}`, x + 17, y + 16, 12, sim.bag[k] >= c[k] ? '#8ff0c0' : '#ff8a9a', INK, 'left'); x += 36; }
   }
   private bar(x: number, y: number, w: number, k: number, color: string): void { const { g } = this; g.fillStyle = INK; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = color; g.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, k)), 4); }
   private beast(b: Beast, x: number, y: number): void {
     const { g } = this;
-    const step = b.moving ? 1 + (Math.floor(this.time * (b.mood === 'calm' ? 4 : 9) + b.id) % 2) : 0;
+    const step = b.moving || DINOS[b.kind].flies ? 1 + (Math.floor(this.time * (b.mood === 'calm' ? 4 : 9) + b.id) % 2) : 0;
     const p = this.pics.beasts[b.kind][b.face > 0 ? 0 : 1][b.bite > 0 ? 3 : step];
-    const foot = y + 10;
-    g.fillStyle = '#1d123048'; g.beginPath(); g.ellipse(x, foot - 1, p.w * 0.32, p.w * 0.1, 0, 0, 7); g.fill();
+    const foot = y + 10 - (DINOS[b.kind].flies ? 26 + Math.sin(this.time * 5 + b.id) * 3 : 0);
+    g.fillStyle = '#1d123048'; g.beginPath(); g.ellipse(x, y + 9, p.w * 0.32, p.w * 0.1, 0, 0, 7); g.fill();
     if (b.hurt > 0) g.globalAlpha = 0.55;
     g.drawImage(p.img, x - p.ax, foot - p.ay - (step === 1 ? 1 : 0));
     g.globalAlpha = 1;
-    if (b.kind !== 'cache' && b.hp < b.top) this.bar(x, foot + 4, b.kind === 'quick' ? 26 : 44, b.hp / b.top, '#e8506a');
+    if (b.kind !== 'cache' && b.hp < b.top) this.bar(x, foot + 4, DINOS[b.kind].r < 18 ? 26 : 44, b.hp / b.top, '#e8506a');
   }
   private player(sim: Sim, x: number, y: number): void {
     const { g } = this, m = sim.me;
@@ -134,9 +160,9 @@ export class Stage {
     const { g, pics } = this, kind = sim.plan!, p = sim.ahead(), ok = sim.fits(p) && sim.can(BUILDS[kind]);
     g.fillStyle = ok ? '#5cf08a55' : '#e8506a66'; g.fillRect(p.x - CELL / 2, p.y - CELL / 2, CELL, CELL);
     g.strokeStyle = ok ? '#c9ffd8' : '#ffb0ba'; g.lineWidth = 2; g.strokeRect(p.x - CELL / 2 + 1, p.y - CELL / 2 + 1, CELL - 2, CELL - 2);
-    const r = kind === 'turret' ? TURRET.r : kind === 'fire' ? FIRE.r : 0;
+    const r = RANGE[kind];
     if (r) { g.strokeStyle = '#fff6df80'; g.setLineDash([8, 7]); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke(); g.setLineDash([]); }
-    const q = kind === 'fire' ? pics.fire[0] : pics[kind];
+    const q = pics.houses[kind][0][0];
     g.globalAlpha = 0.75; g.drawImage(q.img, p.x - q.ax, p.y + 16 - q.ay); g.globalAlpha = 1;
   }
   /** The night: a dark sheet with holes where there is light. Small, because it is soft anyway. */
@@ -156,7 +182,7 @@ export class Stage {
       m.fillStyle = q; m.fillRect(X - r * k, Y - r * k, r * 2 * k, r * 2 * k);
     };
     light(mx, my - 20, 130, 0.6);
-    for (const w of sim.builds) if (w.kind === 'fire') light(w.x, w.y, FIRE.r * 1.7 + Math.sin(this.time * 9 + w.id) * 5, 1); else if (w.kind === 'mast' && sim.call >= 0) light(w.x, w.y - 40, 150, 0.8);
+    for (const w of sim.builds) if (w.kind === 'fire') light(w.x, w.y, FIRE.r * (1.5 + w.level * 0.2) + Math.sin(this.time * 9 + w.id) * 5, 1); else if (w.kind === 'mast' && sim.call >= 0) light(w.x, w.y - 40, 150, 0.8);
     for (const b of sim.beasts) if (b.kind === 'cache') light(b.x, b.y - 50, 150, 0.6);
     const { g } = this;
     g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(n, 0, 0, this.c.width, this.c.height); g.imageSmoothingEnabled = false;

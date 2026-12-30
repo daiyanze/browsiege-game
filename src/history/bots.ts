@@ -1,12 +1,12 @@
 // A player for tests and for setting the numbers. It gathers by day, fetches a part when it is ready, and stays by its fire at night.
-import { BUILDS, DINOS, GEAR, type BuildKind, type GearKind } from './data';
+import { BUILDS, DINOS, GEAR, TOP, upgrade, type BuildKind, type GearKind } from './data';
 import { CAMP } from './land';
 import { idle, type Input, type Sim } from './sim';
 
 type At = { x: number; y: number };
 const near = (a: At, b: At) => Math.hypot(a.x - b.x, a.y - b.y);
 /** What it gets, in this order. `skill` 0 never builds, 1 does all of it. */
-const LIST: (GearKind | BuildKind)[] = ['tool', 'fire', 'turret', 'bow', 'turret', 'coat', 'turret', 'spikes', 'spikes', 'turret', 'spikes', 'spikes', 'turret', 'turret', 'turret', 'turret'];
+const LIST: (GearKind | BuildKind)[] = ['tool', 'fire', 'turret', 'bow', 'garden', 'turret', 'coat', 'mill', 'quarry', 'turret', 'spikes', 'catapult', 'spikes', 'fan', 'turret', 'mender', 'catapult', 'turret', 'spikes', 'turret'];
 
 export class Bot {
   private done = 0;
@@ -50,6 +50,11 @@ export class Bot {
       if (sim.fits(ahead) && near(ahead, CAMP) < 125) { i.place = true; this.done++; } else { i.x = Math.cos(a) * 0.6; i.y = Math.sin(a) * 0.6; }
       return i;
     }
+    // Everything on the list stands: make what shoots better, then the rest.
+    if (this.skill && !want && !sim.dark) {
+      const w = sim.builds.filter((b) => b.kind !== 'mast' && b.level < TOP).sort((a, b) => +(b.kind === 'turret') - +(a.kind === 'turret') || a.level - b.level)[0];
+      if (w && sim.can(upgrade(w.kind as BuildKind, w.level))) { if (sim.facing() === w) i.up = true; else walk(w, 6); return i; }
+    }
     sim.choose(null);
     if (sim.dark && sim.left > 4 && this.skill) {
       const broken = sim.builds.find((b) => b.hp < b.max - 25);
@@ -59,7 +64,7 @@ export class Bot {
     }
     const part = sim.parts.filter((p) => p.at === 'land').sort((a, b) => near(a, CAMP) - near(b, CAMP))[0];
     const fetched = sim.parts.length - sim.parts.filter((p) => p.at === 'land').length;
-    if (part && (!this.skill || (this.done >= [3, 5, 9][fetched] && sim.left > 38)) && me.hp > 60) { walk(part); return i; }
+    if (part && (!this.skill || (this.done >= [4, 7, 11][fetched] && sim.left > 38)) && me.hp > 60) { walk(part); return i; }
     const kind = bag.food < 4 ? 'bush' : cost && bag.stone < cost.stone ? 'rock' : 'tree';
     const node = sim.nodes.filter((n) => n.kind === kind && n.left > 0).sort((a, b) => near(a, me) + near(a, CAMP) * 0.4 - near(b, me) - near(b, CAMP) * 0.4)[0];
     if (node) { walk(node, node.r + 22); if (near(me, node) < node.r + 34) i.hit = true; }

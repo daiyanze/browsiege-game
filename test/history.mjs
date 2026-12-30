@@ -14,12 +14,12 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 
 if (part('rules')) {
   const bundle = await build({ stdin: { contents: "export * from './src/history/sim';export * from './src/history/bots';export * from './src/history/land';export * from './src/history/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bot, idle, shore, CAMP, HZ, DAY, CALL } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+  const { Sim, Bot, idle, shore, CAMP, HZ, DAY, CALL, BUILD_LIST, DINOS, HERDS, TOP, upgrade } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
   const fresh = (more = {}) => { const s = new Sim({ seed: 3, mode: 'rescue', level: 1, ...more }); s.beasts = []; return s; };
   const go = (s, input = {}, n = 1) => { const all = []; for (let i = 0; i < n; i++) { s.step({ ...idle(), ...input }); all.push(...s.events); } return all; };
   {
     const bad = [];
-    for (let seed = 1; seed <= 40; seed++) { const s = new Sim({ seed, mode: 'rescue', level: 1 }); if (s.nodes.length < 180 || s.parts.length !== 3 || [...s.nodes, ...s.parts].some((p) => shore(p.x, p.y) > 0.9) || s.beasts.some((b) => b.kind === 'quick' && Math.hypot(b.x - s.me.x, b.y - s.me.y) < 400)) bad.push(seed); }
+    for (let seed = 1; seed <= 40; seed++) { const s = new Sim({ seed, mode: 'rescue', level: 1 }); if (s.nodes.length < 180 || s.parts.length !== 3 || [...s.nodes, ...s.parts].some((p) => shore(p.x, p.y) > 0.9) || s.beasts.some((b) => DINOS[b.kind].sees && Math.hypot(b.x - s.me.x, b.y - s.me.y) < 400)) bad.push(seed); }
     check('40 islands: everything on land, nobody dangerous at the camp', !bad.length, bad.join());
   }
   {
@@ -48,6 +48,26 @@ if (part('rules')) {
     let boss = false; for (let i = 0; i < CALL * HZ + 10; i++) { s.me.hp = 100; s.builds[0].hp = 420; s.step(); boss ||= s.beasts.some((b) => b.kind === 'cache'); }
     check('the big one comes, and then help', boss && s.phase === 'won');
   }
+  {
+    const s = new Sim({ seed: 3, mode: 'rescue', level: 1 }); check('nine kinds live on the island, more than 55 of them', new Set(s.beasts.map((b) => b.kind)).size === 9 && HERDS.length === 9 && Object.keys(DINOS).length === 10 && s.beasts.length > 55, `${s.beasts.length}`);
+    s.day = 6; s.left = 0.001; const kinds = new Set(); for (let i = 0; i < 40 * HZ; i++) { s.me.hp = 100; s.step(); s.beasts.forEach((b) => b.raid && kinds.add(b.kind)); } check('later nights bring a mix', kinds.size >= 5, [...kinds].join(' '));
+  }
+  {
+    // Each building of each level, alone in the middle of a meadow.
+    const set = (kind) => { const s = fresh(); s.nodes = []; s.me.a = 0; s.me.x = CAMP.x + 200; s.me.y = CAMP.y; s.bag = { wood: 999, stone: 999, food: 0 }; s.choose(kind); go(s, { place: true }); s.choose(null); return [s, s.builds.at(-1)]; };
+    const bad = []; for (const kind of BUILD_LIST) { const [s, w] = set(kind), hp = w.max; if (w.kind !== kind || w.level !== 1) bad.push(`${kind} not there`); const c = upgrade(kind, 1), wood = s.bag.wood; go(s, { up: true }); if (w.level !== 2 || w.max <= hp || s.bag.wood !== wood - c.wood) bad.push(`${kind} 2`); go(s, { up: true }); if (w.level !== TOP) bad.push(`${kind} 3`); const e = go(s, { up: true }); if (w.level !== TOP || !e.some((q) => q.e === 'top')) bad.push(`${kind} beyond`); }
+    check('all ten buildings go up to level 3 for a price, and no further', BUILD_LIST.length === 10 && !bad.length, bad.join());
+    { const [s, w] = set('wall'); s.bag.wood = 1; go(s, { up: true }); check('not without material', w.level === 1 && s.bag.wood === 1); }
+    const made = (kind, good, ups) => { const [s] = set(kind); for (let i = 0; i < ups; i++) go(s, { up: true }); const n = s.bag[good]; for (let i = 0; i < 60 * HZ; i++) { s.beasts = []; s.step(); } return s.bag[good] - n; };
+    for (const [kind, good] of [['garden', 'food'], ['mill', 'wood'], ['quarry', 'stone']]) { const a = made(kind, good, 0), b = made(kind, good, 2); check(`${kind} makes ${good}, more at level 3`, a > 2 && b > a * 1.7, `${a} and ${b} a minute`); }
+    const hurt = (kind, foe, ups) => { const [s, w] = set(kind); for (let i = 0; i < ups; i++) go(s, { up: true }); s.me.x = w.x - 140; const b = s.beast(foe, w.x + 200, w.y, { raid: true, mood: 'hunt', hp: 1000 }); go(s, {}, 6 * HZ); return 1000 - b.hp; };
+    check('a crossbow hits harder at level 3', hurt('turret', 'plate', 2) > hurt('turret', 'plate', 0) * 1.8); check('and a shell keeps much of it off', hurt('turret', 'tank', 0) < hurt('turret', 'plate', 0) * 0.6);
+    check('a catapult hits those on the ground and nobody in the air', hurt('catapult', 'plate', 0) > 20 && hurt('catapult', 'flip', 0) === 0);
+    const way = (fan) => { const [s, w] = set('fan'); if (!fan) s.builds.pop(); s.me.x = w.x - 300; const b = s.beast('plate', w.x + 110, w.y + 60, { raid: true, mood: 'hunt' }), x = b.x; go(s, {}, HZ); return x - b.x; }; check('a fan slows them', way(true) < way(false) * 0.8);
+    { const [s, w] = set('mender'); s.builds.push({ id: 999, kind: 'wall', x: w.x + 80, y: w.y, hp: 20, max: 130, wait: 0, level: 1 }); go(s, {}, 4 * HZ); check('a repair hut mends the wall beside it', s.builds.at(-1).hp > 35); }
+    { const [s, w] = set('wall'); s.me.x = w.x - 90; const b = s.beast('flip', w.x + 60, w.y, { raid: true, mood: 'hunt' }); go(s, {}, HZ); check('one that flies passes over a wall', b.x < w.x && w.hp === w.max); }
+    { const s = fresh(); s.nodes = []; const b = s.beast('spit', s.me.x + 150, s.me.y, { raid: true, mood: 'hunt' }), hp = s.me.hp; go(s, {}, 3 * HZ); check('one that spits keeps its distance and hits whoever stands still', s.me.hp < hp && b.x > s.me.x + 120); }
+  }
   { const s = fresh(); s.parts.forEach((p) => (p.at = 'mast')); s.call = 50; s.builds[0].hp = 0; go(s); check('without the mast all is lost', s.phase === 'lost'); }
   {
     const play = (seed, mode = 'rescue') => { const s = new Sim({ seed, mode, level: 1 }), b = new Bot(1); while (s.phase === 'play' && s.tick < 15 * 60 * HZ && !(mode === 'endless' && s.day > 4)) s.step(b.read(s)); return s; };
@@ -62,6 +82,7 @@ if (part('page') || part('words')) {
   const wrong = [];
   const open = async (options, at = url, before) => { const { defaultBrowserType, ...o } = options; const c = await browser.newContext(o); const page = await c.newPage(); page.on('pageerror', (e) => wrong.push(String(e))); const more = before && await before(page); await page.goto(at); await page.waitForFunction(() => globalThis.island?.screen === 'title' && document.querySelector('#things button')); return [c, page, more]; };
   const state = (page) => page.evaluate(() => { const { sim, screen } = island; return { screen, x: sim?.me.x, y: sim?.me.y, plan: sim?.plan, builds: sim?.builds.length, wood: sim?.bag.wood, food: sim?.bag.food, full: sim?.me.full, bow: sim?.gear.bow, shots: sim?.shots.length, mode: sim?.set.mode, level: sim?.set.level }; });
+  const level = (page) => page.evaluate(() => island.sim.builds.at(-1).level);
   /** Nobody around, plenty of everything, and a tree to the right. */
   const calm = (page) => page.evaluate(() => { const { sim } = island; sim.beasts = []; Object.assign(sim.bag, { wood: 60, stone: 60, food: 5 }); sim.me.full = 50; sim.nodes = []; });
 
@@ -75,7 +96,9 @@ if (part('page') || part('words')) {
       await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); s = await state(page); check('arrows and Enter choose what to build', s.plan === 'spikes' && s.screen === 'play', s.plan);
       const n = s.builds; await page.waitForTimeout(80); await page.keyboard.press('Space'); await page.waitForTimeout(80); s = await state(page); check('Space puts it down', s.builds === n + 1);
       await page.keyboard.press('x'); await page.waitForTimeout(60); check('X puts it away', (await state(page)).plan === null);
-      await page.keyboard.press('6'); await page.keyboard.down('k'); await page.waitForTimeout(150); s = await state(page); await page.keyboard.up('k'); check('a bow by number, and it shoots', s.bow && s.shots > 0);
+      await page.keyboard.press('f'); await page.waitForTimeout(80); check('F upgrades it', (await level(page)) === 2); await page.screenshot({ path: 'test/out/history-upgrade.png' });
+      await page.keyboard.press('0'); await page.waitForTimeout(40); check('the numbers choose, 0 is the tenth', (await state(page)).plan === 'mender'); await page.keyboard.press('x'); await page.waitForTimeout(60);
+      await page.keyboard.press('b'); await page.waitForFunction(() => island.screen === 'shop'); await page.click('[data-kind=bow]'); await page.keyboard.down('k'); await page.waitForTimeout(150); s = await state(page); await page.keyboard.up('k'); check('a bow from the list, and it shoots', s.bow && s.shots > 0);
       const f = s.full; await page.keyboard.press('e'); await page.waitForTimeout(60); check('E eats', (await state(page)).full > f + 10);
       await page.keyboard.press('Escape'); check('Escape pauses', (await state(page)).screen === 'paused'); await page.keyboard.press('Escape'); check('and goes on', (await state(page)).screen === 'play');
       await page.evaluate(() => { island.sim.day = 6; island.sim.me.hp = 0; }); await page.waitForFunction(() => island.screen === 'done'); check('the end tells how many nights', /5/.test(await page.textContent('#mark')), await page.textContent('#mark'));
@@ -86,7 +109,7 @@ if (part('page') || part('words')) {
       await pad.press('up'); check('gamepad: its names are on the title', /✕/.test(await page.textContent('#title .keys')) && (await pad.focus()) === 'start', await pad.focus());
       await pad.press('south'); await calm(page); let s = await state(page); const at = s.x; await pad.stick(1, 0, false, 15); await pad.stick(0, 0); s = await state(page); check('a gamepad starts and walks', s.screen === 'play' && s.x > at + 15, `${Math.round(s.x - at)}`);
       await pad.press('north'); check('its upper button opens what to build', (await state(page)).screen === 'shop'); await pad.press('right'); await pad.press('south'); s = await state(page); check('the cross chooses', s.plan === 'spikes', s.plan);
-      const n = s.builds; await pad.press('south'); check('the lower button puts it down', (await state(page)).builds === n + 1); await pad.press('east'); check('the right one puts it away', (await state(page)).plan === null);
+      const n = s.builds; await pad.press('south'); check('the lower button puts it down', (await state(page)).builds === n + 1); await pad.press('east'); check('the right one puts it away', (await state(page)).plan === null); await pad.press('west'); check('the left one upgrades it', (await level(page)) === 2);
       const f = (await state(page)).full; await pad.press('l1'); check('L1 eats', (await state(page)).full > f + 10);
       await pad.press('menu'); check('and pauses', (await state(page)).screen === 'paused'); await pad.press('east'); check('and back', (await state(page)).screen === 'play'); await pad.unplug(); check('unplugging pauses', (await state(page)).screen === 'paused'); await c.close();
     }
@@ -98,7 +121,7 @@ if (part('page') || part('words')) {
       let s = await state(page); check(`${name}: a thumb walks while the other hits`, s.x > at.x + 15 && await page.evaluate(() => island.sim.me.wait > 0), `${Math.round(s.x - at.x)}`); await send('touchEnd');
       const press = async (b) => { const p = await spot(b, 3); await send('touchStart', p); await page.waitForTimeout(60); await send('touchEnd'); await page.waitForTimeout(80); };
       await press('b-build'); check(`${name}: "build" opens the list`, (await state(page)).screen === 'shop'); await page.tap('#things button:nth-child(3)'); s = await state(page); await page.waitForTimeout(100); const n = s.builds; await press('b-hit'); const t = await state(page); check(`${name}: chosen and put down`, s.plan === 'fire' && t.builds === n + 1, `${s.plan} ${t.builds - n}`);
-      await page.screenshot({ path: `test/out/history-${name}.png` }); await press('b-eat'); check(`${name}: put away`, (await state(page)).plan === null); const f = (await state(page)).full; await press('b-eat'); check(`${name}: and eaten`, (await state(page)).full > f + 10);
+      await page.screenshot({ path: `test/out/history-${name}.png` }); await press('b-eat'); check(`${name}: put away`, (await state(page)).plan === null); await press('b-raise'); check(`${name}: upgraded`, (await level(page)) === 2); await page.screenshot({ path: `test/out/history-${name}.png` }); const f = (await state(page)).full; await press('b-eat'); check(`${name}: and eaten`, (await state(page)).full > f + 10);
       await page.tap('#pause'); check(`${name}: paused`, (await state(page)).screen === 'paused'); await c.close();
     }
     {
@@ -119,8 +142,8 @@ if (part('page') || part('words')) {
         const see = async (where, what, all = true) => cut.push(...(await page.evaluate(([what, all]) => { const list = [...document.querySelectorAll(what)].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none').map((e) => [e.id || e.textContent.trim().slice(0, 20), e.getBoundingClientRect(), e]); const bad = []; for (const [n, r, e] of list) { if (r.left < -1 || r.right > innerWidth + 1 || (all && (r.top < -1 || r.bottom > innerHeight + 1))) bad.push(`${n} off`); if (e.matches('button,a,[data-b]') && (r.height < 42 || r.width < 42)) bad.push(`${n} small`); if (e.scrollWidth > e.clientWidth + 2) bad.push(`${n} text`); } for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const [a, p] = list[i], [b, q] = list[j]; const round = list[i][2].matches('[data-b]') && list[j][2].matches('[data-b]'); if (round ? Math.hypot(p.x + p.width / 2 - q.x - q.width / 2, p.y + p.height / 2 - q.y - q.height / 2) < (p.width + q.width) / 2 : p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad.push(`${a} on ${b}`); } return bad; }, [what, all])).map((b) => `${tag} ${where}: ${b}`));
         if (phone) await page.touchscreen.tap(3, 3);
         await see('title', '#title button,#title a'); await page.click('#start');
-        await page.evaluate(() => { const { sim } = island; sim.beasts = []; sim.gear.bow = true; Object.assign(sim.bag, { wood: 188, stone: 166, food: 44 }); sim.parts[0].at = 'hand'; }); await page.waitForTimeout(150);
-        await see('island', '#me,#mid,#bag,#pause,#pad [data-b]'); await page.evaluate(() => { island.sim.call = 88; }); await page.waitForTimeout(100); await see('call', '#me,#mid,#bag,#pause');
+        await page.evaluate(() => { const { sim } = island; sim.beasts = []; sim.gear.bow = true; Object.assign(sim.bag, { wood: 188, stone: 166, food: 44 }); sim.parts[0].at = 'hand'; sim.nodes = []; sim.builds.push({ id: 999, kind: 'turret', x: sim.me.x + 40, y: sim.me.y, hp: 90, max: 100, wait: 0, level: 1 }); }); await page.waitForTimeout(150);
+        await see('island', '#me,#mid,#bag,#pause,#pad [data-b],#stick'); await page.evaluate(() => { island.sim.call = 88; }); await page.waitForTimeout(100); await see('call', '#me,#mid,#bag,#pause');
         await page.waitForTimeout(1700); await see('tip', '#mid,#tip,#news,#pad [data-b]'); if (tag === '320x568' || tag === '568x320') await page.screenshot({ path: `test/out/history-${lang}-${tag}.png` });
         if (await page.evaluate(() => island.screen !== 'play')) cut.push(`${tag}: not playing`);
         await page.click('#pause'); await see('pause', '#paused button,#paused a'); await page.click('#on'); await page.keyboard.press('b'); await page.waitForFunction(() => island.screen === 'shop'); await see('shop', '#things button', false); await see('shop', '#shop h2,#shut,#have');

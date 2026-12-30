@@ -75,7 +75,7 @@ const limb = (g: Ctx, color: string, pts: number[], from: number, to: number) =>
 const eye = (g: Ctx, x: number, y: number, iris: string, big = 3) => { box(g, '#fff6df', x, y, big + 1, big); box(g, iris, x + 1, y, big, big); box(g, INK, x + 2, y, big - 1, big); };
 
 // step: 0 stands, 1 and 2 are the two ends of a stride. bite: the mouth is open.
-export type Dino = 'scroll' | 'quick' | 'horn' | 'cache';
+export type Dino = 'scroll' | 'quick' | 'horn' | 'crumb' | 'plate' | 'dome' | 'flip' | 'spit' | 'tank' | 'cache';
 
 /** Small, runs in packs. An arrow for a crest, stripes that point forward. */
 function quick(g: Ctx, step: number, bite: boolean) {
@@ -131,6 +131,100 @@ function horn(g: Ctx, step: number, bite: boolean) {
   eye(g, 67, 32 + d, '#e8506a');
 }
 
+/** Tiny, in swarms: crumbs that a biscuit left behind. Spotted like one, with a bite out of its crest. */
+function crumb(g: Ctx, step: number, bite: boolean) {
+  const s = [0, 3, -3][step];
+  limb(g, '#a86a3a', [17, 15, 8, 15, 2, 8 + step], 3, 1);
+  for (const [x, k] of [[16, -s], [21, s]]) box(g, '#a86a3a', x + k, 20, 3, 6);
+  oval(g, '#e0a55e', 19, 16, 8, 6);
+  limb(g, '#e0a55e', [24, 14, 28, 12, 28, 8], 4, 3);
+  oval(g, '#e0a55e', 30, 8, 6, 5);
+  if (bite) poly(g, '#8e1f4a', 31, 9, 37, 6, 37, 13);
+  for (const [x, y] of [[14, 14], [19, 18], [21, 12], [25, 16]]) box(g, '#5b3425', x, y, 2, 2);
+  oval(g, '#7a4fd0', 26, 4, 3, 3);
+  eye(g, 29, 5, '#e8506a', 2);
+}
+
+/** Grazes. Its back carries a row of open tabs. */
+function plate(g: Ctx, step: number, bite: boolean) {
+  const s = [0, 4, -4][step], d = bite ? 4 : 0;
+  limb(g, '#a83f63', [26, 42, 12, 42, 3, 32], 10, 2);
+  for (const [x, y] of [[4, 30], [10, 35]]) poly(g, '#fff6df', x, y, x - 3, y - 9, x + 4, y - 2);
+  for (const [x, k] of [[28, -s], [56, s]]) box(g, '#8c3252', x + k, 48, 8, 15);
+  for (const [i, [x, y]] of [[18, 22], [30, 14], [43, 12], [56, 19]].entries()) { const c = ['#7a4fd0', '#3f8fe0', '#ffc94d', '#5cf08a'][i]; poly(g, c, x, y + 16, x + 2, y, x + 11, y, x + 13, y + 16); box(g, '#fff6df', x + 4, y + 3, 5, 2); }
+  oval(g, '#d9587f', 44, 40, 26, 14);
+  oval(g, '#ffc0cf', 46, 48, 20, 5);
+  for (const [x, k] of [[24, s], [51, -s]]) { box(g, '#d9587f', x + k, 46, 9, 17); box(g, '#ffc0cf', x + k, 61, 9, 2); }
+  limb(g, '#d9587f', [66, 42, 74, 44, 79, 45 + d], 8, 5);
+  oval(g, '#d9587f', 81, 45 + d, 8, 6);
+  poly(g, '#ffc0cf', 84, 42 + d, 91, 45 + d, 88, 50 + d, 82, 50 + d);
+  eye(g, 79, 41 + d, '#7a4fd0', 2);
+}
+
+/** Runs into things until they load. A round grey button for a skull, with an arrow going round on it. */
+function dome(g: Ctx, step: number, bite: boolean) {
+  const s = [0, 5, -5][step], d = bite ? 7 : 0;
+  limb(g, '#3c7a3a', [24, 32, 10, 30, 3, 22], 7, 2);
+  poly(g, '#3c7a3a', 28 - s, 34, 35 - s, 34, 34 - s, 48, 39 - s, 51, 28 - s, 51);
+  oval(g, '#6cbb4f', 30, 31, 14, 10, -0.3);
+  oval(g, '#d8f0a0', 34, 35, 9, 6, -0.3);
+  poly(g, '#6cbb4f', 24 + s, 34, 33 + s, 35, 31 + s, 47, 37 + s, 51, 25 + s, 51);
+  limb(g, '#6cbb4f', [38, 27, 45, 24, 47 + d, 18 + d], 7, 5);
+  oval(g, '#6cbb4f', 50 + d, 19 + d, 9, 7);
+  oval(g, '#e9e6f7', 48 + d, 11 + d, 11, 8);
+  oval(g, '#7a4fd0', 48 + d, 11 + d, 6, 5); oval(g, '#e9e6f7', 48 + d, 11 + d, 3.5, 2.6); poly(g, '#7a4fd0', 51 + d, 7 + d, 58 + d, 9 + d, 52 + d, 13 + d);
+  eye(g, 51 + d, 17 + d, '#ffb43a', 2);
+}
+
+/** Flies over every wall. Its wings are two pages being turned. */
+function flyer(g: Ctx, step: number, bite: boolean) {
+  const up = step === 1 ? -1 : 1, y = 34;
+  const wing = (c: string, x: number, k: number) => { poly(g, c, x, y, x - 24 * k, y - 20 * up, x - 6 * k, y - 23 * up, x + 12 * k, y); g.fillStyle = '#7a4fd0'; for (const q of [0.35, 0.6]) g.fillRect(x - 17 * k * q - 4, y - 20 * up * q - 1, 9, 2); };
+  wing('#b9d7ef', 40, -0.9);
+  limb(g, '#3f8fc0', [28, y, 18, y + 2, 10, y + 5], 4, 1);
+  oval(g, '#5fb4e0', 36, y, 11, 6);
+  wing('#f4fbff', 34, 1);
+  limb(g, '#5fb4e0', [44, y - 2, 50, y - 4, 53, y - 7], 4, 4);
+  oval(g, '#5fb4e0', 54, y - 8, 6, 5);
+  poly(g, '#ffb35c', 57, y - 11, 72, bite ? y - 11 : y - 7, 57, y - 5);
+  if (bite) poly(g, '#e08a35', 57, y - 6, 69, y - 1, 56, y - 3);
+  poly(g, '#7a4fd0', 52, y - 12, 41, y - 17, 50, y - 7);
+  eye(g, 53, y - 11, '#e8506a', 2);
+}
+
+/** Keeps away and forwards what it has: a frill like an envelope, and ink. */
+function spit(g: Ctx, step: number, bite: boolean) {
+  const s = [0, 5, -5][step];
+  limb(g, '#1f7f86', [26, 38, 12, 40, 3, 30], 7, 2);
+  poly(g, '#1f7f86', 30 - s, 40, 37 - s, 40, 36 - s, 54, 41 - s, 57, 30 - s, 57);
+  oval(g, '#35b3b0', 32, 36, 13, 9, -0.35);
+  oval(g, '#d5fff0', 36, 40, 8, 5, -0.35);
+  poly(g, '#35b3b0', 25 + s, 40, 34 + s, 40, 32 + s, 53, 38 + s, 57, 26 + s, 57);
+  const w = bite ? 15 : 10;
+  poly(g, '#fff0cf', 44 - w, 6, 44 + w, 6, 44 + w, 30, 44 - w, 30); poly(g, '#e8506a', 44 - w, 6, 44 + w, 6, 44, 19);
+  limb(g, '#35b3b0', [40, 32, 46, 28, 46, 20], 6, 4);
+  oval(g, '#35b3b0', 49, 17, 8, 6);
+  poly(g, '#35b3b0', 52, 13, 63, bite ? 13 : 16, 62, 21, 51, 22);
+  if (bite) oval(g, '#7a4fd0', 62, 19, 4, 4);
+  eye(g, 49, 13, '#ffe14a', 2);
+}
+
+/** Slow to load and hard to stop. A shell of grey bricks, and the bar on its tail that never fills. */
+function tank(g: Ctx, step: number, bite: boolean) {
+  const s = [0, 3, -3][step], d = bite ? 3 : 0;
+  limb(g, '#6b5a3c', [28, 36, 16, 38, 8, 30 - d], 8, 4);
+  box(g, '#fff6df', 0, 21 - d, 16, 10); box(g, '#7a4fd0', 2, 23 - d, 5, 6);
+  for (const [x, k] of [[28, -s], [58, s]]) box(g, '#6b5a3c', x + k, 42, 9, 11);
+  oval(g, '#c79d62', 46, 38, 27, 11);
+  for (const [x, k] of [[22, s], [52, -s]]) { box(g, '#c79d62', x + k, 42, 10, 11); box(g, '#f0d9a8', x + k, 51, 10, 2); }
+  oval(g, '#7d7899', 45, 30, 26, 15); box(g, '#c79d62', 18, 38, 54, 5);
+  for (const [y, xs] of [[17, [36, 47]], [24, [27, 38, 49, 60]], [31, [22, 33, 44, 55, 66]]] as [number, number[]][]) for (const x of xs) { box(g, '#bcb8d8', x - 4, y, 8, 5); box(g, '#e9e6f7', x - 4, y, 8, 1); }
+  for (const x of [24, 38, 52, 66]) poly(g, '#fff6df', x - 3, 41, x + 3, 41, x, 47);
+  oval(g, '#c79d62', 77, 36 + d, 10, 8);
+  poly(g, '#f0d9a8', 80, 34 + d, 89, 37 + d, 86, 43 + d, 79, 43 + d);
+  eye(g, 76, 32 + d, '#e8506a', 2);
+}
+
 /** The big one. Pages it has swallowed are stacked on its back. */
 function cache(g: Ctx, step: number, bite: boolean) {
   const s = [0, 8, -8][step];
@@ -158,7 +252,7 @@ function cache(g: Ctx, step: number, bite: boolean) {
 }
 
 const MAKE: Record<Dino, [number, number, number, number, (g: Ctx, s: number, b: boolean) => void]> = {
-  quick: [68, 46, 36, 43, quick], scroll: [112, 110, 54, 107, scroll], horn: [92, 62, 40, 59, horn], cache: [160, 121, 78, 118, cache],
+  quick: [68, 46, 36, 43, quick], scroll: [112, 110, 54, 107, scroll], horn: [92, 62, 40, 59, horn], crumb: [40, 30, 20, 26, crumb], plate: [96, 68, 44, 63, plate], dome: [70, 56, 32, 51, dome], flip: [76, 68, 36, 62, flyer], spit: [68, 62, 32, 57, spit], tank: [94, 58, 45, 53, tank], cache: [160, 121, 78, 118, cache],
 };
 /** Four pictures of each, facing right: standing, two steps, biting. */
 export function dino(kind: Dino): Pic[] {
@@ -187,29 +281,84 @@ export const bush = (ripe: boolean): Pic => pix(44, 34, 22, 30, (g) => {
   for (const [x, y, r] of [[12, 18, 7], [30, 18, 7], [21, 11, 9]]) oval(g, '#5cb558', x, y, r, r * 0.7);
   if (ripe) for (const [x, y] of [[9, 19], [17, 12], [25, 21], [33, 17], [26, 10], [16, 23]]) { box(g, '#e8506a', x, y, 4, 4); box(g, '#ffb0ba', x, y, 2, 1); }
 });
-export const wall = (): Pic => pix(42, 46, 21, 40, (g) => {
-  for (const [i, x] of [2, 11, 20, 29].entries()) { poly(g, i % 2 ? '#a9713f' : '#bd844c', x, 40, x, 10, x + 4.5, 3 + (i % 2) * 2, x + 9, 10, x + 9, 40); box(g, '#8a5836', x + 7, 11, 2, 29); }
-  for (const y of [15, 29]) box(g, '#e5c48a', 1, y, 38, 4);
+// Buildings. Level 2 is trimmed with stone, level 3 with gold and carries a flag.
+const TRIM = ['', '#bcb8d8', '#ffd35c'];
+const base = (g: Ctx, level: number, x: number, y: number, w: number) => { if (level > 1) { box(g, TRIM[level - 1], x, y - 4, w, 5); for (let k = x + 5; k < x + w - 3; k += 9) box(g, level > 2 ? '#c98f2a' : '#7d7899', k, y - 4, 2, 5); } };
+const flag = (g: Ctx, level: number, x: number, y: number) => { if (level > 2) { box(g, '#fff6df', x, y, 2, 15); poly(g, '#e8506a', x + 2, y, x + 12, y + 4, x + 2, y + 8); } };
+const wall = (level: number): Pic => pix(42, 46, 21, 40, (g) => {
+  if (level === 1) {
+    for (const [i, x] of [2, 11, 20, 29].entries()) { poly(g, i % 2 ? '#a9713f' : '#bd844c', x, 40, x, 10, x + 4.5, 3 + (i % 2) * 2, x + 9, 10, x + 9, 40); box(g, '#8a5836', x + 7, 11, 2, 29); }
+    for (const y of [15, 29]) box(g, '#e5c48a', 1, y, 38, 4);
+    return;
+  }
+  const [a, b, c] = level === 2 ? ['#948fb8', '#bcb8d8', '#6d6790'] : ['#5a4a86', '#8a78c0', '#3b2c62'];
+  box(g, a, 1, 10, 40, 30);
+  for (const x of [1, 16, 31]) { box(g, a, x, 4, 10, 8); box(g, b, x, 4, 10, 2); }
+  for (let y = 12; y < 40; y += 7) { box(g, c, 1, y + 5, 40, 2); for (let x = (y % 2) * 7 + 7; x < 40; x += 14) box(g, c, x, y, 2, 6); }
+  if (level === 3) { box(g, '#ffd35c', 1, 20, 40, 3); for (const x of [8, 20, 32]) poly(g, '#d8e4f5', x - 4, 30, x, 22, x + 4, 30, x, 38); }
 });
-export const spikes = (): Pic => pix(44, 32, 22, 26, (g) => {
-  for (const x of [4, 14, 24, 34]) { poly(g, '#8a5836', x - 2, 26, x + 6, 26, x + 7, 6); poly(g, '#fff0cf', x + 3, 13, x + 7, 13, x + 8, 3); }
-  box(g, '#6b4029', 1, 22, 41, 5);
+const spikes = (level: number): Pic => pix(44, 32, 22, 26, (g) => {
+  for (const x of level > 1 ? [2, 10, 18, 26, 34] : [4, 14, 24, 34]) { poly(g, level > 1 ? '#7d7899' : '#8a5836', x - 2, 26, x + 6, 26, x + 7, 6); poly(g, level > 2 ? '#ffd35c' : '#fff0cf', x + 3, 13, x + 7, 13, x + 8, 3); }
+  box(g, '#6b4029', 1, 22, 41, 5); base(g, level, 1, 26, 41);
 });
-export const fire = (n: number): Pic => pix(40, 44, 20, 38, (g) => {
-  for (const x of [5, 12, 26, 33]) oval(g, '#7d7899', x, 36, 5, 4);
+const fire = (n: number, level: number): Pic => pix(40, 44, 20, 38, (g) => {
+  const stones = level > 2 ? '#ffd35c' : level > 1 ? '#bcb8d8' : '#7d7899';
+  for (const x of [5, 12, 26, 33]) oval(g, stones, x, 36, 5, 4);
   poly(g, '#8a5836', 6, 33, 10, 29, 34, 36, 31, 40); poly(g, '#a9713f', 34, 33, 30, 29, 7, 36, 10, 40);
-  const k = [0, 3, -2][n];
-  poly(g, '#ff6a3a', 9, 31, 12, 19 - k, 17, 22, 20 + k, 4, 25, 17, 29, 14 + k, 31, 31);
-  poly(g, '#ffb43a', 13, 31, 16, 24, 20, 13 + k, 25, 24, 27, 31);
-  poly(g, '#fff0a0', 17, 31, 20, 22 - k, 23, 31);
+  const k = [0, 3, -2][n] + (level - 1) * 3, [out, mid] = level > 2 ? ['#7a4fd0', '#5cc8f0'] : ['#ff6a3a', '#ffb43a'];
+  poly(g, out, 9, 31, 12, 19 - k, 17, 22, 20 + [0, 3, -2][n], Math.max(1, 7 - level * 2), 25, 17, 29, 14, 31, 31);
+  poly(g, mid, 13, 31, 16, 24, 20, 13 + [0, 3, -2][n], 25, 24, 27, 31);
+  poly(g, '#fff0a0', 17, 31, 20, 22, 23, 31);
 }, '#3a1626');
-export const turret = (): Pic => pix(50, 74, 25, 67, (g) => {
-  poly(g, '#8a5836', 8, 67, 14, 30, 20, 30, 16, 67); poly(g, '#8a5836', 42, 67, 36, 30, 30, 30, 34, 67);
-  poly(g, '#a9713f', 12, 54, 37, 44, 38, 48, 13, 58); box(g, '#6b4029', 21, 34, 8, 33);
-  box(g, '#bd844c', 6, 26, 38, 8); box(g, '#e5c48a', 6, 26, 38, 2);
-  box(g, '#5a4a86', 20, 14, 10, 13); limb(g, '#e5c48a', [38, 3, 46, 14, 38, 25], 2, 2);
+const turret = (level: number): Pic => pix(50, 74, 25, 67, (g) => {
+  const [leg, brace] = level > 1 ? ['#7d7899', '#bcb8d8'] : ['#8a5836', '#a9713f'];
+  poly(g, leg, 8, 67, 14, 30, 20, 30, 16, 67); poly(g, leg, 42, 67, 36, 30, 30, 30, 34, 67);
+  poly(g, brace, 12, 54, 37, 44, 38, 48, 13, 58); box(g, '#6b4029', 21, 34, 8, 33);
+  box(g, '#bd844c', 6, 26, 38, 8); box(g, level > 1 ? TRIM[level - 1] : '#e5c48a', 6, 26, 38, 3);
+  box(g, '#5a4a86', 20, 14, 10, 13); limb(g, level > 2 ? '#ffd35c' : '#e5c48a', [38, 3, 46, 14, 38, 25], 2, 2);
   box(g, '#8a5836', 12, 12, 30, 5); poly(g, '#d8e4f5', 41, 10, 48, 14.5, 41, 19);
+  if (level > 1) { box(g, '#8a5836', 12, 19, 28, 4); poly(g, '#d8e4f5', 39, 17, 46, 21, 39, 25); }
+  base(g, level, 5, 67, 40); flag(g, level, 9, 2);
 });
+const garden = (level: number): Pic => pix(44, 40, 22, 34, (g) => {
+  box(g, '#a9713f', 2, 16, 40, 18); box(g, '#5b3425', 5, 18, 34, 12);
+  for (let i = 0; i < 3 + level; i++) { const x = 8 + i * (28 / (2 + level)), y = i % 2 ? 17 : 21; box(g, '#3c8f4c', x, y - 8, 2, 11); oval(g, '#5cb558', x + 1, y - 9, 4, 3); oval(g, i % 2 ? '#e8506a' : '#ffb43a', x + 1, y - 4, 3, 3); }
+  box(g, '#bd844c', 2, 29, 40, 5); base(g, level, 2, 34, 40); flag(g, level, 37, 3);
+});
+const mill = (level: number): Pic => pix(50, 50, 25, 43, (g) => {
+  for (const x of [5, 39]) box(g, '#8a5836', x, 20, 6, 23);
+  box(g, '#bd844c', 3, 24, 44, 5); box(g, '#a9713f', 4, 34, 28, 8); oval(g, '#e5b47a', 32, 38, 3, 4);
+  g.fillStyle = level > 2 ? '#ffd35c' : '#d8e4f5'; g.beginPath(); for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283, r = i % 2 ? 11 + level : 15 + level; g.lineTo(25 + Math.cos(a) * r, 21 + Math.sin(a) * r * 0.95); } g.fill();
+  oval(g, '#8f8ab0', 25, 21, 7, 7); oval(g, '#e8506a', 25, 21, 3, 3); box(g, '#bd844c', 3, 27, 44, 4);
+  base(g, level, 3, 43, 44);
+});
+const quarry = (level: number): Pic => pix(50, 54, 25, 47, (g) => {
+  poly(g, '#6d6790', 3, 47, 7, 33, 18, 28, 30, 31, 34, 47); poly(g, '#948fb8', 7, 33, 18, 28, 30, 31, 22, 37);
+  poly(g, '#8a5836', 24, 47, 34, 8, 39, 8, 31, 47); poly(g, '#8a5836', 47, 47, 38, 8, 34, 8, 41, 47); box(g, '#a9713f', 27, 32, 17, 4);
+  box(g, level > 1 ? TRIM[level - 1] : '#e5c48a', 28, 5, 17, 5); limb(g, '#d8e4f5', [12, 20, 26, 6, 36, 13], 2, 3); poly(g, '#d8e4f5', 8, 28, 9, 17, 16, 18);
+  base(g, level, 3, 47, 44); flag(g, level, 45, 1);
+});
+const catapult = (level: number): Pic => pix(60, 60, 28, 52, (g) => {
+  for (const x of [12, 44]) { oval(g, '#6b4029', x, 46, 7, 7); oval(g, level > 1 ? TRIM[level - 1] : '#bd844c', x, 46, 4, 4); }
+  box(g, '#a9713f', 5, 36, 48, 7); box(g, '#bd844c', 5, 36, 48, 2);
+  poly(g, '#8a5836', 22, 38, 30, 14, 35, 14, 40, 38, 35, 38, 32, 22, 27, 38);
+  poly(g, '#bd844c', 44, 34, 11, 12, 13, 8, 47, 30); oval(g, '#6b4029', 11, 10, 8, 6); oval(g, '#bcb8d8', 11, 6, 6, 5); oval(g, '#e9e6f7', 10, 4, 3, 2);
+  if (level > 1) { box(g, TRIM[level - 1], 5, 41, 48, 3); box(g, TRIM[level - 1], 29, 13, 7, 4); } flag(g, level, 50, 20);
+});
+const fan = (level: number): Pic => pix(48, 66, 24, 59, (g) => {
+  poly(g, '#6d6790', 17, 59, 21, 28, 27, 28, 31, 59); box(g, '#4d4670', 12, 53, 24, 6);
+  oval(g, level > 1 ? TRIM[level - 1] : '#8f8ab0', 24, 21, 20, 19); oval(g, '#23385c', 24, 21, 16, 15);
+  for (let i = 0; i < 2 + level; i++) { const a = (i / (2 + level)) * 6.283 - 0.4; oval(g, '#8ff0ff', 24 + Math.cos(a) * 8, 21 + Math.sin(a) * 8, 7, 3.5, a + 0.5); }
+  oval(g, '#fff6df', 24, 21, 4, 4); base(g, level, 11, 59, 26);
+});
+const mender = (level: number): Pic => pix(50, 56, 25, 49, (g) => {
+  box(g, '#fff0cf', 8, 26, 34, 23); box(g, '#d9c493', 8, 44, 34, 5); poly(g, '#2e9b6a', 3, 28, 25, 7, 47, 28); poly(g, '#5cc98f', 9, 26, 25, 11, 29, 14, 15, 27);
+  box(g, '#8a5836', 12, 33, 9, 16); box(g, '#23385c', 25, 30, 14, 14); poly(g, '#bcb8d8', 27, 40, 34, 33, 36, 35, 29, 42); box(g, '#bcb8d8', 33, 31, 2, 5); box(g, '#bcb8d8', 34, 34, 4, 2);
+  if (level > 1) box(g, TRIM[level - 1], 3, 27, 44, 3); base(g, level, 6, 49, 38); flag(g, level, 25, 0);
+});
+const HOUSES = { wall, spikes, turret, garden, mill, quarry, catapult, fan, mender };
+/** A building of this level. Only the fire has more than one picture. */
+export const house = (kind: keyof typeof HOUSES | 'fire', level: number, n = 0): Pic => (kind === 'fire' ? fire(n, level) : HOUSES[kind](level));
 /** The mast on the beach. Every part put in lights one more bar. */
 export const mast = (parts: number): Pic => pix(86, 150, 43, 142, (g) => {
   box(g, '#4d4670', 14, 128, 58, 14); box(g, '#6d6790', 14, 128, 58, 4);
