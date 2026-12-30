@@ -201,6 +201,7 @@ dist/           全部构建结果，一款一个文件夹
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
 | 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
 | 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
+| 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
@@ -253,7 +254,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“群发”“结束任务”“最大化”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/maximize/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“群发”“结束任务”“最大化”“管理员”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 电脑自动对打
 

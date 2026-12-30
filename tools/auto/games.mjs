@@ -269,6 +269,26 @@ export const GAMES = [
     },
   },
   {
+    id: 'admin', name: '管理员',
+    jobs: (long) => [
+      { key: 'even', script: 'games/admin/tools/balance', n: long ? 24000 : 6000, lot: 1500, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/admin/tools/balance', n: long ? 12000 : 3000, lot: 750, args: (n) => [n, 1, 0] },
+      { key: 'hard', script: 'games/admin/tools/balance', n: long ? 2400 : 480, lot: 60, args: (n) => [n, 2, 1] },
+      { key: 'top', script: 'games/admin/tools/balance', n: long ? 1200 : 240, lot: 60, args: (n) => [n, 2, 2] },
+    ],
+    judge({ even: e, easy, hard, top }, c) {
+      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands];
+      c.sound('打不完的局', e.stuck + easy.stuck + hard.stuck + top.stuck);
+      c.fact('一局', `出 ${(e.turns / e.hands).toFixed(0)} 手牌，炸弹 ${(e.bombs / e.hands).toFixed(2)} 个；叫 1、2、3 分的占 ${PCT(e.bid1 / e.hands)}、${PCT(e.bid2 / e.hands)}、${PCT(e.bid3 / e.hands)}`);
+      c.rate('普通电脑互打，管理员赢', e.admin, e.hands, [0.45, 0.6], '自己觉得牌好才会当，所以比一半高一点');
+      c.rate('困难电脑互打，管理员赢', top.admin, top.hands, [0.45, 0.68]);
+      c.rate('春天', e.spring, e.hands, [0.005, 0.1], '输的一方几乎没出过牌');
+      c.between('每局重新发牌的次数', e.again / e.hands, [0, 0.2], (v) => v.toFixed(2), '三个人都不当才重发');
+      c.better('普通电脑比简单的多赢', ...edge(easy), '每局平均得分');
+      c.better('困难电脑比普通的多赢', ...edge(hard), '每局平均得分');
+    },
+  },
+  {
     id: 'unpack', name: '拆包',
     jobs: (long) => [
       ...['shop', 'beach', 'retro', 'bistro', 'carousel'].map((m) => ({ key: m, script: 'games/unpack/tools/balance', n: long ? 80 : 24, lot: 8, args: (n) => [n, 'normal', 'normal', 40, 5, m] })),

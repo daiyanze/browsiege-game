@@ -17,6 +17,7 @@
 #pause svg{display:block}#pause{display:grid;place-items:center;width:48px;height:44px;padding:0}
 #s1,#s2{--y:52;left:auto;top:auto}
 #felt{inset:3cqh 13cqw 2.5cqh}
+#paused{background:#101746e6}#paused h2{font-size:40px;margin:0}
 #s2 .did{left:calc(50% + var(--a)*.5 + 48px)}
 #kitty{position:absolute;left:50cqw;top:calc(3cqh + 46px);translate:-50% 0;display:grid;justify-items:center;gap:5px;--c:46px;z-index:1}
 #kitty>div{display:flex;gap:6px}#game.tilt #kitty>div{transform:perspective(900px) rotateX(24deg)}
@@ -40,6 +41,7 @@
 #kitty{top:calc(2cqh + 19px);gap:1px;--c:28px}#kitty small{font-size:12px;line-height:1.2}#pile{top:calc(2cqh + 74px)}
 #s2 .did{left:calc(50% + var(--a)*.5 + 34px);top:calc(var(--a) - 6px);bottom:auto}
 #hand .card+.card,#hand>div+div>.card:first-child,#hand .card+.card.same,#hand>div+div>.card.same:first-child{margin-left:calc(var(--w)*-.53)}
+#ends{grid-template-columns:1fr;max-width:660px;gap:5px}#ends .end{grid-template-columns:34px 7em minmax(0,1fr) auto auto}#ends .end>span{display:block}
 .shield{width:22px;height:24px;right:-9px;top:-10px}
 }
 @media(orientation:portrait) and (max-width:800px){
@@ -48,10 +50,11 @@
 #s1,#s2{--y:33}#felt{inset:1cqh 20cqw 5px}
 #s2 .did{left:calc(50% + 6px);top:calc(100% + 5px)}
 #kitty{top:calc(1cqh + 26px);--c:38px}#pile{top:calc(33cqh + 66px)}
-#hand>div>.card+.card,#hand>div>.card+.card.same{margin-left:calc(var(--w)*-.42)}
+#hand>div>.card+.card,#hand>div>.card+.card.same{margin-left:calc(var(--w)*-.42)}#hand.full>div>.card+.card,#hand.full>div>.card+.card.same{margin-left:calc(var(--w)*-.49)}
 .shield{width:22px;height:24px;right:-9px;top:-10px}
 }
-@media(orientation:portrait) and (max-width:350px){#bar>b{font-size:14px}#times,#role{padding:1px 7px;font-size:14px}}
+@media(orientation:portrait) and (max-width:350px){#bar>b{font-size:14px}#times,#role{padding:1px 7px;font-size:14px}#bar:has(#role:not(:empty))>b{display:none}#role{margin-right:auto}.shield{width:17px;height:19px;right:-5px;top:-13px}#pile{top:calc(33cqh + 84px)}#acts.bids button{font-size:14px;padding-inline:2px}}
+@media(orientation:landscape) and (max-height:500px) and (max-width:640px){#s1 .did,#s2 .did{top:calc(100% + 2px);bottom:auto;left:26px;right:auto;justify-items:start}#s1 .did{left:auto;right:26px;justify-items:end}.did .fan{--c:30px}#pile .many{--c:min(var(--w)*1.12,15cqh,48cqw/(1 + (var(--n) - 1)*.36))}#ends .end{grid-template-columns:5.5em minmax(0,1fr) auto auto}#ends .end .fan{--c:22px}}
 </style>
 </head>
 <body>

@@ -134,7 +134,7 @@ function draw(): void {
   $('times').textContent = s.phase === 'bid' ? T.bidding : T.worth(s.bid, s.times);
   // Small screens have no plate of mine, so the bar says whose side I am on.
   $('role').className = s.phase === 'bid' ? '' : s.admin === ME ? 'admin' : 'friend';
-  $('role').textContent = s.phase === 'bid' ? '' : `${T.you}: ${s.admin === ME ? T.admin : T.guest}`;
+  $('role').textContent = s.phase === 'bid' ? '' : `${T.you}${lang === 'zh' ? '：' : ': '}${s.admin === ME ? T.admin : T.guest}`;
   drawKitty();
   drawHand();
   drawActs();
@@ -148,6 +148,7 @@ function drawHand(): void {
   const g = game!, s = g.s, asked = s.ask === ME && s.phase === 'play' && resting && s.top;
   // On my turn, what cannot be part of any answer steps back. Whatever goes along with a three or a four can be anything.
   const moves = asked ? g.moves() : [], useful = asked && !(moves.length && /[12]$/.test(s.top!.as.kind)) ? new Set(moves.flat().map(rank)) : null;
+  $('hand').classList.toggle('full', s.hands[ME].length > 17);
   hand.show([...s.hands[ME]].sort((a, b) => b - a), (c) => !!useful && !useful.has(rank(c)));
 }
 function button(text: string, go: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = go; return b; }
@@ -162,7 +163,7 @@ function drawActs(): void {
   if (s.ask !== ME || !resting) { if (resting) $('say').textContent = T.waiting(T.name(who[s.ask])); return; }
   if (s.phase === 'bid') {
     $('say').textContent = T.askBid;
-    acts.append(button(T.noBid, () => bid(0)), ...g.bids().map((n) => button(T.bid(n), () => bid(n), 'go')));
+    acts.append(capped(button(T.noBid, () => bid(0)), 'no'), ...g.bids().map((n) => button(T.bid(n), () => bid(n), 'go')));
     if (at >= 0) (acts.children[Math.min(at, acts.children.length - 1)] as HTMLElement).focus();
     return;
   }
@@ -221,17 +222,13 @@ const tick = (dt: number): void => {
 };
 
 // ---- a gamepad --------------------------------------------------------------------------------------
-const pad = new Pad({}, () => false, () => {
-  if (pad.active) sound.wake(); else if (playingNow()) pause(true);
+const pad = new Pad({}, () => false, (lost) => {
+  if (pad.active) sound.wake();
   document.body.classList.toggle('gamepad', pad.active);
   pad.caps();
   $('how').textContent = pad.fill(T.pad);
-  if (game) draw();
+  if (game) { draw(); if (lost) pause(true); }
 });
-/** Set when a gamepad goes away in the middle of a hand. */
-const playingNow = () => gone && !!game && !paused && !$('game').hidden && $('done').hidden;
-let gone = false;
-addEventListener('gamepaddisconnected', () => { gone = true; if (playingNow()) pause(true); gone = false; });
 const menu = new Menu(pad, () => ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bidding() ? $('acts') : null), () => { if (shut()) return; if (paused) pause(false); else if (bidding()) bid(0); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
