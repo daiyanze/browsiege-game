@@ -7,7 +7,7 @@ import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { SKILLS, STYLES, decide, risk, round, safest, table as wise, type StyleId } from './bots';
-import { buyIn, cashOut, clear, coins as bytes, cookies, funds, holds, missing, remain, toCoins } from './purse';
+import { buyIn, cashOut, clear, coins as bytes, cookies, funds, holds, missing, remain, toCoins, watchCoins } from './purse';
 import { Game, HOUSE, PLAYERS, RANKS, count, rank, suit, view, worth, type Act, type Card, type Hand, type State } from './rules';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
@@ -506,6 +506,8 @@ $('acts').addEventListener('touchend', (e) => {
 }, { passive: false });
 $('start').onclick = () => begin(true);
 $('practice').onclick = () => begin();
+// Changed at the exchange of the lobby, or in another tab.
+watchCoins(() => { if (!$('title').hidden || !$('done').hidden) buttons(); });
 $('again').onclick = () => begin(!!seat && missing() !== null);
 $('resume').onclick = resume;
 $('home').onclick = $('m-quit').onclick = () => { save(); game = null; show('title'); };

@@ -66,6 +66,8 @@ export class Stage {
   /** Room below the feet in units, and whether the picture is about as high as wide. */
   private below = 130;
   private W = 1; private H = 1;
+  /** The world as it was last put into place, for coins that fall on top of it. */
+  eye: DOMMatrix | null = null;
   private cam = { x: RING / 2, y: 0, w: 1500 };
   private was: { x: number; y: number }[] = [];
   private bits: Bit[] = [];
@@ -180,6 +182,7 @@ export class Stage {
     const tab = TABS[s.tab % TABS.length];
     g.fillStyle = gone ? INK : tab.wall; g.fillRect(0, 0, this.W, this.H);
     g.setTransform(scale, 0, 0, scale, ox * scale, oy * scale);
+    this.eye = g.getTransform();
     const x0 = -ox, x1 = x0 + this.cam.w, y0 = -oy, y1 = y0 + this.H / scale;
     this.room(sim, tab, x0, x1, y0, y1);
     const final = s.bodies.find((b) => b.act.do === 'final'), dim = this.dark(sim);

@@ -1,9 +1,9 @@
 // The cookies of a game come out of the purse that all games share, and go back into it at the end.
-import { coins, cookies, leave, seatAt, setLeft, sitDown, toCoins, topUp } from '../../../shared/content/coins';
+import { coins, cookies, leave, seatAt, setLeft, sitDown, toCoins, topUp, watchCoins } from '../../../shared/content/coins';
 import { HOUSE } from './rules';
 
 const GAME = 'blackjack';
-export { coins, cookies, toCoins };
+export { coins, cookies, toCoins, watchCoins };
 /** What there would be to sit down with: a table that was left is paid back first. */
 export const funds = (): number => coins() + cookies() + (seatAt(GAME)?.left ?? 0);
 /** How many coins will be changed because the cookies do not reach. null: they do not reach either. */

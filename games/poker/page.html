@@ -193,7 +193,8 @@ html:lang(de) #four button,html:lang(fr) #four button,html:lang(pt) #four button
 <body>
 <main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
 <div id="levels" role="group"></div>
-<div class="row"><button id="resume" class="big" data-t="resume" data-first hidden></button><button id="start" class="big" data-first data-t="start"></button></div>
+<div class="row"><button id="resume" class="big" data-t="resume" data-first hidden></button><button id="start" class="big" data-first data-t="start"></button><button id="practice" class="plain" data-first></button></div>
+<p id="stake" class="small"></p>
 <p id="keys"></p>
 <div class="row"><button id="t-look" class="plain" data-t="style"></button><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
 <section id="game" hidden>
@@ -206,7 +207,7 @@ html:lang(de) #four button,html:lang(fr) #four button,html:lang(pt) #four button
 </section>
 <section id="paused" class="page" hidden><h2 data-t="paused"></h2><div id="opts"><button id="m-back" class="big" data-t="back" data-first></button><button id="m-sound" class="plain set"></button><button id="m-help" class="plain set"></button><button id="m-look" class="plain" data-t="style"></button><button id="m-rules" class="plain" data-t="rules"></button><button id="m-quit" class="plain" data-t="quit"></button></div>
 <h3 data-t="notes"></h3><table id="notes"></table><p class="small" data-t="notesHint"></p></section>
-<section id="done" class="page" hidden><h2 id="result"></h2><p id="why" class="lead"></p><div id="ends"></div><div class="row"><button id="again" class="big" data-t="again" data-first></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
+<section id="done" class="page" hidden><h2 id="result"></h2><p id="why" class="lead"></p><div id="ends"></div><p id="paid"></p><button id="swap" class="plain" hidden></button><div class="row"><button id="again" class="big" data-t="again" data-first></button><button id="free" class="plain" data-first></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
 <section id="look" class="page" hidden><h2 data-t="style"></h2><canvas id="sample"></canvas><div id="kinds"><h3 data-t="view"></h3><div id="views"></div><h3 data-t="cloth"></h3><div id="cloths"></div><h3 data-t="frame"></h3><div id="woods"></div></div><div class="row"><button id="l-close" class="big" data-t="close" data-first></button></div></section>
 <section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><div class="row"><button id="close" class="big" data-t="close" data-first></button></div></section>
 <script src="poker.js"></script>

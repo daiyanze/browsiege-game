@@ -26,7 +26,10 @@ import { itemPic } from './icons';
 import { HeroAct, heroArt, portrait } from './heroes';
 import type { PlayerArt } from '../pack';
 import type { Dir, PlayerPose } from '../sprites';
-import { T, dec, pad, say } from '../../i18n/game';
+import { T, dec, lang, pad, say } from '../../i18n/game';
+import { coins } from '../../../../shared/content/coins';
+import { COIN_WORDS } from '../../../../shared/content/coin-words';
+import { TIDE_COINS, waveCoins } from '../coins';
 import type { Choice, Hand } from '../hand';
 import { Act, Card, Item, TideUi } from './ui';
 
@@ -71,6 +74,9 @@ export interface TideHost {
   mend(): void;
   /** A run is over. Pays city money and keeps the best result; returns the best wave before this run. */
   record(waves: number, kills: number, reward: number): Promise<number>;
+  /** Byte coins, seen to fall at a place of the page, and how many this run has brought. */
+  coin(n: number, x: number, y: number): void;
+  coinsMade: number;
   pauseTide(): void;
   leaveTide(): void;
 }
@@ -424,7 +430,7 @@ export class Tide implements ModeLayer {
     this.wave = 0;
     this.pickHero(this.hero);
     this.bytes = this.rules.tune.startBytes;
-    this.earned = this.kills = 0;
+    this.earned = this.kills = this.g.coinsMade = 0;
     this.arms = [];
     for (const id of this.boostIds) this.boosts[id] = 0;
     this.plus = {};
@@ -564,6 +570,7 @@ export class Tide implements ModeLayer {
     const bonus = waveBonus(this.wave) + Math.ceil(lost / 2) + this.count('cashBack') * ITEM.cashBack + (this.count('piggyBank') ? Math.min(ITEM.piggyBank.max, Math.floor(this.bytes * ITEM.piggyBank.share)) : 0);
     this.clearField();
     this.gain(bonus);
+    g.coin(waveCoins(this.wave + 1), g.player.x, g.player.y - 40);
     g.banner(T.tide.cleared, say(T.tide.clearedSub, { n: this.wave + 1, bonus }));
     g.audio.play('ok');
     this.mods?.tell('waveEnd');
@@ -577,6 +584,7 @@ export class Tide implements ModeLayer {
   private finish(won: boolean): void {
     this.phase = 'end';
     const waves = won ? this.rules.waves.length : this.wave;
+    if (won) this.g.coin(TIDE_COINS.won, this.g.player.x, this.g.player.y - 40);
     const reward = Math.min(MAX_REWARD, Math.floor(this.earned / 10));
     const pay = reward - this.paid;
     this.paid = reward;
@@ -603,6 +611,7 @@ export class Tide implements ModeLayer {
           say(T.tide.kills, { n: this.kills }),
           say(this.g.solo ? T.tide.soloIncome : T.tide.income, { bytes: this.earned, n: reward }),
           best === null ? '' : best > 0 ? say(this.g.solo ? T.tide.soloBest : T.tide.best, { n: best }) : this.g.solo ? T.tide.soloFirst : T.tide.first,
+          this.rules.modded ? '' : `${COIN_WORDS[lang].got(this.g.coinsMade)} · ${COIN_WORDS[lang].have(coins())}`,
         ].filter(Boolean),
         acts: [...this.hallActs(), ...(won ? [{ key: 'KeyC', cap: 'C', label: T.tide.endless }] : []), { key: 'KeyR', cap: 'R', label: T.tide.again }, ...(this.g.solo ? [] : [{ key: 'KeyE', cap: 'E', label: T.tide.toCity }])],
       });
@@ -2071,6 +2080,7 @@ export class Tide implements ModeLayer {
     f.dead = true;
     this.kills++;
     this.act.fresh.died(f);
+    if (isSpecial(f.kind) || BOSSES.includes(f.kind)) g.coin(BOSSES.includes(f.kind) ? TIDE_COINS.boss : TIDE_COINS.special, f.x, f.y);
     if (isSpecial(f.kind)) this.special.died(f);
     else this.special.fresh.gone(f);
     if (isLate(f.kind)) this.late.fresh.died(f);
