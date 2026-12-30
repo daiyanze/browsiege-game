@@ -232,7 +232,7 @@ export const ODD = {
   loot: { every: 3.4, open: 3.4, more: 0.8 },
   route: { every: 3, warn: 1.2, speed: 620, cars: 6, gap: 58, half: 20, dmg: 13 },
   net: { n: 5, r: 128, turn: 0.55, left: 0.2, back: 11, dmg: 7 },
-  trap: { adds: 6.5, jump: 6.5, away: 230 },
+  trap: { adds: 6.5, jump: 6.5, away: 230, fresh: 4, tire: 0.16, least: 0.2 },
   hall: { pause: 1.3 },
   lock: { every: 8.5, secs: 11, adds: 6, chain: 7, warn: 0.95, r: 30, dmg: 14, pause: 1.45 },
 };

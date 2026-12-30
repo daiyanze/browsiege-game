@@ -167,7 +167,7 @@ export class Sim {
         me.sent += h.cost;
         return null;
       }
-      case 'thread': { if (me.threads >= THREAD.most) return 'most'; const no = pay(THREAD.cost); if (!no) me.threads++; return no; }
+      case 'thread': { if (me.threads >= THREAD.most) return 'most'; const no = pay(THREAD.bytes(me.threads)); if (!no) me.threads++; return no; }
       case 'boost': { if (me.boost >= BOOST.most) return 'most'; const no = pay(BOOST.bytes(me.boost), BOOST.band(me.boost)); if (!no) me.boost++; return no; }
       case 'ram': { if (me.ram >= RAM.most) return 'most'; const no = pay(RAM.bytes(me.ram), RAM.band(me.ram)); if (!no) me.ram++; return no; }
       case 'host': {
