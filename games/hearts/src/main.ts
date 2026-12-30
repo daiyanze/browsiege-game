@@ -1,6 +1,7 @@
 // The page around the game: the table, my hand, the pace of the computer players, and the count after every round.
 import FACES from 'virtual:faces';
 import { cardFace, pip } from '../../../shared/content/cards';
+import { layCarpet } from '../../../shared/content/carpet';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { tappable } from '../../../shared/content/hand';
 import { Seats } from '../../../shared/content/seats';
@@ -27,6 +28,7 @@ let limit = HOUSE.limits.includes(last.limit as number) ? (last.limit as number)
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 const look = lookOf(last.look);
 sound.muted = last.muted === true;
+layCarpet();
 let T = WORDS[lang];
 let game: Game | null = null, who: HeroId[] = [];
 /** A game that was left before its end. */

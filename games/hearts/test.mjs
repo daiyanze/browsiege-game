@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { carpetSeen } from '../../test/carpet.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -102,6 +103,7 @@ if (pages.length) {
     async page() {
       const page = await open();
       await page.click('#start'); await turn(page);
+      check('the carpet of the hall lies under it', await carpetSeen(page));
       await page.click('#hand .card >> nth=0'); await page.click('#hand .card >> nth=3');
       check('two cards are not enough to pass on', await page.isDisabled('#acts .go'));
       await page.click('#hand .card >> nth=5'); await page.click('#hand .card >> nth=7');
