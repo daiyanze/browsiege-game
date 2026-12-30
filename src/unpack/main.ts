@@ -40,12 +40,12 @@ let shelf: number | null = null;
 let night = false;
 const keys = new Keys({
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyE: 'use', KeyR: 'reload', KeyC: 'duck', ShiftLeft: 'walk', ShiftRight: 'walk', KeyF: 'fast', Space: 'other', Tab: 'other',
+  KeyE: 'use', KeyR: 'reload', KeyC: 'duck', ShiftLeft: 'walk', ShiftRight: 'walk', KeyF: 'fast', Space: 'other', Tab: 'score',
 }, () => state === 'play');
 let once: Partial<Input> = {};
 
 /** What the buttons under the right thumb do. */
-type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'night' | 'buy' | 'next' | 'fast' | 'flip' | 'pause' | 'drop' | 'slot1' | 'slot2' | 'slot3' | 'slot4';
+type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'night' | 'buy' | 'next' | 'fast' | 'flip' | 'pause' | 'score' | 'drop' | 'slot1' | 'slot2' | 'slot3' | 'slot4';
 const REACH = 46;
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake(), REACH, 0.45);
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -70,7 +70,7 @@ function letGo(): void {
   mouse.down = mouse.right = ducks = zooms = shoots = false;
   throwing = null;
 }
-const pad = new Pad<'fire' | 'zoom' | 'use' | 'reload' | 'duck'>({ r2: 'fire', l2: 'zoom', north: 'use', west: 'reload', east: 'duck' }, () => state === 'play' && !inShop(), (lost) => {
+const pad = new Pad<'fire' | 'zoom' | 'use' | 'reload' | 'duck' | 'score'>({ view: 'score', r2: 'fire', l2: 'zoom', north: 'use', west: 'reload', east: 'duck' }, () => state === 'play' && !inShop(), (lost) => {
   if (pad.active) { sound.wake(); mouse.down = mouse.right = false; setTouch(false); }
   hints();
   if (lost) pause();
@@ -182,6 +182,7 @@ function pause(): void {
   $('sens').textContent = String(chosen.sens);
   switches();
   $('paused').hidden = false;
+  board();
   $('resume').focus({ preventScroll: true });
   document.exitPointerLock?.();
 }
@@ -191,13 +192,35 @@ function resume(): void {
   if (view.look === 'eyes') lock();
   stage.focus();
 }
+/** A team, the best first. */
+const ranked = (team: 0 | 1): Person[] => sim.s.people.filter((p) => p.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id);
+let boardKey = '';
+/** Everybody and what they have done so far, for as long as the key is held. */
+function board(): void {
+  const e = $('board'), { s } = sim, open = keys.down('score') || pad.down('score') || now.has('score');
+  e.hidden = !open;
+  body.classList.toggle('board', open);
+  if (!open) return;
+  const carrier = s.bomb.state === 'held' && s.people[s.bomb.by]?.team === 0 ? s.bomb.by : -1;
+  const key = `${s.round}/${s.score}/${s.swapped}/${carrier}/${s.people.map((p) => `${p.kills},${p.deaths},${p.hp > 0}`)}`;
+  if (key === boardKey) return;
+  boardKey = key;
+  e.classList.toggle('many', s.people.length > 10);
+  const team = (t: 0 | 1): string => {
+    const all = ranked(t);
+    return `<table><caption class="${TEAM[t]}"><span>${t ? S.theirs : S.ours}<small>${sim.side(all[0]) === 'raid' ? S.raid : S.guard} · ${S.left(all.filter((p) => p.hp > 0).length)}</small></span><b>${s.score[t]}</b></caption><tr><th></th><th>${S.kills}</th><th>${S.deaths}</th></tr>${all.map((p) => `<tr class="${p.hp > 0 ? '' : 'out'}${p.id === ME ? ' me' : ''}"><td>${name(p)}${p.hp <= 0 ? `<small>${S.out}</small>` : p.id === carrier ? `<small class="bomb">${S.bomb}</small>` : ''}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')}</table>`;
+  };
+  e.innerHTML = `<p>${S.maps[chosen.map][0]} · ${S.round(s.round)}</p>${team(0)}${team(1)}`;
+}
 function finish(): void {
   state = 'done';
   document.exitPointerLock?.();
   const [a, b] = sim.s.score, done = $('done');
   done.querySelector('h2')!.textContent = a > b ? S.won : S.lost;
   done.querySelector('p')!.textContent = S.score(a, b);
-  const [ours, theirs] = [0, 1].map((t) => sim.s.people.filter((p) => p.team === t).sort((x, y) => y.kills - x.kills));
+  letGo();
+  board();
+  const [ours, theirs] = [ranked(0), ranked(1)];
   const cells = (p: Person): string => `<td>${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td>`;
   $('table').classList.toggle('many', ours.length > 5);
   $('table').innerHTML = `<tr><th class="us">${S.ours}</th><th>${S.kills}</th><th>${S.deaths}</th><th class="them">${S.theirs}</th><th>${S.kills}</th><th>${S.deaths}</th></tr>${ours.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}`;
@@ -223,7 +246,6 @@ function nextGun(step: number): void {
 function command(dt: number): void {
   pad.read();
   if (pad.pressed('menu')) { if (state === 'play') pause(); else if (state === 'paused') resume(); else begin(view.look); return; }
-  if (pad.pressed('view')) sound.mute(!sound.muted);
   if (state === 'play' && pad.active) {
     if (pad.pressed('up')) { const was = inShop(); if (!was) { shopOpen = true; shelf = null; pad.clear(); if (inShop()) return; } }
     if (!inShop()) {
@@ -599,6 +621,7 @@ function hud(dt: number): void {
       e.querySelector('.dots')!.innerHTML = up.length > 5 ? S.left(up.filter(Boolean).length) : up.map((a) => `<i class="${a ? 'up' : ''}"></i>`).join('');
     }
   }
+  board();
   const a = p.ammo[p.hand];
   const key2 = `${p.hand}${a?.mag}/${a?.spare}/${p.main}/${p.pistol}/${Object.values(p.bag)}/${a?.alt}/${p.night}${night}/${p.reload > 0}/${p.tool}/${s.bomb.state === 'held' && s.bomb.by === p.id}/${watched}/${pad.active}${pad.kind}${touch}`;
   if (key2 !== beltKey) {
