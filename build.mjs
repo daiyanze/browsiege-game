@@ -8,6 +8,7 @@
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
 // `node build.mjs --closeall` writes only dist-closeall/, the side-scroller.
+// `node build.mjs --fighter` writes only dist-fighter/, the three against three fight.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
 // `node build.mjs --poker` writes only dist-poker/, Texas hold'em.
@@ -244,7 +245,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|poker|pool|blockade|bubbles)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|fighter|combo|brawl|run|football|hoops|climb|legion|partners|patience|poker|pool|blockade|bubbles)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -447,6 +448,33 @@ async function makeCloseall() {
     b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)}; export const BLOWS = ${JSON.stringify(blows)};` }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/closeall/main.ts'], outfile: `${out}/closeall.js`, plugins: [fighters] });
+}
+
+// ---- the fight, three against three ----------------------------------------------------
+// The larger pictures of tools/heroes/fight.mjs, and everybody else as a crowd that watches.
+async function makeFighter() {
+  const out = 'dist-fighter';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/fighter.html', `${out}/index.html`);
+  const { outputFiles } = await build({ stdin: { contents: "export { HEROES } from './src/fighter/data'; export { PICS } from './src/fighter/kits';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { HEROES, PICS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const png = (id, name) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${name}.png`).toString('base64')}`;
+  // The badger's key can be read from both sides, the others are mirrored. One file for each hero, so that a page only asks for the six who fight. See `fetchHero` in src/fighter/render.ts.
+  mkdirSync(`${out}/heroes`);
+  for (const id of HEROES) writeFileSync(`${out}/heroes/${id}.js`, `(window.fighterPictures??={}).${id}=${JSON.stringify((id === 'badger' ? ['', '-left'] : ['']).flatMap((side) => PICS[id].map((n) => png(id, `fight-${n}${side}`))))};\n`);
+  const crowd = ['owl', 'cat', 'lion', 'duck', 'octopus', 'frog', 'koala', 'parrot', 'pig', 'snail', 'llama', 'zebra', 'crab', 'cow', 'seal', 'tiger', 'bat', 'sheep', 'beaver', 'hippo', 'monkey', 'panda', 'raccoon', 'mole'].map((id) => [png(id, 'right-0'), png(id, 'right-hit')]);
+  const ring = { name: 'ring', setup(b) {
+    b.onResolve({ filter: /^virtual:ring$/ }, () => ({ path: 'ring', namespace: 'ring' }));
+    b.onLoad({ filter: /.*/, namespace: 'ring' }, () => ({ contents: `export const CROWD = ${JSON.stringify(crowd)}; export const FACES = ${JSON.stringify(Object.fromEntries(HEROES.map((id) => [id, png(id, 'right-0')])))};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/fighter/main.ts'], outfile: `${out}/fighter.js`, plugins: [ring] });
+}
+
+if (process.argv.includes('--fighter')) {
+  await makeFighter();
+  console.log('built dist-fighter');
+  process.exit();
 }
 
 if (process.argv.includes('--closeall')) {
