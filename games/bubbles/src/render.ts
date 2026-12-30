@@ -74,6 +74,8 @@ interface Note { x: number; y: number; text: string; color: string; t: number }
 
 export class Stage {
   private g: G;
+  /** The world as it was last put into place, for coins that fall on top of it. */
+  eye: DOMMatrix | null = null;
   private cam = new Camera(W, H + TOP, W / 2, H / 2);
   private dpr = 1;
   private grey: HTMLCanvasElement;
@@ -241,6 +243,7 @@ export class Stage {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = k.top; g.fillRect(0, 0, width, height);
     g.setTransform(scale, 0, 0, scale, ox, oy);
+    this.eye = g.getTransform();
     // The page around the field.
     g.fillStyle = k.rim; g.globalAlpha = 0.7;
     for (let i = 0; i < 190; i++) { const x = chance(i, 1) * (W + 1100) - 550, y = chance(i, 2) * (H + 1000) - 450; if (x < -40 || x > W + 6 || y < -TOP - 12 || y > H + 8) g.fillRect(x, y, 14 + chance(i, 3) * 20, 5); }

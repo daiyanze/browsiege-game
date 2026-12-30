@@ -1,7 +1,10 @@
 // The page around the patiences: the list, the table, how cards are moved, hints, the warning and what is kept.
 import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress } from '../../../shared/engine';
+import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, pip } from '../../../shared/content/cards';
 import FACES from 'virtual:faces';
+import { Pay } from '../../../shared/content/pay';
+import { DAILY, REMEMBER, solved } from './coins';
 import { GAMES } from './games';
 import { copy, last as end, rank, suit, tidy, up, type Card, type Kind, type Move, type Rules, type State, type Table } from './kit';
 import { POOL } from './pool';
@@ -32,6 +35,7 @@ const row = (v: unknown, n: number) => Array.from({ length: n }, (_, i) => (Arra
 let auto = last.auto !== false;
 let warn = last.warn !== false;
 sound.muted = last.muted === true;
+layCarpet();
 const books: Record<string, Record1> = Object.fromEntries(GAMES.map((g) => {
   const b = obj(obj(last.games)[g.id]);
   return [g.id, { mode: num(b.mode) in T.games[g.id].modes ? num(b.mode) : 0, wins: row(b.wins, g.modes), fewest: row(b.fewest, g.modes), day: typeof b.day === 'string' ? b.day : '', streak: num(b.streak), play: (b.play ?? null) as Play | null }];
@@ -261,16 +265,26 @@ function again(): void {
   before = kept1;
   say(T.restarted, [[T.restore, () => { if (!before) return; ({ steps, states, can } = before); before = null; say(); place(); save(); wonder(states.length - 1); }]], 8);
 }
+const pay = new Pay();
+/** A deal pays once, or one could solve the same one over and over. */
+function reward(first: boolean): void {
+  const paid = kept('patience-paid') as Record<string, unknown>, key = `${game.id} ${mode}`, had = Array.isArray(paid[key]) ? (paid[key] as number[]) : [];
+  pay.begin('normal');
+  if (!had.includes(no)) { pay.made(solved(game.id, mode)); keep('patience-paid', { ...paid, [key]: [...had, no].slice(-REMEMBER) }); }
+  if (first) pay.made(pay.got + DAILY);
+}
 function finish(n: number): void {
   scored({ g: 'patience', r: 'won', u: 'moves', n: [steps.length], m: `${game.id}${mode || ''}`, s: time });
   over = true;
   const b = book(), c = steps.length, first = !b.fewest[mode], record = first || c < b.fewest[mode];
   b.wins[mode]++;
   if (record) b.fewest[mode] = c;
+  reward(!!daily && daily !== b.day);
   if (daily && daily !== b.day) { b.streak = b.day === dayKey(-1, daily) ? b.streak + 1 : 1; b.day = daily; }
   save();
   $('how').textContent = T.wonAbout(c, clock());
   $('more').textContent = daily ? T.todayDone(b.streak) : record && !first ? T.record : `${T.best(b.fewest[mode])}${T.and}${T.total(b.wins[mode])}`;
+  pay.show($('more'), lang);
   ending = 0.5 + n * 0.06;
 }
 /** Seconds until the last page. */

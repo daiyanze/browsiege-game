@@ -1,6 +1,7 @@
 // The page around a round: the clock, the pointer, the lists of what can be bought, and the words.
 import SHEET from 'virtual:animals';
 import { Loop, Menu, Nudges, Pad, Rng, keep, kept, onPress } from '../../../shared/engine';
+import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { Bot, MINDS } from './bots';
 import {
   ANIMALS, ATTACKS, BOOST, BOSSES, BREAK, FIRST_BREAK, FOES, HANDICAP, HIRES, HOSTS, HOST_UP, HALF, HZ, LEVELS, MOST, PER_INCOME, RAM, RATE, SQUAD, SQUADS, TABLE, THREAD, WAVES, YARD, aim, drawn,
@@ -11,6 +12,7 @@ import { Sim, ramOf, roomOf, sellFor, waveOf, worthOf, type Ev, type Order, type
 import { newSound, type Sound } from './sound';
 import { T } from './words';
 import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const text = (el: string | HTMLElement, s: string) => { const e = typeof el === 'string' ? $(el) : el; if (e.textContent !== s) e.textContent = s; };
@@ -37,6 +39,7 @@ let place: Place = { lane: ME };
 let chosen = false;
 let hover: [number, number] | null = null;
 let tab = 0;
+const pay = new Pay(), drops = new Drops($('board'), () => view.toScreen(YARD.x + 3.5, sim.f.top(ME) + 3.5));
 let squad: Squad | 'drawn' = 'site', level: Level = 'easy', size = MOST;
 {
   const was = kept('legion');
@@ -409,12 +412,19 @@ function step(): void {
   sim.step();
   view.take(sim, sim.events, team, mode === 'title' ? -1 : ME);
   if (mode === 'play') hear(sim.events);
+  if (mode === 'play') {
+    drops.owed += pay.made(value.made(sim.s, ME));
+    // Seen only in the own lane, elsewhere just the number.
+    if (drops.owed) { const e = sim.events.find((v) => v.t === 'die' && v.foe && v.own === ME); if (e?.t === 'die' && 'lane' in place && place.lane === ME) drops.fall(view.toScreen(e.x, e.y)); }
+  }
   sim.events.length = 0;
 }
 function start(seed = (Math.random() * 1e9) | 0): void {
   sound.wake();
   keep('legion', { ...kept('legion'), squad, level, size });
   round(seed, squad, level, size);
+  pay.begin(EFFORTS[LEVELS.indexOf(level)]);
+  drops.clear();
   mode = 'play';
   shop = drag = null;
   picked = endIn = leaked = said = carried = 0;
@@ -446,6 +456,8 @@ function finish(): void {
   text('verdict', won ? T.won : T.lost);
   text('story', T.story(sim.s.wave, Math.max(1, Math.round(sim.s.tick / HZ / 60))));
   table('table2');
+  pay.prize(value.prize(sim.s, won));
+  pay.show($('story'));
   show('done');
   $('again').focus();
 }

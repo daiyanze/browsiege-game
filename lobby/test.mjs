@@ -24,7 +24,7 @@ const PHONE = 'iPhone 13', WIDE = 'iPhone 13 landscape', DESK = { viewport: { wi
 async function open(device, locale = 'en-US', before = async () => {}, { to = 'list', kept = { hero: 'badger', name: 'Tester', tint: 1 } } = {}) {
   const page = await (await browser.newContext({ ...(devices[device] ?? device), locale })).newPage();
   page.setDefaultTimeout(15000);
-  page.on('pageerror', (e) => check(`${page.url()} has no errors`, false, e.message));
+  page.on('pageerror', (e) => check(`${page.url()} has no errors`, false, process.env.STACK ? e.stack : e.message));
   const more = await before(page);
   if (kept) await page.addInitScript((k) => { try { localStorage.lobby ??= JSON.stringify(k); } catch { /* The frame of a mod. */ } }, kept);
   await page.goto(URL);
@@ -884,7 +884,8 @@ if (part('games')) {
       await until((d) => d.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
     } else {
       if (id === 'patience') { await until((d) => d.querySelector('#games button')?.getClientRects().length); await $((d) => d.querySelector('#games button').click()); }
-      const start = 'button#start:enabled,#start [data-look],[data-level]';
+      // With too few coins for a seat, a card game offers its practice table instead.
+      const start = 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
       await until((d, s) => d.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await $((d, s) => d.querySelector(s).click(), start);

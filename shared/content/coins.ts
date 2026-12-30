@@ -20,7 +20,20 @@ interface Purse { n: number; c: number; day: string; net: number; next: number; 
 
 /** Where the browser keeps nothing, the purse lasts until the page is closed. */
 let memo: string | null = null;
-const get = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+/** Where the purse is kept instead of the page's own storage, if anywhere. */
+let home: ((text: string) => void) | null = null;
+/**
+ * For a page that is not ours, or a frame without storage: `text` is the purse as it was kept, `write` keeps it. The storage of
+ * the page is not touched after that. Call what it returns when the purse was changed from elsewhere.
+ */
+export function purseIn(text: string | null, write: (text: string) => void): (text: string | null) => void {
+  memo = text;
+  home = write;
+  return (now) => { memo = now; if (heard.size) { const p = open(); for (const f of heard) f(p.n, p.c); } };
+}
+/** A purse with so many coins, as text. */
+export const purseOf = (n: number): string => JSON.stringify({ n });
+const get = (key: string): string | null => { if (home) return null; try { return localStorage.getItem(key); } catch { return null; } };
 const whole = (v: unknown, least = 0): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= least ? v : null);
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -43,7 +56,7 @@ function open(): Purse {
 const heard = new Set<(coins: number, cookies: number) => void>();
 function save(p: Purse): void {
   memo = JSON.stringify(p);
-  try { localStorage.setItem(KEY, memo); } catch { /* Remembered, then. */ }
+  if (home) home(memo); else try { localStorage.setItem(KEY, memo); } catch { /* Remembered, then. */ }
   for (const f of heard) f(p.n, p.c);
 }
 

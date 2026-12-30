@@ -1,10 +1,12 @@
 // The page around the game: picking a hero, the clock, keys and thumbs, the bars and the end.
 import { FONT, Keys, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
-import { BAG, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
+import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
+import { BACK, BAG, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
 import { Stage, itemIcon, load, picture } from './render';
 import { Sim, type Input } from './sim';
 import { T, forPad, plain } from './words';
 import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -17,6 +19,8 @@ const NOTES = {
 } satisfies Record<string, Note | Hiss | (Note | Hiss)[]>;
 const sound = new Synth<keyof typeof NOTES>(NOTES);
 const stage = new Stage($<HTMLCanvasElement>('stage'));
+const pay = new Pay(), drops = new Drops($('stage'), () => { const b = sim.me; return place(b.x, b.y, b.z + 120); });
+const place = (x: number, y: number, z: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, BACK + y - z);
 const thumbs = new Thumbs<Exclude<keyof Input, 'x' | 'y'>>($('pad'), $('stick'), () => sound.wake());
 
 type Mode = 'title' | 'play' | 'pause' | 'done';
@@ -104,6 +108,8 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   keep('closeall', { hero, level });
   sim = new Sim(seed, [hero, ...HEROES.filter((h) => h !== hero).slice(0, 2)], level);
+  pay.begin(EFFORTS[level]);
+  drops.clear();
   loop.reset();
   stage.reset(sim);
   shown.clear();
@@ -132,6 +138,8 @@ function finish(): void {
   $('grade').textContent = points >= 88 ? 'S' : points >= 70 ? 'A' : points >= 48 ? 'B' : 'C';
   const values = [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, s.kills, s.best, Math.round(s.hurt), s.moves, s.tries];
   $('stats').replaceChildren(...T.stats.map((name, i) => { const el = document.createElement('div'); const b = document.createElement('b'); b.textContent = `${values[i]}`; el.append(b, name); return el; }));
+  pay.prize(value.prize(s));
+  pay.show($('stats'));
   show('done');
   $('again').focus();
 }
@@ -148,6 +156,7 @@ const say = (text: string, ticks = 150) => { line = text; lineIn = ticks; };
 function tick(): void {
   stage.remember(sim);
   sim.step(read());
+  drops.owed += pay.made(value.made(sim.s));
   const me = sim.me.id;
   for (const e of sim.events) {
     const loud = 'id' in e && e.id !== me ? 0.35 : 1;
@@ -160,7 +169,7 @@ function tick(): void {
       case 'chase': sound.play('jump', loud); break;
       case 'dig': sound.play('boom', 0.3 * loud); break;
       case 'grab': sound.play('took', loud); break;
-      case 'gone': sound.play('gone'); break;
+      case 'gone': sound.play('gone'); drops.fall(place(e.x, e.y, e.z + 50)); break;
       case 'wind': case 'restart': sound.play('warn'); if (e.e === 'restart') say(T.restarting, 100); break;
       case 'lit': sound.play('lit'); break;
       case 'empty': case 'full': sound.play('no'); break;

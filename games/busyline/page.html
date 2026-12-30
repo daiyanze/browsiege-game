@@ -65,6 +65,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #mid{position:absolute;left:0;right:0;top:max(12%,92px);text-align:center;text-shadow:0 2px 0 var(--ink),0 0 8px var(--ink)}
 #big{font-size:clamp(24px,4.4vmin,40px);line-height:1.2;font-weight:900}
 #small{font-size:17px}
+#gains{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);display:grid;justify-items:center;gap:2px;font-size:14px;font-weight:700;white-space:pre;pointer-events:none;text-shadow:0 1px 0 var(--ink),0 0 5px var(--ink)}#gains[hidden]{display:none}
+#gain{display:flex;gap:4px;align-items:center;height:22px}#gain:empty{display:none}#gain canvas{image-rendering:pixelated}#gains.new #gain canvas:last-child{animation:pop .22s ease-out}
+@keyframes pop{from{transform:scale(1.9);opacity:.2}}
+@media(prefers-reduced-motion:reduce){#gains.new #gain canvas:last-child{animation:none}}
 #tip{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:5px 14px;white-space:nowrap}
 #work{position:absolute;left:50%;top:58%;width:220px;height:14px;transform:translateX(-50%);background:var(--box);border:2px solid #fff}
 #work i{display:block;height:100%;background:#5dff8f}
@@ -75,7 +79,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #d42a1c;opacity:0}
 #from{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
 #from i{position:absolute;left:-26px;top:-120px;border:26px solid transparent;border-top:0;border-bottom:16px solid #ff5a4d}
-#score{position:absolute;left:50%;top:92px;transform:translateX(-50%);padding:12px 18px;font-size:13px}
+#score{position:absolute;left:50%;top:92px;transform:translateX(-50%);width:max-content;padding:12px 18px;font-size:13px}
 
 .panel{position:fixed;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:20px;background:#1b2438e6}
 h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
@@ -100,6 +104,7 @@ h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
 
 #deploy{background:#1b2438d9;padding:84px 20px 16px;gap:12px}
 #deploy .two{display:grid;grid-template-columns:minmax(300px,560px) minmax(420px,620px);gap:20px;align-items:start}
+#deploy .two[hidden]{display:none}#ranks{justify-self:center;align-self:start;overflow:auto;min-height:0;max-width:100%;font-size:14px}
 #deploy h3{margin:0 0 6px;font-size:15px;color:var(--dim);font-weight:700}
 #where{position:relative;width:100%;aspect-ratio:180/126;border:2px solid var(--line)}
 #where canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -118,12 +123,12 @@ h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
 #rescue{font-weight:700;padding:3px 12px;background:#fff;color:var(--ink)}.touch #rescue{font-size:13px;text-align:center;justify-self:center}
 #belt .own b{color:var(--byte)}#belt .own.in b{color:inherit}
 table{border-collapse:collapse;font-variant-numeric:tabular-nums}
-td,th{padding:2px 12px;text-align:right;border-bottom:1px solid var(--line)}
-td:first-child,th:first-child,td:nth-child(5),th:nth-child(5){text-align:left}
-td:nth-child(5),th:nth-child(5){padding-left:36px}
+td,th{padding:2px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child,td:nth-child(7),th:nth-child(7){text-align:left}
+td:nth-child(7),th:nth-child(7){padding-left:36px}
 th{color:var(--dim);font-weight:600}
 tr .me{color:var(--byte)}
-.rates table td:nth-child(5),.rates table th:nth-child(5){text-align:right;padding-left:12px}
+.rates table td:nth-child(7),.rates table th:nth-child(7){text-align:right;padding-left:12px}
 @media(max-width:900px){#car{left:192px}#deploy .two{grid-template-columns:minmax(0,560px)}#deploy{align-content:start}#cast{grid-template-columns:repeat(9,1fr)}.team{width:76px}#radar{width:160px;height:112px}#life{left:192px}}
 @media(max-height:760px){.panel{gap:10px}h1{font-size:44px}.kit button{min-height:48px}.kit{margin-bottom:6px}#deploy{padding-top:76px}#deploy .two{grid-template-columns:minmax(300px,460px) minmax(420px,620px)}}
 
@@ -152,7 +157,7 @@ body.driving:not(.touch) #take{bottom:162px}
 .touch #car>div:first-child{display:block}.touch #car small{display:block;font-size:11px}.touch #car i{height:5px;margin:3px 0 0}.touch #seats{display:none}
 #pad [data-b=use].both{box-shadow:0 0 0 3px #fff}
 .touch .kit#kit-job{grid-template-columns:repeat(5,minmax(0,1fr))}
-.touch #table table{font-size:12px}.touch #table td,.touch #table th{padding:2px 5px;white-space:nowrap}.touch #table td:nth-child(5),.touch #table th:nth-child(5){padding-left:16px}
+.touch :is(#table,#score,#ranks) table{font-size:12px}.touch :is(#table,#score,#ranks) td,.touch :is(#table,#score,#ranks) th{padding:2px 5px;white-space:nowrap}.touch :is(#table,#score,#ranks) td:nth-child(7),.touch :is(#table,#score,#ranks) th:nth-child(7){padding-left:16px}
 .touch #ammo small:first-child:not(:last-child){display:none}
 .touch .set div{flex-wrap:wrap;justify-content:center}
 html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not([lang^=zh]) #pad [data-b=fire],html:not([lang^=zh]) #aim{font-size:14px}
@@ -174,6 +179,8 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
 #pad [data-b=use]{right:calc(136px + var(--r));bottom:calc(152px + var(--b));width:54px;height:54px;background:#ffe14d;color:var(--ink)}
 #pad [data-b=item]{right:calc(190px + var(--r));bottom:calc(114px + var(--b));width:58px;height:58px;border-color:#fff;font-size:11px;align-content:center}#pad [data-b=item] canvas{max-width:36px;max-height:20px;image-rendering:pixelated}#pad [data-b=item].none{opacity:.5}
 #pad [data-b=night]{right:calc(10px + var(--r));bottom:calc(194px + var(--b));width:48px;height:48px}
+#pad [data-b=score]{left:50%;transform:translateX(-50%);top:var(--t);width:300px;height:46px;border:0;border-radius:10px;background:none}#pad [data-b=score].on{background:none}
+.ranks :is(#mid,#gains,#radar,#feed,#tip,#cross,#life,#ammo){visibility:hidden}.ranks #pad :is([data-b],#aim,#stick):not([data-b=score]){opacity:0}
 #pad [data-b=pause],#pad [data-b=flip]{top:calc(8px + var(--t));width:46px;height:42px;border-radius:10px;font-size:14px}
 #pad [data-b=pause]{right:calc(10px + var(--r))}#pad [data-b=flip]{right:calc(64px + var(--r))}
 #slots{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(6px + var(--b));display:flex;gap:5px}
@@ -181,6 +188,7 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
 #pad #slots .in{background:#ffffffd9;color:var(--ink)}#pad #slots .none{opacity:.4}
 #slots canvas{max-width:40px;max-height:22px;image-rendering:pixelated}
 .touch #belt{display:none}
+.touch #score{top:calc(56px + var(--t));padding:6px 8px;max-height:calc(100% - 62px - var(--t));overflow:hidden}
 .touch #top{top:calc(6px + var(--t));gap:10px;padding:4px 9px}.touch .team{width:62px}.touch .team b{font-size:18px}.touch .team i{height:4px}
 .touch .tabs{gap:3px}.touch .tabs span{width:27px;height:26px;font-size:14px;border-radius:6px 6px 0 0}
 .touch #radar{left:calc(8px + var(--l));top:calc(6px + var(--t));bottom:auto;width:140px;height:98px}
@@ -191,6 +199,7 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
 .touch #life{left:auto;right:calc(50% + 3px)}.touch #ammo{right:auto;left:calc(50% + 3px)}
 .touch #life b,.touch #ammo b{font-size:17px}.touch #life small,.touch #ammo small{font-size:11px}
 .touch #take{bottom:auto;top:calc(52px + var(--t));width:216px;padding:3px 10px 6px;font-size:13px}.touch #take i{height:7px;margin-top:2px}
+.touch #gains{top:calc(50% + 20px);font-size:12px}
 .touch #mid{top:calc(98px + var(--t))}.touch #big{font-size:22px}.touch #small{font-size:14px}
 .touch .panel{padding:calc(14px + var(--t)) calc(16px + var(--r)) calc(14px + var(--b)) calc(16px + var(--l));gap:12px;-webkit-overflow-scrolling:touch}
 .touch .set button,.touch .set span,.touch .plain{white-space:nowrap}.touch .set button,.touch .plain{min-height:44px}
@@ -206,13 +215,14 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
 .touch #cast{grid-template-columns:repeat(12,1fr)}.touch #cast button{touch-action:pan-y}
 @media(max-height:500px){.touch h1{font-size:34px}.touch .panel p{font-size:14px}.touch .panel h2{font-size:28px}.touch #cast{grid-template-columns:repeat(18,1fr)}}
 @media(orientation:portrait){
-.touch #table table{font-size:11px}.touch #table td,.touch #table th{padding:2px 4px}.touch #table td:nth-child(5),.touch #table th:nth-child(5){padding-left:9px}
-.touch #table td:nth-child(4n+3),.touch #table th:nth-child(4n+3){display:none}
+.touch :is(#table,#score,#ranks) table{font-size:11px}.touch :is(#table,#score,#ranks) td,.touch :is(#table,#score,#ranks) th{padding:2px 4px}.touch :is(#table,#score,#ranks) td:nth-child(7),.touch :is(#table,#score,#ranks) th:nth-child(7){padding-left:9px}
+.touch :is(#table,#score,#ranks) td:nth-child(6n+5),.touch :is(#table,#score,#ranks) th:nth-child(6n+5),.touch :is(#table,#score,#ranks) td:nth-child(6n),.touch :is(#table,#score,#ranks) th:nth-child(6n){display:none}
 .touch .set button{padding-left:9px;padding-right:9px;font-size:14px}
 .touch #deploy .two{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .touch #where{width:100%;max-width:min(100%,46vh)}
 .touch #cast{grid-template-columns:repeat(9,1fr)}
 .touch #top{left:calc(8px + var(--l));transform:none}
+#pad [data-b=score]{left:calc(8px + var(--l));transform:none}
 .touch #pad [data-b=pause]{top:calc(56px + var(--t))}.touch #pad [data-b=flip]{top:calc(56px + var(--t))}
 .touch #radar{top:calc(56px + var(--t))}.touch #fps,.touch #car{top:calc(158px + var(--t))}
 .touch #take{top:calc(200px + var(--t))}.touch #mid{top:calc(250px + var(--t))}.touch #feed{top:calc(104px + var(--t))}
@@ -248,7 +258,8 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
     <div><h3><span data-t="where"></span><span class="pc" data-t="numbers"></span></h3><div id="where"><canvas id="plan" width="960" height="672"></canvas></div></div>
     <div id="kits"><h3 data-t="job"></h3><div class="kit" id="kit-job"></div><div id="about"></div><h3><span data-t="mains"></span><span class="ph" data-t="more"></span></h3><div class="kit" id="kit-main"></div><h3 data-t="pistols"></h3><div class="kit" id="kit-pistol"></div><h3 data-t="gear"></h3><div class="kit" id="kit-more"></div></div>
   </div>
-  <div class="row"><button class="go" id="enter" data-first></button><button class="plain" id="deploy-flip"></button></div>
+  <div id="ranks" hidden></div>
+  <div class="row"><button class="go" id="enter" data-first></button><button class="plain" id="deploy-list"></button><button class="plain" id="deploy-flip"></button></div>
 </div>
 <div id="hud">
   <div id="night" hidden></div><div id="mist"></div><div id="hurt"></div><div id="scope" hidden></div><div id="white"><span id="stuck" data-t="stuck"></span></div>
@@ -259,6 +270,7 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
     <canvas id="radar" class="box" width="480" height="336"></canvas>
     <div id="cross"><i></i><i></i><i></i><i></i></div>
     <div id="from"><i></i></div>
+    <div id="gains" hidden><div id="gain"></div><span id="gained"></span></div>
     <div id="work" hidden><i></i></div>
     <div id="tip" class="box" hidden></div>
     <div id="life" class="box"><span><small data-t="life"></small> <b id="hp"></b></span><span><small data-t="armor"></small> <b id="armor"></b></span></div>
@@ -274,7 +286,7 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
 <div id="pad">
   <div id="stick"><i></i></div><div id="aim" data-t="aim"></div>
   <div data-b="fire" data-look data-t="fire"></div><div data-b="jump" data-t="jump"></div><div data-b="duck" data-t="duck"></div><div data-b="zoom" data-t="zoom"></div><div data-b="reload" data-t="reload"></div><div data-b="use" hidden data-t="use"></div><div data-b="item" data-look></div><div data-b="night" hidden data-t="night"></div>
-  <div data-b="flip" data-t="view"></div><div data-b="pause" data-t="pause"></div>
+  <div data-b="score"></div><div data-b="flip" data-t="view"></div><div data-b="pause" data-t="pause"></div>
   <div id="slots"><div data-b="slot1"></div><div data-b="slot2"></div><div data-b="slot3"></div><div data-b="slot4"></div><div data-b="slot5"></div></div>
 </div>
 <div id="paused" class="panel" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-t="resume"></button><button class="plain" id="flip"></button><button class="plain" id="quit-life" data-t="other"></button><button class="plain" id="quit" data-t="restart"></button><a class="plain hall" data-t="hall" hidden></a></div>

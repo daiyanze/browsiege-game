@@ -5,6 +5,7 @@
 import { FILES, GAME, LEVELS } from 'virtual:parts';
 import { bestTideHere, saveTideHere } from '../src/store';
 import { Lang, pickLang } from '../i18n/lang';
+import { coins, earn } from '../../../shared/content/coins';
 import { FrameConfig, FromFrame } from './messages';
 
 export interface PlayOptions {
@@ -26,6 +27,8 @@ export interface PlayOptions {
   before?: string;
 }
 
+/** What one message may bring at the most. */
+const MOST = 200;
 const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:";
 
 /** Text that may stand inside a <script> of a page. */
@@ -93,7 +96,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
   frame.allow = 'autoplay; gamepad';
   frame.style.cssText = 'position:absolute;left:0;top:0;border:0;transform-origin:0 0';
   frame.srcdoc = page(LEVELS[touch ? 'touch' : 'keys'][lang], {
-    lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, debug: !!o.debug,
+    lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, debug: !!o.debug, coins: coins(),
   }, o.before);
 
   // Keys go to the frame that has the focus. A thumb needs none.
@@ -107,6 +110,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
       focus();
       o.onReady?.({ id: typeof m.id === 'string' ? m.id : null, version: String(m.version), name: String(m.name) });
     } else if (m.browsiege === 'result') saveTideHere(place, { waves: count(m.waves), kills: count(m.kills) });
+    else if (m.browsiege === 'coins') { if (!o.mod) earn(Math.min(MOST, count(m.n))); }
     else if (m.browsiege === 'hall') o.onExit?.();
     else if (m.browsiege === 'error') o.onError?.(String(m.text).slice(0, 2000), !!m.fatal);
   };

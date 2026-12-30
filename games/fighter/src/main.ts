@@ -1,5 +1,6 @@
 // The page around the ring: picking teams, the hands of one or two players, the bars, practice and the end.
 import { FONT, Loop, Menu, ahead, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
+import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, STATS, TEAM, type HeroId } from './data';
 import { Hands, both, eight } from './hands';
 import type { Button, Input } from './pad';
@@ -7,6 +8,7 @@ import { SIDE, Stage, face, here, load, summon } from './render';
 import { Sim, idle, type Dummy } from './sim';
 import { T, line, type Device } from './words';
 import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -29,6 +31,10 @@ const [SOLO, TWO, PRACTICE] = [0, 1, 2] as const;
 let mode: Mode = 'title';
 let kind: Kind = SOLO;
 let level = 1;
+const pay = new Pay(), drops = new Drops($('stage'), () => { const b = sim.s.bodies[earner()]; return place(b.x, b.y + 200); });
+const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, -y);
+/** Two people share one purse: the round pays for whoever is ahead. */
+const earner = () => (kind === TWO && value.made(sim.s, 1) > value.made(sim.s, 0) ? 1 : 0);
 let picks: HeroId[] = [];
 let sim: Sim;
 let dummy: Dummy = 'stand';
@@ -143,6 +149,8 @@ async function begin(seed = (Math.random() * 2 ** 31) | 0): Promise<void> {
     if (failed) return;
   }
   sim = Sim.start(seed, teams, level, [true, kind === TWO], kind === PRACTICE ? 'practice' : 'team');
+  pay.begin(kind === PRACTICE ? 'practice' : kind === TWO ? 'easy' : EFFORTS[level]);
+  drops.clear();
   sim.s.dummy = dummy;
   loop.reset();
   was.clear();
@@ -165,6 +173,8 @@ function finish(): void {
   $('left').replaceChildren(...s.teams[won === 1 ? 1 : 0].heroes.map((h, i) => { const el = face(h); el.classList.toggle('out', i < s.teams[won === 1 ? 1 : 0].at); return el; }));
   const values = [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, Math.round(t.dealt), t.best, s.tab];
   $('stats').replaceChildren(...T.stats.map((name, i) => { const el = document.createElement('div'), b = document.createElement('b'); b.textContent = `${values[i]}`; el.append(b, name); return el; }));
+  pay.prize(Math.max(value.prize(s, 0), kind === TWO ? value.prize(s, 1) : 0));
+  pay.show($('stats'));
   show('done');
 }
 
@@ -209,6 +219,8 @@ function tick(): void {
     default:
   }
   stage.events(sim);
+  drops.owed += pay.made(value.made(s, earner()));
+  for (const e of sim.events) if (e.e === 'ko' && e.id !== earner()) drops.fall(place(s.bodies[e.id].x, s.bodies[e.id].y + 120));
   if (called > 0 && --called === 0) $('call').hidden = true;
   if (tipIn > 0 && --tipIn === 0) $('say').hidden = true;
   for (const i of [0, 1]) if (combo[i] > 0 && --combo[i] === 0) $(`combo${i}`).classList.remove('on');

@@ -31,6 +31,8 @@ function fits(g: CanvasRenderingContext2D, word: string, size: number, room: num
 
 export class Stage {
   private g: CanvasRenderingContext2D;
+  /** The world as it was last put into place, for coins that fall on top of it. */
+  eye: DOMMatrix | null = null;
   private cam = new Camera(LEVEL.width, 900);
   private bits = new Bits<'burst' | 'beam' | 'scrap'>(INK, {
     burst: (g, b, u) => putAt(g, 'burst', b.x, b.y, b.a ?? 0, b.r * (1.25 - u * 0.5)),
@@ -144,6 +146,7 @@ export class Stage {
     strip(g, 'near', cam * 0.35, this.w, -this.top * 0.7 - (900 - this.h) * 0.1);
 
     g.setTransform(k, 0, 0, k, -cam * k + jx, -this.top * k + jy);
+    this.eye = g.getTransform();
     const seen = (x: number, w: number) => x + w > cam - 30 && x < cam + this.w + 30;
     for (const p of s.pieces) if (seen(p.x, p.w)) this.piece(p);
     this.signs(sim, seen);

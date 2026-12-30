@@ -4,6 +4,7 @@ import { Loop, Menu, Pad, Rng, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { image } from '../../../shared/content/image';
 import PICTURES from 'virtual:players';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { pick, think, type Plan } from './bots';
 import { KINDS, RACES, type Kind } from './data';
 import { HZ, Physics, type Shot } from './physics';
@@ -12,12 +13,14 @@ import { hush, sound, table as real, wake } from './sound';
 import { PAINT, RED, SNOOKER, View, type Guide } from './view';
 import { T, nameOf } from './words';
 import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 type Mode = 'title' | 'play' | 'pause' | 'done';
 type Step = 'aim' | 'think' | 'show' | 'stroke' | 'roll' | 'choose' | 'between';
 let mode: Mode = 'title';
+const pay = new Pay();
 let step: Step = 'aim';
 let match: Match;
 let view: View;
@@ -67,6 +70,8 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   const others = rng.shuffle(CAST.filter((h) => h !== set.hero));
   heroes = [set.hero, others[0]];
   match = Match.start({ kind: set.kind, race: set.race[set.kind], seed, reds: set.reds });
+  // Two people at one table share a purse, so that pays like an easy one.
+  pay.begin(set.two ? 'easy' : EFFORTS[set.level]);
   view.setUp(set.kind, [others[0], others[1], set.hero, others[2], others[3], others[4], others[5]]);
   view.scatter(() => rng.next());
   view.jump();
@@ -487,7 +492,10 @@ function finish(): void {
   const { s } = match, won = s.winner === 0;
   $('result').textContent = set.two ? T.wins(title(s.winner)) : won ? T.youWin : T.youLose;
   $('winner').replaceChildren(face(heroes[s.winner]));
+  pay.made(value.made(s));
+  pay.prize(value.prize(s, set.two ? s.winner : 0));
   $('story').textContent = [T.kinds[s.kind], T.score(s.frames[0], s.frames[1]), s.kind === 'snooker' ? T.best(Math.max(...(set.two ? s.best : [s.best[0]]))) : ''].filter(Boolean).join(' · ');
+  pay.show($('story'));
   show('done');
   $('again').focus();
 }
@@ -546,7 +554,7 @@ function tick(dt: number): void {
     let going = true;
     loop.steps(dt, () => { if (going) going = match.physics.step(); });
     hear();
-    if (!going) { const was = s.turn; match.settle(); report(was); ready(); }
+    if (!going) { const was = s.turn; match.settle(); pay.made(value.made(match.s)); report(was); ready(); }
   } else if (step === 'choose' && $('ask').hidden) {
     if ((wait -= dt) <= 0) { if (isBot(s.turn)) { const o = pick(match, set.level); take(o); if ($('news').hidden) say(T.says(title(1), T.chosen[o]), 2); } else ask(); }
   } else if (step === 'between' && (wait -= dt) <= 0) {

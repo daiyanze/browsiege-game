@@ -1,14 +1,18 @@
 // The page around the shooter: picking a hero, the keys, the thumbs and the end.
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
+import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, type HeroId, type Level } from './data';
 import { Stage, figures, load } from './render';
 import { Sim, idle, type Input } from './sim';
 import { heard, sound } from './sound';
 import { T, TIPS_AT, cap, caps, forPad, name, readCaps } from './words';
 import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
+const pay = new Pay(), drops = new Drops($('stage'), () => { const { p } = sim.s; return place(p.x, p.y - 110); });
+const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, y);
 const LEVELS: Level[] = ['easy', 'normal'];
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let hero: HeroId = 'badger';
@@ -116,6 +120,8 @@ function start(): void {
   keep('run', { hero, level });
   stage.fit();
   sim = new Sim((Math.random() * 2 ** 31) | 0, hero, level, stage.view);
+  pay.begin(level);
+  drops.clear();
   stage.reset(sim);
   loop.reset();
   endIn = 0;
@@ -145,6 +151,8 @@ function finish(): void {
   $('done').dataset.end = won ? 'won' : 'over';
   $('result').textContent = won ? T.won : T.over;
   $('score').textContent = T.score(s.score);
+  pay.prize(value.prize(s));
+  pay.show($('score'));
   $('facts').replaceChildren(...[
     [T.time, T.took(Math.floor(secs / 60), secs % 60)], [T.beaten, T.foes(s.kills)], [T.fell, T.times(s.falls)], [T.rescued, s.saved.length ? s.saved.map((w) => T.friends[w as 'panda']).join(T.comma) : T.nobody],
   ].flatMap(([a, b]) => { const t = document.createElement('dt'); const d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
@@ -219,6 +227,8 @@ function turn(dt: number): void {
       sim.step(read());
       stage.events(sim.events);
       tell();
+      drops.owed += pay.made(value.made(sim.s));
+      for (const e of sim.events) if (e.e === 'dead') drops.fall(place(e.x, e.y));
     });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     tips();

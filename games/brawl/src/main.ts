@@ -1,5 +1,6 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
+import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';
 import { Stage, figures } from './render';
 import PICTURES from 'virtual:fighters';
@@ -7,12 +8,15 @@ import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
 import { LANG, T } from './words';
 import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
 /** How good foes and friends are. */
 const LEVELS = [[0.36, 0.5], [0.55, 0.55], [0.7, 0.6]] as const;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
+const pay = new Pay(), drops = new Drops($('stage'), () => { const f = sim.s.fighters[ME]; return f.out ? null : place(f.x, f.y - 70); });
+const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, y);
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let hero: HeroId = 'badger';
 let level = 1;
@@ -155,6 +159,8 @@ function start(): void {
   sound.wake();
   keep('brawl', { hero, level });
   sim = new Sim((Math.random() * 2 ** 31) | 0, [ME], { [ME]: hero }, LEVELS[level][0], LEVELS[level][1]);
+  pay.begin(EFFORTS[level]);
+  drops.clear();
   stage.reset();
   loop.reset();
   endIn = 0;
@@ -190,6 +196,8 @@ function finish(): void {
     return t;
   }));
   sound.play(w === 0 ? 'won' : 'lost');
+  pay.prize(value.prize(sim.s, ME));
+  pay.show($('score'));
   show('done');
   $('again').focus();
 }
@@ -232,6 +240,8 @@ function frame(dt: number): void {
       sim.step({ [ME]: read() });
       stage.events(sim, ME);
       tell();
+      drops.owed += pay.made(value.made(sim.s, ME));
+      for (const e of sim.events) if (e.e === 'ko' && e.by === ME) drops.fall(place(e.x, e.y));
     });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if ((tipIn -= dt) <= 0) {
