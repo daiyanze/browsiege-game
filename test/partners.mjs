@@ -1,0 +1,277 @@
+// The card game with hidden partners: the rules on their own, then the page.
+// Needs `bun build.mjs --partners` first. `rules` or `page` runs one part.
+import { build } from 'esbuild';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+mkdirSync('test/out', { recursive: true });
+let failures = 0;
+const only = process.argv[2];
+const part = (name) => !only || only === name;
+const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
+const bundle = await build({ stdin: { contents: "export * from './src/partners/rules'; export * from './src/partners/bots';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Game, read, beats, view, decide, foe, SKILLS, RANKS, isPublic, combos } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+/** "10h 9s": hearts, diamonds, spades, clubs. */
+const cards = (t) => (t ? t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1)) * 4 + 'hdsc'.indexOf(x.slice(-1))) : []);
+const over = (a, b) => beats(read(cards(a)), read(cards(b)));
+const kind = (t) => read(cards(t))?.kind ?? null;
+/** Hands for four, past the questions before play. */
+function table(hands, first = 0) { const g = Game.of(hands.map(cards), first); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); return g; }
+const lay = (g, p, t) => g.act(p, { do: 'play', cards: cards(t) });
+const no = (g, p) => g.act(p, { do: 'no' });
+
+if (part('rules')) {
+  const g = Game.deal(5);
+  check('52 cards, 13 each, no jokers', new Set(g.s.hands.flat()).size === 52 && g.s.hands.every((h) => h.length === 13) && Math.max(...g.s.hands.flat()) === 51);
+  check('the three of hearts leads the first hand', g.s.hands[g.s.first].includes(0) && Game.deal(5, 2).s.first === 2);
+  check('kinds', kind('3h') === 'single' && kind('3h 3s') === 'pair' && kind('3h 4s 5s') === 'run' && kind('3h 3s 4h 4s 5h 5s') === 'runs' && kind('3h 3s 3d') === 'bomb' && kind('4h 4s Ah') === 'bomb' && kind('3h 3s 3d 3c') === 'four' && kind('10h 10d') === 'reds');
+  check('not kinds', !kind('3h 4s') && !kind('Kh As 2s') && !kind('As 2s 3s') && !kind('3h 3s 4h 4s') && !kind('4h As Ah') && !kind('3h 3s 3d 4d'));
+  check('a run reaches the ace', kind('Qh Ks As') === 'run' && kind('8s 9s 10h Jd Qs Ks') === 'run');
+  check('single: the two, then the ace', over('2s', 'As') && over('As', 'Ks') && !over('As', '2s') && !over('10h', 'Js'));
+  check('pairs: the two is highest', over('2s 2h', 'As Ah') && !over('10h 10s', 'Js Jh'));
+  check('runs only of one length', over('4h 5h 6h', '3h 4s 5s') && !over('4h 5h 6h 7h', '3h 4s 5s'));
+  check('three beat single, pair, run, not double runs', over('3h 3s 3d', 'As') && over('3h 3s 3d', '2s 2h') && over('3h 3s 3d', 'Qh Ks As') && !over('2h 2s 2d', '3h 3s 4h 4s 5h 5s'));
+  check('4 4 A is the highest of three', over('4h 4s As', '2h 2s 2d') && !over('2h 2s 2d', '4h 4s As'));
+  check('four beat 4 4 A and double runs, 2222 is highest', over('3h 3s 3d 3c', '4h 4s As') && over('3h 3s 3d 3c', 'Qh Qs Kh Ks Ah As') && over('2h 2s 2d 2c', 'Ah As Ad Ac'));
+  check('red tens beat four twos', over('10h 10d', '2h 2s 2d 2c'));
+  check('only black tens beat red tens', over('10s 10c', '10h 10d') && !over('10s 10h', '10h 10d') && !over('2h 2s 2d 2c', '10h 10d'));
+  check('black tens are else a plain pair', !over('10s 10c', 'Js Jh') && !over('10s 10c', '3h 3s 3d 3c') && over('Js Jh', '10s 10c') && over('3h 3s 3d', '10s 10c'));
+
+  {
+    const t = table(['5h 9h 10h', '8s 8c 3c 10d', '8d 2h', '7h 7s'].map((x, i) => (i ? x : `8h ${x}`)));
+    lay(t, 0, '8h');
+    check('a pair may cut in on a single', t.s.phase === 'fork' && t.s.ask === 1 && !no(t, 2));
+    t.act(1, { do: 'fork' });
+    check('the fourth card may cut back', t.s.phase === 'hook' && t.s.ask === 2);
+    t.act(2, { do: 'hook' });
+    check('and then leads', t.s.phase === 'play' && t.s.ask === 2 && !t.s.top && t.s.hands[2].length === 1);
+  }
+  {
+    const t = table(['8h 5h 10h', '3c 10d', '8s 8c 9s', '9h 7s']);
+    lay(t, 0, '8h'); no(t, 2);
+    check('who does not cut in leaves the turn as it was', t.s.phase === 'play' && t.s.ask === 1);
+    const u = table(['8h 5h 10h', '3c 10d', '8s 8c 9s', '9h 7s']);
+    lay(u, 0, '8h'); u.act(2, { do: 'fork' });
+    check('a cut nobody can answer wins the round', u.s.phase === 'play' && u.s.ask === 2 && !u.s.top);
+  }
+  {
+    // Seat 2 holds two bombs that would beat a plain pair of tens.
+    const hands = ['10h 10d 3s', '10s 10c 5h', '2h 2s 2d 2c 9s 9h 9d', 'Kh Ks 4s'];
+    const t = table(hands);
+    lay(t, 0, '10h 10d'); lay(t, 1, '10s 10c');
+    check('black tens on red tens win the round at once', t.s.phase === 'play' && t.s.ask === 1 && !t.s.top && !lay(t, 2, '2h 2s 2d 2c') && lay(t, 1, '5h'));
+    const u = table(hands, 1);
+    lay(u, 1, '10s 10c');
+    check('black tens led as a pair can still be beaten', u.s.ask === 2 && lay(u, 2, '9s 9h 9d'));
+    const w = table(['10h 10d 3s', '10s 10c', '7h 7s', 'Kh 4s']);
+    lay(w, 0, '10h 10d'); lay(w, 1, '10s 10c');
+    check('if they were the last cards, the next player leads', w.s.phase === 'play' && w.s.ask === 2 && !w.s.top);
+  }
+  {
+    const t = table(['5h 10h', '6h 10d', 'Kh 3s', '9h 9s']);
+    lay(t, 0, '5h'); lay(t, 1, '6h'); no(t, 2);
+    check('who has passed may still play later', lay(t, 3, '9h') && no(t, 0) && lay(t, 1, '10d') && t.s.ask === 2 && lay(t, 2, 'Kh'));
+  }
+  {
+    const t = table(['Ah', '5h 10h 10d', '6h 3s', '9h 9s']);
+    lay(t, 0, 'Ah'); no(t, 1); no(t, 2); no(t, 3);
+    check('after somebody who is out, the next with cards leads', !t.s.end && t.s.ask === 1 && !t.s.top && t.s.out[0] === 0);
+  }
+  {
+    const t = table(['10h', '5h 5s', '10d', '9h 9s 3s']);
+    lay(t, 0, '10h'); no(t, 1);
+    check('the side that is out first wins', lay(t, 2, '10d') === false && !t.s.end);
+    no(t, 2); no(t, 3); lay(t, 1, '5h'); lay(t, 2, '10d');
+    check('two partners out: both opponents left, two points', t.s.end?.won.join() === '0,2' && t.s.end.points.join() === '2,-2,2,-2', t.s.end?.points.join());
+  }
+  {
+    const t = table(['10h 10d', '5h 5s', '3d 6h', '9h 9s 3s']);
+    check('one against three', t.solo && lay(t, 0, '10h 10d') && t.s.end.points.join() === '9,-3,-3,-3', t.s.end?.points.join());
+  }
+  {
+    const start = () => Game.of(['10h 3h 4c', '7h 7s 7c 5s', '10d 3s 6c', '9h 9s 3c'].map(cards));
+    const a = start();
+    check('before play a red ten may be shown', a.s.phase === 'show' && a.s.ask === 0 && a.act(0, { do: 'show' }) && a.s.open && a.s.times === 2 && a.s.phase === 'raise' && a.s.ask === 1);
+    a.act(1, { do: 'raise' });
+    check('and doubled again by the others', a.s.times === 4 && a.s.phase === 'play' && a.s.ask === 0);
+    const b = start(); no(b, 0);
+    check('a bomb may call them out', b.s.ask === 1 && !b.act(1, { do: 'show' }) && b.act(1, { do: 'call', cards: cards('7h 7s 7c') }) && b.s.open && b.s.phase === 'raise' && b.s.ask === 0 && b.s.hands[1].length === 4);
+    const c = Game.of(['10h 10d 3h', '7h 7s 7c', '3s 6c', '9h 9s 3c'].map(cards)); no(c, 0); c.act(1, { do: 'call', cards: cards('7h 7s 7c') });
+    check('the holder of both may give up when called', c.s.phase === 'yield' && c.act(0, { do: 'yield' }) && c.s.end.points.join() === '-3,1,1,1');
+  }
+  {
+    const t = Game.of(['10h 3h', '10d 5s', '3s 6c', '9h 3c'].map(cards));
+    const v = view(t, 2);
+    check('a seat sees only its own cards and nobody’s side', !('hands' in v) && v.reds.join() === '-1,-1' && foe(v, 0) > 0 && foe(v, 0) < 1 && JSON.stringify(v.hand) === JSON.stringify(t.s.hands[2]));
+    while (t.s.phase !== 'play') no(t, t.s.ask);
+    lay(t, 0, '10h');
+    check('a red ten on the table tells', view(t, 2).reds.join() === '0,-1' && foe(view(t, 2), 0) === 1 && foe(view(t, 1), 0) === 0);
+    check('a quiet no stays quiet', t.s.log.filter((e) => e.phase === 'show').every((e) => !isPublic(e)));
+  }
+  {
+    const three = Array.from({ length: 1500 }, (_, i) => Game.deal(i).s.hands).flat().filter((h) => combos(h).some((c) => ['bomb', 'four'].includes(read(c).kind) && c.every((x) => x >> 2 === c[0] >> 2))).length / 6000;
+    const seats = [0, 1, 2, 3].map((p) => Array.from({ length: 1500 }, (_, i) => +(combos(Game.deal(i).s.hands[p]).some((c) => read(c).kind === 'bomb'))).reduce((a, b) => a + b));
+    check('three of a kind in about a third of hands, alike for all seats', three > 0.28 && three < 0.4 && Math.max(...seats) - Math.min(...seats) < 130, `${(three * 100).toFixed(0)}%  ${seats}`);
+  }
+  let kinds = new Set();
+  let hold = true;
+  let same = true;
+  for (let i = 0; i < 300; i++) {
+    const play = () => { const q = Game.deal(i, i % 4); for (let n = 0; !q.s.end && n < 900; n++) { const p = q.s.ask; if (!q.act(p, decide(view(q, p), SKILLS[i % 2], i + n))) return null; if (q.s.top) kinds.add(read(q.s.top.cards).kind); if (q.s.hands.flat().length + q.s.played.length !== 52) return null; } return q; };
+    const q = play();
+    if (!q?.s.end || q.s.end.points.reduce((x, y) => x + y) !== 0) hold = false;
+    else if (i < 20 && JSON.stringify(play().s) !== JSON.stringify(q.s)) same = false;
+  }
+  check('300 hands between computers all end, with every card where it should be', hold, [...kinds].join(' '));
+  check('the same seed plays the same hand', same);
+}
+
+if (part('page')) {
+  const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+  const browser = await chromium.launch();
+  const url = pathToFileURL('dist-partners/index.html').href;
+  const views = { desk: { viewport: { width: 1280, height: 760 } }, upright: devices['iPhone 13'], lying: devices['iPhone 13 landscape'] };
+  await Promise.all(Object.entries(views).map(async ([name, opts]) => {
+    const page = await (await browser.newContext({ ...opts, locale: name === 'lying' ? 'en-US' : 'zh-CN' })).newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(url);
+    await page.screenshot({ path: `test/out/partners-${name}-title.png` });
+    await page.click('#read');
+    await page.screenshot({ path: `test/out/partners-${name}-rules.png` });
+    await page.click('#close');
+    await page.click('#start');
+    const ready = () => page.waitForFunction(() => partners.game?.s.end || (partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt')), null, { timeout: 60000 });
+    const outside = () => page.evaluate(() => [...document.querySelectorAll('#hand .card, #acts button, #bar > *, .who, .did .card, .did em, #pile .card, #pile em')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || (e.closest('#table') && r.bottom > document.getElementById('table').getBoundingClientRect().bottom + 1)); }).length);
+    let off = 0;
+    let shot = 0;
+    await page.evaluate(() => partners.deal(11));
+    for (let n = 0; n < 6; n++) {
+      await ready();
+      const phase = await page.evaluate(() => partners.game.s.end ? 'over' : partners.game.s.phase);
+      if (phase === 'over') break;
+      off += await outside();
+      if (phase !== 'play') { await page.click('#acts button'); continue; }
+      const hint = page.locator('#acts button').nth(-2);
+      if (await hint.isEnabled()) { await hint.click(); if (!shot++) await page.screenshot({ path: `test/out/partners-${name}-play.png` }); await page.locator('#acts button').last().click(); } else await page.click('#acts button');
+    }
+    check(`${name}: hint and play work, nothing off the screen`, off === 0 && (await page.evaluate(() => partners.game.s.played.length)) > 3, `${off} outside`);
+    // Tap single cards, and one that cannot go together.
+    await page.evaluate(() => { const c = (t) => t; const g = partners.Game.of([[28, 24, 20, 16, 12, 5, 49], [29, 25, 21], [30, 26, 22], [31, 27, 23]].map((h) => h.map(c)), 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); partners.set(g, ['badger', 'fox', 'owl', 'pig']); });
+    await ready();
+    const at = async (c) => { const b = await page.locator(`[data-c="${c}"]`).boundingBox(); return [b.x + 6, b.y + 8]; };
+    await page.mouse.move(...(await at(28))); await page.mouse.down(); await page.mouse.move(...(await at(20)), { steps: 12 }); await page.mouse.up();
+    check(`${name}: a sweep picks several`, (await page.locator('#hand .up').count()) >= 3);
+    for (const e of await page.locator('#hand .up').all().then((l) => Promise.all(l.map((x) => x.getAttribute('data-c'))))) await page.mouse.click(...(await at(e)));
+    await page.click('[data-c="5"]'); await page.click('[data-c="49"]');
+    const bad = await page.locator('#acts button').last().isDisabled();
+    await page.click('[data-c="49"]');
+    const good = await page.locator('#acts button').last().isEnabled();
+    check(`${name}: cards that do not go together cannot be played`, bad && good);
+    if (name === 'desk') { await page.keyboard.press('Enter'); check('desk: Enter plays', await page.evaluate(() => partners.game.s.played.includes(5))); }
+    // The busiest table: long runs everywhere, then the end.
+    await page.evaluate(() => { const run = (s, a = 0) => Array.from({ length: 11 }, (_, i) => (i + a) * 4 + s); const g = partners.Game.of([[...run(1, 1), 0, 48], [...run(0, 1), 1, 49], [...run(2), 46, 50], [...run(3), 47, 51]], 2); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(2, { do: 'play', cards: run(2) }); g.act(3, { do: 'no' }); partners.set(g, ['chameleon', 'elephant', 'capybara', 'kangaroo']); });
+    await ready();
+    await page.screenshot({ path: `test/out/partners-${name}-long.png` });
+    // What is laid never hides a name, and everybody sits outside the frame, seen from above or at a slant.
+    const hides = await page.evaluate(() => { const box = (e) => e.getBoundingClientRect(), pile = box(document.querySelector('#pile .fan')), hand = box(document.querySelector('#hand .card')); return [...document.querySelectorAll('.seat .who')].filter((e) => { const r = box(e); return r.left < pile.right - 2 && r.right > pile.left + 2 && r.top < pile.bottom - 2 && r.bottom > pile.top + 2; }).length + +(pile.bottom > hand.top); });
+    check(`${name}: nothing laid hides a name or my cards`, hides === 0, `${hides}`);
+    const deep = [];
+    for (const tilt of [false, true]) { await page.evaluate((tilt) => { partners.dress({ tilt }); for (let i = 0; i < 12; i++) partners.scene.tick(0.05); }, tilt); deep.push(...(await page.evaluate(() => partners.scene.inside))); }
+    check(`${name}: nobody sits in the frame of the table`, Math.max(...deep) <= 5, deep.map((x) => x.toFixed(1)).join());
+    check(`${name}: a run of eleven fits`, (await outside()) === 0, `${await outside()} outside`);
+    await page.evaluate(() => { const g = partners.game; g.s.hands[0] = [48]; g.s.hands[1] = []; g.s.out = [1]; g.s.top = null; g.s.ask = 0; g.act(0, { do: 'play', cards: [48] }); partners.set(g, ['chameleon', 'elephant', 'capybara', 'kangaroo']); });
+    await page.waitForSelector('#done:not([hidden])', { timeout: 5000 });
+    await page.screenshot({ path: `test/out/partners-${name}-end.png` });
+    const wide = await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth + 1));
+    check(`${name}: the end shows, no sideways scrolling, no errors`, !wide && !errors.length, errors.join('; '));
+    await page.click('#again');
+    check(`${name}: another hand begins`, await page.evaluate(() => partners.game.s.hands.flat().length === 52 && partners.game.s.first === 1));
+  }));
+  // What the animals do, and the look of the table with the mouse and the keyboard.
+  {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
+    await page.goto(url);
+    await page.click('#start');
+    const acts = await page.evaluate(() => {
+      partners.film();
+      const g = partners.Game.of([[0, 40, 41], [1, 5, 9], [24, 25, 26, 27, 28], [12, 13, 14, 15, 30]], 0), all = [], m = partners.scene.move.bind(partners.scene);
+      while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' });
+      partners.set(g, ['badger', 'fox', 'owl', 'pig']);
+      partners.scene.move = (p, w) => { all.push(`${p} ${w}`); m(p, w); };
+      for (const [p, cards] of [[0, [0]], [1, null], [2, [28]], [3, [12, 13, 14]]]) { while (!partners.resting) partners.frame(0.05); partners.act(p, cards ? { do: 'play', cards } : { do: 'no' }); for (let i = 0; i < 20; i++) partners.scene.tick(0.05); }
+      return { all: all.join(), busy: partners.scene.busy, longest: partners.scene.longest };
+    });
+    check('the animals lay, knock and slam', acts.all === '0 lay,1 pass,2 lay,3 slam' && !acts.busy, acts.all);
+    check('and no arm gets very long', acts.longest > 5 && acts.longest < 42, acts.longest.toFixed(1));
+    const steady = await page.evaluate(() => { const at = () => [...document.querySelectorAll('#hand .card')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y].join(); }).join(' '), was = at(); partners.frame(5); partners.scene.move(0, 'pass'); partners.scene.tick(0.2); return was === at(); });
+    check('my cards keep still while others play', steady);
+    await page.click('#b-look'); await page.click('#cloths [data-v=red]'); await page.click('#views [data-v=false]');
+    await page.screenshot({ path: 'test/out/partners-look.png' });
+    await page.click('#l-close');
+    const look = () => page.evaluate(() => [partners.look.cloth, partners.look.wood, partners.look.tilt, document.getElementById('look').hidden].join());
+    check('mouse: the look of the table', (await look()) === 'red,walnut,false,true', await look());
+    await page.focus('#b-look'); await page.keyboard.press('Enter'); await page.focus('#woods [data-v=maple]'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+    check('keys: the look of the table', (await look()) === 'red,maple,false,true', await look());
+    await page.reload();
+    check('and it is kept', (await look()) === 'red,maple,false,true', await look());
+    await page.context().close();
+  }
+  // Real touches, with the game inside a frame as on a shared page.
+  await Promise.all(['iPhone SE', 'iPhone SE landscape', 'iPhone 13'].map(async (name) => {
+    const { viewport } = devices[name];
+    const page = await (await browser.newContext(devices[name])).newPage();
+    const frame = `test/out/partners-frame-${viewport.width}.html`;
+    writeFileSync(frame, `<meta name="viewport" content="width=device-width"><body style="margin:0"><iframe src="${url}" style="border:0;display:block;width:${viewport.width}px;height:${viewport.height}px"></iframe>`);
+    await page.goto(pathToFileURL(frame).href);
+    const f = page.frames()[1];
+    await f.waitForSelector('#start');
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+    const tap = async (at) => { await touch('touchStart', at); await touch('touchEnd'); };
+    const spot = async (sel) => { const b = await f.locator(sel).boundingBox(); return [b.x + Math.min(b.width / 2, 9), b.y + Math.min(b.height / 2, 11)]; };
+    const up = () => f.evaluate(() => [...document.querySelectorAll('#hand .up')].map((e) => +e.dataset.c));
+    await tap(await spot('#start'));
+    await f.evaluate(() => { const g = partners.Game.of([[28, 24, 20, 16, 12, 5, 49, 8, 0], [29, 25, 21], [30, 26, 22], [31, 27, 23]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); partners.set(g, ['badger', 'fox', 'owl', 'pig']); });
+    await f.waitForFunction(() => partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt'));
+    await tap(await spot('[data-c="5"]')); const one = await up();
+    await tap(await spot('[data-c="5"]')); const none = await up();
+    check(`${name}: a touch picks one card, another puts it back`, one.join() === '5' && !none.length, `${one} / ${none}`);
+    const [a, b] = [await spot('[data-c="28"]'), await spot('[data-c="20"]')];
+    await touch('touchStart', a); for (let i = 1; i <= 8; i++) await touch('touchMove', [a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8]); await touch('touchEnd');
+    const swept = await up();
+    check(`${name}: a finger drawn over three cards picks those three`, swept.length === 3 && [28, 24, 20].every((c) => swept.includes(c)), swept.join());
+    // At once: Chrome gives no click this soon after a drag.
+    await tap(await spot('#acts .go'));
+    check(`${name}: a touch plays them straight away`, await f.waitForFunction(() => partners.game.s.played.length >= 3, null, { timeout: 5000 }).then(() => true, () => false));
+    await tap(await spot('#b-look')); await tap(await spot('#cloths [data-v=blue]')); await tap(await spot('#l-close'));
+    check(`${name}: a finger changes the cloth`, await f.evaluate(() => partners.look.cloth === 'blue' && document.getElementById('look').hidden));
+    await page.context().close();
+  }));
+  // The website's page of every language: its own words everywhere, the way back to the list, nothing wider than the phone.
+  await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
+    const file = `dist-partners/test-${lang}.html`;
+    writeFileSync(file, readFileSync('dist-partners/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
+    const page = await (await browser.newContext({ ...devices['iPhone SE'], locale: 'ja-JP' })).newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(pathToFileURL(file).href);
+    const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), document.getElementById('lang').hidden, document.body.innerText.includes('undefined')]);
+    await page.click('#read');
+    const wide = () => page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth));
+    let over = await wide();
+    await page.screenshot({ path: `test/out/partners-${lang}-rules.png` });
+    await page.click('#close');
+    await page.click('#start');
+    await page.evaluate(() => { const g = partners.Game.of([[0], [21, 22, 23, 5, 9], [16, 18], [41, 45, 46]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [0] }); while (!g.s.end) { const c = g.s.top ? null : g.s.hands[g.s.ask][0]; g.act(g.s.ask, c === null || g.s.phase !== 'play' ? { do: 'no' } : { do: 'play', cards: [c] }); } partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); });
+    await page.waitForSelector('#done:not([hidden])');
+    over ||= await wide();
+    await page.screenshot({ path: `test/out/partners-${lang}-end.png` });
+    check(`${lang}: its own page, the way back, nothing too wide`, said.join() === `${lang},games.html,true,false` && !over && !errors.length, [...said, over, ...errors].join(' '));
+    rmSync(file);
+    await page.context().close();
+  }));
+  await browser.close();
+}
+console.log(failures ? `${failures} failed` : 'all passed');
+process.exit(failures ? 1 : 0);

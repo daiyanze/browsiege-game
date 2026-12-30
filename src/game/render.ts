@@ -5,9 +5,11 @@
 // the walls below raised elements stand on it and are painted from back to front. Someone
 // behind a block is partly hidden by it: the canvas lies above the page, so instead of
 // painting the roof over them, the part of them that overlaps the roof is left out.
-import { Block, Bullet, Car, COLORS, Decal, MTarget, Npc, Particle, Pickup, clamp, rectDist } from './types';
+import { Block, Bullet, Car, COLORS, Decal, MTarget, Npc, Pickup, clamp, rectDist } from './types';
 import { Dir, Sprites, dirOf } from './sprites';
-import { Walls } from './walls';
+import { Walls, fillWindow } from '../engine';
+import type { Flecks } from './bits';
+import { FACADE } from './facade';
 import { World } from './world';
 import { T } from '../i18n/game';
 
@@ -31,6 +33,12 @@ export interface PlayerView {
   lies?: boolean;
   /** In the middle of a jump, so many px above its shadow. */
   lift?: number;
+  /** So many times its size. */
+  big?: number;
+  /** Rolled up: turned this far. */
+  spin?: number;
+  /** Below the ground. */
+  gone?: boolean;
 }
 
 /** What a game mode adds to the picture. All positions are page coordinates. */
@@ -53,7 +61,9 @@ export interface View {
   cars: Car[];
   bullets: Bullet[];
   pickups: Pickup[];
-  particles: Particle[];
+  bits: Flecks;
+  /** Seconds that have passed for the bits since the last picture, 0 while the game waits. */
+  bitTime: number;
   decals: Decal[];
   target: MTarget | null;
   checkpoints: { pts: MTarget[]; i: number } | null;
@@ -62,6 +72,8 @@ export interface View {
   nextPortal: Block | null;
   /** Set while a mode other than the city runs. City-only hints are left out then. */
   layer: ModeLayer | null;
+  /** The crosshair, in the window, when there is no mouse. */
+  cross: { x: number; y: number } | null;
 }
 
 /** Hands, guns and bullets are this far above the ground. */
@@ -91,7 +103,7 @@ export class Renderer {
   private w = 0;
   private h = 0;
   readonly sprites = new Sprites();
-  private walls = new Walls();
+  private walls = new Walls<Block>(FACADE);
   private list: Block[] = [];
   private near: Block[] = [];
   private facing = new WeakMap<object, Dir>();
@@ -109,15 +121,13 @@ export class Renderer {
   }
 
   resize(): void {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = fillWindow(this.canvas);
     this.w = window.innerWidth;
     this.h = window.innerHeight;
     if (this.walls.dpr !== this.dpr) {
       this.walls.dpr = this.dpr;
       this.walls.clear();
     }
-    this.canvas.width = Math.round(this.w * this.dpr);
-    this.canvas.height = Math.round(this.h * this.dpr);
   }
 
   draw(v: View): void {
@@ -229,7 +239,7 @@ export class Renderer {
     for (const n of v.npcs) {
       if (inView(n.x, n.y)) stand.push({ z: n.y, draw: () => this.npc(n, v) });
     }
-    if (!p.dead && !p.car) stand.push({ z: p.flies || p.lift ? p.y + 1e3 : p.y, draw: () => this.player(v) });
+    if (!p.dead && !p.car && !p.gone) stand.push({ z: p.flies || p.lift ? p.y + 1e3 : p.y, draw: () => this.player(v) });
     const flash = (img: HTMLCanvasElement) => this.sprites.flash(img);
     v.layer?.standing((x, y, half, tall, flies, draw) => {
       if (!inView(x, y)) return;
@@ -282,58 +292,7 @@ export class Renderer {
       c.stroke();
     }
 
-    for (const q of v.particles) {
-      if (!inView(q.x, q.y)) continue;
-      const a = clamp(q.life / q.max, 0, 1);
-      switch (q.kind) {
-        case 'sq':
-          c.globalAlpha = Math.min(1, a * 2);
-          c.fillStyle = q.color;
-          c.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
-          break;
-        case 'smoke':
-          c.globalAlpha = a * 0.45;
-          c.fillStyle = q.color;
-          c.beginPath();
-          c.arc(q.x, q.y, q.size * (1.6 - a), 0, 6.283);
-          c.fill();
-          break;
-        case 'flash':
-          c.globalAlpha = a;
-          c.fillStyle = q.color;
-          c.beginPath();
-          c.arc(q.x, q.y, q.size * (0.4 + 0.6 * a), 0, 6.283);
-          c.fill();
-          break;
-        case 'ring':
-          c.globalAlpha = a;
-          c.strokeStyle = q.color;
-          c.lineWidth = 3 + 5 * a;
-          c.beginPath();
-          c.arc(q.x, q.y, q.size * (1 - a), 0, 6.283);
-          c.stroke();
-          break;
-        case 'text':
-          c.globalAlpha = Math.min(1, a * 1.6);
-          c.save();
-          c.translate(q.x, q.y);
-          c.rotate(q.rot);
-          c.font = q.font || '14px sans-serif';
-          c.textBaseline = 'middle';
-          c.textAlign = 'center';
-          if (q.edge) {
-            c.strokeStyle = q.edge;
-            c.lineWidth = 4;
-            c.lineJoin = 'round';
-            c.strokeText(q.text || '', 0, 0);
-          }
-          c.fillStyle = q.color;
-          c.fillText(q.text || '', 0, 0);
-          c.restore();
-          break;
-      }
-    }
-    c.globalAlpha = 1;
+    v.bits.draw(c, v.bitTime);
 
     // Edge arrow to the current objective when it is off screen.
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -342,6 +301,19 @@ export class Renderer {
     else if (v.nextPortal) {
       const b = v.nextPortal;
       this.edgeArrow(b.x + b.w / 2 - sx, b.y + b.h / 2 - sy, Math.hypot(b.x + b.w / 2 - p.x, b.y + b.h / 2 - p.y), COLORS.cyan);
+    }
+    if (v.cross) {
+      const { x, y } = v.cross;
+      for (const [color, width] of [['#0b0f1a', 6], [COLORS.white, 2.5]] as const) {
+        c.strokeStyle = color;
+        c.lineWidth = width;
+        c.beginPath();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          c.moveTo(x + dx * 5, y + dy * 5);
+          c.lineTo(x + dx * 13, y + dy * 13);
+        }
+        c.stroke();
+      }
     }
   }
 
@@ -434,7 +406,16 @@ export class Renderer {
         c.rotate(1.571);
         c.drawImage(img, pose.dx, -pose.dh / 2, pose.dw, pose.dh);
         c.restore();
-      } else c.drawImage(img, Math.round(p.x + pose.dx), Math.round(p.y + FOOT + pose.dy - (p.lift || 0)), pose.dw, pose.dh);
+      } else if (p.spin) {
+        c.save();
+        c.translate(p.x, p.y + FOOT - 24);
+        c.rotate(p.spin);
+        c.drawImage(img, pose.dx, pose.dy + 24, pose.dw, pose.dh);
+        c.restore();
+      } else {
+        const k = p.big || 1;
+        c.drawImage(img, Math.round(p.x + pose.dx * k), Math.round(p.y + FOOT + pose.dy * k - (p.lift || 0)), pose.dw * k, pose.dh * k);
+      }
       c.globalAlpha = 1;
       if (dir !== 'up') this.gun(p, t);
     };

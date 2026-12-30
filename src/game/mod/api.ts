@@ -1,5 +1,5 @@
 // What a mod may contain and what it may do. This file holds types only. It is the whole
-// contract with mod authors: `node build.mjs --web` ships it as browsiege-mod.d.ts.
+// contract with mod authors: `bun build.mjs --web` ships it as browsiege-mod.d.ts.
 //
 // A mod is one object. Without functions it is a number mod and can be a plain JSON file.
 // With functions it is a code mod: a script that calls Browsiege.mod({ ... }) once.
@@ -14,7 +14,17 @@ export const API_VERSION = 1;
 /** One text for every language, or one per language. Missing languages show English, then any. */
 export type Words = string | { zh?: string; en?: string; fr?: string; de?: string; pt?: string };
 
-export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss';
+export type BaseFoe = 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'crumb' | 'video' | 'captcha' | 'wheel' | 'boss' | 'autoUpdate' | 'pageLoad' | 'helpChat' | 'chatLine' | 'payWall' | 'privateTab'
+  | 'mailAsk' | 'rateUs' | 'allowBox' | 'deadLink' | 'noImage' | 'picBit' | 'floatBall' | 'toolTip' | 'dropMenu' | 'loudAd' | 'fakeMouse' | 'fillText' | 'lowPower' | SpecialFoe;
+/** One of a kind. The game has one in every wave, picked from two. `setupWizard`, `popKing`, `trapSub`, `dataHall` and `lockGang` are bosses. Those that begin with `app` come with one of the big ones. */
+export type SpecialFoe =
+  | 'tourGuide' | 'fakeClose' | 'unreadDot' | 'grabCart' | 'liveRoom' | 'slideLock' | 'blueScreen'
+  | 'hungWindow' | 'textTrain' | 'stuckBar' | 'miniPlayer' | 'stopLight' | 'tabHoard' | 'flyText'
+  | 'nightMode' | 'copyPaste' | 'offLine' | 'memLeak' | 'fakeScan' | 'endlessFeed' | 'spamStorm'
+  | 'setupWizard' | 'popKing' | 'appShot' | 'appFast' | 'appWall'
+  | 'dateBook' | 'mapPin' | 'weakPass' | 'trashCan' | 'rainApp' | 'survey' | 'brokeDisk' | 'jamPrint' | 'voiceBot' | 'zoomLens'
+  | 'zipPack' | 'groupCall' | 'mixLang' | 'topThree' | 'adWall' | 'hotServer' | 'badCert' | 'sendAway' | 'undoArrow'
+  | 'lootBox' | 'lostRoute' | 'botNet' | 'trapSub' | 'dataHall' | 'lockGang' | 'appQuit' | 'appNode' | 'appKey' | 'appBit';
 export type BaseWeapon = 'hammer' | 'pistol' | 'shield' | 'rocket' | 'spread' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun';
 export type BaseBoost = 'damage' | 'haste' | 'crit' | 'multi' | 'maxHp' | 'regen' | 'armor' | 'dodge' | 'speed' | 'range' | 'magnet' | 'calm';
 
@@ -65,7 +75,7 @@ export interface Numbers {
   /** Which weapons a run can start with: one to four. */
   starters?: BaseWeapon[];
   /** Replaces the foes of single waves. The key is the number of the wave, from 1 to 29. Waves 10, 20 and 30 have a boss and stay as they are. */
-  waves?: Record<string, { secs?: number; foes?: Partial<Record<Exclude<BaseFoe, 'crumb' | 'boss'>, number>> }>;
+  waves?: Record<string, { secs?: number; foes?: Partial<Record<Exclude<BaseFoe, 'crumb' | 'chatLine' | 'boss' | 'setupWizard' | 'appShot' | 'appFast' | 'appWall' | 'popKing'>, number>> }>;
 }
 
 /**

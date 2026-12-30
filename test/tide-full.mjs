@@ -25,13 +25,13 @@ try {
   await page.evaluate(() => {
     const g = window.__browsiege;
     g.close();
-    cancelAnimationFrame(g.raf);
+    g.loop.stop();
     g.audio.muted = true;
     g.startTide();
     const t = g.layer;
     const step = (secs) => {
       for (let i = Math.round(secs * 60); i > 0; i--) {
-        g.updateParticles(1 / 60);
+        g.bits.clear();
         t.update(1 / 60);
       }
     };
@@ -210,7 +210,7 @@ try {
       stage(n);
       t.startWave();
       if (!t.queue.length || !Number.isFinite(t.queue[0].at)) bad.push(n);
-      if (n % 10 === 0 && !t.queue.some((q) => q.kind === 'boss')) bad.push('boss' + n);
+      if (n % 10 === 0 && !t.queue.some((q) => ['boss', 'setupWizard', 'popKing', 'trapSub', 'dataHall', 'lockGang'].includes(q.kind))) bad.push('boss' + n);
     }
     return bad.join();
   });
@@ -232,9 +232,9 @@ try {
     });
     stage(25);
     t.startWave();
-    return { most, wheels: t.queue.filter((q) => q.kind === 'wheel').length };
+    return { most, special: t.queue.filter((q) => ['spamStorm', 'botNet'].includes(q.kind)).length };
   });
-  check('more foes at once in the later waves, and never more than allowed', crowd.most[0] === 60 && crowd.most[1] <= 60 && crowd.most[2] === 120 && crowd.most[3] === 120 && crowd.wheels === 2, JSON.stringify(crowd));
+  check('more foes at once in the later waves, and never more than allowed', crowd.most[0] === 60 && crowd.most[1] <= 60 && crowd.most[2] === 120 && crowd.most[3] === 120 && crowd.special === 1, JSON.stringify(crowd));
 
   const arms = await run(() => {
     const r = {};
@@ -379,7 +379,7 @@ try {
       t.hit(f, 10, 0);
       if (hp - f.hp === 20) crits++;
     }
-    g.particles.length = 0;
+    g.bits.clear();
     // Bought out boosts are no longer offered, and a third weapon has no slot.
     for (const id in t.boosts) if (!['damage', 'maxHp'].includes(id)) t.boosts[id] = 9;
     let offered = '';

@@ -1,0 +1,77 @@
+# Releases the game when a new version reaches main: tags it here, and opens the release page with the
+# files in the public repository. A pull request that changes the version is built and checked, not released.
+# It leaves the files as an artifact, to be tried first. A merge that leaves the version alone releases nothing. Everything it does is in tools/release.mjs.
+name: release
+on:
+  push:
+    branches: [main]
+    paths: &paths ['package.json', 'static/manifest.json', 'app/app.json', 'releases/**', 'tools/release.mjs', '.github/workflows/release.yml']
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2, persist-credentials: false }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: package.json }
+      - id: check
+        run: bun tools/release.mjs check
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - if: steps.check.outputs.go == 'true'
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - if: steps.check.outputs.go == 'true'
+        run: bun install --frozen-lockfile && (cd app && bun install --frozen-lockfile) && bunx tsc --noEmit && bun build.mjs
+      - if: steps.check.outputs.go == 'true'
+        run: bun tools/release.mjs apk && bun tools/release.mjs pack
+        env: { ANDROID_SIGNING: '${{ secrets.ANDROID_SIGNING }}' }
+      - if: steps.check.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: 'browsiege-${{ steps.check.outputs.version }}', path: dist-release, retention-days: 7 }
+      # From here on as in app.yml, but as a release build, which can fail where a debug build works.
+      - if: steps.check.outputs.go == 'true'
+        name: Build that tests itself
+        working-directory: app
+        run: |
+          sh test/build.sh
+          APP_TEST=1 APP_KEY=test/keys/update-public.pem bunx --bun cap sync android
+          cd android && APP_VERSION=0.1.0 ./gradlew --no-daemon -q assembleRelease
+      - if: steps.check.outputs.go == 'true'
+        name: Room and KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /
+          mkdir -p /tmp/out
+      - if: steps.check.outputs.go == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 30
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          # The default, swiftshader_indirect, crashes by itself when the pool table opens.
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+          working-directory: app
+          script: |
+            sh test/android.sh android/app/build/outputs/apk/release/app-release.apk /tmp/out
+            sh test/smoke.sh ../dist-release/browsiege-${{ steps.check.outputs.version }}.apk /tmp/out/release.png
+      - if: failure() && steps.check.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: /tmp/out, retention-days: 7, if-no-files-found: ignore }
+      - if: steps.check.outputs.go == 'true' && github.ref == 'refs/heads/main'
+        run: bun tools/release.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}

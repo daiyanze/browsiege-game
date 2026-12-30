@@ -129,6 +129,8 @@ try {
       const before = await page.evaluate(() => JSON.stringify([window.__browsiege.debug().missions, window.__browsiege.debug().objective]));
       await key('KeyC');
       await look('city-heroes');
+      await key('KeyQ');
+      await look('city-heroes-2');
       await key('Escape');
       await key('KeyL');
       await look('languages', false);
@@ -142,7 +144,7 @@ try {
     }
     await key('KeyB');
     // Every hero once.
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 72; i++) {
       await look('tide-heroes' + (i || ''), i === 5);
       await key('ArrowRight');
     }

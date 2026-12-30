@@ -24,11 +24,11 @@ try {
   const pick = await page.evaluate(() => {
     const g = window.__browsiege;
     if (g.dialogState) g.close();
-    cancelAnimationFrame(g.raf);
+    g.loop.stop();
     g.audio.muted = true;
     g.startTide();
     const t = g.layer;
-    const step = (secs) => { for (let i = Math.round(secs * 60); i > 0; i--) { g.updateParticles(1 / 60); t.update(1 / 60); } };
+    const step = (secs) => { for (let i = Math.round(secs * 60); i > 0; i--) { g.bits.clear(); t.update(1 / 60); } };
     const press = (k) => { g.input.pressed.add(k); t.update(1 / 60); g.input.pressed.clear(); };
     const look = () => g.renderer.sprites.playerArt;
     // An empty stage: this hero, no foes, no weapons, no cover.
@@ -49,7 +49,7 @@ try {
     };
     window.kit = { g, t, step, press, look, stage };
     const r = { cards: t.ui.hot.filter((h) => h.key.startsWith('hero:')).length, looks: [], hp: [] };
-    for (let i = 0; i < r.cards; i++) {
+    for (let i = 0; i < 72; i++) {
       press('KeyE');
       r.looks.push(look());
       r.hp.push(t.maxHp);
@@ -70,8 +70,8 @@ try {
     r.back = t.phase === 'pick' && t.ui.hot.length;
     return r;
   });
-  check('thirty-six heroes to choose from, and a way back from the weapons', pick.cards === 36 && pick.round === 'badger' && pick.down === 'beaver' && pick.click === 'bat' && pick.step === 'Digit1,Digit2,Digit3,Escape' && pick.back === 38, JSON.stringify(pick));
-  check('everyone has a look of their own, and the badger wears the player\'s', pick.own && pick.different === 36 && pick.sizes.every(Boolean));
+  check('seventy-two heroes to choose from, half of them at a time, and a way back from the weapons', pick.cards === 36 && pick.round === 'badger' && pick.down === 'beaver' && pick.click === 'bat' && pick.step === 'Digit1,Digit2,Digit3,Escape' && pick.back === 39, JSON.stringify(pick));
+  check('everyone has a look of their own, and the badger wears the player\'s', pick.own && pick.different === 72 && pick.sizes.every(Boolean));
   check('health differs', pick.hp[0] === 100 && pick.hp[1] > 100 && pick.hp[2] < 100 && pick.hp[3] < 100, pick.hp.join());
 
   const run = (fn) => page.evaluate(`(() => { const { g, t, step, press, look, stage } = window.kit; return (${fn})(); })()`);
@@ -623,7 +623,7 @@ try {
     const key = (k) => { g.input.pressed.add(k); g.dialogKeys(); g.input.pressed.clear(); };
     g.menu();
     key('KeyC');
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 72; i++) {
       names.push(g.hero + (look() === g.art ? '' : '*'));
       key('ArrowRight');
     }
@@ -644,7 +644,7 @@ try {
     g.leaveTide();
     return { worn: new Set(names).size, own: names.filter((n) => !n.endsWith('*')).join(), round, clicked, closed, same, plain: own, kept: look() !== g.art };
   });
-  check('anyone can walk through the city, and a run starts with the same one', city.worn === 36 && city.own === 'badger' && city.round === 'badger' && city.clicked === 'capybara' && city.closed && city.same && city.plain && city.kept, JSON.stringify(city));
+  check('anyone can walk through the city, and a run starts with the same one', city.worn === 72 && city.own === 'badger' && city.round === 'badger' && city.clicked === 'capybara' && city.closed && city.same && city.plain && city.kept, JSON.stringify(city));
 } finally {
   await browser.close();
 }

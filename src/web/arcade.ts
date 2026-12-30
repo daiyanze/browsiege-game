@@ -90,7 +90,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
   const frame = document.createElement('iframe');
   frame.title = 'Browsiege';
   frame.setAttribute('sandbox', 'allow-scripts');
-  frame.allow = 'autoplay';
+  frame.allow = 'autoplay; gamepad';
   frame.style.cssText = 'position:absolute;left:0;top:0;border:0;transform-origin:0 0';
   frame.srcdoc = page(LEVELS[touch ? 'touch' : 'keys'][lang], {
     lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, fresh: !!o.fresh, debug: !!o.debug,

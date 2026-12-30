@@ -1,6 +1,6 @@
 // The popup tide in a page of ours: the wide level with real keys and clicks, and mods in the
 // sandboxed frame. Checks what a mod can change, what it cannot reach, and what happens when it
-// is wrong. Needs `node build.mjs --web`.
+// is wrong. Needs `bun build.mjs --web`.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -72,11 +72,11 @@ const dbg = (f) => f.evaluate(() => window.__browsiege.debug());
 /** Stops the clock, so that tests step it by hand. */
 const hold = (f) => f.evaluate(() => {
   const g = window.__browsiege;
-  cancelAnimationFrame(g.raf);
+  g.loop.stop();
   g.audio.muted = true;
   window.step = (secs) => {
     for (let i = Math.round(secs * 60); i > 0; i--) {
-      g.updateParticles(1 / 60);
+      g.bits.clear();
       g.layer.update(1 / 60);
     }
   };
@@ -139,7 +139,7 @@ try {
     t.startRun('rocket');
     return { n: t.queue.length, starters: t.rules.starters, hp: t.addFoe('popup', 300, 300).hp };
   });
-  check('double tide: more popups, softer, other weapons', r.n === 38 && r.hp === 5 && r.starters.join() === 'rocket,spread,dart', JSON.stringify(r));
+  check('double tide: more popups, softer, other weapons', r.n === 39 && r.hp === 5 && r.starters.join() === 'rocket,spread,dart', JSON.stringify(r));
   await page.evaluate(() => leave());
 
   await page.locator('#list button', { hasText: '静电线圈' }).click();

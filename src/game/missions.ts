@@ -2,9 +2,9 @@
 // checkpoints and vaults. The URL seeds the generator, so a page always offers the same
 // chapter and players can compare notes.
 import { Block, MTarget, Npc, dist, footDist } from './types';
-import { Rng } from './rng';
+import { Rng } from '../engine';
 import { World, blockLabel } from './world';
-import { T, lang, say } from '../i18n/game';
+import { T, lang, pad, say } from '../i18n/game';
 import { Vars } from '../i18n/lang';
 
 export type Obj =
@@ -107,7 +107,7 @@ export class Missions {
         const vb = () => blockLabel(b) || T.dropPoint;
         made.push(mk('delivery', 'delivery', 90 + d / 12, [
           { t: 'goto', text: () => say(T.objPickup, { name: va() }), at: center(a), speed: 0 },
-          { t: 'goto', text: () => say(T.objDeliver, { name: vb() }), at: center(b), speed: 125 },
+          { t: 'goto', text: () => say(T.objDeliver, { name: vb() }), at: center(b), speed: 190 },
         ], () => ({ a: va(), b: vb() })));
       }
     }
@@ -251,7 +251,7 @@ export class Missions {
   private begin(m: Mission): void {
     const o = m.objs[m.idx];
     const p = this.host.pos();
-    if (o.t === 'goto' && o.speed > 0) m.timeLeft = dist(p.x, p.y, o.at.x, o.at.y) / o.speed + 14;
+    if (o.t === 'goto' && o.speed > 0) m.timeLeft = dist(p.x, p.y, o.at.x, o.at.y) / o.speed + 9;
     else if (o.t === 'goto') m.timeLeft = -1;
     if (o.t === 'checkpoints') {
       let len = 0;
@@ -358,7 +358,7 @@ export class Missions {
       this.delay -= dt;
       if (this.delay <= 0) {
         m.state = 'offered';
-        this.host.toast(T.newMission, 'info');
+        this.host.toast(pad ? say(T.pad.newMission) : T.newMission, 'info');
       }
       return;
     }

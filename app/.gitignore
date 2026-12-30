@@ -1,0 +1,10 @@
+node_modules
+www
+test/updates
+test/keys
+test/out
+*-private.pem
+test/finger/build
+test/finger/*.xcodeproj
+/www
+/www-*

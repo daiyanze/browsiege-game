@@ -1,46 +1,76 @@
 // The page around a round: clock, keys, fingers, words. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
+import { Keys, Loop, Menu, Pad, Thumbs, keep, keepText, kept, keptText, onPress } from '../engine';
+import { Deep } from './deep';
 import { CAST, HEROES, type HeroId } from './heroes';
-import { Renderer, itemIcon } from './render';
+import { Renderer, byteIcon, itemIcon } from './render';
+import { FIRST_BYTES, PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
 import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input } from './sim';
-import { Sound } from './sound';
+import { sound } from './sound';
 import { T } from './words';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $<HTMLCanvasElement>('stage');
-const sound = new Sound();
 const coarse = matchMedia('(pointer:coarse)').matches;
 
 let art: Renderer;
 let sim: Sim;
 let mode: 'title' | 'pick' | 'play' | 'pause' | 'done' = 'title';
 let touch = coarse;
-let owed = 0;
-let before = 0;
+/** Seconds until the next pulse under a hold. */
+let pulse = 0;
 let endIn = 0;
 /** Where the player turned, and whether the crash did it. */
 let turnedAt: [number, boolean] | null = null;
 let muted = false;
 /** Whom the player has chosen, also the next time. */
 let hero: HeroId = 'badger';
-try { const h = localStorage.getItem('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; } catch { /* no storage, no memory */ }
+{ const h = keptText('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; }
+/** Bytes saved up. What is spent before a round only counts once the door opens, so leaving before that costs nothing. */
+let purse = FIRST_BYTES;
+{ const n = parseInt(keptText('exit404-bytes'), 10); if (n >= 0) purse = n; }
+const save = () => { purse = sim.s.people[0].bytes; keepText('exit404-bytes', String(purse)); };
 const input: Input = idle();
+/** From above, from behind the hero, or through their eyes. The last two are drawn by `deep`, which is made when it is first needed. */
+type View = 'above' | 'behind' | 'eyes';
+const VIEWS: View[] = ['above', 'behind', 'eyes'];
+let view: View = 'above';
+{ const v = keptText('exit404-view') as View; if (VIEWS.includes(v)) view = v; }
+let deep: Deep | null = null;
+const inside = () => view !== 'above' && !!deep;
 
 // ---- keys and mouse -------------------------------------------------------------
-const keys = new Set<string>();
+type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'use' | 'reload';
+// Made before anything else listens, so that it always hears of the keyboard and the mouse.
+const pad = new Pad<'jump' | 'use' | 'reload' | 'fire'>({ south: 'jump', east: 'use', l2: 'use', west: 'reload', r2: 'fire' }, () => mode === 'play' && !shopping, (lost) => {
+  if (pad.active) { sound.wake(); touch = false; mouse.left = mouse.right = false; thumbs.clear(); }
+  labels();
+  if (lost && mode === 'play') pause();
+});
+const keys = new Keys<Action>({
+  KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right',
+  Space: 'jump', KeyE: 'use', KeyR: 'reload',
+}, () => mode === 'play');
+/** How far each key moves a choice in a grid this wide. */
+const ARROWS = (cols: number): Record<string, number> => ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols, KeyA: -1, KeyD: 1, KeyW: -cols, KeyS: cols });
 const mouse = { x: 0, y: 0, left: false, right: false };
-const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (mode === 'play' && MOVES.includes(e.code)) e.preventDefault();
-  if (e.repeat) return;
-  keys.add(e.code);
+onPress((e) => {
   if (e.code === 'KeyM') mute();
+  if (mode === 'play' && sim.s.prep) {
+    if (e.code === 'KeyB') { shop(!shopping); return; }
+    if (e.code === 'Enter') { e.preventDefault(); ready(); return; }
+    if (shopping) {
+      const by = ARROWS(getComputedStyle($('shelves')).gridTemplateColumns.split(' ').length)[e.code];
+      const to = SHELVES[SHELVES.indexOf(shelf) + (by || 0)];
+      if (by && to) look(to);
+      if (e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); want = shelf; }
+    }
+  }
   if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && resume();
   if (mode === 'pick') {
     const cols = getComputedStyle($('grid')).gridTemplateColumns.split(' ').length;
-    const by = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols, KeyA: -1, KeyD: 1, KeyW: -cols, KeyS: cols } as Record<string, number>)[e.code];
+    const by = ARROWS(cols)[e.code];
     const to = CAST.indexOf(hero) + (by || 0);
     if (by && CAST[to]) { e.preventDefault(); choose(CAST[to]); }
     if (e.code === 'Enter') { e.preventDefault(); start(); }
@@ -49,88 +79,150 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode === 'title' ? pick() : mode === 'done' && start();
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
   mouse.x = e.clientX;
   mouse.y = e.clientY;
+  // Some browsers report one huge jump when the lock begins.
+  if (mode === 'play' && !shopping && inside() && !touch && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) deep!.turn(e.movementX * 0.0026, e.movementY * 0.0022);
+});
+let locked = false;
+/** Frames may forbid it. Then the mouse still turns the view, and at the edges of the window it keeps turning. */
+function lock(): void {
+  if (touch || pad.active || !inside() || document.pointerLockElement === stage || !stage.requestPointerLock) return;
+  try { (stage.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not here */ }
+}
+document.addEventListener('pointerlockchange', () => {
+  const now = document.pointerLockElement === stage;
+  // The Escape key takes the lock away without being heard here.
+  if (locked && !now && mode === 'play') pause();
+  locked = now;
 });
 stage.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse') return;
   if (touch) { touch = false; labels(); }
   sound.wake();
+  if (mode === 'play') lock();
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   if (e.button === 2) mouse.right = true;
   else mouse.left = true;
 });
 addEventListener('pointerup', (e) => { if (e.button === 2) mouse.right = false; else mouse.left = false; });
-const letGo = () => { keys.clear(); mouse.left = mouse.right = false; stick = null; using = false; showStick(); };
+const letGo = () => { keys.clear(); pad.clear(); mouse.left = mouse.right = false; using = false; thumbs.clear(); };
 addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 
 // ---- fingers -------------------------------------------------------------------------
-// Touch events and not pointer events, as in the popup tide: phones agree on these.
-let stick: { id: number; bx: number; by: number; x: number; y: number } | null = null;
-let using = false;
+/** How far the stick goes. */
 const REACH = 56;
-function showStick(): void {
-  const el = $('stick');
-  el.hidden = !stick;
-  if (!stick) return;
-  el.style.transform = `translate(${stick.bx}px,${stick.by}px)`;
-  (el.firstElementChild as HTMLElement).style.transform = `translate(${stick.x - stick.bx}px,${stick.y - stick.by}px)`;
-}
-stage.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  sound.wake();
-  if (!touch) { touch = true; labels(); }
-  if (stick && !Array.from(e.touches).some((t) => t.identifier === stick!.id)) stick = null;
-  const t = e.changedTouches[0];
-  if (!stick) stick = { id: t.identifier, bx: t.clientX, by: t.clientY, x: t.clientX, y: t.clientY };
-  showStick();
-}, { passive: false });
-stage.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  for (const t of Array.from(e.changedTouches)) if (stick?.id === t.identifier) {
-    stick.x = t.clientX;
-    stick.y = t.clientY;
-    const d = Math.hypot(stick.x - stick.bx, stick.y - stick.by);
-    // Pulled past its rim, the stick comes along, so turning round is always one short move away.
-    if (d > REACH) { stick.bx += (stick.x - stick.bx) * (1 - REACH / d); stick.by += (stick.y - stick.by) * (1 - REACH / d); }
-  }
-  showStick();
-}, { passive: false });
-for (const type of ['touchend', 'touchcancel'] as const) stage.addEventListener(type, (e) => {
-  e.preventDefault();
-  for (const t of Array.from(e.changedTouches)) if (stick?.id === t.identifier) stick = null;
-  showStick();
-}, { passive: false });
+const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!touch) { touch = true; labels(); } }, REACH);
+let using = false;
+/** Whether they have been told how to jump, or have found out. */
+let jumps = false;
+/** Seconds of walking against a step. */
+let against = 0;
 $('use').addEventListener('touchstart', (e) => { e.preventDefault(); sound.wake(); using = true; }, { passive: false });
 for (const type of ['touchend', 'touchcancel'] as const) $('use').addEventListener(type, (e) => { e.preventDefault(); using = false; }, { passive: false });
 $('use').addEventListener('mousedown', () => (using = true));
 addEventListener('mouseup', () => (using = false));
 
+// ---- a gamepad ------------------------------------------------------------------------
+const menu = new Menu(pad, () => (mode === 'play' ? (shopping ? $('shop') : null) : $(mode === 'pick' ? 'cast' : mode === 'pause' ? 'paused' : mode)), () => {
+  if (mode === 'play') shop(false); else if (mode === 'pause') resume(); else if (mode === 'pick') leavePick();
+});
+/** Where the right stick last pointed, for the view from above. */
+let pointed: number | null = null;
+/** Slow near the middle, for small corrections. */
+const bend = (v: number) => Math.sign(v) * Math.abs(v) ** 1.7;
+const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+/** A stick is less exact than a mouse: a shot that nearly points at a zombie in range goes there. */
+function help(me: Sim['s']['people'][0], aim: number, within: number): number {
+  let best = aim, least = within;
+  if (me.human) for (const z of sim.zombies()) {
+    if (Math.hypot(z.x - me.x, z.y - me.y) > GUNS[me.gun].range) continue;
+    const a = Math.atan2(z.y - me.y, z.x - me.x), d = apart(a, aim);
+    if (d < least && sim.sees(me, z)) { least = d; best = a; }
+  }
+  return best;
+}
+function command(dt: number): void {
+  pad.read();
+  if (!pad.active) return;
+  if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : mode === 'pick' ? start() : undefined;
+  if (mode === 'play' && sim.s.prep) {
+    if (pad.pressed('north')) return shop(!shopping);
+    if (pad.pressed('view')) return ready();
+  }
+  if (mode !== 'play' || shopping) return menu.read(dt);
+  if (inside()) deep!.turn(bend(pad.right.x) * 3.4 * dt, bend(pad.right.y) * 1.9 * dt);
+  pointed = Math.hypot(pad.right.x, pad.right.y) > 0.3 ? Math.atan2(pad.right.y, pad.right.x) : null;
+}
+
 function read(): Input {
   const me = sim.s.people[0];
-  const on = (a: string, b: string) => +(keys.has(a) || keys.has(b));
-  input.mx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
-  input.my = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp');
+  if (shopping) {
+    Object.assign(input, idle(), { aim: me.aim, buy: want, ready: done });
+    want = null;
+    return input;
+  }
+  input.buy = null;
+  input.ready = done;
+  input.mx = +keys.down('right') - +keys.down('left');
+  input.my = +keys.down('down') - +keys.down('up');
+  const stick = thumbs.pulled;
   if (stick) {
-    const dx = stick.x - stick.bx;
-    const dy = stick.y - stick.by;
+    const { dx, dy } = stick;
     const d = Math.hypot(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); input.mx = (dx / d) * v; input.my = (dy / d) * v; }
   }
-  input.use = using || keys.has('Space') || mouse.right || (!me.human && mouse.left);
-  input.reload = keys.has('KeyR');
+  if (pad.active) { input.mx = pad.left.x; input.my = pad.left.y; }
+  if (inside()) {
+    // Keys and stick are meant as seen from where the player looks.
+    const [f, r] = [-input.my, input.mx];
+    const [c, s] = [Math.cos(deep!.yaw), Math.sin(deep!.yaw)];
+    input.mx = c * f - s * r;
+    input.my = s * f + c * r;
+    // With one thumb alone, walking to the side also turns.
+    if (touch && !thumbs.aimed && stick && f > -0.5) deep!.turn(r * 0.022, 0);
+    if (!touch && !pad.active && !locked && mouse.x > 0) {
+      const edge = innerWidth * 0.12;
+      deep!.turn(0.045 * (Math.max(0, 1 - (innerWidth - mouse.x) / edge) - Math.max(0, 1 - mouse.x / edge)), 0);
+    }
+  }
+  input.use = using || keys.down('use') || mouse.right || (!me.human && mouse.left);
+  input.reload = keys.down('reload');
+  // The other thumb looks around in depth, and jumps with a short touch. From above it only jumps.
+  const [landed, poked] = [thumbs.landed(), thumbs.poked()];
+  input.jump = keys.down('jump') || (inside() ? poked : landed);
   if (touch) {
+    // With thumbs there is no key for it: walking on over an edge jumps, and so does walking against
+    // a step for a moment. Only brushing past one does not.
+    const leg = sim.ahead(me, input.mx, input.my);
+    against = leg === 'up' ? against + 1 / HZ : 0;
+    if (leg === 'gap' || against > 0.15) input.jump = true;
+  }
+  if (pad.active) {
+    input.fire = pad.down('fire');
+    input.use = pad.down('use') || (!me.human && input.fire);
+    input.reload = pad.down('reload');
+    input.jump = pad.down('jump');
+    const foe = me.human && !inside() && pointed === null ? sim.target(me) : null;
+    if (inside()) input.aim = help(me, deep!.aim(sim, me), 0.07);
+    else if (pointed !== null) input.aim = help(me, pointed, 0.2);
+    else if (foe) input.aim = Math.atan2(foe.y - me.y, foe.x - me.x);
+    else if (input.mx || input.my) input.aim = Math.atan2(input.my, input.mx);
+  } else if (touch) {
     // A thumb steers, the gun finds its own way.
     const foe = me.human ? sim.target(me) : null;
     if (foe) input.aim = Math.atan2(foe.y - me.y, foe.x - me.x);
+    else if (inside()) input.aim = deep!.yaw;
     else if (input.mx || input.my) input.aim = Math.atan2(input.my, input.mx);
     input.fire = !!foe;
+  } else if (inside()) {
+    input.aim = deep!.aim(sim, me);
+    input.fire = mouse.left;
   } else {
     const [x, y] = art.toMap(mouse.x, mouse.y);
     input.aim = Math.atan2(y + 14 - me.y, x - me.x);
@@ -164,6 +256,11 @@ function feed(line: string, a: [string, string], b?: [string, string]): void {
 }
 function labels(): void {
   document.body.classList.toggle('touch', touch);
+  document.body.classList.toggle('gamepad', pad.active);
+  if (!pad.active) return;
+  // Which button of the gamepad does the same as these.
+  for (const [id, b] of [['walk', 'north'], ['reopen', 'north'], ['ready', 'view'], ['set', 'view'], ['buy', 'yes'], ['leave', 'menu']] as const) $(id).dataset.key = pad.cap(b);
+  Array.from(document.querySelectorAll('#how .gp b')).forEach((b, n) => (b.textContent = pad.fill(T.padKeys[n][0])));
 }
 
 function hear(events: GameEvent[]): void {
@@ -174,11 +271,15 @@ function hear(events: GameEvent[]): void {
     else if (e.t === 'hit' || e.t === 'pop' || e.t === 'floor') sound.play(e.t, near(e.x, e.y));
     else if (e.t === 'gift' || e.t === 'dart') {
       // Those that go off all the time would be nothing but noise.
-      if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === 0 ? 1 : 0.4));
-    } else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === 0 ? 1 : e.t === 'reload' || e.t === 'pick' ? 0 : 0.7));
+      if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'gift-dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === 0 ? 1 : 0.4));
+    } else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === 0 ? 1 : e.t === 'reload' || e.t === 'pick' || e.t === 'buy' ? 0 : e.t === 'jump' || e.t === 'land' ? 0.3 : 0.7));
     if (mode !== 'play') continue;
     const s = sim.s;
-    if (e.t === 'turned') {
+    if (e.t === 'jump' && e.id === 0) jumps = true;
+    else if (e.t === 'byte' && e.id === 0) save();
+    else if (e.t === 'buy' && e.id === 0) shelves();
+    else if (e.t === 'go') { save(); shop(false); sound.play('open'); banner(T.go, T.goSub(FUSE), '', 4.5); }
+    else if (e.t === 'turned') {
       const p = s.people[e.id];
       sound.play('turned', Math.max(0.35, near(p.x, p.y)));
       const who = T.names[p.id];
@@ -187,15 +288,14 @@ function hear(events: GameEvent[]): void {
       else feed(T.fed.bite, [e.by < 0 ? T.popup : T.names[e.by], 'z'], [who, 'h']);
       if (p.id === 0) {
         turnedAt = [s.stage + 1, e.how === 'crash'];
-        banner(T.youTurned, touch ? T.youTurnedTouch : T.youTurnedKeys, 'bad', 4);
+        banner(T.youTurned, pad.active ? pad.fill(T.padTurned) : touch ? T.youTurnedTouch : T.youTurnedKeys, 'bad', 4);
         navigator.vibrate?.(200);
       }
     } else if (e.t === 'hold') { sound.play('hold'); banner(T.holds[e.stage][0], T.holds[e.stage][1]); }
     else if (e.t === 'open') { sound.play('open'); banner(T.opened[e.stage], T.hurry, 'good'); }
     else if (e.t === 'board') { sound.play('open'); banner(T.board, T.boardSub(BOARDING), 'good', 4); }
     else if (e.t === 'pick' && e.id === 0 && e.what) {
-      const item = e.what === 'freeze' || e.what === 'wall';
-      feed(T.fed.got, [item ? T.items[e.what as 'wall'] : T.guns[e.what as 'smg'], 'y']);
+      feed(T.fed.got, [isItem(e.what) ? T.items[e.what as 'wall'] : T.guns[e.what as 'smg'], 'y']);
     } else if (e.t === 'over') { sound.play('click'); endIn = 1.4; }
   }
 }
@@ -208,10 +308,15 @@ function hud(): void {
   text('count', T.alive(humans));
   art.strip(sim, $<HTMLCanvasElement>('strip'));
   const holding = s.phase === 'hold';
-  const left = Math.max(0, Math.ceil(FUSE - s.tick / HZ));
+  const left = Math.ceil(s.fuse);
+  const wait = Math.ceil(s.prep);
+  document.body.classList.toggle('prep', wait > 0 && !shopping);
+  text('purse-n', String(me.bytes));
+  if (shopping) text('wait', T.shop.open(wait));
   let goal = '';
   let share = -1;
   if (!me.human && s.phase !== 'over') goal = T.hunt(humans);
+  else if (wait) goal = T.shop.wait(wait);
   else if (!s.first) goal = T.fuse(left);
   else if (holding) goal = T.holds[s.stage][0];
   else if (s.phase === 'board') goal = T.boardLeft(Math.max(0, Math.ceil(s.board)));
@@ -223,7 +328,8 @@ function hud(): void {
   if (share >= 0) { $('fill').style.width = `${share * 100}%`; text('pct', s.phase === 'board' ? '' : `${Math.floor(share * 100)}%`); }
   $('gun').hidden = $('mine').hidden = !me.human;
   text('mine', `${T.heroes[me.hero][0]}  ${T.heroes[me.hero][1]}`);
-  if (me.human) text('gun', me.reload ? `${T.guns[me.gun]} ${T.reloading}` : `${T.guns[me.gun]} ${me.ammo} / ${GUNS[me.gun].mag}`);
+  if (!jumps && !touch && !wait && sim.ahead(me, input.mx, input.my)) { jumps = true; banner(pad.active ? pad.fill(T.padJump) : T.jumpTip, T.jumpSub, 'good', 3); }
+  if (me.human) text('gun', me.reload ? `${T.guns[me.gun]} ${T.reloading}` : GUNS[me.gun].mag ? `${T.guns[me.gun]} ${me.ammo} / ${GUNS[me.gun].mag}` : T.guns[me.gun]);
   const item = me.human ? me.item || '' : 'leap';
   if (item !== drawnItem) {
     drawnItem = item;
@@ -246,7 +352,81 @@ function hud(): void {
 const show = (id: string | null) => {
   for (const p of ['title', 'cast', 'paused', 'done']) $(p).hidden = p !== id;
   document.body.classList.toggle('playing', id === null || id === 'paused');
+  $('shop').hidden = id !== null || !shopping;
+  document.body.classList.toggle('shopping', shopping);
 };
+
+// ---- the shop, while everybody gets ready --------------------------------------------------------
+let shopping = false;
+let shelf: Goods = SHELVES[0];
+/** What to buy in the next step, and whether the player waits for nothing more. */
+let want: Goods | null = null;
+let done = false;
+const nameOf = (k: Goods) => (isItem(k) ? T.items[k] : T.guns[k]);
+function goods(g: CanvasRenderingContext2D, k: Goods, w: number, h: number): void {
+  g.clearRect(0, 0, w, h);
+  g.imageSmoothingEnabled = false;
+  if (isItem(k)) { itemIcon(g, k, w / 2, h / 2, h * 0.9); return; }
+  const { img } = art.guns[k];
+  const z = Math.min((w - 6) / img.width, (h - 6) / img.height, 6);
+  g.drawImage(img, (w - img.width * z) / 2, (h - img.height * z) / 2, img.width * z, img.height * z);
+}
+function shop(on: boolean): void {
+  if (on === shopping) return;
+  shopping = on;
+  letGo();
+  if (on) {
+    // Letting the mouse go here is no reason to pause.
+    locked = false;
+    document.exitPointerLock?.();
+    shelves();
+  } else lock();
+  $('shop').hidden = !on;
+  document.body.classList.toggle('shopping', on);
+  stage.focus();
+}
+/** Back to the keys of the game. With a gamepad the focus stays where it is, because it shows what is chosen. */
+const settle = () => { if (!pad.active) stage.focus(); };
+function ready(): void { done = true; shop(false); }
+/** Puts a finger on something, and says what it is. */
+function look(k: Goods): void {
+  shelf = k;
+  shelves();
+}
+function shelves(): void {
+  const me = sim.s.people[0];
+  if (!$('shelves').children.length) for (const k of SHELVES) {
+    const b = document.createElement('button');
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 80;
+    goods(c.getContext('2d')!, k, 160, 80);
+    const name = document.createElement('span');
+    name.textContent = nameOf(k);
+    const price = document.createElement('b');
+    price.textContent = String(PRICES[k]);
+    b.append(c, name, price);
+    b.setAttribute('aria-label', `${nameOf(k)} ${PRICES[k]}`);
+    // A second click on the same thing buys it.
+    b.addEventListener('click', () => { if (shelf === k) want = k; else look(k); settle(); });
+    b.addEventListener('focus', () => { if (pad.active) look(k); });
+    $('shelves').append(b);
+  }
+  Array.from($('shelves').children).forEach((b, n) => {
+    const k = SHELVES[n];
+    b.setAttribute('aria-pressed', String(k === shelf));
+    (b as HTMLElement).toggleAttribute('data-first', k === shelf);
+    b.className = owns(me, k) ? 'own' : change(me, k) > me.bytes ? 'dear' : '';
+  });
+  goods($<HTMLCanvasElement>('thing').getContext('2d')!, shelf, 240, 120);
+  text('thing-name', nameOf(shelf));
+  text('thing-about', T.shop.about[shelf]);
+  const cost = change(me, shelf);
+  const mine = owns(me, shelf);
+  text('buy', mine ? T.shop.owned : cost > me.bytes ? T.shop.dear(cost - me.bytes) : `${me.paid[isItem(shelf) ? 1 : 0] ? T.shop.swap : T.shop.buy} ${PRICES[shelf]}`);
+  $<HTMLButtonElement>('buy').disabled = mine || cost > me.bytes;
+  text('have', `${me.bytes} ${T.shop.bytes}`);
+}
 /** Fills in who is chosen. */
 function choose(h: HeroId): void {
   hero = h;
@@ -272,12 +452,37 @@ function pick(): void {
     name.textContent = T.heroes[h][0];
     b.setAttribute('aria-label', T.heroes[h][0]);
     b.append(c, name);
-    b.addEventListener('click', () => choose(h));
+    // With a gamepad the one in focus is chosen already, so a press is the way out.
+    b.addEventListener('click', () => { if (pad.active && hero === h) start(); else choose(h); });
+    b.addEventListener('focus', () => { if (pad.active) choose(h); });
     $('grid').append(b);
   }
   mode = 'pick';
+  setView(view);
   choose(hero);
   show('cast');
+  if (pad.active) ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus();
+}
+function setView(v: View): void {
+  view = v;
+  for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('#views button'))) b.setAttribute('aria-pressed', String(b.dataset.view === v));
+}
+/** Gets the third dimension ready, or goes without it where there is none. */
+function enter(): void {
+  if (view !== 'above' && !deep) {
+    try {
+      deep = new Deep($<HTMLCanvasElement>('deep'), $<HTMLCanvasElement>('over'), art);
+      deep.size(innerWidth, innerHeight);
+    } catch {
+      deep = null;
+      for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('#views button'))) b.disabled = b.dataset.view !== 'above';
+      setView('above');
+    }
+  }
+  if (deep) { deep.eyes = view === 'eyes'; deep.reset(); }
+  document.body.classList.toggle('deep', inside());
+  // In depth the right half looks around, from above all of the window steers.
+  thumbs.side = inside() ? 0.5 : 1;
 }
 let back: 'title' | 'done' = 'title';
 function leavePick(): void {
@@ -285,23 +490,30 @@ function leavePick(): void {
   show(back);
 }
 function start(): void {
-  try { localStorage.setItem('exit404-hero', hero); } catch { /* as above */ }
+  keepText('exit404-hero', hero);
+  keepText('exit404-view', view);
   sound.wake();
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero });
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: purse });
   art.reset(sim);
+  enter();
   Object.assign(input, idle());
   letGo();
   $('feed').textContent = '';
   turnedAt = null;
-  endIn = owed = 0;
+  endIn = 0;
+  loop.reset();
   drawnItem = '?';
   mode = 'play';
+  want = null;
+  done = shopping = false;
+  $('banner').className = '';
+  shop(true);
   show(null);
   stage.focus();
-  banner(T.go, T.goSub(FUSE), '', 4.5);
 }
 function pause(): void {
   mode = 'pause';
+  document.exitPointerLock?.();
   show('paused');
   $('resume').focus();
 }
@@ -310,30 +522,31 @@ function resume(): void {
   mode = 'play';
   show(null);
   stage.focus();
+  if (!shopping) lock();
 }
 function mute(): void {
   muted = !muted;
   sound.mute(muted);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = muted ? T.soundOn : T.soundOff;
 }
-function keep(won: boolean): string {
-  try {
-    const n = JSON.parse(localStorage.getItem('exit404') || '{"plays":0,"wins":0}');
-    n.plays++;
-    if (won) n.wins++;
-    localStorage.setItem('exit404', JSON.stringify(n));
-    return T.record(n.plays, n.wins);
-  } catch { return ''; }
+function record(won: boolean): string {
+  const had = kept('exit404');
+  const n = { plays: Number(had.plays) || 0, wins: Number(had.wins) || 0 };
+  n.plays++;
+  if (won) n.wins++;
+  keep('exit404', n);
+  return T.record(n.plays, n.wins);
 }
 function finish(): void {
   mode = 'done';
+  document.exitPointerLock?.();
   const s = sim.s;
   const me = s.people[0];
   const won = me.escaped;
   sound.play(won ? 'win' : 'lose');
   $('done').className = `panel ${won ? 'won' : s.escaped ? 'some' : 'lost'}`;
   text('verdict', won ? T.won : s.escaped ? T.left : T.lost);
-  const sec = Math.floor(s.tick / HZ);
+  const sec = Math.floor((s.tick - s.began) / HZ);
   const mine = turnedAt ? T.bitten(turnedAt[0], turnedAt[1], me.bites) : '';
   const gap = T.title === 'Exit 404' ? ' ' : '';
   text('story', won ? T.wonStory(s.escaped, T.time(Math.floor(sec / 60), sec % 60))
@@ -351,33 +564,39 @@ function finish(): void {
     li.append(name, what);
     row.append(li);
   }
-  text('record', keep(won));
+  text('earned', T.shop.earned(me.got, me.bytes));
+  text('record', record(won));
   show('done');
   $('again').focus();
 }
 
 // ---- the clock ----------------------------------------------------------------------------------
 const drift = { x: 600, y: 6200 };
-function frame(now: number): void {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - before) / 1000);
-  before = now;
-  tickFrame(dt);
-}
+const loop = new Loop((dt) => { command(dt); tickFrame(dt); }, HZ);
 function tickFrame(dt: number): void {
   if (mode !== 'pause') {
-    owed += dt;
-    while (owed >= 1 / HZ) {
-      owed -= 1 / HZ;
+    // Once for each picture, however many steps it takes.
+    const [dx, dy] = thumbs.turned();
+    if (inside() && mode === 'play') deep!.turn(dx * 0.0075, dy * 0.005);
+    loop.steps(dt, () => {
       sim.step(mode === 'play' ? { 0: read() } : {});
+      keys.flush();
+      pad.flush();
       art.take(sim, sim.events);
       hear(sim.events);
-    }
+    });
     if (mode === 'play' && sim.s.phase === 'over' && (endIn -= dt) <= 0) finish();
-    if (mode === 'play' && sim.s.phase === 'hold') sound.beat(sim.s.done);
+    pulse -= dt;
+    // Faster towards the end of a hold.
+    if (mode === 'play' && sim.s.phase === 'hold' && pulse <= 0 && !sound.muted) { pulse = 0.62 - 0.26 * sim.s.done; sound.play('beat'); }
     // Behind the title the bots play by themselves, round after round.
     if ((mode === 'title' || mode === 'pick') && sim.s.phase === 'over') { sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
+  }
+  if (inside() && (mode === 'play' || mode === 'pause')) {
+    deep!.draw(sim, mode === 'pause' ? 0 : dt, loop.between);
+    if (mode === 'play') hud();
+    return;
   }
   let focus: { x: number; y: number } | null = null;
   if (mode === 'title' || mode === 'pick') {
@@ -387,15 +606,16 @@ function tickFrame(dt: number): void {
     focus = drift;
   }
   let look: [number, number] = [0, touch ? -20 : 0];
-  if (mode === 'play' && !touch) look = [(mouse.x - art.w / 2) / art.k * 0.14, (mouse.y - art.h / 2) / art.k * 0.14];
-  art.draw(sim, mode === 'pause' ? 0 : dt, owed * HZ, focus, look);
+  if (mode === 'play' && pad.active) look = [pad.right.x * 70, pad.right.y * 70];
+  else if (mode === 'play' && !touch) look = [(mouse.x - art.w / 2) / art.k * 0.14, (mouse.y - art.h / 2) / art.k * 0.14];
+  art.draw(sim, mode === 'pause' ? 0 : dt, loop.between, focus, look);
   if (mode === 'play') hud();
 }
 
 /** Puts the words of this language into the page. */
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
-  for (const [list, device] of [[T.keys, 'pc'], [T.fingers, 'ph']] as const) for (const [key, does] of list) {
+  for (const [list, device] of [[T.keys, 'pc'], [T.fingers, 'ph'], [T.padKeys, 'gp']] as const) for (const [key, does] of list) {
     const li = document.createElement('li');
     const b = document.createElement('b');
     li.className = device;
@@ -403,7 +623,11 @@ function say(): void {
     li.append(b, does);
     $('how').append(li);
   }
+  $('views').setAttribute('aria-label', T.view);
+  VIEWS.forEach((v, n) => { document.querySelector(`#views [data-view=${v}]`)!.textContent = T.views[n]; });
   $('use').setAttribute('aria-label', T.useIt);
+  for (const [id, s] of [['shop-title', T.shop.shop], ['ready', T.shop.ready], ['walk', T.shop.walk], ['tip', T.shop.tip], ['reopen', T.shop.tap], ['set', T.shop.ready]]) text(id, s);
+  for (const c of Array.from(document.querySelectorAll<HTMLCanvasElement>('.byte'))) byteIcon(c.getContext('2d')!, 16, 16, 32, true);
   $('pause').setAttribute('aria-label', T.paused);
   stage.setAttribute('aria-label', T.title);
   // On the website, <html data-hall> says where the list of games is.
@@ -418,19 +642,19 @@ img.onload = () => {
   sim = new Sim((Math.random() * 1e9) | 0, []);
   // The title opens in the middle of things.
   for (let i = 0; i < HZ * 24; i++) sim.step({});
-  const fit = () => { art.size(innerWidth, innerHeight); };
+  const fit = () => { art.size(innerWidth, innerHeight); deep?.size(innerWidth, innerHeight); };
   fit();
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   art.reset(sim);
   labels();
-  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['again', start], ['resume', resume], ['restart', start], ['pause', pause]] as const) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['again', start], ['resume', resume], ['restart', start], ['pause', pause], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; settle(); }]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
-  before = performance.now();
+  for (const b of Array.from(document.querySelectorAll<HTMLElement>('#views button'))) b.addEventListener('click', () => setView(b.dataset.view as View));
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__escape = {
-    get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, input, tick: tickFrame,
+    get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, tick: tickFrame, get view() { return view; }, get shopping() { return shopping; },
   };
-  requestAnimationFrame(frame);
+  loop.start();
 };
 img.src = SHEET_URL;
