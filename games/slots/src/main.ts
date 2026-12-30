@@ -1,10 +1,9 @@
 // The page: my machine with its lever, the three others, the buttons, and what is kept.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
-import FACES from 'virtual:faces';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { coins as purse, cookies, leave, seatAt, setLeft, sitDown, toCoins, topUp, watchCoins } from '../../../shared/content/coins';
-import { PICTURE, strips } from './art';
+import { paint, type Art } from './art';
 import { SKILLS, decide } from './bots';
 import { Machine } from './machine';
 import { Game, HOUSE, PAY, SIZE, STRIPS, chance, returns, type Result, type State, type Sym } from './rules';
@@ -68,9 +67,10 @@ let pulling: { y: number; x: number; reel: number; far: number } | null = null;
 
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 function img(src: string): HTMLImageElement { const i = new Image(); i.src = src; i.alt = ''; i.draggable = false; return i; }
-const pic = (h: HeroId) => img(FACES[h][0]);
+let art: Art;
+const pic = (h: HeroId) => img(art.faces[h]);
 const num = (n: number) => n.toLocaleString(page.lang || lang);
-function coins(n: number): HTMLElement { const e = el('span', 'coins'); e.append(img(PICTURE.C), num(n)); return e; }
+function coins(n: number): HTMLElement { const e = el('span', 'coins'); e.append(img(art.cookie), num(n)); return e; }
 const percent = (x: number) => (x * 100 < 10 && x ? `${(x * 100).toLocaleString(page.lang || lang, { maximumFractionDigits: 1 })}%` : `${Math.round(x * 100)}%`);
 const nameOf = (p: number) => (p === ME ? T.you : T.name(who[p]));
 
@@ -334,7 +334,7 @@ function talk(): void {
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = el('button', 'plain', t); b.onclick = () => { level = i; save(); press($('levels'), b); }; b.setAttribute('aria-pressed', String(i === level)); return b; }));
   $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); press($('heroes'), b); }; return b; }));
   drawTable();
-  $('prices').replaceChildren(...ORDER.map((s) => { const e = el('span'); e.append(img(PICTURE[s]), el('b', '', T.x(PAY[s]))); e.title = T.syms[s]; return e; }));
+  $('prices').replaceChildren(...ORDER.map((s) => { const e = el('span'); e.append(img(art.symbols[s]), el('b', '', T.x(PAY[s]))); e.title = T.syms[s]; return e; }));
 }
 let sums: ReturnType<typeof returns> | null = null;
 /** The rules, and the odds of every picture. */
@@ -343,7 +343,7 @@ function rules(): void {
   sums ??= returns();
   $('list').replaceChildren(...T.book(Math.round(sums.plain * 100), Math.round(sums.best * 100)).map((x) => { const a = el('article'); a.append(el('h3', '', x.head), el('p', '', x.text)); return a; }));
   const row = (cells: (string | Node)[], tag = 'td') => { const tr = el('tr'); tr.append(...cells.map((c) => { const td = el(tag); td.append(c); return td; })); return tr; };
-  $('odds').replaceChildren(row(['', ...T.reel, T.pay], 'th'), ...([...ORDER, 'R'] as Sym[]).map((s) => { const n = el('span', 'sym'); n.append(img(PICTURE[s]), T.syms[s]); return row([n, ...STRIPS.map((x) => String([...x].filter((c) => c === s).length)), s === 'R' ? T.freeShort : T.x(PAY[s])]); }));
+  $('odds').replaceChildren(row(['', ...T.reel, T.pay], 'th'), ...([...ORDER, 'R'] as Sym[]).map((s) => { const n = el('span', 'sym'); n.append(img(art.symbols[s]), T.syms[s]); return row([n, ...STRIPS.map((x) => String([...x].filter((c) => c === s).length)), s === 'R' ? T.freeShort : T.x(PAY[s])]); }));
   $('rules').hidden = false;
   $('rules').scrollTop = 0;
   $('close').focus({ preventScroll: true });
@@ -417,8 +417,9 @@ addEventListener('keydown', (e) => {
   if (n >= 0) pin(n); else if (e.code === 'KeyR' || e.code === 'KeyT') on[e.code](); else pull();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); save(); } });
-void strips().then((s) => {
-  machines = ['reels', 'm1', 'm2', 'm3'].map((id, p) => new Machine($(id), s, p ? theirs(p) : mine));
+void paint().then((a) => {
+  art = a;
+  machines = ['reels', 'm1', 'm2', 'm3'].map((id, p) => new Machine($(id), a.strips, p ? theirs(p) : mine));
   lever($('reels'));
   lever($('lever'));
   talk();

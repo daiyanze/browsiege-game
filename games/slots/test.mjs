@@ -85,6 +85,15 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.evaluate((s) => { slots.begin(s); slots.pull(); }, seed);
     await page.waitForFunction(() => /1 \/ 5|2 \/ 5/.test(document.getElementById('say').textContent), null, { timeout: 9000 }); await page.screenshot({ path: 'dist/out/slots-free.png' });
     await calm(page); s = await now(page); check('free pulls add up to what was won', s.shown === s.cash && s.cash > 1480, `${s.shown} ${s.cash}`);
+    // Grant 2026-12-30: nothing may look coarser than the animals. Every picture has details of a single dot, and none is off the grid.
+    const dots = await page.evaluate(async () => {
+      const i = new Image(); i.src = /url\("(.*)"\)/.exec(getComputedStyle(slots.machines[0].reels[0]).backgroundImage)[1]; await i.decode();
+      const c = document.createElement('canvas'), k = c.getContext('2d'), size = i.width, one = size / 72; c.width = size; c.height = i.height; k.drawImage(i, 0, 0);
+      const d = new Uint32Array(k.getImageData(0, 0, size, i.height).data.buffer), bad = [];
+      for (let p = 0; p < 24; p++) { let single = 0, off = 0; for (let y = p * size; y < (p + 1) * size; y += one) for (let x = 1, n = 1; x < size; x++) { if (d[y * size + x] === d[y * size + x - 1]) n++; else { if (n === one) single++; if (n % one) off++; n = 1; } } if (single < 40 || off) bad.push(`${p}: ${single} ${off}`); }
+      return bad;
+    });
+    check('all pictures are equally fine', !dots.length, dots.join('; '));
     await page.click('#b-odds'); check('the odds', (await page.locator('#odds tr').count()) === 9 && /73/.test(await page.textContent('#list'))); await page.click('#close');
     await page.click('#pause'); await page.click('#m-hints'); await page.click('#m-back'); check('no chances when switched off', !(await page.locator('#say b').count()));
     await page.reload(); await page.waitForSelector('#resume', { state: 'visible' }); await page.click('#resume'); check('goes on after a reload', (await now(page)).cash === s.cash && (await now(page)).pull === 1);
