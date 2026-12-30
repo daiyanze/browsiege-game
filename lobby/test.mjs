@@ -319,8 +319,10 @@ if (part('walk')) {
   const walks = [];
   const me = (page) => page.evaluate(() => { const { x, z } = window.__hall.me; return { x, z, here: window.__hall.here?.id ?? '' }; });
   const at = (page, id) => page.waitForFunction((i) => window.__hall.here?.id === i, id, { timeout: 20000 });
+  /** Until the camera rests, or what one touches is not there any more. */
+  const still = (page) => page.evaluate(async () => { let was = ''; for (let n = 0; n < 60; n++) { const now = String(window.__hall.spot(30, 30)?.map(Math.round)); if (now === was) return; was = now; for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); } });
   /** Where to touch to go there. */
-  const point = (page, id) => page.evaluate((i) => { const h = window.__hall; for (let y = 90; y < innerHeight - 150; y += 12) for (let x = 20; x < innerWidth - 20; x += 12) { const u = h.under(x, y); if (u?.place?.id === i && document.elementFromPoint(x, y).id === 'ways') return [x, y]; } return null; }, id);
+  const point = async (page, id) => { await still(page); return page.evaluate((i) => { const h = window.__hall; for (let y = 90; y < innerHeight - 150; y += 12) for (let x = 20; x < innerWidth - 20; x += 12) { const u = h.under(x, y); if (u?.place?.id === i && document.elementFromPoint(x, y).id === 'ways') return [x, y]; } return null; }, id); };
   walks.push(async () => { // Everywhere.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     // Every place can be reached on foot from the door, and nobody ends up inside of something.
