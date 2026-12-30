@@ -5,7 +5,7 @@
 /** 'done' is neither won nor lost, such as a round of two players at one keyboard. */
 export type End = 'won' | 'lost' | 'draw' | 'done';
 /** What the numbers mean. score: [ours, theirs]. place: [which, of how many]. time: seconds. The others: one number. */
-export type Unit = 'score' | 'place' | 'wave' | 'level' | 'points' | 'time' | 'moves';
+export type Unit = 'score' | 'place' | 'wave' | 'level' | 'day' | 'points' | 'time' | 'moves';
 export interface Round {
   /** The game's name in lobby/games.json. */ g: string;
   /** When it ended, in milliseconds. No two rounds have the same. */ t: number;
@@ -20,7 +20,7 @@ export interface Total { n: number; w: number; l: number; d: number; row: number
 /** So many rounds stay in the list. The totals keep all. */
 export const KEEP = 200;
 const KEY = 'scores';
-const ENDS: End[] = ['won', 'lost', 'draw', 'done'], UNITS: Unit[] = ['score', 'place', 'wave', 'level', 'points', 'time', 'moves'];
+const ENDS: End[] = ['won', 'lost', 'draw', 'done'], UNITS: Unit[] = ['score', 'place', 'wave', 'level', 'day', 'points', 'time', 'moves'];
 const LESS = new Set<Unit>(['place', 'time', 'moves']);
 export const bestKey = (r: Pick<Round, 'u' | 'm'>): string => `${r.u}${r.m ? `:${r.m}` : ''}`;
 

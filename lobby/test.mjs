@@ -399,7 +399,7 @@ if (part('walk')) {
     // Every place can be reached on foot from the door, and nobody ends up inside of something.
     const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('exit'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'scores', 'bar', 'sofa', 'sofa2']);
     check('every place can be reached on foot', !far.length, far.join());
-    const out = await page.evaluate(() => { const h = window.__hall; h.stand('exit'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 83.7 && z < 67.7)) return `${x} ${z}`; } return ''; });
+    const out = await page.evaluate(() => { const h = window.__hall; h.stand('exit'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 83.7 && z < 81.2)) return `${x} ${z}`; } return ''; });
     check('nobody walks through the walls', !out, out);
     await page.context().close();
   });
@@ -448,15 +448,15 @@ if (part('walk')) {
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     /** From somewhere, some way, with a jump at once or none, and where that leads. */
     const run = (x, z, dx, dz, jump, n = 60, y = 0) => page.evaluate(([x, z, dx, dz, jump, n, y]) => { const h = window.__hall; h.stand('exit'); Object.assign(h.me, { x, z, y }); if (jump) h.leap(); let top = 0, seen = 0; for (let i = 0; i < n; i++) { h.walk(0.02, dx, dz); top = Math.max(top, h.me.y); if (i === 24) seen = h.me.y; } return { x: h.me.x, z: h.me.z, y: h.me.y, top, seen }; }, [x, z, dx, dz, jump, n, y]);
-    let r = await run(27, 43.5, 0, -1, false); const stays = r.z > 40; r = await run(27, 43.5, 0, -1, true);
-    check('jump: the bar stops whoever walks, and not whoever jumps', stays && r.z < 39.5 && r.y === 0, JSON.stringify(r));
+    let r = await run(27, 48, 0, -1, false); const stays = r.z > 44.5; r = await run(27, 48, 0, -1, true);
+    check('jump: the bar stops whoever walks, and not whoever jumps', stays && r.z < 44 && r.y === 0, JSON.stringify(r));
     r = await run(30, 17, 0, -1, true); check('jump: up onto the terrace, over the rail', r.z < 12 && r.y === 1.2, JSON.stringify(r));
     r = await run(30, 11, 0, 1, true, 70, 1.2); check('jump: and down again', r.z > 15 && r.y === 0, JSON.stringify(r));
     r = await run(22.9, 36, 0, -1, true); check('jump: nobody jumps through a pillar', r.z > 33.4, JSON.stringify(r));
     r = await page.evaluate(() => { const h = window.__hall; h.stand('pool'); h.leap(); for (let i = 0; i < 16; i++) h.walk(0.02, 0, -1); for (let i = 0; i < 40; i++) h.walk(0.02, 0, 0); const y = h.me.y; h.go(...h.where('bank'), 'bank'); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === 'bank') return { y, there: h.me.y === 0 }; return { y }; });
     check('jump: one can stand on a table, and walks off it to where one is sent', r.y > 2 && r.there, JSON.stringify(r));
     // Whoever jumps about wildly is never inside of a wall, and never stuck for good.
-    const lost = await page.evaluate(() => { const h = window.__hall; h.stand('exit'); let a = 1, held = 0; for (let i = 0; i < 80000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; if (i % 53 === 0) h.leap(); const { x, z } = h.me; h.walk(0.02, Math.cos(a), Math.sin(a)); held = Math.hypot(h.me.x - x, h.me.z - z) < 0.001 ? held + 1 : 0; if (held > 1500 || !(h.me.x > 0.3 && h.me.z > 0.3 && h.me.x < 83.7 && h.me.z < 67.7 && h.me.y >= 0 && h.me.y < 9)) return JSON.stringify(h.me); } return ''; });
+    const lost = await page.evaluate(() => { const h = window.__hall; h.stand('exit'); let a = 1, held = 0; for (let i = 0; i < 80000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; if (i % 53 === 0) h.leap(); const { x, z } = h.me; h.walk(0.02, Math.cos(a), Math.sin(a)); held = Math.hypot(h.me.x - x, h.me.z - z) < 0.001 ? held + 1 : 0; if (held > 1500 || !(h.me.x > 0.3 && h.me.z > 0.3 && h.me.x < 83.7 && h.me.z < 81.2 && h.me.y >= 0 && h.me.y < 9)) return JSON.stringify(h.me); } return ''; });
     check('jump: nobody gets into a wall or stuck', !lost, lost);
     await page.evaluate(() => window.__hall.stand('exit'));
     const high = () => page.evaluate(async () => { let top = 0; for (let i = 0; i < 90; i++) { top = Math.max(top, window.__hall.me.y); await new Promise(requestAnimationFrame); } return top; });
@@ -477,7 +477,7 @@ if (part('walk')) {
     await page.keyboard.press('m'); check('map: M closes it', await shows(page, '#plan', 'hidden'));
     await page.click('#mini');
     const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('poker'));
-    await page.mouse.click(b.x + (b.width * x) / 84, b.y + (b.height * 5) / 68);
+    await page.mouse.click(b.x + (b.width * x) / 84, b.y + (b.height * 5) / 81.5);
     check('map: a click chooses', await name() === 'Select All', `${await name()} ${z}`);
     await page.keyboard.press('Enter'); await at(page, 'poker');
     check('map: and one walks there', await page.locator('#plan').isHidden());
@@ -516,7 +516,7 @@ if (part('walk')) {
     check('phone: one thumb jumps while the other walks', top > 1 && (await me(page)).z < from.z - 1, `${top} ${(await me(page)).z}`);
     await page.tap('#mini'); await shows(page, '#plan');
     const b = await page.locator('#chart').boundingBox(), x = await page.evaluate(() => window.__hall.where('bank')[0]);
-    await page.touchscreen.tap(b.x + (b.width * x) / 84, b.y + (b.height * 53) / 68);
+    await page.touchscreen.tap(b.x + (b.width * x) / 84, b.y + (b.height * 62.5) / 81.5);
     check('phone: a tap on the map chooses', await page.locator('#planName').innerText() === '兑换台', await page.locator('#planName').innerText());
     await page.tap('#planGo'); await at(page, 'bank'); check('phone: and one walks there', true);
     await page.context().close();
@@ -919,7 +919,7 @@ if (part('games')) {
   const { page } = await open(PHONE, 'zh-CN'), upright = devices[PHONE].viewport, wide = devices[WIDE].viewport;
   // Everybody is somewhere, and a game that did not know its hero would write down another one when it starts.
   await press(page, '#shelf .back', '#settings', '#tabs > :nth-child(1)', '#beast', '[data-hero=kangaroo]', '#shut', '#done', '#all');
-  const HERO = { unpack: '3', busyline: '3', tide: '', siege: '', legion: '', football: '', patience: '', combo: '' };
+  const HERO = { plug: '', unpack: '3', busyline: '3', history: '', tide: '', siege: '', legion: '', football: '', patience: '', combo: '' };
   for (const { id, way } of GAMES.slice(+from, +to)) {
     const $ = (fn, arg) => page.evaluate(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`), until = (fn, arg) => page.waitForFunction(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`);
     await leaf(page, id);
@@ -945,15 +945,17 @@ if (part('games')) {
       await page.waitForTimeout(500);
       await $((d, s) => d.querySelector(s).click(), start);
       await page.waitForTimeout(id === 'busyline' ? 1500 : 600);
-      await $((d, b) => { if (b) d.getElementById(b).click(); }, { siege: 'go', escape: 'leave', busyline: 'enter' }[id] ?? '');
+      await $((d, b) => { if (b) d.getElementById(b).click(); }, { siege: 'go', escape: 'leave', busyline: 'enter', plug: 'leave' }[id] ?? '');
       await page.waitForTimeout(800);
       const stopped = () => $((d) => [d.getElementById('paused'), d.querySelector('section#pause')].some((e) => e && !e.hidden && e.getClientRects().length));
-      check(`${id} runs`, await $((d, i) => (i === 'partners' ? !d.getElementById('game').hidden : ['playing', 'on'].some((c) => d.body.classList.contains(c))), id) && !(await stopped()));
-      const hero = await page.evaluate((i) => { const v = localStorage[{ escape: 'exit404-hero', combo: 'combo-hero' }[i] ?? i]; try { const o = JSON.parse(v); return String(o.hero ?? o.team[0]); } catch { return v ?? ''; } }, id);
+      check(`${id} runs`, await $((d, i) => (['partners', 'hearts', 'maximize'].includes(i) ? !d.getElementById('game').hidden : ['playing', 'on'].some((c) => d.body.classList.contains(c))), id) && !(await stopped()));
+      const hero = await page.evaluate((i) => { const v = localStorage[{ escape: 'exit404-hero', combo: 'combo-hero', patch: 'patchday' }[i] ?? i]; try { const o = JSON.parse(v); return String(o.hero ?? o.flag ?? o.team[0]); } catch { return v ?? ''; } }, id);
       if (!(id in HERO) || HERO[id]) check(`${id}: with the animal of the lobby`, hero === (HERO[id] ?? 'kangaroo'), hero);
-      await page.evaluate(() => history.back());
+      // These two keep every card that is played, so there is nothing to stop.
+      const keeps = ['hearts', 'maximize'].includes(id);
+      if (!keeps) await page.evaluate(() => history.back());
       await page.waitForTimeout(400);
-      check(`${id}: a step back stops it first`, id === 'partners' ? await $((d) => d.querySelectorAll('[role=status][style*=fixed]').length) === 1 : await stopped());
+      if (!keeps) check(`${id}: a step back stops it first`, id === 'partners' ? await $((d) => d.querySelectorAll('[role=status][style*=fixed]').length) === 1 : await stopped());
     }
     await page.evaluate(() => history.back());
     await inList(page).catch(() => {});

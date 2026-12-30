@@ -3,7 +3,7 @@
 import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
 import { Room, type Sign } from './build';
-import { ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
+import { AISLE, ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
 
 export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string } }
 const CELL = { w: 58, h: 68 };
@@ -27,11 +27,11 @@ export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#f
 /** So many can be here besides oneself. */
 const FRIENDS = 7;
 /** How high the things at the back of a place are that is no game, and the arrow over it. */
-const SIGNS: Record<string, [high: number, arrow: number]> = { bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [4.4, 3.9] };
+const SIGNS: Record<string, [high: number, arrow: number]> = { slots: [4.5, 5.1], bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [4.4, 3.9] };
 export interface Tune { /** 0 goes by how fast the pictures come, else how sharp they are. */ sharp: number; shadows: boolean; /** Less than 1 is closer. */ zoom: number; calm: boolean }
 interface Guest extends Body { look: number; path: [number, number][]; wait: number; speed: number }
 /** The chandeliers: where along the promenade, how high, how wide. */
-const CRYSTAL = [27, 41, 55].map((z) => ({ z, y: 7.6, r: 3.1 }));
+const CRYSTAL = AISLE.map((z) => ({ z, y: 7.6, r: 3.1 }));
 /** Those who sit or play: where, how high, which way, and what they do. */
 const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: 'hop' | 'climb' | 'run'][] = [
   ['partners', 0, 0.45, -1.3, 0], ['partners', -1.55, 0.45, -0.1, 1], ['partners', 1.55, 0.45, -0.1, 3],
@@ -39,6 +39,9 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['fighter', -1, 0.6, -0.4, 1, 'hop'], ['fighter', 1, 0.6, -0.4, 3, 'hop'],
   ['hoops', 1.6, 0, 0.5, 3, 'hop'], ['football', -2.3, 0, 0.5, 1, 'run'], ['football', 2.3, 0, 0.8, 3, 'run'],
   ['climb', 2.5, 0, -1, 2, 'climb'], ['tide', 0, 0.45, 0, 0], ['pool', 2.4, 0, -0.2, 3], ['run', 0, 0.36, -0.1, 1, 'run'], ['brawl', -1.5, 1.5, -0.6, 1, 'hop'], ['brawl', 1.4, 0.55, -0.2, 3, 'hop'],
+  ['admin', 0, 0.55, -1.6, 0], ['admin', -1.55, 0.45, -0.1, 1], ['blackjack', 0, 0.1, -1.6, 0], ['blackjack', -1.5, 0.55, 1.05, 2],
+  ['hearts', 0, 0.45, -1.4, 0], ['hearts', 1.55, 0.45, -0.1, 3], ['maximize', 0, 0.45, -1.4, 0], ['maximize', -1.55, 0.45, -0.1, 1],
+  ['slots', -4.2, 0.55, 0.6, 2], ['plug', -0.9, 0, 0.7, 1, 'hop'], ['history', -0.5, 0.12, 0.5, 1], ['patch', 0.3, 0.3, -0.7, 0, 'hop'],
   // Who changes the cookies.
   ['bank', 0, 0.5, -1.2, 0],
   // Behind the bar, and at it.
@@ -119,10 +122,11 @@ export class Hall {
     lay.weld();
 
     const guests = 22, all = Math.round(cast.height / CELL.h);
-    this.folk = new Atlas(CELL.w * 9 + 12, (CELL.h + 4) * (guests + SEATS.length + 1 + FRIENDS) + 8, true, 2);
+    // Two columns, so that it stays far below what any phone can take.
+    this.folk = new Atlas((CELL.w * 9 + 4) * 2 + 8, (CELL.h + 4) * Math.ceil((guests + SEATS.length + 1 + FRIENDS) / 2) + 8, true, 2);
     const rest = Array.from({ length: all }, (_, i) => i).filter((i) => i !== row).sort((a, b) => art.chance(a, 5) - art.chance(b, 5));
     for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[i - 1] : row)));
-    this.people = new Cards(stage, this.folk, 60, 'stand');
+    this.people = new Cards(stage, this.folk, guests + SEATS.length + FRIENDS + 1, 'stand');
     this.behind = new Cards(stage, this.folk, 1 + FRIENDS, 'stand', false, true, 0, { hide: false });
     for (let i = 0; i < guests; i++) {
       const p = PLACES[(i * 5 + 2) % PLACES.length], g: Guest = { x: p.at[0] + art.chance(i, 1) * 2 - 1, z: p.at[1] + 0.8, way: 2, step: 0, moves: false, look: i + 1, path: [], wait: art.chance(i, 2) * 6, speed: 2.4 + art.chance(i, 3) * 1.6 };
@@ -486,6 +490,11 @@ export class Hall {
       things.put({ x: x + Math.sin(t * 1.3 + 0.22) * 2.2, y: y + 0.03 + Math.abs(Math.sin(t * 5)) * 0.18, z: z + 0.75 + Math.cos(t * 0.8) * 0.6, w: 0.4, h: 0.5, spot: m.foot });
     } else if (id === 'unpack') for (let i = 0; i < 3; i++) things.put({ x: x - 1.3 + i * 1.3 + Math.sin(t * (1 + i * 0.3) + i) * 0.5, y: y + 0.55 + (i % 2) * 0.35, z: z - 1.6, w: 0.85, h: 0.7, spot: m[`popup${i + 1}`] });
     else if (id === 'legion') for (let i = 0; i < 12; i++) { const c = (t * 0.13 + i / 12) % 1, l = (i % 3) - 1; bits.put(x + l * 1.65 + ((i * 7) % 5 - 2) * 0.16, y + 0.75 + Math.abs(Math.sin(t * 8 + i)) * 0.07, z + 0.75 - c * 1.9, 0.18, 0.2, 0.18, ['#ffb21f', '#e8483f', '#4f9cff'][Math.floor(i / 3) % 3]); }
+    else if (id === 'plug') for (let i = 0; i < 6; i++) { const c = (t * 1.6 + i / 6) % 1, a = i * 2.4; bits.put(x + Math.cos(a) * c * 0.5, y + 0.2 + c * 0.6, z + 0.62 + Math.sin(a) * c * 0.3, 0.1 * (1 - c), 0.1 * (1 - c), 0.1 * (1 - c), i % 2 ? '#fff6d0' : '#ffd23f'); }
+    else if (id === 'history') for (let i = 0; i < 6; i++) { const c = (t * 0.9 + i / 6) % 1; bits.put(x - 1.4 + Math.sin(i * 2.4 + t) * 0.12, y + 0.22 + c * 0.6, z + 0.55, 0.26 * (1 - c), 0.26 * (1 - c), 0.26 * (1 - c), ['#ffd23f', '#f0822c', '#e8483f'][i % 3]); }
+    else if (id === 'blockade') for (let i = 0; i < 5; i++) { const c = (t * 0.4 + i / 5) % 1; bits.put(x - 1.95 - c * 0.6, y + 0.37, z - 0.5 + (i % 2 ? 1 : -1) * c * 0.4, 0.2 * (1 - c), 0.04, 0.12, '#ffffff'); }
+    else if (id === 'maximize') { const c = (t * 0.35) % 1, s = c < 0.5 ? 0.6 : 0.6 + Math.min(1, (c - 0.5) * 5) * 0.8; things.put({ x: x - 2.75, y: y + 0.6, z: z + 0.6, w: s, h: s * 0.77, spot: m.popup0 }); }
+    else if (id === 'hearts') for (let i = 0; i < 3; i++) { const c = (t * 0.3 + i / 3) % 1; bits.put(x + 2.75 + Math.sin(c * 6 + i * 2) * 0.25, y + 1.7 + c * 1, z + 0.6, 0.16 * (1 - c), 0.16 * (1 - c), 0.1, '#ff6a7a'); }
     else if (id === 'combo') { const n = Math.floor(t * 2.4) % 4; bits.put(x + [-2, -0.4, 0.95, 2.3][n], y + [1.15, 0.8, 1.1, 0.7][n] + 0.35 + Math.abs(Math.sin(t * 2.4 * Math.PI)) * 0.5, z - 0.8, 0.26, 0.26, 0.26, '#7fe0c8', t * 3); }
     else if (id === 'run') { const c = (t * 0.3) % 1; bits.put(x + 2.4 - c * 4.8, y + 0.48, z + 0.15, 0.5, 0.2, 0.3, '#fffdf5'); }
     else if (id === 'closeall') { const n = Math.floor(t * 1.6) % 3; things.put({ x: x - 1.9 + n * 1.9, y: y + [1, 1.3, 1][n] + ((t * 1.6) % 1) * 0.7, z: z - 0.7, w: 0.8 * (1 - ((t * 1.6) % 1) * 0.7), h: 0.7 * (1 - ((t * 1.6) % 1) * 0.7), spot: m[`popup${n}`] }); }

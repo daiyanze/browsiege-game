@@ -151,6 +151,7 @@ if (part('page')) {
       await page.keyboard.press('KeyT'); check('keys: T goes home', await until(page, () => plug.me.hero.recall > 0)); await page.keyboard.press('KeyZ'); check('keys: Z calls the team', await until(page, () => plug.sim.s.call.what === 'come'));
       await page.keyboard.press('Escape'); const p = await mode(page) === 'paused'; await page.screenshot({ path: 'dist/out/plug-paused.png' }); await page.keyboard.press('Escape'); check('keys: pause and on', p && await mode(page) === 'play');
       await page.evaluate(() => { const { s } = plug.sim, u = plug.me; s.open[1] = true; s.shut[1] = 99; for (const f of plug.sim.heroes) if (f.team) { f.dead = true; f.hero.gone = 99; } s.units = s.units.filter((q) => q.kind !== 'near' && q.kind !== 'far'); Object.assign(u, { x: 2480, y: 420, px: 2480, py: 420, hp: 9999, max: 9999 }); }); check('to the end, by standing still', await until(page, () => plug.mode === 'done') && await page.evaluate(() => document.querySelector('#done').classList.contains('won')));
+      { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'plug' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
       await page.keyboard.press('Enter'); check('keys: once again', await until(page, () => plug.mode === 'play' && plug.sim.secs < 5));
       await c.close();
     })(),

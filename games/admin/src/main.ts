@@ -8,6 +8,7 @@ import { Hand, tappable } from '../../../shared/content/hand';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { Seats, THREE_SEATS, type MOTIONS } from '../../../shared/content/seats';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { scored } from '../../../shared/content/scores';
 import { SKILLS, decide, hints } from './bots';
 import { COLOUR, Game, RANKS, SEATS, rank, readings, suit, view, type Act, type Card, type Said } from './rules';
 import { sound } from './sound';
@@ -295,6 +296,7 @@ function finish(): void {
   pay.begin(EFFORTS[level]);
   pay.made(value.made(g, ME));
   pay.prize(value.prize(g, ME));
+  scored({ g: 'admin', r: won ? 'won' : 'lost', u: 'points', n: [end.points[ME]], h: hero });
   pay.show($('why'), lang);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`.replace('-', '−'));
   $('ends').replaceChildren(...[...SEATS].sort((a, b) => +(b === s.admin) - +(a === s.admin) || a - b).map((p) => {

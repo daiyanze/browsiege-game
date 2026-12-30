@@ -2,6 +2,7 @@
 import { Keys, Loop, Menu, Pad, Thumbs, ahead, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
+import { scored } from '../../../shared/content/scores';
 import TEAM from 'virtual:team';
 import { byteIcon, sign, signOf } from './art';
 import { CAST, CHANGE, CORES, HEROES, HZ, PERKS_AT, PLACES, PLUGINS, PLUGIN_IDS, PLUGS, PULL, WISH, need, TOP, ULT, type HeroId, type PluginId, type Team } from './data';
@@ -349,6 +350,7 @@ function finish(): void {
   $('verdict').textContent = won ? T.won : T.lost;
   $('story').textContent = T.story(won, clock(sim.secs), sim.s.kills[0], sim.s.kills[1]);
   pay.made(value.made(sim.s)); pay.prize(value.prize(sim.s)); pay.show($('story'));
+  scored({ g: 'plug', r: won ? 'won' : 'lost', u: 'score', n: [sim.s.kills[0], sim.s.kills[1]], s: sim.secs, h: sim.s.players[ME].who });
   $('done').className = `panel ${won ? 'won' : 'lost'}`;
   board('last'); played++; save(); show('done');
   $('done').scrollTop = 0; $('again').focus({ preventScroll: true });

@@ -12,6 +12,9 @@ const numbered = (key: string): Place => ({ put: (hero) => keep(key, { ...kept(k
 const PLACES: Record<string, Place> = {
   bubbles: named('bubbles'), climb: named('climb'), partners: named('partners'), poker: named('poker'), pool: named('pool'),
   brawl: named('brawl'), closeall: named('closeall'), hoops: named('hoops'), run: named('run'),
+  admin: named('admin'), blackjack: named('blackjack'), hearts: named('hearts'), maximize: named('maximize'), slots: named('slots'), plug: named('plug'), patch: named('patchday'),
+  // The captain is the one on the flag, and the ship is painted in the same colours unless it was painted otherwise.
+  blockade: { put(hero) { const was = kept('blockade'); keep('blockade', { ...was, flag: hero, ...(was.paint && was.paint !== (was.flag ?? 'badger') ? {} : { paint: hero }) }); } },
   unpack: numbered('unpack'), busyline: numbered('busyline'),
   escape: plain('exit404-hero'), combo: plain('combo-hero'),
   // Three of them fight one after the other. The first is the one from the lobby.

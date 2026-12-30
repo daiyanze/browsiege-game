@@ -146,6 +146,7 @@ if (part('page') || part('words')) {
       const f = s.full; await page.keyboard.press('e'); await page.waitForTimeout(60); check('E eats', (await state(page)).full > f + 10);
       await page.keyboard.press('Escape'); check('Escape pauses', (await state(page)).screen === 'paused'); await page.keyboard.press('Escape'); check('and goes on', (await state(page)).screen === 'play');
       await page.evaluate(() => { island.sim.day = 6; island.sim.me.hp = 0; }); await page.waitForFunction(() => island.screen === 'done'); check('the end tells how many nights', /5/.test(await page.textContent('#mark')), await page.textContent('#mark'));
+      { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'history' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
       await page.click('#other'); check('and it is kept', /5/.test(await page.textContent('#best'))); await c.close();
     }
     {

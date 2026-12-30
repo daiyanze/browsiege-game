@@ -202,6 +202,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
       await page.evaluate(() => { const g = maximize.Game.of([[4, 9, 50], [48], [20, 30, 40], [21, 31]], 0); maximize.set(g, ['badger', 'flamingo', 'capybara', 'chameleon'], [27, 28, 29, 26], 14); }); await page.waitForTimeout(150);
       bad.push(...[...(await wrong(page)), ...(await uprightWrong(page, 'maximize'))].map((x) => `pressed: ${x}`)); await shot('pressed');
       await page.reload(); await page.click('#start'); await last(page, [7, 0, 12, 18], ['badger', 'flamingo', 'capybara', 'chameleon']); await wide('end');
+      { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'maximize' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
       check(`${lang}, ${size}: everything fits`, !bad.length && !page.wrong.length, [...new Set([...bad, ...page.wrong])].slice(0, 6).join('; '));
       await page.context().close();
     }

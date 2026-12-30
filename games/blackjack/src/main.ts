@@ -7,6 +7,7 @@ import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { scored } from '../../../shared/content/scores';
 import { SKILLS, STYLES, decide, risk, round, safest, table as wise, type StyleId } from './bots';
 import { buyIn, cashOut, clear, coins as bytes, cookies, funds, holds, missing, remain, toCoins, watchCoins } from './purse';
 import { Game, HOUSE, PLAYERS, RANKS, count, rank, suit, view, worth, type Act, type Card, type Hand, type State } from './rules';
@@ -416,6 +417,7 @@ function resume(): void {
 }
 function finish(): void {
   const g = game!, s = g.s, won = g.place(ME) === 1;
+  scored({ g: 'blackjack', r: won ? 'won' : 'lost', u: 'place', n: [g.place(ME), HOUSE.seats - 1], h: who[ME].hero });
   table = null;
   save();
   const back = cashOut(seat), C = COIN_WORDS[lang], say = (...lines: string[]) => $('back').replaceChildren(...lines.map((t) => el('div', '', t)));

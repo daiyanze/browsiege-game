@@ -3,6 +3,7 @@ import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../share
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { coins as purse, cookies, leave, seatAt, setLeft, sitDown, toCoins, topUp, watchCoins } from '../../../shared/content/coins';
+import { scored } from '../../../shared/content/scores';
 import { paint, type Art } from './art';
 import { SKILLS, decide } from './bots';
 import { Machine } from './machine';
@@ -293,6 +294,7 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
 /** The end of a match. What is left goes to the player, who may change it into byte coins. */
 function finish(): void {
   const g = game!, place = g.place(ME), got = leave('slots', seat || -1);
+  scored({ g: 'slots', r: place === 1 ? 'won' : 'lost', u: 'place', n: [place, 4], h: who[ME] });
   match = null;
   save();
   document.body.classList.remove('playing');

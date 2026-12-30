@@ -8,6 +8,7 @@ import { Hand, tappable } from '../../../shared/content/hand';
 import { Seats, type MOTIONS } from '../../../shared/content/seats';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { scored } from '../../../shared/content/scores';
 import { SKILLS, decide, hints } from './bots';
 import { FIVES, Game, HOUSE, RANKS, SUITS, fits, moves, pressed, rank, read, suit, view, winners, type Act, type Card, type Said, type State } from './rules';
 import { sound } from './sound';
@@ -311,6 +312,8 @@ function finish(): void {
   pay.begin(EFFORTS[level]);
   pay.made(value.made(game!, ME));
   pay.prize(value.prize(game!, ME));
+  // A match counts as one round, when it is over.
+  if (over) { const all = long ? total : points; scored({ g: 'maximize', r: won ? 'won' : 'lost', u: 'place', n: [1 + all.filter((n) => n < all[ME]).length, 4], m: long ? 'match' : 'hand', h: who[ME] }); }
   pay.show($('why'), lang);
   $('ends').replaceChildren(...[0, 1, 2, 3].sort((a, b) => (long ? total[a] - total[b] : points[a] - points[b]) || a - b).map((p) => {
     const e = el('div', `end${best.includes(p) ? ' win' : ''}`), n = el('b', '', nameOfSeat(p)), rest = game!.s.hands[p], more = el('i', '', points[p] ? `+${points[p]}` : '0'), sum = el('i', '', String(total[p]));
