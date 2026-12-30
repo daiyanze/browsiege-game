@@ -1,6 +1,7 @@
 // Lets the computer play and says how it goes. It is no measure of real people.
 // bun tools/bubbles/balance.mjs [matches] [clear|haul] [four|two|solo] [level 0-2] [level of the player's stand-in] [map, -1 for any] [skill of the player, all by chance if left out, 'none' for nobody]
 import { build } from 'esbuild';
+import { from, tell } from '../auto/tell.mjs';
 const res = await build({ stdin: { contents: "export * from './src/bubbles/sim';export * from './src/bubbles/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, HZ, SKILLS, mayTake } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const [N = 20, mode = 'clear', sides = 'four', level = 1, alone = level, map = -1, skill = 'any'] = process.argv.slice(2).map((v) => (isNaN(v) ? v : +v));
@@ -8,8 +9,7 @@ const n = { rounds: 0, secs: 0, shut: 0, draws: 0, hung: 0, self: 0, mate: 0, fr
 const pool = SKILLS.filter((k) => k && mayTake(k, sides === 'solo'));
 const styles = {}; let ticks = 0; const t0 = performance.now(); let stuck = 0;
 for (let i = 0; i < N; i++) {
-  const sim = new Sim({ seed: 100 + i * 37, mode, sides, map, level, hero: 'badger', skill: skill === 'none' ? '' : skill === 'any' ? pool[i % pool.length] : skill }, alone);
-  let from = 0;
+  const sim = new Sim({ seed: 100 + (i + from) * 37, mode, sides, map, level, hero: 'badger', skill: skill === 'none' ? '' : skill === 'any' ? pool[(i + from) % pool.length] : skill }, alone);
   while (sim.s.phase !== 'over' && sim.s.tick < 3000 * HZ) {
     const wins = [...sim.s.wins]; sim.step(); ticks++;
     for (const e of sim.events) {
@@ -26,3 +26,4 @@ const r = (v) => (v / n.rounds).toFixed(1);
 console.log(`${N} ${mode} ${sides} level ${level}/${alone} map ${map}: ${n.rounds} rounds, median ${n.dur[n.dur.length >> 1].toFixed(0)} s (${n.dur[0].toFixed(0)} to ${n.dur.at(-1).toFixed(0)}), page closed in ${n.shut}, draws ${n.draws}, endless ${stuck}`);
 console.log(`a round: sent ${r(n.sent)}, boxes ${r(n.boxes)}, items ${r(n.items)}, hung ${r(n.hung)} (own ${r(n.self)}, mate ${r(n.mate)}), freed ${r(n.freed)}, out ${r(n.out)}, scored ${r(n.score)}; won by team ${JSON.stringify(n.won)}; ${(((performance.now() - t0) * 1000) / ticks).toFixed(0)} us a tick`);
 console.log('rounds won by skill', Object.entries(styles).map(([k, [a, b]]) => `${k} ${((b / a) * 100).toFixed(0)}% of ${a}`).join(', '));
+tell({ matches: N, won: n.won, rounds: n.rounds, draws: n.draws, shut: n.shut, secs: n.dur.reduce((a, b) => a + b, 0), stuck, skills: Object.fromEntries(Object.entries(styles).map(([k, [a, b]]) => [k, { n: a, won: b }])) });

@@ -5,12 +5,14 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "build": "bun build.mjs",
+    "auto": "bun tools/auto/run.mjs",
     "typecheck": "bunx tsc --noEmit",
     "package": "bun tools/package.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
     "esbuild": "^0.28.2",
+    "playwright-core": "^1.63.0",
     "typescript": "^7.1.2"
   },
   "dependencies": {
