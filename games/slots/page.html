@@ -7,13 +7,18 @@
 <meta name="claude:search" content="下拉刷新是一款老虎机小游戏。机台是一个浏览器窗口，拉杆是滚动条，往下一拉，三列图案就重新加载。四个人各刷 40 次，Cookie 最多的赢；没中的时候能固定一两列再刷，每局有 8 次强制刷新。所有机会都写明，不能充值，也不能换钱。电脑、手机和手柄都能玩，中文、英文、法文、德文和葡萄牙文。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{--k:#1a1530;--bg:#ff6a3d;--floor:#e24e25;--paper:#fff6e6;--sun:#ffd22e;--hot:#e8285b;--pine:#0f8f63;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+:root{--k:#1a1530;--bg:#50617f;--floor:#435270;--on:#fff;--lead:#fff;--paper:#fff6e6;--sun:#ffd22e;--hot:#e8285b;--pine:#0f8f63;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+/* The other backgrounds. The first one above is calm, and every one can be chosen on the first page and in the menu. */
+[data-scene=pine]{--bg:#47695c;--floor:#3b594e}
+[data-scene=sand]{--bg:#d8cbb4;--floor:#c8b89b;--on:#1a1530;--lead:#1a1530}
+[data-scene=night]{--bg:#353147;--floor:#292539;--paper:#e8dfcf}
+[data-scene=orange]{--bg:#ff6a3d;--floor:#e24e25;--lead:#1a1530}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 body{-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation;color:var(--k);font:600 16px/1.4 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer;background:none}
-button:focus-visible,a:focus-visible,.gamepad .page :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
+button:focus-visible,a:focus-visible,.gamepad .page :is(button,a):focus{outline:4px solid var(--on);outline-offset:3px}
 h1,h2,h3,p{margin:0}i{font-style:normal}
 kbd{font:inherit;font-size:13px;font-weight:800;padding:0 .5em;border-radius:.5em;background:var(--k);color:#fff;line-height:1.5}
 .coins{display:inline-flex;align-items:center;gap:.3em;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}.coins img{width:1.15em;height:1.15em}
@@ -21,10 +26,10 @@ kbd{font:inherit;font-size:13px;font-weight:800;padding:0 .5em;border-radius:.5e
 #game{--u:min((100dvh - 380px - var(--t) - var(--b))/3,(54vw - 110px)/3.6,190px);position:fixed;inset:0;display:grid;grid-template:"bar bar" auto "win note" auto "win pay" auto "win rivs" 1fr "acts rank" auto/auto minmax(0,1fr);gap:0 clamp(24px,5vw,76px);align-content:center;justify-content:center;max-width:1400px;margin:auto;padding:calc(12px + var(--t)) calc(40px + var(--r)) calc(22px + var(--b)) calc(40px + var(--l))}
 #floor{position:fixed;inset:auto 0 0;height:calc(33% + var(--b));background:var(--floor)}
 #game>*{position:relative}
-#bar{grid-area:bar;display:flex;align-items:center;gap:22px;height:56px;margin-bottom:14px;color:#fff;font-size:19px;white-space:nowrap}
+#bar{grid-area:bar;display:flex;align-items:center;gap:22px;height:56px;margin-bottom:14px;color:var(--on);font-size:19px;white-space:nowrap}
 #bar b{font-size:34px;font-weight:900;letter-spacing:-.01em}
-.short{display:none}#bar>*{flex:none}#cash{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:24px;padding:0 16px 0 8px;height:46px;border-radius:14px;background:var(--k)}#cash>img{height:42px}
-#pause,#b-odds{width:48px;height:46px;border-radius:14px;background:#ffffff2e;display:grid;place-items:center;font-weight:900;font-size:24px}#pause svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round}
+.short{display:none}#bar>*{flex:none}#cash{color:#fff;margin-left:auto;display:flex;align-items:center;gap:8px;font-size:24px;padding:0 16px 0 8px;height:46px;border-radius:14px;background:var(--k)}#cash>img{height:42px}
+#pause,#b-odds{width:48px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--on) 18%,transparent);display:grid;place-items:center;font-weight:900;font-size:24px}#pause svg{width:26px;height:26px;fill:none;stroke:var(--on);stroke-width:2.6;stroke-linecap:round}
 #win{grid-area:win;align-self:start;background:var(--paper);border:6px solid var(--k);border-radius:18px;box-shadow:9px 9px 0 #0000002e;overflow:hidden}
 #win.force{border-color:var(--hot)}#win.force #tabs{background:var(--hot)}
 #tabs{display:grid;grid-template-columns:repeat(3,calc(var(--u)*1.2));gap:6px;background:var(--k);padding:8px 0 0 10px}
@@ -44,7 +49,7 @@ kbd{font:inherit;font-size:13px;font-weight:800;padding:0 .5em;border-radius:.5e
 #rail{grid-row:2;position:relative;margin:0 13%}#thumb{position:absolute;inset:calc(58%*var(--drop)) 0 auto;height:42%;border:4px solid var(--k);border-radius:10px;background:var(--hot);display:grid;place-items:center}#thumb svg{width:56%;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 #say{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;padding:4px 10px;background:var(--k);color:#fff;font-size:18px;line-height:1.2;white-space:nowrap;contain:inline-size}#say b{color:var(--sun);font-weight:800}
 #say.good{background:var(--pine);font-size:23px;font-weight:900}
-#note{grid-area:note;color:#fff;font-size:18px;font-weight:800;margin-bottom:12px}
+#note{grid-area:note;color:var(--on);font-size:18px;font-weight:800;margin-bottom:12px}
 #pay{grid-area:pay;background:var(--paper);border:4px solid var(--k);border-radius:14px;padding:7px 14px 8px;font-size:15px}
 #prices{display:flex;justify-content:space-between;gap:4px}#prices span{display:grid;justify-items:center;align-items:end;gap:1px}#prices img{height:46px}#prices b{font-weight:900;white-space:nowrap}
 #rivs{grid-area:rivs;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;--v:min(3.3vw,(100dvh - 560px - var(--t) - var(--b))/3,56px);align-self:center;margin-top:14px}
@@ -63,8 +68,9 @@ kbd{font:inherit;font-size:13px;font-weight:800;padding:0 .5em;border-radius:.5e
 #rank span{display:flex;align-items:center;gap:6px;white-space:nowrap}#rank img{height:42px}#rank i{font-size:21px;font-weight:900}#rank .me{color:var(--sun)}
 /* ---- pages over it ---- */
 .page{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;-webkit-overflow-scrolling:touch}
-#title{background:var(--bg)}#done,#rules,#paused{background:var(--paper)}
+#title{background:var(--bg)}#title .lead,#keys,#purse{color:var(--lead)}#done,#rules{background:var(--paper)}#paused{background:var(--bg)}#paused :is(h2,.lead){color:var(--on)}#m-quit{grid-column:1/-1}
 h1{font-size:clamp(42px,10vmin,86px);line-height:1.05;font-weight:900;color:#fff;text-shadow:0 .06em 0 var(--k)}
+[data-scene=sand] h1{color:var(--on);text-shadow:0 .05em 0 #fff9}
 h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 .lead{font-size:18px;font-weight:700;text-wrap:balance;max-width:40em}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
@@ -77,6 +83,7 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 #heroes button{display:grid;justify-items:center;border-radius:11px;background:var(--paper);padding:3px 0}#heroes img{width:44px;height:51px}
 #keys{font-size:14px;max-width:56em;text-wrap:balance}@media(hover:none){body:not(.gamepad) #keys{display:none}}
 #opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(620px,100%)}#m-back{grid-column:1/-1}
+.tint{display:inline-block;width:1.1em;height:1.1em;margin-right:.45em;border:2px solid var(--k);border-radius:50%;background:var(--bg);vertical-align:-.2em}
 .set{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;line-height:1.2}.set i{flex:none;padding:1px 11px;border-radius:8px;background:#1a153020}.set[aria-pressed=true] i{background:var(--k);color:#fff}
 #ends{display:grid;gap:7px;width:min(480px,100%)}
 .end{display:grid;grid-template-columns:1.4em 44px 1fr auto;align-items:center;gap:12px;padding:3px 18px 3px 14px;border-radius:12px;background:#1a153014;text-align:left;font-size:18px}.end i{font-weight:900;font-size:22px}.end img:not(.coins img){width:40px;height:47px}.end.mine{background:var(--sun)}
@@ -129,7 +136,7 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 <div id="table" class="row" role="group"></div><p id="purse"></p>
 <div class="row go"><button id="resume" class="big" data-t="resume" data-first hidden></button><button id="start" class="big" data-first data-t="start"></button></div>
 <p id="keys"></p>
-<div class="row"><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
+<div class="row"><button id="read" class="plain" data-t="rules"></button><button id="scene" class="plain"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
 <section id="game" hidden><div id="floor" style="position:fixed"></div>
 <div id="bar"><b data-t="title"></b><span id="no"></span><span id="cash"></span><button id="b-odds">?</button><button id="pause"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
 <div id="win"><div id="tabs"><button><svg viewBox="0 0 16 16"><path d="M5 1h6v1l-1 1v4l3 3v1H8.700V15h-1.400V11H3v-1l3-3V3L5 2z"/></svg><span></span></button><button><svg viewBox="0 0 16 16"><path d="M5 1h6v1l-1 1v4l3 3v1H8.700V15h-1.400V11H3v-1l3-3V3L5 2z"/></svg><span></span></button><button><svg viewBox="0 0 16 16"><path d="M5 1h6v1l-1 1v4l3 3v1H8.700V15h-1.400V11H3v-1l3-3V3L5 2z"/></svg><span></span></button></div>
@@ -140,7 +147,7 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 <div id="acts"><button id="b-pull"></button><button id="b-force"></button></div>
 <div id="rank"></div>
 </section>
-<section id="paused" class="page" hidden><h2 data-t="paused"></h2><p id="sofar" class="lead"></p><div id="opts"><button id="m-back" class="big" data-t="back" data-first></button><button id="m-sound" class="plain set"></button><button id="m-hints" class="plain set"></button><button id="m-rules" class="plain" data-t="rules"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
+<section id="paused" class="page" hidden><h2 data-t="paused"></h2><p id="sofar" class="lead"></p><div id="opts"><button id="m-back" class="big" data-t="back" data-first></button><button id="m-sound" class="plain set"></button><button id="m-hints" class="plain set"></button><button id="m-scene" class="plain set"></button><button id="m-rules" class="plain" data-t="rules"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
 <section id="done" class="page" hidden><h2 id="result"></h2><div id="ends"></div><p id="why" class="lead"></p><p id="got" class="lead"></p><button id="swap" class="plain" hidden></button><div class="row"><button id="again" class="big" data-t="again" data-first></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
 <section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><h3 data-t="chances"></h3><table id="odds"></table><div class="row"><button id="close" class="big" data-t="close" data-first></button></div></section>
 <script src="slots.js"></script>

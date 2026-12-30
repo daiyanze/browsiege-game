@@ -27,6 +27,9 @@ const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
 let level = SKILLS[last.level as number] ? (last.level as number) : 1;
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
+/** What is behind everything, by its name in the stylesheet, in the order of the words. */
+const SCENES = ['slate', 'pine', 'sand', 'night', 'orange'];
+let scene = Math.max(0, SCENES.indexOf(last.scene as string));
 let hints = last.hints !== false;
 /** At the practice table the cookies are free and stay there. Otherwise they are the player's own, topped up with byte coins. */
 let practice = last.practice === true;
@@ -46,7 +49,7 @@ function left(m: unknown): Match | null {
   } catch { return null; }
 }
 let match = left(last.match);
-const save = () => keep('slots', { lang, level, hero, hints, practice, muted: sound.muted, match });
+const save = () => keep('slots', { lang, level, hero, scene: SCENES[scene], hints, practice, muted: sound.muted, match });
 
 // ---- the match now --------------------------------------------------------------------------------
 let game: Game | null = null;
@@ -314,6 +317,12 @@ function finish(): void {
 }
 function tell(): void { $('keys').textContent = pad.active ? pad.fill(T.pad) : T.keys; pad.caps(); }
 function set(id: string, word: string, on: boolean): void { $(id).replaceChildren(el('span', '', word), el('i', '', on ? T.on : T.off)); $(id).setAttribute('aria-pressed', String(on)); }
+function drawScene(): void {
+  page.dataset.scene = SCENES[scene];
+  $('scene').replaceChildren(el('i', 'tint'), `${T.scene}: ${T.scenes[scene]}`);
+  $('m-scene').replaceChildren(el('span', '', T.scene), el('i', '', T.scenes[scene]));
+  $('m-scene').lastElementChild!.prepend(el('b', 'tint'));
+}
 function press(box: HTMLElement, b: Element): void { for (const x of box.children) x.setAttribute('aria-pressed', String(x === b)); }
 function talk(): void {
   T = WORDS[lang]; C = COIN_WORDS[lang];
@@ -331,6 +340,7 @@ function talk(): void {
   tell();
   set('m-sound', T.sound, !sound.muted);
   set('m-hints', T.hints, hints);
+  drawScene();
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = el('button', 'plain', t); b.onclick = () => { level = i; save(); press($('levels'), b); }; b.setAttribute('aria-pressed', String(i === level)); return b; }));
   $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); press($('heroes'), b); }; return b; }));
   drawTable();
@@ -398,6 +408,7 @@ $('m-back').onclick = () => pause(false);
 $('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
 $('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
+$('scene').onclick = $('m-scene').onclick = () => { scene = (scene + 1) % SCENES.length; save(); drawScene(); };
 $('m-hints').onclick = () => { hints = !hints; save(); set('m-hints', T.hints, hints); draw(); };
 addEventListener('keyup', (e) => { if (e.code === 'KeyR') keyR = false; });
 addEventListener('blur', letGo);

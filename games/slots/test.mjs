@@ -94,9 +94,16 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
       return bad;
     });
     check('all pictures are equally fine', !dots.length, dots.join('; '));
+    const back = () => page.evaluate(() => [document.documentElement.dataset.scene, getComputedStyle(document.body).backgroundColor].join());
+    await page.click('#pause'); const seen = [await back()]; for (let i = 0; i < 4; i++) { await page.click('#m-scene'); seen.push(await back()); }
+    check('five backgrounds, the calm one first', new Set(seen).size === 5 && seen[0].startsWith('slate'), seen.join(' '));
+    // Words that stand on the background itself have to be read on every one that is not the old orange.
+    const read = await page.evaluate(() => { const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((x) => { const v = x / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }; const root = document.documentElement, was = root.dataset.scene, low = []; for (const s of ['slate', 'pine', 'sand', 'night']) { root.dataset.scene = s; const b = lum(getComputedStyle(document.body).backgroundColor); for (const id of ['note', 'bar', 'keys', 'purse']) { const t = lum(getComputedStyle(document.getElementById(id)).color), c = (Math.max(t, b) + 0.05) / (Math.min(t, b) + 0.05); if (c < 4.5) low.push(`${s} ${id} ${c.toFixed(1)}`); } } root.dataset.scene = was; return low; });
+    check('and words can be read on them', !read.length, read.join('; '));
+    await page.click('#m-scene'); await page.click('#m-scene'); await page.click('#m-back');
     await page.click('#b-odds'); check('the odds', (await page.locator('#odds tr').count()) === 9 && /73/.test(await page.textContent('#list'))); await page.click('#close');
     await page.click('#pause'); await page.click('#m-hints'); await page.click('#m-back'); check('no chances when switched off', !(await page.locator('#say b').count()));
-    await page.reload(); await page.waitForSelector('#resume', { state: 'visible' }); await page.click('#resume'); check('goes on after a reload', (await now(page)).cash === s.cash && (await now(page)).pull === 1);
+    await page.reload(); await page.waitForSelector('#resume', { state: 'visible' }); await page.click('#resume'); check('the background is remembered', (await back()).startsWith('pine')); check('goes on after a reload', (await now(page)).cash === s.cash && (await now(page)).pull === 1);
     await page.evaluate(() => { while (slots.game.s.pull < 39) { slots.pull(); slots.hurry(); } }); await page.click('#b-pull');
     await page.waitForSelector('#done', { state: 'visible', timeout: 30000 }); check('forty pulls and the result', (await page.locator('.end').count()) === 4 && !(await page.evaluate(() => document.body.classList.contains('playing'))));
     await page.screenshot({ path: 'dist/out/slots-done.png' });
