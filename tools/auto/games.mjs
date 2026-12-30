@@ -481,4 +481,23 @@ export const GAMES = [
       c.fact('一局里没用上的技能', `每局 ${(e.idle / e.matches).toFixed(1)} 个（一共 30 个）`);
     },
   },
+  {
+    id: 'history', name: '清除历史记录', coins: 'level 1',
+    jobs: (long) => [
+      ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/history/tools/balance', n: long ? 80 : 16, lot: 2, args: (n) => [n, 'rescue', 'builds', l] })),
+      ...[0, 1, 2].map((l) => ({ key: `endless ${l}`, script: 'games/history/tools/balance', n: long ? 24 : 4, lot: 1, args: (n) => [n, 'endless', 'builds', l] })),
+      { key: 'walks', script: 'games/history/tools/balance', n: long ? 40 : 12, lot: 2, args: (n) => [n, 'rescue', 'walks', 1] },
+      { key: 'still', script: 'games/history/tools/balance', n: 8, lot: 4, args: (n) => [n, 'rescue', 'still', 0] },
+    ],
+    judge(r, c) {
+      const e = r['level 1'], nights = (l) => r[`endless ${l}`].nights / r[`endless ${l}`].rounds;
+      c.sound('没打完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      c.fact('无尽能撑几夜', [0, 1, 2].map((l) => `${DIFF[l]} ${nights(l).toFixed(1)}`).join('，') + '，25 分钟封顶');
+      c.levels([0, 1, 2].map((l) => [r[`level ${l}`].won, r[`level ${l}`].rounds]), [[0.8, 1], [0.6, 1], [0.3, 0.85]], '会盖营地的电脑玩家');
+      c.between('等救援一局几分钟', e.secs / e.rounds / 60, [4, 14], (v) => v.toFixed(1));
+      c.rate('还没天黑就输了', e.dusk, e.rounds, [0, 0.05]);
+      c.rate('从不建造也能获救', r.walks.won, r.walks.rounds, [0, 0.2]);
+      c.rate('站着不动也能获救', r.still.won, r.still.rounds, STILL, '轻松难度');
+    },
+  },
 ];
