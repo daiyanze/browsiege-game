@@ -669,7 +669,7 @@ genPlayerArt();
 genHeroArt();
 if (process.argv.includes('--lobby')) {
   const { makeLobby } = await import('./lobby/build.mjs');
-  console.log('built', await makeLobby({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, fighter: makeFighter, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack, pool: makePool, poker: makePoker, patience: makePatience, bubbles: makeBubbles } }));
+  console.log('built', await makeLobby({ level, web: makeWeb, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, fighter: makeFighter, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack, pool: makePool, poker: makePoker, patience: makePatience, bubbles: makeBubbles } }));
   process.exit();
 }
 if (process.argv.includes('--app')) {

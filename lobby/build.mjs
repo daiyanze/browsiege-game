@@ -23,7 +23,7 @@ export function listGames() {
 }
 
 /** `make` has a function for every game but the tide, by its id in games.json. */
-export async function makeLobby({ level, make }) {
+export async function makeLobby({ level, make, web }) {
   const games = listGames(), out = 'dist-lobby';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
@@ -42,12 +42,20 @@ export async function makeLobby({ level, make }) {
   const sheet = JSON.parse(readFileSync('lobby/cast.json', 'utf8'));
   if (sheet.join() !== Object.keys(names.zh).join()) throw new Error('somebody new: write lobby/cast.json again and run python3 lobby/sheet.py');
   const cast = Object.fromEntries(Object.keys(names.zh).map((id) => [id, { row: sheet.indexOf(id), name: Object.fromEntries(TONGUES.map((l) => [l, names[l][id].name])) }]));
+  // The mods, as the pages of the website have them.
+  await web();
+  const mods = Function(`${readFileSync('dist-web/mods.js', 'utf8').replace('BROWSIEGE_MODS =', 'return')}`)();
+  for (const f of ['arcade.js', 'mods.js']) cpSync(`dist-web/${f}`, `${out}/games/${f}`);
+  for (const id of ['plain', ...mods.map((m) => m.id)]) cpSync(`web/shots/${id}.jpg`, `${out}/art/mod-${id}.jpg`);
+  // Where friends in one network find each other: services/meet of the engine. Without it rooms are only between tabs.
+  const meet = process.env.MEET_URL ?? '';
   const people = { name: 'cast', setup(b) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
-    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
+    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MEET = ${JSON.stringify(meet)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
   } };
   await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people] });
   await build({ ...common, entryPoints: ['lobby/src/inside.ts'], outfile: `${out}/games/inside.js` });
+  await build({ ...common, entryPoints: ['lobby/src/tune.ts'], outfile: `${out}/games/tune.js` });
 
   const page = (id, text) => {
     const put = text.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<meta name="viewport"[^>]*>/, (m) => `${m}\n<script src="inside.js"></script>`);
@@ -62,15 +70,17 @@ export async function makeLobby({ level, make }) {
     page(id, readFileSync(`web/${id}.html`, 'utf8'));
   }
 
+  page('mod', readFileSync('lobby/mod.html', 'utf8'));
+
   // The tide. The name of its field is the key of its results: the same in every language, and the same as on the website.
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/games/game.js` });
   for (const d of ['noto.woff2', 'play']) cpSync(`web/${d}`, `${out}/games/${d}`, { recursive: true });
   for (const l of TONGUES) for (const [kind, file] of [['touch', 'tide-field'], ['keys', 'tide-wide']]) {
     mkdirSync(`${out}/games/tide/${l}`, { recursive: true });
-    writeFileSync(`${out}/games/tide/${l}/${file}.html`, level(kind, l).replace('<html ', '<html data-hall="lobby:" ').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">'));
+    writeFileSync(`${out}/games/tide/${l}/${file}.html`, level(kind, l).replace('<html ', '<html data-hall="lobby:" ').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">\n<script src="tune.js"></script>'));
   }
   const field = "stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';", tide = readFileSync('web/index.html', 'utf8');
   if (!tide.includes(field)) throw new Error('web/index.html has changed: the line that names its field');
   page('tide', tide.replace(field, () => "stage.src = `tide/${document.documentElement.lang.slice(0, 2)}/${touch ? 'tide-field' : 'tide-wide'}.html`;"));
-  return `${out}, ${readdirSync(`${out}/games`).filter((f) => f.endsWith('.html')).length} games`;
+  return `${out}, ${readdirSync(`${out}/games`).filter((f) => f.endsWith('.html')).length - 1} games`;
 }

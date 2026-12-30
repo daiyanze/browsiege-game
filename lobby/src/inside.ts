@@ -1,7 +1,7 @@
 // The first script of every game that the lobby opens. It gives the page the lobby's language and shows its links back
 // to the list, which close the game instead of leaving the page. The games know nothing of it: `data-hall` says that
 // there is a list. app/src/shell.ts does the same in the phone app and finds out in the same way whether a game runs.
-export {};
+import './tune';
 declare global { interface Window { lobbyBack?: () => boolean } }
 
 const page = location.pathname.split('/').pop()!.replace('.html', '');
@@ -32,6 +32,7 @@ function pause(): 'done' | 'busy' | 'idle' {
     game.pauseTide();
     return 'done';
   }
+  if (page === 'mod') return document.querySelector('iframe') ? 'busy' : 'idle';
   if (page === 'partners') return shown('game') && !shown('done') && !shown('rules') ? 'busy' : 'idle';
   const on = document.body.classList;
   if (!(on.contains('playing') || on.contains('on')) || shown('paused') || shown('done') || document.querySelector('section#pause:not([hidden])')) return 'idle';

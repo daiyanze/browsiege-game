@@ -95,7 +95,7 @@ export const glow = (color: string): HTMLCanvasElement => canvas(128, 128, (g) =
   r.addColorStop(0, color); r.addColorStop(1, `${color.slice(0, 7)}00`);
   g.fillStyle = r; g.fillRect(0, 0, 128, 128);
 });
-export const ring = (): HTMLCanvasElement => canvas(128, 128, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.stroke(); });
+export const ring = (color: string): HTMLCanvasElement => canvas(128, 128, (g) => { for (const [c, w] of [['#2b1a30', 19], [color, 11]] as [string, number][]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(64, 64, 53, 0, 7); g.stroke(); } });
 export const arrow = (): HTMLCanvasElement => canvas(96, 96, (g) => {
   g.beginPath(); for (const [x, y] of [[48, 88], [10, 44], [32, 44], [32, 8], [64, 8], [64, 44], [86, 44]]) g.lineTo(x, y); g.closePath();
   g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#2b1a30'; g.stroke(); g.fillStyle = '#ffd447'; g.fill();
@@ -133,10 +133,21 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
     for (const [r, c] of [[ar, '#93424a'], [ar - 0.25, '#ffe0a8'], [ar - 0.5, '#c9704a'], [ar - 2, '#ffe0a8'], [ar - 2.2, '#93424a']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.arc(ax, az, r, 0, 7); g.fill(); }
     g.fillStyle = '#f2c489';
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.beginPath(); g.moveTo(ax + Math.cos(a - 0.12) * (ar - 1.9), az + Math.sin(a - 0.12) * (ar - 1.9)); g.lineTo(ax + Math.cos(a) * (ar - 0.6), az + Math.sin(a) * (ar - 0.6)); g.lineTo(ax + Math.cos(a + 0.12) * (ar - 1.9), az + Math.sin(a + 0.12) * (ar - 1.9)); g.fill(); }
+    // The name once more, in large letters on the near side of the ring.
+    { const name = 'Browsiege', mid = ar - 1.2, wide = 1.95;
+      g.strokeStyle = '#c9704a'; g.lineWidth = 1.36; g.beginPath(); g.arc(ax, az, ar - 1.2, Math.PI / 2 - 1.12, Math.PI / 2 + 1.12); g.stroke();
+      g.font = `${wide * 40}px ${FONT}`;
+      const long = [...name].map((c) => g.measureText(c).width / 40 + 0.05), all = long.reduce((n, l) => n + l, 0);
+      let at = -all / 2;
+      [...name].forEach((c, i) => { const a = Math.PI / 2 - (at + long[i] / 2) / mid; at += long[i]; g.save(); g.translate(ax + Math.cos(a) * mid, az + Math.sin(a) * mid); g.rotate(a - Math.PI / 2); g.scale(1 / 40, 1 / 40); write(g, c, 0, 3, wide * 40, '#ffe9c7'); g.restore(); }); }
     // The red carpet, from the door to the fountain and up the stairs.
     for (const [z0, z1] of [[az + ar, D], [STAIRS[0].z + STAIRS[0].d, az - ar]]) {
       g.fillStyle = '#ffc46b'; g.fillRect(28.1, z0, 3.8, z1 - z0); g.fillStyle = '#b52f3a'; g.fillRect(28.3, z0, 3.4, z1 - z0); g.fillStyle = '#c74048'; g.fillRect(28.6, z0, 2.8, z1 - z0);
     }
+    // Whose house it is, let into the floor behind the door.
+    { const [x, z, w, d] = [26.85, 27.6, 6.3, 2.1];
+      for (const [n, c] of [[0, '#5a2630'], [0.12, '#ffc46b'], [0.24, '#5a2630']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, w - n * 2, d - n * 2, d / 2); g.fill(); }
+      g.save(); g.translate(x + w / 2, z + d / 2 + 0.06); g.scale(1 / 40, 1 / 40); write(g, 'Browsiege', 0, 0, 58, '#ffd98a', (w - 1) * 40); g.restore(); }
     // A rug for every game, in its own colour.
     for (const p of PLACES) {
       const paint = looks[p.id]?.paint ?? '#35203a', [x, z] = [p.x - p.w / 2, p.z - p.d / 2];
