@@ -123,7 +123,7 @@ export class Deep {
       for (const [x, y] of [[0, 0], [0, 17], [4, 13.2], [7, 20], [10, 18.7], [7.1, 12.2], [12.4, 12.2]]) g.lineTo(x, y);
       g.closePath(); g.lineJoin = 'round'; g.strokeStyle = '#2b1a30'; g.lineWidth = 2.2; g.stroke(); g.fillStyle = '#fff'; g.fill();
     });
-    for (const n of [0, 1]) mark(`byte${n}`, 128, 128, (g) => byteIcon(g, 64, 64, 128, n > 0));
+    mark('byte', 128, 128, (g) => byteIcon(g, 64, 64, 124));
     for (const k of ['freeze', 'wall', 'nade']) mark(k, 96, 96, (g) => itemIcon(g, k, 48, 48, 84));
     mark('shade', 64, 64, (g) => {
       const round = g.createRadialGradient(32, 32, 6, 32, 32, 31);
@@ -481,7 +481,7 @@ export class Deep {
       const z = b.n > 10 ? 20 : 14;
       const up = sim.level(x, y);
       this.shade(x, y, up, z * 0.5);
-      this.icon(`byte${b.id % 2}`, x, y, up + z * 0.6 + 3 + Math.abs(Math.sin(t * 4 + b.id)) * 5, z * U);
+      this.icon('byte', x, y, up + z * 0.6 + 3 + Math.abs(Math.sin(t * 4 + b.id)) * 5, z * U);
     }
     for (const k of s.pickups) {
       if (k.back > s.tick || Math.hypot(k.x - mx, k.y - my) > 1200) continue;
