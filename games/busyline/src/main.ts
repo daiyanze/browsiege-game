@@ -147,6 +147,10 @@ function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   deploying = true;
   setLook(look);
   openDeploy(T.ready);
+  // All that takes long is done here and not in the first pictures, and it does not count as one.
+  view.stage.warm();
+  loop.rest();
+  before = performance.now();
 }
 /** More room and lying on its side, where the phone allows it. Many do not. */
 function wholeScreen(): void {
