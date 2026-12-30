@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>最大化：抢先出完的四人扑克</title>
+<meta name="claude:search" content="最大化是一款四人扑克小游戏。2 最大，用更大的牌压过别人，最先出完就赢。一个人对三个电脑，有三档难度，电脑、手机和手柄都能玩，中文、英文、法文、德文和葡萄牙文。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style data-from="shared/content/cards.css"></style>
+<style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
+<style>
+#match{margin:0 auto;font-weight:800;font-size:15px;color:#d5dcff;white-space:nowrap}
+.who.led .side{background:var(--sun);color:var(--ink)}
+.end small.lost{color:#ffb3cb}
+#goal{display:flex;gap:8px}#goal [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 3px var(--hot)}
+/* The kinds of five: lit when I hold one that will do. */
+#sets{display:flex;gap:8px;flex:none}
+#sets button{min-height:44px;padding:0 13px;border-radius:11px;background:var(--deep);font-weight:800;font-size:15px;white-space:nowrap}
+#sets button:disabled{opacity:.42;cursor:default}#sets button.on{box-shadow:0 0 0 3px var(--sun)}
+#say{flex:0 1 15em;text-align:right}
+@media(max-width:1100px){#my{display:none}}
+@media(max-width:1180px) and (min-height:501px){#line{flex-wrap:wrap;gap:8px 12px}#say{flex:1 0 100%;max-width:none;text-align:center}}
+@media(orientation:landscape) and (max-height:500px){
+#match{font-size:13px}#say{text-align:center}#acts{width:calc(clamp(116px,18vw,150px) + var(--r))}#title #levels .plain,#title #goal .plain{padding:0 12px}
+#sets{grid-area:acts;align-self:start;display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px 8px 0;width:calc(clamp(116px,18vw,150px) + var(--r));padding-right:calc(8px + var(--r));z-index:1}
+#sets button{min-height:0;height:clamp(28px,9.5vh,38px);padding:0 2px;font-size:clamp(10.5px,1.5vw,13px);line-height:1.05;white-space:normal;border-radius:8px;letter-spacing:-.03em}#sets button:last-child{grid-column:1/-1}
+#acts button{height:clamp(40px,13vh,54px)}
+.end .fan{grid-column:2/-1;grid-row:2}
+}
+@media(orientation:portrait) and (max-width:800px){
+#match{margin:0 auto 0 4px;font-size:14px}#say{flex:none;text-align:center}
+#sets{width:100%;gap:5px}#sets button{flex:1 1 auto;padding:0 2px;font-size:clamp(11px,3.4vw,14px);letter-spacing:-.02em}
+}
+@media(orientation:landscape) and (max-height:340px){.end .fan{display:none}#felt{inset-inline:15.5cqw}#pile{--c:34px}#pile .fan .card+.card{margin-left:calc(var(--c)*-.62)}#pile em{font-size:12px;margin-top:6px}#sets{padding-left:5px;padding-right:calc(5px + var(--r));gap:4px}#sets button{font-size:10px;padding:0;letter-spacing:-.05em}.end b{font-size:13px;letter-spacing:-.03em}.end{column-gap:4px;padding-inline:8px}.end i{font-size:15px;min-width:0}.end i small{font-size:11px;margin-right:3px}#title .plain{min-height:36px}}
+@media(orientation:portrait) and (max-width:800px) and (max-height:700px){#sets button{min-height:36px}#title .plain{min-height:38px;padding:0 13px}#title .big{min-height:46px}#acts button{min-height:44px}#acts{min-height:44px}}
+@media(orientation:portrait) and (max-width:350px){.end b{font-size:15px;letter-spacing:-.02em}.end{column-gap:7px}#match{font-size:12px;letter-spacing:-.02em}}
+</style>
+</head>
+<body>
+<main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
+<div class="row"><div id="levels" role="group"></div><div id="goal" role="group"></div><button id="start" class="big" data-first data-t="start"></button></div>
+<p id="how" class="lead gp"></p>
+<div class="row"><button id="resume" class="plain" data-t="resume" hidden></button><button id="t-look" class="plain" data-t="style"></button><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
+<section id="game" hidden>
+<div id="bar"><b data-t="title"></b><div id="match"></div><kbd class="gp" data-cap="menu"></kbd><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-look"><svg viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="6"/><path d="M8.500 10h7M8.500 14h7"/></svg><span data-t="style"></span></button><button id="b-mute"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
+<div id="table"><canvas id="under"></canvas><div id="felt"></div><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div class="seat" id="s1"></div><div id="pile"></div><div id="me"><div id="my"></div><div id="hand"></div></div><canvas id="over"></canvas></div>
+<div id="line"><p id="say" role="status"></p><div id="sets" role="group"></div><div id="acts"></div></div>
+</section>
+<section id="done" class="page" hidden><h2 id="result"></h2><p id="why" class="lead"></p><div id="ends"></div><div class="row"><button id="again" class="big" ></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
+<section id="look" class="page" hidden><h2 data-t="style"></h2><canvas id="sample"></canvas><div id="kinds"><h3 data-t="view"></h3><div id="views"></div><h3 data-t="cloth"></h3><div id="cloths"></div><h3 data-t="frame"></h3><div id="woods"></div></div><div class="row"><button id="l-close" class="big" data-t="close" data-first></button></div></section>
+<section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><div class="row"><button id="close" class="big" data-t="close"></button></div></section>
+<script src="maximize.js"></script>
+</body>
+</html>

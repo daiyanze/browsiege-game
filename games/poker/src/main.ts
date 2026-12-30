@@ -1,6 +1,7 @@
 // The page around the poker table: the seats, my cards and buttons, the pace of the others, and what is kept.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
+import { Scene, type Seat } from '../../../shared/content/betting';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -10,7 +11,6 @@ import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { SKILLS, STYLES, better, blind, decide, type StyleId } from './bots';
 import { RANKS, draws, made, rank, suit, type Card } from './hand';
 import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './rules';
-import { Scene, type Seat } from './scene';
 import { sound } from './sound';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
 
