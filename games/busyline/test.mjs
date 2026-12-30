@@ -7,7 +7,7 @@ let failures = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? `  (${extra})` : ''}`); if (!ok) failures++; };
 const only = process.argv[2];
 
-if (only !== 'page') {
+if (!['page', 'desk', 'phone'].includes(only)) {
   const res = await build({ stdin: { contents: "export * from './games/busyline/src/sim'; export * from './games/busyline/src/bots'; export * from './games/busyline/src/world'; export * from './games/busyline/src/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
   const { Sim, Bots, World, idle, HOME, W, H, RULES, HZ, GUNS, MAINS, PISTOLS, TOSSES, KIT, TRAFFIC, JOBS, SHELF, CAR, CARS, FLOOR, FLOORS, GARAGE, inside, ITEM, ITEMS, DOWN, FALL, HAUL, spareOf, dents } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   /** A match in which nobody acts but those the test moves. */
@@ -312,7 +312,9 @@ if (only !== 'page') {
 if (only !== 'rules') {
   const { chromium } = await (async () => { try { return createRequire(import.meta.url)('playwright'); } catch { return import('/opt/node22/lib/node_modules/playwright/index.mjs'); } })();
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errors = [], asked = [];
+  const errors = [], asked = [];
+  if (only !== 'phone') {
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (/^https?:/.test(r.url())) asked.push(r.url()); });
   await page.goto(new URL('../../dist/busyline/index.html', import.meta.url).href);
@@ -446,6 +448,8 @@ if (only !== 'rules') {
   await until(() => !document.getElementById('done').hidden);
   check('the end says who won', await page.textContent('#done h2') === '你们赢了' && await page.locator('#table td.me').count() === 1);
   await page.close();
+  }
+  if (only !== 'desk') {
 
   // The same with two thumbs, on a phone lying on its side and then upright.
   const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
@@ -482,6 +486,8 @@ if (only !== 'rules') {
     check(`everything has its place at ${w} by ${h}`, !bad.length, bad.join(' '));
   }
   await phone.setViewportSize({ width: 844, height: 390 }); await phone.waitForTimeout(150);
+  // From open ground, or it may stand right before a wall.
+  await ask(() => { const { sim } = window.busyline, [p] = sim.s.people; Object.assign(p, { x: 3.5, z: 97.5, y: sim.ground.ground(3.5, 97.5), vx: 0, vz: 0 }); for (const o of [...sim.s.people, ...sim.s.cars]) if (o !== p && Math.hypot(o.x - 3.5, o.z - 97.5) < 12) o.z -= 40; });
   let a = await my();
   await put(1, 120, 260); await put(1, 120, 235); await phone.waitForTimeout(700); let c = await my();
   for (let i = 0; i < 20 && Math.hypot(c.x - a.x, c.z - a.z) <= 0.5; i++) { await phone.waitForTimeout(200); c = await my(); } // a busy machine draws few pictures
@@ -547,6 +553,7 @@ if (only !== 'rules') {
     const hall = await other.evaluate(() => [...document.querySelectorAll('a.hall')].map((a) => a.getAttribute('href') + a.hidden));
     check('and there is a way back to the list', hall.length === 3 && hall.every((h) => h === 'games.htmlfalse') && !await other.isVisible('#fps'), hall.join());
     await other.close();
+  }
   }
   check('no errors and nothing asked from elsewhere', !errors.length && !asked.length, [...errors, ...asked].join(' | '));
   await browser.close();
