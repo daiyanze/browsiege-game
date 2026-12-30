@@ -4,7 +4,7 @@
 //   bun run auto --long          many more rounds, and every animal by itself
 //   bun run auto --list          the names of the games
 // More: --cores=2 to keep the computer free, --no-open to leave the report closed.
-// The report is test/out/auto/index.html. It ends with 1 only if something is broken: a round that never ends,
+// The report is dist/out/auto/index.html. It ends with 1 only if something is broken: a round that never ends,
 // an error on a page, a script that fails. Something out of balance is told, not treated as a failure.
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
@@ -26,11 +26,11 @@ if (odd.length || flag('list') !== undefined) {
 }
 const long = flag('long') !== undefined, cores = +flag('cores') || Math.max(1, availableParallelism() - (process.stdout.isTTY ? 1 : 0));
 const games = GAMES.filter((g) => !ids.length || ids.includes(g.id));
-const began = Date.now(), OUT = 'test/out/auto';
+const began = Date.now(), OUT = 'dist/out/auto';
 mkdirSync(OUT, { recursive: true });
 
 const load = async (contents) => import('data:text/javascript;base64,' + Buffer.from((await build({ stdin: { contents, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
-const names = await load("export { HERO_WORDS } from './src/content/words';export { KINDS } from './src/siege/data';export { HEROES } from './src/escape/heroes';export { game as words } from './src/i18n/zh'");
+const names = await load("export { HERO_WORDS } from './shared/content/words';export { KINDS } from './games/siege/src/data';export { HEROES } from './games/escape/src/heroes';export { game as words } from './games/city/i18n/zh'");
 const NEW = names.words.tide.heroes;
 const about = { heroes: Object.keys(names.HEROES), kinds: names.KINDS, hero: (k) => names.HERO_WORDS.zh[k]?.[0] ?? NEW[k]?.name ?? k };
 
@@ -43,7 +43,7 @@ const node = (args, env = {}, minutes = 20) => new Promise((done) => {
   p.on('close', (code) => { clearTimeout(stop); done({ ok: code === 0, text }); });
 });
 if (games.some((g) => g.page)) {
-  for (const args of [['build.mjs', '--test', '--web'], ['test/make-fixtures.mjs']]) {
+  for (const args of [['build.mjs', '--test', '--web'], ['games/city/test/make-fixtures.mjs']]) {
     const r = await node(args);
     if (!r.ok) { console.error(r.text); process.exit(1); }
   }
@@ -73,7 +73,7 @@ function finish(g) {
 await Promise.all(Array.from({ length: Math.min(cores, total) }, async () => {
   for (let lot; (lot = lots.shift());) {
     const { g, job, n, at } = lot, t = Date.now();
-    const r = await node([`tools/${job.script}.mjs`, ...job.args(n).map(String)], { ...job.env, FROM: at, TELL: 1 });
+    const r = await node([`${job.script}.mjs`, ...job.args(n).map(String)], { ...job.env, FROM: at, TELL: 1 });
     const told = r.text.split('\n').find((l) => l.startsWith('@@'));
     g.took += Date.now() - t;
     if (r.ok && told) g.counts[job.key] = merge(g.counts[job.key], JSON.parse(told.slice(2)));

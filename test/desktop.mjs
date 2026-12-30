@@ -11,7 +11,7 @@ const GAMES = JSON.parse(readFileSync('app/games.json', 'utf8')), { version } = 
 const home = mkdtempSync(join(tmpdir(), 'desktop-'));
 const errors = [];
 async function start() {
-  const app = await _electron.launch({ executablePath: 'dist-desktop/linux-unpacked/browsiege-desktop', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], env: { ...process.env, XDG_CONFIG_HOME: home } });
+  const app = await _electron.launch({ executablePath: 'dist/desktop/linux-unpacked/browsiege-desktop', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], env: { ...process.env, XDG_CONFIG_HOME: home } });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => errors.push(`${page.url()} ${e.message}`));
   await page.waitForSelector('.up');
