@@ -25,7 +25,9 @@ export interface Words {
   turning: string; slower: string; faster: string; auto: string; sound: string; on: string; off: string;
   again: string; broken: string; brokenWhy: string; stuck: string;
   won: string; lost: string; story(ours: number, theirs: number, mins: number, secs: number): string;
-  ours: string; theirs: string; kills: string; deaths: string; taken: string; assists: string; score: string;
+  ours: string; theirs: string; kills: string; deaths: string; taken: string; assists: string; score: string; ranking: string; back: string;
+  /** What a shot that does nothing to a car says. */
+  bounce: { steel: string; air: string };
   /** What points are given for, under the cross. */
   gains: Record<Exclude<keyof typeof POINTS, 'kill'>, string>;
   weTook(at: string): string; theyTook(at: string): string; gone(at: string): string;
@@ -82,6 +84,7 @@ const zh: Words = {
   again: '再来一局', broken: '画不出来', brokenWhy: '这个浏览器没有开启 WebGL。请在浏览器设置里打开硬件加速，或者换一个浏览器。', stuck: '此页面没有响应',
   won: '你们赢了', lost: '你们输了', story: (a, b, m, s) => `剩余流量 ${a} 比 ${b}，打了 ${m} 分 ${s} 秒`,
   ours: '我方', theirs: '对手', kills: '击倒', deaths: '倒下', taken: '占点', assists: '助攻', score: '分数',
+  ranking: '战绩', back: '返回', bounce: { steel: '打不穿装甲，用火箭筒、机炮或炸药', air: '打不动飞行器，用机枪或火箭' },
   gains: { head: '爆头', assist: '助攻', spot: '侦察助攻', up: '救起队友', take: '占领据点', car: '摧毁载具', station: '展开基站', haul: '运送物资', supply: '补给队友' },
   weTook: (at) => `我们占了 ${at}`, theyTook: (at) => `对面占了 ${at}`, gone: (at) => `${at} 丢了`,
   go: '去抢点', goHow: '站在圈里，旗子升满就是你们的', goEyes: '左手走，右手拖动瞄准', goAbove: '左手走，右手拖动开枪', ranks: '按住上面的比分看排名',
@@ -138,6 +141,7 @@ const en: Words = {
   again: 'Play again', broken: 'Cannot draw', brokenWhy: 'WebGL is off in this browser. Turn on hardware acceleration in its settings, or try another browser.', stuck: 'This page isn’t responding',
   won: 'You won', lost: 'You lost', story: (a, b, m, s) => `Traffic left: ${a} to ${b}. Time: ${m} min ${s} s`,
   ours: 'Us', theirs: 'Them', kills: 'Kills', deaths: 'Deaths', taken: 'Flags', assists: 'Assists', score: 'Score',
+  ranking: 'Ranking', back: 'Back', bounce: { steel: 'Bullets bounce off armor: use rockets, cannons or explosives', air: 'Only machine guns and rockets hurt aircraft' },
   gains: { head: 'Headshot', assist: 'Assist', spot: 'Spotting assist', up: 'Teammate revived', take: 'Point taken', car: 'Vehicle destroyed', station: 'Station set up', haul: 'Supplies delivered', supply: 'Teammate resupplied' },
   weTook: (at) => `We took ${at}`, theyTook: (at) => `They took ${at}`, gone: (at) => `We lost ${at}`,
   go: 'Take the points', goHow: 'Stand in the circle until the flag is all the way up', goEyes: 'Left thumb walks, right thumb aims', goAbove: 'Left thumb walks, right thumb shoots', ranks: 'Hold the score at the top to see the ranking',
@@ -194,6 +198,7 @@ const fr: Words = {
   again: 'Rejouer', broken: 'Affichage impossible', brokenWhy: 'WebGL est désactivé dans ce navigateur. Activez l’accélération matérielle dans les réglages, ou essayez un autre navigateur.', stuck: 'Cette page ne répond pas',
   won: 'Victoire', lost: 'Défaite', story: (a, b, m, s) => `Trafic restant : ${a} contre ${b}. Durée : ${m} min ${s} s`,
   ours: 'Nous', theirs: 'Eux', kills: 'Éliminés', deaths: 'Chutes', taken: 'Drapeaux', assists: 'Aides', score: 'Score',
+  ranking: 'Classement', back: 'Retour', bounce: { steel: 'Les balles ricochent : roquettes, canons ou explosifs', air: 'Seules mitrailleuses et roquettes touchent les appareils' },
   gains: { head: 'Tir à la tête', assist: 'Aide', spot: 'Repérage', up: 'Allié relevé', take: 'Point pris', car: 'Véhicule détruit', station: 'Relais déployé', haul: 'Livraison', supply: 'Allié ravitaillé' },
   weTook: (at) => `Nous avons pris ${at}`, theyTook: (at) => `Ils ont pris ${at}`, gone: (at) => `${at} est perdu`,
   go: 'Prenez les points', goHow: 'Restez dans le cercle jusqu’à ce que le drapeau soit levé', goEyes: 'Pouce gauche : marcher, droit : viser', goAbove: 'Pouce gauche : marcher, droit : tirer', ranks: 'Maintenez le score en haut pour voir le classement',
@@ -250,6 +255,7 @@ const de: Words = {
   again: 'Noch mal', broken: 'Keine Anzeige möglich', brokenWhy: 'WebGL ist in diesem Browser aus. Schalte in den Einstellungen die Hardwarebeschleunigung ein oder nimm einen anderen Browser.', stuck: 'Diese Seite reagiert nicht',
   won: 'Gewonnen', lost: 'Verloren', story: (a, b, m, s) => `Traffic übrig: ${a} zu ${b}. Dauer: ${m} min ${s} s`,
   ours: 'Wir', theirs: 'Gegner', kills: 'Treffer', deaths: 'Ausfälle', taken: 'Flaggen', assists: 'Hilfen', score: 'Punkte',
+  ranking: 'Rangliste', back: 'Zurück', bounce: { steel: 'Kugeln prallen ab: Raketen, Kanonen oder Sprengstoff', air: 'Nur MGs und Raketen treffen Fluggeräte' },
   gains: { head: 'Kopfschuss', assist: 'Vorarbeit', spot: 'Aufklärung', up: 'Aufgeholfen', take: 'Punkt erobert', car: 'Fahrzeug zerstört', station: 'Station aufgebaut', haul: 'Nachschub geliefert', supply: 'Munition verteilt' },
   weTook: (at) => `Wir haben ${at}`, theyTook: (at) => `Gegner haben ${at}`, gone: (at) => `${at} verloren`,
   go: 'Hol dir die Punkte', goHow: 'Bleib im Kreis, bis die Fahne ganz oben ist', goEyes: 'Links gehen, rechts zielen', goAbove: 'Links gehen, rechts schießen', ranks: 'Den Spielstand oben halten zeigt die Rangliste',
@@ -306,6 +312,7 @@ const pt: Words = {
   again: 'Jogar de novo', broken: 'Não dá para exibir', brokenWhy: 'O WebGL está desligado neste navegador. Ligue a aceleração de hardware nas configurações ou use outro navegador.', stuck: 'Esta página não está respondendo',
   won: 'Vocês venceram', lost: 'Vocês perderam', story: (a, b, m, s) => `Tráfego restante: ${a} a ${b}. Tempo: ${m} min ${s} s`,
   ours: 'Nós', theirs: 'Eles', kills: 'Abates', deaths: 'Quedas', taken: 'Bandeiras', assists: 'Assist.', score: 'Pontos',
+  ranking: 'Ranking', back: 'Voltar', bounce: { steel: 'Balas não furam blindagem: use foguetes, canhões ou explosivos', air: 'Só metralhadoras e foguetes ferem aeronaves' },
   gains: { head: 'Tiro na cabeça', assist: 'Assistência', spot: 'Alvo marcado', up: 'Aliado salvo', take: 'Ponto tomado', car: 'Veículo destruído', station: 'Estação montada', haul: 'Entrega feita', supply: 'Aliado abastecido' },
   weTook: (at) => `Tomamos ${at}`, theyTook: (at) => `Eles tomaram ${at}`, gone: (at) => `Perdemos ${at}`,
   go: 'Tome os pontos', goHow: 'Fique no círculo até a bandeira subir toda', goEyes: 'Esquerda anda, direita mira', goAbove: 'Esquerda anda, direita atira', ranks: 'Segure o placar no topo para ver o ranking',

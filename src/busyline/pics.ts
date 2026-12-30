@@ -6,7 +6,7 @@ import type { Arm, CarKind, Item, NewGun, Owned } from './data';
 
 const DARK = '#3b4358', STEEL = '#8a93a6', PALE = '#c9d2e6', WHITE = '#ffffff', TYRE = '#262d40', GLASS = '#7fd6e0', GOLD = '#ffe14d', ORANGE = '#ff9a3d', LEAF = '#6f8f78', TAPE = '#f3e3bd', BOX = '#c8a56a';
 const wheel = (x: number, y: number, r = 3): Rect[] => [[TYRE, x - r, y - r + 1, r * 2, r * 2 - 2], [TYRE, x - r + 1, y - r, r * 2 - 2, r * 2], [PALE, x - 1, y - 1, 2, 2]];
-const ART: Record<CarKind | Item | NewGun | 'skull' | 'down' | 'topGun' | 'autoGun' | 'cannon' | 'missile' | 'planeGun' | 'bomb' | 'ram' | 'wreck' | 'fall' | 'rubble', { w: number; h: number; rects: Rect[] }> = {
+const ART: Record<CarKind | Item | NewGun | 'skull' | 'down' | 'assist' | 'topGun' | 'autoGun' | 'cannon' | 'missile' | 'planeGun' | 'bomb' | 'ram' | 'wreck' | 'fall' | 'rubble', { w: number; h: number; rects: Rect[] }> = {
   bike: { w: 28, h: 17, rects: [...wheel(6, 12, 4), ...wheel(22, 12, 4), [STEEL, 7, 8, 13, 3], [WHITE, 11, 5, 7, 4], [DARK, 4, 6, 8, 2], [DARK, 18, 2, 5, 1], [STEEL, 19, 3, 2, 5], [GOLD, 22, 5, 2, 2]] },
   jeep: { w: 34, h: 18, rects: [[LEAF, 2, 8, 30, 5], ['#8fb09a', 2, 8, 30, 1], [GLASS, 20, 3, 2, 5], [DARK, 9, 5, 3, 4], [STEEL, 6, 1, 1, 8], [DARK, 5, 1, 9, 2], [GOLD, 24, 8, 4, 6], ...wheel(8, 14), ...wheel(26, 14)] },
   apc: { w: 38, h: 19, rects: [[BOX, 2, 6, 33, 7], ['#dcbb80', 3, 4, 27, 3], [TAPE, 15, 4, 4, 9], ['#5dff8f', 4, 9, 10, 2], [DARK, 14, 9, 16, 2], [DARK, 18, 1, 6, 3], [DARK, 24, 2, 11, 1], ...wheel(6, 15), ...wheel(14, 15), ...wheel(23, 15), ...wheel(31, 15)] },
@@ -33,6 +33,8 @@ const ART: Record<CarKind | Item | NewGun | 'skull' | 'down' | 'topGun' | 'autoG
   slugGun: { w: 40, h: 14, rects: [['#7d5128', 1, 6, 9, 4], ['#b5793f', 1, 6, 9, 1], [DARK, 11, 9, 3, 4], ['#4b5570', 9, 4, 14, 6], ['#6d7892', 9, 4, 14, 1], [GOLD, 11, 2, 9, 5], ['#e0b71c', 11, 6, 9, 1], [DARK, 13, 4, 5, 1], [ORANGE, 15, 0, 2, 3], [STEEL, 23, 5, 16, 3], [PALE, 23, 5, 16, 1], ['#b5793f', 24, 9, 9, 2], [DARK, 37, 4, 2, 5]] },
   // Brought down, and brought down by a shot to the head.
   down: { w: 13, h: 13, rects: [[WHITE, 1, 1, 3, 3], [WHITE, 9, 1, 3, 3], [WHITE, 3, 3, 3, 3], [WHITE, 7, 3, 3, 3], [WHITE, 5, 5, 3, 3], [WHITE, 7, 7, 3, 3], [WHITE, 3, 7, 3, 3], [WHITE, 9, 9, 3, 3], [WHITE, 1, 9, 3, 3]] },
+  // Had a part in it: a plus.
+  assist: { w: 11, h: 11, rects: [[PALE, 4, 1, 3, 9], [PALE, 1, 4, 9, 3], [WHITE, 4, 1, 3, 1], [WHITE, 1, 4, 9, 1]] },
   skull: { w: 18, h: 18, rects: [[GOLD, 4, 1, 10, 11], [GOLD, 2, 3, 14, 7], [WHITE, 5, 2, 5, 1], [TYRE, 4, 6, 4, 4], [TYRE, 10, 6, 4, 4], [TYRE, 8, 10, 2, 2], [GOLD, 5, 12, 8, 4], [TYRE, 7, 13, 1, 3], [TYRE, 10, 13, 1, 3]] },
   topGun: { w: 34, h: 14, rects: [[DARK, 2, 4, 6, 4], [STEEL, 7, 3, 13, 5], [PALE, 7, 3, 13, 1], [LEAF, 9, 8, 7, 5], [DARK, 20, 5, 13, 1], [PALE, 17, 1, 2, 9]] },
   autoGun: { w: 34, h: 13, rects: [[BOX, 2, 3, 14, 8], [TAPE, 7, 3, 3, 8], [DARK, 16, 5, 15, 3], [STEEL, 29, 4, 4, 5]] },
@@ -46,7 +48,7 @@ const ART: Record<CarKind | Item | NewGun | 'skull' | 'down' | 'topGun' | 'autoG
   rubble: { w: 22, h: 16, rects: [['#b3aea3', 2, 9, 8, 6], ['#cdc8bb', 8, 5, 8, 10], ['#a39d91', 14, 10, 6, 5], ['#cdc8bb', 4, 2, 4, 3]] },
 };
 const made = new Map<string, HTMLCanvasElement>();
-export function picOfArm(id: Arm | CarKind | Item | 'skull' | 'down'): HTMLCanvasElement {
+export function picOfArm(id: Arm | CarKind | Item | 'skull' | 'down' | 'assist'): HTMLCanvasElement {
   if (id === 'rocket') return armPic('rocket').img;
   const art = ART[id as CarKind];
   if (!art) return picOf(id as Owned).img;

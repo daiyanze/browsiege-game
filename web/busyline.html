@@ -104,6 +104,7 @@ h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
 
 #deploy{background:#1b2438d9;padding:84px 20px 16px;gap:12px}
 #deploy .two{display:grid;grid-template-columns:minmax(300px,560px) minmax(420px,620px);gap:20px;align-items:start}
+#deploy .two[hidden]{display:none}#ranks{justify-self:center;align-self:start;overflow:auto;min-height:0;max-width:100%;font-size:14px}
 #deploy h3{margin:0 0 6px;font-size:15px;color:var(--dim);font-weight:700}
 #where{position:relative;width:100%;aspect-ratio:180/126;border:2px solid var(--line)}
 #where canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -156,7 +157,7 @@ body.driving:not(.touch) #take{bottom:162px}
 .touch #car>div:first-child{display:block}.touch #car small{display:block;font-size:11px}.touch #car i{height:5px;margin:3px 0 0}.touch #seats{display:none}
 #pad [data-b=use].both{box-shadow:0 0 0 3px #fff}
 .touch .kit#kit-job{grid-template-columns:repeat(5,minmax(0,1fr))}
-.touch :is(#table,#score) table{font-size:12px}.touch :is(#table,#score) td,.touch :is(#table,#score) th{padding:2px 5px;white-space:nowrap}.touch :is(#table,#score) td:nth-child(7),.touch :is(#table,#score) th:nth-child(7){padding-left:16px}
+.touch :is(#table,#score,#ranks) table{font-size:12px}.touch :is(#table,#score,#ranks) td,.touch :is(#table,#score,#ranks) th{padding:2px 5px;white-space:nowrap}.touch :is(#table,#score,#ranks) td:nth-child(7),.touch :is(#table,#score,#ranks) th:nth-child(7){padding-left:16px}
 .touch #ammo small:first-child:not(:last-child){display:none}
 .touch .set div{flex-wrap:wrap;justify-content:center}
 html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not([lang^=zh]) #pad [data-b=fire],html:not([lang^=zh]) #aim{font-size:14px}
@@ -214,8 +215,8 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
 .touch #cast{grid-template-columns:repeat(12,1fr)}.touch #cast button{touch-action:pan-y}
 @media(max-height:500px){.touch h1{font-size:34px}.touch .panel p{font-size:14px}.touch .panel h2{font-size:28px}.touch #cast{grid-template-columns:repeat(18,1fr)}}
 @media(orientation:portrait){
-.touch :is(#table,#score) table{font-size:11px}.touch :is(#table,#score) td,.touch :is(#table,#score) th{padding:2px 4px}.touch :is(#table,#score) td:nth-child(7),.touch :is(#table,#score) th:nth-child(7){padding-left:9px}
-.touch :is(#table,#score) td:nth-child(6n+5),.touch :is(#table,#score) th:nth-child(6n+5),.touch :is(#table,#score) td:nth-child(6n),.touch :is(#table,#score) th:nth-child(6n){display:none}
+.touch :is(#table,#score,#ranks) table{font-size:11px}.touch :is(#table,#score,#ranks) td,.touch :is(#table,#score,#ranks) th{padding:2px 4px}.touch :is(#table,#score,#ranks) td:nth-child(7),.touch :is(#table,#score,#ranks) th:nth-child(7){padding-left:9px}
+.touch :is(#table,#score,#ranks) td:nth-child(6n+5),.touch :is(#table,#score,#ranks) th:nth-child(6n+5),.touch :is(#table,#score,#ranks) td:nth-child(6n),.touch :is(#table,#score,#ranks) th:nth-child(6n){display:none}
 .touch .set button{padding-left:9px;padding-right:9px;font-size:14px}
 .touch #deploy .two{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .touch #where{width:100%;max-width:min(100%,46vh)}
@@ -257,7 +258,8 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
     <div><h3><span data-t="where"></span><span class="pc" data-t="numbers"></span></h3><div id="where"><canvas id="plan" width="960" height="672"></canvas></div></div>
     <div id="kits"><h3 data-t="job"></h3><div class="kit" id="kit-job"></div><div id="about"></div><h3><span data-t="mains"></span><span class="ph" data-t="more"></span></h3><div class="kit" id="kit-main"></div><h3 data-t="pistols"></h3><div class="kit" id="kit-pistol"></div><h3 data-t="gear"></h3><div class="kit" id="kit-more"></div></div>
   </div>
-  <div class="row"><button class="go" id="enter" data-first></button><button class="plain" id="deploy-flip"></button></div>
+  <div id="ranks" hidden></div>
+  <div class="row"><button class="go" id="enter" data-first></button><button class="plain" id="deploy-list"></button><button class="plain" id="deploy-flip"></button></div>
 </div>
 <div id="hud">
   <div id="night" hidden></div><div id="mist"></div><div id="hurt"></div><div id="scope" hidden></div><div id="white"><span id="stuck" data-t="stuck"></span></div>

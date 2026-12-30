@@ -232,6 +232,7 @@ const showKit = (): void => {
 function openDeploy(why: string): void {
   deploying = true;
   leave = false;
+  listing = false;
   letGo();
   body.classList.remove('fighting');
   body.classList.add('choosing');
@@ -241,6 +242,15 @@ function openDeploy(why: string): void {
   $('deploy').hidden = false;
   document.exitPointerLock?.();
   planT = 0;
+}
+/** While waiting, the ranking takes the place of the map and the guns: by its button, or as long as Tab is down. */
+let listing = false, listed = '';
+const list = (): void => { listing = !listing; };
+function showList(): void {
+  const on = listing || keys.has('Tab');
+  if ($('ranks').hidden === on) { $('ranks').hidden = !on; document.querySelector<HTMLElement>('#deploy .two')!.hidden = on; listed = ''; }
+  text('deploy-list', (on ? T.back : T.ranking) + (touch ? '' : pad.active ? ` (${pad.cap('west')})` : ' (Tab)'));
+  if (on && (!listed || sim.s.tick % 15 === 0)) { const now = table(12); if (now !== listed) $('ranks').innerHTML = listed = now; }
 }
 function enter(): void {
   if (!deploying || me().back > 0 || state !== 'play') return;
@@ -261,7 +271,7 @@ function command(dt: number): void {
   if (pad.pressed('view')) $('mute').click();
   if (state === 'play' && pad.active) {
     if (pad.pressed('right') && !deploying) setLook(view.look === 'eyes' ? 'above' : 'eyes');
-    if (deploying) { if (pad.pressed('north')) enter(); } else if (me().hp > 0) {
+    if (deploying) { if (pad.pressed('north')) enter(); else if (pad.pressed('west')) list(); } else if (me().hp > 0) {
       if (pad.pressed('south')) once.jump = true;
       if (pad.pressed('north')) { using = true; useKey(true); } else if (using && pad.pull('north') < 0.2) { using = false; useKey(false); }
       if (pad.pressed('r1')) next(1);
@@ -613,6 +623,7 @@ function hear(e: Event): void {
     case 'cannot': if (own) sound.play('no', 0.7); break;
     case 'marked': if (e.by === ME || (!e.car && e.id === ME) || (e.car && e.id === ear.car)) sound.play(e.by === ME ? 'spot' : 'known'); break;
     case 'mend': at('mend', by!.x, by!.z, own ? 0.7 : 0.4, 9); break;
+    case 'scratch': if (e.by === ME) sound.play('ping', 0.8); break;
     case 'dent': if (e.by === ME) sound.play('clank', 0.7); else if (me().car === e.car) sound.play('clank', 1); break;
     case 'hit': if (own) sound.play('hurt'); else if (e.by === ME) sound.play(e.head ? 'head' : 'hit'); break;
     case 'kill': at('fall', by!.x, by!.z, 0.8, 14); if (e.by === ME) sound.play('kill'); break;
@@ -640,6 +651,7 @@ function notice(e: Event): void {
   else if (e.t === 'enter' && e.id === ME) { yaw = sim.s.cars[e.car].yaw; pitch = -0.08; say(T.cars[sim.s.cars[e.car].kind], touch ? '' : pad.active ? pad.fill(T.carPad[CAR[sim.s.cars[e.car].kind].air ?? 'wheels']) : T.carHow[CAR[sim.s.cars[e.car].kind].air ?? 'wheels'], 4); }
   else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) notice({ t: 'chute', id: ME }); }
   else if (e.t === 'kill') fell(e);
+  else if (e.t === 'scratch') { if (e.by === ME) bounced(e); }
   else if (e.t === 'score') { if (e.id === ME) gain(e); }
   else if (e.t === 'taken') say(e.team ? T.theyTook(NAMES[e.at]) : T.weTook(NAMES[e.at]), '', 2);
   else if (e.t === 'chute' && e.id === ME) say(T.chute, T.chuteOff(touch ? T.jump : pad.active ? pad.cap('south') : T.space.replace(/[ ()（）]/g, '')), 2);
@@ -672,18 +684,32 @@ function comeIn(): void {
 /** Only what concerns the player or happens close by, or the list would never stand still. */
 /**
  * What the player just got points for, small and right under the cross: a mark for each one brought down, a skull
- * for each shot to the head, side by side as long as one follows the other, and below them what it gave.
+ * for each shot to the head, a plus for each one that a team-mate finished, side by side as long as one follows the other, and below them what it gave.
  */
-const got = { marks: [] as boolean[], sum: 0, line: '', t: 0 };
+const got = { marks: [] as ('down' | 'skull' | 'assist')[], sum: 0, line: '', t: 0 };
 function gain(e: Event & { t: 'score' }): void {
   if (got.t <= 0) { got.marks = []; got.sum = 0; }
-  if (e.why === 'kill') got.marks.push(false);
-  if (e.why === 'head' && got.marks.length) got.marks[got.marks.length - 1] = true;
+  if (e.why === 'kill') got.marks.push('down');
+  if (e.why === 'assist' || e.why === 'spot') got.marks.push('assist');
+  if (e.why === 'head' && got.marks.length) got.marks[got.marks.length - 1] = 'skull';
   got.sum += e.n;
-  got.line = e.why === 'kill' ? name(sim.s.people[e.who]) : e.why === 'head' ? `${T.gains.head} ${name(sim.s.people[e.who])}` : T.gains[e.why];
+  got.line = e.why === 'kill' ? name(sim.s.people[e.who]) : e.why === 'head' ? `${T.gains.head} ${name(sim.s.people[e.who])}` : T.gains[e.why] + (e.who >= 0 ? ` ${name(sim.s.people[e.who])}` : '');
   got.t = 2.2;
-  $('gain').replaceChildren(...got.marks.slice(-6).map((head) => icon(head ? 'skull' : 'down')));
+  $('gain').replaceChildren(...got.marks.slice(-6).map(icon));
   text('gained', `${got.line}  +${got.sum}`);
+  pop();
+}
+/** Why a shot at a car does nothing, in the same place, unless there is something better to read. */
+function bounced(e: Event & { t: 'scratch' }): void {
+  hitT = 0;
+  if (got.t > 0 && got.sum) return;
+  got.sum = 0;
+  got.marks = [];
+  $('gain').replaceChildren();
+  text('gained', T.bounce[CAR[sim.s.cars[e.car].kind].air ? 'air' : 'steel']);
+  got.t = 1.4;
+}
+function pop(): void {
   $('gains').classList.remove('new');
   void $('gains').offsetWidth;
   $('gains').classList.add('new');
@@ -896,6 +922,7 @@ function belt(p: Person): void {
   if (r) line(`5  ×${r.mag + r.spare}`, 'rocket');
 }
 function deployHud(dt: number): void {
+  showList();
   if (!sim.open(0, spot)) spot = -1;
   const d = me().down, near = d > 0 ? sim.items.medic(me()) : null;
   $('rescue').hidden = d <= 0;
@@ -1075,6 +1102,7 @@ function choices(sheet: HTMLImageElement): void {
   $('resume').addEventListener('click', resume);
   const flip = (): void => setLook(view.look === 'eyes' ? 'above' : 'eyes');
   $('deploy-flip').addEventListener('click', flip);
+  $('deploy-list').addEventListener('click', list);
   $('flip').addEventListener('click', () => { flip(); resume(); });
   $('quit-life').addEventListener('click', () => { leave = true; resume(); });
   const switches = (): void => { text('auto', chosen.auto ? T.on : T.off); text('mute', sound.muted ? T.off : T.on); };

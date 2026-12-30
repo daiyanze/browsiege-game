@@ -15,6 +15,8 @@ const OWN: Record<string, (Note | Hiss)[]> = {
   door: [['square', 260, 140, 0.05, 0.14], ['hiss', 1100, 120, 0.09, 0.2, 0.04]],
   mend: [['triangle', 1500, 900, 0.05, 0.14], ['hiss', 5200, 900, 0.05, 0.12]],
   clank: [['triangle', 420, 180, 0.09, 0.28], ['hiss', 2600, 200, 0.06, 0.2]],
+  // A bullet that only leaves a scratch.
+  ping: [['triangle', 2600, 3300, 0.05, 0.1], ['hiss', 6000, 3000, 0.03, 0.08]],
   // A station starts to send.
   relay: [['sine', 520, 520, 0.12, 0.2], ['sine', 780, 780, 0.12, 0.2, 0.14], ['sine', 1040, 1560, 0.4, 0.2, 0.28]],
   relayOff: [['sine', 780, 520, 0.2, 0.22], ['sine', 390, 110, 0.7, 0.26, 0.2], ['hiss', 1800, 200, 0.5, 0.18, 0.2]],

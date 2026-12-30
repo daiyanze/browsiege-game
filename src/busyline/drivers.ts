@@ -2,7 +2,7 @@
 // what those at the built in guns shoot at.
 import { Rng } from '../engine';
 import type { Mind, Squad } from './bots';
-import { BURSTS, CAR, CarKind, DT, GUNS, HAUL, HZ, RULES, Skill } from './data';
+import { BURSTS, CAR, CarKind, DT, GUNS, HAUL, HZ, RULES, Skill, dents } from './data';
 import type { Car } from './cars';
 import { Input, Person, Sim, idle } from './sim';
 import { FLOOR, HOME, inside } from './world';
@@ -144,8 +144,7 @@ export class Drivers {
   /** Turns the gun of a car to an enemy: people for bullets, cars for what bursts. */
   private aim(p: Person, m: Mind, c: Car, i: Input, k: Skill): void {
     const { sim } = this, { s, ground } = sim, id = CAR[c.kind].seats[p.seat].guns![0], b = BURSTS[id], foe = m.foe >= 0 && s.people[m.foe].hp > 0 ? s.people[m.foe] : null;
-    // A bullet does nothing to a tank.
-    const prey = m.prey && (b || id === 'autoGun' || CAR[m.prey.kind].soft > 0.1) ? m.prey : null, o = b || id === 'autoGun' ? prey ?? foe : foe ?? prey;
+    const prey = m.prey && (b || dents(id, m.prey.kind) > 0.1) ? m.prey : null, o = b || id === 'autoGun' ? prey ?? foe : foe ?? prey;
     if (!o) { m.seen = 0; i.yaw = m.yaw = turn(m.yaw + turn((m.hint && m.hintT > 0 ? toward(c.x, c.z, m.hint[0], m.hint[1]) : c.yaw) - m.yaw) * 0.04); return; }
     m.seen += DT;
     const [x, y, z] = sim.cars.muzzle(c, p.seat), d = Math.hypot(o.x - x, o.z - z) || 1, t = b ? d / (b.v || 20) : 0;

@@ -5,7 +5,7 @@
 // Shooting, throwing and hurting follow the unpacking's rules with its numbers. Once that game is
 // merged, both are to share one piece of code for it.
 import { Rng } from '../engine';
-import { ARMOR, ASSIST, Arm, BODY, BURST, BURSTS, CAR, CARRY, CHIPS, DOWN, DRIVE, DT, FALL, FITS, FLY, GUNS, Gear, GunId, HAMMER, HEAVY, HZ, ITEM, ITEMS, JOB, KIT, Kit, LAG, Length, NIGHT, PIN, PINS, POINTS, QUIET, RULES, RUN, SMOKE, SQUAD, TOOL, TOW, TRAFFIC, Team, TossId, WHITE, fits, isToss, spareOf } from './data';
+import { ARMOR, ASSIST, Arm, BODY, BURST, BURSTS, CAR, CARRY, CHIPS, DOWN, DRIVE, DT, FALL, FITS, FLY, GUNS, Gear, GunId, HAMMER, HEAVY, HZ, ITEM, ITEMS, JOB, KIT, Kit, LAG, Length, NIGHT, PIN, PINS, POINTS, QUIET, RULES, RUN, SMOKE, SQUAD, TOOL, TOW, TRAFFIC, Team, TossId, WHITE, dents, fits, isToss, spareOf } from './data';
 import { Car, Cars } from './cars';
 import { Items } from './items';
 import { FLOOR, HOME, W, H, World, inside } from './world';
@@ -109,6 +109,8 @@ export type Event =
   | { t: 'enter' | 'leave' | 'deployed'; id: number; car: number }
   /** With how much. */
   | { t: 'loaded' | 'unloaded'; id: number; car: number; n: number }
+  /** A bullet that does nothing to the car it hits. */
+  | { t: 'scratch'; car: number; by: number }
   | { t: 'dent'; car: number; by: number; dmg: number }
   | { t: 'burst'; car: number; by: number; x: number; y: number; z: number }
   | { t: 'gone'; car: number }
@@ -496,7 +498,7 @@ export class Sim {
       const met = this.met(p, x, y, z, dx, dy, dz, far), car = this.cars.met(p.team, x, y, z, dx, dy, dz, far), drop = (d: number): number => (d < g.far ? 1 : Math.max(0.5, 1 - 0.5 * (d / g.far - 1)));
       // Those who sit in the open are in front of what they sit in.
       if (car) { while (met.length && met.at(-1)!.d > car.d + (met.at(-1)!.p.car === car.c.id ? 2.5 : 0)) met.pop(); }
-      if (!g.pierce && met.length) { met.length = 1; far = met[0].d; wall = null; } else if (car) { far = car.d; wall = null; this.cars.hurt(car.c, power * drop(far) * CAR[car.c.kind].soft * (gun === 'autoGun' ? 3 + (1 - CAR[car.c.kind].soft) * 8 : 1), p.id, gun); }
+      if (!g.pierce && met.length) { met.length = 1; far = met[0].d; wall = null; } else if (car) { far = car.d; wall = null; const part = dents(gun, car.c.kind); if (part) this.cars.hurt(car.c, power * drop(far) * part, p.id, gun); else if (!n) this.events.push({ t: 'scratch', car: car.c.id, by: p.id }); }
       if (wall) this.dint(wall, power, gun, p.id);
       for (const m of met) {
         const h = hurt.get(m.p) ?? { dmg: 0, head: false };

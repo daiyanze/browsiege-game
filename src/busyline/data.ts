@@ -119,12 +119,15 @@ const machine = { slot: 1, shelf: 'machine', price: 0, head: 3.4, far: 18, auto:
 const shells = { slot: 1, shelf: 'shotguns', price: 0, run: 0.015, heat: 0, noise: 'shells', color: '#ffc48a' } as const;
 export const GUNS: Record<Arm, Gun> = {
   ...OWNED,
-  ticker: { ...machine, dmg: 22, bite: 0.35, cd: 0.088, mag: 70, spare: 0, reload: 3, spread: 0.01, heat: 0.0045, kick: 0.006, pace: 0.96, tone: 1.05, color: '#ffe14d' }, // light, one walks nearly as fast
-  bigFile: { ...machine, dmg: 36, bite: 0.65, cd: 0.155, mag: 60, spare: 0, reload: 4, spread: 0.006, heat: 0.005, kick: 0.012, far: 26, pace: 0.86, tone: 0.65, color: '#ffd9a0' }, // few and heavy, for far
-  liveGun: { ...machine, dmg: 17, bite: 0.3, cd: 0.056, mag: 150, spare: 0, reload: 5, spread: 0.017, heat: 0.003, kick: 0.004, far: 13, pace: 0.84, tone: 1.3, color: '#ff9ad0' }, // a flood of small ones, for near
+  // Whoever hardly ever has to reload pays with a gun that climbs and scatters: good for near, and in short bursts for far.
+  flooder: { ...OWNED.flooder, heat: 0.0075, kick: 0.012 },
+  endless: { ...OWNED.endless, heat: 0.007, kick: 0.009 },
+  ticker: { ...machine, dmg: 22, bite: 0.35, cd: 0.088, mag: 70, spare: 0, reload: 3, spread: 0.01, heat: 0.008, kick: 0.0115, pace: 0.96, tone: 1.05, color: '#ffe14d' }, // light, one walks nearly as fast
+  bigFile: { ...machine, dmg: 36, bite: 0.65, cd: 0.155, mag: 60, spare: 0, reload: 4, spread: 0.006, heat: 0.012, kick: 0.022, far: 26, pace: 0.86, tone: 0.65, color: '#ffd9a0' }, // few and heavy, for far
+  liveGun: { ...machine, dmg: 17, bite: 0.3, cd: 0.056, mag: 150, spare: 0, reload: 5, spread: 0.017, heat: 0.006, kick: 0.008, far: 13, pace: 0.84, tone: 1.3, color: '#ff9ad0' }, // a flood of small ones, for near
   splitGun: { ...shells, dmg: 19, head: 1.5, bite: 0, cd: 0.28, mag: 2, spare: 0, reload: 1.7, spread: 0.075, kick: 0.07, pellets: 8, far: 5, pace: 1, tone: 0.8 }, // two barrels, then it is empty
   slugGun: { ...shells, dmg: 74, head: 1.7, bite: 0.35, cd: 0.85, mag: 6, spare: 0, reload: 2.6, spread: 0.005, kick: 0.05, far: 15, pace: 0.96, tone: 1.35 }, // one lump instead of many, for further away
-  rocket: { ...built, slot: 1, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 1, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
+  rocket: { ...built, slot: 1, zoom: 34, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 1, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
   topGun: { ...built, dmg: 19, cd: 0.11, mag: 60, reload: 3.2, auto: true, spread: 0.012, far: 34, noise: 'rifle', tone: 0.75, color: '#ffe0b8' },
   autoGun: { ...built, dmg: 38, cd: 0.24, mag: 16, reload: 2.6, auto: true, spread: 0.006, far: 45, noise: 'heavy', tone: 0.8, color: '#ffc48a' },
   cannon: { ...built, dmg: 115, cd: 0.5, mag: 1, reload: 2.8, spread: 0.002, noise: 'snipe', tone: 0.55, color: '#ffe14d' },
@@ -188,6 +191,16 @@ export const CAR: Record<CarKind, CarType> = {
   base: { hp: 1200, top: 7, gain: 0.8, turn: 1.5, long: 4.2, wide: 2.1, tall: 1.9, soft: 0.04, smash: 120, back: 0, seats: [{ at: [-0.45, 0.6, 1.3] }, { at: [0.45, 0.6, 1.3] }, { at: [-0.45, 0.6, 0.3] }, { at: [0.45, 0.6, 0.3] }] },
   truck: { hp: 450, top: 9.5, gain: 1, turn: 1.8, long: 4, wide: 1.8, tall: 1.7, soft: 0.3, smash: 40, back: 40, seats: [{ at: [-0.4, 0.6, 1.2], open: true }, { at: [0.4, 0.6, 1.2], open: true }, { at: [0, 0.75, -1.5], open: true }] },
   station: { hp: 1800, top: 0, gain: 0, turn: 0, long: 3.2, wide: 3.2, tall: 3, soft: 0.03, hard: 0.3, smash: 0, back: 0, seats: [] },
+};
+/**
+ * The share of a bullet that gets through to a car. Common guns do nothing to steel, which takes what bursts or the
+ * cannon of an installer, and what flies is only hurt by machine guns, those on cars and those of a supporter.
+ */
+export const dents = (gun: Arm, kind: CarKind): number => {
+  const { soft, air } = CAR[kind];
+  if (gun === 'autoGun') return soft * (3 + (1 - soft) * 8);
+  if (soft < 0.1 || (air && gun !== 'topGun' && gun !== 'planeGun' && GUNS[gun].shelf !== 'machine')) return 0;
+  return soft;
 };
 /** How many of each a team has, by its size. Trucks and the base are there in every match. */
 export const GARAGE: Record<number, Record<(typeof CARS)[number], number>> = {

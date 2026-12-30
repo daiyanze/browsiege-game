@@ -9,7 +9,7 @@ const only = process.argv[2];
 
 if (only !== 'page') {
   const res = await build({ stdin: { contents: "export * from './src/busyline/sim'; export * from './src/busyline/bots'; export * from './src/busyline/world'; export * from './src/busyline/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bots, World, idle, HOME, W, H, RULES, HZ, GUNS, MAINS, PISTOLS, TOSSES, KIT, TRAFFIC, JOBS, SHELF, CAR, CARS, FLOOR, FLOORS, GARAGE, inside, ITEM, ITEMS, DOWN, FALL, HAUL, spareOf } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const { Sim, Bots, World, idle, HOME, W, H, RULES, HZ, GUNS, MAINS, PISTOLS, TOSSES, KIT, TRAFFIC, JOBS, SHELF, CAR, CARS, FLOOR, FLOORS, GARAGE, inside, ITEM, ITEMS, DOWN, FALL, HAUL, spareOf, dents } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   /** A match in which nobody acts but those the test moves. */
   const quiet = (size = 8) => { const sim = new Sim(3, size, 'short'); const run = (secs, f = () => ({})) => { const all = []; for (let i = 0; i < secs * HZ; i++) { sim.step(f(i)); all.push(...sim.events); } return all; }; return { sim, run, p: sim.s.people }; };
   const enter = (sim, id, x, z, yaw = 0, kit = KIT) => { sim.step({ [id]: { ...idle(yaw), back: { at: -1, kit } } }); Object.assign(sim.s.people[id], { x, z, y: sim.ground.ground(x, z), yaw, vy: 0, safe: 0, cd: 0, vx: 0, vz: 0 }); return sim.s.people[id]; };
@@ -132,6 +132,17 @@ if (only !== 'page') {
     let was = null, jump = 0, out = 0;
     for (let i = 0; i < 400; i++) { const plates = parts(car('tank', 6), 1 / 60).filter((p) => p.size[0] === 0.52), long = plates.reduce((a, p) => a + p.size[2], 0); if (was !== null) jump = Math.max(jump, Math.abs(long - was)); was = long; for (const p of plates) out = Math.max(out, Math.abs(p.at[2]) + p.size[2] / 2); }
     check('the plates of a track stay on it and come and go bit by bit', was > 1 && jump < 0.15 && out <= 1.65, `${jump} ${out}`);
+  }
+  {
+    // Common guns do nothing to steel or to what flies, machine guns do to the latter, and what bursts to all.
+    const small = [...MAINS, ...PISTOLS], can = (kind) => small.filter((g) => dents(g, kind) > 0);
+    check('no gun that one carries gets through steel', ['tank', 'apc', 'base', 'station'].every((k) => !can(k).length && !dents('topGun', k) && dents('autoGun', k) > 0) && can('jeep').length === small.length);
+    check('only machine guns hurt what flies', ['plane', 'heli'].every((k) => can(k).length >= 4 && can(k).every((g) => GUNS[g].shelf === 'machine') && dents('topGun', k) > 0));
+    const { sim, p } = quiet(), tank = sim.s.cars.find((c) => c.kind === 'tank' && c.team === 1); enter(sim, 0, X, Z); Object.assign(tank, { x: X, z: Z - 6, y: p[0].y }); const full = tank.hp; let said = 0;
+    p[0].ammo.patcher = { mag: 9, spare: 0 }; sim.events = []; sim.send(p[0], 'patcher', p[0].x, p[0].y + 0.8, p[0].z, 0, 0, null); said = sim.events.filter((e) => e.t === 'scratch').length;
+    check('a rifle at a tank does nothing and says so', tank.hp === full && said === 1, `${full - tank.hp} ${said}`);
+    sim.explode(tank.x, tank.y + 0.8, tank.z + 1.4, 'rocket', 0, true, tank); check('a rocket does', tank.hp < full - 200, full - tank.hp);
+    enter(sim, 1, X, Z, { job: 'engineer', main: 'spread' }); sim.take(p[1], 'rocket'); for (let n = 0; n < 60; n++) sim.step({ 1: { mx: 0, mz: 0, yaw: 0, pitch: 0, zoom: true } }); check('the launcher has a sight', p[1].hand === 'rocket' && p[1].zoom && GUNS.rocket.zoom > 20);
   }
   {
     // Points: who did most of it, who finished it and who showed them get their share, and nobody for their own.
@@ -311,6 +322,9 @@ if (only !== 'rules') {
   await page.click('[data-look=eyes]');
   await until(() => !document.getElementById('enter').disabled);
   await page.click('#kit-job button:nth-child(4)'); await page.click('#kit-main button:nth-child(5)'); await page.click('#kit-more button:nth-child(4)');
+  await page.waitForSelector('#deploy', { state: 'visible' }); await page.click('#deploy-list'); const listed = await page.waitForSelector('#ranks table', { timeout: 5000 }).then(() => true, () => false); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deploy-list.png` });
+  check('while choosing one can read the ranking', listed && await page.isHidden('#where')); await page.click('#deploy-list'); await page.waitForTimeout(200); check('and go back to the map', await page.isVisible('#where') && await page.isHidden('#ranks'));
+  await page.keyboard.down('Tab'); await page.waitForTimeout(250); const tabbed = await page.isVisible('#ranks'); await page.keyboard.up('Tab'); await page.waitForTimeout(250); check('Tab shows it as long as it is down', tabbed && await page.isHidden('#ranks'));
   check('the panel to choose from is there', await page.isVisible('#deploy') && await page.locator('.kit button').count() === 40 && await page.locator('#kit-job button').count() === 5, await page.locator('.kit button').count());
   await page.keyboard.press('Space');
   await until(() => window.busyline.sim.s.people[0].hp > 0);
@@ -336,6 +350,8 @@ if (only !== 'rules') {
   // What one gets for a kill stands under the cross, and the table goes by it.
   await get(() => { const { sim, bots } = window.busyline, foes = sim.s.people.filter((o) => o.team && o.car < 0).slice(0, 2); foes.forEach((o) => Object.assign(o, { hp: 10, back: 0, safe: 0, armor: 0 })); let once = true; const f = sim.step; sim.step = function (all) { f.call(this, all); if (once) { once = false; foes.forEach((o, n) => this.hurt(o, 99, 0, 'patcher', n === 1)); } }; });
   check('a kill shows under the cross, a shot to the head with a skull', await until(() => !document.getElementById('gains').hidden && document.querySelectorAll('#gain canvas').length === 2 && /爆头.*\+225/.test(document.getElementById('gained').textContent)).then(() => true, () => false), await page.textContent('#gained'));
+  await get(() => { const { sim } = window.busyline, o = sim.s.people.find((q) => q.team && q.hp > 0 && q.car < 0), f = sim.step; Object.assign(o, { hp: 100, safe: 0, armor: 0, back: 0 }); let once = true; sim.step = function (all) { f.call(this, all); if (once) { once = false; this.hurt(o, 60, 0, 'patcher', false); this.hurt(o, 99, 9, 'patcher', false); } }; });
+  check('an assist shows there, too', await until(() => /助攻 .*\+/.test(document.getElementById('gained').textContent)).then(() => true, () => false), await page.textContent('#gained'));
   const low = await get(() => { const a = document.getElementById('gains').getBoundingClientRect(); return [a.top - innerHeight / 2, a.height, a.width]; }); check('and keeps out of the way', low[0] > 20 && low[1] < 50 && low[2] < 260, low.join(' '));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/gains.png` });
   await page.keyboard.down('Tab'); await page.waitForTimeout(300); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/table.png` });

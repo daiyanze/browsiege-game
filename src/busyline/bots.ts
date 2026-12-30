@@ -2,7 +2,7 @@
 // shoots and throws, and all act through the same Input as a person at the keyboard. Looking and
 // shooting are those of the unpacking's players, on a larger ground.
 import { Rng, Way } from '../engine';
-import { Arm, BODY, CAR, DOWN, DT, GEAR, GUNS, HAUL, HEARD, HZ, ITEM, JOB, Job, Kit, MAINS, PACK, PINS, PISTOLS, QUIET, RULES, SHELF, SIGHT, SKILLS, SQUAD, Skill, TOSSES, TOW, Team, TossId, isToss } from './data';
+import { Arm, BODY, CAR, DOWN, DT, GEAR, GUNS, HAUL, HEARD, HZ, ITEM, JOB, Job, Kit, MAINS, PACK, PINS, PISTOLS, QUIET, RULES, SHELF, SIGHT, SKILLS, SQUAD, Skill, TOSSES, TOW, Team, TossId, isToss, dents } from './data';
 import type { Car } from './cars';
 import { Drivers } from './drivers';
 import { FLOOR, H, HOME, House, NONE, Point, W, WINDOW, inside } from './world';
@@ -375,7 +375,7 @@ export class Bots {
       for (const c of s.cars) {
         // At a station they shoot now and then only, or none would stand for long.
         if (c.kind === 'station' && (s.tick + p.team * HZ * 30) % (HZ * 60) > HZ * 12) continue;
-        if (c.hp <= 0 || c.team === p.team || (!hard && (CAR[c.kind].soft < 0.2 || c.seats.every((q) => q < 0))) || (c.seats.every((q) => q < 0) && c.calm > 4 && inside(HOME[c.team], c.x, c.z))) continue;
+        if (c.hp <= 0 || c.team === p.team || (!hard && (!arm || dents(arm, c.kind) < 0.15 || c.seats.every((q) => q < 0))) || (c.seats.every((q) => q < 0) && c.calm > 4 && inside(HOME[c.team], c.x, c.z))) continue;
         const d = Math.hypot(c.x - p.x, c.z - p.z);
         if (d < least && (p.car >= 0 || Math.abs(turn(toward(p.x, p.z, c.x, c.z) - p.yaw)) < k.view * 1.3) && sim.ground.clear(p.x, sim.eye(p) + (p.car >= 0 ? 1 : 0), p.z, c.x, c.y + 0.9, c.z)) { least = d; m.prey = c; }
       }
@@ -418,7 +418,7 @@ export class Bots {
     const g = GUNS[p.hand], ammo = p.ammo[p.hand], arms: Arm[] = [p.kit.main, p.kit.pistol];
     // An engineer with something in the launcher goes for a car first.
     const prey = m.prey && !car && !throwing && (!foe || CAR[m.prey.kind].soft < 0.3) ? m.prey : null, tube = p.ammo.rocket, launch = !!prey && !!tube && tube.mag + tube.spare > 0 && Math.hypot(prey.x - p.x, prey.z - p.z) > 4;
-    if (prey && (launch || (!foe && CAR[prey.kind].soft > 0.2 && !isToss(p.hand) && p.hand !== 'hammer' && p.hand !== 'rocket'))) {
+    if (prey && (launch || (!foe && dents(p.hand, prey.kind) > 0.15 && !isToss(p.hand) && p.hand !== 'hammer' && p.hand !== 'rocket'))) {
       const d = Math.hypot(prey.x - p.x, prey.z - p.z) || 1, t = launch ? d / 32 : 0;
       m.seen += DT;
       want = toward(p.x, p.z, prey.x + prey.vx * t, prey.z + prey.vz * t) + m.ex * 0.3;
