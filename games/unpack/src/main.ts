@@ -92,7 +92,7 @@ const LOOKS: Record<Look, string> = { eyes: S.eyes, above: S.above };
 
 function rate(gap: number, work: number): void {
   const r = rates[view.look];
-  if (gap > 250) return;
+  if (gap <= 0 || gap > 250) return;
   r.gap.push(gap); r.work.push(work);
   if (r.gap.length > 20000) { r.gap.splice(0, 5000); r.work.splice(0, 5000); }
   recent.push(gap);
@@ -171,6 +171,9 @@ function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   say(sideText(), 3.5);
   placeFps();
   stage.focus();
+  // All that takes long is done here and not in the first pictures.
+  view.stage.warm();
+  loop.rest();
 }
 const sideText = (): [string, string] => sim.side(me()) === 'raid' ? [S.youRaid, held(sim.s.bomb.by === ME ? S.raidCarry : S.raidEscort)] : [S.youGuard, held(S.guardJob)];
 
