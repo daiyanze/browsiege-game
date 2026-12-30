@@ -2,7 +2,7 @@
 // the state of the rules. Everything of one sort is one piece for the graphics card, so sixty-four
 // people cost hardly more pictures than eight.
 import { Atlas, Blocks, Cards, Reliefs, Sheet, Spot, Stage } from '../engine/solid';
-import { Arm, BODY, BURSTS, CAR, CarKind, GUNS, HAMMER, ITEM, MARK, SMOKE, TALL, TOOL, isToss } from './data';
+import { Arm, BODY, BURSTS, CAR, CarKind, GUNS, HAMMER, ITEM, MARK, PACK, SMOKE, TALL, TOOL, isToss } from './data';
 import type { Car } from './cars';
 import { drawCar, drawMount } from './models';
 import { FRAME, FREE, TEAM_COLOR, canvas, cloth, figure, furOf, glow, help, letter, mark, reachRing, ring } from './paint';
@@ -346,7 +346,7 @@ export class View {
     const size = eyes ? (medic ? 0.34 : 0.24) * Math.max(1, far / 8) : 0.6;
     this.marks.put({ x: b.x, y: b.y * this.k + 0.75 + size / 2, z: b.z, w: size, h: size, spot: this.spot.help, fade: medic ? 1 : 0.7 });
   }
-  /** What supporters and engineers put down: boxes with a bar of what is left in them, and covers while they grow. */
+  /** What supporters and engineers put down: boxes with a bar of what is left in them, and covers while they grow, and the packs of those who went down. */
   private kits(sim: Sim, mine: Body): void {
     const { solid: b, k } = this, reach = this.look === 'eyes' ? 80 : 34;
     for (const q of sim.s.boxes) {
@@ -356,6 +356,13 @@ export class View {
       // The zip of an archive runs down its lid and front.
       put(0, 0.475, 0, 0.09, 0.03, 0.55, '#ffe14d'); put(0, 0.24, 0.26, 0.09, 0.36, 0.03, '#ffe14d'); put(0, 0.24, -0.26, 0.09, 0.36, 0.03, '#ffe14d');
       for (const s of [-1, 1]) { put(s * 0.4, 0.22, 0, 0.03, 0.2, 0.36, TEAM_COLOR[q.team]); put(0, 0.12, s * 0.265, 0.68, 0.08, 0.03, '#2a3145'); put(-0.34 + part * 0.34, 0.12, s * 0.275, 0.68 * part, 0.06, 0.03, '#5dff8f'); }
+    }
+    for (const q of sim.s.packs) {
+      // Shortly before it is gone it comes and goes.
+      if (Math.hypot(q.x - mine.x, q.z - mine.z) > reach || (q.t < PACK.blinks && q.t % 0.5 < 0.2)) continue;
+      const y = q.y * k, put = (x: number, h: number, z: number, w: number, t: number, d: number, c: string): void => b.put(q.x + x, y + h * k, q.z + z, w, t * k, d, c);
+      put(0, 0.17, 0, 0.56, 0.34, 0.4, '#a9793f'); put(0, 0.37, 0, 0.5, 0.08, 0.34, '#c4935a'); put(0, 0.46, 0, 0.62, 0.12, 0.14, '#7d8a5a');
+      for (const s of [-1, 1]) { put(s * 0.16, 0.22, 0, 0.06, 0.42, 0.44, '#4a3726'); put(0, 0.13, s * 0.22, 0.26, 0.16, 0.05, '#c4935a'); put(s * 0.29, 0.14, 0, 0.05, 0.18, 0.24, '#c4935a'); }
     }
     for (const p of sim.s.people) {
       if (p.build <= 0 || p.hp <= 0 || Math.hypot(p.x - mine.x, p.z - mine.z) > reach) continue;

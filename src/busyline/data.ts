@@ -87,6 +87,10 @@ export const ITEM = {
 };
 /** Whoever goes down can be helped up for so many seconds. The computer's players wait for a medic who is that near. */
 export const DOWN = { secs: 30, near: 20 };
+/** Dragging somebody who is down: from how near one gets hold of them, how far behind they lie, and how much slower one walks. */
+export const TOW = { r: 1.4, gap: 0.75, lose: 1.7, pace: 0.55 };
+/** What somebody who went down leaves behind: for how long, from how near it is picked up, and the seconds before the end in which it blinks. */
+export const PACK = { secs: 30, r: 1.6, blinks: 6 };
 /** What each thing takes out of a box. */
 export const COST = { magazine: 1, toss: 3, rocket: 4, boost: 3, shock: 5, cover: 5, box: 20, glass: 0 };
 

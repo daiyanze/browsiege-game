@@ -9,7 +9,7 @@ import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, HAUL, ITEM,
 import { H, HOME, NAMES, W, inside } from './world';
 import { picOfArm } from './pics';
 import { FRAME, TEAM_COLOR, canvas, colorOf, plan } from './paint';
-import { Event, Input, Person, Sim, idle, throwAt } from './sim';
+import { Event, Input, Pack, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
 import { LANG, SIGNS, T, forPad, gun as wordsOf, plain, withCars } from './words';
 
@@ -360,13 +360,16 @@ stage.addEventListener('mousedown', (e) => {
 addEventListener('mouseup', (e) => { if (e.button === 2) mouse.right = false; else mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
-/** One key for getting in and out and for work that takes a while: where there is both, a tap gets in and holding it works. */
+/** One key for getting in and out, for picking up a pack, and for work that takes a while, such as dragging somebody: where there is both, a tap does the one and holding it the other. */
 let usedAt = 0;
-const works = (p: Person): boolean => !!sim.pinNear(p) || !!sim.cars.chore(p) || (p.kit.job === 'engineer' && (!!sim.cars.broken(p, 1.6) || !!sim.items.torn(p)));
+const works = (p: Person): boolean => p.tow >= 0 || !!sim.pinNear(p) || !!sim.cars.chore(p) || !!sim.items.towable(p) || (p.kit.job === 'engineer' && (!!sim.cars.broken(p, 1.6) || !!sim.items.torn(p)));
+/** A car comes before a pack, or somebody in a hurry to get in would be left with other things. */
+const grabs = (p: Person): Pack | null => (sim.cars.near(p) ? null : sim.items.packNear(p));
+const tap = (p: Person): void => { if (grabs(p)) once.pick = true; else once.enter = true; };
 function useKey(down: boolean): void {
   if (state !== 'play' || deploying) return;
   const p = me();
-  if (down) { usedAt = performance.now(); if (!works(p)) { once.enter = true; usedAt = 0; } } else if (usedAt && performance.now() - usedAt < 260) once.enter = true;
+  if (down) { usedAt = performance.now(); if (!works(p)) { tap(p); usedAt = 0; } } else if (usedAt && performance.now() - usedAt < 260) tap(p);
 }
 /**
  * In a car one looks from behind it, and the gun is somewhere else: finds what the cross is on and
@@ -602,6 +605,8 @@ function hear(e: Event): void {
     case 'enter': case 'leave': at('door', by!.x, by!.z, own ? 1 : 0.5, 9); break;
     case 'boost': at('boost', by!.x, by!.z, own ? 0.8 : 0.4, 8); break;
     case 'up': at('shock', by!.x, by!.z, own || e.by === ME ? 1 : 0.6, 14); break;
+    case 'pick': at('take', by!.x, by!.z, own ? 1 : 0.6, 9); if (own) sound.play('got', 0.6); break;
+    case 'tow': at('silk', by!.x, by!.z, own ? 0.6 : 0.3, 8); break;
     case 'box': case 'built': at('crate', by!.x, by!.z, own ? 0.9 : 0.6, 12); break;
     case 'got': if (own) sound.play('got', 0.6); break;
     case 'chute': case 'cut': at('silk', by!.x, by!.z, own ? 0.9 : 0.5, 12); break;
@@ -642,6 +647,7 @@ function notice(e: Event): void {
   else if (e.t === 'up') {
     if (e.id === ME) { if (deploying || deadT > 0) comeIn(); say(T.upBy(name(sim.s.people[e.by])), '', 2); }
     else if (e.by === ME) say(T.helped(name(sim.s.people[e.id])), '', 1.6);
+  } else if (e.t === 'pick') { if (e.id === ME) { const { kit } = me(); ducks = zooms = false; beltKey = ''; say(T.picked(T.jobs[kit.job][0], wordsOf(kit.main)[0]), '', 1.8); }
   } else if (e.t === 'lost' && e.team === 0) say(T.gone(NAMES[e.at]), '', 2);
   else if (e.t === 'back' && e.id === ME) {
     comeIn();
@@ -736,9 +742,9 @@ function hud(dt: number): void {
   const full = p.build > 0 ? p.build / ITEM.cover.secs : p.eyeT > 0 && p.eyed !== -1 && (p.glass || p.eyeT > 0.2) ? p.eyeT / (p.glass ? ITEM.glass.secs : ITEM.glass.scope) : p.work > 0 ? p.work / (chore ? HAUL.secs : TOOL.secs) : p.load > 0 ? p.load : g.reload && p.reload > 0 ? 1 - p.reload / g.reload : 0, bar = $('work');
   bar.hidden = full <= 0;
   if (full > 0) (bar.firstElementChild as HTMLElement).style.width = `${Math.min(100, full * 100)}%`;
-  const near = sim.cars.near(p), hold = p.work <= 0 && works(p) ? (sim.pinNear(p) ? T.pin : chore ? T.chores[chore.what][0] : T.mend) : '', key = touch ? '' : '[E]  ';
+  const near = sim.cars.near(p), who = p.tow >= 0 ? null : sim.items.towable(p), pack = p.tow >= 0 ? null : grabs(p), hold = p.tow < 0 && p.work <= 0 && works(p) ? (sim.pinNear(p) ? T.pin : chore ? T.chores[chore.what][0] : who ? T.drag(name(who)) : T.mend) : '', key = touch ? '' : '[E]  ';
   const fallen = p.kit.job === 'medic' && p.car < 0 && p.item > 0 && p.cool <= 0 ? sim.items.fallen(p) : null;
-  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : fallen ? T.canHelp(name(fallen)) : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : chore ? T.chores[chore.what][1] : T.fix) : hauls(p);
+  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : p.tow >= 0 ? T.towing : fallen ? T.canHelp(name(fallen)) : pack ? key + T.packOf(T.jobs[pack.kit.job][0], wordsOf(pack.kit.main)[0]) + (hold ? `   ${touch ? T.hold(who ? T.tow : T.fix) : hold}` : '') : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : chore ? T.chores[chore.what][1] : who ? T.tow : T.fix) : hauls(p);
   $('tip').hidden = !tip;
   text('tip', told(tip));
 
@@ -770,7 +776,7 @@ function hauls(p: Person): string {
 const pads = Object.fromEntries([...document.querySelectorAll<HTMLElement>('#pad [data-b]')].map((b) => [b.dataset.b!, b]));
 let padKey = '';
 function buttons(p: Person): void {
-  const g = GUNS[p.hand], what = ITEMS[p.kit.job], car = p.car >= 0 ? sim.s.cars[p.car] : null, near = sim.cars.near(p), can = !!car || !!near || works(p), key = `${p.item}/${Math.ceil(p.cool)}/${p.rush > 0}/${what === 'shock' && !!sim.items.fallen(p)}${p.car}${p.seat}${near?.id}${car?.seats}${works(p)}${sim.cars.chore(p)?.what}${p.kit.job}${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
+  const g = GUNS[p.hand], what = ITEMS[p.kit.job], car = p.car >= 0 ? sim.s.cars[p.car] : null, near = sim.cars.near(p), pack = p.tow >= 0 ? null : grabs(p), pull = p.tow >= 0 || !!sim.items.towable(p), can = !!car || !!near || !!pack || works(p), key = `${p.item}/${Math.ceil(p.cool)}/${p.rush > 0}/${what === 'shock' && !!sim.items.fallen(p)}${p.car}${p.seat}${near?.id}${car?.seats}${works(p)}${pack?.id}/${pull}${sim.cars.chore(p)?.what}${p.kit.job}${p.hand}${p.kit.main}${p.kit.pistol}${p.kit.toss}${p.bag}${ducks}${zooms}${night}${p.gear}${can}`;
   if (key === padKey) return;
   padKey = key;
   pads.item.hidden = !!car;
@@ -789,10 +795,10 @@ function buttons(p: Person): void {
   pads.jump.hidden = pads.duck.hidden = !!car && !heli;
   pads.jump.textContent = heli ? T.up : T.jump;
   pads.duck.textContent = heli ? T.down : T.duck;
-  pads.use.textContent = car ? T.out : near ? T.in : sim.pinNear(p) ? T.use : T.fix;
+  pads.use.textContent = car ? T.out : near ? T.in : pack ? T.grab : sim.pinNear(p) ? T.use : pull ? T.tow : T.fix;
   const chore = sim.pinNear(p) ? null : sim.cars.chore(p);
   if (chore) pads.use.textContent = T.chores[chore.what][1];
-  pads.use.classList.toggle('both', (!!near || !!car) && works(p));
+  pads.use.classList.toggle('both', (!!near || !!car || !!pack) && works(p));
   pads.zoom.hidden = !g.zoom && !g.alt && !(isToss(p.hand) && p.hand !== 'pinMine' && view.look === 'eyes');
   if (car && !own) pads.zoom.hidden = !second;
   pads.zoom.textContent = g.zoom ? T.zoom : g.alt === 'quiet' ? T.quiet : g.alt ? T.burst : T.lob;
@@ -869,7 +875,7 @@ function deployHud(dt: number): void {
   if (!sim.open(0, spot)) spot = -1;
   const d = me().down, near = d > 0 ? sim.items.medic(me()) : null;
   $('rescue').hidden = d <= 0;
-  if (d > 0) text('rescue', T.waits(Math.ceil(d), near && near.d < 60 ? Math.round(near.d) : null));
+  if (d > 0) text('rescue', me().towed >= 0 ? T.towedBy(name(sim.s.people[me().towed]), Math.ceil(d)) : T.waits(Math.ceil(d), near && near.d < 60 ? Math.round(near.d) : null));
   const left = Math.ceil(me().back), go = $<HTMLButtonElement>('enter');
   go.disabled = left > 0;
   text('enter', left > 0 ? T.wait(left) : T.from(spot < 0 ? null : NAMES[spot]) + (touch ? '' : pad.active ? ` (${pad.cap('north')})` : T.space));

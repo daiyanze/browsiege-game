@@ -135,6 +135,21 @@ if (only !== 'page') {
       check('the next one ten seconds later', early === 2 && p[0].item === 1 && p[1].hp > 0 && p[2].hp > 0);
       run(1); sim.hurt(p[1], 999, -1, 'errorNade', false); run(DOWN.secs + 0.1); run(0.2, tap(0)); check('after half a minute it is too late', p[1].hp === 0 && p[0].item === 1);
       sim.hurt(p[2], 999, -1, 'rubble', false); run(0.2, tap(0)); check('and nobody comes out from under a house', p[2].hp === 0 && p[2].down === 0); }
+    { const { sim, run, p } = quiet(), [x, z] = flat(sim.ground), pull = (more = {}) => () => ({ 0: { ...idle(Q), mx: 1, run: true, use: true, ...more }, 2: { ...idle(Q), mx: 1 } });
+      enter(sim, 0, x, z); enter(sim, 1, x - 1, z); enter(sim, 2, x, z + 2); enter(sim, 8, x - 1, z + 1); for (const o of [1, 8]) sim.hurt(p[o], 999, -1, 'errorNade', false);
+      const mag = p[0].ammo[p[0].kit.main].mag, ev = run(2, pull({ fire: true, jump: true })), far = p[0].x - x;
+      check('holding the key drags a team-mate along, slowly and without shooting', p[0].tow === 1 && p[1].towed === 0 && Math.abs(Math.hypot(p[1].x - p[0].x, p[1].z - p[0].z) - 0.75) < 0.05 && far > 1.5 && far / (p[2].x - x) < 0.62 && p[0].ammo[p[0].kit.main].mag === mag && ev.filter((e) => e.t === 'tow').length === 1 && !ev.some((e) => e.t === 'jump'), `${far} ${p[2].x - x}`);
+      check('but never an enemy', p[8].x === x - 1 && p[8].towed < 0);
+      const at = p[1].x; run(1, pull({ use: false })); check('let go, they stay there', p[0].tow < 0 && p[1].towed < 0 && p[1].x === at);
+      p[0].x = p[1].x + 1; p[0].kit = kit('medic'); p[0].item = 1; run(0.5, pull()); run(0.1, (i) => ({ 0: { ...idle(Q), item: i === 1, use: true } })); run(0.1, pull());
+      check('and it ends when they are up again', p[1].hp > 0 && p[0].tow < 0 && p[1].towed < 0);
+      p[1].safe = 0; sim.hurt(p[1], 999, -1, 'errorNade', false); p[0].x = p[1].x + 1; p[0].safe = 0; run(0.1, pull()); const had = p[0].tow; sim.hurt(p[0], 999, -1, 'errorNade', false); check('or when who drags goes down', had === 1 && p[1].towed < 0 && p[0].tow < 0); }
+    { const { sim, run, p } = quiet(), [x, z] = flat(sim.ground); enter(sim, 0, x, z, Q, { ...kit('sniper'), main: 'popGun' }); enter(sim, 8, x + 1, z, Q, { ...kit('engineer'), main: 'patcher', toss: 'mosaic' });
+      p[8].ammo.patcher.mag = 1; p[8].ammo.patcher.spare = 7; p[8].item = 1; p[8].armor = 40; p[0].armor = 90; sim.hurt(p[8], 999, -1, 'errorNade', false); const { packs } = sim.s, one = packs.length === 1 && packs[0].by === 8 && Math.hypot(packs[0].x - p[8].x, packs[0].z - p[8].z) < 0.8;
+      run(0.1, (i) => ({ 0: { ...idle(Q), pick: i === 1 } })); const o = p[0];
+      check('whoever goes down leaves a pack, and anybody gets all that was in it', one && !sim.s.packs.length && o.kit.job === 'engineer' && o.kit.main === 'patcher' && o.kit.toss === 'mosaic' && o.hand === 'patcher' && !o.ammo.popGun && !!o.ammo.rocket && o.item === 1 && o.ammo.patcher.mag === GUNS.patcher.mag && o.ammo.patcher.spare === 7 && o.armor === 90, JSON.stringify([one, sim.s.packs.length, o.kit, o.ammo, o.item, o.armor]));
+      enter(sim, 1, x + 3, z); sim.hurt(p[1], 999, -1, 'errorNade', false); run(29.5); const still = sim.s.packs.length; run(1); check('after half a minute it is gone', still === 1 && !sim.s.packs.length, still);
+      enter(sim, 2, x, z + 1.5, Q, kit('medic')); enter(sim, 3, x + 1, z + 1.5); sim.hurt(p[3], 999, -1, 'errorNade', false); const left = sim.s.packs.length; run(0.2, tap(2)); check('who is helped up has their own things back', left === 1 && p[3].hp > 0 && !sim.s.packs.length && !!p[3].ammo[p[3].kit.main]); }
     { const { sim, run, p } = quiet(), [x, z] = flat(sim.ground); enter(sim, 0, x, z, Q, kit('support')); enter(sim, 1, x + 3, z, Q, kit('engineer')); enter(sim, 2, x + 9, z);
       for (const o of [1, 2]) { p[o].ammo.patcher.spare = 0; p[o].bag = 0; p[o].item = 0; } p[1].ammo.rocket.spare = 0; run(0.2, tap(0)); run(12);
       const [b] = sim.s.boxes; check('a box gives all that is lacking to those near it', p[1].ammo.patcher.spare === GUNS.patcher.mag && p[1].bag === 1 && p[1].item === 2 && p[1].ammo.rocket.spare === 1 && p[2].bag === 0 && b.left === 40 - 1 - 3 - 10 - 4 - 3 && p[0].item === 0, JSON.stringify([b, p[1].bag, p[1].item]));
@@ -279,6 +294,19 @@ if (only !== 'rules') {
   await until(() => !document.getElementById('rescue').hidden && /\d+ 秒.*医疗兵/.test(document.getElementById('rescue').textContent));
   await get(() => { let n = 0; window.busyline.bots.think = () => ({ 1: { mx: 0, mz: 0, yaw: 0, pitch: 0, item: n++ % 2 === 1 } }); });
   check('a medic gets the player up, and the panel goes away', await until(() => window.busyline.sim.s.people[0].hp > 0 && document.getElementById('deploy').hidden).then(() => true, () => false) && /救起来了/.test(await page.textContent('#big')));
+  // One key: a tap takes the pack, holding it drags whoever lies there.
+  await get(() => { const { sim, bots } = window.busyline, [p, q] = sim.s.people; bots.think = () => ({}); p.safe = 0; sim.s.packs = []; q.car = -1; Object.assign(q, { x: p.x + 0.9, z: p.z, y: p.y, safe: 0 }); q.kit = { ...q.kit, job: 'medic', main: 'spread' }; q.ammo = { ...q.ammo, spread: { mag: 1, spare: 2 } }; sim.hurt(q, 999, -1, 'errorNade', false); });
+  check('it says what one can take, and whom one can drag', await until(() => /捡起装备包.*医疗兵.*拖走/.test(document.getElementById('tip').textContent)).then(() => true, () => false), await page.textContent('#tip'));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pack.png` });
+  await page.keyboard.down('KeyE'); const towed = await until(() => window.busyline.sim.s.people[0].tow === 1 && /松开/.test(document.getElementById('tip').textContent)).then(() => true, () => false); await page.waitForTimeout(300);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tow.png` });
+  await page.keyboard.up('KeyE'); check('holding E drags, letting go stops it', towed && await until(() => window.busyline.sim.s.people[0].tow < 0).then(() => true, () => false) && await get(() => window.busyline.sim.s.packs.length === 1));
+  await page.keyboard.press('KeyE'); check('a tap takes the pack', await until(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.length && /换成了医疗兵/.test(document.getElementById('big').textContent)).then(() => true, () => false));
+  // Down and dragged, one reads by whom.
+  await get(() => { const { sim, bots } = window.busyline, [p, q] = sim.s.people; q.hp = 100; q.down = 0; p.safe = 0; sim.hurt(p, 999, -1, 'errorNade', false); bots.think = () => ({ 1: { mx: 0, mz: 0, yaw: 0, pitch: 0, use: true } }); });
+  check('dragged, one reads by whom', await until(() => /正在把你拖走/.test(document.getElementById('rescue').textContent)).then(() => true, () => false));
+  await get(() => { const { sim, bots } = window.busyline, [p, q] = sim.s.people; bots.think = () => ({}); q.kit = { ...q.kit, job: 'medic' }; q.item = 3; q.cool = 0; let n = 0; bots.think = () => ({ 1: { mx: 0, mz: 0, yaw: 0, pitch: 0, item: n++ % 2 === 1 } }); });
+  await until(() => window.busyline.sim.s.people[0].hp > 0 && document.getElementById('deploy').hidden);
   await get(() => { const { sim } = window.busyline, [p] = sim.s.people; window.busyline.bots.think = () => ({}); p.kit = { ...p.kit, job: 'support' }; p.item = 1; });
   await page.keyboard.press('KeyF');
   check('F puts a box down', await until(() => window.busyline.sim.s.boxes.length === 1 && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false));
@@ -395,6 +423,12 @@ if (only !== 'rules') {
   await put(2, 640, 200); await put(2, 680, 200); await phone.waitForTimeout(400); const kept = (await my()).bag; await lift(2);
   check('what is thrown leaves when the thumb does', kept === a.bag && await wait(() => window.busyline.sim.s.flying.length > 0));
   await tap('flip');
+  await ask(() => { const { sim, bots } = window.busyline, [p, q] = sim.s.people; window.thinks = bots.think; bots.think = () => ({}); p.hp = 100; for (const c of sim.s.cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 6) c.z += 12; if (q.car >= 0) sim.cars.leave(q); sim.s.packs = []; Object.assign(q, { hp: 100, down: 0, safe: 0, x: p.x + 0.9, z: p.z, y: p.y }); q.kit = { ...q.kit, job: 'medic', main: 'spread' }; q.ammo = { ...q.ammo, spread: { mag: 1, spare: 2 } }; sim.hurt(q, 999, -1, 'errorNade', false); });
+  await phone.waitForTimeout(300); check('the button says that one can take a pack', await phone.textContent('#pad [data-b="use"]') === '捡包', await phone.textContent('#pad [data-b="use"]'));
+  const [ux, uy] = await spot('use'); await put(4, ux, uy); check('held, it drags', await wait(() => window.busyline.sim.s.people[0].tow === 1)); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-tow.png` }); await phone.waitForTimeout(300); await lift(4);
+  check('and lets go with the thumb', await wait(() => window.busyline.sim.s.people[0].tow < 0) && await ask(() => window.busyline.sim.s.packs.length === 1), await ask(() => JSON.stringify([window.busyline.sim.s.packs.map((q) => [q.by, q.t]), window.busyline.sim.s.people[0].tow, window.busyline.sim.s.people[0].hp])));
+  await tap('use'); check('tapped, it takes the pack', await wait(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.length));
+  await ask(() => { window.busyline.bots.think = window.thinks; });
   await ask(() => { const { sim } = window.busyline, [p] = sim.s.people, c = sim.s.cars.find((o) => o.team === 0 && o.kind === 'heli'); for (const id of c.seats) if (id >= 0) sim.cars.leave(sim.s.people[id]); c.hp = 520; Object.assign(p, { x: c.x + 1.6, z: c.z, y: c.y, vx: 0, vz: 0 }); window.ours = c.id; });
   await phone.waitForTimeout(200); await tap('use');
   check('a button gets into a helicopter', await wait(() => window.busyline.sim.s.people[0].car === window.ours));

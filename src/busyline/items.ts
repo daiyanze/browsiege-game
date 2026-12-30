@@ -2,8 +2,8 @@
 // assault's boost, the medic's shock that gets somebody up again, the supporter's box, the
 // engineer's covers and the sniper's glass. It is a part of the rules and works on the same plain
 // state as `Sim`.
-import { BODY, CAR, CARRY, COST, DT, GUNS, HAUL, ITEM, ITEMS, JOB, RULES, spareOf } from './data';
-import type { Box, Cover, Input, Person, Sim } from './sim';
+import { BODY, CAR, CARRY, COST, DT, GUNS, HAUL, ITEM, ITEMS, JOB, PACK, RULES, TOW, spareOf } from './data';
+import type { Box, Cover, Input, Pack, Person, Sim } from './sim';
 import { HOME, Rect, W, inside } from './world';
 
 export class Items {
@@ -57,7 +57,68 @@ export class Items {
   private getUp(o: Person, by: Person): void {
     const g = this.sim.ground;
     Object.assign(o, { hp: ITEM.shock.hp, down: 0, back: 0, y: Math.max(g.ground(o.x, o.z), g.floor(o.x, o.z, BODY.r, o.y)), vx: 0, vy: 0, vz: 0, ground: true, safe: 1, calm: 0, cd: 0.4, reload: 0, load: 0, burst: 0, heat: 0, kick: 0, white: 0, slow: 0, work: 0, build: 0, rush: 0, glass: false, zoom: false, run: false, chute: false, held: true, right: true, busy: true } satisfies Partial<Person>);
+    // What lay there was still their own.
+    const { s } = this.sim, own = s.packs.filter((q) => q.by === o.id).at(-1);
+    if (own) s.packs.splice(s.packs.indexOf(own), 1);
     this.sim.events.push({ t: 'up', id: o.id, by: by.id });
+  }
+
+  // ---- those who are down, and what they leave ------------------------------------------------------
+
+  /** The team-mate whom somebody could get hold of. Other work with the same key comes first. */
+  towable(p: Person): Person | null {
+    if (p.car >= 0 || !p.ground || p.build > 0 || this.sim.pinNear(p) || this.sim.cars.chore(p) || (p.kit.job === 'engineer' && (this.sim.cars.broken(p, JOB.engineer.r) || this.torn(p)))) return null;
+    const o = this.fallen(p, TOW.r);
+    return o && o.towed < 0 ? o : null;
+  }
+  /** Drags along who is held, for as long as the key is down. */
+  drag(p: Person, i: Input): void {
+    const { s, ground: g } = this.sim;
+    if (p.tow < 0) {
+      const o = i.use && p.work <= 0 ? this.towable(p) : null;
+      if (!o) return;
+      p.tow = o.id;
+      o.towed = p.id;
+      this.sim.events.push({ t: 'tow', id: p.id, who: o.id });
+    }
+    const o = s.people[p.tow];
+    let dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
+    if (i.use && p.car < 0 && p.ground && o.hp <= 0 && o.down > 0 && o.towed === p.id && d > TOW.gap) {
+      o.x = p.x + (dx / d) * TOW.gap;
+      o.z = p.z + (dz / d) * TOW.gap;
+      g.push(o, BODY.r * 0.8, o.y, 0.5);
+      o.y = g.floor(o.x, o.z, BODY.r * 0.8, Math.max(o.y, Math.min(p.y, o.y + 0.3)));
+      dx = o.x - p.x; dz = o.z - p.z; d = Math.hypot(dx, dz);
+    }
+    if (!i.use || p.car >= 0 || !p.ground || o.hp > 0 || o.down <= 0 || o.towed !== p.id || d > TOW.lose || Math.abs(o.y - p.y) > 1.3) this.free(p);
+  }
+  private free(p: Person): void { const o = this.sim.s.people[p.tow]; if (o?.towed === p.id) o.towed = -1; p.tow = -1; }
+  /** Somebody went down: lets go of whom they dragged, and leaves a pack with all that they had. */
+  leave(o: Person): void {
+    const { s } = this.sim;
+    if (o.tow >= 0) this.free(o);
+    const ammo = Object.fromEntries(Object.entries(o.ammo).map(([k, a]) => [k, { ...a }])) as Person['ammo'];
+    // Beside them, not under them.
+    const at = { x: o.x + Math.cos(o.yaw) * 0.6, z: o.z + Math.sin(o.yaw) * 0.6 };
+    this.sim.ground.push(at, 0.3, o.y, 0.5);
+    s.packs.push({ id: s.nextId++, by: o.id, x: at.x, y: o.y, z: at.z, t: PACK.secs, kit: { ...o.kit }, ammo, bag: o.bag, item: o.item, armor: o.armor });
+  }
+  /** The nearest pack that somebody can reach. Anybody's will do. */
+  packNear(p: Person): Pack | null {
+    let best: Pack | null = null, least: number = PACK.r;
+    if (p.car < 0) for (const q of this.sim.s.packs) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < least && Math.abs(q.y - p.y) < 1.2) { least = d; best = q; } }
+    return best;
+  }
+  /** Takes a pack in place of all that one had. With its things one is what they were, until one comes back. */
+  pick(p: Person): void {
+    const { s } = this.sim, q = this.packNear(p);
+    if (!q || p.tow >= 0) return;
+    s.packs.splice(s.packs.indexOf(q), 1);
+    // There is always something in the gun, or nobody would want it.
+    const main = q.ammo[q.kit.main]!;
+    main.mag = GUNS[q.kit.main].mag;
+    Object.assign(p, { kit: q.kit, gear: q.kit.gear, ammo: q.ammo, bag: q.bag, item: q.item, armor: Math.max(p.armor, q.armor), hand: q.kit.main, cd: Math.max(p.cd, 0.5), reload: 0, load: 0, burst: 0, heat: 0, work: 0, build: 0, zoom: false, glass: false, eyed: -1, eyeT: 0, held: true, right: true, busy: true } satisfies Partial<Person>);
+    this.sim.events.push({ t: 'pick', id: p.id });
   }
 
   private drop(p: Person): boolean {
@@ -144,7 +205,10 @@ export class Items {
 
   step(): void {
     const { s, ground: g } = this.sim;
+    for (const q of s.packs) q.t -= DT;
+    if (s.packs.length && s.packs[0].t <= 0) s.packs = s.packs.filter((q) => q.t > 0);
     if (s.tick % 20 === 0) {
+      for (const q of s.packs) q.y = Math.max(g.ground(q.x, q.z), g.floor(q.x, q.z, 0.2, q.y + 0.1));
       s.boxes = s.boxes.filter((b) => b.left > 0);
       // Boxes in a house that fell lie on the ground.
       for (const b of s.boxes) b.y = Math.max(g.ground(b.x, b.z), g.floor(b.x, b.z, 0.2, b.y + 0.1));
