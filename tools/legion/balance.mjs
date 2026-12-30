@@ -1,5 +1,5 @@
 // Lets the computer play whole rounds against itself and says how they went.
-// node tools/legion/balance.mjs [rounds] [level of team 1] [level of team 2] [squad of all of team 1] [team 1's mind: rich | rush | wall | {"greed":1}]. SIZE=1 to 4 players a team; the squad may be `drawn`.
+// bun tools/legion/balance.mjs [rounds] [level of team 1] [level of team 2] [squad of all of team 1] [team 1's mind: rich | rush | wall | {"greed":1}]. SIZE=1 to 4 players a team; the squad may be `drawn`.
 import { build } from 'esbuild';
 const res = await build({ stdin: { contents: "export * from './src/legion/sim';export * from './src/legion/bots';export * from './src/legion/data';export { Rng } from './src/engine'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bot, MINDS, SQUADS, HZ, aim, worthOf, hostMax, HANDICAP, HIRES, waveOf, drawn: lots, Rng } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));

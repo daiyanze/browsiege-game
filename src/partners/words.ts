@@ -1,5 +1,6 @@
 // Everything the card game says, in the five languages of the website.
 import type { HeroId } from '../content/cast';
+import { TABLE_WORDS } from '../content/table-words';
 import { HERO_WORDS } from '../content/words';
 import type { Kind } from './rules';
 
@@ -7,6 +8,7 @@ import type { Kind } from './rules';
 export interface Rule { head: string; text: string; cards?: string[] }
 
 const zh = {
+  ...TABLE_WORDS.zh,
   title: '谁是队友', lead: '两张红色的 10 决定谁和谁一队。先别说，慢慢猜。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   card: (r: string, s: number) => `${['红桃', '方片', '黑桃', '梅花'][s]} ${r}`,
   start: '发牌', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则', quit: '回到首页', mute: '静音', unmute: '开声音', close: '知道了',
@@ -30,7 +32,7 @@ const zh = {
     { head: '大小', text: '2 最大，然后是 A、K、Q、J、10，一直到 3。单张、对子、炮和轰都一样。' },
     { head: '炮', text: '三张一样的，能管单张、对子和龙。44A 是最大的炮。', cards: ['7s 7h 7d', '4s 4h Ac'] },
     { head: '轰', text: '四张一样的，能管双龙和所有的炮。2222 是最大的轰。', cards: ['9s 9h 9d 9c'] },
-    { head: '双红十和双黑十', text: '双红十能管任何牌，只有双黑十能管它。双黑十平时就是一对普通的 10，比它大的对子或者炮都能管。', cards: ['10h 10d', '10s 10c'] },
+    { head: '双红十和双黑十', text: '双红十能管任何牌，只有双黑十能管它。管住之后谁都不能再管，由出双黑十的人接着出牌。双黑十平时就是一对普通的 10，比它大的对子或者炮都能管。', cards: ['10h 10d', '10s 10c'] },
     { head: '叉和勾', text: '有人出单张时，手里有一对同样的牌，可以马上插进来出，叫叉。拿着第四张的人可以再用它管住，叫勾，勾是最大的。' },
     { head: '亮、揪、顶', text: '开局时，有红十的人可以亮出来，有炸弹的人可以揪，两种都会公开队伍，分数翻倍。另一队可以顶，再翻倍。' },
     { head: '记分', text: '输的那队每剩一个人有牌，每人扣 1 分，赢的人每人加同样的分。一个打三个时，那一个人按三倍算。' },
@@ -38,6 +40,7 @@ const zh = {
 };
 export type Words = typeof zh;
 const en: Words = {
+  ...TABLE_WORDS.en,
   title: 'Hidden Partners', lead: 'Two red tens decide who is on whose side. Nobody tells. Work it out.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   card: (r, s) => `${r} of ${['hearts', 'diamonds', 'spades', 'clubs'][s]}`,
   start: 'Deal', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', rules: 'Rules', quit: 'Front page', mute: 'Mute', unmute: 'Sound on', close: 'Got it',
@@ -61,13 +64,14 @@ const en: Words = {
     { head: 'High and low', text: 'The two is highest, then A, K, Q, J, 10 and down to 3, for singles, pairs and bombs alike.' },
     { head: 'Bombs', text: 'Three of a kind beat singles, pairs and runs. 4-4-A is the highest of these bombs.', cards: ['7s 7h 7d', '4s 4h Ac'] },
     { head: 'Big bombs', text: 'Four of a kind beat double runs and every bomb of three. 2-2-2-2 is the highest.', cards: ['9s 9h 9d 9c'] },
-    { head: 'Red tens and black tens', text: 'The two red tens together beat everything, and only the two black tens beat them. Otherwise the black tens are a plain pair, beaten by any higher pair or a bomb.', cards: ['10h 10d', '10s 10c'] },
+    { head: 'Red tens and black tens', text: 'The two red tens together beat everything, and only the two black tens beat them. Nothing beats the black tens then, and whoever played them leads. Otherwise the black tens are a plain pair, beaten by any higher pair or a bomb.', cards: ['10h 10d', '10s 10c'] },
     { head: 'Cutting in', text: 'When someone plays a single and you hold a pair of the same, you may cut in out of turn. The holder of the fourth card may cut back, and nothing beats that.' },
     { head: 'Doubling', text: 'Before play, a holder of a red ten may show it, and a player with a bomb may call them out. Either way the sides are known and the score doubles. The other side may double once more.' },
     { head: 'The score', text: 'For each player of the losing side still holding cards, every loser pays 1 and every winner gets 1. One against three counts three times for the one.' },
   ],
 };
 const fr: Words = {
+  ...TABLE_WORDS.fr,
   title: 'Hidden Partners', lead: 'Deux dix rouges décident des équipes. Personne ne dit rien. À vous de deviner.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   card: (r, s) => `${r} de ${['cœur', 'carreau', 'pique', 'trèfle'][s]}`,
   start: 'Distribuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rules: 'Règles', quit: 'Accueil', mute: 'Couper le son', unmute: 'Activer le son', close: 'Compris',
@@ -91,13 +95,14 @@ const fr: Words = {
     { head: 'Du plus fort au plus faible', text: 'Le deux est le plus fort, puis A, K, Q, J, 10 et ainsi de suite jusqu’au 3, pour les cartes seules, les paires et les bombes.' },
     { head: 'Bombes', text: 'Trois cartes identiques battent cartes seules, paires et suites. 4-4-A est la plus forte de ces bombes.', cards: ['7s 7h 7d', '4s 4h Ac'] },
     { head: 'Grosses bombes', text: 'Quatre cartes identiques battent les doubles suites et toutes les bombes de trois. 2-2-2-2 est la plus forte.', cards: ['9s 9h 9d 9c'] },
-    { head: 'Dix rouges et dix noirs', text: 'Les deux dix rouges ensemble battent tout, et seuls les deux dix noirs les battent. Sinon, les dix noirs sont une simple paire, battue par une paire plus forte ou une bombe.', cards: ['10h 10d', '10s 10c'] },
+    { head: 'Dix rouges et dix noirs', text: 'Les deux dix rouges ensemble battent tout, et seuls les deux dix noirs les battent. Plus rien ne peut alors les battre, et leur joueur recommence. Sinon, les dix noirs sont une simple paire, battue par une paire plus forte ou une bombe.', cards: ['10h 10d', '10s 10c'] },
     { head: 'Couper', text: 'Quand quelqu’un joue une carte seule et que vous avez la paire de même valeur, vous pouvez couper sans attendre votre tour. Celui qui a la quatrième carte peut surcouper, et rien ne bat cela.' },
     { head: 'Doubler', text: 'Avant de jouer, qui a un dix rouge peut le montrer, et qui a une bombe peut réclamer les dix rouges. Dans les deux cas, les camps sont connus et les points doublent. L’autre camp peut doubler encore une fois.' },
     { head: 'Les points', text: 'Pour chaque perdant qui a encore des cartes, chaque perdant perd 1 point et chaque gagnant en gagne 1. À un contre trois, cela compte triple pour le joueur seul.' },
   ],
 };
 const de: Words = {
+  ...TABLE_WORDS.de,
   title: 'Hidden Partners', lead: 'Zwei rote Zehnen entscheiden, wer zusammenspielt. Keiner verrät es. Find es heraus.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   card: (r, s) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][s]} ${r}`,
   start: 'Geben', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rules: 'Regeln', quit: 'Startseite', mute: 'Ton aus', unmute: 'Ton an', close: 'Verstanden',
@@ -121,13 +126,14 @@ const de: Words = {
     { head: 'Hoch und niedrig', text: 'Die Zwei ist am höchsten, dann A, K, Q, J, 10 und so weiter bis zur 3. Das gilt für Einzelkarten, Paare und Bomben.' },
     { head: 'Bomben', text: 'Drei gleiche Karten schlagen Einzelkarten, Paare und Straßen. 4-4-A ist die höchste dieser Bomben.', cards: ['7s 7h 7d', '4s 4h Ac'] },
     { head: 'Große Bomben', text: 'Vier gleiche Karten schlagen Doppelstraßen und jede Bombe aus drei Karten. 2-2-2-2 ist die höchste.', cards: ['9s 9h 9d 9c'] },
-    { head: 'Rote und schwarze Zehnen', text: 'Beide roten Zehnen zusammen schlagen alles, und nur die beiden schwarzen Zehnen schlagen sie. Sonst sind die schwarzen Zehnen ein normales Paar, das ein höheres Paar oder eine Bombe schlägt.', cards: ['10h 10d', '10s 10c'] },
+    { head: 'Rote und schwarze Zehnen', text: 'Beide roten Zehnen zusammen schlagen alles, und nur die beiden schwarzen Zehnen schlagen sie. Dann schlägt sie nichts mehr, und wer sie gelegt hat, beginnt neu. Sonst sind die schwarzen Zehnen ein normales Paar, das ein höheres Paar oder eine Bombe schlägt.', cards: ['10h 10d', '10s 10c'] },
     { head: 'Dazwischengehen', text: 'Legt jemand eine Einzelkarte und du hast ein Paar vom gleichen Wert, darfst du sofort dazwischengehen. Wer die vierte Karte hat, darf kontern, und das schlägt nichts.' },
     { head: 'Verdoppeln', text: 'Vor dem Spiel darf man eine rote Zehn zeigen oder mit einer Bombe die roten Zehnen aufrufen. In beiden Fällen sind die Seiten bekannt und die Punkte verdoppeln sich. Die andere Seite darf noch einmal verdoppeln.' },
     { head: 'Die Punkte', text: 'Für jeden Verlierer, der noch Karten hat, verliert jeder Verlierer 1 Punkt und jeder Gewinner bekommt 1. Bei einem gegen drei zählt es für den Einzelnen dreifach.' },
   ],
 };
 const pt: Words = {
+  ...TABLE_WORDS.pt,
   title: 'Hidden Partners', lead: 'Dois dez vermelhos decidem quem joga com quem. Ninguém conta. Descubra.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   card: (r, s) => `${r} de ${['copas', 'ouros', 'espadas', 'paus'][s]}`,
   start: 'Dar as cartas', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rules: 'Regras', quit: 'Início', mute: 'Desligar o som', unmute: 'Ligar o som', close: 'Entendi',
@@ -151,7 +157,7 @@ const pt: Words = {
     { head: 'Da maior para a menor', text: 'O dois é a maior, depois A, K, Q, J, 10 e assim até o 3, em cartas únicas, pares e bombas.' },
     { head: 'Bombas', text: 'Três cartas iguais vencem cartas únicas, pares e sequências. 4-4-A é a maior dessas bombas.', cards: ['7s 7h 7d', '4s 4h Ac'] },
     { head: 'Bombas grandes', text: 'Quatro cartas iguais vencem sequências duplas e qualquer bomba de três. 2-2-2-2 é a maior.', cards: ['9s 9h 9d 9c'] },
-    { head: 'Dez vermelhos e dez pretos', text: 'Os dois dez vermelhos juntos vencem tudo, e só os dois dez pretos vencem os vermelhos. Fora isso, os dez pretos são um par comum, que perde para um par maior ou uma bomba.', cards: ['10h 10d', '10s 10c'] },
+    { head: 'Dez vermelhos e dez pretos', text: 'Os dois dez vermelhos juntos vencem tudo, e só os dois dez pretos vencem os vermelhos. Nesse caso, nada mais vence os pretos, e quem os jogou começa de novo. Fora isso, os dez pretos são um par comum, que perde para um par maior ou uma bomba.', cards: ['10h 10d', '10s 10c'] },
     { head: 'Cortar', text: 'Quando alguém joga uma carta única e você tem um par igual, pode cortar fora da sua vez. Quem tem a quarta carta pode rebater, e nada vence isso.' },
     { head: 'Dobrar', text: 'Antes de jogar, quem tem um dez vermelho pode mostrar, e quem tem uma bomba pode chamar os dez vermelhos. Nos dois casos, todos conhecem os lados e os pontos dobram. O outro lado pode dobrar mais uma vez.' },
     { head: 'Os pontos', text: 'Para cada perdedor que ainda tem cartas, cada perdedor perde 1 ponto e cada vencedor ganha 1. No um contra três, vale o triplo para quem joga sozinho.' },

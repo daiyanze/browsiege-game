@@ -1,4 +1,4 @@
-// Lets the bot play the level many times: node tools/run/balance.mjs [runs]
+// Lets the bot play the level many times: bun tools/run/balance.mjs [runs]
 import { build } from 'esbuild';
 const out = 'test/out/run-sim.mjs';
 await build({ stdin: { contents: "export * from './src/run/sim'; export * from './src/run/bot'; export * from './src/run/level'; export * from './src/run/data';", resolveDir: '.' }, bundle: true, format: 'esm', outfile: out });

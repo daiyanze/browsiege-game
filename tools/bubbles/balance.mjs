@@ -1,5 +1,5 @@
 // Lets the computer play and says how it goes. It is no measure of real people.
-// node tools/bubbles/balance.mjs [matches] [clear|haul] [four|two|solo] [level 0-2] [level of the player's stand-in] [map, -1 for any] [skill of the player, all by chance if left out, 'none' for nobody]
+// bun tools/bubbles/balance.mjs [matches] [clear|haul] [four|two|solo] [level 0-2] [level of the player's stand-in] [map, -1 for any] [skill of the player, all by chance if left out, 'none' for nobody]
 import { build } from 'esbuild';
 const res = await build({ stdin: { contents: "export * from './src/bubbles/sim';export * from './src/bubbles/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, HZ, SKILLS, mayTake } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));

@@ -26,3 +26,7 @@ dist-patience
 dist-poker
 dist-release
 dist-bubbles
+dist-site
+dist-desktop
+dist-package
+.env

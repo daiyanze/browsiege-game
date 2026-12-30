@@ -104,6 +104,8 @@ function worth(v: View, cards: Card[] | null, sides: number[], now: number): num
   }
   const against = sides[top.seat];
   gain -= strong * (1 - hurry);
+  // Black tens upon red tens win the round at once.
+  if (against > 0.5 && read(top.cards)!.kind === 'reds') gain += 0.6;
   if (against > 0.5) gain += 0.15 * against + hurry + (v.hand.length < 6 ? 0.1 : 0);
   else gain -= 0.65 + (v.count[top.seat] < 4 ? 0.5 : 0) - (v.hand.length < 4 ? 0.3 : 0);
   return gain - 0.1;

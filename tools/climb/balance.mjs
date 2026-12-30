@@ -1,5 +1,5 @@
 // Lets the computer race and says how it goes. It is no measure of real people.
-// node tools/climb/balance.mjs [races] [floors] [level 0-3] [skill of the player's stand-in, 0 to 1] [racers]
+// bun tools/climb/balance.mjs [races] [floors] [level 0-3] [skill of the player's stand-in, 0 to 1] [racers]
 import { build } from 'esbuild';
 const res = await build({ stdin: { contents: "export * from './src/climb/sim';export * from './src/climb/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, HZ } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));

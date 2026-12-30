@@ -1,5 +1,5 @@
 // The 169 kinds of starting hands from best to worst, by how often they win against three random ones. Writes src/poker/chart.ts.
-// node tools/poker/chart.mjs [deals for each]
+// bun tools/poker/chart.mjs [deals for each]
 import { build } from 'esbuild';
 import { writeFileSync } from 'node:fs';
 const deals = Number(process.argv[2] ?? 40000);

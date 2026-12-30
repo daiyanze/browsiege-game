@@ -1,5 +1,5 @@
 // The computer plays both sides: who wins, how long it takes and how the armies grow.
-// npx esbuild tools/patch/balance.ts --bundle --format=esm --outfile=/tmp/balance.mjs && node /tmp/balance.mjs [games] [level] [first one, or talk]
+// bunx esbuild tools/patch/balance.ts --bundle --format=esm --outfile=/tmp/balance.mjs && bun /tmp/balance.mjs [games] [level] [first one, or talk]
 import { HEROES, type HeroId } from '../../src/patch/data';
 import { Mind } from '../../src/patch/ai';
 import { Game, newGame, powerOf } from '../../src/patch/rules';

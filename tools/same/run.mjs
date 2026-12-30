@@ -1,6 +1,6 @@
 // Plays the same round in two builds of a game and compares them frame by frame: the state of the
 // rules, every pixel, every sound, what is saved, and how long a frame takes.
-// node tools/same/run.mjs <game> <folder of the old build> <folder of the new build> [how many frames] [one scene]
+// bun tools/same/run.mjs <game> <folder of the old build> <folder of the new build> [how many frames] [one scene]
 // The page's clock, its chance and its frames are ours here, so both builds see exactly the same.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { resolve } from 'node:path';

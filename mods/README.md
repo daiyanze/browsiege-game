@@ -8,7 +8,7 @@
 
 ## 试自己的 Mod
 
-1. `node build.mjs --web`，用任何静态服务器或直接打开 `dist-web/arcade.html`。
+1. `bun build.mjs --web`，用任何静态服务器或直接打开 `dist-web/arcade.html`。
 2. 点“打开文件”，选你的 `.json` 或 `.js`。写错了会说是哪一项。
 
 最小的数值 Mod：
