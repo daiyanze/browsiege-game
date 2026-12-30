@@ -20,7 +20,8 @@ function laneOf(u: Unit): number { let best = -1, least = 260; for (let l = 0; l
 
 export function think(sim: Sim, u: Unit, dt: number): Input {
   const p = u.hero!, m = p.mind, { s } = sim;
-  const level = sim.set.bots ? sim.set.bots[u.team as Team] : u.team === 0 ? 1 : sim.set.level;
+  // On easy the team is no better than the others: otherwise it wins without the player.
+  const level = sim.set.bots ? sim.set.bots[u.team as Team] : u.team === 1 ? sim.set.level : p.human ? 1 : Math.min(1, sim.set.level);
   const w = MINDS[level];
   m.input.cast = -1; m.input.order = ''; m.input.home = false;
   m.since += dt;
