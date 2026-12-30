@@ -2,7 +2,9 @@
 // they are and where they walk; nobody decides anything for others, so there are no rules to keep in step here.
 import { CAST, GAMES } from 'virtual:cast';
 import { LanError, Room, meet, meetTabs, type Seat, type Why } from '@syndroo/engine/lan';
+import { LASTING, outfit, wearOf, type Tool } from './goods';
 import { TINTS } from './hall/hall';
+import type { Outfit } from './wear/dress';
 
 /** What this needs of a room. The engine's has it, and so has the one between tabs below. */
 interface Line {
@@ -14,12 +16,12 @@ interface Line {
   leave(): void;
 }
 /** How one looks to the others. `in` is the game one is playing. */
-export interface Self { name: string; hero: string; tint: number; in: string; /** The drink in one's hand, 0 for none. */ cup: number }
+export interface Self { name: string; hero: string; tint: number; in: string; /** The drink in one's hand, 0 for none. */ cup: number; on: Outfit; /** What they have out of the bag. */ has: Tool[] }
 export interface Mate extends Self { id: number; away: boolean }
 export interface Spot { x: number; z: number; /** How high the feet are. */ y: number; way: number; moves: boolean }
-export interface Told { /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; ended(): void }
+export interface Told { /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; /** Somebody let something off, or won something: what, and how much of it. */ did(id: number, what: string, n: number): void; ended(): void }
 
-const SEATS = 8, VERSION = 2;
+const SEATS = 8, VERSION = 3;
 /** People see where somebody is so many times a second, and in between they walk on. */
 const OFTEN = 80;
 
@@ -53,7 +55,7 @@ export class Company {
   get all(): Mate[] {
     const used = new Set<number>();
     return [...this.line.seats].sort((a, b) => a.id - b.id).map((s) => {
-      const k = s.id === this.me ? this.self : this.known.get(s.id) ?? { name: s.name, hero: 'badger', tint: s.id % TINTS.length, in: '', cup: 0 };
+      const k = s.id === this.me ? this.self : this.known.get(s.id) ?? { name: s.name, hero: 'badger', tint: s.id % TINTS.length, in: '', cup: 0, on: {}, has: [] };
       let tint = k.tint;
       while (used.has(tint) && used.size < TINTS.length) tint = (tint + 1) % TINTS.length;
       used.add(tint);
@@ -63,6 +65,8 @@ export class Company {
   /** One looks different now, or has gone into a game. */
   be(self: Self): void { this.self = self; this.tell(); this.told.mates(); }
   private tell(): void { this.line.say({ t: 'me', ...this.self }); }
+  /** For all to see: something out of the bag, or what the wheel gave. */
+  show(what: string, n = 0): void { this.line.say({ t: 'did', what, n }); }
   walk(p: Spot): void {
     const now = performance.now(), text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y.toFixed(2)} ${p.way} ${+p.moves}`;
     if (now - this.sent < OFTEN || (text === this.last && now - this.sent < 1000)) return;
@@ -75,6 +79,7 @@ export class Company {
   /** Other people's pages say this, so nothing is taken as it comes. */
   private hear(from: number, d: any): void {
     if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') this.told.at(from, { x: d.x, z: d.z, y: Number(d.y), way: Number(d.way), moves: d.moves === true });
+    if (d?.t === 'did' && (['confetti', 'rocket', 'coins', 'cookies', 'tool', 'drink', 'jackpot'].includes(d.what) || (typeof d.what === 'string' && wearOf(d.what)))) this.told.did(from, d.what, Number.isInteger(d.n) && d.n >= 0 && d.n <= 5000 ? d.n : 0);
     if (d?.t !== 'me') return;
     this.known.set(from, {
       name: Array.from(String(d.name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 12).join(''),
@@ -82,6 +87,7 @@ export class Company {
       tint: Number.isInteger(d.tint) && TINTS[d.tint] ? d.tint : 0,
       in: GAMES.some((g) => g.id === d.in) ? String(d.in) : '',
       cup: [1, 2, 3].includes(d.cup) ? d.cup : 0,
+      on: outfit(d.on), has: LASTING.filter((h) => Array.isArray(d.has) && d.has.includes(h)),
     });
     this.told.mates();
   }

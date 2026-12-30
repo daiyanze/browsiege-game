@@ -13,12 +13,11 @@ export class HallMap {
   at = 'exit';
   private marks: Record<string, Mark> = {};
   private still = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-  private art = { coin: coin(), cookie: cookie(), cup: cup(1), wheel: null as HTMLCanvasElement | null };
+  private art = { coin: coin(), cookie: cookie(), cup: cup(1), wheel: wheel(192) };
 
   /** What the places are called and look like, in the language there is now. */
   set(marks: Record<string, Mark>): void {
     this.marks = marks;
-    this.art.wheel = wheel(PLACES.filter((p) => marks[p.id]?.cover).map((p) => marks[p.id].paint));
     this.still = new WeakMap();
   }
   /** Makes the canvas as sharp as the screen, and as large as fits into `w` by `h`. The hall is drawn up to `most` times longer or wider than it is, so that there is room to touch and for the names. */

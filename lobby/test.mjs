@@ -49,7 +49,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   const { page } = await open(device, locale, undefined, { to: 'title', kept: { hero: 'badger', name: 'WWWWWWWWWWWW', tint: 1 } }), name = `${locale} ${device.viewport ? 'computer' : device}`;
   /** Words that are cut off, things that need scrolling, and buttons that are small, covered or outside of the screen. */
   const wrong = () => page.evaluate(() => {
-    const out = [], root = ['plan', 'board', 'drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
+    const out = [], root = ['luck', 'sack', 'plan', 'board', 'drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
     const say = (e) => e.id || e.getAttribute('aria-label') || e.textContent;
     for (const e of root.querySelectorAll('b,h1,h2,span,button,p,div')) {
       if (!on(e) || e.closest('#heads, svg')) continue;
@@ -115,6 +115,20 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await press(page, '#play'); await look('exchange'); await press(page, '#flip', '#steps > :last-child'); await look('exchange, the other way'); await press(page, '#trade'); await look('exchanged'); await press(page, '#bankShut');
   await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#act').textContent !== document.querySelector('#trade').textContent);
   await press(page, '#play'); await look('drinks'); await press(page, '#cups button:nth-child(2)'); await look('a drink in the hand'); await press(page, '#gulp'); await look('a drink drunk');
+  // The wheel, the bag and the clothes, with everything in it and then with nothing.
+  for (const full of [true, false]) {
+    await page.evaluate((all) => { localStorage['byte-coins'] = JSON.stringify({ n: all ? 1234567 : 0, c: 0 }); localStorage['hall-goods'] = JSON.stringify({ own: all ? ['crown', 'moustache', 'cape', 'space', 'medal', 'sweeper'] : [], on: all ? { hat: 'crown', face: 'moustache', back: 'cape', coat: 'space', neck: 'medal', pal: 'sweeper' } : {}, bag: all ? Object.fromEntries(['confetti', 'rocket', 'soap', 'trail', 'balloon', 'board', 'big', 'small', 'drink1', 'drink2', 'drink3'].map((i) => [i, 88])) : {}, tickets: all ? 88 : 0, day: 'x', seen: 0, part: 0 }); }, full);
+    await press(page, '#sackDo');
+    for (let n = 0; n < 9; n++) { for (const x of await page.locator('#sackList > :not([hidden])').all()) { await x.evaluate((e) => e.focus()); await look(`bag ${full}`); } if (!(await page.evaluate(() => { const b = document.querySelector('#sack .more'); if (b.disabled || b.hidden) return false; b.click(); return true; }))) break; }
+    await press(page, '#sackShut'); await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await look('the wheel in the hall');
+    await press(page, '#play'); await look(`wheel ${full}`);
+    // One of each: something to wear with the most words, a tool, a drink, the big one.
+    for (const [a, b] of full ? [[0.65, 0.9], [0.3, 0.99], [0.8, 0.9], [0.99, 0.5], [0.1, 0], [0.9, 0]] : [[0, 0]]) { await page.evaluate(([a, b]) => { const was = Math.random; let first = true; Math.random = () => (first ? (first = false, a) : b); document.getElementById('spin').click(); Math.random = was; }, [a, b]); await look('the wheel turns'); if (full) { await page.waitForSelector('#prize:not([hidden])', { timeout: 20000 }); await look(`won ${a}`); } }
+    await press(page, '#luckShut', '#self');
+    for (let k = 2; k <= 7; k++) { await press(page, `#slots > :nth-child(${k})`); for (let n = 0; n < 9; n++) { for (const x of await page.locator('#list .thing:not([hidden])').all()) { await x.evaluate((e) => e.focus()); await look(`clothes ${k} ${full}`); } if (!(await page.evaluate(() => { const b = document.querySelector('#cast .more'); if (b.disabled || b.hidden) return false; b.click(); return true; }))) break; } }
+    await press(page, '#slots > :first-child', '#shut');
+  }
+  told('the wheel, the bag and the clothes fit');
   await press(page, '#cog'); await look('settings in the hall'); await press(page, '#done');
   told('the hall and its cards fit');
   await press(page, '#cog', '#setTitle', '#quit'); await look('bye'); told('so does the goodbye');
@@ -317,6 +331,16 @@ if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [pro
   await c.bringToFront();
   check(`${says}: who sits with a drink is seen so`, await c.waitForFunction(([x, z]) => { const h = window.__hall, f = [...h.friends.values()].find((o) => o.tint === 1); return f && !f.moves && f.cup === 2 && Math.hypot(f.x - x, f.z - z) < 0.09; }, spot).then(() => true, () => false));
   check(`${says}: and nobody else can have that seat`, await c.evaluate(([x, z]) => { const h = window.__hall; h.stand('sofa'); h.sit([x, z]); const s = h.seat, ok = s && Math.hypot(s.x - x, s.z - z) > 0.5; h.rise(); h.stand('exit'); return ok; }, spot));
+  // What one wears, lets off and wins.
+  await a.evaluate(() => { localStorage['hall-goods'] = JSON.stringify({ own: ['crown', 'folder'], on: { hat: 'crown', pal: 'folder' }, bag: { balloon: 1, confetti: 1 }, tickets: 3, day: 'x', seen: 0, part: 0 }); });
+  await a.bringToFront(); await press(a, '#self', '#slots > :nth-child(2)', '#list [data-id=crown]', '#list [data-id=crown]', '#shut', '#sackDo', '#sackList [data-id=balloon]');
+  await a.evaluate(() => { const was = Math.random; let n = 0; Math.random = () => [0.99, 0][n++] ?? was(); location.hash = ''; window.__hall.stand('wheel'); });
+  await a.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await press(a, '#play', '#spin');
+  await a.waitForSelector('#prize:not([hidden])', { timeout: 20000 });
+  await c.bringToFront();
+  check(`${says}: the others see what one wears and has`, await c.waitForFunction(() => { const f = [...window.__hall.friends.values()].find((o) => o.tint === 1); return f && f.on.hat === 'crown' && f.on.pal === 'folder' && f.has.join() === 'balloon'; }).then(() => true, () => false), await c.evaluate(() => JSON.stringify([...window.__hall.friends.values()].map((f) => [f.on, f.has]))));
+  check(`${says}: and hear of the big prize`, await c.waitForFunction(() => /Ann/.test(document.getElementById('toast').textContent)).then(() => true, () => false), await c.locator('#toast').textContent());
+  await press(a, '#luckShut');
   await b.bringToFront();
   const flies = c.waitForFunction(() => [...window.__hall.friends.values()].find((o) => o.tint === 1)?.y > 0.8, null, { timeout: 8000 }).then(() => true, () => false);
   await a.evaluate(() => window.__hall.stand('exit')); await a.bringToFront(); await a.keyboard.press('Space');
@@ -350,7 +374,7 @@ if (part('walk')) {
     const { page } = await open(DESK, 'en-US', (p) => p.addInitScript(() => { if (window.top !== window) return; const ask = window.requestAnimationFrame.bind(window); window.asked = 0; window.requestAnimationFrame = (f) => { window.asked++; return ask(f); }; }), { to: 'hall' });
     const way = () => page.evaluate(() => { const h = window.__hall; h.stand('exit'); h.go(...h.where('bar'), 'bar'); const n = h.path.length; h.halt(); return n; });
     const steps = await way();
-    await page.evaluate(() => { const h = window.__hall; h.cup = 2; h.fast = 1.35; window.old = document.getElementById('view'); window.gone = new WeakRef(h); });
+    await page.evaluate(() => { const h = window.__hall; h.cup = 2; document.getElementById('gulp').click(); h.cup = 2; window.old = document.getElementById('view'); window.gone = new WeakRef(h); });
     for (let n = 0; n < 2; n++) {
       await page.evaluate(() => { location.hash = 'escape'; });
       await inGame(page, 'escape'); await page.waitForTimeout(300);
@@ -428,11 +452,96 @@ if (part('walk')) {
     check('keyboard: L shows all games, at the one where one stands', await focus(page) === 'go-hoops', await focus(page));
     await page.keyboard.press('Escape');
     check('keyboard: Escape leads back into the hall', await shows(page, '#hallway'));
+    await page.context().close();
+  });
+  // The prize wheel, the bag and the clothes. `luck` makes the wheel stop there.
+  const bag = (o) => (p) => p.addInitScript((v) => { if (window.top !== window) return; localStorage['hall-goods'] ??= JSON.stringify(v); localStorage['byte-coins'] ??= '{"n":5000}'; }, { own: [], on: {}, bag: {}, tickets: 2, day: new Date().toLocaleDateString('en-US').replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2'), seen: 0, part: 0, ...o });
+  const goods = (page) => page.evaluate(() => JSON.parse(localStorage['hall-goods'])), coins = (page) => page.evaluate(() => JSON.parse(localStorage['byte-coins']).n);
+  const luck = (page, ...all) => page.evaluate((all) => { const was = Math.random; Math.random = () => (all.length ? all.shift() : was()); if (!all.length) Math.random = was; }, all);
+  const won = (page) => page.waitForSelector('#prize:not([hidden])', { timeout: 20000 });
+  walks.push(async () => { // Keys.
+    const { page } = await open(DESK, 'en-US', bag({ bag: { trail: 1, big: 1, balloon: 1, confetti: 2 } }), { to: 'hall' });
     await page.evaluate(() => window.__hall.stand('wheel'));
-    await page.waitForFunction(() => document.querySelector('#sign b').textContent === 'Lucky wheel');
+    await page.waitForFunction(() => document.querySelector('#sign b').textContent === 'Prize wheel');
+    await page.keyboard.press('e');
+    check('keyboard: the wheel opens, with its chances', await shows(page, '#luck') && await focus(page) === 'spin' && (await page.locator('#oddsList b').allInnerTexts()).reduce((s, x) => s + parseInt(x), 0) === 100);
+    await luck(page, 0.55, 0.1, 0); await page.keyboard.press('Enter');
+    const early = await goods(page);
+    check('what is won is there before the wheel stands', early.own.join() === 'party' && early.tickets === 1, JSON.stringify(early));
+    await page.keyboard.press('Enter'); await won(page);
+    check('keyboard: one turn takes one ticket, however often one presses', (await goods(page)).tickets === 1 && await page.locator('#prizeName').innerText() === 'Party hat', await page.locator('#prizeName').innerText());
+    await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter');
+    check('keyboard: and it can be put on at once', (await goods(page)).on.hat === 'party' && await page.evaluate(() => window.__hall.on.hat) === 'party', await focus(page));
+    await luck(page, 0.1); await page.keyboard.press('Enter'); await won(page);
+    check('bytes that are won go into the purse', await coins(page) === 5100, await coins(page));
+    await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    check('without a ticket it says how to get one', (await goods(page)).tickets === 0 && await coins(page) === 5100 && await page.locator('#luckSay').innerText() !== '' && !(await page.locator('#spin').innerText()).includes('…'));
+    await page.keyboard.press('Escape'); await page.keyboard.press('b');
+    check('keyboard: B opens the bag', await shows(page, '#sack') && await focus(page) === 'Confetti popper×2', await focus(page));
     await page.keyboard.press('Enter');
-    await page.waitForSelector('iframe', { timeout: 20000 });
-    check('the wheel picks a game', GAMES.some((g) => page.url().endsWith(`#${g.id}`)), page.url());
+    check('keyboard: Enter uses something, back in the hall', await shows(page, '#sack', 'hidden') && (await goods(page)).bag.confetti === 1);
+    for (const what of ['trail', 'big', 'balloon']) { await page.keyboard.press('b'); await shows(page, '#sack'); await page.evaluate((w) => document.querySelector(`#sackList [data-id=${w}]`).focus(), what); await page.keyboard.press('Enter'); await shows(page, '#sack', 'hidden'); }
+    check('three things at once, and the seconds of each', await page.evaluate(() => [...window.__hall.has].sort().join()) === 'balloon,big,trail' && await page.locator('#works > div').count() === 3, await page.evaluate(() => window.__hall.has.join()));
+    await page.keyboard.press('b'); await shows(page, '#sack'); await page.evaluate(() => document.querySelector('#sackList [data-id=board]').focus());
+    await page.keyboard.press('Enter'); const at = await focus(page); await page.keyboard.press('Enter');
+    check('keyboard: what one does not have is bought first', at === 'sackBuy' && (await goods(page)).bag.board === 1 && await coins(page) === 5040, `${at} ${await coins(page)}`);
+    await page.keyboard.press('b'); check('keyboard: B closes the bag', await shows(page, '#sack', 'hidden'));
+    // Through a game and back.
+    await page.evaluate(() => { location.hash = 'escape'; }); await inGame(page, 'escape');
+    await page.evaluate(() => document.getElementById('out').click()); await page.waitForFunction(() => window.__hall && !document.getElementById('hallway').inert);
+    check('after a game one still wears it, and what was used goes on', await page.evaluate(() => window.__hall.on.hat === 'party' && window.__hall.has.length === 3), await page.evaluate(() => window.__hall.has.join()));
+    await page.context().close();
+  });
+  walks.push(async () => { // The clothes, by keys.
+    const { page } = await open(DESK, 'en-US', bag({}), { to: 'hall' });
+    await page.keyboard.press('c'); await shows(page, '#cast'); await page.keyboard.press('e');
+    check('keyboard: E and Q turn from the animals to the hats and back', await page.locator('#slots [aria-pressed=true]').innerText() === 'Hats' || await page.locator('#fit').isVisible(), await page.locator('#slots [aria-pressed=true]').innerText());
+    await page.evaluate(() => document.querySelector('#list [data-id=crown]').focus());
+    const shown = await page.evaluate(() => [localStorage['hall-goods'], window.__hall.on.hat]);
+    check('clothes: looking at one costs nothing', !JSON.parse(shown[0]).own.length && !shown[1] && await coins(page) === 5000);
+    await page.keyboard.press('Enter'); check('clothes: the first press only asks', await focus(page) === 'fitDo' && await coins(page) === 5000, await focus(page));
+    await page.keyboard.press('Enter');
+    check('clothes: the second buys, and it is on', await coins(page) === 1000 && (await goods(page)).on.hat === 'crown' && await page.evaluate(() => window.__hall.on.hat) === 'crown');
+    await page.evaluate(() => document.querySelector('#list [data-id=halo]').focus()); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+    check('clothes: too expensive is said', await coins(page) === 1000 && await shows(page, '#toast') && !(await goods(page)).own.includes('halo'));
+    await page.keyboard.press('q'); await page.keyboard.press('Escape');
+    check('clothes: what was only tried on is off again', await page.evaluate(() => window.__hall.on.hat) === 'crown' && await shows(page, '#cast', 'hidden'));
+    await page.keyboard.press('c'); await page.locator('#cast .name input').fill('queen');
+    check('clothes: Q and E can still be written in a name', await page.locator('#fit').isHidden() && (await kept(page)).name === 'queen');
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await bag({ bag: { soap: 1 } })(p); return plug(p, kind); }, { to: 'hall' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
+    await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await pad.press(yes);
+    check(`${kind}: the wheel opens`, await shows(page, '#luck'));
+    await luck(page, 0.3, 0); await pad.press(yes); await won(page);
+    check(`${kind}: and turns`, (await goods(page)).bag.confetti === 2, JSON.stringify(await goods(page)));
+    await pad.press(no); await pad.press('r2'); check(`${kind}: one button opens the bag`, await shows(page, '#sack'));
+    await pad.press('right', 'right', yes);
+    check(`${kind}: and one uses something`, await page.evaluate(() => window.__hall.has.join()) === 'soap' && await page.locator('#sack').isHidden(), await page.evaluate(() => window.__hall.has.join()));
+    await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await pad.press(yes, 'r1');
+    check(`${kind}: the shoulders turn to the clothes`, await page.locator('#fit').isVisible());
+    await pad.press('right', yes, yes);
+    check(`${kind}: and one buys a hat`, (await goods(page)).on.hat === 'party' && await coins(page) === 4400, JSON.stringify(await goods(page)));
+    await pad.press(no); check(`${kind}: and goes`, await shows(page, '#cast', 'hidden'));
+    await page.context().close();
+  });
+  walks.push(async () => { // A finger.
+    const { page } = await open(PHONE, 'zh-CN', bag({ bag: { small: 1 } }), { to: 'hall' });
+    await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden);
+    await page.tap('#play'); await luck(page, 0.99, 0); await page.tap('#spin'); await won(page);
+    const g = await goods(page);
+    check('phone: the big prize is something rare and 2,000 bytes', g.own.length === 1 && await coins(page) === 7000, JSON.stringify(g));
+    await page.tap('#wearIt'); check('phone: put on', Object.values((await goods(page)).on).join() === g.own[0]);
+    await page.tap('#luckShut'); await page.tap('#sackDo');
+    check('phone: the bag', await shows(page, '#sack'));
+    await page.tap('#sack .more'); await page.tap('#sackList [data-id=small]');
+    check('phone: a tap uses something', await page.evaluate(() => window.__hall.has.join()) === 'small' && await page.locator('#works > div').count() === 1);
+    await page.tap('#self'); await page.tap('#slots > :nth-child(5)'); await page.tap('#list [data-id=stripes]');
+    const before = await coins(page); await page.tap('#fitDo');
+    check('phone: a shirt is tried on, then bought', before === 7000 && await coins(page) === 6400 && (await goods(page)).on.coat === 'stripes');
+    await page.tap('#fitDo'); check('phone: and taken off', !(await goods(page)).on.coat);
+    await page.tap('#shut');
     await page.context().close();
   });
   walks.push(async () => { // Where things are: games around, the rest along the way in the middle, and room for more.
@@ -786,6 +895,7 @@ if (part('walk')) {
     await page.context().close();
   });
   // Three at a time: every one of them draws the whole hall without a graphics card.
+  walks.splice(0, 99, ...walks.slice(+from, +to));
   await Promise.all([0, 1, 2].map(async () => { for (let f; (f = walks.shift());) await f(); }));
 }
 
