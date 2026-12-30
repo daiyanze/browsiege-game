@@ -217,6 +217,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.click('#b-go'); await page.waitForFunction(() => poker.game.s.hand === 31 && !poker.game.s.end);
     check('and the next hand comes', true);
     // My cards come in once a hand and then lie still, whatever the others do.
+    await page.waitForTimeout(400); // Until those of the hand before have come in, or they are counted too.
     await page.evaluate(() => { window.moved = 0; document.addEventListener('animationstart', (e) => { if (e.target.closest('#hand')) moved++; }, true); });
     await stage(page, FULL, FIRST);
     await page.waitForTimeout(500);
