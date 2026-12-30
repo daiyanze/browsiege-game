@@ -30,13 +30,14 @@ export const SIDEWAYS = 0.66;
 export const JUMP = 960;
 
 /** `lift` above 0 throws into the air, `stop` is how long both stand still at the moment of the hit. */
-export interface Blow { dmg: number; push: number; lift: number; stun: number; stop: number; box: Box; /** Down on the ground, from where it comes up again once. */ floor?: boolean; /** So hard that the edge of the stretch sends it back once. */ wall?: boolean }
+export interface Blow { dmg: number; push: number; lift: number; stun: number; stop: number; box: Box; /** Down on the ground, from where it comes up again once. */ floor?: boolean; /** So hard that the edge of the stretch sends it back once. */ wall?: boolean; /** Towards the hero instead of away. */ pull?: boolean }
 export interface Swing extends Blow { wait: number; live: number; rest: number }
 const box = (x0: number, x1: number, y: number, z0 = 0, z1 = 150): Box => ({ x: [x0, x1], y, z: [z0, z1] });
 /** For whatever nobody strikes with a blow of their own. */
 export const KNOCK: Blow = { dmg: 10, push: 330, lift: 330, stun: 0, stop: 6, box: box(-30, 104, 44, -60, 90) };
 
-export const ENERGY = { full: 100, hit: 3.2, hurt: 5, idle: 1.6, cost: { forward: 40, up: 26, down: 34 } as Record<Trick, number>, /** With the move instead of the key. */ move: 0.5 };
+/** Three bars of 50. */
+export const ENERGY = { full: 150, bar: 50, /** For every second of holding the blow. */ charge: 42, /** From so many hits in a row on, each brings so much more. */ row: [8, 20, 40], more: 0.25, hit: 3.2, hurt: 5, idle: 1.6, cost: { forward: 40, up: 26, down: 34 } as Record<Trick, number>, /** With the move instead of the key. */ move: 0.5 };
 /** The heroes' own way forward. */
 export const FORWARD = {
   /** One wide sweep of the key. */
@@ -50,6 +51,18 @@ export const FORWARD = {
 };
 /** Blow and jump together: throws off everybody around, for a little health. */
 export const BURST = { cost: 8, r: 150, live: 10, rest: 16, blow: { dmg: 8, push: 430, lift: 420, stun: 0, stop: 6, box: box(0, 0, 0) } as Blow };
+/** Two bars at once: everything is quicker and harder for a while, and specials cost time instead. Once more spends all that is left in one go. */
+export const BOOST = {
+  cost: 100, time: 420, special: 55, dmg: 1.15, /** One more step each so many ticks. */ every: 4, r: 260, still: 14, rest: 12,
+  away: { dmg: 6, push: 430, lift: 400, stun: 0, stop: 0, box: box(0, 0, 0) } as Blow,
+  /** In the middle of a row it holds them where they are, so that the row goes on. */
+  hold: { dmg: 3, push: 0, lift: 0, stun: 56, stop: 0, box: box(0, 0, 0) } as Blow,
+};
+/** All that is left in one go: how much it hurts altogether, how far it reaches, and when it hits. */
+export const LOAD = { dmg: 60, more: 110, reach: 1000, still: 44, at: { badger: 38, kangaroo: 72, gorilla: 36, fox: 66 } as Record<HeroId, number>, rest: 26, every: { kangaroo: 4, fox: 5 }, from: 6, big: { dmg: 0, push: 320, lift: 700, stun: 0, stop: 12, wall: true, box: box(0, 0, 0) } as Blow, small: { dmg: 0, push: 0, lift: 0, stun: 60, stop: 0, box: box(0, 0, 0) } as Blow };
+/** A step to the side. In the nick of time it slows everybody else, and the next blow goes through a whole row. */
+export const SLIP = { time: 17, safe: 13, speed: 620, slow: 80, keen: 75 };
+export const SLASH = { wait: 3, live: 9, rest: 10, speed: 2900, blow: { dmg: 20, push: 40, lift: 640, stun: 0, stop: 4, box: box(-90, 120, 70) } as Blow };
 export const TRIES = 3;
 export const FRIEND = { back: 480, dmg: 0.55 };
 
@@ -65,7 +78,7 @@ export const FOE: Record<FoeId, Foe> = {
   timer: { hp: 54, walk: 185, w: 82, h: 100, score: 14 },
   video: { hp: 72, walk: 150, w: 110, h: 112, score: 16 },
   box: { hp: 1, walk: 0, w: 92, h: 82, score: 5 },
-  boss: { hp: 1850, walk: 130, w: 200, h: 250, score: 200 },
+  boss: { hp: 2200, walk: 130, w: 200, h: 250, score: 200 },
 };
 const hurt = (dmg: number, push: number, lift: number, b: Box): Blow => ({ dmg, push, lift, stun: 20, stop: 5, box: b });
 export const POPUP = { wind: 26, live: 4, rest: 34, blow: hurt(9, 130, 0, box(0, 104, 30)) };
@@ -104,8 +117,8 @@ export const DROP = 0.09;
 /** How hard it is: damage and health of foes, how many go for one hero at once, how long they show what is coming. */
 export const LEVELS = [
   { dmg: 0.65, hp: 0.8, at: 1, wind: 1.35, pause: 1.5 },
-  { dmg: 2.15, hp: 1.2, at: 2, wind: 0.95, pause: 0.85 },
-  { dmg: 2.4, hp: 1.4, at: 3, wind: 0.78, pause: 0.6 },
+  { dmg: 2.6, hp: 1.25, at: 2, wind: 0.95, pause: 0.85 },
+  { dmg: 3.1, hp: 1.45, at: 3, wind: 0.78, pause: 0.6 },
 ] as const;
 
 /** The pictures of a hero from the side, in this order. For the badger the same again, facing left. */

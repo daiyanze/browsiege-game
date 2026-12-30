@@ -268,6 +268,11 @@ await game('closeall', 'playstation', async (page, pad, { check, hidden, shot })
   for (let i = 0; i < 9; i++) { if (i === 2) await pad.stick(0, -1, false, 1); if (i === 5) await pad.stick(0, 0); await pad.hold('west', true, 3); await pad.hold('west', false); await pad.frames(4); }
   const did = await page.evaluate(() => [...did]);
   check('hit, hit, stick up and hit throws high and goes after', did.includes('lift') && did.includes('air'), did.join());
+  await page.evaluate(() => { const s = closeall.sim; s.s.bodies = [s.me]; s.begin(s.me, 'free'); Object.assign(s.me, { z: 0, energy: 60 }); did.clear(); });
+  await pad.hold('west', true, 90); await pad.hold('west', false); await page.evaluate(() => { closeall.sim.me.energy = 100; });
+  await pad.frames(6); await pad.press('r2'); await pad.frames(45); const hot = await page.evaluate(() => closeall.sim.me.boost > 0); await pad.press('r2'); await pad.frames(12);
+  check('held it gathers, and the trigger overclocks and gives everything', hot && await page.evaluate(() => did.has('charge') && did.has('load')), await page.evaluate(() => [...did].join()));
+  await pad.frames(200);
   await page.evaluate(() => { closeall.sim.s.bag.splice(0, 9, 'coffee', 'lag'); });
   await pad.frames(40);
   await pad.press('r1'); await pad.frames(3); check('the shoulder swaps the items', (await page.evaluate(() => closeall.sim.s.bag[0])) === 'lag');
