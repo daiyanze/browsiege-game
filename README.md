@@ -270,6 +270,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 文字全部在 `src/unpack/words.ts`，按 `<html lang>` 选中英法德葡，认不出的语言用英文。外文名只在 `NAME` 写一次。`T` 和 `SHELF` 是当前语言的武器名和货架名，“占线”也直接读它们；`ALL` 是五种语言的全部文字。角色名用 `src/content/words.ts` 的。武器说明里的弹匣数和秒数从 `data.ts` 取，不手写。
 - 放上官网时在 `<html>` 上加 `data-hall="games.html"`，开始、暂停和结束页就会有返回列表的链接，同时不再显示帧率。
 - 官网卡片的短片：先 `node build.mjs --unpack`，再 `node tools/unpack/film.mjs <文件夹> [语言]`，每种语言出一个 8 秒的 mp4 和一张 webp。镜头写在 `SHOTS`，种子相同对局就相同；规则或电脑玩家改过之后要重新挑镜头。
+- 战绩页是 `main.ts` 的 `board()`：按住 Tab、手柄的 View 键，或手机上按住顶部的比分时显示，松开就收起，游戏不暂停。两队各按击倒数排，写着谁已倒下；带炸弹的只标自己这边的。手柄静音改在暂停页里。
 - 测试：`node test/unpack.mjs`，加 `rules`、`eyes`、`above`、`touch` 或 `words` 只跑一部分，`touch` 用两个手指玩一遍，`words` 逐页查五种语言有没有漏字和溢出。
 
 ## 守住首页（塔防，独立小游戏）
