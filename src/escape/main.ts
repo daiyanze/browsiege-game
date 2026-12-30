@@ -1,11 +1,12 @@
 // The page around a round: clock, keys, fingers, words. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
 import SHEET_URL from 'virtual:team';
+import { coins, earn, spend } from '../content/coins';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, keepText, kept, keptText, onPress } from '../engine';
 import { Deep } from './deep';
 import { CAST, HEROES, type HeroId } from './heroes';
 import { Renderer, byteIcon, itemIcon } from './render';
-import { FIRST_BYTES, PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
+import { PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
 import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input } from './sim';
 import { sound } from './sound';
 import { T } from './words';
@@ -28,9 +29,13 @@ let muted = false;
 let hero: HeroId = 'badger';
 { const h = keptText('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; }
 /** Bytes saved up. What is spent before a round only counts once the door opens, so leaving before that costs nothing. */
-let purse = FIRST_BYTES;
-{ const n = parseInt(keptText('exit404-bytes'), 10); if (n >= 0) purse = n; }
-const save = () => { purse = sim.s.people[0].bytes; keepText('exit404-bytes', String(purse)); };
+let purse = coins();
+const save = () => {
+  const now = sim.s.people[0].bytes, more = now - purse;
+  // Only the difference: another tab may have changed the purse meanwhile. It never goes below nothing.
+  if (more > 0) earn(more); else if (more < 0) spend(Math.min(-more, coins()));
+  purse = now;
+};
 const input: Input = idle();
 /** From above, from behind the hero, or through their eyes. The last two are drawn by `deep`, which is made when it is first needed. */
 type View = 'above' | 'behind' | 'eyes';
@@ -493,7 +498,7 @@ function start(): void {
   keepText('exit404-hero', hero);
   keepText('exit404-view', view);
   sound.wake();
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: purse });
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: (purse = coins()) });
   art.reset(sim);
   enter();
   Object.assign(input, idle());
@@ -627,7 +632,7 @@ function say(): void {
   VIEWS.forEach((v, n) => { document.querySelector(`#views [data-view=${v}]`)!.textContent = T.views[n]; });
   $('use').setAttribute('aria-label', T.useIt);
   for (const [id, s] of [['shop-title', T.shop.shop], ['ready', T.shop.ready], ['walk', T.shop.walk], ['tip', T.shop.tip], ['reopen', T.shop.tap], ['set', T.shop.ready]]) text(id, s);
-  for (const c of Array.from(document.querySelectorAll<HTMLCanvasElement>('.byte'))) byteIcon(c.getContext('2d')!, 16, 16, 32, true);
+  for (const c of Array.from(document.querySelectorAll<HTMLCanvasElement>('.byte'))) byteIcon(c.getContext('2d')!, 16, 16, 31);
   $('pause').setAttribute('aria-label', T.paused);
   stage.setAttribute('aria-label', T.title);
   // On the website, <html data-hall> says where the list of games is.

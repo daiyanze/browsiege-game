@@ -324,6 +324,28 @@ async function open(options) {
   return { page, game, context, me: () => game.evaluate(() => { const { sim, mode } = window.__escape; const p = sim.s.people[0]; return { mode, x: p.x, y: p.y, ammo: p.ammo, aim: p.aim, item: p.item, human: p.human, leapCd: p.leapCd, walls: sim.s.walls.length, tick: sim.s.tick }; }) };
 }
 try {
+  // Not in the strict frame, where nothing is kept: the coins that all games share.
+  if (part('purse')) {
+    const context = await browser.newContext(), at = `http://localhost:${server.address().port}/index.html`;
+    const page = await context.newPage(), other = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await other.goto(at);
+    await other.evaluate(() => { localStorage.clear(); localStorage.setItem('exit404-bytes', '1000'); });
+    await page.goto(at);
+    await page.bringToFront(); await page.click('#start'); await page.click('#leave');
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins')).n);
+    const mine = () => page.evaluate(() => window.__escape.sim.s.people[0].bytes);
+    check('old bytes are coins now', (await mine()) === 1000 && (await kept()) === 1000);
+    await other.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); p.n += 77; localStorage.setItem('byte-coins', JSON.stringify(p)); });
+    await page.click('#shelves button:nth-child(3)'); await page.click('#buy'); await sleep(80);
+    check('a purchase costs nothing before the door opens', (await mine()) === 800 && (await kept()) === 1077);
+    await page.click('#ready'); await sleep(120);
+    check('then it does, and coins from elsewhere stay', (await kept()) === 877, await kept());
+    await page.evaluate(() => { const { s } = window.__escape.sim, p = s.people[0]; s.bytes.push({ id: 9999, x: p.x, y: p.y, ox: p.x, oy: p.y, n: 25, t: 9 }); });
+    await sleep(150);
+    check('what is picked up is kept at once', (await kept()) === 902, await kept());
+    await context.close();
+  }
   if (part('keys')) {
     const { page, game, me, context } = await open({ viewport: { width: 1200, height: 750 } });
     await game.click('#start');
