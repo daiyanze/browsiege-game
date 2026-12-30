@@ -268,6 +268,20 @@ for (const look of ['eyes', 'above']) {
   check(`${look}: V changes the view`, (await get(() => unpack.look)) !== look);
   await page.keyboard.press('KeyV');
   await page.waitForTimeout(200);
+  // Tab shows everybody for as long as it is held, and the game goes on behind it.
+  await get(() => { const all = unpack.sim.s.people; Object.assign(all[1], { kills: 9, deaths: 2 }); Object.assign(all[0], { kills: 7, deaths: 1 }); });
+  const tick = await get(() => unpack.sim.tick);
+  await page.keyboard.down('Tab');
+  await page.waitForTimeout(400);
+  const rows = await page.$$eval('#board:not([hidden]) table', (all) => all.map((t) => [...t.querySelectorAll('tr:not(:first-child)')].map((r) => [r.className, ...[...r.cells].slice(1).map((c) => c.textContent)].join(' ').trim())));
+  const each = look === 'eyes' ? 5 : 16;
+  check(`${look}: Tab shows both teams, the best first`, rows.length === 2 && rows.every((r) => r.length === each) && rows[0][0].endsWith('9 2') && /me.*7 1$/.test(rows[0][1]), JSON.stringify(rows[0]?.slice(0, 3)));
+  check(`${look}: all of it fits`, await page.$eval('#board', (e) => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && r.left >= 0 && e.scrollWidth <= e.clientWidth; }));
+  await page.screenshot({ path: `test/out/unpack-${look}-board.png` });
+  check(`${look}: and the game goes on`, (await get(() => unpack.sim.tick)) > tick && (await get(() => unpack.state)) === 'play');
+  await page.keyboard.up('Tab');
+  await page.waitForTimeout(250);
+  check(`${look}: letting go hides it`, !await page.isVisible('#board'));
   await page.keyboard.press('KeyP');
   check(`${look}: P pauses`, (await get(() => unpack.state)) === 'paused' && await page.isVisible('#paused'));
   await page.click('#resume');
@@ -326,7 +340,8 @@ if (!only || only === 'touch') {
       const round = (q) => Math.abs(q.width - q.height) < 1 && q.width > 45;
       for (const [m, q] of all.slice(i + 1)) if (round(r) && round(q) ? Math.hypot(r.left + r.width / 2 - q.left - q.width / 2, r.top + r.height / 2 - q.top - q.height / 2) < (r.width + q.width) / 2 : r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) out.push(`${n}+${m}`);
     });
-    return out;
+    // The button for the board is the score itself.
+    return out.filter((o) => o !== 'top+score');
   };
   for (const [w, h] of [[844, 390], [667, 375], [390, 844], [360, 640]]) {
     await phone.setViewportSize({ width: w, height: h }); await rest(200);
@@ -354,6 +369,8 @@ if (!only || only === 'touch') {
   await tap('slot4'); await rest(1000); await put(2, 640, 200); await put(2, 680, 200); await rest(400);
   const kept = (await my()).bag.errorNade; await lift(2);
   check('touch: what is thrown leaves when the thumb does', kept === 1 && await wait(() => !unpack.sim.s.people[0].bag.errorNade));
+  await put(9, ...await spot('score')); await rest(300); const seen = await phone.isVisible('#board'); await shot('board'); await lift(9); await rest(250);
+  check('touch: a finger on the score shows everybody until it lets go', seen && !await phone.isVisible('#board'));
   await tap('pause'); check('touch: there is a button to stop', await phone.isVisible('#paused') && await phone.isVisible('#auto')); await shot('pause');
   await phone.tap('#auto'); check('touch: shooting by itself can be turned off', await ask(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.includes('unpack'))[1]).auto) === false);
   await phone.tap('#resume'); await ask(() => { const s = unpack.sim.s; s.people[1].hp = 100; s.people[2].hp = 100; s.people[0].hp = 0; }); await rest(1600);
@@ -401,6 +418,11 @@ if (!only || only === 'words') {
     await page.evaluate(() => { const { s } = unpack.sim, p = s.people[0]; s.phase = 'live'; s.t = 60; Object.assign(p, { tool: true, night: true, helmet: true, armor: 100, main: 'searchBox', hp: 1e5 }); Object.assign(s.bomb, { state: 'set', site: 'A', t: 33 }); });
     await page.waitForTimeout(300);
     await look('play');
+    await page.keyboard.down('Tab');
+    await page.waitForSelector('#board', { timeout: 10000 }).catch(() => bad.push('no board'));
+    await look('board');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/board-${lang}.png` });
+    await page.keyboard.up('Tab');
     // The time of the bomb is longer than that of the round, in some languages much longer.
     if (await page.evaluate(() => { const at = (q) => document.querySelector(q).getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('#clock')); const c = r.getBoundingClientRect(); return !(c.width > 20) || c.left < at('#ours b').right || c.right > at('#theirs b').left; })) bad.push('the clock runs into the score');
     await page.keyboard.press('KeyP');
