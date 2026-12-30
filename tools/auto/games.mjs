@@ -251,6 +251,44 @@ export const GAMES = [
     },
   },
   {
+    id: 'maximize', name: '最大化',
+    jobs: (long) => [
+      { key: 'even', script: 'games/maximize/tools/balance', n: long ? 16000 : 4000, lot: 1000, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/maximize/tools/balance', n: long ? 8000 : 2000, lot: 1000, args: (n) => [n, 1, 0] },
+      { key: 'hard', script: 'games/maximize/tools/balance', n: long ? 2400 : 480, lot: 60, args: (n) => [n, 2, 1] },
+      { key: 'match', script: 'games/maximize/tools/balance', n: long ? 4000 : 1000, lot: 250, args: (n) => [n, 1, 1, 0, 'match'] },
+    ],
+    judge({ even: e, easy, hard, match: m }, c) {
+      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands];
+      c.fact('一局', `四家合计轮到 ${(e.steps / e.hands).toFixed(0)} 次；输家剩 10 张以上的占 ${PCT(e.many / e.hands / 3)}；打到 30 分平均 ${(m.hands / m.games).toFixed(1)} 局`);
+      c.rate('先出的人赢', e.first, e.hands, [0.22, 0.33]);
+      c.rate('拿黑桃 2 的人赢', e.spade, e.hands, [0.25, 0.42]);
+      Object.values(e.seat).forEach((n, p) => c.rate(`第 ${p + 1} 个座位赢`, n, e.hands, [0.22, 0.28]));
+      c.better('普通电脑比简单的少罚', ...edge(easy), '每局平均分');
+      c.better('困难电脑比普通的少罚', ...edge(hard), '每局平均分');
+    },
+  },
+  {
+    id: 'admin', name: '管理员',
+    jobs: (long) => [
+      { key: 'even', script: 'games/admin/tools/balance', n: long ? 24000 : 6000, lot: 1500, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/admin/tools/balance', n: long ? 12000 : 3000, lot: 750, args: (n) => [n, 1, 0] },
+      { key: 'hard', script: 'games/admin/tools/balance', n: long ? 2400 : 480, lot: 60, args: (n) => [n, 2, 1] },
+      { key: 'top', script: 'games/admin/tools/balance', n: long ? 1200 : 240, lot: 60, args: (n) => [n, 2, 2] },
+    ],
+    judge({ even: e, easy, hard, top }, c) {
+      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands];
+      c.sound('打不完的局', e.stuck + easy.stuck + hard.stuck + top.stuck);
+      c.fact('一局', `出 ${(e.turns / e.hands).toFixed(0)} 手牌，炸弹 ${(e.bombs / e.hands).toFixed(2)} 个；叫 1、2、3 分的占 ${PCT(e.bid1 / e.hands)}、${PCT(e.bid2 / e.hands)}、${PCT(e.bid3 / e.hands)}`);
+      c.rate('普通电脑互打，管理员赢', e.admin, e.hands, [0.45, 0.6], '自己觉得牌好才会当，所以比一半高一点');
+      c.rate('困难电脑互打，管理员赢', top.admin, top.hands, [0.45, 0.68]);
+      c.rate('春天', e.spring, e.hands, [0.005, 0.1], '输的一方几乎没出过牌');
+      c.between('每局重新发牌的次数', e.again / e.hands, [0, 0.2], (v) => v.toFixed(2), '三个人都不当才重发');
+      c.better('普通电脑比简单的多赢', ...edge(easy), '每局平均得分');
+      c.better('困难电脑比普通的多赢', ...edge(hard), '每局平均得分');
+    },
+  },
+  {
     id: 'unpack', name: '拆包', coins: 'shop',
     jobs: (long) => [
       ...['shop', 'beach', 'retro', 'bistro', 'carousel'].map((m) => ({ key: m, script: 'games/unpack/tools/balance', n: long ? 80 : 24, lot: 8, args: (n) => [n, 'normal', 'normal', 40, 5, m] })),
@@ -329,6 +367,43 @@ export const GAMES = [
       c.rate('困难水平坐进简单桌能赢', best.won, best.n, [0.17, 0.6], '平均是 17%，高手应当更高');
       c.between('平均手数', e.hands / e.games, [25, 80], (v) => v.toFixed(0));
       c.bars('每种打法赢下整场的比例（平均 17%）', shares(by, (k) => S[k] ?? k), [0.08, 0.3]);
+    },
+  },
+  {
+    id: 'hearts', name: '取消点赞',
+    jobs: (long) => [
+      { key: 'even', script: 'games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/hearts/tools/balance', n: long ? 6000 : 1500, lot: 500, args: (n) => [n, 0, 1] },
+      { key: 'hard', script: 'games/hearts/tools/balance', n: long ? 1200 : 160, lot: 20, args: (n) => [n, 2, 1] },
+      { key: 'top', script: 'games/hearts/tools/balance', n: long ? 400 : 80, lot: 10, args: (n) => [n, 2, 2] },
+      { key: 'still', script: 'games/hearts/tools/balance', n: 500, lot: 500, args: (n) => [n, -1, 0] },
+    ],
+    judge({ even: e, easy, hard, top, still }, c) {
+      c.fact('一局', `到 50 赞平均 ${(e.rounds / e.games).toFixed(1)} 轮，并列赢的占 ${PCT(e.ties / e.games)}`);
+      c.between('平均几轮', e.rounds / e.games, [4, 7], (v) => v.toFixed(1));
+      c.bars('每个座位赢的比例（平均 25%）', [0, 1, 2, 3].map((p) => ({ name: ['下', '右', '上', '左'][p], won: e[`seat${p}`], n: e.games })), [0.21, 0.29]);
+      c.rate('简单电脑坐进普通桌能赢', easy.odd, easy.games, [0.05, 0.2]);
+      c.rate('困难电脑坐进普通桌能赢', hard.odd, hard.games, [0.33, 0.65]);
+      c.rate('总出第一张能出的牌，坐进简单桌能赢', still.odd, still.games, [0, 0.18]);
+      c.rate('普通电脑一轮里有人爆红', e.viral, e.rounds, [0.003, 0.06]);
+      c.rate('困难电脑一轮里有人爆红', top.viral, top.rounds, [0.01, 0.15]);
+    },
+  },
+  {
+    id: 'blackjack', name: '再开一个',
+    jobs: (long) => [
+      { key: 'even', script: 'games/blackjack/tools/balance', n: long ? 3000 : 1000, lot: 250, args: (n) => [n, 1] },
+      { key: 'good', script: 'games/blackjack/tools/balance', n: long ? 1500 : 400, lot: 100, args: (n) => [n, 0, 'miser,steady,gambler,copycat,steady:2'] },
+    ],
+    judge({ even: e, good }, c) {
+      const S = { miser: '守财奴（总下最少）', steady: '稳健', gambler: '赌徒', copycat: '跟风', reader: '算账' }, by = {};
+      for (const [k, v] of Object.entries(e.seats)) by[k.split(' ')[1]] = v;
+      c.fact('一场', `平均 ${(e.hands / e.games).toFixed(0)} 手，最长 ${e.most.max} 手`);
+      c.fact('每下注 100 块', `平均拿回 ${(e.got / e.bet * 100).toFixed(1)} 块`);
+      const best = good.seats['4 steady:2'];
+      c.rate('困难水平坐进简单桌能赢', best.won, best.n, [0.25, 0.6], '平均是 20%，高手应当更高');
+      c.between('平均手数', e.hands / e.games, [14, 26], (v) => v.toFixed(0));
+      c.bars('每种下注方式赢下整场的比例（平均 20%）', shares(by, (k) => S[k] ?? k), [0.05, 0.4]);
     },
   },
   {
