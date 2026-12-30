@@ -2,12 +2,13 @@
 //   bun games/busyline/tools/balance.mjs [matches] [people per team] [short|middle|long] [above|eyes] [walk]
 //   FROM=10 starts with the tenth match, to play several lots at once
 import { build } from 'esbuild';
-import { from, tell } from '../../../tools/auto/tell.mjs';
+import { from, purse, tell } from '../../../tools/auto/tell.mjs';
 
-const res = await build({ stdin: { contents: "export * from './games/busyline/src/sim'; export * from './games/busyline/src/bots'; export * from './games/busyline/src/world'; export * from './games/busyline/src/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Sim, Bots, HZ, SIGHT, HOME, inside, FLOOR, GUNS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const res = await build({ stdin: { contents: "export * from './games/busyline/src/coins';export * from './games/busyline/src/sim'; export * from './games/busyline/src/bots'; export * from './games/busyline/src/world'; export * from './games/busyline/src/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, Bots, HZ, SIGHT, HOME, inside, FLOOR, GUNS, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const [n = 6, size = 32, length = 'middle', look, walks] = process.argv.slice(2), add = (o, k, v = 1) => { o[k] = (o[k] ?? 0) + v; };
 const wins = [0, 0], guns = {}, held = {}, times = [], kills = [], rows = [], rangeSum = {}, deaths = {};
+const pay = purse();
 const stood = [], up = {};
 const used = { unloaded: 0, up: 0, box: 0, built: 0, boost: 0, marked: 0 };
 let endless = 0, secs = 0, empty = 0, low = 0, afoot = 0;
@@ -39,6 +40,7 @@ for (let m = 0; m < n; m++) {
   for (const [id, t] of Object.entries(up)) { stood.push(`${Math.round((sim.s.tick - t) / HZ)}+`); delete up[id]; }
   if (sim.s.over === null) endless++; else wins[sim.s.over]++; secs += sim.s.tick / HZ;
   houses += sim.ground.houses.length; fell += sim.ground.houses.filter((h) => h.floors < h.had.filter(Boolean).length - 1 || !h.had[0]).length;
+  if (sim.s.over !== null) sim.s.people.forEach((p) => pay.add(sim.s.over === p.team ? 'won' : 'lost', made(sim.s, p.id) + prize(sim.s, p.id), sim.s.tick / HZ));
   kills.push(sim.s.people.reduce((a, p) => a + p.kills, 0));
   rows.push(`${sim.s.over ? 'red ' : 'blue'} ${(sim.s.tick / HZ / 60).toFixed(1)} min  ${sim.s.traffic.map(Math.round)}  points ${sim.s.posts.map((q) => q.team ?? '-').join('')}`);
 }
@@ -55,4 +57,4 @@ console.log(`cars broken a match: ${Object.entries(cars).map(([k, v]) => `${k} $
 console.log(`a match: ${Object.entries(used).map(([k, v]) => `${k} ${(v / n).toFixed(0)}`).join('  ')}; without a shot left ${((empty / afoot) * 100).toFixed(1)}%, less than half a magazine ${((low / afoot) * 100).toFixed(1)}%`);
 console.log(`stations stood for ${stood.join(' ')} s (+ is to the end)`);
 console.log('by job', JSON.stringify(jobs));
-tell({ matches: +n, blue: wins[0], red: wins[1], endless, secs, stuck, seen });
+tell({ pay: pay.sum, matches: +n, blue: wins[0], red: wins[1], endless, secs, stuck, seen });

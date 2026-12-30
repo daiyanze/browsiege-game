@@ -2,6 +2,7 @@
 import sheetUrl from 'virtual:team';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { CAST } from '../../../shared/content/cast';
+import { Drops, Pay } from '../../../shared/content/pay';
 import { S, SHELF, T, forPad, forTouch, heroName, plain } from './words';
 import { Bots } from './bots';
 import { BODY, Buy, GUNS, GunId, HZ, LENGTHS, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
@@ -10,6 +11,7 @@ import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
 import { Sound } from './sound';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -143,11 +145,15 @@ function wholeScreen(): void {
   try { void document.documentElement.requestFullscreen?.()?.then(() => turned?.lock?.('landscape')).catch(() => {}); } catch { /* not allowed here */ }
 }
 
+/** Seen from the eyes or from above, the number stands a little below the middle. */
+const pay = new Pay(), drops = new Drops(stage, () => [innerWidth / 2, innerHeight * 0.66]);
 function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   sim = new Sim(seed, chosen.length, chosen.side, { [ME]: chosen.hero }, CAST.length, chosen.size, chosen.map);
   // Teammates play as well as the others, only a little less so when the game is easy.
   bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
   view.cast(sim);
+  pay.begin(chosen.level);
+  drops.clear();
   $('feed').textContent = '';
   plan = null;
   spotted.clear();
@@ -218,6 +224,8 @@ function finish(): void {
   const [a, b] = sim.s.score, done = $('done');
   done.querySelector('h2')!.textContent = a > b ? S.won : S.lost;
   done.querySelector('p')!.textContent = S.score(a, b);
+  pay.prize(value.prize(sim.s, ME));
+  pay.show(done.querySelector('p')!);
   letGo();
   board();
   const [ours, theirs] = [ranked(0), ranked(1)];
@@ -813,6 +821,8 @@ const frame = (secs: number): void => {
     sim.step(all);
     view.tell(sim.events, sim, watched);
     for (const e of sim.events) notice(e);
+    drops.owed += pay.made(value.made(sim.s, ME));
+    drops.fall(null);
     keys.flush();
     pad.flush();
     if (auto) ({ yaw, pitch } = me());

@@ -3,6 +3,7 @@ import sheetUrl from 'virtual:team';
 import { Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST } from '../../escape/src/heroes';
 import { HERO_WORDS } from '../../../shared/content/words';
+import { Drops, Pay } from '../../../shared/content/pay';
 import { Sound } from './sound';
 import { Bots } from './bots';
 import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, HAUL, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
@@ -12,6 +13,7 @@ import { FRAME, TEAM_COLOR, canvas, colorOf, plan } from './paint';
 import { Event, Input, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
 import { LANG, SIGNS, T, forPad, gun as wordsOf, plain, withCars } from './words';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -114,11 +116,15 @@ function lock(): void {
   try { (stage.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here */ }
 }
 
+/** Seen from the eyes or from above, the number stands a little below the middle. */
+const pay = new Pay(), drops = new Drops(stage, () => [innerWidth / 2, innerHeight * 0.66]);
 function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   sim = new Sim(seed, chosen.size, chosen.length, chosen.hero, CAST.length, chosen.vehicles);
   // Teammates play as well as the others, only a little less so when the game is easy.
   bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
   view.cast(sim);
+  pay.begin(chosen.level);
+  drops.clear();
   plans.clear();
   setPlaces();
   $('feed').textContent = '';
@@ -174,6 +180,8 @@ function finish(): void {
   const [a, b] = sim.s.traffic.map(Math.ceil), done = $('done'), mins = sim.s.tick * DT / 60;
   done.querySelector('h2')!.textContent = sim.s.over === 0 ? T.won : T.lost;
   done.querySelector('p')!.textContent = T.story(a, b, Math.floor(mins), Math.floor((mins % 1) * 60));
+  pay.prize(value.prize(sim.s, ME));
+  pay.show(done.querySelector('p')!);
   $('table').innerHTML = table(8);
   showRates();
   done.hidden = false;
@@ -981,6 +989,8 @@ const loop = new Loop((dt) => {
     sim.step(all);
     view.tell(sim.events, sim, ME);
     for (const e of sim.events) notice(e);
+    drops.owed += pay.made(value.made(sim.s, ME));
+    drops.fall(null);
     if (pilot && me().hp > 0) {
       const p = me();
       if (deploying) notice({ t: 'back', id: ME } as Event);
