@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title data-t="title">Browsiege</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0f1a; color: #dfe5f5; font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 80px; }
+  .head { display: flex; align-items: center; gap: 16px; margin-bottom: 4px; }
+  .head img { width: 64px; height: 64px; }
+  h1 { font-size: 22px; letter-spacing: .12em; color: #3df5ff; margin: 0; }
+  .sub { color: #8a93a6; margin: 0 0 28px; }
+  section { border: 2px solid #232b40; background: #101624; padding: 18px 20px; margin-bottom: 18px; box-shadow: 5px 5px 0 rgba(0,0,0,.35); }
+  h2 { font-size: 15px; margin: 0 0 10px; color: #ffe14d; }
+  p { margin: 0 0 10px; }
+  .dim { color: #8a93a6; font-size: 12.5px; }
+  label { display: block; margin: 12px 0 4px; color: #8a93a6; font-size: 12.5px; }
+  input[type=password], select { width: 100%; padding: 8px 10px; background: #0b0f1a; border: 2px solid #2c3550; color: #f2f5ff; font: inherit; }
+  input[type=password]:focus, select:focus { outline: none; border-color: #3df5ff; }
+  .toggle { display: flex; align-items: center; gap: 10px; color: #f2f5ff; font-size: 14px; margin: 0; }
+  .toggle input { width: 18px; height: 18px; accent-color: #3df5ff; }
+  button { font: inherit; padding: 7px 14px; background: #1a2032; color: #f2f5ff; border: 2px solid #3a4360; border-bottom-width: 4px; cursor: pointer; margin: 12px 8px 0 0; }
+  button:hover { border-color: #3df5ff; }
+  button:active { border-bottom-width: 2px; transform: translateY(2px); }
+  button.danger:hover { border-color: #ff4d4d; }
+  .packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+  .pack { position: relative; display: flex; flex-direction: column; border: 2px solid #2c3550; background: #0b0f1a; }
+  .pack.on { border-color: #ffe14d; }
+  .pack .pick { all: unset; box-sizing: border-box; width: 100%; padding: 8px 10px 10px; cursor: pointer; text-align: center; }
+  .pack .pick:hover { background: #1a2032; }
+  .pack .pick:focus-visible { outline: 2px solid #3df5ff; outline-offset: 2px; }
+  .pack canvas { display: block; margin: 0 auto 4px; background: #dfe3ea; width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
+  .pack b { display: block; color: #f2f5ff; overflow-wrap: anywhere; }
+  .pack small { display: block; color: #8a93a6; font-size: 12px; overflow-wrap: anywhere; }
+  .pack.on small.state { color: #ffe14d; }
+  .pack .drop { margin: auto 8px 8px; padding: 3px 8px; font-size: 12.5px; }
+  .more { color: #3df5ff; white-space: nowrap; }
+  .bad { color: #ff8f8f; }
+  #status, #resetStatus, #packStatus { margin-top: 10px; min-height: 1.6em; color: #5dff8f; overflow-wrap: anywhere; }
+  kbd { display: inline-block; padding: 0 6px; border: 1px solid #8a93a6; border-bottom-width: 3px; background: #1a2032; font: inherit; font-size: 12px; }
+  ul { margin: 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head"><img src="icon128.png" alt=""><h1>BROWSIEGE</h1></div>
+  <!-- All text comes from games/city/i18n, by the data-t names. -->
+  <p class="sub" data-t="intro"></p>
+
+  <section>
+    <h2 data-t="language"></h2>
+    <p id="langText" data-t="languageText"></p>
+    <select id="lang" aria-label="Language" aria-describedby="langText"><option value="" data-t="languageAuto"></option></select>
+  </section>
+
+  <section id="looks">
+    <h2 data-t="looks"></h2>
+    <p data-t="looksText"></p>
+    <div id="packs" class="packs" role="radiogroup"></div>
+    <input type="file" id="packFile" accept=".zip,application/zip" multiple hidden>
+    <button id="addPack" data-t="importPack"></button><a class="more" id="morePacks" target="_blank" rel="noopener" data-t="morePacks"></a>
+    <div id="packStatus" role="status"></div>
+  </section>
+
+  <section>
+    <h2 data-t="ai"></h2>
+    <p data-t="aiText"></p>
+    <p class="dim" data-t="aiPrivacy"></p>
+    <p class="toggle"><input type="checkbox" id="llm" aria-labelledby="llmText"><span id="llmText" data-t="aiSwitch"></span></p>
+    <label for="apiKey" data-t="aiKey"></label>
+    <input type="password" id="apiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+    <label for="model" data-t="aiModel"></label>
+    <select id="model">
+      <option value="claude-opus-5-6" data-t="modelOpus"></option>
+      <option value="claude-sonnet-5-6" data-t="modelSonnet"></option>
+      <option value="claude-haiku-5-5" data-t="modelHaiku"></option>
+    </select>
+    <button id="save" data-t="save"></button><button id="test" data-t="test"></button>
+    <div id="status"></div>
+  </section>
+
+  <section>
+    <h2 data-t="travel"></h2>
+    <p data-t="travelText"></p>
+    <p id="perm" class="dim"></p>
+    <button id="grant" data-t="grant"></button><button id="revoke" class="danger" data-t="revoke"></button>
+  </section>
+
+  <section>
+    <h2 data-t="controls"></h2>
+    <ul>
+      <li data-t="controls1"></li>
+      <li data-t="controls2"></li>
+      <li data-t="controls3"></li>
+      <li data-t="controls4"></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 data-t="saves"></h2>
+    <p class="dim" data-t="savesText"></p>
+    <button id="reset" class="danger" data-t="reset"></button>
+    <div id="resetStatus"></div>
+  </section>
+</main>
+<script src="options.js"></script>
+</body>
+</html>
