@@ -201,10 +201,10 @@ export function cardBack(x: CanvasRenderingContext2D, w: number, shine = false):
   x.fillStyle = INK; x.fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2); x.fillStyle = '#fffaf0'; x.fillRect(-w / 2, -h / 2, w, h); x.fillStyle = '#ff3d7f'; x.fillRect(-w * 0.38, -h * 0.41, w * 0.76, h * 0.82);
   if (shine) { x.fillStyle = '#ffffff70'; x.fillRect(-w * 0.12, -w * 0.12, w * 0.24, w * 0.24); }
 }
-/** The room behind everything. */
+/** The room around the table: the carpet under the page (see carpet.ts), lit in the middle and darker towards the walls. */
 export function room(x: CanvasRenderingContext2D, W: number, H: number): void {
   const g = x.createRadialGradient(W / 2, H * 0.35, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
-  g.addColorStop(0, '#3b4a9e'); g.addColorStop(1, '#141a45');
+  g.addColorStop(0, '#0b0f2e00'); g.addColorStop(1, '#0b0f2e80');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
 }
 export interface Sitter { hero: HeroId; at: P; u: number; facing: number; hit: boolean; dark: boolean; lean: number; step: number; tilt: number; wood: Wood }
