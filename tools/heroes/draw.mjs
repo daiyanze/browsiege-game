@@ -6,7 +6,9 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { colorsOf, pixelate, svgOf } from './pixels.mjs';
 import { HEROES } from './shapes.mjs';
 import { moves } from './moves.mjs';
+import { build } from 'esbuild';
 import { FIGHT, fights } from './fight.mjs';
+import { ring } from './ring.mjs';
 
 // `--moves` draws only the extra poses for the side-scrolling games, and leaves the rest alone.
 const MOVES_ONLY = process.argv.includes('--moves');
@@ -22,7 +24,13 @@ const LETTERS = { X: ['#.#', '#.#', '.#.', '#.#', '#.#'], 4: ['#.#', '#.#', '###
 
 // HERO=cat,dog draws only these.
 const only = process.env.HERO?.split(',');
-const jobs = MOVES_ONLY ? moves() : FIGHTS_ONLY ? fights().filter((j) => !only || only.includes(j.id)) : [];
+/** The pictures that the moves of "End Task" ask for. */
+async function others() {
+  const { outputFiles } = await build({ stdin: { contents: "export { FIRST_SIX } from './src/fighter/data'; export { PICS } from './src/fighter/kits';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { FIRST_SIX, PICS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  return ring(Object.fromEntries(Object.entries(PICS).filter(([id]) => !only || only.includes(id))), FIRST_SIX);
+}
+const jobs = MOVES_ONLY ? moves() : FIGHTS_ONLY ? [...fights(), ...(await others())].filter((j) => !only || only.includes(j.id)) : [];
 if (!MOVES_ONLY && !FIGHTS_ONLY) for (const [id, hero] of Object.entries(HEROES)) {
   if (only && !only.includes(id)) continue;
   for (const [dir, view] of Object.entries(VIEWS)) {
@@ -44,9 +52,10 @@ jobs.forEach((j, i) => {
   writeFileSync(`${dir}/${j.name}.png`, Buffer.from(urls[i].split(',')[1], 'base64'));
 });
 if (SHEET && FIGHTS_ONLY) {
+  const COLS = 9;
   const seen = jobs.map((j, i) => [j, urls[i]]).filter(([j]) => !j.name.endsWith('-left'));
-  await page.setViewportSize({ width: 7 * 262, height: Math.ceil(seen.length / 7) * 242 });
-  await page.setContent(`<body style="margin:0;background:#20264d;font:14px sans-serif;color:#fff;line-height:0">${seen.map(([j, u]) => `<div style="display:inline-block;width:260px;margin:1px;position:relative;background:#2b3266"><b style="position:absolute;left:4px;top:12px">${j.id} ${j.name.slice(6)}</b><img src="${u}" width="260" height="240" style="image-rendering:pixelated;object-fit:contain"></div>`).join('')}`);
+  await page.setViewportSize({ width: COLS * 212, height: Math.ceil(seen.length / COLS) * 182 });
+  await page.setContent(`<body style="margin:0;background:#20264d;font:14px sans-serif;color:#fff;line-height:0">${seen.map(([j, u]) => `<div style="display:inline-block;width:210px;margin:1px;position:relative;background:#2b3266"><b style="position:absolute;left:4px;top:12px">${j.id} ${j.name.slice(6)}</b><img src="${u}" width="210" height="180" style="image-rendering:pixelated;object-fit:contain"></div>`).join('')}`);
   await page.screenshot({ path: `${SHEET}/fight.png` });
 } else if (SHEET) {
   const badger = MOVES_ONLY ? [] : Object.keys(VIEWS).flatMap((d) => Object.keys(POSES).map((n) => 'data:image/png;base64,' + readFileSync(`assets/player/${d}-${n}.png`).toString('base64')));
