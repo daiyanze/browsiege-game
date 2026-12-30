@@ -29,6 +29,8 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['fighter', -1, 0.6, -0.4, 1, 'hop'], ['fighter', 1, 0.6, -0.4, 3, 'hop'],
   ['hoops', 1.6, 0, 0.5, 3, 'hop'], ['football', -2.3, 0, 0.5, 1, 'run'], ['football', 2.3, 0, 0.8, 3, 'run'],
   ['climb', 1.7, 0, -1, 2, 'climb'], ['tide', 0, 0.45, 0, 0], ['pool', 2.4, 0, -0.2, 3], ['run', 0, 0.36, -0.1, 1, 'run'], ['brawl', -1.5, 1.5, -0.6, 1, 'hop'], ['brawl', 1.4, 0.55, -0.2, 3, 'hop'],
+  // Who changes the cookies.
+  ['bank', 0, 0.5, -1.2, 0],
   // Behind the bar, and at it.
   ['unpack', 2.6, 0, 6.05, 0], ['unpack', 6.9, 0.55, 8.2, 2], ['closeall', 4.1, 0.45, 7.8, 2],
 ];
@@ -186,7 +188,7 @@ export class Hall {
   /** What is under a finger: a place, by its sign or its rug, or a spot on the floor. */
   under(px: number, py: number): { place: Place | null; at: [number, number] } | null {
     for (const p of PLACES) {
-      const y = lift(p.x, p.z), back = p.z - p.d / 2 + 0.4, a = this.stage.spot(p.x - Math.min(2.2, p.w / 2), y + 4.4, back), b = this.stage.spot(p.x + Math.min(2.2, p.w / 2), y + 0.9, back);
+      const y = lift(p.x, p.z), back = p.z - p.d / 2 + 0.4, a = this.stage.spot(p.x - Math.min(2.2, p.w / 2), y + (p.id === 'bank' ? 1.9 : 4.4), back), b = this.stage.spot(p.x + Math.min(2.2, p.w / 2), y + (p.id === 'bank' ? 0.2 : 0.9), back);
       if (p.id !== 'city' && a && b && px > a[0] && px < b[0] && py > a[1] && py < b[1]) return { place: p, at: p.at };
     }
     const k = Math.tan((this.fov * Math.PI) / 360), u = ((px / this.w) * 2 - 1) * k * (this.w / this.h), v = (1 - (py / this.h) * 2) * k;
@@ -334,7 +336,7 @@ export class Hall {
       if (on) {
         const s = 1 + Math.sin(t * 5) * 0.06;
         this.flat.put({ x: q.at[0], y: lift(...q.at) + 0.05, z: q.at[1] - 0.1, w: 2.5 * s, h: 1.7 * s, spot: this.m[`ring${this.tint}`], fade: 0.95 });
-        if (q.id !== 'city') this.icons.put({ x, y: up + (q.id === 'wheel' || q.id === 'mirror' ? 3.9 : 5.4) + Math.sin(t * 4) * 0.14, z: z - q.d / 2 + 0.6, w: 0.85, h: 0.85, spot: this.m.arrow });
+        if (q.id !== 'city') this.icons.put({ x, y: up + (q.id === 'bank' ? 2.9 : q.id === 'wheel' || q.id === 'mirror' ? 3.9 : 5.4) + Math.sin(t * 4) * 0.14, z: z - q.d / 2 + 0.6, w: 0.85, h: 0.85, spot: this.m.arrow });
       }
       this.moving(q.id, x, up, z, t);
     }

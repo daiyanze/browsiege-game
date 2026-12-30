@@ -1,4 +1,5 @@
 // Small pictures for the things in the hall, and its floor. All drawn here, once.
+import { drawCoin } from '../../../src/content/coin-words';
 import { ATRIUM, D, PLACES, STAIRS, W } from './plan';
 
 type Ctx = CanvasRenderingContext2D;
@@ -43,6 +44,14 @@ export const popup = (n: number): HTMLCanvasElement => canvas(120, 92, (g) => {
   g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(100, 10); g.lineTo(107, 18); g.moveTo(107, 10); g.lineTo(100, 18); g.stroke();
   if (n % 2) { g.fillStyle = '#ffd447'; g.beginPath(); g.moveTo(60, 30); g.lineTo(84, 72); g.lineTo(36, 72); g.fill(); write(g, '!', 60, 58, 32, '#1b1420'); }
   else { g.fillStyle = '#d9cdbb'; for (const [y, w] of [[34, 88], [44, 70], [54, 80]]) g.fillRect(14, y, w, 5); g.fillStyle = bar; g.fillRect(38, 66, 44, 15); }
+});
+/** What hangs at the exchange. */
+const board = (g: Ctx): void => { g.fillStyle = '#e0a94e'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ffe9c7'; g.fillRect(8, 8, 112, 112); };
+export const coin = (): HTMLCanvasElement => canvas(128, 128, (g) => { board(g); drawCoin(g, 64, 64, 48); });
+export const cookie = (): HTMLCanvasElement => canvas(128, 128, (g) => {
+  board(g); g.translate(64, 64); g.scale(0.78, 0.78); g.translate(-64, -64);
+  for (const [r, c] of [[62, '#2b1a20'], [54, '#a9652f'], [48, '#d8995e']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.arc(64, 64, r, 0, 7); g.fill(); }
+  g.fillStyle = '#4b2a22'; for (const [x, y, r] of [[44, 42, 9], [80, 38, 7], [66, 66, 10], [38, 78, 7], [92, 70, 8], [70, 94, 8]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 });
 export const letter = (): HTMLCanvasElement => canvas(100, 70, (g) => {
   g.fillStyle = '#1b1420'; g.fillRect(0, 0, 100, 70); g.fillStyle = '#fffdf5'; g.fillRect(4, 4, 92, 62);

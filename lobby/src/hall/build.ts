@@ -31,6 +31,7 @@ export class Room {
     for (const [n, k, t] of [['h10', '10', 0], ['d10', '10', 2], ['sa', 'A', 1], ['hk', 'K', 0], ['cq', 'Q', 3], ['dj', 'J', 2]] as [string, string, number][]) add(n, art.card(k, t));
     add('back', art.cardBack('#c2304a')); add('cross', art.cross());
     add('404', art.words('404', 180, 80, 70, '#fff', '#2f9e77')); add('title', art.words('BROWSIEGE', 900, 170, 170, '#ffe9c7', '#552330'));
+    add('coin', art.coin()); add('cookie', art.cookie());
     add('tel', art.words('…', 90, 60, 80, '#fff', '#c2303c'));
     this.lit = new Shapes(stage, s);
     this.lamp = new Shapes(stage, s, false, { lit: false });
@@ -315,6 +316,15 @@ const PROPS: Record<string, (k: Kit) => void> = {
     for (let i = 0; i < 6; i++) for (const s of [-1, 1]) k.neon('#fff0c8', s * 0.84, 0.5 + i * 0.4, -1.72, 0.15, 0.15, 0.08);
     k.block(0, -1.9, 2, 0.5);
     k.box('#e0a94e', 1.35, 0, -0.9, 0.08, 1.7, 0.08); for (const [x, c] of [[1.15, '#e8483f'], [1.35, '#4f9cff'], [1.55, '#2f9e77']] as [number, string][]) k.box(c, x, 0.7, -0.9, 0.17, 0.8, 0.5); k.block(1.35, -0.9, 0.6, 0.5);
+  },
+  bank(k) {
+    // Low, so that the court behind it can be seen. Cookies on the left, coins on the right.
+    k.box('#6b2f35', 0, 0, -0.6, 4, 1.05, 0.8, '#efc48d'); k.box('#e0a94e', 0, 0.92, -0.17, 4.1, 0.1, 0.08); k.neon('#ffc46b', 0, 0.06, -0.18, 3.8, 0.07, 0.03);
+    k.R.show(k.R.names.bank, k.p.x, k.y + 0.24, k.p.z - 0.17, 3.2, 0.594);
+    k.show('cookie', -1.5, 1.05, -0.62, 0.86, 0.86); k.show('coin', 1.5, 1.05, -0.62, 0.86, 0.86);
+    for (const [x, z, n] of [[-0.95, -0.42, 4], [-1.9, -0.36, 2]]) for (let i = 0; i < n; i++) k.tube(i % 2 ? '#b97a3f' : '#c98a4a', x, 1.05 + i * 0.09, z, 0.18, 0.085, 0.17, '#dba464');
+    for (const [x, z, n] of [[0.95, -0.42, 6], [1.9, -0.36, 3]]) for (let i = 0; i < n; i++) k.tube(i % 2 ? '#e0a020' : '#ffc83d', x, 1.05 + i * 0.07, z, 0.15, 0.065, 0.15, '#ffdf80');
+    k.block(0, -0.95, 4, 1.5);
   },
   city(k) {
     for (const s of [-1, 1]) { k.box('#93424a', s * 1.75, 0, 1.5, 0.5, 1.9, 0.6, '#ffc46b'); k.neon('#fff0c8', s * 1.75, 1.95, 1.5, 0.34, 0.34, 0.34); }

@@ -49,7 +49,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   const { page } = await open(device, locale, undefined, { to: 'title', kept: { hero: 'badger', name: 'WWWWWWWWWWWW', tint: 1 } }), name = `${locale} ${device.viewport ? 'computer' : device}`;
   /** Words that are cut off, things that need scrolling, and buttons that are small, covered or outside of the screen. */
   const wrong = () => page.evaluate(() => {
-    const out = [], root = ['cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
+    const out = [], root = ['bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
     const say = (e) => e.id || e.getAttribute('aria-label') || e.textContent;
     for (const e of root.querySelectorAll('b,h1,h2,span,button,p,div')) {
       if (!on(e) || e.closest('#heads, svg')) continue;
@@ -98,13 +98,16 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await ready(page);
   await press(page, '#enter', '#solo');
   await look('hall');
-  for (const id of [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'city']) {
+  for (const id of [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'city']) {
     await page.evaluate((i) => window.__hall.stand(i), id);
     await page.waitForFunction(() => !document.getElementById('sign').hidden);
     await look(id);
     const high = await page.evaluate(() => { const r = document.getElementById('sign').getBoundingClientRect(); return r.height / innerHeight; });
     if (high > 0.34) bad.push(`${id} takes ${high.toFixed(2)} of the height`);
   }
+  await page.evaluate(() => { localStorage['byte-coins'] = JSON.stringify({ n: 1234567, c: 7654321, day: '', net: 0, next: 1, seats: {} }); window.__hall.stand('bank'); });
+  await page.waitForFunction(() => document.querySelector('#act').textContent === document.querySelector('#trade').textContent);
+  await press(page, '#play'); await look('exchange'); await press(page, '#flip', '#steps > :last-child'); await look('exchange, the other way'); await press(page, '#trade'); await look('exchanged'); await press(page, '#bankShut');
   await press(page, '#cog'); await look('settings in the hall'); await press(page, '#done');
   told('the hall and its cards fit');
   await press(page, '#cog', '#setTitle', '#quit'); await look('bye'); told('so does the goodbye');
@@ -321,7 +324,7 @@ if (part('walk')) {
   walks.push(async () => { // Everywhere.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     // Every place can be reached on foot from the door, and nobody ends up inside of something.
-    const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('city'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror']);
+    const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('city'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank']);
     check('every place can be reached on foot', !far.length, far.join());
     const out = await page.evaluate(() => { const h = window.__hall; h.stand('city'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 59.7 && z < 37.7)) return `${x} ${z}`; } return ''; });
     check('nobody walks through the walls', !out, out);
@@ -399,6 +402,58 @@ if (part('walk')) {
     await page.setViewportSize(devices[WIDE].viewport);
     await page.waitForTimeout(300);
     check('phone: turned on its side it is still whole', await page.evaluate(() => { const [x, y] = window.__hall.spot(window.__hall.me.x, window.__hall.me.z); return x > 0 && x < innerWidth && y > 50 && y < document.getElementById('sign').getBoundingClientRect().top + 8; }));
+    await page.context().close();
+  });
+  // The exchange, with a purse that somebody has filled in the games.
+  const purse = (n, c) => (p) => p.addInitScript(([a, b]) => { try { localStorage['byte-coins'] ??= JSON.stringify({ n: a, c: b, day: '', net: 0, next: 1, seats: {} }); } catch { /* A mod. */ } }, [n, c]);
+  const has = (page) => page.evaluate(() => { const p = JSON.parse(localStorage['byte-coins']); return `${p.n} ${p.c}`; });
+  const toBank = async (page) => { await page.evaluate(() => window.__hall.stand('bank')); await page.waitForFunction((t) => document.querySelector('#act').textContent === t, await page.evaluate(() => document.querySelector('#trade').textContent)); };
+  walks.push(async () => { // Keys.
+    const { page } = await open(DESK, 'en-US', purse(500, 2050), { to: 'hall' });
+    check('exchange: the top right shows the coins', await page.locator('#bytes').innerText() === '500');
+    await toBank(page);
+    await page.keyboard.press('e');
+    check('exchange: it opens with all cookies on the way to coins', await shows(page, '#bank') && await page.locator('#give').innerText().then((t) => /Cookies/.test(t) && /−2,050/.test(t)) && await focus(page) === 'trade', await page.locator('#give').innerText());
+    await page.keyboard.press('ArrowUp'); await page.locator('#steps button').first().focus(); await page.keyboard.press('Enter');
+    check('exchange: one can take less', /\+1,050/.test(await page.locator('#get').innerText()), await page.locator('#get').innerText());
+    await page.locator('#trade').focus(); await page.keyboard.press('Enter');
+    check('exchange: cookies become as many coins', await has(page) === '1550 1000' && await page.locator('#bytes span').textContent() === '1,550', await has(page));
+    await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+    check('exchange: with none left nothing happens, and it says so', await has(page) === '2550 0' && /nothing/.test(await page.locator('#toast').innerText()), await has(page));
+    await page.locator('#flip').focus(); await page.keyboard.press('Enter');
+    for (let i = 0; i < 4; i++) await page.locator('#steps button').nth(3).click();
+    check('exchange: never more than there is', /−2,550/.test(await page.locator('#give').innerText()), await page.locator('#give').innerText());
+    await page.evaluate(() => { const f = document.createElement('iframe'); f.src = 'icon.png'; f.onload = () => { f.contentWindow.localStorage['byte-coins'] = JSON.stringify({ n: 40, c: 3, day: '', net: 0, next: 1, seats: {} }); }; document.body.append(f); });
+    check('exchange: what a game changes shows at once', await page.waitForFunction(() => document.querySelector('#bytes span').textContent === '40' && /−40/.test(document.querySelector('#give').textContent), null, { timeout: 4000 }).then(() => true, () => false));
+    await page.keyboard.press('Escape');
+    check('exchange: Escape leaves it', await shows(page, '#bank', 'hidden') && (await me(page)).here === 'bank');
+    await page.context().close();
+  });
+  walks.push(async () => { // A finger, and a purse of the time before there was one for all games.
+    const { page } = await open(PHONE, 'zh-CN', (p) => p.addInitScript(() => { localStorage['exit404-bytes'] ??= '720'; }), { to: 'hall' });
+    check('exchange: the bytes of 撤离 404 are taken along', await page.locator('#bytes').innerText() === '720');
+    await toBank(page);
+    await page.tap('#play');
+    await page.tap('#steps button:nth-child(2)'); await page.tap('#trade');
+    check('phone: coins become cookies', await has(page) === '100 620', await has(page));
+    await page.tap('#flip'); await page.tap('#trade');
+    check('phone: and coins again', await has(page) === '720 0', await has(page));
+    await page.tap('#bankShut');
+    check('phone: and it closes', await shows(page, '#bank', 'hidden'));
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(10, 300)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south', no = kind === 'switch' ? 'south' : 'east';
+    await toBank(page); await pad.frames(4);
+    await pad.press(yes);
+    await shows(page, '#bank');
+    await pad.press('up');
+    check(`${kind}: the cross goes to how many`, await page.evaluate(() => !!document.activeElement.closest('#steps')), await focus(page));
+    await page.locator('#steps button').nth(1).focus(); await pad.press(yes);
+    await page.locator('#trade').focus(); await pad.press(yes);
+    check(`${kind}: and cookies are exchanged`, await has(page) === '210 100', await has(page));
+    await pad.press(no);
+    check(`${kind}: one button leaves the exchange`, await shows(page, '#bank', 'hidden'));
     await page.context().close();
   });
   for (const kind of ['xbox', 'switch']) walks.push(async () => {

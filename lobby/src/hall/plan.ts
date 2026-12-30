@@ -17,8 +17,8 @@ export const PLACES: Place[] = [
   place('closeall', 4.5, 28), place('run', 12.5, 28), place('unpack', 47.5, 28), place('legion', 55.5, 28),
   place('partners', 21.3, 5, 5.6, 6), place('poker', 27.4, 5, 5.6, 6), place('pool', 33, 5, 5.6, 6), place('patience', 38.7, 5, 5.6, 6),
   place('busyline', 20.6, 18.6, 6), place('hoops', 22, 29.6, 9.4, 6.8), place('football', 38, 29.6, 9.4, 6.8),
-  // Those that are no games: another one at random, another animal, and the way out into the city.
-  place('wheel', 38, 18.6, 3.6), place('mirror', 41.8, 18.6, 3.4), { ...place('city', 30, 36.4, 4.6, 2.6), at: [30, 36] },
+  // Those that are no games: another one at random, another animal, the exchange for cookies, and the way out into the city.
+  place('wheel', 38, 18.6, 3.6), place('mirror', 41.8, 18.6, 3.4), place('bank', 22.2, 35.8, 4.8, 3.6), { ...place('city', 30, 36.4, 4.6, 2.6), at: [30, 36] },
 ];
 export const placeOf = (id: string): Place => PLACES.find((p) => p.id === id)!;
 

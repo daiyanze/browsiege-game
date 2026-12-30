@@ -2,7 +2,10 @@
 // open all the time and a game opens in a frame on top, so going from one to the next never leaves it. That is what
 // keeps a room of friends together.
 import { CAST, GAMES, MEET as BUILT, MODS } from 'virtual:cast';
-import { Keys, Nudges, Pad, Thumbs, ahead, keptText } from '../../src/engine';
+import { Keys, Nudges, Pad, Thumbs, ahead } from '../../src/engine';
+import { coins } from '../../src/content/coins';
+import { COIN_SVG, COIN_WORDS } from '../../src/content/coin-words';
+import { Bank } from './bank';
 import { Company, type Self } from './company';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
 import type { Place } from './hall/plan';
@@ -32,8 +35,10 @@ function toast(text: string): void { $('toast').textContent = text; $('toast').h
 // ---- where one is ---------------------------------------------------------------------------------
 type Screen = 'title' | 'modes' | 'party' | 'hallway' | 'shelf' | 'bye';
 let now: Screen = 'title';
+const OVERS = ['set', 'cast', 'bank'] as const;
+type Over = (typeof OVERS)[number];
 /** What lies on top of it, the last one highest. */
-let over: ('set' | 'cast')[] = [];
+let over: Over[] = [];
 let game: Game | null = null;
 /** Where one was before the list. */
 let came: 'title' | 'hallway' = 'title';
@@ -43,7 +48,7 @@ const top = (): HTMLElement => (game ? $('wait') : $(over[over.length - 1] ?? no
 const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.length;
 function layers(): void {
   for (const s of all$('.screen')) { s.hidden = s.id !== now; s.inert = !!game || over.length > 0; }
-  for (const o of ['set', 'cast'] as const) { $(o).hidden = !over.includes(o); $(o).inert = !!game || over[over.length - 1] !== o; }
+  for (const o of OVERS) { $(o).hidden = !over.includes(o); $(o).inert = !!game || over[over.length - 1] !== o; }
   $('view').hidden = now === 'shelf' || now === 'bye';
   document.body.classList.toggle('in', !!game);
   if (hall) hall.tour = now !== 'hallway';
@@ -58,7 +63,7 @@ function go(to: Screen): void {
   const first = $(to).querySelector<HTMLElement>('[data-first]');
   first?.focus({ preventScroll: true });
 }
-function lay(what: 'set' | 'cast'): void {
+function lay(what: Over): void {
   if (over.includes(what)) return;
   before.push(document.activeElement as HTMLElement | null);
   over.push(what);
@@ -205,6 +210,13 @@ $('setList').onclick = () => { came = 'hallway'; list('games'); };
 document.addEventListener('fullscreenchange', () => { if (over.includes('set')) set.show(); });
 const tuned = (): Tune => ({ sharp: prefs.look === 'high' ? 1 : prefs.look === 'low' ? 0.55 : 0, shadows: prefs.shadows, zoom: { near: 0.78, mid: 1, far: 1.28 }[prefs.zoom], calm: prefs.calm });
 
+// ---- the exchange, and how many coins there are -----------------------------------------------------
+$('bytes').innerHTML = `${COIN_SVG}<span></span>`;
+const bank = new Bank({ say: toast, sing, shown() { const n = bank.write(coins()), name = COIN_WORDS[prefs.lang].name; $('bytes').querySelector('span')!.textContent = n; $('bytes').setAttribute('aria-label', `${name}: ${n}`); $('bytes').title = name; } });
+$('bankShut').onclick = () => { sing('back'); lift(); };
+// Whatever a browser does not tell, such as after it was put aside.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) bank.show(); });
+
 // ---- alone or together ----------------------------------------------------------------------------
 let company: Company | null = null, busy = false;
 nameField(document.querySelector('#modes .name')!); tintRow(document.querySelector('#modes .tints')!);
@@ -270,7 +282,6 @@ function tags(): void {
   $('room').hidden = !company;
   if (company) { $('room').querySelector('b')!.textContent = company.code; $('room').querySelector('span')!.textContent = put(t().people, { n: mates.length }); $('room').setAttribute('aria-label', `${t().room} ${company.code}`); }
 }
-function bytes(): void { const n = parseInt(keptText('exit404-bytes'), 10); $('bytes').querySelector('span')!.textContent = String(n >= 0 ? n : 300); $('bytes').setAttribute('aria-label', `${t().bytes}: ${n >= 0 ? n : 300}`); $('bytes').title = t().bytes; }
 
 // ---- all games, and the mods ----------------------------------------------------------------------
 interface Tile { id: string; kind: string; e: HTMLElement; name(): string; line(): string; cover(): string; act(): string; run(): void }
@@ -410,7 +421,7 @@ function close(): void {
   if (wanted()) { if (stepped) history.back(); else history.replaceState(null, '', location.pathname + location.search); }
   stepped = false;
   company?.be(self());
-  bytes();
+  bank.show();
   if (now === 'hallway' && was) { hall?.stand(was.id); go('hallway'); return; }
   // Whoever came by an address with a game in it sees the others next.
   if (now !== 'shelf') return list(was!.id.startsWith('mod-') ? 'mods' : 'games', was!.id);
@@ -442,7 +453,7 @@ function show(): void {
   (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
   choosing(under);
-  looks(); bytes();
+  looks(); bank.show();
   hint();
   sign(true);
 }
@@ -503,7 +514,7 @@ addEventListener('keydown', (e) => {
 });
 function byKind(by: number): void { sing('move'); sort(KINDS[(KINDS.indexOf(kind) + by + KINDS.length) % KINDS.length]); under.e.focus({ preventScroll: true }); }
 // The buttons all make the same sound. The tiles and the keys have their own.
-document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #pads, #code, .name, .tints, #info, #kinds, .pages') && !['shut', 'done', 'play'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
+document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #pads, #code, .name, .tints, #info, #kinds, .pages') && !['shut', 'done', 'play', 'bankShut', 'trade'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
 
 let then = performance.now(), away = false;
 const step = (time: number): void => {
@@ -552,7 +563,7 @@ async function said(): Promise<Said> {
   const picture = async (id: string): Promise<HTMLImageElement | null> => { const i = new Image(); i.src = `art/${id}-${now}.webp`; try { await i.decode(); return i; } catch { return null; } };
   await Promise.all(GAMES.map(async (g) => { out[g.id] = { name: g.name[now], paint: g.paint, ink: g.ink, cover: await picture(g.id) }; }));
   const list = Object.fromEntries(GAMES.map((g) => [g.id, out[g.id]]));
-  return { signs: { ...list, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null } }, zones: { adventure: w.adventure, versus: w.versus } };
+  return { signs: { ...list, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null } }, zones: { adventure: w.adventure, versus: w.versus } };
 }
 /** Makes the hall, or makes it `anew`. Without WebGL there is only the list. */
 async function build(anew = false): Promise<void> {
@@ -582,7 +593,7 @@ function nowhere(): void { leaveAll(); came = 'title'; toast(t().noHall); list('
 function enter(): void {
   if (broken) return nowhere();
   if (!hall) void build();
-  bytes(); looks();
+  bank.show(); looks();
   go('hallway');
 }
 /** The card at the bottom: what one can do where one stands. */
@@ -595,7 +606,7 @@ function sign(anew = false): void {
   $('tip').hidden = !!p;
   if (!p) return;
   const w = t(), g = GAMES.find((o) => o.id === p.id);
-  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : p.id === 'wheel' ? [w.wheel, w.wheelLine, w.spin] : p.id === 'mirror' ? [w.mirror, w.mirrorLine, w.dress] : [w.city, w.cityLine, w.visit];
+  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : p.id === 'wheel' ? [w.wheel, w.wheelLine, w.spin] : p.id === 'mirror' ? [w.mirror, w.mirrorLine, w.dress] : p.id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.bankLine, w.trade] : [w.city, w.cityLine, w.visit];
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
@@ -606,6 +617,7 @@ function play(): void {
   if (!p || spinning || !strolls()) return;
   sing('pick');
   if (p.id === 'mirror') return dress();
+  if (p.id === 'bank') { lay('bank'); return bank.open(); }
   if (p.id === 'city') return outside(cityAt());
   if (p.id !== 'wheel') { location.hash = p.id; return; }
   // The names run by, slower and slower.
