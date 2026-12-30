@@ -5,12 +5,14 @@ import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, jokerFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { Hand, tappable } from '../../../shared/content/hand';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { Seats, THREE_SEATS, type MOTIONS } from '../../../shared/content/seats';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { SKILLS, decide, hints } from './bots';
 import { COLOUR, Game, RANKS, SEATS, rank, readings, suit, view, type Act, type Card, type Said } from './rules';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -41,6 +43,7 @@ let wait = 0;
 let resting = true;
 let paused = false;
 let hint = -1;
+const pay = new Pay();
 const save = () => keep('admin', { lang, level, hero, look, muted: sound.muted });
 
 // ---- drawing ---------------------------------------------------------------------------------------
@@ -289,6 +292,10 @@ function finish(): void {
   first = (s.first + 1) % 3;
   $('result').textContent = won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
   $('why').textContent = `${T.why(nameOfSeat(end.winner), end.winner === ME)}${lang === 'zh' ? '。' : '. '}${T.worth(s.bid, s.times)}${end.spring ? `${lang === 'zh' ? '，' : '. '}${T.spring}` : ''}`;
+  pay.begin(EFFORTS[level]);
+  pay.made(value.made(g, ME));
+  pay.prize(value.prize(g, ME));
+  pay.show($('why'), lang);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`.replace('-', '−'));
   $('ends').replaceChildren(...[...SEATS].sort((a, b) => +(b === s.admin) - +(a === s.admin) || a - b).map((p) => {
     const e = el('div', `end${end.points[p] > 0 ? ' win' : ''}`), n = el('b', '', nameOfSeat(p)), points = el('i', '', sign(end.points[p])), sum = el('i', '', sign(total[p]));
