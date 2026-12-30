@@ -137,6 +137,8 @@ export class Renderer {
   h = 0;
   /** Room that the page's panels take above and below. */
   inset = [0, 0];
+  /** The world as it was last put into place, for coins that fall on top of it. */
+  eye: DOMMatrix | null = null;
   readonly cam = new Camera(W, H);
   private dpr = 1;
   private t = 0;
@@ -289,6 +291,7 @@ export class Renderer {
     const z = (this.cam.scale = this.k * this.dpr);
     const [sx, sy] = this.cam.jitter();
     g.setTransform(z, 0, 0, z, (this.w / 2) * this.dpr - this.cam.x * z - sx, (top + (this.h - top - bottom) / 2) * this.dpr - this.cam.y * z - sy);
+    this.eye = g.getTransform();
     g.fillStyle = '#0e2d33'; rounded(g, -4, -34, W + 8, H + 48, 16); g.fill();
     g.drawImage(this.page(), 0, -34, W, H + 34);
     if (s.phase === 'won') this.loaded = Math.min(1, this.loaded + dt * 0.8);

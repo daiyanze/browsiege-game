@@ -1,7 +1,9 @@
 // The page of the sea battle: the bridge, what one points at, the panels and the clock.
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
+import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { Mind, mark, sail } from './bots';
+import * as value from './coins';
 import { CHARTS, type ChartId } from './chart';
 import { glide, type Squad } from './air';
 import { DROP, DUELS, EDGE, FEWS, FULL, GUARD, HULL, HZ, KINDS, KM, KNOT, PLANES, SKILL, SMOKE, SQUAD, STOP, TEAM, WING, type Ammo, type Kind, type Mode, type Plane } from './data';
@@ -21,6 +23,8 @@ try { view = new View(canvas); } catch (e) { $('title').innerHTML = `<h1>${T.tit
 let mode: 'title' | 'dress' | 'play' | 'pause' | 'done' = 'title';
 let sim: Sim;
 let endIn = 0;
+/** Coins fly to the player's ship, or to the lower middle where one stands on it. */
+const pay = new Pay(), drops = new Drops(canvas, () => { const p = inside() ? null : view.poses[ME], at = p && view.stage.spot(p.x, 4, p.z); return at ? [at[0], at[1]] : [innerWidth / 2, innerHeight * 0.66]; });
 
 // ---- what is in the player's hands: keys and mouse, a gamepad or two thumbs --------------------------
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -409,6 +413,7 @@ function pause(): void { $('p-title').textContent = T.paused; $('on').textConten
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
   sim = new Sim(setup(seed));
+  pay.begin(EFFORTS[sim.set.level]); drops.clear();
   view.reset(sim, suit); loop.reset(); started = true;
   Object.assign(cam, { u: 0, v: 0.3, zoom: 1, far: 0, x: 0, z: 0, yaw: me().yaw, pitch: -0.04, glass: 0, fov: GLASS[0] }); subject = '';
   Object.assign(want, { bell: FULL, helm: 0, ammo: 'he', torp: false, wide: false, fire: 0, control: false, use: [false, false], launch: null, strike: false, home: false });
@@ -454,6 +459,7 @@ function finish(): void {
   $('stars').hidden = !sim.few; $('stars').textContent = score(st);
   $('result').textContent = winner < 0 ? T.even : w ? T.won : T.defeat;
   $('story').textContent = `${t ? (sim.few ? T.story.timeFew : w ? T.story.timeUs : T.story.timeThem) : w ? T.story.sunkAll : T.story.allLost} · ${T.took(clock(sim.tick / HZ))}`;
+  pay.prize(value.prize(sim)); pay.show($('story'));
   $('list').innerHTML = table();
   if (sim.few) { const k = `${set.few}-${set.level}`; if (st > (best[k] ?? 0)) { best[k] = st; save(); } }
   sound.play(w ? 'won' : 'lost');
@@ -572,7 +578,7 @@ function news(): void {
       const s = sim.ships[e.id], k = e.by >= 0 ? sim.ships[e.by] : null, c = (q: Ship): string => `<span class="${q.team ? 'them' : 'us'}">${T.ship(label(q), T.kinds[q.kind])}</span>`;
       hear('deep', s.x, s.z, e.id === ME || e.by === ME ? 1 : 0.6);
       line('feed', k ? T.sank(c(k), c(s)) : T.lost(c(s)), '', 8, 5);
-      if (e.by === ME) { ribbon('sunk'); tell(T.kill(heroName(s.hero)), 3); sound.play('sunk'); }
+      if (e.by === ME) { ribbon('sunk'); tell(T.kill(heroName(s.hero)), 3); sound.play('sunk'); const at = view.stage.spot(s.x, 4, s.z); drops.fall(at ? [at[0], at[1]] : null); }
       if (e.id === ME) { lock = -1; watching = -1; next(); }
       else if (e.id === watching) next();
       break;
@@ -799,7 +805,7 @@ function frame(dt: number): void {
     return;
   }
   if (mouse.down && playing() && !want.torp && me().kind !== 'cv') want.fire = 2;
-  loop.steps(dt, () => { view.remember(sim); sim.step(me().alive ? { [ME]: order() } : {}); keys.flush(); view.events(sim, ME); news(); whistles(1 / HZ); breech(); });
+  loop.steps(dt, () => { view.remember(sim); sim.step(me().alive ? { [ME]: order() } : {}); keys.flush(); view.events(sim, ME); drops.owed += pay.made(value.made(sim)); news(); whistles(1 / HZ); breech(); });
   const k = loop.between, s = me();
   view.place(sim, k, dt);
   if (!s.alive && watching < 0) next();

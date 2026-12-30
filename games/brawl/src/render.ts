@@ -16,6 +16,8 @@ export const figures = new Figures<HeroId>(58, 68, 29, 65);
 export class Stage {
   private g: CanvasRenderingContext2D;
   private page: HTMLCanvasElement | null = null;
+  /** The world as it was last put into place, for coins that fall on top of it. */
+  eye: DOMMatrix | null = null;
   private cam = new Camera(W, H);
   private bits = new Bits(INK, {
     cone: (g, b, u) => { const r = b.r * (1.1 - u * 0.5); const way = b.a! > 0 ? 0 : Math.PI; g.beginPath(); g.arc(b.x, b.y, r, way - TRICKS.bat.half, way + TRICKS.bat.half); g.lineCap = 'round'; g.lineWidth = 16 * u + 5; g.strokeStyle = INK; g.stroke(); g.lineWidth = 16 * u; g.strokeStyle = b.color; g.stroke(); },
@@ -167,6 +169,7 @@ export class Stage {
     g.translate(ox + jx, oy + jy);
     g.drawImage(this.page, 0, 0);
     g.scale(scale, scale);
+    this.eye = g.getTransform();
     for (const t of s.things) if (t.kind === 'puddle') this.puddle(t, s.tick);
     // The player's own last, so that nobody hides them.
     const order = [...s.fighters].sort((a, b) => +(a.id === me) - +(b.id === me));

@@ -14,7 +14,7 @@ const shares = (o, name = (k) => k) => Object.entries(o).filter(([, v]) => v.n).
 
 export const GAMES = [
   {
-    id: 'city', name: '开放世界任务', page: true,
+    id: 'city', name: '开放世界任务', coins: 'all', page: true,
     jobs: (long) => [{ key: 'all', script: 'games/city/tools/balance', n: long ? 120 : 24, lot: 6, args: (n) => [n] }],
     judge({ all }, c) {
       const TASKS = { delivery: '快递', demolition: '拆迁', race: '竞速', heist: '劫案', hit: '清理机器人' };
@@ -28,7 +28,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'tide', name: '弹窗潮', page: true,
+    id: 'tide', name: '弹窗潮', coins: 'desk keen', page: true,
     jobs: (long) => ['desk', 'phone'].flatMap((w) => [
       { key: `${w} keen`, script: 'games/city/tools/tide/balance', n: long ? 288 : 36, lot: 9, args: (n) => [n, w, 'keen'] },
       { key: `${w} slow`, script: 'games/city/tools/tide/balance', n: long ? 144 : 36, lot: 18, args: (n) => [n, w, 'slow'] },
@@ -67,7 +67,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'siege', name: '守住首页',
+    id: 'siege', name: '守住首页', coins: '1',
     jobs: (long, { kinds }) => [
       ...Array.from({ length: 9 }, (_, i) => ({ key: `${i + 1}`, script: 'games/siege/tools/balance', n: long ? 40 : 8, lot: 8, args: (n) => [i + 1, n] })),
       ...(long ? kinds.map((k) => ({ key: `kind ${k}`, script: 'games/siege/tools/kinds', n: 1, args: () => [k] })) : []),
@@ -88,7 +88,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'brawl', name: '打下线',
+    id: 'brawl', name: '打下线', coins: 'level 1',
     jobs: (long) => [
       ...[[0.5, 0.36], [0.55, 0.55], [0.6, 0.7]].map(([blue, orange], i) => ({ key: `level ${i}`, script: 'games/brawl/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, blue, orange, 0.5] })),
       { key: 'good', script: 'games/brawl/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, 0.55, 0.55, 0.9] },
@@ -107,7 +107,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'combo', name: '组合键',
+    id: 'combo', name: '组合键', coins: 'good',
     jobs: (long) => [
       { key: 'good', script: 'games/combo/tools/balance', n: long ? 120 : 40, lot: 10, args: (n) => [n, 'good', 10] },
       { key: 'bots', script: 'games/combo/tools/balance', n: long ? 120 : 40, lot: 10, args: (n) => [n, 'bots', 10] },
@@ -123,7 +123,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'legion', name: '全员上线',
+    id: 'legion', name: '全员上线', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/legion/tools/balance', n: long ? 64 : 24, lot: 4, args: (n) => [n, 'normal', 'normal'] },
       { key: 'easy', script: 'games/legion/tools/balance', n: long ? 24 : 8, lot: 4, args: (n) => [n, 'normal', 'easy'] },
@@ -148,7 +148,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'hoops', name: '弹窗篮球',
+    id: 'hoops', name: '弹窗篮球', coins: 'level 1',
     jobs: (long) => [
       ...[[0.7, 0.1], [0.65, 0.5], [0.6, 0.8]].map(([a, b], i) => ({ key: `level ${i}`, script: 'games/hoops/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, a, b] })),
       { key: 'even', script: 'games/hoops/tools/balance', n: long ? 400 : 120, lot: 30, args: (n) => [n, 0.6, 0.6] },
@@ -165,7 +165,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'closeall', name: '全部关闭',
+    id: 'closeall', name: '全部关闭', coins: 'level 1',
     jobs: (long) => [
       ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/closeall/tools/balance', n: long ? 60 : 12, lot: 6, args: (n) => [n, 0.6, l] })),
       { key: 'poor', script: 'games/closeall/tools/balance', n: long ? 60 : 12, lot: 6, args: (n) => [n, 0.2, 1] },
@@ -181,7 +181,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'football', name: '进网',
+    id: 'football', name: '进网', coins: 'level 1',
     jobs: (long) => [
       ...[[0.6, 0.35], [0.55, 0.7], [0.5, 1]].map(([a, b], i) => ({ key: `level ${i}`, script: 'games/football/tools/matches', n: long ? 80 : 24, lot: 6, args: (n) => [n, a, b, 180, '4-3-3', 'player'] })),
       { key: 'even', script: 'games/football/tools/matches', n: long ? 120 : 40, lot: 10, args: (n) => [n, 0.6, 0.6] },
@@ -198,7 +198,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'busyline', name: '占线',
+    id: 'busyline', name: '占线', coins: 'even',
     jobs: (long) => [{ key: 'even', script: 'games/busyline/tools/balance', n: long ? 60 : 16, lot: 1, args: (n) => [n, long ? 32 : 16, 'short'] }],
     judge({ even: e }, c) {
       c.sound('没打完的局', e.endless);
@@ -208,7 +208,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'blockade', name: '封锁端口',
+    id: 'blockade', name: '封锁端口', coins: 'duel',
     jobs: (long) => {
       const job = (key, n, lot, ...args) => ({ key, script: 'games/blockade/tools/balance', n, lot, args: (k) => [k, ...args] });
       return [
@@ -231,7 +231,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'run', name: '滚到底',
+    id: 'run', name: '滚到底', coins: 'all',
     jobs: (long) => [{ key: 'all', script: 'games/run/tools/balance', n: long ? 80 : 16, lot: 4, args: (n) => [n] }],
     judge({ all }, c) {
       const L = { easy: '轻松', normal: '普通' }, W = { average: '普通玩家', good: '高水平玩家' };
@@ -245,7 +245,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'climb', name: '回到顶部',
+    id: 'climb', name: '回到顶部', coins: '1 30',
     jobs: (long) => [0, 1, 2].flatMap((l) => [10, 30, ...(long ? [50] : [])].map((f) => ({ key: `${l} ${f}`, script: 'games/climb/tools/balance', n: long ? 100 : 40, lot: 20, args: (n) => [n, f, l, 0.5] }))),
     judge(r, c) {
       c.sound('一直没到顶的', Object.values(r).reduce((n, x) => n + x.never, 0));
@@ -258,7 +258,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'partners', name: '谁是队友',
+    id: 'partners', name: '谁是队友', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/partners/tools/balance', n: long ? 4000 : 1000, lot: 500, args: (n) => [n, 1, 0] },
@@ -274,7 +274,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'unpack', name: '拆包',
+    id: 'unpack', name: '拆包', coins: 'shop',
     jobs: (long) => [
       ...['shop', 'beach', 'retro', 'bistro', 'carousel'].map((m) => ({ key: m, script: 'games/unpack/tools/balance', n: long ? 80 : 24, lot: 8, args: (n) => [n, 'normal', 'normal', 40, 5, m] })),
       { key: 'easy', script: 'games/unpack/tools/balance', n: long ? 60 : 24, lot: 12, args: (n) => [n, 'normal', 'easy'] },
@@ -301,7 +301,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'pool', name: '清空回收站',
+    id: 'pool', name: '清空回收站', coins: 'nine even',
     jobs: (long) => ['nine', 'eight', 'snooker6'].flatMap((k) => [
       { key: `${k} even`, script: 'games/pool/tools/balance', n: long ? 100 : 32, lot: 8, args: (n) => [k, n, 1, 1] },
       { key: `${k} easy`, script: 'games/pool/tools/balance', n: long ? 40 : 16, lot: 8, args: (n) => [k, n, 1, 0] },
@@ -355,7 +355,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'bubbles', name: '群发',
+    id: 'bubbles', name: '群发', coins: 'four',
     jobs: (long) => [
       { key: 'four', script: 'games/bubbles/tools/balance', n: long ? 240 : 72, lot: 12, args: (n) => [n, 'clear', 'four', 1] },
       { key: 'solo', script: 'games/bubbles/tools/balance', n: long ? 160 : 48, lot: 12, args: (n) => [n, 'clear', 'solo', 1] },
@@ -375,7 +375,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'fighter', name: '结束任务',
+    id: 'fighter', name: '结束任务', coins: 'level 1',
     jobs: (long) => [
       ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/fighter/tools/balance', n: long ? 400 : 100, lot: 50, args: (n) => [n, 1, l, '--teams'] })),
       { key: 'still', script: 'games/fighter/tools/balance', n: 40, lot: 40, args: (n) => [n, 0, 0, '--still'] },

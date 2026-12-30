@@ -1,14 +1,17 @@
 // The page around the card game: the table, my hand, the pace of the computer players and the end.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
+import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { SKILLS, decide, foe, hints } from './bots';
 import { ACE, Game, RANKS, REDS, TEN, isPublic, isRed10, rank, read, suit, view, type Act, type Card, type Said } from './rules';
 import { Scene, type Move } from './scene';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -26,6 +29,7 @@ let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
 sound.muted = last.muted === true;
+layCarpet();
 let T = WORDS[lang];
 let game: Game | null = null;
 let who: HeroId[] = [];
@@ -36,6 +40,7 @@ let wait = 0;
 let resting = true;
 let picked = new Set<Card>();
 let hint = -1;
+const pay = new Pay();
 const save = () => keep('partners', { lang, level, hero, look, muted: sound.muted });
 
 // ---- drawing ---------------------------------------------------------------------------------------
@@ -347,6 +352,11 @@ function finish(): void {
   lead = end.gave ? g.s.first : g.s.out[0];
   $('result').textContent = won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
   $('why').textContent = end.gave ? T.gave : T.why(end.left, g.s.times);
+  pay.begin(EFFORTS[level]);
+  // Giving up at once is not a hand played.
+  pay.made(end.gave ? 1 : value.made);
+  pay.prize(value.prize(g, ME));
+  pay.show($('why'), lang);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`.replace('-', '−'));
   $('ends').replaceChildren(...[0, 1, 2, 3].sort((a, b) => g.team(b) - g.team(a) || a - b).map((p) => {
     const e = el('div', `end${end.won.includes(p) ? ' win' : ''}`);

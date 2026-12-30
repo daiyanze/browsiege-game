@@ -2,7 +2,7 @@
 // the state of the rules. Everything of one sort is one piece for the graphics card, so sixty-four
 // people cost hardly more pictures than eight.
 import { Atlas, Blocks, Cards, Reliefs, Sheet, Spot, Stage } from '../../../shared/engine/solid';
-import { Arm, BODY, BURSTS, CAR, CarKind, GUNS, HAMMER, ITEM, MARK, SMOKE, TALL, TOOL, isToss } from './data';
+import { Arm, BODY, BURSTS, CAR, CarKind, GUNS, HAMMER, ITEM, MARK, PACK, SMOKE, TALL, TOOL, isToss } from './data';
 import type { Car } from './cars';
 import { drawCar, drawMount } from './models';
 import { FRAME, FREE, TEAM_COLOR, canvas, cloth, figure, furOf, glow, help, letter, mark, reachRing, ring } from './paint';
@@ -13,7 +13,7 @@ import type { Event, Person, Sim } from './sim';
 
 export type Look = 'eyes' | 'above';
 /** Cells for one pixel of a figure. */
-const DOT = 0.0305;
+const DOT = 0.0157;
 /** From above, walls are drawn lower, so that they hide less, and figures are stretched against the slant. */
 const LOW = 0.56, STRETCH = 1.5;
 const PUFFS = 80, GREYS = ['#97a3bf', '#c9d2e6', '#7d88a3', '#eef2ff', '#b3bdd2'];
@@ -26,7 +26,7 @@ const LEAN = 21 / 30;
 const DUST: Record<string, string> = { wall: '#d8d0c0', house: '#cfc7b6', parcel: '#d79a5a', cover: '#ffd21f', button: '#7b4fe0', banner: '#7fb0b8', rubble: '#b3aea3' };
 
 interface Body { hit: number; hurt: number; fall: number; walk: number; x: number; y: number; z: number }
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string; float?: boolean }
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string; float?: boolean; age?: number }
 interface Line { from: [number, number, number]; to: [number, number, number]; color: string; thick: number; t: number; life: number }
 
 export class View {
@@ -34,7 +34,7 @@ export class View {
   /** Night mode: smoke is thin. */
   night = false;
   readonly stage: Stage;
-  private folk = new Atlas(4096, 1088, true, 1);
+  private folk = new Atlas(4096, 2600, true, 1);
   private signs = new Atlas(2048, 1024);
   private scenery: Scenery;
   private machines: Blocks;
@@ -225,7 +225,7 @@ export class View {
     if (eyes) this.fromEyes(sim, who, mine, yaw, pitch, dt); else this.fromAbove(sim, who, mine, dt, aim);
     this.shake = Math.max(0, this.shake - dt);
 
-    this.scenery.follow(eyes ? null : (h) => this.open(h, who));
+    this.scenery.follow(eyes ? null : (h) => this.open(h, who), this.clock);
     this.garage(sim, mine, dt);
     this.crowd(sim, me, eyes ? yaw : 0, dt);
     this.places(sim, mine);
@@ -314,14 +314,15 @@ export class View {
 
       // Which side of the figure faces the camera.
       const off = p.yaw - (eyes ? Math.atan2(dx, -dz) : 0), ahead = Math.cos(off), right = Math.sin(off);
-      const col = Math.abs(right) > Math.abs(ahead) * 1.1 ? 1 : ahead > 0 ? 2 : 0;
+      // From the front is 0, from the back 4.
+      const col = Math.round(4 - (Math.abs(Math.atan2(right, ahead)) / Math.PI) * 4);
       const step = b.hit > 0.06 ? 3 : speed > 0.4 && !car ? [1, 0, 2, 0][Math.floor(b.walk) % 4] : 0;
-      const strip = this.strips.get(`${p.hero}/${p.team}`)!, one = (strip.r - strip.l) / 12, l = strip.l + one * (col * 4 + step);
+      const strip = this.strips.get(`${p.hero}/${p.team}`)!, one = (strip.r - strip.l) / (FRAME.views * FRAME.frames), l = strip.l + one * (col * FRAME.frames + step);
       // The fallen tip over and sink away. Team-mates right in front would fill the picture, so one looks through them.
       const down = Math.min(1, b.fall * 4), squat = p.duck ? 0.72 : 1;
       people.put({
-        x: b.x, y: b.y * k - (FRAME.h - FRAME.foot) * DOT + down * 0.35 - Math.max(0, b.fall - 0.6) * 2.4, z: b.z, w: FRAME.w * DOT, h: FRAME.h * DOT * squat * tall,
-        spot: { l, t: strip.t, r: l + one, b: strip.b }, flip: col === 1 && right < 0, turn: -camYaw, tip: (down * Math.PI) / 2,
+        x: b.x, y: b.y * k - (FRAME.h - FRAME.foot) * DOT + down * 0.35 - Math.max(0, b.fall - 0.6) * 2.4, z: b.z, w: FRAME.w * DOT * (eyes ? 1 : 1.2), h: FRAME.h * DOT * squat * tall,
+        spot: { l, t: strip.t, r: l + one, b: strip.b }, flip: col > 0 && col < 4 && right < 0, turn: -camYaw, tip: (down * Math.PI) / 2,
         fade: eyes && friend && !car ? Math.max(0.22, Math.min(1, (far - 0.8) / 1.8)) : 1, flash: b.hurt > 0 ? 0.55 : p.safe > 0 ? 0.25 : 0,
       });
       if (!up) return;
@@ -346,7 +347,7 @@ export class View {
     const size = eyes ? (medic ? 0.34 : 0.24) * Math.max(1, far / 8) : 0.6;
     this.marks.put({ x: b.x, y: b.y * this.k + 0.75 + size / 2, z: b.z, w: size, h: size, spot: this.spot.help, fade: medic ? 1 : 0.7 });
   }
-  /** What supporters and engineers put down: boxes with a bar of what is left in them, and covers while they grow. */
+  /** What supporters and engineers put down: boxes with a bar of what is left in them, and covers while they grow, and the packs of those who went down. */
   private kits(sim: Sim, mine: Body): void {
     const { solid: b, k } = this, reach = this.look === 'eyes' ? 80 : 34;
     for (const q of sim.s.boxes) {
@@ -357,8 +358,15 @@ export class View {
       put(0, 0.475, 0, 0.09, 0.03, 0.55, '#ffe14d'); put(0, 0.24, 0.26, 0.09, 0.36, 0.03, '#ffe14d'); put(0, 0.24, -0.26, 0.09, 0.36, 0.03, '#ffe14d');
       for (const s of [-1, 1]) { put(s * 0.4, 0.22, 0, 0.03, 0.2, 0.36, TEAM_COLOR[q.team]); put(0, 0.12, s * 0.265, 0.68, 0.08, 0.03, '#2a3145'); put(-0.34 + part * 0.34, 0.12, s * 0.275, 0.68 * part, 0.06, 0.03, '#5dff8f'); }
     }
+    for (const q of sim.s.packs) {
+      // Shortly before it is gone it comes and goes.
+      if (Math.hypot(q.x - mine.x, q.z - mine.z) > reach || (q.t < PACK.blinks && q.t % 0.5 < 0.2)) continue;
+      const y = q.y * k, put = (x: number, h: number, z: number, w: number, t: number, d: number, c: string): void => b.put(q.x + x, y + h * k, q.z + z, w, t * k, d, c);
+      put(0, 0.17, 0, 0.56, 0.34, 0.4, '#a9793f'); put(0, 0.37, 0, 0.5, 0.08, 0.34, '#c4935a'); put(0, 0.46, 0, 0.62, 0.12, 0.14, '#7d8a5a');
+      for (const s of [-1, 1]) { put(s * 0.16, 0.22, 0, 0.06, 0.42, 0.44, '#4a3726'); put(0, 0.13, s * 0.22, 0.26, 0.16, 0.05, '#c4935a'); put(s * 0.29, 0.14, 0, 0.05, 0.18, 0.24, '#c4935a'); }
+    }
     for (const p of sim.s.people) {
-      if (p.build <= 0 || p.hp <= 0 || Math.hypot(p.x - mine.x, p.z - mine.z) > reach) continue;
+      if (p.build <= 0 || p.hp <= 0 || p.kit.job !== 'engineer' || Math.hypot(p.x - mine.x, p.z - mine.z) > reach) continue;
       const r = sim.items.place(p);
       if (!r) continue;
       const h = Math.max(0.05, (p.build / ITEM.cover.secs) * 0.85), x = r.x + r.w / 2, z = r.z + r.d / 2;
@@ -421,7 +429,9 @@ export class View {
       q.x += q.vx * this.gap; q.y += q.vy * this.gap; q.z += q.vz * this.gap;
       const low = q.float ? -9 : sim.ground.ground(q.x, q.z) + 0.03;
       if (q.y < low) { q.y = low; q.vx *= 0.8; q.vz *= 0.8; }
-      const k = q.size * Math.min(1, q.t * (q.float ? 1.6 : 4));
+      // Smoke grows out of nothing: a cube that is there at once flashes behind whatever drives.
+      if (q.float) q.age = (q.age ?? 0) + this.gap;
+      const k = q.size * Math.min(1, q.t * (q.float ? 1.6 : 4), q.float ? q.age! / 0.25 : 1);
       bright.put(q.x, q.y * up, q.z, k, k, k, q.color, q.float ? q.t : 0);
     }
     if (!eyes && who.hp > 0 && (who.car < 0 || sim.cars.bare(who))) {

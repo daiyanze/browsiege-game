@@ -453,6 +453,7 @@ if (part('words')) {
     for (const kind of ['dd', 'ca', 'bb', 'cv']) { await page.setViewportSize({ width: 667, height: 375 }); await page.evaluate((k) => { blockade.set.kind = k; blockade.start(2); blockade.stop(); run(3); }, kind); await look(`phone ${kind}`); bad.push(...await crowded(page)); }
     await page.evaluate(() => { blockade.show('pause'); }); await look('pause');
     await page.evaluate(() => { blockade.show('play'); const { sim } = blockade; for (const s of sim.ships) if (s.team) sim.hurt(s, 1e9, 0); run(200); }); await look('end');
+    { const s = await page.evaluate(() => { const e = document.querySelector('#done .coins-got'), r = e?.getBoundingClientRect(), q = document.getElementById('again').getBoundingClientRect(); return { ok: !!r && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.left >= 0 && q.top >= r.bottom - 1 && q.bottom <= innerHeight, text: e?.textContent }; }); if (!s.ok || !/\d/.test(s.text)) bad.push(`end: the coins do not fit: ${JSON.stringify(s)}`); }
     check(`words: ${lang} is translated and fits`, !bad.length && !wrong.length, [...new Set([...bad, ...wrong])].slice(0, 8).join(' | ')); await context.close(); rmSync(file);
   }));
   await browser.close();
