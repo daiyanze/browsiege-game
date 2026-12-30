@@ -1,5 +1,5 @@
 // The card game with hidden partners: the rules on their own, then the page.
-// Needs `node build.mjs --partners` first. `rules` or `page` runs one part.
+// Needs `bun build.mjs --partners` first. `rules` or `page` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

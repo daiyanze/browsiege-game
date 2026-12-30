@@ -6,7 +6,7 @@ adb logcat > "$2/logcat.txt" 2>/dev/null &
 log=$!
 (while sleep 20; do echo "$(date +%T) $(free -m | awk '/^Mem/ { print "free " $7 " MB" }'), emulator $(ps -eo rss,comm | awk '/qemu/ { s += $1 } END { print int(s / 1024) }') MB"; done > "$2/memory.txt") &
 mem=$!
-node test/app.mjs android "$2"
+bun test/app.mjs android "$2"
 bad=$?
 kill $log $mem 2>/dev/null
 echo "least memory left on this machine: $(sort -t' ' -k3n "$2/memory.txt" | head -1)"

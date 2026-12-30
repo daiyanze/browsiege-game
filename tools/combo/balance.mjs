@@ -1,5 +1,5 @@
 // Plays the combo game many times over and says how the runs end.
-// node tools/combo/balance.mjs [rounds] [good|bots|idle] [levels 10|20|30] [hard] [first seed]
+// bun tools/combo/balance.mjs [rounds] [good|bots|idle] [levels 10|20|30] [hard] [first seed]
 // Whoever loses goes on from where the level began, as on the page. "at once" are the runs without that.
 // good: person 0 is a bot with a good player's reactions. idle: person 0 only stands there.
 import { build } from 'esbuild';

@@ -1,5 +1,5 @@
 // Films the bubbles for their card on the website: eight seconds out of two matches of the computer, and a still.
-// node tools/bubbles/film.mjs <folder> [language], after `node build.mjs --bubbles`. Needs ffmpeg.
+// bun tools/bubbles/film.mjs <folder> [language], after `bun build.mjs --bubbles`. Needs ffmpeg.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

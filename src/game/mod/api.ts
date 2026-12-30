@@ -1,5 +1,5 @@
 // What a mod may contain and what it may do. This file holds types only. It is the whole
-// contract with mod authors: `node build.mjs --web` ships it as browsiege-mod.d.ts.
+// contract with mod authors: `bun build.mjs --web` ships it as browsiege-mod.d.ts.
 //
 // A mod is one object. Without functions it is a number mod and can be a plain JSON file.
 // With functions it is a code mod: a script that calls Browsiege.mod({ ... }) once.

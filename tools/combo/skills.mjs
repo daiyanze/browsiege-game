@@ -1,6 +1,6 @@
 // What each skill is worth: one person uses it whenever it is ready, for a minute, against the
 // boss alone and against a crowd of twelve. Damage a second, at level 1. Healers show in health.
-// node tools/combo/skills.mjs
+// bun tools/combo/skills.mjs
 import { build } from 'esbuild';
 const b = await build({ stdin: { contents: "export * from './src/combo/sim'; export * from './src/combo/data';", resolveDir: '.' }, bundle: true, format: 'esm', write: false });
 const { Sim, COMBOS, HEROES } = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].contents).toString('base64'));

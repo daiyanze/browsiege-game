@@ -1,5 +1,5 @@
 // Films the card game for its card on the website: eight seconds of one hand, and a still.
-// node tools/partners/film.mjs <folder> [language], after `node build.mjs --partners`. Needs ffmpeg.
+// bun tools/partners/film.mjs <folder> [language], after `bun build.mjs --partners`. Needs ffmpeg.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

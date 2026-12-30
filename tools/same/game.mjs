@@ -1,6 +1,6 @@
 // The rounds of the popup tide and of the city that both builds have to play alike. See run.mjs.
-// node tools/same/run.mjs game dist-web <new> for `touch` and `keys`; for `city` and `inside`
-// give the folders of the extension, dist-test, after `node test/make-fixtures.mjs`.
+// bun tools/same/run.mjs game dist-web <new> for `touch` and `keys`; for `city` and `inside`
+// give the folders of the extension, dist-test, after `bun test/make-fixtures.mjs`.
 import { resolve } from 'node:path';
 
 /** How long things took and when the browser reported a change of the page differ from one run to the next. */

@@ -1,5 +1,5 @@
 // Films the football for its card on the website: a goal the computer scores for blue, then the replay of it. Eight seconds, and a still.
-// node tools/football/film.mjs <folder> [language], after `node build.mjs --football`. Needs ffmpeg.
+// bun tools/football/film.mjs <folder> [language], after `bun build.mjs --football`. Needs ffmpeg.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

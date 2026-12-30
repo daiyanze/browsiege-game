@@ -1,5 +1,5 @@
 // Films the billiards for its card on the website: a break from above and a pot from behind the cue, eight seconds, and a still.
-// node tools/pool/film.mjs <folder> [language], after `node build.mjs --pool`. Needs ffmpeg.
+// bun tools/pool/film.mjs <folder> [language], after `bun build.mjs --pool`. Needs ffmpeg.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

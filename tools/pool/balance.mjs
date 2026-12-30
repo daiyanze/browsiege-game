@@ -1,5 +1,5 @@
 // Lets the computer play whole matches against itself, to set the levels. It says nothing about people.
-// node tools/pool/balance.mjs [nine|eight|snooker|snooker6] [frames] [level] [level]
+// bun tools/pool/balance.mjs [nine|eight|snooker|snooker6] [frames] [level] [level]
 import { build } from 'esbuild';
 const [, , kind = 'nine', n = '10', a = '1', b = '1'] = process.argv;
 const out = await build({ stdin: { contents: "export * from './src/pool/rules';export * from './src/pool/bots';export {Rng} from './src/engine'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
