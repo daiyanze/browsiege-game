@@ -1,9 +1,11 @@
 // The page around the field: choosing an animal, keys, gamepad and thumbs, the shop, what is said meanwhile, and the end.
 import { Keys, Loop, Menu, Pad, Thumbs, ahead, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
+import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import TEAM from 'virtual:team';
 import { byteIcon, sign, signOf } from './art';
 import { CAST, CHANGE, CORES, HEROES, HZ, PERKS_AT, PLACES, PLUGINS, PLUGIN_IDS, PLUGS, PULL, WISH, need, TOP, ULT, type HeroId, type PluginId, type Team } from './data';
+import * as value from './coins';
 import { Renderer, TINT, portrait, type Aiming } from './render';
 import { Sim, idle, inFold, isMob, type Ev, type Input, type Player, type Unit } from './sim';
 import { sound } from './sound';
@@ -19,8 +21,12 @@ let sheet: HTMLImageElement;
 let demo = true;
 let warm = 0;
 let endIn = 0;
+/** Whom the player beat or helped to beat, as far as coins fell for it. */
+let beaten = 0;
 let ME = 0;
 const me = (): Unit => sim.unit(ME)!;
+/** Coins for the purse of all games. The bytes of the shop are something else. */
+const pay = new Pay(), drops = new Drops($('stage'), () => { const u = me(); return u.dead ? null : art.toPage(u.x, u.y - 60); });
 
 // ---- what is kept ------------------------------------------------------------------------------------
 const last = kept('plug');
@@ -142,7 +148,9 @@ function begin(show: boolean, seed = (Math.random() * 2 ** 31) | 0): void {
   ME = show ? sim.s.players[2].id : sim.s.players[0].id;
   warm = show ? 1300 : 0;
   loop.reset(); art.reset(sim, ME);
-  endIn = 0; orders.length = 0; feed.length = 0; $('feed').replaceChildren(); $('banner').className = ''; bigIn = 0; wantShop = goHome = false; seenPerk = -2; tipped = false;
+  drops.clear();
+  if (!show) pay.begin(EFFORTS[level]);
+  endIn = beaten = 0; orders.length = 0; feed.length = 0; $('feed').replaceChildren(); $('banner').className = ''; bigIn = 0; wantShop = goHome = false; seenPerk = -2; tipped = false;
   if (!show) hudStart();
 }
 function start(seed?: number): void { sound.wake(); save(); begin(false, seed); go(); }
@@ -277,6 +285,15 @@ function hud(dt: number): void {
   }
   if (p.pull > 0 && (pullAt -= dt) <= 0) { sound.play('pull'); pullAt = 0.4; }
 }
+/** Coins fall where somebody the player beat, or helped to beat, was. */
+function earned(events: Ev[]): void {
+  drops.owed += pay.made(value.made(sim.s));
+  const { kills, helps } = me().hero!;
+  if (kills + helps === beaten) return;
+  beaten = kills + helps;
+  const e = events.find((q) => q.e === 'kill' && sim.unit(q.id)?.team === 1), b = e && 'id' in e ? sim.unit(e.id) : null;
+  if (b) drops.fall(art.toPage(b.x, b.y - 30));
+}
 function tell(events: Ev[]): void {
   const u = me();
   for (const e of events) {
@@ -318,7 +335,7 @@ function tell(events: Ev[]): void {
 function board(id: string): void {
   const rows: HTMLElement[] = [], { s } = sim;
   for (const t of [0, 1] as Team[]) {
-    const head = el('li', '', 'head'); head.append(el('i'), el('span', t ? T.orange : T.blue), ...T.table.map((v) => el('i', v.slice(0, 12))), el('i')); rows.push(head);
+    const head = el('li', '', 'head'); head.append(el('i'), el('span', t ? T.orange : T.blue), ...T.table.map((v) => { const i = el('i'); i.title = v; i.append(el('b', v), el('b', v.length > 4 ? `${v.slice(0, 3)}.` : v, 'short')); return i; }), el('i')); rows.push(head);
     for (const p of s.players) if (sim.teamOf(p) === t) {
       const li = el('li', '', p.id === ME ? 'me' : ''), f = portrait(sheet, p.who, true), d = el('div'); f.className = 'f'; li.style.setProperty('--c', t ? 'var(--orange)' : 'var(--blue)');
       d.append(...p.plugs.map((q) => signOf(q.id, 26)));
@@ -331,6 +348,7 @@ function finish(): void {
   const won = sim.s.won === 0;
   $('verdict').textContent = won ? T.won : T.lost;
   $('story').textContent = T.story(won, clock(sim.secs), sim.s.kills[0], sim.s.kills[1]);
+  pay.made(value.made(sim.s)); pay.prize(value.prize(sim.s)); pay.show($('story'));
   $('done').className = `panel ${won ? 'won' : 'lost'}`;
   board('last'); played++; save(); show('done');
   $('done').scrollTop = 0; $('again').focus({ preventScroll: true });
@@ -349,7 +367,7 @@ function frame(dt: number): void {
     return;
   }
   if (mode !== 'play') return;
-  loop.steps(dt, () => { if (sim.s.won >= 0) return; sim.step({ [ME]: read() }); art.take(sim, sim.events); tell(sim.events); });
+  loop.steps(dt, () => { if (sim.s.won >= 0) return; sim.step({ [ME]: read() }); art.take(sim, sim.events); tell(sim.events); earned(sim.events); });
   if (wantShop) { wantShop = false; if (sim.s.won < 0) return shop(); }
   hud(dt);
   const lead: [number, number] = mouse.used && !touch && !pad.active ? [((mouse.x - innerWidth / 2) / art.scale) * 0.16, ((mouse.y - innerHeight / 2) / art.scale) * 0.16] : pad.active ? [pad.right.x * 110, pad.right.y * 90] : [0, 0];

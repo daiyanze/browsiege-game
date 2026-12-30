@@ -83,6 +83,8 @@ export class Renderer {
   }
   /** A place on the screen, on the field. */
   toMap(x: number, y: number): [number, number] { return [(x - this.w / 2) / this.k + this.cam.x, (y - this.h / 2) / this.k + this.cam.y]; }
+  /** The other way round: where a place is in the window. */
+  toPage(x: number, y: number): [number, number] { return [(x - this.cam.x) * this.k + this.w / 2, (y - this.cam.y) * this.k + this.h / 2]; }
   get scale(): number { return this.k; }
 
   // ---- what happened ------------------------------------------------------------------------------

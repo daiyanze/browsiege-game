@@ -18,7 +18,7 @@ export interface Setup { kind: Kind; race: number; seed: number; /** 15 or 6 red
 
 export interface State {
   kind: Kind; race: number; reds: number; rng: number;
-  frames: [number, number]; breaker: number; turn: number; shots: number;
+  frames: [number, number]; /** Balls potted without losing the turn. */ potted: [number, number]; breaker: number; turn: number; shots: number;
   phase: 'aim' | 'choose' | 'frame' | 'match';
   balls: Ball[]; hand: Hand;
   /** The break has not been played yet. */
@@ -58,7 +58,7 @@ export class Match {
   static start(o: Setup): Match {
     const rng = new Rng(o.seed), first = rng.int(2);
     const m = new Match({
-      kind: o.kind, race: o.race, reds: o.reds ?? 15, rng: rng.state, frames: [0, 0], breaker: first, turn: first, shots: 0, phase: 'aim', balls: [], hand: null, isBreak: true, options: [], winner: -1,
+      kind: o.kind, race: o.race, reds: o.reds ?? 15, rng: rng.state, frames: [0, 0], potted: [0, 0], breaker: first, turn: first, shots: 0, phase: 'aim', balls: [], hand: null, isBreak: true, options: [], winner: -1,
       canPush: false, fouls: [0, 0], groups: [null, null], stage: 'red', free: false, called: 0, score: [0, 0], run: 0, best: [0, 0], missed: 0, finalBlack: false,
     });
     m.rack(first);
@@ -239,6 +239,7 @@ export class Match {
       const rails = new Set(k.filter((e) => e.e === 'rail' && e.a).map((e) => e.a)).size;
       if (s.kind === 'nine') this.nine(pots.filter((p) => p), foul, rails, was, push); else this.eight(pots.filter((p) => p), foul, rails, was);
     }
+    if (s.phase === 'aim' ? s.turn === me : s.winner === me) s.potted[me] += pots.filter((p) => p).length;
     if (s.phase === 'aim' && s.turn !== me) s.run = 0;
     s.rng = this.rng.state;
   }
