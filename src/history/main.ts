@@ -3,7 +3,7 @@ import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../engine';
 import { image } from '../content/image';
 import PICTURES from 'virtual:badger';
 import * as A from './art';
-import { BUILDS, BUILD_LIST, GEAR, GEAR_LIST, HZ, TOP, upgrade, type BuildKind, type GearKind, type Mode } from './data';
+import { ARM, BUILDS, BUILD_LIST, GEAR, GEAR_LIST, HZ, TOP, upgrade, type BuildKind, type GearKind, type Mode } from './data';
 import { Stage } from './render';
 import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
@@ -21,6 +21,16 @@ let newsIn = 0;
 /** The button that chose a building must be let go before it puts it down. */
 let fresh = false;
 let mouse = false;
+/** Pressed since the last step, however short. */
+let clicked = false;
+let second = false;
+/** Where the mouse is on the page, once it has moved. A gamepad or a finger puts it out of use. */
+let point: { x: number; y: number } | null = null;
+/** Where the button went down, and for how many steps it has been held. */
+let from = { x: 0, y: 0 };
+let holding = 0;
+/** Where a finger tapped while something is in hand. */
+let tapped: { x: number; y: number } | null = null;
 
 // ---- what is kept ---------------------------------------------------------------------------------
 const last = kept('history');
@@ -39,17 +49,37 @@ const keys = new Keys<Act>(
 );
 const thumbs = new Thumbs<Act>($('pad'), $('stick'), () => sound.wake(), 46, 0.5);
 const pad = new Pad<Act>({ south: 'hit', west: 'raise', r2: 'shoot', r1: 'shoot', east: 'stop', l1: 'eat', l2: 'eat', north: 'build', left: 'left', right: 'right', up: 'up', down: 'down' }, () => screen === 'play', (lost) => {
-  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+  if (pad.active) { point = null; sound.wake(); if (touch) setTouch(false); }
   document.body.classList.toggle('gamepad', pad.active);
   pad.caps();
   if (lost && (screen === 'play' || screen === 'shop')) pause();
 });
 const menu = new Menu(pad, () => (screen === 'play' ? null : $(screen)), () => { if (screen === 'paused' || screen === 'shop') go(); else if (screen === 'done') show('title'); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); }
+function setTouch(on: boolean): void { touch = on; if (on) point = null; document.body.classList.toggle('touch', on); }
 // On the body and not on the window: an iPhone sends no touches into a frame in which only the window listens.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
-$('stage').addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { mouse = true; sound.wake(); } });
+$('stage').addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse' || screen !== 'play') return;
+  point = { x: e.clientX, y: e.clientY }; sound.wake();
+  if (e.button === 0) { mouse = clicked = true; from = point; } else if (e.button === 2) second = true;
+});
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) point = { x: e.clientX, y: e.clientY }; });
+document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preventDefault(); });
+{
+  // A short tap on the ground, beside the buttons and the stick.
+  let down: { id: number; x: number; y: number; t: number } | null = null;
+  document.body.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0], on = e.target as Element;
+    const beside = (on.id === 'stage' || on.id === 'pad') && [...document.querySelectorAll<HTMLElement>('#pad>div')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || Math.hypot(t.clientX - r.left - r.width / 2, t.clientY - r.top - r.height / 2) > r.width * 0.63; });
+    down = beside ? { id: t.identifier, x: t.clientX, y: t.clientY, t: e.timeStamp } : null;
+  }, { passive: true, capture: true });
+  document.body.addEventListener('touchend', (e) => {
+    const t = [...e.changedTouches].find((q) => q.identifier === down?.id);
+    if (t && down && e.timeStamp - down.t < 300 && Math.hypot(t.clientX - down.x, t.clientY - down.y) < 14) tapped = { x: t.clientX, y: t.clientY };
+    if (t) down = null;
+  }, { passive: true });
+}
 addEventListener('pointerup', () => { mouse = false; });
 onPress((e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') { if (e.code === 'Escape' && sim.plan) sim.choose(null); else pause(); } else if (screen === 'paused' || screen === 'shop') go(); }
@@ -76,15 +106,25 @@ function read(): Input {
   i.y = keys.axis('up', 'down') || +pad.down('down') - +pad.down('up') || pad.left.y;
   const p = thumbs.pulled;
   if (p) { const d = Math.hypot(p.dx, p.dy); if (d > 7) { const k = Math.min(1, d / 30) / d; i.x = p.dx * k; i.y = p.dy * k; } }
-  const act = down('hit') || mouse;
+  // What is pointed at: a finger that tapped, the right stick, or the mouse.
+  const { right } = pad, far = Math.hypot(right.x, right.y);
+  if (tapped && sim.plan) { i.at = stage.world(tapped.x, tapped.y); i.place = true; } else if (pad.active) { if (far > 0.25) i.at = { x: sim.me.x + right.x * ARM, y: sim.me.y + right.y * ARM }; } else if (point && !touch) i.at = stage.world(point.x, point.y);
+  tapped = null;
+  const act = down('hit') || mouse || clicked;
   if (!act) fresh = false;
   i.hit = act && !fresh;
-  i.place = !fresh && act && (hit('hit') || !acting);
+  i.place ||= !fresh && act && (hit('hit') || clicked || !acting);
+  holding = act && !fresh ? holding + 1 : 0;
+  // A press that stays, or a mouse that is drawn along, goes on building.
+  i.lay = holding > 15 || (holding > 1 && mouse && !!point && Math.hypot(point.x - from.x, point.y - from.y) > 14);
   acting = act;
+  clicked = false;
   i.shoot = down('shoot') && !sim.plan;
   // While something is in hand, the button for eating puts it away on a phone.
-  if (sim.plan && (hit('stop') || (held.has('eat') && !before.has('eat')))) { sim.choose(null); sound.play('pick'); } else i.eat = hit('eat');
-  i.up = hit('raise');
+  const putAway = !!sim.plan;
+  if (sim.plan && (hit('stop') || second || (held.has('eat') && !before.has('eat')))) { sim.choose(null); sound.play('pick'); } else i.eat = hit('eat');
+  i.up = hit('raise') || (second && !putAway);
+  second = false;
   if (hit('build')) openShop = true;
   before = held;
   keys.flush(); pad.flush();
@@ -104,6 +144,8 @@ function pick(k: BuildKind | GearKind): void {
   if (k in GEAR) { stage.events(sim.events.splice(0), sim); sound.play('built'); news(T.things[k][0]); } else sound.play('pick');
   if (screen === 'shop') go();
 }
+/** The row of buildings at the lower edge, for a mouse. */
+function bar(): void { for (const b of $('bar').children as HTMLCollectionOf<HTMLElement>) { const k = b.dataset.kind as BuildKind; b.classList.toggle('dear', !sim.can(BUILDS[k])); b.classList.toggle('on', sim.plan === k); } }
 function shop(): void {
   show('shop');
   $('s-wood').textContent = `${sim.bag.wood}`; $('s-stone').textContent = `${sim.bag.stone}`;
@@ -124,7 +166,7 @@ function show(next: Screen): void {
   document.body.classList.toggle('playing', next === 'play');
   document.body.classList.toggle('inside', next !== 'title');
   if (next === 'title') settings();
-  keys.clear(); thumbs.clear(); pad.clear(); mouse = false; before = new Set(); openShop = false;
+  keys.clear(); thumbs.clear(); pad.clear(); mouse = clicked = second = false; tapped = null; before = new Set(); openShop = false;
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); fresh = true; loop.rest(); }
 function pause(): void { show('paused'); $('on').focus(); }
@@ -133,6 +175,7 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sim = new Sim({ seed, mode, level });
   stage.reset(sim); loop.reset();
   endIn = 0; tip = 0; tipIn = 1.5; newsIn = 0;
+  point = null;
   $('news').textContent = ''; $('tip').hidden = true;
   go();
 }
@@ -167,7 +210,7 @@ function tell(): void {
     case 'starve': sound.play('no'); news(T.say.hungry); break;
     case 'night': sound.play('night'); news(T.say.night, 3.5); break;
     case 'day': sound.play('day'); news(T.say.day); break;
-    case 'howl': sound.play('howl'); break;
+    case 'howl': sound.play('howl'); news(T.say.howl, 1.4); break;
     case 'part': sound.play('part'); news(T.say.part(e.n!), 3); break;
     case 'fix': sound.play('fix'); news(T.say.fix(e.n!), 3); break;
     case 'call': sound.play('call'); news(T.say.call, 4.5); break;
@@ -194,12 +237,13 @@ function hud(dt: number): void {
   document.body.classList.toggle('raising', more);
   $('b-raise').classList.toggle('dear', more && !sim.can(upgrade(w!.kind as BuildKind, w!.level)));
   stage.hint = touch ? '↑' : pad.active ? pad.cap('west') : 'F';
+  bar();
   put('l-hit', sim.plan ? T.put : ''); put('l-eat', sim.plan ? '✕' : '');
   put('p-what', sim.plan ? T.things[sim.plan][0] : '');
   if ((newsIn -= dt) <= 0) $('news').textContent = '';
   if (sim.plan) $('tip').hidden = true;
   if ((tipIn -= dt) <= 0) {
-    const more = tip < T.tips.length && !(tip === 1 && sim.set.mode === 'endless');
+    const more = tip < T.tips.length && !(tip === 2 && sim.set.mode === 'endless');
     $('tip').hidden = !more || !!sim.plan;
     if (more) $('tip').textContent = T.tips[tip].replace('{hit}', touch ? `“${T.chop}”` : pad.active ? pad.cap('south') : T.space).replace('{eat}', hand('E', 'l1', T.eat)).replace('{build}', hand('B', 'north', T.build)).replace('{raise}', hand('F', 'west', T.raise));
     tip++;
@@ -242,6 +286,18 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
   const icon = (p: A.Pic) => { const c = document.createElement('canvas'); c.width = p.w; c.height = p.h; c.getContext('2d')!.drawImage(p.img, 0, 0); return c; };
   for (const el of document.querySelectorAll<HTMLElement>('[data-i]')) el.prepend(icon(el.dataset.i === 'tool' || el.dataset.i === 'bow' ? A.gear(el.dataset.i) : A.good(el.dataset.i as A.Good)));
   for (const k of ['crumb', 'quick', 'spit', 'cache', 'plate', 'scroll'] as A.Dino[]) $('show').append(icon(A.dino(k)[0]));
+  $('bar').replaceChildren(...BUILD_LIST.map((k, n) => {
+    const b = document.createElement('button'), key = document.createElement('kbd');
+    b.dataset.kind = k; b.tabIndex = -1; b.title = `${T.things[k][0]}: ${T.things[k][1]}`; b.setAttribute('aria-label', T.things[k][0]);
+    key.textContent = `${(n + 1) % 10}`;
+    const c = document.createElement('small');
+    for (const g of ['wood', 'stone'] as const) if (BUILDS[k][g]) { const e = document.createElement('i'); e.className = g; e.textContent = `${BUILDS[k][g]}`; c.append(e); }
+    b.append(icon(A.house(k, 1)), key, c);
+    // Without the focus, so that Space goes on putting down and does not press this again.
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => { sound.wake(); if (sim.plan === k) sim.choose(null); else pick(k); });
+    return b;
+  }));
   $('things').replaceChildren(...THINGS.map((k, n) => {
     const b = document.createElement('button');
     b.dataset.kind = k;

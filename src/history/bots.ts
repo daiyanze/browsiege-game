@@ -64,7 +64,7 @@ export class Bot {
     }
     const part = sim.parts.filter((p) => p.at === 'land').sort((a, b) => near(a, CAMP) - near(b, CAMP))[0];
     const fetched = sim.parts.length - sim.parts.filter((p) => p.at === 'land').length;
-    if (part && (!this.skill || (this.done >= [4, 7, 11][fetched] && sim.left > 38)) && me.hp > 60) { walk(part); return i; }
+    if (part && (!this.skill || (this.done >= [4, 9, 16][fetched] && sim.left > 38)) && me.hp > 60) { walk(part); return i; }
     const kind = bag.food < 4 ? 'bush' : cost && bag.stone < cost.stone ? 'rock' : 'tree';
     const node = sim.nodes.filter((n) => n.kind === kind && n.left > 0).sort((a, b) => near(a, me) + near(a, CAMP) * 0.4 - near(b, me) - near(b, CAMP) * 0.4)[0];
     if (node) { walk(node, node.r + 22); if (near(me, node) < node.r + 34) i.hit = true; }

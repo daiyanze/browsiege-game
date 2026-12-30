@@ -53,8 +53,8 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 .playing #tip,.playing.planning #plan{display:block;position:fixed;left:50%;bottom:calc(20px + var(--b));translate:-50%;padding:7px 16px;border-radius:12px;background:var(--panel);font-weight:600;text-align:center;width:max-content;max-width:88vw;pointer-events:none}
 .playing.planning #plan{color:var(--sun)}
 .touch #news:not(:empty)~#tip{display:none!important}
-.touch #plan{display:none!important}
-.touch #tip{bottom:auto!important;top:calc(134px + var(--t));font-size:14px}
+.touch #tip,.touch #plan{bottom:auto!important;top:calc(134px + var(--t));font-size:14px}.touch #news:not(:empty)~#plan{display:none!important}
+#bar{display:none}
 #pad{display:none}
 .touch.playing #pad{display:block;position:fixed;inset:calc(66px + var(--t)) 0 0;touch-action:none}
 #pad>div{position:absolute;pointer-events:none;display:grid;place-items:center;border-radius:50%;background:#1d1230b8;box-shadow:inset 0 0 0 3px #ffffff40;font-weight:900;text-align:center;line-height:1}
@@ -70,6 +70,14 @@ body:not(.raising) #b-raise{display:none!important}
 body:not(.archer) #b-shoot,.planning #b-shoot{display:none}
 #pad canvas{width:38px}#b-hit canvas{width:58px}
 .planning #b-hit canvas,.planning #b-eat canvas{display:none}#l-hit:empty,#l-eat:empty{display:none}#l-hit{font-size:18px}#l-eat{font-size:26px}
+@media(min-width:760px) and (min-height:521px){
+body.playing:not(.touch):not(.gamepad) #bar{display:flex;gap:6px;position:fixed;left:50%;bottom:calc(12px + var(--b));translate:-50%;padding:6px;border-radius:14px;background:var(--panel)}
+body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(--b))}
+}
+#bar button{position:relative;width:58px;height:68px;border-radius:9px;background:#4a3570;display:grid;grid-template-rows:1fr 17px;place-items:center;padding:4px 2px 3px}
+#bar button:hover{background:#5d4590}#bar .dear{opacity:.45}#bar .on{background:var(--sun);color:var(--ink)}
+#bar canvas{max-width:44px;max-height:40px}#bar kbd{position:absolute;left:3px;top:3px;font-size:11px;min-width:1.4em;padding:0 3px}
+#bar small{display:flex;gap:5px;font-size:11px;white-space:nowrap;font-weight:900;line-height:1}#bar small i::before{content:"";display:inline-block;width:7px;height:7px;margin-right:2px;border-radius:2px;background:#d9a468;box-shadow:0 0 0 1px var(--ink)}#bar small .stone::before{background:#bcb8d8}
 /* ---- what to build ---- */
 #shut{position:fixed;right:calc(14px + var(--r));top:calc(12px + var(--t));min-height:46px;padding:0 16px}#shop h2{max-width:calc(100% - 190px);font-size:clamp(22px,5vmin,44px)}
 #have{display:flex;gap:18px;font-weight:900;font-size:19px}#have span{display:flex;align-items:center;gap:6px}#have canvas{width:28px}
@@ -86,7 +94,7 @@ body:not(.archer) #b-shoot,.planning #b-shoot{display:none}
 #shop h2{justify-self:start;text-align:left;font-size:22px;max-width:calc(100% - 128px);min-height:44px;align-content:center}
 #mid{top:calc(64px + var(--t))!important;font-size:15px;padding:5px 14px}#goal{font-size:13px}
 #me{width:148px;padding:7px 9px;font-size:12px}#me u{height:11px}#bag{gap:8px;padding:0 9px;font-size:14px}#bag canvas{width:20px}
-.playing #news:not(:empty){top:calc(122px + var(--t));font-size:16px}.touch #tip{top:calc(122px + var(--t))}
+.playing #news:not(:empty){top:calc(122px + var(--t));font-size:16px}.touch #tip,.touch #plan{top:calc(122px + var(--t))}
 .touch.playing #pad{inset:calc(116px + var(--t)) 0 0}
 #show{gap:4px}#show canvas{zoom:.75}
 }
@@ -96,9 +104,9 @@ body:not(.archer) #b-shoot,.planning #b-shoot{display:none}
 @media(max-height:520px){
 .panel{gap:9px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title #show,#title .keys{display:none}h1{font-size:30px}#title p{font-size:14px}#about{min-height:0}#set{gap:8px;width:min(560px,100%)}
 .picks button{min-height:44px}.big,.plain{min-height:46px}#shop>p{display:none}#things{gap:7px;grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}#things button{min-height:56px;padding:4px 10px}.pic canvas{max-height:42px}
-.playing #news:not(:empty){top:calc(76px + var(--t));font-size:15px}.touch #tip{top:calc(110px + var(--t))}
+.playing #news:not(:empty){top:calc(76px + var(--t));font-size:15px}.touch #tip,.touch #plan{top:calc(110px + var(--t))}
 }
-@media(max-height:520px) and (max-width:900px){.playing #news:not(:empty),.touch #tip{top:calc(118px + var(--t))!important}.touch #tip{max-width:42vw;left:45%;font-size:13px;line-height:1.25}}
+@media(max-height:520px) and (max-width:900px){.playing #news:not(:empty),.touch #tip,.touch #plan{top:calc(118px + var(--t))!important}.touch #tip,.touch #plan{max-width:42vw;left:45%;font-size:13px;line-height:1.25}}
 @media(max-height:330px){#about{display:none}h1{font-size:26px}}
 </style>
 </head>
@@ -110,7 +118,8 @@ body:not(.archer) #b-shoot,.planning #b-shoot{display:none}
   <div id="bag"><span data-i="wood"><i id="wood"></i></span><span data-i="stone"><i id="stone"></i></span><span data-i="food"><i id="food"></i></span></div>
 </div>
 <div id="news" role="status"></div><div id="tip" hidden></div>
-<div id="plan"><b id="p-what"></b> · <span class="pc"><kbd data-t="space"></kbd> <i data-t="put"></i> · <kbd>X</kbd> <i data-t="stop"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="put"></i> · <kbd data-cap="east"></kbd> <i data-t="stop"></i></span></div>
+<div id="bar"></div>
+<div id="plan"><b id="p-what"></b> · <span class="pc"><kbd data-t="left"></kbd> <kbd data-t="space"></kbd> <i data-t="put"></i> · <kbd data-t="right"></kbd> <kbd>X</kbd> <i data-t="stop"></i></span><span class="ph" data-t="tap"></span><span class="gp"><kbd data-cap="rstick"></kbd> <kbd data-cap="south"></kbd> <i data-t="put"></i> · <kbd data-cap="east"></kbd> <i data-t="stop"></i></span></div>
 <div id="pad"><div id="stick"><i></i></div><div id="b-hit" data-b="hit" data-i="tool"><span id="l-hit"></span></div><div id="b-shoot" data-b="shoot" data-i="bow"></div><div id="b-eat" data-b="eat" data-i="food"><span id="l-eat"></span></div><div id="b-raise" data-b="raise">↑</div><div id="b-build" data-b="build" data-t="build"></div></div>
 <button id="pause" data-l="pause"></button>
 <main id="title" class="panel">

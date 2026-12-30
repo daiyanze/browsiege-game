@@ -1,7 +1,7 @@
 // Draws the island. The ground is made once, small, and drawn large, so that its pixels match those of the figures.
 import { Bits, Camera, fillWindow, words } from '../engine';
 import * as A from './art';
-import { BUILDS, BUILD_LIST, CATAPULT, CELL, DINOS, FAN, FIRE, H, MENDER, TOP, TURRET, W, upgrade, type BuildKind } from './data';
+import { ARM, BUILDS, BUILD_LIST, CATAPULT, CELL, DINOS, FAN, FIRE, H, MENDER, TOP, TURRET, W, upgrade, type BuildKind } from './data';
 import { RAFT, SAND, shore } from './land';
 import type { Beast, Event, Sim } from './sim';
 import { T } from './words';
@@ -112,9 +112,12 @@ export class Stage {
     g.setTransform(s, 0, 0, s, Math.round(cam.ox + jx), Math.round(cam.oy + jy));
     this.bits.draw(g, dt);
     for (const b of sim.beasts) if (b.kind === 'cache') { this.bar(b.x, b.y - 128, 90, b.hp / b.top, '#e8506a'); words(g, T.boss, b.x, b.y - 140, 12, '#ffb0ba', INK); }
+    for (const b of sim.beasts) if (b.warn > 0 && b.mood === 'calm') words(g, '!', b.x, b.y - (DINOS[b.kind].flies ? 74 : 52), 26, '#ff7a8c', INK);
     this.level(sim);
     this.arrows(sim, mx, my);
   }
+  /** What lies under a point of the page. */
+  world(x: number, y: number): { x: number; y: number } { return { x: (x * this.d - this.cam.ox) / this.cam.scale, y: (y * this.d - this.cam.oy) / this.cam.scale }; }
   /** What the player presses to upgrade, or empty where nothing is said about it. */
   hint = '';
   /** Over the building in front of the player: what it is and what the next level costs. */
@@ -160,6 +163,7 @@ export class Stage {
     const { g, pics } = this, kind = sim.plan!, p = sim.ahead(), ok = sim.fits(p) && sim.can(BUILDS[kind]);
     g.fillStyle = ok ? '#5cf08a55' : '#e8506a66'; g.fillRect(p.x - CELL / 2, p.y - CELL / 2, CELL, CELL);
     g.strokeStyle = ok ? '#c9ffd8' : '#ffb0ba'; g.lineWidth = 2; g.strokeRect(p.x - CELL / 2 + 1, p.y - CELL / 2 + 1, CELL - 2, CELL - 2);
+    if (sim.aim) { g.strokeStyle = '#ffd35c50'; g.beginPath(); g.arc(sim.me.x, sim.me.y, ARM + 20, 0, 7); g.stroke(); }
     const r = RANGE[kind];
     if (r) { g.strokeStyle = '#fff6df80'; g.setLineDash([8, 7]); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke(); g.setLineDash([]); }
     const q = pics.houses[kind][0][0];

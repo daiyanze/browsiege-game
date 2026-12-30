@@ -1,11 +1,16 @@
 // The rules of the island, in fixed steps and without a page, so that tests can play them.
 import { Rng } from '../engine';
 import type { Dino } from './art';
-import { BOSS_EVERY, BUILDS, CALL, CALL_BOSS, CATAPULT, CELL, DAY, DINOS, FAN, FIRE, FULL, GEAR, H, HERDS, HZ, LEVELS, MAKES, MAST_HP, ME, MEAL, MENDER, NIGHT, POWER, RAIDERS, SPIKES, TOP, TOUGH, TURRET, W, pack, upgrade, type BuildKind, type Cost, type GearKind, type Mode } from './data';
+import { ARM, BOSS_EVERY, BUILDS, CALL, CALL_BOSS, CATAPULT, CELL, DAY, DINOS, FAN, FIRE, FIRST, FULL, GEAR, H, HERDS, HZ, LEASH, LEVELS, MAKES, MAST_HP, ME, MEAL, MENDER, NIGHT, PEACE, POWER, RAIDERS, SPIKES, TOP, TOUGH, TURRET, W, WARN, pack, upgrade, type BuildKind, type Cost, type GearKind, type Mode } from './data';
 import { CAMP, SAND, shore, spot } from './land';
 
-export interface Input { x: number; y: number; hit: boolean; shoot: boolean; eat: boolean; place: boolean; up: boolean }
-export const idle = (): Input => ({ x: 0, y: 0, hit: false, shoot: false, eat: false, place: false, up: false });
+export interface Input { x: number; y: number; hit: boolean; shoot: boolean; eat: boolean; place: boolean; up: boolean;
+  /** Where the mouse, a finger or the right stick points, or null when what is in front of the player counts. */
+  at: { x: number; y: number } | null;
+  /** Goes on putting down as long as it is held. */
+  lay: boolean;
+}
+export const idle = (): Input => ({ x: 0, y: 0, hit: false, shoot: false, eat: false, place: false, up: false, at: null, lay: false });
 export type NodeKind = 'tree' | 'rock' | 'bush';
 export interface Node { id: number; kind: NodeKind; x: number; y: number; r: number; left: number; back: number; look: number }
 export interface Build { id: number; kind: BuildKind | 'mast'; x: number; y: number; hp: number; max: number; wait: number; level: number }
@@ -13,6 +18,8 @@ export interface Beast {
   id: number; kind: Dino; x: number; y: number; hp: number; top: number; face: 1 | -1; a: number; wait: number; think: number;
   /** calm: walks about its home. hunt: after somebody. run: away. */
   mood: 'calm' | 'hunt' | 'run'; home: { x: number; y: number }; raid: boolean; atMast: boolean; bite: number; hurt: number; moving: boolean; guard: boolean;
+  /** Seconds until it comes, after it has seen somebody by day. */
+  warn: number;
 }
 export interface Shot { x: number; y: number; vx: number; vy: number; left: number; hit: number; kind: 'arrow' | 'stone' | 'spit'; of: number }
 export interface Part { x: number; y: number; at: 'land' | 'hand' | 'mast' }
@@ -28,7 +35,7 @@ const BACK: Record<NodeKind, number> = { tree: 110, rock: 120, bush: 60 };
 
 export class Sim {
   me = { x: CAMP.x + 60, y: CAMP.y + 30, hp: ME.hp, full: 100, a: 0, face: 1 as 1 | -1, wait: 0, swing: 0, hurt: 0, moving: false, eatWait: 0 };
-  bag = { wood: 6, stone: 2, food: 2 };
+  bag = { wood: 14, stone: 6, food: 2 };
   gear: Record<GearKind, boolean> = { tool: false, bow: false, coat: false };
   nodes: Node[] = [];
   builds: Build[] = [];
@@ -40,13 +47,15 @@ export class Sim {
   day = 1;
   dark = false;
   /** Seconds until day or night is over. */
-  left = DAY;
+  left = FIRST;
   /** Seconds until help is there, or -1 while nobody was called. */
   call = -1;
   phase: 'play' | 'won' | 'lost' = 'play';
   kills = 0;
   /** What is about to be put up. */
   plan: BuildKind | null = null;
+  aim: Input['at'] = null;
+  private was: Input['at'] = null;
   events: Event[] = [];
   private rng: Rng;
   private ids = 1;
@@ -62,7 +71,7 @@ export class Sim {
       [1.02, 1.5, 1.98].forEach((a, i) => {
         const p = spot(Math.PI * (a + this.span(-0.05, 0.05)), this.span(0.66, 0.76));
         this.parts.push({ ...p, at: 'land' });
-        const [kind, n] = ([['quick', 3], ['tank', 1], ['spit', 2]] as [Dino, number][])[i];
+        const [kind, n] = ([['quick', 3], ['crumb', 4], ['spit', 2]] as [Dino, number][])[i];
         for (let k = 0; k < n; k++) this.beast(kind, p.x + this.span(-60, 60), p.y + this.span(-50, 50), { guard: true });
       });
     }
@@ -81,11 +90,11 @@ export class Sim {
   private stray(kind: Dino): void {
     for (let i = 0; i < 60; i++) {
       const p = spot(this.span(0, Math.PI * 2), Math.sqrt(this.span(0.02, 0.6)));
-      if (near(p, CAMP) > (DINOS[kind].sees ? 620 : 300) && near(p, this.me) > 480) { this.beast(kind, p.x, p.y); return; }
+      if (near(p, CAMP) > (DINOS[kind].bite ? PEACE : 300) && near(p, this.me) > 480) { this.beast(kind, p.x, p.y); return; }
     }
   }
   beast(kind: Dino, x: number, y: number, more: Partial<Beast> = {}): Beast {
-    const b: Beast = { id: this.ids++, kind, x, y, hp: DINOS[kind].hp, top: 0, face: 1, a: this.span(0, 6), wait: 0, think: 0, mood: 'calm', home: { x, y }, raid: false, atMast: false, bite: 0, hurt: 0, moving: false, guard: false, ...more };
+    const b: Beast = { id: this.ids++, kind, x, y, hp: DINOS[kind].hp, top: 0, face: 1, a: this.span(0, 6), wait: 0, think: 0, mood: 'calm', home: { x, y }, raid: false, atMast: false, bite: 0, hurt: 0, moving: false, guard: false, warn: 0, ...more };
     b.top = b.hp;
     this.beasts.push(b);
     return b;
@@ -108,14 +117,26 @@ export class Sim {
     this.plan = what as BuildKind;
     return true;
   }
-  /** The cell in front of the player. */
-  ahead(): { x: number; y: number } { return { x: this.snap(this.me.x + Math.cos(this.me.a) * 44), y: this.snap(this.me.y + Math.sin(this.me.a) * 44) }; }
+  /** The cell that is pointed at, as far as the arm goes, or the one in front of the player. */
+  private cell(): { x: number; y: number } {
+    const m = this.me, t = this.aim;
+    if (!t) return { x: this.snap(m.x + Math.cos(m.a) * 44), y: this.snap(m.y + Math.sin(m.a) * 44) };
+    const k = Math.min(1, ARM / Math.max(1, near(t, m)));
+    return { x: this.snap(m.x + (t.x - m.x) * k), y: this.snap(m.y + (t.y - m.y) * k) };
+  }
+  /** Where a building would go. Without a pointer it is the free cell closest to the one in front, so that nobody has to shuffle about. */
+  ahead(): { x: number; y: number } {
+    const p = this.cell();
+    if (this.aim || this.fits(p)) return p;
+    const all: { x: number; y: number }[] = [];
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) all.push({ x: p.x + i * CELL, y: p.y + j * CELL });
+    return all.sort((a, b) => near(a, p) - near(b, p) || near(a, this.me) - near(b, this.me)).find((q) => this.fits(q)) ?? p;
+  }
   fits(p: { x: number; y: number }): boolean {
     return shore(p.x, p.y) < 0.95 && !this.builds.some((b) => Math.abs(b.x - p.x) < CELL - 1 && Math.abs(b.y - p.y) < CELL - 1) && !this.nodes.some((n) => n.left > 0 && near(n, p) < n.r + 16) && !this.beasts.some((b) => near(b, p) < DINOS[b.kind].r + 14);
   }
-  private place(): void {
+  private place(p = this.ahead()): void {
     const kind = this.plan!;
-    const p = this.ahead();
     if (!this.can(BUILDS[kind]) || !this.fits(p)) return this.say({ e: 'poor', ...p });
     this.pay(BUILDS[kind]);
     this.builds.push({ id: this.ids++, kind, ...p, hp: BUILDS[kind].hp, max: BUILDS[kind].hp, wait: MAKES[kind]?.[1] ?? 0, level: 1 });
@@ -123,8 +144,22 @@ export class Sim {
     if (!this.can(BUILDS[kind])) this.plan = null;
   }
 
-  /** The building in front of the player that an upgrade would go to. */
+  /** While the button is held, every free cell that is passed gets one. */
+  private lay(): void {
+    const to = this.aim, from = to && this.was;
+    const n = to && from ? Math.min(40, Math.ceil(near(from, to) / 20)) : 1;
+    for (let k = 1; k <= n && this.plan; k++) {
+      if (to && from) this.aim = { x: from.x + ((to.x - from.x) * k) / n, y: from.y + ((to.y - from.y) * k) / n };
+      const p = this.cell();
+      if (this.fits(p)) this.place(p);
+    }
+    this.aim = to;
+  }
+
+  /** The building an upgrade would go to: the one that is pointed at, else the one in front of the player. */
   facing(): Build | undefined {
+    const t = this.aim, over = t && this.builds.filter((b) => b.kind !== 'mast' && Math.abs(b.x - t.x) <= 20 && t.y > b.y - 34 && t.y < b.y + 22 && near(b, this.me) < ARM + 20).sort((a, b) => near(a, t) - near(b, t))[0];
+    if (over) return over;
     const m = this.me, x = m.x + Math.cos(m.a) * 26, y = m.y + Math.sin(m.a) * 26;
     return this.builds.filter((b) => b.kind !== 'mast' && near(b, m) < 62).sort((a, b) => near(a, { x, y }) - near(b, { x, y }))[0];
   }
@@ -145,6 +180,8 @@ export class Sim {
     this.events = [];
     if (this.phase !== 'play') return;
     this.tick++;
+    this.was = this.aim;
+    this.aim = i.at;
     const dt = 1 / HZ;
     this.clock(dt);
     this.player(i, dt);
@@ -233,7 +270,7 @@ export class Sim {
       else if (m.full > 96 && m.hp > ME.hp - 3) this.say({ e: 'full' });
       else { this.bag.food--; m.full = Math.min(100, m.full + MEAL.fill); m.hp = Math.min(ME.hp, m.hp + MEAL.heal); this.say({ e: 'eat' }); }
     }
-    if (this.plan) { if (i.place) this.place(); } else if (i.hit && m.wait <= 0) this.swing();
+    if (this.plan) { if (i.place) this.place(); else if (i.lay) this.lay(); } else if (i.hit && m.wait <= 0) this.swing();
     if (i.up && !this.plan) this.raise();
     if (i.shoot && this.gear.bow && m.wait <= 0) this.shoot();
     for (const p of this.parts) if (p.at === 'land' && near(p, m) < 30) { p.at = 'hand'; this.say({ e: 'part', n: this.parts.filter((q) => q.at !== 'land').length }); }
@@ -301,7 +338,7 @@ export class Sim {
   private harm(b: Beast, n: number, close: boolean): void {
     if (b.hp <= 0) return;
     b.hp -= n; b.hurt = 0.15;
-    if (DINOS[b.kind].shy) { b.mood = 'run'; b.think = 4; } else if (b.mood !== 'run' || !b.raid) b.mood = 'hunt';
+    if (!DINOS[b.kind].bite) { b.mood = 'run'; b.think = 4; } else if (b.mood !== 'run' || !b.raid) b.mood = 'hunt';
     if (close && DINOS[b.kind].r < 15) { const a = Math.atan2(b.y - this.me.y, b.x - this.me.x); this.move(b, DINOS[b.kind].r, Math.cos(a) * 14, Math.sin(a) * 14, true); }
     if (b.hp > 0) return this.say({ e: 'thud', x: b.x, y: b.y, n });
     this.kills++;
@@ -341,11 +378,21 @@ export class Sim {
   private live(b: Beast, dt: number): void {
     const k = DINOS[b.kind];
     const m = this.me;
+    if (!k.bite && b.mood === 'hunt') b.mood = 'calm';
     b.wait -= dt; b.bite -= dt; b.hurt -= dt; b.think -= dt;
     b.moving = false;
     if (b.hp <= 0) return;
     if (b.mood === 'calm') {
-      if (k.sees && near(b, m) < k.sees || (b.guard && near(b, m) < 135)) { b.mood = 'hunt'; this.say({ e: 'howl' }); }
+      if (b.warn > 0) {
+        this.turn(b, m.x - b.x);
+        if ((b.warn -= dt) <= 0) { if (near(b, m) < k.sees * 1.3) b.mood = 'hunt'; b.think = 0; }
+        return;
+      }
+      // On the first day they do not look very hard, and only a few come at once.
+      const sees = k.sees * (this.day === 1 && !this.dark ? 0.7 : 1);
+      if (k.bite && b.wait <= 0 && near(b, m) < sees && (b.guard || this.beasts.filter((q) => q.mood !== 'run' && !q.raid && !q.guard && (q.warn > 0 || q.mood === 'hunt')).length < LEVELS[this.set.level].chase)) { b.warn = WARN; this.say({ e: 'howl' }); return; }
+      // Back home first, and at a good pace.
+      if (near(b, b.home) > 200) return void this.go(b, Math.atan2(b.home.y - b.y, b.home.x - b.x), k.speed * 0.8, dt);
       if (b.think <= 0) { b.think = this.span(1.5, 5); b.a = near(b, b.home) > 140 ? Math.atan2(b.home.y - b.y, b.home.x - b.x) : this.span(0, Math.PI * 2); }
       // Walks for the first part of each thought and stands for the rest.
       if (b.think > 1.8) this.go(b, b.a, k.speed * 0.45, dt);
@@ -357,7 +404,7 @@ export class Sim {
       return;
     }
     // Those that only live here give up in the end.
-    if (!b.raid && near(b, m) > (b.guard ? 300 : 420)) { b.mood = 'calm'; if (!b.guard) b.home = { x: b.x, y: b.y }; return; }
+    if (!b.raid && (near(b, m) > 300 || near(b, b.home) > LEASH)) { b.mood = 'calm'; b.wait = 5; return; }
     const mast = b.atMast ? this.builds.find((w) => w.kind === 'mast') : undefined;
     const goal: { x: number; y: number } = mast && near(b, m) > (b.kind === 'cache' ? 70 : 110) ? mast : m;
     const far = near(b, goal);
@@ -372,8 +419,7 @@ export class Sim {
       if (w.kind === 'fire' && k.r < 15 && near(w, b) < FIRE.r) lit = Math.min(lit, FIRE.slow);
       if (w.kind === 'fan' && near(w, b) < FAN.r) lit = Math.min(lit, b.kind === 'cache' ? (1 + FAN.slow[w.level - 1]) / 2 : FAN.slow[w.level - 1]);
     }
-    const rush = b.kind === 'horn' ? 2.3 : 1;
-    const hit = this.go(b, Math.atan2(goal.y - b.y, goal.x - b.x), k.speed * lit * rush, dt);
+    const hit = this.go(b, Math.atan2(goal.y - b.y, goal.x - b.x), k.speed * lit, dt);
     if (hit && b.wait <= 0) {
       b.wait = k.every; b.bite = 0.3;
       this.gnaw(hit, k.bite * this.fierce() * (k.smash ?? 1));

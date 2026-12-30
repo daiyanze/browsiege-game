@@ -6,6 +6,8 @@ export const W = 2600;
 export const H = 2000;
 export const CELL = 40;
 export const DAY = 70;
+/** The first day is longer, for whoever does not know the island yet. */
+export const FIRST = 110;
 export const NIGHT = 45;
 /** How long the mast has to stand once it calls, and when the big one hears it. */
 export const CALL = 90;
@@ -42,6 +44,13 @@ export const BUILD_LIST = Object.keys(BUILDS) as BuildKind[];
 export const GEAR_LIST = Object.keys(GEAR) as GearKind[];
 
 export const ME = { speed: 132, r: 11, hp: 100, reach: 40, hit: 10, better: 17, every: 0.4, arrow: 15, bowEvery: 0.55, bowFar: 330, coat: 0.65 };
+/** How far from the player a building can be put up or upgraded with the mouse, a finger or the right stick. */
+export const ARM = 260;
+/** By day a meat eater stands still for so many seconds before it comes, and goes home when it is this far from there. */
+export const WARN = 1.1;
+export const LEASH = 340;
+/** No meat eater lives closer to the camp than this. */
+export const PEACE = 760;
 /** A full stomach lasts this many seconds. */
 export const FULL = 250;
 export const MEAL = { fill: 22, heal: 5 };
@@ -54,23 +63,25 @@ export const FAN = { r: 130, slow: [0.68, 0.55, 0.42] };
 export const MENDER = { r: 150, hp: 5 };
 export const SPIKES = { hit: 26, wear: 9 };
 
-export const DINOS: Record<Dino, { hp: number; speed: number; r: number; bite: number; every: number; food: number; sees: number; smash?: number; flies?: true; shy?: true; spits?: number; shell?: number }> = {
-  scroll: { hp: 70, speed: 46, r: 26, bite: 0, every: 9, food: 7, sees: 0, shy: true },
+/** Those with `bite` eat meat: only they come after the player and only they come at night. The others run when they are hit. */
+export const DINOS: Record<Dino, { hp: number; speed: number; r: number; bite: number; every: number; food: number; sees: number; smash?: number; flies?: true; spits?: number; shell?: number }> = {
+  scroll: { hp: 70, speed: 46, r: 26, bite: 0, every: 9, food: 7, sees: 0 },
   quick: { hp: 28, speed: 112, r: 13, bite: 7, every: 0.95, food: 2, sees: 150 },
-  horn: { hp: 120, speed: 52, r: 23, bite: 20, every: 1.3, food: 6, sees: 0 },
+  horn: { hp: 120, speed: 52, r: 23, bite: 0, every: 9, food: 6, sees: 0 },
   crumb: { hp: 11, speed: 128, r: 8, bite: 3, every: 0.8, food: 1, sees: 120 },
-  plate: { hp: 95, speed: 40, r: 25, bite: 14, every: 1.4, food: 7, sees: 0 },
-  dome: { hp: 60, speed: 88, r: 16, bite: 11, every: 1.2, food: 3, sees: 110, smash: 2.4 },
+  plate: { hp: 95, speed: 40, r: 25, bite: 0, every: 9, food: 7, sees: 0 },
+  dome: { hp: 60, speed: 88, r: 16, bite: 0, every: 9, food: 3, sees: 0 },
   flip: { hp: 24, speed: 122, r: 14, bite: 6, every: 1.1, food: 2, sees: 130, flies: true },
   spit: { hp: 40, speed: 72, r: 16, bite: 8, every: 2, food: 3, sees: 190, spits: 185 },
-  tank: { hp: 170, speed: 42, r: 24, bite: 17, every: 1.6, food: 8, sees: 90, smash: 1.8, shell: 0.45 },
+  tank: { hp: 170, speed: 42, r: 24, bite: 0, every: 9, food: 8, sees: 0, shell: 0.45 },
   cache: { hp: 700, speed: 66, r: 34, bite: 27, every: 1.5, food: 20, sees: 9999, smash: 2.2 },
 };
 /** Who lives on the island by day, and how many of each. */
 export const HERDS: [Dino, number][] = [['scroll', 11], ['plate', 7], ['horn', 6], ['quick', 9], ['crumb', 12], ['dome', 4], ['flip', 5], ['spit', 3], ['tank', 2]];
 /** Who comes at night: from which night on, and how often compared with the others. */
-export const RAIDERS: [Dino, from: number, share: number][] = [['quick', 1, 5], ['crumb', 1, 4], ['flip', 2, 2], ['dome', 2, 2], ['spit', 3, 2], ['tank', 4, 1], ['horn', 4, 1]];
-export const LEVELS = [{ bite: 0.65, many: 0.7 }, { bite: 1, many: 1 }, { bite: 1.5, many: 1.5 }];
+export const RAIDERS: [Dino, from: number, share: number][] = [['quick', 1, 5], ['crumb', 1, 4], ['flip', 2, 2], ['spit', 3, 2]];
+/** `chase`: how many come after the player at once by day, besides those that guard a part. */
+export const LEVELS = [{ bite: 0.65, many: 0.7, chase: 1 }, { bite: 1, many: 1, chase: 2 }, { bite: 1.5, many: 1.5, chase: 3 }];
 export const MAST_HP = 420;
 
 /** How many come in a night. */
