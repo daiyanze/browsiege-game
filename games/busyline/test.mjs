@@ -446,6 +446,7 @@ if (only !== 'rules') {
   check('whoever is down chooses again', await page.isVisible('#where') && /秒后|上场/.test(await page.textContent('#enter')));
   await get(() => { window.busyline.sim.s.traffic[1] = 0.001; window.busyline.sim.s.posts.forEach((q) => { q.team = 0; q.own = 1; }); });
   await until(() => !document.getElementById('done').hidden);
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'busyline' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   check('the end says who won', await page.textContent('#done h2') === '你们赢了' && await page.locator('#table td.me').count() === 1);
   await page.close();
   }

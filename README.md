@@ -153,10 +153,12 @@ bun games/city/test/tide-new.mjs     # 第二批角色的绝活和第二批怪�
 bun games/city/test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 bun games/city/test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 bun games/city/test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+bun lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
-bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；不写代号跑全部，先跑 bun build.mjs --all
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
+bun test/scores.mjs       # 记分牌的记录，不用先构建
+bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/engine.mjs       # 谁能引用谁，每款游戏的文件齐不齐。引擎自己的检查在它的仓库里
 bun games/city/test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 bun games/city/tools/make-packs.mjs && bun games/city/test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
@@ -177,13 +179,14 @@ games/<代号>/
   tools/        平衡脚本、宣传片、画图
 games/city/     开放世界和弹窗潮（同一个程序），带语言、Mod、美术包和试玩页
 shared/         两款以上要用的：转交引擎、名单和文字、角色的图、画角色的脚本
+lobby/          游戏大厅，从这里打开每一款，见 lobby/README.md
 extension/      Chrome 插件的外壳：后台脚本、设置页、图标
 app/ desktop/   手机 App 和电脑程序
 test/ tools/    跨游戏的测试，打包、发布、自动对打、新旧对照
 dist/           全部构建结果，一款一个文件夹
 ```
 
-- 谁能引用谁：游戏只引用自己和 `shared/`，`shared/` 不引用任何游戏，`extension/` 只引用 `games/city/` 和 `shared/`。`bun test/engine.mjs` 会检查每一款。“占线”借用“撤离 404”和“拆包”的五个文件是以前留下的，名单在那个测试里，只减不增。
+- 谁能引用谁：游戏只引用自己和 `shared/`，`shared/` 不引用任何游戏，`lobby/` 只引用 `shared/`，`extension/` 只引用 `games/city/` 和 `shared/`。`bun test/engine.mjs` 会检查每一款。“占线”借用“撤离 404”和“拆包”的五个文件是以前留下的，名单在那个测试里，只减不增。
 - 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，要进 App 就在 `app/games.json` 加一条，再在下面的表里加一行。
 - 命令都在仓库根目录跑，代码里的路径也从根目录算起。
 
@@ -285,6 +288,15 @@ bun run auto --list             # 游戏的编号
 - 加一款游戏：写 `games/<代号>/tools/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
 - 弹窗潮的电脑玩家在 `games/city/tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `games/city/tools/player.js`，只走路不开车。
 - 各游戏自己的脚本照旧能单独跑，参数见各款的 README。
+
+### 记分牌
+
+所有游戏共用一份历史和战绩（Grant 2026-12-30 要求），代码在 `shared/content/scores.ts`，测试是 `bun test/scores.mjs`，界面在大厅（`lobby/src/board.ts`）。新游戏从第一版就要记。
+
+- 一局打完时调用一次 `scored({ g, r, u, n, m, s, h })`：游戏编号（同 `lobby/games.json`）、结果 `won`/`lost`/`draw`/`done`（同屏双人这类没有输赢的用 `done`）、成绩的单位和数字、地图或长度（不同的不互相比最好）、用了几秒、角色。只有 `g` 和 `r` 必填。
+- 不存文字，只存单位和数字，显示时再按语言拼：`score` [我方, 对方]、`place` [第几, 共几]、`wave`、`level`、`points`、`time`（秒）、`moves`。要加单位就改 `Unit`，并给大厅的五种语言加 `u_…`。
+- 中途退出不记，带 Mod 的局不记。赢了以后还能接着玩的（弹窗潮无尽），再调用时带上第一次返回的编号，那一局改成新数字，不多算一局。
+- 存档键 `scores`，留最近 200 局，总数一直累计。沙盒里和别人的网页上写不了，还没有代存。
 
 ### 字节币
 

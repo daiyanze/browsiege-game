@@ -23,6 +23,8 @@ export interface PlayOptions {
   onReady?: (mod: { id: string | null; version: string; name: string }) => void;
   onError?: (text: string, fatal: boolean) => void;
   debug?: boolean;
+  /** A script that runs in the frame before everything else. Our own only, never one from a mod. */
+  before?: string;
 }
 
 /** What one message may bring at the most. */
@@ -32,12 +34,12 @@ const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsaf
 /** Text that may stand inside a <script> of a page. */
 const inScript = (js: string): string => js.replace(/<(?=\/script|!--|script)/gi, '\\x3c');
 
-function page(level: string, config: FrameConfig): string {
+function page(level: string, config: FrameConfig, before = ''): string {
   // Longest first, and functions as replacements, because data may contain $.
   const body = level.replace(/((?:src="|url\())([\w/-]+\.(?:svg|woff2))/g, (_, before: string, f: string) => before + FILES[f]);
   const json = JSON.stringify(config).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => (c === '\u2028' ? '\\u2028' : '\\u2029'));
   return body
-    .replace('<head>', () => `<head><meta http-equiv="Content-Security-Policy" content="${POLICY}"><script>browsiegeFrame=${json}</script>`)
+    .replace('<head>', () => `<head><meta http-equiv="Content-Security-Policy" content="${POLICY}"><script>browsiegeFrame=${json}</script>${before && `<script>${inScript(before)}</script>`}`)
     .replace('</body>', () => `<script>${inScript(GAME)}</script></body>`);
 }
 
@@ -95,7 +97,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
   frame.style.cssText = 'position:absolute;left:0;top:0;border:0;transform-origin:0 0';
   frame.srcdoc = page(LEVELS[touch ? 'touch' : 'keys'][lang], {
     lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, debug: !!o.debug, coins: coins(),
-  });
+  }, o.before);
 
   // Keys go to the frame that has the focus. A thumb needs none.
   const focus = () => void (touch || frame.focus());

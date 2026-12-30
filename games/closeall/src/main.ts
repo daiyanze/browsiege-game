@@ -5,6 +5,7 @@ import { BACK, BAG, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
 import { Stage, itemIcon, load, picture } from './render';
 import { Sim, type Input } from './sim';
 import { T, forPad, plain } from './words';
+import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -125,6 +126,7 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   go();
 }
 function finish(): void {
+  scored({ g: 'closeall', r: sim.s.over === 'won' ? 'won' : 'lost', u: 'time', n: [Math.round(sim.s.tick / HZ)], m: String(level), s: sim.s.tick / HZ, h: hero });
   const s = sim.s;
   const won = s.over === 'won';
   const secs = Math.round(s.tick / HZ);

@@ -108,6 +108,8 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
   }
   private draw(): void {
     if (!this.root.clientWidth || !this.seats.length) return;
+    // Measured while the page was still hidden: again at the next frame.
+    { const f = this.box('#felt'); if (!f.w || !f.h) { this.boxes.clear(); this.stale = true; return; } }
     this.stale = false;
     const x = this.open(this.under), W = this.root.clientWidth, H = this.root.clientHeight, d = Math.min(2, devicePixelRatio || 1), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
     if (this.floorKey !== key) {

@@ -13,6 +13,7 @@ import { TEAM_COLOR, canvas, colorOf, figure, plan } from './paint';
 import { Event, Input, Pack, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
 import { LANG, SIGNS, T, forPad, gun as wordsOf, plain, withCars } from './words';
+import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
@@ -177,6 +178,7 @@ function resume(): void {
   stage.focus();
 }
 function finish(): void {
+  scored({ g: 'busyline', r: sim.s.over === 0 ? 'won' : 'lost', u: 'score', n: sim.s.traffic.map(Math.ceil), s: sim.s.tick * DT });
   state = 'done';
   letGo();
   body.classList.remove('fighting', 'choosing');

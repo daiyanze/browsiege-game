@@ -11,6 +11,7 @@ import { View, type Look, type Place } from './draw';
 import { Sim, ramOf, roomOf, sellFor, waveOf, worthOf, type Ev, type Order, type Pet } from './sim';
 import { newSound, type Sound } from './sound';
 import { T } from './words';
+import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -447,6 +448,7 @@ function mute(): void { sound.muted = !sound.muted; loudness(); }
 function loudness(): void { for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
 function score(): void { const k = kept('legion'); text('best', T.best(Number(k.won) || 0, Number(k.of) || 0)); }
 function finish(): void {
+  scored({ g: 'legion', r: sim.s.won === sim.f.team(ME) ? 'won' : 'lost', s: sim.s.tick / HZ });
   mode = 'done';
   const won = sim.s.won === sim.f.team(ME), k = kept('legion');
   keep('legion', { ...k, won: (Number(k.won) || 0) + +won, of: (Number(k.of) || 0) + 1 });
