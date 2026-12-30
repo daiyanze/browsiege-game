@@ -5,7 +5,7 @@
 // Shooting, throwing and hurting follow the unpacking's rules with its numbers. Once that game is
 // merged, both are to share one piece of code for it.
 import { Rng } from '../../../shared/engine';
-import { ARMOR, Arm, BODY, BURST, BURSTS, CAR, CARRY, CHIPS, DOWN, DRIVE, DT, FALL, FITS, FLY, GUNS, Gear, GunId, HAMMER, HEAVY, HZ, ITEM, ITEMS, JOB, KIT, Kit, LAG, Length, NIGHT, PIN, PINS, QUIET, RULES, RUN, SMOKE, SQUAD, TOOL, TRAFFIC, Team, TossId, WHITE, fits, isToss, spareOf } from './data';
+import { ARMOR, ASSIST, Arm, BODY, BURST, BURSTS, CAR, CARRY, CHIPS, DOWN, DRIVE, DT, FALL, FITS, FLY, GUNS, Gear, GunId, HAMMER, HEAVY, HZ, ITEM, ITEMS, JOB, KIT, Kit, LAG, Length, NIGHT, PIN, PINS, POINTS, QUIET, RULES, RUN, SMOKE, SQUAD, TOOL, TOW, TRAFFIC, Team, TossId, WHITE, dents, fits, isToss, spareOf } from './data';
 import { Car, Cars } from './cars';
 import { Items } from './items';
 import { FLOOR, HOME, W, H, World, inside } from './world';
@@ -22,6 +22,8 @@ export interface Input {
   slot?: number;
   /** What the own job has for itself. */
   item?: boolean;
+  /** Takes the pack next to one, in place of all that one has. */
+  pick?: boolean;
   /** Gets into the car next to one, or out of it. */
   enter?: boolean;
   /** For whoever drives: ahead and to the right, seen from the car. Without it, `mx` and `mz` say where to go. */
@@ -51,6 +53,8 @@ export interface Person {
   calm: number; stock: number;
   /** Seconds in which somebody who is down can still be helped up. */
   down: number;
+  /** Whom one drags along, and by whom one is dragged, or -1. */
+  tow: number; towed: number;
   /** How many of what the job has for itself are left, seconds until the next can be used, and whether the key is still down. */
   item: number; cool: number; busy: boolean;
   /** Seconds that the boost still lasts, and seconds spent on a cover. */
@@ -61,6 +65,10 @@ export interface Person {
   work: number;
   step: number;
   kills: number; deaths: number;
+  /** Hurt somebody whom another one then brought down, and all that one was given for what one did. */
+  assists: number; score: number;
+  /** Who hurt this one, how much and when, and who made them known to the others last. */
+  hits: [by: number, dmg: number, tick: number][]; spotter: number;
   /** Points taken together with others. */
   taken: number;
   /** The car one sits in and the seat, or -1. */
@@ -76,6 +84,8 @@ export interface Pin { id: number; by: number; x: number; z: number; y: number; 
 export interface Flying { id: number; by: number; what: TossId; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }
 /** Somebody's box to take things from. `left` is what is still in it. */
 export interface Box { id: number; by: number; team: Team; x: number; y: number; z: number; left: number }
+/** All that somebody had who went down there, for `t` more seconds. */
+export interface Pack { id: number; by: number; x: number; y: number; z: number; t: number; kit: Kit; ammo: Person['ammo']; bag: number; item: number; armor: number }
 /** What somebody built, and which piece of the ground it is. */
 export interface Cover { by: number; piece: number }
 export interface Cloud { id: number; x: number; y: number; z: number; t: number }
@@ -84,7 +94,11 @@ export interface Shell { id: number; by: number; gun: Arm; x: number; y: number;
 
 export type Event =
   | { t: 'shot'; id: number; gun: Arm; x: number; y: number; z: number; ends: [x: number, y: number, z: number, hit: boolean][] }
-  | { t: 'load' | 'reload' | 'dry' | 'step' | 'jump' | 'take' | 'back' | 'lift' | 'mend' | 'chute' | 'cut' | 'got' | 'boost' | 'cannot' | 'box' | 'built'; id: number }
+  | { t: 'load' | 'reload' | 'dry' | 'step' | 'jump' | 'take' | 'back' | 'lift' | 'mend' | 'chute' | 'cut' | 'got' | 'boost' | 'cannot' | 'box' | 'built' | 'pick' | 'charge'; id: number }
+  /** Somebody is given points, and what for. `who` is whom it was about, or -1. */
+  | { t: 'score'; id: number; n: number; why: keyof typeof POINTS; who: number }
+  /** Somebody gets hold of a team-mate who is down. */
+  | { t: 'tow'; id: number; who: number }
   /** Somebody was helped up by a medic, or became known to all of the others. */
   | { t: 'up'; id: number; by: number }
   | { t: 'marked'; id: number; by: number; car: boolean }
@@ -95,8 +109,10 @@ export type Event =
   | { t: 'enter' | 'leave' | 'deployed'; id: number; car: number }
   /** With how much. */
   | { t: 'loaded' | 'unloaded'; id: number; car: number; n: number }
+  /** A bullet that does nothing to the car it hits. */
+  | { t: 'scratch'; car: number; by: number }
   | { t: 'dent'; car: number; by: number; dmg: number }
-  | { t: 'burst'; car: number; by: number; x: number; y: number; z: number }
+  | { t: 'burst'; car: number; by: number; gun: Arm; x: number; y: number; z: number }
   | { t: 'gone'; car: number }
   /** A wall, something that lay around, or the upper floors of a house. */
   | { t: 'break'; x: number; y: number; z: number; what: string; size: number }
@@ -110,7 +126,7 @@ export interface State {
   tick: number;
   traffic: [number, number];
   posts: Post[];
-  people: Person[]; cars: Car[]; shells: Shell[]; pins: Pin[]; flying: Flying[]; clouds: Cloud[]; boxes: Box[]; covers: Cover[];
+  people: Person[]; cars: Car[]; shells: Shell[]; pins: Pin[]; flying: Flying[]; clouds: Cloud[]; boxes: Box[]; packs: Pack[]; covers: Cover[];
   nextId: number;
 }
 
@@ -147,10 +163,10 @@ export class Sim {
         id, team, squad: Math.floor(n / SQUAD), hero: lots[team][n % heroes], kit: KIT,
         x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, hp: 0, armor: 0, gear: KIT.gear, back: 0, safe: 0,
         bag: 0, ammo: {}, hand: KIT.pistol, cd: 0, reload: 0, heat: 0, kick: 0, load: 0, held: false, right: false, burst: 0, white: 0,
-        slow: 0, duck: false, zoom: false, ground: true, run: false, calm: 0, stock: 0, down: 0, item: 0, cool: 0, busy: false, rush: 0, build: 0, glass: false, eyed: -1, eyeT: 0, marked: 0, work: 0, step: 0, kills: 0, deaths: 0, taken: 0, car: -1, seat: 0, cars: 0, chute: false, cut: false, top: 0,
+        slow: 0, duck: false, zoom: false, ground: true, run: false, calm: 0, stock: 0, down: 0, tow: -1, towed: -1, item: 0, cool: 0, busy: false, rush: 0, build: 0, glass: false, eyed: -1, eyeT: 0, marked: 0, work: 0, step: 0, kills: 0, deaths: 0, assists: 0, score: 0, hits: [], spotter: -1, taken: 0, car: -1, seat: 0, cars: 0, chute: false, cut: false, top: 0,
       };
     });
-    this.s = { over: null, tick: 0, traffic: [this.full, this.full], posts: this.ground.flags.map(() => ({ own: 0, team: null, here: [0, 0] })), people, cars: [], shells: [], pins: [], flying: [], clouds: [], boxes: [], covers: [], nextId: 1 };
+    this.s = { over: null, tick: 0, traffic: [this.full, this.full], posts: this.ground.flags.map(() => ({ own: 0, team: null, here: [0, 0] })), people, cars: [], shells: [], pins: [], flying: [], clouds: [], boxes: [], packs: [], covers: [], nextId: 1 };
     this.cars = new Cars(this);
     this.items = new Items(this);
   }
@@ -226,7 +242,7 @@ export class Sim {
       if (won !== null && q.team === null && was !== q.own) {
         q.team = won;
         this.events.push({ t: 'taken', at: n, team: won });
-        for (const p of s.people) if (p.team === won && at[p.id] === n) p.taken++;
+        for (const p of s.people) if (p.team === won && at[p.id] === n) { p.taken++; this.give(p.id, 'take'); }
       }
       if (q.team !== null) had[q.team]++;
     }
@@ -234,6 +250,13 @@ export class Sim {
     if (lead) this.lose(lead > 0 ? 1 : 0, RULES.bleed * Math.abs(lead) * DT);
     // Both at once cannot be: the one that has more left wins, and blue if there is no difference.
     if (s.traffic[0] <= 0 || s.traffic[1] <= 0) { s.over = s.traffic[0] >= s.traffic[1] ? 0 : 1; this.events.push({ t: 'over', team: s.over }); }
+  }
+  /** Points for what somebody did. */
+  give(id: number, why: keyof typeof POINTS, times = 1, who = -1): void {
+    const n = Math.round(POINTS[why] * times);
+    if (id < 0 || !n) return;
+    this.s.people[id].score += n;
+    this.events.push({ t: 'score', id, n, why, who });
   }
   /** Somebody gives up and goes down, to come back elsewhere or with other weapons. */
   quit(id: number): void { const p = this.s.people[id]; if (p.hp > 0) { if (p.car >= 0) { this.s.cars[p.car].seats[p.seat] = -1; p.car = -1; } p.hp = 0; p.deaths++; p.back = RULES.back; p.down = 0; } }
@@ -268,7 +291,7 @@ export class Sim {
     Object.assign(p, {
       kit, x, z, y: g.floor(x, z, BODY.r, g.ground(x, z) + 0.3), vx: 0, vz: 0, vy: 0, yaw: at < 0 ? (p.team ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(W / 2 - x, -(H / 2 - z)), pitch: 0, hp: BODY.hp, gear: kit.gear, armor: kit.gear === 'armor' || kit.gear === 'helmet' ? 100 : 0,
       safe: RULES.safe, bag: kit.job === 'assault' ? CARRY : 0, ammo: { [kit.main]: ammo(kit.main), [kit.pistol]: ammo(kit.pistol), ...(kit.job === 'engineer' ? { rocket: ammo('rocket') } : {}) }, hand: kit.main,
-      cd: 0.3, reload: 0, heat: 0, kick: 0, load: 0, burst: 0, white: 0, slow: 0, duck: false, zoom: false, ground: true, run: false, calm: 0, stock: 0, down: 0, item: ITEM[ITEMS[kit.job]].n, cool: 0, busy: true, rush: 0, build: 0, glass: false, eyed: -1, eyeT: 0, marked: 0, work: 0, step: 0, held: false, right: false, car: -1, chute: false, cut: false, top: 0,
+      cd: 0.3, reload: 0, heat: 0, kick: 0, load: 0, burst: 0, white: 0, slow: 0, duck: false, zoom: false, ground: true, run: false, calm: 0, stock: 0, down: 0, tow: -1, towed: -1, item: ITEM[ITEMS[kit.job]].n, cool: 0, busy: true, rush: 0, build: 0, glass: false, eyed: -1, eyeT: 0, marked: 0, hits: [], work: 0, step: 0, held: false, right: false, car: -1, chute: false, cut: false, top: 0,
     } satisfies Partial<Person>);
     // The very first time costs nothing.
     if (p.deaths) this.lose(p.team, 1);
@@ -290,6 +313,7 @@ export class Sim {
     const { s, ground: g } = this;
     p.yaw = Math.atan2(Math.sin(i.yaw), Math.cos(i.yaw));
     p.pitch = Math.max(-1.5, Math.min(1.5, i.pitch));
+    if (p.tow >= 0 || i.use) this.items.drag(p, i);
     if (p.car >= 0) {
       if (i.enter) this.cars.leave(p); else if (i.slot) this.cars.change(p, i.slot - 1);
       if (p.car < 0) return;
@@ -300,6 +324,7 @@ export class Sim {
       this.rest(p);
       return;
     }
+    if (i.pick) this.items.pick(p);
     // Let go of the key, a tap has only just begun to work on something.
     if (i.enter && (p.work <= 0 || !i.use)) { const c = this.cars.near(p); if (c && this.cars.enter(p, c)) return; }
     if (i.slot) { const gun = ([p.kit.main, p.kit.pistol, 'hammer', p.kit.toss, 'rocket'] as const)[i.slot - 1]; if (gun && this.has(p, gun)) this.take(p, gun); }
@@ -307,11 +332,11 @@ export class Sim {
     p.duck = !!i.duck || (p.duck && g.over(p.x, p.z, BODY.r * 0.8, p.y + BODY.topLow) < p.y + BODY.top + 0.02);
     const len = Math.hypot(i.mx, i.mz), ahead = i.mx * Math.sin(p.yaw) - i.mz * Math.cos(p.yaw);
     // One runs only forwards, and puts the weapon down for it.
-    p.run = !!i.run && !p.duck && len > 0.5 && ahead > 0.5 * len && p.load <= 0 && p.burst <= 0;
+    p.run = !!i.run && p.tow < 0 && !p.duck && len > 0.5 && ahead > 0.5 * len && p.load <= 0 && p.burst <= 0;
     if (p.run) p.cd = Math.max(p.cd, RUN.ready * (p.kit.job === 'assault' ? JOB.assault.ready : 1));
     this.items.use(p, i);
     p.zoom = !!i.zoom && !!GUNS[p.hand].zoom && p.reload <= 0 && !p.run && !p.glass;
-    let v = p.work > 0 || p.build > 0 || !len ? 0 : BODY.speed * GUNS[p.hand].pace * Math.min(1, len) * (p.duck ? BODY.duck : p.run ? RUN.pace : 1) * (p.slow > 0 ? LAG.pace : 1) * (p.zoom || p.glass ? 0.5 : 1) * (p.rush > 0 ? ITEM.boost.pace : 1) * (p.gear === 'helmet' ? HEAVY : 1) * (p.ground && g.wet(p.x, p.z) && p.y < g.ground(p.x, p.z) + 0.1 ? 0.6 : 1);
+    let v = p.work > 0 || p.build > 0 || !len ? 0 : BODY.speed * GUNS[p.hand].pace * Math.min(1, len) * (p.duck ? BODY.duck : p.run ? RUN.pace : 1) * (p.slow > 0 ? LAG.pace : 1) * (p.zoom || p.glass ? 0.5 : 1) * (p.tow >= 0 ? TOW.pace : 1) * (p.rush > 0 ? ITEM.boost.pace : 1) * (p.gear === 'helmet' ? HEAVY : 1) * (p.ground && g.wet(p.x, p.z) && p.y < g.ground(p.x, p.z) + 0.1 ? 0.6 : 1);
     const gain = Math.min(1, DT * (p.ground ? (v ? 11 : 15) : p.chute ? 1.6 : 2.5));
     p.vx += ((len ? i.mx / len : 0) * v - p.vx) * gain;
     p.vz += ((len ? i.mz / len : 0) * v - p.vz) * gain;
@@ -319,7 +344,7 @@ export class Sim {
     p.z += p.vz * DT;
     // In the air the same key lets go of the parachute.
     if (i.jump && p.chute) { p.chute = false; p.cut = true; p.top = p.y; this.events.push({ t: 'cut', id: p.id }); }
-    if (i.jump && p.ground && p.work <= 0 && p.build <= 0) { p.vy = BODY.jump; p.ground = false; this.events.push({ t: 'jump', id: p.id }); }
+    if (i.jump && p.ground && p.tow < 0 && p.work <= 0 && p.build <= 0) { p.vy = BODY.jump; p.ground = false; this.events.push({ t: 'jump', id: p.id }); }
     for (const o of s.people) {
       const dx = p.x - o.x, dz = p.z - o.z, gap = BODY.r * 2;
       if (dx > gap || dx < -gap || dz > gap || dz < -gap || o === p || o.hp <= 0 || o.car >= 0 || Math.abs(o.y - p.y) > 1) continue;
@@ -390,9 +415,9 @@ export class Sim {
     if (this.cars.toil(p, i)) { p.held = p.right = true; return; }
     if (this.cars.mount(p)) { this.cars.fire(p, i); return; }
     if (p.car >= 0 && !this.cars.bare(p)) { p.held = p.right = true; return; }
-    this.liftPin(p, i);
+    if (p.tow < 0) this.liftPin(p, i);
     // Both hands are taken.
-    if (p.glass || p.build > 0) { p.held = p.right = true; return; }
+    if (p.tow >= 0 || p.glass || p.build > 0) { p.held = p.right = true; return; }
     const gun = GUNS[p.hand], a = p.ammo[p.hand];
     if (p.reload > 0 && a) {
       p.reload -= DT;
@@ -473,7 +498,7 @@ export class Sim {
       const met = this.met(p, x, y, z, dx, dy, dz, far), car = this.cars.met(p.team, x, y, z, dx, dy, dz, far), drop = (d: number): number => (d < g.far ? 1 : Math.max(0.5, 1 - 0.5 * (d / g.far - 1)));
       // Those who sit in the open are in front of what they sit in.
       if (car) { while (met.length && met.at(-1)!.d > car.d + (met.at(-1)!.p.car === car.c.id ? 2.5 : 0)) met.pop(); }
-      if (!g.pierce && met.length) { met.length = 1; far = met[0].d; wall = null; } else if (car) { far = car.d; wall = null; this.cars.hurt(car.c, power * drop(far) * CAR[car.c.kind].soft * (gun === 'autoGun' ? 3 + (1 - CAR[car.c.kind].soft) * 8 : 1), p.id, gun); }
+      if (!g.pierce && met.length) { met.length = 1; far = met[0].d; wall = null; } else if (car) { far = car.d; wall = null; const part = dents(gun, car.c.kind); if (part) this.cars.hurt(car.c, power * drop(far) * part, p.id, gun); else if (!n) this.events.push({ t: 'scratch', car: car.c.id, by: p.id }); }
       if (wall) this.dint(wall, power, gun, p.id);
       for (const m of met) {
         const h = hurt.get(m.p) ?? { dmg: 0, head: false };
@@ -646,6 +671,10 @@ export class Sim {
     o.hp -= dmg;
     o.calm = 0;
     this.events.push({ t: 'hit', id: o.id, by, dmg, head });
+    if (by >= 0 && this.s.people[by].team !== o.team) {
+      const h = o.hits.find((q) => q[0] === by);
+      if (h && this.s.tick - h[2] < ASSIST.secs * HZ) { h[1] += dmg; h[2] = this.s.tick; } else { o.hits = o.hits.filter((q) => q[0] !== by); o.hits.push([by, dmg, this.s.tick]); }
+    }
     if (o.hp > 0) return;
     o.deaths++;
     o.work = 0;
@@ -655,7 +684,16 @@ export class Sim {
     if (o.car >= 0) { this.s.cars[o.car].seats[o.seat] = -1; o.car = -1; }
     o.y = Math.max(this.ground.floor(o.x, o.z, BODY.r, o.y), this.ground.ground(o.x, o.z));
     o.back = RULES.back;
-    if (by >= 0 && by !== o.id) this.s.people[by].kills++;
+    this.items.leave(o);
     this.events.push({ t: 'kill', id: o.id, by, gun, head });
+    if (by >= 0 && this.s.people[by].team !== o.team) {
+      this.s.people[by].kills++;
+      this.give(by, 'kill', 1, o.id);
+      if (head) this.give(by, 'head', 1, o.id);
+    }
+    for (const [id, all, tick] of o.hits) if (id !== by && all >= ASSIST.dmg && this.s.tick - tick < ASSIST.secs * HZ) { this.s.people[id].assists++; this.give(id, 'assist', 1, o.id); }
+    // Whoever showed them to the others has a part in it, too.
+    if (o.marked > 0 && o.spotter !== by && !o.hits.some((q) => q[0] === o.spotter && q[1] >= ASSIST.dmg)) this.give(o.spotter, 'spot', 1, o.id);
+    o.hits = [];
   }
 }
