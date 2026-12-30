@@ -1,0 +1,175 @@
+// Small pictures for the things in the hall, and its floor. All drawn here, once.
+import { ATRIUM, D, PLACES, STAIRS, W } from './plan';
+
+type Ctx = CanvasRenderingContext2D;
+export const FONT = 'Poster, system-ui, sans-serif';
+export function canvas(w: number, h: number, draw?: (g: Ctx) => void): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w); c.height = Math.ceil(h);
+  draw?.(c.getContext('2d')!);
+  return c;
+}
+/** Always the same number from 0 to 1 for the same place. */
+export const chance = (a: number, b: number, c = 0): number => {
+  let h = Math.imul(a + 17, 374761393) ^ Math.imul(b + 31, 668265263) ^ Math.imul(c + 7, 2147483647);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/** A colour made lighter, or darker with less than 0. */
+export function shade(c: string, k: number): string {
+  return `#${[1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16); return Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0'); }).join('')}`;
+}
+const write = (g: Ctx, s: string, x: number, y: number, size: number, color: string, most = 9999): void => {
+  g.font = `${size}px ${FONT}`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(s, x, y, most);
+};
+
+/** The sign over a place: its name in lights. */
+export const nameSign = (name: string, paint: string, ink: string): HTMLCanvasElement => canvas(420, 78, (g) => {
+  g.fillStyle = shade(paint, -0.35); g.fillRect(0, 0, 420, 78);
+  g.fillStyle = paint; g.fillRect(7, 7, 406, 64);
+  write(g, name, 210, 41, 52, ink, 380);
+});
+export const words = (s: string, w: number, h: number, size: number, ink: string, ground = ''): HTMLCanvasElement => canvas(w, h, (g) => {
+  if (ground) { g.fillStyle = ground; g.fillRect(0, 0, w, h); }
+  write(g, s, w / 2, h / 2 + size * 0.05, size, ink, w - 12);
+});
+export const popup = (n: number): HTMLCanvasElement => canvas(120, 92, (g) => {
+  const bar = ['#2f7de1', '#e8483f', '#8a5bd0', '#2f9e77'][n % 4];
+  g.fillStyle = '#1b1420'; g.fillRect(0, 0, 120, 92);
+  g.fillStyle = '#fffdf5'; g.fillRect(4, 4, 112, 84);
+  g.fillStyle = bar; g.fillRect(4, 4, 112, 20);
+  g.fillStyle = '#ff5b5b'; g.fillRect(96, 7, 15, 14);
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(100, 10); g.lineTo(107, 18); g.moveTo(107, 10); g.lineTo(100, 18); g.stroke();
+  if (n % 2) { g.fillStyle = '#ffd447'; g.beginPath(); g.moveTo(60, 30); g.lineTo(84, 72); g.lineTo(36, 72); g.fill(); write(g, '!', 60, 58, 32, '#1b1420'); }
+  else { g.fillStyle = '#d9cdbb'; for (const [y, w] of [[34, 88], [44, 70], [54, 80]]) g.fillRect(14, y, w, 5); g.fillStyle = bar; g.fillRect(38, 66, 44, 15); }
+});
+export const letter = (): HTMLCanvasElement => canvas(100, 70, (g) => {
+  g.fillStyle = '#1b1420'; g.fillRect(0, 0, 100, 70); g.fillStyle = '#fffdf5'; g.fillRect(4, 4, 92, 62);
+  g.strokeStyle = '#1b1420'; g.lineWidth = 4; g.beginPath(); g.moveTo(5, 6); g.lineTo(50, 42); g.lineTo(95, 6); g.stroke();
+  g.fillStyle = '#e8483f'; g.beginPath(); g.arc(50, 44, 10, 0, 7); g.fill();
+});
+export const key = (s: string, color: string): HTMLCanvasElement => canvas(128, 128, (g) => {
+  g.fillStyle = shade(color, -0.12); g.fillRect(0, 0, 128, 128);
+  g.fillStyle = color; g.beginPath(); g.roundRect(9, 6, 110, 108, 14); g.fill();
+  write(g, s, 64, 62, s.length > 2 ? 46 : 72, color === '#fffdf5' ? '#2b2238' : '#fff', 100);
+});
+export const cross = (): HTMLCanvasElement => canvas(96, 96, (g) => {
+  g.fillStyle = '#e8483f'; g.fillRect(0, 0, 96, 96);
+  g.strokeStyle = '#fff'; g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 26); g.lineTo(70, 70); g.moveTo(70, 26); g.lineTo(26, 70); g.stroke();
+});
+const PIPS = ['♥', '♠', '♦', '♣'];
+export const card = (sign: string, suit: number): HTMLCanvasElement => canvas(64, 90, (g) => {
+  g.fillStyle = '#fffdf5'; g.fillRect(0, 0, 64, 90); g.strokeStyle = '#c9bda8'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, 61, 87);
+  const c = suit % 2 ? '#2b2238' : '#e02c3f';
+  write(g, sign, 32, 28, 40, c, 54);
+  g.font = '40px system-ui, sans-serif'; g.fillText(`${PIPS[suit]}\uFE0E`, 32, 66);
+});
+export const cardBack = (color: string): HTMLCanvasElement => canvas(64, 90, (g) => {
+  g.fillStyle = '#fffdf5'; g.fillRect(0, 0, 64, 90); g.fillStyle = color; g.fillRect(5, 5, 54, 80);
+  g.fillStyle = '#fff5'; for (let i = 0; i < 40; i++) if ((i + Math.floor(i / 5)) % 2) g.fillRect(8 + (i % 5) * 10, 8 + Math.floor(i / 5) * 9.5, 9, 8);
+});
+/** The wheel that picks a game, in the colours of all of them. */
+export const wheel = (paints: string[]): HTMLCanvasElement => canvas(384, 384, (g) => {
+  g.translate(192, 192);
+  g.fillStyle = '#35203a'; g.beginPath(); g.arc(0, 0, 190, 0, 7); g.fill();
+  paints.forEach((p, i) => { const a = (i / paints.length) * Math.PI * 2, b = ((i + 1) / paints.length) * Math.PI * 2; g.fillStyle = p; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 168, a, b); g.fill(); g.strokeStyle = '#ffe9c7'; g.lineWidth = 3; g.stroke(); });
+  for (let i = 0; i < paints.length; i++) { const a = (i / paints.length) * Math.PI * 2; g.fillStyle = i % 2 ? '#fff3cf' : '#ffc46b'; g.beginPath(); g.arc(Math.cos(a) * 179, Math.sin(a) * 179, 7, 0, 7); g.fill(); }
+  g.fillStyle = '#ffe9c7'; g.beginPath(); g.arc(0, 0, 44, 0, 7); g.fill();
+  write(g, '?', 0, 4, 70, '#93424a');
+});
+export const bubble = (): HTMLCanvasElement => canvas(96, 96, (g) => {
+  g.fillStyle = '#1b3d7a'; g.beginPath(); g.arc(48, 46, 44, 0, 7); g.fill(); g.beginPath(); g.moveTo(14, 66); g.lineTo(10, 94); g.lineTo(44, 84); g.fill();
+  g.fillStyle = '#4f9cff'; g.beginPath(); g.arc(48, 46, 37, 0, 7); g.fill();
+  g.fillStyle = '#fff'; for (const x of [30, 48, 66]) { g.beginPath(); g.arc(x, 47, 6, 0, 7); g.fill(); }
+});
+export const ball = (kind: 'hoop' | 'foot'): HTMLCanvasElement => canvas(64, 64, (g) => {
+  g.fillStyle = '#2b1a20'; g.beginPath(); g.arc(32, 32, 31, 0, 7); g.fill();
+  g.fillStyle = kind === 'hoop' ? '#f08a2c' : '#fff'; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.fill();
+  g.strokeStyle = g.fillStyle = '#2b1a20'; g.lineWidth = 3.5;
+  if (kind === 'hoop') { g.beginPath(); g.moveTo(5, 32); g.lineTo(59, 32); g.moveTo(32, 5); g.lineTo(32, 59); g.stroke(); g.beginPath(); g.arc(4, 32, 19, -1, 1); g.stroke(); g.beginPath(); g.arc(60, 32, 19, 2.1, 4.2); g.stroke(); }
+  else { g.beginPath(); g.arc(32, 32, 9, 0, 7); g.fill(); for (let i = 0; i < 5; i++) { const a = i * 1.257 - 1.57; g.beginPath(); g.arc(32 + Math.cos(a) * 24, 32 + Math.sin(a) * 24, 5, 0, 7); g.fill(); } }
+});
+export const glow = (color: string): HTMLCanvasElement => canvas(128, 128, (g) => {
+  const r = g.createRadialGradient(64, 64, 4, 64, 64, 63);
+  r.addColorStop(0, color); r.addColorStop(1, `${color.slice(0, 7)}00`);
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+});
+export const ring = (): HTMLCanvasElement => canvas(128, 128, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.stroke(); });
+export const arrow = (): HTMLCanvasElement => canvas(96, 96, (g) => {
+  g.beginPath(); for (const [x, y] of [[48, 88], [10, 44], [32, 44], [32, 8], [64, 8], [64, 44], [86, 44]]) g.lineTo(x, y); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#2b1a30'; g.stroke(); g.fillStyle = '#ffd447'; g.fill();
+});
+
+// ---- the floor ------------------------------------------------------------------------------------
+export interface Look { paint: string; name?: string }
+/** `px` is how many pixels go to one unit. */
+export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string }): HTMLCanvasElement {
+  return canvas(W * px, D * px, (g) => {
+    g.scale(px, px);
+    const area = (x: number, z: number, w: number, d: number, fn: () => void) => { g.save(); g.beginPath(); g.rect(x, z, w, d); g.clip(); fn(); g.restore(); };
+    /** A carpet with a pattern woven into it: discs in rings, like windows seen from far above. */
+    const carpet = (x: number, z: number, w: number, d: number, base: string, a: string, b: string) => area(x, z, w, d, () => {
+      g.fillStyle = base; g.fillRect(x, z, w, d);
+      for (let r = 0; r * 1.5 < d + 1.5; r++) for (let c = 0; c * 1.5 < w + 1.5; c++) {
+        const [cx, cz] = [x + c * 1.5 + (r % 2) * 0.75, z + r * 1.5];
+        g.fillStyle = a; g.beginPath(); g.moveTo(cx, cz - 0.62); g.lineTo(cx + 0.62, cz); g.lineTo(cx, cz + 0.62); g.lineTo(cx - 0.62, cz); g.fill();
+        g.fillStyle = base; g.beginPath(); g.moveTo(cx, cz - 0.42); g.lineTo(cx + 0.42, cz); g.lineTo(cx, cz + 0.42); g.lineTo(cx - 0.42, cz); g.fill();
+        g.fillStyle = b; g.fillRect(cx - 0.11, cz - 0.11, 0.22, 0.22);
+      }
+    });
+    carpet(0, 0, 17, D, '#5d3c6b', '#6d4a7c', '#c98a5a');
+    carpet(43, 0, 17, D, '#8f3b40', '#a34a4a', '#e8a95c');
+    // The middle is polished stone.
+    for (let r = 0; r < D; r++) for (let c = 17; c < 43; c++) {
+      g.fillStyle = (r + c) % 2 ? '#eac08a' : '#e0b07a'; g.fillRect(c, r, 1.01, 1.01);
+      if (chance(c, r) < 0.3) { g.fillStyle = '#fff2'; g.fillRect(c + chance(c, r, 1) * 0.6, r + chance(c, r, 2) * 0.8, 0.35, 0.05); }
+    }
+    // Boards in the lounge.
+    area(18, 0, 24, 10.2, () => { for (let r = 0; r < 21; r++) for (let c = -1; c < 9; c++) { g.fillStyle = ['#7c4a3a', '#85513f', '#744335'][Math.floor(chance(c, r, 9) * 3)]; g.fillRect(18 + c * 3 + (r % 3), r * 0.5, 2.96, 0.47); } });
+    for (const x of [17, 43]) { g.fillStyle = '#5a2630'; g.fillRect(x - 0.22, 0, 0.44, D); g.fillStyle = '#ffc46b'; g.fillRect(x - 0.05, 0, 0.1, D); }
+    // Around the fountain.
+    const { x: ax, z: az, r: ar } = ATRIUM;
+    for (const [r, c] of [[ar, '#93424a'], [ar - 0.25, '#ffe0a8'], [ar - 0.5, '#c9704a'], [ar - 2, '#ffe0a8'], [ar - 2.2, '#93424a']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.arc(ax, az, r, 0, 7); g.fill(); }
+    g.fillStyle = '#f2c489';
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.beginPath(); g.moveTo(ax + Math.cos(a - 0.12) * (ar - 1.9), az + Math.sin(a - 0.12) * (ar - 1.9)); g.lineTo(ax + Math.cos(a) * (ar - 0.6), az + Math.sin(a) * (ar - 0.6)); g.lineTo(ax + Math.cos(a + 0.12) * (ar - 1.9), az + Math.sin(a + 0.12) * (ar - 1.9)); g.fill(); }
+    // The red carpet, from the door to the fountain and up the stairs.
+    for (const [z0, z1] of [[az + ar, D], [STAIRS[0].z + STAIRS[0].d, az - ar]]) {
+      g.fillStyle = '#ffc46b'; g.fillRect(28.1, z0, 3.8, z1 - z0); g.fillStyle = '#b52f3a'; g.fillRect(28.3, z0, 3.4, z1 - z0); g.fillStyle = '#c74048'; g.fillRect(28.6, z0, 2.8, z1 - z0);
+    }
+    // A rug for every game, in its own colour.
+    for (const p of PLACES) {
+      const paint = looks[p.id]?.paint ?? '#35203a', [x, z] = [p.x - p.w / 2, p.z - p.d / 2];
+      if (p.id === 'city') continue;
+      const box = (n: number, c: string) => { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, p.w - n * 2, p.d - n * 2, 0.35); g.fill(); };
+      g.fillStyle = '#0003'; g.beginPath(); g.roundRect(x + 0.08, z + 0.12, p.w, p.d, 0.35); g.fill();
+      if (p.id === 'hoops' || p.id === 'football') court(g, p.id, x, z, p.w, p.d);
+      else {
+        box(0, shade(paint, -0.3)); box(0.14, '#ffe9c7'); box(0.24, paint);
+        area(x + 0.3, z + 0.3, p.w - 0.6, p.d - 0.6, () => { g.fillStyle = shade(paint, 0.12); for (let i = -8; i < 16; i += 1.1) { g.beginPath(); g.moveTo(x + i, z); g.lineTo(x + i + 0.5, z); g.lineTo(x + i + 0.5 + p.d, z + p.d); g.lineTo(x + i + p.d, z + p.d); g.fill(); } });
+      }
+    }
+    const say = (s: string, x: number, z: number, most: number) => { g.save(); g.translate(x, z); g.scale(1 / 40, 1 / 40); write(g, s, 0, 0, 92, '#ffe9c7', most * 40); g.restore(); };
+    say(zones.adventure, 8.5, 22.2, 14); say(zones.versus, 51.5, 22.2, 14);
+    // Pools of light, and dusk towards the walls.
+    g.globalCompositeOperation = 'soft-light';
+    for (const p of PLACES) { const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }
+    g.globalCompositeOperation = 'source-over';
+    for (const [x0, z0, x1, z1] of [[0, 0, 2.4, 0], [W, 0, W - 2.4, 0], [0, 0, 0, 2.4]]) { const l = g.createLinearGradient(x0, z0, x1, z1); l.addColorStop(0, '#1b0d2299'); l.addColorStop(1, '#1b0d2200'); g.fillStyle = l; g.fillRect(0, 0, W, D); }
+  });
+}
+function court(g: Ctx, id: string, x: number, z: number, w: number, d: number): void {
+  const green = id === 'football';
+  g.fillStyle = '#ffe9c7'; g.fillRect(x, z, w, d);
+  for (let i = 0; i < 10; i++) { g.fillStyle = green ? (i % 2 ? '#4a9c4e' : '#55aa57') : i % 2 ? '#d99a5b' : '#e0a569'; g.fillRect(x + 0.12 + (i * (w - 0.24)) / 10, z + 0.12, (w - 0.24) / 10 + 0.02, d - 0.24); }
+  g.strokeStyle = '#fff'; g.lineWidth = 0.1;
+  const [cx, cz] = [x + w / 2, z + d / 2 + 0.4];
+  g.strokeRect(x + 0.5, z + 0.9, w - 1, d - 1.4);
+  g.beginPath(); g.moveTo(cx, z + 0.9); g.lineTo(cx, z + d - 0.5); g.stroke();
+  g.beginPath(); g.arc(cx, cz, 1, 0, 7); g.stroke();
+  for (const s of [-1, 1]) {
+    const e = cx + s * (w / 2 - 0.5);
+    if (green) g.strokeRect(Math.min(e, e - s * 1.3), cz - 1.3, 1.3, 2.6);
+    else { g.fillStyle = '#7a3fb0'; g.fillRect(Math.min(e, e - s * 1.9), cz - 0.9, 1.9, 1.8); g.strokeRect(Math.min(e, e - s * 1.9), cz - 0.9, 1.9, 1.8); g.beginPath(); g.arc(e, cz, 2.5, s > 0 ? Math.PI / 2 : -Math.PI / 2, s > 0 ? Math.PI * 1.5 : Math.PI / 2); g.stroke(); }
+  }
+}

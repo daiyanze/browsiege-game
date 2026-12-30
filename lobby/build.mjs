@@ -38,8 +38,10 @@ export async function makeLobby({ level, make }) {
   for (const l of TONGUES) names[l] = (await load(`src/i18n/${l}.ts`)).game.tide.heroes;
   const who = {};
   for (const [id, [file, name]] of Object.entries(WHO)) who[id] = (await load(file))[name].map((h) => h.id ?? h);
-  const png = (id, n) => `data:image/png;base64,${readFileSync(`assets/${id === 'badger' ? 'player' : `heroes/${id}`}/${n}.png`).toString('base64')}`;
-  const cast = Object.fromEntries(Object.keys(names.zh).map((id) => [id, { front: png(id, 'down-0'), side: png(id, 'right-0'), name: Object.fromEntries(TONGUES.map((l) => [l, names[l][id].name])) }]));
+  // The order of the rows of art/cast.webp, which lobby/sheet.py makes.
+  const sheet = JSON.parse(readFileSync('lobby/cast.json', 'utf8'));
+  if (sheet.join() !== Object.keys(names.zh).join()) throw new Error('somebody new: write lobby/cast.json again and run python3 lobby/sheet.py');
+  const cast = Object.fromEntries(Object.keys(names.zh).map((id) => [id, { row: sheet.indexOf(id), name: Object.fromEntries(TONGUES.map((l) => [l, names[l][id].name])) }]));
   const people = { name: 'cast', setup(b) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
     b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
