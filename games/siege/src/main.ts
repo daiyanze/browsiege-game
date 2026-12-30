@@ -1,18 +1,23 @@
 // The page around the siege: the clock, the pointer, the shop and the words.
 import SHEET from 'virtual:animals';
 import { Loop, Menu, Nudges, Pad, keep, kept, onPress } from '../../../shared/engine';
+import { Drops, Pay } from '../../../shared/content/pay';
 import { Bot, STYLES } from './bots';
 import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
 import { Board, HEAD, RANK, type Ghost } from './draw';
 import { HZ, Sim, cells, type Block, type Ev, type Pet } from './sim';
 import { newSound } from './sound';
 import { T } from './words';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const sound = newSound();
 const board$ = $<HTMLCanvasElement>('board');
 let board: Board;
 let level = 0;
+/** What the player defends: there the coins of a wave fall. */
+const home = (up: number): [number, number] => { const r = board$.getBoundingClientRect(), [x, y] = board.toPicture(...sim.map.home); return [r.left + x, r.top + y - up]; };
+const pay = new Pay(), drops = new Drops(board$, () => home(30));
 let sim = new Sim();
 let bot: Bot | null = null;
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
@@ -394,6 +399,8 @@ function start(n = level): void {
   sound.wake();
   level = n;
   sim = new Sim(LEVELS[n]);
+  pay.begin('normal');
+  drops.clear();
   board.cam = 0;
   bot = null;
   board.clear();
@@ -436,6 +443,8 @@ function finish(): void {
   text('verdict', won ? T.won : T.lost);
   text('story', won ? T.wonStory(s.lives, s.stats.killed, s.stats.fell) : T.lostStory(s.wave, s.stats.killed, s.stats.fell));
   best(won ? 100 + s.lives : s.wave);
+  pay.prize(value.prize(s));
+  pay.show($('story'));
   const next = won && level < LEVELS.length - 1;
   hide('next', !next);
   $('again').className = next ? 'plain' : 'big';
@@ -449,6 +458,7 @@ function tick(dt: number): void {
     loop.steps(dt * (mode === 'title' || fast ? 2 : 1), () => {
       sim.step();
       board.take(sim, sim.events);
+      if (mode === 'play' && (drops.owed += pay.made(value.made(sim.s)))) drops.fall(home(0));
       hear(sim.events);
     });
     if (bot) {

@@ -154,6 +154,8 @@ bun games/city/test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首�
 bun games/city/test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 bun games/city/test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
+bun test/coins.mjs        # 字节币钱包，不用先构建
+bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；不写代号跑全部，先跑 bun build.mjs --all
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
 bun test/engine.mjs       # 谁能引用谁，每款游戏的文件齐不齐。引擎自己的检查在它的仓库里
 bun games/city/test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
@@ -205,6 +207,7 @@ dist/           全部构建结果，一款一个文件夹
 | 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
+| 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
@@ -248,7 +251,7 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“谁是队友”“空标签页”“全选”“群发”“结束任务”和“取消点赞”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”和“取消点赞”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -256,7 +259,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“群发”“结束任务”“取消点赞”“最大化”“管理员”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 电脑自动对打
 
@@ -278,6 +281,26 @@ bun run auto --list             # 游戏的编号
 - 加一款游戏：写 `games/<代号>/tools/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
 - 弹窗潮的电脑玩家在 `games/city/tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `games/city/tools/player.js`，只走路不开车。
 - 各游戏自己的脚本照旧能单独跑，参数见各款的 README。
+
+### 字节币
+
+所有游戏共用一个钱包（Grant 2026-12-30 定），代码在 `shared/content/coins.ts`，文字和图标在 `coin-words.ts`，测试是 `bun test/coins.mjs`。新游戏从第一版就要能赚字节币。
+
+- 给多少：每款在 `games/<代号>/src/coins.ts` 里写两个只看局面的算式，`made(局面)` 是玩家自己做的事到现在一共值多少，`prize(局面)` 是胜利奖励。不带界面，网页和自动对打用同一份。普通难度赢一局约每分钟 200，输了约一半以下；简单乘 0.5，困难乘 1.5，练习和带 Mod 的局不给。只算玩家自己做的，队友做的不算。
+- 怎么给：网页用 `shared/content/pay.ts` 的 `Pay`。开局 `begin(难度)`，每一步 `made(总数)`（只付新增的，当场进钱包，中途退出也留着，读旧存档不会重复给），结束时 `prize(数目)`（一局一次，玩家什么都没做就不给），再用 `show(元素)` 在结算页写一行“+N 字节币”。这一行放在已有的元素里面，别新开一个区块，不然小屏幕放不下。
+- 看得见的掉落：动作游戏用同一个文件里的 `Drops`，敌人倒下时 `owed += made(...)` 再 `fall(屏幕位置)`，硬币掉出来自己飞向玩家，只是好看，不用去捡。球类和牌类只在结算页写。
+- 数字对不对：`balance.mjs` 用 `tools/auto/tell.mjs` 的 `purse()` 把每分钟赚的交给 `bun run auto`，报告里有“赢一局每分钟赚的字节币”，120 到 380 算正常。改了数字再跑一次。
+- 打过的局可以反复打的，要防止刷：“空标签页”同一副牌只给一次。
+- 局内买升级的“字节”（弹窗潮、守住首页、全员上线）是另一样东西，不进钱包，图标也不同。
+- Cookie 也存在钱包里，和字节币 1:1 双向兑换：`cookies()` 看有多少，`toCoins(n)`、`toCookies(n)` 兑换，不够就什么都不变并返回 `false`。大厅的兑换台和游戏结束页的“换成字节币”都用它们。
+- Cookie 桌（全选、21 点、老虎机）：
+  - 开局 `sitDown(游戏, 数目)`，先用手上的 Cookie，不够的部分自动用字节币换，之前用 `topUp(游戏, 数目)` 告诉玩家要换多少。返回 `{ id, put, left }`；返回 `null` 是两样加起来也不够，请玩家坐练习桌（白送 Cookie，不碰钱包）。
+  - 每手或每刷结束 `setLeft(游戏, id, 剩余)`。
+  - 结束或中途放弃 `leave(游戏, id)`，剩下的 Cookie 收回钱包，返回收回的 `paid` 和超过每日上限的 `over`。重复调用不会重复给。
+  - 续玩时把 `id` 和自己的存档放在一起，用 `seatAt(游戏)` 核对，对得上就接着打，不要再调 `sitDown`。没续玩的那局，下次 `sitDown` 会先按最后的剩余退回。
+  - 三款合计每天最多净赢 10,000，在离桌时算，兑换时不再限制。
+- 字节币不卖、不能换钱、不能换实物、不能看广告领取。它能换成 Cookie 下注，一旦和真钱挂钩就成了真赌博。
+- 钱包在 `localStorage`，只能用在自己的网页上。插件跑在别人的网页里，弹窗潮的网页版在沙盒里，要由外面代存：先用 `purseIn(存着的文字, 怎么写回去)` 换掉存放的地方，之后用法一样。插件存在 `chrome.storage` 的 `byte-coins`，和官网的钱包是两个；沙盒把赚到的发给外面的页面（`arcade/messages.ts` 的 `coins`），带 Mod 时外面不收。
 
 ### 搬一款旧游戏
 

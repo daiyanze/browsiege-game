@@ -1,19 +1,21 @@
 // The computer against itself: who wins, how rounds end and how long they last.
 // bun games/unpack/tools/balance.mjs [matches] [level of team 0] [level of team 1] [how far they see] [people in a team] [map]
 import { build } from 'esbuild';
-import { from, tell } from '../../../tools/auto/tell.mjs';
+import { from, purse, tell } from '../../../tools/auto/tell.mjs';
 
-const res = await build({ stdin: { contents: "export * from './games/unpack/src/sim';export * from './games/unpack/src/bots';export * from './games/unpack/src/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Sim, Bots, GUNS, SKILLS, HZ } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const res = await build({ stdin: { contents: "export * from './games/unpack/src/coins';export * from './games/unpack/src/sim';export * from './games/unpack/src/bots';export * from './games/unpack/src/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, Bots, GUNS, SKILLS, HZ, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const [n = '40', a = 'normal', b = 'normal', sight = '40', size = '5', map = 'shop'] = process.argv.slice(2);
 const sum = { matches: 0, team0: 0, rounds: 0, raid: 0, set: 0, secs: 0, stuck: 0 };
 const why = {}, guns = {}, sites = {}, bought = {}, used = {};
+const pay = purse();
 let ticks = 0;
 const t0 = performance.now();
 for (let m = 0; m < +n; m++) {
   const sim = new Sim(m + from + 1, 'short', (m + from) % 2 ? 'raid' : 'guard', {}, 36, +size, map);
   const bots = new Bots(sim, m + from + 99, (p) => SKILLS[p.team ? b : a]);
   bots.sight = +sight;
+  const began = ticks;
   let live = 0;
   while (sim.s.phase !== 'over' && ticks < 1e8) {
     sim.step(bots.think());
@@ -28,6 +30,7 @@ for (let m = 0; m < +n; m++) {
     }
   }
   sum.matches++;
+  sim.s.people.forEach((p) => pay.add(sim.s.score[p.team] > sim.s.score[1 - p.team] ? 'won' : 'lost', made(sim.s, p.id) + prize(sim.s, p.id), sim.s.tick ? sim.s.tick / HZ : (ticks - began) / HZ));
   sum.secs += live / HZ;
   if (sim.s.score[0] > sim.s.score[1]) sum.team0++;
 }
@@ -38,4 +41,4 @@ console.log(why);
 console.log('kills', Object.entries(guns).sort((x, y) => y[1] - x[1]).map(([g, k]) => `${g} ${k}${bought[g] ? `/${bought[g]}` : ''}`).join(', '));
 console.log('thrown', used);
 console.log(`${((performance.now() - t0) * 1000 / ticks).toFixed(1)} µs a step`);
-tell({ ...sum, guns });
+tell({ pay: pay.sum, ...sum, guns });
