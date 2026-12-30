@@ -32,6 +32,7 @@ import { COIN_WORDS } from '../../../../shared/content/coin-words';
 import { TIDE_COINS, waveCoins } from '../coins';
 import type { Choice, Hand } from '../hand';
 import { Act, Card, Item, TideUi } from './ui';
+import { scored } from '../../../../shared/content/scores';
 
 export interface TideHost {
   /** Played on a page of our own, without a city around it. */
@@ -278,6 +279,8 @@ export class Tide implements ModeLayer {
   readonly ui: TideUi;
   phase: Phase = 'pick';
   hero: HeroId = 'badger';
+  /** This run on the scoreboard. */
+  private noted = 0;
   /** Whose tricks it does. The platypus borrows them. */
   role: HeroId = 'badger';
   /** What the hero does on its own. */
@@ -439,7 +442,7 @@ export class Tide implements ModeLayer {
     this.blockT = 0;
     this.wares = [];
     this.locked = false;
-    this.paid = this.owed = 0;
+    this.paid = this.owed = this.noted = 0;
     this.clearField();
     this.g.player.dead = false;
   }
@@ -584,6 +587,8 @@ export class Tide implements ModeLayer {
   private finish(won: boolean): void {
     this.phase = 'end';
     const waves = won ? this.rules.waves.length : this.wave;
+    // On somebody else's page there is no scoreboard. Whoever goes on after the last wave gets the later one written down.
+    if (this.g.solo) this.noted = scored({ g: 'tide', r: won ? 'won' : 'lost', u: 'wave', n: [won ? waves : waves + 1], h: this.hero }, this.noted);
     if (won) this.g.coin(TIDE_COINS.won, this.g.player.x, this.g.player.y - 40);
     const reward = Math.min(MAX_REWARD, Math.floor(this.earned / 10));
     const pay = reward - this.paid;

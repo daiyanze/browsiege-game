@@ -1,6 +1,7 @@
 // The page around the poker table: the seats, my cards and buttons, the pace of the others, and what is kept.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
+import { Scene, type Seat } from '../../../shared/content/betting';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -10,9 +11,9 @@ import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { SKILLS, STYLES, better, blind, decide, type StyleId } from './bots';
 import { RANKS, draws, made, rank, suit, type Card } from './hand';
 import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './rules';
-import { Scene, type Seat } from './scene';
 import { sound } from './sound';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
+import { scored } from '../../../shared/content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -414,6 +415,7 @@ function stakes(): void {
 /** How many are missing, coins and cookies together. */
 const lacking = () => { let [lo, hi] = [0, HOUSE.stack]; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (topUp('poker', m) === null) hi = m - 1; else lo = m; } return HOUSE.stack - lo; };
 function finish(): void {
+  scored({ g: 'poker', r: game!.place(ME) === 1 ? 'won' : 'lost', u: 'place', n: [game!.place(ME), HOUSE.seats], h: who[ME].hero });
   const g = game!, s = g.s, won = g.place(ME) === 1, w = COIN_WORDS[lang];
   bank();
   const back = seat === undefined ? null : leave('poker', seat);

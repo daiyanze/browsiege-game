@@ -11,6 +11,7 @@ import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
 import { Sound } from './sound';
+import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
@@ -94,7 +95,7 @@ const LOOKS: Record<Look, string> = { eyes: S.eyes, above: S.above };
 
 function rate(gap: number, work: number): void {
   const r = rates[view.look];
-  if (gap > 250) return;
+  if (gap <= 0 || gap > 250) return;
   r.gap.push(gap); r.work.push(work);
   if (r.gap.length > 20000) { r.gap.splice(0, 5000); r.work.splice(0, 5000); }
   recent.push(gap);
@@ -177,6 +178,9 @@ function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
   say(sideText(), 3.5);
   placeFps();
   stage.focus();
+  // All that takes long is done here and not in the first pictures.
+  view.stage.warm();
+  loop.rest();
 }
 const sideText = (): [string, string] => sim.side(me()) === 'raid' ? [S.youRaid, held(sim.s.bomb.by === ME ? S.raidCarry : S.raidEscort)] : [S.youGuard, held(S.guardJob)];
 
@@ -219,6 +223,7 @@ function board(): void {
   e.innerHTML = `<p>${S.maps[chosen.map][0]} · ${S.round(s.round)}</p>${team(0)}${team(1)}`;
 }
 function finish(): void {
+  scored({ g: 'unpack', r: sim.s.score[0] > sim.s.score[1] ? 'won' : 'lost', u: 'score', n: [sim.s.score[0], sim.s.score[1]] });
   state = 'done';
   document.exitPointerLock?.();
   const [a, b] = sim.s.score, done = $('done');

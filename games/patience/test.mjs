@@ -300,6 +300,7 @@ if (part('win')) {
     while (n++ < 900 && !(await page.evaluate(() => patience.game.won(patience.s)))) { await page.evaluate(() => patience.hint()); await calm(); if (n === 30) { await page.waitForTimeout(400); await shot(`${g.id}-${mode}-mid`); out = (await see(page)).bad; } }
     await page.waitForFunction(() => patience.page === 'done', null, { timeout: 9000 }).catch(() => 0);
     check(`${g.id} ${mode}: following the hints wins`, (await now()).page === 'done' && !r.bad && !out, await page.textContent('#how'));
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'patience' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     if (!mode) await shot(`${g.id}-won`);
   }
   await done('win');
