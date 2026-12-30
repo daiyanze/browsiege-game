@@ -21,6 +21,12 @@ export const INK = '#1b1626';
 export const REACH = 17;
 /** The width of a chair, in dots too. */
 const CHAIR = 44;
+/** On an upright phone the others are only plates above the table, with their faces: a page says so with --plates on its #table. */
+export const plated = (root: HTMLElement): boolean => getComputedStyle(root).getPropertyValue('--plates').trim() === '1';
+/** How far a table leans over when the view is tilted. A tall narrow one would run to a point, so upright it leans less. */
+export const leanOf = (tilt: boolean, plates: boolean): number => (tilt ? (plates ? 0.4 : 1) : 0);
+/** Forgets where `seatAround` has put them. */
+export function unseat(seats: HTMLElement[]): void { for (const e of seats) { e.style.left = e.style.top = ''; e.style.removeProperty('--cut'); } }
 /** Where signs and letters are, calm and in action: x, y, width and height. They stay readable when the rest is turned over. */
 const LETTERS: Partial<Record<HeroId, number[][]>> = {
   badger: [[5, 30, 13, 5], [44, 39, 13, 8]], opossum: [[34, 24, 14, 5], [34, 21, 14, 5]], duck: [[9, 21, 14, 6], [10, 17, 16, 7]],
@@ -129,11 +135,11 @@ export class TableArt {
     }
     return { a, b, r, left, top, put, sin, cos, far, thick, up };
   }
-  draw(x: CanvasRenderingContext2D, box: Box, round: number, rim: number, look: Style, lean: number, dpr: number): void {
+  draw(x: CanvasRenderingContext2D, box: Box, round: number, rim: number, look: Style, lean: number, dpr: number, rest = lean === 0 || lean === 1): void {
     const { a, b, r, left, top, put, sin, cos, far, thick, up } = TableArt.fit(box, round, rim, lean);
     const s = Math.min(2, dpr), key = [box.w, box.h, round, rim, look.cloth, look.wood, s].join();
     // While it leans over, the same two sheets are stretched. They are made anew when it stands still.
-    if (this.key !== key + lean && (lean === 0 || lean === 1 || !this.key)) { this.key = key + lean; this.cloth = clothOf(a, b, r, rim, s, look.cloth, this.dashed); this.wood = woodOf(a, b, r, rim, s, look.wood); }
+    if (this.key !== key + lean && (rest || !this.key)) { this.key = key + lean; this.cloth = clothOf(a, b, r, rim, s, look.cloth, this.dashed); this.wood = woodOf(a, b, r, rim, s, look.wood); }
     const fold = (pts: P[], h: number) => pts.map((p) => put(p, h)), edge = outline(a, b, r, 0), hole = outline(a, b, r, rim), [wood, dark] = WOODS[look.wood];
     x.save();
     x.translate(box.x - left, box.y - top);
@@ -142,7 +148,7 @@ export class TableArt {
     if (lean > 0.02) for (let i = 0, n = Math.ceil((thick + up) * 1.2); i <= n; i++) { const t = i / n; x.beginPath(); trace(x, fold(edge, -thick + (thick + up) * t)); x.fillStyle = t > 0.32 && t < 0.38 ? dark : wood; x.fill(); x.fillStyle = `rgba(10,4,2,${0.72 - t * 0.5})`; x.fill(); }
     /** One row of the picture at a time, because the far side is smaller. */
     const lay = (c: HTMLCanvasElement, h: number) => {
-      const y0 = put({ x: 0, y: -b }, h).y, y1 = put({ x: 0, y: b }, h).y, step = (lean === 1 ? 1 : 2) / dpr;
+      const y0 = put({ x: 0, y: -b }, h).y, y1 = put({ x: 0, y: b }, h).y, step = (rest ? 1 : 2) / dpr;
       if (lean < 0.02) { const q = put({ x: a, y: b }, h); x.drawImage(c, -q.x, y0, q.x * 2, y1 - y0); return; }
       for (let y = y0; y < y1; y += step) {
         // The other way round: from the row on the screen to the row on the table.
@@ -180,6 +186,19 @@ export function seatAround(root: HTMLElement, f: Box, tall: number, tilt: boolea
     return ((left ? at - want : want - at) * 50) / tall;
   });
 }
+/** How far the corners of these lie outside the cloth, in points of the screen: 0 if everything is on it. For the tests. */
+export function offCloth(root: HTMLElement, lean: number, things: Iterable<Element>): number {
+  const felt = root.querySelector('#felt')!, css = getComputedStyle(felt), f = felt.getBoundingClientRect(), rim = parseFloat(css.borderTopWidth), t = TableArt.fit({ x: 0, y: 0, w: f.width, h: f.height }, parseFloat(css.borderTopLeftRadius), rim, lean);
+  const edge = outline(t.a, t.b, t.r, rim).map((p) => { const q = t.put(p, t.up); return { x: f.x - t.left + q.x, y: f.y - t.top + q.y }; });
+  let most = 0;
+  for (const e of things) {
+    const r = e.getBoundingClientRect(), round = r.width * 0.05;
+    if (!r.width) continue;
+    // The edge goes round clockwise, so whatever is to the left of one of its pieces is off the cloth.
+    for (const x of [r.left + round, r.right - round]) for (const y of [r.top + round, r.bottom - round]) edge.forEach((p, i) => { const q = edge[(i + 1) % edge.length], n = Math.hypot(q.x - p.x, q.y - p.y); if (n > 0.01) most = Math.max(most, -((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) / n); });
+  }
+  return most;
+}
 /** The hands of one that sits at the table, at rest: around its cards, or beside them when they are gone or lie open. `f` is which way it looks along the table, 0 towards us, `o` a dot, `front` its shoulder. */
 export function resting(home: P, o: number, f: number, front: number, holds: boolean, open: boolean): Pose[] {
   // The arms begin at the sides of the body, below the face, so that they belong to it and leave it to be seen.
@@ -201,10 +220,10 @@ export function cardBack(x: CanvasRenderingContext2D, w: number, shine = false):
   x.fillStyle = INK; x.fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2); x.fillStyle = '#fffaf0'; x.fillRect(-w / 2, -h / 2, w, h); x.fillStyle = '#ff3d7f'; x.fillRect(-w * 0.38, -h * 0.41, w * 0.76, h * 0.82);
   if (shine) { x.fillStyle = '#ffffff70'; x.fillRect(-w * 0.12, -w * 0.12, w * 0.24, w * 0.24); }
 }
-/** The room behind everything. */
+/** The room around the table: the carpet under the page (see carpet.ts), lit in the middle and darker towards the walls. */
 export function room(x: CanvasRenderingContext2D, W: number, H: number): void {
   const g = x.createRadialGradient(W / 2, H * 0.35, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
-  g.addColorStop(0, '#3b4a9e'); g.addColorStop(1, '#141a45');
+  g.addColorStop(0, '#0b0f2e00'); g.addColorStop(1, '#0b0f2e80');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
 }
 export interface Sitter { hero: HeroId; at: P; u: number; facing: number; hit: boolean; dark: boolean; lean: number; step: number; tilt: number; wood: Wood }
@@ -250,6 +269,25 @@ export class Figures {
     const n = Math.max(-5, Math.min(6, edges.sort((a, b) => a - b)[4] - 8 - 29));
     this.fronts.set(h, n);
     return n;
+  }
+  private readonly tops = new Map<HeroId, number>();
+  /** The highest dot of the picture from the front. */
+  private top(h: HeroId, i: HTMLImageElement): number {
+    let n = this.tops.get(h);
+    if (n === undefined) { const [c, x] = sheet(i.naturalWidth, i.naturalHeight); x.drawImage(i, 0, 0); const a = x.getImageData(0, 0, c.width, c.height).data; n = Math.floor(a.findIndex((v, k) => k % 4 === 3 && v > 99) / 4 / c.width); this.tops.set(h, n); }
+    return n;
+  }
+  /** Only the face, in a frame that fills this box: what is left of somebody on an upright phone. `nod` moves it down by so many points. */
+  face(x: CanvasRenderingContext2D, hero: HeroId, b: Box, hit: boolean, dark: boolean, nod = 0): void {
+    const calm = this.picture(hero, 0), other = this.picture(hero, +hit), img = other.naturalWidth ? other : calm, r = b.w * 0.22;
+    x.save();
+    x.beginPath(); x.roundRect(b.x, b.y, b.w, b.h, r); x.fillStyle = dark ? '#8b8a99' : '#fffaf0'; x.fill(); x.clip();
+    if (calm.naturalWidth) {
+      const dots = 42, u = b.w / dots, from = Math.max(0, Math.min(68 - dots, this.top(hero, calm) - 3));
+      x.drawImage(dark ? this.dim(img) : img, b.x + b.w / 2 - 29 * u, b.y - from * u + nod, 58 * u, 68 * u);
+    }
+    x.restore();
+    x.beginPath(); x.roundRect(b.x, b.y, b.w, b.h, r); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
   }
   private chair(x: CanvasRenderingContext2D, { at, u, facing: f, tilt, wood: kind }: Sitter): void {
     const [wood, dark] = WOODS[kind], cx = at.x, end = at.y;

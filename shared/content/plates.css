@@ -1,0 +1,38 @@
+/* An upright phone: the others are plates in a row above the table, with a face and what counts, and the cloth has the rest of the width.
+   A page takes it in after its other styles, with a `media` that says for which screens, and says how many plates there are (--seats) and which stands where (--k, from 0).
+   --p is how tall a plate is, --f its face. scene and seats draw the faces and the table where the places are. */
+#table{--plates:1;--seats:3;--p:62px;--f:44px;--rim:12px;--top:calc(var(--p) + 12px)}
+#s1{--k:2}#s2{--k:1}#s3{--k:0}
+#game #table>#felt{inset:var(--top) 5px 5px;border-width:var(--rim);border-radius:46px}
+#table>.seat{display:block;width:calc((100cqw - 6px)/var(--seats));top:6px;bottom:auto;left:calc(3px + (100cqw - 6px)/var(--seats)*(var(--k) + .5));right:auto;min-height:0;padding:0 3px;translate:-50% 0}
+.seat .body{position:absolute;z-index:4;left:8px;top:calc((var(--p) - var(--f))/2);width:var(--f);height:var(--f)}
+#table .seat .who{display:grid;align-content:center;justify-items:start;gap:1px;width:100%;min-width:0;max-width:none;height:var(--p);margin:0;padding:0 5px 0 calc(var(--f) + 11px);border-radius:14px;line-height:1.2}
+.seat .who>div{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}
+/* What somebody did lies on the cloth below the plate, inside the frame. */
+#table .seat .did{left:50%;right:auto;top:calc(var(--top) + var(--rim) + 4px);bottom:auto;translate:-50% 0;--c:24px}
+/* Cards at a slant, as little as the table. */
+#game.tilt :is(.fan,.trick,#board,#kitty>div){transform:perspective(900px) rotateX(10deg)}
+/* The table ends below my cards. */
+#table>#me{bottom:calc(var(--rim) + 12px)}#game.tilt #table>#me{bottom:calc(var(--rim) + 19px)}
+@media(max-width:350px){#table{--f:34px}.seat .body{left:7px}#table .seat .who{padding-left:calc(var(--f) + 8px)}}
+/* Names in letters are longer than names in signs. */
+html:not(:lang(zh)) #table:not(.five){--f:36px}html:not(:lang(zh)) #table:not(.five) .seat .body{left:7px}html:not(:lang(zh)) #table:not(.five) .seat .who{padding:0 2px 0 calc(var(--f) + 9px)}
+html:not(:lang(zh)) #table:not(.five) .seat .who :is(b,b.long){font-size:min(3.050vw,14px);letter-spacing:-.03em}html:not(:lang(zh)) #table:not(.five) .seat .side{font-size:min(3vw,12px);padding:0 4px}
+@media(max-width:350px){html:not(:lang(zh)) #table:not(.five){--f:30px}html:not(:lang(zh)) #table:not(.five) .seat .body{left:6px}html:not(:lang(zh)) #table:not(.five) .seat .who{padding-left:calc(var(--f) + 7px)}}
+#table #s3 .did{translate:calc(-50% + 14px) 0}#table #s1 .did{translate:calc(-50% - 14px) 0}
+/* ---- five plates, for the tables that bet: the face above its name, and the last word hangs from the plate over the wood ---- */
+#table.five{--seats:5;--p:88px;--f:42px;--rim:11px}
+#table.five #s1{--k:0}#table.five #s2{--k:1}#table.five #s3{--k:2}#table.five #s4{--k:3}#table.five #s5{--k:4}
+#table.five>.seat{padding:0 2px}
+#table.five .seat .body{left:calc(50% - var(--f)/2);top:6px}
+#table.five .seat .who{align-content:end;justify-items:center;padding:0 1px 6px}
+#table.five .seat .who>div{align-items:center;justify-items:center;gap:0}
+#table.five .seat em{position:absolute;z-index:4;left:50%;top:calc(var(--p) - 5px);translate:-50% 0;justify-content:center;width:max-content;max-width:calc(100% - 2px);margin:0;padding:0 7px;border-radius:8px;font-size:12px;line-height:1.45;gap:0 .35em;box-shadow:0 0 0 1.5px var(--ink)}
+#table.five .seat em:not(.plus):has(.coins){flex-direction:column}
+#table.five .seat .who>u{left:-1px!important;top:-3px!important;bottom:auto!important;width:19px;height:19px;font-size:12px}
+/* Cards that lie open are on the cloth. The outer ones move in, away from the frame. */
+#table.five .seat{--in:0px}#table.five #s1{--in:24px}#table.five #s2{--in:8px}#table.five #s4{--in:-8px}#table.five #s5{--in:-24px}
+#table.five .seat :is(.fan,.lay){left:calc(50% + var(--in));right:auto;top:calc(var(--top) + var(--rim) + 16px);bottom:auto;translate:-50% 0;--c:30px}
+#table.five .seat .body .fan{top:calc(var(--top) + var(--rim) + 16px - 6px)}
+#table.five .seat .spot{left:calc(50% + var(--in));top:calc(var(--top) + var(--rim) + 30px)}#table.five :is(#s2,#s4) .spot{left:50%}
+@media(max-width:350px){#table.five{--p:80px;--f:36px}#table.five .seat em{font-size:11px;padding:0 4px;letter-spacing:-.02em}#table.five .seat :is(.fan,.lay){--c:25px}#table.five #s1{--in:20px}#table.five #s5{--in:-20px}#table.five #s2,#table.five #s4{--in:0px}#table.five .seat .who>u{width:16px;height:16px;font-size:10.500px}}

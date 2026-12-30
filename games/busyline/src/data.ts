@@ -1,9 +1,18 @@
 // All numbers of "占线". Lengths are cells of the map, times are seconds. The weapons and what they
 // do are those of the unpacking and come from there; only what this game does differently is here.
-import { ARMOR, BLAST, BODY, BURST, FIRST, FLY, GUNS as OWNED, Gun, GunId, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../../unpack/src/data';
+import { ARMOR, BLAST, BODY as OTHERS, BURST, FIRST, FLY, GUNS as OWNED, Gun, GunId as Owned, HAMMER, LAG, MAINS as OLD_MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../../unpack/src/data';
 
-export { ARMOR, BLAST, BODY, BURST, FIRST, FLY, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
-export type { GunId, Skill, TossId };
+/** Slimmer than in the unpacking, as wide as they are drawn. */
+export const BODY = { ...OTHERS, wide: 0.27, headWide: 0.25 };
+export { ARMOR, BLAST, BURST, FIRST, FLY, HAMMER, LAG, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
+export type { Owned, Skill, TossId };
+/** Guns that only this game has, so that a supporter and an engineer choose between as many as the others. */
+export type NewGun = 'ticker' | 'bigFile' | 'liveGun' | 'splitGun' | 'slugGun';
+export type GunId = Owned | NewGun;
+/** What somebody gets for what they did, and the ranking goes by it. */
+export const POINTS = { kill: 100, head: 25, assist: 50, spot: 25, up: 75, take: 200, car: 150, station: 150, haul: 1, supply: 5 } as const;
+/** An assist: at least so much harm in the last seconds before somebody else finished it. */
+export const ASSIST = { dmg: 20, secs: 12 };
 
 export const HZ = 60;
 export const DT = 1 / HZ;
@@ -76,8 +85,8 @@ export type Item = (typeof ITEMS)[Job];
 export const ITEM = {
   /** Seconds it lasts and how much faster one walks and runs. */
   boost: { n: 2, secs: 10, pace: 1.15 },
-  /** Seconds between two, how far it reaches, and the strength that somebody gets up with. */
-  shock: { n: 3, cool: 10, r: 2, hp: 50 },
+  /** Seconds that the key is held for one, seconds between two, how far it reaches, and the strength that somebody gets up with. */
+  shock: { n: 3, secs: 2, cool: 10, r: 2, hp: 50 },
   /** How far a box helps, and what is in it. */
   box: { n: 1, r: 5, holds: 40 },
   /** Seconds to build one, how wide it is, and how many of one person stand at once. */
@@ -87,11 +96,17 @@ export const ITEM = {
 };
 /** Whoever goes down can be helped up for so many seconds. The computer's players wait for a medic who is that near. */
 export const DOWN = { secs: 30, near: 20 };
+/** Dragging somebody who is down: from how near one gets hold of them, how far behind they lie, and how much slower one walks. */
+export const TOW = { r: 1.4, gap: 0.75, lose: 1.7, pace: 0.55 };
+/** What somebody who went down leaves behind: for how long, from how near it is picked up, and the seconds before the end in which it blinks. */
+export const PACK = { secs: 30, r: 1.6, blinks: 6 };
 /** What each thing takes out of a box. */
 export const COST = { magazine: 1, toss: 3, rocket: 4, boost: 3, shock: 5, cover: 5, box: 20, glass: 0 };
 
 export interface Kit { job: Job; main: GunId; pistol: GunId; toss: TossId; gear: Gear }
 export const KIT: Kit = { job: 'assault', main: 'patcher', pistol: 'tabGun', toss: 'errorNade', gear: 'armor' };
+/** All of them, those of one shelf beside each other. */
+export const MAINS: GunId[] = [...OLD_MAINS, 'ticker', 'bigFile', 'liveGun', 'splitGun', 'slugGun'];
 export const fits = (job: Job, gun: Arm): boolean => GUNS[gun].shelf === SHELF[job];
 
 // ---- weapons that only this game has -----------------------------------------------------------
@@ -100,9 +115,19 @@ export const fits = (job: Job, gun: Arm): boolean => GUNS[gun].shelf === SHELF[j
 export type Arm = GunId | 'rocket' | 'topGun' | 'autoGun' | 'cannon' | 'missile' | 'planeGun' | 'bomb' | 'ram' | 'wreck' | 'fall' | 'rubble';
 const built = { slot: 1, shelf: null, price: 0, head: 1, bite: 0.8, spare: 0, run: 0, heat: 0, kick: 0, far: 60, pace: 1 } as const;
 const none = { ...built, dmg: 0, cd: 0, mag: 0, reload: 0, spread: 0, noise: 'throw', tone: 1, color: '#fff' } as const;
+const machine = { slot: 1, shelf: 'machine', price: 0, head: 3.4, far: 18, auto: true, run: 0.055, noise: 'rifle' } as const;
+const shells = { slot: 1, shelf: 'shotguns', price: 0, run: 0.015, heat: 0, noise: 'shells', color: '#ffc48a' } as const;
 export const GUNS: Record<Arm, Gun> = {
   ...OWNED,
-  rocket: { ...built, slot: 1, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 1, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
+  // Whoever hardly ever has to reload pays with a gun that climbs and scatters: good for near, and in short bursts for far.
+  flooder: { ...OWNED.flooder, heat: 0.0075, kick: 0.012 },
+  endless: { ...OWNED.endless, heat: 0.007, kick: 0.009 },
+  ticker: { ...machine, dmg: 22, bite: 0.35, cd: 0.088, mag: 70, spare: 0, reload: 3, spread: 0.01, heat: 0.008, kick: 0.0115, pace: 0.96, tone: 1.05, color: '#ffe14d' }, // light, one walks nearly as fast
+  bigFile: { ...machine, dmg: 36, bite: 0.65, cd: 0.155, mag: 60, spare: 0, reload: 4, spread: 0.006, heat: 0.012, kick: 0.022, far: 26, pace: 0.86, tone: 0.65, color: '#ffd9a0' }, // few and heavy, for far
+  liveGun: { ...machine, dmg: 17, bite: 0.3, cd: 0.056, mag: 150, spare: 0, reload: 5, spread: 0.017, heat: 0.006, kick: 0.008, far: 13, pace: 0.84, tone: 1.3, color: '#ff9ad0' }, // a flood of small ones, for near
+  splitGun: { ...shells, dmg: 19, head: 1.5, bite: 0, cd: 0.28, mag: 2, spare: 0, reload: 1.7, spread: 0.075, kick: 0.07, pellets: 8, far: 5, pace: 1, tone: 0.8 }, // two barrels, then it is empty
+  slugGun: { ...shells, dmg: 74, head: 1.7, bite: 0.35, cd: 0.85, mag: 6, spare: 0, reload: 2.6, spread: 0.005, kick: 0.05, far: 15, pace: 0.96, tone: 1.35 }, // one lump instead of many, for further away
+  rocket: { ...built, slot: 1, zoom: 34, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 1, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
   topGun: { ...built, dmg: 19, cd: 0.11, mag: 60, reload: 3.2, auto: true, spread: 0.012, far: 34, noise: 'rifle', tone: 0.75, color: '#ffe0b8' },
   autoGun: { ...built, dmg: 38, cd: 0.24, mag: 16, reload: 2.6, auto: true, spread: 0.006, far: 45, noise: 'heavy', tone: 0.8, color: '#ffc48a' },
   cannon: { ...built, dmg: 115, cd: 0.5, mag: 1, reload: 2.8, spread: 0.002, noise: 'snipe', tone: 0.55, color: '#ffe14d' },
@@ -113,7 +138,7 @@ export const GUNS: Record<Arm, Gun> = {
 };
 /** Those that send something that flies and bursts: how fast, how much it falls, how far it bursts, and what that does to a car that is hit and to walls. */
 export const BURSTS: Partial<Record<Arm, { v: number; drop: number; r: number; car: number; wall: number }>> = {
-  rocket: { v: 32, drop: 2, r: 2.6, car: 380, wall: 260 },
+  rocket: { v: 32, drop: 2, r: 2.6, car: 320, wall: 260 }, // two for a jeep or a plane, three for a helicopter, four for an apc, five for a tank or the base
   cannon: { v: 55, drop: 4, r: 3, car: 340, wall: 270 },
   missile: { v: 42, drop: 2, r: 2.2, car: 130, wall: 130 },
   bomb: { v: 0, drop: 12, r: 4.4, car: 430, wall: 380 },
@@ -144,28 +169,38 @@ const TOP = { turn: 7 };
 export const CAR: Record<CarKind, CarType> = {
   bike: { hp: 130, top: 14, gain: 1.6, turn: 3, long: 1.9, wide: 0.7, tall: 0.9, soft: 0.8, smash: 0, back: 15, seats: [{ at: [0, 0.35, 0.05], open: true }, { at: [0, 0.42, -0.6], open: true }] },
   jeep: {
-    hp: 320, top: 11.5, gain: 1.2, turn: 2.2, long: 3, wide: 1.6, tall: 1.05, soft: 0.35, smash: 40, back: 25,
+    hp: 480, top: 11.5, gain: 1.2, turn: 2.2, long: 3, wide: 1.6, tall: 1.05, soft: 0.35, smash: 40, back: 25,
     seats: [{ at: [-0.38, 0.35, 0.1], open: true }, { at: [0, 0.8, -0.85], open: true, guns: ['topGun'], gun: { at: [0, 1.75, -0.6], long: 0.9, ...TOP } }, { at: [0.38, 0.35, 0.1], open: true }, { at: [0.45, 0.4, -1], open: true }],
   },
   apc: {
-    hp: 750, top: 8.5, gain: 0.9, turn: 1.6, long: 3.6, wide: 2, tall: 1.6, soft: 0.05, smash: 160, back: 40,
+    hp: 1150, top: 8.5, gain: 0.9, turn: 1.6, long: 3.6, wide: 2, tall: 1.6, soft: 0.05, smash: 160, back: 40,
     seats: [{ at: [0, 0.4, 0.8], guns: ['autoGun'], gun: { at: [0, 1.85, 0.2], long: 1.3, turn: 3.4 } }, { at: [0, 0.4, -0.2], guns: ['topGun'], gun: { at: [0.5, 2.1, -0.9], long: 0.8, ...TOP } }, { at: [-0.5, 0.4, -0.6] }, { at: [0.5, 0.4, -0.6] }, { at: [-0.5, 0.4, -1.2] }, { at: [0.5, 0.4, -1.2] }],
   },
   tank: {
-    hp: 1050, top: 6.2, gain: 0.8, turn: 1.4, long: 3.8, wide: 2.3, tall: 1.55, soft: 0.02, smash: 320, back: 50,
+    hp: 1600, top: 6.2, gain: 0.8, turn: 1.4, long: 3.8, wide: 2.3, tall: 1.55, soft: 0.02, smash: 320, back: 50,
     seats: [{ at: [0, 0.4, 0.3], guns: ['cannon', 'topGun'], gun: { at: [0, 1.5, 0], long: 2.3, turn: 2.2 } }, { at: [0, 0.6, -0.4], guns: ['topGun'], gun: { at: [0.45, 2, -0.3], long: 0.8, ...TOP } }],
   },
   heli: {
-    hp: 520, top: 13, gain: 1.1, turn: 2.4, long: 4, wide: 1.6, tall: 1.8, soft: 0.25, smash: 0, air: 'heli', back: 50,
+    hp: 760, top: 13, gain: 1.1, turn: 2.4, long: 4, wide: 1.6, tall: 1.8, soft: 0.25, smash: 0, air: 'heli', back: 50,
     seats: [{ at: [0, 0.35, 1], guns: ['missile'], gun: { at: [0, 0.5, 0.9], long: 0.8, ...TOP } }, { at: [0, 0.2, 1.5], guns: ['topGun'], gun: { at: [0, 0.15, 1.6], long: 0.6, ...TOP } }, { at: [-0.75, 0.35, -0.1], open: true }, { at: [0.75, 0.35, -0.1], open: true }],
   },
   plane: {
-    hp: 380, top: 23, gain: 0.55, turn: 1.15, long: 4.2, wide: 1.4, tall: 1.2, soft: 0.35, smash: 0, air: 'plane', back: 45,
+    hp: 560, top: 23, gain: 0.55, turn: 1.15, long: 4.2, wide: 1.4, tall: 1.2, soft: 0.35, smash: 0, air: 'plane', back: 45,
     seats: [{ at: [0, 0.35, 0.4], guns: ['planeGun', 'bomb'], gun: { at: [0, 0.6, 1.6], long: 0.8, ...TOP } }, { at: [0, 0.35, -0.5], guns: ['topGun'], gun: { at: [0, 1.25, -0.6], long: 0.6, ...TOP } }],
   },
-  base: { hp: 1200, top: 7, gain: 0.8, turn: 1.5, long: 4.2, wide: 2.1, tall: 1.9, soft: 0.04, smash: 120, back: 0, seats: [{ at: [-0.45, 0.6, 1.3] }, { at: [0.45, 0.6, 1.3] }, { at: [-0.45, 0.6, 0.3] }, { at: [0.45, 0.6, 0.3] }] },
-  truck: { hp: 450, top: 9.5, gain: 1, turn: 1.8, long: 4, wide: 1.8, tall: 1.7, soft: 0.3, smash: 40, back: 40, seats: [{ at: [-0.4, 0.6, 1.2], open: true }, { at: [0.4, 0.6, 1.2], open: true }, { at: [0, 0.75, -1.5], open: true }] },
+  base: { hp: 1500, top: 7, gain: 0.8, turn: 1.5, long: 4.2, wide: 2.1, tall: 1.9, soft: 0.04, smash: 120, back: 0, seats: [{ at: [-0.45, 0.6, 1.3] }, { at: [0.45, 0.6, 1.3] }, { at: [-0.45, 0.6, 0.3] }, { at: [0.45, 0.6, 0.3] }] },
+  truck: { hp: 680, top: 9.5, gain: 1, turn: 1.8, long: 4, wide: 1.8, tall: 1.7, soft: 0.3, smash: 40, back: 40, seats: [{ at: [-0.4, 0.6, 1.2], open: true }, { at: [0.4, 0.6, 1.2], open: true }, { at: [0, 0.75, -1.5], open: true }] },
   station: { hp: 1800, top: 0, gain: 0, turn: 0, long: 3.2, wide: 3.2, tall: 3, soft: 0.03, hard: 0.3, smash: 0, back: 0, seats: [] },
+};
+/**
+ * The share of a bullet that gets through to a car. Common guns do nothing to steel, which takes what bursts or the
+ * cannon of an installer, and what flies is only hurt by machine guns, those on cars and those of a supporter.
+ */
+export const dents = (gun: Arm, kind: CarKind): number => {
+  const { soft, air } = CAR[kind];
+  if (gun === 'autoGun') return soft * (3 + (1 - soft) * 8);
+  if (soft < 0.1 || (air && gun !== 'topGun' && gun !== 'planeGun' && GUNS[gun].shelf !== 'machine')) return 0;
+  return soft;
 };
 /** How many of each a team has, by its size. Trucks and the base are there in every match. */
 export const GARAGE: Record<number, Record<(typeof CARS)[number], number>> = {

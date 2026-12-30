@@ -15,9 +15,9 @@ export interface ShopWords {
 
 export const SHOP_WORDS: Record<'zh' | 'en' | 'fr' | 'de' | 'pt', ShopWords> = {
   zh: {
-    bytes: '字节', shop: '准备物资', open: (s) => `${s} 秒后开门`, buy: '买下', swap: '换成这个', owned: '已装备', dear: (n) => `还差 ${n} 字节`, ready: '准备好了', walk: '关上商店', tip: '买了别的，前一件会全额退回',
-    wait: (s) => `${s} 秒后开门`, earned: (g, a) => `这局捡到 ${g} 字节，现在有 ${a}，下一局开局可以买武器。`,
-    key: '开局打开或关上商店', tap: '商店', fetch: ['字节', '丧尸倒地会掉，走近就能捡，下一局开局买武器'],
+    bytes: '字节币', shop: '准备物资', open: (s) => `${s} 秒后开门`, buy: '买下', swap: '换成这个', owned: '已装备', dear: (n) => `还差 ${n} 字节币`, ready: '准备好了', walk: '关上商店', tip: '买了别的，前一件会全额退回',
+    wait: (s) => `${s} 秒后开门`, earned: (g, a) => `这局捡到 ${g} 字节币，现在有 ${a}，下一局开局可以买武器。`,
+    key: '开局打开或关上商店', tap: '商店', fetch: ['字节币', '丧尸倒地会掉，走近就能捡，下一局开局买武器'],
     guns: { capsLock: '大写锁定手枪', copyPaste: '复制粘贴双枪', massMail: '群发霰弹枪', endless: '无限滚动冲锋枪', magnifier: '放大镜步枪', cursor: '光标狙击枪', firewall: '防火墙连狙', flooder: '洪水机枪' }, nade: '报错手雷',
     about: { capsLock: '一发很重，能把丧尸推开，弹匣小', copyPaste: '两把一起打，打得快，拿着也跑得快', shotgun: '近处一打一片，远了没用', smg: '70 发弹匣，火力持续', endless: '射速最快，90 发弹匣', massMail: '连发的霰弹，守门口好用', magnifier: '比步枪打得远，也打得准', cursor: '一枪一个，打得最远，但怕被围', firewall: '连发的狙击枪，每发都很重', flooder: '150 发不用停，拿着走得慢', lagGun: '打中的丧尸会变慢', dart: '飞出去再飞回来，两趟都伤人', rocket: '爆炸会伤到一片，也会炸飞它们', loadBeam: '一条直线上的全部打穿', pinMine: '放在地上，丧尸踩到就炸', webCrawler: '放出爬虫，自己去找丧尸咬', hammer: '抡一圈，身边的全部砸开', scrollSaw: '贴身锯，伤害很高', shield: '两面盾绕着你转，撞开靠近的', wifiRouter: '一圈信号，把身边的全部推开', freeze: '道具，冻住身边一圈丧尸', wall: '道具，一道 7 秒的火墙', nade: '道具，扔出去炸开一片' },
   },

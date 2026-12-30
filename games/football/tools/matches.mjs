@@ -3,11 +3,11 @@
 // With `player` somebody presses the keys for blue: late, a little clumsy, but knowing what the keys do.
 import { build } from 'esbuild';
 import { chance } from '../../../tools/auto/chance.mjs';
-import { from, tell } from '../../../tools/auto/tell.mjs';
+import { from, purse, tell } from '../../../tools/auto/tell.mjs';
 
 const [n = 12, blue = 0.6, red = 0.6, half = 180, formation = '4-3-3', who = ''] = process.argv.slice(2);
-const { outputFiles } = await build({ entryPoints: ['games/football/src/sim.ts'], bundle: true, format: 'esm', write: false });
-const { Sim, idle } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+const { outputFiles } = await build({ stdin: { contents: "export * from './games/football/src/coins';export * from './games/football/src/sim'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, idle, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
 /** Reads the match a fifth of a second late and does the plain thing. */
 function player() {
   let i = idle();
@@ -46,7 +46,9 @@ const ends = [0, 0, 0];
 let steps = 0;
 let stuck = 0;
 let ms = 0;
+const pay = purse();
 for (let i = 0; i < +n; i++) {
+  const began = steps;
   const sim = new Sim({ seed: 100 + i + from, formation, half: +half, level: [+blue, +red], human: !!who });
   chance(i + from + 1);
   const press = who ? player() : idle;
@@ -59,10 +61,11 @@ for (let i = 0; i < +n; i++) {
   ms += performance.now() - t0;
   if (sim.s.phase !== 'over') stuck++;
   const { score, tally } = sim.s;
+  pay.add(score[0] > score[1] ? 'won' : score[0] < score[1] ? 'lost' : 'draw', made(sim.s) + prize(sim.s), (steps - began) / 60);
   ends[score[0] > score[1] ? 0 : score[0] < score[1] ? 2 : 1]++;
   for (const t of [0, 1]) { add(t, 'goals', score[t]); for (const [k, v] of Object.entries(tally[t])) add(t, k, v); }
 }
 for (const t of [0, 1]) console.log(t ? 'red ' : 'blue', Object.entries(sum[t]).map(([k, v]) => (k === 'ball' ? `ball ${Math.round((100 * v) / (sum[0].ball + sum[1].ball))}%` : `${k} ${(v / n).toFixed(1)}`)).join('  '));
 console.log('each match:', Object.entries(kinds).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join('  '));
 console.log(`blue won ${ends[0]}, drew ${ends[1]}, lost ${ends[2]}. A match takes ${(steps / n / 60).toFixed(0)} s, a step ${(ms / steps * 1000).toFixed(0)} µs`);
-tell({ matches: +n, won: ends[0], drew: ends[1], lost: ends[2], goals: { blue: sum[0].goals, red: sum[1].goals }, shots: { blue: sum[0].shots, red: sum[1].shots }, secs: steps / 60, stuck });
+tell({ pay: pay.sum, matches: +n, won: ends[0], drew: ends[1], lost: ends[2], goals: { blue: sum[0].goals, red: sum[1].goals }, shots: { blue: sum[0].shots, red: sum[1].shots }, secs: steps / 60, stuck });
