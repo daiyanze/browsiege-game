@@ -1,32 +1,27 @@
-// Our games get the engine from its own repository through src/engine, and no game imports from
-// another. What the engine itself does is tested where it lives, github.com/daiyanze/syndroo.
-import { readFileSync, readdirSync } from 'node:fs';
+// Who may use what, so that a game can be changed without looking at the others:
+//   games/<id>/  uses itself and shared/        shared/  uses itself        extension/  uses games/city and shared/        lobby/  uses shared/
+// The engine comes from its own repository through shared/engine and is tested there, github.com/daiyanze/syndroo.
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const files = (dir) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
-/** Every file outside of `dir`, engine aside, that something in `dir` imports. */
-function outside(dir, own = /^$/) {
-  const out = [];
-  for (const f of files(dir)) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']*)'/g)) {
-    const to = relative('.', join(dirname(f), m));
-    if (!`${to}/`.startsWith(`${dir}/`) && !/^src\/(engine(\/index|\/solid(\/index)?)?|content\/\w+)$/.test(to) && !own.test(to)) out.push(`${f}: ${m}`);
-  }
-  return out;
-}
-/** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
-for (const dir of ['src/brawl', 'src/hoops', 'src/combo', 'src/siege', 'src/legion', 'src/unpack', 'src/escape', 'src/run', 'src/climb', 'src/bubbles', 'src/fighter', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
-/** The city and the popup tide are one program, with their texts, their art packs and their page beside them. */
-{ const o = outside('src/game', /^src\/(i18n\/\w+|pack|web\/messages)$/); check('src/game stands on its own', !o.length, o.join(' | ')); }
+const files = (dir) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.ts')).sort().map((f) => join(dir, f));
+/** Every file outside of these folders that something in `dir` imports. */
+const outside = (dir, ...own) => files(dir).flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']*)'/g)].map(([, m]) => relative('.', join(dirname(f), m))).filter((to) => ![dir, ...own].some((d) => `${to}/`.startsWith(`${d}/`))).map((to) => `${f}: ${to}`));
+/** Borrowed before this was checked. What two games need belongs in shared/, so this list only gets shorter. */
+const OLD = { busyline: ['games/escape/src/heroes', 'games/unpack/src/arsenal', 'games/unpack/src/data', 'games/unpack/src/sound', 'games/unpack/src/words'] };
+for (const id of readdirSync('games').sort()) { const o = outside(`games/${id}`, 'shared', ...(OLD[id] ?? [])); check(`${id} stands on its own`, !o.length, o.join(' | ')); }
+{ const o = outside('shared'); check('shared knows no game', !o.length, o.join(' | ')); }
+if (existsSync('lobby')) { const o = outside('lobby', 'shared'); check('the lobby imports no game', !o.length, o.join(' | ')); }
+{ const o = outside('extension', 'games/city', 'shared'); check('the extension only knows the city', !o.length, o.join(' | ')); }
 
-{
-  const past = files('src').filter((f) => /(?:from|import)\s*\(?\s*'three/.test(readFileSync(f, 'utf8')) || (!f.startsWith('src/engine/') && /'@syndroo\/engine/.test(readFileSync(f, 'utf8'))));
-  check('everybody goes through src/engine, and nobody knows three.js', !past.length, past.join(' '));
-  const reach = files('src').filter((f) => /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(readFileSync(f, 'utf8')));
-  check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
-  check('src/engine only passes it on', files('src/engine').every((f) => readFileSync(f, 'utf8').split('\n').every((l) => !l || /^(\/\/|export \* from '@syndroo\/engine(\/solid)?';)/.test(l))));
-}
-{ const o = outside('src/closeall'); check('src/closeall stands on its own', !o.length, o.join(' | ')); }
+const all = ['games', 'shared', 'extension'].flatMap(files), text = (f) => readFileSync(f, 'utf8');
+const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && /'@syndroo\/engine/.test(text(f))));
+check('everybody goes through shared/engine, and nobody knows three.js', !past.length, past.join(' '));
+const reach = all.filter((f) => /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(text(f)));
+check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
+check('shared/engine only passes it on', files('shared/engine').every((f) => text(f).split('\n').every((l) => !l || /^(\/\/|export \* from '@syndroo\/engine(\/solid)?';)/.test(l))));
+for (const id of readdirSync('games').sort()) if (id !== 'city') { const no = ['page.html', 'build.mjs', 'test.mjs', 'README.md', 'src/main.ts'].filter((f) => !existsSync(`games/${id}/${f}`)); check(`${id} has all its parts`, !no.length, no.join(' ')); }
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

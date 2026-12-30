@@ -5,7 +5,7 @@ name: release
 on:
   push:
     branches: [main]
-    paths: &paths ['package.json', 'static/manifest.json', 'app/app.json', 'releases/**', 'tools/release.mjs', '.github/workflows/release.yml']
+    paths: &paths ['package.json', 'extension/static/manifest.json', 'app/app.json', 'releases/**', 'tools/release.mjs', '.github/workflows/release.yml']
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
         env: { ANDROID_SIGNING: '${{ secrets.ANDROID_SIGNING }}' }
       - if: steps.check.outputs.go == 'true'
         uses: actions/upload-artifact@v4
-        with: { name: 'browsiege-${{ steps.check.outputs.version }}', path: dist-release, retention-days: 7 }
+        with: { name: 'browsiege-${{ steps.check.outputs.version }}', path: dist/release, retention-days: 7 }
       # From here on as in app.yml, but as a release build, which can fail where a debug build works.
       - if: steps.check.outputs.go == 'true'
         name: Build that tests itself
@@ -66,7 +66,7 @@ jobs:
           working-directory: app
           script: |
             sh test/android.sh android/app/build/outputs/apk/release/app-release.apk /tmp/out
-            sh test/smoke.sh ../dist-release/browsiege-${{ steps.check.outputs.version }}.apk /tmp/out/release.png
+            sh test/smoke.sh ../dist/release/browsiege-${{ steps.check.outputs.version }}.apk /tmp/out/release.png
       - if: failure() && steps.check.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with: { name: pictures, path: /tmp/out, retention-days: 7, if-no-files-found: ignore }
