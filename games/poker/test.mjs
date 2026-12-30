@@ -406,6 +406,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     await end(page, true); a = await own(page);
     check('purse: who wins takes all home', a.c === 12000 && a.left === null && /12,000/.test(await page.textContent('#paid')), JSON.stringify(a));
     await page.screenshot({ path: 'dist/out/poker-paid.png' });
+    check('purse: the button to change them is as big as the others', await page.evaluate(() => { const h = (id) => document.getElementById(id).getBoundingClientRect(); return h('swap').height <= h('again').height + 8 && h('swap').bottom <= h('again').top; }));
     await page.click('#swap'); a = await own(page);
     check('purse: and may change them into coins, once', a.c === 0 && a.n === 13000 && await page.isDisabled('#swap'), JSON.stringify(a));
     await page.click('#again'); await end(page, true); a = await own(page);
