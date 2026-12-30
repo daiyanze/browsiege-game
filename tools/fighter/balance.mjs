@@ -1,18 +1,20 @@
 // Lets the computer fight itself and says how it goes. It does not stand for people.
 // node tools/fighter/balance.mjs [bouts for each pair] [level of the left, 0 to 2] [level of the right] [--moves] [--rows]
+// node tools/fighter/balance.mjs [rounds] [left] [right] --teams | --duels | --still     what `npm run auto` asks for: random teams, every hero twice a round against others, or a left side that only stands there
 // Every pair is fought from both sides, on all processors. `--rows` also prints who beats whom.
 import { build } from 'esbuild';
 import { execFile } from 'node:child_process';
 import { cpus, tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
+import { from, tell } from '../auto/tell.mjs';
 // A file and not a data URL, so that an error does not print all of it.
-const file = `${tmpdir()}/fighter-rules-${process.env.PART?.replace('/', '-') ?? 'all'}.mjs`;
+const file = `${tmpdir()}/fighter-rules-${process.env.PART?.replace('/', '-') ?? process.pid}.mjs`;
 await build({ stdin: { contents: "export * from './src/fighter/sim';export * from './src/fighter/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', outfile: file });
 const { Sim, idle, HEROES, HZ } = await import(pathToFileURL(file).href);
 const said = process.argv.slice(2).filter((a) => !a.startsWith('--')), N = +said[0] || 20, left = +(said[1] ?? 1), right = +(said[2] ?? 1);
 const nobody = [idle(), idle()];
-function run(seed, teams) {
-  const sim = Sim.start(seed, teams, left, [false, false]);
+function run(seed, teams, still = false) {
+  const sim = Sim.start(seed, teams, left, [still, false]);
   sim.s.teams[1].skill = right;
   const seen = { crack: 0, through: 0, ko: 0, time: 0, super: 0, finish: 0, final: 0, tech: 0, slip: 0, grab: 0, ex: 0, block: 0, hit: 0, moves: {} };
   while (sim.s.phase !== 'over') {
@@ -22,6 +24,28 @@ function run(seed, teams) {
     for (const b of sim.s.bodies) if (!Number.isFinite(b.x + b.y + b.hp)) throw new Error(`lost: seed ${seed}`);
   }
   return { sim, seen };
+}
+const mixed = (i) => [...HEROES].sort((p, q) => Math.sin(i * 9.1 + HEROES.indexOf(p) * 7.7) - Math.sin(i * 9.1 + HEROES.indexOf(q) * 7.7));
+// ---- plain counts for tools/auto ----
+const way = ['--teams', '--duels', '--still'].find((w) => process.argv.includes(w));
+if (way) {
+  const sum = { bouts: 0, left: 0, right: 0, draws: 0, secs: 0, stuck: 0, time: 0, heroes: {} };
+  const bout = (seed, teams) => {
+    sum.bouts++;
+    let r;
+    try { r = run(seed, teams, way === '--still'); } catch (e) { if (!/^no end/.test(e.message)) throw e; console.log(e.message); sum.stuck++; return; }
+    const w = r.sim.s.won;
+    sum[['left', 'right', 'draws'][w]]++; sum.secs += r.sim.s.tick / HZ; sum.time += r.seen.time;
+    if (w < 2) teams.forEach((team, side) => { for (const h of team) { const x = (sum.heroes[h] ??= { n: 0, won: 0 }); x.n++; x.won += w === side; } });
+  };
+  for (let i = from; i < from + N; i++) {
+    if (way === '--duels') HEROES.forEach((h, k) => bout(100 + i * 977 + k, [[h], [HEROES[(k + 1 + (i % (HEROES.length - 1))) % HEROES.length]]]));
+    else { const m = mixed(i); bout(9000 + i * 31, [m.slice(0, 3), m.slice(3, 6)]); }
+  }
+  const { heroes, ...plain } = sum;
+  console.log(plain); console.table(heroes);
+  tell(sum);
+  process.exit();
 }
 // ---- one against one, a part of the pairs in each process ----
 const pairs = HEROES.flatMap((a, i) => HEROES.slice(i + 1).map((b) => [a, b]));
@@ -54,7 +78,7 @@ for (const h of order) { const foes = Object.entries(share[h]).sort((a, b) => a[
 if (process.argv.includes('--rows')) for (const a of HEROES) console.log(a.padEnd(10), HEROES.map((b) => (a === b ? '   -' : String(Math.round(100 * share[a][b])).padStart(4))).join(''));
 const all = { secs: 0, left: 0, right: 0, draw: 0, best: 0 };
 for (let i = 0; i < N; i++) {
-  const mix = [...HEROES].sort((p, q) => Math.sin(i * 9.1 + HEROES.indexOf(p) * 7.7) - Math.sin(i * 9.1 + HEROES.indexOf(q) * 7.7));
+  const mix = mixed(i);
   const { sim, seen } = run(9000 + i * 31, [mix.slice(0, 3), mix.slice(3, 6)]);
   all.secs += sim.s.tick / HZ; all[['left', 'right', 'draw'][sim.s.won]]++; all.best = Math.max(all.best, sim.s.teams[0].best, sim.s.teams[1].best); ticks += sim.s.tick;
   for (const [k, v] of Object.entries(seen)) if (typeof v === 'number') all[k] = (all[k] ?? 0) + v / N;

@@ -351,4 +351,22 @@ export const GAMES = [
       c.bars('带每种技能那一局的胜率（各打各的，平均 12.5%）', shares(r.solo.skills, (k) => K[k] ?? k), [0.07, 0.19]);
     },
   },
+  {
+    id: 'fighter', name: '结束任务',
+    jobs: (long) => [
+      ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'fighter/balance', n: long ? 400 : 100, lot: 50, args: (n) => [n, 1, l, '--teams'] })),
+      { key: 'still', script: 'fighter/balance', n: 40, lot: 40, args: (n) => [n, 0, 0, '--still'] },
+      ...[1, 2].map((l) => ({ key: `duels ${l}`, script: 'fighter/balance', n: long ? 140 : 35, lot: 5, args: (n) => [n, l, l, '--duels'] })),
+    ],
+    judge(r, c, { hero }) {
+      const e = r['level 1'];
+      c.sound('没打完的场', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      c.fact('一场', `三对三 ${mins(e.secs, e.bouts)} 分钟，时间到才分胜负的回合每场 ${(e.time / e.bouts).toFixed(2)} 个`);
+      c.levels([0, 1, 2].map((l) => [r[`level ${l}`].left, r[`level ${l}`].bouts]), [EASY, [0.35, 0.65], HARD], '玩家一直是普通水平');
+      c.rate('站着不动也能赢', r.still.left, r.still.bouts, STILL, '对手是轻松难度');
+      c.rate('水平相同时左边赢', e.left, e.left + e.right, [0.4, 0.6]);
+      c.bars('每个角色一对一的胜率（普通难度）', shares(r['duels 1'].heroes, hero), [0.4, 0.6]);
+      c.bars('每个角色一对一的胜率（困难难度）', shares(r['duels 2'].heroes, hero), [0.35, 0.65]);
+    },
+  },
 ];
