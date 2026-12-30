@@ -5,9 +5,11 @@ import { layCarpet } from '../../../shared/content/carpet';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { tappable } from '../../../shared/content/hand';
 import { Seats } from '../../../shared/content/seats';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import { SKILLS, decide, hint } from './bots';
+import * as value from './coins';
 import { ALL, Game, HEARTS, HOUSE, QUEEN, SIGNS, best, likes, rank, suit, sum, took, view, type Card, type Play, type State } from './rules';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
@@ -40,8 +42,9 @@ let picked = new Set<Card>();
 /** What the hint or a wrong card has to say, until something changes. */
 let word = '';
 const save = () => keep('hearts', { lang, level, limit, hero, look, muted: sound.muted, saved });
-/** Remembers where the game stands. */
-function mark(): void { saved = game && game.s.phase !== 'over' ? { s: game.s, who, level } : null; save(); }
+const pay = new Pay();
+/** Remembers where the game stands, and pays for the rounds so far. */
+function mark(): void { if (game) pay.made(value.made(game)); saved = game && game.s.phase !== 'over' ? { s: game.s, who, level } : null; save(); }
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -326,6 +329,7 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   who = [hero];
   while (who.length < 4) who.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
   game = Game.start(seed, limit);
+  pay.begin(EFFORTS[level]);
   mark();
   sit(true);
 }
@@ -333,13 +337,16 @@ function resume(): void {
   if (!saved) return;
   ({ who, level } = saved);
   game = new Game(saved.s);
+  pay.begin(EFFORTS[level], value.made(game));
   sit(false);
 }
 function finish(): void {
   const g = game!, s = g.s, r = s.rounds[s.rounds.length - 1], over = s.phase === 'over', win = over ? g.winners() : [], viral = r.viral;
   $('result').textContent = !over ? T.roundOver : !win.includes(ME) ? T.lost(nameOf(win[0])) : win.length > 1 ? T.tied : T.won;
   $('why').textContent = viral >= 0 ? T.viral(nameOf(viral), viral === ME) : '';
-  $('why').hidden = viral < 0;
+  $('why').hidden = viral < 0 && !over;
+  mark();
+  if (over) { pay.prize(value.prize(g)); pay.show($('why'), lang); }
   $('done').classList.toggle('viral', viral >= 0);
   $('scores').replaceChildren(...[0, 1, 2, 3].sort((a, b) => s.total[a] - s.total[b] || a - b).map((p) => {
     const e = el('div', `score${win.includes(p) ? ' win' : ''}${p === ME ? ' me' : ''}`), n = el('i', 'plus', `+${r.points[p]}`), all = el('i', 'all', String(s.total[p])), line = el('span', 'line'), full = el('span');
@@ -354,7 +361,6 @@ function finish(): void {
   $('end-until').textContent = T.until(s.limit);
   $('end-until').hidden = over;
   sound.play(viral >= 0 ? 'viral' : over ? (win.includes(ME) ? 'won' : 'lost') : 'turn');
-  mark();
   $('done').hidden = false;
   $('again').focus({ preventScroll: true });
   $('done').scrollTop = 0;
