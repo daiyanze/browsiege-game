@@ -1,6 +1,7 @@
 // Lets the bots brawl and says how it goes: how long, how often each hero wins and sends others out.
 // node tools/brawl/balance.mjs [rounds] [skill of blue] [skill of orange] [skill of fighter 0, -1 = never moves]
 import { build } from 'esbuild';
+import { from, tell } from '../auto/tell.mjs';
 const res = await build({ stdin: { contents: "export * from './src/brawl/sim';export * from './src/brawl/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, HEROES, HZ } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const N = +process.argv[2] || 20;
@@ -12,7 +13,7 @@ const all = { blue: 0, orange: 0, draw: 0, secs: 0, own: 0, kos: 0, pct: 0, full
 const before = performance.now();
 let ticks = 0;
 for (let i = 0; i < N; i++) {
-  const sim = new Sim(1000 + i * 77, mine === -1 ? [0] : [], {}, orange, blue);
+  const sim = new Sim(1000 + (i + from) * 77, mine === -1 ? [0] : [], {}, orange, blue);
   if (mine !== null && mine >= 0) sim.s.fighters[0].mind.skill = mine;
   while (sim.s.phase !== 'over') {
     const pct = sim.s.fighters.map((f) => f.pct);
@@ -31,3 +32,4 @@ for (const h of [...HEROES].sort((a, b) => by[b].kos / (by[b].falls || 1) - by[a
   const b = by[h];
   console.log(`${h.padEnd(9)} won ${String(Math.round((100 * b.won) / N)).padStart(3)}%  out ${(b.kos / N).toFixed(1)}  fell ${(b.falls / N).toFixed(1)}  dealt ${(b.dealt / N).toFixed(0)}`);
 }
+tell({ rounds: N, blue: all.blue, orange: all.orange, draw: all.draw, secs: all.secs, own: all.own, kos: all.kos, heroes: Object.fromEntries(HEROES.map((h) => [h, { n: N, ...by[h] }])) });

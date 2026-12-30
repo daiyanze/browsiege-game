@@ -151,6 +151,7 @@ node test/tide-new.mjs     # 第二批角色的绝活和第二批怪物的规矩
 node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 node test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+npm run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
 node test/legion.mjs       # 全员上线：规则、鼠标、手机、手柄，要先用 --legion 构建
 node test/engine.mjs       # 引擎只从 src/engine 引入，搬完的游戏互不引用。引擎自己的检查在它的仓库里
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
@@ -204,6 +205,27 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
 - 测试：`node test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“群发”的手柄在 `test/legion.mjs`、`test/climb.mjs`、`test/patience.mjs`、`test/poker.mjs`、`test/bubbles.mjs` 里测。手柄是假的，真手柄没测过。
+
+### 电脑自动对打
+
+**每款游戏都要能让电脑自己打很多局，用来看平衡不平衡、规则合不合理，而且在自己的电脑上一条命令就能跑。** 新游戏从第一版就这样做（Grant 2026-12-30 定）。
+
+```bash
+npm install                     # 第一次要装，Node 22 以上
+npm run auto                    # 全部游戏，快速跑，4 核约 10 分钟
+npm run auto -- poker brawl     # 只跑这几款
+npm run auto -- --long          # 仔细跑，局数多几倍，还给每个角色单独算，4 核要一个多小时
+npm run auto -- --list          # 游戏的编号
+```
+
+跑完自动打开报告 `test/out/auto/index.html`，同样的内容也打在终端里，数字存在旁边的 `result.json`。想边跑边用电脑，加 `--cores=2`。弹窗潮和开放世界要在网页里跑，用电脑上装好的 Chrome 或 Edge，不弹窗口；都没有时用 `CHROME=<路径>` 指定一个 Chromium。
+
+- 报告里四种结果：“正常”；“看不准”是超出范围但可能只是运气，加 `--long` 再跑；“偏了”是确实超出范围，值得看，不一定是错；“坏了”是有局打不完、网页报错或脚本没跑成，只有这种会让命令以 1 结束。
+- 种子是固定的，代码没变，结果就不变。所以改数值前后各跑一次就能比。
+- 全由电脑玩，不代表真人。范围是按电脑的水平定的，写得比较宽，在 `tools/auto/games.mjs` 里改。
+- 加一款游戏：写 `tools/<游戏>/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
+- 弹窗潮的电脑玩家在 `tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `tools/city/player.js`，只走路不开车。
+- 各游戏自己的脚本照旧能单独跑，参数见各节。
 
 ### 搬一款旧游戏
 
