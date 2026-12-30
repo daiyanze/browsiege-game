@@ -20,6 +20,7 @@
 // `node build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
 // `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
 // `node build.mjs --climb` writes only dist-climb/, the race to the top.
+// `node build.mjs --bubbles` writes only dist-bubbles/, the message bubbles.
 // `node build.mjs --pool` writes only dist-pool/, the billiards game.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -243,8 +244,8 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|poker|pool|patch)\.html$/;
-  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|poker|pool|bubbles)\.html$/;
+  cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) && f !== 'web/patch.html' });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
   await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
@@ -544,6 +545,26 @@ if (process.argv.includes('--busyline')) {
   await makeBusyline();
   console.log('built dist-busyline');
   process.exit();
+}
+
+// ---- the bubbles -----------------------------------------------------------------
+// A game of its own on a field of tiles, with the figures of the escape.
+async function makeBubbles() {
+  const out = 'dist-bubbles';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/bubbles.html', `${out}/index.html`);
+  const team = { name: 'team', setup(b) {
+    b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
+    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/escape/team.png'), loader: 'dataurl' }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/bubbles/main.ts'], outfile: `${out}/bubbles.js`, plugins: [team] });
+}
+
+if (process.argv.includes('--bubbles')) {
+  await makeBubbles();
+  console.log('built dist-bubbles');
+  process.exit(0);
 }
 
 // ---- the climb ------------------------------------------------------------------
