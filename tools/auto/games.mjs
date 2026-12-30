@@ -332,6 +332,22 @@ export const GAMES = [
     },
   },
   {
+    id: 'slots', name: '下拉刷新',
+    jobs: (long) => ['never', 'wild', 'holds', 'waits'].flatMap((me) => ['never', 'holds', 'waits'].filter((x) => x === 'holds' || me === 'holds').map((them) => ({ key: `${me} ${them}`, script: 'games/slots/tools/balance', n: long ? 40000 : 4000, lot: long ? 5000 : 1000, args: (n) => [n, me, them] }))),
+    judge(r, c) {
+      const K = { never: '只拉不固定', wild: '乱固定', holds: '会固定', waits: '会固定也会挑时机' }, back = (k) => r[k].back / r[k].paid;
+      c.sound('中途 Cookie 不够的局', Object.values(r).reduce((n, x) => n + x.broke, 0));
+      for (const k of Object.keys(K)) c.fact(K[k], `每押 100 拿回 ${Math.round(back(`${k} holds`) * 100)}，每次中的机会 ${PCT(r[`${k} holds`].hits / r[`${k} holds`].pulls)}`);
+      c.fact('最长连续不中', `${Math.max(...Object.values(r).map((x) => x.dry.max))} 次`);
+      c.between('只拉不固定拿回多少', back('never holds'), [0.68, 0.78], PCT, '算出来是 73%');
+      c.between('会固定拿回多少', back('holds holds'), [0.9, 1], PCT, '不挑时机时不该超过押的');
+      c.rate('水平相同时拿第一', r['holds holds'].won, r['holds holds'].games, [0.23, 0.27], '四个人，应当是 25%');
+      c.rate('对会固定的：只拉不固定拿第一', r['never holds'].won, r['never holds'].games, [0.08, 0.2], '不动脑筋应当吃亏，但还有机会');
+      c.rate('对会固定的：会挑时机拿第一', r['waits holds'].won, r['waits holds'].games, [0.33, 0.5]);
+      ['never', 'holds', 'waits'].forEach((k, i) => c.rate(`${DIFF[i]}：会固定的玩家拿第一`, r[`holds ${k}`].won, r[`holds ${k}`].games, [[0.3, 0.5], [0.23, 0.27], [0.1, 0.22]][i]));
+    },
+  },
+  {
     id: 'bubbles', name: '群发',
     jobs: (long) => [
       { key: 'four', script: 'games/bubbles/tools/balance', n: long ? 240 : 72, lot: 12, args: (n) => [n, 'clear', 'four', 1] },
