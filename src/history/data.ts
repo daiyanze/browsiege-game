@@ -16,12 +16,13 @@ export const CALL_BOSS = 18;
 export const BOSS_EVERY = 4;
 
 export type Mode = 'rescue' | 'endless';
-export type BuildKind = 'wall' | 'spikes' | 'fire' | 'turret' | 'garden' | 'mill' | 'quarry' | 'catapult' | 'fan' | 'mender';
+export type BuildKind = 'wall' | 'door' | 'spikes' | 'fire' | 'turret' | 'garden' | 'mill' | 'quarry' | 'catapult' | 'fan' | 'mender';
 export type GearKind = 'tool' | 'bow' | 'coat';
 export interface Cost { wood: number; stone: number }
 
 export const BUILDS: Record<BuildKind, Cost & { hp: number }> = {
   wall: { wood: 4, stone: 0, hp: 130 },
+  door: { wood: 6, stone: 2, hp: 110 },
   spikes: { wood: 3, stone: 2, hp: 90 },
   fire: { wood: 6, stone: 3, hp: 80 },
   turret: { wood: 14, stone: 9, hp: 100 },
@@ -39,6 +40,8 @@ export const TOUGH = [1, 1.8, 3];
 const STEP = [1.25, 2.25];
 /** The walls get stone and then more of it, so the step up asks for some. */
 export const upgrade = (k: BuildKind, level: number): Cost => ({ wood: Math.ceil(BUILDS[k].wood * STEP[level - 1]), stone: Math.ceil(Math.max(BUILDS[k].stone, 2) * STEP[level - 1]) });
+/** What comes back when a building is taken down: this much of everything it cost. */
+export const BACK = 0.5;
 export const GEAR: Record<GearKind, Cost> = { tool: { wood: 10, stone: 8 }, bow: { wood: 16, stone: 6 }, coat: { wood: 8, stone: 18 } };
 export const BUILD_LIST = Object.keys(BUILDS) as BuildKind[];
 export const GEAR_LIST = Object.keys(GEAR) as GearKind[];

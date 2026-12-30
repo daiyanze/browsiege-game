@@ -43,17 +43,19 @@ export class Bot {
     const cost = want && (want in GEAR ? GEAR[want as GearKind] : BUILDS[want as BuildKind]);
     if (want && cost && sim.can(cost)) {
       if (want in GEAR) { if (sim.choose(want)) this.done++; return i; }
-      if (near(me, CAMP) > 75 && !sim.plan) { walk(CAMP, 40); return i; }
+      if (near(me, CAMP) > 240 && !sim.plan) { walk(CAMP, 40); return i; }
       sim.choose(want as BuildKind);
-      const a = this.done * 2.1 + Math.floor(sim.tick / 20);
-      const ahead = sim.ahead();
-      if (sim.fits(ahead) && near(ahead, CAMP) < 125) { i.place = true; this.done++; } else { i.x = Math.cos(a) * 0.6; i.y = Math.sin(a) * 0.6; }
+      // Not side by side, so that it does not wall itself in.
+      const spots: At[] = [];
+      for (let x = -8; x <= 8; x++) for (let y = -8; y <= 8; y++) spots.push({ x: CAMP.x + x * 40, y: CAMP.y + y * 40 });
+      const at = spots.sort((p, q) => near(p, CAMP) - near(q, CAMP)).find((p) => near(p, CAMP) > 40 && sim.builds.every((w) => near(w, p) > 78) && sim.fits(p));
+      if (!at) this.done++; else if (near(at, me) > 200) walk(at, 150); else { i.at = at; i.place = true; this.done++; }
       return i;
     }
     // Everything on the list stands: make what shoots better, then the rest.
     if (this.skill && !want && !sim.dark) {
       const w = sim.builds.filter((b) => b.kind !== 'mast' && b.level < TOP).sort((a, b) => +(b.kind === 'turret') - +(a.kind === 'turret') || a.level - b.level)[0];
-      if (w && sim.can(upgrade(w.kind as BuildKind, w.level))) { if (sim.facing() === w) i.up = true; else walk(w, 6); return i; }
+      if (w && sim.can(upgrade(w.kind as BuildKind, w.level))) { if (near(me, w) < 150) { i.at = { x: w.x, y: w.y }; i.up = sim.facing() === w; } else walk(w, 100); return i; }
     }
     sim.choose(null);
     if (sim.dark && sim.left > 4 && this.skill) {

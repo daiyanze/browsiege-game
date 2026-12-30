@@ -356,9 +356,17 @@ const mender = (level: number): Pic => pix(50, 56, 25, 49, (g) => {
   box(g, '#8a5836', 12, 33, 9, 16); box(g, '#23385c', 25, 30, 14, 14); poly(g, '#bcb8d8', 27, 40, 34, 33, 36, 35, 29, 42); box(g, '#bcb8d8', 33, 31, 2, 5); box(g, '#bcb8d8', 34, 34, 4, 2);
   if (level > 1) box(g, TRIM[level - 1], 3, 27, 44, 3); base(g, level, 6, 49, 38); flag(g, level, 25, 0);
 });
-const HOUSES = { wall, spikes, turret, garden, mill, quarry, catapult, fan, mender };
-/** A building of this level. Only the fire has more than one picture. */
-export const house = (kind: keyof typeof HOUSES | 'fire', level: number, n = 0): Pic => (kind === 'fire' ? fire(n, level) : HOUSES[kind](level));
+/** Shut for dinosaurs. It swings open when the player is near. */
+const door = (level: number, open = 0): Pic => pix(42, 50, 21, 44, (g) => {
+  const [post, cap, leaf, light, band] = level === 1 ? ['#8a5836', '#bd844c', '#c9935a', '#e5b47a', '#6b4530'] : level === 2 ? ['#7d7899', '#bcb8d8', '#bd844c', '#d9a468', '#4d4670'] : ['#4a3570', '#ffd35c', '#6d5aa8', '#9a86d6', '#ffd35c'];
+  box(g, post, 1, 6, 7, 40); box(g, post, 34, 6, 7, 40); box(g, cap, 0, 4, 9, 4); box(g, cap, 33, 4, 9, 4); box(g, post, 8, 6, 26, 5); box(g, cap, 8, 6, 26, 2);
+  if (open) { box(g, leaf, 8, 13, 5, 33); box(g, band, 8, 19, 5, 3); box(g, band, 8, 37, 5, 3); return; }
+  box(g, leaf, 8, 12, 26, 34); for (let x = 9; x < 34; x += 6) box(g, light, x, 12, 2, 34);
+  box(g, band, 8, 18, 26, 4); box(g, band, 8, 36, 26, 4); oval(g, '#ffd35c', 29, 29, 2.5, 2.5); box(g, INK, 28, 30, 2, 3);
+});
+const HOUSES = { wall, door, spikes, turret, garden, mill, quarry, catapult, fan, mender };
+/** A building of this level. The fire has three pictures, the door one for shut and one for open. */
+export const house = (kind: keyof typeof HOUSES | 'fire', level: number, n = 0): Pic => (kind === 'fire' ? fire(n, level) : kind === 'door' ? door(level, n) : HOUSES[kind](level));
 /** The mast on the beach. Every part put in lights one more bar. */
 export const mast = (parts: number): Pic => pix(86, 150, 43, 142, (g) => {
   box(g, '#4d4670', 14, 128, 58, 14); box(g, '#6d6790', 14, 128, 58, 4);

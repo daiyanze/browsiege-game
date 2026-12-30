@@ -28,6 +28,12 @@ let second = false;
 let point: { x: number; y: number } | null = null;
 /** For how many steps the button has been held. */
 let holding = 0;
+/** For how many steps the button for upgrading has been held: a short press upgrades, a long one takes down. */
+let raising = 0;
+let secondDown = false;
+const LONG = 45;
+/** Longer than this and let go too early: nothing happens. */
+const SHORT = 18;
 /** Where a finger tapped while something is in hand. */
 let tapped: { x: number; y: number } | null = null;
 
@@ -62,7 +68,7 @@ document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true);
 $('stage').addEventListener('mousedown', (e) => {
   if (touch || screen !== 'play') return;
   point = { x: e.clientX, y: e.clientY }; sound.wake();
-  if (e.button === 0) { mouse = clicked = true; } else if (e.button === 2) second = true;
+  if (e.button === 0) { mouse = clicked = true; } else if (e.button === 2) second = secondDown = true;
 });
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) point = { x: e.clientX, y: e.clientY }; });
 document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preventDefault(); });
@@ -80,12 +86,12 @@ document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preve
     if (t) down = null;
   }, { passive: true });
 }
-addEventListener('mouseup', (e) => { if (e.button === 0) mouse = false; });
+addEventListener('mouseup', (e) => { if (e.button === 0) mouse = false; if (e.button === 2) secondDown = false; });
 onPress((e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') { if (e.code === 'Escape' && sim.plan) { sim.choose(null); fresh = true; } else pause(); } else if (screen === 'paused' || screen === 'shop') go(); }
   else if (e.code === 'KeyM') sound.muted = !sound.muted;
   else if (screen === 'shop' && e.code === 'KeyB') go();
-  else if (screen === 'play' || screen === 'shop') { const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (n) pick(BUILD_LIST[(+n[1] + 9) % 10]); }
+  else if (screen === 'play' || screen === 'shop') { const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (n) pick(BUILD_LIST[(+n[1] + 9) % 10]); else if (e.code === 'Minus' || e.code === 'NumpadSubtract') pick(BUILD_LIST[10]); }
   else if (screen === 'title' && e.code === 'Enter' && document.activeElement === document.body) start();
 });
 /** The arrow keys go from button to button in every panel, like the cross of a gamepad. */
@@ -126,7 +132,10 @@ function read(): Input {
   const putAway = !!sim.plan;
   if (sim.row && (hit('stop') || second)) { sim.row = null; i.drag = false; fresh = true; second = false; sound.play('pick'); }
   else if (sim.plan && (hit('stop') || second || (held.has('eat') && !before.has('eat')))) { sim.choose(null); sound.play('pick'); } else i.eat = hit('eat');
-  i.up = hit('raise') || (second && !putAway);
+  const lift = !sim.plan && (down('raise') || (second && !putAway) || (secondDown && raising > 0));
+  if (lift && raising >= 0) { if (++raising === LONG) { i.raze = true; raising = -1; } }
+  else if (!lift) { if (raising > 0 && raising <= SHORT) i.up = true; raising = 0; }
+  stage.raze = raising > SHORT && sim.facing() ? raising / LONG : 0;
   second = false;
   if (hit('build')) openShop = true;
   before = held;
@@ -138,6 +147,7 @@ let acting = false;
 let openShop = false;
 
 // ---- what can be made ----------------------------------------------------------------------------------
+const KEY = (n: number) => (n < 10 ? `${(n + 1) % 10}` : '-');
 const THINGS: (BuildKind | GearKind)[] = [...BUILD_LIST, ...GEAR_LIST];
 const cost = (k: BuildKind | GearKind) => (k in GEAR ? GEAR[k as GearKind] : BUILDS[k as BuildKind]);
 function pick(k: BuildKind | GearKind): void {
@@ -169,7 +179,7 @@ function show(next: Screen): void {
   document.body.classList.toggle('playing', next === 'play');
   document.body.classList.toggle('inside', next !== 'title');
   if (next === 'title') settings();
-  keys.clear(); thumbs.clear(); pad.clear(); mouse = clicked = second = false; if (sim) sim.row = null; tapped = null; before = new Set(); openShop = false;
+  keys.clear(); thumbs.clear(); pad.clear(); mouse = clicked = second = false; secondDown = false; raising = 0; if (sim) sim.row = null; tapped = null; before = new Set(); openShop = false;
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); fresh = true; loop.rest(); }
 function pause(): void { show('paused'); $('on').focus(); }
@@ -237,7 +247,8 @@ function hud(dt: number): void {
   document.body.classList.toggle('planning', !!sim.plan);
   document.body.classList.toggle('archer', sim.gear.bow);
   const w = sim.plan ? undefined : sim.facing(), more = !!w && w.level < TOP;
-  document.body.classList.toggle('raising', more);
+  document.body.classList.toggle('raising', !!w);
+  put('b-raise', w && !more ? '✕' : '↑');
   $('b-raise').classList.toggle('dear', more && !sim.can(upgrade(w!.kind as BuildKind, w!.level)));
   stage.hint = touch ? '↑' : pad.active ? pad.cap('west') : 'F';
   bar();
@@ -292,7 +303,7 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
   $('bar').replaceChildren(...BUILD_LIST.map((k, n) => {
     const b = document.createElement('button'), key = document.createElement('kbd');
     b.dataset.kind = k; b.tabIndex = -1; b.title = `${T.things[k][0]}: ${T.things[k][1]}`; b.setAttribute('aria-label', T.things[k][0]);
-    key.textContent = `${(n + 1) % 10}`;
+    key.textContent = KEY(n);
     const c = document.createElement('small');
     for (const g of ['wood', 'stone'] as const) if (BUILDS[k][g]) { const e = document.createElement('i'); e.className = g; e.textContent = `${BUILDS[k][g]}`; c.append(e); }
     b.append(icon(A.house(k, 1)), key, c);
@@ -309,7 +320,7 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
     for (const g of ['wood', 'stone'] as const) if (cost(k)[g]) c.append(icon(A.good(g)), text('i', '', `${cost(k)[g]}`));
     const words = document.createElement('span'); words.className = 'what'; words.append(text('b', '', T.things[k][0]), text('small', '', T.things[k][1]));
     const pic = document.createElement('span'); pic.className = 'pic'; pic.append(icon(k in GEAR ? A.gear(k as GearKind) : A.house(k as BuildKind, 1)));
-    b.append(pic, words, c, text('span', 'has', T.owned), ...(n < 10 ? [text('kbd', 'pc', `${(n + 1) % 10}`)] : []));
+    b.append(pic, words, c, text('span', 'has', T.owned), ...(n < BUILD_LIST.length ? [text('kbd', 'pc', KEY(n))] : []));
     b.addEventListener('click', () => { sound.wake(); pick(k); });
     return b;
   }));

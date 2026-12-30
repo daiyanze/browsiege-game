@@ -23,7 +23,7 @@ export class Stage {
   private was = new Map<number, { x: number; y: number }>();
   private me = { x: 0, y: 0 };
   private pics = {
-    tree: [0, 1].map(A.tree), stump: A.stump(), rock: [0, 1].map(A.rock), bush: [A.bush(false), A.bush(true)], houses: Object.fromEntries(BUILD_LIST.map((k) => [k, [1, 2, 3].map((l) => (k === 'fire' ? [0, 1, 2] : [0]).map((n) => A.house(k, l, n)))])) as Record<BuildKind, A.Pic[][]>, goods: { wood: A.good('wood'), stone: A.good('stone'), food: A.good('food') }, mast: [0, 1, 2, 3].map(A.mast), part: A.part(), raft: A.raft(),
+    tree: [0, 1].map(A.tree), stump: A.stump(), rock: [0, 1].map(A.rock), bush: [A.bush(false), A.bush(true)], houses: Object.fromEntries(BUILD_LIST.map((k) => [k, [1, 2, 3].map((l) => (k === 'fire' ? [0, 1, 2] : k === 'door' ? [0, 1] : [0]).map((n) => A.house(k, l, n)))])) as Record<BuildKind, A.Pic[][]>, goods: { wood: A.good('wood'), stone: A.good('stone'), food: A.good('food') }, mast: [0, 1, 2, 3].map(A.mast), part: A.part(), raft: A.raft(),
     beasts: Object.fromEntries((Object.keys(DINOS) as A.Dino[]).map((k) => { const r = A.dino(k); return [k, [r, r.map(A.flip)]]; })) as Record<A.Dino, A.Pic[][]>,
   };
   constructor(private c: HTMLCanvasElement, private badger: Record<string, HTMLImageElement>) { this.g = c.getContext('2d')!; this.fit(); }
@@ -49,6 +49,7 @@ export class Stage {
       case 'made': this.word(e.x, e.y - 44, '+1', e.what === 'wood' ? '#e5b47a' : e.what === 'stone' ? '#d8d4f0' : '#ffb08a'); break;
       case 'blast': this.chips(e.x, e.y - 4, e.what === 'stone' ? 14 : 6, e.what === 'stone' ? '#bcb8d8' : '#a77bf0'); if (e.what === 'stone') this.cam.shake(3); break;
       case 'upgrade': this.chips(e.x, e.y - 20, 20, '#ffd35c'); this.word(e.x, e.y - 76, T.level2('', e.n!).trim(), '#ffd35c'); break;
+      case 'razed': this.chips(e.x, e.y - 10, 14, '#d9a468'); break;
       case 'repair': this.word(e.x, e.y - 34, '+', '#8ff0c0'); break;
       case 'hurt': this.cam.shake(4); this.chips(sim.me.x, sim.me.y - 20, 5, '#e8506a'); break;
       case 'boss': this.cam.shake(12); break;
@@ -91,7 +92,7 @@ export class Stage {
     const fixed = sim.parts.filter((p) => p.at === 'mast').length;
     for (const w of sim.builds) if (seen(w.x, w.y, 120)) list.push([w.kind === 'spikes' ? w.y - 6 : w.y + 14, () => {
       const foot = w.y + 16;
-      if (w.kind === 'mast') put(pics.mast[fixed], w.x, foot + 8, 0.36); else { const all = pics.houses[w.kind][w.level - 1]; put(all[Math.floor(this.time * 8 + w.id) % all.length], w.x, foot); }
+      if (w.kind === 'mast') put(pics.mast[fixed], w.x, foot + 8, 0.36); else { const all = pics.houses[w.kind][w.level - 1]; put(all[w.kind === 'door' ? +(Math.hypot(w.x - mx, w.y - my) < 46) : Math.floor(this.time * 8 + w.id) % all.length], w.x, foot); }
       if (w.hp < w.max) this.bar(w.x, foot + 5, 32, w.hp / w.max, '#8ff0c0');
       if (w.kind === 'mast' && sim.call >= 0) for (let k = 0; k < 3; k++) { const q = (this.time * 0.8 + k / 3) % 1; g.strokeStyle = `rgba(92,240,138,${1 - q})`; g.lineWidth = 3; g.beginPath(); g.arc(w.x, foot - 124, 8 + q * 46, -2.6, -0.5); g.stroke(); }
     }]);
@@ -120,12 +121,15 @@ export class Stage {
   world(x: number, y: number): { x: number; y: number } { return { x: (x * this.d - this.cam.ox) / this.cam.scale, y: (y * this.d - this.cam.oy) / this.cam.scale }; }
   /** What the player presses to upgrade, or empty where nothing is said about it. */
   hint = '';
+  /** How far the player is, from 0 to 1, in taking a building down. */
+  raze = 0;
   /** Over the building in front of the player: what it is and what the next level costs. */
   private level(sim: Sim): void {
     const w = sim.facing();
     if (!w || sim.plan || !this.hint || sim.phase !== 'play') return;
     const { g } = this, kind = w.kind as BuildKind, y = w.y - 62;
     words(g, T.level2(T.things[kind][0], w.level), w.x, y, 12, '#fff6df', INK);
+    if (this.raze > 0) { words(g, T.raze, w.x, y + 15, 11, '#ff8a9a', INK); return this.bar(w.x, y + 24, 44, this.raze, '#ff8a9a'); }
     if (w.level >= TOP) return words(g, T.topLevel, w.x, y + 15, 11, '#ffd35c', INK);
     const c = upgrade(kind, w.level), all = (['wood', 'stone'] as const).filter((k) => c[k]);
     let x = w.x - 14 - all.length * 17;
