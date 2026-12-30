@@ -49,7 +49,7 @@ a.plain{display:inline-grid;place-items:center;text-decoration:none;color:inheri
 #felt{position:absolute;inset:calc(1.5cqh + var(--a) - 4px) 13cqw 2.5cqh;border:clamp(18px,4.6cqh,34px) solid;border-radius:36cqh;visibility:hidden}
 #felt,.seat,#middle,#me{--a:clamp(60px,18cqh,124px)}
 .seat{--c:clamp(30px,5cqh,42px);position:absolute;width:clamp(130px,15cqw,180px);display:grid;justify-items:center;gap:5px;translate:-50% 0}
-.body{position:relative;width:calc(var(--a)*1.05);height:var(--a)}.body .fan{--c:max(21px,var(--a)*.31);position:absolute;left:50%;bottom:-4px;translate:-50% 0;z-index:2}
+.body{position:relative;width:calc(var(--a)*1.05);height:var(--a)}.body .fan{--c:max(21px,var(--a)*.31);position:absolute;left:50%;bottom:2px;translate:-50% 0;z-index:2}:is(#s1,#s2) .fan{left:82%}:is(#s4,#s5) .fan{left:18%}
 .spot{position:absolute;left:50%;top:calc(100% + 24px);width:1px;height:1px}#s3 .spot{left:calc(100% + 4px);top:calc(100% - 10px)}#s1 .spot{left:calc(100% + 20px);top:50%}#s5 .spot{left:-20px;top:50%}#s2 .spot{left:calc(100% + 4px);top:62%}#s4 .spot{left:-4px;top:62%}
 .flip .card{animation:flip .5s ease-out backwards}.flip .card+.card{animation-delay:.12s}.flip .card::after,.fresh::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--hot);box-shadow:inset 0 0 0 calc(var(--c)*.1) var(--paper);opacity:0;animation:cover .5s linear backwards}.flip .card+.card::after{animation-delay:.12s}
 /* Around the table: scene.ts finds its edge at --y. */

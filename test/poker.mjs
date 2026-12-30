@@ -246,6 +246,13 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
       return { all, busy: poker.scene.busy, longest: poker.scene.longest };
     });
     check('the animals do what is done', acts.all.join(' / ') === '0 bet / 1 fold / 2 bet / 3 fold / 4 fold / 5 turn / 0 check / 2 all / 0 all / 5 turn,2 show' && !acts.busy, acts.all.join(' / '));
+    const signs = await page.evaluate(async () => {
+      const s = poker.scene, i = s.picture('llama', 2); await i.decode();
+      const read = (p, x, y, w, h) => { const c = document.createElement('canvas'); c.width = 58; c.height = 68; const q = c.getContext('2d'); q.drawImage(p, 0, 0); return q.getImageData(x, y, w, h).data.join(); };
+      const over = s.turnOver(i, [12, 24, 10, 6]);
+      return [read(over, 58 - 22, 24, 10, 6) === read(i, 12, 24, 10, 6), read(over, 0, 50, 58, 10) !== read(i, 0, 50, 58, 10)];
+    });
+    check('those on the right look at the table, and their signs can be read', signs.every(Boolean), JSON.stringify(signs));
     check('and no arm is long', acts.longest > 8 && acts.longest < 30, acts.longest.toFixed(1));
     await page.reload();
     check('and the look is kept', await page.evaluate(() => poker.look.cloth === 'red' && poker.look.wood === 'maple' && !poker.look.tilt));

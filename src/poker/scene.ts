@@ -28,8 +28,13 @@ const INK = '#1b1626';
 const REACH = 17;
 /** The width of a chair, in dots too. */
 const CHAIR = 44;
-/** Signs and letters on these cannot be turned over. */
-const LETTERS = new Set<HeroId>(['badger', 'opossum', 'snail', 'duck', 'llama', 'puffer', 'kangaroo']);
+/** Where signs and letters are, calm and in action: x, y, width and height. They stay readable when the rest is turned over. */
+const LETTERS: Partial<Record<HeroId, number[][]>> = {
+  badger: [[5, 30, 13, 5], [44, 39, 13, 8]], opossum: [[34, 24, 14, 5], [34, 21, 14, 5]], duck: [[9, 21, 14, 6], [10, 17, 16, 7]],
+  llama: [[12, 24, 10, 6], [12, 20, 10, 6]], snail: [[13, 34, 21, 21], [13, 34, 21, 21]],
+};
+/** Which way a seat looks along the table: 1 is right, -1 is left, and 0 is towards or away from us. */
+const facing = (p: number) => (p === 1 || p === 2 ? 1 : p > 3 ? -1 : 0);
 const mix = (a: P, b: P, t: number): P => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 /** The same as `dim` does to a picture. */
 const shade = (c: string) => `#${[1, 3, 5].map((i, k) => Math.round((parseInt(c.length < 5 ? c[k + 1] + c[k + 1] : c.slice(i, i + 2), 16) + [20, 26, 69][k]) / 2).toString(16).padStart(2, '0')).join('')}`;
@@ -255,7 +260,6 @@ export class Scene {
   private round = '';
   /** How far each stands into the table, in dots: more than a few, and the frame would cut through it. */
   readonly inside = [0, 0, 0, 0, 0, 0];
-  private readonly chairs = [false, true, true, true, true, true];
   /** Puts everybody at the edge of the table, as it is seen now: --y, where the body of one beside it ends, is in hundredths of the whole. */
   private arrange(): void {
     const W = this.root.clientWidth, H = this.root.clientHeight, f = this.box('#felt'), body = this.box('#s3 .body'), key = [W, H, f.x, f.y, f.w, f.h, body.h, this.look.tilt].join();
@@ -275,9 +279,7 @@ export class Scene {
       const want = !xs.length ? own : left ? Math.min(...xs) - half : Math.max(...xs) + half, x = y ? want : left ? Math.min(want, own) : Math.max(want, own), at = Math.max(plate, Math.min(W - plate, x));
       e.style.left = `${at}px`;
       e.style.setProperty('--cut', `${Math.max(0, r.width / 2 + 2 - (left ? at : W - at))}px`);
-      // Near corners of a narrow screen: they sit in front of the table there, and a chair would stand on it.
       this.inside[p] = ((left ? at - want : want - at) * 50) / body.h;
-      this.chairs[p] = this.inside[p] < 6;
     }
     this.boxes.clear();
   }
@@ -343,25 +345,59 @@ export class Scene {
     for (const s of this.slides) if (s.t >= 0) this.pile(y, mix(s.from, s.to, ease(s.t / s.time)), s.n, flat, 4);
     for (const p of [2, 3, 4, 1, 5, 0]) this.hands(y, p, flat);
   }
+  private readonly turned = new Map<HTMLImageElement, HTMLCanvasElement>();
+  /** A side picture that looks left. */
+  private turnOver(i: HTMLImageElement, signs?: number[]): HTMLCanvasElement {
+    let c = this.turned.get(i);
+    if (!c) {
+      let x: CanvasRenderingContext2D;
+      [c, x] = sheet(i.naturalWidth, i.naturalHeight);
+      x.scale(-1, 1); x.drawImage(i, -c.width, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+      if (signs) { const [a, b, w, h] = signs; x.clearRect(c.width - a - w, b, w, h); x.drawImage(i, a, b, w, h, c.width - a - w, b, w, h); }
+      this.turned.set(i, c);
+    }
+    return c;
+  }
+  private readonly fronts = new Map<HeroId, number>();
+  /** How far in front of the middle the shoulder is, seen from the side, in dots: a little behind the chest. */
+  private shoulder(h: HeroId): number {
+    const known = this.fronts.get(h), i = this.picture(h, 2);
+    if (known !== undefined || !i.naturalWidth) return known ?? 0;
+    const [c, x] = sheet(i.naturalWidth, i.naturalHeight), edges: number[] = [];
+    x.drawImage(i, 0, 0);
+    for (let y = 46; y < 55; y++) { const row = x.getImageData(0, y, c.width, 1).data; let at = 28; while (at < c.width && row[at * 4 + 3] > 99) at++; edges.push(at); }
+    const n = Math.max(-5, Math.min(6, edges.sort((a, b) => a - b)[4] - 8 - 29));
+    this.fronts.set(h, n);
+    return n;
+  }
+  private chair(x: CanvasRenderingContext2D, b: Box, f: number): void {
+    const u = this.grain, [wood, dark] = WOODS[this.look.wood], cx = b.x + b.w / 2, end = b.y + b.h;
+    x.lineJoin = 'round'; x.lineWidth = 3;
+    if (!f) {
+      const w = CHAIR * u, y = end - 40 * u;
+      x.fillStyle = INK; x.beginPath(); x.roundRect(cx - w / 2 - 1.5, y - 1.5, w + 3, 48 * u, 9 * u); x.fill();
+      x.fillStyle = wood; x.beginPath(); x.roundRect(cx - w / 2, y, w, 46 * u, 8 * u); x.fill();
+      x.fillStyle = dark; x.beginPath(); x.roundRect(cx - w / 2 + 5 * u, y + 5 * u, w - 10 * u, 40 * u, 5 * u); x.fill();
+      return;
+    }
+    // From the side: its back is away from the table, its seat reaches under the animal. In dots from the middle and up from the end.
+    const shape = (c: string, dots: number[][]) => { x.beginPath(); dots.forEach(([a, h]) => x.lineTo(cx + f * a * u, end - h * u)); x.closePath(); x.strokeStyle = INK; x.stroke(); x.fillStyle = c; x.fill(); };
+    const deep = 3 + 4 * this.lean;
+    shape(dark, [[-20, 4], [-24, 40 + deep], [-18, 40 + deep], [-14, 4]]);
+    shape(dark, [[-20, 5], [-17, 5 + deep], [19, 5 + deep], [16, 5]]);
+    shape(wood, [[-22, 0], [-27, 40], [-21, 41], [-16, 5], [17, 5], [17, 0]]);
+  }
   private animal(x: CanvasRenderingContext2D, p: number): void {
     const s = this.seats[p], b = this.box(`#s${p} .body`);
     if (!s?.here || !b.h) return;
-    const u = this.grain, g = this.going.get(p), side = p === 1 || p === 5, across = side && !(p === 5 && LETTERS.has(s.hero)), hit = !!g && ['bet', 'all', 'rake'].includes(g.move) && g.t < 0.6;
-    const calm = this.picture(s.hero, across ? 2 : 0), other = this.picture(s.hero, (across ? 2 : 0) + +hit), img = other.naturalWidth ? other : calm, step = (this.beat + p) % 2 && s.cards ? u * 0.8 : 0, lean = g && ['bet', 'all', 'turn', 'fold'].includes(g.move) ? out(g.t) * u * 3 : 0;
-    const w = 58 * u, h = 68 * u, cx = b.x + b.w / 2 + (p === 1 ? lean : p === 5 ? -lean : 0), foot = b.y + b.h + 6 * u + step + (side ? 0 : lean);
-    // A chair with a wooden back.
-    const [wood, dark] = WOODS[this.look.wood], cw = CHAIR * u, ct = foot - 46 * u;
-    if (this.chairs[p]) {
-    x.fillStyle = INK; x.beginPath(); x.roundRect(cx - cw / 2 - 1.5, ct - 1.5, cw + 3, 48 * u, 9 * u); x.fill();
-    x.fillStyle = wood; x.beginPath(); x.roundRect(cx - cw / 2, ct, cw, 46 * u, 8 * u); x.fill();
-    x.fillStyle = dark; x.beginPath(); x.roundRect(cx - cw / 2 + 5 * u, ct + 5 * u, cw - 10 * u, 40 * u, 5 * u); x.fill();
-    }
+    // Those beside the table look at it, and so do their chairs.
+    const u = this.grain, g = this.going.get(p), f = facing(p), hit = +(!!g && ['bet', 'all', 'rake'].includes(g.move) && g.t < 0.6), side = f ? 2 : 0;
+    const calm = this.picture(s.hero, side), other = this.picture(s.hero, side + hit), img = other.naturalWidth ? other : calm, step = (this.beat + p) % 2 && s.cards ? u * 0.8 : 0, lean = g && ['bet', 'all', 'turn', 'fold'].includes(g.move) ? out(g.t) * u * 3 : 0;
+    const w = 58 * u, h = 68 * u, cx = b.x + b.w / 2 + f * lean, foot = b.y + b.h + (f ? 0 : 6 * u + lean) + step;
+    this.chair(x, b, f);
     if (!img.complete || !img.naturalWidth) return;
-    x.save();
-    x.translate(cx, foot);
-    if (across && p === 5) x.scale(-1, 1);
-    x.drawImage(s.cards || s.won ? img : this.dim(img), -w / 2, -h, w, h);
-    x.restore();
+    const seen = f < 0 ? this.turnOver(img, LETTERS[s.hero]?.[img === calm ? 0 : 1]) : img;
+    x.drawImage(s.cards || s.won ? seen : this.dim(seen), cx - w / 2, foot - h, w, h);
   }
   private pile(x: CanvasRenderingContext2D, at: P, n: number, flat: number, wide: number): void {
     if (n <= 0) return;
@@ -398,13 +434,19 @@ export class Scene {
     const g = this.going.get(p), t = g?.t ?? 0, u = me ? Math.max(1.5, own.h / 46) : this.grain * 1.12, home = this.home(p), spot = this.spot(p), mid = this.middle(), up = me ? -1 : 1;
     // At rest: around the cards, or beside them when they are gone or lie open.
     // The arms begin at the sides of the body, below the face, so that they belong to it and leave it to be seen.
-    const holds = s.cards && !s.open, o = this.grain, apart = me ? own.w / 2 + HAND.w * u * 0.16 : (holds ? 10 : s.open ? 19 : 12) * o, low = me ? -own.h * 0.08 : (holds ? 1 : 4) * o;
-    const pose = [-1, 1].map((k) => ({ x: home.x + k * apart, y: home.y + low, turn: me ? k * -0.3 : holds ? k * -0.75 : Math.PI + k * 0.2, root: me ? { x: home.x + k * apart * 1.25, y: own.y + own.h + 30 } : { x: home.x + k * (holds ? 14 : 10.5) * o, y: home.y + (holds ? 5 : -4) * o } }));
+    const holds = s.cards && !s.open, o = this.grain, apart = me ? own.w / 2 + HAND.w * u * 0.16 : (holds ? 10 : s.open ? 22 : 12) * o, low = me ? -own.h * 0.08 : (holds ? 1 : 4) * o;
+    // Seen from the side, both arms reach to the table and the farther one is behind the cards.
+    const f = facing(p), front = f ? this.shoulder(s.hero) : 0;
+    const pose = [-1, 1].map((k) => {
+      if (!f) return { x: home.x + k * apart, y: home.y + low, turn: me ? k * -0.3 : holds ? k * -0.75 : Math.PI + k * 0.2, root: me ? { x: home.x + k * apart * 1.25, y: own.y + own.h + 30 } : { x: home.x + k * (holds ? 14 : s.open ? 19 : 10.5) * o, y: home.y + (holds ? 5 : -4) * o } };
+      const nearer = k === f, [a, b, turn] = holds ? (nearer ? [19, 0, 0.9] : [24, -5, 0.7]) : s.open ? (nearer ? [1, 3, 0.7] : [8, 4, 0.7]) : nearer ? [15, 3, 1.75] : [19, 0, 1.75];
+      return { x: home.x + f * a * o, y: home.y + b * o, turn: f * turn, root: { x: home.x + f * (front + (nearer ? 0 : 4)) * o, y: home.y - (nearer ? 3 : 5) * o } };
+    });
     /** No arm goes further than this, whatever it is after: cards and cookies slide on by themselves. */
-    const reach = me ? 10 * u : REACH * this.grain;
+    const reach = me ? 10 * u : (f ? REACH - 3 : REACH) * this.grain;
     const toward = (h: (typeof pose)[number], aim: P, k: number) => { const far = Math.hypot(aim.x - h.x, aim.y - h.y), q = mix(h, aim, far > reach ? reach / far : 1), at = mix(h, q, k); h.x = at.x; h.y = at.y; if (k > 0.05) { const a = Math.atan2(q.y - h.root.y, q.x - h.root.x) + Math.PI / 2; h.turn += Math.atan2(Math.sin(a - h.turn), Math.cos(a - h.turn)) * Math.min(1, k * 2); } };
     const near: P = me ? { x: spot.x + this.dot * 1.5, y: spot.y + this.dot * 1.5 } : { x: spot.x, y: spot.y - this.dot * 1.2 }, beside = (k: number): P => ({ x: own.x + (k > 0 ? own.w + 5 * u : -5 * u), y: own.y + 4 * u }), right = pose[p > 3 ? 0 : 1], left = pose[p > 3 ? 1 : 0];
-    let cards = holds && !me ? { at: { x: home.x, y: home.y }, fade: 1, turn: 0 } : null, load: { at: P; n: number } | null = null, ring = 0;
+    let cards = holds && !me ? { at: { x: home.x + f * 24 * o, y: home.y - 5 * o }, fade: 1, turn: f * 0.2 } : null, load: { at: P; n: number } | null = null, ring = 0;
     if (g) {
       const k = out(t);
       if (g.move === 'bet' || g.move === 'all') {
@@ -420,7 +462,7 @@ export class Scene {
       } else if (g.move === 'fold') {
         // A short flick in front of the chest, as long for everybody: the cards slide on by themselves.
         toward(right, me ? { x: right.x + 3 * u, y: right.y - 9 * u } : mid, k);
-        if (!me) cards = { at: mix(home, mid, ease(t) * 0.8), fade: Math.min(1, (1 - t) * 2), turn: t * 4 };
+        if (!me) cards = { at: mix(cards?.at ?? home, mid, ease(t) * 0.8), fade: Math.min(1, (1 - t) * 2), turn: t * 4 };
       } else if (g.move === 'show') {
         for (const h of pose) toward(h, { x: home.x + (h === left ? -1 : 1) * 3 * u, y: home.y }, 1 - ease(t));
       } else if (g.move === 'rake') {
@@ -430,18 +472,12 @@ export class Scene {
         toward(right, me ? beside(1) : g.at[0], k);
         const now = t * TIME.turn * this.haste;
         g.at.forEach((q, i) => { const f = (now - i * DEAL) / DEAL; if (f > 0 && f < 1) this.back(x, mix({ x: right.x, y: right.y }, q, ease(f)), this.box('#board .fresh').w * (0.5 + 0.5 * f), f * 3); });
-      } else if (g.move === 'peek' && cards) { cards.at = { x: home.x, y: home.y - out(t) * 5 * u }; cards.turn = Math.sin(t * Math.PI) * -0.12; for (const h of pose) h.y -= out(t) * 5 * u; }
+      } else if (g.move === 'peek' && cards) { cards.at.y -= out(t) * 5 * u; cards.turn += Math.sin(t * Math.PI) * -0.12; for (const h of pose) h.y -= out(t) * 5 * u; }
     }
     if (load) this.pile(x, load.at, load.n, flat, 3);
     if (ring) { const q = right; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(q.x, q.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
-    if (cards) {
-      x.save(); x.translate(cards.at.x, cards.at.y); x.rotate(cards.turn); x.globalAlpha = cards.fade;
-      const w = 12 * this.grain, h = w * 1.4;
-      for (const k of [-1, 1]) { x.save(); x.translate(k * w * 0.36, 0); x.rotate(k * 0.13); x.fillStyle = INK; x.fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2); x.fillStyle = '#fffaf0'; x.fillRect(-w / 2, -h / 2, w, h); x.fillStyle = '#ff3d7f'; x.fillRect(-w * 0.38, -h * 0.41, w * 0.76, h * 0.82); x.fillStyle = '#ffffff70'; x.fillRect(-w * 0.12, -w * 0.12, w * 0.24, w * 0.24); x.restore(); }
-      x.restore();
-    }
     const gone = !s.cards && !s.won, img = gone ? this.dim(handOf(s.hero)) : handOf(s.hero), colour = armOf(s.hero);
-    for (const h of [left, right]) {
+    const arm = (h: (typeof pose)[number]) => {
       const long = Math.hypot(h.x - h.root.x, h.y - h.root.y), mirrored = h === pose[0];
       if (g && !me) this.longest = Math.max(this.longest, long / this.grain);
       // From the shoulder to the wrist, always: no hand without an arm.
@@ -451,7 +487,20 @@ export class Scene {
       for (const [c, w, from] of [[INK, 8, 0], [gone ? shade(colour) : colour, 6, me ? 0 : -1.5]] as const) { x.fillStyle = c; for (let i = from; i <= n; i++) x.fillRect(Math.round((h.root.x + dx * i) / u - w / 2) * u, Math.round((h.root.y + dy * i) / u - w / 2) * u, w * u, w * u); }
       x.save(); x.translate(h.x, h.y); x.rotate(h.turn); if (mirrored !== !me) x.scale(-1, 1);
       x.drawImage(img, (-HAND.w / 2) * u, (-HAND.h / 2) * u, HAND.w * u, HAND.h * u); x.restore();
+    };
+    // Cards that lie open are in front of the arms: nothing covers what they are.
+    const fan = !me && s.open ? this.root.querySelector<HTMLElement>(`#s${p} .fan`) : null;
+    x.save();
+    if (fan) { x.beginPath(); x.rect(0, 0, this.root.clientWidth, this.root.clientHeight); x.rect(own.x + fan.offsetLeft - fan.offsetWidth / 2, own.y + fan.offsetTop, fan.offsetWidth, fan.offsetHeight); x.clip('evenodd'); }
+    if (f && !fan) arm(left);
+    if (cards) {
+      x.save(); x.translate(cards.at.x, cards.at.y); x.rotate(cards.turn); if (f) x.scale(0.85, 1); x.globalAlpha = cards.fade;
+      const w = 12 * this.grain, h = w * 1.4;
+      for (const k of [-1, 1]) { x.save(); x.translate(k * w * 0.36, 0); x.rotate(k * 0.13); x.fillStyle = INK; x.fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2); x.fillStyle = '#fffaf0'; x.fillRect(-w / 2, -h / 2, w, h); x.fillStyle = '#ff3d7f'; x.fillRect(-w * 0.38, -h * 0.41, w * 0.76, h * 0.82); x.fillStyle = '#ffffff70'; x.fillRect(-w * 0.12, -w * 0.12, w * 0.24, w * 0.24); x.restore(); }
+      x.restore();
     }
-    x.globalAlpha = 1;
+    if (!f) arm(left);
+    arm(right);
+    x.restore();
   }
 }
