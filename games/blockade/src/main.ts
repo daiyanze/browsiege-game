@@ -422,6 +422,8 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   for (const id of ['feed', 'ribbons']) $(id).replaceChildren();
   belt(); fleet(); sea();
   view.place(sim, 1, 0); look(0);
+  // All that takes long is done here and not when the first shell hits.
+  view.stage.warm();
   tell(T.begin[set.mode], 5);
   go();
 }
