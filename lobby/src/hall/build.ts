@@ -1,6 +1,6 @@
 // Everything in the hall that stands still: walls, lounge, fountain, and at each place what its game is about.
 // Boxes and round pieces only, welded together, so that the whole room is drawn in a few goes.
-import { Atlas, Shapes, type Spot, type Stage } from '../../../src/engine/solid';
+import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/solid';
 import * as art from './art';
 import { ATRIUM, CHAIRS, D, PLACES, RAILS, STAIRS, UP, W, block, lift, type Place } from './plan';
 

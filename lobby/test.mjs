@@ -226,7 +226,7 @@ if (part('title')) {
     await page.evaluate(() => history.back());
     await inList(page);
     check('the next one leads back to the mods', await focus(page) === 'go-mod-static-coil', await focus(page));
-    await page.setInputFiles('#own', { name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(readFileSync('mods/double-tide/mod.json', 'utf8').replace('double-tide', 'mine')) });
+    await page.setInputFiles('#own', { name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(readFileSync('games/city/mods/double-tide/mod.json', 'utf8').replace('double-tide', 'mine')) });
     await inGame(page, 'mod'); await page.waitForTimeout(1500);
     check('a mod of one’s own runs', await page.frameLocator('iframe').locator('#note').isHidden());
     await page.evaluate(() => { history.back(); setTimeout(() => history.back(), 300); });

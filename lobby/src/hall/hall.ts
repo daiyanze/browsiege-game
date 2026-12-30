@@ -1,6 +1,6 @@
 // The hall one walks through: the camera, the animal one is, the guests, and all that moves. main.ts says which way
 // to go and what the words are; everything about where things stand is in plan.ts.
-import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../src/engine/solid';
+import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
 import { Room, type Sign } from './build';
 import { ATRIUM, CHAIRS, D, PLACES, W, chairAt, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';

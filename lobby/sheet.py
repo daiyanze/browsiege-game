@@ -4,15 +4,15 @@ import json
 from PIL import Image
 
 W, H = 58, 68
-# Taking the hammer out of the badger's hands is what tools/escape/sheet.py knows how to do.
-source = open('tools/escape/sheet.py').read().split("sheet = Image.new")[0]
+# Taking the hammer out of the badger's hands is what games/escape/tools/sheet.py knows how to do.
+source = open('games/escape/tools/sheet.py').read().split("sheet = Image.new")[0]
 exec(source)
 IDS = json.loads(open('lobby/cast.json').read())
 sheet = Image.new('RGBA', (W * 9, H * len(IDS)))
 for r, name in enumerate(IDS):
     for c in range(9):
         d, n = ('down', 'right', 'up')[c // 3], c % 3
-        im = bare('assets/player', d, n) if name == 'badger' else load(f'assets/heroes/{name}', f'{d}-{n}')
+        im = bare('shared/assets/player', d, n) if name == 'badger' else load(f'shared/assets/heroes/{name}', f'{d}-{n}')
         sheet.paste(im, (c * W, r * H))
 sheet.save('lobby/art/cast.webp', lossless=True, quality=100, method=6, exact=False)
 print(len(IDS), sheet.size)

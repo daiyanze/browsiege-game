@@ -1,6 +1,6 @@
 // The settings, on four pages of which each fits on the screen. Every row is made of plain buttons, so that a finger,
 // the arrow keys and a gamepad all use it in the same way.
-import type { Pad } from '../../src/engine';
+import type { Pad } from '../../shared/engine';
 import { DOES, PADDED, PADS, capOf, prefs, reset, save, usable, type Does, type PadDoes, type Padded } from './prefs';
 import { LANGS, WORDS, type Key, type Lang } from './words';
 

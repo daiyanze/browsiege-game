@@ -1,7 +1,7 @@
 // Whoever is chosen in the lobby is also chosen in every game that has them. The games keep their hero under their
 // own keys, as they always did, so somebody chosen inside of a game stays until the lobby is asked again.
 import { WHO } from 'virtual:cast';
-import { keep, keepText, kept } from '../../src/engine';
+import { keep, keepText, kept } from '../../shared/engine';
 
 interface Place { put(hero: string): void }
 const named = (key: string): Place => ({ put: (hero) => keep(key, { ...kept(key), hero }) });

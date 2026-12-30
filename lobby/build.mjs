@@ -4,11 +4,11 @@ import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 /** Who can be the hero of a game: the file that says so and the name in it. The lobby itself imports no game. */
-const ALL = ['src/content/cast.ts', 'CAST'];
+const ALL = ['shared/content/cast.ts', 'CAST'];
 const WHO = {
   bubbles: ALL, climb: ALL, partners: ALL, poker: ALL, pool: ALL, unpack: ALL, busyline: ALL, escape: ALL,
-  brawl: ['src/brawl/data.ts', 'HEROES'], closeall: ['src/closeall/data.ts', 'HEROES'], combo: ['src/combo/data.ts', 'HEROES'],
-  fighter: ['src/fighter/data.ts', 'HEROES'], hoops: ['src/hoops/data.ts', 'HEROES'], run: ['src/run/data.ts', 'HEROES'],
+  brawl: ['games/brawl/src/data.ts', 'HEROES'], closeall: ['games/closeall/src/data.ts', 'HEROES'], combo: ['games/combo/src/data.ts', 'HEROES'],
+  fighter: ['games/fighter/src/data.ts', 'HEROES'], hoops: ['games/hoops/src/data.ts', 'HEROES'], run: ['games/run/src/data.ts', 'HEROES'],
 };
 const TONGUES = ['zh', 'en', 'fr', 'de', 'pt'];
 
@@ -24,18 +24,18 @@ export function listGames() {
 
 /** `make` has a function for every game but the tide, by its id in games.json. */
 export async function makeLobby({ level, make, web }) {
-  const games = listGames(), out = 'dist-lobby';
+  const games = listGames(), out = 'dist/lobby';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   mkdirSync(`${out}/games`, { recursive: true });
   cpSync('lobby/page.html', `${out}/index.html`);
   for (const d of ['art', 'fonts']) cpSync(`lobby/${d}`, `${out}/${d}`, { recursive: true });
   cpSync('app/web/fonts/smiley-latin.woff2', `${out}/fonts/smiley-latin.woff2`);
-  cpSync('assets/icons/icon-128.png', `${out}/icon.png`);
+  cpSync('extension/icons/icon-128.png', `${out}/icon.png`);
 
   // Everybody there is a picture of, with the names they have in the tide, which knows them all.
   const names = {};
-  for (const l of TONGUES) names[l] = (await load(`src/i18n/${l}.ts`)).game.tide.heroes;
+  for (const l of TONGUES) names[l] = (await load(`games/city/i18n/${l}.ts`)).game.tide.heroes;
   const who = {};
   for (const [id, [file, name]] of Object.entries(WHO)) who[id] = (await load(file))[name].map((h) => h.id ?? h);
   // The order of the rows of art/cast.webp, which lobby/sheet.py makes.
@@ -44,9 +44,9 @@ export async function makeLobby({ level, make, web }) {
   const cast = Object.fromEntries(Object.keys(names.zh).map((id) => [id, { row: sheet.indexOf(id), name: Object.fromEntries(TONGUES.map((l) => [l, names[l][id].name])) }]));
   // The mods, as the pages of the website have them.
   await web();
-  const mods = Function(`${readFileSync('dist-web/mods.js', 'utf8').replace('BROWSIEGE_MODS =', 'return')}`)();
-  for (const f of ['arcade.js', 'mods.js']) cpSync(`dist-web/${f}`, `${out}/games/${f}`);
-  for (const id of ['plain', ...mods.map((m) => m.id)]) cpSync(`web/shots/${id}.jpg`, `${out}/art/mod-${id}.jpg`);
+  const mods = Function(`${readFileSync('dist/arcade/mods.js', 'utf8').replace('BROWSIEGE_MODS =', 'return')}`)();
+  for (const f of ['arcade.js', 'mods.js']) cpSync(`dist/arcade/${f}`, `${out}/games/${f}`);
+  for (const id of ['plain', ...mods.map((m) => m.id)]) cpSync(`games/city/web/shots/${id}.jpg`, `${out}/art/mod-${id}.jpg`);
   // Where friends in one network find each other: services/meet of the engine. Without it rooms are only between tabs.
   const meet = process.env.MEET_URL ?? '';
   const people = { name: 'cast', setup(b) {
@@ -65,22 +65,22 @@ export async function makeLobby({ level, make, web }) {
   for (const { id } of games.filter((g) => g.id !== 'tide')) {
     if (!make[id]) throw new Error(`lobby/games.json: nobody makes ${id}`);
     await make[id]();
-    cpSync(`dist-${id}/${id}.js`, `${out}/games/${id}.js`);
-    if (existsSync(`dist-${id}/heroes`)) cpSync(`dist-${id}/heroes`, `${out}/games/heroes`, { recursive: true });
-    page(id, readFileSync(`web/${id}.html`, 'utf8'));
+    cpSync(`dist/${id}/${id}.js`, `${out}/games/${id}.js`);
+    if (existsSync(`dist/${id}/heroes`)) cpSync(`dist/${id}/heroes`, `${out}/games/heroes`, { recursive: true });
+    page(id, readFileSync(`games/${id}/page.html`, 'utf8'));
   }
 
   page('mod', readFileSync('lobby/mod.html', 'utf8'));
 
   // The tide. The name of its field is the key of its results: the same in every language, and the same as on the website.
-  await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/games/game.js` });
-  for (const d of ['noto.woff2', 'play']) cpSync(`web/${d}`, `${out}/games/${d}`, { recursive: true });
+  await build({ ...common, entryPoints: ['games/city/src/web.ts'], outfile: `${out}/games/game.js` });
+  for (const d of ['noto.woff2', 'play']) cpSync(`games/city/web/${d}`, `${out}/games/${d}`, { recursive: true });
   for (const l of TONGUES) for (const [kind, file] of [['touch', 'tide-field'], ['keys', 'tide-wide']]) {
     mkdirSync(`${out}/games/tide/${l}`, { recursive: true });
     writeFileSync(`${out}/games/tide/${l}/${file}.html`, level(kind, l).replace('<html ', '<html data-hall="lobby:" ').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">\n<script src="tune.js"></script>'));
   }
-  const field = "stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';", tide = readFileSync('web/index.html', 'utf8');
-  if (!tide.includes(field)) throw new Error('web/index.html has changed: the line that names its field');
+  const field = "stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';", tide = readFileSync('games/city/web/index.html', 'utf8');
+  if (!tide.includes(field)) throw new Error('games/city/web/index.html has changed: the line that names its field');
   page('tide', tide.replace(field, () => "stage.src = `tide/${document.documentElement.lang.slice(0, 2)}/${touch ? 'tide-field' : 'tide-wide'}.html`;"));
   return `${out}, ${readdirSync(`${out}/games`).filter((f) => f.endsWith('.html')).length - 1} games`;
 }

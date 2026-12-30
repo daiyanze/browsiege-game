@@ -1,6 +1,6 @@
 // What one hears in the lobby: short sounds, and a small band that plays for as long as nobody is in a game. All of it
 // is made on the spot. The tune is our own: four chords that go round, a bass that walks, and a bell that makes it up.
-import { Synth } from '../../src/engine';
+import { Synth } from '../../shared/engine';
 
 type Name = 'move' | 'pick' | 'back' | 'here' | 'tick' | 'win' | 'come' | 'go';
 const fx = new Synth<Name>({

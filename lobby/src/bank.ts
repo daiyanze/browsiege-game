@@ -1,7 +1,7 @@
 // The exchange: cookies into coins and back, one for one. What there is and what may be changed is up to the purse that all
-// games share, src/content/coins.ts. This only chooses how many.
-import { coins, cookies, toCoins, toCookies, watchCoins } from '../../src/content/coins';
-import { COIN_SVG, COIN_WORDS } from '../../src/content/coin-words';
+// games share, shared/content/coins.ts. This only chooses how many.
+import { coins, cookies, toCoins, toCookies, watchCoins } from '../../shared/content/coins';
+import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { prefs } from './prefs';
 import { LANGS, WORDS } from './words';
 

@@ -2,9 +2,9 @@
 // open all the time and a game opens in a frame on top, so going from one to the next never leaves it. That is what
 // keeps a room of friends together.
 import { CAST, GAMES, MEET as BUILT, MODS } from 'virtual:cast';
-import { Keys, Nudges, Pad, Thumbs, ahead } from '../../src/engine';
-import { coins, cookies } from '../../src/content/coins';
-import { COIN_SVG, COIN_WORDS } from '../../src/content/coin-words';
+import { Keys, Nudges, Pad, Thumbs, ahead } from '../../shared/engine';
+import { coins, cookies } from '../../shared/content/coins';
+import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
 import { Company, type Self } from './company';

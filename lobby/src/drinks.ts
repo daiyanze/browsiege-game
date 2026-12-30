@@ -1,7 +1,7 @@
 // The bar. A drink costs coins or as many cookies, is carried about in one's hand, and once it is empty one walks faster
 // for a while. There is no alcohol here: children play this too.
-import { coins, cookies, spend, toCoins, watchCoins } from '../../src/content/coins';
-import { COIN_SVG, COIN_WORDS } from '../../src/content/coin-words';
+import { coins, cookies, spend, toCoins, watchCoins } from '../../shared/content/coins';
+import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { COOKIE_SVG } from './bank';
 import { cup } from './hall/art';
 import { prefs } from './prefs';

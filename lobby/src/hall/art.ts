@@ -1,5 +1,5 @@
 // Small pictures for the things in the hall, and its floor. All drawn here, once.
-import { drawCoin } from '../../../src/content/coin-words';
+import { drawCoin } from '../../../shared/content/coin-words';
 import { ATRIUM, D, PLACES, STAIRS, W } from './plan';
 
 type Ctx = CanvasRenderingContext2D;

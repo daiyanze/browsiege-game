@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
-const code = (await build({ entryPoints: ['src/content/scores.ts'], bundle: true, format: 'esm', write: false })).outputFiles[0].text;
+const code = (await build({ entryPoints: ['shared/content/scores.ts'], bundle: true, format: 'esm', write: false })).outputFiles[0].text;
 let n = 0;
 /** The module as a page finds it that has `had` in its storage. null: a browser that keeps nothing. */
 async function fresh(had = {}) {

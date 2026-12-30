@@ -1,7 +1,7 @@
 // The scoreboard: how every game went so far, and the last rounds one by one. The games write their rounds down by
-// themselves (src/content/scores.ts); this only shows them, here over the page and as a picture for the board in the hall.
+// themselves (shared/content/scores.ts); this only shows them, here over the page and as a picture for the board in the hall.
 import { GAMES } from 'virtual:cast';
-import { bestKey, scores, type Round, type Total, type Unit } from '../../src/content/scores';
+import { bestKey, scores, type Round, type Total, type Unit } from '../../shared/content/scores';
 import { scoreboard } from './hall/art';
 import { Pages } from './pages';
 import { prefs } from './prefs';
