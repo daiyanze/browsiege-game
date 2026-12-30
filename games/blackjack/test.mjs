@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
+import { uprightWrong } from '../../test/upright.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -129,8 +130,10 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     for (const e of seen('.who')) { const r = box(e); for (const t of e.querySelectorAll('b, .coins')) if (box(t).right > r.right + 1) bad.push(`${t.textContent} does not fit its seat`); }
     for (const e of seen('.lay')) for (const t of e.closest('.seat').querySelectorAll('.who b, .who .coins')) { const a = box(e), b = box(t); if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) bad.push(`the cards are on ${t.textContent}`); }
     if (finger) for (const e of seen('#four button, #two button, #size button, #range, #b-go')) { const r = box(e); if (r.width < 42 || r.height < 42) bad.push(`${name(e)} is small: ${r.width.toFixed()} by ${r.height.toFixed()}`); }
+    // Upright, a face is on its own plate, and what was said hangs from the lower edge of it.
+    const plates = getComputedStyle(document.getElementById('table')).getPropertyValue('--plates').trim() === '1', own = (a, b, h) => plates && a.closest('.seat') && a.closest('.seat') === b.closest('.seat') && [a, b].some((e) => e.matches('.who')) && ([a, b].some((e) => e.matches('.body')) || h < 7);
     const parts = seen('.who, .seat em, .seat .body, .lay, #board, #say:not(:empty), #help, #hand, #stack, #mine em, #acts, #bar');
-    for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3 && !parts[j].contains(parts[i]) && !parts[i].contains(parts[j])) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
+    for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3 && !own(parts[i], parts[j], h) && !parts[j].contains(parts[i]) && !parts[i].contains(parts[j])) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
     return bad;
   }, finger);
   const open = async (opts, address = url) => { const page = await (await browser.newContext({ locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.goto(address); return page; };
@@ -307,7 +310,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     for (const [size, opts] of Object.entries({ desk: { viewport: { width: 1280, height: 720 } }, small: { viewport: { width: 1024, height: 640 } }, tablet: { viewport: { width: 768, height: 1024 } }, 'iPhone SE': devices['iPhone SE'], 'iPhone SE landscape': devices['iPhone SE landscape'], 'iPhone 13': devices['iPhone 13'], 'iPhone 13 landscape': devices['iPhone 13 landscape'], 'iPhone 15 Pro Max': devices['iPhone 15 Pro Max'] })) {
       const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = []; let lies;
       const shot = (what) => page.screenshot({ path: `dist/out/blackjack-${lang}-${size.replaceAll(' ', '')}-${what}.png` });
-      const look = async (what) => { await page.waitForTimeout(what === 'many' ? 1400 : 500); await page.evaluate(() => { for (let i = 0; i < 40; i++) blackjack.scene.tick(0.1); }); bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await shot(what); };
+      const look = async (what) => { await page.waitForTimeout(what === 'many' ? 1400 : 500); await page.evaluate(() => { for (let i = 0; i < 40; i++) blackjack.scene.tick(0.1); }); bad.push(...[...(await wrong(page, finger)), ...(await uprightWrong(page, 'blackjack'))].map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await shot(what); };
       const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await shot(what); };
       if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
       await wide('title'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); p.n = 12345; p.c = 640; localStorage.setItem('byte-coins', JSON.stringify(p)); }); await page.reload(); await wide('title-rich');

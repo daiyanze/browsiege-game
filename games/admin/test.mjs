@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
+import { uprightWrong } from '../../test/upright.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -151,7 +152,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     check(`${name}: three points make me the admin, with the kitty in my hand`, won.admin === 0 && won.bid === 3 && won.hand === 11 && (await page.locator('#kitty .card:not(.back)').count()) === 3);
     await page.evaluate(() => { const g = admin.Game.deal(12, 0); g.act(0, { do: 'bid', n: 3 }); admin.set(g, ['badger', 'elephant', 'chameleon']); });
     await look('twenty');
-    await stage(page, 'long'); await look('long');
+    await stage(page, 'long'); await look('long'); bad.push(...(await uprightWrong(page, 'admin')));
     // A click picks, the button plays. Two cards that are nothing cannot be played.
     await stage(page); await ready(page);
     const at = async (c) => { const b = await page.locator(`[data-c="${c}"]`).boundingBox(); return [b.x + 6, b.y + 8]; };
@@ -282,7 +283,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), document.getElementById('lang').hidden].join());
     await wide('title'); await page.click('#read'); await wide('rules'); await shot('rules'); await page.click('#close');
     await page.click('#start');
-    for (const how of ['bid', 'answer', 'long']) { await stage(page, how); await page.waitForTimeout(250); await page.waitForFunction(() => !document.querySelector('#hand.dealt')); const m = await mess(page); if (m) bad.push(`${how}: ${m}`); await shot(how); }
+    for (const how of ['bid', 'answer', 'long']) { await stage(page, how); await page.waitForTimeout(250); await page.waitForFunction(() => !document.querySelector('#hand.dealt')); const m = [await mess(page), ...(await uprightWrong(page, 'admin'))].filter(Boolean).join(', '); if (m) bad.push(`${how}: ${m}`); await shot(how); }
     await page.click('#pause'); await wide('pause'); await page.click('#back');
     await stage(page, 'end'); await ready(page);
     await page.evaluate(() => { admin.game.s.hands[0] = [40]; admin.act(0, { do: 'play', cards: [40] }); });

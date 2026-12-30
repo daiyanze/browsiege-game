@@ -6,6 +6,7 @@
 <meta name="claude:search" content="管理员是一款三人扑克小游戏，玩法是斗地主：一个人抢到管理员权限，另外两个人联手把他拉下来。一个人对两个电脑，有三档难度，电脑、手机和手柄都能玩，中文、英文、法文、德文和葡萄牙文。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style data-from="shared/content/cards.css"></style>
+<style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
 /* ---- jokers, and cards that lie face down ---- */
 .card.joker>b{writing-mode:vertical-rl;text-orientation:upright;font-size:calc(var(--c,var(--w))*.185);letter-spacing:-.06em;line-height:1;left:6%;top:6%}
@@ -46,14 +47,15 @@
 }
 @media(orientation:portrait) and (max-width:800px){
 #bar{padding-left:12px;gap:6px}#bar>b{display:block}
-:root{--w:clamp(44px,min(15.4vw,11.6vh),86px)}
-#s1,#s2{--y:33}#felt{inset:1cqh 20cqw 5px}
-#s2 .did{left:calc(50% + 6px);top:calc(100% + 5px)}
-#kitty{top:calc(1cqh + 26px);--c:38px}#pile{top:calc(33cqh + 66px)}
+:root{--w:clamp(42px,min(14.8vw,11.6vh),86px)}
+#table{--seats:2}#s1{--k:1}#s2{--k:0}
+/* The kitty lies between what the two have done. */
+#kitty{top:calc(var(--top) + var(--rim) + 6px);--c:32px}#pile{top:calc(var(--top) + var(--rim) + 78px)}
+#table #s2 .did{left:32px;translate:none}#table #s1 .did{left:auto;right:32px;translate:none}#pile p{max-width:72cqw}#pile .fan,#pile .many{--c:min(var(--w)*1.3,15cqh,82cqw/(1 + (var(--n) - 1)*.48))}#pile .many{--c:min(var(--w)*1.3,15cqh,82cqw/(1 + (var(--n) - 1)*.36))}
 #hand>div>.card+.card,#hand>div>.card+.card.same{margin-left:calc(var(--w)*-.42)}#hand.full>div>.card+.card,#hand.full>div>.card+.card.same{margin-left:calc(var(--w)*-.49)}
-.shield{width:22px;height:24px;right:-9px;top:-10px}
+.shield{right:7px;top:7px}
 }
-@media(orientation:portrait) and (max-width:350px){#bar>b{font-size:14px}#times,#role{padding:1px 7px;font-size:14px}#bar:has(#role:not(:empty))>b{display:none}#role{margin-right:auto}.shield{width:17px;height:19px;right:-5px;top:-13px}#pile{top:calc(33cqh + 84px)}#acts.bids button{font-size:14px;padding-inline:2px}}
+@media(orientation:portrait) and (max-width:350px){#bar>b{font-size:14px}#times,#role{padding:1px 7px;font-size:14px}#bar:has(#role:not(:empty))>b{display:none}#role{margin-right:auto}.shield{width:22px;height:24px}#acts.bids button{font-size:14px;padding-inline:2px}}
 @media(orientation:landscape) and (max-height:500px) and (max-width:640px){#s1 .did,#s2 .did{top:calc(100% + 2px);bottom:auto;left:26px;right:auto;justify-items:start}#s1 .did{left:auto;right:26px;justify-items:end}.did .fan{--c:30px}#pile .many{--c:min(var(--w)*1.12,15cqh,48cqw/(1 + (var(--n) - 1)*.36))}#ends .end{grid-template-columns:5.5em minmax(0,1fr) auto auto}#ends .end .fan{--c:22px}}
 </style>
 </head>

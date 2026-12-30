@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from '../../test/gamepad.mjs';
 import { carpetSeen } from '../../test/carpet.mjs';
+import { uprightWrong } from '../../test/upright.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -193,13 +194,13 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
       await wide('title'); await page.click('#read'); await wide('rules'); await page.click('#close');
       await page.click('#start'); await page.evaluate(() => maximize.film());
       await stage(page, ['badger', 'flamingo', 'capybara', 'chameleon'], [27, 28, 29, 26]); await page.waitForTimeout(800); // until the cards are dealt
-      bad.push(...(await wrong(page)).map((x) => `turn: ${x}`)); await shot('turn');
+      bad.push(...[...(await wrong(page)), ...(await uprightWrong(page, 'maximize'))].map((x) => `turn: ${x}`)); await shot('turn');
       await page.keyboard.press('3'); await page.waitForTimeout(250); bad.push(...(await wrong(page)).map((x) => `picked: ${x}`)); await shot('picked');
       const deep = []; for (const tilt of [false, true]) { await page.evaluate((tilt) => { maximize.dress({ tilt }); for (let i = 0; i < 12; i++) maximize.scene.tick(0.05); }, tilt); deep.push(...(await page.evaluate(() => maximize.scene.inside))); }
       if (Math.max(...deep) > 5) bad.push(`the table cuts through a seat: ${deep.map((x) => x.toFixed())}`);
       // The longest thing the page ever has to say.
       await page.evaluate(() => { const g = maximize.Game.of([[4, 9, 50], [48], [20, 30, 40], [21, 31]], 0); maximize.set(g, ['badger', 'flamingo', 'capybara', 'chameleon'], [27, 28, 29, 26], 14); }); await page.waitForTimeout(150);
-      bad.push(...(await wrong(page)).map((x) => `pressed: ${x}`)); await shot('pressed');
+      bad.push(...[...(await wrong(page)), ...(await uprightWrong(page, 'maximize'))].map((x) => `pressed: ${x}`)); await shot('pressed');
       await page.reload(); await page.click('#start'); await last(page, [7, 0, 12, 18], ['badger', 'flamingo', 'capybara', 'chameleon']); await wide('end');
       check(`${lang}, ${size}: everything fits`, !bad.length && !page.wrong.length, [...new Set([...bad, ...page.wrong])].slice(0, 6).join('; '));
       await page.context().close();

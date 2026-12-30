@@ -3,7 +3,7 @@
 // on a canvas under the cards, the hands on another one over them.
 import type { HeroId } from './cast';
 import { stack, stacks } from './cookies';
-import { Figures, REACH, TableArt, cardBack, ease, mine, mix, out, resting, room, seatAround, sheet, stretch, type Box, type P, type Style } from './table';
+import { Figures, REACH, TableArt, cardBack, ease, leanOf, mine, mix, offCloth, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
 
 /** Seconds between two cards of the board, as in the page. */
 export const DEAL = 0.16;
@@ -35,20 +35,23 @@ export class Scene {
   private bets: number[] = [];
   private pot = 0;
   private lean = 1;
+  /** Whether the others are plates above the table, see `plated`. */
+  private plates = false;
   private clock = 0;
   private beat = -1;
   private stale = true;
   /** Shorter for the rest of a hand I am out of. */
   haste = 1;
-  constructor(public look: Style) { this.lean = +look.tilt; new ResizeObserver(() => this.measure()).observe(this.root); }
+  constructor(public look: Style) { this.plates = plated(this.root); this.lean = this.goal; new ResizeObserver(() => this.measure()).observe(this.root); }
 
   /** Everything at once, with nothing on its way. */
   still(seats: Seat[], pot: number): void { this.going.clear(); this.slides = []; this.seats = seats; this.bets = seats.map((s) => s.bet); this.pot = pot; this.measure(); }
   /** What is to be seen from now on. Moves bring the cookies there. */
   show(seats: Seat[]): void { this.seats = seats; this.measure(); }
-  get busy(): boolean { return !!this.going.size || !!this.slides.length || this.lean !== +this.look.tilt; }
+  get busy(): boolean { return !!this.going.size || !!this.slides.length || this.lean !== this.goal; }
+  private get goal(): number { return leanOf(this.look.tilt, this.plates); }
   /** The new view at once. */
-  snap(): void { this.lean = +this.look.tilt; this.floorKey = ''; this.stale = true; }
+  snap(): void { this.lean = this.goal; this.floorKey = ''; this.stale = true; }
   dress(look: Style): void { this.look = look; this.floorKey = ''; this.stale = true; }
   move(seat: number, move: Move): void {
     const s = this.seats[seat];
@@ -90,7 +93,7 @@ export class Scene {
       const d = dt / this.haste;
       for (const [p, g] of [...this.going]) if ((g.t += d / TIME[g.move]) >= 1) this.settle(p);
       this.slides = this.slides.filter((s) => { const waiting = s.t < 0; s.t += d; if (waiting && s.t >= 0 && s.off !== undefined) this.bets[s.off] = 0; if (waiting && s.t >= 0 && this.owed) { this.owed = false; this.pot = 0; } if (s.t < s.time) return true; if (s.seat < 0) this.pot += s.n; return false; });
-      const to = +this.look.tilt;
+      const to = this.goal;
       if (this.lean !== to) { this.lean = Math.abs(to - this.lean) < dt * 3 ? to : this.lean + Math.sign(to - this.lean) * dt * 3; this.floorKey = ''; }
     }
     this.clock += dt;
@@ -98,6 +101,9 @@ export class Scene {
     const beat = Math.floor(this.clock * 2);
     if (was || this.stale || beat !== this.beat) { this.beat = beat; this.draw(); }
   }
+
+  /** How far the cards that are seen lie outside the cloth, for the tests. */
+  off(what = '#table .card'): number { return offCloth(this.root, this.lean, document.querySelectorAll(what)); }
 
   // ---- places ----
   private box(q: string): Box {
@@ -114,23 +120,25 @@ export class Scene {
     const W = this.root.clientWidth, H = this.root.clientHeight, f = this.box('#felt'), body = this.box('#s3 .body'), key = [W, H, f.x, f.y, f.w, f.h, body.h, this.look.tilt, ...[1, 2, 4, 5].map((p) => document.querySelector<HTMLElement>(`#s${p} .who`)?.offsetWidth)].join();
     if (!W || !body.h || key === this.round) return;
     this.round = key;
-    const beside = [1, 2, 4, 5];
+    const beside = [1, 2, 4, 5], plates = plated(this.root);
+    if (plates !== this.plates) { this.plates = plates; this.lean = this.goal; this.floorKey = ''; }
+    if (plates) { unseat(beside.map((p) => document.getElementById(`s${p}`)!)); this.inside.fill(0); this.boxes.clear(); return; }
     seatAround(this.root, f, body.h, this.look.tilt, beside.map((p) => ({ e: document.getElementById(`s${p}`)!, left: p < 3 }))).forEach((n, i) => { this.inside[beside[i]] = n; });
     this.boxes.clear();
   }
   private middle(): P { const b = this.box('#pot'); return b.w ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: this.root.clientWidth / 2, y: this.root.clientHeight * 0.4 }; }
   /** Where a seat holds its cards. */
-  private home(p: number): P { if (!p) { const b = this.box('#hand'); return { x: b.x + b.w / 2, y: b.y + b.h * 0.8 }; } const b = this.box(`#s${p} .body`); return { x: b.x + b.w / 2, y: b.y + b.h * 0.84 }; }
+  private home(p: number): P { if (!p) { const b = this.box('#hand'); return { x: b.x + b.w / 2, y: b.y + b.h * 0.8 }; } const b = this.box(`#s${p} .body`); return { x: b.x + b.w / 2, y: b.y + b.h * (this.plates ? 0.5 : 0.84) }; }
   private purse(): P { const b = this.box('#stack'); return { x: b.x + b.w / 2, y: b.y }; }
   /** Where it puts what it bets: on the cloth, towards the middle. */
   private spot(p: number): P {
     // Mine lie beside my cards, so that no arm goes over them.
-    if (!p) { const b = this.box('#hand'); return { x: b.x + b.w + this.dot * 1.2, y: b.y - this.dot * 1.2 }; }
+    if (!p) { const b = this.box('#hand'); return { x: b.x + b.w + this.dot * 1.2, y: b.y + this.dot * (this.plates ? 1.6 : -1.2) }; }
     const b = this.box(`#s${p} .spot`);
     return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
   }
   /** The size of a cookie, and of a dot of an animal. */
-  private get dot(): number { return Math.max(6.5, Math.min(13, this.box('#s3 .body').h * 0.125)); }
+  private get dot(): number { return Math.max(this.plates ? 7.5 : 6.5, Math.min(13, this.box('#s3 .body').h * 0.125)); }
   private get grain(): number { return this.box('#s3 .body').h / 50; }
 
   // ---- drawing ----
@@ -150,20 +158,28 @@ export class Scene {
       [this.floor, y] = sheet(W * d, H * d);
       y.scale(d, d);
       const css = getComputedStyle(this.root.querySelector('#felt')!), rim = parseFloat(css.borderTopWidth);
-      this.art.draw(y, f, parseFloat(css.borderTopLeftRadius), rim, this.look, this.lean, d);
+      this.art.draw(y, f, parseFloat(css.borderTopLeftRadius), rim, this.look, this.lean, d, this.lean === this.goal);
     }
     // The room.
     room(x, W, H);
     // Only the one opposite sits behind the table. The others are beside it.
-    this.animal(x, 3);
+    if (!this.plates) this.animal(x, 3);
     x.drawImage(this.floor!, 0, 0, W, H);
-    for (const p of [2, 4, 1, 5]) this.animal(x, p);
+    if (!this.plates) for (const p of [2, 4, 1, 5]) this.animal(x, p);
     const flat = 0.94 - 0.36 * this.lean;
     this.bets.forEach((n, p) => { this.pile(x, this.spot(p), n, flat, 3); });
     this.heap(x, flat);
     const y = this.open(this.over);
     for (const s of this.slides) if (s.t >= 0) this.pile(y, mix(s.from, s.to, ease(s.t / s.time)), s.n, flat, 4);
+    if (this.plates) for (const p of [1, 2, 3, 4, 5]) this.face(y, p);
     for (const p of [2, 3, 4, 1, 5, 0]) this.hands(y, p, flat);
+  }
+  /** The face on a plate looks up when it bets or wins, and nods at whatever else it does. */
+  private face(x: CanvasRenderingContext2D, p: number): void {
+    const s = this.seats[p], b = this.box(`#s${p} .body`), g = this.going.get(p);
+    if (!s || !b.h) return;
+    const hit = !!g && ['bet', 'all', 'rake'].includes(g.move) && g.t < 0.6;
+    this.figures.face(x, s.hero, b, hit, !s.here || (!s.cards && !s.won), g ? out(g.t) * b.h * (hit ? 0.06 : 0.12) : 0);
   }
   private animal(x: CanvasRenderingContext2D, p: number): void {
     const s = this.seats[p], b = this.box(`#s${p} .body`);
@@ -189,7 +205,7 @@ export class Scene {
   longest = 0;
   /** Two hands with what they hold, and where they are in what they do. */
   private hands(x: CanvasRenderingContext2D, p: number, flat: number): void {
-    const s = this.seats[p], me = !p;
+    const s = this.seats[p], me = !p, plate = this.plates && !me;
     if (!s?.here) return;
     const own = this.box(me ? '#hand' : `#s${p} .body`);
     if (!own.h) return;
@@ -226,17 +242,19 @@ export class Scene {
       } else if (g.move === 'peek' && cards) { cards.at.y -= out(t) * 5 * u; cards.turn += Math.sin(t * Math.PI) * -0.12; for (const h of pose) h.y -= out(t) * 5 * u; }
     }
     if (load) this.pile(x, load.at, load.n, flat, 3);
-    if (ring) { const q = right; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(q.x, q.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
+    if (ring && !plate) { const q = right; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(q.x, q.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
     const arm = (h: (typeof pose)[number]) => {
+      if (plate) return;
       if (g && !me) this.longest = Math.max(this.longest, Math.hypot(h.x - h.root.x, h.y - h.root.y) / o);
       this.figures.arm(x, s.hero, h, u, h === pose[0], me, !s.cards && !s.won);
     };
     // Cards that lie open are in front of the arms: nothing covers what they are.
-    const fan = !me && s.open ? this.root.querySelector<HTMLElement>(`#s${p} .fan`) : null;
+    const fan = !me && !plate && s.open ? this.root.querySelector<HTMLElement>(`#s${p} .fan`) : null;
     x.save();
     if (fan) { x.beginPath(); x.rect(0, 0, this.root.clientWidth, this.root.clientHeight); x.rect(own.x + fan.offsetLeft - fan.offsetWidth / 2, own.y + fan.offsetTop, fan.offsetWidth, fan.offsetHeight); x.clip('evenodd'); }
     if (f && !fan) arm(left);
-    if (cards) {
+    // Whoever is a plate has no hands, and its cards are seen only as they are thrown away.
+    if (cards && (!plate || g?.move === 'fold')) {
       x.save(); x.translate(cards.at.x, cards.at.y); x.rotate(cards.turn); if (f) x.scale(0.85, 1); x.globalAlpha = cards.fade;
       const w = 12 * o;
       for (const k of [-1, 1]) { x.save(); x.translate(k * w * 0.36, 0); x.rotate(k * 0.13); cardBack(x, w, true); x.restore(); }
