@@ -1,13 +1,24 @@
 // Pictures of the second thirty-seven foes: the small ones, and the one-of-a-kind ones with what
-// they bring along. One unit is one CSS pixel, as in art.ts. `look` is what changes about a foe.
-import type { Portrait } from './art-special';
-import { NewSmall, NewSpecial } from './data';
+// they bring along. One unit is one CSS pixel, as in the tide's art.ts. `look` is what changes about a foe.
+// The popup tide and Full Stack both fight them.
 
 const INK = '#0b0f1a';
 const WHITE = '#ffffff';
 const RED = '#ff3b55';
 type Ctx = CanvasRenderingContext2D;
 type Rect = (x: number, y: number, w: number, h: number, color: string) => void;
+
+export interface Portrait {
+  w: number;
+  h: number;
+  draw(c: Ctx, r: Rect, step: number, look: number, words: string[]): void;
+}
+export type NewSmall = 'mailAsk' | 'rateUs' | 'allowBox' | 'deadLink' | 'noImage' | 'picBit' | 'floatBall' | 'toolTip' | 'dropMenu' | 'loudAd' | 'fakeMouse' | 'fillText' | 'lowPower';
+/** The second batch of one-of-a-kind foes, and what four of them bring along. */
+export type NewSpecial =
+  | 'dateBook' | 'mapPin' | 'weakPass' | 'trashCan' | 'rainApp' | 'survey' | 'brokeDisk' | 'jamPrint' | 'voiceBot' | 'zoomLens'
+  | 'zipPack' | 'groupCall' | 'mixLang' | 'topThree' | 'adWall' | 'hotServer' | 'badCert' | 'sendAway' | 'undoArrow'
+  | 'lootBox' | 'lostRoute' | 'botNet' | 'trapSub' | 'dataHall' | 'lockGang' | 'appQuit' | 'appNode' | 'appKey' | 'appBit';
 
 function txt(c: Ctx, s: string, x: number, y: number, px: number, color: string): void {
   c.font = `900 ${px}px ui-monospace,Menlo,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",monospace`;

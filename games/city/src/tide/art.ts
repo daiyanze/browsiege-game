@@ -1,10 +1,10 @@
 // Pictures of the popup tide's own foes. Those that other games have too are in content/popups.ts.
 // Each one is drawn once at double resolution and then reused.
 import { foePic, windowPic, type Pic } from '../../../../shared/content/popups';
-import { NEW_SMALL } from './art-new';
+import { NEW_SMALL } from '../../../../shared/content/foes';
 import { LateFoe, NewSmall, SpecialFoe } from './data';
-import { PORTRAITS, type Portrait } from './art-special';
-import { FACES } from './art-late';
+import { PORTRAITS, type Portrait } from '../../../../shared/content/bigfoes';
+import { FACES } from '../../../../shared/content/latefoes';
 import { Picture, WindowLook } from '../mod/api';
 
 export { foePic, type Pic };
@@ -47,7 +47,7 @@ export function latePic(kind: LateFoe, step: number, act: boolean | number, text
   return pic;
 }
 
-/** The picture of a one-of-a-kind foe. See art-special.ts for `look`. */
+/** The picture of a one-of-a-kind foe. See content/bigfoes.ts for `look`. */
 export function specialPic(kind: SpecialFoe, step: number, look: number, words: string[]): Pic {
   return portraitPic(kind, PORTRAITS[kind], step, look, words);
 }

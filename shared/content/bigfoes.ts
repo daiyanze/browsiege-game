@@ -1,8 +1,7 @@
 // Pictures of the one-of-a-kind foes, one for each wave, and of the elites and bosses at every
-// fifth. One unit is one CSS pixel, as in art.ts. `look` is what changes about a foe: a number to
+// fifth. One unit is one CSS pixel, as in the tide's art.ts. `look` is what changes about a foe: a number to
 // show, how many parts are left, or which light is on.
-import { NEW_SPECIAL } from './art-new';
-import { SpecialFoe } from './data';
+import { NEW_SPECIAL, type NewSpecial, type Portrait } from './foes';
 
 const INK = '#0b0f1a';
 const WHITE = '#ffffff';
@@ -10,11 +9,13 @@ const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
 type Ctx = CanvasRenderingContext2D;
 type Rect = (x: number, y: number, w: number, h: number, color: string) => void;
 
-export interface Portrait {
-  w: number;
-  h: number;
-  draw(c: Ctx, r: Rect, step: number, look: number, words: string[]): void;
-}
+export type { Portrait };
+/** One of a kind: each wave of the popup tide has one of two. Those that begin with `app` belong to one of the big ones. */
+export type SpecialFoe =
+  | 'tourGuide' | 'fakeClose' | 'unreadDot' | 'grabCart' | 'liveRoom' | 'slideLock' | 'blueScreen'
+  | 'hungWindow' | 'textTrain' | 'stuckBar' | 'miniPlayer' | 'stopLight' | 'tabHoard' | 'flyText'
+  | 'nightMode' | 'copyPaste' | 'offLine' | 'memLeak' | 'fakeScan' | 'endlessFeed' | 'spamStorm'
+  | 'setupWizard' | 'popKing' | 'appShot' | 'appFast' | 'appWall' | NewSpecial;
 
 function txt(c: Ctx, s: string, x: number, y: number, px: number, color: string): void {
   c.font = `900 ${px}px ui-monospace,Menlo,${FONT}`;

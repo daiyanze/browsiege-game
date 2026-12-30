@@ -484,6 +484,24 @@ export const GAMES = [
     },
   },
   {
+    id: 'patch', name: '补丁日', coins: 'level 1',
+    jobs: (long) => [
+      ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/patch/tools/balance', n: long ? 160 : 48, lot: 8, args: (n) => [n, l] })),
+      { key: 'turns', script: 'games/patch/tools/balance', n: long ? 320 : 64, lot: 16, args: (n) => [n, 1, 'turns'] },
+      { key: 'still', script: 'games/patch/tools/balance', n: 16, lot: 16, args: (n) => [n, 0, 'still'] },
+    ],
+    judge(r, c, { hero }) {
+      const e = r['level 1'], t = r.turns, done = (x) => x.rounds - x.stuck;
+      c.sound('没打完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      c.fact('一局', `平均 ${(e.days / done(e)).toFixed(0)} 天，最短 ${e.shortest.min} 天，最长 ${e.longest.max} 天，真人估计要 ${mins(e.secs, done(e))} 分钟`);
+      c.levels([0, 1, 2].map((l) => [r[`level ${l}`].won, done(r[`level ${l}`])]), [EASY, MID, HARD], '玩家一直是电脑的打法，先走');
+      c.rate('只过天、什么都不做也能赢', r.still.won, done(r.still), STILL, '对手是最容易的难度');
+      c.rate('水平相同时先走的赢', t.first, done(t), [0.4, 0.7], '先走的总占一点便宜，网页里玩家先走');
+      c.bars('每座城的胜率', shares(t.towns, (k) => ({ pop: '弹窗城', sys: '系统城' })[k] ?? k), [0.4, 0.6]);
+      c.bars('每个英雄带队的胜率', shares(t.heroes, hero), [0.3, 0.7]);
+    },
+  },
+  {
     id: 'plug', name: '拔网线', coins: 'level 1',
     jobs: (long) => [
       { key: 'even', script: 'games/plug/tools/balance', n: long ? 400 : 80, lot: 10, args: (n) => [n, 1, 1] },

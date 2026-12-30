@@ -1,11 +1,11 @@
 // The second batch of one-of-a-kind foes: a run brings one of two in every wave. As in
 // specials.ts, whatever they put on the ground warns in the same way before it hurts. Numbers are
-// in data.ts, pictures in art-new.ts. specials.ts calls this.
+// in data.ts, pictures in content/foes.ts. specials.ts calls this.
 import { BOSSES, NewSpecial, ODD, SpecialFoe } from './data';
 import type { Foe, Tide } from './tide';
 import { angDiff, clamp, dist } from '../types';
 import { specialPic } from './art';
-import { NEW_SPECIAL } from './art-new';
+import { NEW_SPECIAL } from '../../../../shared/content/foes';
 import type { Specials } from './specials';
 import { T } from '../../i18n/game';
 
