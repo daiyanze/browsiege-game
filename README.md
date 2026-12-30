@@ -195,7 +195,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”和“全选”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”和“群发”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `src/game/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -203,7 +203,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`node test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”的手柄在 `test/legion.mjs`、`test/climb.mjs`、`test/blockade.mjs`、`test/patience.mjs`、`test/poker.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`node test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“群发”的手柄在 `test/legion.mjs`、`test/climb.mjs`、`test/blockade.mjs`、`test/patience.mjs`、`test/poker.mjs`、`test/bubbles.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 搬一款旧游戏
 
@@ -270,6 +270,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - 文字全部在 `src/unpack/words.ts`，按 `<html lang>` 选中英法德葡，认不出的语言用英文。外文名只在 `NAME` 写一次。`T` 和 `SHELF` 是当前语言的武器名和货架名，“占线”也直接读它们；`ALL` 是五种语言的全部文字。角色名用 `src/content/words.ts` 的。武器说明里的弹匣数和秒数从 `data.ts` 取，不手写。
 - 放上官网时在 `<html>` 上加 `data-hall="games.html"`，开始、暂停和结束页就会有返回列表的链接，同时不再显示帧率。
 - 官网卡片的短片：先 `node build.mjs --unpack`，再 `node tools/unpack/film.mjs <文件夹> [语言]`，每种语言出一个 8 秒的 mp4 和一张 webp。镜头写在 `SHOTS`，种子相同对局就相同；规则或电脑玩家改过之后要重新挑镜头。
+- 战绩页是 `main.ts` 的 `board()`：按住 Tab、手柄的 View 键，或手机上按住顶部的比分时显示，松开就收起，游戏不暂停。两队各按击倒数排，写着谁已倒下；带炸弹的只标自己这边的。手柄静音改在暂停页里。
 - 测试：`node test/unpack.mjs`，加 `rules`、`eyes`、`above`、`touch` 或 `words` 只跑一部分，`touch` 用两个手指玩一遍，`words` 逐页查五种语言有没有漏字和溢出。
 
 ## 守住首页（塔防，独立小游戏）
@@ -533,6 +534,23 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 电脑和玩家跑跳完全一样，难度只改 `skill`：反应快慢、跳歪的次数、认不认得近路。调难度看 `LEVELS`，再跑 `node tools/climb/balance.mjs [局数] [层数] [难度 0-3] [替身水平 0-1] [人数]`，全由电脑跑，不代表真人。改完更新 `main.ts` 的 `PACE`，设置界面用它估计时间。
 - 官网卡片的录像：`node tools/climb/film.mjs <文件夹>`，八秒，每种语言一份。官网用 `<html data-hall>` 写“返回列表”去的地址。
 - 测试：`node test/climb.mjs`，加 `rules`、`floors` 或 `page` 只跑一部分。真手机、Safari 和真手柄没测过。
+
+## 群发（放气泡，最多 8 人）
+
+放下消息气泡，三个点亮完（2.5 秒）就向四个方向发出去，炸开箱子，打中的人变成“未响应”。5 秒内队友碰一下能救活，对手碰一下或时间到就出局。名字暂定，外文名 Send to All 只写在 `words.ts`。
+
+- `node build.mjs --bubbles` 只生成 `dist-bubbles/`（`index.html` 和 `bubbles.js`），直接打开就能玩。
+- 两种玩法：“清场”让对面全部出局，先赢两局，2 分半后网页从外圈往里关；“搬附件”从对面的文件夹取附件搬回自己的，先到五个赢，出局 5 秒后回来。清场能 4 对 4、2 对 2 或各打各的。
+- `src/bubbles/data.ts` 是全部数值、道具概率、开局技能和四张地图；`sim.ts` 是规则；`bots.ts` 是电脑；`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
+- 规则和“打下线”一样分开写：所有人只通过 `Input` 行动，每步 1/60 秒，随机只来自种子，状态是纯数据，`Sim.from` 能从存下的状态接着算，以后联机从这里接。
+- 36 个角色只换样子。开局技能（`SKILLS`，12 个）由玩家在开打前选，和角色无关。选“不带”时大家都没有；选了一个，电脑也各随机带一个。多一条、传更远、网速、转发是一直有效；刷新、免打扰、撤回、后退、弹窗、无痕、私信、跳转用道具键放，冷却时间在 `COOL`。手里有捡到的道具时先用道具。“各打各的”没人能救，刷新等于多一条命，所以不能选。
+- 加技能：`data.ts` 的 `Trick`、`SKILLS`、`COOL`，`sim.ts` 的 `trick()`，`bots.ts` 的 `rescue()`（救急）和 `strike()`（进攻），`render.ts` 的 `icon()`，`words.ts` 五种语言，再跑下面的平衡脚本。目标是各技能每局胜率接近 50%（各打各的接近 12.5%）。
+- 地图在 `PLANS` 里只画左半边和中间一列，右半边自动镜像，符号见上面的注释。每个起点要有拐角能躲第一个气泡，测试会查。
+- 最后几个人同时出局时，这局给打出局人数多的一方，一样多才算平。
+- 竖着拿手机时镜头跟着人左右移动，其余情况看全图。出局后可以快进到这局结束。
+- 调难度看 `bots.ts` 的 `SKILL`，再跑 `node tools/bubbles/balance.mjs [场数] [clear|haul] [four|two|solo] [难度 0-2] [替身难度] [地图] [技能]`，会列出每个技能的胜率，全由电脑跑，不代表真人。
+- 官网卡片的录像：`node tools/bubbles/film.mjs <文件夹>`，八秒，每种语言一份。
+- 测试：`node test/bubbles.mjs`，加 `rules`、`page` 或 `sizes` 只跑一部分，三部分可以同时跑。真手机、Safari 和真手柄没测过，外文没请母语者校对。
 
 ## 清空回收站（台球）
 
