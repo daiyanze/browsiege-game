@@ -142,7 +142,7 @@ if (part('page')) {
     await page.click('#close');
     await page.click('#start');
     const ready = () => page.waitForFunction(() => partners.game?.s.end || (partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt')), null, { timeout: 60000 });
-    const outside = () => page.evaluate(() => [...document.querySelectorAll('#hand .card, #acts button, #bar > *, .who, .did .card, .did em, #pile .card, #pile em')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && ((e.matches('.who') && r.width < 84) || r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || (e.closest('#board') && r.bottom > document.getElementById('board').getBoundingClientRect().bottom + 1)); }).length);
+    const outside = () => page.evaluate(() => [...document.querySelectorAll('#hand .card, #acts button, #bar > *, .who, .did .card, .did em, #pile .card, #pile em')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || (e.closest('#table') && r.bottom > document.getElementById('table').getBoundingClientRect().bottom + 1)); }).length);
     let off = 0;
     let shot = 0;
     await page.evaluate(() => partners.deal(11));
@@ -173,6 +173,12 @@ if (part('page')) {
     await page.evaluate(() => { const run = (s, a = 0) => Array.from({ length: 11 }, (_, i) => (i + a) * 4 + s); const g = partners.Game.of([[...run(1, 1), 0, 48], [...run(0, 1), 1, 49], [...run(2), 46, 50], [...run(3), 47, 51]], 2); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(2, { do: 'play', cards: run(2) }); g.act(3, { do: 'no' }); partners.set(g, ['chameleon', 'elephant', 'capybara', 'kangaroo']); });
     await ready();
     await page.screenshot({ path: `test/out/partners-${name}-long.png` });
+    // What is laid never hides a name, and everybody sits outside the frame, seen from above or at a slant.
+    const hides = await page.evaluate(() => { const box = (e) => e.getBoundingClientRect(), pile = box(document.querySelector('#pile .fan')), hand = box(document.querySelector('#hand .card')); return [...document.querySelectorAll('.seat .who')].filter((e) => { const r = box(e); return r.left < pile.right - 2 && r.right > pile.left + 2 && r.top < pile.bottom - 2 && r.bottom > pile.top + 2; }).length + +(pile.bottom > hand.top); });
+    check(`${name}: nothing laid hides a name or my cards`, hides === 0, `${hides}`);
+    const deep = [];
+    for (const tilt of [false, true]) { await page.evaluate((tilt) => { partners.dress({ tilt }); for (let i = 0; i < 12; i++) partners.scene.tick(0.05); }, tilt); deep.push(...(await page.evaluate(() => partners.scene.inside))); }
+    check(`${name}: nobody sits in the frame of the table`, Math.max(...deep) <= 5, deep.map((x) => x.toFixed(1)).join());
     check(`${name}: a run of eleven fits`, (await outside()) === 0, `${await outside()} outside`);
     await page.evaluate(() => { const g = partners.game; g.s.hands[0] = [48]; g.s.hands[1] = []; g.s.out = [1]; g.s.top = null; g.s.ask = 0; g.act(0, { do: 'play', cards: [48] }); partners.set(g, ['chameleon', 'elephant', 'capybara', 'kangaroo']); });
     await page.waitForSelector('#done:not([hidden])', { timeout: 5000 });
@@ -182,6 +188,35 @@ if (part('page')) {
     await page.click('#again');
     check(`${name}: another hand begins`, await page.evaluate(() => partners.game.s.hands.flat().length === 52 && partners.game.s.first === 1));
   }));
+  // What the animals do, and the look of the table with the mouse and the keyboard.
+  {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
+    await page.goto(url);
+    await page.click('#start');
+    const acts = await page.evaluate(() => {
+      partners.film();
+      const g = partners.Game.of([[0, 40, 41], [1, 5, 9], [24, 25, 26, 27, 28], [12, 13, 14, 15, 30]], 0), all = [], m = partners.scene.move.bind(partners.scene);
+      while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' });
+      partners.set(g, ['badger', 'fox', 'owl', 'pig']);
+      partners.scene.move = (p, w) => { all.push(`${p} ${w}`); m(p, w); };
+      for (const [p, cards] of [[0, [0]], [1, null], [2, [28]], [3, [12, 13, 14]]]) { while (!partners.resting) partners.frame(0.05); partners.act(p, cards ? { do: 'play', cards } : { do: 'no' }); for (let i = 0; i < 20; i++) partners.scene.tick(0.05); }
+      return { all: all.join(), busy: partners.scene.busy, longest: partners.scene.longest };
+    });
+    check('the animals lay, knock and slam', acts.all === '0 lay,1 pass,2 lay,3 slam' && !acts.busy, acts.all);
+    check('and no arm gets very long', acts.longest > 5 && acts.longest < 42, acts.longest.toFixed(1));
+    const steady = await page.evaluate(() => { const at = () => [...document.querySelectorAll('#hand .card')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y].join(); }).join(' '), was = at(); partners.frame(5); partners.scene.move(0, 'pass'); partners.scene.tick(0.2); return was === at(); });
+    check('my cards keep still while others play', steady);
+    await page.click('#b-look'); await page.click('#cloths [data-v=red]'); await page.click('#views [data-v=false]');
+    await page.screenshot({ path: 'test/out/partners-look.png' });
+    await page.click('#l-close');
+    const look = () => page.evaluate(() => [partners.look.cloth, partners.look.wood, partners.look.tilt, document.getElementById('look').hidden].join());
+    check('mouse: the look of the table', (await look()) === 'red,walnut,false,true', await look());
+    await page.focus('#b-look'); await page.keyboard.press('Enter'); await page.focus('#woods [data-v=maple]'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+    check('keys: the look of the table', (await look()) === 'red,maple,false,true', await look());
+    await page.reload();
+    check('and it is kept', (await look()) === 'red,maple,false,true', await look());
+    await page.context().close();
+  }
   // Real touches, with the game inside a frame as on a shared page.
   await Promise.all(['iPhone SE', 'iPhone SE landscape', 'iPhone 13'].map(async (name) => {
     const { viewport } = devices[name];
@@ -209,6 +244,8 @@ if (part('page')) {
     // At once: Chrome gives no click this soon after a drag.
     await tap(await spot('#acts .go'));
     check(`${name}: a touch plays them straight away`, await f.waitForFunction(() => partners.game.s.played.length >= 3, null, { timeout: 5000 }).then(() => true, () => false));
+    await tap(await spot('#b-look')); await tap(await spot('#cloths [data-v=blue]')); await tap(await spot('#l-close'));
+    check(`${name}: a finger changes the cloth`, await f.evaluate(() => partners.look.cloth === 'blue' && document.getElementById('look').hidden));
     await page.context().close();
   }));
   // The website's page of every language: its own words everywhere, the way back to the list, nothing wider than the phone.

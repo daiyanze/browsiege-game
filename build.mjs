@@ -371,7 +371,7 @@ async function makePartners() {
   mkdirSync(out, { recursive: true });
   cpSync('web/partners.html', `${out}/index.html`);
   const folders = ['badger', ...readdirSync('assets/heroes').filter((f) => !f.includes('.'))];
-  const pictures = Object.fromEntries(folders.map((id) => [id, ['0', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/down-${n}.png`).toString('base64')}`)]));
+  const pictures = Object.fromEntries(folders.map((id) => [id, ['down-0', 'down-hit', 'right-0', 'right-hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`).toString('base64')}`)]));
   const faces = { name: 'faces', setup(b) {
     b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
