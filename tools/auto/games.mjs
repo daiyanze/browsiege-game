@@ -370,7 +370,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'hearts', name: '取消点赞',
+    id: 'hearts', name: '取消点赞', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/hearts/tools/balance', n: long ? 6000 : 1500, lot: 500, args: (n) => [n, 0, 1] },
