@@ -51,7 +51,7 @@ export class HallMap {
     }
   }
   /** The part of the map that stands for a place. */
-  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 8.4), d = p.id === 'exit' ? 2.6 : 6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
+  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 8.4), d = p.id === 'exit' ? 2.6 : p.id === 'slots' ? 3.2 : 6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
   private paint(g: Ctx, kx: number, kz: number, large: boolean, px: number): void {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
     box('#352b5e', 0, 0, WEST, D); box('#7b2134', EAST, 0, WEST, D); box('#ecdec5', WEST, 0, EAST - WEST, D); box('#d6b987', MID - 5, 0, 10, D);
@@ -74,7 +74,7 @@ export class HallMap {
       // The name below, where there is room for it.
       if (!m || kx / px < 8.5) continue;
       const size = 15 * px; g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.id === 'exit' ? Z - size * 0.75 : Z + H + size * 0.55;
+      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.id === 'exit' || p.id === 'slots' ? Z - size * 0.75 : Z + H + size * 0.55;
       g.fillStyle = '#1d0f22e0'; g.fillRect(X + Y / 2 - wide / 2 - 5 * px, y - size * 0.65, wide + 10 * px, size * 1.3);
       g.fillStyle = '#ffe9c7'; g.fillText(m.name, X + Y / 2, y + size * 0.06, wide);
     }
