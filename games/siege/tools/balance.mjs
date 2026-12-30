@@ -1,9 +1,9 @@
 // Plays the levels with every style and many careless players, and says how it ends.
 // bun games/siege/tools/balance.mjs [level 1..9, 0 = all] [careless rounds] [health of the foes, 1 = as it is]
 import { build } from 'esbuild';
-import { from, tell } from '../../../tools/auto/tell.mjs';
-const res = await build({ stdin: { contents: "export * from './games/siege/src/sim';export * from './games/siege/src/bots';export * from './games/siege/src/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Sim, Bot, STYLES, HZ, LEVELS, scatter, only, KINDS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+import { from, purse, tell } from '../../../tools/auto/tell.mjs';
+const res = await build({ stdin: { contents: "export * from './games/siege/src/coins';export * from './games/siege/src/sim';export * from './games/siege/src/bots';export * from './games/siege/src/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, Bot, STYLES, HZ, LEVELS, scatter, only, KINDS, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const which = +process.argv[2] || 0;
 const N = process.argv[3] === undefined ? 40 : +process.argv[3];
 const hard = +process.argv[4] || 1;
@@ -20,11 +20,12 @@ function play(map, act, h = hard) {
   return { won: sim.s.phase === 'won', wave: sim.s.wave, lives: [...lives, sim.s.lives], secs: sim.s.tick / HZ, ...sim.s.stats, road: sim.paths().map((r) => r.length - 1), money: sim.s.money, sim };
 }
 const by = (style) => { const b = new Bot(style); return (sim) => { while (!b.act(sim)); }; };
-const told = {};
+const told = {}, pay = purse();
 for (const map of LEVELS.filter((_, i) => !which || i === which - 1)) {
   console.log(`\n== ${map.id}, road ${new Sim(map).paths().map((r) => r.length - 1)}`);
   for (const [name, style] of Object.entries(STYLES)) {
     const r = play(map, by(style));
+    pay.add(r.won ? 'won' : 'lost', made(r.sim.s) + prize(r.sim.s), r.secs);
     ((told[map.id] ??= { styles: {}, careless: 0, tries: 0 }).styles[name] = +r.won);
     const more = [0.7, 0.85, 1.15, 1.3, 1.5, 1.75].filter((k) => play(map, by(style), k * hard).won);
     console.log(`${name.padEnd(5)} ${r.won ? 'won ' : 'lost'} wave ${r.wave}, lives ${r.lives.join(' ')}, ${r.secs.toFixed(0)} s, killed ${r.killed}, fell ${r.fell}, road ${r.road}, money ${r.money}, also wins at x${more.join(' x')}`);
@@ -39,4 +40,4 @@ for (const map of LEVELS.filter((_, i) => !which || i === which - 1)) {
     if (N) console.log(`careless${byRoad ? ', by the road' : ''}: ${Math.round((won / N) * 100)}% won, lost in waves ${waves.slice(1).join(' ')}`);
   }
 }
-tell({ levels: told });
+tell({ pay: pay.sum, levels: told });

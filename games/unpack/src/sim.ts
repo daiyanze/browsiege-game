@@ -51,6 +51,8 @@ export interface Person {
   /** Distance walked since the last step was heard. */
   step: number;
   kills: number; deaths: number;
+  /** Bombs planted and unplugged. */
+  bombs: number;
 }
 export interface Pin { id: number; by: number; x: number; z: number; y: number; arm: number }
 /** Something thrown, on its way. */
@@ -116,7 +118,7 @@ export class Sim {
       id, team: id < size ? 0 : 1, hero: heroes[id] ?? free.pop()!,
       x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, hp: 0, ...BARE, money: MONEY.start,
       pistol: 'pistol', bag: bag(), ammo: {}, hand: 'pistol', cd: 0, reload: 0, heat: 0, kick: 0, load: 0, held: false, used: false, right: false, burst: 0, white: 0,
-      slow: 0, duck: false, zoom: false, ground: true, work: 0, step: 0, kills: 0, deaths: 0,
+      slow: 0, duck: false, zoom: false, ground: true, work: 0, step: 0, kills: 0, deaths: 0, bombs: 0,
     }));
     this.s = {
       phase: 'buy', t: RULES.buy, round: 0, score: [0, 0], lost: [0, 0], swapped: first === 'guard', people, pins: [], flying: [], clouds: [], drops: [],
@@ -377,9 +379,10 @@ export class Sim {
       if (plant && p.work >= RULES.plant) {
         p.work = 0;
         this.s.bomb = { state: 'set', by: p.id, x: p.x, z: p.z, t: RULES.bomb, site: siteAt(p.x, p.z) };
+        p.bombs++;
         this.earn(p, MONEY.kill);
         this.events.push({ t: 'set', site: this.s.bomb.site!, id: p.id });
-      } else if (unplug && p.work >= this.unplugTime(p)) { p.work = 0; b.state = 'safe'; b.by = p.id; }
+      } else if (unplug && p.work >= this.unplugTime(p)) { p.work = 0; b.state = 'safe'; b.by = p.id; p.bombs++; }
       return;
     }
     p.work = 0;
