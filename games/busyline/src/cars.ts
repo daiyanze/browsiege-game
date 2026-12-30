@@ -161,6 +161,7 @@ export class Cars {
       to.load += n;
       c.load -= n;
       sim.events.push({ t: 'unloaded', id: p.id, car: c.id, n });
+      sim.give(p.id, 'haul', n);
     }
     return true;
   }
@@ -169,6 +170,7 @@ export class Cars {
     const { hp } = CAR.station;
     Object.assign(c, { kind: 'station', hp: hp * Math.max(0.5, c.hp / CAR.base.hp), load: HAUL.first, seats: [], mounts: [], vx: 0, vy: 0, vz: 0, pace: 0, pitch: 0, roll: 0, y: this.sim.ground.ground(c.x, c.z) } satisfies Partial<Car>);
     this.sim.events.push({ t: 'deployed', id: by.id, car: c.id });
+    this.sim.give(by.id, 'station');
   }
 
   // ---- one step -----------------------------------------------------------------------------------
@@ -432,8 +434,8 @@ export class Cars {
     // Out first, so that they lie beside it.
     for (const id of inside) { const p = s.people[id]; p.car = -1; p.y = c.y; p.safe = 0; }
     c.seats.fill(-1);
-    sim.events.push({ t: 'burst', car: c.id, by, x: c.x, y: c.y, z: c.z });
-    if (by >= 0 && s.people[by].team !== c.team) s.people[by].cars++;
+    sim.events.push({ t: 'burst', car: c.id, by, gun, x: c.x, y: c.y, z: c.z });
+    if (by >= 0 && s.people[by].team !== c.team) { s.people[by].cars++; sim.give(by, 'car'); }
     for (const id of inside) { sim.hurt(s.people[id], 9999, by, gun, false); s.people[id].down = 0; }
     sim.explode(c.x, c.y + 0.6, c.z, 'wreck', by, false);
   }
