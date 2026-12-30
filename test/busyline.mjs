@@ -1,5 +1,5 @@
 // "占线": its rules, its computer's players, and the page in a real browser.
-//   node test/busyline.mjs [rules|page]     (the page needs dist-busyline: node build.mjs --busyline)
+//   bun test/busyline.mjs [rules|page]     (the page needs dist-busyline: bun build.mjs --busyline)
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 
@@ -366,16 +366,28 @@ if (only !== 'rules') {
   await until(() => window.busyline.sim.s.people[0].hp > 0 && document.getElementById('deploy').hidden);
   await get(() => { const { sim } = window.busyline, [p] = sim.s.people; window.busyline.bots.think = () => ({}); p.kit = { ...p.kit, job: 'support' }; p.item = 1; });
   await page.keyboard.press('KeyF');
-  check('F puts a box down', await until(() => window.busyline.sim.s.boxes.length === 1 && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false));
+  check('F puts a box down', await until(() => window.busyline.sim.s.boxes.length === 1 && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false), JSON.stringify(await get(() => { const { sim } = window.busyline, [p] = sim.s.people; return [sim.s.boxes.map((b) => b.by), p.item, p.car, p.hp, p.cool, p.kit.job, document.getElementById('belt').textContent]; })));
+  // A tap that comes and goes between two pictures still counts.
+  const quick = await get(async () => {
+    const { sim } = window.busyline, [p] = sim.s.people, frame = () => new Promise((f) => requestAnimationFrame(() => setTimeout(f))), key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
+    const seen = async (go, done) => { go(); for (let i = 0; i < 40; i++) { await frame(); if (done()) return true; } return false; };
+    p.kit.job = 'support'; p.item = 1; p.hand = p.kit.main; p.reload = 0; p.cd = 0; const a = p.ammo[p.hand]; a.mag = 5; a.spare = 60; sim.s.boxes = [];
+    const box = await seen(() => key('KeyF'), () => sim.s.boxes.length === 1), load = await seen(() => key('KeyR'), () => p.reload > 0);
+    p.reload = 0; p.cd = 0; p.load = 0; a.mag = 5; const had = a.mag, shot = await seen(() => { for (const t of ['mousedown', 'mouseup']) document.querySelector('canvas').dispatchEvent(new MouseEvent(t, { button: 0, bubbles: true })); }, () => a.mag < had);
+    return { box, load, shot };
+  });
+  check('a tap between two pictures is not lost', quick.box && quick.load && quick.shot, JSON.stringify(quick));
   // Without a station the map shows nobody of the others, unless a sniper found them.
-  await get(() => { const { sim } = window.busyline, [p] = sim.s.people, o = sim.s.people[sim.size], b = sim.s.cars.find((c) => c.team === 0 && c.kind === 'base'), g = sim.ground, f = g.flags[0]; for (const c of sim.s.cars) for (const id of c.seats) if (id >= 0) sim.cars.leave(sim.s.people[id]); window.had = { ...p, kit: { ...p.kit } }; sim.s.posts[0].team = 0; sim.s.posts[0].own = 1;
+  await get(() => { const { sim } = window.busyline, [p] = sim.s.people, o = sim.s.people[sim.size], b = sim.s.cars.find((c) => c.team === 0 && (c.kind === 'base' || c.kind === 'station')) /* the others may have built it already */, g = sim.ground, f = g.flags[0]; for (const c of sim.s.cars) for (const id of c.seats) if (id >= 0) sim.cars.leave(sim.s.people[id]); window.had = { ...p, kit: { ...p.kit } }; sim.s.posts[0].team = 0; sim.s.posts[0].own = 1;
     let at; for (let r = 7; r < 11 && !at; r += 0.5) for (let a = 0; a < 6.3 && !at; a += 0.2) { const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; let ok = !g.wet(x, z); for (let u = -4; u <= 7; u++) for (let v = -3; v <= 3; v++) if (g.walk.over(x + u, z + v)) ok = false; if (ok) at = [x, z]; }
     Object.assign(b, { kind: 'base', hp: 1200, x: at[0], z: at[1], y: g.ground(...at), vx: 0, vz: 0, pace: 0 }); Object.assign(p, { x: at[0], z: at[1] + 1.9, y: g.ground(at[0], at[1] + 1.9), safe: 99 }); p.kit.job = 'engineer';
-    Object.assign(o, { hp: 100, back: 0, x: at[0] + 1.5, z: at[1] + 2.4, y: g.ground(at[0] + 1.5, at[1] + 2.4), car: -1 }); Object.assign(sim.s.people[1], { hp: 100, car: -1, x: at[0] - 2.5, z: at[1] + 1.9, y: g.ground(at[0] - 2.5, at[1] + 1.9) }); window.busyline.bots.think = () => ({ 1: { mx: 0, mz: 0, yaw: Math.PI / 2, pitch: 0 }, [o.id]: { mx: 0, mz: 0, yaw: 0, pitch: 0 } }); });
+    Object.assign(o, { hp: 100, back: 0, x: at[0] + 1.5, z: at[1] + 2.4, y: g.ground(at[0] + 1.5, at[1] + 2.4), car: -1 }); Object.assign(sim.s.people[1], { hp: 100, car: -1, x: at[0] - 2.5, z: at[1] + 1.9, y: g.ground(at[0] - 2.5, at[1] + 1.9) }); for (const c of sim.s.cars) if (c !== b && Math.hypot(c.x - at[0], c.z - at[1]) < 14) c.x += at[0] > 60 ? -40 : 40; window.busyline.bots.think = () => ({ 1: { mx: 0, mz: 0, yaw: Math.PI / 2, pitch: 0 }, [o.id]: { mx: 0, mz: 0, yaw: 0, pitch: 0 } }); });
   await page.waitForTimeout(700);
   const blind = await get(() => window.busyline.spots.length);
+  // Another message can take its place soon after, so all of them are kept.
+  await get(() => { const e = document.getElementById('big'); window.said = []; new MutationObserver(() => window.said.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true }); });
   await page.keyboard.down('KeyE');
-  check('holding E turns the base into a station, with a word on it', await until(() => window.busyline.sim.cars.station(0) && /通信基站还有/.test(document.getElementById('tip').textContent)).then(() => true, () => false) && /基站建好了/.test(await page.textContent('#big')));
+  check('holding E turns the base into a station, with a word on it', await until(() => window.busyline.sim.cars.station(0) && /通信基站还有/.test(document.getElementById('tip').textContent)).then(() => true, () => false) && await get(() => window.said.some((t) => /基站建好了/.test(t))), JSON.stringify(await get(() => [window.said, document.getElementById('tip').textContent, !!window.busyline.sim.cars.station(0)])));
   await page.keyboard.up('KeyE');
   check('only then the map shows others', await until(() => window.busyline.spots.includes(window.busyline.sim.size)).then(() => true, () => false) && blind === 0, await get((n) => { const { sim, spots } = window.busyline, [p, q] = sim.s.people, o = sim.s.people[sim.size]; return JSON.stringify([n, spots, sim.size, window.busyline.state, sim.s.over, [o.x, o.z, o.y, o.hp, o.car], [q.x, q.z, q.y, q.hp, q.car, q.yaw], sim.ground.clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z)]); }, blind));
   await get(() => { const { sim } = window.busyline, [p] = sim.s.people; const { cars } = sim, go = cars.step.bind(cars); cars.step = (i) => { cars.step = go; cars.hurt(cars.station(0), 1e5, -1, 'cannon'); go(i); Object.assign(p, window.had, { hp: 100, safe: 0, down: 0 }); }; sim.s.people[sim.size].hp = 0; window.busyline.bots.think = () => ({}); });
@@ -457,7 +469,8 @@ if (only !== 'rules') {
   await phone.setViewportSize({ width: 844, height: 390 }); await phone.waitForTimeout(150);
   let a = await my();
   await put(1, 120, 260); await put(1, 120, 235); await phone.waitForTimeout(700); let c = await my();
-  check('the left thumb walks', Math.hypot(c.x - a.x, c.z - a.z) > 0.5 && !c.run);
+  for (let i = 0; i < 20 && Math.hypot(c.x - a.x, c.z - a.z) <= 0.5; i++) { await phone.waitForTimeout(200); c = await my(); } // a busy machine draws few pictures
+  check('the left thumb walks', Math.hypot(c.x - a.x, c.z - a.z) > 0.5 && !c.run, JSON.stringify([a, c].map((o) => [o.x, o.z, o.run])));
   await put(1, 120, 200); await phone.waitForTimeout(300); check('and runs when pushed all the way', (await my()).run);
   await put(2, 560, 200); await put(2, 640, 200); await phone.waitForTimeout(200); c = await my();
   check('the right thumb turns at the same time', c.yaw - a.yaw > 0.2, c.yaw - a.yaw);

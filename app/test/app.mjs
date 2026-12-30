@@ -1,4 +1,4 @@
-// node test/app.mjs android|ios [folder for pictures]: the installed app on a running emulator, from the first start to
+// bun test/app.mjs android|ios [folder for pictures]: the installed app on a running emulator, from the first start to
 // updates that must and must not go on. The app has to be built by test/build.sh, which makes the updates too.
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';

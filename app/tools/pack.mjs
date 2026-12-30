@@ -1,4 +1,4 @@
-// node tools/pack.mjs <www> <out folder> <version> <private key>: an update, ready to be put on the website.
+// bun tools/pack.mjs <www> <out folder> <version> <private key>: an update, ready to be put on the website.
 // Writes <version>.bin, the encrypted zip, and latest.json, which names it. The format is that of
 // @capgo/capacitor-updater 9: AES-128-CBC, the key and both checksums signed with RSA.
 import { createCipheriv, createHash, privateEncrypt, randomBytes } from 'node:crypto';
@@ -31,7 +31,7 @@ export function pack(www, out, version, keyFile) {
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [www, out, version, key] = process.argv.slice(2);
-  if (!key) throw new Error('node tools/pack.mjs <www> <out folder> <version> <private key>');
+  if (!key) throw new Error('bun tools/pack.mjs <www> <out folder> <version> <private key>');
   const { version: inside } = { version: (readFileSync(join(www, 'home.js'), 'utf8').includes(`"${version}"`) ? version : '') };
   if (!inside) throw new Error(`${www} was not built as version ${version}`);
   pack(www, out, version, key);

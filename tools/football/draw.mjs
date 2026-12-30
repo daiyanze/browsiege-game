@@ -1,7 +1,7 @@
 // Draws the frames only the football match needs, from the same figures as the heroes: swinging the leg
 // back, hitting the ball (seen from the side, the front and the back) and sliding. Whoever carries
 // something in the other games leaves it at home, and so gets frames for standing and walking too.
-//   node tools/football/draw.mjs [folder for a contact sheet]
+//   bun tools/football/draw.mjs [folder for a contact sheet]
 // Needs Playwright, like tools/heroes/draw.mjs, and turns the drawings into pixels the same way.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';

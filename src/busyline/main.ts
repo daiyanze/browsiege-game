@@ -37,6 +37,7 @@ let spot = -1, backTo: number | null = null, leave = false;
 let yaw = 0, pitch = 0, night = false, locked = false;
 const mouse = { x: 0, y: 0, down: false, right: false, inside: false };
 const keys = new Set<string>();
+/** What was tapped since the last look at the keys: a quick tap can come and go between two pictures. */
 let once: Partial<Input> = {};
 let aim: [number, number] | null = null;
 
@@ -145,7 +146,7 @@ function wholeScreen(): void {
   const turned = screen.orientation as ScreenOrientation & { lock?: (way: string) => Promise<void> };
   try { void document.documentElement.requestFullscreen?.()?.then(() => turned?.lock?.('landscape')).catch(() => {}); } catch { /* not allowed here */ }
 }
-function letGo(): void { keys.clear(); pad.clear(); runs = using = false; thumbs.clear(); held.clear(); mouse.down = mouse.right = ducks = zooms = false; aiming = null; }
+function letGo(): void { keys.clear(); pad.clear(); runs = using = false; thumbs.clear(); held.clear(); mouse.down = mouse.right = ducks = zooms = false; once = {}; aiming = null; }
 
 function pause(): void {
   if (state !== 'play') return;
@@ -333,6 +334,8 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyN' && me().gear === 'night') night = !night;
   else if (e.code === 'Space') once.jump = true;
   else if (e.code === 'KeyE') useKey(true);
+  else if (e.code === 'KeyF') once.item = true;
+  else if (e.code === 'KeyR') once.reload = true;
   else if (e.code === 'KeyK') leave = true;
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyE') useKey(false); });
@@ -365,7 +368,7 @@ stage.addEventListener('mousedown', (e) => {
   stage.focus();
   sound.wake();
   if (view.look === 'eyes') lock();
-  if (e.button === 2) mouse.right = true; else if (e.button === 0) mouse.down = true;
+  if (e.button === 2) mouse.right = once.zoom = true; else if (e.button === 0) mouse.down = once.fire = true;
 });
 addEventListener('mouseup', (e) => { if (e.button === 2) mouse.right = false; else mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());

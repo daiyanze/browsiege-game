@@ -1,8 +1,8 @@
 // Plays whole matches of "占线" among the computer's players and says how they went.
-//   node tools/busyline.mjs [matches] [people per team] [short|middle|long] [above|eyes] [walk]
+//   bun tools/busyline.mjs [matches] [people per team] [short|middle|long] [above|eyes] [walk]
 //   FROM=10 starts with the tenth match, to play several lots at once
 import { build } from 'esbuild';
-const from = +(process.env.FROM ?? 0);
+import { from, tell } from './auto/tell.mjs';
 
 const res = await build({ stdin: { contents: "export * from './src/busyline/sim'; export * from './src/busyline/bots'; export * from './src/busyline/world'; export * from './src/busyline/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bots, HZ, SIGHT, HOME, inside, FLOOR, GUNS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
@@ -11,7 +11,7 @@ const score = [], tops = {}, gains = {}; let assists = 0;
 const wins = [0, 0], guns = {}, held = {}, times = [], kills = [], rows = [], rangeSum = {}, deaths = {};
 const stood = [], up = {};
 const used = { unloaded: 0, up: 0, box: 0, built: 0, boost: 0, marked: 0, tow: 0, pick: 0 };
-let empty = 0, low = 0, afoot = 0;
+let endless = 0, secs = 0, empty = 0, low = 0, afoot = 0;
 // Where they are on foot: under a roof, in the ring of a flag, and how many of their own stand next to them there.
 let roof = 0, ring = 0, around = 0, crowd = 0, rings = {}, climbers = new Set(), lives = 0;
 let at, back = {}, steps = 0, busy = 0, taken = 0, first = [], stuck = 0, seen = 0, aliens = 0, walk = [], cars = {}, rides = {}, high = 0, fell = 0, houses = 0, crashed = {}, jobs = {};
@@ -54,7 +54,7 @@ for (let m = 0; m < n; m++) {
     }
   }
   for (const [id, t] of Object.entries(up)) { stood.push(`${Math.round((sim.s.tick - t) / HZ)}+`); delete up[id]; }
-  wins[sim.s.over]++;
+  if (sim.s.over === null) endless++; else wins[sim.s.over]++; secs += sim.s.tick / HZ;
   houses += sim.ground.houses.length; fell += sim.ground.houses.filter((h) => h.floors < h.had.filter(Boolean).length - 1 || !h.had[0]).length;
   kills.push(sim.s.people.reduce((a, p) => a + p.kills, 0));
   for (const p of sim.s.people) { score.push(p.score); assists += p.assists; const best = (tops[p.kit.job] ??= [0, 0]); best[0] += p.score; best[1]++; }
@@ -76,3 +76,4 @@ console.log(`stations stood for ${stood.join(' ')} s (+ is to the end)`);
 score.sort((a, b) => a - b);
 console.log(`score: ${[0.1, 0.5, 0.9].map((q) => score[Math.floor(q * score.length)]).join(' ')} (a tenth, half, nine tenths); assists ${(assists / n).toFixed(0)} a match; by job ${Object.entries(tops).map(([k, [v, c]]) => `${k} ${(v / c).toFixed(0)}`).join('  ')}; for ${Object.entries(gains).map(([k, v]) => `${k} ${((v / score.reduce((x, y) => x + y, 0)) * 100).toFixed(0)}%`).join('  ')}`);
 console.log('by job', JSON.stringify(jobs));
+tell({ matches: +n, blue: wins[0], red: wins[1], endless, secs, stuck, seen });

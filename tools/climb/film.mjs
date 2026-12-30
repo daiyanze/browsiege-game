@@ -1,5 +1,5 @@
 // Films the climb for its card on the website: eight seconds out of two races of the computer, and a still.
-// node tools/climb/film.mjs <folder> [language], after `node build.mjs --climb`. Needs ffmpeg.
+// bun tools/climb/film.mjs <folder> [language], after `bun build.mjs --climb`. Needs ffmpeg.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

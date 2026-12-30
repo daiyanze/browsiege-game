@@ -1,5 +1,5 @@
 // Films the fights for their card on the website: eight seconds out of two bouts of the computer, and a still.
-// node tools/fighter/film.mjs <folder> [language], after `node build.mjs --fighter`. Needs ffmpeg.
+// bun tools/fighter/film.mjs <folder> [language], after `bun build.mjs --fighter`. Needs ffmpeg.
 import { build } from 'esbuild';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { spawnSync } from 'node:child_process';
