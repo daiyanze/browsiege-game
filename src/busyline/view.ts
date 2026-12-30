@@ -225,7 +225,7 @@ export class View {
     if (eyes) this.fromEyes(sim, who, mine, yaw, pitch, dt); else this.fromAbove(sim, who, mine, dt, aim);
     this.shake = Math.max(0, this.shake - dt);
 
-    this.scenery.follow(eyes ? null : (h) => this.open(h, who));
+    this.scenery.follow(eyes ? null : (h) => this.open(h, who), this.clock);
     this.garage(sim, mine, dt);
     this.crowd(sim, me, eyes ? yaw : 0, dt);
     this.places(sim, mine);
