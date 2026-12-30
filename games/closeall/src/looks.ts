@@ -21,6 +21,8 @@ export const LOOKS: Record<HeroId, Record<string, Look>> = {
     air2: L('air1', 'air2', { cut: [10, -44, 112, 92, 1.2, -1.2, 38] }),
     air3: L('ball', 'ball', { ring: [-44, 96, 92, 34] }, { spin: 0.7 }),
     dive: L('over0', 'dive', { jab: [26, -20, 120, 50, 1.45] }),
+    // While overclocked: round and round, with everybody in it.
+    storm: L('sweep0', 'sweep1 spin2', { ring: [-40, 238, 78, 62] }, { each: 3 }),
     up: L('golf0', 'drill spin2 drill spin1', { ring: [-54, 96, 34, 28] }, { each: 2 }),
     forward: L('sweep0', 'sweep1', { cut: [0, -46, 190, 76, -3, 0.7, 66] }),
   },
@@ -73,7 +75,7 @@ export const LOOKS: Record<HeroId, Record<string, Look>> = {
   },
 };
 /** Pictures that are only used by the specials that are more than a blow. */
-const MORE: Record<HeroId, string[]> = { badger: ['dig'], kangaroo: [], gorilla: ['grab', 'lift', 'pound1', 'pound2', 'roar'], fox: ['hop'] };
+const MORE: Record<HeroId, string[]> = { badger: ['dig', 'charge', 'power'], kangaroo: ['charge', 'power'], gorilla: ['grab', 'lift', 'pound1', 'pound2', 'roar', 'charge', 'power'], fox: ['hop', 'charge', 'power'] };
 /** All pictures of a hero, in the order in which they are packed. */
 export const PICS = Object.fromEntries(Object.entries(LOOKS).map(([id, all]) => [id, [...new Set([...Object.values(all).flatMap((l) => [l.w, ...l.s]), ...MORE[id as HeroId]])]])) as Record<HeroId, string[]>;
 /** They are larger than the others: so many pixels, and the feet are at this one. */

@@ -1,7 +1,7 @@
 // The page around the game: picking a hero, the clock, keys and thumbs, the bars and the end.
 import { FONT, Keys, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
-import { BACK, BAG, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
+import { BACK, BAG, BOOST, ENERGY, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
 import { Stage, itemIcon, load, picture } from './render';
 import { Sim, type Input } from './sim';
 import { T, forPad, plain } from './words';
@@ -15,6 +15,10 @@ const NOTES = {
   hit: [['hiss', 3400, 700, 0.06, 0.16], ['triangle', 260, 110, 0.07, 0.11]], mid: [['hiss', 2600, 420, 0.09, 0.2], ['triangle', 210, 70, 0.11, 0.17]], big: [['hiss', 4200, 260, 0.2, 0.26], ['sine', 170, 38, 0.26, 0.34], ['square', 320, 60, 0.07, 0.06]], hurt: ['sawtooth', 150, 70, 0.14, 0.1], jump: ['sine', 280, 560, 0.12, 0.07],
   trick: ['sawtooth', 300, 760, 0.16, 0.07], move: ['square', 420, 1260, 0.2, 0.07], burst: ['sawtooth', 700, 120, 0.25, 0.09], boom: ['sawtooth', 110, 28, 0.45, 0.18], gone: ['square', 720, 180, 0.13, 0.05],
   took: ['sine', 620, 1240, 0.16, 0.09], used: ['triangle', 440, 990, 0.24, 0.1], no: ['square', 150, 110, 0.12, 0.05], warn: ['square', 520, 500, 0.09, 0.04], lit: ['square', 980, 940, 0.07, 0.045], go: ['triangle', 520, 1050, 0.3, 0.1], shut: ['sawtooth', 240, 150, 0.3, 0.08],
+  // Bars that fill climb, and what they were saved for has the deepest sound of all.
+  bar1: ['triangle', 392, 520, 0.16, 0.08], bar2: ['triangle', 523, 784, 0.2, 0.1], bar3: ['triangle', 659, 1047, 0.26, 0.11], charge: ['sine', 120, 190, 0.2, 0.045], cool: ['sine', 520, 180, 0.3, 0.07],
+  over: [['sawtooth', 90, 760, 0.42, 0.15], ['hiss', 500, 5200, 0.4, 0.2], ['sine', 60, 36, 0.6, 0.34]], load: [['sawtooth', 60, 480, 0.75, 0.13], ['hiss', 260, 6200, 0.75, 0.16]], beat: [['hiss', 3600, 420, 0.1, 0.16], ['square', 240, 80, 0.08, 0.07]], crash: [['hiss', 5200, 120, 0.7, 0.34], ['sine', 140, 24, 0.9, 0.42], ['square', 220, 40, 0.2, 0.09]],
+  slip: ['hiss', 1400, 3800, 0.12, 0.09], near: [['sine', 1320, 660, 0.4, 0.1], ['hiss', 5200, 900, 0.3, 0.08]], slash: [['hiss', 7000, 1200, 0.2, 0.24], ['sawtooth', 900, 180, 0.16, 0.07]],
   boss: ['sawtooth', 70, 190, 0.7, 0.13], won: ['triangle', 520, 1320, 0.8, 0.14], lost: ['sawtooth', 280, 60, 0.9, 0.12],
 } satisfies Record<string, Note | Hiss | (Note | Hiss)[]>;
 const sound = new Synth<keyof typeof NOTES>(NOTES);
@@ -34,10 +38,10 @@ level = [0, 1, 2].find((n) => n === old.level) ?? level;
 
 // ---- keys and thumbs ---------------------------------------------------------------------------
 type Action = 'left' | 'right' | 'up' | 'down' | Exclude<keyof Input, 'x' | 'y'>;
-const keys = new Keys<Action>({ KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'hit', KeyK: 'trick', KeyL: 'item', KeyQ: 'swap' }, () => mode === 'play', () => { if (touch) setTouch(false); });
+const keys = new Keys<Action>({ KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'hit', KeyK: 'trick', KeyL: 'item', KeyQ: 'swap', KeyI: 'over' }, () => mode === 'play', () => { if (touch) setTouch(false); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const upright = matchMedia('(orientation: portrait)');
-const pad = new Pad<'hit' | 'jump' | 'trick' | 'item' | 'swap'>({ west: 'hit', south: 'jump', east: 'trick', north: 'item', r1: 'swap', l1: 'swap' }, () => mode === 'play', (lost) => {
+const pad = new Pad<'hit' | 'jump' | 'trick' | 'item' | 'swap' | 'over'>({ west: 'hit', south: 'jump', east: 'trick', north: 'item', r1: 'swap', l1: 'swap', r2: 'over', l2: 'over' }, () => mode === 'play', (lost) => {
   if (pad.active) { sound.wake(); if (touch) setTouch(false); }
   document.body.classList.toggle('gamepad', pad.active);
   pad.caps();
@@ -72,14 +76,14 @@ function eight(pull: { dx: number; dy: number } | null): { x: number; y: number 
   return { x: Math.sign(Math.round(Math.cos(a) * 2)), y: Math.sign(Math.round(Math.sin(a) * 2)) };
 }
 function read(): Input {
-  if (touch) { const on = thumbs.take(); return { ...eight(thumbs.pulled), hit: on.has('hit'), jump: on.has('jump'), trick: on.has('trick'), item: on.has('item'), swap: on.has('swap') }; }
+  if (touch) { const on = thumbs.take(); return { ...eight(thumbs.pulled), hit: on.has('hit'), jump: on.has('jump'), trick: on.has('trick'), item: on.has('item'), swap: on.has('swap'), over: on.has('over') }; }
   if (pad.active) {
     const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
-    const i: Input = { ...eight({ dx: x * 32, dy: y * 32 }), hit: pad.down('hit'), jump: pad.down('jump'), trick: pad.down('trick'), item: pad.down('item'), swap: pad.down('swap') };
+    const i: Input = { ...eight({ dx: x * 32, dy: y * 32 }), hit: pad.down('hit'), jump: pad.down('jump'), trick: pad.down('trick'), item: pad.down('item'), swap: pad.down('swap'), over: pad.down('over') };
     pad.flush();
     return i;
   }
-  const i: Input = { x: keys.axis('left', 'right'), y: keys.axis('up', 'down'), hit: keys.down('hit'), jump: keys.down('jump'), trick: keys.down('trick'), item: keys.down('item'), swap: keys.down('swap') };
+  const i: Input = { x: keys.axis('left', 'right'), y: keys.axis('up', 'down'), hit: keys.down('hit'), jump: keys.down('jump'), trick: keys.down('trick'), item: keys.down('item'), swap: keys.down('swap'), over: keys.down('over') };
   keys.flush();
   return i;
 }
@@ -151,7 +155,7 @@ let tipFor = -1;
 let tipFrom = 0;
 let combo = 0;
 /** From this many hits on, the next unit. */
-const SPEED = [8, 20, 40];
+const SPEED = ENERGY.row;
 const say = (text: string, ticks = 150) => { line = text; lineIn = ticks; };
 function tick(): void {
   stage.remember(sim);
@@ -172,7 +176,11 @@ function tick(): void {
       case 'gone': sound.play('gone'); drops.fall(place(e.x, e.y, e.z + 50)); break;
       case 'wind': case 'restart': sound.play('warn'); if (e.e === 'restart') say(T.restarting, 100); break;
       case 'lit': sound.play('lit'); break;
-      case 'empty': case 'full': sound.play('no'); break;
+      case 'empty': case 'packed': sound.play('no'); break;
+      case 'bar': if (e.id === me) sound.play(`bar${e.n as 1}`); break;
+      case 'over': case 'load': case 'slip': case 'near': case 'slash': sound.play(e.e, loud); break;
+      case 'cool': if (e.id === me) sound.play('cool'); break;
+      case 'beat': sound.play(e.big ? 'crash' : 'beat'); break;
       case 'took': sound.play('took'); say(T.took(T.items[e.item].name, T.items[e.item].about)); break;
       case 'used': stage.used = e.item; sound.play('used'); break;
       case 'locked': sound.play('shut'); if (sim.s.at < 4) say(T.fight, 70); break;
@@ -180,6 +188,7 @@ function tick(): void {
       case 'boss': case 'won': case 'lost': sound.play(e.e); break;
     }
   }
+  if (sim.me.act.do === 'charge' && sim.s.tick % 9 === 0) sound.play('charge');
   stage.events(sim);
   if (lineIn > 0) lineIn--;
   if (sim.s.over && sim.s.ending === 0) finish();
@@ -194,7 +203,9 @@ function bars(): void {
   const s = sim.s;
   const me = sim.me;
   width('hp', me.hp / me.max);
-  width('energy', me.energy / 100);
+  // Three bars, or how long it still lasts.
+  for (const i of [0, 1, 2]) width(`energy${i}`, me.boost ? (me.boost / BOOST.time) * 3 - i : me.energy / ENERGY.bar - i);
+  put('power', me.boost ? 'hot' : me.energy >= BOOST.cost ? 'ready' : '', (v) => { document.body.dataset.power = v; });
   put('tries', `${s.tries}`, () => { $('tries').textContent = T.tries(s.tries); });
   s.bodies.filter((b) => b.team === 0 && b !== me).forEach((b, i) => put(`mate${i}`, `${Math.round((b.act.do === 'out' ? 0 : b.hp / b.max) * 100)}`, (v) => { const el = $('mates').children[i] as HTMLElement; (el.lastElementChild as HTMLElement).style.setProperty('--hp', `${v}%`); el.classList.toggle('out', v === '0'); }));
   put('bag', s.bag.join(), () => {
@@ -255,8 +266,8 @@ function line$(text: string): HTMLElement {
 }
 /** The keys, and what they do for the hero that was picked. */
 function lines(): void {
-  const { forward, up, down } = T.heroes[hero];
-  for (const el of document.querySelectorAll<HTMLElement>('[data-lines]')) el.replaceChildren(...T[el.dataset.lines as 'keys'].map((l) => { const mine = l.replace(/%f/g, forward).replace(/%u/g, up).replace(/%d/g, down); return line$(el.classList.contains('gp') ? forPad(mine) : mine); }));
+  const { forward, up, down, load } = T.heroes[hero];
+  for (const el of document.querySelectorAll<HTMLElement>('[data-lines]')) el.replaceChildren(...T[el.dataset.lines as 'keys'].map((l) => { const mine = l.replace(/%f/g, forward).replace(/%u/g, up).replace(/%d/g, down).replace(/%l/g, load); return line$(el.classList.contains('gp') ? forPad(mine) : mine); }));
   pad.caps();
 }
 function write(): void {

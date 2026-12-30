@@ -208,6 +208,29 @@ export const GAMES = [
     },
   },
   {
+    id: 'blockade', name: '封锁端口', coins: 'duel',
+    jobs: (long) => {
+      const job = (key, n, lot, ...args) => ({ key, script: 'games/blockade/tools/balance', n, lot, args: (k) => [k, ...args] });
+      return [
+        job('duel', long ? 96 : 24, 3, 'duel', 9, 'all', 1),
+        ...[0, 2].map((l) => job(`few ${l}`, long ? 96 : 24, 6, 'few', 0, 'all', l)),
+        ...['dd', 'ca', 'bb', 'cv'].map((k) => job(k, long ? 96 : 24, 6, 'few', 0, 'all', 1, k)),
+        job('still', long ? 24 : 12, 6, 'few', 0, 'all', 0, 'ca', 'still'),
+      ];
+    },
+    judge(r, c) {
+      const SHIP = { dd: '驱逐舰', ca: '巡洋舰', bb: '战列舰', cv: '航母' }, d = r.duel, all = Object.values(r);
+      c.fact('一局', `歼灭战 9 对 9 ${mins(d.secs, d.rounds)} 分钟，以少胜多 1 对 4 ${mins(r.ca.secs, r.ca.rounds)} 分钟`);
+      c.rate('歼灭战：水平相同时蓝队赢', d.blue, d.blue + d.red, [0.35, 0.65]);
+      c.rate('歼灭战：打到时间用完', d.late, d.rounds, [0, 0.1]);
+      c.between('在岸边卡住 8 秒以上的船，每局', all.reduce((n, x) => n + x.stuck, 0) / all.reduce((n, x) => n + x.rounds, 0), [0, 0.05], (v) => v.toFixed(3));
+      c.fact('蹭到岸的时间', `${((all.reduce((n, x) => n + x.aground, 0) / all.reduce((n, x) => n + x.ticks, 0)) * 100).toFixed(1)}%`);
+      c.bars('以少胜多：每种舰 1 对 4 的胜率', Object.entries(SHIP).map(([k, name]) => ({ name, won: r[k].blue, n: r[k].rounds })), [0.35, 0.85]);
+      c.easier('以少胜多：轻松比困难好打', [r['few 0'].blue, r['few 0'].rounds], [r['few 2'].blue, r['few 2'].rounds]);
+      c.rate('以少胜多：站着不动，轻松难度', r.still.blue, r.still.rounds, STILL);
+    },
+  },
+  {
     id: 'run', name: '滚到底', coins: 'all',
     jobs: (long) => [{ key: 'all', script: 'games/run/tools/balance', n: long ? 80 : 16, lot: 4, args: (n) => [n] }],
     judge({ all }, c) {
@@ -458,6 +481,24 @@ export const GAMES = [
       c.rate('水平相同时左边赢', e.left, e.left + e.right, [0.4, 0.6]);
       c.bars('每个角色一对一的胜率（普通难度）', shares(r['duels 1'].heroes, hero), [0.4, 0.6]);
       c.bars('每个角色一对一的胜率（困难难度）', shares(r['duels 2'].heroes, hero), [0.35, 0.65]);
+    },
+  },
+  {
+    id: 'patch', name: '补丁日', coins: 'level 1',
+    jobs: (long) => [
+      ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/patch/tools/balance', n: long ? 160 : 48, lot: 8, args: (n) => [n, l] })),
+      { key: 'turns', script: 'games/patch/tools/balance', n: long ? 320 : 64, lot: 16, args: (n) => [n, 1, 'turns'] },
+      { key: 'still', script: 'games/patch/tools/balance', n: 16, lot: 16, args: (n) => [n, 0, 'still'] },
+    ],
+    judge(r, c, { hero }) {
+      const e = r['level 1'], t = r.turns, done = (x) => x.rounds - x.stuck;
+      c.sound('没打完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      c.fact('一局', `平均 ${(e.days / done(e)).toFixed(0)} 天，最短 ${e.shortest.min} 天，最长 ${e.longest.max} 天，真人估计要 ${mins(e.secs, done(e))} 分钟`);
+      c.levels([0, 1, 2].map((l) => [r[`level ${l}`].won, done(r[`level ${l}`])]), [EASY, MID, HARD], '玩家一直是电脑的打法，先走');
+      c.rate('只过天、什么都不做也能赢', r.still.won, done(r.still), STILL, '对手是最容易的难度');
+      c.rate('水平相同时先走的赢', t.first, done(t), [0.4, 0.7], '先走的总占一点便宜，网页里玩家先走');
+      c.bars('每座城的胜率', shares(t.towns, (k) => ({ pop: '弹窗城', sys: '系统城' })[k] ?? k), [0.4, 0.6]);
+      c.bars('每个英雄带队的胜率', shares(t.heroes, hero), [0.3, 0.7]);
     },
   },
   {

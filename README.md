@@ -83,9 +83,9 @@
 Esc 菜单按 B 进入。锁定当前一屏，弹窗分波涌来，武器自动开火，只管用 W A S D 走位。撑到倒计时结束就算守住一波，捡字节，在两波之间的商店买武器和物品。一局 30 波，每波从两个别处没有的特殊怪里随机来一个。第 5、10、15、20、25、30 波的大怪也是二选一：抽奖转盘或盲盒、全屏广告或订阅陷阱、无限下滑或重新规划路线、安装向导或数据中心、垃圾邮件或僵尸网络、弹窗之王或勒索软件。第 11 波起每波一个主题。打赢后可以领奖回城，也可以继续无尽模式。
 
 - 敌人：小弹窗直追；横幅沿红色通道冲刺；推送通知飞过掩体；倒计时贴近后 3 秒爆炸，也炸别的弹窗；Cookie 横幅打碎后分成三块；自动播放视频远远地放一圈子弹；验证码在地上铺减速的格子。
-- 第 11 波起的普通怪（`foes-late.ts`，图在 `art-late.ts`）：自动更新读满进度条就给周围的怪升级；正在加载沿红线猛冲；在线客服发追人的消息；付费墙正面几乎打不动；无痕窗口平时看不见也打不到。
-- 特殊怪（`specials.ts`，图在 `art-special.ts`）：19 个加第 15、20、25、30 波的大怪。每波放哪个写在 `WAVES`，招数的数值在 `BIG`。`SPECIAL_AT` 是它们在一波里登场的时间。
-- 第二批怪（37 种）：普通怪在 `foes-new.ts`，特殊怪、精英和首领在 `specials-new.ts`，图在 `art-new.ts`，数值是 `data.ts` 的 `NewSmall`、`NewSpecial`、`MAIL` 到 `DRAIN` 那几张表和 `ODD`。`TWINS` 写谁和谁二选一，`CROWDS` 是没有特殊怪的五波换成哪群怪。新的普通怪直接混在 `WAVES` 里。
+- 第 11 波起的普通怪（`foes-late.ts`，图在 `shared/content/latefoes.ts`）：自动更新读满进度条就给周围的怪升级；正在加载沿红线猛冲；在线客服发追人的消息；付费墙正面几乎打不动；无痕窗口平时看不见也打不到。
+- 特殊怪（`specials.ts`，图在 `shared/content/bigfoes.ts`）：19 个加第 15、20、25、30 波的大怪。每波放哪个写在 `WAVES`，招数的数值在 `BIG`。`SPECIAL_AT` 是它们在一波里登场的时间。
+- 第二批怪（37 种）：普通怪在 `foes-new.ts`，特殊怪、精英和首领在 `specials-new.ts`，图在 `shared/content/foes.ts`，数值是 `data.ts` 的 `NewSmall`、`NewSpecial`、`MAIL` 到 `DRAIN` 那几张表和 `ODD`。`TWINS` 写谁和谁二选一，`CROWDS` 是没有特殊怪的五波换成哪群怪。新的普通怪直接混在 `WAVES` 里。
 - 每波用新的还是旧的由 `rules.ts` 的 `swapped()` 按这一局的种子算，同一个种子永远一样，下一波的提示也跟着换。Mod 自己写的波次不换。
 - 全屏广告的“几秒后可跳过”走完之前打不动，只能躲；可以跳过时盾就开了。半血以后倒计时会突然多 3 秒。
 - 角色：开局先选一个，再选武器。蜜獾只靠武器，是其他角色的基准；鳄鱼自动咬住身边最近的一个，咬掉回血；狐狸甩出钓鱼邮件，把最远的敌人钩到面前（倒计时弹窗不钩，太重的只受伤）；袋鼠不时复制出分身替玩家打；浣熊每捡 5 个字节扔一袋会炸的垃圾；山羊一直走就会冲撞；河豚定时射刺，挨打时马上射一大圈；企鹅扔出在敌人之间弹的关闭按钮；章鱼能带六把武器，开局两把；蝙蝠飞过图片和按钮（它在上面时，敌人和子弹也能过去），用声波伤敌回血；火烈鸟站得越久射得越快；蜗牛留下让敌人变慢掉血的黏液；河狸立滚动条当坝，挡住敌人和子弹；负鼠挨打就装死，起来把周围震呆；水豚的加载圈转满就推开敌人、回一点血；仓鼠攒满一嘴 Cookie 再一口气吐完；树懒用网线抽打一大片并让它们慢很久；公鸡打鸣定住周围的敌人；大象把敌人和字节吸过来再喷飞（倒计时弹窗不吸）；变色龙隔几秒隐身，敌人只会去它最后出现的地方；螃蟹同时剪左右两边，横着走更快；鲨鱼朝前方的敌人冲一段，途中不受伤；蜜蜂会飞，带着小蜂；大猩猩用回车键砸地；熊猫轮流切换浅色（武器打得快）和深色（武器打得疼）；兔子刷新武器，挨打退回几秒前的位置和生命；乌龟隔几秒竖起一圈挡子弹、烫敌人的防火墙；青蛙踩着敌人的头连跳再跳回原地（倒计时弹窗不踩），途中不受伤；猫头鹰标出生命最多的敌人，它受到的伤害都变高；孔雀射一扇穿透的羽毛；蜘蛛在敌人堆里拉网；贪吃蛇的身子会伤人，吃字节变长，每波重新开始；小黄鸭放诱饵，敌人都追它，然后炸开；羊驼每次随机出四招之一，不会连着重复；小猪手上字节越多打得越疼；狮子钉住最近的几个再咬。太重的敌人不会被定住、吸走或挡住。差别和数值在 `data.ts` 的 `HEROES` 和它下面的几张表，做法在 `heroes.ts`、`heroes-more.ts` 和 `heroes-last.ts`，画面在 `shared/assets/heroes/`（见 `shared/assets/README.md`）。美术包只换蜜獾的样子。
@@ -195,6 +195,7 @@ dist/           全部构建结果，一款一个文件夹
 | 开放世界、弹窗潮 | `games/city/` | 插件里的城市和弹幕，说明在本文件上面几节 |
 | 拔网线 | [`games/plug/`](games/plug/README.md) | 5 对 5 三路推进，小样 |
 | 打下线 | [`games/brawl/`](games/brawl/README.md) | 6 对 6 横版混战 |
+| 封锁端口 | [`games/blockade/`](games/blockade/README.md) | 海战，四种舰（小样） |
 | 群发 | [`games/bubbles/`](games/bubbles/README.md) | 放气泡，最多 8 人 |
 | 占线 | [`games/busyline/`](games/busyline/README.md) | 32 对 32 占点射击 |
 | 回到顶部 | [`games/climb/`](games/climb/README.md) | 24 人往上爬竞速 |
@@ -218,6 +219,7 @@ dist/           全部构建结果，一款一个文件夹
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
+| 补丁日 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
@@ -258,7 +260,7 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”和“清除历史记录”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”和“清除历史记录”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -266,7 +268,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 电脑自动对打
 

@@ -1,5 +1,5 @@
-// Pictures of the foes that come in after wave 10. One unit is one CSS pixel, as in art.ts.
-import { LateFoe, NewSmall } from './data';
+// Pictures of the foes that come in after wave 10. One unit is one CSS pixel, as in the tide's art.ts.
+
 
 const INK = '#0b0f1a';
 const WHITE = '#ffffff';
@@ -34,7 +34,8 @@ function legs(r: Rect, m: number, d: number, y: number, step: number): void {
 
 const SPOKES = ['#4d3f8a', '#6350b0', '#7c62d8', '#977cf5', '#b19cff', '#cbbcff', '#e4dcff', WHITE];
 
-export const FACES: Record<Exclude<LateFoe, NewSmall>, Face> = {
+export type OldLate = 'autoUpdate' | 'pageLoad' | 'helpChat' | 'chatLine' | 'payWall' | 'privateTab';
+export const FACES: Record<OldLate, Face> = {
   autoUpdate: {
     w: 58, h: 74,
     draw(r, step, act) {

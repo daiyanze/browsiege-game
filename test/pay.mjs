@@ -52,6 +52,8 @@ const GAMES = {
   pool: { deed: () => { pool.match.s.potted[0] = 2; }, made: 0, end: () => { const s = pool.match.s; s.winner = 0; s.frames[0] = 1; s.phase = 'match'; pool.finish(); }, prize: 500 },
   unpack: { start: () => unpack.begin('eyes', 5), deed: () => { unpack.sim.s.people[0].kills = 2; }, made: 80, end: () => { const s = unpack.sim.s; s.score = [4, 1]; s.phase = 'end'; s.t = 0.05; }, prize: 540, idle: true },
   busyline: { start: () => busyline.begin('eyes', 5), deed: () => { busyline.sim.s.people[0].kills = 2; }, made: 80, end: () => { const s = busyline.sim.s; s.tick = 10 * 3600; s.traffic[1] = 0.001; s.posts.forEach((q) => { q.team = 0; q.own = 1; }); }, prize: 1100, idle: true },
+  patch: { deed: () => { const g = patch.game.g; g.players[g.human].beat = 1000; patch.order({ do: 'build', what: 'wall' }); }, made: 200, end: () => { const g = patch.game.g; g.heroes.splice(1); g.towns[1].side = 0; patch.order({ do: 'end' }); }, prize: 4200 },
+  blockade: { deed: () => { blockade.sim.ships[0].did.sunk = 1; }, made: 80, end: () => { const { sim } = blockade; for (const s of sim.ships) if (s.team) sim.hurt(s, 1e9, -1); }, prize: 700, idle: true },
   history: { ready: 'island', deed: () => { island.sim.kills = 5; }, made: 40, end: () => { const { sim } = island, step = sim.step.bind(sim); sim.step = (i) => { step(i); sim.step = step; sim.phase = 'won'; sim.events.push({ e: 'won' }); }; }, prize: 500, idle: true },
   maximize: { deed: null, made: 78, end: () => { const g = maximize.Game.of([[51], [1, 2], [20, 30], [21, 31]], 0); maximize.set(g, ['badger', 'flamingo', 'capybara', 'chameleon'], [0, 0, 0, 0], 1); maximize.act(0, { do: 'play', cards: [51] }); }, prize: 130 },
   hearts: { deed: null, made: 140, end: () => { const g = hearts.Game.start(1); while (g.s.phase !== 'scored') { const p = g.s.phase === 'pass' ? g.s.given.findIndex((x) => !x) : g.s.ask; g.act(p, g.s.phase === 'pass' ? { do: 'pass', cards: g.s.hands[p].slice(0, 3) } : { do: 'play', card: g.moves(p)[0] }); } g.s.rounds[0].points = [3, 9, 9, 5]; g.s.total = [3, 59, 59, 55]; g.s.phase = 'over'; hearts.set(g, ['badger', 'opossum', 'owl', 'fox']); }, prize: 200 },
@@ -68,7 +70,7 @@ if (names.length) {
     try {
       await page.goto(new URL(`../dist/${name}/index.html`, import.meta.url).href);
       if (g.start) { await page.waitForFunction((k) => globalThis[k]?.begin ? globalThis[k].view : globalThis[k], g.ready ?? name); await page.evaluate(g.start); } else await page.click('#start:not([disabled])', { timeout: 40000 });
-      await page.waitForFunction((k) => { const g = globalThis[k], s = g?.sim?.s ?? g?.match?.s ?? g?.game?.s ?? g?.sim; return s && !['count', 'tip'].includes(s.phase) && !['title', 'load', 'loading'].includes(g.mode); }, g.ready ?? name, { timeout: 40000 });
+      await page.waitForFunction((k) => { const g = globalThis[k], s = g?.sim?.s ?? g?.match?.s ?? g?.game?.s ?? g?.game?.g ?? g?.sim; return s && !['count', 'tip'].includes(s.phase) && !['title', 'load', 'loading'].includes(g.mode); }, g.ready ?? name, { timeout: 40000 });
       await page.waitForTimeout(300);
       if (!idle) {
         if (g.key) { await page.keyboard.down(g.key); await page.waitForTimeout(200); await page.keyboard.up(g.key); }
