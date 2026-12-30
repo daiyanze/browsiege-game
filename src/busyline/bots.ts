@@ -35,6 +35,8 @@ export interface Mind {
   stay: number;
   /** The floor of a house on which it looks for somebody, and how much longer. */
   hunt: (Perch & { t: number }) | null;
+  /** How long an assault has been at its window, and the house that it looked through last. */
+  idle: number; swept: House | null;
   /** Whom it drags to a medic, or -1. */
   tow: number;
   /** Whom a medic goes to, which way a cover should face and for how long that is tried, whom a sniper looks at through the glass (-2 minus a car), and when the next of these is due. */
@@ -42,15 +44,23 @@ export interface Mind {
   /** The base or the truck that it has to drive, or -1. */
   duty: number;
 }
-interface Perch { /** None in the open. */ house: House | null; level: number; at: Point }
+interface Perch { /** None in the open. */ house: House | null; level: number; at: Point; /** Only good for a long rifle. */ far?: boolean }
 export interface Squad { team: Team; ids: number[]; at: number; t: number }
 
 /** What standing at a post is worth: share of the reaction that is saved, and the first error of the aim. */
 const READY = { react: 0.6, err: 0.9 };
 /** How much worse the aim gets with each cell beyond a few. */
 const SHAKE = 0.4;
-/** Who goes to the flag last. */
+/** Who goes to the flag last. A sniper only does if there is nobody else. */
 const LAST: Record<Job, number> = { assault: 0, medic: 0.4, engineer: 0.6, support: 0.8, sniper: 4 };
+/** Who takes the shortest way: one to be first at the flag, the other to be soon at a window. */
+const STRAIGHT: Job[] = ['assault', 'sniper'];
+/** For how long a team remembers from which house it was shot at. */
+const LOUD = 12;
+/** Seconds for which an assault looks out of one window. */
+const SWEEP = 5;
+/** How often each of those who are not needed at the flag goes for a window upstairs or a roof. */
+const UP: Record<Job, number> = { assault: 0.95, medic: 0.85, engineer: 0.85, support: 0.92, sniper: 1 };
 const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (x: number, z: number, x2: number, z2: number): number => Math.atan2(x2 - x, -(z2 - z));
 
@@ -63,6 +73,8 @@ export class Bots {
   private spots: Point[][];
   /** Windows and roofs with a view of each flag and places around it with something to hide behind, and those to go around by. */
   private perches: Perch[][];
+  /** For each team the houses that they were shot at from upstairs, from which floor, and when. */
+  private loud: Map<House, { level: number; t: number }>[] = [new Map(), new Map()];
   private nodes: Point[] = [];
   private drivers: Drivers;
   /** How far anybody sees. Less when the player looks from above and has only so much on screen. */
@@ -92,7 +104,7 @@ export class Bots {
       this.nodes.push([x, z], [W - x, H - z]);
     }
     this.perches = g.flags.map((f) => [...this.windows(f), ...this.around(f)]);
-    this.minds = s.people.map((p) => ({ spot: this.rng.int(10), via: false, node: -1, foe: -1, seen: 0, hint: null, hintT: 0, hintY: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0, look: 0, lookT: 0, stuck: 0, px: 0, pz: 0, hx: 0, hy: 0, hz: 0, held: 0, slips: 0, slip: 0, toss: null, calm: this.rng.range(3, 10), kit: this.arm(p), car: -1, prey: null, wait: 0, run: 0, perch: null, stay: 0, hunt: null, tow: -1, aid: -1, wall: 0, wallT: 0, spy: -1, spyT: 0, next: this.rng.range(4, 20), duty: -1 }));
+    this.minds = s.people.map((p) => ({ spot: this.rng.int(10), via: false, node: -1, foe: -1, seen: 0, hint: null, hintT: 0, hintY: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0, look: 0, lookT: 0, stuck: 0, px: 0, pz: 0, hx: 0, hy: 0, hz: 0, held: 0, slips: 0, slip: 0, toss: null, calm: this.rng.range(3, 10), kit: this.arm(p), car: -1, prey: null, wait: 0, run: 0, perch: null, stay: 0, hunt: null, idle: 0, swept: null, tow: -1, aid: -1, wall: 0, wallT: 0, spy: -1, spyT: 0, next: this.rng.range(4, 20), duty: -1 }));
     for (const p of s.people) {
       if (p.id % sim.size % SQUAD === 0) this.squads.push({ team: p.team, ids: [], at: -1, t: 0 });
       this.squads.at(-1)!.ids.push(p.id);
@@ -113,8 +125,9 @@ export class Bots {
     // Something may stand at the flag itself, so a view of any part of the ring will do.
     const marks = [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].map(([a, b]) => ({ x: f.x + a, z: f.z + b })).filter((o) => g.walk.over(o.x, o.z) === 0).map((o) => ({ ...o, y: g.ground(o.x, o.z) + 1.2 }));
     for (const h of g.houses) {
-      if (Math.hypot(h.x + h.w / 2 - f.x, h.z + h.d / 2 - f.z) > 25) continue;
-      for (let level = 0; level <= h.floors; level++) {
+      const off = Math.hypot(h.x + h.w / 2 - f.x, h.z + h.d / 2 - f.z);
+      if (off > 36) continue;
+      for (let level = off > 25 ? 1 : 0; level <= h.floors; level++) {
         const all: { at: Point; d: number }[] = [];
         for (let z = h.z + 1; z < h.z + h.d - 1; z++) for (let x = h.x + 1; x < h.x + h.w - 1; x++) {
           const c = z * W + x, at: Point = [x + 0.5, z + 0.5], dx = f.x - at[0], dz = f.z - at[1], d = Math.hypot(dx, dz);
@@ -125,7 +138,7 @@ export class Bots {
         all.sort((a, b) => a.d - b.d);
         const got: Point[] = [];
         for (const { at } of all) if (got.length < 2 && got.every((o) => Math.hypot(o[0] - at[0], o[1] - at[1]) > 2.6)) got.push(at);
-        out.push(...got.map((at) => ({ house: h, level, at })));
+        out.push(...got.map((at) => ({ house: h, level, at, far: off > 25 })));
       }
     }
     return out;
@@ -185,14 +198,31 @@ export class Bots {
         }
         all.sort((a, b) => a.v - b.v);
         const free = this.perches[n].filter((q) => (!q.house || q.house.floors >= q.level) && !all.some((a) => a.m.perch === q)), used = new Set<number>();
-        for (const [k, { p, m }] of all.entries()) {
-          if (k < need) {
+        // Not more than half of those at the flag are assaults: the others of them go through the houses. Snipers stay out of it while there is anybody else.
+        const men = all.some((a) => a.p.kit.job !== 'sniper'), inside = new Set<Mind>();
+        const raids = [...this.loud[t]].filter(([h, o]) => s.tick - o.t < LOUD * HZ && h.floors >= o.level && Math.hypot(h.x + h.w / 2 - f.x, h.z + h.d / 2 - f.z) < 30);
+        for (const { p, m } of all) if (p.kit.job === 'assault' && !m.hunt && inside.size < all.length - 1) {
+          // Up to three go up to whoever shoots from a window there.
+          const raid = raids.find(([h]) => all.filter((a) => a.m.perch?.house === h && a.p.kit.job === 'assault').length < 3 && Math.hypot(h.foot[0] - p.x, h.foot[1] - p.z) < 40), q = raid && m.perch?.house !== raid[0] ? rng.pick(this.perches[n].filter((o) => o.house === raid[0] && o.level === raid[1].level)) : null;
+          if (q) { m.perch = q; m.idle = 0; }
+          if (raid && m.perch?.house === raid[0]) inside.add(m);
+        }
+        const ring = new Set<Mind>();
+        let first = 0;
+        for (const { p, m } of all) if (ring.size < need && !inside.has(m) && !(men && p.kit.job === 'sniper') && (p.kit.job !== 'assault' || first++ < Math.ceil(need / 2))) ring.add(m);
+        for (const { p, m } of all) if (ring.size < need && !inside.has(m) && !(men && p.kit.job === 'sniper')) ring.add(m);
+        for (const { p, m } of all) {
+          const { job } = p.kit;
+          if (ring.has(m)) {
             m.perch = null;
             const { length } = this.spots[n];
             for (let q = 0; q < length && used.has(m.spot % length); q++) m.spot++;
             used.add(m.spot % length);
           } else if (!m.perch && free.length) {
-            const up = free.filter((q) => q.level), shoots = p.kit.job === 'sniper', from = up.length && rng.next() < (shoots ? 0.95 : 0.75) ? up : free, q = rng.pick(from);
+            const up = free.filter((q) => q.level && (!q.far || job === 'sniper')), near = free.filter((q) => !q.far), fresh = job === 'assault' ? up.filter((q) => q.house !== m.swept) : up;
+            const from = up.length && rng.next() < UP[job] ? fresh.length ? fresh : up : near;
+            if (!from.length) continue;
+            const q = rng.pick(from);
             m.perch = q;
             free.splice(free.indexOf(q), 1);
           }
@@ -206,17 +236,20 @@ export class Bots {
   private hunts(p: Person, m: Mind): void {
     const { sim: { ground: g, s }, rng } = this;
     if (m.stay > 0 && (m.stay -= DT) <= 0) m.perch = null;
+    const rush = p.kit.job === 'assault';
+    // An assault does not stay at a window but goes on to look through the next house.
+    if (rush && m.perch && !m.hunt && m.foe < 0 && this.posted(p, m) && (m.idle += DT) > SWEEP) { m.swept = m.perch.house; m.perch = null; m.idle = 0; }
     if (m.hunt) { m.hunt.t -= DT; if (m.hunt.t <= 0 || m.hunt.house!.floors < m.hunt.level) m.hunt = null; return; }
     if (!m.hint || m.hintT <= 0 || (s.tick + p.id) % 24 || p.kit.job === 'sniper' || m.duty >= 0) return;
     const h = g.houseAt(...m.hint), level = h ? Math.floor((m.hintY - h.base) / FLOOR + 0.15) : -1;
-    if (!h || level < 0 || level > h.floors || !h.floors || Math.hypot(m.hint[0] - p.x, m.hint[1] - p.z) > 20 || rng.next() > 0.5) return;
-    if (this.minds.filter((o, n) => o.hunt?.house === h && s.people[n].team === p.team && s.people[n].hp > 0).length > 1) return;
+    if (!h || level < 0 || level > h.floors || !h.floors || Math.hypot(m.hint[0] - p.x, m.hint[1] - p.z) > (rush ? 32 : 20) || rng.next() > (rush ? 0.95 : 0.5)) return;
+    if (this.minds.filter((o, n) => o.hunt?.house === h && s.people[n].team === p.team && s.people[n].hp > 0).length > (rush ? 2 : 1)) return;
     let at: Point | null = null, least = 6;
     for (let z = h.z + 1; z < h.z + h.d - 1; z++) for (let x = h.x + 1; x < h.x + h.w - 1; x++) {
       const c = z * W + x, d = Math.hypot(x + 0.5 - m.hint[0], z + 0.5 - m.hint[1]);
       if (d < least && g.kind[level][c] === NONE && (!level || g.slab[level - 1][c]) && local(h, x + 0.5, z + 0.5)[1] > 0.8) { least = d; at = [x + 0.5, z + 0.5]; }
     }
-    if (at) m.hunt = { house: h, level, at, t: 14 };
+    if (at) m.hunt = { house: h, level, at, t: rush ? 22 : 14 };
   }
 
   /** Sees to it that somebody takes the base out, and a truck whenever the station runs low. */
@@ -291,19 +324,19 @@ export class Bots {
   private setOut(q: Squad, from: Point): void {
     const { rng, nodes: NODES } = this, goal = this.spots[q.at][0], direct = this.far(goal, ...from);
     for (const id of q.ids) {
-      const m = this.minds[id];
+      const m = this.minds[id], { job } = this.sim.s.people[id].kit;
       m.via = false;
       m.node = -1;
       m.spot = rng.int(10);
       m.hunt = null;
       // Who has a window keeps it for a while and covers those who go on.
-      if (m.perch?.level && this.posted(this.sim.s.people[id], m)) m.stay = rng.range(12, 35);
+      if (m.perch?.level && this.posted(this.sim.s.people[id], m)) m.stay = job === 'assault' ? 0.1 : job === 'sniper' ? rng.range(30, 70) : rng.range(14, 38);
       else { m.perch = null; m.stay = 0; }
     }
     if (direct < 24 || rng.next() < 0.35) return;
     const ways = NODES.map((_, i) => i).filter((i) => { const [x, z] = NODES[i], first = this.far(NODES[i], ...from); return first > 8 && first + this.far(goal, x, z) < direct * 1.35; });
     // Most stay together, some take a way of their own.
-    if (ways.length) { const node = rng.pick(ways); for (const id of q.ids) this.minds[id].node = rng.next() < 0.7 ? node : rng.next() < 0.5 ? rng.pick(ways) : -1; }
+    if (ways.length) { const node = rng.pick(ways); for (const id of q.ids) this.minds[id].node = STRAIGHT.includes(this.sim.s.people[id].kit.job) ? -1 : rng.next() < 0.7 ? node : rng.next() < 0.5 ? rng.pick(ways) : -1; }
   }
 
   /** Comes back at the point of its own that is closest to where the squad goes. */
@@ -335,7 +368,9 @@ export class Bots {
     const { sim, rng } = this, { s } = sim;
     for (const e of sim.events) {
       if (e.t === 'shot' || e.t === 'step') {
-        const from = s.people[e.id], far = e.t !== 'shot' ? HEARD.step : e.gun === 'hammer' || isToss(e.gun) || (from.car < 0 && sim.quiet(from)) ? QUIET.heard : HEARD.shot * (from.kit.job === 'sniper' ? JOB.sniper.heard : 1);
+        const from = s.people[e.id], h = e.t === 'shot' && from.car < 0 ? sim.ground.houseAt(from.x, from.z) : null, level = h ? Math.floor((from.y - h.base) / FLOOR + 0.15) : 0;
+        if (h && level > 0) this.loud[1 - from.team].set(h, { level, t: s.tick });
+        const far = e.t !== 'shot' ? HEARD.step : e.gun === 'hammer' || isToss(e.gun) || (from.car < 0 && sim.quiet(from)) ? QUIET.heard : HEARD.shot * (from.kit.job === 'sniper' ? JOB.sniper.heard : 1);
         for (const p of s.people) {
           if (p.team === from.team || p.hp <= 0) continue;
           const dx = p.x - from.x, dz = p.z - from.z, m = this.minds[p.id];
@@ -456,7 +491,9 @@ export class Bots {
       if (g.pellets && d > 3.5) { fx = (dx / d) * 0.9; fz = (dz / d) * 0.9; }
       i.mx = (-dz / d) * m.strafe * 0.8 + fx;
       i.mz = (dx / d) * m.strafe * 0.8 + fz;
-      if (i.fire && d > 8) { i.mx *= 0.15; i.mz *= 0.15; }
+      // An assault keeps going until it is there, and leaves whoever is far away to others.
+      if (ahead && !here && p.kit.job === 'assault' && d > 9) { const e = Math.hypot(ahead[0] - p.x, ahead[1] - p.z) || 1; i.mx = i.mx * 0.3 + (ahead[0] - p.x) / e; i.mz = i.mz * 0.3 + (ahead[1] - p.z) / e; }
+      else if (i.fire && d > 8) { i.mx *= 0.15; i.mz *= 0.15; }
     } else {
       m.seen = 0;
       if (ahead) {
@@ -464,7 +501,7 @@ export class Bots {
         i.mx = (ahead[0] - p.x) / d;
         i.mz = (ahead[1] - p.z) / d;
         want = toward(p.x, p.z, ahead[0], ahead[1]);
-        i.run = m.hintT < 0 && !here && d > 1.5 && p.reload <= 0;
+        i.run = (m.hintT < 0 || (p.kit.job === 'assault' && !m.hunt && !ground.houseAt(p.x, p.z))) && !here && d > 1.5 && p.reload <= 0;
       } else {
         // Looks away from the flag, where others would come from.
         m.lookT -= DT;
@@ -523,7 +560,7 @@ export class Bots {
       }
       if (m.aid >= 0) {
         const o = s.people[m.aid];
-        if (Math.hypot(o.x - p.x, o.z - p.z) < ITEM.shock.r - 0.2 && p.cool <= 0) i.item = s.tick % 2 === 0;
+        if (Math.hypot(o.x - p.x, o.z - p.z) < ITEM.shock.r - 0.2 && p.cool <= 0) { if (!foe || p.build > 0) i.item = true; return [p.x, p.z]; }
         return [o.x, o.z];
       }
     }

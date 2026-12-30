@@ -434,7 +434,7 @@ export class Cars {
     // Out first, so that they lie beside it.
     for (const id of inside) { const p = s.people[id]; p.car = -1; p.y = c.y; p.safe = 0; }
     c.seats.fill(-1);
-    sim.events.push({ t: 'burst', car: c.id, by, x: c.x, y: c.y, z: c.z });
+    sim.events.push({ t: 'burst', car: c.id, by, gun, x: c.x, y: c.y, z: c.z });
     if (by >= 0 && s.people[by].team !== c.team) { s.people[by].cars++; sim.give(by, 'car'); }
     for (const id of inside) { sim.hurt(s.people[id], 9999, by, gun, false); s.people[id].down = 0; }
     sim.explode(c.x, c.y + 0.6, c.z, 'wreck', by, false);

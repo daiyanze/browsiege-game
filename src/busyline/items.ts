@@ -17,6 +17,7 @@ export class Items {
     p.busy = !!i.item;
     p.glass = what === 'glass' && !!i.item && !p.run && p.ground;
     if (what === 'cover') { this.raise(p, i); return; }
+    if (what === 'shock') { this.shock(p, i, press); return; }
     if (!press || what === 'glass') return;
     const no = (): void => { this.sim.events.push({ t: 'cannot', id: p.id }); };
     if (p.item <= 0 || p.cool > 0) { no(); return; }
@@ -24,15 +25,28 @@ export class Items {
       if (p.rush > 0) { no(); return; }
       p.rush = ITEM.boost.secs;
       this.sim.events.push({ t: 'boost', id: p.id });
-    } else if (what === 'shock') {
-      const o = this.fallen(p);
-      if (!o) { no(); return; }
-      this.getUp(o, p);
-      p.cool = ITEM.shock.cool;
     } else if (!this.drop(p)) { no(); return; }
     p.item--;
     p.safe = 0;
   }
+
+  /** A medic kneels beside whoever is down for a while, and can neither walk nor shoot. Letting go of the key breaks it off. */
+  private shock(p: Person, i: Input, press: boolean): void {
+    const o = i.item && p.ground && p.item > 0 && p.cool <= 0 ? this.fallen(p) : null;
+    if (!o) { if (press) this.sim.events.push({ t: 'cannot', id: p.id }); p.build = 0; return; }
+    if (!p.build) this.sim.events.push({ t: 'charge', id: p.id });
+    p.safe = 0;
+    p.build += DT;
+    // Nobody is lost while somebody is at it.
+    o.down += DT;
+    if (p.build < ITEM.shock.secs) return;
+    p.build = 0;
+    p.item--;
+    p.cool = ITEM.shock.cool;
+    this.getUp(o, p);
+  }
+  /** The medic who is just getting somebody up. */
+  helper(o: Person): Person | null { return this.sim.s.people.find((p) => p.team === o.team && p.hp > 0 && p.build > 0 && p.kit.job === 'medic' && this.fallen(p) === o) ?? null; }
 
   /** The team-mate next to somebody who can still be helped up. */
   fallen(p: Person, r = ITEM.shock.r): Person | null {

@@ -94,7 +94,7 @@ export interface Shell { id: number; by: number; gun: Arm; x: number; y: number;
 
 export type Event =
   | { t: 'shot'; id: number; gun: Arm; x: number; y: number; z: number; ends: [x: number, y: number, z: number, hit: boolean][] }
-  | { t: 'load' | 'reload' | 'dry' | 'step' | 'jump' | 'take' | 'back' | 'lift' | 'mend' | 'chute' | 'cut' | 'got' | 'boost' | 'cannot' | 'box' | 'built' | 'pick'; id: number }
+  | { t: 'load' | 'reload' | 'dry' | 'step' | 'jump' | 'take' | 'back' | 'lift' | 'mend' | 'chute' | 'cut' | 'got' | 'boost' | 'cannot' | 'box' | 'built' | 'pick' | 'charge'; id: number }
   /** Somebody is given points, and what for. `who` is whom it was about, or -1. */
   | { t: 'score'; id: number; n: number; why: keyof typeof POINTS; who: number }
   /** Somebody gets hold of a team-mate who is down. */
@@ -112,7 +112,7 @@ export type Event =
   /** A bullet that does nothing to the car it hits. */
   | { t: 'scratch'; car: number; by: number }
   | { t: 'dent'; car: number; by: number; dmg: number }
-  | { t: 'burst'; car: number; by: number; x: number; y: number; z: number }
+  | { t: 'burst'; car: number; by: number; gun: Arm; x: number; y: number; z: number }
   | { t: 'gone'; car: number }
   /** A wall, something that lay around, or the upper floors of a house. */
   | { t: 'break'; x: number; y: number; z: number; what: string; size: number }

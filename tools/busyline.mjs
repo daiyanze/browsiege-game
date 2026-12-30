@@ -13,6 +13,7 @@ const stood = [], up = {};
 const used = { unloaded: 0, up: 0, box: 0, built: 0, boost: 0, marked: 0, tow: 0, pick: 0 };
 let endless = 0, secs = 0, empty = 0, low = 0, afoot = 0;
 // Where they are on foot: under a roof, in the ring of a flag, and how many of their own stand next to them there.
+const jobsAt = {}, blows = {};
 let roof = 0, ring = 0, around = 0, crowd = 0, rings = {}, climbers = new Set(), lives = 0;
 let at, back = {}, steps = 0, busy = 0, taken = 0, first = [], stuck = 0, seen = 0, aliens = 0, walk = [], cars = {}, rides = {}, high = 0, fell = 0, houses = 0, crashed = {}, jobs = {};
 for (let m = 0; m < n; m++) {
@@ -29,7 +30,7 @@ for (let m = 0; m < n; m++) {
       if (e.t in used) used[e.t]++;
       if (e.t === 'deployed') up[e.car] = sim.s.tick;
       if (e.t === 'burst' && sim.s.cars[e.car].kind === 'station') { stood.push(Math.round((sim.s.tick - up[e.car]) / HZ)); delete up[e.car]; }
-      if (e.t === 'burst') add(cars, sim.s.cars[e.car].kind);
+      if (e.t === 'burst') { add(cars, sim.s.cars[e.car].kind); add(blows, e.gun); }
       if (e.t === 'back') lives++;
       if (e.t === 'back' && (at = sim.s.people[e.id])) { const home = HOME.some((h) => inside(h, at.x, at.z)); add(back, home ? 'start' : 'point'); born[e.id] = sim.s.tick; }
       if (e.t === 'taken') { taken++; if (!got) { got = true; first.push(sim.s.tick / HZ); } }
@@ -37,6 +38,8 @@ for (let m = 0; m < n; m++) {
     if (sim.s.tick % 120 === 0) {
       const on = sim.s.people.filter((p) => p.hp > 0 && p.car < 0);
       for (const p of on) {
+        const w = (jobsAt[p.kit.job] ??= { n: 0, in: 0, up: 0, ring: 0, run: 0 }), at = sim.ground.houseAt(p.x, p.z);
+        w.n++; if (at) w.in++; if (at && p.y > at.base + FLOOR * 0.9) w.up++; if (sim.flagAt(p) >= 0) w.ring++; if (Math.hypot(p.vx, p.vz) > 1) w.run++;
         if (sim.ground.houseAt(p.x, p.z)) { roof++; climbers.add(`${m}/${p.id}/${p.deaths}`); }
         const f = sim.ground.flags.reduce((a, q) => Math.min(a, Math.hypot(q.x - p.x, q.z - p.z)), 99);
         if (f > 18) continue;
@@ -70,6 +73,8 @@ console.log(Object.entries(guns).sort((a, b) => b[1] - a[1]).map(([g, k]) => `${
 const share = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((v / seen) * 100).toFixed(1)}%`).join('  ');
 console.log(`in cars: ${share(rides)}; upstairs ${((high / seen) * 100).toFixed(1)}%`);
 console.log(`on foot: under a roof ${((roof / afoot) * 100).toFixed(1)}%, in some house during ${((climbers.size / lives) * 100).toFixed(0)}% of all lives; within 18 of a flag ${((around / afoot) * 100).toFixed(0)}%, ${((ring / around) * 100).toFixed(0)}% of those in its ring, ${(crowd / around).toFixed(2)} of their own next to each; in rings with so many of one team ${JSON.stringify(rings)}`);
+console.log(`where each job is, on foot: ${Object.entries(jobsAt).map(([k, w]) => `${k} in a house ${((w.in / w.n) * 100).toFixed(0)}% upstairs ${((w.up / w.n) * 100).toFixed(0)}% ring ${((w.ring / w.n) * 100).toFixed(0)}% moving ${((w.run / w.n) * 100).toFixed(0)}%`).join('; ')}`);
+console.log(`what broke cars: ${Object.entries(blows).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join('  ')}`);
 console.log(`cars broken a match: ${Object.entries(cars).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join('  ')}; fell or crashed ${JSON.stringify(crashed)}; houses that came down ${fell} of ${houses}`);
 console.log(`a match: ${Object.entries(used).map(([k, v]) => `${k} ${(v / n).toFixed(0)}`).join('  ')}; without a shot left ${((empty / afoot) * 100).toFixed(1)}%, less than half a magazine ${((low / afoot) * 100).toFixed(1)}%`);
 console.log(`stations stood for ${stood.join(' ')} s (+ is to the end)`);

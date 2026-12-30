@@ -85,8 +85,8 @@ export type Item = (typeof ITEMS)[Job];
 export const ITEM = {
   /** Seconds it lasts and how much faster one walks and runs. */
   boost: { n: 2, secs: 10, pace: 1.15 },
-  /** Seconds between two, how far it reaches, and the strength that somebody gets up with. */
-  shock: { n: 3, cool: 10, r: 2, hp: 50 },
+  /** Seconds that the key is held for one, seconds between two, how far it reaches, and the strength that somebody gets up with. */
+  shock: { n: 3, secs: 2, cool: 10, r: 2, hp: 50 },
   /** How far a box helps, and what is in it. */
   box: { n: 1, r: 5, holds: 40 },
   /** Seconds to build one, how wide it is, and how many of one person stand at once. */
@@ -138,7 +138,7 @@ export const GUNS: Record<Arm, Gun> = {
 };
 /** Those that send something that flies and bursts: how fast, how much it falls, how far it bursts, and what that does to a car that is hit and to walls. */
 export const BURSTS: Partial<Record<Arm, { v: number; drop: number; r: number; car: number; wall: number }>> = {
-  rocket: { v: 32, drop: 2, r: 2.6, car: 380, wall: 260 },
+  rocket: { v: 32, drop: 2, r: 2.6, car: 320, wall: 260 }, // two for a jeep or a plane, three for a helicopter, four for an apc, five for a tank or the base
   cannon: { v: 55, drop: 4, r: 3, car: 340, wall: 270 },
   missile: { v: 42, drop: 2, r: 2.2, car: 130, wall: 130 },
   bomb: { v: 0, drop: 12, r: 4.4, car: 430, wall: 380 },
@@ -169,27 +169,27 @@ const TOP = { turn: 7 };
 export const CAR: Record<CarKind, CarType> = {
   bike: { hp: 130, top: 14, gain: 1.6, turn: 3, long: 1.9, wide: 0.7, tall: 0.9, soft: 0.8, smash: 0, back: 15, seats: [{ at: [0, 0.35, 0.05], open: true }, { at: [0, 0.42, -0.6], open: true }] },
   jeep: {
-    hp: 320, top: 11.5, gain: 1.2, turn: 2.2, long: 3, wide: 1.6, tall: 1.05, soft: 0.35, smash: 40, back: 25,
+    hp: 480, top: 11.5, gain: 1.2, turn: 2.2, long: 3, wide: 1.6, tall: 1.05, soft: 0.35, smash: 40, back: 25,
     seats: [{ at: [-0.38, 0.35, 0.1], open: true }, { at: [0, 0.8, -0.85], open: true, guns: ['topGun'], gun: { at: [0, 1.75, -0.6], long: 0.9, ...TOP } }, { at: [0.38, 0.35, 0.1], open: true }, { at: [0.45, 0.4, -1], open: true }],
   },
   apc: {
-    hp: 750, top: 8.5, gain: 0.9, turn: 1.6, long: 3.6, wide: 2, tall: 1.6, soft: 0.05, smash: 160, back: 40,
+    hp: 1150, top: 8.5, gain: 0.9, turn: 1.6, long: 3.6, wide: 2, tall: 1.6, soft: 0.05, smash: 160, back: 40,
     seats: [{ at: [0, 0.4, 0.8], guns: ['autoGun'], gun: { at: [0, 1.85, 0.2], long: 1.3, turn: 3.4 } }, { at: [0, 0.4, -0.2], guns: ['topGun'], gun: { at: [0.5, 2.1, -0.9], long: 0.8, ...TOP } }, { at: [-0.5, 0.4, -0.6] }, { at: [0.5, 0.4, -0.6] }, { at: [-0.5, 0.4, -1.2] }, { at: [0.5, 0.4, -1.2] }],
   },
   tank: {
-    hp: 1050, top: 6.2, gain: 0.8, turn: 1.4, long: 3.8, wide: 2.3, tall: 1.55, soft: 0.02, smash: 320, back: 50,
+    hp: 1600, top: 6.2, gain: 0.8, turn: 1.4, long: 3.8, wide: 2.3, tall: 1.55, soft: 0.02, smash: 320, back: 50,
     seats: [{ at: [0, 0.4, 0.3], guns: ['cannon', 'topGun'], gun: { at: [0, 1.5, 0], long: 2.3, turn: 2.2 } }, { at: [0, 0.6, -0.4], guns: ['topGun'], gun: { at: [0.45, 2, -0.3], long: 0.8, ...TOP } }],
   },
   heli: {
-    hp: 520, top: 13, gain: 1.1, turn: 2.4, long: 4, wide: 1.6, tall: 1.8, soft: 0.25, smash: 0, air: 'heli', back: 50,
+    hp: 760, top: 13, gain: 1.1, turn: 2.4, long: 4, wide: 1.6, tall: 1.8, soft: 0.25, smash: 0, air: 'heli', back: 50,
     seats: [{ at: [0, 0.35, 1], guns: ['missile'], gun: { at: [0, 0.5, 0.9], long: 0.8, ...TOP } }, { at: [0, 0.2, 1.5], guns: ['topGun'], gun: { at: [0, 0.15, 1.6], long: 0.6, ...TOP } }, { at: [-0.75, 0.35, -0.1], open: true }, { at: [0.75, 0.35, -0.1], open: true }],
   },
   plane: {
-    hp: 380, top: 23, gain: 0.55, turn: 1.15, long: 4.2, wide: 1.4, tall: 1.2, soft: 0.35, smash: 0, air: 'plane', back: 45,
+    hp: 560, top: 23, gain: 0.55, turn: 1.15, long: 4.2, wide: 1.4, tall: 1.2, soft: 0.35, smash: 0, air: 'plane', back: 45,
     seats: [{ at: [0, 0.35, 0.4], guns: ['planeGun', 'bomb'], gun: { at: [0, 0.6, 1.6], long: 0.8, ...TOP } }, { at: [0, 0.35, -0.5], guns: ['topGun'], gun: { at: [0, 1.25, -0.6], long: 0.6, ...TOP } }],
   },
-  base: { hp: 1200, top: 7, gain: 0.8, turn: 1.5, long: 4.2, wide: 2.1, tall: 1.9, soft: 0.04, smash: 120, back: 0, seats: [{ at: [-0.45, 0.6, 1.3] }, { at: [0.45, 0.6, 1.3] }, { at: [-0.45, 0.6, 0.3] }, { at: [0.45, 0.6, 0.3] }] },
-  truck: { hp: 450, top: 9.5, gain: 1, turn: 1.8, long: 4, wide: 1.8, tall: 1.7, soft: 0.3, smash: 40, back: 40, seats: [{ at: [-0.4, 0.6, 1.2], open: true }, { at: [0.4, 0.6, 1.2], open: true }, { at: [0, 0.75, -1.5], open: true }] },
+  base: { hp: 1500, top: 7, gain: 0.8, turn: 1.5, long: 4.2, wide: 2.1, tall: 1.9, soft: 0.04, smash: 120, back: 0, seats: [{ at: [-0.45, 0.6, 1.3] }, { at: [0.45, 0.6, 1.3] }, { at: [-0.45, 0.6, 0.3] }, { at: [0.45, 0.6, 0.3] }] },
+  truck: { hp: 680, top: 9.5, gain: 1, turn: 1.8, long: 4, wide: 1.8, tall: 1.7, soft: 0.3, smash: 40, back: 40, seats: [{ at: [-0.4, 0.6, 1.2], open: true }, { at: [0.4, 0.6, 1.2], open: true }, { at: [0, 0.75, -1.5], open: true }] },
   station: { hp: 1800, top: 0, gain: 0, turn: 0, long: 3.2, wide: 3.2, tall: 3, soft: 0.03, hard: 0.3, smash: 0, back: 0, seats: [] },
 };
 /**

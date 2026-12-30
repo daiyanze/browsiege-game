@@ -366,7 +366,7 @@ export class View {
       for (const s of [-1, 1]) { put(s * 0.16, 0.22, 0, 0.06, 0.42, 0.44, '#4a3726'); put(0, 0.13, s * 0.22, 0.26, 0.16, 0.05, '#c4935a'); put(s * 0.29, 0.14, 0, 0.05, 0.18, 0.24, '#c4935a'); }
     }
     for (const p of sim.s.people) {
-      if (p.build <= 0 || p.hp <= 0 || Math.hypot(p.x - mine.x, p.z - mine.z) > reach) continue;
+      if (p.build <= 0 || p.hp <= 0 || p.kit.job !== 'engineer' || Math.hypot(p.x - mine.x, p.z - mine.z) > reach) continue;
       const r = sim.items.place(p);
       if (!r) continue;
       const h = Math.max(0.05, (p.build / ITEM.cover.secs) * 0.85), x = r.x + r.w / 2, z = r.z + r.d / 2;
