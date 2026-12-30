@@ -153,7 +153,6 @@ bun games/city/test/tide-new.mjs     # 第二批角色的绝活和第二批怪�
 bun games/city/test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 bun games/city/test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 bun games/city/test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
-bun games/plug/test.mjs         # 拔网线：规则、键盘、鼠标、手柄、触屏、八种屏幕尺寸，要先用 --plug 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
 bun test/engine.mjs       # 谁能引用谁，每款游戏的文件齐不齐。引擎自己的检查在它的仓库里
@@ -201,6 +200,7 @@ dist/           全部构建结果，一款一个文件夹
 | 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 半场 3 对 3 |
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
 | 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
+| 拔网线 | [`games/plug/`](games/plug/README.md) | 5 对 5 三路推进，小样 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
