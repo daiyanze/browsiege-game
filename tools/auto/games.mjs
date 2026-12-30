@@ -332,6 +332,26 @@ export const GAMES = [
     },
   },
   {
+    id: 'hearts', name: '取消点赞',
+    jobs: (long) => [
+      { key: 'even', script: '../games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: '../games/hearts/tools/balance', n: long ? 6000 : 1500, lot: 500, args: (n) => [n, 0, 1] },
+      { key: 'hard', script: '../games/hearts/tools/balance', n: long ? 1200 : 160, lot: 20, args: (n) => [n, 2, 1] },
+      { key: 'top', script: '../games/hearts/tools/balance', n: long ? 400 : 80, lot: 10, args: (n) => [n, 2, 2] },
+      { key: 'still', script: '../games/hearts/tools/balance', n: 500, lot: 500, args: (n) => [n, -1, 0] },
+    ],
+    judge({ even: e, easy, hard, top, still }, c) {
+      c.fact('一局', `到 50 赞平均 ${(e.rounds / e.games).toFixed(1)} 轮，并列赢的占 ${PCT(e.ties / e.games)}`);
+      c.between('平均几轮', e.rounds / e.games, [4, 7], (v) => v.toFixed(1));
+      c.bars('每个座位赢的比例（平均 25%）', [0, 1, 2, 3].map((p) => ({ name: ['下', '右', '上', '左'][p], won: e[`seat${p}`], n: e.games })), [0.21, 0.29]);
+      c.rate('简单电脑坐进普通桌能赢', easy.odd, easy.games, [0.05, 0.2]);
+      c.rate('困难电脑坐进普通桌能赢', hard.odd, hard.games, [0.33, 0.65]);
+      c.rate('总出第一张能出的牌，坐进简单桌能赢', still.odd, still.games, [0, 0.18]);
+      c.rate('普通电脑一轮里有人爆红', e.viral, e.rounds, [0.003, 0.06]);
+      c.rate('困难电脑一轮里有人爆红', top.viral, top.rounds, [0.01, 0.15]);
+    },
+  },
+  {
     id: 'bubbles', name: '群发',
     jobs: (long) => [
       { key: 'four', script: 'bubbles/balance', n: long ? 240 : 72, lot: 12, args: (n) => [n, 'clear', 'four', 1] },
