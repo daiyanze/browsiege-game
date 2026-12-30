@@ -2,7 +2,7 @@
 // How many sit there, which way they look and what they do is up to the game. The page needs #table with #under, #felt, #s1 to #s3 (each with a .body and a .who), #pile, #hand and #over, as in cards.css.
 // Where things are is up to the page's CSS: every place is read from an element. The table and the animals are drawn on a canvas under the cards, the hands on another one over them.
 import type { HeroId } from './cast';
-import { Figures, REACH, TableArt, cardBack, ease, mine, mix, out, resting, room, seatAround, sheet, stretch, type Box, type P, type Style } from './table';
+import { Figures, REACH, TableArt, cardBack, ease, leanOf, mine, mix, offCloth, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
 
 /** What one seat shows: who it is, and how many cards it has. Never which. */
 export interface Seat { hero: HeroId; cards: number }
@@ -31,6 +31,8 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
   /** Those beside the table. They are all of one size. */
   private readonly sides: number[];
   private lean = 1;
+  /** Whether the others are plates above the table, see `plated`. */
+  private plates = false;
   private clock = 0;
   private beat = -1;
   private stale = true;
@@ -39,7 +41,7 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
   inside: number[];
   longest = 0;
   constructor(private readonly look: Style, private readonly facing: readonly number[] = FOUR_SEATS, private readonly motions = MOTIONS as unknown as Record<M, Motion>) {
-    this.lean = +look.tilt; this.inside = facing.map(() => 0); this.sides = facing.flatMap((f, p) => (f ? [p] : []));
+    this.plates = plated(this.root); this.lean = this.goal; this.inside = facing.map(() => 0); this.sides = facing.flatMap((f, p) => (f ? [p] : []));
     new ResizeObserver(() => this.measure()).observe(this.root);
   }
 
@@ -48,20 +50,24 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
   /** Nothing is on its way any more. */
   still(): void { this.going.clear(); this.stale = true; }
   move(seat: number, move: M): void { this.going.set(seat, { move: this.motions[move], t: 0 }); }
-  get busy(): boolean { return !!this.going.size || this.lean !== +this.look.tilt; }
+  private get goal(): number { return leanOf(this.look.tilt, this.plates); }
+  get busy(): boolean { return !!this.going.size || this.lean !== this.goal; }
   /** The look has changed. `now` leaves out the way there. */
-  dress(now = false): void { if (now) this.lean = +this.look.tilt; this.floorKey = ''; this.measure(); }
+  dress(now = false): void { if (now) this.lean = this.goal; this.floorKey = ''; this.measure(); }
 
   tick(dt: number): void {
     const was = this.busy;
     for (const [p, g] of [...this.going]) if ((g.t += dt / g.move.seconds) >= 1) this.going.delete(p);
-    const to = +this.look.tilt;
+    const to = this.goal;
     if (this.lean !== to) { this.lean = Math.abs(to - this.lean) < dt * 3 ? to : this.lean + Math.sign(to - this.lean) * dt * 3; this.floorKey = ''; }
     this.clock += dt;
     // They breathe in two steps, so a quiet table is drawn only twice a second.
     const beat = Math.floor(this.clock * 2);
     if (was || this.stale || beat !== this.beat) { this.beat = beat; this.draw(); }
   }
+
+  /** How far the cards that are seen lie outside the cloth, for the tests. */
+  off(what = '#table .card'): number { return offCloth(this.root, this.lean, document.querySelectorAll(what)); }
 
   // ---- places ----
   private rect(e: Element | null): Box { const r = e?.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return r ? { x: r.x - o.x, y: r.y - o.y, w: r.width, h: r.height } : { x: 0, y: 0, w: 0, h: 0 }; }
@@ -73,6 +79,9 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
     const W = this.root.clientWidth, H = this.root.clientHeight, f = this.box('#felt'), tall = this.side.h, plates = this.sides.map((p) => Math.round(this.box(`#s${p} .who`).w)), key = [W, H, f.x, f.y, f.w, f.h, tall, this.look.tilt, plates].join();
     if (!W || !tall || key === this.round) return;
     this.round = key;
+    const now = plated(this.root);
+    if (now !== this.plates) { this.plates = now; this.lean = this.goal; this.floorKey = ''; }
+    if (now) { unseat(this.sides.map((p) => document.getElementById(`s${p}`)!)); this.inside.fill(0); this.boxes.clear(); return; }
     seatAround(this.root, f, tall, this.look.tilt, this.sides.map((p) => ({ e: document.getElementById(`s${p}`)!, left: this.facing[p] > 0 }))).forEach((n, i) => { this.inside[this.sides[i]] = n; });
     this.boxes.clear();
   }
@@ -86,7 +95,7 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
     return b;
   }
   /** Where a seat holds its cards. */
-  home(p: number): P { const b = p ? this.box(`#s${p} .body`) : this.own(); return { x: b.x + b.w / 2, y: b.y + b.h * (p ? 0.84 : 0.8) }; }
+  home(p: number): P { const b = p ? this.box(`#s${p} .body`) : this.own(); return { x: b.x + b.w / 2, y: b.y + b.h * (!p ? 0.8 : this.plates ? 0.5 : 0.84) }; }
   middle(): P { const b = this.box('#pile'); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
   private get grain(): number { return this.side.h / 50; }
 
@@ -107,9 +116,16 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
       [this.floor, y] = sheet(W * d, H * d);
       y.scale(d, d);
       const css = getComputedStyle(this.root.querySelector('#felt')!);
-      this.art.draw(y, f, parseFloat(css.borderTopLeftRadius), parseFloat(css.borderTopWidth), this.look, this.lean, d);
+      this.art.draw(y, f, parseFloat(css.borderTopLeftRadius), parseFloat(css.borderTopWidth), this.look, this.lean, d, this.lean === this.goal);
     }
     room(x, W, H);
+    if (this.plates) {
+      x.drawImage(this.floor!, 0, 0, W, H);
+      const y = this.open(this.over);
+      for (let p = 1; p < this.seats.length; p++) this.face(y, p);
+      this.hands(y, 0);
+      return;
+    }
     // Only who sits opposite is behind the table. The others are beside it.
     const far = this.facing.flatMap((f, p) => (p && !f ? [p] : [])), near = [...this.sides].reverse();
     for (const p of far) this.animal(x, p);
@@ -117,6 +133,11 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
     for (const p of near) this.animal(x, p);
     const y = this.open(this.over);
     for (const p of [...far, ...near, 0]) this.hands(y, p);
+  }
+  /** The face on a plate looks up when its cards go out, and nods when it passes. */
+  private face(x: CanvasRenderingContext2D, p: number): void {
+    const s = this.seats[p], b = this.box(`#s${p} .body`), g = this.going.get(p);
+    if (s && b.h) this.figures.face(x, s.hero, b, !!g && !g.move.knock && g.t < 0.6, false, g ? out(g.t) * b.h * (g.move.knock ? 0.12 : 0.06) : 0);
   }
   private animal(x: CanvasRenderingContext2D, p: number): void {
     const s = this.seats[p], b = this.box(`#s${p} .body`), g = this.going.get(p), u = this.grain;
