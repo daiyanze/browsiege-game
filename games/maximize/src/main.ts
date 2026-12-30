@@ -1,6 +1,7 @@
 // The page around the card game: the table, my hand, the buttons for the kinds of five, the pace of the computer players, the end of a hand and of a match.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
+import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { Hand, tappable } from '../../../shared/content/hand';
@@ -30,6 +31,7 @@ let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
 sound.muted = last.muted === true;
+layCarpet();
 let T = WORDS[lang];
 let game: Game | null = null;
 let who: HeroId[] = [];
