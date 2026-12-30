@@ -3,19 +3,21 @@
 import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
 import { Room, type Sign } from './build';
-import { ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
+import { ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, ground, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
 
 export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string } }
 const CELL = { w: 58, h: 68 };
 /** An animal is this high. The camera looks down by 45 degrees, so what stands is drawn that much taller. */
 const TALL = 1.75, LEAN = 1.34;
 const USUAL = 8.6;
+/** A jump takes one 2.3 high: over everything one can sit at or on, and over the rail of the terrace. */
+const LEAP = 10.4, FALL = 23.5;
 const TILT = 0.8;
 /** Which way one looks: to the camera, to the right, away, to the left. */
 type Way = 0 | 1 | 2 | 3;
-interface Body { x: number; z: number; way: Way; step: number; moves: boolean }
+interface Body { x: number; z: number; /** How high the feet are, where that is not just the floor. */ y?: number; way: Way; step: number; moves: boolean }
 /** Somebody else who plays along: `x` and `z` go after `to`, where they said they are. */
-interface Friend extends Body { row: number; face: number; tint: number; to: { x: number; z: number }; away: boolean; cup: number }
+interface Friend extends Body { row: number; face: number; tint: number; y: number; to: { x: number; z: number; y: number }; away: boolean; cup: number }
 /** The colours of the players, which tell them apart. */
 export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#ff9a3c', '#ff8fc7', '#45d9d9'];
 /** So many can be here besides oneself. */
@@ -40,7 +42,7 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
 ];
 
 export class Hall {
-  readonly me: Body = { ...DOOR, way: 2, step: 0, moves: false };
+  readonly me: Body & { y: number } = { ...DOOR, y: 0, way: 2, step: 0, moves: false };
   /** The place one stands in. */
   here: Place | null = null;
   readonly stage: Stage;
@@ -73,6 +75,10 @@ export class Hall {
   fast = 1;
   private sip = 0;
   private sipped = 0;
+  private rises = 0;
+  /** Whether one is in the air, and how long a jump asked for a little too early still counts. */
+  up = false;
+  private leaps = 0;
   private path: [number, number][] = [];
   private goal: string | null = null;
   private cam = { x: MID, y: 0, z: 30, d: 20 };
@@ -139,7 +145,7 @@ export class Hall {
     if (!f) {
       const used = new Set([...this.friends.values()].map((o) => o.face)), face = Array.from({ length: FRIENDS }, (_, i) => this.guests.length + SEATS.length + 1 + i).find((i) => !used.has(i));
       if (face === undefined) return;
-      f = { ...DOOR, way: 2, step: 0, moves: false, row, face, tint, away, cup, to: { ...DOOR } };
+      f = { ...DOOR, y: 0, way: 2, step: 0, moves: false, row, face, tint, away, cup, to: { ...DOOR, y: 0 } };
       this.friends.set(id, f);
     }
     f.tint = tint; f.away = away; f.cup = cup;
@@ -148,17 +154,18 @@ export class Hall {
   }
   unfriend(id: number): void { this.friends.delete(id); }
   /** Where somebody else is now. Whoever is far from there jumps. */
-  place(id: number, x: number, z: number, way: number, moves: boolean): void {
+  place(id: number, x: number, z: number, way: number, moves: boolean, y = NaN): void {
     const f = this.friends.get(id);
     if (!f || ![x, z].every(Number.isFinite)) return;
-    f.to = { x: Math.max(0, Math.min(W, x)), z: Math.max(0, Math.min(D, z)) };
+    f.to = { x: Math.max(0, Math.min(W, x)), z: Math.max(0, Math.min(D, z)), y: 0 };
+    f.to.y = Number.isFinite(y) ? Math.max(0, Math.min(6, y)) : lift(f.to.x, f.to.z);
     if (!moves) f.way = ([0, 1, 2, 3].includes(way) ? way : 0) as Way;
     if (Math.hypot(f.to.x - f.x, f.to.z - f.z) > 5) Object.assign(f, f.to);
   }
   /** Where the names go, on the screen. Oneself has the number -1. */
   heads(): { id: number; x: number; y: number }[] {
     if (this.tour) return [];
-    return [[-1, this.me, this.row] as const, ...[...this.friends].map(([id, f]) => [id, f, f.row] as const)].flatMap(([id, b, row]) => { const at = this.spot(b.x, b.z, TALL * LEAN * (this.height(row) - 0.055) + 0.1 + this.sits(b)); return at ? [{ id, x: at[0], y: at[1] }] : []; });
+    return [[-1, this.me, this.row] as const, ...[...this.friends].map(([id, f]) => [id, f, f.row] as const)].flatMap(([id, b, row]) => { const at = this.stage.spot(b.x, b.y + TALL * LEAN * (this.height(row) - 0.055) + 0.1 + this.sits(b), b.z); return at ? [{ id, x: at[0], y: at[1] }] : []; });
   }
   private paint(w: Words): HTMLCanvasElement { return art.floor(this.px, w.signs, w.zones); }
   /** How much of its picture an animal fills, from the feet up, so that a name sits right over its ears. */
@@ -186,10 +193,15 @@ export class Hall {
     this.far = Math.max(14.5 / k, 11.5 / ((k * w) / h)) * this.how.zoom;
     this.cam.d = this.far;
   }
+  /** Everybody, for the map. */
+  who(): { x: number; z: number; tint: string; me?: boolean }[] { return [{ x: this.me.x, z: this.me.z, tint: TINTS[this.tint], me: true }, ...[...this.friends.values()].map((f) => ({ x: f.x, z: f.z, tint: TINTS[f.tint] }))]; }
+  /** Puts one inside of the door, as whoever has just come in. */
+  arrive(): void { this.stand('exit'); Object.assign(this.me, DOOR); this.here = near(this.me.x, this.me.z); }
   /** Puts one in front of a place. */
   stand(id: string): void {
     const [x, z] = placeOf(id).at;
-    Object.assign(this.me, { x, z, way: 2, moves: false });
+    Object.assign(this.me, { x, z, y: lift(x, z), way: 2, moves: false });
+    this.rises = this.leaps = 0; this.up = false;
     this.path = []; this.goal = null; this.seat = null;
     this.cam.x = x; this.cam.z = z; this.cam.y = lift(x, z);
     this.here = near(x, z);
@@ -202,10 +214,13 @@ export class Hall {
     if (!c) return false;
     this.halt();
     this.seat = c; this.bump = 1;
-    Object.assign(this.me, { x: c.x, z: c.z, way: c.way });
+    Object.assign(this.me, { x: c.x, z: c.z, y: lift(c.x, c.z), way: c.way });
+    this.rises = 0; this.up = false;
     return true;
   }
-  rise(): void { if (!this.seat) return; [this.me.x, this.me.z] = this.seat.out; this.seat = null; this.here = near(this.me.x, this.me.z); }
+  rise(): void { if (!this.seat) return; [this.me.x, this.me.z] = this.seat.out; this.me.y = lift(...this.seat.out); this.seat = null; this.here = near(this.me.x, this.me.z); }
+  /** Jumps, as soon as there is something under one's feet. */
+  leap(): void { this.rise(); this.leaps = 0.14; }
   /** How high somebody sits. */
   private sits(b: Body): number { return b.moves ? 0 : chairAt(b.x, b.z)?.h ?? 0; }
   /** Empties what one has in one's hand. */
@@ -216,7 +231,7 @@ export class Hall {
   under(px: number, py: number): { place: Place | null; at: [number, number] } | null {
     for (const p of PLACES) {
       const y = lift(p.x, p.z), back = p.z - p.d / 2 + 0.4, a = this.stage.spot(p.x - Math.min(2.2, p.w / 2), y + (SIGNS[p.id]?.[0] ?? 4.4), back), b = this.stage.spot(p.x + Math.min(2.2, p.w / 2), y + (p.id in SIGNS ? 0.2 : 0.9), back);
-      if (p.id !== 'city' && a && b && px > a[0] && px < b[0] && py > a[1] && py < b[1]) return { place: p, at: p.at };
+      if (p.id !== 'exit' && a && b && px > a[0] && px < b[0] && py > a[1] && py < b[1]) return { place: p, at: p.at };
     }
     const k = Math.tan((this.fov * Math.PI) / 360), u = ((px / this.w) * 2 - 1) * k * (this.w / this.h), v = (1 - (py / this.h) * 2) * k;
     const s = Math.sin(TILT), c = Math.cos(TILT), eye = this.eye(), dy = v * c - s, dz = -c - v * s;
@@ -252,16 +267,34 @@ export class Hall {
     const gone = Math.hypot(me.x - ox, me.z - oz);
     me.moves = Math.hypot(x, z) > 0.05;
     if (me.moves) { me.way = facing(x, z, me.way); me.step += Math.max(gone, SPEED * dt * 0.3); }
-    if (this.path.length && gone < SPEED * dt * 0.2) { this.stuck += dt; if (this.stuck > 0.6) this.halt(); } else this.stuck = 0;
+    this.air(dt);
+    // Whoever goes by themselves jumps over what is in the way, and gives up if that does not help.
+    if (this.path.length && gone < SPEED * dt * 0.2) { this.stuck += dt; if (this.stuck > 0.15 && this.stuck - dt <= 0.15) this.leap(); if (this.stuck > 0.9) this.halt(); } else if (!this.up) this.stuck = 0;
     if (came) me.way = 2;
     this.here = near(me.x, me.z);
     return came;
   }
+  /** Up and down again, onto whatever is there. */
+  private air(dt: number): void {
+    const { me } = this;
+    if (this.leaps > 0) { this.leaps -= dt; if (!this.up) { this.rises = LEAP; this.up = true; this.leaps = 0; this.leapt?.(true); } }
+    const floor = ground(me.x, me.z, me.y);
+    // Down the stairs one stays on one's feet.
+    if (!this.up && me.y - floor < 0.3) { me.y = floor; return; }
+    this.up = true;
+    this.rises -= FALL * dt; me.y += this.rises * dt;
+    if (me.y > floor || this.rises > 0) { me.y = Math.max(me.y, floor); return; }
+    if (this.rises < -5) { this.bump = 0.6; this.leapt?.(false); }
+    me.y = floor; this.rises = 0; this.up = false;
+  }
+  /** Told when one takes off, and when one lands. */
+  leapt: ((off: boolean) => void) | null = null;
   /** The others go on to where they said they are. */
   private follow(dt: number): void {
     for (const f of this.friends.values()) {
       const dx = f.to.x - f.x, dz = f.to.z - f.z, far = Math.hypot(dx, dz);
       f.moves = far > 0.06;
+      f.y += (f.to.y - f.y) * Math.min(1, dt * 16);
       if (!f.moves) continue;
       const go = Math.min(far, Math.max(USUAL * dt, far * dt * 6));
       f.x += (dx / far) * go; f.z += (dz / far) * go; f.step += go;
@@ -333,21 +366,22 @@ export class Hall {
     const dark = (x: number, y: number, z: number, r = 0.62) => this.glows.put({ x, y: y + 0.03, z, w: r * 2, h: r * 1.5, spot: this.m.shade });
 
     // The players, oneself also through whatever stands in front.
-    const puff = 1 + Math.sin(this.bump * Math.PI) * 0.25, hop = (b: Body) => (b.moves ? Math.abs(Math.sin(b.step * 3.3)) * 0.07 : 0);
+    const flies = (b: Body) => b.y! > ground(b.x, b.z, b.y!) + 0.15;
+    const puff = 1 + Math.sin(this.bump * Math.PI) * 0.25, hop = (b: Body) => (b.moves && !flies(b) ? Math.abs(Math.sin(b.step * 3.3)) * 0.07 : 0);
     const player = (b: Body, face: number, tint: number, k: number, fade: number, ring: boolean, cup: number) => {
-      const y = lift(b.x, b.z), up = y + this.sits(b);
-      this.body(this.people, face, b.way, this.stepOf(b), b.x, up + hop(b), b.z, 1, k);
-      this.body(this.behind, face, b.way, this.stepOf(b), b.x, up + hop(b), b.z, fade, k);
+      const y = ground(b.x, b.z, b.y!), up = b.y! + this.sits(b), frame = flies(b) ? 1 : this.stepOf(b);
+      this.body(this.people, face, b.way, frame, b.x, up + hop(b), b.z, 1, k);
+      this.body(this.behind, face, b.way, frame, b.x, up + hop(b), b.z, fade, k);
       if (cup) this.things.put({ x: b.x + [0.46, 0.5, 0.62, -0.5][b.way], y: up + 0.42 + hop(b), z: b.z + 0.2, w: 0.42, h: 0.72, spot: this.m[`cup${cup}`] });
       dark(b.x, y, b.z, 0.7);
       if (ring) this.flat.put({ x: b.x, y: y + 0.045, z: b.z, w: 1.5, h: 1.15, spot: this.m[`ring${tint}`], fade: 0.95 });
     };
     if (!this.tour) {
       player(me, 0, this.tint, puff, 0.32, !p, this.cup);
-      const [sx, sz] = [[0, 1], [1, 0], [0, -1], [-1, 0]][me.way], y = lift(me.x, me.z);
+      const [sx, sz] = [[0, 1], [1, 0], [0, -1], [-1, 0]][me.way], y = me.y;
       // The last sip, with the head back, and the dust of somebody in a hurry.
       if (this.sip > 0) this.things.put({ x: me.x + sx * 0.3, y: y + this.sits(me) + 0.85 + Math.sin(this.sip * 9) * 0.05, z: me.z + 0.25, w: 0.42, h: 0.72, spot: this.m[`cup${this.sipped}`], tip: me.way === 3 ? -0.9 : 0.9 });
-      if (this.fast > 1 && me.moves && !this.calm) for (let i = 0; i < 4; i++) { const c = (t * 3 + i / 4) % 1; this.bits.put(me.x - sx * (0.4 + c * 1.1) + Math.sin(i * 5) * 0.22 * (sz ? 1 : 0.2), y + 0.12 + c * 0.35, me.z - sz * (0.4 + c * 1.1) + Math.cos(i * 5) * 0.16, 0.2 * (1 - c), 0.2 * (1 - c), 0.2 * (1 - c), i % 2 ? '#fff6d0' : '#ffd23f'); }
+      if (this.fast > 1 && me.moves && !this.up && !this.calm) for (let i = 0; i < 4; i++) { const c = (t * 3 + i / 4) % 1; this.bits.put(me.x - sx * (0.4 + c * 1.1) + Math.sin(i * 5) * 0.22 * (sz ? 1 : 0.2), y + 0.12 + c * 0.35, me.z - sz * (0.4 + c * 1.1) + Math.cos(i * 5) * 0.16, 0.2 * (1 - c), 0.2 * (1 - c), 0.2 * (1 - c), i % 2 ? '#fff6d0' : '#ffd23f'); }
       for (const f of this.friends.values()) player(f, f.face, f.tint, 1, 0.2, true, f.cup);
     }
     for (const g of this.guests) if (seen(g.x, g.z)) { const h = lift(g.x, g.z); this.body(this.people, g.look, g.way, this.stepOf(g), g.x, h + (g.moves ? Math.abs(Math.sin(g.step * 3.3)) * 0.06 : 0), g.z); dark(g.x, h, g.z); }
@@ -371,7 +405,7 @@ export class Hall {
       if (on && !this.seat) {
         const s = 1 + Math.sin(t * 5) * 0.06;
         this.flat.put({ x: q.at[0], y: lift(...q.at) + 0.05, z: q.at[1] - 0.1, w: 2.5 * s, h: 1.7 * s, spot: this.m[`ring${this.tint}`], fade: 0.95 });
-        if (q.id !== 'city') this.icons.put({ x, y: up + (SIGNS[q.id]?.[1] ?? 5.4) + Math.sin(t * 4) * 0.14, z: z - q.d / 2 + 0.6, w: 0.85, h: 0.85, spot: this.m.arrow });
+        if (q.id !== 'exit') this.icons.put({ x, y: up + (SIGNS[q.id]?.[1] ?? 5.4) + Math.sin(t * 4) * 0.14, z: z - q.d / 2 + 0.6, w: 0.85, h: 0.85, spot: this.m.arrow });
       }
       this.moving(q.id, x, up, z, t);
     }

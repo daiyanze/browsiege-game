@@ -2,9 +2,10 @@
 // is made on the spot. The tune is our own: four chords that go round, a bass that walks, and a bell that makes it up.
 import { Synth } from '../../shared/engine';
 
-type Name = 'move' | 'pick' | 'back' | 'here' | 'tick' | 'win' | 'come' | 'go';
+type Name = 'move' | 'pick' | 'back' | 'here' | 'tick' | 'win' | 'come' | 'go' | 'jump' | 'land';
 const fx = new Synth<Name>({
   move: ['triangle', 620, 700, 0.05, 0.1], pick: [['triangle', 520, 780, 0.09, 0.2], ['triangle', 780, 1040, 0.12, 0.18, 0.07]], back: ['triangle', 520, 330, 0.12, 0.18],
+  jump: ['sine', 280, 620, 0.13, 0.1], land: ['sine', 170, 90, 0.08, 0.12],
   here: [['sine', 660, 660, 0.1, 0.12], ['sine', 990, 990, 0.16, 0.1, 0.06]], tick: ['square', 900, 700, 0.03, 0.05],
   win: [['triangle', 523, 523, 0.12, 0.2], ['triangle', 659, 659, 0.12, 0.2, 0.1], ['triangle', 784, 784, 0.3, 0.2, 0.2]],
   come: [['sine', 440, 660, 0.14, 0.2], ['sine', 660, 880, 0.2, 0.16, 0.12]], go: [['sine', 660, 440, 0.14, 0.2], ['sine', 440, 330, 0.2, 0.16, 0.12]],

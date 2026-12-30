@@ -39,7 +39,7 @@ export class Settings {
   read(): void {
     if (!this.asking?.pad) return;
     if (this.pad.pressed(this.pad.no)) return this.stop();
-    const b = PADDED.find((p) => p !== 'yes' && this.pad.pressed(p));
+    const b = PADDED.find((p) => p !== 'yes' && p !== 'no' && this.pad.pressed(p));
     if (b) this.take(b === this.pad.yes ? 'yes' : b);
   }
   /** Whoever had this key before gets the one that is free now. */
@@ -69,7 +69,7 @@ export class Settings {
     box.append(a, show, b);
     return this.line(name, box);
   }
-  private onOff(name: Key, what: 'buzz' | 'shadows' | 'tags' | 'calm'): HTMLElement { const t = WORDS[prefs.lang]; return this.pick(name, [false, true], prefs[what], (v) => (v ? t.on : t.off), (v) => { prefs[what] = v; this.asks.changed(what); }); }
+  private onOff(name: Key, what: 'buzz' | 'shadows' | 'tags' | 'map' | 'calm'): HTMLElement { const t = WORDS[prefs.lang]; return this.pick(name, [false, true], prefs[what], (v) => (v ? t.on : t.off), (v) => { prefs[what] = v; this.asks.changed(what); }); }
   private level(name: Key, what: 'music' | 'sound' | 'games'): HTMLElement {
     const bars = (n: number): HTMLElement => { const d = document.createElement('div'); d.className = 'bars'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${n * 10}%`); for (let i = 1; i <= 10; i++) { const b = document.createElement('i'); b.classList.toggle('on', i <= n); d.append(b); } return d; };
     return this.pick(name, Array.from({ length: 11 }, (_, i) => i), prefs[what], bars, (v) => { prefs[what] = v; this.asks.changed(what); }, false);
@@ -106,7 +106,7 @@ export class Settings {
       this.pick('look', ['auto', 'high', 'low'] as const, prefs.look, (v) => t[`look_${v}`], (v) => { prefs.look = v; this.asks.changed('look'); }),
       this.onOff('shadows', 'shadows'),
       this.pick('zoom', ['near', 'mid', 'far'] as const, prefs.zoom, (v) => t[`zoom_${v}`], (v) => { prefs.zoom = v; this.asks.changed('zoom'); }),
-      this.onOff('tags', 'tags'), this.onOff('calm', 'calm'),
+      this.onOff('tags', 'tags'), this.onOff('map', 'map'), this.onOff('calm', 'calm'),
     ]));
     if (set) (document.querySelector(`#rows [data-set="${set}"]`)?.children[side] as HTMLElement | undefined)?.focus({ preventScroll: true });
   }

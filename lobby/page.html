@@ -85,6 +85,11 @@ h1{font-size:clamp(64px,10vw,140px);color:var(--cream);text-shadow:0 .055em 0 #9
 #heads span{position:absolute;left:0;top:0;white-space:nowrap;font-size:15px;line-height:1;padding:4px 7px 5px;background:#1d0f22cc;color:#fff;will-change:transform}
 #heads b{font-size:18px;color:var(--c);margin-right:5px}#heads .away{opacity:.5}
 #low{position:absolute;left:calc(var(--side) + var(--l));right:calc(var(--side) + var(--r));bottom:calc(16px + var(--b));display:grid;justify-items:center;pointer-events:none}
+#hop{position:absolute;right:calc(var(--side) + var(--r));bottom:calc(172px + var(--b));width:68px;height:68px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--plum);box-shadow:0 5px 0 var(--dark);pointer-events:auto;touch-action:none}#hop[hidden]{display:none}#hop:active{transform:translateY(4px);box-shadow:0 1px 0 var(--dark)}#hop svg{width:34px;height:34px}
+#mini{position:absolute;left:calc(var(--side) + var(--l));bottom:calc(172px + var(--b));width:98px;height:82px;padding:4px;display:flex;align-items:center;justify-content:center;background:var(--dark);pointer-events:auto}#mini[hidden]{display:none}#mini canvas{display:block}#mini .cap{position:absolute;right:4px;top:4px;background:#1d0f22d0}
+@media(min-width:1020px){#mini{bottom:calc(20px + var(--b));width:184px;height:152px}}
+#plan{gap:12px;z-index:3}#chartBox{flex:1;min-height:0;min-width:0;display:grid;place-items:center;overflow:hidden}#chart{touch-action:none;cursor:pointer;display:block}
+#plan .foot{display:flex;align-items:center;gap:12px;flex:none}#plan .foot>div{flex:1;min-width:0}#planName{display:block;font-size:30px;color:var(--gold)}#planLine{display:block;font-size:14px;margin-top:3px;min-height:2.6em;text-wrap:pretty}#planGo{min-height:54px;padding:0 20px;font-size:19px}
 #tip{background:var(--plum);padding:9px 16px;text-align:center;text-wrap:balance;max-width:46em}
 #low{gap:10px}#glass{display:flex;gap:8px;pointer-events:auto}#glass>*{display:flex;align-items:center;gap:8px;min-height:50px;padding:0 14px 0 8px;font-size:17px}#glass img{width:27px;height:36px}#quick{background:var(--gold);color:var(--dark);font-variant-numeric:tabular-nums;box-shadow:0 4px 0 #0006}#quick svg{fill:currentColor;stroke:none}
 #sign{width:min(560px,100%);display:flex;align-items:center;gap:16px;background:#fff6e2;color:var(--plum);padding:12px 12px 12px 20px;box-shadow:0 6px 0 var(--dark);pointer-events:auto}
@@ -186,6 +191,10 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #bytes{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:0 9px;font-size:13px}#bytes div{gap:5px;line-height:1.2}#bytes svg{width:16px;height:16px}
 #cups{grid-template-columns:minmax(0,1fr);gap:9px}#cups .sort{padding:9px 12px}#cups img{width:48px;height:64px}#cups b{font-size:25px}#cups .sort>div{margin-top:3px}#cups button{min-height:46px}#glass>*{min-height:46px}
 }
+@media(max-width:760px) and (min-height:481px){#plan .foot{flex-wrap:wrap;gap:8px}#plan .foot>div{flex:none;width:100%}#plan .foot button{flex:1}#planLine{min-height:1.3em}}
+@media(min-width:761px) and (min-height:481px){#rows[data-tab=controls]{grid-template-columns:repeat(2,minmax(0,460px))}}
+@media(max-width:430px){#mini{width:78px;height:66px}}
+@media(max-width:760px) and (min-height:481px){#rows[data-tab=controls]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px}#rows[data-tab=controls] .line:nth-child(n+5){grid-column:1/-1}}
 @media(max-width:360px){#board .round{padding-left:22px}#board .round .who{display:none}#board .tiles b{font-size:19px}#board .tiles>*{padding-right:10px}h1{font-size:68px}#steps{gap:4px}#steps button{font-size:14px;padding:0}#self{max-width:40vw}.keys button{min-width:58px}#info .plate{font-size:14px}}
 @media(max-width:430px){.two .row .who{margin-right:-34px}}
 @media(max-width:360px){.two>button b{font-size:27px}.two>button{padding:12px}#pads{grid-template-columns:repeat(6,1fr)}.tints button{padding:6px 3px}.two .row .who{margin-right:-43px}#kinds{gap:2px}#kinds button{font-size:13px;padding:0 3px}#tabs button{font-size:14px}.pick>span{width:5.6em;font-size:14px}.bars i{width:5px}.line>span:first-child{font-size:15px;flex-basis:4em}}
@@ -201,10 +210,10 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 .pages{flex-wrap:nowrap;gap:8px}.pages>.tiles{order:0;flex:1;height:100%}.pages>button{height:auto;flex:none;align-self:stretch}
 #info{flex-wrap:nowrap;padding:5px 8px 5px 14px}#info>div{flex:1;min-height:56px;display:flex;flex-direction:column;justify-content:center}#info b{font-size:21px}#info div span{font-size:13px;margin:0}#info .go,#info .plate{flex:none;min-height:44px;padding:0 14px;font-size:15px}#info .go{font-size:17px}#shelf .hint{display:none}
 #set{display:grid;grid-template:auto minmax(0,1fr) auto/auto minmax(0,1fr);gap:7px 20px}#rows,#under{grid-column:1/-1}#rows{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 26px;align-content:center}.line{min-height:46px;flex-wrap:nowrap}.line>span:first-child{font-size:15px}.pick>span{width:6.6em;font-size:14px}.bars i{width:5px}#under .go{min-height:44px}
-#rows{padding-top:4px}.line:has(.tints){grid-column:1/-1}.tints{flex:none}.tints button{flex:none;width:42px;padding:6px}#list .who{width:43.5px;height:51px}#cast{gap:5px}.mine{gap:12px}.mine .name{flex:0 1 230px}.mine .go{margin-left:auto;padding:0 16px;min-height:44px}.mine .tints button{width:38px;padding:7px 4px}.mine .who{width:43.5px;height:51px;margin:0}.mine{flex-wrap:nowrap}#takes{display:none}
+#rows[data-tab=controls]{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px}#rows[data-tab=controls] .line>span:first-child{font-size:14px}#rows[data-tab=controls] button{padding:0 4px;min-width:54px}#rows{padding-top:4px}.line:has(.tints){grid-column:1/-1}.tints{flex:none}.tints button{flex:none;width:42px;padding:6px}#list .who{width:43.5px;height:51px}#cast{gap:5px}.mine{gap:12px}.mine .name{flex:0 1 230px}.mine .go{margin-left:auto;padding:0 16px;min-height:44px}.mine .tints button{width:38px;padding:7px 4px}.mine .who{width:43.5px;height:51px;margin:0}.mine{flex-wrap:nowrap}#takes{display:none}
 #bank{gap:8px}#swap{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px}#flip{rotate:none}#bank .foot .go{flex:none}#swap .sort{padding:9px 14px}.sort svg{width:50px;height:50px}.sort h2{font-size:21px}.sort b{font-size:36px}.sort span{font-size:13px}#steps button{min-height:46px}#bank .foot .go,#bank .foot .plate{min-height:46px}
 #board{gap:6px}#board .round{padding-left:22px}#board .round .who{display:none}#board nav{order:0;width:auto}#board nav button{flex:none}#boardSum{margin:0 auto 0 0}#board .foot .plate{min-height:42px}#cups{grid-template-columns:repeat(3,minmax(0,1fr))}#cups b{font-size:20px}#cups img{width:42px;height:56px}#cups span{font-size:12px}#drinks{gap:6px}#drinks .foot .plate{min-height:44px}#low{gap:6px}
-#sign{padding-block:7px}#sign b{font-size:24px}#play{min-height:50px}#low{bottom:calc(8px + var(--b))}
+#hop,#mini{bottom:calc(104px + var(--b))}#plan{gap:6px}#planLine{min-height:0}#planName{font-size:24px}#sign{padding-block:7px}#sign b{font-size:24px}#play{min-height:50px}#low{bottom:calc(8px + var(--b))}
 #wait img{width:52vh}#wait b{font-size:32px}#bye .who{width:58px;height:68px}#bye b{font-size:44px}
 }
 @media(prefers-reduced-motion:reduce){#stood,#view{transition:none}}
@@ -215,6 +224,8 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 <div id="hallway" class="screen" hidden><div id="ways"><i id="stick"><i></i></i></div><div id="heads"></div>
   <div id="hud"><div id="top"><div id="bytes" role="img"></div><button id="self"><div><i id="myface" class="who"></i></div><span></span></button><button id="cog" data-label="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.88 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0-1.2-2.87H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 2.87-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0 1.2 2.87H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
     <div id="room" hidden><b></b><span></span></div>
+    <button id="mini" data-label="do_map" hidden><canvas id="miniMap"></canvas><i class="cap" data-key="map"></i></button>
+    <button id="hop" data-label="do_jump" hidden><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7M12 5v11M6 20h12"/></svg></button>
     <div id="low"><div id="glass" hidden><button id="gulp" class="plate"><img alt=""><span data-t="gulp"></span><i class="cap" data-key="drink"></i></button><div id="quick"><svg viewBox="0 0 24 24"><path d="M14 2 5 14h6l-1 8 9-12h-6z"/></svg><span></span></div></div><div id="tip"></div><div id="sign" role="status" hidden><div><b></b><span></span></div><button id="play" class="go"><span id="act"></span><i class="cap" data-key="play"></i></button></div></div></div>
 </div>
 <section id="title" class="screen full"><div><h1>Browsiege</h1><nav id="menu"><button id="enter" data-t="enter" data-first></button><button id="all" data-t="listSolo"></button><button id="mods">Mod</button><button id="scores" data-t="scores"></button><button id="settings" data-t="settings"></button><button id="quit" data-t="quit"></button><i id="stood" class="who"></i></nav></div><div id="keys"></div></section>
@@ -237,6 +248,9 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
   <div class="foot"><button id="boardShut" class="plate" data-t="done"></button></div></section>
 <section id="drinks" class="full solid" hidden><div class="bar"><h2 data-t="bar"></h2><span id="purse"></span></div>
   <div class="mid"><div id="cups"></div><div class="foot"><button id="drinksShut" class="plate" data-t="done"></button></div></div></section>
+<section id="plan" class="full solid" hidden><div class="bar"><h2 data-t="do_map"></h2></div>
+  <div id="chartBox"><canvas id="chart"></canvas></div>
+  <div class="foot"><div role="status"><b id="planName"></b><span id="planLine"></span></div><button id="planShut" class="plate" data-t="done"></button><button id="planGo" class="go" data-first></button></div></section>
 <section id="bye" class="screen full solid" hidden><i class="who mine-face"></i><b data-t="bye"></b><p data-t="byeLine"></p><button id="anew" class="go" data-t="toTitle" data-first></button></section>
 <div id="toast" role="status" hidden></div>
 <div id="stage"><div id="wait" hidden><img alt=""><b></b><p id="news" role="status"></p><div><button id="again" data-t="retry" hidden></button><button id="out" data-t="leave"></button></div></div></div>

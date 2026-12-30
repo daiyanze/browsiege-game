@@ -1,4 +1,5 @@
 // Small pictures for the things in the hall, and its floor. All drawn here, once.
+import { YARNS, carpet } from '../../../shared/content/carpet';
 import { drawCoin } from '../../../shared/content/coin-words';
 import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST } from './plan';
 
@@ -141,17 +142,6 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
   return canvas(W * px, D * px, (g) => {
     g.scale(px, px);
     const area = (x: number, z: number, w: number, d: number, fn: () => void) => { g.save(); g.beginPath(); g.rect(x, z, w, d); g.clip(); fn(); g.restore(); };
-    /** A carpet with a pattern woven into it: medallions in a net of gold thread. */
-    const carpet = (x: number, z: number, w: number, d: number, base: string, a: string, b: string) => area(x, z, w, d, () => {
-      g.fillStyle = base; g.fillRect(x, z, w, d);
-      const S = 3;
-      for (let r = 0; r * S < d + S; r++) for (let c = 0; c * S < w + S; c++) for (const o of [0, S / 2]) {
-        const [cx, cz] = [x + c * S + o, z + r * S + o], leaf = (n: number, far: number, wide: number, col: string) => { g.fillStyle = col; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2; g.beginPath(); g.ellipse(cx + Math.cos(t) * far, cz + Math.sin(t) * far, far * 0.62, wide, t, 0, 7); g.fill(); } };
-        if (o) { leaf(4, 0.3, 0.1, a); g.fillStyle = b; g.beginPath(); g.arc(cx, cz, 0.1, 0, 7); g.fill(); continue; }
-        g.strokeStyle = a; g.lineWidth = 0.07; g.beginPath(); g.moveTo(cx, cz - S / 2); g.quadraticCurveTo(cx + 0.35, cz - 0.35, cx + S / 2, cz); g.quadraticCurveTo(cx + 0.35, cz + 0.35, cx, cz + S / 2); g.quadraticCurveTo(cx - 0.35, cz + 0.35, cx - S / 2, cz); g.quadraticCurveTo(cx - 0.35, cz - 0.35, cx, cz - S / 2); g.stroke();
-        leaf(8, 0.5, 0.15, a); leaf(8, 0.26, 0.08, b); g.fillStyle = base; g.beginPath(); g.arc(cx, cz, 0.12, 0, 7); g.fill();
-      }
-    });
     /** Slabs of polished marble with a gold joint. */
     const marble = (x: number, z: number, w: number, d: number, size: number, tones: string[], vein: string) => area(x, z, w, d, () => {
       for (let r = 0; r * size < d; r++) for (let c = 0; c * size < w; c++) {
@@ -163,9 +153,9 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
     });
     const GOLD = '#e3b45c', DARK = '#3b1a26';
     const frame = (x: number, z: number, w: number, d: number) => { for (const [n, c, l] of [[0.2, DARK, 0.4], [0.52, GOLD, 0.1], [0.75, GOLD, 0.05]] as [number, string, number][]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(x + n, z + n, w - n * 2, d - n * 2); } };
-    carpet(0, TERRACE, WEST, D - TERRACE, '#2c2450', '#4b3f78', '#d9a955'); frame(0, TERRACE, WEST, D - TERRACE);
-    carpet(EAST, TERRACE, WEST, D - TERRACE, '#6e1a2c', '#93374a', '#e2b05a'); frame(EAST, TERRACE, WEST, D - TERRACE);
-    carpet(0, 0, W, TERRACE, '#17463f', '#2f6a5e', '#dcb05e'); frame(0, 0, W, TERRACE);
+    carpet(g, 0, TERRACE, WEST, D - TERRACE, YARNS.west); frame(0, TERRACE, WEST, D - TERRACE);
+    carpet(g, EAST, TERRACE, WEST, D - TERRACE, YARNS.east); frame(EAST, TERRACE, WEST, D - TERRACE);
+    carpet(g, 0, 0, W, TERRACE, YARNS.terrace); frame(0, 0, W, TERRACE);
     marble(WEST, TERRACE, EAST - WEST, D - TERRACE, 2, ['#f1e5d0', '#ecdec5', '#f5ebda', '#e8d8bd'], '#cdb48a55'); frame(WEST, TERRACE, EAST - WEST, D - TERRACE);
     // The promenade from the door to the stairs, darker stone between two lines of gold.
     marble(MID - 5, TERRACE, 10, D - TERRACE, 2.5, ['#d9bd90', '#d3b483', '#dfc59b'], '#f7e7c566');
@@ -190,7 +180,7 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
     // A rug for every game, in its own colour.
     for (const p of PLACES) {
       const paint = looks[p.id]?.paint ?? '#35203a', [x, z] = [p.x - p.w / 2, p.z - p.d / 2];
-      if (p.id === 'city') continue;
+      if (p.id === 'exit') continue;
       const box = (n: number, c: string) => { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, p.w - n * 2, p.d - n * 2, 0.35); g.fill(); };
       g.fillStyle = '#0003'; g.beginPath(); g.roundRect(x + 0.08, z + 0.12, p.w, p.d, 0.35); g.fill();
       if (p.id === 'hoops' || p.id === 'football') court(g, p.id, x, z, p.w, p.d);

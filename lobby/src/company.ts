@@ -16,7 +16,7 @@ interface Line {
 /** How one looks to the others. `in` is the game one is playing. */
 export interface Self { name: string; hero: string; tint: number; in: string; /** The drink in one's hand, 0 for none. */ cup: number }
 export interface Mate extends Self { id: number; away: boolean }
-export interface Spot { x: number; z: number; way: number; moves: boolean }
+export interface Spot { x: number; z: number; /** How high the feet are. */ y: number; way: number; moves: boolean }
 export interface Told { /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; ended(): void }
 
 const SEATS = 8, VERSION = 2;
@@ -64,17 +64,17 @@ export class Company {
   be(self: Self): void { this.self = self; this.tell(); this.told.mates(); }
   private tell(): void { this.line.say({ t: 'me', ...this.self }); }
   walk(p: Spot): void {
-    const now = performance.now(), text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.way} ${+p.moves}`;
+    const now = performance.now(), text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y.toFixed(2)} ${p.way} ${+p.moves}`;
     if (now - this.sent < OFTEN || (text === this.last && now - this.sent < 1000)) return;
     // What may get lost must be said again, so whoever stands says so once a second.
-    this.line.say({ t: 'at', x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, way: p.way, moves: p.moves }, { fast: text !== this.last || p.moves });
+    this.line.say({ t: 'at', x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, way: p.way, moves: p.moves }, { fast: text !== this.last || p.moves });
     this.sent = now; this.last = text;
   }
   leave(): void { this.line.leave(); }
 
   /** Other people's pages say this, so nothing is taken as it comes. */
   private hear(from: number, d: any): void {
-    if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') this.told.at(from, { x: d.x, z: d.z, way: Number(d.way), moves: d.moves === true });
+    if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') this.told.at(from, { x: d.x, z: d.z, y: Number(d.y), way: Number(d.way), moves: d.moves === true });
     if (d?.t !== 'me') return;
     this.known.set(from, {
       name: Array.from(String(d.name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 12).join(''),

@@ -40,8 +40,8 @@ export const PLACES: Place[] = [
   place('sofa', MID - 12.5, 27, 7.4, 6.4), place('sofa2', MID + 12.5, 27, 7.4, 6.4),
   place('bar', MID - 12.2, 40.5, 13.4, 5), place('scores', MID + 12, 40.5, 7.4, 5),
   place('bank', MID - 12, 53, 8, 6), place('mirror', MID + 12, 53, 5, 6),
-  // The way out into the city. It is the last one, where guests do not go.
-  { ...place('city', MID, D - 1.6, 4.6, 2.6), at: [MID, D - 2] },
+  // The way out, back to the title. It is the last one, where guests do not go.
+  { ...place('exit', MID, D - 1.6, 4.6, 2.6), at: [MID, D - 2] },
 ];
 /** Where another game can move in. */
 export const VACANT: Place[] = BAYS.filter(([id]) => !id).map(([, p]) => p);
@@ -73,24 +73,32 @@ export function lift(x: number, z: number): number {
 
 // ---- what is in the way ---------------------------------------------------------------------------
 export const BODY = 0.42;
-const solids: Rect[] = [];
-/** By its middle. */
-export function block(x: number, z: number, w: number, d: number): void { solids.push({ x: x - w / 2, z: z - d / 2, w, d }); }
+interface Solid extends Rect { /** How high it is. Whoever is up there stands on it. */ top: number }
+const solids: Solid[] = [];
+/** By its middle. Without a `top` nobody gets over it. */
+export function block(x: number, z: number, w: number, d: number, top = Infinity): void { solids.push({ x: x - w / 2, z: z - d / 2, w, d, top }); }
 { // The walls and the rail along the terrace.
   block(W / 2, -1, W + 4, 2); block(W / 2, D + 1, W + 4, 2); block(-1, D / 2, 2, D + 4); block(W + 1, D / 2, 2, D + 4);
   let from = 0;
   for (const s of [...STAIRS].sort((a, b) => a.x - b.x)) {
-    block((from + s.x) / 2, TERRACE, s.x - from, 0.3);
+    block((from + s.x) / 2, TERRACE, s.x - from, 0.3, UP + 0.8);
     from = s.x + s.w;
-    for (const e of [s.x, from]) block(e, s.z + s.d / 2, 0.24, s.d);
+    for (const e of [s.x, from]) block(e, s.z + s.d / 2, 0.24, s.d, UP + 0.2);
   }
-  block((from + W) / 2, TERRACE, W - from, 0.3);
+  block((from + W) / 2, TERRACE, W - from, 0.3, UP + 0.8);
 }
 export const RAILS = solids.slice(4);
 
-/** Pushes somebody out of whatever they stand in, so that they slide along it. */
-export function push(p: { x: number; z: number }, r = BODY): void {
+/** What one stands on at this spot: the floor, or the highest thing that is not above one's feet. */
+export function ground(x: number, z: number, y: number): number {
+  let high = lift(x, z);
+  for (const s of solids) if (s.top > high && s.top <= y + 0.12 && x >= s.x && x <= s.x + s.w && z >= s.z && z <= s.z + s.d) high = s.top;
+  return high;
+}
+/** Pushes somebody out of whatever they stand in, so that they slide along it. Those with a `y` are above what is lower. */
+export function push(p: { x: number; z: number; y?: number }, r = BODY): void {
   for (let n = 0; n < 2; n++) for (const s of solids) {
+    if (p.y !== undefined && s.top <= p.y + 0.12) continue;
     const nx = Math.max(s.x, Math.min(p.x, s.x + s.w)), nz = Math.max(s.z, Math.min(p.z, s.z + s.d));
     const dx = p.x - nx, dz = p.z - nz, far = Math.hypot(dx, dz);
     if (far >= r) continue;
@@ -105,9 +113,17 @@ const K = 2, COLS = W * K, ROWS = D * K;
 let grid: Uint8Array | null = null;
 const cell = (x: number, z: number): number => Math.max(0, Math.min(ROWS - 1, Math.floor(z * K))) * COLS + Math.max(0, Math.min(COLS - 1, Math.floor(x * K)));
 const mid = (i: number): [number, number] => [((i % COLS) + 0.5) / K, (Math.floor(i / COLS) + 0.5) / K];
-const touches = (x: number, z: number, r: number): boolean => solids.some((s) => Math.hypot(x - Math.max(s.x, Math.min(x, s.x + s.w)), z - Math.max(s.z, Math.min(z, s.z + s.d))) < r);
+/** Whether anything is there that is higher than `over`. */
+const touches = (x: number, z: number, r: number, over = -1): boolean => {
+  for (const s of solids) {
+    const dx = x < s.x ? s.x - x : x > s.x + s.w ? x - s.x - s.w : 0; if (dx >= r) continue;
+    const dz = z < s.z ? s.z - z : z > s.z + s.d ? z - s.z - s.d : 0;
+    if (dx * dx + dz * dz < r * r && s.top > over) return true;
+  }
+  return false;
+};
 /** Once everything stands. */
-export function survey(): void { grid = new Uint8Array(COLS * ROWS).map((_, i) => +touches(...mid(i), BODY)); }
+export function survey(): void { grid = new Uint8Array(COLS * ROWS).map((_, i) => { const [x, z] = mid(i); return touches(x, z, BODY * 0.8, lift(x, z) + 2.2) ? 2 : +touches(x, z, BODY); }); }
 export const free = (x: number, z: number): boolean => !grid![cell(x, z)];
 const straight = (a: [number, number], b: [number, number]): boolean => {
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 4);
@@ -138,8 +154,9 @@ export function route(x: number, z: number, tx: number, tz: number): [number, nu
     const c = at % COLS, r = Math.floor(at / COLS);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const a = c + dx, b = r + dz, to = b * COLS + a;
-      if (a < 0 || b < 0 || a >= COLS || b >= ROWS || done[to] || grid![to] || (dx && dz && (grid![r * COLS + a] || grid![b * COLS + c]))) continue;
-      const sum = cost[at] + (dx && dz ? Math.SQRT2 : 1) / K;
+      if (a < 0 || b < 0 || a >= COLS || b >= ROWS || done[to] || (grid![to] && grid![to] >= (grid![at] || 1) + +(grid![at] === 1)) || (!grid![at] && dx && dz && (grid![r * COLS + a] || grid![b * COLS + c]))) continue;
+      // Whoever stands on something gets down from it first.
+      const sum = cost[at] + ((dx && dz ? Math.SQRT2 : 1) / K) * (grid![at] ? 5 : 1);
       if (sum < cost[to]) { cost[to] = sum; back[to] = at; add(to); }
     }
   }
