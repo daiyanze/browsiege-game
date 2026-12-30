@@ -174,7 +174,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     for (const e of seen('.who')) { const r = box(e); for (const t of e.querySelectorAll('b, .coins')) if (box(t).right > r.right + 1) bad.push(`${t.textContent} does not fit its seat`); }
     for (const e of seen('.two')) for (const t of e.closest('.who').querySelectorAll('b, .coins')) { const a = box(e), b = box(t); if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) bad.push(`the cards are on ${t.textContent}`); }
     if (finger) for (const e of seen('#four button, #size button, #range, #b-go')) { const r = box(e); if (r.width < 42 || r.height < 42) bad.push(`${name(e)} is small: ${r.width.toFixed()} by ${r.height.toFixed()}`); }
-    const parts = seen('.who, .seat em, .seat .fan, #board, #pot, #say:not(:empty), #help, #hand, #stack, #mine em, #acts, #bar');
+    const parts = seen('.who, .seat em, .seat .body, #board, #pot, #say:not(:empty), #help, #hand, #stack, #mine em, #acts, #bar');
     for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
     return bad;
   }, finger);
@@ -228,6 +228,28 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
       return { same, steps, came, again: moved - came };
     });
     check('my cards come in once and then lie still', still.same && still.came === 2 && !still.again && still.steps > 15, JSON.stringify(still));
+    // How the table looks, and what the animals do.
+    await page.click('#view');
+    check('the view changes', (await page.textContent('#view')) === '2D' && (await page.evaluate(() => poker.look.tilt)) === false);
+    const paint = () => page.evaluate(() => { const c = document.getElementById('under'), f = document.getElementById('felt').getBoundingClientRect(), t = document.getElementById('table').getBoundingClientRect(), d = c.width / t.width, at = (x, y) => [...c.getContext('2d').getImageData((f.x - t.x + x) * d, (f.y - t.y + y) * d, 1, 1).data].slice(0, 3); return { wood: at(f.width / 2, f.height - 17), cloth: at(f.width * 0.5, f.height * 0.62) }; });
+    await page.waitForTimeout(700);
+    const green = await paint();
+    await page.click('#pause'); await page.click('#m-look'); await page.click('#cloths [data-v=red]'); await page.click('#woods [data-v=maple]'); await page.click('#l-close'); await page.click('#m-back');
+    await page.waitForTimeout(200);
+    const red = await paint();
+    check('cloth and wood can be chosen', green.cloth[1] > green.cloth[0] && red.cloth[0] > red.cloth[1] * 1.5 && red.wood[0] > green.wood[0] * 1.4, JSON.stringify([green, red]));
+    await page.evaluate(() => { window.scenes = []; const m = poker.scene.move.bind(poker.scene); poker.scene.move = (p, w) => { scenes.push(`${p} ${w}`); m(p, w); }; });
+    await stage(page, FULL, FIRST, FOES, true);
+    const acts = await page.evaluate(() => {
+      const g = poker.game, all = [], act = (p, a) => { scenes.length = 0; if (p < 0) g.next(); else g.act(p, a); poker.redraw(p < 0); all.push(scenes.filter((x) => !x.includes('peek')).join()); for (let i = 0; i < 60; i++) poker.scene.tick(0.05); };
+      act(0, { do: 'raise', to: 300 }); act(1, { do: 'fold' }); act(2, { do: 'call' }); act(3, { do: 'fold' }); act(4, { do: 'fold' }); act(-1); act(0, { do: 'call' }); act(2, { do: 'raise', to: 1700 }); act(0, { do: 'call' }); act(-1);
+      return { all, busy: poker.scene.busy };
+    });
+    check('the animals do what is done', acts.all.join(' / ') === '0 bet / 1 fold / 2 bet / 3 fold / 4 fold / 5 turn / 0 check / 2 all / 0 all / 5 turn,2 show' && !acts.busy, acts.all.join(' / '));
+    await page.reload();
+    check('and the look is kept', await page.evaluate(() => poker.look.cloth === 'red' && poker.look.wood === 'maple' && !poker.look.tilt));
+    await page.click('#start');
+    await stage(page, FULL, FIRST);
     // Left in the middle and taken up again.
     await stage(page, FULL, FLOP);
     await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
@@ -278,6 +300,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(page, FULL, FLOP); await key('f'); a = await now(page); await key('f'); b = await now(page);
     check('keys: F asks when checking is free, then folds', !a.folded && b.folded);
     await key('Space'); check('keys: space skips the rest', (await now(page)).end); await key('Space'); await page.waitForFunction(() => poker.game.s.hand === 31, null, { timeout: 2000 });
+    await key('v'); check('keys: V changes the view', !(await page.evaluate(() => poker.look.tilt)));
     await key('Escape'); a = await now(page); await key('Escape'); check('keys: Escape opens and closes the menu', a.paused && !(await now(page)).paused);
     check('keys: no errors', !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
@@ -304,6 +327,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await pad.hold('north'); await page.waitForTimeout(1100); check('pad: a long one is', (await now(page)).mine === 0); await pad.hold('north', false);
     await stage(page, FULL, FIRST); await pad.press('south'); check('pad: the lower one folds', (await now(page)).folded);
     await pad.frames(3); await pad.press('east'); check('pad: the rest is skipped', (await now(page)).end); await pad.press('east'); await page.waitForFunction(() => poker.game.s.hand === 31, null, { timeout: 2000 });
+    await pad.press('view'); check('pad: View changes the view', !(await page.evaluate(() => poker.look.tilt)));
     await pad.press('menu'); a = await now(page); await pad.press('south'); check('pad: the menu', a.paused && !(await now(page)).paused);
     await pad.press('menu'); await pad.press('down', 'down', 'down', 'down'); await page.evaluate(() => document.getElementById('m-quit').focus()); await pad.press('east'); check('pad: and home', await page.isVisible('#title'));
     check('pad: no errors', !errors.length, errors.join('; '));
@@ -330,7 +354,8 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await tap('#b-raise'); check(`${name}: and raises straight away`, (await now(f)).last.to === t.to, `${(await now(f)).last.to}`);
     await stage(f, FULL, FLOP); await tap('#b-all'); const one = await now(f); await tap('#b-all'); check(`${name}: two touches for everything`, one.mine > 0 && (await now(f)).mine === 0);
     await stage(f, FULL, FIRST); await tap('#b-fold'); await tap('#b-go'); check(`${name}: folds and skips`, (await now(f)).end);
-    await tap('#pause'); await tap('#m-back'); check(`${name}: the menu`, !(await now(f)).paused && !page.wrong.length, page.wrong.join('; '));
+    await tap('#view'); check(`${name}: the view`, !(await f.evaluate(() => poker.look.tilt)));
+    await tap('#pause'); await tap('#m-look'); await tap('#cloths [data-v=blue]'); check(`${name}: the cloth`, (await f.evaluate(() => poker.look.cloth)) === 'blue'); await tap('#l-close'); await tap('#m-back'); check(`${name}: the menu`, !(await now(f)).paused && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }));
 
@@ -344,7 +369,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
       const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await page.screenshot({ path: `test/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
       if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
       await wide('title');
-      await page.click('#read'); await wide('rules'); await page.click('#close');
+      await page.click('#read'); await wide('rules'); await page.click('#close'); await page.click('#t-look'); await wide('look'); await page.click('#l-close');
       await stage(page, RICH, [...FLOP, [0, raise(400)], [1, raise(900)], [2, call], [3, call], [4, fold]], LONG, true); await look('play');
       await page.click('#b-all'); await look('sure');
       await stage(page, RICH, FLOP, LONG, true); await page.click('#b-fold'); await look('fold');
