@@ -8,7 +8,7 @@
 // after it stands a call to browsiegeTrial().
 import type { Aim, FoeApi, GameApi, ModDef, Picture, WindowLook, Words } from '../src/mod/api';
 import { checkMod } from '../src/mod/check';
-import { Rng } from '../src/rng';
+import { Rng } from '../../../shared/engine';
 import { hpGrowth, makeRules, waveSpec } from '../src/tide/rules';
 
 /** Something new in a mod, for its card. */
@@ -209,7 +209,7 @@ function simulate(def: ModDef): string[] {
   tell('runStart');
   const cds: Record<string, number> = {};
   for (wave = 0; wave < rules.waves.length + EXTRA_WAVES; wave++) {
-    const spec = waveSpec(rules, wave);
+    const spec = waveSpec(rules, wave, 1);
     secs = spec.secs || 60;
     const upTo = Math.min(secs, wave < FULL_WAVES ? FULL_SECS : SHORT_SECS);
     foes = [];

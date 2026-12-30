@@ -52,13 +52,13 @@
 说一句话，AI 写出弹窗潮的敌人、首领、武器、物品或规则，检查和试跑都通过才能开玩。它是 `games/city/web/workshop.html` 一页，写出来的是普通 Mod，用的还是上面的 Mod 接口。
 
 - 只能放在 claude.ai 的 Artifact 里用：页面靠那里的 `sample` 能力问 Claude，花的是打开页面的人自己的额度。直接打开文件时，自带的例子能玩，AI 按钮不能用。发布后要声明 `{ sample: {} }`。
-- `node build.mjs --web` 会一起打包，发布 `dist/arcade/` 里的 `workshop.html`（改名 `index.html`）、`arcade.js` 和 `workshop.js`。
+- `bun build.mjs --web` 会一起打包，发布 `dist/arcade/` 里的 `workshop.html`（改名 `index.html`）、`arcade.js` 和 `workshop.js`。
 - `games/city/arcade/workshop.ts` 写提示词、收答案，不过就把错误发回去重写，最多三次。提示词在打包时直接取自 `mod/api.ts`、`mod/check.ts` 和数值表，改了接口不用另改提示词。
 - `games/city/arcade/trial.ts` 在断网的隔离框里把每一波快进跑一遍，八秒没跑完就停掉。它抓得到报错、死循环、不出场的敌人、没伤害的武器和没效果的物品，抓不到“不好玩”或“太难”。
 - 新做的物品会先出现在商店里，直到买过一次（`rules.fresh`）；没有工坊内容时商店照旧。
 - 内容要让各国玩家都看得懂，不用只有中国才有的东西。提示词里写了这条规则，常见的词还会在检查时拦下来让 AI 重写（`workshop.ts` 的 `LOCAL`），名单不全，主要靠提示词。
 - 还不能做新主角、带血条的正式首领，也不能在一局中途加进去。做好的东西只存在当前浏览器里。
-- 测试：`node games/city/test/workshop.mjs`，用假的 AI 回答，不会真的去问 Claude。
+- 测试：`bun games/city/test/workshop.mjs`，用假的 AI 回答，不会真的去问 Claude。
 
 ## 网页怎么变成城市
 
