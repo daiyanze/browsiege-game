@@ -1,7 +1,7 @@
 // Releases the game. .github/workflows/release.yml runs the steps in this order; see README, "发布".
 //   bun tools/release.mjs check     is there a version to release? Writes go=true or go=false for the workflow
 //   bun tools/release.mjs apk       the Android app, signed
-//   bun tools/release.mjs pack      the extension from dist/ and the app into dist-release/, with their checksums
+//   bun tools/release.mjs pack      the extension from dist/ and the app into dist/release/, with their checksums
 //   bun tools/release.mjs publish   the tag here, the release page in the public repository
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -9,7 +9,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSyn
 
 const PUBLIC = process.env.RELEASE_REPO || 'daiyanze/browsiege';
 const SOURCE = process.env.GITHUB_REPOSITORY || 'daiyanze/browsiege-game';
-const OUT = 'dist-release';
+const OUT = 'dist/release';
 
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const version = json('package.json').version;
@@ -43,7 +43,7 @@ function check() {
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `go=${go}\nversion=${version}\n`);
   };
   if (!/^\d+\.\d+\.\d+$/.test(version)) stop(`package.json: ${version} is not a version like 0.19.0`);
-  for (const [file, v] of [['static/manifest.json', json('static/manifest.json').version], ['app/app.json', json('app/app.json').version]]) {
+  for (const [file, v] of [['extension/static/manifest.json', json('extension/static/manifest.json').version], ['app/app.json', json('app/app.json').version]]) {
     if (v !== version) stop(`package.json says ${version}, ${file} says ${v}`);
   }
   if (!existsSync(notes)) {
@@ -98,12 +98,12 @@ function apk() {
 }
 
 function pack() {
-  const built = json('dist/manifest.json').version;
-  if (built !== version) stop(`dist/ is ${built}, not ${version}: build it again`);
+  const built = json('dist/extension/manifest.json').version;
+  if (built !== version) stop(`dist/extension/ is ${built}, not ${version}: build it again`);
   rmSync(OUT, { recursive: true, force: true });
-  mkdirSync(OUT);
+  mkdirSync(OUT, { recursive: true });
   // One folder inside the zip, so that a newer version is unpacked over the older one and keeps its save.
-  cpSync('dist', `${OUT}/browsiege`, { recursive: true });
+  cpSync('dist/extension', `${OUT}/browsiege`, { recursive: true });
   execFileSync('zip', ['-q', '-X', '-9', '-r', `browsiege-${version}.zip`, 'browsiege'], { cwd: OUT });
   rmSync(`${OUT}/browsiege`, { recursive: true });
   cpSync(APK, `${OUT}/browsiege-${version}.apk`);

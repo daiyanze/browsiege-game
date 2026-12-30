@@ -6,7 +6,7 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const pack = async (format, more = {}) => (await build({ stdin: { contents: "export * from './src/content/coins';export * from './src/content/coin-words'", resolveDir: '.', loader: 'ts' }, bundle: true, format, write: false, ...more })).outputFiles[0].text;
+const pack = async (format, more = {}) => (await build({ stdin: { contents: "export * from './shared/content/coins';export * from './shared/content/coin-words'", resolveDir: '.', loader: 'ts' }, bundle: true, format, write: false, ...more })).outputFiles[0].text;
 
 const code = await pack('esm');
 let n = 0;
@@ -89,7 +89,7 @@ async function fresh(had = {}) {
   const zh = Object.keys(COIN_WORDS.zh).join();
   check('every language says everything', Object.values(COIN_WORDS).every((w) => Object.keys(w).join() === zh && Object.values(w).every((v) => (typeof v === 'string' ? v : v(1234, 5)).length > 1)));
 }
-check('the purse needs nothing else', !/^\s*import /m.test(readFileSync('src/content/coins.ts', 'utf8')));
+check('the purse needs nothing else', !/^\s*import /m.test(readFileSync('shared/content/coins.ts', 'utf8')));
 
 {
   const js = await pack('iife', { globalName: 'C' });

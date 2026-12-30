@@ -1,4 +1,4 @@
-// The games as a program for the computer: one window with the pages of dist-site/, which are in the package.
+// The games as a program for the computer: one window with the pages of dist/site/, which are in the package.
 // They get an address of their own, so that what they save stays, whatever folder the program is in.
 import { BrowserWindow, Menu, app, net, protocol, session, shell } from 'electron';
 import { join, normalize, sep } from 'node:path';
