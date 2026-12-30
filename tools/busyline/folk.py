@@ -1,21 +1,25 @@
 """Draws the fighters of Busy Line: python3 tools/busyline/folk.py [preview.png]
 
-Every animal keeps the head that was drawn for it, on the same slim body, so that all are as wide and as
+Every animal keeps the head that was drawn for it and has legs of its own (legs.py), on the same slim body, so that all are as wide and as
 tall as what a shot can hit. The body is worked out as round shapes with light from the upper left and
 then set in pixels, seen from five sides; the game mirrors three of them. Nothing of this is a model in
 the game, only pictures. Writes assets/busyline/folk.png: on top the body in five views (front,
 front and side, side, back and side, back) of four frames (stand, step, step, blow), below it the heads in the
-same five views, in the order of src/content/cast.ts. What is magenta takes the colour of the team, what is cyan
+same five views, in the order of src/content/cast.ts, then the legs of each in the five views of three frames (stand,
+step, step), which take the place of everything below LOW. What is magenta takes the colour of the team, what is cyan
 that of the animal, which stands in the last line.
 """
 import math, sys
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
+from legs import HIPS, LEGS
 
 W, H, FOOT = 64, 104, 100          # as FRAME in src/busyline/paint.ts
 SW, SH = 58, 68                    # a frame of assets/escape/team.png
 WIDE = 32                          # how wide a head is
 TOP = 48                            # how high the picture of a head is
+LOW = 30                           # how high the picture of the legs is
 NECK = 49                          # how high the chin is
 INK = (24, 27, 40)
 
@@ -202,15 +206,18 @@ KEY, SKIN = (214, 0, 214), (0, 214, 214)
 CLOTH, BOOT, STRAP, BAG = (74, 82, 104), (44, 48, 64), (52, 58, 78), (112, 106, 84)
 
 
-def body(turn, frame, skin=SKIN):
+def body(turn, frame, skin=SKIN, legs=None, hips=CLOTH):
     s, step = Solid(turn), {0: 0, 1: 1, 2: -1, 3: 0}[frame]
     for side in (-1, 1):
         k = side * step
+        if legs:
+            legs(s, side, k)
+            continue
         knee, foot = (side * 6, 18, 4 + k * 5), (side * 6.5, 5 + max(0, -k) * 4, k * 9)
         s.rod((side * 5, 29, 0), knee, 5.6, CLOTH, 5)
         s.rod(knee, foot, 5, CLOTH, 4.3, line=False)
         s.rod((foot[0], foot[1] - 1, foot[2] - 1), (foot[0], foot[1] - 1.2, foot[2] + 5), 4.4, BOOT, 3.6)
-    s.blob((0, 29, 0), 1, CLOTH, (10.5, 6, 7.5))
+    s.blob((0, 29, 0), 1, hips, (10.5, 6, 7.5))
     s.blob((0, 33, 0), 1, STRAP, (11.4, 3.4, 8.8))
     s.blob((0, 41, 0), 1, KEY, (11.6, 11.5, 8.6))
     for x in (-6, 0, 6):
@@ -234,13 +241,20 @@ def over(low, top, x, y):
     part[on] = t[on]
 
 
+def legs_of(k):
+    return [body(v * math.pi / 4, f, legs=LEGS[k], hips=HIPS[k])[FOOT - LOW:] for v in range(5) for f in range(3)]
+
+
 def main():
     sheet = np.array(Image.open('assets/escape/team.png').convert('RGBA'))
     n = len(HEADS)
     # The body once, then the heads, twenty beside each other, and in the last line what colour each has.
     rows = -(-n * 5 // 20)
-    out = np.zeros((H + rows * TOP + 1, 20 * W, 4), np.uint8)
+    below, tall = H + rows * TOP, H - FOOT + LOW
+    out = np.zeros((below + -(-n * 15 // 20) * tall + 1, 20 * W, 4), np.uint8)
     bodies = [[body(v * math.pi / 4, f) for f in range(4)] for v in range(5)]
+    with ProcessPoolExecutor() as pool:
+        legs = list(pool.map(legs_of, range(n)))
     for v in range(5):
         for f in range(4):
             out[:H, (v * 4 + f) * W:(v * 4 + f + 1) * W] = bodies[v][f]
@@ -254,6 +268,9 @@ def main():
             over(cell, h, W // 2 - w // 2 + (max(0, round((w - WIDE) * 0.5)) if v == 2 else 0) + (2 if v == 2 else 1 if v in (1, 3) else 0), TOP - h.shape[0])
             at = k * 5 + v
             out[H + at // 20 * TOP:H + (at // 20 + 1) * TOP, at % 20 * W:(at % 20 + 1) * W] = cell
+        for i, leg in enumerate(legs[k]):
+            at = k * 15 + i
+            out[below + at // 20 * tall:below + (at // 20 + 1) * tall, at % 20 * W:(at % 20 + 1) * W] = leg
         out[-1, k] = (*fur(sheet, k), 255)
     img = Image.fromarray(out)
     img.save('assets/busyline/folk.png', optimize=True)
@@ -261,10 +278,13 @@ def main():
         see = Image.new('RGBA', (15 * W, 12 * H), (150, 176, 140, 255))
         for k in range(n):
             for v in range(5):
-                to, at = (((k % 3) * 5 + v) * W, k // 3 * H), k * 5 + v
-                see.alpha_composite(img.crop(((v * 4 + (v == 2)) * W, 0, (v * 4 + (v == 2) + 1) * W, H)), to)
+                to, at, f = (((k % 3) * 5 + v) * W, k // 3 * H), k * 5 + v, int(v in (1, 2))
+                leg = k * 15 + v * 3 + f
+                see.alpha_composite(img.crop(((v * 4 + f) * W, 0, (v * 4 + f + 1) * W, FOOT - LOW)), to)
+                see.alpha_composite(img.crop((leg % 20 * W, below + leg // 20 * tall, (leg % 20 + 1) * W, below + (leg // 20 + 1) * tall)), (to[0], to[1] + FOOT - LOW))
                 see.alpha_composite(img.crop((at % 20 * W, H + at // 20 * TOP, (at % 20 + 1) * W, H + (at // 20 + 1) * TOP)), (to[0], to[1] + FOOT - NECK - TOP))
         see.save(sys.argv[1])
 
 
-main()
+if __name__ == '__main__':
+    main()

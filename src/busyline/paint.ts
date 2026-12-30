@@ -2,6 +2,7 @@
 // blocks of the old portal page, its ground, and the people with a rim in the colour of their team.
 import { T } from './words';
 import { FONT } from '../engine';
+import { CAST } from '../content/cast';
 import type { Team } from './data';
 import { H, HOME, NAMES, RUNWAY, Thing, W, WATER, World } from './world';
 
@@ -312,15 +313,17 @@ export const glow = (color: string): HTMLCanvasElement => canvas(128, 128, (g) =
   g.fillRect(0, 0, 128, 128);
 });
 
-export const FRAME = { w: 64, h: 104, foot: 100, neck: 49, top: 48, views: 5, frames: 4 };
+export const FRAME = { w: 64, h: 104, foot: 100, neck: 49, top: 48, low: 30, views: 5, frames: 4 };
 
 /**
  * One hero in the colour of the team: seen from the front, from the front and the side, from the side, from the
- * back and the side, and from the back, each standing, with two steps and the blow. All have the same body, so that
- * nobody is easier to hit than another. The sheet is made by tools/busyline/folk.py.
+ * back and the side, and from the back, each standing, with two steps and the blow. Head and legs are of its own, but
+ * all are as wide and as tall, so that nobody is easier to hit than another. The sheet is made by tools/busyline/folk.py.
  */
 export function figure(sheet: CanvasImageSource, hero: number, team: string): HTMLCanvasElement {
-  const { w, h, foot, neck, top, views, frames } = FRAME, all = views * frames;
+  const { w, h, foot, neck, top, low, views, frames } = FRAME, all = views * frames, cut = foot - low, tall = h - cut;
+  // Below the bodies are the heads, and below those the legs: three frames each, because the blow stands still.
+  const legs = h + Math.ceil((CAST.length * views) / all) * top;
   const whole = canvas(w * all, h, (g) => {
     g.drawImage(sheet, 0, 0, w * all, h, 0, 0, w * all, h);
     const band = g.getImageData(0, 0, w * all, h), d = band.data, tones = [team, furOf(sheet, hero)].map((c) => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; });
@@ -331,6 +334,9 @@ export function figure(sheet: CanvasImageSource, hero: number, team: string): HT
     }
     g.putImageData(band, 0, 0);
     for (let i = 0; i < all; i++) {
+      const leg = (hero * views + Math.floor(i / frames)) * 3 + (i % frames) % 3;
+      g.clearRect(i * w, cut, w, tall);
+      g.drawImage(sheet, (leg % all) * w, legs + Math.floor(leg / all) * tall, w, tall, i * w, cut, w, tall);
       const at = hero * views + Math.floor(i / frames), step = i % frames === 1 || i % frames === 2 ? 1 : 0;
       g.drawImage(sheet, (at % all) * w, h + Math.floor(at / all) * top, w, top, i * w, foot - neck - top + step, w, top);
     }
