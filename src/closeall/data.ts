@@ -23,7 +23,7 @@ export const STATS: Record<HeroId, Hero> = {
   badger: { hp: 120, walk: 290, slow: 1, dmg: 1, reach: 1, slam: 165, w: 74, h: 96 },
   kangaroo: { hp: 105, walk: 325, slow: 0.78, dmg: 0.8, reach: 0.95, slam: 145, w: 70, h: 112 },
   gorilla: { hp: 150, walk: 245, slow: 1.28, dmg: 1.42, reach: 1.1, slam: 215, w: 90, h: 112 },
-  fox: { hp: 105, walk: 310, slow: 0.95, dmg: 0.88, reach: 1.22, slam: 150, w: 72, h: 100 },
+  fox: { hp: 115, walk: 310, slow: 0.95, dmg: 0.95, reach: 1.22, slam: 150, w: 72, h: 100 },
 };
 export const RUN = 1.75;
 export const SIDEWAYS = 0.66;
@@ -117,8 +117,8 @@ export const DROP = 0.09;
 /** How hard it is: damage and health of foes, how many go for one hero at once, how long they show what is coming. */
 export const LEVELS = [
   { dmg: 0.65, hp: 0.8, at: 1, wind: 1.35, pause: 1.5 },
-  { dmg: 1.6, hp: 1.1, at: 2, wind: 1, pause: 1 },
-  { dmg: 2.45, hp: 1.5, at: 3, wind: 0.78, pause: 0.6 },
+  { dmg: 2.6, hp: 1.25, at: 2, wind: 0.95, pause: 0.85 },
+  { dmg: 3.1, hp: 1.45, at: 3, wind: 0.78, pause: 0.6 },
 ] as const;
 
 /** The pictures of a hero from the side, in this order. For the badger the same again, facing left. */

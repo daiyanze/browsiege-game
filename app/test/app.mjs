@@ -1,4 +1,4 @@
-// node test/app.mjs android|ios [folder for pictures]: the installed app on a running emulator, from the first start to
+// bun test/app.mjs android|ios [folder for pictures]: the installed app on a running emulator, from the first start to
 // updates that must and must not go on. The app has to be built by test/build.sh, which makes the updates too.
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -145,8 +145,10 @@ try {
   const OPEN = "['paused', 'pause'].some((id) => { const e = document.getElementById(id); return e && (id === 'paused' || e.tagName === 'SECTION') && !e.hidden && e.getClientRects().length > 0; })";
   for (const g of GAMES.filter((x) => !['tide', 'escape', 'siege'].includes(x.id))) {
     await go(g.id); await sleep(900);
-    await until("document.querySelector('button#start, #start [data-look]')?.getClientRects().length");
-    await ev("document.querySelector('button#start, #start [data-look]').click()"); await sleep(g.id === 'busyline' || g.id === 'unpack' ? 2500 : 1200);
+    // The patiences ask first which one.
+    if (g.id === 'patience') { await until("document.querySelector('#games button')"); await ev("document.querySelector('#games button').click()"); }
+    await until("document.querySelector('button#start:enabled, #start [data-look]')?.getClientRects().length");
+    await ev("document.querySelector('button#start:enabled, #start [data-look]').click()"); await sleep(g.id === 'busyline' || g.id === 'unpack' ? 2500 : 1200);
     if (g.id === 'busyline') await ev("document.getElementById('enter').click()");
     await sleep(1500);
     const at = await ev(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(g.id === 'partners' ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);

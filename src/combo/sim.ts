@@ -13,7 +13,7 @@ import { TRAP, Ways, clear, levelOf, mapOf, pushOut, trapAt, within, type Rect }
 const DT = 1 / HZ;
 const TAU = Math.PI * 2;
 /** Everything hostile hits this much harder and holds this much more. For balance.mjs. */
-export const HARD = 1.2;
+export const HARD = 1.3;
 
 /** `cast` is a skill's place, or -1. `drop` lets go of the keys in hand. */
 export interface Input { mx: number; my: number; cast: number; drop: boolean }

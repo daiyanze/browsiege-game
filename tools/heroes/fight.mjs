@@ -5,17 +5,18 @@
 //   at       where the whole of it is moved to; whole: turns all of it around its middle
 //   nf, ff   near and far foot: x, y, turned by
 //   nh, fh   near and far hand: x, y, and how much the elbow bends
+//   low      how much of its height is left when it crouches; shift: moves it once it has been turned
 import { readFileSync } from 'node:fs';
 import { E, G, K, P, PINK, R, RED, S, W, eye, fuzz } from './lib.mjs';
 import { badgerBody, badgerKey, turnLetters } from './moves.mjs';
 
 /** The pictures: `W` by `H` pixels, with the feet at pixel FX, FY. */
 export const FIGHT = { W: 104, H: 88, FX: 44, FY: 82 };
-const svg = (s) => `<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="880" viewBox="-190 -250 1040 880">${s}</svg>`;
+export const svg = (s) => `<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="880" viewBox="-190 -250 1040 880">${s}</svg>`;
 
 const rad = Math.PI / 180;
 const about = ([x, y], deg, [cx, cy]) => { const [c, s] = [Math.cos(deg * rad), Math.sin(deg * rad)]; return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; };
-const limb = ([x0, y0], [x1, y1], bend, c, w) => { const d = Math.hypot(x1 - x0, y1 - y0) || 1; return S(`M${x0},${y0} Q${(x0 + x1) / 2 - ((y1 - y0) / d) * bend},${(y0 + y1) / 2 + ((x1 - x0) / d) * bend} ${x1},${y1}`, c, w); };
+export const limb = ([x0, y0], [x1, y1], bend, c, w) => { const d = Math.hypot(x1 - x0, y1 - y0) || 1; return S(`M${x0},${y0} Q${(x0 + x1) / 2 - ((y1 - y0) / d) * bend},${(y0 + y1) / 2 + ((x1 - x0) / d) * bend} ${x1},${y1}`, c, w); };
 
 /** `r` says how the parts of one hero look and where they hang together. */
 function put(r, p) {
@@ -30,8 +31,9 @@ function put(r, p) {
   const s = (p.back ?? '') + arm(p.fh, true) + (p.fh ? G(`translate(${p.fh[0]},${p.fh[1]}) rotate(${p.fh[3] ?? 0})`, r.hand(true)) : '') +
     (p.behind ? p.behind() : '') + body(r.tail(p)) + foot(ff, true) + foot(nf, false) + body(r.torso(p) + G(`rotate(${p.h ?? 0},${r.neck})`, r.head(p))) +
     (p.hold ? p.hold() : '') + arm(p.nh, false) + (p.nh ? G(`translate(${p.nh[0]},${p.nh[1]}) rotate(${p.nh[3] ?? 0})`, r.hand(false)) : '') + (p.front ? p.front() : '');
-  const all = p.whole ? G(`rotate(${p.whole},${r.middle})`, s) : s;
-  return G(`translate(250,560) scale(${r.size}) translate(-250,-560)`, p.flip ? G('translate(480,0) scale(-1,1)', all) : all);
+  const all = p.whole ? G(`translate(${p.shift ?? '0,0'}) rotate(${p.whole},${r.middle})`, s) : s;
+  // `low` presses it down: somebody who crouches.
+  return G(`translate(250,560) scale(${r.size * (p.low ? 1.06 : 1)},${r.size * (p.low ?? 1)}) translate(-250,-560)`, p.flip ? G('translate(480,0) scale(-1,1)', all) : all);
 }
 
 // ---- honey badger: a key on a stick, teeth and claws ------------------------------------------------------
@@ -186,13 +188,123 @@ const FO = {
   cast1: { b: 28, at: [70, 0], h: -16, ...rod(480, 360, 62, 70, 360), fh: [440, 400, 30], nf: [140, 540, 10], ff: [400, 540], brush: [0, 0, -24] },
 };
 
-export const FIGHTERS = { badger: B, kangaroo: KA, gorilla: GO, fox: FO };
-const RIGS = { badger, kangaroo, gorilla, fox };
+// ---- rabbit: a wheel that reloads, ears that fly, big feet ------------------------------------------------------
+const rc = '#f4f1fa', rd = '#bdb4d6', rp = '#ff9fb6', g1 = '#0b8f6b', g2 = '#2fd6a0';
+const wheel = (x, y, r, k = 1) => G(`translate(${x},${y}) rotate(${r}) scale(${k})`, S('M-52,16 A54,54 0 0 1 40,-36 M52,-16 A54,54 0 0 1 -40,36', g1, 44) + P('M20,-78 L86,-34 L24,8Z M-20,78 L-86,34 L-24,-8Z', g1) + S('M-52,16 A54,54 0 0 1 40,-36 M52,-16 A54,54 0 0 1 -40,36', g2, 20));
+const rabbit = {
+  size: 0.82, hip: [230, 500], neck: [250, 396], shoulder: [270, 440], farShoulder: [306, 440], middle: [250, 390], feet: [206, 290], thick: 50, wrist: 36, leg: rc, dark: rd, arm: rd,
+  foot: (far) => P('M-40,14 q-6,-36 34,-36 q78,2 92,28 q2,10 -10,10 h-106 q-10,0 -10,-2Z', far ? '#a59bc4' : rd),
+  hand: (far) => E(0, 0, 32, 30, far ? '#a59bc4' : rd),
+  tail: () => E(132, 506, 38, 36, W),
+  torso: () => fuzz(236, 466, 88, 82, 16, 12, rc) + E(288, 482, 34, 46, '#ffd6e0'),
+  head: (p) => G(`rotate(${p.ears ?? 0},220,200)`, P('M234,200 Q244,40 306,-14 Q342,-34 354,0 Q330,60 300,206Z', rc) + P('M346,-10 Q422,4 422,92 Q410,124 374,98 Q346,60 320,50Z', rd) + P('M258,180 Q270,70 314,24 Q314,90 284,182Z', rp) + P('M138,210 Q82,60 116,-30 Q142,-76 176,-30 Q214,60 206,200Z', rc) + P('M160,180 Q120,60 140,-6 Q156,-26 168,2 Q192,70 184,180Z', rp)) +
+    fuzz(252, 286, 136, 112, 24, 12, rc) + E(372, 330, 50, 40, rc) + eye(322, 270, 44, 1, { skin: rc, iris: '#ff4d6d', dx: 8, slant: -0.4 }) + E(414, 312, 20, 16, '#ff6f8f') + (p.open ? E(376, 366, 36, 34, RED) : S('M350,352 H404', RED, 13)) + R(364, 346, 20, 34, 5, W) + R(386, 346, 20, 34, 5, W) + E(280, 336, 24, 14, PINK),
+};
+/** The wheel in the near paw. */
+const held = (x, y, r = 0, k = 1.05) => ({ nh: [x, y, 24], front: () => wheel(x + 40, y - 20, r, k) });
+const RA = {
+  ring0: { b: -10, at: [-20, 0], h: 4, ...held(210, 440, 20), fh: [350, 460, 20] },
+  ring1: { b: 14, at: [40, 0], h: -10, open: true, ears: -16, ...held(520, 420, 100, 1.2), fh: [260, 460, 30], nf: [170, 540], ff: [350, 540] },
+  kick0: { b: -14, at: [-30, 10], h: 8, ears: 8, nh: [200, 440, 30], fh: [330, 420, 40], nf: [330, 470, -30], ff: [240, 540], knee: -60 },
+  kick1: { b: -44, at: [0, -10], h: 34, open: true, ears: -34, nh: [120, 430, -30], fh: [280, 330, 30], nf: [610, 330, -62], ff: [230, 540], knee: 0 },
+  akick: { b: -16, at: [10, -90], h: 10, ears: -24, nh: [180, 380, 30], fh: [360, 330, 40], nf: [530, 460, -20], ff: [270, 490, 30], knee: -10 },
+  adrop: { b: -50, at: [0, -110], h: 40, open: true, ears: -40, nh: [140, 280, -30], fh: [290, 260, 30], nf: [560, 510, -10], ff: [520, 450, -14], knee: 0 },
+  cast0: { b: -26, at: [-40, 0], h: 8, ears: 10, ...held(110, 380, -40, 1.1), fh: [350, 430, 30], nf: [150, 540], ff: [300, 540] },
+  cast1: { b: 26, at: [70, 0], h: -18, open: true, ears: -30, nh: [560, 380, 20], fh: [230, 380, -30], nf: [150, 540, 10], ff: [390, 540] },
+  flip: { b: -64, at: [10, -80], h: 40, open: true, ears: -30, nh: [130, 360, -30], fh: [250, 280, 30], nf: [480, 180, -100], ff: [440, 360, -50], knee: 0 },
+  ball: { b: 60, at: [20, -60], h: 26, ears: -60, nh: [350, 460, 30], fh: [380, 420, 30], nf: [310, 480, -40], ff: [350, 460, -40] },
+  stomp: { b: -4, at: [0, -140], h: 12, ears: 16, nh: [130, 270, -40], fh: [420, 270, 40], nf: [230, 540, 6], ff: [310, 540, 6], knee: 0 },
+  spin0: { b: 0, at: [0, -30], h: -14, open: true, ears: -6, nh: [250, 60, -20], fh: [330, 60, 20], front: () => wheel(290, 0, 30, 1.6), nf: [200, 540], ff: [300, 540] },
+  spin1: { b: 6, at: [10, -30], h: -14, open: true, ears: 6, nh: [250, 60, -20], fh: [330, 60, 20], front: () => wheel(290, 0, 120, 2), nf: [200, 540], ff: [310, 540] },
+};
+
+// ---- penguin: slides on its belly and throws the close button -----------------------------------------------------
+const pc = '#27407f', pd = '#182a5a', po = '#ff8a1f';
+const cross = (x, y, r = 0, k = 1) => G(`translate(${x},${y}) rotate(${r}) scale(${k})`, R(-54, -52, 108, 108, 22, RED) + R(-54, -58, 108, 100, 22, '#ff3b4e') + S('M-22,-28 L22,14 M22,-28 L-22,14', W, 18));
+const penguin = {
+  size: 0.84, hip: [240, 520], neck: [250, 330], shoulder: [220, 380], farShoulder: [330, 376], middle: [250, 340], feet: [226, 296], thick: 40, wrist: 58, leg: po, dark: '#d96c0c', arm: pd,
+  foot: (far) => P('M-44,12 q0,-34 48,-34 q56,0 60,34 l-22,8 l-16,-8 l-16,8 l-16,-8 l-16,8Z', far ? '#d96c0c' : po),
+  hand: (far) => G('rotate(0)', E(0, 0, 38, 32, far ? '#22386e' : pd)),
+  tail: () => P('M130,470 L70,528 L160,524Z', pd),
+  torso: (p) => G('translate(-10,0)', P('M222,96 q-24,-44 10,-62 q2,22 16,32 q8,-28 32,-32 q-12,26 -4,62Z', pc)) + P('M240,86 Q372,90 376,240 Q400,330 380,450 Q356,544 240,544 Q132,540 120,430 Q106,340 118,250 Q120,90 240,86Z', pc) + P('M300,170 Q372,170 376,250 Q400,330 380,450 Q360,534 280,532 Q330,440 300,350 Q250,320 256,240 Q262,176 300,170Z', W) +
+    eye(318, 244, 42, 1, { skin: pd, iris: '#46b4ff', dx: 8, lid: 0.24, slant: -0.4 }) + (p.open ? P('M352,262 Q440,240 486,268 Q440,306 350,312Z', po) + P('M352,322 Q420,322 460,356 Q410,376 350,352Z', '#e8740f') + P('M352,300 L420,300 L400,334 L352,332Z', RED) : P('M352,274 Q440,276 476,318 Q440,350 350,344Z', po) + S('M366,316 H450', RED, 11)) +
+    P('M330,384 L376,392 L366,496 L336,470Z', '#e8344e') + S('M244,250 Q232,120 262,84', K, 17) + R(208, 220, 62, 84, 18, K) + S('M240,304 Q290,376 346,366', K, 11) + E(352, 366, 17, 13, '#46d6a0'),
+  head: () => '',
+};
+const PE = {
+  slap0: { b: -10, at: [-20, 0], nh: [90, 330, -20], fh: [420, 420, 20] },
+  slap1: { b: 12, at: [40, 0], open: true, nh: [560, 350, 10], fh: [230, 430, 30], nf: [180, 540], ff: [350, 540] },
+  peck0: { b: -26, at: [-40, 0], nh: [80, 420, -20], fh: [180, 470, 20], nf: [180, 540], ff: [280, 540] },
+  peck1: { b: 44, at: [90, 20], open: true, nh: [90, 300, -30], fh: [150, 240, -20], nf: [170, 540, 10], ff: [370, 540] },
+  aslap: { b: 20, at: [0, -80], open: true, nh: [500, 440, -20], fh: [170, 220, -20], nf: [150, 510, 40], ff: [220, 530, 40] },
+  flop: { b: 78, at: [20, -90], open: true, nh: [230, 200, -20], fh: [420, 270, 20], nf: [60, 390, 80], ff: [70, 450, 80] },
+  slide: { b: 84, at: [80, -30], open: true, nh: [140, 330, -10], fh: [240, 400, 10], nf: [40, 440, 84], ff: [50, 490, 84] },
+  slide2: { b: 86, at: [80, -26], open: true, nh: [170, 300, -10], fh: [200, 360, 10], nf: [30, 410, 84], ff: [60, 500, 84] },
+  rise0: { b: 20, at: [0, 40], nh: [320, 540, 20], fh: [420, 500, 20], nf: [190, 540], ff: [310, 540] },
+  rise1: { b: -18, at: [30, -70], open: true, nh: [430, 60, -30], fh: [470, 170, 20], nf: [210, 540, 40], ff: [290, 530, 30] },
+  rise2: { b: -10, at: [30, -70], open: true, flip: true, nh: [430, 80, -30], fh: [470, 190, 20], nf: [210, 540, 40], ff: [290, 530, 30] },
+  cast0: { b: -22, at: [-30, 0], nh: [90, 230, -30], front: () => cross(80, 180, -20), fh: [420, 400, 20], nf: [180, 540], ff: [290, 540] },
+  cast1: { b: 22, at: [60, 0], open: true, nh: [550, 370, 10], fh: [170, 330, -20], nf: [160, 540, 10], ff: [370, 540] },
+  hug: { b: 14, at: [40, 0], open: true, nh: [500, 420, 40], fh: [510, 330, 20], nf: [180, 540], ff: [340, 540] },
+};
+
+/** What everybody needs in a duel: low down, behind the arms, hit, flying, flat and glad. `n` and `f` are where the hands go. */
+export const common = (hold = () => ({}), arms = true, flat = 50) => {
+  const A = (nh, fh) => (arms ? { nh, fh } : {});
+  return {
+    crouch: { low: 0.7, b: 8, ...A([330, 450, 30], [370, 430, 30]), ...hold(300, 440, 20) },
+    block: { b: -12, at: [-24, 0], h: 14, ears: 20, ...A([370, 330, 60], [400, 380, 60]), ...hold(360, 400, 8) },
+    low: { low: 0.7, b: -8, at: [-16, 0], h: 12, ears: 24, ...A([370, 330, 60], [400, 380, 60]), ...hold(360, 400, 8) },
+    hurt: { b: -24, at: [-40, 0], h: -26, ears: -34, open: true, roar: true, ...A([130, 420, -40], [330, 330, -40]), ...hold(150, 440, -60), nf: [190, 540], ff: [330, 536, -14] },
+    gut: { b: 34, at: [-50, 10], h: 24, ears: 40, open: true, roar: true, ...A([340, 480, 50], [380, 460, 50]), ...hold(330, 500, 70), nf: [150, 540], ff: [270, 540] },
+    thrown: { b: 10, h: -20, whole: -62, ears: -40, open: true, roar: true, ...A([380, 260, -40], [440, 330, -30]), ...hold(380, 380, 60), nf: [320, 520, 10], ff: [400, 480, -10] },
+    flat: { b: 0, h: 0, whole: -90, shift: `10,${flat}`, ears: -30, ...A([200, 330, -30], [370, 330, 30]), nf: [220, 530, 20], ff: [290, 530, 10] },
+    jump: { b: 6, at: [0, -50], h: -6, ears: -20, ...A([350, 400, 40], [390, 380, 40]), ...hold(320, 390, 30), nf: [210, 500, 34], ff: [310, 470, -6], knee: -50 },
+    win: { b: -10, at: [0, -20], h: -14, ears: 10, open: true, roar: true, ...A([170, 130, -40], [430, 120, 40]), ...hold(300, 260, 6), nf: [200, 540], ff: [310, 540] },
+  };
+};
+/** Standing and two steps, for those who otherwise carry something else or stand too straight for a duel. */
+export const steps = (still, near, far) => ({ stand0: { ...still, nf: [near, 540], ff: [far, 540] }, stand1: { ...still, at: [0, -8], b: (still.b ?? 0) + 3, nf: [far, 540], ff: [near + 20, 522, 14] }, stand2: { ...still, at: [0, -8], b: (still.b ?? 0) - 2, nf: [near - 20, 522, 16], ff: [far + 20, 540] } });
+/** The badger never lets go of its key, the fox never of its rod. */
+Object.assign(B, common((x, y, r) => swung(x, y, r, 1.1), false, 46), steps({ b: -4, ...swung(250, 470, -34, 1.1) }, 190, 280), {
+  jab: { low: 0.74, b: 20, at: [40, 0], ...swung(390, 480, 92, 1.1), nf: [160, 540], ff: [330, 540] },
+  sweep: { low: 0.7, b: 34, at: [60, 0], ...swung(410, 530, 98, 1.5), nf: [140, 540], ff: [350, 540] },
+});
+Object.assign(KA, common(undefined, true, 40), steps({ b: 0, h: 2, nh: [350, 390, 50], fh: [420, 350, 40] }, 215, 310), {
+  jab2: { low: 0.7, b: 16, at: [30, 0], ears: -14, nh: [560, 400, 0], fh: [380, 360, 50], ff: [340, 540] },
+  sweep: { low: 0.66, b: -34, at: [-10, 0], h: 26, ears: -20, nh: [130, 480, -20], fh: [260, 330, 30], nf: [640, 540, -6], ff: [300, 540], knee: 0, tail: PROP },
+});
+Object.assign(GO, common(undefined, true, 76), steps({ b: 6, h: -8, nh: [330, 470, 50], fh: [440, 430, 40] }, 190, 330), {
+  jab: { low: 0.74, b: 22, at: [40, 0], h: -14, nh: [570, 440, 0], fh: [380, 500, 30], nf: [160, 540], ff: [350, 540] },
+  sweep: { low: 0.7, b: 40, at: [60, 10], h: -26, roar: true, nh: [660, 530, -30, 90], fh: [400, 530, 20], nf: [150, 540], ff: [350, 540] },
+});
+Object.assign(FO, common((x, y, r) => rod(x, y, r, 0, 230), false, 30), steps({ b: 2, ...rod(330, 450, 40, 20, 260), fh: [360, 480, 20] }, 210, 290), {
+  jab: { low: 0.74, b: 14, at: [30, 0], h: -6, ...rod(420, 440, 90, 0, 280), fh: [220, 470, 30], nf: [180, 540], ff: [340, 540] },
+  sweep: { low: 0.7, b: 28, at: [50, 0], h: -14, ...rod(450, 510, 100, 20, 380), fh: [240, 500, 20], nf: [150, 540], ff: [370, 540], brush: [0, 0, -20] },
+});
+Object.assign(RA, common(undefined, true, 40), {
+  jab: { low: 0.74, b: 16, at: [30, 0], h: -8, ears: -20, nh: [510, 440, 0], fh: [330, 470, 30], ff: [330, 540] },
+  hug1: { b: 16, at: [40, 0], h: -8, open: true, ears: -14, nh: [520, 410, 20], fh: [500, 340, 20], nf: [170, 540], ff: [350, 540] },
+  sweep: { low: 0.66, b: -30, at: [-10, 0], h: 24, ears: -30, nh: [120, 500, -20], fh: [280, 400, 30], nf: [600, 540, -4], ff: [270, 540], knee: 0 },
+});
+Object.assign(PE, common(undefined, true, 104), {
+  jab: { low: 0.76, b: 10, at: [30, 0], open: true, nh: [540, 440, 0], fh: [330, 460, 20], ff: [330, 540] },
+  stand0: { nh: [150, 460, -14], fh: [370, 440, 10] }, stand1: { at: [0, -8], b: 3, nh: [140, 450, -14], fh: [380, 430, 10], nf: [270, 540] , ff: [250, 526, 14] }, stand2: { at: [0, -8], b: -3, nh: [160, 450, -14], fh: [370, 430, 10], nf: [200, 526, 14], ff: [320, 540] },
+});
+Object.assign(RA, {
+  stand0: { nh: [320, 450, 24], fh: [360, 430, 24] }, stand1: { at: [0, -10], b: 6, ears: -8, nh: [350, 440, 24], fh: [330, 440, 24], nf: [280, 540], ff: [230, 520, 16] }, stand2: { at: [0, -10], b: 2, ears: 4, nh: [300, 450, 24], fh: [380, 430, 24], nf: [170, 520, 20], ff: [330, 540] },
+});
+
+export const FIGHTERS = { badger: B, kangaroo: KA, gorilla: GO, fox: FO, rabbit: RA, penguin: PE };
+const RIGS = { badger, kangaroo, gorilla, fox, rabbit, penguin };
 
 export function fights() {
   const jobs = [];
+  // POSE=crouch,block draws only these.
+  const only = process.env.POSE?.split(',');
   const add = (id, name, drawn) => { const s = svg(drawn); jobs.push({ id, name: `fight-${name}`, svg: s, marks: [], colors: [...new Set(s.match(/#[0-9a-f]{6}\b/g))] }); };
   for (const [id, poses] of Object.entries(FIGHTERS)) for (const [name, p] of Object.entries(poses)) {
+    if (only && !only.includes(name)) continue;
     add(id, name, turnLetters(!!p.flip, () => put(RIGS[id], p)));
     // The letters on the badger's key can be read from both sides, so it needs both.
     if (id === 'badger') add(id, `${name}-left`, G('translate(500,0) scale(-1,1)', turnLetters(!p.flip, () => put(RIGS[id], p))));

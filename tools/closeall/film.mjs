@@ -1,5 +1,5 @@
 // Films the side-scroller for its card on the website: eight seconds out of two rounds the computer plays, and a still.
-// node tools/closeall/film.mjs <folder> [language], after `node build.mjs --closeall`. Needs ffmpeg.
+// bun tools/closeall/film.mjs <folder> [language], after `bun build.mjs --closeall`. Needs ffmpeg.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

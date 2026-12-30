@@ -1,5 +1,5 @@
 // Films the card game for its card on the website: eight seconds of one hand, and a still.
-// node tools/partners/film.mjs <folder> [language], after `node build.mjs --partners`. Needs ffmpeg.
+// bun tools/partners/film.mjs <folder> [language], after `bun build.mjs --partners`. Needs ffmpeg.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,10 +14,10 @@ const browser = await chromium.launch();
 await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (lang) => {
   const file = resolve(`dist-partners/film-${lang}.html`);
   writeFileSync(file, readFileSync('dist-partners/index.html', 'utf8').replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
-  // A card is small, so the film is taken from a small table and drawn larger.
-  const page = await browser.newPage({ viewport: { width: 816, height: 492 }, deviceScaleFactor: 4 / 3 });
+  // A card is small, so the film is taken from a small table.
+  const page = await browser.newPage({ viewport: { width: 1000, height: 603 }, deviceScaleFactor: 1.088 });
   await page.goto(`file://${file}`);
-  await page.addStyleTag({ content: '#bar>button{visibility:hidden}#my{display:none!important}#pile{--c:92px!important}#pile em{font-size:19px!important}' });
+  await page.addStyleTag({ content: '#bar>button{visibility:hidden}#my{display:none!important}#pile em{font-size:19px!important}' });
   // The hand is laid out for the film: a run upon a run shows who my partner is, then two bombs.
   await page.evaluate((CAST) => {
     const p = partners;
@@ -41,6 +41,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
       const p = partners;
       const { s } = p.game;
       if (!p.resting) { p.frame(dt); return 0; }
+      p.scene.tick(dt);
       const next = window.plan[0];
       if (!next) return 0;
       // My own cards rise first, then go.

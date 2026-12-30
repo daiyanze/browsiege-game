@@ -1,4 +1,4 @@
-// node tools/keys.mjs <folder>: makes the pair of keys that updates are signed with. The private one signs and
+// bun tools/keys.mjs <folder>: makes the pair of keys that updates are signed with. The private one signs and
 // must never be in the repository: whoever has it can put code on every phone. The public one goes into the app.
 import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';

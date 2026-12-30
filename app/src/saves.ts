@@ -1,5 +1,7 @@
 // The games keep their results in localStorage. A phone that runs out of space may empty that, so a
 // copy goes to the system's own storage, and the first page of the app puts back what is missing.
+// In a browser there is no other storage: the copy would go to localStorage as well, and be copied again itself, for ever.
+import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
 const KEY = 'saves';
@@ -16,11 +18,13 @@ async function copy(): Promise<Saves> {
 
 /** Puts back what the page's storage has lost. What it still has is newer and stays. */
 export async function restore(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
   for (const [k, v] of Object.entries(await copy())) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
 }
 
 /** Keeps the copy up to date for as long as the page is open. */
 export async function startSaving(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
   const kept = await copy();
   let last = JSON.stringify(kept);
   const save = () => {
