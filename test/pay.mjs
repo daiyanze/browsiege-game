@@ -32,7 +32,7 @@ if (part('rules')) {
 
 /**
  * How each round goes: what the player does, the coins for that alone, the end put in place, and the prize with it. At the difficulty of a first visit: easy in
- * bubbles and legion, normal elsewhere. `idle`: what the round is worth to somebody who has done nothing when the end is put in place, if that can be told.
+ * bubbles, legion and plug, normal elsewhere. `idle`: what the round is worth to somebody who has done nothing when the end is put in place, if that can be told.
  */
 const GAMES = {
   brawl: { deed: () => { brawl.sim.s.fighters[0].kos = 2; }, made: 80, end: () => { const s = brawl.sim.s; s.lives = [3, 1]; Object.assign(s.fighters[6], { out: 0, y: 2000 }); }, prize: 310, idle: true },
@@ -46,10 +46,15 @@ const GAMES = {
   closeall: { deed: () => { closeall.sim.s.own = 100; }, made: 70, end: () => { closeall.stop(); const s = closeall.sim.s; s.over = 'won'; s.ending = 1; for (let i = 0; i < 900 && closeall.mode === 'play'; i++) closeall.tick(); }, prize: 200, idle: true },
   siege: { ready: '__siege', start: () => __siege.start(0), deed: () => { const s = __siege.sim.s; s.wave = 3; s.owed = []; }, made: 180, end: () => { const s = __siege.sim.s; s.lives = 10; const step = __siege.sim.step.bind(__siege.sim); __siege.sim.step = () => { step(); __siege.sim.step = step; s.phase = 'won'; __siege.sim.events.push({ t: 'won' }); }; }, prize: 300 },
   legion: { ready: '__legion', deed: () => { __legion.sim.s.players[__legion.ME].kills = 6; }, made: 30, end: () => { const s = __legion.sim.s; s.teams[1].hp = -50; s.left = 0; }, prize: 1450, idle: true },
+  plug: { start: () => plug.start(5), deed: () => { plug.me.hero.kills = 2; }, made: 60, end: () => { plug.sim.s.won = 0; plug.end(); }, prize: 850, idle: true },
+  // The admin lays the last of twenty cards.
+  admin: { deed: null, made: 100, end: () => { const g = admin.Game.of([[40], [1, 5], [9, 13]], [3, 7, 47], 0); g.act(0, { do: 'bid', n: 3 }); g.s.hands[0] = [40]; admin.set(g, ['badger', 'elephant', 'chameleon']); admin.act(0, { do: 'play', cards: [40] }); }, prize: 110 },
   pool: { deed: () => { pool.match.s.potted[0] = 2; }, made: 0, end: () => { const s = pool.match.s; s.winner = 0; s.frames[0] = 1; s.phase = 'match'; pool.finish(); }, prize: 500 },
   unpack: { start: () => unpack.begin('eyes', 5), deed: () => { unpack.sim.s.people[0].kills = 2; }, made: 80, end: () => { const s = unpack.sim.s; s.score = [4, 1]; s.phase = 'end'; s.t = 0.05; }, prize: 540, idle: true },
   busyline: { start: () => busyline.begin('eyes', 5), deed: () => { busyline.sim.s.people[0].kills = 2; }, made: 80, end: () => { const s = busyline.sim.s; s.tick = 10 * 3600; s.traffic[1] = 0.001; s.posts.forEach((q) => { q.team = 0; q.own = 1; }); }, prize: 1100, idle: true },
   history: { ready: 'island', deed: () => { island.sim.kills = 5; }, made: 40, end: () => { const { sim } = island, step = sim.step.bind(sim); sim.step = (i) => { step(i); sim.step = step; sim.phase = 'won'; sim.events.push({ e: 'won' }); }; }, prize: 500, idle: true },
+  maximize: { deed: null, made: 78, end: () => { const g = maximize.Game.of([[51], [1, 2], [20, 30], [21, 31]], 0); maximize.set(g, ['badger', 'flamingo', 'capybara', 'chameleon'], [0, 0, 0, 0], 1); maximize.act(0, { do: 'play', cards: [51] }); }, prize: 130 },
+  hearts: { deed: null, made: 140, end: () => { const g = hearts.Game.start(1); while (g.s.phase !== 'scored') { const p = g.s.phase === 'pass' ? g.s.given.findIndex((x) => !x) : g.s.ask; g.act(p, g.s.phase === 'pass' ? { do: 'pass', cards: g.s.hands[p].slice(0, 3) } : { do: 'play', card: g.moves(p)[0] }); } g.s.rounds[0].points = [3, 9, 9, 5]; g.s.total = [3, 59, 59, 55]; g.s.phase = 'over'; hearts.set(g, ['badger', 'opossum', 'owl', 'fox']); }, prize: 200 },
   partners: { deed: null, made: 60, end: () => { const g = partners.Game.of([[0], [21, 22, 23, 5, 9], [16, 18], [41, 45, 46]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [0] }); while (!g.s.end) { const c = g.s.top ? null : g.s.hands[g.s.ask][0]; g.act(g.s.ask, c === null || g.s.phase !== 'play' ? { do: 'no' } : { do: 'play', cards: [c] }); } partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); }, prize: 160 },
 };
 const purse = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n - 300);
