@@ -19,12 +19,14 @@ export const SIDE = ['#3f9bff', '#ff8a3d'];
 /** The pictures of those who are needed now. Each hero is a file of its own, asked for when somebody picks it. */
 const sheets = new Map<HeroId, Figures<HeroId>>();
 const asked = new Map<HeroId, Promise<void>>();
+/** The pictures lie next to the script, wherever the page is: on the website the two are in different folders. */
+const NEXT = new URL('.', (document.currentScript as HTMLScriptElement).src).href;
 /** A small script and not a picture, so that it also works when the page is opened from a folder. */
 function fetchHero(id: HeroId): Promise<void> {
   const had = asked.get(id);
   if (had) return had;
   const all = ((window as unknown as { fighterPictures?: Partial<Record<HeroId, string[]>> }).fighterPictures ??= {});
-  const file = new Promise<void>((done, fail) => { if (all[id]) return done(); const s = document.createElement('script'); s.src = `heroes/${id}.js`; s.onload = () => { s.remove(); done(); }; s.onerror = () => { s.remove(); fail(new Error(`no pictures of ${id}`)); }; document.head.append(s); });
+  const file = new Promise<void>((done, fail) => { if (all[id]) return done(); const s = document.createElement('script'); s.src = `${NEXT}heroes/${id}.js`; s.onload = () => { s.remove(); done(); }; s.onerror = () => { s.remove(); fail(new Error(`no pictures of ${id}`)); }; document.head.append(s); });
   const p = file.then(async () => { const f = new Figures<HeroId>(104, 88, 44, 82, 3); await f.load({ [id]: all[id]! } as Record<HeroId, string[]>); sheets.set(id, f); });
   asked.set(id, p);
   // Whoever did not come can be asked again.

@@ -160,6 +160,15 @@ const did = (page, side = 0) => page.evaluate((s) => did[s].splice(0), side);
 /** Lets the computer play for both until something is so, by hand and fast. */
 const until = (page, what) => page.evaluate((what) => { fighter.stop(); const f = new Function('s', `return ${what}`); let n = 0; while (!f(fighter.sim.s) && fighter.mode === 'play' && n++ < 60000) { for (const t of fighter.sim.s.teams) t.human = false; fighter.tick(); } }, what);
 
+/** On the website the page is in another folder than its script. */
+async function apartPart() {
+  mkdirSync('dist-fighter/apart', { recursive: true });
+  writeFileSync('dist-fighter/apart/index.html', readFileSync('dist-fighter/index.html', 'utf8').replace('src="fighter.js"', 'src="../fighter.js"'));
+  const { page, wrong } = await open({ viewport: { width: 1280, height: 720 } }, pathToFileURL('dist-fighter/apart/index.html').href);
+  await page.click('#random'); await page.click('#start'); const came = await fights(page).then(() => true, () => false);
+  check('the pictures come from beside the script when the page is elsewhere', came && !wrong.length, wrong.join('; '));
+  await page.close(); rmSync('dist-fighter/apart', { recursive: true });
+}
 async function keysPart() {
   const { page, wrong } = await open({ viewport: { width: 1280, height: 720 } });
   check('a team is there already, so one press starts', await page.isEnabled('#start') && (await page.locator('#heroes [aria-pressed=true]').count()) === 3);
@@ -312,7 +321,7 @@ async function wordsPart() {
     rmSync(at);
   }));
 }
-await Promise.all([part('keys') && keysPart(), part('touch') && touchPart(), part('pad') && padPart()].filter(Boolean));
+await Promise.all([part('keys') && keysPart(), part('keys') && apartPart(), part('touch') && touchPart(), part('pad') && padPart()].filter(Boolean));
 if (part('words')) await wordsPart();
 await browser?.close();
 console.log(failures ? `${failures} failed` : 'all passed');
