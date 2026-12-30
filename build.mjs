@@ -10,6 +10,7 @@
 // `node build.mjs --closeall` writes only dist-closeall/, the side-scroller.
 // `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
 // `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `node build.mjs --poker` writes only dist-poker/, Texas hold'em.
 // `node build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
 // `node build.mjs --patience` writes only dist-patience/, the patiences.
 // `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
@@ -241,7 +242,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|pool)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|poker|pool)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -379,6 +380,29 @@ async function makePartners() {
 if (process.argv.includes('--partners')) {
   await makePartners();
   console.log('built dist-partners');
+  process.exit();
+}
+
+// ---- poker ----------------------------------------------------------------------
+// Another card game with the heroes around the table. Everybody of the list can be played, so all of them are in it.
+async function makePoker() {
+  const out = 'dist-poker';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/poker.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/content/cast.ts'], bundle: true, format: 'esm', write: false });
+  const { CAST } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const pictures = Object.fromEntries(CAST.map((id) => [id, ['down-0', 'down-hit', 'right-0', 'right-hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`).toString('base64')}`)]));
+  const faces = { name: 'faces', setup(b) {
+    b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
+    b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/poker/main.ts'], outfile: `${out}/poker.js`, plugins: [faces] });
+}
+
+if (process.argv.includes('--poker')) {
+  await makePoker();
+  console.log('built dist-poker');
   process.exit();
 }
 
