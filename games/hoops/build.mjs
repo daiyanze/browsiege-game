@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 
-// A game of its own on the engine. Its players are the heroes with empty hands, from assets/hoops.
+// A game of its own on the engine. Its players are the heroes with empty hands, from assets/.
 export default async function makeHoops() {
   const out = 'dist/hoops';
   rmSync(out, { recursive: true, force: true });
