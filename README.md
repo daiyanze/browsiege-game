@@ -209,7 +209,8 @@ dist/           全部构建结果，一款一个文件夹
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
-- `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`。只能引用引擎
+- `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`、大厅的地毯 `carpet.ts`。只能引用引擎
+  - 卡牌游戏的背景都是大厅的地毯：在 `main.ts` 画东西之前调用一次 `layCarpet()`，牌桌四周、顶栏、按钮栏和各个页面（`.page`）就会变成半透明，透出地毯，不用自己写背景色。图案和颜色只改 `carpet.ts`。测试用 `test/carpet.mjs` 的 `carpetSeen()`
 - `shared/engine/` 只转交引擎。引擎在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)，用法见它的 README，这里用哪一版写在 `package.json`
 - `games/city/src/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
 - `games/city/src/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉。城市和弹窗潮是同一个程序：主循环、操作、声音、存档、粒子、网页地图和墙都用引擎，规则按上一帧的时长走，不是固定步长

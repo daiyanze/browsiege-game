@@ -1,6 +1,7 @@
 // The page around the poker table: the seats, my cards and buttons, the pace of the others, and what is kept.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
+import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
@@ -33,6 +34,7 @@ let helper = last.helper !== false;
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
 sound.muted = last.muted === true;
+layCarpet();
 let T = WORDS[lang];
 interface Table { s: State; level: number; who: { hero: HeroId; style: StyleId | '' }[] }
 /** A table left behind, if it is whole and somebody can still be asked something. */
