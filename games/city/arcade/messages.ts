@@ -12,6 +12,8 @@ export interface FrameConfig {
   hall: boolean;
   /** The shop shows the mod's own items first. */
   fresh: boolean;
+  /** How many byte coins the player has. */
+  coins: number;
   /** Tests look inside the game. */
   debug: boolean;
 }
@@ -20,6 +22,8 @@ export type FromFrame =
   | { browsiege: 'ready'; id: string | null; version: string; name: string }
   | { browsiege: 'result'; waves: number; kills: number }
   | { browsiege: 'hall' }
+  /** Byte coins were earned. Never believed of a frame that holds a mod. */
+  | { browsiege: 'coins'; n: number }
   /** `fatal`: the game did not start. */
   | { browsiege: 'error'; text: string; fatal: boolean };
 

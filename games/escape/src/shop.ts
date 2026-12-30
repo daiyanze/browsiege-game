@@ -6,8 +6,6 @@ import type { Person, Sim } from './sim';
 /** Seconds to get ready before the first door opens, when there is a player. Bots alone need no more than a moment. */
 export const PREP = 20;
 export const PREP_BOTS = 2;
-/** What somebody has who has never played, so that the shop is not all greyed out. */
-export const FIRST_BYTES = 300;
 /** Bytes that fall from popups by kind, and from someone who had turned. */
 export const DROPS = [8, 8, 25];
 export const DROP_TURNED = 40;

@@ -67,7 +67,7 @@ export interface State {
   posted: boolean[];
   /** The fight going on, its wave, and the foes still to come: [foe, side, seconds]. */
   fight: number; wave: number; coming: [FoeId, -1 | 1, number][]; fought: number;
-  score: number; saved: string[]; kills: number; falls: number; forked: boolean; drops: number;
+  score: number; saved: string[]; kills: number; /** Scores of all foes so far, not begun anew after a defeat. */ own: number; falls: number; forked: boolean; drops: number;
 }
 
 const DT = 1 / HZ;
@@ -90,7 +90,7 @@ export class Sim {
       car: { x: LEVEL.car.x, y: G, vx: 0, vy: 0, w: CAR.w, h: CAR.h, on: -1, drop: -1, hp: CAR.hp, face: 1, ax: 1, ay: 0, cd: 0, safe: 0, there: true, fuse: 0 },
       foes: [], shots: [], items: [], freed: [], things: [],
       boss: { on: false, hp: BOSS.hp, x: 0, y: G, vy: 0, doing: 'come', t: 0, n: 0, last: '', flash: 0, gift: 9, since: 0 },
-      posted: LEVEL.posts.map(() => false), fight: -1, wave: 0, coming: [], fought: 0, score: 0, saved: [], kills: 0, falls: 0, forked: false, drops: 0,
+      posted: LEVEL.posts.map(() => false), fight: -1, wave: 0, coming: [], fought: 0, score: 0, saved: [], kills: 0, own: 0, falls: 0, forked: false, drops: 0,
     };
     const hp = { cup: 14, box: 30, folder: 24 };
     this.s.things = LEVEL.props.map((q) => ({ id: this.s.nextId++, kind: q.kind, x: q.x, y: q.y === undefined ? this.groundAt(q.x) : G - q.y, hp: hp[q.kind], gift: q.gift, who: q.who ?? '', shake: 0 }));
@@ -632,6 +632,7 @@ export class Sim {
     const score = FOES[f.kind].score;
     s.score += score;
     s.kills++;
+    s.own += score;
     this.say({ e: 'dead', kind: f.kind, x: f.x, y: f.y - f.h / 2, score });
   }
 
