@@ -385,7 +385,7 @@ if (process.argv.includes('--partners')) {
 
 // ---- the patiences --------------------------------------------------------------
 // The other card game. It only needs the three animals on the court cards.
-if (process.argv.includes('--patience')) {
+async function makePatience() {
   const out = 'dist-patience';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -395,6 +395,10 @@ if (process.argv.includes('--patience')) {
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(Object.fromEntries(['raccoon', 'flamingo', 'lion'].map((id) => [id, ['0', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`assets/heroes/${id}/down-${n}.png`).toString('base64')}`)])))};` }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/patience/main.ts'], outfile: `${out}/patience.js`, plugins: [faces] });
+}
+
+if (process.argv.includes('--patience')) {
+  await makePatience();
   console.log('built dist-patience');
   process.exit();
 }
@@ -612,7 +616,7 @@ genPlayerArt();
 genHeroArt();
 if (process.argv.includes('--app')) {
   const { makeApp } = await import('./app/tools/web.mjs');
-  console.log('built', await makeApp({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack } }));
+  console.log('built', await makeApp({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack, pool: makePool, patience: makePatience } }));
   process.exit();
 }
 await make('dist', true);

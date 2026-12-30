@@ -66,7 +66,9 @@ for (const { id, way } of GAMES) {
   await page.setViewportSize(way === 'landscape' ? wide : upright);
   if (id === 'tide') await page.waitForFunction(() => document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
   else {
-    const start = 'button#start,#start [data-look],[data-level]';
+    // The patiences ask first which one.
+    if (id === 'patience') { await page.waitForSelector('#games button'); await page.tap('#games button'); }
+    const start = 'button#start:enabled,#start [data-look],[data-level]';
     await page.waitForFunction((s) => document.querySelector(s)?.getClientRects().length, start);
     await page.waitForTimeout(500);
     await page.evaluate((s) => document.querySelector(s).click(), start);
