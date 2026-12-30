@@ -1,0 +1,208 @@
+// Draws the island. The ground is made once, small, and drawn large, so that its pixels match those of the figures.
+import { Bits, Camera, fillWindow, words } from '../engine';
+import * as A from './art';
+import { BUILDS, CELL, DINOS, FIRE, H, TURRET, W } from './data';
+import { RAFT, SAND, shore } from './land';
+import type { Beast, Event, Sim } from './sim';
+import { T } from './words';
+
+const STEP = 4;
+const INK = '#1d1230';
+type G = CanvasRenderingContext2D;
+
+export class Stage {
+  private g: G;
+  private d = 1;
+  private cam = new Camera(W, H);
+  private ground = ground();
+  private night = document.createElement('canvas');
+  private bits = new Bits(INK, { say: (g, b) => words(g, b.word ?? '', b.x, b.y, b.r, b.color, INK) });
+  private dark = 0;
+  private time = 0;
+  private was = new Map<number, { x: number; y: number }>();
+  private me = { x: 0, y: 0 };
+  private pics = {
+    tree: [0, 1].map(A.tree), stump: A.stump(), rock: [0, 1].map(A.rock), bush: [A.bush(false), A.bush(true)], wall: A.wall(), spikes: A.spikes(), fire: [0, 1, 2].map(A.fire), turret: A.turret(), mast: [0, 1, 2, 3].map(A.mast), part: A.part(), raft: A.raft(),
+    beasts: Object.fromEntries((Object.keys(DINOS) as A.Dino[]).map((k) => { const r = A.dino(k); return [k, [r, r.map(A.flip)]]; })) as Record<A.Dino, A.Pic[][]>,
+  };
+  constructor(private c: HTMLCanvasElement, private badger: Record<string, HTMLImageElement>) { this.g = c.getContext('2d')!; this.fit(); }
+
+  fit(): void {
+    this.d = fillWindow(this.c);
+    this.cam.scale = Math.max(0.8, Math.min(2, Math.min(innerWidth, innerHeight) / 430)) * this.d;
+    this.night.width = Math.ceil(this.c.width / 8); this.night.height = Math.ceil(this.c.height / 8);
+  }
+  reset(sim: Sim): void { this.cam.x = sim.me.x; this.cam.y = sim.me.y; this.cam.calm(); this.bits.clear(); this.dark = 0; this.remember(sim); }
+  remember(sim: Sim): void { this.was.clear(); for (const b of sim.beasts) this.was.set(b.id, { x: b.x, y: b.y }); this.me = { x: sim.me.x, y: sim.me.y }; }
+
+  private chips(x: number, y: number, n: number, color: string): void { for (let i = 0; i < n; i++) this.bits.add({ kind: 'dot', x, y, vx: (Math.random() - 0.5) * 150, vy: -40 - Math.random() * 110, t: 0.45, of: 0.45, r: 2 + Math.random() * 2, color, fall: 420 }); }
+  private word(x: number, y: number, word: string, color: string): void { this.bits.add({ kind: 'say', x, y, vx: 0, vy: -34, t: 0.9, of: 0.9, r: 13, color, word }); }
+  events(all: Event[], sim: Sim): void {
+    for (const e of all) switch (e.e) {
+      case 'chop': this.chips(e.x, e.y - 18, 6, e.what === 'wood' ? '#d9a468' : e.what === 'stone' ? '#bcb8d8' : '#e8506a'); this.word(e.x, e.y - 40, `+${e.n}`, '#fff6df'); break;
+      case 'thud': this.chips(e.x, e.y - 14, 3, '#ffd58a'); break;
+      case 'dead': this.chips(e.x, e.y - 14, 16, '#b48cff'); this.word(e.x, e.y - 40, `+${e.n}`, '#ffb08a'); break;
+      case 'bitten': this.chips(e.x, e.y - 12, 4, '#bd844c'); break;
+      case 'broke': this.chips(e.x, e.y - 12, 18, '#a9713f'); this.cam.shake(5); break;
+      case 'built': this.chips(e.x, e.y, 8, '#e5c48a'); break;
+      case 'repair': this.word(e.x, e.y - 34, '+', '#8ff0c0'); break;
+      case 'hurt': this.cam.shake(4); this.chips(sim.me.x, sim.me.y - 20, 5, '#e8506a'); break;
+      case 'boss': this.cam.shake(12); break;
+      case 'eat': this.word(sim.me.x, sim.me.y - 60, '+', '#ffb43a'); break;
+    }
+  }
+
+  draw(sim: Sim, between: number, dt: number): void {
+    const { g, cam, pics } = this, s = cam.scale;
+    this.time += dt;
+    const mix = (a: number, b: number) => a + (b - a) * between;
+    const mx = mix(this.me.x, sim.me.x), my = mix(this.me.y, sim.me.y);
+    cam.glide(mx, my - 14, dt, 9);
+    const vw = this.c.width / s, vh = this.c.height / s;
+    cam.frame(vw, vh);
+    cam.settle(dt, 26);
+    const [jx, jy] = cam.off(sim.tick);
+    const x0 = -cam.ox / s, y0 = -cam.oy / s;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#2f86ad'; g.fillRect(0, 0, this.c.width, this.c.height);
+    g.setTransform(s, 0, 0, s, Math.round(cam.ox + jx), Math.round(cam.oy + jy));
+    g.drawImage(this.ground, 0, 0, W, H);
+    const seen = (x: number, y: number, r = 90) => x > x0 - r && x < x0 + vw + r && y > y0 - r && y < y0 + vh + r * 1.7;
+    const list: [number, () => void][] = [];
+    const put = (p: A.Pic, x: number, y: number, shade = 0) => { if (shade) { g.fillStyle = '#1d123040'; g.beginPath(); g.ellipse(x, y - 1, p.w * shade, p.w * shade * 0.34, 0, 0, 7); g.fill(); } g.drawImage(p.img, x - p.ax, y - p.ay); };
+    list.push([RAFT.y, () => put(pics.raft, RAFT.x, RAFT.y)]);
+    for (const n of sim.nodes) if (seen(n.x, n.y)) {
+      const foot = n.y + (n.kind === 'tree' ? 6 : 12);
+      if (n.kind === 'bush') list.push([foot, () => put(pics.bush[+(n.left > 0)], n.x, foot, 0.36)]);
+      else if (n.left <= 0) { if (n.kind === 'tree') list.push([foot, () => put(pics.stump, n.x, foot)]); } else list.push([foot, () => {
+        const p = n.kind === 'tree' ? pics.tree[n.look % 2] : pics.rock[n.look % 2];
+        // A tree in front of the player lets one see through.
+        const over = n.kind === 'tree' && foot > my && foot - my < 78 && Math.abs(n.x - mx) < 34;
+        if (over) g.globalAlpha = 0.45;
+        put(p, n.x, foot, 0.3); g.globalAlpha = 1;
+      }]);
+    }
+    for (const p of sim.parts) if (p.at === 'land') list.push([p.y, () => { g.fillStyle = `rgba(92,240,138,${0.25 + 0.15 * Math.sin(this.time * 4)})`; g.beginPath(); g.ellipse(p.x, p.y, 24, 9, 0, 0, 7); g.fill(); put(pics.part, p.x, p.y - 4 - Math.sin(this.time * 3) * 3); }]);
+    const fixed = sim.parts.filter((p) => p.at === 'mast').length;
+    for (const w of sim.builds) if (seen(w.x, w.y, 120)) list.push([w.kind === 'spikes' ? w.y - 6 : w.y + 14, () => {
+      const foot = w.y + 16;
+      if (w.kind === 'mast') put(pics.mast[fixed], w.x, foot + 8, 0.36); else if (w.kind === 'fire') put(pics.fire[Math.floor(this.time * 8 + w.id) % 3], w.x, foot); else put(pics[w.kind], w.x, foot);
+      if (w.hp < w.max) this.bar(w.x, foot + 5, 32, w.hp / w.max, '#8ff0c0');
+      if (w.kind === 'mast' && sim.call >= 0) for (let k = 0; k < 3; k++) { const q = (this.time * 0.8 + k / 3) % 1; g.strokeStyle = `rgba(92,240,138,${1 - q})`; g.lineWidth = 3; g.beginPath(); g.arc(w.x, foot - 124, 8 + q * 46, -2.6, -0.5); g.stroke(); }
+    }]);
+    for (const b of sim.beasts) if (seen(b.x, b.y, 150)) { const o = this.was.get(b.id) ?? b; const x = mix(o.x, b.x), y = mix(o.y, b.y); list.push([y + 8, () => this.beast(b, x, y)]); }
+    list.push([my + 8, () => this.player(sim, mx, my)]);
+    list.sort((a, b) => a[0] - b[0]);
+    for (const [, fn] of list) fn();
+    g.fillStyle = '#fff6df';
+    for (const a of sim.shots) { g.save(); g.translate(a.x, a.y - 8); g.rotate(Math.atan2(a.vy, a.vx)); g.fillStyle = INK; g.fillRect(-13, -2.5, 25, 5); g.fillStyle = '#fff6df'; g.fillRect(-12, -1.5, 18, 3); g.fillStyle = '#ffd35c'; g.fillRect(6, -1.5, 5, 3); g.restore(); }
+    if (sim.plan) this.plan(sim);
+    this.shade(sim, x0, y0, vw, vh, dt, mx, my);
+    g.setTransform(s, 0, 0, s, Math.round(cam.ox + jx), Math.round(cam.oy + jy));
+    this.bits.draw(g, dt);
+    for (const b of sim.beasts) if (b.kind === 'cache') { this.bar(b.x, b.y - 128, 90, b.hp / b.top, '#e8506a'); words(g, T.boss, b.x, b.y - 140, 12, '#ffb0ba', INK); }
+    this.arrows(sim, mx, my);
+  }
+  private bar(x: number, y: number, w: number, k: number, color: string): void { const { g } = this; g.fillStyle = INK; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = color; g.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, k)), 4); }
+  private beast(b: Beast, x: number, y: number): void {
+    const { g } = this;
+    const step = b.moving ? 1 + (Math.floor(this.time * (b.mood === 'calm' ? 4 : 9) + b.id) % 2) : 0;
+    const p = this.pics.beasts[b.kind][b.face > 0 ? 0 : 1][b.bite > 0 ? 3 : step];
+    const foot = y + 10;
+    g.fillStyle = '#1d123048'; g.beginPath(); g.ellipse(x, foot - 1, p.w * 0.32, p.w * 0.1, 0, 0, 7); g.fill();
+    if (b.hurt > 0) g.globalAlpha = 0.55;
+    g.drawImage(p.img, x - p.ax, foot - p.ay - (step === 1 ? 1 : 0));
+    g.globalAlpha = 1;
+    if (b.kind !== 'cache' && b.hp < b.top) this.bar(x, foot + 4, b.kind === 'quick' ? 26 : 44, b.hp / b.top, '#e8506a');
+  }
+  private player(sim: Sim, x: number, y: number): void {
+    const { g } = this, m = sim.me;
+    const up = Math.abs(Math.cos(m.a)) < 0.5 ? (Math.sin(m.a) < 0 ? 'up' : 'down') : 'right';
+    const step = m.moving ? [1, 0, 2, 0][Math.floor(this.time * 9) % 4] : 0;
+    const img = this.badger[`${up}-${m.swing > 0 ? 'hit' : step}`];
+    const foot = y + 10;
+    g.fillStyle = '#1d123055'; g.beginPath(); g.ellipse(x, foot - 1, 16, 6, 0, 0, 7); g.fill();
+    g.save(); g.translate(x, foot);
+    if (up === 'right' && m.face < 0) g.scale(-1, 1);
+    if (m.hurt > 0) g.globalAlpha = 0.55;
+    g.drawImage(img, -29, -63);
+    g.restore();
+    if (sim.gear.coat) { g.strokeStyle = '#8fd0ff90'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, foot - 1, 19, 8, 0, 0, 7); g.stroke(); }
+  }
+  private plan(sim: Sim): void {
+    const { g, pics } = this, kind = sim.plan!, p = sim.ahead(), ok = sim.fits(p) && sim.can(BUILDS[kind]);
+    g.fillStyle = ok ? '#5cf08a55' : '#e8506a66'; g.fillRect(p.x - CELL / 2, p.y - CELL / 2, CELL, CELL);
+    g.strokeStyle = ok ? '#c9ffd8' : '#ffb0ba'; g.lineWidth = 2; g.strokeRect(p.x - CELL / 2 + 1, p.y - CELL / 2 + 1, CELL - 2, CELL - 2);
+    const r = kind === 'turret' ? TURRET.r : kind === 'fire' ? FIRE.r : 0;
+    if (r) { g.strokeStyle = '#fff6df80'; g.setLineDash([8, 7]); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke(); g.setLineDash([]); }
+    const q = kind === 'fire' ? pics.fire[0] : pics[kind];
+    g.globalAlpha = 0.75; g.drawImage(q.img, p.x - q.ax, p.y + 16 - q.ay); g.globalAlpha = 1;
+  }
+  /** The night: a dark sheet with holes where there is light. Small, because it is soft anyway. */
+  private shade(sim: Sim, x0: number, y0: number, vw: number, vh: number, dt: number, mx: number, my: number): void {
+    const dusk = sim.dark ? 1 : sim.left < 6 ? (6 - sim.left) / 12 : 0;
+    this.dark += Math.sign(dusk - this.dark) * Math.min(Math.abs(dusk - this.dark), dt * 0.7);
+    if (this.dark < 0.01) return;
+    const n = this.night, m = n.getContext('2d')!, k = n.width / vw;
+    m.globalCompositeOperation = 'source-over';
+    m.clearRect(0, 0, n.width, n.height);
+    m.fillStyle = `rgba(30,17,80,${0.64 * this.dark})`; m.fillRect(0, 0, n.width, n.height);
+    m.globalCompositeOperation = 'destination-out';
+    const light = (x: number, y: number, r: number, a: number) => {
+      if (x < x0 - r || x > x0 + vw + r || y < y0 - r || y > y0 + vh + r) return;
+      const X = (x - x0) * k, Y = (y - y0) * k, q = m.createRadialGradient(X, Y, 1, X, Y, r * k);
+      q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(0.5, `rgba(0,0,0,${a * 0.7})`); q.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = q; m.fillRect(X - r * k, Y - r * k, r * 2 * k, r * 2 * k);
+    };
+    light(mx, my - 20, 130, 0.6);
+    for (const w of sim.builds) if (w.kind === 'fire') light(w.x, w.y, FIRE.r * 1.7 + Math.sin(this.time * 9 + w.id) * 5, 1); else if (w.kind === 'mast' && sim.call >= 0) light(w.x, w.y - 40, 150, 0.8);
+    for (const b of sim.beasts) if (b.kind === 'cache') light(b.x, b.y - 50, 150, 0.6);
+    const { g } = this;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(n, 0, 0, this.c.width, this.c.height); g.imageSmoothingEnabled = false;
+  }
+  /** Where to go, when it is out of sight. */
+  private arrows(sim: Sim, mx: number, my: number): void {
+    const { g, d } = this, { width, height } = this.c, s = this.cam.scale;
+    const point = (x: number, y: number, color: string) => {
+      const X = x * s + this.cam.ox, Y = y * s + this.cam.oy;
+      const side = 40 * d, top = 130 * d, low = height - (innerHeight > innerWidth ? 230 : 60) * d;
+      if (X > side && X < width - side && Y > top && Y < low) return;
+      const a = Math.atan2(y - my, x - mx), cx = Math.max(side, Math.min(width - side, X)), cy = Math.max(top, Math.min(low, Y));
+      g.setTransform(d, 0, 0, d, cx, cy); g.rotate(a);
+      g.fillStyle = color; g.strokeStyle = INK; g.lineWidth = 5; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(17, 0); g.lineTo(-9, -13); g.lineTo(-3, 0); g.lineTo(-9, 13); g.closePath(); g.stroke(); g.fill();
+      g.rotate(-a); words(g, `${Math.round(Math.hypot(x - mx, y - my) / 40)}`, -Math.cos(a) * 26, -Math.sin(a) * 24, 13, color, INK);
+    };
+    const mast = sim.builds.find((b) => b.kind === 'mast');
+    if (mast && (sim.call >= 0 || sim.parts.some((p) => p.at === 'hand'))) point(mast.x, mast.y, '#ffd35c');
+    else { const p = sim.parts.filter((q) => q.at === 'land').sort((a, b) => Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my))[0]; if (p) point(p.x, p.y, '#5cf08a'); }
+    for (const b of sim.beasts) if (b.kind === 'cache') point(b.x, b.y, '#ff7a8c');
+  }
+}
+
+/** Grass, sand and water, one pixel for every four units. */
+function ground(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = W / STEP; c.height = H / STEP;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(c.width, c.height);
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [grass, wood, sand, wet, foam, near, sea] = ['#58a35c', '#4f9a57', '#e9cf93', '#d6b678', '#e8fbff', '#3fa6c4', '#2f86ad'].map(rgb);
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const d = shore(x * STEP, y * STEP) + Math.sin(x / 9) * 0.003 + Math.sin(y / 7) * 0.003;
+    const p = d < SAND ? (Math.sin(x / 31) + Math.sin(y / 23 + x / 57) > 0.7 ? wood : grass) : d < 0.955 ? sand : d < 0.985 ? wet : d < 0.995 ? foam : d < 1.06 ? near : sea;
+    const i = (y * c.width + x) * 4;
+    img.data[i] = p[0]; img.data[i + 1] = p[1]; img.data[i + 2] = p[2]; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  let n = 5;
+  const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 5200; i++) {
+    const x = Math.floor(rnd() * c.width), y = Math.floor(rnd() * c.height), d = shore(x * STEP, y * STEP);
+    g.fillStyle = d < SAND - 0.02 ? ['#4a8f52', '#69b56a', '#529c58'][i % 3] : d < 0.94 && d > SAND + 0.01 ? '#d3b376' : d > 1.02 ? '#58b7d1' : '';
+    if ((d >= SAND - 0.02 && d <= SAND + 0.01) || (d >= 0.94 && d <= 1.02)) continue;
+    g.fillRect(x, y, 2 + Math.floor(rnd() * 6), 1);
+  }
+  return c;
+}

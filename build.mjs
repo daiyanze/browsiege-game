@@ -19,6 +19,7 @@
 // `node build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
 // `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
 // `node build.mjs --climb` writes only dist-climb/, the race to the top.
+// `node build.mjs --history` writes only dist-history/, the island with the dinosaurs.
 // `node build.mjs --pool` writes only dist-pool/, the billiards game.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -242,7 +243,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|poker|pool)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|poker|pool|history)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -542,6 +543,27 @@ async function makeBusyline() {
 if (process.argv.includes('--busyline')) {
   await makeBusyline();
   console.log('built dist-busyline');
+  process.exit();
+}
+
+// ---- the island -----------------------------------------------------------------
+// A game of its own. Of the cast it only needs the badger; everything else is drawn in code.
+async function makeHistory() {
+  const out = 'dist-history';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/history.html', `${out}/index.html`);
+  const pictures = Object.fromEntries(['right', 'down', 'up'].flatMap((d) => ['0', '1', '2', 'hit'].map((n) => [`${d}-${n}`, `data:image/png;base64,${readFileSync(`assets/player/${d}-${n}.png`).toString('base64')}`])));
+  const badger = { name: 'badger', setup(b) {
+    b.onResolve({ filter: /^virtual:badger$/ }, () => ({ path: 'badger', namespace: 'badger' }));
+    b.onLoad({ filter: /.*/, namespace: 'badger' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/history/main.ts'], outfile: `${out}/history.js`, plugins: [badger] });
+}
+
+if (process.argv.includes('--history')) {
+  await makeHistory();
+  console.log('built dist-history');
   process.exit();
 }
 
