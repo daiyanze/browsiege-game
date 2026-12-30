@@ -63,14 +63,14 @@ export type Stat = 'atk' | 'def' | 'pow' | 'mem';
 export type SkillId = 'melee' | 'ranged' | 'armor' | 'lead' | 'harm' | 'help' | 'scout' | 'trade';
 export interface HeroKind { side: Town; stats: Record<Stat, number>; skill: SkillId; keys: KeyId[]; /** Whether it rather fights or rather uses hotkeys. */ bent: 'fight' | 'keys'; shoots?: boolean }
 export const HEROES: Record<HeroId, HeroKind> = {
-  badger: { side: 'pop', stats: { atk: 2, def: 2, pow: 1, mem: 1 }, skill: 'melee', keys: ['zoom'], bent: 'fight' },
-  kangaroo: { side: 'pop', stats: { atk: 2, def: 1, pow: 1, mem: 2 }, skill: 'scout', keys: ['cut'], bent: 'fight' },
+  badger: { side: 'pop', stats: { atk: 2, def: 3, pow: 1, mem: 1 }, skill: 'melee', keys: ['zoom'], bent: 'fight' },
+  kangaroo: { side: 'pop', stats: { atk: 2, def: 2, pow: 1, mem: 2 }, skill: 'scout', keys: ['cut'], bent: 'fight' },
   hamster: { side: 'pop', stats: { atk: 1, def: 1, pow: 2, mem: 2 }, skill: 'trade', keys: ['save'], bent: 'keys' },
-  owl: { side: 'pop', stats: { atk: 1, def: 1, pow: 2, mem: 3 }, skill: 'harm', keys: ['quit'], bent: 'keys', shoots: true },
-  shark: { side: 'sys', stats: { atk: 3, def: 1, pow: 1, mem: 1 }, skill: 'melee', keys: ['zoom'], bent: 'fight' },
-  fox: { side: 'sys', stats: { atk: 1, def: 1, pow: 2, mem: 2 }, skill: 'help', keys: ['shrink', 'lock'], bent: 'keys' },
-  octopus: { side: 'sys', stats: { atk: 1, def: 1, pow: 2, mem: 3 }, skill: 'harm', keys: ['quit'], bent: 'keys', shoots: true },
-  elephant: { side: 'sys', stats: { atk: 2, def: 3, pow: 1, mem: 1 }, skill: 'armor', keys: ['save'], bent: 'fight' },
+  owl: { side: 'pop', stats: { atk: 1, def: 0, pow: 2, mem: 2 }, skill: 'harm', keys: ['quit'], bent: 'keys', shoots: true },
+  shark: { side: 'sys', stats: { atk: 3, def: 3, pow: 1, mem: 1 }, skill: 'melee', keys: ['zoom'], bent: 'fight' },
+  fox: { side: 'sys', stats: { atk: 1, def: 2, pow: 2, mem: 3 }, skill: 'help', keys: ['shrink', 'lock'], bent: 'keys' },
+  octopus: { side: 'sys', stats: { atk: 1, def: 1, pow: 2, mem: 2 }, skill: 'harm', keys: ['quit'], bent: 'keys', shoots: true },
+  elephant: { side: 'sys', stats: { atk: 3, def: 3, pow: 1, mem: 1 }, skill: 'armor', keys: ['save'], bent: 'fight' },
 };
 export const SKILLS: SkillId[] = ['melee', 'ranged', 'armor', 'lead', 'harm', 'help', 'scout', 'trade'];
 /** What the three levels of each skill give. */

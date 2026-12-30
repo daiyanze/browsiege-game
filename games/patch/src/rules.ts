@@ -6,7 +6,7 @@ import { DARK, ROAD, STEP, TILES, WATER, apart, around, makeWorld, route, straig
 
 export interface Hero { id: HeroId; side: Side; at: number; steps: number; level: number; xp: number; stats: Record<Stat, number>; skills: Partial<Record<SkillId, number>>; keys: KeyId[]; exts: ExtId[]; army: Army; mem: number; /** Days until a beaten one is back. */ rest: number }
 export interface TownState { side: Side; kind: Town; at: number; built: BuildId[]; done: boolean; /** How many wait in each of the eight dwellings. */ stock: number[]; guard: Army }
-export interface Player { town: Town; res: Record<Res, number>; seen: number[]; /** Days since it has had no town. */ lost: number; /** Bytes of the computer, against those of the player. */ gain: number }
+export interface Player { town: Town; res: Record<Res, number>; seen: number[]; /** Days since it has had no town. */ lost: number; /** Bytes of the computer, against those of the player. */ gain: number; /** What it has beaten in fights so far, by worth. Games kept from before do not have it. */ beat?: number }
 export interface Cart { side: Side; to: HeroId; army: Army; days: number }
 /** Who is in a fight: a hero, a town (by its tile), or the ones on the map. */
 export type Party = { hero?: HeroId; town?: number; node?: number };
@@ -41,7 +41,7 @@ export function newGame(seed: number, o: { hero: HeroId; hard?: number; human?: 
   const ids = Object.keys(HEROES) as HeroId[], hard = o.hard ?? 1;
   const g: GameState = {
     v: 1, seed, rng: 0, day: 1, turn: 0, human, hard, world, heroes: [], carts: [], fight: null, ask: [], over: -1, won: 0,
-    players: kinds.map((town, s) => ({ town, res: { ...START }, seen: new Array(TILES).fill(0), lost: 0, gain: s === human ? 1 : [0.7, 1, 1.35][hard] })) as [Player, Player],
+    players: kinds.map((town, s) => ({ town, res: { ...START }, seen: new Array(TILES).fill(0), lost: 0, gain: s === human ? 1 : [0.7, 1, 1.8][hard] })) as [Player, Player],
     towns: kinds.map((kind, side) => ({ side, kind, at: world.towns[side], built: ['tavern', 'd1a'], done: false, stock: [UNITS[TOWNS[kind][0][0]].grow, 0, 0, 0, 0, 0, 0, 0], guard: empty() })) as unknown as [TownState, TownState],
   };
   for (const side of [0, 1] as Side[]) {
@@ -234,6 +234,8 @@ export class Game {
       if (p.hero) { const h = this.hero(p.hero)!; h.mem = b.s.lead[side]!.mem; h.army = left; void down; } else if (p.town !== undefined) this.townAt(p.town)!.guard = left; else { const n = this.g.world.nodes.find((o) => o.id === p.node); if (n?.k === 'foe') n.n = Math.max(1, count(left)); }
     });
     const w = parts[won], l = parts[1 - won], killed = powerOf(f.was[1 - won]) - (l.hero || l.town !== undefined || b.s.fled ? powerOf(b.left((1 - won) as Side, f.was[1 - won])) : 0);
+    // Who wins gets what it beat, who loses what it took along.
+    [f.a, f.b].forEach((p, i) => { const s = this.sideAt(p), foe = (1 - i) as Side; if (s !== null) this.g.players[s].beat = Math.round((this.g.players[s].beat ?? 0) + (i === won ? killed : powerOf(f.was[foe]) - powerOf(b.left(foe, f.was[foe])))); });
     const hero = w.hero ? this.hero(w.hero)! : null, at = hero?.at;
     this.g.fight = null; this.battle = null;
     if (l.node !== undefined) this.g.world.nodes = this.g.world.nodes.filter((n) => n.id !== l.node);
@@ -253,6 +255,7 @@ export class Game {
     if (hero) this.xp(hero, killed * 0.8 + (l.hero ? 150 : 0));
     this.judge();
   }
+  private sideAt(p: Party): Side | null { return p.hero ? this.hero(p.hero)!.side : p.town !== undefined ? this.townAt(p.town)!.side : null; }
   private home(side: Side, army: Army): boolean { const t = this.town(side)[0]; if (t) for (const x of army) if (x) put(t.guard, x); return true; }
   private enter(h: Hero, at: number): void { h.at = at; this.look(h.side, at); const t = this.g.towns.find((t) => t.at === at)!; if (t.side !== h.side) this.seize(t, h.side); this.visit(h, t); }
 

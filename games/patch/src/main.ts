@@ -7,6 +7,8 @@ import type { Act, Army, Event, Side, Stack } from './battle';
 import { near } from './hex';
 import { BUILDS, BUILD_IDS, CAPS, EXTS, FORCE, HEROES, HERO_COST, KEYS, KEY_IDS, MINE, MOST_HEROES, RES, SKILL, SLOTS, TOWNS, TRADE, UNITS, need, statsOf, type BuildId, type Cost, type ExtId, type HeroId, type KeyId, type Res, type SkillId, type Stat, type UnitId } from './data';
 import { MapView, type Way } from './mapview';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
+import * as value from './coins';
 import { Game, count, empty, fits, newGame, powerOf, type Fight, type GameState, type Hero, type News, type Order, type Spot } from './rules';
 import { sound } from './sound';
 import { BUILD, EXTN, EXTRA, HERO, KEYN, LANGS, RESN, RULES, SKILLN, STAT, T, TOWN, TRAIT, UNIT, lang, say, speak, type Lang } from './words';
@@ -23,7 +25,9 @@ sound.muted = last.muted === true;
 let days = typeof last.days === 'number' ? last.days : 0;
 let left: GameState | null = whole(last.run) ? last.run : null;
 function whole(s: unknown): s is GameState { const g = s as GameState | null; return !!g && g.v === 1 && Array.isArray(g.heroes) && g.world?.ground?.length === TILES && g.players?.length === 2 && g.over < 0; }
-const save = () => keep(KEY, { muted: sound.muted, lang, days, run: game && game.g.over < 0 ? game.g : left });
+const pay = new Pay();
+/** Keeps the game, and pays for what was done in it since the last time. */
+const save = () => { if (game) pay.made(value.made(game.g)); keep(KEY, { muted: sound.muted, lang, days, run: game && game.g.over < 0 ? game.g : left }); };
 
 let game: Game | null = null, view: MapView | null = null, arena: Arena | null = null, mind: Mind | null = null;
 let sel: HeroId | null = null, cursor = -1, way: Way | null = null, goals: Partial<Record<HeroId, number>> = {};
@@ -483,6 +487,7 @@ function drawTitle(): void {
   const note = el('span', '', notes[hard]); note.id = 'hardnote';
   const start = button(left ? 'quiet' : 'go', 'start', () => { if (left && !sure) { sure = true; drawTitle(); return; } begin(); }, say(left && sure ? T.yes : T.start)), more = left ? button('go', 'resume', () => open(new Game(left!)), say(T.resume)) : null;
   first(more ?? start);
+  start.id = 'start';
   fill($('title'), langs, el('h1', '', say(T.title)), el('p', '', left && sure ? say(T.sure) : say(T.lead)), heroes, el('div', 'row', el('div', 'seg', ...names.map((n, i) => button(i === hard ? 'on' : '', `hard-${i}`, () => { hard = i; sound.play('pick'); drawTitle(); }, n))), note), el('div', 'row', more, start, button('quiet', 'how', () => how(), say(T.how)), page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
 }
 function how(): void { fill($('paused'), el('h2', '', say(T.how)), el('div', 'rules', ...RULES.map(([a, b]) => el('div', '', el('h3', '', say(a)), el('p', '', say(b)))), el('div', '', el('h3', '', say(T.title)), el('p', '', pad.active ? pad.fill(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.mapTouch : T.mapKeys)), el('p', '', pad.active ? pad.fill(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.fightTouch : T.fightKeys)))), first(button('go', 'close', () => { if (game) pause(); else $('paused').hidden = true; }, say(T.close)))); show('paused'); }
@@ -497,6 +502,7 @@ function finish(won: boolean): void {
   $('sheet').hidden = $('ask').hidden = true; screen = null; $('side').hidden = $('army').hidden = true;
   const g = game!.g;
   fill($('done'), face(g.heroes.find((h) => h.side === g.human)?.id ?? 'badger'), el('h2', '', say(won ? T.won : T.lost)), el('p', '', say(won ? T.wonLead : T.lostLead, g.won || g.day)), el('div', 'row', first(button('go', 'anew', home, say(T.anew))), page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
+  pay.prize(value.prize(g)); pay.show($('done').querySelector('p')!);
   show('done'); sound.play(won ? 'won' : 'lost');
 }
 function home(): void {
@@ -509,6 +515,7 @@ function home(): void {
   drawTitle(); show('title');
 }
 function open(g: Game): void {
+  pay.begin(EFFORTS[g.g.hard], value.made(g.g));
   game = g; view = new MapView(g); left = null; news = []; goals = {}; whereAt = {}; arena = null; mind = new Mind((1 - g.g.human) as Side); still = 0; sure = false; days = Math.max(days, 1);
   sound.wake();
   $('title').hidden = $('done').hidden = true; $('bar').hidden = false;
