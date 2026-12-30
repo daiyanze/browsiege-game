@@ -318,6 +318,9 @@ if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [pro
   check(`${says}: who sits with a drink is seen so`, await c.waitForFunction(([x, z]) => { const h = window.__hall, f = [...h.friends.values()].find((o) => o.tint === 1); return f && !f.moves && f.cup === 2 && Math.hypot(f.x - x, f.z - z) < 0.09; }, spot).then(() => true, () => false));
   check(`${says}: and nobody else can have that seat`, await c.evaluate(([x, z]) => { const h = window.__hall; h.stand('sofa'); h.sit([x, z]); const s = h.seat, ok = s && Math.hypot(s.x - x, s.z - z) > 0.5; h.rise(); h.stand('exit'); return ok; }, spot));
   await b.bringToFront();
+  const flies = c.waitForFunction(() => [...window.__hall.friends.values()].find((o) => o.tint === 1)?.y > 0.8, null, { timeout: 8000 }).then(() => true, () => false);
+  await a.evaluate(() => window.__hall.stand('exit')); await a.bringToFront(); await a.keyboard.press('Space');
+  check(`${says}: a jump is seen by the others`, await flies);
   await b.evaluate(() => { location.hash = 'pool'; });
   await a.bringToFront();
   check(`${says}: one sees what the others play`, await until(a, three.replace('Bob', 'Bob (playing Empty Trash)')), await names(a));
