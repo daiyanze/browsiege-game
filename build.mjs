@@ -260,7 +260,7 @@ if (process.argv.includes('--lobby')) {
 const site = process.argv.includes('--site');
 if (site || process.argv.includes('--app')) {
   const { makeApp } = await import('./app/tools/web.mjs');
-  console.log('built', await makeApp({ site, level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack, pool: makePool, patience: makePatience } }));
+  console.log('built', await makeApp({ site, level, make }));
   process.exit();
 }
 await makeExtension('dist/extension', true);
