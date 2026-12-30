@@ -243,9 +243,10 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const acts = await page.evaluate(() => {
       const g = poker.game, all = [], act = (p, a) => { scenes.length = 0; if (p < 0) g.next(); else g.act(p, a); poker.redraw(p < 0); all.push(scenes.filter((x) => !x.includes('peek')).join()); for (let i = 0; i < 60; i++) poker.scene.tick(0.05); };
       act(0, { do: 'raise', to: 300 }); act(1, { do: 'fold' }); act(2, { do: 'call' }); act(3, { do: 'fold' }); act(4, { do: 'fold' }); act(-1); act(0, { do: 'call' }); act(2, { do: 'raise', to: 1700 }); act(0, { do: 'call' }); act(-1);
-      return { all, busy: poker.scene.busy };
+      return { all, busy: poker.scene.busy, longest: poker.scene.longest };
     });
     check('the animals do what is done', acts.all.join(' / ') === '0 bet / 1 fold / 2 bet / 3 fold / 4 fold / 5 turn / 0 check / 2 all / 0 all / 5 turn,2 show' && !acts.busy, acts.all.join(' / '));
+    check('and no arm is long', acts.longest > 8 && acts.longest < 30, acts.longest.toFixed(1));
     await page.reload();
     check('and the look is kept', await page.evaluate(() => poker.look.cloth === 'red' && poker.look.wood === 'maple' && !poker.look.tilt));
     await page.click('#start');

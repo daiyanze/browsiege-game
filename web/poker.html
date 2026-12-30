@@ -46,13 +46,14 @@ a.plain{display:inline-grid;place-items:center;text-decoration:none;color:inheri
 #table{grid-area:table;position:relative;container-type:size;overflow:hidden}
 #under,#over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#over{z-index:3}
 /* Only its place, its corners and the width of its frame count: scene.ts draws it. */
-#felt{position:absolute;inset:calc(1.5cqh + var(--a) - 4px) 13.5cqw 2.5cqh;border:clamp(18px,4.6cqh,34px) solid;border-radius:36cqh;visibility:hidden}
+#felt{position:absolute;inset:calc(1.5cqh + var(--a) - 4px) 13cqw 2.5cqh;border:clamp(18px,4.6cqh,34px) solid;border-radius:36cqh;visibility:hidden}
 #felt,.seat,#middle,#me{--a:clamp(60px,18cqh,124px)}
 .seat{--c:clamp(30px,5cqh,42px);position:absolute;width:clamp(130px,15cqw,180px);display:grid;justify-items:center;gap:5px;translate:-50% 0}
 .body{position:relative;width:calc(var(--a)*1.05);height:var(--a)}.body .fan{--c:max(21px,var(--a)*.31);position:absolute;left:50%;bottom:-4px;translate:-50% 0;z-index:2}
-.spot{position:absolute;left:50%;top:calc(100% + 24px);width:1px;height:1px}#s3 .spot{left:calc(100% + 4px);top:calc(100% - 10px)}#s1 .spot{left:calc(100% + 26px);top:62%}#s5 .spot{left:-26px;top:62%}
+.spot{position:absolute;left:50%;top:calc(100% + 24px);width:1px;height:1px}#s3 .spot{left:calc(100% + 4px);top:calc(100% - 10px)}#s1 .spot{left:calc(100% + 20px);top:50%}#s5 .spot{left:-20px;top:50%}#s2 .spot{left:calc(100% + 4px);top:62%}#s4 .spot{left:-4px;top:62%}
 .flip .card{animation:flip .5s ease-out backwards}.flip .card+.card{animation-delay:.12s}.flip .card::after,.fresh::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--hot);box-shadow:inset 0 0 0 calc(var(--c)*.1) var(--paper);opacity:0;animation:cover .5s linear backwards}.flip .card+.card::after{animation-delay:.12s}
-#s1{left:9.5cqw;top:38cqh}#s2{left:27cqw;top:1.5cqh}#s3{left:50cqw;top:1.5cqh}#s4{left:73cqw;top:1.5cqh}#s5{left:90.5cqw;top:38cqh}
+/* Around the table: scene.ts finds its edge at --x or --y. */
+#s1,#s5{--y:69}#s2{--x:18}#s3{left:50cqw;top:1.5cqh}#s4{--x:82}
 .who{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;min-width:104px;max-width:100%;padding:1px 14px 2px;border-radius:13px;background:var(--deep);line-height:1.25;box-shadow:0 0 0 2px var(--ink)}
 .who>div{display:grid;justify-items:center}
 .who b{font-size:17px;white-space:nowrap}.who .coins{font-size:16px}
@@ -76,7 +77,7 @@ em.new{animation:pop .18s ease-out}
 #say{min-height:1.45em;font-size:17px;font-weight:800;text-align:center;text-wrap:balance;text-shadow:0 1px 3px #000}
 #say.win div{padding:1px 14px;border-radius:10px;background:var(--ink)}#say.win div+div{margin-top:3px}
 @keyframes pop{from{scale:.7;opacity:0}}
-@keyframes flip{from{transform:perspective(500px) translateY(-14px) rotateY(180deg)}}
+@keyframes flip{from{opacity:0;transform:perspective(500px) rotateY(180deg)}1%{opacity:1}}
 @keyframes cover{0%,50%{opacity:1}51%,to{opacity:0}}
 @keyframes rise{from{translate:0 50px;opacity:0}}
 /* ---- my side ---- */
@@ -139,7 +140,7 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 .ranks .pip,.ranks .card>img{display:none}.ranks .card>b{left:0;right:0;text-align:center;font-size:18px;letter-spacing:-.05em}.ranks .card>.tiny{left:29%;top:51%;width:42%}
 .foe{display:flex;align-items:center;gap:12px;margin-top:6px}.foe img{width:44px;height:51px;image-rendering:pixelated;flex:none}.foe b{color:var(--sun)}
 @media(max-width:1100px){#four button{min-width:0;padding:0 14px}#size{width:min(320px,30vw)}}
-@media(orientation:portrait) and (max-width:1000px){#acts{flex-direction:column}#size{width:min(520px,100%)}.who b.long{font-size:15px}}
+@media(orientation:portrait) and (max-width:1000px){#s1 em:has(.coins){justify-self:start}#s5 em:has(.coins){justify-self:end}#acts{flex-direction:column}#size{width:min(520px,100%)}.who b.long{font-size:15px}}
 @media(max-height:560px){.page{gap:10px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#show{display:none}.big{min-height:46px;font-size:18px}}
 /* ---- phones lying down: the buttons stand on the right, under the thumb ---- */
 @media(orientation:landscape) and (max-height:500px){
@@ -151,7 +152,7 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 html:lang(de) #four button,html:lang(fr) #four button,html:lang(pt) #four button{font-size:13px;letter-spacing:-.02em}#four .coins{font-size:14px}#b-go{width:100%;min-width:0;height:107px;font-size:17px;white-space:normal}#four kbd{position:absolute;right:3px;top:3px;font-size:11px}
 #felt,.seat,#middle,#me{--a:clamp(34px,16cqh,62px)}#felt{inset:calc(2cqh + var(--a) - 4px) 10cqw 2cqh;border-width:15px}
 .seat{--c:25px;width:clamp(96px,23cqw,132px);gap:2px}
-#s1{left:12cqw;top:40cqh}#s2{left:14cqw;top:2cqh}#s3{left:50cqw;top:1.5cqh}#s4{left:86cqw;top:2cqh}#s5{left:88cqw;top:40cqh}#s3{grid-template-columns:auto auto;align-content:start;justify-content:center;width:auto;gap:2px 5px}#s3 .body{grid-row:1/3}#s3 em{align-self:start}#s3 .who{align-self:end}#s3 .spot{left:calc(var(--a)*-.35);top:80%}#s1 .spot{left:100%;top:55%}#s5 .spot{left:0;top:55%}#s2 .spot{left:100%;top:16%}#s4 .spot{left:0;top:16%}#s2 em{justify-self:start}#s4 em{justify-self:end}
+#s1,#s5{--y:63}#s2{--x:15}#s2 em,#s4 em{position:absolute;bottom:calc(100% - 3px);left:50%;translate:-50% 0;white-space:nowrap}#s1 em,#s5 em{position:absolute;bottom:4px;white-space:nowrap}#s1 em{left:calc(50% + 40px)}#s5 em{right:calc(50% + 40px)}#s3{left:50cqw;top:1.5cqh}#s4{--x:85}#s3{grid-template-columns:auto auto;align-content:start;justify-content:center;width:auto;gap:2px 5px}#s3 .body{grid-row:1/3}#s3 em{align-self:start}#s3 .who{align-self:end}#s3 .spot{left:calc(var(--a)*-.35);top:80%}#s1 .spot{left:calc(100% + 14px);top:34%}#s5 .spot{left:-14px;top:34%}#s2 .spot{left:100%;top:16%}#s4 .spot{left:0;top:16%}#s2 em{justify-self:start}#s4 em{justify-self:end}
 .who{min-width:70px;padding:0 9px;border-radius:9px;line-height:1.2}.who b{font-size:13px}.who .coins{font-size:13px}.seat em,#mine em{font-size:12px;padding:0 7px;border-radius:7px;gap:.35em}
 .who b.long{font-size:11.500px;letter-spacing:-.04em}#s1 em:has(.coins){justify-self:start}#s5 em:has(.coins){justify-self:end}
 .who>u,#mine u{width:20px;height:20px;font-size:12px}.who>u{left:-4px;bottom:-6px}
@@ -167,13 +168,13 @@ html:lang(de) #four button,html:lang(fr) #four button,html:lang(pt) #four button
 /* ---- upright: three above, two beside my cards ---- */
 @media(orientation:portrait) and (max-width:700px){
 #bar{padding-left:10px;gap:7px;font-size:13.500px;letter-spacing:-.01em}#view{min-width:40px}#pause{width:42px}#bar b{display:none}#no{color:#fff;font-weight:900}#up{font-size:12.500px;padding:1px 6px}#s1 em:has(.coins),#s2 em:has(.coins){justify-self:start}#s5 em:has(.coins),#s4 em:has(.coins){justify-self:end}
-#felt,.seat,#middle,#me{--a:clamp(36px,calc((100cqh - 392px)*.26 + 38px),84px)}#felt{inset:calc(var(--a) + 4px) 7px 5px;border-width:15px;border-radius:110px}
+#felt,.seat,#middle,#me{--a:clamp(36px,calc((100cqh - 392px)*.26 + 38px),84px)}#felt{inset:calc(var(--a) + 4px) 5cqw 5px;border-width:15px;border-radius:150px}
 .seat{--c:29px;width:min(30cqw,132px);gap:3px}
-#s2,#s4{top:max(8px,min(100cqh - 450px,26px))}#s2{left:16.5cqw}#s3{left:50cqw;top:8px}#s4{left:83.5cqw}
+#s2,#s4{top:max(8px,min(100cqh - 450px,26px))}#s2,#s4{--x:0}#s1,#s5{--y:0}#s2{left:16.5cqw}#s3{left:50cqw;top:8px}#s4{left:83.5cqw}
 #s1,#s5{top:auto;bottom:3px;align-content:start;grid-auto-rows:min-content;min-height:calc(var(--a) + 60px)}#s1{left:16.5cqw}#s5{left:83.5cqw}.spot{top:calc(100% + 16px)}#s1 .spot{left:50%;top:-54px}#s5 .spot{left:50%;top:-54px}
 .who{min-width:84px;padding:0 8px 1px;border-radius:10px;line-height:1.2}.who b{font-size:14px}.who b.long{font-size:12.500px;letter-spacing:-.04em}.who .coins{font-size:13.500px}
 .seat em,#mine em{font-size:12.500px;padding:0 7px;border-radius:8px;gap:.35em;line-height:1.55}.who>u,#mine u{width:21px;height:21px;font-size:13px}.who>u{left:-3px;bottom:-7px}
-#middle{top:calc(var(--a) + 66px + max(0px,min(100cqh - 450px,60px))*.6);width:100cqw;gap:7px;--c:min(16cqw,14.500cqh,76px)}#pot{font-size:17px}#say{font-size:15.500px;padding:0 8px}
+#middle{top:calc(var(--a) + 66px + max(0px,min(100cqh - 450px,60px))*.6);width:100cqw;gap:7px;--c:min(15cqw,14.500cqh,76px)}#pot{font-size:17px}#say{font-size:15.500px;padding:0 8px}
 #me{bottom:4px;grid-template:"help" auto "hand" auto "mine" auto/auto;gap:5px;width:auto;justify-items:center}#help{grid-area:auto;left:50%;translate:-50% 0;justify-self:center;display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px;width:max-content;max-width:92cqw;font-size:13.500px;padding:3px 11px;position:absolute;bottom:calc(var(--a) + 66px)}.odds b{font-size:15px}
 #hand{grid-area:hand;gap:4px;--c:min(15.500cqw,15cqh,78px)}#mine{grid-area:mine;justify-self:center;display:flex;gap:5px}#stack{font-size:16px;padding:1px 9px}#mine em{display:none}
 #acts{flex-direction:column;gap:8px;padding:8px 8px calc(10px + var(--b))}
