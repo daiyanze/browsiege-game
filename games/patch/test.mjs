@@ -215,6 +215,7 @@ async function play(page, name, hand, ms) {
   await hand.press('#ask button[data-first]');
   await page.waitForSelector('#done:not([hidden]), #ask:not([hidden])', { timeout: 9000 });
   check(`${name}: the other town falls and the game is won`, await does(() => patch.game.g.over === 0 && !document.getElementById('done').hidden));
+  check(`${name}: the scoreboard hears of it`, await does(() => { const r = JSON.parse(localStorage.getItem('scores')).rounds; return r.length === 1 && r[0].g === 'patch' && r[0].r === 'won' && r[0].h === 'badger'; }));
   await hand.press('#done button[data-first]');
   check(`${name}: and one is back at the title`, await page.isVisible('#title') && !(await page.isVisible('[data-k=resume]')));
   check(`${name}: nothing went wrong`, !errors.length, errors.slice(0, 2).join(' | '));

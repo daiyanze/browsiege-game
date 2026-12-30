@@ -11,6 +11,7 @@ import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
 import { Sound } from './sound';
+import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
@@ -222,6 +223,7 @@ function board(): void {
   e.innerHTML = `<p>${S.maps[chosen.map][0]} · ${S.round(s.round)}</p>${team(0)}${team(1)}`;
 }
 function finish(): void {
+  scored({ g: 'unpack', r: sim.s.score[0] > sim.s.score[1] ? 'won' : 'lost', u: 'score', n: [sim.s.score[0], sim.s.score[1]] });
   state = 'done';
   document.exitPointerLock?.();
   const [a, b] = sim.s.score, done = $('done');

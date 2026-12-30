@@ -6,6 +6,7 @@ import { Stage, TEAMS, load, picture } from './render';
 import { Sim, beyond, idle, lineup, type Input } from './sim';
 import { sound } from './sound';
 import { STATS, T, type Now } from './words';
+import { scored } from '../../../shared/content/scores';
 import * as wage from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -137,6 +138,7 @@ function choose(h: HeroId): void {
   }));
 }
 function finish(): void {
+  scored({ g: 'hoops', r: sim.s.winner === 0 ? 'won' : 'lost', u: 'score', n: [sim.s.score[0], sim.s.score[1]], s: sim.s.tick / HZ, h: hero });
   const s = sim.s;
   const won = s.winner === 0;
   $('done').dataset.end = won ? 'won' : 'lost';

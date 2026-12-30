@@ -203,6 +203,7 @@ async function keys() {
     check('the other set of keys works', (await mine(p)).tried === 2 && await p.locator('#keys kbd').first().textContent() === 'J');
     await p.evaluate(() => { const s = hoops.sim.s; Object.assign(s, { phase: 'live', left: 3, score: [9, 3] }); s.ball.held = hoops.me; s.players[hoops.me].act.do = 'free'; });
     await p.waitForSelector('#done:not([hidden])', { timeout: 8000 });
+    { const r = await p.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'hoops' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     check('the end shows six players', await p.locator('#table tr').count() === 7 && (await p.textContent('#final')).startsWith('9'));
     await p.click('#again');
     check('and another game starts', await p.evaluate(() => hoops.mode === 'play' && hoops.sim.s.score[0] === 0));

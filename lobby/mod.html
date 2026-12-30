@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Popup Tide</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>html,body{height:100%;margin:0;background:#0b0f1a;overflow:hidden}#stage{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#note{position:fixed;inset:auto 0 0;z-index:2;background:#ffd23f;color:#1d0f22;padding:14px 20px;display:flex;gap:16px;justify-content:space-between;align-items:center;font:600 15px/1.4 system-ui,sans-serif}#note[hidden]{display:none}#note pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}#note button{min-height:44px;min-width:60px;border:0;background:#1d0f22;color:#fff;font:inherit}</style>
+</head>
+<body>
+<div id="stage"></div><div id="note" role="alert" hidden><pre></pre><button>OK</button></div>
+<script src="mods.js"></script>
+<script src="arcade.js"></script>
+<script>{
+// The popup tide with a mod, for the lobby. Its address says which one; a file of the player's own comes from the lobby.
+const id = location.hash.slice(1), ours = BROWSIEGE_MODS.find((m) => m.id === id), own = id === 'own' ? parent.lobbyMod : null, note = document.getElementById('note');
+const mod = ours ? { text: ours.text, script: ours.script, key: `${ours.id}@${ours.version}` } : own;
+let game = null;
+const leave = () => { game?.stop(); game = null; parent.postMessage({ lobby: 'back' }, '*'); };
+const say = (text, then) => { note.hidden = false; note.firstChild.textContent = text; note.lastChild.onclick = () => { note.hidden = true; then?.(); }; note.lastChild.focus(); };
+const go = (before) => { game = BrowsiegeArcade.play(document.getElementById('stage'), { mod: mod ?? undefined, before, onExit: leave, onError(text, fatal) { if (fatal) game?.stop(); say(text, fatal && leave); } }); };
+// How loud it is and which keys walk is set in the lobby, and the frame of a mod cannot look there.
+let set = {};
+try { const { games, buzz, keys } = JSON.parse(localStorage.lobby); set = { games, buzz, keys }; } catch { /* As it comes. */ }
+fetch('tune.js').then((r) => (r.ok ? r.text() : '')).catch(() => '').then((tune) => go(tune && `lobbyTuned=${JSON.stringify(set)};${tune}`));
+}</script>
+</body>
+</html>

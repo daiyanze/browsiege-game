@@ -8,6 +8,7 @@ import { near } from './hex';
 import { BUILDS, BUILD_IDS, CAPS, EXTS, FORCE, HEROES, HERO_COST, KEYS, KEY_IDS, MINE, MOST_HEROES, RES, SKILL, SLOTS, TOWNS, TRADE, UNITS, need, statsOf, type BuildId, type Cost, type ExtId, type HeroId, type KeyId, type Res, type SkillId, type Stat, type UnitId } from './data';
 import { MapView, type Way } from './mapview';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
+import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Game, count, empty, fits, newGame, powerOf, type Fight, type GameState, type Hero, type News, type Order, type Spot } from './rules';
 import { sound } from './sound';
@@ -493,15 +494,17 @@ function drawTitle(): void {
 function how(): void { fill($('paused'), el('h2', '', say(T.how)), el('div', 'rules', ...RULES.map(([a, b]) => el('div', '', el('h3', '', say(a)), el('p', '', say(b)))), el('div', '', el('h3', '', say(T.title)), el('p', '', pad.active ? pad.fill(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.mapTouch : T.mapKeys)), el('p', '', pad.active ? pad.fill(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.fightTouch : T.fightKeys)))), first(button('go', 'close', () => { if (game) pause(); else $('paused').hidden = true; }, say(T.close)))); show('paused'); }
 function pause(): void {
   if (!game || game.g.over >= 0) return;
-  fill($('paused'), el('h2', '', say(T.pause)), el('div', 'list', first(button('go', 'goon', goOn, say(T.goOn))), button('quiet', 'how', how, say(T.how)), button('quiet', 'mute', () => { sound.muted = !sound.muted; save(); pause(); }, say(sound.muted ? T.unmute : T.mute)), button('quiet', 'home', home, say(T.home)), page.dataset.hall ? button('quiet', 'hall', () => { save(); location.href = page.dataset.hall!; }, say(T.hall)) : null, button('quiet', 'giveup', () => { if (!sure) { sure = true; pause(); return; } left = null; game!.g.over = (1 - human()) as Side; game!.g.won = game!.g.day; sure = false; $('paused').hidden = true; leaveFight(); news = []; finish(false); }, say(sure ? T.yes : T.giveUp).replace(say(T.yes), `${say(T.giveUp)} ?`))));
+  fill($('paused'), el('h2', '', say(T.pause)), el('div', 'list', first(button('go', 'goon', goOn, say(T.goOn))), button('quiet', 'how', how, say(T.how)), button('quiet', 'mute', () => { sound.muted = !sound.muted; save(); pause(); }, say(sound.muted ? T.unmute : T.mute)), button('quiet', 'home', home, say(T.home)), page.dataset.hall ? button('quiet', 'hall', () => { save(); location.href = page.dataset.hall!; }, say(T.hall)) : null, button('quiet', 'giveup', () => { if (!sure) { sure = true; pause(); return; } left = null; game!.g.over = (1 - human()) as Side; game!.g.won = game!.g.day; sure = false; $('paused').hidden = true; leaveFight(); news = []; finish(false, true); }, say(sure ? T.yes : T.giveUp).replace(say(T.yes), `${say(T.giveUp)} ?`))));
   show('paused');
 }
 function goOn(): void { $('paused').hidden = true; sure = false; }
-function finish(won: boolean): void {
+/** `early`: given up, which is no round for the scoreboard. */
+function finish(won: boolean, early = false): void {
   left = null; save();
   $('sheet').hidden = $('ask').hidden = true; screen = null; $('side').hidden = $('army').hidden = true;
   const g = game!.g;
   fill($('done'), face(g.heroes.find((h) => h.side === g.human)?.id ?? 'badger'), el('h2', '', say(won ? T.won : T.lost)), el('p', '', say(won ? T.wonLead : T.lostLead, g.won || g.day)), el('div', 'row', first(button('go', 'anew', home, say(T.anew))), page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
+  if (!early) scored({ g: 'patch', r: won ? 'won' : 'lost', m: ['easy', 'normal', 'hard'][g.hard], h: g.heroes.find((h) => h.side === g.human)?.id });
   pay.prize(value.prize(g)); pay.show($('done').querySelector('p')!);
   show('done'); sound.play(won ? 'won' : 'lost');
 }

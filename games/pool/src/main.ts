@@ -12,6 +12,7 @@ import { Match, YELLOW, groupOf, type Option } from './rules';
 import { hush, sound, table as real, wake } from './sound';
 import { PAINT, RED, SNOOKER, View, type Guide } from './view';
 import { T, nameOf } from './words';
+import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -487,6 +488,7 @@ function take(o: Option): void {
   ready();
 }
 function finish(): void {
+  scored({ g: 'pool', r: set.two ? 'done' : match.s.winner === 0 ? 'won' : 'lost', u: 'score', n: [match.s.frames[0], match.s.frames[1]], h: heroes[0] });
   const { s } = match, won = s.winner === 0;
   $('result').textContent = set.two ? T.wins(title(s.winner)) : won ? T.youWin : T.youLose;
   $('winner').replaceChildren(face(heroes[s.winner]));

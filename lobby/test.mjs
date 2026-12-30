@@ -1,0 +1,940 @@
+// bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
+// back. `look`, `title`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, so
+// that several can run side by side. `together` also goes through the pairing service itself if MEET names one that is running.
+import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { extname } from 'node:path';
+import { plug } from '../test/gamepad.mjs';
+import { listGames } from './build.mjs';
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const GAMES = listGames(), [only, from = 0, to = 99] = process.argv.slice(2);
+let fails = 0;
+const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
+const part = (name) => !only || only === name;
+const server = createServer((q, r) => {
+  const p = q.url === '/' ? '/index.html' : q.url.split('?')[0];
+  try { const b = readFileSync(`dist/lobby${p}`); r.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
+}).listen(0);
+const URL = `http://localhost:${server.address().port}/`;
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const PHONE = 'iPhone 13', WIDE = 'iPhone 13 landscape', DESK = { viewport: { width: 1366, height: 768 } };
+/** Opens the lobby and goes into its hall, or with `to` to 'title' or to the 'list' of all games. */
+async function open(device, locale = 'en-US', before = async () => {}, { to = 'list', kept = { hero: 'badger', name: 'Tester', tint: 1 } } = {}) {
+  const page = await (await browser.newContext({ ...(devices[device] ?? device), locale })).newPage();
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', (e) => check(`${page.url()} has no errors`, false, process.env.STACK ? e.stack : e.message));
+  const more = await before(page);
+  if (kept) await page.addInitScript((k) => { try { localStorage.lobby ??= JSON.stringify(k); } catch { /* The frame of a mod. */ } }, kept);
+  await page.goto(URL);
+  if (to === 'hall') { await ready(page); await press(page, '#enter', '#solo'); await page.waitForSelector('#hallway:not([hidden])'); }
+  if (to === 'list') { await press(page, '#all'); await page.waitForSelector('#shelf:not([hidden])'); }
+  return { page, more };
+}
+const ready = (page) => page.waitForFunction(() => !!window.__hall, null, { timeout: 30000 });
+const press = (page, ...ids) => page.evaluate((all) => { for (const i of all) document.querySelector(i).click(); }, ids);
+/** A browser that cannot draw the hall. */
+const NO_GL = () => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : was.call(this, k, ...a); }; };
+const focus = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.dataset.hero || document.activeElement.textContent);
+const kept = (page) => page.evaluate(() => JSON.parse(localStorage.lobby));
+const inGame = (page, id) => page.waitForFunction((i) => { const f = document.querySelector('iframe'); return f?.contentWindow?.location.pathname.endsWith(`/${i}.html`) && document.getElementById('wait').hidden; }, id);
+const inList = (page) => page.waitForFunction(() => !document.querySelector('iframe') && !document.getElementById('shelf').hidden && !document.getElementById('shelf').inert);
+/** Leafs to the page that a game is on. */
+const leaf = (page, id) => page.evaluate((i) => { const e = document.getElementById(`go-${i}`), p = document.querySelector('#shelf'); for (let n = 0; n < 40 && !p.querySelector('.less').disabled; n++) p.querySelector('.less').click(); for (let n = 0; n < 40 && e.hidden; n++) p.querySelector('.more').click(); }, id);
+/** What a key does shows with the next picture. */
+const shows = (page, what, state = 'visible') => page.waitForSelector(what, { state, timeout: 4000 }).then(() => true, () => false);
+
+if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-DE'], ['iPhone 13', 'fr-FR'], ['iPhone SE', 'pt-BR'], [WIDE, 'en-US'], [WIDE, 'de-DE'], [WIDE, 'fr-FR'], [DESK, 'fr-FR'], ['iPad Mini', 'pt-BR']].slice(+from, +to).map(async ([device, locale]) => {
+  const { page } = await open(device, locale, undefined, { to: 'title', kept: { hero: 'badger', name: 'WWWWWWWWWWWW', tint: 1 } }), name = `${locale} ${device.viewport ? 'computer' : device}`;
+  /** Words that are cut off, things that need scrolling, and buttons that are small, covered or outside of the screen. */
+  const wrong = () => page.evaluate(() => {
+    const out = [], root = ['plan', 'board', 'drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
+    const say = (e) => e.id || e.getAttribute('aria-label') || e.textContent;
+    for (const e of root.querySelectorAll('b,h1,h2,span,button,p,div')) {
+      if (!on(e) || e.closest('#heads, svg')) continue;
+      if (e.id !== 'self' && !e.closest('#self') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && e.clientWidth) out.push(`cut: ${root.id} ${say(e)}`);
+      if (e.matches('.tiles > *, .tiles b, #info div, .tiles, #rows, .mid, #under') && e.scrollHeight > e.clientHeight + 1) out.push(`too high: ${root.id} ${say(e)}`);
+    }
+    const all = [...root.querySelectorAll('button, .tiles a, input:not([type=file])')].filter(on);
+    for (const e of all) {
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y);
+      if (!e.closest('.tints') && (r.width < 42 || r.height < 42)) out.push(`small: ${root.id} ${say(e)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      if (r.width < 34 || r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`outside: ${root.id} ${say(e)}`);
+      if (at && !e.contains(at) && !e.disabled && document.getElementById('toast').hidden) out.push(`covered: ${root.id} ${say(e)} by ${at.id || at.className}`);
+    }
+    return out;
+  });
+  const bad = [], look = async (what) => { await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); for (const w of await wrong()) bad.push(`${what} ${w}`); }, told = (what) => { check(`${name}: ${what}`, !bad.length, [...new Set(bad)].slice(0, 8).join(' | ')); bad.length = 0; };
+  await look('title');
+  await press(page, '#scores'); await look('an empty scoreboard'); await press(page, '#boardShut');
+  await page.evaluate(([ids, rounds]) => { localStorage.scores = JSON.stringify({ rounds, totals: Object.fromEntries(ids.map((g, i) => [g, { n: 188, w: 88, l: i % 3 ? 88 : 0, d: i % 4 ? 0 : 12, row: 1, top: i % 2 ? 1 : 12, best: {} }])) }); }, [GAMES.map((g) => g.id), GAMES.map((g, i) => ({ g: g.id, t: 1.7e12 + i, r: ['won', 'lost', 'draw', 'done'][i % 4], u: ['place', 'points', 'wave', 'moves', 'score', 'level', 'time'][i % 7], n: i % 7 === 1 ? [123456] : [24, 24], s: 3599, h: 'croc' }))]);
+  for (const way of ['All', 'Log']) { await press(page, '#scores', `#board${way}`); do await look(`scoreboard ${way} ${await page.locator('#board .dots').getAttribute('aria-label')}`); while (await page.evaluate(() => { const b = document.querySelector('#board .more'); if (b.disabled || b.hidden) return false; b.click(); return true; })); await press(page, '#boardShut'); }
+  await press(page, '#scores', '#board .tiles button'); await look('one game on the scoreboard'); await press(page, '#boardShut');
+  await press(page, '#enter'); await look('modes');
+  await press(page, '#multi'); await look('party');
+  for (const why of ['tabsOnly', 'unreachable']) if (why === 'unreachable') { await page.keyboard.type('zzzz'); await page.waitForTimeout(1700); await look('no such room'); }
+  await press(page, '#party .back', '#modes .back');
+  told('the title and the way in fit');
+  await press(page, '#settings');
+  for (let i = 1; i <= 4; i++) { await press(page, `#tabs > :nth-child(${i})`); await look(`settings ${i}`); }
+  await press(page, '#tabs > :nth-child(1)', '#beast');
+  const faces = await page.evaluate(() => { const seen = new Set(); for (let n = 0; n < 40; n++) { for (const b of document.querySelectorAll('#list button:not([hidden])')) seen.add(b.dataset.hero); const m = document.querySelector('#cast .more'); if (m.disabled) break; m.click(); } return seen.size; });
+  await look('animals'); await press(page, '#cast .less'); await look('animals');
+  await press(page, '#shut', '#done');
+  told('the settings and the animals fit'); check(`${name}: all 72 animals can be leafed to`, faces === 72, faces);
+  // Every page of the list, in every category.
+  let seen = 0;
+  for (const id of ['#all', '#mods']) {
+    await press(page, id);
+    for (let k = 1; k <= (id === '#all' ? 4 : 1); k++) {
+      if (id === '#all') await press(page, `#kinds > :nth-child(${k})`);
+      for (let n = 0; n < 40; n++) {
+        for (const x of await page.locator('#games > :not([hidden])').all()) { await x.evaluate((e) => e.focus()); await look(`${id} ${k} page ${n + 1}`); if (id === '#all' && k === 1) seen++; }
+        if (await page.locator('#shelf .more').isDisabled() || !(await page.locator('#shelf .more').isVisible())) break;
+        await press(page, '#shelf .more');
+      }
+    }
+    await press(page, '#shelf .back');
+  }
+  told('the list and the mods fit'); check(`${name}: every game is on one page`, seen === GAMES.length + 1, seen);
+  // The cards in the hall, at every place.
+  await ready(page);
+  await press(page, '#enter', '#solo');
+  await look('hall');
+  await page.evaluate(() => document.querySelector('#mini').click()); await look('the map'); await press(page, '#planShut');
+  for (const id of [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'scores', 'bar', 'sofa', 'sofa2', 'exit']) {
+    await page.evaluate((i) => window.__hall.stand(i), id);
+    await page.waitForFunction(() => !document.getElementById('sign').hidden);
+    await look(id);
+    const high = await page.evaluate(() => { const r = document.getElementById('sign').getBoundingClientRect(); return r.height / innerHeight; });
+    if (high > 0.34) bad.push(`${id} takes ${high.toFixed(2)} of the height`);
+  }
+  await page.evaluate(() => { localStorage['byte-coins'] = JSON.stringify({ n: 1234567, c: 7654321, day: '', net: 0, next: 1, seats: {} }); window.__hall.stand('bank'); });
+  await page.waitForFunction(() => document.querySelector('#act').textContent === document.querySelector('#trade').textContent);
+  await press(page, '#play'); await look('exchange'); await press(page, '#flip', '#steps > :last-child'); await look('exchange, the other way'); await press(page, '#trade'); await look('exchanged'); await press(page, '#bankShut');
+  await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#act').textContent !== document.querySelector('#trade').textContent);
+  await press(page, '#play'); await look('drinks'); await press(page, '#cups button:nth-child(2)'); await look('a drink in the hand'); await press(page, '#gulp'); await look('a drink drunk');
+  await press(page, '#cog'); await look('settings in the hall'); await press(page, '#done');
+  told('the hall and its cards fit');
+  await press(page, '#cog', '#setTitle', '#quit'); await look('bye'); told('so does the goodbye');
+  await page.context().close();
+}));
+
+if (part('title')) {
+  const jobs = [];
+  jobs.push(async () => { // Somebody who has never been here.
+    const { page } = await open(DESK, 'zh-CN', undefined, { to: 'title', kept: null });
+    check('the first thing is the title, with six things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,全部游戏（单人）,Mod,记分牌,设置,退出' && await page.locator('#hallway').isHidden());
+    const k = await kept(page);
+    check('there is a name already', k.name.length > 1 && k.name.length <= 12, k.name);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+    check('keyboard: the arrows go down the menu', await focus(page) === 'mods', await focus(page));
+    await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    check('keyboard: first it asks alone or together', await shows(page, '#modes') && await focus(page) === 'solo');
+    await page.locator('#modes .name button').click();
+    const other = (await kept(page)).name;
+    check('the dice make another name', other !== k.name && await page.locator('#modes .name input').inputValue() === other, other);
+    await page.locator('#modes .name input').fill('  小  明<b>x</b>1234567');
+    check('a name is at most 12 letters', (await kept(page)).name === '小 明<b>x</b>1' || (await kept(page)).name.length === 12, (await kept(page)).name);
+    await page.locator('#modes .tints button').nth(3).click();
+    await page.locator('#solo').click();
+    await ready(page);
+    await page.waitForFunction(() => document.querySelector('#heads span')?.style.transform);
+    check('in the hall the name is over the head, with P1', (await page.locator('#heads span').innerText()).replace(/\s+/, ' ') === `P1${(await kept(page)).name}` || (await page.locator('#heads b').innerText()) === 'P1', await page.locator('#heads span').innerText());
+    check('in the colour one took', await page.evaluate(() => window.__hall.tint) === 3 && await page.locator('#heads b').evaluate((e) => getComputedStyle(e).color) === 'rgb(95, 208, 104)');
+    check('the bytes and the name are at the top right, and nothing at the left', await page.evaluate(() => { const r = document.getElementById('top').getBoundingClientRect(); return r.right > innerWidth - 50 && r.top < 30 && r.left > innerWidth / 2; }) && await page.locator('#bytes span').first().innerText() === '300');
+    check('the cog has no words', await page.locator('#cog').innerText() === '' && await page.locator('#cog').getAttribute('aria-label') === '设置');
+    await page.keyboard.press('Escape');
+    check('keyboard: Escape opens the settings', await shows(page, '#set'));
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.__hall.stand('mirror'));
+    await page.waitForFunction(() => document.querySelector('#sign b').textContent === '试衣镜');
+    await page.keyboard.press('e');
+    check('the mirror changes the name and the colour too', await shows(page, '#cast .name input') && await shows(page, '#cast .tints'));
+    await page.locator('#cast .tints button').nth(6).click(); await page.locator('#cast input').fill('Neo'); await page.locator('#shut').click();
+    await page.waitForFunction(() => document.querySelector('#heads i').textContent === 'Neo');
+    check('and it shows at once', await page.evaluate(() => window.__hall.tint) === 6 && (await page.locator('#self').innerText()).trim() === 'Neo');
+    await press(page, '#cog', '#setTitle', '#quit');
+    check('leaving says goodbye', await shows(page, '#bye'));
+    await page.context().close();
+  });
+  jobs.push(async () => { // The settings.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'title' });
+    await press(page, '#settings');
+    await page.locator('[data-set=lang] button').last().click();
+    check('settings: the language changes at once', await page.evaluate(() => document.documentElement.lang) === 'fr' && await page.locator('#set h2').innerText() === 'Réglages');
+    await page.locator('[data-set=lang] button').first().click();
+    await press(page, '#tabs > :nth-child(2)');
+    for (let i = 0; i < 6; i++) await page.locator('[data-set=music] button').first().click();
+    for (let i = 0; i < 5; i++) await page.locator('[data-set=gamesLoud] button').first().click();
+    check('settings: how loud things are', (await kept(page)).music === 0 && (await kept(page)).games === 5 && await page.evaluate(() => !window.__band.playing));
+    await page.locator('[data-set=music] button').last().click();
+    check('settings: with music there is a band', await page.evaluate(() => window.__band.playing));
+    await press(page, '#tabs > :nth-child(3)');
+    await page.locator('[data-does=up][data-pad="0"]').click(); await page.keyboard.press('i');
+    await page.locator('[data-does=play][data-pad="0"]').click(); await page.keyboard.press('l');
+    let k = (await kept(page)).keys;
+    check('settings: other keys, and none twice', k.up === 'KeyI' && k.play === 'KeyL' && k.list === 'KeyE', JSON.stringify(k));
+    await page.locator('[data-does=left][data-pad="0"]').click(); await page.keyboard.press('ArrowLeft');
+    check('settings: the arrows stay what they are', (await kept(page)).keys.left === 'KeyA' && await shows(page, '#toast'));
+    await page.keyboard.press('Escape');
+    check('settings: Escape only gives up asking', await page.locator('#set').isVisible());
+    await press(page, '#tabs > :nth-child(4)');
+    await page.locator('[data-set=shadows] button').last().click();
+    await page.locator('[data-set=zoom] button').last().click();
+    await page.locator('[data-set=tags] button').last().click();
+    k = await kept(page);
+    check('settings: the picture', !k.shadows && k.zoom === 'far' && !k.tags);
+    await press(page, '#done', '#enter', '#solo');
+    await ready(page);
+    await page.waitForTimeout(600);
+    check('settings: no names, then', await page.locator('#heads').isHidden());
+    const z = await page.evaluate(() => window.__hall.me.z);
+    await page.keyboard.down('i'); await page.waitForTimeout(600); await page.keyboard.up('i');
+    check('the new key walks in the hall', await page.evaluate(() => window.__hall.me.z) < z - 0.8);
+    // The games know nothing of it, and still do as they are told.
+    await page.evaluate(() => { location.hash = 'escape'; });
+    await inGame(page, 'escape');
+    const inside = await page.evaluate(async () => {
+      const w = document.querySelector('iframe').contentWindow, got = [];
+      w.addEventListener('keydown', (e) => got.push(e.code), true);
+      for (const code of ['KeyI', 'KeyW', 'KeyD']) w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { code, key: code.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
+      const c = new w.OfflineAudioContext(1, 4410, 44100), s = c.createConstantSource(); s.connect(c.destination); s.start();
+      return { got: got.join(), loud: (await c.startRendering()).getChannelData(0)[2000] };
+    });
+    check('in a game that key walks too', inside.got === 'KeyW,KeyI,KeyD', inside.got);
+    check('and a game is as loud as it was set', Math.abs(inside.loud - 0.25) < 0.01, inside.loud);
+    await page.evaluate(() => history.back());
+    await page.waitForFunction(() => !document.querySelector('iframe'));
+    await press(page, '#cog', '#reset');
+    k = await kept(page);
+    check('settings: all of it can be as it was, but for the name', k.keys.up === 'KeyW' && k.shadows && k.games === 10 && k.name === 'Tester');
+    await page.context().close();
+  });
+  jobs.push(async () => { // Mods.
+    const { page } = await open(DESK, 'de-DE', undefined, { to: 'title' });
+    await press(page, '#mods');
+    check('the mods are there', await page.locator('#games > :visible').count() === 4 && await page.locator('#kinds').isHidden());
+    await page.locator('#go-mod-static-coil').click();
+    await inGame(page, 'mod');
+    const field = page.frameLocator('iframe').frameLocator('iframe');
+    check('a mod starts in a frame of its own', await field.locator('body').waitFor({ timeout: 15000 }).then(() => true, () => false) && await page.evaluate(() => document.querySelector('iframe').contentDocument.querySelector('iframe').sandbox.value) === 'allow-scripts');
+    await page.waitForTimeout(1200);
+    check('without complaint', await page.frameLocator('iframe').locator('#note').isHidden(), await page.frameLocator('iframe').locator('#note').innerText().catch(() => ''));
+    await page.evaluate(() => history.back()); await page.waitForTimeout(300);
+    check('one step back only warns', await page.locator('iframe').count() === 1);
+    await page.evaluate(() => history.back());
+    await inList(page);
+    check('the next one leads back to the mods', await focus(page) === 'go-mod-static-coil', await focus(page));
+    await page.setInputFiles('#own', { name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(readFileSync('games/city/mods/double-tide/mod.json', 'utf8').replace('double-tide', 'mine')) });
+    await inGame(page, 'mod'); await page.waitForTimeout(1500);
+    check('a mod of one’s own runs', await page.frameLocator('iframe').locator('#note').isHidden());
+    await page.evaluate(() => { history.back(); setTimeout(() => history.back(), 300); });
+    await inList(page);
+    await page.setInputFiles('#own', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"api":1}') });
+    await inGame(page, 'mod');
+    check('a broken one says what is wrong', await page.frameLocator('iframe').locator('#note').waitFor({ timeout: 8000 }).then(() => true, () => false));
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) jobs.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, kind), { to: 'title' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
+    await pad.press('down', 'down', 'down', 'down');
+    check(`${kind}: the cross goes down the menu`, await focus(page) === 'settings', await focus(page));
+    await pad.press(yes, 'r1', 'r1');
+    check(`${kind}: the shoulders turn the pages of the settings`, await page.locator('#tabs [aria-pressed=true]').innerText() === 'Controls');
+    await page.locator('[data-does=play][data-pad="1"]').focus();
+    await pad.press(yes); await pad.press('r2');
+    check(`${kind}: another button plays`, (await kept(page)).pads.play === 'r2' && await page.locator('[data-does=play][data-pad="1"]').innerText() === (kind === 'switch' ? 'ZR' : 'RT'), JSON.stringify((await kept(page)).pads));
+    await pad.press('l1', 'down');
+    await page.locator('[data-set=music] button').last().focus();
+    await pad.press(yes);
+    check(`${kind}: and one can turn things up`, (await kept(page)).music === 6);
+    await pad.press(no);
+    check(`${kind}: one button goes back`, await page.locator('#set').isHidden() && await focus(page) === 'settings', await focus(page));
+    await page.locator('#enter').focus();
+    await pad.press(yes);
+    await page.locator('#multi').focus(); await pad.press(yes);
+    await page.locator('#pads button').first().focus();
+    await pad.press(yes, 'right', yes);
+    check(`${kind}: a code can be put in with it`, await page.locator('#code').innerText().then((t) => t.replace(/\s/g, '').startsWith('BC')), await page.locator('#code').innerText());
+    await pad.press(no, no);
+    check(`${kind}: and back to the title`, await page.locator('#title').isVisible());
+    await page.context().close();
+  });
+  jobs.push(async () => { // A finger.
+    const { page } = await open(PHONE, 'zh-CN', undefined, { to: 'title' });
+    await page.tap('#settings'); await page.tap('#tabs > :nth-child(4)'); await page.tap('[data-set=calm] button:last-child'); await page.tap('#done');
+    check('phone: a setting', (await kept(page)).calm === true);
+    await page.tap('#enter'); await page.tap('#modes .tints button:nth-child(1)'); await page.tap('#modes .name button'); await page.tap('#solo');
+    await ready(page);
+    await page.tap('#cog');
+    check('phone: the cog opens the settings', await shows(page, '#set'));
+    await page.tap('#setTitle');
+    check('phone: and leads back to the title', await shows(page, '#title'));
+    await page.context().close();
+  });
+  await Promise.all([0, 1, 2].map(async () => { for (let f; (f = jobs.shift());) await f(); }));
+}
+
+if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [process.env.MEET] : [])]) {
+  const context = await browser.newContext({ viewport: { width: 800, height: 500 }, locale: 'en-US' }), says = way === '' ? 'tabs of one browser' : way === 'tabs' ? 'connected' : 'by the service';
+  const enter = async (hero, tint, name) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', (e) => check('no errors', false, e.message));
+    await page.addInitScript(([k, w]) => { localStorage.lobby = JSON.stringify(k); if (w) window.lobbyMeet = w; }, [{ hero, tint, name, shadows: false, look: 'low' }, way]);
+    await page.goto(URL); await ready(page);
+    await press(page, '#enter', '#multi');
+    return page;
+  };
+  const names = (page) => page.evaluate(() => [...document.querySelectorAll('#heads span')].map((e) => `${e.firstChild.textContent} ${e.lastChild.textContent} ${getComputedStyle(e).getPropertyValue('--c')}`).sort().join(' | '));
+  const until = (page, text) => page.waitForFunction((t) => [...document.querySelectorAll('#heads span')].map((e) => `${e.firstChild.textContent} ${e.lastChild.textContent} ${getComputedStyle(e).getPropertyValue('--c')}`).sort().join(' | ') === t, text, { timeout: 8000 }).then(() => true, () => false);
+  const a = await enter('fox', 1, 'Ann');
+  await press(a, '#host');
+  await a.waitForSelector('#room:not([hidden])');
+  const code = await a.locator('#room b').innerText();
+  check(`${says}: a room has a code`, /^[A-Z0-9]{4}$/.test(code), code);
+  const b = await enter('croc', 1, 'Bob');
+  await b.keyboard.type('zzzz');
+  check(`${says}: a wrong code is told`, await b.waitForFunction(() => /no such room/.test(document.getElementById('partySay').textContent)).then(() => true, () => false));
+  await b.keyboard.type(code.toLowerCase());
+  await b.waitForSelector('#room:not([hidden])');
+  const two = 'P1 Ann #4fa3ff | P2 Bob #ffd23f';
+  check(`${says}: the second is P2, with a colour of their own`, await until(b, two), await names(b));
+  await b.evaluate(() => window.__hall.stand('pool'));
+  await b.waitForTimeout(500);
+  await a.bringToFront();
+  check(`${says}: the first sees that too`, await until(a, two), await names(a));
+  const c = await enter('bee', 4, 'Cleo');
+  await c.keyboard.type(code);
+  const three = `${two} | P3 Cleo #b993ff`;
+  check(`${says}: the third is P3`, await until(c, three), await names(c));
+  check(`${says}: and stands among the others where they are`, await c.waitForFunction(() => { const h = window.__hall, f = [...h.friends.values()].find((o) => o.tint === 2), [x, z] = h.where('pool'); return f && Math.hypot(f.x - x, f.z - z) < 0.5; }).then(() => true, () => false));
+  // Two on one sofa, one of them with a drink.
+  const spot = await a.evaluate(() => { const h = window.__hall; h.stand('sofa'); h.sit(); h.cup = 2; return [h.me.x, h.me.z]; });
+  await press(a, '#self'); await press(a, '#cast .tints button:nth-child(2)', '#shut'); await a.waitForTimeout(1300);
+  await c.bringToFront();
+  check(`${says}: who sits with a drink is seen so`, await c.waitForFunction(([x, z]) => { const h = window.__hall, f = [...h.friends.values()].find((o) => o.tint === 1); return f && !f.moves && f.cup === 2 && Math.hypot(f.x - x, f.z - z) < 0.09; }, spot).then(() => true, () => false));
+  check(`${says}: and nobody else can have that seat`, await c.evaluate(([x, z]) => { const h = window.__hall; h.stand('sofa'); h.sit([x, z]); const s = h.seat, ok = s && Math.hypot(s.x - x, s.z - z) > 0.5; h.rise(); h.stand('exit'); return ok; }, spot));
+  await b.bringToFront();
+  const flies = c.waitForFunction(() => [...window.__hall.friends.values()].find((o) => o.tint === 1)?.y > 0.8, null, { timeout: 8000 }).then(() => true, () => false);
+  await a.evaluate(() => window.__hall.stand('exit')); await a.bringToFront(); await a.keyboard.press('Space');
+  check(`${says}: a jump is seen by the others`, await flies);
+  await b.evaluate(() => { location.hash = 'pool'; });
+  await a.bringToFront();
+  check(`${says}: one sees what the others play`, await until(a, three.replace('Bob', 'Bob (playing Empty Trash)')), await names(a));
+  // Longer than anybody is waited for.
+  await b.waitForFunction(() => document.getElementById('wait').hidden && !window.__hall);
+  const seat = await a.evaluate(() => { window.__hall.stand('bar'); return [window.__hall.me.x, window.__hall.me.z]; });
+  await b.waitForTimeout(6000);
+  check(`${says}: a game does not lose the room`, await until(a, three.replace('Bob', 'Bob (playing Empty Trash)')) && await b.locator('#room').count() === 1, await names(a));
+  await b.bringToFront(); await b.evaluate(() => document.getElementById('out').click());
+  check(`${says}: and after it the others are where they are now`, await b.waitForFunction(([x, z]) => { const f = [...(window.__hall?.friends.values() ?? [])].find((o) => o.tint === 1); return f && window.__hall.friends.size === 2 && Math.hypot(f.x - x, f.z - z) < 0.3; }, seat, { timeout: 8000 }).then(() => true, () => false) && await until(a, three), await names(a));
+  await b.close();
+  check(`${says}: who leaves is gone`, await until(a, three.replace(' | P2 Bob #ffd23f', '')), await names(a));
+  await press(a, '#cog', '#setTitle');
+  check(`${says}: without the host one goes on alone`, await until(c, 'P1 Cleo #b993ff') && await c.locator('#room').isHidden(), await names(c));
+  await context.close();
+}
+
+if (part('walk')) {
+  const walks = [];
+  const me = (page) => page.evaluate(() => { const { x, z } = window.__hall.me; return { x, z, here: window.__hall.here?.id ?? '' }; });
+  const at = (page, id) => page.waitForFunction((i) => window.__hall.here?.id === i, id, { timeout: 20000 });
+  /** Until the camera rests, or what one touches is not there any more. */
+  const still = (page) => page.evaluate(async () => { let was = ''; for (let n = 0; n < 60; n++) { const now = String(window.__hall.spot(30, 30)?.map(Math.round)); if (now === was) return; was = now; for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); } });
+  /** Where to touch to go there. */
+  const point = async (page, id) => { await still(page); return page.evaluate((i) => { const h = window.__hall; for (let y = 90; y < innerHeight - 150; y += 12) for (let x = 20; x < innerWidth - 20; x += 12) { const u = h.under(x, y); if (u?.place?.id === i && document.elementFromPoint(x, y).id === 'ways') return [x, y]; } return null; }, id); };
+  walks.push(async () => { // A game has the machine to itself.
+    const { page } = await open(DESK, 'en-US', (p) => p.addInitScript(() => { if (window.top !== window) return; const ask = window.requestAnimationFrame.bind(window); window.asked = 0; window.requestAnimationFrame = (f) => { window.asked++; return ask(f); }; }), { to: 'hall' });
+    const way = () => page.evaluate(() => { const h = window.__hall; h.stand('exit'); h.go(...h.where('bar'), 'bar'); const n = h.path.length; h.halt(); return n; });
+    const steps = await way();
+    await page.evaluate(() => { const h = window.__hall; h.cup = 2; h.fast = 1.35; window.old = document.getElementById('view'); window.gone = new WeakRef(h); });
+    for (let n = 0; n < 2; n++) {
+      await page.evaluate(() => { location.hash = 'escape'; });
+      await inGame(page, 'escape'); await page.waitForTimeout(300);
+      const quiet = await page.evaluate(async () => { const was = window.asked; await new Promise((r) => setTimeout(r, 700)); return { more: window.asked - was, hall: window.__hall, lost: window.old.getContext('webgl2').isContextLost(), seen: ['view', 'hallway'].map((i) => getComputedStyle(document.getElementById(i)).visibility).join() }; });
+      check(`in a game the hall draws nothing and has given its memory back (${n + 1})`, !quiet.more && !quiet.hall && quiet.lost && quiet.seen === 'hidden,hidden', JSON.stringify(quiet));
+      await page.evaluate(() => document.getElementById('out').click());
+      const back = await page.waitForFunction(() => { const h = window.__hall; return h && !document.getElementById('sign').hidden && { here: h.here?.id, cup: h.cup, fast: h.fast, on: document.body.classList.contains('made') }; }, null, { timeout: 10000 }).then((h) => h.jsonValue());
+      check(`and after it one stands at that game as before (${n + 1})`, back.here === 'escape' && back.cup === 2 && back.fast === 1.35 && back.on, JSON.stringify(back));
+      await page.evaluate(() => { window.old = document.getElementById('view'); });
+    }
+    const z = await page.evaluate(() => window.__hall.me.z);
+    await page.keyboard.down('KeyS'); await page.waitForTimeout(500); await page.keyboard.up('KeyS');
+    check('and can walk on', (await page.evaluate(() => window.__hall.me.z)) > z + 0.5);
+    check('the hall is the same each time', await way() === steps);
+    await page.context().close();
+  });
+  walks.push(async () => { // Everywhere.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    // Every place can be reached on foot from the door, and nobody ends up inside of something.
+    const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('exit'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'scores', 'bar', 'sofa', 'sofa2']);
+    check('every place can be reached on foot', !far.length, far.join());
+    const out = await page.evaluate(() => { const h = window.__hall; h.stand('exit'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 83.7 && z < 67.7)) return `${x} ${z}`; } return ''; });
+    check('nobody walks through the walls', !out, out);
+    await page.context().close();
+  });
+  walks.push(async () => { // Keys.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    const a = await me(page);
+    await page.keyboard.down('ArrowUp'); await page.waitForTimeout(700); await page.keyboard.up('ArrowUp');
+    const b = await me(page);
+    check('keyboard: the arrows walk', b.z < a.z - 1 && Math.abs(b.x - a.x) < 0.1, JSON.stringify(b));
+    await page.keyboard.down('KeyD'); await page.waitForTimeout(500); await page.keyboard.up('KeyD');
+    check('keyboard: so does WASD', (await me(page)).x > b.x + 0.8, JSON.stringify(await me(page)));
+    await page.evaluate(() => window.__hall.stand('hoops'));
+    await page.waitForSelector('#sign:not([hidden])');
+    check('its card says what is played here', (await page.locator('#sign b').innerText()) === 'Popup Hoops' && (await page.locator('#play .cap').innerText()) === 'E');
+    await page.keyboard.press('e');
+    await inGame(page, 'hoops');
+    await page.frameLocator('iframe').locator('a.hall:visible').first().click();
+    await page.waitForFunction(() => !document.querySelector('iframe') && !document.getElementById('hallway').inert);
+    check('back from the game, one stands where one played', (await me(page)).here === 'hoops' && page.url() === URL);
+    await page.keyboard.press('c');
+    check('keyboard: C changes the animal', await shows(page, '#cast'));
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+    check('and one goes on', await shows(page, '#cast', 'hidden') && (await kept(page)).hero === 'croc');
+    await page.keyboard.press('l');
+    await shows(page, '#shelf');
+    check('keyboard: L shows all games, at the one where one stands', await focus(page) === 'go-hoops', await focus(page));
+    await page.keyboard.press('Escape');
+    check('keyboard: Escape leads back into the hall', await shows(page, '#hallway'));
+    await page.evaluate(() => window.__hall.stand('wheel'));
+    await page.waitForFunction(() => document.querySelector('#sign b').textContent === 'Lucky wheel');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('iframe', { timeout: 20000 });
+    check('the wheel picks a game', GAMES.some((g) => page.url().endsWith(`#${g.id}`)), page.url());
+    await page.context().close();
+  });
+  walks.push(async () => { // Where things are: games around, the rest along the way in the middle, and room for more.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    const at = await page.evaluate((ids) => ids.map((i) => [i, ...window.__hall.where(i)]), [...GAMES.map((g) => g.id), 'bank', 'scores', 'bar', 'sofa', 'sofa2', 'mirror', 'exit']), [door] = at.filter(([i]) => i === 'exit').map(([, x]) => x);
+    const wrong = at.filter(([id, x, z]) => (GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 20 && z > 14 : Math.abs(x - door) > 19 || z < 16));
+    check('the games are at both sides and at the far end, everything else in the middle', !wrong.length, JSON.stringify(wrong));
+    const long = await page.evaluate(() => { const h = window.__hall, t = performance.now(); for (let i = 0; i < 10; i++) { h.stand('exit'); h.go(...h.where('siege')); } return (performance.now() - t) / 10; });
+    check('the way through the whole hall is found at once', long < 40, `${long.toFixed(1)} ms`);
+    await page.context().close();
+  });
+  walks.push(async () => { // Jumping, over what one can get over.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    /** From somewhere, some way, with a jump at once or none, and where that leads. */
+    const run = (x, z, dx, dz, jump, n = 60, y = 0) => page.evaluate(([x, z, dx, dz, jump, n, y]) => { const h = window.__hall; h.stand('exit'); Object.assign(h.me, { x, z, y }); if (jump) h.leap(); let top = 0, seen = 0; for (let i = 0; i < n; i++) { h.walk(0.02, dx, dz); top = Math.max(top, h.me.y); if (i === 24) seen = h.me.y; } return { x: h.me.x, z: h.me.z, y: h.me.y, top, seen }; }, [x, z, dx, dz, jump, n, y]);
+    let r = await run(27, 43.5, 0, -1, false); const stays = r.z > 40; r = await run(27, 43.5, 0, -1, true);
+    check('jump: the bar stops whoever walks, and not whoever jumps', stays && r.z < 39.5 && r.y === 0, JSON.stringify(r));
+    r = await run(30, 17, 0, -1, true); check('jump: up onto the terrace, over the rail', r.z < 12 && r.y === 1.2, JSON.stringify(r));
+    r = await run(30, 11, 0, 1, true, 70, 1.2); check('jump: and down again', r.z > 15 && r.y === 0, JSON.stringify(r));
+    r = await run(22.9, 36, 0, -1, true); check('jump: nobody jumps through a pillar', r.z > 33.4, JSON.stringify(r));
+    r = await page.evaluate(() => { const h = window.__hall; h.stand('pool'); h.leap(); for (let i = 0; i < 16; i++) h.walk(0.02, 0, -1); for (let i = 0; i < 40; i++) h.walk(0.02, 0, 0); const y = h.me.y; h.go(...h.where('bank'), 'bank'); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === 'bank') return { y, there: h.me.y === 0 }; return { y }; });
+    check('jump: one can stand on a table, and walks off it to where one is sent', r.y > 2 && r.there, JSON.stringify(r));
+    // Whoever jumps about wildly is never inside of a wall, and never stuck for good.
+    const lost = await page.evaluate(() => { const h = window.__hall; h.stand('exit'); let a = 1, held = 0; for (let i = 0; i < 80000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; if (i % 53 === 0) h.leap(); const { x, z } = h.me; h.walk(0.02, Math.cos(a), Math.sin(a)); held = Math.hypot(h.me.x - x, h.me.z - z) < 0.001 ? held + 1 : 0; if (held > 1500 || !(h.me.x > 0.3 && h.me.z > 0.3 && h.me.x < 83.7 && h.me.z < 67.7 && h.me.y >= 0 && h.me.y < 9)) return JSON.stringify(h.me); } return ''; });
+    check('jump: nobody gets into a wall or stuck', !lost, lost);
+    await page.evaluate(() => window.__hall.stand('exit'));
+    const high = () => page.evaluate(async () => { let top = 0; for (let i = 0; i < 90; i++) { top = Math.max(top, window.__hall.me.y); await new Promise(requestAnimationFrame); } return top; });
+    await page.keyboard.press('Space'); check('keyboard: Space jumps', await high() > 1);
+    await page.evaluate(() => window.__hall.stand('sofa')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Sit down');
+    await page.keyboard.press('e'); await page.waitForFunction(() => window.__hall.seat); await page.keyboard.press('Space');
+    check('keyboard: from the sofa too', await high() > 1 && !(await page.evaluate(() => window.__hall.seat)));
+    await page.context().close();
+  });
+  walks.push(async () => { // The map.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    const name = () => page.locator('#planName').innerText();
+    check('map: there is a small one', await page.locator('#mini').isVisible() && await page.locator('#mini .cap').innerText() === 'M');
+    await page.evaluate(() => window.__hall.stand('bar')); await page.keyboard.press('m');
+    check('map: M opens it where one is', await shows(page, '#plan') && await name() === 'Bar', await name());
+    await page.keyboard.press('ArrowLeft'); const left = await name(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+    check('map: the arrows choose', left === 'Scroll to End' && await name() === 'Scoreboard', `${left}, ${await name()}`);
+    await page.keyboard.press('m'); check('map: M closes it', await shows(page, '#plan', 'hidden'));
+    await page.click('#mini');
+    const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('poker'));
+    await page.mouse.click(b.x + (b.width * x) / 84, b.y + (b.height * 5) / 68);
+    check('map: a click chooses', await name() === 'Select All', `${await name()} ${z}`);
+    await page.keyboard.press('Enter'); await at(page, 'poker');
+    check('map: and one walks there', await page.locator('#plan').isHidden());
+    await page.keyboard.press('Escape'); await press(page, '#tabs > :nth-child(4)'); await page.locator('[data-set=map] button').last().click(); await press(page, '#done');
+    check('map: the settings hide the small one', await page.locator('#mini').isHidden() && (await kept(page)).map === false);
+    await page.keyboard.press('m'); check('map: and M still shows the large one', await shows(page, '#plan'));
+    await page.context().close();
+  });
+  walks.push(async () => { // The way out.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    let tabs = 0; page.context().on('page', () => tabs++);
+    await page.evaluate(() => window.__hall.stand('exit')); await page.waitForFunction(() => document.querySelector('#sign b').textContent === 'Exit');
+    await page.keyboard.press('e');
+    check('the exit leads to the title, and to no other page', await shows(page, '#title') && !tabs && page.url() === URL, page.url());
+    await press(page, '#enter', '#solo'); await page.waitForTimeout(300);
+    check('and the next time one stands inside of the door', (await me(page)).here === '' && (await me(page)).z > 60);
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => { // The same with a gamepad.
+    const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, kind), { to: 'hall' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
+    await pad.press(no);
+    check(`${kind}: one button jumps`, await page.evaluate(async () => { let top = window.__hall.me.y; for (let i = 0; i < 60; i++) { top = Math.max(top, window.__hall.me.y); await new Promise(requestAnimationFrame); } return top; }) > 0.8);
+    await pad.press('l1'); check(`${kind}: one opens the map`, await shows(page, '#plan'));
+    await pad.press('up', 'up'); const to = await page.locator('#planName').innerText(); await pad.press(yes);
+    check(`${kind}: and one walks to what is chosen`, await shows(page, '#plan', 'hidden') && await page.waitForFunction((n) => document.querySelector('#sign:not([hidden]) b')?.textContent === n, to, { timeout: 20000 }).then(() => true, () => false), to);
+    await pad.press('l1'); await shows(page, '#plan'); await pad.press(no); check(`${kind}: and back`, await shows(page, '#plan', 'hidden'));
+    await page.context().close();
+  });
+  walks.push(async () => { // And with fingers.
+    const { page } = await open(PHONE, 'zh-CN', undefined, { to: 'hall' });
+    const c = await page.locator('#hop').boundingBox(), cdp = await page.context().newCDPSession(page), touch = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
+    const from = await me(page), hop = [c.x + 30, c.y + 30];
+    await touch('touchStart', [150, 300]); await touch('touchMove', [150, 260]); await touch('touchStart', [150, 260], hop);
+    const top = await page.evaluate(async () => { let t = 0; for (let i = 0; i < 40; i++) { t = Math.max(t, window.__hall.me.y); await new Promise(requestAnimationFrame); } return t; });
+    await touch('touchEnd');
+    check('phone: one thumb jumps while the other walks', top > 1 && (await me(page)).z < from.z - 1, `${top} ${(await me(page)).z}`);
+    await page.tap('#mini'); await shows(page, '#plan');
+    const b = await page.locator('#chart').boundingBox(), x = await page.evaluate(() => window.__hall.where('bank')[0]);
+    await page.touchscreen.tap(b.x + (b.width * x) / 84, b.y + (b.height * 53) / 68);
+    check('phone: a tap on the map chooses', await page.locator('#planName').innerText() === '兑换台', await page.locator('#planName').innerText());
+    await page.tap('#planGo'); await at(page, 'bank'); check('phone: and one walks there', true);
+    await page.context().close();
+  });
+  walks.push(async () => { // The mouse.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    await page.evaluate(() => window.__hall.stand('hoops'));
+    const p = await point(page, 'football');
+    await page.mouse.click(...p);
+    await at(page, 'football');
+    await page.waitForFunction(() => !window.__hall.me.moves);
+    check('mouse: a click on a place walks there', true);
+    await page.mouse.click(...(await point(page, 'football')));
+    await inGame(page, 'football');
+    check('mouse: a click where one stands plays', true);
+    await page.context().close();
+  });
+  walks.push(async () => { // A thumb.
+    const { page } = await open(PHONE, 'zh-CN', undefined, { to: 'hall' });
+    check('phone: the hint is about fingers', (await page.locator('#tip').innerText()).startsWith('按住'));
+    const cdp = await page.context().newCDPSession(page), touch = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y]) => ({ x, y })) });
+    const a = await me(page);
+    await touch('touchStart', [200, 500]); await touch('touchMove', [200, 470]); await touch('touchMove', [200, 440]); await page.waitForTimeout(700);
+    const stick = await page.evaluate(() => document.getElementById('stick').classList.contains('on'));
+    await touch('touchEnd');
+    const b = await me(page);
+    check('phone: a thumb steers', stick && b.z < a.z - 1, JSON.stringify(b));
+    await page.waitForTimeout(200);
+    check('phone: and lets go', Math.abs((await me(page)).z - b.z) < 0.6);
+    await page.evaluate(() => { const h = window.__hall; h.stand('unpack'); h.me.z += 2.4; });
+    const p = await point(page, 'hoops');
+    await page.touchscreen.tap(...p);
+    await at(page, 'hoops');
+    await page.waitForFunction(() => !window.__hall.me.moves);
+    check('phone: a tap on a place walks there', true);
+    await page.tap('#play');
+    await inGame(page, 'hoops');
+    check('phone: the button plays', true);
+    await page.goBack();
+    await page.waitForFunction(() => !document.querySelector('iframe') && !document.getElementById('hallway').inert);
+    await page.tap('#self');
+    check('phone: one’s own picture changes the animal', await shows(page, '#cast'));
+    await page.tap('#shut');
+    await page.setViewportSize(devices[WIDE].viewport);
+    await page.waitForTimeout(300);
+    check('phone: turned on its side it is still whole', await page.evaluate(() => { const [x, y] = window.__hall.spot(window.__hall.me.x, window.__hall.me.z); return x > 0 && x < innerWidth && y > 50 && y < document.getElementById('sign').getBoundingClientRect().top + 8; }));
+    await page.context().close();
+  });
+  // The scoreboard.
+  const played = (p) => p.addInitScript(() => { const all = [['pool', 'won', 'score', [2, 1]], ['pool', 'lost', 'score', [0, 2]], ['patience', 'won', 'moves', [88]]]; localStorage.scores ??= JSON.stringify({ rounds: all.map(([g, r, u, n], i) => ({ g, t: 1.7e12 + i, r, u, n })), totals: { pool: { n: 2, w: 1, l: 1, d: 0, row: 0, top: 1, best: {} }, patience: { n: 1, w: 1, l: 0, d: 0, row: 1, top: 1, best: { moves: 88 } } } }); });
+  const rows = (page) => page.locator('#board .tiles > :visible').allInnerTexts().then((a) => a.map((x) => x.replace(/\s+/g, ' ').trim()));
+  walks.push(async () => { // Keys, from the title and in the hall, and a round that a game adds.
+    const { page } = await open(DESK, 'en-US', played, { to: 'title' });
+    await page.focus('#scores'); await page.keyboard.press('Enter');
+    check('scoreboard: in the menu', await shows(page, '#board') && await focus(page) === 'boardAll' && /3 rounds, 2 won/.test(await page.locator('#boardSum').innerText()));
+    let all = await rows(page);
+    check('scoreboard: each game, the last one first', all.length === 2 && /^Blank Tabs Best: Moves: 88 1 won/.test(all[0]) && /1 won 1 lost/.test(all[1]), all.join(' | '));
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    all = await rows(page);
+    check('scoreboard: a game shows its own rounds', all.length === 2 && /Lost 0 : 2/.test(all[0]) && /Won 2 : 1/.test(all[1]), all.join(' | '));
+    await page.keyboard.press('Escape');
+    check('scoreboard: Escape goes back to all games', await page.locator('#board').isVisible() && (await page.evaluate(() => document.activeElement.dataset.game)) === 'pool');
+    await page.keyboard.press('Escape');
+    check('scoreboard: and then to the menu', await shows(page, '#board', 'hidden') && await focus(page) === 'scores');
+    await press(page, '#enter', '#solo'); await page.waitForFunction(() => window.__hall);
+    await page.evaluate(() => window.__hall.stand('scores')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Look');
+    await page.keyboard.press('e');
+    check('scoreboard: and in the hall', await shows(page, '#board'));
+    await page.locator('#boardLog').click();
+    check('scoreboard: the history has them all', (await rows(page)).length === 3);
+    await page.keyboard.press('Escape');
+    // The popup tide, lost in its first wave.
+    await page.evaluate(() => { location.hash = 'tide'; }); await inGame(page, 'tide');
+    const tide = async () => { for (;;) { const f = page.frames().find((x) => /tide-(field|wide)/.test(x.url())); if (f && await f.evaluate(() => window.__browsiege?.debug().tide?.phase === 'pick').catch(() => false)) return f; await page.waitForTimeout(100); } };
+    const f = await tide();
+    for (let i = 0; i < 3 && await f.evaluate(() => window.__browsiege.debug().tide.phase === 'pick'); i++) { await f.evaluate(() => window.focus()); await page.keyboard.press('1'); await page.waitForTimeout(300); }
+    await f.evaluate(() => { const g = window.__browsiege, t = g.layer; t.finish(false); });
+    await page.evaluate(() => { document.querySelector('iframe').contentWindow.postMessage({ lobby: 'back' }, '*'); });
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForFunction(() => !document.querySelector('iframe'));
+    await page.evaluate(() => window.__hall.stand('scores')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Look');
+    await page.locator('#play').click(); await page.locator('#boardLog').click();
+    all = await rows(page);
+    check('scoreboard: a game that ends adds its round', all.length === 4 && /Popup Tide Lost Wave 1/.test(all[0]), all.join(' | '));
+    await page.keyboard.press('Escape');
+    // Exit 404, where everybody is bitten. Its own test runs it where nothing can be kept.
+    await page.evaluate(() => { location.hash = 'escape'; }); await inGame(page, 'escape');
+    const e = page.frames().find((x) => x.url().includes('escape.html'));
+    await e.locator('#start:enabled').click(); await e.locator('#leave').click();
+    await e.waitForFunction(() => window.__escape.mode === 'play');
+    await e.evaluate(() => { const { s } = window.__escape.sim; s.first = true; for (const x of s.people) x.human = false; });
+    // By hand: without a graphics card its pictures come too slowly.
+    await e.evaluate(() => { for (let i = 0; i < 400 && window.__escape.mode === 'play'; i++) window.__escape.tick(0.03); });
+    await e.waitForSelector('#done:not([hidden])', { timeout: 40000 });
+    const kept = await page.evaluate(() => JSON.parse(localStorage.scores).rounds.at(-1));
+    check('scoreboard: Exit 404 adds its round too', kept.g === 'escape' && kept.r === 'lost' && kept.u === 'level' && kept.n[0] === 1, JSON.stringify(kept));
+    await page.context().close();
+  });
+  walks.push(async () => { // A finger.
+    const { page } = await open(PHONE, 'zh-CN', undefined, { to: 'title' });
+    await page.tap('#scores');
+    check('phone: an empty scoreboard says so', await shows(page, '#boardNone') && (await page.locator('#boardNone').innerText()).startsWith('还没有战绩'));
+    await page.tap('#boardShut');
+    await page.evaluate(() => { localStorage.scores = JSON.stringify({ rounds: Array.from({ length: 30 }, (_, i) => ({ g: 'pool', t: 1.7e12 + i, r: 'won', u: 'score', n: [i, 0] })), totals: { pool: { n: 30, w: 30, l: 0, d: 0, row: 30, top: 30, best: {} } } }); });
+    await page.tap('#scores'); await page.tap('#board .tiles button');
+    const one = await rows(page);
+    await page.tap('#board .more');
+    check('phone: the history is leafed through', /29 : 0/.test(one[0]) && !one.includes((await rows(page))[0]) && await page.locator('#board').evaluate((e) => e.scrollHeight <= e.clientHeight));
+    await page.tap('#boardShut');
+    check('phone: and closed', await shows(page, '#board', 'hidden'));
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await played(p); return plug(p, kind); }, { to: 'hall' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
+    await page.evaluate(() => window.__hall.stand('scores')); await pad.frames(4); await pad.press(yes);
+    check(`${kind}: the scoreboard opens`, await shows(page, '#board'));
+    await pad.press('down'); await pad.press(yes);
+    check(`${kind}: one game`, await page.locator('#board .round').count() > 0);
+    await pad.press(no); await pad.press(no);
+    check(`${kind}: and back to the hall`, await shows(page, '#board', 'hidden'));
+    await page.context().close();
+  });
+  // The exchange, with a purse that somebody has filled in the games.
+  const purse = (n, c) => (p) => p.addInitScript(([a, b]) => { try { localStorage['byte-coins'] ??= JSON.stringify({ n: a, c: b, day: '', net: 0, next: 1, seats: {} }); } catch { /* A mod. */ } }, [n, c]);
+  const has = (page) => page.evaluate(() => { const p = JSON.parse(localStorage['byte-coins']); return `${p.n} ${p.c}`; });
+  const toBank = async (page) => { await page.evaluate(() => window.__hall.stand('bank')); await page.waitForFunction((t) => document.querySelector('#act').textContent === t, await page.evaluate(() => document.querySelector('#trade').textContent)); };
+  // The bar and the sofas.
+  const seated = (page) => page.evaluate(() => window.__hall.seat?.place ?? '');
+  walks.push(async () => { // Keys.
+    const { page } = await open(DESK, 'en-US', purse(60, 100), { to: 'hall' }), stand = (id) => page.evaluate((i) => window.__hall.stand(i), id), act = (text) => page.waitForFunction((t) => document.querySelector('#act').textContent === t && !document.querySelector('#sign').hidden, text);
+    const far = () => page.evaluate(() => { const h = window.__hall, { x, z } = h.me; for (let i = 0; i < 20; i++) h.walk(0.02, 0, -1); const d = z - h.me.z; h.me.x = x; h.me.z = z; return d; });
+    const slow = await far();
+    check('there is nothing to drink at first', await page.locator('#glass').isHidden());
+    await stand('bar'); await act('Order');
+    await page.keyboard.press('e');
+    check('bar: one sits down, and there is a list', await shows(page, '#drinks') && await seated(page) === 'bar' && await page.evaluate(() => document.activeElement.closest('#cups') !== null));
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
+    check('bar: a drink can be paid with cookies', await has(page) === '60 80' && await shows(page, '#drinks', 'hidden') && await page.evaluate(() => window.__hall.cup) === 1, await has(page));
+    await page.keyboard.press('e'); await shows(page, '#drinks'); await page.keyboard.press('Enter');
+    check('bar: only one at a time', await has(page) === '60 80' && /Finish/.test(await page.locator('#toast').innerText()));
+    await page.keyboard.press('Escape');
+    check('bar: one stays on the stool', await shows(page, '#drinks', 'hidden') && await seated(page) === 'bar');
+    await page.keyboard.press('f');
+    await page.waitForFunction(() => window.__hall.cup === 0 && window.__hall.fast > 1);
+    check('bar: F drinks it, the glass is gone and a clock runs', await page.locator('#gulp').isHidden() && /^[01]:\d\d$/.test((await page.locator('#quick').innerText()).trim()), await page.locator('#quick').innerText());
+    await page.keyboard.down('ArrowDown'); await page.waitForTimeout(500); await page.keyboard.up('ArrowDown');
+    check('bar: walking gets up', await seated(page) === '' && (await me(page)).z > 40);
+    await stand('exit');
+    const quick = await far();
+    check('and one is faster now', quick > slow * 1.15, `${slow} ${quick}`);
+    await stand('bar'); await act('Order'); await page.keyboard.press('e'); await shows(page, '#drinks');
+    await page.locator('#cups > :nth-child(3) button').first().click();
+    check('bar: nobody drinks on credit', await has(page) === '60 80' && await page.evaluate(() => window.__hall.cup) === 0 && await page.locator('#drinks').isVisible());
+    await page.keyboard.press('Escape');
+    await stand('sofa'); await act('Sit down');
+    await page.keyboard.press('e'); await act('Get up');
+    check('sofa: one sits', await seated(page) === 'sofa');
+    await page.keyboard.press('e'); await act('Sit down');
+    check('sofa: and gets up', await seated(page) === '' && await page.evaluate(() => { const h = window.__hall, { x, z } = h.me; h.walk(0.02, 0, 0); return Math.hypot(h.me.x - x, h.me.z - z) < 0.01; }));
+    // From every seat one can get back to the door.
+    const caught = await page.evaluate(async () => { const h = window.__hall, bad = []; for (const id of ['bar', 'sofa', 'sofa2']) for (let i = 0; i < 9; i++) { h.stand(id); if (!h.sit([h.me.x - 6 + i * 1.5, h.me.z - 3])) continue; const s = h.seat; h.go(...h.where('exit'), 'city'); let ok = false; for (let n = 0; n < 2000 && !ok; n++) ok = h.walk(0.02, 0, 0) === 'city'; if (!ok) bad.push(`${id} ${s.x} ${s.z}`); } return bad.join(); });
+    check('nobody is caught between the seats', !caught, caught);
+    await page.context().close();
+  });
+  walks.push(async () => { // A finger.
+    const { page } = await open(PHONE, 'zh-CN', purse(500, 0), { to: 'hall' });
+    await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#act').textContent === '点一杯');
+    await page.tap('#play'); await page.tap('#cups > :nth-child(2) button');
+    check('phone: a coffee', await has(page) === '450 0' && await shows(page, '#gulp'), await has(page));
+    await page.tap('#gulp');
+    check('phone: and it is drunk', await page.evaluate(() => window.__hall.cup === 0 && window.__hall.fast === 1.35) && await shows(page, '#quick'));
+    await page.evaluate(() => window.__hall.stand('sofa2')); await page.waitForFunction(() => document.querySelector('#act').textContent === '坐下');
+    await page.tap('#play');
+    check('phone: a seat on the sofa', await seated(page) === 'sofa2');
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(100, 100)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south';
+    await page.evaluate(() => window.__hall.stand('bar')); await pad.frames(4);
+    await pad.press(yes); await shows(page, '#drinks'); await pad.press(yes); await shows(page, '#drinks', 'hidden');
+    check(`${kind}: the button to drink is named`, (await page.locator('#gulp .cap').innerText()) === (kind === 'switch' ? 'R' : 'RB'), await page.locator('#gulp .cap').innerText());
+    await pad.press('r1');
+    check(`${kind}: a drink, bought and drunk`, await has(page) === '80 100' && await page.evaluate(() => window.__hall.fast) === 1.2, await has(page));
+    await page.evaluate(() => window.__hall.stand('sofa')); await pad.frames(4); await pad.press(yes);
+    check(`${kind}: and a seat on the sofa`, await seated(page) === 'sofa');
+    await page.context().close();
+  });
+  walks.push(async () => { // Keys.
+    const { page } = await open(DESK, 'en-US', purse(500, 2050), { to: 'hall' });
+    check('exchange: the top right shows the coins', (await page.locator('#bytes span').allInnerTexts()).join() === '500,2,050');
+    await toBank(page);
+    await page.keyboard.press('e');
+    check('exchange: it opens with all cookies on the way to coins', await shows(page, '#bank') && await page.locator('#give').innerText().then((t) => /Cookies/.test(t) && /−2,050/.test(t)) && await focus(page) === 'trade', await page.locator('#give').innerText());
+    await page.keyboard.press('ArrowUp'); await page.locator('#steps button').first().focus(); await page.keyboard.press('Enter');
+    check('exchange: one can take less', /\+1,050/.test(await page.locator('#get').innerText()), await page.locator('#get').innerText());
+    await page.locator('#trade').focus(); await page.keyboard.press('Enter');
+    check('exchange: cookies become as many coins', await has(page) === '1550 1000' && await page.locator('#bytes span').first().textContent() === '1,550', await has(page));
+    await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+    check('exchange: with none left nothing happens, and it says so', await has(page) === '2550 0' && /nothing/.test(await page.locator('#toast').innerText()), await has(page));
+    await page.locator('#flip').focus(); await page.keyboard.press('Enter');
+    for (let i = 0; i < 4; i++) await page.locator('#steps button').nth(3).click();
+    check('exchange: never more than there is', /−2,550/.test(await page.locator('#give').innerText()), await page.locator('#give').innerText());
+    await page.evaluate(() => { const f = document.createElement('iframe'); f.src = 'icon.png'; f.onload = () => { f.contentWindow.localStorage['byte-coins'] = JSON.stringify({ n: 40, c: 3, day: '', net: 0, next: 1, seats: {} }); }; document.body.append(f); });
+    check('exchange: what a game changes shows at once', await page.waitForFunction(() => document.querySelector('#bytes span').textContent === '40' && /−40/.test(document.querySelector('#give').textContent), null, { timeout: 4000 }).then(() => true, () => false));
+    await page.keyboard.press('Escape');
+    check('exchange: Escape leaves it', await shows(page, '#bank', 'hidden') && (await me(page)).here === 'bank');
+    await page.context().close();
+  });
+  walks.push(async () => { // A finger, and a purse of the time before there was one for all games.
+    const { page } = await open(PHONE, 'zh-CN', (p) => p.addInitScript(() => { localStorage['exit404-bytes'] ??= '720'; }), { to: 'hall' });
+    check('exchange: the bytes of 撤离 404 are taken along', (await page.locator('#bytes span').allInnerTexts()).join() === '720,0');
+    await toBank(page);
+    await page.tap('#play');
+    await page.tap('#steps button:nth-child(2)'); await page.tap('#trade');
+    check('phone: coins become cookies', await has(page) === '100 620', await has(page));
+    await page.tap('#flip'); await page.tap('#trade');
+    check('phone: and coins again', await has(page) === '720 0', await has(page));
+    await page.tap('#bankShut');
+    check('phone: and it closes', await shows(page, '#bank', 'hidden'));
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(10, 300)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south', no = kind === 'switch' ? 'south' : 'east';
+    await toBank(page); await pad.frames(4);
+    await pad.press(yes);
+    await shows(page, '#bank');
+    await pad.press('up');
+    check(`${kind}: the cross goes to how many`, await page.evaluate(() => !!document.activeElement.closest('#steps')), await focus(page));
+    await page.locator('#steps button').nth(1).focus(); await pad.press(yes);
+    await page.locator('#trade').focus(); await pad.press(yes);
+    check(`${kind}: and cookies are exchanged`, await has(page) === '210 100', await has(page));
+    await pad.press(no);
+    check(`${kind}: one button leaves the exchange`, await shows(page, '#bank', 'hidden'));
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, kind), { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south', no = kind === 'switch' ? 'south' : 'east';
+    const a = await me(page);
+    await pad.hold('up', true, 30); await pad.hold('up', false);
+    const b = await me(page);
+    check(`${kind}: the cross walks`, b.z < a.z - 0.5, JSON.stringify(b));
+    check(`${kind}: the hint names its buttons`, (await page.locator('#tip').innerText()).includes(kind === 'switch' ? 'B jump, A play, X looks, Y all' : 'B jump, A play, Y looks, X all'), await page.locator('#tip').innerText());
+    await pad.press('west');
+    check(`${kind}: one button shows all games`, await shows(page, '#shelf'));
+    await pad.press(no);
+    check(`${kind}: another leads back`, await shows(page, '#hallway'));
+    await pad.press('menu');
+    check(`${kind}: the menu button opens the settings`, await shows(page, '#set'));
+    await pad.press(no);
+    await pad.press('north');
+    check(`${kind}: another animal`, await shows(page, '#cast'));
+    await pad.press(no);
+    await page.evaluate(() => window.__hall.stand('poker'));
+    await pad.frames(4);
+    await pad.press(yes);
+    await inGame(page, 'poker');
+    check(`${kind}: and one plays`, true);
+    await page.context().close();
+  });
+  walks.push(async () => { // Without WebGL.
+    const { page } = await open(DESK, 'en-US', (p) => p.addInitScript(NO_GL), { to: 'title' });
+    await page.waitForTimeout(800);
+    await press(page, '#enter', '#solo');
+    check('without WebGL there is the list, and a word about it', await shows(page, '#shelf') && await shows(page, '#toast'));
+    await leaf(page, 'pool');
+    await page.locator('#go-pool').click();
+    await inGame(page, 'pool');
+    await page.context().close();
+  });
+  // Three at a time: every one of them draws the whole hall without a graphics card.
+  await Promise.all([0, 1, 2].map(async () => { for (let f; (f = walks.shift());) await f(); }));
+}
+
+if (part('hands')) {
+  { // Touch.
+    const { page } = await open(PHONE, 'zh-CN');
+    check('phone: no word of keys', await page.locator('#shelf .hint').innerText() === '');
+    const shown = () => page.locator('#games > :visible').evaluateAll((all) => all.map((e) => e.id).join());
+    const one = await shown(), box = await page.locator('#games').boundingBox();
+    const cdp = await page.context().newCDPSession(page), touch = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y]) => ({ x, y })) }), wipe = async (from, to) => { const y = box.y + 90; await touch('touchStart', [from, y]); for (let i = 1; i < 6; i++) await touch('touchMove', [from + ((to - from) * i) / 5, y]); await touch('touchEnd'); };
+    await wipe(300, 80);
+    const two = await shown();
+    check('phone: a wipe turns the page', two !== one && !two.includes('go-bubbles') && !page.url().includes('#'), two);
+    await wipe(80, 300);
+    check('phone: and back', await shown() === one);
+    await page.waitForTimeout(400);
+    await page.tap('#shelf .more');
+    check('phone: so does the button', await shown() === two, `${await shown()} | ${two}`);
+    await page.tap('#kinds button:nth-child(4)');
+    check('phone: a category shows its games only', (await page.locator('#games > *').evaluateAll((all) => all.filter((e) => !e.hidden).length)) === Math.min(4, GAMES.filter((g) => g.kind === 'table').length));
+    await page.tap('#go-poker');
+    check('phone: the first tap only says what it is', !page.url().includes('#') && await page.locator('#info b').innerText() === '全选');
+    await page.tap('#start');
+    await inGame(page, 'poker');
+    check('a game is in the lobby’s language', await page.evaluate(() => document.querySelector('iframe').contentDocument.documentElement.lang) === 'zh-CN');
+    await page.frameLocator('iframe').locator('a.hall:visible').first().tap();
+    await inList(page);
+    check('phone: its own link comes back, to its card', (await focus(page)) === 'go-poker' && page.url() === URL, `${await focus(page)} ${page.url()}`);
+    await press(page, '#shelf .back', '#settings', '#tabs > :nth-child(1)');
+    await page.tap('#beast');
+    for (let i = 0; i < 9 && !(await page.locator('[data-hero=frog]').isVisible()); i++) await page.tap('#cast .more');
+    await page.locator('[data-hero=frog]').tap();
+    const stored = await page.evaluate(() => [JSON.parse(localStorage.poker ?? '{}').hero, JSON.parse(localStorage.unpack).hero, localStorage['combo-hero'] ?? '', JSON.parse(localStorage.fighter).team.join(), localStorage.closeall ?? '']);
+    check('the animal goes into the games that have it, and no others', stored.join('|') === 'frog|27||frog,kangaroo,badger|', stored.join('|'));
+    await page.tap('#shut'); await page.tap('#done'); await page.tap('#all');
+    check('phone: the list begins at the game played last', await page.locator('#go-poker').isVisible() && await page.locator('#info b').innerText() === '全选');
+    await page.tap('#go-poker');
+    await inGame(page, 'poker');
+    check('and is sitting there', await page.evaluate(() => JSON.parse(localStorage.poker).hero) === 'frog');
+    await page.goBack();
+    await inList(page);
+    await page.tap('#kinds button:nth-child(4)');
+    await page.tap('#random');
+    await page.waitForSelector('iframe');
+    check('phone: a random one is another one of the category', GAMES.find((g) => page.url().endsWith(`#${g.id}`))?.kind === 'table' && !page.url().endsWith('#poker'), page.url());
+    await page.context().close();
+  }
+  { // Keys.
+    const { page } = await open(DESK);
+    check('keyboard: the list begins where one is', (await focus(page)) === `go-${GAMES[0].id}`, await focus(page));
+    const size = await page.locator('#games > :visible').count(), across = await page.evaluate(() => { const all = [...document.querySelectorAll('#games > :not([hidden])')], y = all[0].getBoundingClientRect().top; return all.filter((e) => Math.abs(e.getBoundingClientRect().top - y) < 2).length; });
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown');
+    check('keyboard: the arrows go from card to card', await focus(page) === `go-${GAMES[across + 1].id}`, await focus(page));
+    check('the animal stands on that card', await page.evaluate(() => document.activeElement.querySelector('.who')?.getClientRects().length) === 1);
+    await page.keyboard.press('ArrowUp');
+    for (let i = 1; i < across; i++) await page.keyboard.press('ArrowRight');
+    check('keyboard: at the edge the page turns, in the same row', await focus(page) === `go-${GAMES[size].id}`, await focus(page));
+    await page.keyboard.press('ArrowLeft');
+    check('keyboard: and back', await focus(page) === `go-${GAMES[across - 1].id}`, await focus(page));
+    await page.keyboard.press('e');
+    check('keyboard: Q and E change the category', await page.locator('#kinds [aria-pressed=true]').innerText() === 'Versus');
+    await page.keyboard.press('q');
+    const was = await page.locator('#games').evaluate((e) => [...e.children].filter((c) => !c.hidden).length);
+    await page.setViewportSize({ width: 700, height: 900 }); await page.waitForTimeout(200);
+    check('another window has other pages, and nothing scrolls', await page.evaluate(() => { const g = document.getElementById('games'); return g.scrollHeight <= g.clientHeight + 1; }) && was !== await page.locator('#games > :visible').count());
+    await page.setViewportSize(DESK.viewport); await page.waitForTimeout(200);
+    await page.keyboard.press('c');
+    check('keyboard: C opens the animals, at the one there is', (await focus(page)) === 'badger', await focus(page));
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+    check('keyboard: Enter takes one', (await kept(page)).hero === 'fox' && await page.locator('#cast').isHidden());
+    check('and Key Combo gets who it has', await page.evaluate(() => localStorage['combo-hero']) === 'fox');
+    await leaf(page, 'hoops');
+    await page.locator('#go-hoops').focus();
+    await page.keyboard.press('Enter');
+    await inGame(page, 'hoops');
+    check('keyboard: the keys are the game’s at once', await page.evaluate(() => document.activeElement.tagName === 'IFRAME' && document.querySelector('iframe').contentDocument.hasFocus()));
+    // One step back of the browser pauses, the next one leaves.
+    await page.frameLocator('iframe').locator('#start').click();
+    await page.waitForFunction(() => document.querySelector('iframe').contentDocument.body.classList.contains('playing'));
+    await page.evaluate(() => history.back());
+    await page.waitForFunction(() => !document.querySelector('iframe').contentDocument.getElementById('pause').hidden);
+    check('one step back only pauses', page.url().endsWith('#hoops'));
+    await page.evaluate(() => history.back());
+    await inList(page);
+    check('the next one leaves', page.url() === URL && (await focus(page)) === 'go-hoops', page.url());
+    await page.goto(`${URL}#climb`); await page.reload();
+    await inGame(page, 'climb');
+    await page.frameLocator('iframe').locator('a.hall:visible').first().click();
+    await inList(page);
+    check('an address with a game in it opens it, and closing it leads to the others', page.url() === URL && await focus(page) === 'go-climb', page.url());
+    // Whoever has the address of the game’s own file.
+    await page.goto(`${URL}games/pool.html`);
+    await inGame(page, 'pool');
+    check('a game’s own file leads into the lobby', page.url() === `${URL}index.html#pool`, page.url());
+    await page.route('**/games/run.html', (r) => r.fulfill({ status: 500, body: 'no' }));
+    await page.goto(`${URL}#run`); await page.reload();
+    await page.waitForSelector('#again:not([hidden])');
+    await page.unroute('**/games/run.html');
+    await page.keyboard.press('Enter');
+    await inGame(page, 'run');
+    check('a game that does not open can be tried again', true);
+    await page.context().close();
+  }
+  for (const kind of ['xbox', 'switch']) { // Gamepads.
+    const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, kind)), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
+    await pad.press('down');
+    check(`${kind}: the names of the buttons`, (await page.locator('#shelf .hint').innerText()).includes(kind === 'switch' ? 'A play, L R' : 'A play, LB RB'), await page.locator('#shelf .hint').innerText());
+    await pad.press('r1', 'r1', 'r1');
+    check(`${kind}: the shoulders change the category`, await page.locator('#kinds [aria-pressed=true]').innerText() === 'Cards & pool' && (await focus(page)) === 'go-partners', await focus(page));
+    await pad.press('north');
+    await pad.press('right', yes, no);
+    check(`${kind}: another animal, and one button goes back`, (await kept(page)).hero === 'croc' && await page.locator('#cast').isHidden());
+    await page.locator('#go-partners').focus();
+    await pad.press(yes);
+    await inGame(page, 'partners');
+    // The gamepad of the frame is one of its own here, so it is handed over.
+    await page.evaluate(() => { document.querySelector('iframe').contentWindow.navigator.getGamepads = () => [globalThis.gamepad]; });
+    await page.frameLocator('iframe').locator('a.hall:visible').first().focus();
+    await pad.press('up').catch(() => {});
+    await page.frameLocator('iframe').locator('a.hall:visible').first().focus();
+    await pad.hold(yes, true, 6);
+    await inList(page);
+    await pad.frames(6);
+    check(`${kind}: the button that closed a game opens none`, !(await page.evaluate(() => document.querySelector('iframe'))) && (await focus(page)) === 'go-partners');
+    await pad.hold(yes, false);
+    await page.context().close();
+  }
+}
+
+if (part('games')) {
+  const { page } = await open(PHONE, 'zh-CN'), upright = devices[PHONE].viewport, wide = devices[WIDE].viewport;
+  // Everybody is somewhere, and a game that did not know its hero would write down another one when it starts.
+  await press(page, '#shelf .back', '#settings', '#tabs > :nth-child(1)', '#beast', '[data-hero=kangaroo]', '#shut', '#done', '#all');
+  const HERO = { unpack: '3', busyline: '3', tide: '', siege: '', legion: '', football: '', patience: '', combo: '' };
+  for (const { id, way } of GAMES.slice(+from, +to)) {
+    const $ = (fn, arg) => page.evaluate(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`), until = (fn, arg) => page.waitForFunction(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`);
+    await leaf(page, id);
+    await page.evaluate((i) => document.getElementById(`go-${i}`).click(), id);
+    await inGame(page, id);
+    await page.setViewportSize(way === 'landscape' ? wide : upright);
+    if (id === 'tide') {
+      await until((d) => d.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
+      check('tide: its field is in the right language', (await $((d) => d.querySelector('iframe').contentWindow.location.pathname)).includes('/tide/zh/tide-field.html'));
+      // Its own way back, two frames deep.
+      await $((d) => d.querySelector('iframe').contentWindow.focus());
+      await page.keyboard.press('Escape');
+      await inList(page);
+      check('tide: its own key comes back', page.url() === URL, page.url());
+      await page.evaluate(() => document.getElementById('go-tide').click());
+      await inGame(page, id);
+      await until((d) => d.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
+    } else {
+      if (id === 'patience') { await until((d) => d.querySelector('#games button')?.getClientRects().length); await $((d) => d.querySelector('#games button').click()); }
+      // With too few coins for a seat, a card game offers its practice table instead.
+      const start = 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
+      await until((d, s) => d.querySelector(s)?.getClientRects().length, start);
+      await page.waitForTimeout(500);
+      await $((d, s) => d.querySelector(s).click(), start);
+      await page.waitForTimeout(id === 'busyline' ? 1500 : 600);
+      await $((d, b) => { if (b) d.getElementById(b).click(); }, { siege: 'go', escape: 'leave', busyline: 'enter' }[id] ?? '');
+      await page.waitForTimeout(800);
+      const stopped = () => $((d) => [d.getElementById('paused'), d.querySelector('section#pause')].some((e) => e && !e.hidden && e.getClientRects().length));
+      check(`${id} runs`, await $((d, i) => (i === 'partners' ? !d.getElementById('game').hidden : ['playing', 'on'].some((c) => d.body.classList.contains(c))), id) && !(await stopped()));
+      const hero = await page.evaluate((i) => { const v = localStorage[{ escape: 'exit404-hero', combo: 'combo-hero' }[i] ?? i]; try { const o = JSON.parse(v); return String(o.hero ?? o.team[0]); } catch { return v ?? ''; } }, id);
+      if (!(id in HERO) || HERO[id]) check(`${id}: with the animal of the lobby`, hero === (HERO[id] ?? 'kangaroo'), hero);
+      await page.evaluate(() => history.back());
+      await page.waitForTimeout(400);
+      check(`${id}: a step back stops it first`, id === 'partners' ? await $((d) => d.querySelectorAll('[role=status][style*=fixed]').length) === 1 : await stopped());
+    }
+    await page.evaluate(() => history.back());
+    await inList(page).catch(() => {});
+    check(`${id}: the next one closes it`, page.url() === URL, page.url());
+    await page.setViewportSize(upright);
+  }
+}
+await browser.close();
+server.close();
+console.log(fails ? `${fails} failed` : 'all passed');
+process.exit(fails ? 1 : 0);

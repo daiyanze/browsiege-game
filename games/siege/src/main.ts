@@ -8,6 +8,7 @@ import { Board, HEAD, RANK, type Ghost } from './draw';
 import { HZ, Sim, cells, type Block, type Ev, type Pet } from './sim';
 import { newSound } from './sound';
 import { T } from './words';
+import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -436,6 +437,7 @@ function best(now = 0): void {
   LEVELS.forEach((l, i) => text(`best${i}`, say(all[l.id])));
 }
 function finish(): void {
+  scored({ g: 'siege', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'wave', n: [sim.s.wave], m: LEVELS[level].id });
   mode = 'done';
   const { s } = sim;
   const won = s.phase === 'won';

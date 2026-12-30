@@ -208,6 +208,29 @@ export const GAMES = [
     },
   },
   {
+    id: 'blockade', name: '封锁端口', coins: 'duel',
+    jobs: (long) => {
+      const job = (key, n, lot, ...args) => ({ key, script: 'games/blockade/tools/balance', n, lot, args: (k) => [k, ...args] });
+      return [
+        job('duel', long ? 96 : 24, 3, 'duel', 9, 'all', 1),
+        ...[0, 2].map((l) => job(`few ${l}`, long ? 96 : 24, 6, 'few', 0, 'all', l)),
+        ...['dd', 'ca', 'bb', 'cv'].map((k) => job(k, long ? 96 : 24, 6, 'few', 0, 'all', 1, k)),
+        job('still', long ? 24 : 12, 6, 'few', 0, 'all', 0, 'ca', 'still'),
+      ];
+    },
+    judge(r, c) {
+      const SHIP = { dd: '驱逐舰', ca: '巡洋舰', bb: '战列舰', cv: '航母' }, d = r.duel, all = Object.values(r);
+      c.fact('一局', `歼灭战 9 对 9 ${mins(d.secs, d.rounds)} 分钟，以少胜多 1 对 4 ${mins(r.ca.secs, r.ca.rounds)} 分钟`);
+      c.rate('歼灭战：水平相同时蓝队赢', d.blue, d.blue + d.red, [0.35, 0.65]);
+      c.rate('歼灭战：打到时间用完', d.late, d.rounds, [0, 0.1]);
+      c.between('在岸边卡住 8 秒以上的船，每局', all.reduce((n, x) => n + x.stuck, 0) / all.reduce((n, x) => n + x.rounds, 0), [0, 0.05], (v) => v.toFixed(3));
+      c.fact('蹭到岸的时间', `${((all.reduce((n, x) => n + x.aground, 0) / all.reduce((n, x) => n + x.ticks, 0)) * 100).toFixed(1)}%`);
+      c.bars('以少胜多：每种舰 1 对 4 的胜率', Object.entries(SHIP).map(([k, name]) => ({ name, won: r[k].blue, n: r[k].rounds })), [0.35, 0.85]);
+      c.easier('以少胜多：轻松比困难好打', [r['few 0'].blue, r['few 0'].rounds], [r['few 2'].blue, r['few 2'].rounds]);
+      c.rate('以少胜多：站着不动，轻松难度', r.still.blue, r.still.rounds, STILL);
+    },
+  },
+  {
     id: 'run', name: '滚到底', coins: 'all',
     jobs: (long) => [{ key: 'all', script: 'games/run/tools/balance', n: long ? 80 : 16, lot: 4, args: (n) => [n] }],
     judge({ all }, c) {
@@ -251,7 +274,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'maximize', name: '最大化',
+    id: 'maximize', name: '最大化', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/maximize/tools/balance', n: long ? 16000 : 4000, lot: 1000, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/maximize/tools/balance', n: long ? 8000 : 2000, lot: 1000, args: (n) => [n, 1, 0] },
@@ -269,7 +292,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'admin', name: '管理员',
+    id: 'admin', name: '管理员', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/admin/tools/balance', n: long ? 24000 : 6000, lot: 1500, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/admin/tools/balance', n: long ? 12000 : 3000, lot: 750, args: (n) => [n, 1, 0] },
@@ -370,7 +393,23 @@ export const GAMES = [
     },
   },
   {
-    id: 'hearts', name: '取消点赞',
+    id: 'slots', name: '下拉刷新',
+    jobs: (long) => ['never', 'wild', 'holds', 'waits'].flatMap((me) => ['never', 'holds', 'waits'].filter((x) => x === 'holds' || me === 'holds').map((them) => ({ key: `${me} ${them}`, script: 'games/slots/tools/balance', n: long ? 40000 : 4000, lot: long ? 5000 : 1000, args: (n) => [n, me, them] }))),
+    judge(r, c) {
+      const K = { never: '只拉不固定', wild: '乱固定', holds: '会固定', waits: '会固定也会挑时机' }, back = (k) => r[k].back / r[k].paid;
+      c.sound('中途 Cookie 不够的局', Object.values(r).reduce((n, x) => n + x.broke, 0));
+      for (const k of Object.keys(K)) c.fact(K[k], `每押 100 拿回 ${Math.round(back(`${k} holds`) * 100)}，每次中的机会 ${PCT(r[`${k} holds`].hits / r[`${k} holds`].pulls)}`);
+      c.fact('最长连续不中', `${Math.max(...Object.values(r).map((x) => x.dry.max))} 次`);
+      c.between('只拉不固定拿回多少', back('never holds'), [0.68, 0.78], PCT, '算出来是 73%');
+      c.between('会固定拿回多少', back('holds holds'), [0.9, 1], PCT, '不挑时机时不该超过押的');
+      c.rate('水平相同时拿第一', r['holds holds'].won, r['holds holds'].games, [0.23, 0.27], '四个人，应当是 25%');
+      c.rate('对会固定的：只拉不固定拿第一', r['never holds'].won, r['never holds'].games, [0.08, 0.2], '不动脑筋应当吃亏，但还有机会');
+      c.rate('对会固定的：会挑时机拿第一', r['waits holds'].won, r['waits holds'].games, [0.33, 0.5]);
+      ['never', 'holds', 'waits'].forEach((k, i) => c.rate(`${DIFF[i]}：会固定的玩家拿第一`, r[`holds ${k}`].won, r[`holds ${k}`].games, [[0.3, 0.5], [0.23, 0.27], [0.1, 0.22]][i]));
+    },
+  },
+  {
+    id: 'hearts', name: '取消点赞', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/hearts/tools/balance', n: long ? 6000 : 1500, lot: 500, args: (n) => [n, 0, 1] },
@@ -460,6 +499,46 @@ export const GAMES = [
       c.rate('水平相同时先走的赢', t.first, done(t), [0.4, 0.7], '先走的总占一点便宜，网页里玩家先走');
       c.bars('每座城的胜率', shares(t.towns, (k) => ({ pop: '弹窗城', sys: '系统城' })[k] ?? k), [0.4, 0.6]);
       c.bars('每个英雄带队的胜率', shares(t.heroes, hero), [0.3, 0.7]);
+    },
+  },
+  {
+    id: 'plug', name: '拔网线', coins: 'level 1',
+    jobs: (long) => [
+      { key: 'even', script: 'games/plug/tools/balance', n: long ? 400 : 80, lot: 10, args: (n) => [n, 1, 1] },
+      ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/plug/tools/balance', n: long ? 160 : 40, lot: 10, args: (n) => [n, 'play', l] })),
+      ...[0, 1].map((l) => ({ key: `still ${l}`, script: 'games/plug/tools/balance', n: long ? 160 : 40, lot: 10, args: (n) => [n, 'still', l] })),
+    ],
+    judge(r, c, { hero }) {
+      const e = r.even;
+      c.sound('没打完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      c.fact('一局', `${mins(e.secs, e.matches)} 分钟，最短 ${e.length.min.toFixed(1)}，最长 ${e.length.max.toFixed(1)}，击败 ${(e.kills / e.matches).toFixed(0)} 次，第一座防火墙在第 ${mins(e.first, e.matches)} 分钟倒`);
+      c.levels([0, 1, 2].map((l) => [r[`level ${l}`].blue, r[`level ${l}`].matches]), [EASY, [0.35, 0.7], HARD], '玩家一直是普通水平');
+      c.rate('站着不动也能赢（轻松）', r['still 0'].blue, r['still 0'].matches, [0, 0.4], '四个队友会替玩家打');
+      c.rate('站着不动也能赢（普通）', r['still 1'].blue, r['still 1'].matches, [0, 0.3], '四个队友会替玩家打');
+      c.rate('水平相同时蓝队赢', e.blue, e.matches, [0.4, 0.6]);
+      c.between('一局的分钟数', e.secs / e.matches / 60, [10, 17], (v) => v.toFixed(1));
+      c.bars('每个角色所在队的胜率（水平相同）', shares(e.heroes, hero), [0.38, 0.62]);
+      c.fact('插件', `电脑每种位置买固定的几个，16 个里用到 ${Object.keys(e.plugs).length} 个，所以这里看不出插件的强弱`);
+      c.fact('一局里没用上的技能', `每局 ${(e.idle / e.matches).toFixed(1)} 个（一共 30 个）`);
+    },
+  },
+  {
+    id: 'history', name: '清除历史记录', coins: 'level 1',
+    jobs: (long) => [
+      ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/history/tools/balance', n: long ? 80 : 16, lot: 2, args: (n) => [n, 'rescue', 'builds', l] })),
+      ...[0, 1, 2].map((l) => ({ key: `endless ${l}`, script: 'games/history/tools/balance', n: long ? 24 : 4, lot: 1, args: (n) => [n, 'endless', 'builds', l] })),
+      { key: 'walks', script: 'games/history/tools/balance', n: long ? 40 : 12, lot: 2, args: (n) => [n, 'rescue', 'walks', 1] },
+      { key: 'still', script: 'games/history/tools/balance', n: 8, lot: 4, args: (n) => [n, 'rescue', 'still', 0] },
+    ],
+    judge(r, c) {
+      const e = r['level 1'], nights = (l) => r[`endless ${l}`].nights / r[`endless ${l}`].rounds;
+      c.sound('没打完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      c.fact('无尽能撑几夜', [0, 1, 2].map((l) => `${DIFF[l]} ${nights(l).toFixed(1)}`).join('，') + '，25 分钟封顶');
+      c.levels([0, 1, 2].map((l) => [r[`level ${l}`].won, r[`level ${l}`].rounds]), [[0.8, 1], [0.6, 1], [0.3, 0.85]], '会盖营地的电脑玩家');
+      c.between('等救援一局几分钟', e.secs / e.rounds / 60, [4, 14], (v) => v.toFixed(1));
+      c.rate('还没天黑就输了', e.dusk, e.rounds, [0, 0.05]);
+      c.rate('从不建造也能获救', r.walks.won, r.walks.rounds, [0, 0.2]);
+      c.rate('站着不动也能获救', r.still.won, r.still.rounds, STILL, '轻松难度');
     },
   },
 ];

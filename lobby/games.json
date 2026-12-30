@@ -1,0 +1,21 @@
+[
+  {"id": "bubbles", "kind": "versus", "paint": "#1b4a92", "ink": "#fff", "name": {"zh": "群发", "en": "Send to All", "fr": "Send to All", "de": "Send to All", "pt": "Send to All"}, "line": {"zh": "消息气泡向四面炸开，救回队友", "en": "Message bubbles go off four ways", "fr": "Des bulles qui partent dans quatre directions", "de": "Nachrichtenblasen, die viermal losgehen", "pt": "Balões de mensagem que saem em quatro direções"}},
+  {"id": "escape", "kind": "adventure"},
+  {"id": "brawl", "kind": "versus"},
+  {"id": "climb", "kind": "versus"},
+  {"id": "hoops", "kind": "versus"},
+  {"id": "partners", "kind": "table"},
+  {"id": "fighter", "kind": "versus", "paint": "#6b2f8f", "ink": "#fff", "name": {"zh": "结束任务", "en": "End Task", "fr": "End Task", "de": "End Task", "pt": "End Task"}, "line": {"zh": "三只一队，打到对手“未响应”", "en": "Teams of three, until they stop responding", "fr": "À trois contre trois, jusqu’au plantage", "de": "Zu dritt, bis der Gegner nicht mehr reagiert", "pt": "Trios em luta até o outro lado travar"}},
+  {"id": "tide", "kind": "adventure"},
+  {"id": "unpack", "kind": "versus"},
+  {"id": "combo", "kind": "adventure"},
+  {"id": "poker", "kind": "table", "paint": "#8a1f3c", "ink": "#fff", "name": {"zh": "全选", "en": "Select All", "fr": "Select All", "de": "Select All", "pt": "Select All"}, "line": {"zh": "德州扑克，筹码是 Cookie", "en": "Texas Hold’em with cookies for chips", "fr": "Du Texas Hold’em, les jetons sont des cookies", "de": "Texas Hold’em mit Cookies als Chips", "pt": "Texas Hold’em com cookies como fichas"}},
+  {"id": "legion", "kind": "versus"},
+  {"id": "closeall", "kind": "adventure"},
+  {"id": "busyline", "kind": "versus"},
+  {"id": "pool", "kind": "table", "paint": "#7d5200"},
+  {"id": "siege", "kind": "adventure"},
+  {"id": "football", "kind": "versus"},
+  {"id": "run", "kind": "adventure"},
+  {"id": "patience", "kind": "table", "paint": "#0f5c63"}
+]

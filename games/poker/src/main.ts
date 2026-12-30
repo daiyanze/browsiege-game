@@ -13,6 +13,7 @@ import { RANKS, draws, made, rank, suit, type Card } from './hand';
 import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './rules';
 import { sound } from './sound';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
+import { scored } from '../../../shared/content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -414,6 +415,7 @@ function stakes(): void {
 /** How many are missing, coins and cookies together. */
 const lacking = () => { let [lo, hi] = [0, HOUSE.stack]; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (topUp('poker', m) === null) hi = m - 1; else lo = m; } return HOUSE.stack - lo; };
 function finish(): void {
+  scored({ g: 'poker', r: game!.place(ME) === 1 ? 'won' : 'lost', u: 'place', n: [game!.place(ME), HOUSE.seats], h: who[ME].hero });
   const g = game!, s = g.s, won = g.place(ME) === 1, w = COIN_WORDS[lang];
   bank();
   const back = seat === undefined ? null : leave('poker', seat);

@@ -11,6 +11,7 @@ import { POOL } from './pool';
 import { Search } from './solve';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
+import { scored } from '../../../shared/content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const SIGNS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -273,6 +274,7 @@ function reward(first: boolean): void {
   if (first) pay.made(pay.got + DAILY);
 }
 function finish(n: number): void {
+  scored({ g: 'patience', r: 'won', u: 'moves', n: [steps.length], m: `${game.id}${mode || ''}`, s: time });
   over = true;
   const b = book(), c = steps.length, first = !b.fewest[mode], record = first || c < b.fewest[mode];
   b.wins[mode]++;
