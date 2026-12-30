@@ -562,8 +562,8 @@ async function makeBusyline() {
   mkdirSync(out, { recursive: true });
   cpSync('web/busyline.html', `${out}/index.html`);
   const team = { name: 'team', setup(b) {
-    b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
-    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/escape/team.png'), loader: 'dataurl' }));
+    b.onResolve({ filter: /^virtual:folk$/ }, () => ({ path: 'team', namespace: 'team' }));
+    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/busyline/folk.png'), loader: 'dataurl' }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['src/busyline/main.ts'], outfile: `${out}/busyline.js`, plugins: [team] });
 }

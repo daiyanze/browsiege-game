@@ -13,7 +13,7 @@ import type { Event, Person, Sim } from './sim';
 
 export type Look = 'eyes' | 'above';
 /** Cells for one pixel of a figure. */
-const DOT = 0.0305;
+const DOT = 0.0157;
 /** From above, walls are drawn lower, so that they hide less, and figures are stretched against the slant. */
 const LOW = 0.56, STRETCH = 1.5;
 const PUFFS = 80, GREYS = ['#97a3bf', '#c9d2e6', '#7d88a3', '#eef2ff', '#b3bdd2'];
@@ -34,7 +34,7 @@ export class View {
   /** Night mode: smoke is thin. */
   night = false;
   readonly stage: Stage;
-  private folk = new Atlas(4096, 1088, true, 1);
+  private folk = new Atlas(4096, 2600, true, 1);
   private signs = new Atlas(2048, 1024);
   private scenery: Scenery;
   private machines: Blocks;
@@ -314,14 +314,15 @@ export class View {
 
       // Which side of the figure faces the camera.
       const off = p.yaw - (eyes ? Math.atan2(dx, -dz) : 0), ahead = Math.cos(off), right = Math.sin(off);
-      const col = Math.abs(right) > Math.abs(ahead) * 1.1 ? 1 : ahead > 0 ? 2 : 0;
+      // From the front is 0, from the back 4.
+      const col = Math.round(4 - (Math.abs(Math.atan2(right, ahead)) / Math.PI) * 4);
       const step = b.hit > 0.06 ? 3 : speed > 0.4 && !car ? [1, 0, 2, 0][Math.floor(b.walk) % 4] : 0;
-      const strip = this.strips.get(`${p.hero}/${p.team}`)!, one = (strip.r - strip.l) / 12, l = strip.l + one * (col * 4 + step);
+      const strip = this.strips.get(`${p.hero}/${p.team}`)!, one = (strip.r - strip.l) / (FRAME.views * FRAME.frames), l = strip.l + one * (col * FRAME.frames + step);
       // The fallen tip over and sink away. Team-mates right in front would fill the picture, so one looks through them.
       const down = Math.min(1, b.fall * 4), squat = p.duck ? 0.72 : 1;
       people.put({
-        x: b.x, y: b.y * k - (FRAME.h - FRAME.foot) * DOT + down * 0.35 - Math.max(0, b.fall - 0.6) * 2.4, z: b.z, w: FRAME.w * DOT, h: FRAME.h * DOT * squat * tall,
-        spot: { l, t: strip.t, r: l + one, b: strip.b }, flip: col === 1 && right < 0, turn: -camYaw, tip: (down * Math.PI) / 2,
+        x: b.x, y: b.y * k - (FRAME.h - FRAME.foot) * DOT + down * 0.35 - Math.max(0, b.fall - 0.6) * 2.4, z: b.z, w: FRAME.w * DOT * (eyes ? 1 : 1.2), h: FRAME.h * DOT * squat * tall,
+        spot: { l, t: strip.t, r: l + one, b: strip.b }, flip: col > 0 && col < 4 && right < 0, turn: -camYaw, tip: (down * Math.PI) / 2,
         fade: eyes && friend && !car ? Math.max(0.22, Math.min(1, (far - 0.8) / 1.8)) : 1, flash: b.hurt > 0 ? 0.55 : p.safe > 0 ? 0.25 : 0,
       });
       if (!up) return;

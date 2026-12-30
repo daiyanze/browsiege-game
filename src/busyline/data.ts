@@ -1,8 +1,10 @@
 // All numbers of "占线". Lengths are cells of the map, times are seconds. The weapons and what they
 // do are those of the unpacking and come from there; only what this game does differently is here.
-import { ARMOR, BLAST, BODY, BURST, FIRST, FLY, GUNS as OWNED, Gun, GunId, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../unpack/data';
+import { ARMOR, BLAST, BODY as OTHERS, BURST, FIRST, FLY, GUNS as OWNED, Gun, GunId, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../unpack/data';
 
-export { ARMOR, BLAST, BODY, BURST, FIRST, FLY, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
+/** Slimmer than in the unpacking, as wide as they are drawn. */
+export const BODY = { ...OTHERS, wide: 0.27, headWide: 0.25 };
+export { ARMOR, BLAST, BURST, FIRST, FLY, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
 export type { GunId, Skill, TossId };
 
 export const HZ = 60;

@@ -1,5 +1,5 @@
 // The page of "占线": keyboard, mouse, panels, and the clock that drives the rules.
-import sheetUrl from 'virtual:team';
+import sheetUrl from 'virtual:folk';
 import { Loop, Menu, Pad, Thumbs, keep, kept } from '../engine';
 import { CAST } from '../escape/heroes';
 import { HERO_WORDS } from '../content/words';
@@ -8,7 +8,7 @@ import { Bots } from './bots';
 import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, HAUL, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
 import { H, HOME, NAMES, W, inside } from './world';
 import { picOfArm } from './pics';
-import { FRAME, TEAM_COLOR, canvas, colorOf, plan } from './paint';
+import { TEAM_COLOR, canvas, colorOf, figure, plan } from './paint';
 import { Event, Input, Pack, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
 import { LANG, SIGNS, T, forPad, gun as wordsOf, plain, withCars } from './words';
@@ -1041,7 +1041,7 @@ function choices(sheet: HTMLImageElement): void {
   CAST.forEach((id, i) => {
     const b = document.createElement('button');
     b.setAttribute('aria-label', HERO_WORDS[LANG][id][0]);
-    b.append(canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58)));
+    b.append(canvas(58, 58, (g) => g.drawImage(figure(sheet, i, TEAM_COLOR[0]), 3, 8, 58, 58, 0, 0, 58, 58)));
     b.addEventListener('click', () => { chosen.hero = i; save(); show(); });
     box.append(b);
   });
