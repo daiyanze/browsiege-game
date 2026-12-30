@@ -342,7 +342,7 @@ export class Scene {
     const holds = s.cards && !s.open, apart = me ? own.w / 2 + HAND.w * u * 0.16 : (holds ? 11 : 23) * this.grain, low = me ? -own.h * 0.08 : (holds ? 2 : 3) * this.grain;
     const pose = [-1, 1].map((k) => ({ x: home.x + k * apart, y: home.y + low, turn: me ? k * -0.3 : Math.PI + k * (holds ? 0.75 : 0.25), root: { x: home.x + k * apart * (me ? 1.25 : 1), y: me ? own.y + own.h + 30 : home.y - 3 * this.grain } }));
     const toward = (h: (typeof pose)[number], q: P, k: number) => { const at = mix(h, q, k); h.x = at.x; h.y = at.y; if (k > 0.05) { const a = Math.atan2(q.y - h.root.y, q.x - h.root.x) + Math.PI / 2; h.turn += Math.atan2(Math.sin(a - h.turn), Math.cos(a - h.turn)) * Math.min(1, k * 2); } };
-    const near: P = me ? { x: spot.x + this.dot * 1.5, y: spot.y + this.dot * 1.5 } : { x: spot.x, y: spot.y - this.dot * 1.2 }, beside = (k: number): P => ({ x: own.x + (k > 0 ? own.w + 5 * u : -5 * u), y: own.y + 4 * u }), right = pose[p === 5 ? 0 : 1], left = pose[p === 5 ? 1 : 0];
+    const near: P = me ? { x: spot.x + this.dot * 1.5, y: spot.y + this.dot * 1.5 } : { x: spot.x, y: spot.y - this.dot * 1.2 }, beside = (k: number): P => ({ x: own.x + (k > 0 ? own.w + 5 * u : -5 * u), y: own.y + 4 * u }), right = pose[p > 3 ? 0 : 1], left = pose[p > 3 ? 1 : 0];
     let cards = holds && !me ? { at: { x: home.x, y: home.y }, fade: 1, turn: 0 } : null, load: { at: P; n: number } | null = null, ring = 0;
     if (g) {
       const k = out(t);
@@ -357,8 +357,9 @@ export class Scene {
         toward(right, { x: q.x, y: q.y - up * 5 * u * knock }, ease(Math.min(1, Math.min(t, 1 - t) * 5)));
         ring = t > 0.1 && t < 0.95 ? 1 - knock : 0;
       } else if (g.move === 'fold') {
-        const away = me ? beside(1) : mix(home, mid, 0.55);
-        toward(right, away, k * 0.8);
+        // A short flick in front of the chest, as long for everybody: the cards slide on by themselves.
+        const far = Math.hypot(mid.x - home.x, mid.y - home.y) || 1, away = me ? { x: right.x + 3 * u, y: right.y - 9 * u } : mix(home, mid, Math.min(1, (17 * this.grain) / far));
+        toward(right, away, k);
         if (!me) cards = { at: mix(home, mid, ease(t) * 0.8), fade: Math.min(1, (1 - t) * 2), turn: t * 4 };
       } else if (g.move === 'show') {
         for (const h of pose) toward(h, { x: home.x + (h === left ? -1 : 1) * 3 * u, y: home.y }, 1 - ease(t));
