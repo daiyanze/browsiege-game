@@ -2,6 +2,7 @@
 import { Loop, Menu, Nudges, Pad, Rng, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
 import { Scene, type Seat } from '../../../shared/content/betting';
+import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
@@ -33,6 +34,7 @@ let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 
 let helper = last.helper !== false;
 const look = lookOf(last.look);
 sound.muted = last.muted === true;
+layCarpet();
 let T = WORDS[lang];
 /** `seat` is the number of the seat that was paid for, 0 at the practice table. */
 interface Table { s: State; level: number; seat: number; who: { hero: HeroId; style: StyleId | '' }[] }

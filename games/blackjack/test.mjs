@@ -3,6 +3,7 @@
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { carpetSeen } from '../../test/carpet.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -140,6 +141,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const page = await open(DESK);
     await page.click('#practice');
     check('a game begins', (await now(page)).hand === 1 && (await page.evaluate(() => document.body.classList.contains('playing'))));
+    check('the carpet of the hall lies under it', await carpetSeen(page));
     await stage(page, EVEN, 1, DEAL);
     let s = await now(page);
     check('a tenth is on offer', s.ask === 0 && s.to === 100 && /100/.test(await page.textContent('#b-bet')), `${s.to}`);
