@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
+import { uprightWrong } from '../../test/upright.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -175,8 +176,10 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     for (const e of seen('.who')) { const r = box(e); for (const t of e.querySelectorAll('b, .coins')) if (box(t).right > r.right + 1) bad.push(`${t.textContent} does not fit its seat`); }
     for (const e of seen('.two')) for (const t of e.closest('.who').querySelectorAll('b, .coins')) { const a = box(e), b = box(t); if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) bad.push(`the cards are on ${t.textContent}`); }
     if (finger) for (const e of seen('#four button, #size button, #range, #b-go')) { const r = box(e); if (r.width < 42 || r.height < 42) bad.push(`${name(e)} is small: ${r.width.toFixed()} by ${r.height.toFixed()}`); }
+    // Upright, a face is on its own plate, and what was said hangs from the lower edge of it.
+    const plates = getComputedStyle(document.getElementById('table')).getPropertyValue('--plates').trim() === '1', own = (a, b, h) => plates && a.closest('.seat') && a.closest('.seat') === b.closest('.seat') && [a, b].some((e) => e.matches('.who')) && ([a, b].some((e) => e.matches('.body')) || h < 7);
     const parts = seen('.who, .seat em, .seat .body, #board, #pot, #say:not(:empty), #help, #hand, #stack, #mine em, #acts, #bar');
-    for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
+    for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3 && !own(parts[i], parts[j], h)) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
     return bad;
   }, finger);
   /** Coins enough for every table of a test. */
@@ -221,6 +224,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     await page.click('#b-go'); await page.waitForFunction(() => poker.game.s.hand === 31 && !poker.game.s.end);
     check('and the next hand comes', true);
     // My cards come in once a hand and then lie still, whatever the others do.
+    await page.waitForTimeout(400); // Until those of the hand before have come in, or they are counted too.
     await page.evaluate(() => { window.moved = 0; document.addEventListener('animationstart', (e) => { if (e.target.closest('#hand')) moved++; }, true); });
     await stage(page, FULL, FIRST);
     await page.waitForTimeout(500);
@@ -432,7 +436,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     writeFileSync(file, readFileSync('dist/poker/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
     for (const [size, opts] of Object.entries({ desk: { viewport: { width: 1280, height: 720 } }, small: { viewport: { width: 1024, height: 640 } }, tablet: { viewport: { width: 768, height: 1024 } }, 'iPhone SE': devices['iPhone SE'], 'iPhone SE landscape': devices['iPhone SE landscape'], 'iPhone 13': devices['iPhone 13'], 'iPhone 13 landscape': devices['iPhone 13 landscape'], 'iPhone 15 Pro Max': devices['iPhone 15 Pro Max'] })) {
       const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = []; let lies;
-      const look = async (what) => { await settle(page); bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
+      const look = async (what) => { await settle(page); bad.push(...[...(await wrong(page, finger)), ...(await uprightWrong(page, 'poker'))].map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
       const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
       if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
       await wide('title');
