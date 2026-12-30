@@ -26,9 +26,13 @@ interface Slide { from: P; to: P; t: number; time: number; n: number; seat: numb
 const INK = '#1b1626';
 /** How far a hand goes from where it rests, in dots of the animal. */
 const REACH = 17;
+/** The width of a chair, in dots too. */
+const CHAIR = 44;
 /** Signs and letters on these cannot be turned over. */
 const LETTERS = new Set<HeroId>(['badger', 'opossum', 'snail', 'duck', 'llama', 'puffer', 'kangaroo']);
 const mix = (a: P, b: P, t: number): P => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+/** The same as `dim` does to a picture. */
+const shade = (c: string) => `#${[1, 3, 5].map((i, k) => Math.round((parseInt(c.length < 5 ? c[k + 1] + c[k + 1] : c.slice(i, i + 2), 16) + [20, 26, 69][k]) / 2).toString(16).padStart(2, '0')).join('')}`;
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** Out and back, with a stay at the far end. */
 const out = (t: number) => ease(t < 0.45 ? t / 0.45 : t > 0.6 ? (1 - t) / 0.4 : 1);
@@ -249,7 +253,10 @@ export class Scene {
   }
   measure(): void { this.boxes.clear(); this.arrange(); this.stale = true; for (const [p, s] of this.seats.entries()) if (p) for (let n = 0; n < 4; n++) this.picture(s.hero, n); }
   private round = '';
-  /** Puts everybody at the edge of the table, as it is seen now: --x of a seat above it, or --y of one beside it, is in hundredths of the whole. */
+  /** How far each stands into the table, in dots: more than a few, and the frame would cut through it. */
+  readonly inside = [0, 0, 0, 0, 0, 0];
+  private readonly chairs = [false, true, true, true, true, true];
+  /** Puts everybody at the edge of the table, as it is seen now: --y, where the body of one beside it ends, is in hundredths of the whole. */
   private arrange(): void {
     const W = this.root.clientWidth, H = this.root.clientHeight, f = this.box('#felt'), body = this.box('#s3 .body'), key = [W, H, f.x, f.y, f.w, f.h, body.h, this.look.tilt].join();
     if (!W || !body.h || key === this.round) return;
@@ -258,20 +265,25 @@ export class Scene {
     const edge = outline(t.a, t.b, t.r, 0).map((p) => { const q = t.put(p, t.up); return { x: f.x - t.left + q.x, y: f.y - t.top + q.y }; });
     /** Where the edge crosses this line. */
     const cross = (at: number, along: 'x' | 'y', across: 'x' | 'y') => edge.flatMap((p, i) => { const q = edge[(i + 1) % edge.length]; return (p[along] - at) * (q[along] - at) <= 0 && p[along] !== q[along] ? [p[across] + ((q[across] - p[across]) * (at - p[along])) / (q[along] - p[along])] : []; });
-    for (let p = 1; p < 6; p++) {
-      const e = document.getElementById(`s${p}`)!, own = getComputedStyle(e), x = parseFloat(own.getPropertyValue('--x')), y = parseFloat(own.getPropertyValue('--y'));
+    for (const p of [1, 2, 4, 5]) {
+      const e = document.getElementById(`s${p}`)!, left = p < 3, y = parseFloat(getComputedStyle(e).getPropertyValue('--y'));
       e.style.left = e.style.top = '';
-      if (x) { const ys = cross((x / 100) * W, 'x', 'y'); if (ys.length) { e.style.left = `${x}cqw`; e.style.top = `${Math.max(4, Math.min(...ys) + rim * 0.3 - body.h)}px`; } }
-      if (y) {
-        const foot = (y / 100) * H, xs = cross(foot - body.h * 0.2, 'y', 'x'), plate = e.getBoundingClientRect().width / 2 + 2;
-        if (xs.length) { e.style.top = `${foot - body.h}px`; e.style.left = `${p === 1 ? Math.max(plate, Math.min(...xs) - body.w * 0.34) : Math.min(W - plate, Math.max(...xs) + body.w * 0.34)}px`; }
-      }
+      if (y) e.style.top = `${(y / 100) * H - body.h}px`;
+      const r = e.getBoundingClientRect(), o = this.root.getBoundingClientRect(), head = r.y - o.y, own = r.x - o.x + r.width / 2, plate = (e.querySelector('.who')?.getBoundingClientRect().width ?? r.width) / 2 + 3;
+      // The whole animal and its chair stay outside, so the frame never cuts through them.
+      const xs = Array.from({ length: 9 }, (_, i) => cross(head + (body.h * i) / 8, 'y', 'x')).flat(), half = (CHAIR / 2 + 1) * (body.h / 50);
+      const want = !xs.length ? own : left ? Math.min(...xs) - half : Math.max(...xs) + half, x = y ? want : left ? Math.min(want, own) : Math.max(want, own), at = Math.max(plate, Math.min(W - plate, x));
+      e.style.left = `${at}px`;
+      e.style.setProperty('--cut', `${Math.max(0, r.width / 2 + 2 - (left ? at : W - at))}px`);
+      // Near corners of a narrow screen: they sit in front of the table there, and a chair would stand on it.
+      this.inside[p] = ((left ? at - want : want - at) * 50) / body.h;
+      this.chairs[p] = this.inside[p] < 6;
     }
     this.boxes.clear();
   }
   private middle(): P { const b = this.box('#pot'); return b.w ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: this.root.clientWidth / 2, y: this.root.clientHeight * 0.4 }; }
   /** Where a seat holds its cards. */
-  private home(p: number): P { if (!p) { const b = this.box('#hand'); return { x: b.x + b.w / 2, y: b.y + b.h * 0.8 }; } const b = this.box(`#s${p} .body`); return { x: b.x + b.w / 2, y: b.y + b.h * 0.9 }; }
+  private home(p: number): P { if (!p) { const b = this.box('#hand'); return { x: b.x + b.w / 2, y: b.y + b.h * 0.8 }; } const b = this.box(`#s${p} .body`); return { x: b.x + b.w / 2, y: b.y + b.h * 0.84 }; }
   private purse(): P { const b = this.box('#stack'); return { x: b.x + b.w / 2, y: b.y }; }
   /** Where it puts what it bets: on the cloth, towards the middle. */
   private spot(p: number): P {
@@ -290,6 +302,13 @@ export class Scene {
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.imageSmoothingEnabled = false;
     return x;
+  }
+  private readonly dark = new Map<CanvasImageSource, HTMLCanvasElement>();
+  /** The same in the dark, for somebody who is out of the hand. Seen through, the chair would show. */
+  private dim(i: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElement {
+    let c = this.dark.get(i);
+    if (!c) { let x: CanvasRenderingContext2D; [c, x] = sheet(i.width, i.height); x.drawImage(i, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#141a4580'; x.fillRect(0, 0, i.width, i.height); this.dark.set(i, c); }
+    return c;
   }
   private picture(h: HeroId, n: number): HTMLImageElement {
     const key = h + n;
@@ -313,9 +332,10 @@ export class Scene {
     const room = x.createRadialGradient(W / 2, H * 0.35, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
     room.addColorStop(0, '#3b4a9e'); room.addColorStop(1, '#141a45');
     x.fillStyle = room; x.fillRect(0, 0, W, H);
-    for (const p of [2, 3, 4]) this.animal(x, p);
+    // Only the one opposite sits behind the table. The others are beside it.
+    this.animal(x, 3);
     x.drawImage(this.floor!, 0, 0, W, H);
-    for (const p of [1, 5]) this.animal(x, p);
+    for (const p of [2, 4, 1, 5]) this.animal(x, p);
     const flat = 0.94 - 0.36 * this.lean;
     this.bets.forEach((n, p) => { this.pile(x, this.spot(p), n, flat, 3); });
     this.heap(x, flat);
@@ -330,16 +350,17 @@ export class Scene {
     const calm = this.picture(s.hero, across ? 2 : 0), other = this.picture(s.hero, (across ? 2 : 0) + +hit), img = other.naturalWidth ? other : calm, step = (this.beat + p) % 2 && s.cards ? u * 0.8 : 0, lean = g && ['bet', 'all', 'turn', 'fold'].includes(g.move) ? out(g.t) * u * 3 : 0;
     const w = 58 * u, h = 68 * u, cx = b.x + b.w / 2 + (p === 1 ? lean : p === 5 ? -lean : 0), foot = b.y + b.h + 6 * u + step + (side ? 0 : lean);
     // A chair with a wooden back.
-    const [wood, dark] = WOODS[this.look.wood], cw = 44 * u, ct = foot - 46 * u;
+    const [wood, dark] = WOODS[this.look.wood], cw = CHAIR * u, ct = foot - 46 * u;
+    if (this.chairs[p]) {
     x.fillStyle = INK; x.beginPath(); x.roundRect(cx - cw / 2 - 1.5, ct - 1.5, cw + 3, 48 * u, 9 * u); x.fill();
     x.fillStyle = wood; x.beginPath(); x.roundRect(cx - cw / 2, ct, cw, 46 * u, 8 * u); x.fill();
     x.fillStyle = dark; x.beginPath(); x.roundRect(cx - cw / 2 + 5 * u, ct + 5 * u, cw - 10 * u, 40 * u, 5 * u); x.fill();
+    }
     if (!img.complete || !img.naturalWidth) return;
     x.save();
-    x.globalAlpha = s.cards || s.won ? 1 : 0.6;
     x.translate(cx, foot);
     if (across && p === 5) x.scale(-1, 1);
-    x.drawImage(img, -w / 2, -h, w, h);
+    x.drawImage(s.cards || s.won ? img : this.dim(img), -w / 2, -h, w, h);
     x.restore();
   }
   private pile(x: CanvasRenderingContext2D, at: P, n: number, flat: number, wide: number): void {
@@ -376,8 +397,9 @@ export class Scene {
     if (!own.h) return;
     const g = this.going.get(p), t = g?.t ?? 0, u = me ? Math.max(1.5, own.h / 46) : this.grain * 1.12, home = this.home(p), spot = this.spot(p), mid = this.middle(), up = me ? -1 : 1;
     // At rest: around the cards, or beside them when they are gone or lie open.
-    const holds = s.cards && !s.open, apart = me ? own.w / 2 + HAND.w * u * 0.16 : (holds ? 11 : 23) * this.grain, low = me ? -own.h * 0.08 : (holds ? 2 : 3) * this.grain;
-    const pose = [-1, 1].map((k) => ({ x: home.x + k * apart, y: home.y + low, turn: me ? k * -0.3 : Math.PI + k * (holds ? 0.75 : 0.25), root: { x: home.x + k * apart * (me ? 1.25 : 1), y: me ? own.y + own.h + 30 : home.y - 3 * this.grain } }));
+    // The arms begin at the sides of the body, below the face, so that they belong to it and leave it to be seen.
+    const holds = s.cards && !s.open, o = this.grain, apart = me ? own.w / 2 + HAND.w * u * 0.16 : (holds ? 10 : s.open ? 19 : 12) * o, low = me ? -own.h * 0.08 : (holds ? 1 : 4) * o;
+    const pose = [-1, 1].map((k) => ({ x: home.x + k * apart, y: home.y + low, turn: me ? k * -0.3 : holds ? k * -0.75 : Math.PI + k * 0.2, root: me ? { x: home.x + k * apart * 1.25, y: own.y + own.h + 30 } : { x: home.x + k * (holds ? 14 : 10.5) * o, y: home.y + (holds ? 5 : -4) * o } }));
     /** No arm goes further than this, whatever it is after: cards and cookies slide on by themselves. */
     const reach = me ? 10 * u : REACH * this.grain;
     const toward = (h: (typeof pose)[number], aim: P, k: number) => { const far = Math.hypot(aim.x - h.x, aim.y - h.y), q = mix(h, aim, far > reach ? reach / far : 1), at = mix(h, q, k); h.x = at.x; h.y = at.y; if (k > 0.05) { const a = Math.atan2(q.y - h.root.y, q.x - h.root.x) + Math.PI / 2; h.turn += Math.atan2(Math.sin(a - h.turn), Math.cos(a - h.turn)) * Math.min(1, k * 2); } };
@@ -418,17 +440,15 @@ export class Scene {
       for (const k of [-1, 1]) { x.save(); x.translate(k * w * 0.36, 0); x.rotate(k * 0.13); x.fillStyle = INK; x.fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2); x.fillStyle = '#fffaf0'; x.fillRect(-w / 2, -h / 2, w, h); x.fillStyle = '#ff3d7f'; x.fillRect(-w * 0.38, -h * 0.41, w * 0.76, h * 0.82); x.fillStyle = '#ffffff70'; x.fillRect(-w * 0.12, -w * 0.12, w * 0.24, w * 0.24); x.restore(); }
       x.restore();
     }
-    const img = handOf(s.hero), colour = armOf(s.hero);
-    if (me && !s.cards) x.globalAlpha = 0.6; else if (!s.cards && !s.won) x.globalAlpha = 0.75;
+    const gone = !s.cards && !s.won, img = gone ? this.dim(handOf(s.hero)) : handOf(s.hero), colour = armOf(s.hero);
     for (const h of [left, right]) {
       const long = Math.hypot(h.x - h.root.x, h.y - h.root.y), mirrored = h === pose[0];
       if (g && !me) this.longest = Math.max(this.longest, long / this.grain);
-      if (long > 9 * u || me) {
-        // The arm meets the wrist.
-        const wrist = { x: h.x - Math.sin(h.turn) * 5 * u, y: h.y + Math.cos(h.turn) * 5 * u };
-        x.lineCap = 'butt';
-        for (const [c, w] of [[INK, 8], [colour, 6]] as const) { x.strokeStyle = c; x.lineWidth = w * u; x.beginPath(); x.moveTo(h.root.x, h.root.y); x.lineTo(wrist.x, wrist.y); x.stroke(); }
-      }
+      // From the shoulder to the wrist, always: no hand without an arm.
+      const wrist = { x: h.x - Math.sin(h.turn) * 5 * u, y: h.y + Math.cos(h.turn) * 5 * u };
+      const n = Math.max(1, Math.ceil(Math.hypot(wrist.x - h.root.x, wrist.y - h.root.y) / u)), dx = (wrist.x - h.root.x) / n, dy = (wrist.y - h.root.y) / n;
+      // In dots like the animal. The outline is open towards the body.
+      for (const [c, w, from] of [[INK, 8, 0], [gone ? shade(colour) : colour, 6, me ? 0 : -1.5]] as const) { x.fillStyle = c; for (let i = from; i <= n; i++) x.fillRect(Math.round((h.root.x + dx * i) / u - w / 2) * u, Math.round((h.root.y + dy * i) / u - w / 2) * u, w * u, w * u); }
       x.save(); x.translate(h.x, h.y); x.rotate(h.turn); if (mirrored !== !me) x.scale(-1, 1);
       x.drawImage(img, (-HAND.w / 2) * u, (-HAND.h / 2) * u, HAND.w * u, HAND.h * u); x.restore();
     }

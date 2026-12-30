@@ -373,6 +373,9 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
       await page.click('#read'); await wide('rules'); await page.click('#close'); await page.click('#t-look'); await wide('look'); await page.click('#l-close');
       await stage(page, RICH, [...FLOP, [0, raise(400)], [1, raise(900)], [2, call], [3, call], [4, fold]], LONG, true); await look('play');
       await page.click('#b-all'); await look('sure');
+      // Nobody beside the table is cut by its frame. On an upright phone the two nearest sit in front of it.
+      for (const tilt of [true, false]) { await page.evaluate((tilt) => { poker.dress({ tilt }); poker.scene.snap(); poker.scene.tick(0.1); }, tilt); const deep = await page.evaluate(() => poker.scene.inside.map((x) => Math.round(x))); if (deep.some((x, p) => x > 5 && !(opts.hasTouch && page.viewportSize().height > page.viewportSize().width && (p === 1 || p === 5)))) bad.push(`the table cuts through a seat: ${deep}`); }
+      await page.evaluate(() => poker.dress({ tilt: true }));
       await stage(page, RICH, FLOP, LONG, true); await page.click('#b-fold'); await look('fold');
       await stage(page, RICH, SHOWN, LONG, true); await look('end');
       await page.click('#pause'); await wide('menu'); await page.click('#m-back');
