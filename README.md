@@ -190,6 +190,7 @@ dist/           全部构建结果，一款一个文件夹
 | 游戏 | 文件夹 | 是什么 |
 | --- | --- | --- |
 | 开放世界、弹窗潮 | `games/city/` | 插件里的城市和弹幕，说明在本文件上面几节 |
+| 拔网线 | [`games/plug/`](games/plug/README.md) | 5 对 5 三路推进，小样 |
 | 打下线 | [`games/brawl/`](games/brawl/README.md) | 6 对 6 横版混战 |
 | 封锁端口 | [`games/blockade/`](games/blockade/README.md) | 海战，四种舰（小样） |
 | 群发 | [`games/bubbles/`](games/bubbles/README.md) | 放气泡，最多 8 人 |
@@ -200,6 +201,7 @@ dist/           全部构建结果，一款一个文件夹
 | 撤离 404 | [`games/escape/`](games/escape/README.md) | 丧尸撤离 |
 | 结束任务 | [`games/fighter/`](games/fighter/README.md) | 三人组队对打 |
 | 进网 | [`games/football/`](games/football/README.md) | 11 对 11 足球 |
+| 清除历史记录 | [`games/history/`](games/history/README.md) | 恐龙岛生存 |
 | 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 半场 3 对 3 |
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
 | 取消点赞 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
@@ -207,6 +209,7 @@ dist/           全部构建结果，一款一个文件夹
 | 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
 | 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
+| 下拉刷新 | [`games/slots/`](games/slots/README.md) | 四人比 Cookie 的老虎机，只上官网 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
@@ -253,7 +256,7 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”和“取消点赞”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”和“清除历史记录”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -261,7 +264,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 电脑自动对打
 
