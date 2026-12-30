@@ -1,12 +1,13 @@
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { pageOf } from '../../shared/tools/page.mjs';
 
 // A game of its own. The heroes sit around the table and are seen from the front.
 export default async function makePartners() {
   const out = 'dist/partners';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  cpSync('games/partners/page.html', `${out}/index.html`);
+  writeFileSync(`${out}/index.html`, pageOf('partners'));
   const folders = ['badger', ...readdirSync('shared/assets/heroes').filter((f) => !f.includes('.')).sort()];
   const pictures = Object.fromEntries(folders.map((id) => [id, ['down-0', 'down-hit', 'right-0', 'right-hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'shared/assets/player' : `shared/assets/heroes/${id}`}/${n}.png`).toString('base64')}`)]));
   const faces = { name: 'faces', setup(b) {

@@ -13,6 +13,7 @@ import { ModDef } from './mod/api';
 import { checkMod } from './mod/check';
 import { wordsOf } from './mod/bridge';
 import { makeRules } from './tide/rules';
+import { purseIn, purseOf } from '../../../shared/content/coins';
 import { FrameConfig, FromFrame, ToFrame } from '../arcade/messages';
 
 const g = globalThis as unknown as { __browsiege?: Game | null; browsiegeFrame?: FrameConfig };
@@ -62,6 +63,8 @@ function loadMod(mod: NonNullable<FrameConfig['mod']>): ModDef {
 
 function framed(f: FrameConfig, mod: ModDef | null): OwnPage {
   let best = 0;
+  // The frame has no storage. The page around it keeps the coins.
+  purseIn(purseOf(f.coins), () => {});
   window.addEventListener('message', (e: MessageEvent<ToFrame>) => {
     if (e.source === window.parent && typeof e.data?.browsiegeBest === 'number') best = Math.max(best, e.data.browsiegeBest);
   });
@@ -75,6 +78,7 @@ function framed(f: FrameConfig, mod: ModDef | null): OwnPage {
       tell({ browsiege: 'result', ...run });
       return before;
     },
+    earn: (n) => tell({ browsiege: 'coins', n }),
     modFailed: (text) => tell({ browsiege: 'error', text, fatal: false }),
   };
 }
