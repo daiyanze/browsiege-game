@@ -14,7 +14,7 @@ const shares = (o, name = (k) => k) => Object.entries(o).filter(([, v]) => v.n).
 
 export const GAMES = [
   {
-    id: 'city', name: '开放世界任务', page: true,
+    id: 'city', name: '开放世界任务', coins: 'all', page: true,
     jobs: (long) => [{ key: 'all', script: 'games/city/tools/balance', n: long ? 120 : 24, lot: 6, args: (n) => [n] }],
     judge({ all }, c) {
       const TASKS = { delivery: '快递', demolition: '拆迁', race: '竞速', heist: '劫案', hit: '清理机器人' };
@@ -28,7 +28,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'tide', name: '弹窗潮', page: true,
+    id: 'tide', name: '弹窗潮', coins: 'desk keen', page: true,
     jobs: (long) => ['desk', 'phone'].flatMap((w) => [
       { key: `${w} keen`, script: 'games/city/tools/tide/balance', n: long ? 288 : 36, lot: 9, args: (n) => [n, w, 'keen'] },
       { key: `${w} slow`, script: 'games/city/tools/tide/balance', n: long ? 144 : 36, lot: 18, args: (n) => [n, w, 'slow'] },
@@ -67,7 +67,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'siege', name: '守住首页',
+    id: 'siege', name: '守住首页', coins: '1',
     jobs: (long, { kinds }) => [
       ...Array.from({ length: 9 }, (_, i) => ({ key: `${i + 1}`, script: 'games/siege/tools/balance', n: long ? 40 : 8, lot: 8, args: (n) => [i + 1, n] })),
       ...(long ? kinds.map((k) => ({ key: `kind ${k}`, script: 'games/siege/tools/kinds', n: 1, args: () => [k] })) : []),
@@ -88,7 +88,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'brawl', name: '打下线',
+    id: 'brawl', name: '打下线', coins: 'level 1',
     jobs: (long) => [
       ...[[0.5, 0.36], [0.55, 0.55], [0.6, 0.7]].map(([blue, orange], i) => ({ key: `level ${i}`, script: 'games/brawl/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, blue, orange, 0.5] })),
       { key: 'good', script: 'games/brawl/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, 0.55, 0.55, 0.9] },
@@ -107,7 +107,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'combo', name: '组合键',
+    id: 'combo', name: '组合键', coins: 'good',
     jobs: (long) => [
       { key: 'good', script: 'games/combo/tools/balance', n: long ? 120 : 40, lot: 10, args: (n) => [n, 'good', 10] },
       { key: 'bots', script: 'games/combo/tools/balance', n: long ? 120 : 40, lot: 10, args: (n) => [n, 'bots', 10] },
@@ -123,7 +123,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'legion', name: '全员上线',
+    id: 'legion', name: '全员上线', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/legion/tools/balance', n: long ? 64 : 24, lot: 4, args: (n) => [n, 'normal', 'normal'] },
       { key: 'easy', script: 'games/legion/tools/balance', n: long ? 24 : 8, lot: 4, args: (n) => [n, 'normal', 'easy'] },
@@ -148,7 +148,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'hoops', name: '弹窗篮球',
+    id: 'hoops', name: '弹窗篮球', coins: 'level 1',
     jobs: (long) => [
       ...[[0.7, 0.1], [0.65, 0.5], [0.6, 0.8]].map(([a, b], i) => ({ key: `level ${i}`, script: 'games/hoops/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, a, b] })),
       { key: 'even', script: 'games/hoops/tools/balance', n: long ? 400 : 120, lot: 30, args: (n) => [n, 0.6, 0.6] },
@@ -165,7 +165,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'closeall', name: '全部关闭',
+    id: 'closeall', name: '全部关闭', coins: 'level 1',
     jobs: (long) => [
       ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/closeall/tools/balance', n: long ? 60 : 12, lot: 6, args: (n) => [n, 0.6, l] })),
       { key: 'poor', script: 'games/closeall/tools/balance', n: long ? 60 : 12, lot: 6, args: (n) => [n, 0.2, 1] },
@@ -181,7 +181,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'football', name: '进网',
+    id: 'football', name: '进网', coins: 'level 1',
     jobs: (long) => [
       ...[[0.6, 0.35], [0.55, 0.7], [0.5, 1]].map(([a, b], i) => ({ key: `level ${i}`, script: 'games/football/tools/matches', n: long ? 80 : 24, lot: 6, args: (n) => [n, a, b, 180, '4-3-3', 'player'] })),
       { key: 'even', script: 'games/football/tools/matches', n: long ? 120 : 40, lot: 10, args: (n) => [n, 0.6, 0.6] },
@@ -198,7 +198,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'busyline', name: '占线',
+    id: 'busyline', name: '占线', coins: 'even',
     jobs: (long) => [{ key: 'even', script: 'games/busyline/tools/balance', n: long ? 60 : 16, lot: 1, args: (n) => [n, long ? 32 : 16, 'short'] }],
     judge({ even: e }, c) {
       c.sound('没打完的局', e.endless);
@@ -208,7 +208,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'run', name: '滚到底',
+    id: 'run', name: '滚到底', coins: 'all',
     jobs: (long) => [{ key: 'all', script: 'games/run/tools/balance', n: long ? 80 : 16, lot: 4, args: (n) => [n] }],
     judge({ all }, c) {
       const L = { easy: '轻松', normal: '普通' }, W = { average: '普通玩家', good: '高水平玩家' };
@@ -222,7 +222,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'climb', name: '回到顶部',
+    id: 'climb', name: '回到顶部', coins: '1 30',
     jobs: (long) => [0, 1, 2].flatMap((l) => [10, 30, ...(long ? [50] : [])].map((f) => ({ key: `${l} ${f}`, script: 'games/climb/tools/balance', n: long ? 100 : 40, lot: 20, args: (n) => [n, f, l, 0.5] }))),
     judge(r, c) {
       c.sound('一直没到顶的', Object.values(r).reduce((n, x) => n + x.never, 0));
@@ -235,7 +235,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'partners', name: '谁是队友',
+    id: 'partners', name: '谁是队友', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/partners/tools/balance', n: long ? 4000 : 1000, lot: 500, args: (n) => [n, 1, 0] },
@@ -251,7 +251,45 @@ export const GAMES = [
     },
   },
   {
-    id: 'unpack', name: '拆包',
+    id: 'maximize', name: '最大化',
+    jobs: (long) => [
+      { key: 'even', script: 'games/maximize/tools/balance', n: long ? 16000 : 4000, lot: 1000, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/maximize/tools/balance', n: long ? 8000 : 2000, lot: 1000, args: (n) => [n, 1, 0] },
+      { key: 'hard', script: 'games/maximize/tools/balance', n: long ? 2400 : 480, lot: 60, args: (n) => [n, 2, 1] },
+      { key: 'match', script: 'games/maximize/tools/balance', n: long ? 4000 : 1000, lot: 250, args: (n) => [n, 1, 1, 0, 'match'] },
+    ],
+    judge({ even: e, easy, hard, match: m }, c) {
+      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands];
+      c.fact('一局', `四家合计轮到 ${(e.steps / e.hands).toFixed(0)} 次；输家剩 10 张以上的占 ${PCT(e.many / e.hands / 3)}；打到 30 分平均 ${(m.hands / m.games).toFixed(1)} 局`);
+      c.rate('先出的人赢', e.first, e.hands, [0.22, 0.33]);
+      c.rate('拿黑桃 2 的人赢', e.spade, e.hands, [0.25, 0.42]);
+      Object.values(e.seat).forEach((n, p) => c.rate(`第 ${p + 1} 个座位赢`, n, e.hands, [0.22, 0.28]));
+      c.better('普通电脑比简单的少罚', ...edge(easy), '每局平均分');
+      c.better('困难电脑比普通的少罚', ...edge(hard), '每局平均分');
+    },
+  },
+  {
+    id: 'admin', name: '管理员',
+    jobs: (long) => [
+      { key: 'even', script: 'games/admin/tools/balance', n: long ? 24000 : 6000, lot: 1500, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/admin/tools/balance', n: long ? 12000 : 3000, lot: 750, args: (n) => [n, 1, 0] },
+      { key: 'hard', script: 'games/admin/tools/balance', n: long ? 2400 : 480, lot: 60, args: (n) => [n, 2, 1] },
+      { key: 'top', script: 'games/admin/tools/balance', n: long ? 1200 : 240, lot: 60, args: (n) => [n, 2, 2] },
+    ],
+    judge({ even: e, easy, hard, top }, c) {
+      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands];
+      c.sound('打不完的局', e.stuck + easy.stuck + hard.stuck + top.stuck);
+      c.fact('一局', `出 ${(e.turns / e.hands).toFixed(0)} 手牌，炸弹 ${(e.bombs / e.hands).toFixed(2)} 个；叫 1、2、3 分的占 ${PCT(e.bid1 / e.hands)}、${PCT(e.bid2 / e.hands)}、${PCT(e.bid3 / e.hands)}`);
+      c.rate('普通电脑互打，管理员赢', e.admin, e.hands, [0.45, 0.6], '自己觉得牌好才会当，所以比一半高一点');
+      c.rate('困难电脑互打，管理员赢', top.admin, top.hands, [0.45, 0.68]);
+      c.rate('春天', e.spring, e.hands, [0.005, 0.1], '输的一方几乎没出过牌');
+      c.between('每局重新发牌的次数', e.again / e.hands, [0, 0.2], (v) => v.toFixed(2), '三个人都不当才重发');
+      c.better('普通电脑比简单的多赢', ...edge(easy), '每局平均得分');
+      c.better('困难电脑比普通的多赢', ...edge(hard), '每局平均得分');
+    },
+  },
+  {
+    id: 'unpack', name: '拆包', coins: 'shop',
     jobs: (long) => [
       ...['shop', 'beach', 'retro', 'bistro', 'carousel'].map((m) => ({ key: m, script: 'games/unpack/tools/balance', n: long ? 80 : 24, lot: 8, args: (n) => [n, 'normal', 'normal', 40, 5, m] })),
       { key: 'easy', script: 'games/unpack/tools/balance', n: long ? 60 : 24, lot: 12, args: (n) => [n, 'normal', 'easy'] },
@@ -278,7 +316,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'pool', name: '清空回收站',
+    id: 'pool', name: '清空回收站', coins: 'nine even',
     jobs: (long) => ['nine', 'eight', 'snooker6'].flatMap((k) => [
       { key: `${k} even`, script: 'games/pool/tools/balance', n: long ? 100 : 32, lot: 8, args: (n) => [k, n, 1, 1] },
       { key: `${k} easy`, script: 'games/pool/tools/balance', n: long ? 40 : 16, lot: 8, args: (n) => [k, n, 1, 0] },
@@ -348,7 +386,44 @@ export const GAMES = [
     },
   },
   {
-    id: 'bubbles', name: '群发',
+    id: 'hearts', name: '取消点赞',
+    jobs: (long) => [
+      { key: 'even', script: 'games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/hearts/tools/balance', n: long ? 6000 : 1500, lot: 500, args: (n) => [n, 0, 1] },
+      { key: 'hard', script: 'games/hearts/tools/balance', n: long ? 1200 : 160, lot: 20, args: (n) => [n, 2, 1] },
+      { key: 'top', script: 'games/hearts/tools/balance', n: long ? 400 : 80, lot: 10, args: (n) => [n, 2, 2] },
+      { key: 'still', script: 'games/hearts/tools/balance', n: 500, lot: 500, args: (n) => [n, -1, 0] },
+    ],
+    judge({ even: e, easy, hard, top, still }, c) {
+      c.fact('一局', `到 50 赞平均 ${(e.rounds / e.games).toFixed(1)} 轮，并列赢的占 ${PCT(e.ties / e.games)}`);
+      c.between('平均几轮', e.rounds / e.games, [4, 7], (v) => v.toFixed(1));
+      c.bars('每个座位赢的比例（平均 25%）', [0, 1, 2, 3].map((p) => ({ name: ['下', '右', '上', '左'][p], won: e[`seat${p}`], n: e.games })), [0.21, 0.29]);
+      c.rate('简单电脑坐进普通桌能赢', easy.odd, easy.games, [0.05, 0.2]);
+      c.rate('困难电脑坐进普通桌能赢', hard.odd, hard.games, [0.33, 0.65]);
+      c.rate('总出第一张能出的牌，坐进简单桌能赢', still.odd, still.games, [0, 0.18]);
+      c.rate('普通电脑一轮里有人爆红', e.viral, e.rounds, [0.003, 0.06]);
+      c.rate('困难电脑一轮里有人爆红', top.viral, top.rounds, [0.01, 0.15]);
+    },
+  },
+  {
+    id: 'blackjack', name: '再开一个',
+    jobs: (long) => [
+      { key: 'even', script: 'games/blackjack/tools/balance', n: long ? 3000 : 1000, lot: 250, args: (n) => [n, 1] },
+      { key: 'good', script: 'games/blackjack/tools/balance', n: long ? 1500 : 400, lot: 100, args: (n) => [n, 0, 'miser,steady,gambler,copycat,steady:2'] },
+    ],
+    judge({ even: e, good }, c) {
+      const S = { miser: '守财奴（总下最少）', steady: '稳健', gambler: '赌徒', copycat: '跟风', reader: '算账' }, by = {};
+      for (const [k, v] of Object.entries(e.seats)) by[k.split(' ')[1]] = v;
+      c.fact('一场', `平均 ${(e.hands / e.games).toFixed(0)} 手，最长 ${e.most.max} 手`);
+      c.fact('每下注 100 块', `平均拿回 ${(e.got / e.bet * 100).toFixed(1)} 块`);
+      const best = good.seats['4 steady:2'];
+      c.rate('困难水平坐进简单桌能赢', best.won, best.n, [0.25, 0.6], '平均是 20%，高手应当更高');
+      c.between('平均手数', e.hands / e.games, [14, 26], (v) => v.toFixed(0));
+      c.bars('每种下注方式赢下整场的比例（平均 20%）', shares(by, (k) => S[k] ?? k), [0.05, 0.4]);
+    },
+  },
+  {
+    id: 'bubbles', name: '群发', coins: 'four',
     jobs: (long) => [
       { key: 'four', script: 'games/bubbles/tools/balance', n: long ? 240 : 72, lot: 12, args: (n) => [n, 'clear', 'four', 1] },
       { key: 'solo', script: 'games/bubbles/tools/balance', n: long ? 160 : 48, lot: 12, args: (n) => [n, 'clear', 'solo', 1] },
@@ -368,7 +443,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'fighter', name: '结束任务',
+    id: 'fighter', name: '结束任务', coins: 'level 1',
     jobs: (long) => [
       ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/fighter/tools/balance', n: long ? 400 : 100, lot: 50, args: (n) => [n, 1, l, '--teams'] })),
       { key: 'still', script: 'games/fighter/tools/balance', n: 40, lot: 40, args: (n) => [n, 0, 0, '--still'] },

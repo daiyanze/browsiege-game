@@ -1,8 +1,9 @@
-// What stands and moves around the cards: the cloth and the wooden frame, the animals at the table with their hands, and the cookies.
+// A table of six that bets, for poker and for twenty-one: what stands and moves around the cards, the cloth and the wooden frame, the animals at the table with their hands, and the cookies.
 // Where things are is up to the page: every place is read from an element, so CSS alone decides about phones. The figures are drawn
 // on a canvas under the cards, the hands on another one over them.
-import type { HeroId } from '../../../shared/content/cast';
-import { Figures, INK, REACH, TableArt, cardBack, ease, mine, mix, out, resting, room, seatAround, sheet, stretch, type Box, type P, type Style } from '../../../shared/content/table';
+import type { HeroId } from './cast';
+import { stack, stacks } from './cookies';
+import { Figures, REACH, TableArt, cardBack, ease, leanOf, mine, mix, offCloth, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
 
 /** Seconds between two cards of the board, as in the page. */
 export const DEAL = 0.16;
@@ -11,27 +12,11 @@ export interface Seat { hero: HeroId; here: boolean; cards: boolean; open: boole
 export type Move = 'bet' | 'all' | 'check' | 'fold' | 'show' | 'rake' | 'turn' | 'peek';
 /** Seconds that each takes. */
 const TIME: Record<Move, number> = { bet: 0.55, all: 0.7, check: 0.5, fold: 0.45, show: 0.5, rake: 1, turn: 0.75, peek: 0.9 };
-interface Going { move: Move; t: number; from: number; to: number; at: P[] }
-interface Slide { from: P; to: P; t: number; time: number; n: number; seat: number }
+interface Going { move: Move; t: number; from: number; to: number; at: (P & { i: number; w: number })[] }
+/** `off`: whose bet it is, which lies there until it goes. */
+interface Slide { from: P; to: P; t: number; time: number; n: number; seat: number; off?: number }
 /** Which way a seat looks along the table: 1 is right, -1 is left, and 0 is towards or away from us. */
 const facing = (p: number) => (p === 1 || p === 2 ? 1 : p > 3 ? -1 : 0);
-
-// ---- cookies --------------------------------------------------------------------------------------
-/** What one is worth, its dough, its edge, and what is on it. */
-const COOKIES: [number, string, string, string][] = [[1000, '#ffd43b', '#c08a12', '#fff6c2'], [200, '#6d3f22', '#40220f', '#fff3dc'], [50, '#ff86b0', '#b8683a', '#fff'], [10, '#e8a94f', '#a86a26', '#6b3a12'], [1, '#f6dcae', '#c79a58', '#c79a58']];
-/** The stacks that make up an amount, the large ones first. */
-export function stacks(n: number, most = 9): number[][] {
-  const all: number[][] = [];
-  COOKIES.forEach(([worth], kind) => { let k = Math.floor(n / worth); n -= k * worth; while (k > 0) { all.push(Array(Math.min(k, 7)).fill(kind)); k -= 7; } });
-  return all.slice(0, most);
-}
-function cookie(x: CanvasRenderingContext2D, p: P, r: number, flat: number, kind: number): void {
-  const [, top, side, bits] = COOKIES[kind], h = r * flat, d = r * 0.34;
-  x.fillStyle = INK; x.beginPath(); x.ellipse(p.x, p.y + d / 2, r + 1, h + d / 2 + 1, 0, 0, 7); x.fill();
-  x.fillStyle = side; x.beginPath(); x.ellipse(p.x, p.y + d * 0.6, r, h + d * 0.2, 0, 0, 7); x.fill();
-  x.fillStyle = top; x.beginPath(); x.ellipse(p.x, p.y, r, h, 0, 0, 7); x.fill();
-  x.fillStyle = bits; for (const [i, j] of [[-0.4, -0.35], [0.38, -0.2], [-0.12, 0.42], [0.45, 0.4], [-0.6, 0.2]]) x.fillRect(p.x + i * r - r * 0.12, p.y + j * h - h * 0.12, r * 0.26, h * 0.26);
-}
 
 // ---- everything together --------------------------------------------------------------------------
 export class Scene {
@@ -50,26 +35,29 @@ export class Scene {
   private bets: number[] = [];
   private pot = 0;
   private lean = 1;
+  /** Whether the others are plates above the table, see `plated`. */
+  private plates = false;
   private clock = 0;
   private beat = -1;
   private stale = true;
   /** Shorter for the rest of a hand I am out of. */
   haste = 1;
-  constructor(public look: Style) { this.lean = +look.tilt; new ResizeObserver(() => this.measure()).observe(this.root); }
+  constructor(public look: Style) { this.plates = plated(this.root); this.lean = this.goal; new ResizeObserver(() => this.measure()).observe(this.root); }
 
   /** Everything at once, with nothing on its way. */
   still(seats: Seat[], pot: number): void { this.going.clear(); this.slides = []; this.seats = seats; this.bets = seats.map((s) => s.bet); this.pot = pot; this.measure(); }
   /** What is to be seen from now on. Moves bring the cookies there. */
   show(seats: Seat[]): void { this.seats = seats; this.measure(); }
-  get busy(): boolean { return !!this.going.size || !!this.slides.length || this.lean !== +this.look.tilt; }
+  get busy(): boolean { return !!this.going.size || !!this.slides.length || this.lean !== this.goal; }
+  private get goal(): number { return leanOf(this.look.tilt, this.plates); }
   /** The new view at once. */
-  snap(): void { this.lean = +this.look.tilt; this.floorKey = ''; this.stale = true; }
+  snap(): void { this.lean = this.goal; this.floorKey = ''; this.stale = true; }
   dress(look: Style): void { this.look = look; this.floorKey = ''; this.stale = true; }
   move(seat: number, move: Move): void {
     const s = this.seats[seat];
     if (!s) return;
     this.settle(seat);
-    const from = this.bets[seat] ?? 0, at = move === 'turn' ? [...this.root.querySelectorAll('#board .fresh')].map((e) => { const b = e.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: b.x - o.x + b.width / 2, y: b.y - o.y + b.height / 2 }; }) : [];
+    const from = this.bets[seat] ?? 0, at = move === 'turn' ? [...this.root.querySelectorAll<HTMLElement>('.fresh')].map((e) => { const b = e.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: b.x - o.x + b.width / 2, y: b.y - o.y + b.height / 2, i: Number(e.style.getPropertyValue('--i')), w: b.width }; }) : [];
     this.going.set(seat, { move, t: 0, from, to: s.bet, at });
   }
   /** What lies in front of the seats goes into the middle. */
@@ -83,6 +71,19 @@ export class Scene {
     this.seats.forEach((s, p) => { if (!s.won) return; this.move(p, 'rake'); this.slides.push({ from: this.middle(), to: p ? this.home(p) : this.purse(), t: -0.45, time: 0.5, n: s.won, seat: p }); });
     if (all) this.owed = true;
   }
+  /** Seconds between two cards that are dealt, the same as --gap in the page. */
+  gap = DEAL;
+  /** When the one opposite is the bank: bets that are lost go there, what is won comes from there, and then everybody takes what is theirs. `back` is what each gets in all. */
+  bank(back: number[], at = 3): void {
+    this.bets.forEach((n, p) => {
+      if (!n) return;
+      if (!back[p]) { this.slides.push({ from: this.spot(p), to: this.home(at), t: 0, time: 0.5, n, seat: at, off: p }); this.bets[p] = 0; return; }
+      const more = back[p] - n;
+      if (more > 0) this.slides.push({ from: this.home(at), to: this.spot(p), t: -0.35, time: 0.5, n: more, seat: p });
+      this.slides.push({ from: this.spot(p), to: p ? this.home(p) : this.purse(), t: -1.1, time: 0.5, n: back[p], seat: p, off: p });
+      this.move(p, 'rake');
+    });
+  }
   private owed = false;
   private settle(p: number): void { const g = this.going.get(p); if (g && (g.move === 'bet' || g.move === 'all')) this.bets[p] = g.to; this.going.delete(p); }
 
@@ -91,8 +92,8 @@ export class Scene {
     if (was) {
       const d = dt / this.haste;
       for (const [p, g] of [...this.going]) if ((g.t += d / TIME[g.move]) >= 1) this.settle(p);
-      this.slides = this.slides.filter((s) => { const waiting = s.t < 0; s.t += d; if (waiting && s.t >= 0 && this.owed) { this.owed = false; this.pot = 0; } if (s.t < s.time) return true; if (s.seat < 0) this.pot += s.n; return false; });
-      const to = +this.look.tilt;
+      this.slides = this.slides.filter((s) => { const waiting = s.t < 0; s.t += d; if (waiting && s.t >= 0 && s.off !== undefined) this.bets[s.off] = 0; if (waiting && s.t >= 0 && this.owed) { this.owed = false; this.pot = 0; } if (s.t < s.time) return true; if (s.seat < 0) this.pot += s.n; return false; });
+      const to = this.goal;
       if (this.lean !== to) { this.lean = Math.abs(to - this.lean) < dt * 3 ? to : this.lean + Math.sign(to - this.lean) * dt * 3; this.floorKey = ''; }
     }
     this.clock += dt;
@@ -100,6 +101,9 @@ export class Scene {
     const beat = Math.floor(this.clock * 2);
     if (was || this.stale || beat !== this.beat) { this.beat = beat; this.draw(); }
   }
+
+  /** How far the cards that are seen lie outside the cloth, for the tests. */
+  off(what = '#table .card'): number { return offCloth(this.root, this.lean, document.querySelectorAll(what)); }
 
   // ---- places ----
   private box(q: string): Box {
@@ -116,23 +120,25 @@ export class Scene {
     const W = this.root.clientWidth, H = this.root.clientHeight, f = this.box('#felt'), body = this.box('#s3 .body'), key = [W, H, f.x, f.y, f.w, f.h, body.h, this.look.tilt, ...[1, 2, 4, 5].map((p) => document.querySelector<HTMLElement>(`#s${p} .who`)?.offsetWidth)].join();
     if (!W || !body.h || key === this.round) return;
     this.round = key;
-    const beside = [1, 2, 4, 5];
+    const beside = [1, 2, 4, 5], plates = plated(this.root);
+    if (plates !== this.plates) { this.plates = plates; this.lean = this.goal; this.floorKey = ''; }
+    if (plates) { unseat(beside.map((p) => document.getElementById(`s${p}`)!)); this.inside.fill(0); this.boxes.clear(); return; }
     seatAround(this.root, f, body.h, this.look.tilt, beside.map((p) => ({ e: document.getElementById(`s${p}`)!, left: p < 3 }))).forEach((n, i) => { this.inside[beside[i]] = n; });
     this.boxes.clear();
   }
   private middle(): P { const b = this.box('#pot'); return b.w ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: this.root.clientWidth / 2, y: this.root.clientHeight * 0.4 }; }
   /** Where a seat holds its cards. */
-  private home(p: number): P { if (!p) { const b = this.box('#hand'); return { x: b.x + b.w / 2, y: b.y + b.h * 0.8 }; } const b = this.box(`#s${p} .body`); return { x: b.x + b.w / 2, y: b.y + b.h * 0.84 }; }
+  private home(p: number): P { if (!p) { const b = this.box('#hand'); return { x: b.x + b.w / 2, y: b.y + b.h * 0.8 }; } const b = this.box(`#s${p} .body`); return { x: b.x + b.w / 2, y: b.y + b.h * (this.plates ? 0.5 : 0.84) }; }
   private purse(): P { const b = this.box('#stack'); return { x: b.x + b.w / 2, y: b.y }; }
   /** Where it puts what it bets: on the cloth, towards the middle. */
   private spot(p: number): P {
     // Mine lie beside my cards, so that no arm goes over them.
-    if (!p) { const b = this.box('#hand'); return { x: b.x + b.w + this.dot * 1.2, y: b.y - this.dot * 1.2 }; }
+    if (!p) { const b = this.box('#hand'); return { x: b.x + b.w + this.dot * 1.2, y: b.y + this.dot * (this.plates ? 1.6 : -1.2) }; }
     const b = this.box(`#s${p} .spot`);
     return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
   }
   /** The size of a cookie, and of a dot of an animal. */
-  private get dot(): number { return Math.max(6.5, Math.min(13, this.box('#s3 .body').h * 0.125)); }
+  private get dot(): number { return Math.max(this.plates ? 7.5 : 6.5, Math.min(13, this.box('#s3 .body').h * 0.125)); }
   private get grain(): number { return this.box('#s3 .body').h / 50; }
 
   // ---- drawing ----
@@ -152,20 +158,28 @@ export class Scene {
       [this.floor, y] = sheet(W * d, H * d);
       y.scale(d, d);
       const css = getComputedStyle(this.root.querySelector('#felt')!), rim = parseFloat(css.borderTopWidth);
-      this.art.draw(y, f, parseFloat(css.borderTopLeftRadius), rim, this.look, this.lean, d);
+      this.art.draw(y, f, parseFloat(css.borderTopLeftRadius), rim, this.look, this.lean, d, this.lean === this.goal);
     }
     // The room.
     room(x, W, H);
     // Only the one opposite sits behind the table. The others are beside it.
-    this.animal(x, 3);
+    if (!this.plates) this.animal(x, 3);
     x.drawImage(this.floor!, 0, 0, W, H);
-    for (const p of [2, 4, 1, 5]) this.animal(x, p);
+    if (!this.plates) for (const p of [2, 4, 1, 5]) this.animal(x, p);
     const flat = 0.94 - 0.36 * this.lean;
     this.bets.forEach((n, p) => { this.pile(x, this.spot(p), n, flat, 3); });
     this.heap(x, flat);
     const y = this.open(this.over);
     for (const s of this.slides) if (s.t >= 0) this.pile(y, mix(s.from, s.to, ease(s.t / s.time)), s.n, flat, 4);
+    if (this.plates) for (const p of [1, 2, 3, 4, 5]) this.face(y, p);
     for (const p of [2, 3, 4, 1, 5, 0]) this.hands(y, p, flat);
+  }
+  /** The face on a plate looks up when it bets or wins, and nods at whatever else it does. */
+  private face(x: CanvasRenderingContext2D, p: number): void {
+    const s = this.seats[p], b = this.box(`#s${p} .body`), g = this.going.get(p);
+    if (!s || !b.h) return;
+    const hit = !!g && ['bet', 'all', 'rake'].includes(g.move) && g.t < 0.6;
+    this.figures.face(x, s.hero, b, hit, !s.here || (!s.cards && !s.won), g ? out(g.t) * b.h * (hit ? 0.06 : 0.12) : 0);
   }
   private animal(x: CanvasRenderingContext2D, p: number): void {
     const s = this.seats[p], b = this.box(`#s${p} .body`);
@@ -178,24 +192,20 @@ export class Scene {
     const all = stacks(n, wide * 2), r = this.dot, rows = Math.ceil(all.length / wide);
     all.forEach((st, i) => {
       const row = Math.floor(i / wide), inRow = Math.min(wide, all.length - row * wide), px = at.x + ((i % wide) - (inRow - 1) / 2) * r * 2.15, py = at.y + (row - (rows - 1) / 2) * r * 1.5 * flat;
-      this.stack(x, { x: px, y: py }, st, r, flat);
+      stack(x, { x: px, y: py }, st, r, flat, this.lean);
     });
-  }
-  private stack(x: CanvasRenderingContext2D, p: P, st: number[], r: number, flat: number): void {
-    x.fillStyle = '#00000050'; x.beginPath(); x.ellipse(p.x + r * 0.2, p.y + r * 0.45, r * 1.15, r * flat, 0, 0, 7); x.fill();
-    st.forEach((k, i) => cookie(x, { x: p.x + ((i * 7) % 3 - 1) * r * 0.06, y: p.y - i * r * (0.44 - 0.18 * (1 - this.lean)) }, r, flat, k));
   }
   /** The pot grows on both sides of its number. */
   private heap(x: CanvasRenderingContext2D, flat: number): void {
     if (this.pot <= 0) return;
     const b = this.box('#pot'), r = this.dot * 1.12, m = this.middle(), half = b.w / 2 + r * 1.3, all = stacks(this.pot, 12);
-    all.map((st, i) => ({ st, side: i % 2 ? 1 : -1, k: Math.floor(i / 2) })).map((s) => ({ ...s, x: m.x + s.side * (half + (s.k % 3) * r * 2.1 + (s.k > 2 ? r : 0)), y: m.y + (s.k > 2 ? r * 1.1 * flat : -r * 0.2) })).sort((p, q) => p.y - q.y).forEach((s) => this.stack(x, s, s.st, r, flat));
+    all.map((st, i) => ({ st, side: i % 2 ? 1 : -1, k: Math.floor(i / 2) })).map((s) => ({ ...s, x: m.x + s.side * (half + (s.k % 3) * r * 2.1 + (s.k > 2 ? r : 0)), y: m.y + (s.k > 2 ? r * 1.1 * flat : -r * 0.2) })).sort((p, q) => p.y - q.y).forEach((s) => stack(x, s, s.st, r, flat, this.lean));
   }
   /** The longest arm so far, in dots, for the tests. */
   longest = 0;
   /** Two hands with what they hold, and where they are in what they do. */
   private hands(x: CanvasRenderingContext2D, p: number, flat: number): void {
-    const s = this.seats[p], me = !p;
+    const s = this.seats[p], me = !p, plate = this.plates && !me;
     if (!s?.here) return;
     const own = this.box(me ? '#hand' : `#s${p} .body`);
     if (!own.h) return;
@@ -228,21 +238,23 @@ export class Scene {
         // The cards fly from the hand to their places, where the page turns them over.
         toward(right, me ? beside(1) : g.at[0], k);
         const now = t * TIME.turn * this.haste;
-        g.at.forEach((q, i) => { const f = (now - i * DEAL) / DEAL; if (f > 0 && f < 1) { const c = mix({ x: right.x, y: right.y }, q, ease(f)); x.save(); x.translate(c.x, c.y); x.rotate(f * 0.36); cardBack(x, this.box('#board .fresh').w * (0.5 + 0.5 * f)); x.restore(); } });
+        g.at.forEach((q) => { const f = (now - q.i * this.gap) / DEAL; if (f > 0 && f < 1) { const c = mix({ x: right.x, y: right.y }, q, ease(f)); x.save(); x.translate(c.x, c.y); x.rotate(f * 0.36); cardBack(x, q.w * (0.5 + 0.5 * f)); x.restore(); } });
       } else if (g.move === 'peek' && cards) { cards.at.y -= out(t) * 5 * u; cards.turn += Math.sin(t * Math.PI) * -0.12; for (const h of pose) h.y -= out(t) * 5 * u; }
     }
     if (load) this.pile(x, load.at, load.n, flat, 3);
-    if (ring) { const q = right; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(q.x, q.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
+    if (ring && !plate) { const q = right; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(q.x, q.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
     const arm = (h: (typeof pose)[number]) => {
+      if (plate) return;
       if (g && !me) this.longest = Math.max(this.longest, Math.hypot(h.x - h.root.x, h.y - h.root.y) / o);
       this.figures.arm(x, s.hero, h, u, h === pose[0], me, !s.cards && !s.won);
     };
     // Cards that lie open are in front of the arms: nothing covers what they are.
-    const fan = !me && s.open ? this.root.querySelector<HTMLElement>(`#s${p} .fan`) : null;
+    const fan = !me && !plate && s.open ? this.root.querySelector<HTMLElement>(`#s${p} .fan`) : null;
     x.save();
     if (fan) { x.beginPath(); x.rect(0, 0, this.root.clientWidth, this.root.clientHeight); x.rect(own.x + fan.offsetLeft - fan.offsetWidth / 2, own.y + fan.offsetTop, fan.offsetWidth, fan.offsetHeight); x.clip('evenodd'); }
     if (f && !fan) arm(left);
-    if (cards) {
+    // Whoever is a plate has no hands, and its cards are seen only as they are thrown away.
+    if (cards && (!plate || g?.move === 'fold')) {
       x.save(); x.translate(cards.at.x, cards.at.y); x.rotate(cards.turn); if (f) x.scale(0.85, 1); x.globalAlpha = cards.fade;
       const w = 12 * o;
       for (const k of [-1, 1]) { x.save(); x.translate(k * w * 0.36, 0); x.rotate(k * 0.13); cardBack(x, w, true); x.restore(); }

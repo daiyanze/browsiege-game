@@ -1,13 +1,16 @@
 // The page around the poker table: the seats, my cards and buttons, the pace of the others, and what is kept.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
+import { Scene, type Seat } from '../../../shared/content/betting';
+import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { leave, seatAt, setLeft, sitDown, toCoins, topUp, watchCoins } from '../../../shared/content/coins';
+import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { SKILLS, STYLES, better, blind, decide, type StyleId } from './bots';
 import { RANKS, draws, made, rank, suit, type Card } from './hand';
 import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './rules';
-import { Scene, type Seat } from './scene';
 import { sound } from './sound';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
 
@@ -33,16 +36,20 @@ let helper = last.helper !== false;
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
 sound.muted = last.muted === true;
+layCarpet();
 let T = WORDS[lang];
-interface Table { s: State; level: number; who: { hero: HeroId; style: StyleId | '' }[] }
+/** `seat`: which seat of the purse the cookies are from. None at the practice table. */
+interface Table { s: State; level: number; who: { hero: HeroId; style: StyleId | '' }[]; seat?: number }
 /** A table left behind, if it is whole and somebody can still be asked something. */
 function left(t: unknown): Table | null {
-  const { s, level: l, who: w } = (t ?? {}) as Table, six = (a: unknown) => Array.isArray(a) && a.length === HOUSE.seats;
+  const { s, level: l, who: w, seat: own } = (t ?? {}) as Table, six = (a: unknown) => Array.isArray(a) && a.length === HOUSE.seats;
   try {
+    // Its cookies went back to the player when another table was begun.
+    if (own !== undefined && seatAt('poker')?.id !== own) return null;
     if (!SKILLS[l] || !six(w) || !w.every((x, i) => CAST.includes(x.hero) && (i ? x.style in STYLES : x.style === ''))) return null;
     if (![s.stacks, s.bets, s.put, s.hole, s.seen, s.folded, s.faced, s.before].every(six) || !Array.isArray(s.deck) || !Array.isArray(s.log) || s.gone.includes(ME)) return null;
     const all = s.stacks.reduce((a, b) => a + b) + (s.end ? 0 : s.put.reduce((a, b) => a + b));
-    return all === HOUSE.seats * HOUSE.stack && s.gone.length < HOUSE.seats - 1 ? { s, level: l, who: w } : null;
+    return all === HOUSE.seats * HOUSE.stack && s.gone.length < HOUSE.seats - 1 ? { s, level: l, who: w, seat: own } : null;
   } catch { return null; }
 }
 let table = left(last.table);
@@ -51,6 +58,10 @@ const save = () => keep('poker', { lang, level, hero, helper, look, muted: sound
 // ---- the table now ---------------------------------------------------------------------------------
 let game: Game | null = null;
 let who: Table['who'] = [];
+/** The seat of the purse, none at the practice table. */
+let seat: number | undefined;
+/** What is before me counts as soon as it changes, so that leaving in the middle of a hand saves no bet. */
+const bank = () => { if (seat !== undefined && game) setLeft('poker', seat, game.s.stacks[ME]); };
 let skill = 1;
 /** Seconds until the next thing happens. */
 let wait = 0;
@@ -268,6 +279,7 @@ function perform(streets: boolean): void {
   if (s.ask > 0 && s.ask !== was.ask && !fresh.some((e) => e.seat === s.ask)) scene.move(s.ask, 'peek');
 }
 function after(streets = false): void {
+  bank();
   const s = game!.s, e = s.log[s.log.length - 1], fast = s.folded[ME] ? HURRY : 1;
   if (s.end) { sound.play(s.end.pots.some((p) => p.won.includes(ME)) ? 'won' : 'take'); wait = s.end.shown ? PACE.shown : PACE.end; } else if (streets) { sound.play('board'); wait = PACE.street * (s.open ? 1.6 : fast); } else {
     sound.play(e.all ? 'all' : e.act === 'fold' ? 'fold' : e.act === 'check' ? 'check' : e.act === 'raise' || e.act === 'bet' ? 'raise' : 'chips');
@@ -332,7 +344,7 @@ function show(id: 'title' | 'game'): void {
   paused = false;
   for (const p of ['title', 'game', 'done', 'rules', 'look', 'paused']) $(p).hidden = p !== id;
   document.body.classList.toggle('playing', id === 'game');
-  if (id === 'title') $('resume').hidden = !(table = left(table));
+  if (id === 'title') { $('resume').hidden = !(table = left(table)); stakes(); }
 }
 function pause(on: boolean): void {
   if (!game || $('game').hidden || !$('done').hidden) return;
@@ -359,7 +371,7 @@ function dealt(): void {
   opened.clear();
   told.hand = '';
   armed = '';
-  table = { s: game!.s, level: skill, who };
+  table = { s: game!.s, level: skill, who, seat };
   save();
   after();
   sound.play('deal');
@@ -374,7 +386,10 @@ function shuffled<X>(all: X[]): X[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-function begin(seed = (Math.random() * 2 ** 31) | 0): void {
+/** At a cookie table the player brings the cookies, at the practice table they are for nothing. */
+function begin(seed = (Math.random() * 2 ** 31) | 0, practice = false): void {
+  seat = practice ? undefined : sitDown('poker', HOUSE.stack)?.id;
+  if (!practice && seat === undefined) { stakes(); return; }
   // Anybody can come, each with one of the ways to play, and nobody twice.
   const others = shuffled(CAST.filter((h) => h !== hero)), ways = shuffled(Object.keys(STYLES) as StyleId[]);
   sit(Game.start(seed), [{ hero, style: '' }, ...ways.map((style, i) => ({ hero: others[i], style }))], level);
@@ -382,14 +397,27 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
 }
 function resume(): void {
   if (!table) return;
+  seat = table.seat;
   sit(new Game(table.s), table.who, table.level);
   opened.clear();
   told.hand = '';
   after();
   wait = 0.9;
 }
+/** What the next table costs, on the first and on the last page. */
+function stakes(): void {
+  const w = COIN_WORDS[lang], more = topUp('poker', HOUSE.stack);
+  $('start').hidden = $('again').hidden = more === null;
+  $('stake').textContent = more === null ? w.poor(lacking()) : `${w.stake(HOUSE.stack)}${more ? ` (${w.topUp(more)})` : ''}`;
+  for (const id of ['practice', 'free']) { $(id).textContent = w.practice; $(id).title = w.practiceHow; $(id).className = more === null ? 'big' : 'plain'; }
+}
+/** How many are missing, coins and cookies together. */
+const lacking = () => { let [lo, hi] = [0, HOUSE.stack]; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (topUp('poker', m) === null) hi = m - 1; else lo = m; } return HOUSE.stack - lo; };
 function finish(): void {
-  const g = game!, s = g.s, won = g.place(ME) === 1;
+  const g = game!, s = g.s, won = g.place(ME) === 1, w = COIN_WORDS[lang];
+  bank();
+  const back = seat === undefined ? null : leave('poker', seat);
+  seat = undefined;
   table = null;
   save();
   document.body.classList.remove('playing');
@@ -401,10 +429,18 @@ function finish(): void {
     e.append(el('i', '', at ? String(at) : '–'), pic(who[p].hero), el('b', '', nameOf(p)), at > 1 ? el('span') : at ? coins(s.stacks[p]) : coins(s.stacks[p]));
     return e;
   }));
+  $('paid').replaceChildren(...(back ? [w.back(back.paid), ...(back.over ? [w.over(back.over)] : [])] : [w.free]).map((t) => el('span', '', t)));
+  const swap = $<HTMLButtonElement>('swap');
+  swap.hidden = !back?.paid;
+  swap.disabled = false;
+  swap.innerHTML = COIN_SVG;
+  swap.append(el('span', '', w.swap(back?.paid ?? 0)));
+  swap.onclick = () => { if (toCoins(back!.paid)) { swap.disabled = true; stakes(); $($('again').hidden ? 'free' : 'again').focus({ preventScroll: true }); } };
+  stakes();
   sound.play(won ? 'won' : 'lost');
   $('done').hidden = false;
   $('done').scrollTop = 0;
-  $('again').focus({ preventScroll: true });
+  $($('again').hidden ? 'free' : 'again').focus({ preventScroll: true });
 }
 const parse = (t: string) => t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1) as (typeof RANKS)[number]) * 4 + 'hdsc'.indexOf(x.slice(-1)));
 function hints(): void { $('keys').textContent = pad.active ? pad.fill(T.pad) : T.keys; }
@@ -421,6 +457,7 @@ function talk(): void {
   $('pause').setAttribute('aria-label', T.menu);
   $('range').setAttribute('aria-label', T.amount);
   hints();
+  stakes();
   set('m-sound', T.sound, !sound.muted);
   set('m-help', T.helper, helper);
   $('levels').setAttribute('aria-label', T.level);
@@ -478,6 +515,9 @@ $('acts').addEventListener('touchend', (e) => {
   b.click();
 }, { passive: false });
 $('start').onclick = $('again').onclick = () => begin();
+$('practice').onclick = $('free').onclick = () => begin(undefined, true);
+// Changed at the exchange of the lobby, or in another tab.
+watchCoins(() => { if (!$('title').hidden || !$('done').hidden) stakes(); });
 $('resume').onclick = resume;
 $('home').onclick = $('m-quit').onclick = () => { save(); game = null; show('title'); };
 $('pause').onclick = () => pause(true);

@@ -1,5 +1,8 @@
 // The simulation. One loop drives everything, in steps as long as the last frame took; only entities near
 // the viewport are simulated, so cost stays flat no matter how long the page is.
+import { earn } from '../../../shared/content/coins';
+import { Drops } from '../../../shared/content/pay';
+import { CITY_COINS } from './coins';
 import { Block, Bullet, Car, COLORS, Decal, Npc, NpcKind, Pickup, Profile, angDiff, clamp, dist, footDist, rectDist, truncate } from './types';
 import { Input, Loop, PageFx, hashStr } from '../../../shared/engine';
 import { NAME, World, blockLabel } from './world';
@@ -63,6 +66,8 @@ export interface OwnPage {
   toHall: (() => void) | null;
   /** Keeps the result if it is the best. Returns the best wave count before it. */
   save(run: TideBest): number;
+  /** Coins were earned, for a page that cannot keep them itself. */
+  earn?(n: number): void;
   modFailed(text: string): void;
 }
 
@@ -137,7 +142,7 @@ export class Game implements Host, View, TideHost, HandHost {
   private asked: Lang = lang;
   private exited = false;
 
-  constructor(private profile: Profile, public art: PlayerArt, private onExit: () => void, private own: OwnPage | null = null) {
+  constructor(private profile: Profile, public art: PlayerArt, private onExit: () => void, private own: OwnPage | null = null, private shutPurse: (() => void) | null = null) {
     this.solo = !!own;
     this.touch = !!own?.touch;
     this.rules = own?.rules || makeRules();
@@ -222,10 +227,26 @@ export class Game implements Host, View, TideHost, HandHost {
     document.documentElement.style.setProperty('--bar', this.bar + 'px');
   }
 
+  // ---- byte coins ----
+  /** Of this visit, or of this run of the tide. */
+  coinsMade = 0;
+  private drops: Drops | null = null;
+  /** Coins for the purse, seen to fall at a place of the page. With a mod there are none: it could hand out any number. */
+  coin(n: number, x: number, y: number): void {
+    if (this.rules.modded || !(n > 0)) return;
+    this.coinsMade += n;
+    earn(n);
+    this.own?.earn?.(n);
+    if (!this.drops) return;
+    this.drops.owed += n;
+    this.drops.fall([x - this.camX, y - this.camY]);
+  }
+
   begin(): void {
     this.fitBar();
     this.fx.init();
     document.documentElement.appendChild(this.renderer.canvas);
+    this.drops = new Drops(this.renderer.canvas, () => [this.player.x - this.camX, this.player.y - this.camY - 30]);
     document.documentElement.appendChild(this.hud.host);
     this.input.attach();
     this.audio.muted = this.profile.muted;
@@ -272,6 +293,8 @@ export class Game implements Host, View, TideHost, HandHost {
     this.world.dispose();
     this.hud.dispose();
     this.renderer.canvas.remove();
+    this.drops?.remove();
+    this.shutPurse?.();
     this.audio.close();
     this.onExit();
   }
@@ -380,6 +403,7 @@ export class Game implements Host, View, TideHost, HandHost {
   }
   reward(n: number): void {
     this.profile.money += n;
+    this.coin(CITY_COINS.mission, this.player.x, this.player.y - 30);
   }
   raiseHeat(level: number): void {
     if (this.heat < level) this.heat = level + 0.2;
@@ -398,6 +422,7 @@ export class Game implements Host, View, TideHost, HandHost {
   }
   chapterDone(bonus: number): void {
     this.profile.money += bonus;
+    this.coin(CITY_COINS.chapter, this.player.x, this.player.y - 30);
     this.profile.done[location.origin + location.pathname + location.search] = Date.now();
     this.profile.chapter++;
     this.nextPortal = this.missions.nextPortal && this.missions.nextPortal.alive ? this.missions.nextPortal : null;
@@ -1669,6 +1694,7 @@ export class Game implements Host, View, TideHost, HandHost {
       if (rand() < 0.5) this.pickups.push({ x: n.x, y: n.y, type: rand() < 0.6 ? 'ammo' : 'health', value: 0, t: 0, vx: 0, vy: 0 });
     } else {
       this.dropCoins(n.x, n.y, n.kind === 'target' ? 30 : 16, 3);
+      this.coin(CITY_COINS.gang, n.x, n.y);
       if (n.kind === 'goon' && rand() < 0.35) this.pickups.push({ x: n.x, y: n.y, type: rand() < 0.3 ? 'rocket' : 'ammo', value: 0, t: 0, vx: 0, vy: 0 });
     }
   }

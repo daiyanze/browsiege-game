@@ -6,11 +6,11 @@ import { build } from 'esbuild';
 import { execFile } from 'node:child_process';
 import { cpus, tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { from, tell } from '../../../tools/auto/tell.mjs';
+import { from, purse, tell } from '../../../tools/auto/tell.mjs';
 // A file and not a data URL, so that an error does not print all of it.
 const file = `${tmpdir()}/fighter-rules-${process.env.PART?.replace('/', '-') ?? process.pid}.mjs`;
-await build({ stdin: { contents: "export * from './games/fighter/src/sim';export * from './games/fighter/src/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', outfile: file });
-const { Sim, idle, HEROES, HZ } = await import(pathToFileURL(file).href);
+await build({ stdin: { contents: "export * from './games/fighter/src/coins';export * from './games/fighter/src/sim';export * from './games/fighter/src/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', outfile: file });
+const { Sim, idle, HEROES, HZ, made, prize } = await import(pathToFileURL(file).href);
 const said = process.argv.slice(2).filter((a) => !a.startsWith('--')), N = +said[0] || 20, left = +(said[1] ?? 1), right = +(said[2] ?? 1);
 const nobody = [idle(), idle()];
 function run(seed, teams, still = false) {
@@ -30,11 +30,13 @@ const mixed = (i) => [...HEROES].sort((p, q) => Math.sin(i * 9.1 + HEROES.indexO
 const way = ['--teams', '--duels', '--still'].find((w) => process.argv.includes(w));
 if (way) {
   const sum = { bouts: 0, left: 0, right: 0, draws: 0, secs: 0, stuck: 0, time: 0, heroes: {} };
+  const pay = purse();
   const bout = (seed, teams) => {
     sum.bouts++;
     let r;
     try { r = run(seed, teams, way === '--still'); } catch (e) { if (!/^no end/.test(e.message)) throw e; console.log(e.message); sum.stuck++; return; }
     const w = r.sim.s.won;
+    pay.add(['won', 'lost', 'draw'][w], made(r.sim.s) + prize(r.sim.s), r.sim.s.tick / HZ);
     sum[['left', 'right', 'draws'][w]]++; sum.secs += r.sim.s.tick / HZ; sum.time += r.seen.time;
     if (w < 2) teams.forEach((team, side) => { for (const h of team) { const x = (sum.heroes[h] ??= { n: 0, won: 0 }); x.n++; x.won += w === side; } });
   };
@@ -44,7 +46,7 @@ if (way) {
   }
   const { heroes, ...plain } = sum;
   console.log(plain); console.table(heroes);
-  tell(sum);
+  tell(way === '--duels' ? sum : { ...sum, pay: pay.sum });
   process.exit();
 }
 // ---- one against one, a part of the pairs in each process ----
