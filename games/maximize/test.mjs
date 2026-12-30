@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from '../../test/gamepad.mjs';
+import { carpetSeen } from '../../test/carpet.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -92,6 +93,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const page = await open({ viewport: { width: 1280, height: 760 } });
     await page.click('#start');
     check('page: a match begins', await page.evaluate(() => maximize.game.s.hands.every((h) => h.length === 13) && maximize.round === 1));
+    check('page: the carpet of the hall lies under it', await carpetSeen(page));
     await stage(page);
     await page.locator('#sets button').nth(2).click();
     let a = await now(page);
