@@ -3,7 +3,7 @@
 import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
 import { Room, type Sign } from './build';
-import { ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, ground, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
+import { ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
 
 export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string } }
 const CELL = { w: 58, h: 68 };
@@ -76,6 +76,8 @@ export class Hall {
   private sip = 0;
   private sipped = 0;
   private rises = 0;
+  /** Gives the graphics memory back. Nothing can be drawn on this canvas any more. */
+  close(): void { (this.el.getContext('webgl2') as WebGL2RenderingContext | null)?.getExtension('WEBGL_lose_context')?.loseContext(); this.el.width = this.el.height = 1; }
   /** Whether one is in the air, and how long a jump asked for a little too early still counts. */
   up = false;
   private leaps = 0;
@@ -97,6 +99,7 @@ export class Hall {
     const stage = (this.stage = new Stage(el, undefined, how.shadows ? (small ? 2048 : 4096) : 0));
     stage.air('#1d0f22');
     stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: [-13, 30, 17], over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
+    clear();
     this.room = new Room(stage, words.signs, words.board);
     survey();
     this.px = small ? 32 : 46;

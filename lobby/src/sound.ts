@@ -82,6 +82,8 @@ class Band {
 export const band = new Band(5);
 let level = 7, wanted = false, woken = false;
 export function volumes(sound: number, music: number): void { level = sound; fx.muted = !sound; band.level = music; if (woken) band.play(wanted); }
+/** Gives the sound card to a game, and takes it back. */
+export function rests(on: boolean): void { if (on) fx.close(); else if (woken) fx.wake(); }
 export const play = (n: Name, loud = 1): void => fx.play(n, loud * (level / 7) ** 1.6);
 /** Whether there should be music now. It begins with the first press. */
 export function music(on: boolean): void { wanted = on; if (woken) band.play(on); }

@@ -17,7 +17,7 @@ import { randomName } from './names';
 import { Pages, fit } from './pages';
 import { DOES, KEYS, PADS, capOf, prefs, save, tidyName, type Does, type PadDoes } from './prefs';
 import { Settings } from './settings';
-import { band, music, play as sing, volumes } from './sound';
+import { band, music, play as sing, rests, volumes } from './sound';
 import { LANGS, WORDS, type Key } from './words';
 
 /** Where friends find each other. A test can name another place. */
@@ -58,6 +58,8 @@ function layers(): void {
   music(!game && now !== 'bye');
   keys.clear(); thumbs.clear(); pad.clear(); nudges.clear();
   hint();
+  // It was given up for a game.
+  if (!hall && !broken && !game && !$('view').hidden) void build();
 }
 function go(to: Screen): void {
   now = to; over = []; before.length = 0;
@@ -118,7 +120,7 @@ $('anew').onclick = () => go('title');
 /** These are in several places, and each shows what was changed in another. */
 const fresh = new Map<Element, () => void>();
 const tintNow = (): number => company?.all.find((m) => m.id === company!.me)?.tint ?? prefs.tint;
-const self = (): Self => ({ name: prefs.name, hero: prefs.hero, tint: prefs.tint, in: GAMES.some((g) => g.id === game?.id) ? game!.id : '', cup: hall?.cup ?? 0 });
+const self = (): Self => ({ name: prefs.name, hero: prefs.hero, tint: prefs.tint, in: GAMES.some((g) => g.id === game?.id) ? game!.id : '', cup: (hall ?? kept)?.cup ?? 0 });
 function changed(): void { save(); company?.be(self()); looks(); }
 function nameField(box: HTMLElement): HTMLElement {
   const n = document.createElement('i'), input = document.createElement('input'), dice = document.createElement('button');
@@ -196,7 +198,7 @@ const KIN: Record<string, () => void> = {
   music: () => volumes(prefs.sound, prefs.music), sound: () => { volumes(prefs.sound, prefs.music); sing('pick'); },
   look: () => hall?.tune(tuned()), zoom: () => hall?.tune(tuned()), calm: () => hall?.tune(tuned()),
   // Shadows are part of how the hall is built.
-  shadows: () => { void build(true); }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
+  shadows: () => { if (hall) void build(true); }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
 };
 const set = new Settings(pad, {
   changed(what) { if (what === 'all') { for (const k of ['music', 'keys', 'pads', 'look', 'tags', 'map', 'shadows']) KIN[k](); looks(); } else KIN[what]?.(); hint(); },
@@ -237,7 +239,7 @@ const drinks = new Drinks({ say: toast, sing, has: () => hall?.cup ?? 0, got(n) 
 $('drinksShut').onclick = () => { sing('back'); lift(); };
 /** The button for what is in one's hand, and how much longer one is fast. */
 function glass(): void {
-  const n = hall?.cup ?? 0, left = Math.ceil(quick), e = $('glass');
+  const n = (hall ?? kept)?.cup ?? 0, left = Math.ceil(quick), e = $('glass');
   e.hidden = !n && !left;
   $('gulp').hidden = !n; $('quick').hidden = !left;
   if (n) e.querySelector('img')!.src = picture(n);
@@ -289,7 +291,7 @@ async function meetUp(to: string): Promise<void> {
       for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
       last = names;
       looks();
-    }, at: (id: number, p: { x: number; z: number; y: number; way: number; moves: boolean }) => hall?.place(id, p.x, p.z, p.way, p.moves, p.y), ended() { company = null; looks(); toast(t().hostLeft); } };
+    }, at: (id: number, p: { x: number; z: number; y: number; way: number; moves: boolean }) => { spots.set(id, p); hall?.place(id, p.x, p.z, p.way, p.moves, p.y); }, ended() { company = null; looks(); toast(t().hostLeft); } };
     company = to ? await Company.join(MEET, to, self(), with_) : await Company.open(MEET, self(), with_);
     last = new Map(company.all.filter((m) => m.id !== company!.me).map((m) => [m.id, m.name]));
     busy = false;
@@ -299,6 +301,8 @@ async function meetUp(to: string): Promise<void> {
 function leaveAll(): void { company?.leave(); company = null; looks(); }
 addEventListener('pagehide', () => { if (company) leaveAll(); });
 
+/** Where the others said last that they are. The hall forgets it while a game has the machine to itself. */
+const spots = new Map<number, { x: number; z: number; y: number; way: number; moves: boolean }>();
 /** The names over the heads, the number and the colour of everybody. */
 const heads = new Map<number, HTMLElement>();
 function tags(): void {
@@ -315,7 +319,7 @@ function tags(): void {
     e.classList.toggle('away', m.away);
     if (id >= 0) hall?.friend(id, CAST[m.hero].row, m.tint, m.away, m.cup);
   }
-  for (const [id, e] of heads) if (!here.has(id)) { e.remove(); heads.delete(id); hall?.unfriend(id); }
+  for (const [id, e] of heads) if (!here.has(id)) { e.remove(); heads.delete(id); spots.delete(id); hall?.unfriend(id); }
   $('heads').hidden = !prefs.tags;
   $('room').hidden = !company;
   if (company) { $('room').querySelector('b')!.textContent = company.code; $('room').querySelector('span')!.textContent = put(t().people, { n: mates.length }); $('room').setAttribute('aria-label', `${t().room} ${company.code}`); }
@@ -429,6 +433,7 @@ function open(g: Game): void {
   $('again').hidden = true;
   wait.hidden = false;
   layers();
+  giveUp();
   const f = frame = document.createElement('iframe');
   f.title = g.name;
   f.allow = 'autoplay; gamepad; fullscreen';
@@ -441,6 +446,7 @@ function open(g: Game): void {
     if (!ours) return sorry();
     clearTimeout(clock);
     wait.hidden = true;
+    rests(true);
     f.focus();
     f.contentWindow!.focus();
   };
@@ -450,7 +456,7 @@ function open(g: Game): void {
   $('out').focus({ preventScroll: true });
 }
 function sorry(): void { clearTimeout(clock); $('news').textContent = t().failed; $('again').hidden = false; $('again').focus(); }
-function remove(): void { clearTimeout(clock); frame?.remove(); frame = null; }
+function remove(): void { clearTimeout(clock); frame?.remove(); frame = null; wake(); }
 function close(): void {
   const was = game;
   remove();
@@ -460,7 +466,7 @@ function close(): void {
   stepped = false;
   company?.be(self());
   bank.show(); scored();
-  if (now === 'hallway' && was) { hall?.stand(was.id); go('hallway'); return; }
+  if (now === 'hallway' && was) { if (kept) kept.at = was.id; else hall?.stand(was.id); go('hallway'); return; }
   // Whoever came by an address with a game in it sees the others next.
   if (now !== 'shelf') return list(was!.id.startsWith('mod-') ? 'mods' : 'games', was!.id);
   layers();
@@ -561,13 +567,21 @@ function byKind(by: number): void { sing('move'); sort(KINDS[(KINDS.indexOf(kind
 // The buttons all make the same sound. The tiles and the keys have their own.
 document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #pads, #code, .name, .tints, #info, #kinds, .less, .more') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'hop', 'mini', 'planShut', 'planGo'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
 
-let then = performance.now(), away = false;
+let then = performance.now(), away = false, asleep = false, pulse = 0;
+/** After a game, or when it could not be loaded. */
+function wake(): void { clearInterval(pulse); rests(false); if (asleep) { asleep = false; then = performance.now(); requestAnimationFrame(step); } }
 const step = (time: number): void => {
+  // A game has every picture to itself. Now and then the others in the room are told that one is still there.
+  if (game && wait.hidden) {
+    away = asleep = true;
+    clearInterval(pulse);
+    if (company) pulse = window.setInterval(() => { if (company && kept) company.walk({ x: kept.me.x, z: kept.me.z, y: kept.me.y, way: kept.me.way, moves: false }); }, 1000);
+    return;
+  }
   requestAnimationFrame(step);
   const dt = Math.min(0.1, (time - then) / 1000);
   then = time;
   if (company && hall) company.walk({ x: hall.me.x, z: hall.me.z, y: hall.me.y, way: hall.me.way, moves: hall.me.moves && strolls() });
-  if (game && wait.hidden) { away = true; return; }
   pad.read();
   // The button that closed the game is still down.
   if (away) { away = false; return; }
@@ -593,6 +607,20 @@ type Do = Does | 'menu';
 let view = $<HTMLCanvasElement>('view');
 const ways = $('ways'), signs = $('sign');
 let hall: Hall | null = null, making = false, broken = false, thing: Place | null = null, sat: Chair | null = null, drawn = 0;
+/** What is still true of the hall when it is not there. `at` is where one stands next. */
+let kept: { me: Hall['me']; cup: number; fast: number; at?: string } | null = null;
+/** Another canvas, as one keeps its context for good. */
+function blank(): void { const other = view.cloneNode() as HTMLCanvasElement; hall!.close(); view.replaceWith(other); view = other; }
+/** Gives up the hall with its pictures, which take some hundred megabytes, so that a game has them. `build` makes it again. */
+function giveUp(): void {
+  if (!hall) return;
+  kept = { me: { ...hall.me, moves: false }, cup: hall.cup, fast: hall.fast };
+  blank();
+  hall = thing = sat = null;
+  map2.set({});
+  (window as unknown as { __hall: Hall | null }).__hall = null;
+  document.body.classList.remove('made');
+}
 const map: Record<string, Do> = {};
 /** The keys as they are set. The arrows and Enter always work too. */
 function bind(): void {
@@ -620,23 +648,24 @@ async function build(anew = false): Promise<void> {
     const sheet = new Image();
     sheet.src = 'art/cast.webp';
     const [w] = await Promise.all([said(), sheet.decode(), document.fonts.load('40px Poster', 'A大').catch(() => [])]);
-    const was = hall && { me: hall.me, cup: hall.cup, fast: hall.fast };
-    if (hall) { // A canvas keeps its context for good, so another one takes its place.
-      const other = view.cloneNode() as HTMLCanvasElement;
-      (view.getContext('webgl2') as WebGL2RenderingContext | null)?.getExtension('WEBGL_lose_context')?.loseContext();
-      view.replaceWith(other); view = other;
-    }
+    // A game was quicker.
+    if (game) { making = false; return; }
+    const was: typeof kept = hall ? { me: hall.me, cup: hall.cup, fast: hall.fast } : kept;
+    if (hall) blank();
     hall = new Hall(view, sheet, CAST[prefs.hero].row, w, touch.matches, tuned());
     marked(w);
     hall.leapt = (off) => sing(off ? 'jump' : 'land');
     hall.size(innerWidth, innerHeight);
-    if (was) { Object.assign(hall.me, was.me); hall.cup = was.cup; hall.fast = was.fast; push(hall.me); } else if (prefs.last && GAMES.some((g) => g.id === prefs.last)) hall.stand(prefs.last);
+    if (was) { Object.assign(hall.me, was.me); hall.cup = was.cup; hall.fast = was.fast; push(hall.me); if (was.at) hall.stand(was.at); } else if (prefs.last && GAMES.some((g) => g.id === prefs.last)) hall.stand(prefs.last);
+    kept = null;
     hall.tour = now !== 'hallway';
     document.body.classList.add('made');
     (window as unknown as { __hall: Hall }).__hall = hall;
   } catch (e) { console.warn('The hall cannot be shown, so there is only the list.', e); hall = null; broken = true; if (now === 'hallway') nowhere(); }
   making = false;
   looks(); hint();
+  for (const [id, p] of spots) hall?.place(id, p.x, p.z, p.way, p.moves, p.y);
+  if (now === 'hallway' && hall) { drawn = 0; sign(true); }
 }
 function nowhere(): void { leaveAll(); came = 'title'; toast(t().noHall); list('games'); }
 function enter(): void {

@@ -32,7 +32,7 @@ async function open(device, locale = 'en-US', before = async () => {}, { to = 'l
   if (to === 'list') { await press(page, '#all'); await page.waitForSelector('#shelf:not([hidden])'); }
   return { page, more };
 }
-const ready = (page) => page.waitForFunction(() => window.__hall, null, { timeout: 30000 });
+const ready = (page) => page.waitForFunction(() => !!window.__hall, null, { timeout: 30000 });
 const press = (page, ...ids) => page.evaluate((all) => { for (const i of all) document.querySelector(i).click(); }, ids);
 /** A browser that cannot draw the hall. */
 const NO_GL = () => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : was.call(this, k, ...a); }; };
@@ -324,6 +324,13 @@ if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [pro
   await b.evaluate(() => { location.hash = 'pool'; });
   await a.bringToFront();
   check(`${says}: one sees what the others play`, await until(a, three.replace('Bob', 'Bob (playing Empty Trash)')), await names(a));
+  // Longer than anybody is waited for.
+  await b.waitForFunction(() => document.getElementById('wait').hidden && !window.__hall);
+  const seat = await a.evaluate(() => { window.__hall.stand('bar'); return [window.__hall.me.x, window.__hall.me.z]; });
+  await b.waitForTimeout(6000);
+  check(`${says}: a game does not lose the room`, await until(a, three.replace('Bob', 'Bob (playing Empty Trash)')) && await b.locator('#room').count() === 1, await names(a));
+  await b.bringToFront(); await b.evaluate(() => document.getElementById('out').click());
+  check(`${says}: and after it the others are where they are now`, await b.waitForFunction(([x, z]) => { const f = [...(window.__hall?.friends.values() ?? [])].find((o) => o.tint === 1); return f && window.__hall.friends.size === 2 && Math.hypot(f.x - x, f.z - z) < 0.3; }, seat, { timeout: 8000 }).then(() => true, () => false) && await until(a, three), await names(a));
   await b.close();
   check(`${says}: who leaves is gone`, await until(a, three.replace(' | P2 Bob #ffd23f', '')), await names(a));
   await press(a, '#cog', '#setTitle');
@@ -339,6 +346,27 @@ if (part('walk')) {
   const still = (page) => page.evaluate(async () => { let was = ''; for (let n = 0; n < 60; n++) { const now = String(window.__hall.spot(30, 30)?.map(Math.round)); if (now === was) return; was = now; for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); } });
   /** Where to touch to go there. */
   const point = async (page, id) => { await still(page); return page.evaluate((i) => { const h = window.__hall; for (let y = 90; y < innerHeight - 150; y += 12) for (let x = 20; x < innerWidth - 20; x += 12) { const u = h.under(x, y); if (u?.place?.id === i && document.elementFromPoint(x, y).id === 'ways') return [x, y]; } return null; }, id); };
+  walks.push(async () => { // A game has the machine to itself.
+    const { page } = await open(DESK, 'en-US', (p) => p.addInitScript(() => { if (window.top !== window) return; const ask = window.requestAnimationFrame.bind(window); window.asked = 0; window.requestAnimationFrame = (f) => { window.asked++; return ask(f); }; }), { to: 'hall' });
+    const way = () => page.evaluate(() => { const h = window.__hall; h.stand('exit'); h.go(...h.where('bar'), 'bar'); const n = h.path.length; h.halt(); return n; });
+    const steps = await way();
+    await page.evaluate(() => { const h = window.__hall; h.cup = 2; h.fast = 1.35; window.old = document.getElementById('view'); window.gone = new WeakRef(h); });
+    for (let n = 0; n < 2; n++) {
+      await page.evaluate(() => { location.hash = 'escape'; });
+      await inGame(page, 'escape'); await page.waitForTimeout(300);
+      const quiet = await page.evaluate(async () => { const was = window.asked; await new Promise((r) => setTimeout(r, 700)); return { more: window.asked - was, hall: window.__hall, lost: window.old.getContext('webgl2').isContextLost(), seen: ['view', 'hallway'].map((i) => getComputedStyle(document.getElementById(i)).visibility).join() }; });
+      check(`in a game the hall draws nothing and has given its memory back (${n + 1})`, !quiet.more && !quiet.hall && quiet.lost && quiet.seen === 'hidden,hidden', JSON.stringify(quiet));
+      await page.evaluate(() => document.getElementById('out').click());
+      const back = await page.waitForFunction(() => { const h = window.__hall; return h && !document.getElementById('sign').hidden && { here: h.here?.id, cup: h.cup, fast: h.fast, on: document.body.classList.contains('made') }; }, null, { timeout: 10000 }).then((h) => h.jsonValue());
+      check(`and after it one stands at that game as before (${n + 1})`, back.here === 'escape' && back.cup === 2 && back.fast === 1.35 && back.on, JSON.stringify(back));
+      await page.evaluate(() => { window.old = document.getElementById('view'); });
+    }
+    const z = await page.evaluate(() => window.__hall.me.z);
+    await page.keyboard.down('KeyS'); await page.waitForTimeout(500); await page.keyboard.up('KeyS');
+    check('and can walk on', (await page.evaluate(() => window.__hall.me.z)) > z + 0.5);
+    check('the hall is the same each time', await way() === steps);
+    await page.context().close();
+  });
   walks.push(async () => { // Everywhere.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     // Every place can be reached on foot from the door, and nobody ends up inside of something.

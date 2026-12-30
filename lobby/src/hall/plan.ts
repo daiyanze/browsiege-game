@@ -88,6 +88,8 @@ export function block(x: number, z: number, w: number, d: number, top = Infinity
   block((from + W) / 2, TERRACE, W - from, 0.3, UP + 0.8);
 }
 export const RAILS = solids.slice(4);
+/** The house itself. What is after these stands in it. */
+const HOUSE = solids.length;
 
 /** What one stands on at this spot: the floor, or the highest thing that is not above one's feet. */
 export function ground(x: number, z: number, y: number): number {
@@ -123,6 +125,8 @@ const touches = (x: number, z: number, r: number, over = -1): boolean => {
   return false;
 };
 /** Once everything stands. */
+/** The hall is built anew. */
+export function clear(): void { solids.length = HOUSE; }
 export function survey(): void { grid = new Uint8Array(COLS * ROWS).map((_, i) => { const [x, z] = mid(i); return touches(x, z, BODY * 0.8, lift(x, z) + 2.2) ? 2 : +touches(x, z, BODY); }); }
 export const free = (x: number, z: number): boolean => !grid![cell(x, z)];
 const straight = (a: [number, number], b: [number, number]): boolean => {
