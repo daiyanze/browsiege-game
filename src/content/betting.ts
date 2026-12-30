@@ -1,8 +1,9 @@
-// What stands and moves around the cards: the cloth and the wooden frame, the animals at the table with their hands, and the cookies.
+// A table of six that bets, for poker and for twenty-one: what stands and moves around the cards, the cloth and the wooden frame, the animals at the table with their hands, and the cookies.
 // Where things are is up to the page: every place is read from an element, so CSS alone decides about phones. The figures are drawn
 // on a canvas under the cards, the hands on another one over them.
-import type { HeroId } from '../content/cast';
-import { Figures, INK, REACH, TableArt, cardBack, ease, mine, mix, out, resting, room, seatAround, sheet, stretch, type Box, type P, type Style } from '../content/table';
+import type { HeroId } from './cast';
+import { stack, stacks } from './cookies';
+import { Figures, REACH, TableArt, cardBack, ease, mine, mix, out, resting, room, seatAround, sheet, stretch, type Box, type P, type Style } from './table';
 
 /** Seconds between two cards of the board, as in the page. */
 export const DEAL = 0.16;
@@ -11,27 +12,11 @@ export interface Seat { hero: HeroId; here: boolean; cards: boolean; open: boole
 export type Move = 'bet' | 'all' | 'check' | 'fold' | 'show' | 'rake' | 'turn' | 'peek';
 /** Seconds that each takes. */
 const TIME: Record<Move, number> = { bet: 0.55, all: 0.7, check: 0.5, fold: 0.45, show: 0.5, rake: 1, turn: 0.75, peek: 0.9 };
-interface Going { move: Move; t: number; from: number; to: number; at: P[] }
-interface Slide { from: P; to: P; t: number; time: number; n: number; seat: number }
+interface Going { move: Move; t: number; from: number; to: number; at: (P & { i: number; w: number })[] }
+/** `off`: whose bet it is, which lies there until it goes. */
+interface Slide { from: P; to: P; t: number; time: number; n: number; seat: number; off?: number }
 /** Which way a seat looks along the table: 1 is right, -1 is left, and 0 is towards or away from us. */
 const facing = (p: number) => (p === 1 || p === 2 ? 1 : p > 3 ? -1 : 0);
-
-// ---- cookies --------------------------------------------------------------------------------------
-/** What one is worth, its dough, its edge, and what is on it. */
-const COOKIES: [number, string, string, string][] = [[1000, '#ffd43b', '#c08a12', '#fff6c2'], [200, '#6d3f22', '#40220f', '#fff3dc'], [50, '#ff86b0', '#b8683a', '#fff'], [10, '#e8a94f', '#a86a26', '#6b3a12'], [1, '#f6dcae', '#c79a58', '#c79a58']];
-/** The stacks that make up an amount, the large ones first. */
-export function stacks(n: number, most = 9): number[][] {
-  const all: number[][] = [];
-  COOKIES.forEach(([worth], kind) => { let k = Math.floor(n / worth); n -= k * worth; while (k > 0) { all.push(Array(Math.min(k, 7)).fill(kind)); k -= 7; } });
-  return all.slice(0, most);
-}
-function cookie(x: CanvasRenderingContext2D, p: P, r: number, flat: number, kind: number): void {
-  const [, top, side, bits] = COOKIES[kind], h = r * flat, d = r * 0.34;
-  x.fillStyle = INK; x.beginPath(); x.ellipse(p.x, p.y + d / 2, r + 1, h + d / 2 + 1, 0, 0, 7); x.fill();
-  x.fillStyle = side; x.beginPath(); x.ellipse(p.x, p.y + d * 0.6, r, h + d * 0.2, 0, 0, 7); x.fill();
-  x.fillStyle = top; x.beginPath(); x.ellipse(p.x, p.y, r, h, 0, 0, 7); x.fill();
-  x.fillStyle = bits; for (const [i, j] of [[-0.4, -0.35], [0.38, -0.2], [-0.12, 0.42], [0.45, 0.4], [-0.6, 0.2]]) x.fillRect(p.x + i * r - r * 0.12, p.y + j * h - h * 0.12, r * 0.26, h * 0.26);
-}
 
 // ---- everything together --------------------------------------------------------------------------
 export class Scene {
@@ -69,7 +54,7 @@ export class Scene {
     const s = this.seats[seat];
     if (!s) return;
     this.settle(seat);
-    const from = this.bets[seat] ?? 0, at = move === 'turn' ? [...this.root.querySelectorAll('#board .fresh')].map((e) => { const b = e.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: b.x - o.x + b.width / 2, y: b.y - o.y + b.height / 2 }; }) : [];
+    const from = this.bets[seat] ?? 0, at = move === 'turn' ? [...this.root.querySelectorAll<HTMLElement>('.fresh')].map((e) => { const b = e.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: b.x - o.x + b.width / 2, y: b.y - o.y + b.height / 2, i: Number(e.style.getPropertyValue('--i')), w: b.width }; }) : [];
     this.going.set(seat, { move, t: 0, from, to: s.bet, at });
   }
   /** What lies in front of the seats goes into the middle. */
@@ -83,6 +68,19 @@ export class Scene {
     this.seats.forEach((s, p) => { if (!s.won) return; this.move(p, 'rake'); this.slides.push({ from: this.middle(), to: p ? this.home(p) : this.purse(), t: -0.45, time: 0.5, n: s.won, seat: p }); });
     if (all) this.owed = true;
   }
+  /** Seconds between two cards that are dealt, the same as --gap in the page. */
+  gap = DEAL;
+  /** When the one opposite is the bank: bets that are lost go there, what is won comes from there, and then everybody takes what is theirs. `back` is what each gets in all. */
+  bank(back: number[], at = 3): void {
+    this.bets.forEach((n, p) => {
+      if (!n) return;
+      if (!back[p]) { this.slides.push({ from: this.spot(p), to: this.home(at), t: 0, time: 0.5, n, seat: at, off: p }); this.bets[p] = 0; return; }
+      const more = back[p] - n;
+      if (more > 0) this.slides.push({ from: this.home(at), to: this.spot(p), t: -0.35, time: 0.5, n: more, seat: p });
+      this.slides.push({ from: this.spot(p), to: p ? this.home(p) : this.purse(), t: -1.1, time: 0.5, n: back[p], seat: p, off: p });
+      this.move(p, 'rake');
+    });
+  }
   private owed = false;
   private settle(p: number): void { const g = this.going.get(p); if (g && (g.move === 'bet' || g.move === 'all')) this.bets[p] = g.to; this.going.delete(p); }
 
@@ -91,7 +89,7 @@ export class Scene {
     if (was) {
       const d = dt / this.haste;
       for (const [p, g] of [...this.going]) if ((g.t += d / TIME[g.move]) >= 1) this.settle(p);
-      this.slides = this.slides.filter((s) => { const waiting = s.t < 0; s.t += d; if (waiting && s.t >= 0 && this.owed) { this.owed = false; this.pot = 0; } if (s.t < s.time) return true; if (s.seat < 0) this.pot += s.n; return false; });
+      this.slides = this.slides.filter((s) => { const waiting = s.t < 0; s.t += d; if (waiting && s.t >= 0 && s.off !== undefined) this.bets[s.off] = 0; if (waiting && s.t >= 0 && this.owed) { this.owed = false; this.pot = 0; } if (s.t < s.time) return true; if (s.seat < 0) this.pot += s.n; return false; });
       const to = +this.look.tilt;
       if (this.lean !== to) { this.lean = Math.abs(to - this.lean) < dt * 3 ? to : this.lean + Math.sign(to - this.lean) * dt * 3; this.floorKey = ''; }
     }
@@ -178,18 +176,14 @@ export class Scene {
     const all = stacks(n, wide * 2), r = this.dot, rows = Math.ceil(all.length / wide);
     all.forEach((st, i) => {
       const row = Math.floor(i / wide), inRow = Math.min(wide, all.length - row * wide), px = at.x + ((i % wide) - (inRow - 1) / 2) * r * 2.15, py = at.y + (row - (rows - 1) / 2) * r * 1.5 * flat;
-      this.stack(x, { x: px, y: py }, st, r, flat);
+      stack(x, { x: px, y: py }, st, r, flat, this.lean);
     });
-  }
-  private stack(x: CanvasRenderingContext2D, p: P, st: number[], r: number, flat: number): void {
-    x.fillStyle = '#00000050'; x.beginPath(); x.ellipse(p.x + r * 0.2, p.y + r * 0.45, r * 1.15, r * flat, 0, 0, 7); x.fill();
-    st.forEach((k, i) => cookie(x, { x: p.x + ((i * 7) % 3 - 1) * r * 0.06, y: p.y - i * r * (0.44 - 0.18 * (1 - this.lean)) }, r, flat, k));
   }
   /** The pot grows on both sides of its number. */
   private heap(x: CanvasRenderingContext2D, flat: number): void {
     if (this.pot <= 0) return;
     const b = this.box('#pot'), r = this.dot * 1.12, m = this.middle(), half = b.w / 2 + r * 1.3, all = stacks(this.pot, 12);
-    all.map((st, i) => ({ st, side: i % 2 ? 1 : -1, k: Math.floor(i / 2) })).map((s) => ({ ...s, x: m.x + s.side * (half + (s.k % 3) * r * 2.1 + (s.k > 2 ? r : 0)), y: m.y + (s.k > 2 ? r * 1.1 * flat : -r * 0.2) })).sort((p, q) => p.y - q.y).forEach((s) => this.stack(x, s, s.st, r, flat));
+    all.map((st, i) => ({ st, side: i % 2 ? 1 : -1, k: Math.floor(i / 2) })).map((s) => ({ ...s, x: m.x + s.side * (half + (s.k % 3) * r * 2.1 + (s.k > 2 ? r : 0)), y: m.y + (s.k > 2 ? r * 1.1 * flat : -r * 0.2) })).sort((p, q) => p.y - q.y).forEach((s) => stack(x, s, s.st, r, flat, this.lean));
   }
   /** The longest arm so far, in dots, for the tests. */
   longest = 0;
@@ -228,7 +222,7 @@ export class Scene {
         // The cards fly from the hand to their places, where the page turns them over.
         toward(right, me ? beside(1) : g.at[0], k);
         const now = t * TIME.turn * this.haste;
-        g.at.forEach((q, i) => { const f = (now - i * DEAL) / DEAL; if (f > 0 && f < 1) { const c = mix({ x: right.x, y: right.y }, q, ease(f)); x.save(); x.translate(c.x, c.y); x.rotate(f * 0.36); cardBack(x, this.box('#board .fresh').w * (0.5 + 0.5 * f)); x.restore(); } });
+        g.at.forEach((q) => { const f = (now - q.i * this.gap) / DEAL; if (f > 0 && f < 1) { const c = mix({ x: right.x, y: right.y }, q, ease(f)); x.save(); x.translate(c.x, c.y); x.rotate(f * 0.36); cardBack(x, q.w * (0.5 + 0.5 * f)); x.restore(); } });
       } else if (g.move === 'peek' && cards) { cards.at.y -= out(t) * 5 * u; cards.turn += Math.sin(t * Math.PI) * -0.12; for (const h of pose) h.y -= out(t) * 5 * u; }
     }
     if (load) this.pile(x, load.at, load.n, flat, 3);

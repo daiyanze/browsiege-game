@@ -1,13 +1,13 @@
 // The page around the poker table: the seats, my cards and buttons, the pace of the others, and what is kept.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../engine';
 import FACES from 'virtual:faces';
+import { Scene, type Seat } from '../content/betting';
 import { cardFace } from '../content/cards';
 import { CAST, type HeroId } from '../content/cast';
 import { LookPage, lookOf, type Style } from '../content/table';
 import { SKILLS, STYLES, better, blind, decide, type StyleId } from './bots';
 import { RANKS, draws, made, rank, suit, type Card } from './hand';
 import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './rules';
-import { Scene, type Seat } from './scene';
 import { sound } from './sound';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
 
