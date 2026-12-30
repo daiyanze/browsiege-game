@@ -1,5 +1,5 @@
 // Plays the patiences: can every deal that is handed out be won, and how often does a simple player win?
-// node tools/patience/balance.mjs [deals of each mode] [game, or all]
+// bun tools/patience/balance.mjs [deals of each mode] [game, or all]
 // The simple player always makes the move that looks best right now, never takes one back and never
 // comes to the same table twice. It is no measure of real people, but it tells easy modes from hard ones.
 import { build } from 'esbuild';

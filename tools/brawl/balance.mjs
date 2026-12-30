@@ -1,5 +1,5 @@
 // Lets the bots brawl and says how it goes: how long, how often each hero wins and sends others out.
-// node tools/brawl/balance.mjs [rounds] [skill of blue] [skill of orange] [skill of fighter 0, -1 = never moves]
+// bun tools/brawl/balance.mjs [rounds] [skill of blue] [skill of orange] [skill of fighter 0, -1 = never moves]
 import { build } from 'esbuild';
 import { from, tell } from '../auto/tell.mjs';
 const res = await build({ stdin: { contents: "export * from './src/brawl/sim';export * from './src/brawl/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });

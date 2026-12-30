@@ -1,6 +1,6 @@
 // Plays the popup tide from the first wave to the last and says how far it gets. It is no measure of real people.
-// node tools/tide/balance.mjs [runs] [desk|phone] [keen|slow|still] [hero, or all in turn]
-// The rules live on a web page, so it needs Chrome, and the builds: node build.mjs --test --web && node test/make-fixtures.mjs
+// bun tools/tide/balance.mjs [runs] [desk|phone] [keen|slow|still] [hero, or all in turn]
+// The rules live on a web page, so it needs Chrome, and the builds: bun build.mjs --test --web && bun test/make-fixtures.mjs
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -1,4 +1,4 @@
-// Lets the bot play the level many times: node tools/run/balance.mjs [runs]
+// Lets the bot play the level many times: bun tools/run/balance.mjs [runs]
 import { build } from 'esbuild';
 import { mkdirSync, rmSync } from 'node:fs';
 import { from, tell } from '../auto/tell.mjs';

@@ -1,6 +1,6 @@
 // Lets the computer fight itself and says how it goes. It does not stand for people.
-// node tools/fighter/balance.mjs [bouts for each pair] [level of the left, 0 to 2] [level of the right] [--moves] [--rows]
-// node tools/fighter/balance.mjs [rounds] [left] [right] --teams | --duels | --still     what `npm run auto` asks for: random teams, every hero twice a round against others, or a left side that only stands there
+// bun tools/fighter/balance.mjs [bouts for each pair] [level of the left, 0 to 2] [level of the right] [--moves] [--rows]
+// bun tools/fighter/balance.mjs [rounds] [left] [right] --teams | --duels | --still     what `bun run auto` asks for: random teams, every hero twice a round against others, or a left side that only stands there
 // Every pair is fought from both sides, on all processors. `--rows` also prints who beats whom.
 import { build } from 'esbuild';
 import { execFile } from 'node:child_process';

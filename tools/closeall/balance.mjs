@@ -1,5 +1,5 @@
 // Lets the computer play the whole way and says how it goes. It is no measure of real players.
-// node tools/closeall/balance.mjs [rounds per hero] [skill of the player, 0 to 1] [level 0-2]
+// bun tools/closeall/balance.mjs [rounds per hero] [skill of the player, 0 to 1] [level 0-2]
 import { build } from 'esbuild';
 import { from, tell } from '../auto/tell.mjs';
 const res = await build({ stdin: { contents: "export * from './src/closeall/sim';export * from './src/closeall/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });

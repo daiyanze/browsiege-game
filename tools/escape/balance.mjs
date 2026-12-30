@@ -1,5 +1,5 @@
 // Plays the escape many times over with nobody but bots, and says how the rounds end.
-// node tools/escape/balance.mjs [rounds] [hero of the good one] [tide]
+// bun tools/escape/balance.mjs [rounds] [hero of the good one] [tide]
 import { build } from 'esbuild';
 import { from, tell } from '../auto/tell.mjs';
 const res = await build({ entryPoints: ['src/escape/sim.ts'], bundle: true, format: 'esm', write: false });
