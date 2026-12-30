@@ -323,7 +323,7 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   Object.assign(cam, { u: 0, v: 0.3, zoom: 1, far: 0, x: 0, z: 0 }); subject = '';
   Object.assign(want, { bell: FULL, helm: 0, ammo: 'he', torp: false, wide: false, fire: 0, control: false, use: [false, false], launch: null, strike: false, home: false });
   after.left = 0;
-  lock = -1; pilot = null; watching = -1; endIn = 0; aim = null; dealt.length = 0; warned = 0;
+  lastHeard.clear(); others = []; lock = -1; pilot = null; watching = -1; endIn = 0; aim = null; dealt.length = 0; warned = 0;
   for (const id of ['feed', 'ribbons']) $(id).replaceChildren();
   belt(); fleet(); sea();
   view.place(sim, 1, 0); look(0);
@@ -420,12 +420,27 @@ function hear(name: Sound, x: number, z: number, loud = 1, tune = 1, wait = 0): 
 }
 /** Heard from where one looks, which may be far from the ship when one flies. */
 function close(name: Sound, at: { x: number; z: number }, loud: number, tune = 1): void { const e = view.focus, d = Math.hypot(at.x - e.x, at.z - e.z); if (d < 500) across(name, d, aside(at.x), loud, tune); }
+/**
+ * What the player does and what happens to them is always heard. All the rest of the battle has to share: of each
+ * sort only one in so many seconds, and never more than three in one, so that it stays a battle in the distance.
+ */
+const lastHeard = new Map<string, number>();
+let others: number[] = [];
+function room(sort: string, gap: number, own = false): boolean {
+  const now = sim.tick / HZ;
+  if (now - (lastHeard.get(sort) ?? -99) < gap) return false;
+  if (!own) { others = others.filter((t) => now - t < 1); if (others.length >= 3) return false; others.push(now); }
+  lastHeard.set(sort, now);
+  return true;
+}
 /** Each gun has its own voice, and the turrets of a salvo do not fire in the same instant. */
 function boom(e: { id: number; turret: number; x: number; z: number }): void {
   const s = sim.ships[e.id], own = wing() ? view.focus : view.poses[ME], far = Math.hypot(e.x - own.x, e.z - own.z) / KM, tune = 0.95 + Math.random() * 0.1;
-  if (far < 9) hear(s.kind, e.x, e.z, e.id === ME ? 1 : 0.9, tune, e.turret * 0.055);
+  if (e.id === ME) { hear(s.kind, e.x, e.z, 1, tune, e.turret * 0.055); return; }
+  // Of others one hears the salvo and not each turret, and the guns near by rather than those far off.
+  if (far < 5 && room('gun', 0.7)) hear(s.kind, e.x, e.z, 0.5, tune);
   // From afar only the roll over the water is left.
-  if (far > 5 && e.turret === 0) hear('far', e.x, e.z, { dd: 0.7, ca: 1.3, bb: 2.2, cv: 0.7 }[s.kind] * Math.min(1, (far - 4) / 4), tune * { dd: 1.2, ca: 1, bb: 0.8, cv: 1.2 }[s.kind]);
+  if (far >= 5 && e.turret === 0 && room('far', 2.5)) hear('far', e.x, e.z, { dd: 0.5, ca: 0.9, bb: 1.5, cv: 0.5 }[s.kind] * Math.min(1, (far - 4) / 4), tune * { dd: 1.2, ca: 1, bb: 0.8, cv: 1.2 }[s.kind]);
 }
 /** Shells that come in are heard before they are there. */
 function whistles(dt: number): void {
@@ -435,35 +450,36 @@ function whistles(dt: number): void {
     if (b.team === s.team || b.small || whistled.has(b.id)) continue;
     const x = s.x - b.x, z = s.z - b.z, d = Math.hypot(x, z), v = Math.hypot(b.vx, b.vz);
     if (d > v * 1.1 || (x * b.vx + z * b.vz) / (d * v || 1) < 0.96) continue;
-    whistled.add(b.id); overIn = 0.35;
-    sound.hear('over', { loud: 0.55, side: -x / d, tune: { dd: 1.25, ca: 1, bb: 0.8, cv: 1.1 }[b.kind] + Math.random() * 0.06 });
+    whistled.add(b.id); overIn = 1.4;
+    sound.hear('over', { loud: 0.4, side: -x / d, tune: { dd: 1.25, ca: 1, bb: 0.8, cv: 1.1 }[b.kind] + Math.random() * 0.06 });
     return;
   }
   if (whistled.size > 2000) whistled.clear();
 }
 function news(): void {
   for (const e of sim.events) switch (e.e) {
-    case 'shot': if (!e.small) boom(e); else if (view.shown(sim, sim.ships[e.id])) hear('small', e.x, e.z, 0.5); break;
-    case 'splash': if (!e.small) hear('splash', e.x, e.z, { dd: 0.4, ca: 0.6, bb: 0.9, cv: 0.5 }[e.kind], { dd: 1.3, ca: 1.05, bb: 0.75, cv: 1.1 }[e.kind] + Math.random() * 0.08); break;
+    case 'shot': if (!e.small) boom(e); else if (e.id === ME && room('small', 0.8, true)) hear('small', e.x, e.z, 0.3); break;
+    // Of a salvo one splash: the player's own, or one close to the ship.
+    case 'splash': if (!e.small && (e.by === ME || Math.hypot(e.x - me().x, e.z - me().z) < 1.6 * KM) && room('splash', 0.6, e.by === ME)) hear('splash', e.x, e.z, { dd: 0.3, ca: 0.45, bb: 0.65, cv: 0.4 }[e.kind], { dd: 1.3, ca: 1.05, bb: 0.75, cv: 1.1 }[e.kind] + Math.random() * 0.08); break;
     case 'hit': {
       const own = e.id === ME;
-      if (own || view.shown(sim, sim.ships[e.id])) hear(e.how === 'deep' || e.how === 'torp' ? 'deep' : e.how === 'bounce' || e.how === 'stop' ? 'clang' : 'hit', e.x, e.z, own ? 0.9 : 0.6, 0.92 + Math.random() * 0.16);
-      if (e.by === ME && !e.small) { ribbon(e.how, e.damage); sound.play(e.how === 'deep' || e.how === 'torp' ? 'crit' : 'mark', e.damage ? 1 : 0.4); }
+      if (e.small ? own && room('sting', 1, true) : own || e.by === ME ? room(own ? 'hurt' : 'hit', 0.25, true) : view.shown(sim, sim.ships[e.id]) && room('hits', 1.2)) hear(e.how === 'deep' || e.how === 'torp' ? 'deep' : e.how === 'bounce' || e.how === 'stop' ? 'clang' : 'hit', e.x, e.z, own ? (e.small ? 0.4 : 0.9) : e.by === ME ? 0.5 : 0.3, 0.92 + Math.random() * 0.16);
+      if (e.by === ME && !e.small) { ribbon(e.how, e.damage); if (e.how === 'deep' || e.how === 'torp' ? room('crit', 0.3, true) : room('mark', 0.2, true)) sound.play(e.how === 'deep' || e.how === 'torp' ? 'crit' : 'mark', e.damage ? 1 : 0.4); }
       break;
     }
     case 'fire': if (e.by === ME) ribbon('fire'); if (e.id === ME) sound.play('fire'); break;
     case 'flood': if (e.by === ME) ribbon('flood'); if (e.id === ME) sound.play('fire'); break;
     case 'broke': if (e.id === ME) tell(T.broke[e.what], 2.5); break;
     case 'control': case 'use': if (e.id === ME) sound.play('use'); break;
-    case 'launch': if (view.shown(sim, sim.ships[e.id])) hear('launch', e.x, e.z, 0.8); break;
+    case 'launch': if (e.id === ME ? room('launch', 0.3, true) : view.shown(sim, sim.ships[e.id]) && room('launches', 2)) hear('launch', e.x, e.z, e.id === ME ? 0.8 : 0.4); break;
     case 'takeoff': if (e.id === ME) hear('whoosh', e.x, e.z, 1); break;
-    case 'drop': if (e.id === ME || sim.ships[e.id].team === 0 || Math.hypot(e.x - view.focus.x, e.z - view.focus.z) < 150) close(e.what === 'torp' ? 'launch' : e.what === 'bomb' ? 'over' : 'whoosh', e, 0.8); break;
-    case 'flak': close('flak', e, 0.3, 1.7 + Math.random() * 0.3); break;
-    case 'down': close('tear', e, 0.7); if (e.by === ME && sim.ships[e.id].team) { ribbon('plane'); sound.play('mark', 0.6); } if (e.id === ME && !sim.air.squads.some((q) => q.by === ME && q.planes > 0)) tell(T.fly.lost, 2.5); break;
+    case 'drop': if (e.id === ME || (Math.hypot(e.x - me().x, e.z - me().z) < 150 && room('drop', 1.5))) close(e.what === 'torp' ? 'launch' : e.what === 'bomb' ? 'over' : 'whoosh', e, 0.8); break;
+    case 'flak': if (Math.hypot(e.x - view.focus.x, e.z - view.focus.z) < 160 && room('flak', 1.1)) close('flak', e, 0.2, 1.7 + Math.random() * 0.3); break;
+    case 'down': if (e.id === ME || e.by === ME ? room('tear', 0.25, true) : room('tears', 2)) close('tear', e, e.id === ME || e.by === ME ? 0.6 : 0.3); if (e.by === ME && sim.ships[e.id].team) { ribbon('plane'); sound.play('mark', 0.6); } if (e.id === ME && !sim.air.squads.some((q) => q.by === ME && q.planes > 0)) tell(T.fly.lost, 2.5); break;
     case 'spotted': if (e.id === ME) sound.play('seen'); break;
     case 'sunk': {
       const s = sim.ships[e.id], k = e.by >= 0 ? sim.ships[e.by] : null, c = (q: Ship): string => `<span class="${q.team ? 'them' : 'us'}">${T.ship(label(q), T.kinds[q.kind])}</span>`;
-      hear('deep', s.x, s.z);
+      hear('deep', s.x, s.z, e.id === ME || e.by === ME ? 1 : 0.6);
       line('feed', k ? T.sank(c(k), c(s)) : T.lost(c(s)), '', 8, 5);
       if (e.by === ME) { ribbon('sunk'); tell(T.kill(heroName(s.hero)), 3); sound.play('sunk'); }
       if (e.id === ME) { lock = -1; watching = -1; next(); }
@@ -586,7 +602,7 @@ function marks(): void {
 function mousePoint(x: number, y: number): void { if (!mouse.inside || Math.hypot(mouse.x - x, mouse.y - y) < 4) return; g.fillStyle = '#fff'; g.strokeStyle = '#0b1034'; g.lineWidth = 3; g.beginPath(); g.arc(mouse.x, mouse.y, 3.5, 0, 7); g.stroke(); g.fill(); }
 /** A dashed circle on the water. */
 function ring(at: { x: number; z: number }, r: number, color: string): void {
-  const n = Math.min(160, Math.round(r / 3)), p = (i: number): [number, number] | null => view.stage.spot(at.x + Math.cos((i / n) * Math.PI * 2) * r, 0, at.z + Math.sin((i / n) * Math.PI * 2) * r);
+  const n = 120, p = (i: number): [number, number] | null => view.stage.spot(at.x + Math.cos((i / n) * Math.PI * 2) * r, 0, at.z + Math.sin((i / n) * Math.PI * 2) * r);
   g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i < n; i++) { const a = p(i), b = p(i + 0.5); if (a && b) { g.moveTo(...a); g.lineTo(...b); } }
   g.stroke();

@@ -192,7 +192,7 @@ if (part('page')) {
     const heard = await page.evaluate(() => {
       const { sound, sim } = blockade, s = sim.ships[0], q = sim.ships.find((o) => o.kind === 'bb'), all = [], was = sound.hear;
       sound.hear = (name, how) => { all.push({ name, ...how }); };
-      const shoot = (o, far) => { all.length = 0; const at = blockade.view.poses[0]; const step = sim.step; sim.step = () => { sim.events = [{ e: 'shot', id: o.id, turret: 0, small: false, x: at.x + far, y: 2, z: at.z, yaw: 0 }]; }; run(1); sim.step = step; return all.filter((a) => ['dd', 'ca', 'bb', 'far'].includes(a.name)).map((a) => ({ ...a })); };
+      const shoot = (o, far) => { all.length = 0; sim.tick += 150; const at = blockade.view.poses[0]; const step = sim.step; sim.step = () => { sim.events = [{ e: 'shot', id: o.id, turret: 0, small: false, x: at.x + far, y: 2, z: at.z, yaw: 0 }]; }; run(1); sim.step = step; return all.filter((a) => ['dd', 'ca', 'bb', 'far'].includes(a.name)).map((a) => ({ ...a })); };
       const own = shoot(s, 0), near = shoot(q, 100), far = shoot(q, 700); sound.hear = was;
       return { own, near, far };
     });
@@ -255,6 +255,20 @@ if (part('page')) {
       view.draw = draw; CanvasRenderingContext2D.prototype.fillText = was; return { eased, empty, hints };
     });
     check('nothing blinks', got.eased > 0 && !got.empty.includes(true) && got.hints === 260, JSON.stringify(got));
+  }
+  {
+    // A big battle stays a few clear sounds at a time, and each of the player's own turrets is among them.
+    const got = await page.evaluate(() => {
+      blockade.set.kind = 'ca'; blockade.set.mode = 'duel'; blockade.start(7); blockade.stop();
+      const { sound, sim, view } = blockade, s = sim.ships[0], hear = sound.hear, draw = view.draw, step = sim.step, at = []; let f = 0, shots = 0, own = 0, most = 0;
+      view.draw = () => view.stage.look(view.eye); sound.hear = (name, how) => { if ((how?.loud ?? 1) >= 0.03) at.push(f / 30 + (how?.wait ?? 0)); if (name === 'ca' && how.loud > 0.9) own++; };
+      sim.step = function (...a) { step.apply(this, a); shots += this.events.filter((e) => e.e === 'shot' && e.id === 0 && !e.small).length; };
+      for (; f < 2100 && !sim.over; f++) { s.hp = s.max; blockade.want.fire = 2; run(1); }
+      view.draw = draw; sound.hear = hear; sim.step = step;
+      for (let t = 0; t < f / 30; t += 0.25) most = Math.max(most, at.filter((x) => x >= t && x < t + 1).length);
+      return { shots, own, most, all: at.length };
+    });
+    check('in a big battle only a few sounds are heard at a time, the own guns always', got.shots > 5 && got.own === got.shots && got.all > 60 && got.most <= 12, JSON.stringify(got));
   }
   check('nothing went wrong', !wrong.length, wrong.join(' | '));
   await browser.close();

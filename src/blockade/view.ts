@@ -69,9 +69,9 @@ export class View {
     const safari = /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent);
     const st = (this.stage = new Stage(canvas, [30, 21], safari ? 0 : 2048)), a = this.atlas;
     st.reach(4, 6000);
-    this.lit(false);
     st.air(LOW, [LOW, 2600, 4800]);
-    this.sea = new Sea(st, { deep: '#125a97', shallow: '#1b7dab', mirror: '#9dd0f5', high: '#3885e6', low: LOW, sun: SUN, haze: [2600, 4800], rough: 0.45 });
+    this.sea = new Sea(st, { deep: '#125a97', shallow: '#1a70a5', mirror: '#9dd0f5', high: '#3885e6', low: LOW, sun: SUN, haze: [2600, 4800], rough: 0.45 });
+    this.lit(false);
     this.pics = { planks: a.add(planks()), pages: [0, 1, 2, 3, 4].map((i) => a.add(page(i))), white: a.add(puff('255,255,255')), grey: a.add(puff('150,160,178')), black: a.add(puff('38,45,62')), flash: a.add(flash()), column: a.add(column()), foam: a.add(foam()), bow: a.add(bow()), runway: a.add(runway()) };
     this.trees = new Copies(st, null, 900);
     buildTree(this.trees); this.trees.weld();
@@ -98,6 +98,7 @@ export class View {
   lit(battle: boolean, reach = 420): void {
     // From up there nothing is near, and with a near end far away what lies on the water stays clearly above it.
     this.stage.reach(battle ? 60 : 4, 6000);
+    this.sea.calm(+battle);
     const k = battle ? Math.max(6, reach / 70) : 1; this.stage.light({ sky: '#dff0ff', ground: '#3d6f9e', soft: 1.7, sun: '#fff1d6', hard: 2.6, from: [SUN[0] * k, SUN[1] * k, SUN[2] * k], over: [0, 0], reach: battle ? reach : 56 });
   }
   /** Puts the camera so that this place is in the middle, from so far away. */
