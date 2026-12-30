@@ -1,4 +1,4 @@
-// node app/test/home.mjs, after `node build.mjs --app`: the app's pages in a browser of a phone's size. The list by touch,
+// bun app/test/home.mjs, after `bun build.mjs --app`: the app's pages in a browser of a phone's size. The list by touch,
 // gamepad and keyboard, and for every game that it opens, starts, stops on a step back and leaves on the next.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
@@ -88,7 +88,9 @@ for (const { id, way } of GAMES) {
   await page.setViewportSize(way === 'landscape' ? wide : upright);
   if (id === 'tide') await page.waitForFunction(() => document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
   else {
-    const start = 'button#start,#start [data-look],[data-level]';
+    // The patiences ask first which one.
+    if (id === 'patience') { await page.waitForSelector('#games button'); await page.tap('#games button'); }
+    const start = 'button#start:enabled,#start [data-look],[data-level]';
     await page.waitForFunction((s) => document.querySelector(s)?.getClientRects().length, start);
     await page.waitForTimeout(500);
     await page.evaluate((s) => document.querySelector(s).click(), start);

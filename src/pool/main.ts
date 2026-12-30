@@ -2,6 +2,7 @@
 // the panels in between. The rules are in rules.ts; this file only calls them.
 import { Loop, Menu, Pad, Rng, keep, kept } from '../engine';
 import { CAST, type HeroId } from '../content/cast';
+import { image } from '../content/image';
 import PICTURES from 'virtual:players';
 import { pick, think, type Plan } from './bots';
 import { KINDS, RACES, type Kind } from './data';
@@ -624,7 +625,7 @@ async function load(): Promise<void> {
   settings();
   show('title');
   const images: Record<string, HTMLImageElement> = {};
-  await Promise.all(CAST.map(async (h) => { const i = new Image(); i.src = PICTURES[h][1]; await i.decode(); images[h] = i; }));
+  await Promise.all(CAST.map(async (h) => { images[h] = await image(PICTURES[h][1]); }));
   try { view = new View($<HTMLCanvasElement>('stage'), images); } catch { $('title').textContent = T.none; return; }
   view.deep = set.deep;
   addEventListener('resize', fit);

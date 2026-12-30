@@ -1,8 +1,8 @@
 # 手机 App（小样）
 
-iOS 和安卓共用的外壳（Capacitor 9），里面是官网上的 14 款游戏，名单、颜色、文字在 `games.json`。游戏文件打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里；App 的事都在 `src/shell.ts` 里，它是每一页的第一个脚本。
+iOS 和安卓共用的外壳（Capacitor 9），里面是官网上的 16 款游戏，名单、颜色、文字在 `games.json`。游戏文件打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里；App 的事都在 `src/shell.ts` 里，它是每一页的第一个脚本。
 
-- `node build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `games.json` 加一条，在 `build.mjs` 末尾的 `makeApp()` 里加上它的构建函数。`way` 写 `landscape` 或 `portrait` 就锁住方向。标题用得意黑的字表 `web/fonts/smiley.woff2`，它和官网 `site/home/` 里的是同一个文件，新标题有新字时要一起换。
+- `bun build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `games.json` 加一条，在 `build.mjs` 末尾的 `makeApp()` 里加上它的构建函数。`way` 写 `landscape` 或 `portrait` 就锁住方向。标题用得意黑的字表 `web/fonts/smiley.woff2`，它和官网 `site/home/` 里的是同一个文件，新标题有新字时要一起换。
 - `src/saves.ts`：存档仍写 localStorage，同时抄一份到系统存储，网页存储被系统清掉时由首页补回来。
 - `src/shell.ts`：语言、震动、返回键（游戏中先暂停，再按回首页；不能暂停的先提醒一次）、按 `games.json` 锁横竖屏。它靠这些约定控制游戏：进行中 body 带 `playing`（“占线”是 `on`），暂停按钮是 `#hold` 或 `#pause`（是 `section` 时它是暂停面板），都没有就按 P 键，暂停面板是 `#paused` 或 `#pause`，结束面板是 `#done`。
 - `src/pads.ts` 和安卓的 `Pads.java`：安卓上由 App 自己读手柄，再按网页的标准顺序交给游戏。App 里的浏览器不可靠，不认识的手柄收不到或标成“不确定”，游戏会忽略。任何手柄都行，掌机自带的也行，不用按型号写。
@@ -14,8 +14,8 @@ iOS 和安卓共用的外壳（Capacitor 9），里面是官网上的 14 款游�
 
 发一个更新：
 
-1. 改 `app.json` 的 `version`，跑 `node build.mjs --app`。
-2. `cd app && node tools/pack.mjs www <输出文件夹> <版本号> <私钥>`，得到 `latest.json` 和 `<版本号>.bin`。
+1. 改 `app.json` 的 `version`，跑 `bun build.mjs --app`。
+2. `cd app && bun tools/pack.mjs www <输出文件夹> <版本号> <私钥>`，得到 `latest.json` 和 `<版本号>.bin`。
 3. 把两个文件放到官网的 `site/app/`。先放 `.bin`，再放 `latest.json`。
 
 什么能热更新：游戏里的一切网页内容。改了原生部分（插件、权限、图标、Capacitor 版本）要发商店新版本，并把 `shell` 加一，旧外壳就不会拿到配不上的内容。全新的游戏也走商店，理由见方案文档。
@@ -24,7 +24,9 @@ iOS 和安卓共用的外壳（Capacitor 9），里面是官网上的 14 款游�
 
 ## 构建和测试
 
-`node app/test/home.mjs`（先 `node build.mjs --app`）一分钟内在手机尺寸的浏览器里查：五种语言的首页放得下，触屏、手柄、键盘都能选游戏，每款能开、按返回先暂停再离开。改了 `app/` 或加了游戏先跑它，再上模拟器。
+`bun app/test/home.mjs`（先 `bun build.mjs --app`）一分钟内在手机尺寸的浏览器里查：五种语言的首页放得下，触屏、手柄、键盘都能选游戏，每款能开、按返回先暂停再离开。改了 `app/` 或加了游戏先跑它，再上模拟器。
+
+模拟器用 `-gpu lavapipe` 画图，不用默认的 `swiftshader_indirect`：后者在台球开局时 8 次有 5 次自己崩溃（SIGSEGV），同一个包换 lavapipe 和 swangle_indirect 各 8 次都正常。它慢一半，所以测试的帧数更低。测试失败时 `test/android.sh` 会打印内存和崩溃记录。
 
 `.github/workflows/app.yml` 构建并测试，只在 `app/` 或它自己变动时跑；只改了游戏代码时，要测就在 Actions 页手动启动（手动启动也会跑 iOS）。iOS 要用云端 Mac，贵很多，提交说明里带 `[ios]` 才跑。`test/build.sh` 做一个会自测的版本和五个更新（好的、起不来的、被改过的、别人签名的、给别的外壳的），`test/app.mjs` 在模拟器上从头走一遍。
 

@@ -1,6 +1,6 @@
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import fs from 'node:fs';
-// usage: node base.mjs <folder with front.svg, side.svg, back.svg and swing.svg>
+// usage: bun base.mjs <folder with front.svg, side.svg, back.svg and swing.svg>
 const src=process.argv[2],out0=new URL('out/s/',import.meta.url).pathname;fs.mkdirSync(out0,{recursive:true});
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
 const p=await b.newPage({viewport:{width:1000,height:1000}});

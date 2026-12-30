@@ -1,0 +1,14 @@
+{
+  "name": "browsiege-desktop",
+  "productName": "Browsiege",
+  "version": "0.0.0",
+  "description": "Browsiege, the games of the website as a program for the computer",
+  "author": "Browsiege",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,24 +1,27 @@
 // Build script: turns the art in assets/ into game data, bundles the three entry points
 // and copies static files and icons.
-// `node build.mjs` writes dist/. `node build.mjs --test` also writes dist-test/, the same
+// `bun build.mjs` writes dist/. `bun build.mjs --test` also writes dist-test/, the same
 // extension with access to every site granted up front, for automated browser tests.
-// `node build.mjs --web` writes dist-web/, the popup tide on pages of our own, with mods.
-// `node build.mjs --app` writes only app/www/, the three games that the phone app carries. See app/README.md.
-// `node build.mjs --unpack` writes only dist-unpack/, the shooter with the bomb.
-// `node build.mjs --escape` writes only dist-escape/, the zombie escape.
-// `node build.mjs --siege` writes only dist-siege/, the tower defence.
-// `node build.mjs --closeall` writes only dist-closeall/, the side-scroller.
-// `node build.mjs --combo` writes only dist-combo/, the keycap boss fight.
-// `node build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
-// `node build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
-// `node build.mjs --patience` writes only dist-patience/, the patiences.
-// `node build.mjs --legion` writes only dist-legion/, the four against four lanes.
-// `node build.mjs --run` writes only dist-run/, the side-scrolling shooter.
-// `node build.mjs --football` writes only dist-football/, the football match.
-// `node build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
-// `node build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
-// `node build.mjs --climb` writes only dist-climb/, the race to the top.
-// `node build.mjs --pool` writes only dist-pool/, the billiards game.
+// `bun build.mjs --web` writes dist-web/, the popup tide on pages of our own, with mods.
+// `bun build.mjs --app` writes only app/www/, the three games that the phone app carries. See app/README.md.
+// `bun build.mjs --unpack` writes only dist-unpack/, the shooter with the bomb.
+// `bun build.mjs --escape` writes only dist-escape/, the zombie escape.
+// `bun build.mjs --siege` writes only dist-siege/, the tower defence.
+// `bun build.mjs --closeall` writes only dist-closeall/, the side-scroller.
+// `bun build.mjs --fighter` writes only dist-fighter/, the three against three fight.
+// `bun build.mjs --combo` writes only dist-combo/, the keycap boss fight.
+// `bun build.mjs --brawl` writes only dist-brawl/, the six against six brawl.
+// `bun build.mjs --poker` writes only dist-poker/, Texas hold'em.
+// `bun build.mjs --partners` writes only dist-partners/, the card game with hidden partners.
+// `bun build.mjs --patience` writes only dist-patience/, the patiences.
+// `bun build.mjs --legion` writes only dist-legion/, the four against four lanes.
+// `bun build.mjs --run` writes only dist-run/, the side-scrolling shooter.
+// `bun build.mjs --football` writes only dist-football/, the football match.
+// `bun build.mjs --busyline` writes only dist-busyline/, 32 against 32 over five points.
+// `bun build.mjs --hoops` writes only dist-hoops/, the three against three basketball.
+// `bun build.mjs --climb` writes only dist-climb/, the race to the top.
+// `bun build.mjs --bubbles` writes only dist-bubbles/, the message bubbles.
+// `bun build.mjs --pool` writes only dist-pool/, the billiards game.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -241,7 +244,7 @@ async function makeWeb() {
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   // The games that have a build of their own.
-  const own = /^web\/(escape|siege|unpack|busyline|closeall|combo|brawl|run|football|hoops|climb|legion|partners|patience|pool)\.html$/;
+  const own = /^web\/(escape|siege|unpack|busyline|closeall|fighter|combo|brawl|run|football|hoops|climb|legion|partners|patience|poker|pool|bubbles)\.html$/;
   cpSync('web', out, { recursive: true, filter: (f) => !f.startsWith('web/levels') && !own.test(f) });
   cpSync('src/game/mod/api.ts', `${out}/browsiege-mod.d.ts`);
   for (const kind of ['touch', 'keys']) writeFileSync(`${out}/level-sale${kind === 'keys' ? '-wide' : ''}.html`, level(kind, 'zh'));
@@ -367,8 +370,8 @@ async function makePartners() {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync('web/partners.html', `${out}/index.html`);
-  const folders = ['badger', ...readdirSync('assets/heroes').filter((f) => !f.includes('.'))];
-  const pictures = Object.fromEntries(folders.map((id) => [id, ['0', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/down-${n}.png`).toString('base64')}`)]));
+  const folders = ['badger', ...readdirSync('assets/heroes').filter((f) => !f.includes('.')).sort()];
+  const pictures = Object.fromEntries(folders.map((id) => [id, ['down-0', 'down-hit', 'right-0', 'right-hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`).toString('base64')}`)]));
   const faces = { name: 'faces', setup(b) {
     b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
@@ -382,9 +385,32 @@ if (process.argv.includes('--partners')) {
   process.exit();
 }
 
+// ---- poker ----------------------------------------------------------------------
+// Another card game with the heroes around the table. Everybody of the list can be played, so all of them are in it.
+async function makePoker() {
+  const out = 'dist-poker';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/poker.html', `${out}/index.html`);
+  const { outputFiles } = await build({ entryPoints: ['src/content/cast.ts'], bundle: true, format: 'esm', write: false });
+  const { CAST } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const pictures = Object.fromEntries(CAST.map((id) => [id, ['down-0', 'down-hit', 'right-0', 'right-hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${n}.png`).toString('base64')}`)]));
+  const faces = { name: 'faces', setup(b) {
+    b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
+    b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/poker/main.ts'], outfile: `${out}/poker.js`, plugins: [faces] });
+}
+
+if (process.argv.includes('--poker')) {
+  await makePoker();
+  console.log('built dist-poker');
+  process.exit();
+}
+
 // ---- the patiences --------------------------------------------------------------
 // The other card game. It only needs the three animals on the court cards.
-if (process.argv.includes('--patience')) {
+async function makePatience() {
   const out = 'dist-patience';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -394,6 +420,10 @@ if (process.argv.includes('--patience')) {
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(Object.fromEntries(['raccoon', 'flamingo', 'lion'].map((id) => [id, ['0', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`assets/heroes/${id}/down-${n}.png`).toString('base64')}`)])))};` }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/patience/main.ts'], outfile: `${out}/patience.js`, plugins: [faces] });
+}
+
+if (process.argv.includes('--patience')) {
+  await makePatience();
   console.log('built dist-patience');
   process.exit();
 }
@@ -417,6 +447,33 @@ async function makeCloseall() {
     b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)}; export const BLOWS = ${JSON.stringify(blows)};` }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/closeall/main.ts'], outfile: `${out}/closeall.js`, plugins: [fighters] });
+}
+
+// ---- the fight, three against three ----------------------------------------------------
+// The larger pictures of tools/heroes/fight.mjs, and everybody else as a crowd that watches.
+async function makeFighter() {
+  const out = 'dist-fighter';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/fighter.html', `${out}/index.html`);
+  const { outputFiles } = await build({ stdin: { contents: "export { HEROES } from './src/fighter/data'; export { PICS } from './src/fighter/kits';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { HEROES, PICS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const png = (id, name) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'assets/player' : `assets/heroes/${id}`}/${name}.png`).toString('base64')}`;
+  // The badger's key can be read from both sides, the others are mirrored. One file for each hero, so that a page only asks for the six who fight. See `fetchHero` in src/fighter/render.ts.
+  mkdirSync(`${out}/heroes`);
+  for (const id of HEROES) writeFileSync(`${out}/heroes/${id}.js`, `(window.fighterPictures??={}).${id}=${JSON.stringify((id === 'badger' ? ['', '-left'] : ['']).flatMap((side) => PICS[id].map((n) => png(id, `fight-${n}${side}`))))};\n`);
+  const crowd = ['owl', 'cat', 'lion', 'duck', 'octopus', 'frog', 'koala', 'parrot', 'pig', 'snail', 'llama', 'zebra', 'crab', 'cow', 'seal', 'tiger', 'bat', 'sheep', 'beaver', 'hippo', 'monkey', 'panda', 'raccoon', 'mole'].map((id) => [png(id, 'right-0'), png(id, 'right-hit')]);
+  const ring = { name: 'ring', setup(b) {
+    b.onResolve({ filter: /^virtual:ring$/ }, () => ({ path: 'ring', namespace: 'ring' }));
+    b.onLoad({ filter: /.*/, namespace: 'ring' }, () => ({ contents: `export const CROWD = ${JSON.stringify(crowd)}; export const FACES = ${JSON.stringify(Object.fromEntries(HEROES.map((id) => [id, png(id, 'right-0')])))};` }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/fighter/main.ts'], outfile: `${out}/fighter.js`, plugins: [ring] });
+}
+
+if (process.argv.includes('--fighter')) {
+  await makeFighter();
+  console.log('built dist-fighter');
+  process.exit();
 }
 
 if (process.argv.includes('--closeall')) {
@@ -483,7 +540,7 @@ async function makeHoops() {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync('web/hoops.html', `${out}/index.html`);
-  const pictures = Object.fromEntries(readdirSync('assets/hoops').map((id) => [id, ['down', 'right', 'up'].flatMap((d) => [0, 1, 2].map((n) => `data:image/png;base64,${readFileSync(`assets/hoops/${id}/${d}-${n}.png`).toString('base64')}`))]));
+  const pictures = Object.fromEntries(readdirSync('assets/hoops').sort().map((id) => [id, ['down', 'right', 'up'].flatMap((d) => [0, 1, 2].map((n) => `data:image/png;base64,${readFileSync(`assets/hoops/${id}/${d}-${n}.png`).toString('base64')}`))]));
   const players = { name: 'players', setup(b) {
     b.onResolve({ filter: /^virtual:players$/ }, () => ({ path: 'players', namespace: 'players' }));
     b.onLoad({ filter: /.*/, namespace: 'players' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
@@ -515,6 +572,26 @@ if (process.argv.includes('--busyline')) {
   await makeBusyline();
   console.log('built dist-busyline');
   process.exit();
+}
+
+// ---- the bubbles -----------------------------------------------------------------
+// A game of its own on a field of tiles, with the figures of the escape.
+async function makeBubbles() {
+  const out = 'dist-bubbles';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  cpSync('web/bubbles.html', `${out}/index.html`);
+  const team = { name: 'team', setup(b) {
+    b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
+    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('assets/escape/team.png'), loader: 'dataurl' }));
+  } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['src/bubbles/main.ts'], outfile: `${out}/bubbles.js`, plugins: [team] });
+}
+
+if (process.argv.includes('--bubbles')) {
+  await makeBubbles();
+  console.log('built dist-bubbles');
+  process.exit(0);
 }
 
 // ---- the climb ------------------------------------------------------------------
@@ -589,9 +666,10 @@ if (process.argv.includes('--legion')) {
 
 genPlayerArt();
 genHeroArt();
-if (process.argv.includes('--app')) {
+const site = process.argv.includes('--site');
+if (site || process.argv.includes('--app')) {
   const { makeApp } = await import('./app/tools/web.mjs');
-  console.log('built', await makeApp({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack } }));
+  console.log('built', await makeApp({ site, level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack, pool: makePool, patience: makePatience } }));
   process.exit();
 }
 await make('dist', true);

@@ -1,1 +1,1 @@
-export * from 'browsiegine/solid';
+export * from '@syndroo/engine/solid';

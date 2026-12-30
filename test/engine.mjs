@@ -1,5 +1,5 @@
 // Our games get the engine from its own repository through src/engine, and no game imports from
-// another. What the engine itself does is tested where it lives, github.com/daiyanze/browsiegine.
+// another. What the engine itself does is tested where it lives, github.com/daiyanze/syndroo.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
@@ -16,16 +16,16 @@ function outside(dir, own = /^$/) {
   return out;
 }
 /** Games that stand on the engine alone. Each game that moves is added here and never taken out again. */
-for (const dir of ['src/brawl', 'src/hoops', 'src/combo', 'src/siege', 'src/legion', 'src/unpack', 'src/escape', 'src/run', 'src/climb', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
+for (const dir of ['src/brawl', 'src/hoops', 'src/combo', 'src/siege', 'src/legion', 'src/unpack', 'src/escape', 'src/run', 'src/climb', 'src/bubbles', 'src/fighter', 'src/content']) { const o = outside(dir); check(`${dir} stands on its own`, !o.length, o.join(' | ')); }
 /** The city and the popup tide are one program, with their texts, their art packs and their page beside them. */
 { const o = outside('src/game', /^src\/(i18n\/\w+|pack|web\/messages)$/); check('src/game stands on its own', !o.length, o.join(' | ')); }
 
 {
-  const past = files('src').filter((f) => /(?:from|import)\s*\(?\s*'three/.test(readFileSync(f, 'utf8')) || (!f.startsWith('src/engine/') && /'browsiegine/.test(readFileSync(f, 'utf8'))));
+  const past = files('src').filter((f) => /(?:from|import)\s*\(?\s*'three/.test(readFileSync(f, 'utf8')) || (!f.startsWith('src/engine/') && /'@syndroo\/engine/.test(readFileSync(f, 'utf8'))));
   check('everybody goes through src/engine, and nobody knows three.js', !past.length, past.join(' '));
   const reach = files('src').filter((f) => /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(readFileSync(f, 'utf8')));
   check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
-  check('src/engine only passes it on', files('src/engine').every((f) => readFileSync(f, 'utf8').split('\n').every((l) => !l || /^(\/\/|export \* from 'browsiegine(\/solid)?';)/.test(l))));
+  check('src/engine only passes it on', files('src/engine').every((f) => readFileSync(f, 'utf8').split('\n').every((l) => !l || /^(\/\/|export \* from '@syndroo\/engine(\/solid)?';)/.test(l))));
 }
 { const o = outside('src/closeall'); check('src/closeall stands on its own', !o.length, o.join(' | ')); }
 console.log(failures ? `${failures} failed` : 'all passed');

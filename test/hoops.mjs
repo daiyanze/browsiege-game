@@ -1,5 +1,5 @@
-// The basketball: node test/hoops.mjs [rules|keys|touch|words]
-// The rules run without a browser. The others need dist-hoops: node build.mjs --hoops
+// The basketball: bun test/hoops.mjs [rules|keys|touch|words]
+// The rules run without a browser. The others need dist-hoops: bun build.mjs --hoops
 import { build } from 'esbuild';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 
