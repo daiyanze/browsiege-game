@@ -298,7 +298,7 @@ if (!['page', 'desk', 'phone'].includes(only)) {
     check('they use cars and houses', s.people.some((p) => p.car >= 0), `${s.people.filter((p) => p.car >= 0).length} in cars`);
     { const b = new Sim(1021, 8, 'short', 0, 36, true), minds = new Bots(b, 116), at = {}; let raids = 0;
       for (let n = 0; n < HZ * 300 && b.s.over === null; n++) { b.step(minds.think()); if (n % 60 || n < HZ * 40) continue; for (const q of b.s.people) { if (q.hp <= 0 || q.car >= 0) continue; const o = (at[q.kit.job] ??= [0, 0, 0]), h = b.ground.houseAt(q.x, q.z), m = minds.minds[q.id]; o[0]++; if (h && q.y > h.base + FLOOR * 0.9) o[1]++; if (b.flagAt(q) >= 0) o[2]++; if (q.kit.job === 'assault' && m.perch?.house && minds.loud[q.team].has(m.perch.house)) raids++; } }
-      const up = (j) => at[j][1] / at[j][0], ring = (j) => at[j][2] / at[j][0]; check('snipers are upstairs most and leave the flag to the others, assaults are at it most and go up to whoever shoots from a window', up('sniper') > 0.35 && ring('sniper') < 0.12 && ring('assault') > ring('sniper') && raids > 0, `${JSON.stringify(at)} ${raids}`); }
+      const up = (j) => at[j][1] / at[j][0], ring = (j) => at[j][2] / at[j][0]; check('snipers are upstairs most and leave the flag to the others, assaults are at it most and go up to whoever shoots from a window', up('sniper') > 0.35 && ring('sniper') < 0.12 && ring('assault') > ring('sniper') && raids > 0, `${JSON.stringify(at)} ${raids}`); check('the others go up into houses on their way, too', ['medic', 'support', 'engineer'].every((j) => up(j) > 0.15), ['medic', 'support', 'engineer'].map((j) => up(j).toFixed(2)).join()); }
     check('everybody stays on the map and out of walls', s.people.every((p) => (p.car >= 0 || (p.x > 0.2 && p.z > 0.2 && p.x < W - 0.2 && p.z < H - 0.2)) && (p.hp <= 0 || p.car >= 0 || p.y > a.sim.ground.ground(p.x, p.z) - 0.3)));
     const sim = new Sim(4, 8, 'short'), bots = new Bots(sim, 5);
     while (sim.s.over === null && sim.s.tick < HZ * 2400) sim.step(bots.think());
@@ -383,13 +383,13 @@ if (only !== 'rules') {
   check('holding F gets somebody up, a tap does not', await until(() => window.busyline.sim.s.people[1].hp > 0).then(() => true, () => false) && only === 0 && saves, `${only} ${saves}`); await page.keyboard.up('KeyF');
   await get(() => { const { sim } = window.busyline, [p] = sim.s.people; window.busyline.bots.think = () => ({}); p.kit = { ...p.kit, job: 'support' }; p.item = 1; p.cool = 0; });
   await page.keyboard.press('KeyF');
-  check('F puts a box down', await until(() => window.busyline.sim.s.boxes.length === 1 && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false), JSON.stringify(await get(() => { const { sim } = window.busyline, [p] = sim.s.people; return [sim.s.boxes.map((b) => b.by), p.item, p.car, p.hp, p.cool, p.kit.job, document.getElementById('belt').textContent]; })));
+  check('F puts a box down', await until(() => window.busyline.sim.s.boxes.some((b) => b.by === 0) && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false), JSON.stringify(await get(() => { const { sim } = window.busyline, [p] = sim.s.people; return [sim.s.boxes.map((b) => b.by), p.item, p.car, p.hp, p.cool, p.kit.job, document.getElementById('belt').textContent]; })));
   // A tap that comes and goes between two pictures still counts.
   const quick = await get(async () => {
     const { sim } = window.busyline, [p] = sim.s.people, frame = () => new Promise((f) => requestAnimationFrame(() => setTimeout(f))), key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
     const seen = async (go, done) => { go(); for (let i = 0; i < 40; i++) { await frame(); if (done()) return true; } return false; };
     p.kit.job = 'support'; p.item = 1; p.hand = p.kit.main; p.reload = 0; p.cd = 0; const a = p.ammo[p.hand]; a.mag = 5; a.spare = 60; sim.s.boxes = [];
-    const box = await seen(() => key('KeyF'), () => sim.s.boxes.length === 1), load = await seen(() => key('KeyR'), () => p.reload > 0);
+    const box = await seen(() => key('KeyF'), () => sim.s.boxes.some((b) => b.by === 0)), load = await seen(() => key('KeyR'), () => p.reload > 0);
     p.reload = 0; p.cd = 0; p.load = 0; a.mag = 5; const had = a.mag, shot = await seen(() => { for (const t of ['mousedown', 'mouseup']) document.querySelector('canvas').dispatchEvent(new MouseEvent(t, { button: 0, bubbles: true })); }, () => a.mag < had);
     return { box, load, shot };
   });

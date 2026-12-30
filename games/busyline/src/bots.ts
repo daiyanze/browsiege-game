@@ -34,7 +34,7 @@ export interface Mind {
   /** How much longer it keeps its place upstairs while the squad has gone on. */
   stay: number;
   /** The floor of a house on which it looks for somebody, and how much longer. */
-  hunt: (Perch & { t: number }) | null;
+  hunt: (Perch & { t: number; /** How long it stays there then. */ look?: number }) | null;
   /** How long an assault has been at its window, and the house that it looked through last. */
   idle: number; swept: House | null;
   /** Whom it drags to a medic, or -1. */
@@ -59,6 +59,8 @@ const STRAIGHT: Job[] = ['assault', 'sniper'];
 const LOUD = 12;
 /** Seconds for which an assault looks out of one window. */
 const SWEEP = 5;
+/** How often somebody who comes by a house goes up to look out, and for how long. Assaults do that only near their flag, and briefly. */
+const PASSES: Record<Job, { p: number; secs: [number, number] }> = { assault: { p: 0.6, secs: [2, 4] }, medic: { p: 0.35, secs: [8, 16] }, engineer: { p: 0.45, secs: [8, 16] }, support: { p: 0.5, secs: [12, 22] }, sniper: { p: 0, secs: [0, 0] } };
 /** How often each of those who are not needed at the flag goes for a window upstairs or a roof. */
 const UP: Record<Job, number> = { assault: 0.95, medic: 0.85, engineer: 0.85, support: 0.92, sniper: 1 };
 const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -240,6 +242,7 @@ export class Bots {
     // An assault does not stay at a window but goes on to look through the next house.
     if (rush && m.perch && !m.hunt && m.foe < 0 && this.posted(p, m) && (m.idle += DT) > SWEEP) { m.swept = m.perch.house; m.perch = null; m.idle = 0; }
     if (m.hunt) { m.hunt.t -= DT; if (m.hunt.t <= 0 || m.hunt.house!.floors < m.hunt.level) m.hunt = null; return; }
+    if (this.passes(p, m)) return;
     if (!m.hint || m.hintT <= 0 || (s.tick + p.id) % 24 || p.kit.job === 'sniper' || m.duty >= 0) return;
     const h = g.houseAt(...m.hint), level = h ? Math.floor((m.hintY - h.base) / FLOOR + 0.15) : -1;
     if (!h || level < 0 || level > h.floors || !h.floors || Math.hypot(m.hint[0] - p.x, m.hint[1] - p.z) > (rush ? 32 : 20) || rng.next() > (rush ? 0.95 : 0.5)) return;
@@ -250,6 +253,24 @@ export class Bots {
       if (d < least && g.kind[level][c] === NONE && (!level || g.slab[level - 1][c]) && local(h, x + 0.5, z + 0.5)[1] > 0.8) { least = d; at = [x + 0.5, z + 0.5]; }
     }
     if (at) m.hunt = { house: h, level, at, t: rush ? 22 : 14 };
+  }
+
+  /** On its way it goes up into a house that it comes by, but not into the same one again. */
+  private passes(p: Person, m: Mind): boolean {
+    const { sim: { ground: g, s }, rng } = this, { job } = p.kit, how = PASSES[job];
+    if ((s.tick + p.id * 7) % HZ || !how.p || m.perch || m.stay > 0 || m.foe >= 0 || m.duty >= 0 || m.car >= 0 || m.aid >= 0 || m.tow >= 0 || inside(HOME[p.team], p.x, p.z)) return false;
+    const at = this.squadOf(p).at, f = g.flags[at];
+    // Before the flag is theirs, assaults only go up to somebody who has shot from there.
+    const rush = job === 'assault' && s.posts[at].team !== p.team;
+    if (this.sim.flagAt(p) >= 0 || (job === 'assault' && Math.hypot(f.x - p.x, f.z - p.z) > 30)) return false;
+    const near = this.perches.flat().filter((q) => q.house && q.level && q.house !== m.swept && q.house.floors >= q.level && (!rush || this.loud[p.team].has(q.house)) && Math.hypot(q.house.foot[0] - p.x, q.house.foot[1] - p.z) < 11 && !this.minds.some((o, n) => (o.perch?.at === q.at || o.hunt?.at === q.at) && s.people[n].team === p.team));
+    if (!near.length) return false;
+    const q = rng.pick(near);
+    // Whether it goes in or not, it has decided about this house.
+    m.swept = q.house;
+    if (rng.next() > how.p) return false;
+    m.hunt = { ...q, at: q.at, t: 25, look: rng.range(...how.secs) };
+    return true;
   }
 
   /** Sees to it that somebody takes the base out, and a truck whenever the station runs low. */
@@ -748,7 +769,7 @@ export class Bots {
     if (high || there) {
       const at = climb(house!, p, there ? perch!.level : 0) ?? (there ? perch!.at : null);
       if (at) {
-        if (at === perch?.at && Math.hypot(at[0] - p.x, at[1] - p.z) < 0.3) { m.stuck = 0; m.hunt = null; return null; }
+        if (at === perch?.at && Math.hypot(at[0] - p.x, at[1] - p.z) < 0.3) { m.stuck = 0; if (m.hunt?.look && m.foe < 0) { m.perch = m.hunt; m.stay = m.hunt.look; m.idle = 0; } m.hunt = null; return null; }
         if (m.stuck > 6) { m.perch = m.hunt = null; m.stuck = 0; }
         return m.stuck > 1 && m.stuck % 2 ? [at[0] + this.rng.range(-1.5, 1.5), at[1] + this.rng.range(-1.5, 1.5)] : at;
       }
