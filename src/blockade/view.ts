@@ -95,7 +95,11 @@ export class View {
     st.ready(a); st.ready(this.wardrobe);
   }
   /** Shadows over all that is in the picture during a battle, and finer ones for a single ship. */
-  lit(battle: boolean): void { const k = battle ? 6 : 1; this.stage.light({ sky: '#dff0ff', ground: '#3d6f9e', soft: 1.7, sun: '#fff1d6', hard: 2.6, from: [SUN[0] * k, SUN[1] * k, SUN[2] * k], over: [0, 0], reach: battle ? 420 : 56 }); }
+  lit(battle: boolean, reach = 420): void {
+    // From up there nothing is near, and with a near end far away what lies on the water stays clearly above it.
+    this.stage.reach(battle ? 60 : 4, 6000);
+    const k = battle ? Math.max(6, reach / 70) : 1; this.stage.light({ sky: '#dff0ff', ground: '#3d6f9e', soft: 1.7, sun: '#fff1d6', hard: 2.6, from: [SUN[0] * k, SUN[1] * k, SUN[2] * k], over: [0, 0], reach: battle ? reach : 56 });
+  }
   /** Puts the camera so that this place is in the middle, from so far away. */
   over(x: number, z: number, far: number): void {
     Object.assign(this.focus, { x, z });
@@ -121,7 +125,7 @@ export class View {
   /** Another flag and another coat. */
   dress(s: Ship, d: Dress): void { this.wardrobe.swap(this.skins[s.id].spot, coat(d.paint)); this.wardrobe.swap(this.flags[s.id].spot, flag(d.flag, s.team)); }
   /** Before each step: where everything was. */
-  remember(sim: Sim): void { for (const s of sim.ships) this.was.set(s.id, { x: s.x, z: s.z, yaw: s.yaw, aims: s.turrets.map((t) => t.yaw) }); this.flown.clear(); for (const q of sim.air.squads) this.flown.set(q.id, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, bank: 0 }); }
+  remember(sim: Sim): void { for (const s of sim.ships) this.was.set(s.id, { x: s.x, z: s.z, yaw: s.yaw, aims: s.turrets.map((t) => t.yaw) }); this.flown.clear(); for (const q of sim.air.squads) this.flown.set(q.id, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, bank: -q.turning * 0.65 }); }
 
   private bit(b: Partial<Bit> & { x: number; y: number; z: number; spot: Spot; w: number }): void {
     if (this.bits.length > 1300) this.bits.shift();
@@ -175,7 +179,7 @@ export class View {
       this.poses[s.id] = p;
     }
     this.flights.clear();
-    for (const q of sim.air.squads) { const w = this.flown.get(q.id) ?? q; this.flights.set(q.id, { x: lerp(w.x, q.x, k), y: lerp(w.y, q.y, k), z: lerp(w.z, q.z, k), yaw: w.yaw + wrap(q.yaw - w.yaw) * k, bank: -q.turning * 0.65 }); }
+    for (const q of sim.air.squads) { const w = this.flown.get(q.id) ?? { ...q, bank: -q.turning * 0.65 }; this.flights.set(q.id, { x: lerp(w.x, q.x, k), y: lerp(w.y, q.y, k), z: lerp(w.z, q.z, k), yaw: w.yaw + wrap(q.yaw - w.yaw) * k, bank: lerp(w.bank, -q.turning * 0.65, k) }); }
   }
   draw(sim: Sim, me: number, k: number, dt: number, lanes: { yaw: number; range: number; wide: number; color: string }[] = [], drop: { x: number; z: number; yaw: number; wide: number; deep: number; color: string; lane?: number; live?: number }[] = []): void {
     const { stage: st, pics } = this, e = { ...this.eye };
@@ -234,7 +238,7 @@ export class View {
     this.tracers.begin();
     for (const b of sim.shells) {
       if (b.t < 2) continue;
-      const q = (k - 1) / HZ, x = b.x + b.vx * q, y = b.y + b.vy * q, z = b.z + b.vz * q, l = (b.small ? 1.2 : 2.6) / 90, d = Math.hypot(x - e.x, z - e.z), thick = Math.max(b.small ? 0.07 : { dd: 0.12, ca: 0.17, bb: 0.28, cv: 0.2 }[b.kind], d * 0.0011 * (e.fov / 50));
+      const q = (k - 1) / HZ, x = b.x + b.vx * q, y = b.y + b.vy * q, z = b.z + b.vz * q, l = (b.small ? 1.2 : 2.6) / 90, d = Math.hypot(x - e.x, z - e.z), thick = Math.max(b.small ? 0.07 : { dd: 0.12, ca: 0.17, bb: 0.28, cv: 0.2 }[b.kind], d * 0.0018 * (e.fov / 50));
       this.tracers.beam(x, y, z, x - b.vx * l, y - b.vy * l, z - b.vz * l, thick, b.team ? '#ff8f6b' : b.ammo === 'ap' ? '#f4f8ff' : '#ffd43b');
     }
     // What ships throw up at planes, a few streaks for each that has some in reach.
@@ -245,7 +249,7 @@ export class View {
       const w = this.flights.get(q.id)!;
       for (let i = 0; i < 4; i++) {
         const t = (this.time * 1.7 + i / 4 + s.id * 0.13) % 1, u = Math.min(1, t + 0.06), X = w.x + Math.sin(i * 9 + s.id) * 7, Y = w.y + Math.cos(i * 5) * 3, Z = w.z + Math.cos(i * 7 + s.id) * 7, y0 = HULL[s.kind].deck + 2;
-        this.tracers.beam(lerp(p.x, X, t), lerp(y0, Y, t), lerp(p.z, Z, t), lerp(p.x, X, u), lerp(y0, Y, u), lerp(p.z, Z, u), Math.max(0.06, Math.hypot(p.x - e.x, p.z - e.z) * 0.0009 * (e.fov / 50)), s.team ? '#ffb09a' : '#ffe58a');
+        this.tracers.beam(lerp(p.x, X, t), lerp(y0, Y, t), lerp(p.z, Z, t), lerp(p.x, X, u), lerp(y0, Y, u), lerp(p.z, Z, u), Math.max(0.06, Math.hypot(p.x - e.x, p.z - e.z) * 0.0015 * (e.fov / 50)), s.team ? '#ffb09a' : '#ffe58a');
       }
     }
     this.tracers.end();
@@ -254,13 +258,15 @@ export class View {
     for (const t of sim.torps) if (t.team === 0 || t.seen) { const q = ((k - 1) / HZ) * t.speed, x = t.x + Math.sin(t.yaw) * q, z = t.z - Math.cos(t.yaw) * q, d = Math.hypot(x - e.x, z - e.z), big = Math.max(1.4, d * 0.006 * (e.fov / 50)); this.fish.put(x, 0.12, z, 0.3 * big, 0.16 * big, 1.7 * big, t.team ? '#ff4d3d' : '#ff9a3d', -t.yaw); }
     this.fish.end();
     this.lanes.begin();
-    for (const l of lanes) { const a = own as Pose; for (const side of l.wide ? [-1, 0, 1] : [0]) { const yaw = l.yaw + side * l.wide, x = Math.sin(yaw), z = -Math.cos(yaw), f = 9; this.lanes.put(a.x + x * (f + l.range / 2), 0.2, a.z + z * (f + l.range / 2), side ? 0.5 : 0.8, 0.05, l.range, l.color, -yaw); } }
+    // Never much thinner than two pixels, or they would break into pieces that come and go.
+    const line = e.y * 0.0014;
+    for (const l of lanes) { const a = own as Pose; for (const side of l.wide ? [-1, 0, 1] : [0]) { const yaw = l.yaw + side * l.wide, x = Math.sin(yaw), z = -Math.cos(yaw), f = 9; this.lanes.put(a.x + x * (f + l.range / 2), 0.2, a.z + z * (f + l.range / 2), Math.max(line, side ? 0.5 : 0.8), 0.05, l.range, l.color, -yaw); } }
     for (const d of drop) {
       const n = Math.sin(d.yaw), c = -Math.cos(d.yaw), at = (f: number, r: number): [number, number] => [d.x + n * f - c * r, d.z + c * f + n * r];
       if (d.lane) for (const r of [-1, 0, 1]) {
         const yaw = d.yaw + r * d.wide, x = Math.sin(yaw), z = -Math.cos(yaw), [X, Z] = at(0, r * 5), live = d.live ?? 0;
-        this.lanes.put(X + x * live / 2, 0.2, Z + z * live / 2, 0.7, 0.05, live, '#ff8f6b', -yaw); this.lanes.put(X + x * (live + d.lane) / 2, 0.2, Z + z * (live + d.lane) / 2, 0.7, 0.05, d.lane - live, d.color, -yaw);
-      } else for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, [X, Z] = at(Math.cos(a) * d.deep, Math.sin(a) * d.wide), t = Math.atan2(Math.cos(a) * d.wide, -Math.sin(a) * d.deep); this.lanes.put(X, 0.25, Z, 0.55, 0.08, (Math.PI * 2 * Math.hypot(d.deep, d.wide)) / 26 / 1.6, d.color, -(d.yaw + t)); }
+        this.lanes.put(X + x * live / 2, 0.2, Z + z * live / 2, Math.max(line, 0.7), 0.05, live, '#ff8f6b', -yaw); this.lanes.put(X + x * (live + d.lane) / 2, 0.2, Z + z * (live + d.lane) / 2, Math.max(line, 0.7), 0.05, d.lane - live, d.color, -yaw);
+      } else for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, [X, Z] = at(Math.cos(a) * d.deep, Math.sin(a) * d.wide), t = Math.atan2(Math.cos(a) * d.wide, -Math.sin(a) * d.deep); this.lanes.put(X, 0.25, Z, Math.max(line, 0.55), 0.08, (Math.PI * 2 * Math.hypot(d.deep, d.wide)) / 26 / 1.6, d.color, -(d.yaw + t)); }
     }
     this.lanes.end();
 

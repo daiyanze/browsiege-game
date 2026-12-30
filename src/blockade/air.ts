@@ -134,7 +134,11 @@ export class Air {
   /** Guns and fighters against planes. */
   private defend(dt: number): void {
     const { sim } = this;
-    if (sim.tick % 6 === 0) for (const q of this.squads) q.seen = sim.ships.some((s) => s.alive && s.team !== q.team && Math.hypot(s.x - q.x, s.z - q.z) < ALOFT.seen) || this.squads.some((p) => p.team !== q.team && Math.hypot(p.x - q.x, p.z - q.z) < ALOFT.seen * 0.5);
+    if (sim.tick % 6 === 0) for (const q of this.squads) {
+      // Who has been seen is lost a little farther out, or planes along the rim would come and go.
+      const far = ALOFT.seen * (q.seen ? 1.12 : 1);
+      q.seen = sim.ships.some((s) => s.alive && s.team !== q.team && Math.hypot(s.x - q.x, s.z - q.z) < far) || this.squads.some((p) => p.team !== q.team && Math.hypot(p.x - q.x, p.z - q.z) < far * 0.5);
+    }
     if (this.squads.length) for (const s of sim.ships) {
       if (!s.alive) continue;
       const f = HULL[s.kind].flak;

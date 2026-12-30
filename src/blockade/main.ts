@@ -221,6 +221,7 @@ function next(): void { const all = sim.alive(0).length ? sim.alive(0) : sim.ali
 
 // ---- where one looks and aims ----------------------------------------------------------------------
 /** Whom the picture is about: the player's ship, its planes, or whoever is watched after that. */
+let lit = 0;
 let subject = '', from = { x: 0, z: 0 };
 function look(dt: number): void {
   const id = me().alive || mode !== 'play' ? ME : watching >= 0 ? watching : ME, p = view.poses[id], q = wing(), w = q ? view.flights.get(q.id) : null;
@@ -231,6 +232,8 @@ function look(dt: number): void {
   subject = name; from = { x: at.x, z: at.z };
   // Upright a phone shows little to the sides, so there one looks from higher up.
   const wide = W / H, far = HIGH[me().kind] * ZOOMS[cam.zoom] * (wide < 1.25 ? Math.min(2, 1.25 / wide) : 1) * (H < 500 ? 0.84 : 1), k = Math.min(1, dt * 5);
+  // Shadows over all one sees, however far up one is.
+  if (mode === 'play' && lit !== far) view.lit(true, (lit = far) * 0.66);
   cam.far = cam.far ? cam.far + (far - cam.far) * k : far;
   const [a, b] = shows();
   let x = cam.u * LEAN * a, z = -cam.v * LEAN * b;
@@ -306,7 +309,7 @@ function show(next: typeof mode): void {
   for (const [id, of] of [['title', 'title'], ['outfit', 'dress'], ['paused', 'pause'], ['done', 'done']] as const) $(id).hidden = of !== next;
   document.body.classList.toggle('playing', next === 'play'); document.body.classList.toggle('battle', next === 'play' || (next === 'pause' && started));
   if (next !== 'play') { chart(false); mouse.down = false; }
-  view.lit(next === 'play' || next === 'pause');
+  view.lit(next === 'play' || next === 'pause'); lit = 0;
   keys.clear(); pad.clear(); thumbs.clear();
   if (next !== 'play') Object.assign(hand, { head: null, push: 0 });
 }
@@ -552,7 +555,7 @@ function marks(): void {
   ring(s, sim.shows(s), '#ffd43b80'); if (s.kind !== 'cv') ring(s, sim.range(s), '#ffffff70');
   const own = view.poses[ME], up = view.stage.spot(own.x, HULL[s.kind].above.reduce((m, a) => Math.max(m, a[3]), 0) + 4, own.z), cx = W / 2;
   if (up) { g.fillStyle = '#fff'; g.strokeStyle = '#0b1034'; g.lineWidth = 3; g.beginPath(); g.moveTo(up[0], up[1]); g.lineTo(up[0] - 7, up[1] - 11); g.lineTo(up[0] + 7, up[1] - 11); g.closePath(); g.stroke(); g.fill(); }
-  if (s.kind === 'cv') { if (!sim.air.squads.some((q) => q.by === ME) || sim.tick % 240 < 120) text(say(T.fly.take), cx, high(), '#fff', 15); return; }
+  if (s.kind === 'cv') { text(say(T.fly.take), cx, high(), '#fff', 15); return; }
   if (!aim) return;
   const far = aim.far > (want.torp ? HULL[s.kind].tubes!.range : sim.range(s)), at = view.stage.spot(aim.x, 0, aim.z), G = HULL[s.kind].guns;
   if (!at) return;
@@ -613,10 +616,13 @@ function dropping(q: Squad): NonNullable<Parameters<View['draw']>[5]> {
   }
   return all;
 }
+let preyed = -1;
 /** The foe ahead of the planes. */
 function prey(f: { x: number; z: number; yaw: number }): Ship | null {
+  // The one it was stays it unless another is clearly better, or the mark would leap to and fro.
   let best: Ship | null = null, least = 0.7;
-  for (const s of sim.ships) { if (!s.team || !s.alive || !s.seen) continue; const d = Math.hypot(s.x - f.x, s.z - f.z), a = Math.abs(wrap(Math.atan2(s.x - f.x, -(s.z - f.z)) - f.yaw)) + d / 900; if (d < 420 && a < least) { least = a; best = s; } }
+  for (const s of sim.ships) { if (!s.team || !s.alive || !s.seen) continue; const d = Math.hypot(s.x - f.x, s.z - f.z), a = Math.abs(wrap(Math.atan2(s.x - f.x, -(s.z - f.z)) - f.yaw)) + d / 900 - (s.id === preyed ? 0.12 : 0); if (d < 420 && a < least) { least = a; best = s; } }
+  preyed = best?.id ?? -1;
   return best;
 }
 
@@ -691,7 +697,7 @@ function frame(dt: number): void {
   view.draw(sim, s.alive ? ME : watching >= 0 ? watching : ME, k, dt, lanes, flying ? dropping(flying) : []);
   view.stage.ease(dt * 1000);
   marks(); hud(dt);
-  if ((plotIn -= dt) <= 0) { plotIn = 0.1; plot($('mini').querySelector('canvas')!, false); if (!$('chart').hidden) plot($('chart').querySelector('canvas')!, true); }
+  if ((plotIn -= dt) <= 0) { plotIn = 1 / 30; plot($('mini').querySelector('canvas')!, false); if (!$('chart').hidden) plot($('chart').querySelector('canvas')!, true); }
   if (endIn > 0 && (endIn -= dt) <= 0) finish();
 }
 const loop = new Loop(frame, HZ);
