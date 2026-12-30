@@ -269,7 +269,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'admin', name: '管理员',
+    id: 'admin', name: '管理员', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/admin/tools/balance', n: long ? 24000 : 6000, lot: 1500, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/admin/tools/balance', n: long ? 12000 : 3000, lot: 750, args: (n) => [n, 1, 0] },
