@@ -248,7 +248,7 @@ if (part('page')) {
     // Nothing blinks: not the picture when it gets less sharp on a slow computer, and not the hint to send planes.
     const got = await page.evaluate(() => {
       const { view, sim } = (blockade.set.kind = 'cv', blockade.start(4), blockade.stop(), blockade), canvas = document.getElementById('stage'), gl = canvas.getContext('webgl2'), draw = view.draw, was = CanvasRenderingContext2D.prototype.fillText, px = new Uint8Array(4), empty = []; let wide = canvas.width, eased = 0, hints = 0, said = false;
-      run(1);
+      view.stage.sharp = 1; view.stage.resize(innerWidth, innerHeight); wide = canvas.width; run(1);
       CanvasRenderingContext2D.prototype.fillText = function (t, ...at) { if (this.canvas.id === 'marks' && /[123]/.test(t) && t.length > 6 && !/km/.test(t)) said = true; return was.call(this, t, ...at); };
       // Mostly without the drawing, which takes long here.
       for (let i = 0; i < 260; i++) { view.draw = i % 60 < 57 ? () => view.stage.look(view.eye) : draw; said = false; sim.ships[0].hp = sim.ships[0].max; run(1); hints += +said; if (canvas.width !== wide) { wide = canvas.width; eased++; gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); empty.push(px[3] === 0); } }
