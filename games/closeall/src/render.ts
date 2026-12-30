@@ -58,6 +58,8 @@ export function itemIcon(g: CanvasRenderingContext2D, item: ItemId, x: number, y
 
 export class Stage {
   private g: CanvasRenderingContext2D;
+  /** The world as it was last put into place, for coins that fall on top of it. */
+  eye: DOMMatrix | null = null;
   private cam = new View();
   private bits = newBits();
   /** The same behind everybody: what lies on the ground, and what they leave behind. */
@@ -213,6 +215,7 @@ export class Stage {
     if (dt > 0 && !this.byHand) { this.late = Math.max(0, this.late + (dt > 1 / 42 ? dt : -dt * 2)); if (this.late > 2) this.night.plain = true; }
     cam.settle(dt);
     this.night.draw(g, cam);
+    this.eye = g.getTransform();
     this.night.ahead(s.locked ? s.at + 1 : s.at);
     if (s.laggy) { g.fillStyle = `rgba(80,190,255,${Math.min(0.16, s.laggy / 300)})`; g.fillRect(cam.x - 40, cam.y - 40, cam.w + 80, cam.h + 80); }
     const all = s.bodies.filter((b) => b.x > cam.x - 240 && b.x < cam.x + cam.w + 240 && !(b.team === 1 && b.act.do === 'out'));

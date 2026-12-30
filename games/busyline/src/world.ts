@@ -69,7 +69,7 @@ export class World {
   flags: { x: number; z: number }[] = [];
   roads: Point[][] = [];
   /** The ground floor as people and as cars can walk and drive it. */
-  readonly walk = new Grid(W, H, 160);
+  readonly walk = new Grid(W, H, 260);
   readonly drive = new Grid(W, H, 12);
   /** What broke since the last look, and what has to be drawn anew. */
   broken: Broken[] = [];

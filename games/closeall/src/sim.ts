@@ -47,6 +47,8 @@ export interface Body extends Spot {
   /** A timer that was started: ticks left, or 0. */
   fuse: number;
   lastBy: number;
+  /** The player has hit it. */
+  mine?: boolean;
   pad: Pad; mind: Mind;
 }
 export type Thing = Spot & { id: number; t: number; vx: number; by: number; hit: number[] } & ({ kind: 'note' } | { kind: 'key'; back: boolean; big: boolean; from: number } | { kind: 'hook'; from: number; big: boolean } | { kind: 'mail' } | { kind: 'item'; item: ItemId; vz: number });
@@ -75,6 +77,8 @@ export interface State {
   /** Ticks for which everybody stands still, so that a great moment can be seen. */
   hush: number;
   best: number; kills: number; moves: number; hurt: number;
+  /** Scores of the foes that went down and that the player had a hand in. */
+  own: number;
 }
 
 export const EDGE = 42;
@@ -94,7 +98,7 @@ export class Sim {
   /** `team` are the heroes from the left; the first is the player's. With `auto` the computer plays that one too, that well, 0 to 1. */
   constructor(seed: number, team: HeroId[], level = 1, auto = -1) {
     this.rng = new Rng(seed);
-    this.s = { tick: 0, rng: 0, nextId: 1, level, over: '', ending: 0, bodies: [], things: [], at: 0, locked: false, wave: -1, wait: 0, tries: TRIES, bag: ['coffee'], laggy: 0, combo: 0, comboLeft: 0, hush: 0, best: 0, kills: 0, moves: 0, hurt: 0 };
+    this.s = { tick: 0, rng: 0, nextId: 1, level, over: '', ending: 0, bodies: [], things: [], at: 0, locked: false, wave: -1, wait: 0, tries: TRIES, bag: ['coffee'], laggy: 0, combo: 0, comboLeft: 0, hush: 0, own: 0, best: 0, kills: 0, moves: 0, hurt: 0 };
     team.forEach((kind, i) => {
       const b = this.body(0, kind, 260 - i * 90, [170, 90, 260][i % 3]);
       b.human = i === 0 && auto < 0;
@@ -240,7 +244,7 @@ export class Sim {
     this.events.push({ e: 'hit', id: o.id, by: by.id, x: o.x - dir * 14, y: o.y, z: o.z + Math.min(sizeOf(o).h * 0.6, 120), dmg, big });
     if (by.team === 0) {
       if (!by.boost && by.act.do !== 'load') this.fill(by, ENERGY.hit * (by === this.me ? 1 + ENERGY.more * ENERGY.row.filter((n) => s.combo >= n).length : 1));
-      if (by === this.me && o.kind !== 'box') { s.combo++; s.comboLeft = 120; s.best = Math.max(s.best, s.combo); }
+      if (by === this.me && o.kind !== 'box') { o.mine = true; s.combo++; s.comboLeft = 120; s.best = Math.max(s.best, s.combo); }
     }
     if (o.team === 0) {
       if (!o.boost) this.fill(o, ENERGY.hurt);
@@ -353,6 +357,7 @@ export class Sim {
     this.events.push({ e: 'gone', id: b.id, kind, x: b.x, y: b.y, z: b.z });
     if (kind === 'box') { this.drop(b, STRETCHES.flatMap((st, i) => st.boxes.map((q) => [left(i) + q[0], q[2]] as const)).find((q) => q[0] === b.x)?.[1] || ''); return; }
     s.kills++;
+    if (b.mine) s.own += FOE[kind].score;
     if (kind === 'boss') for (const o of this.foes()) if (o !== b) { o.hp = 0; this.fall(o, Math.sign(o.x - b.x) || 1, 300, 500); }
     if (this.rng.next() < DROP) this.drop(b, this.rng.pick([...ITEMS, 'coffee']));
   }
