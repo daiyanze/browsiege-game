@@ -15,7 +15,7 @@ const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 
 const part = (name) => !only || only === name;
 const server = createServer((q, r) => {
   const p = q.url === '/' ? '/index.html' : q.url.split('?')[0];
-  try { const b = readFileSync(`dist-lobby${p}`); r.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
+  try { const b = readFileSync(`dist/lobby${p}`); r.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
 }).listen(0);
 const URL = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
