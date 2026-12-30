@@ -344,6 +344,8 @@ await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) =
   await pad.press('east'); await pad.frames(3); check('the right button closes the shop', await hidden('#shop'));
   await page.evaluate(() => { const u = unpack.sim.s; u.t = 0; for (const p of u.people) if (p.id) p.hp = p.team ? 1 : p.hp; unpack.sim.step = ((f) => function (all) { for (const k of Object.keys(all)) if (+k) all[k] = { ...all[k], mx: 0, mz: 0, fire: false }; return f.call(this, all); })(unpack.sim.step); });
   await page.waitForFunction(() => unpack.sim.s.phase === 'live');
+  await pad.hold('view', true, 4); await shot('board'); const seen = !await hidden('#board');
+  await pad.hold('view', false, 4); check('the view button shows the board while it is held', seen && await hidden('#board'));
   const a = await now(); await pad.stick(0, -1, false, 14); const b = await now(); await pad.stick(0, 0);
   const along = (b.x - a.x) * Math.sin(a.yaw) - (b.z - a.z) * Math.cos(a.yaw);
   check('the left stick walks ahead', along > 0.2, along.toFixed(2));
