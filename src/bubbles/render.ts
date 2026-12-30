@@ -1,8 +1,8 @@
 // Draws a round from above at a slant, in the colours and with the figures of 撤离 404. It only reads the state, and
 // keeps what is for the eye alone: messages flying, sparks, boxes coming down.
 import { Camera, fillWindow, words } from '../engine';
-import { AD, BOX, CARD, CAST, COLS, FLAME, FOLD, HANG, HAUL, HOME1, HOME2, LEFT, LINK1, LINK2, PHOTO, RIGHT, ROWS, SHUT, TORN, WALL, type HeroId, type Item } from './data';
-import { cellOf, type Bubble, type GameEvent, type Person, type Sim } from './sim';
+import { AD, BOX, CARD, CAST, COLS, FLAME, FOLD, HANG, HAUL, HOME1, HOME2, LEFT, LINK1, LINK2, PHOTO, POP, RIGHT, ROWS, SHUT, TORN, WALL, type HeroId, type Item, type Skill } from './data';
+import { WAYS, cellOf, type Bubble, type GameEvent, type Person, type Sim } from './sim';
 import { T } from './words';
 
 export const C = 48;
@@ -29,9 +29,9 @@ const chance = (a: number, b: number, c = 0) => { let h = Math.imul(a + 17, 3747
 const rr = (g: G, x: number, y: number, w: number, h: number, r: number | number[], c: string) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
 const oval = (g: G, x: number, y: number, a: number, b: number) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); };
 
-const TINT: Record<Item, string> = { more: '#2f9e77', far: '#e39015', fast: '#8a5bd0', push: '#d0566a', redo: '#fffdf5', mute: '#33406b', timer: '#22a3b5' };
+const TINT: Record<Exclude<Skill, ''> | Item, string> = { undo: '#b8489a', step: '#3a86b8', popup: '#d9772b', ghost: '#5b4a72', direct: '#2f7de1', jump: '#4f9e3a', more: '#2f9e77', far: '#e39015', fast: '#8a5bd0', push: '#d0566a', redo: '#fffdf5', mute: '#33406b', timer: '#22a3b5' };
 /** The sign of a thing one can find, `z` wide. */
-export function icon(g: G, kind: Item | 'file', x: number, y: number, z: number, color = ''): void {
+export function icon(g: G, kind: Item | Exclude<Skill, ''> | 'file', x: number, y: number, z: number, color = ''): void {
   g.save(); g.translate(x, y); g.scale(z / 32, z / 32);
   g.lineCap = g.lineJoin = 'round';
   if (kind === 'file') {
@@ -50,6 +50,12 @@ export function icon(g: G, kind: Item | 'file', x: number, y: number, z: number,
   else if (kind === 'push') { g.moveTo(-8, 5); g.quadraticCurveTo(-6, -4, 6, -3); g.moveTo(2, -8); g.lineTo(7.5, -3); g.lineTo(2, 3); g.stroke(); }
   else if (kind === 'redo') { g.arc(0, 0, 7.5, -0.6, 4.6); g.stroke(); g.beginPath(); g.moveTo(3, -8.5); g.lineTo(9.5, -6); g.lineTo(5, -1); g.fill(); }
   else if (kind === 'mute') { g.arc(0, 0, 8.5, 0, TAU); g.moveTo(-4, 0); g.lineTo(4, 0); g.stroke(); }
+  else if (kind === 'undo') { rr(g, -9, -8, 18, 13, 5, '#fff'); g.fillStyle = TINT.undo; g.strokeStyle = TINT.undo; g.lineWidth = 2.8; g.beginPath(); g.moveTo(-3.5, -4.5); g.lineTo(3.5, 1.5); g.moveTo(3.5, -4.5); g.lineTo(-3.5, 1.5); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-6, 4); g.lineTo(-7, 10); g.lineTo(0, 4); g.fill(); }
+  else if (kind === 'step') { g.moveTo(8, 0); g.lineTo(-7, 0); g.moveTo(-1, -6.5); g.lineTo(-7.5, 0); g.lineTo(-1, 6.5); g.stroke(); }
+  else if (kind === 'popup') { rr(g, -9, -8, 18, 16, 3, '#fff'); g.fillStyle = TINT.popup; g.fillRect(-6.5, -2.5, 13, 8); g.fillRect(4, -6.5, 2.8, 2.8); }
+  else if (kind === 'ghost') { rr(g, -10, -3.5, 20, 3, 1.5, '#fff'); rr(g, -6, -9, 12, 7, 3, '#fff'); g.lineWidth = 2.6; for (const x of [-4.8, 4.8]) { g.beginPath(); g.arc(x, 5, 3.4, 0, TAU); g.stroke(); } g.beginPath(); g.moveTo(-1.4, 4.6); g.lineTo(1.4, 4.6); g.stroke(); }
+  else if (kind === 'direct') { g.beginPath(); g.moveTo(-9, -8); g.lineTo(10, 0); g.lineTo(-9, 8); g.lineTo(-5.500, 0); g.fill(); }
+  else if (kind === 'jump') { rr(g, -3, 1, 6, 8, 1.5, '#fff'); g.lineWidth = 3.2; g.beginPath(); g.moveTo(-9, 5); g.quadraticCurveTo(-1, -15, 7.5, 1); g.moveTo(8.5, -5); g.lineTo(8, 2.5); g.lineTo(1.500, -0.5); g.stroke(); }
   else { g.arc(0, 0, 8, 0, TAU); g.moveTo(0, -4); g.lineTo(0, 0); g.lineTo(3.5, 2); g.lineWidth = 3; g.stroke(); }
   g.restore();
 }
@@ -80,6 +86,7 @@ export class Stage {
   private waves: Wave[] = [];
   private bits: Bit[] = [];
   private notes: Note[] = [];
+  private hops: { x: number; y: number; toX: number; toY: number; high: number; color: string; t: number }[] = [];
   private gone: { p: Person; t: number }[] = [];
   private t = 0;
   private near = false;
@@ -108,7 +115,7 @@ export class Stage {
     if (res !== this.res) { this.res = res; this.sprites.clear(); this.laid = ''; }
   }
   reset(sim: Sim, me: number): void {
-    this.waves = []; this.bits = []; this.notes = []; this.gone = [];
+    this.waves = []; this.bits = []; this.notes = []; this.hops = []; this.gone = [];
     this.remember(sim);
     this.cam.x = sim.s.people[me].x * C; this.cam.y = H / 2;
   }
@@ -130,7 +137,11 @@ export class Stage {
   }
   private take(sim: Sim, e: GameEvent, me: number): void {
     const at = (c: number): [number, number] => [(c % COLS) + 0.5, Math.floor(c / COLS) + 0.5];
-    if (e.e === 'send') {
+    if (e.e === 'skill') {
+      const c = TINT[e.kind as Item];
+      this.spill(e.x, e.y, 8, ['#fff', c], 80, 5);
+      if (e.toX !== e.x || e.toY !== e.y) { this.spill(e.toX, e.toY, 9, ['#fff', c], 90, 5); if (e.kind === 'step' || e.kind === 'jump') this.hops.push({ x: e.x, y: e.y, toX: e.toX, toY: e.toY, high: e.kind === 'jump' ? 46 : 0, color: c, t: 0 }); }
+    } else if (e.e === 'send') {
       this.waves.push({ ...e, t: 0 });
       this.spill(e.x, e.y, 10, [TEAMS[e.team], '#fff', SOFT[e.team]], 150);
       if (e.by === me) this.cam.shake(2.5);
@@ -183,6 +194,9 @@ export class Stage {
       g.fillStyle = ['#2f9e77', '#8a5bd0', '#d0566a'][n % 3]; g.beginPath(); g.arc(15, 6, 7, 0, TAU); g.fill(); g.fillStyle = '#d9bd98'; g.fillRect(26, 2, 14, 4); g.fillRect(26, 9, 10, 4); g.fillStyle = '#43292c'; g.fillRect(9, 19, 28, 4);
     } else if (v === AD) {
       rr(g, 2, -5, C - 4, C + 2, 5, '#b93a2a'); rr(g, 2, -9, C - 4, C - 7, 5, '#ffcf33'); words(g, T.ad, C / 2, 12, 18, '#d32436');
+    } else if (v === POP) {
+      rr(g, 1, -8, C - 2, C + 6, 5, INK); rr(g, 3, -6, C - 6, C + 2, 4, '#fffdf5'); rr(g, 3, -6, C - 6, 11, [4, 4, 0, 0], '#d9772b'); g.fillStyle = '#fff'; g.fillRect(C - 13, -3, 6, 5);
+      g.fillStyle = '#e6d2b4'; g.fillRect(9, 11, 30, 4); g.fillRect(9, 18, 22, 4); rr(g, 13, 27, 22, 9, 3, '#d9772b');
     } else if (v === PHOTO || v === TORN) {
       const hues = [['#8fd0d8', '#f7f0c8', '#3c8f7c', '#2b6d66'], ['#ffc3a0', '#fff0c0', '#d0566a', '#8f3a5c'], ['#b9c7f2', '#ffffff', '#6a74c9', '#474e97']][n % 3];
       rr(g, 1, -4, C - 2, C + 2, 4, '#a8957c'); rr(g, 1, -10, C - 2, C - 5, 4, '#fffdf5');
@@ -261,7 +275,8 @@ export class Stage {
     // Everything that stands, from the back to the front.
     const list: [number, () => void][] = [];
     s.grid.forEach((v, i) => {
-      if (!v || v >= RIGHT && v !== SHUT) return;
+      if (!v || v >= RIGHT && v !== SHUT && v !== POP) return;
+      if (v === POP && s.pops.some((q) => q.cell === i && q.t < 0.8) && Math.floor(this.t * 12) % 2) return;
       const x = (i % COLS) * C, y = Math.floor(i / COLS) * C;
       list.push([y + C - 1, () => g.drawImage(this.sprite(v, sim.plan.look, this.kind(v, i)), x, y - 14, C, C + 14)]);
     });
@@ -277,6 +292,11 @@ export class Stage {
     for (const q of this.gone) list.push([q.p.y * C + 16, () => this.leave(q)]);
     list.sort((a, b) => a[0] - b[0]);
     for (const [, fn] of list) fn();
+    for (const h of this.hops) {
+      h.t += dt;
+      g.globalAlpha = Math.max(0, 1 - h.t / 0.4); g.strokeStyle = h.color; g.lineWidth = 7; g.lineCap = 'round'; g.setLineDash([2, 13]); g.beginPath(); g.moveTo(h.x * C, h.y * C); g.quadraticCurveTo(((h.x + h.toX) / 2) * C, ((h.y + h.toY) / 2) * C - h.high * 2, h.toX * C, h.toY * C); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    }
+    this.hops = this.hops.filter((h) => h.t < 0.4);
     this.air(dt);
 
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -294,6 +314,7 @@ export class Stage {
     g.fillStyle = '#0004'; oval(g, x, y + 17, 19, 7); g.fill();
     g.save(); g.translate(x, y - 8); g.scale(1 + beat, 1 + beat * 0.7);
     balloon(g, TEAMS[b.team], lit, b.held);
+    if (b.only >= 0) { const [dx, dy] = WAYS[b.only]; g.save(); g.translate(dx * 31, dy * 27 - 2); g.rotate(Math.atan2(dy, dx)); g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-6, -8); g.lineTo(7, 0); g.lineTo(-6, 8); g.closePath(); g.stroke(); g.fill(); g.restore(); }
     if (!b.held && b.t < 0.28 && Math.floor(this.t * 20) % 2) { g.globalAlpha = 0.6; rr(g, -19, -17, 38, 28, 10, '#fff'); }
     g.restore();
   }
@@ -334,6 +355,7 @@ export class Stage {
       g.restore();
       return;
     }
+    if (p.ghost) g.globalAlpha *= p.ghost < 0.8 && Math.floor(this.t * 10) % 2 ? 0.7 : 0.35;
     if (p.safe && Math.floor(this.t * 12) % 2) g.globalAlpha *= 0.45;
     const step = p.moving ? [1, 0, 2, 0][Math.floor(p.walk * 2.6) % 4] : 0;
     this.body(this.sheet, p.hero, p.dir, step, x, y + 2, 1.05);

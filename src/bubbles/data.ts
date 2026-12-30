@@ -50,18 +50,28 @@ export const LEVELS = ['easy', 'normal', 'hard'] as const;
 
 /** What everybody begins with. Who one is makes no difference. */
 export const BASE = { more: 1, far: 2, fast: 0 };
-/** What one may take along into every round, '' for nothing, and then the others have nothing either. All end at the same limits. */
-export type Skill = Exclude<Item, 'timer'> | '';
-export const SKILLS: Skill[] = ['', 'more', 'far', 'fast', 'push', 'redo', 'mute'];
+/**
+ * What one may take along into every round, '' for nothing, and then the others have nothing either. The first four add to
+ * what one is, the others are used with the button for tools and come back after some seconds.
+ */
+export type Trick = 'undo' | 'step' | 'popup' | 'ghost' | 'direct' | 'jump';
+export type Skill = Exclude<Item, 'timer'> | Trick | '';
+export const SKILLS: Skill[] = ['', 'more', 'far', 'fast', 'push', 'redo', 'mute', 'undo', 'step', 'popup', 'ghost', 'direct', 'jump'];
 /** How much of it, for those that add up. */
-export const EXTRA = { more: 2, far: 2, fast: 1 };
+export const EXTRA = { more: 2, far: 3, fast: 0.6 };
+/** Seconds until it can be used again. */
+export const COOL: Partial<Record<Skill, number>> = { redo: 100, mute: 30, undo: 5, step: 22, popup: 10, ghost: 14, direct: 9, jump: 14 };
+/** Seconds from the start of a round until it can be used at all. What saves one for certain is worth too much right away. */
+export const FIRST: Partial<Record<Skill, number>> = { redo: 60, mute: 40 };
+/** How long "mute" lasts as a skill, one cannot be seen and a pop-up stands, in seconds, how far back one steps, and how much further a direct message flies. */
+export const QUIET = 1.2, GHOST = 3.5, POPS = 4, BACK = 3, DIRECT = 3;
 /** Alone, "refresh" would be a second life, because nobody else can help. */
 export const mayTake = (k: Skill, solo: boolean): boolean => !(solo && k === 'redo');
 export { CAST, type HeroId };
 
 /** What is on a field. */
-export const FLOOR = 0, WALL = 1, BOX = 2, CARD = 3, AD = 4, PHOTO = 5, TORN = 6, FOLD = 7, RIGHT = 8, LEFT = 9, LINK1 = 10, LINK2 = 11, SHUT = 12, HOME1 = 13, HOME2 = 14;
-export const soft = (v: number): boolean => v >= BOX && v <= TORN;
+export const FLOOR = 0, WALL = 1, BOX = 2, CARD = 3, AD = 4, PHOTO = 5, TORN = 6, FOLD = 7, RIGHT = 8, LEFT = 9, LINK1 = 10, LINK2 = 11, SHUT = 12, HOME1 = 13, HOME2 = 14, POP = 15;
+export const soft = (v: number): boolean => (v >= BOX && v <= TORN) || v === POP;
 export const hard = (v: number): boolean => v === WALL || v === SHUT;
 
 /**

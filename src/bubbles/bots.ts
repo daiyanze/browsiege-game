@@ -1,9 +1,9 @@
 // The computer's players. They see what a person sees: bubbles and how long these still take, not who hides in folded text.
 import type { Rng } from '../engine';
-import { BOX, CLOSE, COLS, FLAME, FUSE, HANG, HZ, LEFT, LINK1, LINK2, RIGHT, ROUND, ROWS, SPIRAL, hard, soft } from './data';
+import { BOX, CLOSE, COLS, COOL, DIRECT, FLAME, FUSE, HANG, HZ, LEFT, LINK1, LINK2, POP, RIGHT, ROUND, ROWS, SPIRAL, hard, soft } from './data';
 import { HOMES, WAYS, cellOf, idle, type Input, type Person, type Sim } from './sim';
 
-export interface Mind { level: number; wait: number; path: number[]; goal: string; act: '' | 'drop' | 'use' }
+export interface Mind { level: number; wait: number; path: number[]; goal: string; act: '' | 'drop' | 'use'; /** Which way to face for it. */ aim?: number }
 /** By level: steps between two thoughts, how often a danger is not seen, how often they drop without a way out, seconds to spare, how keen they are on people. */
 const SKILL = [
   { every: 26, blind: 0.2, rash: 0.05, spare: 0.1, keen: 0.45, near: 0.3 },
@@ -15,13 +15,13 @@ const NEVER = 1e9;
 /** For every field, in how many seconds a message comes by, or NEVER. The same for all, so it is worked out once a step. */
 interface Danger { tick: number; sim: Sim; at: Float64Array; end: Float64Array }
 let last: Danger | null = null;
-export function danger(sim: Sim, more?: { cell: number; far: number; t: number }): Danger {
+export function danger(sim: Sim, more?: { cell: number; far: number; t: number; only?: number }): Danger {
   const { s } = sim;
   if (!more && last && last.sim === sim && last.tick === s.tick) return last;
   const at = new Float64Array(COLS * ROWS).fill(NEVER), end = new Float64Array(COLS * ROWS);
-  const list = s.bubbles.map((b) => ({ cell: cellOf(b.x, b.y), t: b.held ? 0.3 : Math.max(0, b.t), far: b.far }));
+  const list: { cell: number; t: number; far: number; only?: number }[] = s.bubbles.map((b) => ({ cell: cellOf(b.x, b.y), t: b.held ? 0.3 : Math.max(0, b.t), far: b.far, only: b.only }));
   if (more) list.push(more);
-  const reach = list.map((b) => sim.reach(b.cell, b.far));
+  const reach = list.map((b) => sim.reach(b.cell, b.far, b.only));
   // One sets off the next: the earlier one counts, until nothing changes.
   for (let again = true; again;) {
     again = false;
@@ -76,12 +76,12 @@ export function think(sim: Sim, p: Person, rng: Rng): Input {
   const m = p.mind!, k = SKILL[m.level], i = idle(), { s } = sim;
   if (p.hang) {
     // Out by oneself, once nobody is close to help.
-    if (p.tool === 'redo' && p.hang < HANG - 0.5 - (2 - m.level) * 0.6) i.use = !p.held.use;
+    if (sim.again(p) && p.hang < HANG - 0.5 - (2 - m.level) * 0.6) i.use = !p.held.use;
     return i;
   }
   const here = cellOf(p.x, p.y);
   if (--m.wait <= 0) { m.wait = k.every + rng.int(5); plan(sim, p, rng); }
-  if (m.act === 'use') { i.use = !p.held.use; m.act = ''; } else if (m.act === 'drop' && !m.path.length) { i.drop = !p.held.drop; m.act = ''; m.wait = Math.min(m.wait, 2); }
+  if (m.act === 'use') { i.use = !p.held.use; m.act = ''; if (m.aim !== undefined) { [i.x, i.y] = WAYS[m.aim]; m.aim = undefined; m.path = []; return i; } } else if (m.act === 'drop' && !m.path.length) { i.drop = !p.held.drop; m.act = ''; m.wait = Math.min(m.wait, 2); }
   while (m.path.length && m.path[0] === here && (m.path.length > 1 || centred(p, here))) m.path.shift();
   const next = m.path[0];
   if (next === undefined) return i;
@@ -114,6 +114,7 @@ function plan(sim: Sim, p: Person, rng: Rng): void {
     }
     if (best >= 0) { m.path = path(ways, best); m.goal = 'flee'; return; }
     if (p.tool === 'mute' && d.at[here] < 0.45) { m.act = 'use'; return; }
+    if (rescue(sim, p, d)) return;
     if (mine && mine.t > 0.5 && !m.path.length) { m.wait = 3; return; }
     // Nowhere that is safe: at least to where it comes last.
     const bare = walk(sim, p, null, 0);
@@ -124,9 +125,10 @@ function plan(sim: Sim, p: Person, rng: Rng): void {
   }
   const waits = s.bubbles.find((b) => b.by === p.id && b.held);
   if (waits) {
-    const hit = sim.reach(cellOf(waits.x, waits.y), waits.far);
+    const hit = sim.reach(cellOf(waits.x, waits.y), waits.far, waits.only);
     if (!hit.includes(here) && (foes.some((q) => !q.hang && hit.includes(cellOf(q.x, q.y))) || waits.t < 5)) { m.act = 'use'; return; }
   }
+  if (strike(sim, p, foes, d, rng)) return;
   let best = -Infinity, to = here, act: Mind['act'] = '', goal = '';
   const want = (c: number, worth: number, what: string, then: Mind['act'] = '', dull = 1.1) => {
     if (ways.far[c] >= NEVER || !calm(c)) return;
@@ -155,7 +157,7 @@ function plan(sim: Sim, p: Person, rng: Rng): void {
       let worth = 0;
       for (const i of sim.reach(c, p.far)) {
         const v = s.grid[i];
-        if (soft(v)) worth += v === BOX ? 1.5 : 1.45;
+        if (soft(v) && v !== POP) worth += v === BOX ? 1.5 : 1.45;
         for (const q of foes) if (!q.hang && cellOf(q.x, q.y) === i && !q.safe && !q.mute) worth += (q.load ? 6 : 3.4) * k.keen;
         if (s.things.some((t) => t.cell === i)) worth -= 2;
         for (const q of s.people) if (q.team === p.team && q !== p && !q.out && cellOf(q.x, q.y) === i) worth -= 1.2 * k.near;
@@ -190,9 +192,40 @@ function plan(sim: Sim, p: Person, rng: Rng): void {
   m.path = best > -Infinity ? path(ways, to) : [];
   m.act = act;
 }
+const ready = (p: Person) => !!COOL[p.skill] && !p.cool && p.tool !== 'mute' && p.tool !== 'timer';
+/** Out of the way of a message with the skill, when walking is too late. */
+function rescue(sim: Sim, p: Person, d: Danger): boolean {
+  const m = p.mind!, { s } = sim, here = cellOf(p.x, p.y);
+  if (!ready(p) || p.load) return false;
+  const use = (aim?: number) => { m.act = 'use'; m.aim = aim; m.path = []; m.wait = 4; return true; };
+  const hit = (but?: unknown) => s.flames.some((f) => f.cell === here) || s.bubbles.some((b) => b !== but && sim.reach(cellOf(b.x, b.y), b.far, b.only).includes(here));
+  if (p.skill === 'mute') return d.at[here] < 0.45 && use();
+  if (p.skill === 'undo') { const b = sim.latest(p); return !!b && !hit(b) && use(); }
+  if (p.skill === 'step') { const i = sim.past(p); return i >= 0 && d.at[i] >= NEVER && use(); }
+  if (p.skill === 'jump') return WAYS.some((_, w) => { const i = sim.over(p, w); return i >= 0 && d.at[i] >= NEVER && use(w); });
+  if (p.skill === 'popup') return WAYS.some((_, w) => { const i = sim.front(p, w); if (i < 0) return false; s.grid[i] = POP; const safe = !hit(); s.grid[i] = 0; return safe && use(w); });
+  return false;
+}
+/** The skill against somebody. */
+function strike(sim: Sim, p: Person, foes: Person[], d: Danger, rng: Rng): boolean {
+  const m = p.mind!, { s } = sim, here = cellOf(p.x, p.y);
+  if (!ready(p) || p.load || rng.next() > SKILL[m.level].near) return false;
+  const use = (aim?: number) => { m.act = 'use'; m.aim = aim; m.path = []; m.wait = 2; return true; };
+  const near = foes.filter((q) => !q.hang && Math.hypot(q.x - p.x, q.y - p.y) < 6);
+  if (!near.length) return false;
+  if (p.skill === 'ghost') return use();
+  if (p.skill === 'direct' && s.bubbles.filter((b) => b.by === p.id).length < p.more) return WAYS.some((_, w) => { const far = p.far + DIRECT; return near.some((q) => sim.reach(here, far, w).includes(cellOf(q.x, q.y))) && escape(sim, p, here, SKILL[m.level].spare, far, w) && use(w); });
+  if (p.skill === 'popup') return WAYS.some((_, w) => {
+    const i = sim.front(p, w);
+    if (i < 0) return false;
+    // Only when it shuts in somebody who has to get away.
+    return near.some((q) => { const at = cellOf(q.x, q.y); if (d.at[at] >= NEVER || !walk(sim, q, d, 0).order.some((c) => d.at[c] >= NEVER)) return false; return !walk(sim, q, d, 0, undefined, i).order.some((c) => d.at[c] >= NEVER); }) && use(w);
+  });
+  return false;
+}
 /** Whether there is a safe field in time after a bubble at `c`. */
-function escape(sim: Sim, p: Person, c: number, spare: number): boolean {
-  const d = danger(sim, { cell: c, far: p.far, t: FUSE });
+function escape(sim: Sim, p: Person, c: number, spare: number, far = p.far, only = -1): boolean {
+  const d = danger(sim, { cell: c, far, t: FUSE, only });
   const w = walk(sim, p, d, spare + 0.12, c);
   return w.order.some((i) => i !== c && d.at[i] >= NEVER && w.far[i] < FUSE - 0.4);
 }

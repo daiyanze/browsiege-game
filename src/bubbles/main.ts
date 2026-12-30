@@ -2,7 +2,7 @@
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../engine';
 import { image } from '../content/image';
 import TEAM from 'virtual:team';
-import { CAST, HAUL, HZ, LEVELS, PLANS, ROUND, SIDES, SKILLS, WINS, isTool, mayTake, type HeroId, type Item, type Mode, type Sides, type Skill } from './data';
+import { CAST, COOL, FIRST, HAUL, HZ, LEVELS, PLANS, ROUND, SIDES, SKILLS, WINS, isTool, mayTake, type HeroId, type Item, type Mode, type Sides, type Skill, type Trick } from './data';
 import { Stage, TEAMS, icon } from './render';
 import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
@@ -48,7 +48,7 @@ const pad = new Pad<Act>({ south: 'drop', r1: 'drop', r2: 'drop', east: 'use', w
   pad.caps();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'paused') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing'); });
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'paused') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing', 'arming'); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
 /** The field gets what the strip at the top and, held upright, the thumbs leave of the window. */
@@ -92,7 +92,7 @@ function show(next: typeof mode): void {
   mode = next;
   for (const id of ['title', 'paused', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play');
-  document.body.classList.remove('choosing');
+  document.body.classList.remove('choosing', 'arming');
   if (next !== 'play') $('skip').hidden = true;
   if (next === 'title') settings();
   keys.clear(); thumbs.clear(); pad.clear();
@@ -125,7 +125,10 @@ function portrait(h: HeroId): HTMLImageElement {
   i.src = url; i.alt = '';
   return i;
 }
-function sign(kind: Item, px: number): HTMLCanvasElement {
+const nameOf = (k: Skill | Item) => (!k ? T.bare : k in T.tricks ? T.tricks[k as Trick] : T.items[k as Item][0]);
+/** What a skill does, and how often. */
+const about = (k: Skill) => [T.skills[k], ...(FIRST[k] ? [T.first(FIRST[k]!)] : []), ...(COOL[k] ? [T.every(COOL[k]!)] : [])].join(T.title === '群发' ? '，' : '. ');
+function sign(kind: Item | Exclude<Skill, ''>, px: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = px * 2;
   c.style.width = c.style.height = `${px}px`;
@@ -145,9 +148,12 @@ function settings(): void {
   if (!mayTake(skill, solo)) skill = '';
   SKILLS.forEach((k, i) => { ($('skills').children[i] as HTMLButtonElement).disabled = !mayTake(k, solo); });
   press('skills', SKILLS.indexOf(skill));
-  const [b, about] = [document.createElement('b'), T.skills[skill]];
-  b.textContent = skill ? T.items[skill][0] : T.bare;
-  $('n-skill').replaceChildren(b, ` ${about}`);
+  const b = document.createElement('b');
+  b.textContent = nameOf(skill);
+  $('n-skill').replaceChildren(b, ` ${about(skill)}`);
+  $('kit').firstElementChild!.replaceWith(skill ? sign(skill, 34) : document.createElement('i'));
+  $('kit').querySelector('b')!.textContent = nameOf(skill);
+  $('kit').querySelector('small')!.textContent = about(skill);
   press('maps', map + 1);
   $('n-map').textContent = map < 0 ? T.anyIs : T.maps[PLANS[map].id][1];
   press('levels', level);
@@ -216,19 +222,20 @@ function tell(): void {
       case 'saved': sound.play('back'); break;
       case 'out': if (mine && sim.set.mode === 'clear' && sim.s.phase === 'play') $('skip').hidden = false; sound.play('out', mine || by ? 1 : near * 0.6); break;
       case 'hung': case 'freed': sound.play(e.e, mine ? 1 : near * 0.5); break;
+      case 'skill': sound.play(e.kind === 'step' || e.kind === 'jump' ? 'link' : e.kind === 'popup' ? 'load' : e.kind === 'direct' ? 'push' : 'use', mine ? 1 : near * 0.4); break;
       case 'send': sound.play('send', by ? 0.9 : near * 0.6); break;
       case 'item': if (mine) sound.play('item'); break;
       default: sound.play(e.e, mine ? 1 : near * 0.25);
     }
   }
 }
-let toolShown: Item | '' | null = null;
+let toolShown: Item | Skill | null = null;
 /** One line under the strip: what matters most just now, else a tip. */
 function line(dt: number): [text: string, tone: string] {
   const { s } = sim, me = s.people[ME];
   if (s.phase !== 'play') return ['', ''];
   if (me.out) return [me.gone > 0 ? T.back(Math.ceil(me.gone)) : T.out, 'bad'];
-  if (me.hang) return [me.tool === 'redo' ? T.stuckTool(touch ? `“${T.items.redo[0]}”` : pad.active ? pad.cap('east') : 'E') : sim.teams > 2 ? T.stuckSolo : T.stuck, 'bad'];
+  if (me.hang) return [sim.again(me) ? T.stuckTool(touch ? `“${T.items.redo[0]}”` : pad.active ? pad.cap('east') : 'E') : sim.teams > 2 ? T.stuckSolo : T.stuck, 'bad'];
   if (helped > 0) { helped -= dt; return [T.helped, 'good']; }
   if (me.load) return [T.carry, 'good'];
   if (me.pull) return [T.pull, 'good'];
@@ -256,17 +263,20 @@ function hud(dt: number): void {
     const n = p.out && p.gone > 0 ? `${Math.ceil(p.gone)}` : sim.teams > 2 && s.wins[p.team] ? '●'.repeat(Math.min(WINS, s.wins[p.team])) : '';
     if (li.lastElementChild!.textContent !== n) li.lastElementChild!.textContent = n;
   }
-  for (const k of ['more', 'far', 'fast'] as const) put(`n-${k}`, `${k === 'fast' ? me.fast + 1 : me[k]}`);
+  for (const k of ['more', 'far', 'fast'] as const) put(`n-${k}`, `${k === 'fast' ? Math.ceil(me.fast) + 1 : me[k]}`);
   $('n-push').hidden = !me.push;
   const waits = s.bubbles.some((b) => b.by === ME && b.held);
-  const tool = waits ? 'timer' : me.tool;
+  // What the button does just now: a thing one found comes before the skill, but "refresh" is only for when one hangs.
+  const trick = COOL[me.skill] ? me.skill : '';
+  const tool = waits ? 'timer' : me.hang ? (me.tool === 'redo' || trick === 'redo' ? 'redo' : me.tool || trick) : me.tool && (me.tool !== 'redo' || !trick) ? me.tool : trick;
+  const cool = tool && tool === trick && !waits && me.tool !== tool ? Math.ceil(me.cool) : 0;
+  $('n-redo').hidden = me.tool !== 'redo' || tool === 'redo';
   if (tool !== toolShown) {
     toolShown = tool;
     for (const el of [$('tool'), $('b-use')]) { el.querySelector('canvas')?.remove(); if (tool) el.prepend(sign(tool, el.id === 'tool' ? 46 : 44)); el.classList.toggle('full', !!tool); }
-    put('n-tool', tool ? T.items[tool][0] : T.none);
+    put('n-tool', tool ? nameOf(tool) : T.none);
   }
-  $('tool').classList.toggle('waits', waits || (!!me.hang && tool === 'redo'));
-  $('b-use').classList.toggle('waits', waits || (!!me.hang && tool === 'redo'));
+  for (const id of ['tool', 'b-use']) { $(id).classList.toggle('waits', waits || (!!me.hang && sim.again(me))); $(id).classList.toggle('cooling', cool > 0); put(`c-${id}`, cool ? `${cool}` : ''); }
   $('b-drop').classList.toggle('off', me.load || s.bubbles.filter((b) => b.by === ME).length >= me.more || !!me.hang || me.out);
   if (bigIn > 0 && (bigIn -= dt) <= 0) $('big').className = '';
   const [text, tone] = line(dt);
@@ -319,8 +329,10 @@ void image(TEAM).then((img) => {
   $('modes').replaceChildren(button(T.clear, () => { game = 'clear'; settings(); }), button(T.haul, () => { game = 'haul'; settings(); }));
   $('sides').replaceChildren(...SIDES.map((v) => button(T[v], () => { sides = v; settings(); })));
   $('skills').replaceChildren(...SKILLS.map((k) => {
-    const b = button('', () => { skill = k; settings(); }), name = k ? T.items[k][0] : T.bare;
-    b.append(k ? sign(k, 30) : document.createElement('i'));
+    const b = button('', () => { skill = k; document.body.classList.remove('arming'); settings(); }), name = nameOf(k);
+    const [n, what] = [document.createElement('b'), document.createElement('small')];
+    n.textContent = name; what.textContent = about(k);
+    b.append(k ? sign(k, 30) : document.createElement('i'), n, what);
     b.title = name;
     b.setAttribute('aria-label', name);
     return b;
@@ -328,8 +340,9 @@ void image(TEAM).then((img) => {
   $('maps').replaceChildren(...[-1, ...PLANS.keys()].map((n) => button(n < 0 ? T.any : T.maps[PLANS[n].id][0], () => { map = n; settings(); })));
   $('levels').replaceChildren(...LEVELS.map((v, n) => button(T[v], () => { level = n; settings(); })));
   $('items').replaceChildren(...(Object.keys(T.items) as Item[]).map((k) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = T.items[k][0]; s.textContent = T.items[k][1]; li.className = isTool(k) ? 'tool' : ''; li.append(sign(k, 30), b, s); return li; }));
-  for (const k of ['more', 'far', 'fast', 'push'] as const) $(`i-${k}`).replaceWith(sign(k, 28));
+  for (const k of ['more', 'far', 'fast', 'push', 'redo'] as const) $(`i-${k}`).replaceWith(sign(k, 28));
   click($('who'), () => document.body.classList.toggle('choosing'));
+  click($('kit'), () => { document.body.classList.add('arming'); ($('skills').children[SKILLS.indexOf(skill)] as HTMLElement).focus({ preventScroll: true }); });
   for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
   $('on').addEventListener('click', go);
   $('pause').addEventListener('click', pause);

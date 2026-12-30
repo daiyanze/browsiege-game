@@ -3,7 +3,7 @@
 // chance comes from the seed alone and the state is plain data, so that a host can run it for others later.
 import { Rng } from '../engine';
 import { think, type Mind } from './bots';
-import { BASE, BELT, CAST, CLOSE, COLS, EXTRA, FASTER, FLAME, FLOOR, FOLD, FUSE, HANG, HAUL, HELD, HOME1, HOME2, HZ, ITEMS, LEFT, LINK1, LINK2, MOST, MUTE, ODDS, PHOTO, PLANS, RIGHT, ROUND, ROUNDS, ROWS, SAFE, SHUT, SLIDE, SPIRAL, SKILLS, TORN, TOUCH, WALK, WARN, WINS, hard, isTool, lay, mayTake, soft, type HeroId, type Item, type Mode, type Sides, type Skill, type Tool } from './data';
+import { BACK, BASE, BELT, CAST, CLOSE, COLS, COOL, DIRECT, EXTRA, FASTER, FIRST, FLAME, FLOOR, FOLD, FUSE, GHOST, HANG, HAUL, HELD, HOME1, HOME2, HZ, ITEMS, LEFT, LINK1, LINK2, MOST, MUTE, ODDS, PHOTO, PLANS, POP, POPS, QUIET, RIGHT, ROUND, ROUNDS, ROWS, SAFE, SHUT, SLIDE, SPIRAL, SKILLS, TORN, TOUCH, WALK, WARN, WINS, hard, isTool, lay, mayTake, soft, type HeroId, type Item, type Mode, type Sides, type Skill, type Tool } from './data';
 
 /** `x` and `y` say where to, both for "whichever way is open". The other two count when they go down. */
 export interface Input { x: number; y: number; drop: boolean; use: boolean }
@@ -18,12 +18,14 @@ export interface Person {
   more: number; far: number; fast: number; push: boolean; tool: Tool | '';
   /** Seconds left of each. `gone` counts until one comes back, -1 for not at all. */
   hang: number; safe: number; mute: number; out: boolean; gone: number;
+  /** Seconds until the skill is there again, and unseen for. */
+  cool: number; ghost: number; /** Where one was, for the last seconds. */ trail: [number, number][];
   by: number; load: boolean; /** Seconds spent at the other folder, until it lets go of one. */ pull: number; linked: boolean;
   hits: number; helps: number; goods: number;
   held: { drop: boolean; use: boolean };
   mind: Mind | null;
 }
-export interface Bubble { id: number; by: number; team: number; x: number; y: number; vx: number; vy: number; far: number; t: number; held: boolean }
+export interface Bubble { id: number; by: number; team: number; x: number; y: number; vx: number; vy: number; far: number; t: number; held: boolean; /** The one way it goes, as in WAYS, or -1 for all. */ only: number }
 /** Messages in the air: which fields, whose, for how long still. */
 export interface Flame { cell: number; by: number; team: number; t: number }
 export interface Thing { cell: number; kind: Item; t: number }
@@ -32,10 +34,11 @@ export interface Setup { seed: number; mode: Mode; sides: Sides; map: number; le
 export interface State {
   tick: number; rng: number; phase: 'count' | 'play' | 'between' | 'over'; wait: number;
   round: number; wins: number[]; won: number; clock: number; shut: number; map: number; next: number; gift: number;
-  grid: number[]; people: Person[]; bubbles: Bubble[]; flames: Flame[]; things: Thing[]; packs: Pack[]; goods: number[];
+  grid: number[]; people: Person[]; bubbles: Bubble[]; flames: Flame[]; things: Thing[]; packs: Pack[]; pops: { cell: number; t: number }[]; goods: number[];
 }
 export type GameEvent =
   | { e: 'count'; n: number } | { e: 'drop' | 'use' | 'link' | 'load' | 'freed' | 'back'; id: number; x: number; y: number }
+  | { e: 'skill'; id: number; kind: Skill; x: number; y: number; toX: number; toY: number }
   | { e: 'send'; x: number; y: number; arms: [number, number, number, number]; team: number; by: number }
   | { e: 'box' | 'closed'; cell: number; was: number } | { e: 'item'; id: number; kind: Item; x: number; y: number } | { e: 'burnt'; cell: number }
   | { e: 'hung' | 'out'; id: number; by: number; x: number; y: number } | { e: 'push'; id: number; x: number; y: number }
@@ -63,10 +66,10 @@ export class Sim {
     const pool = SKILLS.filter((k) => k && mayTake(k, solo));
     const people = Array.from({ length: n }, (_, id): Person => ({
       id, hero: id ? others[id - 1] : set.hero, team: solo ? id : id < n / 2 ? 0 : 1, skill: id && own ? this.rng.pick(pool) : own, x: 0, y: 0, dir: 0, walk: 0, moving: false,
-      more: 1, far: 2, fast: 0, push: false, tool: '', hang: 0, safe: 0, mute: 0, out: false, gone: -1, by: -1, load: false, pull: 0, linked: false,
+      more: 1, far: 2, fast: 0, push: false, tool: '', hang: 0, safe: 0, mute: 0, out: false, gone: -1, cool: 0, ghost: 0, trail: [], by: -1, load: false, pull: 0, linked: false,
       hits: 0, helps: 0, goods: 0, held: { drop: false, use: false }, mind: id || alone >= 0 ? { level: id ? set.level : alone, wait: 0, path: [], goal: '', act: '' } : null,
     }));
-    this.s = { tick: 0, rng: 0, phase: 'count', wait: 3 * HZ, round: 0, wins: new Array(this.teams).fill(0), won: -1, clock: 0, shut: 0, map: 0, next: 0, gift: 0, grid: [], people, bubbles: [], flames: [], things: [], packs: [], goods: [0, 0] };
+    this.s = { tick: 0, rng: 0, phase: 'count', wait: 3 * HZ, round: 0, wins: new Array(this.teams).fill(0), won: -1, clock: 0, shut: 0, map: 0, next: 0, gift: 0, grid: [], people, bubbles: [], flames: [], things: [], packs: [], pops: [], goods: [0, 0] };
     this.begin();
     this.s.rng = this.rng.state;
   }
@@ -80,7 +83,7 @@ export class Sim {
     s.map = set.map >= 0 ? set.map : s.round === 1 ? this.rng.int(PLANS.length) : (s.map + 1 + this.rng.int(PLANS.length - 1)) % PLANS.length;
     const { grid } = lay(this.plan);
     if (set.mode === 'clear') grid.forEach((v, i) => { if (v === HOME1 || v === HOME2) grid[i] = FLOOR; });
-    Object.assign(s, { grid, phase: 'count', wait: 3 * HZ, won: -1, clock: 0, shut: 0, gift: 0, bubbles: [], flames: [], things: [], packs: [], goods: [0, 0] });
+    Object.assign(s, { grid, phase: 'count', wait: 3 * HZ, won: -1, clock: 0, shut: 0, gift: 0, bubbles: [], flames: [], things: [], packs: [], pops: [], goods: [0, 0] });
     for (const p of s.people) this.place(p, true);
   }
   /** Where somebody begins, or comes back. */
@@ -90,8 +93,8 @@ export class Sim {
     const k = this.teams > 2 ? p.id : p.id % (this.s.people.length / 2);
     const cell = all[this.teams > 2 || this.s.people.length > 4 ? k : [0, 3][k]];
     p.x = (cell % COLS) + 0.5; p.y = Math.floor(cell / COLS) + 0.5;
-    if (fresh) { Object.assign(p, this.first(p)); p.push = p.skill === 'push'; p.tool = p.skill && isTool(p.skill) ? p.skill : ''; }
-    p.hang = 0; p.safe = fresh ? 0 : 2; p.mute = 0; p.out = false; p.gone = -1; p.load = false; p.pull = 0; p.linked = false; p.moving = false;
+    if (fresh) { Object.assign(p, this.first(p)); p.push = p.skill === 'push'; p.tool = ''; p.cool = FIRST[p.skill] ?? 0; }
+    p.hang = 0; p.safe = fresh ? 0 : 2; p.mute = 0; p.out = false; p.gone = -1; p.load = false; p.pull = 0; p.linked = false; p.moving = false; p.ghost = 0; p.trail = [];
     p.dir = p.x < COLS / 2 ? 1 : 2;
     if (p.mind) { p.mind.path = []; p.mind.goal = ''; p.mind.act = ''; p.mind.wait = this.rng.int(20); }
   }
@@ -108,17 +111,22 @@ export class Sim {
   bubbleAt(cell: number): Bubble | undefined { return this.s.bubbles.find((b) => cellOf(b.x, b.y) === cell); }
   blocked(c: number, r: number): boolean { const v = this.at(c, r); return hard(v) || soft(v) || !!this.bubbleAt(r * COLS + c); }
   /** Whether somebody can still do something. */
-  up(p: Person): boolean { return !p.out && (!p.hang || p.tool === 'redo'); }
+  up(p: Person): boolean { return !p.out && (!p.hang || this.again(p)); }
+  /** Whether they can free themselves. */
+  again(p: Person): boolean { return p.tool === 'redo' || (p.skill === 'redo' && !p.cool); }
   speed(p: Person): number { return (WALK + FASTER * p.fast) * (p.load ? HAUL.slow : 1); }
   /** Whether that one cannot be seen by the other's team. */
   hidden(p: Person, from: Person): boolean {
-    if (p.team === from.team || p.hang || p.load || this.s.grid[cellOf(p.x, p.y)] !== FOLD) return false;
+    if (p.team === from.team || p.hang || p.load) return false;
+    if (p.ghost) return true;
+    if (this.s.grid[cellOf(p.x, p.y)] !== FOLD) return false;
     return !this.s.people.some((q) => q.team === from.team && !q.out && Math.hypot(q.x - p.x, q.y - p.y) < 1.8);
   }
   /** How far the messages of a bubble get: left, right, up, down. */
-  arms(cell: number, far: number): [number, number, number, number] {
+  arms(cell: number, far: number, only = -1): [number, number, number, number] {
     const c = cell % COLS, r = Math.floor(cell / COLS);
     return ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([dx, dy]) => {
+      if (only >= 0 && (WAYS[only][0] !== dx || WAYS[only][1] !== dy)) return 0;
       for (let n = 1; n <= far; n++) {
         const v = this.at(c + dx * n, r + dy * n);
         if (hard(v)) return n - 1;
@@ -127,8 +135,8 @@ export class Sim {
       return far;
     }) as [number, number, number, number];
   }
-  reach(cell: number, far: number): number[] {
-    const [l, r, u, d] = this.arms(cell, far), out = [cell];
+  reach(cell: number, far: number, only = -1): number[] {
+    const [l, r, u, d] = this.arms(cell, far, only), out = [cell];
     for (let n = 1; n <= l; n++) out.push(cell - n);
     for (let n = 1; n <= r; n++) out.push(cell + n);
     for (let n = 1; n <= u; n++) out.push(cell - n * COLS);
@@ -159,6 +167,7 @@ export class Sim {
     for (const p of s.people) this.act(p, all[p.id], dt);
     this.roll(dt);
     this.burn(dt);
+    this.fade(dt);
     this.close();
     if (this.set.mode === 'haul') this.haul(dt);
     this.judge();
@@ -172,9 +181,12 @@ export class Sim {
     if (p.out) return;
     p.safe = Math.max(0, p.safe - dt);
     p.mute = Math.max(0, p.mute - dt);
+    p.cool = Math.max(0, p.cool - dt);
+    p.ghost = Math.max(0, p.ghost - dt);
+    if (s.clock % 6 === 0) { p.trail.push([p.x, p.y]); if (p.trail.length > BACK * 10) p.trail.shift(); }
     if (p.hang) {
       p.hang = Math.max(0, p.hang - dt);
-      if (use && p.tool === 'redo') { p.tool = ''; this.events.push({ e: 'use', id: p.id, x: p.x, y: p.y }); this.free(p, -1); return; }
+      if (use && this.again(p)) { if (p.tool === 'redo') p.tool = ''; else p.cool = COOL.redo!; this.events.push({ e: 'use', id: p.id, x: p.x, y: p.y }); this.free(p, -1); return; }
       if (!p.hang) return this.lose(p);
       for (const q of s.people) {
         if (q === p || q.out || q.hang || Math.hypot(q.x - p.x, q.y - p.y) > TOUCH) continue;
@@ -265,11 +277,12 @@ export class Sim {
     s.things.splice(n, 1);
     this.events.push({ e: 'item', id: p.id, kind, x: p.x, y: p.y });
   }
-  private drop(p: Person, held: boolean): boolean {
+  private drop(p: Person, held: boolean, only = -1): boolean {
     const { s } = this;
     const cell = cellOf(p.x, p.y), v = s.grid[cell];
     if (p.load || v === HOME1 || v === HOME2 || v === LINK1 || v === LINK2 || this.bubbleAt(cell) || s.bubbles.filter((b) => b.by === p.id).length >= p.more) return false;
-    s.bubbles.push({ id: s.next++, by: p.id, team: p.team, x: (cell % COLS) + 0.5, y: Math.floor(cell / COLS) + 0.5, vx: 0, vy: 0, far: p.far, t: held ? HELD : FUSE, held });
+    s.bubbles.push({ id: s.next++, by: p.id, team: p.team, x: (cell % COLS) + 0.5, y: Math.floor(cell / COLS) + 0.5, vx: 0, vy: 0, far: p.far + (only < 0 ? 0 : DIRECT), t: held ? HELD : FUSE, held, only });
+    p.ghost = 0;
     this.events.push({ e: 'drop', id: p.id, x: p.x, y: p.y });
     return true;
   }
@@ -277,9 +290,59 @@ export class Sim {
     const waits = this.s.bubbles.find((b) => b.by === p.id && b.held);
     if (waits) { waits.t = 0; waits.held = false; return; }
     if (p.tool === 'timer') { if (!this.drop(p, true)) return; } else if (p.tool === 'mute') p.mute = MUTE;
-    else return;
+    else return this.trick(p);
     p.tool = '';
     this.events.push({ e: 'use', id: p.id, x: p.x, y: p.y });
+  }
+  /** What one took along, when nothing one found comes first. */
+  private trick(p: Person): void {
+    const { s } = this;
+    if (p.cool || !p.skill || !COOL[p.skill]) return;
+    const [x, y] = [p.x, p.y];
+    let to: [number, number] = [x, y];
+    if (p.skill === 'mute') p.mute = QUIET;
+    else if (p.skill === 'ghost') { if (p.load) return; p.ghost = GHOST; } else if (p.skill === 'undo') {
+      const b = this.latest(p);
+      if (!b) return;
+      s.bubbles.splice(s.bubbles.indexOf(b), 1);
+      to = [b.x, b.y];
+    } else if (p.skill === 'direct') { if (!this.drop(p, false, p.dir)) return; } else if (p.skill === 'popup') {
+      const i = this.front(p);
+      if (i < 0) return;
+      s.grid[i] = POP; s.pops.push({ cell: i, t: POPS });
+      to = [(i % COLS) + 0.5, Math.floor(i / COLS) + 0.5];
+    } else if (p.skill === 'step' || p.skill === 'jump') {
+      const i = p.skill === 'step' ? this.past(p) : this.over(p, p.dir);
+      if (i < 0 || p.load) return;
+      to = [(i % COLS) + 0.5, Math.floor(i / COLS) + 0.5];
+      [p.x, p.y] = to; p.linked = true; p.trail = []; p.pull = 0;
+      if (p.mind) p.mind.path = [];
+    } else return;
+    p.cool = COOL[p.skill]!;
+    this.events.push({ e: 'skill', id: p.id, kind: p.skill, x, y, toX: to[0], toY: to[1] });
+  }
+  /** One's own bubble that was dropped last. */
+  latest(p: Person): Bubble | undefined { return this.s.bubbles.filter((b) => b.by === p.id).at(-1); }
+  /** The field in front for a pop-up, or -1. */
+  front(p: Person, dir = p.dir): number {
+    const c = Math.floor(p.x) + WAYS[dir][0], r = Math.floor(p.y) + WAYS[dir][1];
+    return this.at(c, r) !== FLOOR || !this.bare(r * COLS + c) || this.someone(c, r) ? -1 : r * COLS + c;
+  }
+  /** Where one was a few seconds ago, or a little later when that is shut now. */
+  past(p: Person): number {
+    for (const [x, y] of p.trail) if (Math.hypot(x - p.x, y - p.y) > 0.9 && !this.blocked(Math.floor(x), Math.floor(y))) return cellOf(x, y);
+    return -1;
+  }
+  /** The field behind the one thing in the way, or -1. */
+  over(p: Person, dir: number): number {
+    const [dx, dy] = WAYS[dir], c = Math.floor(p.x), r = Math.floor(p.y);
+    return this.at(c + dx * 2, r + dy * 2) === SHUT || !this.blocked(c + dx, r + dy) || this.blocked(c + dx * 2, r + dy * 2) ? -1 : (r + dy * 2) * COLS + c + dx * 2;
+  }
+  private fade(dt: number): void {
+    const { s } = this;
+    for (const q of s.pops) q.t -= dt;
+    for (const q of s.pops) if (q.t <= 0 && s.grid[q.cell] === POP) s.grid[q.cell] = FLOOR;
+    s.pops = s.pops.filter((q) => q.t > 0 && s.grid[q.cell] === POP);
   }
   private free(p: Person, by: number): void {
     p.hang = 0; p.safe = SAFE; p.by = -1;
@@ -332,9 +395,9 @@ export class Sim {
     const broken = new Map<number, number>();
     for (let n = 0; n < due.length; n++) {
       const b = due[n], cell = cellOf(b.x, b.y);
-      const arms = this.arms(cell, b.far);
+      const arms = this.arms(cell, b.far, b.only);
       this.events.push({ e: 'send', x: (cell % COLS) + 0.5, y: Math.floor(cell / COLS) + 0.5, arms, team: b.team, by: b.by });
-      for (const i of this.reach(cell, b.far)) {
+      for (const i of this.reach(cell, b.far, b.only)) {
         if (soft(s.grid[i])) { broken.set(i, b.by); continue; }
         const other = s.bubbles.find((q) => !due.includes(q) && cellOf(q.x, q.y) === i);
         if (other) due.push(other);
@@ -349,13 +412,13 @@ export class Sim {
       this.events.push({ e: 'box', cell: i, was });
       if (was === PHOTO) { s.grid[i] = TORN; continue; }
       s.grid[i] = FLOOR;
-      if (this.rng.next() < this.plan.drop) s.things.push({ cell: i, kind: this.some(), t: s.tick });
+      if (was !== POP && this.rng.next() < this.plan.drop) s.things.push({ cell: i, kind: this.some(), t: s.tick });
     }
     for (const p of s.people) {
       if (p.out || p.hang || p.safe || p.mute) continue;
       const f = s.flames.find((q) => q.cell === cellOf(p.x, p.y));
       if (!f) continue;
-      p.hang = HANG; p.pull = 0; p.by = f.by; p.moving = false;
+      p.hang = HANG; p.ghost = 0; p.pull = 0; p.by = f.by; p.moving = false;
       if (p.mind) { p.mind.path = []; p.mind.wait = 0; }
       this.unload(p);
       this.events.push({ e: 'hung', id: p.id, by: f.by, x: p.x, y: p.y });

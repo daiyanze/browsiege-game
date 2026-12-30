@@ -12,7 +12,7 @@ const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const bundle = await build({ stdin: { contents: "export * from './src/bubbles/sim';export * from './src/bubbles/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Sim, HZ, COLS, ROWS, FLOOR, BOX, PHOTO, TORN, WALL, FOLD, RIGHT, HOME1, HOME2, FUSE, HANG, MUTE, HAUL, ROUND, WINS, PLANS, CAST, hard, lay } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const { Sim, HZ, COLS, ROWS, FLOOR, BOX, PHOTO, TORN, WALL, FOLD, RIGHT, HOME1, HOME2, FUSE, HANG, MUTE, HAUL, COOL, FIRST, POP, SKILLS, ROUND, WINS, PLANS, CAST, hard, lay } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const secs = (n) => Math.ceil(n * HZ) + 1;
 
 /** An empty field on which nobody does anything by themselves: the first is at 5, 5, the rest far off in the corners. */
@@ -104,11 +104,28 @@ if (part('rules')) {
   }
   {
     const kit = (skill, sides = 'four', hero = 'badger') => new Sim({ seed: 3, mode: 'clear', sides, map: 0, level: 1, hero, skill }).s.people;
-    const plain = CAST.every((hero) => kit('', 'four', hero).every((p) => p.more === 1 && p.far === 2 && !p.fast && !p.push && !p.tool));
+    const plain = CAST.every((hero) => kit('', 'four', hero).every((p) => p.more === 1 && p.far === 2 && !p.fast && !p.push && !p.tool && !p.skill));
     check('who one is makes no difference, and without a skill nobody has one', plain);
-    const [m, f, q, u, r, n] = ['more', 'far', 'fast', 'push', 'redo', 'mute'].map((k) => kit(k)[0]);
-    check('one begins with the skill one took, and the others have one too', m.more === 3 && f.far === 4 && q.fast === 1 && u.push && r.tool === 'redo' && n.tool === 'mute' && kit('more').every((p) => p.skill));
-    check('alone nobody begins with "refresh"', kit('redo', 'solo').every((p) => !p.skill) && Array.from({ length: 30 }, (_, seed) => new Sim({ seed, mode: 'clear', sides: 'solo', map: 0, level: 1, hero: 'fox', skill: 'far' }).s.people).flat().every((p) => p.tool !== 'redo'));
+    const [m, f, q, u] = ['more', 'far', 'fast', 'push'].map((k) => kit(k)[0]);
+    check('one begins with the skill one took, and the others have one too', SKILLS.length === 13 && m.more === 3 && f.far === 5 && q.fast > 0 && u.push && kit('more').every((p) => p.skill));
+    check('alone nobody has "refresh"', kit('redo', 'solo').every((p) => !p.skill) && Array.from({ length: 30 }, (_, seed) => new Sim({ seed, mode: 'clear', sides: 'solo', map: 0, level: 1, hero: 'fox', skill: 'far' }).s.people).flat().every((p) => p.skill !== 'redo'));
+  }
+  {
+    // The skills one uses with the button.
+    const take = (skill) => { const f = field(); f.me.skill = skill; return f; };
+    let f = take('undo'); f.go(1, { drop: true }); f.go(2); f.go(1, { use: true });
+    check('"unsend" takes the bubble back', !f.s.bubbles.length && f.me.cool > COOL.undo - 1);
+    f.go(1, { drop: true }); f.go(2); f.go(1, { use: true }); check('and not again until it is there again', f.s.bubbles.length === 1);
+    f = take('step'); f.go(60); f.go(60, { x: 1 }); const x = f.me.x; f.go(1, { use: true }); check('"back" goes to where one was', x > 8 && Math.abs(f.me.x - 5.5) < 0.1, `${x} ${f.me.x}`);
+    f = take('popup'); f.me.dir = 1; f.foe.far = 5; f.put(f.foe, 8, 5); f.go(1, { use: true }, {}, { drop: true }); f.put(f.foe, 12, 9);
+    const stood = f.s.grid[5 * COLS + 6] === POP; f.go(secs(FUSE)); check('"pop-up" stands in the way and takes the message', stood && !f.me.hang && f.s.grid[5 * COLS + 6] === FLOOR && !f.s.things.length);
+    f = take('popup'); f.me.dir = 1; f.go(1, { use: true }); f.go(secs(4)); check('and goes by itself', f.s.grid[5 * COLS + 6] === FLOOR && !f.s.pops.length);
+    f = take('ghost'); f.go(1, { use: true }); const unseen = f.sim.hidden(f.me, f.foe) && !f.sim.hidden(f.me, f.mate); f.go(1, { drop: true }); check('"incognito" until one drops', unseen && !f.sim.hidden(f.me, f.foe));
+    f = take('direct'); f.me.dir = 2; f.go(1, { use: true }); f.put(f.me, 9, 9); const e = f.go(secs(FUSE)).find((q) => q.e === 'send'); check('"direct message" goes one way', e?.arms.join() === '5,0,0,0', `${e?.arms}`);
+    f = take('jump'); f.me.dir = 1; f.go(1, { use: true }); const not = f.me.x === 5.5 && !f.me.cool; f.set(6, 5, WALL); f.go(1, { use: false }); f.go(1, { use: true }); check('"jump" gets over one wall, and only when there is one', not && f.me.x === 7.5);
+    f = take('mute'); f.me.cool = 0; f.go(1, { drop: true }); f.go(secs(FUSE) - 30); f.go(1, { use: true }); f.go(50); check('"do not disturb" as a skill', !f.me.hang);
+    f = take('redo'); f.me.cool = FIRST.redo; f.me.hang = 4; f.go(1, { use: true }); const early = f.me.hang > 0; f.me.cool = 0; f.go(1); f.go(1, { use: true }); check('"refresh" as a skill, but not right away', early && !f.me.hang && f.me.cool > 0);
+    f = take('undo'); f.me.tool = 'mute'; f.go(1, { drop: true }); f.go(2); f.go(1, { use: true }); check('what one found is used first', f.me.mute > 0 && f.s.bubbles.length === 1);
   }
   {
     const { sim, s, me, go } = field(); s.clock = (ROUND + 40) * HZ; me.hits = 1; const e = go(1);
@@ -136,7 +153,7 @@ if (part('rules')) {
     check('and it goes on the same from its written state', JSON.stringify(a.s) === JSON.stringify(copy.s));
     let bad = 0;
     for (const [mode, sides] of [['clear', 'four'], ['clear', 'two'], ['clear', 'solo'], ['haul', 'four'], ['haul', 'two']]) for (let seed = 1; seed < 4; seed++) {
-      const sim = new Sim({ seed, mode, sides, map: -1, level: 1, hero: 'pig', skill: ['', 'more', 'mute'][seed - 1] }, 1);
+      const sim = new Sim({ seed, mode, sides, map: -1, level: 1, hero: 'pig', skill: ['', 'more', 'jump'][seed - 1] }, 1);
       while (sim.s.phase !== 'over' && sim.s.tick < 1500 * HZ) { sim.step(); for (const p of sim.s.people) if (!p.out && hard(sim.at(Math.floor(p.x), Math.floor(p.y)))) bad++; }
       if (sim.s.phase !== 'over') bad++;
     }
@@ -212,7 +229,7 @@ if (part('page')) await Promise.all([
     const [c, page] = await open({ ...devices[device], defaultBrowserType: undefined });
     await page.goto(url); await page.waitForSelector('#start');
     await page.screenshot({ path: `test/out/bubbles-${name}-title.png` });
-    await page.tap('#who'); await page.screenshot({ path: `test/out/bubbles-${name}-choose.png` }); await page.tap('[aria-label="小猪"]'); await page.tap('#skills button:nth-child(2)'); await page.tap('#modes button:nth-child(2)'); await page.tap('#maps button:nth-child(5)'); await page.tap('#start'); await ready(page); await calm(page);
+    await page.tap('#who'); await page.screenshot({ path: `test/out/bubbles-${name}-choose.png` }); await page.tap('[aria-label="小猪"]'); await page.tap('#kit'); await page.screenshot({ path: `test/out/bubbles-${name}-skills.png` }); await page.tap('#skills button:nth-child(2)'); await page.tap('#modes button:nth-child(2)'); await page.tap('#maps button:nth-child(5)'); await page.tap('#start'); await ready(page); await calm(page);
     const cdp = await c.newCDPSession(page);
     const spot = async (b) => { const r = await page.locator(b).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
     const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -265,7 +282,7 @@ if (part('sizes')) {
         return out;
       }, [where, what]));
       await page.touchscreen.tap(width / 2, 4); await see('title', '#title button,#title a');
-      if (await page.locator('#who').isVisible()) { await page.tap('#who'); await see('choosing', '#heroes button'); await page.tap('#heroes button'); }
+      if (await page.locator('#who').isVisible()) { await page.tap('#who'); await see('choosing', '#heroes button'); await page.tap('#heroes button'); await page.tap('#kit'); await see('skills', '#skills button'); if (width === 320 || width === 568 || width === 390) await page.screenshot({ path: `test/out/bubbles-${lang}-${width}-skills.png` }); await page.tap('#skills button:nth-child(12)'); await see('title', '#title button,#title a'); await page.screenshot({ path: `test/out/bubbles-${lang}-${width}-title.png` }); }
       await page.tap('#start'); await ready(page);
       await page.evaluate(() => { bubbles.film(); const p = bubbles.sim.s.people[0]; p.hang = 9; p.tool = ''; p.push = true; bubbles.hud(3); });
       await see('play', '#b-drop,#b-use,#stick,#pause,#line,#strip,#stats');
