@@ -24,7 +24,7 @@ export function drawCar(b: Blocks, c: Car, k: number, dt: number, pose: { x: num
       p(0, 0.5, 0, 0.26, 0.22, 1.1, team); p(0, 0.66, 0.3, 0.3, 0.18, 0.4, WHITE); p(0, 0.66, -0.4, 0.28, 0.1, 0.7, DARK);
       p(0, 0.8, 0.52, 0.1, 0.4, 0.1, STEEL); p(0, 1, 0.48, 0.8, 0.07, 0.09, DARK); p(0, 0.78, 0.72, 0.22, 0.2, 0.1, '#ffe9a8');
       // The little arrow of a shortcut on its tail.
-      p(0, 0.62, -0.88, 0.3, 0.3, 0.06, WHITE); p(0.02, 0.62, -0.92, 0.16, 0.06, 0.04, DARK); p(0.07, 0.66, -0.92, 0.06, 0.16, 0.04, DARK);
+      p(0, 0.62, -0.88, 0.3, 0.3, 0.06, WHITE); p(0.03, 0.62, -0.935, 0.18, 0.06, 0.04, DARK); p(0.09, 0.66, -0.935, 0.06, 0.16, 0.04, DARK);
       p(0.2, 0.3, -0.35, 0.1, 0.1, 0.7, PALE);
       break;
     case 'jeep':
@@ -49,7 +49,8 @@ export function drawCar(b: Blocks, c: Car, k: number, dt: number, pose: { x: num
     case 'tank': {
       for (const x of [-0.92, 0.92]) {
         p(x, 0.42, 0, 0.5, 0.62, 3.3, DARK); p(x, 0.42, 0, 0.48, 0.36, 3.7, DARK);
-        for (let i = 0; i < 8; i++) { const a = (((now * 0.38 + i * 0.45) % 3.6) + 3.6) % 3.6 - 1.8; p(x, 0.745, a, 0.52, 0.05, 0.16, STEEL); }
+        // Each comes out at one end of the track and goes in at the other, bit by bit: one that jumped would flash there.
+        for (let i = 0; i < 8; i++) { const a = (((now * 0.2 + i * 0.44) % 3.52) + 3.52) % 3.52 - 1.76, from = Math.max(-1.63, a - 0.08), to = Math.min(1.63, a + 0.08); if (to > from) p(x, 0.745, (from + to) / 2, 0.52, 0.05, to - from, '#404960'); }
         for (const z of [-1.2, -0.4, 0.4, 1.2]) p(x * 1.27, 0.38, z, 0.05, 0.4, 0.4, STEEL);
       }
       p(0, 0.75, 0, 1.4, 0.55, 3.5, '#9aa5b8'); p(0, 1, -0.1, 2.2, 0.16, 2.9, '#b3bdd2');
@@ -59,7 +60,7 @@ export function drawCar(b: Blocks, c: Car, k: number, dt: number, pose: { x: num
       break;
     }
     case 'heli': {
-      p(0, 0.85, 0.2, 1.3, 1.1, 2.6, WHITE); p(0, 0.75, 1.65, 1.05, 0.75, 0.6, GLASS); p(0, 1.15, 1.35, 1.1, 0.5, 0.5, GLASS);
+      p(0, 0.85, 0.2, 1.3, 1.1, 2.6, WHITE); p(0, 0.75, 1.65, 1.05, 0.75, 0.6, GLASS); p(0, 1.13, 1.35, 1.1, 0.5, 0.5, GLASS);
       p(0, 1.05, -1.9, 0.34, 0.4, 2, WHITE); p(0, 1.55, -2.75, 0.12, 0.9, 0.5, team); p(0, 1.05, -2.75, 0.9, 0.1, 0.4, PALE);
       p(-0.66, 0.85, 0.1, 0.06, 0.34, 2.2, team); p(0.66, 0.85, 0.1, 0.06, 0.34, 2.2, team);
       for (const x of [-0.6, 0.6]) { p(x, 0.06, 0.2, 0.1, 0.1, 2.6, DARK); p(x * 0.9, 0.22, 0.9, 0.08, 0.3, 0.08, STEEL); p(x * 0.9, 0.22, -0.5, 0.08, 0.3, 0.08, STEEL); }
@@ -68,24 +69,24 @@ export function drawCar(b: Blocks, c: Car, k: number, dt: number, pose: { x: num
       // Its rotor is the ring of dots that one waits for.
       const n = 12, lead = Math.floor(now / 1.4) % n;
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, age = (lead - i + n) % n, s = 0.52 - age * 0.024; p(Math.sin(a) * 1.9, 1.9, 0.1 + Math.cos(a) * 1.9, s, 0.08, s, busy ? (['#2a3145', '#3f4a66', '#5b6787', '#7885a3', '#97a3bf', '#aeb8d0'][Math.min(5, age >> 1)]) : '#7885a3', -a); }
-      p(0, 1.88, 0.1, 3.7, 0.04, 0.1, STEEL, now * 0.7); p(0, 1.88, 0.1, 0.1, 0.04, 3.7, STEEL, now * 0.7);
-      p(0.14, 1.55, -2.75, 0.05, 0.8, 0.12, STEEL);
+      p(0, 1.9, 0.1, 3.7, 0.04, 0.1, STEEL, now * 0.7); p(0, 1.9, 0.1, 0.1, 0.03, 3.7, STEEL, now * 0.7);
+      p(0.12, 1.55, -2.75, 0.05, 0.8, 0.12, STEEL);
       break;
     }
     case 'plane': {
       // Two wings that get narrower to the front, and the keel of the fold.
       for (let i = 0; i < 9; i++) { const z = 1.9 - i * 0.46, w = 0.24 + i * 0.27; for (const s of [-1, 1]) p(s * w * 0.5, 0.92 + i * 0.012, z, w, 0.07, 0.47, i % 3 === 2 ? '#e3e9f7' : WHITE); }
       p(0, 0.62, -0.35, 0.12, 0.56, 3.3, PALE); p(0, 0.72, 0.9, 0.12, 0.36, 1.6, PALE);
-      for (const s of [-1, 1]) { p(s * 1.7, 0.99, -1.76, 1, 0.09, 0.4, team); p(s * 0.62, 1.15, -1.72, 0.08, 0.5, 0.5, team); p(s * 0.55, 0.2, -0.7, 0.14, 0.4, 0.4, TYRE); }
-      p(0, 0.2, 1.1, 0.14, 0.4, 0.4, TYRE); p(0, 1.12, 0.35, 0.42, 0.32, 0.8, GLASS); p(0, 1.1, -0.5, 0.42, 0.26, 0.6, DARK);
+      for (const s of [-1, 1]) { p(s * 1.7, 0.99, -1.76, 1, 0.09, 0.4, team); p(s * 0.62, 1.15, -1.72, 0.08, 0.5, 0.5, team); p(s * 0.55, 0.2, -0.7, 0.16, 0.4, 0.4, TYRE); }
+      p(0, 0.2, 1.1, 0.16, 0.4, 0.44, TYRE); p(0, 1.12, 0.35, 0.42, 0.32, 0.8, GLASS); p(0, 1.1, -0.5, 0.42, 0.26, 0.6, DARK);
       p(0, 0.9, -2.15, 0.36, 0.3, 0.12, busy ? '#ffd37a' : DARK);
       break;
     }
     case 'base': {
       for (const x of [-0.92, 0.92]) for (const z of [1.45, -0.55, -1.45]) wheel(x, z, 0.44, 0.3);
-      p(0, 0.62, 0, 1.6, 0.4, 4.1, DARK); p(0, 1.1, -0.65, 1.95, 0.75, 2.8, WHITE); p(0, 1.5, -0.65, 1.8, 0.1, 2.65, PALE);
+      p(0, 0.62, 0.03, 1.6, 0.4, 4.04, DARK); p(0, 1.1, -0.65, 1.95, 0.75, 2.8, WHITE); p(0, 1.5, -0.65, 1.8, 0.1, 2.65, PALE);
       // The cabin, and the lights of a router along the box.
-      p(0, 1.1, 1.45, 1.8, 0.75, 1.1, '#4d5b7c'); p(0, 1.55, 1.3, 1.6, 0.3, 0.8, '#6b7a9e'); p(0, 1.35, 2.01, 1.5, 0.42, 0.06, GLASS); p(0, 0.75, 2.05, 1.5, 0.16, 0.08, team);
+      p(0, 1.1, 1.45, 1.8, 0.75, 1.1, '#4d5b7c'); p(0, 1.55, 1.32, 1.6, 0.3, 0.76, '#6b7a9e'); p(0, 1.35, 2.01, 1.5, 0.42, 0.06, GLASS); p(0, 0.75, 2.06, 1.5, 0.18, 0.08, team);
       for (const x of [-0.99, 0.99]) { p(x, 0.85, -0.65, 0.05, 0.2, 2.7, team); for (let i = 0; i < 5; i++) p(x, 1.22, -1.65 + i * 0.5, 0.05, 0.13, 0.2, busy && Math.floor(now * 0.7 + i * 1.7) % 3 ? '#5dff8f' : i % 2 ? '#ffe14d' : '#8b98b5'); }
       // Its aerials lie folded on the roof.
       for (const x of [-0.6, 0, 0.6]) { p(x, 1.62, -0.6, 0.14, 0.14, 2.5, DARK); p(x, 1.68, -1.75, 0.22, 0.24, 0.24, STEEL); }

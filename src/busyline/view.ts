@@ -26,7 +26,7 @@ const LEAN = 21 / 30;
 const DUST: Record<string, string> = { wall: '#d8d0c0', house: '#cfc7b6', parcel: '#d79a5a', cover: '#ffd21f', button: '#7b4fe0', banner: '#7fb0b8', rubble: '#b3aea3' };
 
 interface Body { hit: number; hurt: number; fall: number; walk: number; x: number; y: number; z: number }
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string; float?: boolean }
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string; float?: boolean; age?: number }
 interface Line { from: [number, number, number]; to: [number, number, number]; color: string; thick: number; t: number; life: number }
 
 export class View {
@@ -429,7 +429,9 @@ export class View {
       q.x += q.vx * this.gap; q.y += q.vy * this.gap; q.z += q.vz * this.gap;
       const low = q.float ? -9 : sim.ground.ground(q.x, q.z) + 0.03;
       if (q.y < low) { q.y = low; q.vx *= 0.8; q.vz *= 0.8; }
-      const k = q.size * Math.min(1, q.t * (q.float ? 1.6 : 4));
+      // Smoke grows out of nothing: a cube that is there at once flashes behind whatever drives.
+      if (q.float) q.age = (q.age ?? 0) + this.gap;
+      const k = q.size * Math.min(1, q.t * (q.float ? 1.6 : 4), q.float ? q.age! / 0.25 : 1);
       bright.put(q.x, q.y * up, q.z, k, k, k, q.color, q.float ? q.t : 0);
     }
     if (!eyes && who.hp > 0 && (who.car < 0 || sim.cars.bare(who))) {

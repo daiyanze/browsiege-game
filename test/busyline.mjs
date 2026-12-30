@@ -112,6 +112,28 @@ if (only !== 'page') {
     check('and everything that can be thrown works', +seen.errorNade.split('/')[0] < 100 && seen.whitePage.includes('true') && seen.mosaic.endsWith('1') && +seen.pinMine.split('/')[0] < 100, JSON.stringify(seen));
   }
   {
+    // Nothing on a car may flicker: no two colours in one plane, and nothing that jumps from one end to the other.
+    const made = await build({ stdin: { contents: "export * from './src/busyline/models';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false, banner: { js: "globalThis.document ??= { documentElement: { lang: 'en', dataset: {} } }; globalThis.location ??= { hash: '' };" } });
+    const { drawCar } = await import('data:text/javascript;base64,' + Buffer.from(made.outputFiles[0].contents).toString('base64'));
+    const parts = (c, dt) => { const out = []; drawCar({ frame() {}, put(x, y, z, w, h, d, color, turn = 0) { if (!turn) out.push({ at: [x, y, z], size: [w, h, d], color }); } }, c, 1, dt, { x: 0, y: 0, z: 0 }); return out; };
+    const car = (kind, pace = 0) => ({ id: Object.keys(CAR).indexOf(kind), kind, team: 0, hp: CAR[kind].hp * 0.7, seats: [0, -1, -1, -1, -1, -1], ground: true, pace, load: 99, yaw: 0, pitch: 0, roll: 0 }), bad = [];
+    for (const kind of Object.keys(CAR)) {
+      const all = parts(car(kind), 0);
+      all.forEach((p, i) => all.slice(i + 1).forEach((q) => { if (p.color !== q.color) for (const n of [0, 1, 2]) for (const e of [-0.5, 0.5]) {
+        if (Math.abs(p.at[n] + e * p.size[n] - q.at[n] - e * q.size[n]) > 0.008) continue;
+        const low = [0, 1, 2].map((m) => Math.max(p.at[m] - p.size[m] / 2, q.at[m] - q.size[m] / 2)), high = [0, 1, 2].map((m) => Math.min(p.at[m] + p.size[m] / 2, q.at[m] + q.size[m] / 2));
+        if ([0, 1, 2].some((m) => m !== n && high[m] - low[m] < 0.02)) continue;
+        // Where another part lies over it, nobody sees it.
+        const mid = [0, 1, 2].map((m) => (m === n ? p.at[n] + e * p.size[n] + Math.sign(e) * 0.02 : (low[m] + high[m]) / 2));
+        if (!all.some((r) => mid.every((v, m) => Math.abs(v - r.at[m]) < r.size[m] / 2))) bad.push(`${kind} ${'xyz'[n]} ${p.color} ${q.color}`);
+      } }));
+    }
+    check('no two parts of a car lie in the same plane', !bad.length, bad.join('; '));
+    let was = null, jump = 0, out = 0;
+    for (let i = 0; i < 400; i++) { const plates = parts(car('tank', 6), 1 / 60).filter((p) => p.size[0] === 0.52), long = plates.reduce((a, p) => a + p.size[2], 0); if (was !== null) jump = Math.max(jump, Math.abs(long - was)); was = long; for (const p of plates) out = Math.max(out, Math.abs(p.at[2]) + p.size[2] / 2); }
+    check('the plates of a track stay on it and come and go bit by bit', was > 1 && jump < 0.15 && out <= 1.65, `${jump} ${out}`);
+  }
+  {
     // Points: who did most of it, who finished it and who showed them get their share, and nobody for their own.
     const { sim, p } = quiet(); for (const id of [0, 1, 2, 8]) enter(sim, id, X + id, Z); p[8].armor = 0; p[8].marked = 5; p[8].spotter = 2;
     sim.hurt(p[8], 60, 0, 'patcher', false); sim.hurt(p[8], 10, 3, 'patcher', false); sim.hurt(p[8], 99, 1, 'patcher', true);
