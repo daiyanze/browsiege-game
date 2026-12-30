@@ -544,6 +544,7 @@ export class NewSpecials {
     const ar = m.area;
     if (f.kind === 'appQuit' && f.t <= 0) {
       f.t = ODD.trap.jump;
+      f.n = (f.n ?? 0) + 1;
       m.g.puff(f.x, f.y - 14, 'smoke', 24, '#e9e2e6', 0.35);
       const to = this.s.spot(ODD.trap.away);
       f.x = to.x;
@@ -556,7 +557,9 @@ export class NewSpecials {
     const mid = Math.atan2(ar.y + ar.h * 0.55 - f.y, ar.x + ar.w / 2 - f.x);
     const edge = Math.min(f.x - ar.x, ar.x + ar.w - f.x, f.y - ar.y - m.top, ar.y + ar.h - f.y);
     const run = a + Math.PI + (edge < 90 ? angDiff(mid, a + Math.PI) * 0.55 : Math.sin(m.t * 1.3 + f.id) * 0.5);
-    const k = d < 260 ? 1 : 0.35;
+    // The button tires with every jump, so that one with nothing but a hammer gets it too.
+    const tired = f.kind === 'appQuit' ? Math.max(ODD.trap.least, 1 - Math.max(0, (f.n ?? 0) - ODD.trap.fresh) * ODD.trap.tire) : 1;
+    const k = (d < 260 ? 1 : 0.35) * tired;
     this.s.go(f, Math.cos(run) * speed * k * dt, Math.sin(run) * speed * k * dt);
   }
 

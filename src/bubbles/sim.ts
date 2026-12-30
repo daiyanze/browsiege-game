@@ -3,7 +3,7 @@
 // chance comes from the seed alone and the state is plain data, so that a host can run it for others later.
 import { Rng } from '../engine';
 import { think, type Mind } from './bots';
-import { BACK, BASE, BELT, CAST, CLOSE, COLS, COOL, DIRECT, EXTRA, FASTER, FIRST, FLAME, FLOOR, FOLD, FUSE, GHOST, HANG, HAUL, HELD, HOME1, HOME2, HZ, ITEMS, LEFT, LINK1, LINK2, MOST, MUTE, ODDS, PHOTO, PLANS, POP, POPS, QUIET, RIGHT, ROUND, ROUNDS, ROWS, SAFE, SHUT, SLIDE, SPIRAL, SKILLS, TORN, TOUCH, WALK, WARN, WINS, hard, isTool, lay, mayTake, soft, type HeroId, type Item, type Mode, type Sides, type Skill, type Tool } from './data';
+import { BACK, BASE, BELT, CAST, CLOSE, COLS, COOL, DIRECT, EXTRA, FASTER, FIRST, FLAME, FLOOR, FOLD, FUSE, GHOST, HANG, HAUL, HELD, HOME1, HOME2, HZ, ITEMS, LEFT, LINK1, LINK2, MATE, MOST, MUTE, ODDS, PHOTO, PLANS, POP, POPS, QUIET, RIGHT, ROUND, ROUNDS, ROWS, SAFE, SHUT, SLIDE, SPIRAL, SKILLS, TORN, TOUCH, WALK, WARN, WINS, hard, isTool, lay, mayTake, soft, type HeroId, type Item, type Mode, type Sides, type Skill, type Tool } from './data';
 
 /** `x` and `y` say where to, both for "whichever way is open". The other two count when they go down. */
 export interface Input { x: number; y: number; drop: boolean; use: boolean }
@@ -67,7 +67,7 @@ export class Sim {
     const people = Array.from({ length: n }, (_, id): Person => ({
       id, hero: id ? others[id - 1] : set.hero, team: solo ? id : id < n / 2 ? 0 : 1, skill: id && own ? this.rng.pick(pool) : own, x: 0, y: 0, dir: 0, walk: 0, moving: false,
       more: 1, far: 2, fast: 0, push: false, tool: '', hang: 0, safe: 0, mute: 0, out: false, gone: -1, cool: 0, ghost: 0, trail: [], by: -1, load: false, pull: 0, linked: false,
-      hits: 0, helps: 0, goods: 0, held: { drop: false, use: false }, mind: id || alone >= 0 ? { level: id ? set.level : alone, wait: 0, path: [], goal: '', act: '' } : null,
+      hits: 0, helps: 0, goods: 0, held: { drop: false, use: false }, mind: id || alone >= 0 ? { level: !id ? alone : solo || id >= n / 2 ? set.level : MATE, wait: 0, path: [], goal: '', act: '' } : null,
     }));
     this.s = { tick: 0, rng: 0, phase: 'count', wait: 3 * HZ, round: 0, wins: new Array(this.teams).fill(0), won: -1, clock: 0, shut: 0, map: 0, next: 0, gift: 0, grid: [], people, bubbles: [], flames: [], things: [], packs: [], pops: [], goods: [0, 0] };
     this.begin();

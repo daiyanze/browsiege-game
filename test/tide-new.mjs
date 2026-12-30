@@ -285,6 +285,10 @@ try {
     r.shut = f.hp === hp;
     t.hit(q, 500, 0);
     r.quit = f.hp === hp - 500;
+    // It runs slower after some jumps, so that a hammer reaches it as well.
+    const pace = (n) => { Object.assign(q, { n, t: 5, x: p.x + 120, y: p.y }); const { x, y } = q; step(1 / 60); return Math.hypot(q.x - x, q.y - y); };
+    const quick = pace(0);
+    r.tires = Math.abs(pace(4) - quick) < quick * 0.1 && pace(9) < quick * 0.3;
     f.hp = 5;
     t.hit(q, 500, 0);
     step(0.1);

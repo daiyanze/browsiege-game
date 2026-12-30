@@ -47,6 +47,8 @@ export type Mode = 'clear' | 'haul';
 export type Sides = 'four' | 'two' | 'solo';
 export const SIDES: Sides[] = ['four', 'two', 'solo'];
 export const LEVELS = ['easy', 'normal', 'hard'] as const;
+/** The level of those on the player's side. The one that is chosen is for the others, or both sides would get better together. */
+export const MATE = 1;
 
 /** What everybody begins with. Who one is makes no difference. */
 export const BASE = { more: 1, far: 2, fast: 0 };
