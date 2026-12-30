@@ -11,7 +11,7 @@ function outside(dir, own = /^$/) {
   const out = [];
   for (const f of files(dir)) for (const [, m] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']*)'/g)) {
     const to = relative('.', join(dirname(f), m));
-    if (!`${to}/`.startsWith(`${dir}/`) && !/^src\/(engine(\/index|\/solid(\/index)?)?|content\/\w+)$/.test(to) && !own.test(to)) out.push(`${f}: ${m}`);
+    if (!`${to}/`.startsWith(`${dir}/`) && !/^src\/(engine(\/index|\/solid(\/index)?)?|content\/[\w-]+)$/.test(to) && !own.test(to)) out.push(`${f}: ${m}`);
   }
   return out;
 }

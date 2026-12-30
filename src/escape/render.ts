@@ -1,5 +1,6 @@
 // Draws a round as seen from above. It only reads the state and keeps for itself what is for the eye alone: sparks,
 // stains, gates sinking into the floor.
+import { drawCoin } from '../content/coin-words';
 import { Camera, FONT, angDiff, fillWindow } from '../engine';
 import { CHUNK, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, type GunPic, propArt, sicken } from './art';
 import { fromShooter, shooterPic } from './arms';
@@ -17,16 +18,8 @@ export const gateDone = (s: State, n: number): number => (n === STAGES.length ? 
 /** How high a grenade is with this much of its time left. */
 export const toss = (t: number): number => Math.sin(Math.PI * Math.min(1, Math.max(0, t / NADE.fuse))) * 46;
 export const traceColor = (gun: string): string => ({ lagGun: '#c4b8ff', shotgun: '#ffe9a8', massMail: '#ffe9a8', cursor: '#3df5ff', firewall: '#ff9a7a', flooder: '#8ff0ff', copyPaste: '#8fb0ff' } as Record<string, string>)[gun] || '#fff7d0';
-/** A byte: a yellow block with a one or a zero on it. Nothing else that lies about is yellow. */
-export function byteIcon(g: CanvasRenderingContext2D, x: number, y: number, z: number, one: boolean): void {
-  const q = z / 8;
-  g.fillStyle = '#5b3a00'; g.fillRect(x - 4 * q, y - 4 * q, 8 * q, 8 * q);
-  g.fillStyle = '#ffd447'; g.fillRect(x - 3 * q, y - 3 * q, 6 * q, 6 * q);
-  g.fillStyle = '#fff3b0'; g.fillRect(x - 3 * q, y - 3 * q, 6 * q, q);
-  g.fillStyle = '#7a4d00';
-  if (one) g.fillRect(x - 0.6 * q, y - 1.6 * q, 1.3 * q, 4 * q);
-  else { g.fillRect(x - 1.5 * q, y - 1.6 * q, 3 * q, 4 * q); g.fillStyle = '#ffd447'; g.fillRect(x - 0.5 * q, y - 0.6 * q, q, 2 * q); }
-}
+/** A byte coin, `z` across, on its way round where it lies in 2D. Nothing else that lies about is yellow. */
+export const byteIcon = (g: CanvasRenderingContext2D, x: number, y: number, z: number, turn = 0): void => drawCoin(g, x, y, z / 2, turn);
 
 export interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string }
 export interface Trace { x: number; y: number; to: [number, number][]; t: number; gun: string; up: number }
@@ -433,7 +426,7 @@ export class Renderer {
     const y = b.oy + (b.y - b.oy) * mix;
     const z = b.n > 10 ? 20 : 14;
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 2, z * 0.5, z * 0.22, 0, 0, TAU); g.fill();
-    byteIcon(g, x, y - z * 0.6 - Math.abs(Math.sin(this.t * 4 + b.id)) * 4, z, b.id % 2 > 0);
+    byteIcon(g, x, y - z * 0.6 - Math.abs(Math.sin(this.t * 4 + b.id)) * 4, z, this.t * 0.6 + b.id * 0.37);
   }
 
   private pickup(kind: string, x: number, y: number, near: boolean): void {
