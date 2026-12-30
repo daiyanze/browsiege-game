@@ -4,9 +4,10 @@ import FACES from 'virtual:faces';
 import { Scene, type Seat } from '../content/betting';
 import { cardFace } from '../content/cards';
 import { CAST, type HeroId } from '../content/cast';
+import { COIN_SVG, COIN_WORDS } from '../content/coin-words';
 import { LookPage, lookOf, type Style } from '../content/table';
 import { SKILLS, STYLES, decide, risk, round, safest, table as wise, type StyleId } from './bots';
-import { buyIn, cashOut } from './purse';
+import { buyIn, cashOut, clear, funds, have, holds, remain } from './purse';
 import { Game, HOUSE, PLAYERS, RANKS, count, rank, suit, view, worth, type Act, type Card, type Hand, type State } from './rules';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
@@ -33,15 +34,16 @@ let helper = last.helper !== false;
 const look = lookOf(last.look);
 sound.muted = last.muted === true;
 let T = WORDS[lang];
-interface Table { s: State; level: number; who: { hero: HeroId; style: StyleId | '' }[] }
+/** `seat` is the number of the seat that was paid for, 0 at the practice table. */
+interface Table { s: State; level: number; seat: number; who: { hero: HeroId; style: StyleId | '' }[] }
 /** A table left behind, if it is whole and I still sit at it. */
 function left(t: unknown): Table | null {
-  const { s, level: l, who: w } = (t ?? {}) as Table, six = (a: unknown) => Array.isArray(a) && a.length === HOUSE.seats, whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+  const { s, level: l, seat: id, who: w } = (t ?? {}) as Table, six = (a: unknown) => Array.isArray(a) && a.length === HOUSE.seats, whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
   try {
-    if (!SKILLS[l] || !six(w) || !w.every((x, i) => CAST.includes(x.hero) && (i && i !== BANK ? STYLES.includes(x.style as StyleId) : x.style === ''))) return null;
+    if (!SKILLS[l] || !whole(id) || !holds(id) || !six(w) || !w.every((x, i) => CAST.includes(x.hero) && (i && i !== BANK ? STYLES.includes(x.style as StyleId) : x.style === ''))) return null;
     if (![s.stacks, s.before, s.bets, s.hands].every(six) || !s.stacks.every(whole) || !s.bets.every(whole) || !Array.isArray(s.shoe) || !Array.isArray(s.bank) || !Array.isArray(s.log) || !['bet', 'play', 'bank', 'end'].includes(s.phase) || s.gone.includes(ME)) return null;
     // A hand takes from the shoe, so an empty one would never end.
-    return s.shoe.length > 20 && s.shoe.every((c) => c >= 0 && c < 52) && s.gone.length < PLAYERS.length - 1 ? { s, level: l, who: w } : null;
+    return s.shoe.length > 20 && s.shoe.every((c) => c >= 0 && c < 52) && s.gone.length < PLAYERS.length - 1 ? { s, level: l, seat: id, who: w } : null;
   } catch { return null; }
 }
 let table = left(last.table);
@@ -51,6 +53,7 @@ const save = () => keep('blackjack', { lang, level, hero, helper, look, muted: s
 let game: Game | null = null;
 let who: Table['who'] = [];
 let skill = 1;
+let seat = 0;
 /** Seconds until the next thing happens. */
 let wait = 0;
 let paused = false;
@@ -100,7 +103,7 @@ const gain = (p: number) => game!.s.stacks[p] - game!.s.before[p];
 function result(p: number): HTMLElement { const n = gain(p); return el('em', n > 0 ? 'plus' : n < 0 ? 'minus' : '', n > 0 ? T.won(num(n)) : n < 0 ? T.lost(num(-n)) : T.even); }
 /** 1 for the one with the most, with what lies on the table. */
 function ranks(): number[] { const g = game!, all = g.left.map((p) => g.whole(p)); return who.map((_, p) => (g.left.includes(p) ? 1 + all.filter((n) => n > g.whole(p)).length : 0)); }
-function badge(p: number, at: number[]): HTMLElement { const g = game!, low = Math.min(...g.left.map((q) => g.whole(q))); return el('u', g.left.length > 1 && g.whole(p) === low ? 'low' : '', String(at[p])); }
+function badge(p: number, at: number[]): HTMLElement { const g = game!, all = g.left.map((q) => g.whole(q)), low = Math.min(...all); return el('u', low < Math.max(...all) && g.whole(p) === low ? 'low' : '', String(at[p])); }
 
 function drawSeats(): void {
   const g = game!, s = g.s, at = ranks(), newest = s.log.at(-1);
@@ -231,7 +234,7 @@ function draw(): void {
 // ---- what I do ------------------------------------------------------------------------------------
 const mine = () => !!game && !paused && !game.s.end && game.s.ask === ME && !$('game').hidden && $('done').hidden;
 const betting = () => mine() && game!.s.phase === 'bet', playing = () => mine() && game!.s.phase === 'play';
-function mineDo(a: Act): void { if (!mine()) return; armed = ''; if (game!.act(ME, a)) { if (a.do === 'bet') usual = a.n; (document.activeElement as HTMLElement | null)?.blur(); after(); save(); } }
+function mineDo(a: Act): void { if (!mine()) return; armed = ''; if (game!.act(ME, a)) { if (a.do === 'bet') usual = a.n; remain(seat, game!.s.stacks[ME]); (document.activeElement as HTMLElement | null)?.blur(); after(); save(); } }
 /** True on the second press. */
 function twice(id: string): boolean { if (armed === id) { armed = ''; return true; } armed = id; sure = SURE; sound.play('tick'); drawActs(); return false; }
 const bet = () => { if (betting()) mineDo({ do: 'bet', n: to }); }, everything = () => { if (betting()) mineDo({ do: 'bet', n: game!.range().most }); };
@@ -288,6 +291,7 @@ function after(): void {
     sound.play(e.all ? 'all' : e.act === 'bet' ? 'chips' : e.act === 'deal' ? 'deal' : e.act === 'stand' ? 'stand' : e.seat === ME && h ? (h.how === 'bust' ? 'bust' : 'full') : e.seat === BANK && e.n > 21 ? 'bust' : 'card');
     wait = (e.act === 'bet' ? PACE.bet : e.act === 'deal' ? PACE.deal : e.seat === BANK ? PACE.bank : PACE.act) * fast;
   }
+  if (s.end) { remain(seat, s.stacks[ME]); save(); }
   if (s.ask === ME) { if (s.phase === 'bet') { const { least, most } = g.range(); to = round(usual || most * 0.1, least, most); } if (e?.seat !== ME) sound.play('turn'); }
   draw();
   perform();
@@ -345,7 +349,22 @@ function show(id: 'title' | 'game'): void {
   paused = false;
   for (const p of ['title', 'game', 'done', 'rules', 'look', 'paused']) $(p).hidden = p !== id;
   document.body.classList.toggle('playing', id === 'game');
-  if (id === 'title') $('resume').hidden = !(table = left(table));
+  if (id === 'title') { $('resume').hidden = !(table = left(table)); buttons(); }
+}
+/** With enough coins the real table comes first, else the practice table. */
+function buttons(): void {
+  const C = COIN_WORDS[lang], n = HOUSE.stack, short = n - funds(), again = !!seat && short <= 0;
+  const pay = (b: HTMLElement, word: string) => { const c = el('span', 'pay'); c.innerHTML = COIN_SVG; c.append(num(n)); b.replaceChildren(el('span', '', word), c); b.title = C.stake(n); };
+  pay($('start'), T.start);
+  $('start').hidden = short > 0;
+  $('practice').textContent = C.practice;
+  $('practice').title = C.practiceHow;
+  $('practice').className = short > 0 ? 'big' : 'plain';
+  const have1 = el('span', 'pay');
+  have1.innerHTML = COIN_SVG;
+  have1.append(C.have(have()));
+  $('coins').replaceChildren(have1, el('span', '', short > 0 ? C.poor(short) : C.practiceHow));
+  if (again) pay($('again'), T.again); else $('again').textContent = seat ? C.practice : T.again;
 }
 function pause(on: boolean): void {
   if (!game || $('game').hidden || !$('done').hidden) return;
@@ -358,27 +377,31 @@ function dealt(): void {
   seen.clear();
   told.hand = '';
   armed = '';
-  table = { s: game!.s, level: skill, who };
+  table = { s: game!.s, level: skill, seat, who };
   save();
   after();
   wait = 0.6;
 }
-function sit(g: Game, names: Table['who'], l: number): void { sound.wake(); game = g; who = names; skill = l; usual = 0; show('game'); }
+function sit(g: Game, names: Table['who'], l: number, id: number): void { sound.wake(); game = g; who = names; skill = l; seat = id; usual = 0; show('game'); }
 function shuffled<X>(all: X[]): X[] {
   const a = [...all];
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-function begin(seed = (Math.random() * 2 ** 31) | 0): void {
-  if (!buyIn()) return;
+function begin(paid = false, seed = (Math.random() * 2 ** 31) | 0): void {
+  // A table that was left is over now, and what was left of it comes back.
+  clear();
+  table = null;
+  const id = paid ? buyIn() : 0;
+  if (paid && !id) { save(); show('title'); return; }
   // Anybody can come, each with one of the ways to bet, and nobody twice.
   const others = shuffled(CAST.filter((h) => h !== hero)), ways = shuffled(STYLES);
-  sit(Game.start(seed), Array.from({ length: HOUSE.seats }, (_, p) => (p === ME ? { hero, style: '' as const } : { hero: others[p], style: p === BANK ? ('' as const) : ways[p % ways.length] })), level);
+  sit(Game.start(seed), Array.from({ length: HOUSE.seats }, (_, p) => (p === ME ? { hero, style: '' as const } : { hero: others[p], style: p === BANK ? ('' as const) : ways[p % ways.length] })), level, id);
   dealt();
 }
 function resume(): void {
   if (!table) return;
-  sit(new Game(table.s), table.who, table.level);
+  sit(new Game(table.s), table.who, table.level, table.seat);
   seen.clear();
   told.hand = '';
   after();
@@ -388,7 +411,9 @@ function finish(): void {
   const g = game!, s = g.s, won = g.place(ME) === 1;
   table = null;
   save();
-  cashOut(s.stacks[ME]);
+  const back = cashOut(seat), C = COIN_WORDS[lang], lines = seat ? [C.back(back.paid), ...(back.over ? [C.over(back.over)] : []), C.have(have())] : [C.free];
+  $('back').replaceChildren(...lines.map((t) => el('div', '', t)));
+  buttons();
   document.body.classList.remove('playing');
   $('result').textContent = won ? T.victory : T.defeat(g.place(ME));
   $('why').textContent = T.about(s.dealt);
@@ -416,6 +441,7 @@ function talk(): void {
   $('pause').setAttribute('aria-label', T.menu);
   $('range').setAttribute('aria-label', T.amount);
   hints();
+  buttons();
   set('m-sound', T.sound, !sound.muted);
   set('m-help', T.helper, helper);
   $('levels').setAttribute('aria-label', T.level);
@@ -470,7 +496,9 @@ $('acts').addEventListener('touchend', (e) => {
   e.preventDefault();
   b.click();
 }, { passive: false });
-$('start').onclick = $('again').onclick = () => begin();
+$('start').onclick = () => begin(true);
+$('practice').onclick = () => begin();
+$('again').onclick = () => begin(!!seat && funds() >= HOUSE.stack);
 $('resume').onclick = resume;
 $('home').onclick = $('m-quit').onclick = () => { save(); game = null; show('title'); };
 $('pause').onclick = () => pause(true);
@@ -508,4 +536,4 @@ talk();
 show('title');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { blackjack: { begin, get game() { return game; }, get paused() { return paused; }, get to() { return to; }, Game, HOUSE, sit(g: Game, names: Table['who'], l = 1) { sit(g, names, l); dealt(); }, redraw: after, scene, look, dress, hurry() { wait = 0; }, film: () => loop.stop(), frame: tick } });
+Object.assign(window, { blackjack: { begin, get game() { return game; }, get paused() { return paused; }, get to() { return to; }, get seat() { return seat; }, Game, HOUSE, sit(g: Game, names: Table['who'], l = 1, id = 0) { sit(g, names, l, id); dealt(); }, redraw: after, scene, look, dress, hurry() { wait = 0; }, film: () => loop.stop(), frame: tick } });
