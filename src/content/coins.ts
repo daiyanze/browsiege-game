@@ -15,8 +15,8 @@ const OLD = 'exit404-bytes';
 
 /** Cookies on a table: how many were brought, and how many are left. The id tells one round from the next. */
 export interface Seat { id: number; put: number; left: number }
-/** `net`: won and lost at the cookie tables on `day`. */
-interface Purse { n: number; day: string; net: number; next: number; seats: Record<string, Seat> }
+/** `n` coins and `c` cookies. `net`: won and lost at the cookie tables on `day`. */
+interface Purse { n: number; c: number; day: string; net: number; next: number; seats: Record<string, Seat> }
 
 /** Where the browser keeps nothing, the purse lasts until the page is closed. */
 let memo: string | null = null;
@@ -31,20 +31,20 @@ function open(): Purse {
   if (!v || typeof v !== 'object' || whole(v.n) === null) {
     const old = get(OLD);
     const n = old !== null && /^\d+$/.test(old) ? whole(+old) : null;
-    const p: Purse = { n: n ?? FIRST_COINS, day: '', net: 0, next: 1, seats: {} };
+    const p: Purse = { n: n ?? FIRST_COINS, c: 0, day: '', net: 0, next: 1, seats: {} };
     save(p);
     return p;
   }
   const seats: Purse['seats'] = {};
   for (const [game, s] of Object.entries(v.seats ?? {})) if (s && whole(s.id) !== null && whole(s.put) !== null && whole(s.left) !== null) seats[game] = { id: s.id, put: s.put, left: s.left };
   const same = v.day === today();
-  return { n: v.n!, day: same ? v.day! : '', net: same ? whole(v.net, -Number.MAX_SAFE_INTEGER) ?? 0 : 0, next: whole(v.next) ?? 1, seats };
+  return { n: v.n!, c: whole(v.c) ?? 0, day: same ? v.day! : '', net: same ? whole(v.net, -Number.MAX_SAFE_INTEGER) ?? 0 : 0, next: whole(v.next) ?? 1, seats };
 }
-const heard = new Set<(n: number) => void>();
+const heard = new Set<(coins: number, cookies: number) => void>();
 function save(p: Purse): void {
   memo = JSON.stringify(p);
   try { localStorage.setItem(KEY, memo); } catch { /* Remembered, then. */ }
-  for (const f of heard) f(p.n);
+  for (const f of heard) f(p.n, p.c);
 }
 
 /** How many coins there are. */
@@ -62,38 +62,65 @@ export function spend(n: number): boolean {
   if (n) { p.n -= n; save(p); }
   return true;
 }
-/** Tells whenever the number of coins may have changed, here or in another tab or frame. Returns what ends it. */
-export function watchCoins(f: (n: number) => void): () => void {
-  const other = (e: StorageEvent) => { if (e.key === KEY || e.key === null) f(coins()); };
+/** Tells whenever the number of coins or cookies may have changed, here or in another tab or frame. Returns what ends it. */
+export function watchCoins(f: (coins: number, cookies: number) => void): () => void {
+  const other = (e: StorageEvent) => { if (e.key === KEY || e.key === null) { const p = open(); f(p.n, p.c); } };
   heard.add(f);
   if (typeof addEventListener === 'function') addEventListener('storage', other);
   return () => { heard.delete(f); if (typeof removeEventListener === 'function') removeEventListener('storage', other); };
 }
 
-// ---- cookie tables: one coin is one cookie -----------------------------------------------------------
+// ---- the exchange: one coin is one cookie, both ways ---------------------------------------------------
+
+/** How many cookies the player has, those on a table not counted. */
+export const cookies = (): number => open().c;
+/** Changes coins into cookies, or changes nothing and says no. */
+export const toCookies = (n: number): boolean => change(n, 1);
+/** Changes cookies into coins, or changes nothing and says no. The limit of the day was already kept when they were won. */
+export const toCoins = (n: number): boolean => change(n, -1);
+function change(n: number, way: 1 | -1): boolean {
+  const p = open();
+  if (whole(n, 1) === null || (way > 0 ? p.n : p.c) < n) return false;
+  p.n -= way * n;
+  p.c += way * n;
+  save(p);
+  return true;
+}
+
+// ---- cookie tables -----------------------------------------------------------------------------------
 // A round that nobody came back to is never lost: what was left of it is paid out before the next one, or by leave().
 
-/** Changes coins into cookies for one round. null: not enough coins, nothing has changed, offer the practice table. */
-export function sitDown(game: string, cookies: number): Seat | null {
+/** How many coins sitDown() would change because the cookies do not reach. null: coins and cookies together do not reach either. */
+export function topUp(game: string, need: number): number | null {
+  const p = open(), had = p.c + (p.seats[game]?.left ?? 0), more = Math.max(0, need - had);
+  return more > p.n ? null : more;
+}
+/**
+ * Brings cookies to a table for one round. Where they do not reach, coins are changed for the rest: say so first, with topUp().
+ * null: not enough of both, nothing was taken, offer the practice table.
+ */
+export function sitDown(game: string, need: number): Seat | null {
   leave(game);
   const p = open();
-  if (whole(cookies, 1) === null || p.n < cookies) return null;
-  p.n -= cookies;
-  const s = (p.seats[game] = { id: p.next++, put: cookies, left: cookies });
+  if (whole(need, 1) === null || p.c + p.n < need) return null;
+  const own = Math.min(p.c, need);
+  p.c -= own;
+  p.n -= need - own;
+  const s = (p.seats[game] = { id: p.next++, put: need, left: need });
   save(p);
   return s;
 }
 /** The round that is still on the table. A game that goes on with a kept round compares the id with the one it kept. */
 export const seatAt = (game: string): Seat | null => open().seats[game] ?? null;
 /** How many cookies the player has now. To be called after every hand or spin, between bets. */
-export function setLeft(game: string, id: number, cookies: number): void {
+export function setLeft(game: string, id: number, left: number): void {
   const p = open(), s = p.seats[game];
-  if (!s || s.id !== id || whole(cookies) === null) return;
-  s.left = cookies;
+  if (!s || s.id !== id || whole(left) === null) return;
+  s.left = left;
   save(p);
 }
 /**
- * Changes the cookies that are left back into coins and ends the round. `paid` is what came back, `over` what was won beyond
+ * Ends the round and puts the cookies that are left with the player's own. `paid` is what came back, `over` what was won beyond
  * the limit of the day and only counts as a result. A second call finds nothing and pays nothing.
  */
 export function leave(game: string, id?: number): { paid: number; over: number } {
@@ -102,7 +129,7 @@ export function leave(game: string, id?: number): { paid: number; over: number }
   const over = Math.max(0, s.left - s.put - Math.max(0, DAY_LIMIT - p.net));
   const paid = s.left - over;
   delete p.seats[game];
-  p.n += paid;
+  p.c += paid;
   p.day = today();
   p.net += paid - s.put;
   save(p);
