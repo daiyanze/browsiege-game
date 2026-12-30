@@ -1,4 +1,4 @@
-// The lobby for `node build.mjs --lobby`: its page, and in games/ every game as it is on the website, each page with
+// The lobby for `bun build.mjs --lobby`: its page, and in games/ every game as it is on the website, each page with
 // lobby/src/inside.ts in front. Paths are from the top of the repository.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

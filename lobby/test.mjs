@@ -1,4 +1,4 @@
-// node lobby/test.mjs, after `node build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
+// bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
 // back. `look`, `title`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, so
 // that several can run side by side. `together` also goes through the pairing service itself if MEET names one that is running.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';

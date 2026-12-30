@@ -1,6 +1,6 @@
 // Draws the heroes of the side-scrolling shooter without their own weapons, so that they can hold
 // a gun: standing, four steps of a run, crouching, in the air, throwing and lying down.
-//   node tools/run/draw.mjs [folder for a contact sheet]
+//   bun tools/run/draw.mjs [folder for a contact sheet]
 // Needs Playwright. The frames are kept in assets/run, so a build doesn't.
 // The gun and the arm that holds it are drawn by the game, which turns them where the player aims.
 import { mkdirSync, writeFileSync } from 'node:fs';

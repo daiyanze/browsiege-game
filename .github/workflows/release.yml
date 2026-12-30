@@ -21,18 +21,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 2, persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: package.json }
       - id: check
-        run: node tools/release.mjs check
+        run: bun tools/release.mjs check
         env: { GH_TOKEN: '${{ github.token }}' }
       - if: steps.check.outputs.go == 'true'
         uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - if: steps.check.outputs.go == 'true'
-        run: npm ci && (cd app && npm ci) && npx tsc --noEmit && node build.mjs
+        run: bun install --frozen-lockfile && (cd app && bun install --frozen-lockfile) && bunx tsc --noEmit && bun build.mjs
       - if: steps.check.outputs.go == 'true'
-        run: node tools/release.mjs apk && node tools/release.mjs pack
+        run: bun tools/release.mjs apk && bun tools/release.mjs pack
         env: { ANDROID_SIGNING: '${{ secrets.ANDROID_SIGNING }}' }
       - if: steps.check.outputs.go == 'true'
         uses: actions/upload-artifact@v4
@@ -43,7 +43,7 @@ jobs:
         working-directory: app
         run: |
           sh test/build.sh
-          APP_TEST=1 APP_KEY=test/keys/update-public.pem npx cap sync android
+          APP_TEST=1 APP_KEY=test/keys/update-public.pem bunx --bun cap sync android
           cd android && APP_VERSION=0.1.0 ./gradlew --no-daemon -q assembleRelease
       - if: steps.check.outputs.go == 'true'
         name: Room and KVM for the emulator
@@ -71,7 +71,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: pictures, path: /tmp/out, retention-days: 7, if-no-files-found: ignore }
       - if: steps.check.outputs.go == 'true' && github.ref == 'refs/heads/main'
-        run: node tools/release.mjs publish
+        run: bun tools/release.mjs publish
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}

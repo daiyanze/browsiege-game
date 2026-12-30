@@ -1,6 +1,7 @@
 // How strong each animal is: the toughest foes against which a sound team built around it still wins.
-// node tools/siege/kinds.mjs [kinds, comma separated, default all] [levels, default 1,3,7,8]
+// bun tools/siege/kinds.mjs [kinds, comma separated, default all] [levels, default 1,3,7,8]
 import { build } from 'esbuild';
+import { tell } from '../auto/tell.mjs';
 const res = await build({ stdin: { contents: "export * from './src/siege/sim';export * from './src/siege/bots';export * from './src/siege/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bot, LEVELS, KINDS, withKind } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const kinds = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : KINDS;
@@ -18,6 +19,7 @@ function play(map, kind, hard) {
   return sim;
 }
 const HARD = [0.6, 0.8, 1, 1.25, 1.55, 1.9];
+const scores = {};
 for (const kind of kinds) {
   const out = maps.map((map) => {
     let best = 0;
@@ -25,5 +27,7 @@ for (const kind of kinds) {
     for (const h of HARD) { const { s } = play(map, kind, h); if (s.phase === 'won') { best++; } if (h === 1) { const all = s.pets.reduce((n, p) => n + p.kills, 0); own = s.pets.filter((p) => p.kind === kind).reduce((n, p) => n + p.kills, 0) / all; } }
     return `${best}/6 (${Math.round(own * 100)}%)`;
   });
+  scores[kind] = out.reduce((n, o) => n + +o[0], 0);
   console.log(kind.padEnd(10), out.reduce((n, o) => n + +o[0], 0), '', out.join('  '));
 }
+tell({ scores });

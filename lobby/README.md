@@ -2,8 +2,8 @@
 
 一个一直开着的页面。先是标题画面（进入大厅、全部游戏、Mod、设置、退出）；进大厅前选单人或多人；大厅是室内的游乐场，玩家当一个动物走来走去，走到哪款游戏的地盘就能玩哪款。游戏在里面的框里打开，玩完回到原来站的地方。多人时房间由这个页面拿着，换游戏不用重新进房间。现在能一起逛大厅，游戏本身还不能一起玩。还没有取代官网的选游戏页和 App 首页。
 
-- 构建：在仓库根目录跑 `node build.mjs --lobby`，生成 `dist-lobby/`，里面是完整的网站文件夹。
-- 测试：`node lobby/test.mjs`，加 `look`（五种语言、九种屏幕放得下）、`title`（标题、设置、名字、Mod）、`walk`（在场地里走动）、`hands`（列表：触屏、键盘、手柄）、`together`（多人）或 `games`（每款进出）只跑一部分。`look 0 3`、`games 0 7` 只跑其中几种，可以同时开几个。`together` 前面写 `MEET=http://127.0.0.1:8799` 会再用真的配对服务跑一遍（引擎仓库 `services/meet` 里 `bun run dev`）。
+- 构建：在仓库根目录跑 `bun build.mjs --lobby`，生成 `dist-lobby/`，里面是完整的网站文件夹。
+- 测试：`bun lobby/test.mjs`，加 `look`（五种语言、九种屏幕放得下）、`title`（标题、设置、名字、Mod）、`walk`（在场地里走动）、`hands`（列表：触屏、键盘、手柄）、`together`（多人）或 `games`（每款进出）只跑一部分。`look 0 3`、`games 0 7` 只跑其中几种，可以同时开几个。`together` 前面写 `MEET=http://127.0.0.1:8799` 会再用真的配对服务跑一遍（引擎仓库 `services/meet` 里 `bun run dev`）。
 - 加游戏：在 `games.json` 加一条，在根目录 `build.mjs` 的 `--lobby` 那里加上它的构建函数，把五种语言的封面（640×386 的 webp）放进 `art/`。名字、颜色、介绍先读 `app/games.json`，那里没有的才写在 `games.json`。游戏里有大厅的角色的话，再加进 `src/heroes.ts` 和 `build.mjs` 的 `WHO`。最后在场地里给它一块地：`src/hall/plan.ts` 的 `PLACES` 加位置，`build.ts` 的 `PROPS` 摆东西，要动的写在 `hall.ts` 的 `moving`。
 - 加角色：重写 `cast.json`（和“弹窗潮”的名单同序），再跑 `python3 lobby/sheet.py` 重做 `art/cast.webp`。
 - 配对服务：构建时写 `MEET_URL=https://…`，部署方法见引擎仓库 `services/meet/README.md`。不写的话，“多人”只能在同一个浏览器的几个标签页之间用，给试玩看的。

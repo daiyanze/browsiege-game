@@ -1,5 +1,5 @@
 // "占线": its rules, its computer's players, and the page in a real browser.
-//   node test/busyline.mjs [rules|page]     (the page needs dist-busyline: node build.mjs --busyline)
+//   bun test/busyline.mjs [rules|page]     (the page needs dist-busyline: bun build.mjs --busyline)
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 

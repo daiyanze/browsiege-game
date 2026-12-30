@@ -191,7 +191,8 @@ export const QUEUE = 24;
 // ---- money ------------------------------------------------------------------------------------------------------------
 export const START = { bytes: 260, band: 40, threads: 1, ram: 11 };
 export const INCOME = 14;
-export const THREAD = { cost: 50, most: 10 };
+/** Each thread costs more than the last, so that earning more is not always the best thing to buy. */
+export const THREAD = { most: 10, bytes: (n: number) => 40 + 20 * n };
 /** Bandwidth a second of one thread, and how much each boost adds. */
 export const RATE = 0.38;
 export const BOOST = { add: 0.05, most: 12, bytes: (n: number) => 50 + 20 * n, band: (n: number) => 20 + 10 * n };
