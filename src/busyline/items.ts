@@ -61,6 +61,7 @@ export class Items {
     const { s } = this.sim, own = s.packs.filter((q) => q.by === o.id).at(-1);
     if (own) s.packs.splice(s.packs.indexOf(own), 1);
     this.sim.events.push({ t: 'up', id: o.id, by: by.id });
+    this.sim.give(by.id, 'up', 1, o.id);
   }
 
   // ---- those who are down, and what they leave ------------------------------------------------------
@@ -184,13 +185,14 @@ export class Items {
     if (p.rush > 0) p.rush = Math.max(0, p.rush - DT);
     p.stock += DT;
     if (p.stock < RULES.supply) return;
-    const give = (from: { left: number } | null, box = !!from): boolean => {
+    const give = (from: { left: number; by?: number } | null, box = !!from): boolean => {
       const need = this.lacks(p, from ? from.left : Infinity, box);
       if (!need) return false;
       need.give();
       if (from) from.left -= need.cost;
       p.stock = 0;
       this.sim.events.push({ t: 'got', id: p.id });
+      if (from && from.by !== undefined && from.by !== p.id) this.sim.give(from.by, 'supply', 1, p.id);
       return true;
     };
     if (inside(HOME[p.team], p.x, p.z)) { give(null); return; }
@@ -236,6 +238,7 @@ export class Items {
     if ((p.eyeT += DT * 3) < (p.glass ? ITEM.glass.secs : ITEM.glass.scope)) return;
     const what = best >= 0 ? s.people[best] : s.cars[-2 - best], fresh = what.marked <= 0;
     what.marked = ITEM.glass.shows;
+    if (best >= 0) s.people[best].spotter = p.id;
     p.eyeT = 0;
     if (fresh) sim.events.push({ t: 'marked', id: best >= 0 ? best : -2 - best, by: p.id, car: best < 0 });
   }

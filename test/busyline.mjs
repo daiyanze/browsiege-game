@@ -98,7 +98,9 @@ if (only !== 'page') {
       run(3, (i) => ({ 0: { ...idle(Math.PI / 2), pitch: -0.15, slot, zoom: !!GUNS[main].blind, fire: i % 20 < 14 } }));
       if (p[8].hp === 100 || p[0].ammo[main].mag === GUNS[main].mag) dead.push(main);
     }
-    check('every gun of the unpacking shoots', !dead.length && MAINS.length + PISTOLS.length === 22, dead.join(' ') || MAINS.length + PISTOLS.length);
+    const shelves = JOBS.map((j) => MAINS.filter((g) => GUNS[g].shelf === SHELF[j]).length);
+    check('every job has at least four guns of its own', shelves.every((n) => n >= 4), shelves.join(' '));
+    check('every gun shoots', !dead.length && MAINS.length + PISTOLS.length === 27, dead.join(' ') || MAINS.length + PISTOLS.length);
     const seen = {};
     for (const toss of TOSSES) {
       const { sim, run, p } = quiet();
@@ -108,6 +110,13 @@ if (only !== 'page') {
       seen[toss] = `${o.hp}/${o.white > 0 || ev.some((e) => e.t === 'white')}/${sim.s.clouds.length}`;
     }
     check('and everything that can be thrown works', +seen.errorNade.split('/')[0] < 100 && seen.whitePage.includes('true') && seen.mosaic.endsWith('1') && +seen.pinMine.split('/')[0] < 100, JSON.stringify(seen));
+  }
+  {
+    // Points: who did most of it, who finished it and who showed them get their share, and nobody for their own.
+    const { sim, p } = quiet(); for (const id of [0, 1, 2, 8]) enter(sim, id, X + id, Z); p[8].armor = 0; p[8].marked = 5; p[8].spotter = 2;
+    sim.hurt(p[8], 60, 0, 'patcher', false); sim.hurt(p[8], 10, 3, 'patcher', false); sim.hurt(p[8], 99, 1, 'patcher', true);
+    check('the kill, the shot to the head, the assist and the spotting give points', p[1].score === 125 && p[1].kills === 1 && p[0].score === 50 && p[0].assists === 1 && p[2].score === 25 && p[3].assists === 0, [0, 1, 2, 3].map((n) => p[n].score).join(' '));
+    sim.hurt(p[2], 99, 1, 'errorNade', false); sim.hurt(p[2], 99, 1, 'errorNade', false); check('hurting the own team gives none', p[1].score === 125 && p[1].kills === 1);
   }
   {
     // The five jobs.
@@ -280,7 +289,7 @@ if (only !== 'rules') {
   await page.click('[data-look=eyes]');
   await until(() => !document.getElementById('enter').disabled);
   await page.click('#kit-job button:nth-child(4)'); await page.click('#kit-main button:nth-child(5)'); await page.click('#kit-more button:nth-child(4)');
-  check('the panel to choose from is there', await page.isVisible('#deploy') && await page.locator('.kit button').count() === 35 && await page.locator('#kit-job button').count() === 5, await page.locator('.kit button').count());
+  check('the panel to choose from is there', await page.isVisible('#deploy') && await page.locator('.kit button').count() === 40 && await page.locator('#kit-job button').count() === 5, await page.locator('.kit button').count());
   await page.keyboard.press('Space');
   await until(() => window.busyline.sim.s.people[0].hp > 0);
   check('one comes in with what was chosen', await get(() => { const { kit } = window.busyline.sim.s.people[0]; return kit.main === 'refresher' && kit.toss === 'pinMine'; }) && !await page.isVisible('#deploy'));
@@ -302,6 +311,13 @@ if (only !== 'rules') {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tow.png` });
   await page.keyboard.up('KeyE'); check('holding E drags, letting go stops it', towed && await until(() => window.busyline.sim.s.people[0].tow < 0).then(() => true, () => false) && await get(() => window.busyline.sim.s.packs.length === 1));
   await page.keyboard.press('KeyE'); check('a tap takes the pack', await until(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.length && /换成了医疗兵/.test(document.getElementById('big').textContent)).then(() => true, () => false));
+  // What one gets for a kill stands under the cross, and the table goes by it.
+  await get(() => { const { sim, bots } = window.busyline, foes = sim.s.people.filter((o) => o.team && o.car < 0).slice(0, 2); foes.forEach((o) => Object.assign(o, { hp: 10, back: 0, safe: 0, armor: 0 })); let once = true; const f = sim.step; sim.step = function (all) { f.call(this, all); if (once) { once = false; foes.forEach((o, n) => this.hurt(o, 99, 0, 'patcher', n === 1)); } }; });
+  check('a kill shows under the cross, a shot to the head with a skull', await until(() => !document.getElementById('gains').hidden && document.querySelectorAll('#gain canvas').length === 2 && /爆头.*\+225/.test(document.getElementById('gained').textContent)).then(() => true, () => false), await page.textContent('#gained'));
+  const low = await get(() => { const a = document.getElementById('gains').getBoundingClientRect(); return [a.top - innerHeight / 2, a.height, a.width]; }); check('and keeps out of the way', low[0] > 20 && low[1] < 50 && low[2] < 260, low.join(' '));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/gains.png` });
+  await page.keyboard.down('Tab'); await page.waitForTimeout(300); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/table.png` });
+  check('the table goes by points', await get(() => { const all = [...document.querySelectorAll('#score tr')].slice(1).map((r) => +r.children[1].textContent); return all.length > 2 && all[0] >= 225 && all.every((n, i) => !i || n <= all[i - 1]); })); await page.keyboard.up('Tab');
   // Down and dragged, one reads by whom.
   await get(() => { const { sim, bots } = window.busyline, [p, q] = sim.s.people; q.hp = 100; q.down = 0; p.safe = 0; sim.hurt(p, 999, -1, 'errorNade', false); bots.think = () => ({ 1: { mx: 0, mz: 0, yaw: 0, pitch: 0, use: true } }); });
   check('dragged, one reads by whom', await until(() => /正在把你拖走/.test(document.getElementById('rescue').textContent)).then(() => true, () => false));
@@ -388,11 +404,13 @@ if (only !== 'rules') {
         const round = (q) => Math.abs(q.width - q.height) < 1 && q.width > 45;
         for (const [m, q] of all.slice(i + 1)) if (round(r) && round(q) ? Math.hypot(r.left + r.width / 2 - q.left - q.width / 2, r.top + r.height / 2 - q.top - q.height / 2) < (r.width + q.width) / 2 : r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) out.push(`${n}+${m}`);
       });
-      return out;
+      return out.filter((o) => !/^(top\+score|score\+top)$/.test(o)); // the button for the ranking is the score itself
   };
   for (const [w, h] of [[844, 390], [667, 375], [390, 844], [360, 640]]) {
     await phone.setViewportSize({ width: w, height: h }); await phone.waitForTimeout(150);
     const bad = await ask(places);
+    await put(9, ...await spot('score')); await phone.waitForTimeout(250); const ranks = await ask(() => { const e = document.getElementById('score'), r = e.getBoundingClientRect(); return !e.hidden && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && e.scrollWidth <= e.clientWidth; }); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-table-${w}.png` }); await lift(9); await phone.waitForTimeout(150);
+    check(`a finger on the score shows the ranking until it lets go, at ${w} by ${h}`, ranks && await phone.isHidden('#score'));
     check(`everything has its place at ${w} by ${h}`, !bad.length, bad.join(' '));
   }
   await phone.setViewportSize({ width: 844, height: 390 }); await phone.waitForTimeout(150);
@@ -425,9 +443,11 @@ if (only !== 'rules') {
   await tap('flip');
   await ask(() => { const { sim, bots } = window.busyline, [p, q] = sim.s.people; window.thinks = bots.think; bots.think = () => ({}); p.hp = 100; for (const o of sim.s.people) if (o.team && o.car < 0) o.x = 150; for (const c of sim.s.cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 6) c.z += 12; if (q.car >= 0) sim.cars.leave(q); sim.s.packs = []; Object.assign(q, { hp: 100, down: 0, safe: 0, x: p.x + 0.9, z: p.z, y: p.y }); q.kit = { ...q.kit, job: 'medic', main: 'spread' }; q.ammo = { ...q.ammo, spread: { mag: 1, spare: 2 } }; sim.hurt(q, 999, -1, 'errorNade', false); });
   await phone.waitForTimeout(300); check('the button says that one can take a pack', await phone.textContent('#pad [data-b="use"]') === '捡包', await phone.textContent('#pad [data-b="use"]'));
+  await ask(() => { const { sim } = window.busyline, o = sim.s.people.find((q) => q.team && q.car < 0), f = sim.step; Object.assign(o, { hp: 10, back: 0, safe: 0, armor: 0 }); let once = true; sim.step = function (all) { f.call(this, all); if (once) { once = false; this.hurt(o, 99, 0, 'patcher', true); } }; });
+  check('what a kill gives shows under the cross on a phone, clear of the buttons', await wait(() => !document.getElementById('gains').hidden) && await ask(() => { const a = document.getElementById('gains').getBoundingClientRect(); return a.top > innerHeight / 2 + 10 && a.left > 0 && a.right < innerWidth && [...document.querySelectorAll('#pad [data-b]')].every((b) => { const r = b.getBoundingClientRect(); return !r.width || r.right < a.left || r.left > a.right || r.bottom < a.top || r.top > a.bottom; }); }));
   const [ux, uy] = await spot('use'); await put(4, ux, uy); check('held, it drags', await wait(() => window.busyline.sim.s.people[0].tow === 1)); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-tow.png` }); await phone.waitForTimeout(300); await lift(4);
-  check('and lets go with the thumb', await wait(() => window.busyline.sim.s.people[0].tow < 0) && await ask(() => window.busyline.sim.s.packs.length === 1), await ask(() => JSON.stringify([window.busyline.sim.s.packs.map((q) => [q.by, q.t]), window.busyline.sim.s.people[0].tow, window.busyline.sim.s.people[0].hp])));
-  await tap('use'); check('tapped, it takes the pack', await wait(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.length));
+  check('and lets go with the thumb', await wait(() => window.busyline.sim.s.people[0].tow < 0) && await ask(() => window.busyline.sim.s.packs.filter((q) => q.by === 1).length === 1), await ask(() => JSON.stringify([window.busyline.sim.s.packs.map((q) => [q.by, q.t]), window.busyline.sim.s.people[0].tow, window.busyline.sim.s.people[0].hp])));
+  await tap('use'); check('tapped, it takes the pack', await wait(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.some((q) => q.by === 1)));
   await ask(() => { window.busyline.bots.think = window.thinks; });
   await ask(() => { const { sim } = window.busyline, [p] = sim.s.people, c = sim.s.cars.find((o) => o.team === 0 && o.kind === 'heli'); for (const id of c.seats) if (id >= 0) sim.cars.leave(sim.s.people[id]); c.hp = 520; Object.assign(p, { x: c.x + 1.6, z: c.z, y: c.y, vx: 0, vz: 0 }); window.ours = c.id; });
   await phone.waitForTimeout(200); await tap('use');

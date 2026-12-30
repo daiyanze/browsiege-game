@@ -2,11 +2,11 @@
 // for the belt. Those of the weapons come from the unpacking.
 import { Rect, armPic, rectPic } from '../content/arms';
 import { picOf } from '../unpack/arsenal';
-import type { Arm, CarKind, GunId, Item } from './data';
+import type { Arm, CarKind, Item, NewGun, Owned } from './data';
 
 const DARK = '#3b4358', STEEL = '#8a93a6', PALE = '#c9d2e6', WHITE = '#ffffff', TYRE = '#262d40', GLASS = '#7fd6e0', GOLD = '#ffe14d', ORANGE = '#ff9a3d', LEAF = '#6f8f78', TAPE = '#f3e3bd', BOX = '#c8a56a';
 const wheel = (x: number, y: number, r = 3): Rect[] => [[TYRE, x - r, y - r + 1, r * 2, r * 2 - 2], [TYRE, x - r + 1, y - r, r * 2 - 2, r * 2], [PALE, x - 1, y - 1, 2, 2]];
-const ART: Record<CarKind | Item | 'topGun' | 'autoGun' | 'cannon' | 'missile' | 'planeGun' | 'bomb' | 'ram' | 'wreck' | 'fall' | 'rubble', { w: number; h: number; rects: Rect[] }> = {
+const ART: Record<CarKind | Item | NewGun | 'skull' | 'down' | 'topGun' | 'autoGun' | 'cannon' | 'missile' | 'planeGun' | 'bomb' | 'ram' | 'wreck' | 'fall' | 'rubble', { w: number; h: number; rects: Rect[] }> = {
   bike: { w: 28, h: 17, rects: [...wheel(6, 12, 4), ...wheel(22, 12, 4), [STEEL, 7, 8, 13, 3], [WHITE, 11, 5, 7, 4], [DARK, 4, 6, 8, 2], [DARK, 18, 2, 5, 1], [STEEL, 19, 3, 2, 5], [GOLD, 22, 5, 2, 2]] },
   jeep: { w: 34, h: 18, rects: [[LEAF, 2, 8, 30, 5], ['#8fb09a', 2, 8, 30, 1], [GLASS, 20, 3, 2, 5], [DARK, 9, 5, 3, 4], [STEEL, 6, 1, 1, 8], [DARK, 5, 1, 9, 2], [GOLD, 24, 8, 4, 6], ...wheel(8, 14), ...wheel(26, 14)] },
   apc: { w: 38, h: 19, rects: [[BOX, 2, 6, 33, 7], ['#dcbb80', 3, 4, 27, 3], [TAPE, 15, 4, 4, 9], ['#5dff8f', 4, 9, 10, 2], [DARK, 14, 9, 16, 2], [DARK, 18, 1, 6, 3], [DARK, 24, 2, 11, 1], ...wheel(6, 15), ...wheel(14, 15), ...wheel(23, 15), ...wheel(31, 15)] },
@@ -21,6 +21,19 @@ const ART: Record<CarKind | Item | 'topGun' | 'autoGun' | 'cannon' | 'missile' |
   box: { w: 26, h: 18, rects: [[LEAF, 1, 5, 24, 12], ['#8fb09a', 1, 4, 24, 3], [DARK, 9, 2, 8, 2], [GOLD, 12, 4, 2, 13], [DARK, 4, 10, 6, 3], [DARK, 16, 10, 6, 3]] },
   cover: { w: 30, h: 16, rects: [[GOLD, 1, 2, 28, 11], [DARK, 3, 2, 4, 3], [DARK, 11, 2, 4, 3], [DARK, 19, 2, 4, 3], [WHITE, 3, 5, 24, 5], [DARK, 6, 7, 18, 1], [DARK, 7, 10, 4, 3], [DARK, 15, 10, 4, 3], [DARK, 23, 10, 4, 3], [STEEL, 4, 13, 3, 3], [STEEL, 23, 13, 3, 3]] },
   glass: { w: 28, h: 14, rects: [[DARK, 2, 3, 6, 6], [STEEL, 8, 2, 8, 8], [PALE, 8, 2, 8, 2], [DARK, 16, 1, 7, 10], [GLASS, 23, 2, 3, 8], [ORANGE, 10, 6, 3, 2]] },
+  // Words that run past, on a light frame.
+  ticker: { w: 38, h: 16, rects: [[DARK, 1, 5, 8, 4], [DARK, 2, 8, 4, 4], [DARK, 11, 10, 3, 5], ['#4b5570', 8, 3, 18, 8], [DARK, 9, 5, 16, 4], [GOLD, 10, 6, 3, 2], [GOLD, 14, 6, 1, 2], [GOLD, 16, 6, 4, 2], [GOLD, 21, 6, 2, 2], [ORANGE, 17, 11, 6, 4], [GOLD, 17, 11, 6, 1], [STEEL, 26, 5, 11, 2], [PALE, 26, 5, 11, 1], [DARK, 35, 4, 2, 4]] },
+  // A heavy folder with a bar that never gets full.
+  bigFile: { w: 44, h: 18, rects: [[DARK, 1, 6, 8, 6], [DARK, 12, 12, 3, 5], [BOX, 8, 3, 21, 9], ['#dcbb80', 8, 3, 21, 1], ['#dcbb80', 9, 1, 8, 3], [WHITE, 11, 7, 15, 3], ['#1f9d55', 12, 8, 9, 1], ['#a8703a', 18, 12, 8, 5], ['#c8a56a', 18, 12, 8, 1], [STEEL, 29, 5, 13, 4], [PALE, 29, 5, 13, 1], [DARK, 40, 4, 3, 6], [STEEL, 32, 9, 1, 7], [STEEL, 36, 9, 1, 7]] },
+  // A camera with its light on and a round tank.
+  liveGun: { w: 42, h: 19, rects: [[DARK, 1, 6, 7, 5], [DARK, 10, 11, 3, 5], ['#3b2f4f', 7, 3, 20, 8], ['#5e4b7d', 7, 3, 20, 1], ['#b83280', 9, 5, 7, 4], [WHITE, 10, 6, 1, 2], [WHITE, 12, 6, 1, 2], [WHITE, 14, 6, 1, 2], ['#ff7ab8', 23, 4, 2, 2], ['#5e4b7d', 15, 10, 9, 8], ['#b83280', 17, 12, 5, 4], [DARK, 27, 4, 3, 6], [STEEL, 30, 4, 10, 1], [PALE, 30, 6, 10, 1], [STEEL, 30, 8, 10, 1], [DARK, 38, 3, 3, 7]] },
+  // One page in two halves, one barrel for each.
+  splitGun: { w: 32, h: 14, rects: [['#b5793f', 1, 6, 8, 4], ['#7d5128', 1, 9, 6, 3], [DARK, 9, 9, 3, 3], [WHITE, 8, 2, 11, 8], [PALE, 8, 2, 11, 2], [DARK, 13, 2, 1, 8], [ORANGE, 9, 2, 2, 1], [STEEL, 19, 3, 12, 2], [PALE, 19, 3, 12, 1], [STEEL, 19, 6, 12, 2], [PALE, 19, 6, 12, 1], [DARK, 29, 2, 2, 7]] },
+  // A note pinned to the top, and a long barrel.
+  slugGun: { w: 40, h: 14, rects: [['#7d5128', 1, 6, 9, 4], ['#b5793f', 1, 6, 9, 1], [DARK, 11, 9, 3, 4], ['#4b5570', 9, 4, 14, 6], ['#6d7892', 9, 4, 14, 1], [GOLD, 11, 2, 9, 5], ['#e0b71c', 11, 6, 9, 1], [DARK, 13, 4, 5, 1], [ORANGE, 15, 0, 2, 3], [STEEL, 23, 5, 16, 3], [PALE, 23, 5, 16, 1], ['#b5793f', 24, 9, 9, 2], [DARK, 37, 4, 2, 5]] },
+  // Brought down, and brought down by a shot to the head.
+  down: { w: 13, h: 13, rects: [[WHITE, 1, 1, 3, 3], [WHITE, 9, 1, 3, 3], [WHITE, 3, 3, 3, 3], [WHITE, 7, 3, 3, 3], [WHITE, 5, 5, 3, 3], [WHITE, 7, 7, 3, 3], [WHITE, 3, 7, 3, 3], [WHITE, 9, 9, 3, 3], [WHITE, 1, 9, 3, 3]] },
+  skull: { w: 18, h: 18, rects: [[GOLD, 4, 1, 10, 11], [GOLD, 2, 3, 14, 7], [WHITE, 5, 2, 5, 1], [TYRE, 4, 6, 4, 4], [TYRE, 10, 6, 4, 4], [TYRE, 8, 10, 2, 2], [GOLD, 5, 12, 8, 4], [TYRE, 7, 13, 1, 3], [TYRE, 10, 13, 1, 3]] },
   topGun: { w: 34, h: 14, rects: [[DARK, 2, 4, 6, 4], [STEEL, 7, 3, 13, 5], [PALE, 7, 3, 13, 1], [LEAF, 9, 8, 7, 5], [DARK, 20, 5, 13, 1], [PALE, 17, 1, 2, 9]] },
   autoGun: { w: 34, h: 13, rects: [[BOX, 2, 3, 14, 8], [TAPE, 7, 3, 3, 8], [DARK, 16, 5, 15, 3], [STEEL, 29, 4, 4, 5]] },
   cannon: { w: 36, h: 12, rects: [['#7b88a6', 2, 2, 14, 8], [WHITE, 6, 4, 1, 4], [WHITE, 9, 4, 1, 4], [WHITE, 12, 4, 1, 4], ['#5b6787', 16, 4, 16, 3], [DARK, 31, 3, 4, 5]] },
@@ -33,10 +46,10 @@ const ART: Record<CarKind | Item | 'topGun' | 'autoGun' | 'cannon' | 'missile' |
   rubble: { w: 22, h: 16, rects: [['#b3aea3', 2, 9, 8, 6], ['#cdc8bb', 8, 5, 8, 10], ['#a39d91', 14, 10, 6, 5], ['#cdc8bb', 4, 2, 4, 3]] },
 };
 const made = new Map<string, HTMLCanvasElement>();
-export function picOfArm(id: Arm | CarKind | Item): HTMLCanvasElement {
+export function picOfArm(id: Arm | CarKind | Item | 'skull' | 'down'): HTMLCanvasElement {
   if (id === 'rocket') return armPic('rocket').img;
   const art = ART[id as CarKind];
-  if (!art) return picOf(id as GunId).img;
+  if (!art) return picOf(id as Owned).img;
   let pic = made.get(id);
   if (!pic) made.set(id, (pic = rectPic(art.w, art.h, art.rects).img));
   return pic;

@@ -7,6 +7,7 @@ const from = +(process.env.FROM ?? 0);
 const res = await build({ stdin: { contents: "export * from './src/busyline/sim'; export * from './src/busyline/bots'; export * from './src/busyline/world'; export * from './src/busyline/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bots, HZ, SIGHT, HOME, inside, FLOOR, GUNS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const [n = 6, size = 32, length = 'middle', look, walks] = process.argv.slice(2), add = (o, k, v = 1) => { o[k] = (o[k] ?? 0) + v; };
+const score = [], tops = {}, gains = {}; let assists = 0;
 const wins = [0, 0], guns = {}, held = {}, times = [], kills = [], rows = [], rangeSum = {}, deaths = {};
 const stood = [], up = {};
 const used = { unloaded: 0, up: 0, box: 0, built: 0, boost: 0, marked: 0, tow: 0, pick: 0 };
@@ -23,6 +24,7 @@ for (let m = 0; m < n; m++) {
     const all = bots.think(); sim.step(all);
     const ms = performance.now() - t; steps++; busy += ms; if (steps % 7 === 0) times.push(ms);
     for (const e of sim.events) {
+      if (e.t === 'score') gains[e.why] = (gains[e.why] ?? 0) + e.n;
       if (e.t === 'kill') { if (e.by >= 0 && e.by !== e.id) { const g = sim.s.people[e.by].kit.main; add(guns, e.gun); const a = sim.s.people[e.by], b = sim.s.people[e.id]; add(rangeSum, e.gun, Math.hypot(a.x - b.x, a.z - b.z)); add(deaths, g); add(jobs, a.kit.job); if (born[e.id]) walk.push((sim.s.tick - born[e.id]) / HZ); } else { aliens++; add(crashed, e.gun); } }
       if (e.t in used) used[e.t]++;
       if (e.t === 'deployed') up[e.car] = sim.s.tick;
@@ -55,6 +57,7 @@ for (let m = 0; m < n; m++) {
   wins[sim.s.over]++;
   houses += sim.ground.houses.length; fell += sim.ground.houses.filter((h) => h.floors < h.had.filter(Boolean).length - 1 || !h.had[0]).length;
   kills.push(sim.s.people.reduce((a, p) => a + p.kills, 0));
+  for (const p of sim.s.people) { score.push(p.score); assists += p.assists; const best = (tops[p.kit.job] ??= [0, 0]); best[0] += p.score; best[1]++; }
   rows.push(`${sim.s.over ? 'red ' : 'blue'} ${(sim.s.tick / HZ / 60).toFixed(1)} min  ${sim.s.traffic.map(Math.round)}  points ${sim.s.posts.map((q) => q.team ?? '-').join('')}`);
 }
 times.sort((a, b) => a - b); walk.sort((a, b) => a - b);
@@ -70,4 +73,6 @@ console.log(`on foot: under a roof ${((roof / afoot) * 100).toFixed(1)}%, in som
 console.log(`cars broken a match: ${Object.entries(cars).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join('  ')}; fell or crashed ${JSON.stringify(crashed)}; houses that came down ${fell} of ${houses}`);
 console.log(`a match: ${Object.entries(used).map(([k, v]) => `${k} ${(v / n).toFixed(0)}`).join('  ')}; without a shot left ${((empty / afoot) * 100).toFixed(1)}%, less than half a magazine ${((low / afoot) * 100).toFixed(1)}%`);
 console.log(`stations stood for ${stood.join(' ')} s (+ is to the end)`);
+score.sort((a, b) => a - b);
+console.log(`score: ${[0.1, 0.5, 0.9].map((q) => score[Math.floor(q * score.length)]).join(' ')} (a tenth, half, nine tenths); assists ${(assists / n).toFixed(0)} a match; by job ${Object.entries(tops).map(([k, [v, c]]) => `${k} ${(v / c).toFixed(0)}`).join('  ')}; for ${Object.entries(gains).map(([k, v]) => `${k} ${((v / score.reduce((x, y) => x + y, 0)) * 100).toFixed(0)}%`).join('  ')}`);
 console.log('by job', JSON.stringify(jobs));

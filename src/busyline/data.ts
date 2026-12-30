@@ -1,11 +1,18 @@
 // All numbers of "占线". Lengths are cells of the map, times are seconds. The weapons and what they
 // do are those of the unpacking and come from there; only what this game does differently is here.
-import { ARMOR, BLAST, BODY as OTHERS, BURST, FIRST, FLY, GUNS as OWNED, Gun, GunId, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../unpack/data';
+import { ARMOR, BLAST, BODY as OTHERS, BURST, FIRST, FLY, GUNS as OWNED, Gun, GunId as Owned, HAMMER, LAG, MAINS as OLD_MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../unpack/data';
 
 /** Slimmer than in the unpacking, as wide as they are drawn. */
 export const BODY = { ...OTHERS, wide: 0.27, headWide: 0.25 };
-export { ARMOR, BLAST, BURST, FIRST, FLY, HAMMER, LAG, MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
-export type { GunId, Skill, TossId };
+export { ARMOR, BLAST, BURST, FIRST, FLY, HAMMER, LAG, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
+export type { Owned, Skill, TossId };
+/** Guns that only this game has, so that a supporter and an engineer choose between as many as the others. */
+export type NewGun = 'ticker' | 'bigFile' | 'liveGun' | 'splitGun' | 'slugGun';
+export type GunId = Owned | NewGun;
+/** What somebody gets for what they did, and the ranking goes by it. */
+export const POINTS = { kill: 100, head: 25, assist: 50, spot: 25, up: 75, take: 200, car: 150, station: 150, haul: 1, supply: 5 } as const;
+/** An assist: at least so much harm in the last seconds before somebody else finished it. */
+export const ASSIST = { dmg: 20, secs: 12 };
 
 export const HZ = 60;
 export const DT = 1 / HZ;
@@ -98,6 +105,8 @@ export const COST = { magazine: 1, toss: 3, rocket: 4, boost: 3, shock: 5, cover
 
 export interface Kit { job: Job; main: GunId; pistol: GunId; toss: TossId; gear: Gear }
 export const KIT: Kit = { job: 'assault', main: 'patcher', pistol: 'tabGun', toss: 'errorNade', gear: 'armor' };
+/** All of them, those of one shelf beside each other. */
+export const MAINS: GunId[] = [...OLD_MAINS, 'ticker', 'bigFile', 'liveGun', 'splitGun', 'slugGun'];
 export const fits = (job: Job, gun: Arm): boolean => GUNS[gun].shelf === SHELF[job];
 
 // ---- weapons that only this game has -----------------------------------------------------------
@@ -106,8 +115,15 @@ export const fits = (job: Job, gun: Arm): boolean => GUNS[gun].shelf === SHELF[j
 export type Arm = GunId | 'rocket' | 'topGun' | 'autoGun' | 'cannon' | 'missile' | 'planeGun' | 'bomb' | 'ram' | 'wreck' | 'fall' | 'rubble';
 const built = { slot: 1, shelf: null, price: 0, head: 1, bite: 0.8, spare: 0, run: 0, heat: 0, kick: 0, far: 60, pace: 1 } as const;
 const none = { ...built, dmg: 0, cd: 0, mag: 0, reload: 0, spread: 0, noise: 'throw', tone: 1, color: '#fff' } as const;
+const machine = { slot: 1, shelf: 'machine', price: 0, head: 3.4, far: 18, auto: true, run: 0.055, noise: 'rifle' } as const;
+const shells = { slot: 1, shelf: 'shotguns', price: 0, run: 0.015, heat: 0, noise: 'shells', color: '#ffc48a' } as const;
 export const GUNS: Record<Arm, Gun> = {
   ...OWNED,
+  ticker: { ...machine, dmg: 22, bite: 0.35, cd: 0.088, mag: 70, spare: 0, reload: 3, spread: 0.01, heat: 0.0045, kick: 0.006, pace: 0.96, tone: 1.05, color: '#ffe14d' }, // light, one walks nearly as fast
+  bigFile: { ...machine, dmg: 36, bite: 0.65, cd: 0.155, mag: 60, spare: 0, reload: 4, spread: 0.006, heat: 0.005, kick: 0.012, far: 26, pace: 0.86, tone: 0.65, color: '#ffd9a0' }, // few and heavy, for far
+  liveGun: { ...machine, dmg: 17, bite: 0.3, cd: 0.056, mag: 150, spare: 0, reload: 5, spread: 0.017, heat: 0.003, kick: 0.004, far: 13, pace: 0.84, tone: 1.3, color: '#ff9ad0' }, // a flood of small ones, for near
+  splitGun: { ...shells, dmg: 19, head: 1.5, bite: 0, cd: 0.28, mag: 2, spare: 0, reload: 1.7, spread: 0.075, kick: 0.07, pellets: 8, far: 5, pace: 1, tone: 0.8 }, // two barrels, then it is empty
+  slugGun: { ...shells, dmg: 74, head: 1.7, bite: 0.35, cd: 0.85, mag: 6, spare: 0, reload: 2.6, spread: 0.005, kick: 0.05, far: 15, pace: 0.96, tone: 1.35 }, // one lump instead of many, for further away
   rocket: { ...built, slot: 1, dmg: 95, bite: 0.2, cd: 1, mag: 1, spare: 1, reload: 2.8, spread: 0.004, run: 0.05, kick: 0.05, pace: 0.9, noise: 'heavy', tone: 0.6, color: '#ffd37a' },
   topGun: { ...built, dmg: 19, cd: 0.11, mag: 60, reload: 3.2, auto: true, spread: 0.012, far: 34, noise: 'rifle', tone: 0.75, color: '#ffe0b8' },
   autoGun: { ...built, dmg: 38, cd: 0.24, mag: 16, reload: 2.6, auto: true, spread: 0.006, far: 45, noise: 'heavy', tone: 0.8, color: '#ffc48a' },

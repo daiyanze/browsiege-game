@@ -41,7 +41,7 @@ let once: Partial<Input> = {};
 let aim: [number, number] | null = null;
 
 /** What the buttons under the right thumb do. */
-type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'item' | 'night' | 'flip' | 'pause' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5';
+type Button = 'fire' | 'zoom' | 'jump' | 'duck' | 'reload' | 'use' | 'item' | 'night' | 'flip' | 'pause' | 'score' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5';
 const REACH = 46;
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake(), REACH, 0.45);
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -180,11 +180,11 @@ function finish(): void {
 }
 /** The best of both teams, and always the player. */
 function table(most: number): string {
-  const [ours, theirs] = [0, 1].map((t) => sim.s.people.filter((p) => p.team === t).sort((x, y) => y.kills + y.taken * 2 - x.kills - x.taken * 2)), own = ours.indexOf(me());
+  const [ours, theirs] = [0, 1].map((t) => sim.s.people.filter((p) => p.team === t).sort((x, y) => y.score - x.score || y.kills - x.kills)), own = ours.indexOf(me());
   const left = ours.slice(0, most), rank = (p: Person): number => (p.team ? theirs : ours).indexOf(p) + 1;
   if (own >= most) left[most - 1] = me();
-  const cells = (p: Person): string => `<td${p.id === ME ? ' class="me"' : ''}>${rank(p)}. ${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td><td>${p.taken}</td>`;
-  const count = `<th>${T.kills}</th><th>${T.deaths}</th><th>${T.taken}</th>`;
+  const cells = (p: Person): string => `<td${p.id === ME ? ' class="me"' : ''}>${rank(p)}. ${name(p)}</td><td>${p.score}</td><td>${p.kills}</td><td>${p.assists}</td><td>${p.deaths}</td><td>${p.taken}</td>`;
+  const count = `<th>${T.score}</th><th>${T.kills}</th><th>${T.assists}</th><th>${T.deaths}</th><th>${T.taken}</th>`;
   return `<table><tr><th class="us">${T.ours}</th>${count}<th class="them">${T.theirs}</th>${count}</tr>${left.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}</table>`;
 }
 
@@ -640,6 +640,7 @@ function notice(e: Event): void {
   else if (e.t === 'enter' && e.id === ME) { yaw = sim.s.cars[e.car].yaw; pitch = -0.08; say(T.cars[sim.s.cars[e.car].kind], touch ? '' : pad.active ? pad.fill(T.carPad[CAR[sim.s.cars[e.car].kind].air ?? 'wheels']) : T.carHow[CAR[sim.s.cars[e.car].kind].air ?? 'wheels'], 4); }
   else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) notice({ t: 'chute', id: ME }); }
   else if (e.t === 'kill') fell(e);
+  else if (e.t === 'score') { if (e.id === ME) gain(e); }
   else if (e.t === 'taken') say(e.team ? T.theyTook(NAMES[e.at]) : T.weTook(NAMES[e.at]), '', 2);
   else if (e.t === 'chute' && e.id === ME) say(T.chute, T.chuteOff(touch ? T.jump : pad.active ? pad.cap('south') : T.space.replace(/[ ()（）]/g, '')), 2);
   else if (e.t === 'marked') { if (e.car ? me().car === e.id : e.id === ME) say(T.found, '', 1.8); }
@@ -656,6 +657,7 @@ function notice(e: Event): void {
     night = false;
     stage.focus();
     if (!me().deaths) say(T.go, touch ? (view.look === 'eyes' ? T.goEyes : T.goAbove) : T.goHow, 3.5);
+    else if (touch && me().deaths === 1) say('', T.ranks, 3.5);
   }
 }
 /** Away with the panel, whether one came back or was helped up. */
@@ -668,6 +670,24 @@ function comeIn(): void {
   if (was && view.look === 'eyes') lock();
 }
 /** Only what concerns the player or happens close by, or the list would never stand still. */
+/**
+ * What the player just got points for, small and right under the cross: a mark for each one brought down, a skull
+ * for each shot to the head, side by side as long as one follows the other, and below them what it gave.
+ */
+const got = { marks: [] as boolean[], sum: 0, line: '', t: 0 };
+function gain(e: Event & { t: 'score' }): void {
+  if (got.t <= 0) { got.marks = []; got.sum = 0; }
+  if (e.why === 'kill') got.marks.push(false);
+  if (e.why === 'head' && got.marks.length) got.marks[got.marks.length - 1] = true;
+  got.sum += e.n;
+  got.line = e.why === 'kill' ? name(sim.s.people[e.who]) : e.why === 'head' ? `${T.gains.head} ${name(sim.s.people[e.who])}` : T.gains[e.why];
+  got.t = 2.2;
+  $('gain').replaceChildren(...got.marks.slice(-6).map((head) => icon(head ? 'skull' : 'down')));
+  text('gained', `${got.line}  +${got.sum}`);
+  $('gains').classList.remove('new');
+  void $('gains').offsetWidth;
+  $('gains').classList.add('new');
+}
 function fell(e: Event & { t: 'kill' }): void {
   const o = sim.s.people[e.id], by = e.by >= 0 ? sim.s.people[e.by] : null, p = me();
   if (e.id === ME) {
@@ -699,11 +719,15 @@ function hud(dt: number): void {
     i.style.width = Math.abs(q.own) < 0.99 ? `${Math.abs(q.own) * 100}%` : '0';
     el.classList.toggle('hot', q.team === 0 && q.here[1] > 0);
   });
+  got.t -= dt;
+  $('gains').hidden = got.t <= 0 || !up;
+  $('gains').style.opacity = String(Math.min(1, got.t * 2.5));
   hitT -= dt; sayT -= dt; hurtT -= dt; fromT -= dt * 0.8;
   $('mid').style.opacity = String(Math.max(0, Math.min(1, sayT * 2)));
   $('hurt').style.opacity = String(Math.max(0, hurtT * 1.4) + (up && p.hp < 25 ? 0.25 : 0));
   $('alive').hidden = !up;
-  const tab = keys.has('Tab') || (pad.active && pad.pull('up') > 0.5);
+  const tab = keys.has('Tab') || (pad.active && pad.pull('up') > 0.5) || (touch && held.has('score'));
+  body.classList.toggle('ranks', tab && !deploying);
   $('score').hidden = !tab || deploying;
   if (!$('score').hidden && s.tick % 15 === 0 || (tab && !$('score').innerHTML)) $('score').innerHTML = table(12);
   if (!tab) $('score').innerHTML = '';

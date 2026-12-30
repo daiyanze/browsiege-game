@@ -1,7 +1,7 @@
 // Every word of this game, in the five languages of the website. The page's own `lang` picks one.
 // The names of the weapons are those of the unpacking.
 import { T as ARMS } from '../unpack/words';
-import type { Arm, CarKind, Gear, GunId, Item, Job } from './data';
+import type { Arm, CarKind, Gear, GunId, Item, Job, NewGun, Owned, POINTS } from './data';
 
 /** The name of the game, and nowhere else. */
 const NAME = { zh: '占线', other: 'Busy Line' };
@@ -25,9 +25,11 @@ export interface Words {
   turning: string; slower: string; faster: string; auto: string; sound: string; on: string; off: string;
   again: string; broken: string; brokenWhy: string; stuck: string;
   won: string; lost: string; story(ours: number, theirs: number, mins: number, secs: number): string;
-  ours: string; theirs: string; kills: string; deaths: string; taken: string;
+  ours: string; theirs: string; kills: string; deaths: string; taken: string; assists: string; score: string;
+  /** What points are given for, under the cross. */
+  gains: Record<Exclude<keyof typeof POINTS, 'kill'>, string>;
   weTook(at: string): string; theyTook(at: string): string; gone(at: string): string;
-  go: string; goHow: string; goEyes: string; goAbove: string;
+  go: string; goHow: string; goEyes: string; goAbove: string; ranks: string;
   tooLong: string; fell: string; buried: string; broke(car: string): string; chute: string; chuteOff(key: string): string; own: string; by(who: string, gun: string, far: number): string; head: string;
   leave: string; pin: string; mend: string; hold(what: string): string; getIn(car: string): string;
   holding: string; lowering: string; taking: string; theyHold: string; theyTake: string; even: string; post(at: string, word: string, a: number, b: number): string;
@@ -53,6 +55,7 @@ export interface Words {
   wheel: string; seat: string; in: string; out: string; fix: string; up: string; down: string; drop: string; small: string;
   speed(n: number): string; flight(n: number, high: number): string;
   arms: Record<Exclude<Arm, GunId>, string>;
+  guns: Record<NewGun, [name: string, about: string]>;
   /** What does something else here than there, or tells of a key there. */
   about: Partial<Record<GunId, string>>;
   /** Written on the walls. */
@@ -78,9 +81,10 @@ const zh: Words = {
   turning: '转动快慢', slower: '慢一点', faster: '快一点', auto: '对准敌人自动开火', sound: '声音', on: '开', off: '关',
   again: '再来一局', broken: '画不出来', brokenWhy: '这个浏览器没有开启 WebGL。请在浏览器设置里打开硬件加速，或者换一个浏览器。', stuck: '此页面没有响应',
   won: '你们赢了', lost: '你们输了', story: (a, b, m, s) => `剩余流量 ${a} 比 ${b}，打了 ${m} 分 ${s} 秒`,
-  ours: '我方', theirs: '对手', kills: '击倒', deaths: '倒下', taken: '占点',
+  ours: '我方', theirs: '对手', kills: '击倒', deaths: '倒下', taken: '占点', assists: '助攻', score: '分数',
+  gains: { head: '爆头', assist: '助攻', spot: '侦察助攻', up: '救起队友', take: '占领据点', car: '摧毁载具', station: '展开基站', haul: '运送物资', supply: '补给队友' },
   weTook: (at) => `我们占了 ${at}`, theyTook: (at) => `对面占了 ${at}`, gone: (at) => `${at} 丢了`,
-  go: '去抢点', goHow: '站在圈里，旗子升满就是你们的', goEyes: '左手走，右手拖动瞄准', goAbove: '左手走，右手拖动开枪',
+  go: '去抢点', goHow: '站在圈里，旗子升满就是你们的', goEyes: '左手走，右手拖动瞄准', goAbove: '左手走，右手拖动开枪', ranks: '按住上面的比分看排名',
   tooLong: '你在对面的起点待太久了', fell: '你摔倒了', buried: '你被塌下来的楼压倒了', broke: (car) => `你摧毁了${car}`, chute: '降落伞已打开', chuteOff: (k) => `按 ${k} 收起，直接落下`, own: '你被自己的武器炸倒了', by: (who, gun, far) => `${who}用${gun}打倒了你，相距 ${far} 格`, head: '爆头',
   leave: '这里是对面的起点，快离开', pin: '按住 [E] 拆掉图钉', mend: '按住 [E] 修理', hold: (what) => `按住“${what}”`, getIn: (car) => `上${car}`,
   holding: '守着', lowering: '正在拔掉对面的旗', taking: '正在占领', theyHold: '对面守着', theyTake: '对面正在占领', even: '人数一样，僵住了', post: (at, word, a, b) => `${at} 点  ${word}  ${a} 对 ${b}`,
@@ -106,6 +110,7 @@ const zh: Words = {
   wheel: '驾驶', seat: '乘客', in: '上车', out: '离开', fix: '修', up: '升', down: '降', drop: '投弹', small: '机枪',
   speed: (n) => `时速 ${n}`, flight: (n, high) => `时速 ${n}  高度 ${high}`,
   arms: { rocket: '上传火箭筒', topGun: '连点机枪', autoGun: '刷新机炮', cannon: '滚动炮', missile: '推送火箭', planeGun: '机头机枪', bomb: '附件炸弹', ram: '车', wreck: '载具爆炸', fall: '摔落', rubble: '楼塌' },
+  guns: { ticker: ['跑马灯机枪', '轻，端着走得快，70 发'], bigFile: ['大文件机枪', '打得慢，每发很疼，打得远'], liveGun: ['直播机枪', '射速最快，150 发，远了打不准'], splitGun: ['分屏双管', '两发打完就要换弹，贴脸最疼'], slugGun: ['置顶独头弹', '一次只打一颗，远一点也打得准'] },
   about: {
     popGun: '弹匣大，可以切换三连发', pistol: '准，可以装消音器', patcher: '很稳，可以装消音器', magnifier: '能放大瞄准', searchBox: '能放大瞄准，最准',
     errorNade: '扔出去 1.6 秒后爆炸，能炸开墙', whitePage: '看到的敌人眼前一片白', mosaic: '挡住视线 16 秒', pinMine: '丢在地上，敌人或敌人的车压上就炸，能同时放几个',
@@ -132,9 +137,10 @@ const en: Words = {
   turning: 'Turning speed', slower: 'Slower', faster: 'Faster', auto: 'Auto-fire on target', sound: 'Sound', on: 'On', off: 'Off',
   again: 'Play again', broken: 'Cannot draw', brokenWhy: 'WebGL is off in this browser. Turn on hardware acceleration in its settings, or try another browser.', stuck: 'This page isn’t responding',
   won: 'You won', lost: 'You lost', story: (a, b, m, s) => `Traffic left: ${a} to ${b}. Time: ${m} min ${s} s`,
-  ours: 'Us', theirs: 'Them', kills: 'Kills', deaths: 'Deaths', taken: 'Points',
+  ours: 'Us', theirs: 'Them', kills: 'Kills', deaths: 'Deaths', taken: 'Flags', assists: 'Assists', score: 'Score',
+  gains: { head: 'Headshot', assist: 'Assist', spot: 'Spotting assist', up: 'Teammate revived', take: 'Point taken', car: 'Vehicle destroyed', station: 'Station set up', haul: 'Supplies delivered', supply: 'Teammate resupplied' },
   weTook: (at) => `We took ${at}`, theyTook: (at) => `They took ${at}`, gone: (at) => `We lost ${at}`,
-  go: 'Take the points', goHow: 'Stand in the circle until the flag is all the way up', goEyes: 'Left thumb walks, right thumb aims', goAbove: 'Left thumb walks, right thumb shoots',
+  go: 'Take the points', goHow: 'Stand in the circle until the flag is all the way up', goEyes: 'Left thumb walks, right thumb aims', goAbove: 'Left thumb walks, right thumb shoots', ranks: 'Hold the score at the top to see the ranking',
   tooLong: 'You stayed in their base too long', fell: 'You fell', buried: 'A falling house got you', broke: (car) => `Destroyed: ${car}`, chute: 'Parachute open', chuteOff: (k) => `${k} lets go of it`, own: 'Your own weapon got you', by: (who, gun, far) => `${who} got you with: ${gun}. Distance: ${far}`, head: 'Headshot',
   leave: 'This is their base. Get out!', pin: 'Hold [E] to unpin the post', mend: 'Hold [E] to repair', hold: (what) => `Hold “${what}”`, getIn: (car) => `Get in: ${car}`,
   holding: 'Holding', lowering: 'Pulling their flag down', taking: 'Taking it', theyHold: 'They hold it', theyTake: 'They are taking it', even: 'Even numbers, stuck', post: (at, word, a, b) => `${at}  ${word}  ${a} vs ${b}`,
@@ -160,6 +166,7 @@ const en: Words = {
   wheel: 'Drive', seat: 'Seat', in: 'Get in', out: 'Get out', fix: 'Repair', up: 'Up', down: 'Down', drop: 'Bomb', small: 'MG',
   speed: (n) => `Speed ${n}`, flight: (n, high) => `Speed ${n}  Height ${high}`,
   arms: { rocket: 'Upload Launcher', topGun: 'Rapid Clicker', autoGun: 'Refresh Cannon', cannon: 'Scroll Cannon', missile: 'Push Rockets', planeGun: 'Nose Gun', bomb: 'Attachment Bomb', ram: 'Run over', wreck: 'Exploding vehicle', fall: 'Fall', rubble: 'Falling house' },
+  guns: { ticker: ['Ticker machine gun', 'Light, keeps you quick, 70 rounds'], bigFile: ['Large file machine gun', 'Slow and heavy, reaches far'], liveGun: ['Livestream machine gun', 'Fastest of all, 150 rounds, wild from afar'], splitGun: ['Split-screen double barrel', 'Two shots, deadly up close'], slugGun: ['Pinned post slug gun', 'One solid slug, good at range'] },
   about: {
     popGun: 'Big magazine, can fire bursts', pistol: 'Accurate, takes a silencer', patcher: 'Very steady, takes a silencer', magnifier: 'Has a scope', searchBox: 'Has a scope, the most accurate',
     errorNade: 'Goes off 1.6 seconds after the throw and breaks walls', whitePage: 'Enemies who see it go blind for a moment', mosaic: 'Blocks the view for 16 seconds', pinMine: 'Lies on the ground until an enemy or their vehicle touches it',
@@ -186,9 +193,10 @@ const fr: Words = {
   turning: 'Vitesse de rotation', slower: 'Moins vite', faster: 'Plus vite', auto: 'Tir auto sur la cible', sound: 'Son', on: 'Oui', off: 'Non',
   again: 'Rejouer', broken: 'Affichage impossible', brokenWhy: 'WebGL est désactivé dans ce navigateur. Activez l’accélération matérielle dans les réglages, ou essayez un autre navigateur.', stuck: 'Cette page ne répond pas',
   won: 'Victoire', lost: 'Défaite', story: (a, b, m, s) => `Trafic restant : ${a} contre ${b}. Durée : ${m} min ${s} s`,
-  ours: 'Nous', theirs: 'Eux', kills: 'Éliminés', deaths: 'Chutes', taken: 'Points',
+  ours: 'Nous', theirs: 'Eux', kills: 'Éliminés', deaths: 'Chutes', taken: 'Drapeaux', assists: 'Aides', score: 'Score',
+  gains: { head: 'Tir à la tête', assist: 'Aide', spot: 'Repérage', up: 'Allié relevé', take: 'Point pris', car: 'Véhicule détruit', station: 'Relais déployé', haul: 'Livraison', supply: 'Allié ravitaillé' },
   weTook: (at) => `Nous avons pris ${at}`, theyTook: (at) => `Ils ont pris ${at}`, gone: (at) => `${at} est perdu`,
-  go: 'Prenez les points', goHow: 'Restez dans le cercle jusqu’à ce que le drapeau soit levé', goEyes: 'Pouce gauche : marcher, droit : viser', goAbove: 'Pouce gauche : marcher, droit : tirer',
+  go: 'Prenez les points', goHow: 'Restez dans le cercle jusqu’à ce que le drapeau soit levé', goEyes: 'Pouce gauche : marcher, droit : viser', goAbove: 'Pouce gauche : marcher, droit : tirer', ranks: 'Maintenez le score en haut pour voir le classement',
   tooLong: 'Trop longtemps dans la base ennemie', fell: 'Vous êtes tombé de haut', buried: 'Une maison vous est tombée dessus', broke: (car) => `Détruit : ${car}`, chute: 'Parachute ouvert', chuteOff: (k) => `${k} pour le lâcher`, own: 'Votre propre arme vous a eu', by: (who, gun, far) => `Éliminé par : ${who}. Arme : ${gun}. Distance : ${far}`, head: 'Tête',
   leave: 'C’est la base ennemie. Sortez !', pin: 'Maintenez [E] pour retirer le post', mend: 'Maintenez [E] pour réparer', hold: (what) => `Maintenez « ${what} »`, getIn: (car) => `Monter : ${car}`,
   holding: 'Point tenu', lowering: 'Leur drapeau descend', taking: 'Prise en cours', theyHold: 'Tenu par l’ennemi', theyTake: 'L’ennemi le prend', even: 'Égalité, rien ne bouge', post: (at, word, a, b) => `${at}  ${word}  ${a} vs ${b}`,
@@ -214,6 +222,7 @@ const fr: Words = {
   wheel: 'Pilote', seat: 'Place', in: 'Monter', out: 'Sortir', fix: 'Réparer', up: 'Haut', down: 'Bas', drop: 'Bombe', small: 'Mitr.',
   speed: (n) => `Vitesse ${n}`, flight: (n, high) => `Vitesse ${n}  Altitude ${high}`,
   arms: { rocket: 'Lance-envois', topGun: 'Clic-mitrailleuse', autoGun: 'Canon Actualiser', cannon: 'Canon Défilement', missile: 'Roquettes Push', planeGun: 'Mitrailleuse de nez', bomb: 'Bombe jointe', ram: 'Percuté', wreck: 'Véhicule explosé', fall: 'Chute', rubble: 'Maison effondrée' },
+  guns: { ticker: ['Mitrailleuse défilante', 'Légère et mobile, 70 balles'], bigFile: ['Mitrailleuse gros fichier', 'Lente et lourde, porte loin'], liveGun: ['Mitrailleuse en direct', 'La plus rapide, 150 balles, imprécise de loin'], splitGun: ['Double canon écran partagé', 'Deux coups, mortels de près'], slugGun: ['Fusil à balle épinglée', 'Une seule balle, précise de loin'] },
   about: {
     popGun: 'Grand chargeur, tir en rafale possible', pistol: 'Précis, silencieux possible', patcher: 'Très stable, silencieux possible', magnifier: 'Avec lunette', searchBox: 'Avec lunette, le plus précis',
     errorNade: 'Explose 1,6 seconde après le lancer et perce les murs', whitePage: 'Aveugle un instant les ennemis qui la voient', mosaic: 'Bloque la vue pendant 16 secondes', pinMine: 'Reste au sol et explose sous un ennemi ou son véhicule',
@@ -240,9 +249,10 @@ const de: Words = {
   turning: 'Drehtempo', slower: 'Langsamer', faster: 'Schneller', auto: 'Automatisch feuern', sound: 'Ton', on: 'An', off: 'Aus',
   again: 'Noch mal', broken: 'Keine Anzeige möglich', brokenWhy: 'WebGL ist in diesem Browser aus. Schalte in den Einstellungen die Hardwarebeschleunigung ein oder nimm einen anderen Browser.', stuck: 'Diese Seite reagiert nicht',
   won: 'Gewonnen', lost: 'Verloren', story: (a, b, m, s) => `Traffic übrig: ${a} zu ${b}. Dauer: ${m} min ${s} s`,
-  ours: 'Wir', theirs: 'Gegner', kills: 'Treffer', deaths: 'Ausfälle', taken: 'Punkte',
+  ours: 'Wir', theirs: 'Gegner', kills: 'Treffer', deaths: 'Ausfälle', taken: 'Flaggen', assists: 'Hilfen', score: 'Punkte',
+  gains: { head: 'Kopfschuss', assist: 'Vorarbeit', spot: 'Aufklärung', up: 'Aufgeholfen', take: 'Punkt erobert', car: 'Fahrzeug zerstört', station: 'Station aufgebaut', haul: 'Nachschub geliefert', supply: 'Munition verteilt' },
   weTook: (at) => `Wir haben ${at}`, theyTook: (at) => `Gegner haben ${at}`, gone: (at) => `${at} verloren`,
-  go: 'Hol dir die Punkte', goHow: 'Bleib im Kreis, bis die Fahne ganz oben ist', goEyes: 'Links gehen, rechts zielen', goAbove: 'Links gehen, rechts schießen',
+  go: 'Hol dir die Punkte', goHow: 'Bleib im Kreis, bis die Fahne ganz oben ist', goEyes: 'Links gehen, rechts zielen', goAbove: 'Links gehen, rechts schießen', ranks: 'Den Spielstand oben halten zeigt die Rangliste',
   tooLong: 'Zu lange in der gegnerischen Basis', fell: 'Du bist abgestürzt', buried: 'Ein einstürzendes Haus hat dich erwischt', broke: (car) => `Zerstört: ${car}`, chute: 'Fallschirm offen', chuteOff: (k) => `${k} löst ihn`, own: 'Deine eigene Waffe hat dich erwischt', by: (who, gun, far) => `Ausgeschaltet von: ${who}. Waffe: ${gun}. Entfernung: ${far}`, head: 'Kopf',
   leave: 'Das ist die gegnerische Basis. Raus hier!', pin: '[E] halten, um den Post zu lösen', mend: '[E] halten zum Reparieren', hold: (what) => `„${what}“ halten`, getIn: (car) => `Einsteigen: ${car}`,
   holding: 'Gehalten', lowering: 'Ihre Fahne sinkt', taking: 'Wird erobert', theyHold: 'Gegner halten ihn', theyTake: 'Gegner erobern ihn', even: 'Gleichstand, nichts geht', post: (at, word, a, b) => `${at}  ${word}  ${a} zu ${b}`,
@@ -268,6 +278,7 @@ const de: Words = {
   wheel: 'Fahrer', seat: 'Platz', in: 'Rein', out: 'Raus', fix: 'Repar.', up: 'Hoch', down: 'Runter', drop: 'Bombe', small: 'MG',
   speed: (n) => `Tempo ${n}`, flight: (n, high) => `Tempo ${n}  Höhe ${high}`,
   arms: { rocket: 'Upload-Werfer', topGun: 'Klick-MG', autoGun: 'Neulade-Kanone', cannon: 'Scroll-Kanone', missile: 'Push-Raketen', planeGun: 'Bug-MG', bomb: 'Anhang-Bombe', ram: 'Überfahren', wreck: 'Fahrzeugexplosion', fall: 'Sturz', rubble: 'Hauseinsturz' },
+  guns: { ticker: ['Laufband-MG', 'Leicht und beweglich, 70 Schuss'], bigFile: ['Großdatei-MG', 'Langsam und schwer, trifft weit'], liveGun: ['Livestream-MG', 'Am schnellsten, 150 Schuss, streut weit'], splitGun: ['Splitscreen-Doppellauf', 'Zwei Schuss, tödlich aus der Nähe'], slugGun: ['Angepinnte Flinte', 'Ein einzelnes Geschoss, gut auf Distanz'] },
   about: {
     popGun: 'Großes Magazin, kann Salven', pistol: 'Genau, mit Schalldämpfer möglich', patcher: 'Sehr ruhig, mit Schalldämpfer möglich', magnifier: 'Mit Zielfernrohr', searchBox: 'Mit Zielfernrohr, am genauesten',
     errorNade: 'Explodiert 1,6 Sekunden nach dem Wurf und sprengt Wände', whitePage: 'Wer sie sieht, ist kurz geblendet', mosaic: 'Nimmt 16 Sekunden die Sicht', pinMine: 'Liegt am Boden, bis ein Gegner oder sein Fahrzeug darüberkommt',
@@ -294,9 +305,10 @@ const pt: Words = {
   turning: 'Velocidade de giro', slower: 'Mais devagar', faster: 'Mais rápido', auto: 'Tiro automático no alvo', sound: 'Som', on: 'Sim', off: 'Não',
   again: 'Jogar de novo', broken: 'Não dá para exibir', brokenWhy: 'O WebGL está desligado neste navegador. Ligue a aceleração de hardware nas configurações ou use outro navegador.', stuck: 'Esta página não está respondendo',
   won: 'Vocês venceram', lost: 'Vocês perderam', story: (a, b, m, s) => `Tráfego restante: ${a} a ${b}. Tempo: ${m} min ${s} s`,
-  ours: 'Nós', theirs: 'Eles', kills: 'Abates', deaths: 'Quedas', taken: 'Pontos',
+  ours: 'Nós', theirs: 'Eles', kills: 'Abates', deaths: 'Quedas', taken: 'Bandeiras', assists: 'Assist.', score: 'Pontos',
+  gains: { head: 'Tiro na cabeça', assist: 'Assistência', spot: 'Alvo marcado', up: 'Aliado salvo', take: 'Ponto tomado', car: 'Veículo destruído', station: 'Estação montada', haul: 'Entrega feita', supply: 'Aliado abastecido' },
   weTook: (at) => `Tomamos ${at}`, theyTook: (at) => `Eles tomaram ${at}`, gone: (at) => `Perdemos ${at}`,
-  go: 'Tome os pontos', goHow: 'Fique no círculo até a bandeira subir toda', goEyes: 'Esquerda anda, direita mira', goAbove: 'Esquerda anda, direita atira',
+  go: 'Tome os pontos', goHow: 'Fique no círculo até a bandeira subir toda', goEyes: 'Esquerda anda, direita mira', goAbove: 'Esquerda anda, direita atira', ranks: 'Segure o placar no topo para ver o ranking',
   tooLong: 'Tempo demais na base inimiga', fell: 'Você caiu', buried: 'Uma casa caiu em cima de você', broke: (car) => `Destruído: ${car}`, chute: 'Paraquedas aberto', chuteOff: (k) => `${k} solta o paraquedas`, own: 'Sua própria arma pegou você', by: (who, gun, far) => `Derrubado por: ${who}. Arma: ${gun}. Distância: ${far}`, head: 'Cabeça',
   leave: 'Esta é a base inimiga. Saia!', pin: 'Segure [E] para tirar o post', mend: 'Segure [E] para consertar', hold: (what) => `Segure “${what}”`, getIn: (car) => `Entrar: ${car}`,
   holding: 'Ponto seguro', lowering: 'Baixando a bandeira deles', taking: 'Tomando', theyHold: 'É deles', theyTake: 'Eles estão tomando', even: 'Empate, tudo parado', post: (at, word, a, b) => `${at}  ${word}  ${a} x ${b}`,
@@ -322,6 +334,7 @@ const pt: Words = {
   wheel: 'Piloto', seat: 'Lugar', in: 'Entrar', out: 'Sair', fix: 'Consertar', up: 'Subir', down: 'Descer', drop: 'Bomba', small: 'Metr.',
   speed: (n) => `Velocidade ${n}`, flight: (n, high) => `Velocidade ${n}  Altura ${high}`,
   arms: { rocket: 'Lança-uploads', topGun: 'Metralhadora Clique', autoGun: 'Canhão Atualizar', cannon: 'Canhão Rolagem', missile: 'Foguetes Push', planeGun: 'Metralhadora do nariz', bomb: 'Bomba Anexo', ram: 'Atropelamento', wreck: 'Veículo explodindo', fall: 'Queda', rubble: 'Casa caindo' },
+  guns: { ticker: ['Metralhadora letreiro', 'Leve e ágil, 70 tiros'], bigFile: ['Metralhadora arquivo grande', 'Lenta e pesada, alcança longe'], liveGun: ['Metralhadora ao vivo', 'A mais rápida, 150 tiros, imprecisa de longe'], splitGun: ['Cano duplo tela dividida', 'Dois tiros, mortal de perto'], slugGun: ['Escopeta post fixado', 'Um projétil só, boa de longe'] },
   about: {
     popGun: 'Pente grande, atira em rajada', pistol: 'Precisa, aceita silenciador', patcher: 'Muito estável, aceita silenciador', magnifier: 'Com luneta', searchBox: 'Com luneta, o mais preciso',
     errorNade: 'Explode 1,6 segundo depois do arremesso e abre paredes', whitePage: 'Cega por um momento os inimigos que olham', mosaic: 'Tapa a visão por 16 segundos', pinMine: 'Fica no chão até um inimigo ou o veículo dele passar',
@@ -338,5 +351,5 @@ export const forPad = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: stri
 /** What stands between ~two of these~ is only said in a match with what fights and flies. */
 export const withCars = (s: string, cars: boolean): string => s.replace(/~(.*?)~/g, cars ? '$1' : '');
 export const plain = (s: string): string => s.replace(/[[\]]/g, '');
-export const gun = (g: Arm): [name: string, about: string] => (g in ARMS ? [ARMS[g as GunId][0], T.about[g as GunId] ?? ARMS[g as GunId][1]] : [T.arms[g as Exclude<Arm, GunId>], '']);
+export const gun = (g: Arm): [name: string, about: string] => (g in ARMS ? [ARMS[g as Owned][0], T.about[g as Owned] ?? ARMS[g as Owned][1]] : g in T.guns ? [...T.guns[g as NewGun]] : [T.arms[g as Exclude<Arm, GunId>], '']);
 export const SIGNS: Record<Gear, string> = { armor: '🛡', helmet: '⛑', night: '🌙', tool: '🔧' };
