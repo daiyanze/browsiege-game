@@ -26,3 +26,7 @@ dist-poker
 dist-release
 dist-bubbles
 dist-plug
+dist-site
+dist-desktop
+dist-package
+.env

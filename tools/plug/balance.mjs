@@ -1,4 +1,4 @@
-// Whole matches among the computer's animals: node tools/plug/balance.mjs [matches] [level of blue] [level of orange] [mix]
+// Whole matches among the computer's animals: bun tools/plug/balance.mjs [matches] [level of blue] [level of orange] [mix]
 // With `mix` each side draws one of each kind anew and winners are counted for each animal.
 import { build } from 'esbuild';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';

@@ -1,5 +1,5 @@
 // Computer players against each other: how often each side wins, how long a hand is, how long the hard one thinks.
-// node tools/partners/balance.mjs [hands] [skill of seats 0 and 2] [skill of seats 1 and 3] [first deal]   (skills 0, 1, 2)
+// bun tools/partners/balance.mjs [hands] [skill of seats 0 and 2] [skill of seats 1 and 3] [first deal]   (skills 0, 1, 2)
 // Every deal is played twice, with the skills changing seats, so that luck with the cards evens out.
 import { build } from 'esbuild';
 const [n = 400, a = 1, b = 1, from = 0] = process.argv.slice(2).map(Number);

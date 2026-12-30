@@ -1,6 +1,6 @@
 // The hand of every animal, seen from its back with the fingers up: a small picture made of letters, and its colours.
 // '#' is the outline, 'a' the hand, 'b' its shade, 'c' claws, nails, suckers or the tips of feathers, 'd' the wrist.
-import type { HeroId } from '../content/cast';
+import type { HeroId } from './cast';
 
 export const HAND = { w: 14, h: 12 };
 const SHAPES = {

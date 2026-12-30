@@ -1,5 +1,5 @@
 // Tries deals from 1 to COUNT in every mode of a game and writes down which can be won: src/patience/pool.ts.
-// node tools/patience/pool.mjs <game> <count> [cap] [mode]   Uses every core and leaves the other games as they are.
+// bun tools/patience/pool.mjs <game> <count> [cap] [mode]   Uses every core and leaves the other games as they are.
 // A mode that is hard to win may have more numbers than the others: give it alone then.
 // Needed again after any change to deal() or to the rules of that game.
 import { build } from 'esbuild';

@@ -1,5 +1,5 @@
 // Films the shooter for its card on the website: four seconds with one's own eyes, four from above, and a still.
-// node tools/unpack/film.mjs <folder> [language], after `node build.mjs --unpack`. Needs ffmpeg.
+// bun tools/unpack/film.mjs <folder> [language], after `bun build.mjs --unpack`. Needs ffmpeg.
 // The computer plays every person, you too, and a match with the same seed always goes the same way:
 // after a change to the rules or the bots the moments in SHOTS have to be looked for again.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';

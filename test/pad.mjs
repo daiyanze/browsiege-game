@@ -459,6 +459,8 @@ await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
   if (await page.evaluate(() => !!partners.game.s.top)) { const n = (await now()).hand; await pad.press('south'); await pad.frames(3); check('the lower one passes', !(await now()).resting && (await now()).hand === n); }
   await pad.press('menu'); await pad.frames(2); check('the menu button leads to the bar', (await pad.focus()) === 'b-rules', await pad.focus());
   await pad.press('east'); await pad.frames(2); check('where the rules are', !(await hidden('#rules'))); await pad.press('south'); check('and closed again', await hidden('#rules'));
+  await pad.press('right', 'east'); await pad.frames(2); check('beside them the look of the table', !(await hidden('#look')));
+  await page.focus('#woods [data-v=oak]'); await pad.press('east'); await pad.press('south'); check('where the frame changes', (await hidden('#look')) && (await page.evaluate(() => partners.look.wood)) === 'oak');
   await pad.press('right', 'right', 'east'); check('and the way back', !(await hidden('#title')));
 });
 await browser.close();
