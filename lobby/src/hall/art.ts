@@ -45,6 +45,18 @@ export const popup = (n: number): HTMLCanvasElement => canvas(120, 92, (g) => {
   if (n % 2) { g.fillStyle = '#ffd447'; g.beginPath(); g.moveTo(60, 30); g.lineTo(84, 72); g.lineTo(36, 72); g.fill(); write(g, '!', 60, 58, 32, '#1b1420'); }
   else { g.fillStyle = '#d9cdbb'; for (const [y, w] of [[34, 88], [44, 70], [54, 80]]) g.fillRect(14, y, w, 5); g.fillStyle = bar; g.fillRect(38, 66, 44, 15); }
 });
+/** What one can drink here: soda, coffee and something that wakes one up. */
+export const cup = (n: number): HTMLCanvasElement => canvas(96, 128, (g) => {
+  const [body, ink] = [['#ffffff', '#ff8a3c'], ['#fff6e2', '#7b4a2e'], ['#2b1a4a', '#5fe08a']][n - 1];
+  g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#2b1a20'; g.lineWidth = 7;
+  if (n < 3) { g.strokeStyle = '#2b1a20'; g.lineWidth = 12; g.beginPath(); g.moveTo(54, 40); g.lineTo(66, 8); g.stroke(); g.strokeStyle = n === 1 ? '#e8483f' : '#4f9cff'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#2b1a20'; g.lineWidth = 7; }
+  g.beginPath(); if (n < 3) { g.moveTo(16, 38); g.lineTo(80, 38); g.lineTo(70, 122); g.lineTo(26, 122); } else g.roundRect(22, 18, 52, 104, 10);
+  g.closePath(); g.fillStyle = body; g.fill(); g.stroke();
+  g.fillStyle = ink;
+  if (n === 1) { g.beginPath(); g.moveTo(21, 52); g.lineTo(75, 52); g.lineTo(67, 118); g.lineTo(29, 118); g.fill(); g.fillStyle = '#fff'; for (const [x, y, r] of [[40, 70, 5], [56, 86, 6], [42, 102, 4], [60, 64, 3]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }
+  if (n === 2) { g.fillRect(12, 30, 72, 14); g.strokeRect(12, 30, 72, 14); g.beginPath(); g.moveTo(23, 66); g.lineTo(73, 66); g.lineTo(69, 98); g.lineTo(27, 98); g.fill(); }
+  if (n === 3) { g.beginPath(); g.moveTo(54, 34); g.lineTo(32, 74); g.lineTo(46, 74); g.lineTo(40, 106); g.lineTo(65, 62); g.lineTo(50, 62); g.fill(); g.fillStyle = '#d8e2f0'; g.fillRect(26, 20, 44, 8); }
+});
 /** What hangs at the exchange. */
 const board = (g: Ctx): void => { g.fillStyle = '#e0a94e'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ffe9c7'; g.fillRect(8, 8, 112, 112); };
 export const coin = (): HTMLCanvasElement => canvas(128, 128, (g) => { board(g); drawCoin(g, 64, 64, 48); });
@@ -113,7 +125,7 @@ export const arrow = (): HTMLCanvasElement => canvas(96, 96, (g) => {
 // ---- the floor ------------------------------------------------------------------------------------
 export interface Look { paint: string; name?: string }
 /** `px` is how many pixels go to one unit. */
-export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string }): HTMLCanvasElement {
+export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string; lounge: string }): HTMLCanvasElement {
   return canvas(W * px, D * px, (g) => {
     g.scale(px, px);
     const area = (x: number, z: number, w: number, d: number, fn: () => void) => { g.save(); g.beginPath(); g.rect(x, z, w, d); g.clip(); fn(); g.restore(); };
@@ -153,10 +165,10 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
     for (const [z0, z1] of [[az + ar, D], [STAIRS[0].z + STAIRS[0].d, az - ar]]) {
       g.fillStyle = '#ffc46b'; g.fillRect(28.1, z0, 3.8, z1 - z0); g.fillStyle = '#b52f3a'; g.fillRect(28.3, z0, 3.4, z1 - z0); g.fillStyle = '#c74048'; g.fillRect(28.6, z0, 2.8, z1 - z0);
     }
-    // Whose house it is, let into the floor behind the door.
-    { const [x, z, w, d] = [26.85, 27.6, 6.3, 2.1];
-      for (const [n, c] of [[0, '#5a2630'], [0.12, '#ffc46b'], [0.24, '#5a2630']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, w - n * 2, d - n * 2, d / 2); g.fill(); }
-      g.save(); g.translate(x + w / 2, z + d / 2 + 0.06); g.scale(1 / 40, 1 / 40); write(g, 'Browsiege', 0, 0, 58, '#ffd98a', (w - 1) * 40); g.restore(); }
+    // Whose house it is, let into the floor behind the door, as wide as the way in.
+    { const [w, d] = [18.4, 5.6], x = 30 - w / 2, z = 37.6;
+      for (const [n, c] of [[0, '#5a2630'], [0.2, '#ffc46b'], [0.42, '#93424a'], [0.62, '#ffc46b'], [0.72, '#93424a']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, w - n * 2, d - n * 2, d / 2); g.fill(); }
+      g.save(); g.translate(30, z + d / 2 + 0.15); g.scale(1 / 40, 1 / 40); write(g, 'Browsiege', 0, 8, 168, '#5a2630', (w - 3) * 40); write(g, 'Browsiege', 0, 0, 168, '#ffe09a', (w - 3) * 40); g.restore(); }
     // A rug for every game, in its own colour.
     for (const p of PLACES) {
       const paint = looks[p.id]?.paint ?? '#35203a', [x, z] = [p.x - p.w / 2, p.z - p.d / 2];
@@ -170,7 +182,7 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
       }
     }
     const say = (s: string, x: number, z: number, most: number) => { g.save(); g.translate(x, z); g.scale(1 / 40, 1 / 40); write(g, s, 0, 0, 92, '#ffe9c7', most * 40); g.restore(); };
-    say(zones.adventure, 8.5, 22.2, 14); say(zones.versus, 51.5, 22.2, 14);
+    say(zones.adventure, 8.5, 22.2, 14); say(zones.versus, 51.5, 22.2, 14); say(zones.lounge, 51.6, 43.2, 12);
     // Pools of light, and dusk towards the walls.
     g.globalCompositeOperation = 'soft-light';
     for (const p of PLACES) { const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }

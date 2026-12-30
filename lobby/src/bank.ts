@@ -6,7 +6,7 @@ import { prefs } from './prefs';
 import { LANGS, WORDS } from './words';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const COOKIE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#d8995e" stroke="#2b1a20" stroke-width="2"/><g fill="#4b2a22" stroke="none"><circle cx="8.2" cy="8" r="1.8"/><circle cx="15" cy="7.2" r="1.4"/><circle cx="12.4" cy="12.4" r="1.9"/><circle cx="7" cy="14.6" r="1.4"/><circle cx="17.2" cy="13.2" r="1.6"/><circle cx="13" cy="17.6" r="1.5"/></g></svg>';
+export const COOKIE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#d8995e" stroke="#2b1a20" stroke-width="2"/><g fill="#4b2a22" stroke="none"><circle cx="8.2" cy="8" r="1.8"/><circle cx="15" cy="7.2" r="1.4"/><circle cx="12.4" cy="12.4" r="1.9"/><circle cx="7" cy="14.6" r="1.4"/><circle cx="17.2" cy="13.2" r="1.6"/><circle cx="13" cy="17.6" r="1.5"/></g></svg>';
 const STEPS = [-1000, -100, 100, 1000];
 interface Asks { say(text: string): void; sing(what: 'tick' | 'move' | 'win' | 'back'): void; /** The number of coins may be another one. */ shown(): void }
 

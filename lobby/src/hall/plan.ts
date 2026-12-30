@@ -1,6 +1,6 @@
 // Where everything in the hall is, and how one walks there. One unit is about half as high as an animal is tall.
 // x goes right, z towards the camera. Nothing in here draws, so that friends in the same room can use it later.
-export const W = 60, D = 38;
+export const W = 60, D = 54;
 /** The lounge with the tables is this much higher. */
 export const UP = 1.2;
 const LOUNGE = { x: 18, z: 0, w: 24, d: 10 };
@@ -17,10 +17,27 @@ export const PLACES: Place[] = [
   place('closeall', 4.5, 28), place('run', 12.5, 28), place('unpack', 47.5, 28), place('legion', 55.5, 28),
   place('partners', 21.3, 5, 5.6, 6), place('poker', 27.4, 5, 5.6, 6), place('pool', 33, 5, 5.6, 6), place('patience', 38.7, 5, 5.6, 6),
   place('busyline', 20.6, 18.6, 6), place('hoops', 22, 29.6, 9.4, 6.8), place('football', 38, 29.6, 9.4, 6.8),
-  // Those that are no games: another one at random, another animal, the exchange for cookies, and the way out into the city.
-  place('wheel', 38, 18.6, 3.6), place('mirror', 41.8, 18.6, 3.4), place('bank', 22.2, 35.8, 4.8, 3.6), { ...place('city', 30, 36.4, 4.6, 2.6), at: [30, 36] },
+  // Those that are no games: another one at random, another animal, the exchange for cookies, the bar, two rings of sofas, and the way out into the city.
+  place('wheel', 38, 18.6, 3.6), place('mirror', 41.8, 18.6, 3.4), place('bank', 11, 48, 8, 6), place('bar', 51.4, 38.6, 13.4, 5), place('sofa', 47.6, 48.2, 7.4, 6.4), place('sofa2', 55.6, 48.2, 7.4, 6.4),
+  // The last one is where guests do not go.
+  { ...place('city', 30, D - 1.6, 4.6, 2.6), at: [30, D - 2] },
 ];
 export const placeOf = (id: string): Place => PLACES.find((p) => p.id === id)!;
+
+/** Where one can sit: how high, which way one looks, and where one stands up to. */
+export interface Chair { place: string; x: number; z: number; h: number; way: 0 | 1 | 2 | 3; out: [x: number, z: number]; /** One of the house sits here. */ taken?: boolean }
+export const CHAIRS: Chair[] = [];
+{
+  const { x, z } = placeOf('bar');
+  for (let i = 0; i < 7; i++) CHAIRS.push({ place: 'bar', x: x - 5.25 + i * 1.75, z: z + 0.8, h: 0.6, way: 2, out: [x - 5.25 + i * 1.75, z + 1.85], taken: i === 1 || i === 5 });
+  for (const id of ['sofa', 'sofa2']) {
+    const { x, z } = placeOf(id);
+    for (const s of [0, -1, 1]) CHAIRS.push({ place: id, x: x + s * 1.35, z: z - 2.2, h: 0.45, way: 0, out: [x + s * 1.35, z - 1.28] });
+    for (const s of [-1, 1]) for (const a of [-0.8, 0.6]) CHAIRS.push({ place: id, x: x + s * 2.6, z: z + a, h: 0.45, way: s < 0 ? 1 : 3, out: [x + s * 1.55, z + a] });
+  }
+}
+/** The chair somebody sits on who is at this very spot. */
+export const chairAt = (x: number, z: number): Chair | null => CHAIRS.find((c) => Math.abs(c.x - x) < 0.09 && Math.abs(c.z - z) < 0.09) ?? null;
 
 /** How high the floor is. */
 export function lift(x: number, z: number): number {

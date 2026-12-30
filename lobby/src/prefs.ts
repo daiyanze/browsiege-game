@@ -6,11 +6,11 @@ import { TINTS } from './hall/hall';
 import { randomName } from './names';
 
 /** What a key or a button of the gamepad can be set for. Walking with a gamepad is always the stick and the cross. */
-export const DOES = ['up', 'left', 'down', 'right', 'play', 'who', 'list'] as const;
+export const DOES = ['up', 'left', 'down', 'right', 'play', 'drink', 'who', 'list'] as const;
 export type Does = (typeof DOES)[number];
-export const KEYS: Record<Does, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', play: 'KeyE', who: 'KeyC', list: 'KeyL' };
+export const KEYS: Record<Does, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', play: 'KeyE', drink: 'KeyF', who: 'KeyC', list: 'KeyL' };
 /** 'yes' is the button with which the maker's own games agree. */
-export const PADS = { play: 'yes', who: 'north', list: 'west' } as const;
+export const PADS = { play: 'yes', drink: 'r1', who: 'north', list: 'west' } as const;
 export type PadDoes = keyof typeof PADS;
 export const PADDED = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'yes'] as const;
 export type Padded = (typeof PADDED)[number];
@@ -43,9 +43,13 @@ export const prefs: Prefs = {
   look: one(['auto', 'high', 'low'] as const, was.look, 'auto'), shadows: was.shadows !== false, zoom: one(['near', 'mid', 'far'] as const, was.zoom, 'mid'), tags: was.tags !== false, calm: typeof was.calm === 'boolean' ? was.calm : base.calm,
 };
 { // Every key only once, or somebody could not walk any more.
-  const k = (was.keys ?? {}) as Record<string, unknown>, all = DOES.map((d) => (typeof k[d] === 'string' && usable(k[d] as string) ? (k[d] as string) : KEYS[d]));
+  // Whatever is new since the last visit takes a key that is still free.
+  const k = { ...(was.keys as object) } as Record<string, unknown>, p = { ...(was.pads as object) } as Record<string, unknown>;
+  for (const [set, first, others] of [[k, KEYS, ['KeyF', 'KeyG', 'KeyR', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'KeyH']], [p, PADS, ['r1', 'l1', 'r2', 'l2']]] as [Record<string, unknown>, Record<string, string>, string[]][])
+    if (Object.keys(set).length) for (const d of Object.keys(first)) set[d] ??= [first[d], ...others].find((o) => !Object.values(set).includes(o));
+  const all = DOES.map((d) => (typeof k[d] === 'string' && usable(k[d] as string) ? (k[d] as string) : KEYS[d]));
   if (new Set(all).size === DOES.length) DOES.forEach((d, i) => { prefs.keys[d] = all[i]; });
-  const p = (was.pads ?? {}) as Record<string, unknown>, does = Object.keys(PADS) as PadDoes[], pads = does.map((d) => one(PADDED, p[d], PADS[d]));
+  const does = Object.keys(PADS) as PadDoes[], pads = does.map((d) => one(PADDED, p[d], PADS[d]));
   if (new Set(pads).size === does.length) does.forEach((d, i) => { prefs.pads[d] = pads[i]; });
 }
 /** The arrows, Enter and Escape always do the same, so that nobody can lock themselves out. */

@@ -24,6 +24,8 @@ const zh = {
   walk: '{walk} 或方向键走，也可以点地面。{who} 换装扮，{list} 看所有游戏', walkPad: '{lstick} 走，{play} 开始，{who} 换装扮，{list} 所有游戏，{menu} 设置', walkTouch: '按住屏幕拖着走，也可以点要去的地方',
   wheel: '转盘', wheelLine: '转到哪款就玩哪款', spin: '转一下', mirror: '试衣镜', mirrorLine: '改名字、颜色，换一个动物', dress: '照一照',
   bankLine: 'Cookie 和字节币 1:1 互换', trade: '兑换', flip: '换个方向', owned: '有 {n}', traded: '换好了，现在有 {n}', short: '没有可以换的', step: '改 {n}',
+  bar: '吧台', barLine: '坐下来点一杯，喝完走得更快', order: '点一杯', sofa: '休息区', sofaLine: '找个位子坐下歇歇', sit: '坐下', rise: '起来', noSeat: '这里坐满了',
+  drink_1: '重启汽水', drink_2: '缓存咖啡', drink_3: '超频能量水', does: '走路快 {p}%，{s} 秒', holding: '先把手里这杯喝完', tooFew: '不够付这一杯', served: '拿好了，想喝的时候再喝', gulp: '喝掉', do_drink: '喝饮料',
   takes: '选它以后，{n} 款游戏里也换成它', only: '大厅和“弹窗潮”里有它，别的游戏不变',
   bye: '下次见', byeLine: '存档都还在。现在可以关掉这个标签页了。',
 };
@@ -50,6 +52,8 @@ const en: Words = {
   walk: '{walk} or the arrow keys to walk, or click the floor. {who} changes looks, {list} shows all games', walkPad: '{lstick} walk, {play} play, {who} looks, {list} all games, {menu} settings', walkTouch: 'Hold and drag to walk, or tap where you want to go',
   wheel: 'Lucky wheel', wheelLine: 'It picks a game for you', spin: 'Spin it', mirror: 'Dressing mirror', mirrorLine: 'Another name, colour or animal', dress: 'Look in',
   bankLine: 'Cookies and bytes, one for one', trade: 'Exchange', flip: 'The other way round', owned: 'You have {n}', traded: 'Done. You now have {n}', short: 'There is nothing to exchange', step: 'Change by {n}',
+  bar: 'Bar', barLine: 'Sit down for a drink. It makes you walk faster', order: 'Order', sofa: 'Lounge', sofaLine: 'Take a seat and rest', sit: 'Sit down', rise: 'Get up', noSeat: 'Every seat is taken',
+  drink_1: 'Reboot Soda', drink_2: 'Cached Coffee', drink_3: 'Overclock Fizz', does: '{p}% faster for {s} seconds', holding: 'Finish the one in your hand first', tooFew: 'You cannot pay for this one', served: 'Here you go. Drink it whenever you like', gulp: 'Drink', do_drink: 'Drink',
   takes: 'You will be this one in {n} games', only: 'Here and in Popup Tide. The other games stay as they are',
   bye: 'See you', byeLine: 'Everything is saved. You can close this tab now.',
 };
@@ -74,6 +78,8 @@ const fr: Words = {
   walk: '{walk} ou les flèches pour marcher, ou cliquez au sol. {who} pour le look, {list} pour tous les jeux', walkPad: '{lstick} marcher, {play} jouer, {who} look, {list} tous les jeux, {menu} réglages', walkTouch: 'Glissez le doigt pour marcher, ou touchez l’endroit voulu',
   wheel: 'La roue', wheelLine: 'Elle choisit un jeu pour vous', spin: 'Lancer', mirror: 'Le miroir', mirrorLine: 'Changez de nom, de couleur ou d’animal', dress: 'Regarder',
   bankLine: 'Cookies et octets, un pour un', trade: 'Échanger', flip: 'Dans l’autre sens', owned: 'Vous avez {n}', traded: 'C’est fait. Vous avez {n}', short: 'Il n’y a rien à échanger', step: 'Modifier de {n}',
+  bar: 'Bar', barLine: 'Asseyez-vous et buvez : vous marcherez plus vite', order: 'Commander', sofa: 'Coin détente', sofaLine: 'Installez-vous un moment', sit: 'S’asseoir', rise: 'Se lever', noSeat: 'Tout est occupé',
+  drink_1: 'Soda Reboot', drink_2: 'Café en cache', drink_3: 'Boisson Turbo', does: '{p} % plus vite pendant {s} s', holding: 'Finissez d’abord votre verre', tooFew: 'Vous ne pouvez pas payer celle-ci', served: 'Voilà. Buvez quand vous voulez', gulp: 'Boire', do_drink: 'Boire',
   takes: 'Ce sera vous dans {n} jeux', only: 'Ici et dans Marée de pop-ups. Rien ne change ailleurs',
   bye: 'À bientôt', byeLine: 'Tout est enregistré. Vous pouvez fermer cet onglet.',
 };
@@ -98,6 +104,8 @@ const de: Words = {
   walk: '{walk} oder Pfeiltasten zum Laufen, oder auf den Boden klicken. {who} zieht dich um, {list} zeigt alle Spiele', walkPad: '{lstick} laufen, {play} spielen, {who} umziehen, {list} alle Spiele, {menu} Einstellungen', walkTouch: 'Halten und ziehen zum Laufen, oder tippen, wohin du willst',
   wheel: 'Glücksrad', wheelLine: 'Es sucht dir ein Spiel aus', spin: 'Drehen', mirror: 'Spiegel', mirrorLine: 'Anderer Name, andere Farbe, anderes Tier', dress: 'Ansehen',
   bankLine: 'Cookies und Bytes, eins zu eins', trade: 'Tauschen', flip: 'Andersherum', owned: 'Du hast {n}', traded: 'Fertig. Du hast jetzt {n}', short: 'Es gibt nichts zu tauschen', step: 'Um {n} ändern',
+  bar: 'Bar', barLine: 'Setz dich und trink was, danach läufst du schneller', order: 'Bestellen', sofa: 'Sofaecke', sofaLine: 'Setz dich und ruh dich aus', sit: 'Hinsetzen', rise: 'Aufstehen', noSeat: 'Alles besetzt',
+  drink_1: 'Neustart-Limo', drink_2: 'Cache-Kaffee', drink_3: 'Turbo-Brause', does: '{p} % schneller für {s} Sekunden', holding: 'Trink erst aus, was du hast', tooFew: 'Dafür reicht es nicht', served: 'Bitte sehr. Trink, wann du magst', gulp: 'Trinken', do_drink: 'Trinken',
   takes: 'Das bist du dann in {n} Spielen', only: 'Hier und in Pop-up-Flut. Sonst bleibt alles, wie es ist',
   bye: 'Bis bald', byeLine: 'Alles ist gespeichert. Du kannst den Tab jetzt schließen.',
 };
@@ -122,6 +130,8 @@ const pt: Words = {
   walk: '{walk} ou setas para andar, ou clique no chão. {who} muda o visual, {list} mostra todos os jogos', walkPad: '{lstick} andar, {play} jogar, {who} visual, {list} todos os jogos, {menu} ajustes', walkTouch: 'Segure e arraste para andar, ou toque aonde quer ir',
   wheel: 'Roleta', wheelLine: 'Ela escolhe um jogo para você', spin: 'Girar', mirror: 'Espelho', mirrorLine: 'Outro nome, outra cor, outro bicho', dress: 'Olhar',
   bankLine: 'Cookies e bytes, um por um', trade: 'Trocar', flip: 'No outro sentido', owned: 'Você tem {n}', traded: 'Pronto. Agora você tem {n}', short: 'Não há nada para trocar', step: 'Mudar em {n}',
+  bar: 'Bar', barLine: 'Sente e beba algo: você anda mais rápido', order: 'Pedir', sofa: 'Área de descanso', sofaLine: 'Sente e descanse um pouco', sit: 'Sentar', rise: 'Levantar', noSeat: 'Está tudo ocupado',
+  drink_1: 'Soda Reinício', drink_2: 'Café em cache', drink_3: 'Energia Turbo', does: '{p}% mais rápido por {s} segundos', holding: 'Termine primeiro o que está na mão', tooFew: 'Não dá para pagar esta', served: 'Aqui está. Beba quando quiser', gulp: 'Beber', do_drink: 'Beber',
   takes: 'Vai ser você em {n} jogos', only: 'Aqui e em Maré de pop-ups. Nos outros nada muda',
   bye: 'Até logo', byeLine: 'Está tudo salvo. Pode fechar esta aba.',
 };

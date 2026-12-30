@@ -49,7 +49,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   const { page } = await open(device, locale, undefined, { to: 'title', kept: { hero: 'badger', name: 'WWWWWWWWWWWW', tint: 1 } }), name = `${locale} ${device.viewport ? 'computer' : device}`;
   /** Words that are cut off, things that need scrolling, and buttons that are small, covered or outside of the screen. */
   const wrong = () => page.evaluate(() => {
-    const out = [], root = ['bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
+    const out = [], root = ['drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
     const say = (e) => e.id || e.getAttribute('aria-label') || e.textContent;
     for (const e of root.querySelectorAll('b,h1,h2,span,button,p,div')) {
       if (!on(e) || e.closest('#heads, svg')) continue;
@@ -98,7 +98,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await ready(page);
   await press(page, '#enter', '#solo');
   await look('hall');
-  for (const id of [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'city']) {
+  for (const id of [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'bar', 'sofa', 'sofa2', 'city']) {
     await page.evaluate((i) => window.__hall.stand(i), id);
     await page.waitForFunction(() => !document.getElementById('sign').hidden);
     await look(id);
@@ -108,6 +108,8 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await page.evaluate(() => { localStorage['byte-coins'] = JSON.stringify({ n: 1234567, c: 7654321, day: '', net: 0, next: 1, seats: {} }); window.__hall.stand('bank'); });
   await page.waitForFunction(() => document.querySelector('#act').textContent === document.querySelector('#trade').textContent);
   await press(page, '#play'); await look('exchange'); await press(page, '#flip', '#steps > :last-child'); await look('exchange, the other way'); await press(page, '#trade'); await look('exchanged'); await press(page, '#bankShut');
+  await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#act').textContent !== document.querySelector('#trade').textContent);
+  await press(page, '#play'); await look('drinks'); await press(page, '#cups button:nth-child(2)'); await look('a drink in the hand'); await press(page, '#gulp'); await look('a drink drunk');
   await press(page, '#cog'); await look('settings in the hall'); await press(page, '#done');
   told('the hall and its cards fit');
   await press(page, '#cog', '#setTitle', '#quit'); await look('bye'); told('so does the goodbye');
@@ -136,7 +138,7 @@ if (part('title')) {
     await page.waitForFunction(() => document.querySelector('#heads span')?.style.transform);
     check('in the hall the name is over the head, with P1', (await page.locator('#heads span').innerText()).replace(/\s+/, ' ') === `P1${(await kept(page)).name}` || (await page.locator('#heads b').innerText()) === 'P1', await page.locator('#heads span').innerText());
     check('in the colour one took', await page.evaluate(() => window.__hall.tint) === 3 && await page.locator('#heads b').evaluate((e) => getComputedStyle(e).color) === 'rgb(95, 208, 104)');
-    check('the bytes and the name are at the top right, and nothing at the left', await page.evaluate(() => { const r = document.getElementById('top').getBoundingClientRect(); return r.right > innerWidth - 50 && r.top < 30 && r.left > innerWidth / 2; }) && await page.locator('#bytes').innerText() === '300');
+    check('the bytes and the name are at the top right, and nothing at the left', await page.evaluate(() => { const r = document.getElementById('top').getBoundingClientRect(); return r.right > innerWidth - 50 && r.top < 30 && r.left > innerWidth / 2; }) && await page.locator('#bytes span').first().innerText() === '300');
     check('the cog has no words', await page.locator('#cog').innerText() === '' && await page.locator('#cog').getAttribute('aria-label') === '设置');
     await page.keyboard.press('Escape');
     check('keyboard: Escape opens the settings', await shows(page, '#set'));
@@ -304,6 +306,12 @@ if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [pro
   const three = `${two} | P3 Cleo #b993ff`;
   check(`${says}: the third is P3`, await until(c, three), await names(c));
   check(`${says}: and stands among the others where they are`, await c.waitForFunction(() => { const h = window.__hall, f = [...h.friends.values()].find((o) => o.tint === 2), [x, z] = h.where('pool'); return f && Math.hypot(f.x - x, f.z - z) < 0.5; }).then(() => true, () => false));
+  // Two on one sofa, one of them with a drink.
+  const spot = await a.evaluate(() => { const h = window.__hall; h.stand('sofa'); h.sit(); h.cup = 2; return [h.me.x, h.me.z]; });
+  await press(a, '#self'); await press(a, '#cast .tints button:nth-child(2)', '#shut'); await a.waitForTimeout(1300);
+  await c.bringToFront();
+  check(`${says}: who sits with a drink is seen so`, await c.waitForFunction(([x, z]) => { const h = window.__hall, f = [...h.friends.values()].find((o) => o.tint === 1); return f && !f.moves && f.cup === 2 && Math.hypot(f.x - x, f.z - z) < 0.09; }, spot).then(() => true, () => false));
+  check(`${says}: and nobody else can have that seat`, await c.evaluate(([x, z]) => { const h = window.__hall; h.stand('sofa'); h.sit([x, z]); const s = h.seat, ok = s && Math.hypot(s.x - x, s.z - z) > 0.5; h.rise(); h.stand('city'); return ok; }, spot));
   await b.bringToFront();
   await b.evaluate(() => { location.hash = 'pool'; });
   await a.bringToFront();
@@ -326,9 +334,9 @@ if (part('walk')) {
   walks.push(async () => { // Everywhere.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     // Every place can be reached on foot from the door, and nobody ends up inside of something.
-    const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('city'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank']);
+    const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('city'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'bar', 'sofa', 'sofa2']);
     check('every place can be reached on foot', !far.length, far.join());
-    const out = await page.evaluate(() => { const h = window.__hall; h.stand('city'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 59.7 && z < 37.7)) return `${x} ${z}`; } return ''; });
+    const out = await page.evaluate(() => { const h = window.__hall; h.stand('city'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 59.7 && z < 53.7)) return `${x} ${z}`; } return ''; });
     check('nobody walks through the walls', !out, out);
     await page.context().close();
   });
@@ -366,6 +374,7 @@ if (part('walk')) {
   });
   walks.push(async () => { // The mouse.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    await page.evaluate(() => window.__hall.stand('bar'));
     const p = await point(page, 'football');
     await page.mouse.click(...p);
     await at(page, 'football');
@@ -410,16 +419,77 @@ if (part('walk')) {
   const purse = (n, c) => (p) => p.addInitScript(([a, b]) => { try { localStorage['byte-coins'] ??= JSON.stringify({ n: a, c: b, day: '', net: 0, next: 1, seats: {} }); } catch { /* A mod. */ } }, [n, c]);
   const has = (page) => page.evaluate(() => { const p = JSON.parse(localStorage['byte-coins']); return `${p.n} ${p.c}`; });
   const toBank = async (page) => { await page.evaluate(() => window.__hall.stand('bank')); await page.waitForFunction((t) => document.querySelector('#act').textContent === t, await page.evaluate(() => document.querySelector('#trade').textContent)); };
+  // The bar and the sofas.
+  const seated = (page) => page.evaluate(() => window.__hall.seat?.place ?? '');
+  walks.push(async () => { // Keys.
+    const { page } = await open(DESK, 'en-US', purse(60, 100), { to: 'hall' }), stand = (id) => page.evaluate((i) => window.__hall.stand(i), id), act = (text) => page.waitForFunction((t) => document.querySelector('#act').textContent === t && !document.querySelector('#sign').hidden, text);
+    const far = () => page.evaluate(() => { const h = window.__hall, { x, z } = h.me; for (let i = 0; i < 20; i++) h.walk(0.02, 0, -1); const d = z - h.me.z; h.me.x = x; h.me.z = z; return d; });
+    const slow = await far();
+    check('there is nothing to drink at first', await page.locator('#glass').isHidden());
+    await stand('bar'); await act('Order');
+    await page.keyboard.press('e');
+    check('bar: one sits down, and there is a list', await shows(page, '#drinks') && await seated(page) === 'bar' && await page.evaluate(() => document.activeElement.closest('#cups') !== null));
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
+    check('bar: a drink can be paid with cookies', await has(page) === '60 80' && await shows(page, '#drinks', 'hidden') && await page.evaluate(() => window.__hall.cup) === 1, await has(page));
+    await page.keyboard.press('e'); await shows(page, '#drinks'); await page.keyboard.press('Enter');
+    check('bar: only one at a time', await has(page) === '60 80' && /Finish/.test(await page.locator('#toast').innerText()));
+    await page.keyboard.press('Escape');
+    check('bar: one stays on the stool', await shows(page, '#drinks', 'hidden') && await seated(page) === 'bar');
+    await page.keyboard.press('f');
+    await page.waitForFunction(() => window.__hall.cup === 0 && window.__hall.fast > 1);
+    check('bar: F drinks it, the glass is gone and a clock runs', await page.locator('#gulp').isHidden() && /^[01]:\d\d$/.test((await page.locator('#quick').innerText()).trim()), await page.locator('#quick').innerText());
+    await page.keyboard.down('ArrowDown'); await page.waitForTimeout(500); await page.keyboard.up('ArrowDown');
+    check('bar: walking gets up', await seated(page) === '' && (await me(page)).z > 40);
+    await stand('city');
+    const quick = await far();
+    check('and one is faster now', quick > slow * 1.15, `${slow} ${quick}`);
+    await stand('bar'); await act('Order'); await page.keyboard.press('e'); await shows(page, '#drinks');
+    await page.locator('#cups > :nth-child(3) button').first().click();
+    check('bar: nobody drinks on credit', await has(page) === '60 80' && await page.evaluate(() => window.__hall.cup) === 0 && await page.locator('#drinks').isVisible());
+    await page.keyboard.press('Escape');
+    await stand('sofa'); await act('Sit down');
+    await page.keyboard.press('e'); await act('Get up');
+    check('sofa: one sits', await seated(page) === 'sofa');
+    await page.keyboard.press('e'); await act('Sit down');
+    check('sofa: and gets up', await seated(page) === '' && await page.evaluate(() => { const h = window.__hall, { x, z } = h.me; h.walk(0.02, 0, 0); return Math.hypot(h.me.x - x, h.me.z - z) < 0.01; }));
+    // From every seat one can get back to the door.
+    const caught = await page.evaluate(async () => { const h = window.__hall, bad = []; for (const id of ['bar', 'sofa', 'sofa2']) for (let i = 0; i < 9; i++) { h.stand(id); if (!h.sit([h.me.x - 6 + i * 1.5, h.me.z - 3])) continue; const s = h.seat; h.go(...h.where('city'), 'city'); let ok = false; for (let n = 0; n < 2000 && !ok; n++) ok = h.walk(0.02, 0, 0) === 'city'; if (!ok) bad.push(`${id} ${s.x} ${s.z}`); } return bad.join(); });
+    check('nobody is caught between the seats', !caught, caught);
+    await page.context().close();
+  });
+  walks.push(async () => { // A finger.
+    const { page } = await open(PHONE, 'zh-CN', purse(500, 0), { to: 'hall' });
+    await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#act').textContent === '点一杯');
+    await page.tap('#play'); await page.tap('#cups > :nth-child(2) button');
+    check('phone: a coffee', await has(page) === '450 0' && await shows(page, '#gulp'), await has(page));
+    await page.tap('#gulp');
+    check('phone: and it is drunk', await page.evaluate(() => window.__hall.cup === 0 && window.__hall.fast === 1.35) && await shows(page, '#quick'));
+    await page.evaluate(() => window.__hall.stand('sofa2')); await page.waitForFunction(() => document.querySelector('#act').textContent === '坐下');
+    await page.tap('#play');
+    check('phone: a seat on the sofa', await seated(page) === 'sofa2');
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(100, 100)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south';
+    await page.evaluate(() => window.__hall.stand('bar')); await pad.frames(4);
+    await pad.press(yes); await shows(page, '#drinks'); await pad.press(yes); await shows(page, '#drinks', 'hidden');
+    check(`${kind}: the button to drink is named`, (await page.locator('#gulp .cap').innerText()) === (kind === 'switch' ? 'R' : 'RB'), await page.locator('#gulp .cap').innerText());
+    await pad.press('r1');
+    check(`${kind}: a drink, bought and drunk`, await has(page) === '80 100' && await page.evaluate(() => window.__hall.fast) === 1.2, await has(page));
+    await page.evaluate(() => window.__hall.stand('sofa')); await pad.frames(4); await pad.press(yes);
+    check(`${kind}: and a seat on the sofa`, await seated(page) === 'sofa');
+    await page.context().close();
+  });
   walks.push(async () => { // Keys.
     const { page } = await open(DESK, 'en-US', purse(500, 2050), { to: 'hall' });
-    check('exchange: the top right shows the coins', await page.locator('#bytes').innerText() === '500');
+    check('exchange: the top right shows the coins', (await page.locator('#bytes span').allInnerTexts()).join() === '500,2,050');
     await toBank(page);
     await page.keyboard.press('e');
     check('exchange: it opens with all cookies on the way to coins', await shows(page, '#bank') && await page.locator('#give').innerText().then((t) => /Cookies/.test(t) && /−2,050/.test(t)) && await focus(page) === 'trade', await page.locator('#give').innerText());
     await page.keyboard.press('ArrowUp'); await page.locator('#steps button').first().focus(); await page.keyboard.press('Enter');
     check('exchange: one can take less', /\+1,050/.test(await page.locator('#get').innerText()), await page.locator('#get').innerText());
     await page.locator('#trade').focus(); await page.keyboard.press('Enter');
-    check('exchange: cookies become as many coins', await has(page) === '1550 1000' && await page.locator('#bytes span').textContent() === '1,550', await has(page));
+    check('exchange: cookies become as many coins', await has(page) === '1550 1000' && await page.locator('#bytes span').first().textContent() === '1,550', await has(page));
     await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
     check('exchange: with none left nothing happens, and it says so', await has(page) === '2550 0' && /nothing/.test(await page.locator('#toast').innerText()), await has(page));
     await page.locator('#flip').focus(); await page.keyboard.press('Enter');
@@ -433,7 +503,7 @@ if (part('walk')) {
   });
   walks.push(async () => { // A finger, and a purse of the time before there was one for all games.
     const { page } = await open(PHONE, 'zh-CN', (p) => p.addInitScript(() => { localStorage['exit404-bytes'] ??= '720'; }), { to: 'hall' });
-    check('exchange: the bytes of 撤离 404 are taken along', await page.locator('#bytes').innerText() === '720');
+    check('exchange: the bytes of 撤离 404 are taken along', (await page.locator('#bytes span').allInnerTexts()).join() === '720,0');
     await toBank(page);
     await page.tap('#play');
     await page.tap('#steps button:nth-child(2)'); await page.tap('#trade');

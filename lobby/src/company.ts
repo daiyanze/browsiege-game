@@ -14,12 +14,12 @@ interface Line {
   leave(): void;
 }
 /** How one looks to the others. `in` is the game one is playing. */
-export interface Self { name: string; hero: string; tint: number; in: string }
+export interface Self { name: string; hero: string; tint: number; in: string; /** The drink in one's hand, 0 for none. */ cup: number }
 export interface Mate extends Self { id: number; away: boolean }
 export interface Spot { x: number; z: number; way: number; moves: boolean }
 export interface Told { /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; ended(): void }
 
-const SEATS = 8, VERSION = 1;
+const SEATS = 8, VERSION = 2;
 /** People see where somebody is so many times a second, and in between they walk on. */
 const OFTEN = 80;
 
@@ -53,7 +53,7 @@ export class Company {
   get all(): Mate[] {
     const used = new Set<number>();
     return [...this.line.seats].sort((a, b) => a.id - b.id).map((s) => {
-      const k = s.id === this.me ? this.self : this.known.get(s.id) ?? { name: s.name, hero: 'badger', tint: s.id % TINTS.length, in: '' };
+      const k = s.id === this.me ? this.self : this.known.get(s.id) ?? { name: s.name, hero: 'badger', tint: s.id % TINTS.length, in: '', cup: 0 };
       let tint = k.tint;
       while (used.has(tint) && used.size < TINTS.length) tint = (tint + 1) % TINTS.length;
       used.add(tint);
@@ -81,6 +81,7 @@ export class Company {
       hero: Object.hasOwn(CAST, String(d.hero)) ? String(d.hero) : 'badger',
       tint: Number.isInteger(d.tint) && TINTS[d.tint] ? d.tint : 0,
       in: GAMES.some((g) => g.id === d.in) ? String(d.in) : '',
+      cup: [1, 2, 3].includes(d.cup) ? d.cup : 0,
     });
     this.told.mates();
   }
