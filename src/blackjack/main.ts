@@ -7,7 +7,7 @@ import { CAST, type HeroId } from '../content/cast';
 import { COIN_SVG, COIN_WORDS } from '../content/coin-words';
 import { LookPage, lookOf, type Style } from '../content/table';
 import { SKILLS, STYLES, decide, risk, round, safest, table as wise, type StyleId } from './bots';
-import { buyIn, cashOut, clear, funds, have, holds, remain } from './purse';
+import { buyIn, cashOut, clear, coins as bytes, cookies, funds, holds, missing, remain, toCoins } from './purse';
 import { Game, HOUSE, PLAYERS, RANKS, count, rank, suit, view, worth, type Act, type Card, type Hand, type State } from './rules';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
@@ -94,6 +94,8 @@ function lay(key: string, cards: Card[], room: number, hidden = false, first?: (
   seen.set(key, cards.length);
   return e;
 }
+/** A phone, either way up. */
+const small = () => Math.min(innerWidth, innerHeight) < 501;
 /** When each of the first cards comes: twice around the table, the bank last. */
 const turnOf = (p: number) => { const l = [...game!.order, BANK], k = l.indexOf(p); return game!.s.log.at(-1)?.act === 'deal' ? (i: number) => k + i * l.length : undefined; };
 /** What a set of cards has come to. */
@@ -118,7 +120,7 @@ function drawSeats(): void {
     const hands = s.hands[p], label = (cls: string, words: string) => { const m = el('em', cls, words); if (newest?.seat === p && s.log.length !== popped) m.classList.add('new'); box.append(m); };
     if (hands.length) {
       const l = el('div', `lay${hands.length > 1 ? ' two' : ''}`);
-      hands.forEach((h, k) => { const e = lay(`${p}.${k}`, h.cards, 2.5, false, turnOf(p)); if (h.how === 'bust') e.classList.add('bust'); l.append(e); });
+      hands.forEach((h, k) => { const e = lay(`${p}.${k}`, h.cards, small() ? 2 : 2.5, false, turnOf(p)); if (h.how === 'bust') e.classList.add('bust'); l.append(e); });
       box.append(l);
     }
     if (s.end) box.append(s.end.out.includes(p) ? el('em', 'hot', T.gone(g.place(p))) : result(p));
@@ -130,7 +132,7 @@ function drawSeats(): void {
 let popped = 0;
 function drawMiddle(): void {
   const g = game!, s = g.s, bank = nameOf(BANK), { n } = count(s.bank), say = $('say');
-  $('board').replaceChildren(s.bank.length ? lay('bank', s.bank, innerWidth < 701 && innerHeight > innerWidth ? 2.2 : 3.4, !s.open, turnOf(BANK)) : el('div', 'set'));
+  $('board').replaceChildren(s.bank.length ? lay('bank', s.bank, small() ? 2.2 : 3.4, !s.open, turnOf(BANK)) : el('div', 'set'));
   $('board').classList.toggle('bust', s.open && n > 21);
   const lines: string[] = [];
   if (s.phase === 'bet') {
@@ -158,12 +160,15 @@ function drawMe(): void {
   mine.id = 'stack';
   if (!out) mine.append(badge(ME, ranks()));
   $('mine').replaceChildren(mine);
-  if (s.end) $('mine').append(result(ME)); else if (s.phase === 'bet' ? s.bets[ME] : hands.length) { const m = el('em', '', T.did.bet); m.append(coins(s.phase === 'bet' ? s.bets[ME] : hands.reduce((n, h) => n + h.bet, 0))); $('mine').append(m); }
+  if (s.end) $('mine').append(result(ME)); else if (s.phase === 'bet' ? s.bets[ME] : hands.length) { const m = el('em'); m.append(el('span', 'w', T.did.bet), coins(s.phase === 'bet' ? s.bets[ME] : hands.reduce((n, h) => n + h.bet, 0))); $('mine').append(m); }
   drawHelp(turn);
 }
 /** The number as a bar that fills up to 21, and what is wise. */
 function drawHelp(turn: boolean): void {
   const g = game!, s = g.s, help = $('help'), h = s.hands[ME][turn ? s.at : 0];
+  // On a phone that lies on its side there is room above the buttons, and none on the table.
+  const home = $(small() && innerWidth > innerHeight ? 'acts' : 'me');
+  if (help.parentElement !== home) { if (home.id === 'acts') home.prepend(help); else home.append(help); }
   help.hidden = !h;
   if (!h) return;
   const { n } = count(h.cards), load = el('div', `load${n > 21 ? ' over' : n === 21 ? ' full' : ''}`), bar = el('i');
@@ -353,17 +358,17 @@ function show(id: 'title' | 'game'): void {
 }
 /** With enough coins the real table comes first, else the practice table. */
 function buttons(): void {
-  const C = COIN_WORDS[lang], n = HOUSE.stack, short = n - funds(), again = !!seat && short <= 0;
-  const pay = (b: HTMLElement, word: string) => { const c = el('span', 'pay'); c.innerHTML = COIN_SVG; c.append(num(n)); b.replaceChildren(el('span', '', word), c); b.title = C.stake(n); };
+  const C = COIN_WORDS[lang], n = HOUSE.stack, more = missing(), poor = more === null, again = !!seat && !poor;
+  const pay = (b: HTMLElement, word: string) => { b.replaceChildren(el('span', '', word), coins(n)); b.title = C.stake(n); };
   pay($('start'), T.start);
-  $('start').hidden = short > 0;
+  $('start').hidden = poor;
   $('practice').textContent = C.practice;
   $('practice').title = C.practiceHow;
-  $('practice').className = short > 0 ? 'big' : 'plain';
-  const have1 = el('span', 'pay');
-  have1.innerHTML = COIN_SVG;
-  have1.append(C.have(have()));
-  $('coins').replaceChildren(have1, el('span', '', short > 0 ? C.poor(short) : C.practiceHow));
+  $('practice').className = poor ? 'big' : 'plain';
+  const own = el('span', 'pay');
+  own.innerHTML = COIN_SVG;
+  own.append(C.owned(bytes(), cookies()));
+  $('coins').replaceChildren(own, ...(poor ? [el('span', '', C.poor(n - funds()))] : more ? [el('span', '', C.topUp(more))] : []));
   if (again) pay($('again'), T.again); else $('again').textContent = seat ? C.practice : T.again;
 }
 function pause(on: boolean): void {
@@ -411,8 +416,11 @@ function finish(): void {
   const g = game!, s = g.s, won = g.place(ME) === 1;
   table = null;
   save();
-  const back = cashOut(seat), C = COIN_WORDS[lang], lines = seat ? [C.back(back.paid), ...(back.over ? [C.over(back.over)] : []), C.have(have())] : [C.free];
-  $('back').replaceChildren(...lines.map((t) => el('div', '', t)));
+  const back = cashOut(seat), C = COIN_WORDS[lang], say = (...lines: string[]) => $('back').replaceChildren(...lines.map((t) => el('div', '', t)));
+  if (seat) say(C.back(back.paid), ...(back.over ? [C.over(back.over)] : [])); else say(C.free);
+  $('swap').hidden = !back.paid;
+  $('swap').textContent = C.swap(back.paid);
+  $('swap').onclick = () => { $('swap').hidden = true; if (toCoins(back.paid)) { sound.play('chips'); say(C.got(back.paid), C.owned(bytes(), cookies())); } buttons(); $('again').focus({ preventScroll: true }); };
   buttons();
   document.body.classList.remove('playing');
   $('result').textContent = won ? T.victory : T.defeat(g.place(ME));
@@ -498,7 +506,7 @@ $('acts').addEventListener('touchend', (e) => {
 }, { passive: false });
 $('start').onclick = () => begin(true);
 $('practice').onclick = () => begin();
-$('again').onclick = () => begin(!!seat && funds() >= HOUSE.stack);
+$('again').onclick = () => begin(!!seat && missing() !== null);
 $('resume').onclick = resume;
 $('home').onclick = $('m-quit').onclick = () => { save(); game = null; show('title'); };
 $('pause').onclick = () => pause(true);
@@ -511,6 +519,7 @@ $('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
 $('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
 $('m-help').onclick = () => { helper = !helper; save(); set('m-help', T.helper, helper); draw(); };
+addEventListener('resize', () => { if (game && !$('game').hidden) draw(); });
 addEventListener('keyup', (e) => { if (e.code === 'KeyA') keyA = false; });
 addEventListener('blur', () => { keyA = false; });
 addEventListener('keydown', (e) => {

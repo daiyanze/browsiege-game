@@ -332,6 +332,23 @@ export const GAMES = [
     },
   },
   {
+    id: 'blackjack', name: '再开一个',
+    jobs: (long) => [
+      { key: 'even', script: 'blackjack/balance', n: long ? 3000 : 1000, lot: 250, args: (n) => [n, 1] },
+      { key: 'good', script: 'blackjack/balance', n: long ? 1500 : 400, lot: 100, args: (n) => [n, 0, 'miser,steady,gambler,copycat,steady:2'] },
+    ],
+    judge({ even: e, good }, c) {
+      const S = { miser: '守财奴（总下最少）', steady: '稳健', gambler: '赌徒', copycat: '跟风', reader: '算账' }, by = {};
+      for (const [k, v] of Object.entries(e.seats)) by[k.split(' ')[1]] = v;
+      c.fact('一场', `平均 ${(e.hands / e.games).toFixed(0)} 手，最长 ${e.most.max} 手`);
+      c.fact('每下注 100 块', `平均拿回 ${(e.got / e.bet * 100).toFixed(1)} 块`);
+      const best = good.seats['4 steady:2'];
+      c.rate('困难水平坐进简单桌能赢', best.won, best.n, [0.25, 0.6], '平均是 20%，高手应当更高');
+      c.between('平均手数', e.hands / e.games, [14, 26], (v) => v.toFixed(0));
+      c.bars('每种下注方式赢下整场的比例（平均 20%）', shares(by, (k) => S[k] ?? k), [0.05, 0.4]);
+    },
+  },
+  {
     id: 'bubbles', name: '群发',
     jobs: (long) => [
       { key: 'four', script: 'bubbles/balance', n: long ? 240 : 72, lot: 12, args: (n) => [n, 'clear', 'four', 1] },

@@ -207,7 +207,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“群发”“结束任务”的手柄在 `test/legion.mjs`、`test/climb.mjs`、`test/patience.mjs`、`test/poker.mjs`、`test/bubbles.mjs`、`test/fighter.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“再开一个”“群发”“结束任务”的手柄在 `test/legion.mjs`、`test/climb.mjs`、`test/patience.mjs`、`test/poker.mjs`、`test/blackjack.mjs`、`test/bubbles.mjs`、`test/fighter.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 电脑自动对打
 
@@ -592,12 +592,26 @@ bun tools/fighter/balance.mjs 60 1 1 --moves   # 电脑互打：每对几局、�
 - 每次开局从其余 35 只动物里随机来五只，五种打法也随机分，一只一种（Grant 2026-12-30 要求随机）。暂停后看规则能看到谁是哪种打法。
 - 电脑的五种打法在 `STYLES`，三档水平在 `SKILLS`。翻牌前查 `chart.ts`（由 `bun tools/poker/chart.mjs` 算出来），翻牌后按对手的下注猜牌，随机发完再算哪种下注划算。
 - 调平衡：`bun tools/poker/balance.mjs [局数] [水平] [打法列表]`，打法可以写成 `reader:2` 单独定水平。
-- `scene.ts` 画牌桌、动物、手和 Cookie（桌子、坐姿和手臂的画法和“谁是队友”共用，在 `src/content/table.ts`），分两层画布：桌子和动物在牌下面，手在牌上面。东西放哪儿全由 CSS 定，它只量网页元素的位置（`#felt` 是桌子的范围、圆角和木框宽，`.body` 是动物，`.spot` 是下注的地方；`--y` 是两侧座位的身体落在桌子高度的百分之几，左右位置由 `seatAround()` 按桌子当时的轮廓算，整个身体和椅子都在木框外面，不穿模；只有对面那位画在桌子后面；两侧的动物用侧面图、椅子也画侧面，都冲着桌子，右边的把图翻过来，牌子上的字按 `LETTERS` 里的位置再翻回来），改排版只改 `web/poker.html`。俯视和斜俯视是同一张桌子换角度，不用 three.js。
+- `src/content/betting.ts` 画牌桌、动物、手和 Cookie（桌子、坐姿和手臂的画法和“谁是队友”共用，在 `src/content/table.ts`），分两层画布：桌子和动物在牌下面，手在牌上面。东西放哪儿全由 CSS 定，它只量网页元素的位置（`#felt` 是桌子的范围、圆角和木框宽，`.body` 是动物，`.spot` 是下注的地方；`--y` 是两侧座位的身体落在桌子高度的百分之几，左右位置由 `seatAround()` 按桌子当时的轮廓算，整个身体和椅子都在木框外面，不穿模；只有对面那位画在桌子后面；两侧的动物用侧面图、椅子也画侧面，都冲着桌子，右边的把图翻过来，牌子上的字按 `LETTERS` 里的位置再翻回来），改排版只改 `web/poker.html`。俯视和斜俯视是同一张桌子换角度，不用 three.js。
 - `src/content/hands.ts` 是 36 种动物的手，用字母拼的像素图，加新角色要补一条。手臂从身体两侧（侧坐时从胸口，位置按侧面图量）、脸的下面长出来，每只手都要连着身体；手最多伸到身前一小段（`REACH`），再远的让牌和 Cookie 自己滑过去；我的手臂不能盖住自己的底牌，底牌也不能动（Grant 2026-12-30）。
 - 动作由 `main.ts` 的 `perform()` 按新发生的事来排：下注、全下、过牌、弃牌、看牌、翻公共牌（坐庄的来翻）、亮牌、收底池。一次跳过好几步时直接摆成最后的样子；系统设了减少动画时也一样。
 - 全下和白白弃牌要按两次；键盘的 A 和手柄的上键按住才全下。一局中途关掉网页，下次能接着打。
 - 官网卡片的录像：`bun tools/poker/film.mjs <文件夹> [语言]`，八秒，画面里有文字，每种语言录一份，先要 `--poker` 构建。官网用 `<html data-hall>` 写“返回列表”去的地址，这时语言跟着网页走，不显示语言按钮。
 - 测试：`bun test/poker.mjs`，加 `rules`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 用五种语言在八种屏幕上找放不下和叠在一起的东西，后面加语言只跑一种。真手机、Safari 和真手柄没测过。
+
+## 再开一个（21 点淘汰赛）
+
+你和四个电脑一起对庄家，每人 1,000 块 Cookie。每 5 手末位离桌，第 20 手决胜；末位并列就加赛一手。三档难度，五种语言。
+
+- `bun build.mjs --blackjack` 只生成 `dist-blackjack/`（`index.html` 和 `blackjack.js`），直接打开就能玩。
+- `src/blackjack/rules.ts` 是规则，`bots.ts` 是电脑，`words.ts` 是文字，`main.ts` 是牌桌、操作和节奏，`purse.ts` 是和字节币钱包之间唯一的口子。人数、最少下注、几手淘汰一个在 `HOUSE`。
+- 规则：四副牌，庄家 17 点停，先看暗牌有没有 21 点；两张 21 点赔 1.5 倍；能加倍，能分一次牌；没有保险和投降。
+- 庄家不参加淘汰，固定坐对面（座位 3）。`view()` 不含暗牌和牌堆，电脑和提示都只看它。
+- 电脑的五种下注方式在 `STYLES`，三档水平在 `SKILLS`。淘汰前那一手，提示和困难电脑用 `safest()` 把剩下的牌随机打很多遍，选最能留下的，不是选赢得最多的。
+- 牌桌 `src/content/betting.ts` 和 Cookie 的画法 `cookies.ts` 与“全选”共用，改了两款的测试都要跑。
+- 上桌、收回 Cookie 见“字节币”一节。钱不够就坐练习桌。每次下注后就记下剩余，所以押着注退出再开新局，那一注算输。
+- 调平衡：`bun tools/blackjack/balance.mjs [局数] [水平] [打法列表]`，打法可以写成 `reader:2` 单独定水平。
+- 测试：`bun test/blackjack.mjs`，加 `rules`、`bots`、`page`、`coins`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 后面加语言只跑一种。真手机、Safari 和真手柄没测过。
 
 ## 空标签页（接龙合集）
 

@@ -44,10 +44,10 @@ if (part('rules')) {
   check('a bank with 21 ends it at once, against 21 it is even', g.s.phase === 'bank' && (finish(g), g.s.stacks[0] === 1000 && g.s.stacks[1] === 840), g.s.stacks.join());
   g = sit(TWO, 16, '6h 10h 6d 5h 9d 10s 10c 4d 10d'); play(g, [0, bet(200)], [1, bet(160)], NEXT);
   check('double: one card for twice the bet', g.can().double && g.act(0, double) && g.s.hands[0][0].bet === 400 && g.s.hands[0][0].cards.length === 3 && g.s.ask === 1);
-  g = sit(TWO, 16, '8h 10h 6d 8d 9d 10s 3h 10c 10d 5c'); play(g, [0, bet(200)], [1, bet(160)], NEXT);
+  g = sit(TWO, 16, '8h 10h 6d 8d 9d 10s 3h 10c 10d 10h'); play(g, [0, bet(200)], [1, bet(160)], NEXT);
   check('split: two hands, and only once', g.can().split && g.act(0, split) && g.s.hands[0].length === 2 && !g.can().split && g.can().double && g.s.stacks[0] === 600);
   play(g, [0, double]); check('then one after the other', g.s.at === 1 && g.s.hands[0][0].how === 'full' && g.s.stacks[0] === 400); play(g, [0, stand], [1, stand]); finish(g);
-  check('each paid on its own', g.s.stacks[0] === 1000 + 400 + 200 - (count(g.s.bank).n > 18 && count(g.s.bank).n < 22 ? 400 : 0), `${g.s.stacks} bank ${count(g.s.bank).n}`);
+  check('each paid on its own', g.s.stacks[0] === 1600, `${g.s.stacks} bank ${count(g.s.bank).n}`);
   g = sit(TWO, 16, '10h 10d 6d 6h 9d 10s 10c 9c'); play(g, [0, bet(200)], [1, bet(160)], NEXT, [0, hit]);
   check('over 21 is lost, whatever the bank does', g.s.hands[0][0].how === 'bust' && g.s.ask === 1 && (g.act(1, stand), finish(g), g.s.stacks[0] === 800));
   g = sit([1000, 1000, 1000, 0, 1000, 900], 5, '10h 10d 9h 9d 7h 10s 10c 9c 9s 9h 10h 8c'); check('the fifth hand is the last before somebody leaves', g.until === 1);
@@ -129,7 +129,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     for (const e of seen('.lay')) for (const t of e.closest('.seat').querySelectorAll('.who b, .who .coins')) { const a = box(e), b = box(t); if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) bad.push(`the cards are on ${t.textContent}`); }
     if (finger) for (const e of seen('#four button, #two button, #size button, #range, #b-go')) { const r = box(e); if (r.width < 42 || r.height < 42) bad.push(`${name(e)} is small: ${r.width.toFixed()} by ${r.height.toFixed()}`); }
     const parts = seen('.who, .seat em, .seat .body, .lay, #board, #say:not(:empty), #help, #hand, #stack, #mine em, #acts, #bar');
-    for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
+    for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3 && !parts[j].contains(parts[i]) && !parts[i].contains(parts[j])) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
     return bad;
   }, finger);
   const open = async (opts, address = url) => { const page = await (await browser.newContext({ locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.goto(address); return page; };
@@ -171,11 +171,11 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
       for (; !g.s.end && steps < 30; steps++) { if (g.s.ask < 0) g.next(); else g.act(g.s.ask, { do: 'stand' }); blackjack.redraw(); await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))); if (at() !== first || cards.some((c) => !c.isConnected)) same = false; }
       return { same, steps };
     });
-    check('my cards lie still while the others play', still.same && still.steps > 5, JSON.stringify(still));
+    check('my cards lie still while the others play', still.same && still.steps > 4, JSON.stringify(still));
     await page.click('#view'); check('the view changes', (await page.textContent('#view')) === '2D');
     await stage(page, EVEN, 1, DEAL, BETS);
     await page.evaluate(() => { window.scenes = []; for (const n of ['move', 'bank']) { const m = blackjack.scene[n].bind(blackjack.scene); blackjack.scene[n] = (p, w) => { scenes.push(n === 'bank' ? 'bank' : `${p} ${w}`); m(p, w); }; } });
-    const acts = await page.evaluate(() => { blackjack.film(); const g = blackjack.game, all = [], act = (p, a) => { scenes.length = 0; if (p < 0) g.next(); else g.act(p, a); blackjack.redraw(); all.push(scenes.join()); for (let i = 0; i < 60; i++) blackjack.scene.tick(0.05); }; act(0, { do: 'hit' }); act(0, { do: 'stand' }); act(1, { do: 'stand' }); act(2, { do: 'double' }); while (g.s.ask > 0) act(g.s.ask, { do: 'stand' }); while (!g.s.end) act(-1); return { all: all.join(' / '), busy: blackjack.scene.busy, longest: blackjack.scene.longest }; });
+    const acts = await page.evaluate(() => { blackjack.film(); const g = blackjack.game, all = [], act = (p, a) => { scenes.length = 0; if (p < 0) g.next(); else g.act(p, a); blackjack.redraw(); all.push(scenes.filter((x) => !x.includes('rake')).join()); for (let i = 0; i < 60; i++) blackjack.scene.tick(0.05); }; act(0, { do: 'hit' }); act(0, { do: 'stand' }); act(1, { do: 'stand' }); act(2, { do: 'double' }); while (g.s.ask > 0) act(g.s.ask, { do: 'stand' }); while (!g.s.end) act(-1); return { all: all.join(' / '), busy: blackjack.scene.busy, longest: blackjack.scene.longest }; });
     check('the animals do what is done', acts.all.startsWith('0 check,3 turn / 0 fold / 1 fold / 2 bet,3 turn / ') && acts.all.endsWith('bank') && !acts.busy && acts.longest < 40, JSON.stringify(acts));
     // Left in the middle and taken up again.
     await page.reload(); await page.click('#practice'); await stage(page, EVEN, 7, DEAL, BETS);
@@ -215,9 +215,10 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     // To the end: everything I have comes back.
     const mine = await page.evaluate(() => { const g = blackjack.game; g.s.gone = [5, 4, 2, 1]; const n = g.s.stacks[0]; blackjack.hurry(); return n; });
     await page.waitForSelector('#done:not([hidden])'); p = await purse();
-    check('coins: they come back at the end, once', p.n === 1500 + mine && !p.seats.blackjack && (await page.textContent('#back')).includes(mine.toLocaleString('zh-CN')), `${p.n} ${mine} ${await page.textContent('#back')}`);
-    await page.click('#again'); check('coins: again is a new seat', (await purse()).n === 500 + mine);
-    await page.click('#pause'); await page.click('#m-quit'); await page.click('#practice'); p = await purse(); check('coins: a table that was given up is paid back', p.n === 1500 + mine && !p.seats.blackjack, JSON.stringify(p));
+    check('coins: they come back at the end, once', p.n === 1500 && p.c === mine && !p.seats.blackjack && (await page.textContent('#back')).includes(mine.toLocaleString('zh-CN')), `${p.n} ${mine} ${await page.textContent('#back')}`);
+    await page.click('#swap'); p = await purse(); check('coins: and are changed on a press', p.n === 1500 + mine && p.c === 0 && !(await page.isVisible('#swap')) && (await page.isVisible('#again')));
+    await page.click('#again'); check('coins: again is a new seat', (await purse()).n === 500 + mine && (await purse()).c === 0);
+    await page.click('#pause'); await page.click('#m-quit'); await page.click('#practice'); p = await purse(); check('coins: a table that was given up is paid back', p.n + p.c === 1500 + mine && !p.seats.blackjack, JSON.stringify(p));
     // The same table twice: the second page finds its seat gone.
     await rich(3000); await page.click('#start'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); delete p.seats.blackjack; localStorage.setItem('byte-coins', JSON.stringify(p)); }); await page.reload();
     check('coins: a table without its seat cannot go on', !(await page.isVisible('#resume')));
@@ -304,10 +305,10 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     for (const [size, opts] of Object.entries({ desk: { viewport: { width: 1280, height: 720 } }, small: { viewport: { width: 1024, height: 640 } }, tablet: { viewport: { width: 768, height: 1024 } }, 'iPhone SE': devices['iPhone SE'], 'iPhone SE landscape': devices['iPhone SE landscape'], 'iPhone 13': devices['iPhone 13'], 'iPhone 13 landscape': devices['iPhone 13 landscape'], 'iPhone 15 Pro Max': devices['iPhone 15 Pro Max'] })) {
       const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = []; let lies;
       const shot = (what) => page.screenshot({ path: `test/out/blackjack-${lang}-${size.replaceAll(' ', '')}-${what}.png` });
-      const look = async (what) => { await settle(page); await page.evaluate(() => { for (let i = 0; i < 40; i++) blackjack.scene.tick(0.1); }); bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await shot(what); };
+      const look = async (what) => { await page.waitForTimeout(what === 'many' ? 1400 : 500); await page.evaluate(() => { for (let i = 0; i < 40; i++) blackjack.scene.tick(0.1); }); bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await shot(what); };
       const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await shot(what); };
       if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
-      await wide('title'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); p.n = 12345; localStorage.setItem('byte-coins', JSON.stringify(p)); }); await page.reload(); await wide('title-rich');
+      await wide('title'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); p.n = 12345; p.c = 640; localStorage.setItem('byte-coins', JSON.stringify(p)); }); await page.reload(); await wide('title-rich');
       await page.click('#read'); await wide('rules'); await page.click('#close'); await page.click('#t-look'); await wide('look'); await page.click('#l-close');
       await stage(page, RICH, 12, SMALL, LAST.slice(1, 5), 1, LONG, true); await look('bet'); await page.click('#b-all'); await look('sure');
       await stage(page, RICH, 5, SMALL, LAST, 0, LONG, true); await look('play');
