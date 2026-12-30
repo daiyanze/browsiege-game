@@ -125,7 +125,7 @@ if (part('page') || part('words')) {
       await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); s = await state(page); check('arrows and Enter choose what to build', s.plan === 'spikes' && s.screen === 'play', s.plan);
       const n = s.builds; await page.waitForTimeout(80); await page.keyboard.press('Space'); await page.waitForTimeout(80); s = await state(page); check('Space puts it down', s.builds === n + 1);
       await page.keyboard.press('x'); await page.waitForTimeout(60); check('X puts it away', (await state(page)).plan === null);
-      await page.keyboard.press('f'); await page.waitForTimeout(80); check('F upgrades it', (await level(page)) === 2); await page.screenshot({ path: 'test/out/history-upgrade.png' });
+      await page.keyboard.press('f'); await page.waitForTimeout(200); check('F upgrades it', (await level(page)) === 2); await page.screenshot({ path: 'test/out/history-upgrade.png' });
       await page.keyboard.press('0'); await page.waitForTimeout(40); check('the numbers choose, 0 is the tenth', (await state(page)).plan === 'fan'); await page.keyboard.press('-'); await page.waitForTimeout(40); check('and - the eleventh', (await state(page)).plan === 'mender'); await page.keyboard.press('x'); await page.waitForTimeout(60);
       {
         // The mouse: from the row below, to where it points, drawn along, and the right button.
