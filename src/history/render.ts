@@ -160,14 +160,27 @@ export class Stage {
     if (sim.gear.coat) { g.strokeStyle = '#8fd0ff90'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, foot - 1, 19, 8, 0, 0, 7); g.stroke(); }
   }
   private plan(sim: Sim): void {
-    const { g, pics } = this, kind = sim.plan!, p = sim.ahead(), ok = sim.fits(p) && sim.can(BUILDS[kind]);
-    g.fillStyle = ok ? '#5cf08a55' : '#e8506a66'; g.fillRect(p.x - CELL / 2, p.y - CELL / 2, CELL, CELL);
-    g.strokeStyle = ok ? '#c9ffd8' : '#ffb0ba'; g.lineWidth = 2; g.strokeRect(p.x - CELL / 2 + 1, p.y - CELL / 2 + 1, CELL - 2, CELL - 2);
+    const { g, pics } = this, kind = sim.plan!, one = sim.ahead(), row = sim.line();
+    const all = row.length ? row : [{ ...one, ok: sim.fits(one) && sim.can(BUILDS[kind]) }], p = all[all.length - 1];
+    g.lineWidth = 2;
+    for (const { x, y, ok } of all) {
+      g.fillStyle = ok ? '#5cf08a55' : '#e8506a66'; g.fillRect(x - CELL / 2, y - CELL / 2, CELL, CELL);
+      g.strokeStyle = ok ? '#c9ffd8' : '#ffb0ba'; g.strokeRect(x - CELL / 2 + 1, y - CELL / 2 + 1, CELL - 2, CELL - 2);
+    }
     if (sim.aim) { g.strokeStyle = '#ffd35c50'; g.beginPath(); g.arc(sim.me.x, sim.me.y, ARM + 20, 0, 7); g.stroke(); }
     const r = RANGE[kind];
     if (r) { g.strokeStyle = '#fff6df80'; g.setLineDash([8, 7]); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke(); g.setLineDash([]); }
     const q = pics.houses[kind][0][0];
-    g.globalAlpha = 0.75; g.drawImage(q.img, p.x - q.ax, p.y + 16 - q.ay); g.globalAlpha = 1;
+    g.globalAlpha = 0.75;
+    for (const o of [...all].sort((a, b) => a.y - b.y)) if (o.ok || all.length === 1) g.drawImage(q.img, o.x - q.ax, o.y + 16 - q.ay);
+    g.globalAlpha = 1;
+    // How many there will be, and what they cost together.
+    if (row.length < 2) return;
+    const n = row.filter((o) => o.ok).length, y = p.y - 58, goods = (['wood', 'stone'] as const).filter((k) => BUILDS[kind][k]);
+    let x = p.x - 12 - goods.length * 21;
+    words(g, `×${n}`, x + 6, y, 15, n < row.length ? '#ffb0ba' : '#fff6df', INK);
+    x += 24;
+    for (const k of goods) { g.drawImage(pics.goods[k].img, x, y - 9, 16, 16); words(g, `${BUILDS[kind][k] * n}`, x + 18, y, 13, '#fff6df', INK, 'left'); x += 42; }
   }
   /** The night: a dark sheet with holes where there is light. Small, because it is soft anyway. */
   private shade(sim: Sim, x0: number, y0: number, vw: number, vh: number, dt: number, mx: number, my: number): void {

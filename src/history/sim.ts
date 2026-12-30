@@ -7,10 +7,12 @@ import { CAMP, SAND, shore, spot } from './land';
 export interface Input { x: number; y: number; hit: boolean; shoot: boolean; eat: boolean; place: boolean; up: boolean;
   /** Where the mouse, a finger or the right stick points, or null when what is in front of the player counts. */
   at: { x: number; y: number } | null;
-  /** Goes on putting down as long as it is held. */
+  /** Goes on putting down in front as long as it is held. */
   lay: boolean;
+  /** Held while pointing: draws a row, which is put up when this ends. */
+  drag: boolean;
 }
-export const idle = (): Input => ({ x: 0, y: 0, hit: false, shoot: false, eat: false, place: false, up: false, at: null, lay: false });
+export const idle = (): Input => ({ x: 0, y: 0, hit: false, shoot: false, eat: false, place: false, up: false, at: null, lay: false, drag: false });
 export type NodeKind = 'tree' | 'rock' | 'bush';
 export interface Node { id: number; kind: NodeKind; x: number; y: number; r: number; left: number; back: number; look: number }
 export interface Build { id: number; kind: BuildKind | 'mast'; x: number; y: number; hp: number; max: number; wait: number; level: number }
@@ -55,7 +57,8 @@ export class Sim {
   /** What is about to be put up. */
   plan: BuildKind | null = null;
   aim: Input['at'] = null;
-  private was: Input['at'] = null;
+  /** The row that is being drawn, from one cell to another. */
+  row: { from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
   events: Event[] = [];
   private rng: Rng;
   private ids = 1;
@@ -104,6 +107,7 @@ export class Sim {
   private pay(c: Cost): void { this.bag.wood -= c.wood; this.bag.stone -= c.stone; }
   /** Takes a building in hand or puts it away, or makes a piece of gear at once. False when there is too little. */
   choose(what: BuildKind | GearKind | null): boolean {
+    this.row = null;
     if (what === null) { this.plan = null; return true; }
     if (what in GEAR) {
       const g = what as GearKind;
@@ -144,16 +148,28 @@ export class Sim {
     if (!this.can(BUILDS[kind])) this.plan = null;
   }
 
-  /** While the button is held, every free cell that is passed gets one. */
-  private lay(): void {
-    const to = this.aim, from = to && this.was;
-    const n = to && from ? Math.min(40, Math.ceil(near(from, to) / 20)) : 1;
-    for (let k = 1; k <= n && this.plan; k++) {
-      if (to && from) this.aim = { x: from.x + ((to.x - from.x) * k) / n, y: from.y + ((to.y - from.y) * k) / n };
-      const p = this.cell();
-      if (this.fits(p)) this.place(p);
+  /** While the button is held on a walk, every free cell in front gets one. */
+  private lay(): void { const p = this.cell(); if (this.fits(p)) this.place(p); }
+  /** The cells of the row that is being drawn, side by side without a gap, and which of them would get a building. */
+  line(): { x: number; y: number; ok: boolean }[] {
+    if (!this.row || !this.plan) return [];
+    const { from, to } = this.row, c = BUILDS[this.plan], all: { x: number; y: number; ok: boolean }[] = [];
+    const w = Math.round(Math.abs(to.x - from.x) / CELL), h = Math.round(Math.abs(to.y - from.y) / CELL), sx = Math.sign(to.x - from.x) * CELL, sy = Math.sign(to.y - from.y) * CELL;
+    let { x, y } = from, paid = 0;
+    for (let i = 0, j = 0; ; ) {
+      const ok = this.fits({ x, y }) && this.can({ wood: c.wood * (paid + 1), stone: c.stone * (paid + 1) });
+      if (ok) paid++;
+      all.push({ x, y, ok });
+      if (i === w && j === h) return all;
+      if (j === h || (i < w && (i + 0.5) * h < (j + 0.5) * w)) { i++; x += sx; } else { j++; y += sy; }
     }
-    this.aim = to;
+  }
+  /** Lets go of the button: the whole row is put up at once. */
+  private deploy(): void {
+    const all = this.line(), good = all.filter((p) => p.ok);
+    this.row = null;
+    if (!good.length) return this.say({ e: 'poor', x: all[0].x, y: all[0].y });
+    for (const p of good) this.place(p);
   }
 
   /** The building an upgrade would go to: the one that is pointed at, else the one in front of the player. */
@@ -180,7 +196,6 @@ export class Sim {
     this.events = [];
     if (this.phase !== 'play') return;
     this.tick++;
-    this.was = this.aim;
     this.aim = i.at;
     const dt = 1 / HZ;
     this.clock(dt);
@@ -270,7 +285,7 @@ export class Sim {
       else if (m.full > 96 && m.hp > ME.hp - 3) this.say({ e: 'full' });
       else { this.bag.food--; m.full = Math.min(100, m.full + MEAL.fill); m.hp = Math.min(ME.hp, m.hp + MEAL.heal); this.say({ e: 'eat' }); }
     }
-    if (this.plan) { if (i.place) this.place(); else if (i.lay) this.lay(); } else if (i.hit && m.wait <= 0) this.swing();
+    if (this.plan) { if (i.drag) { const p = this.cell(); if (!this.row) this.row = { from: p, to: p }; else if (this.aim) this.row.to = p; } else if (this.row) this.deploy(); else if (i.place) this.place(); else if (i.lay) this.lay(); } else if (i.hit && m.wait <= 0) this.swing();
     if (i.up && !this.plan) this.raise();
     if (i.shoot && this.gear.bow && m.wait <= 0) this.shoot();
     for (const p of this.parts) if (p.at === 'land' && near(p, m) < 30) { p.at = 'hand'; this.say({ e: 'part', n: this.parts.filter((q) => q.at !== 'land').length }); }

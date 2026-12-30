@@ -26,8 +26,7 @@ let clicked = false;
 let second = false;
 /** Where the mouse is on the page, once it has moved. A gamepad or a finger puts it out of use. */
 let point: { x: number; y: number } | null = null;
-/** Where the button went down, and for how many steps it has been held. */
-let from = { x: 0, y: 0 };
+/** For how many steps the button has been held. */
 let holding = 0;
 /** Where a finger tapped while something is in hand. */
 let tapped: { x: number; y: number } | null = null;
@@ -59,10 +58,11 @@ let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; if (on) point = null; document.body.classList.toggle('touch', on); }
 // On the body and not on the window: an iPhone sends no touches into a frame in which only the window listens.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
-$('stage').addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'mouse' || screen !== 'play') return;
+// Not pointer events: they say nothing of a second button while the first is held. After a touch there are mouse events as well.
+$('stage').addEventListener('mousedown', (e) => {
+  if (touch || screen !== 'play') return;
   point = { x: e.clientX, y: e.clientY }; sound.wake();
-  if (e.button === 0) { mouse = clicked = true; from = point; } else if (e.button === 2) second = true;
+  if (e.button === 0) { mouse = clicked = true; } else if (e.button === 2) second = true;
 });
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) point = { x: e.clientX, y: e.clientY }; });
 document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preventDefault(); });
@@ -80,9 +80,9 @@ document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preve
     if (t) down = null;
   }, { passive: true });
 }
-addEventListener('pointerup', () => { mouse = false; });
+addEventListener('mouseup', (e) => { if (e.button === 0) mouse = false; });
 onPress((e) => {
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') { if (e.code === 'Escape' && sim.plan) sim.choose(null); else pause(); } else if (screen === 'paused' || screen === 'shop') go(); }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') { if (e.code === 'Escape' && sim.plan) { sim.choose(null); fresh = true; } else pause(); } else if (screen === 'paused' || screen === 'shop') go(); }
   else if (e.code === 'KeyM') sound.muted = !sound.muted;
   else if (screen === 'shop' && e.code === 'KeyB') go();
   else if (screen === 'play' || screen === 'shop') { const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (n) pick(BUILD_LIST[(+n[1] + 9) % 10]); }
@@ -113,16 +113,19 @@ function read(): Input {
   const act = down('hit') || mouse || clicked;
   if (!act) fresh = false;
   i.hit = act && !fresh;
-  i.place ||= !fresh && act && (hit('hit') || clicked || !acting);
+  // Pointing somewhere, holding draws a row and letting go puts it up. A click too short for that puts up one.
+  i.drag = !fresh && act && !!sim.plan && !i.place && (!!i.at || !!sim.row) && !(clicked && !mouse);
+  i.place ||= !fresh && act && !i.drag && (hit('hit') || clicked || !acting);
   holding = act && !fresh ? holding + 1 : 0;
-  // A press that stays, or a mouse that is drawn along, goes on building.
-  i.lay = holding > 15 || (holding > 1 && mouse && !!point && Math.hypot(point.x - from.x, point.y - from.y) > 14);
+  // Without pointing, a press that stays goes on building on the way.
+  i.lay = holding > 15 && !i.at;
   acting = act;
   clicked = false;
   i.shoot = down('shoot') && !sim.plan;
   // While something is in hand, the button for eating puts it away on a phone.
   const putAway = !!sim.plan;
-  if (sim.plan && (hit('stop') || second || (held.has('eat') && !before.has('eat')))) { sim.choose(null); sound.play('pick'); } else i.eat = hit('eat');
+  if (sim.row && (hit('stop') || second)) { sim.row = null; i.drag = false; fresh = true; second = false; sound.play('pick'); }
+  else if (sim.plan && (hit('stop') || second || (held.has('eat') && !before.has('eat')))) { sim.choose(null); sound.play('pick'); } else i.eat = hit('eat');
   i.up = hit('raise') || (second && !putAway);
   second = false;
   if (hit('build')) openShop = true;
@@ -166,7 +169,7 @@ function show(next: Screen): void {
   document.body.classList.toggle('playing', next === 'play');
   document.body.classList.toggle('inside', next !== 'title');
   if (next === 'title') settings();
-  keys.clear(); thumbs.clear(); pad.clear(); mouse = clicked = second = false; tapped = null; before = new Set(); openShop = false;
+  keys.clear(); thumbs.clear(); pad.clear(); mouse = clicked = second = false; if (sim) sim.row = null; tapped = null; before = new Set(); openShop = false;
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); fresh = true; loop.rest(); }
 function pause(): void { show('paused'); $('on').focus(); }
