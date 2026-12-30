@@ -55,6 +55,19 @@ if (part('rules')) {
     check('a cut nobody can answer wins the round', u.s.phase === 'play' && u.s.ask === 2 && !u.s.top);
   }
   {
+    // Seat 2 holds two bombs that would beat a plain pair of tens.
+    const hands = ['10h 10d 3s', '10s 10c 5h', '2h 2s 2d 2c 9s 9h 9d', 'Kh Ks 4s'];
+    const t = table(hands);
+    lay(t, 0, '10h 10d'); lay(t, 1, '10s 10c');
+    check('black tens on red tens win the round at once', t.s.phase === 'play' && t.s.ask === 1 && !t.s.top && !lay(t, 2, '2h 2s 2d 2c') && lay(t, 1, '5h'));
+    const u = table(hands, 1);
+    lay(u, 1, '10s 10c');
+    check('black tens led as a pair can still be beaten', u.s.ask === 2 && lay(u, 2, '9s 9h 9d'));
+    const w = table(['10h 10d 3s', '10s 10c', '7h 7s', 'Kh 4s']);
+    lay(w, 0, '10h 10d'); lay(w, 1, '10s 10c');
+    check('if they were the last cards, the next player leads', w.s.phase === 'play' && w.s.ask === 2 && !w.s.top);
+  }
+  {
     const t = table(['5h 10h', '6h 10d', 'Kh 3s', '9h 9s']);
     lay(t, 0, '5h'); lay(t, 1, '6h'); no(t, 2);
     check('who has passed may still play later', lay(t, 3, '9h') && no(t, 0) && lay(t, 1, '10d') && t.s.ask === 2 && lay(t, 2, 'Kh'));
