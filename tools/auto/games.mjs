@@ -208,6 +208,29 @@ export const GAMES = [
     },
   },
   {
+    id: 'blockade', name: '封锁端口',
+    jobs: (long) => {
+      const job = (key, n, lot, ...args) => ({ key, script: 'games/blockade/tools/balance', n, lot, args: (k) => [k, ...args] });
+      return [
+        job('duel', long ? 96 : 24, 3, 'duel', 9, 'all', 1),
+        ...[0, 2].map((l) => job(`few ${l}`, long ? 96 : 24, 6, 'few', 0, 'all', l)),
+        ...['dd', 'ca', 'bb', 'cv'].map((k) => job(k, long ? 96 : 24, 6, 'few', 0, 'all', 1, k)),
+        job('still', long ? 24 : 12, 6, 'few', 0, 'all', 0, 'ca', 'still'),
+      ];
+    },
+    judge(r, c) {
+      const SHIP = { dd: '驱逐舰', ca: '巡洋舰', bb: '战列舰', cv: '航母' }, d = r.duel, all = Object.values(r);
+      c.fact('一局', `歼灭战 9 对 9 ${mins(d.secs, d.rounds)} 分钟，以少胜多 1 对 4 ${mins(r.ca.secs, r.ca.rounds)} 分钟`);
+      c.rate('歼灭战：水平相同时蓝队赢', d.blue, d.blue + d.red, [0.35, 0.65]);
+      c.rate('歼灭战：打到时间用完', d.late, d.rounds, [0, 0.1]);
+      c.between('在岸边卡住 8 秒以上的船，每局', all.reduce((n, x) => n + x.stuck, 0) / all.reduce((n, x) => n + x.rounds, 0), [0, 0.05], (v) => v.toFixed(3));
+      c.fact('蹭到岸的时间', `${((all.reduce((n, x) => n + x.aground, 0) / all.reduce((n, x) => n + x.ticks, 0)) * 100).toFixed(1)}%`);
+      c.bars('以少胜多：每种舰 1 对 4 的胜率', Object.entries(SHIP).map(([k, name]) => ({ name, won: r[k].blue, n: r[k].rounds })), [0.35, 0.85]);
+      c.easier('以少胜多：轻松比困难好打', [r['few 0'].blue, r['few 0'].rounds], [r['few 2'].blue, r['few 2'].rounds]);
+      c.rate('以少胜多：站着不动，轻松难度', r.still.blue, r.still.rounds, STILL);
+    },
+  },
+  {
     id: 'run', name: '滚到底',
     jobs: (long) => [{ key: 'all', script: 'games/run/tools/balance', n: long ? 80 : 16, lot: 4, args: (n) => [n] }],
     judge({ all }, c) {

@@ -189,6 +189,7 @@ dist/           全部构建结果，一款一个文件夹
 | --- | --- | --- |
 | 开放世界、弹窗潮 | `games/city/` | 插件里的城市和弹幕，说明在本文件上面几节 |
 | 打下线 | [`games/brawl/`](games/brawl/README.md) | 6 对 6 横版混战 |
+| 封锁端口 | [`games/blockade/`](games/blockade/README.md) | 海战，四种舰（小样） |
 | 群发 | [`games/bubbles/`](games/bubbles/README.md) | 放气泡，最多 8 人 |
 | 占线 | [`games/busyline/`](games/busyline/README.md) | 32 对 32 占点射击 |
 | 回到顶部 | [`games/climb/`](games/climb/README.md) | 24 人往上爬竞速 |
