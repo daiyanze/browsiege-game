@@ -2,6 +2,7 @@
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
+import { scored } from '../../../shared/content/scores';
 import { Mind, mark, sail } from './bots';
 import * as value from './coins';
 import { CHARTS, type ChartId } from './chart';
@@ -462,6 +463,8 @@ function finish(): void {
   $('result').textContent = winner < 0 ? T.even : w ? T.won : T.defeat;
   $('story').textContent = `${t ? (sim.few ? T.story.timeFew : w ? T.story.timeUs : T.story.timeThem) : w ? T.story.sunkAll : T.story.allLost} · ${T.took(clock(sim.tick / HZ))}`;
   pay.prize(value.prize(sim)); pay.show($('story'));
+  // Ships still afloat, ours and theirs.
+  scored({ g: 'blockade', r: winner < 0 ? 'draw' : w ? 'won' : 'lost', u: 'score', n: [sim.alive(0).length, sim.alive(1).length], m: `${set.mode}-${set.mode === 'few' ? set.few : sim.set.size}`, s: sim.tick / HZ, h: me().hero });
   $('list').innerHTML = table();
   if (sim.few) { const k = `${set.few}-${set.level}`; if (st > (best[k] ?? 0)) { best[k] = st; save(); } }
   sound.play(w ? 'won' : 'lost');
