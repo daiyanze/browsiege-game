@@ -4,6 +4,7 @@
 // extension with access to every site granted up front, for automated browser tests.
 // `node build.mjs --web` writes dist-web/, the popup tide on pages of our own, with mods.
 // `node build.mjs --app` writes only app/www/, the three games that the phone app carries. See app/README.md.
+// `node build.mjs --lobby` writes only dist-lobby/, the page from which every game is opened, with all of them. See lobby/README.md.
 // `node build.mjs --unpack` writes only dist-unpack/, the shooter with the bomb.
 // `node build.mjs --escape` writes only dist-escape/, the zombie escape.
 // `node build.mjs --siege` writes only dist-siege/, the tower defence.
@@ -666,6 +667,11 @@ if (process.argv.includes('--legion')) {
 
 genPlayerArt();
 genHeroArt();
+if (process.argv.includes('--lobby')) {
+  const { makeLobby } = await import('./lobby/build.mjs');
+  console.log('built', await makeLobby({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, fighter: makeFighter, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack, pool: makePool, poker: makePoker, patience: makePatience, bubbles: makeBubbles } }));
+  process.exit();
+}
 if (process.argv.includes('--app')) {
   const { makeApp } = await import('./app/tools/web.mjs');
   console.log('built', await makeApp({ level, make: { escape: makeEscape, siege: makeSiege, brawl: makeBrawl, combo: makeCombo, legion: makeLegion, hoops: makeHoops, closeall: makeCloseall, football: makeFootball, busyline: makeBusyline, run: makeRun, climb: makeClimb, partners: makePartners, unpack: makeUnpack, pool: makePool, patience: makePatience } }));

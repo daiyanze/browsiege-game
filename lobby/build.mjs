@@ -1,0 +1,74 @@
+// The lobby for `node build.mjs --lobby`: its page, and in games/ every game as it is on the website, each page with
+// lobby/src/inside.ts in front. Paths are from the top of the repository.
+import { build } from 'esbuild';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+
+/** Who can be the hero of a game: the file that says so and the name in it. The lobby itself imports no game. */
+const ALL = ['src/content/cast.ts', 'CAST'];
+const WHO = {
+  bubbles: ALL, climb: ALL, partners: ALL, poker: ALL, pool: ALL, unpack: ALL, busyline: ALL, escape: ALL,
+  brawl: ['src/brawl/data.ts', 'HEROES'], closeall: ['src/closeall/data.ts', 'HEROES'], combo: ['src/combo/data.ts', 'HEROES'],
+  fighter: ['src/fighter/data.ts', 'HEROES'], hoops: ['src/hoops/data.ts', 'HEROES'], run: ['src/run/data.ts', 'HEROES'],
+};
+const TONGUES = ['zh', 'en', 'fr', 'de', 'pt'];
+
+const load = async (file) => {
+  const { outputFiles } = await build({ entryPoints: [file], bundle: true, format: 'esm', write: false });
+  return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+};
+/** The order and the kind of every game are in lobby/games.json. The app's list has the rest of those that it has too. */
+export function listGames() {
+  const app = JSON.parse(readFileSync('app/games.json', 'utf8'));
+  return JSON.parse(readFileSync('lobby/games.json', 'utf8')).map((g) => ({ ...app.find((a) => a.id === g.id), ...g }));
+}
+
+/** `make` has a function for every game but the tide, by its id in games.json. */
+export async function makeLobby({ level, make }) {
+  const games = listGames(), out = 'dist-lobby';
+  const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(`${out}/games`, { recursive: true });
+  cpSync('lobby/page.html', `${out}/index.html`);
+  for (const d of ['art', 'fonts']) cpSync(`lobby/${d}`, `${out}/${d}`, { recursive: true });
+  cpSync('app/web/fonts/smiley-latin.woff2', `${out}/fonts/smiley-latin.woff2`);
+  cpSync('assets/icons/icon-128.png', `${out}/icon.png`);
+
+  // Everybody there is a picture of, with the names they have in the tide, which knows them all.
+  const names = {};
+  for (const l of TONGUES) names[l] = (await load(`src/i18n/${l}.ts`)).game.tide.heroes;
+  const who = {};
+  for (const [id, [file, name]] of Object.entries(WHO)) who[id] = (await load(file))[name].map((h) => h.id ?? h);
+  const png = (id, n) => `data:image/png;base64,${readFileSync(`assets/${id === 'badger' ? 'player' : `heroes/${id}`}/${n}.png`).toString('base64')}`;
+  const cast = Object.fromEntries(Object.keys(names.zh).map((id) => [id, { front: png(id, 'down-0'), side: png(id, 'right-0'), name: Object.fromEntries(TONGUES.map((l) => [l, names[l][id].name])) }]));
+  const people = { name: 'cast', setup(b) {
+    b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
+    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
+  } };
+  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people] });
+  await build({ ...common, entryPoints: ['lobby/src/inside.ts'], outfile: `${out}/games/inside.js` });
+
+  const page = (id, text) => {
+    const put = text.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<meta name="viewport"[^>]*>/, (m) => `${m}\n<script src="inside.js"></script>`);
+    if (!put.includes('src="inside.js"')) throw new Error(`${id}: no viewport to put inside.js behind`);
+    writeFileSync(`${out}/games/${id}.html`, put);
+  };
+  for (const { id } of games.filter((g) => g.id !== 'tide')) {
+    if (!make[id]) throw new Error(`lobby/games.json: nobody makes ${id}`);
+    await make[id]();
+    cpSync(`dist-${id}/${id}.js`, `${out}/games/${id}.js`);
+    if (existsSync(`dist-${id}/heroes`)) cpSync(`dist-${id}/heroes`, `${out}/games/heroes`, { recursive: true });
+    page(id, readFileSync(`web/${id}.html`, 'utf8'));
+  }
+
+  // The tide. The name of its field is the key of its results: the same in every language, and the same as on the website.
+  await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/games/game.js` });
+  for (const d of ['noto.woff2', 'play']) cpSync(`web/${d}`, `${out}/games/${d}`, { recursive: true });
+  for (const l of TONGUES) for (const [kind, file] of [['touch', 'tide-field'], ['keys', 'tide-wide']]) {
+    mkdirSync(`${out}/games/tide/${l}`, { recursive: true });
+    writeFileSync(`${out}/games/tide/${l}/${file}.html`, level(kind, l).replace('<html ', '<html data-hall="lobby:" ').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../../">'));
+  }
+  const field = "stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';", tide = readFileSync('web/index.html', 'utf8');
+  if (!tide.includes(field)) throw new Error('web/index.html has changed: the line that names its field');
+  page('tide', tide.replace(field, () => "stage.src = `tide/${document.documentElement.lang.slice(0, 2)}/${touch ? 'tide-field' : 'tide-wide'}.html`;"));
+  return `${out}, ${readdirSync(`${out}/games`).filter((f) => f.endsWith('.html')).length} games`;
+}

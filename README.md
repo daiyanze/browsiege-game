@@ -151,6 +151,7 @@ node test/tide-new.mjs     # 第二批角色的绝活和第二批怪物的规矩
 node test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 node test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 node test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+node lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 node test/legion.mjs       # 全员上线：规则、鼠标、手机、手柄，要先用 --legion 构建
 node test/engine.mjs       # 引擎只从 src/engine 引入，搬完的游戏互不引用。引擎自己的检查在它的仓库里
 node test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
@@ -158,6 +159,7 @@ node make-packs.mjs && node test/packs.mjs   # 美术包：导入、切换、删
 ```
 
 源码结构：
+- `lobby/` 游戏大厅，见 [lobby/README.md](lobby/README.md)
 - `assets/` 主角和图标素材。换素材不用改代码，替换文件后重新构建即可，说明见 `assets/README.md`
 
 - `src/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`。只能引用引擎

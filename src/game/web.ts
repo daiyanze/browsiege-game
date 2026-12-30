@@ -2,7 +2,8 @@
 // on is the arena. There are two ways to run it:
 //   * A level page loads it like any script. <html data-keys> says that the level is wide and
 //     played with keys. Without it the level is upright, played with a thumb, and leaves room
-//     for the panels at the top with var(--bar). <html data-hall> names the page to go back to.
+//     for the panels at the top with var(--bar). <html data-hall> names the page to go back to,
+//     or is `lobby:` inside of the lobby, which then only closes the game.
 //   * arcade.ts puts it into a sandboxed frame, with a FrameConfig and maybe with a mod.
 import { Game, OwnPage } from './game';
 import { loadProfile, saveTideHere } from './store';
@@ -22,7 +23,7 @@ function levelPage(): OwnPage {
   return {
     touch: keys === undefined,
     rules: makeRules(),
-    toHall: hall ? () => window.top!.location.assign(new URL(hall, location.href)) : null,
+    toHall: hall ? () => (hall === 'lobby:' ? window.parent.postMessage({ lobby: 'back' }, '*') : window.top!.location.assign(new URL(hall, location.href))) : null,
     save: (run) => saveTideHere(location.pathname.split('/').pop() || 'index', run),
     modFailed: () => {},
   };
