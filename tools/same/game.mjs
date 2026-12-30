@@ -1,6 +1,6 @@
 // The rounds of the popup tide and of the city that both builds have to play alike. See run.mjs.
-// bun tools/same/run.mjs game dist-web <new> for `touch` and `keys`; for `city` and `inside`
-// give the folders of the extension, dist-test, after `bun test/make-fixtures.mjs`.
+// bun tools/same/run.mjs game dist/arcade <new> for `touch` and `keys`; for `city` and `inside`
+// give the folders of the extension, dist/extension-test, after `bun games/city/test/make-fixtures.mjs`.
 import { resolve } from 'node:path';
 
 /** How long things took and when the browser reported a change of the page differ from one run to the next. */
@@ -26,7 +26,7 @@ const extension = async (page, dir) => {
 };
 const canvas = 'canvas[data-browsiege]';
 /** The same address for both, because the missions are drawn from it. */
-const page = resolve('test/fixtures/article.html');
+const page = resolve('games/city/test/fixtures/article.html');
 export const scenes = {
   touch: { page: 'level-sale.html', device: 'iPhone 13', canvas, before, state, begin: ready, play: tide },
   keys: { page: 'level-sale-wide.html', canvas, before, state, begin: ready, play: tide },
