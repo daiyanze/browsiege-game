@@ -214,6 +214,7 @@ async function keysPart() {
   await page.screenshot({ path: 'test/out/fighter-practice.png' });
   await page.keyboard.press('Escape'); await page.click('#leave'); await page.click('#kinds button:nth-child(1)'); await page.click('#start'); await fights(page);
   await until(page, 'false'); check('a whole bout ends with how it went', await page.isVisible('#done') && (await page.locator('#stats div').count()) === 4, await page.textContent('#result'));
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'fighter' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   await page.screenshot({ path: 'test/out/fighter-done.png' });
   await page.click('#again'); await fights(page); await page.evaluate(() => fighter.go()); check('and again', (await state(page)).mode === 'play' && (await state(page)).tick < 60);
   const ms = await page.evaluate(async () => { await fighter.begin(3); fighter.stop(); for (const t of fighter.sim.s.teams) t.human = false; for (let i = 0; i < 300; i++) fighter.frame(1 / 60); const from = performance.now(); for (let i = 0; i < 200; i++) fighter.frame(1 / 60); return (performance.now() - from) / 200; });

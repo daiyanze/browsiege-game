@@ -17,8 +17,8 @@ export const PLACES: Place[] = [
   place('closeall', 4.5, 28), place('run', 12.5, 28), place('unpack', 47.5, 28), place('legion', 55.5, 28),
   place('partners', 21.3, 5, 5.6, 6), place('poker', 27.4, 5, 5.6, 6), place('pool', 33, 5, 5.6, 6), place('patience', 38.7, 5, 5.6, 6),
   place('busyline', 20.6, 18.6, 6), place('hoops', 22, 29.6, 9.4, 6.8), place('football', 38, 29.6, 9.4, 6.8),
-  // Those that are no games: another one at random, another animal, the exchange for cookies, the bar, two rings of sofas, and the way out into the city.
-  place('wheel', 38, 18.6, 3.6), place('mirror', 41.8, 18.6, 3.4), place('bank', 11, 48, 8, 6), place('bar', 51.4, 38.6, 13.4, 5), place('sofa', 47.6, 48.2, 7.4, 6.4), place('sofa2', 55.6, 48.2, 7.4, 6.4),
+  // Those that are no games: another one at random, another animal, the exchange for cookies, the scoreboard, the bar, two rings of sofas, and the way out into the city.
+  place('wheel', 38, 18.6, 3.6), place('mirror', 41.8, 18.6, 3.4), place('bank', 11, 48, 8, 6), place('scores', 22.6, 49.5, 6.6, 4.4), place('bar', 51.4, 38.6, 13.4, 5), place('sofa', 47.6, 48.2, 7.4, 6.4), place('sofa2', 55.6, 48.2, 7.4, 6.4),
   // The last one is where guests do not go.
   { ...place('city', 30, D - 1.6, 4.6, 2.6), at: [30, D - 2] },
 ];

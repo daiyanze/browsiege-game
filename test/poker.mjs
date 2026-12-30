@@ -293,6 +293,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(page, [11500, 500, 0, 0, 0, 0], []);
     await page.evaluate(() => { const g = poker.game; g.s.hole[1] = [0, 5]; g.s.hole[0] = [48, 49]; g.s.deck = [50, 44, 32, 22, 13]; for (let i = 0; i < 9 && !g.s.end; i++) { if (g.s.ask < 0) g.next(); else { const c = g.can(); g.act(g.s.ask, c.most ? { do: 'raise', to: c.most } : { do: 'call' }); } } poker.redraw(); poker.hurry(); });
     await page.waitForSelector('#done:not([hidden])');
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'poker' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     check('or has them all', /归你/.test(await page.textContent('#result')) && (await page.evaluate(() => poker.game.over)));
     check('no errors', !page.wrong.length, page.wrong.join('; '));
     await page.context().close();

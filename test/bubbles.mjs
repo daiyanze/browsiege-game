@@ -292,6 +292,7 @@ if (part('sizes')) {
       if (width === 320 || width === 568) await page.screenshot({ path: `test/out/bubbles-${lang}-${width}-paused.png` });
       await page.evaluate(() => { const { sim } = bubbles; document.querySelector('#on').click(); for (let i = 0; i < 1e5 && sim.s.phase !== 'over'; i++) { sim.step(); } });
       await page.evaluate(() => { bubbles.sim.events = [{ e: 'over', team: 0 }]; bubbles.end(); }); await see('done', '#done button,#done a,#list .mine');
+      { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'bubbles' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
       if (width === 320 || width === 750) await page.screenshot({ path: `test/out/bubbles-${lang}-${width}-done.png` });
       if (lang !== 'zh-CN' && await page.evaluate(() => /[\u3000-\u9fff\uff00-\uffef]/.test(document.body.textContent))) cut.push(`${width}: Chinese`);
       if (await page.evaluate(() => [...document.querySelectorAll('a.hall')].some((a) => a.hidden || a.getAttribute('href') !== 'games.html'))) cut.push('no way back');

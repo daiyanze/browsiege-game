@@ -173,6 +173,7 @@ if (part('keys')) {
   await page.keyboard.press('Escape');
   await page.evaluate(() => { const s = brawl.sim.s; s.lives = [3, 1]; Object.assign(s.fighters[6], { out: 0, y: 2000 }); });
   await page.waitForSelector('#done:not([hidden])', { timeout: 8000 });
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'brawl' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   check('the end says who won', (await page.textContent('#result')) === '蓝队赢了' && (await page.locator('#table tr').count()) === 14);
   await page.click('#again');
   check('again starts anew', await page.evaluate(() => brawl.mode === 'play' && brawl.sim.s.phase === 'count'));

@@ -10,6 +10,7 @@ import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './
 import { Scene, type Seat } from './scene';
 import { sound } from './sound';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -389,6 +390,7 @@ function resume(): void {
   wait = 0.9;
 }
 function finish(): void {
+  scored({ g: 'poker', r: game!.place(ME) === 1 ? 'won' : 'lost', u: 'place', n: [game!.place(ME), HOUSE.seats], h: who[ME].hero });
   const g = game!, s = g.s, won = g.place(ME) === 1;
   table = null;
   save();

@@ -205,6 +205,7 @@ if (only !== 'rules') {
       return { mode: pool.mode, bot, text: document.querySelector('#result').textContent, story: document.querySelector('#story').textContent };
     });
     check(`${kind}: a game against the computer comes to its end`, done.mode === 'done' && done.bot > 0 && !!done.text, `${done.bot} shots of the computer, ${done.text} ${done.story}`);
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'pool' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     await c.close();
   }));
   if (part('touch')) {

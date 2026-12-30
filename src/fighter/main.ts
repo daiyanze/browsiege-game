@@ -6,6 +6,7 @@ import type { Button, Input } from './pad';
 import { SIDE, Stage, face, here, load, summon } from './render';
 import { Sim, idle, type Dummy } from './sim';
 import { T, line, type Device } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -156,6 +157,7 @@ async function begin(seed = (Math.random() * 2 ** 31) | 0): Promise<void> {
   opening();
 }
 function finish(): void {
+  scored({ g: 'fighter', r: kind !== SOLO ? 'done' : sim.s.won === 2 ? 'draw' : sim.s.won ? 'lost' : 'won', u: 'score', n: [sim.s.teams[1].at, sim.s.teams[0].at], s: sim.s.tick / HZ, h: picks[0] });
   const s = sim.s, { won } = s;
   $('done').dataset.end = won === 2 ? 'draw' : kind === SOLO && won === 1 ? 'lost' : 'won';
   $('result').textContent = won === 2 ? T.draw : kind === SOLO ? (won ? T.lost : T.won) : T.wins(won ? T.two : T.one);

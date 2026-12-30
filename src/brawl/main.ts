@@ -6,6 +6,7 @@ import PICTURES from 'virtual:fighters';
 import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
 import { LANG, T } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -175,6 +176,7 @@ function choose(h: HeroId): void {
   $('more').textContent = T.more(st.size, st.rescue, st.cd);
 }
 function finish(): void {
+  scored({ g: 'brawl', r: sim.s.winner === 0 ? 'won' : sim.s.winner === 1 ? 'lost' : 'draw', u: 'score', n: [sim.s.lives[0], sim.s.lives[1]], s: sim.s.tick / HZ, h: hero });
   const w = sim.s.winner;
   $('done').dataset.end = w === 0 ? 'won' : w === 1 ? 'lost' : 'draw';
   $('result').textContent = w === 0 ? T.won : w === 1 ? T.lost : T.draw;

@@ -288,6 +288,7 @@ for (const look of ['eyes', 'above']) {
   check(`${look}: and goes on`, (await get(() => unpack.state)) === 'play');
   await get(() => { const s = unpack.sim.s; s.score = [4, 1]; s.phase = 'end'; s.t = 0.05; });
   await page.waitForSelector('#done:not([hidden])', { timeout: 10000 });
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'unpack' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   await page.screenshot({ path: `test/out/unpack-${look}-done.png` });
   check(`${look}: no errors`, !errors.length, errors.join(' | '));
   await browser.close();

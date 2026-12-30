@@ -9,6 +9,7 @@ import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
 import { newSound } from './sound';
 import { T } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage');
@@ -314,6 +315,7 @@ function pause(): void { mode = 'pause'; show('paused'); $('resume').focus(); }
 function resume(): void { letGo(); mode = 'play'; show(null); (document.activeElement as HTMLElement | null)?.blur(); }
 function mute(): void { sound.muted = !sound.muted; for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
 function finish(): void {
+  scored({ g: 'combo', r: sim.s.phase === 'won' ? 'won' : 'lost', ...(sim.s.phase === 'won' ? { u: 'time', n: [Math.round(sim.s.tick / HZ)] } : { u: 'level', n: [sim.s.stage + 1] }), m: String(sim.s.run), s: sim.s.tick / HZ, h: hero });
   mode = 'done';
   const s = sim.s;
   const won = s.phase === 'won';

@@ -7,6 +7,7 @@ import { Stage, figures } from './render';
 import { Sim, idle, type Input, type Racer } from './sim';
 import { sound } from './sound';
 import { T, clock, exact } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -124,6 +125,7 @@ function settings(): void {
 /** Where somebody ended who never got up. */
 const reached = (r: Racer) => Math.min(floors - (r.done ? 0 : 1), Math.floor(sim.tower.floorAt(r.y) + 0.02));
 function finish(): void {
+  scored({ g: 'climb', r: sim.rankOf(ME) === 1 && sim.s.racers[ME].done ? 'won' : 'lost', u: 'place', n: [sim.rankOf(ME), sim.s.racers.length], m: String(floors), s: (sim.s.racers[ME].done || sim.s.tick) / HZ, h: hero });
   const me = sim.s.racers[ME];
   const rank = sim.rankOf(ME);
   $('result').textContent = !me.done ? T.late : rank === 1 ? T.won : T.placed(rank);

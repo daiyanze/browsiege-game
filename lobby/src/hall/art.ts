@@ -57,6 +57,18 @@ export const cup = (n: number): HTMLCanvasElement => canvas(96, 128, (g) => {
   if (n === 2) { g.fillRect(12, 30, 72, 14); g.strokeRect(12, 30, 72, 14); g.beginPath(); g.moveTo(23, 66); g.lineTo(73, 66); g.lineTo(69, 98); g.lineTo(27, 98); g.fill(); }
   if (n === 3) { g.beginPath(); g.moveTo(54, 34); g.lineTo(32, 74); g.lineTo(46, 74); g.lineTo(40, 106); g.lineTo(65, 62); g.lineTo(50, 62); g.fill(); g.fillStyle = '#d8e2f0'; g.fillRect(26, 20, 44, 8); }
 });
+/** The scoreboard: three numbers, and the last rounds below. */
+export const scoreboard = (title: string, big: [number, string][], rows: { name: string; how: string; end: string; ink: string }[], none: string): HTMLCanvasElement => canvas(900, 560, (g) => {
+  g.fillStyle = '#17101f'; g.fillRect(0, 0, 900, 560);
+  g.fillStyle = '#93424a'; g.fillRect(0, 0, 900, 92); write(g, title, 450, 50, 68, '#ffe9c7', 820);
+  big.forEach(([n, what], i) => { const x = 160 + i * 290; g.fillStyle = '#2b1a30'; g.fillRect(x - 130, 108, 260, 146); write(g, String(n), x, 168, 100, '#ffd447', 240); write(g, what, x, 231, 34, '#e3c9b4', 240); });
+  if (!rows.length) { const at = none.search(/[。.] ?/) + 1; write(g, none.slice(0, at), 450, 370, 46, '#ffe9c7', 840); write(g, none.slice(at).trim(), 450, 440, 38, '#cdb9d6', 840); }
+  rows.forEach((r, i) => {
+    const y = 302 + i * 70;
+    if (i) { g.fillStyle = '#3a2542'; g.fillRect(30, y - 36, 840, 3); }
+    for (const [s, x, ink, side, most] of [[r.name, 34, '#ffe9c7', 'left', 380], [r.how, 640, '#e3c9b4', 'right', 220], [r.end, 866, r.ink, 'right', 210]] as [string, number, string, CanvasTextAlign, number][]) { g.font = `46px ${FONT}`; g.textAlign = side; g.textBaseline = 'middle'; g.fillStyle = ink; g.fillText(s, x, y, most); }
+  });
+});
 /** What hangs at the exchange. */
 const board = (g: Ctx): void => { g.fillStyle = '#e0a94e'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ffe9c7'; g.fillRect(8, 8, 112, 112); };
 export const coin = (): HTMLCanvasElement => canvas(128, 128, (g) => { board(g); drawCoin(g, 64, 64, 48); });

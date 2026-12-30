@@ -159,6 +159,7 @@ if (part('mouse')) {
   await page.click('#resume');
   await page.evaluate(() => { __legion.sim.s.teams[1].hp = -50; });
   await page.waitForFunction(() => __legion.mode === 'done', null, { timeout: 15000 });
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'legion' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   check('mouse: the end is told', (await page.textContent('#verdict')).length > 3); await shot('end');
   await page.click('#again'); check('mouse: and another round begins', (await now()).mode === 'play' && (await now()).wave === 1);
   await done('mouse');

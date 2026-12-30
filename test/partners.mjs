@@ -182,6 +182,7 @@ if (part('page')) {
     check(`${name}: a run of eleven fits`, (await outside()) === 0, `${await outside()} outside`);
     await page.evaluate(() => { const g = partners.game; g.s.hands[0] = [48]; g.s.hands[1] = []; g.s.out = [1]; g.s.top = null; g.s.ask = 0; g.act(0, { do: 'play', cards: [48] }); partners.set(g, ['chameleon', 'elephant', 'capybara', 'kangaroo']); });
     await page.waitForSelector('#done:not([hidden])', { timeout: 5000 });
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'partners' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     await page.screenshot({ path: `test/out/partners-${name}-end.png` });
     const wide = await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth + 1));
     check(`${name}: the end shows, no sideways scrolling, no errors`, !wide && !errors.length, errors.join('; '));

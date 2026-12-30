@@ -19,8 +19,8 @@ export class Room {
   /** Where little lights run along the signs. */
   readonly bulbs: V[] = [];
 
-  constructor(stage: Stage, signs: Record<string, Sign>) {
-    const s = (this.signs = new Atlas(2048, 2560, false, 8));
+  constructor(stage: Stage, signs: Record<string, Sign>, scores: HTMLCanvasElement) {
+    const s = (this.signs = new Atlas(2048, 3072, false, 8));
     for (const [id, q] of Object.entries(signs)) {
       this.names[id] = s.add(art.nameSign(q.name, q.paint, q.ink));
     }
@@ -31,6 +31,7 @@ export class Room {
     for (const [n, k, t] of [['h10', '10', 0], ['d10', '10', 2], ['sa', 'A', 1], ['hk', 'K', 0], ['cq', 'Q', 3], ['dj', 'J', 2]] as [string, string, number][]) add(n, art.card(k, t));
     add('back', art.cardBack('#c2304a')); add('cross', art.cross());
     add('404', art.words('404', 180, 80, 70, '#fff', '#2f9e77')); add('title', art.words('BROWSIEGE', 900, 170, 170, '#ffe9c7', '#552330'));
+    add('scores', scores);
     add('coin', art.coin()); add('cookie', art.cookie());
     add('tel', art.words('…', 90, 60, 80, '#fff', '#c2303c'));
     this.lit = new Shapes(stage, s);
@@ -45,6 +46,9 @@ export class Room {
   say(signs: Record<string, Sign>): void {
     for (const [id, q] of Object.entries(signs)) { this.signs.swap(this.names[id], art.nameSign(q.name, q.paint, q.ink)); if (this.covers[id]) this.signs.swap(this.covers[id], this.cover(q)); }
   }
+
+  /** What the scoreboard shows now. */
+  score(pic: HTMLCanvasElement): void { this.signs.swap(this.pics.scores, pic); }
 
   // ---- pieces, by the middle of where they stand ----
   box(c: string, x: number, y: number, z: number, w: number, h: number, d: number, top: string | Spot = shade(c, 0.14), front: string | Spot = c): void {
@@ -312,6 +316,13 @@ const PROPS: Record<string, (k: Kit) => void> = {
     for (let i = 0; i < 6; i++) for (const s of [-1, 1]) k.neon('#fff0c8', s * 0.84, 0.5 + i * 0.4, -1.72, 0.15, 0.15, 0.08);
     k.block(0, -1.9, 2, 0.5);
     k.box('#e0a94e', 1.35, 0, -0.9, 0.08, 1.7, 0.08); for (const [x, c] of [[1.15, '#e8483f'], [1.35, '#4f9cff'], [1.55, '#2f9e77']] as [number, string][]) k.box(c, x, 0.7, -0.9, 0.17, 0.8, 0.5); k.block(1.35, -0.9, 0.6, 0.5);
+  },
+  scores(k) {
+    // A board as in a sports hall, with a row of lights on top.
+    for (const s of [-1, 1]) { k.box('#35203a', s * 2.5, 0, -1.7, 0.32, 1, 0.32); k.box('#e0a94e', s * 2.5, 0, -1.7, 0.7, 0.12, 0.8); }
+    k.box('#93424a', 0, 0.7, -1.72, 6.2, 4, 0.34, '#ffc46b'); k.show('scores', 0, 0.86, -1.54, 5.88, 3.66);
+    for (let i = 0; i <= 14; i++) k.R.bulbs.push([k.p.x + (i / 14 - 0.5) * 6, k.y + 4.78, k.p.z - 1.7]);
+    k.block(0, -1.72, 6.2, 0.6);
   },
   bank(k) {
     // Cookies on the left, coins on the right.

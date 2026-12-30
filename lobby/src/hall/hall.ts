@@ -5,7 +5,7 @@ import * as art from './art';
 import { Room, type Sign } from './build';
 import { ATRIUM, CHAIRS, D, PLACES, W, chairAt, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
 
-export interface Words { signs: Record<string, Sign>; zones: { adventure: string; versus: string; lounge: string } }
+export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string; lounge: string } }
 const CELL = { w: 58, h: 68 };
 /** An animal is this high. The camera looks down by 45 degrees, so what stands is drawn that much taller. */
 const TALL = 1.75, LEAN = 1.34;
@@ -21,7 +21,7 @@ export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#f
 /** So many can be here besides oneself. */
 const FRIENDS = 7;
 /** How high the things at the back of a place are that is no game, and the arrow over it. */
-const SIGNS: Record<string, [high: number, arrow: number]> = { bank: [1.9, 2.9], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [4.4, 3.9] };
+const SIGNS: Record<string, [high: number, arrow: number]> = { bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [4.4, 3.9] };
 export interface Tune { /** 0 goes by how fast the pictures come, else how sharp they are. */ sharp: number; shadows: boolean; /** Less than 1 is closer. */ zoom: number; calm: boolean }
 interface Guest extends Body { look: number; path: [number, number][]; wait: number; speed: number }
 /** Those who sit or play: where, how high, which way, and what they do. */
@@ -89,7 +89,7 @@ export class Hall {
     const stage = (this.stage = new Stage(el, undefined, how.shadows ? (small ? 2048 : 4096) : 0));
     stage.air('#1d0f22');
     stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: [-13, 30, 17], over: [W / 2, D / 2], reach: 41 });
-    this.room = new Room(stage, words.signs);
+    this.room = new Room(stage, words.signs, words.board);
     survey();
     this.px = small ? 32 : 46;
     this.ground = new Atlas(W * this.px + 16, D * this.px + 24, false, 4);
@@ -174,7 +174,8 @@ export class Hall {
   private strip(row: number): HTMLCanvasElement { return art.canvas(CELL.w * 9, CELL.h, (g) => g.drawImage(this.cast, 0, -row * CELL.h)); }
   /** Another animal. */
   become(row: number): void { if (row === this.row) return; this.row = row; this.folk.swap(this.faces[0], this.strip(row)); this.bump = 1; }
-  say(w: Words): void { this.room.say(w.signs); this.ground.swap(this.floor, this.paint(w)); }
+  score(pic: HTMLCanvasElement): void { this.room.score(pic); }
+  say(w: Words): void { this.room.say(w.signs); this.room.score(w.board); this.ground.swap(this.floor, this.paint(w)); }
   size(w: number, h: number): void {
     this.w = w; this.h = h;
     this.stage.resize(w, h);

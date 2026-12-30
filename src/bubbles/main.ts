@@ -7,6 +7,7 @@ import { Stage, TEAMS, icon } from './render';
 import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
 import { T, clock } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -173,6 +174,7 @@ function faces(): void {
   }
 }
 function finish(): void {
+  scored({ g: 'bubbles', r: sim.s.won < 0 ? 'draw' : sim.s.won === sim.s.people[ME].team ? 'won' : 'lost', ...(sim.teams > 2 ? {} : { u: 'score' as const, n: (game === 'haul' ? sim.s.goods : sim.s.wins).slice(0, 2) }), s: sim.s.tick / HZ, h: hero });
   const { won, people, wins, goods } = sim.s;
   const mine = won === people[ME].team;
   const winner = people.find((p) => p.team === won);

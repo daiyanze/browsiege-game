@@ -155,6 +155,7 @@ bun test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝�
 bun test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
 bun lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
+bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/legion.mjs       # 全员上线：规则、鼠标、手机、手柄，要先用 --legion 构建
 bun test/engine.mjs       # 引擎只从 src/engine 引入，搬完的游戏互不引用。引擎自己的检查在它的仓库里
@@ -231,6 +232,15 @@ bun run auto --list             # 游戏的编号
 - 加一款游戏：写 `tools/<游戏>/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
 - 弹窗潮的电脑玩家在 `tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `tools/city/player.js`，只走路不开车。
 - 各游戏自己的脚本照旧能单独跑，参数见各节。
+
+### 记分牌
+
+所有游戏共用一份历史和战绩（Grant 2026-12-30 要求），代码在 `src/content/scores.ts`，测试是 `bun test/scores.mjs`，界面在大厅（`lobby/src/board.ts`）。新游戏从第一版就要记。
+
+- 一局打完时调用一次 `scored({ g, r, u, n, m, s, h })`：游戏编号（同 `lobby/games.json`）、结果 `won`/`lost`/`draw`/`done`（同屏双人这类没有输赢的用 `done`）、成绩的单位和数字、地图或长度（不同的不互相比最好）、用了几秒、角色。只有 `g` 和 `r` 必填。
+- 不存文字，只存单位和数字，显示时再按语言拼：`score` [我方, 对方]、`place` [第几, 共几]、`wave`、`level`、`points`、`time`（秒）、`moves`。要加单位就改 `Unit`，并给大厅的五种语言加 `u_…`。
+- 中途退出不记，带 Mod 的局不记。赢了以后还能接着玩的（弹窗潮无尽），再调用时带上第一次返回的编号，那一局改成新数字，不多算一局。
+- 存档键 `scores`，留最近 200 局，总数一直累计。沙盒里和别人的网页上写不了，还没有代存。
 
 ### 字节币
 

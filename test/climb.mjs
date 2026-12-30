@@ -162,6 +162,7 @@ if (part('page')) {
     await page.evaluate(() => { const r = climb.sim.s.racers[0]; r.y = climb.sim.tower.y(10) - 20; r.on = -1; r.vy = 0; });
     await page.waitForSelector('#skip:visible');
     await page.click('#skip'); await page.waitForFunction(() => climb.mode === 'done');
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'climb' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     check('up first, and the result says so', /第一个到顶/.test(await page.textContent('#result')) && (await page.locator('#list li').count()) === 8);
     await page.click('#other');
     check('settings and best time are kept', /你的最快/.test(await page.textContent('#n-best')) && (await page.evaluate(() => JSON.parse(localStorage.climb).racers)) === 8);

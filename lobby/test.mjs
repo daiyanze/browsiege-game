@@ -49,7 +49,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   const { page } = await open(device, locale, undefined, { to: 'title', kept: { hero: 'badger', name: 'WWWWWWWWWWWW', tint: 1 } }), name = `${locale} ${device.viewport ? 'computer' : device}`;
   /** Words that are cut off, things that need scrolling, and buttons that are small, covered or outside of the screen. */
   const wrong = () => page.evaluate(() => {
-    const out = [], root = ['drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
+    const out = [], root = ['board', 'drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
     const say = (e) => e.id || e.getAttribute('aria-label') || e.textContent;
     for (const e of root.querySelectorAll('b,h1,h2,span,button,p,div')) {
       if (!on(e) || e.closest('#heads, svg')) continue;
@@ -67,6 +67,10 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   });
   const bad = [], look = async (what) => { await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); for (const w of await wrong()) bad.push(`${what} ${w}`); }, told = (what) => { check(`${name}: ${what}`, !bad.length, [...new Set(bad)].slice(0, 8).join(' | ')); bad.length = 0; };
   await look('title');
+  await press(page, '#scores'); await look('an empty scoreboard'); await press(page, '#boardShut');
+  await page.evaluate(([ids, rounds]) => { localStorage.scores = JSON.stringify({ rounds, totals: Object.fromEntries(ids.map((g, i) => [g, { n: 188, w: 88, l: i % 3 ? 88 : 0, d: i % 4 ? 0 : 12, row: 1, top: i % 2 ? 1 : 12, best: {} }])) }); }, [GAMES.map((g) => g.id), GAMES.map((g, i) => ({ g: g.id, t: 1.7e12 + i, r: ['won', 'lost', 'draw', 'done'][i % 4], u: ['place', 'points', 'wave', 'moves', 'score', 'level', 'time'][i % 7], n: i % 7 === 1 ? [123456] : [24, 24], s: 3599, h: 'croc' }))]);
+  for (const way of ['All', 'Log']) { await press(page, '#scores', `#board${way}`); do await look(`scoreboard ${way} ${await page.locator('#board .dots').getAttribute('aria-label')}`); while (await page.evaluate(() => { const b = document.querySelector('#board .more'); if (b.disabled || b.hidden) return false; b.click(); return true; })); await press(page, '#boardShut'); }
+  await press(page, '#scores', '#board .tiles button'); await look('one game on the scoreboard'); await press(page, '#boardShut');
   await press(page, '#enter'); await look('modes');
   await press(page, '#multi'); await look('party');
   for (const why of ['tabsOnly', 'unreachable']) if (why === 'unreachable') { await page.keyboard.type('zzzz'); await page.waitForTimeout(1700); await look('no such room'); }
@@ -98,7 +102,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await ready(page);
   await press(page, '#enter', '#solo');
   await look('hall');
-  for (const id of [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'bar', 'sofa', 'sofa2', 'city']) {
+  for (const id of [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'scores', 'bar', 'sofa', 'sofa2', 'city']) {
     await page.evaluate((i) => window.__hall.stand(i), id);
     await page.waitForFunction(() => !document.getElementById('sign').hidden);
     await look(id);
@@ -120,7 +124,7 @@ if (part('title')) {
   const jobs = [];
   jobs.push(async () => { // Somebody who has never been here.
     const { page } = await open(DESK, 'zh-CN', undefined, { to: 'title', kept: null });
-    check('the first thing is the title, with five things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,全部游戏（单人）,Mod,设置,退出' && await page.locator('#hallway').isHidden());
+    check('the first thing is the title, with six things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,全部游戏（单人）,Mod,记分牌,设置,退出' && await page.locator('#hallway').isHidden());
     const k = await kept(page);
     check('there is a name already', k.name.length > 1 && k.name.length <= 12, k.name);
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
@@ -234,7 +238,7 @@ if (part('title')) {
   });
   for (const kind of ['xbox', 'switch']) jobs.push(async () => {
     const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, kind), { to: 'title' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
-    await pad.press('down', 'down', 'down');
+    await pad.press('down', 'down', 'down', 'down');
     check(`${kind}: the cross goes down the menu`, await focus(page) === 'settings', await focus(page));
     await pad.press(yes, 'r1', 'r1');
     check(`${kind}: the shoulders turn the pages of the settings`, await page.locator('#tabs [aria-pressed=true]').innerText() === 'Controls');
@@ -334,7 +338,7 @@ if (part('walk')) {
   walks.push(async () => { // Everywhere.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     // Every place can be reached on foot from the door, and nobody ends up inside of something.
-    const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('city'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'bar', 'sofa', 'sofa2']);
+    const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('city'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'scores', 'bar', 'sofa', 'sofa2']);
     check('every place can be reached on foot', !far.length, far.join());
     const out = await page.evaluate(() => { const h = window.__hall; h.stand('city'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 59.7 && z < 53.7)) return `${x} ${z}`; } return ''; });
     check('nobody walks through the walls', !out, out);
@@ -413,6 +417,79 @@ if (part('walk')) {
     await page.setViewportSize(devices[WIDE].viewport);
     await page.waitForTimeout(300);
     check('phone: turned on its side it is still whole', await page.evaluate(() => { const [x, y] = window.__hall.spot(window.__hall.me.x, window.__hall.me.z); return x > 0 && x < innerWidth && y > 50 && y < document.getElementById('sign').getBoundingClientRect().top + 8; }));
+    await page.context().close();
+  });
+  // The scoreboard.
+  const played = (p) => p.addInitScript(() => { const all = [['pool', 'won', 'score', [2, 1]], ['pool', 'lost', 'score', [0, 2]], ['patience', 'won', 'moves', [88]]]; localStorage.scores ??= JSON.stringify({ rounds: all.map(([g, r, u, n], i) => ({ g, t: 1.7e12 + i, r, u, n })), totals: { pool: { n: 2, w: 1, l: 1, d: 0, row: 0, top: 1, best: {} }, patience: { n: 1, w: 1, l: 0, d: 0, row: 1, top: 1, best: { moves: 88 } } } }); });
+  const rows = (page) => page.locator('#board .tiles > :visible').allInnerTexts().then((a) => a.map((x) => x.replace(/\s+/g, ' ').trim()));
+  walks.push(async () => { // Keys, from the title and in the hall, and a round that a game adds.
+    const { page } = await open(DESK, 'en-US', played, { to: 'title' });
+    await page.focus('#scores'); await page.keyboard.press('Enter');
+    check('scoreboard: in the menu', await shows(page, '#board') && await focus(page) === 'boardAll' && /3 rounds, 2 won/.test(await page.locator('#boardSum').innerText()));
+    let all = await rows(page);
+    check('scoreboard: each game, the last one first', all.length === 2 && /^Blank Tabs Best: Moves: 88 1 won/.test(all[0]) && /1 won 1 lost/.test(all[1]), all.join(' | '));
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    all = await rows(page);
+    check('scoreboard: a game shows its own rounds', all.length === 2 && /Lost 0 : 2/.test(all[0]) && /Won 2 : 1/.test(all[1]), all.join(' | '));
+    await page.keyboard.press('Escape');
+    check('scoreboard: Escape goes back to all games', await page.locator('#board').isVisible() && (await page.evaluate(() => document.activeElement.dataset.game)) === 'pool');
+    await page.keyboard.press('Escape');
+    check('scoreboard: and then to the menu', await shows(page, '#board', 'hidden') && await focus(page) === 'scores');
+    await press(page, '#enter', '#solo'); await page.waitForFunction(() => window.__hall);
+    await page.evaluate(() => window.__hall.stand('scores')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Look');
+    await page.keyboard.press('e');
+    check('scoreboard: and in the hall', await shows(page, '#board'));
+    await page.locator('#boardLog').click();
+    check('scoreboard: the history has them all', (await rows(page)).length === 3);
+    await page.keyboard.press('Escape');
+    // The popup tide, lost in its first wave.
+    await page.evaluate(() => { location.hash = 'tide'; }); await inGame(page, 'tide');
+    const tide = async () => { for (;;) { const f = page.frames().find((x) => /tide-(field|wide)/.test(x.url())); if (f && await f.evaluate(() => window.__browsiege?.debug().tide?.phase === 'pick').catch(() => false)) return f; await page.waitForTimeout(100); } };
+    const f = await tide();
+    for (let i = 0; i < 3 && await f.evaluate(() => window.__browsiege.debug().tide.phase === 'pick'); i++) { await f.evaluate(() => window.focus()); await page.keyboard.press('1'); await page.waitForTimeout(300); }
+    await f.evaluate(() => { const g = window.__browsiege, t = g.layer; t.finish(false); });
+    await page.evaluate(() => { document.querySelector('iframe').contentWindow.postMessage({ lobby: 'back' }, '*'); });
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForFunction(() => !document.querySelector('iframe'));
+    await page.evaluate(() => window.__hall.stand('scores')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Look');
+    await page.locator('#play').click(); await page.locator('#boardLog').click();
+    all = await rows(page);
+    check('scoreboard: a game that ends adds its round', all.length === 4 && /Popup Tide Lost Wave 1/.test(all[0]), all.join(' | '));
+    await page.keyboard.press('Escape');
+    // Exit 404, where everybody is bitten. Its own test runs it where nothing can be kept.
+    await page.evaluate(() => { location.hash = 'escape'; }); await inGame(page, 'escape');
+    const e = page.frames().find((x) => x.url().includes('escape.html'));
+    await e.locator('#start:enabled').click(); await e.locator('#leave').click();
+    await e.waitForFunction(() => window.__escape.mode === 'play');
+    await e.evaluate(() => { const { s } = window.__escape.sim; s.first = true; for (const x of s.people) x.human = false; });
+    // By hand: without a graphics card its pictures come too slowly.
+    await e.evaluate(() => { for (let i = 0; i < 400 && window.__escape.mode === 'play'; i++) window.__escape.tick(0.03); });
+    await e.waitForSelector('#done:not([hidden])', { timeout: 40000 });
+    const kept = await page.evaluate(() => JSON.parse(localStorage.scores).rounds.at(-1));
+    check('scoreboard: Exit 404 adds its round too', kept.g === 'escape' && kept.r === 'lost' && kept.u === 'level' && kept.n[0] === 1, JSON.stringify(kept));
+    await page.context().close();
+  });
+  walks.push(async () => { // A finger.
+    const { page } = await open(PHONE, 'zh-CN', undefined, { to: 'title' });
+    await page.tap('#scores');
+    check('phone: an empty scoreboard says so', await shows(page, '#boardNone') && (await page.locator('#boardNone').innerText()).startsWith('还没有战绩'));
+    await page.tap('#boardShut');
+    await page.evaluate(() => { localStorage.scores = JSON.stringify({ rounds: Array.from({ length: 30 }, (_, i) => ({ g: 'pool', t: 1.7e12 + i, r: 'won', u: 'score', n: [i, 0] })), totals: { pool: { n: 30, w: 30, l: 0, d: 0, row: 30, top: 30, best: {} } } }); });
+    await page.tap('#scores'); await page.tap('#board .tiles button');
+    const one = await rows(page);
+    await page.tap('#board .more');
+    check('phone: the history is leafed through', /29 : 0/.test(one[0]) && !one.includes((await rows(page))[0]) && await page.locator('#board').evaluate((e) => e.scrollHeight <= e.clientHeight));
+    await page.tap('#boardShut');
+    check('phone: and closed', await shows(page, '#board', 'hidden'));
+    await page.context().close();
+  });
+  for (const kind of ['xbox', 'switch']) walks.push(async () => {
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await played(p); return plug(p, kind); }, { to: 'hall' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
+    await page.evaluate(() => window.__hall.stand('scores')); await pad.frames(4); await pad.press(yes);
+    check(`${kind}: the scoreboard opens`, await shows(page, '#board'));
+    await pad.press('down'); await pad.press(yes);
+    check(`${kind}: one game`, await page.locator('#board .round').count() > 0);
+    await pad.press(no); await pad.press(no);
+    check(`${kind}: and back to the hall`, await shows(page, '#board', 'hidden'));
     await page.context().close();
   });
   // The exchange, with a purse that somebody has filled in the games.

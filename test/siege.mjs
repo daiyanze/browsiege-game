@@ -229,6 +229,7 @@ if (part('mouse')) {
   await page.evaluate(() => { __siege.sim.s.lives = 1; __siege.sim.s.pets = []; __siege.sim.dist = __siege.sim.field(); });
   await run(page, 60);
   check('losing the last life ends the round', await page.state((s, g) => g.mode === 'done' && s.phase === 'lost') && await page.isVisible('#again'));
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'siege' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   await page.click('#again');
   check('another round starts afresh', await page.state((s, g) => g.mode === 'play' && s.lives === 20 && !s.pets.length));
   await page.evaluate(() => { __siege.sim.s.wave = 9; __siege.sim.s.money = 0; __siege.sim.call(); __siege.sim.s.queue = []; });

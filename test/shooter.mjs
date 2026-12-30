@@ -170,6 +170,7 @@ if (part('keys')) {
   await page.click('#on');
   await page.evaluate(() => { const s = run.sim.s; s.p.lives = 0; s.p.hearts = 0; s.p.out = 0.05; });
   await page.waitForSelector('#done:not([hidden])');
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'run' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   check('at the end one can go on from here', await page.isVisible('#again') && (await page.locator('#facts dd').count()) === 4);
   await page.click('#again');
   await page.waitForTimeout(100);

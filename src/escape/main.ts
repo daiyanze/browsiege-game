@@ -10,6 +10,7 @@ import { PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
 import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input } from './sim';
 import { sound } from './sound';
 import { T } from './words';
+import { scored } from '../content/scores';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $<HTMLCanvasElement>('stage');
@@ -543,6 +544,7 @@ function record(won: boolean): string {
   return T.record(n.plays, n.wins);
 }
 function finish(): void {
+  scored({ g: 'escape', r: sim.s.people[0].escaped ? 'won' : 'lost', ...(sim.s.people[0].escaped ? {} : { u: 'level' as const, n: [sim.s.stage + 1] }), s: (sim.s.tick - sim.s.began) / HZ, h: hero });
   mode = 'done';
   document.exitPointerLock?.();
   const s = sim.s;

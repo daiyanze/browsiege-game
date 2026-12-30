@@ -6,6 +6,7 @@ import { Keys, Nudges, Pad, Thumbs, ahead } from '../../src/engine';
 import { coins, cookies } from '../../src/content/coins';
 import { COIN_SVG, COIN_WORDS } from '../../src/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
+import { Board, boardPicture } from './board';
 import { Company, type Self } from './company';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
 import { push, type Chair, type Place } from './hall/plan';
@@ -36,7 +37,7 @@ function toast(text: string): void { $('toast').textContent = text; $('toast').h
 // ---- where one is ---------------------------------------------------------------------------------
 type Screen = 'title' | 'modes' | 'party' | 'hallway' | 'shelf' | 'bye';
 let now: Screen = 'title';
-const OVERS = ['set', 'cast', 'bank', 'drinks'] as const;
+const OVERS = ['set', 'cast', 'bank', 'drinks', 'board'] as const;
 type Over = (typeof OVERS)[number];
 /** What lies on top of it, the last one highest. */
 let over: Over[] = [];
@@ -80,6 +81,7 @@ function lift(): void {
 function back(): void {
   sing('back');
   if (game) return close();
+  if (over[over.length - 1] === 'board' && board.back()) return;
   if (over.length) return lift();
   if (now === 'hallway') return settings();
   if (now === 'title') return $('quit').focus();
@@ -101,6 +103,7 @@ new ResizeObserver(() => stand(items.find((b) => b.classList.contains('under')) 
 $('enter').onclick = () => go('modes');
 $('all').onclick = () => { came = 'title'; list('games'); };
 $('mods').onclick = () => { came = 'title'; list('mods'); };
+$('scores').onclick = () => tally();
 $('settings').onclick = () => settings();
 $('quit').onclick = () => {
   leaveAll();
@@ -219,6 +222,13 @@ const bank = new Bank({ say: toast, sing, shown() {
   $('bytes').setAttribute('aria-label', text); $('bytes').title = text;
 } });
 
+// ---- the scoreboard -------------------------------------------------------------------------------
+const board = new Board({ portrait, knows: (id) => id in CAST, turned: (byHand) => { if (byHand) { sing('move'); land(board.pages); } } });
+$('boardShut').onclick = () => { sing('back'); lift(); };
+function tally(): void { lay('board'); board.open(); }
+/** After a game, or when another tab was in front. */
+function scored(): void { hall?.score(boardPicture()); if (over.includes('board')) board.show(); }
+
 // ---- the bar --------------------------------------------------------------------------------------
 /** How long the last drink still lasts. */
 let quick = 0;
@@ -242,7 +252,7 @@ function drink(): void {
 $('gulp').onclick = () => { drink(); (document.activeElement as HTMLElement | null)?.blur(); };
 $('bankShut').onclick = () => { sing('back'); lift(); };
 // Whatever a browser does not tell, such as after it was put aside.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) bank.show(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { bank.show(); scored(); } });
 
 // ---- alone or together ----------------------------------------------------------------------------
 let company: Company | null = null, busy = false;
@@ -448,7 +458,7 @@ function close(): void {
   if (wanted()) { if (stepped) history.back(); else history.replaceState(null, '', location.pathname + location.search); }
   stepped = false;
   company?.be(self());
-  bank.show();
+  bank.show(); scored();
   if (now === 'hallway' && was) { hall?.stand(was.id); go('hallway'); return; }
   // Whoever came by an address with a game in it sees the others next.
   if (now !== 'shelf') return list(was!.id.startsWith('mod-') ? 'mods' : 'games', was!.id);
@@ -480,7 +490,7 @@ function show(): void {
   (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
   choosing(under);
-  looks(); bank.show(); drinks.show();
+  looks(); bank.show(); drinks.show(); board.show();
   hint();
   sign(true);
 }
@@ -503,8 +513,10 @@ const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight:
 /** Goes to the next button in that direction. At the edge of a page it turns. */
 function move(way: [number, number]): void {
   const on = top(), at = document.activeElement as HTMLElement, all = all$('a, button, input:not([type=file])', on).filter((b) => b.getClientRects().length && !(b as HTMLButtonElement).disabled);
-  const inside = on.contains(at) && at !== on, pages = on === $('shelf') ? book : on === $('cast') ? zoo : null, tiled = !!pages?.has(at);
+  const inside = on.contains(at) && at !== on, pages = on === $('shelf') ? book : on === $('cast') ? zoo : on === $('board') ? board.pages : null, tiled = !!pages?.has(at);
   let to = inside ? ahead(all, at, way) : all.find((b) => 'first' in b.dataset) ?? (pages === book ? under.e : all[0]);
+  // From the head of the scoreboard down to the games, which are not right below it.
+  if (pages === board.pages && way[1] > 0 && at.closest('#board nav')) to = board.pages.shown.find((e) => e instanceof HTMLButtonElement) ?? to;
   if (pages && tiled && way[0] && !pages.has(to ?? null)) {
     const n = pages.shown.indexOf(at), row = Math.floor(n / pages.cols);
     if (pages.turn(way[0], false)) {
@@ -532,7 +544,7 @@ addEventListener('keydown', (e) => {
     if (e.code === prefs.keys.who) return dress();
     if (shelf === 'games' && (e.code === 'KeyQ' || e.code === 'KeyE')) return byKind(e.code === 'KeyE' ? 1 : -1);
   }
-  const pages = game ? null : top() === $('shelf') ? book : top() === $('cast') ? zoo : null;
+  const pages = game ? null : top() === $('shelf') ? book : top() === $('cast') ? zoo : top() === $('board') ? board.pages : null;
   if (pages && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); pages.turn(e.key === 'PageDown' ? 1 : -1); return; }
   const way = WAYS[e.key];
   if (!way) return;
@@ -541,7 +553,7 @@ addEventListener('keydown', (e) => {
 });
 function byKind(by: number): void { sing('move'); sort(KINDS[(KINDS.indexOf(kind) + by + KINDS.length) % KINDS.length]); under.e.focus({ preventScroll: true }); }
 // The buttons all make the same sound. The tiles and the keys have their own.
-document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #pads, #code, .name, .tints, #info, #kinds, .pages') && !['shut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
+document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #pads, #code, .name, .tints, #info, #kinds, .less, .more') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
 
 let then = performance.now(), away = false;
 const step = (time: number): void => {
@@ -590,7 +602,7 @@ async function said(): Promise<Said> {
   const picture = async (id: string): Promise<HTMLImageElement | null> => { const i = new Image(); i.src = `art/${id}-${now}.webp`; try { await i.decode(); return i; } catch { return null; } };
   await Promise.all(GAMES.map(async (g) => { out[g.id] = { name: g.name[now], paint: g.paint, ink: g.ink, cover: await picture(g.id) }; }));
   const list = Object.fromEntries(GAMES.map((g) => [g.id, out[g.id]]));
-  return { signs: { ...list, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } }, zones: { adventure: w.adventure, versus: w.versus, lounge: w.sofa } };
+  return { board: boardPicture(), signs: { ...list, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } }, zones: { adventure: w.adventure, versus: w.versus, lounge: w.sofa } };
 }
 /** Makes the hall, or makes it `anew`. Without WebGL there is only the list. */
 async function build(anew = false): Promise<void> {
@@ -634,7 +646,7 @@ function sign(anew = false): void {
   $('tip').hidden = !!p;
   if (!p) return;
   const w = t(), g = GAMES.find((o) => o.id === p.id);
-  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : p.id === 'wheel' ? [w.wheel, w.wheelLine, w.spin] : p.id === 'mirror' ? [w.mirror, w.mirrorLine, w.dress] : p.id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.bankLine, w.trade] : p.id === 'bar' ? [w.bar, w.barLine, w.order] : p.id.startsWith('sofa') ? [w.sofa, w.sofaLine, hall!.seat ? w.rise : w.sit] : [w.city, w.cityLine, w.visit];
+  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : p.id === 'wheel' ? [w.wheel, w.wheelLine, w.spin] : p.id === 'mirror' ? [w.mirror, w.mirrorLine, w.dress] : p.id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.bankLine, w.trade] : p.id === 'scores' ? [w.scores, w.scoresLine, w.look_at] : p.id === 'bar' ? [w.bar, w.barLine, w.order] : p.id.startsWith('sofa') ? [w.sofa, w.sofaLine, hall!.seat ? w.rise : w.sit] : [w.city, w.cityLine, w.visit];
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
@@ -648,6 +660,7 @@ function play(by?: [number, number]): void {
   if (p.id === 'mirror') return dress();
   if (p.id === 'bar') { if (!hall!.seat && !hall!.sit(by)) return toast(t().noSeat); lay('drinks'); return drinks.open(); }
   if (p.id.startsWith('sofa')) { if (hall!.seat) hall!.rise(); else if (!hall!.sit(by)) toast(t().noSeat); return sign(true); }
+  if (p.id === 'scores') return tally();
   if (p.id === 'bank') { lay('bank'); return bank.open(); }
   if (p.id === 'city') return outside(cityAt());
   if (p.id !== 'wheel') { location.hash = p.id; return; }

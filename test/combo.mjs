@@ -327,6 +327,7 @@ if (part('keys') || part('touch')) {
     check('and none once the list is closed', (await p.evaluate(() => __combo.demos.on.size)) === 0);
     await p.evaluate(() => { __combo.sim.jump(9); __combo.sim.startBoss(); __combo.sim.bossFoe().hp = 1; for (const q of __combo.sim.s.people) q.x = 400; });
     await p.waitForFunction(() => __combo.mode === 'done', null, { timeout: 15000 });
+    { const r = await p.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'combo' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     check('a win is shown with what each has done', (await p.textContent('#verdict')) === '加载完成' && (await p.locator('#score tr').count()) === 5);
     check('there is nothing to go back to after a win', !(await p.isVisible('#retry')));
     await p.click('#again');

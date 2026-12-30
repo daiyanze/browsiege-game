@@ -6,6 +6,7 @@ import PICTURES from 'virtual:players';
 import { Sim, idle, type Event, type Input } from './sim';
 import { crowd, sound } from './sound';
 import { T, forPad, plain } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** How good blue's helpers are, and red. */
@@ -289,6 +290,7 @@ function choice(id: string, names: readonly string[], picked: number, pick: (n: 
   mark(id, picked);
 }
 function finish(): void {
+  scored({ g: 'football', r: sim.s.score[0] > sim.s.score[1] ? 'won' : sim.s.score[0] < sim.s.score[1] ? 'lost' : 'draw', u: 'score', n: [...sim.s.score] });
   const { score, tally } = sim.s;
   const end = score[0] > score[1] ? 'won' : score[0] < score[1] ? 'lost' : 'draw';
   $('done').dataset.end = end;

@@ -9,6 +9,7 @@ import { ACE, Game, RANKS, REDS, TEN, isPublic, isRed10, rank, read, suit, view,
 import { Scene, type Move } from './scene';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -339,6 +340,7 @@ function begin(): void {
   deal();
 }
 function finish(): void {
+  scored({ g: 'partners', r: game!.s.end!.won.includes(ME) ? 'won' : 'lost', u: 'points', n: [game!.s.end!.points[ME]], h: hero });
   const g = game!;
   const end = g.s.end!;
   const won = end.won.includes(ME);

@@ -5,6 +5,7 @@ import { Stage, figures, load } from './render';
 import { Sim, idle, type Input } from './sim';
 import { heard, sound } from './sound';
 import { T, TIPS_AT, cap, caps, forPad, name, readCaps } from './words';
+import { scored } from '../content/scores';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
@@ -137,6 +138,7 @@ function choose(h: HeroId): void {
   $('about').textContent = T.heroes[h].join(T.colon);
 }
 function finish(): void {
+  scored({ g: 'run', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'points', n: [sim.s.score], m: level, s: sim.s.tick / HZ, h: hero });
   const s = sim.s;
   const won = s.phase === 'won';
   const secs = Math.round(s.tick / HZ);

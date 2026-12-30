@@ -141,6 +141,13 @@ label.plate{display:grid;place-items:center;min-height:44px;cursor:pointer}label
 #steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#steps button{padding:0 4px;font-size:18px;min-height:54px;font-variant-numeric:tabular-nums}
 #bank .foot{display:flex;gap:12px;justify-content:flex-end;flex:none}#bank .foot .go{min-width:min(260px,50vw)}
 
+#board{gap:12px;z-index:3}#boardSum{color:#e3c9b4;white-space:pre-wrap}#board nav{display:flex;gap:4px;margin-left:auto}#board nav button{padding:0 18px}#board nav [aria-pressed=true]{background:var(--gold);color:var(--dark)}
+#board .tiles>*{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:4px 12px;background:var(--plum);box-shadow:inset 9px 0 0 var(--p),0 4px 0 #0006;padding:4px 14px 4px 24px;text-align:left;min-width:0}#board .tiles>[hidden]{display:none}
+#board .tiles b{font-size:25px;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}#board strong{font-size:16px;align-self:center;text-align:right;white-space:pre}#board .tiles span,#board em{font-size:14px;font-style:normal;color:#e3c9b4;white-space:pre}#board em{text-align:right}
+#board .tiles>button em{align-self:center}#board .tiles>button strong{text-align:left}
+#board .round{display:flex;flex-wrap:wrap;flex-direction:column;align-content:stretch;justify-content:center;padding-left:72px;position:relative}#board .round p{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;width:100%}#board .round .who{width:43.5px;height:51px;position:absolute;left:19px;top:calc(50% - 28px)}
+#board .foot{display:flex;justify-content:flex-end}#boardNone{flex:1;display:grid;place-items:center;text-align:center;font-size:19px;margin:0}
+#boardNone[hidden]{display:none}
 #drinks{gap:14px;z-index:3}#purse{margin-left:auto;color:#e3c9b4;text-align:right}
 #cups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 #cups .sort{grid-template-columns:auto minmax(0,1fr);gap:6px 14px}#cups img{width:66px;height:88px;grid-row:1/3}#cups b{font-size:clamp(24px,2.6vw,32px);align-self:end;color:var(--cream)}#cups span{grid-column:auto;align-self:start}
@@ -167,7 +174,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 .self{justify-content:space-between}.self .name{flex:1}
 .two>button{padding:14px 14px 16px;min-height:200px}.two>button b{font-size:34px}
 #party .two{grid-template-columns:minmax(0,1fr);gap:22px}.tints{flex:1 0 100%;flex-wrap:nowrap;gap:2px}.tints button{flex:1;width:auto;min-width:0;padding:6px 4px}.two .row .who{width:58px;height:68px;margin-right:-26px}#pads{grid-template-columns:repeat(7,1fr)}#party .two h2{font-size:25px;margin-bottom:8px}
-#shelf .bar{flex-wrap:wrap}#kinds{order:1;width:100%;margin:0}#kinds button{flex:1;padding:0 4px}
+#board .bar{flex-wrap:wrap}#board nav{order:1;width:100%;margin:0}#board nav button{flex:1}#boardSum{margin-left:auto;font-size:14px}#board .tiles b{font-size:21px}#board strong{font-size:14px}#board .tiles span,#board em{font-size:13px}#shelf .bar{flex-wrap:wrap}#kinds{order:1;width:100%;margin:0}#kinds button{flex:1;padding:0 4px}
 .pages{gap:0;flex-wrap:wrap;align-content:stretch}.pages>.tiles{order:-1;flex:0 0 100%;height:calc(100% - 52px)}.pages>button{height:44px;flex:1;align-self:end}.pages{column-gap:8px}
 #info{flex-wrap:wrap;padding:10px 12px}#info>div{flex:1 0 100%;min-height:66px}#info b{font-size:24px}#info .go{flex:1}#info .plate{flex:1;padding:0 8px}
 #tabs button{flex:1;padding:0 4px;font-size:15px}
@@ -179,7 +186,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #bytes{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:0 9px;font-size:13px}#bytes div{gap:5px;line-height:1.2}#bytes svg{width:16px;height:16px}
 #cups{grid-template-columns:minmax(0,1fr);gap:9px}#cups .sort{padding:9px 12px}#cups img{width:48px;height:64px}#cups b{font-size:25px}#cups .sort>div{margin-top:3px}#cups button{min-height:46px}#glass>*{min-height:46px}
 }
-@media(max-width:360px){h1{font-size:68px}#steps{gap:4px}#steps button{font-size:14px;padding:0}#self{max-width:40vw}.keys button{min-width:58px}#info .plate{font-size:14px}}
+@media(max-width:360px){#board .round{padding-left:22px}#board .round .who{display:none}#board .tiles b{font-size:19px}#board .tiles>*{padding-right:10px}h1{font-size:68px}#steps{gap:4px}#steps button{font-size:14px;padding:0}#self{max-width:40vw}.keys button{min-width:58px}#info .plate{font-size:14px}}
 @media(max-width:430px){.two .row .who{margin-right:-34px}}
 @media(max-width:360px){.two>button b{font-size:27px}.two>button{padding:12px}#pads{grid-template-columns:repeat(6,1fr)}.tints button{padding:6px 3px}.two .row .who{margin-right:-43px}#kinds{gap:2px}#kinds button{font-size:13px;padding:0 3px}#tabs button{font-size:14px}.pick>span{width:5.6em;font-size:14px}.bars i{width:5px}.line>span:first-child{font-size:15px;flex-basis:4em}}
 @media(max-width:760px) and (max-height:620px) and (min-height:481px){.full{padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#set{gap:8px}#rows{padding-top:4px;gap:2px}.line{min-height:46px}
@@ -196,7 +203,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #set{display:grid;grid-template:auto minmax(0,1fr) auto/auto minmax(0,1fr);gap:7px 20px}#rows,#under{grid-column:1/-1}#rows{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 26px;align-content:center}.line{min-height:46px;flex-wrap:nowrap}.line>span:first-child{font-size:15px}.pick>span{width:6.6em;font-size:14px}.bars i{width:5px}#under .go{min-height:44px}
 #rows{padding-top:4px}.line:has(.tints){grid-column:1/-1}.tints{flex:none}.tints button{flex:none;width:42px;padding:6px}#list .who{width:43.5px;height:51px}#cast{gap:5px}.mine{gap:12px}.mine .name{flex:0 1 230px}.mine .go{margin-left:auto;padding:0 16px;min-height:44px}.mine .tints button{width:38px;padding:7px 4px}.mine .who{width:43.5px;height:51px;margin:0}.mine{flex-wrap:nowrap}#takes{display:none}
 #bank{gap:8px}#swap{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px}#flip{rotate:none}#bank .foot .go{flex:none}#swap .sort{padding:9px 14px}.sort svg{width:50px;height:50px}.sort h2{font-size:21px}.sort b{font-size:36px}.sort span{font-size:13px}#steps button{min-height:46px}#bank .foot .go,#bank .foot .plate{min-height:46px}
-#cups{grid-template-columns:repeat(3,minmax(0,1fr))}#cups b{font-size:20px}#cups img{width:42px;height:56px}#cups span{font-size:12px}#drinks{gap:6px}#drinks .foot .plate{min-height:44px}#low{gap:6px}
+#board{gap:6px}#board .round{padding-left:22px}#board .round .who{display:none}#board nav{order:0;width:auto}#board nav button{flex:none}#boardSum{margin:0 auto 0 0}#board .foot .plate{min-height:42px}#cups{grid-template-columns:repeat(3,minmax(0,1fr))}#cups b{font-size:20px}#cups img{width:42px;height:56px}#cups span{font-size:12px}#drinks{gap:6px}#drinks .foot .plate{min-height:44px}#low{gap:6px}
 #sign{padding-block:7px}#sign b{font-size:24px}#play{min-height:50px}#low{bottom:calc(8px + var(--b))}
 #wait img{width:52vh}#wait b{font-size:32px}#bye .who{width:58px;height:68px}#bye b{font-size:44px}
 }
@@ -210,7 +217,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
     <div id="room" hidden><b></b><span></span></div>
     <div id="low"><div id="glass" hidden><button id="gulp" class="plate"><img alt=""><span data-t="gulp"></span><i class="cap" data-key="drink"></i></button><div id="quick"><svg viewBox="0 0 24 24"><path d="M14 2 5 14h6l-1 8 9-12h-6z"/></svg><span></span></div></div><div id="tip"></div><div id="sign" role="status" hidden><div><b></b><span></span></div><button id="play" class="go"><span id="act"></span><i class="cap" data-key="play"></i></button></div></div></div>
 </div>
-<section id="title" class="screen full"><div><h1>Browsiege</h1><nav id="menu"><button id="enter" data-t="enter" data-first></button><button id="all" data-t="listSolo"></button><button id="mods">Mod</button><button id="settings" data-t="settings"></button><button id="quit" data-t="quit"></button><i id="stood" class="who"></i></nav></div><div id="keys"></div></section>
+<section id="title" class="screen full"><div><h1>Browsiege</h1><nav id="menu"><button id="enter" data-t="enter" data-first></button><button id="all" data-t="listSolo"></button><button id="mods">Mod</button><button id="scores" data-t="scores"></button><button id="settings" data-t="settings"></button><button id="quit" data-t="quit"></button><i id="stood" class="who"></i></nav></div><div id="keys"></div></section>
 <section id="modes" class="screen full" hidden><div class="bar"><button class="plate icon back" data-label="back"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><h2 data-t="enter"></h2></div>
   <div class="mid"><div class="self"><i class="who mine-face"></i><span class="name"></span><span class="tints"></span></div>
   <div class="two"><button id="solo" data-first><span class="row"></span><b data-t="solo"></b><span data-t="soloLine"></span></button><button id="multi"><span class="row"></span><b data-t="multi"></b><span data-t="multiLine"></span></button></div></div></section>
@@ -225,6 +232,9 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 <section id="bank" class="full solid" hidden><div class="bar"><h2 id="desk"></h2><span id="rate"></span></div>
   <div class="mid"><div id="swap"><div class="sort" id="give"><i></i><h2></h2><b></b><span></span></div><button id="flip" class="plate icon" data-label="flip"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button><div class="sort" id="get"><i></i><h2></h2><b></b><span></span></div></div><div id="steps"></div>
   <div class="foot"><button id="bankShut" class="plate" data-t="done"></button><button id="trade" class="go" data-t="trade" data-first></button></div></div></section>
+<section id="board" class="full solid" hidden><div class="bar"><h2 id="boardName"></h2><span id="boardSum"></span><nav><button id="boardAll" data-t="byGame"></button><button id="boardLog" data-t="history"></button></nav></div>
+  <div class="pages"><button class="less" data-label="before"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><div class="tiles"></div><button class="more" data-label="after"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button></div><div class="dots" role="img"></div><p id="boardNone" data-t="noScores" hidden></p>
+  <div class="foot"><button id="boardShut" class="plate" data-t="done"></button></div></section>
 <section id="drinks" class="full solid" hidden><div class="bar"><h2 data-t="bar"></h2><span id="purse"></span></div>
   <div class="mid"><div id="cups"></div><div class="foot"><button id="drinksShut" class="plate" data-t="done"></button></div></div></section>
 <section id="bye" class="screen full solid" hidden><i class="who mine-face"></i><b data-t="bye"></b><p data-t="byeLine"></p><button id="anew" class="go" data-t="toTitle" data-first></button></section>

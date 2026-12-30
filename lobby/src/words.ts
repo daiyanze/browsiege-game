@@ -26,6 +26,8 @@ const zh = {
   bankLine: 'Cookie 和字节币 1:1 互换', trade: '兑换', flip: '换个方向', owned: '有 {n}', traded: '换好了，现在有 {n}', short: '没有可以换的', step: '改 {n}',
   bar: '吧台', barLine: '坐下来点一杯，喝完走得更快', order: '点一杯', sofa: '休息区', sofaLine: '找个位子坐下歇歇', sit: '坐下', rise: '起来', noSeat: '这里坐满了',
   drink_1: '重启汽水', drink_2: '缓存咖啡', drink_3: '超频能量水', does: '走路快 {p}%，{s} 秒', holding: '先把手里这杯喝完', tooFew: '不够付这一杯', served: '拿好了，想喝的时候再喝', gulp: '喝掉', do_drink: '喝饮料',
+  scores: '记分牌', scoresLine: '看你玩过的每一局和各款战绩', look_at: '看战绩', byGame: '战绩', history: '历史', sum: '玩了 {n} 局，赢 {w} 局', won: '赢 {n}', lost: '输 {n}', drew: '平 {n}', best: '最好', streak: '最多连赢 {n} 局', rounds: '{n} 局', took: '用时 {t}', noScores: '还没有战绩。打完一局就会记在这里',
+  r_won: '赢了', r_lost: '输了', r_draw: '平局', r_done: '打完', u_score: '{a} : {b}', u_place: '第 {a} 名，共 {b} 名', u_wave: '第 {a} 波', u_level: '第 {a} 关', u_points: '{a} 分', u_moves: '{a} 步', b_rounds: '局', b_won: '赢', b_row: '连赢',
   takes: '选它以后，{n} 款游戏里也换成它', only: '大厅和“弹窗潮”里有它，别的游戏不变',
   bye: '下次见', byeLine: '存档都还在。现在可以关掉这个标签页了。',
 };
@@ -54,6 +56,8 @@ const en: Words = {
   bankLine: 'Cookies and bytes, one for one', trade: 'Exchange', flip: 'The other way round', owned: 'You have {n}', traded: 'Done. You now have {n}', short: 'There is nothing to exchange', step: 'Change by {n}',
   bar: 'Bar', barLine: 'Sit down for a drink. It makes you walk faster', order: 'Order', sofa: 'Lounge', sofaLine: 'Take a seat and rest', sit: 'Sit down', rise: 'Get up', noSeat: 'Every seat is taken',
   drink_1: 'Reboot Soda', drink_2: 'Cached Coffee', drink_3: 'Overclock Fizz', does: '{p}% faster for {s} seconds', holding: 'Finish the one in your hand first', tooFew: 'You cannot pay for this one', served: 'Here you go. Drink it whenever you like', gulp: 'Drink', do_drink: 'Drink',
+  scores: 'Scoreboard', scoresLine: 'Every round you played and how each game went', look_at: 'Look', byGame: 'By game', history: 'History', sum: '{n} rounds, {w} won', won: '{n} won', lost: '{n} lost', drew: '{n} drawn', best: 'Best:', streak: 'Streak: {n}', rounds: 'Rounds: {n}', took: 'in {t}', noScores: 'Nothing here yet. Finish a round and it shows up',
+  r_won: 'Won', r_lost: 'Lost', r_draw: 'Draw', r_done: 'Played', u_score: '{a} : {b}', u_place: 'Place {a} of {b}', u_wave: 'Wave {a}', u_level: 'Stage {a}', u_points: 'Points: {a}', u_moves: 'Moves: {a}', b_rounds: 'rounds', b_won: 'won', b_row: 'in a row',
   takes: 'You will be this one in {n} games', only: 'Here and in Popup Tide. The other games stay as they are',
   bye: 'See you', byeLine: 'Everything is saved. You can close this tab now.',
 };
@@ -80,6 +84,8 @@ const fr: Words = {
   bankLine: 'Cookies et octets, un pour un', trade: 'Échanger', flip: 'Dans l’autre sens', owned: 'Vous avez {n}', traded: 'C’est fait. Vous avez {n}', short: 'Il n’y a rien à échanger', step: 'Modifier de {n}',
   bar: 'Bar', barLine: 'Asseyez-vous et buvez : vous marcherez plus vite', order: 'Commander', sofa: 'Coin détente', sofaLine: 'Installez-vous un moment', sit: 'S’asseoir', rise: 'Se lever', noSeat: 'Tout est occupé',
   drink_1: 'Soda Reboot', drink_2: 'Café en cache', drink_3: 'Boisson Turbo', does: '{p} % plus vite pendant {s} s', holding: 'Finissez d’abord votre verre', tooFew: 'Vous ne pouvez pas payer celle-ci', served: 'Voilà. Buvez quand vous voulez', gulp: 'Boire', do_drink: 'Boire',
+  scores: 'Scores', scoresLine: 'Toutes vos parties et vos résultats par jeu', look_at: 'Voir', byGame: 'Par jeu', history: 'Historique', sum: 'Parties : {n}, gagnées : {w}', won: 'Gagnées {n}', lost: 'Perdues {n}', drew: 'Nuls {n}', best: 'Record :', streak: 'Série : {n}', rounds: 'Parties : {n}', took: 'en {t}', noScores: 'Rien pour l’instant. Terminez une partie pour la voir ici',
+  r_won: 'Gagné', r_lost: 'Perdu', r_draw: 'Nul', r_done: 'Terminé', u_score: '{a} : {b}', u_place: 'Place {a} sur {b}', u_wave: 'Vague {a}', u_level: 'Étape {a}', u_points: 'Points : {a}', u_moves: 'Coups : {a}', b_rounds: 'parties', b_won: 'gagnées', b_row: 'de suite',
   takes: 'Ce sera vous dans {n} jeux', only: 'Ici et dans Marée de pop-ups. Rien ne change ailleurs',
   bye: 'À bientôt', byeLine: 'Tout est enregistré. Vous pouvez fermer cet onglet.',
 };
@@ -106,6 +112,8 @@ const de: Words = {
   bankLine: 'Cookies und Bytes, eins zu eins', trade: 'Tauschen', flip: 'Andersherum', owned: 'Du hast {n}', traded: 'Fertig. Du hast jetzt {n}', short: 'Es gibt nichts zu tauschen', step: 'Um {n} ändern',
   bar: 'Bar', barLine: 'Setz dich und trink was, danach läufst du schneller', order: 'Bestellen', sofa: 'Sofaecke', sofaLine: 'Setz dich und ruh dich aus', sit: 'Hinsetzen', rise: 'Aufstehen', noSeat: 'Alles besetzt',
   drink_1: 'Neustart-Limo', drink_2: 'Cache-Kaffee', drink_3: 'Turbo-Brause', does: '{p} % schneller für {s} Sekunden', holding: 'Trink erst aus, was du hast', tooFew: 'Dafür reicht es nicht', served: 'Bitte sehr. Trink, wann du magst', gulp: 'Trinken', do_drink: 'Trinken',
+  scores: 'Anzeigetafel', scoresLine: 'Alle deine Runden und wie jedes Spiel lief', look_at: 'Ansehen', byGame: 'Nach Spiel', history: 'Verlauf', sum: 'Runden: {n}, gewonnen: {w}', won: '{n} gewonnen', lost: '{n} verloren', drew: '{n} remis', best: 'Rekord:', streak: 'Serie: {n}', rounds: 'Runden: {n}', took: 'in {t}', noScores: 'Noch nichts da. Spiel eine Runde zu Ende, dann steht sie hier',
+  r_won: 'Gewonnen', r_lost: 'Verloren', r_draw: 'Remis', r_done: 'Gespielt', u_score: '{a} : {b}', u_place: 'Platz {a} von {b}', u_wave: 'Welle {a}', u_level: 'Etappe {a}', u_points: 'Punkte: {a}', u_moves: 'Züge: {a}', b_rounds: 'Runden', b_won: 'Siege', b_row: 'in Folge',
   takes: 'Das bist du dann in {n} Spielen', only: 'Hier und in Pop-up-Flut. Sonst bleibt alles, wie es ist',
   bye: 'Bis bald', byeLine: 'Alles ist gespeichert. Du kannst den Tab jetzt schließen.',
 };
@@ -132,6 +140,8 @@ const pt: Words = {
   bankLine: 'Cookies e bytes, um por um', trade: 'Trocar', flip: 'No outro sentido', owned: 'Você tem {n}', traded: 'Pronto. Agora você tem {n}', short: 'Não há nada para trocar', step: 'Mudar em {n}',
   bar: 'Bar', barLine: 'Sente e beba algo: você anda mais rápido', order: 'Pedir', sofa: 'Área de descanso', sofaLine: 'Sente e descanse um pouco', sit: 'Sentar', rise: 'Levantar', noSeat: 'Está tudo ocupado',
   drink_1: 'Soda Reinício', drink_2: 'Café em cache', drink_3: 'Energia Turbo', does: '{p}% mais rápido por {s} segundos', holding: 'Termine primeiro o que está na mão', tooFew: 'Não dá para pagar esta', served: 'Aqui está. Beba quando quiser', gulp: 'Beber', do_drink: 'Beber',
+  scores: 'Placar', scoresLine: 'Todas as suas partidas e o resultado em cada jogo', look_at: 'Ver', byGame: 'Por jogo', history: 'Histórico', sum: 'Partidas: {n}, vitórias: {w}', won: 'Vitórias {n}', lost: 'Derrotas {n}', drew: 'Empates {n}', best: 'Recorde:', streak: 'Série: {n}', rounds: 'Partidas: {n}', took: 'em {t}', noScores: 'Nada ainda. Termine uma partida e ela aparece aqui',
+  r_won: 'Vitória', r_lost: 'Derrota', r_draw: 'Empate', r_done: 'Jogada', u_score: '{a} : {b}', u_place: '{a}º de {b}', u_wave: 'Onda {a}', u_level: 'Etapa {a}', u_points: 'Pontos: {a}', u_moves: 'Jogadas: {a}', b_rounds: 'partidas', b_won: 'vitórias', b_row: 'seguidas',
   takes: 'Vai ser você em {n} jogos', only: 'Aqui e em Maré de pop-ups. Nos outros nada muda',
   bye: 'Até logo', byeLine: 'Está tudo salvo. Pode fechar esta aba.',
 };
