@@ -196,6 +196,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.reload(); await page.click('#practice');
     await stage(page, [500, 1000, 0, 0, 0, 0], 20, '10h 10d 9s 5h 9h 10c', [[0, bet(160)], [1, bet(160)], NEXT, [0, stand], [1, stand], NEXT, NEXT]);
     await page.evaluate(() => blackjack.hurry()); await page.waitForSelector('#done:not([hidden])');
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'blackjack' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
     check('who has the least at the end is second', /第 2 名/.test(await page.textContent('#result')) && /练习桌/.test(await page.textContent('#back')), await page.textContent('#result'));
     await page.click('#again'); check('and plays again', (await now(page)).hand === 1);
     await stage(page, [1500, 1000, 0, 0, 0, 0], 20, '10h 10d 9s 10c 9h 10c', [[0, bet(160)], [1, bet(160)], NEXT, [0, stand], [1, stand], NEXT, NEXT]);

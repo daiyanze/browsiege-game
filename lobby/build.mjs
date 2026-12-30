@@ -7,8 +7,10 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 const ALL = ['shared/content/cast.ts', 'CAST'];
 const WHO = {
   bubbles: ALL, climb: ALL, partners: ALL, poker: ALL, pool: ALL, unpack: ALL, busyline: ALL, escape: ALL,
+  admin: ALL, blackjack: ALL, hearts: ALL, maximize: ALL, slots: ALL, blockade: ALL,
   brawl: ['games/brawl/src/data.ts', 'HEROES'], closeall: ['games/closeall/src/data.ts', 'HEROES'], combo: ['games/combo/src/data.ts', 'HEROES'],
   fighter: ['games/fighter/src/data.ts', 'HEROES'], hoops: ['games/hoops/src/data.ts', 'HEROES'], run: ['games/run/src/data.ts', 'HEROES'],
+  plug: ['games/plug/src/data.ts', 'CAST'], patch: ['games/patch/src/data.ts', 'HEROES'],
 };
 const TONGUES = ['zh', 'en', 'fr', 'de', 'pt'];
 
@@ -37,7 +39,7 @@ export async function makeLobby({ level, make, web }) {
   const names = {};
   for (const l of TONGUES) names[l] = (await load(`games/city/i18n/${l}.ts`)).game.tide.heroes;
   const who = {};
-  for (const [id, [file, name]] of Object.entries(WHO)) who[id] = (await load(file))[name].map((h) => h.id ?? h);
+  for (const [id, [file, name]] of Object.entries(WHO)) who[id] = ((all) => (Array.isArray(all) ? all : Object.keys(all)))((await load(file))[name]).map((h) => h.id ?? h);
   // The order of the rows of art/cast.webp, which lobby/sheet.py makes.
   const sheet = JSON.parse(readFileSync('lobby/cast.json', 'utf8'));
   if (sheet.join() !== Object.keys(names.zh).join()) throw new Error('somebody new: write lobby/cast.json again and run python3 lobby/sheet.py');

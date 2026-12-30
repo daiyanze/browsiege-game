@@ -145,6 +145,7 @@ if (pages.length) {
         return { over: hearts.game.s.phase, rounds, win: document.querySelectorAll('.score.win').length, saved: !!JSON.parse(JSON.stringify(localStorage)) };
       });
       check('a whole game can be played with the hints', end.over === 'over' && end.win >= 1 && end.rounds === (await page.evaluate(() => hearts.game.s.rounds.length)), JSON.stringify(end));
+      { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'hearts' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
       await page.screenshot({ path: 'dist/out/hearts-end.png' });
       await page.click('#home'); check('a game that is over is not offered again', await page.isHidden('#resume'));
       check('page: nothing went wrong', !page.wrong.length, page.wrong.join());

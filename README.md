@@ -296,7 +296,7 @@ bun run auto --list             # 游戏的编号
 所有游戏共用一份历史和战绩（Grant 2026-12-30 要求），代码在 `shared/content/scores.ts`，测试是 `bun test/scores.mjs`，界面在大厅（`lobby/src/board.ts`）。新游戏从第一版就要记。
 
 - 一局打完时调用一次 `scored({ g, r, u, n, m, s, h })`：游戏编号（同 `lobby/games.json`）、结果 `won`/`lost`/`draw`/`done`（同屏双人这类没有输赢的用 `done`）、成绩的单位和数字、地图或长度（不同的不互相比最好）、用了几秒、角色。只有 `g` 和 `r` 必填。
-- 不存文字，只存单位和数字，显示时再按语言拼：`score` [我方, 对方]、`place` [第几, 共几]、`wave`、`level`、`points`、`time`（秒）、`moves`。要加单位就改 `Unit`，并给大厅的五种语言加 `u_…`。
+- 不存文字，只存单位和数字，显示时再按语言拼：`score` [我方, 对方]、`place` [第几, 共几]、`wave`、`level`、`day`、`points`、`time`（秒）、`moves`。要加单位就改 `Unit`，并给大厅的五种语言加 `u_…`。
 - 中途退出不记，带 Mod 的局不记。赢了以后还能接着玩的（弹窗潮无尽），再调用时带上第一次返回的编号，那一局改成新数字，不多算一局。
 - 存档键 `scores`，留最近 200 局，总数一直累计。沙盒里和别人的网页上写不了，还没有代存。
 

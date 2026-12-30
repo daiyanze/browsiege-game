@@ -7,6 +7,7 @@ import { tappable } from '../../../shared/content/hand';
 import { Seats } from '../../../shared/content/seats';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { scored } from '../../../shared/content/scores';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import { SKILLS, decide, hint } from './bots';
 import * as value from './coins';
@@ -347,6 +348,7 @@ function finish(): void {
   $('why').hidden = viral < 0 && !over;
   mark();
   if (over) { pay.prize(value.prize(g)); pay.show($('why'), lang); }
+  if (over) scored({ g: 'hearts', r: !win.includes(ME) ? 'lost' : win.length > 1 ? 'draw' : 'won', u: 'place', n: [1 + s.total.filter((n) => n < s.total[ME]).length, 4], m: String(s.limit), h: who[ME] });
   $('done').classList.toggle('viral', viral >= 0);
   $('scores').replaceChildren(...[0, 1, 2, 3].sort((a, b) => s.total[a] - s.total[b] || a - b).map((p) => {
     const e = el('div', `score${win.includes(p) ? ' win' : ''}${p === ME ? ' me' : ''}`), n = el('i', 'plus', `+${r.points[p]}`), all = el('i', 'all', String(s.total[p])), line = el('span', 'line'), full = el('span');

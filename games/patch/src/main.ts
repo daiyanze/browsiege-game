@@ -23,12 +23,13 @@ const board = $<HTMLCanvasElement>('board'), ctx = board.getContext('2d')!;
 const last = kept(KEY), known = (l: unknown): Lang | null => { const s = String(l ?? '').slice(0, 2).toLowerCase() as Lang; return LANGS.includes(s) ? s : null; };
 speak(page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en');
 sound.muted = last.muted === true;
+let picked: HeroId = Object.keys(HEROES).includes(String(last.hero)) ? (last.hero as HeroId) : 'badger';
 let days = typeof last.days === 'number' ? last.days : 0;
 let left: GameState | null = whole(last.run) ? last.run : null;
 function whole(s: unknown): s is GameState { const g = s as GameState | null; return !!g && g.v === 1 && Array.isArray(g.heroes) && g.world?.ground?.length === TILES && g.players?.length === 2 && g.over < 0; }
 const pay = new Pay();
 /** Keeps the game, and pays for what was done in it since the last time. */
-const save = () => { if (game) pay.made(value.made(game.g)); keep(KEY, { muted: sound.muted, lang, days, run: game && game.g.over < 0 ? game.g : left }); };
+const save = () => { if (game) pay.made(value.made(game.g)); keep(KEY, { muted: sound.muted, lang, days, hero: picked, run: game && game.g.over < 0 ? game.g : left }); };
 
 let game: Game | null = null, view: MapView | null = null, arena: Arena | null = null, mind: Mind | null = null;
 let sel: HeroId | null = null, cursor = -1, way: Way | null = null, goals: Partial<Record<HeroId, number>> = {};
@@ -478,12 +479,12 @@ function drawHeroPage(): void {
 function keyForce(h: Hero, k: KeyId): number { const f = FORCES(k, game!.sum(h, 'pow')), s = h.skills[KEYS[k].kind]; return Math.round(f * (1 + (s ? SKILL[KEYS[k].kind][s - 1] : 0) / 100)); }
 
 // ---- title, pause, end ------------------------------------------------------------------------------------------
-let picked: HeroId = 'badger', hard = 1, sure = false;
+let hard = 1, sure = false;
 function drawTitle(): void {
   const names = say(T.hards).split(','), notes = say(T.hardNote).split(',');
   const langs = el('div', 'seg', ...(page.dataset.hall ? [] : LANGS.map((l) => button(l === lang ? 'on' : '', `l-${l}`, () => { speak(l); words(); save(); drawTitle(); }, { zh: '中文', en: 'EN', fr: 'FR', de: 'DE', pt: 'PT' }[l]))));
   langs.id = 'langs'; langs.hidden = !!page.dataset.hall;
-  const heroes = el('div', '', ...(Object.keys(HEROES) as HeroId[]).map((id) => { const b = button(`pick${id === picked ? ' on' : ''}`, `p-${id}`, () => { picked = id; sound.play('pick'); drawTitle(); }, face(id), say(HERO[id]), el('small', '', say(TOWN[HEROES[id].side])), el('small', '', say(SKILLN[HEROES[id].skill][0]))); b.setAttribute('aria-pressed', String(id === picked)); return b; }));
+  const heroes = el('div', '', ...(Object.keys(HEROES) as HeroId[]).map((id) => { const b = button(`pick${id === picked ? ' on' : ''}`, `p-${id}`, () => { picked = id; save(); sound.play('pick'); drawTitle(); }, face(id), say(HERO[id]), el('small', '', say(TOWN[HEROES[id].side])), el('small', '', say(SKILLN[HEROES[id].skill][0]))); b.setAttribute('aria-pressed', String(id === picked)); return b; }));
   heroes.id = 'pick';
   const note = el('span', '', notes[hard]); note.id = 'hardnote';
   const start = button(left ? 'quiet' : 'go', 'start', () => { if (left && !sure) { sure = true; drawTitle(); return; } begin(); }, say(left && sure ? T.yes : T.start)), more = left ? button('go', 'resume', () => open(new Game(left!)), say(T.resume)) : null;

@@ -78,6 +78,13 @@ export const cookie = (): HTMLCanvasElement => canvas(128, 128, (g) => {
   for (const [r, c] of [[62, '#2b1a20'], [54, '#a9652f'], [48, '#d8995e']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.arc(64, 64, r, 0, 7); g.fill(); }
   g.fillStyle = '#4b2a22'; for (const [x, y, r] of [[44, 42, 9], [80, 38, 7], [66, 66, 10], [38, 78, 7], [92, 70, 8], [70, 94, 8]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 });
+/** What stands on a reel of a slot machine. */
+export const reel = (n: string): HTMLCanvasElement => canvas(64, 144, (g) => {
+  g.fillStyle = '#1b1420'; g.fillRect(0, 0, 64, 144); g.fillStyle = '#fffaf0'; g.fillRect(3, 3, 58, 138); g.fillStyle = '#d8c8b4'; g.fillRect(3, 3, 58, 14); g.fillRect(3, 127, 58, 14);
+  if (n === 'cookie') { g.drawImage(cookie(), 6, 46, 52, 52); return; }
+  if (n === 'seven') { write(g, '7', 32, 74, 78, '#e8483f', 54); return; }
+  g.fillStyle = '#8a5a12'; g.beginPath(); g.arc(32, 66, 22, Math.PI, 0); g.lineTo(58, 94); g.lineTo(6, 94); g.fill(); g.fillStyle = '#ffc83d'; g.beginPath(); g.arc(32, 66, 18, Math.PI, 0); g.lineTo(52, 90); g.lineTo(12, 90); g.fill(); g.fillStyle = '#8a5a12'; g.fillRect(26, 94, 12, 9);
+});
 export const letter = (): HTMLCanvasElement => canvas(100, 70, (g) => {
   g.fillStyle = '#1b1420'; g.fillRect(0, 0, 100, 70); g.fillStyle = '#fffdf5'; g.fillRect(4, 4, 92, 62);
   g.strokeStyle = '#1b1420'; g.lineWidth = 4; g.beginPath(); g.moveTo(5, 6); g.lineTo(50, 42); g.lineTo(95, 6); g.stroke();

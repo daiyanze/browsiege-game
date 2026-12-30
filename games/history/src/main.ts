@@ -2,6 +2,7 @@
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
+import { scored } from '../../../shared/content/scores';
 import PICTURES from 'virtual:badger';
 import * as A from './art';
 import * as value from './coins';
@@ -213,6 +214,8 @@ function finish(): void {
   $('mark').textContent = line;
   $('done').classList.toggle('won', won);
   pay.prize(value.prize(sim)); pay.show($('story'));
+  // To be rescued is a matter of time. Without a rescue the days count.
+  scored({ g: 'history', r: won ? 'won' : 'lost', ...(won ? { u: 'time' as const, n: [Math.round(secs)] } : { u: 'day' as const, n: [sim.day] }), m: `${mode}-${level}`, s: secs, h: 'badger' });
   save(); show('done'); $('again').focus();
 }
 

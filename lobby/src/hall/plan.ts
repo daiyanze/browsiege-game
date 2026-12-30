@@ -7,13 +7,13 @@
  * `null`; with none left, add a row to both wings, and the house grows by that much.
  */
 export const WINGS: { west: (string | null)[][]; east: (string | null)[][] } = {
-  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', null]],
-  east: [['fighter', 'brawl'], ['bubbles', 'legion'], ['unpack', 'busyline'], ['hoops', 'football']],
+  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', 'history'], ['patch', null]],
+  east: [['fighter', 'brawl'], ['bubbles', 'legion'], ['unpack', 'busyline'], ['hoops', 'football'], ['plug', 'blockade']],
 };
 /** Along the terrace from left to right, for what is played at a table. The wheel is in the middle. */
-export const NORTH: (string | null)[] = [null, null, 'partners', 'poker', 'wheel', 'pool', 'patience', null, null];
+export const NORTH: (string | null)[] = ['hearts', 'maximize', 'partners', 'poker', 'wheel', 'pool', 'patience', 'blackjack', 'admin'];
 const ROW = 22, PITCH = 11.5;
-export const W = 84, D = ROW + (WINGS.west.length - 1) * PITCH + 11.5;
+export const W = 84, D = ROW + (WINGS.west.length - 1) * PITCH + 13.5;
 /** The middle of the house, and where the wings end. */
 export const MID = W / 2, WEST = 22.5, EAST = W - WEST;
 /** The terrace is this much higher. */
@@ -21,6 +21,9 @@ export const UP = 1.2;
 export const TERRACE = 13;
 export const STAIRS = [{ x: MID - 5, w: 10 }, { x: WEST, w: 3.4 }, { x: EAST - 3.4, w: 3.4 }].map((s) => ({ ...s, z: TERRACE, d: 2.6 }));
 export const ATRIUM = { x: MID, z: 27, r: 6 };
+
+/** How far down the promenade the three pairs of places stand. They keep an even distance, however long the house is. */
+export const AISLE = [0, 1, 2].map((i) => Math.round((27 + (i * (D - 28)) / 3) * 2) / 2);
 
 export interface Rect { x: number; z: number; w: number; d: number }
 /** A place to go to. `x` and `z` are the middle of its rug. One stands at its near side. */
@@ -37,9 +40,11 @@ const BAYS: [id: string | null, at: Place][] = [
 export const PLACES: Place[] = [
   ...BAYS.filter(([id]) => id).map(([, p]) => p),
   // Along the promenade, two and two: sofas, the bar and the scoreboard, the exchange for cookies and the mirror.
-  place('sofa', MID - 12.5, 27, 7.4, 6.4), place('sofa2', MID + 12.5, 27, 7.4, 6.4),
-  place('bar', MID - 12.2, 40.5, 13.4, 5), place('scores', MID + 12, 40.5, 7.4, 5),
-  place('bank', MID - 12, 53, 8, 6), place('mirror', MID + 12, 53, 5, 6),
+  place('sofa', MID - 12.5, AISLE[0], 7.4, 6.4), place('sofa2', MID + 12.5, AISLE[0], 7.4, 6.4),
+  place('bar', MID - 12.2, AISLE[1], 13.4, 5), place('scores', MID + 12, AISLE[1], 7.4, 5),
+  place('bank', MID - 12, AISLE[2], 8, 6), place('mirror', MID + 12, AISLE[2], 5, 6),
+  // The slot machines along the near wall, on the left of the door.
+  place('slots', 9.4, D - 3.4, 16.8, 4.4),
   // The way out, back to the title. It is the last one, where guests do not go.
   { ...place('exit', MID, D - 1.6, 4.6, 2.6), at: [MID, D - 2] },
 ];

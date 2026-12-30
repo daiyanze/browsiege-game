@@ -179,6 +179,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(page, 'end'); await ready(page);
     await page.evaluate(() => { admin.game.s.hands[0] = [40]; admin.act(0, { do: 'play', cards: [40] }); });
     await page.waitForSelector('#done:not([hidden])', { timeout: 6000 }); await shot('end');
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'admin' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
     const end = await page.evaluate(() => [document.body.classList.contains('playing'), document.getElementById('done').scrollWidth > innerWidth, document.querySelectorAll('.end.win').length, ...[...document.querySelectorAll('.end i:nth-of-type(1)')].map((e) => parseInt(e.lastChild.textContent.replace('−', '-')))].join());
     check(`${name}: the end counts the points, doubled for the spring`, end === 'false,false,1,12,-6,-6', end);
     await page.click('#again');

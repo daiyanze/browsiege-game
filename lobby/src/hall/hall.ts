@@ -3,7 +3,7 @@
 import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
 import { Room, type Sign } from './build';
-import { ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
+import { AISLE, ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
 
 export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string } }
 const CELL = { w: 58, h: 68 };
@@ -13,6 +13,10 @@ const USUAL = 8.6;
 /** A jump takes one 2.3 high: over everything one can sit at or on, and over the rail of the terrace. */
 const LEAP = 10.4, FALL = 23.5;
 const TILT = 0.8;
+/** Where the light comes from. */
+const SUN: [number, number, number] = [-13, 30, 17];
+/** More of them than this no eye can tell apart here, but every graphics card has to paint them: about one and a half to a point of a laptop. */
+const PIXELS = 3.2e6;
 /** Which way one looks: to the camera, to the right, away, to the left. */
 type Way = 0 | 1 | 2 | 3;
 interface Body { x: number; z: number; /** How high the feet are, where that is not just the floor. */ y?: number; way: Way; step: number; moves: boolean }
@@ -23,11 +27,11 @@ export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#f
 /** So many can be here besides oneself. */
 const FRIENDS = 7;
 /** How high the things at the back of a place are that is no game, and the arrow over it. */
-const SIGNS: Record<string, [high: number, arrow: number]> = { bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [4.4, 3.9] };
+const SIGNS: Record<string, [high: number, arrow: number]> = { slots: [4.5, 5.1], bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [4.4, 3.9] };
 export interface Tune { /** 0 goes by how fast the pictures come, else how sharp they are. */ sharp: number; shadows: boolean; /** Less than 1 is closer. */ zoom: number; calm: boolean }
 interface Guest extends Body { look: number; path: [number, number][]; wait: number; speed: number }
 /** The chandeliers: where along the promenade, how high, how wide. */
-const CRYSTAL = [27, 41, 55].map((z) => ({ z, y: 7.6, r: 3.1 }));
+const CRYSTAL = AISLE.map((z) => ({ z, y: 7.6, r: 3.1 }));
 /** Those who sit or play: where, how high, which way, and what they do. */
 const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: 'hop' | 'climb' | 'run'][] = [
   ['partners', 0, 0.45, -1.3, 0], ['partners', -1.55, 0.45, -0.1, 1], ['partners', 1.55, 0.45, -0.1, 3],
@@ -35,6 +39,9 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['fighter', -1, 0.6, -0.4, 1, 'hop'], ['fighter', 1, 0.6, -0.4, 3, 'hop'],
   ['hoops', 1.6, 0, 0.5, 3, 'hop'], ['football', -2.3, 0, 0.5, 1, 'run'], ['football', 2.3, 0, 0.8, 3, 'run'],
   ['climb', 2.5, 0, -1, 2, 'climb'], ['tide', 0, 0.45, 0, 0], ['pool', 2.4, 0, -0.2, 3], ['run', 0, 0.36, -0.1, 1, 'run'], ['brawl', -1.5, 1.5, -0.6, 1, 'hop'], ['brawl', 1.4, 0.55, -0.2, 3, 'hop'],
+  ['admin', 0, 0.55, -1.6, 0], ['admin', -1.55, 0.45, -0.1, 1], ['blackjack', 0, 0.1, -1.6, 0], ['blackjack', -1.5, 0.55, 1.05, 2],
+  ['hearts', 0, 0.45, -1.4, 0], ['hearts', 1.55, 0.45, -0.1, 3], ['maximize', 0, 0.45, -1.4, 0], ['maximize', -1.55, 0.45, -0.1, 1],
+  ['slots', -4.2, 0.55, 0.6, 2], ['plug', -0.9, 0, 0.7, 1, 'hop'], ['history', -0.5, 0.12, 0.5, 1], ['patch', 0.3, 0.3, -0.7, 0, 'hop'],
   // Who changes the cookies.
   ['bank', 0, 0.5, -1.2, 0],
   // Behind the bar, and at it.
@@ -95,17 +102,17 @@ export class Hall {
   private readonly px: number;
 
   /** `cast` is the sheet of all animals, `row` that of the player. Throws where there is no WebGL. */
-  constructor(private el: HTMLCanvasElement, private cast: HTMLImageElement, private row: number, words: Words, small: boolean, private how: Tune) {
-    const stage = (this.stage = new Stage(el, undefined, how.shadows ? (small ? 2048 : 4096) : 0));
+  constructor(private el: HTMLCanvasElement, private cast: HTMLImageElement, private row: number, private words: Words, small: boolean, private how: Tune) {
+    const stage = (this.stage = new Stage(el, undefined, 0));
     stage.air('#1d0f22');
-    stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: [-13, 30, 17], over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
+    stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: SUN, over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
     clear();
     this.room = new Room(stage, words.signs, words.board);
     survey();
     this.px = small ? 32 : 46;
     this.ground = new Atlas(W * this.px + 16, D * this.px + 24, false, 4);
     this.floor = this.ground.add(this.paint(words));
-    const lay = new Shapes(stage, this.ground);
+    const lay = new Shapes(stage, this.ground, false);
     const { l, r, t, b } = this.floor, at = (x: number, z: number) => [l + ((r - l) * x) / W, t + ((b - t) * z) / D];
     // The hall, and the terrace, which is higher.
     for (const [x, z, w, d, y] of [[0, TERRACE, W, D - TERRACE, 0], [0, 0, W, TERRACE, UP]]) {
@@ -115,10 +122,11 @@ export class Hall {
     lay.weld();
 
     const guests = 22, all = Math.round(cast.height / CELL.h);
-    this.folk = new Atlas(CELL.w * 9 + 12, (CELL.h + 4) * (guests + SEATS.length + 1 + FRIENDS) + 8, true, 2);
+    // Two columns, so that it stays far below what any phone can take.
+    this.folk = new Atlas((CELL.w * 9 + 4) * 2 + 8, (CELL.h + 4) * Math.ceil((guests + SEATS.length + 1 + FRIENDS) / 2) + 8, true, 2);
     const rest = Array.from({ length: all }, (_, i) => i).filter((i) => i !== row).sort((a, b) => art.chance(a, 5) - art.chance(b, 5));
     for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[i - 1] : row)));
-    this.people = new Cards(stage, this.folk, 60, 'stand');
+    this.people = new Cards(stage, this.folk, guests + SEATS.length + FRIENDS + 1, 'stand');
     this.behind = new Cards(stage, this.folk, 1 + FRIENDS, 'stand', false, true, 0, { hide: false });
     for (let i = 0; i < guests; i++) {
       const p = PLACES[(i * 5 + 2) % PLACES.length], g: Guest = { x: p.at[0] + art.chance(i, 1) * 2 - 1, z: p.at[1] + 0.8, way: 2, step: 0, moves: false, look: i + 1, path: [], wait: art.chance(i, 2) * 6, speed: 2.4 + art.chance(i, 3) * 1.6 };
@@ -138,8 +146,30 @@ export class Hall {
     this.bits = new Blocks(stage, 120);
   }
   private get calm(): boolean { return this.how.calm; }
-  /** Everything but the shadows can change while the hall is there. */
-  tune(how: Tune): void { this.how = how; this.stage.sharp = how.sharp || 1; this.size(this.w, this.h); }
+  tune(how: Tune): void {
+    const other = how.shadows !== this.how.shadows;
+    this.how = how; this.share = 1; this.slow = []; this.tried = 0;
+    if (other) this.ground.swap(this.floor, this.paint(this.words));
+    this.size(this.w, this.h);
+  }
+  /** How sharp it is by itself, as a share of what it could be, and how long the last pictures took. */
+  private share = 1;
+  private slow: number[] = [];
+  private tried = 0;
+  /** Rather less sharp than slow. If that does not help, it is not the graphics card, such as when a phone saves its battery. */
+  pace(ms: number): void {
+    if (this.how.sharp || this.tried < 0 || ms > 200) return;
+    this.slow.push(ms);
+    if (this.slow.length < 50) return;
+    // The middle one: a single hitch is no reason.
+    const now = this.slow.sort((a, b) => a - b)[30];
+    this.slow = [];
+    if (this.tried && now > this.tried * 0.96 && this.share < 0.8) { this.tried = -1; this.share = 1; this.size(this.w, this.h); return; }
+    if (now < 18.5) { this.tried = 0; return; }
+    if (this.share <= 0.45) { this.tried = -1; return; }
+    if (!this.tried) this.tried = now;
+    this.share *= 0.86; this.size(this.w, this.h);
+  }
 
   /** Somebody else has come, or looks different now. */
   friend(id: number, row: number, tint: number, away = false, cup = 0): void {
@@ -170,7 +200,11 @@ export class Hall {
     if (this.tour) return [];
     return [[-1, this.me, this.row] as const, ...[...this.friends].map(([id, f]) => [id, f, f.row] as const)].flatMap(([id, b, row]) => { const at = this.stage.spot(b.x, b.y + TALL * LEAN * (this.height(row) - 0.055) + 0.1 + this.sits(b), b.z); return at ? [{ id, x: at[0], y: at[1] }] : []; });
   }
-  private paint(w: Words): HTMLCanvasElement { return art.floor(this.px, w.signs, w.zones); }
+  private paint(w: Words): HTMLCanvasElement {
+    const c = art.floor(this.px, w.signs, w.zones);
+    if (this.how.shadows) { const g = c.getContext('2d')!; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.imageSmoothingQuality = 'high'; g.drawImage(this.room.shadow(Math.min(20, this.px / 2), SUN), 0, 0, c.width, c.height); g.restore(); }
+    return c;
+  }
   /** How much of its picture an animal fills, from the feet up, so that a name sits right over its ears. */
   private tall = new Map<number, number>();
   private height(row: number): number {
@@ -187,9 +221,11 @@ export class Hall {
   /** Another animal. */
   become(row: number): void { if (row === this.row) return; this.row = row; this.folk.swap(this.faces[0], this.strip(row)); this.bump = 1; }
   score(pic: HTMLCanvasElement): void { this.room.score(pic); }
-  say(w: Words): void { this.room.say(w.signs); this.room.score(w.board); this.ground.swap(this.floor, this.paint(w)); }
+  say(w: Words): void { this.words = w; this.room.say(w.signs); this.room.score(w.board); this.ground.swap(this.floor, this.paint(w)); }
   size(w: number, h: number): void {
     this.w = w; this.h = h;
+    const all = w * h * Math.min(devicePixelRatio || 1, 2) ** 2;
+    this.stage.sharp = this.how.sharp || Math.min(1, Math.sqrt(PIXELS / all)) * this.share;
     this.stage.resize(w, h);
     // At least so much to the sides, and so much from top to bottom.
     const k = 2 * Math.tan((this.fov * Math.PI) / 360);
@@ -418,7 +454,6 @@ export class Hall {
     if (seen(f.x, f.z)) for (let i = 0; i < 30; i++) { const a = i * 2.4, c = (t * 0.7 + i / 30 * 3) % 1; this.bits.put(f.x + Math.cos(a) * (0.7 + c * 1.1), 1.4 + Math.sin(c * Math.PI) * 0.75 - c * 0.85, f.z + Math.sin(a) * (0.7 + c * 1.1), 0.11, 0.13, 0.11, i % 3 ? '#9fe0f4' : '#ffffff', a); }
     for (const s of sets) s.end();
     this.stage.render();
-    if (!this.how.sharp) this.stage.ease(dt * 1000);
   }
   /** Rings of crystal over the promenade. The one that would be in front of the player goes out of the way. */
   private chandeliers(t: number, seen: (x: number, z: number, r: number) => boolean): void {
@@ -455,6 +490,11 @@ export class Hall {
       things.put({ x: x + Math.sin(t * 1.3 + 0.22) * 2.2, y: y + 0.03 + Math.abs(Math.sin(t * 5)) * 0.18, z: z + 0.75 + Math.cos(t * 0.8) * 0.6, w: 0.4, h: 0.5, spot: m.foot });
     } else if (id === 'unpack') for (let i = 0; i < 3; i++) things.put({ x: x - 1.3 + i * 1.3 + Math.sin(t * (1 + i * 0.3) + i) * 0.5, y: y + 0.55 + (i % 2) * 0.35, z: z - 1.6, w: 0.85, h: 0.7, spot: m[`popup${i + 1}`] });
     else if (id === 'legion') for (let i = 0; i < 12; i++) { const c = (t * 0.13 + i / 12) % 1, l = (i % 3) - 1; bits.put(x + l * 1.65 + ((i * 7) % 5 - 2) * 0.16, y + 0.75 + Math.abs(Math.sin(t * 8 + i)) * 0.07, z + 0.75 - c * 1.9, 0.18, 0.2, 0.18, ['#ffb21f', '#e8483f', '#4f9cff'][Math.floor(i / 3) % 3]); }
+    else if (id === 'plug') for (let i = 0; i < 6; i++) { const c = (t * 1.6 + i / 6) % 1, a = i * 2.4; bits.put(x + Math.cos(a) * c * 0.5, y + 0.2 + c * 0.6, z + 0.62 + Math.sin(a) * c * 0.3, 0.1 * (1 - c), 0.1 * (1 - c), 0.1 * (1 - c), i % 2 ? '#fff6d0' : '#ffd23f'); }
+    else if (id === 'history') for (let i = 0; i < 6; i++) { const c = (t * 0.9 + i / 6) % 1; bits.put(x - 1.4 + Math.sin(i * 2.4 + t) * 0.12, y + 0.22 + c * 0.6, z + 0.55, 0.26 * (1 - c), 0.26 * (1 - c), 0.26 * (1 - c), ['#ffd23f', '#f0822c', '#e8483f'][i % 3]); }
+    else if (id === 'blockade') for (let i = 0; i < 5; i++) { const c = (t * 0.4 + i / 5) % 1; bits.put(x - 1.95 - c * 0.6, y + 0.37, z - 0.5 + (i % 2 ? 1 : -1) * c * 0.4, 0.2 * (1 - c), 0.04, 0.12, '#ffffff'); }
+    else if (id === 'maximize') { const c = (t * 0.35) % 1, s = c < 0.5 ? 0.6 : 0.6 + Math.min(1, (c - 0.5) * 5) * 0.8; things.put({ x: x - 2.75, y: y + 0.6, z: z + 0.6, w: s, h: s * 0.77, spot: m.popup0 }); }
+    else if (id === 'hearts') for (let i = 0; i < 3; i++) { const c = (t * 0.3 + i / 3) % 1; bits.put(x + 2.75 + Math.sin(c * 6 + i * 2) * 0.25, y + 1.7 + c * 1, z + 0.6, 0.16 * (1 - c), 0.16 * (1 - c), 0.1, '#ff6a7a'); }
     else if (id === 'combo') { const n = Math.floor(t * 2.4) % 4; bits.put(x + [-2, -0.4, 0.95, 2.3][n], y + [1.15, 0.8, 1.1, 0.7][n] + 0.35 + Math.abs(Math.sin(t * 2.4 * Math.PI)) * 0.5, z - 0.8, 0.26, 0.26, 0.26, '#7fe0c8', t * 3); }
     else if (id === 'run') { const c = (t * 0.3) % 1; bits.put(x + 2.4 - c * 4.8, y + 0.48, z + 0.15, 0.5, 0.2, 0.3, '#fffdf5'); }
     else if (id === 'closeall') { const n = Math.floor(t * 1.6) % 3; things.put({ x: x - 1.9 + n * 1.9, y: y + [1, 1.3, 1][n] + ((t * 1.6) % 1) * 0.7, z: z - 0.7, w: 0.8 * (1 - ((t * 1.6) % 1) * 0.7), h: 0.7 * (1 - ((t * 1.6) % 1) * 0.7), spot: m[`popup${n}`] }); }
