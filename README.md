@@ -5,7 +5,7 @@
 ## 安装（开发版）
 
 1. 打开 `chrome://extensions`，打开右上角的“开发者模式”。
-2. 点“加载已解压的扩展程序”，选择 `dist` 文件夹。
+2. 点“加载已解压的扩展程序”，选择 `dist/extension` 文件夹。
 3. 把 Browsiege 固定到工具栏。打开任意普通网页，点图标开始，再点一次退出并还原页面。
 
 ## 操作
@@ -38,7 +38,7 @@
 
 ## Mod
 
-三个样例和写法在 [`games/city/mods/`](mods/README.md)。`games/city/web/arcade.html` 是试玩页。
+三个样例和写法在 [`games/city/mods/`](games/city/mods/README.md)。`games/city/web/arcade.html` 是试玩页。
 
 - `games/city/src/mod/api.ts`：Mod 能写什么、能做什么。改了会让旧 Mod 失效的地方，要把 `API_VERSION` 加一。
 - `games/city/src/mod/check.ts`：检查，不依赖网页，构建成 `dist/arcade/check-mod.mjs` 后 Node 里也能用。
@@ -142,7 +142,7 @@ Esc 菜单按 B 进入。锁定当前一屏，弹窗分波涌来，武器自动�
 
 ```bash
 bun install
-bun build.mjs            # 生成 dist/
+bun build.mjs            # 生成 dist/extension/
 bun build.mjs --test     # 另外生成 dist/extension-test/（预先授予所有站点权限，供自动化测试用）
 bun games/city/test/make-fixtures.mjs
 bun games/city/test/city.mjs         # 可加 article、tilt、chapter、heavy 只跑一部分
@@ -155,15 +155,61 @@ bun games/city/test/heroes.mjs       # 弹窗潮的角色：选择、外观、�
 bun games/city/test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
 bun games/plug/test.mjs         # 拔网线：规则、键盘、鼠标、手柄、触屏、八种屏幕尺寸，要先用 --plug 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
-bun games/legion/test.mjs       # 全员上线：规则、鼠标、手机、手柄，要先用 --legion 构建
-bun test/engine.mjs       # 引擎只从 shared/engine 引入，搬完的游戏互不引用。引擎自己的检查在它的仓库里
+bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
+bun test/engine.mjs       # 谁能引用谁，每款游戏的文件齐不齐。引擎自己的检查在它的仓库里
 bun games/city/test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 bun games/city/tools/make-packs.mjs && bun games/city/test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
 ```
 
-源码结构：
-- `assets/` 主角和图标素材。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
+### 目录
 
+一款游戏一个文件夹，改一款游戏只动它自己的文件夹。
+
+```
+games/<代号>/
+  README.md     说明
+  page.html     页面
+  build.mjs     怎么构建，总的 build.mjs 会自己找到它
+  test.mjs      测试
+  src/          代码
+  assets/       只有它用的素材
+  tools/        平衡脚本、宣传片、画图
+games/city/     开放世界和弹窗潮（同一个程序），带语言、Mod、美术包和试玩页
+shared/         两款以上要用的：转交引擎、名单和文字、角色的图、画角色的脚本
+extension/      Chrome 插件的外壳：后台脚本、设置页、图标
+app/ desktop/   手机 App 和电脑程序
+test/ tools/    跨游戏的测试，打包、发布、自动对打、新旧对照
+dist/           全部构建结果，一款一个文件夹
+```
+
+- 谁能引用谁：游戏只引用自己和 `shared/`，`shared/` 不引用任何游戏，`extension/` 只引用 `games/city/` 和 `shared/`。`bun test/engine.mjs` 会检查每一款。“占线”借用“撤离 404”和“拆包”的五个文件是以前留下的，名单在那个测试里，只减不增。
+- 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，要进 App 就在 `app/games.json` 加一条，再在下面的表里加一行。
+- 命令都在仓库根目录跑，代码里的路径也从根目录算起。
+
+| 游戏 | 文件夹 | 是什么 |
+| --- | --- | --- |
+| 开放世界、弹窗潮 | `games/city/` | 插件里的城市和弹幕，说明在本文件上面几节 |
+| 打下线 | [`games/brawl/`](games/brawl/README.md) | 6 对 6 横版混战 |
+| 群发 | [`games/bubbles/`](games/bubbles/README.md) | 放气泡，最多 8 人 |
+| 占线 | [`games/busyline/`](games/busyline/README.md) | 32 对 32 占点射击 |
+| 回到顶部 | [`games/climb/`](games/climb/README.md) | 24 人往上爬竞速 |
+| 全部关闭 | [`games/closeall/`](games/closeall/README.md) | 横版过关 |
+| 组合键 | [`games/combo/`](games/combo/README.md) | 合作打首领 |
+| 撤离 404 | [`games/escape/`](games/escape/README.md) | 丧尸撤离 |
+| 结束任务 | [`games/fighter/`](games/fighter/README.md) | 三人组队对打 |
+| 进网 | [`games/football/`](games/football/README.md) | 11 对 11 足球 |
+| 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 半场 3 对 3 |
+| 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
+| 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
+| 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
+| 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
+| 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
+| 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
+| 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
+| 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
+
+共用部分和开放世界的源码：
+- `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
 - `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`。只能引用引擎
 - `shared/engine/` 只转交引擎。引擎在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)，用法见它的 README，这里用哪一版写在 `package.json`
 - `games/city/src/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
@@ -226,9 +272,9 @@ bun run auto --list             # 游戏的编号
 - 报告里四种结果：“正常”；“看不准”是超出范围但可能只是运气，加 `--long` 再跑；“偏了”是确实超出范围，值得看，不一定是错；“坏了”是有局打不完、网页报错或脚本没跑成，只有这种会让命令以 1 结束。
 - 种子是固定的，代码没变，结果就不变。所以改数值前后各跑一次就能比。
 - 全由电脑玩，不代表真人。范围是按电脑的水平定的，写得比较宽，在 `tools/auto/games.mjs` 里改。
-- 加一款游戏：写 `tools/<游戏>/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
+- 加一款游戏：写 `games/<代号>/tools/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
 - 弹窗潮的电脑玩家在 `games/city/tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `games/city/tools/player.js`，只走路不开车。
-- 各游戏自己的脚本照旧能单独跑，参数见各节。
+- 各游戏自己的脚本照旧能单独跑，参数见各款的 README。
 
 ### 搬一款旧游戏
 

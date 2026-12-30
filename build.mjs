@@ -1,9 +1,10 @@
 // Build script: turns the art in assets/ into game data, bundles the three entry points
 // and copies static files and icons.
-// `bun build.mjs` writes dist/. `bun build.mjs --test` also writes dist/extension-test/, the same
+// `bun build.mjs` writes dist/extension/. `bun build.mjs --test` also writes dist/extension-test/, the same
 // extension with access to every site granted up front, for automated browser tests.
 // `bun build.mjs --web` writes dist/arcade/, the popup tide on pages of our own, with mods.
-// `bun build.mjs --app` writes only app/www/, the three games that the phone app carries. See app/README.md.
+// `bun build.mjs --brawl`, or any other folder of games/, writes only that game, into dist/brawl/.
+// `bun build.mjs --app` writes only app/www/, the games that the phone app carries. See app/README.md.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
