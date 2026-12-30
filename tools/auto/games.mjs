@@ -445,7 +445,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'history', name: '清除历史记录',
+    id: 'history', name: '清除历史记录', coins: 'level 1',
     jobs: (long) => [
       ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/history/tools/balance', n: long ? 80 : 16, lot: 2, args: (n) => [n, 'rescue', 'builds', l] })),
       ...[0, 1, 2].map((l) => ({ key: `endless ${l}`, script: 'games/history/tools/balance', n: long ? 24 : 4, lot: 1, args: (n) => [n, 'endless', 'builds', l] })),

@@ -1,8 +1,10 @@
 // The page around the island: settings, clock, keys, gamepad and thumbs, what to build, and the end.
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
+import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import PICTURES from 'virtual:badger';
 import * as A from './art';
+import * as value from './coins';
 import { ARM, BUILDS, BUILD_LIST, GEAR, GEAR_LIST, HZ, TOP, upgrade, type BuildKind, type GearKind, type Mode } from './data';
 import { Stage } from './render';
 import { Sim, idle, type Input } from './sim';
@@ -14,6 +16,7 @@ type Screen = 'title' | 'play' | 'shop' | 'paused' | 'done';
 let screen: Screen = 'title';
 let sim: Sim;
 let stage: Stage;
+const pay = new Pay(), drops = new Drops($('stage'), () => stage.onPage(sim.me.x, sim.me.y - 30));
 let endIn = 0;
 let tip = 0;
 let tipIn = 0;
@@ -187,6 +190,7 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
   sim = new Sim({ seed, mode, level });
   stage.reset(sim); loop.reset();
+  pay.begin(EFFORTS[level]); drops.clear();
   endIn = 0; tip = 0; tipIn = 1.5; newsIn = 0;
   point = null;
   $('news').textContent = ''; $('tip').hidden = true;
@@ -208,6 +212,7 @@ function finish(): void {
   if (mode === 'endless') { if (through > nights) { nights = through; line = `${T.record} ${T.best(nights)}`; } else if (nights) line = T.best(nights); }
   $('mark').textContent = line;
   $('done').classList.toggle('won', won);
+  pay.prize(value.prize(sim)); pay.show($('story'));
   save(); show('done'); $('again').focus();
 }
 
@@ -222,12 +227,13 @@ function tell(): void {
     case 'poor': sound.play('no'); news(e.what === 'upgrade' ? T.say.poor : sim.plan && !sim.can(BUILDS[sim.plan]) ? T.say.poor : T.say.noRoom); break;
     case 'starve': sound.play('no'); news(T.say.hungry); break;
     case 'night': sound.play('night'); news(T.say.night, 3.5); break;
-    case 'day': sound.play('day'); news(T.say.day); break;
+    case 'day': drops.fall(null); sound.play('day'); news(T.say.day); break;
     case 'howl': sound.play('howl'); news(T.say.howl, 1.4); break;
     case 'part': sound.play('part'); news(T.say.part(e.n!), 3); break;
-    case 'fix': sound.play('fix'); news(T.say.fix(e.n!), 3); break;
+    case 'fix': drops.fall(stage.onPage(sim.me.x, sim.me.y - 60)); sound.play('fix'); news(T.say.fix(e.n!), 3); break;
     case 'call': sound.play('call'); news(T.say.call, 4.5); break;
     case 'boss': sound.play('boss'); news(T.say.boss, 4); break;
+    case 'dead': drops.fall(stage.onPage(e.x, e.y - 20)); sound.play('dead', Math.max(0.15, 1 - Math.hypot(e.x - sim.me.x, e.y - sim.me.y) / 600)); break;
     case 'won': case 'lost': sound.play(e.e); endIn = 1.3; break;
     default: sound.play(e.e, 'x' in e ? Math.max(0.15, 1 - Math.hypot(e.x - sim.me.x, e.y - sim.me.y) / 600) : 1);
   }
@@ -276,6 +282,7 @@ function frame(dt: number): void {
     stage.remember(sim);
     sim.step(read());
     stage.events(sim.events, sim);
+    drops.owed += pay.made(value.made(sim));
     tell();
   });
   if (endIn > 0 && (endIn -= dt) <= 0) return finish();

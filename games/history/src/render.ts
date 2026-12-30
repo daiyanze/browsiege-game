@@ -117,6 +117,8 @@ export class Stage {
     this.level(sim);
     this.arrows(sim, mx, my);
   }
+  /** Where a place of the island is on the page. */
+  onPage(x: number, y: number): [number, number] { return [(x * this.cam.scale + this.cam.ox) / this.d, (y * this.cam.scale + this.cam.oy) / this.d]; }
   /** What lies under a point of the page. */
   world(x: number, y: number): { x: number; y: number } { return { x: (x * this.d - this.cam.ox) / this.cam.scale, y: (y * this.d - this.cam.oy) / this.cam.scale }; }
   /** What the player presses to upgrade, or empty where nothing is said about it. */
