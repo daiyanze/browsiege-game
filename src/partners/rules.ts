@@ -227,9 +227,12 @@ export class Game {
           return true;
         }
         if (a.do !== 'play' || new Set(a.cards).size !== a.cards.length || !a.cards.every((c) => s.hands[seat].includes(c)) || !this.fits(a.cards)) return false;
+        const last = !!s.top && read(s.top.cards)!.kind === 'reds';
         say([...a.cards]);
         this.lay(seat, a.cards);
         if (s.end) return true;
+        // Black tens upon red tens are the last word: nobody is asked, and whoever laid them leads.
+        if (last) { this.take(seat); return true; }
         if (a.cards.length === 1) {
           const other = this.holder(rank(a.cards[0]), 2, seat);
           if (other >= 0) { s.phase = 'fork'; s.ask = other; return true; }

@@ -1,5 +1,6 @@
 // Everything the poker table says, in the five languages of the website. Foreign wording has not been read by native speakers.
 import type { HeroId } from '../content/cast';
+import { TABLE_WORDS } from '../content/table-words';
 import { HERO_WORDS } from '../content/words';
 import type { StyleId } from './bots';
 import { FLUSH, FOUR, FULL, HIGH, PAIR, PAIRS, RANKS, STRAIGHT, THREE, type Made } from './hand';
@@ -16,8 +17,7 @@ const zh = {
   menu: '菜单', paused: '菜单', back: '回到牌桌', sound: '声音', helper: '牌型和赢面提示', on: '开', off: '关', notes: '对手笔记', notesHead: ['', '入局', '翻牌前加注', '翻牌后弃牌'], notesHint: '数字是这一局里看到的，手数越多越准。', gone: (n: number) => `第 ${n} 名`,
   keys: 'F 弃牌，C 或空格 跟注，R 或回车 加注，← → 调大小，1 半池，2 满池，按住 A 全选，V 换视角，Esc 菜单',
   pad: '{no} 弃牌，{yes} 跟注，{west} 加注，{cross} 调大小，{l1} 半池，{r1} 满池，按住 {north} 全选，{view} 换视角，{menu} 菜单',
-  style: '牌桌样式', view: '视角', flat: '俯视', tilt: '斜俯视', cloth: '桌布', frame: '桌框',
-  cloths: { green: '墨绿', blue: '宝蓝', red: '酒红', violet: '紫色', grey: '深灰', sand: '沙色' }, woods: { maple: '枫木', oak: '橡木', cherry: '樱桃木', walnut: '胡桃木', ebony: '乌木' },
+  ...TABLE_WORDS.zh,
   you: '你', hand: (n: number) => `第 ${n} 手`, blinds: (s: string, b: string) => `盲注 ${s} / ${b}`, up: (n: number) => `${n} 手后涨`, pot: '底池', dealer: '庄家位',
   fold: '弃牌', check: '过牌', call: '跟注', bet: '下注', raise: '加到', allIn: '全选', half: '半池', full: '满池', amount: '加注大小',
   sureFold: '可以过牌，确定弃？', sureAll: '确定全选？', skip: '跳到结果', next: '下一手',
@@ -51,8 +51,7 @@ const en: Words = {
   menu: 'Menu', paused: 'Menu', back: 'Back to the table', sound: 'Sound', helper: 'Show my hand and odds', on: 'On', off: 'Off', notes: 'Notes on the others', notesHead: ['', 'Plays', 'Raises first', 'Folds later'], notesHint: 'As seen in this game. The more hands, the better the numbers.', gone: (n) => `Out, no. ${n}`,
   keys: 'F fold, C or space call, R or Enter raise, ← → amount, 1 half pot, 2 pot, hold A all in, V view, Esc menu',
   pad: '{no} fold, {yes} call, {west} raise, {cross} amount, {l1} half pot, {r1} pot, hold {north} all in, {view} view, {menu} menu',
-  style: 'Table style', view: 'View', flat: 'From above', tilt: 'At a slant', cloth: 'Cloth', frame: 'Frame',
-  cloths: { green: 'Green', blue: 'Blue', red: 'Wine red', violet: 'Violet', grey: 'Grey', sand: 'Sand' }, woods: { maple: 'Maple', oak: 'Oak', cherry: 'Cherry', walnut: 'Walnut', ebony: 'Ebony' },
+  ...TABLE_WORDS.en,
   you: 'You', hand: (n) => `Hand ${n}`, blinds: (s, b) => `Blinds ${s} / ${b}`, up: (n) => `up in ${n}`, pot: 'Pot', dealer: 'Dealer button',
   fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise to', allIn: 'All in', half: '½ pot', full: 'Pot', amount: 'Size of the raise',
   sureFold: 'Checking is free. Fold?', sureAll: 'Really all in?', skip: 'Skip to the end', next: 'Next hand',
@@ -85,8 +84,7 @@ const fr: Words = {
   menu: 'Menu', paused: 'Menu', back: 'Retour à la table', sound: 'Son', helper: 'Afficher ma main et mes chances', on: 'Oui', off: 'Non', notes: 'Notes sur les autres', notesHead: ['', 'Joue', 'Relance d’entrée', 'Passe ensuite'], notesHint: 'Vu pendant cette partie. Plus il y a de mains, plus c’est fiable.', gone: (n) => `Sorti, ${n}e`,
   keys: 'F passer, C ou espace suivre, R ou Entrée relancer, ← → montant, 1 demi-pot, 2 pot, maintenir A tapis, V vue, Échap menu',
   pad: '{no} passer, {yes} suivre, {west} relancer, {cross} montant, {l1} demi-pot, {r1} pot, maintenir {north} tapis, {view} vue, {menu} menu',
-  style: 'Style de la table', view: 'Vue', flat: 'De dessus', tilt: 'En biais', cloth: 'Tapis', frame: 'Cadre',
-  cloths: { green: 'Vert', blue: 'Bleu', red: 'Bordeaux', violet: 'Violet', grey: 'Gris', sand: 'Sable' }, woods: { maple: 'Érable', oak: 'Chêne', cherry: 'Cerisier', walnut: 'Noyer', ebony: 'Ébène' },
+  ...TABLE_WORDS.fr,
   you: 'Vous', hand: (n) => `Main ${n}`, blinds: (s, b) => `Blindes ${s} / ${b}`, up: (n) => `hausse dans ${n}`, pot: 'Pot', dealer: 'Bouton du donneur',
   fold: 'Passer', check: 'Parole', call: 'Suivre', bet: 'Miser', raise: 'Relancer', allIn: 'Tapis', half: '½ pot', full: 'Pot', amount: 'Montant de la relance',
   sureFold: 'Parole est gratuit. Passer ?', sureAll: 'Vraiment tapis ?', skip: 'Voir le résultat', next: 'Main suivante',
@@ -119,8 +117,7 @@ const de: Words = {
   menu: 'Menü', paused: 'Menü', back: 'Zurück an den Tisch', sound: 'Ton', helper: 'Mein Blatt und Chancen zeigen', on: 'An', off: 'Aus', notes: 'Notizen zu den anderen', notesHead: ['', 'Spielt mit', 'Erhöht zu Beginn', 'Steigt später aus'], notesHint: 'In diesem Spiel gesehen. Je mehr Hände, desto genauer.', gone: (n) => `Raus, Platz ${n}`,
   keys: 'F aussteigen, C oder Leertaste mitgehen, R oder Enter erhöhen, ← → Betrag, 1 halber Pot, 2 Pot, A halten alles, V Ansicht, Esc Menü',
   pad: '{no} aussteigen, {yes} mitgehen, {west} erhöhen, {cross} Betrag, {l1} halber Pot, {r1} Pot, {north} halten alles, {view} Ansicht, {menu} Menü',
-  style: 'Tisch gestalten', view: 'Ansicht', flat: 'Von oben', tilt: 'Schräg', cloth: 'Tuch', frame: 'Rahmen',
-  cloths: { green: 'Grün', blue: 'Blau', red: 'Weinrot', violet: 'Violett', grey: 'Grau', sand: 'Sand' }, woods: { maple: 'Ahorn', oak: 'Eiche', cherry: 'Kirsche', walnut: 'Nussbaum', ebony: 'Ebenholz' },
+  ...TABLE_WORDS.de,
   you: 'Du', hand: (n) => `Hand ${n}`, blinds: (s, b) => `Blinds ${s} / ${b}`, up: (n) => `steigen in ${n}`, pot: 'Pot', dealer: 'Dealer-Button',
   fold: 'Aussteigen', check: 'Schieben', call: 'Mitgehen', bet: 'Setzen', raise: 'Erhöhen', allIn: 'All-in', half: '½ Pot', full: 'Pot', amount: 'Höhe des Einsatzes',
   sureFold: 'Gratis. Doch raus?', sureAll: 'Wirklich all-in?', skip: 'Zum Ergebnis', next: 'Nächste Hand',
@@ -153,8 +150,7 @@ const pt: Words = {
   menu: 'Menu', paused: 'Menu', back: 'Voltar à mesa', sound: 'Som', helper: 'Mostrar minha mão e chances', on: 'Sim', off: 'Não', notes: 'Notas sobre os outros', notesHead: ['', 'Joga', 'Aumenta no início', 'Desiste depois'], notesHint: 'Visto nesta partida. Quanto mais mãos, mais certo.', gone: (n) => `Fora, ${n}º`,
   keys: 'F desistir, C ou espaço pagar, R ou Enter aumentar, ← → valor, 1 meio pote, 2 pote, segurar A all-in, V vista, Esc menu',
   pad: '{no} desistir, {yes} pagar, {west} aumentar, {cross} valor, {l1} meio pote, {r1} pote, segurar {north} all-in, {view} vista, {menu} menu',
-  style: 'Estilo da mesa', view: 'Vista', flat: 'De cima', tilt: 'Inclinada', cloth: 'Pano', frame: 'Moldura',
-  cloths: { green: 'Verde', blue: 'Azul', red: 'Vinho', violet: 'Violeta', grey: 'Cinza', sand: 'Areia' }, woods: { maple: 'Bordo', oak: 'Carvalho', cherry: 'Cerejeira', walnut: 'Nogueira', ebony: 'Ébano' },
+  ...TABLE_WORDS.pt,
   you: 'Você', hand: (n) => `Mão ${n}`, blinds: (s, b) => `Blinds ${s} / ${b}`, up: (n) => `sobem em ${n}`, pot: 'Pote', dealer: 'Botão do dealer',
   fold: 'Desistir', check: 'Passar', call: 'Pagar', bet: 'Apostar', raise: 'Aumentar', allIn: 'All-in', half: '½ pote', full: 'Pote', amount: 'Valor do aumento',
   sureFold: 'Passar é grátis. Desistir?', sureAll: 'All-in mesmo?', skip: 'Ir ao resultado', next: 'Próxima mão',

@@ -3,10 +3,11 @@ import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../engine';
 import FACES from 'virtual:faces';
 import { cardFace } from '../content/cards';
 import { CAST, type HeroId } from '../content/cast';
+import { LookPage, lookOf, type Style } from '../content/table';
 import { SKILLS, STYLES, better, blind, decide, type StyleId } from './bots';
 import { RANKS, draws, made, rank, suit, type Card } from './hand';
 import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './rules';
-import { CLOTHS, Scene, TableArt, WOODS, type Cloth, type Seat, type Style, type Wood } from './scene';
+import { Scene, type Seat } from './scene';
 import { sound } from './sound';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
 
@@ -31,9 +32,8 @@ let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang)
 let level = SKILLS[last.level as number] ? (last.level as number) : 1;
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 let helper = last.helper !== false;
-const kind = (last.look ?? {}) as Partial<Style>;
 /** The cloth, the wood, and whether the table is seen at a slant. */
-const look: Style = { cloth: (kind.cloth as Cloth) in CLOTHS ? kind.cloth! : 'green', wood: (kind.wood as Wood) in WOODS ? kind.wood! : 'walnut', tilt: kind.tilt !== false };
+const look = lookOf(last.look);
 sound.muted = last.muted === true;
 let T = WORDS[lang];
 interface Table { s: State; level: number; who: { hero: HeroId; style: StyleId | '' }[] }
@@ -431,38 +431,24 @@ function talk(): void {
   const foes = el('article', 'all');
   foes.append(el('h3', '', T.table), ...(Object.keys(PLAYERS) as StyleId[]).map((st) => { const d = el('div', 'foe'), h = PLAYERS[st].find((x) => x !== hero)!, p = el('p'); p.append(el('b', '', T.name(h)), ` ${T.styles[st]}`); d.append(pic(h), p); return d; }));
   $('list').append(foes);
-  choices();
+  looksPage.fill(T);
+  dress({});
   $('view').setAttribute('aria-label', T.view);
   $('show').replaceChildren(card(12 * 4 + 2), card(12 * 4));
 }
 // ---- how the table looks ----
-const sample = new TableArt();
-/** A small table in the colours that are chosen. */
-function preview(): void {
-  const c = $<HTMLCanvasElement>('sample'), d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, x = c.getContext('2d')!;
-  c.width = w * d; c.height = h * d;
-  x.setTransform(d, 0, 0, d, 0, 0);
-  sample.draw(x, { x: w * 0.06, y: h * 0.07, w: w * 0.88, h: h * 0.72 }, h * 0.5, Math.max(10, h * 0.12), look, +look.tilt, d);
-}
 function dress(change: Partial<Style>): void {
   Object.assign(look, change);
   save();
   scene.dress(look);
   $('game').classList.toggle('tilt', look.tilt);
   $('view').textContent = look.tilt ? '3D' : '2D';
-  for (const b of document.querySelectorAll<HTMLElement>('#look [data-v]')) b.setAttribute('aria-pressed', String(b.dataset.v === `${look.tilt}` || b.dataset.v === look.cloth || b.dataset.v === look.wood));
-  if (!$('look').hidden) preview();
+  looksPage.mark();
 }
+const looksPage = new LookPage(look, dress, true);
 const turn = () => { dress({ tilt: !look.tilt }); if (quiet.matches) scene.snap(); };
-function choices(): void {
-  const pick = (id: string, all: [string, string, string, Partial<Style>][]) => $(id).replaceChildren(...all.map(([v, word, colour, change]) => { const b = el('button', 'plain'); b.dataset.v = v; if (colour) { const i = el('i'); i.style.background = colour; b.append(i); } b.append(el('span', '', word)); b.onclick = () => dress(change); return b; }));
-  pick('views', [['false', T.flat, '', { tilt: false }], ['true', T.tilt, '', { tilt: true }]]);
-  pick('cloths', (Object.keys(CLOTHS) as Cloth[]).map((k) => [k, T.cloths[k], CLOTHS[k], { cloth: k }]));
-  pick('woods', (Object.keys(WOODS) as Wood[]).map((k) => [k, T.woods[k], `linear-gradient(${WOODS[k][2]},${WOODS[k][0]} 45%,${WOODS[k][1]})`, { wood: k }]));
-  dress({});
-}
 let from: HTMLElement | null = null;
-const looks = (e: Event) => { from = e.currentTarget as HTMLElement; $('look').hidden = false; $('look').scrollTop = 0; preview(); $('l-close').focus({ preventScroll: true }); };
+const looks = (e: Event) => { from = e.currentTarget as HTMLElement; $('look').hidden = false; $('look').scrollTop = 0; looksPage.mark(); $('l-close').focus({ preventScroll: true }); };
 /** Shuts what lies on top. False if there is nothing. */
 function close(): boolean { const id = !$('rules').hidden ? 'close' : !$('look').hidden ? 'l-close' : ''; if (id) $(id).click(); return !!id; }
 const rules = () => { talk(); $('rules').hidden = false; $('rules').scrollTop = 0; $('close').focus({ preventScroll: true }); };
