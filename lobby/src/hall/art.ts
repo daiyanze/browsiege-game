@@ -1,6 +1,6 @@
 // Small pictures for the things in the hall, and its floor. All drawn here, once.
 import { drawCoin } from '../../../shared/content/coin-words';
-import { ATRIUM, D, PLACES, STAIRS, W } from './plan';
+import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST } from './plan';
 
 type Ctx = CanvasRenderingContext2D;
 export const FONT = 'Poster, system-ui, sans-serif';
@@ -137,50 +137,56 @@ export const arrow = (): HTMLCanvasElement => canvas(96, 96, (g) => {
 // ---- the floor ------------------------------------------------------------------------------------
 export interface Look { paint: string; name?: string }
 /** `px` is how many pixels go to one unit. */
-export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string; lounge: string }): HTMLCanvasElement {
+export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string }): HTMLCanvasElement {
   return canvas(W * px, D * px, (g) => {
     g.scale(px, px);
     const area = (x: number, z: number, w: number, d: number, fn: () => void) => { g.save(); g.beginPath(); g.rect(x, z, w, d); g.clip(); fn(); g.restore(); };
-    /** A carpet with a pattern woven into it: discs in rings, like windows seen from far above. */
+    /** A carpet with a pattern woven into it: medallions in a net of gold thread. */
     const carpet = (x: number, z: number, w: number, d: number, base: string, a: string, b: string) => area(x, z, w, d, () => {
       g.fillStyle = base; g.fillRect(x, z, w, d);
-      for (let r = 0; r * 1.5 < d + 1.5; r++) for (let c = 0; c * 1.5 < w + 1.5; c++) {
-        const [cx, cz] = [x + c * 1.5 + (r % 2) * 0.75, z + r * 1.5];
-        g.fillStyle = a; g.beginPath(); g.moveTo(cx, cz - 0.62); g.lineTo(cx + 0.62, cz); g.lineTo(cx, cz + 0.62); g.lineTo(cx - 0.62, cz); g.fill();
-        g.fillStyle = base; g.beginPath(); g.moveTo(cx, cz - 0.42); g.lineTo(cx + 0.42, cz); g.lineTo(cx, cz + 0.42); g.lineTo(cx - 0.42, cz); g.fill();
-        g.fillStyle = b; g.fillRect(cx - 0.11, cz - 0.11, 0.22, 0.22);
+      const S = 3;
+      for (let r = 0; r * S < d + S; r++) for (let c = 0; c * S < w + S; c++) for (const o of [0, S / 2]) {
+        const [cx, cz] = [x + c * S + o, z + r * S + o], leaf = (n: number, far: number, wide: number, col: string) => { g.fillStyle = col; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2; g.beginPath(); g.ellipse(cx + Math.cos(t) * far, cz + Math.sin(t) * far, far * 0.62, wide, t, 0, 7); g.fill(); } };
+        if (o) { leaf(4, 0.3, 0.1, a); g.fillStyle = b; g.beginPath(); g.arc(cx, cz, 0.1, 0, 7); g.fill(); continue; }
+        g.strokeStyle = a; g.lineWidth = 0.07; g.beginPath(); g.moveTo(cx, cz - S / 2); g.quadraticCurveTo(cx + 0.35, cz - 0.35, cx + S / 2, cz); g.quadraticCurveTo(cx + 0.35, cz + 0.35, cx, cz + S / 2); g.quadraticCurveTo(cx - 0.35, cz + 0.35, cx - S / 2, cz); g.quadraticCurveTo(cx - 0.35, cz - 0.35, cx, cz - S / 2); g.stroke();
+        leaf(8, 0.5, 0.15, a); leaf(8, 0.26, 0.08, b); g.fillStyle = base; g.beginPath(); g.arc(cx, cz, 0.12, 0, 7); g.fill();
       }
     });
-    carpet(0, 0, 17, D, '#5d3c6b', '#6d4a7c', '#c98a5a');
-    carpet(43, 0, 17, D, '#8f3b40', '#a34a4a', '#e8a95c');
-    // The middle is polished stone.
-    for (let r = 0; r < D; r++) for (let c = 17; c < 43; c++) {
-      g.fillStyle = (r + c) % 2 ? '#eac08a' : '#e0b07a'; g.fillRect(c, r, 1.01, 1.01);
-      if (chance(c, r) < 0.3) { g.fillStyle = '#fff2'; g.fillRect(c + chance(c, r, 1) * 0.6, r + chance(c, r, 2) * 0.8, 0.35, 0.05); }
-    }
-    // Boards in the lounge.
-    area(18, 0, 24, 10.2, () => { for (let r = 0; r < 21; r++) for (let c = -1; c < 9; c++) { g.fillStyle = ['#7c4a3a', '#85513f', '#744335'][Math.floor(chance(c, r, 9) * 3)]; g.fillRect(18 + c * 3 + (r % 3), r * 0.5, 2.96, 0.47); } });
-    for (const x of [17, 43]) { g.fillStyle = '#5a2630'; g.fillRect(x - 0.22, 0, 0.44, D); g.fillStyle = '#ffc46b'; g.fillRect(x - 0.05, 0, 0.1, D); }
+    /** Slabs of polished marble with a gold joint. */
+    const marble = (x: number, z: number, w: number, d: number, size: number, tones: string[], vein: string) => area(x, z, w, d, () => {
+      for (let r = 0; r * size < d; r++) for (let c = 0; c * size < w; c++) {
+        const [sx, sz] = [x + c * size, z + r * size]; g.fillStyle = tones[Math.floor(chance(c, r, 4) * tones.length)]; g.fillRect(sx, sz, size + 0.02, size + 0.02);
+        g.strokeStyle = vein; g.lineWidth = 0.05;
+        for (let n = 0; n < 2; n++) { const u = chance(c, r, n) * size, v = chance(c, r, n + 5) * size; g.beginPath(); g.moveTo(sx + u, sz); g.quadraticCurveTo(sx + v, sz + size * 0.4, sx + (u + v) / 2, sz + size); g.stroke(); }
+        g.strokeStyle = '#c9a25a66'; g.lineWidth = 0.05; g.strokeRect(sx, sz, size, size);
+      }
+    });
+    const GOLD = '#e3b45c', DARK = '#3b1a26';
+    const frame = (x: number, z: number, w: number, d: number) => { for (const [n, c, l] of [[0.2, DARK, 0.4], [0.52, GOLD, 0.1], [0.75, GOLD, 0.05]] as [number, string, number][]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(x + n, z + n, w - n * 2, d - n * 2); } };
+    carpet(0, TERRACE, WEST, D - TERRACE, '#2c2450', '#4b3f78', '#d9a955'); frame(0, TERRACE, WEST, D - TERRACE);
+    carpet(EAST, TERRACE, WEST, D - TERRACE, '#6e1a2c', '#93374a', '#e2b05a'); frame(EAST, TERRACE, WEST, D - TERRACE);
+    carpet(0, 0, W, TERRACE, '#17463f', '#2f6a5e', '#dcb05e'); frame(0, 0, W, TERRACE);
+    marble(WEST, TERRACE, EAST - WEST, D - TERRACE, 2, ['#f1e5d0', '#ecdec5', '#f5ebda', '#e8d8bd'], '#cdb48a55'); frame(WEST, TERRACE, EAST - WEST, D - TERRACE);
+    // The promenade from the door to the stairs, darker stone between two lines of gold.
+    marble(MID - 5, TERRACE, 10, D - TERRACE, 2.5, ['#d9bd90', '#d3b483', '#dfc59b'], '#f7e7c566');
+    for (const x of [MID - 5, MID + 5]) { g.fillStyle = DARK; g.fillRect(x - 0.3, TERRACE, 0.6, D - TERRACE); g.fillStyle = GOLD; g.fillRect(x - 0.12, TERRACE, 0.24, D - TERRACE); }
+    for (let z = TERRACE + 1.25; z < D; z += 2.5) for (const x of [MID - 3.75, MID + 3.75]) { g.fillStyle = DARK; g.save(); g.translate(x, z); g.rotate(Math.PI / 4); g.fillRect(-0.26, -0.26, 0.52, 0.52); g.fillStyle = GOLD; g.fillRect(-0.13, -0.13, 0.26, 0.26); g.restore(); }
     // Around the fountain.
     const { x: ax, z: az, r: ar } = ATRIUM;
-    for (const [r, c] of [[ar, '#93424a'], [ar - 0.25, '#ffe0a8'], [ar - 0.5, '#c9704a'], [ar - 2, '#ffe0a8'], [ar - 2.2, '#93424a']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.arc(ax, az, r, 0, 7); g.fill(); }
-    g.fillStyle = '#f2c489';
+    for (const [r, c] of [[ar, DARK], [ar - 0.25, GOLD], [ar - 0.42, '#7d2436'], [ar - 2, GOLD], [ar - 2.2, DARK]] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.arc(ax, az, r, 0, 7); g.fill(); }
+    g.fillStyle = GOLD;
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.beginPath(); g.moveTo(ax + Math.cos(a - 0.12) * (ar - 1.9), az + Math.sin(a - 0.12) * (ar - 1.9)); g.lineTo(ax + Math.cos(a) * (ar - 0.6), az + Math.sin(a) * (ar - 0.6)); g.lineTo(ax + Math.cos(a + 0.12) * (ar - 1.9), az + Math.sin(a + 0.12) * (ar - 1.9)); g.fill(); }
     // The name once more, in large letters on the near side of the ring.
     { const name = 'Browsiege', mid = ar - 1.2, wide = 1.95;
-      g.strokeStyle = '#c9704a'; g.lineWidth = 1.36; g.beginPath(); g.arc(ax, az, ar - 1.2, Math.PI / 2 - 1.12, Math.PI / 2 + 1.12); g.stroke();
+      g.strokeStyle = '#7d2436'; g.lineWidth = 1.36; g.beginPath(); g.arc(ax, az, ar - 1.2, Math.PI / 2 - 1.12, Math.PI / 2 + 1.12); g.stroke();
       g.font = `${wide * 40}px ${FONT}`;
       const long = [...name].map((c) => g.measureText(c).width / 40 + 0.05), all = long.reduce((n, l) => n + l, 0);
       let at = -all / 2;
       [...name].forEach((c, i) => { const a = Math.PI / 2 - (at + long[i] / 2) / mid; at += long[i]; g.save(); g.translate(ax + Math.cos(a) * mid, az + Math.sin(a) * mid); g.rotate(a - Math.PI / 2); g.scale(1 / 40, 1 / 40); write(g, c, 0, 3, wide * 40, '#ffe9c7'); g.restore(); }); }
-    // The red carpet, from the door to the fountain and up the stairs.
-    for (const [z0, z1] of [[az + ar, D], [STAIRS[0].z + STAIRS[0].d, az - ar]]) {
-      g.fillStyle = '#ffc46b'; g.fillRect(28.1, z0, 3.8, z1 - z0); g.fillStyle = '#b52f3a'; g.fillRect(28.3, z0, 3.4, z1 - z0); g.fillStyle = '#c74048'; g.fillRect(28.6, z0, 2.8, z1 - z0);
-    }
     // Whose house it is, let into the floor behind the door, as wide as the way in.
-    { const [w, d] = [18.4, 5.6], x = 30 - w / 2, z = 37.6;
-      for (const [n, c] of [[0, '#5a2630'], [0.2, '#ffc46b'], [0.42, '#93424a'], [0.62, '#ffc46b'], [0.72, '#93424a']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, w - n * 2, d - n * 2, d / 2); g.fill(); }
-      g.save(); g.translate(30, z + d / 2 + 0.15); g.scale(1 / 40, 1 / 40); write(g, 'Browsiege', 0, 8, 168, '#5a2630', (w - 3) * 40); write(g, 'Browsiege', 0, 0, 168, '#ffe09a', (w - 3) * 40); g.restore(); }
+    { const [w, d] = [15.6, 5.2], x = MID - w / 2, z = D - 10.6;
+      for (const [n, c] of [[0, DARK], [0.2, GOLD], [0.42, '#7d2436'], [0.62, GOLD], [0.72, '#7d2436']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, w - n * 2, d - n * 2, d / 2); g.fill(); }
+      g.save(); g.translate(MID, z + d / 2 + 0.15); g.scale(1 / 40, 1 / 40); write(g, 'Browsiege', 0, 7, 140, '#5a2630', (w - 3) * 40); write(g, 'Browsiege', 0, 0, 140, '#ffe09a', (w - 3) * 40); g.restore(); }
     // A rug for every game, in its own colour.
     for (const p of PLACES) {
       const paint = looks[p.id]?.paint ?? '#35203a', [x, z] = [p.x - p.w / 2, p.z - p.d / 2];
@@ -189,17 +195,18 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
       g.fillStyle = '#0003'; g.beginPath(); g.roundRect(x + 0.08, z + 0.12, p.w, p.d, 0.35); g.fill();
       if (p.id === 'hoops' || p.id === 'football') court(g, p.id, x, z, p.w, p.d);
       else {
-        box(0, shade(paint, -0.3)); box(0.14, '#ffe9c7'); box(0.24, paint);
-        area(x + 0.3, z + 0.3, p.w - 0.6, p.d - 0.6, () => { g.fillStyle = shade(paint, 0.12); for (let i = -8; i < 16; i += 1.1) { g.beginPath(); g.moveTo(x + i, z); g.lineTo(x + i + 0.5, z); g.lineTo(x + i + 0.5 + p.d, z + p.d); g.lineTo(x + i + p.d, z + p.d); g.fill(); } });
+        box(0, DARK); box(0.14, GOLD); box(0.34, shade(paint, -0.25)); box(0.5, paint);
+        area(x + 0.5, z + 0.5, p.w - 1, p.d - 1, () => { g.fillStyle = shade(paint, 0.07); for (let i = -8; i < 16; i += 1.1) { g.beginPath(); g.moveTo(x + i, z); g.lineTo(x + i + 0.5, z); g.lineTo(x + i + 0.5 + p.d, z + p.d); g.lineTo(x + i + p.d, z + p.d); g.fill(); } });
       }
     }
+    for (const p of VACANT) { const [x, z] = [p.x - p.w / 2, p.z - p.d / 2]; for (const [n, c] of [[0, DARK], [0.14, GOLD], [0.34, '#4a2a36'], [0.7, GOLD], [0.78, '#4a2a36']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, p.w - n * 2, p.d - n * 2, 0.35); g.fill(); } }
     const say = (s: string, x: number, z: number, most: number) => { g.save(); g.translate(x, z); g.scale(1 / 40, 1 / 40); write(g, s, 0, 0, 92, '#ffe9c7', most * 40); g.restore(); };
-    say(zones.adventure, 8.5, 22.2, 14); say(zones.versus, 51.5, 22.2, 14); say(zones.lounge, 51.6, 43.2, 12);
+    say(zones.adventure, WEST / 2, 27.75, 14); say(zones.versus, EAST + WEST / 2, 27.75, 14);
     // Pools of light, and dusk towards the walls.
     g.globalCompositeOperation = 'soft-light';
-    for (const p of PLACES) { const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }
+    for (const p of [...PLACES, { x: MID, z: 27, w: 16 }, { x: MID, z: 41, w: 16 }, { x: MID, z: 55, w: 16 }]) { const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }
     g.globalCompositeOperation = 'source-over';
-    for (const [x0, z0, x1, z1] of [[0, 0, 2.4, 0], [W, 0, W - 2.4, 0], [0, 0, 0, 2.4]]) { const l = g.createLinearGradient(x0, z0, x1, z1); l.addColorStop(0, '#1b0d2299'); l.addColorStop(1, '#1b0d2200'); g.fillStyle = l; g.fillRect(0, 0, W, D); }
+    for (const [x0, z0, x1, z1] of [[0, 0, 2.4, 0], [W, 0, W - 2.4, 0], [0, 0, 0, 2.4]]) { const l = g.createLinearGradient(x0, z0, x1, z1); l.addColorStop(0, '#1b0d2277'); l.addColorStop(1, '#1b0d2200'); g.fillStyle = l; g.fillRect(0, 0, W, D); }
   });
 }
 function court(g: Ctx, id: string, x: number, z: number, w: number, d: number): void {

@@ -4,7 +4,7 @@
 
 - 构建：在仓库根目录跑 `bun build.mjs --lobby`，生成 `dist/lobby/`，里面是完整的网站文件夹。
 - 测试：`bun lobby/test.mjs`，加 `look`（五种语言、九种屏幕放得下）、`title`（标题、设置、名字、Mod）、`walk`（在场地里走动）、`hands`（列表：触屏、键盘、手柄）、`together`（多人）或 `games`（每款进出）只跑一部分。`look 0 3`、`games 0 7` 只跑其中几种，可以同时开几个。`together` 前面写 `MEET=http://127.0.0.1:8799` 会再用真的配对服务跑一遍（引擎仓库 `services/meet` 里 `bun run dev`）。
-- 加游戏：在 `games.json` 加一条，在根目录 `build.mjs` 的 `--lobby` 那里加上它的构建函数，把五种语言的封面（640×386 的 webp）放进 `art/`。名字、颜色、介绍先读 `app/games.json`，那里没有的才写在 `games.json`。游戏里有大厅的角色的话，再加进 `src/heroes.ts` 和 `build.mjs` 的 `WHO`。最后在场地里给它一块地：`src/hall/plan.ts` 的 `PLACES` 加位置，`build.ts` 的 `PROPS` 摆东西，要动的写在 `hall.ts` 的 `moving`。
+- 加游戏：在 `games.json` 加一条，在根目录 `build.mjs` 的 `--lobby` 那里加上它的构建函数，把五种语言的封面（640×386 的 webp）放进 `art/`。名字、颜色、介绍先读 `app/games.json`，那里没有的才写在 `games.json`。游戏里有大厅的角色的话，再加进 `src/heroes.ts` 和 `build.mjs` 的 `WHO`。最后在场地里给它一块地：`src/hall/plan.ts` 的 `WINGS`（两侧）或 `NORTH`（上面，适合牌桌）里换掉一个 `null`，`build.ts` 的 `PROPS` 摆东西，要动的写在 `hall.ts` 的 `moving`。
 - 加角色：重写 `cast.json`（和“弹窗潮”的名单同序），再跑 `python3 lobby/sheet.py` 重做 `art/cast.webp`。
 - 配对服务：构建时写 `MEET_URL=https://…`，部署方法见引擎仓库 `services/meet/README.md`。不写的话，“多人”只能在同一个浏览器的几个标签页之间用，给试玩看的。
 - 标题有新字时，从 npm 包 `@fontsource/smiley-sans` 的 chinese-simplified 文件重新裁 `fonts/smiley.woff2`，保留旧字。
@@ -13,7 +13,9 @@
 
 - `plan.ts` 是平面图、高低、碰撞和寻路，不画东西，以后联机同步位置也用它。`build.ts` 摆不动的东西，`art.ts` 画招牌、地毯和小图，`hall.ts` 管镜头、动物、客人和会动的东西。
 - 用引擎的 3D 层，镜头固定斜着往下看。房间焊成几大块，一帧十几次绘制。动物是立着的纸片，被挡住时会透出来。
-- 左边（紫地毯）是闯关，右边（红地毯）是对战，楼上是牌和桌面。转盘随机挑一款，试衣镜换角色，大门通向开放世界。
+- 布局（Grant 2026-12-30 定）：功能区在中间，沿着大门到喷泉的大道两边对称摆沙发、吧台、记分牌、兑换台和试衣镜；游戏区在两侧和上面，左边（蓝紫地毯）是闯关，右边（红地毯）是对战，上面高一层（绿地毯）是牌和桌面，正中是转盘。大门通向开放世界。
+- 扩建：空着的位子是 `null`，挂着帘子和围栏，换成游戏编号就行。位子用完时，给 `WINGS` 的 `west` 和 `east` 各加一行，房子会自己变长。
+- 装修参考澳门的赌场大厅：浅色大理石、金边、石柱、水晶吊灯、团花地毯。吊灯挡住玩家时会自己收起来。
 - 招牌高度别超过现在的，不然会挡住后面一排站人的地方。
 - 开不了 WebGL 时只显示列表。
 

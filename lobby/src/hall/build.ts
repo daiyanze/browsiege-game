@@ -1,8 +1,8 @@
-// Everything in the hall that stands still: walls, lounge, fountain, and at each place what its game is about.
+// Everything in the hall that stands still: walls, terrace, fountain, and at each place what its game is about.
 // Boxes and round pieces only, welded together, so that the whole room is drawn in a few goes.
 import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/solid';
 import * as art from './art';
-import { ATRIUM, CHAIRS, D, PLACES, RAILS, STAIRS, UP, W, block, lift, type Place } from './plan';
+import { ATRIUM, CHAIRS, D, EAST, MID, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, WEST, block, lift, type Place } from './plan';
 
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
@@ -95,59 +95,87 @@ export class Room {
 
   // ---- the house ----
   private shell(): void {
-    const H = 5.2, wall = '#7a3440', dark = '#552330', rim = '#a8505a';
+    const H = 6.2, wall = '#6a1f30', dark = '#3a1420', gold = '#e3b04f', bright = '#ffd98a', stone = '#efe2cb';
     const { lit } = this;
-    lit.box(-1, 0, -1, W + 2, H, 1, wall, null, null, null, rim);
-    lit.box(-1, 0, 0, 1, H, D + 1, null, wall, null, null, rim);
-    lit.box(W, 0, 0, 1, H, D + 1, null, null, null, wall, rim);
+    lit.box(-1, 0, -1, W + 2, H, 1, wall, null, null, null, gold);
+    lit.box(-1, 0, 0, 1, H, D + 1, null, wall, null, null, gold);
+    lit.box(W, 0, 0, 1, H, D + 1, null, null, null, wall, gold);
     // The near wall is cut low, so that one sees in.
-    for (const [x, w] of [[-1, 29.4], [31.6, 29.4]]) lit.box(x, -0.6, D, w, 1.1, 0.7, dark, dark, null, dark, rim);
-    this.box('#b52f3a', 30, -0.6, D + 0.7, 3.2, 0.58, 1.6);
-    lit.box(-1, -1.6, -1, W + 2, 1.6, D + 1.7, '#38182a', '#38182a', null, '#38182a', null);
-    for (let x = 0; x <= W; x += 5) {
-      const low = x > 18 && x < 42 ? UP : 0;
-      this.box('#93424a', x, low, 0.1, 0.7, H - low, 0.4); this.box('#e0a94e', x, H - 0.5, 0.14, 0.9, 0.28, 0.5); this.box('#e0a94e', x, low, 0.14, 0.9, 0.2, 0.5);
-      if (x < W && !(x > 17 && x < 42)) this.neon('#ffc46b', x + 2.5, H - 0.75, 0.06, 3.6, 0.09, 0.06);
+    for (const x of [-1, MID + 2.4]) lit.box(x, -0.6, D, MID - 1.4, 1.1, 0.7, dark, dark, null, dark, gold);
+    this.box('#a3223a', MID, -0.6, D + 0.7, 4.8, 0.58, 1.6);
+    lit.box(-1, -1.6, -1, W + 2, 1.6, D + 1.7, dark, dark, null, dark, null);
+    // Between pillars of stone with gold at both ends: a panel in a gold frame, lit from above.
+    const pillar = (x: number, y: number, z: number, side: boolean) => {
+      const [w, d] = side ? [0.45, 1] : [1, 0.45];
+      this.box(stone, x, y, z, w, H - y, d); this.box(gold, x, y, z, w + 0.2, 0.35, d + 0.2, bright); this.box(gold, x, H - 0.8, z, w + 0.2, 0.5, d + 0.2, bright);
+    };
+    for (let i = -5; i < 5; i++) {
+      const x = MID + (i + 0.5) * 9.2; if (x < 0 || x > W) continue;
+      pillar(x, UP, 0.15, false);
     }
-    for (let z = 5; z < D; z += 5) for (const x of [0.1, W - 0.1]) { this.box('#93424a', x, 0, z, 0.4, H, 0.7); this.box('#e0a94e', x, H - 0.5, z, 0.5, 0.28, 0.9); this.neon('#ffe0a8', x, 2.6, z, 0.6, 0.5, 0.3); }
-    this.box(dark, W / 2, 0, 0.06, W, 0.9, 0.12); for (const x of [0.06, W - 0.06]) this.box(dark, x, 0, D / 2, 0.12, 0.9, D);
-    // The lounge.
-    lit.box(18, 0, 0, 24, UP - 0.01, 10, '#93424a', '#93424a', null, '#93424a', null);
-    this.neon('#ffc46b', 30, UP - 0.22, 10.02, 24, 0.07, 0.03);
-    for (const s of STAIRS) for (let i = 0; i < 5; i++) { const h = (UP * (5 - i)) / 6, z = s.z + (s.d * (i + 0.5)) / 5; this.box('#c98a5a', s.x + s.w / 2, 0, z, s.w, h, s.d / 5 + 0.01, '#efc48d'); if (s.w > 4) this.box('#b52f3a', 30, h, z, 3.4, 0.02, s.d / 5, '#c74048', '#b52f3a'); }
+    for (const p of [...PLACES, ...VACANT]) if (p.z < TERRACE) { this.box(gold, p.x, 2.1, 0.03, 7, 3, 0.06, bright); this.box('#8a2c40', p.x, 2.25, 0.06, 6.7, 2.7, 0.06); if (p.id !== 'wheel') this.neon('#ffe2a4', p.x, 5.4, 0.1, 6.4, 0.12, 0.08); }
+    for (let z = 16.2; z < D; z += 11.5 / 2) for (const x of [0.12, W - 0.12]) {
+      const s = x < 1 ? 1 : -1;
+      pillar(x, 0, z, true); this.neon('#ffe6b4', x + s * 0.3, 3.6, z, 0.25, 0.9, 0.4);
+      if (z + 3 < D) { this.box(gold, x, 1.3, z + 2.87, 0.06, 3.6, 4, bright); this.box('#8a2c40', x + s * 0.04, 1.45, z + 2.87, 0.06, 3.3, 3.7); this.neon('#ffe2a4', x + s * 0.06, 5.2, z + 2.87, 0.08, 0.12, 3.6); }
+    }
+    this.box(dark, W / 2, 0, 0.06, W, UP + 0.7, 0.14, gold); for (const x of [0.06, W - 0.06]) this.box(dark, x, 0, D / 2, 0.14, 0.8, D, gold);
+    // The terrace, its edge of stone with a light under it.
+    lit.box(0, 0, 0, W, UP - 0.01, TERRACE, stone, null, null, null, null);
+    for (const x of [[0, STAIRS[1].x], [STAIRS[1].x + STAIRS[1].w, STAIRS[0].x], [STAIRS[0].x + STAIRS[0].w, STAIRS[2].x], [STAIRS[2].x + STAIRS[2].w, W]]) {
+      const [m, w] = [(x[0] + x[1]) / 2, x[1] - x[0]];
+      this.box(gold, m, UP - 0.16, TERRACE + 0.05, w, 0.16, 0.14, bright); this.neon('#ffdf9a', m, UP - 0.26, TERRACE + 0.03, w, 0.08, 0.04); this.box(dark, m, 0, TERRACE + 0.04, w, 0.2, 0.1, gold);
+    }
+    for (const s of STAIRS) for (let i = 0; i < 5; i++) {
+      const h = (UP * (5 - i)) / 6, z = s.z + (s.d * (i + 0.5)) / 5, m = s.x + s.w / 2;
+      this.box('#d8c39c', m, 0, z, s.w, h, s.d / 5 + 0.01, stone); this.box(gold, m, h - 0.05, z + s.d / 10, s.w, 0.06, 0.04, bright);
+      this.box('#a3223a', m, h, z, s.w - (s.w > 5 ? 3 : 1.2), 0.02, s.d / 5, '#b72c44', '#a3223a');
+    }
     for (const r of RAILS) {
       const [x, z] = [r.x + r.w / 2, r.z + r.d / 2];
       // Those beside the stairs go down with them.
-      if (r.w < 0.29) { for (let i = 0; i < 5; i++) this.box('#5a2630', x, 0, 10 + 2.6 * ((i + 0.5) / 5), 0.24, (UP * (5 - i)) / 6 + 0.4, 0.53, '#ffc46b'); continue; }
-      const long = Math.max(r.w, r.d), n = Math.round(long / 0.6), flat = r.w > r.d;
-      this.box('#5a2630', x, UP + 0.66, z, Math.max(0.16, flat ? r.w : 0.16), 0.13, flat ? 0.16 : r.d, '#ffc46b');
-      for (let i = 0; i <= n; i++) { const o = (i / n - 0.5) * (long - 0.1); this.box('#5a2630', x + (flat ? o : 0), UP, z + (flat ? 0 : o), 0.09, 0.68, 0.09); }
+      if (r.w < 0.29) { for (let i = 0; i < 5; i++) this.box(stone, x, 0, TERRACE + 2.6 * ((i + 0.5) / 5), 0.24, (UP * (5 - i)) / 6 + 0.4, 0.53, gold); continue; }
+      const n = Math.round(r.w / 0.7);
+      this.box(gold, x, UP + 0.68, z, r.w, 0.12, 0.2, bright);
+      for (let i = 0; i <= n; i++) this.box(i % 6 ? '#c9963f' : stone, x + (i / n - 0.5) * (r.w - 0.2), UP, z, i % 6 ? 0.08 : 0.3, i % 6 ? 0.68 : 0.95, i % 6 ? 0.08 : 0.3, i % 6 ? gold : bright);
     }
-    // The name of the house, over the lounge.
-    this.box('#93424a', 30, H, -0.4, 12.4, 2.5, 0.9, '#ffc46b'); this.box('#552330', 30, H + 0.25, 0.07, 11.4, 2, 0.1);
-    this.show(this.pics.title, 30, H + 0.45, 0.14, 8.6, 1.62);
-    for (let i = 0; i <= 26; i++) for (const y of [H + 0.12, H + 2.36]) this.bulbs.push([30 + (i / 26 - 0.5) * 12, y, 0.12]);
-    // Two rows of machines at the near end, with room to walk between them.
+    // The name of the house, over the terrace.
+    const N = 4.95;
+    this.box(gold, MID, N, -0.2, 11.6, 2.3, 0.9, bright); this.box(dark, MID, N + 0.2, 0.27, 11, 1.9, 0.1);
+    this.show(this.pics.title, MID, N + 0.36, 0.34, 8.4, 1.59);
+    for (let i = 0; i <= 30; i++) for (const y of [N + 0.1, N + 2.2]) this.bulbs.push([MID + (i / 30 - 0.5) * 11.3, y, 0.34]);
+    // Machines along the near wall, on both sides of the door.
     for (let i = 0; i < 12; i++) {
-      const mx = 2 + (i % 6) * 2.6, mz = i < 6 ? 36.2 : 41, c = ['#2f7de1', '#e8483f', '#2f9e77', '#8a5bd0', '#e0862e', '#c2406f', '#17808a'][(i * 3) % 7];
-      this.box('#35203a', mx, 0, mz + 0.1, 1.45, 1.05, 1, shade(c, 0.1), c); this.box(c, mx, 1.05, mz - 0.15, 1.45, 1.35, 0.5); this.show(this.pics[`popup${i % 4}`], mx, 1.2, mz + 0.12, 1.2, 0.88);
+      const mx = i < 6 ? 2.4 + i * 2.8 : W - 2.4 - (i - 6) * 2.8, mz = D - 4.2, c = ['#2f7de1', '#c22f45', '#1f8a68', '#7a4bc4', '#d68a2a', '#17808a'][i % 6];
+      this.box(dark, mx, 0, mz + 0.1, 1.45, 1.05, 1, shade(c, 0.1), c); this.box(gold, mx, 1.05, mz - 0.17, 1.55, 1.42, 0.5, bright); this.show(this.pics[`popup${i % 4}`], mx, 1.2, mz + 0.12, 1.2, 0.88);
       this.neon('#fff0c8', mx, 2.14, mz + 0.12, 1.2, 0.16, 0.04); this.box('#ffe9c7', mx - 0.25, 1.05, mz + 0.35, 0.08, 0.24, 0.08); this.box('#e8483f', mx - 0.25, 1.27, mz + 0.35, 0.17, 0.15, 0.17); this.box('#ffd447', mx + 0.25, 1.05, mz + 0.4, 0.2, 0.07, 0.2);
       this.tube('#5b3b60', mx, 0, mz + 1.4, 0.12, 0.5); this.tube(c, mx, 0.5, mz + 1.4, 0.36, 0.14); block(mx, mz + 1.4, 0.5, 0.5); block(mx, mz, 1.45, 1.2);
+    }
+    // Bays that wait for a game: a curtain, and a rope before it.
+    for (const p of VACANT) {
+      const y = lift(p.x, p.z), z = p.z - p.d / 2 + 0.3, w = 4.6;
+      for (let i = 0; i < 12; i++) this.box(i % 2 ? '#8f1f36' : '#b3304a', p.x + ((i + 0.5) / 12 - 0.5) * w, y + 0.05, z + (i % 2 ? 0 : 0.08), w / 12 + 0.02, 3.5, 0.22);
+      for (const s of [-1, 1]) { this.box(stone, p.x + s * (w / 2 + 0.25), y, z, 0.42, 3.9, 0.42); this.box(gold, p.x + s * (w / 2 + 0.25), y, z, 0.56, 0.3, 0.56, bright); }
+      this.box(gold, p.x, y + 3.5, z, w + 1.1, 0.45, 0.56, bright);
+      block(p.x, z, w + 1, 0.5);
+      this.posts([[p.x - 2.2, p.z + 0.4], [p.x, p.z + 0.4], [p.x + 2.2, p.z + 0.4]]);
     }
 
     // The fountain, and on it what everybody here has in their hand.
     const { x, z } = ATRIUM;
-    this.tube('#c4744c', x, 0, z, 2.5, 0.55, 2.5, '#ffe0a8', 0, 28); this.tube('#5fb7d8', x, 0.5, z, 2.2, 0.09, 2.2, '#7fd0ea', 0, 28);
-    this.tube('#c4744c', x, 0.5, z, 1, 0.7, 0.85, '#ffe0a8'); this.tube('#93424a', x, 1.2, z, 0.62, 0.5, 0.5, '#ffe0a8');
+    this.tube('#efe2cb', x, 0, z, 2.5, 0.5, 2.5, '#efe2cb', 0, 28); this.tube('#e3b04f', x, 0.42, z, 2.56, 0.12, 2.56, '#ffd98a', 0, 28); this.tube('#3f9fc4', x, 0.5, z, 2.2, 0.09, 2.2, '#6cc6e4', 0, 28);
+    this.tube('#efe2cb', x, 0.5, z, 1, 0.7, 0.85, '#ffd98a'); this.tube('#e3b04f', x, 1.2, z, 0.62, 0.5, 0.5, '#ffd98a');
     block(x, z, 4.2, 4.2); block(x, z, 5, 2.4); block(x, z, 2.4, 5);
     const P = 0.19;
     CURSOR.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== ' ') { const white = row[c] === '.'; this.box(white ? '#fffaf0' : '#35203a', x + (c - 5) * P, 1.7 + (CURSOR.length - 1 - r) * P, z, P, P, white ? 0.5 : 0.42); } });
-    for (const [px, pz] of [[24.9, 14.6], [35.1, 14.6], [25.4, 26.4], [34.6, 26.4], [17.7, 13.7], [42.3, 13.7], [0.8, 11], [59.2, 11], [0.8, 22.2], [59.2, 22.2], [0.9, D - 1], [16, D - 1], [18.2, D - 1.2], [41.8, D - 1.2], [18.2, 35.6], [41.8, 35.6], [59.2, 43.4], [0.9, 44.4]]) this.plant(px, pz, 1.15);
-    this.posts([[27.3, 27.2], [27.3, 29.8], [27.3, 32.4]]); this.posts([[32.7, 27.2], [32.7, 29.8], [32.7, 32.4]]);
-    // Columns with a lamp on top.
-    for (const [cx, cz] of [[17, 11.6], [43, 11.6], [17, 24], [43, 24], [17, 34.6], [43, 34.6], [17, 44], [43, 44], [17, D - 1.6], [43, D - 1.6]]) {
-      this.box('#93424a', cx, 0, cz, 0.95, 0.4, 0.95); this.tube('#ead0a4', cx, 0.4, cz, 0.34, 3.2, 0.3); this.box('#e0a94e', cx, 3.6, cz, 0.9, 0.2, 0.9); this.neon('#fff0c8', cx, 3.8, cz, 0.55, 0.5, 0.55); this.box('#93424a', cx, 4.3, cz, 0.8, 0.14, 0.8);
-      block(cx, cz, 0.95, 0.95);
+    // Palms at the corners of the fountain, at the stairs and at the door.
+    for (const s of [-1, 1]) for (const [px, pz, k] of [[6.3, 21, 1.5], [6.3, 33, 1.5], [6.6, 16.6, 1.5], [14, 16.6, 1.3], [4.2, D - 1.3, 1.5], [MID - 1.2, 33.5, 1.2], [MID - 1.2, 45, 1.2]]) this.plant(MID + s * px, pz, k);
+    // Two rows of pillars between the promenade and the wings.
+    for (const cx of [WEST + 0.4, EAST - 0.4]) for (let cz = 19.6; cz < D; cz += 13.3) {
+      this.box('#3a1420', cx, 0, cz, 1.5, 0.3, 1.5, gold); this.box(gold, cx, 0.3, cz, 1.25, 0.2, 1.25, bright); this.tube(stone, cx, 0.5, cz, 0.52, 4.9, 0.46, stone, 0, 14);
+      this.tube(gold, cx, 1.5, cz, 0.56, 0.12, 0.56, bright, 0, 14); this.tube(gold, cx, 4.5, cz, 0.54, 0.14, 0.54, bright, 0, 14);
+      this.tube(gold, cx, 5.3, cz, 0.5, 0.5, 0.85, bright, 0, 14); this.neon('#fff3cf', cx, 5.8, cz, 1.1, 0.35, 1.1); this.box(gold, cx, 6.15, cz, 1.4, 0.16, 1.4, bright);
+      block(cx, cz, 1.4, 1.4);
     }
   }
   /** The screen at the back of a place, with its name over it. */
@@ -156,7 +184,7 @@ export class Room {
     if (!spot) return;
     const w = Math.min(4.3, p.w - 0.9), h = w * 0.6025, low = y + 0.95;
     for (const s of [-1, 1]) this.box('#35203a', p.x + s * (w / 2 - 0.3), y, z - 0.1, 0.28, 1, 0.28);
-    this.box('#35203a', p.x, low - 0.12, z - 0.12, w + 0.3, h + 1.05, 0.3, '#5b3b60');
+    this.box('#e3b04f', p.x, low - 0.12, z - 0.12, w + 0.3, h + 1.05, 0.3, '#ffd98a');
     this.show(spot, p.x, low, z + 0.05, w, h);
     this.show(name, p.x, low + h + 0.08, z + 0.09, w + 0.16, (w + 0.16) * 0.1857);
     const n = Math.round(w * 2.6);
@@ -208,9 +236,9 @@ const PROPS: Record<string, (k: Kit) => void> = {
   climb(k) {
     // Ever higher, up the wall.
     const C = ['#ffd447', '#fffdf5', '#e8483f', '#4f9cff', '#fffdf5', '#2f9e77', '#ffd447'];
-    C.forEach((c, i) => { const x = [2.2, 1, 2.3, 1.2, 2.4, 1.3, 2.2][i]; k.box(c, x, 0.35 + i * 0.72, -1.4 + (i % 2) * 0.12, 1.25, 0.24, 0.7); });
-    k.box('#7a8aa8', 1.75, 0, -1.85, 2.6, 5.6, 0.2, '#ffe9c7'); k.box('#5b3b60', 3, 5.5, -1.8, 0.09, 1.2, 0.09); k.box('#e8483f', 2.6, 6.2, -1.8, 0.75, 0.45, 0.05);
-    k.block(1.75, -1.4, 2.7, 1); k.tube('#4f9cff', -1.9, 0, -0.8, 0.95, 0.3, 0.85, '#8cc0ff'); k.block(-1.9, -0.8, 1.7, 1.5);
+    C.forEach((c, i) => { const x = [3, 1.9, 3.1, 2.1, 3.2, 2.2, 3][i]; k.box(c, x, 0.35 + i * 0.72, -1.4 + (i % 2) * 0.12, 1.25, 0.24, 0.7); });
+    k.box('#7a8aa8', 2.6, 0, -1.85, 2.5, 5.6, 0.2, '#ffe9c7'); k.box('#5b3b60', 3.7, 5.5, -1.8, 0.09, 1.2, 0.09); k.box('#e8483f', 3.3, 6.2, -1.8, 0.75, 0.45, 0.05);
+    k.block(2.6, -1.4, 2.5, 1); k.tube('#4f9cff', -1.9, 0, -0.8, 0.95, 0.3, 0.85, '#8cc0ff'); k.block(-1.9, -0.8, 1.7, 1.5);
   },
   escape(k) {
     k.box('#35203a', 2.1, 0, -1.3, 1.6, 2.5, 0.35); k.box('#2f9e77', 2.1, 0, -1.1, 1.2, 2, 0.05); k.box('#ffe9c7', 2.5, 0.9, -1.05, 0.12, 0.12, 0.1); k.show('404', 2.1, 2.05, -1.05, 1.3, 0.42);

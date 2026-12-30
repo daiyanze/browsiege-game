@@ -3,13 +3,13 @@
 import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
 import { Room, type Sign } from './build';
-import { ATRIUM, CHAIRS, D, PLACES, W, chairAt, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
+import { ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, lift, near, placeOf, push, route, survey, type Chair, type Place } from './plan';
 
-export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string; lounge: string } }
+export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string } }
 const CELL = { w: 58, h: 68 };
 /** An animal is this high. The camera looks down by 45 degrees, so what stands is drawn that much taller. */
 const TALL = 1.75, LEAN = 1.34;
-const USUAL = 7.2;
+const USUAL = 8.6;
 const TILT = 0.8;
 /** Which way one looks: to the camera, to the right, away, to the left. */
 type Way = 0 | 1 | 2 | 3;
@@ -24,13 +24,15 @@ const FRIENDS = 7;
 const SIGNS: Record<string, [high: number, arrow: number]> = { bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [4.4, 3.9] };
 export interface Tune { /** 0 goes by how fast the pictures come, else how sharp they are. */ sharp: number; shadows: boolean; /** Less than 1 is closer. */ zoom: number; calm: boolean }
 interface Guest extends Body { look: number; path: [number, number][]; wait: number; speed: number }
+/** The chandeliers: where along the promenade, how high, how wide. */
+const CRYSTAL = [27, 41, 55].map((z) => ({ z, y: 7.6, r: 3.1 }));
 /** Those who sit or play: where, how high, which way, and what they do. */
 const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: 'hop' | 'climb' | 'run'][] = [
   ['partners', 0, 0.45, -1.3, 0], ['partners', -1.55, 0.45, -0.1, 1], ['partners', 1.55, 0.45, -0.1, 3],
   ['poker', -0.75, 0.45, -1.25, 0], ['poker', 0.75, 0.45, -1.25, 0], ['poker', 2.1, 0.45, -0.1, 3],
   ['fighter', -1, 0.6, -0.4, 1, 'hop'], ['fighter', 1, 0.6, -0.4, 3, 'hop'],
   ['hoops', 1.6, 0, 0.5, 3, 'hop'], ['football', -2.3, 0, 0.5, 1, 'run'], ['football', 2.3, 0, 0.8, 3, 'run'],
-  ['climb', 1.7, 0, -1, 2, 'climb'], ['tide', 0, 0.45, 0, 0], ['pool', 2.4, 0, -0.2, 3], ['run', 0, 0.36, -0.1, 1, 'run'], ['brawl', -1.5, 1.5, -0.6, 1, 'hop'], ['brawl', 1.4, 0.55, -0.2, 3, 'hop'],
+  ['climb', 2.5, 0, -1, 2, 'climb'], ['tide', 0, 0.45, 0, 0], ['pool', 2.4, 0, -0.2, 3], ['run', 0, 0.36, -0.1, 1, 'run'], ['brawl', -1.5, 1.5, -0.6, 1, 'hop'], ['brawl', 1.4, 0.55, -0.2, 3, 'hop'],
   // Who changes the cookies.
   ['bank', 0, 0.5, -1.2, 0],
   // Behind the bar, and at it.
@@ -38,7 +40,7 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
 ];
 
 export class Hall {
-  readonly me: Body = { x: 30, z: D - 4.6, way: 2, step: 0, moves: false };
+  readonly me: Body = { ...DOOR, way: 2, step: 0, moves: false };
   /** The place one stands in. */
   here: Place | null = null;
   readonly stage: Stage;
@@ -73,7 +75,7 @@ export class Hall {
   private sipped = 0;
   private path: [number, number][] = [];
   private goal: string | null = null;
-  private cam = { x: 30, y: 0, z: 30, d: 20 };
+  private cam = { x: MID, y: 0, z: 30, d: 20 };
   private far = 20;
   private fov = 30;
   private w = 1;
@@ -88,7 +90,7 @@ export class Hall {
   constructor(private el: HTMLCanvasElement, private cast: HTMLImageElement, private row: number, words: Words, small: boolean, private how: Tune) {
     const stage = (this.stage = new Stage(el, undefined, how.shadows ? (small ? 2048 : 4096) : 0));
     stage.air('#1d0f22');
-    stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: [-13, 30, 17], over: [W / 2, D / 2], reach: 41 });
+    stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: [-13, 30, 17], over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
     this.room = new Room(stage, words.signs, words.board);
     survey();
     this.px = small ? 32 : 46;
@@ -96,14 +98,14 @@ export class Hall {
     this.floor = this.ground.add(this.paint(words));
     const lay = new Shapes(stage, this.ground);
     const { l, r, t, b } = this.floor, at = (x: number, z: number) => [l + ((r - l) * x) / W, t + ((b - t) * z) / D];
-    // Around the lounge, and the lounge, which is higher.
-    for (const [x, z, w, d, y] of [[0, 0, 18, D, 0], [42, 0, 18, D, 0], [18, 10, 24, D - 10, 0], [18, 0, 24, 10, 1.2]]) {
+    // The hall, and the terrace, which is higher.
+    for (const [x, z, w, d, y] of [[0, TERRACE, W, D - TERRACE, 0], [0, 0, W, TERRACE, UP]]) {
       const [u0, v0] = at(x, z), [u1, v1] = at(x + w, z + d);
       lay.face([x, y, z + d], [x + w, y, z + d], [x + w, y, z], [x, y, z], [0, 1, 0], { l: u0, r: u1, t: v0, b: v1 });
     }
     lay.weld();
 
-    const guests = 15, all = Math.round(cast.height / CELL.h);
+    const guests = 22, all = Math.round(cast.height / CELL.h);
     this.folk = new Atlas(CELL.w * 9 + 12, (CELL.h + 4) * (guests + SEATS.length + 1 + FRIENDS) + 8, true, 2);
     const rest = Array.from({ length: all }, (_, i) => i).filter((i) => i !== row).sort((a, b) => art.chance(a, 5) - art.chance(b, 5));
     for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[i - 1] : row)));
@@ -123,7 +125,7 @@ export class Hall {
     this.flat = new Cards(stage, a, 80, 'lie');
     this.things = new Cards(stage, a, 60, 'stand');
     this.icons = new Cards(stage, a, 4, 'face', false, true);
-    this.lights = new Blocks(stage, 420, false);
+    this.lights = new Blocks(stage, 900, false);
     this.bits = new Blocks(stage, 120);
   }
   private get calm(): boolean { return this.how.calm; }
@@ -137,7 +139,7 @@ export class Hall {
     if (!f) {
       const used = new Set([...this.friends.values()].map((o) => o.face)), face = Array.from({ length: FRIENDS }, (_, i) => this.guests.length + SEATS.length + 1 + i).find((i) => !used.has(i));
       if (face === undefined) return;
-      f = { x: 30, z: D - 4.6, way: 2, step: 0, moves: false, row, face, tint, away, cup, to: { x: 30, z: D - 4.6 } };
+      f = { ...DOOR, way: 2, step: 0, moves: false, row, face, tint, away, cup, to: { ...DOOR } };
       this.friends.set(id, f);
     }
     f.tint = tint; f.away = away; f.cup = cup;
@@ -219,7 +221,7 @@ export class Hall {
     const k = Math.tan((this.fov * Math.PI) / 360), u = ((px / this.w) * 2 - 1) * k * (this.w / this.h), v = (1 - (py / this.h) * 2) * k;
     const s = Math.sin(TILT), c = Math.cos(TILT), eye = this.eye(), dy = v * c - s, dz = -c - v * s;
     if (dy > -0.02) return null;
-    for (const y of [1.2, 0]) {
+    for (const y of [UP, 0]) {
       const t = (y - eye.y) / dy, x = eye.x + u * t, z = eye.z + dz * t;
       if (Math.abs(lift(x, z) - y) > 0.7) continue;
       if (x < -1 || z < -1 || x > W + 1 || z > D + 1) return null;
@@ -309,18 +311,19 @@ export class Hall {
     this.sip = Math.max(0, this.sip - dt);
     this.bump = Math.max(0, this.bump - dt * 2.5);
 
-    // The camera goes along, further away in the wide room behind the door, a little towards the place one is at, and stays in the house.
+    // The camera goes along, further away on the promenade, a little towards the place one is at, and stays in the house.
     const wide = (this.w / this.h) * Math.tan((this.fov * Math.PI) / 360) * cam.d, high = Math.tan((this.fov * Math.PI) / 360) * cam.d;
     const inside = (v: number, half: number, least: number, most: number) => (most - least < half * 2 ? (least + most) / 2 : Math.max(least + half, Math.min(most - half, v)));
-    const p = this.tour ? null : this.here, tx = inside(p ? me.x * 0.6 + p.x * 0.4 : me.x, wide * 0.92, -1.5, W + 1.5), tz = Math.max(high * 0.95 - 4, Math.min(D - high * 0.75, (p ? me.z * 0.7 + p.z * 0.3 - (lift(me.x, me.z) > 1 ? 1.9 : 0.7) : me.z) - 0.6 + (this.w < this.h ? 1.6 : 0.7)));
+    const p = this.tour ? null : this.here, tx = inside(p ? me.x * 0.6 + p.x * 0.4 : me.x, wide * 0.92, -1.5, W + 1.5), tz = Math.max(high * 0.95 - 5.4, Math.min(D - high * 0.75, (p ? me.z * 0.7 + p.z * 0.3 - (lift(me.x, me.z) > 1 ? 2.7 : 0.7) : me.z) - 0.6 + (this.w < this.h ? 1.6 : 0.7)));
+    const part = (v: number) => Math.max(0, Math.min(1, v)), open = part((21 - Math.abs(me.x - MID)) / 5) * part((me.z - TERRACE) / 5);
     const k = this.calm ? 1 : 1 - Math.exp(-dt * 5);
     if (this.tour) { // Once around the fountain and back in about two minutes, over the heads of everybody.
       if (!this.calm) this.toured += dt;
       const a = this.toured * 0.055 + 0.9;
-      cam.x = 30 + Math.sin(a) * 15; cam.z = 21 + Math.cos(a) * 7; cam.y = 0; cam.d = this.far * 0.95;
+      cam.x = MID + Math.sin(a) * 17; cam.z = 32 + Math.cos(a) * 12; cam.y = 0; cam.d = this.far * 1.15;
     } else {
     cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k; cam.y += (lift(me.x, me.z) - cam.y) * k;
-    cam.d += ((p ? 0.92 : 1) * (1 + 0.24 * Math.max(0, Math.min(1, (me.z - 32) / 5))) * this.far - cam.d) * (this.calm ? 1 : 1 - Math.exp(-dt * 2.5));
+    cam.d += ((p ? 0.92 : 1) * (1 + 0.26 * open) * this.far - cam.d) * (this.calm ? 1 : 1 - Math.exp(-dt * 2.5));
     }
     this.stage.look({ ...this.eye(), yaw: 0, pitch: -TILT, fov: this.fov });
 
@@ -372,12 +375,27 @@ export class Hall {
       }
       this.moving(q.id, x, up, z, t);
     }
+    this.chandeliers(t, seen);
     // Water.
     const f = ATRIUM;
     if (seen(f.x, f.z)) for (let i = 0; i < 30; i++) { const a = i * 2.4, c = (t * 0.7 + i / 30 * 3) % 1; this.bits.put(f.x + Math.cos(a) * (0.7 + c * 1.1), 1.4 + Math.sin(c * Math.PI) * 0.75 - c * 0.85, f.z + Math.sin(a) * (0.7 + c * 1.1), 0.11, 0.13, 0.11, i % 3 ? '#9fe0f4' : '#ffffff', a); }
     for (const s of sets) s.end();
     this.stage.render();
     if (!this.how.sharp) this.stage.ease(dt * 1000);
+  }
+  /** Rings of crystal over the promenade. The one that would be in front of the player goes out of the way. */
+  private chandeliers(t: number, seen: (x: number, z: number, r: number) => boolean): void {
+    for (const c of CRYSTAL) {
+      if (!seen(MID, c.z, 8)) continue;
+      // What hangs is drawn as far up the screen as it hangs high.
+      const { me } = this, near = this.tour ? 9 : Math.hypot((me.x - MID) * 0.8, me.z - (c.z - c.y)), k = Math.max(0, Math.min(1, (near - 3.6) / 2.4));
+      if (k <= 0) continue;
+      const put = (r: number, y: number, n: number, high: number, w: number, slow: number) => { for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, on = Math.sin(t * 1.7 + i * 2.4 + r * 3) > slow;
+        this.lights.put(MID + Math.cos(a) * r, y, c.z + Math.sin(a) * r, w * k, high * k, w * k, on ? '#fffdf0' : i % 2 ? '#ffdf9a' : '#f3c873', a);
+      } };
+      put(c.r, c.y, 40, 0.62, 0.15, 0.55); put(c.r * 0.66, c.y - 0.5, 26, 0.7, 0.15, 0.55); put(c.r * 0.32, c.y - 1.05, 13, 0.8, 0.15, 0.5);
+    }
   }
   /** What moves at a place. */
   private moving(id: string, x: number, y: number, z: number, t: number): void {

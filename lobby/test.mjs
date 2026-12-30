@@ -340,7 +340,7 @@ if (part('walk')) {
     // Every place can be reached on foot from the door, and nobody ends up inside of something.
     const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('city'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'bank', 'scores', 'bar', 'sofa', 'sofa2']);
     check('every place can be reached on foot', !far.length, far.join());
-    const out = await page.evaluate(() => { const h = window.__hall; h.stand('city'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 59.7 && z < 53.7)) return `${x} ${z}`; } return ''; });
+    const out = await page.evaluate(() => { const h = window.__hall; h.stand('city'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(x > 0.3 && z > 0.3 && x < 83.7 && z < 67.7)) return `${x} ${z}`; } return ''; });
     check('nobody walks through the walls', !out, out);
     await page.context().close();
   });
@@ -376,9 +376,18 @@ if (part('walk')) {
     check('the wheel picks a game', GAMES.some((g) => page.url().endsWith(`#${g.id}`)), page.url());
     await page.context().close();
   });
+  walks.push(async () => { // Where things are: games around, the rest along the way in the middle, and room for more.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    const at = await page.evaluate((ids) => ids.map((i) => [i, ...window.__hall.where(i)]), [...GAMES.map((g) => g.id), 'bank', 'scores', 'bar', 'sofa', 'sofa2', 'mirror', 'city']), [door] = at.filter(([i]) => i === 'city').map(([, x]) => x);
+    const wrong = at.filter(([id, x, z]) => (GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 20 && z > 14 : Math.abs(x - door) > 19 || z < 16));
+    check('the games are at both sides and at the far end, everything else in the middle', !wrong.length, JSON.stringify(wrong));
+    const long = await page.evaluate(() => { const h = window.__hall, t = performance.now(); for (let i = 0; i < 10; i++) { h.stand('city'); h.go(...h.where('siege')); } return (performance.now() - t) / 10; });
+    check('the way through the whole hall is found at once', long < 40, `${long.toFixed(1)} ms`);
+    await page.context().close();
+  });
   walks.push(async () => { // The mouse.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
-    await page.evaluate(() => window.__hall.stand('bar'));
+    await page.evaluate(() => window.__hall.stand('hoops'));
     const p = await point(page, 'football');
     await page.mouse.click(...p);
     await at(page, 'football');
@@ -401,6 +410,7 @@ if (part('walk')) {
     check('phone: a thumb steers', stick && b.z < a.z - 1, JSON.stringify(b));
     await page.waitForTimeout(200);
     check('phone: and lets go', Math.abs((await me(page)).z - b.z) < 0.6);
+    await page.evaluate(() => { const h = window.__hall; h.stand('unpack'); h.me.z += 2.4; });
     const p = await point(page, 'hoops');
     await page.touchscreen.tap(...p);
     await at(page, 'hoops');
