@@ -1,5 +1,5 @@
 // The sea battle: the rules on their own, then the page with keys and mouse.
-// Needs `node build.mjs --blockade` first. `rules`, `page`, `bridge`, `touch`, `pad` or `words` runs one part.
+// Needs `bun build.mjs --blockade` first. `rules`, `page`, `bridge`, `touch`, `pad` or `words` runs one part.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

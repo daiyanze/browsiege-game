@@ -1,4 +1,4 @@
-// node app/test/home.mjs, after `node build.mjs --app`: the app's pages in a browser of a phone's size. The list by touch,
+// bun app/test/home.mjs, after `bun build.mjs --app`: the app's pages in a browser of a phone's size. The list by touch,
 // gamepad and keyboard, and for every game that it opens, starts, stops on a step back and leaves on the next.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';

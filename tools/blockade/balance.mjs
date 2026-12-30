@@ -1,4 +1,4 @@
-// Lets the computer play and counts: node tools/blockade/balance.mjs [rounds] [duel|few] [size] [chart|all] [level] [kind]
+// Lets the computer play and counts: bun tools/blockade/balance.mjs [rounds] [duel|few] [size] [chart|all] [level] [kind]
 import { build } from 'esbuild';
 const [n = '20', mode = 'duel', size = '9', chart = 'all', level = '1', kind = 'ca'] = process.argv.slice(2);
 const b = await build({ stdin: { contents: "export * from './src/blockade/sim';export * from './src/blockade/data';export * from './src/blockade/chart'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });

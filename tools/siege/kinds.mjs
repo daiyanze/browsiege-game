@@ -1,5 +1,5 @@
 // How strong each animal is: the toughest foes against which a sound team built around it still wins.
-// node tools/siege/kinds.mjs [kinds, comma separated, default all] [levels, default 1,3,7,8]
+// bun tools/siege/kinds.mjs [kinds, comma separated, default all] [levels, default 1,3,7,8]
 import { build } from 'esbuild';
 const res = await build({ stdin: { contents: "export * from './src/siege/sim';export * from './src/siege/bots';export * from './src/siege/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bot, LEVELS, KINDS, withKind } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));

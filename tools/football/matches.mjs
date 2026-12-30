@@ -1,5 +1,5 @@
 // Lets the computer play itself and counts what happens, to set the difficulty:
-//   node tools/football/matches.mjs [matches] [level blue] [level red] [seconds a half] [formation] [player]
+//   bun tools/football/matches.mjs [matches] [level blue] [level red] [seconds a half] [formation] [player]
 // With `player` somebody presses the keys for blue: late, a little clumsy, but knowing what the keys do.
 import { build } from 'esbuild';
 

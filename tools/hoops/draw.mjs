@@ -1,5 +1,5 @@
 // The basketball players: the heroes with empty hands, nine frames each, under assets/hoops.
-//   node tools/hoops/draw.mjs [folder for a contact sheet]
+//   bun tools/hoops/draw.mjs [folder for a contact sheet]
 // The arms, the paws and the ball are not in the frames. The game draws those, so that one body does for every move.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';

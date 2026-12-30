@@ -1,8 +1,8 @@
 // Releases the game. .github/workflows/release.yml runs the steps in this order; see README, "发布".
-//   node tools/release.mjs check     is there a version to release? Writes go=true or go=false for the workflow
-//   node tools/release.mjs apk       the Android app, signed
-//   node tools/release.mjs pack      the extension from dist/ and the app into dist-release/, with their checksums
-//   node tools/release.mjs publish   the tag here, the release page in the public repository
+//   bun tools/release.mjs check     is there a version to release? Writes go=true or go=false for the workflow
+//   bun tools/release.mjs apk       the Android app, signed
+//   bun tools/release.mjs pack      the extension from dist/ and the app into dist-release/, with their checksums
+//   bun tools/release.mjs publish   the tag here, the release page in the public repository
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,8 +43,7 @@ function check() {
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `go=${go}\nversion=${version}\n`);
   };
   if (!/^\d+\.\d+\.\d+$/.test(version)) stop(`package.json: ${version} is not a version like 0.19.0`);
-  const lock = json('package-lock.json');
-  for (const [file, v] of [['static/manifest.json', json('static/manifest.json').version], ['app/app.json', json('app/app.json').version], ['package-lock.json', lock.version], ['package-lock.json (packages)', lock.packages[''].version]]) {
+  for (const [file, v] of [['static/manifest.json', json('static/manifest.json').version], ['app/app.json', json('app/app.json').version]]) {
     if (v !== version) stop(`package.json says ${version}, ${file} says ${v}`);
   }
   if (!existsSync(notes)) {
@@ -85,8 +84,8 @@ function apk() {
   }
   try {
     const run = (cwd, cmd, ...args) => execFileSync(cmd, args, { cwd, env, stdio: 'inherit' });
-    run('.', 'node', 'build.mjs', '--app');
-    run('app', 'npx', 'cap', 'sync', 'android');
+    run('.', 'bun', 'build.mjs', '--app');
+    run('app', 'bun', '--bun', 'cap', 'sync', 'android');
     run('app/android', './gradlew', '--no-daemon', '-q', 'assembleRelease');
   } finally {
     rmSync(store, { force: true });
