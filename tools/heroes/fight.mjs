@@ -12,11 +12,11 @@ import { badgerBody, badgerKey, turnLetters } from './moves.mjs';
 
 /** The pictures: `W` by `H` pixels, with the feet at pixel FX, FY. */
 export const FIGHT = { W: 104, H: 88, FX: 44, FY: 82 };
-const svg = (s) => `<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="880" viewBox="-190 -250 1040 880">${s}</svg>`;
+export const svg = (s) => `<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="880" viewBox="-190 -250 1040 880">${s}</svg>`;
 
 const rad = Math.PI / 180;
 const about = ([x, y], deg, [cx, cy]) => { const [c, s] = [Math.cos(deg * rad), Math.sin(deg * rad)]; return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; };
-const limb = ([x0, y0], [x1, y1], bend, c, w) => { const d = Math.hypot(x1 - x0, y1 - y0) || 1; return S(`M${x0},${y0} Q${(x0 + x1) / 2 - ((y1 - y0) / d) * bend},${(y0 + y1) / 2 + ((x1 - x0) / d) * bend} ${x1},${y1}`, c, w); };
+export const limb = ([x0, y0], [x1, y1], bend, c, w) => { const d = Math.hypot(x1 - x0, y1 - y0) || 1; return S(`M${x0},${y0} Q${(x0 + x1) / 2 - ((y1 - y0) / d) * bend},${(y0 + y1) / 2 + ((x1 - x0) / d) * bend} ${x1},${y1}`, c, w); };
 
 /** `r` says how the parts of one hero look and where they hang together. */
 function put(r, p) {
@@ -240,7 +240,7 @@ const PE = {
 };
 
 /** What everybody needs in a duel: low down, behind the arms, hit, flying, flat and glad. `n` and `f` are where the hands go. */
-const common = (hold = () => ({}), arms = true, flat = 50) => {
+export const common = (hold = () => ({}), arms = true, flat = 50) => {
   const A = (nh, fh) => (arms ? { nh, fh } : {});
   return {
     crouch: { low: 0.7, b: 8, ...A([330, 450, 30], [370, 430, 30]), ...hold(300, 440, 20) },
@@ -255,7 +255,7 @@ const common = (hold = () => ({}), arms = true, flat = 50) => {
   };
 };
 /** Standing and two steps, for those who otherwise carry something else or stand too straight for a duel. */
-const steps = (still, near, far) => ({ stand0: { ...still, nf: [near, 540], ff: [far, 540] }, stand1: { ...still, at: [0, -8], b: (still.b ?? 0) + 3, nf: [far, 540], ff: [near + 20, 522, 14] }, stand2: { ...still, at: [0, -8], b: (still.b ?? 0) - 2, nf: [near - 20, 522, 16], ff: [far + 20, 540] } });
+export const steps = (still, near, far) => ({ stand0: { ...still, nf: [near, 540], ff: [far, 540] }, stand1: { ...still, at: [0, -8], b: (still.b ?? 0) + 3, nf: [far, 540], ff: [near + 20, 522, 14] }, stand2: { ...still, at: [0, -8], b: (still.b ?? 0) - 2, nf: [near - 20, 522, 16], ff: [far + 20, 540] } });
 /** The badger never lets go of its key, the fox never of its rod. */
 Object.assign(B, common((x, y, r) => swung(x, y, r, 1.1), false, 46), steps({ b: -4, ...swung(250, 470, -34, 1.1) }, 190, 280), {
   jab: { low: 0.74, b: 20, at: [40, 0], ...swung(390, 480, 92, 1.1), nf: [160, 540], ff: [330, 540] },

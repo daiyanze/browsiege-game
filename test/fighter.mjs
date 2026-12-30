@@ -37,7 +37,7 @@ const tap = (sim, one, two = {}, how = {}) => [...press(sim, one, 2, two), ...re
 
 if (part('rules')) {
   check('every picture is there', HEROES.every((h) => PICS[h].every((n) => ['', ...(h === 'badger' ? ['-left'] : [])].every((s) => existsSync(`${h === 'badger' ? 'assets/player' : `assets/heroes/${h}`}/fight-${n}${s}.png`)))));
-  { const all = HEROES.flatMap((h) => Object.values(KITS[h]).map((m) => JSON.stringify(m))); check('nobody has a blow of somebody else', new Set(all).size === all.length, all.length); }
+  { const all = HEROES.flatMap((h) => ['f', 'u', 'd', 'super', 'finish'].map((m) => JSON.stringify(KITS[h][m]))); check('36 heroes, and nobody has a special, a super or a finish of somebody else', HEROES.length === 36 && new Set(all).size === all.length, all.length); }
   { const { sim, q } = duel(); tap(sim, { light: true }); const near = STATS.gorilla.hp - q.hp; const far = duel('kangaroo', 'gorilla', 700); tap(far.sim, { light: true }); check('a blow hurts, but only in reach', near > 10 && far.q.hp === STATS.gorilla.hp, near.toFixed(0)); }
   {
     const hp = (one, two, setup) => { const d = duel(); setup?.(d); tap(d.sim, one, two); return STATS.gorilla.hp - d.q.hp; };
@@ -82,7 +82,7 @@ if (part('rules')) {
       let a, b;
       const one = by((sim) => { const s = press(sim, keys[m][0], 2); a = sim.s.bodies[0].act.m; return s; });
       const two = by((sim) => { const s = moves[m].flatMap(([i, n]) => press(sim, i, n)); b = sim.s.bodies[0].act.m; return s; });
-      void first; return a === m && b === m && (m === 'd' && h !== 'gorilla' ? one.hurt >= 0 : one.hurt > 30) && Math.abs(one.hurt - two.hurt) < one.hurt * 0.35 + 1;
+      void first; return a === m && b === m && (m === 'd' && !KITS[h].d.hold ? one.hurt >= 0 : one.hurt > 30) && Math.abs(one.hurt - two.hurt) < one.hurt * 0.35 + 1;
     });
     check(`${h}: three specials, with one key or as a motion`, ok.every(Boolean), ok.join());
     const s = duel(h, 'gorilla', 170, { power: 50 }); press(s.sim, { super: true }, 2); rest(s.sim); check(`${h}: the super hits and empties the battery`, STATS.gorilla.hp - s.q.hp > 120 && s.sim.s.teams[0].power < 12, (STATS.gorilla.hp - s.q.hp).toFixed(0));
@@ -94,6 +94,14 @@ if (part('rules')) {
     const d = duel('kangaroo', 'gorilla', 140, { x: RING - WALL - 145 }); const hit = () => tap(d.sim, { heavy: true }); const one = hit(); const seen = [...one]; for (let i = 0; i < 6 && !seen.some((e) => e.e === 'through'); i++) { press(d.sim, { x: 1 }, 14); seen.push(...hit()); }
     check('heavy hits at the edge crack it, then break it', seen.filter((e) => e.e === 'crack').length === CRACKS - 1 && seen.some((e) => e.e === 'through'));
     press(d.sim, {}, 90); check('and it goes on in the middle of the next tab', d.sim.s.tab === 1 && d.sim.s.phase === 'fight' && d.sim.s.bodies.every((b) => Math.abs(b.x - RING / 2) < 500) && d.sim.s.cracks.join() === '0,0');
+  }
+  {
+    const slow = duel('bee', 'gorilla', 90); press(slow.sim, { y: 1, trick: true }, 2); press(slow.sim, {}, 45); const stuck = slow.q.slow > 0; const x = slow.q.x; for (let i = 0; i < 40 && slow.q.act.do !== 'free'; i++) press(slow.sim); const from = slow.q.x; press(slow.sim, {}, 10, { x: 1 }); check('honey makes slow', stuck && slow.q.x - from < STATS.gorilla.back * 10 * 0.7, `${slow.q.slow} ${(slow.q.x - from).toFixed(0)} ${(from - x).toFixed(0)}`);
+    const steal = duel('pig', 'gorilla', 200, { other: 60 }); tap(steal.sim, { trick: true }); check('the card takes battery from the others', steal.sim.s.teams[1].power < 57 && steal.sim.s.teams[0].power > 10, steal.sim.s.teams.map((t) => t.power.toFixed(0)).join());
+    const heal = duel('shark', 'gorilla', 200); heal.p.hp = 500; tap(heal.sim, { y: 1, trick: true }); check('the bite of the shark heals it', heal.p.hp > 510, heal.p.hp.toFixed(0));
+    const wall = duel('turtle', 'penguin', 700); press(wall.sim, { y: 1, trick: true }, 2); press(wall.sim, {}, 20); tap(wall.sim, {}, { y: 1, trick: true }); check('the wall of the turtle stops what others throw', wall.p.hp === STATS.turtle.hp, wall.p.hp);
+    const sky = duel('bat', 'gorilla', 900); press(sky.sim, { y: -1 }, 8); press(sky.sim, {}, 12); press(sky.sim, { trick: true }, 2); check('some have a special for the air', sky.p.act.m === 'd' && sky.p.y > 0);
+    const hid = duel('chameleon', 'gorilla', 300); press(hid.sim, { y: 1, trick: true }, 2); rest(hid.sim); check('the chameleon comes out behind', hid.p.x > hid.q.x || hid.q.hp < STATS.gorilla.hp, `${hid.p.x.toFixed(0)} ${hid.q.x.toFixed(0)}`);
   }
   {
     // Somebody who presses anything at all, against somebody who does nothing: no combo may go on for ever.
@@ -142,8 +150,12 @@ async function open(opts, at = url, before = async () => {}) {
   return { page, wrong, extra };
 }
 const state = (page) => page.evaluate(() => { const { sim, mode } = fighter; if (!sim) return { mode }; const [a, b] = sim.s.bodies; return { mode, phase: sim.s.phase, tick: sim.s.tick, a: { x: a.x, y: a.y, do: a.act.do, m: a.act.m, low: a.low, hp: a.hp }, b: { x: b.x, y: b.y, do: b.act.do, m: b.act.m, low: b.low, hp: b.hp } }; });
+/** The pictures of whoever fights come first. */
+const fights = (page) => page.waitForFunction(() => fighter.mode === 'play');
+/** The button of somebody. */
+const tile = (id) => `#heroes button:nth-child(${HEROES.indexOf(id) + 1})`;
 /** Straight into the fight, and the other one only stands there. Every move is written down. */
-const ready = (page, seed = 4) => page.evaluate((seed) => { fighter.begin(seed); const s = fighter.sim; s.s.phase = 'fight'; if (!s.s.teams[1].human) { s.s.teams[1].human = true; } window.did = [[], []]; const start = s.start.bind(s), begin = s.begin.bind(s); s.start = (b, m) => { did[b.side].push(m); return start(b, m); }; s.begin = (b, d, ...r) => { did[b.side].push(d); return begin(b, d, ...r); }; }, seed);
+const ready = (page, seed = 4) => page.evaluate(async (seed) => { await fighter.begin(seed); const s = fighter.sim; s.s.phase = 'fight'; if (!s.s.teams[1].human) { s.s.teams[1].human = true; } window.did = [[], []]; const start = s.start.bind(s), begin = s.begin.bind(s); s.start = (b, m) => { did[b.side].push(m); return start(b, m); }; s.begin = (b, d, ...r) => { did[b.side].push(d); return begin(b, d, ...r); }; }, seed);
 const did = (page, side = 0) => page.evaluate((s) => did[s].splice(0), side);
 /** Lets the computer play for both until something is so, by hand and fast. */
 const until = (page, what) => page.evaluate((what) => { fighter.stop(); const f = new Function('s', `return ${what}`); let n = 0; while (!f(fighter.sim.s) && fighter.mode === 'play' && n++ < 60000) { for (const t of fighter.sim.s.teams) t.human = false; fighter.tick(); } }, what);
@@ -151,10 +163,18 @@ const until = (page, what) => page.evaluate((what) => { fighter.stop(); const f 
 async function keysPart() {
   const { page, wrong } = await open({ viewport: { width: 1280, height: 720 } });
   check('a team is there already, so one press starts', await page.isEnabled('#start') && (await page.locator('#heroes [aria-pressed=true]').count()) === 3);
-  await page.click('#heroes button:nth-child(2)'); check('a picked one can be put back', !(await page.isEnabled('#start')) && /还差 1 只/.test(await page.textContent('#hint')));
-  await page.click('#heroes button:nth-child(4)'); await page.click('#start');
-  check('the other team has the other three', await page.evaluate(() => { const [a, b] = fighter.sim.s.teams; return new Set([...a.heroes, ...b.heroes]).size === 6 && a.heroes[2] === 'fox'; }));
-  await page.click('#pause'); await page.click('#leave'); await page.click('#random'); await page.click('#start');
+  await page.click(tile('badger')); check('a picked one can be put back', !(await page.isEnabled('#start')) && /还差 1 只/.test(await page.textContent('#hint')));
+  await page.click(tile('fox')); await page.click('#start'); await fights(page);
+  check('the other team is three of the others', await page.evaluate(() => { const [a, b] = fighter.sim.s.teams; return new Set([...a.heroes, ...b.heroes]).size === 6 && b.heroes.length === 3 && a.heroes[2] === 'fox'; }));
+  { const all = await page.evaluate(() => fighter.sim.s.teams.flatMap((t) => t.heroes)), extra = Object.keys(await page.evaluate(() => window.fighterPictures)).filter((h) => !all.includes(h) && h !== 'badger'); check('only those who fight, or were picked before, are loaded', !extra.length, extra.join()); }
+  await page.click('#pause'); await page.click('#leave');
+  // The arrows go through all of them, and Enter picks. A place of the team pressed again is free.
+  await page.click('#team button:nth-child(1)'); await page.locator(tile('badger')).focus();
+  { const seen = new Set(), at = () => page.evaluate(() => document.activeElement.ariaLabel); for (let row = 0; row < 3; row++) { for (let i = 0; i < 12; i++) { seen.add(await at()); await page.keyboard.press(row % 2 ? 'ArrowLeft' : 'd'); } await page.keyboard.press('ArrowDown'); } check('the arrows reach all 36', seen.size === 36, seen.size); }
+  await page.locator(tile('lion')).focus(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter'); check('Enter picks', await page.isEnabled('#start') && (await page.getAttribute(tile('pig'), 'aria-pressed')) === 'true' && (await page.getAttribute('#team button:nth-child(3)', 'aria-label')) === '小猪');
+  // Somebody who does not come: the page says so and stays where it is.
+  { const free = await page.evaluate(() => { const had = Object.keys(fighterPictures); return had; }), who = HEROES.filter((h) => !free.includes(h)); await page.click('#kinds button:nth-child(3)'); await page.evaluate(() => { document.head.append = (s) => { s.src = 'heroes/nobody.js'; Element.prototype.append.call(document.head, s); }; }); await page.click(tile(who[0])); await page.click('#start'); await page.waitForFunction(() => /没加载出来/.test(document.getElementById('hint').textContent)); const still = (await state(page)).mode === 'title'; await page.evaluate(() => { delete document.head.append; }); await page.click('#start'); await fights(page); check('without the pictures it says so, and the next try works', still); await page.click('#pause'); await page.click('#leave'); await page.click('#kinds button:nth-child(1)'); }
+  await page.click('#random'); await page.click('#start'); await fights(page);
   await ready(page);
   const a = await state(page);
   await page.keyboard.down('d'); await page.waitForTimeout(200); await page.keyboard.up('d');
@@ -168,26 +188,26 @@ async function keysPart() {
   await page.keyboard.press('Escape');
   await page.click('#pause'); await page.click('#leave'); await page.click('#kinds button:nth-child(2)');
   check('two players choose in turn', /玩家 1 选第 1/.test(await page.textContent('#hint')) && !(await page.isEnabled('#start')));
-  for (let i = 1; i <= 6; i++) await page.click(`#heroes button:nth-child(${i})`);
+  for (const h of ['badger', 'kangaroo', 'gorilla', 'fox', 'rabbit', 'penguin']) await page.click(tile(h));
   await page.screenshot({ path: 'test/out/fighter-two.png' });
-  await page.click('#start'); await ready(page);
+  await page.click('#start'); await fights(page); await ready(page);
   check('one, two, one, two', await page.evaluate(() => fighter.sim.s.teams.map((t) => t.heroes.join()).join('|')) === 'badger,gorilla,rabbit|kangaroo,fox,penguin');
   await page.evaluate(() => { const [p, q] = fighter.sim.s.bodies; p.x = 700; q.x = 1700; });
   const c = await state(page); await page.keyboard.down('d'); await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(250); await page.keyboard.up('d'); await page.keyboard.up('ArrowLeft'); const d = await state(page);
   check('each half of the keyboard has its own hero', d.a.x > c.a.x + 20 && d.b.x < c.b.x - 20); await did(page); await did(page, 1);
   await page.keyboard.press('Numpad1', { delay: 40 }); await page.waitForTimeout(350); await page.keyboard.press('Period', { delay: 40 }); await page.waitForTimeout(60);
   const two = await did(page, 1); check('the number pad and the keys beside Shift', two.includes('l') && two.includes('h') && !(await did(page)).includes('l'), two.join());
-  await page.keyboard.press('Escape'); await page.click('#leave'); await page.click('#kinds button:nth-child(3)'); await page.click('#start'); await ready(page);
+  await page.keyboard.press('Escape'); await page.click('#leave'); await page.click('#kinds button:nth-child(3)'); await page.click('#start'); await fights(page); await ready(page);
   await page.evaluate(() => { const [p, q] = fighter.sim.s.bodies; p.x = 1000; q.x = 1130; }); await page.keyboard.press('j', { delay: 40 }); await page.waitForTimeout(200);
   check('practice shows what was pressed and what it did', (await page.textContent('#log')).includes('轻') && /伤害 \d+/.test(await page.textContent('#dealt')), await page.textContent('#dealt'));
   await page.keyboard.press('Escape'); await page.click('#dummies button:nth-child(2)'); await page.click('#resume');
   check('the wooden one can block', await page.evaluate(() => fighter.sim.s.dummy) === 'block');
   await page.screenshot({ path: 'test/out/fighter-practice.png' });
-  await page.keyboard.press('Escape'); await page.click('#leave'); await page.click('#kinds button:nth-child(1)'); await page.click('#start');
+  await page.keyboard.press('Escape'); await page.click('#leave'); await page.click('#kinds button:nth-child(1)'); await page.click('#start'); await fights(page);
   await until(page, 'false'); check('a whole bout ends with how it went', await page.isVisible('#done') && (await page.locator('#stats div').count()) === 4, await page.textContent('#result'));
   await page.screenshot({ path: 'test/out/fighter-done.png' });
-  await page.click('#again'); await page.evaluate(() => fighter.go()); check('and again', (await state(page)).mode === 'play' && (await state(page)).tick < 60);
-  const ms = await page.evaluate(() => { fighter.begin(3); fighter.stop(); for (const t of fighter.sim.s.teams) t.human = false; for (let i = 0; i < 300; i++) fighter.frame(1 / 60); const from = performance.now(); for (let i = 0; i < 200; i++) fighter.frame(1 / 60); return (performance.now() - from) / 200; });
+  await page.click('#again'); await fights(page); await page.evaluate(() => fighter.go()); check('and again', (await state(page)).mode === 'play' && (await state(page)).tick < 60);
+  const ms = await page.evaluate(async () => { await fighter.begin(3); fighter.stop(); for (const t of fighter.sim.s.teams) t.human = false; for (let i = 0; i < 300; i++) fighter.frame(1 / 60); const from = performance.now(); for (let i = 0; i < 200; i++) fighter.frame(1 / 60); return (performance.now() - from) / 200; });
   check('a picture is made well within a sixtieth of a second', ms < 12, `${ms.toFixed(1)} ms without a graphics card`);
   check('keys: nothing went wrong and nothing was loaded', !wrong.length, wrong.join('; '));
 }
@@ -201,7 +221,9 @@ async function touchPart() {
     const lift = async (id) => { points.delete(id); await send('touchEnd'); };
     const middle = async (id) => { const r = await page.locator(id).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
     check(`${name}: two players are not offered on a phone, and no keys are named`, !(await page.isVisible('#kinds button:nth-child(2)')) && !/[JKLWASD]\b/.test(await page.textContent('#keys')));
-    await page.tap('#start'); await page.waitForTimeout(100); await ready(page);
+    { const bad = await page.evaluate(() => { const r = [...document.querySelectorAll('#heroes button,#team button')].map((e) => e.getBoundingClientRect()), out = []; if (document.querySelectorAll('#heroes button').length !== 36) out.push('not 36'); r.forEach((p, i) => { if (p.width < 42 || p.height < 42 || p.left < 0 || p.right > innerWidth) out.push(`${i} ${p.width.toFixed(0)}x${p.height.toFixed(0)}`); for (const q of r.slice(i + 1)) if (p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1) out.push(`${i} overlaps`); }); const s = document.getElementById('start').getBoundingClientRect(); if (s.bottom > innerHeight || s.top < 0) out.push('no way to start in sight'); return out; }); check(`${name}: all 36 can be tapped and the start is in sight`, !bad.length, bad.join('; ')); }
+    await page.tap('#team button:nth-child(3)'); await page.tap(tile('lion')); check(`${name}: a tap picks`, (await page.getAttribute('#team button:nth-child(3)', 'aria-label')) === '狮子');
+    await page.tap('#start'); await fights(page); await ready(page);
     const boxes = await page.evaluate(() => { const r = [...document.querySelectorAll('#pad [data-b],#stick,#pause')].map((e) => ({ id: e.id, ...e.getBoundingClientRect().toJSON() })), out = []; for (const p of r) { if (p.width < 42 || p.left < 0 || p.top < 0 || p.right > innerWidth || p.bottom > innerHeight) out.push(`${p.id} ${p.width.toFixed(0)} ${p.left.toFixed(0)} ${p.right.toFixed(0)}`); for (const q of r) if (q !== p && Math.hypot(p.left + p.width / 2 - q.left - q.width / 2, p.top + p.height / 2 - q.top - q.height / 2) < (p.width + q.width) / 2 - 0.5) out.push(`${p.id} on ${q.id}`); } return out; });
     check(`${name}: buttons are large, on the screen and apart`, !boxes.length, boxes.join('; '));
     const s = await middle('#stick'), a = await state(page);
@@ -215,7 +237,7 @@ async function touchPart() {
     await page.evaluate(() => { const s = fighter.sim, [p, q] = s.s.bodies; s.s.stop = 0; for (const c of [p, q]) s.begin(c, 'free'); p.x = 700; q.x = 1700; s.s.shots = []; });
     await put(1, ...s); await put(1, s[0], s[1] + 40); await page.waitForTimeout(60); await did(page); const at = await middle('#b-trick'); await put(2, ...at); await page.waitForTimeout(60); await lift(2); await lift(1); const low2 = await did(page);
     check(`${name}: stick and special together`, low2.includes('d'), low2.join());
-    await page.evaluate(() => { fighter.begin(4); }); await until(page, 's.tick>420'); await page.evaluate(() => fighter.frame(1 / 60)); await page.screenshot({ path: `test/out/fighter-touch-${name.replace(' ', '-')}.png` }); await page.evaluate(() => fighter.go());
+    await page.evaluate(() => fighter.begin(4)); await until(page, 's.tick>420'); await page.evaluate(() => fighter.frame(1 / 60)); await page.screenshot({ path: `test/out/fighter-touch-${name.replace(' ', '-')}.png` }); await page.evaluate(() => fighter.go());
     await page.tap('#pause'); check(`${name}: pause`, (await state(page)).mode === 'paused'); await page.tap('#resume');
     await page.waitForTimeout(100); await page.setViewportSize({ width: opts.viewport.height, height: opts.viewport.width }); await page.waitForTimeout(150);
     check(`${name}: turned round it goes on`, (await state(page)).mode === 'play' && await page.evaluate(() => { const c = document.getElementById('stage'), r = c.getBoundingClientRect(); return Math.abs(c.width / c.height - r.width / r.height) < 0.02; }));
@@ -227,8 +249,10 @@ async function touchPart() {
 async function padPart() {
   const { page, wrong, extra: pad } = await open({ viewport: { width: 1280, height: 720 } }, url, (p) => plug(p, 'playstation'));
   await pad.press('up'); check('the page names the buttons of this gamepad', /□/.test(await page.textContent('#keys')) && !/\bJ\b/.test(await page.textContent('#keys')), await page.textContent('#keys'));
-  await page.evaluate(() => document.querySelector('#heroes button').focus()); await pad.press('right'); await pad.press('south'); check('the cross moves and the lower button picks', !(await page.isEnabled('#start'))); await pad.press('south');
-  await pad.press('menu'); check('the menu button starts', (await state(page)).mode === 'play'); await ready(page);
+  await page.evaluate(() => document.querySelector('#heroes button').focus()); await pad.press('right'); await pad.press('south'); check('the cross moves and the lower button picks', (await page.getAttribute(tile('croc'), 'aria-pressed')) === 'true');
+  { const seen = new Set(), at = () => page.evaluate(() => document.activeElement.ariaLabel); await page.locator(tile('badger')).focus(); for (let row = 0; row < 3; row++) { for (let i = 0; i < 12; i++) { seen.add(await at()); if (i < 11) await pad.press(row % 2 ? 'left' : 'right'); } await pad.press('down'); } check('the cross reaches all 36', seen.size === 36, seen.size); }
+  await pad.press('east'); check('the right button takes the last one back', !(await page.isEnabled('#start'))); await page.locator(tile('snake')).focus(); await pad.press('south');
+  await pad.press('menu'); await fights(page); check('the menu button starts', (await state(page)).mode === 'play'); await ready(page);
   const a = await state(page); await pad.stick(1, 0); await page.waitForTimeout(200); await pad.stick(0, 0); const b = await state(page); check('the stick walks', b.a.x > a.a.x + 15);
   await pad.press('south'); await page.waitForTimeout(80); check('the lower button jumps', (await state(page)).a.y > 20 || (await did(page)).includes('jump')); await page.waitForTimeout(900);
   const got = [];
@@ -236,7 +260,7 @@ async function padPart() {
   check('every button does its own', got.length === 5, got.join());
   await page.waitForTimeout(100); await pad.press('menu'); check('the menu button pauses', (await state(page)).mode === 'paused'); await pad.press('south'); check('and the lower one goes on', (await state(page)).mode === 'play');
   // With two players the only gamepad belongs to the second one.
-  await pad.press('menu'); await page.click('#leave'); await page.click('#kinds button:nth-child(2)'); for (let i = 1; i <= 6; i++) await page.click(`#heroes button:nth-child(${i})`); await page.click('#start'); await ready(page); await page.evaluate(() => { const [p, q] = fighter.sim.s.bodies; p.x = 700; q.x = 1700; });
+  await pad.press('menu'); await page.click('#leave'); await page.click('#kinds button:nth-child(2)'); for (const h of ['badger', 'kangaroo', 'gorilla', 'fox', 'rabbit', 'penguin']) await page.click(tile(h)); await page.click('#start'); await fights(page); await ready(page); await page.evaluate(() => { const [p, q] = fighter.sim.s.bodies; p.x = 700; q.x = 1700; });
   await pad.press('west'); await page.waitForTimeout(60); const [one, two] = [await did(page), await did(page, 1)]; check('one gamepad is for player 2', two.includes('l') && !one.includes('l'), `${one} | ${two}`);
   await page.waitForTimeout(400); await page.evaluate(() => { const real = navigator.getGamepads.bind(navigator); const other = { index: 3, id: 'second', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.other = other; navigator.getGamepads = () => [...Array.from(real()).filter(Boolean), other]; });
   await did(page); await did(page, 1); await pad.press('west'); await page.waitForTimeout(60); await page.evaluate(() => { other.buttons[3] = { pressed: true, value: 1 }; }); await page.waitForTimeout(80); await page.evaluate(() => { other.buttons[3] = { pressed: false, value: 0 }; });
@@ -247,6 +271,8 @@ async function padPart() {
 async function wordsPart() {
   /** What is cut off, sticks out of the window or lies on something else that is written. */
   const bad = () => {
+    // What stays at the bottom of a phone while the rest moves behind it.
+    const stuck = (e) => { const r = e.closest('#title .row'); return r && getComputedStyle(r).position === 'sticky'; };
     const out = [], shown = (e) => e.offsetWidth && getComputedStyle(e).opacity !== '0' && !e.closest('[hidden]');
     const panel = ['title', 'paused', 'done'].map((i) => document.getElementById(i)).find((e) => !e.hidden);
     const seen = [...(panel ?? document.getElementById('hud')).querySelectorAll('h1,h2,p,button,a,kbd,#heroes span,#stats div,#call,#say,.combo,.note,#clock,.in b')].filter(shown);
@@ -258,7 +284,7 @@ async function wordsPart() {
     for (const e of document.querySelectorAll('#pad [data-t]')) if (e.offsetWidth) { const g = document.createRange(); g.selectNodeContents(e); if (g.getBoundingClientRect().width > e.offsetWidth - 9) out.push(`${e.id} is too long`); }
     if (!panel) { const say = document.getElementById('say').getBoundingClientRect(); if (say.width) for (const id of ['pause', 'batt0', 'batt1', 'clock', 'side0', 'b-super', 'b-roll', 'b-trick', 'b-light']) { const q = document.getElementById(id).getBoundingClientRect(); if (q.width && q.left < say.right && q.right > say.left && q.top < say.bottom && q.bottom > say.top) out.push(`the line lies on ${id}`); } }
     if (!panel) for (const id of ['batt0', 'batt1']) { const q = document.getElementById(id).getBoundingClientRect(); for (const e of document.querySelectorAll('#pad [data-b]')) { const r = e.getBoundingClientRect(); if (r.width && r.left < q.right - 3 && r.right > q.left + 3 && r.top < q.bottom - 3 && r.bottom > q.top + 3) out.push(`${id} under ${e.id}`); } }
-    if (panel) { const all = [...panel.querySelectorAll('button,p,h1,h2')].filter(shown).map((e) => [e, e.getBoundingClientRect()]); for (const [e, r] of all) for (const [f, q] of all) if (e !== f && !e.contains(f) && !f.contains(e) && r.left < q.right - 2 && r.right > q.left + 2 && r.top < q.bottom - 2 && r.bottom > q.top + 2) out.push(`${e.textContent.slice(0, 14)} on ${f.textContent.slice(0, 14)}`); }
+    if (panel) { const all = [...panel.querySelectorAll('button,p,h1,h2')].filter(shown).map((e) => [e, e.getBoundingClientRect()]); for (const [e, r] of all) for (const [f, q] of all) if (e !== f && !stuck(e) && !stuck(f) && !e.contains(f) && !f.contains(e) && r.left < q.right - 2 && r.right > q.left + 2 && r.top < q.bottom - 2 && r.bottom > q.top + 2) out.push(`${e.textContent.slice(0, 14)} on ${f.textContent.slice(0, 14)}`); }
     if (panel && panel.id === 'title' && innerHeight > 700 && panel.scrollHeight > panel.clientHeight + 1 && innerWidth > innerHeight) out.push('the start page has to be scrolled');
     if (/undefined|null|\[|\]|%[fuds]\b|<\w>/.test((panel ?? document.getElementById('hud')).innerText)) out.push('something is missing');
     return out;
@@ -270,16 +296,16 @@ async function wordsPart() {
     for (const [size, opts] of Object.entries(sizes)) {
       const { page, wrong } = await open(opts, pathToFileURL(at).href), found = [];
       const look = async (name) => { await page.evaluate(() => Promise.all(document.getElementById('call').getAnimations().map((a) => a.finished))); for (const w of await page.evaluate(bad)) found.push(`${name}: ${w}`); await page.screenshot({ path: `test/out/fighter-${lang}-${size}-${name}.png` }); };
-      for (let i = 1; i <= 6; i++) { await page.click(`#heroes button:nth-child(${i})`); for (const w of await page.evaluate(bad)) found.push(`hero ${i}: ${w}`); }
+      for (const w of await page.evaluate((bad) => { const f = eval(bad), out = []; for (const b of document.querySelectorAll('#heroes button')) { b.click(); for (const w of f()) out.push(`${b.ariaLabel}: ${w}`); } return out; }, `(${bad})`)) found.push(w);
       while (!(await page.isEnabled('#start'))) await page.click('#random');
       await look('title');
       if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.ariaLabel)))) found.push('Chinese is left');
       if (await page.locator('#title a.hall').getAttribute('href') !== 'games.html') found.push('no way back');
       if (size === 'wide') { await page.click('#kinds button:nth-child(2)'); await look('two'); await page.click('#kinds button:nth-child(1)'); }
-      await page.click('#start'); await page.evaluate(() => { fighter.begin(4); fighter.stop(); for (let i = 0; i < 30; i++) fighter.frame(1 / 60); }); await page.waitForTimeout(220); await look('round');
+      await page.click('#start'); await fights(page); await page.evaluate(async () => { await fighter.begin(4); fighter.stop(); for (let i = 0; i < 30; i++) fighter.frame(1 / 60); }); await page.waitForTimeout(220); await look('round');
       for (const [name, what] of [['fight', "s.phase==='fight'&&s.t>60"], ['super', "s.bodies.some(b=>b.act.m==='super')"], ['ko', "s.phase==='ko'&&s.t>8"]]) { await until(page, what); await page.evaluate(() => fighter.frame(1 / 60)); await page.waitForTimeout(220); await look(name); }
       await until(page, 'false'); await look('done');
-      await page.click('#again'); await page.evaluate(() => fighter.go()); await page.click('#pause'); await look('paused');
+      await page.click('#again'); await fights(page); await page.evaluate(() => fighter.go()); await page.click('#pause'); await look('paused');
       check(`${lang} ${size}: every word fits`, !found.length && !wrong.length, [...new Set([...found, ...wrong])].join('; '));
       await page.context().close();
     }

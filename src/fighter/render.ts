@@ -1,24 +1,46 @@
 // The ring on a canvas: a video meeting that watches, two animals and everything that flies between them.
 // The rules know nothing of this. Here y goes down and the ground is 0, one unit is one unit of the ring.
-import pictures, { CROWD, FACES } from 'virtual:ring';
-import { FONT, Figures } from '../engine';
+import { CROWD, FACES } from 'virtual:ring';
+import { FONT, Figures, type Pose } from '../engine';
 import { PIXEL, RING, STATS, type HeroId } from './data';
 import { BEATS, KITS, PICS, type Light, type Move } from './kits';
 import { blade, cracks, focus, rnd, shield, spear, star } from './light';
-import type { Body, Sim } from './sim';
+import type { Body, Flying, Sim } from './sim';
 import { PIECES, thing } from './things';
 import { T } from './words';
 
 type G = CanvasRenderingContext2D;
 const INK = '#14122b';
-export const HUE: Record<HeroId, string> = { badger: '#ffd43b', kangaroo: '#ff7a45', gorilla: '#a98bff', fox: '#ff9d3d', rabbit: '#ff8ec7', penguin: '#4fd8ff' };
+export const HUE: Record<HeroId, string> = { badger: '#ffd43b', kangaroo: '#ff7a45', gorilla: '#a98bff', fox: '#ff9d3d', rabbit: '#ff8ec7', penguin: '#4fd8ff',
+  croc: '#7ddc5a', raccoon: '#b9c4e8', goat: '#ffd9a0', puffer: '#ffe08a', octopus: '#b98bff', bat: '#22e0d0', flamingo: '#ff8ac6', snail: '#a5dc3c', beaver: '#e8a25c', opossum: '#ff6b78',
+  capybara: '#ffb060', hamster: '#ffc078', sloth: '#ffe14d', rooster: '#ff5a4d', elephant: '#8fc3ff', chameleon: '#7cf0a0', crab: '#ff6a4a', shark: '#6fd3ff', bee: '#ffcf1f', panda: '#dfe6ff',
+  turtle: '#ff8a3d', frog: '#8be04a', owl: '#ffd27a', peacock: '#28c3e2', spider: '#ff5fc0', snake: '#5ee08a', duck: '#ffe14d', llama: '#8fe3ff', pig: '#ff9db4', lion: '#ffb52e' };
 export const SIDE = ['#3f9bff', '#ff8a3d'];
-const figures = new Figures<HeroId>(104, 88, 44, 82, 3);
+/** The pictures of those who are needed now. Each hero is a file of its own, asked for when somebody picks it. */
+const sheets = new Map<HeroId, Figures<HeroId>>();
+const asked = new Map<HeroId, Promise<void>>();
+/** A small script and not a picture, so that it also works when the page is opened from a folder. */
+function fetchHero(id: HeroId): Promise<void> {
+  const had = asked.get(id);
+  if (had) return had;
+  const all = ((window as unknown as { fighterPictures?: Partial<Record<HeroId, string[]>> }).fighterPictures ??= {});
+  const file = new Promise<void>((done, fail) => { if (all[id]) return done(); const s = document.createElement('script'); s.src = `heroes/${id}.js`; s.onload = () => { s.remove(); done(); }; s.onerror = () => { s.remove(); fail(new Error(`no pictures of ${id}`)); }; document.head.append(s); });
+  const p = file.then(async () => { const f = new Figures<HeroId>(104, 88, 44, 82, 3); await f.load({ [id]: all[id]! } as Record<HeroId, string[]>); sheets.set(id, f); });
+  asked.set(id, p);
+  // Whoever did not come can be asked again.
+  p.catch(() => asked.delete(id));
+  return p;
+}
+/** Resolves once all of them can be drawn. */
+export async function summon(ids: HeroId[]): Promise<void> { await Promise.all(ids.map(fetchHero)); }
+export const here = (ids: HeroId[]): boolean => ids.every((id) => sheets.has(id));
+/** Lets go of everybody else: with their edges the pictures of one hero take more than ten megabytes. */
+function dismiss(but: HeroId[]): void { for (const id of [...sheets.keys()]) if (!but.includes(id)) { sheets.delete(id); asked.delete(id); } }
 const crowd: HTMLImageElement[][] = [];
 
 const picture = (src: string): Promise<HTMLImageElement> => new Promise((done, fail) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => fail(new Error('no picture')); i.src = src; });
 export async function load(): Promise<void> {
-  await Promise.all([figures.load(pictures), ...CROWD.map(async (two, i) => { crowd[i] = await Promise.all(two.map(picture)); })]);
+  await Promise.all([...CROWD.map(async (two, i) => { crowd[i] = await Promise.all(two.map(picture)); })]);
 }
 export function face(id: HeroId): HTMLImageElement { const i = new Image(); i.src = FACES[id]; i.alt = ''; return i; }
 
@@ -34,7 +56,7 @@ const [TW, TH, TG] = [250, 150, 12];
 const FAR = 0.55;
 
 interface Bit { t: number; life: number; draw: (g: G, u: number) => void; under?: boolean }
-interface Ghost { id: HeroId; n: number; pose: Parameters<typeof figures.draw>[4]; t: number }
+interface Ghost { id: HeroId; n: number; pose: Pose; t: number }
 /** How somebody looks at a moment. */
 interface Look { pic: string; turn: number; wide: number; tall: number; lean: number; dx: number; dy: number; hot: boolean; light?: Light; at: number }
 
@@ -65,6 +87,7 @@ export class Stage {
   reset(sim: Sim): void {
     this.bits = []; this.ghosts = []; this.jolt = 0; this.cheer = 0; this.was = [];
     this.aim(sim, 1, 99);
+    dismiss(sim.s.teams.flatMap((t) => t.heroes));
     // Every picture gets its edge before it is needed, a few in each frame.
     this.queue = [...sim.s.teams[0].heroes, ...sim.s.teams[1].heroes].flatMap((h, k) => PICS[h].map((_, n): [HeroId, number] => [h, h === 'badger' && k >= sim.s.teams[0].heroes.length ? n + PICS[h].length : n]));
   }
@@ -108,7 +131,7 @@ export class Stage {
         break;
       }
       case 'tech': { const x = (sim.s.bodies[0].x + sim.s.bodies[1].x) / 2; this.bit(16, (g, u) => star(g, x, -150, 70, '#bfe6ff', 5, u)); break; }
-      case 'pop': this.pieces(e.x, -e.y, 9, PIECES[e.kind], 7); break;
+      case 'pop': this.pieces(e.x, -e.y, 9, e.kind === 'own' ? HUE[e.hero] : PIECES[e.kind], 7); break;
       case 'crack': { const x = e.side ? RING : 0; this.pieces(x, -190, 16, '#bfe6ff', 11, e.side ? -1 : 1); this.jolt = 24; this.cheer = 1.2; break; }
       case 'through': {
         const x = e.side ? RING : 0, way = e.side ? 1 : -1;
@@ -141,7 +164,7 @@ export class Stage {
     this.clock += dt;
     this.cheer = Math.max(0.05, this.cheer - dt * 0.55);
     this.jolt = Math.max(0, this.jolt * Math.exp(-dt * 7) - dt * 6);
-    for (let i = 0; i < 3 && this.queue.length; i++) { const [h, n] = this.queue.shift()!; figures.look(h, n, INK); }
+    for (let i = 0; i < 3 && this.queue.length; i++) { const [h, n] = this.queue.shift()!; sheets.get(h)?.look(h, n, INK); }
     this.aim(sim, k, dt);
     const scale = this.W / this.cam.w, shake = this.calm ? 0 : this.jolt;
     let ox = -(this.cam.x - this.cam.w / 2) + Math.sin(this.clock * 95) * shake, oy = this.H / scale - this.below + this.cam.y + Math.cos(this.clock * 117) * shake * 0.7;
@@ -165,17 +188,29 @@ export class Stage {
     for (const b of this.bits) if (b.under) { b.draw(g, b.t / b.life); g.globalAlpha = 1; }
     this.shadows(sim, k);
     this.ghosts = this.ghosts.filter((h) => (h.t += steps) < 14);
-    for (const h of this.ghosts) figures.draw(g, h.id, h.n, INK, { ...h.pose, alpha: 0.34 * (1 - h.t / 14) });
+    for (const h of this.ghosts) sheets.get(h.id)?.draw(g, h.id, h.n, INK, { ...h.pose, alpha: 0.34 * (1 - h.t / 14) });
     // Whoever strikes stands in front.
     const order = [...s.bodies].sort((a, b) => +['move', 'hold', 'final'].includes(a.act.do) - +['move', 'hold', 'final'].includes(b.act.do));
     if (final) this.dialog(sim, final, false);
     for (const b of order) this.body(sim, b, k, u * +!v);
     if (final) this.dialog(sim, final, true);
-    for (const f of s.shots) thing(g, f.kind, f.x + f.vx * k, -(f.y + (f.lies ? 0 : f.vy * k)), f.t, Math.sign(f.vx) || 1, f.n);
+    for (const f of s.shots) if (f.kind === 'own') this.own(f, k); else thing(g, f.kind, f.x + f.vx * k, -(f.y + (f.lies ? 0 : f.vy * k)), f.t, Math.sign(f.vx) || 1, f.n);
     for (const b of this.bits) if (!b.under) { b.draw(g, b.t / b.life); g.globalAlpha = 1; }
     this.edges(sim, y0, y1);
   }
   private way = 1;
+  /** What only one hero throws is a picture of its own. Its middle is not above the feet, hence the small way back. */
+  private own(f: Flying, k: number): void {
+    const { g } = this, h = KITS[f.hero][f.m].shots![f.n], size = PIXEL * (h.size ?? 1) * (f.ex ? 1.15 : 1), way = Math.sign(f.vx) || 1;
+    g.save();
+    g.translate(f.x + (f.lies ? 0 : f.vx * k), -(f.y + (f.lies ? 0 : f.vy * k)));
+    g.scale(way, 1);
+    if (h.turn && !f.lies) g.rotate(f.t * h.turn);
+    // The light of a magnifier falls from above, all else goes thin when its time is over.
+    g.globalAlpha = Math.min(1, (h.life - f.t) / 14 + 0.1);
+    sheets.get(f.hero)!.draw(g, f.hero, PICS[f.hero].indexOf(h.pic ?? 'shot'), INK, { x: -8 * size, y: 38 * size, size, alpha: g.globalAlpha });
+    g.restore();
+  }
   private dark(sim: Sim): number {
     const s = sim.s;
     if (s.bodies.some((b) => b.act.do === 'final')) return 0.72;
@@ -240,6 +275,8 @@ export class Stage {
       const p = this.at(sim, i, k), s = Math.max(0.45, 1 - p.y / 700);
       g.fillStyle = '#00000059'; g.beginPath(); g.ellipse(p.x, 4, 118 * s, 17 * s, 0, 0, 7); g.fill();
       g.globalAlpha = 0.85 * s; g.lineWidth = 5; g.strokeStyle = SIDE[i]; g.beginPath(); g.ellipse(p.x, 4, 112 * s, 15 * s, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
+      // What sticks to its feet.
+      if (b.slow > 0) { g.fillStyle = `${HUE[sim.other(b).hero]}c0`; for (const [dx, w] of [[-70, 34], [-18, 52], [48, 42]]) { g.beginPath(); g.ellipse(p.x + dx, 6, w, 9 + Math.sin(this.clock * 6 + dx) * 2, 0, 0, 7); g.fill(); } }
     });
   }
 
@@ -272,7 +309,7 @@ export class Stage {
       case 'hold': { const h = KITS[b.hero][a.m as 'throw'].hold!, i = Math.min(h.pics.length - 1, Math.floor((t / h.ticks) * h.pics.length)); return l(h.pics[i], { wide: 1 + Math.sin(t * 0.5) * 0.02 }); }
       default: {
         const m = KITS[b.hero][a.m as 'l'] as Move;
-        if (t <= m.wait) return l(m.w, { wide: 1.03, lean: 0.05, hot: !!m.ready || a.m === 'finish', turn: b.hero === 'badger' && a.m === 'd' ? t * 0.05 : 0, dy: b.hero === 'badger' && a.m === 'd' ? -Math.min(150, t * 9) : 0 });
+        if (t <= m.wait) return l(m.w, { wide: 1.03, lean: 0.05, hot: !!m.ready || a.m === 'finish', turn: m.hide === 'dig' ? t * 0.05 : 0, dy: m.hide === 'dig' ? -Math.min(150, t * 9) : 0 });
         const n = t - m.wait - 1;
         if (n < m.live) {
           const one = m.every ?? m.live, pic = m.s[Math.floor(n / (m.beat ?? m.live)) % m.s.length];
@@ -290,7 +327,8 @@ export class Stage {
     const lost = out > 0 && ['thrown', 'held', 'flat', 'hurt'].includes(b.act.do);
     const x = p.x + l.dx + (lost ? this.way * out * 900 : 0), y = -p.y - l.dy - (lost ? 120 * Math.sin(out * 2.4) : 0);
     // Under the ground there is nothing to be seen but the ground that moves.
-    if (b.hero === 'badger' && b.act.m === 'd' && b.act.do === 'move' && b.act.t > 9 && b.act.t < 31) {
+    const m = b.act.do === 'move' ? KITS[b.hero][b.act.m as 'l'] : null, hid = !!m && b.act.t > 9 && b.act.t <= m.wait ? m.hide : undefined;
+    if (hid === 'dig') {
       const { t } = b.act;
       if (t % 3 === 0) this.pieces(x, -4, 1, '#b8a9ff', 5);
       g.fillStyle = '#8f7dff'; g.beginPath(); g.ellipse(x, 4, 96, 26 + Math.sin(t) * 6, 0, Math.PI, Math.PI * 2); g.fill();
@@ -301,14 +339,14 @@ export class Stage {
     const pose = { x, y, size, middle: mid, wide: l.wide, tall: l.tall, ...(left ? { turn: -l.turn, lean: -l.lean } : { turn: l.turn, lean: l.lean, face: b.face }) };
     const shape = left ? n + PICS[b.hero].length : n;
     g.imageSmoothingEnabled = true;
-    if (l.hot && sim.s.stop === 0 && !this.calm && Math.floor(sim.s.tick) % 3 === 0 && this.last[b.side] !== sim.s.tick) { this.last[b.side] = sim.s.tick; this.ghosts.push({ id: b.hero, n: shape, pose, t: 0 }); }
-    const blink = b.act.do === 'roll' ? 0.75 : 1;
+    if (l.hot && !hid && sim.s.stop === 0 && !this.calm && Math.floor(sim.s.tick) % 3 === 0 && this.last[b.side] !== sim.s.tick) { this.last[b.side] = sim.s.tick; this.ghosts.push({ id: b.hero, n: shape, pose, t: 0 }); }
+    const blink = hid === 'gone' ? 0.14 : b.act.do === 'roll' ? 0.75 : 1;
     const hit = ['hurt', 'thrown'].includes(b.act.do) && b.act.t < 1 && sim.s.stop > 0 && sim.s.stop % 4 > 1;
     const ahead = !!l.light && 'jab' in l.light;
     if (ahead) this.light(b, l, x, y);
     // Whoever is stronger just now has a bright edge.
-    const m = b.act.do === 'move' ? KITS[b.hero][b.act.m as 'l'] : null, strong = !!m && (b.act.ex || (b.armor > 0 && b.act.t <= m.wait)) && b.act.t % 6 < 4;
-    figures.draw(g, b.hero, shape, strong ? '#ffffff' : INK, { ...pose, alpha: blink }, hit ? '#ffffff' : '');
+    const strong = !!m && (b.act.ex || (b.armor > 0 && b.act.t <= m.wait)) && b.act.t % 6 < 4;
+    sheets.get(b.hero)!.draw(g, b.hero, shape, strong ? '#ffffff' : INK, { ...pose, alpha: blink }, hit ? '#ffffff' : '');
     if (l.light && !ahead) this.light(b, l, x, y);
   }
   private last = [-1, -1];

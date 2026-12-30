@@ -1,9 +1,9 @@
 // The page around the ring: picking teams, the hands of one or two players, the bars, practice and the end.
-import { FONT, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../engine';
-import { HEROES, HZ, STATS, type HeroId } from './data';
+import { FONT, Loop, Menu, ahead, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../engine';
+import { HEROES, HZ, STATS, TEAM, type HeroId } from './data';
 import { Hands, both, eight } from './hands';
 import type { Button, Input } from './pad';
-import { SIDE, Stage, face, load } from './render';
+import { SIDE, Stage, face, here, load, summon } from './render';
 import { Sim, idle, type Dummy } from './sim';
 import { T, line, type Device } from './words';
 
@@ -48,12 +48,12 @@ const pad = new Pad({}, () => false, (lost) => {
   write();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'paused') go(); else if (mode === 'done') show('title'); else if (picks.length) { picks.pop(); shown(); } });
+const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'paused') go(); else if (mode === 'done') show('title'); else if (picks.length) { cancel(); picks.pop(); shown(); } });
 const device = (): Device => (touch ? 'touch' : pad.active ? 'pad' : 'keys');
 /** What the buttons of a gamepad mean outside of the fight. */
 function command(dt: number): void {
   pad.read();
-  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'paused') go(); else if (mode === 'done' || picks.length === need()) begin(); } else if (pad.pressed('view')) mute(); else menu.read(dt);
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'paused') go(); else if (mode === 'done' || picks.length === need()) void begin(); } else if (pad.pressed('view')) mute(); else menu.read(dt);
 }
 function setTouch(on: boolean): void {
   touch = on;
@@ -67,8 +67,17 @@ addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture:
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (touch && !e.code.startsWith('Audio')) setTouch(false);
+  if (mode !== 'play' && ARROW[e.code]) { e.preventDefault(); step(ARROW[e.code]); }
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'paused') go(); } else if (e.code === 'KeyM') mute();
 });
+/** On a page the arrows, or the keys that walk, go from button to button, as a gamepad does. */
+const ARROW: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
+function step(way: [number, number]): void {
+  const root = $(mode), all = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')].filter((b) => b.getClientRects().length), now = document.activeElement as HTMLElement;
+  const next = all.includes(now) ? ahead(all, now, way) : (root.querySelector<HTMLElement>('[data-first]:not(:disabled)') ?? all[0]);
+  next?.focus({ preventScroll: true });
+  next?.scrollIntoView({ block: 'nearest' });
+}
 /** What both players hold down now. With one player everything there is belongs to them. */
 function read(): [Input, Input] {
   let out: [Input, Input];
@@ -106,16 +115,32 @@ function show(next: Mode): void {
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); stage.fit(); loop.rest(); }
 function pause(): void { lines(); show('paused'); }
-function begin(seed = (Math.random() * 2 ** 31) | 0): void {
-  if (picks.length < need()) return;
+/** Counts what was asked for, so that a bout nobody waits for any more does not begin after all. */
+let turn = 0;
+let calling = false;
+let failed = false;
+function cancel(): void { turn++; calling = failed = false; }
+async function begin(seed = (Math.random() * 2 ** 31) | 0): Promise<void> {
+  if (picks.length < need() || calling) return;
   sound.wake();
   saved[kind] = [...picks];
   if (kind === TWO) saved[TWO] = [];
   if (kind === SOLO) keep('fighter', { team: picks, level });
   const rest = HEROES.filter((h) => !picks.includes(h));
-  // The three that are left, in an order nobody knows before.
+  // Three of all the others, and nobody knows before who.
   if (kind === SOLO) for (let i = rest.length - 1, n = seed >>> 0; i > 0; i--) { n = (Math.imul(n, 1103515245) + 12345) >>> 0; const j = (n >>> 16) % (i + 1); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-  const teams: [HeroId[], HeroId[]] = kind === SOLO ? [[...picks], rest] : kind === TWO ? [picks.filter((_, i) => i % 2 === 0), picks.filter((_, i) => i % 2 === 1)] : [[picks[0]], [picks[1]]];
+  const teams: [HeroId[], HeroId[]] = kind === SOLO ? [[...picks], rest.slice(0, TEAM)] : kind === TWO ? [picks.filter((_, i) => i % 2 === 0), picks.filter((_, i) => i % 2 === 1)] : [[picks[0]], [picks[1]]];
+  const all = teams.flat();
+  if (!here(all)) {
+    const mine = ++turn;
+    calling = true; failed = false; waits();
+    const came = await summon(all).then(() => true, () => false);
+    if (mine !== turn) return;
+    calling = false; failed = !came;
+    if (failed && mode !== 'title') show('title');
+    waits();
+    if (failed) return;
+  }
   sim = Sim.start(seed, teams, level, [true, kind === TWO], kind === PRACTICE ? 'practice' : 'team');
   sim.s.dummy = dummy;
   loop.reset();
@@ -236,8 +261,9 @@ function draw(between: number, dt: number): void {
 
 // ---- picking --------------------------------------------------------------------------------------------------------------------
 let looked: HeroId = 'kangaroo';
-function setKind(k: Kind): void { saved[kind] = [...picks]; kind = k; picks = [...saved[k]]; if (picks.length) looked = picks[0]; shown(); }
+function setKind(k: Kind): void { cancel(); saved[kind] = [...picks]; kind = k; picks = [...saved[k]]; if (picks.length) looked = picks[0]; shown(); }
 function choose(h: HeroId): void {
+  cancel();
   sound.wake(); sound.play('pick');
   looked = h;
   const at = picks.indexOf(h);
@@ -245,19 +271,42 @@ function choose(h: HeroId): void {
   else if (picks.length < need()) picks.push(h);
   // Everybody is there already: whoever came last makes room.
   else picks[picks.length - 1] = h;
+  fetchPicks();
   shown();
 }
+/** Asks for those who are picked already, so that nobody has to wait later. */
+function fetchPicks(): void { summon(picks).catch(() => {}); }
 /** Whose pick this is: 0 the first player or the team, 1 the other. */
 const whose = (i: number): number => (kind === SOLO ? 0 : i % 2);
+function waits(): void { shown(); $('again').textContent = calling ? T.loading : T.again; }
+/** The places of the team, the second player's after a gap. Pressed, somebody leaves again. */
+function places(): void {
+  const all = Array.from({ length: need() }, (_, i) => i).sort((a, b) => whose(a) - whose(b) || a - b), el = $('team');
+  if (el.childElementCount !== all.length) el.replaceChildren(...all.map(() => { const b = document.createElement('button'); b.append(document.createElement('img'), document.createElement('i')); return b; }));
+  all.forEach((i, n) => {
+    const b = el.children[n] as HTMLButtonElement, h = picks[i], img = b.firstElementChild as HTMLImageElement;
+    b.style.setProperty('--side', SIDE[whose(i)]);
+    b.classList.toggle('gap', n > 0 && whose(i) !== whose(all[n - 1]));
+    b.classList.toggle('next', i === picks.length);
+    img.hidden = !h;
+    if (h && img.dataset.of !== h) { img.src = face(h).src; img.alt = ''; img.dataset.of = h; }
+    b.lastElementChild!.textContent = kind === SOLO ? `${i + 1}` : kind === TWO ? `${whose(i) + 1}P·${Math.floor(i / 2) + 1}` : i ? T.dummy : '1P';
+    b.setAttribute('aria-label', h ? T.heroes[h].name : `${i + 1}`);
+    b.onclick = () => { if (!picks[i]) return; cancel(); sound.wake(); sound.play('pick'); looked = picks[i]; picks.splice(i, 1); shown(); };
+  });
+}
 function shown(): void {
   HEROES.forEach((h, i) => { const el = $('heroes').children[i] as HTMLElement, at = picks.indexOf(h); el.setAttribute('aria-pressed', `${at >= 0}`); el.style.setProperty('--side', SIDE[whose(at)]); (el.lastElementChild as HTMLElement).textContent = at < 0 ? '' : kind === SOLO ? `${at + 1}` : kind === TWO ? `${whose(at) + 1}P·${Math.floor(at / 2) + 1}` : at ? T.dummy : '1P'; });
   [...$('kinds').children].forEach((b, i) => b.setAttribute('aria-pressed', `${i === kind}`));
   [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', `${i === level}`));
   $('levels').hidden = kind === TWO;
+  $('title').classList.toggle('two', kind === TWO);
   const left = need() - picks.length;
-  $('hint').textContent = !left ? T.ready : kind === SOLO ? T.pick(left) : kind === TWO ? T.pickTwo(whose(picks.length) + 1, Math.floor(picks.length / 2) + 1) : T.pickOne[picks.length];
+  $('hint').textContent = calling ? T.loading : failed ? T.failed : !left ? T.ready : kind === SOLO ? T.pick(left) : kind === TWO ? T.pickTwo(whose(picks.length) + 1, Math.floor(picks.length / 2) + 1) : T.pickOne[picks.length];
   $<HTMLButtonElement>('start').disabled = left > 0;
+  places();
   const w = T.heroes[looked];
+  $<HTMLImageElement>('portrait').src = face(looked).src;
   $('about').replaceChildren(Object.assign(document.createElement('b'), { textContent: w.name }), ` ${w.about}`);
   $('moves').textContent = `${T.moves}: ${[w.f, w.u, w.d, w.super].join(' · ')}`;
   lines();
@@ -292,6 +341,7 @@ void load().then(() => {
     const b = document.createElement('button'), label = document.createElement('span'), badge = document.createElement('i');
     label.textContent = T.heroes[h].name;
     b.append(face(h), label, badge);
+    b.setAttribute('aria-label', T.heroes[h].name);
     b.onclick = () => choose(h);
     b.onpointerenter = b.onfocus = () => { if (looked !== h) { looked = h; shown(); } };
     return b;
@@ -303,12 +353,13 @@ void load().then(() => {
   wooden();
   picks = [...saved[SOLO]];
   looked = picks[0];
+  fetchPicks();
   ready = true;
-  $('start').onclick = () => begin();
-  $('again').onclick = () => { if (picks.length < need()) show('title'); else begin(); };
-  $('random').onclick = () => { sound.wake(); sound.play('pick'); picks = [...HEROES].map((h) => [Math.random(), h] as const).sort((a, b) => a[0] - b[0]).slice(0, need()).map(([, h]) => h); looked = picks[0]; shown(); };
+  $('start').onclick = () => void begin();
+  $('again').onclick = () => { if (picks.length < need()) show('title'); else void begin(); };
+  $('random').onclick = () => { cancel(); sound.wake(); sound.play('pick'); picks = [...HEROES].map((h) => [Math.random(), h] as const).sort((a, b) => a[0] - b[0]).slice(0, need()).map(([, h]) => h); looked = picks[0]; fetchPicks(); shown(); };
   $('resume').onclick = () => { sound.wake(); go(); };
-  $('leave').onclick = $('other').onclick = () => { show('title'); shown(); };
+  $('leave').onclick = $('other').onclick = () => { cancel(); waits(); show('title'); shown(); };
   $('pause').onclick = pause;
   for (const b of document.querySelectorAll<HTMLElement>('.mute')) b.onclick = mute;
   addEventListener('resize', () => { stage.fit(); });

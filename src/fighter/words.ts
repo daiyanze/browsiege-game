@@ -1,16 +1,17 @@
 // Every word of the game, in the five languages of the website. The page's own `lang` picks one.
 import type { HeroId } from './data';
+import { later } from './words-more';
 
 /** What the game is called: only here, so that it can still be changed. */
 const NAME = { zh: '结束任务', en: 'End Task', fr: 'Fin de tâche', de: 'Task beenden', pt: 'Finalizar tarefa' };
-interface Hero { name: string; about: string; f: string; u: string; d: string; super: string }
+export interface Hero { name: string; about: string; f: string; u: string; d: string; super: string }
 export interface Words {
   title: string; intro: string;
   /** Against the computer, two at one computer, practice. */
   kinds: [string, string, string]; levels: [string, string, string];
   /** What to choose now: for a team, for two players in turn, for practice. */
   pick: (n: number) => string; pickTwo: (player: number, n: number) => string; pickOne: [string, string]; ready: string;
-  random: string; start: string; one: string; two: string; cpu: string;
+  random: string; start: string; loading: string; failed: string; one: string; two: string; cpu: string;
   heroes: Record<HeroId, Hero>; moves: string;
   /**
    * Lines about how to play. <l> and the like become a key, a button of a gamepad or a button on the screen, and
@@ -35,8 +36,9 @@ const zh: Words = {
   title: NAME.zh, intro: '选三只动物组队，一只接一只上场，把对面三只都打到“未响应”。',
   kinds: ['打电脑', '两人对打', '练习'], levels: ['轻松', '普通', '难'],
   pick: (n) => `按出场次序选，还差 ${n} 只`, pickTwo: (p, n) => `玩家 ${p} 选第 ${n} 只`, pickOne: ['选你要练的', '选对手'], ready: '选好了，点已选的可以换',
-  random: '随机', start: '开打', one: '玩家 1', two: '玩家 2', cpu: '电脑',
+  random: '随机', start: '开打', loading: '正在请它们过来', failed: '没加载出来，再按一次开打', one: '玩家 1', two: '玩家 2', cpu: '电脑',
   heroes: {
+    ...later('zh'),
     badger: { name: '蜜獾', about: '各项均衡，键锤够得远，还能从地下钻到人背后。', f: '横扫', u: '钻天', d: '打洞', super: '狂按删除' },
     kangaroo: { name: '袋鼠', about: '出手最快，适合贴身连打。', f: '连环拳', u: '升空连踢', d: '旋风尾', super: '蓄力重拳' },
     gorilla: { name: '大猩猩', about: '慢，但是打得最重，抱住就挡不了。', f: '回车飞键', u: '抱摔', d: '连环捶地', super: '砸穿窗口' },
@@ -61,8 +63,9 @@ const en: Words = {
   title: NAME.en, intro: 'Pick a team of three. They fight one after another until all three on the other side stop responding.',
   kinds: ['Versus computer', 'Two players', 'Practice'], levels: ['Easy', 'Normal', 'Hard'],
   pick: (n) => `Pick in the order they fight, ${n} to go`, pickTwo: (p, n) => `Player ${p}, pick number ${n}`, pickOne: ['Pick who to practise', 'Pick an opponent'], ready: 'Ready. Press a picked one to swap it',
-  random: 'Random', start: 'Fight', one: 'Player 1', two: 'Player 2', cpu: 'Computer',
+  random: 'Random', start: 'Fight', loading: 'Calling them in', failed: 'That did not load. Press Fight again', one: 'Player 1', two: 'Player 2', cpu: 'Computer',
   heroes: {
+    ...later('en'),
     badger: { name: 'Honey badger', about: 'Good at everything. Long reach, and digs its way behind you.', f: 'Wide Sweep', u: 'Sky Drill', d: 'Burrow', super: 'Mash Delete' },
     kangaroo: { name: 'Kangaroo', about: 'The fastest hands. Best up close.', f: 'Quick Fists', u: 'Rising Kicks', d: 'Tail Spin', super: 'The Big Punch' },
     gorilla: { name: 'Gorilla', about: 'Slow, but hits hardest, and nobody blocks a hug.', f: 'Flying Enter', u: 'Bear Hug Drop', d: 'Ground Pound', super: 'Through the Window' },
@@ -87,8 +90,9 @@ const fr: Words = {
   title: NAME.fr, intro: 'Formez une équipe de trois. Ils se battent l’un après l’autre, jusqu’à ce que les trois d’en face ne répondent plus.',
   kinds: ['Contre l’ordinateur', 'Deux joueurs', 'Entraînement'], levels: ['Facile', 'Normal', 'Difficile'],
   pick: (n) => `Choisissez dans l’ordre d’entrée, encore ${n}`, pickTwo: (p, n) => `Joueur ${p}, choix numéro ${n}`, pickOne: ['Choisissez votre animal', 'Choisissez l’adversaire'], ready: 'C’est prêt. Touchez un animal choisi pour en changer',
-  random: 'Au hasard', start: 'Combattre', one: 'Joueur 1', two: 'Joueur 2', cpu: 'Ordinateur',
+  random: 'Au hasard', start: 'Combattre', loading: 'Ils arrivent', failed: 'Chargement échoué. Appuyez encore sur Combattre', one: 'Joueur 1', two: 'Joueur 2', cpu: 'Ordinateur',
   heroes: {
+    ...later('fr'),
     badger: { name: 'Ratel', about: 'Bon partout. Frappe loin et creuse pour passer derrière.', f: 'Grand balayage', u: 'Vrille', d: 'Terrier', super: 'Suppr en folie' },
     kangaroo: { name: 'Kangourou', about: 'Les poings les plus rapides, redoutable de près.', f: 'Poings éclair', u: 'Coups montants', d: 'Queue tournante', super: 'Le gros poing' },
     gorilla: { name: 'Gorille', about: 'Lent, mais frappe le plus fort. Ses prises ne se parent pas.', f: 'Entrée volante', u: 'Grande étreinte', d: 'Coups au sol', super: 'À travers la vitre' },
@@ -113,8 +117,9 @@ const de: Words = {
   title: NAME.de, intro: 'Stell ein Dreierteam auf. Sie kämpfen nacheinander, bis drüben alle drei nicht mehr reagieren.',
   kinds: ['Gegen Computer', 'Zu zweit', 'Training'], levels: ['Leicht', 'Normal', 'Schwer'],
   pick: (n) => `Wähle in Kampfreihenfolge, noch ${n}`, pickTwo: (p, n) => `Spieler ${p}, Wahl Nummer ${n}`, pickOne: ['Wähle dein Tier', 'Wähle den Gegner'], ready: 'Bereit. Tippe ein gewähltes Tier an, um zu tauschen',
-  random: 'Zufall', start: 'Kämpfen', one: 'Spieler 1', two: 'Spieler 2', cpu: 'Computer',
+  random: 'Zufall', start: 'Kämpfen', loading: 'Sie kommen gleich', failed: 'Laden fehlgeschlagen. Drück noch einmal Kämpfen', one: 'Spieler 1', two: 'Spieler 2', cpu: 'Computer',
   heroes: {
+    ...later('de'),
     badger: { name: 'Honigdachs', about: 'Kann alles. Schlägt weit und gräbt sich hinter dich.', f: 'Rundumschlag', u: 'Himmelsbohrer', d: 'Tunnel', super: 'Entf-Gewitter' },
     kangaroo: { name: 'Känguru', about: 'Die schnellsten Fäuste, stark aus der Nähe.', f: 'Faustwirbel', u: 'Steigkicks', d: 'Schweifkreisel', super: 'Die dicke Faust' },
     gorilla: { name: 'Gorilla', about: 'Langsam, schlägt am härtesten. Griffe kann keiner blocken.', f: 'Fliegendes Enter', u: 'Umarmung', d: 'Bodentrommeln', super: 'Durchs Fenster' },
@@ -139,8 +144,9 @@ const pt: Words = {
   title: NAME.pt, intro: 'Monte um time de três. Eles lutam um depois do outro até os três do outro lado pararem de responder.',
   kinds: ['Contra o computador', 'Dois jogadores', 'Treino'], levels: ['Fácil', 'Normal', 'Difícil'],
   pick: (n) => `Escolha na ordem de entrada, ${n === 1 ? 'falta 1' : `faltam ${n}`}`, pickTwo: (p, n) => `Jogador ${p}, escolha número ${n}`, pickOne: ['Escolha seu animal', 'Escolha o adversário'], ready: 'Tudo pronto. Toque em um escolhido para trocar',
-  random: 'Sortear', start: 'Lutar', one: 'Jogador 1', two: 'Jogador 2', cpu: 'Computador',
+  random: 'Sortear', start: 'Lutar', loading: 'Eles já vêm', failed: 'Não carregou. Aperte Lutar de novo', one: 'Jogador 1', two: 'Jogador 2', cpu: 'Computador',
   heroes: {
+    ...later('pt'),
     badger: { name: 'Ratel', about: 'Bom em tudo. Alcança longe e cava para sair atrás de você.', f: 'Varrida', u: 'Broca', d: 'Toca', super: 'Delete sem parar' },
     kangaroo: { name: 'Canguru', about: 'Os punhos mais rápidos, ótimo de perto.', f: 'Socos rápidos', u: 'Chutes no ar', d: 'Rabo giratório', super: 'O Grande Soco' },
     gorilla: { name: 'Gorila', about: 'Lento, mas bate mais forte. Agarrão não se defende.', f: 'Enter voador', u: 'Abraço', d: 'Pancadas no chão', super: 'Através da janela' },

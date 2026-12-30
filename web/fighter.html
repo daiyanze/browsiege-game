@@ -31,14 +31,23 @@ h1{font-size:clamp(40px,9vmin,84px)}h2{font-size:clamp(36px,8vmin,68px)}
 .big:hover{background:#ffe07a}.big:active{translate:0 2px}.big:disabled{background:#5b5688;color:#c9c5e6;cursor:default}
 a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
-#heroes{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;width:min(900px,100%)}
-#heroes button{position:relative;display:grid;grid-template-columns:100%;justify-items:center;padding:6px 4px 10px;border-radius:14px;background:#38316e;font-size:17px;font-weight:800;line-height:1.15;overflow:hidden}
+#heroes{display:grid;grid-template-columns:repeat(12,1fr);gap:7px;width:min(1120px,100%)}
+#heroes button{position:relative;display:grid;grid-template-columns:100%;justify-items:center;padding:3px 2px 6px;border-radius:11px;background:#38316e;font-size:13px;font-weight:800;line-height:1.15;overflow:hidden;white-space:nowrap}
 #heroes button:hover{background:#4a4190}
-#heroes img{width:116px;height:136px;margin-top:-14px}
-#heroes [aria-pressed=true],#heroes [aria-pressed=true]:hover{background:var(--paper);color:var(--ink);box-shadow:0 0 0 5px var(--side)}
-#heroes i{position:absolute;left:7px;top:7px;min-width:30px;padding:0 7px;border-radius:9px;background:var(--side);color:#fff;font-size:17px;font-style:normal;line-height:30px}#heroes i:empty{display:none}
+#heroes img{width:58px;height:68px;margin-top:-6px}#heroes span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#heroes [aria-pressed=true],#heroes [aria-pressed=true]:hover{background:var(--paper);color:var(--ink);box-shadow:0 0 0 4px var(--side)}
+html:not(:lang(zh)) #heroes button{font-size:11.5px;letter-spacing:-.03em;padding-inline:0}
+#heroes i{position:absolute;left:4px;top:4px;min-width:22px;padding:0 5px;border-radius:7px;background:var(--side);color:#fff;font-size:14px;font-style:normal;line-height:22px}#heroes i:empty{display:none}
+#how{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 36px}
 #hint{font-size:17px;font-weight:800;color:var(--sun)}
-#card{display:grid;gap:3px;font-weight:600}#card b{color:var(--sun)}#moves{opacity:.85}
+/* Whoever is looked at, and the team as it is so far. */
+#pick{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 26px;width:min(1120px,100%)}
+#card{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:14px;min-height:88px;font-size:15px;font-weight:600;line-height:1.35;text-align:left}#card b{color:var(--sun)}#moves{opacity:.85}
+#portrait{width:87px;height:102px;margin:-12px 0 -2px}
+#crew{display:grid;justify-items:center;gap:7px;min-width:300px}#team{display:flex;gap:7px}
+#team button{position:relative;display:grid;place-items:center;width:66px;height:72px;border-radius:12px;background:#38316e;box-shadow:inset 0 0 0 3px var(--side);overflow:hidden}
+#team button.next{background:#4a4190}#team .gap{margin-left:16px}
+#team img{width:58px;height:68px}#team i{position:absolute;left:0;top:0;padding:0 6px;border-radius:0 0 9px;background:var(--side);font-size:13px;font-style:normal;font-weight:900;line-height:20px;white-space:nowrap}
 kbd{display:inline-block;min-width:1.9em;padding:1px 7px;margin:1px 0;border-radius:6px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 var(--font);text-align:center}
 .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:7px 22px;max-width:980px;font-size:15px;font-weight:600}
 #more{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;text-align:left;max-width:1080px}#more span:last-child{grid-column:1/-1}
@@ -108,7 +117,7 @@ html:not(:lang(zh)) #pad [data-b]{--f:14px}
 .touch :is(.combo){top:calc(88px + var(--t))}.touch .note{top:calc(62px + var(--t))}
 @media(max-width:1200px){body:not(.touch){--s:.72}}
 @media(max-height:560px){body:not(.touch){--s:.6}}
-@media(max-height:820px){#heroes img{width:87px;height:102px;margin-top:-8px}.panel{gap:13px}#left img{width:87px;height:102px}}
+@media(max-height:820px){.panel{gap:9px}#title{padding-block:12px}#title h1{font-size:38px}#title .lead{font-size:16px}#title.two .lead{display:none}.keys{font-size:14px;gap:3px 20px}#title kbd{line-height:1.35}#left img{width:87px;height:102px}}
 /* A phone held upright: the ring above, the thumbs below it. */
 @media(orientation:portrait){
 .touch #stage,.touch.playing #hud{top:var(--t);height:54%}.touch{--s:.44;--k:1.06}
@@ -116,7 +125,9 @@ html:not(:lang(zh)) #pad [data-b]{--f:14px}
 .touch .combo{top:76px}.touch .note{top:54px}.touch #say{top:104px;max-width:92vw}.touch #train{top:124px}.touch #call{max-width:98%}
 .touch.live #pad{top:calc(54% + var(--t));background:linear-gradient(#0f0d24,#1b1838);touch-action:none}
 #pad{--up:26px}#stick{bottom:calc(54px + var(--b));left:calc(18px + var(--l))}
-#heroes{grid-template-columns:repeat(3,1fr);gap:9px}#more{grid-template-columns:auto}#stats{grid-template-columns:1fr 1fr}
+#heroes{grid-template-columns:repeat(6,1fr);gap:5px}#heroes button{padding:0;border-radius:9px}#heroes span,#title .lead{display:none}#heroes img{margin-top:-9px}#title h1{font-size:36px}#pick{grid-template-columns:1fr;justify-items:center}#portrait{width:58px;height:68px;margin:0}#card{font-size:14px;min-height:80px;width:100%}
+#title{padding-bottom:0}#title .row{position:sticky;bottom:0;justify-self:stretch;margin:0 calc(-1*var(--r) - 20px) 0 calc(-1*var(--l) - 20px);padding:10px 12px calc(12px + var(--b));background:#2b2560}#team button{width:58px;height:64px}
+#more{grid-template-columns:auto}#stats{grid-template-columns:1fr 1fr}
 .lead{font-size:16px}.keys{gap:5px 16px;font-size:14px}
 }
 @media(orientation:portrait) and (min-height:760px){.touch{--k:1.1}#pad{--up:62px}#stick{bottom:calc(92px + var(--b))}}
@@ -125,14 +136,15 @@ html:not(:lang(zh)) #pad [data-b]{--f:14px}
 /* A phone lying down: the animals on the left, everything else on the right. */
 @media(orientation:landscape) and (max-height:500px){
 .panel{gap:9px;padding:calc(10px + var(--t)) calc(14px + var(--r)) calc(10px + var(--b)) calc(14px + var(--l))}
-#title{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:7px 18px}
+#title{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:5px 16px;align-content:center}
 #title h1{grid-column:1;justify-self:start;font-size:32px}#title .lead,#title #keys,#moves{display:none}
-#heroes{grid-column:1;grid-row:2;grid-template-columns:repeat(3,1fr);gap:7px}#heroes img{width:87px;height:102px;margin-top:-12px}#heroes button{font-size:14px;padding:2px 2px 6px}
+#heroes{grid-column:1;grid-row:2;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}#heroes img{width:58px;height:68px;margin:-9px -7px 0}#heroes button{padding:0;border-radius:9px}#heroes span,#portrait{display:none}#pick{grid-template-columns:1fr;justify-items:center;gap:6px}#crew{min-width:0}#card{grid-template-columns:1fr;text-align:center;min-height:58px}#team button{width:48px;height:52px}#team img{width:44px;height:51px}
 #menu{grid-column:2;grid-row:1/3;display:grid;gap:10px;align-content:center}#menu .seg button,.plain{padding:0 11px;font-size:14px}#hint{font-size:14px}#card{font-size:14px}
 .big{min-height:46px;font-size:19px;padding:0 30px}h2{font-size:32px}.keys{font-size:13px;gap:3px 18px}#more{max-width:none}
 #left img{width:87px;height:102px}#stats b{font-size:24px}#stats{gap:6px 30px;font-size:13px}
 }
-@media(orientation:landscape) and (max-width:700px) and (max-height:500px){.touch{--s:.44;--k:1}.touch #say{font-size:12px;top:calc(106px + var(--t))}.touch .batt div{width:62px}.touch .batt{font-size:10px;gap:4px}.touch #batt0{right:calc(50% + 30px)}.touch #batt1{left:calc(50% - 22px)}#heroes img{width:58px;height:68px;margin-top:0}#title h1{font-size:26px}#menu{gap:6px}#menu .seg{gap:5px}#menu .seg button,.plain{padding:0 8px;font-size:12px}.keys{font-size:12px;gap:2px 12px}#stick{width:104px;height:104px;left:calc(14px + var(--l))}}
+@media(orientation:landscape) and (max-width:700px) and (max-height:500px){.touch{--s:.44;--k:1}.touch #say{font-size:12px;top:calc(106px + var(--t))}.touch .batt div{width:62px}.touch .batt{font-size:10px;gap:4px}.touch #batt0{right:calc(50% + 30px)}.touch #batt1{left:calc(50% - 22px)}#heroes img{width:44px;height:51px;margin:-6px -3px 0}#title h1{font-size:22px}#card{font-size:12px;line-height:1.25;min-height:46px}#hint{font-size:12px}#team button{width:44px;height:44px}.big{padding:0 18px;font-size:16px}#menu{gap:6px}#menu .seg{gap:5px}#menu .seg button,.plain{padding:0 8px;font-size:12px}.keys{font-size:12px;gap:2px 12px}#stick{width:104px;height:104px;left:calc(14px + var(--l))}}
+@media(orientation:landscape) and (max-height:360px){#heroes img{width:44px;height:51px;margin:-6px -3px 0}#title h1{font-size:22px}#title{gap:3px 16px}}
 .touch #kinds button:nth-child(2){display:none}.touch :is(button,a):focus-visible{outline:0}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}.note.on{opacity:1;animation-duration:1.5s!important}}
 @media not all and (orientation:landscape) and (max-height:500px){#menu{display:contents}}
@@ -158,10 +170,8 @@ html:not(:lang(zh)) #pad [data-b]{--f:14px}
   <p class="lead" data-t="intro"></p>
   <div id="heroes"></div>
   <div id="menu">
-    <div class="seg" id="kinds"></div>
-    <p id="hint"></p>
-    <div id="card"><p id="about"></p><p id="moves"></p></div>
-    <div class="seg" id="levels"></div>
+    <div id="how"><div class="seg" id="kinds"></div><div class="seg" id="levels"></div></div>
+    <div id="pick"><div id="card"><img id="portrait" alt=""><div><p id="about"></p><p id="moves"></p></div></div><div id="crew"><div id="team"></div><p id="hint"></p></div></div>
     <div class="row"><button id="random" class="plain" data-t="random"></button><button id="start" class="big" data-first data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
   </div>
   <p class="keys" id="keys"></p>

@@ -7,7 +7,7 @@ const INK = '#14122b';
 function card(g: G, w: number, h: number, r: number, fill: string, edge = 7): void { g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, r); g.lineWidth = edge * 2; g.strokeStyle = INK; g.stroke(); g.fillStyle = fill; g.fill(); }
 function cross(g: G, r: number, wide: number, color: string): void { g.beginPath(); g.moveTo(-r, -r); g.lineTo(r, r); g.moveTo(r, -r); g.lineTo(-r, r); g.lineCap = 'round'; g.lineWidth = wide; g.strokeStyle = color; g.stroke(); }
 
-export function thing(g: G, kind: ShotKind, x: number, y: number, t: number, way: number, n: number): void {
+export function thing(g: G, kind: Exclude<ShotKind, 'own'>, x: number, y: number, t: number, way: number, n: number): void {
   g.save();
   g.translate(x, y);
   switch (kind) {
@@ -40,4 +40,4 @@ export function thing(g: G, kind: ShotKind, x: number, y: number, t: number, way
   g.restore();
 }
 /** Its pieces, once it has hit something. */
-export const PIECES: Record<ShotKind, string> = { enter: '#ffffff', mail: '#fff6dc', wheel: '#ff8ec7', cross: '#ff4d5e', spam: '#ffffff' };
+export const PIECES: Record<Exclude<ShotKind, 'own'>, string> = { enter: '#ffffff', mail: '#fff6dc', wheel: '#ff8ec7', cross: '#ff4d5e', spam: '#ffffff' };

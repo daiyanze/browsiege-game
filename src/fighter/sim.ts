@@ -19,6 +19,8 @@ export interface Body {
   /** What it takes in one go, until it stands again. */
   hits: number; taken: number; air: number; safe: boolean; from: number;
   armor: number; gut: boolean;
+  /** Ticks for which its feet still stick to the ground. */
+  slow: number;
 }
 export interface Flying { id: number; by: 0 | 1; kind: ShotKind; hero: HeroId; m: MoveId; n: number; x: number; y: number; vx: number; vy: number; t: number; hits: number; next: number; ex: boolean; lies: boolean }
 export interface Team { heroes: HeroId[]; at: number; power: number; best: number; dealt: number; human: boolean; skill: number; /** Who has already done its finish: once in a bout for each. */ used: HeroId[] }
@@ -36,7 +38,7 @@ export type Event =
   | { e: 'hit'; by: number; id: number; x: number; y: number; dmg: number; level: number; big: boolean; dir: number; hits: number }
   | { e: 'block'; id: number; x: number; y: number; level: number }
   | { e: 'swing' | 'jump' | 'roll' | 'slip' | 'ex' | 'super' | 'finish' | 'empty' | 'tech' | 'grab' | 'up' | 'armor'; id: number }
-  | { e: 'shot'; id: number; kind: ShotKind } | { e: 'pop'; x: number; y: number; kind: ShotKind }
+  | { e: 'shot'; id: number; kind: ShotKind } | { e: 'pop'; x: number; y: number; kind: ShotKind; hero: HeroId }
   | { e: 'floor'; id: number; x: number } | { e: 'crack'; side: number } | { e: 'through'; side: number }
   | { e: 'ko'; id: number } | { e: 'time' } | { e: 'round' } | { e: 'go' } | { e: 'over' } | { e: 'beat'; id: number; n: number };
 
@@ -44,6 +46,8 @@ const act = (d: Do, m: MoveId | '' = '', dir = 0): Act => ({ do: d, t: 0, m, tou
 /** A super stands still when it begins, so it is asked sooner whether the button is still held. */
 const LONG = 3;
 const FLAT = 26, RISE = 12, INTRO = 80, KO = 130, THROUGH = 64, ROLL = 27, TECH = 9, BEAT = 11;
+/** What the button for specials does in the air, for those who have something for it. */
+const SKY = Object.fromEntries((Object.keys(KITS) as HeroId[]).map((h) => [h, (['f', 'd'] as const).find((m) => KITS[h][m].sky)])) as Record<HeroId, MoveId | undefined>;
 export const FINAL = BEATS.length * BEAT + 26;
 
 export class Sim {
@@ -105,6 +109,7 @@ export class Sim {
   private act(b: Body, on: boolean): void {
     const a = b.act, i = b.pad.now, st = STATS[b.hero], o = this.other(b);
     a.t++;
+    if (b.slow > 0) b.slow--;
     switch (a.do) {
       case 'free': {
         if (Math.abs(o.x - b.x) > 8) b.face = Math.sign(o.x - b.x);
@@ -116,7 +121,7 @@ export class Sim {
         if (b.pad.early.jump) { take(b.pad, 'jump'); this.begin(b, 'hop', '', i.x); break; }
         if (b.low) break;
         const ahead = i.x === b.face;
-        b.vx = i.x * (ahead ? (b.pad.run === i.x ? st.run : st.walk) : st.back);
+        b.vx = i.x * (b.slow ? 0.5 : 1) * (ahead ? (b.pad.run === i.x && !b.slow ? st.run : st.walk) : st.back);
         break;
       }
       // Down in the knees before a jump. Up and the special is a move of its own, however the two arrive.
@@ -128,7 +133,7 @@ export class Sim {
         break;
       case 'jump':
         if (a.t < 6 && this.up(b)) break;
-        if (take(b.pad, 'trick')) { if (b.hero === 'rabbit') { this.start(b, 'd'); b.act.t = 3; } else this.start(b, 'ah'); } else if (take(b.pad, 'heavy')) this.start(b, 'ah'); else if (take(b.pad, 'light')) this.start(b, 'al');
+        if (take(b.pad, 'trick')) { const m = SKY[b.hero]; this.start(b, m ?? 'ah'); if (m) b.act.t = 3; } else if (take(b.pad, 'heavy')) this.start(b, 'ah'); else if (take(b.pad, 'light')) this.start(b, 'al');
         break;
       case 'move': this.moving(b); break;
       case 'roll': b.vx = a.dir * (a.t < 20 ? 14 : 14 * (1 - (a.t - 20) / 7)); if (a.t >= ROLL) this.begin(b, 'free'); break;
@@ -198,7 +203,7 @@ export class Sim {
     const end = m.wait + m.live;
     if (t <= m.wait) { if (m.ready) b.vx = b.face * m.ready; else if (!air) b.vx *= 0.75; }
     if (t === m.wait) {
-      if (m.rise) { b.vy = m.rise; b.y = Math.max(1, b.y); }
+      if (m.rise) { b.vy = m.rise; b.y = Math.max(1, b.y); } else if (m.sky && air) b.vy = 7;
       if (m.shots && !m.each) for (const [n] of m.shots.entries()) this.shoot(b, n);
     }
     if (t > m.wait && t <= end) {
@@ -214,7 +219,7 @@ export class Sim {
   private shoot(b: Body, n: number): void {
     const m = b.act.m as MoveId, h = KITS[b.hero][m].shots![n];
     // The rain comes down over the other one, all else flies from the hand.
-    const x = h.kind === 'spam' ? this.other(b).x + (h.x - 550) * 0.42 : b.x + b.face * h.x;
+    const x = h.rain ? this.other(b).x + h.x : b.x + b.face * h.x;
     this.s.shots.push({ id: this.s.next++, by: b.side, kind: h.kind, hero: b.hero, m, n, x, y: b.y + h.y, vx: b.face * h.vx * (b.act.ex ? 1.3 : 1), vy: h.vy ?? 0, t: 0, hits: (h.hits ?? 1) + (b.act.ex ? 1 : 0), next: 0, ex: b.act.ex, lies: false });
     this.events.push({ e: 'shot', id: b.side, kind: h.kind });
   }
@@ -282,7 +287,7 @@ export class Sim {
   private fall(): void { for (const b of this.s.bodies) { b.act.t++; if (b.y > 0 || b.vy > 0) this.go(b); else b.vx = 0; } }
   private apart(): void {
     const [a, b] = this.s.bodies;
-    const soft = (c: Body) => ['roll', 'held', 'hold', 'flat', 'thrown'].includes(c.act.do) || (c.act.do === 'move' && c.act.m === 'd' && (c.hero === 'badger' || c.hero === 'rabbit'));
+    const soft = (c: Body) => ['roll', 'held', 'hold', 'flat', 'thrown'].includes(c.act.do) || (c.act.do === 'move' && !!this.move(c)!.soft);
     const dx = b.x - a.x, gap = Math.abs(dx);
     if (!soft(a) && !soft(b) && gap < HALF * 2 && Math.abs(a.y - b.y) < 150) {
       const by = (HALF * 2 - gap) / 2, way = dx === 0 ? (a.face || 1) : Math.sign(dx);
@@ -361,6 +366,7 @@ export class Sim {
   /** Only the damage and what is counted. */
   private wound(a: Body, b: Body, dmg: number, level: number, x: number, y: number, big: boolean): void {
     b.hits++;
+    dmg *= STATS[a.hero].hit;
     // Every further hit of a combo does less, but the great ones never fall below a good part of their worth.
     const real = dmg * Math.max(level >= 4 ? 0.5 : 0.25, 1 - (b.hits - 1) * 0.09);
     b.taken += real;
@@ -375,6 +381,9 @@ export class Sim {
     const st = STATS[b.hero], air = b.y > 0 || b.act.do === 'thrown';
     const had = b.air;
     this.wound(a, b, hit.dmg, level, x, y, !!hit.big);
+    if (hit.slow) b.slow = Math.max(b.slow, hit.slow);
+    if (hit.heal && a.hp > 0) a.hp = Math.min(STATS[a.hero].hp, a.hp + hit.dmg * hit.heal);
+    if (hit.steal) { const t = this.team(b), got = Math.min(t.power, hit.steal); t.power -= got; this.charge(a, got); }
     const push = hit.push / st.heavy, wall = b.x <= WALL + 4 || b.x >= RING - WALL - 4;
     const keep = { hits: b.hits, taken: b.taken };
     b.from = a.side;
@@ -416,23 +425,28 @@ export class Sim {
         f.x += f.vx; f.y += f.vy; f.vy -= h.fall ?? 0;
         if (h.back && f.t === h.back) f.vx = -f.vx;
       }
-      if (h.fall && f.y < h.h / 2) { if (h.lies) { f.lies = true; f.y = h.h / 2; f.vx = f.vy = 0; } else if (f.t > 6) { f.hits = 0; this.events.push({ e: 'pop', x: f.x, y: 30, kind: f.kind }); } }
-      if (f.kind === 'spam' && f.y < 40) { f.hits = 0; this.events.push({ e: 'pop', x: f.x, y: 40, kind: f.kind }); }
+      if (h.fall && f.y < h.h / 2) { if (h.lies) { f.lies = true; f.y = h.h / 2; f.vx = f.vy = 0; } else if (f.t > 6) { f.hits = 0; this.events.push({ e: 'pop', x: f.x, y: 30, kind: f.kind, hero: f.hero }); } }
+      if (h.rain && f.y < 40) { f.hits = 0; this.events.push({ e: 'pop', x: f.x, y: 40, kind: f.kind, hero: f.hero }); }
       if (f.t > h.life || f.x < -80 || f.x > RING + 80) f.hits = 0;
       const b = s.bodies[1 - f.by], a = s.bodies[f.by];
       if (f.hits > 0 && f.t >= f.next && !this.safe(b) && Math.abs(b.x - f.x) < HALF + h.w / 2 && b.y < f.y + h.h / 2 && b.y + this.high(b) > f.y - h.h / 2) {
         // The hit goes the way the shot flies.
-        const face = a.face; a.face = f.lies || !f.vx || f.kind === 'spam' ? Math.sign(b.x - a.x) || face : Math.sign(f.vx);
+        const face = a.face; a.face = f.lies || !f.vx || h.rain ? Math.sign(b.x - a.x) || face : Math.sign(f.vx);
         const from = f.vx ? b.x - Math.sign(f.vx) * 50 : a.x;
         const did = this.meet(a, b, { ...h, dmg: h.dmg * (f.ex ? 1.15 : 1) }, f.m === 'super' ? 4 : 3, (f.x + b.x) / 2, f.y, from);
         a.face = face;
         if (did && a.act.do === 'move' && a.act.m === f.m) a.act.touch = Math.max(a.act.touch, did);
         f.hits--; f.next = f.t + 12;
-        if (f.hits <= 0) this.events.push({ e: 'pop', x: f.x, y: f.y, kind: f.kind });
+        if (f.hits <= 0) this.events.push({ e: 'pop', x: f.x, y: f.y, kind: f.kind, hero: f.hero });
       }
     }
     // Two that meet are both gone. The rain is not stopped by anything.
-    for (const f of s.shots) for (const g of s.shots) if (f.by === 0 && g.by === 1 && f.hits > 0 && g.hits > 0 && f.kind !== 'spam' && g.kind !== 'spam' && Math.abs(f.x - g.x) < 100 && Math.abs(f.y - g.y) < 100) { f.hits--; g.hits--; f.next = f.t + 12; g.next = g.t + 12; this.events.push({ e: 'pop', x: (f.x + g.x) / 2, y: (f.y + g.y) / 2, kind: f.kind }); }
+    for (const f of s.shots) for (const g of s.shots) {
+      const p = KITS[f.hero][f.m].shots![f.n], q = KITS[g.hero][g.m].shots![g.n];
+      if (f.by !== 0 || g.by !== 1 || f.hits <= 0 || g.hits <= 0 || p.rain || q.rain || Math.abs(f.x - g.x) > (p.w + q.w) / 2 || Math.abs(f.y - g.y) > (p.h + q.h) / 2) continue;
+      f.hits--; g.hits--; f.next = f.t + 12; g.next = g.t + 12;
+      this.events.push({ e: 'pop', x: (f.x + g.x) / 2, y: (f.y + g.y) / 2, kind: f.kind, hero: f.hero });
+    }
     s.shots = s.shots.filter((f) => f.hits > 0);
   }
 
@@ -505,5 +519,5 @@ export class Sim {
 }
 
 export function fresh(side: 0 | 1, hero: HeroId): Body {
-  return { side, hero, x: RING / 2 + (side ? 260 : -260), y: 0, vx: 0, vy: 0, face: side ? -1 : 1, hp: STATS[hero].hp, act: act('free'), stun: 0, low: false, pad: newPad(), mind: newMind(), hits: 0, taken: 0, air: 0, safe: false, from: 0, armor: 0, gut: false };
+  return { side, hero, x: RING / 2 + (side ? 260 : -260), y: 0, vx: 0, vy: 0, face: side ? -1 : 1, hp: STATS[hero].hp, slow: 0, act: act('free'), stun: 0, low: false, pad: newPad(), mind: newMind(), hits: 0, taken: 0, air: 0, safe: false, from: 0, armor: 0, gut: false };
 }
