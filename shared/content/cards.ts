@@ -32,3 +32,14 @@ export function cardFace(sign: string, suit: number, name: string, picture: (h: 
   if (COURT[sign]) { const i = new Image(); i.src = picture(COURT[sign]); i.alt = ''; i.draggable = false; e.append(i); } else e.append(pip(suit, 'pip'));
   return e;
 }
+/** A joker: our badger, in colour or grey. */
+export function jokerFace(colour: boolean, name: string, picture: (h: HeroId) => string, button = false): HTMLElement {
+  const e = document.createElement(button ? 'button' : 'span'), b = document.createElement('b'), i = new Image();
+  e.className = `card joker ${colour ? 'red' : 'grey'}`;
+  if (!button) e.setAttribute('role', 'img');
+  e.setAttribute('aria-label', name);
+  b.textContent = 'JOKER';
+  i.src = picture('badger'); i.alt = ''; i.draggable = false;
+  e.append(b, i);
+  return e;
+}
