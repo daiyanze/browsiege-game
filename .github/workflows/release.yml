@@ -1,5 +1,5 @@
 # Releases the game when a new version reaches main: tags it here, and opens the release page with the
-# files in the public repository. A pull request that changes the version is built and checked, not released.
+# files in the public repository and the same page here. A pull request that changes the version is built and checked, not released.
 # It leaves the files as an artifact, to be tried first. A merge that leaves the version alone releases nothing. Everything it does is in tools/release.mjs.
 name: release
 on:
@@ -75,3 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      # Also when this version was out before: then only what is missing here is made good.
+      - if: github.ref == 'refs/heads/main'
+        run: bun tools/release.mjs copy
+        env: { GH_TOKEN: '${{ github.token }}' }
