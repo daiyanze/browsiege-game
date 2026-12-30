@@ -20,11 +20,22 @@ export class Scenery {
   private houses: Shapes[] = [];
   /** How many floors of each are shown, and how many of them have their ceiling. */
   private shown: number[] = [];
+  /** How many floors each had when it was last looked at. */
+  private tall: number[] = [];
   private world!: World;
   /** Upright things are drawn lower from above, so that they hide less. */
   private k = 1;
 
+  /**
+   * Shadows of the whole map are drawn anew all at once, which takes longer than the rest of a picture. In a fight some
+   * wall loses a piece every second, so that has to wait until it is worth it: a floor that came down, or many pieces.
+   */
+  private shades: () => void;
+  private stale = { n: 0, since: 0, last: 0, fell: false };
+
   constructor(private stage: Stage, private small: boolean) {
+    this.shades = stage.shadowsChanged.bind(stage);
+    stage.shadowsChanged = () => { this.stale.n++; };
     let seed = 7;
     const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647, add = (key: string, make: () => HTMLCanvasElement): void => { this.spots.set(key, this.atlas.add(make())); };
     // Every size there can be, once and for all matches. The highest first, so that rows are filled well.
@@ -53,6 +64,7 @@ export class Scenery {
     this.houses = world.houses.map(() => new Shapes(this.stage, this.atlas));
     this.shown = world.houses.map((h) => h.floors);
     this.first = [...this.shown];
+    this.tall = [...this.shown];
     world.houses.forEach((_, i) => this.build(i));
     this.scatter();
     this.stretch(this.k);
@@ -64,21 +76,31 @@ export class Scenery {
     this.sea.at(W / 2, WATER * k, H / 2);
     this.beyond.at(W / 2, (WATER - 0.8) * k, H / 2);
     for (const s of [this.rim, this.things, ...this.houses]) s.stretch(k);
+    this.stale = { n: 0, since: 0, last: this.stale.last, fell: false };
+    this.shades();
   }
 
   /** Follows what broke, a few houses for each picture. With `cut`, says how many floors of a house may be seen. */
-  follow(cut: ((h: House) => number) | null): void {
+  follow(cut: ((h: House) => number) | null, clock: number): void {
     const { world } = this;
     if (world.dirtyPieces) { world.dirtyPieces = false; this.scatter(); }
     let n = 0;
     world.houses.forEach((h, i) => {
       const show = cut ? Math.min(h.floors, cut(h)) : h.floors;
       if (show === this.shown[i] && !world.dirty.has(i)) return;
-      if (++n > 3) return;
+      // One a picture, or two that fall together would be felt.
+      if (++n > (cut ? 3 : 1)) return;
+      if (world.dirty.has(i) && h.floors < this.tall[i]) { this.tall[i] = h.floors; this.stale.fell = true; }
       world.dirty.delete(i);
       this.shown[i] = show;
       this.build(i);
     });
+    const { stale } = this;
+    if (!stale.n) return;
+    stale.since ||= clock;
+    if (clock - stale.last < 1 || !(stale.fell || (stale.n >= 24 && clock - stale.since > 3) || clock - stale.since > 12)) return;
+    this.stale = { n: 0, since: 0, last: clock, fell: false };
+    this.shades();
   }
 
   private scatter(): void {
