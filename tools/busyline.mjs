@@ -1,5 +1,5 @@
 // Plays whole matches of "占线" among the computer's players and says how they went.
-//   node tools/busyline.mjs [matches] [people per team] [short|middle|long] [above|eyes] [walk]
+//   bun tools/busyline.mjs [matches] [people per team] [short|middle|long] [above|eyes] [walk]
 //   FROM=10 starts with the tenth match, to play several lots at once
 import { build } from 'esbuild';
 import { from, tell } from './auto/tell.mjs';

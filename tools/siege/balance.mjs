@@ -1,5 +1,5 @@
 // Plays the levels with every style and many careless players, and says how it ends.
-// node tools/siege/balance.mjs [level 1..9, 0 = all] [careless rounds] [health of the foes, 1 = as it is]
+// bun tools/siege/balance.mjs [level 1..9, 0 = all] [careless rounds] [health of the foes, 1 = as it is]
 import { build } from 'esbuild';
 import { from, tell } from '../auto/tell.mjs';
 const res = await build({ stdin: { contents: "export * from './src/siege/sim';export * from './src/siege/bots';export * from './src/siege/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });

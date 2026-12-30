@@ -1,5 +1,5 @@
 // Art packs in the real extension: import, switch while playing, delete, and refuse bad files.
-// Needs dist-test/ (node build.mjs --test) and dist-packs/ (node make-packs.mjs).
+// Needs dist-test/ (bun build.mjs --test) and dist-packs/ (bun make-packs.mjs).
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';

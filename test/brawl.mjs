@@ -1,5 +1,5 @@
 // The brawl: the rules on their own, then the page with a keyboard and on emulated phones.
-// Needs `node build.mjs --brawl` first. `rules`, `keys`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --brawl` first. `rules`, `keys`, `touch` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -32,7 +32,7 @@ figure{margin:22px 0 0}figcaption{font-weight:600;margin-bottom:6px}.row{display
 </style></head><body><main>
 <h1>电脑自动对打报告</h1><p class="soft">${esc(at.toLocaleString('zh-CN'))}，${long ? '仔细跑' : '快速跑'}，用了 ${Math.floor(secs / 60)} 分 ${secs % 60} 秒。全由电脑玩，不代表真人；“偏了”是值得看一眼，不一定是错。</p>
 <div class="all"><table><tr><th></th><th>游戏</th><th>正常</th><th>看不准</th><th>偏了</th><th>坏了</th></tr>${games.map((g) => `<tr><td class="tagged">${tag(worst(g))}</td><td><a href="#${g.id}">${esc(g.name)}</a></td>${['ok', 'unsure', 'off', 'bad'].map((s) => `<td class="num">${count(g, s) || ''}</td>`).join('')}</tr>`).join('')}</table></div>
-${games.map((g) => `<section id="${g.id}"><header><h2>${esc(g.name)}</h2>${tag(worst(g))}<span class="soft">npm run auto -- ${g.id}</span></header>
+${games.map((g) => `<section id="${g.id}"><header><h2>${esc(g.name)}</h2>${tag(worst(g))}<span class="soft">bun run auto ${g.id}</span></header>
 <table><tr><th></th><th>检查</th><th>结果</th><th class="want">算正常</th></tr>${['bad', 'off', 'unsure', 'ok'].flatMap((s) => g.checks.filter((c) => c.state === s)).map((c) => `<tr><td class="tagged">${tag(c.state)}</td><td>${esc(c.name)}${c.note ? `<div class="soft">${esc(c.note)}</div>` : ''}</td><td class="num">${c.got.includes('\n') ? `<pre>${esc(c.got)}</pre>` : esc(c.got)}</td><td class="want">${esc(c.want)}</td></tr>`).join('')}</table>
 ${g.facts.length ? `<dl>${g.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${g.charts.map(chart).join('')}</section>`).join('\n')}
 </main></body></html>

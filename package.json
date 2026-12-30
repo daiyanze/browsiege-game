@@ -1,15 +1,14 @@
 {
   "name": "browsiege",
   "version": "0.20.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "packageManager": "bun@1.4.5",
   "scripts": {
-    "auto": "node tools/auto/run.mjs",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "bun build.mjs",
+    "auto": "bun tools/auto/run.mjs",
+    "typecheck": "bunx tsc --noEmit",
+    "package": "bun tools/package.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "devDependencies": {
     "@types/chrome": "^0.3.10",
     "esbuild": "^0.28.2",

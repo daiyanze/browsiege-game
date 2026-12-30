@@ -1,5 +1,5 @@
 // Turns the drawings in shapes.mjs into the pixel frames under assets/heroes.
-//   node tools/heroes/draw.mjs [folder for a contact sheet] [--moves | --fight]
+//   bun tools/heroes/draw.mjs [folder for a contact sheet] [--moves | --fight]
 // Needs Playwright, like the tests. The frames are kept in the repository, so a build doesn't.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';

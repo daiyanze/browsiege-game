@@ -1,5 +1,5 @@
 // The patiences: the rules and the solver on their own, then the page.
-// Needs `node build.mjs --patience` first. `rules`, `mouse`, `win`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
+// Needs `bun build.mjs --patience` first. `rules`, `mouse`, `win`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

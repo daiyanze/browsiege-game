@@ -1,6 +1,6 @@
 // Plays the missions of the open world on made-up addresses, each of which has missions of its own.
-// node tools/city/balance.mjs [addresses] [article|tilt|random|all]
-// It needs Chrome, and the builds: node build.mjs --test && node test/make-fixtures.mjs. It is no measure of real people.
+// bun tools/city/balance.mjs [addresses] [article|tilt|random|all]
+// It needs Chrome, and the builds: bun build.mjs --test && bun test/make-fixtures.mjs. It is no measure of real people.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

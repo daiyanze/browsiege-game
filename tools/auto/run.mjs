@@ -1,8 +1,8 @@
 // Lets the computer play every game many times, and writes a report on how fair and how sound they are.
-//   npm run auto                    all games, a few minutes
-//   npm run auto -- poker brawl     only these
-//   npm run auto -- --long          many more rounds, and every animal by itself
-//   npm run auto -- --list          the names of the games
+//   bun run auto                    all games, a few minutes
+//   bun run auto poker brawl     only these
+//   bun run auto --long          many more rounds, and every animal by itself
+//   bun run auto --list          the names of the games
 // More: --cores=2 to keep the computer free, --no-open to leave the report closed.
 // The report is test/out/auto/index.html. It ends with 1 only if something is broken: a round that never ends,
 // an error on a page, a script that fails. Something out of balance is told, not treated as a failure.
