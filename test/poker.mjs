@@ -265,6 +265,13 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     check('the menu stops the game and knows the others', (await now(page)).paused && (await page.locator('#notes tr').count()) === 7 && /33%/.test(await page.textContent('#notes')));
     await page.click('#m-help'); await page.click('#m-back');
     check('the helper can be switched off', !(await page.isVisible('#help')));
+    await page.click('#pause'); await page.click('#m-rules');
+    check('the rules say who plays how', (await page.locator('#list .foe img').count()) === 5);
+    await page.click('#close'); await page.click('#m-back');
+    const drawn = await page.evaluate(() => Array.from({ length: 60 }, () => { poker.begin(); return JSON.parse(localStorage.getItem('poker')).table.who.slice(1); }));
+    const came = new Set(drawn.flat().map((w) => w.hero));
+    check('every game has five others by chance, each with its own way', drawn.every((w) => new Set(w.map((x) => x.hero)).size === 5 && new Set(w.map((x) => x.style)).size === 5) && !came.has('badger') && came.size > 30 && new Set(drawn.map((w) => w.find((x) => x.style === 'rock').hero)).size > 15, `${came.size}`);
+    await stage(page, FULL, FLOP);
     await page.click('#pause'); await page.click('#m-help'); await page.click('#m-quit');
     const was = await page.evaluate(() => JSON.parse(localStorage.getItem('poker')).table.s.hole.join());
     await page.reload();

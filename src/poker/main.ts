@@ -18,8 +18,6 @@ const PACE = { act: 0.8, fold: 0.5, street: 0.9, end: 2.6, shown: 6 };
 const HURRY = 0.4;
 /** Seconds to hold for everything, and seconds that a button asks whether I am sure. */
 const HOLD = 0.7, SURE = 3;
-/** Who plays how. The second takes the seat when I am the first myself. */
-const PLAYERS: Record<StyleId, [HeroId, HeroId]> = { rock: ['turtle', 'snail'], hunter: ['shark', 'croc'], caller: ['pig', 'capybara'], liar: ['fox', 'opossum'], reader: ['octopus', 'owl'] };
 
 // ---- what is kept ---------------------------------------------------------------------------------
 const last = kept('poker');
@@ -371,10 +369,15 @@ function dealt(): void {
   wait = 0.9;
 }
 function sit(g: Game, names: Table['who'], l: number): void { sound.wake(); game = g; who = names; skill = l; show('game'); }
+function shuffled<X>(all: X[]): X[] {
+  const a = [...all];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
-  const others = (Object.keys(PLAYERS) as StyleId[]).map((style) => ({ style, hero: PLAYERS[style].find((h) => h !== hero)! }));
-  for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
-  sit(Game.start(seed), [{ hero, style: '' }, ...others], level);
+  // Anybody can come, each with one of the ways to play, and nobody twice.
+  const others = shuffled(CAST.filter((h) => h !== hero)), ways = shuffled(Object.keys(STYLES) as StyleId[]);
+  sit(Game.start(seed), [{ hero, style: '' }, ...ways.map((style, i) => ({ hero: others[i], style }))], level);
   dealt();
 }
 function resume(): void {
@@ -429,7 +432,10 @@ function talk(): void {
   order.append(grid);
   order.classList.add('all');
   const foes = el('article', 'all');
-  foes.append(el('h3', '', T.table), ...(Object.keys(PLAYERS) as StyleId[]).map((st) => { const d = el('div', 'foe'), h = PLAYERS[st].find((x) => x !== hero)!, p = el('p'); p.append(el('b', '', T.name(h)), ` ${T.styles[st]}`); d.append(pic(h), p); return d; }));
+  // Who plays how is only known at the table. Before that, the ways alone.
+  const foe = (st: StyleId, h?: HeroId) => { const d = el('div', 'foe'), p = el('p', '', T.styles[st]); if (h) { p.prepend(el('b', '', T.name(h)), ' '); d.append(pic(h)); } d.append(p); return d; };
+  if (paused) foes.append(el('h3', '', T.table), ...who.slice(1).map((w) => foe(w.style as StyleId, w.hero)));
+  else foes.append(el('h3', '', T.foes), el('p', '', T.anyone), ...(Object.keys(STYLES) as StyleId[]).map((st) => foe(st)));
   $('list').append(foes);
   choices();
   $('view').setAttribute('aria-label', T.view);

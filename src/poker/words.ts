@@ -32,7 +32,7 @@ const zh = {
   styles: {
     rock: '只玩好牌，很少加注。它一加注就该小心。', hunter: '玩得少，一进来就猛加。拿到真牌再接。', caller: '什么都想跟，舍不得弃。别诈它，有牌就多下。', liar: '经常诈唬。中等的牌也值得跟到底。', reader: '记得你怎么打，会跟着变。你也要变。',
   } as Record<StyleId, string>,
-  table: '这一桌的对手',
+  table: '这一桌的对手', foes: '五种打法', anyone: '每局随机来五只动物，一只一种打法。开局后在菜单的规则里看谁是哪种。',
   book: [
     { head: '目标', text: '每人 2,000 块 Cookie 开局，输光就离桌，最后剩下的人赢。Cookie 只在这一局里有用，不能买，也不能换钱。' },
     { head: '一手牌', text: '每人两张底牌，只有自己看得见。桌上先翻三张，再翻一张，再翻一张。每翻一次，大家轮流下注一次。' },
@@ -67,7 +67,7 @@ const en: Words = {
   styles: {
     rock: 'Plays good cards only and seldom raises. When it does, take care.', hunter: 'Plays few hands, but hard. Meet it with a real hand.', caller: 'Calls anything and hates to fold. Do not bluff it. Bet your good hands big.', liar: 'Bluffs a lot. A middling hand may be worth a call.', reader: 'Remembers how you play and adapts. So should you.',
   },
-  table: 'At this table',
+  table: 'At this table', foes: 'Five ways to play', anyone: 'Every game brings five animals at random, each with its own way to play. Once it has begun, the rules in the menu say who is who.',
   book: [
     { head: 'The goal', text: 'Everybody starts with 2,000 cookies and leaves when they are gone. The last one at the table wins. Cookies only count in this game. They cannot be bought or turned into money.' },
     { head: 'A hand', text: 'Everybody gets two cards that only they can see. Three cards are turned up on the table, then one more, then the last. There is a round of betting before the first and after each of these.' },
@@ -101,7 +101,7 @@ const fr: Words = {
   styles: {
     rock: 'Ne joue que les bonnes cartes et relance rarement. S’il relance, méfiance.', hunter: 'Joue peu de mains, mais très fort. Attendez une vraie main.', caller: 'Suit tout et déteste passer. Ne bluffez pas, misez gros avec vos bonnes mains.', liar: 'Bluffe souvent. Une main moyenne mérite parfois de suivre.', reader: 'Retient votre façon de jouer et s’adapte. Faites de même.',
   },
-  table: 'À cette table',
+  table: 'À cette table', foes: 'Cinq façons de jouer', anyone: 'Chaque partie réunit cinq animaux au hasard, chacun avec sa façon de jouer. Une fois la partie lancée, les règles du menu disent qui joue comment.',
   book: [
     { head: 'Le but', text: 'Chacun commence avec 2 000 cookies et quitte la table quand il n’en a plus. Le dernier gagne. Les cookies ne comptent que dans cette partie. On ne peut ni les acheter ni les échanger contre de l’argent.' },
     { head: 'Une main', text: 'Chacun reçoit deux cartes qu’il est seul à voir. On retourne trois cartes sur la table, puis une, puis la dernière. On mise avant les premières et après chaque étape.' },
@@ -135,7 +135,7 @@ const de: Words = {
   styles: {
     rock: 'Spielt nur gute Karten und erhöht selten. Wenn doch, sei vorsichtig.', hunter: 'Spielt wenige Hände, aber hart. Halte mit einem echten Blatt dagegen.', caller: 'Geht bei allem mit und steigt ungern aus. Nicht bluffen, mit guten Karten hoch setzen.', liar: 'Blufft oft. Auch ein mittleres Blatt kann reichen.', reader: 'Merkt sich, wie du spielst, und passt sich an. Mach es genauso.',
   },
-  table: 'An diesem Tisch',
+  table: 'An diesem Tisch', foes: 'Fünf Spielweisen', anyone: 'In jedem Spiel kommen fünf zufällige Tiere, jedes mit eigener Spielweise. Sobald es läuft, steht in den Regeln im Menü, wer wie spielt.',
   book: [
     { head: 'Das Ziel', text: 'Alle beginnen mit 2.000 Cookies und gehen, wenn sie keine mehr haben. Wer übrig bleibt, gewinnt. Cookies zählen nur in diesem Spiel. Man kann sie nicht kaufen und nicht zu Geld machen.' },
     { head: 'Eine Hand', text: 'Jeder bekommt zwei Karten, die nur er sieht. Auf dem Tisch werden drei Karten aufgedeckt, dann eine, dann die letzte. Gesetzt wird vor den ersten und nach jedem Aufdecken.' },
@@ -169,7 +169,7 @@ const pt: Words = {
   styles: {
     rock: 'Só joga cartas boas e raramente aumenta. Quando aumenta, cuidado.', hunter: 'Joga poucas mãos, mas com força. Enfrente com uma mão de verdade.', caller: 'Paga tudo e odeia desistir. Não blefe, aposte alto com mãos boas.', liar: 'Blefa muito. Uma mão média pode valer a pena.', reader: 'Lembra como você joga e se adapta. Faça o mesmo.',
   },
-  table: 'Nesta mesa',
+  table: 'Nesta mesa', foes: 'Cinco jeitos de jogar', anyone: 'Cada partida traz cinco animais ao acaso, cada um com seu jeito de jogar. Depois de começar, as regras no menu dizem quem joga como.',
   book: [
     { head: 'O objetivo', text: 'Todos começam com 2.000 cookies e saem quando eles acabam. Quem sobra vence. Os cookies só valem nesta partida. Não dá para comprar nem trocar por dinheiro.' },
     { head: 'Uma mão', text: 'Cada um recebe duas cartas que só ele vê. Três cartas são abertas na mesa, depois mais uma, depois a última. Há apostas antes das primeiras e depois de cada abertura.' },

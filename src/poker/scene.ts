@@ -262,7 +262,7 @@ export class Scene {
   readonly inside = [0, 0, 0, 0, 0, 0];
   /** Puts everybody at the edge of the table, as it is seen now: --y, where the body of one beside it ends, is in hundredths of the whole. */
   private arrange(): void {
-    const W = this.root.clientWidth, H = this.root.clientHeight, f = this.box('#felt'), body = this.box('#s3 .body'), key = [W, H, f.x, f.y, f.w, f.h, body.h, this.look.tilt].join();
+    const W = this.root.clientWidth, H = this.root.clientHeight, f = this.box('#felt'), body = this.box('#s3 .body'), key = [W, H, f.x, f.y, f.w, f.h, body.h, this.look.tilt, ...[1, 2, 4, 5].map((p) => document.querySelector<HTMLElement>(`#s${p} .who`)?.offsetWidth)].join();
     if (!W || !body.h || key === this.round) return;
     this.round = key;
     const css = getComputedStyle(this.root.querySelector('#felt')!), rim = parseFloat(css.borderTopWidth), t = TableArt.fit(f, parseFloat(css.borderTopLeftRadius), rim, +this.look.tilt);
