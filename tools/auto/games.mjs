@@ -251,7 +251,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'maximize', name: '最大化',
+    id: 'maximize', name: '最大化', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/maximize/tools/balance', n: long ? 16000 : 4000, lot: 1000, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/maximize/tools/balance', n: long ? 8000 : 2000, lot: 1000, args: (n) => [n, 1, 0] },
