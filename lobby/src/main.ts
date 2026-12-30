@@ -197,11 +197,10 @@ const KIN: Record<string, () => void> = {
   lang: () => { show(); void said().then((w) => hall?.say(w)); },
   music: () => volumes(prefs.sound, prefs.music), sound: () => { volumes(prefs.sound, prefs.music); sing('pick'); },
   look: () => hall?.tune(tuned()), zoom: () => hall?.tune(tuned()), calm: () => hall?.tune(tuned()),
-  // Shadows are part of how the hall is built.
-  shadows: () => { if (hall) void build(true); }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
+  shadows: () => hall?.tune(tuned()), fps: () => { $('fps').hidden = !prefs.fps; }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
 };
 const set = new Settings(pad, {
-  changed(what) { if (what === 'all') { for (const k of ['music', 'keys', 'pads', 'look', 'tags', 'map', 'shadows']) KIN[k](); looks(); } else KIN[what]?.(); hint(); },
+  changed(what) { if (what === 'all') { for (const k of ['music', 'keys', 'pads', 'look', 'tags', 'map', 'fps']) KIN[k](); looks(); } else KIN[what]?.(); hint(); },
   name: () => nameField(document.createElement('span')), tints: () => tintRow(document.createElement('span')), beast, say: toast,
 });
 function settings(): void {
@@ -579,7 +578,9 @@ const step = (time: number): void => {
     return;
   }
   requestAnimationFrame(step);
-  const dt = Math.min(0.1, (time - then) / 1000);
+  gap = time - then;
+  const dt = Math.min(0.1, gap / 1000);
+  counted(time);
   then = time;
   if (company && hall) company.walk({ x: hall.me.x, z: hall.me.z, y: hall.me.y, way: hall.me.way, moves: hall.me.moves && strolls() });
   pad.read();
@@ -598,9 +599,17 @@ const step = (time: number): void => {
   const way = nudges.read(dt);
   if (way) move(way);
 };
-/** The hall behind the title. It needs no more than half of the pictures, and with less motion hardly any. */
+/** The hall behind the title. With less motion it hardly needs a picture. */
 let rest = 0;
-function backdrop(dt: number): void { rest += dt; if (rest < (prefs.calm ? 0.6 : 0.03)) return; hall!.draw(Math.min(0.1, rest)); rest = 0; }
+function backdrop(dt: number): void { rest += dt; if (prefs.calm && rest < 0.6) return; hall!.draw(Math.min(0.1, rest)); rest = 0; hall!.pace(gap); }
+/** How long the last picture was there, and how many came in the last second. */
+let gap = 0, count = 0, since = 0;
+function counted(time: number): void {
+  count++;
+  if (time - since < 1000) return;
+  if (prefs.fps) $('fps').textContent = `${Math.round((count * 1000) / (time - since))} FPS`;
+  count = 0; since = time;
+}
 
 // ---- the hall one walks through ------------------------------------------------------------------
 type Do = Does | 'menu';
@@ -794,6 +803,7 @@ function stroll(dt: number): void {
   if (all) { came = 'hallway'; return list('games'); }
   if (act) return play();
   h.draw(drawn++ ? dt : 0.016);
+  if (drawn > 20) h.pace(gap);
   mapped(dt);
   for (const at of h.heads()) { const e = heads.get(at.id); if (e) e.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-100%)`; }
 }
@@ -802,6 +812,7 @@ volumes(prefs.sound, prefs.music);
 const others = Object.keys(CAST).filter((id) => id !== prefs.hero).sort(() => Math.random() - 0.5);
 crowd(document.querySelector('#solo .row')!, [prefs.hero]); crowd(document.querySelector('#multi .row')!, others.slice(0, 4));
 fresh.set($('solo'), () => crowd(document.querySelector('#solo .row')!, [prefs.hero]));
+$('fps').hidden = !prefs.fps;
 sort('all');
 show();
 go('title');

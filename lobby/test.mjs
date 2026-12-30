@@ -367,6 +367,33 @@ if (part('walk')) {
     check('the hall is the same each time', await way() === steps);
     await page.context().close();
   });
+  walks.push(async () => { // Smooth rather than sharp.
+    const { page } = await open(WIDE, 'fr-FR', undefined, { to: 'title' });
+    await ready(page);
+    const r = await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0;
+      const h = window.__hall, wide = () => document.getElementById('view').width, feed = (ms, n = 50) => { for (let i = 0; i < n; i++) h.pace(ms); return wide(); };
+      h.tune({ ...h.how, sharp: 0 }); const full = wide(), fine = feed(16.7), hitch = (h.pace(150), feed(16.7, 49));
+      // A slow card gets less to paint until it keeps up.
+      const less = feed(24), more = feed(19), held = feed(16.7);
+      // Where that does not help it stays sharp.
+      h.tune({ ...h.how }); for (let i = 0; i < 8; i++) feed(33.3);
+      const saver = wide(); h.tune({ ...h.how, sharp: 1 }); const high = wide(); feed(40);
+      // However large the window is, and however fine the screen.
+      Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true }); h.tune({ ...h.how, sharp: 0 }); h.size(1920, 1080);
+      const c = document.getElementById('view');
+      return { fine: fine === full && hitch === full, slow: less < full && more < less && held === more, saver: saver === full, high: high === full, most: c.width * c.height };
+    });
+    check('the hall is painted less sharp when it is slow, and only if that helps', r.fine && r.slow && r.saver && r.high && r.most > 3e6 && r.most < 3.3e6, JSON.stringify(r));
+    await page.context().close();
+  });
+  walks.push(async () => { // The frame rate, for whoever wants to see it.
+    const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
+    const off = await page.locator('#fps').isHidden();
+    await press(page, '#cog', '#tabs > :nth-child(4)'); await page.locator('[data-set=fps] button').last().click(); await press(page, '#done');
+    check('the frame rate shows when it is asked for', off && await page.waitForFunction(() => /^\d+ FPS$/.test(document.getElementById('fps').innerText), null, { timeout: 4000 }).then(() => true, () => false));
+    await page.context().close();
+  });
   walks.push(async () => { // Everywhere.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     // Every place can be reached on foot from the door, and nobody ends up inside of something.

@@ -7,13 +7,18 @@ import { ATRIUM, CHAIRS, D, EAST, MID, PLACES, RAILS, STAIRS, TERRACE, UP, VACAN
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
 type V = [number, number, number];
+/** Remembers its faces, for the shadow that they throw. */
+class Solids extends Shapes {
+  readonly faces: number[][][] = [];
+  override face(a: number[], b: number[], c: number[], d: number[], normal: number[], side: string | Spot): void { this.faces.push([a, b, c, d]); super.face(a, b, c, d, normal, side); }
+}
 
 export class Room {
   readonly signs: Atlas;
   readonly pics = {} as Record<string, Spot>;
   readonly names: Record<string, Spot> = {};
   readonly covers: Record<string, Spot> = {};
-  private lit: Shapes;
+  private lit: Solids;
   /** What shines by itself. */
   private lamp: Shapes;
   /** Where little lights run along the signs. */
@@ -34,7 +39,7 @@ export class Room {
     add('scores', scores);
     add('coin', art.coin()); add('cookie', art.cookie());
     add('tel', art.words('…', 90, 60, 80, '#fff', '#c2303c'));
-    this.lit = new Shapes(stage, s);
+    this.lit = new Solids(stage, s, false);
     this.lamp = new Shapes(stage, s, false, { lit: false });
     this.shell();
     for (const p of PLACES) { this.sign(p); PROPS[p.id]?.(this.at(p)); }
@@ -45,6 +50,29 @@ export class Room {
   /** In another language. */
   say(signs: Record<string, Sign>): void {
     for (const [id, q] of Object.entries(signs)) { this.signs.swap(this.names[id], art.nameSign(q.name, q.paint, q.ink)); if (this.covers[id]) this.signs.swap(this.covers[id], this.cover(q)); }
+  }
+
+  /**
+   * The shadow of everything on the floor, as a picture of `px` to the unit. Nothing here moves and the light stays, so it is
+   * painted on the floor once, and the graphics card has none to look up: that was a third of its work.
+   */
+  shadow(px: number, [sx, sy, sz]: V): HTMLCanvasElement {
+    const { faces } = this.lit;
+    return art.canvas(W * px, D * px, (g) => {
+      for (const [z, d, floor] of [[0, TERRACE, UP], [TERRACE, D - TERRACE, 0]]) {
+        g.save(); g.beginPath(); g.rect(0, z * px, W * px, d * px); g.clip(); g.beginPath();
+        for (const f of faces) {
+          if (f.every((p) => p[1] <= floor + 0.02)) continue;
+          const at = f.map(([x, y, w]) => { const up = Math.max(0, y - floor); return [(x - (sx / sy) * up) * px, (w - (sz / sy) * up) * px]; });
+          // All of them turn the same way, or two that overlap would leave a hole.
+          let turn = 0; at.forEach(([x, y], i) => { const [u, v] = at[(i + 1) % 4]; turn += x * v - u * y; });
+          if (Math.abs(turn) < 0.5) continue;
+          if (turn < 0) at.reverse();
+          at.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+        }
+        g.fillStyle = '#c3c3d2'; g.fill(); g.restore();
+      }
+    });
   }
 
   /** What the scoreboard shows now. */

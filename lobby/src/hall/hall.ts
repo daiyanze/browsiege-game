@@ -13,6 +13,10 @@ const USUAL = 8.6;
 /** A jump takes one 2.3 high: over everything one can sit at or on, and over the rail of the terrace. */
 const LEAP = 10.4, FALL = 23.5;
 const TILT = 0.8;
+/** Where the light comes from. */
+const SUN: [number, number, number] = [-13, 30, 17];
+/** More of them than this no eye can tell apart here, but every graphics card has to paint them: about one and a half to a point of a laptop. */
+const PIXELS = 3.2e6;
 /** Which way one looks: to the camera, to the right, away, to the left. */
 type Way = 0 | 1 | 2 | 3;
 interface Body { x: number; z: number; /** How high the feet are, where that is not just the floor. */ y?: number; way: Way; step: number; moves: boolean }
@@ -95,17 +99,17 @@ export class Hall {
   private readonly px: number;
 
   /** `cast` is the sheet of all animals, `row` that of the player. Throws where there is no WebGL. */
-  constructor(private el: HTMLCanvasElement, private cast: HTMLImageElement, private row: number, words: Words, small: boolean, private how: Tune) {
-    const stage = (this.stage = new Stage(el, undefined, how.shadows ? (small ? 2048 : 4096) : 0));
+  constructor(private el: HTMLCanvasElement, private cast: HTMLImageElement, private row: number, private words: Words, small: boolean, private how: Tune) {
+    const stage = (this.stage = new Stage(el, undefined, 0));
     stage.air('#1d0f22');
-    stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: [-13, 30, 17], over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
+    stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: SUN, over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
     clear();
     this.room = new Room(stage, words.signs, words.board);
     survey();
     this.px = small ? 32 : 46;
     this.ground = new Atlas(W * this.px + 16, D * this.px + 24, false, 4);
     this.floor = this.ground.add(this.paint(words));
-    const lay = new Shapes(stage, this.ground);
+    const lay = new Shapes(stage, this.ground, false);
     const { l, r, t, b } = this.floor, at = (x: number, z: number) => [l + ((r - l) * x) / W, t + ((b - t) * z) / D];
     // The hall, and the terrace, which is higher.
     for (const [x, z, w, d, y] of [[0, TERRACE, W, D - TERRACE, 0], [0, 0, W, TERRACE, UP]]) {
@@ -138,8 +142,30 @@ export class Hall {
     this.bits = new Blocks(stage, 120);
   }
   private get calm(): boolean { return this.how.calm; }
-  /** Everything but the shadows can change while the hall is there. */
-  tune(how: Tune): void { this.how = how; this.stage.sharp = how.sharp || 1; this.size(this.w, this.h); }
+  tune(how: Tune): void {
+    const other = how.shadows !== this.how.shadows;
+    this.how = how; this.share = 1; this.slow = []; this.tried = 0;
+    if (other) this.ground.swap(this.floor, this.paint(this.words));
+    this.size(this.w, this.h);
+  }
+  /** How sharp it is by itself, as a share of what it could be, and how long the last pictures took. */
+  private share = 1;
+  private slow: number[] = [];
+  private tried = 0;
+  /** Rather less sharp than slow. If that does not help, it is not the graphics card, such as when a phone saves its battery. */
+  pace(ms: number): void {
+    if (this.how.sharp || this.tried < 0 || ms > 200) return;
+    this.slow.push(ms);
+    if (this.slow.length < 50) return;
+    // The middle one: a single hitch is no reason.
+    const now = this.slow.sort((a, b) => a - b)[30];
+    this.slow = [];
+    if (this.tried && now > this.tried * 0.96 && this.share < 0.8) { this.tried = -1; this.share = 1; this.size(this.w, this.h); return; }
+    if (now < 18.5) { this.tried = 0; return; }
+    if (this.share <= 0.45) { this.tried = -1; return; }
+    if (!this.tried) this.tried = now;
+    this.share *= 0.86; this.size(this.w, this.h);
+  }
 
   /** Somebody else has come, or looks different now. */
   friend(id: number, row: number, tint: number, away = false, cup = 0): void {
@@ -170,7 +196,11 @@ export class Hall {
     if (this.tour) return [];
     return [[-1, this.me, this.row] as const, ...[...this.friends].map(([id, f]) => [id, f, f.row] as const)].flatMap(([id, b, row]) => { const at = this.stage.spot(b.x, b.y + TALL * LEAN * (this.height(row) - 0.055) + 0.1 + this.sits(b), b.z); return at ? [{ id, x: at[0], y: at[1] }] : []; });
   }
-  private paint(w: Words): HTMLCanvasElement { return art.floor(this.px, w.signs, w.zones); }
+  private paint(w: Words): HTMLCanvasElement {
+    const c = art.floor(this.px, w.signs, w.zones);
+    if (this.how.shadows) { const g = c.getContext('2d')!; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.imageSmoothingQuality = 'high'; g.drawImage(this.room.shadow(Math.min(20, this.px / 2), SUN), 0, 0, c.width, c.height); g.restore(); }
+    return c;
+  }
   /** How much of its picture an animal fills, from the feet up, so that a name sits right over its ears. */
   private tall = new Map<number, number>();
   private height(row: number): number {
@@ -187,9 +217,11 @@ export class Hall {
   /** Another animal. */
   become(row: number): void { if (row === this.row) return; this.row = row; this.folk.swap(this.faces[0], this.strip(row)); this.bump = 1; }
   score(pic: HTMLCanvasElement): void { this.room.score(pic); }
-  say(w: Words): void { this.room.say(w.signs); this.room.score(w.board); this.ground.swap(this.floor, this.paint(w)); }
+  say(w: Words): void { this.words = w; this.room.say(w.signs); this.room.score(w.board); this.ground.swap(this.floor, this.paint(w)); }
   size(w: number, h: number): void {
     this.w = w; this.h = h;
+    const all = w * h * Math.min(devicePixelRatio || 1, 2) ** 2;
+    this.stage.sharp = this.how.sharp || Math.min(1, Math.sqrt(PIXELS / all)) * this.share;
     this.stage.resize(w, h);
     // At least so much to the sides, and so much from top to bottom.
     const k = 2 * Math.tan((this.fov * Math.PI) / 360);
@@ -418,7 +450,6 @@ export class Hall {
     if (seen(f.x, f.z)) for (let i = 0; i < 30; i++) { const a = i * 2.4, c = (t * 0.7 + i / 30 * 3) % 1; this.bits.put(f.x + Math.cos(a) * (0.7 + c * 1.1), 1.4 + Math.sin(c * Math.PI) * 0.75 - c * 0.85, f.z + Math.sin(a) * (0.7 + c * 1.1), 0.11, 0.13, 0.11, i % 3 ? '#9fe0f4' : '#ffffff', a); }
     for (const s of sets) s.end();
     this.stage.render();
-    if (!this.how.sharp) this.stage.ease(dt * 1000);
   }
   /** Rings of crystal over the promenade. The one that would be in front of the player goes out of the way. */
   private chandeliers(t: number, seen: (x: number, z: number, r: number) => boolean): void {
