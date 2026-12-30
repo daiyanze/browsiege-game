@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 
-// A game of its own that shares only the badgers with the rest: dist-escape/index.html and one script.
+// A game of its own that shares only the badgers with the rest: dist/escape/index.html and one script.
 export default async function makeEscape() {
   const out = 'dist/escape';
   rmSync(out, { recursive: true, force: true });
