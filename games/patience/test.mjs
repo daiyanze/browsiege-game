@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { carpetSeen } from '../../test/carpet.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -217,6 +218,7 @@ if (part('mouse')) {
   check('freecell has three levels and no game to go on with', await page.locator('#levels button').count() === 3 && await page.isHidden('#resume'));
   await page.click('#start'); await page.waitForTimeout(850);
   check('a new game begins', (await now()).page === 'game' && await page.locator('#table .card').count() === 52);
+  check('the carpet of the hall lies under it', await carpetSeen(page));
   await page.click('#b-hint'); await calm(); await page.waitForTimeout(60);
   check('a hint shows from where to where', await page.locator('.lit').count() > 0 && await page.locator('.to').count() === 1); await shot('hint');
   await set('freecell', small); await page.click(el('8h')); let g = await now();

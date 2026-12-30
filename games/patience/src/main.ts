@@ -1,5 +1,6 @@
 // The page around the patiences: the list, the table, how cards are moved, hints, the warning and what is kept.
 import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress } from '../../../shared/engine';
+import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, pip } from '../../../shared/content/cards';
 import FACES from 'virtual:faces';
 import { Pay } from '../../../shared/content/pay';
@@ -33,6 +34,7 @@ const row = (v: unknown, n: number) => Array.from({ length: n }, (_, i) => (Arra
 let auto = last.auto !== false;
 let warn = last.warn !== false;
 sound.muted = last.muted === true;
+layCarpet();
 const books: Record<string, Record1> = Object.fromEntries(GAMES.map((g) => {
   const b = obj(obj(last.games)[g.id]);
   return [g.id, { mode: num(b.mode) in T.games[g.id].modes ? num(b.mode) : 0, wins: row(b.wins, g.modes), fewest: row(b.fewest, g.modes), day: typeof b.day === 'string' ? b.day : '', streak: num(b.streak), play: (b.play ?? null) as Play | null }];
