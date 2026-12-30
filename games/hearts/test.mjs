@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-mkdirSync('test/out', { recursive: true });
+mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const only = process.argv[2], part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
@@ -115,7 +115,7 @@ if (pages.length) {
       await page.click(`[data-c="${H3}"]`, { force: true }); check('and is not picked', !(await picked(page)));
       await page.click(`[data-c="${QS}"]`); await page.waitForTimeout(350); await page.click(`[data-c="${QS}"]`);
       check('a second press plays the card', (await laid(page)) === QS);
-      await page.waitForFunction(() => hearts.stage === 'full'); await page.waitForTimeout(350); await page.screenshot({ path: 'test/out/hearts-queen.png' });
+      await page.waitForFunction(() => hearts.stage === 'full'); await page.waitForTimeout(350); await page.screenshot({ path: 'dist/out/hearts-queen.png' });
       await page.waitForFunction(() => hearts.stage === 'idle');
       check('the owl gets thirteen likes', await page.evaluate(() => /1[3-9]|2\d/.test(document.querySelector('#s2 .like').textContent)));
       const deep = [];
@@ -132,7 +132,7 @@ if (pages.length) {
         return { over: hearts.game.s.phase, rounds, win: document.querySelectorAll('.score.win').length, saved: !!JSON.parse(JSON.stringify(localStorage)) };
       });
       check('a whole game can be played with the hints', end.over === 'over' && end.win >= 1 && end.rounds === (await page.evaluate(() => hearts.game.s.rounds.length)), JSON.stringify(end));
-      await page.screenshot({ path: 'test/out/hearts-end.png' });
+      await page.screenshot({ path: 'dist/out/hearts-end.png' });
       await page.click('#home'); check('a game that is over is not offered again', await page.isHidden('#resume'));
       check('page: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
@@ -156,19 +156,19 @@ if (pages.length) {
       await pad.press('menu'); check('pad: the menu button begins', await page.isVisible('#game')); await turn(page); await pad.frames(3);
       for (const b of ['south', 'right', 'south', 'right', 'up']) await pad.press(b);
       check('pad: three cards are picked', (await picked(page)).split(',').length === 3, await picked(page));
-      await page.screenshot({ path: 'test/out/hearts-pad.png' });
+      await page.screenshot({ path: 'dist/out/hearts-pad.png' });
       await pad.press('north'); check('pad: the upper button passes them on', await page.evaluate(() => !!hearts.game.s.given[0]));
       await queen(page); await turn(page); await pad.frames(3); await pad.press('west'); check('pad: the left one gives a hint', !!(await picked(page)));
       await pad.press('east'); check('pad: the right one puts it back', !(await picked(page)));
       await page.focus(`[data-c="${QS}"]`); await pad.press('south'); await pad.press('north'); check('pad: and a card is played', (await laid(page)) === QS);
       await pad.press('menu'); await pad.frames(3); await pad.press('south'); check('pad: the bar can be reached', await page.isVisible('#rules')); await pad.press('east'); await pad.frames(3); await pad.press('east');
       await page.evaluate(() => { const g = hearts.game; g.s.phase = 'scored'; while (g.s.tricks.length < 13) g.s.tricks.push(g.s.tricks[0]); g.s.trick = []; g.s.rounds.push({ took: [26, 0, 0, 0], points: [0, 26, 26, 26], viral: 0 }); g.s.total = [21, 44, 40, 40]; g.s.ask = -1; hearts.set(g, ['badger', 'opossum', 'owl', 'fox']); });
-      await page.waitForSelector('#done:not([hidden])'); await page.screenshot({ path: 'test/out/hearts-viral.png' }); await pad.frames(3); await pad.press('south'); check('pad: the next round begins', await page.isHidden('#done') && await page.evaluate(() => hearts.game.s.phase !== 'scored'));
+      await page.waitForSelector('#done:not([hidden])'); await page.screenshot({ path: 'dist/out/hearts-viral.png' }); await pad.frames(3); await pad.press('south'); check('pad: the next round begins', await page.isHidden('#done') && await page.evaluate(() => hearts.game.s.phase !== 'scored'));
       check('pad: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
     // Real touches, with the game inside a frame as on a shared page.
     touch: () => Promise.all(['iPhone SE', 'iPhone SE landscape', 'iPhone 13'].map(async (name) => {
-      const { viewport } = devices[name], page = await (await browser.newContext(devices[name])).newPage(), file = `test/out/hearts-frame-${viewport.width}.html`;
+      const { viewport } = devices[name], page = await (await browser.newContext(devices[name])).newPage(), file = `dist/out/hearts-frame-${viewport.width}.html`;
       writeFileSync(file, `<meta name="viewport" content="width=device-width"><body style="margin:0"><iframe src="${url}" style="border:0;display:block;width:${viewport.width}px;height:${viewport.height}px"></iframe>`);
       await page.goto(pathToFileURL(file).href);
       const f = page.frames()[1]; await f.waitForSelector('#start');
@@ -206,7 +206,7 @@ if (pages.length) {
               hit('.trick .card, .mid', '.who, #say, #hand .card'); hit('.who', '#say, #hand .card'); hit('#info > *', '#bar > button, #bar > b'); hit('.seat .who', '.seat .who'); hit('#say', '#hand .card, #acts button', 3);
               return [...new Set(out)];
             })).map((x) => `${name} ${what}: ${x}`));
-            if (process.env.SHOTS || name === 'tiny') await page.screenshot({ path: `test/out/hearts-${lang}-${name}-${what}.png` });
+            if (process.env.SHOTS || name === 'tiny') await page.screenshot({ path: `dist/out/hearts-${lang}-${name}-${what}.png` });
           };
           await page.reload(); await look('title');
           await page.click('#read'); await look('rules'); await page.click('#close');

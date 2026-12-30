@@ -5,7 +5,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
-mkdirSync('test/out', { recursive: true });
+mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -13,15 +13,15 @@ const only = process.argv[2];
 
 async function game(name, kind, run, size = { width: 1280, height: 760 }) {
   if (only && only !== name) return;
-  if (!existsSync(`dist-${name}/index.html`)) { check(`${name} is built`, false); return; }
+  if (!existsSync(`dist/${name}/index.html`)) { check(`${name} is built`, false); return; }
   const page = await browser.newPage({ viewport: size });
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(String(e)));
   const pad = await plug(page, kind);
-  await page.goto(pathToFileURL(`dist-${name}/index.html`).href);
+  await page.goto(pathToFileURL(`dist/${name}/index.html`).href);
   await page.waitForTimeout(400);
   const hidden = (sel) => page.evaluate((s) => !document.querySelector(s)?.getClientRects().length, sel);
-  await run(page, pad, { hidden, shot: (n) => page.screenshot({ path: `test/out/pad-${name}-${n}.png` }), check: (what, ok, extra) => check(`${name}: ${what}`, ok, extra) });
+  await run(page, pad, { hidden, shot: (n) => page.screenshot({ path: `dist/out/pad-${name}-${n}.png` }), check: (what, ok, extra) => check(`${name}: ${what}`, ok, extra) });
   check(`${name}: nothing went wrong`, !wrong.length, wrong.join(' | '));
   await page.close();
 }
@@ -116,12 +116,12 @@ if (!only || only === 'city') {
   page.on('pageerror', (e) => wrong.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()));
   const pad = await plug(page, 'xbox');
-  await page.goto(pathToFileURL('test/fixtures/article.html').href);
+  await page.goto(pathToFileURL('games/city/test/fixtures/article.html').href);
   await page.evaluate(() => { const attach = Element.prototype.attachShadow; Element.prototype.attachShadow = function (o) { return (window.__sr = attach.call(this, { ...o, mode: 'open' })); }; });
-  await page.addScriptTag({ path: 'dist-test/game.js' });
+  await page.addScriptTag({ path: 'dist/extension-test/game.js' });
   await page.waitForFunction(() => window.__browsiege?.mode === 'play');
   const say = (what, ok, extra) => check(`city: ${what}`, ok, extra);
-  const shot = (n) => page.screenshot({ path: `test/out/pad-city-${n}.png` });
+  const shot = (n) => page.screenshot({ path: `dist/out/pad-city-${n}.png` });
   const now = () => page.evaluate(() => { const g = __browsiege, p = g.player, l = g.layer; return { x: p.x, y: p.y, a: p.angle, weapon: p.weapon, car: !!p.car, speed: p.car?.speed, title: g.dialogState?.spec.title ?? null, bullets: g.bullets.length, ammo: g.profile.ammo, muted: g.audio.muted, cross: g.hand.cross, tide: l && { phase: l.phase, hero: l.hero, arms: l.arms.length, bytes: l.bytes, items: l.owned().length, wave: l.wave } }; });
   const words = (sel) => page.evaluate((s) => [...__sr.querySelectorAll(s)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => e.textContent).join('|'), sel);
   await pad.press('left');

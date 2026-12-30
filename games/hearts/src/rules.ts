@@ -1,6 +1,6 @@
 // The rules of Hearts: four players, thirteen tricks, and nobody wants a like.
 // Seat 1 sits to the right of seat 0, 2 opposite and 3 to the left. Play goes clockwise, so it passes on to the left.
-import { Rng } from '../../../src/engine';
+import { Rng } from '../../../shared/engine';
 
 /** Suit times 13 plus rank. Suits as in cards.ts: hearts, diamonds, spades, clubs. Ranks from the two up to the ace. */
 export type Card = number;

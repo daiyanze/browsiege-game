@@ -1,10 +1,10 @@
 // The page around the game: the table, my hand, the pace of the computer players, and the count after every round.
 import FACES from 'virtual:faces';
-import { cardFace, pip } from '../../../src/content/cards';
-import { CAST, type HeroId } from '../../../src/content/cast';
-import { LookPage, lookOf, type Style } from '../../../src/content/table';
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../src/engine';
-import { Scene } from '../../../src/partners/scene';
+import { cardFace, pip } from '../../../shared/content/cards';
+import { CAST, type HeroId } from '../../../shared/content/cast';
+import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { Scene } from '../../partners/src/scene';
 import { SKILLS, decide, hint } from './bots';
 import { ALL, Game, HEARTS, HOUSE, QUEEN, SIGNS, best, likes, rank, suit, sum, took, view, type Card, type Play, type State } from './rules';
 import { sound } from './sound';

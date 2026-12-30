@@ -9,6 +9,6 @@
 - 难的电脑按看到的牌猜 20 种发法，每种出法打到底再比；没有别人拿到赞时，还会另算一遍“全收”划不划算。普通和难的发现有人要爆红会去拦。
 - 每出一张牌就存一次，中途关掉网页，下次能接着打。
 - 手牌和按钮在内容没变时不能重建：手指正按着的元素被换掉，后面的触摸就收不到了。
-- 四人牌桌暂时借用“谁是队友”的 `scene.ts` 和它网页里的样式（`build.mjs` 从 `web/partners.html` 读），等大老二把它抽成共用后要换掉。
+- 四人牌桌暂时借用“谁是队友”的 `scene.ts` 和它网页里的样式（`build.mjs` 从 `games/partners/page.html` 读），等大老二把它抽成共用后要换掉。
 - 调平衡：`bun games/hearts/tools/balance.mjs [局数] [一个人的水平] [其他人的水平] [到多少赞]`，水平 0 到 2，-1 是总出第一张能出的牌。也在 `bun run auto hearts` 里。
 - 测试：`bun games/hearts/test.mjs`，加 `rules`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 后面加语言只跑一种。真手机、Safari 和真手柄没测过。

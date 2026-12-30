@@ -1,7 +1,7 @@
 // Everything this game says, in the five languages of the website.
-import type { HeroId } from '../../../src/content/cast';
-import { TABLE_WORDS } from '../../../src/content/table-words';
-import { HERO_WORDS } from '../../../src/content/words';
+import type { HeroId } from '../../../shared/content/cast';
+import { TABLE_WORDS } from '../../../shared/content/table-words';
+import { HERO_WORDS } from '../../../shared/content/words';
 import type { Why } from './bots';
 
 /** A line of the rules page: a heading, words, and cards such as "Qs". */

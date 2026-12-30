@@ -1,5 +1,5 @@
 // What this card table sounds like.
-import { Synth, type Hiss, type Note } from '../../../src/engine';
+import { Synth, type Hiss, type Note } from '../../../shared/engine';
 
 const NOTES = {
   // [wave, from Hz, to Hz, seconds, loudness, wait]

@@ -1,5 +1,5 @@
 // The computer players. They get a `View`, so they know no more than a person in their seat would.
-import { Rng } from '../../../src/engine';
+import { Rng } from '../../../shared/engine';
 import { FIRST, HEARTS, HOUSE, QUEEN, SPADES, best, legal, likes, next, rank, score, suit, sum, took, type Act, type Card, type Play, type View } from './rules';
 
 export interface Skill {

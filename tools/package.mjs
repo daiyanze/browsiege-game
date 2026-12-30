@@ -1,4 +1,4 @@
-// Everything that people install or run, from one command, into dist-package/:
+// Everything that people install or run, from one command, into dist/package/:
 //   bun run package                       the website, the extension, Windows, Mac and Android
 //   bun run package web android           only these. There are: web, extension, windows, mac, linux, android, and pc for windows and mac
 // It installs what it needs from bun.lock by itself. Android also needs the Android SDK and Java 21, which it looks for first.
@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 process.chdir(resolve(import.meta.dirname, '..'));
-const OUT = 'dist-package';
+const OUT = 'dist/package';
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const stop = (text) => { console.error(`\n${text}`); process.exit(1); };
 const run = (cwd, cmd, args, env) => {
@@ -49,7 +49,7 @@ say('Packages');
 // The pages for browsers take a few of the app's packages as well.
 for (const dir of ['.', (want.has('web') || want.has('android') || desktop.length) && 'app', desktop.length && 'desktop']) if (dir) run(dir, 'bun', ['install', '--frozen-lockfile']);
 rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT);
+mkdirSync(OUT, { recursive: true });
 /** A zip with one folder in it, so that unpacking makes no mess, and a newer version goes over the older one. */
 const zip = (dir, folder, name) => {
   cpSync(dir, `${OUT}/${folder}`, { recursive: true });
@@ -60,18 +60,18 @@ const zip = (dir, folder, name) => {
 if (want.has('extension')) {
   say('Extension');
   run('.', 'bun', ['build.mjs']);
-  zip('dist', 'browsiege', `browsiege-${version}-extension.zip`);
+  zip('dist/extension', 'browsiege', `browsiege-${version}-extension.zip`);
 }
 if (want.has('web') || desktop.length) {
   say('Website');
   run('.', 'bun', ['build.mjs', '--site']);
-  if (want.has('web')) zip('dist-site', 'browsiege-web', `browsiege-${version}-web.zip`);
+  if (want.has('web')) zip('dist/site', 'browsiege-web', `browsiege-${version}-web.zip`);
 }
 if (desktop.length) {
   say(`Computer: ${desktop.join(', ')}`);
-  rmSync('dist-desktop', { recursive: true, force: true });
+  rmSync('dist/desktop', { recursive: true, force: true });
   run('desktop', 'bun', ['--bun', 'electron-builder', '--config', 'electron-builder.config.mjs', ...desktop.map((d) => `--${d}`)]);
-  for (const f of readdirSync('dist-desktop')) if (/\.(exe|dmg|zip|AppImage)$/.test(f)) cpSync(`dist-desktop/${f}`, `${OUT}/${f}`);
+  for (const f of readdirSync('dist/desktop')) if (/\.(exe|dmg|zip|AppImage)$/.test(f)) cpSync(`dist/desktop/${f}`, `${OUT}/${f}`);
 }
 if (want.has('android')) {
   say('Android');
