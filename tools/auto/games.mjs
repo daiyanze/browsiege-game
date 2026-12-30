@@ -334,11 +334,11 @@ export const GAMES = [
   {
     id: 'hearts', name: '取消点赞',
     jobs: (long) => [
-      { key: 'even', script: 'tools/../games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
-      { key: 'easy', script: 'tools/../games/hearts/tools/balance', n: long ? 6000 : 1500, lot: 500, args: (n) => [n, 0, 1] },
-      { key: 'hard', script: 'tools/../games/hearts/tools/balance', n: long ? 1200 : 160, lot: 20, args: (n) => [n, 2, 1] },
-      { key: 'top', script: 'tools/../games/hearts/tools/balance', n: long ? 400 : 80, lot: 10, args: (n) => [n, 2, 2] },
-      { key: 'still', script: 'tools/../games/hearts/tools/balance', n: 500, lot: 500, args: (n) => [n, -1, 0] },
+      { key: 'even', script: 'games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/hearts/tools/balance', n: long ? 6000 : 1500, lot: 500, args: (n) => [n, 0, 1] },
+      { key: 'hard', script: 'games/hearts/tools/balance', n: long ? 1200 : 160, lot: 20, args: (n) => [n, 2, 1] },
+      { key: 'top', script: 'games/hearts/tools/balance', n: long ? 400 : 80, lot: 10, args: (n) => [n, 2, 2] },
+      { key: 'still', script: 'games/hearts/tools/balance', n: 500, lot: 500, args: (n) => [n, -1, 0] },
     ],
     judge({ even: e, easy, hard, top, still }, c) {
       c.fact('一局', `到 50 赞平均 ${(e.rounds / e.games).toFixed(1)} 轮，并列赢的占 ${PCT(e.ties / e.games)}`);

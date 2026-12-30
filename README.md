@@ -199,6 +199,7 @@ dist/           全部构建结果，一款一个文件夹
 | 进网 | [`games/football/`](games/football/README.md) | 11 对 11 足球 |
 | 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 半场 3 对 3 |
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
+| 取消点赞 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
 | 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
@@ -244,7 +245,7 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“谁是队友”“空标签页”“全选”“群发”和“结束任务”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“谁是队友”“空标签页”“全选”“群发”“结束任务”和“取消点赞”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -252,7 +253,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“群发”“结束任务”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“群发”“结束任务”“取消点赞”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 电脑自动对打
 

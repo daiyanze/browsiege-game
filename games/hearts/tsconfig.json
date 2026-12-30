@@ -1,1 +1,0 @@
-{ "extends": "../../tsconfig.json", "include": ["src", "../../src/partners/art.d.ts", "../../src/poker/*.d.ts"] }

@@ -2,9 +2,10 @@
 import FACES from 'virtual:faces';
 import { cardFace, pip } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
+import { tappable } from '../../../shared/content/hand';
+import { Seats } from '../../../shared/content/seats';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
-import { Scene } from '../../partners/src/scene';
 import { SKILLS, decide, hint } from './bots';
 import { ALL, Game, HEARTS, HOUSE, QUEEN, SIGNS, best, likes, rank, suit, sum, took, view, type Card, type Play, type State } from './rules';
 import { sound } from './sound';
@@ -50,7 +51,7 @@ function card(c: Card, button = false): HTMLElement {
 }
 const nameOf = (p: number) => (p === ME ? T.you : T.name(who[p]));
 const sorted = (cards: readonly Card[]) => [...cards].sort((a, b) => PLACE[suit(b)] === PLACE[suit(a)] ? a - b : PLACE.indexOf(suit(a)) - PLACE.indexOf(suit(b)));
-const scene = new Scene(look), quiet = matchMedia('(prefers-reduced-motion: reduce)');
+const scene = new Seats(look), quiet = matchMedia('(prefers-reduced-motion: reduce)');
 /** The cards in the middle: those of a trick that is over, too, while it is still to be seen. */
 const table = (): Play[] => { const s = game!.s; return stage === 'full' || stage === 'sweep' ? s.tricks[s.tricks.length - 1].plays : s.trick; };
 /** The likes of this round, without those that are still on the table. */
@@ -160,13 +161,7 @@ document.body.addEventListener('pointerup', () => {
   if (p?.was && !p.moved && mine() && picked.has(p.c)) { if (game!.s.phase === 'pass') { picked.delete(p.c); changed(); } else go(); }
 });
 document.body.addEventListener('pointercancel', () => { press = null; });
-// Chrome gives no click for a tap that follows closely on a drag. The finger lifting counts instead.
-$('acts').addEventListener('touchend', (e) => {
-  const b = (e.target as HTMLElement).closest('button'), t = e.changedTouches[0];
-  if (!b || b.disabled || !b.contains(document.elementFromPoint(t.clientX, t.clientY))) return;
-  e.preventDefault();
-  b.click();
-}, { passive: false });
+tappable($('acts'));
 function button(text: string, act: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = act; return b; }
 /** With a gamepad every button says which of its buttons does the same. */
 function capped(b: HTMLButtonElement, cap: PadCap): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', pad.cap(cap))); return b; }

@@ -1,5 +1,5 @@
 // Unlike: the rules and the computer players on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
-// Needs `bun games/hearts/build.mjs` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --hearts` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -85,7 +85,7 @@ if (part('bots')) {
 const pages = ['page', 'keys', 'pad', 'touch', 'words'].filter(part);
 if (pages.length) {
   const { chromium, devices } = createRequire('/')('playwright');
-  const browser = await chromium.launch(), url = pathToFileURL('dist-hearts/index.html').href;
+  const browser = await chromium.launch(), url = pathToFileURL('dist/hearts/index.html').href;
   const open = async (opts = {}, to = url) => { const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.goto(to); return page; };
   const turn = (f) => f.waitForFunction(() => hearts.mine && !document.querySelector('#hand.dealt') || !document.getElementById('done').hidden, null, { timeout: 20000 });
   /** Known hands with me to play: spades were led, and the owl's king is on the table. */
@@ -188,8 +188,8 @@ if (pages.length) {
     async words() {
       const screens = { desk: [1280, 760], small: [1024, 600], tablet: [820, 1180], up: [390, 664], tiny: [320, 568], tall: [412, 915], lie: [750, 342], low: [568, 320] };
       await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt'].filter((l) => !process.argv[3] || l.startsWith(process.argv[3])).map(async (lang) => {
-        const file = `dist-hearts/test-${lang}.html`, bad = [];
-        writeFileSync(file, readFileSync('dist-hearts/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
+        const file = `dist/hearts/test-${lang}.html`, bad = [];
+        writeFileSync(file, readFileSync('dist/hearts/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
         const page = await open({ locale: 'ja-JP', reducedMotion: 'reduce' }, pathToFileURL(file).href);
         if (!(await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') === 'games.html' && document.getElementById('lang').hidden && !document.body.innerText.includes('undefined')))) bad.push('not its own page');
         for (const [name, [width, height]] of Object.entries(screens)) {
