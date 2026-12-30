@@ -460,4 +460,25 @@ export const GAMES = [
       c.bars('每个角色一对一的胜率（困难难度）', shares(r['duels 2'].heroes, hero), [0.35, 0.65]);
     },
   },
+  {
+    id: 'plug', name: '拔网线', coins: 'level 1',
+    jobs: (long) => [
+      { key: 'even', script: 'games/plug/tools/balance', n: long ? 400 : 80, lot: 10, args: (n) => [n, 1, 1] },
+      ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/plug/tools/balance', n: long ? 160 : 40, lot: 10, args: (n) => [n, 'play', l] })),
+      ...[0, 1].map((l) => ({ key: `still ${l}`, script: 'games/plug/tools/balance', n: long ? 160 : 40, lot: 10, args: (n) => [n, 'still', l] })),
+    ],
+    judge(r, c, { hero }) {
+      const e = r.even;
+      c.sound('没打完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      c.fact('一局', `${mins(e.secs, e.matches)} 分钟，最短 ${e.length.min.toFixed(1)}，最长 ${e.length.max.toFixed(1)}，击败 ${(e.kills / e.matches).toFixed(0)} 次，第一座防火墙在第 ${mins(e.first, e.matches)} 分钟倒`);
+      c.levels([0, 1, 2].map((l) => [r[`level ${l}`].blue, r[`level ${l}`].matches]), [EASY, [0.35, 0.7], HARD], '玩家一直是普通水平');
+      c.rate('站着不动也能赢（轻松）', r['still 0'].blue, r['still 0'].matches, [0, 0.4], '四个队友会替玩家打');
+      c.rate('站着不动也能赢（普通）', r['still 1'].blue, r['still 1'].matches, [0, 0.3], '四个队友会替玩家打');
+      c.rate('水平相同时蓝队赢', e.blue, e.matches, [0.4, 0.6]);
+      c.between('一局的分钟数', e.secs / e.matches / 60, [10, 17], (v) => v.toFixed(1));
+      c.bars('每个角色所在队的胜率（水平相同）', shares(e.heroes, hero), [0.38, 0.62]);
+      c.fact('插件', `电脑每种位置买固定的几个，16 个里用到 ${Object.keys(e.plugs).length} 个，所以这里看不出插件的强弱`);
+      c.fact('一局里没用上的技能', `每局 ${(e.idle / e.matches).toFixed(1)} 个（一共 30 个）`);
+    },
+  },
 ];
