@@ -1,5 +1,5 @@
 // The island: the rules on their own, then the page with keys, a gamepad and thumbs.
-// Needs `node build.mjs --history` first. `rules`, `page` or `words` runs one part.
+// Needs `bun build.mjs --history` first. `rules`, `page` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

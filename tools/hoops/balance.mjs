@@ -1,5 +1,5 @@
 // Lets bots play whole games and prints how they went. It says nothing about people.
-//   node tools/hoops/balance.mjs [games] [skill of blue] [skill of red] [hero, plays for blue]
+//   bun tools/hoops/balance.mjs [games] [skill of blue] [skill of red] [hero, plays for blue]
 import { build } from 'esbuild';
 const out = await build({ stdin: { contents: "export * from './src/hoops/sim'; export * from './src/hoops/data'; export { Rng } from './src/engine';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, lineup, Rng, HEROES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));

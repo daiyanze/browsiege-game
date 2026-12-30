@@ -1,5 +1,5 @@
 // Lets the computer fight itself and says how it goes. It does not stand for people.
-// node tools/fighter/balance.mjs [bouts for each pair] [level of the left, 0 to 2] [level of the right] [--moves] [--rows]
+// bun tools/fighter/balance.mjs [bouts for each pair] [level of the left, 0 to 2] [level of the right] [--moves] [--rows]
 // Every pair is fought from both sides, on all processors. `--rows` also prints who beats whom.
 import { build } from 'esbuild';
 import { execFile } from 'node:child_process';

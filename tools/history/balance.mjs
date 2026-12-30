@@ -1,4 +1,4 @@
-// How the bot fares: `node tools/history/balance.mjs [rounds] [rescue|endless]`. One that builds should mostly be saved on "normal", one that does not should seldom be.
+// How the bot fares: `bun tools/history/balance.mjs [rounds] [rescue|endless]`. One that builds should mostly be saved on "normal", one that does not should seldom be.
 import { build } from 'esbuild';
 const b = await build({ stdin: { contents: "export * from './src/history/sim';export * from './src/history/bots'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Sim, Bot } = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].contents).toString('base64'));

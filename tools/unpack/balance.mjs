@@ -1,5 +1,5 @@
 // The computer against itself: who wins, how rounds end and how long they last.
-// node tools/unpack/balance.mjs [matches] [level of team 0] [level of team 1] [how far they see] [people in a team] [map]
+// bun tools/unpack/balance.mjs [matches] [level of team 0] [level of team 1] [how far they see] [people in a team] [map]
 import { build } from 'esbuild';
 
 const res = await build({ stdin: { contents: "export * from './src/unpack/sim';export * from './src/unpack/bots';export * from './src/unpack/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });

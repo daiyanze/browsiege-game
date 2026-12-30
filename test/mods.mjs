@@ -1,6 +1,6 @@
 // The popup tide in a page of ours: the wide level with real keys and clicks, and mods in the
 // sandboxed frame. Checks what a mod can change, what it cannot reach, and what happens when it
-// is wrong. Needs `node build.mjs --web`.
+// is wrong. Needs `bun build.mjs --web`.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';

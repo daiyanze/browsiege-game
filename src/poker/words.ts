@@ -1,5 +1,6 @@
 // Everything the poker table says, in the five languages of the website. Foreign wording has not been read by native speakers.
 import type { HeroId } from '../content/cast';
+import { TABLE_WORDS } from '../content/table-words';
 import { HERO_WORDS } from '../content/words';
 import type { StyleId } from './bots';
 import { FLUSH, FOUR, FULL, HIGH, PAIR, PAIRS, RANKS, STRAIGHT, THREE, type Made } from './hand';
@@ -16,8 +17,7 @@ const zh = {
   menu: '菜单', paused: '菜单', back: '回到牌桌', sound: '声音', helper: '牌型和赢面提示', on: '开', off: '关', notes: '对手笔记', notesHead: ['', '入局', '翻牌前加注', '翻牌后弃牌'], notesHint: '数字是这一局里看到的，手数越多越准。', gone: (n: number) => `第 ${n} 名`,
   keys: 'F 弃牌，C 或空格 跟注，R 或回车 加注，← → 调大小，1 半池，2 满池，按住 A 全选，V 换视角，Esc 菜单',
   pad: '{no} 弃牌，{yes} 跟注，{west} 加注，{cross} 调大小，{l1} 半池，{r1} 满池，按住 {north} 全选，{view} 换视角，{menu} 菜单',
-  style: '牌桌样式', view: '视角', flat: '俯视', tilt: '斜俯视', cloth: '桌布', frame: '桌框',
-  cloths: { green: '墨绿', blue: '宝蓝', red: '酒红', violet: '紫色', grey: '深灰', sand: '沙色' }, woods: { maple: '枫木', oak: '橡木', cherry: '樱桃木', walnut: '胡桃木', ebony: '乌木' },
+  ...TABLE_WORDS.zh,
   you: '你', hand: (n: number) => `第 ${n} 手`, blinds: (s: string, b: string) => `盲注 ${s} / ${b}`, up: (n: number) => `${n} 手后涨`, pot: '底池', dealer: '庄家位',
   fold: '弃牌', check: '过牌', call: '跟注', bet: '下注', raise: '加到', allIn: '全选', half: '半池', full: '满池', amount: '加注大小',
   sureFold: '可以过牌，确定弃？', sureAll: '确定全选？', skip: '跳到结果', next: '下一手',
@@ -32,7 +32,7 @@ const zh = {
   styles: {
     rock: '只玩好牌，很少加注。它一加注就该小心。', hunter: '玩得少，一进来就猛加。拿到真牌再接。', caller: '什么都想跟，舍不得弃。别诈它，有牌就多下。', liar: '经常诈唬。中等的牌也值得跟到底。', reader: '记得你怎么打，会跟着变。你也要变。',
   } as Record<StyleId, string>,
-  table: '这一桌的对手',
+  table: '这一桌的对手', foes: '五种打法', anyone: '每局随机来五只动物，一只一种打法。开局后在菜单的规则里看谁是哪种。',
   book: [
     { head: '目标', text: '每人 2,000 块 Cookie 开局，输光就离桌，最后剩下的人赢。Cookie 只在这一局里有用，不能买，也不能换钱。' },
     { head: '一手牌', text: '每人两张底牌，只有自己看得见。桌上先翻三张，再翻一张，再翻一张。每翻一次，大家轮流下注一次。' },
@@ -51,8 +51,7 @@ const en: Words = {
   menu: 'Menu', paused: 'Menu', back: 'Back to the table', sound: 'Sound', helper: 'Show my hand and odds', on: 'On', off: 'Off', notes: 'Notes on the others', notesHead: ['', 'Plays', 'Raises first', 'Folds later'], notesHint: 'As seen in this game. The more hands, the better the numbers.', gone: (n) => `Out, no. ${n}`,
   keys: 'F fold, C or space call, R or Enter raise, ← → amount, 1 half pot, 2 pot, hold A all in, V view, Esc menu',
   pad: '{no} fold, {yes} call, {west} raise, {cross} amount, {l1} half pot, {r1} pot, hold {north} all in, {view} view, {menu} menu',
-  style: 'Table style', view: 'View', flat: 'From above', tilt: 'At a slant', cloth: 'Cloth', frame: 'Frame',
-  cloths: { green: 'Green', blue: 'Blue', red: 'Wine red', violet: 'Violet', grey: 'Grey', sand: 'Sand' }, woods: { maple: 'Maple', oak: 'Oak', cherry: 'Cherry', walnut: 'Walnut', ebony: 'Ebony' },
+  ...TABLE_WORDS.en,
   you: 'You', hand: (n) => `Hand ${n}`, blinds: (s, b) => `Blinds ${s} / ${b}`, up: (n) => `up in ${n}`, pot: 'Pot', dealer: 'Dealer button',
   fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise to', allIn: 'All in', half: '½ pot', full: 'Pot', amount: 'Size of the raise',
   sureFold: 'Checking is free. Fold?', sureAll: 'Really all in?', skip: 'Skip to the end', next: 'Next hand',
@@ -67,7 +66,7 @@ const en: Words = {
   styles: {
     rock: 'Plays good cards only and seldom raises. When it does, take care.', hunter: 'Plays few hands, but hard. Meet it with a real hand.', caller: 'Calls anything and hates to fold. Do not bluff it. Bet your good hands big.', liar: 'Bluffs a lot. A middling hand may be worth a call.', reader: 'Remembers how you play and adapts. So should you.',
   },
-  table: 'At this table',
+  table: 'At this table', foes: 'Five ways to play', anyone: 'Every game brings five animals at random, each with its own way to play. Once it has begun, the rules in the menu say who is who.',
   book: [
     { head: 'The goal', text: 'Everybody starts with 2,000 cookies and leaves when they are gone. The last one at the table wins. Cookies only count in this game. They cannot be bought or turned into money.' },
     { head: 'A hand', text: 'Everybody gets two cards that only they can see. Three cards are turned up on the table, then one more, then the last. There is a round of betting before the first and after each of these.' },
@@ -85,8 +84,7 @@ const fr: Words = {
   menu: 'Menu', paused: 'Menu', back: 'Retour à la table', sound: 'Son', helper: 'Afficher ma main et mes chances', on: 'Oui', off: 'Non', notes: 'Notes sur les autres', notesHead: ['', 'Joue', 'Relance d’entrée', 'Passe ensuite'], notesHint: 'Vu pendant cette partie. Plus il y a de mains, plus c’est fiable.', gone: (n) => `Sorti, ${n}e`,
   keys: 'F passer, C ou espace suivre, R ou Entrée relancer, ← → montant, 1 demi-pot, 2 pot, maintenir A tapis, V vue, Échap menu',
   pad: '{no} passer, {yes} suivre, {west} relancer, {cross} montant, {l1} demi-pot, {r1} pot, maintenir {north} tapis, {view} vue, {menu} menu',
-  style: 'Style de la table', view: 'Vue', flat: 'De dessus', tilt: 'En biais', cloth: 'Tapis', frame: 'Cadre',
-  cloths: { green: 'Vert', blue: 'Bleu', red: 'Bordeaux', violet: 'Violet', grey: 'Gris', sand: 'Sable' }, woods: { maple: 'Érable', oak: 'Chêne', cherry: 'Cerisier', walnut: 'Noyer', ebony: 'Ébène' },
+  ...TABLE_WORDS.fr,
   you: 'Vous', hand: (n) => `Main ${n}`, blinds: (s, b) => `Blindes ${s} / ${b}`, up: (n) => `hausse dans ${n}`, pot: 'Pot', dealer: 'Bouton du donneur',
   fold: 'Passer', check: 'Parole', call: 'Suivre', bet: 'Miser', raise: 'Relancer', allIn: 'Tapis', half: '½ pot', full: 'Pot', amount: 'Montant de la relance',
   sureFold: 'Parole est gratuit. Passer ?', sureAll: 'Vraiment tapis ?', skip: 'Voir le résultat', next: 'Main suivante',
@@ -101,7 +99,7 @@ const fr: Words = {
   styles: {
     rock: 'Ne joue que les bonnes cartes et relance rarement. S’il relance, méfiance.', hunter: 'Joue peu de mains, mais très fort. Attendez une vraie main.', caller: 'Suit tout et déteste passer. Ne bluffez pas, misez gros avec vos bonnes mains.', liar: 'Bluffe souvent. Une main moyenne mérite parfois de suivre.', reader: 'Retient votre façon de jouer et s’adapte. Faites de même.',
   },
-  table: 'À cette table',
+  table: 'À cette table', foes: 'Cinq façons de jouer', anyone: 'Chaque partie réunit cinq animaux au hasard, chacun avec sa façon de jouer. Une fois la partie lancée, les règles du menu disent qui joue comment.',
   book: [
     { head: 'Le but', text: 'Chacun commence avec 2 000 cookies et quitte la table quand il n’en a plus. Le dernier gagne. Les cookies ne comptent que dans cette partie. On ne peut ni les acheter ni les échanger contre de l’argent.' },
     { head: 'Une main', text: 'Chacun reçoit deux cartes qu’il est seul à voir. On retourne trois cartes sur la table, puis une, puis la dernière. On mise avant les premières et après chaque étape.' },
@@ -119,8 +117,7 @@ const de: Words = {
   menu: 'Menü', paused: 'Menü', back: 'Zurück an den Tisch', sound: 'Ton', helper: 'Mein Blatt und Chancen zeigen', on: 'An', off: 'Aus', notes: 'Notizen zu den anderen', notesHead: ['', 'Spielt mit', 'Erhöht zu Beginn', 'Steigt später aus'], notesHint: 'In diesem Spiel gesehen. Je mehr Hände, desto genauer.', gone: (n) => `Raus, Platz ${n}`,
   keys: 'F aussteigen, C oder Leertaste mitgehen, R oder Enter erhöhen, ← → Betrag, 1 halber Pot, 2 Pot, A halten alles, V Ansicht, Esc Menü',
   pad: '{no} aussteigen, {yes} mitgehen, {west} erhöhen, {cross} Betrag, {l1} halber Pot, {r1} Pot, {north} halten alles, {view} Ansicht, {menu} Menü',
-  style: 'Tisch gestalten', view: 'Ansicht', flat: 'Von oben', tilt: 'Schräg', cloth: 'Tuch', frame: 'Rahmen',
-  cloths: { green: 'Grün', blue: 'Blau', red: 'Weinrot', violet: 'Violett', grey: 'Grau', sand: 'Sand' }, woods: { maple: 'Ahorn', oak: 'Eiche', cherry: 'Kirsche', walnut: 'Nussbaum', ebony: 'Ebenholz' },
+  ...TABLE_WORDS.de,
   you: 'Du', hand: (n) => `Hand ${n}`, blinds: (s, b) => `Blinds ${s} / ${b}`, up: (n) => `steigen in ${n}`, pot: 'Pot', dealer: 'Dealer-Button',
   fold: 'Aussteigen', check: 'Schieben', call: 'Mitgehen', bet: 'Setzen', raise: 'Erhöhen', allIn: 'All-in', half: '½ Pot', full: 'Pot', amount: 'Höhe des Einsatzes',
   sureFold: 'Gratis. Doch raus?', sureAll: 'Wirklich all-in?', skip: 'Zum Ergebnis', next: 'Nächste Hand',
@@ -135,7 +132,7 @@ const de: Words = {
   styles: {
     rock: 'Spielt nur gute Karten und erhöht selten. Wenn doch, sei vorsichtig.', hunter: 'Spielt wenige Hände, aber hart. Halte mit einem echten Blatt dagegen.', caller: 'Geht bei allem mit und steigt ungern aus. Nicht bluffen, mit guten Karten hoch setzen.', liar: 'Blufft oft. Auch ein mittleres Blatt kann reichen.', reader: 'Merkt sich, wie du spielst, und passt sich an. Mach es genauso.',
   },
-  table: 'An diesem Tisch',
+  table: 'An diesem Tisch', foes: 'Fünf Spielweisen', anyone: 'In jedem Spiel kommen fünf zufällige Tiere, jedes mit eigener Spielweise. Sobald es läuft, steht in den Regeln im Menü, wer wie spielt.',
   book: [
     { head: 'Das Ziel', text: 'Alle beginnen mit 2.000 Cookies und gehen, wenn sie keine mehr haben. Wer übrig bleibt, gewinnt. Cookies zählen nur in diesem Spiel. Man kann sie nicht kaufen und nicht zu Geld machen.' },
     { head: 'Eine Hand', text: 'Jeder bekommt zwei Karten, die nur er sieht. Auf dem Tisch werden drei Karten aufgedeckt, dann eine, dann die letzte. Gesetzt wird vor den ersten und nach jedem Aufdecken.' },
@@ -153,8 +150,7 @@ const pt: Words = {
   menu: 'Menu', paused: 'Menu', back: 'Voltar à mesa', sound: 'Som', helper: 'Mostrar minha mão e chances', on: 'Sim', off: 'Não', notes: 'Notas sobre os outros', notesHead: ['', 'Joga', 'Aumenta no início', 'Desiste depois'], notesHint: 'Visto nesta partida. Quanto mais mãos, mais certo.', gone: (n) => `Fora, ${n}º`,
   keys: 'F desistir, C ou espaço pagar, R ou Enter aumentar, ← → valor, 1 meio pote, 2 pote, segurar A all-in, V vista, Esc menu',
   pad: '{no} desistir, {yes} pagar, {west} aumentar, {cross} valor, {l1} meio pote, {r1} pote, segurar {north} all-in, {view} vista, {menu} menu',
-  style: 'Estilo da mesa', view: 'Vista', flat: 'De cima', tilt: 'Inclinada', cloth: 'Pano', frame: 'Moldura',
-  cloths: { green: 'Verde', blue: 'Azul', red: 'Vinho', violet: 'Violeta', grey: 'Cinza', sand: 'Areia' }, woods: { maple: 'Bordo', oak: 'Carvalho', cherry: 'Cerejeira', walnut: 'Nogueira', ebony: 'Ébano' },
+  ...TABLE_WORDS.pt,
   you: 'Você', hand: (n) => `Mão ${n}`, blinds: (s, b) => `Blinds ${s} / ${b}`, up: (n) => `sobem em ${n}`, pot: 'Pote', dealer: 'Botão do dealer',
   fold: 'Desistir', check: 'Passar', call: 'Pagar', bet: 'Apostar', raise: 'Aumentar', allIn: 'All-in', half: '½ pote', full: 'Pote', amount: 'Valor do aumento',
   sureFold: 'Passar é grátis. Desistir?', sureAll: 'All-in mesmo?', skip: 'Ir ao resultado', next: 'Próxima mão',
@@ -169,7 +165,7 @@ const pt: Words = {
   styles: {
     rock: 'Só joga cartas boas e raramente aumenta. Quando aumenta, cuidado.', hunter: 'Joga poucas mãos, mas com força. Enfrente com uma mão de verdade.', caller: 'Paga tudo e odeia desistir. Não blefe, aposte alto com mãos boas.', liar: 'Blefa muito. Uma mão média pode valer a pena.', reader: 'Lembra como você joga e se adapta. Faça o mesmo.',
   },
-  table: 'Nesta mesa',
+  table: 'Nesta mesa', foes: 'Cinco jeitos de jogar', anyone: 'Cada partida traz cinco animais ao acaso, cada um com seu jeito de jogar. Depois de começar, as regras no menu dizem quem joga como.',
   book: [
     { head: 'O objetivo', text: 'Todos começam com 2.000 cookies e saem quando eles acabam. Quem sobra vence. Os cookies só valem nesta partida. Não dá para comprar nem trocar por dinheiro.' },
     { head: 'Uma mão', text: 'Cada um recebe duas cartas que só ele vê. Três cartas são abertas na mesa, depois mais uma, depois a última. Há apostas antes das primeiras e depois de cada abertura.' },
