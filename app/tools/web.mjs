@@ -7,7 +7,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 /** `make` has a function for every game but the tide, by its id in app/games.json. */
 export async function makeApp({ level, make, site }) {
   const games = JSON.parse(readFileSync('app/games.json', 'utf8')), own = games.filter((g) => g.id !== 'tide');
-  const out = site ? 'dist-site' : process.env.APP_OUT || 'app/www';
+  const out = site ? 'dist/site' : process.env.APP_OUT || 'app/www';
   const { version, shell, feed } = JSON.parse(readFileSync('app/app.json', 'utf8'));
   const app = { version: process.env.APP_VERSION || version, shell, feed: process.env.APP_FEED || feed, test: process.env.APP_TEST || '' };
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
@@ -16,10 +16,10 @@ export async function makeApp({ level, make, site }) {
   for (const { id } of own) {
     if (!make[id]) throw new Error(`app/games.json: nobody makes ${id}`);
     await make[id]();
-    cpSync(`dist-${id}/${id}.js`, `${out}/${id}.js`);
+    cpSync(`dist/${id}/${id}.js`, `${out}/${id}.js`);
   }
-  await build({ ...common, entryPoints: ['src/game/web.ts'], outfile: `${out}/game.js` });
-  for (const d of ['noto.woff2', 'play']) cpSync(`web/${d}`, `${out}/${d}`, { recursive: true });
+  await build({ ...common, entryPoints: ['games/city/src/web.ts'], outfile: `${out}/game.js` });
+  for (const d of ['noto.woff2', 'play']) cpSync(`games/city/web/${d}`, `${out}/${d}`, { recursive: true });
   cpSync('app/web/fonts', `${out}/fonts`, { recursive: true });
   await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts'], outdir: out, define: { APP: JSON.stringify(app), WAYS: JSON.stringify(Object.fromEntries(games.filter((g) => g.way).map((g) => [`${g.id}.html`, g.way]))) } });
 
@@ -35,9 +35,9 @@ export async function makeApp({ level, make, site }) {
     writeFileSync(`${out}/${file}`, put);
   };
   const field = "stage.src = touch ? 'level-sale.html' : 'level-sale-wide.html';";
-  const tide = readFileSync('web/index.html', 'utf8');
+  const tide = readFileSync('games/city/web/index.html', 'utf8');
   // The website's page fills the window. Here that is the whole screen, so it has to stay clear of the notch.
-  const swap = (text, a, b) => { if (!text.includes(a)) throw new Error(`web/index.html has changed: ${a}`); return text.replace(a, () => b); };
+  const swap = (text, a, b) => { if (!text.includes(a)) throw new Error(`games/city/web/index.html has changed: ${a}`); return text.replace(a, () => b); };
   let whole = swap(tide, field, `stage.src = \`tide/\${document.documentElement.lang.slice(0, 2)}/${site ? "${touch ? 'field' : 'wide'}" : 'field'}.html\`;`);
   whole = swap(whole, 'content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"');
   whole = swap(whole, 'view.content = `width=${asked = want}`', 'view.content = `width=${asked = want},viewport-fit=cover`');
@@ -45,8 +45,8 @@ export async function makeApp({ level, make, site }) {
   whole = swap(whole, 'const w = innerWidth, h = innerHeight;', 'const p = getComputedStyle(document.body), top = parseFloat(p.paddingTop), w = innerWidth, h = innerHeight - top - parseFloat(p.paddingBottom);');
   whole = swap(whole, 'scale(${k})`);', 'scale(${k})`) + `;top:${top}px`;');
   page('tide.html', site ? whole : whole.replace(/const touch = .*;/, 'const touch = true;'));
-  for (const { id } of own) page(`${id}.html`, readFileSync(`web/${id}.html`, 'utf8'));
-  const face = (id) => `<img alt="" src="data:image/png;base64,${readFileSync(`assets/${id === 'badger' ? 'player' : `heroes/${id}`}/right-1.png`).toString('base64')}">`;
+  for (const { id } of own) page(`${id}.html`, readFileSync(`games/${id}/page.html`, 'utf8'));
+  const face = (id) => `<img alt="" src="data:image/png;base64,${readFileSync(`shared/assets/${id === 'badger' ? 'player' : `heroes/${id}`}/right-1.png`).toString('base64')}">`;
   const card = (g) => `<a id="${g.id}" href="${g.id}.html" style="background:${g.paint};color:${g.ink}"><div><b></b><span></span></div><i>${g.cast.map(face).join('')}</i></a>`;
   page('index.html', readFileSync('app/web/index.html', 'utf8').replace('{{games}}', () => games.map(card).join('\n')));
   if (app.test) await build({ ...common, entryPoints: ['app/test/selftest.ts'], outfile: `${out}/selftest.js`, define: { APP: JSON.stringify(app) } });

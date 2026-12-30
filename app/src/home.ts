@@ -1,5 +1,5 @@
 // The first page: all the games of games.json.
-import { Menu, Pad } from '../../src/engine';
+import { Menu, Pad } from '../../shared/engine';
 import GAMES from '../games.json';
 import { LANGS, Lang, chooseLang, pickLang } from './lang';
 import { restore, startSaving } from './saves';
