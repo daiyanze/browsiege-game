@@ -535,9 +535,9 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 官网卡片的录像：`node tools/climb/film.mjs <文件夹>`，八秒，每种语言一份。官网用 `<html data-hall>` 写“返回列表”去的地址。
 - 测试：`node test/climb.mjs`，加 `rules`、`floors` 或 `page` 只跑一部分。真手机、Safari 和真手柄没测过。
 
-## 群发（放气泡，最多 8 人，小样）
+## 群发（放气泡，最多 8 人）
 
-放下消息气泡，三个点亮完（2.5 秒）就向四个方向发出去，炸开箱子，打中的人变成“未响应”。5 秒内队友碰一下能救活，对手碰一下或时间到就出局。名字暂定，外文名 Send to All 只写在 `words.ts`。还没上官网。
+放下消息气泡，三个点亮完（2.5 秒）就向四个方向发出去，炸开箱子，打中的人变成“未响应”。5 秒内队友碰一下能救活，对手碰一下或时间到就出局。名字暂定，外文名 Send to All 只写在 `words.ts`。
 
 - `node build.mjs --bubbles` 只生成 `dist-bubbles/`（`index.html` 和 `bubbles.js`），直接打开就能玩。
 - 两种玩法：“清场”让对面全部出局，先赢两局，2 分半后网页从外圈往里关；“搬附件”从对面的文件夹取附件搬回自己的，先到五个赢，出局 5 秒后回来。清场能 4 对 4、2 对 2 或各打各的。
@@ -549,6 +549,7 @@ node tools/closeall/balance.mjs 6 0.6 1   # 电脑代打：每个角色几局、
 - 最后几个人同时出局时，这局给打出局人数多的一方，一样多才算平。
 - 竖着拿手机时镜头跟着人左右移动，其余情况看全图。出局后可以快进到这局结束。
 - 调难度看 `bots.ts` 的 `SKILL`，再跑 `node tools/bubbles/balance.mjs [场数] [clear|haul] [four|two|solo] [难度 0-2] [替身难度] [地图] [技能]`，会列出每个技能的胜率，全由电脑跑，不代表真人。
+- 官网卡片的录像：`node tools/bubbles/film.mjs <文件夹>`，八秒，每种语言一份。
 - 测试：`node test/bubbles.mjs`，加 `rules`、`page` 或 `sizes` 只跑一部分，三部分可以同时跑。真手机、Safari 和真手柄没测过，外文没请母语者校对。
 
 ## 清空回收站（台球）
