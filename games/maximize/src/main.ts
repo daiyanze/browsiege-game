@@ -6,11 +6,13 @@ import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { Hand, tappable } from '../../../shared/content/hand';
 import { Seats, type MOTIONS } from '../../../shared/content/seats';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { SKILLS, decide, hints } from './bots';
 import { FIVES, Game, HOUSE, RANKS, SUITS, fits, moves, pressed, rank, read, suit, view, winners, type Act, type Card, type Said, type State } from './rules';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -48,6 +50,7 @@ let hint = -1;
 /** A match that was left goes on next time. */
 let left = last.match as { who: HeroId[]; total: number[]; round: number; lead: number; long: boolean; level: number; s: State } | null | undefined;
 if (!left?.s?.hands || left.who?.length !== 4 || !left.who.every((h) => CAST.includes(h))) left = null;
+const pay = new Pay();
 const save = () => keep('maximize', { lang, level, hero, look, long, muted: sound.muted, match: left });
 const mark = () => { left = game ? { who, total, round, lead, long, level, s: game.s } : null; save(); };
 
@@ -305,6 +308,10 @@ function finish(): void {
   const best = over && long ? winners(total) : [winner], won = best.includes(ME);
   $('result').textContent = over && long ? (won ? T.wonMatch : T.lostMatch(best.map((p) => T.name(who[p])))) : won ? T.won : T.lost(T.name(who[winner]));
   $('why').textContent = over && long ? T.whyMatch(HOUSE.goal, round) : long ? T.why(HOUSE.goal) : T.whyOne;
+  pay.begin(EFFORTS[level]);
+  pay.made(value.made(game!, ME));
+  pay.prize(value.prize(game!, ME));
+  pay.show($('why'), lang);
   $('ends').replaceChildren(...[0, 1, 2, 3].sort((a, b) => (long ? total[a] - total[b] : points[a] - points[b]) || a - b).map((p) => {
     const e = el('div', `end${best.includes(p) ? ' win' : ''}`), n = el('b', '', nameOfSeat(p)), rest = game!.s.hands[p], more = el('i', '', points[p] ? `+${points[p]}` : '0'), sum = el('i', '', String(total[p]));
     if (points[p] > rest.length) n.append(el('small', 'lost', T.dear(rest.length, points[p] / rest.length)));
