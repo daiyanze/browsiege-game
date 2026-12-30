@@ -56,7 +56,8 @@ function playTide({ player, weapon, hero, most }) {
       if (f.kind === 'pageLoad' && f.state === 'aim') { if (inWay(f, x, y, 390, 34)) s -= 4; continue; }
       if (f.kind === 'textTrain') { if (Math.abs(f.y - y) < 46) s -= 5; continue; }
       if (f.kind === 'offLine') { s -= q < 160 && f.state === 'open' ? 2.5 : q < 70 ? 2 : 0; continue; }
-      if (f.kind === 'appQuit' || f.kind === 'appKey') { s -= q > 170 ? q / 170 : 0; if (q < 50) s -= 2; continue; }
+      // The helpers of a boss keep out of reach and have to go first: after them.
+      if (/^app(Quit|Key|Shot|Fast|Wall)$/.test(f.kind)) { s -= q > 170 ? q / 170 : 0; if (q < 50) s -= 2; continue; }
       if (f.kind === 'lowPower') s -= q < 130 ? 1 : 0;
       if (f.kind === 'dropMenu' && f.state !== 'rest') { if (Math.abs(f.x - x) < 45 && y > f.y - 10 && y < f.y + 130) s -= 3; continue; }
       if (f.kind === 'deadLink' && f.mate && !f.mate.dead && f.fireT < 0.35) s -= 3 * Math.max(0, 1 - off(x, y, f, f.mate) / 28);
@@ -110,8 +111,11 @@ function playTide({ player, weapon, hero, most }) {
   t.pickHero(hero);
   press('KeyE');
   press('Digit' + weapon);
-  let n = 0, secs = 0;
-  for (; n < most * 60 && t.phase !== 'end'; n++) {
+  let secs = 0, wave = -1, since = 0;
+  // A wave lasts a minute or two. One that goes on for ten is never going to end.
+  for (let n = 0; since < most && t.phase !== 'end'; n++) {
+    since = t.wave === wave ? since + 1 / 60 : 0;
+    wave = t.wave;
     if (t.phase === 'shop') { shop(); continue; }
     const red = t.special.red;
     if (player === 'still') inp.keys.clear();
@@ -133,5 +137,6 @@ function playTide({ player, weapon, hero, most }) {
     if (t.phase === 'fight' || t.phase === 'sweep') secs += 1 / 60;
   }
   inp.keys.clear();
-  return { over: t.phase === 'end', won: t.phase === 'end' && t.hp > 0, wave: t.wave + 1, secs, arms: t.arms.map((a) => a.id + a.level).join(' ') };
+  const hangs = t.phase !== 'end' && { phase: t.phase, me: [Math.round(g.player.x), Math.round(g.player.y)], area: t.area, arms: t.arms.map((a) => a.id + a.level), t: t.t, left: t.left, hp: t.hp, queue: t.queue?.length, seed: t.seed, foes: t.foes.slice(0, 5).map((f) => [f.kind, f.state, Math.round(f.x), Math.round(f.y), f.hp, f.dead]) };
+  return { hangs, over: t.phase === 'end', won: t.phase === 'end' && t.hp > 0, wave: t.wave + 1, secs, arms: t.arms.map((a) => a.id + a.level).join(' ') };
 }

@@ -28,12 +28,13 @@ for (let i = from; i < from + +n; i++) {
   await page.evaluate(() => { const g = window.__browsiege; if (g.dialogState) g.close(); g.loop.stop(); g.audio.muted = true; if (!g.layer) g.startTide(); });
   // Steps of five, so that a short lot meets animals from all over the list.
   const hero = only || all[(i * 5) % all.length];
-  const r = await page.evaluate(`${code};playTide(${JSON.stringify({ player, weapon: (i % 3) + 1, hero, most: 5400 })})`);
+  const r = await page.evaluate(`${code};playTide(${JSON.stringify({ player, weapon: (i % 3) + 1, hero, most: 600 })})`);
   await page.close();
   const got = r.won ? LAST + 1 : r.wave;
   sum.runs++; sum.secs += r.secs; sum.stuck += +!r.over; sum.past10 += +(got > 10); sum.past20 += +(got > 20); sum.won += +r.won;
   if (!r.won) sum.fell[r.wave] = (sum.fell[r.wave] || 0) + 1;
   const h = (sum.heroes[hero] ??= { n: 0, won: 0, past10: 0 }); h.n++; h.won += +r.won; h.past10 += +(got > 10);
+  if (r.hangs) console.log(`run ${i} never ends: ${JSON.stringify(r.hangs)}`);
   console.log(`${hero.padEnd(10)} ${r.won ? 'won' : `fell in ${r.wave}`}  ${Math.round(r.secs)} s  ${r.arms}`);
 }
 await browser.close();
