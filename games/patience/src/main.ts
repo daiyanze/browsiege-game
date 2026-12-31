@@ -1,4 +1,5 @@
 // The page around the patiences: the list, the table, how cards are moved, hints, the warning and what is kept.
+import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress } from '../../../shared/engine';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, pip } from '../../../shared/content/cards';

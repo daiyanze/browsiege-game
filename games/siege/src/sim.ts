@@ -76,7 +76,7 @@ export class Sim {
   constructor(public map: Level = LEVELS[0], private hard = 1, s?: State) {
     let id = 1;
     this.s = s ?? {
-      tick: 0, next: 100, money: map.money, lives: LIVES, wave: 0, phase: 'build',
+      tick: 0, next: 100, money: map.money, lives: map.lives ?? LIVES, wave: 0, phase: 'build',
       blocks: map.blocks.map(([kind, x, y, w, h]) => ({ id: id++, kind, x, y, w, h })), pets: [], bugs: [], dams: [], kept: 0, queue: [], owed: [], stats: { killed: 0, fell: 0 },
     };
     this.dist = this.field();
@@ -234,6 +234,15 @@ export class Sim {
   }
 
   // ---- foes ---------------------------------------------------------------------------------
+  /** For mods: some more foes from the ways in, while a wave is on. */
+  send(kind: FoeKind, n: number): void {
+    const { s } = this;
+    if (s.phase !== 'wave') return;
+    for (let i = 0; i < n && s.queue.length + s.bugs.length < 400; i++) s.queue.push({ at: s.tick + 1 + i * 0.5 * HZ, kind, wave: s.wave - 1, from: i % this.map.starts.length });
+    s.queue.sort((a, b) => a.at - b.at);
+  }
+  /** For mods: a blow for everybody on the map. */
+  strike(dmg: number): void { for (const b of this.s.bugs.slice()) this.hurt(b, dmg, null); }
   private spawn(kind: FoeKind, x: number, y: number, hp: number): Bug {
     const id = this.s.next++;
     const [tx, ty] = kind === 'note' ? this.map.home : [Math.round(x), Math.round(y)];

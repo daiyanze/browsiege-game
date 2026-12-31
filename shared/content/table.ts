@@ -1,6 +1,6 @@
 // The table that card games are played at, and the animals that sit at it with their chairs, arms and hands.
 // Everything is drawn on canvases that a game puts under and over its cards. Which things there are, where, and what they do is up to the game.
-import { Rng } from '../engine';
+import { Rng, picture } from '../engine';
 import FACES from 'virtual:faces';
 import type { HeroId } from './cast';
 import { HAND, armOf, handOf } from './hands';
@@ -51,7 +51,7 @@ const trace = (x: CanvasRenderingContext2D, pts: P[]) => { pts.forEach((p, i) =>
 export const sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return [c, c.getContext('2d')!]; };
 /** A canvas that lies over all of `root`, wiped and ready to be drawn on. With `only`, nothing outside of these boxes is wiped or drawn: a phone has no time to paint the whole table again for every step of one arm. */
 export function opened(c: HTMLCanvasElement, root: HTMLElement, only?: Box[]): CanvasRenderingContext2D {
-  const d = Math.min(2, devicePixelRatio || 1), w = Math.round(root.clientWidth * d), h = Math.round(root.clientHeight * d), x = c.getContext('2d')!;
+  const d = picture.scale(), w = Math.round(root.clientWidth * d), h = Math.round(root.clientHeight * d), x = c.getContext('2d')!;
   // Takes away what the last one was held to.
   x.restore();
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
@@ -369,7 +369,7 @@ export class LookPage {
     const look = this.look;
     for (const b of this.page.querySelectorAll<HTMLElement>('[data-v]')) b.setAttribute('aria-pressed', String([String(look.tilt), look.cloth, look.wood].includes(b.dataset.v!)));
     if (this.page.hidden) return;
-    const c = document.getElementById('sample') as HTMLCanvasElement, d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, x = c.getContext('2d')!;
+    const c = document.getElementById('sample') as HTMLCanvasElement, d = picture.scale(), w = c.clientWidth, h = c.clientHeight, x = c.getContext('2d')!;
     c.width = w * d; c.height = h * d;
     x.setTransform(d, 0, 0, d, 0, 0);
     this.art.draw(x, { x: w * 0.06, y: h * 0.07, w: w * 0.88, h: h * 0.72 }, h * 0.5, Math.max(10, h * 0.12), look, +look.tilt, d);

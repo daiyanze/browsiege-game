@@ -24,7 +24,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
   const page = await browser.newPage({ viewport: { width: 1088, height: 656 } });
   page.on('pageerror', (e) => { console.error(lang, e.message); process.exitCode = 1; });
   await page.goto(`file://${file}`);
-  await page.waitForSelector('#cast button');
+  await page.waitForSelector('#cast button', { state: 'attached' });
   const frames = `/tmp/unpack-film-${lang}`;
   rmSync(frames, { recursive: true, force: true });
   mkdirSync(frames, { recursive: true });

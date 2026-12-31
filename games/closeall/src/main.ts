@@ -1,4 +1,5 @@
 // The page around the game: picking a hero, the clock, keys and thumbs, the bars and the end.
+import '../../../shared/content/saving';
 import { FONT, Keys, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { BACK, BAG, BOOST, ENERGY, HEROES, HZ, STATS, TRIES, type HeroId } from './data';
@@ -104,13 +105,14 @@ const loop = new Loop((dt) => {
   command(dt);
   let between = loop.between;
   // With friends the round goes on while one looks at the pause page.
-  if (live && (mode === 'play' || (mode === 'pause' && !party!.alone))) {
+  const shared = !!live && (mode === 'play' || (mode === 'pause' && !party!.alone));
+  if (shared) {
     loop.steps(dt, () => { stage.remember(sim); live!.step(); });
-    between = live.see(loop.between);
+    between = live!.see(loop.between);
     sim.events = news.splice(0);
     happened();
   } else if (mode === 'play') { loop.steps(dt, () => { if (mode === 'play') tick(); }); between = loop.between; }
-  draw(between, dt);
+  if (loop.due(shared || mode === 'play')) draw(between, dt);
 }, HZ);
 function show(next: Mode): void {
   mode = next;

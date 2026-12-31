@@ -5,6 +5,7 @@
 //     for the panels at the top with var(--bar). <html data-hall> names the page to go back to,
 //     or is `lobby:` inside of the lobby, which then only closes the game.
 //   * arcade.ts puts it into a sandboxed frame, with a FrameConfig and maybe with a mod.
+import '../../../shared/content/saving';
 import { Game, OwnPage } from './game';
 import { loadProfile, saveTideHere } from './store';
 import { activeArt } from './pack';

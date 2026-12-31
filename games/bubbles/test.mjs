@@ -197,8 +197,10 @@ if (part('page')) await Promise.all([
     await page.screenshot({ path: 'dist/out/bubbles-paused.png' });
     await page.keyboard.press('Escape'); check('and goes on', (await look(page)).mode === 'play');
     await lose(page); await page.waitForSelector('#skip:visible'); await page.screenshot({ path: 'dist/out/bubbles-out.png' }); await page.keyboard.press('Enter');
+    await page.keyboard.down('Space');
     check('out, skipped to the end, and the result says so', await rest(page) && /输了/.test(await page.textContent('#result')) && (await page.locator('#list li').count()) === 5, await page.textContent('#result'));
     await page.screenshot({ path: 'dist/out/bubbles-done.png' });
+    await page.keyboard.down('Space'); await page.keyboard.up('Space'); check('a key held since the round does not press "once more"', (await look(page)).mode === 'done');
     await page.keyboard.press('Enter'); check('once more with the same key', (await look(page)).mode === 'play');
     await page.reload(); await page.waitForSelector('#start');
     check('the settings are kept', await page.evaluate(() => document.querySelector('#sides button:nth-child(2)').getAttribute('aria-pressed') === 'true' && JSON.parse(localStorage.bubbles).hero === 'fox'));

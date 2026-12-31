@@ -1,6 +1,7 @@
 // The picture, for both ways to look at it: through the eyes of the player, or from above at an
 // angle. Both show the same world, so that switching compares the view and nothing else. It only
 // looks at the state of the rules. All that is of one sort is drawn at once by the engine.
+import { Dark, sight } from '../../../shared/engine';
 import { Atlas, Blocks, Cards, Reliefs, Shapes, Sheet, Spot, Stage } from '../../../shared/engine/solid';
 import { clear, coverAt, COVER, H, MapId, SITES, W, WALL_H, cast, isWall, map, mapId } from './map';
 import { BODY, GUNS, RULES, SMOKE, isToss } from './data';
@@ -26,7 +27,7 @@ interface Line { from: [number, number, number]; to: [number, number, number]; c
 interface Thing { gun: string; x: number; y: number; z: number; size: number; yaw: number; pitch: number; roll: number }
 
 /** All that belongs to one map. */
-interface Place { id: MapId; atlas: Atlas; ground: Sheet; dark: Sheet; darkness: CanvasRenderingContext2D; mass: Shapes; tall: Shapes; low: Shapes }
+interface Place { id: MapId; atlas: Atlas; ground: Sheet; dark: Sheet; darkness: Dark; mass: Shapes; tall: Shapes; low: Shapes }
 
 export class View {
   readonly stage: Stage;
@@ -101,7 +102,9 @@ export class View {
     // The light comes from the same side everywhere and reaches over the whole map.
     s.light({ sky: '#ffffff', ground: '#c9cfdd', soft: 2.1, sun: '#fff3da', hard: 1.9, from: [-8, 30, 24], over: [W / 2, H / 2], reach: Math.hypot(W, H) / 2 + 3 });
     // What the player cannot see from above lies in the dark.
-    const c = canvas(W * 10, H * 10, () => {}), dark = new Sheet(s, c, W, H, false), ground = new Sheet(s, floor(), W, H);
+    const darkness = new Dark('#1c2642', Math.max(W, H) * 10);
+    darkness.begin(0, 0, W, H);
+    const dark = new Sheet(s, darkness.canvas, W, H, false), ground = new Sheet(s, floor(), W, H);
     dark.at(W / 2, 0.02, H / 2);
     ground.at(W / 2, 0, H / 2);
     const atlas = new Atlas(4096, 2048, false, 8), mass = new Shapes(s, null), tall = new Shapes(s, atlas), low = new Shapes(s, atlas);
@@ -145,7 +148,7 @@ export class View {
     tall.weld();
     low.weld();
     s.ready(atlas);
-    return { id: mapId, atlas, ground, dark, darkness: c.getContext('2d')!, mass, tall, low };
+    return { id: mapId, atlas, ground, dark, darkness, mass, tall, low };
   }
 
   /** Has to be called once before the first person is drawn. */
@@ -429,19 +432,9 @@ export class View {
 
   /** Darkens the ground out of the player's sight and notes who stands in it. */
   private shroud(sim: Sim, who: Person, mine: Body): void {
-    const { dark, darkness: c } = this.place!, k = 10, y = sim.eye(who);
-    c.clearRect(0, 0, W * k, H * k);
-    c.fillStyle = 'rgba(28,38,66,.5)';
-    c.fillRect(0, 0, W * k, H * k);
-    c.globalCompositeOperation = 'destination-out';
-    c.fillStyle = '#000';
-    c.beginPath();
-    for (let i = 0; i < 360; i++) {
-      const a = (i / 180) * Math.PI, dx = Math.cos(a), dz = Math.sin(a), d = cast(mine.x, 0.05, mine.z, dx, 0, dz, 26, true) + 0.06;
-      c.lineTo((mine.x + dx * d) * k, (mine.z + dz * d) * k);
-    }
-    c.fill();
-    c.globalCompositeOperation = 'source-over';
+    const { dark, darkness } = this.place!, y = sim.eye(who);
+    darkness.begin(0, 0, W, H, 0.5);
+    darkness.show(sight(mine.x, mine.z, 26, (dx, dz) => cast(mine.x, 0.05, mine.z, dx, 0, dz, 26, true), 0.06));
     dark.changed();
     this.seen.clear();
     for (const o of sim.s.people) {

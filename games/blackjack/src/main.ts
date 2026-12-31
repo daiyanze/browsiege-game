@@ -1,4 +1,5 @@
 // The page around the table of twenty-one: the seats, my cards and buttons, the pace of the others, and what is kept.
+import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, Rng, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
 import { Scene, type Seat } from '../../../shared/content/betting';

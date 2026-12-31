@@ -1,0 +1,39 @@
+{
+  "api": 1,
+  "id": "signup",
+  "version": "1.0.0",
+  "name": { "zh": "注册页", "en": "Sign-up page", "fr": "Page d’inscription", "de": "Anmeldeseite", "pt": "Página de cadastro" },
+  "about": { "zh": "多一关：两头进来，中间一排坑", "en": "One more level: two ways in and pits down the middle", "fr": "Un niveau de plus : deux entrées, des fosses au milieu", "de": "Ein Level mehr: zwei Eingänge, Gruben in der Mitte", "pt": "Mais uma fase: duas entradas e buracos no meio" },
+  "levels": {
+    "signup": {
+      "name": { "zh": "注册页", "en": "Sign-up page", "fr": "Inscription", "de": "Anmeldung", "pt": "Cadastro" },
+      "about": { "zh": "两个入口，中间一排坑", "en": "Two ways in, pits down the middle", "fr": "Deux entrées, des fosses au milieu", "de": "Zwei Eingänge, Gruben in der Mitte", "pt": "Duas entradas, buracos no meio" },
+      "tips": [{ "zh": "这一关是 Mod 画的。先拖动图片和卡片，把路拉长", "en": "A mod has drawn this level. Drag the pictures and cards first, to make the road longer", "fr": "Ce niveau vient d’un mod. Déplacez d’abord images et cartes pour allonger la route", "de": "Dieses Level stammt aus einer Mod. Verschiebe erst Bilder und Karten, damit der Weg länger wird", "pt": "Um mod desenhou esta fase. Arraste primeiro as imagens e os cartões para alongar o caminho" }],
+      "map": [
+        ">.....c......i......",
+        "......c......i......",
+        "..##.....o......##..",
+        "..##.....b......##..",
+        "..i...o.....o....i..",
+        "..i..####..####..i.H",
+        "..i...o.....o....i..",
+        "..##.....B......##..",
+        "..##.....o......##..",
+        "......C......I......",
+        ">.....C......I......"
+      ],
+      "money": 320,
+      "hard": 0.9,
+      "waves": [
+        [{ "foe": "popup", "n": 12, "gap": 0.9 }],
+        [{ "foe": "timer", "n": 12, "gap": 0.7 }],
+        [{ "foe": "popup", "n": 14, "gap": 0.6 }, { "foe": "cookie", "n": 3, "gap": 4, "wait": 3 }],
+        [{ "foe": "note", "n": 6, "gap": 1.5 }, { "foe": "popup", "n": 12, "gap": 0.6, "wait": 2 }],
+        [{ "foe": "video", "n": 3, "gap": 4 }, { "foe": "timer", "n": 14, "gap": 0.5, "wait": 3 }],
+        [{ "foe": "cookie", "n": 9, "gap": 1.8 }, { "foe": "note", "n": 6, "gap": 1.4, "wait": 4 }],
+        [{ "foe": "popup", "n": 36, "gap": 0.35 }],
+        [{ "foe": "popup", "n": 16, "gap": 0.6 }, { "foe": "boss", "n": 1, "wait": 5 }, { "foe": "video", "n": 3, "gap": 4, "wait": 12 }]
+      ]
+    }
+  }
+}
