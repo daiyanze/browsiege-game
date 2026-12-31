@@ -1,6 +1,6 @@
 // The page around the siege: the clock, the pointer, the shop and the words.
 import SHEET from 'virtual:animals';
-import { Loop, Menu, Nudges, Pad, keep, kept, onPress } from '../../../shared/engine';
+import { Fit, Loop, Menu, Nudges, Pad, keep, kept, onPress } from '../../../shared/engine';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { Bot, STYLES } from './bots';
 import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
@@ -661,7 +661,9 @@ img.onload = () => {
     const name = document.createElement('b');
     name.textContent = T.level(i + 1, T.levels[l.id][0]);
     const about = document.createElement('span');
-    about.textContent = `${T.waves(l.waves.length)}${T.comma}${T.levels[l.id][1]}`;
+    const more = document.createElement('em');
+    more.textContent = `${T.comma}${T.levels[l.id][1]}`;
+    about.append(T.waves(l.waves.length), more);
     const mine = document.createElement('i');
     mine.id = `best${i}`;
     b.append(Board.mini(l, 16), name, about, mine);
@@ -673,6 +675,7 @@ img.onload = () => {
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   demo();
   show('title');
+  new Fit($('title'));
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   document.addEventListener('visibilitychange', () => { if (document.hidden && !live) pause(); });

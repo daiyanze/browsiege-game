@@ -14,3 +14,4 @@
 - 测试：`bun games/siege/test.mjs`，加 `rules`、`mouse`、`touch` 或 `words` 只跑一部分。`words` 在电脑和两种手机大小上打开五种语言，查有没有放不下或没翻译的字，截图在 `dist/out/`。
 - 文字都在 `words.ts`，按 `<html lang>` 选；页面里的 `data-t`、`data-label` 写的是它的键。手机上中文以外的语言，工具条和挑守卫页只显示图和价钱，名字在点开后显示。
 - 更新官网：`bun build.mjs --siege` 后把 `dist/siege/siege.js` 复制到官网仓库的 `site/play/`；`games/siege/page.html` 有改动时同步 `templates/siege.html`（只有 `<head>`、`data-hall` 和脚本地址不同）；画面变了就 `bun games/siege/tools/film.mjs <官网仓库>/site/play` 重录卡片，需要 ffmpeg。
+- 选关页放不下时，引擎的 `Fit` 给它加上 `data-tight`，九关变成三行小卡片，只留地图、名字和波数。加关卡或按钮后跑 `bun games/siege/test.mjs touch`，它会查横竖几种屏幕是不是都不用滚动。
