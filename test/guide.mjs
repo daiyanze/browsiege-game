@@ -32,7 +32,8 @@ async function game(id) {
     return { page, errors, context };
   };
   const seen = (page) => page.evaluate(() => { const g = document.querySelector('[data-guide]'); return { open: !g.hidden, title: g.querySelector('h2').textContent, text: g.innerText.replace(/\s+/g, ' '), rows: g.querySelectorAll('[data-guide-row]').length, asks: [...g.querySelectorAll('[data-ask]')].map((b) => [b.dataset.ask, b.textContent]), wide: g.scrollWidth > g.clientWidth + 1 }; });
-  const press = async (page, i) => { await page.evaluate((i) => padSet(i, true), i); await page.waitForTimeout(90); await page.evaluate((i) => padSet(i, false), i); await page.waitForTimeout(90); };
+  // Held for a few pictures and let go for a few, however slow this machine is.
+  const press = async (page, i) => { for (const on of [true, false]) await page.evaluate(([i, on]) => new Promise((done) => { padSet(i, on); let n = 5; const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), [i, on]); };
   const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${id}-${name}.png` }); };
 
   { // The keyboard, and the gamepad after it.

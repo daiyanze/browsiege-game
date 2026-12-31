@@ -6,6 +6,7 @@
 <meta name="claude:search" content="封锁端口（Port Blocked）是一款网页海战游戏。驱逐舰、巡洋舰、战列舰、航母在网页变成的群岛之间对打，可以从斜上方指挥，也可以站在舰桥上用第一人称开船、开炮、开飞机。有两队歼灭战和以少胜多两种模式，和电脑打，手机、手柄、键盘鼠标都能玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:var(--ink);--guide-on:var(--y)}
 :root{--ink:#141b4d;--box:#141b4de0;--cell:#26307a;--y:#ffd43b;--dim:#c3cdf6;--us:#6fb0ff;--them:#ff6b6b;--ok:#4ade80}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#1c5a9c;-webkit-user-select:none;user-select:none}
@@ -164,6 +165,7 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 .touch #paused,.touch #done{background:#0b1034e8}
 .touch td,.touch th{padding:2px 6px;font-size:12px}
 #pick{display:none}
+@media(max-height:500px) and (max-width:760px){.touch #title #kinds{padding-right:34px}}
 @media(max-height:500px){.touch #kinds span{display:none}.touch #pick{display:block}.touch #title{gap:7px}.touch h1{font-size:28px}.touch #kinds b{text-align:center}}
 @media(orientation:portrait){
 .touch #kinds{grid-template-columns:1fr 1fr}
@@ -219,7 +221,7 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
   </div>
   <p id="about"></p>
   <div class="line"><button class="plain" id="dress" data-t="dress"></button><span id="worn"></span></div>
-  <div class="line"><button class="go" id="start" data-first data-t="start"></button><button class="plain" id="help" data-t="help"></button><a class="plain hall" hidden data-t="hall"></a></div>
+  <div class="line"><button class="go" id="start" data-first data-t="start"></button><a class="plain hall" hidden data-t="hall"></a></div>
 </div>
 <div id="outfit" class="panel" hidden>
   <div id="closet" class="box">

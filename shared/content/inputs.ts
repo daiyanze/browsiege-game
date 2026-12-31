@@ -1,7 +1,7 @@
 // What a game with keys, a gamepad and thumbs needs for its page of controls, without being written anew: it gives the
 // `Keys` and `Pad` it had, but what they listen to is one `Controls`, in which players choose other buttons. The game
 // says what each action is called, and its hints ask `named` what the buttons are called now.
-import { Controls, Keys, type Bound, type Device, type Guide, type GuideRow, type Pad, type PadButton } from '../engine';
+import { Controls, Keys, type Bound, type Device, type Guide, type GuideRow, type Pad, type PadButton, type Shell } from '../engine';
 import { gameGuide, keyNames, lang } from './guide';
 import { lobby } from './settings';
 
@@ -30,6 +30,8 @@ const WORDY: Record<string, string> = {
   Esc: 'Escape', Échap: 'Escape', '←': 'ArrowLeft', '→': 'ArrowRight', '↑': 'ArrowUp', '↓': 'ArrowDown',
 };
 
+const ALL: PadButton[] = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
+
 export interface Hands<K extends string, B extends string> {
   controls: Controls<any>;
   /** As before, but on the keys of the player. */
@@ -41,10 +43,40 @@ export interface Hands<K extends string, B extends string> {
   /** What a hint calls a key or button by its usual name, such as `J`, `Space` or `south`, is the one that does the same now. */
   key(usual: string): string;
   button(usual: string): string;
+  /** The buttons that an action has on the gamepad now, for a game that reads several gamepads by itself. */
+  buttons(act: string): PadButton[];
   /** Puts these names into a text such as "[J] or {west}". */
   named(text: string): string;
+  /** Puts them into a list such as "W A S D", "Shift" or "Right button X", in which each key is a word of its own. */
+  spelled(text: string): string;
   /** Writes them into every element with `data-cap` or `data-key`, instead of `pad.caps()`. */
   caps(root?: ParentNode): void;
+}
+
+/**
+ * Lines from a list that the title has too, each with its key and what it does. `acts` are the actions of each, in the same order: '' where none belongs to it and the list says what
+ * it is, and null to leave it out. What stands beside the keys, such as a button of the mouse, is kept.
+ */
+export function told(list: readonly (readonly [name: string, does: string])[], acts: readonly (string | null)[], on: Device): Line[] {
+  return list.flatMap(([name, does], n): Line[] => {
+    const act = acts[n], beside = name.split(' ').filter((w) => !WORDY[w] && !/^[A-Z\d]+$/.test(w)).join(' ').replace(/^(或|(or|ou|oder) )|^.*\{.*$/, '');
+    return act === null || act === undefined ? [] : [[act, does, { keys: null, pad: null, touch: null, [on]: act ? beside || undefined : name }]];
+  });
+}
+
+const PAUSE: Line = ['pause', SAY.pause], MUTE: Line = ['mute', SAY.mute];
+function rowsOf(controls: Controls<any>, lines: readonly Line[], device: Device): GuideRow[] {
+  return lines.flatMap(([names, what, says]): GuideRow[] => {
+    const said = says?.[device], all = names ? names.split(' ') : [];
+    if (said === null) return [];
+    const mine = device === 'touch' ? all : all.filter((a) => (a === 'move' ? device === 'pad' || controls.keys('left').length : device === 'keys' ? controls.keys(a).length : controls.cap(a, 'pad')));
+    return !mine.length && said === undefined ? [] : [{ what: inFive(what), acts: mine, ...(said === undefined ? {} : { says: inFive(said) }) }];
+  });
+}
+
+/** The page for a game with a `Shell`, which has all the rest. Give that `names: keyNames()` and `save`, and `guide.front` and `guide.close` to its `front` and `back`. */
+export function shellGuide(shell: Shell<any, any>, lines: () => readonly Line[], when?: () => boolean): Pick<Hands<any, any>, 'guide' | 'caps'> {
+  return { guide: gameGuide(shell, { rows: (device) => rowsOf(shell.controls, [...lines(), PAUSE, ...(shell.controls.keys('mute').length ? [MUTE] : [])], device), when }), caps: (root) => shell.controls.caps(root) };
 }
 
 /** In `read` this is called instead of `pad.read()`; everything else stays as it was. Before the game listens for keys itself, or a key that the player chooses here does something there as well. */
@@ -104,27 +136,23 @@ export function hands<K extends string = never, B extends string = never>(o: {
     const a = Object.keys(before).find((n) => before[n]!.pad.includes(word as PadButton)), was = pad.cap(word as PadButton), now = a ? controls.cap(a, 'pad') : '';
     return !now || before[a!]!.pad.some((b) => pad.cap(b) === now) ? was : now;
   };
+  const buttons = (act: string): PadButton[] => { const was = before[act]?.pad ?? [], now = controls.cap(act, 'pad'); return !was.length || was.some((b) => pad.cap(b) === now) ? was : ALL.filter((b) => pad.cap(b) === now); };
   const named = (text: string): string => text.replace(/\[(.+?)\]/g, (_, k: string) => key(k)).replace(/\{(\w+)\}/g, (all, b: string) => button(b) || all);
+  const spelled = (text: string): string => text.split(' ').map(key).join(' ');
   const caps = (root: ParentNode = document): void => {
     const write = (el: HTMLElement, s: string): void => { if (el.textContent !== s) el.textContent = s; };
     for (const el of root.querySelectorAll<HTMLElement>('[data-cap]')) write(el, button(el.dataset.cap!));
     for (const el of root.querySelectorAll<HTMLElement>('[data-key]')) write(el, key(el.dataset.key!));
   };
 
-  const rows = (device: Device): GuideRow[] => [...o.lines(), ['pause', SAY.pause] as Line, ...(o.mute ? [['mute', SAY.mute] as Line] : [])].flatMap(([names, what, says]): GuideRow[] => {
-    const said = says?.[device], all = names ? names.split(' ') : [];
-    if (said === null) return [];
-    const mine = device === 'touch' ? all : all.filter((a) => (a === 'move' ? device === 'pad' || before.left!.keys.length : before[a]?.[device].length));
-    return !mine.length && said === undefined ? [] : [{ what: inFive(what), acts: mine, ...(said === undefined ? {} : { says: inFive(said) }) }];
-  });
   // In a round the upper button of the gamepad belongs to the game, also while a page of the game's own has the gamepad.
-  const guide = gameGuide(controls, { rows, when: () => !(reading && o.on()) && o.when?.() !== false, stop: o.stop, first: o.first });
+  const guide = gameGuide(controls, { rows: (device) => rowsOf(controls, [...o.lines(), PAUSE, ...(o.mute ? [MUTE] : [])], device), when: () => !(reading && o.on()) && o.when?.() !== false, stop: o.stop, first: o.first });
   const begin = (): void => { controls.reset(); controls.suggest({ ...o.first?.(), ...lobby().keys }); };
   ready = true;
   refill();
   // The way out of everything, which nobody can give away.
   addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !guide.close()) o.pause(false, e); });
-  return { controls, keys, pad, guide, begin, key, button, named, caps };
+  return { controls, keys, pad, guide, begin, key, button, buttons, named, spelled, caps };
 }
 
 /**

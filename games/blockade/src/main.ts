@@ -4,7 +4,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blockade';
 import '../../../shared/content/saving';
-import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
+import { Loop, Menu, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
@@ -46,9 +48,8 @@ const pay = new Pay(), drops = new Drops(canvas, () => { const p = inside() ? nu
 // ---- what is in the player's hands: keys and mouse, a gamepad or two thumbs --------------------------
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 /** The same thing said for whatever is in use just now. */
-const say = ([keys, pads, thumb]: Said): string => (pad.active ? pad.fill(pads) : touch ? thumb : keys);
+const say = ([keys, pads, thumb]: Said): string => (touch && !pad.active ? thumb : io.named(pad.active ? pads : keys));
 function setTouch(on: boolean): void { if (touch === on) return; touch = on; hints(); }
-type Act = 'port' | 'starboard' | 'fast' | 'slow' | 'score';
 type Button = 'fire' | 'home' | 'zoom' | 'eyes' | 'lock' | 'more' | 'less' | 'map' | 'pause' | 'k0' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5';
 const REACH = 46;
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => { sound.wake(); setTouch(true); }, REACH, 0.42);
@@ -57,14 +58,57 @@ document.body.addEventListener('touchstart', () => setTouch(true), { passive: tr
 let poked: { x: number; y: number } | null = null, poking: { id: number; x: number; y: number; at: number } | null = null;
 $('pad').addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; poking = (e.target as HTMLElement).closest('[data-b],#stick') ? null : { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp }; });
 $('pad').addEventListener('touchend', (e) => { const t = e.changedTouches[0], p = poking; if (p && p.id === t.identifier && e.timeStamp - p.at < 280 && Math.hypot(t.clientX - p.x, t.clientY - p.y) < 12) poked = { x: t.clientX, y: t.clientY }; });
-const pad = new Pad<'fire' | 'score' | 'fast' | 'slow'>({ r2: 'fire', l1: 'score', up: 'fast', down: 'slow' }, () => mode === 'play' && !!$('chart').hidden, (lost) => {
-  if (pad.active) { sound.wake(); mouse.down = false; touch = false; }
-  hints();
-  if (lost && mode === 'play') pause();
+/** Whether a command counts now. The gamepad has the chart to itself while that is open. */
+const sails = (byPad: boolean): boolean => playing() && !(byPad && !$('chart').hidden);
+/** Another plane, or shells of both kinds, torpedoes close together and spread out. */
+function other(step: number): void {
+  if (me().kind === 'cv') hand.plane = (hand.plane + step + 3) % 3;
+  else {
+    const n = me().tubes.length ? 4 : 2, at = ((want.torp ? 2 + +want.wide : +(want.ammo === 'ap')) + step + n) % n;
+    want.torp = at > 1; if (at < 2) want.ammo = at ? 'ap' : 'he'; else { want.wide = at === 3; }
+  }
+  sound.play('pick');
+}
+const helm = (by: number): void => { if (playing()) { want.helm = clamp(want.helm + by, -1, 1); pilot = null; } };
+const io = inputs({
+  id: 'blockade', lines: () => lines,
+  keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Tab: 'score' },
+  pad: { r2: 'fire', l1: 'score', up: 'up', down: 'down' },
+  on: () => mode === 'play', padOn: () => !!$('chart').hidden,
+  change: (lost) => {
+    if (pad.active) { sound.wake(); mouse.down = false; touch = false; }
+    hints();
+    if (lost && mode === 'play') pause();
+  },
+  pause: (byPad) => {
+    if (byPad) { if (mode === 'play') pause(); return; }
+    if (!$('chart').hidden) chart(false); else if (mode === 'dress') $('dressed').click(); else if (mode === 'play') pause(); else if (mode === 'pause') go();
+  },
+  runs: {
+    port: { keys: ['KeyQ'], run: () => helm(-0.5) },
+    starboard: { keys: ['KeyE'], run: () => helm(0.5) },
+    one: { keys: ['Digit1'], run: () => { if (playing()) arm(0); } },
+    two: { keys: ['Digit2'], run: () => { if (playing()) arm(1); } },
+    three: { keys: ['Digit3'], run: () => { if (playing()) arm(2); } },
+    before: { pad: ['left'], run: (byPad) => { if (sails(byPad)) other(-1); } },
+    after: { pad: ['right'], run: (byPad) => { if (sails(byPad)) other(1); } },
+    lock: { keys: ['KeyX'], pad: ['south', 'r1'], run: (byPad) => { if (sails(byPad) && me().kind !== 'cv') locks(); } },
+    refresh: { keys: ['KeyR'], pad: ['west'], run: (byPad) => { if (sails(byPad)) want.control = true; } },
+    first: { keys: ['KeyT'], pad: ['north'], run: (byPad) => { if (sails(byPad)) want.use[0] = true; } },
+    second: { keys: ['KeyY'], pad: ['east'], run: (byPad) => { if (sails(byPad)) { if (byPad && wing()) recall(); else want.use[1] = true; } } },
+    recall: { keys: ['KeyF'], run: () => { if (playing() && me().kind === 'cv') recall(); } },
+    zoom: { keys: ['KeyZ'], pad: ['l2'], run: (byPad) => { if (sails(byPad)) magnify(); } },
+    eyes: { keys: ['KeyV'], pad: ['r3'], run: (byPad) => { if (mode === 'play' && !(byPad && !$('chart').hidden)) eyes(); } },
+    chart: { keys: ['KeyM'], pad: ['view'], run: (byPad) => { if (mode !== 'play') return; const open = !!$('chart').hidden; if (open && byPad) Object.assign(hand, { x: me().x, z: me().z }); chart(open); } },
+    mute: { keys: ['KeyN'], run: () => { sound.mute(!sound.muted); } },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') go(); }; },
 });
+const { controls, keys, pad, guide } = io;
 /** The parts of the title that become buttons where there is no room. */
 let folds: ReturnType<typeof fitted> | null = null;
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $({ title: 'title', dress: 'outfit', pause: 'paused', done: 'done' }[mode])), () => { if (party?.back() || folds?.close()) return; if (mode === 'dress') $('dressed').click(); else if (mode === 'pause') $('on').click(); });
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? null : $({ title: 'title', dress: 'outfit', pause: 'paused', done: 'done' }[mode])), () => { if (guide.close() || party?.back() || folds?.close()) return; if (mode === 'dress') $('dressed').click(); else if (mode === 'pause') $('on').click(); });
 
 // ---- what is kept ------------------------------------------------------------------------------
 const last = kept('blockade');
@@ -80,7 +124,7 @@ const save = (): void => keep('blockade', { ...set, best });
 const setup = (seed: number, watch = false): Setup => ({ seed, mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, kind: set.kind, hero: set.flag, level: set.level, watch });
 
 // ---- the bridge: what the player does ------------------------------------------------------------
-const keys = new Keys<Act>({ KeyA: 'port', ArrowLeft: 'port', KeyD: 'starboard', ArrowRight: 'starboard', KeyW: 'fast', ArrowUp: 'fast', KeyS: 'slow', ArrowDown: 'slow', Tab: 'score' }, () => mode === 'play');
+
 /** Where in the window one points, from -1 to 1 to the right and up. The picture leans that way, so that one sees as far as the guns reach. */
 const cam = { u: 0, v: 0.3, zoom: 1, far: 0, x: 0, z: 0, /** In the first person: where one looks, and how far the glass is pulled out. */ yaw: 0, pitch: -0.04, glass: 0, fov: 60 };
 const GLASS = [60, 28, 14, 7];
@@ -191,26 +235,26 @@ function recall(): void { if (wing()) want.home = recalled = true; after.left = 
 function magnify(): void { if (inside()) { if (!wing()) cam.glass = (cam.glass + 1) % GLASS.length; } else cam.zoom = (cam.zoom + 1) % ZOOMS.length; sound.play('pick', 0.6); }
 /** The left stick or thumb, the buttons, and what the right one turns. Once for every picture, before the steps. */
 function hands(dt: number): void {
-  pad.read(); menu.read(dt);
+  controls.read(); menu.read(dt);
   document.body.classList.toggle('flying', mode === 'play' && !!wing());
   if (mode !== 'play') { hand.head = null; hand.push = 0; hand.down = thumbs.take(); poked = null; return; }
   const now = thumbs.take(), was = hand.down, hit = (b: Button): boolean => now.has(b) && !was.has(b), flies = !!wing(), look = thumbs.turned(), P = pad;
-  if (P.pressed('menu') || hit('pause')) { hand.down = now; pause(); return; }
+  if (hit('pause')) { hand.down = now; pause(); return; }
   if (!$('chart').hidden) {
     // The cross on the chart goes where the stick pushes it.
     hand.down = now; hand.head = null; hand.push = 0;
     hand.x = clamp(hand.x + P.left.x * dt * 620, -EDGE, EDGE); hand.z = clamp(hand.z + P.left.y * dt * 620, -EDGE, EDGE);
-    if (P.pressed('south')) { course(hand.x, hand.z); chart(false); } else if (P.pressed('east') || P.pressed('view')) chart(false);
+    if (P.pressed('south')) { course(hand.x, hand.z); chart(false); } else if (P.pressed('east')) chart(false);
     return;
   }
   const s = thumbs.pulled, [sx, sy] = s ? [s.dx / REACH, s.dy / REACH] : [P.left.x, P.left.y];
   // Up is up the map, or where one looks.
   hand.head = Math.hypot(sx, sy) > 0.35 ? wrap(Math.atan2(sx, -sy) + (inside() ? cam.yaw : 0)) : null;
   hand.side = Math.abs(sx) > 0.15 ? clamp(sx, -1, 1) : 0;
-  hand.push = flies ? +(now.has('more') || P.down('fast')) - +(now.has('less') || P.down('slow')) : 0;
+  hand.push = flies ? +(now.has('more') || P.down('up')) - +(now.has('less') || P.down('down')) : 0;
   if (look[0] || look[1]) { if (Math.hypot(...look) > 6) lock = -1; push((look[0] / W) * 3, (-look[1] / H) * 3); }
   if (P.right.x || P.right.y) { const k = 1.7 * dt, n = Math.hypot(P.right.x, P.right.y); if (n > 0.6) lock = -1; push(P.right.x * n * k * Math.min(1, H / W * 1.4), -P.right.y * n * k); }
-  if (hit('map') || P.pressed('view')) { Object.assign(hand, { x: me().x, z: me().z }); chart(true); }
+  if (hit('map')) { Object.assign(hand, { x: me().x, z: me().z }); chart(true); }
   if (poked && inside()) { const f = tapped(poked.x, poked.y); poked = null; if (!me().alive) next(); else if (f && me().kind !== 'cv') { lock = f.id; sound.play('pick'); } }
   if (poked) {
     const p = poked, [x, z] = view.under((p.x / W) * 2 - 1, 1 - (p.y / H) * 2, W / H);
@@ -221,26 +265,19 @@ function hands(dt: number): void {
   if (hit('fire') || P.hit('fire')) trigger();
   // Held on, it goes on firing.
   else if ((now.has('fire') || P.down('fire')) && playing() && me().kind !== 'cv' && !want.torp) want.fire = 2;
+  const bell = +(hit('more') || P.hit('up')) - +(hit('less') || P.hit('down'));
   P.flush();
   hand.down = now;
   if (!playing()) return;
-  if (!flies) { if (hit('more') || P.pressed('up')) telegraph(1); if (hit('less') || P.pressed('down')) telegraph(-1); }
+  if (!flies && bell) telegraph(bell);
   for (const i of [0, 1, 2]) if (hit(`k${i}` as Button)) arm(i);
-  const step = +P.pressed('right') - +P.pressed('left');
-  if (step && me().kind === 'cv') { hand.plane = (hand.plane + step + 3) % 3; sound.play('pick'); } else if (step) {
-    // Shells of both kinds, torpedoes close together and spread out.
-    const n = me().tubes.length ? 4 : 2, at = ((want.torp ? 2 + +want.wide : +(want.ammo === 'ap')) + step + n) % n;
-    want.torp = at > 1; if (at < 2) want.ammo = at ? 'ap' : 'he'; else { want.wide = at === 3; }
-    sound.play('pick');
-  }
-  if (hit('k3') || P.pressed('west')) want.control = true;
-  if (hit('k4') || P.pressed('north')) want.use[0] = true;
-  if (hit('k5') || (P.pressed('east') && !flies)) want.use[1] = true;
-  if (P.pressed('east') && flies) recall();
+  if (hit('k3')) want.control = true;
+  if (hit('k4')) want.use[0] = true;
+  if (hit('k5')) want.use[1] = true;
   if (hit('home') && flies) recall();
-  if (hit('zoom') || P.pressed('l2')) magnify();
-  if (hit('eyes') || P.pressed('r3')) eyes();
-  if (me().kind !== 'cv' && (hit('lock') || P.pressed('south') || P.pressed('r1'))) locks();
+  if (hit('zoom')) magnify();
+  if (hit('eyes')) eyes();
+  if (me().kind !== 'cv' && hit('lock')) locks();
 }
 /** A sound for a gun that is not ready, so that a click never does nothing. */
 function tryFire(): void {
@@ -252,34 +289,9 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => { if (mode === 'play' && $('chart').hidden && e.deltaY && inside()) { if (!wing()) cam.glass = clamp(cam.glass - Math.sign(e.deltaY), 0, GLASS.length - 1); } else if (mode === 'play' && $('chart').hidden && e.deltaY) cam.zoom = clamp(cam.zoom + Math.sign(e.deltaY), 0, ZOOMS.length - 1); }, { passive: true });
 onPress((e) => {
   setTouch(false);
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('chart').hidden) chart(false); else if (mode === 'dress') $('dressed').click(); else if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyN') { sound.mute(!sound.muted); return; }
-  if (mode !== 'play') return;
-  if (e.code === 'KeyM') return chart(!!$('chart').hidden);
-  if (e.code === 'KeyV') return eyes();
-  if (!playing()) return;
-  const q = wing();
-  if (me().kind === 'cv') {
-    if (e.code === 'KeyF') { recall(); return; }
-    // The bells and the rudder of the ship are left alone while one flies.
-    if (q && ['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(e.code)) { e.preventDefault(); return; }
-    if (e.code === 'KeyX') return;
-  }
-  switch (e.code) {
-    case 'KeyW': case 'ArrowUp': telegraph(1); break;
-    case 'KeyS': case 'ArrowDown': telegraph(-1); break;
-    case 'KeyQ': want.helm = clamp(want.helm - 0.5, -1, 1); pilot = null; break;
-    case 'KeyE': want.helm = clamp(want.helm + 0.5, -1, 1); pilot = null; break;
-    case 'Digit1': arm(0); break;
-    case 'Digit2': arm(1); break;
-    case 'Digit3': arm(2); break;
-    case 'KeyX': locks(); break;
-    case 'KeyR': want.control = true; break;
-    case 'KeyT': want.use[0] = true; break;
-    case 'KeyY': want.use[1] = true; break;
-    case 'KeyZ': magnify(); break;
-    default: return;
-  }
+  // The bells of the ship are left alone while one flies.
+  if (mode !== 'play' || guide.front || !playing() || wing()) return;
+  if (controls.keys('up').includes(e.code)) telegraph(1); else if (controls.keys('down').includes(e.code)) telegraph(-1); else return;
   e.preventDefault();
 });
 function takeOff(what: Plane): void {
@@ -382,7 +394,7 @@ function order(): Order {
   const o = idle(), s = me();
   o.bell = want.bell; o.ammo = want.ammo; o.aim = aim && { x: aim.x, z: aim.z, y: aim.y }; o.control = want.control; o.use = want.use;
   if (want.fire) { if (want.torp) o.torp = want.fire ? { yaw: bearing(), wide: want.wide } : null; else o.fire = want.fire; }
-  let a = keys.axis('port', 'starboard');
+  let a = keys.axis('left', 'right');
   const q = wing();
   if (s.kind === 'cv') {
     const f = (o.fly = glide());
@@ -391,12 +403,12 @@ function order(): Order {
     if (q && inside()) {
       // They fly to where one looks. A and D turn that, a stick turns them and the view follows.
       if (touch || pad.active) { f.turn = a || hand.side; cam.yaw = wrap(cam.yaw + wrap(q.yaw - cam.yaw) * 0.2); } else { if (a) cam.yaw = wrap(q.yaw + clamp(wrap(cam.yaw - q.yaw) + a * 0.12, -0.8, 0.8)); f.turn = clamp(wrap(cam.yaw - q.yaw) * 2.6, -1, 1); }
-      f.push = keys.axis('slow', 'fast') || hand.push;
+      f.push = keys.axis('down', 'up') || hand.push;
       a = 0;
     } else if (q) {
       // They fly to where the mouse is or the stick points, and A and D turn them.
       const at = view.under(cam.u, cam.v, W / H), dx = at[0] - q.x, dz = at[1] - q.z, to = hand.head ?? (touch || pad.active || !mouse.inside || Math.hypot(dx, dz) < 14 ? q.yaw : Math.atan2(dx, -dz));
-      f.turn = a || clamp(wrap(to - q.yaw) * 2.6, -1, 1); f.push = keys.axis('slow', 'fast') || hand.push;
+      f.turn = a || clamp(wrap(to - q.yaw) * 2.6, -1, 1); f.push = keys.axis('down', 'up') || hand.push;
       a = 0;
     }
   }
@@ -492,6 +504,7 @@ function table(): string {
   return `<table><tr>${T.table.map((h) => `<th>${h}</th>`).join('')}</tr>${all.map((s) => `<tr class="${s.id === ME ? 'mine' : ''} ${s.alive ? '' : 'dead'}"><td class="${foe(s) ? 'them' : 'us'}">${label(s)}</td><td>${T.kinds[s.kind]}</td><td>${Math.round(s.did.damage)}</td><td>${s.did.sunk}</td><td>${s.did.hits}</td><td>${s.did.fires}</td><td>${s.did.floods}</td></tr>`).join('')}</table>`;
 }
 function finish(): void {
+  guide.close();
   const { winner } = sim, own = us(), w = winner === own, st = sim.stars, t = sim.left <= 0;
   live = null; party?.done();
   $('stars').hidden = !sim.few || own > 0; $('stars').textContent = score(st);
@@ -527,9 +540,9 @@ function belt(): void {
 /** Everything on the page that says which key, button or finger does what. */
 function hints(): void {
   document.body.classList.toggle('touch', touch); document.body.classList.toggle('gamepad', pad.active);
-  const on = pad.active ? ['←', '', '→', pad.cap('west'), pad.cap('north'), pad.cap('east')] : ['1', '2', '3', 'R', 'T', 'Y'];
+  const on = pad.active ? [io.button('left'), '', io.button('right'), io.button('west'), io.button('north'), io.button('east')] : ['1', '2', '3', 'R', 'T', 'Y'].map(io.key);
   cells.forEach((c, i) => { c.key.textContent = on[i]; });
-  $('keys').replaceChildren(...(pad.active ? T.pad.map(([b, what]) => [pad.fill(b), what]) : touch ? T.hands : T.keys).map(([k, what]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = k; d.append(b, what); return d; }));
+  $('keys').replaceChildren(...(pad.active ? T.pad.map(([b, what]) => [io.named(b), what]) : touch ? T.hands : T.keys.map(([k, what]) => [io.spelled(k), what])).map(([k, what]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = k; d.append(b, what); return d; }));
   $('how').textContent = say(T.chart);
 }
 const SHIP = (kind: Kind, c: string): string => `<svg width="${{ dd: 15, ca: 20, bb: 25, cv: 25 }[kind]}" height="13" viewBox="0 0 26 13" preserveAspectRatio="none"><path d="${kind === 'cv' ? 'M0 5H26V7L23 12H4L0 7Z M15 5V1H20V5Z' : 'M1 7H25L22 12H4Z M8 7V3H12V0H14V3H18V7Z'}" fill="${c}"/></svg>`;
@@ -764,7 +777,7 @@ function pilots(q: Squad): void {
   const n = q.planes, w = 15;
   for (let i = 0; i < n; i++) { const x = cx + (i - (n - 1) / 2) * w + Math.floor(i / 3) * 5 - 5, Y = y + 38; g.beginPath(); g.moveTo(x, Y - 7); g.lineTo(x + 5.5, Y + 6); g.lineTo(x, Y + 3); g.lineTo(x - 5.5, Y + 6); g.closePath(); g.fillStyle = i < SQUAD.flight ? '#ffd43b' : '#fff'; g.strokeStyle = '#0b1034b0'; g.lineWidth = 3; g.stroke(); g.fill(); }
   g.fillStyle = '#0b1034c0'; g.fillRect(cx - 51, y + 52, 102, 8); g.fillStyle = '#6fb0ff'; g.fillRect(cx - 50, y + 53, q.fuel * 100, 6);
-  text(`${pad.active || touch ? '' : 'W '}${T.fast}`, cx - 58, y + 61, '#fff', 12, 'right'); text(`${pad.active ? `${pad.cap('east')} ` : touch ? '' : 'F '}${T.home}`, cx + 58, y + 61, '#fff', 12, 'left');
+  text(`${pad.active || touch ? '' : `${io.key('W')} `}${T.fast}`, cx - 58, y + 61, '#fff', 12, 'right'); text(`${pad.active ? `${io.button('east')} ` : touch ? '' : `${io.key('F')} `}${T.home}`, cx + 58, y + 61, '#fff', 12, 'left');
 }
 /** Where it would land just now, and where the one it is meant for will be by then. */
 function dropping(q: Squad): NonNullable<Parameters<View['draw']>[5]> {
@@ -921,7 +934,6 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.onclick
 for (const b of document.querySelectorAll<HTMLElement>('[data-eyes]')) b.onclick = () => { sound.wake(); sound.play('pick'); eyes(b.dataset.eyes as Eyes); };
 $('start').onclick = () => start();
 $('again').onclick = () => start();
-$('help').onclick = () => { $('p-title').textContent = T.controls; $('on').textContent = T.back; $('quit').hidden = $('so-far').hidden = true; show('pause'); $('on').focus(); };
 $('on').onclick = go;
 const home = (): void => { away(); started = false; show('title'); settings(); demo(); wear(); };
 $('quit').onclick = home;
@@ -936,7 +948,7 @@ addEventListener('resize', fit);
 addEventListener('blur', () => { if (mode === 'play' && (!live || party!.alone)) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && (!live || party!.alone)) pause(); });
 // For the tests and for pictures.
-Object.assign(globalThis, { blockade: { party, get live() { return live; }, thumbs, hand, sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
+Object.assign(globalThis, { blockade: { guide, party, get live() { return live; }, thumbs, hand, sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
 fit(); settings(); hints();
 if (touch) view.stage.sharp = 0.8;
 // Without the animals the flags are only blank, so a picture that fails stops nothing.
@@ -944,7 +956,8 @@ void loadAnimals().catch(() => {}).then(() => {
   // Somebody may have been quicker than the pictures.
   if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); show('title'); }
   ruled(mod, Sim, RULES);
-  mods({ id: 'blockade', samples, mod, party, loop, sound: { get muted() { return sound.muted; }, set muted(v) { sound.mute(v); voice(); } }, keys: ['blockade'], set: () => ({ blockade: set }) });
+  mods({ id: 'blockade', samples, mod, party, loop, sound: { get muted() { return sound.muted; }, set muted(v) { sound.mute(v); voice(); } }, keys: ['blockade', 'blockade-keys'], set: () => ({ blockade: set }) });
+  guideButtons(io, '#on');
   folds = fitted('title', { match: 'match' });
   loop.start(); Object.assign(globalThis, { ready: true });
 });

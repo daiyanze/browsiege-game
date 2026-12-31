@@ -376,7 +376,7 @@ void load().then(() => {
   Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, get live() { return live; }, party, stage, film() { filmed = true; loop.stop(); }, frame } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'hoops', samples, mod, party, loop, sound, keys: ['hoops', 'hoops-keys'], set: () => ({ hoops: { hero, level, set } }), put: beside('#start') });
+  mods({ id: 'hoops', samples, mod, party, loop, sound, keys: ['hoops', 'hoops-keys'], set: () => ({ hoops: { hero, level, set } }), put: beside('#start', 'flex-basis:100%') });
   guideButtons(io, '#on');
   fitted('title');
   loop.start();
