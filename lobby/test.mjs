@@ -186,6 +186,12 @@ if (part('title')) {
     await press(page, '#settings');
     await page.locator('[data-set=lang] button').last().click();
     check('settings: the language changes at once', await page.evaluate(() => document.documentElement.lang) === 'fr' && await page.locator('#done span').innerText() === 'Retour');
+    const own = () => page.evaluate(() => [...document.querySelectorAll('#tabs button, #rows .line > span')].map((e) => e.textContent).join('|'));
+    const french = await own();
+    check('settings: and so do its own words, with the focus where it was', /Langue/.test(french) && !/Language|Player|Reset/.test(french) && await page.evaluate(() => document.activeElement === document.querySelector('[data-set=lang]').lastElementChild), french);
+    await page.keyboard.press('Enter');
+    check('settings: with a key as well', await page.evaluate(() => document.documentElement.lang) === 'de' && /Sprache/.test(await own()), await own());
+    await page.locator('[data-set=lang] button').first().click();
     await page.locator('[data-set=lang] button').first().click();
     await press(page, '#tabs > :nth-child(2)');
     for (let i = 0; i < 6; i++) await page.locator('[data-set=music] button').first().click();
