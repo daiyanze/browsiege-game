@@ -271,19 +271,24 @@ export const GAMES = [
     },
   },
   {
-    id: 'partners', name: '谁是队友', coins: 'even',
+    id: 'partners', name: '谁是队友', coins: 'classic',
     jobs: (long) => [
-      { key: 'even', script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1] },
+      { key: 'classic', script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1] },
+      ...['bounty', 'even'].map((rule) => ({ key: rule, script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1, 0, rule] })),
       { key: 'easy', script: 'games/partners/tools/balance', n: long ? 4000 : 1000, lot: 500, args: (n) => [n, 1, 0] },
       { key: 'hard', script: 'games/partners/tools/balance', n: long ? 2400 : 480, lot: 40, args: (n) => [n, 2, 1] },
     ],
-    judge({ even: e, easy, hard }, c) {
-      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands];
+    judge({ easy, hard, ...rules }, c) {
+      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands], e = rules.classic;
       c.fact('一副牌', `${(e.steps / e.hands).toFixed(0)} 步，一个人拿两张红十的占 ${PCT(e.solo / e.hands)}，亮或揪过的占 ${PCT(e.open / e.hands)}`);
-      c.fact('两人一队', `红十队赢 ${PCT(e.pairsRed / e.pairs)}，平局 ${PCT(e.draws / e.pairs)}，另一队赢 ${PCT((e.pairs - e.pairsRed - e.draws) / e.pairs)}；红十队每人每副平均 ${(e.redPoints / e.pairs / 2).toFixed(2)} 分`);
-      c.fact('一个打三个', `春天 ${PCT(e.spring / e.solo)}，那一个人每副平均 ${(e.soloPoints / e.solo).toFixed(2)} 分`);
-      c.rate('两人一队时红十队赢', e.pairsRed, e.pairs, [0.4, 0.65]);
-      c.rate('一个打三个时那一个赢', e.soloRed, e.solo, [0.35, 0.8]);
+      for (const [rule, name] of [['classic', '原味'], ['bounty', '悬赏'], ['even', '公平']]) {
+        const r = rules[rule], pts = r.redPoints / r.pairs / 2;
+        c.fact(`${name}：两人一队`, `红十队赢 ${PCT(r.pairsRed / r.pairs)}，平局 ${PCT(r.draws / r.pairs)}，另一队赢 ${PCT((r.pairs - r.pairsRed - r.draws) / r.pairs)}`);
+        c.fact(`${name}：一个打三个`, `那一个人赢 ${PCT(r.soloRed / r.solo)}，春天 ${PCT(r.spring / r.solo)}，每副平均 ${(r.soloPoints / r.solo).toFixed(2)} 分`);
+        // The first is not fair, and is meant to stay so.
+        if (rule === 'classic') c.fact('原味：红十队每人每副平均得分', `${pts.toFixed(2)}，家乡的玩法，本来就不公平`);
+        else c.between(`${name}：红十队每人每副平均得分`, pts, [-0.25, 0.25], (x) => x.toFixed(2));
+      }
       c.better('普通电脑比简单的多赢', ...edge(easy), '每副平均得分');
       c.better('困难电脑比普通的多赢', ...edge(hard), '每副平均得分');
     },

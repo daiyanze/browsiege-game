@@ -1,9 +1,9 @@
 // Computer players against each other: how often each side wins, how long a hand is, how long the hard one thinks.
-// bun games/partners/tools/balance.mjs [hands] [skill of seats 0 and 2] [skill of seats 1 and 3] [first deal]   (skills 0, 1, 2)
+// bun games/partners/tools/balance.mjs [hands] [skill of seats 0 and 2] [skill of seats 1 and 3] [first deal] [rules: classic, bounty, even]   (skills 0, 1, 2)
 // Every deal is played twice, with the skills changing seats, so that luck with the cards evens out.
 import { build } from 'esbuild';
 import { from, purse, tell } from '../../../tools/auto/tell.mjs';
-const [n = 400, a = 1, b = 1, first = 0] = process.argv.slice(2).map(Number);
+const [n = 400, a = 1, b = 1, first = 0] = process.argv.slice(2, 6).map(Number), rule = process.argv[6] ?? 'classic';
 const out = await build({ stdin: { contents: "export * from './games/partners/src/coins';export * from './games/partners/src/rules'; export * from './games/partners/src/bots';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 const { Game, view, decide, SKILLS, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
 const count = {}; const add = (k, v = 1) => { count[k] = (count[k] || 0) + v; };
@@ -12,7 +12,7 @@ let points = 0; let sq = 0; let slowest = 0;
 for (let h = 0; h < n; h++) {
   const i = first + (from + h >> 1);
   const swap = h % 2;
-  const g = Game.deal(i * 7919 + 1);
+  const g = Game.deal(i * 7919 + 1, -1, rule);
   let steps = 0;
   while (!g.s.end && steps++ < 1000) {
     const p = g.s.ask;
