@@ -209,15 +209,20 @@ try {
     await go(g.id); await sleep(900);
     // The patiences ask first which one.
     if (g.id === 'patience') { await insUntil("document.querySelector('#games button')"); await ins("document.querySelector('#games button').click()"); }
-    await insUntil("document.querySelector('button#start:enabled, #start [data-look]')?.getClientRects().length");
-    await ins("document.querySelector('button#start:enabled, #start [data-look]').click()"); await sleep(g.id === 'busyline' || g.id === 'unpack' ? 2500 : 1200);
-    if (g.id === 'busyline') await ins("document.getElementById('enter').click()");
+    // With too few coins for a seat, a card game offers its practice table instead.
+    const start = "document.querySelector('button#start:enabled:not([hidden]), #start [data-look], #practice')";
+    await insUntil(`${start}?.getClientRects().length`);
+    await ins(`${start}.click()`); await sleep(g.id === 'busyline' || g.id === 'unpack' ? 2500 : 1200);
+    const then = { busyline: 'enter', plug: 'leave' }[g.id];
+    if (then) await ins(`document.getElementById('${then}').click()`);
     await sleep(1500);
-    const at = await ins(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(g.id === 'partners' ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
+    const at = await ins(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(['partners', 'hearts', 'maximize'].includes(g.id) ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
     phone.shot(`g-${g.id}`);
     check(`${g.name.en} runs`, at.on && !at.stopped && at.wide === (g.way === 'landscape'), `${await ev(FPS, 60000)} frames a second, ${at.wide ? 'wide' : 'upright'}`);
+    // These two keep every card that is played, so one step back leaves them.
+    if (['hearts', 'maximize'].includes(g.id)) { await phone.back(); await home(); continue; }
     await phone.back(); await sleep(700);
-    // At cards there is nothing to pause. The first step back warns.
+    // With partners there is nothing to pause. The first step back warns.
     check('back stops it first', await ins(g.id === 'partners' ? "return !!document.querySelector('[role=status][style*=fixed]')" : `return ${OPEN}`, 60000));
     await phone.back(); await home();
   }

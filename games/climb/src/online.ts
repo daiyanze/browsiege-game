@@ -14,8 +14,8 @@ export const online: LiveGame<Sim, Input, HeroId, Opts> = {
   start: (seed, picks, opts) => ({ sim: new Sim({ seed, ...opts, racers: Math.max(opts.racers, picks.length), hero: picks[0], friends: picks.slice(1) }), seats: picks.map((_, i) => i) }),
   step(sim, inputs) {
     sim.step(inputs);
-    // Nobody waits for the computer.
-    if (sim.s.racers.every((r) => r.done || r.mind)) sim.stop();
+    // Nobody waits for the computer, but for the ten seconds it has left when there is a limit.
+    if (!sim.set.limit && sim.s.racers.every((r) => r.done || r.mind)) sim.stop();
   },
   events: (sim) => sim.events,
   gone: (sim, seat) => sim.leave(seat),
