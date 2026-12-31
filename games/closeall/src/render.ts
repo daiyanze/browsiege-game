@@ -69,6 +69,10 @@ export class Stage {
   private marks: (() => void)[] = [];
   private ghosts = new Map<number, number>();
   phone = false;
+  /** Which hero is the player's, and what friends are called who play others. */
+  me = 0;
+  names = new Map<number, string>();
+  private own(sim: Sim): Body { return sim.s.bodies[this.me]; }
   /** Set while something else turns the clock: then slow frames mean nothing. */
   byHand = false;
   private late = 0;
@@ -83,7 +87,7 @@ export class Stage {
     this.cam.fit(this.c, this.phone ? 640 : 820, this.phone ? 896 : 900, 1900);
     this.night.fit(this.cam.scale);
   }
-  reset(sim: Sim): void { this.bits.clear(); this.under.clear(); this.ghosts.clear(); this.from.clear(); this.flash = 0; this.cam.jump(sim.me.x, ...this.ends(sim)); }
+  reset(sim: Sim): void { this.bits.clear(); this.under.clear(); this.ghosts.clear(); this.from.clear(); this.flash = 0; this.cam.jump(this.own(sim).x, ...this.ends(sim)); }
   /** What the camera may show. */
   private ends(sim: Sim): [number, number] {
     const [l, r] = sim.bounds();
@@ -97,7 +101,7 @@ export class Stage {
   // ---- what happened ------------------------------------------------------------------------------
   events(sim: Sim): void {
     const bits = this.bits;
-    const me = sim.me;
+    const me = this.own(sim);
     let first = true;
     for (const e of sim.events) {
       const b = 'id' in e ? sim.find(e.id) : undefined;
@@ -209,7 +213,7 @@ export class Stage {
     const g = this.g;
     const cam = this.cam;
     const s = sim.s;
-    cam.follow(sim.me.x + sim.me.face * 60, ...this.ends(sim), dt, s.locked ? 5 : 6);
+    cam.follow(this.own(sim).x + this.own(sim).face * 60, ...this.ends(sim), dt, s.locked ? 5 : 6);
     g.setTransform(1, 0, 0, 1, 0, 0);
     // Two seconds of fewer than 42 pictures a second, and the page behind becomes simpler.
     if (dt > 0 && !this.byHand) { this.late = Math.max(0, this.late + (dt > 1 / 42 ? dt : -dt * 2)); if (this.late > 2) this.night.plain = true; }
@@ -230,10 +234,11 @@ export class Stage {
     // Whoever strikes is seen in front of whom they strike.
     type Any = { y: number; b?: Body; t?: Thing };
     const list: Any[] = [...all.map((b) => ({ y: at.get(b)![1] + (isHero(b) && b.act.t && ['chain', 'lift', 'rush', 'air', 'dive', 'up', 'down', 'forward', 'load', 'slash', 'over'].includes(b.act.do) ? 46 : 0), b })), ...s.things.map((t) => ({ y: t.y, t }))];
-    for (const o of byDepth(list, (q) => q.b === sim.me)) { if (o.b) { const [x, y, z] = at.get(o.b)!; if (isHero(o.b)) this.hero(sim, o.b, x, BACK + y - z); else this.foe(sim, o.b, x, BACK + y - z); } else this.thing(sim, o.t!); }
+    for (const o of byDepth(list, (q) => q.b === this.own(sim))) { if (o.b) { const [x, y, z] = at.get(o.b)!; if (isHero(o.b)) this.hero(sim, o.b, x, BACK + y - z); else this.foe(sim, o.b, x, BACK + y - z); } else this.thing(sim, o.t!); }
     this.great(sim);
     this.bits.draw(g, dt);
     g.globalAlpha = 1;
+    for (const [i, name] of this.names) { const b = s.bodies[i], p = at.get(b); if (p) words(g, name, p[0], BACK + p[1] - p[2] - sizeOf(b).h - 26, 22, '#ffffff', INK); }
     this.closeUp(sim, dt);
     for (const m of this.marks) m();
     this.marks = [];
@@ -273,7 +278,7 @@ export class Stage {
     const a = b.act;
     const tick = sim.s.tick;
     const kind = b.kind as HeroId;
-    const mine = b === sim.me;
+    const mine = b === this.own(sim);
     const p: Required<Pick<Pose, 'turn' | 'wide' | 'tall' | 'lean'>> = { turn: 0, wide: 1, tall: 1, lean: 0 };
     let n: PoseName = '0';
     if (b.lag > 0 && (a.do === 'hurt' || a.do === 'thrown')) x += b.lag % 2 ? 3 : -3;

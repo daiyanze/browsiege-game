@@ -102,12 +102,13 @@ function defend(sim: Sim, p: Player, h: { x: number; y: number }, o: Player | nu
   const s = sim.s;
   const team = p.team;
   const own = { x: sim.own(team), y: MID };
-  const human = s.me >= 0 && team === 0;
-  const helpers = human ? list.filter((q) => q.id !== s.me) : list;
+  const people = s.people.filter((h) => h.team === team);
+  const human = people.length > 0;
+  const helpers = human ? list.filter((q) => !sim.hand(q.id)) : list;
   if (o && !(s.hands && o.role === 'gk')) {
     const deep = sim.up(team, s.ball.x);
     // Blue's helpers leave the ball to the player, unless called or when it gets dangerous.
-    const press = !human || s.was.shoot || deep < 26 || dist(s.players[s.me], s.ball) > 12;
+    const press = !human || people.some((h) => h.was.shoot) || deep < 26 || people.every((h) => dist(s.players[h.me], s.ball) > 12);
     if (helpers[0] === p && press) {
       const d = dist(p, s.ball);
       // First it gets between the ball and the goal, then it goes in.

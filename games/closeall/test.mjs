@@ -44,7 +44,7 @@ if (part('rules')) {
     const seen = [];
     for (let i = 0; i < 260; i++) seen.push(...press(sim, { hit: i % 6 < 3 }, 1));
     check('the last of a row throws', seen.some((e) => e.e === 'hit' && e.big) && seen.some((e) => e.e === 'fell'));
-    check('and all count as one combo', sim.s.best >= 4, sim.s.best);
+    check('and all count as one combo', sim.me.score.best >= 4, sim.me.score.best);
   }
   {
     const near = duel('badger', 80, 30); tap(near.sim, { hit: true });
@@ -95,7 +95,7 @@ if (part('rules')) {
     check(`${hero}: only tapping plays the whole row, without a stop`, first.join() === Array.from({ length: n }, (_, i) => `chain${i}`).join() && gap <= 24 && !row.events.some((e) => e.e === 'hit' && e.id === row.a.id), `${n} blows, at most ${gap} ticks between two`);
     const up = mash(hero, above);
     const air = up.did.filter((d) => /^air[1-9]/.test(d)).length;
-    check(`${hero}: up throws high, and tapping on goes after`, up.did.includes('lift0') && up.events.some((e) => e.e === 'chase') && air >= KITS[hero].air.length && up.sim.s.best >= 6, `${up.sim.s.best} in a row`);
+    check(`${hero}: up throws high, and tapping on goes after`, up.did.includes('lift0') && up.events.some((e) => e.e === 'chase') && air >= KITS[hero].air.length && up.sim.me.score.best >= 6, `${up.sim.me.score.best} in a row`);
     const down = mash(hero, (a) => ({ y: above(a).y || (a.act.do === 'air' && a.act.n > 1 ? 1 : 0) }));
     check(`${hero}: from the air down on the ground`, down.did.some((d) => d.startsWith('dive')));
     check(`${hero}: whoever is in the air comes down in the end`, [row, up, down].every((o) => o.ticks < 600), [row, up, down].map((o) => o.ticks).join());
@@ -141,9 +141,9 @@ if (part('rules')) {
     check('two bars overclock, and push away whoever is near', ev.some((e) => e.e === 'over') && a.energy === 50 && a.boost > 380 && b.x > 1180, `${a.boost} ${b.x.toFixed(0)}`);
     const flow = duel('badger', 90, 0, 'popup'); flow.a.energy = 150; flow.b.hp = 5000;
     for (let i = 0; i < 60 && !(flow.a.act.do === 'chain' && flow.a.act.n === 2 && flow.a.act.ok); i++) press(flow.sim, { hit: i % 6 < 2 });
-    const best = flow.sim.s.combo; press(flow.sim, { over: true }, 2);
+    const best = flow.sim.me.score.combo; press(flow.sim, { over: true }, 2);
     for (let i = 0; i < 70; i++) press(flow.sim, { hit: i % 6 < 2 });
-    check('in the middle of a row the row goes on', flow.a.boost > 0 && flow.sim.s.combo > best + 5, `${best} to ${flow.sim.s.combo}`);
+    check('in the middle of a row the row goes on', flow.a.boost > 0 && flow.sim.me.score.combo > best + 5, `${best} to ${flow.sim.me.score.combo}`);
     for (let i = 0; i < BOOST.time + 60; i++) press(flow.sim, {});
     check('it ends by itself', flow.a.boost === 0);
   }
@@ -307,10 +307,10 @@ if (part('touch')) {
   await page.waitForTimeout(200);
   // A quarter turn of the thumb and a blow.
   const before = (await state(page)).energy;
-  const moves = await page.evaluate(() => closeall.sim.s.moves);
+  const moves = await page.evaluate(() => closeall.sim.me.score.moves);
   await put(1, 120, 260); await put(1, 121, 300); await page.waitForTimeout(50); await put(1, 160, 290); await page.waitForTimeout(40); await put(1, 175, 262); await page.waitForTimeout(40);
   await put(2, ...(await middle('#b-hit'))); await page.waitForTimeout(60); await lift(2); await lift(1);
-  check('down, forward, blow works with thumbs', (await page.evaluate(() => closeall.sim.s.moves)) === moves + 1, `energy ${before.toFixed(0)} to ${(await state(page)).energy.toFixed(0)}`);
+  check('down, forward, blow works with thumbs', (await page.evaluate(() => closeall.sim.me.score.moves)) === moves + 1, `energy ${before.toFixed(0)} to ${(await state(page)).energy.toFixed(0)}`);
   await page.waitForTimeout(900);
   const hp = await page.evaluate(() => closeall.sim.me.hp);
   // Both places are looked up first: on a busy machine that alone would keep the thumbs apart.

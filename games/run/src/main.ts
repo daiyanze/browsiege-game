@@ -3,15 +3,17 @@ import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engin
 import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, type HeroId, type Level } from './data';
 import { Stage, figures, load } from './render';
-import { Sim, idle, type Input } from './sim';
+import { Sim, idle, type Ev, type Input } from './sim';
 import { heard, sound } from './sound';
 import { T, TIPS_AT, cap, caps, forPad, name, readCaps } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { WIDE, online, type Opts } from './online';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
-const pay = new Pay(), drops = new Drops($('stage'), () => { const { p } = sim.s; return place(p.x, p.y - 110); });
+const pay = new Pay(), drops = new Drops($('stage'), () => { const p = mine(); return place(p.x, p.y - 110); });
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, y);
 const LEVELS: Level[] = ['easy', 'normal'];
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
@@ -20,6 +22,11 @@ let level: Level = 'normal';
 let sim: Sim;
 let endIn = 0;
 let tip = 0;
+/** Friends at this table, when a lobby is around the page, and the run with them. */
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: () => { away(); show('title'); } });
+let live: Live<Sim, Input> | null = null;
+let ME = 0;
+const mine = () => sim.all[ME];
 const last = kept('run');
 if (HEROES.includes(last.hero as HeroId)) hero = last.hero as HeroId;
 if (LEVELS.includes(last.level as Level)) level = last.level as Level;
@@ -42,11 +49,11 @@ const pad = new Pad<Button | 'hold'>({ r2: 'fire', west: 'fire', south: 'jump', 
   if (lost && mode === 'play') pause();
 });
 stage.keyed = (line) => (pad.active ? pad.fill(forPad(line)) : caps(line));
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
 /** What the buttons of a gamepad mean outside of the fight. */
 function command(dt: number): void {
   pad.read();
-  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else if (mode === 'done' && sim.s.phase !== 'won') again(); else start(); }
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else if (mode === 'done' && !party && sim.s.phase !== 'won') again(); else if (!party?.sheet) start(); }
   else if (pad.pressed('view')) mute();
   else menu.read(dt);
 }
@@ -58,7 +65,7 @@ function setTouch(on: boolean): void {
 }
 function fit(): void {
   stage.fit();
-  if (sim) sim.s.view = stage.view;
+  if (sim && !live) sim.s.view = stage.view;
 }
 /** A phone held upright shows too little of what comes. */
 const upright = () => touch && innerHeight > innerWidth;
@@ -118,9 +125,31 @@ function pause(): void { show('pause'); $('on').focus(); }
 function start(): void {
   sound.wake();
   keep('run', { hero, level });
+  away();
+  if (party) return party.ready(hero, { level });
   stage.fit();
   sim = new Sim((Math.random() * 2 ** 31) | 0, hero, level, stage.view);
   pay.begin(level);
+  fresh();
+}
+/** The run with friends is over for this device. */
+function away(): void { live = null; party?.done(); ME = stage.me = stage.wide = 0; stage.names.clear(); }
+/** What happened since the last picture, on whichever device runs the rules. */
+let news: Ev[] = [];
+/** A run with friends begins on every device at once. */
+function together(deal: Deal<HeroId, Opts>): void {
+  news = [];
+  live = party!.playLive(online, () => (mode === 'play' ? read() : idle()), (events) => news.push(...events));
+  ({ sim, mine: ME } = live);
+  stage.me = ME;
+  // Everybody sees the same stretch, however wide the window is.
+  stage.wide = WIDE;
+  stage.fit();
+  stage.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  pay.begin(deal.opts.level);
+  fresh();
+}
+function fresh(): void {
   drops.clear();
   stage.reset(sim);
   loop.reset();
@@ -144,7 +173,9 @@ function choose(h: HeroId): void {
   $('about').textContent = T.heroes[h].join(T.colon);
 }
 function finish(): void {
-  scored({ g: 'run', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'points', n: [sim.s.score], m: level, s: sim.s.tick / HZ, h: hero });
+  live = null;
+  party?.done();
+  scored({ g: 'run', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'points', n: [sim.s.score], m: sim.s.level, s: sim.s.tick / HZ, h: hero });
   const s = sim.s;
   const won = s.phase === 'won';
   const secs = Math.round(s.tick / HZ);
@@ -156,10 +187,11 @@ function finish(): void {
   $('facts').replaceChildren(...[
     [T.time, T.took(Math.floor(secs / 60), secs % 60)], [T.beaten, T.foes(s.kills)], [T.fell, T.times(s.falls)], [T.rescued, s.saved.length ? s.saved.map((w) => T.friends[w as 'panda']).join(T.comma) : T.nobody],
   ].flatMap(([a, b]) => { const t = document.createElement('dt'); const d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
-  $('again').hidden = won;
-  $('new').className = won ? 'big' : 'plain';
+  const anew = won || !!party;
+  $('again').hidden = anew;
+  $('new').className = anew ? 'big' : 'plain';
   show('done');
-  $(won ? 'new' : 'again').focus();
+  $(anew ? 'new' : 'again').focus();
 }
 
 // ---- words -----------------------------------------------------------------------------------------------
@@ -204,15 +236,17 @@ function tell(): void {
 const shown: Record<string, string> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
 function around(): void {
-  const s = sim.s;
-  put('n-bomb', `${s.p.bombs}`);
-  const car = s.p.car ? T.leave : sim.nearCar() ? T.enter : '';
+  const p = mine();
+  put('n-bomb', `${p.bombs}`);
+  const car = p.car ? T.leave : sim.nearCar(p) ? T.enter : '';
   if (car) put('b-enter', car);
   $('b-enter').classList.toggle('off', !car);
 }
 const helpful = (n: number): string => { const [keyed, thumbed] = T.tips[n]; return touch ? thumbed : pad.active ? pad.fill(forPad(keyed)) : caps(keyed); };
+let out = false;
 function tips(): void {
-  const x = sim.s.p.x;
+  const { x, lost } = mine();
+  if (lost || out) { out = !!lost; $('help').hidden = !out; if (out) put('help', T.friendsGo); return; }
   while (tip < TIPS_AT.length && x >= TIPS_AT[tip]) { put('help', helpful(tip)); $('help').hidden = false; tip++; }
   if (tip === TIPS_AT.length && x > TIPS_AT[tip - 1] + 1100) $('help').hidden = true;
 }
@@ -220,21 +254,29 @@ function tips(): void {
 function turn(dt: number): void {
   command(dt);
   if (upright()) return;
-  if (mode === 'play') {
+  let between = loop.between;
+  // With friends the run goes on while one looks at the pause page.
+  if (mode === 'play' || (live && !party!.alone && mode === 'pause')) {
     // The end goes by slowly.
-    loop.steps(sim.s.phase === 'won' && sim.s.left > 3 ? dt * 0.4 : dt, () => {
+    loop.steps(!live && sim.s.phase === 'won' && sim.s.left > 3 ? dt * 0.4 : dt, () => {
       stage.remember(sim);
+      if (live) return live.step();
       sim.step(read());
-      stage.events(sim.events);
-      tell();
-      drops.owed += pay.made(value.made(sim.s));
-      for (const e of sim.events) if (e.e === 'dead') drops.fall(place(e.x, e.y));
+      happened();
     });
+    if (live) { between = live.see(loop.between); sim.events = news.splice(0); happened(); }
+    else between = loop.between;
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     tips();
     if (touch) around();
   } else if (mode !== 'done') return;
-  stage.draw(sim, mode === 'done' ? 1 : loop.between, dt);
+  stage.draw(sim, mode === 'done' ? 1 : between, dt);
+}
+function happened(): void {
+  stage.events(sim.events);
+  tell();
+  drops.owed += pay.made(value.made(sim.s, mine()));
+  for (const e of sim.events) if (e.e === 'dead') drops.fall(place(e.x, e.y));
 }
 const loop = new Loop(turn, HZ);
 
@@ -264,13 +306,13 @@ void Promise.all([load(), readCaps()]).then(() => {
   $('on').addEventListener('click', go);
   $('hold').addEventListener('click', pause);
   $('sound').addEventListener('click', () => { sound.wake(); mute(); });
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => show('title'));
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { away(); stage.fit(); show('title'); });
   setTouch(touch);
   addEventListener('resize', fit);
-  addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+  addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   // For the tests, which look at the state and cannot wait for a whole round, and for games/run/tools/film.mjs.
-  Object.assign(globalThis, { run: { get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  Object.assign(globalThis, { run: { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return ME; }, party, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   show('title');
   loop.start();
 });
