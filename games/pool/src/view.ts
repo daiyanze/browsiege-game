@@ -25,7 +25,7 @@ const FLOOR = -8;
 export interface Guide { white: [number, number][]; ghost: [number, number] | null; object: [number, number][]; strong: boolean }
 export interface Picture {
   balls: Ball[]; radius: number; guide: Guide | null; rings: { x: number; y: number; hot: boolean }[];
-  cue: { x: number; y: number; angle: number; back: number; side: number; high: number } | null;
+  cue: { x: number; y: number; angle: number; back: number; side: number; high: number; lift: number } | null;
   /** Where the camera stands behind: the white one and the way it is aimed. */
   behind: { x: number; y: number; angle: number; /** Looking around, on top of that. */ turned: number; /** How far away, 1 as usual. */ back: number }; tilt: number;
 }
@@ -301,7 +301,9 @@ export class View {
     f.x += all ? p.behind.x - f.x : near(p.behind.x - f.x, 5); f.y += all ? p.behind.y - f.y : near(p.behind.y - f.y, 5);
     f.angle += all || (!moved && Math.abs(short) < 0.12) ? short : near(short, moved ? 5 : 12);
     f.back += all ? p.behind.back - f.back : near(p.behind.back - f.back, 12);
-    f.tilt += all ? p.tilt - f.tilt : near(p.tilt - f.tilt, 12);
+    // Above a raised cue, or it would stand in the way.
+    const tilt = Math.max(p.tilt, p.cue?.lift ? Math.min(1.35, p.cue.lift + 0.28) : 0);
+    f.tilt += all ? tilt - f.tilt : near(tilt - f.tilt, 12);
     const want = this.deep ? 1 : 0;
     this.depth = all ? want : want > this.depth ? Math.min(want, this.depth + dt * 1.8) : Math.max(want, this.depth - dt * 1.8);
     this.fresh = false;
@@ -343,9 +345,9 @@ export class View {
     if (c) {
       // High enough at the back to get over the cushion.
       const dx = -Math.cos(c.angle), dy = -Math.sin(c.angle), room = Math.min(dx ? (Math.sign(dx) * (t.w / 2) - c.x) / dx : 99, dy ? (Math.sign(dy) * (t.h / 2) - c.y) / dy : 99) * U;
-      const lift = Math.max(0.045, Math.min(0.5, Math.atan2(WOOD + 0.2 - r, Math.max(0.3, room + 0.2)))), back = r + 0.12 + c.back * U, side = c.side * r * 0.5;
+      const lift = Math.max(0.045, c.lift, Math.min(0.5, Math.atan2(WOOD + 0.2 - r, Math.max(0.3, room + 0.2)))), back = r + 0.12 + c.back * U, side = c.side * r * 0.5, on = back * Math.cos(lift) - c.high * r * 0.5 * Math.sin(lift);
       this.cue.aim(c.angle + Math.PI / 2, -lift);
-      this.cue.at(c.x * U + dx * back * Math.cos(lift) - Math.sin(c.angle) * side, r + c.high * r * 0.5 + back * Math.sin(lift), c.y * U + dy * back * Math.cos(lift) + Math.cos(c.angle) * side);
+      this.cue.at(c.x * U + dx * on - Math.sin(c.angle) * side, r + c.high * r * 0.5 * Math.cos(lift) + back * Math.sin(lift), c.y * U + dy * on + Math.cos(c.angle) * side);
     }
 
     this.crowd.begin();
