@@ -48,6 +48,8 @@ export class View {
   private was = new Map<number, [number, number]>();
   /** Which way each animal looks. */
   private faces = new Map<number, Facing>();
+  /** What the other people at the table are called, by their lane. */
+  names = new Map<number, string>();
   private time = 0;
   private seen = -1;
   private hostHit = [0, 0];
@@ -327,7 +329,7 @@ export class View {
       g.save();
       const [tx, ty] = this.at(LANE_L - 1.4, y + LANE_H / 2);
       g.translate(tx, ty);
-      g.globalAlpha = 0.4; g.fillStyle = side; g.font = `900 ${c * 0.62}px ${FONT}`; g.textAlign = 'center'; g.fillText(T.laneOf(team === this.mine(sim, l), i + 1, mine), 0, c * 0.2);
+      g.globalAlpha = 0.4; g.fillStyle = side; g.font = `900 ${c * 0.62}px ${FONT}`; g.textAlign = 'center'; g.fillText(this.names.get(p) ?? T.laneOf(team === this.mine(sim, l), i + 1, mine), 0, c * 0.2);
       g.restore();
       const [ex, ey] = this.at(0.8, y + LANE_H / 2);
       g.save(); g.translate(ex, ey); g.fillStyle = '#e0457b66'; g.font = `900 ${c * 0.62}px ${FONT}`; g.textAlign = 'center'; g.fillText(T.entry, 0, 0); g.restore();
