@@ -82,30 +82,28 @@ function plate(p: number): HTMLElement {
 }
 const sum2 = (n: number[]) => n.reduce((a, b) => a + b, 0);
 
-function drawPile(): void {
+/** What lies in the middle. Says which seat the last card comes from, or who all of them go to. */
+function drawPile(): number {
   const s = game!.s, pile = $('pile'), plays = table();
   if (s.phase === 'pass' || stage === 'got') {
     const e = el('div', 'mid'), to = game!.to(ME), arrow = ['', '→', '↑', '←'];
     if (stage === 'got') { const from = [1, 2, 3].find((p) => game!.to(p) === ME)!; e.append(el('b', '', T.got(nameOf(from)))); const f = el('div', 'fan'); f.append(...sorted(s.got[ME]).map((c) => card(c))); e.append(f); }
     else e.append(el('b', '', to === 3 ? `${arrow[3]} ${T.passTo(nameOf(to))}` : `${T.passTo(nameOf(to))} ${arrow[to]}`), el('span', '', s.given[ME] ? T.waitPass : T.choose));
     pile.replaceChildren(e);
-    return;
+    return -1;
   }
-  const t = el('div', 'trick'), mid = scene.middle(), top = plays.length ? plays[best(plays)].seat : -1;
+  const t = el('div', 'trick'), top = plays.length ? plays[best(plays)].seat : -1;
   for (const p of [0, 1, 2, 3]) {
     const x = plays.find((y) => y.seat === p), e = x ? card(x.card) : el('span', p === ME && s.ask === ME && stage === 'idle' ? 'gap' : 'gap none');
     e.classList.add(`t${p}`);
     if (p === top) e.classList.add('top');
-    if (x && x === plays[plays.length - 1] && (stage === 'laid' || stage === 'full')) {
-      // It comes out of the hand that held it.
-      const from = scene.home(p);
-      e.classList.add('new'); e.style.setProperty('--x', `${Math.round(from.x - mid.x)}px`); e.style.setProperty('--y', `${Math.round(from.y - mid.y)}px`);
-    }
+    if (x && x === plays[plays.length - 1] && (stage === 'laid' || stage === 'full')) e.classList.add('new');
     t.append(e);
   }
-  if (stage === 'sweep') { const to = scene.home(top); t.classList.add('sweep'); t.style.setProperty('--x', `${Math.round(to.x - mid.x)}px`); t.style.setProperty('--y', `${Math.round(to.y - mid.y)}px`); }
+  if (stage === 'sweep') t.classList.add('sweep');
   pile.replaceChildren(t);
   if (!plays.length && !s.tricks.length && s.trick.length === 0 && game!.to(ME) === ME) t.append(el('em', 'note', T.keep));
+  return stage === 'sweep' ? top : plays.length ? plays[plays.length - 1].seat : -1;
 }
 const mine = () => !!game && !sent && stage === 'idle' && !$('game').hidden && $('done').hidden && $('rules').hidden && $('look').hidden && (game.s.phase === 'pass' ? !game.s.given[ME] : game.s.phase === 'play' && game.s.ask === ME);
 
@@ -207,8 +205,8 @@ function draw(): void {
   for (const id of ['my', 'mine']) $(id).replaceChildren(plate(ME));
   drawHand();
   drawActs();
-  scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length - (s.phase === 'pass' && s.given[p] ? HOUSE.pass : 0) })));
-  drawPile();
+  const from = drawPile();
+  scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length - (s.phase === 'pass' && s.given[p] ? HOUSE.pass : 0) })), from);
 }
 
 // ---- the pace --------------------------------------------------------------------------------------
