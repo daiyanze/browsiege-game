@@ -10,9 +10,12 @@ import { sound } from './sound';
 import { T, clock } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Opts, type Pick } from './online';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-const ME = 0;
+/** Which one the player is: the first, but for a round with friends. */
+let mine_ = 0;
 let stage: Stage;
 let sheet: HTMLImageElement;
 let mode: 'title' | 'play' | 'paused' | 'done' = 'title';
@@ -23,6 +26,10 @@ let rush = false;
 let tip = 0;
 let tipIn = 0;
 let bigIn = 0;
+/** Friends at this table, when a lobby is around the page, and the round with them. */
+const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => show('title') });
+let live: Live<Sim, Input> | null = null;
+let names = new Map<number, string>();
 
 // ---- what is kept: the settings --------------------------------------------------------------------
 const last = kept('bubbles');
@@ -35,7 +42,7 @@ let level = whole(last.level, 0, LEVELS.length - 1, 0);
 let skill: Skill = SKILLS.includes(last.skill as Skill) ? (last.skill as Skill) : '';
 /** Tips are for the first few games. */
 let played = whole(last.played, 0, 1e6, 0);
-const pay = new Pay(), drops = new Drops($('stage'), () => { const p = sim.s.people[ME]; return p.out ? null : place(p.x, p.y - 0.6); });
+const pay = new Pay(), drops = new Drops($('stage'), () => { const p = sim.s.people[mine_]; return p.out ? null : place(p.x, p.y - 0.6); });
 /** A place in fields. */
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x * C, y * C);
 const save = () => keep('bubbles', { hero, game, sides, map, level, skill, played });
@@ -54,7 +61,7 @@ const pad = new Pad<Act>({ south: 'drop', r1: 'drop', r2: 'drop', east: 'use', w
   pad.caps();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'paused') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing', 'arming'); });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing', 'arming'); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
 /** The field gets what the strip at the top and, held upright, the thumbs leave of the window. */
@@ -108,16 +115,29 @@ function pause(): void { show('paused'); $('on').focus(); }
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
+  if (party) return party.ready({ hero, skill }, { mode: game, sides, map, level, versus: false });
   sim = new Sim({ seed, mode: game, sides: game === 'haul' && sides === 'solo' ? 'four' : sides, map, level, hero, skill });
   pay.begin(EFFORTS[level]);
+  fresh();
+}
+/** A round with friends begins on every device at once. */
+function together(deal: Deal<Pick, Opts>): void {
+  live = party!.playLive(online, () => (mode === 'play' ? read() : idle()), (events) => { sim.events = events; happened(); });
+  ({ sim, mine: mine_ } = live);
+  names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  stage.names = names;
+  pay.begin(EFFORTS[sim.set.level]);
+  fresh();
+}
+function fresh(): void {
   drops.clear();
   document.body.classList.toggle('solo', sim.teams > 2);
-  document.body.classList.toggle('haul', game === 'haul');
+  document.body.classList.toggle('haul', sim.set.mode === 'haul');
   faces();
   loop.reset();
   endIn = 0; rush = false; tip = 0; tipIn = 0; bigIn = 0; helped = 0;
   go();
-  stage.reset(sim, ME);
+  stage.reset(sim, mine_);
 }
 const portraits = new Map<HeroId, string>();
 /** The head and shoulders of somebody, from the sheet of figures. */
@@ -133,6 +153,7 @@ function portrait(h: HeroId): HTMLImageElement {
   i.src = url; i.alt = '';
   return i;
 }
+const called = (p: { id: number; hero: HeroId }) => names.get(p.id) ?? T.names[p.hero];
 const nameOf = (k: Skill | Item) => (!k ? T.bare : k in T.tricks ? T.tricks[k as Trick] : T.items[k as Item][0]);
 /** What a skill does, and how often. */
 const about = (k: Skill) => [T.skills[k], ...(FIRST[k] ? [T.first(FIRST[k]!)] : []), ...(COOL[k] ? [T.every(COOL[k]!)] : [])].join(T.title === '群发' ? '，' : '. ');
@@ -169,32 +190,37 @@ function settings(): void {
 /** Everybody in the strip at the top, one's own side on the left. */
 function faces(): void {
   for (const [id, mine] of [['ours', true], ['theirs', false]] as const) {
-    $(id).replaceChildren(...sim.s.people.filter((p) => (sim.teams > 2 ? p.id < 4 : p.team === 0) === mine).map((p) => {
+    $(id).replaceChildren(...sim.s.people.filter((p) => (sim.teams > 2 ? (p.id < 4) === (mine_ < 4) : p.team === sim.s.people[mine_].team) === mine).map((p) => {
       const li = document.createElement('li');
       li.dataset.id = `${p.id}`;
       li.style.setProperty('--c', TEAMS[p.team]);
-      if (p.id === ME) li.className = 'me';
+      if (p.id === mine_) li.className = 'me';
       const b = document.createElement('b');
       li.append(portrait(p.hero), b);
       return li;
     }));
   }
 }
+/** Of the two sides, the player's own first. */
+const ours = (n: number[]): number[] => (sim.s.people[mine_].team === 1 && sim.teams < 3 ? [n[1], n[0]] : n);
 function finish(): void {
-  scored({ g: 'bubbles', r: sim.s.won < 0 ? 'draw' : sim.s.won === sim.s.people[ME].team ? 'won' : 'lost', ...(sim.teams > 2 ? {} : { u: 'score' as const, n: (game === 'haul' ? sim.s.goods : sim.s.wins).slice(0, 2) }), s: sim.s.tick / HZ, h: hero });
-  const { won, people, wins, goods } = sim.s;
-  const mine = won === people[ME].team;
+  live = null;
+  party?.done();
+  const { mode: game } = sim.set;
+  scored({ g: 'bubbles', r: sim.s.won < 0 ? 'draw' : sim.s.won === sim.s.people[mine_].team ? 'won' : 'lost', ...(sim.teams > 2 ? {} : { u: 'score' as const, n: ours(game === 'haul' ? sim.s.goods : sim.s.wins).slice(0, 2) }), s: sim.s.tick / HZ, h: hero });
+  const { won, people } = sim.s, wins = ours(sim.s.wins), goods = ours(sim.s.goods);
+  const mine = won === people[mine_].team;
   const winner = people.find((p) => p.team === won);
-  $('result').textContent = won < 0 ? T.drawn : mine ? T.won : sim.teams > 2 && winner ? T.took(T.names[winner.hero]) : T.lost;
+  $('result').textContent = won < 0 ? T.drawn : mine ? T.won : sim.teams > 2 && winner ? T.took(called(winner)) : T.lost;
   $('story').textContent = sim.teams > 2 ? '' : game === 'haul' ? T.score(goods[0], goods[1]) : T.score(wins[0], wins[1]);
-  const order = [...people].sort((a, b) => (sim.teams > 2 ? wins[b.team] - wins[a.team] : a.team - b.team) || b.goods * 3 + b.hits + b.helps - a.goods * 3 - a.hits - a.helps);
+  const order = [...people].sort((a, b) => (sim.teams > 2 ? wins[b.team] - wins[a.team] : (+(a.team !== people[mine_].team)) - (+(b.team !== people[mine_].team))) || b.goods * 3 + b.hits + b.helps - a.goods * 3 - a.hits - a.helps);
   const row = (cells: (string | HTMLElement)[], name = '') => { const li = document.createElement('li'); li.className = name; li.append(...cells.map((c) => { if (typeof c !== 'string') return c; const s = document.createElement('span'); s.textContent = c; return s; })); return li; };
   $('list').replaceChildren(row(['', '', T.hits, T.helps, ...(game === 'haul' ? [T.goods] : [])], 'head'), ...order.map((p) => {
-    const li = row([portrait(p.hero), p.id === ME ? `${T.names[p.hero]} (${T.you})` : T.names[p.hero], `${p.hits}`, `${p.helps}`, ...(game === 'haul' ? [`${p.goods}`] : [])], p.id === ME ? 'mine' : '');
+    const li = row([portrait(p.hero), p.id === mine_ ? `${T.names[p.hero]} (${T.you})` : called(p), `${p.hits}`, `${p.helps}`, ...(game === 'haul' ? [`${p.goods}`] : [])], p.id === mine_ ? 'mine' : '');
     li.style.setProperty('--c', TEAMS[p.team]);
     return li;
   }));
-  pay.prize(value.prize(sim.s, ME));
+  pay.prize(value.prize(sim.s, mine_));
   pay.show($('story'));
   sound.play(mine ? 'won' : 'lost');
   played++;
@@ -209,19 +235,19 @@ const shown: Record<string, string> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
 function big(text: string, secs: number, tone = ''): void { put('big', text); $('big').className = `on ${tone}`; bigIn = secs; }
 function tell(): void {
-  const me = sim.s.people[ME];
+  const me = sim.s.people[mine_];
   for (const e of sim.events) {
-    const mine = 'id' in e && e.id === ME, by = 'by' in e && e.by === ME;
+    const mine = 'id' in e && e.id === mine_, by = 'by' in e && e.by === mine_;
     const near = 'x' in e ? Math.max(0.15, 1 - Math.hypot(e.x - me.x, e.y - me.y) / 9) : 0.6;
     switch (e.e) {
       case 'count':
         if (e.n === 3 && sim.s.round > 1) { rush = false; $('skip').hidden = true; }
-        big(e.n === 3 && game === 'clear' ? T.round(sim.s.round) : e.n ? `${e.n}` : T.go, e.n ? 1 : 0.8);
+        big(e.n === 3 && sim.set.mode === 'clear' ? T.round(sim.s.round) : e.n ? `${e.n}` : T.go, e.n ? 1 : 0.8);
         sound.play(e.n ? 'count' : 'go');
         break;
       case 'round': {
         const w = sim.s.people.find((p) => p.team === e.team);
-        big(e.team < 0 ? T.roundDraw : e.team === me.team ? T.roundWon : sim.teams > 2 && w ? T.roundOf(T.names[w.hero]) : T.roundLost, 2.5, e.team === me.team ? 'good' : e.team < 0 ? '' : 'bad');
+        big(e.team < 0 ? T.roundDraw : e.team === me.team ? T.roundWon : sim.teams > 2 && w ? T.roundOf(called(w)) : T.roundLost, 2.5, e.team === me.team ? 'good' : e.team < 0 ? '' : 'bad');
         sound.play(e.team === me.team ? 'score' : 'lose');
         break;
       }
@@ -231,7 +257,7 @@ function tell(): void {
       case 'box': case 'burnt': sound.play('box', 0.5); break;
       case 'score': sound.play(e.team === me.team ? 'score' : 'lose'); break;
       case 'saved': sound.play('back'); break;
-      case 'out': if (mine && sim.set.mode === 'clear' && sim.s.phase === 'play') $('skip').hidden = false; sound.play('out', mine || by ? 1 : near * 0.6); break;
+      case 'out': if (mine && !live && sim.set.mode === 'clear' && sim.s.phase === 'play') $('skip').hidden = false; sound.play('out', mine || by ? 1 : near * 0.6); break;
       case 'hung': case 'freed': sound.play(e.e, mine ? 1 : near * 0.5); break;
       case 'skill': sound.play(e.kind === 'step' || e.kind === 'jump' ? 'link' : e.kind === 'popup' ? 'load' : e.kind === 'direct' ? 'push' : 'use', mine ? 1 : near * 0.4); break;
       case 'send': sound.play('send', by ? 0.9 : near * 0.6); break;
@@ -243,7 +269,7 @@ function tell(): void {
 let toolShown: Item | Skill | null = null;
 /** One line under the strip: what matters most just now, else a tip. */
 function line(dt: number): [text: string, tone: string] {
-  const { s } = sim, me = s.people[ME];
+  const { s } = sim, me = s.people[mine_], { mode: game } = sim.set;
   if (s.phase !== 'play') return ['', ''];
   if (me.out) return [me.gone > 0 ? T.back(Math.ceil(me.gone)) : T.out, 'bad'];
   if (me.hang) return [sim.again(me) ? T.stuckTool(touch ? `“${T.items.redo[0]}”` : pad.active ? pad.cap('east') : 'E') : sim.teams > 2 ? T.stuckSolo : T.stuck, 'bad'];
@@ -258,25 +284,25 @@ function line(dt: number): [text: string, tone: string] {
 }
 let helped = 0;
 function hud(dt: number): void {
-  const { s } = sim, me = s.people[ME];
+  const { s } = sim, me = s.people[mine_], { mode: game } = sim.set;
   document.body.classList.toggle('outside', !$('skip').hidden);
   const left = game === 'haul' ? HAUL.time - s.clock / HZ : ROUND - s.clock / HZ;
   put('time', clock(left));
   $('time').classList.toggle('late', left < 15);
-  const count = game === 'haul' ? s.goods : s.wins;
+  const count = ours(game === 'haul' ? s.goods : s.wins);
   put('a', sim.teams > 2 ? '' : `${count[0]}`);
   put('b', sim.teams > 2 ? '' : `${count[1]}`);
   put('of', game === 'haul' ? `/ ${HAUL.goal}` : T.round(s.round));
   for (const li of document.querySelectorAll<HTMLElement>('#hud li')) {
     const p = s.people[+li.dataset.id!];
-    const now = `${p.id === ME ? 'me ' : ''}${p.out ? 'out' : p.hang ? 'hang' : ''}`;
+    const now = `${p.id === mine_ ? 'me ' : ''}${p.out ? 'out' : p.hang ? 'hang' : ''}`;
     if (li.className !== now) li.className = now;
     const n = p.out && p.gone > 0 ? `${Math.ceil(p.gone)}` : sim.teams > 2 && s.wins[p.team] ? '●'.repeat(Math.min(WINS, s.wins[p.team])) : '';
     if (li.lastElementChild!.textContent !== n) li.lastElementChild!.textContent = n;
   }
   for (const k of ['more', 'far', 'fast'] as const) put(`n-${k}`, `${k === 'fast' ? Math.ceil(me.fast) + 1 : me[k]}`);
   $('n-push').hidden = !me.push;
-  const waits = s.bubbles.some((b) => b.by === ME && b.held);
+  const waits = s.bubbles.some((b) => b.by === mine_ && b.held);
   // What the button does just now: a thing one found comes before the skill, but "refresh" is only for when one hangs.
   const trick = COOL[me.skill] ? me.skill : '';
   const tool = waits ? 'timer' : me.hang ? (me.tool === 'redo' || trick === 'redo' ? 'redo' : me.tool || trick) : me.tool && (me.tool !== 'redo' || !trick) ? me.tool : trick;
@@ -288,7 +314,7 @@ function hud(dt: number): void {
     put('n-tool', tool ? nameOf(tool) : T.none);
   }
   for (const id of ['tool', 'b-use']) { $(id).classList.toggle('waits', waits || (!!me.hang && sim.again(me))); $(id).classList.toggle('cooling', cool > 0); put(`c-${id}`, cool ? `${cool}` : ''); }
-  $('b-drop').classList.toggle('off', me.load || s.bubbles.filter((b) => b.by === ME).length >= me.more || !!me.hang || me.out);
+  $('b-drop').classList.toggle('off', me.load || s.bubbles.filter((b) => b.by === mine_).length >= me.more || !!me.hang || me.out);
   if (bigIn > 0 && (bigIn -= dt) <= 0) $('big').className = '';
   const [text, tone] = line(dt);
   put('line', text);
@@ -301,19 +327,26 @@ function frame(dt: number): void {
   if (pad.active && mode === 'play' && !$('skip').hidden && pad.pressed(pad.yes)) rush = true;
   menu.read(dt);
   if (mode === 'title' || mode === 'done') return;
-  if (mode === 'play') loop.steps(dt * (rush && sim.s.phase === 'play' ? 8 : 1), () => {
-    if (sim.s.phase === 'over') return;
+  // With friends the round goes on while one looks at the pause page.
+  const on = mode === 'play' || (!!live && !party!.alone);
+  if (on) loop.steps(dt * (rush && sim.s.phase === 'play' ? 8 : 1), () => {
+    if (!live && sim.s.phase === 'over') return;
     stage.remember(sim);
-    sim.step({ [ME]: read() });
-    stage.events(sim, ME);
-    tell();
-    if (sim.events.some((e) => e.e === 'freed' && e.id === ME)) helped = 1.4;
-    drops.owed += pay.made(value.made(sim.s, ME));
-    if (drops.owed) { const e = sim.events.find((v) => (v.e === 'hung' && v.by === ME) || v.e === 'freed' || v.e === 'score'); drops.fall(e && 'x' in e ? place(e.x, e.y) : place(sim.s.people[ME].x, sim.s.people[ME].y)); }
+    if (live) live.step();
+    else { sim.step({ [mine_]: read() }); happened(); }
   });
-  if (endIn > 0 && mode === 'play' && (endIn -= dt) <= 0) return finish();
-  if (mode === 'play') hud(dt);
-  stage.draw(sim, ME, sim.s.phase === 'over' ? 1 : Math.min(1, loop.between), dt, mode === 'play');
+  const between = live ? live.see(loop.between) : loop.between;
+  if (endIn > 0 && on && (endIn -= dt) <= 0) return finish();
+  if (on) hud(dt);
+  stage.draw(sim, mine_, sim.s.phase === 'over' ? 1 : Math.min(1, between), dt, on);
+}
+/** After every step, of this device or of the one that runs the round. */
+function happened(): void {
+  stage.events(sim, mine_);
+  tell();
+  if (sim.events.some((e) => e.e === 'freed' && e.id === mine_)) helped = 1.4;
+  drops.owed += pay.made(value.made(sim.s, mine_));
+  if (drops.owed) { const e = sim.events.find((v) => (v.e === 'hung' && v.by === mine_) || v.e === 'freed' || v.e === 'score'); drops.fall(e && 'x' in e ? place(e.x, e.y) : place(sim.s.people[mine_].x, sim.s.people[mine_].y)); }
 }
 const loop = new Loop(frame, HZ);
 
@@ -360,13 +393,13 @@ void image(TEAM).then((img) => {
   $('on').addEventListener('click', go);
   $('pause').addEventListener('click', pause);
   $('skip').addEventListener('click', () => { rush = true; });
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => show('title'));
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; party?.done(); show('title'); });
   setTouch(touch);
   addEventListener('resize', fit);
-  addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+  addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   // For the tests, which look at the state and cannot wait for a whole match, and for the film.
-  Object.assign(globalThis, { bubbles: { get sim() { return sim; }, get mode() { return mode; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
+  Object.assign(globalThis, { bubbles: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return mode; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   show('title');
   loop.start();
 });
