@@ -5,7 +5,9 @@ import { T } from './words';
 
 export const INK = '#1b1a2e', PAPER = '#fbf7ee';
 /** The colour says the way as well as the arrow does: one sees it earlier. */
-export const HUE: Record<Way, [body: string, dark: string]> = { left: ['#2f6bff', '#1741b8'], right: ['#ff6a1a', '#bd3f00'], up: ['#0fa36b', '#07694a'], down: ['#d42a8a', '#8c0f58'] };
+export const HUE: Record<Way, [body: string, dark: string]> = { left: ['#2f6bff', '#1741b8'], right: ['#ff6a1a', '#bd3f00'], up: ['#0fa36b', '#07694a'], down: ['#7b45e8', '#4c1fa8'] };
+/** What banners shout on every website of the world, so nobody has to translate it. */
+const ADS = ['FREE!', '-90%', 'WINNER', '1,000,000', '00:30', 'NEW', 'TOP 10', 'WOW', '100%', 'LAST ONE'];
 const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
 export const font = (size: number, weight = 900): string => `${weight} ${size}px ${FONT}`;
 
@@ -50,11 +52,15 @@ function paint(g: CanvasRenderingContext2D, n: Note, step: number, w: number, h:
     return;
   }
   if (n.kind === 'gift') {
-    g.fillStyle = '#ffc21f'; round(g, 0, 0, w, h, 9 * u); g.fill();
-    g.fillStyle = '#ffdf78'; g.fillRect(w * 0.44, 0, w * 0.12, h); g.fillRect(0, h * 0.42, w, h * 0.16);
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, 27 * u, 0, 7); g.fill();
-    g.fillStyle = '#8a5200'; for (const q of WAYS) { const [x, y] = [[-1, 0], [1, 0], [0, -1], [0, 1]][WAYS.indexOf(q)]; arrow(g, w / 2 + x * 15 * u, h / 2 + y * 15 * u, 9 * u, q); }
-    g.fillStyle = '#5b3500'; write(g, T.gift, w / 2, 88 * u, w * 0.9, 14 * u);
+    // A cookie, as every website offers one.
+    const y0 = 46 * u, bite = (x: number, y: number, r: number) => { g.beginPath(); g.arc(w / 2 + x * u, y0 + y * u, r * u, 0, 7); g.fill(); };
+    g.fillStyle = '#d5f0f2'; round(g, 0, 0, w, h, 9 * u); g.fill();
+    g.fillStyle = '#b8783f'; bite(0, 0, 41); g.fillStyle = '#d99a5b'; bite(0, -1.5, 38);
+    g.fillStyle = '#5a3216'; for (const [x, y, r] of [[-29, -12, 4], [-24, 17, 5], [-6, -31, 4.5], [12, 31, 4], [30, 12, 4.5], [-9, 31, 3]]) bite(x, y, r);
+    g.fillStyle = '#d5f0f2'; for (const [x, y, r] of [[33, -29, 13], [22, -39, 9], [42, -15, 8]]) bite(x, y, r);
+    g.fillStyle = '#fff'; bite(0, 0, 25);
+    g.fillStyle = '#5a3216'; for (const q of WAYS) { const [x, y] = [[-1, 0], [1, 0], [0, -1], [0, 1]][WAYS.indexOf(q)]; arrow(g, w / 2 + x * 14 * u, y0 + y * 14 * u, 8.5 * u, q); }
+    g.fillStyle = INK; write(g, T.gift, w / 2, 93 * u, w * 0.9, 10 * u);
     return;
   }
   const boss = n.kind === 'boss', left = n.ways.length - step;
@@ -69,9 +75,9 @@ function paint(g: CanvasRenderingContext2D, n: Note, step: number, w: number, h:
   g.fillStyle = dark; g.fillRect(0, 0, w, 12 * u);
   g.restore();
   g.fillStyle = '#fff';
-  g.textAlign = 'left'; write(g, T.ad, 5 * u, 6.5 * u, w * 0.4, 7.5 * u, 800);
+  g.textAlign = 'left'; write(g, 'AD', 5 * u, 6.5 * u, w * 0.4, 7.5 * u, 800);
   g.textAlign = 'right'; write(g, boss ? `${T.skip} (${left})` : '✕', w - 5 * u, 6.5 * u, w * 0.4, 8 * u, 800);
-  g.textAlign = 'center'; write(g, boss ? T.full : T.ads[n.text], w / 2, 24 * u, w * 0.9, 16 * u);
+  g.textAlign = 'center'; write(g, boss ? T.full : ADS[n.text], w / 2, 24 * u, w * 0.9, 16 * u);
   sign(g, w / 2, 62 * u, 30 * u, way, dark);
 }
 

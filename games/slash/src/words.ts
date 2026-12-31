@@ -7,9 +7,9 @@ export const NAME = { zh: '切横幅', other: 'Banner Slash' };
 
 /** `[A]` is the key where a US keyboard has its A, `{menu}` a button of a gamepad, `{n}` is filled in. Those that begin with p are for the page on the phone. */
 export interface Words {
-  intro: string; start: string; hall: string; one: string; two: string; phone: string; keys: string; twoKeys: string; swipe: string; pad: string; swing: string; letter: string; paused: string; resume: string; again: string; back: string; soundOn: string; soundOff: string; wave: string; boss: string; perfect: string; good: string; missed: string; wrong: string; cutLetter: string; kept: string; row: string; won: string; lost: string; tie: string; winner: string; scan: string; scanHow: string; waiting: string; joined: string; joinedTwo: string; second: string; close: string; other: string; away: string; lostPhone: string; points: string; pTitle: string; pSay: string; pJoin: string; pConnecting: string; pReady: string; pLevel: string; pLevelled: string; pGo: string; pLost: string; pEnded: string; pSide: string; dont: string; ad: string; gift: string; full: string; skip: string;
-  /** Easy, normal, hard. What is new in each wave. Left and right. What the last page counts. What is on the banners, and in the letters. */
-  levels: string[]; waves: string[]; sides: string[]; facts: string[]; ads: string[]; letters: string[];
+  intro: string; start: string; hall: string; one: string; two: string; phone: string; keys: string; twoKeys: string; swipe: string; pad: string; swing: string; letter: string; paused: string; resume: string; again: string; back: string; soundOn: string; soundOff: string; wave: string; boss: string; perfect: string; good: string; missed: string; wrong: string; cutLetter: string; kept: string; row: string; won: string; lost: string; tie: string; winner: string; scan: string; scanHow: string; waiting: string; joined: string; joinedTwo: string; second: string; close: string; other: string; away: string; lostPhone: string; points: string; pTitle: string; pSay: string; pJoin: string; pConnecting: string; pReady: string; pLevel: string; pLevelled: string; pGo: string; pLost: string; pEnded: string; pSide: string; dont: string; gift: string; full: string; skip: string;
+  /** Easy, normal, hard. What is new in each wave. Left and right. What the last page counts. What is in the letters. */
+  levels: string[]; waves: string[]; sides: string[]; facts: string[]; letters: string[];
   why: Record<Why | Exclude<NoSense, 'unsupported'> | 'nosecure', string>;
 }
 
@@ -20,8 +20,8 @@ const zh: Words = {
   won: "终于能好好看了", lost: "页面被广告占满了", tie: "打成平手", winner: "{n}赢了", sides: ["左边", "右边"], facts: ["得分", "切开", "正好", "最长连切", "漏掉", "切反"], scan: "用手机扫码", scanHow: "手机和电脑连同一个 Wi-Fi。扫码打开网页，允许使用动作传感器，手机就是你的刀。", waiting: "等手机连上……",
   joined: "手机已连上", joinedTwo: "两部手机都已连上", second: "第二个人也可以扫同一个码", close: "好了", other: "断开手机", away: "手机离开了。点亮手机，回到那个网页就能继续。", lostPhone: "手机断开了", points: "{n} 分", pTitle: "手机就是刀", pSay: "握紧手机，周围留出空间。浏览器会问能不能用动作传感器，请选“允许”。",
   pJoin: "连接并当刀用", pConnecting: "正在连接……", pReady: "已连上。手机上端对准大屏幕，按“对准”，再按“开始”。", pLevel: "对准屏幕，按一下", pLevelled: "对准了。觉得偏了就再按一次。", pGo: "开始 / 暂停", pLost: "连接断了，正在重连……", pEnded: "已和大屏幕断开。要继续玩，请重新连接。", pSide: "你在{n}",
-  ads: ["限时 0 元", "恭喜你中奖了", "只剩最后 1 件", "点我领红包", "第 100 万位访客", "你的手机太慢了", "全场 1 折起", "立即下载", "专家都惊呆了", "再看 30 秒广告"], letters: ["周末吃饭吗？", "想你了", "生日快乐！", "到家说一声", "照片洗好了", "猫找到了", "谢谢你", "晚上打球吗", "给你留了蛋糕", "考过了！"], dont: "别切",
-  ad: "广告", gift: "字节红包", full: "全屏广告", skip: "跳过",
+  letters: ["周末吃饭吗？", "想你了", "生日快乐！", "到家说一声", "照片洗好了", "猫找到了", "谢谢你", "晚上打球吗", "给你留了蛋糕", "考过了！"], dont: "别切",
+  gift: "小饼干", full: "全屏广告", skip: "跳过",
   why: { solo: "", unsupported: "这个浏览器不能连接别的设备。", offline: "连不上配对服务，请检查网络后重试。", unknown: "大屏幕已经不在了，请重新扫码。", full: "已经有两部手机在用了。", closed: "现在不能连接。", game: "这个码是别的游戏的。", version: "两边的版本不一样，请都刷新网页。", blocked: "浏览器不允许访问本地网络，请在网站设置里打开。", hostblocked: "电脑上的浏览器不允许访问本地网络，请在地址栏左边的网站设置里打开。", unreachable: "连不到电脑。请确认是同一个 Wi-Fi，没有开 VPN。", denied: "没有得到传感器的允许。请重新打开网页，选“允许”。", none: "这台设备没有动作传感器。", busy: "传感器现在用不了。", nosecure: "要用 https 打开网页才能用传感器。" },
 };
 const en: Words = {
@@ -37,9 +37,8 @@ const en: Words = {
   lostPhone: "The phone is gone", points: "{n} points", pTitle: "Your phone is the blade", pSay: "Hold on tight and mind what is around you. The browser asks for the motion sensors: choose “Allow”.", pJoin: "Connect as a blade",
   pConnecting: "Connecting…", pReady: "Connected. Point the upper end at the big screen, press “Point”, then “Start”.", pLevel: "Point at the screen, then press", pLevelled: "Done. Press it again whenever it feels off.",
   pGo: "Start / pause", pLost: "The connection broke. Trying to come back…", pEnded: "Disconnected from the big screen. Connect again to go on.", pSide: "You are on the side: {n}",
-  ads: ["FREE for 1 hour", "You have won!", "Only 1 left", "Claim your cash", "Visitor 1,000,000", "Your phone is slow", "Up to 90% off", "Download now", "Experts are shocked", "30 more seconds"],
-  letters: ["Lunch on Sunday?", "Miss you", "Happy birthday!", "Text me when home", "Photos are ready", "We found the cat", "Thank you", "Up for a game?", "Saved you some cake", "I passed!"], dont: "Don’t cut", ad: "AD",
-  gift: "Byte bonus", full: "Full-screen ad", skip: "Skip",
+  letters: ["Lunch on Sunday?", "Miss you", "Happy birthday!", "Text me when home", "Photos are ready", "We found the cat", "Thank you", "Up for a game?", "Saved you some cake", "I passed!"], dont: "Don’t cut", 
+  gift: "Free cookie", full: "Full-screen ad", skip: "Skip",
   why: { solo: "", unsupported: "This browser cannot connect to other devices.", offline: "The pairing service does not answer. Check the connection and try again.", unknown: "That screen is gone. Scan the code again.", full: "Two phones are in use already.", closed: "It cannot connect now.", game: "That code is for another game.", version: "The versions differ. Reload the page on both.", blocked: "The browser may not reach the local network. Allow it in the site settings.", hostblocked: "The browser on the computer may not reach the local network. Allow it in the site settings beside the address.", unreachable: "Cannot reach the computer. Be on the same Wi-Fi, without a VPN.", denied: "The sensors are not allowed. Open the page again and choose “Allow”.", none: "This device has no motion sensors.", busy: "The sensors cannot be used now.", nosecure: "The sensors need a page opened over https." },
 };
 const fr: Words = {
@@ -56,9 +55,8 @@ const fr: Words = {
   lostPhone: "Le téléphone est parti", points: "{n} points", pTitle: "Le téléphone est la lame", pSay: "Tenez-le bien et faites de la place autour de vous. Le navigateur demande l’accès aux capteurs : choisissez « Autoriser ».",
   pJoin: "Connecter la lame", pConnecting: "Connexion…", pReady: "Connecté. Pointez le haut vers le grand écran, appuyez sur « Pointez », puis sur « Jouer ».", pLevel: "Pointez l’écran, puis appuyez",
   pLevelled: "C’est fait. Appuyez à nouveau si ça dévie.", pGo: "Jouer / pause", pLost: "Connexion perdue. Nouvel essai…", pEnded: "Déconnecté du grand écran. Reconnectez-vous pour continuer.", pSide: "Votre côté : {n}",
-  ads: ["GRATUIT 1 heure", "Vous avez gagné !", "Plus qu’un seul", "Prenez vos sous", "Visiteur 1 000 000", "Téléphone lent ?", "Jusqu’à -90 %", "Téléchargez", "Experts sous le choc", "Encore 30 secondes"],
   letters: ["On mange dimanche ?", "Tu me manques", "Joyeux anniversaire", "Dis-moi en rentrant", "Les photos sont là", "Chat retrouvé !", "Merci à toi", "Un match ce soir ?", "Il reste du gâteau", "J’ai réussi !"],
-  dont: "Pas touche", ad: "PUB", gift: "Bonus d’octets", full: "Pub plein écran", skip: "Passer",
+  dont: "Pas touche", gift: "Cookie offert", full: "Pub plein écran", skip: "Passer",
   why: { solo: "", unsupported: "Ce navigateur ne peut pas se connecter à d’autres appareils.", offline: "Le service de connexion ne répond pas. Vérifiez le réseau et réessayez.", unknown: "Cet écran n’est plus là. Scannez à nouveau.", full: "Deux téléphones sont déjà utilisés.", closed: "Connexion impossible pour le moment.", game: "Ce code est celui d’un autre jeu.", version: "Les versions diffèrent. Rechargez la page des deux côtés.", blocked: "Le navigateur n’a pas accès au réseau local. Autorisez-le dans les réglages du site.", hostblocked: "Le navigateur de l’ordinateur n’a pas accès au réseau local. Autorisez-le dans les réglages du site.", unreachable: "Ordinateur injoignable. Utilisez le même Wi-Fi, sans VPN.", denied: "Capteurs refusés. Rouvrez la page et choisissez « Autoriser ».", none: "Cet appareil n’a pas de capteurs de mouvement.", busy: "Les capteurs sont indisponibles.", nosecure: "Les capteurs exigent une page en https." },
 };
 const de: Words = {
@@ -76,9 +74,8 @@ const de: Words = {
   pJoin: "Als Klinge verbinden", pConnecting: "Verbinden …", pReady: "Verbunden. Richte das obere Ende auf den großen Bildschirm, drück „Zielen“ und dann „Los“.", pLevel: "Auf den Bildschirm zielen, dann drücken",
   pLevelled: "Passt. Drück noch einmal, wenn es schief wirkt.", pGo: "Los / Pause", pLost: "Verbindung weg. Neuer Versuch …", pEnded: "Vom großen Bildschirm getrennt. Verbinde dich neu, um weiterzuspielen.",
   pSide: "Deine Seite: {n}",
-  ads: ["GRATIS für 1 Stunde", "Du hast gewonnen!", "Nur noch 1 Stück", "Hol dir dein Geld", "Besucher 1.000.000", "Dein Handy ist lahm", "Bis zu 90 % Rabatt", "Jetzt laden", "Experten schockiert", "Noch 30 Sekunden"],
   letters: ["Sonntag essen?", "Du fehlst mir", "Alles Gute!", "Meld dich daheim", "Fotos sind fertig", "Katze ist wieder da", "Danke dir", "Runde spielen?", "Kuchen ist noch da", "Bestanden!"], dont: "Nicht schneiden",
-  ad: "WERBUNG", gift: "Byte-Bonus", full: "Vollbildwerbung", skip: "Weg damit",
+  gift: "Gratis-Keks", full: "Vollbildwerbung", skip: "Weg damit",
   why: { solo: "", unsupported: "Dieser Browser kann sich nicht mit anderen Geräten verbinden.", offline: "Der Verbindungsdienst antwortet nicht. Prüf das Netz und versuch es noch einmal.", unknown: "Dieser Bildschirm ist weg. Scanne den Code neu.", full: "Es sind schon zwei Handys verbunden.", closed: "Verbinden geht gerade nicht.", game: "Dieser Code gehört zu einem anderen Spiel.", version: "Die Versionen sind verschieden. Lade beide Seiten neu.", blocked: "Der Browser darf nicht ins lokale Netz. Erlaube es in den Website-Einstellungen.", hostblocked: "Der Browser am Computer darf nicht ins lokale Netz. Erlaube es in den Website-Einstellungen.", unreachable: "Computer nicht erreichbar. Nutzt dasselbe WLAN, ohne VPN.", denied: "Sensoren nicht erlaubt. Öffne die Seite neu und wähle „Erlauben“.", none: "Dieses Gerät hat keine Bewegungssensoren.", busy: "Die Sensoren sind gerade nicht nutzbar.", nosecure: "Die Sensoren brauchen eine Seite mit https." },
 };
 const pt: Words = {
@@ -94,9 +91,8 @@ const pt: Words = {
   lostPhone: "O celular saiu", points: "{n} pontos", pTitle: "O celular é a lâmina", pSay: "Segure firme e abra espaço em volta. O navegador pede os sensores de movimento: escolha “Permitir”.", pJoin: "Conectar como lâmina",
   pConnecting: "Conectando…", pReady: "Conectado. Aponte a parte de cima para a tela grande, toque em “Aponte” e depois em “Jogar”.", pLevel: "Aponte para a tela e toque", pLevelled: "Pronto. Toque de novo se parecer torto.",
   pGo: "Jogar / pausar", pLost: "A conexão caiu. Tentando voltar…", pEnded: "Desconectado da tela grande. Conecte de novo para continuar.", pSide: "Seu lado: {n}",
-  ads: ["GRÁTIS por 1 hora", "Você ganhou!", "Só resta 1", "Pegue seu dinheiro", "Visitante 1.000.000", "Celular lento?", "Até 90% off", "Baixe agora", "Médicos em choque", "Mais 30 segundos"],
-  letters: ["Almoço domingo?", "Saudade de você", "Feliz aniversário!", "Avise ao chegar", "As fotos chegaram", "Achamos o gato", "Obrigado!", "Bora jogar hoje?", "Guardei bolo", "Passei!"], dont: "Não corte", ad: "ANÚNCIO",
-  gift: "Bônus de bytes", full: "Anúncio em tela cheia", skip: "Pular",
+  letters: ["Almoço domingo?", "Saudade de você", "Feliz aniversário!", "Avise ao chegar", "As fotos chegaram", "Achamos o gato", "Obrigado!", "Bora jogar hoje?", "Guardei bolo", "Passei!"], dont: "Não corte", 
+  gift: "Cookie grátis", full: "Anúncio em tela cheia", skip: "Pular",
   why: { solo: "", unsupported: "Este navegador não consegue se conectar a outros aparelhos.", offline: "O serviço de conexão não responde. Verifique a rede e tente de novo.", unknown: "Essa tela não está mais lá. Escaneie de novo.", full: "Já há dois celulares em uso.", closed: "Não dá para conectar agora.", game: "Esse código é de outro jogo.", version: "As versões são diferentes. Recarregue a página nos dois.", blocked: "O navegador não pode acessar a rede local. Permita nas configurações do site.", hostblocked: "O navegador do computador não pode acessar a rede local. Permita nas configurações do site.", unreachable: "Não dá para alcançar o computador. Use o mesmo Wi-Fi, sem VPN.", denied: "Sensores não permitidos. Abra a página de novo e escolha “Permitir”.", none: "Este aparelho não tem sensores de movimento.", busy: "Os sensores não podem ser usados agora.", nosecure: "Os sensores exigem uma página em https." },
 };
 export const ALL = { zh, en, fr, de, pt };

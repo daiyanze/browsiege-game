@@ -54,7 +54,7 @@ export class View {
         s.trails.push({ x: e.x, y: e.y, t: 0, good: true });
         const n = e.note, big = n.kind === 'boss' ? 1.5 : 1, step = n.done - 1;
         if (n.kind !== 'boss' || e.last) this.split(i, n, step, e.x, e.y, big);
-        this.burst(i, n.kind === 'gift' ? '#ffc21f' : HUE[n.ways[step]][0], e.last && n.kind === 'boss' ? 90 : 12, e.x, e.y);
+        this.burst(i, n.kind === 'gift' ? '#d99a5b' : HUE[n.ways[step]][0], e.last && n.kind === 'boss' ? 90 : 12, e.x, e.y);
         if (n.kind === 'boss') s.jolt = e.last ? 1 : 0.4;
         this.say(i, n.kind === 'gift' ? T.gift : e.perfect ? T.perfect : T.good, '', e.perfect ? '#0b7a50' : INK, 0.5);
       }
@@ -64,7 +64,7 @@ export class View {
         this.say(i, e.why === 'missed' ? T.missed : e.why === 'wrong' ? T.wrong : T.cutLetter, '', '#c81e35', 0.8);
       }
       if (e.e === 'kept') this.say(i, T.kept, '', '#0b7a50', 0.8);
-      if (e.e === 'row') this.say(i, fill(T.row, e.n), `×${sim.times}`, '#a04a00', 1);
+      if (e.e === 'row') this.say(i, fill(T.row, e.n), `×${sim.times}`, '#1741b8', 1);
       if (e.e === 'wave') this.say(i, fill(T.wave, e.n + 1), T.waves[e.n], INK, 1.7);
       if (e.e === 'boss') this.say(i, T.boss, '', '#c81e35', 1.7);
     }
@@ -143,7 +143,7 @@ export class View {
     if (n.kind !== 'letter') {
       // A ring closes in on the arrow and touches it when it is time.
       const near = Math.max(0, Math.min(1, left / (stays ? n.gap : flight * 0.5)));
-      if (near < 1 && left > -4) { const r = h * (n.kind === 'gift' ? 0.27 : 0.3); g.strokeStyle = near < 0.1 ? '#ffe45c' : '#fff'; g.lineWidth = Math.max(2, h * 0.022); g.globalAlpha *= 1 - near * 0.75; g.beginPath(); g.arc(x, y + (n.kind === 'gift' ? 0 : h * 0.12), r * (1 + near * 1.1), 0, 7); g.stroke(); }
+      if (near < 1 && left > -4) { const r = h * (n.kind === 'gift' ? 0.27 : 0.3); g.strokeStyle = near < 0.1 ? INK : '#fff'; g.lineWidth = Math.max(2, h * 0.022); g.globalAlpha *= 1 - near * 0.75; g.beginPath(); g.arc(x, y + (n.kind === 'gift' ? -h * 0.04 : h * 0.12), r * (1 + near * 1.1), 0, 7); g.stroke(); }
     }
     g.globalAlpha = 1;
   }
