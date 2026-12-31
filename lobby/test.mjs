@@ -1,8 +1,9 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `title`, `power`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// back. `look`, `title`, `power`, `walk`, `hands`, `together`, `server` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
 // that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
 // somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
+import { openHouse } from '../shared/online/house.ts';
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -517,6 +518,85 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   await d.evaluate(() => document.getElementById('out').click());
   check(`${says}: who leaves the table is gone from the game`, await inside(c).waitForFunction(() => window.slide.race.order.some((r) => r.gone), null, { timeout: 6000 }).then(() => true, () => false));
   await context.close();
+}
+
+// A room that a computer holds without playing: `desktop/house.js` without its process, which test/desktop.mjs has.
+if (part('server')) {
+  const rules = Object.fromEntries(await Promise.all(['brawl', 'hearts', 'slide'].map(async (id) => [id, (await import(`../games/${id}/src/online.ts`)).online]))), own = addresses().length ? undefined : () => ['127.0.0.1'];
+  const enter = async (device, locale, kept, { serves = false, before } = {}) => {
+    const page = await (await browser.newContext({ ...device, locale })).newPage(), more = await before?.(page);
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', (e) => check('server: no errors', false, e.message));
+    await page.addInitScript((k) => { if (window.top === window) localStorage.lobby = JSON.stringify({ shadows: false, look: 'low', ...k }); }, kept);
+    await wired(page);
+    let house = null;
+    if (serves) {
+      const tell = (now) => page.evaluate((x) => { for (const f of window.serverEars ?? []) f(x); }, now).catch(() => {});
+      await page.exposeFunction('serverDo', async (what) => {
+        if (what === 'start' && !house) {
+          const ears = new Set(), w = makeWires((e) => { for (const f of [...ears]) f(e); }, own);
+          house = { w, h: await openHouse({ ...w, on: (f) => { ears.add(f); return () => ears.delete(f); } }, rules, (now) => { if (house) void tell(now); }) };
+        }
+        if (what === 'stop' && house) { const { h } = house; house = null; h.close(); await tell(null); }
+        return house?.h.now ?? null;
+      });
+      await page.addInitScript(() => { if (window.top !== window) return; const ears = window.serverEars = new Set(); window.lobbyServer = { now: () => window.serverDo('now'), start: () => window.serverDo('start'), stop: () => window.serverDo('stop'), on(f) { ears.add(f); return () => ears.delete(f); } }; });
+    }
+    await page.goto(URL); await ready(page); await press(page, '#enter', '#multi');
+    return { page, more, get house() { return house?.h ?? null; } };
+  };
+  const small = { viewport: { width: 800, height: 500 } }, on = (page) => page.waitForFunction(() => /[A-Z0-9]{4}$/.test(document.getElementById('hostName').textContent)).then(() => true, () => false), off = (page) => page.waitForFunction(() => !/[A-Z0-9]{4}$/.test(document.getElementById('hostName').textContent)).then(() => true, () => false);
+  await Promise.all([
+    (async () => { // By touch, in every language and in the smallest window that the program has.
+      for (const [locale, words] of [['zh-CN', '开服务器'], ['en-US', 'Start a server'], ['fr-FR', 'Lancer un serveur'], ['de-DE', 'Server starten'], ['pt-BR', 'Iniciar um servidor']]) {
+        const { page } = await enter({ viewport: { width: 480, height: 480 }, hasTouch: true }, locale, { hero: 'fox', tint: 1, name: 'Ann' }, { serves: true });
+        const cut = async () => { let bad = ''; for (const [width, height] of [[480, 480], [1360, 860], [800, 470]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(80); bad += await page.evaluate(() => [...document.querySelectorAll('#party :is(button,h2,p)')].filter((e) => e.getClientRects().length).filter((e) => { const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || (e.matches('button') && r.height < 42); }).map((e) => `${innerWidth} ${e.id || e.textContent} `).join('')); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/server-${locale}-${width}-${await page.locator('#serveLine').isHidden()}.png` }); } return bad; };
+        const first = await cut(), said = await page.locator('#serve').innerText();
+        await page.locator('#serve').tap(); const ok = await on(page), then = await cut();
+        await page.locator('#serve').tap();
+        check(`server: by touch, in ${locale}`, said === words && ok && !first && !then && await off(page), [said, ok, first, then].join(' | '));
+        await page.context().close();
+      }
+    })(),
+    (async () => { // With a gamepad.
+      const { page, more: pad } = await enter(small, 'en-US', { hero: 'fox', tint: 1, name: 'Ann' }, { serves: true, before: (p) => plug(p, 'xbox') });
+      for (let i = 0; i < 3 && await focus(page) !== 'serve'; i++) await pad.press(i ? 'down' : 'right');
+      check('server: a gamepad gets to the button', await focus(page) === 'serve', await focus(page));
+      await pad.press('south'); check('server: and starts one', await on(page));
+      await pad.press('south'); check('server: and stops it', await off(page));
+      await page.context().close();
+    })(),
+  ]);
+  const { page: a, ...rest } = await enter(small, 'en-US', { hero: 'fox', tint: 1, name: 'Ann' }, { serves: true });
+  for (let i = 0; i < 3 && await focus(a) !== 'serve'; i++) await a.keyboard.press(i ? 'ArrowDown' : 'ArrowRight');
+  await a.keyboard.press('Enter');
+  check('server: the keys start one, and its code is there', await on(a), await focus(a));
+  const code = (await a.locator('#hostName').innerText()).slice(-4), pages = [];
+  for (const [hero, name, device] of [['croc', 'Bob', small], ['bee', 'Cleo', devices[PHONE]]]) {
+    const { page } = await enter(device, 'en-US', { hero, tint: pages.length + 2, name });
+    await page.keyboard.type(code); await page.waitForSelector('#room:not([hidden])'); pages.push(page);
+  }
+  const [b, c] = pages, heads = (page, n) => page.waitForFunction((k) => document.querySelectorAll('#heads span').length === k, n).then(() => true, () => false);
+  check('server: a computer and a phone are in it, and nobody else', await heads(b, 2) && await heads(c, 2) && (await b.locator('#room b').innerText()) === code && await a.waitForFunction(() => /^2 here/.test(document.getElementById('hostLine').textContent)).then(() => true, () => false), await a.locator('#hostLine').innerText());
+  const inside = (p) => p.frames().find((f) => /games\/brawl/.test(f.url())), party = (p, fn) => inside(p).waitForFunction(fn, null, { timeout: 10000 }).then(() => true, () => false);
+  for (const p of pages) { await p.evaluate(() => { location.hash = 'brawl'; }); await p.waitForFunction(() => document.getElementById('wait').hidden && document.querySelector('#stage iframe')?.contentWindow.__party); }
+  await b.waitForTimeout(300);
+  for (const p of pages) await inside(p).evaluate(() => { const go = document.querySelector('button#start'); go.click(); });
+  check('server: whoever sat down first says when', await party(b, () => !!document.querySelector('.party .go:enabled')) && !(await inside(c).locator('.party .go').isEnabled()));
+  await inside(b).locator('.party .go').click();
+  const goes = () => { const { live } = window.__party; return live && live.lead === -1 && !live.waiting && !live.leads; };
+  check('server: both play a round that it leads', await party(b, goes) && await party(c, goes));
+  const at = (p) => inside(p).evaluate(() => JSON.stringify(window.__party.live.sim.s ?? window.__party.live.sim).slice(0, 4000));
+  await b.context().close();
+  await c.waitForTimeout(1500); const was = await at(c); await c.waitForTimeout(500);
+  check('server: when the first one goes, the round goes on at once', await party(c, goes) && was !== await at(c));
+  await a.locator('#host').click();
+  check('server: who has started it may come in as well, and go again', await heads(a, 2) && await a.locator('#room b').innerText() === code);
+  await press(a, '#cog', '#setTitle'); await press(a, '#enter', '#multi');
+  check('server: without the room being gone', await on(a) && rest.house !== undefined && await c.locator('#room').count() === 1 && await party(c, goes));
+  await a.locator('#serve').click();
+  check('server: when it is stopped, everybody hears of it', await off(a) && await c.waitForFunction(() => document.getElementById('room').hidden).then(() => true, () => false));
+  await a.context().close(); await c.context().close();
 }
 
 // The app has a smaller hall and fewer games.

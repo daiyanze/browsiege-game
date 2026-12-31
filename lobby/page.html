@@ -63,7 +63,7 @@ h1{font-size:clamp(64px,10vw,140px);color:var(--cream);text-shadow:0 .055em 0 #9
 #pads button{background:var(--plum);font-size:19px}
 #party .two{align-items:center;gap:clamp(18px,5vw,60px)}
 #party .two h2{font-size:28px;margin-bottom:12px}
-#party p{margin:0 0 16px;max-width:30em;color:#e3c9b4}
+#party p{margin:0 0 16px;max-width:30em;color:#e3c9b4}#hosts{display:flex;flex-wrap:wrap;gap:10px}#party #serveLine{margin:14px 0 0}#serve{background:var(--plum)}#serve:hover,#serve:focus{background:#93424a}
 .say{min-height:2.6em;color:var(--gold);margin:0}
 
 #hud{position:fixed;inset:0;pointer-events:none;padding:calc(12px + var(--t)) calc(var(--side) + var(--r)) calc(16px + var(--b)) calc(var(--side) + var(--l))}
@@ -315,7 +315,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
   <div class="deck"><div class="does"><span class="key"><i class="cap" data-do="cross"></i><span data-t="pick"></span></span><span class="key"><i class="cap" data-do="yes"></i><span data-t="ok"></span></span></div></div></section>
 <section id="modes" class="screen full solid" hidden></section>
 <section id="party" class="screen full" hidden>
-  <div class="mid"><div class="two"><div><h2 data-t="host"></h2><p data-t="hostLine"></p><button id="host" class="go" data-t="hostDo" data-first></button></div><div><h2 data-t="join"></h2><div id="code"><i></i><i></i><i></i><i></i><button data-label="wipe">⌫</button></div><div id="pads"></div></div></div><p class="say" id="partySay" role="status"></p></div>
+  <div class="mid"><div class="two"><div><h2 id="hostName"></h2><p id="hostLine"></p><div id="hosts"><button id="host" class="go" data-first></button><button id="serve" hidden></button></div><p id="serveLine" hidden></p></div><div><h2 data-t="join"></h2><div id="code"><i></i><i></i><i></i><i></i><button data-label="wipe">⌫</button></div><div id="pads"></div></div></div><p class="say" id="partySay" role="status"></p></div>
   <div class="deck"><div class="does"><button class="no back" tabindex="-1" data-label="back"><i class="cap" data-do="no"></i><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg><span data-t="back"></span></button><span class="key"><i class="cap" data-do="yes"></i><span data-t="ok"></span></span></div></div></section>
 <section id="shelf" class="screen full solid" hidden><img class="haze" alt="">
   <div class="sorts" id="cats"><button class="turns" tabindex="-1" data-by="-1" data-label="before"><i class="cap" data-do="less"></i></button><nav id="kinds"></nav><button class="turns" tabindex="-1" data-by="1" data-label="after"><i class="cap" data-do="more"></i></button></div>

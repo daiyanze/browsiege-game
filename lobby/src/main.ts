@@ -7,7 +7,7 @@ import { coins, cookies } from '../../shared/content/coins';
 import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
-import { Company, canMeet, type Self } from './company';
+import { Company, canMeet, type House, type Self } from './company';
 import { Seated } from './tables';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
 import { D, W, placeOf, push, type Chair, type Place } from './hall/plan';
@@ -402,7 +402,33 @@ function type(c: string): void {
   code();
   if (typed.length === 4) void meetUp(typed);
 }
-$('host').onclick = () => void meetUp('');
+$('host').onclick = () => void meetUp(house?.code ?? '');
+/** The server on this computer. It is there without a window too, so it is asked for when the page opens. */
+const server = window.lobbyServer ?? null;
+let house: House | null = null;
+function housed(): void {
+  $('hostName').textContent = house ? put(t().servedAt, { code: house.code }) : t().host;
+  $('hostLine').textContent = house ? put(t().servedLine, { n: house.people }) : t().hostLine;
+  $('host').textContent = house ? t().goIn : t().hostDo;
+  $('serve').textContent = house ? t().serveStop : t().serve;
+  $('serveLine').textContent = t().serveLine;
+  $('serve').hidden = !server; $('serveLine').hidden = !server || !!house;
+}
+server?.on((now) => { house = now; housed(); });
+void server?.now().then((now) => { house = now; housed(); });
+$('serve').onclick = async () => {
+  if (busy || !server) return;
+  busy = true; sing('tick');
+  try {
+    if (house) { await server.stop(); say(t().serveOff); }
+    else {
+      say(t().serving);
+      const s = await server.start({ room: `Browsiege {code} (${put(t().people, { n: '{n}' })})`, open: t().openHall, stop: t().serveStop, quit: t().quit });
+      if ('no' in s) { say(s.no === 'blocked' ? t().blocked : t().offline); sing('back'); } else { house = s; housed(); say(put(t().serveOn, { code: s.code })); }
+    }
+  } catch { say(t().offline); }
+  busy = false;
+};
 /** Opens a room, or goes into the one with this code. */
 async function meetUp(to: string): Promise<void> {
   if (busy) return;
@@ -417,7 +443,7 @@ async function meetUp(to: string): Promise<void> {
       for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
       last = names;
       // Whoever takes over opens the door at another address.
-      if (room && company.code !== room) toast(put(t().newCode, { code: company.code }));
+      if (room && company.code !== room) toast(put(company.served ? t().movedCode : t().newCode, { code: company.code }));
       room = company.code;
       looks();
       table?.changed();
@@ -716,7 +742,7 @@ function show(): void {
   if (!IN_APP) (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
   choosing(under); if (over.includes('facts')) facts();
-  looks(); bank.show(); drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
+  housed(); looks(); bank.show(); drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
   hint();
   sign(true);
 }

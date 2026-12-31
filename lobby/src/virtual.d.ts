@@ -7,3 +7,7 @@ declare module 'virtual:cast' {
   export const CAST: Record<string, { row: number; name: Five }>;
   export const WHO: Record<string, string[]>;
 }
+/** Made by lobby/build.mjs for server.ts: how every game is played together, by its id. */
+declare module 'virtual:online' {
+  export const GAMES: Record<string, import('../../shared/online').Together<any, any>>;
+}

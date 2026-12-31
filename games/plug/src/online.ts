@@ -50,6 +50,7 @@ export const online: LiveGame<Sim, Input, HeroId, Opts> = {
     return { mx: mx / d, my: my / d, ax, ay, hit: r.hit === true, cast, home: r.home === true, order: ORDER.has(r.order) ? r.order : '' };
   },
   hold: (i) => ({ ...i, cast: -1, home: false, order: '' }),
+  hz: HZ,
   every: HZ / 30,
   glide: ['x', 'y', 'px', 'py'],
   turn: ['look'],

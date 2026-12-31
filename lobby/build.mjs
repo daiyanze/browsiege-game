@@ -120,3 +120,16 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   page('tide', app ? own.replace(/const touch = .*;/, 'const touch = true;') : own);
   return `${out}, ${games.length} games`;
 }
+
+/** The server behind the program for the computer, in one file, with the rules of every game and none of their pages. */
+export async function makeServer(out) {
+  const games = listGames().map((g) => [g.id, `games/${g.id === 'tide' ? 'city' : g.id}/src/online.ts`]);
+  const missing = games.filter(([, file]) => !existsSync(file));
+  if (missing.length) throw new Error(`cannot be played together: ${missing.map(([id]) => id)}`);
+  const online = { name: 'online', setup(b) {
+    b.onResolve({ filter: /^virtual:online$/ }, () => ({ path: 'online', namespace: 'online' }));
+    b.onLoad({ filter: /.*/, namespace: 'online' }, () => ({ resolveDir: '.', contents: `${games.map(([, file], i) => `import { online as g${i} } from './${file}';`).join('\n')}\nexport const GAMES = { ${games.map(([id], i) => `${id}: g${i}`).join(', ')} };` }));
+  } };
+  await build({ bundle: true, format: 'esm', platform: 'node', target: 'node22', minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['lobby/src/server.ts'], outfile: `${out}/server.js`, plugins: [online] });
+  return `${out}/server.js`;
+}
