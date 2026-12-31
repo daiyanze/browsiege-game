@@ -180,6 +180,9 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 .touch #title{display:flex;flex-wrap:wrap;align-content:safe flex-end;justify-content:center;align-items:center;gap:6px 18px;padding-top:calc(6px + var(--t));padding-bottom:calc(8px + var(--b))}.touch #title>:not(.line){width:100%}.touch #title h1{font-size:24px;text-align:center}
 }
 @media(orientation:landscape) and (max-height:340px){.touch #title :is(h1,#pick,#about){display:none}.touch #title .set{gap:4px 12px}.touch #title :is(.set button,.plain){padding:4px 10px}}
+/* Where the title does not fit, see shared/content/fit.ts. */
+#title[data-tight]{gap:9px;padding-top:calc(8px + var(--t));padding-bottom:calc(10px + var(--b))}#title[data-tight] #kinds span,#title[data-tight] #about{display:none}#title[data-tight] #kinds b{text-align:center}#title[data-tight] h1{font-size:30px}
+#title[data-open]{align-content:safe center;background:#0b1034e6}[data-fold-close]{min-width:120px}
 </style>
 </head>
 <body>
@@ -207,7 +210,7 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
   <h1 data-t="title"></h1>
   <div id="kinds"></div>
   <p id="pick"></p>
-  <div class="set">
+  <div class="set" id="match">
     <div><span data-t="mode"></span><button data-mode="duel" data-t="duel"></button><button data-mode="few" data-t="few"></button></div>
     <div id="sizes"></div>
     <div id="charts"><span data-t="sea"></span></div>

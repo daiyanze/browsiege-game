@@ -15,6 +15,7 @@
 - 测试：`bun games/combo/test.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`words` 在五种语言、五种屏幕上查漏译和放不下的字。
 - 文字都在 `words.ts`，按 `<html lang>` 选；游戏名只写在 `NAME` 一处。技能名会出现在小按钮上，一个词尽量不超过 10 个字母。手机和小窗口上，中文以外的语言不显示队友名字。`<html data-hall="games.html">` 写了列表页地址时，菜单、暂停和结束页有“返回列表”。
 - 更新官网：`bun build.mjs --combo` 后把 `dist/combo/combo.js` 复制过去；`games/combo/page.html` 有改动时同步官网的页面模板。卡片录像用 `bun games/combo/tools/film.mjs <文件夹>` 重录，需要 ffmpeg；规则或数值一改，里面的种子和时间点要重新挑。
+- 开始界面放不下时，操作说明和合成表收成“玩法”按钮。合成表很长，点开后总是单独一页，只有这一页可以滚动。
 
 ## Mod
 

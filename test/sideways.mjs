@@ -12,7 +12,7 @@ const list = (asked.length ? asked : readdirSync('games')).filter((id) => exists
 let fails = 0;
 const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${extra}`}`); };
 // Long texts and long lists, by the box that scrolls. Of the first two only the text below is out of sight, see READ.
-const LONG = { all: ['rules'], busyline: ['start', 'kits'], unpack: ['start'], combo: ['paused'], blockade: ['closet', 'so-far', 'paused'], patch: ['rules'], poker: ['paused'] };
+const LONG = { all: ['rules'], busyline: ['kits'], combo: ['paused'], blockade: ['closet', 'so-far', 'paused'], patch: ['rules'], poker: ['paused'] };
 const READ = '#intro, #marks, #hands, #keys, #garage-title, #garage, .hall, [data-t=intro]';
 const BUILDS = { unpack: '#looks button', busyline: '#looks button', siege: '#levels button', patience: '#games button' };
 

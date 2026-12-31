@@ -108,6 +108,8 @@ body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(-
 }
 @media(max-height:520px) and (max-width:900px){.playing #news:not(:empty),.touch #tip,.touch #plan{top:calc(118px + var(--t))!important}.touch #tip,.touch #plan{max-width:42vw;left:45%;font-size:13px;line-height:1.25}}
 @media(max-height:330px){#about{display:none}h1{font-size:26px}}
+/* Where the title does not fit, see shared/content/fit.ts. */
+#show{max-width:100%;overflow:hidden}#title[data-tight]{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] h1{font-size:34px}#title[data-tight] #set{gap:8px}
 </style>
 </head>
 <body>

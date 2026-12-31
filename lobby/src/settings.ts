@@ -14,6 +14,7 @@ export interface Asks {
   /** Something has changed. */ changed(what: keyof typeof prefs | 'all'): void;
   /** The field for the name, the row of colours and the button with the animal. */ name(): HTMLElement; tints(): HTMLElement; beast(): HTMLElement;
   say(text: string): void;
+  /** Whether there can be others at all. */ meets: boolean;
 }
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (text: string, label = ''): HTMLButtonElement => { const b = document.createElement('button'); b.textContent = text; if (label) b.setAttribute('aria-label', label); return b; };
@@ -88,10 +89,15 @@ export class Settings {
     box.append(a, show, b);
     return this.line(name, box);
   }
-  private onOff(name: Key, what: 'buzz' | 'shadows' | 'tags' | 'map' | 'fps' | 'calm' | 'doze'): HTMLElement { const t = WORDS[prefs.lang]; return this.pick(name, [false, true], prefs[what], (v) => (v ? t.on : t.off), (v) => { prefs[what] = v; this.asks.changed(what); }); }
-  private level(name: Key, what: 'music' | 'sound' | 'games'): HTMLElement {
+  private onOff(name: Key, what: 'buzz' | 'chat' | 'voice' | 'shadows' | 'tags' | 'map' | 'fps' | 'calm' | 'doze'): HTMLElement { const t = WORDS[prefs.lang]; return this.pick(name, [false, true], prefs[what], (v) => (v ? t.on : t.off), (v) => { prefs[what] = v; this.asks.changed(what); }); }
+  private level(name: Key, what: 'music' | 'sound' | 'games' | 'friends'): HTMLElement {
     const bars = (n: number): HTMLElement => { const d = document.createElement('div'); d.className = 'bars'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${n * 10}%`); for (let i = 1; i <= 10; i++) { const b = document.createElement('i'); b.classList.toggle('on', i <= n); d.append(b); } return d; };
     return this.pick(name, Array.from({ length: 11 }, (_, i) => i), prefs[what], bars, (v) => { prefs[what] = v; this.asks.changed(what); }, false);
+  }
+  /** What one can switch about talking with the others, here and on the page of the chat, which also has the microphone. */
+  talk(mic?: { on: boolean; set(on: boolean): void }): HTMLElement[] {
+    const t = WORDS[prefs.lang];
+    return [this.onOff('voiceChat', 'voice'), ...(mic ? [this.pick('mic', [false, true], mic.on, (v) => (v ? t.on : t.off), (v) => mic.set(v))] : []), this.level('friendsLoud', 'friends'), this.onOff('textChat', 'chat')];
   }
   private keys(does: Does): HTMLElement {
     const box = document.createElement('div'), t = WORDS[prefs.lang], ask = (pad: boolean): boolean => this.asking?.does === does && this.asking.pad === pad;
@@ -119,8 +125,8 @@ export class Settings {
       this.pick('lang', Object.keys(LANGS) as Lang[], prefs.lang, (l) => LANGS[l][1], (l) => { prefs.lang = l; this.asks.changed('lang'); }),
       this.line('name', this.asks.name()), this.line('tint', this.asks.tints()), this.line('beast', this.asks.beast()), this.points(),
     ] : this.tab === 'audio' ? [
-      this.level('music', 'music'), this.level('sound', 'sound'), this.level('gamesLoud', 'games'), ...('vibrate' in navigator ? [this.onOff('buzz', 'buzz')] : []),
-    ] : this.tab === 'controls' ? DOES.map((d) => this.keys(d)) : this.tab === 'power' ? [
+      this.level('music', 'music'), this.level('sound', 'sound'), this.level('gamesLoud', 'games'), ...('vibrate' in navigator ? [this.onOff('buzz', 'buzz')] : []), ...(this.asks.meets ? this.talk() : []),
+    ] : this.tab === 'controls' ? DOES.filter((d) => this.asks.meets || (d !== 'chat' && d !== 'mic')).map((d) => this.keys(d)) : this.tab === 'power' ? [
       this.pick('most', [0, 60] as const, prefs.most, (v) => t[v ? 'most_60' : 'most_all'], (v) => { prefs.most = v; this.asks.changed('most'); }),
       this.pick('fine', [2, 1.5] as const, prefs.fine, (v) => t[v === 2 ? 'look_high' : 'look_low'], (v) => { prefs.fine = v; this.asks.changed('fine'); }),
       this.onOff('doze', 'doze'),

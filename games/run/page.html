@@ -75,6 +75,9 @@ body:not(.playing) #help{display:none}
 :not(:lang(zh))>body #levels button{line-height:1.15}@media(orientation:portrait){#about{min-height:auto}}#turn{padding:24px;text-align:center;text-wrap:balance}
 @media(orientation:landscape) and (max-height:500px){.row{gap:9px}#levels{gap:8px}:not(:lang(zh))>body :is(#levels button,.plain){padding:0 9px;font-size:13px}:not(:lang(zh))>body .big{padding:0 22px}:not(:lang(zh))>body #heroes b{font-size:13px}:not(:lang(zh))>body .keys{font-size:13px}}
 @media(orientation:portrait) and (max-width:700px){:not(:lang(zh))>body #heroes b{font-size:11px}:not(:lang(zh))>body #levels button{padding:0 12px}}
+/* Where the title does not fit, see shared/content/fit.ts. */
+#title[data-tight]{gap:10px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#title[data-tight] h1{font-size:36px;padding-inline:70px}#title[data-tight] .lead{font-size:14px}
+@media(orientation:portrait){#title[data-tight]{gap:8px}#title[data-tight] #heroes img{width:44px;height:52px}}
 </style>
 </head>
 <body>

@@ -1,4 +1,5 @@
 // The page around the shooter: picking a hero, the keys, the thumbs and the end.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:run';
@@ -322,5 +323,6 @@ void Promise.all([load(), readCaps()]).then(() => {
   ruled(mod, Sim, RULES);
   mods({ id: 'run', samples, mod, party, loop, sound, mute: () => mute(true), keys: ['run'], set: () => ({ run: { hero, level } }), // The line of buttons is full on a small phone: in the corner it takes no room.
     put: (b) => { b.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))'; $('title').append(b); } });
+  fitted('title');
   loop.start();
 });

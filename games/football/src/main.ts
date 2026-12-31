@@ -1,4 +1,5 @@
 // The page around the match: the choices before it, the keys, what is written over the picture, replays and the end.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:football';
@@ -423,6 +424,7 @@ void dress(PICTURES, stage.phone ? 2 : 3).then(() => {
   $('start').focus({ preventScroll: true });
   ruled(mod, Sim, RULES);
   mods({ id: 'football', samples, mod, party, loop, sound, keys: ['football'], set: () => ({ football: { formation, level, half } }), put: beside('#start', 'max-width:420px') });
+  fitted('title');
   loop.start();
   // For the tests.
   Object.assign(window, { football: { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return mine; }, party, get replay() { return replay; }, get reel() { return reel; }, cut: () => stage.cut(), step: (n: number) => { for (let i = 0; i < n; i++) step(true); }, loop, film }  });
