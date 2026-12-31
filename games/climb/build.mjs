@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own with everybody from the cast, seen from the side, and from behind while they climb.
 export default async function makeClimb() {
@@ -14,5 +15,5 @@ export default async function makeClimb() {
     b.onResolve({ filter: /^virtual:climbers$/ }, () => ({ path: 'climbers', namespace: 'climbers' }));
     b.onLoad({ filter: /.*/, namespace: 'climbers' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/climb/src/main.ts'], outfile: `${out}/climb.js`, plugins: [climbers] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/climb/src/main.ts'], outfile: `${out}/climb.js`, plugins: [climbers, samples('climb')], ...WHOLE });
 }

@@ -27,9 +27,6 @@ export interface Words {
   won: string; lost: string; wonStory(lives: number, killed: number, fell: number): string; lostStory(wave: number, killed: number, fell: number): string;
   best(s: string): string; bestWon(lives: number): string; bestLost(wave: number): string;
   next: string; retry: string; list: string; hall: string; paused: string; resume: string; restart: string; soundOn: string; soundOff: string;
-  /** The mods. `samples`: name and what it does, by file. `modFile`: why a file is no mod. */
-  mods: string; modIntro: string; modOpen: string; modBack: string; modLeave: string; modSave: string; modRemove: string; modHand: string; modStuck: string; modLeft: string;
-  modLine(n: number): string; modFile: Record<'big' | 'empty' | 'kind', string>; samples: Record<string, [string, string]>;
   /** For screen readers. */
   lives: string; bytes: string; speed: string; map: string;
 }
@@ -123,10 +120,6 @@ const zh: Words = {
   wonStory: (lives, killed, fell) => `首页还剩 ${lives} 点生命。打掉 ${killed} 个，推下坑 ${fell} 个。`, lostStory: (wave, killed, fell) => `倒在第 ${wave} 波。打掉 ${killed} 个，推下坑 ${fell} 个。`,
   best: (s) => `最好成绩：${s}`, bestWon: (lives) => `守住，剩 ${lives} 点生命`, bestLost: (wave) => `打到第 ${wave} 波`,
   next: '下一关', retry: '再来一局', list: '换一关', hall: '全部游戏', paused: '暂停', resume: '继续', restart: '重新开始', soundOn: '打开声音', soundOff: '关掉声音',
-  mods: 'Mod', modIntro: '用一个文件改这款游戏：数值、关卡和规则。成绩另外记，没有字节币。先玩样例，或者点 ↓ 存下来自己改。', modOpen: '打开 Mod 文件', modBack: '返回', modLeave: '退出 Mod', modSave: '存下来', modRemove: '删掉',
-  modHand: '手柄打不开选文件的窗口。请用鼠标、手指或键盘选一次，以后它会留在这里', modStuck: '这个 Mod 让游戏停住了，已经关掉', modLeft: '这个 Mod 想打开别的网页，已经关掉',
-  modLine: (n) => `第 ${n} 行`, modFile: { big: '文件太大，最多 200 KB', empty: '文件是空的', kind: '只能打开 .js 和 .json 文件' },
-  samples: { 'signup.json': ['新关卡：注册页', '多一关，地图是用字母画的'], 'rush.json': ['改数值：快节奏', '大家都更快，首页只有 10 点生命'], 'streak.js': ['新规则：连击奖金', '连续打掉 10 个有奖金，首领会散成一群弹窗'] },
   lives: '首页的生命', bytes: '字节', speed: '速度', map: '地图',
 };
 
@@ -219,10 +212,6 @@ const en: Words = {
   wonStory: (lives, killed, fell) => `Lives left: ${lives}. Popups beaten: ${killed}. Shoved into pits: ${fell}.`, lostStory: (wave, killed, fell) => `It was over in wave ${wave}. Popups beaten: ${killed}. Shoved into pits: ${fell}.`,
   best: (s) => `Best so far: ${s}`, bestWon: (lives) => `won, lives left: ${lives}`, bestLost: (wave) => `reached wave ${wave}`,
   next: 'Next level', retry: 'Play again', list: 'Levels', hall: 'All games', paused: 'Paused', resume: 'Resume', restart: 'Restart', soundOn: 'Sound on', soundOff: 'Sound off',
-  mods: 'Mods', modIntro: 'Change this game with a file: numbers, levels and rules. Results are kept apart and pay no coins. Play a sample, or save it with ↓ and change it.', modOpen: 'Open a mod file', modBack: 'Back', modLeave: 'Leave the mod', modSave: 'Save', modRemove: 'Remove',
-  modHand: 'A gamepad cannot choose files. Do it once with a mouse, a finger or the keyboard, and the mod stays in this list', modStuck: 'This mod froze the game and was closed', modLeft: 'This mod tried to open another page and was closed',
-  modLine: (n) => `line ${n}`, modFile: { big: 'The file is too big, at most 200 KB', empty: 'The file is empty', kind: 'Only .js and .json files can be opened' },
-  samples: { 'signup.json': ['New level: Sign-up page', 'One more level, its map drawn with letters'], 'rush.json': ['New numbers: Rush hour', 'Everybody is quicker, and the homepage has 10 lives'], 'streak.js': ['New rules: Streak bonus', 'Ten in a row pay a bonus, and a boss bursts into popups'] },
   lives: 'Lives of the homepage', bytes: 'Bytes', speed: 'Speed', map: 'Map',
 };
 
@@ -315,10 +304,6 @@ const fr: Words = {
   wonStory: (lives, killed, fell) => `Vies restantes : ${lives}. Pop-\u2060ups vaincus : ${killed}. Tombés dans un trou : ${fell}.`, lostStory: (wave, killed, fell) => `Fin à la vague ${wave}. Pop-\u2060ups vaincus : ${killed}. Tombés dans un trou : ${fell}.`,
   best: (s) => `Meilleur résultat : ${s}`, bestWon: (lives) => `gagné, vies restantes : ${lives}`, bestLost: (wave) => `vague ${wave} atteinte`,
   next: 'Niveau suivant', retry: 'Rejouer', list: 'Niveaux', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', restart: 'Recommencer', soundOn: 'Activer le son', soundOff: 'Couper le son',
-  mods: 'Mods', modIntro: 'Modifiez ce jeu avec un fichier : valeurs, niveaux et règles. Résultats à part, sans pièces. Jouez un exemple, ou enregistrez-le avec ↓ pour le modifier.', modOpen: 'Ouvrir un mod', modBack: 'Retour', modLeave: 'Quitter le mod', modSave: 'Enregistrer', modRemove: 'Supprimer',
-  modHand: 'La manette ne peut pas choisir de fichier. Faites-le une fois à la souris, au doigt ou au clavier : le mod restera dans la liste', modStuck: 'Ce mod a bloqué le jeu et a été fermé', modLeft: 'Ce mod a voulu ouvrir une autre page et a été fermé',
-  modLine: (n) => `ligne ${n}`, modFile: { big: 'Fichier trop gros, 200 Ko au maximum', empty: 'Le fichier est vide', kind: 'Seuls les fichiers .js et .json s’ouvrent' },
-  samples: { 'signup.json': ['Nouveau niveau : Inscription', 'Un niveau de plus, sa carte est faite de lettres'], 'rush.json': ['Autres valeurs : Heure de pointe', 'Tout va plus vite, l’accueil n’a que 10 vies'], 'streak.js': ['Autres règles : Prime de série', 'Dix d’affilée rapportent une prime, un boss éclate en pop-ups'] },
   lives: 'Vies de l’accueil', bytes: 'Octets', speed: 'Vitesse', map: 'Carte',
 };
 
@@ -411,10 +396,6 @@ const de: Words = {
   wonStory: (lives, killed, fell) => `Leben übrig: ${lives}. Besiegte Pop-\u2060ups: ${killed}. In Gruben gestoßen: ${fell}.`, lostStory: (wave, killed, fell) => `Schluss in Welle ${wave}. Besiegte Pop-\u2060ups: ${killed}. In Gruben gestoßen: ${fell}.`,
   best: (s) => `Bestes Ergebnis: ${s}`, bestWon: (lives) => `gewonnen, Leben übrig: ${lives}`, bestLost: (wave) => `bis Welle ${wave}`,
   next: 'Nächstes Level', retry: 'Noch einmal', list: 'Levels', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', restart: 'Neu starten', soundOn: 'Ton an', soundOff: 'Ton aus',
-  mods: 'Mods', modIntro: 'Ändere dieses Spiel mit einer Datei: Werte, Level und Regeln. Ergebnisse zählen getrennt und bringen keine Münzen. Spiel ein Beispiel, oder speichere es mit ↓ und ändere es.', modOpen: 'Mod öffnen', modBack: 'Zurück', modLeave: 'Mod verlassen', modSave: 'Speichern', modRemove: 'Entfernen',
-  modHand: 'Mit dem Gamepad lässt sich keine Datei wählen. Mach es einmal mit Maus, Finger oder Tastatur, dann bleibt die Mod in der Liste', modStuck: 'Diese Mod hat das Spiel angehalten und wurde geschlossen', modLeft: 'Diese Mod wollte eine andere Seite öffnen und wurde geschlossen',
-  modLine: (n) => `Zeile ${n}`, modFile: { big: 'Die Datei ist zu groß, höchstens 200 KB', empty: 'Die Datei ist leer', kind: 'Nur .js- und .json-Dateien lassen sich öffnen' },
-  samples: { 'signup.json': ['Neues Level: Anmeldung', 'Ein Level mehr, die Karte ist aus Buchstaben'], 'rush.json': ['Andere Werte: Stoßzeit', 'Alle sind schneller, die Startseite hat nur 10 Leben'], 'streak.js': ['Andere Regeln: Serienbonus', 'Zehn in Folge geben Bonus, ein Boss zerfällt in Pop-ups'] },
   lives: 'Leben der Startseite', bytes: 'Bytes', speed: 'Tempo', map: 'Karte',
 };
 
@@ -507,10 +488,6 @@ const pt: Words = {
   wonStory: (lives, killed, fell) => `Vidas restantes: ${lives}. Pop-\u2060ups derrotados: ${killed}. Empurrados para buracos: ${fell}.`, lostStory: (wave, killed, fell) => `Acabou na onda ${wave}. Pop-\u2060ups derrotados: ${killed}. Empurrados para buracos: ${fell}.`,
   best: (s) => `Melhor resultado: ${s}`, bestWon: (lives) => `venceu, vidas restantes: ${lives}`, bestLost: (wave) => `chegou à onda ${wave}`,
   next: 'Próxima fase', retry: 'Jogar de novo', list: 'Fases', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', restart: 'Recomeçar', soundOn: 'Ligar som', soundOff: 'Desligar som',
-  mods: 'Mods', modIntro: 'Mude este jogo com um arquivo: números, fases e regras. Os resultados ficam à parte e não rendem moedas. Jogue um exemplo, ou salve com ↓ para alterar.', modOpen: 'Abrir um mod', modBack: 'Voltar', modLeave: 'Sair do mod', modSave: 'Salvar', modRemove: 'Remover',
-  modHand: 'O controle não consegue escolher arquivos. Faça isso uma vez com o mouse, o dedo ou o teclado, e o mod fica nesta lista', modStuck: 'Este mod travou o jogo e foi fechado', modLeft: 'Este mod tentou abrir outra página e foi fechado',
-  modLine: (n) => `linha ${n}`, modFile: { big: 'O arquivo é grande demais, no máximo 200 KB', empty: 'O arquivo está vazio', kind: 'Só é possível abrir arquivos .js e .json' },
-  samples: { 'signup.json': ['Nova fase: Cadastro', 'Mais uma fase, com o mapa feito de letras'], 'rush.json': ['Outros números: Hora do rush', 'Todos mais rápidos, e só 10 vidas'], 'streak.js': ['Outras regras: Bônus de sequência', 'Dez seguidos dão bônus, e um chefe vira vários pop-ups'] },
   lives: 'Vidas da página inicial', bytes: 'Bytes', speed: 'Velocidade', map: 'Mapa',
 };
 

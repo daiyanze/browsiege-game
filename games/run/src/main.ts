@@ -1,4 +1,7 @@
 // The page around the shooter: picking a hero, the keys, the thumbs and the end.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:run';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, type HeroId, type Level } from './data';
@@ -10,6 +13,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { WIDE, online, type Opts } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
@@ -314,5 +318,7 @@ void Promise.all([load(), readCaps()]).then(() => {
   // For the tests, which look at the state and cannot wait for a whole round, and for games/run/tools/film.mjs.
   Object.assign(globalThis, { run: { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return ME; }, party, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'run', samples, mod, party, loop, sound, mute: () => mute(true), keys: ['run'], set: () => ({ run: { hero, level } }) });
   loop.start();
 });

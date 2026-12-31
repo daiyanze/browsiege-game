@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // Another game of its own, with the animals from the side: how they stand and the moves tools/heroes/moves.mjs adds.
 export default async function makeCloseall() {
@@ -18,5 +19,5 @@ export default async function makeCloseall() {
     b.onResolve({ filter: /^virtual:fighters$/ }, () => ({ path: 'fighters', namespace: 'fighters' }));
     b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)}; export const BLOWS = ${JSON.stringify(blows)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/closeall/src/main.ts'], outfile: `${out}/closeall.js`, plugins: [fighters] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/closeall/src/main.ts'], outfile: `${out}/closeall.js`, plugins: [fighters, samples('closeall')], ...WHOLE });
 }

@@ -339,104 +339,49 @@ if (part('mods')) {
     for (const f of ['rush.json', 'streak.js']) { const x = look(`games/siege/mods/${f}`, 'forum'); check(`mods: ${f} can be won too`, !x.faults.length && x.rounds.some((y) => y.won), x.faults.map((y) => y.text).join()); }
   }
   const inside = async (page) => { const f = await (await page.waitForSelector('#modframe iframe')).contentFrame(); await f.waitForFunction(() => window.__siege); return f; };
-  const gone = (page) => page.waitForFunction(() => !__siege.mods.playing && !document.querySelector('#mods').hidden && document.querySelector('#modbox').hidden);
   const bring = (page, name, text) => page.setInputFiles('#modfile', { name, mimeType: 'text/plain', buffer: Buffer.from(text) });
-  const told = async (page) => { await gone(page); return page.innerText('#modbad'); };
-  // An endless loop first, and in a browser of its own: the next frame could land where it still runs.
+  // The list and the frame are the same for all games: test/mods.mjs tries them. Here is what this game makes of a mod.
+  // An endless loop in a browser of its own: the next frame could land where it still runs.
   const stuck = (async () => {
     const own = await chromium.launch({ args: ['--site-per-process'] }), page = await own.newPage();
     await page.goto(url); await page.waitForFunction('window.__siege');
     await page.click('#modgo'); await bring(page, 'loop.js', 'for (;;);');
-    await page.waitForFunction(() => !__siege.mods.playing && !document.querySelector('#modbad').hidden, null, { timeout: 20000 });
+    await page.waitForFunction(() => !__siege.shelf.playing && !document.querySelector('#modbad').hidden, null, { timeout: 20000 });
     const s = await page.innerText('#modbad'); await own.close(); return s;
   })();
   {
-    const page = await open({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
-    await page.click('#modgo');
-    await page.screenshot({ path: 'dist/out/siege-mods.png' });
-    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#modlist div:first-child .more')]);
-    check('mods: a sample can be saved to begin with', file.suggestedFilename() === 'signup.json');
-    await page.click('[data-mod="signup.json"]');
+    const page = await open({ viewport: { width: 1280, height: 800 } });
+    await page.click('#modgo'); await page.click('[data-mod="signup.json"]');
     let f = await inside(page);
     check('mods: its level is the first, and the page itself has none of it', await f.evaluate(() => __siege.LEVELS.length === 10 && __siege.LEVELS[0].id === 'signup') && await page.evaluate(() => __siege.LEVELS.length === 9));
     await f.click('[data-level=signup]');
     for (const k of ['1', 'ArrowDown', 'ArrowLeft', 'Enter']) { await page.keyboard.press(k); await page.waitForTimeout(40); }
     check('mods: the keyboard plays it at once', await f.evaluate(() => __siege.sim.s.pets.length === 1), JSON.stringify(await f.evaluate(() => [__siege.mode, __siege.cell, __siege.sim.s.pets.length])));
-    await page.evaluate(() => document.getElementById('pause').click());
-    await f.waitForFunction(() => __siege.mode === 'pause');
-    check('mods: the pause button of the page holds it', await page.evaluate(() => !document.body.classList.contains('playing')));
-    await f.click('#resume');
     await f.evaluate(() => { __siege.byHand(); const { sim } = __siege; sim.s.wave = 7; sim.call(); sim.s.queue = []; for (let i = 0; i < 120; i++) __siege.tick(1 / 30); });
-    await page.waitForFunction(() => JSON.parse(localStorage.siege_mod_best || '{}')['signup.json']?.signup === 120);
-    check('mods: the page keeps the result, but no score and no coins', await page.evaluate(() => !localStorage.scores && !localStorage.coins && !localStorage.siege_levels) && !(await f.$('.coins-got')));
-    await page.screenshot({ path: 'dist/out/siege-mods-won.png' });
-    await f.click('#list2'); await f.click('#modgo'); await gone(page);
+    await page.waitForFunction(() => /signup\\":120/.test(localStorage.siege_mods_kept));
+    check('mods: the page keeps the result, but no score and no coins', await page.evaluate(() => !localStorage.scores && !localStorage['byte-coins'] && !localStorage.siege_levels) && !(await f.$('.coins-got')));
+    await f.click('#list2'); await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
     await page.click('[data-mod="signup.json"]'); f = await inside(page);
     check('mods: and gives it back the next time', (await f.textContent('#best0')).includes('20'));
-    await f.click('#modgo'); await gone(page);
-    for (const [name, text, what] of [
-      ['comma.json', '{\n  "api": 1,\n  "id": "x1",,\n}', /comma.json 第 3 行/], ['old.json', JSON.stringify(mod({ api: 9 })), /game is too old/],
-      ['typo.js', 'Siege.mod({\n  api: 1,\n  oops oops\n});', /typo.js 第 3 行/], ['hp.json', JSON.stringify(mod({ foes: { popup: { hp: -5 } } })), /foes.popup.hp needs a number/], ['a.txt', 'hello', /\.js/], ['empty.js', '  ', /空/],
-    ]) { await bring(page, name, text); await page.waitForFunction(() => !document.querySelector('#modbad').hidden); const s = await told(page); check(`mods: ${name} is refused, and why`, what.test(s), s); }
-    await page.screenshot({ path: 'dist/out/siege-mods-bad.png' });
+    await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
     await bring(page, 'mine.js', `Siege.mod({ api: 1, id: 'mine', version: '1.0.0', name: 'My <b>own</b>', on: {\n  wave(game) {\n    game.nothing();\n  },\n} });`);
     f = await inside(page);
     await f.click('[data-level=shop]'); await f.click('#go');
     await page.waitForSelector('#modoops:visible');
     check('mods: a rule that fails is told with its line, and the game goes on', /mine.js 第 3 行.*on.wave/.test(await page.textContent('#modoops')) && await f.evaluate(() => __siege.mode === 'play' && __siege.sim.s.phase === 'wave'), await page.textContent('#modoops'));
-    await page.reload(); await page.waitForFunction('window.__siege'); await page.click('#modgo');
-    check('mods: what was opened stays in the list, its name as plain text', await page.innerText('[data-mod="mine.js"] b') === 'My <b>own</b>');
-    const n = await page.locator('#modlist > div').count();
-    await page.locator('#modlist > div', { has: page.locator('[data-mod="mine.js"]') }).locator('.more').click();
-    check('mods: and can be removed', await page.locator('#modlist > div').count() === n - 1 && !(await page.$('[data-mod="mine.js"]')));
-    await page.keyboard.press('Escape');
-    check('mods: Escape goes back to the title', await page.isVisible('#title') && !(await page.isVisible('#mods')));
-    await page.click('[data-level=shop]');
+    await f.click('#pause'); await f.click('#list'); await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
+    await page.click('#modback'); await page.click('[data-level=shop]');
     check('mods: the game itself is as it was', await page.state((s, g) => s.lives === 20 && s.money === 220 && g.mode === 'play'));
-    check('mods: no errors with a mouse', !page.errors.filter((e) => !/syndroo-mod|SyntaxError|Unexpected/.test(e)).length, page.errors.join(' | '));
-  }
-  {
-    // The gamepad is one of numbers, and each frame has its own.
-    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), pad = await plug(page), errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    // What a test runs on the page counts as a hand on it, and a gamepad does not.
-    await page.addInitScript(() => Object.defineProperty(navigator, 'userActivation', { value: { isActive: false } }));
-    // Whoever starts a mod with a button still holds it when the frame opens.
-    await page.addInitScript(() => { if (parent !== self) { gamepad.buttons[0] = { pressed: true, value: 1 }; setTimeout(() => { gamepad.buttons[0] = { pressed: false, value: 0 }; }, 500); } });
-    await page.goto(url); await page.waitForFunction('window.__siege');
-    const walk = async (p, at, id) => { for (let i = 0; i < 80; i++) { if (await at.evaluate((id) => document.activeElement?.matches(id), id)) return true; await p.press(i % 5 === 3 ? 'right' : i % 5 === 4 ? 'left' : i % 40 < 20 ? 'down' : 'up'); } return false; };
-    await pad.press('down');
-    check('mods: a gamepad finds the button', await walk(pad, page, '#modgo'));
-    await pad.press('south'); await pad.press('down');
-    await walk(pad, page, '#modopen'); await page.waitForTimeout(100); await pad.press('south');
-    check('mods: it is told that it cannot choose files', /手柄/.test(await page.innerText('#modbad')), await page.innerText('#modbad'));
-    await walk(pad, page, '[data-mod="rush.json"]'); await pad.press('south');
-    const f = await inside(page), in2 = padIn(f);
-    await page.waitForTimeout(700);
-    check('mods: the button that chose the mod does nothing inside', await f.evaluate(() => __siege.mode === 'title'));
-    await in2.press('down'); await walk(in2, f, '[data-level=shop]'); await in2.press('south');
-    check('mods: a gamepad begins a level', await f.evaluate(() => __siege.mode === 'play' && __siege.sim.s.lives === 10));
-    await in2.press('r1', 'right', 'right', 'south');
-    check('mods: and places an animal', await f.evaluate(() => __siege.sim.s.pets.length === 1));
-    await in2.press('menu'); await walk(in2, f, '#list'); await in2.press('south'); await walk(in2, f, '#modgo'); await in2.press('south').catch(() => { /* The frame is gone before the button is let go. */ });
-    await gone(page);
-    await pad.press('east');
-    check('mods: and gets out again', await page.isVisible('#title') && !errors.length, errors.join(' | '));
+    check('mods: no errors with a mouse', !page.errors.length, page.errors.join(' | '));
   }
   for (const name of ['iPhone 14', 'iPhone SE']) {
     const page = await open({ ...devices[name], defaultBrowserType: undefined });
-    await page.tap('#modgo');
-    await page.screenshot({ path: `dist/out/siege-${name.replace(' ', '-')}-mods.png` });
-    check(`mods, ${name}: every button is big enough and on the screen`, await page.evaluate(() => [...document.querySelectorAll('#mods button')].every((e) => { const r = e.getBoundingClientRect(); return r.width >= 42 && r.height >= 42 && r.left >= 0 && r.right <= innerWidth; })));
-    await page.tap('[data-mod="signup.json"]');
+    await page.tap('#modgo'); await page.tap('[data-mod="signup.json"]');
     const f = await inside(page);
-    await f.tap('[data-level=signup]');
-    await f.tap('#shop [data-kind=badger]');
+    await f.tap('[data-level=signup]'); await f.tap('#shop [data-kind=badger]');
     const box = await (await page.$('#modframe iframe')).boundingBox(), at = await f.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(), [u, v] = __siege.board.toPicture(3, 1); return [r.left + u, r.top + v]; });
     await page.touchscreen.tap(box.x + at[0], box.y + at[1]);
     check(`mods, ${name}: a finger places an animal`, await f.evaluate(() => __siege.sim.s.pets.length === 1));
-    await page.screenshot({ path: `dist/out/siege-${name.replace(' ', '-')}-mods-play.png` });
-    await f.tap('#pause'); await f.tap('#list'); await f.tap('#modgo'); await gone(page);
     check(`mods, ${name}: no errors`, !page.errors.length, page.errors.join(' | '));
   }
   check('mods: one that never ends is closed', /停住/.test(await stuck), await stuck);

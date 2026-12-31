@@ -32,7 +32,9 @@ export const MOVING_FROM = 11;
 export const RACERS = { least: 2, most: 24 } as const;
 export const HEIGHTS = [10, 20, 30, 50] as const;
 /** What everybody else has left once the first one is up. */
-export const LIMIT = 10;
+export let LIMIT = 10;
+/** For a mod, before anything has begun. */
+export const tune = (t: { limit?: number }): void => { LIMIT = t.limit ?? LIMIT; };
 /** From the least to the most able of the computer's animals. They run and jump exactly like the player. */
 export const LEVELS = [[0, 0.25], [0.3, 0.65], [0.75, 1], [0, 1]] as const;
 
