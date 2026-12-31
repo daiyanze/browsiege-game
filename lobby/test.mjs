@@ -1,6 +1,7 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `title`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, so
-// that several can run side by side. `together` also goes through the pairing service itself if MEET names one that is running.
+// back. `look`, `title`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// that several can run side by side. `together` goes through the lines of the program for the computer too.
+import { addresses, makeWires } from '../desktop/wires.js';
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -73,7 +74,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await press(page, '#scores', '#board .tiles button'); await look('one game on the scoreboard'); await press(page, '#boardShut');
   await press(page, '#enter'); await look('modes');
   await press(page, '#multi'); await look('party');
-  for (const why of ['tabsOnly', 'unreachable']) if (why === 'unreachable') { await page.keyboard.type('zzzz'); await page.waitForTimeout(1700); await look('no such room'); }
+  for (const why of ['sameNet', 'unreachable']) if (why === 'unreachable') { await page.keyboard.type('zzzz'); await page.waitForTimeout(1700); await look('no such room'); }
   await press(page, '#party .back', '#shut');
   told('the title and the way in fit');
   await press(page, '#settings');
@@ -328,13 +329,25 @@ if (part('title')) {
   await Promise.all([0, 1, 2].map(async () => { for (let f; (f = jobs.shift());) await f(); }));
 }
 
-if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [process.env.MEET] : [])]) {
-  const context = await browser.newContext({ viewport: { width: 800, height: 500 }, locale: 'en-US' }), says = way === '' ? 'tabs of one browser' : way === 'tabs' ? 'connected' : 'by the service';
+/** What preload.cjs of the program for the computer gives a page, from the same wires.js. */
+async function wired(page) {
+  const w = makeWires((e) => void page.evaluate((x) => { for (const f of window.wireEars ?? []) f(x); }, e).catch(() => {}), addresses().length ? undefined : () => ['127.0.0.1']);
+  page.on('close', () => w.drop());
+  await page.exposeFunction('wireDo', (what, given) => w[what](...given));
+  await page.addInitScript(() => {
+    if (window.top !== window) return;
+    const ears = window.wireEars = new Set(), ask = (what) => (...given) => window.wireDo(what, given);
+    window.lobbyWires = { addresses: ask('addresses'), listen: ask('listen'), dial: ask('dial'), send: ask('send'), close: ask('close'), on(f) { ears.add(f); return () => ears.delete(f); } };
+  });
+}
+if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from && (from === 0 || w === from))) {
+  const context = await browser.newContext({ viewport: { width: 800, height: 500 }, locale: 'en-US' }), says = way === 'tabs' ? 'between tabs' : 'by the address';
   const enter = async (hero, tint, name) => {
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.on('pageerror', (e) => check('no errors', false, e.message));
-    await page.addInitScript(([k, w]) => { localStorage.lobby = JSON.stringify(k); if (w) window.lobbyMeet = w; }, [{ hero, tint, name, shadows: false, look: 'low' }, way]);
+    await page.addInitScript(([k, w]) => { if (window.top !== window) return; localStorage.lobby = JSON.stringify(k); if (w === 'tabs') window.lobbyMeet = w; }, [{ hero, tint, name, shadows: false, look: 'low' }, way]);
+    if (way === 'wires') await wired(page);
     await page.goto(URL); await ready(page);
     await press(page, '#enter', '#multi');
     return page;
@@ -395,7 +408,20 @@ if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [pro
   await b.close();
   check(`${says}: who leaves is gone`, await until(a, three.replace(' | P2 Bob #ffd23f', '')), await names(a));
   await press(a, '#cog', '#setTitle');
-  check(`${says}: without the host one goes on alone`, await until(c, 'P1 Cleo #b993ff') && await c.locator('#room').isHidden(), await names(c));
+  check(`${says}: without the host the room stays, and somebody else has the door`, await until(c, 'P3 Cleo #b993ff') && await c.locator('#room').isVisible(), await names(c));
+  const next = await c.locator('#room b').innerText(), d = await enter('owl', 5, 'Dora');
+  await d.keyboard.type(next);
+  check(`${says}: and who comes now finds it by the code that is shown there`, await until(d, 'P1 Dora #ff9a3d | P3 Cleo #b993ff') || (await names(d)).includes('Cleo'), `${next} ${await names(d)}`);
+  // One game, one table: ready on both pages, begun by the first, and the same run for both.
+  for (const p of [c, d]) { await p.bringToFront(); await p.evaluate(() => { location.hash = 'slide'; }); await p.waitForFunction(() => document.getElementById('wait').hidden && document.querySelector('#stage iframe')?.contentWindow.slide?.view); }
+  const inside = (p) => p.frames().find((f) => /games\/slide/.test(f.url()));
+  for (const p of [c, d]) { await p.bringToFront(); await inside(p).locator('#start').click(); }
+  await c.bringToFront(); await inside(c).locator('.go:enabled').last().click();
+  const run = (p) => inside(p).waitForFunction(() => window.slide.race && window.slide.sim).then(() => inside(p).evaluate(() => [window.slide.sim.s.seed, window.slide.race.order.length].join()));
+  const both = await Promise.all([run(c), run(d)]).catch((e) => [e.message]);
+  check(`${says}: two who open the same game play it together`, both[0] === both[1] && /,2$/.test(both[0]), both.join(' | '));
+  await d.evaluate(() => document.getElementById('out').click());
+  check(`${says}: who leaves the table is gone from the game`, await inside(c).waitForFunction(() => window.slide.race.order.some((r) => r.gone), null, { timeout: 6000 }).then(() => true, () => false));
   await context.close();
 }
 

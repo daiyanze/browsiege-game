@@ -50,11 +50,9 @@ export async function makeLobby({ level, make, web, edit = false }) {
   const mods = Function(`${readFileSync('dist/arcade/mods.js', 'utf8').replace('BROWSIEGE_MODS =', 'return')}`)();
   for (const f of ['arcade.js', 'mods.js']) cpSync(`dist/arcade/${f}`, `${out}/games/${f}`);
   for (const id of ['plain', ...mods.map((m) => m.id)]) cpSync(`games/city/web/shots/${id}.jpg`, `${out}/art/mod-${id}.jpg`);
-  // Where friends in one network find each other: services/meet of the engine. Without it rooms are only between tabs.
-  const meet = process.env.MEET_URL ?? '';
   const people = { name: 'cast', setup(b) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
-    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MEET = ${JSON.stringify(meet)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
+    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
   } };
   await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people], define: { EDIT: String(edit) } });
   // To move things about in the hall it takes no games.

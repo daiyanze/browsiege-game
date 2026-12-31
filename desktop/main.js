@@ -1,19 +1,31 @@
 // The games as a program for the computer: one window with the pages of dist/site/, which are in the package.
 // They get an address of their own, so that what they save stays, whatever folder the program is in.
-import { BrowserWindow, Menu, app, net, protocol, session, shell } from 'electron';
+import { BrowserWindow, Menu, app, ipcMain, net, protocol, session, shell } from 'electron';
 import { join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makeWires } from './wires.js';
 
 const SITE = fileURLToPath(new URL('site', import.meta.url));
 const HOME = 'browsiege://games/index.html';
 protocol.registerSchemesAsPrivileged([{ scheme: 'browsiege', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 let window = null;
+/** Lines to other devices in the local network, for the room of the lobby. */
+let wires = null;
+const WIRES = new Set(['addresses', 'listen', 'dial', 'send', 'close']);
+ipcMain.handle('wires', (e, what, ...given) => {
+  if (!WIRES.has(what) || e.senderFrame !== window?.webContents.mainFrame || !e.senderFrame.url.startsWith('browsiege://games/')) throw new Error('not for this page');
+  return wires[what](...given);
+});
 function open() {
-  window = new BrowserWindow({ width: 1360, height: 860, minWidth: 480, minHeight: 480, show: false, backgroundColor: '#1d1a24', title: 'Browsiege', autoHideMenuBar: true, webPreferences: { spellcheck: false } });
+  window = new BrowserWindow({ width: 1360, height: 860, minWidth: 480, minHeight: 480, show: false, backgroundColor: '#1d1a24', title: 'Browsiege', autoHideMenuBar: true, webPreferences: { spellcheck: false, preload: fileURLToPath(new URL('preload.cjs', import.meta.url)) } });
   window.once('ready-to-show', () => window.show());
-  window.on('closed', () => { window = null; });
+  window.on('closed', () => { window = null; wires?.drop(); });
   const page = window.webContents;
+  // A page that is left takes its room with it.
+  wires?.drop();
+  wires = makeWires((e) => { if (!page.isDestroyed()) page.send('wire', e); });
+  page.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) wires.drop(); });
   // Links to the outside belong in the browser.
   const ours = (url) => url.startsWith('browsiege://games/');
   const outside = (url) => { if (/^https:/.test(url)) void shell.openExternal(url); };
