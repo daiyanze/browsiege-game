@@ -5,6 +5,7 @@ import { Live, type LiveGame } from './live';
 import { Table, lineHere, type Line } from './table';
 import { Turns, type TurnGame } from './turns';
 import { Moves, type MoveGame } from './moves';
+import { Race } from './race';
 import { words } from './words';
 
 interface Card { ready: boolean; /** The round one plays at the moment, or 0. */ round: number; pick: unknown; versus: boolean }
@@ -60,6 +61,7 @@ export class Party<P, O> {
   private live: Live<any, any> | null = null;
   private turns: Turns<any, any, any> | null = null;
   private moves: Moves<any, any> | null = null;
+  private race: Race | null = null;
 
   /** Null when this page is played alone. */
   static here<P, O>(host: Host<P, O>): Party<P, O> | null { const line = lineHere(); return line ? new Party(line, host) : null; }
@@ -159,8 +161,8 @@ export class Party<P, O> {
   }
   /** The round is over, and the page shows how it went. */
   done(): void {
-    this.live?.end(); this.turns?.end(); this.moves?.end();
-    this.live = this.turns = this.moves = null;
+    this.live?.end(); this.turns?.end(); this.moves?.end(); this.race?.end();
+    this.live = this.turns = this.moves = this.race = null;
     this.deal = null;
     if (!this.card.round) return;
     this.card = { ...this.card, round: 0, ready: false };
@@ -174,6 +176,9 @@ export class Party<P, O> {
     return (this.turns = new Turns(this.table, this.deal!, game, () => { this.say(this.w.ended(this.nameOf(lead))); this.done(); this.host.back(); }));
   }
   playMoves<G, A>(game: MoveGame<G, A, any, any>): Moves<G, A> { return (this.moves = new Moves(this.table, this.deal!, game)); }
+  playRace(told: () => void): Race { return (this.race = new Race(this.table, this.deal!, told)); }
+  /** Who has won a race, for the page that shows it. */
+  first(id: number): string { return id === this.table.me ? this.w.youFirst : this.w.first1(this.nameOf(id)); }
   /** The computer did something for somebody who took too long. `id` is their number in the room. */
   tooLate(id: number): void { this.say(this.w.late(this.nameOf(id))); }
 
@@ -193,7 +198,7 @@ export class Party<P, O> {
       return;
     }
     const now = new Map(this.table.people.map((p) => [p.id, p.name]));
-    for (const [id] of this.known) if (!now.has(id)) { this.cards.delete(id); if (this.deal?.who.some((w) => w.id === id) && !this.turns?.ended) this.say(this.w.left(this.nameOf(id))); }
+    for (const [id] of this.known) if (!now.has(id)) { this.cards.delete(id); if (this.deal?.who.some((w) => w.id === id) && !this.turns?.ended) this.say(this.race ? this.w.out(this.nameOf(id)) : this.w.left(this.nameOf(id))); }
     for (const [id] of now) if (!this.known.has(id)) this.tell(id);
     this.known = now;
     if (this.live && this.live.lead !== this.lead) { this.lead = this.live.lead; if (!this.live.over) this.say(this.lead === this.table.me ? this.w.youLead : this.w.leads(this.nameOf(this.lead))); }

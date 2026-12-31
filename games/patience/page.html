@@ -38,6 +38,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #bar{display:flex;align-items:center;gap:6px 16px;height:48px;padding:0 6px 0 16px;background:var(--ink);white-space:nowrap;font-weight:700}
 #bar b{font-size:17px}#bar span{color:#d5dcff;font-variant-numeric:tabular-nums}#steps{margin-left:auto}
 #pause{width:44px;height:44px;display:grid;place-items:center;border-radius:10px}#pause:hover{background:var(--deep)}
+#rivals{order:9;flex:1 0 100%;display:flex;gap:6px 14px;overflow:hidden;height:26px;font-size:14px}#rivals[hidden]{display:none}#rivals span{display:flex;align-items:center;gap:5px}#rivals i{width:10px;height:10px;border-radius:50%}#rivals .me{color:var(--sun)}#rivals .gone{opacity:.5;text-decoration:line-through}
+.race #bar,.land.race #bar{flex-wrap:wrap;height:auto;row-gap:0}.race.land#game{grid-template-rows:auto minmax(0,1fr)}
 #table{position:relative;touch-action:none;overflow:hidden}
 #table .card{transition:transform .2s cubic-bezier(.2,.8,.3,1);transition-delay:var(--wait,0ms);will-change:transform;cursor:pointer}
 #table.still .card{transition:none}
@@ -119,7 +121,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 </head>
 <body>
 <section id="game" hidden>
-<div id="bar"><b id="name"></b><span id="no"></span><span id="lv"></span><span id="steps"></span><span id="time"></span><button id="pause"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+<div id="bar"><b id="name"></b><span id="no"></span><span id="lv"></span><span id="steps"></span><span id="time"></span><div id="rivals" hidden></div><button id="pause"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
 <div id="table"></div>
 <div id="foot"><div id="say" role="status"></div><div id="acts">
 <button id="b-undo"><svg class="i" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/></svg><span data-t="undo"></span><kbd></kbd></button>
@@ -137,7 +139,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 <section id="paused" class="page" hidden><h2 data-t="paused"></h2><div id="opts"><button id="m-back" class="main" data-t="back" data-first></button><button id="m-new" class="plain" data-t="fresh"></button>
 <button id="m-sound" class="plain set"><span data-t="mute"></span><i></i></button><button id="m-auto" class="plain set"><span data-t="auto"></span><i></i></button><button id="m-warn" class="plain set"><span data-t="warn"></span><i></i></button>
 <button id="m-rules" class="plain" data-t="rules"></button><button id="m-list" class="plain" data-t="others"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
-<section id="done" class="page" hidden><div id="cheer"></div><h2 data-t="won"></h2><p id="how" class="lead"></p><p id="more" class="lead"></p><div class="row"><button id="next" class="main" data-t="fresh" data-first></button><button id="d-again" class="plain" data-t="restart"></button><button id="d-quit" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
+<section id="done" class="page" hidden><div id="cheer"></div><h2 id="won" data-t="won"></h2><p id="how" class="lead"></p><p id="more" class="lead"></p><div class="row"><button id="next" class="main" data-t="fresh" data-first></button><button id="d-again" class="plain" data-t="restart"></button><button id="d-quit" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
 <section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list1"></div><button id="close" class="main" data-t="close" data-first></button></section>
 <script src="patience.js"></script>
 </body>

@@ -4,10 +4,11 @@
 //          for whoever is gone, and what the others see is what the one who leads has, also after somebody else leads
 //   moves  a whole game to its end with every device doing the same, nobody moves for others, one that has come apart is told
 //          how things stand, and it goes on when somebody has left
+//   race   the same task for everybody, all hear how far the others are and agree on who was first
 //   turns  a whole game to its end, nobody can move for others, and nobody is told what they may not know
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Live, Moves, PATIENCE, Table, Turns } from '../shared/online/index.ts';
+import { Live, Moves, PATIENCE, Race, Table, Turns } from '../shared/online/index.ts';
 
 const asked = process.argv.slice(2);
 let failures = 0;
@@ -167,6 +168,22 @@ async function moves(id, g, { picks = [null], opts = {}, stir = () => {}, most =
   check(`${id}: whoever is left goes on alone`, done > 150, `${done}`);
 }
 
+async function race(id, g, { opts = {}, task = (o) => o }) {
+  let odd = '';
+  try { for (const r of RUBBISH) { g.pick(r); const o = g.opts(r); if (JSON.stringify(g.opts(plain(o))) !== JSON.stringify(o)) odd = JSON.stringify(o); task(o); } } catch (e) { odd = String(e); }
+  check(`${id}: stands whatever others send`, !odd, odd);
+  const n = 3, { tables, go } = people(n), deal = { round: 1, seed: 11, lead: 0, who: Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, color: '#fff', pick: null })), opts: g.opts(opts) };
+  check(`${id}: everybody has the same task`, JSON.stringify(task(g.opts(plain(deal.opts)))) === JSON.stringify(task(deal.opts)));
+  const told = [0, 0, 0], all = tables.map((t, i) => new Race(t, deal, () => { told[i]++; }));
+  all[1].tell(40); await pause(2);
+  check(`${id}: all hear how far somebody is`, all[0].order[0].id === 1 && all[2].order[0].far === 40 && told[0] && told[2] && !told[1]);
+  all[2].tell(100, true); await pause(15); all[0].tell(100, true); await pause();
+  check(`${id}: all agree on who was first`, all.every((r) => r.first?.id === 2 && r.order.map((x) => x.id).join() === '2,0,1'), all.map((r) => r.order.map((x) => x.id).join()).join(' '));
+  go(1);
+  check(`${id}: whoever left is marked`, all[0].order[2].gone);
+  all.forEach((r) => r.end());
+}
+
 const missing = [];
 for (const id of readdirSync('games').sort()) {
   if (asked.length && !asked.includes(id)) continue;
@@ -174,7 +191,7 @@ for (const id of readdirSync('games').sort()) {
   if (!existsSync(file)) { missing.push(id); continue; }
   const { online } = await import(resolve(file)), kit = existsSync(`games/${id}/online.test.mjs`) ? await import(resolve(`games/${id}/online.test.mjs`)) : {};
   check(`${id}: how many can play`, online.seats[0] >= 1 && online.seats[1] >= 2 && online.seats[1] <= 8, online.seats.join(' to '));
-  if ('step' in online) await live(id, online, kit); else if ('mover' in online) await moves(id, online, kit); else if ('turn' in online) await turns(id, online, kit); else await kit.race?.(check, people);
+  if ('step' in online) await live(id, online, kit); else if ('mover' in online) await moves(id, online, kit); else if ('turn' in online) await turns(id, online, kit); else await race(id, online, kit);
 }
 if (missing.length) console.log(`not yet together: ${missing.join(' ')}`);
 console.log(failures ? `${failures} failed` : 'all passed');
