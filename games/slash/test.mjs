@@ -14,7 +14,7 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 
 if (part('rules')) {
   const res = await build({ stdin: { contents: "export * from './games/slash/src/sim';export * from './games/slash/src/bot';export * from './games/slash/src/data';export * from './games/slash/src/coins'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bot, GOOD, AVERAGE, chart, made, RULES, LEVELS, TO, AGAINST, HEALTH, WAVES } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const { Sim, seen, Bot, GOOD, AVERAGE, chart, made, RULES, LEVELS, TO, AGAINST, HEALTH, WAVES, SHOWN } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
   {
     const a = new Sim(5), b = new Sim(5), p = new Bot(AVERAGE, 1), q = new Bot(AVERAGE, 1);
@@ -35,13 +35,13 @@ if (part('rules')) {
         const gap = n.due - (o.due + (o.ways.length - 1) * o.gap);
         if (gap < beat - 1) close++;
         if ((n.kind === 'letter' || o.kind === 'letter') && gap < 2 * beat - 2) near++;
-        if (n.kind !== 'letter' && n.kind !== 'gift' && o.kind !== 'letter' && o.kind !== 'gift' && o.ways.at(-1) === n.ways[0] && gap < 1.9 * beat) twice++;
+        if (![n, o].some((q) => ['letter', 'gift', 'shield'].includes(q.kind)) && o.ways.at(-1) === n.ways[0] && gap < 1.9 * beat) twice++;
       });
       if (notes.length < 40 || notes.at(-1).kind !== 'boss' || notes.at(-1).ways.length !== RULES[level].boss) few++;
       for (const n of notes) for (let i = 1; i < n.ways.length; i++) if (n.ways[i] === n.ways[i - 1]) twice++;
     }
     check('an arm can follow', !twice && !near && !close && !few, JSON.stringify({ twice, near, close, few }));
-    check('there is something of everything', ['ad', 'thick', 'letter', 'gift', 'boss'].every((k) => kinds[k] >= 180), JSON.stringify(kinds));
+    check('there is something of everything', ['ad', 'thick', 'turn', 'load', 'letter', 'gift', 'shield', 'boss'].every((k) => kinds[k] >= 180), JSON.stringify(kinds));
     check('the first wave only goes to the sides', seeds.every((s) => chart(s, 'normal').notes.filter((n) => !n.wave && n.kind === 'ad').every((n) => ['left', 'right'].includes(n.ways[0]))) && WAVES.length === 5);
   }
   /** One banner alone, `t` steps before it is due. */
@@ -65,6 +65,12 @@ if (part('rules')) {
     const kept = one('letter'), k = run(kept, 40, []); check('a letter that is left alone arrives', k.some((e) => e.e === 'kept') && kept.s.hp === HEALTH && kept.s.score > 0);
     const torn = one('letter'), t = run(torn, 1, [cut('left')]); check('one that is cut hurts', t[0].e === 'hurt' && t[0].why === 'letter');
     const gift = one('gift'); gift.s.hp = 50; check('a gift may be cut any way, and heals', run(gift, 1, [cut('down')])[0].e === 'cut' && gift.s.hp > 50);
+    const turn = one('turn').s.notes[0], load = one('load').s.notes[0], at = RULES.normal.flight * SHOWN, look = (n, left) => { const q = seen(n, left, RULES.normal.flight); return q.kind + q.ways; };
+    check('one that turns lies until it has turned, one that loads says nothing', look(turn, at + 1) === 'turnright' && look(turn, at) === 'adleft' && look(load, at + 1) === 'load' && look(load, at) === 'adleft');
+    check('and there is time to see it', LEVELS.every((l) => RULES[l].flight * SHOWN - RULES[l].good > 28));
+    const real = one('turn'), fooled = one('turn'); check('it wants the way it shows in the end', run(real, 1, [cut('left')])[0].e === 'cut' && run(fooled, 1, [cut('right')])[0].e === 'hurt');
+    for (const [why, kind, does] of [['missed', 'ad', []], ['wrong', 'ad', [cut('up')]], ['letter', 'letter', [cut('left')]]]) { const s = one(kind); Object.assign(s.s, { shield: true, row: 5 }); const e = run(s, 40, does); check(`a shield takes one that is ${why}`, e.some((x) => x.e === 'blocked' && x.why === why) && !e.some((x) => x.e === 'hurt') && s.s.hp === HEALTH && s.s.row === 5 && !s.s.shield && !s.s.notes.length); }
+    const plate = one('shield'); run(plate, 1, [cut('up')]); check('cut any way it is on', plate.s.shield && plate.s.cuts === 1);
     const boss = one('boss', ['left', 'right', 'up']), h = run(boss, 60, []); check('the last one stays when a cut is missed', h.some((e) => e.e === 'hurt') && boss.s.notes[0]?.done === 1);
   }
   {
@@ -98,6 +104,7 @@ async function keys() {
   const { page, errors } = await open({ viewport: { width: 960, height: 600 } });
   check('keys: no phones where they cannot connect', !(await page.isVisible('#phone-in')));
   await page.keyboard.press('Enter'); check('keys: Enter starts', (await mode(page)) === 'play');
+  const drawn = await page.evaluate(() => { const { s } = slash.sims[0], keep = structuredClone(s); let n = 0; for (const kind of ['ad', 'thick', 'turn', 'load', 'letter', 'gift', 'shield', 'boss']) for (const left of [90, 40, 3]) { s.notes = [{ id: 0, kind, due: s.tick + left, gap: 30, ways: ['up', 'down'].slice(0, kind === 'thick' || kind === 'boss' ? 2 : 1), done: 0, lane: 0, text: 1, wave: 0 }]; slash.view.draw(slash.sims, 0.01); n++; } Object.assign(s, keep); return n; }); check('keys: every banner can be drawn from afar and near', drawn === 24);
   let n = 0;
   for (const [key, way] of [['KeyA', 'left'], ['KeyD', 'right'], ['KeyW', 'up'], ['KeyS', 'down'], ['ArrowLeft', 'left'], ['ArrowUp', 'up']]) { await hang(page, way); await page.keyboard.press(key); await settle(page); n++; const got = await cuts(page); if (got !== `${n}/0`) check(`keys: ${key} cuts`, false, got); }
   check('keys: all of them cut their way', (await cuts(page)) === '6/0', await cuts(page));
@@ -109,6 +116,9 @@ async function keys() {
   await page.keyboard.press('Enter'); check('keys: Enter goes on', (await mode(page)) === 'play');
   await end(page); const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('keys: the round is on the scoreboard', r?.g === 'slash' && r.r === 'won' && r.n[0] > 0, JSON.stringify(r));
   await page.keyboard.press('Escape'); check('keys: Escape goes back to the start', (await mode(page)) === 'title');
+  const sky = () => page.evaluate(() => { slash.view.draw([], 0, 1, false); return [...document.querySelector('#stage').getContext('2d').getImageData(2, 2, 1, 1).data].slice(0, 3).reduce((a, b) => a + b); }), day = await sky();
+  await page.focus('[data-look="light"]'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); const night = await sky(); check('keys: the background can be dark', day > 500 && night < 150 && (await page.getAttribute('[data-look="dark"]', 'aria-pressed')) === 'true', `${day} ${night}`);
+  await page.reload(); await page.waitForSelector('#title:not([hidden])'); check('keys: and stays so', (await sky()) === night && (await page.evaluate(() => document.body.classList.contains('dark'))));
   await page.click('[data-n="2"]'); await page.click('#start'); await hang(page, 'up', 2); await page.keyboard.press('KeyW'); await settle(page); const left = await cuts(page); await hang(page, 'down', 2); await page.keyboard.press('ArrowDown'); await settle(page);
   check('keys: two have a side each', left === '1/0 0/0' && (await cuts(page)) === '1/0 1/0', `${left}, ${await cuts(page)}`);
   await end(page); check('keys: and the end compares them', (await page.locator('#facts tr').count()) === 7 && (await page.innerText('#result')).length > 1);
@@ -123,7 +133,7 @@ const touch = () => Promise.all([['upright', 'iPhone 13'], ['on its side', 'iPho
   await hang(page, 'up'); await finger('touchStart', [[x, y]]); await finger('touchMove', [[x, y - 25]]); await finger('touchMove', [[x + 4, y - 70]]); await settle(page); const a = await cuts(page);
   await hang(page, 'down'); await finger('touchMove', [[x, y]]); await finger('touchEnd', []); await settle(page);
   check(`${name}: a finger cuts, and again when it turns`, a === '1/0' && (await cuts(page)) === '2/0', `${a}, ${await cuts(page)}`);
-  await page.tap('#pause'); check(`${name}: the button pauses`, (await mode(page)) === 'paused'); await page.tap('#on'); await end(page); await page.tap('#again'); check(`${name}: and again`, (await mode(page)) === 'play');
+  await page.tap('#pause'); check(`${name}: the button pauses`, (await mode(page)) === 'paused'); await page.tap('#look'); check(`${name}: and there the background changes`, await page.evaluate(() => slash.view.look === 'dark' && slash.mode === 'paused')); await page.tap('#on'); await end(page); await page.tap('#again'); check(`${name}: and again`, (await mode(page)) === 'play');
   check(`${name}: no errors`, !errors.length, errors.join(' | ')); await page.close();
 }));
 async function gamepad() {
@@ -133,6 +143,7 @@ async function gamepad() {
   await hang(page, 'right'); await pad.stick(1, 0); await settle(page); await pad.stick(0, 0); await hang(page, 'up'); await pad.stick(0, -1, true); await settle(page); await pad.stick(0, 0, true);
   check('gamepad: cross, buttons and both sticks cut', (await cuts(page)) === '6/0', await cuts(page));
   await pad.press('menu'); const said = await page.locator('#paused .gp').innerText(); check('gamepad: the menu button pauses, in its own words', (await mode(page)) === 'paused' && !/[{}[\]]/.test(said) && !(await page.locator('#paused .pc').isVisible()), said);
+  await pad.press('right'); await pad.press('right'); await pad.press('south'); check('gamepad: the background changes too', (await page.evaluate(() => slash.view.look)) === 'dark', await page.evaluate(() => document.activeElement.id)); await page.focus('#on');
   await pad.press('south'); check('gamepad: the yes button goes on', (await mode(page)) === 'play'); await end(page); await pad.press('south'); check('gamepad: and it starts again', (await mode(page)) === 'play');
   await pad.unplug(); check('gamepad: pulled out, it waits', (await mode(page)) === 'paused'); check('gamepad: no errors', !errors.length, errors.join(' | ')); await page.close();
 }
@@ -181,7 +192,7 @@ async function words() {
       const url = pathToFileURL(own).href, { page, errors } = await open(opts, url), look = async (at) => { for (const w of await tight(page)) bad.push(`${kind} ${at}: ${w}`); };
       await look('title'); if (await page.getAttribute('#title a.hall', 'href') !== 'games.html') bad.push('no way back');
       if (kind === 'pc') { await page.click('[data-n="2"]'); await look('title for two'); }
-      await page.evaluate(() => document.querySelector('#start').click()); await page.waitForTimeout(80); await page.evaluate(() => { for (const { s } of slash.sims) Object.assign(s, { score: 45600, row: 88, best: 88, cuts: 120, perfect: 99 }); }); await page.waitForTimeout(80); await look('play');
+      await page.evaluate(() => document.querySelector('#start').click()); await page.waitForTimeout(80); await page.evaluate(() => { for (const { s } of slash.sims) Object.assign(s, { score: 45600, row: 88, shield: true, best: 88, cuts: 120, perfect: 99 }); }); await page.waitForTimeout(80); await look('play');
       await page.evaluate(() => { document.querySelector('#pause').click(); document.querySelector('#why').textContent = slash.words.away; }); await look('paused'); await page.evaluate(() => document.querySelector('#on').click());
       await end(page); await look('done');
       if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(await page.evaluate(() => document.body.textContent))) bad.push('Chinese left over');

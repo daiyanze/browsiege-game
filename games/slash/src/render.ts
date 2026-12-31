@@ -1,14 +1,15 @@
 // The picture: a page one would like to read, the banners that fly over it, and what is left of them. Rules know nothing of it.
 import { fillWindow } from '../../../shared/engine';
-import { Art, HUE, INK, PAPER, font, write } from './art';
-import type { Way } from './data';
-import { Sim, type Event, type Note } from './sim';
+import { Art, COOKIE, HUE, INK, SHIELD, font, write } from './art';
+import { SHOWN, type Way } from './data';
+import { Sim, anyWay, seen, type Event, type Note } from './sim';
 import { T, fill } from './words';
 
 interface Piece { pic: HTMLCanvasElement; /** The line it was cut along, and which side of that this is. */ x: number; y: number; side: 1 | -1; w: number; h: number; t: number; spin: number }
 interface Scrap { x: number; y: number; vx: number; vy: number; t: number; turn: number; color: string; r: number }
 interface Trail { x: number; y: number; t: number; good: boolean }
-interface Word { text: string; small: string; color: string; t: number; long: number }
+type Tone = 'ink' | 'good' | 'bad' | 'info';
+interface Word { text: string; small: string; color: Tone; t: number; long: number }
 /** What one player sees: a part of the window and what flies about in it. */
 class Side {
   box = { x: 0, y: 0, w: 1, h: 1 };
@@ -17,6 +18,21 @@ class Side {
   /** Where the phone has pointed lately, in degrees. */
   path: { x: number; y: number }[] = [];
 }
+/** The colours of everything but the banners, by day and by night. */
+export const LOOKS = {
+  light: { sky: '#cfe3ee', town: '#bcd4e2', town2: '#aac6d7', ground: '#e6ddc8', paper: '#fbf7ee', head: '#8b8798', line: '#d8d1c3', thing: '#cdc09f', shade: '#1b1a2e26', halo: '#fbf7ee', ink: INK, good: '#0b7a50', bad: '#c81e35', info: '#1741b8', art: ['#b9d3c4', '#93b8c4', '#d5e4ea'] },
+  dark: { sky: '#0e0d1c', town: '#1d1b36', town2: '#2a2850', ground: '#17162a', paper: '#26253d', head: '#77739f', line: '#3d3b5c', thing: '#3a3863', shade: '#00000066', halo: '#17162a', ink: '#f1eeff', good: '#5fe0a5', bad: '#ff8292', info: '#93b7ff', art: ['#35505a', '#33486b', '#2d3157'] },
+};
+export type Look = keyof typeof LOOKS;
+/** What stands beside the page, 1 high and in the middle: a heart, a bell, a film, talk, a glass and a pointer. */
+const THINGS: ((g: CanvasRenderingContext2D) => void)[] = [
+  (g) => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-0.75, -0.5, -0.45, -1.15, 0, -0.75); g.bezierCurveTo(0.45, -1.15, 0.75, -0.5, 0, 0); g.fill(); },
+  (g) => { g.beginPath(); g.moveTo(-0.42, -0.16); g.bezierCurveTo(-0.26, -0.3, -0.36, -0.9, 0, -0.92); g.bezierCurveTo(0.36, -0.9, 0.26, -0.3, 0.42, -0.16); g.fill(); g.beginPath(); g.arc(0, -0.1, 0.11, 0, 7); g.fill(); },
+  (g) => { g.beginPath(); g.roundRect(-0.6, -0.9, 1.2, 0.86, 0.16); g.moveTo(-0.16, -0.7); g.lineTo(-0.16, -0.24); g.lineTo(0.26, -0.47); g.fill('evenodd'); },
+  (g) => { g.beginPath(); g.roundRect(-0.58, -0.96, 1.16, 0.7, 0.2); g.fill(); g.beginPath(); g.moveTo(-0.3, -0.3); g.lineTo(-0.34, 0); g.lineTo(0.02, -0.3); g.fill(); },
+  (g) => { g.lineWidth = 0.13; g.beginPath(); g.arc(-0.08, -0.62, 0.28, 0, 7); g.stroke(); g.lineWidth = 0.18; g.beginPath(); g.moveTo(0.14, -0.38); g.lineTo(0.42, -0.08); g.stroke(); },
+  (g) => { g.beginPath(); for (const [x, y] of [[-0.3, -1], [-0.3, -0.18], [-0.1, -0.36], [0.05, -0.02], [0.2, -0.09], [0.05, -0.42], [0.32, -0.44]]) g.lineTo(x, y); g.fill(); },
+];
 const FAR = 3.4;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -26,6 +42,8 @@ export class View {
   private art = new Art();
   private sides: Side[] = [new Side()];
   private still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  look: Look = 'light';
+  private get p() { return LOOKS[this.look]; }
   /** How far the page has gone by, so that it also moves behind the first page. */
   private gone = 0;
   constructor(private el: HTMLCanvasElement) { this.g = el.getContext('2d')!; this.fit(); }
@@ -54,24 +72,30 @@ export class View {
         s.trails.push({ x: e.x, y: e.y, t: 0, good: true });
         const n = e.note, big = n.kind === 'boss' ? 1.5 : 1, step = n.done - 1;
         if (n.kind !== 'boss' || e.last) this.split(i, n, step, e.x, e.y, big);
-        this.burst(i, n.kind === 'gift' ? '#d99a5b' : HUE[n.ways[step]][0], e.last && n.kind === 'boss' ? 90 : 12, e.x, e.y);
+        this.burst(i, n.kind === 'gift' ? COOKIE : n.kind === 'shield' ? SHIELD : HUE[n.ways[step]][0], e.last && n.kind === 'boss' ? 90 : 12, e.x, e.y);
         if (n.kind === 'boss') s.jolt = e.last ? 1 : 0.4;
-        this.say(i, n.kind === 'gift' ? T.gift : e.perfect ? T.perfect : T.good, '', e.perfect ? '#0b7a50' : INK, 0.5);
+        this.say(i, n.kind === 'gift' ? T.gift : n.kind === 'shield' ? T.shield : e.perfect ? T.perfect : T.good, '', anyWay(n.kind) || e.perfect ? 'good' : 'ink', 0.5);
+      }
+      if (e.e === 'blocked') {
+        s.jolt = 0.6;
+        if (e.why === 'letter') this.split(i, e.note, 0, 1, 0, 1);
+        this.burst(i, SHIELD, 40, 0, -0.6);
+        this.say(i, T.blocked, '', 'info', 0.9);
       }
       if (e.e === 'hurt') {
         s.hurt = 1; s.jolt = 1;
         if (e.why === 'letter') this.split(i, e.note, 0, 1, 0, 1);
-        this.say(i, e.why === 'missed' ? T.missed : e.why === 'wrong' ? T.wrong : T.cutLetter, '', '#c81e35', 0.8);
+        this.say(i, e.why === 'missed' ? T.missed : e.why === 'wrong' ? T.wrong : T.cutLetter, '', 'bad', 0.8);
       }
-      if (e.e === 'kept') this.say(i, T.kept, '', '#0b7a50', 0.8);
-      if (e.e === 'row') this.say(i, fill(T.row, e.n), `×${sim.times}`, '#1741b8', 1);
-      if (e.e === 'wave') this.say(i, fill(T.wave, e.n + 1), T.waves[e.n], INK, 1.7);
-      if (e.e === 'boss') this.say(i, T.boss, '', '#c81e35', 1.7);
+      if (e.e === 'kept') this.say(i, T.kept, '', 'good', 0.8);
+      if (e.e === 'row') this.say(i, fill(T.row, e.n), `×${sim.times}`, 'info', 1);
+      if (e.e === 'wave') this.say(i, fill(T.wave, e.n + 1), T.waves[e.n], 'ink', 1.7);
+      if (e.e === 'boss') this.say(i, T.boss, '', 'bad', 1.7);
     }
   }
-  private say(i: number, text: string, small: string, color: string, long: number): void { this.sides[i].word = { text, small, color, t: 0, long }; }
+  private say(i: number, text: string, small: string, color: Tone, long: number): void { this.sides[i].word = { text, small, color, t: 0, long }; }
   private split(i: number, n: Note, step: number, x: number, y: number, big: number): void {
-    const f = this.frame(i), pic = this.art.of(n, step, f.w * big * this.k, f.h * big * this.k);
+    const f = this.frame(i), pic = this.art.of(seen(n, 0, 1), step, f.w * big * this.k, f.h * big * this.k);
     for (const side of [1, -1] as const) this.sides[i].pieces.push({ pic, x, y, side, w: f.w * big, h: f.h * big, t: 0, spin: rand(0.5, 1.3) * side });
   }
   private burst(i: number, color: string, n: number, x: number, y: number): void {
@@ -95,55 +119,75 @@ export class View {
       g.translate(Math.sin(this.gone * 91) * j, Math.cos(this.gone * 77) * j);
       this.page(b);
       if (sim) {
-        this.goal(i, s);
+        this.goal(i, s, sim.s.shield);
         const now = sim.s.tick - 1 + between;
         for (const n of [...sim.s.notes].reverse()) this.banner(i, n, now, sim);
       }
       this.rest(i, s, dt);
       if (s.hurt > 0.02) { const r = g.createRadialGradient(b.x + b.w / 2, b.h / 2, b.h * 0.35, b.x + b.w / 2, b.h / 2, Math.max(b.w, b.h) * 0.72); r.addColorStop(0, '#e0374a00'); r.addColorStop(1, '#e0374a'); g.globalAlpha = Math.min(0.8, s.hurt); g.fillStyle = r; g.fillRect(b.x - 20, -20, b.w + 40, b.h + 40); g.globalAlpha = 1; }
       g.restore();
-      if (i) { g.fillStyle = INK; g.fillRect(b.x - 3, 0, 6, b.h); }
+      if (i) { g.fillStyle = this.p.ink; g.fillRect(b.x - 3, 0, 6, b.h); }
     });
   }
   /** The article, lying on the ground and going by. */
   private page(b: Side['box']): void {
-    const { g } = this, far = b.h * 0.2, mid = b.x + b.w / 2, deep = b.h - far, wide = Math.max(b.w * 0.62, 260);
-    g.fillStyle = '#cfe3ee'; g.fillRect(b.x - 20, -20, b.w + 40, far + 22);
-    g.fillStyle = '#e6ddc8'; g.fillRect(b.x - 20, far, b.w + 40, deep + 20);
+    const { g, p } = this, far = b.h * 0.2, mid = b.x + b.w / 2, deep = b.h - far, wide = Math.max(b.w * 0.62, 260);
+    g.fillStyle = p.sky; g.fillRect(b.x - 20, -20, b.w + 40, far + 22);
+    // A town of windows on the horizon.
+    const tall = far * 0.62, count = Math.ceil(b.w / (tall * 1.05)) + 1;
+    for (let i = 0; i < count; i++) {
+      const q = ((i * 7919 + 31) % 97) / 97, h = tall * (0.35 + q * 0.65), w = tall * (0.7 + ((q * 13) % 1) * 0.5), x = b.x + i * tall * 1.05 - tall * 0.3;
+      g.fillStyle = p.town; g.fillRect(x, far - h, w, h + 2);
+      g.fillStyle = p.town2; g.fillRect(x, far - h, w, tall * 0.13);
+      if (i % 2) g.fillRect(x + w * 0.14, far - h * 0.62, w * 0.72, h * 0.12);
+    }
+    g.fillStyle = p.ground; g.fillRect(b.x - 20, far, b.w + 40, deep + 20);
     const at = (z: number): [number, number] => { const s = 1 / (1 + z * 7); return [far + deep * 1.12 * s, wide * 1.25 * s]; };
-    g.fillStyle = PAPER; g.beginPath();
+    g.fillStyle = p.paper; g.beginPath();
     const [y0, w0] = at(0), [y1, w1] = at(8);
     g.moveTo(mid - w0, y0); g.lineTo(mid - w1, y1); g.lineTo(mid + w1, y1); g.lineTo(mid + w0, y0); g.fill();
     // Lines of text as bars, every ninth one is a heading.
     const step = 0.052, off = (this.gone * 0.16) % step, first = Math.floor((this.gone * 0.16) / step);
     for (let i = 52; i >= 0; i--) {
       const z = i * step - off, [a, wa] = at(Math.max(-0.02, z)), [c] = at(z + step * 0.42), row = first + i, q = ((row * 7919) % 97) / 97;
+      // Something stands beside it now and then.
+      if (row % 5 === 2 && z > 0) {
+        const no = (row - 2) / 5, big = (wa / (wide * 1.25)) * b.h * 0.3;
+        g.save(); g.globalAlpha = Math.min(1, (2.7 - z) * 1.4); g.translate(mid + (no % 2 ? 1 : -1) * (wa * 1.08 + big * 0.75), a); g.fillStyle = p.shade; g.beginPath(); g.ellipse(0, 0, big * 0.5, big * 0.07, 0, 0, 7); g.fill();
+        g.translate(0, -big * 0.08); g.scale(big, big); g.fillStyle = g.strokeStyle = p.thing; THINGS[no % THINGS.length](g); g.restore();
+      }
+      // A picture instead of three lines in every other part.
+      if (row % 18 >= 12 && row % 18 <= 14) { const [d] = at(z + step); g.globalAlpha = Math.min(1, 1.5 - z * 0.5); g.fillStyle = p.art[(row % 18) - 12]; g.fillRect(mid - wa * 0.84, d, wa * 1.68, a - d + 0.6); continue; }
       if (row % 9 === 8) continue;
       const head = row % 9 === 0, len = head ? 0.9 : row % 9 === 7 ? 0.5 + q * 0.6 : 1.55 + q * 0.12;
-      g.fillStyle = head ? '#8b8798' : '#d8d1c3';
+      g.fillStyle = head ? p.head : p.line;
       g.globalAlpha = Math.min(1, 1.5 - z * 0.5);
       g.fillRect(mid - wa * 0.84, c, wa * len, Math.max(0.6, a - c));
     }
     g.globalAlpha = 1;
   }
-  private goal(i: number, s: Side): void {
+  private goal(i: number, s: Side, shield: boolean): void {
     const { g } = this, f = this.frame(i), grow = 1 + s.pulse * 0.035, w = f.w * 1.05 * grow, h = f.h * 1.08 * grow, c = f.h * 0.16;
-    g.strokeStyle = INK; g.lineWidth = 5 + s.pulse * 3; g.lineCap = 'round'; g.lineJoin = 'round';
+    if (shield) { g.strokeStyle = SHIELD; g.lineWidth = 4; g.globalAlpha = 0.75; g.beginPath(); g.roundRect(f.x - w / 2 - 13, f.y - h / 2 - 13, w + 26, h + 26, 16); g.stroke(); g.globalAlpha = 1; }
+    g.strokeStyle = this.p.ink; g.lineWidth = 5 + s.pulse * 3; g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = f.x + (x * w) / 2, py = f.y + (y * h) / 2; g.beginPath(); g.moveTo(px - x * c, py); g.lineTo(px, py); g.lineTo(px, py - y * c); g.stroke(); }
   }
   private banner(i: number, n: Note, now: number, sim: Sim): void {
     const { g } = this, f = this.frame(i), left = Sim.due(n) - now, flight = sim.rules.flight, stays = n.done > 0;
     // One that takes several cuts waits in the frame for the next.
     const z = stays ? 0 : left / flight, boss = n.kind === 'boss', { x, y, s } = this.spot(i, n, boss ? Math.max(0, z) : z), big = boss ? 1.5 : 1;
-    const past = stays || boss ? 0 : Math.max(0, -left / (sim.rules.good + 9)), pic = this.art.of(n, n.done, f.w * big * this.k, f.h * big * this.k), w = f.w * big * s, h = f.h * big * s;
+    const past = stays || boss ? 0 : Math.max(0, -left / (sim.rules.good + 9)), show = boss ? n : seen(n, left, flight), pic = this.art.of(show, n.done, f.w * big * this.k, f.h * big * this.k), h = f.h * big * s;
+    // One that turns goes round like a card.
+    const w = f.w * big * s * (n.kind === 'turn' ? Math.max(0.06, Math.min(1, Math.abs(left - flight * SHOWN) / 6)) : 1);
     g.globalAlpha = Math.min(1, (1 - z) * 9) * (1 - past * 0.55);
     // Its shadow on the page says how near it is.
-    if (z > 0) { g.fillStyle = '#1b1a2e26'; g.beginPath(); g.ellipse(x, Math.min(this.sides[i].box.h, y + h * 0.5 + 60 * s), w * 0.46, h * 0.07, 0, 0, 7); g.fill(); }
+    if (z > 0) { g.fillStyle = this.p.shade; g.beginPath(); g.ellipse(x, Math.min(this.sides[i].box.h, y + h * 0.5 + 60 * s), w * 0.46, h * 0.07, 0, 0, 7); g.fill(); }
     g.drawImage(pic, x - w / 2, y - h / 2, w, h);
-    if (n.kind !== 'letter') {
+    if (n.kind === 'load' && show.kind === 'load') { g.strokeStyle = '#6a6880'; g.lineWidth = h * 0.06; g.lineCap = 'round'; g.beginPath(); g.arc(x, y + h * 0.12, h * 0.17, now * 0.13, now * 0.13 + 4.4); g.stroke(); }
+    else if (n.kind !== 'letter') {
       // A ring closes in on the arrow and touches it when it is time.
       const near = Math.max(0, Math.min(1, left / (stays ? n.gap : flight * 0.5)));
-      if (near < 1 && left > -4) { const r = h * (n.kind === 'gift' ? 0.27 : 0.3); g.strokeStyle = near < 0.1 ? INK : '#fff'; g.lineWidth = Math.max(2, h * 0.022); g.globalAlpha *= 1 - near * 0.75; g.beginPath(); g.arc(x, y + (n.kind === 'gift' ? -h * 0.04 : h * 0.12), r * (1 + near * 1.1), 0, 7); g.stroke(); }
+      if (near < 1 && left > -4) { const r = h * (anyWay(n.kind) ? 0.27 : 0.3); g.strokeStyle = near < 0.1 ? INK : '#fff'; g.lineWidth = Math.max(2, h * 0.022); g.globalAlpha *= 1 - near * 0.75; g.beginPath(); g.arc(x, y + (anyWay(n.kind) ? -h * 0.05 : h * 0.12), r * (1 + near * 1.1), 0, 7); g.stroke(); }
     }
     g.globalAlpha = 1;
   }
@@ -174,7 +218,7 @@ export class View {
     if (s.path.length > 1) {
       const far = (s.box.w * 0.42) / 50, at = s.path.map((p): [number, number] => [f.x + Math.max(-0.47 * s.box.w, Math.min(0.47 * s.box.w, p.x * far)), Math.max(12, Math.min(s.box.h - 12, f.y + p.y * far))]);
       g.lineCap = 'round';
-      for (let n = 1; n < at.length; n++) { g.strokeStyle = INK; g.globalAlpha = (n / at.length) * 0.55; g.lineWidth = (n / at.length) * 11; g.beginPath(); g.moveTo(...at[n - 1]); g.lineTo(...at[n]); g.stroke(); }
+      for (let n = 1; n < at.length; n++) { g.strokeStyle = this.p.ink; g.globalAlpha = (n / at.length) * 0.55; g.lineWidth = (n / at.length) * 11; g.beginPath(); g.moveTo(...at[n - 1]); g.lineTo(...at[n]); g.stroke(); }
       g.globalAlpha = 1; g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.arc(...at[at.length - 1], 8, 0, 7); g.fill(); g.stroke();
     }
     if (s.word) {
@@ -182,7 +226,7 @@ export class View {
       w.t += dt;
       const big = Math.min(54, b.w * 0.09, b.h * 0.1) * (1 + Math.max(0, 0.12 - w.t) * 2.4), y = Math.max(b.h * 0.13, f.y - f.h * 0.5 - big * (w.small ? 1.25 : 0.72));
       g.globalAlpha = Math.max(0, Math.min(1, (w.long - w.t) * 6)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      const line = (text: string, at: number, size: number) => { g.font = font(size); const wide = g.measureText(text).width, fit = Math.min(1, (b.w * 0.92) / wide); g.font = font(size * fit); g.strokeStyle = PAPER; g.lineWidth = size * 0.3; g.strokeText(text, f.x, at); g.fillStyle = w.color; write(g, text, f.x, at, b.w * 0.92, size); };
+      const line = (text: string, at: number, size: number) => { g.font = font(size); const wide = g.measureText(text).width, fit = Math.min(1, (b.w * 0.92) / wide); g.font = font(size * fit); g.strokeStyle = this.p.halo; g.lineWidth = size * 0.3; g.strokeText(text, f.x, at); g.fillStyle = this.p[w.color]; write(g, text, f.x, at, b.w * 0.92, size); };
       line(w.text, y, big);
       if (w.small) line(w.small, y + big * 0.86, big * 0.5);
       g.globalAlpha = 1;

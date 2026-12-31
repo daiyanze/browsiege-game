@@ -8,14 +8,14 @@ import * as value from './coins';
 import { HEALTH, HZ, LEVELS, TO, type Level, type Way } from './data';
 import { online } from './online';
 import { CAN, about, link, phone, reason, type Word } from './pair';
-import { View } from './render';
+import { LOOKS, View, type Look } from './render';
 import { Sim, type Cut } from './sim';
 import { sound } from './sound';
 import { T, cap, fill, lang, name, readCaps } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 type Mode = 'title' | 'phones' | 'play' | 'paused' | 'done';
-let mode: Mode = 'title', level: Level = 'normal', players = 1;
+let mode: Mode = 'title', look: Look = 'light', level: Level = 'normal', players = 1;
 /** One for each player. */
 let sims: Sim[] = [];
 let view: View, endIn = 0, dirty = true;
@@ -23,6 +23,7 @@ const pay = new Pay();
 const last = kept('slash');
 if (LEVELS.includes(last.level as Level)) level = last.level as Level;
 if (last.players === 2) players = 2;
+if (last.look === 'dark') look = 'dark';
 const running = () => mode === 'play' && !endIn;
 
 // ---- blades ------------------------------------------------------------------------------
@@ -188,7 +189,7 @@ function rivals(): void {
 }
 function start(): void {
   sound.wake();
-  keep('slash', { level, players });
+  store();
   if (party) { away(); if (mode !== 'title') show('title'); party.ready('blade', { level }); return; }
   begin((Math.random() * 2 ** 31) | 0, players);
 }
@@ -199,7 +200,7 @@ function begin(seed: number, n: number): void {
   view.reset(n);
   loop.reset();
   endIn = 0;
-  $('huds').replaceChildren(...sims.map((_, i) => { const d = document.createElement('div'); d.className = 'hud'; d.innerHTML = '<div class="health"><i></i></div><b class="score">0</b><span class="row"></span>'; d.style.left = `${(i * 100) / n}%`; d.style.width = `${100 / n}%`; return d; }));
+  $('huds').replaceChildren(...sims.map((_, i) => { const d = document.createElement('div'); d.className = 'hud'; d.innerHTML = '<div class="health"><i></i></div><svg class="shield" viewBox="0 0 20 22"><path d="M10 0q5 3 10 3 0 13-10 19Q0 16 0 3q5 0 10-3"/></svg><b class="score">0</b><span class="row"></span>'; d.style.left = `${(i * 100) / n}%`; d.style.width = `${100 / n}%`; return d; }));
   hudWas = [];
   phones();
   go();
@@ -241,6 +242,13 @@ function line(el: Element, text: string): void {
 /** How to cut, with what there is at hand. */
 function keysLine(): void { for (const el of Array.from(document.querySelectorAll('.how-pc'))) line(el, all().length && players <= all().length ? T.swing : players === 2 ? T.twoKeys : T.keys); }
 function setPlayers(n: number): void { players = n; for (const b of Array.from($('players').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(+b.dataset.n! === n)); if (remotes) phones(); else keysLine(); }
+const store = () => keep('slash', { level, players, look });
+function setLook(l: Look): void {
+  look = view.look = l; dirty = true;
+  document.body.classList.toggle('dark', l === 'dark');
+  for (const b of Array.from($('looks').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.look === l));
+  $('look').textContent = l === 'dark' ? T.toLight : T.toDark;
+}
 function setLevel(l: Level): void { level = l; for (const b of Array.from($('levels').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.level === l)); }
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
@@ -262,11 +270,12 @@ function say(): void {
 let hudWas: string[] = [];
 function hud(): void {
   sims.forEach((sim, i) => {
-    const { s } = sim, now = `${s.hp} ${s.score} ${s.row}`, el = $('huds').children[i] as HTMLElement;
+    const { s } = sim, now = `${s.hp} ${s.score} ${s.row} ${s.shield}`, el = $('huds').children[i] as HTMLElement;
     if (hudWas[i] === now || !el) return;
     hudWas[i] = now;
     (el.querySelector('.health i') as HTMLElement).style.width = `${(s.hp / HEALTH) * 100}%`;
     el.querySelector('.health')!.classList.toggle('low', s.hp <= 30);
+    el.querySelector('.shield')!.classList.toggle('on', s.shield);
     el.querySelector('.score')!.textContent = String(s.score);
     el.querySelector('.row')!.textContent = s.row > 1 ? `${s.row}${sim.times > 1 ? ` ×${sim.times}` : ''}` : '';
   });
@@ -281,10 +290,10 @@ function step(): void {
     sim.step(cuts);
     view.events(i, sim);
     for (const e of sim.events) {
-      const hear = e.e === 'cut' ? (e.note.kind === 'gift' ? 'gift' : e.perfect ? 'perfect' : 'cut') : e.e === 'hurt' ? e.why : null;
-      if (hear) { sound.play(hear); tell(i, { hear }); for (const r of all()) if (sideOf(r) === i) r.rumble(e.e === 'hurt' ? 0.18 : 0.04); if (e.e === 'hurt' && pad.active) pad.rumble(0.6, 0.15); }
+      const hear = e.e === 'cut' ? (e.note.kind === 'gift' || e.note.kind === 'shield' ? e.note.kind : e.perfect ? 'perfect' : 'cut') : e.e === 'hurt' ? e.why : e.e === 'blocked' ? 'blocked' : null;
+      if (hear) { sound.play(hear); tell(i, { hear }); for (const r of all()) if (sideOf(r) === i) r.rumble(e.e === 'hurt' ? 0.18 : e.e === 'blocked' ? 0.1 : 0.04); if (e.e === 'hurt' && pad.active) pad.rumble(0.6, 0.15); }
       else if (e.e === 'beat') { if (!i) sound.play(e.strong ? 'strong' : 'beat'); }
-      else if (e.e !== 'cut' && e.e !== 'hurt' && (!i || e.e === 'air' || e.e === 'row' || e.e === 'kept')) sound.play(e.e);
+      else if (e.e !== 'cut' && e.e !== 'hurt' && e.e !== 'blocked' && (!i || e.e === 'air' || e.e === 'row' || e.e === 'kept')) sound.play(e.e);
       if (e.e === 'cut' && e.last && e.note.kind === 'boss') sound.play('burst');
       if (e.e === 'won' || e.e === 'lost') { endIn = e.e === 'won' ? 1.5 : 1; if (!i && race) { race.tell(sim.s.score, false, { out: true }); rivals(); } }
       if (e.e === 'cut' || e.e === 'kept') score = i ? score : sim.s.score;
@@ -320,12 +329,13 @@ else void readCaps().then(() => {
   view = new View($<HTMLCanvasElement>('stage'));
   $('levels').replaceChildren(...LEVELS.map((l, i) => { const b = document.createElement('button'); b.textContent = T.levels[i]; b.dataset.level = l; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); setLevel(l); }); return b; }));
   $('players').replaceChildren(...[T.one, T.two].map((t, i) => { const b = document.createElement('button'); b.textContent = t; b.dataset.n = String(i + 1); b.addEventListener('click', () => { sound.wake(); sound.play('pick'); setPlayers(i + 1); }); return b; }));
+  $('looks').replaceChildren(...(Object.keys(LOOKS) as Look[]).map((l) => { const b = document.createElement('button'); b.textContent = T[l]; b.dataset.look = l; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); setLook(l); store(); }); return b; }));
   // In a room of the lobby one plays against the others there.
   $('players').hidden = !!party;
   if (party) players = 1;
-  setLevel(level); setPlayers(players);
+  setLevel(level); setPlayers(players); setLook(look);
   $('phone-in').hidden = !CAN;
-  for (const [id, fn] of [['start', start], ['again', start], ['on', go], ['pause', () => pause()], ['phone-in', () => void openDoor()], ['phone-ok', () => show('title')], ['other', () => { for (const r of [...all()]) remotes!.remove(r); }], ['sound', () => mute()]] as const) $(id).addEventListener('click', () => { sound.wake(); fn(); });
+  for (const [id, fn] of [['start', start], ['again', start], ['on', go], ['pause', () => pause()], ['phone-in', () => void openDoor()], ['phone-ok', () => show('title')], ['other', () => { for (const r of [...all()]) remotes!.remove(r); }], ['look', () => { setLook(look === 'dark' ? 'light' : 'dark'); store(); }], ['sound', () => mute()]] as const) $(id).addEventListener('click', () => { sound.wake(); fn(); });
   for (const id of ['back', 'leave']) $(id).addEventListener('click', () => { away(); show('title'); });
   setTouch(touch);
   addEventListener('resize', () => { view.fit(); dirty = true; });

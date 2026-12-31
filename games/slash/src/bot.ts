@@ -3,9 +3,9 @@ import { Rng } from '../../../shared/engine';
 import { AGAINST, HZ, TO, WAYS } from './data';
 import { Sim, type Cut } from './sim';
 
-export interface Skill { /** How far off its cuts are, in seconds, for two out of three. */ off: number; /** How often it goes the wrong way, does not move at all, and cuts a letter. */ wrong: number; sleep: number; letter: number; /** Those shares grow by this much for every tenth of a second that there is less than 0.8 between two. */ haste: number }
-export const AVERAGE: Skill = { off: 0.085, wrong: 0.05, sleep: 0.05, letter: 0.2, haste: 0.03 };
-export const GOOD: Skill = { off: 0.05, wrong: 0.015, sleep: 0.015, letter: 0.05, haste: 0.012 };
+export interface Skill { /** How far off its cuts are, in seconds, for two out of three. */ off: number; /** How often it goes the wrong way, does not move at all, and cuts a letter. */ wrong: number; sleep: number; letter: number; /** Those shares grow by this much for every tenth of a second that there is less than 0.8 between two. */ haste: number; /** How often it falls for one that turns, and is too late for one that loads. */ fooled: number }
+export const AVERAGE: Skill = { off: 0.085, wrong: 0.05, sleep: 0.05, letter: 0.2, haste: 0.03, fooled: 0.12 };
+export const GOOD: Skill = { off: 0.05, wrong: 0.015, sleep: 0.015, letter: 0.05, haste: 0.012, fooled: 0.03 };
 /** Swings all the time without looking, and not at all. */
 export const WILD = 'wild', STILL = 'still';
 
@@ -24,8 +24,9 @@ export class Bot {
       const id = n.id * 100 + n.done, due = Sim.due(n);
       if (!this.plans.has(id)) {
         const before = sim.chart.notes[n.id - 1], gap = n.done ? n.gap : before ? n.due - Sim.due({ ...before, done: before.ways.length - 1 }) : HZ, more = Math.max(0, 0.8 - gap / HZ) * 10 * skill.haste;
-        const w = n.ways[n.done], [x, y] = TO[rng.next() < skill.wrong + more ? (rng.next() < 0.5 ? AGAINST[w] : WAYS[rng.int(4)]) : w];
-        this.plans.set(id, (n.kind === 'letter' ? rng.next() >= skill.letter : rng.next() < skill.sleep + more) ? null : { t: Math.round(due + this.bell() * skill.off * HZ), x, y });
+        const fooled = (n.kind === 'turn' || n.kind === 'load') && rng.next() < skill.fooled;
+        const w = fooled && n.kind === 'turn' ? AGAINST[n.ways[0]] : n.ways[n.done], [x, y] = TO[rng.next() < skill.wrong + more ? (rng.next() < 0.5 ? AGAINST[w] : WAYS[rng.int(4)]) : w];
+        this.plans.set(id, (n.kind === 'letter' ? rng.next() >= skill.letter : (fooled && n.kind === 'load') || rng.next() < skill.sleep + more) ? null : { t: Math.round(due + this.bell() * skill.off * HZ), x, y });
       }
       const p = this.plans.get(id);
       if (p && s.tick >= p.t) { this.plans.set(id, null); cuts.push({ x: p.x, y: p.y, ago: 0 }); }

@@ -14,8 +14,8 @@ export const CAN = !!where && (!!asked || location.protocol === 'https:');
 export const reason = (e: unknown): string => (e instanceof LanError ? T.why[e.why] : e instanceof SenseError ? T.why[e.why === 'unsupported' ? 'nosecure' : e.why] : String(e));
 export const link = (code: string): string => `${location.href.split('#')[0]}#${code}`;
 /** What the computer lets a phone know. */
-export interface Word { /** Which side it plays, or null when it plays alone. */ side?: number | null; hear?: 'cut' | 'perfect' | 'missed' | 'wrong' | 'letter' | 'gift' }
-const HEARD = ['cut', 'perfect', 'missed', 'wrong', 'letter', 'gift'] as const;
+export interface Word { /** Which side it plays, or null when it plays alone. */ side?: number | null; hear?: 'cut' | 'perfect' | 'missed' | 'wrong' | 'letter' | 'gift' | 'shield' | 'blocked' }
+const HEARD = ['cut', 'perfect', 'missed', 'wrong', 'letter', 'gift', 'shield', 'blocked'] as const;
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 export function phone(code: string): void {

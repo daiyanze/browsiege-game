@@ -32,7 +32,9 @@ export const BREAK = 4;
 export const HEALTH = 100;
 /** Every so many cuts in a row there is some health, and the score counts once more, up to so many times. */
 export const ROW = 10, HEAL = 6, MOST = 4;
-export const POINTS = { good: 50, perfect: 100, letter: 100, gift: 200 };
+export const POINTS = { good: 50, perfect: 100, letter: 100, gift: 200, shield: 100 };
+/** With this share of its flight left, one that turns has turned, and one that loads shows its arrow. */
+export const SHOWN = 0.45;
 /** A banner counts as missed only so much later, because a swing takes a while from the phone to here. */
 export const LATE = 9;
 /** A cut may lean this far to the side of the arrow: the cosine of 60 degrees. */

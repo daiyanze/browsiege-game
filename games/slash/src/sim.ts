@@ -1,9 +1,11 @@
 // The rules: banners fly in on the beat, and each wants a cut the way its arrow points when it arrives. No page in here.
 import { Rng } from '../../../shared/engine';
-import { AGAINST, BREAK, HEAL, HEALTH, HZ, LATE, LEAN, MOST, POINTS, ROW, RULES, TEXTS, TO, WAVES, WAYS, type Level, type Rules, type Way } from './data';
+import { AGAINST, BREAK, HEAL, HEALTH, HZ, LATE, LEAN, MOST, POINTS, ROW, RULES, SHOWN, TEXTS, TO, WAVES, WAYS, type Level, type Rules, type Way } from './data';
 
-/** 'ad' wants one cut, 'thick' two. A 'letter' is from a friend and wants none. A 'gift' may be cut any way. The 'boss' covers the page. */
-export type Kind = 'ad' | 'thick' | 'letter' | 'gift' | 'boss';
+/** 'ad' wants one cut, 'thick' two. A 'turn' points the other way at first, a 'load' shows no arrow at first.
+ *  A 'letter' is from a friend and wants none. A 'gift' may be cut any way, and so may a 'shield', which makes up for the next mistake. The 'boss' covers the page. */
+export type Kind = 'ad' | 'thick' | 'turn' | 'load' | 'letter' | 'gift' | 'shield' | 'boss';
+export const anyWay = (k: Kind): boolean => k === 'gift' || k === 'shield';
 export interface Note {
   id: number; kind: Kind;
   /** When the first cut is due, and how much later each of the others. */
@@ -21,11 +23,14 @@ export type Event =
   | { e: 'air'; x: number; y: number }
   /** `why`: it got through, was cut the wrong way, or should not have been cut. */
   | { e: 'hurt'; note: Note; why: 'missed' | 'wrong' | 'letter' }
+  /** The shield took it. */
+  | { e: 'blocked'; note: Note; why: 'missed' | 'wrong' | 'letter' }
   | { e: 'kept'; note: Note } | { e: 'row'; n: number } | { e: 'wave'; n: number } | { e: 'boss' } | { e: 'beat'; strong: boolean } | { e: 'won' } | { e: 'lost' };
 export interface State {
   seed: number; level: Level; /** One can be out before the end. Not when two play for points. */ mortal: boolean;
   tick: number; phase: 'run' | 'won' | 'lost'; hp: number; score: number; row: number; best: number;
   cuts: number; perfect: number; missed: number; wrong: number; letters: number;
+  /** Whether the next mistake is free. */ shield: boolean;
   /** Those on their way, and how many have set out. */
   notes: Note[]; sent: number;
 }
@@ -44,14 +49,14 @@ export function chart(seed: number, level: Level): Chart {
     for (let i = 0; i < all.length; i++) if ((at -= of[i]) < 0) return all[i];
     return all[all.length - 1];
   };
-  const add = (kind: Kind, gap: number, ways: Way[], wave: number) => { notes.push({ id: notes.length, kind, due: Math.round(t), gap, ways, done: 0, lane: [-1, 0, 1][rng.int(3)] * (kind === 'boss' ? 0 : 1), text: (text = (text + 1 + rng.int(TEXTS - 1)) % TEXTS), wave }); was = kind === 'gift' ? null : ways[ways.length - 1]; rested = false; };
+  const add = (kind: Kind, gap: number, ways: Way[], wave: number) => { notes.push({ id: notes.length, kind, due: Math.round(t), gap, ways, done: 0, lane: [-1, 0, 1][rng.int(3)] * (kind === 'boss' ? 0 : 1), text: (text = (text + 1 + rng.int(TEXTS - 1)) % TEXTS), wave }); was = anyWay(kind) ? null : ways[ways.length - 1]; rested = false; };
   const rest = () => { rested = true; };
   let beat = r.beat[0];
   WAVES.forEach((long, wave) => {
     beat = Math.round(r.beat[0] + ((r.beat[1] - r.beat[0]) * wave) / (WAVES.length - 1));
     waves.push(Math.round(t - r.flight));
     const all = wave ? WAYS : WAYS.slice(0, 2);
-    let quiet = 0, second = false, letters = 0, thick = 0, gift = false;
+    let quiet = 0, second = false, letters = 0, thick = 0, gift = false, shield = wave !== 1 && wave !== 3, turns = 0, loads = 0;
     for (let i = 0; i < long; i++, t += beat) {
       beats.push({ t: Math.round(t), strong: i % 4 === 0 });
       const roll = rng.next(), left = long - i;
@@ -61,8 +66,11 @@ export function chart(seed: number, level: Level): Chart {
       if (wave >= 1 && letters < wave && rested && i > 1 && left > 2 && roll < 0.55) { add('letter', 0, [WAYS[rng.int(4)]], wave); letters++; quiet = 1; was = null; continue; }
       if (wave >= 2 && thick < wave + 1 && left > 2 && roll < 0.2) { const w = next(all); add('thick', beat, [w, AGAINST[w]], wave); thick++; quiet = 1; second = true; continue; }
       if (!gift && i > long / 2) { add('gift', 0, [WAYS[rng.int(4)]], wave); gift = true; continue; }
+      if (!shield && i > long / 4) { add('shield', 0, [WAYS[rng.int(4)]], wave); shield = true; continue; }
       if (i > 2 && roll > (wave < 2 ? 0.78 : 0.86)) { rest(); continue; }
-      add('ad', 0, [next(all)], wave);
+      const trick = rng.next(), kind = wave >= 2 && turns < wave && trick < 0.3 ? 'turn' : wave >= 3 && loads < wave && trick > 0.65 ? 'load' : 'ad';
+      if (kind === 'turn') turns++; else if (kind === 'load') loads++;
+      add(kind, 0, [next(all)], wave);
     }
     t += beat * BREAK;
     rest();
@@ -75,6 +83,13 @@ export function chart(seed: number, level: Level): Chart {
   return { notes, waves, beats, end: Math.round(t + r.boss * beat + HZ / 2) };
 }
 
+/** What one sees of a banner with `left` steps to go: one that turns or loads is like any other afterwards, and before that a lie or no arrow at all. */
+export function seen(n: Note, left: number, flight: number): Note {
+  if (n.kind !== 'turn' && n.kind !== 'load') return n;
+  if (left <= flight * SHOWN) return { ...n, kind: 'ad' };
+  return { ...n, ways: n.kind === 'turn' ? [AGAINST[n.ways[0]]] : [] };
+}
+
 export class Sim {
   readonly chart: Chart;
   readonly rules: Rules;
@@ -84,7 +99,7 @@ export class Sim {
   constructor(seed: number, level: Level = 'normal', mortal = true) {
     this.rules = RULES[level];
     this.chart = chart(seed, level);
-    this.s = { seed, level, mortal, tick: 0, phase: 'run', hp: HEALTH, score: 0, row: 0, best: 0, cuts: 0, perfect: 0, missed: 0, wrong: 0, letters: 0, notes: [], sent: 0 };
+    this.s = { seed, level, mortal, tick: 0, phase: 'run', hp: HEALTH, score: 0, row: 0, best: 0, cuts: 0, perfect: 0, missed: 0, wrong: 0, letters: 0, shield: false, notes: [], sent: 0 };
   }
   static from(s: State): Sim { const sim = new Sim(s.seed, s.level, s.mortal); sim.s = structuredClone(s); return sim; }
 
@@ -125,7 +140,7 @@ export class Sim {
     if (!n) { this.events.push({ e: 'air', x, y }); return; }
     if (n.kind === 'letter') { this.hurt(n, 'letter'); return; }
     const [wx, wy] = TO[n.ways[n.done]];
-    if (n.kind !== 'gift' && x * wx + y * wy < LEAN) {
+    if (!anyWay(n.kind) && x * wx + y * wy < LEAN) {
       // Drawing back for the swing is none yet.
       if (off < -r.good * 0.4) { this.events.push({ e: 'air', x, y }); return; }
       s.wrong++;
@@ -133,7 +148,7 @@ export class Sim {
       return;
     }
     const perfect = Math.abs(off) <= r.perfect;
-    s.score += (n.kind === 'gift' ? POINTS.gift : perfect ? POINTS.perfect : POINTS.good) * this.times;
+    s.score += (n.kind === 'gift' ? POINTS.gift : n.kind === 'shield' ? POINTS.shield : perfect ? POINTS.perfect : POINTS.good) * this.times;
     s.cuts++;
     if (perfect) s.perfect++;
     s.row++;
@@ -142,14 +157,18 @@ export class Sim {
     const last = n.done >= n.ways.length;
     this.events.push({ e: 'cut', note: { ...n }, x, y, off, perfect, last });
     if (last) this.over(n);
+    if (n.kind === 'shield') s.shield = true;
     if (n.kind === 'gift') s.hp = Math.min(HEALTH, s.hp + HEAL);
     if (s.row % ROW === 0) { s.hp = Math.min(HEALTH, s.hp + HEAL); this.events.push({ e: 'row', n: s.row }); }
   }
   private hurt(n: Note, why: 'missed' | 'wrong' | 'letter'): void {
     const { s, rules: r } = this;
-    this.events.push({ e: 'hurt', note: { ...n }, why });
-    s.row = 0;
-    s.hp = Math.max(0, s.hp - (why === 'letter' ? r.sorry : r.hurt));
+    if (s.shield) { s.shield = false; this.events.push({ e: 'blocked', note: { ...n }, why }); }
+    else {
+      this.events.push({ e: 'hurt', note: { ...n }, why });
+      s.row = 0;
+      s.hp = Math.max(0, s.hp - (why === 'letter' ? r.sorry : r.hurt));
+    }
     // The boss stays and wants the next one.
     if (n.kind === 'boss' && n.done < n.ways.length - 1) n.done++; else this.over(n);
   }
