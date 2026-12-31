@@ -1,5 +1,6 @@
 // The page around the table: settings, whose turn it is, aiming with a mouse, thumbs, keys or a gamepad, and
 // the panels in between. The rules are in rules.ts; this file only calls them.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pool';
@@ -377,7 +378,9 @@ const pad = new Pad<never>({}, () => mode === 'play', (lost) => {
   if (lost && mode === 'play') pause();
 });
 const panel = () => party?.sheet ?? (mode === 'play' ? ($('ask').hidden ? null : $('ask')) : $(mode));
-const menu = new Menu(pad, panel, () => { if (party?.back()) return; if (mode === 'pause') resume(); else if (mode === 'title') document.body.classList.remove('choosing'); else if (mode === 'done') show('title'); });
+/** The parts of the title that become buttons where there is no room. */
+let folds: ReturnType<typeof fitted> | null = null;
+const menu = new Menu(pad, panel, () => { if (party?.back() || folds?.close()) return; if (mode === 'pause') resume(); else if (mode === 'title') document.body.classList.remove('choosing'); else if (mode === 'done') show('title'); });
 let pulling = false;
 /** At the edge of the window a mouse can go no further, but the aim must. */
 function edge(dt: number): void {
@@ -733,6 +736,7 @@ async function load(): Promise<void> {
   $<HTMLButtonElement>('start').disabled = false;
   ruled(mod, Match, RULES);
   mods({ id: 'pool', samples, mod, party, loop, sound, mute, keys: ['pool'], set: () => ({ pool: set }), put: beside('#start') });
+  folds = fitted('title', { set: 'match' });
   loop.start();
 }
 void load();

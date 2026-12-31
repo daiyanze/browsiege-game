@@ -1,4 +1,5 @@
 // The page around the island: settings, clock, keys, gamepad and thumbs, what to build, and the end.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:history';
@@ -409,5 +410,6 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
   show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'history', samples, mod, party, loop, sound, keys: ['history'], set: () => ({ history: { mode, level } }) });
+  fitted('title');
   loop.start();
 });
