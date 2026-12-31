@@ -31,7 +31,7 @@ function lobby(): Host {
 export function gameSettings(id: string, sounds: { level: number }[], heard: () => void) {
   // The lobby's own ways to change a game that knows nothing of it are not needed here, or everything would count twice.
   window.ownTune = true;
-  const settings = new Settings(`${id}-settings`, { sounds, change: (what) => { if (what === 'sound') heard(); } });
+  const settings = new Settings(`${id}-settings`, { sounds, usual: { fps: 0, sharp: 2 }, change: (what) => { if (what === 'sound') heard(); } });
   settings.host(lobby());
   // The lobby writes while the game is open.
   addEventListener('storage', (e) => { if (e.key === 'lobby') settings.host(lobby()); });
