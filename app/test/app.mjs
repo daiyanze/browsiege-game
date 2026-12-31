@@ -13,6 +13,11 @@ const run = (cmd, ...a) => execFileSync(cmd, a, { maxBuffer: 1 << 26 });
 const phone = {
   android: {
     ready: () => {
+      // Seconds after its first start an emulator can drop the line once, which also takes `reverse` away. So first ten good answers in a row.
+      for (let good = 0, i = 0; good < 10 && i < 90; i++) {
+        try { run('timeout', '20', 'adb', 'shell', 'true'); good++; } catch { console.log('the emulator does not answer, waiting'); good = 0; }
+        run('sleep', '1');
+      }
       run('adb', 'reverse', `tcp:${PORT}`, `tcp:${PORT}`);
       // The emulator draws without a graphics chip. At full size a frame can take seconds, and Android then calls the app stuck.
       run('adb', 'shell', 'wm', 'size', '540x1200'); run('adb', 'shell', 'wm', 'density', '210');

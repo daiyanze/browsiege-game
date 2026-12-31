@@ -15,8 +15,11 @@ class Crowd {
   private gain!: GainNode;
   private tone!: BiquadFilterNode;
   private roar = 0;
+  /** Turns the sound card off once the crowd has faded. */
+  private off = 0;
   wake(): void {
     try {
+      clearTimeout(this.off);
       if (this.c) { if (this.c.state !== 'running') void this.c.resume(); return; }
       const c = (this.c = new AudioContext());
       const n = c.sampleRate * 3;
@@ -39,11 +42,18 @@ class Crowd {
   /** `heat` is from 0 to 1. `cheer` adds a roar that dies away. Call once a frame. */
   set(heat: number, dt: number, cheer = 0): void {
     this.roar = Math.max(cheer, this.roar - dt * 0.28);
-    if (!this.c || this.c.state !== 'running') return;
+    if (!this.c) return;
+    if (this.off) { clearTimeout(this.off); this.off = 0; void this.c.resume(); }
+    if (this.c.state !== 'running') return;
     const t = this.c.currentTime;
     this.gain.gain.setTargetAtTime(sound.muted ? 0 : 0.05 + heat * 0.09 + this.roar * 0.3, t, 0.18);
     this.tone.frequency.setTargetAtTime(480 + heat * 260 + this.roar * 420, t, 0.2);
   }
-  hush(): void { if (this.c) this.gain.gain.setTargetAtTime(0, this.c.currentTime, 0.1); }
+  hush(): void {
+    if (!this.c) return;
+    this.gain.gain.setTargetAtTime(0, this.c.currentTime, 0.1);
+    clearTimeout(this.off);
+    this.off = window.setTimeout(() => { void this.c?.suspend(); }, 1000);
+  }
 }
 export const crowd = new Crowd();

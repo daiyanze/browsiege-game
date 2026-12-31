@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pageOf } from '../../shared/tools/page.mjs';
 import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own: dist/slide/index.html and one script. The figures come from the sheet every game shares.
@@ -7,7 +8,7 @@ export default async function makeSlide() {
   const out = 'dist/slide';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  cpSync('games/slide/page.html', `${out}/index.html`);
+  writeFileSync(`${out}/index.html`, pageOf('slide'));
   const team = { name: 'team', setup(b) {
     b.onResolve({ filter: /^virtual:team$/ }, () => ({ path: 'team', namespace: 'team' }));
     b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('shared/assets/team.png'), loader: 'dataurl' }));

@@ -1,4 +1,4 @@
-// The settings, on four pages of which each fits on the screen. Every row is made of plain buttons, so that a finger,
+// The settings, on five pages of which each fits on the screen. Every row is made of plain buttons, so that a finger,
 // the arrow keys and a gamepad all use it in the same way.
 import type { Pad } from '../../shared/engine';
 import { DOES, PADDED, PADS, capOf, prefs, reset, save, usable, type Does, type PadDoes, type Padded } from './prefs';
@@ -8,7 +8,7 @@ import { COOKIE_SVG } from './bank';
 import { still } from './pages';
 import { LANGS, WORDS, type Key, type Lang } from './words';
 
-export const TABS = ['player', 'audio', 'controls', 'video'] as const;
+export const TABS = ['player', 'audio', 'controls', 'video', 'power'] as const;
 type Tab = (typeof TABS)[number];
 export interface Asks {
   /** Something has changed. */ changed(what: keyof typeof prefs | 'all'): void;
@@ -88,7 +88,7 @@ export class Settings {
     box.append(a, show, b);
     return this.line(name, box);
   }
-  private onOff(name: Key, what: 'buzz' | 'shadows' | 'tags' | 'map' | 'fps' | 'calm'): HTMLElement { const t = WORDS[prefs.lang]; return this.pick(name, [false, true], prefs[what], (v) => (v ? t.on : t.off), (v) => { prefs[what] = v; this.asks.changed(what); }); }
+  private onOff(name: Key, what: 'buzz' | 'shadows' | 'tags' | 'map' | 'fps' | 'calm' | 'doze'): HTMLElement { const t = WORDS[prefs.lang]; return this.pick(name, [false, true], prefs[what], (v) => (v ? t.on : t.off), (v) => { prefs[what] = v; this.asks.changed(what); }); }
   private level(name: Key, what: 'music' | 'sound' | 'games'): HTMLElement {
     const bars = (n: number): HTMLElement => { const d = document.createElement('div'); d.className = 'bars'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${n * 10}%`); for (let i = 1; i <= 10; i++) { const b = document.createElement('i'); b.classList.toggle('on', i <= n); d.append(b); } return d; };
     return this.pick(name, Array.from({ length: 11 }, (_, i) => i), prefs[what], bars, (v) => { prefs[what] = v; this.asks.changed(what); }, false);
@@ -120,7 +120,11 @@ export class Settings {
       this.line('name', this.asks.name()), this.line('tint', this.asks.tints()), this.line('beast', this.asks.beast()), this.points(),
     ] : this.tab === 'audio' ? [
       this.level('music', 'music'), this.level('sound', 'sound'), this.level('gamesLoud', 'games'), ...('vibrate' in navigator ? [this.onOff('buzz', 'buzz')] : []),
-    ] : this.tab === 'controls' ? DOES.map((d) => this.keys(d)) : [
+    ] : this.tab === 'controls' ? DOES.map((d) => this.keys(d)) : this.tab === 'power' ? [
+      this.pick('most', [0, 60] as const, prefs.most, (v) => t[v ? 'most_60' : 'most_all'], (v) => { prefs.most = v; this.asks.changed('most'); }),
+      this.pick('fine', [2, 1.5] as const, prefs.fine, (v) => t[v === 2 ? 'look_high' : 'look_low'], (v) => { prefs.fine = v; this.asks.changed('fine'); }),
+      this.onOff('doze', 'doze'),
+    ] : [
       ...(full ? [this.pick('screen', [false, true], !!document.fullscreenElement, (v) => (v ? t.on : t.off), (v) => { void (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => { this.asks.say(t.noFull); this.show(); }); })] : []),
       this.pick('look', ['auto', 'high', 'low'] as const, prefs.look, (v) => t[`look_${v}`], (v) => { prefs.look = v; this.asks.changed('look'); }),
       this.onOff('shadows', 'shadows'),

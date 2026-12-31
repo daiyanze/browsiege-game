@@ -1,7 +1,8 @@
 // The page around the climb: the settings, the clock, keys, gamepad and thumbs, and the end.
 import { mod } from './mod';
-import { mods, ruled } from '../../../shared/mods';
+import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:climb';
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import PICTURES from 'virtual:climbers';
@@ -328,6 +329,6 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   Object.assign(globalThis, { climb: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return mode; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero = who; start(seed); } } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'climb', samples, mod, party, loop, sound, keys: ['climb'], set: () => ({ climb: { hero, racers, floors, level, limit } }), put: (b) => $('start').after(b) });
+  mods({ id: 'climb', samples, mod, party, loop, sound, keys: ['climb'], set: () => ({ climb: { hero, racers, floors, level, limit } }), put: beside('#start', 'position:sticky;bottom:0') });
   loop.start();
 });

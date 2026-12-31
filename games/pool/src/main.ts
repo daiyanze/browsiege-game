@@ -1,8 +1,9 @@
 // The page around the table: settings, whose turn it is, aiming with a mouse, thumbs, keys or a gamepad, and
 // the panels in between. The rules are in rules.ts; this file only calls them.
 import { mod } from './mod';
-import { mods, ruled } from '../../../shared/mods';
+import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pool';
+import '../../../shared/content/saving';
 import { Loop, Menu, Pad, Rng, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { image } from '../../../shared/content/image';
@@ -600,7 +601,7 @@ function frame(dt: number): void {
   if (mode === 'title' || !match) return;
   if (mode === 'play') tick(dt);
   // The table stays in sight behind a pause.
-  paint(mode === 'play' ? dt : 0);
+  if (loop.due(mode === 'play')) paint(mode === 'play' ? dt : 0);
   // A slow phone gets rather fewer pixels than fewer pictures.
   if (mode === 'play') view.stage.ease(dt * 1000);
 }
@@ -731,7 +732,7 @@ async function load(): Promise<void> {
   fit();
   $<HTMLButtonElement>('start').disabled = false;
   ruled(mod, Match, RULES);
-  mods({ id: 'pool', samples, mod, party, loop, sound, mute, keys: ['pool'], set: () => ({ pool: set }) });
+  mods({ id: 'pool', samples, mod, party, loop, sound, mute, keys: ['pool'], set: () => ({ pool: set }), put: beside('#start') });
   loop.start();
 }
 void load();

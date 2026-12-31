@@ -1,4 +1,4 @@
-// Patch Day with a friend: each has a town, and a day of one follows a day of the other. In a fight between the two each moves its
+// Load More with a friend: each has a town, and a day of one follows a day of the other. In a fight between the two each moves its
 // own troops; what one does with the ones on the map happens on that one's page, and the other's follows quietly.
 import type { MoveGame } from '../../../shared/online';
 import { one, whole } from '../../../shared/online/check';

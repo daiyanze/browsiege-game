@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods } from '../../../shared/mods';
 import samples from 'mods:patience';
+import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress } from '../../../shared/engine';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, pip } from '../../../shared/content/cards';

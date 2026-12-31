@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:busyline';
+import '../../../shared/content/saving';
 import sheetUrl from 'virtual:folk';
 import { Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST } from '../../escape/src/heroes';

@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:plug';
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, ahead, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';

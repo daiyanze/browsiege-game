@@ -1,7 +1,8 @@
 // The page around the match: the choices before it, the keys, what is written over the picture, replays and the end.
 import { mod } from './mod';
-import { mods, ruled } from '../../../shared/mods';
+import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:football';
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, clamp, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { FORMATIONS, HZ } from './data';
@@ -271,7 +272,7 @@ const loop = new Loop((dt) => {
     if (mode === 'play') replay.at += dt * HZ * 0.5;
     const i = Math.floor(replay.at);
     if (skip || i + 1 >= replay.shots.length) { replay = null; $('replay').hidden = true; document.body.classList.remove('again'); stage.cut(); before = now; loop.reset(); keys.flush(); pad.flush(); thumbs.take(); }
-    else { stage.draw(replay.shots[i], replay.shots[i + 1], replay.at - i, mode === 'play' ? dt : 0, NO_HUD, true); if (mode === 'play') board(dt); return; }
+    else { if (loop.due(mode === 'play')) stage.draw(replay.shots[i], replay.shots[i + 1], replay.at - i, mode === 'play' ? dt : 0, NO_HUD, true); if (mode === 'play') board(dt); return; }
   }
   // With friends the match goes on while one looks at the pause page.
   const on = mode === 'play' || (!!live && !party!.alone && mode !== 'done');
@@ -296,6 +297,7 @@ const loop = new Loop((dt) => {
     }
     if (sim.s.phase === 'over' && (endIn += dt) > 2) finish();
   } else if (mode === 'title' && sim.s.phase === 'over') begin(false);
+  if (!loop.due(on || mode === 'title')) return;
   const s = sim.s;
   const own = hand();
   const set = s.set?.ready && s.set.team === us && human ? { id: s.set.taker } : null;
@@ -420,7 +422,7 @@ void dress(PICTURES, stage.phone ? 2 : 3).then(() => {
   title();
   $('start').focus({ preventScroll: true });
   ruled(mod, Sim, RULES);
-  mods({ id: 'football', samples, mod, party, loop, sound, keys: ['football'], set: () => ({ football: { formation, level, half } }) });
+  mods({ id: 'football', samples, mod, party, loop, sound, keys: ['football'], set: () => ({ football: { formation, level, half } }), put: beside('#start', 'max-width:420px') });
   loop.start();
   // For the tests.
   Object.assign(window, { football: { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return mine; }, party, get replay() { return replay; }, get reel() { return reel; }, cut: () => stage.cut(), step: (n: number) => { for (let i = 0; i < n; i++) step(true); }, loop, film }  });

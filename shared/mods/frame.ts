@@ -7,7 +7,7 @@ import { seatIn, type SeatGiven, type SeatSaid, type SeatTold } from './friends'
 import { lineOf } from './rules';
 
 /** What the page gives to the game in the frame. */
-export interface Given { store: Record<string, string>; muted: boolean; /** With others at a table. */ seat?: SeatGiven }
+export interface Given { store: Record<string, string>; muted: boolean; picture?: { fps?: number; sharp?: number }; /** With others at a table. */ seat?: SeatGiven }
 /** What the game in the frame says. A mod could say it too, so nothing of it is taken on trust. */
 export type Said = { do: 'up'; name: string } | { do: 'bad' } | { do: 'leave' } | { do: 'playing'; on: boolean } | { do: 'keep'; key: string; text: string } | { do: 'need'; what: string } | SeatSaid;
 

@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:run';
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, type HeroId, type Level } from './data';
@@ -319,6 +320,7 @@ void Promise.all([load(), readCaps()]).then(() => {
   Object.assign(globalThis, { run: { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return ME; }, party, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'run', samples, mod, party, loop, sound, mute: () => mute(true), keys: ['run'], set: () => ({ run: { hero, level } }) });
+  mods({ id: 'run', samples, mod, party, loop, sound, mute: () => mute(true), keys: ['run'], set: () => ({ run: { hero, level } }), // The line of buttons is full on a small phone: in the corner it takes no room.
+    put: (b) => { b.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))'; $('title').append(b); } });
   loop.start();
 });

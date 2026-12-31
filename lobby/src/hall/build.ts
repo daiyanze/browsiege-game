@@ -12,20 +12,18 @@ type V = [number, number, number];
 /** How what is being built is turned and how large it is, around a spot on the floor. */
 interface Spin { x: number; y: number; z: number; turn: Turn; k: number }
 const FLAT: Spin = { x: 0, y: 0, z: 0, turn: 0, k: 1 };
-/** Remembers its faces, for the shadow that they throw. Turns all it is given by `spin`. */
+/** Remembers its faces, for the shadow that they throw. */
 class Solids extends Shapes {
   /** By what they are part of: one path of all of them takes a second to fill. */
   readonly faces: number[][][][] = [];
-  spin = FLAT;
   override face(a: number[], b: number[], c: number[], d: number[], normal: number[], side: string | Spot): void {
-    const { spin } = this;
-    if (spin.turn || spin.k !== 1) {
-      const at = ([x, y, z]: number[]): number[] => { const [u, v] = spun(spin, (x - spin.x) * spin.k, (z - spin.z) * spin.k); return [u, spin.y + (y - spin.y) * spin.k, v]; };
-      [a, b, c, d] = [at(a), at(b), at(c), at(d)];
-      const [nx, nz] = spun({ x: 0, z: 0, turn: spin.turn }, normal[0], normal[2]); normal = [nx, normal[1], nz];
-    }
-    this.faces.at(-1)!.push([a, b, c, d]); super.face(a, b, c, d, normal, side);
+    this.faces.at(-1)!.push([a, b, c, d].map(([x, y, z]) => this.outside(x, y, z)));
+    // Round things that get wider or narrower are lit as if they went straight up. All else here is level or upright.
+    const flat = Math.hypot(normal[0], normal[2]);
+    super.face(a, b, c, d, flat > 1e-6 ? [normal[0] / flat, 0, normal[2] / flat] : normal, side);
   }
+  /** Turns and sizes all that `build` adds around a spot. It is still told where things are in the whole room. */
+  spun({ x, y, z, turn, k }: Spin, build: () => void): void { if (!turn && k === 1) build(); else this.group({ x, y, z, yaw: (-turn * Math.PI) / 2, size: k }, () => this.group({ x: -x, y: -y, z: -z }, build)); }
 }
 
 /** From where the light comes. */
@@ -54,10 +52,11 @@ export class Room {
   /** What it is all made of. Only the edit version has more than the house: there what has not changed is used again. */
   private parts = new Map<string, Part>();
   private part!: Part;
+  private spin = FLAT;
   /** Where little lights run along the signs. */
   readonly bulbs: [...V, part: string][] = [];
   private now = '';
-  bulb(x: number, y: number, z: number): void { const { spin } = this.lit; if (spin !== FLAT) [x, z] = spun(spin, x - spin.x, z - spin.z); this.bulbs.push([x, y, z, this.now]); this.part.bulbs.push([x, y, z]); }
+  bulb(x: number, y: number, z: number): void { const { spin } = this; if (spin !== FLAT) [x, z] = spun(spin, x - spin.x, z - spin.z); this.bulbs.push([x, y, z, this.now]); this.part.bulbs.push([x, y, z]); }
   /** The part that is shown somewhere else than it was built, and how far from there. */
   moved: { id: string; by: V } | null = null;
 
@@ -95,8 +94,8 @@ export class Room {
       }
       const p = (this.part = !this.loose && first ? first : { key, lit: new Solids(this.stage, this.signs, false), lamp: new Solids(this.stage, this.signs, false, { lit: false }), blocks: [], bulbs: [], area: [0, 0, 0, 0] });
       this.parts.set(id, p); this.now = id; this.lit = p.lit; this.lamp = p.lamp;
-      p.lit.spin = p.lamp.spin = spin; p.lit.faces.push([]); p.lamp.faces.push([]);
-      build();
+      this.spin = spin; p.lit.faces.push([]); p.lamp.faces.push([]);
+      p.lit.spun(spin, () => p.lamp.spun(spin, build));
       if (this.loose) { p.lit.weld(); p.lamp.weld(); p.area = reach(p.lit, spin, rug); fresh.push(p); }
     };
     make('house', [W, D, TERRACE, MID, STAIRS], FLAT, () => this.shell());
@@ -149,10 +148,10 @@ export class Room {
 
   // ---- pieces, by the middle of where they stand ----
   box(c: string, x: number, y: number, z: number, w: number, h: number, d: number, top: string | Spot = shade(c, 0.14), front: string | Spot = c): void {
-    this.lit.box(x - w / 2, y, z - d / 2, w, h, d, front, c, c, c, top);
+    this.lit.block(x, y + h / 2, z, w, h, d, c, { south: front, top, bottom: null });
   }
   /** Shines, seen from the front and the sides. */
-  neon(c: string, x: number, y: number, z: number, w: number, h: number, d: number): void { this.lamp.box(x - w / 2, y, z - d / 2, w, h, d, c, c, null, c, c); }
+  neon(c: string, x: number, y: number, z: number, w: number, h: number, d: number): void { this.lamp.block(x, y + h / 2, z, w, h, d, c, { north: null, bottom: null }); }
   /** A picture that stands and looks at whoever comes. */
   show(s: Spot, x: number, y: number, z: number, w: number, h: number, shines = true): void {
     (shines ? this.lamp : this.lit).face([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], [0, 0, 1], s);
@@ -166,18 +165,12 @@ export class Room {
   }
   /** Round, and narrower or wider at the top with `r2`. `long` stretches it from left to right. */
   tube(c: string, x: number, y: number, z: number, r: number, h: number, r2 = r, top = shade(c, 0.14), long = 0, n = 18): void {
-    const at = (i: number, k: number, up: number): V => { const a = (i / n) * Math.PI * 2, e = Math.cos(a); return [x + e * k + Math.sign(Math.round(e * 1e6)) * long, up, z + Math.sin(a) * k]; };
-    for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5) / n) * Math.PI * 2;
-      this.lit.face(at(i + 1, r, y), at(i, r, y), at(i, r2, y + h), at(i + 1, r2, y + h), [Math.cos(a), 0, Math.sin(a)], c);
-      const e = at(i, r2, y + h), f = at(i + 1, r2, y + h);
-      this.lit.face([x, y + h, z], f, e, [x, y + h, z], [0, 1, 0], top);
-    }
+    this.lit.tube([x, y, z], [x, y + h, z], r, c, { tip: r2, start: null, end: top, long, sides: n });
   }
-  get turned(): boolean { return this.lit.spin.turn > 0; }
+  get turned(): boolean { return this.spin.turn > 0; }
   /** Something is in the way there. */
   block(x: number, z: number, w: number, d: number, top?: number): void {
-    const { spin } = this.lit;
+    const { spin } = this;
     const put = (...b: Block): void => { solid(...b); if (this.loose) this.part.blocks.push(b); };
     if (spin === FLAT) return put(x, z, w, d, top);
     const [u, v] = spun(spin, (x - spin.x) * spin.k, (z - spin.z) * spin.k);

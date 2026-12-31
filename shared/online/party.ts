@@ -1,5 +1,6 @@
 // Before and between the rounds of people at one table: who is there, who is ready, and the one word that begins a round on every
 // device. The page of a game keeps its own first screen; where alone it would begin, it calls `ready`, and `begin` comes back.
+import { picture } from '../engine';
 import type { Deal, Together } from './deal';
 import { Live, type LiveGame } from './live';
 import { Table, lineHere, type Line } from './table';
@@ -44,7 +45,10 @@ export interface Host<P, O> {
 export class Party<P, O> {
   readonly table: Table;
   /** The round that is on, or null. */
-  deal: Deal<P, O> | null = null;
+  get deal(): Deal<P, O> | null { return this.on; }
+  // Whoever saves power has fewer pictures alone, but never when others would see it.
+  set deal(d: Deal<P, O> | null) { this.on = d; picture.together = !this.alone; }
+  private on: Deal<P, O> | null = null;
   /** Nobody else plays this round, so it may stand still. */
   get alone(): boolean { return !this.deal || this.deal.who.length < 2; }
   /** The panel while it is open, for the `Menu` of a gamepad. */

@@ -159,6 +159,7 @@ bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；�
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
 bun test/mods.mjs brawl   # Mod：样例、坏文件、键盘手柄手机，要先构建那款；不写代号跑全部
 bun test/friends-mods.mjs siege  # 三个人用同一个 Mod 联机
+bun test/sideways.mjs     # 手机横屏：每款的开始页、选人页、对局和暂停都放得下，先构建
 bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
@@ -225,7 +226,7 @@ dist/           全部构建结果，一款一个文件夹
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
-| 补丁日 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
+| 加载更多 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
@@ -251,9 +252,18 @@ dist/           全部构建结果，一款一个文件夹
 所有游戏都建在自研引擎上，它在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)。`bun install` 会按 `package.json` 里写的版本把它装好，需要能访问那个仓库。
 
 - 游戏只从 `shared/engine`、`shared/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `shared/content/`。
+- 标题、暂停、结束画面的切换，切走和手柄断开时自动暂停，键盘、触屏和手柄的操作，都用引擎的 `Shell`，别再各写一遍。“群发”和“滑动验证”是样例，其余游戏还是自己写的。
 - 让玩家加 Mod 用 `shared/engine/mods`，每款游戏只说明开放什么。“守住首页”是样例，见它的 README。开放世界和弹窗潮还是自己原来的那套。
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `bun link ../syndroo`。
 - 完整的例子：`games/brawl/src/main.ts`、`games/combo/src/main.ts`，鼠标和手指拖放的 `games/siege/src/main.ts`，3D 的 `games/unpack/src/view.ts` 和 `games/escape/src/deep.ts`，把网页变成地图的 `games/city/src/world.ts` 和 `games/city/src/facade.ts`。
+
+### 省电
+
+大厅“设置 → 省电”里有三项，默认都不开：单机最多 60 帧、游戏画面少画一些像素（每边 1.5 倍，不是 2 倍）、切到别的窗口时大厅每秒只画约 10 次。前两项由 `shared/content/saving.ts` 交给引擎的 `picture`，所有游戏一起生效，和朋友一局时不限帧。新游戏要做的：
+
+- `src/main.ts` 第一个引入 `import '../../../shared/content/saving';`，主循环用引擎的 `Loop`。
+- 画布大小用 `fillWindow`、`Stage` 或 `picture.scale()`，不要自己读 `devicePixelRatio`。`bun test/engine.mjs` 会查这两条。
+- 暂停和标题后面没有东西在动时，用 `loop.due(...)` 决定要不要重画。
 
 ### 手机、手柄、键盘
 
@@ -261,11 +271,14 @@ dist/           全部构建结果，一款一个文件夹
 
 - 提示跟着玩家手上的东西换：手机上不出现键名和“点鼠标”，手柄显示自己的键名，五种语言都写。
 - 手机：横屏竖屏都不能有按钮重叠、出界或小于 42 像素；两个拇指的操作用引擎的 `Thumbs`；页面避开刘海（`viewport-fit=cover` 和 `safe-area-inset`）。触摸要在 `document.body` 上监听，只监听 window 时 iPhone 在框架里收不到。
+- 手机横过来（高 360 左右）：要选的、要点的都在一屏里，不用往下滑，只有长说明和长列表可以滑。改了页面跑 `bun test/sideways.mjs <代号>`，先构建那款；不写代号查全部，`WIDE=640 HIGH=320` 换尺寸，`PICS=<文件夹>` 留截图。
 - 手柄：见下一节。
 - 键盘：靠光标摆放的游戏，方向键移动格子、回车放下或拿起（“守住首页”“全员上线”是样例）。射击和瞄准可以用鼠标。
 - 每款的测试都要有触屏、手柄和键盘三部分。真手机和真手柄这里测不了，合并时写明。
 - 新游戏照这个页面约定做，手机 App 靠它们控制游戏：开局后 `body` 带 `playing`，`#pause` 点一下就暂停，暂停页和结束页是 `#paused`、`#done`，返回列表的地址在 `<html data-hall>`。
 - 例外只有开放世界：它是电脑版 Chrome 的插件，没有手机版。
+
+- 设置页（音量、静音、震动、改键，五种语言）用 `shared/content/settings.ts`，不要每款各写。在大厅里打开时，大厅设好的音量会乘上去，走路的键会带进来，玩家在这款游戏里改过的键优先。现在只有“滑动验证”用了，是样例。
 
 ### 手柄
 
@@ -348,7 +361,7 @@ bun run auto --list             # 游戏的编号
    - 电脑会在脑子里试走的游戏，要用 `real` 排除那些试走的副本，不然规则会多跑。
    - 规则可能传来任何东西：数字先过 `amount(值, 最小, 最大)`，座位和编号先查有没有。
 2. `src/mod.ts`：几行，读出这次开的 Mod。`main.ts` 的第一个 `import` 必须是它，这样别的文件读到的已经是改过的数。
-3. `main.ts`：循环开始之前调用 `ruled(mod, 类, RULES)` 和 `mods({ id, samples, mod, party, loop, sound, keys, set })`。`keys` 是允许框里保存的名字，`set` 是带进去的选择，例如语言和角色。不能暂停的游戏加 `pauses: false`。按钮、列表和框都是运行时做的，不用改 `page.html`。
+3. `main.ts`：循环开始之前调用 `ruled(mod, 类, RULES)` 和 `mods({ id, samples, mod, party, loop, sound, keys, set })`。`keys` 是允许框里保存的名字，`set` 是带进去的选择，例如语言和角色。不能暂停的游戏加 `pauses: false`。按钮、列表和框都是运行时做的，不用改 `page.html`。标题页在小屏幕上刚好放满的，用 `put: beside('#start')` 把按钮放到“开始”旁边，或者放到角落，再跑那款的 `words` 或 `sizes` 测试。
 4. `build.mjs`：照样包上 `shared/mods/build.mjs`。
 5. `mods/`：至少两个样例，一个 `.json` 改数值，一个 `.js` 写规则，名字和说明写五种语言。
 6. 测试：`bun build.mjs --<代号> && bun test/mods.mjs <代号>`。它会打开每个样例玩一会儿，试坏文件和乱来的规则，再用键盘、手柄和手机各走一遍。回合制的游戏要在那个文件的 `ACT` 里写明怎么出一步。

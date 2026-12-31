@@ -38,7 +38,7 @@ const PULL = 890;
 const FORWARD = 150;
 /** Seconds it takes a zombie to get up a step, by kind of popup; those who have turned are in between. */
 const CLIMB = [1, 0.5, 1.7, 0.8];
-/** Seconds down in a hole. */
+/** Seconds down in a hole. Zombies climb out of it, and so does everybody who falls in: as a zombie. */
 export let PIT = 1.3;
 export const CLIMB_TURNED = CLIMB[3];
 
@@ -103,7 +103,7 @@ export type GameEvent =
   | { t: 'hit'; x: number; y: number }
   | { t: 'pop'; x: number; y: number; kind: number }
   | { t: 'floor'; x: number; y: number }
-  | { t: 'turned'; id: number; by: number; how: 'claw' | 'crash' | 'first' }
+  | { t: 'turned'; id: number; by: number; how: 'claw' | 'crash' | 'pit' | 'first' }
   | { t: 'reload' | 'leap' | 'claw' | 'pick' | 'freeze' | 'wall' | 'nade' | 'buy' | 'byte'; id: number; x: number; y: number; what?: ItemKind }
   | { t: 'gift'; id: number; hero: HeroId; x: number; y: number; a: number; end?: boolean }
   | { t: 'dart'; look: string; x: number; y: number; to: [number, number][]; id: number }
@@ -266,7 +266,7 @@ export class Sim {
   private laid = '';
   private stale = false;
   save(): string { return JSON.stringify(this.keep()); }
-  static load(text: string): Sim { const sim = new Sim(0); sim.take(JSON.parse(text)); return sim; }
+  static load(text: string): Sim { const sim = new Sim(0); sim.take(JSON.parse(text)); sim.aimAtGoal(); sim.scent(); return sim; }
   /** Somebody has gone, and the computer goes on for them. */
   leave(id: number): void { const p = this.s.people[id]; p.live = false; p.lag = LAG; }
 
@@ -330,7 +330,7 @@ export class Sim {
     if (b.pit) {
       b.pit = Math.max(0, b.pit - DT);
       if (b.pit) return;
-      // Out again where they came from. Holding on costs time, and that is the price.
+      // Out again where they came from.
       b.x = b.ox = b.bx;
       b.y = b.oy = b.by;
       b.up = this.ground(b);
@@ -359,7 +359,7 @@ export class Sim {
     b.pit = PIT;
     b.kx = b.ky = b.claw = 0;
     this.events.push({ t: 'fell', id: b.id, x: b.x, y: b.y });
-    // Popups have nobody to pull them out.
+    // Popups stay down there.
     if ('kind' in b) b.hp = 0;
   }
   /** Like clear, for somebody with wings: blocks do not count, walls and gates do, and holes as for anybody. */
@@ -496,6 +496,7 @@ export class Sim {
     p.cool = Math.max(0, p.cool - DT);
     p.leapCd = Math.max(0, p.leapCd - DT);
     this.fall(p);
+    if (p.pit && p.human) { this.turn(p, -1, 'pit'); p.turn = 0.9; }
     if (p.pit) { p.used = i.use; return; }
     const pace = this.feel(p, 13) * (p.hopCd ? 0.7 : 1);
     p.aim = i.aim;
@@ -524,7 +525,9 @@ export class Sim {
       const wings = !!h.flies && (above ? p.air > 0 : p.air > WINGS / 2);
       if (p.busy && (p.hero === 'opossum' || p.hero === 'shark' || p.hero === 'frog')) {
         // Lying still, or on the way without a say in it.
-        const v = p.hero === 'opossum' ? 0 : p.hero === 'shark' ? 620 : 460;
+        // Somebody who drops dead in the middle of a jump still comes down on the other side.
+        if (p.hero === 'opossum') { if (p.off) this.slide(p, p.hx * FORWARD * DT, p.hy * FORWARD * DT, 13); return; }
+        const v = p.hero === 'shark' ? 620 : 460;
         this.slide(p, p.dx * v * DT, p.dy * v * DT, 13);
         return;
       }
@@ -727,7 +730,7 @@ export class Sim {
     return TURNED_HP * Math.max(0.16, (this.humans().length / (TEAM - 1)) ** 1.6);
   }
 
-  private turn(p: Person, by: number, how: 'claw' | 'crash' | 'first'): void {
+  private turn(p: Person, by: number, how: 'claw' | 'crash' | 'pit' | 'first'): void {
     if (!p.human || p.escaped) return;
     p.human = false;
     p.turn = 2.2;
@@ -887,7 +890,7 @@ export class Sim {
       // Never a player: the first one to turn has the longest wait.
       const pool = s.people.filter((p) => !p.live && p.human);
       const pickFrom = pool.length ? pool : this.humans();
-      this.turn(this.rng.pick(pickFrom), -1, 'first');
+      if (pickFrom.length) this.turn(this.rng.pick(pickFrom), -1, 'first');
     }
     const st = STAGES[s.stage];
     const alive = this.humans();

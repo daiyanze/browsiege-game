@@ -154,6 +154,10 @@ html:not(:lang(zh)) .up :is(#shop b,#hires b){font-size:11px;letter-spacing:-.03
 @media(max-width:620px){html:not(:lang(zh)) #title h1{font-size:38px}html:not(:lang(zh)) #levels span{display:none}}
 html:not(:lang(zh)) .up #bank{font-size:15px}html:not(:lang(zh)) .up #bank small{font-size:11px}html:not(:lang(zh)) .flat :is(#eco b,#shop b){font-size:12px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Phones on their side: all there is to choose is on one screen. */
+@media(orientation:landscape) and (max-height:500px){
+#title{display:flex;flex-wrap:wrap;align-content:safe center;justify-content:center;align-items:center;gap:6px 14px;padding:calc(6px + var(--t)) 14px calc(8px + var(--b))}#title h1,html:not(:lang(zh)) #title h1{font-size:28px;width:100%}#title .pick span{font-size:12px;line-height:1.25}#title #keys{width:100%}
+}
 </style>
 </head>
 <body>
