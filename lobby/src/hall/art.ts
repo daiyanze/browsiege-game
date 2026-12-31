@@ -3,10 +3,12 @@ import { FIELDS } from '../goods';
 import { icon } from '../wear/dress';
 import { YARNS, carpet } from '../../../shared/content/carpet';
 import { drawCoin } from '../../../shared/content/coin-words';
-import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST } from './plan';
+import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST, upright } from './plan';
 
 type Ctx = CanvasRenderingContext2D;
 export const FONT = 'Poster, system-ui, sans-serif';
+/** A piece of the floor: from where, and how large. */
+export type Area = [x: number, z: number, w: number, d: number];
 export function canvas(w: number, h: number, draw?: (g: Ctx) => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w); c.height = Math.ceil(h);
@@ -166,9 +168,9 @@ export const arrow = (): HTMLCanvasElement => canvas(96, 96, (g) => {
 // ---- the floor ------------------------------------------------------------------------------------
 export interface Look { paint: string; name?: string }
 /** `px` is how many pixels go to one unit. */
-export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string }): HTMLCanvasElement {
-  return canvas(W * px, D * px, (g) => {
-    g.scale(px, px);
+export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string }, [left, top, wide, deep]: Area = [0, 0, W, D]): HTMLCanvasElement {
+  return canvas(wide * px, deep * px, (g) => {
+    g.scale(px, px); g.translate(-left, -top);
     const area = (x: number, z: number, w: number, d: number, fn: () => void) => { g.save(); g.beginPath(); g.rect(x, z, w, d); g.clip(); fn(); g.restore(); };
     /** Slabs of polished marble with a gold joint. */
     const marble = (x: number, z: number, w: number, d: number, size: number, tones: string[], vein: string) => area(x, z, w, d, () => {
@@ -182,7 +184,7 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
     const GOLD = '#e3b45c', DARK = '#3b1a26';
     const frame = (x: number, z: number, w: number, d: number) => { for (const [n, c, l] of [[0.2, DARK, 0.4], [0.52, GOLD, 0.1], [0.75, GOLD, 0.05]] as [number, string, number][]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(x + n, z + n, w - n * 2, d - n * 2); } };
     carpet(g, 0, TERRACE, WEST, D - TERRACE, YARNS.west); frame(0, TERRACE, WEST, D - TERRACE);
-    carpet(g, EAST, TERRACE, WEST, D - TERRACE, YARNS.east); frame(EAST, TERRACE, WEST, D - TERRACE);
+    carpet(g, EAST, TERRACE, W - EAST, D - TERRACE, YARNS.east); frame(EAST, TERRACE, W - EAST, D - TERRACE);
     carpet(g, 0, 0, W, TERRACE, YARNS.terrace); frame(0, 0, W, TERRACE);
     marble(WEST, TERRACE, EAST - WEST, D - TERRACE, 2, ['#f1e5d0', '#ecdec5', '#f5ebda', '#e8d8bd'], '#cdb48a55'); frame(WEST, TERRACE, EAST - WEST, D - TERRACE);
     // The promenade from the door to the stairs, darker stone between two lines of gold.
@@ -207,11 +209,11 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
       g.save(); g.translate(MID, z + d / 2 + 0.15); g.scale(1 / 40, 1 / 40); write(g, 'Browsiege', 0, 7, 140, '#5a2630', (w - 3) * 40); write(g, 'Browsiege', 0, 0, 140, '#ffe09a', (w - 3) * 40); g.restore(); }
     // A rug for every game, in its own colour.
     for (const p of PLACES) {
-      const paint = looks[p.id]?.paint ?? '#35203a', [x, z] = [p.x - p.w / 2, p.z - p.d / 2];
-      if (p.id === 'exit') continue;
+      const paint = looks[p.of]?.paint ?? '#35203a', [x, z] = [p.x - p.w / 2, p.z - p.d / 2];
+      if (p.of === 'exit') continue;
       const box = (n: number, c: string) => { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, p.w - n * 2, p.d - n * 2, 0.35); g.fill(); };
       g.fillStyle = '#0003'; g.beginPath(); g.roundRect(x + 0.08, z + 0.12, p.w, p.d, 0.35); g.fill();
-      if (p.id === 'hoops' || p.id === 'football') court(g, p.id, x, z, p.w, p.d);
+      if (p.of === 'hoops' || p.of === 'football') { const u = upright(p); g.save(); g.translate(p.x, p.z); g.rotate((-p.turn * Math.PI) / 2); court(g, p.of, -u.w / 2, -u.d / 2, u.w, u.d); g.restore(); }
       else {
         box(0, DARK); box(0.14, GOLD); box(0.34, shade(paint, -0.25)); box(0.5, paint);
         area(x + 0.5, z + 0.5, p.w - 1, p.d - 1, () => { g.fillStyle = shade(paint, 0.07); for (let i = -8; i < 16; i += 1.1) { g.beginPath(); g.moveTo(x + i, z); g.lineTo(x + i + 0.5, z); g.lineTo(x + i + 0.5 + p.d, z + p.d); g.lineTo(x + i + p.d, z + p.d); g.fill(); } });
@@ -219,10 +221,10 @@ export function floor(px: number, looks: Record<string, Look>, zones: { adventur
     }
     for (const p of VACANT) { const [x, z] = [p.x - p.w / 2, p.z - p.d / 2]; for (const [n, c] of [[0, DARK], [0.14, GOLD], [0.34, '#4a2a36'], [0.7, GOLD], [0.78, '#4a2a36']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, p.w - n * 2, p.d - n * 2, 0.35); g.fill(); } }
     const say = (s: string, x: number, z: number, most: number) => { g.save(); g.translate(x, z); g.scale(1 / 40, 1 / 40); write(g, s, 0, 0, 92, '#ffe9c7', most * 40); g.restore(); };
-    say(zones.adventure, WEST / 2, 27.75, 14); say(zones.versus, EAST + WEST / 2, 27.75, 14);
+    say(zones.adventure, WEST - 11.25, TERRACE + 14.75, 14); say(zones.versus, EAST + 11.25, TERRACE + 14.75, 14);
     // Pools of light, and dusk towards the walls.
     g.globalCompositeOperation = 'soft-light';
-    for (const p of [...PLACES, { x: MID, z: 27, w: 16 }, { x: MID, z: 41, w: 16 }, { x: MID, z: 55, w: 16 }]) { const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }
+    for (const p of [...PLACES, ...[14, 28, 42].map((z) => ({ x: MID, z: TERRACE + z, w: 16 }))]) { const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }
     g.globalCompositeOperation = 'source-over';
     for (const [x0, z0, x1, z1] of [[0, 0, 2.4, 0], [W, 0, W - 2.4, 0], [0, 0, 0, 2.4]]) { const l = g.createLinearGradient(x0, z0, x1, z1); l.addColorStop(0, '#1b0d2277'); l.addColorStop(1, '#1b0d2200'); g.fillStyle = l; g.fillRect(0, 0, W, D); }
   });
