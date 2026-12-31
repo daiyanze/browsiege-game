@@ -4,8 +4,8 @@ export const LANGS = { zh: ['zh-CN', '中文'], en: ['en', 'English'], fr: ['fr'
 export type Lang = keyof typeof LANGS;
 
 const zh = {
+  pick: '选择', ok: '确定', points: '字节币和 Cookie', wipePoints: '重置点数', wipeSure: '再按一次，全部重置', wiped: '点数已重置：{n} 字节币，0 个 Cookie',
   title: '游戏大厅', enter: '进入大厅', listSolo: '全部游戏（单人）', list: '所有游戏', settings: '设置', quit: '退出', back: '返回', done: '好了', toTitle: '回标题画面', before: '上一个', after: '下一个', on: '开', off: '关',
-  menuKeys: '方向键选，回车确定', menuPad: '{cross} 选，{yes} 确定，{no} 返回',
   solo: '单人', soloLine: '自己逛，想玩哪款走过去', multi: '多人', multiLine: '同一个 Wi-Fi 的朋友一起逛，最多 8 人',
   host: '开一个房间', hostLine: '进大厅以后，右上角会显示 4 位房间码，告诉朋友就行。', hostDo: '开房间', join: '输入朋友的房间码', wipe: '删掉一位',
   opening: '正在开房间…', joining: '正在进房间…', tabsOnly: '试玩版还没接上配对服务，现在只能在同一个浏览器里开两个标签页试。', room: '房间', people: '{n} 人',
@@ -34,8 +34,8 @@ const zh = {
 export type Key = keyof typeof zh;
 type Words = Record<Key, string>;
 const en: Words = {
+  pick: 'Choose', ok: 'OK', points: 'Bytes and cookies', wipePoints: 'Reset points', wipeSure: 'Press again to reset', wiped: 'Reset: {n} bytes and no cookies',
   title: 'Game lobby', enter: 'Enter the lobby', listSolo: 'All games (solo)', list: 'All games', settings: 'Settings', quit: 'Quit', back: 'Back', done: 'Done', toTitle: 'Title screen', before: 'previous', after: 'next', on: 'On', off: 'Off',
-  menuKeys: 'Arrow keys to choose, Enter to confirm', menuPad: '{cross} choose, {yes} confirm, {no} back',
   solo: 'Solo', soloLine: 'Look around alone and walk up to a game', multi: 'Together', multiLine: 'With friends on the same Wi-Fi, up to 8',
   host: 'Open a room', hostLine: 'The 4-letter code is at the top right of the lobby. Tell your friends.', hostDo: 'Open', join: 'Enter a friend’s code', wipe: 'Delete one',
   opening: 'Opening the room…', joining: 'Joining the room…', tabsOnly: 'This trial has no pairing service yet, so rooms only work between two tabs of one browser.', room: 'Room', people: '{n} here',
@@ -62,8 +62,8 @@ const en: Words = {
   bye: 'See you', byeLine: 'Everything is saved. You can close this tab now.',
 };
 const fr: Words = {
+  pick: 'Choisir', ok: 'OK', points: 'Octets et cookies', wipePoints: 'Réinitialiser', wipeSure: 'Encore pour confirmer', wiped: 'Remis à zéro : {n} octets, aucun cookie',
   title: 'Salle de jeux', enter: 'Entrer dans la salle', listSolo: 'Tous les jeux (solo)', list: 'Tous les jeux', settings: 'Réglages', quit: 'Quitter', back: 'Retour', done: 'OK', toTitle: 'Écran titre', before: 'précédent', after: 'suivant', on: 'Oui', off: 'Non',
-  menuKeys: 'Flèches pour choisir, Entrée pour valider', menuPad: '{cross} choisir, {yes} valider, {no} retour',
   solo: 'Seul', soloLine: 'Se promener et aller vers un jeu', multi: 'À plusieurs', multiLine: 'Avec des amis sur le même Wi-Fi, jusqu’à 8',
   host: 'Ouvrir une salle', hostLine: 'Le code de 4 lettres s’affiche en haut à droite. Donnez-le à vos amis.', hostDo: 'Ouvrir', join: 'Entrer le code d’un ami', wipe: 'Effacer',
   opening: 'Ouverture de la salle…', joining: 'Entrée dans la salle…', tabsOnly: 'Cette version d’essai n’a pas encore le service de mise en relation : seulement entre deux onglets du même navigateur.', room: 'Salle', people: '{n} ici',
@@ -90,8 +90,8 @@ const fr: Words = {
   bye: 'À bientôt', byeLine: 'Tout est enregistré. Vous pouvez fermer cet onglet.',
 };
 const de: Words = {
+  pick: 'Wählen', ok: 'OK', points: 'Bytes und Cookies', wipePoints: 'Zurücksetzen', wipeSure: 'Nochmal zum Bestätigen', wiped: 'Zurückgesetzt: {n} Bytes, keine Cookies',
   title: 'Spielhalle', enter: 'In die Halle', listSolo: 'Alle Spiele (allein)', list: 'Alle Spiele', settings: 'Einstellungen', quit: 'Beenden', back: 'Zurück', done: 'Fertig', toTitle: 'Zum Titel', before: 'zurück', after: 'weiter', on: 'An', off: 'Aus',
-  menuKeys: 'Pfeiltasten wählen, Enter bestätigt', menuPad: '{cross} wählen, {yes} bestätigen, {no} zurück',
   solo: 'Allein', soloLine: 'Umsehen und zu einem Spiel laufen', multi: 'Zusammen', multiLine: 'Mit Freunden im selben WLAN, bis zu 8',
   host: 'Raum öffnen', hostLine: 'Der Code aus 4 Zeichen steht in der Halle oben rechts. Sag ihn deinen Freunden.', hostDo: 'Öffnen', join: 'Code eines Freundes eingeben', wipe: 'Zeichen löschen',
   opening: 'Der Raum wird geöffnet…', joining: 'Du kommst gleich rein…', tabsOnly: 'Diese Probe hat noch keinen Vermittlungsdienst: Räume gehen nur zwischen zwei Tabs eines Browsers.', room: 'Raum', people: '{n} da',
@@ -118,8 +118,8 @@ const de: Words = {
   bye: 'Bis bald', byeLine: 'Alles ist gespeichert. Du kannst den Tab jetzt schließen.',
 };
 const pt: Words = {
+  pick: 'Escolher', ok: 'OK', points: 'Bytes e cookies', wipePoints: 'Zerar', wipeSure: 'Aperte de novo para zerar', wiped: 'Zerado: {n} bytes e nenhum cookie',
   title: 'Salão de jogos', enter: 'Entrar no salão', listSolo: 'Todos os jogos (solo)', list: 'Todos os jogos', settings: 'Ajustes', quit: 'Sair', back: 'Voltar', done: 'Pronto', toTitle: 'Tela inicial', before: 'anterior', after: 'próximo', on: 'Sim', off: 'Não',
-  menuKeys: 'Setas escolhem, Enter confirma', menuPad: '{cross} escolher, {yes} confirmar, {no} voltar',
   solo: 'Sozinho', soloLine: 'Passeie e vá até um jogo', multi: 'Com amigos', multiLine: 'Com quem está no mesmo Wi-Fi, até 8',
   host: 'Abrir uma sala', hostLine: 'O código de 4 letras aparece no alto à direita do salão. Passe aos amigos.', hostDo: 'Abrir', join: 'Digite o código de um amigo', wipe: 'Apagar',
   opening: 'Abrindo a sala…', joining: 'Entrando na sala…', tabsOnly: 'Este teste ainda não tem o serviço de pareamento: só entre duas abas do mesmo navegador.', room: 'Sala', people: '{n} aqui',

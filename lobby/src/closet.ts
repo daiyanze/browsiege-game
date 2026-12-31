@@ -14,7 +14,7 @@ export const TABS: Tab[] = ['who', ...SLOTS];
 const BADGE: Record<Tab, string> = { who: 'paw', hat: 'cap', face: 'glasses', neck: 'bow', coat: 'shirt', back: 'backpack', pal: 'folder' };
 interface Asks {
   say(text: string): void; sing(what: 'back' | 'win' | 'pick' | 'move'): void;
-  /** Another tab, with these tiles, or null for the animals. */ hang(tiles: HTMLElement[] | null): void;
+  /** Another tab, with these tiles, or null for the animals. `from` is the side they come from. */ hang(tiles: HTMLElement[] | null, from: number): void;
   /** One looks different. `kept`: for good, and not only in the mirror. */ looks(kept: boolean): void;
   /** Oneself with nothing but this on, or bare. */ alone(on: Outfit, slot: Slot): HTMLCanvasElement;
 }
@@ -42,15 +42,16 @@ export class Closet {
   }
   /** What one has on, with what is only tried on. */
   get on(): Outfit { const o = { ...stuff().on }, t = this.tries; if (t) { if (wearOf(t.id)) o[t.slot] = t.id; else delete o[t.slot]; } return o; }
-  go(tab: Tab): void {
+  go(tab: Tab, from = Math.sign(TABS.indexOf(tab) - TABS.indexOf(this.tab))): void {
     this.tab = tab; this.drop();
     const mine = [...this.tiles.values()].filter((b) => b.dataset.slot === tab);
-    for (const b of this.tiles.values()) b.hidden = !mine.includes(b);
+    
     if (tab !== 'who') { this.at = stuff().on[tab] ?? `no-${tab}`; this.pictures(tab); }
     this.show();
-    this.asks.hang(tab === 'who' ? null : mine);
+    this.asks.hang(tab === 'who' ? null : mine, from);
+    for (const b of this.tiles.values()) if (!mine.includes(b)) b.hidden = true;
   }
-  by(n: number): void { this.asks.sing('move'); this.go(TABS[(TABS.indexOf(this.tab) + n + TABS.length) % TABS.length]); }
+  by(n: number): void { this.asks.sing('move'); this.go(TABS[(TABS.indexOf(this.tab) + n + TABS.length) % TABS.length], n); }
   /** The tile to begin with. */
   get first(): HTMLElement | undefined { return this.tiles.get(this.at); }
   /** Puts back what was only tried on. */
@@ -82,11 +83,12 @@ export class Closet {
       b.setAttribute('aria-label', own ? name : `${name}: ${TIERS[w!.tier]} ${COIN_WORDS[prefs.lang].name}`);
       if (w) b.dataset.tier = String(w.tier);
     }
+    $('fitDo').hidden = this.tab === 'who';
     if (this.tab === 'who') return;
-    const w = wearOf(this.at), own = !w || s.own.includes(w.id), stop = prefs.lang === 'zh' ? '，' : ', ', b = $('fitDo');
+    const w = wearOf(this.at), own = !w || s.own.includes(w.id), stop = prefs.lang === 'zh' ? '，' : ', ', b = $('fitDo').lastElementChild as HTMLElement;
     $('fitName').textContent = w ? nameOf(w.id) : say('bare');
     $('fitLine').textContent = w ? [say(`tier${w.tier}`), own ? say('mine') : say('purse', { n: `${coins()} ${COIN_WORDS[prefs.lang].name}` })].join(stop) : say('bareLine');
-    b.hidden = !w;
-    if (w && !own) { b.innerHTML = `<span></span>${COIN_SVG}${TIERS[w.tier]}`; b.querySelector('span')!.textContent = say('buy'); } else b.textContent = w && s.on[w.slot] === w.id ? say('takeOff') : say('putOn');
+    $('fitDo').hidden = !w;
+    if (w && !own) { b.innerHTML = `<b></b>${COIN_SVG}${TIERS[w.tier]}`; b.querySelector('b')!.textContent = say('buy'); } else b.textContent = w && s.on[w.slot] === w.id ? say('takeOff') : say('putOn');
   }
 }
