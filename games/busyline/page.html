@@ -231,30 +231,35 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
 #aim,#pad [data-b=fire]{bottom:calc(120px + var(--b))}
 #pad [data-b=jump]{bottom:calc(112px + var(--b))}#pad [data-b=duck]{bottom:calc(176px + var(--b))}#pad [data-b=zoom]{bottom:calc(226px + var(--b))}#pad [data-b=reload]{bottom:calc(222px + var(--b))}#pad [data-b=use]{bottom:calc(242px + var(--b))}#pad [data-b=night]{bottom:calc(284px + var(--b))}#pad [data-b=item]{right:calc(74px + var(--r));bottom:calc(288px + var(--b))}
 }
-/* Phones on their side: all there is to choose is on one screen, what there is to read comes below. */
-@media(orientation:landscape) and (max-height:500px){
-.touch #start{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:8px 16px}.touch #start>*{grid-column:1/-1}
-.touch #start h1{grid-area:1/2;align-self:center;font-size:26px}.touch #start #looks{grid-area:1/1}.touch #start .set{grid-area:2/1;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;min-height:calc(100dvh - 94px - var(--t) - var(--b));align-content:start}
-.touch #start #cast{grid-area:2/2;align-self:start;width:100%;grid-template-columns:repeat(9,1fr)}.touch #start .set div{gap:4px}.touch #start .set button{padding:0 8px;font-size:14px}.touch #start .set span{font-size:13px}.touch #start #who{font-size:13px;grid-area:2/2;align-self:end}
-}
+/* What there is to read lies last in the page, to be folded first by the engine's Fit; with enough room it is seen under the name. */
+#start>h1{order:-2}#start>#intro{order:-1}#lead{display:none}#start:has(>#intro[data-folded]):not([data-open])>#lead{display:block}
+#animal,#cars{display:grid;gap:8px;justify-items:center;width:100%}.touch #match button{min-width:44px}#how{max-width:980px}
+#start[data-tight]{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#start[data-tight] h1{font-size:34px}#start[data-tight] .go{padding:10px 24px;font-size:18px}
+#start[data-open]{gap:14px}#start[data-open] .set{gap:12px 26px}
+[data-unfold]{border-radius:0;background:#2c3a5e}[data-unfold]:not(:has(b:empty)) span{color:var(--dim)}
+[data-fold-close]{border-radius:0;min-width:110px;background:var(--byte);color:#1b2438}
+@media(max-width:480px){#start>#intro[data-unfolded]{font-size:14px;line-height:1.45}}
+[data-unfolded] :is(#hands,#keys){text-align:left}
+@media(max-width:900px){.touch #cast{grid-template-columns:repeat(7,1fr);width:min(420px,100%)}}
+@media(max-height:500px){.touch #cast{grid-template-columns:repeat(12,1fr);width:min(620px,100%)}.touch #garage canvas{height:26px}}
 </style>
 </head>
 <body>
 <canvas id="stage" tabindex="0"></canvas>
 <div id="start" class="panel">
   <h1 data-t="title"></h1>
-  <p id="intro"></p>
+  <p id="lead" data-t="lead"></p>
   <div id="looks"><button class="go" data-look="eyes"></button><button class="go" data-look="above"></button></div>
-  <div class="set">
+  <div class="set" id="match">
     <div id="set-size"><span data-t="people"></span><button data-v="8"></button><button data-v="16"></button><button data-v="24"></button><button data-v="32"></button></div>
     <div id="set-level"><span data-t="computer"></span><button data-v="easy" data-t="easy"></button><button data-v="normal" data-t="normal"></button><button data-v="hard" data-t="hard"></button></div>
     <div id="set-length"><span data-t="round"></span><button data-v="short" data-t="short"></button><button data-v="middle" data-t="middle"></button><button data-v="long" data-t="long"></button></div>
     <div id="set-vehicles"><span data-t="vehicles"></span><button data-v="on" data-t="withCars"></button><button data-v="off" data-t="noCars"></button></div>
   </div>
-  <ul id="hands" class="ph"></ul>
-  <div id="cast"></div><div id="who"></div>
-  <ul id="keys" class="pc"></ul>
-  <h4 id="garage-title" data-t="garage"></h4><div id="garage"></div>
+  <div id="animal"><div id="cast"></div><div id="who"></div></div>
+  <div id="how"><ul id="hands" class="ph"></ul><ul id="keys" class="pc"></ul></div>
+  <div id="cars"><h4 id="garage-title" data-t="garage"></h4><div id="garage"></div></div>
+  <p id="intro"></p>
   <a class="plain hall" data-t="hall" hidden></a>
 </div>
 <div id="deploy" class="panel" hidden>

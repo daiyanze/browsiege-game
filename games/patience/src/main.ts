@@ -1,4 +1,5 @@
 // The page around the patiences: the list, the table, how cards are moved, hints, the warning and what is kept.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods } from '../../../shared/mods';
 import samples from 'mods:patience';
@@ -829,3 +830,4 @@ mods({ id: 'patience', samples, mod, party, loop, sound, keys: ['patience'], set
 loop.start();
 // For the tests.
 Object.assign(window, { patience: { begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
+fitted('list');

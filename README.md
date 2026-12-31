@@ -159,6 +159,7 @@ bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；�
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
 bun test/mods.mjs brawl   # Mod：样例、坏文件、键盘手柄手机，要先构建那款；不写代号跑全部
 bun test/sideways.mjs     # 手机横屏：每款的开始页、选人页、对局和暂停都放得下，先构建
+bun test/fit.mjs          # 开始界面不用滚动：五种语言、八种窗口，收起的部分用触屏、键盘、手柄都能打开，先构建
 bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
@@ -252,6 +253,7 @@ dist/           全部构建结果，一款一个文件夹
 
 - 游戏只从 `shared/engine`、`shared/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `shared/content/`。
 - 标题、暂停、结束画面的切换，切走和手柄断开时自动暂停，键盘、触屏和手柄的操作，都用引擎的 `Shell`，别再各写一遍。“群发”和“滑动验证”是样例，其余游戏还是自己写的。
+- **开始界面不滚动**：手机横竖、平板、小窗口，五种语言都要一眼看全（Grant 2026-12-31 定）。在 `main.ts` 里调用一次 `fitted('面板的 id', { 部分的 id: 是什么 })`（`shared/content/fit.ts`，用的是引擎的 `Fit`）：放不下时先给面板加 `data-tight`，用这款自己的 CSS 省地方；还不够就从页面上最后一个部分起收成按钮，点开是单独一页，按钮上写着现在选的是什么。部分的名字已有五种语言，新的种类加在那个文件里。手柄的返回键要先调用 `fit.close()`，Esc 不用管。改了开始界面跑 `bun test/fit.mjs <代号>`。“占线”是样例；只靠 `data-tight` 就够的样例是“空标签页”。
 - 让玩家加 Mod 用 `shared/engine/mods`，每款游戏只说明开放什么。“守住首页”是样例，见它的 README。开放世界和弹窗潮还是自己原来的那套。
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `bun link ../syndroo`。
 - 完整的例子：`games/brawl/src/main.ts`、`games/combo/src/main.ts`，鼠标和手指拖放的 `games/siege/src/main.ts`，3D 的 `games/unpack/src/view.ts` 和 `games/escape/src/deep.ts`，把网页变成地图的 `games/city/src/world.ts` 和 `games/city/src/facade.ts`。
