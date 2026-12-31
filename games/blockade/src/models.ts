@@ -9,31 +9,16 @@ const HULL_GREY = '#a9b8c9', PALE = '#e9eef5', DARK = '#4b5870', INK = '#20283a'
 export interface Pictures { planks: Spot; pages: Spot[]; runway: Spot }
 type V = [number, number, number];
 
-/** A face whose normal follows from its corners, which go round to the left as seen from the front. */
-function quad(m: Faces, a: V, b: V, c: V, d: V, side: string | Spot): void {
-  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-  let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n);
-  if (l < 1e-7) { n = [w[1] * v[2] - w[2] * v[1], w[2] * v[0] - w[0] * v[2], w[0] * v[1] - w[1] * v[0]]; l = Math.hypot(...n) || 1; }
-  m.face(a, b, c, d, n.map((k) => k / l), side);
-}
-/** A box by its middle: to the right, up, ahead; as wide, as high, as long. */
-function box(m: Faces, r: number, y: number, f: number, w: number, h: number, l: number, c: string, top: string | Spot = c): void { m.box(r - w / 2, y - h / 2, -f - l / 2, w, h, l, c, c, c, c, top); }
+/** The engine's parts, counted as on a ship: to the right, up, ahead. What is below or behind is never seen. */
+function quad(m: Faces, a: V, b: V, c: V, d: V, side: string | Spot): void { m.slope([a, b, c, d], side); }
+/** A box by its middle; as wide, as high, as long. */
+function box(m: Faces, r: number, y: number, f: number, w: number, h: number, l: number, c: string, top: string | Spot = c): void { m.block(r, y, -f, w, h, l, c, { top, bottom: null }); }
 /** A prism that stands, wider or narrower at the top, `long` times as long as it is wide. */
 function post(m: Faces, r: number, y: number, f: number, r1: number, r2: number, h: number, c: string, n = 12, long = 1): void {
-  for (let i = 0; i < n; i++) {
-    const [a, b] = [i, i + 1].map((k) => (k / n) * Math.PI * 2), p = (t: number, q: number, up: number): V => [r + Math.sin(t) * q, y + up, -f + Math.cos(t) * q * long];
-    quad(m, p(a, r1, 0), p(b, r1, 0), p(b, r2, h), p(a, r2, h), c);
-    m.face(p(a, r2, h), p(b, r2, h), [r, y + h, -f], [r, y + h, -f], [0, 1, 0], c);
-  }
+  m.group({ x: r, y, z: -f, size: [1, 1, long] }, () => m.tube([0, 0, 0], [0, h, 0], r1, c, { tip: r2, sides: n, turn: Math.PI / 2, start: null }));
 }
 /** A prism that lies along the ship. */
-function pipe(m: Faces, r: number, y: number, f: number, r1: number, r2: number, l: number, c: string, n = 8): void {
-  for (let i = 0; i < n; i++) {
-    const [a, b] = [i, i + 1].map((k) => (k / n) * Math.PI * 2), p = (t: number, q: number, z: number): V => [r + Math.cos(t) * q, y + Math.sin(t) * q, z];
-    quad(m, p(b, r1, -f), p(a, r1, -f), p(a, r2, -f - l), p(b, r2, -f - l), c);
-    m.face(p(b, r2, -f - l), p(a, r2, -f - l), [r, y, -f - l], [r, y, -f - l], [0, 0, -1], c);
-  }
-}
+function pipe(m: Faces, r: number, y: number, f: number, r1: number, r2: number, l: number, c: string, n = 8): void { m.tube([r, y, -f], [r, y, -f - l], r1, c, { tip: r2, sides: n, start: null }); }
 function ribs(kind: Kind): [V, V, V][] {
   const long = HULL[kind].long / BIG, deck = HULL[kind].deck / BIG, n = 26, rows: [V, V, V][] = [];
   for (let i = 0; i <= n; i++) {
