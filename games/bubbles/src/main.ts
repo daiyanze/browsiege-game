@@ -320,7 +320,7 @@ function frame(dt: number): void {
   const between = live ? live.see(loop.between) : loop.between;
   if (endIn > 0 && on && (endIn -= dt) <= 0) return finish();
   if (on) hud(dt);
-  stage.draw(sim, mine_, sim.s.phase === 'over' ? 1 : Math.min(1, between), dt, on);
+  if (loop.due(on)) stage.draw(sim, mine_, sim.s.phase === 'over' ? 1 : Math.min(1, between), dt, on);
 }
 /** After every step, of this device or of the one that runs the round. */
 function happened(): void {

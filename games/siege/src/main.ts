@@ -553,7 +553,7 @@ function tick(dt: number): void {
   atEdge = edge ? atEdge + dt : 0;
   if (atEdge > 0.25) board.scroll(edge * dt * 420);
   const build = sim.s.phase === 'build';
-  board.draw(sim, mode === 'pause' && !live ? 0 : dt, {
+  if (loop.due(mode !== 'pause' || !!live)) board.draw(sim, mode === 'pause' && !live ? 0 : dt, {
     ghost: mode === 'play' ? ghost() : null, picked, drag: drag?.moved && drag.thing ? drag.thing.id : 0, build,
     flyers: mode === 'play' && build && (sim.map.waves[sim.s.wave] ?? []).some((w) => w[0] === 'note'),
   });

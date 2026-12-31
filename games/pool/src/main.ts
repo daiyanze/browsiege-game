@@ -596,7 +596,7 @@ function frame(dt: number): void {
   if (mode === 'title' || !match) return;
   if (mode === 'play') tick(dt);
   // The table stays in sight behind a pause.
-  paint(mode === 'play' ? dt : 0);
+  if (loop.due(mode === 'play')) paint(mode === 'play' ? dt : 0);
   // A slow phone gets rather fewer pixels than fewer pictures.
   if (mode === 'play') view.stage.ease(dt * 1000);
 }

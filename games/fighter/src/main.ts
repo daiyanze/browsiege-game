@@ -117,7 +117,7 @@ const loop = new Loop((dt) => {
   // With a friend the bout goes on while one looks at the pause page, and begins once all pictures are there.
   const on = () => (mode === 'play' || (mode === 'paused' && !!live && !party!.alone));
   if (on()) loop.steps(dt * slow, () => { if (on()) tick(); });
-  draw(live && on() ? live.see(loop.between) : loop.between, dt * slow);
+  if (loop.due(on())) draw(live && on() ? live.see(loop.between) : loop.between, dt * slow);
 }, HZ);
 function show(next: Mode): void {
   mode = next;
