@@ -24,11 +24,11 @@ async function join() {
   }
 }
 const ev = async (js) => { const id = ++n; const r = await Promise.race([new Promise((ok) => { jobs.set(id, ok); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: js, returnByValue: true, awaitPromise: true } })); }), sleep(20000)]); return r?.result?.value; };
-const start = async () => { sh('am', 'force-stop', ID); await sleep(700); sh('am', 'start', '-W', '-n', `${ID}/.MainActivity`); await join(); };
+const start = async () => { sh('wm', 'user-rotation', 'lock', '1'); sh('am', 'force-stop', ID); await sleep(700); sh('am', 'start', '-W', '-n', `${ID}/.MainActivity`); await join(); };
 const SEE = `(() => { const see = (w) => { const d = w.document.body.appendChild(w.document.createElement('div')); d.style.cssText = 'position:fixed;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; const p = w.getComputedStyle(d), o = [w.innerWidth, w.innerHeight, 'env', p.paddingTop, p.paddingRight, p.paddingBottom, p.paddingLeft]; d.remove(); const t = w.document.body.appendChild(w.document.createElement('div')); t.style.cssText = 'position:fixed;font:100px/1 sans-serif;width:max-content'; t.textContent = 'Hg'; o.push('text', t.offsetHeight); t.remove(); return o.join(' '); }; const f = document.querySelector('#stage iframe'); return see(window) + (f ? ' | frame ' + see(f.contentWindow) : ''); })()`;
 const shot = (name) => { const b = execFileSync('sh', ['-c', 'adb exec-out screencap -p | convert - -resize 900x -quality 60 jpg:- | base64 -w0'], { maxBuffer: 1 << 26 }); console.log(`PIC ${which}-${name} ${b}`); };
 const go = async (g, press) => { await ev(`location.hash = '${g}'`); await sleep(6000); if (press) { await ev("document.querySelector('#stage iframe').contentDocument.getElementById('start')?.click()"); await sleep(5000); } };
-const say = async (name) => { console.log('SEE', which, name, await ev(SEE)); shot(name); };
+const say = async (name) => { sh('wm', 'user-rotation', 'lock', '1'); await sleep(2500); console.log('SEE', which, name, await ev(SEE)); shot(name); };
 try {
   await start(); await go('partners', true); await say('1-plain');
   sh('input', 'swipe', '600', '1', '600', '300', '200'); await sleep(7000); await say('2-swiped');
