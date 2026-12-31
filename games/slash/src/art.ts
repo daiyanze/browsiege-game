@@ -1,0 +1,96 @@
+// The banners, letters and gifts as pictures. Each is painted once for a size and then only copied, because words are slow to draw.
+import { WAYS, type Way } from './data';
+import type { Note } from './sim';
+import { T } from './words';
+
+export const INK = '#1b1a2e', PAPER = '#fbf7ee';
+/** The colour says the way as well as the arrow does: one sees it earlier. */
+export const HUE: Record<Way, [body: string, dark: string]> = { left: ['#2f6bff', '#1741b8'], right: ['#ff6a1a', '#bd3f00'], up: ['#0fa36b', '#07694a'], down: ['#d42a8a', '#8c0f58'] };
+const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif';
+export const font = (size: number, weight = 900): string => `${weight} ${size}px ${FONT}`;
+
+/** As big as it fits, but no bigger than `size`. */
+export function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, room: number, size: number, weight = 900): void {
+  g.font = font(size, weight);
+  const w = g.measureText(text).width;
+  if (w > room) g.font = font((size * room) / w, weight);
+  g.fillText(text, x, y);
+}
+export function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void { g.beginPath(); g.roundRect(x, y, w, h, r); }
+/** An arrow around a point, `r` from the middle to its tip. */
+export function arrow(g: CanvasRenderingContext2D, x: number, y: number, r: number, way: Way): void {
+  g.save();
+  g.translate(x, y);
+  g.rotate([Math.PI, 0, -Math.PI / 2, Math.PI / 2][WAYS.indexOf(way)]);
+  g.beginPath();
+  for (const [a, b] of [[1, 0], [0.12, -0.86], [0.12, -0.34], [-0.92, -0.34], [-0.92, 0.34], [0.12, 0.34], [0.12, 0.86]]) g.lineTo(a * r, b * r);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+/** A disc with the arrow, which has to be seen from far away. */
+function sign(g: CanvasRenderingContext2D, x: number, y: number, r: number, way: Way, dark: string): void {
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.fillStyle = dark; arrow(g, x, y, r * 0.74, way);
+}
+
+function paint(g: CanvasRenderingContext2D, n: Note, step: number, w: number, h: number): void {
+  const way = n.ways[step] ?? n.ways[0], u = h / 100, [body, dark] = HUE[way];
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (n.kind === 'letter') {
+    // An envelope: no arrow, and a hand's breadth of red to say so.
+    g.fillStyle = '#fffdf6'; round(g, 0, 0, w, h, 7 * u); g.fill();
+    g.strokeStyle = '#d9cfb8'; g.lineWidth = 2.5 * u; round(g, 1.2 * u, 1.2 * u, w - 2.4 * u, h - 2.4 * u, 6 * u); g.stroke();
+    g.beginPath(); g.moveTo(3 * u, 5 * u); g.lineTo(w / 2, 40 * u); g.lineTo(w - 3 * u, 5 * u); g.stroke();
+    g.fillStyle = '#e0374a'; g.beginPath(); g.arc(w / 2, 36 * u, 13 * u, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(w / 2, 43 * u); g.bezierCurveTo(w / 2 - 15 * u, 33 * u, w / 2 - 6 * u, 25 * u, w / 2, 32 * u); g.bezierCurveTo(w / 2 + 6 * u, 25 * u, w / 2 + 15 * u, 33 * u, w / 2, 43 * u); g.fill();
+    g.fillStyle = INK; write(g, T.letters[n.text], w / 2, 63 * u, w * 0.86, 15 * u, 700);
+    g.fillStyle = '#e0374a'; round(g, w * 0.2, 75 * u, w * 0.6, 17 * u, 8.5 * u); g.fill();
+    g.fillStyle = '#fff'; write(g, T.dont, w / 2, 84 * u, w * 0.54, 12 * u);
+    return;
+  }
+  if (n.kind === 'gift') {
+    g.fillStyle = '#ffc21f'; round(g, 0, 0, w, h, 9 * u); g.fill();
+    g.fillStyle = '#ffdf78'; g.fillRect(w * 0.44, 0, w * 0.12, h); g.fillRect(0, h * 0.42, w, h * 0.16);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, 27 * u, 0, 7); g.fill();
+    g.fillStyle = '#8a5200'; for (const q of WAYS) { const [x, y] = [[-1, 0], [1, 0], [0, -1], [0, 1]][WAYS.indexOf(q)]; arrow(g, w / 2 + x * 15 * u, h / 2 + y * 15 * u, 9 * u, q); }
+    g.fillStyle = '#5b3500'; write(g, T.gift, w / 2, 88 * u, w * 0.9, 14 * u);
+    return;
+  }
+  const boss = n.kind === 'boss', left = n.ways.length - step;
+  // A thick one shows what is under it, in the colour of what comes next.
+  if (n.kind === 'thick' && left > 1) { g.fillStyle = HUE[n.ways[step + 1]][0]; round(g, 5 * u, 6 * u, w - 5 * u, h - 6 * u, 7 * u); g.fill(); w -= 5 * u; h -= 6 * u; }
+  g.fillStyle = body; round(g, 0, 0, w, h, 7 * u); g.fill();
+  g.save(); g.clip();
+  // Rays, as on every cheap banner.
+  g.globalAlpha = 0.16; g.fillStyle = '#fff';
+  for (let i = 0; i < 12; i += 2) { const a = (i / 12) * Math.PI * 2 + 0.2, b = a + Math.PI / 6; g.beginPath(); g.moveTo(w / 2, h * 0.56); g.lineTo(w / 2 + Math.cos(a) * w, h * 0.56 + Math.sin(a) * w); g.lineTo(w / 2 + Math.cos(b) * w, h * 0.56 + Math.sin(b) * w); g.fill(); }
+  g.globalAlpha = 1;
+  g.fillStyle = dark; g.fillRect(0, 0, w, 12 * u);
+  g.restore();
+  g.fillStyle = '#fff';
+  g.textAlign = 'left'; write(g, T.ad, 5 * u, 6.5 * u, w * 0.4, 7.5 * u, 800);
+  g.textAlign = 'right'; write(g, boss ? `${T.skip} (${left})` : '✕', w - 5 * u, 6.5 * u, w * 0.4, 8 * u, 800);
+  g.textAlign = 'center'; write(g, boss ? T.full : T.ads[n.text], w / 2, 24 * u, w * 0.9, 16 * u);
+  sign(g, w / 2, 62 * u, 30 * u, way, dark);
+}
+
+/** Keeps every picture until the size changes. */
+export class Art {
+  private all = new Map<string, HTMLCanvasElement>();
+  private size = 0;
+  /** The picture of a banner with so many cuts done, `w` pixels wide on the canvas. */
+  of(n: Note, step: number, w: number, h: number): HTMLCanvasElement {
+    if (Math.abs(this.size - w) > 1) { this.all.clear(); this.size = w; }
+    const key = n.kind === 'letter' || n.kind === 'gift' ? n.kind + n.text : `${n.kind}${n.text}${n.ways[step]}${n.ways[step + 1] ?? ''}${n.kind === 'boss' ? step : ''}`;
+    let c = this.all.get(key);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = Math.ceil(w); c.height = Math.ceil(h);
+      paint(c.getContext('2d')!, n, step, c.width, c.height);
+      if (this.all.size > 90) this.all.clear();
+      this.all.set(key, c);
+    }
+    return c;
+  }
+}

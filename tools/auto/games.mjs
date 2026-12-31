@@ -231,6 +231,16 @@ export const GAMES = [
     },
   },
   {
+    id: 'slash', name: '切横幅', coins: 'all',
+    jobs: (long) => [{ key: 'all', script: 'games/slash/tools/balance', n: long ? 400 : 100, lot: 50, args: (n) => [n] }],
+    judge({ all }, c) {
+      const cell = (k) => all.cells[k];
+      for (const [k, name, want] of [['easy average', '轻松难度，普通玩家通关', [0.8, 1]], ['normal average', '普通难度，普通玩家通关', [0.3, 0.8]], ['normal good', '普通难度，熟练玩家通关', [0.8, 1]], ['hard average', '困难难度，普通玩家通关', [0, 0.3]], ['hard good', '困难难度，熟练玩家通关', [0.6, 1]]]) { const q = cell(k); c.rate(name, q.won, q.n, want); }
+      for (const [k, name] of [['easy wild', '轻松难度，乱挥通关'], ['easy still', '轻松难度，站着不动通关']]) { const q = cell(k); c.rate(name, q.won, q.n, [0, 0.05]); }
+      const q = cell('normal good'); if (q.won) c.fact('普通难度通关用时', `${mins(q.wonSecs, q.won)} 分钟`);
+    },
+  },
+  {
     id: 'slide', name: '滑动验证', coins: 'all',
     jobs: (long) => ['normal', 'easy', 'hard', 'ways', 'arms', ...(long ? ['ups'] : [])].map((k) => ({ key: k, script: 'games/slide/tools/balance', n: long ? 96 : 24, lot: 12, args: (n) => [n, k] })),
     judge(r, c) {

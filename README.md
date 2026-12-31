@@ -220,6 +220,7 @@ dist/           全部构建结果，一款一个文件夹
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
+| 切横幅 | [`games/slash/`](games/slash/README.md) | 手机当刀的体感游戏，试玩中，还没进大厅 |
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
