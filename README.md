@@ -157,6 +157,7 @@ bun lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
 bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；不写代号跑全部，先跑 bun build.mjs --all
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
+bun test/sideways.mjs     # 手机横屏：每款的开始页、选人页、对局和暂停都放得下，先构建
 bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
@@ -222,7 +223,7 @@ dist/           全部构建结果，一款一个文件夹
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
-| 补丁日 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
+| 加载更多 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
@@ -256,6 +257,7 @@ dist/           全部构建结果，一款一个文件夹
 
 - 提示跟着玩家手上的东西换：手机上不出现键名和“点鼠标”，手柄显示自己的键名，五种语言都写。
 - 手机：横屏竖屏都不能有按钮重叠、出界或小于 42 像素；两个拇指的操作用引擎的 `Thumbs`；页面避开刘海（`viewport-fit=cover` 和 `safe-area-inset`）。触摸要在 `document.body` 上监听，只监听 window 时 iPhone 在框架里收不到。
+- 手机横过来（高 360 左右）：要选的、要点的都在一屏里，不用往下滑，只有长说明和长列表可以滑。改了页面跑 `bun test/sideways.mjs <代号>`，先构建那款；不写代号查全部，`WIDE=640 HIGH=320` 换尺寸，`PICS=<文件夹>` 留截图。
 - 手柄：见下一节。
 - 键盘：靠光标摆放的游戏，方向键移动格子、回车放下或拿起（“守住首页”“全员上线”是样例）。射击和瞄准可以用鼠标。
 - 每款的测试都要有触屏、手柄和键盘三部分。真手机和真手柄这里测不了，合并时写明。
