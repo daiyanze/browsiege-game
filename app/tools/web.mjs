@@ -45,10 +45,12 @@ export async function makeSite({ level, make }) {
     if (!make[id]) throw new Error(`app/games.json: nobody makes ${id}`);
     await make[id]();
     cpSync(`dist/${id}/${id}.js`, `${out}/${id}.js`);
+    if (existsSync(`dist/${id}/heroes`)) cpSync(`dist/${id}/heroes`, `${out}/heroes`, { recursive: true });
   }
   await build({ ...common, entryPoints: ['games/city/src/web.ts'], outfile: `${out}/game.js` });
   for (const d of ['noto.woff2', 'play']) cpSync(`games/city/web/${d}`, `${out}/${d}`, { recursive: true });
   cpSync('app/web/fonts', `${out}/fonts`, { recursive: true });
+  cpSync('lobby/fonts/smiley.woff2', `${out}/fonts/smiley.woff2`);
   await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts', 'app/src/pads.ts', 'app/src/desk.ts'], outdir: out, define: { APP: JSON.stringify({ version }) } });
 
   // The name of the page is the key of its results, so it is the same in every language.
