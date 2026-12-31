@@ -458,7 +458,10 @@ if (part('together') && from === 'app') {
   await b.waitForSelector('#room:not([hidden])'); await ready(b); await ready(a);
   check('computer and phone: both are in one room', await a.waitForFunction(() => document.querySelectorAll('#heads span').length === 2).then(() => true, () => false), await heads(a));
   const deep = (p) => p.evaluate(() => window.__hall.where('exit')[1]);
-  check('and the halls are not the same', (await deep(a)) !== (await deep(b)), `${await deep(a)} ${await deep(b)}`);
+  check('and the hall is the same', (await deep(a)) === (await deep(b)), `${await deep(a)} ${await deep(b)}`);
+  // The apps up to 0.22 have a hall that is 58.5 deep, with what stands along the promenade at these depths.
+  const { here, AISLE, D, MID } = await import('./src/hall/plan.ts'), SHORT = 58.5;
+  check('who is in the shorter hall of an older app is put where that is here', D !== SHORT && [27, 37, 47.5].every((z, n) => Math.abs(here(MID + 4, z, SHORT).z - AISLE[n]) < 1.5) && Math.abs(here(MID, SHORT - 2, SHORT).z - (D - 2)) < 1, JSON.stringify([D, AISLE, [27, 37, 47.5].map((z) => here(MID + 4, z, SHORT).z), here(MID, SHORT - 2, SHORT).z]));
   /** Whether the friend whom `p` sees is at that place in the hall of `p`, or on a seat of it. */
   const seen = async (p, id, sat) => { await p.bringToFront(); return p.waitForFunction(([i, s]) => { const h = window.__hall, f = [...h.friends.values()][0]; if (!f) return false; const [x, z] = h.where(i); return s ? h.sits(f) > 0 && Math.hypot(f.x - x, f.z - z) < 5 : Math.hypot(f.x - x, f.z - z) < 1; }, [id, sat], { timeout: 8000 }).then(() => true, () => false); };
   const spots = (p) => p.evaluate(() => JSON.stringify([...window.__hall.friends.values()].map((f) => [f.x, f.z])));
@@ -468,9 +471,9 @@ if (part('together') && from === 'app') {
     check(`${says} on a stool of the bar`, await seen(to, 'bar', true), await spots(to));
     await from.evaluate(() => { window.__hall.rise(); window.__hall.stand('exit'); });
   }
-  // A game that the app does not have.
+  // One plays, the other does not.
   await a.bringToFront(); await a.evaluate(() => { location.hash = 'hearts'; }); await a.waitForTimeout(1500); await b.bringToFront(); await b.waitForTimeout(500);
-  check('who plays what the phone does not have stays in the room there', (await heads(b)) === 'P1 Ann | P2 Bob', await heads(b));
+  check('who plays something stays in the room for the other', (await heads(b)) === 'P1 Ann (playing Unlike) | P2 Bob', await heads(b));
   await a.bringToFront(); await a.evaluate(() => document.getElementById('out').click()); await a.waitForTimeout(500);
   for (const p of [a, b]) { await p.bringToFront(); await p.evaluate(() => { location.hash = 'hoops'; }); await inGame(p, 'hoops'); }
   const inside = (p) => p.frames().find((f) => /games\/hoops/.test(f.url()));
