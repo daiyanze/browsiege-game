@@ -6,15 +6,17 @@ import samples from 'mods:hoops';
 import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Rng, Thumbs, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
-import { HEROES, HERO_OF, HZ, ROLES, type HeroId } from './data';
-import { Stage, TEAMS, load, picture } from './render';
-import { Sim, beyond, idle, lineup, type Input } from './sim';
+import { CUPS, enter, foeOf, report, resumed, squad, toGo, type Run } from './cups';
+import { GROUNDS, HEROES, HERO_OF, HZ, LENGTHS, ROLES, SIZES, type Ground, type HeroId, type Size } from './data';
+import { Stage, TEAMS, load, picture, portrait, type Look } from './render';
+import { Sim, beyond, idle, isDunk, lineup, type Input } from './sim';
+import { MOST, SKILLS, allowed, type SkillId } from './skills';
 import { sound } from './sound';
-import { STATS, T, type Now } from './words';
+import { SKILL, STATS, T, nameOf, type Now } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as wage from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
-import { LEVELS, online, type Opts } from './online';
+import { LEVELS, online, type Opts, type Pick } from './online';
 import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -22,13 +24,22 @@ const stage = new Stage($<HTMLCanvasElement>('stage'));
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let hero: HeroId = 'badger';
 let level = 1;
+/** What a single game is like, and from where it is seen when there is a choice. */
+let size: Size = 3, ground: Ground = 'half', minutes: number = 4, look: Look = 'front';
+/** The skills each animal was given; the others have those that suit them. */
+let kits: Partial<Record<HeroId, SkillId[]>> = {};
+const TABS = ['hero', 'skill', 'match', 'cup'] as const;
+let tab: (typeof TABS)[number] = 'hero';
+/** Whether the button starts a cup, the cup one looks at, those that have begun, and the one that is being played. */
+let cupped = false, cup = 0, runs: (Run | null)[] = CUPS.map(() => null), playing: Run | null = null;
+const skillsOf = (h: HeroId): SkillId[] => allowed(h, kits[h]);
 const pay = new Pay();
 let sim: Sim;
 let me = 0;
 let endIn = 0;
 let last: Input = idle();
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<HeroId, Opts>({ game: online, sides: true, begin: together, back: () => show('title') });
+const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => show('title') });
 let live: Live<Sim, Input> | null = null;
 const own = () => sim.s.players[me].team;
 
@@ -46,6 +57,14 @@ const old = kept('hoops');
 if (HEROES.includes(old.hero as HeroId)) hero = old.hero as HeroId;
 if (LEVELS[old.level as number]) level = old.level as number;
 if (SETS[old.set as number]) set = old.set as number;
+if (SIZES.includes(old.size as Size)) size = old.size as Size;
+if (GROUNDS.includes(old.ground as Ground)) ground = old.ground as Ground;
+if (LENGTHS.includes(old.minutes as 4)) minutes = old.minutes as number;
+if (old.look === 'side') look = 'side';
+if (old.kits && typeof old.kits === 'object') kits = old.kits as typeof kits;
+if (CUPS[old.cup as number]) cup = old.cup as number;
+if (Array.isArray(old.runs)) runs = CUPS.map((_, i) => { const r = resumed((old.runs as unknown[])[i]); return r?.cup === i ? r : null; });
+cupped = old.cupped === true && !party;
 /** The buttons lie as the keys of the original do. */
 const FACES = { shoot: 'east', pass: 'south', move: 'west', guard: 'north' } as const;
 const pad = new Pad<Button>({ east: 'shoot', south: 'pass', west: 'move', north: 'guard', r2: 'move', l2: 'guard' }, () => mode === 'play', (lost) => {
@@ -55,7 +74,7 @@ const pad = new Pad<Button>({ east: 'shoot', south: 'pass', west: 'move', north:
   nameKeys();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); else if (mode === 'title' && tab !== 'hero') turnTo('hero'); });
 /** What the buttons of a gamepad mean outside of the game. */
 function command(dt: number): void {
   pad.read();
@@ -63,7 +82,8 @@ function command(dt: number): void {
   else if (pad.pressed('view')) hush();
   else menu.read(dt);
 }
-const save = () => keep('hoops', { hero, level, set });
+const kept2 = () => ({ hero, level, set, size, ground, minutes, look, kits, cup, runs, cupped });
+const save = () => keep('hoops', kept2());
 
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -80,7 +100,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') hush();
 });
 const pressed = (on: (b: Button) => boolean) => ({ shoot: on('shoot'), pass: on('pass'), move: on('move'), guard: on('guard') });
-function read(): Input {
+/** What somebody does, in the directions of the rules, however the court is turned. */
+const read = (): Input => stage.steer(raw());
+function raw(): Input {
   if (touch) {
     const now = thumbs.take();
     const i: Input = { ...idle(), ...pressed((b) => now.has(b)) };
@@ -113,11 +135,12 @@ function show(next: typeof mode): void {
   for (const k of keys) k.clear();
   pad.clear();
   thumbs.clear();
+  if (next === 'title') lists();
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
 function pause(): void { show('pause'); $('on').focus(); }
 /** A round with friends begins on every device at once. */
-function together(deal: Deal<HeroId, Opts>): void {
+function together(deal: Deal<Pick, Opts>): void {
   live = party!.playLive(online, () => (last = mode === 'play' ? read() : idle()), (events) => { sim.events = events; tell(); });
   ({ sim, mine: me } = live);
   pay.begin(EFFORTS[online.opts(deal.opts).level]);
@@ -127,37 +150,121 @@ function together(deal: Deal<HeroId, Opts>): void {
 function start(): void {
   sound.wake();
   save();
-  if (party) return party.ready(hero, { level, versus: false });
-  const seed = (Math.random() * 2 ** 31) | 0;
-  const teams = lineup(hero, new Rng(seed));
+  playing = null;
+  if (party) return party.ready({ hero, skills: skillsOf(hero) }, { level, versus: false, size, ground, minutes });
+  if (cupped) return startCup();
+  const seed = (Math.random() * 2 ** 31) | 0, teams = lineup(hero, new Rng(seed), size);
   me = teams[0].indexOf(hero);
-  sim = new Sim(seed, teams, [me], LEVELS[level]);
+  sim = new Sim(seed, teams, [me], LEVELS[level], { ground, minutes, kits: teams[0].map((h) => (h === hero ? skillsOf(h) : undefined)) });
   pay.begin(EFFORTS[level]);
   fresh();
 }
+/** The next game of the cup, or its first. */
+function startCup(): void {
+  let run = runs[cup];
+  if (!run || run.end) run = runs[cup] = enter(cup, hero, minutes, (Math.random() * 2 ** 30) | 0);
+  // One may come with another animal to the next game, as long as it is not in the team already.
+  if (!run.mates.includes(hero)) run.hero = hero;
+  playing = run;
+  const { size: n, ground: on, foes } = CUPS[cup], rng = new Rng(run.seed + run.past.length), own = lineup(run.hero, rng, n, run.mates)[0], foe = squad(run, foeOf(run)), shift = (level - 1) * 0.22;
+  me = own.indexOf(run.hero);
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [own, foe], [me], [0.65, Math.max(0.05, Math.min(1, foes[run.past.length] + shift))], { ground: on, minutes: run.minutes, kits: own.map((h) => (h === run.hero ? skillsOf(h) : undefined)) });
+  pay.begin(EFFORTS[level]);
+  save();
+  fresh();
+}
 function fresh(): void {
+  stage.set(sim.s.ground === 'full', look);
   stage.reset();
   loop.reset();
   endIn = 0;
   go();
 }
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
+/** The animal beside the lists: it stands there and bounces the ball. */
+let model: Sim;
 function choose(h: HeroId): void {
   hero = h;
+  model = new Sim(1, lineup(h, new Rng(1)));
+  Object.assign(model.s.players[0], { hero: h, role: HERO_OF[h].role, dribble: 1, hand: 1, face: 0 });
+  model.s.phase = 'live'; model.s.ball.held = 0;
   for (const b of document.querySelectorAll<HTMLElement>('#heroes button')) b.setAttribute('aria-pressed', String(b.dataset.hero === h));
-  const { role, stats } = HERO_OF[h];
-  $('name').textContent = T.heroes[h][0];
+  const { role, stats } = HERO_OF[h], best = [...STATS].sort((a, b) => stats[b] - stats[a]);
+  $('name').textContent = nameOf(h);
   $('role').textContent = `${T.roles[role][0]} ${role}`;
-  $('about').textContent = T.heroes[h][1];
+  $('about').textContent = T.best2(T.stats[best[0]], T.stats[best[1]]);
   $('job').textContent = T.roles[role][1];
   $('stats').replaceChildren(...STATS.map((k) => {
-    const d = document.createElement('div');
-    const n = document.createElement('span');
-    const bar = document.createElement('i');
-    n.textContent = T.stats[k];
+    const d = el('div'), bar = el('i');
     bar.style.setProperty('--v', `${stats[k] * 10}%`);
-    d.append(n, bar);
+    d.append(el('span', T.stats[k]), bar);
     return d;
   }));
+  equip();
+}
+/** The eight skills of the position, and which of them are taken along. */
+function equip(): void {
+  const mine = skillsOf(hero);
+  $('n-skills').textContent = T.skills(mine.length);
+  $('kit').replaceChildren(...mine.map((s) => el('span', SKILL[s][0])));
+  $('skills').replaceChildren(...SKILLS[HERO_OF[hero].role].map((s) => {
+    const b = el('button'), on = mine.includes(s);
+    b.dataset.skill = s;
+    b.setAttribute('aria-pressed', String(on));
+    b.toggleAttribute('data-full', !on && mine.length >= MOST);
+    b.append(el('b', SKILL[s][0]), el('span', SKILL[s][1]));
+    b.addEventListener('click', () => {
+      const now = skillsOf(hero);
+      if (!now.includes(s) && now.length >= MOST) { sound.play('no'); return; }
+      sound.play('pick');
+      kits[hero] = now.includes(s) ? now.filter((x) => x !== s) : [...now, s];
+      save();
+      equip();
+      document.querySelector<HTMLElement>(`[data-skill=${s}]`)?.focus();
+    });
+    return b;
+  }));
+}
+/** A row of buttons of which one is down. */
+function row<V>(id: string, values: readonly V[], name: (v: V) => string, now: () => V, pick: (v: V) => void): () => void {
+  const all = values.map((v) => { const b = el('button', name(v)); b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pick(v); save(); lists(); }); return b; });
+  $(id).replaceChildren(...all);
+  return () => all.forEach((b, i) => b.setAttribute('aria-pressed', String(values[i] === now())));
+}
+const teamName = (n: number): string => (n ? T.teams[n - 1] : T.own);
+let rows: (() => void)[] = [];
+function turnTo(t: typeof tab): void {
+  tab = t;
+  if (t === 'match') cupped = false; else if (t === 'cup') cupped = true;
+  lists();
+  (document.querySelector(`#tabs [data-tab=${t}]`) as HTMLElement).focus();
+}
+/** Brings the tabs, the settings and the cup up to date. */
+function lists(): void {
+  for (const t of TABS) { $(`p-${t}`).hidden = t !== tab; document.querySelector(`#tabs [data-tab=${t}]`)!.setAttribute('aria-pressed', String(t === tab)); }
+  rows.forEach((f) => f());
+  $('look').classList.toggle('off', ground === 'full');
+  $('wide').hidden = ground !== 'full';
+  const c = CUPS[cup], run = runs[cup], open = run && !run.end ? run : null;
+  $('sum').textContent = cupped ? (open ? T.cup.next(T.rounds[2 - toGo(open)], teamName(foeOf(open))) : `${T.cups[cup]} · ${T.size(c.size)} · ${T.levels[level]}`) : [T.size(size), T.grounds[ground], T.minutes(minutes), T.levels[level]].join(' · ');
+  $('start').textContent = !cupped ? T.play : open ? (open.past.length ? T.cup.on : T.play) : T.cup.begin;
+  $('cup-info').textContent = [T.size(c.size), T.grounds[c.ground], T.cup.teams(c.teams)].join(' · ');
+  $('anew').hidden = !open;
+  // Before it begins: how many games there are, with nobody's name in them.
+  $('tree').replaceChildren(...tree(run ?? { ...enter(cup, hero, minutes, 1), alive: Array.from({ length: c.teams }, (_, i) => (i ? -1 : 0)) }));
+}
+/** The games of a cup, a column for each round. */
+function tree(run: Run): HTMLElement[] {
+  const n = Math.log2(CUPS[run.cup].teams);
+  return Array.from({ length: n }, (_, i) => {
+    const col = el('div'), games = run.past[i] ?? (i === run.past.length && !run.end ? run.alive.flatMap((a, k) => (k % 2 ? [] : [{ a, b: run.alive[k + 1], x: -1, y: -1 }])) : Array.from({ length: 2 ** (n - 1 - i) }, () => null));
+    col.append(el('h4', T.rounds[3 - n + i]), ...games.map((g) => {
+      const d = el('div');
+      for (const [team, own, other] of g ? [[g.a, g.x, g.y], [g.b, g.y, g.x]] : [[-1, -1, -1], [-1, -1, -1]]) { const p = el('p', '', team === 0 ? 'mine' : own < other ? 'gone' : ''); p.append(el('span', team < 0 ? '…' : teamName(team)), el('b', own < 0 ? '' : `${own}`)); d.append(p); }
+      return d;
+    }));
+    return col;
+  });
 }
 function finish(): void {
   live = null;
@@ -167,18 +274,21 @@ function finish(): void {
   const s = sim.s;
   const won = s.winner === team;
   $('done').dataset.end = won ? 'won' : 'lost';
-  $('result').textContent = won ? T.win : T.lose;
+  if (playing) { report(playing, s.score[0], s.score[1]); save(); }
+  $('result').textContent = !playing ? (won ? T.win : T.lose) : playing.end === 'won' ? T.cup.won(T.cups[playing.cup]) : playing.end === 'lost' ? T.cup.lost(T.rounds[2 - toGo(playing) - 1]) : T.win;
+  $('again').textContent = !playing ? T.again : playing.end ? T.cup.again : T.cup.on;
+  $('after').replaceChildren(...(playing ? tree(playing) : []));
   $('final').textContent = `${s.score[0]} : ${s.score[1]}`;
   const value = (p: (typeof s.players)[number]) => p.pts + p.reb * 0.8 + p.ast * 1.2 + p.stl * 1.5 + p.blk * 1.5 - (p.tried - p.made) * 0.4;
   const best = s.players.filter((p) => p.team === s.winner).sort((a, b) => value(b) - value(a))[0];
-  const name = (p: (typeof s.players)[number]) => (p.id === me ? T.you(T.heroes[p.hero][0]) : stage.names.get(p.id) ?? T.heroes[p.hero][0]);
+  const name = (p: (typeof s.players)[number]) => (p.id === me ? T.you(nameOf(p.hero)) : stage.names.get(p.id) ?? nameOf(p.hero));
   $('best').textContent = T.best(name(best));
-  pay.prize(wage.prize(s, me));
+  pay.prize(wage.prize(s, me) + (playing?.end === 'won' ? wage.TROPHY : 0));
   pay.show($('best'));
   const t = document.createElement('table');
-  const row = (cells: string[], tag: 'th' | 'td', cls = '') => { const r = t.insertRow(); r.className = cls; for (const c of cells) { const d = document.createElement(tag); d.textContent = c; r.append(d); } };
-  row(T.table, 'th');
-  for (const p of s.players) row([`${name(p)} ${p.role}`, `${p.pts}`, `${p.reb}`, `${p.ast}`, `${p.stl}`, `${p.blk}`, `${p.made}/${p.tried}`], 'td', `${p.team ? 'red' : 'blue'}${p.id === me ? ' mine' : ''}`);
+  const line = (cells: string[], tag: 'th' | 'td', cls = '') => { const r = t.insertRow(); r.className = cls; for (const c of cells) { const d = document.createElement(tag); d.textContent = c; r.append(d); } };
+  line(T.table, 'th');
+  for (const p of s.players) line([`${name(p)} ${p.role}`, `${p.pts}`, `${p.reb}`, `${p.ast}`, `${p.stl}`, `${p.blk}`, `${p.made}/${p.tried}`], 'td', `${p.team ? 'red' : 'blue'}${p.id === me ? ' mine' : ''}`);
   $('table').replaceChildren(t);
   sound.play(won ? 'won' : 'lost');
   show('done');
@@ -200,9 +310,9 @@ function tell(): void {
       }
       case 'score': {
         sound.play('net');
-        sound.play(e.kind === 'dunk' ? 'dunk' : p!.team === own() ? 'point' : 'against', e.kind === 'dunk' ? 1 : 0.8);
-        stage.scored(p!.team, e.kind === 'dunk');
-        stage.say(e.kind === 'dunk' ? T.dunk : e.pts === 3 ? T.three : `+${e.pts}`, 1.1, p!.team ? '#ffc2c7' : '#cfe3ff');
+        sound.play(isDunk(e.kind) ? 'dunk' : p!.team === own() ? 'point' : 'against', isDunk(e.kind) ? 1 : 0.8);
+        stage.scored(sim, p!.team, isDunk(e.kind));
+        stage.say(e.kind === 'alley' || e.kind === 'putback' ? `${T.kinds[e.kind]}!` : isDunk(e.kind) ? T.dunk : e.pts === 3 ? T.three : `+${e.pts}`, 1.1, p!.team ? '#ffc2c7' : '#cfe3ff');
         if (e.helper >= 0) stage.word(s.players[e.helper], T.assist, '#ffffff');
         break;
       }
@@ -214,8 +324,11 @@ function tell(): void {
       case 'rebound': case 'grab': case 'catch': sound.play('catch', loud); break;
       case 'pass': sound.play('pass', loud); break;
       case 'leap': if (mine) sound.play('leap'); break;
-      case 'drive': sound.play('drive', loud); stage.dust(p!.x, p!.y, 0.05, 6, '#cbb98f', 1.2); break;
+      case 'drive': if (mine) stage.word(p!, T.moves[e.how]); sound.play('drive', loud); stage.dust(p!.x, p!.y, 0.05, 6, '#cbb98f', 1.2); break;
       case 'bump': sound.play('bump', 0.7); stage.dust(p!.x, p!.y, 1, 5, '#ffffff', 1); break;
+      case 'dive': sound.play('drive', loud); stage.dust(p!.x, p!.y, 0.05, 8, '#cbb98f', 1.6); break;
+      case 'fall': sound.play('bump', 0.8); stage.dust(p!.x, p!.y, 0.05, 8, '#cbb98f', 1.4); break;
+      case 'skill': skillShown(e.id, e.skill); break;
       case 'fooled': stage.word(p!, T.huh, '#ffe08a'); break;
       case 'call': if (mine) { sound.play('call'); stage.word(p!, T.call); } break;
       case 'uncleared': if (mine) { sound.play('no'); stage.word(p!, T.uncleared, '#ffe08a'); } break;
@@ -229,6 +342,16 @@ function tell(): void {
       case 'over': endIn = 1.4; break;
     }
   }
+}
+
+/** What a skill is called, over whoever used it: always for one's own, for the others not all the time. */
+const told = new Map<number, number>();
+function skillShown(id: number, skill: SkillId): void {
+  const t = sim.s.tick, last = told.get(id) ?? -999;
+  if (t - last < (id === me ? 40 : 240) && t >= last) return;
+  told.set(id, t);
+  stage.skill(sim.s.players[id], SKILL[skill][0]);
+  if (id === me) sound.play('call', 0.6);
 }
 
 /** What is around the picture: the score, the clocks and what the buttons do right now. */
@@ -255,7 +378,7 @@ function around(): void {
   put('n-red', `${s.score[1]}`);
   put('clock', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
   const c = Math.ceil(s.clock / HZ);
-  put('shot', s.phase === 'tip' ? '20' : `${c}`);
+  put('shot', `${c}`);
   $('shot').classList.toggle('hot', c <= 5 && s.phase === 'live');
   const n = now();
   const box = n !== 'air' || ['PF', 'C'].includes(s.players[me].role);
@@ -269,13 +392,16 @@ function around(): void {
   });
   const p = s.players[me];
   const t = T.tips;
-  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(p) ? t.open(touch ? $('b-shoot').textContent! : cap(0)) : t.near) : n === 'mate' ? t.mate : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
+  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(sim.local(p.team, p)) ? t.open(touch ? $('b-shoot').textContent! : cap(0)) : t.near) : n === 'mate' ? t.mate : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
 }
 
 /** Set while the game is filmed: then the computer plays for the player too. */
 let filmed = false;
+const body = $<HTMLCanvasElement>('body').getContext('2d')!;
+let clock = 0;
 function frame(dt: number): void {
   command(dt);
+  if (mode === 'title' && model) { clock += dt * 60; portrait(body, model, 0.5 + Math.sin(clock * 0.012) * 0.7, clock); }
   if (mode !== 'play' && mode !== 'done' && !live) return;
   let between = 1;
   // With friends the game goes on while one looks at the pause page.
@@ -304,10 +430,12 @@ const loop = new Loop(frame, HZ);
 
 /** Puts the words of this language into the page. */
 function speak(): void {
-  for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title'];
+  for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
+  for (const e of document.querySelectorAll<HTMLElement>('[data-set]')) e.textContent = T.set[e.dataset.set as 'size'];
+  $('anew').textContent = T.cup.fresh;
+  $('wide').textContent = T.wideOnly;
   $('hold').setAttribute('aria-label', T.paused);
   for (const b of document.querySelectorAll('.mute')) b.textContent = sound.muted ? T.soundOn : T.soundOff;
-  [...$('levels').children].forEach((b, i) => { b.textContent = T.levels[i]; });
   const cell = (tag: string, text: string, cls = '') => { const d = document.createElement(tag); d.textContent = text; d.className = cls; return d; };
   $('how').replaceChildren(cell('span', ''), ...T.when.map((w) => cell('b', w)), ...PARTS.flatMap((b, i) => {
     const key = cell('kbd', '', 'kb');
@@ -328,31 +456,34 @@ document.body.addEventListener('touchstart', () => {}, { passive: false });
 speak();
 void load().then(() => {
   $('heroes').replaceChildren(...ROLES.map((r) => {
-    const d = document.createElement('div');
-    const n = document.createElement('p');
-    n.textContent = T.roles[r][0];
-    const small = document.createElement('small');
-    small.textContent = r;
-    n.append(small);
+    const d = el('div'), n = el('p', T.roles[r][0]);
+    n.append(el('small', r));
     d.append(n, ...HEROES.filter((h) => HERO_OF[h].role === r).map((h) => {
-      const b = document.createElement('button');
+      const b = el('button');
       b.dataset.hero = h;
-      const i = picture(h).cloneNode() as HTMLImageElement;
-      i.alt = '';
-      const w = document.createElement('b');
-      w.textContent = T.heroes[h][0];
-      b.append(i, w);
-      b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); });
+      b.setAttribute('aria-label', nameOf(h));
+      b.title = nameOf(h);
+      b.append(picture(h));
+      b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); save(); });
       b.addEventListener('dblclick', start);
       return b;
     }));
     return d;
   }));
+  rows = [
+    row('grounds', GROUNDS, (g) => T.grounds[g], () => ground, (g) => { ground = g; }),
+    row('sizes', SIZES, T.size, () => size, (n) => { size = n; }),
+    row('minutes', LENGTHS, T.minutes, () => minutes as 4, (n) => { minutes = n; }),
+    row('levels', [0, 1, 2], (n) => T.levels[n], () => level, (n) => { level = n; }),
+    row('looks', ['front', 'side'] as const, (l) => T.looks[l], () => (ground === 'full' ? 'side' : look), (l) => { look = l; }),
+    row('cups', CUPS.map((_, i) => i), (i) => T.cups[i], () => cup, (i) => { cup = i; }),
+  ];
+  $('tabs').replaceChildren(...TABS.map((t) => { const b = el('button', T.tabs[t]); b.dataset.tab = t; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); turnTo(t); }); return b; }));
+  // With friends it is always a single game.
+  if (party) (document.querySelector('[data-tab=cup]') as HTMLElement).hidden = true;
+  $('anew').addEventListener('click', () => { runs[cup] = null; save(); lists(); });
   choose(hero);
-  const levels = [...$('levels').children] as HTMLElement[];
-  const pickLevel = (n: number) => { level = n; levels.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); };
-  levels.forEach((b, i) => b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pickLevel(i); }));
-  pickLevel(level);
+  lists();
   for (const b of document.querySelectorAll('.keyset')) b.addEventListener('click', () => { set = 1 - set; save(); nameKeys(); });
   nameKeys();
   $('start').addEventListener('click', start);
@@ -361,7 +492,7 @@ void load().then(() => {
   $('hold').addEventListener('click', pause);
   for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => { sound.wake(); hush(); });
   setTouch(touch);
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; party?.done(); show('title'); });
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; playing = null; party?.done(); show('title'); });
   addEventListener('resize', () => stage.fit());
   addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
@@ -369,7 +500,7 @@ void load().then(() => {
   Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, get live() { return live; }, party, stage, film() { filmed = true; loop.stop(); }, frame } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'hoops', samples, mod, party, loop, sound, keys: ['hoops'], set: () => ({ hoops: { hero, level, set } }) });
+  mods({ id: 'hoops', samples, mod, party, loop, sound, keys: ['hoops'], set: () => ({ hoops: kept2() }) });
   fitted('title');
   loop.start();
 });

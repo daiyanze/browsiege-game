@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>弹窗篮球：半场 3 对 3</title>
-<meta name="claude:search" content="弹窗篮球是一款半场 3 对 3 的街头篮球小游戏。选一个像素动物，按控卫、分卫、小前锋、大前锋、中锋分工，和两个电脑队友一起打电脑。电脑用键盘，手机横过来用触屏，有三档难度和 10 个角色。">
+<title>弹窗篮球：2 对 2 到 4 对 4</title>
+<meta name="claude:search" content="弹窗篮球是一款像素动物打的街球小游戏。36 个角色按控卫、分卫、小前锋、大前锋、中锋分工，各带三个技能，可以打 2 对 2、3 对 3、4 对 4，半场或全场，单场或杯赛。电脑用键盘或手柄，手机横过来用触屏。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 :root{--ink:#17151f;--deep:#2c2150;--violet:#4a3690;--lane:#7a5bc0;--ball:#ff8a1f;--wood:#f3e7cf;--blue:#1f7bff;--red:#ff2d3f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
@@ -19,34 +19,49 @@ h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
 p{text-wrap:pretty}
 .panel{position:fixed;inset:0;overflow:auto;touch-action:pan-y;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l))}
 /* ---- picking an animal ---- */
-#title{justify-items:stretch;text-align:left;display:grid;align-content:safe center;justify-content:center;grid-template-columns:minmax(0,680px) minmax(0,340px);gap:22px 36px;background:var(--violet)}
-#title header{grid-column:1/3;display:grid;grid-template-columns:1fr auto;align-items:center}#title header p{grid-column:1/3}
-h1{font-size:clamp(40px,9vmin,84px)}
-#title header p{font-size:18px;margin-top:8px}
-#heroes{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
-#heroes div{display:grid;gap:10px;align-content:start;grid-row:span 3;grid-template-rows:subgrid}
-#heroes p{font-weight:800;padding-left:2px}
-#heroes small{margin-left:6px;font-size:14px;font-weight:600;color:#d6caf7}
-#heroes button{display:grid;justify-items:center;padding:8px 0 9px;border-radius:12px;background:var(--wood);color:var(--ink)}
-#heroes button:hover{background:#fff}
-#heroes img{width:116px;height:136px;margin:-18px 0 -4px;image-rendering:pixelated}
-#heroes [aria-pressed=true],#levels [aria-pressed=true]{background:var(--ball);color:var(--ink)}
-#heroes [aria-pressed=true]{box-shadow:0 0 0 4px #fff}
-#card{display:grid;gap:12px;align-content:start}
-#card h3{font-size:30px;font-weight:900;line-height:1.1}
-#card h3 span{margin-left:10px;font-size:17px;font-weight:700;color:#d6caf7}
-#stats{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;font-size:14px}
+#title{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(210px,300px) minmax(0,740px);gap:12px 34px;justify-content:center;align-content:center;background:var(--violet);text-align:left}
+#title{justify-items:stretch}#title header{grid-column:1/3;display:flex;align-items:center;gap:20px}#title header p{flex:1;color:#e6ddfb}
+h1{font-size:clamp(34px,6.4vmin,60px);white-space:nowrap}
+#card{display:grid;gap:8px;align-content:start}
+#body{width:100%;height:min(34vh,300px);object-fit:contain;image-rendering:pixelated;background:radial-gradient(closest-side,#6b52b8,#0000);margin-bottom:-4px}
+#card h3{font-size:28px;font-weight:900;line-height:1.1}
+#card h3 span{margin-left:10px;font-size:16px;font-weight:700;color:#d6caf7}
+#card p{font-size:15px}
+#kit{display:flex;flex-wrap:wrap;gap:6px}#kit span{padding:2px 9px;border-radius:7px;background:var(--deep);color:#ffd23f;font-size:14px;font-weight:700}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:14px}
 #stats div{display:grid;grid-template-columns:2.4em 1fr;align-items:center;gap:8px}
 #stats i{height:8px;border-radius:4px;background:linear-gradient(var(--ball) 0 0) 0/var(--v) 100% no-repeat var(--deep)}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#levels{display:flex;gap:8px;flex:1}
-#levels button{flex:1}
-#levels button,.plain{min-height:44px;padding:0 16px;border-radius:10px;background:var(--deep);font-weight:800}
+#pick{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px}
+#tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+#tabs button,.set button,#cups button,.plain{min-height:44px;padding:4px 14px;border-radius:10px;background:var(--deep);font-weight:800;line-height:1.15}
+[aria-pressed=true]:is(#tabs button,.set button,#cups button,#skills button,#heroes button){background:var(--ball);color:var(--ink)}
+.page{overflow:auto;touch-action:pan-y;padding:3px;margin:-3px;min-height:392px;align-content:start}
+#heroes{display:grid;gap:8px}
+#heroes div{display:grid;grid-template-columns:76px repeat(8,minmax(0,1fr));gap:8px;align-items:center}
+#heroes p{font-weight:800;line-height:1.15}#heroes small{display:block;font-size:13px;font-weight:600;color:#d6caf7}
+#heroes button{display:grid;place-items:center;height:70px;border-radius:10px;background:var(--wood)}
+#heroes button:hover{background:#fff}
+#heroes canvas{image-rendering:pixelated;max-width:92%;height:58px;object-fit:contain}
+#p-skill{display:grid;gap:10px}#p-skill>p{color:#d6caf7;font-weight:700}
+#skills{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#skills button{display:grid;align-content:center;gap:2px;min-height:76px;padding:8px 14px;border-radius:10px;background:var(--deep);text-align:left;font-size:15px;line-height:1.3}
+#skills b{font-size:18px;color:#ffd23f}#skills [aria-pressed=true] b{color:inherit}#skills [data-full]{opacity:.62}
+#p-match,#p-cup{display:grid;gap:14px}
+.set{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;font-weight:800}
+.set>div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.off button{opacity:.55}
+#wide,#cup-info{font-size:15px;color:#d6caf7}
+#cups{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#cups button{min-height:56px}
+.tree{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,190px);gap:16px;font-size:14px}
+.tree>div{display:flex;flex-direction:column;gap:8px}.tree>div>div{margin:auto 0}.tree h4{margin:0;font-size:14px;color:#d6caf7}
+.tree div div{border-radius:8px;overflow:hidden;background:var(--deep)}.tree p{display:flex;justify-content:space-between;gap:8px;padding:3px 10px;font-variant-numeric:tabular-nums}.tree span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tree .gone{opacity:.5}
+#title footer{grid-column:1/3;display:flex;align-items:center;justify-content:flex-end;gap:18px}
+#sum{font-size:17px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
 a.plain{display:grid;place-items:center;color:#fff;text-decoration:none}a.plain:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.keys{display:flex;gap:22px}.row{justify-content:center}#card .row{justify-content:space-between}
+.keys{display:flex;gap:22px}
 .big{min-height:56px;padding:0 40px;border-radius:12px;background:var(--ball);color:var(--ink);font-size:22px;font-weight:900}
 .big:hover{background:#ffa14a}.big:active{translate:0 2px}
-#start{width:100%}
+#start{min-width:240px}
 kbd{display:inline-block;min-width:1.8em;padding:0 7px;border-radius:6px;background:var(--wood);color:var(--ink);font:800 .95em/1.6 inherit;font-family:inherit;text-align:center}
 .keyset{min-height:36px;background:none;font-size:14px;text-decoration:underline;text-underline-offset:3px;text-align:left}
 /* ---- around the court ---- */
@@ -68,7 +83,7 @@ kbd{display:inline-block;min-width:1.8em;padding:0 7px;border-radius:6px;backgro
 /* ---- pause and end ---- */
 #pause,#done{display:grid;align-content:safe center;justify-items:center;gap:18px;background:#2c2150eb}
 h2{font-size:clamp(34px,8vmin,64px)}
-.how{display:grid;grid-template-columns:auto repeat(3,auto);gap:8px 22px;font-size:15px;align-items:center}
+.how{display:grid;max-width:900px;grid-template-columns:auto repeat(3,auto);gap:8px 22px;font-size:15px;align-items:center}
 .how b{color:#ffc48a}
 #final{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
 #table{max-width:100%;overflow:auto}
@@ -96,39 +111,54 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 .touch #hold{top:calc(2px + var(--t))}
 .touch #tip{bottom:calc(6px + var(--b));font-size:13px}
 .turn{display:none}
-@media(max-height:760px) and (min-width:900px){#title{gap:14px 36px}#heroes img{width:87px;height:102px;margin-top:-14px}h1{font-size:48px}}
-@media(max-width:899px) and (min-height:501px){#title{grid-template-columns:minmax(0,680px)}#title header{grid-column:1}}
+@media(max-height:700px) and (min-width:760px){.page{min-height:0}#heroes button{height:54px}#heroes canvas{height:46px}#skills button{min-height:62px;padding:5px 12px}#skills{gap:6px}}
+@media(max-width:899px) and (min-width:621px) and (min-height:501px){#title{grid-template-columns:200px minmax(0,1fr);gap:10px 20px}#heroes div{grid-template-columns:62px repeat(8,minmax(0,1fr));gap:5px}#heroes button{height:52px}#heroes canvas{height:42px}#title header p{display:none}}
 /* A phone lying down. */
 @media(orientation:landscape) and (max-height:500px){
-#title{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto;gap:6px 20px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}
-#title header{grid-column:1}#title header p{display:none}h1{font-size:28px}
-#heroes{gap:6px}#heroes div{gap:6px}#heroes p{font-size:13px}#heroes small{display:none}#heroes button{padding:3px 0 4px}#heroes img{width:58px;height:68px;margin:0}#heroes b{font-size:13px;line-height:1.2}
-#card{grid-column:2;grid-row:1/4;align-self:center;gap:8px;font-size:14px}#card h3{font-size:22px}#stats{font-size:13px;gap:3px 14px}.big{min-height:48px}#levels button{padding:0 8px}
-#pause,#done{gap:8px}h2{font-size:28px}#final{font-size:26px}table{font-size:13px}th{font-size:12px}th,td{padding:2px 11px}.how{font-size:13px;gap:4px 16px}.big{font-size:19px;padding:0 28px}
+#title{grid-template:auto minmax(0,1fr)/minmax(0,190px) minmax(0,1fr);gap:4px 16px;align-content:stretch;padding-top:calc(6px + var(--t));padding-bottom:calc(6px + var(--b))}
+#title header{grid-column:1;gap:10px}#title header p{display:none}h1{font-size:24px}#title header .plain{min-height:42px;min-width:42px;font-size:12px;padding:2px 8px}
+#card{grid-row:2/4;gap:3px;font-size:13px}#body{height:min(28vh,120px)}#card h3{font-size:18px}#card h3 span{font-size:12px;margin-left:6px}#card p{font-size:12px;line-height:1.25}#job{display:none}#stats{font-size:11px;gap:1px 10px}#stats i{height:6px}#kit{gap:4px}#kit span{font-size:11px;padding:1px 6px}
+#pick{grid-column:2;grid-row:1/3;gap:6px}#tabs button{min-height:42px;font-size:14px;padding:2px 6px}
+.page{min-height:0}#heroes{gap:4px}#heroes div{grid-template-columns:44px repeat(8,minmax(0,1fr));gap:4px}#heroes p{font-size:11px}#heroes small{display:none}#heroes button{height:clamp(42px,12.4vh,48px)}#heroes canvas{height:32px}
+#skills{gap:5px}#p-skill{gap:4px}#p-skill>p{font-size:12px}#skills button{min-height:44px;padding:3px 10px;font-size:12px;line-height:1.2;gap:0}#skills b{font-size:14px}
+#p-match,#p-cup{gap:6px}.set{grid-template-columns:52px 1fr;gap:8px;font-size:13px}.set button,#cups button{min-height:42px;font-size:13px;padding:2px 6px}#wide,#cup-info{font-size:12px}#cups{gap:5px}.tree{gap:8px;font-size:11px;grid-auto-columns:minmax(0,140px)}.tree h4{font-size:11px}.tree p{padding:1px 6px}.tree>div{gap:4px}
+#title footer{grid-column:2;gap:10px}#title footer .keyset{display:none}#sum{font-size:13px;flex:1;text-align:right}.big{min-height:44px;font-size:18px;padding:0 24px}#start{min-width:150px}
+#pause,#done{gap:8px}h2{font-size:26px}#final{font-size:24px}table{font-size:13px}th{font-size:12px}th,td{padding:2px 11px}.how{font-size:12px;gap:3px 14px;line-height:1.25}#done .tree{display:none}
+.panel .plain{min-height:42px;font-size:14px}
 }
 /* A phone held upright. */
 @media(orientation:portrait) and (max-width:620px){
-#title{gap:10px}h1{font-size:36px}#title header p{font-size:15px;margin-top:4px}
-#heroes{gap:6px}#heroes div{gap:6px}#heroes p{font-size:13px}#heroes small{display:none}#heroes button{padding:4px 0}#heroes img{width:58px;height:68px;margin:0}#heroes b{font-size:13px}
-#card{gap:8px;font-size:15px}
+#title{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);gap:8px;align-content:stretch;padding:calc(10px + var(--t)) 12px calc(10px + var(--b))}
+#title header,#title footer{grid-column:1}#title header p{display:none}h1{font-size:28px;flex:1}
+#card{grid-template-columns:104px minmax(0,1fr);gap:3px 12px}#body{grid-row:1/6;height:132px;margin:0}#card h3{font-size:21px}#card h3 span{font-size:13px;margin-left:6px}#card p{font-size:13px;line-height:1.3}#job{display:none}#stats{font-size:11px;gap:1px 8px}#stats i{height:6px}#kit span{font-size:12px;padding:1px 7px}
+#pick{gap:8px}#tabs{gap:4px}#tabs button{padding:2px 4px;font-size:15px}
+.page{min-height:0}#heroes{gap:6px}#heroes div{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px 4px}#heroes p{grid-column:1/9;font-size:13px}#heroes small{display:inline;margin-left:6px;font-size:12px}#heroes button{height:44px;border-radius:8px}#heroes canvas{height:34px}
+#skills{gap:6px}#skills button{min-height:64px;padding:5px 9px;font-size:12px;line-height:1.25}#skills b{font-size:14px}
+#p-match,#p-cup{gap:10px}.set{grid-template-columns:1fr;gap:4px;font-size:14px}.set button{padding:2px 6px;font-size:14px}#cups{grid-template-columns:1fr 1fr}#cups button{min-height:48px;font-size:14px}.tree{gap:6px;font-size:11px;grid-auto-columns:minmax(0,1fr)}.tree h4{font-size:11px}.tree p{padding:2px 6px}
+#title footer{display:grid;gap:4px;justify-content:stretch;justify-items:center}#sum{font-size:14px;text-align:center}#start{width:100%}
 .playing .turn{display:block}.touch #tip{bottom:auto;top:calc(48px + var(--t))}
 .turn{position:fixed;left:50%;translate:-50%;bottom:calc(230px + var(--b));font-size:14px;font-weight:700;pointer-events:none}
-.how{gap:6px 10px;font-size:13px}table{font-size:13px}th,td{padding:5px 7px}
+.how{gap:6px 8px;font-size:12px;line-height:1.25}
+#tip,.turn{width:max-content;max-width:92vw;white-space:normal;text-align:center}#table{overflow:visible}table{font-size:12px}th{font-size:11px}th,td{padding:5px 4px}td:first-child,th:first-child{padding-left:12px;white-space:normal}h2{font-size:30px;text-align:center}
 }
+@media(max-height:700px) and (orientation:portrait) and (max-width:620px){
+#title{gap:6px;padding-top:calc(6px + var(--t));padding-bottom:calc(6px + var(--b))}h1{font-size:23px}#title header .plain{min-height:42px;padding:2px 10px;font-size:13px}
+#card{grid-template-columns:72px minmax(0,1fr)}#body{height:76px;grid-row:1/4}#stats{display:none}#pick{gap:6px}#tabs button{min-height:42px}
+#heroes{gap:3px}#heroes p{line-height:1.05;font-size:12px}#heroes small{font-size:11px}#heroes button{height:43px}
+#p-skill{gap:4px}#p-skill>p{font-size:12px;line-height:1.2}#skills{gap:5px}#skills button{min-height:58px;padding:3px 8px;line-height:1.2}
+#p-match,#p-cup{gap:7px}.set{grid-template-columns:62px minmax(0,1fr);gap:6px;font-size:13px}.set button{min-height:42px}#cups button{min-height:42px;padding:2px 4px}#cup-info{font-size:12px}.tree{font-size:10.5px}.tree p{padding:0 5px;line-height:1.45}.tree>div{gap:4px}.tree h4{line-height:1.2}#anew{min-height:42px;padding:2px 8px;font-size:12px}
+.big{min-height:46px;font-size:19px}#title footer{gap:2px}}
+@media(orientation:landscape) and (max-height:340px){#p-skill>p{display:none}#skills button{min-height:42px;padding:1px 9px}.tree p{line-height:1.35;padding:0 6px}.tree>div{gap:3px}#anew{padding:0 8px;font-size:12px}#p-cup{gap:3px}#cup-info{line-height:1.2}#tree{margin-top:-2px}#pick{gap:3px}#heroes{gap:2px}#title{padding-top:calc(3px + var(--t));padding-bottom:calc(3px + var(--b));row-gap:2px}#p-match{gap:3px}.tree p{line-height:1.2}.tree h4{line-height:1.1}}
+@media(max-width:389px) and (orientation:portrait){#title{padding-left:8px;padding-right:8px}#heroes div{column-gap:1px}#heroes button{border-radius:6px}}
+@media(max-height:600px) and (orientation:portrait) and (max-width:620px){#body{height:58px}#about{display:none}#title{gap:4px}#pick{gap:4px}#heroes{gap:1px}#skills button{min-height:52px}.tree p{line-height:1.25}#p-match,#p-cup{gap:5px}#sum{font-size:12px;line-height:1.2}}
 /* Longer words than in Chinese. */
-#heroes b{line-height:1.15;text-align:center}
-:not(:lang(zh))>body #heroes b{font-size:14px;letter-spacing:-.02em}
-:not(:lang(zh))>body #heroes p{font-size:14px;line-height:1.15;align-self:end;letter-spacing:-.01em}
-:not(:lang(zh))>body #stats div{grid-template-columns:4.6em 1fr;font-size:13px}
-
+:not(:lang(zh))>body :is(#tabs button,.set button,#cups button){font-size:14px;letter-spacing:-.01em}
+:not(:lang(zh))>body #heroes p{font-size:13px;letter-spacing:-.02em}
+:not(:lang(zh))>body #stats div{grid-template-columns:4.6em 1fr}
+:not(:lang(zh))>body #stats{font-size:12px}
 :not(:lang(zh))>body #pad [data-b]{font-size:14px;letter-spacing:-.02em}
 :not(:lang(zh))>body #pad #b-shoot{font-size:19px}
-@media(max-width:620px),(max-height:500px){:not(:lang(zh))>body #heroes :is(b,p){font-size:12px;letter-spacing:-.04em}:not(:lang(zh))>body #levels button{padding:0 6px;font-size:14px}:not(:lang(zh))>body #tip{font-size:12px}}
-@media(orientation:landscape) and (max-height:500px){:not(:lang(zh))>body #card{gap:6px;font-size:13px;line-height:1.3}:not(:lang(zh))>body #card h3{font-size:19px}:not(:lang(zh))>body #card h3 span{font-size:14px;margin-left:7px}.panel .plain{min-height:42px;font-size:14px}}
-@media(orientation:portrait) and (max-width:620px){:not(:lang(zh))>body h1{font-size:30px}#tip,.turn{width:max-content;max-width:92vw;white-space:normal;text-align:center}#table{overflow:visible}table{font-size:12px}th{font-size:11px}th,td{padding:5px 4px}td:first-child,th:first-child{padding-left:12px;white-space:normal}h2{font-size:32px;text-align:center}
-:not(:lang(zh))>body #card{font-size:14px;line-height:1.35}:not(:lang(zh))>body #title header p{font-size:14px}}
-/* Where the title does not fit, see shared/content/fit.ts. */
-@media(orientation:portrait) and (max-width:620px){#title[data-tight]{gap:7px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#title[data-tight] header p,#title[data-tight] #job{display:none}#title[data-tight] h1{font-size:28px}#title[data-tight] #heroes img{width:44px;height:52px}#title[data-tight] #card{gap:4px;line-height:1.25}#title[data-tight] #card h3{font-size:20px}#title[data-tight] .big{min-height:48px}#title[data-tight] #about{font-size:13px}}
+@media(max-width:620px),(max-height:500px){:not(:lang(zh))>body :is(#tabs button,.set button,#cups button){font-size:12px;letter-spacing:-.03em;padding:2px 4px}:not(:lang(zh))>body #heroes p{font-size:10px}:not(:lang(zh))>body #skills button{font-size:11px}:not(:lang(zh))>body #skills b{font-size:13px}:not(:lang(zh))>body #tip{font-size:12px}:not(:lang(zh))>body h1{font-size:22px}:not(:lang(zh))>body #sum{font-size:12px}:not(:lang(zh))>body #stats{font-size:10px}}
 </style>
 </head>
 <body>
@@ -140,16 +170,30 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 <p class="turn ph" data-t="wide"></p>
 <div id="keys"><div><kbd data-k="shoot"></kbd><span id="k-shoot"></span></div><div><kbd data-k="pass"></kbd><span id="k-pass"></span></div><div><kbd data-k="move"></kbd><span id="k-move"></span></div><div><kbd data-k="guard"></kbd><span id="k-guard"></span></div></div>
 <main id="title" class="panel" hidden>
-  <header><h1 data-t="title"></h1><a class="plain hall" data-t="hall" hidden></a><p data-t="intro"></p></header>
-  <div id="heroes"></div>
+  <header><h1 data-t="title"></h1><p data-t="intro"></p><a class="plain hall" data-t="hall" hidden></a></header>
   <div id="card">
+    <canvas id="body" width="112" height="108"></canvas>
     <h3><b id="name"></b><span id="role"></span></h3>
     <p id="about"></p>
     <p id="job"></p>
+    <div id="kit"></div>
     <div id="stats"></div>
-    <div class="row"><div id="levels"><button></button><button></button><button></button></div><button id="start" class="big" data-first data-t="play"></button></div>
-    <button class="keyset pc"></button>
   </div>
+  <div id="pick">
+    <div id="tabs"></div>
+    <div id="p-hero" class="page"><div id="heroes"></div></div>
+    <div id="p-skill" class="page"><p id="n-skills"></p><div id="skills"></div></div>
+    <div id="p-match" class="page">
+      <div class="set"><span data-set="ground"></span><div id="grounds"></div></div>
+      <div class="set"><span data-set="size"></span><div id="sizes"></div></div>
+      <div class="set"><span data-set="minutes"></span><div id="minutes"></div></div>
+      <div class="set"><span data-set="level"></span><div id="levels"></div></div>
+      <div class="set" id="look"><span data-set="look"></span><div id="looks"></div></div>
+      <p id="wide"></p>
+    </div>
+    <div id="p-cup" class="page"><div id="cups"></div><div class="row" style="justify-content:space-between"><p id="cup-info"></p><button id="anew" class="plain"></button></div><div id="tree" class="tree"></div></div>
+  </div>
+  <footer><button class="keyset pc"></button><p id="sum"></p><button id="start" class="big" data-first></button></footer>
 </main>
 <section id="pause" class="panel" hidden>
   <h2 data-t="paused"></h2>
@@ -163,7 +207,8 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
   <p id="final"></p>
   <p id="best"></p>
   <div id="table"></div>
-  <div class="row"><button id="again" class="big" data-t="again"></button><button id="other" class="plain" data-t="swap"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  <div id="after" class="tree"></div>
+  <div class="row"><button id="again" class="big"></button><button id="other" class="plain" data-t="swap"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
 <script src="hoops.js"></script>
 </body>

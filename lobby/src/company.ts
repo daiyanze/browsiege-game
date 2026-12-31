@@ -20,7 +20,7 @@ export interface Mate extends Self { id: number; away: boolean }
 export interface Spot { x: number; z: number; /** How high the feet are. */ y: number; way: number; moves: boolean }
 export interface Told { /** Something for those who have this game open. */ table(from: number, game: string, data: unknown): void; /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; /** Somebody let something off, or won something: what, and how much of it. */ did(id: number, what: string, n: number): void; ended(): void }
 
-const SEATS = 8, VERSION = 6;
+const SEATS = 8, VERSION = 7;
 /** People see where somebody is so many times a second, and in between they walk on. */
 const OFTEN = 80;
 

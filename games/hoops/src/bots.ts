@@ -1,9 +1,11 @@
 // The players nobody holds the keys for. They see the same state and press the same buttons as a person.
 // `skill` of their team, 0 to 1, sets how soon they notice things and how often they choose well.
+// They think of every basket as if it stood at y = 0; `out` turns what they want back into the real court.
 import { foresee, type Ball } from '../../../shared/engine';
-import { ARC, CAN, COURT, HZ, REACH, RIM, leapOf, type Role } from './data';
-import { RULES, SOLIDS, apart, beyond, idle, statsOf, toRim, type Input, type Player, type Sim } from './sim';
+import { ARC, CAN, HZ, REACH, RIM, leapOf, type Role } from './data';
+import { RULES, SOLIDS, apart, beyond, has, idle, statsOf, toRim, type Input, type Player, type Sim } from './sim';
 
+interface P2 { x: number; y: number }
 export interface Mind {
   x: number; y: number;
   /** Ticks until it thinks again, and how long it keeps holding the shoot button. */
@@ -22,19 +24,23 @@ const SPOTS: Record<Role, [number, number][]> = {
   C: [[-2, 2.6], [2, 2.6], [-1.9, 4.2]],
 };
 
+/** Runs to a real place. */
 const to = (p: Player, x: number, y: number, near = 0.25): Input => {
-  const d = Math.hypot(x - p.x, y - p.y);
-  const i = idle();
+  const d = Math.hypot(x - p.x, y - p.y), i = idle();
   if (d > near) { const k = Math.min(1, d / 0.7) / d; i.x = (x - p.x) * k; i.y = (y - p.y) * k; }
   return i;
 };
-const nearest = (list: Player[], at: { x: number; y: number }): number => Math.min(...list.map((q) => apart(q, at)));
+/** Runs to a place given as seen from the basket that `team` throws at. */
+const out = (sim: Sim, team: number, p: Player, x: number, y: number, near = 0.25): Input => { const q = sim.local(team, { x, y }); return to(p, q.x, q.y, near); };
+const nearest = (list: Player[], at: P2): number => Math.min(...list.map((q) => apart(q, at)));
 /** How free somebody is: the distance to the closest foe who is not behind them. */
-const room = (sim: Sim, p: Player): number => Math.min(6, ...sim.foes(p).map((q) => {
-  const d = apart(p, q);
-  const ahead = ((q.x - p.x) * (RIM.x - p.x) + (q.y - p.y) * (RIM.y - p.y)) / (d * toRim(p) || 1);
-  return ahead < -0.3 ? d + 1.5 : d;
-}));
+const room = (sim: Sim, p: Player): number => {
+  const rim = sim.rim(p.team), far = apart(p, rim);
+  return Math.min(6, ...sim.foes(p).map((q) => {
+    const d = apart(p, q), ahead = ((q.x - p.x) * (rim.x - p.x) + (q.y - p.y) * (rim.y - p.y)) / (d * far || 1);
+    return q.act.do === 'fall' ? 6 : ahead < -0.3 ? d + 1.5 : d;
+  }));
+};
 /** Whether a foe stands in the way of a pass. */
 const cut = (sim: Sim, p: Player, q: Player): boolean => sim.foes(p).some((f) => {
   const d = apart(p, q) || 1;
@@ -42,12 +48,13 @@ const cut = (sim: Sim, p: Player, q: Player): boolean => sim.foes(p).some((f) =>
   if (along < 0.7 || along > d - 0.3) return false;
   return Math.abs((f.x - p.x) * (q.y - p.y) - (f.y - p.y) * (q.x - p.x)) / d < 0.75;
 });
+/** Above 0 for somebody who has thrown more than their share: a team that shares the ball is harder to guard. */
+const greed = (sim: Sim, p: Player): number => { const all = [p, ...sim.mates(p)], sum = all.reduce((n, q) => n + q.tried, 0); return Math.max(-0.1, Math.min(0.16, (p.tried - (sum + 2) / all.length) * 0.02)); };
 /** What a shot from here is worth on average. */
-const worth = (sim: Sim, p: Player, i: Input): number => sim.odds(p, sim.shotFor(p, i)) * (beyond(p) ? 3 : 2);
+const worth = (sim: Sim, p: Player, i: Input): number => sim.odds(p, sim.shotFor(p, i)) * (beyond(sim.local(p.team, p)) ? 3 : 2);
 
 export function bot(sim: Sim, p: Player): Input {
-  const s = sim.s;
-  const m = p.mind;
+  const s = sim.s, m = p.mind;
   if (m.think > 0) m.think--;
   if (m.drive > 0) m.drive--;
   if (m.screen > 0) m.screen--;
@@ -60,60 +67,95 @@ export function bot(sim: Sim, p: Player): Input {
 }
 
 function withBall(sim: Sim, p: Player): Input {
-  const s = sim.s;
-  const m = p.mind;
-  const skill = s.skill[p.team];
+  const s = sim.s, m = p.mind, skill = s.skill[p.team], at = sim.local(p.team, p), rim = sim.rim(p.team), d = toRim(at);
+  if (p.act.do === 'rush') m.hold = 0;
   // A shot, once begun, is held down.
   if (p.act.do === 'aim' || m.hold > 0) { if (m.hold > 0) m.hold--; return { ...idle(), shoot: p.act.do !== 'aim' || m.hold > 0, guard: p.pose === 'post' }; }
+  if (p.act.do === 'rush') {
+    // In the air: round the one who has gone up, or out to somebody who is alone.
+    if (p.act.t !== 9 || nearest(sim.foes(p), p) > 1.2) return idle();
+    if (p.act.kind === 'layup' && sim.chance() < 0.25 + skill * 0.35) return { ...idle(), shoot: !p.was.shoot };
+    const alone = sim.mates(p).find((q) => room(sim, q) > 2.6 && !cut(sim, p, q));
+    return alone && sim.chance() < skill * 0.4 ? passTo(p, alone) : idle();
+  }
+  if (p.act.do === 'dive') { const q = sim.mates(p).find((o) => !cut(sim, p, o)); return q && p.act.t % 9 === 0 ? passTo(p, q) : idle(); }
+  // Somebody is up already: down with it to a friend instead, for those who can.
+  if (p.act.do === 'shot' && has(p, 'undo') && p.act.t > 7 && p.act.t < p.act.go && sim.foes(p).some((f) => f.act.do === 'leap' && apart(f, p) < 1.5)) {
+    const q = sim.mates(p).find((o) => room(sim, o) > 1.6 && !cut(sim, p, o));
+    if (q) return passTo(p, q);
+  }
   if (p.act.do !== 'free' && p.act.do !== 'drive') return idle();
-  const d = toRim(p);
-  const inward: Input = { ...idle(), x: (RIM.x - p.x) / (d || 1), y: (RIM.y - p.y) / (d || 1) };
+  const inward: Input = { ...idle(), x: (rim.x - p.x) / (d || 1), y: (rim.y - p.y) / (d || 1) };
   if (!s.clear) {
     // Out behind the arc, or to somebody who is there already.
     if (m.think <= 0) {
       m.think = 14;
-      const out = sim.mates(p).filter((q) => beyond(q) && !cut(sim, p, q) && room(sim, q) > 1.4)[0];
-      if (out && sim.chance() < 0.4 + skill * 0.3) return passTo(p, out);
+      const far = sim.mates(p).filter((q) => beyond(sim.local(q.team, q)) && !cut(sim, p, q) && room(sim, q) > 1.4)[0];
+      if (far && sim.chance() < 0.4 + skill * 0.3) return passTo(p, far);
     }
-    const a = Math.atan2(Math.max(p.y - RIM.y, 1.5), p.x);
-    return to(p, Math.cos(a) * (ARC.r + 0.8), RIM.y + Math.sin(a) * (ARC.r + 0.8));
+    const a = Math.atan2(Math.max(at.y - RIM.y, 1.5), at.x);
+    return out(sim, p.team, p, Math.cos(a) * (ARC.r + 0.8), RIM.y + Math.sin(a) * (ARC.r + 0.8));
+  }
+  // Up the whole court first: to somebody who is ahead and alone, or on foot.
+  if (d > 10.5) {
+    if (m.think <= 0) {
+      m.think = 18 + Math.floor(sim.chance() * 14);
+      const ahead = sim.mates(p).filter((q) => sim.far(q, q.team) < d - 4 && room(sim, q) > 2 && !cut(sim, p, q)).sort((a, b) => sim.far(a, a.team) - sim.far(b, b.team))[0];
+      if (ahead && sim.chance() < 0.3 + skill * 0.35) return passTo(p, ahead);
+      if (p.wait <= 0 && room(sim, p) < 1.8 && sim.chance() < 0.4) return { ...inward, x: inward.x + (sim.chance() - 0.5) * 1.6, move: true };
+    }
+    return p.dribble === 2 ? idle() : out(sim, p.team, p, p.id % 2 ? 1.6 : -1.6, 8.6, 0.5);
   }
   // Somebody on the way to the rim finishes there.
-  if (m.drive > 0 && d < 2.9 && p.dribble !== 2 && s.clock > 0) {
+  if (m.drive > 0 && p.dribble !== 2 && s.clock > 0 && d < Math.max(2.9, CAN[p.role].dunk ? sim.dunks(p) : 0, (CAN[p.role].float || has(p, 'float')) && m.drive < 50 ? 4.2 : 0)) {
     m.drive = 0;
     if (worth(sim, p, inward) > 0.72 - skill * 0.05) { m.hold = 12; return { ...inward, shoot: true }; }
   }
+  // One move after another, or up right after it.
+  if (p.act.do === 'drive') {
+    if (p.act.t === 10 && p.wait <= 0 && room(sim, p) < 1.6 && sim.chance() < 0.25 + statsOf(p).dribble * 0.03 + skill * 0.2) {
+      const a = Math.atan2(inward.y, inward.x) + (sim.chance() < 0.5 ? 1 : -1) * 0.95;
+      return { ...idle(), x: Math.cos(a), y: Math.sin(a), move: true };
+    }
+    if (p.act.t === 12 && m.drive > 0 && room(sim, p) > 1.7 && worth(sim, p, inward) > 1.02 - skill * 0.05) { m.hold = 14; return { ...(p.act.how === 'back' ? idle() : inward), shoot: true }; }
+    return m.drive > 0 ? inward : idle();
+  }
   if (m.think <= 0) {
-    m.think = Math.round(42 - skill * 32 + sim.chance() * 8);
-    const late = Math.max(0, 1 - s.clock / (9 * HZ));
-    const here = worth(sim, p, idle());
+    m.think = Math.round(38 - skill * 30 + sim.chance() * 8);
+    const late = Math.max(0, 1 - s.clock / (7 * HZ)), here = worth(sim, p, idle()), away: Input = { ...idle(), x: -inward.x, y: -inward.y }, near = room(sim, p);
     // Good players wait for a good shot; everybody takes what there is when time runs out.
-    const bar = 1.24 - (1 - skill) * 0.3 - late * 0.85 - (p.has > 150 ? 0.08 : 0);
+    const bar = 1.27 - (1 - skill) * 0.3 - late * 0.95 - (p.has > 150 ? 0.06 : 0) + greed(sim, p);
+    // Leaning back over somebody close, if that is what this one is good at.
+    const back = near < 1.6 && d > 2 && (CAN[p.role].fade || CAN[p.role].hook) ? worth(sim, p, away) : 0;
+    if (back > bar - (CAN[p.role].fade ? 0.16 : 0.02) && back > here) { m.hold = 14; return { ...away, shoot: true }; }
     if (here > bar || (s.clock < 55 && d < 8.5)) {
       // A fake first, now and then, if somebody is close.
-      const close = room(sim, p) < 1.7;
-      m.hold = close && s.clock > 120 && p.dribble !== 1 && sim.chance() < 0.12 + skill * 0.14 ? 4 : 14;
+      m.hold = near < 1.7 && s.clock > 120 && p.dribble !== 1 && sim.chance() < 0.12 + skill * 0.14 ? 4 : 14;
       return { ...idle(), shoot: true, guard: p.pose === 'post' };
     }
+    // Up to somebody who is flying at the rim.
+    const flier = sim.mates(p).find((q) => sim.flies(q) && apart(p, q) > 1.5 && room(sim, q) > 1.3);
+    if (flier && sim.chance() < 0.1 + skill * 0.3) return passTo(p, flier);
     // Whoever asks for the ball mostly gets it.
     const call = sim.mates(p).find((q) => q.call > 0 && !cut(sim, p, q));
     if (call && sim.chance() < 0.85) return passTo(p, call);
-    let best: Player | null = null;
-    let most = here + 0.06 - late * 0.1;
+    let best: Player | null = null, most = here + 0.06 - late * 0.1;
     for (const q of sim.mates(p)) {
-      if (cut(sim, p, q)) continue;
-      const v = worth(sim, q, idle()) + (s.humans.includes(q.id) ? 0.12 : 0) + (q.pose === 'post' ? 0.1 : 0) + (sim.chance() - 0.5) * (0.5 - skill * 0.35);
+      if (cut(sim, p, q) || sim.flies(q) || sim.far(q, q.team) > 10) continue;
+      const v = worth(sim, q, idle()) + (s.humans.includes(q.id) ? 0.12 : 0) + (q.pose === 'post' ? 0.06 : 0) - greed(sim, q) * 2 + (sim.chance() - 0.5) * (0.5 - skill * 0.35);
       if (v > most) { most = v; best = q; }
     }
     if (best && (p.has > 26 || most > 1.1) && sim.chance() < 0.55 + skill * 0.2) return passTo(p, best);
-    // Somewhere to go: past the one in front, or into the space beside them.
+    // Past the one in front, back from them, or into the space beside them.
     if (p.dribble !== 2 && p.wait <= 0 && d > 2.2 && sim.chance() < 0.42 + statsOf(p).dribble * 0.035 + late * 0.3) {
-      const side = sim.chance() < 0.5 ? 1 : -1;
-      const a = Math.atan2(inward.y, inward.x) + side * (room(sim, p) < 1.8 ? 0.62 : 0.15);
+      const side = sim.chance() < 0.5 ? 1 : -1, r = sim.chance(), a = Math.atan2(inward.y, inward.x);
+      if (near < 1.7 && r < (has(p, 'back') ? 0.4 : statsOf(p).three > 6 ? 0.2 : 0.06)) { m.think = 13; return { ...away, move: true }; }
       m.drive = 75;
-      m.x = RIM.x;
-      m.y = RIM.y;
-      return { ...idle(), x: Math.cos(a), y: Math.sin(a), move: true };
+      if (near < 1.7 && r > 0.88) return { ...idle(), move: true };
+      // Round somebody with the back turned to them.
+      if (near < 1.4 && d < 6 && r > 0.45 && (has(p, 'spin') || CAN[p.role].box)) return { ...idle(), x: Math.cos(a + side * 0.7), y: Math.sin(a + side * 0.7), guard: true, move: true };
+      const b = a + side * (near < 1.8 ? (r < 0.6 ? 0.95 : 0.6) : 0.15);
+      return { ...idle(), x: Math.cos(b), y: Math.sin(b), move: true };
     }
     if (CAN[p.role].hook && d < 4 && p.dribble !== 2) { m.x = RIM.x; m.y = RIM.y + 0.6; return { ...inward, guard: true }; }
     const spots = SPOTS[p.role];
@@ -121,8 +163,8 @@ function withBall(sim: Sim, p: Player): Input {
   }
   if (p.dribble === 2) return idle();
   if (m.drive > 0) return inward;
-  if (CAN[p.role].hook && d < 3.6 && nearest(sim.foes(p), p) < 1.3) return { ...inward, guard: true };
-  const i = to(p, m.x, m.y, 0.5);
+  if (CAN[p.role].hook && d < 3.6 && nearest(sim.foes(p), p) < 1.2) return { ...inward, guard: true };
+  const i = out(sim, p.team, p, m.x, m.y, 0.5);
   return { ...i, x: i.x * 0.7, y: i.y * 0.7 };
 }
 function passTo(p: Player, q: Player): Input {
@@ -131,123 +173,116 @@ function passTo(p: Player, q: Player): Input {
 }
 
 function attack(sim: Sim, p: Player, h: Player | null): Input {
-  const s = sim.s;
-  const m = p.mind;
+  const s = sim.s, m = p.mind, at = sim.local(p.team, p);
   if (!s.clear && h) {
     // One runs out to be found, the others make room.
-    const a = Math.atan2(6, p.id % 3 === 0 ? 0.5 : p.x < 0 ? -5 : 5);
-    if (CAN[p.role].box === false) return to(p, Math.cos(a) * (ARC.r + 0.9), RIM.y + Math.sin(a) * (ARC.r + 0.9), 0.4);
+    const a = Math.atan2(6, p.id % s.size === 0 ? 0.5 : at.x < 0 ? -5 : 5);
+    if (!CAN[p.role].box) return out(sim, p.team, p, Math.cos(a) * (ARC.r + 0.9), RIM.y + Math.sin(a) * (ARC.r + 0.9), 0.4);
   }
   // The big ones come and stand in the way of whoever guards the ball.
   if (m.screen > 0 && h) {
-    const guard = sim.foes(p).reduce((a, b) => (apart(a, h) < apart(b, h) ? a : b));
-    const side = p.x < h.x ? -1 : 1;
-    const [gx, gy] = [guard.x + side * 0.85, guard.y + 0.1];
-    if (apart(p, { x: gx, y: gy }) < 0.45 || p.pose === 'screen') { if (m.screen > 60) m.screen = 60; return { ...idle(), guard: true }; }
-    return to(p, gx, gy, 0.2);
+    const guard = sim.foes(p).reduce((a, b) => (apart(a, h) < apart(b, h) ? a : b)), side = p.x < h.x ? -1 : 1, spot = { x: guard.x + side * 0.72, y: guard.y + (sim.rim(p.team).y > h.y ? -0.1 : 0.1) };
+    if (apart(p, spot) < 0.4 || p.pose === 'screen') {
+      if (m.screen > 60) m.screen = 60;
+      // And then to the rim, where the way is often open.
+      if (m.screen === 1) { m.x = 0.6; m.y = RIM.y + 0.6; m.think = 60; }
+      return { ...idle(), guard: true };
+    }
+    return to(p, spot.x, spot.y, 0.2);
   }
   if (m.think <= 0) {
-    m.think = 70 + Math.floor(sim.chance() * 80);
-    if (h && CAN[p.role].box && toRim(h) > 4.5 && h.has > 20 && sim.chance() < 0.42) { m.screen = 150; m.think = 170; return idle(); }
-    const spots = SPOTS[p.role];
-    const free = (q: [number, number]) => Math.min(3, nearest(sim.foes(p), { x: q[0], y: q[1] })) + Math.min(3.5, nearest(sim.mates(p), { x: q[0], y: q[1] })) * 1.3 + sim.chance() * 2;
+    m.think = 60 + Math.floor(sim.chance() * 70);
+    if (h && CAN[p.role].box && sim.far(h, h.team) > 4.5 && sim.far(h, h.team) < 10 && h.has > 20 && sim.chance() < 0.42) { m.screen = 150; m.think = 170; return idle(); }
+    const spots = SPOTS[p.role], free = (q: [number, number]) => { const w = sim.local(p.team, { x: q[0], y: q[1] }); return Math.min(3, nearest(sim.foes(p), w)) + Math.min(3.5, nearest(sim.mates(p), w)) * 1.3 + sim.chance() * 2; };
     let most = -1;
     for (const q of spots) { const v = free(q); if (v > most) { most = v; [m.x, m.y] = q; } }
     // Cutting to the rim when the way is open.
-    if (toRim(p) > 3.5 && room(sim, p) > 1.8 && sim.chance() < 0.3) { m.x = p.x > 0 ? 1.4 : -1.4; m.y = RIM.y + 1; m.think = 60; }
+    if (toRim(at) > 3.5 && toRim(at) < 9 && room(sim, p) > 1.6 && sim.chance() < 0.3) { m.x = at.x > 0 ? 0.6 : -0.6; m.y = RIM.y + 0.6; m.think = 60; }
   }
-  return to(p, m.x, m.y, 0.35);
+  return out(sim, p.team, p, m.x, m.y, 0.35);
 }
 
 function defend(sim: Sim, p: Player, h: Player | null): Input {
-  const s = sim.s;
-  const m = p.mind;
-  const skill = s.skill[p.team];
-  let man = s.players[(p.team ? 0 : 3) + (p.id % 3)];
+  const s = sim.s, m = p.mind, skill = s.skill[p.team], n = s.size, them = 1 - p.team, rim = sim.rim(them);
+  let man = sim.man(p);
   if (h) {
     // Whoever is closest to the rim helps when somebody comes through alone.
-    const way = (q: Player) => apart(q, h) + apart(q, RIM) - toRim(h);
-    const guarded = sim.mates(p).concat(p).some((q) => q.id % 3 === h.id % 3 && way(q) < 0.9 && q.slow <= 0);
-    const helper = [p, ...sim.mates(p)].filter((q) => q.id % 3 !== h.id % 3).sort((a, b) => toRim(a) + way(a) - toRim(b) - way(b))[0];
-    if (!guarded && helper === p && toRim(h) < 5 && sim.chance() < 0.3 + skill * 0.7) man = h;
+    const far = apart(h, rim), way = (q: Player) => apart(q, h) + apart(q, rim) - far;
+    const guarded = sim.mates(p).concat(p).some((q) => q.id % n === h.id % n && way(q) < 0.9 && q.slow <= 0 && q.act.do !== 'fall');
+    const helper = [p, ...sim.mates(p)].filter((q) => q.id % n !== h.id % n).sort((a, b) => apart(a, rim) + way(a) - apart(b, rim) - way(b))[0];
+    if (!guarded && helper === p && far < 5 && sim.chance() < 0.3 + skill * 0.7) man = h;
+    // On a whole court whoever is back first stops the ball.
+    if (!guarded && s.ground === 'full' && helper === p && far < 9) man = h;
   }
-  const ball = man === h;
-  const shooting = ball && h && (h.act.do === 'aim' || h.act.do === 'shot' || h.act.do === 'fake');
-  if (shooting || (h && h.act.do === 'rush' && apart(p, h) < 2.4)) {
+  const ball = man === h, shooting = ball && h && (h.act.do === 'aim' || h.act.do === 'shot' || (h.act.do === 'fake' && h.act.kind !== 'pass'));
+  if (shooting || (h && h.act.do === 'rush' && h.act.t > 0 && apart(p, h) < 2.4)) {
     if (m.how === 0) {
-      const near = apart(p, h!) < 1.55;
-      m.react = (h!.act.do === 'rush' ? 3 : 10) + Math.floor((1 - skill) * 30 + sim.chance() * 10);
-      m.how = near && sim.chance() < 0.2 + skill * 0.2 + statsOf(p).block * 0.035 ? 2 : 1;
+      const near = apart(p, h!) < 1.5;
+      m.react = (h!.act.do === 'rush' ? 1 : 5) + Math.floor((1 - skill) * 22 + sim.chance() * 9);
+      m.how = near && sim.chance() < 0.24 + skill * 0.22 + statsOf(p).block * 0.04 ? 2 : 1;
     }
     if (m.react > 0) m.react--;
     else if (m.how === 2 && p.act.do === 'free') { m.how = 1; return { ...idle(), shoot: !p.was.shoot }; }
-    else return { ...to(p, h!.x, h!.y, 0.9), move: true };
+    else return { ...to(p, h!.x, h!.y, 0.8), move: true };
   } else m.how = 0;
-  const d = toRim(man) || 1;
-  const safe = ball ? (d > 7.6 ? 1.35 : 1.0) + (1 - skill) * 0.4 : Math.min(3.2, 1.2 + (h ? apart(man, h) : 4) * 0.22);
+  const at = sim.local(them, man), d = toRim(at) || 1, shooter = statsOf(man).three > 6 && d < 9 ? 1 : 0, safe = ball ? (d > 7.6 && !shooter ? 1.3 : 0.95) + (1 - skill) * 0.4 : Math.min(3.2 - shooter * 1.2, 1.2 + (h ? apart(man, h) : 4) * 0.22 - shooter * 0.3);
   // Between the man and the rim, a little off, as nobody guards perfectly.
   if (m.think <= 0) { m.think = 26; m.error = (sim.chance() - 0.5) * (2.6 - skill * 2.3); }
-  const k = Math.max(0.2, (d - safe) / d);
-  const ux = (man.x - RIM.x) / d;
-  const uy = (man.y - RIM.y) / d;
-  const lead = 0.1 + skill * 0.16;
-  const gx = RIM.x + (man.x + man.vx * lead - RIM.x) * k - uy * m.error;
-  const gy = RIM.y + (man.y + man.vy * lead - RIM.y) * k + ux * m.error;
+  // While the ball is far away they fall back to their own half of a whole court.
+  const k = d > 12 ? 8.5 / d : Math.max(0.2, (d - safe) / d), ux = (man.x - rim.x) / d, uy = (man.y - rim.y) / d, lead = 0.1 + skill * 0.16;
+  const gx = rim.x + (man.x + man.vx * lead - rim.x) * k - uy * m.error, gy = rim.y + (man.y + man.vy * lead - rim.y) * k + ux * m.error;
   const i = to(p, gx, gy, 0.12);
   if (ball && h) {
-    const far = apart(p, { x: gx, y: gy });
-    if (apart(p, h) < 1.25 && h.act.do !== 'drive' && sim.chance() < (0.003 + statsOf(p).steal * 0.0009) * (0.6 + skill)) return { ...i, pass: !p.was.pass };
-    if (far < 0.9 && apart(p, h) < 2 && s.tick % 120 < 50 + skill * 60) i.guard = true;
+    const off = apart(p, { x: gx, y: gy });
+    if (apart(p, h) < 1.15 && h.act.do !== 'drive' && sim.chance() < (0.003 + statsOf(p).steal * 0.0009) * (0.6 + skill)) return { ...i, pass: !p.was.pass };
+    if (off < 0.9 && apart(p, h) < 2 && s.tick % 120 < 50 + skill * 60) i.guard = true;
   }
   return i;
 }
 
 /** Nobody has the ball. It is thought through once in a while where it will come down. */
 function forBall(sim: Sim, p: Player): Input {
-  const s = sim.s;
-  const m = p.mind;
-  const b = s.ball;
-  const st = statsOf(p);
-  const skill = s.skill[p.team];
+  const s = sim.s, m = p.mind, b = s.ball, st = statsOf(p), skill = s.skill[p.team];
   if (s.phase === 'tip') {
     // The one jump of the beginning: up when the ball is coming down.
     if (m.think <= 0 && b.vz < 1.4 - sim.chance() * 2.4) return { ...idle(), shoot: !p.was.shoot };
     return idle();
   }
+  // Tapping it back in while up there.
+  if (p.act.do === 'leap') return { ...idle(), shoot: s.side === p.team };
   if (p.act.do !== 'free') return idle();
+  const end = s.fly.by >= 0 ? s.players[s.fly.by].team : 0, near = sim.local(end, p), low = b.z < 0.75 && s.fly.kind === 'loose', flat = Math.hypot(b.x - p.x, b.y - p.y);
+  // A ball on the ground that somebody else would get first is worth a dive.
+  if (low && s.phase === 'live' && flat > 0.9 && flat < 2.5 && nearest(sim.foes(p), b) < flat + 0.8 && nearest(sim.mates(p), b) > flat && sim.chance() < 0.06 + skill * 0.14 + (has(p, 'scroll') ? 0.08 : 0)) return { ...idle(), pass: !p.was.pass };
   if (m.think <= 0 || m.lob < 0) {
     m.think = 10 + Math.floor((1 - skill) * 12);
-    const [x, y, secs] = landing(b, s.fly.kind === 'shot' && s.fly.good);
-    const wrong = (1 - skill) * 1.1;
-    m.x = Math.max(-COURT.half, Math.min(COURT.half, x + (sim.chance() - 0.5) * wrong));
-    m.y = Math.max(0.4, Math.min(COURT.deep, y + (sim.chance() - 0.5) * wrong));
+    const [x, y, secs] = landing(sim, b, end, s.fly.kind === 'shot' && s.fly.good), wrong = (1 - skill) * 1.1, c = sim.court;
+    m.x = Math.max(-c.half, Math.min(c.half, x + (sim.chance() - 0.5) * wrong));
+    m.y = Math.max(0.4, Math.min(c.deep - 0.4, y + (sim.chance() - 0.5) * wrong));
     m.lob = secs;
   }
-  const big = CAN[p.role].box;
-  const mates = sim.mates(p);
-  const first = mates.every((q) => apart(q, m) >= apart(p, m) - 0.01);
-  const flat = Math.hypot(b.x - p.x, b.y - p.y);
-  const rise = leapOf(st) / 9.8;
+  const big = CAN[p.role].box, mates = sim.mates(p), first = mates.every((q) => apart(q, m) >= apart(p, m) - 0.01), rise = leapOf(st) / 9.8;
   // Up, if the ball will be within reach at the top of the jump.
-  if (s.fly.touched && flat < 1.35 && b.vz < 1 && b.z > 1.9) {
+  if (s.fly.touched && flat < 1.3 && b.vz < 1 && b.z > 1.9) {
     const z = b.z + b.vz * rise * 0.7 - 4.9 * (rise * 0.7) ** 2;
     if (z < REACH + rise * 2.2 && sim.chance() < 0.1 + skill * 0.16 + st.board * 0.012) return { ...to(p, b.x, b.y, 0.1), shoot: !p.was.shoot };
   }
-  if (first || (big && toRim(p) < 4.5) || flat < 1.6) {
+  if (first || (big && toRim(near) < 4.5) || flat < 1.6) {
     const i = to(p, m.x, m.y, 0.15);
     // Holding the place against somebody behind.
-    if (big && s.fly.kind === 'shot' && apart(p, m) < 1.1 && nearest(sim.foes(p), p) < 1.3) i.guard = true;
+    if (big && s.fly.kind === 'shot' && apart(p, m) < 1.1 && nearest(sim.foes(p), p) < 1.2) i.guard = true;
     return i;
   }
   // The others get ready for what comes next.
-  if (s.side === p.team) { const [x, y] = SPOTS[p.role][0]; return to(p, x, y, 0.5); }
-  const man = s.players[(p.team ? 0 : 3) + (p.id % 3)];
-  return to(p, man.x * 0.75, RIM.y + (man.y - RIM.y) * 0.75, 0.4);
+  if (s.side === p.team) { const [x, y] = SPOTS[p.role][0]; return out(sim, p.team, p, x, y, 0.5); }
+  const man = sim.man(p), rim = sim.rim(1 - p.team);
+  return to(p, man.x * 0.75, rim.y + (man.y - rim.y) * 0.75, 0.4);
 }
-function landing(b: Ball, good: boolean): [number, number, number] {
-  if (good) return [RIM.x, RIM.y + 0.5, 1];
-  const path = foresee(b, RULES, SOLIDS, 1 / HZ, 50, 3);
-  const at = path.findIndex((q, i) => i > 0 && q.vz < 0 && q.z < 2.6 && Math.hypot(q.x, q.y - RIM.y) > 0.2);
+function landing(sim: Sim, b: Ball, team: number, good: boolean): [number, number, number] {
+  const rim = sim.rim(team);
+  if (good) return [rim.x, rim.y + (rim.y > 12 ? -0.5 : 0.5), 1];
+  const path = foresee(b, RULES, SOLIDS[sim.s.ground], 1 / HZ, 50, 3);
+  const at = path.findIndex((q, i) => i > 0 && q.vz < 0 && q.z < 2.6 && Math.hypot(q.x, q.y - rim.y) > 0.2);
   const q = path[at < 0 ? path.length - 1 : at];
   return [q.x, q.y, (at * 3) / HZ];
 }

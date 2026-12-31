@@ -8,13 +8,13 @@ let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${more !== '' ? ` (${more})` : ''}`); };
 
 async function rules() {
-  const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export { Rng } from './shared/engine';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, lineup, Rng, HEROES, HERO_OF, idle, beyond, SHOT_CLOCK, OVERTIME, RIM } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
+  const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export * from './games/hoops/src/cups'; export { Rng } from './shared/engine';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
   const still = () => Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, idle()]));
   /** Blue has the ball behind the arc, the others stand far away and do nothing. */
   const alone = (hero, seed = 7) => {
     const sim = new Sim(seed, lineup(hero, new Rng(seed)));
-    sim.s.phase = 'live'; sim.s.wait = 0; sim.s.side = 0; sim.s.clear = true; sim.s.clock = SHOT_CLOCK;
+    sim.s.phase = 'live'; sim.s.wait = 0; sim.s.side = 0; sim.s.clear = true; sim.s.clock = CLOCK.half;
     const me = sim.s.players.findIndex((p) => p.hero === hero);
     sim.s.players.forEach((p, i) => Object.assign(p, { x: i < 3 ? -7 : 7, y: 9 + (i % 3) * 0.9, z: 0 }));
     Object.assign(sim.s.players[me], { x: 0, y: 6 });
@@ -25,9 +25,26 @@ async function rules() {
 
   for (const h of HEROES) {
     const [a, b] = lineup(h, new Rng(3));
-    if (!a.includes(h) || new Set([...a, ...b]).size !== 6 || a.some((x, i) => HERO_OF[x].role !== HERO_OF[b[i]].role)) check(`line-up of ${h}`, false, `${a} ${b}`);
+    if (!a.includes(h)) check(`line-up of ${h}`, false, `${a} ${b}`);
   }
-  check('every line-up has six animals, the same positions on both sides', true);
+  check('36 animals, at least seven for every position', HEROES.length === 36 && ROLES.every((r) => HEROES.filter((h) => HERO_OF[h].role === r).length >= 7));
+  check('40 skills, eight for every position', COUNT === 40 && ROLES.every((r) => new Set(SKILLS[r]).size === 8));
+  for (const n of SIZES) check(`${n} against ${n}: the same positions on both sides, nobody twice`, HEROES.every((h) => { const [a, b] = lineup(h, new Rng(3), n); return a.includes(h) && new Set([...a, ...b]).size === n * 2 && a.every((x, i) => HERO_OF[x].role === HERO_OF[b[i]].role && slotOf(HERO_OF[x].role, n) === i); }));
+  check('nobody takes more than three skills, or those of another position', allowed('fox', [...SKILLS.PG]).length === MOST && !allowed('fox', ['shock', 'link']).includes('shock'));
+  // A game in which one team has a skill is not the game without it.
+  {
+    const dull = [];
+    for (const r of ROLES) for (const k of SKILLS[r]) {
+      let told = false;
+      for (let g = 0; g < 90 && !told; g++) {
+        const teams = lineup(HEROES.filter((h) => HERO_OF[h].role === r)[g % 7], new Rng(g)), at = teams[0].findIndex((h) => HERO_OF[h].role === r);
+        const [a, b] = [[k], []].map((kit) => new Sim(g, teams, [], [0.6, 0.6], { kits: teams.flat().map((_, i) => (i === at ? kit : [])) }));
+        for (let t = 0; t < 60 * 240 && !told; t++) { a.step(); b.step(); told = t % 60 === 0 && JSON.stringify(a.s.ball) !== JSON.stringify(b.s.ball); }
+      }
+      if (!told) dull.push(k);
+    }
+    check('each of the 40 skills does something', !dull.length, dull.join());
+  }
 
   // The same start gives the same game, also when it was saved half way.
   const one = new Sim(11, lineup('badger', new Rng(1)));
@@ -41,12 +58,14 @@ async function rules() {
   // Whole games.
   let games = 0, sums = true, inside = true, cleared = true, ended = true;
   for (let g = 0; g < 6; g++) {
-    const sim = new Sim(g * 31 + 2, lineup(HEROES[g], new Rng(g)));
+    // Half and whole courts, two, three and four on a side.
+    const ground = g % 2 ? 'full' : 'half', deep = g % 2 ? 24 : 11;
+    const sim = new Sim(g * 31 + 2, lineup(HEROES[g * 6], new Rng(g), SIZES[g % 3]), [], [0.6, 0.6], { ground, minutes: 2 });
     let t = 0;
     for (; t < 60 * 60 * 15 && sim.s.phase !== 'over'; t++) {
       const before = sim.s.clear;
       sim.step();
-      for (const q of sim.s.players) if (![q.x, q.y, q.z].every(Number.isFinite) || Math.abs(q.x) > 7.6 || q.y < -0.1 || q.y > 11.1) inside = false;
+      for (const q of sim.s.players) if (![q.x, q.y, q.z].every(Number.isFinite) || Math.abs(q.x) > 7.6 || q.y < -0.1 || q.y > deep + 0.1) inside = false;
       if (sim.events.some((e) => e.e === 'shot') && !before) cleared = false;
     }
     ended &&= sim.s.phase === 'over' && sim.s.score[0] !== sim.s.score[1];
@@ -79,12 +98,61 @@ async function rules() {
     const ev = go(sim, me, 60, (i) => ({ shoot: i < 20 }));
     check('from behind the arc it is worth three', ev.some((e) => e.e === 'shot' && e.pts === 3));
   }
-  for (const [hero, want] of [['rabbit', 'layup'], ['gorilla', 'dunk']]) {
+  for (const [hero, want] of [['rabbit', 'layup'], ['gorilla', 'dunk'], ['badger', 'dunk']]) {
     const { sim, me } = alone(hero);
     sim.s.players[me].y = 5;
-    const ev = go(sim, me, 120, (i) => ({ y: -1, shoot: sim.s.players[me].y < RIM.y + 1.6 && i < 100 }));
+    const ev = go(sim, me, 120, (i) => ({ y: -1, shoot: sim.s.players[me].y < RIM.y + 1.3 && i < 100 }));
     const shot = ev.find((e) => e.e === 'shot');
     check(`${hero} on the run: ${want}`, shot?.kind === want, shot?.kind);
+  }
+  {
+    const { sim, me, p } = alone('badger');
+    const ev = go(sim, me, 60, (i) => ({ y: 1, shoot: i < 20 }));
+    const shot = ev.find((e) => e.e === 'shot');
+    check('pushing away from the rim is a fadeaway, and it drifts back', shot?.kind === 'fade' && p.y > 6.3, `${shot?.kind} ${p.y.toFixed(1)}`);
+  }
+  {
+    const { sim, me } = alone('fox');
+    const said = [];
+    // Across, then back across behind the back: one follows from the other, and then a pause has to come.
+    const ways = [{ x: 1 }, { x: -1 }, { x: 1 }];
+    for (const w of ways) { said.push(...go(sim, me, 14, (i) => ({ ...w, move: i === 0 })).filter((e) => e.e === 'drive').map((e) => e.how)); }
+    check('the moves follow one another', said.join() === (sim.s.players[me].skills.includes('chain') ? 'cross,behind,cross' : 'cross,behind'), said.join());
+    const b = alone('penguin');
+    const how = go(b.sim, b.me, 60, (i) => ({ y: i < 14 ? 1 : 0, move: i === 0, shoot: i > 16 && i < 40 }));
+    check('a step back and a shot out of it', how.some((e) => e.e === 'drive' && e.how === 'back') && how.find((e) => e.e === 'shot')?.kind === 'step');
+  }
+  {
+    const { sim, me, p } = alone('goat');
+    Object.assign(sim.s.ball, { held: -1, x: 1.6, y: 6, z: 0.2, vx: 0, vy: 0, vz: 0 });
+    sim.s.fly = { ...sim.s.fly, kind: 'loose', by: 3, touched: true, pts: 0 };
+    const ev = go(sim, me, 50, (i) => ({ pass: i === 0 }));
+    check('a dive gets a ball on the ground', ev.some((e) => e.e === 'dive') && sim.s.ball.held === me && p.x > 0.8, p.x.toFixed(2));
+  }
+  {
+    const { sim, me } = alone('fox');
+    const q = sim.s.players.find((o) => o.team === 0 && HERO_OF[o.hero].role === 'C');
+    Object.assign(q, { x: 0, y: 6.5 });
+    Object.assign(sim.s.players[me], { x: 4, y: 7 });
+    const ev = [];
+    let sent = false;
+    for (let i = 0; i < 110; i++) { const now = !sent && sim.flies(q); sent ||= now; sim.step({ ...still(), [q.id]: { ...idle(), y: -1 }, [me]: { ...idle(), x: -1, y: -0.8 * +now, pass: now } }); ev.push(...sim.events); if (i < 60 && !sent) Object.assign(sim.s.players[me], { x: 4, y: 7 }); }
+    check('a pass to somebody flying at the rim is put down in the air', ev.some((e) => e.e === 'shot' && e.kind === 'alley'), ev.filter((e) => e.id !== undefined).map((e) => e.e).join());
+  }
+  // A whole court has two baskets.
+  {
+    const sim = new Sim(3, lineup('badger', new Rng(3)), [], [0.6, 0.6], { ground: 'full', minutes: 4 });
+    let right = true, sides = new Set(), wrong = '';
+    for (let t = 0; t < 60 * 400 && sim.s.phase !== 'over'; t++) { sim.step(); for (const e of sim.events) if (e.e === 'score' && ['layup', 'switch', 'dunk', 'alley', 'tip', 'hook', 'float'].includes(e.kind)) { const p = sim.s.players[e.id]; sides.add(p.team); if (Math.abs(p.y - sim.rim(p.team).y) >= 6) { right = false; wrong += `${e.kind} ${p.team} ${p.y.toFixed(1)} `; } } }
+    check('each team throws at its own basket', right && sides.size === 2 && sim.rim(0).y > 20 && sim.rim(1).y < 4, `${[...sides]} ${wrong}`);
+  }
+  // Cups.
+  for (const [i, c] of CUPS.entries()) {
+    const run = enter(i, 'badger', 2, 77 + i), rounds = Math.log2(c.teams);
+    let ok = run.alive.length === c.teams && new Set(run.alive).size === c.teams;
+    for (let n = 0; n < rounds; n++) { const foe = foeOf(run); ok &&= foe > 0 && squad(run, foe).length === c.size && !run.end; report(run, 20, 10); ok &&= !!resumed(JSON.parse(JSON.stringify(run))); }
+    const out = enter(i, 'fox', 2, 5); report(out, 3, 9);
+    check(`cup ${i + 1}: ${c.teams} teams, ${rounds} wins and it is won, one loss and it is over`, ok && run.end === 'won' && toGo(run) === -1 && out.end === 'lost');
   }
   // What is shown is what happens.
   for (const [name, x, y] of [['near', 0.8, 3.2], ['middle', 2, 5.5], ['three', 0, 9]]) {
@@ -141,8 +209,8 @@ async function rules() {
   // The clocks.
   {
     const { sim, me } = alone('badger');
-    const ev = go(sim, me, SHOT_CLOCK + 90, () => ({}));
-    check('twenty seconds without a shot give the ball away', ev.some((e) => e.e === 'late' && e.team === 0) && sim.s.side === 1);
+    const ev = go(sim, me, CLOCK.half + 90, () => ({}));
+    check('sixteen seconds without a shot give the ball away', ev.some((e) => e.e === 'late' && e.team === 0) && sim.s.side === 1);
   }
   {
     const { sim, me } = alone('badger');
@@ -174,13 +242,42 @@ async function page(options, work) {
   await browser.close();
 }
 /** Gives the player the ball in an empty corner of the game. */
-const ready = (p) => p.evaluate(() => { const s = hoops.sim.s; Object.assign(s, { phase: 'live', wait: 0, side: 0, clear: true, clock: 1200 }); s.players.forEach((q, i) => Object.assign(q, { x: i < 3 ? -7 : 7, y: 10, act: { ...q.act, do: 'free' } })); Object.assign(s.players[hoops.me], { x: 0, y: 7, dribble: 0 }); s.ball.held = hoops.me; });
+const ready = (p) => p.evaluate(() => { const s = hoops.sim.s; Object.assign(s, { phase: 'live', wait: 0, side: 0, clear: true, clock: 1200 }); s.players.forEach((q, i) => Object.assign(q, { x: i < s.size ? -7 : 7, y: 10, act: { ...q.act, do: 'free' } })); Object.assign(s.players[hoops.me], { x: 0, y: 7, dribble: 0 }); s.ball.held = hoops.me; });
 const mine = (p) => p.evaluate(() => { const q = hoops.sim.s.players[hoops.me]; return { x: q.x, y: q.y, tried: q.tried, act: q.act.do, held: hoops.sim.s.ball.held === hoops.me }; });
 
 async function keys() {
   await page({ viewport: { width: 1000, height: 640 } }, async (p) => {
-    check('ten animals to pick from', await p.locator('#heroes button').count() === 10);
+    check('36 animals to pick from', await p.locator('#heroes button').count() === 36);
     await p.click('[data-hero=fox]');
+    await p.click('[data-tab=skill]');
+    check('three skills are taken along', await p.locator('#skills [aria-pressed=true]').count() === 3 && await p.locator('#skills button').count() === 8);
+    await p.click('#skills [aria-pressed=false]');
+    check('a fourth is not possible', await p.locator('#skills [aria-pressed=true]').count() === 3);
+    const [off, on] = await p.evaluate(() => ['true', 'false'].map((v) => document.querySelector(`#skills [aria-pressed=${v}]`).dataset.skill));
+    await p.click(`[data-skill=${off}]`); await p.click(`[data-skill=${on}]`);
+    // Another court, another number, from the side.
+    await p.click('[data-tab=match]');
+    await p.click('#grounds button:nth-child(2)'); await p.click('#sizes button:nth-child(3)'); await p.click('#minutes button:nth-child(1)');
+    await p.click('#start');
+    check('four on a side on a whole court, for two minutes, with the chosen skills', await p.evaluate(([on, off]) => { const s = hoops.sim.s, m = s.players[hoops.me]; return s.ground === 'full' && s.players.length === 8 && s.left === 7200 && m.skills.includes(on) && !m.skills.includes(off) && hoops.stage.look === 'side'; }, [on, off]));
+    await ready(p);
+    { const a = await p.evaluate(() => hoops.sim.s.players[hoops.me].y); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.up('ArrowRight'); check('from the side, right is right on the screen', await p.evaluate(() => hoops.sim.s.players[hoops.me].y) > a + 0.4); }
+    await p.keyboard.press('Escape'); await p.click('#leave');
+    // A cup: win a game, the next one comes, and it is still there after a reload.
+    await p.click('[data-tab=cup]'); await p.click('#cups button:nth-child(1)'); await p.click('#start');
+    check('the first cup is two on a side', await p.evaluate(() => hoops.sim.s.players.length === 4));
+    const end = (a, b) => p.evaluate(([a, b]) => { const s = hoops.sim.s; Object.assign(s, { phase: 'live', left: 3, score: [a, b] }); s.ball.held = hoops.me; s.players[hoops.me].act.do = 'free'; }, [a, b]);
+    await end(9, 3); await p.waitForSelector('#done:not([hidden])', { timeout: 8000 });
+    check('the table of the cup is shown after a game', await p.locator('#after .mine').count() >= 2);
+    await p.reload(); await p.waitForSelector('#heroes button');
+    check('the cup waits', await p.evaluate(() => { document.querySelector('[data-tab=cup]').click(); return !document.querySelector('#anew').hidden && document.querySelectorAll('#tree .mine').length === 2; }));
+    await p.click('#start'); await end(9, 3); await p.waitForSelector('#done:not([hidden])', { timeout: 8000 });
+    check('and is won with the final', (await p.textContent('#result')).includes('书签杯'), await p.textContent('#result'));
+    await p.click('#other');
+    await p.evaluate(() => { localStorage.removeItem('hoops'); });
+    await p.reload(); await p.waitForSelector('#heroes button');
+    await p.click('[data-hero=fox]');
+    await p.click('[data-tab=match]'); await p.click('#grounds button:nth-child(1)'); await p.click('#sizes button:nth-child(2)');
     await p.click('#start');
     check('the picked animal is on the court', await p.evaluate(() => hoops.sim.s.players[hoops.me].hero === 'fox' && hoops.sim.s.players[hoops.me].team === 0));
     await ready(p);
@@ -213,6 +310,8 @@ async function keys() {
 async function touch() {
   await page({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, async (p, c) => {
     check('the whole title fits on a phone', await p.evaluate(() => document.querySelector('#title').scrollHeight <= innerHeight + 1 && document.querySelector('#start').getBoundingClientRect().bottom <= innerHeight));
+    await p.tap('[data-tab=skill]'); await p.tap('#skills [aria-pressed=true]');
+    check('skills can be tapped', await p.locator('#skills [aria-pressed=true]').count() === 2);
     await p.tap('#start');
     const cdp = await c.newCDPSession(p);
     const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -259,13 +358,17 @@ async function languages() {
           const out = [];
           if (!zh && /[\u3000-\u9fff\uff00-\uffef]/.test(document.body.innerText)) out.push('Chinese');
           const seen = (e) => e.getBoundingClientRect().width > 0;
+          for (const e of document.querySelectorAll('.page:not([hidden]), #title')) if (seen(e) && e.scrollHeight > e.clientHeight + 1) out.push(`too long by ${e.scrollHeight - e.clientHeight}: ${e.id}`);
+          for (const e of document.querySelectorAll('.page button, #tabs button, #kit span')) if (seen(e) && e.scrollWidth > e.clientWidth + 1) out.push(`too wide: ${e.textContent}`);
           for (const e of document.querySelectorAll('.panel :is(h1,h2,p,button,a,td,th,kbd,b), #pad [data-b], #tip')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.left < -1 || r.right > innerWidth + 1)) out.push(`cut: ${e.textContent}`); }
           const panel = document.querySelector('.panel:not([hidden])');
           if (panel && ![...panel.querySelectorAll('a.hall')].some((a) => seen(a) && a.getAttribute('href') === 'games.html')) out.push('no way back');
           return out;
         }, lang === 'zh-CN')) wrong.add(`${where} ${viewport.width}: ${w}`);
       };
-      await look('title');
+      for (const t of ['hero', 'skill', 'match', 'cup']) { await p.tap(`[data-tab=${t}]`); if (t === 'cup') await p.tap('#cups button:nth-child(2)'); await look(t); }
+      await p.tap('[data-tab=match]');
+      await p.tap('#grounds button:nth-child(1)');
       await p.tap('#start');
       await p.waitForTimeout(100);
       await ready(p);
