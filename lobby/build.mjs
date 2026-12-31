@@ -1,6 +1,7 @@
 // The lobby for `bun build.mjs --lobby`: its page, and in games/ every game as it is on the website, each page with
 // lobby/src/inside.ts in front. Paths are from the top of the repository.
 import { build } from 'esbuild';
+import { pageOf } from '../shared/tools/page.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 /** Who can be the hero of a game: the file that says so and the name in it. The lobby itself imports no game. */
@@ -62,6 +63,7 @@ export async function makeLobby({ level, make, web }) {
   const page = (id, text) => {
     const put = text.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<meta name="viewport"[^>]*>/, (m) => `${m}\n<script src="inside.js"></script>`);
     if (!put.includes('src="inside.js"')) throw new Error(`${id}: no viewport to put inside.js behind`);
+    if (put.includes('data-from=')) throw new Error(`${id}: a style that it shares is not in it`);
     writeFileSync(`${out}/games/${id}.html`, put);
   };
   for (const { id } of games.filter((g) => g.id !== 'tide')) {
@@ -69,7 +71,7 @@ export async function makeLobby({ level, make, web }) {
     await make[id]();
     cpSync(`dist/${id}/${id}.js`, `${out}/games/${id}.js`);
     if (existsSync(`dist/${id}/heroes`)) cpSync(`dist/${id}/heroes`, `${out}/games/heroes`, { recursive: true });
-    page(id, readFileSync(`games/${id}/page.html`, 'utf8'));
+    page(id, pageOf(id));
   }
 
   page('mod', readFileSync('lobby/mod.html', 'utf8'));
