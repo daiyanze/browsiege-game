@@ -67,9 +67,9 @@ export class View {
   /** Whose side one is on. That one is always blue. */
   us: 0 | 1 = 0;
   private side(team: 0 | 1): 0 | 1 { return team === this.us ? 0 : 1; }
-  /** One looks out from a ship or a plane, and not down from above. */
+  /** One is close to the water behind a ship or planes, and not high above. */
   near = false;
-  /** Through the glass one's own ship is out of the way. */
+  /** From closer one's own ship is out of the way. */
   glass = false;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -115,16 +115,21 @@ export class View {
     Object.assign(this.focus, { x, z });
     Object.assign(this.eye, { x, y: -Math.sin(SLANT) * far, z: z + Math.cos(SLANT) * far, yaw: 0, pitch: SLANT, fov: NARROW });
   }
-  /** Looks out from the bridge of this ship: ahead through its windows, over the guns and the bow, and astern from the roof, over the funnels. */
-  aboard(id: number, kind: Kind, yaw: number, pitch: number, fov: number): void {
-    const p = this.poses[id], [, ahead, , top] = HULL[kind].above.reduce((m, a) => (a[3] > m[3] ? a : m)), side = kind === 'cv' ? 1.85 * BIG : 0, n = Math.sin(p.yaw), c = -Math.cos(p.yaw), astern = kind === 'cv' ? 1 : (1 - Math.cos(yaw - p.yaw)) / 2, up = (top * 0.74) * (1 - astern) + (top + 1.6) * astern;
+  /**
+   * From behind and above this ship, whichever way one looks. It goes round along the hull, further away over the bow and
+   * the stern than over the sides, so that the ship always fills the same part of the picture. `close` from 0 to 1 takes it
+   * up over the masts, where nothing is in the way of what is far off.
+   */
+  behind(id: number, kind: Kind, yaw: number, pitch: number, fov: number, close: number, aspect: number): void {
+    const p = this.poses[id], h = HULL[kind], top = h.above.reduce((m, a) => Math.max(m, a[3]), 0), l = h.long, a = yaw - p.yaw, slim = aspect < 1 ? 1.4 : 1;
+    const far = (Math.hypot(Math.cos(a) * l * 0.8, Math.sin(a) * l * 0.35) + 9 + l * 0.8) * slim, back = lerp(far, 2, close), up = lerp(top * 0.75 + far * 0.36, top + 7, close);
     Object.assign(this.focus, { x: p.x, z: p.z });
-    Object.assign(this.eye, { x: p.x + n * ahead - c * side, y: Math.max(1.5, p.y + up), z: p.z + c * ahead + n * side, yaw, pitch, fov });
+    Object.assign(this.eye, { x: p.x - Math.sin(yaw) * back, y: up, z: p.z + Math.cos(yaw) * back, yaw, pitch, fov });
   }
-  /** Looks out from the first of the planes, over its wings. */
-  aloft(at: { x: number; y: number; z: number; yaw: number }, yaw: number, pitch: number): void {
+  /** From behind the planes, so that one sees all of them. */
+  trail(at: { x: number; y: number; z: number; yaw: number }, yaw: number, pitch: number): void {
     Object.assign(this.focus, { x: at.x, z: at.z });
-    Object.assign(this.eye, { x: at.x - Math.sin(at.yaw) * 5, y: at.y + 3.1, z: at.z + Math.cos(at.yaw) * 5, yaw, pitch, fov: 58 });
+    Object.assign(this.eye, { x: at.x - Math.sin(yaw) * 34, y: at.y + 11, z: at.z + Math.cos(yaw) * 34, yaw, pitch, fov: 58 });
   }
   /** The place on the water under a point of the window, both from -1 to 1, to the right and up. */
   under(u: number, v: number, aspect: number): [x: number, z: number] {
@@ -229,7 +234,7 @@ export class View {
       // Flags stream with the wind that the ship makes for itself, which is from ahead, or astern of it when it backs.
       const F = this.flags[s.id].m, lazy = 1 - Math.min(1, Math.abs(s.speed) / 4);
       F.frame(...a);
-      STAFFS[s.kind].forEach((q, i) => (this.near && s.id === me && !i) || F.put((q.side ?? 0) * BIG, q.up * BIG, -q.ahead * BIG, (s.speed < -0.5 ? Math.PI : 0) + Math.sin(this.time * (5 - lazy * 3) + s.id + i * 2) * (0.16 + lazy * 0.2) + s.turning * 2, lazy * 0.5 + Math.sin(this.time * 3.4 + i + s.id) * 0.05, 0, q.size * BIG, tint));
+      STAFFS[s.kind].forEach((q, i) => F.put((q.side ?? 0) * BIG, q.up * BIG, -q.ahead * BIG, (s.speed < -0.5 ? Math.PI : 0) + Math.sin(this.time * (5 - lazy * 3) + s.id + i * 2) * (0.16 + lazy * 0.2) + s.turning * 2, lazy * 0.5 + Math.sin(this.time * 3.4 + i + s.id) * 0.05, 0, q.size * BIG, tint));
       const T = this.turrets[s.kind], B = this.barrels[s.kind], [ahead, up] = PIVOT(s.kind).map((v) => v * BIG);
       T.frame(...a); B.frame(...a);
       h.guns.at.forEach(([f, y, astern], i) => {
@@ -313,7 +318,7 @@ export class View {
     this.water.end(); this.air.end(); this.mist.end();
     st.render();
   }
-  /** The ship one stands on. */
+  /** The ship one is behind. */
   stands = 0;
   /** Smoke right in front of the eyes would hide everything. */
   private blinds(x: number, y: number, z: number, d: number): boolean { return this.near && Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z) < d; }
@@ -360,7 +365,7 @@ export class View {
       const k = q.t / HANGS, up = (1 - Math.exp(-q.t * 0.55)) * (4.6 - q.pace * 2.4);
       if ((this.glass && q.id === this.stands) || this.blinds(q.x, q.y + up, q.z, 16)) continue;
       const w = q.w * (1.35 + q.t * (1.05 - q.pace * 0.2)), sway = q.id + q.t;
-      smoke.put({ x: q.x + Math.sin(sway) * 0.12 * q.t, y: q.y + up, z: q.z + Math.cos(sway * 1.3) * 0.12 * q.t, w, h: w * 0.9, spot: q.dark ? pics.black : pics.grey, fade: (q.dark ? 0.42 : 0.34) * Math.min(1, q.t / 0.52) * (1 - k) ** 1.2 });
+      smoke.put({ x: q.x + Math.sin(sway) * 0.12 * q.t, y: q.y + up, z: q.z + Math.cos(sway * 1.3) * 0.12 * q.t, w, h: w * 0.9, spot: q.dark ? pics.black : pics.grey, fade: (q.dark ? 0.42 : 0.34) * (this.near && q.id === this.stands ? 0.6 : 1) * Math.min(1, q.t / 0.52) * (1 - k) ** 1.2 });
     }
     this.smokes = this.smokes.filter((q) => q.t < HANGS);
   }
