@@ -168,6 +168,7 @@ function drawActs(): void {
   const acts = $('acts');
   acts.replaceChildren();
   $('say').textContent = '';
+  $('say').classList.toggle('long', s.phase !== 'play');
   if (s.end) return;
   if (s.ask !== ME || !resting || sent) { if (s.phase === 'play' && resting && s.ask > 0) $('say').textContent = T.waiting(calledAt(s.ask)); return; }
   const me = act;
