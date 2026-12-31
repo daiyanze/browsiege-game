@@ -778,7 +778,7 @@ if (part('walk')) {
     for (let i = 0; i < 3 && await f.evaluate(() => window.__browsiege.debug().tide.phase === 'pick'); i++) { await f.evaluate(() => window.focus()); await page.keyboard.press('1'); await page.waitForTimeout(300); }
     await f.evaluate(() => { const g = window.__browsiege, t = g.layer; t.finish(false); });
     await page.evaluate(() => { document.querySelector('iframe').contentWindow.postMessage({ lobby: 'back' }, '*'); });
-    await page.evaluate(() => { location.hash = ''; }); await page.waitForFunction(() => !document.querySelector('iframe'));
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForFunction(() => !document.querySelector('iframe') && window.__hall);
     await page.evaluate(() => window.__hall.stand('scores')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Look');
     await page.locator('#play').click(); await page.locator('#boardLog').click();
     all = await rows(page);
