@@ -461,6 +461,12 @@ await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
   check('the title names the buttons', /Ⓛ.*A.*Y.*X.*B.*[+]/.test(await page.textContent('#how')) && !(await hidden('#how')), await page.textContent('#how'));
   check('and starts at the deal', (await pad.focus()) === 'start', await pad.focus());
   await shot('title');
+  for (let n = 0; n < 6 && (await page.evaluate(() => !document.activeElement.closest('#ruleset'))); n++) await pad.press('up');
+  const rule = () => page.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.v), had = await rule(), on = await page.evaluate(() => document.activeElement.dataset.v);
+  if (on === had) await pad.press(on === 'even' ? 'left' : 'right');
+  await pad.press('east');
+  check('the rules are chosen with it', (await rule()) !== had && (await page.evaluate(() => !!document.activeElement.closest('#ruleset'))), `${had} ${on} ${await rule()}`);
+  await page.focus('#start');
   await pad.press('east');
   check('the right button deals', await hidden('#title'));
   // A hand whose holder leads, and is asked about the red ten first.

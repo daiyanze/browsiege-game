@@ -982,7 +982,7 @@ sheet.onload = () => {
   try { view = new View(stage); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
   view.dress(sheet);
   choices();
-  mods({ id: 'unpack', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['unpack'], set: () => ({ unpack: chosen }), title: '#start' });
+  mods({ id: 'unpack', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['unpack'], set: () => ({ unpack: chosen }), title: '#start', put: (b) => { b.style.cssText = 'background:#2b3760;color:#fff;font-weight:700;padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
   fit = fitted('start', { maps: 'map', rules: 'match', animal: 'hero', keys: 'keys' });
   resize();
   addEventListener('resize', resize);

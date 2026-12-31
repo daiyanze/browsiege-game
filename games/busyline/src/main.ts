@@ -1220,7 +1220,7 @@ sheet.onload = () => {
   addEventListener('resize', resize);
   setLook('eyes');
   ruled(mod, Sim, ON);
-  mods({ id: 'busyline', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['busyline', 'busyline-keys'], set: () => ({ busyline: chosen }), title: '#start', put: (b) => $('aids').append(b), intro: '#intro' });
+  mods({ id: 'busyline', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['busyline', 'busyline-keys'], set: () => ({ busyline: chosen }), title: '#start', intro: '#intro', put: (b) => { b.style.cssText = 'padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
   fit = fitted('start', { match: 'match', animal: 'hero', cars: 'cars', intro: 'rules' });
   loop.start();
 };
