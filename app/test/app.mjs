@@ -30,6 +30,8 @@ const phone = {
       run('adb', 'shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
       // Android explains full screen once, in a window over the app.
       run('adb', 'shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
+      // As if somebody had agreed when the microphone was asked for. It fails when the app does not even ask for that.
+      run('adb', 'shell', 'pm', 'grant', ID, 'android.permission.RECORD_AUDIO');
     },
     start: () => run('adb', 'shell', 'am', 'start', '-W', '-n', `${ID}/.MainActivity`),
     kill: () => run('adb', 'shell', 'am', 'force-stop', ID),
@@ -274,6 +276,12 @@ try {
   phone.shot('5-lobby');
   check('and somebody with its code comes in', await ev(`const w = lobbyWires, [a] = await w.addresses(), { id, mine } = await w.dial([a], 47130);
     return new Promise((yes) => { const stop = w.on((e) => { if (e.id === id) { stop(); w.close(id); yes(mine === a && e.what === 'heard' && JSON.parse(e.line).browsiege === '${code}'); } }); w.send(id, JSON.stringify({ browsiege: '${code}' })); });`));
+  if (os === 'android') {
+    await ev("document.getElementById('micBtn').click()");
+    check('the microphone opens for the others in the room', await until("document.getElementById('micBtn').getAttribute('aria-pressed') === 'true'", 15000).catch(() => false), await ev("return document.getElementById('toast').textContent"));
+    await ev("document.getElementById('chatBtn').click(); document.querySelector('[data-q=hi]').click()"); check('and one can write to them', await ev("return document.querySelectorAll('#lines p.self').length === 1")); phone.shot('5-chat');
+    await ev("document.getElementById('talkShut').click()");
+  }
   check('nobody answers where there is no room', await ev("return lobbyWires.dial([(await lobbyWires.addresses())[0]], 47137).then(() => false, () => true)"));
   h = await restart();
 
