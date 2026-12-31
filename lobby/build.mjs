@@ -11,7 +11,7 @@ const WHO = {
   admin: ALL, blackjack: ALL, hearts: ALL, maximize: ALL, slots: ALL, blockade: ALL,
   brawl: ['games/brawl/src/data.ts', 'HEROES'], closeall: ['games/closeall/src/data.ts', 'HEROES'], combo: ['games/combo/src/data.ts', 'HEROES'],
   fighter: ['games/fighter/src/data.ts', 'HEROES'], hoops: ['games/hoops/src/data.ts', 'HEROES'], run: ['games/run/src/data.ts', 'HEROES'],
-  plug: ['games/plug/src/data.ts', 'CAST'], patch: ['games/patch/src/data.ts', 'HEROES'],
+  plug: ['games/plug/src/data.ts', 'CAST'], patch: ['games/patch/src/data.ts', 'HEROES'], slide: ['games/slide/src/data.ts', 'PLAYED'],
 };
 const TONGUES = ['zh', 'en', 'fr', 'de', 'pt'];
 

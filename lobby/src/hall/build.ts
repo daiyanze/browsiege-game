@@ -437,6 +437,14 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.box('#6d6478', 1.7, 0.3, -1.2, 0.9, 0.7, 0.7, '#8d8498'); k.box('#1b1420', 1.7, 0.3, -0.84, 0.4, 0.45, 0.03); for (const x of [1.35, 1.6]) k.box('#ffd447', x, 0.3, -0.6, 0.18, 0.16, 0.18); k.block(1.7, -1.2, 0.9, 0.7, 1);
     for (const [x, z, c, pic] of [[-0.4, 0.3, '#2f7de1', 'popup0'], [1, 0.3, '#e8483f', 'popup1']] as [number, number, string, string][]) { k.box(c, x, 0.3, z, 0.7, 0.55, 0.3); k.show(pic, x, 0.34, z + 0.16, 0.62, 0.46); k.block(x, z, 0.7, 0.3, 0.85); }
   },
+  slide(k) {
+    // A piece of the road: a card to follow, a paywall, the crowd in between, and the slider at the near end.
+    k.box('#6d2c33', 0, 0, -0.5, 5.4, 0.2, 3, '#c9704a'); k.block(0, -0.5, 5.4, 3, 0.2);
+    for (const x of [-0.9, 0.9]) for (let i = 0; i < 4; i++) k.box('#e0a878', x, 0.2, -1.7 + i * 0.75, 0.08, 0.01, 0.4);
+    for (const [x, c, d] of [[-1.8, '#3f7be0', '#eef2ff'], [1.8, '#7a3fc0', '#ffd447']] as [number, string, string][]) { k.box(d, x, 0.2, -1.5, 1.4, 1.15, 0.14); k.box(c, x, 1.12, -1.42, 1.4, 0.23, 0.04); k.box(c, x, 0.4, -1.42, 0.8, 0.26, 0.04); k.block(x, -1.5, 1.4, 0.3, 1.35); }
+    for (const [x, z, pic] of [[-0.45, -1.5, 'popup0'], [0.45, -1.4, 'popup1'], [0, -0.95, 'popup0']] as [number, number, string][]) k.show(pic, x, 0.22, z, 0.66, 0.5);
+    k.box('#fff5dc', 0, 0, 1.25, 3.6, 0.42, 0.42); k.box('#3f7be0', -0.7, 0.04, 1.27, 0.7, 0.5, 0.5); k.block(0, 1.25, 3.6, 0.5, 0.5);
+  },
   hoops(k) {
     k.box('#35203a', -4.35, 0, 0.4, 0.22, 2.6, 0.22); k.box('#35203a', -4.1, 2.45, 0.4, 0.5, 0.14, 0.14); k.box('#fffdf5', -3.85, 2.1, 0.4, 0.1, 1.1, 1.7); k.box('#e8483f', -3.78, 2.3, 0.4, 0.04, 0.45, 0.6);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.box('#f0682c', -3.42 + Math.cos(a) * 0.3, 2.3, 0.4 + Math.sin(a) * 0.3, 0.16, 0.08, 0.16); if (i % 2) k.box('#fffdf5', -3.42 + Math.cos(a) * 0.24, 1.9, 0.4 + Math.sin(a) * 0.24, 0.04, 0.4, 0.04); }
