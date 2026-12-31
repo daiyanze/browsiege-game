@@ -22,10 +22,12 @@ const URL = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const PHONE = 'iPhone 13', WIDE = 'iPhone 13 landscape', DESK = { viewport: { width: 1366, height: 768 } };
 /** Opens the lobby and goes into its hall, or with `to` to 'title' or to the 'list' of all games. */
-async function open(device, locale = 'en-US', before = async () => {}, { to = 'list', kept = { hero: 'badger', name: 'Tester', tint: 1 } } = {}) {
+async function open(device, locale = 'en-US', before = async () => {}, { to = 'list', together = true, kept = { hero: 'badger', name: 'Tester', tint: 1 } } = {}) {
   const page = await (await browser.newContext({ ...(devices[device] ?? device), locale })).newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => check(`${page.url()} has no errors`, false, process.env.STACK ? e.stack : e.message));
+  // As in the program for the computer and in the app. In a browser nobody finds anybody, see `title`.
+  if (together) await page.addInitScript(() => { if (window.top === window) window.lobbyMeet = 'tabs'; });
   const more = await before(page);
   if (kept) await page.addInitScript((k) => { try { localStorage.lobby ??= JSON.stringify(k); } catch { /* The frame of a mod. */ } }, kept);
   await page.goto(URL);
@@ -149,6 +151,7 @@ if (part('title')) {
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
     check('keyboard: the arrows go down the menu', await focus(page) === 'mods', await focus(page));
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    { const { page: web } = await open(DESK, 'en-US', undefined, { to: 'title', together: false }); await ready(web); await press(web, '#enter'); check('in a browser one plays alone', await web.locator('#solo').isVisible() && await web.locator('#multi').isHidden()); await web.context().close(); }
     check('keyboard: first it asks alone or together', await shows(page, '#modes') && await focus(page) === 'solo');
     await page.locator('#modes .name button').click();
     const other = (await kept(page)).name;
