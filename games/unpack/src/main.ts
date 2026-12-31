@@ -1,4 +1,5 @@
 // The page of the shooter: keyboard, mouse, panels, and the clock that drives the rules.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:unpack';
@@ -906,8 +907,6 @@ function speak(): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = S[el.dataset.t as 'title'];
   for (const b of $('set-size').querySelectorAll('button')) b.textContent = S.versus(Number(b.dataset.v));
   for (const b of $('set-length').querySelectorAll('button')) b.textContent = S.rounds(LENGTHS[b.dataset.v as Length].win);
-  for (const [id, name] of Object.entries(S.parts)) $(id).dataset.fold = name;
-  $('start').dataset.close = S.chosen;
   stage.setAttribute('aria-label', S.stage);
   hints();
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
@@ -984,7 +983,7 @@ sheet.onload = () => {
   view.dress(sheet);
   choices();
   mods({ id: 'unpack', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['unpack'], set: () => ({ unpack: chosen }), title: '#start', put: (b) => { b.style.cssText = 'background:#2b3760;color:#fff;font-weight:700;padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
-  fit = new Fit($('start'));
+  fit = fitted('start', { maps: 'map', rules: 'match', animal: 'hero', keys: 'keys' });
   resize();
   addEventListener('resize', resize);
   ruled(mod, Sim, ON);

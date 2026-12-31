@@ -1,0 +1,41 @@
+import { Fit } from '../engine';
+
+/** What a part of a title can be. */
+type Part = 'hero' | 'map' | 'match' | 'keys' | 'rules' | 'cars' | 'more' | 'look';
+type Lang = 'zh' | 'en' | 'fr' | 'de' | 'pt';
+const WORDS: Record<Lang, Record<Part | 'done', string>> = {
+  zh: { hero: '角色', map: '地图', match: '对局', keys: '操作', rules: '玩法', cars: '载具', more: '更多', look: '外观', done: '好了' },
+  en: { hero: 'Animal', map: 'Map', match: 'Match', keys: 'Controls', rules: 'How to play', cars: 'Vehicles', more: 'More', look: 'Looks', done: 'Done' },
+  fr: { hero: 'Animal', map: 'Carte', match: 'Partie', keys: 'Commandes', rules: 'Règles', cars: 'Véhicules', more: 'Plus', look: 'Apparence', done: 'OK' },
+  de: { hero: 'Tier', map: 'Karte', match: 'Partie', keys: 'Steuerung', rules: 'Anleitung', cars: 'Fahrzeuge', more: 'Mehr', look: 'Aussehen', done: 'Fertig' },
+  pt: { hero: 'Animal', map: 'Mapa', match: 'Partida', keys: 'Controles', rules: 'Como jogar', cars: 'Veículos', more: 'Mais', look: 'Visual', done: 'Pronto' },
+};
+/** They come first in the page, so whatever a game writes about the same thing wins. */
+const LOOK = `[data-unfold],[data-fold-close]{min-height:44px;padding:4px 14px;border-radius:11px;background:#ffffff24;color:inherit;font-weight:700;line-height:1.25}
+[data-unfold] span{font-size:12px;opacity:.8}[data-unfold]:has(b:empty) span{font-size:15px;opacity:1}[data-unfold] b{font-size:15px;font-weight:800}
+[data-unfolded]:before{display:block;width:100%;margin-bottom:4px;font-size:20px;text-align:center}`;
+
+/**
+ * Makes a title fit into every window, with the engine's `Fit`: first the page's own `[data-tight]` styles, then
+ * these parts become buttons, the last one of the page first. `parts` says by id what each of them is.
+ * The names follow the language of the page, and Escape closes an open part; for the gamepad call `close` where it goes back.
+ */
+export function fitted(id: string, parts: Record<string, Part> = {}): Fit {
+  const html = document.documentElement, panel = document.getElementById(id)!;
+  if (!document.querySelector('style[data-fitted]')) {
+    const style = document.createElement('style');
+    style.dataset.fitted = '';
+    style.textContent = LOOK;
+    document.head.prepend(style);
+  }
+  const speak = (): void => {
+    const w = WORDS[html.lang.slice(0, 2) as Lang] ?? WORDS.en;
+    for (const [part, name] of Object.entries(parts)) document.getElementById(part)!.dataset.fold = w[name];
+    panel.dataset.close = w.done;
+  };
+  speak();
+  new MutationObserver(speak).observe(html, { attributeFilter: ['lang'] });
+  const fit = new Fit(panel);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && fit.open && fit.close()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  return fit;
+}
