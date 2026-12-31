@@ -19,7 +19,8 @@ async function start() {
   return { app, page };
 }
 let { app, page } = await start();
-check('the list has every game', (await page.locator('main a').count()) === GAMES.length);
+const listed = await page.locator('main a[id]').evaluateAll((all) => all.map((a) => a.id));
+check('the list has every game', GAMES.every(({ id }) => listed.includes(id)), listed.join());
 const shown = await page.textContent('#note');
 check('and the version', preview ? shown.startsWith(`${version}-preview.`) : shown === version, shown);
 const about = await app.evaluate(({ app: a, BrowserWindow }) => ({ name: a.name, saves: a.getPath('userData'), title: BrowserWindow.getAllWindows()[0].getTitle() }));
