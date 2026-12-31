@@ -20,6 +20,6 @@ export default {
   win: { icon: 'icon.ico', target: { target: 'nsis', arch: 'x64' }, artifactName: 'browsiege-${version}-windows-setup.${ext}' },
   nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, deleteAppDataOnUninstall: false },
   // Only a Mac can make a .dmg, and sign the program at all. '-' is a signature without a name: an Apple account costs money.
-  mac: { icon: 'icon.icns', target: { target: mac ? 'dmg' : 'zip', arch: ['arm64', 'x64'] }, category: 'public.app-category.games', identity: mac ? '-' : null, hardenedRuntime: false, artifactName: 'browsiege-${version}-mac-${arch}.${ext}' },
+  mac: { icon: 'icon.icns', target: { target: mac ? 'dmg' : 'zip', arch: ['arm64', 'x64'] }, category: 'public.app-category.games', identity: mac ? '-' : null, hardenedRuntime: false, extendInfo: { NSMicrophoneUsageDescription: 'To talk with friends in the same room, only while you have the microphone on.' }, artifactName: 'browsiege-${version}-mac-${arch}.${ext}' },
   linux: { icon: 'icon.png', target: { target: 'AppImage', arch: 'x64' }, category: 'Game', artifactName: 'browsiege-${version}-linux.${ext}' },
 };

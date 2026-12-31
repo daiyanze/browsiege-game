@@ -1,6 +1,6 @@
 // The games as a program for the computer: one window with the pages of dist/site/, which are in the package.
 // They get an address of their own, so that what they save stays, whatever folder the program is in.
-import { BrowserWindow, Menu, app, ipcMain, net, protocol, session, shell } from 'electron';
+import { BrowserWindow, Menu, app, ipcMain, net, protocol, session, shell, systemPreferences } from 'electron';
 import { join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeWires } from './wires.js';
@@ -54,9 +54,14 @@ else {
       if (!file.startsWith(SITE + sep)) return new Response(null, { status: 404 });
       return net.fetch(pathToFileURL(file).href).catch(() => new Response(null, { status: 404 }));
     });
-    // A game asks for the mouse and for full screen, for nothing else.
+    // A game asks for the mouse and for full screen, and the room of the lobby for the microphone. Nothing asks for more.
     const allowed = new Set(['pointerLock', 'fullscreen', 'keyboardLock']);
-    session.defaultSession.setPermissionRequestHandler((_, what, answer) => answer(allowed.has(what)));
+    session.defaultSession.setPermissionRequestHandler((page, what, answer, asked) => {
+      if (what !== 'media') return answer(allowed.has(what));
+      if (page !== window?.webContents || !asked.isMainFrame || !asked.requestingUrl.startsWith('browsiege://games/') || asked.mediaTypes?.join() !== 'audio') return answer(false);
+      // A Mac asks once by itself, and then it is up to its settings.
+      if (process.platform === 'darwin') systemPreferences.askForMediaAccess('microphone').then(answer, () => answer(false)); else answer(true);
+    });
     open();
   });
 }

@@ -43,7 +43,7 @@ let mode: 'title' | 'dress' | 'play' | 'pause' | 'done' = 'title';
 let sim: Sim;
 let endIn = 0;
 /** Coins fly to the player's ship, or to the lower middle where one stands on it. */
-const pay = new Pay(), drops = new Drops(canvas, () => { const p = inside() ? null : view.poses[ME], at = p && view.stage.spot(p.x, 4, p.z); return at ? [at[0], at[1]] : [innerWidth / 2, innerHeight * 0.66]; });
+const pay = new Pay(), drops = new Drops(canvas, () => { const p = view.poses[ME], at = p && !view.glass && view.stage.spot(p.x, 4, p.z); return at && at[1] < innerHeight * 0.8 ? [at[0], at[1]] : [innerWidth / 2, innerHeight * 0.66]; });
 
 // ---- what is in the player's hands: keys and mouse, a gamepad or two thumbs --------------------------
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -113,20 +113,20 @@ const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play'
 // ---- what is kept ------------------------------------------------------------------------------
 const last = kept('blockade');
 const one = <V>(v: unknown, of: readonly V[], or: V): V => (of.includes(v as V) ? (v as V) : or);
-const set = { kind: one<Kind>(last.kind, KINDS, 'ca'), mode: one<Mode>(last.mode, ['duel', 'few'], 'duel'), duel: one<number>(last.duel, DUELS, 9), few: one<number>(last.few, [0, 1, 2], 1), chart: one<ChartId>(last.chart, CHARTS, 'strip'), level: one<number>(last.level, [0, 1, 2], 1), flag: one<HeroId>(last.flag, CAST, 'badger'), paint: one<Paint>(last.paint, PAINTS, 'badger'), eyes: one<Eyes>(last.eyes, ['third', 'first'], 'third') };
-/** From above and behind, or from the bridge and out of the first plane. */
-type Eyes = 'third' | 'first';
-const inside = (): boolean => set.eyes === 'first';
+const set = { kind: one<Kind>(last.kind, KINDS, 'ca'), mode: one<Mode>(last.mode, ['duel', 'few'], 'duel'), duel: one<number>(last.duel, DUELS, 9), few: one<number>(last.few, [0, 1, 2], 1), chart: one<ChartId>(last.chart, CHARTS, 'strip'), level: one<number>(last.level, [0, 1, 2], 1), flag: one<HeroId>(last.flag, CAST, 'badger'), paint: one<Paint>(last.paint, PAINTS, 'badger'), eyes: one<Eyes>(last.eyes === 'first' ? 'behind' : last.eyes, ['high', 'behind'], 'high') };
+/** From high above, always to the north, or close behind the ship and its planes, all the way round. It was 'first' while one stood on the bridge. */
+type Eyes = 'high' | 'behind';
+const behind = (): boolean => set.eyes === 'behind';
 /** The player wears what was picked, everybody else what suits them. */
 const suit = (s: Ship): Dress => coats.get(s.id) ?? (s.id === ME ? { flag: set.flag, paint: set.paint } : wears(s.hero, s.id));
 const best = (last.best && typeof last.best === 'object' ? last.best : {}) as Record<string, number>;
 const save = (): void => keep('blockade', { ...set, best });
 const setup = (seed: number, watch = false): Setup => ({ seed, mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, kind: set.kind, hero: set.flag, level: set.level, watch });
 
-// ---- the bridge: what the player does ------------------------------------------------------------
+// ---- what the player does ------------------------------------------------------------
 
 /** Where in the window one points, from -1 to 1 to the right and up. The picture leans that way, so that one sees as far as the guns reach. */
-const cam = { u: 0, v: 0.3, zoom: 1, far: 0, x: 0, z: 0, /** In the first person: where one looks, and how far the glass is pulled out. */ yaw: 0, pitch: -0.04, glass: 0, fov: 60 };
+const cam = { u: 0, v: 0.3, zoom: 1, far: 0, x: 0, z: 0, /** From behind: where one looks, and how much closer. */ yaw: 0, pitch: -0.04, glass: 0, fov: 60 };
 const GLASS = [60, 28, 14, 7];
 /** How far up the camera is for each ship, how much one can change that, and how far the picture leans, as a share of what it shows. */
 const HIGH: Record<Kind, number> = { dd: 460, ca: 540, bb: 660, cv: 620 }, ZOOMS = [0.7, 1, 1.4, 1.9], LEAN = 0.75;
@@ -151,27 +151,27 @@ const playing = (): boolean => mode === 'play' && me().alive && !sim.over;
 addEventListener('mousemove', (e) => {
   if (touch) return;
   mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true;
-  if (mode === 'play' && $('chart').hidden && inside()) { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX * 0.0019, -e.movementY * 0.0015); } else if (mode === 'play' && $('chart').hidden) { cam.u = clamp((mouse.x / W) * 2 - 1, -1, 1); cam.v = clamp(1 - (mouse.y / H) * 2, -1, 1); }
+  if (mode === 'play' && $('chart').hidden && behind()) { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX * 0.0019, -e.movementY * 0.0015); } else if (mode === 'play' && $('chart').hidden) { cam.u = clamp((mouse.x / W) * 2 - 1, -1, 1); cam.v = clamp(1 - (mouse.y / H) * 2, -1, 1); }
 });
 document.documentElement.addEventListener('mouseleave', () => { mouse.inside = false; });
 /** Half of what the picture shows of the sea, to the side and up the map. */
 const shows = (): [number, number] => { const t = cam.far * Math.tan((NARROW * Math.PI) / 360); return [t * (W / H), t / -Math.sin(SLANT)]; };
 /** Moves what one points at, as a stick or a thumb does. Over a place where shells would meet a foe it goes slower. */
-function push(du: number, dv: number): void { const k = aim?.auto && lock < 0 ? 0.4 : 1; if (inside()) { turn(du * k * 1.3, dv * k * 0.6); return; } cam.u = clamp(cam.u + du * k, -1, 1); cam.v = clamp(cam.v + dv * k, -1, 1); }
+function push(du: number, dv: number): void { const k = aim?.auto && lock < 0 ? 0.4 : 1; if (behind()) { turn(du * k * 1.3, dv * k * 0.6); return; } cam.u = clamp(cam.u + du * k, -1, 1); cam.v = clamp(cam.v + dv * k, -1, 1); }
 /** Points at a place on the sea. */
-function point(x: number, z: number, k = 1): void { if (inside()) { const [yaw, pitch] = towards(x, z); cam.yaw = wrap(cam.yaw + wrap(yaw - cam.yaw) * k); cam.pitch += (pitch - cam.pitch) * k; return; } const [a, b] = shows(), s = me(); cam.u += (clamp((x - s.x) / (a * (1 + LEAN)), -1, 1) - cam.u) * k; cam.v += (clamp((s.z - z) / (b * (1 + LEAN)), -1, 1) - cam.v) * k; }
-/** Turns the head, slower through the glass. */
-function turn(yaw: number, pitch: number): void { const k = cam.fov / 50; cam.yaw = wrap(cam.yaw + yaw * k); cam.pitch = clamp(cam.pitch + pitch * k, -0.9, 0.3); }
-/** Which way a place on the sea is from where one stands. */
-const towards = (x: number, z: number): [yaw: number, pitch: number] => { const e = view.eye; return [Math.atan2(x - e.x, -(z - e.z)), -Math.atan2(e.y, Math.hypot(x - e.x, z - e.z))]; };
-/** The place on the sea one points at. In the first person that is in the middle, and the horizon is as far as it goes. */
+function point(x: number, z: number, k = 1): void { if (behind()) { const [yaw, pitch] = towards(x, z); cam.yaw = wrap(cam.yaw + wrap(yaw - cam.yaw) * k); cam.pitch += (pitch - cam.pitch) * k; return; } const [a, b] = shows(), s = me(); cam.u += (clamp((x - s.x) / (a * (1 + LEAN)), -1, 1) - cam.u) * k; cam.v += (clamp((s.z - z) / (b * (1 + LEAN)), -1, 1) - cam.v) * k; }
+/** Turns the view round the ship, slower from closer. */
+function turn(yaw: number, pitch: number): void { const k = cam.fov / 50; cam.yaw = wrap(cam.yaw + yaw * k); cam.pitch = clamp(cam.pitch + pitch * k, -0.6, 0.3); }
+/** Which way to look to have a place on the sea in the middle. The camera goes round the ship, so it is always right behind it, seen from there. */
+const towards = (x: number, z: number): [yaw: number, pitch: number] => { const e = view.eye, o = view.focus; return [Math.atan2(x - o.x, -(z - o.z)), -Math.atan2(e.y, Math.hypot(x - o.x, z - o.z) + Math.hypot(e.x - o.x, e.z - o.z))]; };
+/** The place on the sea one points at. From behind that is in the middle, and the horizon is as far as it goes. */
 function pointed(): [x: number, z: number] {
-  if (!inside()) return view.under(cam.u, cam.v, W / H);
+  if (!behind()) return view.under(cam.u, cam.v, W / H);
   const e = view.eye, far = Math.min(cam.pitch < -0.001 ? e.y / Math.tan(-cam.pitch) : 1e9, 22 * KM);
   return [e.x + Math.sin(cam.yaw) * far, e.z - Math.cos(cam.yaw) * far];
 }
 /** From one way of looking to the other, still at the same place. */
-function eyes(to: Eyes = inside() ? 'third' : 'first'): void {
+function eyes(to: Eyes = behind() ? 'high' : 'behind'): void {
   if (to === set.eyes) return;
   const at = aim && { x: aim.x, z: aim.z }, q = wing();
   set.eyes = to; save(); choices(); subject = ''; lit = 0; cam.glass = 0; cam.fov = GLASS[0];
@@ -179,14 +179,14 @@ function eyes(to: Eyes = inside() ? 'third' : 'first'): void {
   look(0);
   if (q) { cam.yaw = q.yaw; cam.pitch = -0.16; } else if (at) point(at.x, at.z);
   look(0);
-  if (inside()) grab(); else release();
+  if (behind()) grab(); else release();
   if (mode === 'play') { tell(T[to], 1.5); sound.play('pick', 0.6); }
 }
-/** In the first person the mouse is held, so that one can turn all the way round. */
+/** From behind the mouse is held, so that one can turn all the way round. */
 let locked = false, freed = false;
 function release(): void { if (document.pointerLockElement === canvas) { freed = true; document.exitPointerLock(); } }
 function grab(): void {
-  if (!inside() || mode !== 'play' || touch || pad.active || !$('chart').hidden) return;
+  if (!behind() || mode !== 'play' || touch || pad.active || !$('chart').hidden) return;
   if ((document.pointerLockElement === canvas && !freed) || !canvas.requestPointerLock) return;
   try { (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* Frames may forbid it. Then the edges of the window turn the view. */ }
 }
@@ -232,7 +232,7 @@ function arm(i: number): void {
 function telegraph(by: number): void { const n = clamp(want.bell + by, 0, FULL); if (n !== want.bell) { want.bell = n; sound.play('bell', 0.6); } }
 function locks(): void { const f = near(130); lock = f && f.id !== lock ? f.id : -1; if (lock >= 0) sound.play('pick'); }
 function recall(): void { if (wing()) want.home = recalled = true; after.left = 0; }
-function magnify(): void { if (inside()) { if (!wing()) cam.glass = (cam.glass + 1) % GLASS.length; } else cam.zoom = (cam.zoom + 1) % ZOOMS.length; sound.play('pick', 0.6); }
+function magnify(): void { if (behind()) { if (!wing()) cam.glass = (cam.glass + 1) % GLASS.length; } else cam.zoom = (cam.zoom + 1) % ZOOMS.length; sound.play('pick', 0.6); }
 /** The left stick or thumb, the buttons, and what the right one turns. Once for every picture, before the steps. */
 function hands(dt: number): void {
   controls.read(); menu.read(dt);
@@ -249,13 +249,13 @@ function hands(dt: number): void {
   }
   const s = thumbs.pulled, [sx, sy] = s ? [s.dx / REACH, s.dy / REACH] : [P.left.x, P.left.y];
   // Up is up the map, or where one looks.
-  hand.head = Math.hypot(sx, sy) > 0.35 ? wrap(Math.atan2(sx, -sy) + (inside() ? cam.yaw : 0)) : null;
+  hand.head = Math.hypot(sx, sy) > 0.35 ? wrap(Math.atan2(sx, -sy) + (behind() ? cam.yaw : 0)) : null;
   hand.side = Math.abs(sx) > 0.15 ? clamp(sx, -1, 1) : 0;
   hand.push = flies ? +(now.has('more') || P.down('up')) - +(now.has('less') || P.down('down')) : 0;
   if (look[0] || look[1]) { if (Math.hypot(...look) > 6) lock = -1; push((look[0] / W) * 3, (-look[1] / H) * 3); }
   if (P.right.x || P.right.y) { const k = 1.7 * dt, n = Math.hypot(P.right.x, P.right.y); if (n > 0.6) lock = -1; push(P.right.x * n * k * Math.min(1, H / W * 1.4), -P.right.y * n * k); }
   if (hit('map')) { Object.assign(hand, { x: me().x, z: me().z }); chart(true); }
-  if (poked && inside()) { const f = tapped(poked.x, poked.y); poked = null; if (!me().alive) next(); else if (f && me().kind !== 'cv') { lock = f.id; sound.play('pick'); } }
+  if (poked && behind()) { const f = tapped(poked.x, poked.y); poked = null; if (!me().alive) next(); else if (f && me().kind !== 'cv') { lock = f.id; sound.play('pick'); } }
   if (poked) {
     const p = poked, [x, z] = view.under((p.x / W) * 2 - 1, 1 - (p.y / H) * 2, W / H);
     poked = null;
@@ -286,7 +286,7 @@ function tryFire(): void {
 }
 addEventListener('mouseup', (e) => { if (!e.button) mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('wheel', (e) => { if (mode === 'play' && $('chart').hidden && e.deltaY && inside()) { if (!wing()) cam.glass = clamp(cam.glass - Math.sign(e.deltaY), 0, GLASS.length - 1); } else if (mode === 'play' && $('chart').hidden && e.deltaY) cam.zoom = clamp(cam.zoom + Math.sign(e.deltaY), 0, ZOOMS.length - 1); }, { passive: true });
+addEventListener('wheel', (e) => { if (mode === 'play' && $('chart').hidden && e.deltaY && behind()) { if (!wing()) cam.glass = clamp(cam.glass - Math.sign(e.deltaY), 0, GLASS.length - 1); } else if (mode === 'play' && $('chart').hidden && e.deltaY) cam.zoom = clamp(cam.zoom + Math.sign(e.deltaY), 0, ZOOMS.length - 1); }, { passive: true });
 onPress((e) => {
   setTouch(false);
   // The bells of the ship are left alone while one flies.
@@ -309,19 +309,25 @@ function stand(id: number, w: Flight | null, dt: number): void {
   const flown = id === ME && (!!w || after.left > 0), name = flown ? 'planes' : `${id}`, k = Math.min(1, dt * 12);
   if (mode === 'play' && lit !== -1) { lit = -1; view.lit(true, 130, true); }
   if (subject !== name) {
-    // Whoever takes off looks where the planes go, and is back on the bridge afterwards.
+    // Whoever takes off looks where the planes go, and is back behind the ship afterwards.
     if (flown && w) { cam.yaw = w.yaw; cam.pitch = -0.16; cam.glass = 0; } else if (subject === 'planes') cam.pitch = -0.04;
     subject = name;
   }
   if (flown && w) seat = { x: w.x, y: w.y, z: w.z, yaw: w.yaw };
   cam.fov += ((flown ? GLASS[0] : GLASS[cam.glass]) - cam.fov) * k;
   if (Math.abs(cam.fov - GLASS[cam.glass]) < 0.05) cam.fov = GLASS[cam.glass];
-  if (flown) view.aloft(seat, cam.yaw, cam.pitch); else view.aboard(id, sim.ships[id].kind, cam.yaw, cam.pitch, cam.fov);
-  view.eye.y = Math.max(view.eye.y, sim.chart.height(view.eye.x, view.eye.z) + 2);
-  view.stands = id; view.glass = !flown && cam.fov < 40;
+  const close = clamp((GLASS[0] - cam.fov) / (GLASS[0] - GLASS[1]), 0, 1);
+  if (flown) view.trail(seat, cam.yaw, cam.pitch); else view.behind(id, sim.ships[id].kind, cam.yaw, cam.pitch, cam.fov, close, W / H);
+  // Over an island, and not through it.
+  const e = view.eye, o = view.focus;
+  let floor = 0;
+  for (const q of [0, 0.25, 0.5]) floor = Math.max(floor, sim.chart.height(e.x + (o.x - e.x) * q, e.z + (o.z - e.z) * q) + 3);
+  lift += (Math.max(0, floor - e.y) - lift) * (floor - e.y > lift ? Math.min(1, dt * 20 || 1) : Math.min(1, dt * 3));
+  e.y += lift;
+  view.stands = id; view.glass = !flown && close > 0.9;
 }
 /** Where the first plane is, or was when the last ones had let go. */
-let seat = { x: 0, y: 0, z: 0, yaw: 0 };
+let lift = 0, seat = { x: 0, y: 0, z: 0, yaw: 0 };
 /** How far off the middle of the picture a place on the sea is, in radians. Up and down counts less, since there the range finder helps. */
 const off = (x: number, z: number): number => { const [yaw, pitch] = towards(x, z); return Math.hypot(wrap(yaw - cam.yaw), (pitch - cam.pitch) * 0.6); };
 /** The foe nearest to the middle of the picture, or whose meeting place is. */
@@ -343,7 +349,7 @@ function tapped(x: number, y: number): Ship | null {
 function look(dt: number): void {
   const id = me().alive || mode !== 'play' ? ME : watching >= 0 ? watching : ME, p = view.poses[id], q = wing(), w = q ? view.flights.get(q.id) : null;
   if (q && w) after = { x: w.x, z: w.z, left: recalled ? 0 : 2.6 };
-  if (inside()) { stand(id, w ?? null, dt); return; }
+  if (behind()) { stand(id, w ?? null, dt); return; }
   view.glass = false;
   const flown = id === ME && (!!w || after.left > 0), at = flown ? after : p, name = flown ? 'planes' : `${id}`;
   // From one to the other the picture glides.
@@ -364,7 +370,7 @@ function look(dt: number): void {
 }
 /** The foe nearest to what one points at, or to where shells would meet it. `within` is for the usual height of the camera. */
 function near(within: number, at = pointed()): Ship | null {
-  if (inside()) return ahead((within / 130) * 0.5 * (cam.fov / 50));
+  if (behind()) return ahead((within / 130) * 0.5 * (cam.fov / 50));
   const s = me();
   let best: Ship | null = null, least = within * (cam.far / 540);
   for (const f of sim.ships) {
@@ -381,7 +387,7 @@ function range(): void {
   if (lock >= 0 && (!sim.ships[lock].alive || !sim.ships[lock].seen)) lock = -1;
   const prey = lock >= 0 ? sim.ships[lock] : near(48, at), to = prey && sim.lead(s, prey, pace());
   // Close to where shells would meet a foe the guns take exactly that. A thumb and a stick need more of that than a mouse.
-  const auto = !!to && (lock >= 0 || (inside() ? off(to.x, to.z) < (touch || pad.active ? 0.055 : 0.032) * (cam.fov / 50) + 0.005 : Math.hypot(to.x - at[0], to.z - at[1]) < (touch || pad.active ? 20 : 9) * (cam.far / 540)));
+  const auto = !!to && (lock >= 0 || (behind() ? off(to.x, to.z) < (touch || pad.active ? 0.055 : 0.032) * (cam.fov / 50) + 0.005 : Math.hypot(to.x - at[0], to.z - at[1]) < (touch || pad.active ? 20 : 9) * (cam.far / 540)));
   const [x, z] = auto ? [to!.x, to!.z] : at, far = Math.hypot(x - s.x, z - s.z);
   // Without a mouse the picture goes along with a ship that is locked.
   if (lock >= 0 && (touch || pad.active)) point(x, z, 0.12);
@@ -400,7 +406,7 @@ function order(): Order {
     const f = (o.fly = glide());
     Object.assign(f, { launch: want.launch, strike: want.strike, home: want.home });
     want.launch = null; want.strike = want.home = false;
-    if (q && inside()) {
+    if (q && behind()) {
       // They fly to where one looks. A and D turn that, a stick turns them and the view follows.
       if (touch || pad.active) { f.turn = a || hand.side; cam.yaw = wrap(cam.yaw + wrap(q.yaw - cam.yaw) * 0.2); } else { if (a) cam.yaw = wrap(q.yaw + clamp(wrap(cam.yaw - q.yaw) + a * 0.12, -0.8, 0.8)); f.turn = clamp(wrap(cam.yaw - q.yaw) * 2.6, -1, 1); }
       f.push = keys.axis('down', 'up') || hand.push;
@@ -563,7 +569,7 @@ let warned = 0;
 const whistled = new Set<number>();
 let overIn = 0;
 /** To which side of the picture a sound is, -1 to 1. */
-const aside = (x: number, z: number): number => inside() ? Math.sin(Math.atan2(x - view.eye.x, -(z - view.eye.z)) - cam.yaw) : clamp((x - view.focus.x) / 320, -1, 1);
+const aside = (x: number, z: number): number => behind() ? Math.sin(Math.atan2(x - view.eye.x, -(z - view.eye.z)) - cam.yaw) : clamp((x - view.focus.x) / 320, -1, 1);
 function hear(name: Sound, x: number, z: number, loud = 1, tune = 1, wait = 0): void {
   const own = wing() ? view.focus : view.poses[ME];
   across(name, Math.hypot(x - own.x, z - own.z), aside(x, z), loud, tune, wait);
@@ -601,7 +607,7 @@ function whistles(dt: number): void {
     const x = s.x - b.x, z = s.z - b.z, d = Math.hypot(x, z), v = Math.hypot(b.vx, b.vz);
     if (d > v * 1.1 || (x * b.vx + z * b.vz) / (d * v || 1) < 0.96) continue;
     whistled.add(b.id); overIn = 1.4;
-    sound.hear('over', { loud: 0.4, side: inside() ? Math.sin(Math.atan2(-x, z) - cam.yaw) : -x / d, tune: { dd: 1.25, ca: 1, bb: 0.8, cv: 1.1 }[b.kind] + Math.random() * 0.06 });
+    sound.hear('over', { loud: 0.4, side: behind() ? Math.sin(Math.atan2(-x, z) - cam.yaw) : -x / d, tune: { dd: 1.25, ca: 1, bb: 0.8, cv: 1.1 }[b.kind] + Math.random() * 0.06 });
     return;
   }
   if (whistled.size > 2000) whistled.clear();
@@ -715,14 +721,14 @@ function marks(): void {
   }
   if (!s.alive || sim.over) return;
   const flying = wing();
-  if (flying) { pilots(flying); if (!touch && !pad.active && !inside()) mousePoint(-99, -99); return; }
+  if (flying) { pilots(flying); if (!touch && !pad.active && !behind()) mousePoint(-99, -99); return; }
   if (after.left > 0) return;
   // How far one is seen, and how far the guns reach.
-  if (!inside()) { ring(s, sim.shows(s), '#ffd43b80'); if (s.kind !== 'cv') ring(s, sim.range(s), '#ffffff70'); }
+  if (!behind()) { ring(s, sim.shows(s), '#ffd43b80'); if (s.kind !== 'cv') ring(s, sim.range(s), '#ffffff70'); }
   const own = view.poses[ME], up = view.stage.spot(own.x, HULL[s.kind].above.reduce((m, a) => Math.max(m, a[3]), 0) + 4, own.z), cx = W / 2;
-  if (up && !inside()) { g.fillStyle = '#fff'; g.strokeStyle = '#0b1034'; g.lineWidth = 3; g.beginPath(); g.moveTo(up[0], up[1]); g.lineTo(up[0] - 7, up[1] - 11); g.lineTo(up[0] + 7, up[1] - 11); g.closePath(); g.stroke(); g.fill(); }
+  if (up && !behind()) { g.fillStyle = '#fff'; g.strokeStyle = '#0b1034'; g.lineWidth = 3; g.beginPath(); g.moveTo(up[0], up[1]); g.lineTo(up[0] - 7, up[1] - 11); g.lineTo(up[0] + 7, up[1] - 11); g.closePath(); g.stroke(); g.fill(); }
   if (s.kind === 'cv') { text(say(T.fly.take), cx, high(), '#fff', 15); return; }
-  if (inside() && !touch && !pad.active) lens(aim?.auto ? '#7dff9a' : '#fff'); else if (inside()) lens(aim?.auto ? '#7dff9a' : '#ffffffb0');
+  if (behind() && !touch && !pad.active) lens(aim?.auto ? '#7dff9a' : '#fff'); else if (behind()) lens(aim?.auto ? '#7dff9a' : '#ffffffb0');
   if (!aim) return;
   const far = aim.far > (want.torp ? HULL[s.kind].tubes!.range : sim.range(s)), at = view.stage.spot(aim.x, 0, aim.z), G = HULL[s.kind].guns;
   if (!at) return;
@@ -748,7 +754,7 @@ function marks(): void {
   g.fillStyle = color; g.strokeStyle = '#0b1034a0'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 3, 0, 7); g.stroke(); g.fill();
   text(far ? T.far : `${T.km(aim.far / KM)}   ${T.secs(aim.secs)}`, x, y + 46, color, 13);
   // The mouse itself, when the guns point elsewhere.
-  if (!touch && !pad.active && !inside()) mousePoint(x, y);
+  if (!touch && !pad.active && !behind()) mousePoint(x, y);
 }
 /** The middle of the picture, and round it the corners of a window that says how much it enlarges. */
 function lens(color: string): void {
@@ -819,7 +825,7 @@ function plot(el: HTMLCanvasElement, big: boolean): void {
   if (sim.ring < 900) { c.strokeStyle = '#ff5a5a'; c.beginPath(); c.arc(at(0), at(0), sim.ring * k, 0, 7); c.stroke(); }
   // What the picture shows.
   c.fillStyle = '#ffffff22'; c.strokeStyle = '#ffffff90'; c.beginPath();
-  if (inside()) { const e = view.eye, a = Math.atan(Math.tan((e.fov * Math.PI) / 360) * (W / H)), r = 11 * KM * k; c.moveTo(at(e.x), at(e.z)); c.arc(at(e.x), at(e.z), r, e.yaw - Math.PI / 2 - a, e.yaw - Math.PI / 2 + a); } else for (const [i, j] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) { const [x, z] = view.under(i, j, W / H); c.lineTo(at(x), at(z)); } c.closePath(); c.fill(); c.stroke();
+  if (behind()) { const e = view.eye, a = Math.atan(Math.tan((e.fov * Math.PI) / 360) * (W / H)), r = 11 * KM * k; c.moveTo(at(e.x), at(e.z)); c.arc(at(e.x), at(e.z), r, e.yaw - Math.PI / 2 - a, e.yaw - Math.PI / 2 + a); } else for (const [i, j] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) { const [x, z] = view.under(i, j, W / H); c.lineTo(at(x), at(z)); } c.closePath(); c.fill(); c.stroke();
   if (s.alive) {
     c.setLineDash([6 * u, 6 * u]); c.strokeStyle = '#ffffffb0'; c.beginPath(); c.arc(at(s.x), at(s.z), sim.range(s) * k, 0, 7); c.stroke();
     c.strokeStyle = '#ffd43bb0'; c.beginPath(); c.arc(at(s.x), at(s.z), sim.shows(s) * k, 0, 7); c.stroke(); c.setLineDash([]);
@@ -865,7 +871,7 @@ function frame(dt: number): void {
   view.place(sim, k, dt);
   if (!s.alive && watching < 0) next();
   if (!wing()) after.left -= dt;
-  if (inside()) {
+  if (behind()) {
     // Without the mouse held the edges of the window go on turning the view.
     if (!locked && !touch && !pad.active && mouse.inside && $('chart').hidden) { const m = Math.min(110, W * 0.12), x = mouse.x < m ? mouse.x / m - 1 : mouse.x > W - m ? 1 - (W - mouse.x) / m : 0; if (x) turn(x * 1.7 * dt, 0); }
     // In the run one looks down to where it will land.
@@ -948,7 +954,7 @@ addEventListener('resize', fit);
 addEventListener('blur', () => { if (mode === 'play' && (!live || party!.alone)) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && (!live || party!.alone)) pause(); });
 // For the tests and for pictures.
-Object.assign(globalThis, { blockade: { guide, party, get live() { return live; }, thumbs, hand, sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
+Object.assign(globalThis, { blockade: { guide, party, look, get live() { return live; }, thumbs, hand, sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
 fit(); settings(); hints();
 if (touch) view.stage.sharp = 0.8;
 // Without the animals the flags are only blank, so a picture that fails stops nothing.
