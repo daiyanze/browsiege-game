@@ -13,7 +13,7 @@ export interface Words {
   /** Keys, fingers, gamepad. `[A]` is the key where a US keyboard has its A. */
   keys: string; thumbs: string; pad: string;
   choose: string; redraw: string; next: (left: string, right: string) => string; friends: string; last: string; pickKeys: string;
-  paused: string; resume: string; again: string; swap: string; soundOn: string; soundOff: string;
+  paused: string; resume: string; again: string; swap: string; left: string; right: string;
   won: string; lost: string; boss: string; facts: { time: string; kills: string; team: string; opened: string; part: string }; took: (m: number, s: number) => string;
   hp: string; joined: (n: string) => string; fell: (n: string) => string; level: (n: number) => string; full: string; blocked: string; dodged: string; saved: string; weak: string; starts: (gun: string) => string; have: string;
 }
@@ -24,7 +24,7 @@ const zh: Words = {
   follow: '关注', raise: '升级', crate: '下载包', wall: '付费墙', loading: '正在加载', drag: '拖动滑块，证明你是人', slot: '对准滑块打',
   keys: '[A] [D] 或 [←] [→] 移动，鼠标也行；[Esc] 暂停', thumbs: '手指在屏幕上左右拖，自动开火', pad: '{lstick} 或 {cross} 移动，{menu} 暂停',
   choose: '选一件物品', redraw: '换一批', next: (l, r) => `下一段：左边${l}，右边${r}`, friends: '队友', last: '下一段：首领', pickKeys: '[1] [2] [3] 直接选，[R] 换一批',
-  paused: '已暂停', resume: '继续', again: '再来一局', swap: '换角色', soundOn: '打开声音', soundOff: '关掉声音',
+  paused: '已暂停', resume: '继续', again: '再来一局', swap: '换角色', left: '左', right: '右',
   won: '验证通过', lost: '验证失败', boss: '滑块验证码', facts: { time: '用时', kills: '清掉的怪', team: '到最后的队伍', opened: '打开的卡片和墙', part: '走到' }, took: (m, s) => `${m} 分 ${s} 秒`,
   hp: '生命', joined: (n) => `${n}加入`, fell: (n) => `${n}倒下了`, level: (n) => `${n} 级`, full: '生命 +20', blocked: '挡住了', dodged: '躲开了', saved: '从备份恢复', starts: (gun) => `自带武器：${gun}`, have: '武器和物品', weak: '弱点',
 };
@@ -34,7 +34,7 @@ const en: Words = {
   follow: 'Follow', raise: 'Level up', crate: 'Download', wall: 'Paywall', loading: 'Loading', drag: 'Slide to prove you are human', slot: 'Line up with the slider',
   keys: '[A] [D] or [←] [→] or the mouse to move, [Esc] to pause', thumbs: 'Drag left and right anywhere, the guns fire by themselves', pad: '{lstick} or {cross} to move, {menu} to pause',
   choose: 'Pick an item', redraw: 'Show others', next: (l, r) => `Up next: ${l} on the left, ${r} on the right`, friends: 'friends', last: 'Up next: the boss', pickKeys: '[1] [2] [3] to pick, [R] for others',
-  paused: 'Paused', resume: 'Resume', again: 'Play again', swap: 'Change hero', soundOn: 'Sound on', soundOff: 'Sound off',
+  paused: 'Paused', resume: 'Resume', again: 'Play again', swap: 'Change hero', left: 'Left', right: 'Right',
   won: 'Verified', lost: 'Verification failed', boss: 'Slider CAPTCHA', facts: { time: 'Time', kills: 'Foes cleared', team: 'Team at the end', opened: 'Cards and walls opened', part: 'Reached' }, took: (m, s) => `${m} min ${s} s`,
   hp: 'Health', joined: (n) => `${n} joined`, fell: (n) => `${n} is down`, level: (n) => `Level ${n}`, full: 'Health +20', blocked: 'Blocked', dodged: 'Dodged', saved: 'Restored', starts: (gun) => `Starts with: ${gun}`, have: 'Weapons and items', weak: 'Weak spot',
 };
@@ -44,7 +44,7 @@ const fr: Words = {
   follow: 'Suivre', raise: 'Niveau +1', crate: 'Téléchargement', wall: 'Mur payant', loading: 'Chargement', drag: 'Glissez pour prouver que vous êtes humain', slot: 'Alignez-vous sur le curseur',
   keys: '[A] [D], [←] [→] ou la souris pour bouger, [Esc] pour la pause', thumbs: 'Glissez le doigt n’importe où, les armes tirent seules', pad: '{lstick} ou {cross} pour bouger, {menu} pour la pause',
   choose: 'Choisissez un objet', redraw: 'En voir d’autres', next: (l, r) => `Ensuite : ${l} à gauche, ${r} à droite`, friends: 'des amis', last: 'Ensuite : le boss', pickKeys: '[1] [2] [3] pour choisir, [R] pour changer',
-  paused: 'Pause', resume: 'Reprendre', again: 'Rejouer', swap: 'Changer de héros', soundOn: 'Activer le son', soundOff: 'Couper le son',
+  paused: 'Pause', resume: 'Reprendre', again: 'Rejouer', swap: 'Changer de héros', left: 'Gauche', right: 'Droite',
   won: 'Vérifié', lost: 'Échec de la vérification', boss: 'CAPTCHA à curseur', facts: { time: 'Durée', kills: 'Ennemis éliminés', team: 'Équipe à la fin', opened: 'Cartes et murs ouverts', part: 'Atteint' }, took: (m, s) => `${m} min ${s} s`,
   hp: 'Vie', joined: (n) => `${n} : à bord`, fell: (n) => `${n} est à terre`, level: (n) => `Niveau ${n}`, full: 'Vie +20', blocked: 'Bloqué', dodged: 'Évité', saved: 'Restauré', starts: (gun) => `Arme de départ : ${gun}`, have: 'Armes et objets', weak: 'Point faible',
 };
@@ -54,7 +54,7 @@ const de: Words = {
   follow: 'Folgen', raise: 'Stufe +1', crate: 'Download', wall: 'Paywall', loading: 'Lädt', drag: 'Schieben und beweisen, dass du ein Mensch bist', slot: 'Auf den Regler zielen',
   keys: '[A] [D], [←] [→] oder Maus zum Bewegen, [Esc] für Pause', thumbs: 'Irgendwo nach links und rechts ziehen, gefeuert wird von selbst', pad: '{lstick} oder {cross} zum Bewegen, {menu} für Pause',
   choose: 'Wähle ein Item', redraw: 'Andere zeigen', next: (l, r) => `Als Nächstes: links ${l}, rechts ${r}`, friends: 'Freunde', last: 'Als Nächstes: der Boss', pickKeys: '[1] [2] [3] wählen, [R] für andere',
-  paused: 'Pause', resume: 'Weiter', again: 'Noch einmal', swap: 'Figur wechseln', soundOn: 'Ton an', soundOff: 'Ton aus',
+  paused: 'Pause', resume: 'Weiter', again: 'Noch einmal', swap: 'Figur wechseln', left: 'Links', right: 'Rechts',
   won: 'Bestätigt', lost: 'Prüfung fehlgeschlagen', boss: 'Schiebe-CAPTCHA', facts: { time: 'Zeit', kills: 'Gegner geräumt', team: 'Team am Ende', opened: 'Karten und Wände geöffnet', part: 'Gekommen bis' }, took: (m, s) => `${m} min ${s} s`,
   hp: 'Leben', joined: (n) => `${n} ist dabei`, fell: (n) => `${n} liegt am Boden`, level: (n) => `Stufe ${n}`, full: 'Leben +20', blocked: 'Abgewehrt', dodged: 'Ausgewichen', saved: 'Wiederhergestellt', starts: (gun) => `Startet mit: ${gun}`, have: 'Waffen und Items', weak: 'Schwachstelle',
 };
@@ -64,7 +64,7 @@ const pt: Words = {
   follow: 'Seguir', raise: 'Nível +1', crate: 'Download', wall: 'Paywall', loading: 'Carregando', drag: 'Deslize para provar que é humano', slot: 'Alinhe com o controle',
   keys: '[A] [D], [←] [→] ou o mouse para mover, [Esc] para pausar', thumbs: 'Arraste para os lados em qualquer lugar, as armas atiram sozinhas', pad: '{lstick} ou {cross} para mover, {menu} para pausar',
   choose: 'Escolha um item', redraw: 'Ver outras', next: (l, r) => `A seguir: ${l} à esquerda, ${r} à direita`, friends: 'amigos', last: 'A seguir: o chefe', pickKeys: '[1] [2] [3] para escolher, [R] para trocar',
-  paused: 'Pausado', resume: 'Continuar', again: 'Jogar de novo', swap: 'Trocar herói', soundOn: 'Ligar som', soundOff: 'Desligar som',
+  paused: 'Pausado', resume: 'Continuar', again: 'Jogar de novo', swap: 'Trocar herói', left: 'Esquerda', right: 'Direita',
   won: 'Verificado', lost: 'Falha na verificação', boss: 'CAPTCHA deslizante', facts: { time: 'Tempo', kills: 'Inimigos eliminados', team: 'Equipe no fim', opened: 'Cartões e muros abertos', part: 'Chegou a' }, took: (m, s) => `${m} min ${s} s`,
   hp: 'Vida', joined: (n) => `${n} entrou`, fell: (n) => `${n} caiu`, level: (n) => `Nível ${n}`, full: 'Vida +20', blocked: 'Bloqueado', dodged: 'Escapou', saved: 'Restaurado', starts: (gun) => `Começa com: ${gun}`, have: 'Armas e itens', weak: 'Ponto fraco',
 };

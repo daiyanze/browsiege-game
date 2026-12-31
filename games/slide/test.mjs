@@ -120,7 +120,7 @@ if (part('rules')) {
 }
 
 const URL0 = pathToFileURL(resolve('dist/slide/index.html')).href;
-const browser = only === 'rules' || (only && !['keys', 'touch', 'pad', 'words'].includes(only)) ? null : await chromium.launch();
+const browser = only === 'rules' || (only && !['keys', 'touch', 'pad', 'settings', 'words'].includes(only)) ? null : await chromium.launch();
 const open = async (opts, url = URL0, kind) => {
   const page = await (await browser.newContext(opts)).newPage(), errors = [], pad = kind ? await plug(page, kind) : null;
   page.on('pageerror', (e) => errors.push(e.message));
@@ -197,6 +197,31 @@ if (part('pad')) {
   await toEnd(page); await pad.press('south'); await page.waitForTimeout(100); check('and it starts again', (await phase(page)) === 'play run 0');
   await pad.unplug(); check('pulled out, it waits', (await phase(page)).startsWith('paused'));
   check('no errors', !errors.length, errors.join(' | ')); await page.close();
+}
+if (part('settings')) {
+  // How loud, other keys, and what the lobby has set for all games, with its own script in front as in the lobby.
+  const level = (page) => page.evaluate(() => +slide.sound.level.toFixed(2)), row = (page, act) => page.locator(`#settings [data-ask=${act}]:not([data-on])`);
+  const { page, errors } = await open({ viewport: { width: 960, height: 600 } });
+  await page.click('#start'); await clear(page); await page.keyboard.press('Escape'); await page.click('#sound');
+  for (let i = 0; i < 5; i++) await page.click('#settings [data-by="-1"]');
+  check('settings: half as loud', (await level(page)) === 0.25 && (await page.locator('#settings output').innerText()) === '50%', String(await level(page)));
+  await row(page, 'left').click(); await page.keyboard.press('KeyJ');
+  await page.screenshot({ path: 'dist/out/slide-settings.png' });
+  await page.keyboard.press('Escape'); check('Escape closes only them', (await phase(page)).startsWith('paused') && await page.isHidden('#settings'));
+  check('the hint has the new key', (await page.locator('#paused .pc').innerText()).includes('J')); await page.keyboard.press('Escape');
+  const a = await x(page); await page.keyboard.down('KeyJ'); await page.waitForTimeout(300); await page.keyboard.up('KeyJ'); check('and it steers', (await x(page)) < a - 0.6);
+  await page.reload(); await page.waitForSelector('#title:not([hidden])'); check('all is kept', (await level(page)) === 0.25 && (await row(page, 'left').textContent()) === 'J');
+  check('no errors', !errors.length, errors.join(' | '));
+
+  const { outputFiles: [tune] } = await build({ entryPoints: ['lobby/src/tune.ts'], bundle: true, format: 'iife', write: false }), file = resolve('dist/slide/in-lobby.html');
+  writeFileSync(file, readFileSync('dist/slide/index.html', 'utf8').replace('<html lang="zh-CN"', '<html lang="zh-CN" data-hall="lobby:"').replace('<meta charset="utf-8">', () => `<meta charset="utf-8"><script>${tune.text}</script>`));
+  await page.evaluate(() => { localStorage.setItem('lobby', JSON.stringify({ games: 5, buzz: true, keys: { up: 'KeyW', left: 'KeyQ', down: 'KeyS', right: 'KeyK' } })); });
+  const inside = await page.context().newPage(); await inside.goto(pathToFileURL(file).href); await inside.waitForSelector('#title:not([hidden])');
+  check('in the lobby its volume comes on top, once', await inside.evaluate(() => { const c = new AudioContext(), g = c.createGain(), knob = [], make = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { knob.push(1); return make.call(this); }; g.connect(c.destination); AudioContext.prototype.createGain = make; return !knob.length && +slide.sound.level.toFixed(4) === 0.0625; }), String(await level(inside)));
+  check('its keys are there, but the own ones go first', (await row(inside, 'left').textContent()) === 'J' && (await row(inside, 'right').textContent()) === 'K');
+  await inside.click('#start'); await clear(inside); const b = await x(inside); await inside.keyboard.down('KeyK'); await inside.waitForTimeout(300); await inside.keyboard.up('KeyK'); check('and steer', (await x(inside)) > b + 0.6);
+  await page.evaluate(() => localStorage.setItem('lobby', JSON.stringify({ games: 0 }))); await inside.waitForTimeout(150); check('what is changed out there counts at once', (await level(inside)) === 0 && (await row(inside, 'right').textContent()) === 'D');
+  rmSync(file); await page.context().close();
 }
 if (part('words')) {
   const html = readFileSync('dist/slide/index.html', 'utf8');
