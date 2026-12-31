@@ -64,9 +64,18 @@ export type Event =
   | { e: 'takeoff'; id: number; x: number; y: number; z: number } | { e: 'drop'; id: number; what: Plane; x: number; y: number; z: number } | { e: 'flak'; x: number; y: number; z: number } | { e: 'down'; id: number; by: number; x: number; y: number; z: number }
   | { e: 'ring' } | { e: 'over'; winner: -1 | 0 | 1 };
 
-export interface Setup { seed: number; mode: Mode; /** Ships in a duel, or which of FEWS. */ size: number; chart: ChartId; kind: Kind; hero: HeroId; level: number; /** For trials: nobody plays. */ watch?: boolean }
+export interface Setup { seed: number; mode: Mode; /** Ships in a duel, or which of FEWS. */ size: number; chart: ChartId; kind: Kind; hero: HeroId; level: number; /** For trials: nobody plays. */ watch?: boolean; /** Everybody who plays, if that is more than the one of `kind` and `hero`. */ people?: Sailor[] }
+export interface Sailor { team: 0 | 1; kind: Kind; hero: HeroId }
 export const wrap = (a: number): number => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+/** Which ships of a fleet these people sail: one of the kind they like, or else one from the end. */
+function claim(fleet: Kind[], kinds: Kind[]): number[] {
+  const all: number[] = [], free = (i: number): boolean => !all.includes(i);
+  for (const k of kinds) { const own = fleet.findIndex((f, i) => f === k && free(i)); all.push(own >= 0 ? own : fleet.map((_, i) => i).filter(free).pop()!); }
+  return all;
+}
+/** That fleet with the kinds people have picked in it. */
+function refit(fleet: Kind[], kinds: Kind[]): Kind[] { const out = [...fleet]; claim(fleet, kinds).forEach((at, i) => { out[at] = kinds[i]; }); return out; }
 const towards = (v: number, to: number, by: number): number => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 
 export class Sim {
@@ -85,42 +94,54 @@ export class Sim {
   winner: -1 | 0 | 1 = -1;
   events: Event[] = [];
   private ids = 0;
+  /** Which ship each of the people sails. */
+  readonly seats: number[] = [];
 
   constructor(readonly set: Setup) {
     this.chart = new Chart(set.chart);
     this.ways = new Ways(this.chart);
     this.rng = new Rng(set.seed);
     this.few = set.mode === 'few' ? FEWS[set.size] : null;
-    const names = CAST.filter((h) => h !== set.hero);
+    const people: Sailor[] = set.people ?? [{ team: 0, kind: set.kind, hero: set.hero }], [ours, theirs] = [0, 1].map((t) => people.filter((p) => p.team === t));
+    const names = CAST.filter((h) => !people.some((p) => p.hero === h));
     const name = (): HeroId => names.splice(this.rng.int(names.length), 1)[0];
     if (this.few) {
-      const us: Kind[] = [set.kind, ...MATES].slice(0, this.few.us);
-      us.forEach((k, i) => this.add(0, k, i ? name() : set.hero, (i - (us.length - 1) / 2) * 46, EDGE - 70, 0));
+      const us: Kind[] = [...ours.map((p) => p.kind), ...MATES].slice(0, this.few.us), many = claim(this.few.them.flat(), theirs.map((p) => p.kind));
+      let n1 = 0;
+      us.forEach((k, i) => this.add(0, k, ours[i] ?? name(), (i - (us.length - 1) / 2) * 46, EDGE - 70, 0));
       // The many come in groups, each on its own round.
       this.few.them.forEach((g, n) => {
         const a = this.few!.them.length > 1 ? (n / (this.few!.them.length - 1) - 0.5) * 1.5 : 0;
         const x = Math.sin(a) * 430 * MAP, z = -Math.cos(a) * 430 * MAP + 40 + (n % 2) * 90;
-        g.forEach((k, i) => { const s = this.add(1, k, name(), ...this.free(x + (i - (g.length - 1) / 2) * 44, z - (i % 2) * 30), Math.PI + a); this.minds.get(s.id)!.group = n; });
+        g.forEach((k, i) => { const s = this.add(1, k, theirs[many.indexOf(n1++)] ?? name(), ...this.free(x + (i - (g.length - 1) / 2) * 44, z - (i % 2) * 30), Math.PI + a); this.minds.get(s.id)!.group = n; });
       });
     } else {
-      const fleet = [...FLEETS[set.size]];
-      if (!fleet.includes(set.kind)) fleet[fleet.length - 1] = set.kind;
-      const mine = fleet.indexOf(set.kind), n = fleet.length;
+      // Both have the same fleet, unless people want more than fits into one.
+      const kinds = [ours, theirs].map((t) => t.map((p) => p.kind)), wants = [...kinds[0]], rest = [...kinds[0]];
+      for (const k of kinds[1]) { const i = rest.indexOf(k); if (i < 0) wants.push(k); else rest.splice(i, 1); }
+      const n = FLEETS[set.size].length, fleets = kinds.map((k) => refit(FLEETS[set.size], wants.length > n ? k : wants)), own = kinds.map((k, t) => claim(fleets[t], k)), mine = own[0][0] ?? 0;
       // The small ones ahead, the big ones behind, all across the width.
-      const place = (i: number): [number, number] => { const k = fleet[i], same = fleet.map((f, j) => (f === k ? j : -1)).filter((j) => j >= 0), at = same.indexOf(i); return [((at + 0.5) / same.length - 0.5) * (k === 'dd' ? 860 : 700) * MAP + (k === 'ca' ? 35 : k === 'cv' ? 90 : 0), EDGE - { dd: 120, ca: 80, bb: 45, cv: 28 }[k]]; };
+      const place = (fleet: Kind[], i: number): [number, number] => { const k = fleet[i], same = fleet.map((f, j) => (f === k ? j : -1)).filter((j) => j >= 0), at = same.indexOf(i); return [((at + 0.5) / same.length - 0.5) * (k === 'dd' ? 860 : 700) * MAP + (k === 'ca' ? 35 : k === 'cv' ? 90 : 0), EDGE - { dd: 120, ca: 80, bb: 45, cv: 28 }[k]]; };
       for (const team of [0, 1] as const) for (let j = 0; j < n; j++) {
-        const i = team ? j : (j + mine) % n, [x, z] = place(i), k = team ? -1 : 1;
-        this.add(team, fleet[i], !team && !j ? set.hero : name(), ...this.free(x * k, z * k), team ? Math.PI : 0);
+        const i = team ? j : (j + mine) % n, [x, z] = place(fleets[team], i), k = team ? -1 : 1;
+        this.add(team, fleets[team][i], (team ? theirs : ours)[own[team].indexOf(i)] ?? name(), ...this.free(x * k, z * k), team ? Math.PI : 0);
       }
     }
-    if (!set.watch) this.minds.delete(0);
+    this.seats = people.map((p) => this.crews.get(p)!);
+    if (!set.watch) for (const id of this.seats) this.minds.delete(id);
   }
+  private crews = new Map<Sailor, number>();
+  /** All that goes on, as plain data, and going on from there. */
+  whole() { return { ships: this.ships, shells: this.shells, torps: this.torps, puffs: this.puffs, air: this.air.whole(), minds: [...this.minds].map(([id, m]) => ({ ...m, id })), tick: this.tick, over: this.over, winner: this.winner, ids: this.ids, rng: this.rng.state }; }
+  take({ air, minds, rng, ...s }: ReturnType<Sim['whole']>): void { Object.assign(this, s); this.air.take(air); this.minds = new Map(minds.map((m) => [m.id, m])); this.rng.state = rng; }
+  /** From now on the computer sails this one. */
+  relieve(id: number): void { const m = new Mind(this, this.ships[id]); m.awake = true; this.minds.set(id, m); }
   private free(x: number, z: number): [number, number] {
     for (let i = 0; i < 40 && !this.ways.open(x, z); i++) z += z > 0 ? 12 : -12;
     return [clamp(x, -EDGE + 20, EDGE - 20), clamp(z, -EDGE + 20, EDGE - 20)];
   }
-  private add(team: 0 | 1, kind: Kind, hero: HeroId, x: number, z: number, yaw: number): Ship {
-    const h = HULL[kind], hp = h.hp * (this.few && !team ? this.few.hp * (kind === 'cv' ? AID.hp : 1) : 1);
+  private add(team: 0 | 1, kind: Kind, who: HeroId | Sailor, x: number, z: number, yaw: number): Ship {
+    const hero = typeof who === 'string' ? who : who.hero, h = HULL[kind], hp = h.hp * (this.few && !team ? this.few.hp * (kind === 'cv' ? AID.hp : 1) : 1);
     const s: Ship = {
       id: this.ships.length, team, kind, hero, x, z, yaw, speed: h.knots * KNOT * 0.5, bell: FULL, rudder: 0, turning: 0, hp, max: hp, alive: true, sunk: 0, by: -1,
       turrets: h.guns.at.map(() => ({ yaw: 0, load: 0, out: 0 })), tubes: h.tubes ? h.tubes.at.map(() => 0) : [], ammo: 'he', swap: 0, fires: [], floods: [], rudderOut: 0, engineOut: 0, control: 0, safe: 0,
@@ -128,6 +149,7 @@ export class Sim {
       did: { damage: 0, hits: 0, shots: 0, sunk: 0, fires: 0, floods: 0, torps: 0, spotted: 0, planes: 0 },
     };
     this.ships.push(s);
+    if (typeof who !== 'string') this.crews.set(who, s.id);
     if (kind === 'cv') this.air.deck(s);
     this.minds.set(s.id, new Mind(this, s));
     return s;

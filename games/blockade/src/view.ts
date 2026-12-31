@@ -64,6 +64,9 @@ export class View {
   /** The place in the middle of the picture, which is also where one listens. */
   focus = { x: 0, z: 0 };
   shake = 0;
+  /** Whose side one is on. That one is always blue. */
+  us: 0 | 1 = 0;
+  private side(team: 0 | 1): 0 | 1 { return team === this.us ? 0 : 1; }
   /** One looks out from a ship or a plane, and not down from above. */
   near = false;
   /** Through the glass one's own ship is out of the way. */
@@ -141,7 +144,7 @@ export class View {
     this.remember(sim);
   }
   /** Another flag and another coat. */
-  dress(s: Ship, d: Dress): void { this.wardrobe.swap(this.skins[s.id].spot, coat(d.paint)); this.wardrobe.swap(this.flags[s.id].spot, flag(d.flag, s.team)); }
+  dress(s: Ship, d: Dress): void { this.wardrobe.swap(this.skins[s.id].spot, coat(d.paint)); this.wardrobe.swap(this.flags[s.id].spot, flag(d.flag, this.side(s.team))); }
   /** Before each step: where everything was. */
   remember(sim: Sim): void { for (const s of sim.ships) this.was.set(s.id, { x: s.x, z: s.z, yaw: s.yaw, aims: s.turrets.map((t) => t.yaw) }); this.flown.clear(); for (const q of sim.air.squads) this.flown.set(q.id, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, bank: -q.turning * 0.65 }); }
 
@@ -150,9 +153,9 @@ export class View {
     this.bits.push({ vx: 0, vy: 0, vz: 0, h: b.w, grow: 0, t: 0, life: 1, fade: 1, ...b });
   }
   private foam(f: Partial<Foam> & { x: number; z: number; w: number }): void { if (this.foams.length > 3300) this.foams.shift(); this.foams.push({ h: f.w, grow: 0, t: 0, life: 5, turn: Math.random() * 6, fade: 0.8, rise: 0.2, ...f }); }
-  events(sim: Sim, me: number): void {
+  events(sim: Sim, me: number, all = sim.events): void {
     const R = Math.random, p = this.pics;
-    for (const e of sim.events) switch (e.e) {
+    for (const e of all) switch (e.e) {
       case 'shot': {
         if (!this.shown(sim, sim.ships[e.id])) break;
         const n = Math.sin(e.yaw), c = -Math.cos(e.yaw), k = e.small ? 0.4 : { dd: 0.7, ca: 1.1, bb: 2, cv: 1 }[sim.ships[e.id].kind];
@@ -185,7 +188,7 @@ export class View {
     }
   }
   /** The foe is only there while somebody sees it. A wreck stays until it is gone. */
-  shown(sim: Sim, s: Ship): boolean { return s.team === 0 || s.seen > 0 || !s.alive || sim.over; }
+  shown(sim: Sim, s: Ship): boolean { return s.team === this.us || s.seen > 0 || !s.alive || sim.over; }
 
   /** Works out where everything is between two steps. Call before the camera is placed. */
   place(sim: Sim, k: number, dt: number): void {
@@ -220,7 +223,7 @@ export class View {
       if (!this.shown(sim, s) || s.sunk > HZ * 24) continue;
       const tint = s.alive ? '#fff' : '#77706e', a = [p.x, p.y, p.z, p.yaw, p.pitch, p.roll] as const;
       if (this.glass && s.id === me) continue;
-      const m = this.hulls[s.team][KINDS.indexOf(s.kind)];
+      const m = this.hulls[this.side(s.team)][KINDS.indexOf(s.kind)];
       m.put(...a, BIG, tint);
       this.skins[s.id].m.put(...a, BIG, tint);
       // Flags stream with the wind that the ship makes for itself, which is from ahead, or astern of it when it backs.
@@ -247,7 +250,7 @@ export class View {
       // Often, and each comes up slowly under the last ones, or the water astern would blink.
       this.drop = 0.11; this.odd = !this.odd;
       for (const s of sim.ships) if (s.alive && Math.abs(s.speed) > 0.8 && this.shown(sim, s)) { const [x, z] = sim.on(s, -HULL[s.kind].long * 0.46 * Math.sign(s.speed)), b = HULL[s.kind].beam; this.foam({ x: x + Math.random() - 0.5, z: z + Math.random() - 0.5, w: b * 1.25, grow: b * 0.3, life: 9, rise: 1.3, fade: 0.4 * Math.min(1, Math.abs(s.speed) / 7) }); }
-      if (this.odd) for (const t of sim.torps) if (t.team === 0 || t.seen) this.foam({ x: t.x - Math.sin(t.yaw), z: t.z + Math.cos(t.yaw), w: 1.1, grow: 0.25, life: 4, rise: 0.6, fade: 0.75 });
+      if (this.odd) for (const t of sim.torps) if (t.team === this.us || t.seen) this.foam({ x: t.x - Math.sin(t.yaw), z: t.z + Math.cos(t.yaw), w: 1.1, grow: 0.25, life: 4, rise: 0.6, fade: 0.75 });
     }
     this.fumes(sim, dt);
     for (const { m } of this.skins) m.end();
@@ -261,7 +264,7 @@ export class View {
     for (const b of sim.shells) {
       if (b.t < (this.glass && b.by === me ? 12 : 2)) continue;
       const q = (k - 1) / HZ, x = b.x + b.vx * q, y = b.y + b.vy * q, z = b.z + b.vz * q, l = (b.small ? 1.2 : 2.6) / 90, d = Math.hypot(x - e.x, z - e.z), thick = Math.max(b.small ? 0.07 : { dd: 0.12, ca: 0.17, bb: 0.28, cv: 0.2 }[b.kind], d * 0.0018 * (e.fov / 50));
-      this.tracers.beam(x, y, z, x - b.vx * l, y - b.vy * l, z - b.vz * l, thick, b.team ? '#ff8f6b' : b.ammo === 'ap' ? '#f4f8ff' : '#ffd43b');
+      this.tracers.beam(x, y, z, x - b.vx * l, y - b.vy * l, z - b.vz * l, thick, this.side(b.team) ? '#ff8f6b' : b.ammo === 'ap' ? '#f4f8ff' : '#ffd43b');
     }
     // What ships throw up at planes, a few streaks for each that has some in reach.
     for (const s of sim.ships) {
@@ -271,13 +274,13 @@ export class View {
       const w = this.flights.get(q.id)!;
       for (let i = 0; i < 4; i++) {
         const t = (this.time * 1.7 + i / 4 + s.id * 0.13) % 1, u = Math.min(1, t + 0.06), X = w.x + Math.sin(i * 9 + s.id) * 7, Y = w.y + Math.cos(i * 5) * 3, Z = w.z + Math.cos(i * 7 + s.id) * 7, y0 = HULL[s.kind].deck + 2;
-        this.tracers.beam(lerp(p.x, X, t), lerp(y0, Y, t), lerp(p.z, Z, t), lerp(p.x, X, u), lerp(y0, Y, u), lerp(p.z, Z, u), Math.max(0.06, Math.hypot(p.x - e.x, p.z - e.z) * 0.0015 * (e.fov / 50)), s.team ? '#ffb09a' : '#ffe58a');
+        this.tracers.beam(lerp(p.x, X, t), lerp(y0, Y, t), lerp(p.z, Z, t), lerp(p.x, X, u), lerp(y0, Y, u), lerp(p.z, Z, u), Math.max(0.06, Math.hypot(p.x - e.x, p.z - e.z) * 0.0015 * (e.fov / 50)), this.side(s.team) ? '#ffb09a' : '#ffe58a');
       }
     }
     this.tracers.end();
     this.squads(sim);
     this.fish.begin();
-    for (const t of sim.torps) if (t.team === 0 || t.seen) { const q = ((k - 1) / HZ) * t.speed, x = t.x + Math.sin(t.yaw) * q, z = t.z - Math.cos(t.yaw) * q, d = Math.hypot(x - e.x, z - e.z), big = Math.max(1.4, d * 0.006 * (e.fov / 50)); this.fish.put(x, 0.12, z, 0.3 * big, 0.16 * big, 1.7 * big, t.team ? '#ff4d3d' : '#ff9a3d', -t.yaw); }
+    for (const t of sim.torps) if (t.team === this.us || t.seen) { const q = ((k - 1) / HZ) * t.speed, x = t.x + Math.sin(t.yaw) * q, z = t.z - Math.cos(t.yaw) * q, d = Math.hypot(x - e.x, z - e.z), big = Math.max(1.4, d * 0.006 * (e.fov / 50)); this.fish.put(x, 0.12, z, 0.3 * big, 0.16 * big, 1.7 * big, this.side(t.team) ? '#ff4d3d' : '#ff9a3d', -t.yaw); }
     this.fish.end();
     this.lanes.begin();
     // Never much thinner than two pixels, or they would break into pieces that come and go.
@@ -319,17 +322,17 @@ export class View {
     const P = this.planes, tone = ['#d8e8ff', '#ffb3a8'];
     P.begin(); for (const p of PLANES) this.loads[p].begin();
     for (const q of sim.air.squads) {
-      if (q.team && !q.seen && !sim.over) continue;
+      if (this.side(q.team) && !q.seen && !sim.over) continue;
       const f = this.flights.get(q.id)!, n = Math.sin(f.yaw), c = -Math.cos(f.yaw);
       for (let i = 0; i < q.planes; i++) {
         const row = Math.floor(i / 3), r = [0, -1, 1][i % 3] * 5, back = row * 9 + (i % 3 ? 3.6 : 0) + (q.run && row ? 20 : 0), up = q.run && row ? Math.max(0, SQUAD.high - f.y) * 0.8 : row * 1.1, bob = Math.sin(this.time * 2.4 + i * 1.9 + q.id) * 0.25;
         const x = f.x - n * back - c * r, z = f.z - c * back + n * r, y = f.y + up + bob + r * -Math.sin(f.bank) * 0.6, pitch = q.run && !row && q.what === 'bomb' ? -0.25 : 0;
-        P.put(x, y, z, f.yaw, pitch, f.bank + bob * 0.2, PAPER, tone[q.team]); if (!q.home) this.loads[q.what].put(x, y, z, f.yaw, pitch, f.bank + bob * 0.2, PAPER);
+        P.put(x, y, z, f.yaw, pitch, f.bank + bob * 0.2, PAPER, tone[this.side(q.team)]); if (!q.home) this.loads[q.what].put(x, y, z, f.yaw, pitch, f.bank + bob * 0.2, PAPER);
       }
     }
     for (const g of sim.air.guards) for (let i = 0; i < g.planes; i++) {
       const a = this.time * 1.5 + (i / g.planes) * Math.PI * 2, d = GUARD.radius * 0.4;
-      P.put(g.x + Math.sin(a) * d, 20 + (i % 2) * 2, g.z - Math.cos(a) * d, a + Math.PI / 2, 0, -0.5, PAPER * 0.9, tone[g.team]);
+      P.put(g.x + Math.sin(a) * d, 20 + (i % 2) * 2, g.z - Math.cos(a) * d, a + Math.PI / 2, 0, -0.5, PAPER * 0.9, tone[this.side(g.team)]);
     }
     P.end(); for (const p of PLANES) this.loads[p].end();
   }
