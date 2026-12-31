@@ -425,6 +425,13 @@ try {
     await page.keyboard.press('Space', { delay: 60 });
     check('space jumps', (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 5);
     await page.screenshot({ path: 'dist/out/90-escape-play.png' });
+    // The first hole on the way comes with a warning.
+    await game.evaluate(() => Object.assign(window.__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }));
+    await page.keyboard.down('w');
+    await sleep(250);
+    await page.keyboard.up('w');
+    const said = await game.evaluate(() => [document.getElementById('big').textContent, document.getElementById('small').textContent].join(' '));
+    check('the first hole says what falling in does', said === '按空格跳 掉进缺口会直接变成丧尸', said);
     await page.keyboard.press('Escape');
     a = await me();
     await sleep(250);
@@ -507,6 +514,8 @@ try {
     await sleep(1100);
     b = await me();
     check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));
+    const said = await game.evaluate(() => document.getElementById('big').textContent);
+    check(`${name}: and says what falling in does`, said === '掉进缺口会直接变成丧尸', said);
     await jumped(440, 126 * 40 + 24);
     await sleep(450);
     check(`${name}: walking against a box jumps onto it`, (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 20);
