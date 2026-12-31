@@ -5,6 +5,7 @@ import { LanError, Room, meetTabs, type Meet, type Why } from 'syndroo/lan';
 import { meetWires, sayAddress, type Wires } from '../../shared/online/wires';
 import { LASTING, outfit, wearOf, type Tool } from './goods';
 import { TINTS } from './hall/hall';
+import { CHAIRS, D, chairAt, here } from './hall/plan';
 import type { Outfit } from './wear/dress';
 
 declare global { interface Window { /** From the program for the computer and from the phone app. */ lobbyWires?: Wires; /** Rooms between the tabs of one browser, for tests. */ lobbyMeet?: 'tabs' } }
@@ -19,7 +20,7 @@ export interface Mate extends Self { id: number; away: boolean }
 export interface Spot { x: number; z: number; /** How high the feet are. */ y: number; way: number; moves: boolean }
 export interface Told { /** Something for those who have this game open. */ table(from: number, game: string, data: unknown): void; /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; /** Somebody let something off, or won something: what, and how much of it. */ did(id: number, what: string, n: number): void; ended(): void }
 
-const SEATS = 8, VERSION = 4;
+const SEATS = 8, VERSION = 5;
 /** People see where somebody is so many times a second, and in between they walk on. */
 const OFTEN = 80;
 
@@ -73,14 +74,14 @@ export class Company {
     const now = performance.now(), text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y.toFixed(2)} ${p.way} ${+p.moves}`;
     if (now - this.sent < OFTEN || (text === this.last && now - this.sent < 1000)) return;
     // What may get lost must be said again, so whoever stands says so once a second.
-    this.line.say({ t: 'at', x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, way: p.way, moves: p.moves }, { fast: text !== this.last || p.moves });
+    this.line.say({ t: 'at', x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, way: p.way, moves: p.moves, d: D, c: p.moves ? -1 : CHAIRS.indexOf(chairAt(p.x, p.z)!) }, { fast: text !== this.last || p.moves });
     this.sent = now; this.last = text;
   }
   leave(): void { this.line.leave(); }
 
   /** Other people's pages say this, so nothing is taken as it comes. */
   private hear(from: number, d: any): void {
-    if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') this.told.at(from, { x: d.x, z: d.z, y: Number(d.y), way: Number(d.way), moves: d.moves === true });
+    if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') this.told.at(from, { ...here(d.x, d.z, d.d > 45 && d.d < 500 ? Number(d.d) : D, Number(d.c)), y: Number(d.y), way: Number(d.way), moves: d.moves === true });
     if (d?.t === 'did' && (['confetti', 'rocket', 'coins', 'cookies', 'tool', 'drink', 'jackpot'].includes(d.what) || (typeof d.what === 'string' && wearOf(d.what)))) this.told.did(from, d.what, Number.isInteger(d.n) && d.n >= 0 && d.n <= 5000 ? d.n : 0);
     if (d?.t === 'table') this.told.table(from, String(d.g), d.d);
     if (d?.t !== 'me') return;

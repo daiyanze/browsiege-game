@@ -1,6 +1,7 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
 // back. `look`, `title`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
-// that several can run side by side. `together` goes through the lines of the program for the computer too.
+// that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
+// somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
@@ -426,6 +427,52 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   await d.evaluate(() => document.getElementById('out').click());
   check(`${says}: who leaves the table is gone from the game`, await inside(c).waitForFunction(() => window.slide.race.order.some((r) => r.gone), null, { timeout: 6000 }).then(() => true, () => false));
   await context.close();
+}
+
+// The app has a smaller hall and fewer games.
+if (part('together') && from === 'app') {
+  const site = createServer((q, r) => {
+    const p = q.url === '/' ? '/index.html' : q.url.split('?')[0];
+    try { const b = readFileSync(`app/www${p}`); r.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
+  }).listen(0);
+  const enter = async (device, url, kept) => {
+    const page = await (await browser.newContext({ ...device, locale: 'en-US' })).newPage();
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', (e) => check('no errors', false, e.message));
+    await page.addInitScript((k) => { if (window.top === window) localStorage.lobby = JSON.stringify({ ...k, shadows: false, look: 'low' }); }, kept);
+    await wired(page);
+    await page.goto(url); await page.waitForSelector('#title:not([hidden])'); await press(page, '#enter'); await page.waitForSelector('#multi:not([hidden])'); await press(page, '#multi');
+    return page;
+  };
+  const heads = (page) => page.evaluate(() => [...document.querySelectorAll('#heads span')].map((e) => `${e.firstChild.textContent} ${e.lastChild.textContent}`).sort().join(' | '));
+  const a = await enter({ viewport: { width: 800, height: 500 } }, URL, { hero: 'fox', tint: 1, name: 'Ann' });
+  await press(a, '#host'); await a.waitForSelector('#room:not([hidden])');
+  const b = await enter(devices[PHONE], `http://localhost:${site.address().port}/`, { hero: 'croc', tint: 2, name: 'Bob' });
+  await b.keyboard.type(await a.locator('#room b').innerText());
+  await b.waitForSelector('#room:not([hidden])'); await ready(b); await ready(a);
+  check('computer and phone: both are in one room', await a.waitForFunction(() => document.querySelectorAll('#heads span').length === 2).then(() => true, () => false), await heads(a));
+  const deep = (p) => p.evaluate(() => window.__hall.where('exit')[1]);
+  check('and the halls are not the same', (await deep(a)) !== (await deep(b)), `${await deep(a)} ${await deep(b)}`);
+  /** Whether the friend whom `p` sees is at that place in the hall of `p`, or on a seat of it. */
+  const seen = async (p, id, sat) => { await p.bringToFront(); return p.waitForFunction(([i, s]) => { const h = window.__hall, f = [...h.friends.values()][0]; if (!f) return false; const [x, z] = h.where(i); return s ? h.sits(f) > 0 && Math.hypot(f.x - x, f.z - z) < 5 : Math.hypot(f.x - x, f.z - z) < 1; }, [id, sat], { timeout: 8000 }).then(() => true, () => false); };
+  const spots = (p) => p.evaluate(() => JSON.stringify([...window.__hall.friends.values()].map((f) => [f.x, f.z])));
+  for (const [from, to, says] of [[a, b, 'the phone sees who is at the computer'], [b, a, 'the computer sees who is at the phone']]) {
+    for (const id of ['exit', 'bank', 'gifts', 'sofa']) { await from.bringToFront(); await from.evaluate((i) => window.__hall.stand(i), id); await from.waitForTimeout(300); check(`${says} at the ${id}`, await seen(to, id), `${await spots(to)} ${await to.evaluate((i) => window.__hall.where(i).join(), id)}`); }
+    await from.bringToFront(); await from.evaluate(() => { const h = window.__hall; h.stand('bar'); h.sit(); }); await from.waitForTimeout(300);
+    check(`${says} on a stool of the bar`, await seen(to, 'bar', true), await spots(to));
+    await from.evaluate(() => { window.__hall.rise(); window.__hall.stand('exit'); });
+  }
+  // A game that the app does not have.
+  await a.bringToFront(); await a.evaluate(() => { location.hash = 'hearts'; }); await a.waitForTimeout(1500); await b.bringToFront(); await b.waitForTimeout(500);
+  check('who plays what the phone does not have stays in the room there', (await heads(b)) === 'P1 Ann | P2 Bob', await heads(b));
+  await a.bringToFront(); await a.evaluate(() => document.getElementById('out').click()); await a.waitForTimeout(500);
+  for (const p of [a, b]) { await p.bringToFront(); await p.evaluate(() => { location.hash = 'hoops'; }); await inGame(p, 'hoops'); }
+  const inside = (p) => p.frames().find((f) => /games\/hoops/.test(f.url()));
+  for (const p of [a, b]) { await p.bringToFront(); await p.waitForTimeout(800); await inside(p).evaluate(() => document.querySelector('#start').click()); }
+  await a.bringToFront(); await inside(a).locator('.go:enabled').last().click();
+  const plays = (p) => inside(p).waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 10000 }).then(() => true, () => false);
+  check('computer and phone play one game together', (await plays(a)) && (await plays(b)) && await a.evaluate(() => window.lobbyTable.people().length === 2));
+  site.close();
 }
 
 if (part('walk')) {

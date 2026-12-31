@@ -32,7 +32,7 @@ export function pack(www, out, version, keyFile) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [www, out, version, key] = process.argv.slice(2);
   if (!key) throw new Error('bun tools/pack.mjs <www> <out folder> <version> <private key>');
-  const { version: inside } = { version: (readFileSync(join(www, 'home.js'), 'utf8').includes(`"${version}"`) ? version : '') };
+  const { version: inside } = { version: (readFileSync(join(www, 'hall.js'), 'utf8').includes(`"${version}"`) ? version : '') };
   if (!inside) throw new Error(`${www} was not built as version ${version}`);
   pack(www, out, version, key);
   console.log(`${out}/${version}.bin`);

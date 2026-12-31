@@ -75,6 +75,10 @@ const before: (HTMLElement | null)[] = [];
 const top = (): HTMLElement => (game ? $('wait') : $(over[over.length - 1] ?? now));
 /** Whether this is the edit version of the hall, in which one moves things about. build.mjs says so. */
 declare const EDIT: boolean;
+/** Whether this is the hall of the phone app: with fewer games, without mods. app/src/hall.ts runs it. */
+declare const IN_APP: boolean;
+interface Outside { /** A game opens, or none is open any more. */ game(id: string): void; quit(): void }
+const outer = IN_APP ? (window as unknown as { lobbyApp: Outside }).lobbyApp : null;
 if (EDIT) prefs.lang = 'zh';
 const edit = EDIT ? new Edit((id) => GAMES.find((g) => g.id === id)?.name.zh ?? told(id)[0], () => { void said().then(marked); hall?.arrive(); hall?.halt(); sign(true); }, async () => { while (making) await new Promise((r) => setTimeout(r, 50)); await build(true); }) : null;
 const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.length && !edit?.on;
@@ -151,6 +155,8 @@ function turnTab(by: number): boolean {
 }
 for (const b of all$('.turns')) b.onclick = () => turnTab(Number(b.dataset.by));
 
+if (IN_APP) $('mods').hidden = true;
+
 // ---- the title ------------------------------------------------------------------------------------
 const items = all$('#menu button');
 /** The animal stands on what is chosen. */
@@ -164,7 +170,8 @@ $('scores').onclick = () => tally();
 $('settings').onclick = () => settings();
 $('quit').onclick = () => {
   leaveAll();
-  // In the app and in the program for the computer there is a page before this one.
+  if (outer) return outer.quit();
+  // In the program for the computer there is a page before this one.
   if (root.dataset.home) return void location.assign(root.dataset.home);
   go('bye');
   // Only a window that a program has opened can be closed by it, such as that of an app.
@@ -475,9 +482,9 @@ const art = (id: string): string => `art/${id}-${prefs.lang}.webp`;
 const games: Tile[] = GAMES.map((g) => ({ id: g.id, kind: g.kind, e: tile(g.id, g.paint, g.ink, `#${g.id}`), name: () => g.name[prefs.lang], line: () => g.line[prefs.lang], cover: () => art(g.id), act: () => t().play, run: () => { location.hash = g.id; } }));
 const cityAt = (): string => `https://daiyanze.github.io/browsiege/${prefs.lang === 'zh' ? '' : `${prefs.lang}/`}games.html#city`;
 const outside = (href: string): void => { window.open(href, '_blank', 'noopener'); };
-games.push({ id: 'city', kind: 'out', e: tile('city', '#16264a', '#fff', cityAt()), name: () => t().city, line: () => t().cityLine, cover: () => art('city'), act: () => t().visit, run: () => outside(cityAt()) });
+if (!IN_APP) games.push({ id: 'city', kind: 'out', e: tile('city', '#16264a', '#fff', cityAt()), name: () => t().city, line: () => t().cityLine, cover: () => art('city'), act: () => t().visit, run: () => outside(cityAt()) });
 const PAINTS = ['#93424a', '#2f7de1', '#8a5bd0', '#2f9e77'];
-const mods: Tile[] = [{ id: 'plain', name: null, about: null }, ...MODS].map((m, i) => ({ id: `mod-${m.id}`, kind: 'mod', e: tile(`mod-${m.id}`, PAINTS[i % PAINTS.length], '#fff', `#mod-${m.id}`), name: () => m.name?.[prefs.lang] ?? t().modPlain, line: () => m.about?.[prefs.lang] ?? t().modPlainLine, cover: () => `art/mod-${m.id}.jpg`, act: () => t().play, run: () => { location.hash = `mod-${m.id}`; } }));
+const mods: Tile[] = (IN_APP ? [] : [{ id: 'plain', name: null, about: null }, ...MODS]).map((m, i) => ({ id: `mod-${m.id}`, kind: 'mod', e: tile(`mod-${m.id}`, PAINTS[i % PAINTS.length], '#fff', `#mod-${m.id}`), name: () => m.name?.[prefs.lang] ?? t().modPlain, line: () => m.about?.[prefs.lang] ?? t().modPlainLine, cover: () => `art/mod-${m.id}.jpg`, act: () => t().play, run: () => { location.hash = `mod-${m.id}`; } }));
 let shelf: 'games' | 'mods' = 'games', kind: Kind = 'all', under: Tile = games[0];
 const tiles = [...games, ...mods];
 const book = new Pages($('shelf'), () => (innerHeight < 480 ? { min: 150, max: 260, tall: 0.603, foot: 0, gap: 14 } : innerWidth < 760 ? { min: 136, max: 340, tall: 0.603, foot: 0, gap: 14 } : { min: 230, max: 430, tall: 0.603, foot: 0, gap: 26 }), (byHand) => {
@@ -582,6 +589,7 @@ function open(g: Game): void {
   game = g;
   if (GAMES.some((o) => o.id === g.id)) { prefs.last = g.id; save(); }
   company?.be(self());
+  outer?.game(g.id);
   wait.querySelector('img')!.src = g.cover;
   wait.style.background = g.paint; wait.style.color = g.ink;
   wait.querySelector('b')!.textContent = g.name;
@@ -662,6 +670,7 @@ function close(): void {
   wait.hidden = true;
   if (wanted()) { if (stepped) history.back(); else history.replaceState(null, '', location.pathname + location.search); }
   stepped = false;
+  outer?.game('');
   company?.be(self());
   bank.show(); scored();
   if (now === 'hallway' && was) { due(); if (kept) kept.at = was.id; else hall?.stand(was.id); go('hallway'); return; }
@@ -704,7 +713,7 @@ function show(): void {
   $('view').setAttribute('aria-label', t().title);
   KINDS.forEach((k, i) => { tabs[i].textContent = t()[k]; });
   for (const x of tiles) { x.e.querySelector('img')!.src = x.cover(); x.e.querySelector('b')!.textContent = x.name(); }
-  (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
+  if (!IN_APP) (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
   choosing(under); if (over.includes('facts')) facts();
   looks(); bank.show(); drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
@@ -1036,4 +1045,12 @@ void build();
 if (EDIT) enter();
 { const g = wanted(); if (g) open(g); }
 requestAnimationFrame(step);
+/** One step back in the phone app. False where there is nothing to go back to, so that it leaves the app. */
+if (IN_APP) (window as unknown as { lobbyStep: () => boolean }).lobbyStep = () => {
+  if (game) { let free = true; try { free = frame?.contentWindow?.lobbyBack?.() ?? true; } catch { /* It cannot be asked. */ } if (free) close(); return true; }
+  if (over.length || now !== 'hallway' && now !== 'title') { back(); return true; }
+  if (now === 'title') return false;
+  sing('back'); hall?.arrive(); go('title');
+  return true;
+};
 Object.assign(window, { __band: band, __fit: fit, __book: book, __told: known });
