@@ -221,13 +221,13 @@ try {
   check('the lobby is upright again', await ev('return innerWidth < innerHeight'));
 
   // A finger, all the way: from the title to the list, to a game and into it.
-  const poke = async (q) => { await sleep(900); await phone.tap(...(await ev(`const b = document.querySelector('${q}').getBoundingClientRect(); return [(b.x + b.width / 2) / innerWidth, (b.y + b.height / 2) / innerHeight]`))); await sleep(1500); };
+  // While the hall is being built behind the title, a tap can take its time.
+  const poke = async (q) => { await until(`document.querySelector('${q}').getClientRects().length > 0`); await sleep(1200); await phone.tap(...(await ev(`const b = document.querySelector('${q}').getBoundingClientRect(); return [(b.x + b.width / 2) / innerWidth, (b.y + b.height / 2) / innerHeight]`))); };
   h = await restart();
-  await poke('#all'); phone.shot('list');
-  await poke('#go-escape'); phone.shot('about');
-  await poke('#factGo');
-  const tapped = await opened('escape').catch(() => false);
-  check('real taps open a game from the list', tapped);
+  let tapped = true, last = '';
+  for (const q of ['#all', '#go-escape', '#factGo']) if (tapped) { last = q; tapped = await poke(q).then(() => true, () => false); phone.shot(`tap-${q.slice(1)}`); }
+  tapped &&= await opened('escape').catch(() => false);
+  check('real taps open a game from the list', tapped, tapped ? '' : `stuck after ${last}`);
   if (tapped) { await phone.back(); await home(); }
 
   h = await restart();
