@@ -10,7 +10,7 @@ import { Seats, type MOTIONS } from '../../../shared/content/seats';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { SKILLS, decide, foe, hints } from './bots';
-import { ACE, Game, RANKS, REDS, TEN, isPublic, isRed10, rank, read, suit, view, type Act, type Card, type Said } from './rules';
+import { ACE, Game, RANKS, REDS, RULES, TEN, isPublic, isRed10, rank, read, suit, view, type Act, type Card, type Rule, type Said } from './rules';
 import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table } from './online';
@@ -30,6 +30,7 @@ const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 // On the website every language has a page of its own, and <html data-hall> says where the list of games is.
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
 let level = SKILLS[last.level as number] ? (last.level as number) : 1;
+let rule: Rule = RULES.includes(last.rule as Rule) ? (last.rule as Rule) : 'classic';
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
@@ -50,7 +51,7 @@ const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: le
 let turns: Turns<Table, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;
-const save = () => keep('partners', { lang, level, hero, look, muted: sound.muted });
+const save = () => keep('partners', { lang, level, rule, hero, look, muted: sound.muted });
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -311,7 +312,7 @@ function show(id: 'title' | 'game'): void { bar = false; for (const p of ['title
 function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
-  game = Game.deal(seed, lead);
+  game = Game.deal(seed, lead, rule);
   dealt();
 }
 /** Shows the hand that has just been dealt. */
@@ -336,7 +337,7 @@ function together(_: Deal<HeroId, Opts>): void {
 /** Away from the table. */
 function leave(): void { turns = null; sent = false; party?.done(); game = null; show('title'); }
 function begin(): void {
-  if (party) { leave(); sound.wake(); save(); return party.ready(hero, { level }); }
+  if (party) { leave(); sound.wake(); save(); return party.ready(hero, { level, rule }); }
   total = [0, 0, 0, 0];
   lead = -1;
   const others = CAST.filter((h) => h !== hero);
@@ -345,15 +346,15 @@ function begin(): void {
   deal();
 }
 function finish(): void {
-  scored({ g: 'partners', r: game!.s.end!.won.includes(ME) ? 'won' : 'lost', u: 'points', n: [game!.s.end!.points[ME]], h: hero });
+  scored({ g: 'partners', r: !game!.s.end!.won.length ? 'draw' : game!.s.end!.won.includes(ME) ? 'won' : 'lost', u: 'points', n: [game!.s.end!.points[ME]], h: hero });
   const g = game!;
   const end = g.s.end!;
   const won = end.won.includes(ME);
   const alone = g.solo && g.team(ME) === 1;
   end.points.forEach((n, p) => (total[p] += n));
   lead = end.gave ? g.s.first : g.s.out[0];
-  $('result').textContent = won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
-  $('why').textContent = end.gave ? T.gave : T.why(end.left, g.s.times);
+  $('result').textContent = !end.won.length ? T.drawn : won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
+  $('why').textContent = end.gave ? T.gave : !end.won.length || (g.s.rule === 'even' && !end.spring) ? `${T.places(g.places())}${end.won.length && end.times > 1 ? T.also(end.times) : ''}` : `${end.spring ? T.spring : ''}${T.why(end.caught.length, end.times)}`;
   pay.begin(EFFORTS[party?.deal?.opts.level ?? level]);
   // Giving up at once is not a hand played.
   pay.made(end.gave ? 1 : value.made);
@@ -373,7 +374,7 @@ function finish(): void {
     e.append(pic(who[p]), n, cards, points, sum);
     return e;
   }));
-  sound.play(won ? 'won' : 'lost');
+  sound.play(won ? 'won' : end.won.length ? 'lost' : 'show');
   ($('again') as HTMLButtonElement).disabled = false;
   $('done').hidden = false;
   $('again').focus({ preventScroll: true });
@@ -395,16 +396,24 @@ function talk(): void {
   $('levels').setAttribute('aria-label', T.level);
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; talk(); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
   $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
-  $('list').replaceChildren(...T.tableRules.map((r) => {
+  $('ruleset').setAttribute('aria-label', T.ruleset);
+  $('ruleset').replaceChildren(...RULES.map((r) => { const b = button(T.ruleNames[r], () => { rule = r; save(); talk(); $('ruleset').querySelector<HTMLElement>('[aria-pressed=true]')!.focus({ preventScroll: true }); }, 'plain'); b.dataset.v = r; b.setAttribute('aria-pressed', String(r === rule)); return b; }));
+  $('about').textContent = T.ruleAbout[rule];
+  fillRules();
+  looks.fill(T);
+  $('show').replaceChildren(card(REDS[0]), card(REDS[1]));
+}
+/** The page of rules, for the table one sits at or else the one that is chosen. */
+function fillRules(): void {
+  const now = game?.s.rule ?? rule;
+  $('list').replaceChildren(...[...T.tableRules.slice(0, 2), ...T.ruleRules[now], ...T.tableRules.slice(2)].map((r) => {
     const a = el('article');
     a.append(el('h3', '', r.head), el('p', '', r.text));
     if (r.cards) { const d = el('div'); d.append(...r.cards.map((c) => fan(parse(c)))); a.append(d); }
     return a;
   }));
-  looks.fill(T);
-  $('show').replaceChildren(card(REDS[0]), card(REDS[1]));
 }
-const rules = () => { $('rules').hidden = false; $('rules').scrollTop = 0; $('close').focus({ preventScroll: true }); };
+const rules = () => { fillRules(); $('rules').hidden = false; $('rules').scrollTop = 0; $('close').focus({ preventScroll: true }); };
 const looks = new LookPage(look, dress);
 /** Puts on another cloth, frame or view, and keeps it. */
 function dress(change: Partial<Style>): void { Object.assign(look, change); save(); $('game').classList.toggle('tilt', look.tilt); scene.dress(quiet.matches); looks.mark(); }

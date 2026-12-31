@@ -1,6 +1,6 @@
 // The computer players. They get a `View`, so they know no more than a person in their seat would.
 import { Rng } from '../../../shared/engine';
-import { ACE, FOUR, Game, RANKS, REDS, TEN, TWO, beats, combos, isRed10, rank, read, view, type Act, type Card, type Combo, type State, type View } from './rules';
+import { ACE, FOUR, Game, RANKS, REDS, TEN, TWO, beats, combos, isRed10, rank, read, view, type Act, type Card, type Combo, type Rule, type State, type View } from './rules';
 
 export interface Skill {
   /** How much chance there is in its choices. */
@@ -127,20 +127,26 @@ function ranked(v: View, skill: Skill, rng: Rng): { cards: Card[] | null; worth:
 }
 const asAct = (cards: Card[] | null): Act => (cards ? { do: 'play', cards } : { do: 'no' });
 
+/**
+ * A hand of fewer rounds than this doubles, by how many red tens it holds. The holders win more often and lose less, so they
+ * dare to with worse hands. They would gain with worse ones still, but then the sides would hardly ever be a secret.
+ */
+const DOUBLE: Record<Rule, [number, number, number]> = { classic: [2.9, 3.2, 3.8], bounty: [2.9, 2.9, 3.2], even: [2.9, 2.9, 2.9] };
+
 /** Everything but the choice of cards. Null when that is what is asked. */
 function answer(v: View, skill: Skill, rng: Rng): Act | null {
   const wobble = (rng.next() - 0.5) * skill.noise * 2;
-  const now = rounds(v.hand) + wobble;
+  const now = rounds(v.hand) + wobble, red = v.hand.filter(isRed10).length;
   switch (v.phase) {
     case 'show': {
-      const red = v.hand.filter(isRed10).length;
-      if (red) return { do: now < (red === 2 ? 3.1 : 3) ? 'show' : 'no' };
-      if (now >= 2.9) return { do: 'no' };
+      if (red) return { do: now < DOUBLE[v.rule][red] ? 'show' : 'no' };
+      if (now >= DOUBLE[v.rule][0]) return { do: 'no' };
       const bomb = combos(v.hand).filter((c) => { const k = read(c)!.kind; return k === 'bomb' || k === 'four'; }).sort((a, b) => rank(a[0]) - rank(b[0]))[0];
       return bomb ? { do: 'call', cards: bomb } : { do: 'no' };
     }
-    case 'yield': return { do: now > 5.6 ? 'yield' : 'no' };
-    case 'raise': return { do: now < 2.9 ? 'raise' : 'no' };
+    // Giving up costs as much as being last, before doubling, so only a hopeless hand does.
+    case 'yield': return { do: now > 7 ? 'yield' : 'no' };
+    case 'raise': return { do: now < (red ? DOUBLE[v.rule][red] - 0.4 : v.reds[0] === v.reds[1] ? 1.5 : 1.9) ? 'raise' : 'no' };
     case 'fork':
     case 'hook': {
       const r = rank(v.top!.cards[0]);
@@ -183,7 +189,7 @@ function dream(v: View, rng: Rng): Game {
   rng.shuffle(rest);
   for (let p = 0; p < 4; p++) if (p !== v.me) while (hands[p].length < v.count[p]) hands[p].push(rest.pop()!);
   const s: State = {
-    seed: 0, hands, reds, phase: v.phase, ask: v.me, queue: [], first: v.first, top: v.top && { seat: v.top.seat, cards: v.top.cards }, passes: v.passes, out: [],
+    seed: 0, rule: v.rule, hands, reds, phase: v.phase, ask: v.me, queue: [], first: v.first, top: v.top && { seat: v.top.seat, cards: v.top.cards }, passes: v.passes, out: [...v.out],
     open: v.open, times: v.times, bold: v.bold, called: v.called, played: [...v.played], seen: [v.played.includes(REDS[0]), v.played.includes(REDS[1])], beat: v.beat.map((b) => [...b]), log: [], end: null,
   };
   return new Game(s);
