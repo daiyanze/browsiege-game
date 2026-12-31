@@ -1076,6 +1076,8 @@ if (part('games')) {
       await page.waitForTimeout(800);
       const stopped = () => $((d) => [d.getElementById('paused'), d.querySelector('section#pause')].some((e) => e && !e.hidden && e.getClientRects().length));
       check(`${id} runs`, await $((d, i) => (['partners', 'hearts', 'maximize'].includes(i) ? !d.getElementById('game').hidden : ['playing', 'on'].some((c) => d.body.classList.contains(c))), id) && !(await stopped()));
+      // The styles that card games share are only put into the page when it is built.
+      check(`${id}: its page has all of its styles`, !(await $((d) => d.querySelector('style[data-from]') !== null)));
       const hero = await page.evaluate((i) => { const v = localStorage[{ escape: 'exit404-hero', combo: 'combo-hero', patch: 'patchday' }[i] ?? i]; try { const o = JSON.parse(v); return String(o.hero ?? o.flag ?? o.team[0]); } catch { return v ?? ''; } }, id);
       if (!(id in HERO) || HERO[id]) check(`${id}: with the animal of the lobby`, hero === (HERO[id] ?? 'kangaroo'), hero);
       // These two keep every card that is played, so there is nothing to stop.
