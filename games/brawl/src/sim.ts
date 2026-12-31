@@ -96,10 +96,10 @@ export class Sim {
   /** Carries on from a saved state. */
   static from(s: State): Sim {
     const sim = new Sim(s.seed);
-    sim.s = s;
-    sim.rng.state = s.rng;
+    sim.load(s);
     return sim;
   }
+  load(s: State): void { this.s = s; this.rng.state = s.rng; }
   chance(): number { return this.rng.next(); }
 
   step(inputs: Record<number, Input> = {}): void {

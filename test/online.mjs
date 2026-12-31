@@ -72,15 +72,15 @@ async function live(id, g, { press = () => null, picks = [null], opts = {}, step
   await run(0, 200);
   const spot = (l) => plain(g.save(l.sim));
   /** Those who only look are a step or two behind, so everybody lets go of the keys and it is looked at again and again. */
-  const near = (a, b) => { const [x, y] = [JSON.stringify(a).length, JSON.stringify(b).length]; return Math.abs(x - y) < 60 + x * 0.1; };
-  check(`${id}: the others see the same game`, near(spot(all[0]), spot(all[1])) && all[0].leads && !all[1].leads, `${JSON.stringify(spot(all[0])).length} ${JSON.stringify(spot(all[1])).length}`);
+  const text = (s) => JSON.stringify(s, (_, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)).length, near = (a, b) => { const [x, y] = [text(a), text(b)]; return Math.abs(x - y) < 60 + x * 0.1; };
+  check(`${id}: the others see the same game`, near(spot(all[0]), spot(all[1])) && all[0].leads && !all[1].leads, `${text(spot(all[0]))} ${text(spot(all[1]))}`);
   check(`${id}: they hear what happens`, told[0] < 3 || told[1] > told[0] * 0.8, told.join());
   let was = spot(all[1]);
   go(0);
   await run(1, 60);
   const is = spot(all[1]);
   check(`${id}: somebody else leads when the first one is gone`, all[1].leads && JSON.stringify(was) !== JSON.stringify(is) && !strange(is), strange(is));
-  if (n > 2) { await run(1, 30); check(`${id}: and the third one follows`, near(spot(all[1]), spot(all[2])) && !all[2].leads); }
+  if (n > 2) { await run(1, 30); check(`${id}: and the third one follows`, near(spot(all[1]), spot(all[2])) && !all[2].leads, `${text(spot(all[1]))} ${text(spot(all[2]))}`); }
   all.forEach((l) => l.end());
 }
 

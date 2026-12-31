@@ -36,6 +36,8 @@ export class Stage {
   });
   /** On a phone the picture is closer and goes along with the player, and the bars are left to the page around it. */
   phone = false;
+  /** What friends are called, by their number. */
+  names = new Map<number, string>();
   /** CSS pixels at the bottom kept free for thumbs. */
   private room = 0;
   /** World pixels for each CSS pixel. */
@@ -56,7 +58,7 @@ export class Stage {
     this.css = d / this.cam.scale;
     this.page = null;
   }
-  reset(): void { this.cam.x = SPOTS[0][0]; this.cam.y = H; this.cam.calm(); this.bits.clear(); this.from = []; this.banner.t = 0; }
+  reset(x = SPOTS[0][0]): void { this.cam.x = x; this.cam.y = H; this.cam.calm(); this.bits.clear(); this.from = []; this.banner.t = 0; }
   say(word: string, secs = 1.2, big = true): void { this.banner = { word, t: secs, big }; }
   /** Call before every step, so that what is drawn can lie between two of them. */
   remember(sim: Sim): void { this.from = sim.s.fighters.map((f) => [f.x, f.y]); }
@@ -408,7 +410,7 @@ export class Stage {
       g.globalAlpha = f.out ? 0.35 : 1;
       g.drawImage(figures.look(f.hero, 0, INK), x - 3, y + 19, 58, 67);
       // A long name goes over the ears.
-      const name = T.heroes[f.hero][0];
+      const name = this.names.get(f.id) ?? T.heroes[f.hero][0];
       const long = this.wide(name, 20);
       words(g, name, x + w - 10, y + 21, Math.min(20, (20 * (w - 20)) / long), '#ffffff', long > 84 ? INK : '', 'right');
       const p = Math.round(f.pct);
