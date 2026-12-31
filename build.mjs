@@ -254,7 +254,7 @@ genPlayerArt();
 genHeroArt();
 if (process.argv.includes('--lobby')) {
   const { makeLobby } = await import('./lobby/build.mjs');
-  console.log('built', await makeLobby({ level, web: makeWeb, make }));
+  console.log('built', await makeLobby({ level, web: makeWeb, make, edit: process.argv.includes('--edit') }));
   process.exit();
 }
 const site = process.argv.includes('--site');

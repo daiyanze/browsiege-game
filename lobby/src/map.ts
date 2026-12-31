@@ -50,10 +50,10 @@ export class HallMap {
     }
   }
   /** The part of the map that stands for a place. */
-  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 8.4), d = p.id === 'exit' ? 2.6 : p.id === 'slots' || p.id === 'gifts' ? 3.2 : 6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
+  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 8.4), d = p.of === 'exit' ? 2.6 : p.of === 'slots' ? 3.2 : 6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
   private paint(g: Ctx, kx: number, kz: number, large: boolean, px: number): void {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
-    box('#352b5e', 0, 0, WEST, D); box('#7b2134', EAST, 0, WEST, D); box('#ecdec5', WEST, 0, EAST - WEST, D); box('#d6b987', MID - 5, 0, 10, D);
+    box('#352b5e', 0, 0, WEST, D); box('#7b2134', EAST, 0, W - EAST, D); box('#ecdec5', WEST, 0, EAST - WEST, D); box('#d6b987', MID - 5, 0, 10, D);
     for (const x of [WEST, EAST]) box(GOLD, x - 0.2, TERRACE, 0.4, D - TERRACE);
     box('#1d5148', 0, 0, W, TERRACE); box(GOLD, 0, TERRACE - 0.3, W, 0.6);
     for (const s of STAIRS) box('#b72c44', s.x, s.z - 0.4, s.w, s.d + 0.4);
@@ -61,7 +61,7 @@ export class HallMap {
     round(DARK, 5.4); round(GOLD, 3); round('#6cc6e4', 2.4);
     for (const p of VACANT) { const [x, z, w, d] = this.tile(p); box('#0005', x, z, w, d); }
     for (const p of PLACES) {
-      const [x, z, w, d] = this.tile(p), m = this.marks[p.id], e = large ? 0.35 : 0;
+      const [x, z, w, d] = this.tile(p), m = this.marks[p.of], e = large ? 0.35 : 0;
       if (large) box(DARK, x - e, z - e, w + e * 2, d + e * 2);
       box(m?.paint ?? '#a3223a', x, z, w, d);
       if (!large) continue;
@@ -69,11 +69,11 @@ export class HallMap {
       if (m?.cover) { // As much of its picture as fills the tile.
         const i = m.cover as HTMLImageElement, k = Math.max(Y / i.naturalWidth, H / i.naturalHeight), [a, b] = [Y / k, H / k];
         g.drawImage(i, (i.naturalWidth - a) / 2, (i.naturalHeight - b) / 2, a, b, X, Z, Y, H);
-      } else this.sign(g, p.id, X + Y / 2, Z + H / 2, Math.min(Y, H) * 0.42);
+      } else this.sign(g, p.of, X + Y / 2, Z + H / 2, Math.min(Y, H) * 0.42);
       // The name below, where there is room for it.
       if (!m || kx / px < 8.5) continue;
       const size = 15 * px; g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.id === 'exit' || p.id === 'slots' || p.id === 'gifts' ? Z - size * 0.75 : Z + H + size * 0.55;
+      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.of === 'exit' || p.of === 'mirror' ? Z - size * 0.75 : Z + H + size * 0.55;
       g.fillStyle = '#1d0f22e0'; g.fillRect(X + Y / 2 - wide / 2 - 5 * px, y - size * 0.65, wide + 10 * px, size * 1.3);
       g.fillStyle = '#ffe9c7'; g.fillText(m.name, X + Y / 2, y + size * 0.06, wide);
     }
