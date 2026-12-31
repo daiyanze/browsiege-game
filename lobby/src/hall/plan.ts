@@ -45,6 +45,8 @@ export const PLACES: Place[] = [
   place('bank', MID - 12, AISLE[2], 8, 6), place('mirror', MID + 12, AISLE[2], 5, 6),
   // The slot machines along the near wall, on the left of the door.
   place('slots', 9.4, D - 3.4, 16.8, 4.4),
+  // The gift shop, on the right of it.
+  place('gifts', W - 9.4, D - 3.4, 16.8, 4.4),
   // The way out, back to the title. It is the last one, where guests do not go.
   { ...place('exit', MID, D - 1.6, 4.6, 2.6), at: [MID, D - 2] },
 ];

@@ -19,6 +19,7 @@ b,h1,h2{font-family:Poster,system-ui,sans-serif;font-weight:400;line-height:1.05
 img{display:block}svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible,.pads :focus{outline:4px solid var(--gold);outline-offset:0}
 .who{display:block;width:58px;height:68px;background:url(art/cast.webp) 0 0/900% 7200% no-repeat;image-rendering:pixelated;flex:none}
+.own{background-image:var(--own);background-size:900% 100%}.pix{image-rendering:pixelated}
 .full{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(16px + var(--t)) calc(var(--side) + var(--r)) calc(16px + var(--b)) calc(var(--side) + var(--l))}
 .solid{background:var(--dark)}
 .bar{display:flex;align-items:center;gap:10px 16px;flex:none}
@@ -74,21 +75,20 @@ h1{font-size:clamp(64px,10vw,140px);color:var(--cream);text-shadow:0 .055em 0 #9
 #hud>*{pointer-events:auto}
 #top{position:absolute;right:calc(var(--side) + var(--r));top:calc(12px + var(--t));display:flex;gap:8px;align-items:stretch}
 #top>*{background:var(--plum);box-shadow:0 4px 0 var(--dark);height:46px;display:flex;align-items:center}
-#bytes{padding:0 12px;gap:7px;font-size:18px;font-variant-numeric:tabular-nums}#bytes{gap:14px}#bytes div{display:flex;align-items:center;gap:7px}#bytes svg{width:22px;height:22px}
-#self{padding:0 14px 0 0;gap:9px;max-width:46vw}
-#self>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#self div{width:42px;height:46px;background:var(--tint);overflow:hidden;flex:none}
-#self .who{width:43.5px;height:51px;margin:0 0 0 -1px}
+
+
+
+
+
 #cog{width:46px;justify-content:center;padding:0}
 #room{position:absolute;right:calc(var(--side) + var(--r));top:calc(68px + var(--t));padding:6px 12px;background:var(--plum);box-shadow:0 4px 0 var(--dark);font-size:14px}#room b{font-size:22px;letter-spacing:.08em;margin-right:8px;color:var(--gold)}
 #heads{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #heads span{position:absolute;left:0;top:0;white-space:nowrap;font-size:15px;line-height:1;padding:4px 7px 5px;background:#1d0f22cc;color:#fff;will-change:transform}
 #heads b{font-size:18px;color:var(--c);margin-right:5px}#heads .away{opacity:.5}
 #low{position:absolute;left:calc(var(--side) + var(--l));right:calc(var(--side) + var(--r));bottom:calc(16px + var(--b));display:grid;justify-items:center;pointer-events:none}
-#hop{position:absolute;right:calc(var(--side) + var(--r));bottom:calc(172px + var(--b));width:68px;height:68px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--plum);box-shadow:0 5px 0 var(--dark);pointer-events:auto;touch-action:none}#hop[hidden]{display:none}#hop:active{transform:translateY(4px);box-shadow:0 1px 0 var(--dark)}#hop svg{width:34px;height:34px}
-#fps{position:fixed;z-index:4;left:calc(8px + var(--l));top:calc(8px + var(--t));padding:3px 8px;background:var(--dark);font-size:14px;font-variant-numeric:tabular-nums;pointer-events:none}
-#mini{position:absolute;left:calc(var(--side) + var(--l));bottom:calc(172px + var(--b));width:98px;height:82px;padding:4px;display:flex;align-items:center;justify-content:center;background:var(--dark);pointer-events:auto}#mini[hidden]{display:none}#mini canvas{display:block}#mini .cap{position:absolute;right:4px;top:4px;background:#1d0f22d0}
-@media(min-width:1020px){#mini{bottom:calc(20px + var(--b));width:184px;height:152px}}
+
+#fps{position:fixed;z-index:4;left:calc(8px + var(--l));bottom:calc(8px + var(--b));padding:3px 8px;background:var(--dark);font-size:14px;font-variant-numeric:tabular-nums;pointer-events:none}
+#mini[hidden]{display:none}#mini canvas{display:block}#mini .cap{position:absolute;right:4px;top:4px;background:#1d0f22d0}
 #plan{gap:12px;z-index:3}#chartBox{flex:1;min-height:0;min-width:0;display:grid;place-items:center;overflow:hidden}#chart{touch-action:none;cursor:pointer;display:block}
 #plan .foot{display:flex;align-items:center;gap:12px;flex:none}#plan .foot>div{flex:1;min-width:0}#planName{display:block;font-size:30px;color:var(--gold)}#planLine{display:block;font-size:14px;margin-top:3px;min-height:2.6em;text-wrap:pretty}#planGo{min-height:54px;padding:0 20px;font-size:19px}
 #tip{background:var(--plum);padding:9px 16px;text-align:center;text-wrap:balance;max-width:46em}
@@ -98,26 +98,68 @@ h1{font-size:clamp(64px,10vw,140px);color:var(--cream);text-shadow:0 .055em 0 #9
 #play{flex:none;min-height:60px;min-width:112px;padding:0 18px;font-size:20px;display:flex;align-items:center;justify-content:center;gap:10px}
 .cap{background:#0004;padding:1px 9px;font-size:15px;font-style:normal}.cap:empty{display:none}
 
-#shelf{gap:12px}
-#kinds{display:flex;margin-left:auto;gap:4px}
-#kinds button{padding:0 14px;white-space:nowrap}#kinds [aria-pressed=true]{background:var(--gold);color:var(--dark)}
+
+
+
 .pages{flex:1;min-height:0;display:flex;align-items:center;gap:10px}
 .pages>button{align-self:stretch;width:46px;min-width:46px;background:var(--plum);display:grid;place-items:center;padding:0}
 .pages>button:disabled{opacity:.25;cursor:default}
 .tiles{flex:1;min-width:0;height:100%;display:grid;grid-template-columns:repeat(var(--n),var(--w));grid-auto-rows:var(--h);gap:var(--gap);align-content:center;justify-content:center;touch-action:none}
-#games a,#games button{position:relative;display:flex;flex-direction:column;padding:0;color:var(--i);text-decoration:none;background:var(--p);box-shadow:0 6px 0 #0006;text-align:left;min-width:0;cursor:pointer;outline:0;overflow:hidden}
-#games img{width:100%;height:auto;flex:none;aspect-ratio:640/386;object-fit:cover}
-#games b{flex:1;display:flex;align-items:center;padding:0 10px;font-size:var(--f);line-height:1;overflow-wrap:anywhere}
-#games .under{outline:5px solid var(--gold);z-index:1}
-#games .under .who{display:block}
-#games .who{display:none;position:absolute;right:2px;bottom:var(--foot);width:58px;height:68px;filter:drop-shadow(0 0 2px #000)}
+
+
+
+
+
+
 .dots{display:flex;gap:7px;justify-content:center;min-height:9px;flex:none}.dots i{width:9px;height:9px;background:#fff4}.dots .at{background:var(--gold);width:26px}
-#info{display:flex;align-items:center;gap:12px 16px;background:var(--plum);padding:12px 14px 12px 20px;box-shadow:0 5px 0 #0006;flex:none}
-#info>div{flex:1;min-width:0}#info b{font-size:28px;display:block}#info div span{display:block;margin-top:3px;font-size:14px;color:#e3c9b4}
-#info .plate{background:var(--wine);white-space:nowrap}
-#info .go{min-width:112px;display:flex;align-items:center;justify-content:center;gap:10px}
+
+
+
+
 label.plate{display:grid;place-items:center;min-height:44px;cursor:pointer}label input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
-#shelf .hint{color:#bfa3b0;font-size:13px;text-align:center;flex:none}
+
+
+/* All games: tiles over a haze of the one in front, the categories in the middle above, the buttons in a row below. */
+.haze{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);max-width:none;object-fit:cover;filter:blur(36px) brightness(.42) saturate(1.25);z-index:-1}
+#shelf,#facts{isolation:isolate;overflow:hidden;gap:clamp(6px,1.6vh,14px);padding-top:calc(10px + var(--t));padding-bottom:calc(6px + var(--b))}
+#cats{display:flex;justify-content:center;align-items:center;gap:6px;flex:none;min-height:46px}#cats.none>*{display:none}
+#kinds{display:flex;gap:2px}#kinds button{padding:0 18px;white-space:nowrap;font:400 23px/1 Poster,system-ui,sans-serif;color:#fff9;position:relative}#kinds [aria-pressed=true]{color:#fff}#kinds [aria-pressed=true]::after{content:"";position:absolute;left:18px;right:18px;bottom:3px;height:4px;background:var(--gold)}
+.turns{padding:0 6px;display:grid;place-items:center;min-width:44px}
+#shelf .tiles{padding:0 10px}
+#games a,#games button{position:relative;display:block;padding:0;color:var(--i);text-decoration:none;background:var(--p);box-shadow:0 6px 18px #0007;text-align:left;min-width:0;cursor:pointer;outline:0;transition:scale .13s ease-out}
+#games img{width:100%;height:100%;object-fit:cover}
+#games b{position:absolute;left:0;bottom:0;max-width:100%;padding:7px 14px 6px 10px;font-size:var(--f);line-height:1;overflow-wrap:anywhere;background:var(--p)}
+#games .under{scale:1.07;z-index:1;outline:5px solid var(--gold);outline-offset:3px;animation:glow 1.5s ease-in-out infinite alternate}
+@keyframes glow{from{outline-color:#ffd23f}to{outline-color:#fff3c0}}
+#games .who{display:none;position:absolute;right:2px;bottom:-3px;width:58px;height:68px;filter:drop-shadow(0 0 2px #000)}#games .under .who{display:block}
+.deck{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;flex:none;min-height:50px;border-top:2px solid #fff3}
+#clock{font:400 22px/1 Poster,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.deck .dots{grid-column:2}.does{grid-column:3;display:flex;justify-content:flex-end;gap:2px 6px}
+.does button{display:flex;align-items:center;gap:8px;padding:0 10px;font-size:16px;white-space:nowrap}.does button:hover{background:#fff2}
+.does .cap,.turns .cap,#factKeys .cap{background:var(--cream);color:var(--dark);min-width:26px;height:26px;padding:0 7px;border-radius:5px;font:700 14px/26px system-ui,sans-serif;text-align:center}.pads :is(.does,.turns,#factKeys) .cap{border-radius:13px}
+#start .cap,#factGo .cap{background:var(--gold)}
+.home{display:none!important}.finger .home{display:grid!important;place-items:center;width:44px;padding:0;justify-self:start}.finger :is(.aside,#clock,.turns,.does .cap){display:none}
+
+#facts{z-index:2}
+#fact{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:center}
+#film{aspect-ratio:1088/656;max-height:100%;width:100%;justify-self:center;background:var(--dark);box-shadow:0 12px 40px #000a;overflow:hidden}#film video{display:block;width:100%;height:100%;object-fit:cover}
+#tell{min-width:0}#tell p{margin:0}#factName{font-size:clamp(38px,4.6vw,62px)}#tell #factLine{margin-top:8px;font-size:18px;color:var(--gold);text-wrap:pretty}#tell #factHow{margin-top:14px;font-size:16px;line-height:1.55;text-wrap:pretty}#tell h3{margin:18px 0 6px;font:400 22px/1 Poster,system-ui,sans-serif}
+#factKeys{margin:0;display:grid;gap:5px;max-width:420px}#factKeys div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px}#factKeys dt{font-size:15px}#factKeys dd{margin:0;display:flex;gap:5px;font-size:15px;color:#e3c9b4;text-align:right}
+#tell #factBest{margin-top:14px;font-size:14px;color:#e3c9b4}#tell #factBest:empty{display:none}
+
+#self{padding:0 12px 0 0;gap:9px;max-width:min(300px,62vw);text-align:left}
+#self>div{width:42px;height:46px;background:var(--tint);overflow:hidden;flex:none}#self .who{width:43.5px;height:51px;margin:0 0 0 -1px}
+#self>span{min-width:0;display:grid;gap:3px}#self b{font:600 13px/1.1 system-ui,"PingFang SC",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bytes{display:flex;gap:9px;font-size:13px;line-height:1.1;font-variant-numeric:tabular-nums}#bytes span{display:flex;align-items:center;gap:4px}#bytes i{font-style:normal}#bytes svg{width:14px;height:14px}
+#mini{position:absolute;left:calc(var(--side) + var(--l));top:calc(12px + var(--t));width:88px;height:74px;padding:3px;display:flex;align-items:center;justify-content:center;background:var(--dark);opacity:.72;pointer-events:auto}#mini:hover,#mini:focus-visible{opacity:1}
+@media(min-width:1020px) and (min-height:481px){#mini{width:166px;height:137px}}
+@media(max-width:760px),(max-height:480px){#mini{width:70px;height:59px}}
+.pops :is(#sign,#carry){visibility:hidden}
+.thin{background:#1d0f22d9}.pop{background:#1d0f2270;align-items:center;justify-content:center;z-index:3}
+.win{width:min(900px,100%);max-height:100%;display:flex;flex-direction:column;gap:clamp(10px,2.4vh,20px);background:#2a1630c4;padding:clamp(12px,2.6vh,24px) clamp(12px,2.4vw,28px)}.win .mid{flex:none;margin:0;max-width:none}.win .sort{background:#4a2c50b8;box-shadow:none}
+#amount{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;cursor:pointer;touch-action:none;margin:0}
+#amount::-webkit-slider-runnable-track{height:12px;background:linear-gradient(90deg,var(--gold) var(--at),#fff3 0)}#amount::-moz-range-track{height:12px;background:linear-gradient(90deg,var(--gold) var(--at),#fff3 0)}
+#amount::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:36px;margin-top:-12px;background:var(--cream);box-shadow:0 4px 0 #0006}#amount::-moz-range-thumb{width:28px;height:36px;border:0;border-radius:0;background:var(--cream)}
 
 #set{gap:14px;z-index:2}
 #tabs{display:flex;gap:4px;flex:none;border-bottom:4px solid var(--gold)}
@@ -139,10 +181,34 @@ label.plate{display:grid;place-items:center;min-height:44px;cursor:pointer}label
 #list button{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;line-height:1.05;padding:0;min-width:0;overflow:hidden;gap:2px;text-align:center}#list span{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
 #list button:hover{background:#fff2}#list [aria-pressed=true]{background:var(--tint);color:var(--dark)}#list :focus{outline-offset:-4px}
 
+#slots{display:flex;gap:4px;flex:none}#slots button{flex:1;padding:0 6px;font-size:16px;background:var(--plum);min-width:0}#slots [aria-pressed=true]{background:var(--gold);color:var(--dark)}
+#slots button{display:flex;align-items:center;justify-content:center;gap:7px}#slots b{font:inherit}#slots canvas{height:30px;max-width:44px;object-fit:contain}
+#cast .mine-face{width:116px;height:136px;margin:-24px 0 -8px}
+#list .thing{justify-content:flex-end;padding:4px 2px 6px;background:var(--plum);font-size:14px;position:relative}#list .thing div{flex:1;min-height:0;width:100%;display:grid;place-items:end center}#list .thing canvas{height:100%;max-height:102px;min-height:0;aspect-ratio:58/68}#list .thing[data-slot=pal] canvas{aspect-ratio:auto;height:56px;align-self:center}
+#list .thing i{font-style:normal;height:18px;display:flex;align-items:center;gap:4px;font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}#list .thing i svg{width:15px;height:15px}#list .thing[aria-pressed=true]{background:var(--tint);color:var(--dark)}#list .thing[aria-pressed=true] i{color:inherit}
+#list .thing[data-tier="1"]{box-shadow:inset 0 5px 0 #4fa3ff}#list .thing[data-tier="2"]{box-shadow:inset 0 5px 0 var(--gold)}#list .thing.under{outline:4px solid var(--gold);outline-offset:-4px}
+.foot2{display:flex;align-items:center;gap:12px;background:var(--plum);padding:10px 12px 10px 18px;box-shadow:0 5px 0 #0006;flex:none;min-height:74px}.foot2>div{flex:1;min-width:0}.foot2 div b{display:block;font-size:27px}.foot2 div span{display:block;margin-top:3px;font-size:14px;color:#e3c9b4}.foot2 button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:112px;font-variant-numeric:tabular-nums}.foot2 button svg{width:22px;height:22px}.foot2 .plate{background:var(--wine);min-height:54px;font-size:18px}.foot2 button b{font:inherit}
+
+#luck{gap:14px;z-index:3}#tickets{margin-left:auto;font-size:20px;color:var(--gold);font-variant-numeric:tabular-nums}
+#luckMid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,4vw,60px);align-items:center;width:100%;max-width:1180px;margin:0 auto}
+#wheelBox{height:100%;min-height:0;display:grid;place-items:center;overflow:hidden}
+#luckSide{display:flex;flex-direction:column;gap:14px;min-width:0}#odds h2{font-size:26px;margin-bottom:8px}#oddsList{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+#oddsList li{display:flex;align-items:center;gap:12px;background:var(--plum);box-shadow:inset 10px 0 0 var(--c);padding:6px 14px 6px 24px;font-size:16px}#oddsList span{flex:1;min-width:0}#oddsList b{font-size:20px;font-variant-numeric:tabular-nums}
+#oddsMore{margin:8px 0 0;font-size:13.5px;color:#e3c9b4;text-wrap:pretty}#luckSay{margin:0;min-height:2.6em;font-size:14.5px;color:#e3c9b4;text-wrap:pretty}
+#prize{background:#fff6e2;color:var(--plum);box-shadow:0 7px 0 #0006;display:flex;flex-direction:column}#prizePic{height:clamp(120px,30vh,250px);display:grid;place-items:center;overflow:hidden}#prizePic canvas{height:min(204px,24vh);width:auto}#prize>div:last-child{padding:14px 18px 18px}#prizeName{display:block;font-size:34px}#prizeLine{margin:6px 0 0;font-size:15px;min-height:2.6em;text-wrap:pretty}
+#luckDo{display:flex;gap:10px;flex-wrap:wrap}#luckDo button{min-height:62px}#spin{flex:1;min-width:150px;font-size:22px}#spin.off{background:#7a4a55;box-shadow:0 5px 0 #4d2d37}#wearIt{background:var(--gold);color:var(--dark);font-size:19px}
+
+#shop{gap:12px;z-index:3}#aisles{display:flex;gap:4px}#aisles button{padding:0 18px;background:var(--plum)}#aisles [aria-pressed=true]{background:var(--gold);color:var(--dark)}#shopPurse{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:19px;font-variant-numeric:tabular-nums}#shopPurse svg{width:22px;height:22px}
+#shopList button{display:grid;grid-template-rows:minmax(0,1fr) auto auto;justify-items:center;background:var(--plum);padding:8px 6px 9px;position:relative;box-shadow:0 5px 0 #0006;min-width:0;gap:5px}#shopList [hidden]{display:none}#shopList div{min-height:0;height:100%;width:100%;display:grid;place-items:center}#shopList canvas{height:100%;max-height:102px;min-height:0;max-width:86%;object-fit:contain}#shopList button:not([data-tier]) canvas{max-height:76px}
+#shopList b{font:600 15px/1.1 system-ui,"PingFang SC",sans-serif;text-align:center;overflow-wrap:anywhere;hyphens:auto;max-width:100%}#shopList i{font-style:normal;display:flex;align-items:center;gap:4px;font-size:15px;color:var(--gold);font-variant-numeric:tabular-nums}#shopList svg{width:16px;height:16px}#shopList em{position:absolute;right:7px;top:5px;font:400 21px/1 Poster,system-ui,sans-serif;color:var(--cream)}
+#shopList [data-tier="1"]{box-shadow:inset 0 5px 0 #4fa3ff,0 5px 0 #0006}#shopList [data-tier="2"]{box-shadow:inset 0 5px 0 var(--gold),0 5px 0 #0006}#shopList .has{background:#5a2f55}#shopList .under{outline:4px solid var(--gold);outline-offset:-4px}
+
+#carry{display:flex;gap:8px;justify-content:center}#carry:not(:has(>:not([hidden]))){display:none}#gadget{display:flex;align-items:center;gap:7px;min-height:50px;padding:0 12px 0 8px;font-size:17px;pointer-events:auto}#gadget canvas{height:36px;width:auto;max-width:42px;object-fit:contain}#gadget b{font-size:21px}
+#works{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#works div{display:flex;align-items:center;gap:6px;background:var(--gold);color:var(--dark);padding:0 10px 0 6px;min-height:50px;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 #0006}#works canvas{width:auto;height:34px;max-width:40px;object-fit:contain}
 #bank{gap:14px;z-index:3}#rate{margin-left:auto;color:#e3c9b4;text-align:right}
 #swap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:center}
 .sort{background:var(--plum);padding:18px 20px;box-shadow:0 6px 0 #0006;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;min-width:0}
-.sort i{grid-row:1/3}.sort svg{width:64px;height:64px}.sort h2{font-size:26px}.sort b{font-size:clamp(34px,5.4vw,60px);font-variant-numeric:tabular-nums;color:var(--gold)}.sort span{grid-column:1/-1;font-size:15px;color:#e3c9b4}
+.sort i{grid-row:1/3}.sort svg{width:64px;height:64px}.sort h2{font-size:26px}.sort b{font-size:clamp(30px,4.6vw,56px);font-variant-numeric:tabular-nums;color:var(--gold)}.sort span{grid-column:1/-1;font-size:15px;color:#e3c9b4}
 #flip{width:60px;height:60px;border-radius:50%}#flip svg{width:30px;height:30px}
 #steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#steps button{padding:0 4px;font-size:18px;min-height:54px;font-variant-numeric:tabular-nums}
 #bank .foot{display:flex;gap:12px;justify-content:flex-end;flex:none}#bank .foot .go{min-width:min(260px,50vw)}
@@ -161,6 +227,7 @@ label.plate{display:grid;place-items:center;min-height:44px;cursor:pointer}label
 #drinks .foot{display:flex;justify-content:flex-end}
 
 #bye{align-items:center;justify-content:center;text-align:center;gap:18px}#bye b{font-size:clamp(48px,9vw,96px)}#bye p{margin:0;font-size:17px;max-width:28em}#bye .who{width:116px;height:136px}
+body:has(#luck:not([hidden]),#shop:not([hidden])) #toast{top:calc(12px + var(--t))}
 #toast{position:fixed;z-index:9;left:50%;top:calc(76px + var(--t));translate:-50% 0;width:max-content;max-width:min(88vw,34em);background:var(--gold);color:var(--dark);padding:11px 18px;box-shadow:0 5px 0 #0006;text-align:center;pointer-events:none}
 
 #stage{position:fixed;inset:0;z-index:5;display:none}
@@ -182,41 +249,54 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 .self{justify-content:space-between}.self .name{flex:1}
 .two>button{padding:14px 14px 16px;min-height:200px}.two>button b{font-size:34px}
 #party .two{grid-template-columns:minmax(0,1fr);gap:22px}.tints{flex:1 0 100%;flex-wrap:nowrap;gap:2px}.tints button{flex:1;width:auto;min-width:0;padding:6px 4px}.two .row .who{width:58px;height:68px;margin-right:-26px}#pads{grid-template-columns:repeat(7,1fr)}#party .two h2{font-size:25px;margin-bottom:8px}
-#board .bar{flex-wrap:wrap}#board nav{order:1;width:100%;margin:0}#board nav button{flex:1}#boardSum{margin-left:auto;font-size:14px}#board .tiles b{font-size:21px}#board strong{font-size:14px}#board .tiles span,#board em{font-size:13px}#shelf .bar{flex-wrap:wrap}#kinds{order:1;width:100%;margin:0}#kinds button{flex:1;padding:0 4px}
-.pages{gap:0;flex-wrap:wrap;align-content:stretch}.pages>.tiles{order:-1;flex:0 0 100%;height:calc(100% - 52px)}.pages>button{height:44px;flex:1;align-self:end}.pages{column-gap:8px}
-#info{flex-wrap:wrap;padding:10px 12px}#info>div{flex:1 0 100%;min-height:66px}#info b{font-size:24px}#info .go{flex:1}#info .plate{flex:1;padding:0 8px}
+#board .bar{flex-wrap:wrap}#board nav{order:1;width:100%;margin:0}#board nav button{flex:1}#boardSum{margin-left:auto;font-size:14px}#board .tiles b{font-size:21px}#board strong{font-size:14px}#board .tiles span,#board em{font-size:13px}
+.pages{gap:0;flex-wrap:wrap;align-content:stretch}.pages>.tiles{order:-1;flex:0 0 100%;height:calc(100% - 52px)}.pages>button{height:44px;flex:1;align-self:end}
+
 #tabs button{flex:1;padding:0 4px;font-size:15px}
 .line{flex-wrap:wrap}#rows{gap:3px 40px;padding-top:4px}.line>span:first-child{font-size:16px;flex:1 1 5em}.pick>span{width:7.4em}
 #under .plate{padding:0 12px;font-size:15px}
 .mine .who{width:58px;height:68px}.mine .name{flex:1}#takes{min-width:0}.mine .go{min-height:46px}
-#swap{grid-template-columns:minmax(0,1fr);gap:8px;justify-items:center}#swap .sort{width:100%;padding:12px 16px}.sort svg{width:52px;height:52px}.sort b{font-size:40px}#flip{width:50px;height:50px;rotate:90deg}#steps{gap:5px}#steps button{font-size:16px}#bank .foot .go{flex:1}
+#swap{grid-template-columns:minmax(0,1fr);gap:8px;justify-items:center}#swap .sort{width:100%;padding:12px 16px}.sort svg{width:52px;height:52px}.sort b{font-size:34px}#shop .bar{flex-wrap:wrap;height:auto;gap:4px 12px}#aisles{order:3;width:100%}#aisles button{flex:1}#shopName{font-size:26px}#shopPurse{font-size:16px;gap:4px}#flip{width:50px;height:50px;rotate:90deg}#steps{gap:5px}#steps button{font-size:16px}#bank .foot .go{flex:1}
+#slots{gap:2px}#slots button{padding:0 1px;font-size:14px}#cast:has(#fit:not([hidden])) :is(.tints,.name){display:none}#cast:has(#fit:not([hidden])) .mine{flex-wrap:nowrap;justify-content:space-between}#slots{margin:0 -7px}#slots b{display:none}#slots canvas{height:28px;max-width:100%;object-fit:contain}#cast .mine-face{width:87px;height:102px;margin:-16px 0 -6px}.foot2{padding:8px 10px;gap:8px;min-height:0}.foot2 div b{font-size:23px}.foot2 button{min-width:88px;padding:0 12px}#shop .foot2{flex-wrap:wrap}#shop .foot2>div{flex:1 0 100%}#shop .foot2 button{flex:1}
+#luckMid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px}#luck{gap:8px}#oddsList{grid-template-columns:1fr 1fr}#oddsList li{padding:4px 8px 4px 14px;font-size:13px;gap:6px;box-shadow:inset 6px 0 0 var(--c)}#oddsList li:last-child{grid-column:1/-1}#oddsList b{font-size:16px}#odds h2{font-size:21px;margin-bottom:4px}#oddsMore{font-size:12px;margin-top:5px}#luckSide{gap:8px}#prize{flex-direction:row}#prizePic{height:auto;width:112px;min-height:112px;flex:none}#prizePic canvas{height:auto;width:87px}#prize>div:last-child{padding:10px 14px;min-width:0}#prizeName{font-size:26px}#prizeLine{font-size:14px}#luckSay{font-size:13px}#luckDo button{min-height:54px}#spin{min-width:120px;font-size:20px}
+
 #sign{padding:10px 10px 10px 14px;gap:10px}#sign b{font-size:25px}#sign div span{font-size:13px}#play{min-width:78px;padding:0 13px;font-size:18px}
-#bytes{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:0 9px;font-size:13px}#bytes div{gap:5px;line-height:1.2}#bytes svg{width:16px;height:16px}
+
 #cups{grid-template-columns:minmax(0,1fr);gap:9px}#cups .sort{padding:9px 12px}#cups img{width:48px;height:64px}#cups b{font-size:25px}#cups .sort>div{margin-top:3px}#cups button{min-height:46px}#glass>*{min-height:46px}
 }
 @media(max-width:760px) and (min-height:481px){#plan .foot{flex-wrap:wrap;gap:8px}#plan .foot>div{flex:none;width:100%}#plan .foot button{flex:1}#planLine{min-height:1.3em}}
 @media(min-width:761px) and (min-height:481px){#rows[data-tab=controls]{grid-template-columns:repeat(2,minmax(0,460px))}}
-@media(max-width:430px){#mini{width:78px;height:66px}}
-@media(max-width:760px) and (min-height:481px){#rows[data-tab=controls]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px}#rows[data-tab=controls] .line:nth-child(n+5){grid-column:1/-1}}
-@media(max-width:360px){#board .round{padding-left:22px}#board .round .who{display:none}#board .tiles b{font-size:19px}#board .tiles>*{padding-right:10px}h1{font-size:68px}#steps{gap:4px}#steps button{font-size:14px;padding:0}#self{max-width:40vw}.keys button{min-width:58px}#info .plate{font-size:14px}}
+@media(max-width:760px) and (min-height:481px){#rows[data-tab=controls]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px}#rows[data-tab=controls] .line:nth-child(n+5){grid-column:1/-1}#rows[data-tab=controls]{gap:2px 14px;padding-top:2px}#rows[data-tab=controls] .line{min-height:42px}#rows[data-tab=controls] button{min-height:42px;height:42px}}
+@media(max-width:360px){#board .round{padding-left:22px}#board .round .who{display:none}#board .tiles b{font-size:19px}#board .tiles>*{padding-right:10px}h1{font-size:68px}#steps{gap:4px}#steps button{font-size:14px;padding:0}.keys button{min-width:58px}}
+@media(max-width:760px){#kinds{flex:1}#kinds button{flex:1;padding:0 3px;font-size:19px}#kinds [aria-pressed=true]::after{left:6px;right:6px}#cats{gap:0}#shelf .pages>.tiles{height:100%;padding:0 12px}#games .under{scale:1.03}.deck{gap:6px}.does button{padding:0 8px;font-size:14px}
+#fact{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:14px;align-items:start}#factName{font-size:34px}#tell #factLine{font-size:15px;margin-top:4px}#tell #factHow{font-size:14.5px;line-height:1.45;margin-top:8px}#tell h3{margin:12px 0 4px;font-size:19px}#factKeys{gap:1px}#factKeys dt,#factKeys dd{font-size:14px}#factKeys div{min-height:25px}#facts .deck{grid-template-columns:1fr}#facts .does{grid-column:1;justify-content:space-between}#facts .does button{font-size:17px;padding:0 14px}}
+@media(max-width:760px) and (min-height:481px) and (max-height:620px){#film{max-height:20vh;width:auto}#fact{gap:8px}#tell #factHow{font-size:13px;line-height:1.35}#tell h3{margin:7px 0 2px}#factKeys div{min-height:21px}#factKeys dt,#factKeys dd{font-size:13px}#factName{font-size:28px}}
+@media(max-width:430px){#file,#guide{white-space:normal!important;max-width:86px;font-size:13px!important;line-height:1.15;padding:0 4px!important;text-align:center;justify-content:center}}
+@media(max-width:760px) and (min-height:481px) and (max-height:620px){.win{gap:6px;padding:8px 12px}#swap{gap:4px}#swap .sort{padding:5px 12px}#swap .sort svg{width:40px;height:40px}#swap .sort h2{font-size:20px}#swap .sort b{font-size:28px}#swap .sort span{font-size:13px}#flip{width:44px;height:44px;margin:-8px 0;z-index:1}#steps button{min-height:44px}#amount{height:42px}#bank .foot :is(.go,.plate){min-height:46px}}
+@media(max-width:760px) and (min-height:621px) and (max-height:720px){#film{max-height:25vh;width:auto}#fact{gap:10px}#factKeys div{min-height:23px}}
+@media(max-width:360px){#kinds button{font-size:16px}}
+@media(max-height:480px){#cats{min-height:44px}.deck{min-height:44px}#kinds button{padding:0 14px;font-size:19px}#fact{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr);align-items:center;gap:18px}#factName{font-size:28px}#tell #factLine{font-size:14px;margin-top:3px}#tell #factHow{font-size:13px;line-height:1.4;margin-top:6px}#tell h3{display:none}#factKeys{grid-template-columns:1fr 1fr;gap:1px 18px;margin-top:7px}#factKeys div{min-height:22px}#factKeys dt,#factKeys dd{font-size:12.5px}#tell #factBest{margin-top:5px;font-size:12px}.win{gap:6px;padding:8px 14px}#amount{height:42px}}
 @media(max-width:430px){.two .row .who{margin-right:-34px}}
-@media(max-width:360px){.two>button b{font-size:27px}.two>button{padding:12px}#pads{grid-template-columns:repeat(6,1fr)}.tints button{padding:6px 3px}.two .row .who{margin-right:-43px}#kinds{gap:2px}#kinds button{font-size:13px;padding:0 3px}#tabs button{font-size:14px}.pick>span{width:5.6em;font-size:14px}.bars i{width:5px}.line>span:first-child{font-size:15px;flex-basis:4em}}
+@media(max-width:360px){.two>button b{font-size:27px}.two>button{padding:12px}#pads{grid-template-columns:repeat(6,1fr)}.tints button{padding:6px 3px}.two .row .who{margin-right:-43px}#tabs button{font-size:14px}.pick>span{width:5.6em;font-size:14px}.bars i{width:5px}.line>span:first-child{font-size:15px;flex-basis:4em}.foot2 div b{font-size:16px}#fit{height:74px}.foot2 button{min-width:76px;padding:0 9px}#shop .foot2 button{flex:auto;min-width:64px;padding:0 5px;font-size:15px;gap:4px}#shop .foot2 button svg{width:17px;height:17px}#set:has([data-tab=controls]) #setList{display:none}#set:has([data-tab=controls]) #under{flex-wrap:nowrap}#set:has([data-tab=controls]) #under button{font-size:13px;padding:0 9px;min-height:44px}#rows[data-tab=controls] .line:nth-child(-n+4) button{min-width:44px;padding:0 4px}#rows[data-tab=controls] .line:nth-child(-n+4)>span:first-child{font-size:13px}}
+@media(min-width:761px) and (max-width:1100px) and (min-height:481px){#slots button{flex-direction:column;gap:3px;padding:7px 2px 6px;font-size:14px}}
 @media(max-width:760px) and (max-height:620px) and (min-height:481px){.full{padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#set{gap:8px}#rows{padding-top:4px;gap:2px}.line{min-height:46px}
 #drinks{gap:6px}#cups{gap:6px}#cups .sort{padding:6px 10px;gap:0 12px}#cups img{width:36px;height:48px}#cups b{font-size:22px}#cups span{font-size:13px}#cups button{min-height:44px}#drinks .foot .plate{min-height:44px}
-#shelf{gap:7px}#info{padding:7px 10px;gap:6px}#info>div{min-height:62px}#info div span{margin-top:0}#info .go,#info .plate{min-height:44px}#party .two{gap:12px}#party .two>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}#party .two>div:first-child h2{margin:0}#party p:not(.say){display:none}#code i{height:48px;line-height:48px}.say{min-height:1.3em;font-size:13px}}
+#party .two{gap:12px}#party .two>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}#party .two>div:first-child h2{margin:0}#party p:not(.say){display:none}#code i{height:48px;line-height:48px}.say{min-height:1.3em;font-size:13px}}
 @media(max-height:480px){
 .full{padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}
 #title{flex-direction:row;background:linear-gradient(90deg,#1d0f2200,#1d0f22d9 45%,#1d0f22f5)}#title>div:first-child{flex:1;flex-direction:row;align-items:center;justify-content:space-between;padding:0;gap:20px}h1{font-size:min(12vw,92px)}#menu{gap:2px}#menu button{font-size:24px;min-height:46px;min-width:min(330px,46vw);width:auto}#keys{display:none}
 .bar h2{font-size:27px}.two>button{min-height:120px;padding:12px 16px}.two .row{height:62px}.two .row .who{width:58px;height:68px}.two>button b{font-size:32px}.self .who{width:58px;height:68px}.mid{gap:8px}
-#party .two{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px}#party .two h2{font-size:22px;margin-bottom:4px}#party p{font-size:13px;margin-bottom:8px}#code i{width:40px;height:44px;font-size:30px;line-height:44px}#pads{grid-template-columns:repeat(9,1fr);gap:3px}.say{min-height:1.3em}
-#shelf{gap:6px}#shelf .bar{flex-wrap:nowrap}#kinds{order:0;width:auto;margin-left:auto}#kinds button{flex:none;padding:0 12px}
+#party .two{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:20px}#party .two h2{font-size:22px;margin-bottom:4px}#party p{font-size:13px;margin-bottom:8px}#code i{width:40px;height:44px;font-size:30px;line-height:44px}#pads{grid-template-columns:repeat(9,1fr);gap:3px}.say{min-height:1.3em}
+
 .pages{flex-wrap:nowrap;gap:8px}.pages>.tiles{order:0;flex:1;height:100%}.pages>button{height:auto;flex:none;align-self:stretch}
-#info{flex-wrap:nowrap;padding:5px 8px 5px 14px}#info>div{flex:1;min-height:56px;display:flex;flex-direction:column;justify-content:center}#info b{font-size:21px}#info div span{font-size:13px;margin:0}#info .go,#info .plate{flex:none;min-height:44px;padding:0 14px;font-size:15px}#info .go{font-size:17px}#shelf .hint{display:none}
+
 #set{display:grid;grid-template:auto minmax(0,1fr) auto/auto minmax(0,1fr);gap:7px 20px}#rows,#under{grid-column:1/-1}#rows{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 26px;align-content:center}.line{min-height:46px;flex-wrap:nowrap}.line>span:first-child{font-size:15px}.pick>span{width:6.6em;font-size:14px}.bars i{width:5px}#under .go{min-height:44px}
-#rows[data-tab=controls]{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px}#rows[data-tab=controls] .line>span:first-child{font-size:14px}#rows[data-tab=controls] button{padding:0 4px;min-width:54px}#rows{padding-top:4px}.line:has(.tints){grid-column:1/-1}.tints{flex:none}.tints button{flex:none;width:42px;padding:6px}#list .who{width:43.5px;height:51px}#cast{gap:5px}.mine{gap:12px}.mine .name{flex:0 1 230px}.mine .go{margin-left:auto;padding:0 16px;min-height:44px}.mine .tints button{width:38px;padding:7px 4px}.mine .who{width:43.5px;height:51px;margin:0}.mine{flex-wrap:nowrap}#takes{display:none}
+#rows[data-tab=controls]{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px}#rows[data-tab=controls] .line>span:first-child{font-size:14px}#rows[data-tab=controls] .line{min-height:42px}#rows[data-tab=controls] button{padding:0 4px;min-width:54px;min-height:42px;height:42px}#rows{padding-top:4px}.line:has(.tints){grid-column:1/-1}.tints{flex:none}.tints button{flex:none;width:42px;padding:6px}#list .who{width:43.5px;height:51px}#cast{gap:5px}.mine{gap:12px}.mine .name{flex:0 1 230px}.mine .go{margin-left:auto;padding:0 16px;min-height:44px}.mine .tints button{width:38px;padding:7px 4px}.mine .who{width:43.5px;height:51px;margin:0}.mine{flex-wrap:nowrap}#takes{display:none}
 #bank{gap:8px}#swap{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px}#flip{rotate:none}#bank .foot .go{flex:none}#swap .sort{padding:9px 14px}.sort svg{width:50px;height:50px}.sort h2{font-size:21px}.sort b{font-size:36px}.sort span{font-size:13px}#steps button{min-height:46px}#bank .foot .go,#bank .foot .plate{min-height:46px}
 #board{gap:6px}#board .round{padding-left:22px}#board .round .who{display:none}#board nav{order:0;width:auto}#board nav button{flex:none}#boardSum{margin:0 auto 0 0}#board .foot .plate{min-height:42px}#cups{grid-template-columns:repeat(3,minmax(0,1fr))}#cups b{font-size:20px}#cups img{width:42px;height:56px}#cups span{font-size:12px}#drinks{gap:6px}#drinks .foot .plate{min-height:44px}#low{gap:6px}
-#hop,#mini{bottom:calc(104px + var(--b))}#plan{gap:6px}#planLine{min-height:0}#planName{font-size:24px}#sign{padding-block:7px}#sign b{font-size:24px}#play{min-height:50px}#low{bottom:calc(8px + var(--b))}
+#slots button{min-height:42px;font-size:14px}#cast .mine-face{width:43.5px;height:51px;margin:0}#list .thing{font-size:12px;padding:3px 2px}#list .thing canvas{max-height:58px}.foot2{min-height:50px;padding:4px 8px 4px 14px;flex-wrap:nowrap!important}.foot2 div b{font-size:20px}.foot2 div span{font-size:12.5px;margin:0}.foot2 .plate,.foot2 .go{min-height:44px;font-size:16px;min-width:88px}#shop{gap:6px}#shop .foot2>div{flex:1}#shop .foot2 button{flex:none}#shopList canvas,#shopList button:not([data-tier]) canvas{max-height:40px}#shopList b{font-size:12px}#shopList i{font-size:13px}#shopList button{padding:5px 4px 6px;gap:2px}
+#luck{gap:4px}#luckMid{grid-template-columns:minmax(0,.9fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px}#luckSide{gap:6px}#oddsList{grid-template-columns:1fr 1fr}#oddsList li{padding:3px 8px 3px 14px;font-size:12.5px;gap:6px;box-shadow:inset 6px 0 0 var(--c)}#oddsList li:last-child{grid-column:1/-1}#oddsList b{font-size:15px}#odds h2{display:none}#oddsMore{font-size:11.5px;margin-top:4px}#luckSay{font-size:12.5px;min-height:0}#luckDo button{min-height:44px;font-size:17px}#prize{flex-direction:row}#prizePic{height:auto;width:104px;min-height:104px;flex:none}#prizePic canvas{height:auto;width:78px}#prize>div:last-child{padding:8px 14px;min-width:0}#prizeName{font-size:24px}#prizeLine{font-size:13px;min-height:0}
+#gadget{min-height:44px}#works div{min-height:40px}#works canvas{height:26px}#plan{gap:6px}#planLine{min-height:0}#planName{font-size:24px}#sign{padding-block:7px}#sign b{font-size:24px}#play{min-height:50px}#low{bottom:calc(8px + var(--b))}
 #wait img{width:52vh}#wait b{font-size:32px}#bye .who{width:58px;height:68px}#bye b{font-size:44px}
 }
 @media(prefers-reduced-motion:reduce){#stood,#view{transition:none}}
@@ -225,11 +305,10 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 <body>
 <canvas id="view" tabindex="-1"></canvas>
 <div id="hallway" class="screen" hidden><div id="ways"><i id="stick"><i></i></i></div><div id="heads"></div>
-  <div id="hud"><div id="top"><div id="bytes" role="img"></div><button id="self"><div><i id="myface" class="who"></i></div><span></span></button><button id="cog" data-label="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.88 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0-1.2-2.87H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 2.87-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0 1.2 2.87H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+  <div id="hud"><div id="top"><button id="self"><div><i id="myface" class="who"></i></div><span><b></b><span id="bytes"></span></span></button><button id="cog" data-label="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.88 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0-1.2-2.87H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 2.87-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0 1.2 2.87H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
     <div id="room" hidden><b></b><span></span></div>
     <button id="mini" data-label="do_map" hidden><canvas id="miniMap"></canvas><i class="cap" data-key="map"></i></button>
-    <button id="hop" data-label="do_jump" hidden><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7M12 5v11M6 20h12"/></svg></button>
-    <div id="low"><div id="glass" hidden><button id="gulp" class="plate"><img alt=""><span data-t="gulp"></span><i class="cap" data-key="drink"></i></button><div id="quick"><svg viewBox="0 0 24 24"><path d="M14 2 5 14h6l-1 8 9-12h-6z"/></svg><span></span></div></div><div id="tip"></div><div id="sign" role="status" hidden><div><b></b><span></span></div><button id="play" class="go"><span id="act"></span><i class="cap" data-key="play"></i></button></div></div></div>
+    <div id="low"><div id="carry"><div id="glass" hidden><button id="gulp" class="plate"><img alt=""><span data-t="gulp"></span><i class="cap" data-key="drink"></i></button><div id="quick"><svg viewBox="0 0 24 24"><path d="M14 2 5 14h6l-1 8 9-12h-6z"/></svg><span></span></div></div><button id="gadget" class="plate" hidden><canvas></canvas><b></b><i class="cap" data-key="bag"></i></button></div><div id="works" hidden></div><div id="tip"></div><div id="sign" role="status" hidden><div><b></b><span></span></div><button id="play" class="go"><span id="act"></span><i class="cap" data-key="play"></i></button></div></div></div>
 </div>
 <section id="title" class="screen full"><div><h1>Browsiege</h1><nav id="menu"><button id="enter" data-t="enter" data-first></button><button id="all" data-t="listSolo"></button><button id="mods">Mod</button><button id="scores" data-t="scores"></button><button id="settings" data-t="settings"></button><button id="quit" data-t="quit"></button><i id="stood" class="who"></i></nav></div><div id="keys"></div></section>
 <section id="modes" class="screen full" hidden><div class="bar"><button class="plate icon back" data-label="back"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><h2 data-t="enter"></h2></div>
@@ -237,23 +316,36 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
   <div class="two"><button id="solo" data-first><span class="row"></span><b data-t="solo"></b><span data-t="soloLine"></span></button><button id="multi"><span class="row"></span><b data-t="multi"></b><span data-t="multiLine"></span></button></div></div></section>
 <section id="party" class="screen full" hidden><div class="bar"><button class="plate icon back" data-label="back"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><h2 data-t="multi"></h2></div>
   <div class="mid"><div class="two"><div><h2 data-t="host"></h2><p data-t="hostLine"></p><button id="host" class="go" data-t="hostDo" data-first></button></div><div><h2 data-t="join"></h2><div id="code"><i></i><i></i><i></i><i></i><button data-label="wipe">⌫</button></div><div id="pads"></div></div></div><p class="say" id="partySay" role="status"></p></div></section>
-<section id="shelf" class="screen full solid" hidden><div class="bar"><button class="plate icon back" data-label="back"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><h2 id="what"></h2><nav id="kinds"></nav></div>
-  <div class="pages"><button class="less" data-label="before"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><main id="games" class="tiles"></main><button class="more" data-label="after"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button></div><div class="dots" role="img"></div>
-  <div id="info"><div><b></b><span></span></div><button id="random" class="plate" data-t="random"></button><button id="file" class="plate" data-t="modFile"></button><button id="guide" class="plate" data-t="modGuide"></button><button id="start" class="go"><span></span><i class="cap" id="startCap"></i></button></div><div class="hint"></div><input type="file" id="own" accept=".json,.js" hidden></section>
+<section id="shelf" class="screen full solid" hidden><img class="haze" alt="">
+  <div id="cats"><button id="catLess" class="turns" tabindex="-1" data-label="before"><i class="cap" data-do="less"></i></button><nav id="kinds"></nav><button id="catMore" class="turns" tabindex="-1" data-label="after"><i class="cap" data-do="more"></i></button></div>
+  <div class="pages"><main id="games" class="tiles"></main></div>
+  <div class="deck"><button class="home back" data-label="goBack"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M6 9v11h12V9"/></svg></button><span id="clock"></span><div class="dots" role="img"></div><div class="does"><button id="file" data-t="modFile"></button><button id="guide" data-t="modGuide"></button><button class="aside back" tabindex="-1"><i class="cap" data-do="no"></i><span data-t="back"></span></button><button id="about" class="aside" tabindex="-1"><i class="cap" data-do="about"></i><span data-t="facts"></span></button><button id="start" class="aside" tabindex="-1"><i class="cap" data-do="yes"></i><span></span></button></div></div>
+  <input type="file" id="own" accept=".json,.js" hidden></section>
 <section id="set" class="full solid" hidden><div class="bar"><h2 data-t="settings"></h2></div><nav id="tabs"></nav><div id="rows"></div><div id="under"><button id="reset" class="plate" data-t="reset"></button><button id="setList" class="plate" data-t="list"></button><button id="setTitle" class="plate" data-t="toTitle"></button><button id="done" class="go" data-t="done"></button></div></section>
 <section id="cast" class="full solid" hidden><div class="mine"><i class="who mine-face"></i><span class="name"></span><span class="tints"></span><span id="takes"></span><button id="shut" class="go" data-t="done"></button></div>
-  <div class="pages"><button class="less" data-label="before"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><div id="list" class="tiles"></div><button class="more" data-label="after"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button></div><div class="dots" role="img"></div></section>
-<section id="bank" class="full solid" hidden><div class="bar"><h2 id="desk"></h2><span id="rate"></span></div>
-  <div class="mid"><div id="swap"><div class="sort" id="give"><i></i><h2></h2><b></b><span></span></div><button id="flip" class="plate icon" data-label="flip"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button><div class="sort" id="get"><i></i><h2></h2><b></b><span></span></div></div><div id="steps"></div>
-  <div class="foot"><button id="bankShut" class="plate" data-t="done"></button><button id="trade" class="go" data-t="trade" data-first></button></div></div></section>
+  <nav id="slots"></nav><div class="pages"><button class="less" data-label="before"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><div id="list" class="tiles"></div><button class="more" data-label="after"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button></div><div class="dots" role="img"></div><div id="fit" class="foot2" hidden><div role="status"><b id="fitName"></b><span id="fitLine"></span></div><button id="fitDo" class="go"></button></div></section>
+<section id="bank" class="full pop" hidden><div class="win"><div class="bar"><h2 id="desk"></h2><span id="rate"></span></div>
+  <div class="mid"><div id="swap"><div class="sort" id="give"><i></i><h2></h2><b></b><span></span></div><button id="flip" class="plate icon" data-label="flip"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button><div class="sort" id="get"><i></i><h2></h2><b></b><span></span></div></div><input type="range" id="amount" min="0" step="1"><div id="steps"></div>
+  <div class="foot"><button id="bankShut" class="plate" data-t="done"></button><button id="trade" class="go" data-t="trade" data-first></button></div></div></div></section>
 <section id="board" class="full solid" hidden><div class="bar"><h2 id="boardName"></h2><span id="boardSum"></span><nav><button id="boardAll" data-t="byGame"></button><button id="boardLog" data-t="history"></button></nav></div>
   <div class="pages"><button class="less" data-label="before"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><div class="tiles"></div><button class="more" data-label="after"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button></div><div class="dots" role="img"></div><p id="boardNone" data-t="noScores" hidden></p>
   <div class="foot"><button id="boardShut" class="plate" data-t="done"></button></div></section>
-<section id="drinks" class="full solid" hidden><div class="bar"><h2 data-t="bar"></h2><span id="purse"></span></div>
-  <div class="mid"><div id="cups"></div><div class="foot"><button id="drinksShut" class="plate" data-t="done"></button></div></div></section>
+<section id="drinks" class="full pop" hidden><div class="win"><div class="bar"><h2 data-t="bar"></h2><span id="purse"></span></div>
+  <div class="mid"><div id="cups"></div><div class="foot"><button id="drinksShut" class="plate" data-t="done"></button></div></div></div></section>
 <section id="plan" class="full solid" hidden><div class="bar"><h2 data-t="do_map"></h2></div>
   <div id="chartBox"><canvas id="chart"></canvas></div>
   <div class="foot"><div role="status"><b id="planName"></b><span id="planLine"></span></div><button id="planShut" class="plate" data-t="done"></button><button id="planGo" class="go" data-first></button></div></section>
+<section id="luck" class="full solid" hidden><div class="bar"><h2 id="luckName"></h2><span id="tickets" role="status"></span></div>
+  <div id="luckMid"><div id="wheelBox"><canvas id="luckWheel"></canvas></div><div id="luckSide"><div id="odds"><h2 id="oddsName"></h2><ul id="oddsList"></ul><p id="oddsMore"></p></div>
+  <div id="prize" role="status" hidden><div id="prizePic"></div><div><b id="prizeName"></b><p id="prizeLine"></p></div></div><p id="luckSay" role="status"></p>
+  <div id="luckDo"><button id="luckShut" class="plate" data-t="done"></button><button id="wearIt" class="plate" hidden></button><button id="spin" class="go" data-first></button></div></div></div></section>
+<section id="shop" class="full thin" hidden><div class="bar"><h2 id="shopName"></h2><nav id="aisles"></nav><span id="shopPurse" role="img"></span></div>
+  <div class="pages"><button class="less" data-label="before"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><div id="shopList" class="tiles"></div><button class="more" data-label="after"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button></div><div class="dots" role="img"></div>
+  <div class="foot2"><div role="status"><b id="shopThing"></b><span id="shopLine"></span></div><button id="shopShut" class="plate" data-t="done"></button><button id="shopTake" class="plate"></button><button id="shopBuy" class="go"></button></div></section>
+<section id="facts" class="full solid" hidden><img class="haze" alt="">
+  <div id="fact"><div id="film"><video id="reel" muted loop playsinline preload="auto"></video></div>
+  <div id="tell"><h2 id="factName"></h2><p id="factLine"></p><p id="factHow"></p><h3 id="factHead" data-t="controls"></h3><dl id="factKeys"></dl><p id="factBest"></p></div></div>
+  <div class="deck"><div class="does"><button class="back"><i class="cap" data-do="no"></i><span data-t="back"></span></button><button id="factGo" data-first><i class="cap" data-do="yes"></i><span></span></button></div></div></section>
 <section id="bye" class="screen full solid" hidden><i class="who mine-face"></i><b data-t="bye"></b><p data-t="byeLine"></p><button id="anew" class="go" data-t="toTitle" data-first></button></section>
 <div id="fps" hidden></div>
 <div id="toast" role="status" hidden></div>

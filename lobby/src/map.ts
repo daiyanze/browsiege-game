@@ -13,12 +13,11 @@ export class HallMap {
   at = 'exit';
   private marks: Record<string, Mark> = {};
   private still = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-  private art = { coin: coin(), cookie: cookie(), cup: cup(1), wheel: null as HTMLCanvasElement | null };
+  private art = { coin: coin(), cookie: cookie(), cup: cup(1), wheel: wheel(192) };
 
   /** What the places are called and look like, in the language there is now. */
   set(marks: Record<string, Mark>): void {
     this.marks = marks;
-    this.art.wheel = wheel(PLACES.filter((p) => marks[p.id]?.cover).map((p) => marks[p.id].paint));
     this.still = new WeakMap();
   }
   /** Makes the canvas as sharp as the screen, and as large as fits into `w` by `h`. The hall is drawn up to `most` times longer or wider than it is, so that there is room to touch and for the names. */
@@ -51,7 +50,7 @@ export class HallMap {
     }
   }
   /** The part of the map that stands for a place. */
-  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 8.4), d = p.id === 'exit' ? 2.6 : p.id === 'slots' ? 3.2 : 6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
+  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 8.4), d = p.id === 'exit' ? 2.6 : p.id === 'slots' || p.id === 'gifts' ? 3.2 : 6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
   private paint(g: Ctx, kx: number, kz: number, large: boolean, px: number): void {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
     box('#352b5e', 0, 0, WEST, D); box('#7b2134', EAST, 0, WEST, D); box('#ecdec5', WEST, 0, EAST - WEST, D); box('#d6b987', MID - 5, 0, 10, D);
@@ -74,7 +73,7 @@ export class HallMap {
       // The name below, where there is room for it.
       if (!m || kx / px < 8.5) continue;
       const size = 15 * px; g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.id === 'exit' || p.id === 'slots' ? Z - size * 0.75 : Z + H + size * 0.55;
+      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.id === 'exit' || p.id === 'slots' || p.id === 'gifts' ? Z - size * 0.75 : Z + H + size * 0.55;
       g.fillStyle = '#1d0f22e0'; g.fillRect(X + Y / 2 - wide / 2 - 5 * px, y - size * 0.65, wide + 10 * px, size * 1.3);
       g.fillStyle = '#ffe9c7'; g.fillText(m.name, X + Y / 2, y + size * 0.06, wide);
     }
@@ -89,6 +88,7 @@ export class HallMap {
     else if (id === 'wheel') pic(this.art.wheel);
     else if (id === 'mirror') { g.fillStyle = GOLD; g.beginPath(); g.ellipse(x, y, r * 0.7, r, 0, 0, 7); g.fill(); g.fillStyle = '#d3f1f6'; g.beginPath(); g.ellipse(x, y, r * 0.5, r * 0.8, 0, 0, 7); g.fill(); }
     else if (id === 'scores') { bar('#c9d4e4', -1, -0.1, 0.62, 1); bar('#ffd23f', -0.31, -0.8, 0.62, 1.7); bar('#d99a5b', 0.38, 0.25, 0.62, 0.65); }
+    else if (id === 'gifts') { bar('#fff6e2', -0.8, -0.2, 1.6, 1.1); bar('#ffd23f', -1, -0.5, 2, 0.42); bar('#e8483f', -0.17, -0.5, 0.34, 1.4); bar('#e8483f', -0.5, -0.9, 0.36, 0.4); bar('#e8483f', 0.14, -0.9, 0.36, 0.4); }
     else if (id === 'exit') { bar('#ffe9c7', -1.4, -0.22, 1.6, 0.44); g.beginPath(); g.moveTo(x + r * 1.4, y); g.lineTo(x + r * 0.1, y - r * 0.9); g.lineTo(x + r * 0.1, y + r * 0.9); g.fill(); }
     else { bar('#fff6e2', -1, -0.65, 2, 0.45); bar('#fff6e2', -1, -0.65, 0.45, 1.4); bar('#fff6e2', 0.55, -0.65, 0.45, 1.4); bar(GOLD, -0.25, 0.15, 0.5, 0.35); }
   }

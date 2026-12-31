@@ -1,4 +1,6 @@
 // Small pictures for the things in the hall, and its floor. All drawn here, once.
+import { FIELDS } from '../goods';
+import { icon } from '../wear/dress';
 import { YARNS, carpet } from '../../../shared/content/carpet';
 import { drawCoin } from '../../../shared/content/coin-words';
 import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST } from './plan';
@@ -110,14 +112,33 @@ export const cardBack = (color: string): HTMLCanvasElement => canvas(64, 90, (g)
   g.fillStyle = '#fffdf5'; g.fillRect(0, 0, 64, 90); g.fillStyle = color; g.fillRect(5, 5, 54, 80);
   g.fillStyle = '#fff5'; for (let i = 0; i < 40; i++) if ((i + Math.floor(i / 5)) % 2) g.fillRect(8 + (i % 5) * 10, 8 + Math.floor(i / 5) * 9.5, 9, 8);
 });
-/** The wheel that picks a game, in the colours of all of them. */
-export const wheel = (paints: string[]): HTMLCanvasElement => canvas(384, 384, (g) => {
-  g.translate(192, 192);
-  g.fillStyle = '#35203a'; g.beginPath(); g.arc(0, 0, 190, 0, 7); g.fill();
-  paints.forEach((p, i) => { const a = (i / paints.length) * Math.PI * 2, b = ((i + 1) / paints.length) * Math.PI * 2; g.fillStyle = p; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 168, a, b); g.fill(); g.strokeStyle = '#ffe9c7'; g.lineWidth = 3; g.stroke(); });
-  for (let i = 0; i < paints.length; i++) { const a = (i / paints.length) * Math.PI * 2; g.fillStyle = i % 2 ? '#fff3cf' : '#ffc46b'; g.beginPath(); g.arc(Math.cos(a) * 179, Math.sin(a) * 179, 7, 0, 7); g.fill(); }
-  g.fillStyle = '#ffe9c7'; g.beginPath(); g.arc(0, 0, 44, 0, 7); g.fill();
-  write(g, '?', 0, 4, 70, '#93424a');
+/** The prize wheel, with its first field to the right of the top. Each field is as wide as its chance, and says what is there. */
+export const wheel = (size = 384): HTMLCanvasElement => canvas(size, size, (g) => {
+  const R = size / 2, pics: Record<string, HTMLCanvasElement> = { coins: coin(), cookies: cookie(), drink: cup(1), tool: icon('confetti'), wear: icon('shirt'), jackpot: icon('crown') };
+  g.translate(R, R);
+  g.fillStyle = '#2b1626'; g.beginPath(); g.arc(0, 0, R * 0.99, 0, 7); g.fill();
+  g.fillStyle = '#e0a94e'; g.beginPath(); g.arc(0, 0, R * 0.965, 0, 7); g.fill();
+  let from = 0;
+  for (const f of FIELDS) {
+    const a = (from / 100) * Math.PI * 2 - Math.PI / 2, b = ((from += f.share) / 100) * Math.PI * 2 - Math.PI / 2, m = (a + b) / 2;
+    g.fillStyle = f.paint; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * 0.87, a, b); g.closePath(); g.fill();
+    g.strokeStyle = '#2b1626'; g.lineWidth = R * 0.018; g.stroke();
+    g.save(); g.rotate(m + Math.PI / 2);
+    const wide = Math.min(R * 0.27, (b - a) * R * 0.68 * 0.86), p = pics[f.kind], k = Math.min(wide / p.width, (R * 0.27) / p.height), num = f.kind === 'coins' || f.kind === 'cookies';
+    g.imageSmoothingEnabled = p.width > 60;
+    g.drawImage(p, (-p.width * k) / 2, -R * (num ? 0.7 : 0.66) - (p.height * k) / 2, p.width * k, p.height * k);
+    if (num) write(g, String(f.n), 0, -R * 0.44, R * 0.15, '#fff', wide * 1.2);
+    g.restore();
+  }
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g.fillStyle = i % 2 ? '#fff3cf' : '#ff8f5a'; g.beginPath(); g.arc(Math.cos(a) * R * 0.918, Math.sin(a) * R * 0.918, R * 0.026, 0, 7); g.fill(); }
+  g.fillStyle = '#2b1626'; g.beginPath(); g.arc(0, 0, R * 0.2, 0, 7); g.fill();
+  g.fillStyle = '#ffe9c7'; g.beginPath(); g.arc(0, 0, R * 0.165, 0, 7); g.fill();
+  g.imageSmoothingEnabled = false; const t = icon('ticket'), k = (R * 0.22) / t.width; g.drawImage(t, -R * 0.11, (-t.height * k) / 2, R * 0.22, t.height * k);
+});
+/** A soap bubble. */
+export const soap = (): HTMLCanvasElement => canvas(64, 64, (g) => {
+  g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.stroke(); g.strokeStyle = '#7fd8f0'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 26, 0.3, 2.6); g.stroke();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(22, 20, 7, 4, -0.8, 0, 7); g.fill();
 });
 export const bubble = (): HTMLCanvasElement => canvas(96, 96, (g) => {
   g.fillStyle = '#1b3d7a'; g.beginPath(); g.arc(48, 46, 44, 0, 7); g.fill(); g.beginPath(); g.moveTo(14, 66); g.lineTo(10, 94); g.lineTo(44, 84); g.fill();

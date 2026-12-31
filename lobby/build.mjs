@@ -31,7 +31,7 @@ export async function makeLobby({ level, make, web }) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(`${out}/games`, { recursive: true });
   cpSync('lobby/page.html', `${out}/index.html`);
-  for (const d of ['art', 'fonts']) cpSync(`lobby/${d}`, `${out}/${d}`, { recursive: true });
+  for (const d of ['art', 'fonts', 'film']) cpSync(`lobby/${d}`, `${out}/${d}`, { recursive: true });
   cpSync('app/web/fonts/smiley-latin.woff2', `${out}/fonts/smiley-latin.woff2`);
   cpSync('extension/icons/icon-128.png', `${out}/icon.png`);
 

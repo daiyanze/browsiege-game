@@ -6,11 +6,11 @@ import { TINTS } from './hall/hall';
 import { randomName } from './names';
 
 /** What a key or a button of the gamepad can be set for. Walking with a gamepad is always the stick and the cross. */
-export const DOES = ['up', 'left', 'down', 'right', 'jump', 'play', 'drink', 'who', 'map', 'list'] as const;
+export const DOES = ['up', 'left', 'down', 'right', 'jump', 'play', 'drink', 'bag', 'who', 'map', 'list'] as const;
 export type Does = (typeof DOES)[number];
-export const KEYS: Record<Does, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Space', play: 'KeyE', drink: 'KeyF', who: 'KeyC', map: 'KeyM', list: 'KeyL' };
+export const KEYS: Record<Does, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Space', play: 'KeyE', drink: 'KeyF', bag: 'KeyB', who: 'KeyC', map: 'KeyM', list: 'KeyL' };
 /** 'yes' is the button with which the maker's own games agree, and 'no' the one that goes back. */
-export const PADS = { jump: 'no', play: 'yes', drink: 'r1', who: 'north', map: 'l1', list: 'west' } as const;
+export const PADS = { jump: 'no', play: 'yes', drink: 'r1', bag: 'r2', who: 'north', map: 'l1', list: 'west' } as const;
 export type PadDoes = keyof typeof PADS;
 export const PADDED = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'yes', 'no'] as const;
 export type Padded = (typeof PADDED)[number];

@@ -44,6 +44,8 @@ export class Board {
     if (e) { this.pages.show(e); e.focus({ preventScroll: true }); }
     return true;
   }
+  /** How one game went so far, for the page about it. */
+  told(id: string): string { const t = scores().totals[id]; return t?.n ? this.record(t) : ''; }
   show(): void {
     const t = WORDS[prefs.lang], { rounds, totals } = scores(), ids = Object.keys(totals).filter((g) => totals[g].n && GAMES.some((o) => o.id === g));
     const sum = (k: 'n' | 'w'): number => ids.reduce((n, g) => n + totals[g][k], 0);
