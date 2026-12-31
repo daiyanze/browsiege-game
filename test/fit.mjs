@@ -38,7 +38,7 @@ const folded = (page) => page.$$eval('[data-unfold]', (all) => all.filter((b) =>
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 async function open(id, lang, options, kind) {
   const context = await browser.newContext({ locale: lang, ...options }), page = await context.newPage(), errors = [], at = `file://${resolve(`dist/${id}/index.html`)}`;
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20000);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(at, (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(`dist/${id}/index.html`, 'utf8').replace(/<html lang="[^"]*"/, `<html lang="${lang}"`) }));
   const pad = kind && await plug(page, kind);
@@ -91,7 +91,8 @@ async function hands(id) {
     await close();
   }
 }
-const jobs = list.flatMap((id) => [...LANGS.map((l) => [id, () => look(id, l)]), [id, () => hands(id)]]);
+// One language after the other, so that the games in 3D, which are slow without a graphics card, are not all open at once.
+const jobs = [...LANGS.flatMap((l) => list.map((id) => [id, () => look(id, l)])), ...list.map((id) => [id, () => hands(id)])];
 await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const [id, job] = jobs.shift(); await job().catch((e) => check(`${id}: to the end`, false, e.message.split('\n').slice(0, 9).join(' '))); } }));
 await browser.close();
 console.log(fails ? `${fails} failed` : `all passed (${list.length} games)`);

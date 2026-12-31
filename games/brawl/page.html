@@ -101,7 +101,8 @@ th{font-size:14px;color:#d5dcff}.blue th{border-bottom:4px solid #2f7bff}.orange
 }
 @media(orientation:landscape) and (max-width:600px) and (max-height:340px){#title .keys{display:none}#levels button{padding:0 8px}:root:not(:lang(zh)) #title h1{font-size:17px}:root:not(:lang(zh)) #card{font-size:13px}}
 /* Where the title does not fit, see shared/content/fit.ts. */
-#title[data-tight]{gap:6px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] h1{font-size:32px}
+#title[data-tight]{gap:6px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] h1{font-size:32px}#title[data-tight] #start{min-height:48px}
+@media(orientation:portrait){#title[data-tight]>.lead{display:none}}
 </style>
 </head>
 <body>
