@@ -158,6 +158,10 @@ html:not(:lang(zh)) .up #bank{font-size:15px}html:not(:lang(zh)) .up #bank small
 @media(orientation:landscape) and (max-height:500px){
 #title{display:flex;flex-wrap:wrap;align-content:safe center;justify-content:center;align-items:center;gap:6px 14px;padding:calc(6px + var(--t)) 14px calc(8px + var(--b))}#title h1,html:not(:lang(zh)) #title h1{font-size:28px;width:100%}#title .pick span{font-size:12px;line-height:1.25}#title #keys{width:100%}
 }
+/* Where the title does not fit, see shared/content/fit.ts. */
+#title .pick button{min-height:42px}#title[data-tight]{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(10px + var(--b))}#title[data-tight]>p{display:none}#title[data-tight] h1{font-size:34px}
+@media(orientation:landscape) and (max-height:500px){#title[data-tight],html:not(:lang(zh)) #title[data-tight]{gap:4px 12px;padding-top:calc(5px + var(--t));padding-bottom:calc(5px + var(--b))}#title[data-tight] h1,html:not(:lang(zh)) #title[data-tight] h1{font-size:22px}#title[data-tight] .pick legend{margin-bottom:2px}#title[data-tight] .big{min-height:44px}}
+#title[data-tight] #squads button{align-content:center}@media(max-width:620px){#title[data-tight] #squads span{display:none}#title[data-tight] #squads button{align-items:center;padding:3px 6px}}
 </style>
 </head>
 <body>

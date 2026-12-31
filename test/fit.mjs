@@ -9,10 +9,10 @@ import { plug } from './gamepad.mjs';
 
 const pics = process.env.PICS, asked = process.argv.slice(2), LANGS = (process.env.LANGS || 'zh-CN,en,fr,de,pt-BR').split(',');
 if (pics) mkdirSync(pics, { recursive: true });
-/** These still have to be put in order: they are only looked at when asked for. */
-const LATER = ['blockade', 'brawl', 'closeall', 'fighter', 'football', 'history', 'hoops', 'legion', 'patch', 'pool', 'run'];
+/** Played with the phone on its side only: upright there is but a picture that says so. */
+const SIDEWAYS = ['closeall'];
 const TOUCH = [[390, 664], [375, 547], [360, 560], [844, 340], [667, 325], [1024, 698]], MOUSE = [[1366, 650], [1280, 760]];
-const list = (asked.length ? asked : readdirSync('games').filter((id) => id !== 'city' && !LATER.includes(id))).filter((id) => existsSync(`dist/${id}/index.html`));
+const list = (asked.length ? asked : readdirSync('games').filter((id) => id !== 'city')).filter((id) => existsSync(`dist/${id}/index.html`));
 let fails = 0;
 const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${extra}`}`); };
 
@@ -38,7 +38,7 @@ const folded = (page) => page.$$eval('[data-unfold]', (all) => all.filter((b) =>
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 async function open(id, lang, options, kind) {
   const context = await browser.newContext({ locale: lang, ...options }), page = await context.newPage(), errors = [], at = `file://${resolve(`dist/${id}/index.html`)}`;
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(20000);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(at, (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(`dist/${id}/index.html`, 'utf8').replace(/<html lang="[^"]*"/, `<html lang="${lang}"`) }));
   const pad = kind && await plug(page, kind);
@@ -50,6 +50,7 @@ async function look(id, lang) {
   for (const [touch, sizes] of [[true, TOUCH], [false, MOUSE]]) {
     const { page, errors, close } = await open(id, lang, { viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
     for (const [width, height] of sizes) {
+      if (height > width && SIDEWAYS.includes(id)) continue;
       await page.setViewportSize({ width, height }); await page.waitForTimeout(160);
       const see = async (what) => {
         if (pics) await page.screenshot({ path: `${pics}/${id}-${lang}-${width}-${what}.png` });
@@ -74,11 +75,11 @@ async function hands(id) {
     if (pad) { await pad.press('down'); await page.waitForTimeout(100); }
     const parts = await folded(page), state = () => page.evaluate(() => document.querySelector('[data-unfolded]')?.id ?? ''), on = () => page.evaluate(() => document.activeElement?.dataset?.unfold ?? '');
     for (const part of parts) {
-      // The cross goes along the row when the button is in this one, and else up or down.
-      if (pad) for (let i = 0; i < 20 && (await on()) !== part; i++) await pad.press(await page.evaluate((id) => {
+      // The cross goes along the row when the button is in this one, and else up or down. If that leads past it, the other way round.
+      if (pad) for (let i = 0; i < 20 && (await on()) !== part; i++) await pad.press(await page.evaluate(([id, along]) => {
         const to = document.querySelector(`[data-unfold="${id}"]`).getBoundingClientRect(), at = document.activeElement, r = at.getBoundingClientRect(), dy = to.y + to.height / 2 - r.y - r.height / 2;
-        return at === document.body ? 'down' : Math.abs(dy) > r.height / 2 ? (dy > 0 ? 'down' : 'up') : to.x > r.x ? 'right' : 'left';
-      }, part));
+        return at === document.body ? 'down' : !along && Math.abs(dy) > r.height / 2 ? (dy > 0 ? 'down' : 'up') : to.x > r.x ? 'right' : 'left';
+      }, [part, i > 9]));
       else for (let i = 0; i < 60 && (await on()) !== part; i++) await page.keyboard.press('Tab');
       if ((await on()) !== part) { bad.push(`${part} cannot be reached`); await page.focus(`[data-unfold="${part}"]`); }
       if (pad) await pad.press('south'); else await page.keyboard.press('Enter');
@@ -90,8 +91,9 @@ async function hands(id) {
     await close();
   }
 }
-const jobs = list.flatMap((id) => [...LANGS.map((l) => () => look(id, l)), () => hands(id)]);
-await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) await jobs.shift()().catch((e) => check('to the end', false, e.message.split('\n')[0])); }));
+// One language after the other, so that the games in 3D, which are slow without a graphics card, are not all open at once.
+const jobs = [...LANGS.flatMap((l) => list.map((id) => [id, () => look(id, l)])), ...list.map((id) => [id, () => hands(id)])];
+await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const [id, job] = jobs.shift(); await job().catch((e) => check(`${id}: to the end`, false, e.message.split('\n').slice(0, 9).join(' '))); } }));
 await browser.close();
 console.log(fails ? `${fails} failed` : `all passed (${list.length} games)`);
 process.exit(fails ? 1 : 0);

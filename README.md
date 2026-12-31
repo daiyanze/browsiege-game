@@ -159,7 +159,7 @@ bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；�
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
 bun test/mods.mjs brawl   # Mod：样例、坏文件、键盘手柄手机，要先构建那款；不写代号跑全部
 bun test/sideways.mjs     # 手机横屏：每款的开始页、选人页、对局和暂停都放得下，先构建
-bun test/fit.mjs          # 开始界面不用滚动：五种语言、八种窗口，收起的部分用触屏、键盘、手柄都能打开，先构建
+bun test/fit.mjs          # 开始界面不用滚动：28 款、五种语言、八种窗口，约四分钟，收起的部分用触屏、键盘、手柄都能打开，先构建
 bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
