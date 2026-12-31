@@ -16,8 +16,6 @@ export interface Words {
   /** What the two marks over the heads mean. */
   mates: string; foes: string;
   eyes: string; above: string;
-  /** The parts of the first panel, for the buttons that open them where there is not enough room, and what closes them. */
-  parts: Record<'maps' | 'rules' | 'animal' | 'keys', string>; chosen: string;
   size: string; level: string; side: string; length: string;
   easy: string; normal: string; hard: string; raid: string; guard: string; versus(n: number): string; rounds(n: number): string;
   /** On the little plans, so as short as can be. */
@@ -51,7 +49,6 @@ const zh: Words = {
   title: '拆包', intro: '一边把压缩包炸弹放到 A 点或 B 点，另一边守住或拆掉它。打的时候按 [V] 随时切换视角。',
   mates: '蓝色▼是队友', foes: '红色◆是敌人',
   eyes: '第一人称 3D', above: '斜俯视',
-  parts: { maps: '地图', rules: '对局', animal: '角色', keys: '操作' }, chosen: '好了',
   size: '人数', level: '电脑', side: '先当', length: '先赢',
   easy: '简单', normal: '普通', hard: '困难', raid: '进攻方', guard: '防守方', versus: (n) => `${n} 对 ${n}`, rounds: (n) => `${n} 回合`,
   raidShort: '进攻', guardShort: '防守',
@@ -122,7 +119,6 @@ const en: Words = {
   title: NAME, intro: 'One team plants the zip bomb at A or B, the other holds the sites or takes it apart. Press [V] at any time to change the view.',
   mates: 'Blue ▼ is your team', foes: 'Red ◆ is the enemy',
   eyes: 'First person 3D', above: 'From above',
-  parts: { maps: 'Map', rules: 'Match', animal: 'Animal', keys: 'Controls' }, chosen: 'Done',
   size: 'Teams', level: 'Computer', side: 'Start as', length: 'First to',
   easy: 'Easy', normal: 'Normal', hard: 'Hard', raid: 'Attackers', guard: 'Defenders', versus: (n) => `${n} v ${n}`, rounds: (n) => `${n} rounds`,
   raidShort: 'Attack', guardShort: 'Defend',
@@ -193,7 +189,6 @@ const fr: Words = {
   title: NAME, intro: 'Une équipe pose la bombe zip en A ou en B, l’autre défend les sites ou la désamorce. Appuyez sur [V] à tout moment pour changer de vue.',
   mates: '▼ bleu : votre équipe', foes: '◆ rouge : l’ennemi',
   eyes: '3D à la première personne', above: 'Vue du dessus',
-  parts: { maps: 'Carte', rules: 'Partie', animal: 'Animal', keys: 'Commandes' }, chosen: 'OK',
   size: 'Équipes', level: 'Ordinateur', side: 'Commencer en', length: 'Victoire à',
   easy: 'Facile', normal: 'Normal', hard: 'Difficile', raid: 'Attaque', guard: 'Défense', versus: (n) => `${n} contre ${n}`, rounds: (n) => `${n} manches`,
   raidShort: 'Attaque', guardShort: 'Défense',
@@ -264,7 +259,6 @@ const de: Words = {
   title: NAME, intro: 'Ein Team legt die Zip-Bombe bei A oder B, das andere hält die Plätze oder entschärft sie. Mit [V] wechselst du jederzeit die Ansicht.',
   mates: 'Blau ▼ ist dein Team', foes: 'Rot ◆ ist der Gegner',
   eyes: '3D aus der Ich-Sicht', above: 'Von oben',
-  parts: { maps: 'Karte', rules: 'Partie', animal: 'Tier', keys: 'Steuerung' }, chosen: 'Fertig',
   size: 'Teams', level: 'Computer', side: 'Zuerst', length: 'Sieg bei',
   easy: 'Leicht', normal: 'Normal', hard: 'Schwer', raid: 'Angriff', guard: 'Abwehr', versus: (n) => `${n} gegen ${n}`, rounds: (n) => `${n} Runden`,
   raidShort: 'Angriff', guardShort: 'Abwehr',
@@ -335,7 +329,6 @@ const pt: Words = {
   title: NAME, intro: 'Um time planta a bomba zip em A ou B, o outro defende os pontos ou desarma a bomba. Aperte [V] a qualquer momento para mudar a visão.',
   mates: '▼ azul é o seu time', foes: '◆ vermelho é o inimigo',
   eyes: '3D em primeira pessoa', above: 'Visto de cima',
-  parts: { maps: 'Mapa', rules: 'Partida', animal: 'Animal', keys: 'Controles' }, chosen: 'Pronto',
   size: 'Times', level: 'Computador', side: 'Começar em', length: 'Vence com',
   easy: 'Fácil', normal: 'Normal', hard: 'Difícil', raid: 'Ataque', guard: 'Defesa', versus: (n) => `${n} contra ${n}`, rounds: (n) => `${n} rodadas`,
   raidShort: 'Ataque', guardShort: 'Defesa',

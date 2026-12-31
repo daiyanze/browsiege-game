@@ -1,7 +1,7 @@
 // Everybody who walks through the same hall. One opens a room and has its code, the others type it. Everyone says who
 // they are and where they walk; nobody decides anything for others, so there are no rules to keep in step here.
 import { CAST, GAMES } from 'virtual:cast';
-import { LanError, Room, meetTabs, type Meet, type Why } from 'syndroo/lan';
+import { Chat, LanError, Room, Voice, meetTabs, type Meet, type Why } from 'syndroo/lan';
 import { ROOM } from '../../shared/online/room';
 import { SERVER } from '../../shared/online/table';
 import { meetWires, sayAddress, type Wires } from '../../shared/online/wires';
@@ -83,6 +83,9 @@ export class Company {
     this.sent = now; this.last = text;
   }
   leave(): void { this.line.leave(); }
+  /** What people write and say in this room, see talk.ts. They go their own way through the room, so other versions of the lobby do not mind. */
+  chat(quick: Record<string, string>): Chat { return new Chat(this.line, { quick }); }
+  voice(): Voice { return new Voice(this.line); }
 
   /** Other people's pages say this, so nothing is taken as it comes. */
   private hear(from: number, d: any): void {

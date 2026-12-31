@@ -159,6 +159,7 @@ bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；�
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
 bun test/mods.mjs brawl   # Mod：样例、坏文件、键盘手柄手机，要先构建那款；不写代号跑全部
 bun test/sideways.mjs     # 手机横屏：每款的开始页、选人页、对局和暂停都放得下，先构建
+bun test/fit.mjs          # 开始界面不用滚动：28 款、五种语言、八种窗口，约四分钟，收起的部分用触屏、键盘、手柄都能打开，先构建
 bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
@@ -221,6 +222,7 @@ dist/           全部构建结果，一款一个文件夹
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
+| 跳出率 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
@@ -252,6 +254,7 @@ dist/           全部构建结果，一款一个文件夹
 
 - 游戏只从 `shared/engine`、`shared/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `shared/content/`。
 - 标题、暂停、结束画面的切换，切走和手柄断开时自动暂停，键盘、触屏和手柄的操作，都用引擎的 `Shell`，别再各写一遍。“群发”和“滑动验证”是样例，其余游戏还是自己写的。
+- **开始界面不滚动**：手机横竖、平板、小窗口，五种语言都要一眼看全（Grant 2026-12-31 定）。在 `main.ts` 里调用一次 `fitted('面板的 id', { 部分的 id: 是什么 })`（`shared/content/fit.ts`，用的是引擎的 `Fit`）：放不下时先给面板加 `data-tight`，用这款自己的 CSS 省地方；还不够就从页面上最后一个部分起收成按钮，点开是单独一页，按钮上写着现在选的是什么。部分的名字已有五种语言，新的种类加在那个文件里。手柄的返回键要先调用 `fit.close()`，Esc 不用管。改了开始界面跑 `bun test/fit.mjs <代号>`。“占线”是样例；`#heroes` 排的角色在触屏上自动够 42 像素，牌桌都把它收成“角色”按钮；只靠 `data-tight` 就够的样例是“空标签页”。
 - 让玩家加 Mod 用 `shared/engine/mods`，每款游戏只说明开放什么。“守住首页”是样例，见它的 README。开放世界和弹窗潮还是自己原来的那套。
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `bun link ../syndroo`。
 - 完整的例子：`games/brawl/src/main.ts`、`games/combo/src/main.ts`，鼠标和手指拖放的 `games/siege/src/main.ts`，3D 的 `games/unpack/src/view.ts` 和 `games/escape/src/deep.ts`，把网页变成地图的 `games/city/src/world.ts` 和 `games/city/src/facade.ts`。
@@ -281,7 +284,7 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”“清除历史记录”和“滑动验证”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”和“跳出率”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -289,7 +292,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”的手柄在 `games/slide/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”“跳出率”的手柄在 `games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 多人联机
 
@@ -324,6 +327,8 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 2. 页面里 `Party.here({ game, begin, back, lang })`。返回 `null` 就是单机，一切照旧；有值时“开始”按钮改叫 `party.ready(我选的, 选项)`，大家都准备好后 `begin` 会带着同一个种子被叫到。
 3. 手柄的 `Menu` 要认 `party.sheet`，返回键先叫 `party.back()`。暂停不能停住别人。
 4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面，也查由服务器来算）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
+
+文字聊天和语音是大厅做的（`lobby/src/talk.ts`），每款游戏自动就有，游戏里不用写。`` ` `` 键和手柄两个摇杆一起按归它用，游戏别占；聊天开着时游戏还在跑。
 
 其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
 

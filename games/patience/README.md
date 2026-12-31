@@ -12,6 +12,7 @@
 - 官网卡片的录像：`bun games/patience/tools/film.mjs <文件夹> [语言]`，八秒，经典、三峰、蜘蛛各一段。官网用 `<html data-hall>` 写“返回列表”去的地址，这时语言跟着网页走，不显示语言按钮。
 - 存档每种玩法各记一局：局号和走过的每一步，打开时重走一遍；规则变了、对不上的会被丢掉。
 - 测试：`bun games/patience/test.mjs`，加 `rules`、`mouse`、`win`、`words`、`keys`、`pad` 或 `touch` 只跑一部分；`words` 用五种语言在四种屏幕上找放不下的字，后面加语言、`win` 后面加玩法、`touch` 后面加设备名可以只跑一份，几份能同时跑；`win` 照提示把每种玩法的每档难度玩到赢。真手机、Safari 和真手柄没测过。
+- 开始界面放不下时靠 `#list[data-tight]` 省地方：手机竖着三列，卡片只留图、名字和进度。加新玩法后跑 `bun test/fit.mjs patience`。
 
 ## Mod
 

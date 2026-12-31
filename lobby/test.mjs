@@ -1,5 +1,5 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `title`, `power`, `walk`, `hands`, `together`, `server` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// back. `look`, `title`, `power`, `walk`, `hands`, `together`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
 // that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
 // somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
@@ -21,7 +21,8 @@ const server = createServer((q, r) => {
   try { const b = readFileSync(`dist/lobby${p}`); r.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
 }).listen(0);
 const URL = `http://localhost:${server.address().port}/`;
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// The microphone is one that beeps, and nobody has to be asked for it.
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const PHONE = 'iPhone 13', WIDE = 'iPhone 13 landscape', DESK = { viewport: { width: 1366, height: 768 } };
 /** Opens the lobby and goes into its hall, or with `to` to 'title' or to the 'list' of all games. */
 async function open(device, locale = 'en-US', before = async () => {}, { to = 'list', together = true, kept = { hero: 'badger', name: 'Tester', tint: 1 } } = {}) {
@@ -68,12 +69,12 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   const { page } = await open({ ...(devices[device] ?? device), reducedMotion: 'reduce' }, locale, undefined, { to: 'title', kept: { hero: 'badger', name: 'WWWWWWWWWWWW', tint: 1 } }), name = `${locale} ${device.viewport ? 'computer' : device}`;
   /** Words that are cut off, things that need scrolling, and buttons that are small, covered or outside of the screen. */
   const wrong = () => page.evaluate(() => {
-    const out = [], root = ['facts', 'luck', 'shop', 'plan', 'board', 'drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
+    const out = [], root = ['facts', 'talk', 'ask', 'help', 'luck', 'shop', 'plan', 'board', 'drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
     const say = (e) => e.id || e.getAttribute('aria-label') || e.textContent;
     for (const e of root.querySelectorAll('b,h1,h2,span,button,p,div')) {
       if (!on(e) || e.closest('#heads, svg')) continue;
-      if (!e.matches('#games, #shelf .pages') && !e.closest('.card') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && e.clientWidth) out.push(`cut: ${root.id} ${say(e)}`);
-      if (e.matches('.tiles > *, .tiles b, #tell, #fact, .win, .tiles, #rows, .mid, #under') && e.scrollHeight > e.clientHeight + 1) out.push(`too high: ${root.id} ${say(e)}`);
+      if (!e.matches('#games, #shelf .pages') && !e.closest('.card, #mateList') && !e.matches('#rows[data-tab=controls] .line > span') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && e.clientWidth) out.push(`cut: ${root.id} ${say(e)}`);
+      if (e.matches('.tiles > *, .tiles b, #tell, #fact, .win, .tiles, #rows, .mid, #under, #askMid, #askGames button, #say, #tune, #mates, #phrases button') && e.scrollHeight > e.clientHeight + 1) out.push(`too high: ${root.id} ${say(e)}`);
     }
     const all = [...root.querySelectorAll('button, .tiles a, input:not([type=file])')].filter(on);
     for (const e of all) {
@@ -133,10 +134,16 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
     if (high > 0.34) bad.push(`${id} takes ${high.toFixed(2)} of the height`);
   }
   await page.evaluate(() => { localStorage['byte-coins'] = JSON.stringify({ n: 1234567, c: 7654321, day: '', net: 0, next: 1, seats: {} }); window.__hall.stand('bank'); });
-  await page.waitForFunction(() => document.querySelector('#act').textContent === document.querySelector('#trade span').textContent);
-  await press(page, '#play'); await look('exchange'); await press(page, '#flip', '#steps > :last-child'); await look('exchange, the other way'); await press(page, '#trade'); await look('exchanged'); await press(page, '#bankShut');
-  await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#act').textContent !== document.querySelector('#trade span').textContent);
+  await page.waitForFunction(() => document.querySelector('#sign:not([hidden]) b')?.textContent === document.getElementById('helpName').textContent);
+  await press(page, '#play'); await look('the help desk'); await press(page, '#helpAsk'); await look('the games it finds'); await press(page, '#askShut', '#play', '#helpBank'); await look('exchange'); await press(page, '#flip', '#steps > :last-child'); await look('exchange, the other way'); await press(page, '#trade'); await look('exchanged'); await press(page, '#bankShut');
+  await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#sign b').textContent !== document.getElementById('helpName').textContent);
   await press(page, '#play'); await look('drinks'); await press(page, '#cups button:nth-child(2)'); await look('a drink in the hand'); await press(page, '#gulp'); await look('a drink drunk');
+  // A room, with as many in it as there can be.
+  await press(page, '#meet'); await look('party, from the hall'); await press(page, '#host'); await page.waitForSelector('#room:not([hidden])'); await look('a room');
+  await press(page, '#chatBtn'); await look('no lines yet');
+  await page.evaluate(() => { document.getElementById('line').value = 'W '.repeat(60); document.getElementById('send').click(); }); for (let i = 0; i < 3; i++) await press(page, `#phrases > :nth-child(${i + 1})`); await look('lines');
+  await press(page, '#talkTabs [data-tab=voice]'); await look('switches'); await press(page, '[data-set=textChat] button:last-child', '#talkTabs [data-tab=chat]'); await look('no writing'); await press(page, '#chatOn', '#talkTabs [data-tab=room]');
+  await page.evaluate(() => { const l = document.getElementById('mateList'); for (let i = 0; i < 7; i++) { const b = document.createElement('button'); b.innerHTML = l.firstChild.innerHTML; l.append(b); } }); await look('a full room'); await press(page, '#talkLeave');
   // The wheel, the bag and the clothes, with everything in it and then with nothing.
   for (const full of [true, false]) {
     await page.evaluate((all) => { localStorage['byte-coins'] = JSON.stringify({ n: all ? 1234567 : 0, c: 0 }); localStorage['hall-goods'] = JSON.stringify({ own: all ? ['crown', 'moustache', 'cape', 'space', 'medal', 'sweeper'] : [], on: all ? { hat: 'crown', face: 'moustache', back: 'cape', coat: 'space', neck: 'medal', pal: 'sweeper' } : {}, bag: all ? Object.fromEntries(['confetti', 'rocket', 'soap', 'trail', 'balloon', 'board', 'big', 'small', 'drink1', 'drink2', 'drink3'].map((i) => [i, 88])) : {}, tickets: all ? 88 : 0, day: 'x', seen: 0, part: 0 }); }, full);
@@ -161,13 +168,13 @@ if (part('title')) {
   const jobs = [];
   jobs.push(async () => { // Somebody who has never been here.
     const { page } = await open(DESK, 'zh-CN', undefined, { to: 'title', kept: null });
-    check('the first thing is the title, with six things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,全部游戏（单人）,Mod,记分牌,设置,退出' && await page.locator('#hallway').isHidden());
+    check('the first thing is the title, with seven things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,多人模式,全部游戏（单人）,Mod,记分牌,设置,退出' && await page.locator('#hallway').isHidden());
     const k = await kept(page);
     check('there is a name already', k.name.length > 1 && k.name.length <= 12, k.name);
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
     check('keyboard: the arrows go down the menu', await focus(page) === 'mods', await focus(page));
-    await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
-    { const { page: web } = await open(DESK, 'en-US', undefined, { to: 'title', together: false }); await ready(web); await press(web, '#enter'); check('in a browser one plays alone', await web.locator('#solo').isVisible() && await web.locator('#multi').isHidden()); await web.context().close(); }
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    { const { page: web } = await open(DESK, 'en-US', undefined, { to: 'title', together: false }); await ready(web); await press(web, '#enter'); check('in a browser one plays alone', await web.locator('#solo').isVisible() && await web.locator('#multi').isHidden() && await web.locator('#together').isHidden()); await press(web, '#solo'); await web.evaluate(() => window.__hall.stand('bank')); await web.waitForSelector('#sign:not([hidden])'); await press(web, '#play'); check('and the help desk says where it goes with others', /computer or phone app/.test(await web.locator('#helpMeet').innerText()) && await web.locator('#meet').isHidden()); await web.context().close(); }
     check('keyboard: first it asks alone or together', await shows(page, '#modes') && await focus(page) === 'solo');
     await page.locator('#modes .name button').click();
     const other = (await kept(page)).name;
@@ -314,7 +321,7 @@ if (part('title')) {
   });
   for (const kind of ['xbox', 'switch']) jobs.push(async () => {
     const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, kind), { to: 'title' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
-    await pad.press('down', 'down', 'down', 'down');
+    await pad.press('down', 'down', 'down', 'down', 'down');
     check(`${kind}: the cross goes down the menu`, await focus(page) === 'settings', await focus(page));
     await pad.press(yes, 'r1', 'r1');
     check(`${kind}: the shoulders turn the pages of the settings`, await page.locator('#tabs [aria-pressed=true]').innerText() === 'Controls');
@@ -578,6 +585,10 @@ if (part('server')) {
   }
   const [b, c] = pages, heads = (page, n) => page.waitForFunction((k) => document.querySelectorAll('#heads span').length === k, n).then(() => true, () => false);
   check('server: a computer and a phone are in it, and nobody else', await heads(b, 2) && await heads(c, 2) && (await b.locator('#room b').innerText()) === code && await a.waitForFunction(() => /^2 here/.test(document.getElementById('hostLine').textContent)).then(() => true, () => false), await a.locator('#hostLine').innerText());
+  await b.keyboard.press('t'); await shows(b, '#talk'); await b.keyboard.type('over the server'); await b.keyboard.press('Enter'); await b.keyboard.press('Escape');
+  check('server: what one writes gets to the others', await c.waitForFunction(() => [...document.querySelectorAll('#heads em')].some((e) => e.textContent === 'over the server')).then(() => true, () => false));
+  await b.keyboard.press('v');
+  check('server: and what one says', await c.waitForFunction(() => !!document.querySelector('#heads .talks')).then(() => true, () => false)); await b.keyboard.press('v');
   const inside = (p) => p.frames().find((f) => /games\/brawl/.test(f.url())), party = (p, fn) => inside(p).waitForFunction(fn, null, { timeout: 10000 }).then(() => true, () => false);
   for (const p of pages) { await p.evaluate(() => { location.hash = 'brawl'; }); await p.waitForFunction(() => document.getElementById('wait').hidden && document.querySelector('#stage iframe')?.contentWindow.__party); }
   await b.waitForTimeout(300);
@@ -597,6 +608,80 @@ if (part('server')) {
   await a.locator('#serve').click();
   check('server: when it is stopped, everybody hears of it', await off(a) && await c.waitForFunction(() => document.getElementById('room').hidden).then(() => true, () => false));
   await a.context().close(); await c.context().close();
+}
+
+// Writing and talking: somebody at a computer who was alone in the hall, a phone, and somebody with a gamepad. 0 is that, 1 the rooms on every screen.
+if (part('talk') && +from === 0) {
+  const come = async (device, name, tint, more = async () => {}) => (await open(device, name === 'Bea' ? 'de-DE' : 'en-US', async (p) => { await wired(p); return more(p); }, { to: 'title', together: false, kept: { hero: 'fox', name, tint, shadows: false, look: 'low' } }));
+  const [{ page: a }, { page: b }, { page: c, more: pad }] = await Promise.all([come(DESK, 'Ann', 1), come(PHONE, 'Bea', 2), come(DESK, 'Cleo', 3, (p) => plug(p, 'xbox'))]);
+  await Promise.all([a, b, c].map(ready));
+  const soon = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 9000 }).then(() => true, () => false), text = (page, id) => page.locator(id).innerText();
+  // Alone first, then with others, without going out of the hall.
+  await press(a, '#enter', '#solo'); await a.evaluate(() => window.__hall.stand('bank')); await a.waitForSelector('#sign:not([hidden])');
+  await a.keyboard.press('e'); check('keys: the desk helps to find a game or friends', await shows(a, '#help') && await focus(a) === 'helpAsk');
+  await a.keyboard.press('Enter'); await shows(a, '#ask'); await a.keyboard.press('ArrowRight'); await a.keyboard.press('ArrowRight'); await a.keyboard.press('ArrowRight'); await a.keyboard.press('Enter');
+  const kinds = () => a.locator('#askGames button').evaluateAll((all) => all.map((e) => e.dataset.game)), three = await kinds(), table = GAMES.filter((g) => g.kind === 'table').map((g) => g.id);
+  check('keys: it names three games of the kind one likes', three.length === 3 && three.every((id) => table.includes(id)), three.join());
+  await a.keyboard.press('f'); check('keys: and three others', (await kinds()).every((id) => table.includes(id) && !three.includes(id)), (await kinds()).join());
+  await a.locator('#askGames button').first().focus(); await a.keyboard.press('Enter'); check('keys: each leads to all about it', await shows(a, '#facts'));
+  await a.keyboard.press('Escape'); await a.keyboard.press('Escape'); await shows(a, '#ask', 'hidden');
+  const stood = await a.evaluate(() => [window.__hall.me.x, window.__hall.me.z].join());
+  await a.keyboard.press('t'); check('keys: one key looks for friends', await shows(a, '#party')); await a.keyboard.press('Escape'); check('keys: and Escape leads back into the hall', await shows(a, '#hallway'));
+  await a.keyboard.press('t'); await shows(a, '#party'); await a.keyboard.press('Enter'); await a.waitForSelector('#room:not([hidden])');
+  const code = await text(a, '#room b');
+  check('a room opens around whoever is in the hall, right where they stand', await a.evaluate(() => [window.__hall.me.x, window.__hall.me.z].join()) === stood && (await text(a, '#toast')).includes(code), await text(a, '#toast'));
+  await b.tap('#together'); for (const l of code) await b.locator('#pads button', { hasText: new RegExp(`^${l}$`) }).tap();
+  check('phone: the menu leads into the room of a friend', await b.waitForSelector('#room:not([hidden])').then(() => true, () => false));
+  await c.evaluate(() => document.getElementById('together').focus()); await pad.press('south'); await c.keyboard.type(code); await c.waitForSelector('#room:not([hidden])'); await a.waitForFunction(() => /3/.test(document.querySelector('#room span').textContent));
+  // Writing.
+  await a.keyboard.press('t'); await shows(a, '#talk'); check('keys: one can type at once', await focus(a) === 'line');
+  await a.keyboard.type('eq f <b>hi</b>'); await a.keyboard.press('Enter');
+  check('keys: Enter sends it, just as it was typed', await a.locator('#lines').innerText().then((t) => t.includes('P1 Ann') && t.includes('eq f <b>hi</b>')) && await a.locator('#line').inputValue() === '', await text(a, '#lines'));
+  check('phone: it is over the head of who said it, and counted', await soon(b, () => [...document.querySelectorAll('#heads em')].some((e) => e.textContent === 'eq f <b>hi</b>') && document.querySelector('#chatBtn .count').textContent === '1'));
+  await b.tap('#chatBtn'); check('phone: no keyboard comes up by itself', await b.locator('#talk').isVisible() && await focus(b) !== 'line' && await b.locator('#chatBtn .count').isHidden(), await focus(b));
+  await b.tap('[data-q=come]'); check('phone: a ready line is read in the language of each', (await text(b, '#lines')).includes('Komm, spiel mit') && await soon(a, () => document.getElementById('lines').textContent.includes('Come and play with me')));
+  await b.tap('#line'); await b.locator('#line').fill('x'.repeat(300)); await b.tap('#send'); check('phone: a long line is cut', await soon(a, () => /x{100}/.test(document.getElementById('lines').textContent) && !/x{121}/.test(document.getElementById('lines').textContent)));
+  await b.tap('#talkShut'); await a.keyboard.press('Escape'); await shows(a, '#talk', 'hidden');
+  await c.bringToFront(); await pad.press('l2'); check('gamepad: a trigger opens the chat, at the ready lines', await shows(c, '#talk') && await focus(c) === 'Hello!', await focus(c)); await pad.press('right', 'south'); await pad.press('east');
+  check('gamepad: and one of them is sent', await soon(b, () => document.getElementById('feed').textContent.includes('Cleo')) && await shows(c, '#talk', 'hidden'), await b.locator('#feed').textContent());
+  // Talking.
+  const live = (p) => p.locator('#micBtn').getAttribute('aria-pressed');
+  check('the microphone is off until somebody turns it on', (await Promise.all([a, b, c].map(live))).join() === 'false,false,false');
+  await a.keyboard.press('v'); check('keys: one key opens it, and says so', await soon(a, () => document.getElementById('micBtn').getAttribute('aria-pressed') === 'true') && /can hear you/.test(await text(a, '#toast')), await text(a, '#toast'));
+  const hears = (p, name) => soon(p, (n) => [...document.querySelectorAll('#heads .talks')].some((e) => e.lastChild.textContent.includes(n)), name);
+  check('phone: one sees and hears who talks', await hears(b, 'Ann')); check('gamepad: here too', await hears(c, 'Ann'));
+  await pad.press('r3'); check('gamepad: a stick opens the microphone', await soon(c, () => document.getElementById('micBtn').getAttribute('aria-pressed') === 'true') && await hears(b, 'Cleo')); await pad.press('r3'); check('gamepad: and shuts it', await soon(c, () => document.getElementById('micBtn').getAttribute('aria-pressed') === 'false'));
+  await b.tap('#micBtn'); check('phone: a button does', await soon(b, () => document.getElementById('micBtn').getAttribute('aria-pressed') === 'true') && await hears(a, 'Bea')); await b.tap('#micBtn');
+  await b.tap('#room'); await b.locator('#mateList [data-mate="0"]').tap(); check('phone: one need not listen to everybody', /Stumm/.test(await text(b, '#mateList')) && await b.locator('#mateList .talks').count() === 0 || await soon(b, () => !!document.querySelector('#mateList .deaf')), await text(b, '#mateList'));
+  await a.keyboard.press('t'); await shows(a, '#talk'); await a.keyboard.type('unheard'); await a.keyboard.press('Enter'); await soon(c, () => document.getElementById('feed').textContent.includes('unheard')); check('phone: nor read what they write', !(await b.locator('#lines').textContent()).includes('unheard') && !(await b.locator('#feed').textContent()).includes('unheard')); await a.keyboard.press('Escape');
+  await b.locator('#mateList [data-mate="0"]').tap();
+  // The switches.
+  await b.tap('#talkTabs [data-tab=voice]'); await b.tap('[data-set=voiceChat] button:last-child'); check('phone: voices can be switched off in the hall', (await kept(b)).voice === false && await soon(b, () => !document.querySelector('#heads .talks')));
+  await b.tap('[data-set=textChat] button:last-child'); check('phone: and so can writing', (await kept(b)).chat === false && await b.locator('#chatBtn').isHidden());
+  await b.tap('#talkTabs [data-tab=chat]'); await b.tap('#chatOn'); check('phone: and on again where one misses it', await b.locator('#say').isVisible() && (await kept(b)).chat === true);
+  await b.tap('#talkTabs [data-tab=voice]'); await b.tap('[data-set=voiceChat] button:last-child'); await b.tap('#talkShut'); check('phone: and voices too', await hears(b, 'Ann'));
+  // In a game: it has the keys and the gamepad, but for the way to the chat.
+  for (const p of [a, b, c]) await p.evaluate(() => { location.hash = 'slide'; });
+  for (const p of [a, b, c]) await p.waitForFunction(() => document.getElementById('wait').hidden && document.querySelector('#stage iframe')?.contentWindow.slide?.view);
+  check('in a game a red button says that the microphone is open', await a.evaluate(() => { const e = document.getElementById('aside'); return !e.hidden && e.classList.contains('live') && getComputedStyle(e).visibility === 'visible'; }) && await b.evaluate(() => !document.getElementById('aside').classList.contains('live')));
+  await a.waitForTimeout(300); await a.keyboard.press('v'); check('keys: a key of the hall does nothing there', await live(a) === 'true');
+  await a.keyboard.press('Backquote'); check('keys: one key opens the chat over a game', await shows(a, '#talk') && await focus(a) === 'line'); await a.keyboard.type('go'); await a.keyboard.press('Enter');
+  check('phone: it is read in the game', await soon(b, () => { const f = document.getElementById('feed'); return f.textContent.includes('go') && getComputedStyle(f).visibility === 'visible'; }));
+  await a.keyboard.press('Escape'); check('keys: and the game has the keys again', await shows(a, '#talk', 'hidden') && await a.evaluate(() => document.activeElement.tagName === 'IFRAME' && !document.getElementById('stage').hidden));
+  await b.tap('#aside'); check('phone: the button at the edge opens it', await shows(b, '#talk')); await b.tap('[data-q=ready]'); await b.tap('#talkShut'); check('phone: and one is back in the game', await b.locator('#stage iframe').isVisible() && await b.locator('#aside').isVisible());
+  { const from = await b.locator('#aside').boundingBox(), w = b.viewportSize().width; await b.mouse.move(from.x + 20, from.y + 20); await b.mouse.down(); await b.mouse.move(w - 5, 500, { steps: 4 }); await b.mouse.up(); const to = await b.locator('#aside').boundingBox(); check('phone: and can be pushed out of the way', to.x > w / 2 && to.y > from.y + 50 && await b.locator('#talk').isHidden(), JSON.stringify(to)); }
+  await c.bringToFront();
+  await c.evaluate(() => { document.querySelector('#stage iframe').contentWindow.navigator.getGamepads = () => [window.gamepad]; for (const i of [10, 11]) window.gamepad.buttons[i] = { pressed: true, value: 1 }; });
+  check('gamepad: both sticks open it', await shows(c, '#talk')); await c.evaluate(() => { for (const i of [10, 11]) window.gamepad.buttons[i] = { pressed: false, value: 0 }; });
+  await c.evaluate(() => { window.gamepad.buttons[0] = { pressed: true, value: 1 }; }); check('gamepad: the game sees nothing of what one presses there', await c.evaluate(() => { const p = document.querySelector('#stage iframe').contentWindow.navigator.getGamepads()[0]; return p.connected && p.buttons.every((x) => !x.pressed); }));
+  await c.evaluate(() => { window.gamepad.buttons[0] = { pressed: false, value: 0 }; }); await pad.frames(3); await pad.press('east'); await shows(c, '#talk', 'hidden'); await c.waitForTimeout(200);
+  check('gamepad: and has it back after', await c.evaluate(() => { window.gamepad.buttons[0] = { pressed: true, value: 1 }; const p = document.querySelector('#stage iframe').contentWindow.navigator.getGamepads()[0]; const got = p.buttons[0].pressed; window.gamepad.buttons[0] = { pressed: false, value: 0 }; return got; }) && await c.locator('#stage iframe').count() === 1);
+  await a.evaluate(() => document.getElementById('out').click()); await ready(a); check('after the game one still talks', await live(a) === 'true');
+  // Out of the room, and still in the hall.
+  await a.evaluate(() => document.getElementById('room').click()); await shows(a, '#talk'); await a.keyboard.press('r');
+  check('keys: one leaves the room and stays in the hall', await shows(a, '#meet') && await a.locator('#hallway').isVisible() && await a.locator('#micBtn').isHidden() && await a.evaluate(() => window.__hall.friends.size === 0));
+  check('the others go on without the host', await soon(b, () => /2/.test(document.querySelector('#room span').textContent)));
+  await Promise.all([a, b, c].map((p) => p.context().close()));
 }
 
 // The app has a smaller hall and fewer games.
@@ -1075,7 +1160,7 @@ if (part('walk')) {
   // The exchange, with a purse that somebody has filled in the games.
   const purse = (n, c) => (p) => p.addInitScript(([a, b]) => { try { localStorage['byte-coins'] ??= JSON.stringify({ n: a, c: b, day: '', net: 0, next: 1, seats: {} }); } catch { /* A mod. */ } }, [n, c]);
   const has = (page) => page.evaluate(() => { const p = JSON.parse(localStorage['byte-coins']); return `${p.n} ${p.c}`; });
-  const toBank = async (page) => { await page.evaluate(() => window.__hall.stand('bank')); await page.waitForFunction((t) => document.querySelector('#act').textContent === t, await page.evaluate(() => document.querySelector('#trade span').textContent)); };
+  const toBank = async (page) => { await page.evaluate(() => window.__hall.stand('bank')); await page.waitForFunction(() => !document.getElementById('sign').hidden && document.querySelector('#sign b').textContent === document.getElementById('helpName').textContent); };
   // The bar and the sofas.
   const seated = (page) => page.evaluate(() => window.__hall.seat?.place ?? '');
   walks.push(async () => { // Keys.
@@ -1141,7 +1226,7 @@ if (part('walk')) {
     const { page } = await open(DESK, 'en-US', purse(500, 2050), { to: 'hall' });
     check('exchange: the top right shows the coins', (await page.locator('#self .bytes i').allInnerTexts()).join() === '500,2,050');
     await toBank(page);
-    await page.keyboard.press('e');
+    await page.keyboard.press('e'); await shows(page, '#help'); await page.keyboard.press('f');
     check('exchange: it opens with all cookies on the way to coins', await shows(page, '#bank') && await page.locator('#give').innerText().then((t) => /Cookies/.test(t) && /−2,050/.test(t)) && await focus(page) === 'trade', await page.locator('#give').innerText());
     await page.locator('#amount').focus(); await page.keyboard.press('ArrowLeft'); const slid = await page.locator('#get').innerText(); await page.keyboard.press('ArrowRight');
     check('exchange: the arrows move the slider', /\+(1,900|2,000)/.test(slid) && /\+2,050/.test(await page.locator('#get').innerText()), slid);
@@ -1164,7 +1249,7 @@ if (part('walk')) {
     const { page } = await open(PHONE, 'zh-CN', (p) => p.addInitScript(() => { localStorage['exit404-bytes'] ??= '720'; }), { to: 'hall' });
     check('exchange: the bytes of 撤离 404 are taken along', (await page.locator('#self .bytes i').allInnerTexts()).join() === '720,0');
     await toBank(page);
-    await page.tap('#play');
+    await page.tap('#play'); await page.tap('#helpBank');
     await page.tap('#steps button:nth-child(2)'); await page.tap('#trade');
     check('phone: coins become cookies', await has(page) === '100 620', await has(page));
     await page.tap('#flip'); await page.tap('#trade');
@@ -1176,7 +1261,7 @@ if (part('walk')) {
   for (const kind of ['xbox', 'switch']) walks.push(async () => {
     const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(10, 300)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south', no = kind === 'switch' ? 'south' : 'east';
     await toBank(page); await pad.frames(4);
-    await pad.press(yes);
+    await pad.press(yes); await shows(page, '#help'); await pad.press('west');
     await shows(page, '#bank');
     await pad.press('up');
     check(`${kind}: the cross goes to how many`, await page.evaluate(() => !!document.activeElement.closest('#steps')), await focus(page));

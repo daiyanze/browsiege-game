@@ -18,7 +18,7 @@ h1,h2,p{margin:0}
 h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
 .panel{position:fixed;inset:0;display:grid;align-content:safe center;gap:18px;padding:calc(24px + var(--t)) calc(24px + var(--r)) calc(24px + var(--b)) calc(24px + var(--l));overflow:auto;touch-action:pan-y}
 #load{place-content:center;font-size:20px;font-weight:800;color:var(--dim)}
-#title{justify-items:start;padding-left:max(24px,7vw);background:linear-gradient(90deg,#0e1424f5 0,#0e1424e6 min(560px,46vw),#0e142400 min(980px,82vw))}
+#title{justify-items:start;text-align:left;padding-left:max(24px,7vw);background:linear-gradient(90deg,#0e1424f5 0,#0e1424e6 min(560px,46vw),#0e142400 min(980px,82vw))}
 #title h1{font-size:clamp(64px,15vmin,128px)}
 .lead{font-size:18px;font-weight:600;color:var(--dim);max-width:25em;text-wrap:pretty}
 #squad{display:flex;margin:0 0 -4px -8px}
@@ -114,6 +114,10 @@ html:not([lang^=zh]) #pad [data-b]{font-size:13px;padding:0 2px}html:not([lang^=
 @media(orientation:landscape) and (max-height:340px){
 #title{gap:4px 16px;padding-top:calc(6px + var(--t));padding-bottom:calc(6px + var(--b))}#title h1{font-size:32px}#title .set{gap:0}#title .pick{margin-bottom:2px}#title .big{min-height:44px}
 }
+/* Where the title does not fit, see shared/content/fit.ts. */
+#title[data-tight]{gap:9px}#title[data-tight] h1{font-size:42px}#title[data-tight] .pick button{min-width:44px}
+@media(orientation:portrait) and (max-width:620px){#title[data-tight]{gap:7px;padding-top:calc(12px + var(--t));padding-bottom:calc(12px + var(--b))}#title[data-tight] h1{font-size:34px}#title[data-tight] .lead{font-size:14px}}
+.touch .pick button{min-width:44px}
 </style>
 </head>
 <body>

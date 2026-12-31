@@ -1,4 +1,5 @@
 // The page around the court: picking an animal, the keys, the clocks and the end.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:hoops';
@@ -369,5 +370,6 @@ void load().then(() => {
   show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'hoops', samples, mod, party, loop, sound, keys: ['hoops'], set: () => ({ hoops: { hero, level, set } }) });
+  fitted('title');
   loop.start();
 });

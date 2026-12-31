@@ -1,4 +1,5 @@
 // The page around the table of twenty-one: the seats, my cards and buttons, the pace of the others, and what is kept.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blackjack';
@@ -369,7 +370,7 @@ const pad = new Pad({}, () => false, (lost) => {
   hints();
   if (game) { drawActs(); if (lost && !$('game').hidden && $('done').hidden) pause(true); }
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!party?.back() && !close() && paused) pause(false); });
+const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!party?.back() && !folds.close() && !close() && paused) pause(false); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   pad.read();
@@ -597,3 +598,5 @@ mods({ id: 'blackjack', samples, mod, party, loop, sound, keys: ['blackjack'], s
 loop.start();
 // For the tests and the film.
 Object.assign(window, { blackjack: { begin, get party() { return party; }, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get paused() { return paused; }, get to() { return to; }, get seat() { return seat; }, Game, HOUSE, sit(g: Game, names: Table['who'], l = 1, id = 0) { sit(g, names, l, id); dealt(); }, redraw: after, scene, look, dress, hurry() { wait = 0; }, film: () => loop.stop(), frame: tick } });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });

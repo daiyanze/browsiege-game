@@ -1,4 +1,5 @@
 // The page around the game: the table, my hand, the pace of the computer players, and the count after every round.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:hearts';
@@ -323,7 +324,7 @@ const pad = new Pad({}, () => false, () => {
   $('how').textContent = pad.fill(T.pad);
   if (game) draw();
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (!party?.back() && !shut()) bar = false; });
+const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (!party?.back() && !folds.close() && !shut()) bar = false; });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   pad.read();
@@ -485,3 +486,5 @@ Object.assign(window, { hearts: {
   set(g: Game, names: HeroId[]) { game = g; who = names; sit(false); wait = 0; }, film: () => loop.stop(), frame: (dt: number) => { command(dt); tick(dt); },
   play(p: number, c: Card) { if (game!.act(p, { do: 'play', card: c })) laid(p); },
 } });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });

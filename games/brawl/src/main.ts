@@ -1,4 +1,5 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:brawl';
@@ -330,5 +331,6 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'brawl', samples, mod, party, loop, sound, keys: ['brawl'], set: () => ({ brawl: { hero, level } }), put: beside('#start') });
+  fitted('title');
   loop.start();
 });
