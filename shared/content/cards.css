@@ -175,3 +175,6 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 @media(orientation:landscape) and (max-height:500px){
 #look{gap:7px;padding-top:calc(8px + var(--t))}#look h2{font-size:22px}#look #sample{height:clamp(40px,16vh,80px);width:min(300px,100%)}#look #kinds{gap:6px 14px}#look #kinds .plain{min-height:44px;padding:0 10px}#look>.row{padding:5px 0 calc(8px + var(--b))}
 }
+/* Where the title does not fit, see fit.ts. */
+#title[data-tight]{gap:9px 12px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] #show{display:none}#title[data-tight] h1{font-size:32px}#title[data-tight] .lead{font-size:15px}
+#title[data-open]{align-content:safe center}[data-fold-close]{min-width:120px;background:var(--sun);color:var(--ink)}

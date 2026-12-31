@@ -1,4 +1,5 @@
 // The page: my machine with its lever, the three others, the buttons, and what is kept.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:slots';
@@ -258,7 +259,7 @@ const pad = new Pad({}, () => false, (lost) => {
   tell();
   if (game) { drawTabs(); drawActs(); if (lost && live()) pause(true); }
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!party?.back() && !close() && paused) pause(false); });
+const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!party?.back() && !folds.close() && !close() && paused) pause(false); });
 const nudges = new Nudges(pad);
 /** The right stick has to come back up before it pulls again. */
 let up = true;
@@ -491,3 +492,5 @@ void paint().then((a) => {
   // For the tests and the film.
   Object.assign(window, { slots: { begin, get party() { return party; }, get turns() { return turns; }, get mine() { return live() && ready(); }, get game() { return game; }, get machines() { return machines; }, get paused() { return paused; }, get pins() { return pins; }, Game, HOUSE, chance, pull, sit, hurry() { for (const m of machines) m.finish(); draw(); }, film: () => loop.stop(), frame: tick } });
 });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });

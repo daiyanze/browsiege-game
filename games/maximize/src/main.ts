@@ -1,4 +1,5 @@
 // The page around the card game: the table, my hand, the buttons for the kinds of five, the pace of the computer players, the end of a hand and of a match.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:maximize';
@@ -283,7 +284,7 @@ const pad = new Pad({}, () => false, () => {
   $('how').textContent = pad.fill(T.pad);
   if (game) draw();
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (party?.back() || shut()) return; if (bar) bar = false; });
+const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (party?.back() || folds.close() || shut()) return; if (bar) bar = false; });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   pad.read();
@@ -441,8 +442,10 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'maximize', samples, mod, party, loop, sound, pauses: false, put: (b) => { b.style.minHeight = '40px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize'], set: () => ({ maximize: { lang, level, hero, look, long } }) });
+mods({ id: 'maximize', samples, mod, party, loop, sound, pauses: false, put: (b) => { b.style.minHeight = '42px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize'], set: () => ({ maximize: { lang, level, hero, look, long } }) });
 loop.start();
 // For the tests and the film.
 Object.assign(window, { maximize: { scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get total() { return total; }, get round() { return round; }, get over() { return over; },
   set(g: Game, names: HeroId[], sum = [0, 0, 0, 0], n = 1) { game = g; who = names; total = sum; round = n; table(false); }, film: () => loop.stop(), frame: tick, take, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });
