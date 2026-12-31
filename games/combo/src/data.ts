@@ -73,17 +73,17 @@ export const HEROES: { id: HeroId; key: Key }[] = [
   { id: 'bee', key: 'E' }, { id: 'turtle', key: 'W' },
   { id: 'fox', key: 'H' }, { id: 'owl', key: 'F' }, { id: 'panda', key: 'R' }, { id: 'rooster', key: 'E' }, { id: 'elephant', key: 'W' },
 ];
-export const FAVOUR = 1.2;
+export let FAVOUR = 1.2;
 /** What bots do counts for this much, so that it takes the player to win. */
-export const BOT = 0.62;
+export let BOT = 0.62;
 
 export const TEAM = 4;
-export const HP = 100;
-export const SPEED = 172;
+export let HP = 100;
+export let SPEED = 172;
 export const SHOT = { dmg: 9, every: 0.5, range: 330 };
 /** Seconds next to a fallen or a locked teammate until they are free. */
-export const RAISE = 3;
-export const UNLOCK = 1.1;
+export let RAISE = 3;
+export let UNLOCK = 1.1;
 export const NEAR = 62;
 
 export type FoeKind = 'popup' | 'video' | 'banner';
@@ -96,11 +96,14 @@ export const FOES: Record<FoeKind, { hp: number; speed: number; r: number; dmg: 
 export const RUNS = [10, 20, 30];
 export const bossAt = (stage: number): boolean => stage % 5 === 4;
 /** Who comes in a level, over how many seconds, and how many keycaps they carry between them. */
-export function waveOf(stage: number): { foes: Partial<Record<FoeKind, number>>; secs: number; keys: number } {
+export interface Wave { foes: Partial<Record<FoeKind, number>>; secs: number; keys: number }
+/** Waves of a mod, which come instead. */
+export const OWN: Partial<Wave>[] = [];
+export function waveOf(stage: number): Wave {
   const n = Math.max(0, stage);
   return {
     foes: { popup: Math.round(20 + Math.min(22, n * 1.1)), video: n < 1 ? 0 : Math.min(12, 2 + Math.floor(n * 0.5)), banner: n < 2 ? 0 : Math.min(8, 1 + Math.floor(n / 3)) },
-    secs: 17, keys: n ? 10 : 12,
+    secs: 17, keys: n ? 10 : 12, ...OWN[n],
   };
 }
 /** How much more foes hold, and how much harder they hit, the further one has come. */
@@ -109,8 +112,8 @@ export const fierce = (stage: number): number => 1 + 0.012 * stage;
 /** The small ones gain on that, as people have ever better skills against them. */
 export const swarm = (stage: number): number => 1 + 0.018 * stage;
 /** Seconds: with the first keycaps at most, and between levels. */
-export const PREP = 30;
-export const REST = 7;
+export let PREP = 30;
+export let REST = 7;
 
 /** What a boss can do. */
 export type Move = 'dots' | 'spin' | 'bars' | 'lock' | 'rush' | 'tiles' | 'rain' | 'pull' | 'spiral' | 'call';
@@ -145,3 +148,6 @@ export const BOSS = {
   /** Stuck at 99%: a shield to break in time, all together. */
   stuck: { t: 13, /** Of all its health. */ shield: 0.115, dmg: 75, stun: 6, open: 1.5 },
 };
+
+/** For a mod, before anything has begun. */
+export function tune(t: { favour?: number; bot?: number; hp?: number; speed?: number; raise?: number; unlock?: number; prep?: number; rest?: number }): void { FAVOUR = t.favour ?? FAVOUR; BOT = t.bot ?? BOT; HP = t.hp ?? HP; SPEED = t.speed ?? SPEED; RAISE = t.raise ?? RAISE; UNLOCK = t.unlock ?? UNLOCK; PREP = t.prep ?? PREP; REST = t.rest ?? REST; }

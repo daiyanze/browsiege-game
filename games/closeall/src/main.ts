@@ -1,4 +1,7 @@
 // The page around the game: picking a hero, the clock, keys and thumbs, the bars and the end.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:closeall';
 import '../../../shared/content/saving';
 import { FONT, Keys, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
@@ -10,6 +13,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -347,6 +351,8 @@ void load().then(() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   pick();
   show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'closeall', samples, mod, party, loop, sound, mute, keys: ['closeall'], set: () => ({ closeall: { hero, level } }) });
   loop.start();
   // For the test and the film: look inside, turn the clock by hand, and start a round that is always the same.
   (window as unknown as { closeall: unknown }).closeall = { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return ME; }, party, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { stage.byHand = true; loop.steps(dt, () => { if (mode === 'play') tick(); }); draw(loop.between, dt); } };

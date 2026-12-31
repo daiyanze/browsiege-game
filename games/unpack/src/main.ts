@@ -1,4 +1,7 @@
 // The page of the shooter: keyboard, mouse, panels, and the clock that drives the rules.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:unpack';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:team';
 import { Fit, Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
@@ -16,6 +19,7 @@ import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Input as Sent, type Opts, type Round } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { ON } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -889,7 +893,9 @@ function hints(): void {
   body.classList.toggle('touch', touch);
   const list = touch ? S.thumbs : pad.active ? S.pad.map(([b, does]) => [pad.fill(b), does]) : S.keys;
   $('keys').replaceChildren(...list.map(([key, does]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, does); return li; }));
-  document.querySelector('[data-t=intro]')!.textContent = held(S.intro);
+  // With a mod it says what the mod is.
+  const intro = document.querySelector('#start [data-t=intro]');
+  if (intro) intro.textContent = held(S.intro);
 }
 function switches(): void {
   $('auto').textContent = chosen.auto ? S.on : S.off;
@@ -977,9 +983,11 @@ sheet.onload = () => {
   try { view = new View(stage); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
   view.dress(sheet);
   choices();
+  mods({ id: 'unpack', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['unpack'], set: () => ({ unpack: chosen }), title: '#start', put: (b) => { b.style.cssText = 'background:#2b3760;color:#fff;font-weight:700;padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
   fit = new Fit($('start'));
   resize();
   addEventListener('resize', resize);
+  ruled(mod, Sim, ON);
   loop.start();
 };
 speak();

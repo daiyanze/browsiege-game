@@ -258,7 +258,7 @@ export class Sim {
     p.bytes += n * m; p.earned += n * m;
   }
   teamOf(p: Player): Team { return this.unit(p.id)!.team as Team; }
-  private learn(p: Player, n: number): void {
+  learn(p: Player, n: number): void {
     if (p.level >= D.TOP) return;
     p.xp += n;
     while (p.level < D.TOP && p.xp >= D.need(p.level)) { p.xp -= D.need(p.level); p.level++; this.stats(this.unit(p.id)!); this.events.push({ e: 'level', id: p.id }); }

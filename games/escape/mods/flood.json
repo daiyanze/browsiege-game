@@ -1,0 +1,31 @@
+{
+  "api": 1,
+  "id": "flood",
+  "version": "1.0.0",
+  "name": {
+    "zh": "弹窗洪水",
+    "en": "Popup flood",
+    "fr": "Déluge de popups",
+    "de": "Pop-up-Flut",
+    "pt": "Enxurrada de pop-ups"
+  },
+  "about": {
+    "zh": "弹窗又多又脆，每把枪的弹匣都很大，掉的字节也更多",
+    "en": "Swarms of frail popups, big magazines and more bytes",
+    "fr": "Des nuées de popups fragiles, de gros chargeurs et plus d’octets",
+    "de": "Schwärme schwacher Pop-ups, große Magazine und mehr Bytes",
+    "pt": "Enxames de pop-ups frágeis, pentes grandes e mais bytes"
+  },
+  "tide": 6,
+  "popups": [{"hp": 16}, {"hp": 10}, {"hp": 70}],
+  "stages": [{"cap": 36}, {"cap": 38}, {"cap": 40}, {"cap": 30}],
+  "drops": [6, 6, 20],
+  "guns": {
+    "rifle": { "mag": 90 },
+    "shotgun": { "mag": 20 },
+    "smg": { "mag": 200 },
+    "massMail": { "mag": 27 },
+    "copyPaste": { "mag": 120 },
+    "endless": { "mag": 270 }
+  }
+}

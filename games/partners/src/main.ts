@@ -1,4 +1,7 @@
 // The page around the card game: the table, my hand, the pace of the computer players and the end.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:partners';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
@@ -17,6 +20,7 @@ import { online, type Opts, type Sight, type Table } from './online';
 import { TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { ON } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -308,7 +312,7 @@ function command(dt: number): void {
 const loop = new Loop((dt) => { command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
-function show(id: 'title' | 'game'): void { bar = false; for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; }
+function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; }
 function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
@@ -443,6 +447,8 @@ addEventListener('keydown', (e) => {
 talk();
 dress({});
 show('title');
+ruled(mod, Game, ON);
+mods({ id: 'partners', samples, mod, party, loop, sound, pauses: false, keys: ['partners'], set: () => ({ partners: { lang, level, rule, hero, look } }) });
 loop.start();
 // For the tests and the film.
 Object.assign(window, { partners: { scene, look, dress, deal, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, set(g: Game, names: HeroId[]) { game = g; who = names; resting = true; scene.still(); wait = 0.1; hand.picked.clear(); show('game'); draw(); if (g.s.ask === ME) step(); }, Game,

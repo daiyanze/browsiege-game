@@ -1,4 +1,7 @@
 // The page around the match: the choices before it, the keys, what is written over the picture, replays and the end.
+import { mod } from './mod';
+import { beside, mods, ruled } from '../../../shared/mods';
+import samples from 'mods:football';
 import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, clamp, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
@@ -12,6 +15,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** How good blue's helpers are, and red. */
@@ -417,6 +421,8 @@ void dress(PICTURES, stage.phone ? 2 : 3).then(() => {
   for (let i = 0; i < 11; i++) $('squad').append(portrait(i));
   title();
   $('start').focus({ preventScroll: true });
+  ruled(mod, Sim, RULES);
+  mods({ id: 'football', samples, mod, party, loop, sound, keys: ['football'], set: () => ({ football: { formation, level, half } }), put: beside('#start', 'max-width:420px') });
   loop.start();
   // For the tests.
   Object.assign(window, { football: { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return mine; }, party, get replay() { return replay; }, get reel() { return reel; }, cut: () => stage.cut(), step: (n: number) => { for (let i = 0; i < n; i++) step(true); }, loop, film }  });

@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "id": "sprint",
+  "version": "1.0.0",
+  "name": {
+    "zh": "短赛重罚",
+    "en": "Short and steep",
+    "fr": "Court et cher",
+    "de": "Kurz und teuer",
+    "pt": "Curto e caro"
+  },
+  "about": {
+    "zh": "有人扣到 15 分就结束，手里剩 6 张以上就双倍扣",
+    "en": "A match ends at 15, and six cards left already cost double",
+    "fr": "Le match s’arrête à 15, et six cartes restantes coûtent déjà double",
+    "de": "Ein Match endet bei 15, und schon sechs übrige Karten kosten doppelt",
+    "pt": "A partida acaba em 15, e seis cartas na mão já custam o dobro"
+  },
+  "house": {
+    "goal": 15,
+    "double": 6
+  }
+}

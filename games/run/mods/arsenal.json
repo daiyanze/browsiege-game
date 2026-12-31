@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "arsenal",
+  "version": "1.0.0",
+  "name": { "zh": "弹药管够", "en": "Full arsenal", "fr": "Arsenal complet", "de": "Volles Arsenal", "pt": "Arsenal cheio" },
+  "about": { "zh": "枪更猛，纸杯里全是火箭和激光，敌人也多一倍", "en": "Stronger guns, rockets and beams in every cup, and more foes to use them on", "fr": "Armes plus fortes, roquettes et rayons partout, et plus d’ennemis", "de": "Stärkere Waffen, überall Raketen und Strahlen, und mehr Gegner", "pt": "Armas mais fortes, foguetes e raios por toda parte, e mais inimigos" },
+  "gifts": ["rocket", "beam", "bombs", "heart"],
+  "guns": { "rocket": { "ammo": 60, "cd": 0.4 }, "beam": { "ammo": 60, "cd": 0.35 }, "pistol": { "cd": 0.12 } },
+  "foes": { "wall": { "hp": 90 } },
+  "fights": [
+    [[{ "foe": "popup" }, { "foe": "popup", "wait": 0.4 }, { "foe": "popup", "side": "left", "wait": 0.8 }, { "foe": "timer", "wait": 1.2 }, { "foe": "popup", "wait": 1.6 }], [{ "foe": "wall" }, { "foe": "wall", "side": "left", "wait": 0.8 }, { "foe": "bell", "wait": 1.5 }, { "foe": "popup", "wait": 2 }, { "foe": "popup", "side": "left", "wait": 2.4 }]],
+    [[{ "foe": "timer" }, { "foe": "timer", "side": "left", "wait": 0.7 }, { "foe": "bell", "wait": 1.2 }, { "foe": "bell", "side": "left", "wait": 1.8 }], [{ "foe": "wall" }, { "foe": "wall", "wait": 1 }, { "foe": "popup", "side": "left", "wait": 1.5 }, { "foe": "popup", "side": "left", "wait": 2 }, { "foe": "timer", "wait": 3 }]]
+  ]
+}

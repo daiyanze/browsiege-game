@@ -25,3 +25,12 @@
 - `bun games/slots/test.mjs`，加 `rules`、`page`、`coins`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 用五种语言在八种屏幕上找放不下和叠在一起的东西，后面加语言只跑一种。真手机、Safari 和真手柄没测过，译文没请母语者校对。
 - `bun run auto slots` 让电脑对打，看各种水平差多少、会不会没钱。单独跑 `bun games/slots/tools/balance.mjs [局数] [我的打法] [别人的打法]`，打法有 `never`、`wild`、`holds`、`waits`。
 - 现在的数（每种 5,000 局）：长期每押 100，只拉拿回 73，每次都固定得最好拿回 94；对三个会固定的电脑，只拉的拿第一 14%，会固定的 24%，会挑时机的 40%。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/slots/mods/`：`jackpot.json`（大起大落：小奖几乎没有，大奖翻几倍；只拉 25 次，强制刷新更贵），`mercy.js`（三连空有补偿：连续三次没中，得 60 块饼干，下一次可以按住转轮）。
+- 能改的数值：拉几次、押多少、强制刷新、免费次数、每种图案赔多少。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Slots.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`pull`、`miss`、`win`、`free`、`over`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。规则只能给钱，不能扣，保证每个人都拉得完。
+- 测试：`bun build.mjs --slots && bun test/mods.mjs slots`。

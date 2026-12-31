@@ -18,7 +18,10 @@ export const HOUSE = {
   /** Pulls for nothing after a refresh on every reel, and what they multiply. */
   free: 5, times: 2,
 };
-export const COST = HOUSE.bet * (HOUSE.pulls - HOUSE.forces + HOUSE.forces * HOUSE.force);
+const cost = () => HOUSE.bet * (HOUSE.pulls - HOUSE.forces + HOUSE.forces * HOUSE.force);
+export let COST = cost();
+/** For a mod, before anything has begun. */
+export function tune(house: Partial<typeof HOUSE> = {}, pay: Partial<typeof PAY> = {}): void { Object.assign(HOUSE, house); Object.assign(PAY, pay); COST = cost(); }
 
 export type Stops = [number, number, number];
 export const at = (reel: number, stop: number, row: number) => STRIPS[reel][(stop + row) % SIZE] as Sym;

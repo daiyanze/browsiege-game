@@ -1,6 +1,6 @@
 // Three peaks: take what is one higher or one lower than the card in hand, round the corner from king to ace too.
 // Piles: 28 places of one card, stock 28, hand 29.
-import { cards, down, last, range, rank, shuffled, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
+import { HOUSE, cards, down, last, range, rank, shuffled, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
 
 const STOCK = 28, HAND = 29;
 const KINDS: Kind[] = [...Array(28).fill('peak'), 'stock', 'waste'];
@@ -13,7 +13,7 @@ const PLACE = [
 ];
 /** The two that lie on each. */
 const OVER = PLACE.map((a) => range(28).filter((j) => Math.abs(PLACE[j].y - a.y - 0.52) < 0.01 && Math.abs(PLACE[j].x - a.x) < 0.6));
-const near = (a: Card, b: Card) => { const d = Math.abs(rank(a) - rank(b)); return d === 1 || d === 12; };
+const near = (a: Card, b: Card) => { const d = Math.abs(rank(a) - rank(b)); return d === 1 || (HOUSE.peaksRound && d === 12); };
 
 export const peaks: Rules = {
   id: 'peaks', modes: 1, cap: 60_000,

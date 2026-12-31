@@ -1,4 +1,7 @@
 // The page around the court: picking an animal, the keys, the clocks and the end.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:hoops';
 import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Rng, Thumbs, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
@@ -11,6 +14,7 @@ import { scored } from '../../../shared/content/scores';
 import * as wage from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { LEVELS, online, type Opts } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
@@ -363,5 +367,7 @@ void load().then(() => {
   // For the tests, which look at the state and cannot wait for a whole game, and for the film.
   Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, get live() { return live; }, party, stage, film() { filmed = true; loop.stop(); }, frame } });
   show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'hoops', samples, mod, party, loop, sound, keys: ['hoops'], set: () => ({ hoops: { hero, level, set } }) });
   loop.start();
 });

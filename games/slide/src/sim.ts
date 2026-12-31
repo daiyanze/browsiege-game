@@ -151,7 +151,7 @@ export class Sim {
     this.events.push({ e: 'level', hero: m.hero, lv: m.lv, x: m.x, y: m.y });
     if (m === this.s.team[0]) this.heal(12);
   }
-  private heal(n: number): void { this.s.hp = Math.min(this.health, this.s.hp + n); }
+  heal(n: number): void { this.s.hp = Math.min(this.health, this.s.hp + n); }
   private hurt(n: number, by: string): void {
     const { s } = this;
     if (s.safe > 0 || s.phase === 'won' || s.phase === 'lost') return;
@@ -170,7 +170,7 @@ export class Sim {
   }
 
   // ---- foes ---------------------------------------------------------------------------
-  private foe(kind: FoeKind, x: number, y: number, p: number): void {
+  foe(kind: FoeKind, x: number, y: number, p: number): void {
     const { s } = this, hp = FOES[kind].hp * GROW[p] * HARD[s.level].hp;
     s.foes.push({ id: s.ids++, kind, x, y, ox: x, oy: y, hp, max: hp, ice: 0, hit: 0 });
   }
@@ -451,7 +451,7 @@ export class Sim {
       return d > -4;
     });
   }
-  private take(f: Find): void {
+  take(f: Find): void {
     const { s } = this, { by } = FINDS[f.kind];
     this.events.push({ e: 'find', kind: f.kind, x: f.x, y: f.y });
     if (f.kind === 'patch') this.heal(by);
@@ -538,7 +538,7 @@ export class Sim {
   }
   /** Items there is still room for. */
   private can(): UpId[] { const { s } = this; return (Object.keys(UPS) as UpId[]).filter((u) => (s.ups[u] ?? 0) < UPS[u].top && (u !== 'hotKey' || s.team.length > 1)); }
-  private gain(u: UpId): void {
+  gain(u: UpId): void {
     const { s } = this;
     s.ups[u] = (s.ups[u] ?? 0) + 1;
     if (u === 'maxHp') this.heal(40);

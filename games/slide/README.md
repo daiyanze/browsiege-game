@@ -17,3 +17,12 @@
 - 调平衡：`bun games/slide/tools/balance.mjs [局数] [easy|normal|hard|ways|ups|walls|arms]`，`ways` 看站着不动或只走一边能不能赢，`arms` 让每把武器单独打到底，看有没有太强或太弱的。
 - 测试：`bun games/slide/test.mjs`，加 `rules`、`keys`、`touch`、`pad` 或 `words` 只跑一部分。
 - 只借鉴“选边打、救队友、升级”的玩法：不用炮台、纯色小人和推基地，不照搬别的游戏的数字和排法。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/slide/mods/`：`crowd.json`（人山人海：弹窗多一倍半，但更脆，朋友的枪也更有用），`snacks.js`（边走边捡：每打掉 60 个弹窗得一样道具，有朋友加入时回 30 血）。
+- 能改的数值：角色和队友、枪、道具、怪、门和首领、难度。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Slide.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`dead`、`hurt`、`joined`、`fell`、`gun`、`level`、`item`、`boss`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --slide && bun test/mods.mjs slide`。

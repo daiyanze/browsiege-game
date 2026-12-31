@@ -519,6 +519,11 @@ export class Sim {
     this.s.foes.push(f);
     return f;
   }
+  /** More foes, from both edges of the view. For the rules of a mod. */
+  call(kind: FoeId, n: number): void {
+    const { cam, view } = this.s;
+    for (let i = 0; i < n; i++) { const right = i % 2 === 0, x = right ? cam + view.w + 60 + i * 40 : cam - 60 - i * 40; this.make(kind, x, kind === 'bell' ? LEVEL.ground - 430 : this.groundAt(clamp(x, 20, LEVEL.width - 20)) - 4, false, right ? -1 : 1); }
+  }
   private arrive(): void {
     const s = this.s;
     const right = s.cam + s.view.w;

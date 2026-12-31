@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 import { pageOf } from '../../shared/tools/page.mjs';
 
 // A game of its own. The heroes sit around the table and are seen from the front.
@@ -14,5 +15,5 @@ export default async function makePartners() {
     b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/partners/src/main.ts'], outfile: `${out}/partners.js`, plugins: [faces] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/partners/src/main.ts'], outfile: `${out}/partners.js`, plugins: [faces, samples('partners')], ...WHOLE });
 }

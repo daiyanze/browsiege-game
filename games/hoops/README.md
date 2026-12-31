@@ -14,3 +14,12 @@
 - 文字全在 `words.ts`，按 `<html lang>` 选；加文字要五种语言一起补，类型检查会查漏。`<html data-hall="games.html">` 写了列表页地址，菜单、暂停和结束页就有“返回列表”。
 - 官网卡片的录像：`bun games/hoops/tools/film.mjs <文件夹> [语言]`，先要 `--hoops` 构建。
 - 测试：`bun games/hoops/test.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分，后三个先要 `--hoops` 构建。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/hoops/mods/`：`freeze.js`（定住：抢断定身），`moon.json`（月球球场：跳得更高，谁都能扣篮，一局 3 分钟）。
+- 能改的数值：时间、快慢、重力、上篮、每个角色、突破和抢断。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Hoops.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`shot`、`score`、`steal`、`block`、`rebound`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --hoops && bun test/mods.mjs hoops`。

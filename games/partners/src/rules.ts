@@ -152,6 +152,8 @@ export interface State {
 
 const SEATS = [0, 1, 2, 3];
 export class Game {
+  /** Only thought of by a computer player. */
+  trial = false;
   constructor(public s: State) {}
 
   /** `first` leads. Without it, whoever has the three of hearts. */

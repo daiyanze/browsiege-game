@@ -34,13 +34,13 @@ export const RUBBER = 0.05;
 
 // ---- how balls behave. From published measurements (see the README), then set by feel. ----------------
 export const G = 9.81;
-export const SLIDE = 0.2;
-export const ROLL = 0.0105;
+export let SLIDE = 0.2;
+export let ROLL = 0.0105;
 /** How fast side spin dies away on the cloth, in radians per second, per second. */
-export const TWIRL = 11;
-export const BOUNCE = 0.95;
+export let TWIRL = 11;
+export let BOUNCE = 0.95;
 /** Friction between two balls. */
-export const GRIP = 0.055;
+export let GRIP = 0.055;
 export const CUSHION = { bounce: 0.8, loss: 0.03, least: 0.5, grip: 0.18, high: 0.2 };
 /** The rubber in the pockets is thin and lies on wood: much less comes back. */
 export const JAW = { bounce: 0.5, loss: 0.04, least: 0.32, grip: 0.3, high: 0.2 };
@@ -63,3 +63,6 @@ export const LEVELS: Level[] = [
 ];
 /** Frames to win. */
 export const RACES: Record<Kind, number[]> = { nine: [1, 3, 5, 7], eight: [1, 3, 5, 7], snooker: [1, 2, 3] };
+
+/** For a mod, before anything has begun. */
+export function tune(t: { slide?: number; roll?: number; twirl?: number; bounce?: number; grip?: number }): void { SLIDE = t.slide ?? SLIDE; ROLL = t.roll ?? ROLL; TWIRL = t.twirl ?? TWIRL; BOUNCE = t.bounce ?? BOUNCE; GRIP = t.grip ?? GRIP; }

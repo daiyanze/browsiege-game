@@ -1,5 +1,8 @@
 // The page around a round: clock, keys, fingers, words. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:escape';
 import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
 import { coins, earn, spend } from '../../../shared/content/coins';
@@ -14,6 +17,7 @@ import { T } from './words';
 import { scored } from '../../../shared/content/scores';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Pick } from './online';
+import { RULES } from './mods';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $<HTMLCanvasElement>('stage');
@@ -701,6 +705,8 @@ img.onload = () => {
     party, get live() { return live; }, get me() { return who; },
     get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, tick: tickFrame, get view() { return view; }, get shopping() { return shopping; },
   };
+  ruled(mod, Sim, RULES);
+  mods({ id: 'escape', samples, mod, party, loop, sound, mute, keys: ['exit404', 'exit404-hero', 'exit404-view'], set: () => ({ 'exit404-hero': hero, 'exit404-view': view }) });
   loop.start();
 };
 img.src = SHEET_URL;

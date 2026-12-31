@@ -80,7 +80,7 @@ export const MOST_SKILLS = 5;
 export const need = (level: number) => 150 * level * (level - 1);
 export const heroHp = (level: number) => 45 + level * 16;
 export const heroHit = (level: number): [number, number] => [5 + level * 3, 8 + level * 4];
-export const HERO_COST = 2500, MOST_HEROES = 3;
+export let HERO_COST = 2500, MOST_HEROES = 3;
 
 // ---- hotkeys ---------------------------------------------------------------------------------------
 export type KeyId = 'undo' | 'copy' | 'paste' | 'cut' | 'zoom' | 'shrink' | 'fresh' | 'save' | 'find' | 'lock' | 'quit' | 'wipe';
@@ -105,7 +105,7 @@ export const CAPS: Record<KeyId, string> = { undo: 'Ctrl Z', copy: 'Ctrl C', pas
 /** Strength of a hotkey from the hero's power. */
 export const FORCE: Partial<Record<KeyId, (pow: number) => number>> = { quit: (p) => 16 + p * 11, wipe: (p) => 25 + p * 13, undo: (p) => 30 + p * 26, fresh: (p) => 15 + p * 10, paste: (p) => 6 + p * 5 };
 /** Rounds that a hotkey lasts. */
-export const LASTS = 3;
+export let LASTS = 3;
 export const EFFECT = { zoom: 0.35, shrink: 0.3, save: 0.3, find: 0.25 };
 
 // ---- extensions ------------------------------------------------------------------------------------
@@ -159,5 +159,8 @@ export const TRADE: Record<Exclude<Res, 'bytes'>, [buy: number, sell: number]> =
 export const START: Record<Res, number> = { bytes: 8000, code: 12, pixel: 10, key: 2 };
 export const SLOTS = 7;
 /** Steps of a day, ten to a tile of grass. */
-export const DAY = 150;
-export const SIGHT = 5;
+export let DAY = 150;
+export let SIGHT = 5;
+
+/** For a mod, before anything has begun. */
+export function tune(t: { heroCost?: number; heroes?: number; lasts?: number; day?: number; sight?: number }): void { HERO_COST = t.heroCost ?? HERO_COST; MOST_HEROES = t.heroes ?? MOST_HEROES; LASTS = t.lasts ?? LASTS; DAY = t.day ?? DAY; SIGHT = t.sight ?? SIGHT; }

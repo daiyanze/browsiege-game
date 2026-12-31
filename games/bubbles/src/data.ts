@@ -6,29 +6,29 @@ export const HZ = 60;
 export const COLS = 15;
 export const ROWS = 11;
 
-export const FUSE = 2.5;
+export let FUSE = 2.5;
 /** Seconds the messages stay in the air. */
-export const FLAME = 0.4;
+export let FLAME = 0.4;
 /** Seconds one hangs before it is over, and is safe after having been helped. */
-export const HANG = 5;
-export const SAFE = 1.5;
+export let HANG = 5;
+export let SAFE = 1.5;
 export const MUTE = 3;
 /** A bubble that waits for its sender goes by itself after so long. */
 export const HELD = 8;
 /** Fields a second: walking, each step of speed, a bubble that was pushed, a scroll bar. */
-export const WALK = 3.7;
-export const FASTER = 0.42;
-export const SLIDE = 9;
+export let WALK = 3.7;
+export let FASTER = 0.42;
+export let SLIDE = 9;
 export const BELT = 1.5;
 /** How near somebody has to come to help or to finish. */
 export const TOUCH = 0.72;
 
 export const MOST = { more: 6, far: 7, fast: 4 };
 /** Seconds of a round before the page closes from its edges, and between two fields that do. */
-export const ROUND = 150;
-export const CLOSE = 0.13;
+export let ROUND = 150;
+export let CLOSE = 0.13;
 export const WARN = 1.2;
-export const WINS = 2;
+export let WINS = 2;
 export const ROUNDS = 7;
 
 /** Fetching attachments. */
@@ -162,3 +162,6 @@ export const SPIRAL: number[] = (() => {
   }
   return out;
 })();
+
+/** For a mod, before anything has begun. */
+export function tune(t: { fuse?: number; flame?: number; hang?: number; safe?: number; walk?: number; faster?: number; slide?: number; time?: number; close?: number; wins?: number }): void { FUSE = t.fuse ?? FUSE; FLAME = t.flame ?? FLAME; HANG = t.hang ?? HANG; SAFE = t.safe ?? SAFE; WALK = t.walk ?? WALK; FASTER = t.faster ?? FASTER; SLIDE = t.slide ?? SLIDE; ROUND = t.time ?? ROUND; CLOSE = t.close ?? CLOSE; WINS = t.wins ?? WINS; }

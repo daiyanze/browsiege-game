@@ -13,3 +13,12 @@
 - 测试：`bun games/run/test.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。
 - 文字全在 `words.ts`，按 `<html lang>` 选。名字只写在那里的 `NAME`。按键写成 `[A]`，页面会换成键盘上真正印的字（法语键盘是 Q D Z S）。`<html data-hall="games.html">` 时菜单和结束页会出现“全部游戏”。
 - 官网卡片的录像：`bun games/run/tools/film.mjs <目录> [语言]`，每种语言 8 秒加一张封面，要先 `--run`，要有 ffmpeg。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/run/mods/`：`arsenal.json`（弹药管够：枪更猛，纸杯里全是火箭和激光，敌人也多一倍），`roulette.js`（换枪轮盘：每 12 秒换一把枪，每打掉 10 个送一颗炸弹）。
+- 能改的数值：几条命、角色、枪、炸弹、怪、车、首领、每一关。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Run.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`dead`、`hurt`、`got`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --run && bun test/mods.mjs run`。

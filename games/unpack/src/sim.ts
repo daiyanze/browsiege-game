@@ -234,11 +234,17 @@ export class Sim {
     s.last = { side, why };
     this.events.push({ t: 'end', side, why });
   }
-  private earn(p: Person, n: number): void { p.money = Math.min(MONEY.most, p.money + n); }
+  earn(p: Person, n: number): void { p.money = Math.min(MONEY.most, p.money + n); }
 
   buy(p: Person, what: Buy): boolean {
     const price = this.price(p, what);
-    if (!this.shop(p) || p.money < price || this.owns(p, what) || !forSide(what, this.side(p))) return false;
+    if (!this.shop(p) || p.money < price || this.owns(p, what) || !forSide(what, this.side(p)) || !this.give(p, what)) return false;
+    p.money -= price;
+    this.events.push({ t: 'bought', id: p.id, what });
+    return true;
+  }
+  /** For nothing, as a mod may do. */
+  give(p: Person, what: Buy): boolean {
     if (what === 'armor') p.armor = 100;
     else if (what === 'helmet') { p.armor = 100; p.helmet = true; }
     else if (what === 'tool' || what === 'night') p[what] = true;
@@ -246,8 +252,6 @@ export class Sim {
     else if (GUNS[what].slot === 1) { this.drop(p); p.main = what; p.ammo[what] = this.full(what); this.take(p, what); }
     else if (GUNS[what].slot === 2) { delete p.ammo[p.pistol]; const had = p.hand; p.pistol = what; p.ammo[what] = this.full(what); if (had !== p.main) this.take(p, what); }
     else return false;
-    p.money -= price;
-    this.events.push({ t: 'bought', id: p.id, what });
     return true;
   }
   /** Only the helmet, if the rest is there. */

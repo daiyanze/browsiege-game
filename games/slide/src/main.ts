@@ -1,4 +1,7 @@
 // The page around the road: picking a hero, steering with keys, mouse, finger or gamepad, the upgrades and the end.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:slide';
 import '../../../shared/content/saving';
 import { Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
@@ -14,6 +17,7 @@ import { View } from './render';
 import { Sim, idle, type Input } from './sim';
 import { heard, sound } from './sound';
 import { T, cap, heroName, lang, name, readCaps } from './words';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 let hero: Hero = 'croc', level: Level = 'normal';
@@ -301,5 +305,7 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   // For the tests, which look at the state and cannot wait for a whole round.
   Object.assign(globalThis, { slide: { words: T, party, settings, controls, sound, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   shell.show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'slide', samples, mod, party, loop, sound, keys: ['slide'], set: () => ({ slide: { hero, level } }) });
   loop.start();
 });

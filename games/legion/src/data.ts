@@ -134,7 +134,7 @@ export const ANIMALS: Record<Kind, Animal> = {
 /** A squad drawn by lot: one animal of every price, from all squads. */
 export function drawn(rng: { int(n: number): number }): Kind[] { return SQUAD.site.map((_, i) => SQUAD[SQUADS[rng.int(SQUADS.length)]][i]); }
 /** Back for an animal that has already fought. One from the same break gives everything back. */
-export const SELL = 0.7;
+export let SELL = 0.7;
 
 // ---- the popups ----------------------------------------------------------------------------------------------
 export interface Foe { look: Look; face?: 'popup' | 'banner' | 'note' | 'timer' | 'cookie' | 'video' | 'captcha' | 'boss'; attack: Attack; armour: Armour; range: number; speed: number; scale: number; }
@@ -165,7 +165,7 @@ export const FOES: Record<string, Foe> = {
 /** What an army should be worth in wave `n`, from 1. */
 export const aim = (n: number): number => 170 + 48 * n + 8.5 * n * n;
 /** A wave is that army, less this much. After the last wave it only grows. */
-export const EASE = 0.62;
+export let EASE = 0.62;
 export const EASE_UP = 0.013;
 export const OVER = 0.12;
 /** The bounty for a whole wave, shared by all that came with it. */
@@ -190,7 +190,7 @@ export const QUEUE = 24;
 
 // ---- money ------------------------------------------------------------------------------------------------------------
 export const START = { bytes: 260, band: 40, threads: 1, ram: 11 };
-export const INCOME = 14;
+export let INCOME = 14;
 /** Each thread costs more than the last, so that earning more is not always the best thing to buy. */
 export const THREAD = { most: 10, bytes: (n: number) => 40 + 20 * n };
 /** Bandwidth a second of one thread, and how much each boost adds. */
@@ -203,10 +203,10 @@ export const HOST_UP = { cost: 80, income: 3, most: 20 };
 export const HOST_STAT = { hp: 4500, dmg: 56, cd: 0.8, range: 5.5, regen: 1.5, hpUp: 300, dmgUp: 0.09, regenUp: 1.2, grow: 0.26, harder: 0.36, wave: { every: 10, dmg: 4, r: 4.5, stun: 0.8 } };
 
 // ---- the clock, in seconds -------------------------------------------------------------------------------------------------
-export const BREAK = 28;
-export const FIRST_BREAK = 50;
+export let BREAK = 28;
+export let FIRST_BREAK = 50;
 /** From then on in a wave popups hit harder every second, so that every wave ends. */
-export const LATE = 50;
+export let LATE = 50;
 export const LATE_UP = 0.04;
 
 export const LEVELS = ['easy', 'normal', 'hard'] as const;
@@ -216,3 +216,6 @@ export type Level = (typeof LEVELS)[number];
 export const SHARE = [0, 0.6, 0.7, 0.86, 1];
 /** Every wave the computer on the other side earns this much of its income more or less. The title says so. */
 export const HANDICAP: Record<Level, number> = { easy: 0, normal: 0, hard: 0.2 };
+
+/** For a mod, before anything has begun. */
+export function tune(t: { strength?: number; income?: number; rest?: number; prep?: number; late?: number; sell?: number }): void { EASE = t.strength ?? EASE; INCOME = t.income ?? INCOME; BREAK = t.rest ?? BREAK; FIRST_BREAK = t.prep ?? FIRST_BREAK; LATE = t.late ?? LATE; SELL = t.sell ?? SELL; }

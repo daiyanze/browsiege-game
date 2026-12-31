@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "id": "short",
+  "version": "1.0.0",
+  "name": {
+    "zh": "短链也算",
+    "en": "Short chains",
+    "fr": "Suites courtes",
+    "de": "Kurze Ketten",
+    "pt": "Sequências curtas"
+  },
+  "about": {
+    "zh": "三张就能连成顺子，两对就能连对，牌出得更快",
+    "en": "Runs of three and double runs of two pairs: hands empty faster",
+    "fr": "Suites de trois et doubles suites de deux paires : les mains se vident plus vite",
+    "de": "Straßen ab drei Karten und Doppelstraßen ab zwei Paaren: die Hände leeren sich schneller",
+    "pt": "Sequências de três e duplas de dois pares: as mãos esvaziam mais rápido"
+  },
+  "house": {
+    "run": 3,
+    "runs": 2
+  }
+}
