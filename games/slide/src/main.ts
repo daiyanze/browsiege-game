@@ -3,6 +3,7 @@ import { Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
+import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
 import team from 'virtual:team';
 import { face, gunPic, itemPic, tier } from './art';
 import * as value from './coins';
@@ -30,6 +31,7 @@ let mouse: number | null = null;
 let finger: { id: number; from: number; x: number } | null = null;
 /** Friends at this table, when a lobby is around the page, and the race on one road with them. */
 const party = Party.here<Hero, { level: Level }>({ game: online, begin: together, back: () => { away(); shell.show('title'); }, lang: () => lang });
+const settings = gameSettings('slide', [sound], () => { sound.wake(); sound.play('pick'); });
 const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'), done: $('done') }, {
   up: {}, down: {},
   one: { keys: ['Digit1', 'Numpad1'], run: () => choose(0) },
@@ -39,8 +41,11 @@ const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'
   mute: { keys: ['KeyM'], pad: ['view'], run: () => mute() },
 }, {
   during: ['pick'],
-  front: () => party?.sheet ?? null,
-  back: () => { party?.back(); },
+  save: 'slide-keys',
+  // What is printed there, where only this game knows it.
+  names: { get KeyA() { return cap('A'); }, get KeyD() { return cap('D'); } },
+  front: () => settings.front ?? party?.sheet ?? null,
+  back: () => { if (settings.front) settings.close(); else party?.back(); },
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now !== 'title');
@@ -55,6 +60,7 @@ function device(): void {
   document.body.classList.toggle('gamepad', shell.device === 'pad');
   if (shell.device === 'pad') sound.wake();
   if (shell.device !== 'keys') mouse = null;
+  hints();
   view?.fit();
 }
 
@@ -171,26 +177,36 @@ function finish(): void {
 }
 
 // ---- words ------------------------------------------------------------------------------------
-function mute(off = !sound.muted): void { sound.muted = off; $('sound').textContent = off ? T.soundOn : T.soundOff; }
+function mute(): void { settings.muted = !settings.muted; }
+/** The keys that a player can change. */
+const ACTS: Record<string, string> = { '[A]': 'left', '[D]': 'right', '[R]': 'redraw' };
 /** `[A]` is a key and `{menu}` a button of a gamepad. */
 function line(el: Element, text: string): void {
+  // Another key for a side takes its arrow away, so the hint must not name the arrows any more.
+  if (!controls.keys('left').includes('ArrowLeft', 1) || !controls.keys('right').includes('ArrowRight', 1)) text = text.replace(/(,| 或| or) \[←\] \[→\]/, '');
   el.replaceChildren(...text.split(/(\[.+?\]|\{.+?\})/).map((bit) => {
     if (!/^[[{]/.test(bit)) return bit;
     const k = document.createElement('kbd');
-    if (bit[0] === '{') k.dataset.cap = bit.slice(1, -1); else k.textContent = cap(bit.slice(1, -1));
+    if (ACTS[bit]) k.dataset.act = ACTS[bit]; else if (bit[0] === '{') k.dataset.cap = bit.slice(1, -1); else k.textContent = cap(bit.slice(1, -1));
     return k;
   }));
 }
+/** The lines about the keys, as the keys are now. */
+function hints(): void {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-line]'))) line(el, T[el.dataset.line as 'keys']);
+  controls.caps();
+  // hud() writes this one again.
+  $('help').textContent = '';
+}
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
-  for (const el of Array.from(document.querySelectorAll('[data-line]'))) line(el, T[(el as HTMLElement).dataset.line as 'keys']);
+  hints();
   $('name').textContent = document.title = name;
   $('pause').setAttribute('aria-label', T.paused);
-  controls.caps();
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
-  mute(sound.muted);
+  $('sound').textContent = SETTING_WORDS[lang].title;
 }
 
 // ---- around the road ---------------------------------------------------------------------------
@@ -235,7 +251,7 @@ function step(): void {
   if (n) sound.play('coin');
 }
 function turn(dt: number): void {
-  const waits = (shell.now === 'title' || shell.now === 'done') && !party?.sheet;
+  const waits = (shell.now === 'title' || shell.now === 'done') && !settings.front && !party?.sheet;
   shell.read(dt);
   if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || shell.now === 'paused' || !sim) return;
@@ -276,12 +292,13 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   $('on').addEventListener('click', () => shell.resume());
   $('pause').addEventListener('click', () => shell.pause());
   $('redraw').addEventListener('click', () => choose(3));
-  $('sound').addEventListener('click', () => { sound.wake(); mute(); });
+  $('sound').addEventListener('click', () => settings.open());
+  settings.page(controls, { left: T.left, right: T.right, redraw: T.redraw });
   for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { drops.clear(); away(); shell.show('title'); });
   device();
   addEventListener('resize', () => view.fit());
   // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { slide: { words: T, party, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  Object.assign(globalThis, { slide: { words: T, party, settings, controls, sound, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   shell.show('title');
   loop.start();
 });
