@@ -1,6 +1,6 @@
 // The page around the bubbles: the settings, keys, gamepad and thumbs, what is said meanwhile, and the end.
 import { mod } from './mod';
-import { mods, ruled } from '../../../shared/mods';
+import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:bubbles';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
@@ -406,6 +406,6 @@ void image(TEAM).then((img) => {
   Object.assign(globalThis, { bubbles: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return mode; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: (b) => $('start').after(b) });
+  mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
   loop.start();
 });

@@ -347,7 +347,7 @@ bun run auto --list             # 游戏的编号
    - 电脑会在脑子里试走的游戏，要用 `real` 排除那些试走的副本，不然规则会多跑。
    - 规则可能传来任何东西：数字先过 `amount(值, 最小, 最大)`，座位和编号先查有没有。
 2. `src/mod.ts`：几行，读出这次开的 Mod。`main.ts` 的第一个 `import` 必须是它，这样别的文件读到的已经是改过的数。
-3. `main.ts`：循环开始之前调用 `ruled(mod, 类, RULES)` 和 `mods({ id, samples, mod, party, loop, sound, keys, set })`。`keys` 是允许框里保存的名字，`set` 是带进去的选择，例如语言和角色。不能暂停的游戏加 `pauses: false`。按钮、列表和框都是运行时做的，不用改 `page.html`。
+3. `main.ts`：循环开始之前调用 `ruled(mod, 类, RULES)` 和 `mods({ id, samples, mod, party, loop, sound, keys, set })`。`keys` 是允许框里保存的名字，`set` 是带进去的选择，例如语言和角色。不能暂停的游戏加 `pauses: false`。按钮、列表和框都是运行时做的，不用改 `page.html`。标题页在小屏幕上刚好放满的，用 `put: beside('#start')` 把按钮放到“开始”旁边，或者放到角落，再跑那款的 `words` 或 `sizes` 测试。
 4. `build.mjs`：照样包上 `shared/mods/build.mjs`。
 5. `mods/`：至少两个样例，一个 `.json` 改数值，一个 `.js` 写规则，名字和说明写五种语言。
 6. 测试：`bun build.mjs --<代号> && bun test/mods.mjs <代号>`。它会打开每个样例玩一会儿，试坏文件和乱来的规则，再用键盘、手柄和手机各走一遍。回合制的游戏要在那个文件的 `ACT` 里写明怎么出一步。

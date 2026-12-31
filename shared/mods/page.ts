@@ -69,6 +69,17 @@ function letGo(): void {
   addEventListener('click', (e) => { if (held && !e.isTrusted && down()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 }
 
+/** For `put`: next to the button that starts, on the same line, so that a title which just fits stays as tall as it was. `more` is style for the two together. */
+export const beside = (start: string, more = '') => (b: HTMLButtonElement): void => {
+  const go = document.querySelector<HTMLElement>(start)!, both = make('div');
+  both.style.cssText = `display:flex;gap:10px;align-items:stretch;flex:1 0 auto;min-width:0;max-width:100%;grid-column:1/-1;${more}`;
+  go.replaceWith(both);
+  both.append(go, b);
+  // Above the shadow that some put around the first one.
+  Object.assign(b.style, { flex: 'none', width: 'auto', minHeight: '40px', margin: '0', position: 'relative', zIndex: '1' });
+  Object.assign(go.style, { flex: '1 1 auto', width: 'auto', minWidth: '96px', margin: '0', paddingInline: '10px', whiteSpace: 'nowrap' });
+};
+
 /** The button for the title. In the frame it leaves the mod, and where there are no mods it is never seen. */
 export function mods(o: PageOptions): ModPage | null {
   const button = make('button', 'modgo');

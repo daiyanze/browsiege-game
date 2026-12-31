@@ -1,6 +1,6 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
 import { mod } from './mod';
-import { mods, ruled } from '../../../shared/mods';
+import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:brawl';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
@@ -328,6 +328,6 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   Object.assign(globalThis, { brawl: { stage, frame, party, get me() { return me; }, get live() { return live; }, byHand: () => loop.stop(), get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; } } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'brawl', samples, mod, party, loop, sound, keys: ['brawl'], set: () => ({ brawl: { hero, level } }), put: (b) => $('start').after(b) });
+  mods({ id: 'brawl', samples, mod, party, loop, sound, keys: ['brawl'], set: () => ({ brawl: { hero, level } }), put: beside('#start') });
   loop.start();
 });

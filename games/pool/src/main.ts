@@ -1,7 +1,7 @@
 // The page around the table: settings, whose turn it is, aiming with a mouse, thumbs, keys or a gamepad, and
 // the panels in between. The rules are in rules.ts; this file only calls them.
 import { mod } from './mod';
-import { mods, ruled } from '../../../shared/mods';
+import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pool';
 import { Loop, Menu, Pad, Rng, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -731,7 +731,7 @@ async function load(): Promise<void> {
   fit();
   $<HTMLButtonElement>('start').disabled = false;
   ruled(mod, Match, RULES);
-  mods({ id: 'pool', samples, mod, party, loop, sound, mute, keys: ['pool'], set: () => ({ pool: set }) });
+  mods({ id: 'pool', samples, mod, party, loop, sound, mute, keys: ['pool'], set: () => ({ pool: set }), put: beside('#start') });
   loop.start();
 }
 void load();
