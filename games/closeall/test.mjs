@@ -11,7 +11,7 @@ const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const bundle = await build({ stdin: { contents: "export * from './games/closeall/src/sim'; export * from './games/closeall/src/data'; export * from './games/closeall/src/kits'; export * from './games/closeall/src/looks';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Sim, idle, HEROES, ENERGY, HZ, STRETCHES, TRIES, STATS, left, KITS, LOOKS, PICS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const { Sim, idle, HEROES, ENERGY, HZ, STRETCHES, TRIES, STATS, left, KITS, LOOKS, PICS, BOOST, SLIP } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 /** The player alone with one foe that only stands there, `gap` in front and `deep` nearer to the camera. */
 function duel(hero = 'badger', gap = 80, deep = 0, kind = 'video') {
@@ -126,6 +126,46 @@ if (part('rules')) {
     const boss = duel('gorilla', 120, 0, 'boss'); boss.b.hp = 5000; press(boss.sim, { y: -1, trick: true }, 2); press(boss.sim, {}, 30);
     check('nobody lifts the boss', boss.b.z === 0 && boss.b.hp < 5000);
   }
+  // Gathering strength, overclocking, and everything at once.
+  {
+    const alone = duel('badger', 700); alone.a.energy = 0;
+    const seen = press(alone.sim, { hit: true }, 150); const gathered = alone.a.energy;
+    check('holding the blow gathers energy', alone.a.act.do === 'charge' && gathered > 70 && seen.some((e) => e.e === 'bar'), gathered.toFixed(0));
+    press(alone.sim, {}, 2); check('letting go ends it', alone.a.act.do === 'free');
+    press(alone.sim, { hit: true }, 60); alone.sim.strike(alone.b, alone.a, { dmg: 5, push: 0, lift: 0, stun: 20, stop: 0 }, 1); press(alone.sim, { hit: true }, 1);
+    check('and so does being hit', alone.a.act.do === 'hurt', alone.a.act.do);
+    alone.a.energy = 60; alone.sim.begin(alone.a, 'free'); alone.a.pad.early = {};
+    check('one bar is too little', press(alone.sim, { over: true }, 2).some((e) => e.e === 'empty') && !alone.a.boost);
+    const { sim, a, b } = duel('badger', 120, 0, 'popup'); a.energy = 150;
+    const ev = press(sim, { over: true }, 2); press(sim, {}, 24);
+    check('two bars overclock, and push away whoever is near', ev.some((e) => e.e === 'over') && a.energy === 50 && a.boost > 380 && b.x > 1180, `${a.boost} ${b.x.toFixed(0)}`);
+    const flow = duel('badger', 90, 0, 'popup'); flow.a.energy = 150; flow.b.hp = 5000;
+    for (let i = 0; i < 60 && !(flow.a.act.do === 'chain' && flow.a.act.n === 2 && flow.a.act.ok); i++) press(flow.sim, { hit: i % 6 < 2 });
+    const best = flow.sim.s.combo; press(flow.sim, { over: true }, 2);
+    for (let i = 0; i < 70; i++) press(flow.sim, { hit: i % 6 < 2 });
+    check('in the middle of a row the row goes on', flow.a.boost > 0 && flow.sim.s.combo > best + 5, `${best} to ${flow.sim.s.combo}`);
+    for (let i = 0; i < BOOST.time + 60; i++) press(flow.sim, {});
+    check('it ends by itself', flow.a.boost === 0);
+  }
+  for (const hero of HEROES) {
+    // The same special with and without, against the same three.
+    const hurt = (y, boost) => { const { sim, a, b } = duel(hero, 100, 0, 'popup'); const all = [b, sim.body(1, 'popup', 1190, 170), sim.body(1, 'popup', 1290, 130)]; for (const f of all) Object.assign(f, { inside: true, hp: 5000, max: 5000 }); a.energy = 100; a.boost = boost; press(sim, { trick: true, y }, 2); const [energy, left] = [a.energy, a.boost]; press(sim, {}, 160); return { dmg: all.reduce((n, f) => n + 5000 - f.hp, 0), energy, left }; };
+    const pairs = [0, -1, 1].map((y) => [hurt(y, 0), hurt(y, 400)]);
+    check(`${hero}: overclocked, every special does more and costs time, not energy`, pairs.every(([p, x]) => x.dmg > p.dmg * 1.3 && p.energy < 80 && x.energy >= 100 && x.left < 350), pairs.map(([p, x]) => `${p.dmg | 0}/${x.dmg | 0}`).join(' '));
+    const give = (boost) => { const { sim, a, b } = duel(hero, 160, 0, 'popup'); const far = sim.body(1, 'popup', 1500, 60); const boss = sim.body(1, 'boss', 1300, 200); for (const f of [b, far, boss]) Object.assign(f, { inside: true, hp: 5000, max: 5000 }); a.boost = boost; const ev = press(sim, { over: true }, 2, true); const hp = a.hp; ev.push(...press(sim, {}, 150, true)); return { dmg: [b, far, boss].map((f) => 5000 - f.hp), ev, a, safe: a.hp === hp }; };
+    const [full, half] = [give(400), give(120)];
+    check(`${hero}: once more gives everything at once, to all of them`, full.ev.some((e) => e.e === 'load') && full.dmg.every((d) => d > 60) && full.dmg[2] > half.dmg[2] * 1.4 && full.a.boost === 0 && full.a.z === 0 && ['free', 'hurt', 'thrown', 'load'].includes(full.a.act.do) && full.safe, `${full.dmg.map((d) => d | 0)} / ${half.dmg.map((d) => d | 0)}`);
+  }
+  {
+    const { sim, a } = duel(); press(sim, { y: 1, jump: true }, 2); press(sim, { y: 1 }, 12);
+    check('up or down and jump is a step to the side', a.z === 0 && a.y > 210, a.y.toFixed(0));
+    const run = duel(); press(run.sim, { x: 1, y: 1, jump: true }, 6); check('running it is still a jump', run.a.act.do === 'air');
+    const near = duel('badger', 80, 0, 'popup'); const more = [near.sim.body(1, 'popup', 1200, 200), near.sim.body(1, 'popup', 1330, 190)]; for (const f of more) Object.assign(f, { inside: true, hp: 500 });
+    press(near.sim, { y: 1, jump: true }, 2); const hp = near.a.hp;
+    near.sim.strike(near.b, near.a, { dmg: 9, push: 100, lift: 0, stun: 20, stop: 5 }, -1);
+    const slow = near.sim.s.laggy; const missed = near.a.hp === hp; press(near.sim, {}, 4); press(near.sim, { hit: true, x: 1 }, 2); const s6 = press(near.sim, {}, 20);
+    check('in the nick of time it slows them, and the next blow goes through the whole row', missed && slow >= SLIP.slow && s6.filter((e) => e.e === 'hit').length >= 3 && near.a.x > 1300, `${s6.filter((e) => e.e === 'hit').length} hit, at ${near.a.x.toFixed(0)}`);
+  }
   {
     const up = duel(); press(up.sim, { y: -1, trick: true }, 2); const a = press(up.sim, {}, 30);
     const down = duel(); press(down.sim, { y: 1, trick: true }, 2); const b = press(down.sim, {}, 50);
@@ -214,8 +254,23 @@ if (part('keys')) {
   for (let i = 0; i < 4; i++) { await page.keyboard.press('j', { delay: 40 }); await page.waitForTimeout(60); }
   const did = await page.evaluate(() => [...did]);
   check('J, J, W+J throws high and J goes after', did.includes('lift') && did.includes('air'), did.join());
+  // Holding J, then I and I again, and a step to the side.
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { const s = closeall.sim; s.s.bodies = [s.me]; s.begin(s.me, 'free'); Object.assign(s.me, { z: 0, energy: 40, x: 1000, y: 160 }); did.clear(); });
+  await page.keyboard.down('j'); await page.waitForTimeout(900); await page.keyboard.up('j');
+  const charged = (await state(page)).energy; await page.waitForTimeout(100);
+  check('holding J gathers strength', charged > 55 && await page.evaluate(() => did.has('charge')), charged.toFixed(0));
+  await page.keyboard.down('s'); await page.keyboard.press('Space', { delay: 40 }); await page.waitForTimeout(80); await page.keyboard.up('s');
+  check('S and space step to the side', await page.evaluate(() => did.has('slip')));
+  await page.evaluate(() => { closeall.sim.me.energy = 100; }); await page.waitForTimeout(400);
+  const glow = await page.evaluate(() => document.body.dataset.power);
+  await page.keyboard.press('i', { delay: 40 }); await page.waitForTimeout(700);
+  const hot = await page.evaluate(() => [document.body.dataset.power, closeall.sim.me.boost > 0]);
+  await page.keyboard.press('i', { delay: 40 }); await page.waitForTimeout(300);
+  check('I overclocks and I again gives everything', glow === 'ready' && hot[0] === 'hot' && hot[1] && (await state(page)).do === 'load', `${glow} ${hot} ${(await state(page)).do}`);
+  await page.waitForTimeout(2600);
   await page.keyboard.press('Escape');
-  check('the pause names the three specials of the hero', /升空连踢[\s\S]*旋风尾/.test(await page.textContent('#pause')));
+  check('the pause names the three specials of the hero, and everything at once', /满屏连拳[\s\S]*升空连踢[\s\S]*旋风尾/.test(await page.textContent('#pause')));
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   const p = await state(page); await page.waitForTimeout(200);
@@ -223,6 +278,7 @@ if (part('keys')) {
   await page.keyboard.press('Escape');
   await page.evaluate(() => { closeall.begin(1000); const m = closeall.sim.me; m.human = false; m.mind.skill = 0.7; m.mind.leads = true; closeall.stop(); while (closeall.mode === 'play') closeall.tick(); });
   check('the end shows how it went', await page.isVisible('#done') && (await page.textContent('#result')) === '全部关闭！' && (await page.locator('#stats div').count()) === 6);
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'closeall' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   await page.screenshot({ path: 'dist/out/closeall-done.png' });
   await page.click('#again');
   check('and again', (await state(page)).tick < 60);
@@ -268,6 +324,14 @@ if (part('touch')) {
   for (let i = 0; i < 9; i++) { if (i === 2) { await put(1, 120, 260); await put(1, 120, 210); } if (i === 5) await lift(1); await put(2, ...hit); await page.waitForTimeout(40); await lift(2); await page.waitForTimeout(50); }
   const did = await page.evaluate(() => [...did]);
   check('tap, tap, up and tap throws high and goes after', did.includes('lift') && did.includes('air'), did.join());
+  // Held, the same button gathers strength; the fifth button spends it.
+  await page.evaluate(() => { const s = closeall.sim; s.s.bodies = [s.me]; s.begin(s.me, 'free'); Object.assign(s.me, { z: 0, energy: 60 }); did.clear(); });
+  await put(2, ...hit); await page.waitForTimeout(1500); await lift(2);
+  const over = await middle('#b-over'); await page.evaluate(() => { closeall.sim.me.energy = 100; }); await page.waitForTimeout(80);
+  await put(2, ...over); await page.waitForTimeout(60); await lift(2); await page.waitForTimeout(700);
+  const hot = await page.evaluate(() => closeall.sim.me.boost > 0);
+  await put(2, ...over); await page.waitForTimeout(60); await lift(2); await page.waitForTimeout(300);
+  check('held it gathers, and the extra button overclocks and gives everything', hot && await page.evaluate(() => did.has('charge') && did.has('over') && did.has('load')), await page.evaluate(() => [...did].join()));
   const overlap = await page.evaluate(() => { const r = [...document.querySelectorAll('#pad [data-b]')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return r.some((p, i) => r.some((q, k) => k > i && Math.hypot(p.x + p.width / 2 - q.x - q.width / 2, p.y + p.height / 2 - q.y - q.height / 2) < (p.width + q.width) / 2 - 1)) || r.some((p) => p.right > innerWidth || p.bottom > innerHeight); });
   check('the buttons do not touch and are all on the screen', !overlap);
   await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(200);

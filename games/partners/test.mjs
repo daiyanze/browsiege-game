@@ -3,6 +3,8 @@
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { carpetSeen } from '../../test/carpet.mjs';
+import { uprightWrong } from '../../test/upright.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -143,6 +145,7 @@ if (part('page')) {
     await page.click('#start');
     const ready = () => page.waitForFunction(() => partners.game?.s.end || (partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt')), null, { timeout: 60000 });
     const outside = () => page.evaluate(() => [...document.querySelectorAll('#hand .card, #acts button, #bar > *, .who, .did .card, .did em, #pile .card, #pile em')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || (e.closest('#table') && r.bottom > document.getElementById('table').getBoundingClientRect().bottom + 1)); }).length);
+    await ready(); check(`${name}: the carpet of the hall lies under it`, await carpetSeen(page));
     let off = 0;
     let shot = 0;
     await page.evaluate(() => partners.deal(11));
@@ -175,6 +178,7 @@ if (part('page')) {
     await page.screenshot({ path: `dist/out/partners-${name}-long.png` });
     // What is laid never hides a name, and everybody sits outside the frame, seen from above or at a slant.
     const hides = await page.evaluate(() => { const box = (e) => e.getBoundingClientRect(), pile = box(document.querySelector('#pile .fan')), hand = box(document.querySelector('#hand .card')); return [...document.querySelectorAll('.seat .who')].filter((e) => { const r = box(e); return r.left < pile.right - 2 && r.right > pile.left + 2 && r.top < pile.bottom - 2 && r.bottom > pile.top + 2; }).length + +(pile.bottom > hand.top); });
+    if (name === 'upright') { const bad = await uprightWrong(page, 'partners'); check('upright: faces above, every card on the cloth', !bad.length, bad.join('; ')); }
     check(`${name}: nothing laid hides a name or my cards`, hides === 0, `${hides}`);
     const deep = [];
     for (const tilt of [false, true]) { await page.evaluate((tilt) => { partners.dress({ tilt }); for (let i = 0; i < 12; i++) partners.scene.tick(0.05); }, tilt); deep.push(...(await page.evaluate(() => partners.scene.inside))); }
@@ -182,6 +186,7 @@ if (part('page')) {
     check(`${name}: a run of eleven fits`, (await outside()) === 0, `${await outside()} outside`);
     await page.evaluate(() => { const g = partners.game; g.s.hands[0] = [48]; g.s.hands[1] = []; g.s.out = [1]; g.s.top = null; g.s.ask = 0; g.act(0, { do: 'play', cards: [48] }); partners.set(g, ['chameleon', 'elephant', 'capybara', 'kangaroo']); });
     await page.waitForSelector('#done:not([hidden])', { timeout: 5000 });
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'partners' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     await page.screenshot({ path: `dist/out/partners-${name}-end.png` });
     const wide = await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth + 1));
     check(`${name}: the end shows, no sideways scrolling, no errors`, !wide && !errors.length, errors.join('; '));
@@ -263,11 +268,12 @@ if (part('page')) {
     await page.screenshot({ path: `dist/out/partners-${lang}-rules.png` });
     await page.click('#close');
     await page.click('#start');
+    await page.evaluate(() => { partners.set(partners.game, ['badger', 'flamingo', 'capybara', 'chameleon']); }); const tight = await uprightWrong(page, 'partners'); await page.screenshot({ path: `dist/out/partners-${lang}-upright.png` });
     await page.evaluate(() => { const g = partners.Game.of([[0], [21, 22, 23, 5, 9], [16, 18], [41, 45, 46]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [0] }); while (!g.s.end) { const c = g.s.top ? null : g.s.hands[g.s.ask][0]; g.act(g.s.ask, c === null || g.s.phase !== 'play' ? { do: 'no' } : { do: 'play', cards: [c] }); } partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); });
     await page.waitForSelector('#done:not([hidden])');
     over ||= await wide();
     await page.screenshot({ path: `dist/out/partners-${lang}-end.png` });
-    check(`${lang}: its own page, the way back, nothing too wide`, said.join() === `${lang},games.html,true,false` && !over && !errors.length, [...said, over, ...errors].join(' '));
+    check(`${lang}: its own page, the way back, nothing too wide`, said.join() === `${lang},games.html,true,false` && !over && !errors.length && !tight.length, [...said, over, ...errors, ...tight].join(' '));
     rmSync(file);
     await page.context().close();
   }));

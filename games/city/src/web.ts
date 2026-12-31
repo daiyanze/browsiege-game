@@ -2,7 +2,8 @@
 // on is the arena. There are two ways to run it:
 //   * A level page loads it like any script. <html data-keys> says that the level is wide and
 //     played with keys. Without it the level is upright, played with a thumb, and leaves room
-//     for the panels at the top with var(--bar). <html data-hall> names the page to go back to.
+//     for the panels at the top with var(--bar). <html data-hall> names the page to go back to,
+//     or is `lobby:` inside of the lobby, which then only closes the game.
 //   * arcade.ts puts it into a sandboxed frame, with a FrameConfig and maybe with a mod.
 import { Game, OwnPage } from './game';
 import { loadProfile, saveTideHere } from './store';
@@ -13,6 +14,7 @@ import { ModDef } from './mod/api';
 import { checkMod } from './mod/check';
 import { wordsOf } from './mod/bridge';
 import { makeRules } from './tide/rules';
+import { purseIn, purseOf } from '../../../shared/content/coins';
 import { FrameConfig, FromFrame, ToFrame } from '../arcade/messages';
 
 const g = globalThis as unknown as { __browsiege?: Game | null; browsiegeFrame?: FrameConfig };
@@ -22,7 +24,7 @@ function levelPage(): OwnPage {
   return {
     touch: keys === undefined,
     rules: makeRules(),
-    toHall: hall ? () => window.top!.location.assign(new URL(hall, location.href)) : null,
+    toHall: hall ? () => (hall === 'lobby:' ? window.parent.postMessage({ lobby: 'back' }, '*') : window.top!.location.assign(new URL(hall, location.href))) : null,
     save: (run) => saveTideHere(location.pathname.split('/').pop() || 'index', run),
     modFailed: () => {},
   };
@@ -62,6 +64,8 @@ function loadMod(mod: NonNullable<FrameConfig['mod']>): ModDef {
 
 function framed(f: FrameConfig, mod: ModDef | null): OwnPage {
   let best = 0;
+  // The frame has no storage. The page around it keeps the coins.
+  purseIn(purseOf(f.coins), () => {});
   window.addEventListener('message', (e: MessageEvent<ToFrame>) => {
     if (e.source === window.parent && typeof e.data?.browsiegeBest === 'number') best = Math.max(best, e.data.browsiegeBest);
   });
@@ -75,6 +79,7 @@ function framed(f: FrameConfig, mod: ModDef | null): OwnPage {
       tell({ browsiege: 'result', ...run });
       return before;
     },
+    earn: (n) => tell({ browsiege: 'coins', n }),
     modFailed: (text) => tell({ browsiege: 'error', text, fatal: false }),
   };
 }

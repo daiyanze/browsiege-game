@@ -2,11 +2,14 @@
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import TEAM from 'virtual:team';
+import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { CAST, COOL, FIRST, HAUL, HZ, LEVELS, PLANS, ROUND, SIDES, SKILLS, WINS, isTool, mayTake, type HeroId, type Item, type Mode, type Sides, type Skill, type Trick } from './data';
-import { Stage, TEAMS, icon } from './render';
+import { C, Stage, TEAMS, icon } from './render';
 import { Sim, idle, type Input } from './sim';
 import { sound } from './sound';
 import { T, clock } from './words';
+import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -32,6 +35,9 @@ let level = whole(last.level, 0, LEVELS.length - 1, 0);
 let skill: Skill = SKILLS.includes(last.skill as Skill) ? (last.skill as Skill) : '';
 /** Tips are for the first few games. */
 let played = whole(last.played, 0, 1e6, 0);
+const pay = new Pay(), drops = new Drops($('stage'), () => { const p = sim.s.people[ME]; return p.out ? null : place(p.x, p.y - 0.6); });
+/** A place in fields. */
+const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x * C, y * C);
 const save = () => keep('bubbles', { hero, game, sides, map, level, skill, played });
 
 // ---- what the player does ------------------------------------------------------------------------------
@@ -103,6 +109,8 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
   sim = new Sim({ seed, mode: game, sides: game === 'haul' && sides === 'solo' ? 'four' : sides, map, level, hero, skill });
+  pay.begin(EFFORTS[level]);
+  drops.clear();
   document.body.classList.toggle('solo', sim.teams > 2);
   document.body.classList.toggle('haul', game === 'haul');
   faces();
@@ -173,6 +181,7 @@ function faces(): void {
   }
 }
 function finish(): void {
+  scored({ g: 'bubbles', r: sim.s.won < 0 ? 'draw' : sim.s.won === sim.s.people[ME].team ? 'won' : 'lost', ...(sim.teams > 2 ? {} : { u: 'score' as const, n: (game === 'haul' ? sim.s.goods : sim.s.wins).slice(0, 2) }), s: sim.s.tick / HZ, h: hero });
   const { won, people, wins, goods } = sim.s;
   const mine = won === people[ME].team;
   const winner = people.find((p) => p.team === won);
@@ -185,6 +194,8 @@ function finish(): void {
     li.style.setProperty('--c', TEAMS[p.team]);
     return li;
   }));
+  pay.prize(value.prize(sim.s, ME));
+  pay.show($('story'));
   sound.play(mine ? 'won' : 'lost');
   played++;
   save();
@@ -297,6 +308,8 @@ function frame(dt: number): void {
     stage.events(sim, ME);
     tell();
     if (sim.events.some((e) => e.e === 'freed' && e.id === ME)) helped = 1.4;
+    drops.owed += pay.made(value.made(sim.s, ME));
+    if (drops.owed) { const e = sim.events.find((v) => (v.e === 'hung' && v.by === ME) || v.e === 'freed' || v.e === 'score'); drops.fall(e && 'x' in e ? place(e.x, e.y) : place(sim.s.people[ME].x, sim.s.people[ME].y)); }
   });
   if (endIn > 0 && mode === 'play' && (endIn -= dt) <= 0) return finish();
   if (mode === 'play') hud(dt);

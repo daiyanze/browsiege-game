@@ -1,0 +1,936 @@
+// The lobby: a title, a hall one walks through as an animal, and every game on pages one leafs through. The page stays
+// open all the time and a game opens in a frame on top, so going from one to the next never leaves it. That is what
+// keeps a room of friends together.
+import { CAST, GAMES, MEET as BUILT, MODS } from 'virtual:cast';
+import { Keys, Nudges, Pad, Thumbs, ahead } from '../../shared/engine';
+import { coins, cookies } from '../../shared/content/coins';
+import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
+import { Bank, COOKIE_SVG } from './bank';
+import { Board, boardPicture } from './board';
+import { Company, type Self } from './company';
+import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
+import { D, W, push, type Chair, type Place } from './hall/plan';
+import { HallMap } from './map';
+import { DRINKS, Drinks, picture } from './drinks';
+import { Closet } from './closet';
+import { controlsOf, howOf, known } from './facts';
+import { collect, putOn, stuff, toolOf, useUp, wearOf, FIRST, type Tool } from './goods';
+import { nameOf, say as words } from './goods-words';
+import { choose, gamesOf } from './heroes';
+import { Luck, called } from './luck';
+import { Shop } from './shop';
+import { dress as dressed, icon, type Outfit } from './wear/dress';
+import { randomName } from './names';
+import { Pages, fit } from './pages';
+import { DOES, KEYS, PADS, capOf, prefs, save, tidyName, type Does, type PadDoes } from './prefs';
+import { Settings } from './settings';
+import { band, music, play as sing, rests, volumes } from './sound';
+import { LANGS, WORDS, type Key } from './words';
+
+/** Where friends find each other. A test can name another place. */
+const MEET = String((window as { lobbyMeet?: string }).lobbyMeet ?? BUILT);
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const root = document.documentElement, all$ = <T extends HTMLElement = HTMLElement>(s: string, from: ParentNode = document) => Array.from(from.querySelectorAll<T>(s));
+const KINDS = ['all', 'versus', 'adventure', 'table'] as const;
+type Kind = (typeof KINDS)[number];
+/** What opens in the frame: a game, or the popup tide with a mod. */
+interface Game { id: string; page: string; name: string; paint: string; ink: string; cover: string }
+const t = () => WORDS[prefs.lang];
+const put = (text: string, what: Record<string, string | number>): string => text.replace(/\{(\w+)\}/g, (all, k) => String(what[k] ?? all));
+/** Shows somebody, from the sheet of all of them: 0 from the front, 3 from the side. */
+const portrait = (e: HTMLElement, id: string, col = 0): void => { e.classList.remove('own'); e.style.backgroundPosition = `${(col / 8) * 100}% ${(CAST[id].row / (Object.keys(CAST).length - 1)) * 100}%`; };
+/** The sheet of all animals. Until it is there, one is shown without what one wears. */
+const sheet = new Image();
+sheet.src = 'art/cast.webp';
+let ownKey = '';
+/** Oneself, with what one has on, or is only trying on. */
+function mine(e: HTMLElement, col = 0): void {
+  portrait(e, prefs.hero, col);
+  if (!sheet.complete || !sheet.naturalWidth) return;
+  const on = closet.on, key = JSON.stringify([prefs.hero, on]);
+  if (key !== ownKey) { ownKey = key; root.style.setProperty('--own', `url(${dressed(sheet, CAST[prefs.hero].row, prefs.hero, on).toDataURL()})`); }
+  e.classList.add('own'); e.style.backgroundPosition = `${(col / 8) * 100}% 0`;
+}
+/** One picture of oneself with just this on. What is worn behind is seen from behind. */
+function alone(on: Outfit, col = 0): HTMLCanvasElement {
+  const c = document.createElement('canvas'); c.width = 58; c.height = 68; c.className = 'pix';
+  if (sheet.naturalWidth) c.getContext('2d')!.drawImage(dressed(sheet, CAST[prefs.hero].row, prefs.hero, on, col), -col * 58, 0);
+  return c;
+}
+let toasted = 0;
+function toast(text: string): void { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toasted); toasted = window.setTimeout(() => { $('toast').hidden = true; }, 3200); }
+
+// ---- where one is ---------------------------------------------------------------------------------
+type Screen = 'title' | 'modes' | 'party' | 'hallway' | 'shelf' | 'bye';
+let now: Screen = 'title';
+const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'facts'] as const;
+type Over = (typeof OVERS)[number];
+/** What lies on top of it, the last one highest. */
+let over: Over[] = [];
+let game: Game | null = null;
+/** Where one was before the list. */
+let came: 'title' | 'hallway' = 'title';
+/** Where the focus goes when what is on top closes. */
+const before: (HTMLElement | null)[] = [];
+const top = (): HTMLElement => (game ? $('wait') : $(over[over.length - 1] ?? now));
+const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.length;
+function layers(): void {
+  for (const s of all$('.screen')) { s.hidden = s.id !== now; s.inert = !!game || over.length > 0; }
+  for (const o of OVERS) { $(o).hidden = !over.includes(o); $(o).inert = !!game || over[over.length - 1] !== o; }
+  if (!over.includes('facts')) reel('');
+  document.body.classList.toggle('pops', over.some((o) => THIN.includes(o)));
+  $('view').hidden = now === 'shelf' || now === 'bye';
+  document.body.classList.toggle('in', !!game);
+  if (hall) hall.tour = now !== 'hallway';
+  music(!game && now !== 'bye');
+  keys.clear(); thumbs.clear(); pad.clear(); nudges.clear();
+  hint();
+  // It was given up for a game.
+  if (!hall && !broken && !game && !$('view').hidden) void build();
+}
+function go(to: Screen): void {
+  now = to; over = []; before.length = 0;
+  layers();
+  if (to === 'hallway') { hall?.halt(); drawn = 0; sign(true); (document.activeElement as HTMLElement | null)?.blur(); return; }
+  const first = $(to).querySelector<HTMLElement>('[data-first]');
+  first?.focus({ preventScroll: true });
+}
+function lay(what: Over): void {
+  if (over.includes(what)) return;
+  before.push(document.activeElement as HTMLElement | null);
+  over.push(what);
+  layers();
+}
+function lift(): void {
+  if (over.pop() === 'cast') closet.drop();
+  glass();
+  layers();
+  const to = before.pop();
+  if (over.length || now !== 'hallway') to?.focus({ preventScroll: true }); else sign(true);
+}
+/** One step back, for Escape and for the button of the gamepad that says no. */
+function back(): void {
+  sing('back');
+  if (game) return close();
+  if (over[over.length - 1] === 'board' && board.back()) return;
+  if (over.length) return lift();
+  if (now === 'hallway') return settings();
+  if (now === 'title') return $('quit').focus();
+  if (now === 'party') { if (!busy) { go('modes'); $('multi').focus(); } return; }
+  if (now === 'shelf' && came === 'hallway') return go('hallway');
+  const from = now;
+  leaveAll();
+  go('title');
+  if (from === 'shelf') $(shelf === 'mods' ? 'mods' : 'all').focus();
+}
+for (const b of all$('.back')) b.onclick = back;
+/** The rows of buttons at the bottom go by pointer. With keys and with a gamepad one presses what they show. */
+const ASIDE = '.does .aside, .turns, .home';
+
+// ---- the title ------------------------------------------------------------------------------------
+const items = all$('#menu button');
+/** The animal stands on what is chosen. */
+function stand(b: HTMLElement): void { for (const i of items) i.classList.toggle('under', i === b); $('stood').style.translate = `0 ${b.offsetTop + b.offsetHeight - 66}px`; }
+for (const b of items) { b.onfocus = () => stand(b); b.onpointerenter = (e) => { if (e.pointerType === 'mouse' && now === 'title' && document.activeElement !== b) b.focus({ preventScroll: true }); }; }
+new ResizeObserver(() => stand(items.find((b) => b.classList.contains('under')) ?? items[0])).observe($('menu'));
+$('enter').onclick = () => go('modes');
+$('all').onclick = () => { came = 'title'; list('games'); };
+$('mods').onclick = () => { came = 'title'; list('mods'); };
+$('scores').onclick = () => tally();
+$('settings').onclick = () => settings();
+$('quit').onclick = () => {
+  leaveAll();
+  go('bye');
+  // Only a window that a program has opened can be closed by it, such as that of an app.
+  window.close();
+};
+$('anew').onclick = () => go('title');
+
+// ---- one's name, colour and animal ----------------------------------------------------------------
+/** These are in several places, and each shows what was changed in another. */
+const fresh = new Map<Element, () => void>();
+const tintNow = (): number => company?.all.find((m) => m.id === company!.me)?.tint ?? prefs.tint;
+const self = (): Self => ({ name: prefs.name, hero: prefs.hero, tint: prefs.tint, in: GAMES.some((g) => g.id === game?.id) ? game!.id : '', cup: (hall ?? kept)?.cup ?? 0, on: stuff().on, has: [...fx.keys()] });
+function changed(): void { save(); company?.be(self()); looks(); }
+function nameField(box: HTMLElement): HTMLElement {
+  const n = document.createElement('i'), input = document.createElement('input'), dice = document.createElement('button');
+  box.classList.add('name');
+  input.type = 'text'; input.maxLength = 24; input.autocomplete = 'off'; input.spellcheck = false; input.enterKeyHint = 'done';
+  dice.className = 'icon';
+  dice.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="3.4"/></svg>';
+  input.oninput = (e) => { if ((e as InputEvent).isComposing) return; prefs.name = tidyName(input.value).trim() || prefs.name; if (input.value !== tidyName(input.value)) input.value = tidyName(input.value); changed(); };
+  input.addEventListener('compositionend', () => input.dispatchEvent(new InputEvent('input')));
+  input.onblur = () => { input.value = prefs.name; };
+  input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) input.blur(); };
+  dice.onclick = () => { prefs.name = randomName(prefs.lang, prefs.name); input.value = prefs.name; sing('tick'); changed(); };
+  const show = (): void => { n.textContent = `P${(company?.me ?? 0) + 1}`; if (document.activeElement !== input) input.value = prefs.name; input.setAttribute('aria-label', t().name); dice.setAttribute('aria-label', t().dice); dice.title = t().dice; };
+  box.append(n, input, dice);
+  fresh.set(box, show); show();
+  return box;
+}
+function tintRow(box: HTMLElement): HTMLElement {
+  box.classList.add('tints');
+  const all = TINTS.map((c, i) => { const b = document.createElement('button'); b.style.setProperty('--c', c); b.dataset.tint = String(i); b.onclick = () => { prefs.tint = i; sing('pick'); changed(); if (tintNow() !== i) toast(put(t().taken, { n: t()[`tint_${tintNow() as 0}`] })); }; box.append(b); return b; });
+  const show = (): void => all.forEach((b, i) => { b.setAttribute('aria-pressed', String(i === tintNow())); b.setAttribute('aria-label', t()[`tint_${i as 0}`]); });
+  fresh.set(box, show); show();
+  return box;
+}
+function beast(): HTMLElement {
+  const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span');
+  b.className = 'plate beast'; i.className = 'who'; b.append(i, s); b.id = 'beast';
+  b.onclick = () => dress();
+  const show = (): void => { mine(i); s.textContent = CAST[prefs.hero].name[prefs.lang]; b.setAttribute('aria-label', `${t().beast}: ${s.textContent}. ${t().change}`); };
+  fresh.set(b, show); show();
+  return b;
+}
+/** Everything that shows who one is. */
+function looks(): void {
+  root.style.setProperty('--tint', TINTS[tintNow()]);
+  for (const [e, f] of fresh) if (e.isConnected) f(); else fresh.delete(e);
+  for (const e of all$('.mine-face')) mine(e);
+  mine($('myface')); mine($('stood'), 3); mine(me, 3);
+  $('self').querySelector('b')!.textContent = prefs.name;
+  purse();
+  for (const f of faces) f.setAttribute('aria-pressed', String(f.dataset.hero === prefs.hero));
+  hall?.become(CAST[prefs.hero].row, stuff().on);
+  if (hall) hall.tint = tintNow();
+  tags();
+}
+
+// The animals to choose from.
+const faces = Object.keys(CAST).map((id) => {
+  const b = document.createElement('button'), img = document.createElement('i'), name = document.createElement('span');
+  img.className = 'who'; portrait(img, id);
+  b.dataset.hero = id;
+  b.append(img, name);
+  b.onclick = () => { prefs.hero = id; choose(id); sing('pick'); changed(); tell(); };
+  const tell = (): void => { const n = gamesOf(id).length; $('takes').textContent = `${CAST[id].name[prefs.lang]}: ${n ? put(t().takes, { n }) : t().only}`; };
+  b.onfocus = tell; b.onpointerenter = tell;
+  $('list').append(b);
+  return b;
+});
+const zoo = new Pages($('cast'), () => (closet.tab === 'who' ? { min: innerHeight < 480 ? 74 : 78, max: 124, tall: 0, foot: innerHeight < 480 ? 84 : 106, gap: 4 } : innerHeight < 480 ? { min: 84, max: 130, tall: 0, foot: 104, gap: 4 } : { min: 98, max: 180, tall: 0, foot: innerWidth < 760 ? 124 : 158, gap: 8 }), (byHand) => { if (byHand) { sing('move'); land(zoo); } });
+const closet = new Closet({
+  say: toast, sing,
+  hang(tiles) {
+    for (const f of faces) f.hidden = !!tiles;
+    zoo.set(tiles ?? faces);
+    const b = tiles ? closet.first : faces.find((f) => f.dataset.hero === prefs.hero);
+    if (!b) return;
+    zoo.show(b);
+    if (over.includes('cast')) b.focus({ preventScroll: true });
+  },
+  looks(kept) { if (kept) company?.be(self()); looks(); },
+  alone: (on, slot) => (slot === 'pal' ? palOf(on.pal) : alone(on, slot === 'back' ? 6 : 0)),
+});
+const palOf = (id?: string): HTMLCanvasElement => { if (id) { const c = icon(id); c.className = 'pix'; return c; } return alone({}); };
+/** In the mirror one turns around, to see every side. */
+let turned = 0;
+setInterval(() => { if (!over.includes('cast') || prefs.calm || document.hidden) return; turned = (turned + 1) % 4; mine(document.querySelector('#cast .mine-face')!, [0, 3, 6, 3][turned]); }, 1100);
+function dress(): void {
+  lay('cast'); turned = 0;
+  closet.go(closet.tab);
+}
+$('shut').onclick = () => { sing('back'); lift(); };
+$('self').onclick = () => { sing('pick'); money(); };
+
+// ---- the settings ---------------------------------------------------------------------------------
+const pad = new Pad({}, () => true, () => { document.body.classList.toggle('pads', pad.active); hint(); if (over.includes('set')) set.show(); });
+const nudges = new Nudges(pad);
+const KIN: Record<string, () => void> = {
+  lang: () => { show(); void said().then((w) => hall?.say(w)); },
+  music: () => volumes(prefs.sound, prefs.music), sound: () => { volumes(prefs.sound, prefs.music); sing('pick'); },
+  look: () => hall?.tune(tuned()), zoom: () => hall?.tune(tuned()), calm: () => hall?.tune(tuned()),
+  shadows: () => hall?.tune(tuned()), fps: () => { $('fps').hidden = !prefs.fps; }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
+};
+const set = new Settings(pad, {
+  changed(what) { if (what === 'all') { for (const k of ['music', 'keys', 'pads', 'look', 'tags', 'map', 'fps']) KIN[k](); looks(); } else KIN[what]?.(); hint(); },
+  name: () => nameField(document.createElement('span')), tints: () => tintRow(document.createElement('span')), beast, say: toast,
+});
+function settings(): void {
+  // What the rows were made of last time is not needed any more.
+  lay('set');
+  for (const id of ['setList', 'setTitle']) $(id).hidden = now !== 'hallway';
+  set.open(set.tab);
+}
+$('cog').onclick = settings;
+$('done').onclick = () => { sing('back'); lift(); };
+$('setTitle').onclick = () => { leaveAll(); go('title'); };
+$('setList').onclick = () => { came = 'hallway'; list('games'); };
+document.addEventListener('fullscreenchange', () => { if (over.includes('set')) set.show(); });
+const tuned = (): Tune => ({ sharp: prefs.look === 'high' ? 1 : prefs.look === 'low' ? 0.55 : 0, shadows: prefs.shadows, zoom: { near: 0.78, mid: 1, far: 1.28 }[prefs.zoom], calm: prefs.calm });
+
+// ---- the exchange, and how many coins there are -----------------------------------------------------
+$('bytes').innerHTML = `<span>${COIN_SVG}<i></i></span><span>${COOKIE_SVG}<i></i></span>`;
+const bank = new Bank({ say: toast, sing, shown: () => purse() });
+/** Next to one's face. */
+function purse(): void {
+  const all = [coins(), cookies()], text = COIN_WORDS[prefs.lang].owned(all[0], all[1]);
+  all$('#bytes i').forEach((e, i) => { e.textContent = new Intl.NumberFormat(LANGS[prefs.lang][0], all[i] < 1e6 ? {} : { notation: 'compact', maximumFractionDigits: 1 }).format(all[i]); });
+  $('self').setAttribute('aria-label', `${prefs.name}. ${text}. ${t().trade}`); $('self').title = text;
+}
+function money(): void { lay('bank'); bank.open(); }
+
+// ---- the scoreboard -------------------------------------------------------------------------------
+const board = new Board({ portrait, knows: (id) => id in CAST, turned: (byHand) => { if (byHand) { sing('move'); land(board.pages); } } });
+$('boardShut').onclick = () => { sing('back'); lift(); };
+function tally(): void { lay('board'); board.open(); }
+/** After a game, or when another tab was in front. */
+function scored(): void { hall?.score(boardPicture()); if (over.includes('board')) board.show(); }
+
+// ---- the bar --------------------------------------------------------------------------------------
+/** How long the last drink still lasts. */
+let quick = 0;
+/** The gadgets that are still at work, and for how many seconds. */
+const fx = new Map<Tool, number>();
+function boost(): void { if (!hall) return; hall.fast = Math.min(2, (quick > 0 ? sped : 1) * (fx.has('board') ? 1.5 : 1)); hall.has = [...fx.keys()]; }
+/** How much faster the last drink makes. */
+let sped = 1;
+const shop = new Shop({ say: toast, sing, land, looks() { company?.be(self()); looks(); }, alone: (on, slot) => (slot === 'pal' ? palOf(on.pal) : alone(on, slot === 'back' ? 6 : 0)) });
+$('shopShut').onclick = () => { sing('back'); lift(); };
+/** Uses the gadget at hand. */
+function gadget(): void {
+  const id = stuff().held, t = toolOf(id);
+  if (!hall) return;
+  if (!t || !useUp(id)) { sing('back'); return toast(words('noTool')); }
+  sing(id === 'confetti' ? 'pop' : id === 'rocket' ? 'rocket' : 'win');
+  if (prefs.buzz) navigator.vibrate?.(30);
+  if (!t.secs) { hall.burst(-1, id as 'confetti'); company?.show(id); return glass(); }
+  if (id === 'big') fx.delete('small'); if (id === 'small') fx.delete('big');
+  fx.set(t.id, t.secs); boost(); company?.be(self()); glass();
+}
+$('gadget').onclick = () => { gadget(); (document.activeElement as HTMLElement | null)?.blur(); };
+
+// ---- the prize wheel ------------------------------------------------------------------------------
+const luck = new Luck({ sing, wearing: (id) => { const w = wearOf(id)!; return w.slot === 'pal' ? palOf(id) : alone({ [w.slot]: id }, w.slot === 'back' ? 6 : 0); },
+  putOn(id) { putOn(wearOf(id)!.slot, id); company?.be(self()); looks(); },
+  won(w) { company?.show(w.kind === 'jackpot' ? 'jackpot' : w.kind === 'wear' && w.id ? w.id : w.instead ? 'coins' : w.kind, w.n); if (w.kind === 'jackpot') luckily = true; else if (!over.includes('luck')) toast(called(w.instead ? 'coins' : w.kind, w.n, w.id)); } });
+/** Whoever has won the big one steps back into the hall under a rain of paper. */
+let luckily = false;
+$('luckShut').onclick = () => { sing('back'); lift(); };
+/** The tickets that are due, and says so. */
+function due(): void {
+  const c = collect(), said = [...(c.first ? [words('first', { n: FIRST })] : []), ...(c.day ? [words('daily')] : []), ...(c.rounds ? [words('earned', { n: c.rounds })] : [])];
+  if (said.length) { toast(said.join(' ')); if (!c.first) sing('come'); }
+}
+const drinks = new Drinks({ say: toast, sing, has: () => hall?.cup ?? 0, got(n) { if (hall) hall.cup = n; company?.be(self()); lift(); toast(t().served); glass(); } });
+$('drinksShut').onclick = () => { sing('back'); lift(); };
+/** The button for what is in one's hand, and how much longer one is fast. */
+function glass(): void {
+  const { held, bag } = stuff(), g = $('gadget');
+  g.hidden = !held;
+  if (held) { if (g.dataset.id !== held) { const c = icon(held); c.className = 'pix'; g.dataset.id = held; g.firstElementChild!.replaceWith(c); } g.querySelector('b')!.textContent = `×${bag[held]}`; g.setAttribute('aria-label', `${t().do_bag}: ${nameOf(held)} ×${bag[held]}`); g.title = nameOf(held); }
+  const list = [...fx];
+  $('works').hidden = !list.length;
+  if ($('works').children.length !== list.length || list.some(([id], i) => ($('works').children[i] as HTMLElement).dataset.id !== id)) $('works').replaceChildren(...list.map(([id]) => { const d = document.createElement('div'), c = icon(id); d.dataset.id = id; d.title = nameOf(id); c.className = 'pix'; d.append(c, document.createElement('span')); return d; }));
+  list.forEach(([, secs], i) => { $('works').children[i].lastChild!.textContent = String(Math.ceil(secs)); });
+  const n = (hall ?? kept)?.cup ?? 0, left = Math.ceil(quick), e = $('glass');
+  e.hidden = !n && !left;
+  $('gulp').hidden = !n; $('quick').hidden = !left;
+  if (n) e.querySelector('img')!.src = picture(n);
+  $('quick').querySelector('span')!.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+function drink(): void {
+  if (!hall?.cup) return;
+  const d = DRINKS[hall.cup - 1];
+  hall.drink(); quick = d.secs; sped = d.fast; boost();
+  if (prefs.buzz) navigator.vibrate?.(30);
+  sing('win'); company?.be(self()); glass();
+}
+$('gulp').onclick = () => { drink(); (document.activeElement as HTMLElement | null)?.blur(); };
+$('bankShut').onclick = () => { sing('back'); lift(); };
+// Whatever a browser does not tell, such as after it was put aside.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { bank.show(); scored(); if (now === 'hallway' && !game) due(); } });
+
+// ---- alone or together ----------------------------------------------------------------------------
+let company: Company | null = null, busy = false;
+nameField(document.querySelector('#modes .name')!); tintRow(document.querySelector('#modes .tints')!);
+nameField(document.querySelector('#cast .name')!); tintRow(document.querySelector('#cast .tints')!);
+const crowd = (box: Element, who: string[]): void => { box.replaceChildren(...who.map((id) => { const i = document.createElement('i'); i.className = 'who'; if (id === prefs.hero) mine(i); else portrait(i, id); return i; })); };
+$('solo').onclick = () => { leaveAll(); enter(); };
+$('multi').onclick = () => { go('party'); typed = ''; code(); say(MEET ? '' : t().tabsOnly); };
+const say = (text: string): void => { $('partySay').textContent = text; };
+let typed = '';
+const code = (): void => all$('#code i').forEach((e, i) => { e.textContent = typed[i] ?? ''; e.classList.toggle('at', i === typed.length); });
+$('code').querySelector('button')!.onclick = () => type('⌫');
+for (const c of 'BCDFGHJKMNPQRSTVWXZ23456789') { const b = document.createElement('button'); b.textContent = c; b.onclick = () => type(c); $('pads').append(b); }
+function type(c: string): void {
+  if (busy) return;
+  sing('tick');
+  typed = c === '⌫' ? typed.slice(0, -1) : (typed + c).slice(0, 4);
+  code();
+  if (typed.length === 4) void meetUp(typed);
+}
+$('host').onclick = () => void meetUp('');
+/** Opens a room, or goes into the one with this code. */
+async function meetUp(to: string): Promise<void> {
+  if (busy) return;
+  busy = true;
+  say(to ? t().joining : t().opening);
+  let last = new Map<number, string>();
+  try {
+    const with_ = { mates() {
+      if (!company) return;
+      const names = new Map(company.all.filter((m) => m.id !== company!.me).map((m) => [m.id, m.name]));
+      for (const [id, name] of names) if (!last.has(id)) { sing('come'); toast(put(t().came, { name: `P${id + 1} ${name}` })); }
+      for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
+      last = names;
+      looks();
+    }, at: (id: number, p: { x: number; z: number; y: number; way: number; moves: boolean }) => { spots.set(id, p); hall?.place(id, p.x, p.z, p.way, p.moves, p.y); }, did(id: number, what: string, n: number) {
+      if (what === 'confetti' || what === 'rocket') { hall?.burst(id, what); if (strolls()) sing(what === 'rocket' ? 'rocket' : 'pop', 0.6); return; }
+      const m = company?.all.find((o) => o.id === id);
+      if (m && !game) toast(words('friend', { name: `P${id + 1} ${m.name}`, what: wearOf(what) ? nameOf(what) : called(what, n) }));
+      if (what === 'jackpot') hall?.burst(id, 'confetti');
+    }, ended() { company = null; looks(); toast(t().hostLeft); } };
+    company = to ? await Company.join(MEET, to, self(), with_) : await Company.open(MEET, self(), with_);
+    last = new Map(company.all.filter((m) => m.id !== company!.me).map((m) => [m.id, m.name]));
+    busy = false;
+    enter();
+  } catch (e) { const why = Company.why(e); say(why === 'solo' || why === 'game' ? t().offline : t()[why]); typed = ''; code(); busy = false; sing('back'); }
+}
+function leaveAll(): void { company?.leave(); company = null; looks(); }
+addEventListener('pagehide', () => { if (company) leaveAll(); });
+
+/** Where the others said last that they are. The hall forgets it while a game has the machine to itself. */
+const spots = new Map<number, { x: number; z: number; y: number; way: number; moves: boolean }>();
+/** The names over the heads, the number and the colour of everybody. */
+const heads = new Map<number, HTMLElement>();
+function tags(): void {
+  const mates = company ? company.all : [{ ...self(), id: 0, tint: prefs.tint, away: false }], here = new Set<number>(), mine = company?.me ?? 0;
+  for (const m of mates) {
+    const id = m.id === mine ? -1 : m.id;
+    here.add(id);
+    let e = heads.get(id);
+    if (!e) { e = document.createElement('span'); e.append(document.createElement('b'), document.createElement('i')); (e.lastChild as HTMLElement).style.fontStyle = 'normal'; $('heads').append(e); heads.set(id, e); }
+    const g = GAMES.find((o) => o.id === m.in);
+    e.style.setProperty('--c', TINTS[m.tint]);
+    e.firstChild!.textContent = `P${m.id + 1}`;
+    e.lastChild!.textContent = m.name + (g && id >= 0 ? ` (${put(t().playing, { game: g.name[prefs.lang] })})` : '');
+    e.classList.toggle('away', m.away);
+    if (id >= 0) hall?.friend(id, CAST[m.hero].row, m.tint, m.away, m.cup, m.on, m.has);
+  }
+  for (const [id, e] of heads) if (!here.has(id)) { e.remove(); heads.delete(id); spots.delete(id); hall?.unfriend(id); }
+  $('heads').hidden = !prefs.tags;
+  $('room').hidden = !company;
+  if (company) { $('room').querySelector('b')!.textContent = company.code; $('room').querySelector('span')!.textContent = put(t().people, { n: mates.length }); $('room').setAttribute('aria-label', `${t().room} ${company.code}`); }
+}
+
+// ---- all games, and the mods ----------------------------------------------------------------------
+interface Tile { id: string; kind: string; e: HTMLElement; name(): string; line(): string; cover(): string; act(): string; run(): void }
+const main = $('games'), me = document.createElement('i');
+me.className = 'who';
+function tile(id: string, paint: string, ink: string, href = ''): HTMLElement {
+  const e = document.createElement(href ? 'a' : 'button'), img = new Image(640, 386);
+  e.id = `go-${id}`; if (href) (e as HTMLAnchorElement).href = href;
+  e.style.setProperty('--p', paint); e.style.setProperty('--i', ink);
+  img.alt = ''; img.draggable = false; img.loading = 'lazy';
+  e.append(img, document.createElement('b'));
+  main.append(e);
+  return e;
+}
+const art = (id: string): string => `art/${id}-${prefs.lang}.webp`;
+const games: Tile[] = GAMES.map((g) => ({ id: g.id, kind: g.kind, e: tile(g.id, g.paint, g.ink, `#${g.id}`), name: () => g.name[prefs.lang], line: () => g.line[prefs.lang], cover: () => art(g.id), act: () => t().play, run: () => { location.hash = g.id; } }));
+const cityAt = (): string => `https://daiyanze.github.io/browsiege/${prefs.lang === 'zh' ? '' : `${prefs.lang}/`}games.html#city`;
+const outside = (href: string): void => { window.open(href, '_blank', 'noopener'); };
+games.push({ id: 'city', kind: 'out', e: tile('city', '#16264a', '#fff', cityAt()), name: () => t().city, line: () => t().cityLine, cover: () => art('city'), act: () => t().visit, run: () => outside(cityAt()) });
+const PAINTS = ['#93424a', '#2f7de1', '#8a5bd0', '#2f9e77'];
+const mods: Tile[] = [{ id: 'plain', name: null, about: null }, ...MODS].map((m, i) => ({ id: `mod-${m.id}`, kind: 'mod', e: tile(`mod-${m.id}`, PAINTS[i % PAINTS.length], '#fff', `#mod-${m.id}`), name: () => m.name?.[prefs.lang] ?? t().modPlain, line: () => m.about?.[prefs.lang] ?? t().modPlainLine, cover: () => `art/mod-${m.id}.jpg`, act: () => t().play, run: () => { location.hash = `mod-${m.id}`; } }));
+let shelf: 'games' | 'mods' = 'games', kind: Kind = 'all', under: Tile = games[0];
+const tiles = [...games, ...mods];
+const book = new Pages($('shelf'), () => (innerHeight < 480 ? { min: 150, max: 260, tall: 0.603, foot: 0, gap: 14 } : innerWidth < 760 ? { min: 136, max: 340, tall: 0.603, foot: 0, gap: 14 } : { min: 230, max: 430, tall: 0.603, foot: 0, gap: 26 }), (byHand) => {
+  if (byHand) sing('move');
+  if (byHand || !book.shown.includes(under.e)) land(book);
+});
+/** After a page is turned: what was in the same corner of the page before. */
+function land(p: Pages, side = 0): void {
+  const all = p.shown, was = document.activeElement, old = p.has(was) ? was as HTMLElement : null;
+  if (!all.length) return;
+  const to = side < 0 ? all[Math.min(all.length, p.cols) - 1] : all[0];
+  if (p === book) choosing(tiles.find((x) => x.e === to)!);
+  // Whoever leafs with a button stays on it.
+  if (old || was === document.body) to.focus({ preventScroll: true });
+}
+/** The tile that one is at: the animal stands on it, and its picture fills the room behind. */
+function choosing(x: Tile): void {
+  under = x;
+  for (const o of tiles) o.e.classList.toggle('under', o === x);
+  x.e.append(me);
+  for (const e of all$<HTMLImageElement>('.haze')) { const src = x.cover(); if (e.getAttribute('src') !== src) e.src = src; }
+  for (const id of ['start', 'factGo']) $(id).querySelector('span')!.textContent = x.act();
+}
+for (const x of tiles) {
+  x.e.onfocus = () => { if (under !== x) { choosing(x); sing('move', 0.6); } };
+  x.e.onpointerenter = (e) => { if (e.pointerType === 'mouse' && under !== x) choosing(x); };
+  // A finger first gets to read what it is.
+  let finger = false;
+  x.e.onpointerdown = (e) => { finger = e.pointerType !== 'mouse'; };
+  x.e.onclick = (e) => { e.preventDefault(); if (under !== x) choosing(x); sing('pick'); if (e.detail && (finger || touch.matches)) return about(); x.run(); };
+}
+$('start').onclick = () => { sing('pick'); under.run(); };
+$('about').onclick = () => { sing('pick'); about(); };
+$('factGo').onclick = () => { sing('pick'); const x = under; lift(); x.run(); };
+
+/** Everything about the game one is at: a film of it, how it goes and with what one plays it. */
+function about(): void { lay('facts'); facts(); $('factGo').focus({ preventScroll: true }); }
+function facts(): void {
+  const x = under, id = x.kind === 'mod' ? 'tide' : x.id, by = pad.active ? 'pad' : touch.matches ? 'touch' : 'keys', rows = controlsOf(id, by, pad);
+  $('factName').textContent = x.name(); $('factLine').textContent = x.line(); $('factHow').textContent = howOf(id);
+  $('factBest').textContent = GAMES.some((g) => g.id === x.id) ? board.told(x.id) : '';
+  $('factHead').hidden = !rows.length;
+  $('factKeys').replaceChildren(...rows.map((r) => { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = r.does; for (const w of r.with) { const i = document.createElement(r.plain ? 'span' : 'i'); if (!r.plain) i.className = 'cap'; i.textContent = w; b.append(i); } d.append(a, b); return d; }));
+  reel(id === 'city' ? '' : id, x.cover());
+}
+/** Runs the film of a game, or none, so that nothing goes on behind a game. */
+function reel(id: string, still = ''): void {
+  const v = $<HTMLVideoElement>('reel'), src = id && `film/${id}-${prefs.lang === 'zh' ? 'zh' : 'en'}.mp4`;
+  if (still) v.poster = still;
+  if ((v.getAttribute('src') ?? '') === src) return;
+  if (!src) { v.pause(); v.removeAttribute('src'); v.load(); return; }
+  v.src = src;
+  if (!prefs.calm) void v.play().catch(() => { /* Then its picture stays. */ });
+}
+const tabs = KINDS.map((k) => { const b = document.createElement('button'); b.onclick = () => { sing('move'); sort(k); }; $('kinds').append(b); return b; });
+function sort(k: Kind, at: Tile | null = null): void {
+  kind = k;
+  KINDS.forEach((n, i) => tabs[i].setAttribute('aria-pressed', String(n === k)));
+  const now = shelf === 'mods' ? mods : games.filter((g) => k === 'all' || g.kind === k);
+  for (const x of tiles) x.e.hidden = !now.includes(x);
+  book.set(now.map((x) => x.e));
+  const to = at && now.includes(at) ? at : now[0];
+  book.show(to.e);
+  choosing(to);
+}
+function list(what: 'games' | 'mods', at = ''): void {
+  shelf = what;
+  time();
+  go('shelf');
+  $('shelf').setAttribute('aria-label', what === 'mods' ? t().modTitle : t().list);
+  $('cats').classList.toggle('none', what === 'mods');
+  $('file').hidden = $('guide').hidden = what !== 'mods';
+  hint();
+  sort('all', tiles.find((x) => x.id === (at || (what === 'games' ? hall?.here?.id ?? prefs.last : ''))) ?? null);
+  under.e.focus({ preventScroll: true });
+}
+$('catLess').onclick = () => byKind(-1); $('catMore').onclick = () => byKind(1);
+$('guide').onclick = () => outside(`https://daiyanze.github.io/browsiege/${prefs.lang === 'zh' ? '' : `${prefs.lang}/`}mod-guide.html`);
+const own = $<HTMLInputElement>('own');
+$('file').onclick = () => own.click();
+own.onchange = async () => {
+  const f = own.files?.[0];
+  own.value = '';
+  if (!f) return;
+  (window as unknown as { lobbyMod: object }).lobbyMod = { text: await f.text(), script: f.name.endsWith('.js'), key: `file:${f.name}` };
+  location.hash = 'mod-own';
+};
+
+// ---- a game --------------------------------------------------------------------------------------
+const wait = $('wait');
+let frame: HTMLIFrameElement | null = null, clock = 0;
+/** Whether the step to this game is in the history, so that closing it takes that step back. */
+let stepped = false;
+function wanted(): Game | null {
+  const id = location.hash.slice(1), g = GAMES.find((o) => o.id === id), m = mods.find((o) => o.id === id);
+  if (g) return { id, page: `${id}.html`, name: g.name[prefs.lang], paint: g.paint, ink: g.ink, cover: art(id) };
+  if (m || (id === 'mod-own' && 'lobbyMod' in window)) return { id, page: `mod.html#${id.slice(4)}`, name: m?.name() ?? t().modOwn, paint: '#35203a', ink: '#ffe9c7', cover: `art/${m?.id ?? 'mod-plain'}.jpg` };
+  return null;
+}
+function open(g: Game): void {
+  if (frame) remove();
+  game = g;
+  if (GAMES.some((o) => o.id === g.id)) { prefs.last = g.id; save(); }
+  company?.be(self());
+  wait.querySelector('img')!.src = g.cover;
+  wait.style.background = g.paint; wait.style.color = g.ink;
+  wait.querySelector('b')!.textContent = g.name;
+  $('news').textContent = t().loading;
+  $('again').hidden = true;
+  wait.hidden = false;
+  layers();
+  giveUp();
+  const f = frame = document.createElement('iframe');
+  f.title = g.name;
+  f.allow = 'autoplay; gamepad; fullscreen';
+  f.style.background = g.paint;
+  f.onload = () => {
+    if (f !== frame) return;
+    // A page that is not one of ours, such as the server's own for an error.
+    let ours = false;
+    try { ours = !!f.contentWindow!.lobbyBack; } catch { /* It is not. */ }
+    if (!ours) return sorry();
+    clearTimeout(clock);
+    wait.hidden = true;
+    rests(true);
+    f.focus();
+    f.contentWindow!.focus();
+  };
+  clock = window.setTimeout(sorry, 45000);
+  f.src = `games/${g.page}`;
+  $('stage').append(f);
+  $('out').focus({ preventScroll: true });
+}
+function sorry(): void { clearTimeout(clock); $('news').textContent = t().failed; $('again').hidden = false; $('again').focus(); }
+function remove(): void { clearTimeout(clock); frame?.remove(); frame = null; wake(); }
+function close(): void {
+  const was = game;
+  remove();
+  game = null;
+  wait.hidden = true;
+  if (wanted()) { if (stepped) history.back(); else history.replaceState(null, '', location.pathname + location.search); }
+  stepped = false;
+  company?.be(self());
+  bank.show(); scored();
+  if (now === 'hallway' && was) { due(); if (kept) kept.at = was.id; else hall?.stand(was.id); go('hallway'); return; }
+  // Whoever came by an address with a game in it sees the others next.
+  if (now !== 'shelf') return list(was!.id.startsWith('mod-') ? 'mods' : 'games', was!.id);
+  layers();
+  under.e.focus({ preventScroll: true });
+}
+$('again').onclick = () => game && open(game);
+$('out').onclick = close;
+addEventListener('message', (e) => { if (frame && e.source === frame.contentWindow && (e.data as { lobby?: string } | null)?.lobby === 'back') close(); });
+addEventListener('hashchange', () => {
+  const g = wanted();
+  if (g?.id === game?.id) return;
+  if (g) { stepped = true; return open(g); }
+  // The browser's own step back. A running game pauses first, and the next step leaves it.
+  let free = true;
+  try { free = frame?.contentWindow?.lobbyBack?.() ?? true; } catch { /* It cannot be asked. */ }
+  if (free) close(); else location.hash = game!.id;
+});
+
+// ---- words ---------------------------------------------------------------------------------------
+function show(): void {
+  root.lang = LANGS[prefs.lang][0];
+  document.title = `Browsiege | ${t().title}`;
+  for (const e of all$('[data-t]')) e.textContent = t()[e.dataset.t as Key];
+  for (const e of all$('[data-label]')) e.setAttribute('aria-label', t()[e.dataset.label as Key]);
+  $('view').setAttribute('aria-label', t().title);
+  KINDS.forEach((k, i) => { tabs[i].textContent = t()[k]; });
+  for (const x of tiles) { x.e.querySelector('img')!.src = x.cover(); x.e.querySelector('b')!.textContent = x.name(); }
+  (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
+  for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
+  choosing(under); if (over.includes('facts')) facts();
+  looks(); bank.show(); drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
+  hint();
+  sign(true);
+}
+const touch = matchMedia('(hover: none) and (pointer: coarse)');
+const padFor = (d: PadDoes) => { const b = prefs.pads[d]; return b === 'yes' ? pad.yes : b === 'no' ? pad.no : b; };
+/** The names of the keys, or of the buttons if there is a gamepad in somebody's hands. */
+function hint(): void {
+  const by = pad.active, k = prefs.keys, walk = [k.up, k.left, k.down, k.right].map(capOf);
+  const caps = Object.fromEntries((Object.keys(PADS) as PadDoes[]).map((d) => [d, pad.cap(padFor(d))]));
+  $('keys').textContent = by ? pad.fill(t().menuPad) : touch.matches ? '' : t().menuKeys;
+  $('tip').textContent = !hall && !broken ? `${t().loading}…` : by ? pad.fill(put(t().walkPad, caps)) : touch.matches ? t().walkTouch : put(t().walk, { walk: walk.join(walk.every((c) => c.length === 1) ? '' : ' '), who: capOf(k.who), list: capOf(k.list), jump: capOf(k.jump) });
+  $('mini').hidden = !prefs.map || !hall;
+  if (!$('mini').hidden) small();
+  for (const e of all$('[data-key]')) { const d = e.dataset.key as PadDoes; e.textContent = by ? caps[d] : touch.matches ? '' : capOf(k[d]); }
+  // The rows at the bottom and beside the categories: what is in one's hands. A finger needs none of it.
+  document.body.classList.toggle('finger', !by && touch.matches);
+  for (const [k, key, button] of [['yes', '↵', 'yes'], ['no', 'Esc', 'no'], ['about', 'I', 'west'], ['less', 'Q', 'l1'], ['more', 'E', 'r1']] as const) for (const e of all$(`[data-do=${k}]`)) e.textContent = by ? pad.cap(button) : key;
+  if (over.includes('facts')) facts();
+}
+touch.addEventListener('change', hint);
+
+// ---- keys and the gamepad ------------------------------------------------------------------------
+const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** Goes to the next button in that direction. At the edge of a page it turns. */
+function move(way: [number, number]): void {
+  if (over[over.length - 1] === 'plan') { if (map2.move(way)) { sing('move'); chosen(); } return; }
+  const on = top(), at = document.activeElement as HTMLElement, all = all$('a, button, input:not([type=file])', on).filter((b) => !b.matches(ASIDE) && b.getClientRects().length && !(b as HTMLButtonElement).disabled);
+  const inside = on.contains(at) && at !== on, pages = on === $('shelf') ? book : on === $('cast') ? zoo : on === $('board') ? board.pages : on === $('shop') ? shop.pages : null, tiled = !!pages?.has(at);
+  let to = inside ? ahead(all, at, way) : all.find((b) => 'first' in b.dataset) ?? (pages === book ? under.e : all[0]);
+  // From the head of the scoreboard down to the games, which are not right below it.
+  if (pages === board.pages && way[1] > 0 && at.closest('#board nav')) to = board.pages.shown.find((e) => e instanceof HTMLButtonElement) ?? to;
+  if (pages && tiled && way[0] && !pages.has(to ?? null)) {
+    const n = pages.shown.indexOf(at), row = Math.floor(n / pages.cols);
+    if (pages.turn(way[0], false)) {
+      const row2 = pages.shown.slice(row * pages.cols, (row + 1) * pages.cols), line = row2.length ? row2 : pages.shown.slice(-pages.cols);
+      to = way[0] > 0 ? line[0] : line[line.length - 1];
+    } else return;
+  }
+  if (!to) return;
+  to.focus({ preventScroll: true });
+  if (!pages?.has(to)) sing('move', 0.6);
+}
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const at = document.activeElement as HTMLElement, writes = at instanceof HTMLInputElement;
+  if (game && wait.hidden) return;
+  if (e.key === 'Escape') { if (writes) at.blur(); return back(); }
+  if (at === $('amount')) { const way = WAYS[e.key]; if (way) { e.preventDefault(); if (way[0]) bank.slide(way[0]); else move(way); } return; }
+  if (writes) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move(WAYS[e.key]); } return; }
+  if (strolls()) { // A key that walks takes the focus off a button first.
+    if (e.code !== 'Tab' && at instanceof HTMLButtonElement && e.code !== 'Enter') at.blur();
+    return;
+  }
+  if (now === 'party' && !over.length && !game) { const c = e.key.toUpperCase(); if (e.key === 'Backspace') return type('⌫'); if (c.length === 1 && 'BCDFGHJKMNPQRSTVWXZ23456789'.includes(c)) return type(c); }
+  if (over[over.length - 1] === 'cast' && (e.code === 'KeyQ' || e.code === 'KeyE')) return closet.by(e.code === 'KeyE' ? 1 : -1);
+  if (over[over.length - 1] === 'cast' && e.code === prefs.keys.who) return back();
+  if (over[over.length - 1] === 'shop' && (e.code === 'KeyQ' || e.code === 'KeyE')) return shop.by(e.code === 'KeyE' ? 1 : -1);
+  if (over[over.length - 1] === 'plan' && e.code === prefs.keys.map) return back();
+  if (now === 'shelf' && !over.length && !game) {
+    if (e.code === prefs.keys.who) return dress();
+    if (e.code === 'KeyI') { sing('pick'); return about(); }
+    if (shelf === 'games' && (e.code === 'KeyQ' || e.code === 'KeyE')) return byKind(e.code === 'KeyE' ? 1 : -1);
+  }
+  const pages = game ? null : top() === $('shelf') ? book : top() === $('cast') ? zoo : top() === $('board') ? board.pages : top() === $('shop') ? shop.pages : null;
+  if (pages && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); pages.turn(e.key === 'PageDown' ? 1 : -1); return; }
+  const way = WAYS[e.key];
+  if (!way) return;
+  e.preventDefault();
+  move(way);
+});
+function byKind(by: number): void { sing('move'); sort(KINDS[(KINDS.indexOf(kind) + by + KINDS.length) % KINDS.length]); under.e.focus({ preventScroll: true }); }
+// The buttons all make the same sound. The tiles and the keys have their own.
+document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #slots, #shopList, #aisles, #pads, #code, .name, .tints, #kinds, .turns, .does, .less, .more') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'mini', 'self', 'planShut', 'planGo', 'spin', 'luckShut', 'wearIt', 'shopShut', 'shopBuy', 'shopTake', 'gadget', 'fitDo'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
+
+let then = performance.now(), away = false, asleep = false, pulse = 0;
+/** After a game, or when it could not be loaded. */
+function wake(): void { clearInterval(pulse); rests(false); if (asleep) { asleep = false; then = performance.now(); requestAnimationFrame(step); } }
+const step = (time: number): void => {
+  // A game has every picture to itself. Now and then the others in the room are told that one is still there.
+  if (game && wait.hidden) {
+    away = asleep = true;
+    clearInterval(pulse);
+    if (company) pulse = window.setInterval(() => { if (company && kept) company.walk({ x: kept.me.x, z: kept.me.z, y: kept.me.y, way: kept.me.way, moves: false }); }, 1000);
+    return;
+  }
+  requestAnimationFrame(step);
+  gap = time - then;
+  const dt = Math.min(0.1, gap / 1000);
+  counted(time);
+  then = time;
+  if (company && hall) company.walk({ x: hall.me.x, z: hall.me.z, y: hall.me.y, way: hall.me.way, moves: hall.me.moves && strolls() });
+  pad.read();
+  // The button that closed the game is still down.
+  if (away) { away = false; return; }
+  if (set.waits) return set.read();
+  if (strolls()) return stroll(dt);
+  if (over[over.length - 1] === 'plan' && !game) mapped(dt);
+  if (hall && !game && (over.length ? now === 'hallway' && over.every((o) => THIN.includes(o)) : ['title', 'modes', 'party'].includes(now))) backdrop(dt);
+  if (!pad.active) return;
+  if (pad.pressed(pad.no)) return back();
+  if (pad.pressed(pad.yes)) { const at = document.activeElement as HTMLElement; if (top().contains(at)) return at === $('amount') ? move([0, 1]) : at instanceof HTMLInputElement ? at.select() : at.click(); return move([0, 1]); }
+  if (over[over.length - 1] === 'plan' && pad.pressed(padFor('map'))) return back();
+  if (!game && over[over.length - 1] === 'shop') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by) return shop.by(by); }
+  if (!game && over[over.length - 1] === 'cast') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by) return closet.by(by); }
+  if (!game && over[over.length - 1] === 'set') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by) return set.turn(by); if (pad.pressed('menu')) return back(); }
+  if (!game && !over.length && now === 'shelf') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by && shelf === 'games') return byKind(by); if (pad.pressed('north')) return dress(); if (pad.pressed('west')) { sing('pick'); return about(); } }
+  const way = nudges.read(dt);
+  if (way && document.activeElement === $('amount') && way[0]) bank.slide(way[0]); else if (way) move(way);
+};
+/** Through these one sees the hall, so it goes on. */
+const THIN: Over[] = ['bank', 'drinks', 'shop'];
+/** The hall behind the title. With less motion it hardly needs a picture. */
+let rest = 0;
+function backdrop(dt: number): void { rest += dt; if (prefs.calm && rest < 0.6) return; hall!.draw(Math.min(0.1, rest)); rest = 0; hall!.pace(gap); }
+/** How long the last picture was there, and how many came in the last second. */
+let gap = 0, count = 0, since = 0;
+function counted(time: number): void {
+  count++;
+  if (time - since < 1000) return;
+  if (prefs.fps) $('fps').textContent = `${Math.round((count * 1000) / (time - since))} FPS`;
+  count = 0; since = time;
+}
+
+// ---- the hall one walks through ------------------------------------------------------------------
+type Do = Does | 'menu';
+let view = $<HTMLCanvasElement>('view');
+const ways = $('ways'), signs = $('sign');
+let hall: Hall | null = null, making = false, broken = false, thing: Place | null = null, sat: Chair | null = null, drawn = 0;
+/** What is still true of the hall when it is not there. `at` is where one stands next. */
+let kept: { me: Hall['me']; cup: number; fast: number; at?: string } | null = null;
+/** Another canvas, as one keeps its context for good. */
+function blank(): void { const other = view.cloneNode() as HTMLCanvasElement; hall!.close(); view.replaceWith(other); view = other; }
+/** Gives up the hall with its pictures, which take some hundred megabytes, so that a game has them. `build` makes it again. */
+function giveUp(): void {
+  if (!hall) return;
+  kept = { me: { ...hall.me, moves: false }, cup: hall.cup, fast: hall.fast };
+  blank();
+  hall = thing = sat = null;
+  map2.set({});
+  (window as unknown as { __hall: Hall | null }).__hall = null;
+  document.body.classList.remove('made');
+}
+const map: Record<string, Do> = {};
+/** The keys as they are set. The arrows and Enter always work too. */
+function bind(): void {
+  for (const k of Object.keys(map)) delete map[k];
+  Object.assign(map, { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'play' });
+  for (const d of DOES) map[prefs.keys[d] ?? KEYS[d]] = d;
+}
+bind();
+const keys = new Keys<Do>(map, () => strolls() && !(document.activeElement instanceof HTMLButtonElement));
+const thumbs = new Thumbs<never>(ways, $('stick'), () => {}, 46, 1);
+
+/** What the signs in the hall say, with their pictures. */
+async function said(): Promise<Said> {
+  const now = prefs.lang, w = WORDS[now], out: Said['signs'] = {};
+  const picture = async (id: string): Promise<HTMLImageElement | null> => { const i = new Image(); i.src = `art/${id}-${now}.webp`; try { await i.decode(); return i; } catch { return null; } };
+  await Promise.all(GAMES.map(async (g) => { out[g.id] = { name: g.name[now], paint: g.paint, ink: g.ink, cover: await picture(g.id) }; }));
+  const list = Object.fromEntries(GAMES.map((g) => [g.id, out[g.id]]));
+  return { board: boardPicture(), signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } }, zones: { adventure: w.adventure, versus: w.versus } };
+}
+/** Makes the hall, or makes it `anew`. Without WebGL there is only the list. */
+async function build(anew = false): Promise<void> {
+  if (making || (hall && !anew)) return;
+  making = true;
+  try {
+    const [w] = await Promise.all([said(), sheet.decode(), document.fonts.load('40px Poster', 'A大').catch(() => [])]);
+    // A game was quicker.
+    if (game) { making = false; return; }
+    const was: typeof kept = hall ? { me: hall.me, cup: hall.cup, fast: hall.fast } : kept;
+    if (hall) blank();
+    hall = new Hall(view, sheet, CAST[prefs.hero].row, Object.keys(CAST).sort((a, b) => CAST[a].row - CAST[b].row), w, touch.matches, tuned());
+    marked(w);
+    hall.leapt = (off) => sing(off ? 'jump' : 'land');
+    hall.size(innerWidth, innerHeight);
+    if (was) { Object.assign(hall.me, was.me); hall.cup = was.cup; hall.fast = was.fast; push(hall.me); if (was.at) hall.stand(was.at); } else if (prefs.last && GAMES.some((g) => g.id === prefs.last)) hall.stand(prefs.last);
+    kept = null; boost();
+    hall.tour = now !== 'hallway';
+    document.body.classList.add('made');
+    (window as unknown as { __hall: Hall }).__hall = hall;
+  } catch (e) { console.warn('The hall cannot be shown, so there is only the list.', e); hall = null; broken = true; if (now === 'hallway') nowhere(); }
+  making = false;
+  looks(); hint();
+  for (const [id, p] of spots) hall?.place(id, p.x, p.z, p.way, p.moves, p.y);
+  if (now === 'hallway' && hall) { drawn = 0; sign(true); }
+}
+function nowhere(): void { leaveAll(); came = 'title'; toast(t().noHall); list('games'); }
+function enter(): void {
+  if (broken) return nowhere();
+  if (!hall) void build();
+  bank.show(); looks();
+  go('hallway');
+  due();
+}
+/** The card at the bottom: what one can do where one stands. */
+function sign(anew = false): void {
+  const p = hall?.here ?? null;
+  if (p === thing && hall?.seat === sat && !anew) return;
+  sat = hall?.seat ?? null;
+  if (p && p !== thing && strolls()) sing('here', 0.7);
+  thing = p;
+  signs.hidden = !p;
+  $('tip').hidden = !!p;
+  if (!p) return;
+  const w = t(), g = GAMES.find((o) => o.id === p.id);
+  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.id), p.id === 'wheel' ? w.spin : p.id === 'mirror' ? w.dress : p.id === 'bank' ? w.trade : p.id === 'scores' ? w.look_at : p.id === 'exit' ? w.toMenu : p.id === 'bar' ? w.order : p.id === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
+  signs.querySelector('b')!.textContent = name;
+  signs.querySelector('span')!.textContent = line;
+  $('act').textContent = act;
+}
+/** Does what the card says. `by` is where one has pointed. */
+function play(by?: [number, number]): void {
+  const p = thing;
+  if (!p || !strolls()) return;
+  sing('pick');
+  if (p.id === 'mirror') return dress();
+  if (p.id === 'bar') { if (!hall!.seat && !hall!.sit(by)) return toast(t().noSeat); lay('drinks'); return drinks.open(); }
+  if (p.id.startsWith('sofa')) { if (hall!.seat) hall!.rise(); else if (!hall!.sit(by)) toast(t().noSeat); return sign(true); }
+  if (p.id === 'scores') return tally();
+  if (p.id === 'bank') return money();
+  if (p.id === 'exit') { sing('back'); leaveAll(); hall!.arrive(); return go('title'); }
+  if (p.id === 'wheel') { lay('luck'); return luck.open(); }
+  if (p.id === 'gifts') { lay('shop'); return shop.open(); }
+  location.hash = p.id;
+}
+$('play').onclick = () => { play(); if (strolls()) $('play').blur(); };
+let down: { x: number; y: number; t: number } | null = null;
+ways.addEventListener('pointerdown', (e) => { down = e.isPrimary && !e.button ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
+ways.addEventListener('pointerup', (e) => {
+  if (!down || !hall || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12 || e.timeStamp - down.t > 450) return;
+  const to = hall.under(e.clientX, e.clientY);
+  (document.activeElement as HTMLElement | null)?.blur();
+  if (!to) return;
+  if (to.place && to.place === hall.here) return play(to.at);
+  if (to.place) hall.go(...to.place.at, to.place.id); else hall.go(...to.at);
+});
+ways.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && hall) ways.style.cursor = hall.under(e.clientX, e.clientY)?.place ? 'pointer' : ''; });
+addEventListener('resize', () => { hall?.size(innerWidth, innerHeight); if (hall) small(); if (over.includes('plan')) sized(); });
+
+// ---- the map ---------------------------------------------------------------------------------------
+const map2 = new HallMap(), mini = $<HTMLCanvasElement>('miniMap'), chart = $<HTMLCanvasElement>('chart');
+let blink = 0, late = 0;
+/** What the places are, from the same words and pictures as the signs in the hall. */
+function marked(w: Said): void { map2.set({ ...w.signs, exit: { name: t().exit, paint: '#a3223a', ink: '#fff', cover: null } }); }
+function small(): void { const b = $('mini').getBoundingClientRect(); if (b.width) { map2.fit(mini, b.width - 8, b.height - 8, 1); if (hall) map2.draw(mini, hall.who(), false, 0); } late = 1; }
+function sized(): void { const b = chart.parentElement!.getBoundingClientRect(); map2.fit(chart, b.width, b.height); late = 1; }
+/** Ten times in a second is enough for dots. */
+function mapped(dt: number): void {
+  blink += prefs.calm ? 0 : dt; late += dt;
+  if (late < 0.1 || !hall) return;
+  late = 0;
+  if (over.includes('plan')) map2.draw(chart, hall.who(), true, blink); else if (!$('mini').hidden) map2.draw(mini, hall.who(), false, blink);
+}
+/** Says what is chosen. */
+function chosen(): void {
+  const w = t(), g = GAMES.find((o) => o.id === map2.at), id = map2.at;
+  const [name, line] = g ? [g.name[prefs.lang], g.line[prefs.lang]] : told(id);
+  $('planName').textContent = name; $('planLine').textContent = line;
+  $('planGo').textContent = w.goThere; late = 1;
+}
+function told(id: string): [string, string] { const w = t(); return id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.bankLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
+function large(): void {
+  if (!hall) return;
+  sing('pick');
+  const { x, z } = hall.me;
+  map2.at = hall.here?.id ?? map2.touch(x / W, z / D);
+  lay('plan'); chosen(); sized();
+  $('planGo').focus({ preventScroll: true });
+}
+function walkTo(): void { const id = map2.at; sing('pick'); lift(); hall!.go(...hall!.where(id), id); }
+$('mini').onclick = large;
+$('planShut').onclick = () => back();
+$('planGo').onclick = walkTo;
+chart.addEventListener('pointerdown', (e) => {
+  const b = chart.getBoundingClientRect(), id = map2.touch((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
+  e.preventDefault();
+  if (id !== map2.at) { map2.at = id; sing('move'); chosen(); }
+});
+chart.addEventListener('dblclick', walkTo);
+
+/** A picture of the hall. */
+function stroll(dt: number): void {
+  const h = hall!, pull = thumbs.pulled, far = pull ? Math.hypot(pull.dx, pull.dy) : 0;
+  let x = keys.axis('left', 'right') + pad.left.x + (pad.pull('right') > 0.5 ? 1 : 0) - (pad.pull('left') > 0.5 ? 1 : 0), z = keys.axis('up', 'down') + pad.left.y + (pad.pull('down') > 0.5 ? 1 : 0) - (pad.pull('up') > 0.5 ? 1 : 0);
+  if (pull && far > 9) { x += pull.dx / 40; z += pull.dy / 40; }
+  const jump = keys.hit('jump') || pad.pressed(padFor('jump')), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu');
+  keys.flush(); pad.flush();
+  if (jump) h.leap();
+  if (quick > 0) { quick = Math.max(0, quick - dt); if (!quick) boost(); glass(); }
+  if (fx.size) { for (const [id, left] of fx) if (left > dt) fx.set(id, left - dt); else { fx.delete(id); boost(); company?.be(self()); } glass(); }
+  if (luckily) { luckily = false; h.burst(-1, 'confetti'); sing('pop'); }
+  if (sip) drink();
+  if (uses) gadget();
+  for (let left = Math.min(dt, 0.1); left > 0; left -= 0.02) h.walk(Math.min(0.02, left), x, z);
+  sign();
+  if (menu) return settings();
+  if (who) return dress();
+  if (plan) return large();
+  if (all) { came = 'hallway'; return list('games'); }
+  if (act) return play();
+  h.draw(drawn++ ? dt : 0.016);
+  if (drawn > 20) h.pace(gap);
+  mapped(dt);
+  for (const at of h.heads()) { const e = heads.get(at.id); if (e) e.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-100%)`; }
+}
+
+/** What time it is, as on any console. */
+function time(): void { $('clock').textContent = new Date().toLocaleTimeString(LANGS[prefs.lang][0], { hour: '2-digit', minute: '2-digit' }); }
+time(); setInterval(() => { if (now === 'shelf' && !game) time(); }, 5000);
+volumes(prefs.sound, prefs.music);
+const others = Object.keys(CAST).filter((id) => id !== prefs.hero).sort(() => Math.random() - 0.5);
+crowd(document.querySelector('#solo .row')!, [prefs.hero]); crowd(document.querySelector('#multi .row')!, others.slice(0, 4));
+fresh.set($('solo'), () => crowd(document.querySelector('#solo .row')!, [prefs.hero]));
+$('fps').hidden = !prefs.fps;
+sort('all');
+show();
+go('title');
+save();
+void sheet.decode().then(looks, () => {});
+void build();
+{ const g = wanted(); if (g) open(g); }
+requestAnimationFrame(step);
+Object.assign(window, { __band: band, __fit: fit, __book: book, __told: known });

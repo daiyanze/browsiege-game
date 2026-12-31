@@ -1,0 +1,110 @@
+// The map of the hall: small in a corner, and large when one opens it, to choose where to walk.
+// Everything on it comes from hall/plan.ts, so it is right by itself when a game moves in or the house grows.
+import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST, placeOf, type Place } from './hall/plan';
+import { FONT, coin, cookie, cup, wheel } from './hall/art';
+
+export interface Who { x: number; z: number; tint: string; me?: boolean }
+export interface Mark { name: string; paint: string; ink: string; cover: CanvasImageSource | null }
+type Ctx = CanvasRenderingContext2D;
+const GOLD = '#e3b45c', DARK = '#3b1a26';
+
+export class HallMap {
+  /** The place chosen on the large one. */
+  at = 'exit';
+  private marks: Record<string, Mark> = {};
+  private still = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+  private art = { coin: coin(), cookie: cookie(), cup: cup(1), wheel: wheel(192) };
+
+  /** What the places are called and look like, in the language there is now. */
+  set(marks: Record<string, Mark>): void {
+    this.marks = marks;
+    this.still = new WeakMap();
+  }
+  /** Makes the canvas as sharp as the screen, and as large as fits into `w` by `h`. The hall is drawn up to `most` times longer or wider than it is, so that there is room to touch and for the names. */
+  fit(c: HTMLCanvasElement, w: number, h: number, most = 1.4): void {
+    const kx = Math.min(w / W, (h / D) * most), kz = Math.min(h / D, kx * most), sharp = Math.min(devicePixelRatio || 1, 2);
+    c.style.width = `${Math.round(kx * W)}px`; c.style.height = `${Math.round(kz * D)}px`;
+    c.width = Math.round(kx * W * sharp); c.height = Math.round(kz * D * sharp);
+    this.still.delete(c);
+  }
+  /** `large` has pictures, names where they fit, and the chosen place. `t` is the time, for what blinks. */
+  draw(c: HTMLCanvasElement, who: Who[], large: boolean, t: number): void {
+    const g = c.getContext('2d')!, kx = c.width / W, kz = c.height / D, px = c.width / (parseFloat(c.style.width) || c.width);
+    let under = this.still.get(c);
+    if (!under) {
+      under = document.createElement('canvas'); under.width = c.width; under.height = c.height;
+      this.paint(under.getContext('2d')!, kx, kz, large, px);
+      this.still.set(c, under);
+    }
+    g.drawImage(under, 0, 0);
+    if (large) {
+      const p = placeOf(this.at), [x, z, w, d] = this.tile(p), o = (2 + Math.sin(t * 5)) * px;
+      g.lineWidth = 7 * px; g.strokeStyle = '#1d0f22'; g.strokeRect(x * kx - o, z * kz - o, w * kx + o * 2, d * kz + o * 2);
+      g.lineWidth = 4 * px; g.strokeStyle = '#ffd23f'; g.strokeRect(x * kx - o, z * kz - o, w * kx + o * 2, d * kz + o * 2);
+    }
+    // Oneself comes last, and is larger.
+    for (const o of [...who].sort((a, b) => +!!a.me - +!!b.me)) {
+      const r = (o.me ? (large ? 7 : 5) : large ? 5 : 3.5) * px, [x, z] = [o.x * kx, o.z * kz];
+      if (o.me) { g.globalAlpha = 0.45 * (1 - (t % 1.4) / 1.4); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, z, r * (1 + (t % 1.4) * 1.5), 0, 7); g.fill(); g.globalAlpha = 1; }
+      for (const [k, col] of [[2.4, '#1d0f22'], [1, '#fff'], [-1.2, o.tint]] as [number, string][]) { g.fillStyle = col; g.beginPath(); g.arc(x, z, r + k * px, 0, 7); g.fill(); }
+    }
+  }
+  /** The part of the map that stands for a place. */
+  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 8.4), d = p.id === 'exit' ? 2.6 : p.id === 'slots' || p.id === 'gifts' ? 3.2 : 6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
+  private paint(g: Ctx, kx: number, kz: number, large: boolean, px: number): void {
+    const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
+    box('#352b5e', 0, 0, WEST, D); box('#7b2134', EAST, 0, WEST, D); box('#ecdec5', WEST, 0, EAST - WEST, D); box('#d6b987', MID - 5, 0, 10, D);
+    for (const x of [WEST, EAST]) box(GOLD, x - 0.2, TERRACE, 0.4, D - TERRACE);
+    box('#1d5148', 0, 0, W, TERRACE); box(GOLD, 0, TERRACE - 0.3, W, 0.6);
+    for (const s of STAIRS) box('#b72c44', s.x, s.z - 0.4, s.w, s.d + 0.4);
+    const round = (c: string, r: number) => { g.fillStyle = c; g.beginPath(); g.ellipse(ATRIUM.x * kx, ATRIUM.z * kz, r * kx, r * kz, 0, 0, 7); g.fill(); };
+    round(DARK, 5.4); round(GOLD, 3); round('#6cc6e4', 2.4);
+    for (const p of VACANT) { const [x, z, w, d] = this.tile(p); box('#0005', x, z, w, d); }
+    for (const p of PLACES) {
+      const [x, z, w, d] = this.tile(p), m = this.marks[p.id], e = large ? 0.35 : 0;
+      if (large) box(DARK, x - e, z - e, w + e * 2, d + e * 2);
+      box(m?.paint ?? '#a3223a', x, z, w, d);
+      if (!large) continue;
+      const [X, Z, Y, H] = [x * kx, z * kz, w * kx, d * kz];
+      if (m?.cover) { // As much of its picture as fills the tile.
+        const i = m.cover as HTMLImageElement, k = Math.max(Y / i.naturalWidth, H / i.naturalHeight), [a, b] = [Y / k, H / k];
+        g.drawImage(i, (i.naturalWidth - a) / 2, (i.naturalHeight - b) / 2, a, b, X, Z, Y, H);
+      } else this.sign(g, p.id, X + Y / 2, Z + H / 2, Math.min(Y, H) * 0.42);
+      // The name below, where there is room for it.
+      if (!m || kx / px < 8.5) continue;
+      const size = 15 * px; g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.id === 'exit' || p.id === 'slots' || p.id === 'gifts' ? Z - size * 0.75 : Z + H + size * 0.55;
+      g.fillStyle = '#1d0f22e0'; g.fillRect(X + Y / 2 - wide / 2 - 5 * px, y - size * 0.65, wide + 10 * px, size * 1.3);
+      g.fillStyle = '#ffe9c7'; g.fillText(m.name, X + Y / 2, y + size * 0.06, wide);
+    }
+    g.strokeStyle = GOLD; g.lineWidth = (large ? 4 : 2.5) * px; g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, g.canvas.width - g.lineWidth, g.canvas.height - g.lineWidth);
+  }
+  /** What stands for a place that is no game. `r` is half as wide as it may be. */
+  private sign(g: Ctx, id: string, x: number, y: number, r: number): void {
+    const pic = (c: HTMLCanvasElement | null, k = 1, dx = 0) => { if (c) g.drawImage(c, x + dx - (r * k * c.width) / c.height, y - r * k, (2 * r * k * c.width) / c.height, 2 * r * k); };
+    const bar = (c: string, a: number, b: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x + a * r, y + b * r, w * r, h * r); };
+    if (id === 'bank') { pic(this.art.cookie, 0.75, -r * 0.6); pic(this.art.coin, 0.75, r * 0.6); }
+    else if (id === 'bar') pic(this.art.cup);
+    else if (id === 'wheel') pic(this.art.wheel);
+    else if (id === 'mirror') { g.fillStyle = GOLD; g.beginPath(); g.ellipse(x, y, r * 0.7, r, 0, 0, 7); g.fill(); g.fillStyle = '#d3f1f6'; g.beginPath(); g.ellipse(x, y, r * 0.5, r * 0.8, 0, 0, 7); g.fill(); }
+    else if (id === 'scores') { bar('#c9d4e4', -1, -0.1, 0.62, 1); bar('#ffd23f', -0.31, -0.8, 0.62, 1.7); bar('#d99a5b', 0.38, 0.25, 0.62, 0.65); }
+    else if (id === 'gifts') { bar('#fff6e2', -0.8, -0.2, 1.6, 1.1); bar('#ffd23f', -1, -0.5, 2, 0.42); bar('#e8483f', -0.17, -0.5, 0.34, 1.4); bar('#e8483f', -0.5, -0.9, 0.36, 0.4); bar('#e8483f', 0.14, -0.9, 0.36, 0.4); }
+    else if (id === 'exit') { bar('#ffe9c7', -1.4, -0.22, 1.6, 0.44); g.beginPath(); g.moveTo(x + r * 1.4, y); g.lineTo(x + r * 0.1, y - r * 0.9); g.lineTo(x + r * 0.1, y + r * 0.9); g.fill(); }
+    else { bar('#fff6e2', -1, -0.65, 2, 0.45); bar('#fff6e2', -1, -0.65, 0.45, 1.4); bar('#fff6e2', 0.55, -0.65, 0.45, 1.4); bar(GOLD, -0.25, 0.15, 0.5, 0.35); }
+  }
+  /** The place nearest to where one has touched, from 0 to 1 across and down. */
+  touch(u: number, v: number): string {
+    const far = (p: Place) => { const [x, z, w, d] = this.tile(p); return Math.hypot(u * W - x - w / 2, v * D - z - d / 2); };
+    return PLACES.reduce((a, b) => (far(b) < far(a) ? b : a)).id;
+  }
+  /** On to the next one in that direction. */
+  move([x, z]: [number, number]): boolean {
+    const from = placeOf(this.at); let best: Place | null = null, least = Infinity;
+    for (const p of PLACES) {
+      const a = (p.x - from.x) * x + (p.z - from.z) * z, b = Math.abs((p.x - from.x) * z) + Math.abs((p.z - from.z) * x);
+      if (a > 1.5 && b < a * 2.2 && a + b * 2 < least) { least = a + b * 2; best = p; }
+    }
+    if (best) this.at = best.id;
+    return !!best;
+  }
+}

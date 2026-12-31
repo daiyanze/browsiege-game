@@ -1,5 +1,5 @@
 // Languages: checks the texts against each other, then plays through every screen in each
-// language and looks for text that is cut off, left in Chinese or runs out of its box.
+// language and looks for text that is cut off, left in Chinese or runs out of its box. `zh`, `en`, `fr`, `de` or `pt` runs one.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -42,7 +42,7 @@ const game = readFileSync('dist/extension-test/game.js', 'utf8');
 const browser = await chromium.launch();
 const LOCALE = { zh: 'zh-CN', en: 'en-US', fr: 'fr-FR', de: 'de-DE', pt: 'pt-BR' };
 try {
-  for (const l of Object.keys(LOCALE)) {
+  for (const l of Object.keys(LOCALE).filter((l) => !process.argv[2] || l === process.argv[2])) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: LOCALE[l] });
     page.on('pageerror', (e) => check(`${l}: no page errors`, false, e.message));
     await page.goto(pathToFileURL(resolve('games/city/test/fixtures/article.html')).href);

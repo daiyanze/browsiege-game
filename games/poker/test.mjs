@@ -1,8 +1,10 @@
 // Texas hold'em: the hands, the rules and the computer players on their own, then the page with a mouse, keys, a gamepad and fingers.
-// Needs `bun build.mjs --poker` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --poker` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch`, `purse` or `words` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { carpetSeen } from '../../test/carpet.mjs';
+import { uprightWrong } from '../../test/upright.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -143,7 +145,7 @@ if (part('bots')) {
 }
 
 // ---- the page --------------------------------------------------------------------------------------
-if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
+if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
   const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/poker/index.html').href;
@@ -174,11 +176,15 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     for (const e of seen('.who')) { const r = box(e); for (const t of e.querySelectorAll('b, .coins')) if (box(t).right > r.right + 1) bad.push(`${t.textContent} does not fit its seat`); }
     for (const e of seen('.two')) for (const t of e.closest('.who').querySelectorAll('b, .coins')) { const a = box(e), b = box(t); if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) bad.push(`the cards are on ${t.textContent}`); }
     if (finger) for (const e of seen('#four button, #size button, #range, #b-go')) { const r = box(e); if (r.width < 42 || r.height < 42) bad.push(`${name(e)} is small: ${r.width.toFixed()} by ${r.height.toFixed()}`); }
+    // Upright, a face is on its own plate, and what was said hangs from the lower edge of it.
+    const plates = getComputedStyle(document.getElementById('table')).getPropertyValue('--plates').trim() === '1', own = (a, b, h) => plates && a.closest('.seat') && a.closest('.seat') === b.closest('.seat') && [a, b].some((e) => e.matches('.who')) && ([a, b].some((e) => e.matches('.body')) || h < 7);
     const parts = seen('.who, .seat em, .seat .body, #board, #pot, #say:not(:empty), #help, #hand, #stack, #mine em, #acts, #bar');
-    for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
+    for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) { const a = box(parts[i]), b = box(parts[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > 3 && !own(parts[i], parts[j], h)) bad.push(`${name(parts[i])} is on ${name(parts[j])} by ${w.toFixed()} by ${h.toFixed()}`); }
     return bad;
   }, finger);
-  const open = async (opts, address = url) => { const page = await (await browser.newContext({ locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.goto(address); return page; };
+  /** Coins enough for every table of a test. */
+  const rich = (n) => { try { if (!localStorage.getItem('byte-coins')) localStorage.setItem('byte-coins', JSON.stringify({ n })); } catch { /* none */ } };
+  const open = async ({ purse, ...opts }, address = url) => { const page = await (await browser.newContext({ locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.addInitScript(rich, purse ?? 100000); await page.goto(address); return page; };
   const settle = (page) => page.waitForTimeout(420);
   const BUSY = [...FLOP, [0, call], [1, raise(360)], [2, call], [3, raise(1000)], [4, call]];
   const SHOWN = [...BUSY, [0, raise(3160)], [1, call], [2, call], [3, call], NEXT, NEXT, NEXT];
@@ -189,6 +195,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.click('#start');
     check('a game begins', (await now(page)).hand === 1 && (await page.evaluate(() => document.body.classList.contains('playing') && poker.game.s.stacks.reduce((a, b) => a + b) + poker.game.s.put.reduce((a, b) => a + b) === 12000)));
     await stage(page, FULL, FIRST);
+    check('the carpet of the hall lies under it', await carpetSeen(page));
     let s = await now(page);
     check('half a pot is on offer', s.ask === 0 && s.to >= s.least && s.to < 500 && /50/.test(await page.textContent('#b-call')), `${s.to}`);
     await page.click('#b-full'); s = await now(page);
@@ -217,6 +224,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.click('#b-go'); await page.waitForFunction(() => poker.game.s.hand === 31 && !poker.game.s.end);
     check('and the next hand comes', true);
     // My cards come in once a hand and then lie still, whatever the others do.
+    await page.waitForTimeout(400); // Until those of the hand before have come in, or they are counted too.
     await page.evaluate(() => { window.moved = 0; document.addEventListener('animationstart', (e) => { if (e.target.closest('#hand')) moved++; }, true); });
     await stage(page, FULL, FIRST);
     await page.waitForTimeout(500);
@@ -293,6 +301,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(page, [11500, 500, 0, 0, 0, 0], []);
     await page.evaluate(() => { const g = poker.game; g.s.hole[1] = [0, 5]; g.s.hole[0] = [48, 49]; g.s.deck = [50, 44, 32, 22, 13]; for (let i = 0; i < 9 && !g.s.end; i++) { if (g.s.ask < 0) g.next(); else { const c = g.can(); g.act(g.s.ask, c.most ? { do: 'raise', to: c.most } : { do: 'call' }); } } poker.redraw(); poker.hurry(); });
     await page.waitForSelector('#done:not([hidden])');
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'poker' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     check('or has them all', /归你/.test(await page.textContent('#result')) && (await page.evaluate(() => poker.game.over)));
     check('no errors', !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
@@ -324,6 +333,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('pad')) {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN' })).newPage();
     const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(rich, 100000);
     const pad = await plug(page, 'switch');
     await page.goto(url);
     await page.waitForTimeout(300);
@@ -374,13 +384,60 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.context().close();
   }));
 
+  // Cookies are brought to the table and taken home again, by hand, by key and by button.
+  if (part('purse')) {
+    const own = (f) => f.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); return { n: p.n, c: p.c ?? 0, left: p.seats?.poker?.left ?? null }; });
+    /** The last hand: I have everything and so win, or have nothing and lose. */
+    const end = async (f, won) => {
+      await f.evaluate((won) => { const g = poker.game; g.s.gone = won ? [5, 4, 3, 2, 1] : [4, 3, 1, 0]; g.s.stacks = won ? [12000, 0, 0, 0, 0, 0] : [0, 0, 7000, 0, 0, 5000]; g.s.end = { pots: [{ n: 12000, seats: [0, 2], won: [won ? 0 : 2] }], out: [], shown: false }; poker.hurry(); poker.frame(1); }, won);
+      await f.waitForSelector('#done:not([hidden])');
+    };
+    const poor = await open({ ...devices['iPhone 13'], purse: 300 });
+    check('purse: too few coins leave the practice table', !(await poor.isVisible('#start')) && /还差 1,700 字节币/.test(await poor.textContent('#stake')) && await poor.isVisible('#practice'), await poor.textContent('#stake'));
+    await poor.screenshot({ path: 'dist/out/poker-poor.png' });
+    await poor.tap('#practice'); check('purse: a finger sits down there for nothing', (await now(poor)).hand === 1 && (await own(poor)).n === 300 && (await own(poor)).left === null);
+    await end(poor, true);
+    check('purse: and nothing comes of it', /练习桌/.test(await poor.textContent('#paid')) && !(await poor.isVisible('#swap')) && (await own(poor)).c === 0);
+    await poor.context().close();
+
+    const page = await open({ viewport: { width: 1280, height: 760 }, purse: 5000 });
+    check('purse: what it costs is said before', /2,000 块 Cookie 上桌.*2,000 块现在用字节币换/.test(await page.textContent('#stake')), await page.textContent('#stake'));
+    await page.focus('#start'); await page.keyboard.press('Enter');
+    check('purse: a key sits down with 2,000 of the own', (await now(page)).hand === 1 && (await own(page)).n === 3000, JSON.stringify(await own(page)));
+    await stage(page, FULL, FLOP); await page.click('#b-all'); await page.click('#b-all');
+    check('purse: a bet has left the own cookies at once', (await own(page)).left === 0, JSON.stringify(await own(page)));
+    await page.keyboard.press('Escape'); await page.click('#m-quit');
+    check('purse: a table left behind can be taken up', await page.isVisible('#resume'));
+    await page.click('#start'); let a = await own(page);
+    check('purse: a new table ends the old one, without the bet', a.n === 1000 && a.left > 0, JSON.stringify(a));
+    await end(page, true); a = await own(page);
+    check('purse: who wins takes all home', a.c === 12000 && a.left === null && /12,000/.test(await page.textContent('#paid')), JSON.stringify(a));
+    await page.screenshot({ path: 'dist/out/poker-paid.png' });
+    check('purse: the button to change them is as big as the others', await page.evaluate(() => { const h = (id) => document.getElementById(id).getBoundingClientRect(); return h('swap').height <= h('again').height + 8 && h('swap').bottom <= h('again').top; }));
+    await page.click('#swap'); a = await own(page);
+    check('purse: and may change them into coins, once', a.c === 0 && a.n === 13000 && await page.isDisabled('#swap'), JSON.stringify(a));
+    await page.click('#again'); await end(page, true); a = await own(page);
+    // 10,000 was won before, but 4,000 were lost at the first tables.
+    check('purse: no more than 10,000 a day', a.c === 4000 && /今天赢到上限/.test(await page.textContent('#paid')), `${JSON.stringify(a)} ${await page.textContent('#paid')}`);
+    await page.click('#again'); await end(page, false);
+    check('purse: who loses has nothing to change', !(await page.isVisible('#swap')) && (await own(page)).c === 2000, JSON.stringify(await own(page)));
+    check('purse: no errors', !page.wrong.length, page.wrong.join('; '));
+    await page.context().close();
+
+    const c = await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN' }), q = await c.newPage(); await q.addInitScript(rich, 300);
+    const pad = await plug(q, 'xbox'); await q.goto(url); await q.waitForTimeout(300); await pad.press('up');
+    await q.evaluate(() => document.getElementById('practice').focus()); await pad.press('south');
+    check('purse: a gamepad reaches the practice table', (await now(q))?.hand === 1 && (await own(q)).n === 300);
+    await c.close();
+  }
+
   // Every language on the website's own page, on every kind of screen: nothing cut off or on top of something else.
   if (part('words')) await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt'].filter((l) => !process.argv[3] || l === process.argv[3]).map(async (lang) => {
     const file = `dist/poker/test-${lang}.html`;
     writeFileSync(file, readFileSync('dist/poker/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
     for (const [size, opts] of Object.entries({ desk: { viewport: { width: 1280, height: 720 } }, small: { viewport: { width: 1024, height: 640 } }, tablet: { viewport: { width: 768, height: 1024 } }, 'iPhone SE': devices['iPhone SE'], 'iPhone SE landscape': devices['iPhone SE landscape'], 'iPhone 13': devices['iPhone 13'], 'iPhone 13 landscape': devices['iPhone 13 landscape'], 'iPhone 15 Pro Max': devices['iPhone 15 Pro Max'] })) {
       const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = []; let lies;
-      const look = async (what) => { await settle(page); bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
+      const look = async (what) => { await settle(page); bad.push(...[...(await wrong(page, finger)), ...(await uprightWrong(page, 'poker'))].map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
       const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
       if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
       await wide('title');

@@ -126,3 +126,25 @@ export const OWN = {
   /** Leaves a letter behind that nobody should open. */
   fox: { hop: 16, speed: 520, rest: 3, fuse: 46, r: 158, blow: { dmg: 24, push: 90, lift: 760, stun: 0, stop: 6, box: box(0, 0, 0) } as Blow },
 };
+
+/** The specials while overclocked: wider, longer, and with more hits. */
+export const EX = {
+  badger: {
+    /** Round and round, which draws them in, and then all of them out again. */
+    forward: { push: 190, lift: 0, stun: 34, pull: true, wait: 7, live: 34, rest: 13, dmg: 6, stop: 2, go: 40, every: 6, box: box(-235, 245, 120, 0, 190), last: { pull: false, push: 760, lift: 460, wall: true, dmg: 22, stop: 13 } } as Move,
+    up: { ...pop, wait: 3, live: 36, rest: 6, dmg: 5, stop: 2, go: 110, every: 5, rise: 940, box: box(-130, 140, 90, -120, 220), last: { lift: 760, dmg: 13, stop: 9 } } as Move,
+    down: { r: 225, more: 1.6 },
+  },
+  kangaroo: {
+    forward: { wait: 4, every: 3, punches: 20, speed: 330, rest: 10, each: { dmg: 4, push: 90, lift: 0, stun: 26, stop: 2, box: box(-20, 170, 70) } as Blow, last: { dmg: 24, push: 980, lift: 420, stun: 0, stop: 14, wall: true, box: box(-20, 210, 80) } as Blow },
+    up: { ...pop, wait: 3, live: 35, rest: 6, dmg: 5, stop: 2, go: 150, every: 5, rise: 1040, box: box(-80, 150, 70, -110, 200), last: { lift: 700, dmg: 12, stop: 9 } } as Move,
+    down: { ...tap, pull: true, push: 150, wait: 4, live: 54, rest: 10, dmg: 5, stop: 2, every: 6, box: box(-220, 220, 140, 0, 130), last: { pull: false, push: 620, lift: 540, dmg: 18, stop: 12 } } as Move,
+  },
+  gorilla: { forward: { size: 1.9, more: 1.35 }, up: { far: 260, r: 320, more: 1.55 }, down: { at: [8, 18, 28, 38, 54], r: [150, 200, 250, 310, 390] } },
+  fox: {
+    forward: { most: 9, reach: 820, wide: 110, more: 1.5 },
+    up: { ...pop, wait: 3, live: 30, rest: 8, dmg: 6, stop: 3, go: -110, every: 6, rise: 860, box: box(-90, 190, 80, -80, 240), last: { lift: 1040, dmg: 16, stop: 10 } } as Move,
+    /** So many letters, that far from one another, and each a little later. */
+    down: { letters: 3, apart: 170, later: 9 },
+  },
+};

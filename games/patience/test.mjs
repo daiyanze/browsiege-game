@@ -1,9 +1,10 @@
 // The patiences: the rules and the solver on their own, then the page.
-// Needs `bun build.mjs --patience` first. `rules`, `mouse`, `win`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
+// Needs `bun build.mjs --patience` first. `rules`, `mouse`, `win`, `coins`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { carpetSeen } from '../../test/carpet.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -217,6 +218,7 @@ if (part('mouse')) {
   check('freecell has three levels and no game to go on with', await page.locator('#levels button').count() === 3 && await page.isHidden('#resume'));
   await page.click('#start'); await page.waitForTimeout(850);
   check('a new game begins', (await now()).page === 'game' && await page.locator('#table .card').count() === 52);
+  check('the carpet of the hall lies under it', await carpetSeen(page));
   await page.click('#b-hint'); await calm(); await page.waitForTimeout(60);
   check('a hint shows from where to where', await page.locator('.lit').count() > 0 && await page.locator('.to').count() === 1); await shot('hint');
   await set('freecell', small); await page.click(el('8h')); let g = await now();
@@ -298,9 +300,25 @@ if (part('win')) {
     while (n++ < 900 && !(await page.evaluate(() => patience.game.won(patience.s)))) { await page.evaluate(() => patience.hint()); await calm(); if (n === 30) { await page.waitForTimeout(400); await shot(`${g.id}-${mode}-mid`); out = (await see(page)).bad; } }
     await page.waitForFunction(() => patience.page === 'done', null, { timeout: 9000 }).catch(() => 0);
     check(`${g.id} ${mode}: following the hints wins`, (await now()).page === 'done' && !r.bad && !out, await page.textContent('#how'));
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'patience' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     if (!mode) await shot(`${g.id}-won`);
   }
   await done('win');
+}
+
+if (part('coins')) {
+  // The same deal solved twice, then another: only a new one pays.
+  const { page, begin, calm, done } = await open({ viewport: { width: 1280, height: 800 } }), had = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n);
+  const solve = async (no) => {
+    await begin('golf', no); let n = 0;
+    while (n++ < 200 && !(await page.evaluate(() => patience.game.won(patience.s)))) { await page.evaluate(() => patience.hint()); await calm(); }
+    await page.waitForFunction(() => patience.page === 'done', null, { timeout: 9000 }); return (await page.textContent('.coins-got')).trim();
+  };
+  let no = 11; while (!good('golf', no, 0)) no++;
+  const first = await solve(no); check('coins: a solved deal pays', await had() === 600 && /\+300/.test(first), `${await had()} ${first}`);
+  const twice = await solve(no); check('coins: the same deal pays nothing again', await had() === 600 && /\+0/.test(twice), `${await had()} ${twice}`);
+  do no++; while (!good('golf', no, 0)); await solve(no); check('coins: another one does', await had() === 900, String(await had()));
+  await done('coins');
 }
 
 if (part('words')) {

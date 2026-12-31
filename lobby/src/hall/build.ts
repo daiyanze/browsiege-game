@@ -1,0 +1,529 @@
+// Everything in the hall that stands still: walls, terrace, fountain, and at each place what its game is about.
+// Boxes and round pieces only, welded together, so that the whole room is drawn in a few goes.
+import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/solid';
+import * as art from './art';
+import { icon } from '../wear/dress';
+import { ATRIUM, CHAIRS, D, EAST, MID, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, WEST, block, lift, type Place } from './plan';
+
+const { shade } = art;
+export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
+type V = [number, number, number];
+/** Remembers its faces, for the shadow that they throw. */
+class Solids extends Shapes {
+  readonly faces: number[][][] = [];
+  override face(a: number[], b: number[], c: number[], d: number[], normal: number[], side: string | Spot): void { this.faces.push([a, b, c, d]); super.face(a, b, c, d, normal, side); }
+}
+
+export class Room {
+  readonly signs: Atlas;
+  readonly pics = {} as Record<string, Spot>;
+  /** What stands in the gift shop, and how wide it is for its height. */
+  readonly wares: Record<string, number> = {};
+  readonly names: Record<string, Spot> = {};
+  readonly covers: Record<string, Spot> = {};
+  private lit: Solids;
+  /** What shines by itself. */
+  private lamp: Shapes;
+  /** Where little lights run along the signs. */
+  readonly bulbs: V[] = [];
+
+  constructor(stage: Stage, signs: Record<string, Sign>, scores: HTMLCanvasElement) {
+    const s = (this.signs = new Atlas(2048, 4096, false, 8));
+    for (const [id, q] of Object.entries(signs)) {
+      this.names[id] = s.add(art.nameSign(q.name, q.paint, q.ink));
+    }
+    for (const id of Object.keys(signs)) if (signs[id].cover) this.covers[id] = s.add(this.cover(signs[id]));
+    const add = (n: string, c: HTMLCanvasElement) => { this.pics[n] = s.add(c); };
+    for (let i = 0; i < 4; i++) add(`popup${i}`, art.popup(i));
+    for (const [n, k, c] of [['ctrl', 'Ctrl', '#4b3a63'], ['c', 'C', '#fffdf5'], ['v', 'V', '#fffdf5'], ['z', 'Z', '#e8483f'], ['del', 'DEL', '#e8483f'], ['up', '↑', '#fffdf5']]) add(n, art.key(k, c));
+    for (const [n, k, t] of [['h10', '10', 0], ['d10', '10', 2], ['sa', 'A', 1], ['hk', 'K', 0], ['cq', 'Q', 3], ['dj', 'J', 2], ['h2', '2', 0], ['s2', '2', 1]] as [string, string, number][]) add(n, art.card(k, t));
+    for (const n of ['cookie', 'seven', 'bell']) add(`reel-${n}`, art.reel(n));
+    for (const n of WARES) { const c = icon(n); add(`ware-${n}`, art.canvas(c.width * 6, c.height * 6, (g) => { g.fillStyle = '#fff0d0'; g.fillRect(0, 0, c.width * 6, c.height * 6); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, c.width * 6, c.height * 6); })); this.wares[n] = c.width / c.height; }
+    add('back', art.cardBack('#c2304a')); add('cross', art.cross());
+    add('404', art.words('404', 180, 80, 70, '#fff', '#2f9e77')); add('title', art.words('BROWSIEGE', 900, 170, 170, '#ffe9c7', '#552330'));
+    add('scores', scores);
+    add('coin', art.coin()); add('cookie', art.cookie());
+    add('tel', art.words('…', 90, 60, 80, '#fff', '#c2303c'));
+    this.lit = new Solids(stage, s, false);
+    this.lamp = new Shapes(stage, s, false, { lit: false });
+    this.shell();
+    for (const p of PLACES) { this.sign(p); PROPS[p.id]?.(this.at(p)); }
+    this.lit.weld();
+    this.lamp.weld();
+  }
+  cover(q: Sign): HTMLCanvasElement { return art.canvas(400, 241, (g) => { g.fillStyle = q.paint; g.fillRect(0, 0, 400, 241); if (q.cover) g.drawImage(q.cover, 0, 0, 400, 241); }); }
+  /** In another language. */
+  say(signs: Record<string, Sign>): void {
+    for (const [id, q] of Object.entries(signs)) { this.signs.swap(this.names[id], art.nameSign(q.name, q.paint, q.ink)); if (this.covers[id]) this.signs.swap(this.covers[id], this.cover(q)); }
+  }
+
+  /**
+   * The shadow of everything on the floor, as a picture of `px` to the unit. Nothing here moves and the light stays, so it is
+   * painted on the floor once, and the graphics card has none to look up: that was a third of its work.
+   */
+  shadow(px: number, [sx, sy, sz]: V): HTMLCanvasElement {
+    const { faces } = this.lit;
+    return art.canvas(W * px, D * px, (g) => {
+      for (const [z, d, floor] of [[0, TERRACE, UP], [TERRACE, D - TERRACE, 0]]) {
+        g.save(); g.beginPath(); g.rect(0, z * px, W * px, d * px); g.clip(); g.beginPath();
+        for (const f of faces) {
+          if (f.every((p) => p[1] <= floor + 0.02)) continue;
+          const at = f.map(([x, y, w]) => { const up = Math.max(0, y - floor); return [(x - (sx / sy) * up) * px, (w - (sz / sy) * up) * px]; });
+          // All of them turn the same way, or two that overlap would leave a hole.
+          let turn = 0; at.forEach(([x, y], i) => { const [u, v] = at[(i + 1) % 4]; turn += x * v - u * y; });
+          if (Math.abs(turn) < 0.5) continue;
+          if (turn < 0) at.reverse();
+          at.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+        }
+        g.fillStyle = '#c3c3d2'; g.fill(); g.restore();
+      }
+    });
+  }
+
+  /** What the scoreboard shows now. */
+  score(pic: HTMLCanvasElement): void { this.signs.swap(this.pics.scores, pic); }
+
+  // ---- pieces, by the middle of where they stand ----
+  box(c: string, x: number, y: number, z: number, w: number, h: number, d: number, top: string | Spot = shade(c, 0.14), front: string | Spot = c): void {
+    this.lit.box(x - w / 2, y, z - d / 2, w, h, d, front, c, c, c, top);
+  }
+  /** Shines, seen from the front and the sides. */
+  neon(c: string, x: number, y: number, z: number, w: number, h: number, d: number): void { this.lamp.box(x - w / 2, y, z - d / 2, w, h, d, c, c, null, c, c); }
+  /** A picture that stands and looks at whoever comes. */
+  show(s: Spot, x: number, y: number, z: number, w: number, h: number, shines = true): void {
+    (shines ? this.lamp : this.lit).face([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], [0, 0, 1], s);
+  }
+  /** One that lies, turned a little. */
+  lay(s: Spot, x: number, y: number, z: number, w: number, d: number, a = 0): void {
+    const [c, n] = [Math.cos(a), Math.sin(a)], q = (u: number, v: number): V => [x + u * c + v * n, y, z - u * n + v * c];
+    this.lit.face(q(-w / 2, d / 2), q(w / 2, d / 2), q(w / 2, -d / 2), q(-w / 2, -d / 2), [0, 1, 0], s);
+  }
+  /** Round, and narrower or wider at the top with `r2`. `long` stretches it from left to right. */
+  tube(c: string, x: number, y: number, z: number, r: number, h: number, r2 = r, top = shade(c, 0.14), long = 0, n = 18): void {
+    const at = (i: number, k: number, up: number): V => { const a = (i / n) * Math.PI * 2, e = Math.cos(a); return [x + e * k + Math.sign(Math.round(e * 1e6)) * long, up, z + Math.sin(a) * k]; };
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * Math.PI * 2;
+      this.lit.face(at(i + 1, r, y), at(i, r, y), at(i, r2, y + h), at(i + 1, r2, y + h), [Math.cos(a), 0, Math.sin(a)], c);
+      const e = at(i, r2, y + h), f = at(i + 1, r2, y + h);
+      this.lit.face([x, y + h, z], f, e, [x, y + h, z], [0, 1, 0], top);
+    }
+  }
+  plant(x: number, z: number, k = 1): void {
+    const y = lift(x, z);
+    this.tube('#93424a', x, y, z, 0.32 * k, 0.55 * k, 0.42 * k, '#4b2a22');
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = (0.12 + (i % 3) * 0.16) * k; this.box(['#3f8a5a', '#56a46a', '#2f6f4d'][i % 3], x + Math.cos(a) * r, y + (0.6 + (8 - i) * 0.12) * k, z + Math.sin(a) * r, 0.36 * k, 0.3 * k, 0.36 * k); }
+    block(x, z, 0.7 * k, 0.7 * k);
+  }
+  /** With a rope to the next one. */
+  posts(list: [number, number][]): void {
+    list.forEach(([x, z], i) => {
+      const y = lift(x, z);
+      this.tube('#e0a94e', x, y, z, 0.2, 0.08); this.tube('#e0a94e', x, y + 0.08, z, 0.06, 0.95, 0.06, '#ffe09a', 0, 8);
+      block(x, z, 0.3, 0.3, y + 1.03);
+      const n = list[i + 1];
+      if (!n) return;
+      for (let k = 0; k < 6; k++) { const t = (k + 0.5) / 6, sag = 0.9 - Math.sin(t * Math.PI) * 0.28; this.box('#b52f3a', x + (n[0] - x) * t, y + sag, z + (n[1] - z) * t, Math.abs(n[0] - x) / 6 + 0.08, 0.1, Math.abs(n[1] - z) / 6 + 0.08); }
+    });
+  }
+
+  // ---- the house ----
+  private shell(): void {
+    const H = 6.2, wall = '#6a1f30', dark = '#3a1420', gold = '#e3b04f', bright = '#ffd98a', stone = '#efe2cb';
+    const { lit } = this;
+    lit.box(-1, 0, -1, W + 2, H, 1, wall, null, null, null, gold);
+    lit.box(-1, 0, 0, 1, H, D + 1, null, wall, null, null, gold);
+    lit.box(W, 0, 0, 1, H, D + 1, null, null, null, wall, gold);
+    // The near wall is cut low, so that one sees in.
+    for (const x of [-1, MID + 2.4]) lit.box(x, -0.6, D, MID - 1.4, 1.1, 0.7, dark, dark, null, dark, gold);
+    this.box('#a3223a', MID, -0.6, D + 0.7, 4.8, 0.58, 1.6);
+    lit.box(-1, -1.6, -1, W + 2, 1.6, D + 1.7, dark, dark, null, dark, null);
+    // Between pillars of stone with gold at both ends: a panel in a gold frame, lit from above.
+    const pillar = (x: number, y: number, z: number, side: boolean) => {
+      const [w, d] = side ? [0.45, 1] : [1, 0.45];
+      this.box(stone, x, y, z, w, H - y, d); this.box(gold, x, y, z, w + 0.2, 0.35, d + 0.2, bright); this.box(gold, x, H - 0.8, z, w + 0.2, 0.5, d + 0.2, bright);
+    };
+    for (let i = -5; i < 5; i++) {
+      const x = MID + (i + 0.5) * 9.2; if (x < 0 || x > W) continue;
+      pillar(x, UP, 0.15, false);
+    }
+    for (const p of [...PLACES, ...VACANT]) if (p.z < TERRACE) { this.box(gold, p.x, 2.1, 0.03, 7, 3, 0.06, bright); this.box('#8a2c40', p.x, 2.25, 0.06, 6.7, 2.7, 0.06); if (p.id !== 'wheel') this.neon('#ffe2a4', p.x, 5.4, 0.1, 6.4, 0.12, 0.08); }
+    for (let z = 16.2; z < D; z += 11.5 / 2) for (const x of [0.12, W - 0.12]) {
+      const s = x < 1 ? 1 : -1;
+      pillar(x, 0, z, true); this.neon('#ffe6b4', x + s * 0.3, 3.6, z, 0.25, 0.9, 0.4);
+      if (z + 3 < D) { this.box(gold, x, 1.3, z + 2.87, 0.06, 3.6, 4, bright); this.box('#8a2c40', x + s * 0.04, 1.45, z + 2.87, 0.06, 3.3, 3.7); this.neon('#ffe2a4', x + s * 0.06, 5.2, z + 2.87, 0.08, 0.12, 3.6); }
+    }
+    this.box(dark, W / 2, 0, 0.06, W, UP + 0.7, 0.14, gold); for (const x of [0.06, W - 0.06]) this.box(dark, x, 0, D / 2, 0.14, 0.8, D, gold);
+    // The terrace, its edge of stone with a light under it.
+    lit.box(0, 0, 0, W, UP - 0.01, TERRACE, stone, null, null, null, null);
+    for (const x of [[0, STAIRS[1].x], [STAIRS[1].x + STAIRS[1].w, STAIRS[0].x], [STAIRS[0].x + STAIRS[0].w, STAIRS[2].x], [STAIRS[2].x + STAIRS[2].w, W]]) {
+      const [m, w] = [(x[0] + x[1]) / 2, x[1] - x[0]];
+      this.box(gold, m, UP - 0.16, TERRACE + 0.05, w, 0.16, 0.14, bright); this.neon('#ffdf9a', m, UP - 0.26, TERRACE + 0.03, w, 0.08, 0.04); this.box(dark, m, 0, TERRACE + 0.04, w, 0.2, 0.1, gold);
+    }
+    for (const s of STAIRS) for (let i = 0; i < 5; i++) {
+      const h = (UP * (5 - i)) / 6, z = s.z + (s.d * (i + 0.5)) / 5, m = s.x + s.w / 2;
+      this.box('#d8c39c', m, 0, z, s.w, h, s.d / 5 + 0.01, stone); this.box(gold, m, h - 0.05, z + s.d / 10, s.w, 0.06, 0.04, bright);
+      this.box('#a3223a', m, h, z, s.w - (s.w > 5 ? 3 : 1.2), 0.02, s.d / 5, '#b72c44', '#a3223a');
+    }
+    for (const r of RAILS) {
+      const [x, z] = [r.x + r.w / 2, r.z + r.d / 2];
+      // Those beside the stairs go down with them.
+      if (r.w < 0.29) { for (let i = 0; i < 5; i++) this.box(stone, x, 0, TERRACE + 2.6 * ((i + 0.5) / 5), 0.24, (UP * (5 - i)) / 6 + 0.4, 0.53, gold); continue; }
+      const n = Math.round(r.w / 0.7);
+      this.box(gold, x, UP + 0.68, z, r.w, 0.12, 0.2, bright);
+      for (let i = 0; i <= n; i++) this.box(i % 6 ? '#c9963f' : stone, x + (i / n - 0.5) * (r.w - 0.2), UP, z, i % 6 ? 0.08 : 0.3, i % 6 ? 0.68 : 0.95, i % 6 ? 0.08 : 0.3, i % 6 ? gold : bright);
+    }
+    // The name of the house, over the terrace.
+    const N = 4.95;
+    this.box(gold, MID, N, -0.2, 11.6, 2.3, 0.9, bright); this.box(dark, MID, N + 0.2, 0.27, 11, 1.9, 0.1);
+    this.show(this.pics.title, MID, N + 0.36, 0.34, 8.4, 1.59);
+    for (let i = 0; i <= 30; i++) for (const y of [N + 0.1, N + 2.2]) this.bulbs.push([MID + (i / 30 - 0.5) * 11.3, y, 0.34]);
+    // The slot machines along the near wall, on the left of the door.
+    for (let i = 0; i < 6; i++) {
+      const mx = 2.4 + i * 2.8, mz = D - 4.2, c = ['#2f7de1', '#c22f45', '#1f8a68', '#7a4bc4', '#d68a2a', '#17808a'][i % 6];
+      this.box(dark, mx, 0, mz + 0.1, 1.45, 1.05, 1, shade(c, 0.1), c); this.box(gold, mx, 1.05, mz - 0.17, 1.55, 1.42, 0.5, bright); 
+      for (let k = 0; k < 3; k++) this.show(this.pics[`reel-${['cookie', 'seven', 'bell'][(i + k * (i % 3)) % 3]}`], mx + (k - 1) * 0.4, 1.2, mz + 0.12, 0.39, 0.88);
+      this.neon('#fff0c8', mx, 2.14, mz + 0.12, 1.2, 0.16, 0.04); this.box('#ffe9c7', mx - 0.25, 1.05, mz + 0.35, 0.08, 0.24, 0.08); this.box('#e8483f', mx - 0.25, 1.27, mz + 0.35, 0.17, 0.15, 0.17); this.box('#ffd447', mx + 0.25, 1.05, mz + 0.4, 0.2, 0.07, 0.2);
+      this.tube('#5b3b60', mx, 0, mz + 1.4, 0.12, 0.5); this.tube(c, mx, 0.5, mz + 1.4, 0.36, 0.14); block(mx, mz + 1.4, 0.5, 0.5, 0.64); block(mx, mz, 1.45, 1.2, 2.47);
+    }
+    // Bays that wait for a game: a curtain, and a rope before it.
+    for (const p of VACANT) {
+      const y = lift(p.x, p.z), z = p.z - p.d / 2 + 0.3, w = 4.6;
+      for (let i = 0; i < 12; i++) this.box(i % 2 ? '#8f1f36' : '#b3304a', p.x + ((i + 0.5) / 12 - 0.5) * w, y + 0.05, z + (i % 2 ? 0 : 0.08), w / 12 + 0.02, 3.5, 0.22);
+      for (const s of [-1, 1]) { this.box(stone, p.x + s * (w / 2 + 0.25), y, z, 0.42, 3.9, 0.42); this.box(gold, p.x + s * (w / 2 + 0.25), y, z, 0.56, 0.3, 0.56, bright); }
+      this.box(gold, p.x, y + 3.5, z, w + 1.1, 0.45, 0.56, bright);
+      block(p.x, z, w + 1, 0.5);
+      this.posts([[p.x - 2.2, p.z + 0.4], [p.x, p.z + 0.4], [p.x + 2.2, p.z + 0.4]]);
+    }
+
+    // The fountain, and on it what everybody here has in their hand.
+    const { x, z } = ATRIUM;
+    this.tube('#efe2cb', x, 0, z, 2.5, 0.5, 2.5, '#efe2cb', 0, 28); this.tube('#e3b04f', x, 0.42, z, 2.56, 0.12, 2.56, '#ffd98a', 0, 28); this.tube('#3f9fc4', x, 0.5, z, 2.2, 0.09, 2.2, '#6cc6e4', 0, 28);
+    this.tube('#efe2cb', x, 0.5, z, 1, 0.7, 0.85, '#ffd98a'); this.tube('#e3b04f', x, 1.2, z, 0.62, 0.5, 0.5, '#ffd98a');
+    block(x, z, 4.2, 4.2, 0.58); block(x, z, 5, 2.4, 0.58); block(x, z, 2.4, 5, 0.58); block(x, z, 1.9, 1.7);
+    const P = 0.19;
+    CURSOR.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== ' ') { const white = row[c] === '.'; this.box(white ? '#fffaf0' : '#35203a', x + (c - 5) * P, 1.7 + (CURSOR.length - 1 - r) * P, z, P, P, white ? 0.5 : 0.42); } });
+    // Palms at the corners of the fountain, at the stairs and at the door.
+    for (const s of [-1, 1]) for (const [px, pz, k] of [[6.3, 21, 1.5], [6.3, 33, 1.5], [6.6, 16.6, 1.5], [14, 16.6, 1.3], [4.2, D - 1.3, 1.5], [MID - 1.2, 33.5, 1.2], [MID - 1.2, 45, 1.2]]) this.plant(MID + s * px, pz, k);
+    // Two rows of pillars between the promenade and the wings.
+    for (const cx of [WEST + 0.4, EAST - 0.4]) for (let cz = 19.6; cz < D; cz += 13.3) {
+      this.box('#3a1420', cx, 0, cz, 1.5, 0.3, 1.5, gold); this.box(gold, cx, 0.3, cz, 1.25, 0.2, 1.25, bright); this.tube(stone, cx, 0.5, cz, 0.52, 4.9, 0.46, stone, 0, 14);
+      this.tube(gold, cx, 1.5, cz, 0.56, 0.12, 0.56, bright, 0, 14); this.tube(gold, cx, 4.5, cz, 0.54, 0.14, 0.54, bright, 0, 14);
+      this.tube(gold, cx, 5.3, cz, 0.5, 0.5, 0.85, bright, 0, 14); this.neon('#fff3cf', cx, 5.8, cz, 1.1, 0.35, 1.1); this.box(gold, cx, 6.15, cz, 1.4, 0.16, 1.4, bright);
+      block(cx, cz, 1.4, 1.4);
+    }
+  }
+  /** The screen at the back of a place, with its name over it. */
+  private sign(p: Place): void {
+    const y = lift(p.x, p.z), z = p.z - p.d / 2 + 0.35, spot = this.covers[p.id], name = this.names[p.id];
+    if (p.id === 'slots' || p.id === 'gifts') { // Over the whole row.
+      const w = 7.4, h = w * 0.1857, low = 2.95;
+      for (const s of [-1, 1]) this.box('#e3b04f', p.x + s * (w / 2 - 0.4), 0, z, 0.24, low, 0.24, '#ffd98a');
+      this.box('#e3b04f', p.x, low - 0.12, z, w + 0.3, h + 0.24, 0.3, '#ffd98a'); this.show(name, p.x, low, z + 0.16, w, h);
+      for (let i = 0; i <= 18; i++) this.bulbs.push([p.x + (i / 18 - 0.5) * (w + 0.1), low + h + 0.2, z + 0.1]);
+      return;
+    }
+    if (!spot) return;
+    const w = Math.min(4.3, p.w - 0.9), h = w * 0.6025, low = y + 0.95;
+    for (const s of [-1, 1]) this.box('#35203a', p.x + s * (w / 2 - 0.3), y, z - 0.1, 0.28, 1, 0.28);
+    this.box('#e3b04f', p.x, low - 0.12, z - 0.12, w + 0.3, h + 1.05, 0.3, '#ffd98a');
+    this.show(spot, p.x, low, z + 0.05, w, h);
+    this.show(name, p.x, low + h + 0.08, z + 0.09, w + 0.16, (w + 0.16) * 0.1857);
+    const n = Math.round(w * 2.6);
+    for (let i = 0; i <= n; i++) this.bulbs.push([p.x + (i / n - 0.5) * (w + 0.1), low + h + 0.98, z]);
+    block(p.x, z - 0.1, w + 0.3, 0.4);
+  }
+  /** The pieces again, counted from the middle of a place. */
+  private at(p: Place): Kit {
+    const y = lift(p.x, p.z), R = this;
+    return {
+      R, p, y,
+      box: (c, x, h, z, w, t, d, top, front) => R.box(c, p.x + x, y + h, p.z + z, w, t, d, top, front),
+      tube: (c, x, h, z, r, t, r2, top, long, n) => R.tube(c, p.x + x, y + h, p.z + z, r, t, r2, top, long, n),
+      neon: (c, x, h, z, w, t, d) => R.neon(c, p.x + x, y + h, p.z + z, w, t, d),
+      show: (s, x, h, z, w, t, shines) => R.show(R.pics[s], p.x + x, y + h, p.z + z, w, t, shines),
+      lay: (s, x, h, z, w, d, a) => R.lay(R.pics[s], p.x + x, y + h, p.z + z, w, d, a),
+      block: (x, z, w, d, h) => block(p.x + x, p.z + z, w, d, h === undefined ? h : y + h),
+    };
+  }
+}
+interface Kit {
+  R: Room; p: Place; y: number;
+  box(c: string, x: number, h: number, z: number, w: number, t: number, d: number, top?: string | Spot, front?: string | Spot): void;
+  tube(c: string, x: number, h: number, z: number, r: number, t: number, r2?: number, top?: string, long?: number, n?: number): void;
+  neon(c: string, x: number, h: number, z: number, w: number, t: number, d: number): void;
+  show(s: string, x: number, h: number, z: number, w: number, t: number, shines?: boolean): void;
+  lay(s: string, x: number, h: number, z: number, w: number, d: number, a?: number): void;
+  /** `h` is how high it is, for those who jump. Without it nobody gets over it. */
+  block(x: number, z: number, w: number, d: number, h?: number): void;
+}
+const HEART = [' xx xx ', 'xooxxxx', 'xoxxxxx', ' xxxxx ', '  xxx  ', '   x   '];
+const CURSOR = ['##', '#.#', '#..#', '#...#', '#....#', '#.....#', '#......#', '#.......#', '#........#', '#.....#####', '#..#..#', '#.# #..#', '##  #..#', '     #..#', '     ###'];
+
+function chair(k: Kit, x: number, z: number, side: 'n' | 's' | 'e' | 'w', c = '#b52f3a'): void {
+  k.box('#5a2f24', x, 0, z, 0.62, 0.42, 0.62); k.box(c, x, 0.42, z, 0.7, 0.12, 0.7);
+  const [dx, dz] = { n: [0, -0.33], s: [0, 0.33], e: [0.33, 0], w: [-0.33, 0] }[side];
+  k.box('#5a2f24', x + dx, 0.5, z + dz, dx ? 0.12 : 0.74, 0.62, dz ? 0.12 : 0.74, '#e0a94e');
+  k.block(x, z, 0.72, 0.72, 0.54);
+}
+/** A box with a ribbon round it. */
+const present = (k: Kit, x: number, h: number, z: number, s: number, c: string, band: string): void => {
+  k.box(c, x, h, z, s, s * 0.8, s); k.box(band, x, h, z, s * 0.2, s * 0.82, s + 0.03); k.box(band, x, h, z, s + 0.03, s * 0.82, s * 0.2);
+  for (const d of [-1, 1]) k.box(band, x + d * s * 0.17, h + s * 0.82, z, s * 0.26, s * 0.2, s * 0.16);
+};
+const WARES = ['wizard', 'cap', 'crown', 'crumb', 'rocket', 'balloon', 'cloud', 'soap', 'propeller', 'folder', 'party', 'topper'];
+const chips = (k: Kit, x: number, h: number, z: number, n: number, c: string): void => { for (let i = 0; i < n; i++) k.tube(i % 2 ? '#c98a4a' : c, x, h + i * 0.07, z, 0.13, 0.065, 0.13, '#e3b072'); };
+const crate = (k: Kit, x: number, z: number, s: number, h = 0): void => { k.box('#c07f45', x, h, z, s, s, s, '#e0a96a'); k.box('#8a5228', x, h + 0.01, z, s * 0.22, s, s + 0.03, '#a86a38'); };
+
+/** What each game is about, as something to stand in front of. */
+const PROPS: Record<string, (k: Kit) => void> = {
+  siege(k) {
+    for (const s of [-1, 1]) { k.tube('#e9dcc0', s * 1.9, 0, -0.6, 0.62, 2.1); k.tube('#c94a3a', s * 1.9, 2.1, -0.6, 0.85, 0.95, 0.04); for (const h of [0.8, 1.4]) k.box('#35203a', s * 1.9, h, -0.02, 0.2, 0.32, 0.12); }
+    k.box('#d8c8a4', 0, 0, -0.7, 3.2, 1.2, 0.5); for (let i = -3; i <= 3; i++) if (i % 2) k.box('#e9dcc0', i * 0.45, 1.2, -0.7, 0.42, 0.28, 0.5);
+    k.box('#5a2f24', 0, 0, -0.42, 0.9, 0.85, 0.12); k.neon('#ffc46b', 0, 0.87, -0.4, 1, 0.07, 0.14);
+    k.lay('popup1', -0.9, 0.03, 1, 0.8, 0.6, 0.4); k.block(0, -0.6, 2.6, 1.3, 1.48); for (const s of [-1, 1]) k.block(s * 1.95, -0.6, 1.3, 1.3);
+    for (const [x, z] of [[-0.6, 0.9], [0.9, 0.7]]) { k.box('#1b1420', x, 0, z, 0.55, 0.45, 0.4); k.box('#fffdf5', x, 0.06, z + 0.03, 0.46, 0.3, 0.4, '#e8483f'); k.block(x, z, 0.55, 0.4, 0.45); }
+  },
+  climb(k) {
+    // Ever higher, up the wall.
+    const C = ['#ffd447', '#fffdf5', '#e8483f', '#4f9cff', '#fffdf5', '#2f9e77', '#ffd447'];
+    C.forEach((c, i) => { const x = [3, 1.9, 3.1, 2.1, 3.2, 2.2, 3][i]; k.box(c, x, 0.35 + i * 0.72, -1.4 + (i % 2) * 0.12, 1.25, 0.24, 0.7); });
+    k.box('#7a8aa8', 2.6, 0, -1.85, 2.5, 5.6, 0.2, '#ffe9c7'); k.box('#5b3b60', 3.7, 5.5, -1.8, 0.09, 1.2, 0.09); k.box('#e8483f', 3.3, 6.2, -1.8, 0.75, 0.45, 0.05);
+    k.block(2.6, -1.4, 2.5, 1); k.tube('#4f9cff', -1.9, 0, -0.8, 0.95, 0.3, 0.85, '#8cc0ff'); k.block(-1.9, -0.8, 1.7, 1.5, 0.3);
+  },
+  escape(k) {
+    k.box('#35203a', 2.1, 0, -1.3, 1.6, 2.5, 0.35); k.box('#2f9e77', 2.1, 0, -1.1, 1.2, 2, 0.05); k.box('#ffe9c7', 2.5, 0.9, -1.05, 0.12, 0.12, 0.1); k.show('404', 2.1, 2.05, -1.05, 1.3, 0.42);
+    for (const [x, z, s, h] of [[-2, -0.6, 0.95, 0], [-1, -0.7, 0.85, 0], [-1.6, -0.65, 0.75, 0.93], [0.1, -0.5, 0.7, 0]]) crate(k, x, z, s, h);
+    k.block(-1.5, -0.6, 2, 1, 0.93); k.block(-1.6, -0.65, 0.75, 0.75, 1.68); k.block(0, -0.6, 0.9, 1, 0.7); k.block(2.1, -1.2, 1.6, 0.6);
+    for (const x of [-2.4, -0.5]) { k.box('#1b1420', x, 0, -1.6, 0.8, 0.95 + x * -0.12, 0.3); k.box('#b9e84d', x, 0.2, -1.58, 0.7, 0.7 + x * -0.12, 0.32, '#587f22'); for (const s of [-0.16, 0.16]) k.box('#e8483f', x + s, 0.55 + x * -0.1, -1.4, 0.12, 0.12, 0.04); }
+    k.tube('#d9553f', 2.7, 0, 1.2, 0.3, 0.75, 0.05); k.block(2.7, 1.2, 0.5, 0.5, 0.75);
+  },
+  brawl(k) {
+    k.box('#24406f', 0, 0, -0.5, 5, 0.5, 1.5, '#5d86c9'); k.box('#fffdf5', 0, 0.5, 0.2, 5, 0.06, 0.1);
+    for (const [x, h] of [[-1.5, 1.35], [1.5, 1.35], [0, 2.1]]) { k.box('#fffdf5', x, h, -0.7, 1.3, 0.16, 0.8); k.box('#4f9cff', x, h - 0.09, -0.7, 1.3, 0.09, 0.8); k.block(x, -0.7, 1.3, 0.8, h + 0.16); }
+    k.block(0, -0.5, 5, 1.5, 0.5);
+  },
+  tide(k) {
+    // One seat in the middle of it all.
+    k.box('#5a2f4a', 0, 0, 0.1, 1.5, 0.42, 1.2, '#e86a9a'); k.box('#c2406f', 0, 0.42, -0.45, 1.6, 0.8, 0.35); for (const s of [-1, 1]) k.box('#c2406f', s * 0.78, 0.2, 0, 0.3, 0.55, 1.2);
+    k.block(0, 0, 1.8, 1.3, 0.75);
+    k.box('#35203a', -2.2, 0, -0.8, 0.9, 1.1, 0.7, '#e86a9a'); k.show('popup0', -2.2, 0.35, -0.44, 0.8, 0.6); k.box('#35203a', 2.2, 0, -0.8, 0.9, 1.1, 0.7, '#e86a9a'); k.show('popup3', 2.2, 0.35, -0.44, 0.8, 0.6);
+    k.block(-2.2, -0.8, 0.9, 0.7, 1.1); k.block(2.2, -0.8, 0.9, 0.7, 1.1);
+  },
+  combo(k) {
+    const P = k.R.pics;
+    for (const [n, c, x, h, w] of [['ctrl', '#33264a', -2, 1.15, 1.7], ['c', '#cfc4ae', -0.4, 0.8, 1.2], ['v', '#cfc4ae', 0.95, 1.1, 1.2], ['z', '#a52a2a', 2.3, 0.7, 1.2]] as [string, string, number, number, number][]) { k.box(c, x, 0, -0.8, w, h, 1.2, P[n], c); k.neon('#7fe0c8', x, 0.05, -0.18, w * 0.9, 0.06, 0.03); k.block(x, -0.8, w + 0.05, 1.2, h); }
+    k.box('#33264a', -1.6, 0, 0.9, 0.9, 0.3, 0.9, P.up, '#cfc4ae'); k.block(-1.6, 0.9, 0.9, 0.9, 0.3);
+  },
+  fighter(k) {
+    k.box('#35203a', 0, 0, -0.3, 5.4, 0.6, 3.1, '#e6dcf2'); k.box('#c2303c', 0, 0.12, 1.26, 5.4, 0.16, 0.03);
+    k.lay('del', 0, 0.62, -0.3, 1.3, 1.3);
+    for (const x of [-2.55, 2.55]) for (const z of [-1.7, 1.1]) k.box(x < 0 ? '#2f7de1' : '#e8483f', x, 0.6, z, 0.22, 1.25, 0.22, '#ffe9c7');
+    for (const [h, c] of [[0.95, '#e8483f'], [1.3, '#fffdf5'], [1.65, '#2f7de1']] as [number, string][]) { for (const z of [-1.7, 1.1]) k.box(c, 0, h, z, 5.1, 0.06, 0.06); for (const x of [-2.55, 2.55]) k.box(c, x, h, -0.3, 0.06, 0.06, 2.8); }
+    k.block(0, -0.3, 5.4, 3.1, 0.6); for (const z of [-1.7, 1.1]) k.block(0, z, 5.3, 0.1, 1.72); for (const x of [-2.55, 2.55]) k.block(x, -0.3, 0.1, 2.9, 1.72);
+  },
+  bubbles(k) {
+    k.box('#93424a', 0, 0, -0.4, 5, 0.55, 2.9, '#d9825a');
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++) if ((r % 2 && c % 2) || (art.chance(c, r, 3) < 0.28 && !(r % 2 && c % 2))) { const hard = r % 2 && c % 2; k.box(hard ? '#6d2c33' : '#e0a458', -2.2 + c * 0.55, 0.55, -1.55 + r * 0.56, 0.48, hard ? 0.42 : 0.32, 0.48); }
+    k.block(0, -0.4, 5, 2.9, 0.87);
+  },
+  closeall(k) {
+    for (const [x, h] of [[-1.9, 0.7], [0, 1], [1.9, 0.7]]) { k.box('#2b2238', x, 0, -0.7, 1.3, h, 1.1, '#5b3b60'); k.box('#a52a2a', x, h, -0.7, 0.95, 0.26, 0.85, k.R.pics.cross, '#a52a2a'); k.neon('#ff6a5a', x, 0.1, -0.13, 1.1, 0.07, 0.03); k.block(x, -0.7, 1.3, 1.1, h + 0.26); }
+    for (const [x, z] of [[-2.6, 0.8], [2.6, 0.7]]) { k.box('#2b2238', x, 0, z, 0.75, 0.9, 0.6, '#7a4fc0'); k.show('popup2', x, 0.2, z + 0.31, 0.68, 0.52); k.block(x, z, 0.75, 0.6, 0.9); }
+  },
+  run(k) {
+    // All the way down the page.
+    k.box('#33506b', 0, 0, -0.3, 5.6, 0.34, 1.3, '#a9c6d8'); for (let i = 0; i < 9; i++) k.box('#d8e8f0', -2.5 + i * 0.62, 0.34, -0.3, 0.09, 0.01, 1.2, '#7f9fb5');
+    for (const [x, h] of [[-2.2, 0.5], [-1.3, 0.9], [2.1, 0.6]]) { k.box('#cfc4ae', x, 0.34, -0.5, 0.7, h, 0.7, '#fffdf5'); k.block(x, -0.5, 0.7, 0.7, 0.34 + h); }
+    k.box('#e0a458', 0.4, 1.35, -0.6, 1.7, 0.14, 0.6, '#ffe09a'); k.block(0.4, -0.6, 1.7, 0.6, 1.49); k.block(0, -0.3, 5.6, 1.3, 0.34);
+  },
+  unpack(k) {
+    k.box('#6b3f2a', 0, 0, 0.5, 4.6, 0.8, 0.6, '#d8995e'); k.block(0, 0.5, 4.6, 0.6, 0.8); k.box('#ffe9c7', 0, 0.3, 0.81, 4.2, 0.12, 0.02);
+    for (const x of [-1.4, 0.2, 1.5]) { k.box('#2b2238', x, 0.8, 0.45, 0.62, 0.12, 0.16); k.box('#2b2238', x - 0.12, 0.8, 0.5, 0.14, 0.12, 0.3); k.box('#7a6cf0', x + 0.2, 0.82, 0.45, 0.3, 0.14, 0.2); }
+    crate(k, -2.5, -1.2, 0.9); crate(k, -2.35, -1.2, 0.65, 0.9); crate(k, 2.5, -1.2, 0.9); k.block(-2.5, -1.2, 0.9, 0.9, 1.55); k.block(2.5, -1.2, 0.9, 0.9, 0.9);
+  },
+  legion(k) {
+    k.box('#5a3a2a', 0, 0, -0.4, 5.2, 0.6, 2.8, '#24406f');
+    for (const x of [-1.65, 0, 1.65]) { k.box('#d8e2f0', x, 0.6, -0.4, 1.2, 0.05, 2.6, '#f4f7fb'); for (let i = 0; i < 5; i++) { k.box('#fffdf5', x - 0.46 + i * 0.23, 0.65, -1.5, 0.18, 0.2 + (i % 2) * 0.12, 0.2); k.box('#e8483f', x - 0.46 + i * 0.23, 0.85 + (i % 2) * 0.12, -1.5, 0.22, 0.1, 0.24); } }
+    k.block(0, -0.4, 5.2, 2.8, 0.65);
+  },
+  partners(k) {
+    table(k, 1.15, 0, '#2f7a52'); for (const [x, z, s] of [[0, -1.55, 'n'], [-1.75, 0, 'w'], [1.75, 0, 'e']] as [number, number, 'n'][]) chair(k, x, z - 0.1, s);
+    ['h10', 'back', 'd10', 'sa'].forEach((c, i) => k.lay(c, -0.45 + i * 0.3, 0.925 + i * 0.004, 0.1 + Math.abs(i - 1.5) * 0.05, 0.36, 0.5, 0.25 - i * 0.17));
+    k.block(0, -0.1, 2.5, 2.4, 0.91);
+  },
+  poker(k) {
+    table(k, 1.05, 0.75, '#1f6b4c'); for (const [x, z, s] of [[-0.75, -1.5, 'n'], [0.75, -1.5, 'n'], [-2.3, -0.1, 'w'], [2.3, -0.1, 'e']] as [number, number, 'n'][]) chair(k, x, z, s, '#5b3b8a');
+    ['hk', 'cq', 'dj', 'h10', 'back'].forEach((c, i) => k.lay(c, -0.8 + i * 0.4, 0.925, -0.15, 0.34, 0.48));
+    for (const [x, z, n, c] of [[-1.3, 0.35, 5, '#7b4a2e'], [-1, 0.45, 3, '#e8483f'], [1.2, 0.4, 6, '#7b4a2e'], [0.2, 0.5, 4, '#4f9cff']] as [number, number, number, string][]) chips(k, x, 0.92, z, n, c);
+    k.block(0, -0.1, 3.8, 2.2, 0.91);
+  },
+  pool(k) {
+    k.box('#5a2f24', 0, 0.5, -0.2, 3.9, 0.42, 2.2, '#8a4b34'); k.box('#1f56b8', 0, 0.9, -0.2, 3.4, 0.04, 1.7, '#2f74e0'); for (const x of [-1.6, 1.6]) for (const z of [-0.95, 0.55]) k.box('#3f1f1a', x, 0, z, 0.3, 0.5, 0.3);
+    for (const x of [-1.62, 0, 1.62]) for (const z of [-0.98, 0.58]) k.tube('#1b1420', x, 0.92, z, 0.13, 0.03, 0.13, '#1b1420');
+    [['#fffdf5', -1, -0.1], ['#ffd447', 0.7, -0.2], ['#e8483f', 0.95, -0.35], ['#8a5bd0', 0.95, -0.05], ['#1b1420', 1.2, -0.2], ['#2f9e77', 0.1, 0.3]].forEach(([c, x, z]) => k.tube(c as string, x as number, 0.94, z as number, 0.09, 0.16, 0.06));
+    k.box('#e0a94e', -1.9, 0.98, 0.1, 1.3, 0.05, 0.06); k.block(0, -0.2, 3.9, 2.2, 0.94);
+  },
+  patience(k) {
+    k.box('#5a2f24', 0, 0.72, -0.3, 3.4, 0.14, 1.7, '#8a4b34'); k.box('#0f5c63', 0, 0.86, -0.3, 3, 0.02, 1.4, '#17808a'); for (const x of [-1.5, 1.5]) k.box('#5a2f24', x, 0, -0.3, 0.25, 0.72, 1.4);
+    for (let c = 0; c < 6; c++) for (let r = 0; r <= c % 4; r++) k.lay(r === c % 4 ? ['hk', 'sa', 'dj', 'cq', 'h10', 'd10'][c] : 'back', -1.15 + c * 0.42, 0.885 + r * 0.006, -0.62 + r * 0.2, 0.34, 0.48);
+    k.box('#e0a94e', 1.4, 0.88, -0.9, 0.08, 0.8, 0.08); k.neon('#fff0c8', 1.25, 1.6, -0.85, 0.5, 0.22, 0.4); k.block(0, -0.3, 3.4, 1.7, 0.88);
+    chair(k, 0, 1.25, 's', '#17808a'); 
+  },
+  busyline(k) {
+    k.box('#c2303c', -1.7, 0, -1.1, 1.15, 2.6, 1, '#e8606a'); k.box('#2b1a30', -1.7, 0.3, -0.58, 0.85, 1.6, 0.03); k.show('tel', -1.7, 2.05, -0.55, 0.9, 0.4);
+    k.box('#ffe9c7', -1.7, 1.1, -0.52, 0.35, 0.3, 0.1); k.block(-1.7, -1.1, 1.15, 1);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) k.box(['#b89a68', '#c9ab78', '#a98a5a'][(i + r) % 3], 0.35 + i * 0.6 + r * 0.3, r * 0.27, -0.2, 0.56, 0.26, 0.45);
+    k.block(1.25, -0.2, 2.5, 0.5, 0.8); k.box('#5b3b60', 2.4, 0, -1.4, 0.09, 2.9, 0.09); k.box('#4f9cff', 1.95, 2.25, -1.4, 0.85, 0.55, 0.05); k.block(2.4, -1.4, 0.3, 0.3);
+  },
+  admin(k) {
+    // The one with all the rights has the high chair.
+    table(k, 1.15, 0, '#7a2f8f'); for (const [x, s] of [[-1.75, 'w'], [1.75, 'e']] as [number, 'w'][]) chair(k, x, -0.1, s, '#2f7de1');
+    k.box('#e0a94e', 0, 0, -1.75, 1.1, 0.5, 0.8, '#ffd98a'); k.box('#b52f3a', 0, 0.5, -1.7, 0.9, 0.14, 0.7); k.box('#e0a94e', 0, 0.5, -2.12, 1.1, 1.5, 0.16, '#ffd98a'); for (const s of [-1, 1]) k.box('#ffd98a', s * 0.46, 2, -2.12, 0.2, 0.22, 0.2);
+    ['hk', 'cq', 'dj', 'h10'].forEach((c, i) => k.lay(c, -0.45 + i * 0.3, 0.925 + i * 0.004, 0.15, 0.36, 0.5)); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.lay('back', s * 0.8, 0.925 + i * 0.004, -0.2 + i * 0.07, 0.34, 0.48, s * 0.5);
+    k.block(0, -0.1, 2.5, 2.4, 0.91); k.block(0, -1.75, 1.1, 0.8, 0.64);
+  },
+  blackjack(k) {
+    // One bank, and a row of seats before it.
+    k.box('#5a2f24', 0, 0, -0.5, 4.4, 0.78, 1.3, '#8a4b34'); k.box('#125c3a', 0, 0.78, -0.45, 4.6, 0.12, 1.6, '#1f7a50'); k.box('#e0a94e', 0, 0.76, 0.36, 4.7, 0.16, 0.12, '#ffd98a');
+    for (const x of [-1.5, 0, 1.5]) { k.lay('sa', x - 0.12, 0.925, 0, 0.34, 0.48, 0.12); k.lay(x ? 'dj' : 'hk', x + 0.14, 0.93, 0.03, 0.34, 0.48, -0.12); chips(k, x + 0.5, 0.9, 0.12, x ? 3 : 5, '#7b4a2e'); k.tube('#5b3b60', x, 0, 1.05, 0.12, 0.5); k.tube('#17808a', x, 0.5, 1.05, 0.36, 0.14); k.block(x, 1.05, 0.55, 0.55, 0.64); }
+    k.lay('back', -0.2, 0.925, -0.75, 0.34, 0.48); k.lay('h10', 0.2, 0.925, -0.75, 0.34, 0.48); k.box('#35203a', 1.75, 0.9, -0.8, 0.5, 0.35, 0.6, '#e8483f');
+    k.block(0, -0.45, 4.6, 1.7, 0.9);
+  },
+  hearts(k) {
+    table(k, 1.15, 0, '#a5386f'); for (const [x, z, s] of [[0, -1.65, 'n'], [-1.75, -0.1, 'w'], [1.75, -0.1, 'e']] as [number, number, 'n'][]) chair(k, x, z, s, '#fffdf5');
+    ['h10', 'hk', 'cq'].forEach((c, i) => k.lay(c, -0.3 + i * 0.3, 0.925 + i * 0.004, 0.02 + (i % 2) * 0.1, 0.36, 0.5, 0.3 - i * 0.3)); k.block(0, -0.1, 2.5, 2.4, 0.91);
+    // Somebody liked it.
+    HEART.forEach((row, r) => [...row].forEach((c, i) => { if (c !== ' ') k.box(c === 'o' ? '#ff9db0' : '#e8483f', 2.75 + (i - 3) * 0.17, 0.5 + (5 - r) * 0.17, 0.6, 0.17, 0.17, 0.24); })); k.box('#35203a', 2.75, 0, 0.6, 0.7, 0.14, 0.5); k.box('#35203a', 2.75, 0.14, 0.6, 0.12, 0.4, 0.12); k.block(2.75, 0.6, 0.8, 0.5);
+  },
+  maximize(k) {
+    table(k, 1.15, 0, '#2b62b8'); for (const [x, z, s] of [[0, -1.65, 'n'], [-1.75, -0.1, 'w'], [1.75, -0.1, 'e']] as [number, number, 'n'][]) chair(k, x, z, s, '#ffb21f');
+    k.lay('sa', -0.45, 0.925, 0, 0.36, 0.5, 0.35); k.lay('h2', 0, 0.93, 0.05, 0.5, 0.7); k.lay('s2', 0.42, 0.935, 0.08, 0.5, 0.7, -0.25); k.block(0, -0.1, 2.5, 2.4, 0.91);
+    k.box('#35203a', -2.75, 0, 0.6, 0.8, 0.5, 0.6, '#4f9cff'); k.block(-2.75, 0.6, 0.8, 0.6, 0.5);
+  },
+  plug(k) {
+    // Two computers, and one of them is about to go dark.
+    for (const [s, c, pic] of [[-1, '#2f7de1', 'popup0'], [1, '#f0822c', 'popup1']] as [number, string, string][]) {
+      k.box('#35203a', s * 2.1, 0, -0.9, 1.7, 0.3, 1.1, c); k.box(c, s * 2.1, 0.3, -1, 1.5, 1.2, 0.8); k.show(pic, s * 2.1, 0.45, -0.58, 1.24, 0.92); k.neon(c, s * 2.1, 0.08, -0.33, 1.4, 0.07, 0.03); k.block(s * 2.1, -0.95, 1.7, 1.1, 1.5);
+      for (let i = 0; i < 5; i++) k.box('#1b1420', s * (1.9 - i * 0.3), 0, 0.1 + i * 0.12, 0.34, 0.1, 0.12);
+    }
+    k.box('#fffdf5', 0.5, 0, 0.62, 0.5, 0.36, 0.5); k.box('#1b1420', 0.26, 0.12, 0.62, 0.03, 0.1, 0.24);
+    k.box('#e8483f', -0.55, 0, 0.62, 0.55, 0.32, 0.42); for (const z of [0.52, 0.72]) k.box('#d8c39c', -0.2, 0.13, z, 0.2, 0.07, 0.05); k.block(0, 0.62, 1.7, 0.5, 0.36);
+  },
+  history(k) {
+    // A beach, a tree, a fire, and somebody who lives here.
+    k.box('#d9b36a', 0, 0, -0.4, 5.6, 0.12, 3, '#f0d08a'); k.block(0, -0.4, 5.6, 3, 0.12);
+    const g = '#5a9a4a', d = '#3f7a3a';
+    k.box(g, 1.2, 0.62, -0.7, 1.7, 0.85, 0.85); for (const x of [0.6, 1.75]) for (const z of [-1, -0.45]) k.box(d, x, 0.12, z, 0.3, 0.55, 0.28); k.box(g, 2.3, 0.75, -0.7, 0.8, 0.4, 0.5); k.box(g, 2.8, 0.66, -0.7, 0.6, 0.22, 0.3);
+    for (let i = 0; i < 4; i++) k.box(g, 0.28 - i * 0.12, 1.15 + i * 0.32, -0.7, 0.42, 0.42, 0.42); k.box(g, -0.28, 2.35, -0.66, 0.8, 0.42, 0.5); for (const z of [-0.4]) k.box('#1b1420', -0.38, 2.55, z, 0.1, 0.12, 0.03); for (let i = 0; i < 4; i++) k.box('#ffb21f', 0.65 + i * 0.4, 1.47, -0.7, 0.2, 0.2, 0.16);
+    k.block(1.35, -0.7, 2.6, 0.95, 1.47);
+    for (let i = 0; i < 5; i++) k.box(i % 2 ? '#8a5a34' : '#a06c40', -2.2 + i * 0.07, 0.12 + i * 0.4, -1.1, 0.28, 0.42, 0.28); for (const [x, z] of [[-0.6, 0], [0.6, 0], [0, 0.5], [0, -0.4]]) { k.box('#3f8a5a', -1.9 + x, 2.05, -1.1 + z, x ? 0.9 : 0.3, 0.14, x ? 0.3 : 0.7); } k.block(-2.05, -1.1, 0.4, 0.4);
+    for (const s of [-1, 1]) k.box('#6b3f2a', -1.4 + s * 0.14, 0.12, 0.55, 0.16, 0.12, 0.6); k.block(-1.4, 0.55, 0.5, 0.6, 0.3);
+  },
+  blockade(k) {
+    // A basin with one grey ship and two buoys.
+    k.box('#35203a', 0, 0, -0.4, 5.6, 0.34, 2.9, '#e0a94e'); k.box('#1f6f9c', 0, 0.3, -0.4, 5.3, 0.06, 2.6, '#3f9fc4');
+    const c = '#8b97a8', dark = '#5a6678';
+    k.box('#a33a34', 0, 0.36, -0.5, 3.6, 0.1, 0.8); k.box(dark, 0, 0.44, -0.5, 3.7, 0.28, 0.9, '#b98a5a'); k.box(dark, 2, 0.5, -0.5, 0.5, 0.24, 0.5, '#b98a5a'); k.box(c, -0.1, 0.72, -0.5, 1.4, 0.36, 0.62); k.box(c, 0.2, 1.08, -0.5, 0.6, 0.6, 0.5); k.box('#ffe9c7', 0.2, 1.45, -0.24, 0.5, 0.1, 0.03); k.box(dark, -0.45, 1.08, -0.5, 0.34, 0.5, 0.34, '#1b1420'); k.box(dark, 0.2, 1.68, -0.5, 0.07, 0.6, 0.07); k.box('#e8483f', 0.42, 2.02, -0.5, 0.4, 0.24, 0.03);
+    for (const [x, s] of [[1.15, 1], [-1.2, -1]]) { k.box(c, x, 0.72, -0.5, 0.6, 0.26, 0.5); for (const z of [-0.62, -0.38]) k.box(dark, x + s * 0.55, 0.82, z, 0.7, 0.08, 0.08); }
+    for (const [x, z, b] of [[-2.2, 0.5, '#e8483f'], [2.2, 0.4, '#2f9e77']] as [number, number, string][]) { k.tube(b, x, 0.34, z, 0.22, 0.36, 0.1); k.neon('#fff0c8', x, 0.7, z, 0.12, 0.12, 0.12); }
+    k.block(0, -0.4, 5.6, 2.9, 0.36); k.block(0, -0.5, 3.8, 0.9, 1.08);
+  },
+  patch(k) {
+    // A piece of the map: six-sided fields, a town, a mine and two armies.
+    const LAND = ['#7fae5a', '#e8dcb8', '#6a9a4c', '#c9b27a', '#4f9cc4'];
+    for (let r = 0; r < 4; r++) for (let q = 0; q < 6; q++) { const x = -2.2 + q * 0.84 + (r % 2) * 0.42, z = -1.5 + r * 0.73, n = Math.floor(art.chance(q, r, 7) * 5), h = n === 4 ? 0.16 : 0.24 + (n % 3) * 0.05; k.tube(LAND[n], x, 0, z, 0.47, h, 0.47, shade(LAND[n], 0.1), 0, 6); }
+    k.block(0.05, -0.4, 5.5, 3.1, 0.3);
+    k.box('#b8a48a', -1.8, 0.3, -1, 1, 0.7, 0.8); for (const s of [-1, 1]) { k.box('#cdbb9f', -1.8 + s * 0.5, 0.3, -0.8, 0.36, 1.1, 0.36); k.box('#7a4fc0', -1.8 + s * 0.5, 1.4, -0.8, 0.44, 0.2, 0.44); } k.box('#35203a', -1.8, 0.3, -0.58, 0.3, 0.45, 0.03); k.box('#5b3b60', -1.8, 1, -1, 0.06, 1, 0.06); k.box('#ffd447', -1.58, 1.72, -1, 0.4, 0.26, 0.04); k.block(-1.8, -0.95, 1.4, 0.9, 1.6);
+    k.box('#6d6478', 1.7, 0.3, -1.2, 0.9, 0.7, 0.7, '#8d8498'); k.box('#1b1420', 1.7, 0.3, -0.84, 0.4, 0.45, 0.03); for (const x of [1.35, 1.6]) k.box('#ffd447', x, 0.3, -0.6, 0.18, 0.16, 0.18); k.block(1.7, -1.2, 0.9, 0.7, 1);
+    for (const [x, z, c, pic] of [[-0.4, 0.3, '#2f7de1', 'popup0'], [1, 0.3, '#e8483f', 'popup1']] as [number, number, string, string][]) { k.box(c, x, 0.3, z, 0.7, 0.55, 0.3); k.show(pic, x, 0.34, z + 0.16, 0.62, 0.46); k.block(x, z, 0.7, 0.3, 0.85); }
+  },
+  hoops(k) {
+    k.box('#35203a', -4.35, 0, 0.4, 0.22, 2.6, 0.22); k.box('#35203a', -4.1, 2.45, 0.4, 0.5, 0.14, 0.14); k.box('#fffdf5', -3.85, 2.1, 0.4, 0.1, 1.1, 1.7); k.box('#e8483f', -3.78, 2.3, 0.4, 0.04, 0.45, 0.6);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.box('#f0682c', -3.42 + Math.cos(a) * 0.3, 2.3, 0.4 + Math.sin(a) * 0.3, 0.16, 0.08, 0.16); if (i % 2) k.box('#fffdf5', -3.42 + Math.cos(a) * 0.24, 1.9, 0.4 + Math.sin(a) * 0.24, 0.04, 0.4, 0.04); }
+    k.block(-4.35, 0.4, 0.4, 0.4); bench(k, 3, -2.2, '#4f9cff');
+  },
+  football(k) {
+    for (const s of [-1, 1]) { for (const z of [-0.55, 1.35]) { k.box('#fffdf5', s * 4.05, 0, z, 0.12, 1.25, 0.12); k.box('#fffdf5', s * 4.45, 0, z, 0.06, 0.7, 0.06); } k.box('#fffdf5', s * 4.05, 1.2, 0.4, 0.12, 0.12, 2); for (let i = 0; i < 6; i++) k.box('#dfe5ee', s * 4.42, 0.1 + i * 0.12, 0.4, 0.03, 0.03, 1.9); k.block(s * 4.25, 0.4, 0.5, 2.1, 1.32); }
+    bench(k, 3, -2.3, '#e8483f');
+  },
+  wheel(k) {
+    k.box('#35203a', 0, 0, -1.9, 1.9, 0.35, 0.8, '#e0a94e'); k.box('#5a2630', 0, 0.35, -1.95, 0.35, 1.8, 0.25); k.block(0, -1.9, 1.9, 0.8);
+  },
+  mirror(k) {
+    k.box('#5a2f24', 0, 0, -1.9, 2, 2.9, 0.3, '#e0a94e'); k.neon('#bfe6ee', 0, 0.35, -1.74, 1.4, 2.2, 0.02); k.neon('#e6f7fa', -0.3, 0.6, -1.72, 0.14, 1.6, 0.02);
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) k.neon('#fff0c8', s * 0.84, 0.5 + i * 0.4, -1.72, 0.15, 0.15, 0.08);
+    k.block(0, -1.9, 2, 0.5);
+    k.box('#e0a94e', 1.35, 0, -0.9, 0.08, 1.7, 0.08); for (const [x, c] of [[1.15, '#e8483f'], [1.35, '#4f9cff'], [1.55, '#2f9e77']] as [number, string][]) k.box(c, x, 0.7, -0.9, 0.17, 0.8, 0.5); k.block(1.35, -0.9, 0.6, 0.5, 1.7);
+  },
+  scores(k) {
+    // A board as in a sports hall, with a row of lights on top.
+    for (const s of [-1, 1]) { k.box('#35203a', s * 2.5, 0, -1.7, 0.32, 1, 0.32); k.box('#e0a94e', s * 2.5, 0, -1.7, 0.7, 0.12, 0.8); }
+    k.box('#93424a', 0, 0.7, -1.72, 6.2, 4, 0.34, '#ffc46b'); k.show('scores', 0, 0.86, -1.54, 5.88, 3.66);
+    for (let i = 0; i <= 14; i++) k.R.bulbs.push([k.p.x + (i / 14 - 0.5) * 6, k.y + 4.78, k.p.z - 1.7]);
+    k.block(0, -1.72, 6.2, 0.6);
+  },
+  bank(k) {
+    // Cookies on the left, coins on the right.
+    k.box('#6b2f35', 0, 0, -0.6, 4, 1.05, 0.8, '#efc48d'); k.box('#e0a94e', 0, 0.92, -0.17, 4.1, 0.1, 0.08); k.neon('#ffc46b', 0, 0.06, -0.18, 3.8, 0.07, 0.03);
+    k.R.show(k.R.names.bank, k.p.x, k.y + 0.24, k.p.z - 0.17, 3.2, 0.594);
+    k.show('cookie', -1.5, 1.05, -0.62, 0.86, 0.86); k.show('coin', 1.5, 1.05, -0.62, 0.86, 0.86);
+    for (const [x, z, n] of [[-0.95, -0.42, 4], [-1.9, -0.36, 2]]) for (let i = 0; i < n; i++) k.tube(i % 2 ? '#b97a3f' : '#c98a4a', x, 1.05 + i * 0.09, z, 0.18, 0.085, 0.17, '#dba464');
+    for (const [x, z, n] of [[0.95, -0.42, 6], [1.9, -0.36, 3]]) for (let i = 0; i < n; i++) k.tube(i % 2 ? '#e0a020' : '#ffc83d', x, 1.05 + i * 0.07, z, 0.15, 0.065, 0.15, '#ffdf80');
+    k.block(0, -0.6, 4, 0.8, 1.05); k.block(0, -1.35, 1.2, 0.7);
+  },
+  gifts(k) {
+    // A counter in the middle, and on both sides show cases with a light in them and presents on top.
+    const ware = (n: string, x: number, h: number, z: number, t: number) => k.show(`ware-${n}`, x, h, z, t * k.R.wares[n], t);
+    k.box('#7d2436', 0, 0, -0.2, 3.4, 1, 0.8, '#efc48d'); k.box('#e0a94e', 0, 0.88, 0.22, 3.5, 0.12, 0.08, '#ffd98a'); for (let i = 0; i < 9; i++) k.box(i % 2 ? '#fff6e2' : '#e0567f', -1.52 + i * 0.38, 0.12, 0.21, 0.37, 0.7, 0.03);
+    k.block(0, -0.2, 3.4, 0.8, 1); k.block(0, -0.95, 1.2, 0.6);
+    k.box('#5b3b60', 1.1, 1, -0.25, 0.6, 0.34, 0.45, '#8a5bd0'); k.neon('#bfe6ee', 1.1, 1.14, -0.01, 0.4, 0.14, 0.02); present(k, -1.1, 1, -0.2, 0.5, '#4fa3ff', '#fff6e2');
+    ([[-6.7, 'wizard', 'cap'], [-4.65, 'crown', 'crumb'], [-2.6, 'rocket', 'balloon'], [2.6, 'cloud', 'soap'], [4.65, 'propeller', 'folder'], [6.7, 'party', 'topper']] as [number, string, string][]).forEach(([x, a, b], i) => {
+      const c = ['#2f7de1', '#8a5bd0', '#e07a2c', '#1f8a68', '#c22f45', '#17808a'][i];
+      k.box('#35203a', x, 0, -0.75, 1.8, 2.05, 0.7, '#e0a94e'); k.box(c, x, 0.05, -0.38, 1.7, 0.34, 0.05); k.neon('#fff0d0', x, 0.45, -0.39, 1.56, 1.5, 0.02); k.box('#e0a94e', x, 1.17, -0.3, 1.66, 0.07, 0.2, '#ffd98a');
+      ware(a, x, 1.25, -0.28, 0.66); ware(b, x, 0.48, -0.28, 0.64);
+      k.block(x, -0.75, 1.8, 0.7, 2.05);
+      if (i % 2) { present(k, x - 0.35, 2.05, -0.75, 0.6, '#e8483f', '#ffd23f'); present(k, x + 0.4, 2.05, -0.7, 0.42, '#5fd068', '#fff6e2'); } else present(k, x + 0.1, 2.05, -0.75, 0.55, '#ff8fc7', '#fff6e2');
+    });
+    // Heaps of them at both ends of the rug.
+    for (const s of [-1, 1]) { present(k, s * 7.1, 0, 0.75, 0.95, s < 0 ? '#e8483f' : '#4fa3ff', '#ffd23f'); present(k, s * 6.2, 0, 1, 0.6, '#5fd068', '#fff6e2'); present(k, s * 7.05, 0.95, 0.72, 0.55, '#b993ff', '#fff6e2'); k.block(s * 7.1, 0.75, 0.95, 0.95, 1.5); k.block(s * 6.2, 1, 0.6, 0.6, 0.6); }
+  },
+  bar(k) {
+    k.box('#6b2f35', 0, 0, -0.8, 12.4, 1.1, 0.85, '#efc48d'); k.neon('#ffc46b', 0, 0.12, -0.36, 12, 0.08, 0.03); k.box('#e0a94e', 0, 0.98, -0.34, 12.5, 0.12, 0.08); k.block(0, -0.8, 12.4, 0.85, 1.1);
+    k.box('#5a2f24', 0, 0, -3, 12, 2.5, 0.6, '#e0a94e'); k.block(0, -3.1, 12.4, 1);
+    for (const h of [0.95, 1.65]) { k.box('#e0a94e', 0, h, -2.64, 11.6, 0.07, 0.3); k.neon('#ffe0a8', 0, h - 0.06, -2.66, 11.4, 0.05, 0.04); }
+    const C = ['#2f9e77', '#e8483f', '#ffb21f', '#4f9cff', '#c2406f', '#8a5bd0'];
+    for (const [h, o] of [[1.02, 0], [1.72, 2]]) for (let i = 0; i < 22; i++) if (Math.abs(i - 10.5) > 1) k.tube(C[(i * 5 + o) % 6], -5.5 + i * 0.524, h, -2.62, 0.13, 0.32 + ((i + o) % 3) * 0.08, 0.08);
+    k.R.show(k.R.names.bar, k.p.x, k.y + 2.5, k.p.z - 2.72, 4.4, 0.817);
+    // A machine for coffee, glasses and lemons.
+    k.box('#d8e2f0', -3.4, 1.1, -0.9, 1, 0.75, 0.55, '#fffdf5'); k.box('#35203a', -3.4, 1.18, -0.61, 0.7, 0.3, 0.05); k.tube('#fffdf5', -3.4, 1.1, -0.5, 0.1, 0.16);
+    for (const [x, c] of [[-1.6, '#ffd447'], [0.6, '#e8483f'], [2.1, '#7fd0ea'], [4.6, '#ffd447']] as [number, string][]) { k.tube('#fffdf5', x, 1.1, -0.6, 0.12, 0.3, 0.15, c); k.box('#e8483f', x + 0.05, 1.38, -0.6, 0.04, 0.2, 0.04); }
+    k.tube('#8a4b34', 3.3, 1.1, -0.8, 0.34, 0.14, 0.42); for (const [x, z] of [[3.15, -0.8], [3.42, -0.7], [3.35, -0.95]]) k.tube('#ffd447', x, 1.2, z, 0.12, 0.16, 0.08);
+    for (const c of CHAIRS) if (c.place === 'bar') { k.tube('#5b3b60', c.x - k.p.x, 0, c.z - k.p.z, 0.12, 0.6); k.tube('#e0a94e', c.x - k.p.x, 0, c.z - k.p.z, 0.3, 0.06); k.tube('#b52f3a', c.x - k.p.x, 0.6, c.z - k.p.z, 0.4, 0.14, 0.4, '#d9505a'); k.block(c.x - k.p.x, c.z - k.p.z, 0.55, 0.55, 0.74); }
+  },
+  sofa(k) { sofas(k, '#2f7f8f'); },
+  sofa2(k) { sofas(k, '#8a4fa8'); },
+  exit(k) {
+    for (const s of [-1, 1]) { k.box('#93424a', s * 1.75, 0, 1.5, 0.5, 1.9, 0.6, '#ffc46b'); k.neon('#fff0c8', s * 1.75, 1.95, 1.5, 0.34, 0.34, 0.34); }
+    k.box('#35203a', 0, 0.01, 0.8, 2.6, 0.03, 0.9, '#4b2a52');
+  },
+};
+function table(k: Kit, r: number, long: number, felt: string): void {
+  k.tube('#3f1f1a', 0, 0, -0.1, 0.4, 0.7, 0.3, '#3f1f1a', long * 0.6); k.tube('#8a4b34', 0, 0.68, -0.1, r + 0.14, 0.2, r + 0.14, '#a8623f', long); k.tube(felt, 0, 0.88, -0.1, r, 0.03, r, shade(felt, 0.1), long);
+}
+/** Three sofas around a low table, open towards whoever comes. */
+function sofas(k: Kit, c: string): void {
+  const dark = shade(c, -0.25), soft = shade(c, 0.12);
+  k.box(dark, 0, 0, -2.4, 6.4, 0.38, 1.1); k.box(dark, 0, 0.38, -2.86, 6.4, 0.75, 0.24, soft); k.block(0, -2.4, 6.4, 1.1, 0.52); k.block(0, -2.86, 6.4, 0.24, 1.13);
+  for (const x of [-1.35, 0, 1.35]) { k.box(c, x, 0.38, -2.3, 1.29, 0.14, 0.88, soft); k.box(c, x, 0.55, -2.7, 1.24, 0.5, 0.14, soft); }
+  for (const s of [-1, 1]) {
+    k.box(dark, s * 2.68, 0, -0.1, 1.05, 0.38, 3.5); k.box(dark, s * 3.08, 0.38, -0.1, 0.24, 0.75, 3.5, soft); k.box(dark, s * 2.68, 0.38, 1.55, 1.05, 0.3, 0.22, soft); k.block(s * 2.68, -0.1, 1.05, 3.5, 0.52); k.block(s * 3.08, -0.1, 0.24, 3.5, 1.13); k.block(s * 2.68, 1.55, 1.05, 0.22, 0.68);
+    for (const z of [-0.8, 0.6]) { k.box(c, s * 2.6, 0.38, z, 0.88, 0.14, 1.34, soft); k.box(c, s * 2.92, 0.55, z, 0.14, 0.5, 1.28, soft); }
+    k.box('#ffd447', s * 2.75, 0.52, s < 0 ? 1.15 : -1.3, 0.42, 0.36, 0.2, '#ffe59a');
+  }
+  k.box('#5a2f24', 0, 0, 0.15, 1.2, 0.3, 0.7); k.box('#8a4b34', 0, 0.3, 0.15, 1.5, 0.1, 1, '#c98a5a'); k.block(0, 0.15, 1.3, 1, 0.4);
+  k.tube('#fffdf5', -0.45, 0.4, 0.3, 0.12, 0.2, 0.14, '#7b4a2e'); k.tube('#fffdf5', 0.48, 0.4, 0.05, 0.12, 0.26, 0.14, '#ffd447'); k.tube('#2f9e77', 0.05, 0.4, 0.1, 0.17, 0.2, 0.2, '#56a46a');
+  k.tube('#e0a94e', s2(k), 0, -2.75, 0.2, 0.08); k.tube('#e0a94e', s2(k), 0.08, -2.75, 0.05, 2, 0.05); k.neon('#fff0c8', s2(k), 2, -2.75, 0.55, 0.45, 0.55);
+}
+/** The lamp stands on the outer side. */
+const s2 = (k: Kit): number => (k.p.id === 'sofa' ? -3.45 : 3.45);
+function bench(k: Kit, x: number, z: number, c: string): void { k.box('#5b3b60', x, 0, z, 1.6, 0.35, 0.4); k.box(c, x, 0.35, z, 1.8, 0.12, 0.5); k.block(x, z, 1.8, 0.5, 0.47); }

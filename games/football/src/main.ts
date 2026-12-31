@@ -1,11 +1,14 @@
 // The page around the match: the choices before it, the keys, what is written over the picture, replays and the end.
 import { Keys, Loop, Menu, Pad, Thumbs, clamp, keep, kept } from '../../../shared/engine';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { FORMATIONS, HZ } from './data';
 import { Stage, dress, map, portrait, shot, type Hud, type Shot } from './render';
 import PICTURES from 'virtual:players';
 import { Sim, idle, type Event, type Input } from './sim';
 import { crowd, sound } from './sound';
 import { T, forPad, plain } from './words';
+import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** How good blue's helpers are, and red. */
@@ -15,6 +18,9 @@ const stage = new Stage($<HTMLCanvasElement>('stage'));
 let mode: 'load' | 'title' | 'play' | 'pause' | 'turn' | 'done' = 'load';
 let formation = '4-3-3';
 let level = 1;
+const pay = new Pay();
+/** Whether anybody has touched the ball by hand: blue plays on without that. */
+let acted = false;
 let half = 3;
 const last = kept('football');
 if (FORMATIONS[last.formation as string]) formation = last.formation as string;
@@ -116,6 +122,8 @@ let cards: [number, number][] = [[0, 0], [0, 0]];
 
 function begin(human: boolean): void {
   sim = new Sim({ seed: (Math.random() * 2 ** 31) | 0, formation, half: half * 60, level: human ? [LEVELS[level][0], LEVELS[level][1]] : [0.7, 0.7], human });
+  pay.begin(human ? EFFORTS[level] : 'practice');
+  acted = false;
   now = before = shot(sim, true);
   reel = [];
   replay = null;
@@ -134,7 +142,10 @@ function minute(): string {
   return m >= 45 ? `${base + 45}+${Math.ceil(m - 45 + 0.01)}` : `${base + Math.floor(m) + 1}`;
 }
 function step(human: boolean): void {
-  sim.step(human ? read() : idle());
+  const order = human ? read() : idle();
+  if (order.pass || order.through || order.lob || order.shoot) acted = true;
+  sim.step(order);
+  if (human && acted) pay.made(value.made(sim.s));
   let cut = false;
   for (const e of sim.events) { if (e.e === 'cut' || (e.e === 'set' && e.kind === 'kickoff')) cut = true; if (human) hear(e); }
   before = now;
@@ -289,12 +300,15 @@ function choice(id: string, names: readonly string[], picked: number, pick: (n: 
   mark(id, picked);
 }
 function finish(): void {
+  scored({ g: 'football', r: sim.s.score[0] > sim.s.score[1] ? 'won' : sim.s.score[0] < sim.s.score[1] ? 'lost' : 'draw', u: 'score', n: [...sim.s.score] });
   const { score, tally } = sim.s;
   const end = score[0] > score[1] ? 'won' : score[0] < score[1] ? 'lost' : 'draw';
   $('done').dataset.end = end;
   $('result').textContent = T[end];
   $('final').textContent = `${T.team[0]} ${score[0]} - ${score[1]} ${T.team[1]}`;
   $('scorers').replaceChildren(...goals.map((g) => { const p = document.createElement('span'); p.className = g.team ? 'red' : 'blue'; p.textContent = `${g.minute}′ ${g.name}${g.own ? T.own : ''}`; return p; }));
+  pay.prize(value.prize(sim.s, half));
+  pay.show($('final'));
   const all = tally[0].ball + tally[1].ball || 1;
   const own = Math.round((100 * tally[0].ball) / all);
   const cell = (t: 0 | 1) => { const q = tally[t]; return [`${t ? 100 - own : own}%`, q.shots, q.target, `${q.passes ? Math.round((100 * q.done) / q.passes) : 0}%`, q.saves, q.corners, q.fouls, q.offsides, `${cards[t][0]} / ${cards[t][1]}`].map(String); };

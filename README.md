@@ -5,7 +5,7 @@
 ## 安装（开发版）
 
 1. 打开 `chrome://extensions`，打开右上角的“开发者模式”。
-2. 点“加载已解压的扩展程序”，选择 `dist` 文件夹。
+2. 点“加载已解压的扩展程序”，选择 `dist/extension` 文件夹。
 3. 把 Browsiege 固定到工具栏。打开任意普通网页，点图标开始，再点一次退出并还原页面。
 
 ## 操作
@@ -38,7 +38,7 @@
 
 ## Mod
 
-三个样例和写法在 [`games/city/mods/`](mods/README.md)。`games/city/web/arcade.html` 是试玩页。
+三个样例和写法在 [`games/city/mods/`](games/city/mods/README.md)。`games/city/web/arcade.html` 是试玩页。
 
 - `games/city/src/mod/api.ts`：Mod 能写什么、能做什么。改了会让旧 Mod 失效的地方，要把 `API_VERSION` 加一。
 - `games/city/src/mod/check.ts`：检查，不依赖网页，构建成 `dist/arcade/check-mod.mjs` 后 Node 里也能用。
@@ -83,9 +83,9 @@
 Esc 菜单按 B 进入。锁定当前一屏，弹窗分波涌来，武器自动开火，只管用 W A S D 走位。撑到倒计时结束就算守住一波，捡字节，在两波之间的商店买武器和物品。一局 30 波，每波从两个别处没有的特殊怪里随机来一个。第 5、10、15、20、25、30 波的大怪也是二选一：抽奖转盘或盲盒、全屏广告或订阅陷阱、无限下滑或重新规划路线、安装向导或数据中心、垃圾邮件或僵尸网络、弹窗之王或勒索软件。第 11 波起每波一个主题。打赢后可以领奖回城，也可以继续无尽模式。
 
 - 敌人：小弹窗直追；横幅沿红色通道冲刺；推送通知飞过掩体；倒计时贴近后 3 秒爆炸，也炸别的弹窗；Cookie 横幅打碎后分成三块；自动播放视频远远地放一圈子弹；验证码在地上铺减速的格子。
-- 第 11 波起的普通怪（`foes-late.ts`，图在 `art-late.ts`）：自动更新读满进度条就给周围的怪升级；正在加载沿红线猛冲；在线客服发追人的消息；付费墙正面几乎打不动；无痕窗口平时看不见也打不到。
-- 特殊怪（`specials.ts`，图在 `art-special.ts`）：19 个加第 15、20、25、30 波的大怪。每波放哪个写在 `WAVES`，招数的数值在 `BIG`。`SPECIAL_AT` 是它们在一波里登场的时间。
-- 第二批怪（37 种）：普通怪在 `foes-new.ts`，特殊怪、精英和首领在 `specials-new.ts`，图在 `art-new.ts`，数值是 `data.ts` 的 `NewSmall`、`NewSpecial`、`MAIL` 到 `DRAIN` 那几张表和 `ODD`。`TWINS` 写谁和谁二选一，`CROWDS` 是没有特殊怪的五波换成哪群怪。新的普通怪直接混在 `WAVES` 里。
+- 第 11 波起的普通怪（`foes-late.ts`，图在 `shared/content/latefoes.ts`）：自动更新读满进度条就给周围的怪升级；正在加载沿红线猛冲；在线客服发追人的消息；付费墙正面几乎打不动；无痕窗口平时看不见也打不到。
+- 特殊怪（`specials.ts`，图在 `shared/content/bigfoes.ts`）：19 个加第 15、20、25、30 波的大怪。每波放哪个写在 `WAVES`，招数的数值在 `BIG`。`SPECIAL_AT` 是它们在一波里登场的时间。
+- 第二批怪（37 种）：普通怪在 `foes-new.ts`，特殊怪、精英和首领在 `specials-new.ts`，图在 `shared/content/foes.ts`，数值是 `data.ts` 的 `NewSmall`、`NewSpecial`、`MAIL` 到 `DRAIN` 那几张表和 `ODD`。`TWINS` 写谁和谁二选一，`CROWDS` 是没有特殊怪的五波换成哪群怪。新的普通怪直接混在 `WAVES` 里。
 - 每波用新的还是旧的由 `rules.ts` 的 `swapped()` 按这一局的种子算，同一个种子永远一样，下一波的提示也跟着换。Mod 自己写的波次不换。
 - 全屏广告的“几秒后可跳过”走完之前打不动，只能躲；可以跳过时盾就开了。半血以后倒计时会突然多 3 秒。
 - 角色：开局先选一个，再选武器。蜜獾只靠武器，是其他角色的基准；鳄鱼自动咬住身边最近的一个，咬掉回血；狐狸甩出钓鱼邮件，把最远的敌人钩到面前（倒计时弹窗不钩，太重的只受伤）；袋鼠不时复制出分身替玩家打；浣熊每捡 5 个字节扔一袋会炸的垃圾；山羊一直走就会冲撞；河豚定时射刺，挨打时马上射一大圈；企鹅扔出在敌人之间弹的关闭按钮；章鱼能带六把武器，开局两把；蝙蝠飞过图片和按钮（它在上面时，敌人和子弹也能过去），用声波伤敌回血；火烈鸟站得越久射得越快；蜗牛留下让敌人变慢掉血的黏液；河狸立滚动条当坝，挡住敌人和子弹；负鼠挨打就装死，起来把周围震呆；水豚的加载圈转满就推开敌人、回一点血；仓鼠攒满一嘴 Cookie 再一口气吐完；树懒用网线抽打一大片并让它们慢很久；公鸡打鸣定住周围的敌人；大象把敌人和字节吸过来再喷飞（倒计时弹窗不吸）；变色龙隔几秒隐身，敌人只会去它最后出现的地方；螃蟹同时剪左右两边，横着走更快；鲨鱼朝前方的敌人冲一段，途中不受伤；蜜蜂会飞，带着小蜂；大猩猩用回车键砸地；熊猫轮流切换浅色（武器打得快）和深色（武器打得疼）；兔子刷新武器，挨打退回几秒前的位置和生命；乌龟隔几秒竖起一圈挡子弹、烫敌人的防火墙；青蛙踩着敌人的头连跳再跳回原地（倒计时弹窗不踩），途中不受伤；猫头鹰标出生命最多的敌人，它受到的伤害都变高；孔雀射一扇穿透的羽毛；蜘蛛在敌人堆里拉网；贪吃蛇的身子会伤人，吃字节变长，每波重新开始；小黄鸭放诱饵，敌人都追它，然后炸开；羊驼每次随机出四招之一，不会连着重复；小猪手上字节越多打得越疼；狮子钉住最近的几个再咬。太重的敌人不会被定住、吸走或挡住。差别和数值在 `data.ts` 的 `HEROES` 和它下面的几张表，做法在 `heroes.ts`、`heroes-more.ts` 和 `heroes-last.ts`，画面在 `shared/assets/heroes/`（见 `shared/assets/README.md`）。美术包只换蜜獾的样子。
@@ -142,7 +142,7 @@ Esc 菜单按 B 进入。锁定当前一屏，弹窗分波涌来，武器自动�
 
 ```bash
 bun install
-bun build.mjs            # 生成 dist/
+bun build.mjs            # 生成 dist/extension/
 bun build.mjs --test     # 另外生成 dist/extension-test/（预先授予所有站点权限，供自动化测试用）
 bun games/city/test/make-fixtures.mjs
 bun games/city/test/city.mjs         # 可加 article、tilt、chapter、heavy 只跑一部分
@@ -153,17 +153,80 @@ bun games/city/test/tide-new.mjs     # 第二批角色的绝活和第二批怪�
 bun games/city/test/tide-full.mjs    # 弹窗潮后半段：每种敌人、首领、新武器、无尽模式，手动走时钟
 bun games/city/test/heroes.mjs       # 弹窗潮的角色：选择、外观、各自的绝活
 bun games/city/test/i18n.mjs         # 语言：条目比对，五种语言的界面检查
+bun lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
-bun games/legion/test.mjs       # 全员上线：规则、鼠标、手机、手柄，要先用 --legion 构建
-bun test/engine.mjs       # 引擎只从 shared/engine 引入，搬完的游戏互不引用。引擎自己的检查在它的仓库里
+bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；不写代号跑全部，先跑 bun build.mjs --all
+bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
+bun test/scores.mjs       # 记分牌的记录，不用先构建
+bun test/coins.mjs        # 字节币钱包，不用先构建
+bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
+bun test/engine.mjs       # 谁能引用谁，每款游戏的文件齐不齐。引擎自己的检查在它的仓库里
 bun games/city/test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 bun games/city/tools/make-packs.mjs && bun games/city/test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
 ```
 
-源码结构：
-- `assets/` 主角和图标素材。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
+### 目录
 
-- `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`。只能引用引擎
+一款游戏一个文件夹，改一款游戏只动它自己的文件夹。
+
+```
+games/<代号>/
+  README.md     说明
+  page.html     页面
+  build.mjs     怎么构建，总的 build.mjs 会自己找到它
+  test.mjs      测试
+  src/          代码
+  assets/       只有它用的素材
+  tools/        平衡脚本、宣传片、画图
+games/city/     开放世界和弹窗潮（同一个程序），带语言、Mod、美术包和试玩页
+shared/         两款以上要用的：转交引擎、名单和文字、角色的图、画角色的脚本
+lobby/          游戏大厅，从这里打开每一款，见 lobby/README.md
+extension/      Chrome 插件的外壳：后台脚本、设置页、图标
+app/ desktop/   手机 App 和电脑程序
+test/ tools/    跨游戏的测试，打包、发布、自动对打、新旧对照
+dist/           全部构建结果，一款一个文件夹
+```
+
+- 谁能引用谁：游戏只引用自己和 `shared/`，`shared/` 不引用任何游戏，`lobby/` 只引用 `shared/`，`extension/` 只引用 `games/city/` 和 `shared/`。`bun test/engine.mjs` 会检查每一款。“占线”借用“撤离 404”和“拆包”的五个文件是以前留下的，名单在那个测试里，只减不增。
+- 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，要进 App 就在 `app/games.json` 加一条，再在下面的表里加一行。
+- 命令都在仓库根目录跑，代码里的路径也从根目录算起。
+
+| 游戏 | 文件夹 | 是什么 |
+| --- | --- | --- |
+| 开放世界、弹窗潮 | `games/city/` | 插件里的城市和弹幕，说明在本文件上面几节 |
+| 拔网线 | [`games/plug/`](games/plug/README.md) | 5 对 5 三路推进，小样 |
+| 打下线 | [`games/brawl/`](games/brawl/README.md) | 6 对 6 横版混战 |
+| 封锁端口 | [`games/blockade/`](games/blockade/README.md) | 海战，四种舰（小样） |
+| 群发 | [`games/bubbles/`](games/bubbles/README.md) | 放气泡，最多 8 人 |
+| 占线 | [`games/busyline/`](games/busyline/README.md) | 32 对 32 占点射击 |
+| 回到顶部 | [`games/climb/`](games/climb/README.md) | 24 人往上爬竞速 |
+| 全部关闭 | [`games/closeall/`](games/closeall/README.md) | 横版过关 |
+| 组合键 | [`games/combo/`](games/combo/README.md) | 合作打首领 |
+| 撤离 404 | [`games/escape/`](games/escape/README.md) | 丧尸撤离 |
+| 结束任务 | [`games/fighter/`](games/fighter/README.md) | 三人组队对打 |
+| 进网 | [`games/football/`](games/football/README.md) | 11 对 11 足球 |
+| 清除历史记录 | [`games/history/`](games/history/README.md) | 恐龙岛生存 |
+| 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 半场 3 对 3 |
+| 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
+| 取消点赞 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
+| 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
+| 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
+| 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
+| 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
+| 下拉刷新 | [`games/slots/`](games/slots/README.md) | 四人比 Cookie 的老虎机，只上官网 |
+| 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
+| 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
+| 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
+| 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
+| 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
+| 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
+| 补丁日 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
+
+共用部分和开放世界的源码：
+- `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
+- `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`、大厅的地毯 `carpet.ts`。只能引用引擎
+  - 卡牌游戏的背景都是大厅的地毯：在 `main.ts` 画东西之前调用一次 `layCarpet()`，牌桌四周、顶栏、按钮栏和各个页面（`.page`）就会变成半透明，透出地毯，不用自己写背景色。图案和颜色只改 `carpet.ts`。测试用 `test/carpet.mjs` 的 `carpetSeen()`
+  - 牌桌在手机竖屏下，别人不画坐着的样子，头像和概要排成一行放在桌子上方，桌布占满宽度，自己这边不变（Grant 2026-12-30 定，新的牌桌也照做）。样式在 `plates.css`：页面在自己的样式后面引入，用 `media` 写明哪种屏幕用，`--seats` 是几个人，五个人的下注桌给 `#table` 加 `five`。`seats.ts`、`betting.ts`、`table.ts` 看到 `--plates` 就只画脸。四人桌和三人桌是宽 800 以内的竖屏，“全选”“再开一个”是 700 以内，其他屏幕照旧。测试用 `test/upright.mjs` 的 `uprightWrong()`，俯视和倾斜都查每张牌在不在桌布上
 - `shared/engine/` 只转交引擎。引擎在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)，用法见它的 README，这里用哪一版写在 `package.json`
 - `games/city/src/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
 - `games/city/src/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉。城市和弹窗潮是同一个程序：主循环、操作、声音、存档、粒子、网页地图和墙都用引擎，规则按上一帧的时长走，不是固定步长
@@ -198,7 +261,7 @@ bun games/city/tools/make-packs.mjs && bun games/city/test/packs.mjs   # 美术�
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“谁是队友”“空标签页”“全选”“群发”和“结束任务”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”和“清除历史记录”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -206,7 +269,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“空标签页”“全选”“群发”“结束任务”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 电脑自动对打
 
@@ -225,9 +288,38 @@ bun run auto --list             # 游戏的编号
 - 报告里四种结果：“正常”；“看不准”是超出范围但可能只是运气，加 `--long` 再跑；“偏了”是确实超出范围，值得看，不一定是错；“坏了”是有局打不完、网页报错或脚本没跑成，只有这种会让命令以 1 结束。
 - 种子是固定的，代码没变，结果就不变。所以改数值前后各跑一次就能比。
 - 全由电脑玩，不代表真人。范围是按电脑的水平定的，写得比较宽，在 `tools/auto/games.mjs` 里改。
-- 加一款游戏：写 `tools/<游戏>/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
+- 加一款游戏：写 `games/<代号>/tools/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
 - 弹窗潮的电脑玩家在 `games/city/tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `games/city/tools/player.js`，只走路不开车。
-- 各游戏自己的脚本照旧能单独跑，参数见各节。
+- 各游戏自己的脚本照旧能单独跑，参数见各款的 README。
+
+### 记分牌
+
+所有游戏共用一份历史和战绩（Grant 2026-12-30 要求），代码在 `shared/content/scores.ts`，测试是 `bun test/scores.mjs`，界面在大厅（`lobby/src/board.ts`）。新游戏从第一版就要记。
+
+- 一局打完时调用一次 `scored({ g, r, u, n, m, s, h })`：游戏编号（同 `lobby/games.json`）、结果 `won`/`lost`/`draw`/`done`（同屏双人这类没有输赢的用 `done`）、成绩的单位和数字、地图或长度（不同的不互相比最好）、用了几秒、角色。只有 `g` 和 `r` 必填。
+- 不存文字，只存单位和数字，显示时再按语言拼：`score` [我方, 对方]、`place` [第几, 共几]、`wave`、`level`、`day`、`points`、`time`（秒）、`moves`。要加单位就改 `Unit`，并给大厅的五种语言加 `u_…`。
+- 中途退出不记，带 Mod 的局不记。赢了以后还能接着玩的（弹窗潮无尽），再调用时带上第一次返回的编号，那一局改成新数字，不多算一局。
+- 存档键 `scores`，留最近 200 局，总数一直累计。沙盒里和别人的网页上写不了，还没有代存。
+
+### 字节币
+
+所有游戏共用一个钱包（Grant 2026-12-30 定），代码在 `shared/content/coins.ts`，文字和图标在 `coin-words.ts`，测试是 `bun test/coins.mjs`。新游戏从第一版就要能赚字节币。
+
+- 给多少：每款在 `games/<代号>/src/coins.ts` 里写两个只看局面的算式，`made(局面)` 是玩家自己做的事到现在一共值多少，`prize(局面)` 是胜利奖励。不带界面，网页和自动对打用同一份。普通难度赢一局约每分钟 200，输了约一半以下；简单乘 0.5，困难乘 1.5，练习和带 Mod 的局不给。只算玩家自己做的，队友做的不算。
+- 怎么给：网页用 `shared/content/pay.ts` 的 `Pay`。开局 `begin(难度)`，每一步 `made(总数)`（只付新增的，当场进钱包，中途退出也留着，读旧存档不会重复给），结束时 `prize(数目)`（一局一次，玩家什么都没做就不给），再用 `show(元素)` 在结算页写一行“+N 字节币”。这一行放在已有的元素里面，别新开一个区块，不然小屏幕放不下。
+- 看得见的掉落：动作游戏用同一个文件里的 `Drops`，敌人倒下时 `owed += made(...)` 再 `fall(屏幕位置)`，硬币掉出来自己飞向玩家，只是好看，不用去捡。球类和牌类只在结算页写。
+- 数字对不对：`balance.mjs` 用 `tools/auto/tell.mjs` 的 `purse()` 把每分钟赚的交给 `bun run auto`，报告里有“赢一局每分钟赚的字节币”，120 到 380 算正常。改了数字再跑一次。
+- 打过的局可以反复打的，要防止刷：“空标签页”同一副牌只给一次。
+- 局内买升级的“字节”（弹窗潮、守住首页、全员上线）是另一样东西，不进钱包，图标也不同。
+- Cookie 也存在钱包里，和字节币 1:1 双向兑换：`cookies()` 看有多少，`toCoins(n)`、`toCookies(n)` 兑换，不够就什么都不变并返回 `false`。大厅的兑换台和游戏结束页的“换成字节币”都用它们。
+- Cookie 桌（全选、21 点、老虎机）：
+  - 开局 `sitDown(游戏, 数目)`，先用手上的 Cookie，不够的部分自动用字节币换，之前用 `topUp(游戏, 数目)` 告诉玩家要换多少。返回 `{ id, put, left }`；返回 `null` 是两样加起来也不够，请玩家坐练习桌（白送 Cookie，不碰钱包）。
+  - 每手或每刷结束 `setLeft(游戏, id, 剩余)`。
+  - 结束或中途放弃 `leave(游戏, id)`，剩下的 Cookie 收回钱包，返回收回的 `paid` 和超过每日上限的 `over`。重复调用不会重复给。
+  - 续玩时把 `id` 和自己的存档放在一起，用 `seatAt(游戏)` 核对，对得上就接着打，不要再调 `sitDown`。没续玩的那局，下次 `sitDown` 会先按最后的剩余退回。
+  - 三款合计每天最多净赢 10,000，在离桌时算，兑换时不再限制。
+- 字节币不卖、不能换钱、不能换实物、不能看广告领取。它能换成 Cookie 下注，一旦和真钱挂钩就成了真赌博。
+- 钱包在 `localStorage`，只能用在自己的网页上。插件跑在别人的网页里，弹窗潮的网页版在沙盒里，要由外面代存：先用 `purseIn(存着的文字, 怎么写回去)` 换掉存放的地方，之后用法一样。插件存在 `chrome.storage` 的 `byte-coins`，和官网的钱包是两个；沙盒把赚到的发给外面的页面（`arcade/messages.ts` 的 `coins`），带 Mod 时外面不收。
 
 ### 搬一款旧游戏
 
@@ -266,9 +358,9 @@ bun run package web android    # 只打几种：web、extension、pc（windows �
 1. 在 PR 里把 `package.json`、`extension/static/manifest.json` 和 `app/app.json` 的版本号改成同一个新号。
 2. 写 `releases/<版本号>.md`，这就是发布页上的更新说明。那一页是公开的，不要提还没公开的游戏。
 3. PR 上会先构建一遍，在安卓模拟器里测，不发布。文件放在那次运行的 Artifacts 里，可以先装到手机上试。缺说明或版本号对不上会报错。
-4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip、安卓 APK 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页。官网上的下载按钮不会跟着变。
+4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip、安卓 APK 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页，这个仓库也有一份[同样的发布页](https://github.com/daiyanze/browsiege-game/releases)，文件逐个相同（从 0.20.0 之后的版本开始）。官网上的下载按钮不会跟着变。
 
-中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。每次约 13 分钟 Linux 机器。
+中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。只有这个仓库的那一份没发成时，重跑只补这一份，不重新构建。之后在 daiyanze/browsiege 改了说明，这边不会跟着改。每次约 13 分钟 Linux 机器。
 
 要用到两个 Secret：`RELEASE_TOKEN` 是只管 daiyanze/browsiege 的细粒度令牌，权限是 Contents 读写；`ANDROID_SIGNING` 是 APK 的正式签名，见 `app/README.md`。
 

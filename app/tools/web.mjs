@@ -1,6 +1,7 @@
 // The web files of the phone app, for `bun build.mjs --app`: the games as they are on the website, each page with
 // the app's shell.js in front, and a first page. Paths are from the top of the repository.
 // `--site` makes the same pages for browsers and for the program for the computer: there the tide has its wide level too.
+import { pageOf } from '../../shared/tools/page.mjs';
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -45,7 +46,7 @@ export async function makeApp({ level, make, site }) {
   whole = swap(whole, 'const w = innerWidth, h = innerHeight;', 'const p = getComputedStyle(document.body), top = parseFloat(p.paddingTop), w = innerWidth, h = innerHeight - top - parseFloat(p.paddingBottom);');
   whole = swap(whole, 'scale(${k})`);', 'scale(${k})`) + `;top:${top}px`;');
   page('tide.html', site ? whole : whole.replace(/const touch = .*;/, 'const touch = true;'));
-  for (const { id } of own) page(`${id}.html`, readFileSync(`games/${id}/page.html`, 'utf8'));
+  for (const { id } of own) page(`${id}.html`, pageOf(id));
   const face = (id) => `<img alt="" src="data:image/png;base64,${readFileSync(`shared/assets/${id === 'badger' ? 'player' : `heroes/${id}`}/right-1.png`).toString('base64')}">`;
   const card = (g) => `<a id="${g.id}" href="${g.id}.html" style="background:${g.paint};color:${g.ink}"><div><b></b><span></span></div><i>${g.cast.map(face).join('')}</i></a>`;
   page('index.html', readFileSync('app/web/index.html', 'utf8').replace('{{games}}', () => games.map(card).join('\n')));

@@ -3,12 +3,15 @@
 import SHEET_URL from 'virtual:team';
 import { Keys, Loop, Menu, Pad, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
 import type { HeroId } from '../../../shared/content/cast';
+import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, mainKey, type Combo, type Key } from './data';
 import { Demos } from './demo';
 import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
 import { newSound } from './sound';
 import { T } from './words';
+import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage');
@@ -41,6 +44,11 @@ const MAP = {
 } as const;
 const keys = new Keys<(typeof MAP)[keyof typeof MAP]>(MAP, () => mode === 'play');
 /** Every place on the stage is good for the stick, and the buttons are not on it. */
+const pay = new Pay(), drops = new Drops(stage, () => { const p = sim.s.people[0]; return onScreen(stage, art.eye, p.x, p.y - 40); });
+/** Whether the player has moved since the round began: the others win without that. */
+let acted = false;
+/** Where the boss was last seen. */
+let lastSeen = { x: 0, y: 0 };
 const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!touch) { touch = true; device(); } }, 56, 1);
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 /** The four buttons under the right thumb are the four places for skills. */
@@ -295,6 +303,10 @@ function start(): void {
 }
 function begin(): void {
   art.reset();
+  acted = false;
+  drops.clear();
+  // What an earlier visit has done was paid then.
+  pay.begin('normal', value.made(sim.s));
   for (const k in drawn) delete drawn[k];
   letGo();
   buildTeam();
@@ -314,6 +326,7 @@ function pause(): void { mode = 'pause'; show('paused'); $('resume').focus(); }
 function resume(): void { letGo(); mode = 'play'; show(null); (document.activeElement as HTMLElement | null)?.blur(); }
 function mute(): void { sound.muted = !sound.muted; for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
 function finish(): void {
+  scored({ g: 'combo', r: sim.s.phase === 'won' ? 'won' : 'lost', ...(sim.s.phase === 'won' ? { u: 'time', n: [Math.round(sim.s.tick / HZ)] } : { u: 'level', n: [sim.s.stage + 1] }), m: String(sim.s.run), s: sim.s.tick / HZ, h: hero });
   mode = 'done';
   const s = sim.s;
   const won = s.phase === 'won';
@@ -324,6 +337,8 @@ function finish(): void {
   let story = won ? T.wonStory(s.run, T.time(secs)) : T.lostWave(s.stage + 1, s.run) + (f ? T.gap + T.lostBoss(T.bosses[s.boss!.kind].name, Math.ceil((f.hp / f.max) * 100)) : '');
   if (won) { const best = Math.min(secs, +(keptText(`combo-best-${s.run}`) || Infinity)); keepText(`combo-best-${s.run}`, String(best)); story += T.gap + T.best(T.time(best)); }
   text($('story'), story);
+  pay.prize(value.prize(s));
+  pay.show($('story'));
   const body = $('score');
   body.textContent = '';
   const head = make('tr');
@@ -344,11 +359,25 @@ function finish(): void {
 }
 
 // ---- the clock -----------------------------------------------------------------------------------
+/** A level that is done pays: a boss leaves its coins where it stood, the others by the player. */
+function earn(): void {
+  const boss = sim.bossFoe();
+  if (boss) lastSeen = { x: boss.x, y: boss.y };
+  if (!acted) return;
+  drops.owed += pay.made(value.made(sim.s));
+  if (!drops.owed) return;
+  const p = sim.s.people[0], at = lastSeen.x || lastSeen.y ? lastSeen : p;
+  drops.fall(onScreen(stage, art.eye, at.x, at.y));
+  lastSeen = { x: 0, y: 0 };
+}
 function tickFrame(dt: number): void {
   if (mode !== 'pause') {
     loop.steps(dt, () => {
       if (mode === 'play') { keyed(); hud(); }
-      sim.step(mode === 'play' ? { 0: read() } : {});
+      const now = read();
+      if (mode === 'play' && (now.mx || now.my)) acted = true;
+      sim.step(mode === 'play' ? { 0: now } : {});
+      if (mode === 'play') earn();
       art.take(sim, sim.events);
       hear(sim.events);
     });

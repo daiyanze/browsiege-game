@@ -5,6 +5,7 @@
 import { FILES, GAME, LEVELS } from 'virtual:parts';
 import { bestTideHere, saveTideHere } from '../src/store';
 import { Lang, pickLang } from '../i18n/lang';
+import { coins, earn } from '../../../shared/content/coins';
 import { FrameConfig, FromFrame } from './messages';
 
 export interface PlayOptions {
@@ -22,19 +23,23 @@ export interface PlayOptions {
   onReady?: (mod: { id: string | null; version: string; name: string }) => void;
   onError?: (text: string, fatal: boolean) => void;
   debug?: boolean;
+  /** A script that runs in the frame before everything else. Our own only, never one from a mod. */
+  before?: string;
 }
 
+/** What one message may bring at the most. */
+const MOST = 200;
 const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:";
 
 /** Text that may stand inside a <script> of a page. */
 const inScript = (js: string): string => js.replace(/<(?=\/script|!--|script)/gi, '\\x3c');
 
-function page(level: string, config: FrameConfig): string {
+function page(level: string, config: FrameConfig, before = ''): string {
   // Longest first, and functions as replacements, because data may contain $.
   const body = level.replace(/((?:src="|url\())([\w/-]+\.(?:svg|woff2))/g, (_, before: string, f: string) => before + FILES[f]);
   const json = JSON.stringify(config).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => (c === '\u2028' ? '\\u2028' : '\\u2029'));
   return body
-    .replace('<head>', () => `<head><meta http-equiv="Content-Security-Policy" content="${POLICY}"><script>browsiegeFrame=${json}</script>`)
+    .replace('<head>', () => `<head><meta http-equiv="Content-Security-Policy" content="${POLICY}"><script>browsiegeFrame=${json}</script>${before && `<script>${inScript(before)}</script>`}`)
     .replace('</body>', () => `<script>${inScript(GAME)}</script></body>`);
 }
 
@@ -91,8 +96,8 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
   frame.allow = 'autoplay; gamepad';
   frame.style.cssText = 'position:absolute;left:0;top:0;border:0;transform-origin:0 0';
   frame.srcdoc = page(LEVELS[touch ? 'touch' : 'keys'][lang], {
-    lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, debug: !!o.debug,
-  });
+    lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, debug: !!o.debug, coins: coins(),
+  }, o.before);
 
   // Keys go to the frame that has the focus. A thumb needs none.
   const focus = () => void (touch || frame.focus());
@@ -105,6 +110,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
       focus();
       o.onReady?.({ id: typeof m.id === 'string' ? m.id : null, version: String(m.version), name: String(m.name) });
     } else if (m.browsiege === 'result') saveTideHere(place, { waves: count(m.waves), kills: count(m.kills) });
+    else if (m.browsiege === 'coins') { if (!o.mod) earn(Math.min(MOST, count(m.n))); }
     else if (m.browsiege === 'hall') o.onExit?.();
     else if (m.browsiege === 'error') o.onError?.(String(m.text).slice(0, 2000), !!m.fatal);
   };

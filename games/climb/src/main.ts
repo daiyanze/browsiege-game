@@ -2,11 +2,14 @@
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import PICTURES from 'virtual:climbers';
+import { Pay } from '../../../shared/content/pay';
 import { HEIGHTS, HZ, LEVELS, RACERS } from './data';
 import { Stage, figures } from './render';
 import { Sim, idle, type Input, type Racer } from './sim';
 import { sound } from './sound';
 import { T, clock, exact } from './words';
+import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -32,6 +35,7 @@ let level = whole(last.level, 0, LEVELS.length - 1, 1);
 let limit = last.limit !== false;
 const best: Record<string, number> = {};
 for (const h of HEIGHTS) { const v = (last.best as Record<string, unknown> | undefined)?.[h]; if (typeof v === 'number' && v > 0) best[h] = v; }
+const pay = new Pay();
 const save = () => keep('climb', { hero, racers, floors, level, limit, best });
 
 // ---- what the player does --------------------------------------------------------------------------
@@ -99,6 +103,8 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
   sim = new Sim({ seed, racers, floors, level, limit, hero });
+  // The last level mixes everybody.
+  pay.begin((['easy', 'normal', 'hard', 'normal'] as const)[level]);
   stage.reset(sim);
   loop.reset();
   endIn = 0; lookIn = 0; grab = 0; tip = 0; tipIn = 3;
@@ -124,12 +130,15 @@ function settings(): void {
 /** Where somebody ended who never got up. */
 const reached = (r: Racer) => Math.min(floors - (r.done ? 0 : 1), Math.floor(sim.tower.floorAt(r.y) + 0.02));
 function finish(): void {
+  scored({ g: 'climb', r: sim.rankOf(ME) === 1 && sim.s.racers[ME].done ? 'won' : 'lost', u: 'place', n: [sim.rankOf(ME), sim.s.racers.length], m: String(floors), s: (sim.s.racers[ME].done || sim.s.tick) / HZ, h: hero });
   const me = sim.s.racers[ME];
   const rank = sim.rankOf(ME);
   $('result').textContent = !me.done ? T.late : rank === 1 ? T.won : T.placed(rank);
   let story = me.done ? T.took(exact(me.done / HZ)) : T.reached(reached(me));
   if (me.done && !(best[floors] <= me.done / HZ)) { best[floors] = me.done / HZ; save(); story = T.record(exact(me.done / HZ)); }
   $('story').textContent = story;
+  pay.prize(value.prize(sim, floors, ME));
+  pay.show($('story'));
   $('list').replaceChildren(...sim.ranking().map((r, n) => {
     const li = document.createElement('li');
     li.className = r.id === ME ? 'mine' : r.done ? '' : 'out';
@@ -228,6 +237,7 @@ function frame(dt: number): void {
     if (was === 'over') return;
     stage.events(sim, ME);
     tell();
+    pay.made(value.made(sim, floors, ME));
   });
   // Ended from outside of a step, by whoever did not want to wait.
   if (sim.s.phase === 'over' && !endIn) endIn = 0.01;

@@ -1,10 +1,13 @@
 // The page around the court: picking an animal, the keys, the clocks and the end.
 import { Keys, Loop, Menu, Pad, Rng, Thumbs, keep, kept } from '../../../shared/engine';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { HEROES, HERO_OF, HZ, ROLES, type HeroId } from './data';
 import { Stage, TEAMS, load, picture } from './render';
 import { Sim, beyond, idle, lineup, type Input } from './sim';
 import { sound } from './sound';
 import { STATS, T, type Now } from './words';
+import { scored } from '../../../shared/content/scores';
+import * as wage from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** How good the two teams are: friends, then foes. */
@@ -13,6 +16,7 @@ const stage = new Stage($<HTMLCanvasElement>('stage'));
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let hero: HeroId = 'badger';
 let level = 1;
+const pay = new Pay();
 let sim: Sim;
 let me = 0;
 let endIn = 0;
@@ -109,6 +113,7 @@ function start(): void {
   const teams = lineup(hero, new Rng(seed));
   me = teams[0].indexOf(hero);
   sim = new Sim(seed, teams, [me], LEVELS[level]);
+  pay.begin(EFFORTS[level]);
   stage.reset();
   loop.reset();
   endIn = 0;
@@ -133,6 +138,7 @@ function choose(h: HeroId): void {
   }));
 }
 function finish(): void {
+  scored({ g: 'hoops', r: sim.s.winner === 0 ? 'won' : 'lost', u: 'score', n: [sim.s.score[0], sim.s.score[1]], s: sim.s.tick / HZ, h: hero });
   const s = sim.s;
   const won = s.winner === 0;
   $('done').dataset.end = won ? 'won' : 'lost';
@@ -142,6 +148,8 @@ function finish(): void {
   const best = s.players.filter((p) => p.team === s.winner).sort((a, b) => value(b) - value(a))[0];
   const name = (p: (typeof s.players)[number]) => (p.id === me ? T.you(T.heroes[p.hero][0]) : T.heroes[p.hero][0]);
   $('best').textContent = T.best(name(best));
+  pay.prize(wage.prize(s, me));
+  pay.show($('best'));
   const t = document.createElement('table');
   const row = (cells: string[], tag: 'th' | 'td', cls = '') => { const r = t.insertRow(); r.className = cls; for (const c of cells) { const d = document.createElement(tag); d.textContent = c; r.append(d); } };
   row(T.table, 'th');
@@ -250,6 +258,7 @@ function frame(dt: number): void {
       last = read();
       sim.step(filmed ? {} : { [me]: last });
       tell();
+      if (!filmed) pay.made(wage.made(sim.s, me));
     });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     around();

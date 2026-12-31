@@ -1,0 +1,87 @@
+// A grid that never scrolls: it shows as many tiles as fit as a whole, and the rest is on further pages. How large
+// the tiles are and how many go side by side follows from the room there is.
+export interface Fit {
+  /** The width of a tile in CSS pixels, at least and at most. */ min: number; max: number;
+  /** How high it is: this much of its width, and so many pixels below that. */ tall: number; foot: number; gap: number;
+}
+
+/** The largest tiles of which many fit. */
+export function fit(w: number, h: number, count: number, f: Fit): { cols: number; rows: number; w: number; h: number } {
+  let best = { cols: 1, rows: 1, w: Math.max(40, Math.min(f.max, w, (h - f.foot) / f.tall)), h: 0 }, most = -1;
+  for (let cols = 1; cols <= 20; cols++) for (let rows = 1; rows <= 12; rows++) {
+    const wide = Math.floor(Math.min(f.max, (w - f.gap * (cols - 1)) / cols, ((h - f.gap * (rows - 1)) / rows - f.foot) / f.tall));
+    if (wide < f.min) continue;
+    const n = Math.min(cols * rows, count), good = n * wide * (wide * f.tall + f.foot) * n ** 0.25;
+    if (good > most) { most = good; best = { cols, rows, w: wide, h: 0 }; }
+  }
+  best.h = Math.floor(best.w * f.tall + f.foot);
+  return best;
+}
+
+/** After a wipe Chrome keeps the click of the next tap to itself, so that tap has to make its own. */
+let wiped = false;
+addEventListener('touchend', (e) => {
+  if (!wiped) return;
+  wiped = false;
+  const t = e.changedTouches[0], b = (e.target as Element).closest('button, a');
+  if (!b || !e.cancelable || !b.contains(document.elementFromPoint(t.clientX, t.clientY))) return;
+  e.preventDefault();
+  b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+}, { capture: true, passive: false });
+
+export class Pages {
+  private items: HTMLElement[] = [];
+  page = 0;
+  size = 1;
+  cols = 1;
+  private less: HTMLButtonElement | null;
+  private more: HTMLButtonElement | null;
+  private dots: HTMLElement;
+  /** `root` has the grid `.tiles`, the row `.dots` and, where there are any, the buttons `.less` and `.more`. `turned` runs with every other page. */
+  constructor(private root: HTMLElement, private how: () => Fit, private turned: (byHand: boolean) => void = () => {}) {
+    this.box = root.querySelector('.tiles')!;
+    this.less = root.querySelector('.less'); this.more = root.querySelector('.more'); this.dots = root.querySelector('.dots')!;
+    if (this.less) this.less.onclick = () => this.turn(-1);
+    if (this.more) this.more.onclick = () => this.turn(1);
+    new ResizeObserver(() => this.lay()).observe(this.box);
+    // A finger that wipes, and the wheel of a mouse.
+    let from: { x: number; y: number } | null = null, wheel = 0;
+    this.box.addEventListener('touchstart', (e) => { from = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+    this.box.addEventListener('touchend', (e) => { const t = e.changedTouches[0]; if (from && Math.abs(t.clientX - from.x) > 44 && Math.abs(t.clientX - from.x) > Math.abs(t.clientY - from.y) * 1.4) { if (e.cancelable) e.preventDefault(); wiped = true; this.turn(t.clientX < from.x ? 1 : -1); } from = null; });
+    root.addEventListener('wheel', (e) => { const by = Math.sign(e.deltaY || e.deltaX); if (!by || e.timeStamp - wheel < 260) return; wheel = e.timeStamp; this.turn(by); }, { passive: true });
+  }
+  readonly box: HTMLElement;
+  get pages(): number { return Math.max(1, Math.ceil(this.items.length / this.size)); }
+  get shown(): HTMLElement[] { return this.items.slice(this.page * this.size, (this.page + 1) * this.size); }
+  has(e: Element | null): boolean { return !!e && this.items.includes(e as HTMLElement); }
+
+  set(items: HTMLElement[]): void { this.items = items; this.page = 0; this.lay(); }
+  /** Goes to the page with this one on it. */
+  show(e: HTMLElement): void { const i = this.items.indexOf(e); if (i >= 0) { this.page = Math.floor(i / this.size); this.paint(); } }
+  /** False at either end. */
+  turn(by: number, byHand = true): boolean {
+    const to = this.page + by;
+    if (to < 0 || to >= this.pages) return false;
+    this.page = to; this.paint(); this.turned(byHand);
+    return true;
+  }
+  /** Works out again what fits. Whatever was first on the page stays on it. */
+  lay(): void {
+    const { clientWidth: w, clientHeight: h } = this.box;
+    if (!w || !h || !this.items.length) return;
+    const first = this.items[this.page * this.size], how = this.how(), f = fit(w, h, this.items.length, how), s = this.box.style;
+    this.size = f.cols * f.rows; this.cols = f.cols;
+    s.setProperty('--n', String(f.cols)); s.setProperty('--w', `${f.w}px`); s.setProperty('--h', `${f.h}px`); s.setProperty('--gap', `${how.gap}px`); s.setProperty('--foot', `${how.foot}px`);
+    s.setProperty('--f', `${Math.max(15, Math.min(27, f.w / 9.2))}px`);
+    this.page = Math.max(0, Math.floor(this.items.indexOf(first) / this.size));
+    this.paint();
+    this.turned(false);
+  }
+  private paint(): void {
+    const on = new Set(this.shown);
+    for (const e of this.items) e.hidden = !on.has(e);
+    if (this.less && this.more) { this.less.disabled = this.page === 0; this.more.disabled = this.page >= this.pages - 1; this.less.hidden = this.more.hidden = this.pages < 2; }
+    this.dots.replaceChildren(...Array.from({ length: this.pages < 2 ? 0 : this.pages }, (_, i) => { const d = document.createElement('i'); d.classList.toggle('at', i === this.page); return d; }));
+    this.dots.setAttribute('aria-label', `${this.page + 1} / ${this.pages}`);
+  }
+}

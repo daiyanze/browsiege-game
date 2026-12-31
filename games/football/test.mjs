@@ -154,6 +154,7 @@ if (part('keys')) {
   check('a replay follows and can be skipped', true);
   await S(page, `(f) => { f.sim.s.players.forEach((p) => { p.off = false; }); f.sim.s.half = 2; f.sim.s.clock = 180 * 60 + 1500; f.sim.s.phase = 'play'; f.sim.s.set = null; f.sim.whistleEnd(); }`);
   await page.waitForFunction(() => window.football.mode === 'done', null, { timeout: 8000 });
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'football' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
   check('the end counts everything', (await page.textContent('#final')).includes('1 - 0') && (await page.locator('#table tr').count()) === 9 && (await page.textContent('#scorers')).includes('袋鼠'), `${await page.textContent('#final')}, ${await page.textContent('#scorers')}`);
   await page.screenshot({ path: 'dist/out/football-done.png' });
   await page.click('#again');

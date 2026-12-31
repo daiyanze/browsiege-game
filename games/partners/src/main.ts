@@ -1,14 +1,19 @@
 // The page around the card game: the table, my hand, the pace of the computer players and the end.
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
+import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
 import { CAST, type HeroId } from '../../../shared/content/cast';
+import { Hand, tappable } from '../../../shared/content/hand';
+import { Seats, type MOTIONS } from '../../../shared/content/seats';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { SKILLS, decide, foe, hints } from './bots';
 import { ACE, Game, RANKS, REDS, TEN, isPublic, isRed10, rank, read, suit, view, type Act, type Card, type Said } from './rules';
-import { Scene, type Move } from './scene';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
+import { scored } from '../../../shared/content/scores';
+import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -26,6 +31,7 @@ let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
 sound.muted = last.muted === true;
+layCarpet();
 let T = WORDS[lang];
 let game: Game | null = null;
 let who: HeroId[] = [];
@@ -34,8 +40,8 @@ let lead = -1;
 /** Seconds until the next thing happens. While it runs, what was just laid stays to be seen. */
 let wait = 0;
 let resting = true;
-let picked = new Set<Card>();
 let hint = -1;
+const pay = new Pay();
 const save = () => keep('partners', { lang, level, hero, look, muted: sound.muted });
 
 // ---- drawing ---------------------------------------------------------------------------------------
@@ -55,7 +61,7 @@ function called(cards: readonly Card[]): string {
   return c.blackTens ? T.blackTens : c.kind === 'bomb' && c.high > ACE + 1 ? T.topBomb : T.kinds[c.kind];
 }
 
-const scene = new Scene(look), quiet = matchMedia('(prefers-reduced-motion: reduce)');
+const scene = new Seats(look), quiet = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** What each seat last did in this round. While the round's last word is still to be seen, that is the round just won. */
 function round(): (Said | null)[] {
@@ -139,56 +145,16 @@ function draw(): void {
   scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length })));
   drawPile(did);
 }
+const hand = new Hand($('hand'), { face: (c) => card(c, true), same: (a, b) => rank(a) === rank(b), changed: () => { sound.play('pick'); hint = -1; drawActs(); } });
+document.body.addEventListener('touchstart', () => sound.wake(), { passive: true });
+tappable($('acts'));
 function drawHand(): void {
   const g = game!;
-  const focus = (document.activeElement as HTMLElement | null)?.dataset.c;
   // On my turn, what cannot be part of any answer steps back.
   const asked = g.s.ask === ME && g.s.phase === 'play' && resting && g.s.top;
   const useful = asked ? new Set(g.moves().flat().map(rank)) : null;
-  const cards = sorted(g.s.hands[ME]).reverse();
-  const buttons = cards.map((c, i) => {
-    const b = card(c, true);
-    b.dataset.c = String(c);
-    b.style.setProperty('--i', String(i));
-    b.classList.toggle('up', picked.has(c));
-    b.classList.toggle('same', i > 0 && rank(cards[i - 1]) === rank(c));
-    b.classList.toggle('dim', !!useful && !useful.has(rank(c)));
-    b.setAttribute('aria-pressed', String(picked.has(c)));
-    // A press is dealt with below, so that a finger can sweep over several. This is for the keyboard.
-    b.onclick = (e) => { if (!e.detail) pick(c, !picked.has(c)); };
-    if (focus === String(c)) queueMicrotask(() => b.focus());
-    return b;
-  });
-  // Upright phones show the halves as two rows, everybody else as one.
-  const half = cards.length > 7 ? Math.ceil(cards.length / 2) : cards.length;
-  $('hand').replaceChildren(...[buttons.slice(0, half), buttons.slice(half)].filter((h) => h.length).map((h) => { const d = el('div'); d.append(...h); return d; }));
+  hand.show(sorted(g.s.hands[ME]).reverse(), (c) => !!useful && !useful.has(rank(c)));
 }
-function pick(c: Card, on: boolean): void {
-  if (picked.has(c) === on) return;
-  sound.play('pick');
-  if (on) picked.add(c); else picked.delete(c);
-  hint = -1;
-  const b = $('hand').querySelector(`[data-c="${c}"]`)!;
-  b.classList.toggle('up', on);
-  b.setAttribute('aria-pressed', String(on));
-  drawActs();
-}
-/** While a sweep over the hand goes on: whether it picks cards or puts them back. */
-let sweep: boolean | null = null;
-const cardAt = (e: PointerEvent) => { const b = (document.elementFromPoint(e.clientX, e.clientY)?.closest('#hand .card') as HTMLElement | null); return b ? Number(b.dataset.c) : -1; };
-$('hand').addEventListener('pointerdown', (e) => { const c = cardAt(e); if (c < 0 || e.button) return; $('hand').classList.remove('dealt'); sweep = !picked.has(c); pick(c, sweep); });
-// On the body, not the window: Safari on phones sends no touches into a frame that only listens on its window.
-document.body.addEventListener('touchstart', () => sound.wake(), { passive: true });
-document.body.addEventListener('pointermove', (e) => { if (sweep === null) return; const c = cardAt(e); if (c >= 0) pick(c, sweep); });
-for (const end of ['pointerup', 'pointercancel']) document.body.addEventListener(end, () => { sweep = null; });
-// Chrome gives no click for a tap that follows closely on a drag, so Play would miss right after a sweep. The finger lifting counts instead.
-$('acts').addEventListener('touchend', (e) => {
-  const b = (e.target as HTMLElement).closest('button');
-  const t = e.changedTouches[0];
-  if (!b || b.disabled || !b.contains(document.elementFromPoint(t.clientX, t.clientY))) return;
-  e.preventDefault();
-  b.click();
-}, { passive: false });
 function button(text: string, go: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = go; return b; }
 /** With a gamepad every button says which of its buttons does the same. */
 function capped(b: HTMLButtonElement, cap: PadCap | 'yes' | 'no'): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', pad.cap(cap))); return b; }
@@ -202,7 +168,7 @@ function drawActs(): void {
   if (s.ask !== ME || !resting) { if (s.phase === 'play' && resting) $('say').textContent = T.waiting(T.name(who[s.ask])); return; }
   const me = (a: Act) => { if (g.act(ME, a)) after(); };
   if (s.phase === 'play') {
-    const cards = [...picked];
+    const cards = [...hand.picked];
     const ok = g.fits(cards);
     const can = g.moves().length > 0;
     $('say').textContent = (!can ? T.nothing : cards.length && !read(cards) && cards.length > 1 ? T.wrong : cards.length && read(cards) && !ok ? T.small : s.top ? T.yourTurn : T.yourLead);
@@ -220,14 +186,14 @@ function drawActs(): void {
   );
 }
 const mine = () => !!game && resting && !game.s.end && game.s.ask === ME && !$('game').hidden && $('rules').hidden && $('look').hidden;
-function play(): void { if (mine() && game!.s.phase === 'play' && game!.act(ME, { do: 'play', cards: [...picked] })) after(); }
+function play(): void { if (mine() && game!.s.phase === 'play' && game!.act(ME, { do: 'play', cards: [...hand.picked] })) after(); }
 function pass(): void { if (mine() && game!.s.phase === 'play' && game!.act(ME, { do: 'no' })) after(); }
 function suggest(): void {
   if (!mine() || game!.s.phase !== 'play') return;
   const all = hints(view(game!, ME));
   if (!all.length) return;
   hint = (hint + 1) % all.length;
-  picked = new Set(all[hint]);
+  hand.picked = new Set(all[hint]);
   sound.play('pick');
   drawHand();
   drawActs();
@@ -241,14 +207,14 @@ function after(): void {
   if (e.act === 'lead') e = s.log[s.log.length - 2];
   // A quiet no takes no time, which could tell.
   if (!isPublic(e)) { resting = true; draw(); return; }
-  picked = new Set([...picked].filter((c) => s.hands[ME].includes(c)));
+  hand.keep(s.hands[ME]);
   hint = -1;
   const kind = e.cards && read(e.cards)?.kind;
   sound.play(e.act === 'no' ? 'pass' : e.act === 'play' ? (kind === 'reds' ? 'reds' : kind === 'bomb' || kind === 'four' ? 'bomb' : 'lay') : e.act === 'fork' || e.act === 'hook' ? 'cut' : 'show');
   wait = s.end ? 1.6 : e.act === 'no' ? PACE * 0.7 : e.act === 'play' ? PACE : PACE * 1.7;
   resting = false;
   draw();
-  const move: Move = e.act === 'no' ? 'pass' : e.act === 'play' && (kind === 'single' || kind === 'pair' || kind === 'run' || kind === 'runs') ? 'lay' : 'slam';
+  const move: keyof typeof MOTIONS = e.act === 'no' ? 'pass' : e.act === 'play' && (kind === 'single' || kind === 'pair' || kind === 'run' || kind === 'runs') ? 'lay' : 'slam';
   if (!quiet.matches) scene.move(e.seat, move);
 }
 function step(): void {
@@ -279,7 +245,7 @@ const tick = (dt: number): void => {
 
 // ---- a gamepad --------------------------------------------------------------------------------------
 /** Whether the buttons in the bar are being chosen from, and where in the hand one was last. */
-let bar = false, stood = 0;
+let bar = false;
 const pad = new Pad({}, () => false, () => {
   if (pad.active) sound.wake();
   document.body.classList.toggle('gamepad', pad.active);
@@ -302,12 +268,8 @@ function command(dt: number): void {
   }
   if (bar || !mine() || asked()) return menu.read(dt);
   menu.read(dt);
-  const cards = [...$('hand').querySelectorAll<HTMLElement>('.card')], at = cards.indexOf(document.activeElement as HTMLElement);
-  if (at < 0) return cards[Math.min(stood, cards.length - 1)].focus();
-  stood = at;
-  const way = nudges.read(dt), c = Number(cards[at].dataset.c);
-  if (way?.[0]) cards[(at + way[0] + cards.length) % cards.length].focus(); else if (way) pick(c, way[1] < 0);
-  if (pad.pressed(pad.yes)) pick(c, !picked.has(c)); else if (pad.pressed(pad.no)) pass(); else if (pad.pressed('west')) suggest(); else if (pad.pressed('north')) play();
+  if (hand.steer(nudges.read(dt), pad.pressed(pad.yes))) return;
+  if (pad.pressed(pad.no)) pass(); else if (pad.pressed('west')) suggest(); else if (pad.pressed('north')) play();
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); });
 
@@ -317,15 +279,12 @@ function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
   game = Game.deal(seed, lead);
-  picked.clear();
   hint = -1;
   resting = true;
   scene.still();
   wait = 0.9;
-  stood = 0;
   sound.play('deal');
-  $('hand').classList.add('dealt');
-  setTimeout(() => $('hand').classList.remove('dealt'), 750);
+  hand.dealt();
   show('game');
   draw();
   if (game.s.ask === ME) step();
@@ -339,6 +298,7 @@ function begin(): void {
   deal();
 }
 function finish(): void {
+  scored({ g: 'partners', r: game!.s.end!.won.includes(ME) ? 'won' : 'lost', u: 'points', n: [game!.s.end!.points[ME]], h: hero });
   const g = game!;
   const end = g.s.end!;
   const won = end.won.includes(ME);
@@ -347,6 +307,11 @@ function finish(): void {
   lead = end.gave ? g.s.first : g.s.out[0];
   $('result').textContent = won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
   $('why').textContent = end.gave ? T.gave : T.why(end.left, g.s.times);
+  pay.begin(EFFORTS[level]);
+  // Giving up at once is not a hand played.
+  pay.made(end.gave ? 1 : value.made);
+  pay.prize(value.prize(g, ME));
+  pay.show($('why'), lang);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`.replace('-', '−'));
   $('ends').replaceChildren(...[0, 1, 2, 3].sort((a, b) => g.team(b) - g.team(a) || a - b).map((p) => {
     const e = el('div', `end${end.won.includes(p) ? ' win' : ''}`);
@@ -412,19 +377,15 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.code === 'Escape') { shut(); return; }
   if (!mine()) return;
-  const cards = [...$('hand').querySelectorAll<HTMLElement>('.card')];
-  const at = cards.indexOf(document.activeElement as HTMLElement);
-  const moves: Record<string, () => void> = {
-    ArrowLeft: () => cards[at < 0 ? cards.length - 1 : (at + cards.length - 1) % cards.length].focus(), ArrowRight: () => cards[(at + 1) % cards.length].focus(),
-    ArrowUp: () => cards[at]?.click(), ArrowDown: () => cards[at]?.click(), KeyH: suggest, KeyP: pass,
-    Enter: () => { if (picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); },
-  };
-  if (moves[e.code] && game!.s.phase === 'play') { e.preventDefault(); moves[e.code](); }
+  if (game!.s.phase !== 'play') return;
+  const go: Record<string, () => void> = { KeyH: suggest, KeyP: pass, Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
+  if (go[e.code]) go[e.code](); else if (!hand.key(e.code)) return;
+  e.preventDefault();
 });
 talk();
 dress({});
 show('title');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { partners: { scene, look, dress, deal, get game() { return game; }, get resting() { return resting; }, set(g: Game, names: HeroId[]) { game = g; who = names; resting = true; scene.still(); wait = 0.1; picked.clear(); show('game'); draw(); if (g.s.ask === ME) step(); }, Game,
-  film: () => loop.stop(), frame: tick, choose(cards: Card[]) { picked = new Set(cards); drawHand(); drawActs(); }, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });
+Object.assign(window, { partners: { scene, look, dress, deal, get game() { return game; }, get resting() { return resting; }, set(g: Game, names: HeroId[]) { game = g; who = names; resting = true; scene.still(); wait = 0.1; hand.picked.clear(); show('game'); draw(); if (g.s.ask === ME) step(); }, Game,
+  film: () => loop.stop(), frame: tick, choose(cards: Card[]) { hand.picked = new Set(cards); drawHand(); drawActs(); }, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });

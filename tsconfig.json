@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["chrome"]
   },
-  "include": ["games", "shared", "extension"]
+  "include": ["games", "shared", "extension", "lobby"]
 }
