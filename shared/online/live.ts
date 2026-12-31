@@ -37,6 +37,8 @@ const bytes = (s: string): ArrayBuffer => { const t = atob(s), out = new Uint8Ar
  */
 class Seats {
   readonly closed = false;
+  /** A table comes back by itself. Without this the engine takes the one who leads for cut off, and stands still. */
+  readonly linked = true;
   private notes: ((from: number, note: any) => void) | null = null;
   private swap: (() => void) | null = null;
   private was: number;
