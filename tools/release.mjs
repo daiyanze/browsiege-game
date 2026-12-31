@@ -132,6 +132,8 @@ function publish() {
 
 /** Takes what is out in the public repository, so both pages have the very same files. That also makes good for a copy that failed before. */
 function copy() {
+  // 0.20.0 and before are only in the public repository, on purpose.
+  if (!newer(version, '0.20.0')) return console.log(`${tag} is from before the copies: nothing to copy`);
   const out = find(['api', `repos/${PUBLIC}/releases/tags/${tag}`]);
   if (!out) return console.log(`${tag} is not out: nothing to copy`);
   if (find(['api', `repos/${SOURCE}/releases/tags/${tag}`])) return console.log(`${tag} is already here too`);

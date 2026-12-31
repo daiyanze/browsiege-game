@@ -357,7 +357,7 @@ bun run package web android    # 只打几种：web、extension、pc（windows �
 1. 在 PR 里把 `package.json`、`extension/static/manifest.json` 和 `app/app.json` 的版本号改成同一个新号。
 2. 写 `releases/<版本号>.md`，这就是发布页上的更新说明。那一页是公开的，不要提还没公开的游戏。
 3. PR 上会先构建一遍，在安卓模拟器里测，不发布。文件放在那次运行的 Artifacts 里，可以先装到手机上试。缺说明或版本号对不上会报错。
-4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip、安卓 APK 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页，这个仓库也有一份[同样的发布页](https://github.com/daiyanze/browsiege-game/releases)，文件逐个相同。官网上的下载按钮不会跟着变。
+4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip、安卓 APK 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页，这个仓库也有一份[同样的发布页](https://github.com/daiyanze/browsiege-game/releases)，文件逐个相同（从 0.20.0 之后的版本开始）。官网上的下载按钮不会跟着变。
 
 中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。只有这个仓库的那一份没发成时，重跑只补这一份，不重新构建。之后在 daiyanze/browsiege 改了说明，这边不会跟着改。每次约 13 分钟 Linux 机器。
 
