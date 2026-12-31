@@ -344,15 +344,15 @@ function begin(): void {
   deal();
 }
 function finish(): void {
-  scored({ g: 'partners', r: game!.s.end!.won.includes(ME) ? 'won' : 'lost', u: 'points', n: [game!.s.end!.points[ME]], h: hero });
+  scored({ g: 'partners', r: !game!.s.end!.won.length ? 'draw' : game!.s.end!.won.includes(ME) ? 'won' : 'lost', u: 'points', n: [game!.s.end!.points[ME]], h: hero });
   const g = game!;
   const end = g.s.end!;
   const won = end.won.includes(ME);
   const alone = g.solo && g.team(ME) === 1;
   end.points.forEach((n, p) => (total[p] += n));
   lead = end.gave ? g.s.first : g.s.out[0];
-  $('result').textContent = won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
-  $('why').textContent = end.gave ? T.gave : T.why(end.left, g.s.times);
+  $('result').textContent = !end.won.length ? T.drawn : won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
+  $('why').textContent = end.gave ? T.gave : !end.won.length ? T.whyDrawn : `${end.spring ? T.spring : ''}${T.why(end.caught.length, end.times)}`;
   pay.begin(EFFORTS[party?.deal?.opts.level ?? level]);
   // Giving up at once is not a hand played.
   pay.made(end.gave ? 1 : value.made);
@@ -372,7 +372,7 @@ function finish(): void {
     e.append(pic(who[p]), n, cards, points, sum);
     return e;
   }));
-  sound.play(won ? 'won' : 'lost');
+  sound.play(won ? 'won' : end.won.length ? 'lost' : 'show');
   ($('again') as HTMLButtonElement).disabled = false;
   $('done').hidden = false;
   $('again').focus({ preventScroll: true });

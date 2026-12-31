@@ -18,8 +18,10 @@ export const HOUSE = {
   run: 3, runs: 3,
   /** So many shuffles are made and the plainest is dealt. 1 is pure chance, in which half of all hands hold three of a kind. */
   shuffles: 5,
-  /** What every player still holding cards at the end is worth. */
+  /** Points for every opponent who is caught: who still holds cards when it is over. */
   each: 1,
+  /** So many times that when the holder of both red tens is out before anybody else. */
+  spring: 2,
 };
 
 export type Kind = 'single' | 'pair' | 'run' | 'runs' | 'bomb' | 'four' | 'reds';
@@ -99,6 +101,16 @@ export type Act =
 export interface Said { seat: number; act: Act['do'] | 'lead'; phase: Phase; cards?: Card[] }
 /** Whether everybody may know. Who could have shown, doubled or cut in and did not is nobody's business. */
 export const isPublic = (e: Said) => e.act !== 'no' || e.phase === 'play';
+/** How a hand ended. Nobody has won a draw. */
+export interface End {
+  won: number[];
+  /** Who was caught with cards by the side that won. */
+  caught: number[];
+  gave: boolean; spring: boolean;
+  /** By how much the points were doubled in all. */
+  times: number;
+  points: number[];
+}
 export interface State {
   seed: number;
   hands: Card[][];
@@ -125,7 +137,7 @@ export interface State {
   /** How often one seat has beaten another. */
   beat: number[][];
   log: Said[];
-  end: { won: number[]; left: number; gave: boolean; points: number[] } | null;
+  end: End | null;
 }
 
 const SEATS = [0, 1, 2, 3];
@@ -276,6 +288,7 @@ export class Game {
     if (s.hands[seat].length) return;
     s.out.push(seat);
     const t = this.team(seat);
+    // Then all is decided: the others can only take the places that are left.
     if (SEATS.every((p) => this.team(p) !== t || !s.hands[p].length)) this.finish(t, false);
   }
   /** On to the next with cards, or a fresh start when nobody wanted to beat what lies there. */
@@ -296,14 +309,23 @@ export class Game {
     s.ask = p;
     s.log.push({ seat: p, act: 'lead', phase: 'play' });
   }
-  private finish(won: number, gave: boolean): void {
-    const s = this.s;
-    const mine = SEATS.filter((p) => this.team(p) === won);
-    const left = gave ? 1 : SEATS.filter((p) => this.team(p) !== won && s.hands[p].length).length;
-    const each = HOUSE.each * left * s.times;
-    // A side of one plays for as many as it faces.
-    const points = SEATS.map((p) => (mine.includes(p) ? 1 : -1) * each * (this.solo && this.team(p) ? 3 : 1));
-    s.end = { won: mine, left, gave, points };
+  /**
+   * The order in which the players went out decides. `done` is the side that is out of cards.
+   * Both red tens in one hand: their holder loses only as the very last. One each: the red side wins if none of them is last,
+   * the others win if they are first and second, and anything else is a draw.
+   */
+  private finish(done: number, gave: boolean): void {
+    const s = this.s, k = HOUSE.each, left = SEATS.filter((p) => this.team(p) !== done && s.hands[p].length);
+    const draw = !this.solo && !done && left.length < 2, spring = this.solo && !!done && left.length === 3;
+    const won = draw ? [] : SEATS.filter((p) => this.team(p) === done), caught = draw ? [] : gave ? [s.reds[0]] : left;
+    const times = s.times * (spring ? HOUSE.spring : 1);
+    const points = SEATS.map((p) => {
+      if (draw) return 0;
+      // Alone, one plays against each of the three by itself: whoever got away owes nothing.
+      if (this.solo) return (this.team(p) ? (done ? left.length : -3) : done ? -Number(left.includes(p)) : 1) * k * times;
+      return (won.includes(p) ? 1 : -1) * left.length * k * times;
+    });
+    s.end = { won, caught, gave, spring, times, points: points.map((n) => n || 0) };
     s.phase = 'over';
   }
 }

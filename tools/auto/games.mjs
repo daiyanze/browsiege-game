@@ -279,7 +279,9 @@ export const GAMES = [
     ],
     judge({ even: e, easy, hard }, c) {
       const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands];
-      c.fact('一副牌', `${(e.steps / e.hands).toFixed(0)} 步，一个人拿两张红十的占 ${PCT(e.solo / e.hands)}`);
+      c.fact('一副牌', `${(e.steps / e.hands).toFixed(0)} 步，一个人拿两张红十的占 ${PCT(e.solo / e.hands)}，亮或揪过的占 ${PCT(e.open / e.hands)}`);
+      c.fact('两人一队', `红十队赢 ${PCT(e.pairsRed / e.pairs)}，平局 ${PCT(e.draws / e.pairs)}，另一队赢 ${PCT((e.pairs - e.pairsRed - e.draws) / e.pairs)}；红十队每人每副平均 ${(e.redPoints / e.pairs / 2).toFixed(2)} 分`);
+      c.fact('一个打三个', `春天 ${PCT(e.spring / e.solo)}，那一个人每副平均 ${(e.soloPoints / e.solo).toFixed(2)} 分`);
       c.rate('两人一队时红十队赢', e.pairsRed, e.pairs, [0.4, 0.65]);
       c.rate('一个打三个时那一个赢', e.soloRed, e.solo, [0.35, 0.8]);
       c.better('普通电脑比简单的多赢', ...edge(easy), '每副平均得分');

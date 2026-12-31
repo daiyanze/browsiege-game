@@ -35,7 +35,7 @@ export const online: TurnGame<Table, Act, Sight, HeroId, Opts> = {
         ...s, seed: 0, reds: [at(reds[0]), at(reds[1])], phase: secret ? COVER[s.phase] ?? s.phase : s.phase, ask: secret ? -1 : at(s.ask), queue: [], first: at(s.first),
         hands: from(me, s.hands).map((h, i) => (i && !s.end ? h.map(() => -1) : h)),
         top: s.top && turned(s.top), called: s.called && turned(s.called), out: s.out.map(at), beat: from(me, s.beat).map((b) => from(me, b)),
-        log: s.log.filter((e: Said) => isPublic(e) || e.seat === me).map(turned), end: s.end && { ...s.end, won: s.end.won.map(at), points: from(me, s.end.points) },
+        log: s.log.filter((e: Said) => isPublic(e) || e.seat === me).map(turned), end: s.end && { ...s.end, won: s.end.won.map(at), caught: s.end.caught.map(at), points: from(me, s.end.points) },
       },
     };
   },

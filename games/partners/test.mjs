@@ -82,13 +82,31 @@ if (part('rules')) {
   {
     const t = table(['10h', '5h 5s', '10d', '9h 9s 3s']);
     lay(t, 0, '10h'); no(t, 1);
-    check('the side that is out first wins', lay(t, 2, '10d') === false && !t.s.end);
+    check('one partner out decides nothing yet', lay(t, 2, '10d') === false && !t.s.end);
     no(t, 2); no(t, 3); lay(t, 1, '5h'); lay(t, 2, '10d');
     check('two partners out: both opponents left, two points', t.s.end?.won.join() === '0,2' && t.s.end.points.join() === '2,-2,2,-2', t.s.end?.points.join());
   }
   {
     const t = table(['10h 10d', '5h 5s', '3d 6h', '9h 9s 3s']);
-    check('one against three', t.solo && lay(t, 0, '10h 10d') && t.s.end.points.join() === '9,-3,-3,-3', t.s.end?.points.join());
+    check('alone and out first: all three are caught, and spring doubles', t.solo && lay(t, 0, '10h 10d') && t.s.end.points.join() === '6,-2,-2,-2' && t.s.end.spring && t.s.end.times === 2, t.s.end?.points.join());
+  }
+  {
+    // Nobody holds what the others lead, so that the hand can be ended in any order.
+    const PAIR = ['10h', '10d', '3s', '4s'], ALONE = ['10h 10d', '5s', '3s', '4s'];
+    /** Lets the seats go out in this order, as far as it goes, and says how it ended. */
+    const ends = (hands, order, times = 1) => {
+      const t = Game.of(hands.map(cards), order[0]); while (t.s.phase !== 'play') no(t, t.s.ask); t.s.times = times;
+      for (const p of order) { if (t.s.end) break; t.s.top = null; t.s.ask = p; t.s.phase = 'play'; t.act(p, { do: 'play', cards: [...t.s.hands[p]] }); }
+      return `${t.s.end.won.join('')}|${t.s.end.caught.join('')}|${t.s.end.points.join()}`;
+    };
+    // Seats 0 and 1 hold the red tens. All six ways in which their places can fall.
+    const said = { '1 2': ends(PAIR, [0, 1, 2, 3]), '1 3': ends(PAIR, [0, 2, 1, 3]), '2 3': ends(PAIR, [2, 0, 1, 3]), '1 4': ends(PAIR, [0, 2, 3, 1]), '2 4': ends(PAIR, [2, 0, 3, 1]), '3 4': ends(PAIR, [2, 3, 0, 1]) };
+    check('a red ten each: they win unless one of them is last', said['1 2'] === '01|23|2,2,-2,-2' && said['1 3'] === '01|3|1,1,-1,-1' && said['2 3'] === '01|3|1,1,-1,-1', JSON.stringify(said));
+    check('first or second and last is a draw', said['1 4'] === '||0,0,0,0' && said['2 4'] === '||0,0,0,0');
+    check('third and fourth lose', said['3 4'] === '23|01|-2,-2,2,2');
+    const alone = [[0, 1, 2, 3], [1, 0, 2, 3], [1, 2, 0, 3], [1, 2, 3, 0]].map((o) => ends(ALONE, o));
+    check('both red tens: only the last place loses, and who got away owes nothing', alone.join(' ') === '0|123|6,-2,-2,-2 0|23|2,0,-1,-1 0|3|1,0,0,-1 123|0|-3,1,1,1', alone.join(' '));
+    check('spring comes on top of the other doublings', ends(ALONE, [0, 1, 2, 3], 4) === '0|123|24,-8,-8,-8' && ends(PAIR, [0, 1, 2, 3], 4) === '01|23|8,8,-8,-8');
   }
   {
     const start = () => Game.of(['10h 3h 4c', '7h 7s 7c 5s', '10d 3s 6c', '9h 9s 3c'].map(cards));
@@ -117,14 +135,16 @@ if (part('rules')) {
   }
   let kinds = new Set();
   let hold = true;
+  const results = new Set();
   let same = true;
   for (let i = 0; i < 300; i++) {
     const play = () => { const q = Game.deal(i, i % 4); for (let n = 0; !q.s.end && n < 900; n++) { const p = q.s.ask; if (!q.act(p, decide(view(q, p), SKILLS[i % 2], i + n))) return null; if (q.s.top) kinds.add(read(q.s.top.cards).kind); if (q.s.hands.flat().length + q.s.played.length !== 52) return null; } return q; };
     const q = play();
     if (!q?.s.end || q.s.end.points.reduce((x, y) => x + y) !== 0) hold = false;
-    else if (i < 20 && JSON.stringify(play().s) !== JSON.stringify(q.s)) same = false;
+    else { results.add(q.s.end.won.length); if (i < 20 && JSON.stringify(play().s) !== JSON.stringify(q.s)) same = false; }
   }
   check('300 hands between computers all end, with every card where it should be', hold, [...kinds].join(' '));
+  check('with wins for one, two and three, and draws', [0, 1, 2, 3].every((n) => results.has(n)), [...results].join());
   check('the same seed plays the same hand', same);
 }
 
@@ -272,6 +292,16 @@ if (part('page')) {
     await page.evaluate(() => { const g = partners.Game.of([[0], [21, 22, 23, 5, 9], [16, 18], [41, 45, 46]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [0] }); while (!g.s.end) { const c = g.s.top ? null : g.s.hands[g.s.ask][0]; g.act(g.s.ask, c === null || g.s.phase !== 'play' ? { do: 'no' } : { do: 'play', cards: [c] }); } partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); });
     await page.waitForSelector('#done:not([hidden])');
     over ||= await wide();
+    // A draw and a spring say so, too, on the smallest phone.
+    const tell = async (hands, order, shot) => {
+      await page.evaluate(([hands, order]) => { const g = partners.Game.of(hands, order[0]); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.s.times = 4; for (const p of order) { if (g.s.end) break; g.s.top = null; g.s.ask = p; g.s.phase = 'play'; g.act(p, { do: 'play', cards: [...g.s.hands[p]] }); } document.getElementById('done').hidden = true; partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); }, [hands, order]);
+      await page.waitForSelector('#done:not([hidden])');
+      over ||= await wide();
+      await page.screenshot({ path: `dist/out/partners-${lang}-${shot}.png` });
+      return page.evaluate(() => [document.getElementById('result').textContent, document.getElementById('why').firstChild.textContent, JSON.parse(localStorage.getItem('scores')).rounds.at(-1).r]);
+    };
+    const drawn = await tell([[28], [0], [29], [4]], [0, 1, 3, 2], 'draw'), spring = await tell([[28, 29], [0, 8], [4, 12], [1]], [0], 'spring');
+    check(`${lang}: a draw and a spring are told`, drawn[2] === 'draw' && spring[2] === 'won' && /×8/.test(spring[1]) && drawn[0] !== spring[0] && ![...drawn, ...spring].some((t) => t.includes('undefined')), JSON.stringify([drawn, spring]));
     await page.screenshot({ path: `dist/out/partners-${lang}-end.png` });
     check(`${lang}: its own page, the way back, nothing too wide`, said.join() === `${lang},games.html,true,false` && !over && !errors.length && !tight.length, [...said, over, ...errors, ...tight].join(' '));
     rmSync(file);

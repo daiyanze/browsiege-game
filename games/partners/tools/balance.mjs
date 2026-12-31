@@ -26,13 +26,15 @@ for (let h = 0; h < n; h++) {
   if (g.s.end.points.reduce((x, y) => x + y) !== 0) throw new Error('points do not add up');
   const kind = g.solo ? 'solo' : 'pairs';
   add(kind);
-  if (g.team(g.s.end.won[0]) === 1) add(`${kind}: red wins`);
-  add(`left ${g.s.end.left}`);
-  if (!g.s.end.gave && !g.s.end.won.includes(g.s.out[0])) add('first out but lost');
+  const { won, caught, spring } = g.s.end;
+  if (!won.length) add('pairs: draw'); else if (g.team(won[0]) === 1) add(`${kind}: red wins`);
+  add(`caught ${caught.length}`); if (spring) add('spring'); if (g.s.open) add('open');
+  g.s.end.points.forEach((x, p) => { if (g.team(p)) add(`${kind}: points of red`, x); });
+  if (!g.s.end.gave && won.length && !won.includes(g.s.out[0])) add('first out but lost');
   if (!g.s.end.gave && g.solo && g.s.out[0] === g.s.reds[0]) add('solo: red out first');
-  pay.add(g.s.end.won.includes(0) ? 'won' : 'lost', made + prize(g), steps * 1.5);
+  pay.add(won.includes(0) ? 'won' : won.length ? 'lost' : 'draw', made + prize(g), steps * 1.5);
   add('steps', steps / n);
   const p = g.s.end.points[swap] + g.s.end.points[2 + swap]; points += p; sq += p * p;
 }
 console.log(count, `the first skill gets ${(points / n).toFixed(3)} a hand, give or take ${(Math.sqrt(sq / n / n)).toFixed(3)}; slowest choice ${slowest.toFixed(0)} ms`);
-tell({ pay: pay.sum, hands: n, points, sq, solo: count.solo || 0, soloRed: count['solo: red wins'] || 0, pairs: count.pairs || 0, pairsRed: count['pairs: red wins'] || 0, steps: count.steps * n });
+tell({ pay: pay.sum, hands: n, points, sq, solo: count.solo || 0, soloRed: count['solo: red wins'] || 0, pairs: count.pairs || 0, pairsRed: count['pairs: red wins'] || 0, draws: count['pairs: draw'] || 0, spring: count.spring || 0, open: count.open || 0, redPoints: count['pairs: points of red'] || 0, soloPoints: count['solo: points of red'] || 0, steps: count.steps * n });
