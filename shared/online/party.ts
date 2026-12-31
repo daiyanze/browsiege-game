@@ -4,6 +4,7 @@ import type { Deal, Together } from './deal';
 import { Live, type LiveGame } from './live';
 import { Table, lineHere, type Line } from './table';
 import { Turns, type TurnGame } from './turns';
+import { Moves, type MoveGame } from './moves';
 import { words } from './words';
 
 interface Card { ready: boolean; /** The round one plays at the moment, or 0. */ round: number; pick: unknown; versus: boolean }
@@ -58,6 +59,7 @@ export class Party<P, O> {
   private clock = 0;
   private live: Live<any, any> | null = null;
   private turns: Turns<any, any, any> | null = null;
+  private moves: Moves<any, any> | null = null;
 
   /** Null when this page is played alone. */
   static here<P, O>(host: Host<P, O>): Party<P, O> | null { const line = lineHere(); return line ? new Party(line, host) : null; }
@@ -157,20 +159,21 @@ export class Party<P, O> {
   }
   /** The round is over, and the page shows how it went. */
   done(): void {
-    this.live?.end(); this.turns?.end();
-    this.live = this.turns = null;
+    this.live?.end(); this.turns?.end(); this.moves?.end();
+    this.live = this.turns = this.moves = null;
     this.deal = null;
     if (!this.card.round) return;
     this.card = { ...this.card, round: 0, ready: false };
     this.tell();
   }
 
-  // ---- the two ways to keep in step ----
+  // ---- the ways to keep in step ----
   playLive<Sim, I>(game: LiveGame<Sim, I, any, any>, read: () => I, told: (events: any[]) => void): Live<Sim, I> { return (this.live = new Live(this.table, this.deal!, game, read, told)); }
   playTurns<G, A, V>(game: TurnGame<G, A, V, any, any>): Turns<G, A, V> {
     const lead = this.deal!.lead;
     return (this.turns = new Turns(this.table, this.deal!, game, () => { this.say(this.w.ended(this.nameOf(lead))); this.done(); this.host.back(); }));
   }
+  playMoves<G, A>(game: MoveGame<G, A, any, any>): Moves<G, A> { return (this.moves = new Moves(this.table, this.deal!, game)); }
   /** The computer did something for somebody who took too long. `id` is their number in the room. */
   tooLate(id: number): void { this.say(this.w.late(this.nameOf(id))); }
 

@@ -2,10 +2,12 @@
 // some games behind it. Reads games/<id>/src/online.ts; a game without one is named at the end. See README "多人联机".
 //   live   the same begin on every device, goes on from what was saved exactly as before, stands whatever others send, plays on
 //          for whoever is gone, and what the others see is what the one who leads has, also after somebody else leads
+//   moves  a whole game to its end with every device doing the same, nobody moves for others, one that has come apart is told
+//          how things stand, and it goes on when somebody has left
 //   turns  a whole game to its end, nobody can move for others, and nobody is told what they may not know
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Live, PATIENCE, Table, Turns } from '../shared/online/index.ts';
+import { Live, Moves, PATIENCE, Table, Turns } from '../shared/online/index.ts';
 
 const asked = process.argv.slice(2);
 let failures = 0;
@@ -120,6 +122,51 @@ async function turns(id, g, { picks = [null], opts = {}, secrets = () => [], han
   all.forEach((t) => t.end());
 }
 
+async function moves(id, g, { picks = [null], opts = {}, stir = () => {}, most = 40000 }) {
+  const n = 2, { tables, go } = people(n), deal = { round: 1, seed: 11, lead: 0, who: Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, color: '#fff', pick: g.pick(picks[i % picks.length]) })), opts: g.opts(opts) };
+  const all = tables.map((t) => new Moves(t, deal, g)), [a, b] = all, state = (m) => JSON.stringify(g.save(m.game));
+  check(`${id}: begins the same everywhere`, state(a) === state(b) && a.mine !== b.mine);
+  await pause();
+  const size = state(a).length;
+  let odd = '';
+  try { for (const r of RUBBISH) { const c = g.check(r); if (c !== null) g.move(g.start(3, deal.who.map((w) => w.pick), deal.opts).game, 0, c); g.pick(r); g.opts(r); } } catch (e) { odd = String(e); }
+  check(`${id}: stands whatever others send`, !odd, odd);
+  let count = 0, wrong = '', idle = 0, big = size, stirred = false, healed = false;
+  const round = async () => {
+    let any = false;
+    for (const m of all) {
+      while (m.take()) any = true;
+      if (!m.free || g.over(m.game)) continue;
+      const seat = g.mover(m.game), was = g.bot(m.game, seat);
+      // It goes over the line as text, and what comes out there has to be the same.
+      if (!wrong && apart(g.check(plain(was)), plain(was), 0)) wrong = `reads ${JSON.stringify(was)} as ${JSON.stringify(g.check(plain(was)))}`;
+      m.act(was); any = true; count++;
+    }
+    await pause();
+    idle = any ? 0 : idle + 1;
+    if (count % 50 === 0) big = Math.max(big, state(a).length);
+  };
+  for (let i = 0; i < 300; i++) await round();
+  while (all.some((m) => m.take())) await pause();
+  check(`${id}: both have the same game after ${count} moves`, state(a) === state(b));
+  check(`${id}: nobody moves when it is somebody else's turn`, [a, b].filter((m) => m.free).length <= 1);
+  // One comes apart from the other.
+  stir(b.game); stirred = state(a) !== state(b);
+  for (let i = 0; i < 400 && !healed; i++) { await round(); for (let k = 0; k < 4; k++) { for (const m of all) while (m.take()); await pause(); } healed = state(a) === state(b) && a.n === b.n; }
+  check(`${id}: whoever has come apart is told how things stand`, stirred && healed);
+  while (count < most && !g.over(a.game) && idle < 20) await round();
+  for (let i = 0; i < 5; i++) await round();
+  check(`${id}: a whole game comes to its end on both`, g.over(a.game) && state(a) === state(b), `${count} moves, ${big} letters`);
+  check(`${id}: what others do is read as it was meant`, !wrong, wrong);
+  check(`${id}: fits into one message`, big < 55000, `${big}`);
+  all.forEach((m) => m.end());
+  const { tables: two, go: leave } = people(n), [, last] = two.map((t) => new Moves(t, deal, g));
+  await pause(); leave(0); await pause();
+  let done = 0;
+  for (let i = 0; i < 200; i++) { while (last.take()); if (last.free && last.act(g.bot(last.game, g.mover(last.game)))) done++; await pause(); }
+  check(`${id}: whoever is left goes on alone`, done > 150, `${done}`);
+}
+
 const missing = [];
 for (const id of readdirSync('games').sort()) {
   if (asked.length && !asked.includes(id)) continue;
@@ -127,7 +174,7 @@ for (const id of readdirSync('games').sort()) {
   if (!existsSync(file)) { missing.push(id); continue; }
   const { online } = await import(resolve(file)), kit = existsSync(`games/${id}/online.test.mjs`) ? await import(resolve(`games/${id}/online.test.mjs`)) : {};
   check(`${id}: how many can play`, online.seats[0] >= 1 && online.seats[1] >= 2 && online.seats[1] <= 8, online.seats.join(' to '));
-  if ('step' in online) await live(id, online, kit); else if ('turn' in online) await turns(id, online, kit); else await kit.race?.(check, people);
+  if ('step' in online) await live(id, online, kit); else if ('mover' in online) await moves(id, online, kit); else if ('turn' in online) await turns(id, online, kit); else await kit.race?.(check, people);
 }
 if (missing.length) console.log(`not yet together: ${missing.join(' ')}`);
 console.log(failures ? `${failures} failed` : 'all passed');

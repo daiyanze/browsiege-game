@@ -28,7 +28,7 @@ export function lineHere(): Line | null {
 }
 
 /** What is said at a table goes to one of its parts: getting ready, keeping in step, or taking turns. */
-export type Part = 'party' | 'live' | 'turns' | 'race' | 'aim';
+export type Part = 'party' | 'live' | 'turns' | 'moves' | 'race' | 'aim';
 type Heard = (from: number, data: any) => void;
 
 export class Table {

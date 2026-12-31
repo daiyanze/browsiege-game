@@ -16,6 +16,8 @@ export interface GameState {
   world: World; players: [Player, Player]; towns: [TownState, TownState]; heroes: Hero[]; carts: Cart[]; fight: Fight | null;
   /** What the player has to choose before anything else. */
   ask: Ask[]; over: -1 | Side; won: number;
+  /** Two people play against each other. `human` is then whoever sits at this device, and the only thing that is not the same on both. */
+  both?: boolean;
 }
 export type Ask = { k: 'level'; hero: HeroId; level: number; stat: Stat; of: SkillId[] } | { k: 'zip'; hero: HeroId; n: number };
 export type Order =
@@ -36,12 +38,12 @@ export const count = (a: Army) => a.reduce((s, t) => s + (t?.n ?? 0), 0);
 export const put = (army: Army, t: Troop): boolean => { const i = fits(army, t.unit, t.up); if (i < 0) return false; army[i] = { ...t, n: t.n + (army[i]?.n ?? 0) }; return true; };
 export const powerOf = (a: Army) => a.reduce((s, t) => s + (t ? t.n * worth(t.unit, t.up) : 0), 0);
 
-export function newGame(seed: number, o: { hero: HeroId; hard?: number; human?: Side; foe?: HeroId }): GameState {
-  const rng = new Rng(seed), human = o.human ?? 0, world = makeWorld(seed), mine = HEROES[o.hero].side, kinds: [Town, Town] = human === 0 ? [mine, mine === 'pop' ? 'sys' : 'pop'] : [mine === 'pop' ? 'sys' : 'pop', mine];
+export function newGame(seed: number, o: { hero: HeroId; hard?: number; human?: Side; foe?: HeroId; both?: boolean }): GameState {
+  const rng = new Rng(seed), human = o.human ?? 0, world = makeWorld(seed), mine = HEROES[o.hero].side, kinds: [Town, Town] = o.both ? [mine, HEROES[o.foe!].side] : human === 0 ? [mine, mine === 'pop' ? 'sys' : 'pop'] : [mine === 'pop' ? 'sys' : 'pop', mine];
   const ids = Object.keys(HEROES) as HeroId[], hard = o.hard ?? 1;
   const g: GameState = {
-    v: 1, seed, rng: 0, day: 1, turn: 0, human, hard, world, heroes: [], carts: [], fight: null, ask: [], over: -1, won: 0,
-    players: kinds.map((town, s) => ({ town, res: { ...START }, seen: new Array(TILES).fill(0), lost: 0, gain: s === human ? 1 : [0.7, 1, 1.8][hard] })) as [Player, Player],
+    v: 1, seed, rng: 0, day: 1, turn: 0, human, hard, world, heroes: [], carts: [], fight: null, ask: [], over: -1, won: 0, ...(o.both && { both: true }),
+    players: kinds.map((town, s) => ({ town, res: { ...START }, seen: new Array(TILES).fill(0), lost: 0, gain: s === human || o.both ? 1 : [0.7, 1, 1.8][hard] })) as [Player, Player],
     towns: kinds.map((kind, side) => ({ side, kind, at: world.towns[side], built: ['tavern', 'd1a'], done: false, stock: [UNITS[TOWNS[kind][0][0]].grow, 0, 0, 0, 0, 0, 0, 0], guard: empty() })) as unknown as [TownState, TownState],
   };
   for (const side of [0, 1] as Side[]) {
@@ -62,7 +64,15 @@ export class Game {
   news: News[] = [];
   battle: Battle | null = null;
   private rng = new Rng(0);
-  constructor(public g: GameState) { this.rng.state = g.rng; if (g.fight) this.battle = new Battle(g.fight.state); }
+  constructor(public g: GameState) { this.adopt(g); }
+  /** Goes on from there. */
+  adopt(g: GameState): void { this.g = g; this.rng.state = g.rng; this.battle = g.fight ? new Battle(g.fight.state) : null; }
+  /** Who has to do something now: whoever is asked, whoever's troops are up in a fight, or whose day it is. Those of the map belong to nobody (null). */
+  get now(): Side | null {
+    const { fight: f, ask, turn } = this.g;
+    if (f) return this.battle!.s.over >= 0 ? turn : this.sideAt(this.battle!.now.side ? f.b : f.a);
+    return ask.length ? this.hero(ask[0].hero)!.side : turn;
+  }
 
   // ---- looking things up ----------------------------------------------------------------------------
   hero(id: HeroId): Hero | undefined { return this.g.heroes.find((h) => h.id === id); }
@@ -158,7 +168,7 @@ export class Game {
   // ---- choices ---------------------------------------------------------------------------------------
   /** The computer chooses at once, the player when asked. */
   private ask(h: Hero, a: Ask): void {
-    if (h.side === this.g.human) { this.g.ask.push(a); return; }
+    if (this.g.both || h.side === this.g.human) { this.g.ask.push(a); return; }
     this.settleAsk(a, a.k === 'zip' ? (h.level < 6 && this.g.players[h.side].res.bytes > 2500 ? 1 : 0) : this.better(h, a.of));
   }
   better(h: Hero, of: SkillId[]): number { const like: SkillId[] = HEROES[h.id].bent === 'fight' ? ['melee', 'armor', 'lead', 'ranged', 'scout', 'help', 'harm', 'trade'] : ['harm', 'help', 'armor', 'lead', 'ranged', 'scout', 'melee', 'trade']; return of.length < 2 || like.indexOf(of[0]) < like.indexOf(of[1]) ? 0 : 1; }
@@ -254,8 +264,9 @@ export class Game {
     }
     if (hero) this.xp(hero, killed * 0.8 + (l.hero ? 150 : 0));
     this.judge();
+    this.g.rng = this.rng.state;
   }
-  private sideAt(p: Party): Side | null { return p.hero ? this.hero(p.hero)!.side : p.town !== undefined ? this.townAt(p.town)!.side : null; }
+  sideAt(p: Party): Side | null { return p.hero ? this.hero(p.hero)!.side : p.town !== undefined ? this.townAt(p.town)!.side : null; }
   private home(side: Side, army: Army): boolean { const t = this.town(side)[0]; if (t) for (const x of army) if (x) put(t.guard, x); return true; }
   private enter(h: Hero, at: number): void { h.at = at; this.look(h.side, at); const t = this.g.towns.find((t) => t.at === at)!; if (t.side !== h.side) this.seize(t, h.side); this.visit(h, t); }
 
