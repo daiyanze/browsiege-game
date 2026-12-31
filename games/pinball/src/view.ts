@@ -45,16 +45,17 @@ export function floorOf(t: Table, k: number, team: HTMLImageElement | null = nul
   const arch = t.lines[0].at, inside = (): void => { path(g, arch); g.closePath(); };
   g.save(); inside(); g.clip();
   g.fillStyle = p.floor; g.fillRect(0, 0, WIDE, t.h);
-  print(g, t, p);
+  print(g, t, p); art(g, t, p);
   // Light from above falls on the middle.
   for (let y = 60; y < t.h; y += 150) { const l = g.createRadialGradient(46.5, y, 5, 46.5, y, 90); l.addColorStop(0, '#ffffff26'); l.addColorStop(1, '#00000038'); g.fillStyle = l; g.fillRect(0, y === 60 ? 0 : y - 75, WIDE, y + 75 > t.h ? 400 : y === 60 ? 135 : 150); }
   g.fillStyle = '#0003'; g.fillRect(EDGE, 34, 8, t.h);
   // Shadows, all to the same side.
   g.globalAlpha = 0.3;
-  for (const l of t.lines) if (l.kind !== 'gate') stroke(g, l.at, l.r * 2 + 0.4, '#000', 1.3, 1.5);
+  for (const l of t.lines) if (l.kind !== 'gate' && !l.deck) stroke(g, l.at, l.r * 2 + 0.4, '#000', 1.3, 1.5);
   for (const q of t.pins) round(g, q.x + 1.2, q.y + 1.3, q.r + 0.1, '#000');
-  for (const b of t.bumps) if (!b.turn) round(g, b.x + 1.6, b.y + 1.9, b.r, '#000');
+  for (const b of t.bumps) if (!b.turn && !b.deck) round(g, b.x + 1.6, b.y + 1.9, b.r, '#000');
   for (const r of t.rails) stroke(g, r.at, 4.4, '#000', 2.4, 1);
+  for (const k of t.decks) { g.fillStyle = '#000'; g.fillRect(k.x0 + 3, k.y0 + 3, k.x1 - k.x0, k.y1 - k.y0 - 8); }
   for (const b of t.beasts) { g.fillStyle = '#000'; g.fillRect(b.x - b.w / 2 + 1, b.y - b.h, b.w + 2, b.h + 1.6); }
   g.globalAlpha = 1;
   // Where moons and moving targets go.
@@ -62,13 +63,16 @@ export function floorOf(t: Table, k: number, team: HTMLImageElement | null = nul
   for (const b of t.bumps) if (b.turn) { g.beginPath(); g.arc(b.turn.x, b.turn.y, b.turn.r, 0, 7); g.stroke(); }
   for (const k of t.targets) if (k.move) stroke(g, [[(k.x1 + k.x2) / 2 - k.move.dx, k.y1 + 0.8], [(k.x1 + k.x2) / 2 + k.move.dx, k.y1 + 0.8]], 1.3, p.side);
   g.restore();
-  for (const h of t.holes) { if (h.beast !== undefined) continue; round(g, h.x, h.y, h.r + 1.1, p.top); round(g, h.x, h.y, h.r + 0.2, INK); round(g, h.x, h.y + 0.9, h.r - 0.6, '#1d2434'); if (h.tag === 'port') { g.lineWidth = 0.9; g.strokeStyle = p.glow; g.beginPath(); g.arc(h.x, h.y, h.r + 1.1, 0, 7); g.stroke(); } }
+  holes(g, t, p, false);
   for (const r of t.rails) { const [a, b] = r.at, u = Math.atan2(b[1] - a[1], b[0] - a[0]); g.save(); g.translate(a[0], a[1] + 2); g.rotate(u); g.fillStyle = p.glow; for (const x of [-3.4, 0]) { g.beginPath(); g.moveTo(x, -2.4); g.lineTo(x + 2.6, 0); g.lineTo(x, 2.4); g.fill(); } g.restore(); }
   for (const s of t.slings) { g.fillStyle = p.pop; path(g, [s.a, s.b, s.c], 0, -HIGH); g.closePath(); g.fill(); }
   // From the back to the front, so that what is nearer covers what is behind it.
-  const all = [...t.lines.filter((l) => l.kind !== 'gate').map((l) => ({ y: Math.max(...l.at.map((q) => q[1])), at: l.at, r: l.r, top: p.top })), ...t.pins.map((q) => ({ y: q.y, at: [[q.x, q.y]] as P[], r: q.r, top: p.pop }))].sort((a, b) => a.y - b.y);
+  const all = [...t.lines.filter((l) => l.kind !== 'gate' && !l.deck).map((l) => ({ y: Math.max(...l.at.map((q) => q[1])), at: l.at, r: l.r, top: p.top })), ...t.pins.map((q) => ({ y: q.y, at: [[q.x, q.y]] as P[], r: q.r, top: p.pop }))].sort((a, b) => a.y - b.y);
   for (const w of all) solid(g, w.at, w.r * 2, p.side, w.top);
   for (const s of t.slings) stroke(g, [s.a, s.b], 1, p.glow, 0, -HIGH);
+  // Posts with rubber rings where a wall ends or turns, and bolts on the slings.
+  for (const l of t.lines.slice(1)) if (l.kind === 'wall' && !l.deck && l.at.length < 9) for (const [x, y] of l.at) if (y < t.h - 12) { round(g, x, y - HIGH, l.r + 0.75, INK); round(g, x, y - HIGH, l.r + 0.45, p.glow); round(g, x, y - HIGH, 0.55, p.side); }
+  for (const s of t.slings) { const x = (s.a[0] + s.b[0] + s.c[0]) / 3, y = (s.a[1] + s.b[1] + s.c[1]) / 3 - HIGH; g.fillStyle = p.side; path(g, [s.a, s.b, s.c].map(([a, b]) => [x + (a - x) * 0.62, y + (b - HIGH - y) * 0.62] as P)); g.closePath(); g.fill(); g.fillStyle = p.glow; path(g, [s.a, s.b, s.c].map(([a, b]) => [x + (a - x) * 0.36, y + (b - HIGH - y) * 0.36] as P)); g.closePath(); g.fill(); }
   // The spectators in the two lower corners.
   if (team) HOSTS[t.id].forEach((h, i) => { g.imageSmoothingEnabled = false; const w = 13, x = i ? 68 : 12, y = t.h - 16.5; g.drawImage(team, 0, CAST.indexOf(h) * SHEET.h, SHEET.w, SHEET.h, x, y, w, (w * SHEET.h) / SHEET.w); });
   return c;
@@ -90,6 +94,47 @@ function print(g: Ctx, t: Table, p: Paint): void {
     chat() { for (let i = 0; i < 6; i++) { const x = i % 2 ? 40 : 10; g.beginPath(); g.roundRect(x, 16 + i * 17, 43, 12, 4); g.fill(); g.beginPath(); g.moveTo(i % 2 ? x + 38 : x + 5, 26 + i * 17); g.lineTo(i % 2 ? x + 47 : x - 4, 31 + i * 17); g.lineTo(i % 2 ? x + 30 : x + 13, 28 + i * 17); g.fill(); } },
   };
   kind[t.id]();
+}
+function holes(g: Ctx, t: Table, p: Paint, deck: boolean): void {
+  for (const h of t.holes) if (h.beast === undefined && !!h.deck === deck) { round(g, h.x, h.y, h.r + 1.1, p.top); round(g, h.x, h.y, h.r + 0.2, INK); round(g, h.x, h.y + 0.9, h.r - 0.6, '#1d2434'); if (h.tag === 'port') { g.lineWidth = 0.9; g.strokeStyle = p.glow; g.beginPath(); g.arc(h.x, h.y, h.r + 1.1, 0, 7); g.stroke(); } }
+}
+function rays(g: Ctx, p: Paint, x: number, y: number): void {
+  g.save(); g.beginPath(); g.rect(0, y - 80, EDGE, 120); g.clip();
+  for (let i = 0; i < 24; i += 2) { const a = (i / 24) * 6.283 + 0.065; g.globalAlpha = 0.13; g.fillStyle = i % 4 ? p.pop : p.glow; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 100 * Math.cos(a), y + 100 * Math.sin(a)); g.lineTo(x + 100 * Math.cos(a + 0.2618), y + 100 * Math.sin(a + 0.2618)); g.fill(); }
+  g.restore();
+}
+/** More print, so that no part of the floor is empty: rays from the task lights, lines like on a circuit board, frames around all that does something. */
+function art(g: Ctx, t: Table, p: Paint): void {
+  const [x, y] = t.dial ?? [46.5, t.h - 60];
+  for (let q = y; q > 40; q -= 120) rays(g, p, x, q);
+  // From the task lights to everything that can be hit: bent lines with a dot at each end.
+  const spots: [number, number, number][] = [...t.captives.map((k): [number, number, number] => [k.x, k.y, 5]), ...t.discs.map((k): [number, number, number] => [k.x, k.y, k.r + 2.6]), ...t.arms.map((k): [number, number, number] => [k.x, k.y, k.len + 1.6]), ...t.holes.filter((k) => !k.deck && k.beast === undefined).map((k): [number, number, number] => [k.x, k.y, 6.6]), ...t.bumps.filter((k) => !k.deck && !k.turn).map((k): [number, number, number] => [k.x, k.y, k.r + 2.2])];
+  for (const [i, [a, b, r]] of spots.entries()) {
+    g.globalAlpha = 0.45; if (Math.abs(b - y) < 120) { const at: P[] = Math.abs(a - x) < 4 ? [[a, b], [a, y]] : [[a, b], [a, b + (y - b) * 0.55], [x + (a - x) * 0.25, y]]; stroke(g, at, 0.7, i % 2 ? p.glow : p.pop); }
+    g.globalAlpha = 1; round(g, a, b, r, p.side); round(g, a, b, r - 0.8, i % 3 ? p.print : p.floor);
+    g.globalAlpha = 0.8; for (let j = 0; j < 12; j++) { const u = (j / 12) * 6.283; round(g, a + (r - 0.1) * Math.cos(u), b + (r - 0.1) * Math.sin(u), 0.55, j % 2 ? p.glow : p.top); }
+    g.globalAlpha = 1;
+  }
+  // Stripes along both sides and the plates in the lower corners.
+  for (const s of [3.4, EDGE - 1.6]) for (let q = 44; q < t.h - 72; q += 5) { g.globalAlpha = 0.5; g.fillStyle = (q / 5) % 2 < 1 ? p.pop : p.top; g.fillRect(s - 0.5, q, 1, 3); }
+  g.globalAlpha = 1; g.fillStyle = p.side; g.beginPath(); g.moveTo(2, t.h - 20); g.lineTo(10, t.h - 20); g.lineTo(38, t.h - 8); g.lineTo(55, t.h - 8); g.lineTo(83, t.h - 20); g.lineTo(EDGE, t.h - 20); g.lineTo(EDGE, t.h); g.lineTo(2, t.h); g.fill();
+  g.fillStyle = p.print; for (const q of [27, 52]) for (let i = 0; i < 3; i++) g.fillRect(q, t.h - 5.6 + i * 2, i === 2 ? 8 : 13, 0.9);
+}
+/** The raised second floors with their walls. One sees a little of what is below. */
+function decksOf(t: Table, k: number): HTMLCanvasElement | null {
+  if (!t.decks.length) return null;
+  const [c, g] = sheetOf(WIDE, t.h, k), p = PAINT[t.id];
+  for (const d of t.decks) {
+    const m = (d.x0 + d.x1) / 2, at: P[] = [[m - 5, d.y1 - 1.5], [m - 13, d.y1 - 5], [d.x0, d.y1 - 12], [d.x0, d.y0 + 4], [d.x0 + 4, d.y0], [d.x1 - 4, d.y0], [d.x1, d.y0 + 4], [d.x1, d.y1 - 12], [m + 13, d.y1 - 5], [m + 5, d.y1 - 1.5]];
+    for (const [x, y] of [at[2], at[3], at[6], at[7]]) stroke(g, [[x, y], [x, y + 4]], 1.6, p.side);
+    path(g, at, 0, 1.6); g.closePath(); g.fillStyle = INK; g.globalAlpha = 0.8; g.fill();
+    path(g, at); g.closePath(); g.fillStyle = p.side; g.globalAlpha = 0.86; g.fill(); g.save(); g.clip(); g.globalAlpha = 0.3; g.fillStyle = p.pop;
+    for (let i = -6; i < 12; i++) { g.beginPath(); g.moveTo(d.x0 + i * 8, d.y1); g.lineTo(d.x0 + i * 8 + 4, d.y1); g.lineTo(d.x0 + i * 8 + 34, d.y0); g.lineTo(d.x0 + i * 8 + 30, d.y0); g.fill(); }
+    g.restore(); g.globalAlpha = 1; path(g, at); g.closePath(); g.lineWidth = 0.6; g.strokeStyle = p.glow; g.stroke();
+  }
+  holes(g, t, p, true);
+  for (const l of t.lines) if (l.deck) { solid(g, l.at, l.r * 2, INK, p.top, 1.6); for (const [x, y] of l.at) round(g, x, y - 1.6, 0.5, p.pop); }
+  return c;
 }
 /** The raised tracks, which go over everything on the floor. */
 function railsOf(t: Table, k: number): HTMLCanvasElement | null {
@@ -134,7 +179,7 @@ interface Bit { x: number; y: number; vx: number; vy: number; t: number; color: 
 const blink = (now: number): boolean => Math.sin(now * 12) > 0;
 interface Say { x: number; y: number; text: string; t: number; big: boolean }
 export class View {
-  private g: Ctx; private floor: HTMLCanvasElement | null = null; private rails: HTMLCanvasElement | null = null; private made = '';
+  private g: Ctx; private floor: HTMLCanvasElement | null = null; private rails: HTMLCanvasElement | null = null; private decks: HTMLCanvasElement | null = null; private made = '';
   /** Pixels of the page to one length, where the table begins, and how far down the picture is. */
   k = 3; left = 0; top = 0; cam = 0; /** Shows all of a table, however small. */ whole = false;
   /** When something big happened last. */ private big = -9;
@@ -152,11 +197,11 @@ export class View {
     if (this.c.width !== Math.round(w * d) || this.c.height !== Math.round(h * d)) { this.c.width = Math.round(w * d); this.c.height = Math.round(h * d); }
     const across = (w - r.left - r.right) / WIDE, high = h - r.top - r.bottom, all = Math.min(across, high / t.h);
     // Where it would get too small to see the ball well, the picture goes along with the ball.
-    this.k = this.whole ? all : Math.min(across, Math.max(all, Math.min(high / 112, 2.9), t.h > 200 ? high / 205 : 0));
+    this.k = this.whole ? all : Math.min(across, Math.max(all, Math.min(high / 112, 2.6), t.h > 260 ? high / 205 : 0));
     this.left = r.left + (w - r.left - r.right - WIDE * this.k) / 2;
     this.top = r.top + Math.max(0, (high - t.h * this.k) / 2);
     const key = [t.id, this.k * d].join();
-    if (key !== this.made) { this.made = key; this.floor = floorOf(t, this.k * d, this.team); this.rails = railsOf(t, this.k * d); }
+    if (key !== this.made) { this.made = key; this.floor = floorOf(t, this.k * d, this.team); this.rails = railsOf(t, this.k * d); this.decks = decksOf(t, this.k * d); }
   }
   /** Where a place of the table is in the window. */
   spot(x: number, y: number): P { return [this.left + x * this.k, this.top + (y - this.cam) * this.k]; }
@@ -201,8 +246,15 @@ export class View {
     this.lying(sim, p);
     const shown = s.balls.filter((b) => b.hole < 0);
     for (const b of shown) { const [x, y] = at(b); g.globalAlpha = 0.35; const l = b.rail >= 0 ? 2.5 : 0; round(g, x + 1 + l, y + 1.2 + l, R, '#000'); g.globalAlpha = 1; }
-    this.standing(sim, p);
-    for (const b of shown) if (b.rail < 0) this.ball(...at(b), p);
+    this.standing(sim, p, false);
+    for (const b of shown) if (b.rail < 0 && !b.deck) this.ball(...at(b), p);
+    if (this.decks) {
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.decks, ox, oy); g.restore();
+      // A ball below the deck shines through.
+      g.globalAlpha = 0.4; for (const b of shown) if (b.rail < 0 && !b.deck) { const [x, y] = at(b); if (t.decks.some((q) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 - 3)) round(g, x, y - UP, R, p.top); } g.globalAlpha = 1;
+      this.standing(sim, p, true);
+      for (const b of shown) if (b.rail < 0 && b.deck) this.ball(...at(b), p);
+    }
     if (this.rails) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.rails, ox, oy); g.restore(); }
     for (const b of shown) if (b.rail >= 0) { const [x, y] = at(b); this.ball(x, y - liftAt(b.at, t.rails[b.rail].long), p); }
     for (const b of this.bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 60 * dt; g.globalAlpha = Math.max(0, 1 - b.t / 0.45); g.fillStyle = b.color; g.fillRect(b.x - 0.6, b.y - 0.6, 1.2, 1.2); }
@@ -224,7 +276,7 @@ export class View {
     const x = (c.width - WIDE * k) / 2;
     g.fillStyle = PAINT[id].side; g.fillRect(0, 0, c.width, c.height);
     g.drawImage(floorOf(t, k, this.team), x, 0); g.setTransform(k, 0, 0, k, x, 0);
-    this.g = g; this.hits.clear(); this.lying(sim, PAINT[id]); this.standing(sim, PAINT[id]); this.g = was;
+    this.g = g; this.hits.clear(); this.lying(sim, PAINT[id]); this.standing(sim, PAINT[id], false); const q = decksOf(t, k); if (q) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(q, x, 0); g.setTransform(k, 0, 0, k, x, 0); this.standing(sim, PAINT[id], true); } this.g = was;
     const r = railsOf(t, k); if (r) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(r, x, 0); }
   }
   /** Lights, magnets, and the plunger. */
@@ -233,6 +285,14 @@ export class View {
     // Little bulbs along the walls. They run round when something big happens.
     const arch = t.lines[0].at, party = this.now - this.big < 1.6;
     for (let i = 2; i < arch.length - 2; i += 2) { const [x, y] = arch[i], u = Math.atan2(40 - y, 50 - x), on = party ? (i / 2 + Math.floor(this.now * 14)) % 3 === 0 : (i / 2 + Math.floor(this.now * 1.5)) % 4 === 0; round(g, x + Math.cos(u) * 2.6, y + Math.sin(u) * 2.6, 0.75, on ? p.glow : p.side); }
+    // Two domes on each side that flash.
+    for (const [i, y] of [48, 100, 152].entries()) for (const s of [0, 1]) { const x = s ? EDGE - 1.4 : 3.4, on = party && (Math.floor(this.now * 10) + i + s) % 2 === 0; if (on) { g.globalAlpha = 0.25; round(g, x, y, 7, s ? p.pop : p.glow); g.globalAlpha = 1; } round(g, x, y, 1.9, INK); round(g, x, y, 1.5, on ? '#fff' : s ? p.pop : p.glow); round(g, x - 0.4, y - 0.5, 0.5, '#fff'); }
+    for (const k of t.belts) {
+      const across = k.ux !== 0, long = across ? k.w : k.h, wide = across ? k.h : k.w, way = sim.flow * (k.ux + k.uy), move = this.still ? 0 : this.now * way * 9;
+      g.save(); g.translate(across ? k.x : k.x + k.w, k.y); if (!across) g.rotate(Math.PI / 2); g.beginPath(); g.rect(0, 0, long, wide); g.fillStyle = p.side; g.fill(); g.clip();
+      for (let q = -8 + (((move % 5) + 5) % 5); q < long + 5; q += 5) { g.globalAlpha = 0.85; g.fillStyle = p.print; g.beginPath(); const e = 2 * way; g.moveTo(q, 0.6); g.lineTo(q + e, wide / 2); g.lineTo(q, wide - 0.6); g.lineTo(q + 1.8, wide - 0.6); g.lineTo(q + 1.8 + e, wide / 2); g.lineTo(q + 1.8, 0.6); g.fill(); }
+      g.globalAlpha = 1; g.fillStyle = p.glow; g.fillRect(0, 0, long, 0.5); g.fillRect(0, wide - 0.5, long, 0.5); g.restore();
+    }
     for (const [i, k] of t.discs.entries()) {
       const w = sim.whirl(i), a = this.still ? 0 : this.now * w * 4;
       round(g, k.x, k.y, k.r + 0.9, p.side); round(g, k.x, k.y, k.r, p.print); g.fillStyle = p.glow; g.globalAlpha = 0.75;
@@ -272,10 +332,12 @@ export class View {
     for (let i = 0; i < 4; i++) { const q = low + 2.6 + (i * (t.h - low - 4)) / 4; stroke(g, [[x - 2, q], [x + 2, q + 1]], 0.6, '#cfd6e2'); }
     if (s.pull) { g.fillStyle = INK; g.fillRect(x + 2.4, y - 40, 1.6, 36); g.fillStyle = p.glow; g.fillRect(x + 2.4, y - 4 - 36 * s.pull, 1.6, 36 * s.pull); }
   }
-  private standing(sim: Sim, p: Paint): void {
+  private standing(sim: Sim, p: Paint, deck: boolean): void {
     const { g } = this, { s, t } = sim;
-    for (const [i, k] of t.captives.entries()) { const c = s.cage[i]; this.ball(k.x + k.ux * c.at, k.y + k.uy * c.at, p); }
+    if (!deck) this.moving(sim, p);
+    if (!deck) for (const [i, k] of t.captives.entries()) { const c = s.cage[i]; this.ball(k.x + k.ux * c.at, k.y + k.uy * c.at, p); }
     for (const [i, k] of t.targets.entries()) {
+      if (!!k.deck !== deck) continue;
       if (k.move) {
         const [dx, dy] = moved(k, sim.secs), hit = this.fresh(`mover${i}`), at: P[] = [[k.x1 + dx, k.y1 + dy], [k.x2 + dx, k.y2 + dy]], q = foePic('popup', hit ? 1 : 0), w = 9, h = (w * q.h) / q.w;
         solid(g, at, 2.6, p.side, hit ? '#fff' : p.glow, 2.4); g.imageSmoothingEnabled = false; g.drawImage(q.img, (at[0][0] + at[1][0]) / 2 - w / 2, at[0][1] - h - 0.6, w, h); g.imageSmoothingEnabled = true; continue;
@@ -284,29 +346,32 @@ export class View {
       const hit = this.fresh(`target${i}`), at: P[] = [[k.x1, k.y1], [k.x2, k.y2]];
       if (k.brick) { const w = k.x2 - k.x1 + 3.6, x = k.x1 - 1.8, y = k.y1 - 2; g.fillStyle = p.side; g.fillRect(x, y - HIGH, w, 4 + HIGH); g.fillStyle = s.hp[i] > 1 ? p.top : p.glow; g.fillRect(x, y - HIGH, w, 4); g.fillStyle = '#fff6'; g.fillRect(x, y - HIGH, w, 0.8); } else solid(g, at, 2.2, p.side, hit ? '#fff' : k.stand ? p.pop : p.glow, 3);
     }
-    for (const [i, k] of t.spins.entries()) {
+    if (!deck) for (const [i, k] of t.spins.entries()) {
       const a = s.spin[i] * 5, h = k.x1 === k.x2;
       if (h) { stroke(g, [[k.x1, k.y1], [k.x2, k.y2]], 0.6, p.top); stroke(g, [[k.x1 - Math.sin(a) * 2, k.y1 + 3], [k.x1 - Math.sin(a) * 2, k.y2 - 3]], 1.2, p.glow); } else { const q = Math.abs(Math.cos(a)) * 5 + 0.7; stroke(g, [[k.x1, k.y1 - 2], [k.x2, k.y2 - 2]], 0.6, p.top); g.fillStyle = Math.cos(a) > 0 ? p.glow : p.pop; g.fillRect(k.x1 + 1.4, k.y1 - 2 - q / 2, k.x2 - k.x1 - 2.8, q); }
     }
-    for (const [i, k] of t.rings.entries()) {
+    if (!deck) for (const [i, k] of t.rings.entries()) {
       const each = 6.2832 / k.gaps; g.lineCap = 'round';
       for (const [z, c] of [[0, p.side], [0.7, p.side], [1.4, p.side], [HIGH, p.glow]] as [number, string][]) for (let j = 0; j < k.gaps; j++) { g.lineWidth = 1.9; g.strokeStyle = c; g.beginPath(); g.arc(k.x, k.y - z, k.r, s.turn[i] + j * each + k.wide, s.turn[i] + (j + 1) * each); g.stroke(); }
     }
     for (const [i, k] of t.bumps.entries()) {
+      if (!!k.deck !== deck) continue;
       const [bx, by] = where(k, sim.secs), b = { ...k, x: bx, y: by }, hit = this.fresh(b.tag + i), r = b.r * (1 + hit * 0.12);
       if (b.turn) { g.globalAlpha = 0.3; round(g, b.x + 1.2, b.y + 1.4, b.r, '#000'); g.globalAlpha = 1; }
       for (let z = 0; z < HIGH; z += 0.5) round(g, b.x, b.y - z, r, p.side);
       round(g, b.x, b.y - HIGH, r, hit ? '#fff' : p.top); round(g, b.x, b.y - HIGH, r * 0.8, hit ? p.glow : p.pop);
       const q = foePic(b.pic as PopupKind, hit ? 1 : 0), w = Math.min(r * 1.75, (r * 1.5 * q.w) / q.h), h = (w * q.h) / q.w; g.imageSmoothingEnabled = false; g.drawImage(q.img, b.x - w / 2, b.y - HIGH - h * 0.56, w, h); g.imageSmoothingEnabled = true;
     }
-    for (const [i, k] of t.slings.entries()) { const hit = this.fresh(`sling${i}`); if (hit) { const mx = (k.a[0] + k.b[0]) / 2 + (k.a[0] < 46 ? 1.6 : -1.6) * hit, my = (k.a[1] + k.b[1]) / 2 - 1.2 * hit; stroke(g, [k.a, [mx, my], k.b], 1.4, '#fff', 0, -HIGH); } }
+    if (!deck) for (const [i, k] of t.slings.entries()) { const hit = this.fresh(`sling${i}`); if (hit) { const mx = (k.a[0] + k.b[0]) / 2 + (k.a[0] < 46 ? 1.6 : -1.6) * hit, my = (k.a[1] + k.b[1]) / 2 - 1.2 * hit; stroke(g, [k.a, [mx, my], k.b], 1.4, '#fff', 0, -HIGH); } }
     for (const [i, f] of t.flips.entries()) {
+      if (!!f.deck !== deck) continue;
       const a = s.angle[i], [x, y] = tip(f, a), shape = (dy: number, grow: number, color: string): void => {
         const u = Math.atan2(y - f.y, x - f.x), r1 = 2.1 + grow, r2 = 1.5 + grow; g.fillStyle = color; g.beginPath(); g.arc(f.x, f.y + dy, r1, u + 1.6, u - 1.6); g.arc(x, y + dy, r2, u - 1.6, u + 1.6); g.closePath(); g.fill();
       };
       g.globalAlpha = 0.3; g.save(); g.translate(1.2, 1.4); shape(0, 0, '#000'); g.restore(); g.globalAlpha = 1;
       for (let z = 0; z < HIGH; z += 0.5) shape(-z, 0, p.side); shape(-HIGH, 0, '#fff'); shape(-HIGH, -0.55, s.tilt ? '#8a8f99' : a < FLIP.rest - 0.1 ? p.glow : p.pop); round(g, f.x, f.y - HIGH, 0.8, '#fff');
     }
+    if (deck) return;
     for (const [i, k] of t.beasts.entries()) {
       const q = s.beast[i], hit = this.fresh(`beast${i}`, 0.25), pic = beastPic(p, k.w, k.h, q.open ? 2 : hit ? 1 : 0), w = pic.width / GRAIN, h = pic.height / GRAIN, eats = s.balls.some((b) => b.hole >= 0 && t.holes[b.hole].beast === i);
       const jig = this.still ? 0 : eats ? Math.sin(this.now * 26) * 0.7 : hit * Math.sin(this.now * 60) * 0.8;
@@ -324,6 +389,24 @@ export class View {
     // Which of two tracks is open.
     for (const r of t.rails) if (r.fork === s.fork) { const q = r.at[Math.min(r.at.length - 1, r.at.findIndex((_, i) => r.way[i] > r.long * 0.5))]; g.globalAlpha = blink(this.now) ? 1 : 0.5; round(g, q[0], q[1] - RAIL, 1.5, p.glow); g.globalAlpha = 1; }
     for (const l of t.lines) if (l.kind === 'gate') stroke(g, l.at, 0.9, p.glow, 0, -1);
+  }
+  /** Doors and paddles. */
+  private moving(sim: Sim, p: Paint): void {
+    const { g } = this, { t } = sim;
+    for (const [i, k] of t.doors.entries()) {
+      const u = (sim.secs / k.secs + k.from) % 1, on = sim.shut(i), soon = !on && u > 1 - 0.7 / k.secs, a: P = [k.x1, k.y1], b: P = [k.x2, k.y2];
+      stroke(g, [a, b], 1.5, p.side); if (on) solid(g, [a, b], 1.8, p.side, p.pop, HIGH);
+      if (on) { g.setLineDash([1.6, 2]); stroke(g, [a, b], 0.7, '#fff', 0, -HIGH); g.setLineDash([]); }
+      for (const [x, y] of [a, b]) { round(g, x, y - 0.8, 1.7, p.side); round(g, x, y - 1.2, 1.2, on || soon ? '#ff5148' : '#6fe08a'); }
+    }
+    for (const [i, k] of t.arms.entries()) {
+      const a = sim.turned(i), hit = this.fresh(`arm${i}`);
+      for (let n = 0; n < k.n; n++) {
+        const u = a + (n * Math.PI) / k.n, dx = Math.cos(u) * k.len, dy = Math.sin(u) * k.len, at: P[] = [[k.x - dx, k.y - dy], [k.x + dx, k.y + dy]];
+        stroke(g, at, 2.2, '#0005', 1.2, 1.4); solid(g, at, 2.2, p.side, hit ? '#fff' : p.glow, HIGH); for (const e of [-1, 1]) round(g, k.x + dx * e, k.y + dy * e - HIGH, 1.5, p.pop);
+      }
+      round(g, k.x, k.y - HIGH, 2.3, INK); round(g, k.x, k.y - HIGH, 1.7, p.top); round(g, k.x, k.y - HIGH, 0.7, p.pop);
+    }
   }
   private ball(x: number, y: number, p: Paint): void {
     const { g } = this; y -= UP;

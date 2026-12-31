@@ -31,6 +31,8 @@ export const BEAST = { hits: 3, open: 14, chew: 1.1 };
 export const GUN = { sweep: 2.4, shot: 300, waits: 2.8 };
 /** A turning plate: radians a second, how well it grips, and seconds until it turns the other way. */
 export const DISC = { turn: 10, grip: 3.2, every: 7 };
+/** Paddles go round by themselves, radians a second. Belts push, and turn the other way after some seconds. */
+export const ARM = { turn: 3.2, kick: 60 }, BELT = { push: 210, every: 5 };
 /** Seconds the post between the flippers stays up, and until another arrow is lit. */
 export const POST = 15, ARROW = 12;
 
@@ -38,7 +40,7 @@ export const POST = 15, ARROW = 12;
 export const WORTH = {
   bump: 100, sling: 30, peg: 20, target: 200, bank: 1500, lane: 150, lanes: 1000, ramp: 1200, hole: 800, spin: 50, core: 500, brick: 200,
   wall: 4000, port: 600, cross: 500, magnet: 300, lock: 1500, multi: 5000, up: 1000,
-  beast: 400, eat: 3000, cannon: 700, captive: 600, disc: 80, mover: 400, kick: 500, guard: 1000, jackpot: 2500, task: 5000, clear: 25000,
+  beast: 400, eat: 3000, cannon: 700, captive: 600, disc: 80, mover: 400, kick: 500, guard: 1000, jackpot: 2500, deck: 1500, arm: 60, task: 5000, clear: 25000,
 };
 export type Tag = Exclude<keyof typeof WORTH, 'task' | 'clear'>;
 /** All lights of a row lit: everything counts once more, up to this. */

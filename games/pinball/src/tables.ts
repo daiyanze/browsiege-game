@@ -2,13 +2,15 @@
 import { R, TABLES, type TableId, type Tag } from './data';
 
 export type P = [x: number, y: number];
-export interface Wall { x1: number; y1: number; x2: number; y2: number; r: number; /** Lets balls through towards this side, and none back. */ only?: P; kind: 'wall' | 'pin' | 'gate' }
-export interface Bump { x: number; y: number; r: number; tag: 'bump' | 'core'; pic: string; /** Goes round this place, `v` radians a second. */ turn?: { x: number; y: number; r: number; v: number; a: number } }
-export interface Flip { x: number; y: number; side: -1 | 1; len: number }
-export interface Target { x1: number; y1: number; x2: number; y2: number; group: number; hp: number; /** Stays up when it is hit. */ stand?: boolean; brick?: boolean; /** Goes to and fro, this far each way. */ move?: { dx: number; dy: number; secs: number } }
+/** Stands on the deck, the raised second floor over a part of the table. Only balls up there meet it. */
+export interface Up { deck?: boolean }
+export interface Wall extends Up { x1: number; y1: number; x2: number; y2: number; r: number; /** Lets balls through towards this side, and none back. */ only?: P; kind: 'wall' | 'pin' | 'gate' }
+export interface Bump extends Up { x: number; y: number; r: number; tag: 'bump' | 'core'; pic: string; /** Goes round this place, `v` radians a second. */ turn?: { x: number; y: number; r: number; v: number; a: number } }
+export interface Flip extends Up { x: number; y: number; side: -1 | 1; len: number }
+export interface Target extends Up { x1: number; y1: number; x2: number; y2: number; group: number; hp: number; /** Stays up when it is hit. */ stand?: boolean; brick?: boolean; /** Goes to and fro, this far each way. */ move?: { dx: number; dy: number; secs: number } }
 export interface Lamp { x: number; y: number; group: number; text: string; /** All of these lit bring back the kickers and the post. */ guard?: boolean }
-export interface Hole { x: number; y: number; r: number; out: P; /** Comes out of this other hole. */ to?: number; lock?: boolean; /** Turns to and fro around `dir` and shoots. */ gun?: { dir: number; sweep: number }; /** The mouth of this beast. */ beast?: number; tag: 'hole' | 'port' | 'lock' | 'cannon' | 'eat' }
-export interface Rail { at: P[]; tag: 'ramp' | 'up'; /** Where each point is along the way, and how long it is. */ way: number[]; long: number; /** Two that begin at the same place take turns. */ fork?: 0 | 1 }
+export interface Hole extends Up { x: number; y: number; r: number; out: P; /** Comes out of this other hole. */ to?: number; lock?: boolean; /** Turns to and fro around `dir` and shoots. */ gun?: { dir: number; sweep: number }; /** The mouth of this beast. */ beast?: number; tag: 'hole' | 'port' | 'lock' | 'cannon' | 'eat' }
+export interface Rail { at: P[]; tag: 'ramp' | 'up' | 'deck'; /** Where each point is along the way, and how long it is. */ way: number[]; long: number; /** Leads onto the deck. */ deck?: boolean; /** Two that begin at the same place take turns. */ fork?: 0 | 1 }
 export interface Spin { x1: number; y1: number; x2: number; y2: number; tag: 'spin' | 'cross' }
 export interface Magnet { x: number; y: number; r: number; /** When in the turn it begins, from 0 to 1. */ from: number }
 export interface Ring { x: number; y: number; r: number; gaps: number; wide: number }
@@ -16,13 +18,20 @@ export interface Ring { x: number; y: number; r: number; gaps: number; wide: num
 export interface Captive { x: number; y: number; ux: number; uy: number; long: number }
 /** Its mouth is at the bottom, `y`. */
 export interface Beast { x: number; y: number; w: number; h: number }
+/** Paddles that go round: `n` of them, `way` 1 or -1. */
+export interface Arm { x: number; y: number; len: number; n: number; way: 1 | -1 }
+/** A belt in the floor that pushes along (ux, uy), and back. */
+export interface Belt { x: number; y: number; w: number; h: number; ux: number; uy: number }
+/** A wall that comes and goes: shut for the part `shut` of every `secs`. */
+export interface Door { x1: number; y1: number; x2: number; y2: number; secs: number; shut: number; from: number }
+export interface Deck { x0: number; y0: number; x1: number; y1: number }
 export interface Disc { x: number; y: number; r: number }
 /** A light in front of a shot. One is lit at a time, and that shot pays a jackpot. */
 export interface Arrow { x: number; y: number; dir: number; tag: Tag; /** -1: any of these. */ id: number }
 export interface Task { tag: Tag; n: number }
 export interface Table {
   id: TableId; h: number; /** Where a ball waits for the plunger. */ lane: P;
-  walls: Wall[]; lines: { at: P[]; r: number; kind: Wall['kind'] }[]; pins: { x: number; y: number; r: number }[]; bumps: Bump[]; slings: { a: P; b: P; c: P }[]; flips: Flip[]; targets: Target[]; lamps: Lamp[]; holes: Hole[]; rails: Rail[]; spins: Spin[]; magnets: Magnet[]; rings: Ring[]; captives: Captive[]; beasts: Beast[]; discs: Disc[]; arrows: Arrow[];
+  walls: Wall[]; lines: { at: P[]; r: number; kind: Wall['kind']; deck?: boolean }[]; pins: { x: number; y: number; r: number }[]; bumps: Bump[]; slings: { a: P; b: P; c: P }[]; flips: Flip[]; targets: Target[]; lamps: Lamp[]; holes: Hole[]; rails: Rail[]; spins: Spin[]; magnets: Magnet[]; rings: Ring[]; captives: Captive[]; beasts: Beast[]; discs: Disc[]; arrows: Arrow[]; arms: Arm[]; belts: Belt[]; doors: Door[]; decks: Deck[];
   /** Kickers in the outer lanes, posts between the flippers, and where the lights of the tasks are. */ kicks: boolean; posts: P[]; dial: P | null;
   tasks: [Task, Task, Task];
 }
@@ -34,7 +43,7 @@ class Draft {
   t: Table;
   private groups = 0;
   constructor(id: TableId, readonly h: number, tasks: Table['tasks']) {
-    this.t = { id, h, lane: [94.5, h - 16], walls: [], lines: [], pins: [], bumps: [], slings: [], flips: [], targets: [], lamps: [], holes: [], rails: [], spins: [], magnets: [], rings: [], captives: [], beasts: [], discs: [], arrows: [], kicks: false, posts: [], dial: null, tasks };
+    this.t = { id, h, lane: [94.5, h - 16], walls: [], lines: [], pins: [], bumps: [], slings: [], flips: [], targets: [], lamps: [], holes: [], rails: [], spins: [], magnets: [], rings: [], captives: [], beasts: [], discs: [], arrows: [], arms: [], belts: [], doors: [], decks: [], kicks: false, posts: [], dial: null, tasks };
     // Around it: both sides, the arch, the lane, and the flap that keeps balls out of the lane.
     this.wall([[2, h + 6], [2, 40], ...this.bow(50, 40, 48, 38, Math.PI, 2 * Math.PI, 44), [98, h + 6]]);
     this.wall([[EDGE, 34], [EDGE, h + 6]]);
@@ -76,12 +85,25 @@ class Draft {
   mover(x: number, y: number, dx: number, dy = 0, secs = 5, half = 4): this { const up = dy ? half : 0, w = dy ? 0 : half; this.t.targets.push({ x1: x - w, y1: y - up, x2: x + w, y2: y + up, group: this.groups++, hp: 1, stand: true, move: { dx, dy, secs } }); return this; }
   /** A bumper that goes round a place. */
   moon(x: number, y: number, r: number, v: number, a: number, size = 2.8, pic = 'note'): this { this.t.bumps.push({ x: x + r * Math.cos(a), y: y + r * Math.sin(a), r: size, tag: 'bump', pic, turn: { x, y, r, v, a } }); return this; }
+  arm(x: number, y: number, len = 8, way: 1 | -1 = 1, n = 2): this { this.t.arms.push({ x, y, len, n, way }); return this; }
+  belt(x: number, y: number, w: number, h: number, ux: number, uy: number): this { this.t.belts.push({ x, y, w, h, ux, uy }); return this; }
+  door(a: P, b: P, secs = 6, shut = 0.5, from = 0): this { this.t.doors.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], secs, shut, from }); return this; }
+  /** A second floor with two small flippers of its own. What `fill` puts down stands up there. A ball that gets past them falls to the floor below. */
+  deck(x0: number, y0: number, x1: number, y1: number, fill: (d: this) => void): this {
+    const { t } = this, all = [t.walls, t.lines, t.bumps, t.flips, t.targets, t.holes] as Up[][], had = all.map((a) => a.length), m = (x0 + x1) / 2;
+    t.decks.push({ x0, y0, x1, y1 });
+    this.wall([[m - 13, y1 - 6.6], [x0, y1 - 13], [x0, y0 + 4], [x0 + 4, y0], [x1 - 4, y0], [x1, y0 + 4], [x1, y1 - 13], [m + 13, y1 - 6.6]], 0.7);
+    this.flip(m - 12.4, y1 - 5.6, -1, 8.6).flip(m + 12.4, y1 - 5.6, 1, 8.6);
+    fill(this);
+    all.forEach((a, i) => { for (const q of a.slice(had[i])) q.deck = true; });
+    return this;
+  }
   arrow(x: number, y: number, to: P, tag: Tag, id = -1): this { this.t.arrows.push({ x, y, dir: Math.atan2(to[1] - y, to[0] - x), tag, id }); return this; }
   rail(at: P[], tag: Rail['tag'] = 'ramp', fork?: 0 | 1): this {
     // Rounded, so that the ball does not turn on the spot.
     for (let k = 0; k < 3; k++) at = [at[0], ...at.slice(1).flatMap((q, i): P[] => { const p = at[i]; return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; }), at[at.length - 1]];
     const way = [0]; for (let i = 1; i < at.length; i++) way.push(way[i - 1] + Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]));
-    this.t.rails.push({ at, tag, way, long: way[way.length - 1], ...(fork !== undefined && { fork }) });
+    this.t.rails.push({ at, tag, way, long: way[way.length - 1], ...(fork !== undefined && { fork }), ...(tag === 'deck' && { deck: true }) });
     return this;
   }
   /** Two walls that lead into a rail, closed at the back. */
@@ -117,159 +139,173 @@ class Draft {
 }
 
 /** Straight up, and the ways out of the raised tracks: down into the lanes beside the flippers. */
-const UP = -Math.PI / 2, IN: P = [13.8, 164], OUT: P = [79.2, 164];
+const UP = -Math.PI / 2;
+const left = (h: number): P[] => [[6.4, h - 104], [13.8, h - 72], [13.8, h - 50]], right = (h: number): P[] => left(h).map(([x, y]) => [flipped(x), y]);
+const L = left(240), RR = right(240);
 const MAKE: Record<TableId, () => Table> = {
-  // The usual one: three bumpers, three lights on top, a row of targets, a scoop and a lane with a spinner. A beast in the middle.
+  // The usual one: bumpers, three lights on top, targets, a scoop and a lane with a spinner. A beast on the left, a deck on the right.
   home() {
-    const d = new Draft('home', 214, [{ tag: 'bump', n: 12 }, { tag: 'ramp', n: 2 }, { tag: 'eat', n: 3 }]).bottom();
+    const d = new Draft('home', 240, [{ tag: 'bump', n: 20 }, { tag: 'deck', n: 2 }, { tag: 'eat', n: 2 }]).bottom();
     for (const x of [33, 42, 51, 60]) d.wall([[x, 19], [x, 28]]);
     d.lamps('WWW', [[37.5, 24], [46.5, 24], [55.5, 24]]);
-    d.bump(33, 45).bump(60, 45).bump(46.5, 60);
-    d.bank([5, 82], [5, 106], 3);
-    d.hole(11, 60, [70, 30]).wall([[2, 66], [9, 67.5]]);
-    d.wall([[79.5, 58], [79.5, 92]]).spin(80.3, 70, 90.2, 70);
-    d.beast(43, 98);
-    d.bank([24, 92], [30, 88], 1, true);
-    d.captive(20, 128, UP - 0.25);
-    d.mouth(68, 116).rail([[68, 115], [68, 94], [66, 70], [56, 34], [30, 30], [9, 48], [7, 110], [13.8, 142], IN]);
-    d.arrow(43, 112, [43, 98], 'eat').arrow(65, 131, [68, 116], 'ramp').arrow(82, 106, [85, 80], 'spin').arrow(14, 98, [5, 94], 'bank').arrow(26, 140, [20, 128], 'captive');
+    d.bump(33, 44).bump(60, 44).bump(46.5, 60).moon(46.5, 60, 11.6, 1.6, 0, 2.5);
+    d.hole(11, 56, [70, 30]).wall([[2, 62], [9, 63.5]]).door([19, 50], [19, 62], 5, 0.5);
+    d.wall([[79.5, 48], [79.5, 80]]).spin(80.3, 56, 90.2, 56).belt(80.4, 60, 9.8, 22, 0, -1);
+    d.deck(50, 88, 90, 134, (q) => q.bank([56, 92], [68, 92], 3).bump(61, 107, 3.8).bump(77, 105, 3.8).hole(84.5, 96, [-60, 40], { r: 3 }));
+    d.bank([5, 70], [5, 90], 3).beast(30, 98).bank([12, 90], [18, 86], 1, true).bank([41, 86], [47, 90], 1, true);
+    d.wall([[2, 106], [8, 110]]).flip(9.2, 111, -1, 13);
+    d.captive(11, 150, UP + 0.05).arm(18, 32, 7).arm(71, 66, 6, -1).belt(38, 112, 11, 22, 0, 1);
+    d.mouth(58, 156, 10).rail([[58, 155], [58, 136], [47, 108], [48, 80], [66, 80], [74, 94]], 'deck', 0).rail([[58, 155], [58, 136], [47, 108], [50, 40], [34, 28], [9, 44], [6.4, 90], ...L], 'ramp', 1);
+    d.gun(84, 152, UP - 0.5, 0.45);
+    d.arrow(30, 113, [30, 98], 'eat').arrow(57, 170, [58, 156], 'deck').arrow(85, 92, [85, 60], 'spin').arrow(79, 166, [84, 152], 'cannon').arrow(14, 164, [11, 150], 'captive');
     return d.t;
   },
-  // Two raised tracks that cross each other and lead back to the flippers, a fan in the floor and a cannon.
+  // Raised tracks that cross each other, a rack on a second floor, fans in the floor and a cannon.
   servers() {
-    const d = new Draft('servers', 214, [{ tag: 'ramp', n: 3 }, { tag: 'cannon', n: 5 }, { tag: 'target', n: 5 }]).bottom();
-    d.mouth(23, 112).mouth(70, 112);
-    d.rail([[23, 111], [23, 80], [34, 50], [64, 40], [86, 58], [87, 110], [79.2, 142], OUT]);
-    d.rail([[70, 111], [70, 80], [59, 50], [29, 40], [7, 58], [6, 110], [13.8, 142], IN], 'ramp', 0);
-    d.rail([[70, 111], [70, 88], [62, 74], [46.5, 58], [46.5, 22]], 'ramp', 1);
-    d.bump(30, 26, 5, 'video').bump(63, 26, 5, 'video');
-    d.bank([39, 70], [54, 70], 3, true).mover(MID, 46, 20, 0, 6);
-    d.gun(46.5, 92, UP, 0.55).wall([[41.5, 96], [41.5, 90]]).wall([[51.5, 96], [51.5, 90]]);
-    d.disc(MID, 124, 10);
-    d.captive(12, 122, UP + 0.12, 10);
-    d.arrow(26, 126, [23, 112], 'ramp', 0).arrow(67, 126, [70, 112], 'ramp').arrow(MID, 106, [MID, 92], 'cannon').arrow(15, 137, [12, 122], 'captive');
+    const d = new Draft('servers', 240, [{ tag: 'ramp', n: 2 }, { tag: 'cannon', n: 3 }, { tag: 'disc', n: 26 }]).bottom();
+    d.mouth(22, 124).mouth(71, 124);
+    d.rail([[22, 123], [22, 92], [30, 44], [60, 30], [84, 46], [86.6, 90], ...RR]);
+    d.rail([[71, 123], [71, 92], [63, 44], [33, 30], [9, 46], [6.4, 90], ...L], 'ramp', 0);
+    d.rail([[71, 123], [71, 94], [69, 56], [58, 36], [46.5, 38], [46.5, 52]], 'deck', 1);
+    d.deck(27, 42, 66, 90, (q) => q.bank([32, 46], [41, 46], 2).bank([52, 46], [61, 46], 2).bump(36, 62, 3.8, 'video').bump(57, 62, 3.8, 'video'));
+    d.bump(30, 22, 5, 'video').bump(63, 22, 5, 'video').lamps('RACK', [[12, 54], [81, 54], [12, 104], [81, 104]]);
+    d.disc(13, 70, 8).disc(80, 70, 8).disc(MID, 132, 9);
+    d.bank([5, 84], [5, 98], 2, true).bank([88, 84], [88, 98], 2, true);
+    d.gun(MID, 104, UP, 0.62).door([40.5, 112], [52.5, 112], 5, 0.4);
+    d.captive(9.5, 134, UP).captive(83.5, 134, UP).arm(13, 36, 7).arm(80, 36, 7, -1).mover(MID, 32, 9, 0, 5).belt(33, 114, 8, 26, 0, 1).belt(52, 114, 8, 26, 0, 1);
+    d.arrow(25, 137, [22, 124], 'ramp', 0).arrow(68, 137, [71, 124], 'deck').arrow(MID, 120, [MID, 104], 'cannon').arrow(12, 150, [9.5, 134], 'captive').arrow(81, 150, [83.5, 134], 'captive');
     return d.t;
   },
-  // A forest of pins. The ball drips through into five trays, a filter moves below them and a track leads back to the top.
+  // A forest of pins with a paddle in it. The ball drips into five trays, over belts and past filters. Two tracks lead back to the top.
   spam() {
-    const d = new Draft('spam', 214, [{ tag: 'peg', n: 170 }, { tag: 'lanes', n: 2 }, { tag: 'mover', n: 16 }]).bottom();
-    for (let r = 0; r < 7; r++) for (let i = 0; i < 8; i++) {
-      const x = 8 + i * 11 + (r % 2 ? 5.5 : 0), y = 34 + r * 9;
-      if (x > 87 || (Math.abs(x - 22) < 9 && Math.abs(y - 61) < 9) || (Math.abs(x - 71) < 9 && Math.abs(y - 61) < 9) || (Math.abs(x - MID) < 9 && Math.abs(y - 52) < 8)) continue;
-      d.pin(x, y);
-    }
-    d.bump(22, 61, 4.6, 'note').bump(71, 61, 4.6, 'note').bump(46.5, 20, 4.6, 'note').disc(MID, 53, 8);
+    const d = new Draft('spam', 240, [{ tag: 'peg', n: 100 }, { tag: 'lanes', n: 1 }, { tag: 'mover', n: 14 }]).bottom();
+    const free: [number, number, number][] = [[22, 61, 10], [71, 61, 10], [MID, 52, 11], [MID, 82, 11.5], [20, 27, 11], [73, 27, 11]];
+    for (let r = 0; r < 7; r++) for (let i = 0; i < 8; i++) { const x = 8 + i * 11 + (r % 2 ? 5.5 : 0), y = 34 + r * 9; if (x < 87 && !free.some(([a, b, q]) => Math.hypot(x - a, y - b) < q)) d.pin(x, y); }
+    d.bump(22, 61, 4.6, 'note').bump(71, 61, 4.6, 'note').bump(MID, 20, 4.6, 'note').moon(MID, 20, 10, 1.7, 0, 2.4).moon(MID, 20, 10, 1.7, Math.PI, 2.4).disc(MID, 53, 8).arm(MID, 82, 8);
     for (const x of [19.8, 37.6, 55.4, 73.2]) d.wall([[x, 99], [x, 108]]);
-    d.lamps('SPAM!', [[11, 104], [28.7, 104], [46.5, 104], [64.3, 104], [82, 104]]);
-    d.mover(MID, 119, 19, 0, 5, 5);
-    d.mouth(22, 132, 9).rail([[22, 131], [22, 112], [5, 90], [5, 40], [20, 14], [36, 10]]);
-    d.captive(76, 134, UP + 0.2, 10);
-    d.arrow(25, 146, [22, 132], 'ramp').arrow(MID, 132, [MID, 119], 'mover').arrow(71, 147, [76, 134], 'captive');
+    d.lamps('SPAM!', [[11, 104], [28.7, 104], [46.5, 104], [64.3, 104], [82, 104]]).door([20.4, 110], [37, 110], 4, 0.45).door([56, 110], [72.6, 110], 4, 0.45, 0.5);
+    d.belt(3, 111, 87, 5, 1, 0);
+    d.mover(30, 124, 9, 0, 5).mover(63, 124, -9, 0, 3.7).bank([5, 120], [5, 134], 2).bank([88, 120], [88, 134], 2);
+    d.mouth(24, 146, 10).rail([[24, 145], [24, 124], [6, 96], [5.6, 40], [18, 16], [32, 12]]);
+    d.mouth(69, 146, 10).rail([[69, 145], [69, 124], [87, 96], [87.4, 40], [75, 16], [61, 12]]);
+    d.beast(MID, 150, 16, 12).gun(9.5, 150, UP + 0.4, 0.4).captive(83, 152, UP, 10).arm(20, 27, 6.5).arm(73, 27, 6.5, -1);
+    d.arrow(13, 164, [9.5, 150], 'cannon').arrow(MID, 165, [MID, 150], 'eat').arrow(26, 160, [24, 146], 'ramp').arrow(80, 166, [83, 152], 'captive').arrow(66, 160, [69, 146], 'ramp');
     return d.t;
   },
-  // A dome with a core inside, two guards around it and three rows of bricks in front. A cannon under the left lane.
+  // A dome with a core inside, three guards around it and rows of bricks in front. Cannons on both sides, and one track is a back door.
   firewall() {
-    const d = new Draft('firewall', 214, [{ tag: 'brick', n: 12 }, { tag: 'core', n: 2 }, { tag: 'cannon', n: 6 }]).bottom();
+    const d = new Draft('firewall', 240, [{ tag: 'brick', n: 9 }, { tag: 'disc', n: 22 }, { tag: 'cannon', n: 3 }]).bottom();
     d.wall([[13.5, 80], [13.5, 50], ...d.bow(MID, 50, 33, 35, Math.PI, 2 * Math.PI, 30).slice(1), [79.5, 80]]);
     for (const y of [62, 70, 78]) d.bank([14.8, y], [78.2, y], 7);
-    for (const t of d.t.targets) { t.brick = true; t.group = 0; t.hp = 1; }
-    d.bump(MID, 36, 6.4, 'boss', 'core').moon(MID, 36, 15.2, 1.5, 0).moon(MID, 36, 15.2, 1.5, Math.PI);
-    d.spin(2.8, 62, 12.7, 62).spin(80.3, 62, 90.2, 62);
-    d.gun(8.5, 116, UP + 0.75, 0.42);
-    d.beast(MID, 116, 18, 13);
-    d.captive(80, 118, UP + 0.1, 10);
-    d.bank([24, 112], [30, 108], 1, true).bank([63, 108], [69, 112], 1, true);
-    d.arrow(15, 130, [8.5, 116], 'cannon').arrow(MID, 130, [MID, 116], 'eat').arrow(76, 132, [80, 118], 'captive').arrow(8, 92, [8, 62], 'spin', 0).arrow(85, 92, [85, 62], 'spin', 1);
+    for (const t of d.t.targets) { t.brick = true; t.group = 0; }
+    d.bump(MID, 36, 6.4, 'boss', 'core'); for (const a of [0, 2.1, 4.2]) d.moon(MID, 36, 15.2, 1.5, a, 2.6);
+    d.spin(2.8, 58, 12.7, 58).spin(80.3, 58, 90.2, 58).belt(2.8, 62, 9.8, 26, 0, -1).belt(80.4, 62, 9.8, 26, 0, -1);
+    d.lamps('FIRE', [[21, 97], [37, 97], [56, 97], [72, 97]]).mover(MID, 91, 24, 0, 6);
+    d.gun(8.5, 118, UP + 0.75, 0.42).gun(84.5, 118, UP - 0.75, 0.42);
+    d.beast(MID, 124, 18, 13).door([35, 133], [58, 133], 5, 0.4).arm(26, 112, 7).arm(67, 112, 7, -1);
+    d.bank([5, 94], [5, 106], 2).bank([88, 94], [88, 106], 2).bank([24, 128], [30, 124], 1, true).bank([63, 124], [69, 128], 1, true);
+    d.captive(11, 150, UP).captive(82, 150, UP).disc(MID, 149, 9);
+    d.mouth(27, 152).rail([[27, 151], [27, 130], [44, 104], [80, 88], [86.6, 110], ...RR]);
+    d.mouth(66, 152).rail([[66, 151], [66, 130], [80, 100], [87, 56], [78, 20], [60, 12], [54, 22]], 'ramp', 0).rail([[66, 151], [66, 130], [49, 104], [13, 88], [6.4, 110], ...L], 'ramp', 1);
+    d.arrow(MID, 143, [MID, 124], 'eat').arrow(14, 132, [8.5, 118], 'cannon', 0).arrow(79, 132, [84.5, 118], 'cannon', 1).arrow(29, 166, [27, 152], 'ramp', 0).arrow(64, 166, [66, 152], 'ramp');
     return d.t;
   },
-  // Four holes that lead to each other, around a hub. One track in the middle sends balls left and right in turn.
+  // Four holes that lead to each other around a hub with turning aerials. Four tracks cross below it.
   router() {
-    const d = new Draft('router', 214, [{ tag: 'port', n: 7 }, { tag: 'captive', n: 4 }, { tag: 'ramp', n: 11 }]).bottom();
+    const d = new Draft('router', 240, [{ tag: 'port', n: 6 }, { tag: 'captive', n: 3 }, { tag: 'ramp', n: 8 }]).bottom();
     d.hole(15, 44, [70, 40], { to: 3, tag: 'port' }).hole(78, 44, [-70, 40], { to: 2, tag: 'port' }).hole(13, 98, [90, -130], { to: 1, tag: 'port' }).hole(80, 98, [-90, -130], { to: 0, tag: 'port' });
-    d.bump(MID, 62, 7, 'captcha');
-    for (const [x, y, a, b] of [[27, 46, 35, 51], [66, 46, 58, 51], [27, 79, 35, 74], [66, 79, 58, 74]]) d.wall([[x, y], [a, b]], 1.1);
-    d.bump(33, 28, 4.4, 'crumb').bump(60, 28, 4.4, 'crumb');
-    d.bank([5, 62], [5, 80], 2, true).bank([88, 62], [88, 80], 2, true);
-    for (const t of d.t.targets) t.group = 0;
-    d.mouth(MID, 114, 11);
-    d.rail([[MID, 113], [MID, 94], [36, 84], [20, 90], [6, 112], [13.8, 142], IN], 'ramp', 0);
-    d.rail([[MID, 113], [MID, 94], [57, 84], [73, 90], [87, 112], [79.2, 142], OUT], 'ramp', 1);
-    d.captive(25, 122, UP - 0.35).captive(68, 122, UP + 0.35);
-    d.mover(MID, 88, 14, 0, 4.5);
-    d.arrow(MID, 128, [MID, 114], 'ramp').arrow(30, 135, [25, 122], 'captive', 0).arrow(63, 135, [68, 122], 'captive', 1).arrow(18, 111, [13, 98], 'port', 2).arrow(75, 111, [80, 98], 'port', 3);
+    d.bump(MID, 62, 5.6, 'captcha').arm(MID, 62, 12, 1, 2);
+    for (const [x, y, a, b] of [[24, 42, 31, 47], [69, 42, 62, 47], [24, 83, 31, 78], [69, 83, 62, 78]]) d.wall([[x, y], [a, b]], 1.1);
+    d.bump(31, 26, 4.4, 'crumb').bump(62, 26, 4.4, 'crumb').moon(31, 26, 9, 1.8, 0, 2.3).moon(62, 26, 9, -1.8, 1, 2.3).gun(MID, 18, -UP, 1);
+    d.bank([5, 62], [5, 80], 2, true).bank([88, 62], [88, 80], 2, true); for (const t of d.t.targets) t.group = 0;
+    d.disc(16, 71, 7.5).disc(77, 71, 7.5).lamps('LINK', [[28, 100], [65, 100], [12, 28], [81, 28]]);
+    d.door([7, 107], [19, 107], 5, 0.4).door([74, 107], [86, 107], 5, 0.4, 0.5).mover(MID, 92, 14, 0, 4.5).belt(30, 104, 33, 6, 1, 0);
+    d.mouth(MID, 126, 11).rail([[MID, 125], [MID, 106], [36, 94], [18, 96], [6.4, 118], ...L], 'ramp', 0).rail([[MID, 125], [MID, 106], [57, 94], [75, 96], [86.6, 118], ...RR], 'ramp', 1);
+    d.mouth(25, 146).rail([[25, 145], [25, 126], [34, 112], [62, 110], [86.6, 124], ...RR]).mouth(68, 146).rail([[68, 145], [68, 126], [59, 112], [31, 110], [6.4, 124], ...L]);
+    d.captive(10, 134, UP).captive(83, 134, UP).arm(MID, 34, 6).belt(37, 134, 19, 14, 0, -1);
+    d.arrow(MID, 144, [MID, 126], 'ramp').arrow(26, 161, [25, 146], 'ramp', 2).arrow(67, 161, [68, 146], 'ramp', 3).arrow(12, 150, [10, 134], 'captive', 0).arrow(81, 150, [83, 134], 'captive', 1);
     return d.t;
   },
-  // Two narrow tables side by side, with a door between them and a track over the wall. Each has its own pair of flippers.
+  // Two narrow tables side by side with a floating window over the wall between them. Doors, holes and tracks lead across.
   split() {
-    const d = new Draft('split', 214, [{ tag: 'cross', n: 3 }, { tag: 'mover', n: 6 }, { tag: 'disc', n: 30 }]);
-    d.wall([[MID, 40], [MID, 84]], 1.1).wall([[MID, 100], [MID, 220]], 1.1).spin(MID, 85, MID, 99, 'cross');
+    const d = new Draft('split', 240, [{ tag: 'cross', n: 2 }, { tag: 'mover', n: 5 }, { tag: 'disc', n: 20 }]);
+    d.wall([[MID, 62], [MID, 98]], 1.1).wall([[MID, 114], [MID, 130]], 1.1).wall([[MID, 144], [MID, 246]], 1.1).spin(MID, 99, MID, 113, 'cross').door([MID, 131], [MID, 143], 6, 0.6);
     for (const [a, b] of [[2, MID], [MID, EDGE]]) {
-      d.flip(a + 6.9, 190, -1, 12).flip(b - 6.9, 190, 1, 12);
-      d.wall([[a, 184.5], [a + 6, 188.4]]).wall([[b, 184.5], [b - 6, 188.4]]);
-      d.t.posts.push([(a + b) / 2, 198.5]);
+      d.flip(a + 6.9, 216, -1, 12).flip(b - 6.9, 216, 1, 12);
+      d.wall([[a, 210.5], [a + 6, 214.4]]).wall([[b, 210.5], [b - 6, 214.4]]);
+      d.t.posts.push([(a + b) / 2, 224.5]);
     }
-    d.beast(25, 66).bank([5, 78], [5, 102], 3).disc(24, 122, 9).pin(10, 146, 1.6).pin(38, 146, 1.6).bank([19, 90], [30, 90], 2, true);
-    d.bump(62, 44, 4.6, 'cookie').bump(77, 52, 4.6, 'cookie').bump(64, 62, 4.6, 'cookie').gun(84, 84, Math.PI + 0.55, 0.5).wall([[EDGE, 90], [82, 91.5]]).mover(68, 104, 11, 0, 4).pin(84, 146, 1.6);
-    d.mouth(56, 134, 11, 11).rail([[56, 133], [56, 112], [50, 88], [40, 60], [26, 30], [14, 40]]);
-    d.captive(78, 132, UP + 0.15, 10);
-    d.lamps('AB', [[24, 28], [69, 28]]).lamps('BACK', [[14, 160], [34, 160], [59, 160], [79, 160]]);
+    d.deck(27, 14, 66, 56, (q) => q.bank([33, 18], [60, 18], 4).bump(38, 33, 3.8, 'cookie').bump(55, 33, 3.8, 'cookie'));
+    d.hole(9, 50, [70, -40], { to: 1, tag: 'port' }).hole(84, 50, [-70, -40], { to: 0, tag: 'port' });
+    d.beast(24, 84).bank([5, 92], [5, 112], 3).bank([16, 106], [32, 106], 3, true).disc(24, 122, 8).belt(3, 116, 9, 24, 0, -1).arm(39, 74, 5.5).captive(9, 178, UP, 10);
+    d.mouth(36, 150, 10, 11).rail([[36, 149], [36, 128], [44, 100], [60, 62], [78, 58], [84, 70]]);
+    d.bump(57, 72, 4.4, 'cookie').bump(80, 76, 4.4, 'cookie').bump(68, 88, 4.4, 'cookie').moon(68, 88, 9.6, 2, 0, 2.3, 'crumb').gun(84, 104, Math.PI + 0.55, 0.5).wall([[EDGE, 110], [82, 111.5]]).mover(65, 118, 9, 0, 4).disc(71, 134, 8).belt(82, 114, 8.5, 26, 0, -1).captive(82, 166, UP, 10).arm(56.5, 102, 6, -1);
+    d.mouth(56, 158, 10, 11).rail([[56, 157], [56, 134], [50, 104], [68, 58], [68, 16], [54, 8], [46.5, 26]], 'deck');
+    d.lamps('AB', [[14, 32], [79, 32]]).lamps('BACK', [[14, 190], [34, 190], [59, 190], [79, 190]]);
     for (const l of d.t.lamps.slice(-4)) l.guard = true;
-    d.arrow(25, 80, [25, 66], 'eat').arrow(38, 110, [MID, 92], 'cross').arrow(59, 147, [56, 134], 'ramp').arrow(74, 145, [78, 132], 'captive').arrow(76, 94, [84, 84], 'cannon');
+    d.arrow(24, 98, [24, 84], 'eat').arrow(38, 164, [36, 150], 'ramp').arrow(58, 172, [56, 158], 'deck').arrow(79, 181, [82, 166], 'captive', 1).arrow(74, 104, [84, 104], 'cannon').arrow(40, 118, [MID, 106], 'cross');
     return d.t;
   },
-  // A ring that turns, with two doors. The core is inside, and two dots go round it.
+  // Two rings that turn, each with two doors and something inside. Three dots go round the core.
   loading() {
-    const d = new Draft('loading', 214, [{ tag: 'core', n: 4 }, { tag: 'disc', n: 24 }, { tag: 'ramp', n: 2 }]).bottom();
-    d.t.rings.push({ x: MID, y: 60, r: 21, gaps: 2, wide: 1.0 });
-    d.bump(MID, 60, 4.6, 'timer', 'core').moon(MID, 60, 12.4, -1.8, 0, 2.6, 'crumb').moon(MID, 60, 12.4, -1.8, Math.PI, 2.6, 'crumb');
-    d.wall([[13, 48], [13, 72]]).wall([[80, 48], [80, 72]]).spin(2.8, 60, 12.2, 60).spin(80.8, 60, 90.2, 60);
-    d.bank([5, 84], [5, 104], 2).bank([88, 84], [88, 104], 2);
-    for (const t of d.t.targets) t.group = 0;
-    d.lamps('GO', [[36, 20], [57, 20]]).wall([[MID, 15], [MID, 26]]);
-    d.disc(24, 100, 9).disc(69, 98, 9);
-    d.captive(29, 128, UP - 0.15, 10);
-    d.gun(11, 122, UP + 0.5, 0.35);
-    d.mouth(69, 124, 10, 13).rail([[69, 123], [69, 106], [86, 80], [86, 40], [64, 10], [30, 10], [7, 40], [6, 110], [13.8, 142], IN]);
-    d.arrow(MID, 104, [MID, 82], 'core').arrow(33, 141, [29, 128], 'captive').arrow(16, 136, [11, 122], 'cannon').arrow(66, 138, [69, 124], 'ramp').arrow(8, 78, [8, 60], 'spin', 0).arrow(85, 78, [85, 60], 'spin', 1);
+    const d = new Draft('loading', 240, [{ tag: 'core', n: 14 }, { tag: 'disc', n: 20 }, { tag: 'ramp', n: 2 }]).bottom();
+    d.t.rings.push({ x: MID, y: 60, r: 21, gaps: 2, wide: 1.0 }, { x: MID, y: 119, r: 12.5, gaps: 2, wide: 1.3 });
+    d.bump(MID, 60, 4.6, 'timer', 'core').bump(MID, 119, 3.6, 'timer', 'core'); for (const a of [0, 2.1, 4.2]) d.moon(MID, 60, 12.4, -1.8, a, 2.4, 'crumb');
+    d.wall([[13, 48], [13, 74]]).wall([[80, 48], [80, 74]]).spin(2.8, 54, 12.2, 54).spin(80.8, 54, 90.2, 54).belt(2.8, 58, 9.4, 20, 0, -1).belt(80.8, 58, 9.4, 20, 0, -1);
+    d.door([3, 80], [12.4, 80], 5, 0.4).door([80.6, 80], [90, 80], 5, 0.4, 0.5);
+    d.bank([5, 86], [5, 104], 2).bank([88, 86], [88, 104], 2); for (const t of d.t.targets) t.group = 0;
+    d.lamps('GO', [[36, 20], [57, 20]]).wall([[MID, 15], [MID, 26]]).mover(MID, 95, 14, 0, 4.4);
+    d.disc(21, 98, 8).disc(72, 98, 8).gun(9.5, 122, UP + 0.6, 0.4).gun(83.5, 122, UP - 0.6, 0.4).captive(11, 152, UP).captive(82, 152, UP);
+    d.mouth(27, 148).rail([[27, 147], [27, 126], [10, 104], [6, 44], [28, 9], [64, 9], [87, 44], [86.6, 100], ...RR]);
+    d.mouth(66, 148).rail([[66, 147], [66, 126], [83, 104], [87, 44], [65, 9], [29, 9], [6, 44], [6.4, 100], ...L], 'ramp', 0).rail([[66, 147], [66, 126], [80, 92], [76, 50], [62, 38], [52, 46]], 'ramp', 1);
+    d.arm(20, 32, 7).arm(73, 32, 7, -1);
+    d.arrow(MID, 138, [MID, 119], 'core').arrow(16, 136, [9.5, 122], 'cannon', 0).arrow(77, 136, [83.5, 122], 'cannon', 1).arrow(36, 106, [30, 80], 'disc').arrow(8, 98, [8, 60], 'spin', 0).arrow(85, 98, [85, 60], 'spin', 1);
     return d.t;
   },
-  // Three floors, almost twice as long as the others. Lifts lead up, the lowest one to either floor. Falling leads down.
+  // Three floors and a pinned window over the lowest one. Lifts lead up, holes lead across, falling leads down.
   scroll() {
-    const d = new Draft('scroll', 364, [{ tag: 'up', n: 1 }, { tag: 'bump', n: 65 }, { tag: 'eat', n: 4 }]).bottom().floor(120).floor(222);
+    const h = 400, d = new Draft('scroll', h, [{ tag: 'deck', n: 2 }, { tag: 'bump', n: 75 }, { tag: 'eat', n: 3 }]).bottom().floor(122).floor(232);
     d.wall([[33, 18], [33, 27]]).wall([[60, 18], [60, 27]]).lamps('TOP', [[25, 24], [MID, 24], [68, 24]]);
-    d.bump(28, 46).bump(65, 46).bump(MID, 62, 5.4, 'banner').moon(MID, 62, 15, 1.4, 0).bank([5, 66], [5, 90], 3);
-    d.bank([5, 146], [5, 164], 2).gun(8.5, 186, UP + 0.45, 0.4).mover(44, 142, 18, 0, 5).beast(43, 176).pin(62, 160, 1.6);
-    d.bump(30, 250, 5, 'crumb').bump(56, 246, 5, 'note').disc(44, 272, 10).captive(20, 290, UP - 0.15).bank([5, 252], [5, 268], 2);
-    d.mouth(78, 286, 10).rail([[78, 285], [78, 254], [84, 226], [84, 194], [72, 172]], 'up', 0).rail([[78, 285], [78, 254], [85, 226], [86, 150], [86, 70], [74, 36], [58, 34]], 'up', 1);
-    d.mouth(79, 176, 10).rail([[79, 175], [79, 150], [84, 120], [84, 96], [70, 78]], 'up');
-    d.arrow(74, 299, [78, 286], 'up').arrow(25, 303, [20, 290], 'captive').arrow(43, 190, [43, 176], 'eat').arrow(74, 189, [79, 176], 'up', 2).arrow(15, 198, [8.5, 186], 'cannon');
+    d.bump(26, 44).bump(67, 44).bump(MID, 60, 5.4, 'banner'); for (const a of [0, 2.1, 4.2]) d.moon(MID, 60, 14, 1.4, a, 2.5);
+    d.bank([5, 62], [5, 82], 3).arm(30, 90, 7).arm(58, 94, 7, -1).hole(9, 48, [60, 30], { to: 1, tag: 'port' }).belt(3, 84, 9, 20, 0, -1);
+    d.bank([5, 148], [5, 166], 2).gun(8.5, 192, UP + 0.45, 0.4).mover(42, 144, 18, 0, 5).beast(38, 180).arm(61, 162, 7).captive(60, 206, UP, 10).disc(22, 196, 7).door([73, 192], [85, 192], 5, 0.35);
+    d.lamps('NEXT', [[14, 132], [32, 132], [54, 132], [72, 132]]).bump(20, 164, 4.6, 'note').bump(74, 152, 4, 'note');
+    d.hole(84, 252, [-60, 20], { to: 0, tag: 'port' }).bump(66, 250, 5, 'note').disc(60, 270, 8.5).mover(62, 288, 12, 0, 4.5).bank([88, 264], [88, 282], 2);
+    d.deck(4, 252, 44, 300, (q) => q.bank([10, 256], [30, 256], 3).bump(16, 274, 3.8, 'crumb').bump(33, 272, 3.8, 'crumb'));
+    d.mouth(30, 322).rail([[30, 321], [30, 304], [49, 284], [50, 254], [40, 244], [36, 260]], 'deck');
+    d.mouth(76, 322, 10).rail([[76, 321], [76, 290], [84, 240], [84, 202], [72, 178]], 'up', 0).rail([[76, 321], [76, 290], [85, 240], [86.4, 150], [86.4, 70], [74, 36], [58, 34]], 'up', 1);
+    d.mouth(79, 182, 10).rail([[79, 181], [79, 154], [84, 122], [84, 96], [71, 78]], 'up');
+    d.gun(9.5, 316, UP + 0.5, 0.4).captive(MID + 6, 326, UP, 10).arm(52, 302, 7).belt(82, 288, 8.5, 26, 0, -1);
+    d.arrow(74, 336, [76, 322], 'up').arrow(32, 337, [30, 322], 'deck').arrow(38, 194, [38, 180], 'eat').arrow(73, 200, [79, 182], 'up', 3).arrow(15, 204, [8.5, 192], 'cannon', 1).arrow(14, 330, [9.5, 316], 'cannon');
     return d.t;
   },
-  // Magnets under the floor take turns and bend the way of the ball, plates throw it about.
+  // Magnets under the floor take turns and bend the way of the ball. In the middle hangs a deck, below it paddles.
   feed() {
-    const d = new Draft('feed', 214, [{ tag: 'magnet', n: 24 }, { tag: 'lanes', n: 3 }, { tag: 'ramp', n: 2 }]).bottom();
-    d.magnet(24, 52, 19, 0).magnet(69, 52, 19, 1 / 3).magnet(MID, 86, 19, 2 / 3);
-    d.lamps('LIKES', [[24, 38], [69, 38], [12, 78], [81, 78], [MID, 102]]);
-    d.hole(MID, 30, [0, 70]).wall([...d.bow(MID, 30, 8, 8, Math.PI, 2 * Math.PI, 12)]);
-    d.pin(24, 52, 1.4).pin(69, 52, 1.4).moon(24, 52, 10, 1.7, 0, 2.6, 'crumb').moon(69, 52, 10, -1.7, 1, 2.6, 'crumb');
-    d.disc(MID, 62, 8).pin(33, 72, 1.4).pin(60, 72, 1.4);
-    d.bump(8.5, 98, 4, 'crumb').bump(84.5, 98, 4, 'crumb');
-    d.mouth(22, 122).rail([[22, 121], [22, 96], [30, 70], [44, 44], [70, 34], [86, 52], [87, 110], [79.2, 142], OUT]);
-    d.mover(MID, 116, 13, 0, 4);
-    d.gun(80, 120, UP - 0.5, 0.45);
-    d.arrow(25, 136, [22, 122], 'ramp').arrow(MID, 129, [MID, 116], 'mover').arrow(73, 133, [80, 120], 'cannon').arrow(MID, 48, [MID, 30], 'hole', 0);
+    const d = new Draft('feed', 240, [{ tag: 'magnet', n: 26 }, { tag: 'lanes', n: 2 }, { tag: 'ramp', n: 2 }]).bottom();
+    d.magnet(24, 50, 19, 0).magnet(69, 50, 19, 1 / 3).magnet(MID, 82, 19, 2 / 3);
+    d.lamps('LIKES', [[24, 34], [69, 34], [12, 78], [81, 78], [MID, 95]]);
+    d.hole(MID, 28, [0, 70]).wall([...d.bow(MID, 28, 8, 8, Math.PI, 2 * Math.PI, 12)]).door([39, 36], [54, 36], 5, 0.4);
+    for (const [x, v] of [[24, 1.7], [69, -1.7]]) d.pin(x, 50, 1.4).moon(x, 50, 10, v, 0, 2.5, 'crumb').moon(x, 50, 10, v, Math.PI, 2.5, 'crumb');
+    d.disc(MID, 60, 8).bump(8.5, 98, 4, 'crumb').bump(84.5, 98, 4, 'crumb').belt(3, 58, 7, 26, 0, -1).belt(83, 58, 7, 26, 0, -1);
+    d.deck(27, 100, 66, 144, (q) => q.bank([33, 104], [42, 104], 2).bank([51, 104], [60, 104], 2).bump(37, 119, 3.8, 'note').bump(56, 119, 3.8, 'note'));
+    d.mouth(19.5, 132, 11).rail([[19.5, 131], [19.5, 104], [28, 74], [44, 42], [70, 32], [85, 50], [86.6, 100], ...RR]);
+    d.mouth(73.5, 132, 11).rail([[73.5, 131], [73.5, 104], [65, 74], [49, 42], [23, 32], [8, 50], [6.4, 100], ...L], 'ramp', 0).rail([[73.5, 131], [73.5, 110], [68, 92], [54, 90], [46.5, 108]], 'deck', 1);
+    d.gun(8.5, 122, UP + 0.4, 0.4).gun(84.5, 122, UP - 0.4, 0.4).captive(9.5, 156, UP).captive(83.5, 156, UP).arm(31, 77, 6).arm(62, 77, 6, -1);
+    d.arrow(24, 146, [19.5, 132], 'ramp', 0).arrow(69, 146, [73.5, 132], 'deck').arrow(MID, 48, [MID, 28], 'hole', 0).arrow(12, 137, [8.5, 122], 'cannon', 1).arrow(81, 137, [84.5, 122], 'cannon', 2);
     return d.t;
   },
-  // Many bumpers, two more flippers half way up, and a room that keeps two balls and lets three out.
+  // Many bumpers, two more flippers half way up, a deck below them, and a room that keeps two balls and lets three out.
   chat() {
-    const d = new Draft('chat', 214, [{ tag: 'bump', n: 60 }, { tag: 'lock', n: 2 }, { tag: 'eat', n: 2 }]).bottom();
+    const d = new Draft('chat', 240, [{ tag: 'bump', n: 70 }, { tag: 'lock', n: 2 }, { tag: 'deck', n: 2 }]).bottom();
     for (const [x, y] of [[32, 34], [MID, 30], [61, 34], [25, 48], [MID, 46], [68, 48], [36, 60], [57, 60]]) d.bump(x, y, 4.3, 'note');
-    d.wall([[2, 90], [9, 94]]).wall([[EDGE, 90], [84, 94]]).flip(10.4, 95, -1, 13).flip(82.6, 95, 1, 13);
-    d.hole(MID, 84, [40, 90], { lock: true, tag: 'lock' }).wall([[41, 88], [41, 78], [52, 78], [52, 88]]);
-    d.mouth(66, 82, 8, 11).rail([[66, 81], [66, 60], [74, 22], [46, 10], [18, 22], [6, 60], [6, 112], [13.8, 142], IN]);
-    d.bank([5, 58], [5, 76], 2);
-    d.beast(21, 126, 18, 14).captive(74, 130, UP + 0.2, 10).disc(MID, 114, 9);
-    d.arrow(26, 139, [21, 126], 'eat').arrow(70, 143, [74, 130], 'captive').arrow(64, 104, [66, 82], 'ramp').arrow(MID, 98, [MID, 84], 'lock');
+    d.moon(MID, 46, 9.2, 1.9, 0, 2.2, 'crumb').moon(MID, 46, 9.2, 1.9, Math.PI, 2.2, 'crumb').lamps('CHAT', [[16, 26], [77, 26], [11, 88], [82, 88]]);
+    d.wall([[2, 92], [9, 96]]).wall([[EDGE, 92], [84, 96]]).flip(10.4, 97, -1, 13).flip(82.6, 97, 1, 13);
+    d.hole(MID, 84, [40, 90], { lock: true, tag: 'lock' }).wall([[41, 88], [41, 78], [52, 78], [52, 88]]).door([41, 91], [52, 91], 5, 0.35).mover(MID, 72, 13, 0, 4);
+    d.hole(10, 44, [70, 20], { to: 2, tag: 'port' }).hole(84, 74, [-70, 20], { to: 1, tag: 'port' }).bank([5, 58], [5, 76], 2);
+    d.mouth(66, 86, 8, 11).rail([[66, 85], [66, 62], [74, 24], [MID, 9], [18, 22], [6, 60], [6.4, 110], ...L], 'ramp', 0).rail([[66, 85], [66, 66], [80, 56], [86, 84], [76, 106], [58, 100], [MID, 116]], 'deck', 1);
+    d.deck(27, 108, 66, 152, (q) => q.bank([33, 112], [60, 112], 4).bump(37, 127, 3.8, 'note').bump(56, 127, 3.8, 'note'));
+    d.beast(16, 134, 17, 13).belt(80, 104, 10, 26, 0, -1).belt(3, 104, 9, 14, 0, -1).disc(76, 142, 7.5).gun(9.5, 156, UP + 0.4, 0.4).captive(83.5, 162, UP, 10).arm(73, 122, 6);
+    d.arrow(20, 148, [16, 134], 'eat').arrow(80, 176, [83.5, 162], 'captive').arrow(68, 101, [66, 86], 'ramp').arrow(MID, 101, [MID, 84], 'lock').arrow(13, 170, [9.5, 156], 'cannon');
     return d.t;
   },
 };

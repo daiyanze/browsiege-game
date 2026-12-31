@@ -21,7 +21,7 @@ export class Bot {
       const n = f.side < 0 ? 0 : 1;
       if (this.up[n] > 0 || this.blind[n] > 0) continue;
       for (const b of s.balls) {
-        if (b.hole >= 0 || b.rail >= 0 || b.x > 91) continue;
+        if (b.deck !== !!f.deck || b.hole >= 0 || b.rail >= 0 || b.x > 91) continue;
         const ahead = 0.045, x = (b.x + b.vx * ahead - f.x) * -f.side, y = b.y + b.vy * ahead - f.y + rng.range(-1, 1) * skill.off, line = x * Math.tan(s.angle[k]);
         // Along the flipper, from where it is worth it to a little beyond its end.
         if (x < f.len * skill.aim || x > f.len + 1.5 || y > line + 2 || y < line - 6.5 || b.vy < -30) continue;
