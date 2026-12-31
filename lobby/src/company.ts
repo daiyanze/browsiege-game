@@ -1,7 +1,7 @@
 // Everybody who walks through the same hall. One opens a room and has its code, the others type it. Everyone says who
 // they are and where they walk; nobody decides anything for others, so there are no rules to keep in step here.
 import { CAST, GAMES } from 'virtual:cast';
-import { LanError, Room, meet, meetTabs, type Seat, type Why } from '@syndroo/engine/lan';
+import { LanError, Room, meet, meetTabs, type Seat, type Why } from 'syndroo/lan';
 import { LASTING, outfit, wearOf, type Tool } from './goods';
 import { TINTS } from './hall/hall';
 import type { Outfit } from './wear/dress';
