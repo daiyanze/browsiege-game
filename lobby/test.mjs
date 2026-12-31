@@ -487,6 +487,13 @@ if (part('walk')) {
   const at = (page, id) => page.waitForFunction((i) => window.__hall.here?.id === i, id, { timeout: 20000 });
   /** Until the camera rests, or what one touches is not there any more. */
   const still = (page) => page.evaluate(async () => { let was = ''; for (let n = 0; n < 60; n++) { const now = String(window.__hall.spot(30, 30)?.map(Math.round)); if (now === was) return; was = now; for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); } });
+  /** Whether this turns a page of the shop, with nothing going up or down. */
+  const leafs = async (page, act) => {
+    await page.waitForTimeout(400);
+    const look = page.evaluate(async () => { const tops = () => [...document.querySelectorAll('#shopList > *')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().top)), at = () => [...document.querySelectorAll('#shop .dots i')].findIndex((e) => e.className === 'at'), was = new Set(tops()), from = at(), odd = new Set(); window.looks = true; for (const end = performance.now() + 600; performance.now() < end;) { for (const y of tops()) if (!was.has(y)) odd.add(y); await new Promise(requestAnimationFrame); } return { from, to: at(), odd: [...odd] }; });
+    // A key can be faster than the question.
+    await page.waitForFunction(() => window.looks); await act(); const r = await look; await page.evaluate(() => { window.looks = false; }); return { ok: r.to === r.from + 1 && !r.odd.length, why: JSON.stringify(r) };
+  };
   /** Where to touch to go there. */
   const point = async (page, id) => { await still(page); return page.evaluate((i) => { const h = window.__hall; for (let y = 90; y < innerHeight - 150; y += 12) for (let x = 20; x < innerWidth - 20; x += 12) { const u = h.under(x, y); if (u?.place?.id === i && document.elementFromPoint(x, y).id === 'ways') return [x, y]; } return null; }, id); };
   walks.push(async () => { // A game has the machine to itself.
@@ -610,6 +617,7 @@ if (part('walk')) {
     await page.keyboard.press('Enter'); const at = await focus(page), had = await coins(page); await page.keyboard.press('Enter');
     check('shop: the first press only looks, the second buys', at === 'shopBuy' && had === 5100 && (await goods(page)).bag.board === 1 && (await goods(page)).held === 'board' && await coins(page) === 5040, `${at} ${await coins(page)}`);
     const aisle = () => page.locator('#aisles [aria-pressed=true]').innerText(), first = await aisle(); await page.keyboard.press('e'); check('keyboard: E turns to the clothes', await aisle() !== first);
+    const x = await leafs(page, () => page.keyboard.press('x')); check('keyboard: X slides to the next page, to the side only', x.ok, x.why);
     await page.keyboard.press('Escape'); check('keyboard: Escape leaves the shop', await shows(page, '#shop', 'hidden'));
     // Through a game and back.
     await page.evaluate(() => { location.hash = 'escape'; }); await inGame(page, 'escape');
@@ -643,7 +651,8 @@ if (part('walk')) {
     check(`${kind}: and turns`, (await goods(page)).bag.confetti === 2, JSON.stringify(await goods(page)));
     await pad.press(no); await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await pad.press(yes);
     check(`${kind}: the gift shop opens`, await shows(page, '#shop'));
-    const aisle = () => page.locator('#aisles [aria-pressed=true]').innerText(), first = await aisle(); await pad.press('r1'); const second = await aisle(); await pad.press('l1');
+    const aisle = () => page.locator('#aisles [aria-pressed=true]').innerText(), first = await aisle(); await pad.press('r1'); const second = await aisle(), x = await leafs(page, () => pad.press('r2')); await pad.press('l1');
+    check(`${kind}: and the triggers turn the pages, to the side only`, x.ok, x.why);
     check(`${kind}: the shoulders turn to the clothes and back`, first !== second && await aisle() === first, second);
     await page.evaluate(() => { const e = document.querySelector('#shopList [data-id=soap]'); for (let n = 0; n < 9 && e.hidden; n++) document.querySelector('#shop .more').click(); e.focus(); }); const paid = await coins(page); await pad.press(yes, yes, no);
     check(`${kind}: and one buys`, (await goods(page)).bag.soap === 2 && await coins(page) < paid && await page.locator('#shop').isHidden(), JSON.stringify(await goods(page)));
@@ -671,6 +680,16 @@ if (part('walk')) {
     await page.tap('#fitDo'); check('phone: and taken off', !(await goods(page)).on.coat);
     await page.tap('#shut');
     await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await page.tap('#play');
+    // From the first page of the clothes to the last and back, with a finger: everything slides to the side only.
+    const cdp = await page.context().newCDPSession(page), wipe = async (from, to) => { for (const [type, x] of [['touchStart', from], ['touchMove', (from + to) / 2], ['touchMove', to]]) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: 330 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    // On a busy machine the finger takes its time: until the page is another one, and the slide is over.
+    const seen = (turns = false) => page.evaluate(async (turns) => { const all = new Set(), at = () => [...document.querySelectorAll('#shop .dots i')].findIndex((e) => e.className === 'at'), was = at(); let end = performance.now() + (turns ? 5000 : 450), gone = !turns; for (; performance.now() < end;) { if (!gone && at() !== was) { gone = true; end = performance.now() + 450; } for (const e of document.querySelectorAll('#shopList > *')) if (e.getClientRects().length) all.add(Math.round(e.getBoundingClientRect().top)); await new Promise(requestAnimationFrame); } return { tops: [...all].sort((a, b) => a - b).join(), at: at(), of: document.querySelectorAll('#shop .dots i').length }; }, turns);
+    await page.tap('#aisles > :nth-child(2)'); const first = await seen(), all = [];
+    for (let n = 1; n < first.of; n++) { const s = seen(true); await page.waitForTimeout(60); await wipe(300, 80); all.push(await s); }
+    check('phone: a wipe turns the pages of the shop, and nothing moves up or down', first.of > 2 && all.at(-1).at === first.of - 1 && all.every((s) => s.tops === first.tops), JSON.stringify([first, ...all]));
+    const last = seen(true); await page.waitForTimeout(60); await wipe(80, 300); check('phone: and back', (await last).at === first.of - 2);
+    check('phone: the dots are below, as at the mirror', await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect(); return y('#shopList').bottom <= y('#shop .dots').top && y('#shop .dots').bottom <= y('#shop .told').top; }));
+    await page.tap('#aisles > :nth-child(1)'); await page.waitForTimeout(350);
     await page.tap('#shopList [data-id=confetti]'); const now = await coins(page); await page.tap('#shopBuy');
     check('phone: in the shop a tap looks and the button buys', now === 6400 && await coins(page) < now && (await goods(page)).bag.confetti === 1, JSON.stringify(await goods(page)));
     await page.tap('#shopShut');

@@ -86,7 +86,7 @@ h1{font-size:clamp(64px,10vw,140px);color:var(--cream);text-shadow:0 .055em 0 #9
 #play{flex:none;min-height:60px;min-width:112px;padding:0 18px;font-size:20px;display:flex;align-items:center;justify-content:center;gap:10px}
 
 .pages{flex:1;min-height:0;display:flex;align-items:center;gap:10px}
-.tiles{flex:1;min-width:0;height:100%;display:grid;grid-template-columns:repeat(var(--n),var(--w));grid-auto-rows:var(--h);gap:var(--gap);align-content:center;justify-content:center;touch-action:none}
+.tiles{flex:1;min-width:0;height:100%;display:grid;grid-template-columns:repeat(var(--n),var(--w));grid-template-rows:var(--rows,none);grid-auto-rows:var(--h);gap:var(--gap);align-content:center;justify-content:center;touch-action:none}
 
 label.plate{display:grid;place-items:center;min-height:44px;cursor:pointer}label input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
 
@@ -247,7 +247,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 .does button>span{display:flex;align-items:center;gap:6px}.does button b{font:inherit}.does button.off{opacity:.45}
 .told{min-width:0;padding:4px 0}.told b{display:block;font-size:26px;color:var(--gold);overflow-wrap:anywhere}.told span{display:block;font-size:14px;margin-top:2px;color:#e3c9b4;text-wrap:pretty}
 .finger :is(.aside,.key,#clock,.turns,.leaf button){display:none}
-.finger .deck{display:flex;flex-wrap:wrap;gap:8px;border:0}.finger .does{display:contents}.finger .leaf{order:-1;flex:0 0 100%}.finger .leaf:has(.dots:empty){display:none}.finger .told{flex:1;order:1}
+.finger .deck{display:flex;flex-wrap:wrap;gap:8px;border:0}.finger .does{display:contents}.finger .leaf{order:-1;flex:0 0 100%}.finger .leaf:has(.dots:empty){display:none}.finger #shop .leaf{display:flex}.finger .told{flex:1;order:1}
 .finger .does button{order:2;background:var(--plum);padding:0 14px;box-shadow:0 4px 0 #0006;min-width:44px;justify-content:center}.finger .does button:is(#trade,#fitDo,#planGo,#spin,#shopBuy,#factGo,#again,#anew){background:var(--gold);color:var(--dark)}
 .finger .does .no{order:0;width:46px;padding:0;margin-right:auto}.finger .deck:has(.told) .no{margin:0}.finger .no span{display:none}.finger .no svg{display:block}
 #title .deck{position:absolute;left:calc(var(--side) + var(--l));right:calc(var(--side) + var(--r));bottom:calc(6px + var(--b));border:0}.finger #title .deck{display:none}
@@ -274,7 +274,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #boardNone{align-self:center}
 
 /* Pages slide. Those that go keep the place where they were. */
-.tiles{position:relative}.slides{overflow:clip}.pages[hidden]~.deck .leaf{display:none}[hidden].going{display:var(--as)!important;position:absolute;pointer-events:none;margin:0}
+.tiles{position:relative}.slides{overflow:clip}.pages[hidden]~.deck .leaf{display:none}[hidden].going{display:var(--as)!important;position:absolute!important;pointer-events:none;margin:0}
 
 /* The way into a game and back. */
 .opening>:not(#stage){visibility:visible!important}
@@ -290,9 +290,9 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #title>div:first-child{padding-top:max(5vh,64px)}#shopPurse{position:static;justify-content:center}#aisles{justify-content:center}
 .told b{font-size:21px}.told span{font-size:13px}.finger .does button{font-size:15px;padding:0 12px}
 }
-@media(max-width:400px) and (min-height:481px){.sorts nav button{font-size:16px}.finger #shop .told{order:-1;flex:0 0 100%;min-height:46px}.finger #shop .no{margin-right:auto}}
+@media(max-width:400px) and (min-height:481px){.sorts nav button{font-size:16px}}
 /* As high for few words as for many, or the list beside it is laid out anew with every step. */
-@media(max-width:760px) and (min-height:481px){#robe .told{display:flex;flex-direction:column;justify-content:center;min-height:82px}#robe:has(#slots>:first-child[aria-pressed=true]) .told{min-height:44px}}
+@media(max-width:760px) and (min-height:481px){.finger #shop .told{order:0;flex:0 0 100%;min-height:66px}.finger #shop .no{margin-right:auto}#robe .told{display:flex;flex-direction:column;justify-content:center;min-height:82px}#robe:has(#slots>:first-child[aria-pressed=true]) .told{min-height:44px}}
 @media(max-width:340px){:root{--side:12px}}
 @media(min-width:761px) and (max-width:900px){#board .tiles b{font-size:22px}}
 @media(max-height:480px){
