@@ -280,7 +280,7 @@ for (const id of ['self', 'wealth']) $(id).onclick = () => { sing('pick'); money
 const pad = new Pad({}, () => true, () => { document.body.classList.toggle('pads', pad.active); hint(); if (over.includes('set')) set.show(); });
 const nudges = new Nudges(pad);
 const KIN: Record<string, () => void> = {
-  lang: () => { show(); void said().then((w) => hall?.say(w)); },
+  lang: () => { show(); set.show(); void said().then((w) => hall?.say(w)); },
   music: () => volumes(prefs.sound, prefs.music), sound: () => { volumes(prefs.sound, prefs.music); sing('pick'); },
   look: () => hall?.tune(tuned()), zoom: () => hall?.tune(tuned()), calm: () => { document.body.classList.toggle('still', prefs.calm); hall?.tune(tuned()); },
   shadows: () => hall?.tune(tuned()), fps: () => { $('fps').hidden = !prefs.fps; }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
