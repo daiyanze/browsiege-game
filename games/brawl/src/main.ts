@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:brawl';
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';

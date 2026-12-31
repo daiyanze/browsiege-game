@@ -1,7 +1,7 @@
 // The ring on a canvas: a video meeting that watches, two animals and everything that flies between them.
 // The rules know nothing of this. Here y goes down and the ground is 0, one unit is one unit of the ring.
 import { CROWD, FACES } from 'virtual:ring';
-import { FONT, Figures, type Pose } from '../../../shared/engine';
+import { FONT, Figures, picture as power, type Pose } from '../../../shared/engine';
 import { door, need } from '../../../shared/mods';
 import { PIXEL, RING, STATS, type HeroId } from './data';
 import { BEATS, KITS, PICS, type Light, type Move } from './kits';
@@ -86,7 +86,7 @@ export class Stage {
 
   constructor(private c: HTMLCanvasElement) { this.g = c.getContext('2d', { alpha: false })!; }
   fit(): void {
-    const d = Math.min(2, devicePixelRatio || 1), r = this.c.getBoundingClientRect();
+    const d = power.scale(), r = this.c.getBoundingClientRect();
     const w = Math.max(1, Math.round((r.width || innerWidth) * d)), h = Math.max(1, Math.round((r.height || innerHeight) * d));
     if (w === this.W && h === this.H) return;
     this.c.width = this.W = w; this.c.height = this.H = h;

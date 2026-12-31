@@ -117,6 +117,10 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 @keyframes hop{from{translate:0 -16px}to{translate:0 4px}}
 @media(max-height:560px){.page{gap:10px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#t-pic{display:none}h1{font-size:36px}.lead{font-size:16px}.main{min-height:46px;font-size:18px}.plain{min-height:44px}#cheer img{width:52px}#games{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}#games div{height:64px}#opts{width:min(560px,100%);grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}#table .card{transition-duration:.01s}}
+/* Phones on their side: all there is to choose is on one screen. */
+@media(orientation:landscape) and (max-height:500px){
+#list{display:flex;flex-wrap:wrap;align-content:safe center;justify-content:center;align-items:center;gap:8px 16px}#list h1{font-size:30px}#games{order:1;grid-template-columns:repeat(6,minmax(0,1fr))}#games button{padding:8px 4px;border-radius:12px}#games div{height:clamp(44px,18vh,72px);margin-bottom:4px}#games b{font-size:clamp(14px,2.2vw,18px);line-height:1.2;overflow-wrap:anywhere}#games span:not(.going){display:none}#games span{font-size:12px}
+}
 </style>
 </head>
 <body>

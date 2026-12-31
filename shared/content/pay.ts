@@ -1,5 +1,6 @@
 // What a round pays into the purse, and what the player sees of it. Only for pages: the rules of a game know nothing of coins.
 // Each game says in its own src/coins.ts what its rounds are worth, as sums over the state, so that `bun run auto` can count too.
+import { picture } from '../engine';
 import { coins, earn, TIMES, type Effort } from './coins';
 import { COIN_SVG, COIN_WORDS, drawCoin } from './coin-words';
 
@@ -102,7 +103,7 @@ export class Drops {
   remove(): void { this.clear(); this.el.remove(); }
   clear(): void { this.bits = []; this.sums = []; this.owed = 0; }
   private draw = (now: number): void => {
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000)), d = Math.min(2, devicePixelRatio || 1), g = this.el.getContext('2d')!;
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000)), d = picture.scale(), g = this.el.getContext('2d')!;
     this.last = now;
     const [w, h] = [Math.round(innerWidth * d), Math.round(innerHeight * d)];
     if (this.el.width !== w || this.el.height !== h) { this.el.width = w; this.el.height = h; }

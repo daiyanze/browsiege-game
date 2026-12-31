@@ -1,5 +1,5 @@
 // Draws the island. The ground is made once, small, and drawn large, so that its pixels match those of the figures.
-import { Bits, Camera, fillWindow, words } from '../../../shared/engine';
+import { Bits, Camera, Dark, fillWindow, words } from '../../../shared/engine';
 import * as A from './art';
 import { ARM, BUILDS, BUILD_LIST, CATAPULT, CELL, DINOS, FAN, FIRE, H, MENDER, TOP, TURRET, W, upgrade, type BuildKind } from './data';
 import { RAFT, SAND, shore } from './land';
@@ -16,7 +16,7 @@ export class Stage {
   private d = 1;
   private cam = new Camera(W, H);
   private ground = ground();
-  private night = document.createElement('canvas');
+  private night = new Dark('#1e1150', 240);
   private bits = new Bits(INK, { say: (g, b) => words(g, b.word ?? '', b.x, b.y, b.r, b.color, INK) });
   private dark = 0;
   private time = 0;
@@ -34,7 +34,6 @@ export class Stage {
   fit(): void {
     this.d = fillWindow(this.c);
     this.cam.scale = Math.max(0.8, Math.min(2, Math.min(innerWidth, innerHeight) / 430)) * this.d;
-    this.night.width = Math.ceil(this.c.width / 8); this.night.height = Math.ceil(this.c.height / 8);
   }
   reset(sim: Sim): void { this.cam.x = sim.me.x; this.cam.y = sim.me.y; this.cam.calm(); this.bits.clear(); this.dark = 0; this.remember(sim); }
   remember(sim: Sim): void { this.was.clear(); for (const b of sim.beasts) this.was.set(b.id, { x: b.x, y: b.y }); this.crew = sim.crew.map(({ x, y }) => ({ x, y })); }
@@ -196,28 +195,19 @@ export class Stage {
     x += 24;
     for (const k of goods) { g.drawImage(pics.goods[k].img, x, y - 9, 16, 16); words(g, `${BUILDS[kind][k] * n}`, x + 18, y, 13, '#fff6df', INK, 'left'); x += 42; }
   }
-  /** The night: a dark sheet with holes where there is light. Small, because it is soft anyway. */
+  /** The night, with light around the fires and whoever is out there. */
   private shade(sim: Sim, x0: number, y0: number, vw: number, vh: number, dt: number, mx: number, my: number): void {
     const dusk = sim.dark ? 1 : sim.left < 6 ? (6 - sim.left) / 12 : 0;
     this.dark += Math.sign(dusk - this.dark) * Math.min(Math.abs(dusk - this.dark), dt * 0.7);
     if (this.dark < 0.01) return;
-    const n = this.night, m = n.getContext('2d')!, k = n.width / vw;
-    m.globalCompositeOperation = 'source-over';
-    m.clearRect(0, 0, n.width, n.height);
-    m.fillStyle = `rgba(30,17,80,${0.64 * this.dark})`; m.fillRect(0, 0, n.width, n.height);
-    m.globalCompositeOperation = 'destination-out';
-    const light = (x: number, y: number, r: number, a: number) => {
-      if (x < x0 - r || x > x0 + vw + r || y < y0 - r || y > y0 + vh + r) return;
-      const X = (x - x0) * k, Y = (y - y0) * k, q = m.createRadialGradient(X, Y, 1, X, Y, r * k);
-      q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(0.5, `rgba(0,0,0,${a * 0.7})`); q.addColorStop(1, 'rgba(0,0,0,0)');
-      m.fillStyle = q; m.fillRect(X - r * k, Y - r * k, r * 2 * k, r * 2 * k);
-    };
-    sim.crew.forEach((h, i) => { if (i !== sim.who && !h.gone) light(h.x, h.y - 20, 110, 0.5); });
-    light(mx, my - 20, 130, 0.6);
-    for (const w of sim.builds) if (w.kind === 'fire') light(w.x, w.y, FIRE.r * (1.5 + w.level * 0.2) + Math.sin(this.time * 9 + w.id) * 5, 1); else if (w.kind === 'mast' && sim.call >= 0) light(w.x, w.y - 40, 150, 0.8);
-    for (const b of sim.beasts) if (b.kind === 'cache') light(b.x, b.y - 50, 150, 0.6);
-    const { g } = this;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(n, 0, 0, this.c.width, this.c.height); g.imageSmoothingEnabled = false;
+    const { night, g } = this;
+    night.begin(x0, y0, vw, vh, 0.64 * this.dark);
+    sim.crew.forEach((h, i) => { if (i !== sim.who && !h.gone) night.light(h.x, h.y - 20, 110, 0.5); });
+    night.light(mx, my - 20, 130, 0.6);
+    for (const w of sim.builds) if (w.kind === 'fire') night.light(w.x, w.y, FIRE.r * (1.5 + w.level * 0.2) + Math.sin(this.time * 9 + w.id) * 5, 1); else if (w.kind === 'mast' && sim.call >= 0) night.light(w.x, w.y - 40, 150, 0.8);
+    for (const b of sim.beasts) if (b.kind === 'cache') night.light(b.x, b.y - 50, 150, 0.6);
+    g.setTransform(this.cam.scale, 0, 0, this.cam.scale, this.cam.ox, this.cam.oy);
+    night.draw(g);
   }
   /** Where to go, when it is out of sight. */
   private arrows(sim: Sim, mx: number, my: number): void {

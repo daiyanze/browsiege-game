@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:hearts';
+import '../../../shared/content/saving';
 import FACES from 'virtual:faces';
 import { cardFace, pip } from '../../../shared/content/cards';
 import { layCarpet } from '../../../shared/content/carpet';

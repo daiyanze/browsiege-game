@@ -1,0 +1,60 @@
+// The page of settings that every game can have: how loud, whether it shakes, and other keys, in five languages. What is
+// set in the lobby for all games comes on top. The language is that of the page, so it is not asked for here.
+import { Settings, type Controls, type Host } from '../engine';
+import { saving } from './saving';
+
+type Lang = 'zh' | 'en' | 'fr' | 'de' | 'pt';
+interface Words { title: string; sound: string; muted: string; rumble: string; reset: string; close: string; less: string; more: string; pad: string }
+export const SETTING_WORDS: Record<Lang, Words> = {
+  zh: { title: '设置', sound: '音量', muted: '静音', rumble: '震动', reset: '恢复默认', close: '好了', less: '小一点', more: '大一点', pad: '手柄' },
+  en: { title: 'Settings', sound: 'Volume', muted: 'Mute', rumble: 'Rumble', reset: 'Reset', close: 'Done', less: 'Quieter', more: 'Louder', pad: 'gamepad' },
+  fr: { title: 'Réglages', sound: 'Volume', muted: 'Muet', rumble: 'Vibrations', reset: 'Réinitialiser', close: 'Terminé', less: 'Moins fort', more: 'Plus fort', pad: 'manette' },
+  de: { title: 'Einstellungen', sound: 'Lautstärke', muted: 'Stumm', rumble: 'Vibration', reset: 'Zurücksetzen', close: 'Fertig', less: 'Leiser', more: 'Lauter', pad: 'Gamepad' },
+  pt: { title: 'Configurações', sound: 'Volume', muted: 'Mudo', rumble: 'Vibração', reset: 'Restaurar', close: 'Pronto', less: 'Mais baixo', more: 'Mais alto', pad: 'controle' },
+};
+
+declare global { interface Window { lobbyTuned?: { games?: unknown; buzz?: unknown; keys?: Record<string, unknown> }; ownTune?: boolean } }
+const WALK: Record<string, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD' };
+/** What the player has set in the lobby, for a game that is open inside of it. */
+function lobby(): Host {
+  if (document.documentElement.dataset.hall !== 'lobby:') return {};
+  let set = window.lobbyTuned;
+  try { set ??= JSON.parse(localStorage.getItem('lobby') ?? '{}') ?? {}; } catch { /* As it comes. */ }
+  const { games, buzz, keys } = set ?? {}, own = Object.entries(WALK).filter(([does, code]) => typeof keys?.[does] === 'string' && keys[does] !== code);
+  return { ...(typeof games === 'number' && games >= 0 && games <= 10 ? { volume: games / 10 } : {}), ...(buzz === false ? { rumble: false } : {}), ...saving(), keys: Object.fromEntries(own.map(([does]) => [does, keys![does] as string])) };
+}
+
+/**
+ * The settings of a game with the key `id`, kept beside its save. Make them before the `Shell`, give it `front` and `close`,
+ * and call `page` after. `heard` plays something, so that one hears how loud it is now.
+ */
+export function gameSettings(id: string, sounds: { level: number }[], heard: () => void) {
+  // The lobby's own ways to change a game that knows nothing of it are not needed here, or everything would count twice.
+  window.ownTune = true;
+  const settings = new Settings(`${id}-settings`, { sounds, usual: { fps: 0, sharp: 2 }, change: (what) => { if (what === 'sound') heard(); } });
+  settings.host(lobby());
+  // The lobby writes while the game is open.
+  addEventListener('storage', (e) => { if (e.key === 'lobby') settings.host(lobby()); });
+  return Object.assign(settings, {
+    /** Puts the page into the document. `acts` are the actions that may get another key, with their names. `shakes` is for a game that shakes the phone or the gamepad. */
+    page(controls: Controls<any>, acts: Record<string, string>, shakes = false): void {
+      const t = SETTING_WORDS[document.documentElement.lang.slice(0, 2).toLowerCase() as Lang] ?? SETTING_WORDS.en, root = document.createElement('section'), rows = document.createElement('div'), foot = document.createElement('div'), h = document.createElement('h2');
+      const make = (tag: string, data: Record<string, string>, label = '', text = ''): HTMLElement => { const e = document.createElement(tag); Object.assign(e.dataset, data); if (label) e.setAttribute('aria-label', label); e.textContent = text; return e; };
+      const line = (name: string, on: string, ...what: HTMLElement[]) => { const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); d.className = 'line'; d.dataset.if = on; b.textContent = name; s.append(...what); d.append(b, s); return d; };
+      const onOff = (what: 'muted' | 'rumble') => { const b = make('button', { set: what }, t[what]); b.className = 'switch'; return line(t[what], what, b); };
+      root.id = 'settings'; root.className = 'settings'; root.hidden = true;
+      h.textContent = t.title;
+      rows.className = 'rows';
+      rows.append(
+        line(t.sound, 'sound', make('button', { set: 'sound', by: '-1' }, t.less, '−'), make('output', { set: 'sound' }), make('button', { set: 'sound', by: '1' }, t.more, '+')),
+        onOff('muted'), ...(shakes ? [onOff('rumble')] : []),
+        ...Object.entries(acts).map(([act, name]) => line(name, 'keys', make('button', { ask: act }, ''), make('button', { ask: act, on: 'pad', if: 'pad' }, ''))),
+      );
+      foot.className = 'row';
+      foot.append(make('button', { do: 'reset' }, '', t.reset), make('button', { do: 'close', first: '' }, '', t.close));
+      root.append(h, rows, foot);
+      document.body.append(root);
+      settings.attach(root, controls);
+    },
+  });
+}

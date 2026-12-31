@@ -20,6 +20,7 @@
 - 官网卡片的短片：先 `bun build.mjs --unpack`，再 `bun games/unpack/tools/film.mjs <文件夹> [语言]`，每种语言出一个 8 秒的 mp4 和一张 webp。镜头写在 `SHOTS`，种子相同对局就相同；规则或电脑玩家改过之后要重新挑镜头。
 - 战绩页是 `main.ts` 的 `board()`：按住 Tab、手柄的 View 键，或手机上按住顶部的比分时显示，松开就收起，游戏不暂停。两队各按击倒数排，写着谁已倒下；带炸弹的只标自己这边的。手柄静音改在暂停页里。
 - 测试：`bun games/unpack/test.mjs`，加 `rules`、`eyes`、`above`、`touch` 或 `words` 只跑一部分，`touch` 用两个手指玩一遍，`words` 逐页查五种语言有没有漏字和溢出。
+- 开始页放不下时由引擎的 `Fit` 处理：先收紧，再把操作、角色、对局、地图依次收成按钮，点开是单独一页。加新的设定要放进这四块之一，或给新的一块写 `data-fold`，名字在 `words.ts` 的 `parts`。
 
 ## Mod
 

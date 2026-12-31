@@ -6,7 +6,7 @@ import { enter, textIn, type ModKind, type ModOf } from '../engine/mods';
 import { lineOf } from './rules';
 
 /** What the page gives to the game in the frame. */
-export interface Given { store: Record<string, string>; muted: boolean }
+export interface Given { store: Record<string, string>; muted: boolean; picture?: { fps?: number; sharp?: number } }
 /** What the game in the frame says. A mod could say it too, so nothing of it is taken on trust. */
 export type Said = { do: 'up'; name: string } | { do: 'bad' } | { do: 'leave' } | { do: 'playing'; on: boolean } | { do: 'keep'; key: string; text: string } | { do: 'need'; what: string };
 

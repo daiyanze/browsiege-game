@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blackjack';
+import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, Rng, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
 import { Scene, type Seat } from '../../../shared/content/betting';

@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:fighter';
+import '../../../shared/content/saving';
 import { FONT, Loop, Menu, ahead, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, STATS, TEAM, type HeroId } from './data';
@@ -121,7 +122,7 @@ const loop = new Loop((dt) => {
   // With a friend the bout goes on while one looks at the pause page, and begins once all pictures are there.
   const on = () => (mode === 'play' || (mode === 'paused' && !!live && !party!.alone));
   if (on()) loop.steps(dt * slow, () => { if (on()) tick(); });
-  draw(live && on() ? live.see(loop.between) : loop.between, dt * slow);
+  if (loop.due(on())) draw(live && on() ? live.see(loop.between) : loop.between, dt * slow);
 }, HZ);
 function show(next: Mode): void {
   mode = next;

@@ -1,7 +1,7 @@
 // The page's side of mods: a button on the title, the list to choose from, and the frame in which the game is played with one. All of
 // it is made here, so the page of a game needs nothing for it. The game in the frame is this very script once more: there is no second
 // build and nothing to fetch. While the list or the frame is open the game of the page stands still, and keys and gamepad are for the list.
-import { Menu, Pad, keep, kept } from '../engine';
+import { Menu, Pad, keep, kept, picture } from '../engine';
 import { ModFileError, ModFrame, modFile, readModFile, textIn, type ModFile, type Problem, type Texts } from '../engine/mods';
 import { HTML, door, held, say, type Given, type Said } from './frame';
 import { words } from './words';
@@ -102,6 +102,8 @@ export function mods(o: PageOptions): ModPage | null {
       about.textContent = `${textIn(o.mod.name, lang)}${o.mod.about ? `${words().colon}${textIn(o.mod.about, lang)}` : ''}`;
     }
     letGo();
+    // What is set in the lobby to save power.
+    Object.assign(picture, door.data.picture);
     if (door.data.muted && o.sound && !o.sound.muted) { if (o.mute) o.mute(); else o.sound.muted = true; }
     return null;
   }
@@ -268,7 +270,7 @@ export class ModPage {
       else if (!first && (was === null || typeof was !== 'object')) { if (had[k] !== undefined) store[k] = had[k]; }
       else store[k] = JSON.stringify({ ...first, ...(was as object), ...(first && 'lang' in first ? { lang: (first as { lang: string }).lang } : {}) });
     }
-    const data: Given = { store, muted: !!this.o.sound?.muted };
+    const data: Given = { store, muted: !!this.o.sound?.muted, picture: { fps: picture.fps, sharp: picture.sharp } };
     this.frame = new ModFrame(this.holder, { script: `(${gameScript})()`, html: HTML, mods: [e.file], data, title: e.name, onSay: (m) => this.said(m as Said), onProblem: (p) => this.wrong(p) });
   }
   private stop(): void {

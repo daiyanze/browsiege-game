@@ -141,6 +141,10 @@ html:not([lang^=zh]) .picks button{flex:1 1 auto;padding:0 5px;line-height:1.15}
 @media(orientation:landscape) and (max-height:519px){html:not([lang^=zh]) #who span{display:none}html:not([lang^=zh]) .picks button{font-size:13px;letter-spacing:-.02em;padding:0 3px}#pause .row{flex-wrap:wrap}#top .link{position:static;order:3;margin-left:auto;min-height:0;flex:none;white-space:nowrap}#top p{flex:0 1 auto}}
 @media(max-width:700px){.link{min-height:40px}}
 @media(max-width:350px){#top h1{font-size:27px}#top p{margin-top:12px!important}html:not([lang^=zh]) .picks button{font-size:12px;padding:0 1px}}
+/* Phones on their side: all there is to choose is on one screen. */
+@media(orientation:landscape) and (max-height:500px){
+#top~#heroes,#heroes{grid-template-columns:repeat(12,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>

@@ -3,6 +3,7 @@
 import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pool';
+import '../../../shared/content/saving';
 import { Loop, Menu, Pad, Rng, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { image } from '../../../shared/content/image';
@@ -600,7 +601,7 @@ function frame(dt: number): void {
   if (mode === 'title' || !match) return;
   if (mode === 'play') tick(dt);
   // The table stays in sight behind a pause.
-  paint(mode === 'play' ? dt : 0);
+  if (loop.due(mode === 'play')) paint(mode === 'play' ? dt : 0);
   // A slow phone gets rather fewer pixels than fewer pictures.
   if (mode === 'play') view.stage.ease(dt * 1000);
 }

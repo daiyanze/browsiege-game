@@ -2,8 +2,9 @@
 import { mod } from './mod';
 import { callIn, mods, sayLine } from '../../../shared/mods';
 import samples from 'mods:siege';
+import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
-import { Loop, Menu, Nudges, Pad, keep, kept, onPress } from '../../../shared/engine';
+import { Fit, Loop, Menu, Nudges, Pad, keep, kept, onPress } from '../../../shared/engine';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { Bot, STYLES } from './bots';
 import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
@@ -540,7 +541,7 @@ function tick(dt: number): void {
   atEdge = edge ? atEdge + dt : 0;
   if (atEdge > 0.25) board.scroll(edge * dt * 420);
   const build = sim.s.phase === 'build';
-  board.draw(sim, mode === 'pause' && !live ? 0 : dt, {
+  if (loop.due(mode !== 'pause' || !!live)) board.draw(sim, mode === 'pause' && !live ? 0 : dt, {
     ghost: mode === 'play' ? ghost() : null, picked, drag: drag?.moved && drag.thing ? drag.thing.id : 0, build,
     flyers: mode === 'play' && build && (sim.map.waves[sim.s.wave] ?? []).some((w) => w[0] === 'note'),
   });
@@ -668,7 +669,9 @@ img.onload = () => {
     const name = document.createElement('b');
     name.textContent = T.level(i + 1, T.levels[l.id][0]);
     const about = document.createElement('span');
-    about.textContent = `${T.waves(l.waves.length)}${T.comma}${T.levels[l.id][1]}`;
+    const more = document.createElement('em');
+    more.textContent = `${T.comma}${T.levels[l.id][1]}`;
+    about.append(T.waves(l.waves.length), more);
     const mine = document.createElement('i');
     mine.id = `best${i}`;
     b.append(Board.mini(l, 16), name, about, mine);
@@ -681,6 +684,7 @@ img.onload = () => {
   demo();
   const shelf = mods({ id: 'siege', samples, mod, party, loop, sound, mute, keys: ['siege_team', 'siege_levels'], set: () => ({ siege_team: team }), put: (b) => document.querySelector('#title .mute')!.before(b) });
   show('title');
+  new Fit($('title'));
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   document.addEventListener('visibilitychange', () => { if (document.hidden && !live) pause(); });

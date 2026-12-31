@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:hoops';
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Rng, Thumbs, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { HEROES, HERO_OF, HZ, ROLES, type HeroId } from './data';

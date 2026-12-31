@@ -114,6 +114,10 @@ if (part('hands')) await Promise.all([async () => {
   check('the results are where they were', await game.evaluate(() => localStorage.siege_levels === '{"news":117}'));
   check('and in that language', (await game.evaluate(() => document.documentElement.lang)) === 'de');
   check('a game keeps clear of the notch', await fill(page) === '0,47,0,34', await fill(page));
+  // Newer web views tell the frames of it too.
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 20, right: 20 } });
+  await page.waitForTimeout(200);
+  check('and does so only once', await game.evaluate(() => [...document.querySelectorAll('body, body *')].every((e) => ['--t', '--b', '--l', '--r'].every((k) => ['', '0px'].includes(getComputedStyle(e).getPropertyValue(k).trim())))) && !readdirSync('app/www/games', { recursive: true }).some((f) => /\.(html|js)$/.test(f) && readFileSync(`app/www/games/${f}`, 'utf8').includes('safe-area-inset')));
   check('buzzing goes to the app', await game.evaluate(() => { let n = 0; Object.defineProperty(top.navigator, 'vibrate', { value: (ms) => { n = ms; return true; }, configurable: true }); navigator.vibrate(25); return n === 25; }));
   check('no game asks for the whole screen', await game.evaluate(() => !document.body.requestFullscreen));
   await page.context().close();

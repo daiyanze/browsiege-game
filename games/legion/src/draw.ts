@@ -1,7 +1,7 @@
 // Draws the ground of one team, whoever fights there, and the small map of all lanes.
 // Everything is in cells of the rules. The rules run
 // their lanes to the right; here they come down the screen, side by side, with the host at the lower end.
-import { Bits, Camera, FONT } from '../../../shared/engine';
+import { Bits, Camera, FONT, picture } from '../../../shared/engine';
 import { armPic } from '../../../shared/content/arms';
 import { foePic, windowPic } from '../../../shared/content/popups';
 import { ANIMALS, AURA, AURAS, BOSSES, FOES, HALL_W, HOST, KINDS, LANE_H, LANE_L, YARD, auraOf, type Attack, type Aura, type Gifts, type Kind, type Lv } from './data';
@@ -60,7 +60,7 @@ export class View {
 
   /** `clear` is how much of the upper end the small map covers. */
   size(w: number, h: number, clear = 0): void {
-    const d = Math.min(2, devicePixelRatio || 1);
+    const d = picture.scale();
     if (w === this.w && h === this.h && clear === this.clear && d === this.dpr) return;
     [this.w, this.h, this.clear, this.dpr] = [w, h, clear, d];
     // The yard and what comes at it, and on a phone the whole width of a lane.

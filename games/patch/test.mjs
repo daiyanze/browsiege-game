@@ -1,4 +1,4 @@
-// Patch Day: the rules on their own, then whole days played by hand with fingers, the mouse, keys and a gamepad.
+// Load More: the rules on their own, then whole days played by hand with fingers, the mouse, keys and a gamepad.
 // Needs `bun build.mjs --patch` first. `rules`, `looks`, `touch`, `mouse`, `keys` or `pad` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';

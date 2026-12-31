@@ -1,8 +1,9 @@
-// The page around Patch Day: the map, the battle, the town, and the three ways to play: fingers, keys and a gamepad.
+// The page around Load More: the map, the battle, the town, and the three ways to play: fingers, keys and a gamepad.
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:patch';
-import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress } from '../../../shared/engine';
+import '../../../shared/content/saving';
+import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress, picture } from '../../../shared/engine';
 import { FOE, ME, cityPic, drawUnit, extPic, heroUrl, resPic, tight } from './art';
 import { Arena } from './arena';
 import { Mind } from './ai';
@@ -697,7 +698,7 @@ function command(dt: number): void {
 
 // ---- the clock ----------------------------------------------------------------------------------------------------------------
 let think = 0, rate = 1, wasBusy = false, wide = 0, high = 0;
-function size(): void { const k = Math.min(2.5, devicePixelRatio || 1); wide = innerWidth; high = innerHeight; board.width = Math.round(wide * k); board.height = Math.round(high * k); ctx.setTransform(k, 0, 0, k, 0, 0); for (const v of [view, backdrop]) if (v) { v.w = wide; v.h = high; } cityKey = ''; if (game) refresh(); }
+function size(): void { const k = picture.sharp < 2 ? picture.scale() : Math.min(2.5, devicePixelRatio || 1); wide = innerWidth; high = innerHeight; board.width = Math.round(wide * k); board.height = Math.round(high * k); ctx.setTransform(k, 0, 0, k, 0, 0); for (const v of [view, backdrop]) if (v) { v.w = wide; v.h = high; } cityKey = ''; if (game) refresh(); }
 addEventListener('resize', size);
 /** Does on this page what a friend has done on theirs. */
 function follow(): void {
@@ -766,7 +767,8 @@ let slow = 0;
 const loop = new Loop((dt) => {
   command(dt);
   if (game) { rules(dt * rate); if (!arena && view && (slow -= dt) < 0) { slow = 0.4; if (!$('side').hidden && $('mini').offsetParent) view.mini($<HTMLCanvasElement>('mini')); } }
-  draw();
+  // Behind the pause page the map stands still, unless the computer or a friend still has the turn.
+  if (loop.due(!!$('paused').hidden || !game || !!moves || g0().turn !== human() || !!news.length)) draw();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && game) save(); });
 

@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:legion';
+import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
 import { Loop, Menu, Nudges, Pad, Rng, keep, kept, onPress } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
@@ -542,7 +543,7 @@ function tick(dt: number): void {
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if (toastFor > 0 && (toastFor -= dt) <= 0) $('toast').className = '';
   }
-  view.draw(sim, run ? dt : 0, between, look());
+  if (loop.due(run)) view.draw(sim, run ? dt : 0, between, look());
   if (mode === 'play') { hud(); view.map(map$, sim, place, ME); }
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); }, HZ);

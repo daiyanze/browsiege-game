@@ -2,6 +2,7 @@
 import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:football';
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, clamp, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { FORMATIONS, HZ } from './data';
@@ -271,7 +272,7 @@ const loop = new Loop((dt) => {
     if (mode === 'play') replay.at += dt * HZ * 0.5;
     const i = Math.floor(replay.at);
     if (skip || i + 1 >= replay.shots.length) { replay = null; $('replay').hidden = true; document.body.classList.remove('again'); stage.cut(); before = now; loop.reset(); keys.flush(); pad.flush(); thumbs.take(); }
-    else { stage.draw(replay.shots[i], replay.shots[i + 1], replay.at - i, mode === 'play' ? dt : 0, NO_HUD, true); if (mode === 'play') board(dt); return; }
+    else { if (loop.due(mode === 'play')) stage.draw(replay.shots[i], replay.shots[i + 1], replay.at - i, mode === 'play' ? dt : 0, NO_HUD, true); if (mode === 'play') board(dt); return; }
   }
   // With friends the match goes on while one looks at the pause page.
   const on = mode === 'play' || (!!live && !party!.alone && mode !== 'done');
@@ -296,6 +297,7 @@ const loop = new Loop((dt) => {
     }
     if (sim.s.phase === 'over' && (endIn += dt) > 2) finish();
   } else if (mode === 'title' && sim.s.phase === 'over') begin(false);
+  if (!loop.due(on || mode === 'title')) return;
   const s = sim.s;
   const own = hand();
   const set = s.set?.ready && s.set.team === us && human ? { id: s.set.taker } : null;
