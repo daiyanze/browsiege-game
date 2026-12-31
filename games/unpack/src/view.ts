@@ -152,13 +152,16 @@ export class View {
   dress(sheet: CanvasImageSource): void { this.sheet = sheet; }
 
   /** New people, for a new match. `setLook` has to follow. */
+  /** The team of who looks on: its colour is the same for everybody. */
+  us: 0 | 1 = 0;
+  private side(p: Person): 0 | 1 { return p.team === this.us ? 0 : 1; }
   cast(sim: Sim): void {
     if (this.place?.id !== mapId) this.place = this.build();
     let fresh = false;
     for (const p of sim.s.people) {
-      const k = `${p.hero}/${p.team}`;
+      const k = `${p.hero}/${this.side(p)}`;
       if (this.strips.has(k)) continue;
-      const c = figure(this.sheet, p.hero, TEAM_COLOR[p.team]);
+      const c = figure(this.sheet, p.hero, TEAM_COLOR[this.side(p)]);
       if (!this.furs.has(p.hero)) this.furs.set(p.hero, furOf(c));
       this.strips.set(k, this.folk.add(c));
       fresh = true;
@@ -297,7 +300,7 @@ export class View {
       const p = s.people[i], friend = p.team === who.team, up = p.hp > 0;
       if ((i === me && eyes) || (!up && b.fall >= 1) || !(eyes || friend || this.seen.has(i))) return;
       const dx = b.x - mine.x, dz = b.z - mine.z, far = Math.hypot(dx, dz);
-      const { n, flip } = this.frameOf(b, p, eyes ? Math.atan2(dx, -dz) : 0, dt), strip = this.strips.get(`${p.hero}/${p.team}`)!, one = (strip.r - strip.l) / 12, l = strip.l + one * n;
+      const { n, flip } = this.frameOf(b, p, eyes ? Math.atan2(dx, -dz) : 0, dt), strip = this.strips.get(`${p.hero}/${this.side(p)}`)!, one = (strip.r - strip.l) / 12, l = strip.l + one * n;
       b.fall = up ? 0 : Math.min(1, b.fall + dt * 0.9);
       // The fallen tip over, around their feet, and sink away. Team-mates right in front would fill the picture, so one looks through them.
       const down = Math.min(1, b.fall * 4), tip = (down * Math.PI) / 2, squat = p.duck ? 0.72 : 1, sole = (FRAME.h - FRAME.foot) * DOT * squat * tall, out = Math.sin(tip) * sole;
@@ -307,11 +310,11 @@ export class View {
         fade: eyes && friend ? Math.max(0.22, Math.min(1, (far - 0.8) / 1.8)) : 1,
       });
       if (!up) return;
-      rings.put({ x: b.x, y: b.y + 0.03, z: b.z, w: 1.05, h: 1.05, spot: this.spot[`ring${p.team}`] });
+      rings.put({ x: b.x, y: b.y + 0.03, z: b.z, w: 1.05, h: 1.05, spot: this.spot[`ring${this.side(p)}`] });
       // The mark of an enemy shows no more than the head does, or it would betray who hides.
       if (i !== me && (friend || !eyes || (clear(mine.x, sim.eye(who), mine.z, b.x, b.y + 1.05 * squat, b.z) && (this.night || !sim.smoked(mine.x, mine.z, b.x, b.z))))) {
         const size = eyes ? 0.2 * Math.max(1, far / 7) : 0.34;
-        marks.put({ x: b.x, y: b.y + 1.5 * tall * squat, z: b.z, w: size, h: size, spot: this.spot[`mark${p.team}`] });
+        marks.put({ x: b.x, y: b.y + 1.5 * tall * squat, z: b.z, w: size, h: size, spot: this.spot[`mark${this.side(p)}`] });
       }
       const f = 0.36 - (b.hit > 0 ? 0.08 : 0), sx = Math.sin(p.yaw), cz = Math.cos(p.yaw);
       // From above, one that points away would be hidden by its owner.

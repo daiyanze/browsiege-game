@@ -47,8 +47,13 @@ export class Bots {
   private gather = 0;
   /** How far anybody sees. Less when the player looks from above and has only so much on screen. */
   sight = 40;
+  /** The people who look from above while others do not. */
+  low = new Set<number>();
 
   constructor(private sim: Sim, seed: number, private skill: (p: Person) => Skill = () => SKILLS.normal) { this.rng = new Rng(seed); }
+  /** All that they have in mind, to go on from there on another device. */
+  keep() { const { round, site, alarm, gather } = this; return { round, site, alarm, gather, rng: this.rng.state, minds: [...this.minds], low: [...this.low] }; }
+  take({ rng, minds, low, ...o }: ReturnType<Bots['keep']>): void { Object.assign(this, o); this.rng.state = rng; this.minds = new Map(minds); this.low = new Set(low); }
 
   /** Inputs for everybody not in `humans`. */
   think(humans: number[] = []): Record<number, Input> {
@@ -111,7 +116,7 @@ export class Bots {
 
   private sees(p: Person, o: Person, view: number): boolean {
     const d = Math.hypot(o.x - p.x, o.z - p.z);
-    if (d > this.sight || p.white > 0.5 || this.sim.smoked(p.x, p.z, o.x, o.z)) return false;
+    if (d > (this.low.has(o.id) ? 13 : this.sight) || p.white > 0.5 || this.sim.smoked(p.x, p.z, o.x, o.z)) return false;
     if (d > 1.6 && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) > view) return false;
     const y = this.sim.eye(p);
     return clear(p.x, y, p.z, o.x, o.y + (o.duck ? 0.75 : 1.1), o.z) || clear(p.x, y, p.z, o.x, o.y + 0.5, o.z);
