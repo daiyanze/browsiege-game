@@ -82,30 +82,26 @@ const latest = () => [...game!.s.log].reverse().find((e) => !DIVIDES.includes(e.
 const calledAt = (p: number) => turns?.names.get(p) ?? T.name(who[p]);
 const nameOfSeat = (p: number) => (p === ME ? T.you : calledAt(p));
 
-/** The cards to beat, large in the middle, with whose they are. Before play, how the bidding stands. */
-function drawPile(did: (Said | null)[]): void {
+/** The cards to beat, large in the middle, with whose they are. Before play, how the bidding stands. Says whose they are, or -1. */
+function drawPile(did: (Said | null)[]): number {
   const s = game!.s, log = s.log, end = resting ? null : log[log.length - 1]?.act, pile = $('pile');
   pile.className = '';
   if (s.phase === 'bid' || end === 'admin') {
     const text = end === 'admin' ? T.becomes(nameOfSeat(s.admin), s.admin === ME) : end === 'again' ? T.again : s.bid ? T.best(nameOfSeat(s.admin), s.bid) : T.open;
     pile.replaceChildren(el('p', end === 'admin' ? 'crown' : '', text));
-    return;
+    return -1;
   }
   const top = did.filter((e) => !!e?.cards).sort((a, b) => log.indexOf(b!) - log.indexOf(a!))[0];
-  if (!top) { pile.replaceChildren(el('p', '', resting ? T.leads(s.ask === ME ? '' : calledAt(s.ask)) : '')); return; }
+  if (!top) { pile.replaceChildren(el('p', '', resting ? T.leads(s.ask === ME ? '' : calledAt(s.ask)) : '')); return -1; }
   const e = el('em'), won = end === 'lead', kind = s.top?.as.kind ?? readings(top.cards!)[0].kind;
   e.append(el('b', '', nameOfSeat(top.seat)), won ? T.takes(top.seat === ME) : T.kinds[kind]);
   if (!won && (kind === 'bomb' || kind === 'rocket')) pile.classList.add('loud');
   if (top === latest() && !resting && !won) pile.classList.add('new');
-  // They come out of the hand that holds them.
-  const from = scene.home(top.seat), to = scene.middle();
-  pile.style.setProperty('--x', `${Math.round(from.x - to.x)}px`);
-  pile.style.setProperty('--y', `${Math.round(from.y - to.y)}px`);
-  pile.style.setProperty('--turn', ['0deg', '14deg', '-14deg'][top.seat]);
   const n = top.cards!.length, f = fan(sorted(top.cards!));
   f.classList.toggle('many', n > 5);
   f.style.setProperty('--n', String(n));
   pile.replaceChildren(f, e);
+  return top.seat;
 }
 /** Beside each seat: a bid, a pass, or the cards that somebody has beaten since. */
 function drawDid(e: Said | null, inPile: boolean): HTMLElement {
@@ -152,8 +148,8 @@ function draw(): void {
   drawKitty();
   drawHand();
   drawActs();
-  scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length })));
-  drawPile(did);
+  const from = drawPile(did);
+  scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length })), from);
 }
 const hand = new Hand($('hand'), { face: (c) => card(c, true), same: (a, b) => rank(a) === rank(b), changed: () => { sound.play('pick'); hint = -1; drawActs(); } });
 document.body.addEventListener('touchstart', () => sound.wake(), { passive: true });

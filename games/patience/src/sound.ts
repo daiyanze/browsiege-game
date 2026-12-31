@@ -1,5 +1,6 @@
 // What the patience sounds like.
-import { Synth, type Hiss, type Note } from '../../../shared/engine';
+import { type Hiss, type Note } from '../../../shared/engine';
+import { TableSound } from '../../../shared/content/table-sound';
 
 const NOTES = {
   // [wave, from Hz, to Hz, seconds, loudness, wait]
@@ -12,4 +13,4 @@ const NOTES = {
   dead: [['sine', 392, 370, 0.16, 0.1], ['sine', 294, 277, 0.3, 0.1, 0.17]],
   won: [['triangle', 440, 440, 0.14, 0.2], ['triangle', 554, 554, 0.14, 0.2, 0.13], ['triangle', 659, 880, 0.5, 0.22, 0.26]],
 } satisfies Record<string, Note | Hiss | (Note | Hiss)[]>;
-export const sound = new Synth(NOTES);
+export const sound = new TableSound(NOTES);

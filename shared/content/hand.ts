@@ -17,6 +17,11 @@ export class Hand {
   private sweep: boolean | null = null;
   /** Where in the hand a gamepad was last. */
   private stood = 0;
+  /** The buttons of the cards that have been shown since the deal. Making a row anew takes a phone longer than anything else when a card is played. */
+  private readonly made = new Map<number, HTMLElement>();
+  /** The language they are named in, and which lie there now. */
+  private lang = '';
+  private row = '';
   constructor(private readonly root: HTMLElement, private readonly look: HandLook) {
     const at = (e: PointerEvent) => { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('.card') as HTMLElement | null; return b && root.contains(b) ? Number(b.dataset.c) : -1; };
     root.addEventListener('pointerdown', (e) => { const c = at(e); if (c < 0 || e.button) return; root.classList.remove('dealt'); this.sweep = !this.picked.has(c); this.pick(c, this.sweep); });
@@ -26,9 +31,13 @@ export class Hand {
   }
   /** Shows these cards from left to right. */
   show(cards: readonly number[], dim: (c: number) => boolean = () => false): void {
+    const lang = document.documentElement.lang;
+    if (lang !== this.lang) { this.lang = lang; this.made.clear(); this.row = ''; }
     const focus = (document.activeElement as HTMLElement | null)?.dataset.c;
     const buttons = cards.map((c, i) => {
-      const b = this.look.face(c);
+      let b = this.made.get(c);
+      if (!b) this.made.set(c, (b = this.look.face(c)));
+      const e = b;
       b.dataset.c = String(c);
       b.style.setProperty('--i', String(i));
       b.classList.toggle('up', this.picked.has(c));
@@ -37,9 +46,13 @@ export class Hand {
       b.setAttribute('aria-pressed', String(this.picked.has(c)));
       // A press is dealt with above, so that a finger can sweep over several. This is for the keyboard.
       b.onclick = (e) => { if (!e.detail) this.toggle(c); };
-      if (focus === String(c)) queueMicrotask(() => b.focus());
+      if (focus === String(c)) queueMicrotask(() => e.focus());
       return b;
     });
+    // The same row is left alone.
+    const row = cards.join();
+    if (row === this.row && this.root.firstChild) return;
+    this.row = row;
     // Upright phones show the halves as two rows, everybody else as one.
     const half = cards.length > (this.look.row ?? 7) ? Math.ceil(cards.length / 2) : cards.length;
     this.root.replaceChildren(...[buttons.slice(0, half), buttons.slice(half)].filter((h) => h.length).map((h) => { const d = document.createElement('div'); d.append(...h); return d; }));
@@ -56,7 +69,7 @@ export class Hand {
   /** Puts back what is no longer in the hand. */
   keep(cards: readonly number[]): void { this.picked = new Set([...this.picked].filter((c) => cards.includes(c))); }
   /** A new deal: they come in one after another. */
-  dealt(): void { this.picked.clear(); this.stood = 0; this.root.classList.add('dealt'); setTimeout(() => this.root.classList.remove('dealt'), 750); }
+  dealt(): void { this.made.clear(); this.row = ''; this.picked.clear(); this.stood = 0; this.root.classList.add('dealt'); setTimeout(() => this.root.classList.remove('dealt'), 750); }
 
   private get cards(): HTMLElement[] { return [...this.root.querySelectorAll<HTMLElement>('.card')]; }
   /** The arrow keys. True if it was one of them. */

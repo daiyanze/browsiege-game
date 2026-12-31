@@ -1,5 +1,6 @@
 // What the table of twenty-one sounds like.
-import { Synth, type Hiss, type Note } from '../../../shared/engine';
+import { type Hiss, type Note } from '../../../shared/engine';
+import { TableSound } from '../../../shared/content/table-sound';
 
 const NOTES = {
   // [wave, from Hz, to Hz, seconds, loudness, wait]
@@ -17,4 +18,4 @@ const NOTES = {
   won: [['triangle', 440, 440, 0.14, 0.2], ['triangle', 554, 554, 0.14, 0.2, 0.13], ['triangle', 659, 880, 0.5, 0.22, 0.26]],
   lost: [['triangle', 330, 300, 0.2, 0.18], ['triangle', 247, 165, 0.5, 0.18, 0.2]],
 } satisfies Record<string, Note | Hiss | (Note | Hiss)[]>;
-export const sound = new Synth(NOTES);
+export const sound = new TableSound(NOTES);
