@@ -129,6 +129,10 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 @media(max-height:700px){#title{align-content:start;padding-bottom:0}#title .go{order:1;position:sticky;bottom:0;width:calc(100% + 24px);margin:0 -12px;padding:8px 0 calc(10px + var(--b));background:var(--bg)}#title h1{font-size:34px}#title .lead{font-size:15px}.go .big{padding:0 26px}}
 @media(max-height:600px){#title .lead{display:none}#title{gap:7px}#title h1{font-size:26px}#title .plain{min-height:42px}#purse{margin-top:-3px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Phones on their side: all there is to choose is on one screen. */
+@media(orientation:landscape) and (max-height:500px){
+#title{gap:5px;padding-top:calc(6px + var(--t))}#title .go{padding:5px 0 calc(6px + var(--b))}
+}
 </style>
 </head>
 <body>
