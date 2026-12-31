@@ -1,4 +1,8 @@
 // The page around the card game: the table, my hand, the buttons for the kinds of five, the pace of the computer players, the end of a hand and of a match.
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:maximize';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
@@ -17,6 +21,7 @@ import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table } from './online';
 import { TONGUES, WORDS, type Lang } from './words';
 import * as value from './coins';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -279,7 +284,7 @@ const pad = new Pad({}, () => false, () => {
   $('how').textContent = pad.fill(T.pad);
   if (game) draw();
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (party?.back() || shut()) return; if (bar) bar = false; });
+const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (party?.back() || folds.close() || shut()) return; if (bar) bar = false; });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   pad.read();
@@ -298,7 +303,7 @@ function command(dt: number): void {
 const loop = new Loop((dt) => { command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
-function show(id: 'title' | 'game'): void { bar = false; for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; }
+function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; }
 /** Shows the table with what is there now. */
 function table(fresh: boolean): void {
   hint = -1;
@@ -436,7 +441,11 @@ addEventListener('keydown', (e) => {
 talk();
 dress({});
 show('title');
+ruled(mod, Game, RULES);
+mods({ id: 'maximize', samples, mod, party, loop, sound, pauses: false, put: (b) => { b.style.minHeight = '42px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize'], set: () => ({ maximize: { lang, level, hero, look, long } }) });
 loop.start();
 // For the tests and the film.
 Object.assign(window, { maximize: { scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get total() { return total; }, get round() { return round; }, get over() { return over; },
   set(g: Game, names: HeroId[], sum = [0, 0, 0, 0], n = 1) { game = g; who = names; total = sum; round = n; table(false); }, film: () => loop.stop(), frame: tick, take, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });

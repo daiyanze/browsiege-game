@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "charged",
+  "version": "1.0.0",
+  "name": { "zh": "满电开打", "en": "Fully charged", "fr": "Batterie pleine", "de": "Voll geladen", "pt": "Carga total" },
+  "about": { "zh": "大招只要一点电，赢的人回一半血，窗户一撞就碎", "en": "Supers cost little, winners heal half, and the window breaks at once", "fr": "Les supers coûtent peu, le gagnant récupère la moitié, la fenêtre casse au premier choc", "de": "Super kosten wenig, Sieger heilen zur Hälfte, das Fenster bricht sofort", "pt": "Os supers custam pouco, quem vence recupera metade e a janela quebra na hora" },
+  "clock": 90,
+  "last": 100,
+  "heal": 0.5,
+  "cracks": 1,
+  "cost": { "ex": 10, "slip": 10, "super": 20, "finish": 60 },
+  "most": { "hits": 30, "dmg": 700 }
+}

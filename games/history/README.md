@@ -17,3 +17,12 @@
 - 字节币：`src/coins.ts`。打倒一只恐龙、装好一个零件、撑过一夜都给，获救另有奖励；自己盖的炮塔打倒的也算。电脑玩家普通难度赢一局约每分钟 200。查法是 `bun test/pay.mjs history`。
 - 测试：`bun games/history/test.mjs`，加 `rules`、`page` 或 `words` 只跑一部分，三部分可以同时跑。`words` 用五种语言在六种屏幕尺寸上查按钮重叠、出界和太小。真手机、Safari、真手柄没测过，外文没请母语者校对。
 - 没做：驯养、官网卡片。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/history/mods/`：`longnight.json`（长夜：白天短、夜晚长，开局东西更多，炮塔更快），`supply.js`（清晨补给：撑过一夜就送木头、石头和吃的，并修好所有建筑）。
+- 能改的数值：白天黑夜多长、背包、力量、每种恐龙和人、建筑。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Island.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`night`、`day`、`dead`、`built`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --history && bun test/mods.mjs history`。

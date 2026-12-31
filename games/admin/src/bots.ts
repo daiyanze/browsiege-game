@@ -160,6 +160,7 @@ export function decide(v: View, skill: Skill, seed: number): Act {
     const start = dream(v, rng);
     few.forEach((m, i) => {
       const g = new Game({ ...start, hands: [...start.hands], played: [...start.played], laid: [...start.laid], log: [] }), luck = new Rng(seed + d);
+      g.trial = true;
       g.act(v.me, asAct(m.cards));
       for (let n = 0; n < 200 && !g.s.end; n++) g.act(g.s.ask, asAct(ranked(view(g, g.s.ask), QUICK, luck)[0].cards));
       // Winning counts most, doubling a little.

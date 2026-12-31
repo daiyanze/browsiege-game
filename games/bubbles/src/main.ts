@@ -1,4 +1,7 @@
 // The page around the bubbles: the settings, keys, gamepad and thumbs, what is said meanwhile, and the end.
+import { mod } from './mod';
+import { beside, mods, ruled } from '../../../shared/mods';
+import samples from 'mods:bubbles';
 import '../../../shared/content/saving';
 import { Loop, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
@@ -13,6 +16,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** Which one the player is: the first, but for a round with friends. */
@@ -382,5 +386,7 @@ void image(TEAM).then((img) => {
   // For the tests, which look at the state and cannot wait for a whole match, and for the film.
   Object.assign(globalThis, { bubbles: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   shell.show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
   loop.start();
 });

@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "longnight",
+  "version": "1.0.0",
+  "name": { "zh": "长夜", "en": "Long night", "fr": "Longue nuit", "de": "Lange Nacht", "pt": "Noite longa" },
+  "about": { "zh": "白天短、夜晚长，开局东西更多，炮塔更快", "en": "Short days and long nights, but a full bag and quicker turrets", "fr": "Jours courts et longues nuits, mais un sac plein et des tourelles plus vives", "de": "Kurze Tage und lange Nächte, dafür ein voller Beutel und schnellere Türme", "pt": "Dias curtos e noites longas, mas bolsa cheia e torres mais rápidas" },
+  "first": 90,
+  "day": 50,
+  "night": 65,
+  "bag": { "wood": 60, "stone": 40, "food": 12 },
+  "turret": { "every": 0.5, "r": 310 },
+  "builds": { "turret": { "wood": 10, "stone": 6 } },
+  "raiders": [{ "dino": "quick", "from": 1, "share": 4 }, { "dino": "crumb", "from": 1, "share": 6 }, { "dino": "spit", "from": 2, "share": 2 }, { "dino": "flip", "from": 2, "share": 3 }]
+}

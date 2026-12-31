@@ -45,6 +45,8 @@ export class Match {
   readonly table: Table;
   physics: Physics;
   news: News[] = [];
+  /** A copy in which something is only tried. */
+  trial = false;
   /** How all was before the last shot, for playing it again. */
   private before = '';
   private hit: { force: number; push: boolean } = { force: 0, push: false };
@@ -65,7 +67,7 @@ export class Match {
     return m;
   }
   /** The same match once more, to try something in it. */
-  copy(): Match { const m = new Match(JSON.parse(JSON.stringify(this.s))); m.before = this.before; return m; }
+  copy(): Match { const m = new Match(JSON.parse(JSON.stringify(this.s))); m.before = this.before; m.trial = true; return m; }
 
   get cue(): Ball { return this.s.balls[0]; }
   get(id: number): Ball | undefined { return this.s.balls.find((b) => b.id === id); }
@@ -122,7 +124,7 @@ export class Match {
   }
 
   // ---- the white one in hand ------------------------------------------------------------------------
-  private toHand(hand: Hand): void {
+  toHand(hand: Hand): void {
     const { s, table: t } = this;
     s.hand = hand;
     if (!hand) return;

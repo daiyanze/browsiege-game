@@ -1,11 +1,12 @@
 // Eight columns, everything face up, and four, three or two spare places. Piles: columns, spare places, homes.
 // The same table is played in two ways: red on black, or each suit on its own.
-import { allHome, alternates, follows, homeOf, isRed, last, rank, run, shift, shuffled, cards, range, suit, text, type Card, type Kind, type Move, type Rules, type State } from '../kit';
+import { HOUSE, allHome, alternates, follows, homeOf, isRed, last, rank, run, shift, shuffled, cards, range, suit, text, type Card, type Kind, type Move, type Rules, type State } from '../kit';
 
-const SPARE = [4, 3, 2];
+const SPARE = HOUSE.spare;
 const cells = (mode: number) => range(SPARE[mode]).map((i) => 8 + i);
 const homes = (mode: number) => range(4).map((i) => 8 + SPARE[mode] + i);
-const KINDS = SPARE.map((n): Kind[] => [...Array(8).fill('col'), ...Array(n).fill('cell'), ...Array(4).fill('home')]);
+const all = new Map<number, Kind[]>();
+const kindsOf = (n: number): Kind[] => { let k = all.get(n); if (!k) all.set(n, (k = [...Array(8).fill('col'), ...Array(n).fill('cell'), ...Array(4).fill('home')])); return k; };
 const free = (s: State, mode: number) => cells(mode).reduce((n, c) => n + +!s.p[c].length, 0);
 /** How many cards can go together: each could go by itself over the empty places. */
 export function most(s: State, mode: number, toEmpty: boolean): number {
@@ -22,7 +23,7 @@ const spares = (id: string, modes: number, fits: (c: Card, on: Card) => boolean)
     shuffled(no, cards(52)).forEach((c, i) => p[i % 8].push(c));
     return { p, n: 0 };
   },
-  kinds: (mode) => KINDS[mode],
+  kinds: (mode) => kindsOf(SPARE[mode]),
   table: (mode, lying) => lying
     ? { wide: 10, tall: 4.2, spots: [...range(8).map((i) => ({ x: i + 1, y: 0, fan: 'down' as const })), ...cells(mode).map((_, i) => ({ x: 0, y: i * 1.05 })), ...range(4).map((i) => ({ x: 9, y: i * 1.05 }))] }
     : { wide: 8, tall: 4.1, spots: [...range(8).map((i) => ({ x: i, y: 1.22, fan: 'down' as const })), ...cells(mode).map((_, i) => ({ x: i, y: 0 })), ...range(4).map((i) => ({ x: i + 4, y: 0 }))] },

@@ -16,3 +16,12 @@
 - 队员图 `shared/assets/team.png` 由 `python3 games/escape/tools/sheet.py` 生成，蜜獾来自 `shared/assets/player`（去掉锤子），其余来自弹窗潮的 `shared/assets/heroes/`。
 - 更新官网：把 `dist/escape/escape.js` 复制成官网的 `site/play/escape.js`；改了 `games/escape/page.html` 的结构或样式，官网的 `templates/escape.html` 要一起改；画面大改后用 `bun games/escape/tools/film.mjs <目录>` 重录卡片录像。
 - 测试：`bun games/escape/test.mjs`，加 `rules`、`guns`、`shop`（字节和商店）、`keys`、`touch` 或 `deep`（3D）只跑一部分。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/escape/mods/`：`flood.json`（弹窗洪水：弹窗又多又脆，每把枪的弹匣都很大，掉的字节也更多），`supply.js`（开门有奖：每守完一段，得一把更强的枪和 150 字节，追的人先冻住 4 秒）。
+- 能改的数值：两边的速度和血量、倒计时、潮水、枪、角色、弹窗怪、关卡、商店价格。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Exit404.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`go`、`pop`、`turned`、`floor`、`hold`、`open`、`board`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --escape && bun test/mods.mjs escape`。

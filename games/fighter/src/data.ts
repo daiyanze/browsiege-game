@@ -17,7 +17,7 @@ export const APART = 1180;
 export const PIXEL = 5;
 export const TEAM = 3;
 /** Seconds for two heroes. */
-export const CLOCK = 60;
+export let CLOCK = 60;
 
 /** Life, how hard it hits, steps forward and back, running, jumping, how much a hit throws it, and how large it is drawn. */
 export interface Stat { hp: number; hit: number; walk: number; back: number; run: number; jump: number; far: number; heavy: number; big: number; high: number }
@@ -67,15 +67,15 @@ export const FALL = 1.15;
 /** The battery, 0 to 100, one for each team. */
 export const COST = { ex: 25, slip: 25, super: 50, finish: 100 } as const;
 /** What the last of a team has at least when it comes in. */
-export const LAST = 50;
+export let LAST = 50;
 /** What the winner gets back before the next one comes, as a share of its life. */
-export const HEAL = 0.14;
+export let HEAL = 0.14;
 /** A combo ends after so many hits or so much damage: then whoever is hit falls out of it. */
 export const MOST = { hits: 16, dmg: 430, air: 6 };
 /** Held for so many ticks, a special or a super becomes the stronger one. */
-export const HOLD = 12;
+export let HOLD = 12;
 /** So many heavy hits at the edge break the window. */
-export const CRACKS = 2;
+export let CRACKS = 2;
 
 /** How well the computer plays: ticks until it sees something, how often it blocks, goes on with a combo, and attacks. */
 export interface Skill { see: number; block: number; combo: number; push: number; air: number; tech: number }
@@ -84,3 +84,6 @@ export const LEVELS: Skill[] = [
   { see: 17, block: 0.5, combo: 0.62, push: 0.55, air: 0.35, tech: 0.2 },
   { see: 11, block: 0.78, combo: 0.92, push: 0.75, air: 0.7, tech: 0.5 },
 ];
+
+/** For a mod, before anything has begun. */
+export function tune(t: { clock?: number; last?: number; heal?: number; hold?: number; cracks?: number }): void { CLOCK = t.clock ?? CLOCK; LAST = t.last ?? LAST; HEAL = t.heal ?? HEAL; HOLD = t.hold ?? HOLD; CRACKS = t.cracks ?? CRACKS; }

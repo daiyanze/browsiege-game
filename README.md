@@ -157,7 +157,9 @@ bun lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
 bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；不写代号跑全部，先跑 bun build.mjs --all
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
+bun test/mods.mjs brawl   # Mod：样例、坏文件、键盘手柄手机，要先构建那款；不写代号跑全部
 bun test/sideways.mjs     # 手机横屏：每款的开始页、选人页、对局和暂停都放得下，先构建
+bun test/fit.mjs          # 开始界面不用滚动：28 款、五种语言、八种窗口，约四分钟，收起的部分用触屏、键盘、手柄都能打开，先构建
 bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
@@ -179,6 +181,7 @@ games/<代号>/
   test.mjs      测试
   src/          代码
   assets/       只有它用的素材
+  mods/         Mod 样例
   tools/        平衡脚本、宣传片、画图
 games/city/     开放世界和弹窗潮（同一个程序），带语言、Mod、美术包和试玩页
 shared/         两款以上要用的：转交引擎、名单和文字、角色的图、画角色的脚本
@@ -190,7 +193,7 @@ dist/           全部构建结果，一款一个文件夹
 ```
 
 - 谁能引用谁：游戏只引用自己和 `shared/`，`shared/` 不引用任何游戏，`lobby/` 只引用 `shared/`，`extension/` 只引用 `games/city/` 和 `shared/`。`bun test/engine.mjs` 会检查每一款。“占线”借用“撤离 404”和“拆包”的五个文件是以前留下的，名单在那个测试里，只减不增。
-- 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，大厅和 App 的游戏是同一批：在 `app/games.json`、`lobby/games.json` 和 `lobby/src/hall/bays.json` 各加一条，再在下面的表里加一行。
+- 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。Mod 从第一版就接上，见“每款游戏都能加 Mod”。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，大厅和 App 的游戏是同一批：在 `app/games.json`、`lobby/games.json` 和 `lobby/src/hall/bays.json` 各加一条，再在下面的表里加一行。
 - 命令都在仓库根目录跑，代码里的路径也从根目录算起。
 
 | 游戏 | 文件夹 | 是什么 |
@@ -219,6 +222,7 @@ dist/           全部构建结果，一款一个文件夹
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
+| 跳出率 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
 | 切横幅 | [`games/slash/`](games/slash/README.md) | 手机当刀的体感游戏，试玩中，还没进大厅 |
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
@@ -228,6 +232,7 @@ dist/           全部构建结果，一款一个文件夹
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
+- `shared/mods/` 每款游戏的 Mod 列表、隔离框和规则怎么接进去，见“每款游戏都能加 Mod”
 - `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`、大厅的地毯 `carpet.ts`。只能引用引擎
   - 卡牌游戏的背景都是大厅的地毯：在 `main.ts` 画东西之前调用一次 `layCarpet()`，牌桌四周、顶栏、按钮栏和各个页面（`.page`）就会变成半透明，透出地毯，不用自己写背景色。图案和颜色只改 `carpet.ts`。测试用 `test/carpet.mjs` 的 `carpetSeen()`
   - 牌桌在手机竖屏下，别人不画坐着的样子，头像和概要排成一行放在桌子上方，桌布占满宽度，自己这边不变（Grant 2026-12-30 定，新的牌桌也照做）。样式在 `plates.css`：页面在自己的样式后面引入，用 `media` 写明哪种屏幕用，`--seats` 是几个人，五个人的下注桌给 `#table` 加 `five`。`seats.ts`、`betting.ts`、`table.ts` 看到 `--plates` 就只画脸。四人桌和三人桌是宽 800 以内的竖屏，“全选”“再开一个”是 700 以内，其他屏幕照旧。测试用 `test/upright.mjs` 的 `uprightWrong()`，俯视和倾斜都查每张牌在不在桌布上。按钮上方的提示一直留着两行的位置（“谁是队友”的外文是三行），提示变长变短桌子都不动；会写在那里的话列在 `test/upright.mjs` 的 `SAID`，加了新的话要补进去，由 `steadyWrong()` 检查放不放得下
@@ -250,6 +255,7 @@ dist/           全部构建结果，一款一个文件夹
 
 - 游戏只从 `shared/engine`、`shared/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `shared/content/`。
 - 标题、暂停、结束画面的切换，切走和手柄断开时自动暂停，键盘、触屏和手柄的操作，都用引擎的 `Shell`，别再各写一遍。“群发”和“滑动验证”是样例，其余游戏还是自己写的。
+- **开始界面不滚动**：手机横竖、平板、小窗口，五种语言都要一眼看全（Grant 2026-12-31 定）。在 `main.ts` 里调用一次 `fitted('面板的 id', { 部分的 id: 是什么 })`（`shared/content/fit.ts`，用的是引擎的 `Fit`）：放不下时先给面板加 `data-tight`，用这款自己的 CSS 省地方；还不够就从页面上最后一个部分起收成按钮，点开是单独一页，按钮上写着现在选的是什么。部分的名字已有五种语言，新的种类加在那个文件里。手柄的返回键要先调用 `fit.close()`，Esc 不用管。改了开始界面跑 `bun test/fit.mjs <代号>`。“占线”是样例；`#heroes` 排的角色在触屏上自动够 42 像素，牌桌都把它收成“角色”按钮；只靠 `data-tight` 就够的样例是“空标签页”。
 - 让玩家加 Mod 用 `shared/engine/mods`，每款游戏只说明开放什么。“守住首页”是样例，见它的 README。开放世界和弹窗潮还是自己原来的那套。
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `bun link ../syndroo`。
 - 完整的例子：`games/brawl/src/main.ts`、`games/combo/src/main.ts`，鼠标和手指拖放的 `games/siege/src/main.ts`，3D 的 `games/unpack/src/view.ts` 和 `games/escape/src/deep.ts`，把网页变成地图的 `games/city/src/world.ts` 和 `games/city/src/facade.ts`。
@@ -279,7 +285,7 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”“清除历史记录”和“滑动验证”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”和“跳出率”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -287,7 +293,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”的手柄在 `games/slide/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”“跳出率”的手柄在 `games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 多人联机
 
@@ -339,6 +345,30 @@ bun run auto --list             # 游戏的编号
 - 加一款游戏：写 `games/<代号>/tools/balance.mjs`，种子从 `from` 开始数，最后把总数（不是平均数）交给 `tell()`（`tools/auto/tell.mjs`），再在 `tools/auto/games.mjs` 加一条：跑什么、跑几局、什么算正常。至少查这几样：每局都打得完；一局多长；三档难度一档比一档难；站着不动赢不了；水平相同时两边各赢一半；每个角色、技能、阵容的胜率。
 - 弹窗潮的电脑玩家在 `games/city/tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `games/city/tools/player.js`，只走路不开车。
 - 各游戏自己的脚本照旧能单独跑，参数见各款的 README。
+
+### 每款游戏都能加 Mod
+
+**所有游戏都要能加 Mod，新游戏从第一版就做**（Grant 2026-12-31 定）。开放世界和弹窗潮有自己的一套，见上面“Mod”一节；其他游戏都用引擎的 `syndroo/mods` 和这里的 `shared/mods/`。
+
+玩家在标题页点“Mod”，选样例或者打开自己的文件。`.json` 只改数值，`.js` 还能写规则。写一个 Mod 最快的办法：在列表里点样例旁边的 ↓ 存下来，改完再打开。
+
+开了 Mod 以后，整个游戏和 Mod 一起在一个隔离的框里再跑一份，所以：
+- 数值直接改，不影响外面的游戏。没开 Mod 时，游戏的行为一点都不变。
+- 框里没有字节币，成绩另外存在 `<代号>_mods_kept`，不进记分牌。和朋友联机时没有 Mod。
+- 框里不能放秘密：浏览器不能完全禁止里面的东西往外传。
+
+给一款游戏接上，照 `games/brawl/`（实时的）或 `games/hearts/`（回合制的）做：
+1. `src/mods.ts`：`KIND` 写明开放哪些数值和范围，`apply()` 把它们写进游戏的表，`RULES` 写明规则在哪几步之后运行、能读什么、能做什么。这个文件不能碰网页，测试直接用它。
+   - 一整张表用 `like(表)`，范围按原来的数自动定；跑得太快会穿墙的速度，要自己用 `num(最小, 最大)` 收紧。
+   - 不是表里的数（`export const X = 3`）要先改成 `let`，再加一个 `tune()`。
+   - 电脑会在脑子里试走的游戏，要用 `real` 排除那些试走的副本，不然规则会多跑。
+   - 规则可能传来任何东西：数字先过 `amount(值, 最小, 最大)`，座位和编号先查有没有。
+2. `src/mod.ts`：几行，读出这次开的 Mod。`main.ts` 的第一个 `import` 必须是它，这样别的文件读到的已经是改过的数。
+3. `main.ts`：循环开始之前调用 `ruled(mod, 类, RULES)` 和 `mods({ id, samples, mod, party, loop, sound, keys, set })`。`keys` 是允许框里保存的名字，`set` 是带进去的选择，例如语言和角色。不能暂停的游戏加 `pauses: false`。按钮、列表和框都是运行时做的，不用改 `page.html`。标题页在小屏幕上刚好放满的，用 `put: beside('#start')` 把按钮放到“开始”旁边，或者放到角落，再跑那款的 `words` 或 `sizes` 测试。
+4. `build.mjs`：照样包上 `shared/mods/build.mjs`。
+5. `mods/`：至少两个样例，一个 `.json` 改数值，一个 `.js` 写规则，名字和说明写五种语言。
+6. 测试：`bun build.mjs --<代号> && bun test/mods.mjs <代号>`。它会打开每个样例玩一会儿，试坏文件和乱来的规则，再用键盘、手柄和手机各走一遍。回合制的游戏要在那个文件的 `ACT` 里写明怎么出一步。
+7. 改了开放的内容，旧的 Mod 不能用了，就把 `api` 加一。游戏自己的 README 写一节“Mod”。
 
 ### 记分牌
 

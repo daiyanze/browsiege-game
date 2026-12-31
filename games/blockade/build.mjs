@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. The ships and seas are drawn on the spot.
 export default async function makeBlockade() {
@@ -15,5 +16,5 @@ export default async function makeBlockade() {
     b.onResolve({ filter: /^virtual:(guns|crew)$/ }, (a) => ({ path: a.path.slice(8), namespace: 'blockade' }));
     b.onLoad({ filter: /.*/, namespace: 'blockade' }, (a) => ({ contents: `export default ${JSON.stringify({ guns, crew }[a.path])};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['games/blockade/src/main.ts'], outfile: `${out}/blockade.js`, plugins: [data] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['games/blockade/src/main.ts'], outfile: `${out}/blockade.js`, plugins: [data, samples('blockade')], ...WHOLE });
 }

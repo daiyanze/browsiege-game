@@ -131,6 +131,8 @@ export interface State {
 
 export const SEATS = [0, 1, 2];
 export class Game {
+  /** Only thought of by a computer player. */
+  trial = false;
   constructor(public s: State) {}
 
   /** `first` bids first. Without it, chance decides. */

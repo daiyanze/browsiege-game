@@ -1,0 +1,38 @@
+{
+  "api": 1,
+  "id": "boom",
+  "version": "1.0.0",
+  "name": {
+    "zh": "繁荣补丁",
+    "en": "Boom patch",
+    "fr": "Patch d’abondance",
+    "de": "Boom-Patch",
+    "pt": "Patch da fartura"
+  },
+  "about": {
+    "zh": "开局资源多，收入翻倍，每天走得更远，兵长得更快",
+    "en": "A rich start, double income, longer days and faster growing troops",
+    "fr": "Un départ riche, un revenu doublé, des journées plus longues et des troupes plus nombreuses",
+    "de": "Reicher Start, doppeltes Einkommen, längere Tage und schneller wachsende Truppen",
+    "pt": "Começo rico, renda dobrada, dias mais longos e tropas que crescem mais rápido"
+  },
+  "day": 220,
+  "heroCost": 1200,
+  "first": {
+    "bytes": 20000,
+    "code": 30,
+    "pixel": 25,
+    "key": 6
+  },
+  "income": {
+    "base": 1000,
+    "home2": 2000,
+    "home3": 4000
+  },
+  "units": {
+    "popup": { "grow": 24 },
+    "loudAd": { "grow": 12 },
+    "lowPower": { "grow": 21 },
+    "toolTip": { "grow": 20 }
+  }
+}

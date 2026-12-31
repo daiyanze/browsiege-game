@@ -1,8 +1,12 @@
 // The page around a round: clock, keys, fingers, panels. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:combo';
 import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
-import { Keys, Loop, Menu, Pad, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
+import { Fit, Keys, Loop, Menu, Pad, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
 import type { HeroId } from '../../../shared/content/cast';
 import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, mainKey, type Combo, type Key } from './data';
@@ -16,6 +20,7 @@ import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage');
@@ -67,7 +72,9 @@ const pad = new Pad<'1' | '2' | '3' | '4' | 'drop'>({ south: '1', east: '2', wes
   device();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : party?.sheet ?? $(mode === 'pause' ? 'paused' : mode)), () => { if (party?.back()) return; if (mode === 'pause') resume(); else if (mode === 'done') home(); });
+/** The parts of the title that are folded where there is no room. */
+let folds: Fit | null = null;
+const menu = new Menu(pad, () => (mode === 'play' ? null : party?.sheet ?? $(mode === 'pause' ? 'paused' : mode)), () => { if (party?.back() || folds?.close()) return; if (mode === 'pause') resume(); else if (mode === 'done') home(); });
 /** What the buttons mean outside of the fight. */
 function command(dt: number): void {
   pad.read();
@@ -506,6 +513,13 @@ img.onload = () => {
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__combo = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame, stop: () => loop.stop(), begin, banner, words: T };
+  ruled(mod, Sim, RULES);
+  mods({ id: 'combo', samples, mod, party, loop, sound, keys: ['combo-hero', 'combo-length', SAVED, ...RUNS.map((n) => `combo-best-${n}`)], set: () => ({ 'combo-hero': hero, 'combo-length': `${run}` }), put: (b) => $('start').after(b) });
+  folds = fitted('title', { how: 'rules' });
+  // The long list of skills never fits beside the rest: it opens as a page of its own, and is shut again with that page.
+  const how = $('how'), list = how.querySelector('details')!;
+  list.addEventListener('toggle', () => { if (!list.open) return; folds!.lay(); if (how.matches('[data-folded]:not([data-unfolded])')) folds!.show(how); });
+  new MutationObserver(() => { if (!how.hasAttribute('data-unfolded')) list.open = false; }).observe(how, { attributeFilter: ['data-unfolded'] });
   loop.start();
 };
 img.src = SHEET_URL;

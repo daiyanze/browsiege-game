@@ -6,8 +6,10 @@ export const H = 1080;
 /** How far past the window's edge somebody has to fly to be out. */
 export const OUT = { x: 50, top: 150, bottom: 60 };
 
-export const LIVES = 20;
-export const MATCH = 240;
+export let LIVES = 20;
+export let MATCH = 240;
+/** For a mod, before anything has begun. */
+export const tune = (t: { lives?: number; time?: number }): void => { LIVES = t.lives ?? LIVES; MATCH = t.time ?? MATCH; };
 export const BACK_IN = 2.5;
 /** Nobody can be hurt for so long after coming back. */
 export const SAFE = 2;

@@ -1,4 +1,8 @@
 // The page around Load More: the map, the battle, the town, and the three ways to play: fingers, keys and a gamepad.
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:patch';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress, picture } from '../../../shared/engine';
 import { FOE, ME, cityPic, drawUnit, extPic, heroUrl, resPic, tight } from './art';
@@ -17,6 +21,7 @@ import { Game, count, empty, fits, newGame, powerOf, type Fight, type GameState,
 import { sound } from './sound';
 import { BUILD, EXTN, EXTRA, HERO, KEYN, LANGS, RESN, RULES, SKILLN, STAT, T, TOWN, TRAIT, UNIT, lang, say, speak, type Lang } from './words';
 import { TILES, W, apart, tile, xOf, yOf } from './world';
+import { ON } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const page = document.documentElement, KEY = 'patchday';
@@ -491,17 +496,21 @@ function keyForce(h: Hero, k: KeyId): number { const f = FORCES(k, game!.sum(h, 
 
 // ---- title, pause, end ------------------------------------------------------------------------------------------
 let hard = 1, sure = false;
+/** The way to the mods, and with one what it is. */
+let modgo: HTMLElement | null = null;
+const told = mod ? el('p') : null;
+if (told) told.id = 'told';
 function drawTitle(): void {
   const names = say(T.hards).split(','), notes = say(T.hardNote).split(',');
   const langs = el('div', 'seg', ...(page.dataset.hall ? [] : LANGS.map((l) => button(l === lang ? 'on' : '', `l-${l}`, () => { speak(l); words(); save(); drawTitle(); }, { zh: '中文', en: 'EN', fr: 'FR', de: 'DE', pt: 'PT' }[l]))));
   langs.id = 'langs'; langs.hidden = !!page.dataset.hall;
   const heroes = el('div', '', ...(Object.keys(HEROES) as HeroId[]).map((id) => { const b = button(`pick${id === picked ? ' on' : ''}`, `p-${id}`, () => { picked = id; save(); sound.play('pick'); drawTitle(); }, face(id), say(HERO[id]), el('small', '', say(TOWN[HEROES[id].side])), el('small', '', say(SKILLN[HEROES[id].skill][0]))); b.setAttribute('aria-pressed', String(id === picked)); return b; }));
-  heroes.id = 'pick';
+  heroes.id = 'pick'; heroes.dataset.now = say(HERO[picked]);
   const note = el('span', '', notes[hard]); note.id = 'hardnote';
   const start = button(left ? 'quiet' : 'go', 'start', () => { if (left && !sure && !party) { sure = true; drawTitle(); return; } begin(); }, say(left && sure ? T.yes : T.start)), more = left ? button('go', 'resume', () => open(new Game(left!)), say(T.resume)) : null;
   first(more ?? start);
   start.id = 'start';
-  fill($('title'), langs, el('h1', '', say(T.title)), el('p', '', left && sure ? say(T.sure) : say(T.lead)), heroes, el('div', 'row', el('div', 'seg', ...names.map((n, i) => button(i === hard ? 'on' : '', `hard-${i}`, () => { hard = i; sound.play('pick'); drawTitle(); }, n))), note), el('div', 'row', more, start, button('quiet', 'how', () => how(), say(T.how)), page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
+  fill($('title'), langs, el('h1', '', say(T.title)), told, el('p', '', left && sure ? say(T.sure) : say(T.lead)), $('title').querySelector<HTMLElement>('[data-folds]'), heroes, el('div', 'row', el('div', 'seg', ...names.map((n, i) => button(i === hard ? 'on' : '', `hard-${i}`, () => { hard = i; sound.play('pick'); drawTitle(); }, n))), note), el('div', 'row', more, start, button('quiet', 'how', () => how(), say(T.how)), modgo, page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
 }
 function how(): void { fill($('paused'), el('h2', '', say(T.how)), el('div', 'rules', ...RULES.map(([a, b]) => el('div', '', el('h3', '', say(a)), el('p', '', say(b)))), el('div', '', el('h3', '', say(T.title)), el('p', '', pad.active ? pad.fill(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.mapTouch : T.mapKeys)), el('p', '', pad.active ? pad.fill(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.fightTouch : T.fightKeys)))), first(button('go', 'close', () => { if (game) pause(); else $('paused').hidden = true; }, say(T.close)))); show('paused'); }
 function pause(): void {
@@ -662,7 +671,9 @@ const pad = new Pad({}, () => false, (lost) => {
   if (lost && game && $('paused').hidden) pause();
   if (game) { if (arena) drawFight(); else hint(); }
 });
-const menu = new Menu(pad, () => party?.sheet ?? open$() ?? (inPanel ? $('fight') : null), cancel), nudges = new Nudges(pad);
+/** The parts of the title that become buttons where there is no room. */
+let folds: ReturnType<typeof fitted> | null = null;
+const menu = new Menu(pad, () => party?.sheet ?? open$() ?? (inPanel ? $('fight') : null), () => { if (!folds?.close()) cancel(); }), nudges = new Nudges(pad);
 function leavePanel(): void { inPanel = false; (document.activeElement as HTMLElement | null)?.blur?.(); }
 function command(dt: number): void {
   pad.read();
@@ -766,6 +777,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 
 const FORCES = (k: KeyId, pow: number) => FORCE[k]?.(pow) ?? 0;
 words(); size(); home(); size();
+ruled(mod, Game, ON);
+mods({ id: 'patch', samples, mod, party, loop, sound, keys: [KEY], set: () => ({ [KEY]: { lang, hero: picked } }), put: (b) => { b.className = 'quiet'; modgo = b; drawTitle(); }, intro: '#told' });
+folds = fitted('title', { pick: 'hero' });
 loop.start();
 // For the tests.
 Object.assign(window, { patch: { get rate() { return rate; }, set rate(n: number) { rate = n; }, get game() { return game; }, get arena() { return arena; }, get view() { return view; }, get sel() { return sel; }, get cursor() { return cursor; }, set cursor(t: number) { cursor = t; }, get spot() { return spot; }, get casting() { return casting; }, get ready() { return mineNow() || (myTurn() && !open$() && !game!.g.fight && !game!.g.ask.length); }, get days() { return days; }, begin, open, newGame, Game, order, refresh, plan, openTown, openHero, endDay, empty, Mind, FOE, party, get moves() { return moves; } } });

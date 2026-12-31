@@ -1,17 +1,22 @@
 // The page around the ring: picking teams, the hands of one or two players, the bars, practice and the end.
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:fighter';
 import '../../../shared/content/saving';
 import { FONT, Loop, Menu, ahead, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, STATS, TEAM, type HeroId } from './data';
 import { Hands, both, eight } from './hands';
 import type { Button, Input } from './pad';
-import { SIDE, Stage, face, here, load, summon } from './render';
+import { SIDE, Stage, face, here, load, picturesOf, summon } from './render';
 import { Sim, idle, type Dummy } from './sim';
 import { T, line, type Device } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -63,7 +68,9 @@ const pad = new Pad({}, () => false, (lost) => {
   write();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); else if (picks.length) { cancel(); picks.pop(); shown(); } });
+/** The parts of the title that become buttons where there is no room. */
+let folds: ReturnType<typeof fitted> | null = null;
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back() || folds?.close()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); else if (picks.length) { cancel(); picks.pop(); shown(); } });
 const device = (): Device => (touch ? 'touch' : pad.active ? 'pad' : 'keys');
 /** What the buttons of a gamepad mean outside of the fight. */
 function command(dt: number): void {
@@ -357,6 +364,7 @@ function shown(): void {
   [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', `${i === level}`));
   $('levels').hidden = kind === TWO;
   $('title').classList.toggle('two', kind === TWO);
+  $('heroes').dataset.now = picks.map((h) => T.heroes[h].name).join(' · ');
   const left = need() - picks.length;
   $('hint').textContent = calling ? T.loading : failed ? T.failed : !left ? T.ready : kind === SOLO ? T.pick(left) : kind === TWO ? T.pickTwo(whose(picks.length) + 1, Math.floor(picks.length / 2) + 1) : T.pickOne[picks.length];
   $<HTMLButtonElement>('start').disabled = left > 0;
@@ -423,6 +431,9 @@ void load().then(() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   setTouch(touch);
   show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'fighter', samples, mod, party, loop, sound, keys: ['fighter'], set: () => ({ fighter: { team: saved[SOLO], level } }), need: picturesOf });
+  folds = fitted('title', { heroes: 'hero' });
   loop.start();
   // For the test: look inside, turn the clock by hand, and start a bout that is always the same.
   (window as unknown as { fighter: unknown }).fighter = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { loop.steps(dt, () => { if (mode === 'play') tick(); }); draw(loop.between, dt); } };

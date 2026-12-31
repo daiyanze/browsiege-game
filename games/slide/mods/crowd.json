@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "crowd",
+  "version": "1.0.0",
+  "name": { "zh": "人山人海", "en": "Crowded road", "fr": "Route bondée", "de": "Volle Straße", "pt": "Estrada lotada" },
+  "about": { "zh": "弹窗多一倍半，但更脆，朋友的枪也更有用", "en": "Two and a half times the popups, but weaker, and friends shoot better", "fr": "Deux fois et demie plus de pop-ups, mais plus fragiles, et des amis qui tirent mieux", "de": "Zweieinhalbmal so viele Popups, aber schwächer, und Freunde schießen besser", "pt": "Duas vezes e meia mais pop-ups, mas mais fracas, e amigos que atiram melhor" },
+  "mate": 0.5,
+  "hard": { "easy": { "crowd": 2 }, "normal": { "crowd": 2.5 }, "hard": { "crowd": 2.6 } },
+  "foes": { "popup": { "hp": 1, "hurt": 5 } },
+  "cards": { "hp": [8, 18, 34, 58, 90] },
+  "find": { "odds": 0.02 }
+}

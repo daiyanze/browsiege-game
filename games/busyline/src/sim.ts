@@ -264,7 +264,7 @@ export class Sim {
   }
   /** Somebody gives up and goes down, to come back elsewhere or with other weapons. */
   quit(id: number): void { const p = this.s.people[id]; if (p.hp > 0) { if (p.car >= 0) { this.s.cars[p.car].seats[p.seat] = -1; p.car = -1; } p.hp = 0; p.deaths++; p.back = RULES.back; p.down = 0; } }
-  private lose(team: Team, n: number): void { this.s.traffic[team] = Math.max(0, this.s.traffic[team] - n); }
+  lose(team: Team, n: number): void { this.s.traffic[team] = Math.max(0, this.s.traffic[team] - n); }
 
   /** Whether somebody of that team can come back there: at the start, or at a point of their own that nobody attacks. */
   open(team: Team, at: number): boolean { return at < 0 || (this.s.posts[at]?.team === team && !this.s.posts[at].here[1 - team]); }

@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "springs",
+  "version": "1.0.0",
+  "name": { "zh": "弹簧楼", "en": "Tower of springs", "fr": "Tour à ressorts", "de": "Federturm", "pt": "Torre de molas" },
+  "about": { "zh": "四种新楼层，几乎每层都有弹簧，第一名到顶后还有 20 秒", "en": "Four new floors, springs nearly everywhere, 20 seconds left after the first one", "fr": "Quatre étages inédits, des ressorts presque partout, 20 secondes après le premier", "de": "Vier neue Etagen, fast überall Federn, 20 Sekunden nach dem Ersten", "pt": "Quatro andares novos, molas quase sempre, 20 segundos depois do primeiro" },
+  "limit": 20,
+  "floors": [
+    { "parts": [{ "x": 330, "w": 240, "h": 60, "spring": 450 }, { "x": 70, "w": 190, "h": 170 }, { "x": 640, "w": 190, "h": 170 }, { "x": 60, "w": 210, "h": 300 }, { "x": 630, "w": 210, "h": 300 }] },
+    { "parts": [{ "x": 80, "w": 200, "h": 80, "spring": 180 }, { "x": 400, "w": 200, "h": 150 }, { "x": 240, "w": 200, "h": 300 }, { "x": 620, "w": 200, "h": 300 }], "lines": [{ "x": 720, "from": 40, "to": 300 }] },
+    { "parts": [{ "x": 350, "w": 200, "h": 110, "kind": "crumble" }, { "x": 60, "w": 200, "h": 90, "spring": 160 }, { "x": 640, "w": 200, "h": 90, "spring": 740 }, { "x": 330, "w": 240, "h": 300 }, { "x": 60, "w": 180, "h": 220 }, { "x": 660, "w": 180, "h": 220 }] },
+    { "hard": true, "parts": [{ "x": 380, "w": 160, "h": 140, "kind": "slide", "by": 180, "secs": 4.5 }, { "x": 80, "w": 200, "h": 300 }, { "x": 620, "w": 200, "h": 300 }], "lines": [{ "x": 160, "from": 40, "to": 300 }, { "x": 740, "from": 40, "to": 300 }] }
+  ]
+}

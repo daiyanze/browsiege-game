@@ -12,3 +12,12 @@
 - 官网卡片的录像：`bun games/climb/tools/film.mjs <文件夹>`，八秒，每种语言一份。官网用 `<html data-hall>` 写“返回列表”去的地址。
 - 时间限制打开时，真人全到顶后也要等完 10 秒，从大厅打开（App 里都是）和朋友一起玩都一样；关掉时真人到齐就结束。手柄提前看结果用上键位（north），不用跳跃键，否则到顶后还在按跳会把倒数跳掉。
 - 测试：`bun games/climb/test.mjs`，加 `rules`、`floors` 或 `page` 只跑一部分。真手机、Safari 和真手柄没测过。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/climb/mods/`：`gusts.js`（阵风：每 8 秒来一阵上升风，领先的人吹得少一点），`springs.json`（弹簧楼：四种新楼层，几乎每层都有弹簧，第一名到顶后还有 20 秒）。
+- 能改的数值：限时、走跳、弹簧和碎块、弹窗、楼层。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Climb.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`done`、`stomp`、`hit`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --climb && bun test/mods.mjs climb`。

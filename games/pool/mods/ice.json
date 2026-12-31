@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "ice",
+  "version": "1.0.0",
+  "name": { "zh": "冰面球桌", "en": "Ice table", "fr": "Table de glace", "de": "Eistisch", "pt": "Mesa de gelo" },
+  "about": { "zh": "球滚得更远，库边更弹，袋口也大一些", "en": "Balls roll further, cushions bounce more, and the pockets are wider", "fr": "Les billes roulent plus loin, les bandes rebondissent plus, les poches sont plus larges", "de": "Kugeln rollen weiter, die Banden federn mehr, die Taschen sind weiter", "pt": "As bolas rolam mais longe, as tabelas quicam mais e as caçapas são maiores" },
+  "roll": 0.006,
+  "slide": 0.1,
+  "cushion": { "bounce": 0.92 },
+  "pockets": 1.25
+}

@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. Its heroes have poses without a weapon, drawn by tools/run/draw.mjs.
 export default async function makeRun() {
@@ -18,5 +19,5 @@ export default async function makeRun() {
     b.onResolve({ filter: /^virtual:runners$/ }, () => ({ path: 'runners', namespace: 'runners' }));
     b.onLoad({ filter: /.*/, namespace: 'runners' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/run/src/main.ts'], outfile: `${out}/run.js`, plugins: [runners] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/run/src/main.ts'], outfile: `${out}/run.js`, plugins: [runners, samples('run')], ...WHOLE });
 }

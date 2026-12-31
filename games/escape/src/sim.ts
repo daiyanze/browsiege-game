@@ -15,20 +15,20 @@ export { HZ };
 const DT = 1 / HZ;
 export const TEAM = 12;
 /** Seconds from the opening of the first door until somebody turns. */
-export const FUSE = 14;
-export const BOARDING = 8;
+export let FUSE = 14;
+export let BOARDING = 8;
 export const SHOCK = 300;
 
 export { GUNS, type GunKind };
-export const HUMAN_SPEED = 152;
-export const TURNED_SPEED = 170;
+export let HUMAN_SPEED = 152;
+export let TURNED_SPEED = 170;
 /** What a turned teammate can take before going down. It falls with the number of humans
  * left, or the first bites would decide the round. */
-export const TURNED_HP = 620;
+export let TURNED_HP = 620;
 /** How thick the popups come, on top of the numbers in map.ts; for tuning the whole round at once. */
-export const TIDE = 3;
+export let TIDE = 3;
 /** How much longer teammates wait for their gifts than a player. */
-export const LAG = 2.4;
+export let LAG = 2.4;
 /** The most bytes a teammate brings along. */
 const PURSE = 650;
 /** A jump: how fast it goes up, what pulls it down, and how fast it goes forward at least, so that
@@ -39,7 +39,7 @@ const FORWARD = 150;
 /** Seconds it takes a zombie to get up a step, by kind of popup; those who have turned are in between. */
 const CLIMB = [1, 0.5, 1.7, 0.8];
 /** Seconds down in a hole. Zombies climb out of it, and so does everybody who falls in: as a zombie. */
-export const PIT = 1.3;
+export let PIT = 1.3;
 export const CLIMB_TURNED = CLIMB[3];
 
 export interface Input { mx: number; my: number; aim: number; fire: boolean; use: boolean; reload: boolean; jump: boolean;
@@ -92,7 +92,7 @@ export interface Person extends Body {
   mind: { skill: number; sx: number; sy: number; post: number; dx: number; dy: number; aim: number; fire: boolean; use: boolean; wait: number; perch: boolean; hop: boolean; leg: Leg };
 }
 export interface Popup extends Body { kind: 0 | 1 | 2; face: number }
-export const POPUPS = [{ hp: 42, speed: 132, r: 14 }, { hp: 26, speed: 176, r: 12 }, { hp: 150, speed: 88, r: 19 }] as const;
+export const POPUPS: readonly { hp: number; speed: number; r: number }[] = [{ hp: 42, speed: 132, r: 14 }, { hp: 26, speed: 176, r: 12 }, { hp: 150, speed: 88, r: 19 }];
 
 /** `half` is half its length. The beaver's dam is one as well. */
 export interface FireWall { x: number; y: number; dx: number; dy: number; t: number; half: number; dam?: boolean }
@@ -962,7 +962,7 @@ export class Sim {
   }
 
   /** A place to come up: one of the vents of this stage, out of reach of any human. */
-  private vent(): [number, number] {
+  vent(): [number, number] {
     const s = this.s;
     const done = s.phase === 'board' ? 1 : s.phase === 'hold' ? s.done : 0;
     const list = STAGES[s.stage].vents.filter((v) => done >= v[2]).map(([c, r]): [number, number] => [c * CELL + 20, r * CELL + 20]).filter((v) => v[1] < s.crash - 30);
@@ -972,7 +972,7 @@ export class Sim {
     return list.sort((a, b) => gap(b) - gap(a))[0] || [STAGES[s.stage].vents[0][0] * CELL + 20, STAGES[s.stage].vents[0][1] * CELL + 20];
   }
 
-  private popup(x: number, y: number): void {
+  popup(x: number, y: number): void {
     const n = this.rng.next();
     const hard = this.s.stage;
     const kind = n < 0.08 + hard * 0.02 ? 2 : n < 0.2 + hard * 0.06 ? 1 : 0;
@@ -1006,3 +1006,6 @@ export class Sim {
     this.events.push({ t: 'over' });
   }
 }
+
+/** For a mod, before anything has begun. */
+export function tune(t: { fuse?: number; boarding?: number; speed?: number; turnedSpeed?: number; turnedHp?: number; tide?: number; lag?: number; pit?: number }): void { FUSE = t.fuse ?? FUSE; BOARDING = t.boarding ?? BOARDING; HUMAN_SPEED = t.speed ?? HUMAN_SPEED; TURNED_SPEED = t.turnedSpeed ?? TURNED_SPEED; TURNED_HP = t.turnedHp ?? TURNED_HP; TIDE = t.tide ?? TIDE; LAG = t.lag ?? LAG; PIT = t.pit ?? PIT; }

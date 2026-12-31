@@ -7,9 +7,9 @@ export const BOARD = { y: 1.2, half: 1.05, low: 2.8, high: 4.15 } as const;
 export const BALL_R = 0.2;
 /** The three-point line: an arc round the rim and two straight ends. */
 export const ARC = { r: 6.75, side: 6.6 } as const;
-export const MATCH = 5 * 60 * HZ;
-export const OVERTIME = 60 * HZ;
-export const SHOT_CLOCK = 20 * HZ;
+export let MATCH = 5 * 60 * HZ;
+export let OVERTIME = 60 * HZ;
+export let SHOT_CLOCK = 20 * HZ;
 
 export const HEROES = ['rabbit', 'fox', 'frog', 'penguin', 'badger', 'kangaroo', 'croc', 'pig', 'elephant', 'gorilla'] as const;
 export type HeroId = (typeof HEROES)[number];
@@ -42,11 +42,11 @@ export const CAN: Record<Role, { through: boolean; fade: boolean; hook: boolean;
   C: { through: false, fade: false, hook: true, box: true, dunk: true },
 };
 
-export const RUN = 4.1;
+export let RUN = 4.1;
 export const runOf = (s: Stats): number => RUN + s.run * 0.17;
 /** Upward speed of a jump, m/s. */
 export const leapOf = (s: Stats): number => 4.3 + s.jump * 0.13;
-export const GRAVITY = 9.8;
+export let GRAVITY = 9.8;
 /** How high the paws reach from the ground, standing with arms up. */
 export const REACH = 2.45;
 export const BODY = 0.42;
@@ -57,5 +57,8 @@ export const FAKE = 20;
 export const DRIVE = { t: 22, k: 1.75, wait: 46 } as const;
 export const STEAL = { hit: 7, end: 22, miss: 34, reach: 1.35 } as const;
 /** From where near the rim somebody on the run lays the ball up or dunks it. */
-export const LAYUP = 3.1;
+export let LAYUP = 3.1;
 export const dunkFrom = (s: Stats): number => 0.9 + s.jump * 0.11 + s.close * 0.06;
+
+/** For a mod, before anything has begun. */
+export function tune(t: { time?: number; extra?: number; clock?: number; pace?: number; gravity?: number; layup?: number }): void { MATCH = (t.time === undefined ? MATCH : Math.round(t.time * HZ)); OVERTIME = (t.extra === undefined ? OVERTIME : Math.round(t.extra * HZ)); SHOT_CLOCK = (t.clock === undefined ? SHOT_CLOCK : Math.round(t.clock * HZ)); RUN = t.pace ?? RUN; GRAVITY = t.gravity ?? GRAVITY; LAYUP = t.layup ?? LAYUP; }

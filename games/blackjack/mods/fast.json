@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "fast",
+  "version": "1.0.0",
+  "name": {
+    "zh": "快打快走",
+    "en": "Quick exit",
+    "fr": "Sortie rapide",
+    "de": "Schneller Abgang",
+    "pt": "Saída rápida"
+  },
+  "about": {
+    "zh": "每两手就走一个人，底注涨得猛；天生二十一点赔三倍",
+    "en": "Somebody leaves every two hands and the least bet climbs fast; a natural pays three times",
+    "fr": "Un départ toutes les deux mains et une mise minimale qui grimpe ; un naturel paie trois fois",
+    "de": "Alle zwei Hände geht jemand, der Mindesteinsatz steigt schnell; ein Blackjack zahlt dreifach",
+    "pt": "Alguém sai a cada duas mãos e a aposta mínima sobe rápido; um natural paga três vezes"
+  },
+  "house": {
+    "every": 2,
+    "least": [20, 60, 120, 240],
+    "natural": 3
+  }
+}

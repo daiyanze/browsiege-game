@@ -1,4 +1,8 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { beside, mods, ruled } from '../../../shared/mods';
+import samples from 'mods:brawl';
 import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
@@ -12,6 +16,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { LEVELS, online, type Opts } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** Which of the twelve the player is: the first one, but for a round with friends. */
@@ -324,5 +329,8 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   // For the tests, which look at the state and cannot wait for a whole round, and for filming, which turns the clock by hand.
   Object.assign(globalThis, { brawl: { stage, frame, party, get me() { return me; }, get live() { return live; }, byHand: () => loop.stop(), get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; } } });
   show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'brawl', samples, mod, party, loop, sound, keys: ['brawl'], set: () => ({ brawl: { hero, level } }), put: beside('#start') });
+  fitted('title');
   loop.start();
 });

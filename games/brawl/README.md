@@ -17,3 +17,12 @@
 - 文字都在 `words.ts`，五种语言，按 `<html lang>` 选，游戏名只写在开头的 `NAME`。网页里用 `data-t` 引用。方括号里的是按键，W、A、S、D 会按玩家的键盘换成实际印的字母（法语键盘是 Z、Q、S、D）。圆按钮上的字太长会自动缩小。
 - 官网：`<html data-hall="games.html">` 时，开始、暂停、结束三处出现“全部游戏”，标题也由官网自己写。官网卡片的录像用 `bun games/brawl/tools/film.mjs <文件夹> [语言]` 重录，镜头在它的 `SHOTS`。
 - 触摸监听装在 `document.body` 上，不要改回 `window`：iPhone 的 Safari 不把触摸送进只有 `window` 监听的 iframe。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/brawl/mods/`：`comeback.js`（绝地反击：落后 3 条命的一队，绝招冷却更快），`moon.json`（月球网页：跳得高、落得慢，平台换了位置，每队 12 条命）。
+- 能改的数值：几条命、多久、每个角色、走跳、招式、护盾、平台。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Brawl.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`ko`、`hit`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --brawl && bun test/mods.mjs brawl`。

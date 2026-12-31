@@ -1,4 +1,8 @@
 // The page around the island: settings, clock, keys, gamepad and thumbs, what to build, and the end.
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:history';
 import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
@@ -14,6 +18,7 @@ import { Stage } from './render';
 import { Sim, idle, type Input, type Said } from './sim';
 import { sound } from './sound';
 import { T, clock } from './words';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 type Screen = 'title' | 'play' | 'shop' | 'paused' | 'done';
@@ -403,5 +408,8 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
   // For the tests, which look at the state and cannot wait for a whole round.
   Object.assign(globalThis, { island: { get sim() { return sim; }, get screen() { return screen; }, get stage() { return stage; }, frame, start, party, get live() { return live; }, hold() { loop.stop(); } } });
   show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'history', samples, mod, party, loop, sound, keys: ['history'], set: () => ({ history: { mode, level } }) });
+  fitted('title');
   loop.start();
 });

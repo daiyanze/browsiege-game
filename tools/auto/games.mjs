@@ -254,6 +254,22 @@ export const GAMES = [
     },
   },
   {
+    id: 'pinball', name: '跳出率', coins: 'average good',
+    jobs: (long) => ['average', 'good', 'easy', 'hard', 'still'].map((k) => ({ key: k, script: 'games/pinball/tools/balance', n: long ? 96 : 16, lot: 8, args: (n) => [n, k] })),
+    judge(r, c) {
+      const NAMES = { home: '首页', servers: '机房', spam: '垃圾邮件', firewall: '防火墙', router: '路由器', split: '分屏', loading: '正在加载', scroll: '无限下滑', feed: '推荐算法', chat: '群聊' };
+      const sum = (k) => Object.values(r[k].cells).reduce((a, q) => ({ n: a.n + q.n, won: a.won + q.won, secs: a.secs + q.secs, stuck: a.stuck + q.stuck }), { n: 0, won: 0, secs: 0, stuck: 0 });
+      const all = Object.fromEntries(Object.keys(r).map((k) => [k, sum(k)]));
+      c.sound('20 分钟还没打完的局', Object.values(all).reduce((n, q) => n + q.stuck, 0));
+      c.rate('普通难度，普通玩家通关', all.average.won, all.average.n, [0.15, 0.6]);
+      c.rate('普通难度，熟练玩家通关', all.good.won, all.good.n, [0.25, 0.8]);
+      c.rate('只发球，不动拨片，通关', all.still.won, all.still.n, [0, 0.03]);
+      c.easier('轻松比困难好打', [all.easy.won, all.easy.n], [all.hard.won, all.hard.n]);
+      c.between('一局多长，分钟', all.average.secs / all.average.n / 60, [1, 6], (v) => v.toFixed(1));
+      c.bars('每张台通关的比例（普通难度，普通玩家）', Object.entries(r.average.cells).map(([k, q]) => ({ name: NAMES[k.split(' ')[1]], won: q.won, n: q.n })), [0.08, 0.75]);
+    },
+  },
+  {
     id: 'run', name: '滚到底', coins: 'all',
     jobs: (long) => [{ key: 'all', script: 'games/run/tools/balance', n: long ? 80 : 16, lot: 4, args: (n) => [n] }],
     judge({ all }, c) {
@@ -281,17 +297,24 @@ export const GAMES = [
     },
   },
   {
-    id: 'partners', name: '谁是队友', coins: 'even',
+    id: 'partners', name: '谁是队友', coins: 'classic',
     jobs: (long) => [
-      { key: 'even', script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1] },
+      { key: 'classic', script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1] },
+      ...['bounty', 'even'].map((rule) => ({ key: rule, script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1, 0, rule] })),
       { key: 'easy', script: 'games/partners/tools/balance', n: long ? 4000 : 1000, lot: 500, args: (n) => [n, 1, 0] },
       { key: 'hard', script: 'games/partners/tools/balance', n: long ? 2400 : 480, lot: 40, args: (n) => [n, 2, 1] },
     ],
-    judge({ even: e, easy, hard }, c) {
-      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands];
-      c.fact('一副牌', `${(e.steps / e.hands).toFixed(0)} 步，一个人拿两张红十的占 ${PCT(e.solo / e.hands)}`);
-      c.rate('两人一队时红十队赢', e.pairsRed, e.pairs, [0.4, 0.65]);
-      c.rate('一个打三个时那一个赢', e.soloRed, e.solo, [0.35, 0.8]);
+    judge({ easy, hard, ...rules }, c) {
+      const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands], e = rules.classic;
+      c.fact('一副牌', `${(e.steps / e.hands).toFixed(0)} 步，一个人拿两张红十的占 ${PCT(e.solo / e.hands)}，亮或揪过的占 ${PCT(e.open / e.hands)}`);
+      for (const [rule, name] of [['classic', '原味'], ['bounty', '悬赏'], ['even', '公平']]) {
+        const r = rules[rule], pts = r.redPoints / r.pairs / 2;
+        c.fact(`${name}：两人一队`, `红十队赢 ${PCT(r.pairsRed / r.pairs)}，平局 ${PCT(r.draws / r.pairs)}，另一队赢 ${PCT((r.pairs - r.pairsRed - r.draws) / r.pairs)}`);
+        c.fact(`${name}：一个打三个`, `那一个人赢 ${PCT(r.soloRed / r.solo)}，春天 ${PCT(r.spring / r.solo)}，每副平均 ${(r.soloPoints / r.solo).toFixed(2)} 分`);
+        // The first is not fair, and is meant to stay so.
+        if (rule === 'classic') c.fact('原味：红十队每人每副平均得分', `${pts.toFixed(2)}，家乡的玩法，本来就不公平`);
+        else c.between(`${name}：红十队每人每副平均得分`, pts, [-0.25, 0.25], (x) => x.toFixed(2));
+      }
       c.better('普通电脑比简单的多赢', ...edge(easy), '每副平均得分');
       c.better('困难电脑比普通的多赢', ...edge(hard), '每副平均得分');
     },

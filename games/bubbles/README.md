@@ -15,3 +15,12 @@
 - 调难度看 `bots.ts` 的 `SKILL`，再跑 `bun games/bubbles/tools/balance.mjs [场数] [clear|haul] [four|two|solo] [难度 0-2] [替身难度] [地图] [技能]`，会列出每个技能的胜率，全由电脑跑，不代表真人。
 - 官网卡片的录像：`bun games/bubbles/tools/film.mjs <文件夹>`，八秒，每种语言一份。
 - 测试：`bun games/bubbles/test.mjs`，加 `rules`、`page` 或 `sizes` 只跑一部分，三部分可以同时跑。真手机、Safari 和真手柄没测过，外文没请母语者校对。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/bubbles/mods/`：`arena.json`（空旷评论区：“评论区”换成几乎没有遮挡的地图，开局就能发两条），`crescendo.js`（越发越远：每 12 秒所有人的消息都多飞一格，你缠住对手后 2 秒内不会出事）。
+- 能改的数值：泡泡多久破、威力、走多快、道具的概率和上限、地图。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Bubbles.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`round`、`item`、`hung`、`out`、`saved`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --bubbles && bun test/mods.mjs bubbles`。

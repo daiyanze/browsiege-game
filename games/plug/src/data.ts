@@ -71,8 +71,8 @@ export const CAMPING = { first: 40, again: 65, leash: 300, grow: 0.09, speed: 19
 export const BOSS = { first: 300, again: 210, hp: 5200, atk: 95, gap: 1.2, range: 240, r: 70, bytes: 160, xp: 220, reboot: 15, at: [[1480, 1800], [1480, 760]] as Point[], armor: 25 } as const;
 
 // ---- a round --------------------------------------------------------------------------------
-export const LATE = 8.5 * 60;
-export const FINAL = 14 * 60;
+export let LATE = 8.5 * 60;
+export let FINAL = 14 * 60;
 /** Share of itself that a main computer loses each second at the very end. */
 export const DRAIN = 1 / 150;
 export const TOP = 12;
@@ -82,8 +82,8 @@ export const ULT = 5;
 export const PERKS_AT = [3, 7, 10] as const;
 export const PAY = { every: 1.7, start: 320, kill: 170, help: 75, streak: 35, xp: 110, xpLevel: 22, near: 720 } as const;
 export const back = (level: number, secs: number): number => Math.min(30, 4 + level * 1.1 + secs / 75);
-export const RECALL = 4;
-export const HEAL = 0.14;
+export let RECALL = 4;
+export let HEAL = 0.14;
 
 // ---- the animals ----------------------------------------------------------------------------
 export type HeroId = 'elephant' | 'turtle' | 'badger' | 'croc' | 'penguin' | 'flamingo' | 'octopus' | 'fox' | 'bee' | 'capybara';
@@ -145,3 +145,6 @@ export const MINDS = [
   { think: 0.45, miss: 60, use: 0.65, lead: 0.6, wise: 0.75, pay: 1 },
   { think: 0.25, miss: 22, use: 0.95, lead: 1, wise: 1, pay: 1.15 },
 ] as const;
+
+/** For a mod, before anything has begun. */
+export function tune(t: { late?: number; final?: number; recall?: number; heal?: number }): void { LATE = t.late ?? LATE; FINAL = t.final ?? FINAL; RECALL = t.recall ?? RECALL; HEAL = t.heal ?? HEAL; }

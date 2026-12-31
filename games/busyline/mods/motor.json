@@ -1,0 +1,32 @@
+{
+  "api": 1,
+  "id": "motor",
+  "version": "1.0.0",
+  "name": {
+    "zh": "车管够",
+    "en": "Rush hour",
+    "fr": "Heure de pointe",
+    "de": "Stoßzeit",
+    "pt": "Hora do rush"
+  },
+  "about": {
+    "zh": "车更多、更快，坏了也很快有新的",
+    "en": "More cars, faster ones, and new ones soon after",
+    "fr": "Plus de véhicules, plus rapides, et vite remplacés",
+    "de": "Mehr Fahrzeuge, schneller und bald ersetzt",
+    "pt": "Mais veículos, mais rápidos e logo repostos"
+  },
+  "garage": {
+    "8": { "bike": 4, "jeep": 4, "apc": 2, "tank": 2, "heli": 2 },
+    "16": { "bike": 4, "jeep": 4, "apc": 2, "tank": 2, "heli": 2 },
+    "24": { "bike": 4, "jeep": 4, "apc": 2, "tank": 2, "heli": 2 },
+    "32": { "bike": 4, "jeep": 4, "apc": 2, "tank": 2, "heli": 2 }
+  },
+  "cars": {
+    "bike": { "top": 20, "back": 5 },
+    "jeep": { "top": 17, "back": 6 },
+    "apc": { "top": 12, "back": 12 },
+    "tank": { "top": 9, "back": 15 },
+    "heli": { "top": 18, "back": 15 }
+  }
+}

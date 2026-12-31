@@ -617,7 +617,7 @@ export class Sim {
   private jitter(): number { return ((this.s.tick * 7919) % 31) - 15; }
 
   // ---- keycaps -----------------------------------------------------------------------------
-  private addCap(key: Key, x: number, y: number, not = -1): void {
+  addCap(key: Key, x: number, y: number, not = -1): void {
     const at = { x: clamp(x, 40, W - 40), y: clamp(y, 60, H - 40) };
     pushOut(this.s.walls, at, 24);
     this.s.caps.push({ id: this.s.next++, key, ...at, t: 0, not });
@@ -661,7 +661,7 @@ export class Sim {
     this.s.foes.push(f);
     return f;
   }
-  private enter(kind: FoeKind): void {
+  enter(kind: FoeKind): void {
     const side = this.rng.int(4);
     const u = this.rng.next();
     this.addFoe(kind, side === 0 ? -30 : side === 1 ? W + 30 : u * W, side === 2 ? -10 : side === 3 ? H + 40 : u * H);

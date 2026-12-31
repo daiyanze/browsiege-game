@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // The larger pictures of tools/heroes/fight.mjs, and everybody else as a crowd that watches.
 export default async function makeFighter() {
@@ -18,5 +19,5 @@ export default async function makeFighter() {
     b.onResolve({ filter: /^virtual:ring$/ }, () => ({ path: 'ring', namespace: 'ring' }));
     b.onLoad({ filter: /.*/, namespace: 'ring' }, () => ({ contents: `export const CROWD = ${JSON.stringify(crowd)}; export const FACES = ${JSON.stringify(Object.fromEntries(HEROES.map((id) => [id, png(id, 'right-0')])))};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/fighter/src/main.ts'], outfile: `${out}/fighter.js`, plugins: [ring] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/fighter/src/main.ts'], outfile: `${out}/fighter.js`, plugins: [ring, samples('fighter')], ...WHOLE });
 }

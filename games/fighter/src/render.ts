@@ -2,6 +2,7 @@
 // The rules know nothing of this. Here y goes down and the ground is 0, one unit is one unit of the ring.
 import { CROWD, FACES } from 'virtual:ring';
 import { FONT, Figures, picture as power, type Pose } from '../../../shared/engine';
+import { door, need } from '../../../shared/mods';
 import { PIXEL, RING, STATS, type HeroId } from './data';
 import { BEATS, KITS, PICS, type Light, type Move } from './kits';
 import { blade, cracks, focus, rnd, shield, spear, star } from './light';
@@ -20,13 +21,14 @@ export const SIDE = ['#3f9bff', '#ff8a3d'];
 const sheets = new Map<HeroId, Figures<HeroId>>();
 const asked = new Map<HeroId, Promise<void>>();
 /** The pictures lie next to the script, wherever the page is: on the website the two are in different folders. */
-const NEXT = new URL('.', (document.currentScript as HTMLScriptElement).src).href;
+const NEXT = document.currentScript ? new URL('.', (document.currentScript as HTMLScriptElement).src).href : '';
 /** A small script and not a picture, so that it also works when the page is opened from a folder. */
 function fetchHero(id: HeroId): Promise<void> {
   const had = asked.get(id);
   if (had) return had;
   const all = ((window as unknown as { fighterPictures?: Partial<Record<HeroId, string[]>> }).fighterPictures ??= {});
-  const file = new Promise<void>((done, fail) => { if (all[id]) return done(); const s = document.createElement('script'); s.src = `${NEXT}heroes/${id}.js`; s.onload = () => { s.remove(); done(); }; s.onerror = () => { s.remove(); fail(new Error(`no pictures of ${id}`)); }; document.head.append(s); });
+  // With a mod there is no way to any file, but the page around has them.
+  const file = door ? need(id).then((got) => { all[id] = got as string[]; }) : new Promise<void>((done, fail) => { if (all[id]) return done(); const s = document.createElement('script'); s.src = `${NEXT}heroes/${id}.js`; s.onload = () => { s.remove(); done(); }; s.onerror = () => { s.remove(); fail(new Error(`no pictures of ${id}`)); }; document.head.append(s); });
   const p = file.then(async () => { const f = new Figures<HeroId>(104, 88, 44, 82, 3); await f.load({ [id]: all[id]! } as Record<HeroId, string[]>); sheets.set(id, f); });
   asked.set(id, p);
   // Whoever did not come can be asked again.
@@ -35,6 +37,8 @@ function fetchHero(id: HeroId): Promise<void> {
 }
 /** Resolves once all of them can be drawn. */
 export async function summon(ids: HeroId[]): Promise<void> { await Promise.all(ids.map(fetchHero)); }
+/** The pictures themselves, for the page's frame. */
+export async function picturesOf(id: string): Promise<string[]> { if (!Object.hasOwn(STATS, id)) throw new Error('nobody'); await fetchHero(id as HeroId); return (window as unknown as { fighterPictures: Record<string, string[]> }).fighterPictures[id]; }
 export const here = (ids: HeroId[]): boolean => ids.every((id) => sheets.has(id));
 /** Lets go of everybody else: with their edges the pictures of one hero take more than ten megabytes. */
 function dismiss(but: HeroId[]): void { for (const id of [...sheets.keys()]) if (!but.includes(id)) { sheets.delete(id); asked.delete(id); } }

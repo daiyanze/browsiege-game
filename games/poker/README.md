@@ -14,3 +14,12 @@
 - 全下和白白弃牌要按两次；键盘的 A 和手柄的上键按住才全下。一局中途关掉网页，下次能接着打。
 - 官网卡片的录像：`bun games/poker/tools/film.mjs <文件夹> [语言]`，八秒，画面里有文字，每种语言录一份，先要 `--poker` 构建。官网用 `<html data-hall>` 写“返回列表”去的地址，这时语言跟着网页走，不显示语言按钮。
 - 测试：`bun games/poker/test.mjs`，加 `rules`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 用五种语言在八种屏幕上找放不下和叠在一起的东西，后面加语言只跑一种。真手机、Safari 和真手柄没测过。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/poker/mods/`：`bounty.js`（人头奖金：每淘汰一个人，那一手赢得最多的人拿 400；被淘汰的越多，奖金越高），`turbo.json`（加速赛：每三手涨一次盲注，起始筹码少，很快见分晓）。
+- 能改的数值：起始筹码、几手涨一次盲注、每一级盲注。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Poker.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`fold`、`check`、`call`、`bet`、`raise`、`allin`、`street`、`end`、`left`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。规则只在一手结束后才能给钱或扣钱，不会把人扣到出局。
+- 测试：`bun build.mjs --poker && bun test/mods.mjs poker`。

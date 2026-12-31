@@ -1,0 +1,26 @@
+{
+  "api": 1,
+  "id": "tabloid",
+  "version": "1.0.0",
+  "name": {
+    "zh": "女王翻倍",
+    "en": "Queen of scandal",
+    "fr": "Reine du scandale",
+    "de": "Skandalkönigin",
+    "pt": "Rainha do escândalo"
+  },
+  "about": {
+    "zh": "黑桃皇后算 26 个赞，第一轮就能扔出来；每局传五张牌",
+    "en": "The queen of spades is worth 26 likes and may fall in the first trick; five cards are passed",
+    "fr": "La dame de pique vaut 26 likes et peut tomber au premier pli ; on passe cinq cartes",
+    "de": "Die Pikdame zählt 26 Likes und darf im ersten Stich fallen; fünf Karten werden weitergegeben",
+    "pt": "A dama de espadas vale 26 curtidas e pode cair na primeira vaza; passam-se cinco cartas"
+  },
+  "house": {
+    "queen": 26,
+    "pass": 5,
+    "firstTrick": true,
+    "queenBreaks": true,
+    "limits": [80, 160]
+  }
+}
