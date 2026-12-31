@@ -631,6 +631,7 @@ function tickFrame(dt: number): void {
     if ((mode === 'title' || mode === 'pick') && sim.s.phase === 'over') { over(); sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
   }
+  if (!loop.due(!still())) return;
   if (inside() && (mode === 'play' || mode === 'pause')) {
     deep!.draw(sim, still() ? 0 : dt, between);
     if (mode === 'play') hud();

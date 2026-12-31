@@ -422,7 +422,7 @@ function tickFrame(dt: number): void {
     if (mode === 'title' && over) { sim = title(); art.reset(); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) { $('banner').className = ''; pages.shift()?.(); }
   }
-  art.draw(sim, still ? 0 : dt, between, mode === 'title' ? { x: 550, y: 380 } : null);
+  if (loop.due(!still)) art.draw(sim, still ? 0 : dt, between, mode === 'title' ? { x: 550, y: 380 } : null);
 }
 const loop = new Loop((dt) => { command(dt); demos.tick(dt); tickFrame(dt); }, HZ);
 function fit(): void {
