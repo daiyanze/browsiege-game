@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "rush",
+  "version": "1.0.0",
+  "name": { "zh": "快节奏", "en": "Rush hour", "fr": "Heure de pointe", "de": "Stoßzeit", "pt": "Hora do rush" },
+  "about": { "zh": "弹窗跑得快、血少，动物出手也快，首页只有 10 点生命", "en": "Foes are quick and frail, animals strike faster, and the homepage has only 10 lives", "fr": "Ennemis rapides et fragiles, animaux plus vifs, et 10 vies seulement", "de": "Gegner sind schnell und schwach, Tiere schlagen öfter zu, nur 10 Leben", "pt": "Inimigos rápidos e fracos, animais mais ágeis e só 10 vidas" },
+  "lives": 10,
+  "animals": {
+    "badger": { "cd": [0.9, 0.8, 0.7] },
+    "kangaroo": { "cd": [0.8, 0.65, 0.55] },
+    "flamingo": { "cost": 50, "cd": [0.45, 0.4, 0.36] },
+    "puffer": { "cost": 70, "cd": [1.2, 1.1, 1] },
+    "croc": { "cd": [1.3, 1.2, 1.1] },
+    "octopus": { "cd": [0.7, 0.65, 0.55] }
+  },
+  "foes": {
+    "popup": { "hp": 24, "speed": 1.8 },
+    "timer": { "hp": 16, "speed": 3 },
+    "cookie": { "hp": 80, "speed": 1.2 },
+    "video": { "hp": 150, "speed": 1.05 },
+    "note": { "hp": 22, "speed": 1.4 },
+    "boss": { "speed": 0.7 }
+  }
+}

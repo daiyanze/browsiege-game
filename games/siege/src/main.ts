@@ -12,6 +12,20 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Input, type Opts } from './online';
+import { enter, textIn } from '../../../shared/engine/mods';
+import { ModPage, type Given, type Said } from './modpage';
+import { ModRules, SIEGE, apply } from './mods';
+
+/** With a mod this same script runs once more, in a frame of its own: then this is the way out to the page around it. */
+const door = enter<Given>();
+const mod = door?.load(SIEGE)[0];
+const tell = (m: Said) => door?.say(m);
+if (mod) {
+  apply(mod, T, document.documentElement.lang);
+  // What is kept in the frame is gone with it, so the page tells it and is told.
+  keep('siege_levels', door!.data.best);
+  keep('siege_team', door!.data.team);
+}
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const sound = newSound();
@@ -27,7 +41,8 @@ let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let fast = false;
 let endIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<null, Opts>({ game: online, begin: together, back: () => { away(); levels(); } });
+/** Not with a mod, which the others do not have. */
+const party = door ? null : Party.here<null, Opts>({ game: online, begin: together, back: () => { away(); levels(); } });
 let live: Live<Sim, Input> | null = null;
 /** What one would like to do, one for each step, and what has happened since the last picture. */
 let wishes: Order[] = [];
@@ -185,9 +200,9 @@ const pad = new Pad({}, () => false, (lost) => {
   text('keys', pad.active ? pad.fill(T.padKeys) : T.keys);
   if (lost) pause();
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : (['title', 'paused', 'done', 'team'].map($).find((el) => !el.hidden) ?? null)), () => {
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : (['title', 'paused', 'done', 'team', 'mods'].map($).find((el) => el && !el.hidden) ?? null)), () => {
   if (party?.back()) return;
-  if (mode === 'pause') resume(); else if (!$('team').hidden) ready(); else if (mode === 'done') levels();
+  if (mode === 'pause') resume(); else if (!$('team').hidden) ready(); else if (mods && !$('mods').hidden) show('title'); else if (mode === 'done') levels();
 });
 const nudges = new Nudges(pad);
 /** The cell under the frame, on the map. */
@@ -274,6 +289,7 @@ function guide(): void {
 
 onPress((e) => {
   if (e.code === 'KeyM') return mute();
+  if (e.code === 'Escape' && mods && !$('mods').hidden) return show('title');
   if (e.code === 'Escape' && mode === 'play' && (shop || picked || (walking && drag))) { shop = null; picked = 0; if (walking) drag = null; return; }
   if (e.code === 'Escape' || e.code === 'KeyP') return void (mode === 'play' ? pause() : mode === 'pause' && resume());
   if (mode !== 'play') return;
@@ -308,7 +324,7 @@ function call(): void {
   if (!sim.mayCall || !order({ do: 'call' })) return;
   shop = null;
   used = true;
-  if (!live) { hear(sim.events); sim.events = []; }
+  if (!live) { rules?.heard(sim); hear(sim.events); sim.events = []; }
 }
 function turn(): void { const p = petNow(); if (p && ANIMALS[p.kind].turns) { order({ do: 'turn', id: p.id }); sound.play('pick'); } }
 /** The name of a button before what it does, for whoever plays with a gamepad. */
@@ -325,6 +341,8 @@ function speed(): void { if (!live) fast = !fast; }
 const text = (id: string, s: string) => { const el = $(id); if (el.textContent !== s) el.textContent = s; };
 const hide = (id: string, on: boolean) => { const el = $(id); if (el.hidden !== on) el.hidden = on; };
 let toastFor = 0;
+/** The mod's own rules. */
+const rules = mod && new ModRules(mod, (at, fn) => door!.run(mod, at, fn), (s) => toast(s, 2.2), document.documentElement.lang);
 function toast(s: string, secs = 1.8): void { text('toast', s); $('toast').className = 'on'; toastFor = secs; }
 function hear(events: Ev[]): void {
   for (const e of events) {
@@ -413,8 +431,9 @@ function hud(): void {
 
 // ---- rounds ------------------------------------------------------------------------------------------
 const show = (id: string | null) => {
-  for (const p of ['title', 'paused', 'done', 'team']) $(p).hidden = p !== id;
-  document.body.classList.toggle('playing', id !== 'title' && id !== 'team');
+  for (const p of ['title', 'paused', 'done', 'team', 'mods']) { const el = $(p); if (el) el.hidden = p !== id; }
+  document.body.classList.toggle('playing', id !== 'title' && id !== 'team' && id !== 'mods');
+  tell({ do: 'playing', on: mode === 'play' });
   fit();
 };
 /** Seconds that a drag has been held at the edge of the map. */
@@ -481,7 +500,7 @@ function best(now = 0): void {
 function finish(): void {
   live = null;
   party?.done();
-  scored({ g: 'siege', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'wave', n: [sim.s.wave], m: LEVELS[level].id });
+  if (!door) scored({ g: 'siege', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'wave', n: [sim.s.wave], m: LEVELS[level].id });
   mode = 'done';
   const { s } = sim;
   const won = s.phase === 'won';
@@ -489,8 +508,8 @@ function finish(): void {
   text('verdict', won ? T.won : T.lost);
   text('story', won ? T.wonStory(s.lives, s.stats.killed, s.stats.fell) : T.lostStory(s.wave, s.stats.killed, s.stats.fell));
   best(won ? 100 + s.lives : s.wave);
-  pay.prize(value.prize(s));
-  pay.show($('story'));
+  // A mod can make winning as easy as it likes, so it pays nothing.
+  if (!door) { pay.prize(value.prize(s)); pay.show($('story')); } else tell({ do: 'best', level: LEVELS[level].id, n: won ? 100 + s.lives : s.wave });
   const next = won && level < LEVELS.length - 1;
   hide('next', !next);
   $('again').className = next ? 'plain' : 'big';
@@ -503,8 +522,9 @@ function tick(dt: number): void {
   // With friends the round goes on while one looks at the pause page.
   if (mode === 'play' || mode === 'title' || (live && !party!.alone && mode === 'pause')) {
     const happened = () => {
+      if (mode === 'play') rules?.heard(sim);
       board.take(sim, sim.events);
-      if (mode !== 'title' && (drops.owed += pay.made(value.made(sim.s)))) drops.fall(home(0));
+      if (!door && mode !== 'title' && (drops.owed += pay.made(value.made(sim.s)))) drops.fall(home(0));
       hear(sim.events);
     };
     if (live) {
@@ -543,7 +563,7 @@ function tick(dt: number): void {
 const loop = new Loop((dt) => { command(dt); tick(dt); }, HZ);
 /** The title plays by itself, and opens in the middle of things. */
 function demo(): void {
-  sim = new Sim(LEVELS[0]);
+  sim = new Sim(LEVELS.find((l) => l.id === 'shop'));
   bot = new Bot(STYLES.both);
   board.clear();
   board.cam = 0;
@@ -559,6 +579,25 @@ function fit(): void {
   document.body.classList.toggle('wide', wide);
   const r = $('mid').getBoundingClientRect();
   board.size(r.width - 6, r.height - 10, sim.map, !wide);
+}
+
+/** The page has mods to choose from. In the frame the same button leaves the one that is on. */
+const mods = door || party ? null : new ModPage({ leave: () => loop.stop(), back: () => { loop.start(); show('mods'); $('modopen').focus(); }, given: () => ({ team, muted: sound.muted }) });
+function modButton(): void {
+  const b = $('modgo');
+  b.hidden = !door && !mods;
+  if (mods) {
+    b.addEventListener('click', () => { mods.clear(); mods.list(); show('mods'); });
+    $('modback').addEventListener('click', () => show('title'));
+  } else if (mod) {
+    const lang = document.documentElement.lang, name = textIn(mod.name, lang);
+    b.textContent = T.modLeave;
+    b.addEventListener('click', () => tell({ do: 'leave' }));
+    document.querySelector('#title [data-t=intro]')!.textContent = `${name}${mod.about ? `${T.colon}${textIn(mod.about, lang)}` : ''}`;
+    door!.onTell = () => pause();
+    if (door!.data.muted) mute();
+    tell({ do: 'up', name });
+  }
 }
 
 /** A button with an animal on it. */
@@ -672,6 +711,7 @@ img.onload = () => {
   for (const [id, fn] of [['again', () => start()], ['restart', () => start()], ['next', () => start(level + 1)], ['list', levels], ['list2', levels], ['swap', () => pick(false)], ['swap2', () => pick(true)], ['ready', ready], ['resume', resume], ['pause', pause], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   demo();
+  modButton();
   show('title');
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
@@ -679,8 +719,9 @@ img.onload = () => {
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__siege = {
     get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get cell() { return cell; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
-    byHand() { loop.stop(); }, party, get live() { return live; }, order, tick, pick(id: number) { picked = id; },
+    byHand() { loop.stop(); }, party, mods, mod, get live() { return live; }, order, tick, pick(id: number) { picked = id; },
   };
   loop.start();
 };
-img.src = SHEET;
+// The page has been told what is wrong with the mod.
+if (door && !mod) tell({ do: 'bad' }); else img.src = SHEET;
