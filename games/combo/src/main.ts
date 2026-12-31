@@ -8,8 +8,11 @@ import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, m
 import { Demos } from './demo';
 import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
+import { mapOf } from './maps';
 import { newSound } from './sound';
 import { T } from './words';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Opts } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
@@ -25,6 +28,11 @@ let hero: HeroId = 'badger';
 let run = 10;
 /** The round as it was when the level began, to come back to. */
 const SAVED = 'combo-run-1';
+/** Everybody else at the table, where there are others. */
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: () => { over(); home(); } });
+let live: Live<Sim, Input> | null = null;
+/** Who the player is among the four. */
+let me = 0;
 let endIn = 0;
 /** Minutes that a run takes, as balance.mjs measures it. */
 const MINUTES: Record<number, number> = { 10: 10, 20: 20, 30: 32 };
@@ -44,7 +52,7 @@ const MAP = {
 } as const;
 const keys = new Keys<(typeof MAP)[keyof typeof MAP]>(MAP, () => mode === 'play');
 /** Every place on the stage is good for the stick, and the buttons are not on it. */
-const pay = new Pay(), drops = new Drops(stage, () => { const p = sim.s.people[0]; return onScreen(stage, art.eye, p.x, p.y - 40); });
+const pay = new Pay(), drops = new Drops(stage, () => { const p = sim.s.people[me]; return onScreen(stage, art.eye, p.x, p.y - 40); });
 /** Whether the player has moved since the round began: the others win without that. */
 let acted = false;
 /** Where the boss was last seen. */
@@ -58,11 +66,11 @@ const pad = new Pad<'1' | '2' | '3' | '4' | 'drop'>({ south: '1', east: '2', wes
   device();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode === 'pause' ? 'paused' : mode)), () => { if (mode === 'pause') resume(); else if (mode === 'done') home(); });
+const menu = new Menu(pad, () => (mode === 'play' ? null : party?.sheet ?? $(mode === 'pause' ? 'paused' : mode)), () => { if (party?.back()) return; if (mode === 'pause') resume(); else if (mode === 'done') home(); });
 /** What the buttons mean outside of the fight. */
 function command(dt: number): void {
   pad.read();
-  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); else start(); }
+  if (pad.pressed('menu') && !party?.sheet) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); else start(); }
   else if (pad.pressed('view')) mute();
   else menu.read(dt);
 }
@@ -74,8 +82,8 @@ onPress((e) => {
   if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode !== 'play' && start();
 });
 const letGo = () => { keys.clear(); pad.clear(); thumbs.clear(); cast = -1; drop = false; };
-addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+addEventListener('blur', () => { letGo(); if (mode === 'play' && !live) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
 /** Buttons in the fight act on the press, and with a second finger too. */
 function press(el: HTMLElement, fn: () => void): void {
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.wake(); if (mode === 'play') fn(); });
@@ -110,6 +118,8 @@ function read(): Input {
 // ---- panels --------------------------------------------------------------------------------
 const text = (el: HTMLElement, s: string) => { if (el.textContent !== s) el.textContent = s; };
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', words = '') => { const el = document.createElement(tag); el.className = cls; el.textContent = words; return el; };
+/** What the other people are called. */
+let names = new Map<number, string>();
 let bannerFor = 0;
 let bannerRank = 0;
 /** A less important line does not wipe out a more important one. */
@@ -121,11 +131,11 @@ function banner(big: string, small = '', tone = '', secs = 2.6, rank = 1): void 
   $('banner').className = `on ${tone}`;
   bannerFor = secs;
 }
-const nameOf = (id: number) => T.heroes[sim.s.people[id].hero]!;
+const nameOf = (id: number) => names.get(id) ?? T.heroes[sim.s.people[id].hero]!;
 
 function hear(events: GameEvent[]): void {
   for (const e of events) {
-    const mine = 'id' in e && e.id === 0;
+    const mine = 'id' in e && e.id === me;
     if (e.t === 'cast') { const c = e.combo; sound.play(mainKey(c) || 'mix', mine ? 1 : 0.35); }
     else if (e.t === 'over') sound.play(e.won ? 'won' : 'lost');
     else if (e.t === 'spin' || e.t === 'stuck' || e.t === 'locked' || e.t === 'call' || e.t === 'move') sound.play('warn');
@@ -137,13 +147,13 @@ function hear(events: GameEvent[]): void {
     else if (e.t === 'stage' || e.t === 'bars' || e.t === 'hit') { /* Silent. The rest has its own sound. */ }
     else if (e.t === 'key' || e.t === 'made' || e.t === 'no' || e.t === 'shot') { if (mine) sound.play(e.t); }
     else sound.play(e.t);
-    if (mode !== 'play') continue;
+    if (mode !== 'play' && !(live && mode === 'pause')) continue;
     switch (e.t) {
       case 'wave': banner(T.foesCome, T.stage(e.n + 1, sim.s.run), 'bad'); break;
       case 'fell': banner(T.bossFell(T.bosses[lastBoss].name), T.restSub, 'good', 2.6, 6); break;
-      case 'stage': { const [name, hint] = T.levels[sim.s.level % 100]; keepText(SAVED, sim.save()); pages.push(() => banner(`${T.levelN(e.n + 1)}${T.colon}${name}`, hint, 'good', 3.4, 2)); break; }
+      case 'stage': { const [name, hint] = T.levels[mapOf(e.n) % 100]; if (!live) keepText(SAVED, sim.save()); pages.push(() => banner(`${T.levelN(e.n + 1)}${T.colon}${name}`, hint, 'good', 3.4, 2)); break; }
       case 'rest': banner(T.rest, T.restSub, 'good', 1.8); break;
-      case 'boss': { lastBoss = sim.s.boss!.kind; const { name, sub } = T.bosses[lastBoss]; banner(name, sub, 'bad', 3.2, 3); break; }
+      case 'boss': { lastBoss = e.kind; const { name, sub } = T.bosses[lastBoss]; banner(name, sub, 'bad', 3.2, 3); break; }
       case 'move': banner(...T.moves[e.what], 'bad', 2, 4); break;
       case 'spin': banner(T.spin, T.spinSub, 'bad', 3, 4); break;
       case 'stuck': banner(T.stuck, T.stuckSub, 'bad', 3.4, 5); break;
@@ -157,8 +167,8 @@ function hear(events: GameEvent[]): void {
         banner(T.got(name, e.level), e.lost ? T.lost(T.skills[e.lost][0]) : told ? does : pad.active ? pad.fill(T.firstPad) : T.first(touch), 'good', 3, 2);
         told = true;
       } break;
-      case 'key': if (mine && sim.s.people[0].keys.length === 2 && !told) banner(T.third, '', '', 4, 1); break;
-      case 'no': if (e.id === 0) { const el = $('skills').children[lastCast] as HTMLElement | undefined; el?.animate([{ translate: '-4px' }, { translate: '4px' }, { translate: '0' }], 130); } break;
+      case 'key': if (mine && sim.s.people[me].keys.length === 2 && !told) banner(T.third, '', '', 4, 1); break;
+      case 'no': if (mine) { const el = $('skills').children[lastCast] as HTMLElement | undefined; el?.animate([{ translate: '-4px' }, { translate: '4px' }, { translate: '0' }], 130); } break;
       case 'over': endIn = e.won ? 3 : 1.6; break;
     }
   }
@@ -191,14 +201,14 @@ function buildTeam(): void {
     art.face(c.getContext('2d')!, p.hero, 34, 78, 1.25);
     const bar = make('span', 'hp');
     bar.append(make('i'));
-    li.append(c, make('b', '', p.id === 0 ? T.you : T.heroes[p.hero]!), bar);
+    li.append(c, make('b', '', p.id === me ? T.you : names.get(p.id) ?? T.heroes[p.hero]!), bar);
     li.style.setProperty('--c', colorsOf((p.key.repeat(3)) as Combo)[0]);
     $('team').append(li);
   }
 }
 function hud(): void {
   const s = sim.s;
-  const me = s.people[0];
+  const own = s.people[me];
   if (cast >= 0) lastCast = cast;
   s.people.forEach((p, i) => {
     const li = $('team').children[i] as HTMLElement;
@@ -220,7 +230,7 @@ function hud(): void {
   }
   for (let i = 0; i < SLOTS; i++) {
     const el = $('skills').children[i] as HTMLElement;
-    const k = me.skills[i];
+    const k = own.skills[i];
     once(`k${i}`, k ? `${k.id}${k.level}` : '', () => {
       const [c, name, , lv] = Array.from(el.children) as HTMLElement[];
       const g = (c as HTMLCanvasElement).getContext('2d')!;
@@ -240,15 +250,15 @@ function hud(): void {
     el.classList.toggle('wait', cd > 0);
     text(el.lastElementChild as HTMLElement, cd > 0 ? String(Math.ceil(cd)) : '');
   }
-  once('held', me.keys.join(''), () => {
+  once('held', own.keys.join(''), () => {
     Array.from($('held').children).forEach((c, i) => {
       const g = (c as HTMLCanvasElement).getContext('2d')!;
       g.clearRect(0, 0, 80, 80);
-      const key = me.keys[i];
+      const key = own.keys[i];
       if (key) cap(g, key, 40, 38, 62);
       else { g.strokeStyle = '#ffffff70'; g.lineWidth = 4; g.setLineDash([9, 8]); g.beginPath(); g.roundRect(10, 8, 60, 62, 13); g.stroke(); }
     });
-    ($('drop') as HTMLButtonElement).disabled = !me.keys.length;
+    ($('drop') as HTMLButtonElement).disabled = !own.keys.length;
   });
 }
 
@@ -287,8 +297,11 @@ function goOn(): void {
   begin();
 }
 function home(): void {
+  over();
   mode = 'title';
-  const s = left();
+  // Behind the title the bots play by themselves.
+  if (party && sim.s.people.some((p) => p.live)) { sim = title(); art.reset(); }
+  const s = party ? null : left();
   $('goon').hidden = !s;
   if (s) text($('goon'), T.goOn(s.s.stage + 1, s.s.run));
   show('title');
@@ -297,10 +310,22 @@ function home(): void {
 function start(): void {
   sound.wake();
   keepText('combo-hero', hero);
+  if (party) { over(); return party.ready(hero, { run }); }
   sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, run);
   keepText(SAVED, '');
   begin();
 }
+/** The round as it goes on every device at the table. */
+function together(deal: Deal<HeroId, Opts>): void {
+  live = party!.playLive(online, () => { if (mode !== 'play') return idle(); const now = read(); if (now.mx || now.my) acted = true; return now; }, (events) => { sim.events = events; happened(); });
+  ({ sim, mine: me } = live);
+  art.me = me;
+  names = art.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  begin();
+}
+/** Leaves the others, if there are any. */
+function over(): void { live = null; party?.done(); art.me = me = 0; names.clear(); }
+const title = () => new Sim((Math.random() * 1e9) | 0, [], {}, undefined, 10);
 function begin(): void {
   art.reset();
   acted = false;
@@ -310,13 +335,13 @@ function begin(): void {
   for (const k in drawn) delete drawn[k];
   letGo();
   buildTeam();
-  told = sim.s.people[0].skills.length > 0;
+  told = sim.s.people[me].skills.length > 0;
   endIn = bannerFor = 0;
   loop.reset();
   mode = 'play';
   show(null);
   fit();
-  art.look(sim.s.people[0]);
+  art.look(sim.s.people[me]);
   (document.activeElement as HTMLElement | null)?.blur();
   pages = [];
   const [name, hint] = T.levels[sim.s.level % 100];
@@ -327,6 +352,8 @@ function resume(): void { letGo(); mode = 'play'; show(null); (document.activeEl
 function mute(): void { sound.muted = !sound.muted; for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
 function finish(): void {
   scored({ g: 'combo', r: sim.s.phase === 'won' ? 'won' : 'lost', ...(sim.s.phase === 'won' ? { u: 'time', n: [Math.round(sim.s.tick / HZ)] } : { u: 'level', n: [sim.s.stage + 1] }), m: String(sim.s.run), s: sim.s.tick / HZ, h: hero });
+  live = null;
+  party?.done();
   mode = 'done';
   const s = sim.s;
   const won = s.phase === 'won';
@@ -345,12 +372,12 @@ function finish(): void {
   for (const w of ['', T.dealt, T.healed, T.raised]) head.append(make('th', '', w));
   body.append(head);
   for (const p of s.people) {
-    const tr = make('tr', p.id === 0 ? 'me' : '');
-    for (const w of [p.id === 0 ? T.meYou(T.heroes[p.hero]!) : T.heroes[p.hero]!, Math.round(p.dealt), Math.round(p.healed), p.raised]) tr.append(make('td', '', String(w)));
+    const tr = make('tr', p.id === me ? 'me' : '');
+    for (const w of [p.id === me ? T.meYou(T.heroes[p.hero]!) : nameOf(p.id), Math.round(p.dealt), Math.round(p.healed), p.raised]) tr.append(make('td', '', String(w)));
     body.append(tr);
   }
-  if (won) keepText(SAVED, '');
-  const back = !won && !!left();
+  if (won && !party) keepText(SAVED, '');
+  const back = !won && !party && !!left();
   $('retry').hidden = !back;
   text($('retry'), T.retry(s.stage + 1));
   $('again').className = back ? 'plain' : 'go';
@@ -366,28 +393,36 @@ function earn(): void {
   if (!acted) return;
   drops.owed += pay.made(value.made(sim.s));
   if (!drops.owed) return;
-  const p = sim.s.people[0], at = lastSeen.x || lastSeen.y ? lastSeen : p;
+  const p = sim.s.people[me], at = lastSeen.x || lastSeen.y ? lastSeen : p;
   drops.fall(onScreen(stage, art.eye, at.x, at.y));
   lastSeen = { x: 0, y: 0 };
 }
+/** What is seen and heard of a step. */
+function happened(): void {
+  if (mode === 'play') earn();
+  art.take(sim, sim.events);
+  hear(sim.events);
+}
 function tickFrame(dt: number): void {
-  if (mode !== 'pause') {
+  // Nobody can hold up the others.
+  const still = mode === 'pause' && !(live && !party!.alone);
+  let between = loop.between;
+  if (!still) {
     loop.steps(dt, () => {
-      if (mode === 'play') { keyed(); hud(); }
+      if (mode === 'play' || live) { keyed(); hud(); }
+      if (live) return live.step();
       const now = read();
       if (mode === 'play' && (now.mx || now.my)) acted = true;
       sim.step(mode === 'play' ? { 0: now } : {});
-      if (mode === 'play') earn();
-      art.take(sim, sim.events);
-      hear(sim.events);
+      happened();
     });
+    between = live ? live.see(loop.between) : loop.between;
     const over = sim.s.phase === 'won' || sim.s.phase === 'lost';
-    if (mode === 'play' && over && (endIn -= dt) <= 0) finish();
-    // Behind the title the bots play by themselves.
-    if (mode === 'title' && over) { sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, 10); art.reset(); }
+    if ((mode === 'play' || live) && over && (endIn -= dt) <= 0) finish();
+    if (mode === 'title' && over) { sim = title(); art.reset(); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) { $('banner').className = ''; pages.shift()?.(); }
   }
-  art.draw(sim, mode === 'pause' ? 0 : dt, loop.between, mode === 'title' ? { x: 550, y: 380 } : null);
+  art.draw(sim, still ? 0 : dt, between, mode === 'title' ? { x: 550, y: 380 } : null);
 }
 const loop = new Loop((dt) => { command(dt); demos.tick(dt); tickFrame(dt); }, HZ);
 function fit(): void {
@@ -422,7 +457,7 @@ const img = new Image();
 img.onload = () => {
   art = new Renderer(stage, img);
   demos = new Demos(img);
-  sim = new Sim((Math.random() * 1e9) | 0, [], {}, undefined, 10);
+  sim = title();
   // The title opens in the middle of things.
   for (let i = 0; i < HZ * 40; i++) sim.step({});
   for (const { id, key } of HEROES) {
@@ -469,7 +504,7 @@ img.onload = () => {
   for (const [id, fn] of [['start', start], ['again', start], ['retry', goOn], ['goon', goOn], ['leave', home], ['restart', start], ['resume', resume], ['pause', pause], ['change', home]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   // For the tests: a look inside, and a way to turn the clock by hand.
-  (window as unknown as Record<string, unknown>).__combo = { get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame, stop: () => loop.stop(), begin, banner, words: T };
+  (window as unknown as Record<string, unknown>).__combo = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame, stop: () => loop.stop(), begin, banner, words: T };
   loop.start();
 };
 img.src = SHEET_URL;

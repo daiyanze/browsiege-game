@@ -78,7 +78,7 @@ export type GameEvent =
   | { t: 'smash'; at: Rect }
   | { t: 'boom'; x: number; y: number; r: number; key: Key } | { t: 'zap'; x: number; y: number; to: [number, number] }
   | { t: 'stage'; n: number } | { t: 'move'; what: 'rush' | 'tiles' | 'rain' | 'pull' | 'spiral' }
-  | { t: 'wave'; n: number } | { t: 'rest' } | { t: 'boss' } | { t: 'spin' } | { t: 'slam' } | { t: 'bars' } | { t: 'bang' } | { t: 'dots' } | { t: 'stuck' } | { t: 'fell' } | { t: 'broke' } | { t: 'late' } | { t: 'call' }
+  | { t: 'wave'; n: number } | { t: 'rest' } | { t: 'boss'; kind: number } | { t: 'spin' } | { t: 'slam' } | { t: 'bars' } | { t: 'bang' } | { t: 'dots' } | { t: 'stuck' } | { t: 'fell' } | { t: 'broke' } | { t: 'late' } | { t: 'call' }
   | { t: 'over'; won: boolean };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -981,6 +981,6 @@ export class Sim {
     s.foes.push({ id: s.next++, kind: 'boss', x: W / 2, y: H / 2 - 60, ox: W / 2, oy: H / 2 - 60, hp, max: hp, r: BOSS.r, freeze: 0, chill: 0, weak: 0, act: 0, walk: 0, face: 1 });
     s.boss = { kind, rush: null, tiles: null, marks: [], rain: 0, rainIn: 0, pull: 0, spiral: 0, turn: 0, next: 3, n: 0, age: 0, spin: null, shield: 0, stuck: 0, stun: 0, was: false, called: 0, lastLock: -1 };
     for (const p of s.people) { const d = Math.hypot(p.x - W / 2, p.y - (H / 2 - 60)); if (d < 140) p.y = H / 2 + 120; }
-    this.events.push({ t: 'boss' });
+    this.events.push({ t: 'boss', kind });
   }
 }

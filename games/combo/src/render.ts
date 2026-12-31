@@ -156,6 +156,9 @@ export class Renderer {
   private bolts: { path: [number, number][]; t: number; of: number; wide: number }[] = [];
   private slam = 0;
   private cold = 0;
+  /** Who the player is, and what the other people at the table are called. */
+  me = 0;
+  names = new Map<number, string>();
   /** A new page has just opened: how much of it is still white. */
   private fresh = 0;
 
@@ -194,13 +197,13 @@ export class Renderer {
       case 'shot': this.lines.push({ x: e.x, y: e.y, to: e.to, t: 0, of: 0.09, kind: 'shot', color: COLOR[sim.s.people[e.id].key][1] }); break;
       case 'hit': if (e.big || e.n > 14) this.say(e.x, e.y - 14, String(e.n), '#fff', e.big ? 21 : 15); else if (Math.random() < 0.4) this.spill(e.x, e.y + 10, 1, ['#fff'], 60, 4); break;
       case 'pop': this.spill(e.x, e.y - 10, e.kind === 'popup' ? 12 : 24, ['#3f7be0', '#eef2ff', '#13262b', '#ffffff'], 170, 7); break;
-      case 'hurt': if (e.n > 5) { this.say(e.x, e.y - 60, `-${e.n}`, '#ff4d5e', e.id === 0 ? 20 : 15); if (e.id === 0) this.cam.shake(Math.min(12, e.n / 3)); } break;
+      case 'hurt': if (e.n > 5) { this.say(e.x, e.y - 60, `-${e.n}`, '#ff4d5e', e.id === this.me ? 20 : 15); if (e.id === this.me) this.cam.shake(Math.min(12, e.n / 3)); } break;
       case 'heal': this.say(e.x, e.y - 62, `+${e.n}`, '#38d06b', 17); this.spill(e.x, e.y - 20, 6, [COLOR.R[0], '#fff'], 60); break;
       case 'up': case 'freed': this.ring(e.x, e.y - 10, 60, COLOR.R[0]); this.spill(e.x, e.y - 20, 12, [COLOR.R[0], '#fff'], 110); break;
       case 'fall': this.spill(e.x, e.y - 20, 14, ['#fff', '#ff4d5e'], 110); break;
       case 'key': this.ring(e.x, e.y, 32, COLOR[e.key][0], 0.3); break;
       case 'made': this.ring(e.x, e.y - 10, 85, colorsOf(e.combo)[0], 0.55); this.spill(e.x, e.y - 20, 18, [colorsOf(e.combo)[0], '#fff'], 150);
-        this.say(e.x, e.y - 82, T.got(T.skills[e.combo][0], e.level), '#fff', e.id === 0 ? 22 : 15); break;
+        this.say(e.x, e.y - 82, T.got(T.skills[e.combo][0], e.level), '#fff', e.id === this.me ? 22 : 15); break;
       case 'cast': this.cast(sim, e); break;
       case 'boom': this.ring(e.x, e.y, e.r, COLOR[e.key][0], 0.45, true); this.spill(e.x, e.y, 22, [COLOR[e.key][0], COLOR[e.key][1], '#fff'], 230, 8); break;
       case 'fell': this.cam.shake(14); this.spill(W / 2, H / 2 - 60, 60, ['#bfe9ff', '#fff', '#6f86ff', '#ffd23f'], 380, 11); break;
@@ -221,7 +224,7 @@ export class Renderer {
     this.castNew(sim, e);
     this.pose.set(e.id, 0.32);
     this.ring(e.x, e.y - 10, 44, a, 0.3);
-    if (e.id === 0) this.cam.shake(4);
+    if (e.id === this.me) this.cam.shake(4);
     if (e.combo === 'HHH' || e.combo === 'HHF') {
       this.lines.push({ x: e.x, y: e.y - 24, to: [x, y], t: 0, of: 0.16, kind: 'shot', color: a });
       this.ring(x, y, e.r, a, e.combo === 'HHH' ? 0.6 : 0.42, true);
@@ -274,7 +277,7 @@ export class Renderer {
     const s = sim.s;
     this.t += dt;
     const at = (o: { x: number; y: number; ox: number; oy: number }): [number, number] => [o.ox + (o.x - o.ox) * mix, o.oy + (o.y - o.oy) * mix];
-    const me = s.people[0];
+    const me = s.people[this.me];
     const [top, bottom] = this.inset;
     const [vw, vh] = [this.w / this.k, (this.h - top - bottom) / this.k];
     let [fx, fy] = focus ? [focus.x, focus.y] : at(me);
@@ -581,7 +584,7 @@ export class Renderer {
   }
   private person(p: Person, dt: number, x: number, y: number): void {
     const { g } = this;
-    const mine = p.id === 0;
+    const mine = p.id === this.me;
     g.fillStyle = '#13262b40'; g.beginPath(); g.ellipse(x, y, 19, 7, 0, 0, TAU); g.fill();
     if (mine) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y, 26, 11, 0, 0, TAU); g.stroke(); }
     if (p.save > 0) { g.strokeStyle = COLOR.R[0]; g.lineWidth = 3; g.setLineDash([6, 5]); g.beginPath(); g.ellipse(x, y - 24, 30, 38, 0, 0, TAU); g.stroke(); g.setLineDash([]); }
@@ -596,6 +599,8 @@ export class Renderer {
     if (p.hurt > 0 && Math.floor(this.t * 14) % 2) g.globalAlpha = 0.5;
     this.face(g, p.hero, 0, 0, 1, p.down ? 0 : col);
     g.restore();
+    const name = this.names.get(p.id);
+    if (name) this.text(name, x, y - 74, 13, '#fff');
     if (p.shield > 0) {
       g.fillStyle = '#d6deea55'; g.strokeStyle = p.thorns > 0 ? COLOR.H[0] : p.burst > 0 ? COLOR.F[1] : '#fff'; g.lineWidth = 2 + Math.min(4, p.shield / 12);
       g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + Math.PI / 6; g.lineTo(x + Math.cos(a) * 36, y - 24 + Math.sin(a) * 41); } g.closePath(); g.fill(); g.stroke();
@@ -771,7 +776,7 @@ export class Renderer {
     g.save();
     g.translate(x + (b.rush && b.rush.t < BOSS.rush.t ? Math.sin(this.t * 60) * 3 : 0), y - 14 + bob);
     if (stun) g.rotate(Math.sin(this.t * 20) * 0.03 + 0.09);
-    const p = sim.s.people[0];
+    const p = sim.s.people[this.me];
     const look = Math.atan2(p.y - y, p.x - x);
     const cold = f.chill > 0;
     [this.loading, this.closing, this.puzzle, this.bin, this.server, this.crash][b.kind].call(this, b, { stun, busy, look, cold });
