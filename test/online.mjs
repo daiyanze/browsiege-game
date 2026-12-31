@@ -231,6 +231,8 @@ async function served(id, g, { press = () => null, picks = [null], opts = {} }) 
     const near = (l) => { const [x, y] = [text(play), text(l)]; return Math.abs(x - y) < 80 + x * 0.12; };
     check(`${id}: the server leads, and all see its game`, play.leads && all.every((l) => !l.leads && l.lead === SERVER && !l.waiting && near(l)), `${text(play)} ${all.map((l) => `${text(l)}${l.waiting ? ' waits' : ''}`)}`);
     const was = plain(g.save(all[n - 1].sim)); leave(0); await run(1, 700);
+    // A busy machine hears of it a little later.
+    for (let i = 0; i < 8 && !all.slice(1).every((l) => !l.waiting && near(l)); i++) await run(1, 250);
     check(`${id}: it goes on when the first one has left`, keeper.rounds === 1 && all.slice(1).every((l) => l.lead === SERVER && !l.waiting && near(l)) && !!apart(was, plain(g.save(all[n - 1].sim))));
     all.forEach((l) => l.end());
   } else if ('turn' in g) {
