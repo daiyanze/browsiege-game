@@ -1,8 +1,8 @@
 // The minds of teammates and of those of them who have turned. They get what a player gets, the
 // state of the round, and give back what a player gives, an Input.
-import { CAPTCHA, CELL, PAD, PROPS, STAGES, STEP } from './map';
+import { CELL, STEP } from './map';
 import { PRICES, SHELVES, isItem, type Goods } from './shop';
-import { CLIMB_TURNED, GUNS, HZ, idle, type Body, type Input, type Person, type Sim } from './sim';
+import { CLIMB_TURNED, GUNS, HZ, has, idle, type Body, type Field, type Input, type Person, type Sim } from './sim';
 
 const TAU = Math.PI * 2;
 const turnTo = (a: number, b: number, by: number) => {
@@ -50,10 +50,23 @@ export function think(sim: Sim, p: Person): Input {
   return { ...idle(), mx: dx, my: dy, aim: Math.atan2(dy, dx), use: m.use, jump: sim.toClimb(p, dx, dy, CLIMB_TURNED) };
 }
 
+/** The way to where this one wants to be. With several rooms everybody picks one, and half of them follow a player who is in one. */
+function room(sim: Sim, p: Person): Field {
+  const { rooms } = sim, m = p.mind;
+  if (!rooms.length) { m.room = -1; return sim.goal; }
+  if (m.room < 0) m.room = sim.rng.int(rooms.length);
+  if (p.id % 2 && !sim.s.bars.length) {
+    const near = (q: Person) => rooms.findIndex((f) => f.at(q.x, q.y) < 90);
+    const to = sim.s.people.filter((q) => q.live && q.human).map(near).find((n) => n >= 0);
+    if (to !== undefined && to !== m.room) { m.room = to; m.post = -1; }
+  }
+  return rooms[m.room];
+}
+
 function decide(sim: Sim, p: Person): void {
   const s = sim.s;
   const m = p.mind;
-  const st = STAGES[s.stage];
+  const st = sim.stage;
   // Shoots in bursts, longer ones the better they are.
   const pause = (s.tick + p.id * 37) % 150 > 60 + 70 * m.skill;
   const near: { z: Body; d: number; fear: number }[] = [];
@@ -71,27 +84,28 @@ function decide(sim: Sim, p: Person): void {
   m.use = p.item === 'nade' ? !!foe && near.filter((n) => n.d > 110 && n.d < 280).length >= 3 : p.item === 'freeze' ? close >= 3 || near.some((n) => n.d < 60) : p.item === 'wall' ? !!foe && near.filter((n) => n.d < 230).length >= 3 : false;
 
   // Where to be. On the run that is wherever the way leads, in a hold a spot of one's own.
-  const holding = s.phase !== 'run' && sim.goal.at(p.x, p.y) < 260;
+  const goal = room(sim, p);
+  const holding = (s.phase !== 'run' ? goal.at(p.x, p.y) < 260 : st.kind === 'ride' && has(st.zone, p.x, p.y));
   const stay = holding || s.phase === 'board';
   const key = s.stage * 2 + (s.phase === 'board' ? 1 : 0);
   if (stay && m.post !== key) {
     m.post = key;
+    const post = st.rooms?.[m.room] ?? st.post;
     for (let n = 0; n < 20; n++) {
-      const ring = s.phase === 'board' ? PAD : st.kind === 'captcha' ? CAPTCHA : null;
+      const ring = s.phase === 'board' ? sim.plan.pad : st.ring ?? null;
       if (ring) {
         const a = sim.rng.range(0, TAU);
         const r = Math.sqrt(sim.rng.next()) * ring.r * 0.75;
         m.sx = ring.x + Math.cos(a) * r;
         m.sy = ring.y + Math.sin(a) * r;
       } else {
-        m.sx = (st.post.c + sim.rng.next() * st.post.w) * CELL;
-        m.sy = (st.post.r + sim.rng.next() * st.post.h) * CELL;
+        m.sx = (post.c + sim.rng.next() * post.w) * CELL;
+        m.sy = (post.r + sim.rng.next() * post.h) * CELL;
       }
       if (sim.free(m.sx, m.sy, 14)) break;
     }
     // Some would rather stand on something.
-    const { post } = st;
-    const spots = PROPS.filter((q) => q.up === 1 && q.c >= post.c - 2 && q.c + q.w <= post.c + post.w + 2 && q.r >= post.r - 1 && q.r < post.r + post.h + 3);
+    const spots = sim.plan.props.filter((q) => q.up === 1 && q.c >= post.c - 2 && q.c + q.w <= post.c + post.w + 2 && q.r >= post.r - 1 && q.r < post.r + post.h + 3);
     m.perch = s.phase === 'hold' && !!spots.length && sim.rng.next() < 0.2;
     if (m.perch) {
       const q = sim.rng.pick(spots);
@@ -111,14 +125,14 @@ function decide(sim: Sim, p: Person): void {
   m.hop = false;
   if (!stay) {
     // Over a hole or up some stairs there is only one way to go.
-    const [gx, gy, leg] = sim.along(sim.goal, p.x, p.y);
+    const [gx, gy, leg] = sim.along(goal, p.x, p.y);
     if (leg) { m.dx = gx; m.dy = gy; m.leg = leg; return; }
   }
   const up = p.up + (stay && (m.perch || danger) ? STEP : 0);
   const free = (x: number, y: number) => sim.clear(x, y, 14, up, false);
   m.hop = up > p.up;
   let best = -Infinity;
-  const now = sim.goal.at(p.x, p.y);
+  const now = goal.at(p.x, p.y);
   const line = stay && sim.sees(p, { x: m.sx, y: m.sy });
   for (let n = -1; n < 16; n++) {
     const dx = n < 0 ? 0 : Math.cos((n / 16) * TAU);
@@ -127,8 +141,8 @@ function decide(sim: Sim, p: Person): void {
     let v = 0;
     if (line) v = (away - Math.hypot(m.sx - p.x - dx * 40, m.sy - p.y - dy * 40)) / 40;
     else {
-      const [gx, gy] = sim.along(sim.goal, p.x, p.y);
-      v = dx * gx + dy * gy + Math.max(-1, Math.min(1, (now - sim.goal.at(p.x + dx * 44, p.y + dy * 44)) / 14)) * 0.3;
+      const [gx, gy] = sim.along(goal, p.x, p.y);
+      v = dx * gx + dy * gy + Math.max(-1, Math.min(1, (now - goal.at(p.x + dx * 44, p.y + dy * 44)) / 14)) * 0.3;
     }
     for (const { z, d, fear } of near) {
       if (d > fear) continue;

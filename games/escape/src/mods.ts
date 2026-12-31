@@ -5,12 +5,13 @@ import { amount, hooks } from '../../../shared/mods/rules';
 import type { Ruling } from '../../../shared/mods/ruled';
 import { CRAWLER, GUNS, KINDS, NADE, PIN, type GunKind } from './guns';
 import { HEROES, HZ, RAM, SAVINGS, TAIL } from './heroes';
-import { STAGES } from './map';
+import { MAP_IDS, STAGES } from './map';
+import { WAY_COUNT, mapOf } from './maps';
 import { BYTE, DROPS, PRICES, isItem, tune as shop, type Goods } from './shop';
 import { POPUPS, tune, type GameEvent, type Sim } from './sim';
 
 /** What goes too fast goes through walls. */
-const pace = (k: string) => (k === 'r' || k === 'zone' || k === 'post' || k === 'gate' || k === 'vents' || k === 'crash' ? null : k === 'speed' ? num(20, 420) : k === 'cap' ? num(1, 45, true) : k === 'rate' ? num(0.1, 12) : undefined);
+const pace = (k: string) => (k === 'r' || k === 'zone' || k === 'post' || k === 'gate' || k === 'vents' || k === 'crash' || k === 'ring' || k === 'bridge' || k === 'rooms' || k === 'bars' || k === 'say' ? null : k === 'speed' ? num(20, 420) : k === 'cap' ? num(1, 45, true) : k === 'rate' ? num(0.1, 12) : undefined);
 export const KIND = new ModKind({
   call: 'Exit404', api: 1,
   parts: {
@@ -28,7 +29,12 @@ export const KIND = new ModKind({
 export function apply(m: ModOf<typeof KIND>): void {
   tune(m);
   shop(m);
-  for (const [table, part] of [[GUNS, m.guns], [HEROES, m.heroes], [POPUPS, m.popups], [STAGES, m.stages], [PIN, m.pin], [CRAWLER, m.crawler], [NADE, m.nade], [RAM, m.ram], [TAIL, m.tail], [SAVINGS, m.savings], [PRICES, m.prices], [BYTE, m.bytes]] as const) change(table, part);
+  for (const [table, part] of [[GUNS, m.guns], [HEROES, m.heroes], [POPUPS, m.popups], [PIN, m.pin], [CRAWLER, m.crawler], [NADE, m.nade], [RAM, m.ram], [TAIL, m.tail], [SAVINGS, m.savings], [PRICES, m.prices], [BYTE, m.bytes]] as const) change(table, part);
+  // The first four holds of every map; the longer ones go on as they are.
+  for (const id of MAP_IDS) for (let way = 0; way < (id === 'jump' ? WAY_COUNT : 1); way++) {
+    const { stages } = mapOf(id, way).plan;
+    change(stages, m.stages?.slice(0, stages.length));
+  }
   if (m.drops) DROPS.splice(0, DROPS.length, ...m.drops);
 }
 

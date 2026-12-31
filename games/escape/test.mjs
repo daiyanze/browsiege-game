@@ -1,5 +1,5 @@
 // The zombie escape: the rules on their own, then the page with a keyboard and on an emulated
-// phone. Needs `bun build.mjs --escape` first. `rules`, `guns`, `shop`, `keys`, `touch` or `deep` runs one part.
+// phone. Needs `bun build.mjs --escape` first. `rules`, `guns`, `shop`, `keys`, `touch`, `maps` or `deep` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
@@ -18,7 +18,8 @@ const { Sim: Whole, HZ, idle, grounded, PIT } = await load('games/escape/src/sim
 // Without the time to get ready, which has its own part.
 const Sim = class extends Whole { constructor(seed, live, heroes, tide) { super(seed, live, heroes, tide, {}, 0); } };
 const { CAST, HEROES } = await load('games/escape/src/heroes.ts');
-const { STAGES, PAD, STEP } = await load('games/escape/src/map.ts');
+const { STAGES, PAD, STEP, MAP_IDS, BARRED } = await load('games/escape/src/map.ts');
+const { mapOf, WAY_COUNT, LENGTH } = await load('games/escape/src/maps.ts');
 
 // ---- rules ----
 if (part('rules')) {
@@ -326,6 +327,95 @@ if (part('shop')) {
   check('the grenade blows up a crowd', !p.item && sim.s.popups.length === 0, sim.s.popups.length);
 }
 
+// ---- the maps ----
+if (part('maps')) {
+  const on = (map, way, seed = 1, live = []) => new Whole(seed, live, {}, undefined, {}, 0, map, way);
+  const inside = (q, x, y) => x >= q.c * 40 && x < (q.c + q.w) * 40 && y >= q.r * 40 && y < (q.r + q.h) * 40;
+  const at = (q) => [(q.c + q.w / 2) * 40, (q.r + q.h / 2) * 40];
+  const put = (o, [x, y]) => Object.assign(o, { x, y, ox: x, oy: y, ...grounded(x, y) });
+  const all = MAP_IDS.flatMap((id) => (id === 'jump' ? Array.from({ length: WAY_COUNT }, (_, w) => [id, w]) : [[id, 0]]));
+  for (const [id, way] of all) {
+    const name = `${id}${id === 'jump' ? way : ''}`, { plan, last } = mapOf(id, way), sim = on(id, way);
+    const spots = [...plan.pickups.map(([, c, r]) => [c, r]), ...plan.lurkers.flat(), ...plan.stages.flatMap((s) => s.vents.map(([c, r]) => [c, r]))];
+    const bad = spots.filter(([c, r]) => mapOf(id, way).grid()[r * 30 + c] !== 0);
+    check(`${name}: things lie and zombies come up on free ground`, !bad.length, bad.join(' '));
+    // From one hold to the next there is a way once the gate is open, and none before.
+    let shut = true, open = true;
+    const spot = (n) => { const st = plan.stages[n]; return st.rooms ? at(st.rooms[1]) : at(st.zone).map((v, i) => (i ? (st.zone.r + st.zone.h - 1) * 40 + 20 : v)); };
+    for (let n = 0; n <= last; n++) {
+      const s = JSON.parse(sim.save()), from = n ? spot(n - 1) : at(plan.start);
+      if (Whole.load(JSON.stringify({ ...s, stage: n })).goal.at(...from) >= 1e8) open = false;
+      if (n && Whole.load(JSON.stringify({ ...s, stage: n - 1 })).goal.at(...at(plan.stages[n].rooms?.[1] ?? plan.stages[n].post)) < 1e8) shut = false;
+    }
+    check(`${name}: every gate shuts the way, and opens it`, shut && open, `${shut} ${open}`);
+    let ended = 0, out = 0;
+    for (let seed = 1; seed <= 4; seed++) { const r = on(id, way, seed * 7919); while (r.s.phase !== 'over' && r.s.tick < 900 * HZ) r.step({}); ended += r.s.phase === 'over'; out += r.s.escaped; }
+    check(`${name}: bots bring every round to an end, and some get away`, ended === 4 && out > 0, `${out} of 48`);
+  }
+  check('long maps take longer than short ones', MAP_IDS.every((id) => LENGTH[id].long === mapOf(id).plan.stages.reduce((n, s) => n + s.time, 0) > 150));
+  {
+    const seen = new Set(Array.from({ length: 60 }, (_, n) => on('jump', undefined, n * 7919 + 3).s.way));
+    check('after the redirect it goes on in one of four ways', seen.size === WAY_COUNT);
+  }
+  {
+    const sim = on('power', 0, 5, [0]);
+    let first = [];
+    while (!sim.s.first) { sim.step({}); first = sim.events.filter((e) => e.t === 'turned'); }
+    check('where there is nothing but holding, three turn at first, and never the player', first.length === 3 && first.every((e) => e.how === 'first' && e.id), first.map((e) => e.id).join());
+    const few = on('power', 0, 5, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    while (!few.s.first) few.step({});
+    check('with friends at the table they come out of the bots first, as far as there are any', !few.s.people[11].human);
+    Object.assign(sim.s, { stage: 2, phase: 'hold', done: 0.9999 }); sim.s.popups = [];
+    const n = sim.humans().length;
+    for (let i = 0; i < 9 && sim.s.phase !== 'over'; i++) sim.step({});
+    check('whoever is still human when it is charged has won', sim.s.phase === 'over' && sim.s.escaped === n, sim.s.escaped);
+  }
+  {
+    // The cabin: it waits for everybody, and leaves without whoever the crash has caught up with.
+    const make = () => { const s = on('lift', 0, 3, [0, 1]); const o = JSON.parse(s.save()); Object.assign(o, { stage: 1, first: true }); const sim = Whole.load(JSON.stringify(o)); sim.s.people.forEach((p, i) => { p.live = true; put(p, at(sim.stage.post)); }); return sim; };
+    let sim = make();
+    const { stage } = sim, behind = sim.plan.stages[0].gate, late = sim.s.people[1];
+    put(late, [600, (stage.zone.r + stage.zone.h + 9) * 40]);
+    sim.s.crash = sim.s.crashTo + 9000; sim.s.crashIn = 9;
+    sim.step({});
+    check('the cabin waits for the last one', sim.s.phase === 'run');
+    sim.s.crashIn = 0; sim.s.crash = sim.s.crashTo;
+    sim.step({});
+    check('and leaves without them once the page behind has crashed', sim.s.phase === 'hold' && !late.human && sim.cell(...at(behind)) === 3);
+    const copy = Whole.load(sim.save());
+    check('a copy of the round has the door shut as well', copy.cell(...at(behind)) === 3);
+    sim = make(); sim.step({});
+    check('with everybody in it goes at once', sim.s.phase === 'hold');
+    for (let i = 0; i < 6 * HZ; i++) sim.step({});
+    check('zombies get in from the shafts', sim.s.popups.length > 0 && sim.s.popups.some((z) => inside({ c: 7, r: stage.zone.r, w: 16, h: stage.zone.h }, z.x, z.y)));
+    sim.s.done = 0.9999; sim.step({});
+    check('and then the door opens', sim.s.stage === 2 && sim.cell(...at(sim.plan.stages[1].gate)) === 0);
+  }
+  {
+    const sim = on('tabs', 0, 3, [0]), { rooms, bars } = sim.stage, p = sim.s.people[0];
+    sim.s.first = true; sim.s.people.forEach((o) => { o.live = true; put(o, at(rooms[2])); });
+    sim.step({});
+    check('one in any of the rooms starts the hold', sim.s.phase === 'hold');
+    while (!sim.s.bars.length) { sim.s.popups = []; sim.step({}); }
+    check('a little later every door is barred', Math.abs(sim.s.done * sim.stage.time - BARRED.after) < 0.1 && bars.every((q) => sim.cell(...at(q)) === 5));
+    const [x, y] = at(bars[0]);
+    put(p, [x, y + 60]);
+    for (let i = 0; i < 2 * HZ; i++) { sim.s.popups = []; sim.s.owed = 0; sim.step({ 0: { ...idle(), my: -1, jump: true } }); }
+    check('a jump takes people over it', p.y < y - 30, `${p.y.toFixed(0)} ${y}`);
+    put(p, at(rooms[0]));
+    sim.s.popups = [{ id: 500, kind: 0, face: 1, x, y: y + 60, ox: x, oy: y + 60, kx: 0, ky: 0, hp: 1e6, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(x, y + 60) }];
+    const z = sim.s.popups[0], calm = () => { sim.s.owed = 0; for (const o of sim.s.people) { o.ammo = 0; o.reload = 9; } };
+    for (let i = 0; i < 3 * HZ; i++) { calm(); sim.step({}); }
+    check('a zombie has to claw at it', z.y > y && sim.s.bars[0] < BARRED.hp && sim.s.bars[1] === BARRED.hp, `${sim.s.bars}`);
+    const copy = Whole.load(sim.save());
+    check('a copy of the round has the bars as well', copy.cell(x, y) === 5 && copy.s.bars[0] === sim.s.bars[0]);
+    sim.s.bars[0] = 1;
+    for (let i = 0; i < 2 * HZ; i++) { calm(); sim.step({}); }
+    check('until it is down and the way is free', sim.cell(x, y) === 0 && z.y < y, `${z.y.toFixed(0)}`);
+    check('the copy takes the bar away too', (copy.take(JSON.parse(sim.save())), copy.cell(x, y) === 0));
+  }
+}
+
 // ---- the page, in a frame as strict as any it will be shown in ----
 const server = createServer((q, r) => {
   const f = q.url.split('?')[0];
@@ -522,6 +612,43 @@ try {
     await touch('touchEnd', []);
     check(`${name}: nothing scrolls`, await game.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));
     await context.close();
+  }
+  if (part('maps')) {
+    const { page, game, me, context } = await open({ viewport: { width: 1200, height: 750 } });
+    const on = () => game.evaluate(() => ({ mode: window.__escape.mode, name: document.getElementById('map-name').textContent, map: window.__escape.sim.s.map, goal: document.getElementById('goal').textContent }));
+    await game.click('#start');
+    await page.keyboard.press('n');
+    check('N opens the maps', (await on()).mode === 'maps' && (await game.locator('#plans button').count()) === MAP_IDS.length);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+    await page.screenshot({ path: 'dist/out/90-escape-maps.png' });
+    await page.keyboard.press('Enter');
+    check('arrows choose one, and Enter goes back to the heroes', (await on()).mode === 'pick' && (await on()).name === '滚动条电梯', (await on()).name);
+    await page.keyboard.press('Enter');
+    check('the round is on that map', (await on()).mode === 'play' && (await on()).map === 'lift');
+    await page.keyboard.press('Enter'); await sleep(150);
+    check('and says where to go there', /秒后有人变异/.test((await on()).goal), (await on()).goal);
+    // A look at each of them in the middle of a hold, from above and in depth.
+    const seen = [];
+    for (const id of MAP_IDS) for (const v of ['above', 'behind']) {
+      await page.keyboard.press('Escape'); await game.click('#restart').catch(() => {});
+      await game.evaluate(([id, v]) => { const e = window.__escape; e.go(id, v); document.querySelector('#ready').click(); const s = e.sim.s; s.people[0].live = false; for (let i = 0; i < 9000 && !(s.phase === 'hold' && s.done > 0.3) && s.phase !== 'over'; i++) e.sim.step({}); }, [id, v]);
+      await sleep(v === 'above' ? 200 : 900);
+      seen.push(await game.evaluate(() => { const { sim, art } = window.__escape; return sim.s.map && art.map === sim.map; }));
+      await page.screenshot({ path: `dist/out/90-escape-${id}-${v}.png` });
+    }
+    check('every map can be drawn, one after the other', seen.every(Boolean) && seen.length === MAP_IDS.length * 2);
+    await context.close();
+    for (const name of ['iPhone 13', 'iPhone 13 landscape']) {
+      const { page, game, context } = await open(devices[name]);
+      const tap = async (q) => { const [x, y] = await game.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, q); await page.touchscreen.tap(x, y); await sleep(120); };
+      await tap('#start'); await tap('#map');
+      check(`${name}: all maps fit on the screen`, await game.evaluate(() => { const c = document.getElementById('maps'); return !c.hidden && c.scrollHeight <= c.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth; }));
+      check(`${name}: and there is no word of keys`, await game.evaluate(() => getComputedStyle(document.getElementById('map'), '::after').content === 'none'));
+      await tap('#plans button:nth-child(3)'); await page.screenshot({ path: `dist/out/90-escape-maps-${name.length > 9 ? 'wide' : 'tall'}.png` });
+      await tap('#chosen'); await tap('#leave');
+      check(`${name}: taps choose a map`, (await game.evaluate(() => window.__escape.sim.s.map)) === 'power');
+      await context.close();
+    }
   }
   if (part('deep')) {
     // With the clock turned by hand: a graphics card of software is slow.

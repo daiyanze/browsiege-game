@@ -1,6 +1,6 @@
 // Pictures of the escape, drawn once into canvases: the team, the popups, the blocks of the page
 // and its ground. Sizes are in map pixels; `res` is how many canvas pixels go to one of them.
-import { BRIDGE, CELL, COLS, HOLES, OPEN, PROPS, ROWS, GATES, STEP, VOID, buildGrid, type Prop } from './map';
+import { CELL, COLS, OPEN, STEP, VOID, type GameMap, type Prop, type Rect } from './map';
 import { armPic } from '../../../shared/content/arms';
 import { FONT } from '../../../shared/engine';
 import { fromShooter, shooterPic } from '../../../shared/content/shooter-arms';
@@ -31,7 +31,6 @@ export const LOOKS: Look[] = [
   { ground: '#e0a458', mark: '#ebb875', edge: '#c1853d', top: '#8a4b34', rim: '#b06a4a', face: '#623023', lit: '#ffe09a' },
   { ground: '#f6dca6', mark: '#e9c684', edge: '#dcb877', top: '#c4744c', rim: '#de9468', face: '#984f33', lit: '#fff3cf' },
 ];
-export const lookAt = (r: number) => (r >= 119 ? 0 : r >= 79 ? 1 : r >= 48 ? 2 : 3);
 export const WALL_H = 44;
 
 // ---- people ---------------------------------------------------------------------
@@ -249,20 +248,18 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
 }
 
 export const CHUNK = 12;
-const WORDS: [string, number, number, number][] = [[T.floor[0], 15, 149, 120], [T.floor[1], 15, 125, 130], [T.floor[2], 15, 112, 120], [T.floor[3], 15, 69.5, 130], [T.floor[4], 9.5, 43.5, 90]];
-let still: Uint8Array | null = null;
 
 /** The ground of twelve rows. Walls and blocks are not on it, they stand up. */
-export function groundArt(chunk: number, res: number): HTMLCanvasElement {
-  still ||= buildGrid();
-  const grid = still;
+export function groundArt(map: GameMap, chunk: number, res: number): HTMLCanvasElement {
+  const { rows: ROWS, plan } = map;
+  const grid = map.grid();
   const [c, g] = canvas(COLS * CELL * res, CHUNK * CELL * res);
   g.scale(res, res);
   g.translate(0, -chunk * CHUNK * CELL);
   const solid = (x: number, y: number) => x < 0 || y < 0 || x >= COLS || y >= ROWS || (grid[y * COLS + x] !== OPEN && grid[y * COLS + x] !== VOID);
   for (let r = chunk * CHUNK - 1; r < (chunk + 1) * CHUNK + 1 && r < ROWS; r++) {
     if (r < 0) continue;
-    const k = LOOKS[lookAt(r)];
+    const k = LOOKS[map.look(r)];
     g.fillStyle = k.ground;
     g.fillRect(0, r * CELL, COLS * CELL, CELL);
     // The page's own small print, worn into the floor.
@@ -276,13 +273,13 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
   }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  for (const [w, x, y, size] of WORDS) {
+  for (const [w, x, y, size] of plan.floor) {
     g.font = `900 ${size}px ${FONT}`;
-    g.fillStyle = LOOKS[lookAt(y)].mark;
-    g.fillText(w, x * CELL, y * CELL, size * 3.4);
+    g.fillStyle = LOOKS[map.look(y)].mark;
+    g.fillText(T.maps.floor[w], x * CELL, y * CELL, size * 3.4);
   }
   // Arrows along the way out.
-  for (const [x, y, a] of [[15, 146.5, 0], [7, 132, 0], [22.5, 132, 0], [15, 116, 0], [8, 95, 0], [22, 95, 0], [15, 76, 0], [15, 60.8, 0], [21.5, 38, 0], [16, 28, -1], [8.5, 22, 0]]) {
+  for (const [x, y, a] of plan.arrows) {
     g.save();
     g.translate(x * CELL, y * CELL);
     g.rotate((a * Math.PI) / 2);
@@ -293,7 +290,7 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
   for (let r = chunk * CHUNK - 1; r < (chunk + 1) * CHUNK + 1 && r < ROWS; r++) for (let x = 0; x < COLS; x++) {
     if (r < 0) continue;
     const v = grid[r * COLS + x];
-    const k = LOOKS[lookAt(r)];
+    const k = LOOKS[map.look(r)];
     if (v === VOID) {
       // Where the picture is missing: the checks of nothing, going down.
       for (let i = 0; i < 4; i++) { g.fillStyle = ((i & 1) ^ (i >> 1)) ? '#2a1638' : '#22112f'; g.fillRect(x * CELL + (i & 1) * 20, r * CELL + (i >> 1) * 20, 20, 20); }
@@ -301,7 +298,7 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
     } else if (v === OPEN) {
       if (solid(x, r - 1)) { g.fillStyle = k.edge; g.fillRect(x * CELL, r * CELL, CELL, 9); }
       if (solid(x - 1, r)) { g.fillStyle = k.edge; g.fillRect(x * CELL, r * CELL, 6, CELL); }
-      const hole = (q: number) => HOLES.some((o) => q >= o.r && q < o.r + o.h && x >= o.c && x < o.c + o.w);
+      const hole = (q: number) => plan.holes.some((o) => q >= o.r && q < o.r + o.h && x >= o.c && x < o.c + o.w);
       for (const [q, y] of [[r + 1, 34], [r - 1, 0]]) {
         if (grid[q * COLS + x] !== VOID) continue;
         g.fillStyle = hole(q) ? '#ffd447' : '#fff5dc88';
@@ -313,14 +310,8 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
 }
 
 /** One tile of the picture that loads into the gap. The whole of it shows a sunset. */
-export function bridgeColor(c: number, r: number, q: number): string {
-  const v = (BRIDGE.r + BRIDGE.h - r + (q >> 1) * 0.5) / BRIDGE.h;
+export function bridgeColor(of: Rect, c: number, r: number, q: number): string {
+  const v = (of.r + of.h - r + (q >> 1) * 0.5) / of.h;
   const base = ['#ffe08a', '#ffc36b', '#ff9d5c', '#f77a5b', '#dd5a67', '#b8486f'];
   return base[Math.min(5, Math.floor(v * 5.2 + chance(c, r, q) * 0.8))];
 }
-export const PROP_CELLS = (() => {
-  const m = new Uint8Array(COLS * ROWS);
-  for (const p of PROPS) for (let r = p.r; r < p.r + p.h; r++) for (let c = p.c; c < p.c + p.w; c++) m[r * COLS + c] = 1;
-  for (const q of GATES) if (q) for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) m[r * COLS + c] = 1;
-  return m;
-})();

@@ -1,8 +1,17 @@
 export const picks = [{ hero: 'badger', purse: 500 }, { hero: 'fox', purse: 0 }, { hero: 'badger', purse: 90 }];
 export const steps = 1500;
 export const press = (r) => ({ mx: r() * 2 - 1, my: -r(), aim: r() * 6 - 3, fire: r() < 0.5, use: r() < 0.1, reload: r() < 0.05, jump: r() < 0.1, buy: r() < 0.1 ? 'wall' : null, ready: true });
-export const start = async (g) => { await g.waitForSelector('#start:visible', { timeout: 60000 }); await g.evaluate(() => { document.querySelector('#start').click(); document.querySelector('#leave').click(); }); };
+export const start = async (g) => { await g.waitForSelector('#start:visible', { timeout: 60000 }); await g.evaluate(() => {
+  document.querySelector('#start').click();
+  // Each chooses another map: the one of whoever leads counts.
+  document.querySelector('#map').click();
+  document.querySelector(`#plans button:nth-child(${parent.lobbyTable.me ? 4 : 2})`).click();
+  document.querySelector('#chosen').click();
+  document.querySelector('#leave').click();
+}); };
 export const play = async (a, b, check, page) => {
+  const maps = await Promise.all([a, b].map((g) => g.evaluate(() => __escape.sim.s.map)));
+  check('escape: both are on the map the first one chose', maps.join() === 'tabs,tabs', maps.join());
   for (const g of [a, b]) await g.evaluate(() => document.querySelector('#ready').click());
   await b.waitForFunction(() => !__escape.sim.s.prep, null, { timeout: 5000 }).catch(() => {});
   check('escape: the door opens once both are ready', await b.evaluate(() => !__escape.sim.s.prep && __escape.sim.s.fuse > 8));

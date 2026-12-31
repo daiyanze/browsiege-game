@@ -52,16 +52,19 @@ export const GAMES = [
   {
     id: 'escape', name: '撤离 404',
     jobs: (long, { heroes }) => [
-      { key: 'all', script: 'games/escape/tools/balance', n: long ? 120 : 40, lot: 5, args: (n) => [n] },
-      ...(long ? heroes.map((h) => ({ key: `hero ${h}`, script: 'games/escape/tools/balance', n: 40, lot: 20, args: (n) => [n, h] })) : []),
+      ...['page', 'tabs', 'power', 'lift', 'jump'].map((m) => ({ key: m, script: 'games/escape/tools/balance', n: long ? 120 : 40, lot: 5, args: (n) => [n, m] })),
+      ...(long ? heroes.map((h) => ({ key: `hero ${h}`, script: 'games/escape/tools/balance', n: 40, lot: 20, args: (n) => [n, 'page', h] })) : []),
     ],
     judge(r, c, { hero }) {
-      const a = r.all;
-      c.sound('没打完的局', a.stuck);
-      c.fact('一局', `${mins(a.secs, a.rounds)} 分钟，成功时平均 ${(a.out / Math.max(1, a.won)).toFixed(1)} 人撤离`);
-      c.fact('失败在哪一段', Object.entries(a.fell).map(([k, v]) => `第 ${+k + 1} 段 ${v} 局`).join('，'));
-      c.rate('有人撤离', a.won, a.rounds, [0.5, 0.85]);
-      c.rate('高水平玩家自己撤离', a.mine, a.rounds, [0.35, 0.75]);
+      const names = { page: '感染网页', tabs: '挑个标签页', power: '电量 1%', lift: '滚动条电梯', jump: '随机跳转' };
+      for (const [m, name] of Object.entries(names)) {
+        const a = r[m];
+        c.sound(`${name}：没打完的局`, a.stuck);
+        c.fact(`${name}：一局`, `${mins(a.secs, a.rounds)} 分钟，成功时平均 ${(a.out / Math.max(1, a.won)).toFixed(1)} 人撤离`);
+        c.fact(`${name}：失败在哪一段`, Object.entries(a.fell).filter(([, v]) => v).map(([k, v]) => `第 ${+k + 1} 段 ${v} 局`).join('，') || '没有失败');
+        c.rate(`${name}：有人撤离`, a.won, a.rounds, [0.5, 0.9]);
+        c.rate(`${name}：高水平玩家自己撤离`, a.mine, a.rounds, [0.3, 0.75]);
+      }
       const by = Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith('hero ')).map(([k, v]) => [k.slice(5), { n: v.rounds, won: v.mine }]));
       if (Object.keys(by).length) c.bars('每个角色自己撤离的比例', shares(by, hero), [0.35, 0.75]);
     },

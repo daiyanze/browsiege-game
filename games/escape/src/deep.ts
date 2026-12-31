@@ -4,11 +4,11 @@
 // on top whatever is easier to draw flat, such as names.
 import { FONT, fillWindow } from '../../../shared/engine';
 import { Atlas, Blocks, Cards, Reliefs, Shapes, Sheet, Stage, type Spot } from '../../../shared/engine/solid';
-import { LOOKS, PROP_CELLS, SHEET, canvas, chance, groundArt, lookAt, propArt, CHUNK } from './art';
+import { LOOKS, SHEET, canvas, chance, groundArt, propArt, CHUNK } from './art';
 import { aura, flash, mail, missile, signs } from './gift-art';
 import { ORBIT, orbit, type GunKind } from './guns';
 import { CAST, HEROES } from './heroes';
-import { CAPTCHA, CELL, COLS, GATE, GATES, LOW, OPEN, PAD, PROPS, ROWS, STEP, TOPS, VOID, WALL, buildGrid } from './map';
+import { BAR, BARRED, CELL, COLS, GATE, LOW, OPEN, STEP, VOID, WALL, type GameMap } from './map';
 import { itemIcon, type Renderer, byteIcon, gateDone, toss, traceColor } from './render';
 import { isItem } from './shop';
 import { GUNS, POPUPS, type Body, type Person, type Sim } from './sim';
@@ -78,6 +78,8 @@ export class Deep {
   private dpr = 1;
   private back = BACK;
   private shake = 0;
+  private map!: GameMap;
+  private still: { dispose(): void }[] = [];
   private cells: [number, number][][] = [];
   private grounds: (Ground | null)[] = [];
   private gates: (Gate | null)[] = [];
@@ -106,7 +108,7 @@ export class Deep {
     const stage = (this.stage = new Stage(el, undefined, 0));
     this.over = top.getContext('2d')!;
     stage.light({ sky: '#ffffff', ground: '#b9a4c4', soft: 2.3, sun: '#fff1d6', hard: 1.5, from: [-5, 12, 8], over: [0, 0], reach: 1 });
-    this.build();
+    this.build(art.map!);
 
     const [w, h] = [SHEET.w * 12, SHEET.h * CAST.length];
     this.folk = new Atlas(w * 2, h + 48, true, 0);
@@ -161,17 +163,25 @@ export class Deep {
     this.crash.weld();
   }
 
-  private build(): void {
-    const grid = buildGrid();
+  /** What stands still on a map. Whatever stood here before goes. */
+  private build(map: GameMap): void {
+    for (const q of this.still) q.dispose();
+    this.still = [];
+    for (const g of this.grounds) if (g) { g.piece.dispose(); g.art.dispose(); }
+    this.cells = [];
+    this.grounds = [];
+    this.map = map;
+    const { rows: ROWS, inner, plan: { props: PROPS } } = map;
+    const grid = map.grid();
     const at = (c: number, r: number) => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? WALL : grid[r * COLS + c]);
-    const isWall = (c: number, r: number) => at(c, r) === WALL && !(c >= 0 && r >= 0 && c < COLS && r < ROWS && PROP_CELLS[r * COLS + c]);
+    const isWall = (c: number, r: number) => at(c, r) === WALL && !(c >= 0 && r >= 0 && c < COLS && r < ROWS && inner[r * COLS + c]);
     for (let chunk = 0; chunk < ROWS / CHUNK; chunk++) {
       const walls = new Shapes(this.stage, null, false);
       const q = new Quads(walls);
       const free: [number, number][] = [];
       for (let r = chunk * CHUNK; r < (chunk + 1) * CHUNK; r++) for (let c = 0; c < COLS; c++) {
         const [x, z] = [c * CELL, r * CELL];
-        const k = LOOKS[lookAt(r)];
+        const k = LOOKS[map.look(r)];
         const near: [number, number][] = [[c, r + 1], [c + 1, r], [c, r - 1], [c - 1, r]];
         if (isWall(c, r)) {
           const open = near.map(([a, b]) => !isWall(a, b));
@@ -204,6 +214,7 @@ export class Deep {
         } else free.push([c, r]);
       }
       walls.weld();
+      this.still.push(walls);
       this.cells.push(free);
       this.grounds.push(null);
     }
@@ -229,7 +240,8 @@ export class Deep {
       blocks.box(p.c + 0.02, 0, p.r + 0.02, p.w - 0.04, high * U, p.h - 0.04, s, e, s, e, t);
     }
     blocks.weld();
-    this.gates = GATES.map((q) => {
+    this.still.push(blocks, all);
+    this.gates = map.gates.map((q) => {
       if (!q) return null;
       const [c, g] = canvas(q.w * 80, GATE_UP * 2);
       const art = new Atlas(q.w * 80 + 32, GATE_UP * 2 + 24, false, 8);
@@ -237,12 +249,13 @@ export class Deep {
       const piece = new Shapes(this.stage, art, false);
       piece.box(q.c, -GATE_UP * U, q.r + q.h * 0.75 - 0.5, q.w, GATE_UP * U, q.h * 0.5, spot, '#cfd8e8', spot, '#cfd8e8', '#cfd8e8');
       piece.weld();
+      this.still.push(piece, art);
       return { piece, art, spot, c: g, at: -1 };
     });
   }
   /** The ground where one can stand. Where there is a hole, there is none. */
   private lay(n: number): Ground {
-    const pic = groundArt(n, 1);
+    const pic = groundArt(this.map, n, 1);
     const art = new Atlas(pic.width + 32, pic.height + 32, false, 8);
     const { l, t, r, b } = art.add(pic);
     const piece = new Shapes(this.stage, art, false, { lit: false });
@@ -279,7 +292,7 @@ export class Deep {
     const v = sim.cell(x, y);
     if (v === OPEN || v === VOID) return 0;
     const i = Math.floor(y / CELL) * COLS + Math.floor(x / CELL);
-    return v === LOW ? TOPS[i] : v === GATE ? GATE_UP : sim.props[i] ? TALL_UP : WALL_UP;
+    return v === LOW ? sim.map.tops[i] : v === BAR ? STEP : v === GATE ? GATE_UP : sim.props[i] ? TALL_UP : WALL_UP;
   }
   private place(sim: Sim, me: Person, x: number, y: number, dt: number): void {
     const [fx, fy] = [Math.cos(this.yaw), Math.sin(this.yaw)];
@@ -394,6 +407,7 @@ export class Deep {
     const { s } = sim;
     const me = s.people[art.me];
     art.age(sim, dt);
+    if (this.map !== sim.map) this.build(sim.map);
     const at = (b: { x: number; y: number; ox: number; oy: number }): [number, number] => [b.ox + (b.x - b.ox) * mix, b.oy + (b.y - b.oy) * mix];
     const [mx, my] = me.pit ? [me.bx, me.by] : at(me);
     art.cam.x = mx;
@@ -405,7 +419,7 @@ export class Deep {
     const t = art.t;
 
     // Light and haze of this part of the page.
-    const haze = this.tint.to(LOOKS[lookAt(my / CELL)].rim, 1 - Math.exp(-dt * 2));
+    const haze = this.tint.to(my > art.dark(sim) ? '#0b0618' : LOOKS[sim.map.look(my / CELL)].rim, 1 - Math.exp(-dt * 2));
     this.stage.air(haze, [haze, 12, 34]);
     const near = Math.floor(my / CELL / CHUNK);
     this.grounds.forEach((g, n) => {
@@ -413,20 +427,30 @@ export class Deep {
       else if (g) { g.piece.dispose(); g.art.dispose(); this.grounds[n] = null; }
     });
     this.floor(sim, dt, mx, my);
-    GATES.forEach((q, n) => {
+    sim.map.gates.forEach((q, n) => {
       const g = this.gates[n];
       if (!g || !q) return;
       const h = 1 - art.sunk[n];
       g.piece.visible = h > 0.01;
       g.piece.at(0, h * GATE_UP * U, 0);
-      const done = Math.floor(gateDone(s, n) * 100);
-      if (done !== g.at) { g.at = done; this.gateFace(g.c, q.w * CELL, T.gates[n] || T.shop.shop, done / 100); g.art.swap(g.spot, g.c.canvas); }
+      const done = Math.floor(gateDone(sim, n) * 100);
+      if (done !== g.at) { g.at = done; this.gateFace(g.c, q.w * CELL, sim.plan.stages[n] ? T.maps.say[sim.plan.stages[n].say][4] : T.shop.shop, done / 100); g.art.swap(g.spot, g.c.canvas); }
     });
     const fallen = s.crash < my + 1400;
     this.crash.visible = fallen;
     this.crash.at(0, 0, s.crash * U);
     if (fallen) for (let c = 0; c < COLS * 2; c++) if (chance(c, Math.floor(t * 10), 1) < 0.5) this.cube(chance(c, Math.floor(t * 10), 2) < 0.5 ? '#fff' : '#7fc4ff', c * 20 + 10, s.crash - 6, chance(c, Math.floor(t * 10), 3) * 170, 18, 8, 8);
-    if (s.stage === 3 && (s.phase !== 'run' || !!art.click)) {
+    s.bars.forEach((hp, n) => {
+      if (hp <= 0) return;
+      const q = sim.stage.bars![n], [w, x, y] = [q.w * CELL, (q.c + q.w / 2) * CELL, (q.r + q.h / 2) * CELL];
+      const share = hp / BARRED.hp;
+      for (const e of [-1, 1]) this.cube('#6b3d22', x + e * (w / 2 - 5), y, 24, 10, 48, 10);
+      this.cube('#d8995e', x, y, 12 - (1 - share) * 3, w, 10, 7, (1 - share) * 0.12);
+      this.cube(share > 0.4 ? '#e6b06f' : '#e8703a', x, y, 32 - (1 - share) * 6, w, 10, 7, (share - 1) * 0.12);
+    });
+    art.shafts(sim, (x, y, a) => { for (let r = 1; r < sim.stage.zone.h; r += 4) this.cube('#ffd447', x, y + r * CELL, WALL_UP - a * (WALL_UP + DEPTH), 26, 7, 60); });
+    const PAD = sim.plan.pad;
+    if (PAD && s.stage === sim.map.last && (s.phase !== 'run' || !!art.click)) {
       let lift = 1000 * (1 - (s.phase === 'hold' ? s.done : 1)) ** 1.6 + 150 + Math.sin(t * 2.4) * 7;
       if (s.phase === 'board' && s.board < 0.35) lift *= s.board / 0.35;
       if (s.phase === 'over' && s.escaped) lift = 0;
@@ -658,8 +682,7 @@ export class Deep {
     if (me.escaped || me.turn || me.down || me.pit) v = null;
     else if (!me.human) v = sim.along(sim.scents, me.x, me.y);
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
-    else if (s.phase === 'board' && Math.hypot(PAD.x - me.x, PAD.y - me.y) > PAD.r) v = [PAD.x - me.x, PAD.y - me.y];
-    else if (s.stage === 1 && s.phase === 'hold' && Math.hypot(CAPTCHA.x - me.x, CAPTCHA.y - me.y) > CAPTCHA.r) v = [CAPTCHA.x - me.x, CAPTCHA.y - me.y];
+    else v = this.art.spotToBe(sim, me);
     if (!v || !Math.hypot(v[0], v[1])) return;
     this.art.turnTo(Math.atan2(v[1], v[0]));
     const a = this.art.way;

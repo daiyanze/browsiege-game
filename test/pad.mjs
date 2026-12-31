@@ -80,6 +80,14 @@ await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) =
     const name = await page.textContent('#name');
     await pad.press('right');
     check(`${view}: moving on chooses the next one`, (await page.textContent('#name')) !== name);
+    await pad.press('north');
+    check(`${view}: the upper button opens the maps`, (await now()).mode === 'maps');
+    await pad.press('down'); await pad.press('down');
+    const chosen = await page.textContent('#plans [aria-pressed=true] b');
+    await pad.press('east');
+    check(`${view}: the stick chooses a map, and back keeps it`, chosen === '电量 1%' && (await page.textContent('#map-name')) === chosen && (await now()).mode === 'pick', chosen);
+    await pad.press('south'); await pad.press('up'); await pad.press('up'); await pad.press('south');
+    check(`${view}: a press on the one in focus takes it`, (await now()).mode === 'pick' && (await page.textContent('#map-name')) === '感染网页', await page.textContent('#map-name'));
     await page.evaluate((v) => document.querySelector(`[data-view=${v}]`).focus(), view);
     await pad.press('south'); await shot(`pick-${view}`);
     await pad.press('menu');
