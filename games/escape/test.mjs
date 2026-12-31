@@ -139,9 +139,30 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
   sim.step({ 0: { ...idle(), jump: true } });
   p.y = p.oy = 148 * 40 + 20;
   go(sim, 0.7, {});
-  const fell = p.pit > 0;
+  const fell = p.pit > 0 && !p.human;
   go(sim, PIT, {});
-  check('who falls in climbs out where they were', fell && !p.pit && p.y > 149 * 40, `${fell} ${p.y.toFixed(0)}`);
+  check('who falls in turns, and climbs out where they were', fell && !p.pit && p.y > 149 * 40, `${fell} ${p.y.toFixed(0)}`);
+  go(sim, 1, {});
+  const dug = p.y;
+  go(sim, 0.5, { my: 1 });
+  check('and then is up and about', !p.turn && p.y > dug + 20);
+  // Before the first one turns by themselves it is no different, and the last one down ends the round.
+  const [early, e] = alone(600, 148 * 40 + 20);
+  early.s.first = false;
+  delete early.direct;
+  for (const o of early.s.people) o.human = o === e;
+  early.s.fuse = 0.5;
+  early.step({});
+  const how = early.events.find((q) => q.t === 'turned')?.how;
+  go(early, 1, {});
+  check('falling in before the first one turns ends well too', how === 'pit' && !e.human && early.s.phase === 'over', `${how} ${early.s.phase}`);
+  // Playing dead halfway over still ends on the other side, and no gift dashes off during a jump.
+  const [over, o] = alone(600, 149 * 40 + 6, 'opossum');
+  go(over, 0.5, () => ({ my: -1, jump: over.ahead(o, 0, -1) === 'gap' }));
+  const air = o.off;
+  o.busy = o.hid = 1.3;
+  go(over, 0.6, { my: -1 });
+  check('dropping dead in a jump is no way into a hole', air && o.human && !o.off && o.y < 148 * 40, `${air} ${o.y.toFixed(0)}`);
   [sim, p] = alone(440, 127 * 40);
   go(sim, 1, { my: -1 });
   const below = p.y;
@@ -404,6 +425,13 @@ try {
     await page.keyboard.press('Space', { delay: 60 });
     check('space jumps', (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 5);
     await page.screenshot({ path: 'dist/out/90-escape-play.png' });
+    // The first hole on the way comes with a warning.
+    await game.evaluate(() => Object.assign(window.__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }));
+    await page.keyboard.down('w');
+    await sleep(250);
+    await page.keyboard.up('w');
+    const said = await game.evaluate(() => [document.getElementById('big').textContent, document.getElementById('small').textContent].join(' '));
+    check('the first hole says what falling in does', said === '按空格跳 掉进缺口会直接变成丧尸', said);
     await page.keyboard.press('Escape');
     a = await me();
     await sleep(250);
@@ -486,6 +514,8 @@ try {
     await sleep(1100);
     b = await me();
     check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));
+    const said = await game.evaluate(() => document.getElementById('big').textContent);
+    check(`${name}: and says what falling in does`, said === '掉进缺口会直接变成丧尸', said);
     await jumped(440, 126 * 40 + 24);
     await sleep(450);
     check(`${name}: walking against a box jumps onto it`, (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 20);
