@@ -23,8 +23,10 @@ export interface TurnGame<G, A, V, P, O> extends Together<P, O> {
   check(raw: any): A | null;
   /** What the others may hear of something that was done, where it is not for everybody. */
   hush?(a: A): A;
+  /** Whether what was just done is for nobody to know but whoever did it. The others then hear -2 for a seat, and how things stand for them. */
+  quiet?(g: G): boolean;
 }
-/** Something that was done, by whom as one sees it oneself, and how things stand since. -1 is the start of a round. */
+/** Something that was done, by whom as one sees it oneself, and how things stand since. -1 is the start of a round, and -2 something that is not told. */
 export interface Did<A, V> { seat: number; a: A | null; v: V; /** The computer did it for somebody who took too long. */ late?: boolean }
 
 /** Milliseconds that somebody has, and somebody who looks at something else, before the computer does it. Then how quick the computer is, and how long the end of a round is shown at most. */
@@ -87,13 +89,13 @@ export class Turns<G, A, V> {
   }
   /** Everybody hears that it was done, but only what they may know of it. */
   private tell(seat: number, a: A | null, late = false): void {
-    const g = this.game!;
+    const g = this.game!, quiet = seat >= 0 && !!this.rules.quiet?.(g);
     this.count++;
     this.since.clear();
     for (const [id, at] of this.seat) {
       const heard = a !== null && at !== seat && this.rules.hush ? this.rules.hush(a) : a;
       const places = [...this.seat].map(([who, s]): [number, number] => [who, this.rules.as(g, s, at)]);
-      const did: Did<A, V> = { seat: seat < 0 ? -1 : this.rules.as(g, seat, at), a: heard, v: structuredClone(this.rules.view(g, at)), late: late || undefined };
+      const did: Did<A, V> = { seat: seat < 0 ? -1 : quiet && at !== seat ? -2 : this.rules.as(g, seat, at), a: quiet && at !== seat ? null : heard, v: structuredClone(this.rules.view(g, at)), late: (late && !(quiet && at !== seat)) || undefined };
       if (id === this.table.me) { this.name(places); this.queue.push(structuredClone(did)); }
       else if (this.table.plays(id)) this.table.say('turns', { r: this.deal.round, k: 'did', n: this.count, s: did.seat, a: did.a, v: did.v, late: did.late, p: places }, id);
     }

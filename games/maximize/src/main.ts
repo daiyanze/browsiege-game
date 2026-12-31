@@ -12,6 +12,8 @@ import { scored } from '../../../shared/content/scores';
 import { SKILLS, decide, hints } from './bots';
 import { FIVES, Game, HOUSE, RANKS, SUITS, fits, moves, pressed, rank, read, suit, view, winners, type Act, type Card, type Said, type State } from './rules';
 import { sound } from './sound';
+import { Party, type Deal, type Turns } from '../../../shared/online';
+import { online, type Opts, type Sight, type Table } from './online';
 import { TONGUES, WORDS, type Lang } from './words';
 import * as value from './coins';
 
@@ -52,8 +54,13 @@ let hint = -1;
 let left = last.match as { who: HeroId[]; total: number[]; round: number; lead: number; long: boolean; level: number; s: State } | null | undefined;
 if (!left?.s?.hands || left.who?.length !== 4 || !left.who.every((h) => CAST.includes(h))) left = null;
 const pay = new Pay();
+/** Friends at this table, when a lobby is around the page, and the game with them. Only the one who gave it out knows all cards. */
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: leave, lang: () => lang });
+let turns: Turns<Table, Act, Sight> | null = null;
+/** Something was done and has not come back yet, so it must not be done again. */
+let sent = false;
 const save = () => keep('maximize', { lang, level, hero, look, long, muted: sound.muted, match: left });
-const mark = () => { left = game ? { who, total, round, lead, long, level, s: game.s } : null; save(); };
+const mark = () => { if (turns) return; left = game ? { who, total, round, lead, long, level, s: game.s } : null; save(); };
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -80,7 +87,8 @@ function did(): (Said | null)[] {
 }
 /** The last thing everybody saw. */
 const latest = () => [...game!.s.log].reverse().find((e) => e.act !== 'lead');
-const nameOfSeat = (p: number) => (p === ME ? T.you : T.name(who[p]));
+const calledAt = (p: number) => turns?.names.get(p) ?? T.name(who[p]);
+const nameOfSeat = (p: number) => (p === ME ? T.you : calledAt(p));
 
 /** The last cards laid in this round. */
 const highest = (all: (Said | null)[]) => { const log = game!.s.log; return all.filter((e) => !!e?.cards).sort((a, b) => log.indexOf(b!) - log.indexOf(a!))[0]; };
@@ -88,7 +96,7 @@ const highest = (all: (Said | null)[]) => { const log = game!.s.log; return all.
 function drawPile(top: Said | null | undefined): void {
   const s = game!.s, log = s.log, pile = $('pile');
   pile.className = '';
-  if (!top) { pile.replaceChildren(el('p', '', resting ? T.leads(s.ask === ME ? '' : T.name(who[s.ask]), s.opens) : '')); return; }
+  if (!top) { pile.replaceChildren(el('p', '', resting ? T.leads(s.ask === ME ? '' : calledAt(s.ask), s.opens) : '')); return; }
   const e = el('em'), won = !resting && log[log.length - 1].act === 'lead';
   e.append(el('b', '', nameOfSeat(top.seat)), won ? T.takes(top.seat === ME) : called(top.cards!));
   if (top === latest() && !resting && !won) pile.classList.add('new');
@@ -155,7 +163,7 @@ function verdict(cards: Card[]): string {
   return c.kind === 'single' && pressed(v) && (!v.top || c.high > v.top.cards[0]) ? T.pressed : T.small;
 }
 function drawActs(): void {
-  const g = game!, s = g.s, acts = $('acts'), mineNow = s.ask === ME && resting && !s.end, cards = [...hand.picked], v = view(g, ME), kind = cards.length === 5 && read(cards)?.kind;
+  const g = game!, s = g.s, acts = $('acts'), mineNow = s.ask === ME && resting && !s.end && !sent, cards = [...hand.picked], v = view(g, ME), kind = cards.length === 5 && read(cards)?.kind;
   $('sets').replaceChildren(...FIVES.map((k, i) => {
     const b = button(T.sets[i], () => choose(k), kind === k ? 'on' : '', !mineNow || !hints(v, k).length);
     b.setAttribute('aria-pressed', String(kind === k));
@@ -164,15 +172,23 @@ function drawActs(): void {
     return b;
   }));
   acts.replaceChildren();
-  if (!mineNow) { $('say').textContent = resting && !s.end ? T.waiting(T.name(who[s.ask])) : ''; }
+  if (!mineNow) { $('say').textContent = resting && !s.end && s.ask > 0 ? T.waiting(calledAt(s.ask)) : ''; }
   else $('say').textContent = verdict(cards);
   const can = mineNow && moves(v).length > 0;
   // They stay where they are while others play, so that the table never jumps.
   acts.append(capped(button(T.pass, pass, mineNow && s.top && !can ? 'go' : '', !mineNow || !s.top), 'no'), capped(button(T.hint, suggest, '', !can), 'west'), capped(button(T.play, play, 'go', !mineNow || !fits(v, cards)), 'north'));
 }
-const mine = () => !!game && resting && !game.s.end && game.s.ask === ME && !$('game').hidden && $('rules').hidden && $('look').hidden;
-function play(): void { if (mine() && game!.act(ME, { do: 'play', cards: [...hand.picked] })) after(); }
-function pass(): void { if (mine() && game!.act(ME, { do: 'no' })) after(); }
+/** With friends it only has happened when it comes back. */
+function act(a: Act): void {
+  if (!turns) { if (game!.act(ME, a)) after(); return; }
+  if (!mine() || !new Game(structuredClone(game!.s)).act(ME, a)) return;
+  sent = true;
+  turns.act(a);
+  drawActs();
+}
+const mine = () => !!game && !sent && resting && !game.s.end && game.s.ask === ME && !$('game').hidden && $('rules').hidden && $('look').hidden;
+function play(): void { if (mine()) act({ do: 'play', cards: [...hand.picked] }); }
+function pass(): void { if (mine()) act({ do: 'no' }); }
 /** Picks these cards for me. */
 function take(cards: Card[]): void { hand.picked = new Set(cards); sound.play('pick'); drawHand(); drawActs(); }
 function suggest(): void {
@@ -217,7 +233,23 @@ function after(): void {
   const move: keyof typeof MOTIONS = !e.cards ? 'pass' : strong ? 'slam' : 'lay';
   if (!quiet.matches) scene.move(e.seat, move);
 }
+/** The next thing that happened at a table with friends. False if there is nothing new. */
+function heard(): boolean {
+  const d = turns?.take();
+  if (!d) return false;
+  game = new Game(d.v.s);
+  who = d.v.who;
+  if (d.seat < 0 || d.seat === ME) sent = false;
+  if (d.seat === -1) {
+    ({ total, round, lead, long } = d.v);
+    table(true);
+  } else if (d.seat < 0) { resting = game.s.ask !== ME; wait = 0; draw(); }
+  else { if (d.late && d.seat === ME) party!.tooLate(party!.table.me); after(); }
+  return true;
+}
 function step(): void {
+  if (heard()) return;
+  if (turns && game!.s.ask !== ME && !game!.s.end) return;
   const g = game!, p = g.s.ask;
   if (p !== ME && !g.s.end) { g.act(p, decide(view(g, p), SKILLS[level], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0)); after(); return; }
   resting = true;
@@ -225,9 +257,12 @@ function step(): void {
   draw();
 }
 const tick = (dt: number): void => {
+  if (turns && !game) heard();
   if (game && !$('game').hidden && $('look').hidden) scene.tick(dt);
+  // The others have seen enough of how the hand ended.
+  if (turns?.waits && !$('done').hidden && $('rules').hidden && $('look').hidden) { heard(); return; }
   if (!game || $('game').hidden || !$('look').hidden || !$('rules').hidden || !$('done').hidden) return;
-  if (resting && !game.s.end && game.s.ask === ME) return;
+  if (resting && !game.s.end && game.s.ask === ME && !turns?.waits) return;
   wait -= dt;
   if (wait > 0) return;
   if (game.s.end) { finish(); return; }
@@ -246,13 +281,13 @@ const pad = new Pad({}, () => false, () => {
   $('how').textContent = pad.fill(T.pad);
   if (game) draw();
 });
-const menu = new Menu(pad, () => ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (shut()) return; if (bar) bar = false; });
+const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (party?.back() || shut()) return; if (bar) bar = false; });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   pad.read();
   if (!pad.active) return;
   if (pad.pressed('view')) $('b-mute').click();
-  if (pad.pressed('menu')) {
+  if (pad.pressed('menu') && !party?.sheet) {
     if (shut()) return;
     if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); }
     return;
@@ -283,7 +318,16 @@ function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   mark();
   table(true);
 }
+/** A game with friends begins on every device at once. The cards come with the first thing that is heard. */
+function together(_: Deal<HeroId, Opts>): void {
+  turns = party!.playTurns(online);
+  sound.wake();
+  heard();
+}
+/** Away from the table. */
+function leave(): void { turns = null; sent = false; party?.done(); game = null; talk(); show('title'); }
 function begin(): void {
+  if (party) { leave(); sound.wake(); save(); return party.ready(hero, { level, long }); }
   total = [0, 0, 0, 0];
   round = 1;
   lead = -1;
@@ -307,9 +351,9 @@ function finish(): void {
   lead = winner;
   over = !long || Math.max(...total) >= HOUSE.goal;
   const best = over && long ? winners(total) : [winner], won = best.includes(ME);
-  $('result').textContent = over && long ? (won ? T.wonMatch : T.lostMatch(best.map((p) => T.name(who[p])))) : won ? T.won : T.lost(T.name(who[winner]));
+  $('result').textContent = over && long ? (won ? T.wonMatch : T.lostMatch(best.map((p) => calledAt(p)))) : won ? T.won : T.lost(calledAt(winner));
   $('why').textContent = over && long ? T.whyMatch(HOUSE.goal, round) : long ? T.why(HOUSE.goal) : T.whyOne;
-  pay.begin(EFFORTS[level]);
+  pay.begin(EFFORTS[party?.deal?.opts.level ?? level]);
   pay.made(value.made(game!, ME));
   pay.prize(value.prize(game!, ME));
   // A match counts as one round, when it is over.
@@ -326,9 +370,11 @@ function finish(): void {
   $('again').textContent = over ? T.again : T.next;
   sound.play(won ? 'won' : 'lost');
   // What is kept is where the next hand begins, or nothing when it is over.
+  if (turns) { $('done').hidden = false; ($('again') as HTMLButtonElement).disabled = false; $('again').focus({ preventScroll: true }); return; }
   left = null;
   if (!over) { round++; game = Game.deal((Math.random() * 2 ** 31) | 0, lead); mark(); }
   save();
+  ($('again') as HTMLButtonElement).disabled = false;
   $('done').hidden = false;
   $('again').focus({ preventScroll: true });
   $('done').scrollTop = 0;
@@ -372,9 +418,10 @@ $('l-close').onclick = () => { $('look').hidden = true; from?.focus({ preventScr
 /** Closes what lies on top. False if there is nothing. */
 function shut(): boolean { const id = !$('rules').hidden ? 'close' : !$('look').hidden ? 'l-close' : ''; if (id) $(id).click(); return !!id; }
 $('start').onclick = begin;
-$('again').onclick = () => { if (over) begin(); else { sound.wake(); table(true); } };
+$('again').onclick = () => { if (!turns || over) return again(); turns.next(); ($('again') as HTMLButtonElement).disabled = true; };
+const again = () => { if (over) begin(); else { sound.wake(); table(true); } };
 $('resume').onclick = resume;
-$('home').onclick = $('b-quit').onclick = () => { game = null; talk(); show('title'); };
+$('home').onclick = $('b-quit').onclick = leave;
 $('read').onclick = $('b-rules').onclick = rules;
 $('close').onclick = () => { $('rules').hidden = true; };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
@@ -393,5 +440,5 @@ dress({});
 show('title');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { maximize: { scene, look, dress, deal, Game, get game() { return game; }, get resting() { return resting; }, get total() { return total; }, get round() { return round; }, get over() { return over; },
+Object.assign(window, { maximize: { scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get total() { return total; }, get round() { return round; }, get over() { return over; },
   set(g: Game, names: HeroId[], sum = [0, 0, 0, 0], n = 1) { game = g; who = names; total = sum; round = n; table(false); }, film: () => loop.stop(), frame: tick, take, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });

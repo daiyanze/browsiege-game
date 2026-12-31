@@ -84,7 +84,7 @@ async function live(id, g, { press = () => null, picks = [null], opts = {}, step
   all.forEach((l) => l.end());
 }
 
-async function turns(id, g, { picks = [null], opts = {}, secrets = () => [] }) {
+async function turns(id, g, { picks = [null], opts = {}, secrets = () => [], hands = 0 }) {
   Object.assign(PATIENCE, { bot: 0, next: 50 });
   const n = Math.min(2, g.seats[1]), { tables } = people(n), deal = { round: 1, seed: 11, lead: 0, who: Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, color: '#fff', pick: g.pick(picks[i % picks.length]) })), opts: g.opts(opts) };
   const { game, seats } = g.start(3, deal.who.map((w) => w.pick), deal.opts);
@@ -96,11 +96,13 @@ async function turns(id, g, { picks = [null], opts = {}, secrets = () => [] }) {
   check(`${id}: stands whatever others send`, !odd, odd);
 
   const all = tables.map((t) => new Turns(t, deal, g, () => {}, 11)), real = all[0].game;
-  let leak = '', count = 0, last = [null, null], rounds = 0, quiet = 0;
-  for (let i = 0; i < 60000 && !g.over(real) && quiet < 400; i++) {
+  let leak = '', count = 0, last = [null, null], rounds = 0, quiet = 0, dealt = 0;
+  // Some games have no end but that people have had enough: then `hands` says how many are played.
+  const over = () => g.over(real) || (hands && dealt >= hands && !g.turn(real).length);
+  for (let i = 0; i < 60000 && !over() && quiet < 400; i++) {
     let any = false;
     for (let j = 0; j < n; j++) for (let d; (d = all[j].take()); ) {
-      any = true; count++; last[j] = d;
+      any = true; count++; last[j] = d; if (!j && d.seat === -1) dealt++;
       const bad = secrets(real, seats[j], d.v, d);
       if (bad.length && !leak) leak = `${JSON.stringify(bad).slice(0, 120)} for place ${seats[j]} after ${JSON.stringify(d.a)}`;
     }
@@ -111,7 +113,7 @@ async function turns(id, g, { picks = [null], opts = {}, secrets = () => [] }) {
   }
   await pause(5);
   for (let j = 0; j < n; j++) for (let d; (d = all[j].take()); ) last[j] = d;
-  check(`${id}: a whole game comes to its end`, g.over(real), `${count} things done`);
+  check(`${id}: a whole game comes to its end`, over(), `${count} things done`);
   check(`${id}: nobody is told what they may not know`, !leak, leak);
   const v = apart(plain(last[1]?.v ?? null), plain(g.view(real, seats[1])));
   check(`${id}: the last thing everybody hears is how it ended`, !v, v);
