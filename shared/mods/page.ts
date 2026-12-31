@@ -76,7 +76,7 @@ export const beside = (start: string, more = '') => (b: HTMLButtonElement): void
   go.replaceWith(both);
   both.append(go, b);
   // Above the shadow that some put around the first one.
-  Object.assign(b.style, { flex: 'none', width: 'auto', minHeight: '40px', margin: '0', position: 'relative', zIndex: '1' });
+  Object.assign(b.style, { flex: 'none', width: 'auto', minHeight: '42px', margin: '0', position: 'relative', zIndex: '1' });
   Object.assign(go.style, { flex: '1 1 auto', width: 'auto', minWidth: '96px', margin: '0', paddingInline: '10px', whiteSpace: 'nowrap' });
 };
 

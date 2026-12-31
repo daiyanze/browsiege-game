@@ -1,10 +1,11 @@
 // The page of "占线": keyboard, mouse, panels, and the clock that drives the rules.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:busyline';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:folk';
-import { Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
+import { Fit, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST } from '../../escape/src/heroes';
 import { HERO_WORDS } from '../../../shared/content/words';
 import { Drops, Pay } from '../../../shared/content/pay';
@@ -312,7 +313,7 @@ function enter(): void {
 // ---- the gamepad ----------------------------------------------------------------------------------
 /** A line that is written for keys, for what the player holds. */
 const told = (line: string): string => { const said = withCars(line, chosen.vehicles); return pad.active ? pad.fill(forPad(said)) : plain(said); };
-const menu = new Menu(pad, () => party?.sheet ?? (state !== 'play' ? $(state) : deploying ? $('deploy') : null), () => { if (party?.back()) return; if (state === 'paused') resume(); else if (state === 'done') $('again').click(); });
+const menu = new Menu(pad, () => party?.sheet ?? (state !== 'play' ? $(state) : deploying ? $('deploy') : null), () => { if (party?.back() || fit?.close()) return; if (state === 'paused') resume(); else if (state === 'done') $('again').click(); });
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
   pad.read();
@@ -1120,6 +1121,8 @@ const loop = new Loop((dt) => {
   rate(gap, rules, performance.now() - now);
 });
 
+/** Makes the first panel fit into the window. */
+let fit: Fit | null = null;
 /** What the page says about keys or buttons. */
 function hints(): void {
   body.classList.toggle('gamepad', pad.active);
@@ -1192,6 +1195,7 @@ sheet.onload = () => {
   setLook('eyes');
   ruled(mod, Sim, ON);
   mods({ id: 'busyline', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['busyline'], set: () => ({ busyline: chosen }), title: '#start', intro: '#intro', put: (b) => { b.style.cssText = 'padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
+  fit = fitted('start', { match: 'match', animal: 'hero', how: 'keys', cars: 'cars', intro: 'rules' });
   loop.start();
 };
 setTouch(touch);

@@ -1,4 +1,5 @@
 // The page of the sea battle: the bridge, what one points at, the panels and the clock.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blockade';
@@ -61,7 +62,9 @@ const pad = new Pad<'fire' | 'score' | 'fast' | 'slow'>({ r2: 'fire', l1: 'score
   hints();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $({ title: 'title', dress: 'outfit', pause: 'paused', done: 'done' }[mode])), () => { if (party?.back()) return; if (mode === 'dress') $('dressed').click(); else if (mode === 'pause') $('on').click(); });
+/** The parts of the title that become buttons where there is no room. */
+let folds: ReturnType<typeof fitted> | null = null;
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $({ title: 'title', dress: 'outfit', pause: 'paused', done: 'done' }[mode])), () => { if (party?.back() || folds?.close()) return; if (mode === 'dress') $('dressed').click(); else if (mode === 'pause') $('on').click(); });
 
 // ---- what is kept ------------------------------------------------------------------------------
 const last = kept('blockade');
@@ -942,5 +945,6 @@ void loadAnimals().catch(() => {}).then(() => {
   if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); show('title'); }
   ruled(mod, Sim, RULES);
   mods({ id: 'blockade', samples, mod, party, loop, sound: { get muted() { return sound.muted; }, set muted(v) { sound.mute(v); voice(); } }, keys: ['blockade'], set: () => ({ blockade: set }) });
+  folds = fitted('title', { match: 'match' });
   loop.start(); Object.assign(globalThis, { ready: true });
 });
