@@ -317,6 +317,8 @@ if (!only || only === 'touch') {
     for (const id of await phone.$$eval('[data-unfold]:not([data-away])', (all) => all.map((b) => b.dataset.unfold))) { await phone.tap(`[data-unfold=${id}]`); await rest(60); await room(id); await phone.tap('[data-fold-close]'); await rest(60); }
   }
   check('touch: the start and all of its parts fit, however the phone is held', !cut.length, cut.join(' | '));
+  // Upright the maps are behind a button; on its side they are not.
+  await phone.setViewportSize({ width: 375, height: 547 }); await rest(120);
   await phone.tap('[data-unfold=maps]'); await phone.tap('[data-map=bistro]'); await rest(80);
   check('touch: choosing a map leads back, and its button has the name', await ask(() => !document.querySelector('#start').hasAttribute('data-open') && document.querySelector('[data-unfold=maps] b').textContent === document.querySelector('[data-map=bistro] b').textContent));
   await phone.setViewportSize(was); await rest(120);
