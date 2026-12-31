@@ -61,6 +61,9 @@ export interface State {
   stats: { killed: number; fell: number };
 }
 
+/** What somebody may do, as plain data. */
+export type Order = { do: 'place'; kind: Kind; x: number; y: number } | { do: 'move'; id: number; x: number; y: number } | { do: 'turn' | 'raise' | 'sell'; id: number } | { do: 'call' };
+
 /** The cells of a piece. */
 export const cells = (x: number, y: number, w = 1, h = 1): Cell[] => Array.from({ length: w * h }, (_, i): Cell => [x + (i % w), y + Math.floor(i / w)]);
 
@@ -77,6 +80,23 @@ export class Sim {
       blocks: map.blocks.map(([kind, x, y, w, h]) => ({ id: id++, kind, x, y, w, h })), pets: [], bugs: [], dams: [], kept: 0, queue: [], owed: [], stats: { killed: 0, fell: 0 },
     };
     this.dist = this.field();
+  }
+  /** Goes on with a state from elsewhere. */
+  adopt(s: State): void {
+    const key = (o: State) => [...o.blocks, ...o.pets].map((b) => `${b.id},${b.x},${b.y}`).join(' '), same = key(s) === key(this.s);
+    this.s = s;
+    if (!same) this.dist = this.field();
+  }
+  /** Does what was asked for, whoever asked, if it can be done now. */
+  order(o: Order): boolean {
+    if (o.do === 'call') return this.call();
+    if (o.do === 'place') return !!this.place(o.kind, o.x, o.y);
+    const pet = this.s.pets.find((p) => p.id === o.id);
+    if (o.do === 'move') { const it = pet ?? this.s.blocks.find((b) => b.id === o.id); return !!it && this.move(it, o.x, o.y); }
+    if (!pet || this.s.phase === 'won' || this.s.phase === 'lost') return false;
+    if (o.do === 'raise') return this.raise(pet);
+    if (o.do === 'turn') this.turn(pet); else this.sell(pet);
+    return true;
   }
   /** Column that what flies comes from. */
   get airSide(): number { return this.map.home[0] < this.map.cols / 2 - 1 ? this.map.cols - 0.3 : -0.7; }
