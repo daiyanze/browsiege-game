@@ -13,7 +13,8 @@ const WORDS: Record<Lang, Record<Part | 'done', string>> = {
 /** They come first in the page, so whatever a game writes about the same thing wins. */
 const LOOK = `[data-unfold],[data-fold-close]{min-height:44px;padding:4px 14px;border-radius:11px;background:#ffffff24;color:inherit;font-weight:700;line-height:1.25}
 [data-unfold] span{font-size:12px;opacity:.8}[data-unfold]:has(b:empty) span{font-size:15px;opacity:1}[data-unfold] b{font-size:15px;font-weight:800}
-[data-unfolded]:before{display:block;width:100%;margin-bottom:4px;font-size:20px;text-align:center}`;
+[data-unfolded]:before{display:block;width:100%;margin-bottom:4px;font-size:20px;text-align:center}
+@media(pointer:coarse){#title[data-fit] .plain{min-width:44px}#title[data-fit] #heroes{grid-template-columns:repeat(auto-fill,minmax(43px,1fr))}#title[data-fit] #heroes button{min-height:44px;align-items:center}}`;
 
 /**
  * Makes a title fit into every window, with the engine's `Fit`: first the page's own `[data-tight]` styles, then

@@ -10,7 +10,7 @@ import { plug } from './gamepad.mjs';
 const pics = process.env.PICS, asked = process.argv.slice(2), LANGS = (process.env.LANGS || 'zh-CN,en,fr,de,pt-BR').split(',');
 if (pics) mkdirSync(pics, { recursive: true });
 /** These still have to be put in order: they are only looked at when asked for. */
-const LATER = ['admin', 'blackjack', 'blockade', 'brawl', 'closeall', 'fighter', 'football', 'hearts', 'history', 'hoops', 'legion', 'maximize', 'partners', 'patch', 'poker', 'pool', 'run', 'slots'];
+const LATER = ['blockade', 'brawl', 'closeall', 'fighter', 'football', 'history', 'hoops', 'legion', 'patch', 'pool', 'run'];
 const TOUCH = [[390, 664], [375, 547], [360, 560], [844, 340], [667, 325], [1024, 698]], MOUSE = [[1366, 650], [1280, 760]];
 const list = (asked.length ? asked : readdirSync('games').filter((id) => id !== 'city' && !LATER.includes(id))).filter((id) => existsSync(`dist/${id}/index.html`));
 let fails = 0;
@@ -70,6 +70,8 @@ async function look(id, lang) {
 async function hands(id) {
   for (const kind of [null, 'xbox']) {
     const { page, pad, errors, close } = await open(id, 'zh-CN', { viewport: { width: 667, height: 325 } }, kind), what = kind ? 'gamepad' : 'keyboard', bad = [];
+    // The first press brings the words of the gamepad, which may take more or less room.
+    if (pad) { await pad.press('down'); await page.waitForTimeout(100); }
     const parts = await folded(page), state = () => page.evaluate(() => document.querySelector('[data-unfolded]')?.id ?? ''), on = () => page.evaluate(() => document.activeElement?.dataset?.unfold ?? '');
     for (const part of parts) {
       // The cross goes along the row when the button is in this one, and else up or down.

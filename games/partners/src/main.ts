@@ -1,4 +1,5 @@
 // The page around the card game: the table, my hand, the pace of the computer players and the end.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:partners';
@@ -292,7 +293,7 @@ const pad = new Pad({}, () => false, () => {
   if (game) draw();
 });
 const asked = () => mine() && game!.s.phase !== 'play';
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : asked() ? $('acts') : null), () => { if (party?.back() || shut()) return; if (bar) bar = false; else if (asked()) $('acts').querySelector('button')!.click(); });
+const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : asked() ? $('acts') : null), () => { if (party?.back() || folds.close() || shut()) return; if (bar) bar = false; else if (asked()) $('acts').querySelector('button')!.click(); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   pad.read();
@@ -444,3 +445,5 @@ loop.start();
 // For the tests and the film.
 Object.assign(window, { partners: { scene, look, dress, deal, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, set(g: Game, names: HeroId[]) { game = g; who = names; resting = true; scene.still(); wait = 0.1; hand.picked.clear(); show('game'); draw(); if (g.s.ask === ME) step(); }, Game,
   film: () => loop.stop(), frame: tick, choose(cards: Card[]) { hand.picked = new Set(cards); drawHand(); drawActs(); }, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });
