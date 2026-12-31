@@ -1,6 +1,6 @@
 // Pictures of the escape, drawn once into canvases: the team, the popups, the blocks of the page
 // and its ground. Sizes are in map pixels; `res` is how many canvas pixels go to one of them.
-import { CELL, COLS, OPEN, STEP, VOID, type GameMap, type Prop, type Rect } from './map';
+import { CELL, COLS, OPEN, STEP, TRAM, VOID, type GameMap, type Prop, type Rect } from './map';
 import { armPic } from '../../../shared/content/arms';
 import { FONT } from '../../../shared/engine';
 import { fromShooter, shooterPic } from '../../../shared/content/shooter-arms';
@@ -128,7 +128,7 @@ export function gunArt(kind: GunKind): GunPic {
 }
 
 // ---- the page -----------------------------------------------------------------------
-const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22, search: 20, comment: 26, ad: 42, chart: 30, cart: 38, text: 14, cookie: 26, box: 26, stair: 26 };
+const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22, search: 20, comment: 26, ad: 42, chart: 30, cart: 38, text: 14, cookie: 26, box: 26, stair: 26, seat: 26 };
 
 export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasElement; h: number } {
   const h = p.up ? p.up * STEP : PROP_H[p.kind];
@@ -166,7 +166,12 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
     g.fillText(s, x, y, w - 14);
   };
   const bar = (x: number, y: number, bw: number, color: string, bh = 5) => { g.fillStyle = color; g.fillRect(x, y, bw, bh); };
-  if (p.kind === 'image') {
+  if (p.kind === 'seat') {
+    // A bench as in a train: a cushion for each, with a yellow rail.
+    face('#2f7de1', '#1b4a92', 7);
+    for (let i = 0; i < p.w; i++) { g.fillStyle = '#5b9bf0'; g.beginPath(); g.roundRect(i * CELL + 5, 6, CELL - 10, d - 16, 6); g.fill(); }
+    g.fillStyle = '#ffd447'; g.fillRect(3, d - 9, w - 6, 4);
+  } else if (p.kind === 'image') {
     face('#fffdf5', '#c7b8a4');
     const hues = [['#8fd0d8', '#f7f0c8', '#3c8f7c', '#2b6d66'], ['#ffc3a0', '#fff0c0', '#d0566a', '#8f3a5c'], ['#b9c7f2', '#ffffff', '#6a74c9', '#474e97']][n % 3];
     g.save();
@@ -247,6 +252,30 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
   return { img, h };
 }
 
+/** Which of its looks the block with this number has, so that those that look the same need only one picture. */
+export const variant = (p: Prop, n: number): number => n % (({ button: 4, image: 3, comment: 4, chart: 4 } as Partial<Record<Prop['kind'], number>>)[p.kind] ?? 1);
+export const sameAs = (p: Prop, n: number): string => `${p.kind} ${p.w} ${p.h} ${p.up} ${p.label} ${variant(p, n)}`;
+
+/** A tram, or one car after the other of a train, from the side or from above: `d` is how deep and `h` how high it is. */
+export function carArt(look: 'metro' | 'tram', d: number, h: number, res: number): HTMLCanvasElement {
+  const w = TRAM.long, [c, g] = canvas(w * res, (d + h) * res);
+  g.scale(res, res);
+  const [main, dark, band] = look === 'tram' ? ['#e8483f', '#9c2430', '#fff6e2'] : ['#c9d3e2', '#7f8ba3', '#2f7de1'];
+  g.fillStyle = dark; g.beginPath(); g.roundRect(0, 6, w, d + h - 6, 12); g.fill();
+  g.fillStyle = main; g.beginPath(); g.roundRect(0, 0, w, d, 12); g.fill();
+  g.fillStyle = '#0002'; for (let x = 40; x < w - 60; x += 95) { g.beginPath(); g.roundRect(x, d * 0.25, 60, d * 0.5, 6); g.fill(); }
+  g.fillStyle = main; g.fillRect(0, d + 2, w, h - 14);
+  g.fillStyle = band; g.fillRect(0, d + h * 0.6, w, h * 0.16);
+  for (let x = 18, i = 0; x < w - 40; x += 53, i++) {
+    const door = i % 4 === 2;
+    g.fillStyle = '#22304a'; g.fillRect(x, d + 8, 41, door ? h - 20 : h * 0.4);
+    g.fillStyle = '#ffe9a8'; g.fillRect(x + 4, d + 12, door ? 15 : 33, h * 0.4 - 8); if (door) g.fillRect(x + 22, d + 12, 15, h * 0.4 - 8);
+  }
+  g.fillStyle = '#1a0b24'; g.fillRect(6, d + h - 10, w - 12, 8);
+  for (const x of [3, w - 9]) { g.fillStyle = '#fff3b0'; g.fillRect(x, d + h * 0.62, 6, 10); }
+  return c;
+}
+
 export const CHUNK = 12;
 
 /** The ground of twelve rows. Walls and blocks are not on it, they stand up. */
@@ -270,6 +299,24 @@ export function groundArt(map: GameMap, chunk: number, res: number): HTMLCanvasE
       g.fillRect(x * CELL + 4, y, 16 + chance(x, r, 1) * 34, 4);
       if (chance(x, r, 3) > 0.5) g.fillRect(x * CELL + 4, y + 9, 10 + chance(x, r, 4) * 20, 4);
     }
+  }
+  for (const q of plan.trams ?? []) {
+    // Sleepers and two rails, between yellow lines.
+    const [y, h] = [q.r * CELL, q.h * CELL];
+    g.fillStyle = q.look === 'tram' ? '#5d4a5c' : '#3b3048'; g.fillRect(0, y, COLS * CELL, h);
+    g.fillStyle = '#0004'; for (let x = 6; x < COLS * CELL; x += 32) g.fillRect(x, y + 9, 13, h - 18);
+    g.fillStyle = '#d5dbe6'; for (const e of [18, h - 25]) g.fillRect(0, y + e, COLS * CELL, 6);
+    g.fillStyle = '#ffd447'; for (let x = 0; x < COLS * CELL; x += 48) for (const e of [0, h - 5]) g.fillRect(x, y + e, 30, 5);
+  }
+  for (const st of plan.stages) if (st.look) {
+    // The floor of a train, with a stripe along the middle and doors at both ends.
+    const [x, y, w, h] = [(st.zone.c + 5) * CELL, st.zone.r * CELL, (st.zone.w - 10) * CELL, st.zone.h * CELL];
+    g.fillStyle = st.look === 'tram' ? '#a9794e' : '#8c98ae'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#0001'; for (let i = 0; i < h; i += 40) g.fillRect(x, y + i, w, 20);
+    g.fillStyle = '#ffd44788'; for (const e of [w * 0.32, w * 0.66]) g.fillRect(x + e, y, 8, h);
+    g.fillStyle = st.look === 'tram' ? '#e8483f' : '#2f7de1'; for (const e of [0, w - 10]) g.fillRect(x + e, y, 10, h);
+    // What rides along beside it.
+    for (const c of [st.zone.c, st.zone.c + st.zone.w - 3]) { g.fillStyle = '#6f7a90'; g.fillRect(c * CELL, y, 3 * CELL, h); g.fillStyle = '#8c98ae'; for (let i = 20; i < h; i += 130) { g.beginPath(); g.roundRect(c * CELL + 18, y + i, 3 * CELL - 36, 76, 8); g.fill(); } }
   }
   g.textAlign = 'center';
   g.textBaseline = 'middle';

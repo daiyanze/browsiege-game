@@ -30,12 +30,13 @@ export function think(sim: Sim, p: Person): Input {
     }
     // In the air there is no second thought. Otherwise they jump where their way leads up or over.
     if (p.off) [m.dx, m.dy] = [p.hx, p.hy];
+    const wait = !!sim.plan.trams && !p.off && sim.risky(p, m.dy);
     const leg = sim.ahead(p, m.dx, m.dy);
     const jump = leg === 'gap' ? m.leg === 'gap' : leg === 'up' && (m.leg === 'up' || m.hop);
     // Hands are slower than thoughts.
     p.aim = turnTo(p.aim, m.aim, (4 + 6 * m.skill) / HZ);
     const off = Math.abs(turnTo(0, m.aim - p.aim, Math.PI));
-    return { ...idle(), mx: m.dx, my: m.dy, aim: p.aim, fire: m.fire && off < 0.22, use: m.use, reload: !m.fire && p.ammo < GUNS[p.gun].mag * 0.4, jump };
+    return { ...idle(), mx: wait ? 0 : m.dx, my: wait ? 0 : m.dy, aim: p.aim, fire: m.fire && off < 0.22, use: m.use, reload: !m.fire && p.ammo < GUNS[p.gun].mag * 0.4, jump };
   }
   if (p.turn || p.down) return { ...idle(), aim: p.aim };
   const [dx, dy] = p.off ? [p.hx, p.hy] : sim.hunt(p);
@@ -44,7 +45,7 @@ export function think(sim: Sim, p: Person): Input {
     m.use = false;
     if (!p.leapCd) for (const h of sim.prey()) {
       const d = Math.hypot(h.x - p.x, h.y - p.y);
-      if (d > 70 && d < 150 && sim.plain(p, h) && sim.rng.next() < 0.3) m.use = true;
+      if (d > 70 && d < 150 && sim.plain(p, h, sim.hard.dare > 0.3 ? STEP : 0) && sim.rng.next() < sim.hard.dare) m.use = true;
     }
   }
   return { ...idle(), mx: dx, my: dy, aim: Math.atan2(dy, dx), use: m.use, jump: sim.toClimb(p, dx, dy, CLIMB_TURNED) };
@@ -54,7 +55,17 @@ export function think(sim: Sim, p: Person): Input {
 function room(sim: Sim, p: Person): Field {
   const { rooms } = sim, m = p.mind;
   if (!rooms.length) { m.room = -1; return sim.goal; }
-  if (m.room < 0) m.room = sim.rng.int(rooms.length);
+  if (sim.stage.kind === 'plates') {
+    // Every plate gets its share of the team; once one is full they help with the others.
+    const { plates } = sim.s, full = (n: number) => plates[n] >= 1;
+    if (m.room < 0 || m.room >= rooms.length || full(m.room)) {
+      const open = rooms.map((_, n) => n).filter((n) => !full(n));
+      m.room = m.room < 0 && !plates.length ? p.id % rooms.length : open.length ? open[p.id % open.length] : 0;
+      m.post = -1;
+    }
+    return rooms[m.room];
+  }
+  if (m.room < 0 || m.room >= rooms.length) m.room = sim.rng.int(rooms.length);
   if (p.id % 2 && !sim.s.bars.length) {
     const near = (q: Person) => rooms.findIndex((f) => f.at(q.x, q.y) < 90);
     const to = sim.s.people.filter((q) => q.live && q.human).map(near).find((n) => n >= 0);
@@ -85,7 +96,7 @@ function decide(sim: Sim, p: Person): void {
 
   // Where to be. On the run that is wherever the way leads, in a hold a spot of one's own.
   const goal = room(sim, p);
-  const holding = (s.phase !== 'run' ? goal.at(p.x, p.y) < 260 : st.kind === 'ride' && has(st.zone, p.x, p.y));
+  const holding = (s.phase !== 'run' ? goal.at(p.x, p.y) < (st.kind === 'plates' ? 45 : 260) : st.kind === 'ride' && has(st.zone, p.x, p.y));
   const stay = holding || s.phase === 'board';
   const key = s.stage * 2 + (s.phase === 'board' ? 1 : 0);
   if (stay && m.post !== key) {
@@ -106,7 +117,7 @@ function decide(sim: Sim, p: Person): void {
     }
     // Some would rather stand on something.
     const spots = sim.plan.props.filter((q) => q.up === 1 && q.c >= post.c - 2 && q.c + q.w <= post.c + post.w + 2 && q.r >= post.r - 1 && q.r < post.r + post.h + 3);
-    m.perch = s.phase === 'hold' && !!spots.length && sim.rng.next() < 0.2;
+    m.perch = s.phase === 'hold' && !!spots.length && (st.kind === 'perch' || (st.kind !== 'plates' && sim.rng.next() < 0.2));
     if (m.perch) {
       const q = sim.rng.pick(spots);
       m.sx = (q.c + 0.5 + sim.rng.next() * (q.w - 1)) * CELL;

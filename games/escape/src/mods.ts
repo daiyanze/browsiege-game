@@ -11,7 +11,7 @@ import { BYTE, DROPS, PRICES, isItem, tune as shop, type Goods } from './shop';
 import { POPUPS, tune, type GameEvent, type Sim } from './sim';
 
 /** What goes too fast goes through walls. */
-const pace = (k: string) => (k === 'r' || k === 'zone' || k === 'post' || k === 'gate' || k === 'vents' || k === 'crash' || k === 'ring' || k === 'bridge' || k === 'rooms' || k === 'bars' || k === 'say' ? null : k === 'speed' ? num(20, 420) : k === 'cap' ? num(1, 45, true) : k === 'rate' ? num(0.1, 12) : undefined);
+const pace = (k: string) => (k === 'r' || k === 'zone' || k === 'post' || k === 'gate' || k === 'vents' || k === 'crash' || k === 'ring' || k === 'bridge' || k === 'rooms' || k === 'bars' || k === 'say' || k === 'rest' || k === 'look' ? null : k === 'speed' ? num(20, 420) : k === 'cap' ? num(1, 45, true) : k === 'rate' ? num(0.1, 12) : undefined);
 export const KIND = new ModKind({
   call: 'Exit404', api: 1,
   parts: {
@@ -40,7 +40,7 @@ export function apply(m: ModOf<typeof KIND>): void {
 
 export const RULES: Ruling<Sim, GameEvent, object> = {
   hz: HZ,
-  names: (e) => (e.t === 'go' ? ['go'] : e.t === 'pop' ? ['pop', e.kind] : e.t === 'turned' ? ['turned', e.id === 0, e.how] : e.t === 'floor' ? ['floor'] : e.t === 'hold' || e.t === 'open' || e.t === 'board' ? [e.t, e.stage + 1] : null),
+  names: (e) => (e.t === 'go' ? (e.stage ? null : ['go']) : e.t === 'pop' ? ['pop', e.kind] : e.t === 'turned' ? ['turned', e.id === 0, e.how] : e.t === 'floor' ? ['floor'] : e.t === 'hold' || e.t === 'open' || e.t === 'board' ? [e.t, e.stage + 1] : null),
   game: (sim) => {
     // Without others at the table the player is always the first.
     const me = () => sim.s.people[0], up = () => sim.s.phase !== 'over';

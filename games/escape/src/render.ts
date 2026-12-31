@@ -2,19 +2,19 @@
 // stains, gates sinking into the floor.
 import { drawCoin } from '../../../shared/content/coin-words';
 import { Camera, FONT, angDiff, fillWindow } from '../../../shared/engine';
-import { CHUNK, LOOKS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, outline, popupArt, type GunPic, propArt, sicken } from './art';
+import { CHUNK, LOOKS, SHEET, WALL_H, bridgeColor, canvas, carArt, chance, groundArt, gunArt, outline, popupArt, type GunPic, propArt, sameAs, sicken, variant } from './art';
 import { fromShooter, shooterPic } from '../../../shared/content/shooter-arms';
 import { FLASH, aura, dam, flash, mail, missile, puddle, signs } from './gift-art';
 import { KINDS, NADE, ORBIT, orbit, type Bolt, type GunKind } from './guns';
 import { CAST, HEROES, RAM, WINGS, type HeroId } from './heroes';
-import { BARRED, CELL, COLS, GATE, STEP, WALL, type GameMap, type Rect, type Ring } from './map';
-import { GUNS, POPUPS, SHOCK, type Body, type GameEvent, type Pal, type Person, type Popup, type Sim, type State } from './sim';
+import { BARRED, CELL, COLS, GATE, STEP, TRAM, WALL, type GameMap, type Rect, type Ring, type Tram } from './map';
+import { GUNS, POPUPS, REST, SHOCK, has, type Body, type GameEvent, type Pal, type Person, type Popup, type Sim, type State } from './sim';
 import { PREP, isItem } from './shop';
 import { T } from './words';
 
 const TAU = Math.PI * 2;
 /** How far a gate is from opening. The one at the start waits for the clock. */
-export const gateDone = (sim: Sim, n: number, s = sim.s): number => (n > sim.map.last ? 1 - s.prep / PREP : s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0);
+export const gateDone = (sim: Sim, n: number, s = sim.s): number => (n > sim.map.last ? 1 - s.prep / PREP : s.prep && n === s.stage - 1 ? 1 - s.prep / REST : s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0);
 /** How high a grenade is with this much of its time left. */
 export const toss = (t: number): number => Math.sin(Math.PI * Math.min(1, Math.max(0, t / NADE.fuse))) * 46;
 export const traceColor = (gun: string): string => ({ lagGun: '#c4b8ff', shotgun: '#ffe9a8', massMail: '#ffe9a8', cursor: '#3df5ff', firewall: '#ff9a7a', flooder: '#8ff0ff', copyPaste: '#8fb0ff' } as Record<string, string>)[gun] || '#fff7d0';
@@ -93,7 +93,12 @@ export class Renderer {
     this.shade = c;
   }
   /** The blocks of this map in the size they are needed in. */
-  private stock(): void { this.blocks = this.map?.plan.props.map((p, n) => propArt(p, n, this.res)) ?? []; }
+  private stock(): void {
+    const made = new Map<string, { img: HTMLCanvasElement; h: number }>();
+    this.blocks = this.map?.plan.props.map((p, n) => { const k = sameAs(p, n); let b = made.get(k); if (!b) made.set(k, (b = propArt(p, variant(p, n), this.res))); return b; }) ?? [];
+    this.cars = { tram: carArt('tram', 2 * CELL, 46, this.res), metro: carArt('metro', 2 * CELL, 46, this.res) };
+  }
+  private cars!: Record<Tram['look'], HTMLCanvasElement>;
   /** Another map: what was painted for the last one is of no use any more. */
   private enter(map: GameMap): void {
     this.map = map;
@@ -174,6 +179,9 @@ export class Renderer {
       else if (e.t === 'fell') { this.spill(e.x, e.y, 12, ['#5a3a7a', '#fff5dc'], 110, 5); if (e.id === this.me) this.cam.shake(8); }
       else if (e.t === 'pick') this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: 40, color: '#fff5dc' });
       else if (e.t === 'open') this.cam.shake(9);
+      else if (e.t === 'again') { this.settle(sim.map); this.bits = []; this.rings = []; this.cam.shake(9); }
+      else if (e.t === 'plate') { this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.5, max: 120, color: '#ffd447' }); this.spill(e.x, e.y, 16, ['#ffd447', '#fff6e2'], 150, 5); }
+      else if (e.t === 'ram') { this.spill(e.x, e.y, 14, ['#fff', '#ffd447'], 200, 5); this.cam.shake(e.id === this.me ? 14 : 2); }
       else if (e.t === 'over' && sim.s.escaped) this.click = 0.001;
     }
   }
@@ -241,6 +249,11 @@ export class Renderer {
       if (!q || (q.r + 2) * CELL < y0 || q.r * CELL - 60 > y1) return;
       if (this.sunk[n] < 1) list.push([(q.r + q.h) * CELL, () => this.gate(sim, n, q)]);
     });
+    for (const q of map.plan.trams ?? []) {
+      const x = sim.tram(q), y = q.r * CELL;
+      if (x === null || y > y1 + 60 || y + q.h * CELL < y0) continue;
+      list.push([(q.r + q.h) * CELL + 0.6, () => g.drawImage(this.cars[q.look], x, y - 46, TRAM.long, q.h * CELL + 46)]);
+    }
     this.bars(sim, (q, hp) => list.push([(q.r + q.h) * CELL - 1, () => this.bar(q, hp)]));
     for (const b of s.bytes) if (b.y > y0 - 30 && b.y < y1 + 30) list.push([b.y, () => this.byte(b, mix)]);
     for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y, !focus && Math.hypot(k.x - me.x, k.y - me.y) < 190)]);
@@ -299,6 +312,13 @@ export class Renderer {
       if (st.bridge && st.bridge.r * CELL < y1 && (st.bridge.r + st.bridge.h) * CELL > y0) this.bridge(sim, dt, n, st.bridge);
       if (st.ring && st.ring.y > y0 - 250 && st.ring.y < y1 + 250) this.captcha(s, n, st.ring);
     });
+    if (sim.stage.kind === 'plates') sim.stage.rooms!.forEach((q, n) => this.plate(q, s.plates[n] ?? 0, s.phase === 'hold'));
+    for (const q of sim.plan.trams ?? []) if (q.r * CELL < y1 && (q.r + q.h) * CELL > y0) {
+      // Lights along the rails before something comes.
+      if (sim.tram(q) !== null || sim.tram(q, TRAM.warn) === null || Math.floor(this.t * 8) % 2) continue;
+      g.fillStyle = '#ff3d4d';
+      for (let x = 20; x < COLS * CELL; x += 80) for (const y of [q.r * CELL - 6, (q.r + q.h) * CELL - 6]) { g.beginPath(); g.arc(x, y + 6, 8, 0, TAU); g.fill(); }
+    }
     const { pad } = sim.plan;
     if (pad && pad.y > y0 - 200 && pad.y < y1 + 200) this.exit(sim, pad);
     for (const [c, r, from] of sim.stage.vents) {
@@ -346,6 +366,18 @@ export class Renderer {
       g.setLineDash([]);
     }
   }
+  /** A switch to stand on. It fills from the middle, and has a tick once it stays down. */
+  private plate(q: Rect, full: number, on: boolean): void {
+    const { g } = this, [x, y, w, h] = [q.c * CELL + 6, q.r * CELL + 6, q.w * CELL - 12, q.h * CELL - 12], done = full >= 1;
+    g.fillStyle = '#2b1a30'; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill();
+    g.fillStyle = done ? '#2f9e77' : '#5d4a5c'; g.beginPath(); g.roundRect(x + 7, y + 7, w - 14, h - 14, 9); g.fill();
+    if (!done) { g.fillStyle = '#ffd447'; g.beginPath(); g.roundRect(x + 7, y + 7 + (h - 14) * (1 - full), w - 14, (h - 14) * full, 6); g.fill(); }
+    g.strokeStyle = done ? '#fff6e2' : on && Math.floor(this.t * 4) % 2 ? '#fff' : '#ffd447'; g.lineWidth = 5; g.beginPath(); g.roundRect(x + 3, y + 3, w - 6, h - 6, 12); g.stroke();
+    const [cx, cy] = [x + w / 2, y + h / 2];
+    g.strokeStyle = '#fff6e2'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath();
+    if (done) { g.moveTo(cx - 20, cy); g.lineTo(cx - 5, cy + 15); g.lineTo(cx + 22, cy - 17); } else { g.arc(cx, cy, 19, -0.9, Math.PI + 0.9); g.moveTo(cx, cy - 26); g.lineTo(cx, cy - 4); }
+    g.stroke(); g.lineCap = 'butt';
+  }
   private captcha(s: State, at: number, { x, y, r }: Ring): void {
     const { g } = this;
     const done = s.stage > at ? 1 : s.stage === at && s.phase === 'hold' ? s.done : 0;
@@ -373,7 +405,8 @@ export class Renderer {
     g.beginPath(); g.roundRect(x - r, y - r, r * 2, r * 2, 38); g.fill();
     g.strokeStyle = board ? '#fffdf5' : '#e9c684'; g.lineWidth = 6; g.beginPath(); g.roundRect(x - r + 12, y - r + 12, r * 2 - 24, r * 2 - 24, 28); g.stroke();
     g.fillStyle = board ? '#fffdf5' : '#c4744c';
-    if (sim.plan.exit === 'tab') { g.fillRect(x - 40, y - 34, 80, 16); g.fillRect(x - 8, y - 66, 16, 80); }
+    if (sim.plan.exit === 'heli') { g.lineWidth = 9; g.strokeStyle = g.fillStyle; g.beginPath(); g.arc(x, y - 22, 52, 0, TAU); g.stroke(); g.fillRect(x - 24, y - 50, 12, 56); g.fillRect(x + 12, y - 50, 12, 56); g.fillRect(x - 14, y - 28, 28, 12); }
+    else if (sim.plan.exit === 'tab') { g.fillRect(x - 40, y - 34, 80, 16); g.fillRect(x - 8, y - 66, 16, 80); }
     else {
       // An arrow up and out of a box.
       g.beginPath(); g.moveTo(x, y - 74); g.lineTo(x + 34, y - 38); g.lineTo(x + 10, y - 38); g.lineTo(x + 10, y - 6); g.lineTo(x - 10, y - 6); g.lineTo(x - 10, y - 38); g.lineTo(x - 34, y - 38); g.fill();
@@ -384,9 +417,9 @@ export class Renderer {
   }
   /** The shafts beside a cabin that is on its way: calls `lamp` for every light that goes by, 0 at the top and 1 at the bottom of the shaft. */
   shafts(sim: Sim, lamp: (x: number, y: number, at: number) => void): void {
-    const { s } = sim, { zone, kind } = sim.stage;
+    const { s } = sim, { zone, kind, look } = sim.stage;
     if (kind !== 'ride' || s.phase !== 'hold') return;
-    for (const c of [zone.c + 3, zone.c + zone.w - 3]) for (let n = 0; n < 4; n++) lamp(c * CELL, zone.r * CELL, (n / 4 + this.t * 0.55) % 1);
+    for (const c of look ? [zone.c + 4, zone.c + zone.w - 4] : [zone.c + 3, zone.c + zone.w - 3]) for (let n = 0; n < 4; n++) lamp(c * CELL, zone.r * CELL, (n / 4 + this.t * (look ? 1.15 : 0.55)) % 1);
   }
   /** From where on down the lights are out, on the map where every place goes dark once it has been held. */
   dark(sim: Sim): number {
@@ -798,6 +831,13 @@ export class Renderer {
     let lift = 1000 * (1 - near) ** 1.6 + 130 + Math.sin(this.t * 2.4) * 7;
     if (s.phase === 'board' && s.board < 0.35) lift *= s.board / 0.35;
     if (s.phase === 'over') lift = s.escaped ? 0 : lift;
+    if (sim.plan.exit === 'heli') {
+      // It comes down on its place, and takes off with everybody.
+      const up = s.phase === 'hold' ? 900 * (1 - near) ** 1.3 + 90 : s.phase === 'board' ? 90 : s.escaped ? 90 + this.click * 420 : 90;
+      g.fillStyle = '#1a0b2444'; g.beginPath(); g.ellipse(PAD.x, PAD.y + 14, Math.max(30, 120 - up * 0.05), Math.max(14, 50 - up * 0.02), 0, 0, TAU); g.fill();
+      this.heli(PAD.x, PAD.y - up + Math.sin(this.t * 2.4) * 5);
+      return;
+    }
     g.fillStyle = '#1a0b2444';
     g.beginPath(); g.ellipse(PAD.x + 34, PAD.y + 14, 62 - lift * 0.02, 26 - lift * 0.01, 0, 0, TAU); g.fill();
     g.save();
@@ -813,6 +853,12 @@ export class Renderer {
 
   /** Which way it is to the ring or the button that one has to stand on now, for whoever does not. */
   spotToBe(sim: Sim, me: Person): [number, number] | null {
+    if (sim.s.phase === 'hold' && sim.stage.kind === 'plates') {
+      // To the nearest switch that still needs somebody.
+      if (sim.stage.rooms!.some((o, n) => !(sim.s.plates[n] >= 1) && has(o, me.x, me.y))) return null;
+      const [x, y] = sim.along(sim.goal, me.x, me.y);
+      return [x, y];
+    }
     const q = sim.s.phase === 'board' ? sim.plan.pad : sim.s.phase === 'hold' ? sim.stage.ring : null;
     return q && Math.hypot(q.x - me.x, q.y - me.y) > q.r ? [q.x - me.x, q.y - me.y] : null;
   }
@@ -835,6 +881,17 @@ export class Renderer {
     g.fillStyle = me.human ? '#ffd447' : '#c8ff4a'; g.strokeStyle = '#2b1a30'; g.lineWidth = 3; g.lineJoin = 'round';
     g.beginPath(); g.moveTo(13, 0); g.lineTo(-8, -11); g.lineTo(-3, 0); g.lineTo(-8, 11); g.closePath(); g.stroke(); g.fill();
     g.restore();
+  }
+  private heli(x: number, y: number): void {
+    const { g } = this, box = (c: string, a: number, b: number, w: number, h: number, r = 8) => { g.fillStyle = c; g.beginPath(); g.roundRect(x + a, y + b, w, h, r); g.fill(); };
+    box('#2b1a30', 55, -44, 128, 24); box('#e8483f', 55, -41, 124, 16); box('#2b1a30', 160, -78, 28, 48, 6); box('#ffd447', 164, -74, 20, 34, 4);
+    box('#2b1a30', -92, -74, 172, 82, 34); box('#e8483f', -88, -70, 164, 74, 30); box('#9c2430', -88, -22, 164, 26, 13);
+    box('#22304a', -82, -62, 62, 36, 16); box('#a9dcf5', -77, -57, 52, 26, 12); box('#22304a', -6, -60, 60, 62, 6); box('#ffe9a8', 0, -54, 48, 50, 4);
+    for (const a of [-60, 34]) box('#2b1a30', a, 4, 8, 18, 0); box('#2b1a30', -92, 20, 170, 8, 4);
+    box('#2b1a30', -12, -92, 12, 22, 2);
+    const w = 150 * Math.abs(Math.cos(this.t * 26)) + 24;
+    g.globalAlpha = 0.35; box('#fff6e2', -6 - 170, -98, 340, 9, 4); g.globalAlpha = 1; box('#2b1a30', -6 - w, -97, w * 2, 7, 3);
+    g.save(); g.translate(x + 174, y - 56); g.rotate(this.t * 31); g.fillStyle = '#2b1a30'; g.fillRect(-26, -3, 52, 6); g.restore();
   }
   way = 0;
   turnTo(a: number): void {
@@ -859,12 +916,15 @@ export class Renderer {
       g.beginPath(); g.roundRect(x + 4, 3, 32, 32, 6); g.fill();
       this.face(g, p.hero, x + 3, 4, 34, 32, !p.human);
     });
-    const { top, foot, last } = sim.map;
+    // On a map in chapters the strip only shows this one.
+    const { last } = sim.map, from = sim.chapters[sim.chapter], to = (sim.chapters[sim.chapter + 1] ?? last + 1) - 1, { stages } = sim.plan;
+    const top = to === last ? sim.map.top : stages[to].post.r * CELL, foot = from ? (stages[from - 1].zone.r + 3) * CELL : sim.map.foot;
     const at = (y: number) => 12 + (1 - Math.max(0, Math.min(1, (y - top) / (foot - top)))) * (W - 24);
     g.fillStyle = '#1a0b24aa'; g.beginPath(); g.roundRect(6, 46, W - 12, 12, 6); g.fill();
     if (s.crash < foot) { g.fillStyle = '#2f7de1'; g.beginPath(); g.roundRect(6, 46, Math.max(6, at(s.crash) - 6), 12, 6); g.fill(); }
     sim.plan.stages.forEach((st, n) => {
-      const x = at(n === last ? top : (st.post.r + st.post.h / 2) * CELL);
+      if (n < from || n > to) return;
+      const x = at(n === to ? top : (st.post.r + st.post.h / 2) * CELL);
       g.fillStyle = s.stage > n ? '#fff' : s.stage === n ? '#ffd447' : '#9b8297';
       g.strokeStyle = '#1a0b24'; g.lineWidth = 2;
       g.beginPath(); g.roundRect(x - 7, 45, 14, 14, 4); g.fill(); g.stroke();

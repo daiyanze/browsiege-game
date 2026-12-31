@@ -53,10 +53,13 @@ export const GAMES = [
     id: 'escape', name: '撤离 404',
     jobs: (long, { heroes }) => [
       ...['page', 'tabs', 'power', 'lift', 'jump'].map((m) => ({ key: m, script: 'games/escape/tools/balance', n: long ? 120 : 40, lot: 5, args: (n) => [n, m] })),
+      // The long ones take a computer as long as five or six of the short ones.
+      ...['offline', 'metro', 'cloud'].map((m) => ({ key: m, script: 'games/escape/tools/balance', n: long ? 60 : 16, lot: 2, args: (n) => [n, m] })),
+      ...[0, 2].map((l) => ({ key: `level ${l}`, script: 'games/escape/tools/balance', n: long ? 120 : 40, lot: 10, args: (n) => [n, 'page', '-', '-', l] })),
       ...(long ? heroes.map((h) => ({ key: `hero ${h}`, script: 'games/escape/tools/balance', n: 40, lot: 20, args: (n) => [n, 'page', h] })) : []),
     ],
     judge(r, c, { hero }) {
-      const names = { page: '感染网页', tabs: '挑个标签页', power: '电量 1%', lift: '滚动条电梯', jump: '随机跳转' };
+      const names = { page: '感染网页', tabs: '挑个标签页', power: '电量 1%', lift: '滚动条电梯', jump: '随机跳转', offline: '断网街区', metro: '地铁线路图', cloud: '登上云端' };
       for (const [m, name] of Object.entries(names)) {
         const a = r[m];
         c.sound(`${name}：没打完的局`, a.stuck);
@@ -64,7 +67,10 @@ export const GAMES = [
         c.fact(`${name}：失败在哪一段`, Object.entries(a.fell).filter(([, v]) => v).map(([k, v]) => `第 ${+k + 1} 段 ${v} 局`).join('，') || '没有失败');
         c.rate(`${name}：有人撤离`, a.won, a.rounds, [0.5, 0.9]);
         c.rate(`${name}：高水平玩家自己撤离`, a.mine, a.rounds, [0.3, 0.75]);
+        if (a.again) c.fact(`${name}：一局里重来的章`, `平均 ${(a.again / a.rounds).toFixed(1)} 次`);
       }
+      c.rate('轻松难度（感染网页）：有人撤离', r['level 0'].won, r['level 0'].rounds, [0.7, 1]);
+      c.rate('噩梦难度（感染网页）：有人撤离', r['level 2'].won, r['level 2'].rounds, [0.15, 0.5]);
       const by = Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith('hero ')).map(([k, v]) => [k.slice(5), { n: v.rounds, won: v.mine }]));
       if (Object.keys(by).length) c.bars('每个角色自己撤离的比例', shares(by, hero), [0.35, 0.75]);
     },
