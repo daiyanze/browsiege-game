@@ -52,13 +52,13 @@ export async function makeApp({ level, make, site }) {
   page('index.html', readFileSync('app/web/index.html', 'utf8').replace('{{hall}}', () => ['badger', 'fox', 'penguin'].map(face).join('')).replace('{{games}}', () => games.map(card).join('\n')));
   // The lobby, where friends in one network meet. A browser cannot find them, so the website's list has no link to it, and
   // its package none of its files: the program for the computer brings them along by itself.
-  if (!site) addLobby(`${out}/lobby`, '../');
+  if (!site) addLobby(`${out}/lobby`, '../', app.test ? ['selftest.js'] : []);
   if (app.test) await build({ ...common, entryPoints: ['app/test/selftest.ts'], outfile: `${out}/selftest.js`, define: { APP: JSON.stringify(app) } });
   return out;
 }
 
 /** Copies dist/lobby/ and puts the app's own first scripts into its pages. The films of the games would be half of the app. */
-export function addLobby(out, up, films = false) {
+export function addLobby(out, up, more = [], films = false) {
   if (!existsSync('dist/lobby/lobby.js')) throw new Error('first bun build.mjs --lobby');
   cpSync('dist/lobby', out, { recursive: true });
   if (!films) rmSync(`${out}/film`, { recursive: true, force: true });
@@ -67,6 +67,6 @@ export function addLobby(out, up, films = false) {
     if (put === text) throw new Error(`${file}: no viewport to put ${script} behind`);
     writeFileSync(file, put);
   };
-  front(`${out}/index.html`, `${up}hall.js`);
+  for (const s of [...more, 'hall.js']) front(`${out}/index.html`, up + s);
   for (const f of readdirSync(`${out}/games`)) if (f.endsWith('.html')) front(`${out}/games/${f}`, `../${up}pads.js`);
 }

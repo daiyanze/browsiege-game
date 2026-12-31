@@ -131,8 +131,8 @@ async function gamepad() {
   console.log('the page has', await ev(PAD));
   const at = () => ev("return document.activeElement.id");
   let was = await at();
-  check('an unknown gamepad shows where one is in the list', was === 'tide', was);
-  for (let i = 0; i < 3; i++) await down();
+  check('an unknown gamepad shows where one is in the list', was === 'hall', was);
+  for (let i = 0; i < 4; i++) await down();
   was = await at();
   check('its cross goes down the list', was === 'brawl', was);
   await press(A); await sleep(1500);
@@ -207,6 +207,17 @@ try {
     check('back stops it first', await ev(g.id === 'partners' ? "return !!document.querySelector('[role=status][style*=fixed]')" : `return ${OPEN}`, 60000));
     await phone.back(); await home();
   }
+  // The lobby: a room opens at this device's own address, and whoever comes to the door with the code is let in.
+  await ev("setTimeout(() => document.getElementById('hall').click(), 50)"); await sleep(600);
+  await until("location.pathname.endsWith('/lobby/index.html') && !!window.lobbyWires && !document.getElementById('title').hidden", 90000);
+  await ev("for (const i of ['enter', 'multi', 'host']) document.getElementById(i).click()");
+  const code = await until("!document.getElementById('room').hidden && document.querySelector('#room b').textContent || (document.getElementById('partySay').textContent.length > 60 && 'none: ' + document.getElementById('partySay').textContent)", 60000);
+  check('the lobby opens a room for others in the network', /^[A-Z2-9]{4}$/.test(code), code);
+  phone.shot('5-lobby');
+  check('and somebody with its code comes in', await ev(`const w = lobbyWires, [a] = await w.addresses(), { id, mine } = await w.dial([a], 47130);
+    return new Promise((yes) => { const stop = w.on((e) => { if (e.id === id) { stop(); w.close(id); yes(mine === a && e.what === 'heard' && JSON.parse(e.line).browsiege === '${code}'); } }); w.send(id, JSON.stringify({ browsiege: '${code}' })); });`));
+  check('nobody answers where there is no room', await ev("return lobbyWires.dial([(await lobbyWires.addresses())[0]], 47137).then(() => false, () => true)"));
+  await ev("setTimeout(() => location.assign('../index.html'), 50)"); await sleep(600); await home();
   await sleep(1500);
   check('the list is upright again', await ev('return innerWidth < innerHeight'));
   await ev("document.querySelector('main').scrollTop = 0"); await sleep(300);
