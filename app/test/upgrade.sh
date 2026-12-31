@@ -21,10 +21,11 @@ tap() { adb shell input tap $(echo "$w" | grep "$1" | head -1 | sed 's/.*bounds=
 adb uninstall $ID >/dev/null 2>&1 || true
 adb install "$1"
 adb shell am start -W -n $ID/.MainActivity
-PICK='="\(Language\|English\)'
-see "$PICK" 'the version that is out has a list of languages'; tap "$PICK"
-see 'Deutsch' 'the version that is out lists German'; tap 'Deutsch'
-see 'Pop-up-Flut' 'the version that is out speaks German'
+# From 0.21.0 on the app opens on the title of the lobby. There one goes from English over French to German.
+see '="Settings"' 'the version that is out has settings'; tap '="Settings"'
+see '="Language: next"' 'the version that is out has a choice of languages'; tap '="Language: next"'
+see '="Français"' 'the version that is out speaks French'; tap '="Language: next"'
+see '="Deutsch"' 'the version that is out speaks German'
 # The browser writes what it keeps after a few seconds.
 sleep 10; adb exec-out screencap -p > "$pics/upgrade-before.png"
 adb shell am force-stop $ID
