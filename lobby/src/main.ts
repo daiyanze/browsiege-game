@@ -164,6 +164,8 @@ $('scores').onclick = () => tally();
 $('settings').onclick = () => settings();
 $('quit').onclick = () => {
   leaveAll();
+  // In the app and in the program for the computer there is a page before this one.
+  if (root.dataset.home) return void location.assign(root.dataset.home);
   go('bye');
   // Only a window that a program has opened can be closed by it, such as that of an app.
   window.close();

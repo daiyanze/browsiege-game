@@ -50,6 +50,9 @@ export function placeOf(code: string, from: readonly string[]): { hosts: string[
 const MOST = 32;
 const read = (line = ''): any => { try { return JSON.parse(line); } catch { return null; } };
 
+/** The system asks people whether an app may use the local network. */
+const no = (e: unknown): 'blocked' | null => (/denied/.test(String((e as Error)?.message)) ? 'blocked' : null);
+
 /** For `Room`: the host opens a door on its own device, and the others go to it. */
 export function meetWires(wires: Wires): Meet {
   return {
@@ -59,7 +62,7 @@ export function meetWires(wires: Wires): Meet {
       const ports = Array.from({ length: PORTS }, (_, i) => PORT + i), was = again ? placeOf(again, [address]) : null;
       // The same code as before if it is still true.
       if (was?.hosts[0] === address) ports.unshift(was.port);
-      const port = await wires.listen(ports).catch(() => { throw new LanError('offline'); }), code = codeOf(address, port), guests = new Set<number>();
+      const port = await wires.listen(ports).catch((e) => { throw new LanError(no(e) ?? 'offline'); }), code = codeOf(address, port), guests = new Set<number>();
       const stop = wires.on(({ what, id, line }) => {
         if (id === 0) { if (what === 'gone') { stop(); on.lost(); } return; }
         if (what === 'gone') { guests.delete(id); return; }
@@ -99,7 +102,7 @@ export function meetWires(wires: Wires): Meet {
           for (const { e } of early.splice(0)) take(e);
           wires.send(id, JSON.stringify({ browsiege: code }));
         });
-      } catch { stop(); if (id > 0) wires.close(id); throw new LanError('unknown'); }
+      } catch (e) { stop(); if (id > 0) wires.close(id); throw new LanError(no(e) ?? 'unknown'); }
       function later(e: Wire): void {
         if (e.id !== id) return;
         if (e.what === 'gone') { stop(); on.lost(); } else { const m = read(e.line); if (m?.d) on.heard(m.d); }

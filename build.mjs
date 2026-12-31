@@ -255,10 +255,13 @@ genHeroArt();
 if (process.argv.includes('--lobby')) {
   const { makeLobby } = await import('./lobby/build.mjs');
   console.log('built', await makeLobby({ level, web: makeWeb, make, edit: process.argv.includes('--edit') }));
+  // As the program for the computer has it, for tools/package.mjs.
+  if (process.argv.includes('--hall')) { rmSync('dist/hall', { recursive: true, force: true }); (await import('./app/tools/web.mjs')).addLobby('dist/hall', '../', true); }
   process.exit();
 }
 const site = process.argv.includes('--site');
 if (site || process.argv.includes('--app')) {
+  if (!site) await (await import('./lobby/build.mjs')).makeLobby({ level, web: makeWeb, make });
   const { makeApp } = await import('./app/tools/web.mjs');
   console.log('built', await makeApp({ site, level, make }));
   process.exit();

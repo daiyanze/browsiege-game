@@ -1,4 +1,4 @@
-// How the program for the computer is packed. tools/package.mjs runs it, after `bun build.mjs --site` and `--lobby`.
+// How the program for the computer is packed. tools/package.mjs runs it, after `bun build.mjs --site` and has put the lobby into dist/hall/.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -13,7 +13,7 @@ export default {
   productName: 'Browsiege',
   extraMetadata: { version },
   directories: { output: '../dist/desktop' },
-  files: ['main.js', 'preload.cjs', 'wires.js', 'package.json', { from: '../dist/site', to: 'site' }, { from: '../dist/lobby', to: 'site/lobby' }],
+  files: ['main.js', 'preload.cjs', 'wires.js', 'package.json', { from: '../dist/site', to: 'site' }, { from: '../dist/hall', to: 'site/lobby' }],
   electronLanguages: ['en', 'en-US', 'zh_CN', 'zh-CN', 'fr', 'de', 'pt_BR', 'pt-BR'],
   npmRebuild: false,
   publish: null,

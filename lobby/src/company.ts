@@ -34,6 +34,8 @@ export class Company {
       this.tell(); this.last = '';
       told.mates();
     });
+    // Whoever has taken over has another code from then on.
+    line.on('door', () => told.mates());
     line.on('said', (from, d) => this.hear(from, d));
     line.on('ended', () => told.ended());
     this.tell();

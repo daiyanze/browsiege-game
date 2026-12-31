@@ -3,7 +3,7 @@
 // `--site` makes the same pages for browsers and for the program for the computer: there the tide has its wide level too.
 import { pageOf } from '../../shared/tools/page.mjs';
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 /** `make` has a function for every game but the tide, by its id in app/games.json. */
 export async function makeApp({ level, make, site }) {
@@ -22,7 +22,7 @@ export async function makeApp({ level, make, site }) {
   await build({ ...common, entryPoints: ['games/city/src/web.ts'], outfile: `${out}/game.js` });
   for (const d of ['noto.woff2', 'play']) cpSync(`games/city/web/${d}`, `${out}/${d}`, { recursive: true });
   cpSync('app/web/fonts', `${out}/fonts`, { recursive: true });
-  await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts', 'app/src/pads.ts'], outdir: out, define: { APP: JSON.stringify(app), WAYS: JSON.stringify(Object.fromEntries(games.filter((g) => g.way).map((g) => [`${g.id}.html`, g.way]))) } });
+  await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts', 'app/src/pads.ts', 'app/src/hall.ts'], outdir: out, define: { APP: JSON.stringify(app), WAYS: JSON.stringify(Object.fromEntries(games.filter((g) => g.way).map((g) => [`${g.id}.html`, g.way]))) } });
 
   // The name of the page is the key of its results, so it is the same in every language.
   for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
@@ -49,7 +49,24 @@ export async function makeApp({ level, make, site }) {
   for (const { id } of own) page(`${id}.html`, pageOf(id));
   const face = (id) => `<img alt="" src="data:image/png;base64,${readFileSync(`shared/assets/${id === 'badger' ? 'player' : `heroes/${id}`}/right-1.png`).toString('base64')}">`;
   const card = (g) => `<a id="${g.id}" href="${g.id}.html" style="background:${g.paint};color:${g.ink}"><div><b></b><span></span></div><i>${g.cast.map(face).join('')}</i></a>`;
-  page('index.html', readFileSync('app/web/index.html', 'utf8').replace('{{games}}', () => games.map(card).join('\n')));
+  page('index.html', readFileSync('app/web/index.html', 'utf8').replace('{{hall}}', () => ['badger', 'fox', 'penguin'].map(face).join('')).replace('{{games}}', () => games.map(card).join('\n')));
+  // The lobby, where friends in one network meet. A browser cannot find them, so the website's list has no link to it, and
+  // its package none of its files: the program for the computer brings them along by itself.
+  if (!site) addLobby(`${out}/lobby`, '../');
   if (app.test) await build({ ...common, entryPoints: ['app/test/selftest.ts'], outfile: `${out}/selftest.js`, define: { APP: JSON.stringify(app) } });
   return out;
+}
+
+/** Copies dist/lobby/ and puts the app's own first scripts into its pages. The films of the games would be half of the app. */
+export function addLobby(out, up, films = false) {
+  if (!existsSync('dist/lobby/lobby.js')) throw new Error('first bun build.mjs --lobby');
+  cpSync('dist/lobby', out, { recursive: true });
+  if (!films) rmSync(`${out}/film`, { recursive: true, force: true });
+  const front = (file, script) => {
+    const text = readFileSync(file, 'utf8'), put = text.replace(/(<meta name="viewport"[^>]*>)/, (_, m) => `${m}\n<script src="${script}"></script>`);
+    if (put === text) throw new Error(`${file}: no viewport to put ${script} behind`);
+    writeFileSync(file, put);
+  };
+  front(`${out}/index.html`, `${up}hall.js`);
+  for (const f of readdirSync(`${out}/games`)) if (f.endsWith('.html')) front(`${out}/games/${f}`, `../${up}pads.js`);
 }
