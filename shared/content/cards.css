@@ -74,7 +74,8 @@ a.plain{display:inline-grid;place-items:center;text-decoration:none;color:inheri
 #me{position:absolute;left:50cqw;bottom:10px;translate:-50% 0;z-index:2}
 #my{position:absolute;width:max-content;right:calc(100% + 44px);bottom:12px}
 #line{grid-area:line;display:flex;align-items:center;justify-content:center;gap:16px;min-height:calc(74px + var(--b));padding:8px 14px calc(8px + var(--b));margin:0 calc(-1*var(--r)) 0 calc(-1*var(--l));background:var(--ink)}
-#say{font-weight:700;text-align:center;text-wrap:balance;max-width:34em}
+/* Three lines have room beside the buttons, so that the table keeps its length. */
+#say{font-weight:700;text-align:center;text-wrap:balance;max-width:34em;line-height:1.2}
 #acts{display:flex;gap:10px;flex:none}
 #acts button{min-height:52px;min-width:112px;padding:0 22px;border-radius:13px;background:var(--deep);font-weight:900;font-size:18px;white-space:nowrap}
 #acts .go{background:var(--hot)}#acts button:active{filter:brightness(1.2)}#acts button:disabled{opacity:.42;cursor:default}
