@@ -146,7 +146,7 @@ export function hands<K extends string = never, B extends string = never>(o: {
   };
 
   // In a round the upper button of the gamepad belongs to the game, also while a page of the game's own has the gamepad.
-  const guide = gameGuide(controls, { rows: (device) => rowsOf(controls, [...o.lines(), PAUSE, ...(o.mute ? [MUTE] : [])], device), when: () => !(reading && o.on()) && o.when?.() !== false, stop: o.stop, first: o.first });
+  const guide = gameGuide(controls, { rows: (device) => rowsOf(controls, [...o.lines(), PAUSE, ...(acts.mute && !o.lines().some(([a]) => a === 'mute') ? [MUTE] : [])], device), when: () => !(reading && o.on()) && o.when?.() !== false, stop: o.stop, first: o.first });
   const begin = (): void => { controls.reset(); controls.suggest({ ...o.first?.(), ...lobby().keys }); };
   ready = true;
   refill();
@@ -160,7 +160,7 @@ export function hands<K extends string = never, B extends string = never>(o: {
  * the end of the row in which `resume` is. Where its name would lie on something, such as a long
  * title on a small phone, it is a question mark. `where` is for a title with something else in that corner.
  */
-export function guideButtons({ guide, caps }: Pick<Hands<any, any>, 'guide' | 'caps'>, resume: string, title = '#title', where?: (b: HTMLButtonElement) => void): void {
+export function guideButtons({ guide, caps }: Pick<Hands<any, any>, 'guide' | 'caps'>, resume: string, title = '#title', where?: (b: HTMLButtonElement) => void): [title: HTMLButtonElement, pause: HTMLButtonElement] {
   const make = (): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.dataset.guideOpen = ''; return b; }, first = make();
   Object.assign(first.style, { position: 'absolute', zIndex: '3', top: 'calc(8px + env(safe-area-inset-top,0px))', right: 'calc(8px + env(safe-area-inset-right,0px))', width: 'auto', minHeight: '42px', margin: '0', padding: '4px 12px', fontSize: '15px', lineHeight: '1.2' });
   const page = document.querySelector<HTMLElement>(title)!;
@@ -175,12 +175,21 @@ export function guideButtons({ guide, caps }: Pick<Hands<any, any>, 'guide' | 'c
     for (let n; !lies && (n = walk.nextNode()); ) if (n.textContent!.trim() && !first.contains(n)) { range.selectNodeContents(n); lies = under(range.getClientRects()); }
     if (lies) first.dataset.short = '';
   };
-  const later = (): void => { requestAnimationFrame(settle); };
-  new MutationObserver(later).observe(page, { attributes: true });
+  // At once, and again when the page has found its size.
+  const later = (): void => { settle(); requestAnimationFrame(settle); };
+  new MutationObserver(later).observe(page, { attributes: true, childList: true });
+  new MutationObserver(later).observe(page, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
   new MutationObserver(later).observe(first, { childList: true, characterData: true, subtree: true });
   addEventListener('resize', later);
   void document.fonts?.ready.then(later);
-  document.querySelector(resume)!.parentElement!.append(make());
+  // On the pause page it is one of several in a row. Where that is too much for the page or the row it is a question mark, too.
+  const second = make(), row = document.querySelector<HTMLElement>(resume)!.parentElement!, pause = row.closest<HTMLElement>('.panel,.page,section') ?? row;
+  row.append(second);
+  const shorten = (): void => { if (!second.offsetParent) return; second.removeAttribute('data-short'); if (pause.scrollHeight > pause.clientHeight + 1 || [...second.parentElement!.children].some((e) => e.scrollWidth > e.clientWidth + 1)) second.dataset.short = ''; };
+  const soon = (): void => { shorten(); requestAnimationFrame(shorten); };
+  new MutationObserver(soon).observe(pause, { attributes: true });
+  addEventListener('resize', soon);
   guide.show();
   caps();
+  return [first, second];
 }

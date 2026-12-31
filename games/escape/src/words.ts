@@ -53,7 +53,7 @@ const zh: Words = {
   names: ['你', '已读不回', '旁观者', '第一名', '原作者', '路人', '优等生', '夜猫子', '懒骨头', '前排观众', '置顶', '匿名用户'],
   guns: { ...SHOP_WORDS.zh.guns, rifle: '步枪', shotgun: '霰弹枪', smg: '冲锋枪', hammer: 'DEL 键锤', shield: '广告拦截盾', rocket: 'DDoS 火箭筒', dart: '光标飞镖', loadBeam: '加载条光束', pinMine: '置顶图钉', webCrawler: '网络爬虫', wifiRouter: 'Wi-Fi 路由器', scrollSaw: '滚动条电锯', lagGun: '卡顿枪' }, items: { nade: SHOP_WORDS.zh.nade, freeze: '冰冻', wall: '火墙' },
   shop: SHOP_WORDS.zh, heroes: HERO_WORDS.zh, pick: '选一个角色', pickSub: '绝活会自己触发，变成丧尸后就没有了。队友也各有绝活。', leave: '出发', change: '换角色', traits: (s, d) => `走路 ${share(s, '标准')}，枪伤 ${share(d, '标准')}`,
-  jumpTip: '按 [空格] 跳', jumpSub: '亮边的箱子和台阶都能跳上去', gapSub: '掉进缺口会直接变成丧尸',
+  jumpTip: '按[空格]跳', jumpSub: '亮边的箱子和台阶都能跳上去', gapSub: '掉进缺口会直接变成丧尸',
   view: '视角', views: ['俯视', '3D 背后', '3D 第一人称'],
   noItem: '没有道具', leap: '猛扑', reloading: '装弹中', popup: '弹窗',
   holds: [['守住下载门', '下载完门才会开'], ['站进圈里完成验证', '圈里人越多越快'], ['守到图片加载完', '加载出来的部分就是桥'], ['守住，鼠标正在赶来', '等它来点开新标签页']],

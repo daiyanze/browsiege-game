@@ -206,7 +206,8 @@ await game('combo', 'playstation', async (page, pad, { check, shot }) => {
   const mode = () => page.evaluate(() => __combo.mode);
   await pad.press('up');
   check('the help names its buttons', /✕ ○ □ △/.test(await page.textContent('#help')));
-  await pad.press('up', 'up'); await shot('title');
+  // Above the animals is the button of the controls page.
+  await pad.press('up', 'down'); await shot('title');
   check('the cross reaches the animals', await page.evaluate(() => !!document.activeElement.closest('#cast, #runs')), await pad.focus());
   await pad.press('menu');
   check('a round begins', (await mode()) === 'play');

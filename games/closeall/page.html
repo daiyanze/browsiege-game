@@ -131,6 +131,8 @@ html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-
 #stats{gap:10px;font-size:13px}#stats b{font-size:19px}
 }
 #pause .row{flex-wrap:wrap}
+/* Where it is low, the page of controls has the list, and the buttons need the room. */
+@media(max-height:500px){#pause .keys{display:none!important}}
 /* The words about the animal are in the right corner. */
 @media(orientation:landscape) and (max-height:500px){#title>[data-guide-open]{right:auto!important;left:calc(8px + var(--l))}}
 </style>
