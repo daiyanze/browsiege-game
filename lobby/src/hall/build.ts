@@ -3,7 +3,7 @@
 import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/solid';
 import * as art from './art';
 import { icon } from '../wear/dress';
-import { placeOf, ATRIUM, CHAIRS, D, EAST, MID, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, WEST, block, lift, type Place } from './plan';
+import { placeOf, ATRIUM, CHAIRS, D, MID, PILLARS, PLACES, PLANTS, RAILS, STAIRS, TERRACE, UP, VACANT, W, block, lift, type Place } from './plan';
 
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
@@ -21,13 +21,19 @@ export class Room {
   readonly wares: Record<string, number> = {};
   readonly names: Record<string, Spot> = {};
   readonly covers: Record<string, Spot> = {};
-  private lit: Solids;
+  private lit!: Solids;
   /** What shines by itself. */
-  private lamp: Shapes;
+  private lamp!: Shapes;
+  /** All of both, by what they are part of. Only the edit version has more than the house. */
+  private parts = new Map<string, [Solids, Shapes]>();
   /** Where little lights run along the signs. */
-  readonly bulbs: V[] = [];
+  readonly bulbs: [...V, part: string][] = [];
+  private now = '';
+  bulb(x: number, y: number, z: number): void { this.bulbs.push([x, y, z, this.now]); }
+  /** The part that is shown somewhere else than it was built, and how far from there. */
+  moved: { id: string; by: V } | null = null;
 
-  constructor(stage: Stage, signs: Record<string, Sign>, scores: HTMLCanvasElement) {
+  constructor(private stage: Stage, signs: Record<string, Sign>, scores: HTMLCanvasElement, private loose = false) {
     const s = (this.signs = new Atlas(2048, 4096, false, 8));
     for (const [id, q] of Object.entries(signs)) {
       this.names[id] = s.add(art.nameSign(q.name, q.paint, q.ink));
@@ -44,13 +50,25 @@ export class Room {
     add('scores', scores);
     add('coin', art.coin()); add('cookie', art.cookie());
     add('tel', art.words('…', 90, 60, 80, '#fff', '#c2303c'));
-    this.lit = new Solids(stage, s, false);
-    this.lamp = new Shapes(stage, s, false, { lit: false });
-    this.shell();
-    for (const p of PLACES) { this.sign(p); PROPS[p.id]?.(this.at(p)); }
-    this.lit.weld();
-    this.lamp.weld();
+    this.raise();
   }
+  /** Builds everything where plan.ts says that it is. */
+  raise(): void {
+    for (const both of this.parts.values()) for (const o of both) o.dispose();
+    this.parts.clear(); this.bulbs.length = 0; this.moved = null;
+    this.part('house');
+    this.shell();
+    for (const p of PLACES) { this.part(p.id); this.sign(p); PROPS[p.id]?.(this.at(p)); }
+    for (const both of this.parts.values()) for (const o of both) o.weld();
+  }
+  /** What comes next belongs to this. It is a piece of its own if things are to be moved. */
+  private part(id: string): void {
+    this.now = id;
+    if (!this.parts.has(id)) this.parts.set(id, !this.loose && this.parts.size ? this.parts.get('house')! : [new Solids(this.stage, this.signs, false), new Shapes(this.stage, this.signs, false, { lit: false })]);
+    [this.lit, this.lamp] = this.parts.get(id)!;
+  }
+  /** Shows a part this far from where it was built. */
+  drag(id: string, x: number, y: number, z: number): void { this.moved = { id, by: [x, y, z] }; for (const o of this.parts.get(id) ?? []) o.at(x, y, z); }
   cover(q: Sign): HTMLCanvasElement { return art.canvas(400, 241, (g) => { g.fillStyle = q.paint; g.fillRect(0, 0, 400, 241); if (q.cover) g.drawImage(q.cover, 0, 0, 400, 241); }); }
   /** In another language. */
   say(signs: Record<string, Sign>): void {
@@ -62,7 +80,7 @@ export class Room {
    * painted on the floor once, and the graphics card has none to look up: that was a third of its work.
    */
   shadow(px: number, [sx, sy, sz]: V): HTMLCanvasElement {
-    const { faces } = this.lit;
+    const faces = [...new Set([...this.parts.values()].map(([o]) => o))].flatMap((o) => o.faces);
     return art.canvas(W * px, D * px, (g) => {
       for (const [z, d, floor] of [[0, TERRACE, UP], [TERRACE, D - TERRACE, 0]]) {
         g.save(); g.beginPath(); g.rect(0, z * px, W * px, d * px); g.clip(); g.beginPath();
@@ -176,8 +194,9 @@ export class Room {
     const N = 4.95;
     this.box(gold, MID, N, -0.2, 11.6, 2.3, 0.9, bright); this.box(dark, MID, N + 0.2, 0.27, 11, 1.9, 0.1);
     this.show(this.pics.title, MID, N + 0.36, 0.34, 8.4, 1.59);
-    for (let i = 0; i <= 30; i++) for (const y of [N + 0.1, N + 2.2]) this.bulbs.push([MID + (i / 30 - 0.5) * 11.3, y, 0.34]);
+    for (let i = 0; i <= 30; i++) for (const y of [N + 0.1, N + 2.2]) this.bulb(MID + (i / 30 - 0.5) * 11.3, y, 0.34);
     // The slot machines, with their backs to the wall.
+    this.part('slots');
     const row = placeOf('slots');
     for (let i = 0; i < 5; i++) {
       const mx = row.x + (i - 2) * 2.1, mz = row.z - 1.65, c = ['#2f7de1', '#c22f45', '#1f8a68', '#7a4bc4', '#d68a2a', '#17808a'][i % 6];
@@ -187,7 +206,8 @@ export class Room {
       this.tube('#5b3b60', mx, 0, mz + 1.4, 0.12, 0.5); this.tube(c, mx, 0.5, mz + 1.4, 0.36, 0.14); block(mx, mz + 1.4, 0.5, 0.5, 0.64); block(mx, mz, 1.45, 1.2, 2.47);
     }
     // Bays that wait for a game: a curtain, and a rope before it.
-    for (const p of VACANT) {
+    for (const [i, p] of VACANT.entries()) {
+      this.part(`free${i}`);
       const y = lift(p.x, p.z), z = p.z - p.d / 2 + 0.3, w = 4.6;
       for (let i = 0; i < 12; i++) this.box(i % 2 ? '#8f1f36' : '#b3304a', p.x + ((i + 0.5) / 12 - 0.5) * w, y + 0.05, z + (i % 2 ? 0 : 0.08), w / 12 + 0.02, 3.5, 0.22);
       for (const s of [-1, 1]) { this.box(stone, p.x + s * (w / 2 + 0.25), y, z, 0.42, 3.9, 0.42); this.box(gold, p.x + s * (w / 2 + 0.25), y, z, 0.56, 0.3, 0.56, bright); }
@@ -197,16 +217,16 @@ export class Room {
     }
 
     // The fountain, and on it what everybody here has in their hand.
+    this.part('fountain');
     const { x, z } = ATRIUM;
     this.tube('#efe2cb', x, 0, z, 2.5, 0.5, 2.5, '#efe2cb', 0, 28); this.tube('#e3b04f', x, 0.42, z, 2.56, 0.12, 2.56, '#ffd98a', 0, 28); this.tube('#3f9fc4', x, 0.5, z, 2.2, 0.09, 2.2, '#6cc6e4', 0, 28);
     this.tube('#efe2cb', x, 0.5, z, 1, 0.7, 0.85, '#ffd98a'); this.tube('#e3b04f', x, 1.2, z, 0.62, 0.5, 0.5, '#ffd98a');
     block(x, z, 4.2, 4.2, 0.58); block(x, z, 5, 2.4, 0.58); block(x, z, 2.4, 5, 0.58); block(x, z, 1.9, 1.7);
     const P = 0.19;
     CURSOR.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== ' ') { const white = row[c] === '.'; this.box(white ? '#fffaf0' : '#35203a', x + (c - 5) * P, 1.7 + (CURSOR.length - 1 - r) * P, z, P, P, white ? 0.5 : 0.42); } });
-    // Palms at the fountain and along the wall with the door.
-    for (const s of [-1, 1]) for (const [px, pz, k] of [[6.3, 33, 1.5], [4.2, D - 1.3, 1.5], [15, D - 1.3, 1.5], [25, D - 1.3, 1.3], [35, D - 1.3, 1.5], [MID - 1.2, 33.5, 1.2], [MID - 1.2, 45, 1.2]]) this.plant(MID + s * px, pz, k);
-    // Two rows of pillars between the promenade and the wings.
-    for (const cx of [WEST + 0.4, EAST - 0.4]) for (let cz = 19.6; cz < D; cz += 13.3) {
+    PLANTS.forEach(({ x, z, k }, i) => { this.part(`plant${i}`); this.plant(x, z, k); });
+    for (const [i, { x: cx, z: cz }] of PILLARS.entries()) {
+      this.part(`pillar${i}`);
       this.box('#3a1420', cx, 0, cz, 1.5, 0.3, 1.5, gold); this.box(gold, cx, 0.3, cz, 1.25, 0.2, 1.25, bright); this.tube(stone, cx, 0.5, cz, 0.52, 4.9, 0.46, stone, 0, 14);
       this.tube(gold, cx, 1.5, cz, 0.56, 0.12, 0.56, bright, 0, 14); this.tube(gold, cx, 4.5, cz, 0.54, 0.14, 0.54, bright, 0, 14);
       this.tube(gold, cx, 5.3, cz, 0.5, 0.5, 0.85, bright, 0, 14); this.neon('#fff3cf', cx, 5.8, cz, 1.1, 0.35, 1.1); this.box(gold, cx, 6.15, cz, 1.4, 0.16, 1.4, bright);
@@ -220,7 +240,7 @@ export class Room {
       const w = p.id === 'slots' ? 6 : 7.4, h = w * 0.1857, low = p.id === 'slots' ? 2.62 : 2.95;
       for (const s of [-1, 1]) this.box('#e3b04f', p.x + s * (w / 2 - 0.4), 0, z, 0.24, low, 0.24, '#ffd98a');
       this.box('#e3b04f', p.x, low - 0.12, z, w + 0.3, h + 0.24, 0.3, '#ffd98a'); this.show(name, p.x, low, z + 0.16, w, h);
-      for (let i = 0; i <= 18; i++) this.bulbs.push([p.x + (i / 18 - 0.5) * (w + 0.1), low + h + 0.2, z + 0.1]);
+      for (let i = 0; i <= 18; i++) this.bulb(p.x + (i / 18 - 0.5) * (w + 0.1), low + h + 0.2, z + 0.1);
       return;
     }
     if (!spot) return;
@@ -230,7 +250,7 @@ export class Room {
     this.show(spot, p.x, low, z + 0.05, w, h);
     this.show(name, p.x, low + h + 0.08, z + 0.09, w + 0.16, (w + 0.16) * 0.1857);
     const n = Math.round(w * 2.6);
-    for (let i = 0; i <= n; i++) this.bulbs.push([p.x + (i / n - 0.5) * (w + 0.1), low + h + 0.98, z]);
+    for (let i = 0; i <= n; i++) this.bulb(p.x + (i / n - 0.5) * (w + 0.1), low + h + 0.98, z);
     block(p.x, z - 0.1, w + 0.3, 0.4);
   }
   /** The pieces again, counted from the middle of a place. */
@@ -460,7 +480,7 @@ const PROPS: Record<string, (k: Kit) => void> = {
     // A board as in a sports hall, with a row of lights on top.
     for (const s of [-1, 1]) { k.box('#35203a', s * 2.5, 0, -1.7, 0.32, 1, 0.32); k.box('#e0a94e', s * 2.5, 0, -1.7, 0.7, 0.12, 0.8); }
     k.box('#93424a', 0, 0.7, -1.72, 6.2, 4, 0.34, '#ffc46b'); k.show('scores', 0, 0.86, -1.54, 5.88, 3.66);
-    for (let i = 0; i <= 14; i++) k.R.bulbs.push([k.p.x + (i / 14 - 0.5) * 6, k.y + 4.78, k.p.z - 1.7]);
+    for (let i = 0; i <= 14; i++) k.R.bulb(k.p.x + (i / 14 - 0.5) * 6, k.y + 4.78, k.p.z - 1.7);
     k.block(0, -1.72, 6.2, 0.6);
   },
   bank(k) {

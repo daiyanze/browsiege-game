@@ -11,6 +11,7 @@ import { Company, type Self } from './company';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
 import { D, W, push, type Chair, type Place } from './hall/plan';
 import { HallMap } from './map';
+import { Edit } from './edit';
 import { DRINKS, Drinks, picture } from './drinks';
 import { Closet } from './closet';
 import { controlsOf, howOf, known } from './facts';
@@ -73,7 +74,10 @@ let came: 'title' | 'hallway' = 'title';
 /** Where the focus goes when what is on top closes. */
 const before: (HTMLElement | null)[] = [];
 const top = (): HTMLElement => (game ? $('wait') : $(over[over.length - 1] ?? now));
-const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.length;
+/** Whether this is the edit version of the hall, in which one moves things about. build.mjs says so. */
+declare const EDIT: boolean;
+const edit = EDIT ? new Edit((id) => GAMES.find((g) => g.id === id)?.name.zh ?? told(id)[0], () => { void said().then(marked); hall?.arrive(); hall?.halt(); sign(true); }) : null;
+const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.length && !edit?.on;
 function layers(): void {
   for (const s of all$('.screen')) { s.hidden = s.id !== now; s.inert = !!game || over.length > 0; }
   for (const o of OVERS) { $(o).hidden = !over.includes(o); $(o).inert = !!game || over[over.length - 1] !== o; }
@@ -535,6 +539,7 @@ function wanted(): Game | null {
   return null;
 }
 function open(g: Game): void {
+  if (EDIT) { location.hash = ''; return toast('编辑版里不开游戏，只看摆放'); }
   if (frame) remove();
   game = g;
   if (GAMES.some((o) => o.id === g.id)) { prefs.last = g.id; save(); }
@@ -706,6 +711,7 @@ const step = (time: number): void => {
   // The button that closed the game is still down.
   if (away) { away = false; return; }
   if (set.waits) return set.read();
+  if (EDIT && edit?.on && now === 'hallway' && !over.length && hall) return edit.draw(hall, dt);
   if (strolls()) return stroll(dt);
   if (over[over.length - 1] === 'plan' && !game) mapped(dt);
   if (hall && !game && (over.length ? now === 'hallway' && over.every((o) => THIN.includes(o)) : ['title', 'modes', 'party'].includes(now))) backdrop(dt);
@@ -782,7 +788,7 @@ async function build(anew = false): Promise<void> {
     if (game) { making = false; return; }
     const was: typeof kept = hall ? { me: hall.me, cup: hall.cup, fast: hall.fast } : kept;
     if (hall) blank();
-    hall = new Hall(view, sheet, CAST[prefs.hero].row, Object.keys(CAST).sort((a, b) => CAST[a].row - CAST[b].row), w, touch.matches, tuned());
+    hall = new Hall(view, sheet, CAST[prefs.hero].row, Object.keys(CAST).sort((a, b) => CAST[a].row - CAST[b].row), w, touch.matches, tuned(), EDIT);
     marked(w);
     hall.leapt = (off) => sing(off ? 'jump' : 'land');
     hall.size(innerWidth, innerHeight);
@@ -931,6 +937,7 @@ go('title');
 save();
 void sheet.decode().then(looks, () => {});
 void build();
+if (EDIT) enter();
 { const g = wanted(); if (g) open(g); }
 requestAnimationFrame(step);
 Object.assign(window, { __band: band, __fit: fit, __book: book, __told: known });

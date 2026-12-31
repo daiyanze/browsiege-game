@@ -25,8 +25,8 @@ export function listGames() {
 }
 
 /** `make` has a function for every game but the tide, by its id in games.json. */
-export async function makeLobby({ level, make, web }) {
-  const games = listGames(), out = 'dist/lobby';
+export async function makeLobby({ level, make, web, edit = false }) {
+  const games = listGames(), out = edit ? 'dist/lobby-edit' : 'dist/lobby';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   mkdirSync(`${out}/games`, { recursive: true });
@@ -55,7 +55,9 @@ export async function makeLobby({ level, make, web }) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
     b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MEET = ${JSON.stringify(meet)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
   } };
-  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people] });
+  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people], define: { EDIT: String(edit) } });
+  // To move things about in the hall it takes no games.
+  if (edit) { for (const d of ['games', 'film']) rmSync(`${out}/${d}`, { recursive: true, force: true }); return out; }
   await build({ ...common, entryPoints: ['lobby/src/inside.ts'], outfile: `${out}/games/inside.js` });
   await build({ ...common, entryPoints: ['lobby/src/tune.ts'], outfile: `${out}/games/tune.js` });
 
