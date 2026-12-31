@@ -34,14 +34,15 @@ export class Pages {
   page = 0;
   size = 1;
   cols = 1;
-  private less: HTMLButtonElement;
-  private more: HTMLButtonElement;
+  private less: HTMLButtonElement | null;
+  private more: HTMLButtonElement | null;
   private dots: HTMLElement;
-  /** `root` has the grid `.tiles`, the buttons `.less` and `.more` and the row `.dots`. `turned` runs with every other page. */
+  /** `root` has the grid `.tiles`, the row `.dots` and, where there are any, the buttons `.less` and `.more`. `turned` runs with every other page. */
   constructor(private root: HTMLElement, private how: () => Fit, private turned: (byHand: boolean) => void = () => {}) {
     this.box = root.querySelector('.tiles')!;
-    this.less = root.querySelector('.less')!; this.more = root.querySelector('.more')!; this.dots = root.querySelector('.dots')!;
-    this.less.onclick = () => this.turn(-1); this.more.onclick = () => this.turn(1);
+    this.less = root.querySelector('.less'); this.more = root.querySelector('.more'); this.dots = root.querySelector('.dots')!;
+    if (this.less) this.less.onclick = () => this.turn(-1);
+    if (this.more) this.more.onclick = () => this.turn(1);
     new ResizeObserver(() => this.lay()).observe(this.box);
     // A finger that wipes, and the wheel of a mouse.
     let from: { x: number; y: number } | null = null, wheel = 0;
@@ -79,8 +80,7 @@ export class Pages {
   private paint(): void {
     const on = new Set(this.shown);
     for (const e of this.items) e.hidden = !on.has(e);
-    this.less.disabled = this.page === 0; this.more.disabled = this.page >= this.pages - 1;
-    this.less.hidden = this.more.hidden = this.pages < 2;
+    if (this.less && this.more) { this.less.disabled = this.page === 0; this.more.disabled = this.page >= this.pages - 1; this.less.hidden = this.more.hidden = this.pages < 2; }
     this.dots.replaceChildren(...Array.from({ length: this.pages < 2 ? 0 : this.pages }, (_, i) => { const d = document.createElement('i'); d.classList.toggle('at', i === this.page); return d; }));
     this.dots.setAttribute('aria-label', `${this.page + 1} / ${this.pages}`);
   }

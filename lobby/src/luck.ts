@@ -78,6 +78,6 @@ export class Luck {
     $('prizePic').replaceChildren(pic);
     $('prizePic').style.background = FIELDS[w.field].paint;
     $('prizeName').textContent = thing ? nameOf(thing.id) : called(w.instead ? 'coins' : w.kind, w.n, w.id);
-    $('prizeLine').textContent = w.instead ? say('instead', { n: w.kind === 'jackpot' ? w.n : INSTEAD }) : thing ? `${w.kind === 'jackpot' ? `+ ${say('coins', { n: w.n })}. ` : ''}${say(`tier${thing.tier}`)}. ${say('inMirror')}` : say(w.kind === 'tool' || w.kind === 'drink' ? 'inBag' : 'inPurse');
+    $('prizeLine').textContent = w.instead ? say('instead', { n: w.kind === 'jackpot' ? w.n : INSTEAD }) : thing ? `${w.kind === 'jackpot' ? `+ ${say('coins', { n: w.n })}. ` : ''}${say(`tier${thing.tier}`)}. ${say('inMirror')}` : say(w.kind === 'tool' ? 'inHand' : w.kind === 'drink' ? 'atBar' : 'inPurse');
   }
 }

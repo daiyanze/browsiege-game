@@ -13,11 +13,12 @@ import { D, W, push, type Chair, type Place } from './hall/plan';
 import { HallMap } from './map';
 import { DRINKS, Drinks, picture } from './drinks';
 import { Closet } from './closet';
+import { controlsOf, howOf, known } from './facts';
 import { collect, putOn, stuff, toolOf, useUp, wearOf, FIRST, type Tool } from './goods';
 import { nameOf, say as words } from './goods-words';
 import { choose, gamesOf } from './heroes';
 import { Luck, called } from './luck';
-import { Sack } from './sack';
+import { Shop } from './shop';
 import { dress as dressed, icon, type Outfit } from './wear/dress';
 import { randomName } from './names';
 import { Pages, fit } from './pages';
@@ -29,7 +30,7 @@ import { LANGS, WORDS, type Key } from './words';
 /** Where friends find each other. A test can name another place. */
 const MEET = String((window as { lobbyMeet?: string }).lobbyMeet ?? BUILT);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const root = document.documentElement, all$ = (s: string, from: ParentNode = document) => Array.from(from.querySelectorAll<HTMLElement>(s));
+const root = document.documentElement, all$ = <T extends HTMLElement = HTMLElement>(s: string, from: ParentNode = document) => Array.from(from.querySelectorAll<T>(s));
 const KINDS = ['all', 'versus', 'adventure', 'table'] as const;
 type Kind = (typeof KINDS)[number];
 /** What opens in the frame: a game, or the popup tide with a mod. */
@@ -62,7 +63,7 @@ function toast(text: string): void { $('toast').textContent = text; $('toast').h
 // ---- where one is ---------------------------------------------------------------------------------
 type Screen = 'title' | 'modes' | 'party' | 'hallway' | 'shelf' | 'bye';
 let now: Screen = 'title';
-const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'sack'] as const;
+const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'facts'] as const;
 type Over = (typeof OVERS)[number];
 /** What lies on top of it, the last one highest. */
 let over: Over[] = [];
@@ -76,6 +77,8 @@ const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.len
 function layers(): void {
   for (const s of all$('.screen')) { s.hidden = s.id !== now; s.inert = !!game || over.length > 0; }
   for (const o of OVERS) { $(o).hidden = !over.includes(o); $(o).inert = !!game || over[over.length - 1] !== o; }
+  if (!over.includes('facts')) reel('');
+  document.body.classList.toggle('pops', over.some((o) => THIN.includes(o)));
   $('view').hidden = now === 'shelf' || now === 'bye';
   document.body.classList.toggle('in', !!game);
   if (hall) hall.tour = now !== 'hallway';
@@ -100,6 +103,7 @@ function lay(what: Over): void {
 }
 function lift(): void {
   if (over.pop() === 'cast') closet.drop();
+  glass();
   layers();
   const to = before.pop();
   if (over.length || now !== 'hallway') to?.focus({ preventScroll: true }); else sign(true);
@@ -120,6 +124,8 @@ function back(): void {
   if (from === 'shelf') $(shelf === 'mods' ? 'mods' : 'all').focus();
 }
 for (const b of all$('.back')) b.onclick = back;
+/** The rows of buttons at the bottom go by pointer. With keys and with a gamepad one presses what they show. */
+const ASIDE = '.does .aside, .turns, .home';
 
 // ---- the title ------------------------------------------------------------------------------------
 const items = all$('#menu button');
@@ -183,8 +189,8 @@ function looks(): void {
   for (const [e, f] of fresh) if (e.isConnected) f(); else fresh.delete(e);
   for (const e of all$('.mine-face')) mine(e);
   mine($('myface')); mine($('stood'), 3); mine(me, 3);
-  $('self').querySelector('span')!.textContent = prefs.name;
-  $('self').setAttribute('aria-label', `${prefs.name}, ${CAST[prefs.hero].name[prefs.lang]}. ${t().change}`);
+  $('self').querySelector('b')!.textContent = prefs.name;
+  purse();
   for (const f of faces) f.setAttribute('aria-pressed', String(f.dataset.hero === prefs.hero));
   hall?.become(CAST[prefs.hero].row, stuff().on);
   if (hall) hall.tint = tintNow();
@@ -226,7 +232,7 @@ function dress(): void {
   closet.go(closet.tab);
 }
 $('shut').onclick = () => { sing('back'); lift(); };
-$('self').onclick = dress;
+$('self').onclick = () => { sing('pick'); money(); };
 
 // ---- the settings ---------------------------------------------------------------------------------
 const pad = new Pad({}, () => true, () => { document.body.classList.toggle('pads', pad.active); hint(); if (over.includes('set')) set.show(); });
@@ -255,12 +261,15 @@ document.addEventListener('fullscreenchange', () => { if (over.includes('set')) 
 const tuned = (): Tune => ({ sharp: prefs.look === 'high' ? 1 : prefs.look === 'low' ? 0.55 : 0, shadows: prefs.shadows, zoom: { near: 0.78, mid: 1, far: 1.28 }[prefs.zoom], calm: prefs.calm });
 
 // ---- the exchange, and how many coins there are -----------------------------------------------------
-$('bytes').innerHTML = `<div>${COIN_SVG}<span></span></div><div>${COOKIE_SVG}<span></span></div>`;
-const bank = new Bank({ say: toast, sing, shown() {
+$('bytes').innerHTML = `<span>${COIN_SVG}<i></i></span><span>${COOKIE_SVG}<i></i></span>`;
+const bank = new Bank({ say: toast, sing, shown: () => purse() });
+/** Next to one's face. */
+function purse(): void {
   const all = [coins(), cookies()], text = COIN_WORDS[prefs.lang].owned(all[0], all[1]);
-  all$('#bytes span').forEach((e, i) => { e.textContent = bank.write(all[i]); });
-  $('bytes').setAttribute('aria-label', text); $('bytes').title = text;
-} });
+  all$('#bytes i').forEach((e, i) => { e.textContent = new Intl.NumberFormat(LANGS[prefs.lang][0], all[i] < 1e6 ? {} : { notation: 'compact', maximumFractionDigits: 1 }).format(all[i]); });
+  $('self').setAttribute('aria-label', `${prefs.name}. ${text}. ${t().trade}`); $('self').title = text;
+}
+function money(): void { lay('bank'); bank.open(); }
 
 // ---- the scoreboard -------------------------------------------------------------------------------
 const board = new Board({ portrait, knows: (id) => id in CAST, turned: (byHand) => { if (byHand) { sing('move'); land(board.pages); } } });
@@ -272,26 +281,25 @@ function scored(): void { hall?.score(boardPicture()); if (over.includes('board'
 // ---- the bar --------------------------------------------------------------------------------------
 /** How long the last drink still lasts. */
 let quick = 0;
-/** What is still at work out of the bag, and for how many seconds. */
+/** The gadgets that are still at work, and for how many seconds. */
 const fx = new Map<Tool, number>();
 function boost(): void { if (!hall) return; hall.fast = Math.min(2, (quick > 0 ? sped : 1) * (fx.has('board') ? 1.5 : 1)); hall.has = [...fx.keys()]; }
 /** How much faster the last drink makes. */
 let sped = 1;
-const sack = new Sack({ say: toast, sing, land, use(id) {
-  const t = toolOf(id);
+const shop = new Shop({ say: toast, sing, land, looks() { company?.be(self()); looks(); }, alone: (on, slot) => (slot === 'pal' ? palOf(on.pal) : alone(on, slot === 'back' ? 6 : 0)) });
+$('shopShut').onclick = () => { sing('back'); lift(); };
+/** Uses the gadget at hand. */
+function gadget(): void {
+  const id = stuff().held, t = toolOf(id);
   if (!hall) return;
-  if (!t && hall.cup) { sing('back'); return toast(WORDS[prefs.lang].holding); }
-  if (!useUp(id)) return;
-  if (!t) { hall.cup = Number(id.slice(5)); lift(); toast(WORDS[prefs.lang].served); company?.be(self()); return glass(); }
-  lift(); sing(id === 'confetti' ? 'pop' : id === 'rocket' ? 'rocket' : 'win');
+  if (!t || !useUp(id)) { sing('back'); return toast(words('noTool')); }
+  sing(id === 'confetti' ? 'pop' : id === 'rocket' ? 'rocket' : 'win');
   if (prefs.buzz) navigator.vibrate?.(30);
-  if (!t.secs) { hall.burst(-1, id); company?.show(id); return; }
+  if (!t.secs) { hall.burst(-1, id as 'confetti'); company?.show(id); return glass(); }
   if (id === 'big') fx.delete('small'); if (id === 'small') fx.delete('big');
   fx.set(t.id, t.secs); boost(); company?.be(self()); glass();
-} });
-$('sackShut').onclick = () => { sing('back'); lift(); };
-$('sackDo').onclick = () => pack();
-function pack(): void { lay('sack'); sack.open(); }
+}
+$('gadget').onclick = () => { gadget(); (document.activeElement as HTMLElement | null)?.blur(); };
 
 // ---- the prize wheel ------------------------------------------------------------------------------
 const luck = new Luck({ sing, wearing: (id) => { const w = wearOf(id)!; return w.slot === 'pal' ? palOf(id) : alone({ [w.slot]: id }, w.slot === 'back' ? 6 : 0); },
@@ -309,6 +317,9 @@ const drinks = new Drinks({ say: toast, sing, has: () => hall?.cup ?? 0, got(n) 
 $('drinksShut').onclick = () => { sing('back'); lift(); };
 /** The button for what is in one's hand, and how much longer one is fast. */
 function glass(): void {
+  const { held, bag } = stuff(), g = $('gadget');
+  g.hidden = !held;
+  if (held) { if (g.dataset.id !== held) { const c = icon(held); c.className = 'pix'; g.dataset.id = held; g.firstElementChild!.replaceWith(c); } g.querySelector('b')!.textContent = `×${bag[held]}`; g.setAttribute('aria-label', `${t().do_bag}: ${nameOf(held)} ×${bag[held]}`); g.title = nameOf(held); }
   const list = [...fx];
   $('works').hidden = !list.length;
   if ($('works').children.length !== list.length || list.some(([id], i) => ($('works').children[i] as HTMLElement).dataset.id !== id)) $('works').replaceChildren(...list.map(([id]) => { const d = document.createElement('div'), c = icon(id); d.dataset.id = id; d.title = nameOf(id); c.className = 'pix'; d.append(c, document.createElement('span')); return d; }));
@@ -426,7 +437,7 @@ const PAINTS = ['#93424a', '#2f7de1', '#8a5bd0', '#2f9e77'];
 const mods: Tile[] = [{ id: 'plain', name: null, about: null }, ...MODS].map((m, i) => ({ id: `mod-${m.id}`, kind: 'mod', e: tile(`mod-${m.id}`, PAINTS[i % PAINTS.length], '#fff', `#mod-${m.id}`), name: () => m.name?.[prefs.lang] ?? t().modPlain, line: () => m.about?.[prefs.lang] ?? t().modPlainLine, cover: () => `art/mod-${m.id}.jpg`, act: () => t().play, run: () => { location.hash = `mod-${m.id}`; } }));
 let shelf: 'games' | 'mods' = 'games', kind: Kind = 'all', under: Tile = games[0];
 const tiles = [...games, ...mods];
-const book = new Pages($('shelf'), () => (innerHeight < 480 ? { min: 128, max: 250, tall: 0.603, foot: 34, gap: 10 } : innerWidth < 760 ? innerHeight < 620 ? { min: 96, max: 300, tall: 0.603, foot: 36, gap: 10 } : { min: 128, max: 300, tall: 0.603, foot: 42, gap: 12 } : { min: 190, max: 330, tall: 0.603, foot: 50, gap: 20 }), (byHand) => {
+const book = new Pages($('shelf'), () => (innerHeight < 480 ? { min: 150, max: 260, tall: 0.603, foot: 0, gap: 14 } : innerWidth < 760 ? { min: 136, max: 340, tall: 0.603, foot: 0, gap: 14 } : { min: 230, max: 430, tall: 0.603, foot: 0, gap: 26 }), (byHand) => {
   if (byHand) sing('move');
   if (byHand || !book.shown.includes(under.e)) land(book);
 });
@@ -439,23 +450,45 @@ function land(p: Pages, side = 0): void {
   // Whoever leafs with a button stays on it.
   if (old || was === document.body) to.focus({ preventScroll: true });
 }
-/** The tile that one is at: the animal stands on it, and the lower row tells of it. */
+/** The tile that one is at: the animal stands on it, and its picture fills the room behind. */
 function choosing(x: Tile): void {
   under = x;
   for (const o of tiles) o.e.classList.toggle('under', o === x);
   x.e.append(me);
-  $('info').querySelector('b')!.textContent = x.name(); $('info').querySelector('div span')!.textContent = x.line();
-  $('start').querySelector('span')!.textContent = x.act();
+  for (const e of all$<HTMLImageElement>('.haze')) { const src = x.cover(); if (e.getAttribute('src') !== src) e.src = src; }
+  for (const id of ['start', 'factGo']) $(id).querySelector('span')!.textContent = x.act();
 }
 for (const x of tiles) {
   x.e.onfocus = () => { if (under !== x) { choosing(x); sing('move', 0.6); } };
   x.e.onpointerenter = (e) => { if (e.pointerType === 'mouse' && under !== x) choosing(x); };
-  // A finger first chooses, so that one can read what it is, and then starts.
-  let ready = false;
-  x.e.onpointerdown = (e) => { ready = e.pointerType === 'mouse' || under === x; };
-  x.e.onclick = (e) => { e.preventDefault(); if (e.detail && !ready) { choosing(x); return; } sing('pick'); x.run(); };
+  // A finger first gets to read what it is.
+  let finger = false;
+  x.e.onpointerdown = (e) => { finger = e.pointerType !== 'mouse'; };
+  x.e.onclick = (e) => { e.preventDefault(); if (under !== x) choosing(x); sing('pick'); if (e.detail && (finger || touch.matches)) return about(); x.run(); };
 }
 $('start').onclick = () => { sing('pick'); under.run(); };
+$('about').onclick = () => { sing('pick'); about(); };
+$('factGo').onclick = () => { sing('pick'); const x = under; lift(); x.run(); };
+
+/** Everything about the game one is at: a film of it, how it goes and with what one plays it. */
+function about(): void { lay('facts'); facts(); $('factGo').focus({ preventScroll: true }); }
+function facts(): void {
+  const x = under, id = x.kind === 'mod' ? 'tide' : x.id, by = pad.active ? 'pad' : touch.matches ? 'touch' : 'keys', rows = controlsOf(id, by, pad);
+  $('factName').textContent = x.name(); $('factLine').textContent = x.line(); $('factHow').textContent = howOf(id);
+  $('factBest').textContent = GAMES.some((g) => g.id === x.id) ? board.told(x.id) : '';
+  $('factHead').hidden = !rows.length;
+  $('factKeys').replaceChildren(...rows.map((r) => { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = r.does; for (const w of r.with) { const i = document.createElement(r.plain ? 'span' : 'i'); if (!r.plain) i.className = 'cap'; i.textContent = w; b.append(i); } d.append(a, b); return d; }));
+  reel(id === 'city' ? '' : id, x.cover());
+}
+/** Runs the film of a game, or none, so that nothing goes on behind a game. */
+function reel(id: string, still = ''): void {
+  const v = $<HTMLVideoElement>('reel'), src = id && `film/${id}-${prefs.lang === 'zh' ? 'zh' : 'en'}.mp4`;
+  if (still) v.poster = still;
+  if ((v.getAttribute('src') ?? '') === src) return;
+  if (!src) { v.pause(); v.removeAttribute('src'); v.load(); return; }
+  v.src = src;
+  if (!prefs.calm) void v.play().catch(() => { /* Then its picture stays. */ });
+}
 const tabs = KINDS.map((k) => { const b = document.createElement('button'); b.onclick = () => { sing('move'); sort(k); }; $('kinds').append(b); return b; });
 function sort(k: Kind, at: Tile | null = null): void {
   kind = k;
@@ -469,15 +502,16 @@ function sort(k: Kind, at: Tile | null = null): void {
 }
 function list(what: 'games' | 'mods', at = ''): void {
   shelf = what;
+  time();
   go('shelf');
-  $('what').textContent = what === 'mods' ? t().modTitle : t().list;
-  $('kinds').hidden = $('random').hidden = what === 'mods';
+  $('shelf').setAttribute('aria-label', what === 'mods' ? t().modTitle : t().list);
+  $('cats').classList.toggle('none', what === 'mods');
   $('file').hidden = $('guide').hidden = what !== 'mods';
   hint();
   sort('all', tiles.find((x) => x.id === (at || (what === 'games' ? hall?.here?.id ?? prefs.last : ''))) ?? null);
   under.e.focus({ preventScroll: true });
 }
-$('random').onclick = () => { const all = games.filter((g) => g.kind !== 'out' && g.id !== prefs.last && (kind === 'all' || g.kind === kind)); location.hash = all[Math.floor(Math.random() * all.length)].id; };
+$('catLess').onclick = () => byKind(-1); $('catMore').onclick = () => byKind(1);
 $('guide').onclick = () => outside(`https://daiyanze.github.io/browsiege/${prefs.lang === 'zh' ? '' : `${prefs.lang}/`}mod-guide.html`);
 const own = $<HTMLInputElement>('own');
 $('file').onclick = () => own.click();
@@ -575,9 +609,8 @@ function show(): void {
   for (const x of tiles) { x.e.querySelector('img')!.src = x.cover(); x.e.querySelector('b')!.textContent = x.name(); }
   (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
-  choosing(under);
-  looks(); bank.show(); drinks.show(); board.show(); closet.show(); sack.show(); luck.show();
-  $('sackDo').setAttribute('aria-label', words('bag'));
+  choosing(under); if (over.includes('facts')) facts();
+  looks(); bank.show(); drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
   hint();
   sign(true);
 }
@@ -588,13 +621,14 @@ function hint(): void {
   const by = pad.active, k = prefs.keys, walk = [k.up, k.left, k.down, k.right].map(capOf);
   const caps = Object.fromEntries((Object.keys(PADS) as PadDoes[]).map((d) => [d, pad.cap(padFor(d))]));
   $('keys').textContent = by ? pad.fill(t().menuPad) : touch.matches ? '' : t().menuKeys;
-  $('shelf').querySelector('.hint')!.textContent = by ? pad.fill(shelf === 'mods' ? t().menuPad : t().listPad) : touch.matches ? '' : shelf === 'mods' ? t().menuKeys : t().listKeys;
   $('tip').textContent = !hall && !broken ? `${t().loading}…` : by ? pad.fill(put(t().walkPad, caps)) : touch.matches ? t().walkTouch : put(t().walk, { walk: walk.join(walk.every((c) => c.length === 1) ? '' : ' '), who: capOf(k.who), list: capOf(k.list), jump: capOf(k.jump) });
-  $('hop').hidden = !!by || !touch.matches;
   $('mini').hidden = !prefs.map || !hall;
   if (!$('mini').hidden) small();
   for (const e of all$('[data-key]')) { const d = e.dataset.key as PadDoes; e.textContent = by ? caps[d] : touch.matches ? '' : capOf(k[d]); }
-  $('startCap').textContent = by ? pad.cap('yes') : touch.matches ? '' : '↵';
+  // The rows at the bottom and beside the categories: what is in one's hands. A finger needs none of it.
+  document.body.classList.toggle('finger', !by && touch.matches);
+  for (const [k, key, button] of [['yes', '↵', 'yes'], ['no', 'Esc', 'no'], ['about', 'I', 'west'], ['less', 'Q', 'l1'], ['more', 'E', 'r1']] as const) for (const e of all$(`[data-do=${k}]`)) e.textContent = by ? pad.cap(button) : key;
+  if (over.includes('facts')) facts();
 }
 touch.addEventListener('change', hint);
 
@@ -603,8 +637,8 @@ const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight:
 /** Goes to the next button in that direction. At the edge of a page it turns. */
 function move(way: [number, number]): void {
   if (over[over.length - 1] === 'plan') { if (map2.move(way)) { sing('move'); chosen(); } return; }
-  const on = top(), at = document.activeElement as HTMLElement, all = all$('a, button, input:not([type=file])', on).filter((b) => b.getClientRects().length && !(b as HTMLButtonElement).disabled);
-  const inside = on.contains(at) && at !== on, pages = on === $('shelf') ? book : on === $('cast') ? zoo : on === $('board') ? board.pages : on === $('sack') ? sack.pages : null, tiled = !!pages?.has(at);
+  const on = top(), at = document.activeElement as HTMLElement, all = all$('a, button, input:not([type=file])', on).filter((b) => !b.matches(ASIDE) && b.getClientRects().length && !(b as HTMLButtonElement).disabled);
+  const inside = on.contains(at) && at !== on, pages = on === $('shelf') ? book : on === $('cast') ? zoo : on === $('board') ? board.pages : on === $('shop') ? shop.pages : null, tiled = !!pages?.has(at);
   let to = inside ? ahead(all, at, way) : all.find((b) => 'first' in b.dataset) ?? (pages === book ? under.e : all[0]);
   // From the head of the scoreboard down to the games, which are not right below it.
   if (pages === board.pages && way[1] > 0 && at.closest('#board nav')) to = board.pages.shown.find((e) => e instanceof HTMLButtonElement) ?? to;
@@ -624,6 +658,7 @@ addEventListener('keydown', (e) => {
   const at = document.activeElement as HTMLElement, writes = at instanceof HTMLInputElement;
   if (game && wait.hidden) return;
   if (e.key === 'Escape') { if (writes) at.blur(); return back(); }
+  if (at === $('amount')) { const way = WAYS[e.key]; if (way) { e.preventDefault(); if (way[0]) bank.slide(way[0]); else move(way); } return; }
   if (writes) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move(WAYS[e.key]); } return; }
   if (strolls()) { // A key that walks takes the focus off a button first.
     if (e.code !== 'Tab' && at instanceof HTMLButtonElement && e.code !== 'Enter') at.blur();
@@ -632,13 +667,14 @@ addEventListener('keydown', (e) => {
   if (now === 'party' && !over.length && !game) { const c = e.key.toUpperCase(); if (e.key === 'Backspace') return type('⌫'); if (c.length === 1 && 'BCDFGHJKMNPQRSTVWXZ23456789'.includes(c)) return type(c); }
   if (over[over.length - 1] === 'cast' && (e.code === 'KeyQ' || e.code === 'KeyE')) return closet.by(e.code === 'KeyE' ? 1 : -1);
   if (over[over.length - 1] === 'cast' && e.code === prefs.keys.who) return back();
-  if (over[over.length - 1] === 'sack' && e.code === prefs.keys.bag) return back();
+  if (over[over.length - 1] === 'shop' && (e.code === 'KeyQ' || e.code === 'KeyE')) return shop.by(e.code === 'KeyE' ? 1 : -1);
   if (over[over.length - 1] === 'plan' && e.code === prefs.keys.map) return back();
   if (now === 'shelf' && !over.length && !game) {
     if (e.code === prefs.keys.who) return dress();
+    if (e.code === 'KeyI') { sing('pick'); return about(); }
     if (shelf === 'games' && (e.code === 'KeyQ' || e.code === 'KeyE')) return byKind(e.code === 'KeyE' ? 1 : -1);
   }
-  const pages = game ? null : top() === $('shelf') ? book : top() === $('cast') ? zoo : top() === $('board') ? board.pages : top() === $('sack') ? sack.pages : null;
+  const pages = game ? null : top() === $('shelf') ? book : top() === $('cast') ? zoo : top() === $('board') ? board.pages : top() === $('shop') ? shop.pages : null;
   if (pages && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); pages.turn(e.key === 'PageDown' ? 1 : -1); return; }
   const way = WAYS[e.key];
   if (!way) return;
@@ -647,7 +683,7 @@ addEventListener('keydown', (e) => {
 });
 function byKind(by: number): void { sing('move'); sort(KINDS[(KINDS.indexOf(kind) + by + KINDS.length) % KINDS.length]); under.e.focus({ preventScroll: true }); }
 // The buttons all make the same sound. The tiles and the keys have their own.
-document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #slots, #sackList, #pads, #code, .name, .tints, #info, #kinds, .less, .more') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'hop', 'mini', 'planShut', 'planGo', 'spin', 'luckShut', 'wearIt', 'sackShut', 'sackUse', 'sackBuy', 'fitDo'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
+document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #slots, #shopList, #aisles, #pads, #code, .name, .tints, #kinds, .turns, .does, .less, .more') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'mini', 'self', 'planShut', 'planGo', 'spin', 'luckShut', 'wearIt', 'shopShut', 'shopBuy', 'shopTake', 'gadget', 'fitDo'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
 
 let then = performance.now(), away = false, asleep = false, pulse = 0;
 /** After a game, or when it could not be loaded. */
@@ -672,18 +708,20 @@ const step = (time: number): void => {
   if (set.waits) return set.read();
   if (strolls()) return stroll(dt);
   if (over[over.length - 1] === 'plan' && !game) mapped(dt);
-  if (hall && !game && !over.length && ['title', 'modes', 'party'].includes(now)) backdrop(dt);
+  if (hall && !game && (over.length ? now === 'hallway' && over.every((o) => THIN.includes(o)) : ['title', 'modes', 'party'].includes(now))) backdrop(dt);
   if (!pad.active) return;
   if (pad.pressed(pad.no)) return back();
-  if (pad.pressed(pad.yes)) { const at = document.activeElement as HTMLElement; if (top().contains(at)) return at instanceof HTMLInputElement ? at.select() : at.click(); return move([0, 1]); }
+  if (pad.pressed(pad.yes)) { const at = document.activeElement as HTMLElement; if (top().contains(at)) return at === $('amount') ? move([0, 1]) : at instanceof HTMLInputElement ? at.select() : at.click(); return move([0, 1]); }
   if (over[over.length - 1] === 'plan' && pad.pressed(padFor('map'))) return back();
-  if (over[over.length - 1] === 'sack' && pad.pressed(padFor('bag'))) return back();
+  if (!game && over[over.length - 1] === 'shop') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by) return shop.by(by); }
   if (!game && over[over.length - 1] === 'cast') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by) return closet.by(by); }
   if (!game && over[over.length - 1] === 'set') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by) return set.turn(by); if (pad.pressed('menu')) return back(); }
-  if (!game && !over.length && now === 'shelf') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by && shelf === 'games') return byKind(by); if (pad.pressed('north')) return dress(); }
+  if (!game && !over.length && now === 'shelf') { const by = +pad.pressed('r1') - +pad.pressed('l1'); if (by && shelf === 'games') return byKind(by); if (pad.pressed('north')) return dress(); if (pad.pressed('west')) { sing('pick'); return about(); } }
   const way = nudges.read(dt);
-  if (way) move(way);
+  if (way && document.activeElement === $('amount') && way[0]) bank.slide(way[0]); else if (way) move(way);
 };
+/** Through these one sees the hall, so it goes on. */
+const THIN: Over[] = ['bank', 'drinks', 'shop'];
 /** The hall behind the title. With less motion it hardly needs a picture. */
 let rest = 0;
 function backdrop(dt: number): void { rest += dt; if (prefs.calm && rest < 0.6) return; hall!.draw(Math.min(0.1, rest)); rest = 0; hall!.pace(gap); }
@@ -732,7 +770,7 @@ async function said(): Promise<Said> {
   const picture = async (id: string): Promise<HTMLImageElement | null> => { const i = new Image(); i.src = `art/${id}-${now}.webp`; try { await i.decode(); return i; } catch { return null; } };
   await Promise.all(GAMES.map(async (g) => { out[g.id] = { name: g.name[now], paint: g.paint, ink: g.ink, cover: await picture(g.id) }; }));
   const list = Object.fromEntries(GAMES.map((g) => [g.id, out[g.id]]));
-  return { board: boardPicture(), signs: { ...list, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } }, zones: { adventure: w.adventure, versus: w.versus } };
+  return { board: boardPicture(), signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } }, zones: { adventure: w.adventure, versus: w.versus } };
 }
 /** Makes the hall, or makes it `anew`. Without WebGL there is only the list. */
 async function build(anew = false): Promise<void> {
@@ -778,7 +816,7 @@ function sign(anew = false): void {
   $('tip').hidden = !!p;
   if (!p) return;
   const w = t(), g = GAMES.find((o) => o.id === p.id);
-  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.id), p.id === 'wheel' ? w.spin : p.id === 'mirror' ? w.dress : p.id === 'bank' ? w.trade : p.id === 'scores' ? w.look_at : p.id === 'exit' ? w.toMenu : p.id === 'bar' ? w.order : hall!.seat ? w.rise : w.sit];
+  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.id), p.id === 'wheel' ? w.spin : p.id === 'mirror' ? w.dress : p.id === 'bank' ? w.trade : p.id === 'scores' ? w.look_at : p.id === 'exit' ? w.toMenu : p.id === 'bar' ? w.order : p.id === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
@@ -792,9 +830,10 @@ function play(by?: [number, number]): void {
   if (p.id === 'bar') { if (!hall!.seat && !hall!.sit(by)) return toast(t().noSeat); lay('drinks'); return drinks.open(); }
   if (p.id.startsWith('sofa')) { if (hall!.seat) hall!.rise(); else if (!hall!.sit(by)) toast(t().noSeat); return sign(true); }
   if (p.id === 'scores') return tally();
-  if (p.id === 'bank') { lay('bank'); return bank.open(); }
+  if (p.id === 'bank') return money();
   if (p.id === 'exit') { sing('back'); leaveAll(); hall!.arrive(); return go('title'); }
   if (p.id === 'wheel') { lay('luck'); return luck.open(); }
+  if (p.id === 'gifts') { lay('shop'); return shop.open(); }
   location.hash = p.id;
 }
 $('play').onclick = () => { play(); if (strolls()) $('play').blur(); };
@@ -816,7 +855,7 @@ const map2 = new HallMap(), mini = $<HTMLCanvasElement>('miniMap'), chart = $<HT
 let blink = 0, late = 0;
 /** What the places are, from the same words and pictures as the signs in the hall. */
 function marked(w: Said): void { map2.set({ ...w.signs, exit: { name: t().exit, paint: '#a3223a', ink: '#fff', cover: null } }); }
-function small(): void { const b = $('mini').getBoundingClientRect(); if (b.width) map2.fit(mini, b.width - 8, b.height - 8, 1); late = 1; }
+function small(): void { const b = $('mini').getBoundingClientRect(); if (b.width) { map2.fit(mini, b.width - 8, b.height - 8, 1); if (hall) map2.draw(mini, hall.who(), false, 0); } late = 1; }
 function sized(): void { const b = chart.parentElement!.getBoundingClientRect(); map2.fit(chart, b.width, b.height); late = 1; }
 /** Ten times in a second is enough for dots. */
 function mapped(dt: number): void {
@@ -832,7 +871,7 @@ function chosen(): void {
   $('planName').textContent = name; $('planLine').textContent = line;
   $('planGo').textContent = w.goThere; late = 1;
 }
-function told(id: string): [string, string] { const w = t(); return id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.bankLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
+function told(id: string): [string, string] { const w = t(); return id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.bankLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
 function large(): void {
   if (!hall) return;
   sing('pick');
@@ -852,28 +891,23 @@ chart.addEventListener('pointerdown', (e) => {
 });
 chart.addEventListener('dblclick', walkTo);
 
-let hop = false;
-// The other thumb goes on steering.
-$('hop').addEventListener('pointerdown', (e) => { e.preventDefault(); hop = strolls(); });
-$('hop').onclick = (e) => { if (!e.detail) hop = strolls(); };
-
 /** A picture of the hall. */
 function stroll(dt: number): void {
   const h = hall!, pull = thumbs.pulled, far = pull ? Math.hypot(pull.dx, pull.dy) : 0;
   let x = keys.axis('left', 'right') + pad.left.x + (pad.pull('right') > 0.5 ? 1 : 0) - (pad.pull('left') > 0.5 ? 1 : 0), z = keys.axis('up', 'down') + pad.left.y + (pad.pull('down') > 0.5 ? 1 : 0) - (pad.pull('up') > 0.5 ? 1 : 0);
   if (pull && far > 9) { x += pull.dx / 40; z += pull.dy / 40; }
-  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || hop, sip = keys.hit('drink') || pad.pressed(padFor('drink')), bag = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu');
-  keys.flush(); pad.flush(); hop = false;
+  const jump = keys.hit('jump') || pad.pressed(padFor('jump')), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu');
+  keys.flush(); pad.flush();
   if (jump) h.leap();
   if (quick > 0) { quick = Math.max(0, quick - dt); if (!quick) boost(); glass(); }
   if (fx.size) { for (const [id, left] of fx) if (left > dt) fx.set(id, left - dt); else { fx.delete(id); boost(); company?.be(self()); } glass(); }
   if (luckily) { luckily = false; h.burst(-1, 'confetti'); sing('pop'); }
   if (sip) drink();
+  if (uses) gadget();
   for (let left = Math.min(dt, 0.1); left > 0; left -= 0.02) h.walk(Math.min(0.02, left), x, z);
   sign();
   if (menu) return settings();
   if (who) return dress();
-  if (bag) return pack();
   if (plan) return large();
   if (all) { came = 'hallway'; return list('games'); }
   if (act) return play();
@@ -883,6 +917,9 @@ function stroll(dt: number): void {
   for (const at of h.heads()) { const e = heads.get(at.id); if (e) e.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-100%)`; }
 }
 
+/** What time it is, as on any console. */
+function time(): void { $('clock').textContent = new Date().toLocaleTimeString(LANGS[prefs.lang][0], { hour: '2-digit', minute: '2-digit' }); }
+time(); setInterval(() => { if (now === 'shelf' && !game) time(); }, 5000);
 volumes(prefs.sound, prefs.music);
 const others = Object.keys(CAST).filter((id) => id !== prefs.hero).sort(() => Math.random() - 0.5);
 crowd(document.querySelector('#solo .row')!, [prefs.hero]); crowd(document.querySelector('#multi .row')!, others.slice(0, 4));
@@ -896,4 +933,4 @@ void sheet.decode().then(looks, () => {});
 void build();
 { const g = wanted(); if (g) open(g); }
 requestAnimationFrame(step);
-Object.assign(window, { __band: band, __fit: fit });
+Object.assign(window, { __band: band, __fit: fit, __book: book, __told: known });

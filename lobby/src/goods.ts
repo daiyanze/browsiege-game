@@ -50,13 +50,14 @@ export const FIRST = 3, ROUNDS = 3;
 /** A round shorter than this many seconds does not count. */
 export const SHORT = 30;
 
-export interface Stuff { own: string[]; on: Outfit; bag: Record<string, number>; tickets: number; /** The day of the last daily ticket. */ day: string; /** The last round that was counted, and how many are on the way to the next ticket. */ seen: number; part: number }
+export interface Stuff { own: string[]; on: Outfit; bag: Record<string, number>; tickets: number; /** The gadget at hand in the hall, if there is any. */ held: string; /** The day of the last daily ticket. */ day: string; /** The last round that was counted, and how many are on the way to the next ticket. */ seen: number; part: number }
 const whole = (v: unknown): number => (typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : 0);
 /** Always read afresh, like the purse. */
 export function stuff(): Stuff {
   const v = kept('hall-goods') as Partial<Record<keyof Stuff, unknown>>, own = (Array.isArray(v.own) ? v.own : []).filter((id, i, all): id is string => !!wearOf(String(id)) && all.indexOf(id) === i), bag: Stuff['bag'] = {};
   for (const id of SACK) { const n = Math.min(99, whole((v.bag as Stuff['bag'] | undefined)?.[id])); if (n) bag[id] = n; }
-  return { own, on: outfit(v.on, own), bag, tickets: v.day === undefined ? FIRST : whole(v.tickets), day: typeof v.day === 'string' ? v.day : '', seen: whole(v.seen), part: whole(v.part) % ROUNDS };
+  const held = bag[String(v.held)] && toolOf(String(v.held)) ? String(v.held) : TOOLS.find((t) => bag[t.id])?.id ?? '';
+  return { own, on: outfit(v.on, own), bag, held, tickets: v.day === undefined ? FIRST : whole(v.tickets), day: typeof v.day === 'string' ? v.day : '', seen: whole(v.seen), part: whole(v.part) % ROUNDS };
 }
 /** Only what there is, each where it belongs. Also for what other people's pages say. */
 export function outfit(v: unknown, own?: string[]): Outfit {
@@ -97,7 +98,7 @@ export function turn(dice: () => number = Math.random): Won | null {
   const { kind, n } = FIELDS[field], won: Won = { field, at, kind, n };
   if (kind === 'coins') earn(n);
   if (kind === 'cookies') { earn(n); toCookies(n); }
-  if (kind === 'tool') { won.id = oneOf(TOOLS, dice).id; s.bag[won.id] = (s.bag[won.id] ?? 0) + n; }
+  if (kind === 'tool') { won.id = oneOf(TOOLS, dice).id; s.bag[won.id] = (s.bag[won.id] ?? 0) + n; s.held = won.id; }
   if (kind === 'drink') { won.id = `drink${1 + Math.floor(dice() * 3)}`; s.bag[won.id] = (s.bag[won.id] ?? 0) + n; }
   if (kind === 'wear' || kind === 'jackpot') {
     const d = dice() * 100, w = fresh(s.own, kind === 'jackpot' ? 2 : d < ODDS[0] ? 0 : d < ODDS[0] + ODDS[1] ? 1 : 2, dice);
@@ -121,10 +122,12 @@ export function putOn(slot: Slot, id?: string): void { const s = stuff(); if (id
 export function buyTool(id: string): boolean {
   const s = stuff(), t = toolOf(id);
   if (!t || (s.bag[id] ?? 0) >= 99 || !spend(t.price)) return false;
-  s.bag[id] = (s.bag[id] ?? 0) + 1;
+  s.bag[id] = (s.bag[id] ?? 0) + 1; s.held = id;
   save(s);
   return true;
 }
+/** Takes another gadget along. */
+export function hold(id: string): void { const s = stuff(); if (toolOf(id) && s.bag[id]) { s.held = id; save(s); } }
 export function useUp(id: string): boolean {
   const s = stuff();
   if (!s.bag[id]) return false;
