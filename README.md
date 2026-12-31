@@ -378,7 +378,7 @@ bun run package web android    # 只打几种：web、extension、pc（windows �
 - 要在 Mac 或 Linux 上跑。依赖它自己装。安卓要先有 Android SDK 和 Java 21，装好 Android Studio 并打开一次就都有了，缺了会先说缺什么。
 - 安卓默认用测试签名，装不到正式版上面（要先卸载，进度会丢）。要正式签名就设环境变量 `ANDROID_SIGNING`，格式见 `app/README.md`，可以写在 `.env` 里，它不进仓库。
 - 电脑程序没有付费的开发者签名。Windows 第一次打开会拦，点“更多信息”再点“仍要运行”。Mac 第一次打开会拦，到“系统设置 → 隐私与安全性”点“仍要打开”；在 Linux 上打的 Mac 包完全没签名，要先在 Mac 终端运行 `xattr -cr Browsiege.app && codesign --force --deep -s - Browsiege.app`。
-- 电脑程序在 `desktop/`，用 Electron，里面就是网页版那些文件，不联网也能玩，F11 全屏。页面由 `bun build.mjs --site` 生成到 `dist/site/`，游戏和手机 App 相同，但首页是列表（手机 App 是大厅），“弹窗潮”用宽屏关卡。
+- 电脑程序在 `desktop/`，用 Electron，里面就是网页版那些文件，不联网也能玩，F11 全屏。页面由 `bun build.mjs --site` 生成到 `dist/site/`，游戏和手机 App 相同，但首页是列表（手机 App 是大厅），列表最上面一张卡片进大厅，能和同一个 Wi-Fi 的朋友玩，大厅由 `bun build.mjs --lobby --hall` 生成到 `dist/hall/`，“弹窗潮”用宽屏关卡。
 - 测试：`bun test/desktop.mjs`（先 `bun run package linux`），在 Linux 上打开真的程序，把每款游戏点开一遍。
 - 这里只打包，不发布。发布见下一节。
 
