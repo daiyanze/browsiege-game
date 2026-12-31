@@ -263,7 +263,8 @@ const tick = (dt: number): void => {
   if (turns?.waits && !$('done').hidden && $('rules').hidden && $('look').hidden) { heard(); return; }
   if (!game || $('game').hidden || !$('look').hidden || !$('rules').hidden || !$('done').hidden) return;
   if (resting && !game.s.end && game.s.ask === ME && !turns?.waits) return;
-  wait -= dt;
+  // Somebody who is far behind the others hurries after them.
+  wait = turns && turns.waits > 6 ? 0 : wait - dt;
   if (wait > 0) return;
   if (game.s.end) { finish(); return; }
   if (!resting) { resting = true; draw(); if (game.s.ask !== ME) { wait = 0.25; return; } }

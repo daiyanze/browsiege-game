@@ -294,7 +294,8 @@ const tick = (dt: number): void => {
   if (turns?.waits && !$('done').hidden && $('rules').hidden) { heard(); return; }
   if (!$('rules').hidden || !$('done').hidden) return;
   if (stage === 'idle' && game.s.phase === 'play' && game.s.ask === ME && !turns?.waits) { ready(); return; }
-  wait -= dt;
+  // Somebody who is far behind the others hurries after them.
+  wait = turns && turns.waits > 6 ? 0 : wait - dt;
   if (wait > 0) return;
   if (stage === 'full') {
     const t = game.s.tricks[game.s.tricks.length - 1], n = sum(t.plays.map((x) => x.card));

@@ -253,7 +253,8 @@ const tick = (dt: number): void => {
   // The others have seen enough of how the hand ended.
   if (turns?.waits && !$('done').hidden) { heard(); return; }
   if (!$('done').hidden || (resting && game.s.ask === ME && !turns?.waits)) return;
-  wait -= dt;
+  // Somebody who is far behind the others hurries after them.
+  wait = turns && turns.waits > 6 ? 0 : wait - dt;
   if (wait > 0) return;
   if (game.s.end) { if (!resting) { resting = true; finish(); } return; }
   if (!resting) { resting = true; draw(); if (game.s.ask !== ME) { wait = 0.25; return; } }

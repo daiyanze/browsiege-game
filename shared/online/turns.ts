@@ -20,13 +20,15 @@ export interface TurnGame<G, A, V, P, O> extends Together<P, O> {
   /** Goes on after a round of a longer game, when everybody has seen how it ended. False where it cannot. */
   next?(g: G): boolean;
   over(g: G): boolean;
+  /** What happens by itself after something was done, one thing at a time: the next cards, or what the house does. False when there is no more. */
+  flow?(g: G): boolean;
   check(raw: any): A | null;
   /** What the others may hear of something that was done, where it is not for everybody. */
   hush?(a: A): A;
   /** Whether what was just done is for nobody to know but whoever did it. The others then hear -2 for a seat, and how things stand for them. */
   quiet?(g: G): boolean;
 }
-/** Something that was done, by whom as one sees it oneself, and how things stand since. -1 is the start of a round, and -2 something that is not told. */
+/** Something that was done, by whom as one sees it oneself, and how things stand since. -1 is the start of a round, -2 something that is not told, and -3 what happened by itself. */
 export interface Did<A, V> { seat: number; a: A | null; v: V; /** The computer did it for somebody who took too long. */ late?: boolean }
 
 /** Milliseconds that somebody has, and somebody who looks at something else, before the computer does it. Then how quick the computer is, and how long the end of a round is shown at most. */
@@ -58,6 +60,7 @@ export class Turns<G, A, V> {
     this.game = game;
     deal.who.forEach((w, i) => this.seat.set(w.id, seats[i]));
     this.tell(-1, null);
+    this.flow();
     this.soon();
   }
   /** What happened next, in order, or nothing yet. A page takes one whenever it has shown the last. */
@@ -84,9 +87,11 @@ export class Turns<G, A, V> {
   private play(seat: number, a: A, late = false): boolean {
     if (!this.rules.turn(this.game!).includes(seat) || !this.rules.act(this.game!, seat, a)) return false;
     this.tell(seat, a, late);
+    this.flow();
     this.soon();
     return true;
   }
+  private flow(): void { while (this.rules.flow?.(this.game!)) this.tell(-3, null); }
   /** Everybody hears that it was done, but only what they may know of it. */
   private tell(seat: number, a: A | null, late = false): void {
     const g = this.game!, quiet = seat >= 0 && !!this.rules.quiet?.(g);
@@ -95,7 +100,7 @@ export class Turns<G, A, V> {
     for (const [id, at] of this.seat) {
       const heard = a !== null && at !== seat && this.rules.hush ? this.rules.hush(a) : a;
       const places = [...this.seat].map(([who, s]): [number, number] => [who, this.rules.as(g, s, at)]);
-      const did: Did<A, V> = { seat: seat < 0 ? -1 : quiet && at !== seat ? -2 : this.rules.as(g, seat, at), a: quiet && at !== seat ? null : heard, v: structuredClone(this.rules.view(g, at)), late: (late && !(quiet && at !== seat)) || undefined };
+      const did: Did<A, V> = { seat: seat < 0 ? seat : quiet && at !== seat ? -2 : this.rules.as(g, seat, at), a: quiet && at !== seat ? null : heard, v: structuredClone(this.rules.view(g, at)), late: (late && !(quiet && at !== seat)) || undefined };
       if (id === this.table.me) { this.name(places); this.queue.push(structuredClone(did)); }
       else if (this.table.plays(id)) this.table.say('turns', { r: this.deal.round, k: 'did', n: this.count, s: did.seat, a: did.a, v: did.v, late: did.late, p: places }, id);
     }
@@ -114,7 +119,7 @@ export class Turns<G, A, V> {
       if (now - this.scoredAt < PATIENCE.next && [...this.seat.keys()].some((id) => this.table.plays(id) && !this.ready.has(id))) return this.soon(500);
       this.ready.clear();
       this.scoredAt = 0;
-      if (this.rules.next(g)) { this.tell(-1, null); this.soon(); }
+      if (this.rules.next(g)) { this.tell(-1, null); this.flow(); this.soon(); }
       return;
     }
     for (const seat of turn) {
