@@ -1,5 +1,5 @@
 // The page around the bubbles: the settings, keys, gamepad and thumbs, what is said meanwhile, and the end.
-import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
+import { Loop, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import TEAM from 'virtual:team';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
@@ -18,7 +18,6 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let mine_ = 0;
 let stage: Stage;
 let sheet: HTMLImageElement;
-let mode: 'title' | 'play' | 'paused' | 'done' = 'title';
 let sim: Sim;
 let endIn = 0;
 /** The player is out and does not want to watch the rest at its own pace. */
@@ -27,7 +26,7 @@ let tip = 0;
 let tipIn = 0;
 let bigIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => show('title') });
+const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => shell.show('title') });
 let live: Live<Sim, Input> | null = null;
 let names = new Map<number, string>();
 
@@ -48,37 +47,41 @@ const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), 
 const save = () => keep('bubbles', { hero, game, sides, map, level, skill, played });
 
 // ---- what the player does ------------------------------------------------------------------------------
-type Act = 'left' | 'right' | 'up' | 'down' | 'drop' | 'use';
-const keys = new Keys<Act>(
-  { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'drop', KeyJ: 'drop', KeyE: 'use', KeyK: 'use', ShiftRight: 'use' },
-  () => mode === 'play',
-  () => { if (touch) setTouch(false); },
-);
-const thumbs = new Thumbs<Act>($('pad'), $('stick'), () => sound.wake(), 42, 0.5);
-const pad = new Pad<Act>({ south: 'drop', r1: 'drop', r2: 'drop', east: 'use', west: 'use', left: 'left', right: 'right', up: 'up', down: 'down' }, () => mode === 'play', (lost) => {
-  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  if (lost && mode === 'play') pause();
+const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done') }, {
+  drop: { keys: ['Space', 'KeyJ'], pad: ['south', 'r1', 'r2'] },
+  use: { keys: ['KeyE', 'KeyK', 'ShiftRight'], pad: ['east', 'west'] },
+  mute: { keys: ['KeyM'], run: () => { sound.muted = !sound.muted; } },
+  skip: { keys: ['Enter'], run: skip },
+}, {
+  thumbs: new Thumbs($('pad'), $('stick'), () => sound.wake(), 42, 0.5),
+  front: () => party?.sheet ?? null,
+  back: () => { if (!party?.back()) document.body.classList.remove('choosing', 'arming'); },
+  // With friends the round goes on while one looks at the pause page.
+  alone: () => !live || party!.alone,
+  change(now) {
+    document.body.classList.toggle('playing', now === 'play');
+    document.body.classList.remove('choosing', 'arming');
+    if (now !== 'play') $('skip').hidden = true; else fit();
+    if (now === 'title') settings();
+  },
+  hints: device,
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing', 'arming'); });
-let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
+const { controls } = shell;
+function device(): void {
+  document.body.classList.toggle('touch', shell.device === 'touch');
+  document.body.classList.toggle('gamepad', shell.device === 'pad');
+  if (shell.device === 'pad') sound.wake();
+  fit();
+}
+function skip(): void { if (shell.playing && !$('skip').hidden) rush = true; }
 /** The field gets what the strip at the top and, held upright, the thumbs leave of the window. */
 function fit(): void {
   const upright = innerWidth < innerHeight * 0.8;
   const low = innerHeight < 500;
   const near = upright && innerWidth < 700;
   const top = $('hud').getBoundingClientRect().height || (low ? 40 : 64);
-  stage?.fit(low ? 26 : near ? top + 46 : top + 2, touch && near ? 196 + Math.max(0, (innerHeight - 700) * 0.12) : low ? 26 : 52);
+  stage?.fit(low ? 26 : near ? top + 46 : top + 2, shell.device === 'touch' && near ? 196 + Math.max(0, (innerHeight - 700) * 0.12) : low ? 26 : 52);
 }
-// On the body and not on the window: an iPhone sends no touches into a frame in which only the window listens.
-document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'paused') go(); } else if (e.code === 'KeyM') sound.muted = !sound.muted;
-  else if (e.code === 'Enter' && mode === 'play' && !$('skip').hidden) { e.preventDefault(); rush = true; }
-});
 /** A stick as one of eight ways. The lesser half counts only when it is meant. */
 function way(x: number, y: number, least: number): [number, number] {
   const [a, b] = [Math.abs(x), Math.abs(y)];
@@ -87,31 +90,15 @@ function way(x: number, y: number, least: number): [number, number] {
 }
 function read(): Input {
   const i = idle();
-  const held = thumbs.take();
-  const down = (a: Act) => keys.down(a) || pad.down(a) || held.has(a);
-  i.x = keys.axis('left', 'right') || +pad.down('right') - +pad.down('left');
-  i.y = keys.axis('up', 'down') || +pad.down('down') - +pad.down('up');
-  const s = thumbs.pulled;
-  if (!i.x && !i.y) [i.x, i.y] = s ? way(s.dx, s.dy, 9) : pad.active ? way(pad.left.x, pad.left.y, 0.35) : [0, 0];
-  i.drop = down('drop');
-  i.use = down('use');
-  keys.flush();
-  pad.flush();
+  const { x, y } = controls.move;
+  [i.x, i.y] = way(x, y, shell.device === 'pad' ? 0.25 : 0.05);
+  i.drop = controls.down('drop');
+  i.use = controls.down('use');
+  controls.flush();
   return i;
 }
 
 // ---- screens ------------------------------------------------------------------------------------------
-function show(next: typeof mode): void {
-  mode = next;
-  for (const id of ['title', 'paused', 'done'] as const) $(id).hidden = id !== next;
-  document.body.classList.toggle('playing', next === 'play');
-  document.body.classList.remove('choosing', 'arming');
-  if (next !== 'play') $('skip').hidden = true;
-  if (next === 'title') settings();
-  keys.clear(); thumbs.clear(); pad.clear();
-}
-function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); fit(); loop.rest(); }
-function pause(): void { show('paused'); $('on').focus(); }
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
@@ -122,7 +109,7 @@ function start(seed = (Math.random() * 2 ** 31) | 0): void {
 }
 /** A round with friends begins on every device at once. */
 function together(deal: Deal<Pick, Opts>): void {
-  live = party!.playLive(online, () => (mode === 'play' ? read() : idle()), (events) => { sim.events = events; happened(); });
+  live = party!.playLive(online, () => (shell.playing ? read() : idle()), (events) => { sim.events = events; happened(); });
   ({ sim, mine: mine_ } = live);
   names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
   stage.names = names;
@@ -136,7 +123,7 @@ function fresh(): void {
   faces();
   loop.reset();
   endIn = 0; rush = false; tip = 0; tipIn = 0; bigIn = 0; helped = 0;
-  go();
+  shell.show('play');
   stage.reset(sim, mine_);
 }
 const portraits = new Map<HeroId, string>();
@@ -225,9 +212,7 @@ function finish(): void {
   sound.play(mine ? 'won' : 'lost');
   played++;
   save();
-  show('done');
-  $('done').scrollTop = 0;
-  $('again').focus({ preventScroll: true });
+  shell.show('done');
 }
 
 // ---- what happened, for the ears and in words --------------------------------------------------------------
@@ -272,7 +257,7 @@ function line(dt: number): [text: string, tone: string] {
   const { s } = sim, me = s.people[mine_], { mode: game } = sim.set;
   if (s.phase !== 'play') return ['', ''];
   if (me.out) return [me.gone > 0 ? T.back(Math.ceil(me.gone)) : T.out, 'bad'];
-  if (me.hang) return [sim.again(me) ? T.stuckTool(touch ? `“${T.items.redo[0]}”` : pad.active ? pad.cap('east') : 'E') : sim.teams > 2 ? T.stuckSolo : T.stuck, 'bad'];
+  if (me.hang) return [sim.again(me) ? T.stuckTool(shell.device === 'touch' ? `“${T.items.redo[0]}”` : controls.cap('use')) : sim.teams > 2 ? T.stuckSolo : T.stuck, 'bad'];
   if (helped > 0) { helped -= dt; return [T.helped, 'good']; }
   if (me.load) return [T.carry, 'good'];
   if (me.pull) return [T.pull, 'good'];
@@ -322,13 +307,10 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
-  pad.read();
-  if (pad.active && pad.pressed('menu')) { if (mode === 'play') return pause(); if (mode === 'paused') return go(); }
-  if (pad.active && mode === 'play' && !$('skip').hidden && pad.pressed(pad.yes)) rush = true;
-  menu.read(dt);
-  if (mode === 'title' || mode === 'done') return;
-  // With friends the round goes on while one looks at the pause page.
-  const on = mode === 'play' || (!!live && !party!.alone);
+  shell.read(dt);
+  if (shell.device === 'pad' && controls.pad.pressed(controls.pad.yes)) skip();
+  if (shell.now === 'title' || shell.now === 'done') return;
+  const on = shell.going;
   if (on) loop.steps(dt * (rush && sim.s.phase === 'play' ? 8 : 1), () => {
     if (!live && sim.s.phase === 'over') return;
     stage.remember(sim);
@@ -390,16 +372,14 @@ void image(TEAM).then((img) => {
   click($('who'), () => document.body.classList.toggle('choosing'));
   click($('kit'), () => { document.body.classList.add('arming'); ($('skills').children[SKILLS.indexOf(skill)] as HTMLElement).focus({ preventScroll: true }); });
   for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
-  $('on').addEventListener('click', go);
-  $('pause').addEventListener('click', pause);
-  $('skip').addEventListener('click', () => { rush = true; });
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; party?.done(); show('title'); });
-  setTouch(touch);
+  $('on').addEventListener('click', () => shell.resume());
+  $('pause').addEventListener('click', () => shell.pause());
+  $('skip').addEventListener('click', skip);
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; party?.done(); shell.show('title'); });
+  device();
   addEventListener('resize', fit);
-  addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   // For the tests, which look at the state and cannot wait for a whole match, and for the film.
-  Object.assign(globalThis, { bubbles: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return mode; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
-  show('title');
+  Object.assign(globalThis, { bubbles: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
+  shell.show('title');
   loop.start();
 });

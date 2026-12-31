@@ -158,7 +158,9 @@ if (part('keys')) {
   await toPick(page); await page.keyboard.press('KeyR'); await page.waitForTimeout(120);
   check('R shows others, once', await page.isDisabled('#redraw')); await page.keyboard.press('Digit2'); await page.waitForTimeout(120);
   check('2 takes the second', (await phase(page)) === 'play run 1', await phase(page));
-  await toPick(page); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.waitForTimeout(120);
+  await toPick(page); await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+  check('another tab pauses the choice too', (await phase(page)).startsWith('paused')); await page.keyboard.press('Escape'); check('and Escape leads back to it', (await phase(page)).startsWith('pick'));
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.waitForTimeout(120);
   check('so do the arrows and Enter', (await phase(page)).startsWith('play run'), await phase(page));
   await toEnd(page);
   const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'slide' && r.r === 'lost' && r.h === 'fox', JSON.stringify(r));

@@ -1,5 +1,5 @@
 // The page around the road: picking a hero, steering with keys, mouse, finger or gamepad, the upgrades and the end.
-import { Keys, Loop, Menu, Pad, ahead, keep, kept } from '../../../shared/engine';
+import { Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
@@ -14,8 +14,6 @@ import { heard, sound } from './sound';
 import { T, cap, heroName, lang, name, readCaps } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-type Mode = 'title' | 'play' | 'pick' | 'paused' | 'done';
-let mode: Mode = 'title', back: Mode = 'play';
 let hero: Hero = 'croc', level: Level = 'normal';
 let sim: Sim, view: View, sheet: HTMLImageElement, drops: Drops;
 let endIn = 0, pickIn = 0, choice = -1, helpIn = 0;
@@ -25,30 +23,47 @@ if ((PLAYED as readonly string[]).includes(last.hero as string)) hero = last.her
 if (LEVELS.includes(last.level as Level)) level = last.level as Level;
 
 // ---- steering ------------------------------------------------------------------------
-const playing = () => mode === 'play';
-let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 /** Where the finger wants the team to be. */
 let to: number | null = null;
 /** Where the mouse is in the window. What lies under it changes as the view moves along, so it is looked up at every step. */
 let mouse: number | null = null;
 let finger: { id: number; from: number; x: number } | null = null;
-const keys = new Keys<'left' | 'right'>({ KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' }, playing, () => { mouse = null; if (touch) setTouch(false); });
-const pad = new Pad({}, playing, (lost) => {
-  if (pad.active) { sound.wake(); mouse = null; if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  if (lost && (mode === 'play' || mode === 'pick')) pause();
+/** Friends at this table, when a lobby is around the page, and the race on one road with them. */
+const party = Party.here<Hero, { level: Level }>({ game: online, begin: together, back: () => { away(); shell.show('title'); }, lang: () => lang });
+const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'), done: $('done') }, {
+  up: {}, down: {},
+  one: { keys: ['Digit1', 'Numpad1'], run: () => choose(0) },
+  two: { keys: ['Digit2', 'Numpad2'], run: () => choose(1) },
+  three: { keys: ['Digit3', 'Numpad3'], run: () => choose(2) },
+  redraw: { keys: ['KeyR'], pad: ['north'], run: () => choose(3) },
+  mute: { keys: ['KeyM'], pad: ['view'], run: () => mute() },
+}, {
+  during: ['pick'],
+  front: () => party?.sheet ?? null,
+  back: () => { party?.back(); },
+  change(now) {
+    document.body.classList.toggle('playing', now === 'play');
+    document.body.classList.toggle('ingame', now !== 'title');
+    finger = null; to = null; mouse = null;
+    if (now === 'paused') bag($('bag'));
+  },
+  hints: device,
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); });
-function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); view?.fit(); }
+const { controls } = shell;
+function device(): void {
+  document.body.classList.toggle('touch', shell.device === 'touch');
+  document.body.classList.toggle('gamepad', shell.device === 'pad');
+  if (shell.device === 'pad') sound.wake();
+  if (shell.device !== 'keys') mouse = null;
+  view?.fit();
+}
 
 /** How many pixels of the finger are one unit of the road: about as many as on the screen, so the team stays under it. */
 const reach = (): number => Math.max(12, (view.spot(1, 0)[0] - view.spot(0, 0)[0]) / 1.15);
 const area = document.body;
 // On the body and not on the window: Safari on a phone sends no touches into a framed page that only listens on its window.
 area.addEventListener('touchstart', (e) => {
-  if (!touch) setTouch(true);
-  if (mode !== 'play' || finger || (e.target as HTMLElement).closest('button')) return;
+  if (!shell.playing || finger || (e.target as HTMLElement).closest('button')) return;
   const f = e.changedTouches[0];
   sound.wake();
   mouse = null;
@@ -69,54 +84,20 @@ area.addEventListener('touchend', lift);
 area.addEventListener('touchcancel', lift);
 addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse' || Math.abs(e.movementX) + Math.abs(e.movementY) < 1) return;
-  if (touch) setTouch(false);
-  if (mode === 'play') mouse = e.clientX;
-});
-/** The three upgrades with the arrow keys, for those who do not reach for the numbers. */
-const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (party?.sheet) { if (e.code === 'Escape') party.back(); return; }
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play' || mode === 'pick') pause(); else if (mode === 'paused') go(); return; }
-  if (e.code === 'KeyM') { mute(); return; }
-  if (mode === 'play') return;
-  if (mode === 'pick' && !e.repeat) {
-    const n = ['Digit1', 'Digit2', 'Digit3', 'KeyR'].indexOf(e.code), m = ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(e.code);
-    if (Math.max(n, m) >= 0) { choose(Math.max(n, m)); return; }
-  }
-  const way = WAYS[e.code];
-  if (!way) return;
-  const list = Array.from($(mode).querySelectorAll<HTMLElement>('button,a[href]')).filter((b) => b.getClientRects().length && !(b as HTMLButtonElement).disabled), now = document.activeElement as HTMLElement;
-  e.preventDefault();
-  (list.includes(now) ? ahead(list, now, way) : $(mode).querySelector<HTMLElement>('[data-first]') ?? list[0])?.focus();
+  if (shell.playing) mouse = e.clientX;
 });
 /** Plays instead of the player, for tests and films. */
 let driver: ((sim: Sim) => Input) | null = null;
 function read(): Input {
   if (driver) return driver(sim);
-  if (mode === 'pick') { const pick = choice; choice = -1; return { ...idle(), pick }; }
-  const mx = pad.active ? pad.left.x + pad.pull('right') - pad.pull('left') : keys.axis('left', 'right');
-  pad.flush(); keys.flush();
-  return mx ? { ...idle(), mx: Math.max(-1, Math.min(1, mx)) } : { ...idle(), to: mouse === null ? to : view.across(mouse) };
+  if (shell.now === 'pick') { const pick = choice; choice = -1; return { ...idle(), pick }; }
+  const mx = controls.move.x;
+  controls.flush();
+  if (mx) mouse = null;
+  return mx ? { ...idle(), mx } : { ...idle(), to: mouse === null ? to : view.across(mouse) };
 }
 
 // ---- screens ------------------------------------------------------------------------------
-function show(next: Mode): void {
-  mode = next;
-  for (const id of ['title', 'pick', 'paused', 'done'] as const) $(id).hidden = id !== next;
-  document.body.classList.toggle('playing', next === 'play');
-  document.body.classList.toggle('ingame', next !== 'title');
-  keys.clear(); pad.clear();
-  finger = null; to = null; mouse = null;
-}
-function go(): void {
-  show(back);
-  if (back === 'play') (document.activeElement as HTMLElement | null)?.blur(); else $('ups').querySelector('button')?.focus();
-  loop.rest();
-}
-function pause(): void { back = mode === 'pick' ? 'pick' : 'play'; bag($('bag')); show('paused'); $('on').focus(); }
-/** Friends at this table, when a lobby is around the page, and the race on one road with them. */
-const party = Party.here<Hero, { level: Level }>({ game: online, begin: together, back: () => { away(); show('title'); }, lang: () => lang });
 let race: Race | null = null, told = 0;
 function together({ seed, opts }: Deal<Hero, { level: Level }>): void { race = party!.playRace(rivals); told = 0; level = opts.level; begin(seed); rivals(); }
 function away(): void { if (!race) return; race = null; party!.done(); rivals(); }
@@ -142,13 +123,12 @@ function begin(seed: number): void {
   $('help').textContent = '';
   for (const k of Object.keys(shown)) delete shown[k];
   $('mates').replaceChildren(); mates = arms = '';
-  back = 'play';
-  go();
+  shell.show('play');
 }
-function choose(n: number): void { if (mode === 'pick' && pickIn <= 0 && (n < 3 || sim.s.redraws > 0)) choice = n; }
+function choose(n: number): void { if (shell.now === 'pick' && pickIn <= 0 && (n < 3 || sim.s.redraws > 0)) choice = n; }
 /** The page of upgrades, with what comes next, so that the choice can go by it. */
 function offer(): void {
-  const { s } = sim, next = s.part < PARTS ? sim.ahead() : null, first = mode !== 'pick';
+  const { s } = sim, next = s.part < PARTS ? sim.ahead() : null, first = shell.now !== 'pick';
   $('next').textContent = next ? (() => { const friends = next.heroes.map(heroName).join(' · ') || T.friends, gun = T.guns[next.gun][0]; return next.left ? T.next(friends, gun) : T.next(gun, friends); })() : T.last;
   $('ups').replaceChildren(...s.offer.map((u, n) => {
     const b = document.createElement('button'), a = document.createElement('b'), d = document.createElement('span'), k = document.createElement('kbd'), have = document.createElement('i'), p = document.createElement('div');
@@ -162,8 +142,8 @@ function offer(): void {
     return b;
   }));
   ($('redraw') as HTMLButtonElement).disabled = s.redraws <= 0;
-  if (first) { pickIn = 0.35; show('pick'); }
-  if (pad.active || !touch) $('ups').querySelector('button')!.focus();
+  if (first) { pickIn = 0.35; shell.show('pick'); }
+  if (shell.device !== 'touch') $('ups').querySelector('button')!.focus();
 }
 /** What the player has got so far: weapons with their level, then items with how many of each. */
 function bag(el: HTMLElement): void {
@@ -187,8 +167,7 @@ function finish(): void {
   $('facts').replaceChildren(...facts.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
   bag($('got'));
   pay.show($('coins'));
-  show('done');
-  $('again').focus();
+  shell.show('done');
 }
 
 // ---- words ------------------------------------------------------------------------------------
@@ -207,7 +186,7 @@ function say(): void {
   for (const el of Array.from(document.querySelectorAll('[data-line]'))) line(el, T[(el as HTMLElement).dataset.line as 'keys']);
   $('name').textContent = document.title = name;
   $('pause').setAttribute('aria-label', T.paused);
-  pad.caps();
+  controls.caps();
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
@@ -232,18 +211,10 @@ function hud(dt: number): void {
   if (held !== arms) { arms = held; $('gun').replaceChildren(...s.arms.map((a) => { const d = document.createElement('div'), i = document.createElement('i'); i.textContent = String(a.lv); d.style.setProperty('--tier', tier(a.lv)); d.setAttribute('aria-label', `${T.guns[a.gun][0]} ${T.level(a.lv)}`); d.append(gunPic(a.gun), i); return d; })); }
   const at = Math.round(((s.x + HALF - 0.6) / (2 * HALF - 1.2)) * 1000) / 1000;
   if (shown.knob !== at) { shown.knob = at; $('slider').style.setProperty('--at', String(at)); }
-  if (helpIn > 0) { helpIn -= dt; if (!$('help').childNodes.length) { line($('help'), touch ? T.thumbs : pad.active ? T.pad : T.keys); pad.caps($('help')); } $('help').hidden = helpIn <= 0; }
+  if (helpIn > 0) { helpIn -= dt; if (!$('help').childNodes.length) { line($('help'), { touch: T.thumbs, pad: T.pad, keys: T.keys }[shell.device]); controls.caps($('help')); } $('help').hidden = helpIn <= 0; }
 }
 /** The gun a hero starts with, on the first page. */
 function starter(el: HTMLElement, gun: GunId): void { const b = document.createElement('b'); b.textContent = T.starts(T.guns[gun][0]); el.replaceChildren(gunPic(gun), b, ` ${T.guns[gun][1]}`); }
-function command(dt: number): void {
-  pad.read();
-  if (party?.sheet) { menu.read(dt); return; }
-  if (pad.pressed('menu')) { if (mode === 'play' || mode === 'pick') pause(); else if (mode === 'paused') go(); else start(); }
-  else if (pad.pressed('view')) mute();
-  else if (pad.pressed('north') && mode === 'pick') choose(3);
-  else menu.read(dt);
-}
 function step(): void {
   sim.step(read());
   view.events(sim);
@@ -254,7 +225,7 @@ function step(): void {
     if (e.e === 'lost') endIn = 1.1;
     if (e.e === 'hurt') { const f = $('hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
     if (e.e === 'pick') offer();
-    if (e.e === 'picked') { back = 'play'; go(); }
+    if (e.e === 'picked') shell.show('play');
   }
   if (race && far(sim.s) !== told) { race.tell((told = far(sim.s)), false, { more: sim.s.kills }); rivals(); }
   // Coins fall where the foes were, and fly to the team by themselves.
@@ -264,15 +235,17 @@ function step(): void {
   if (n) sound.play('coin');
 }
 function turn(dt: number): void {
-  command(dt);
-  if (mode === 'title' || mode === 'paused' || !sim) return;
-  if (mode === 'pick' && pickIn > 0) pickIn -= dt;
-  if (mode === 'play' || mode === 'pick') {
+  const waits = (shell.now === 'title' || shell.now === 'done') && !party?.sheet;
+  shell.read(dt);
+  if (waits && controls.pad.pressed('menu')) start();
+  if (shell.now === 'title' || shell.now === 'paused' || !sim) return;
+  if (shell.now === 'pick' && pickIn > 0) pickIn -= dt;
+  if (shell.going) {
     loop.steps(sim.s.phase === 'won' ? dt * 0.5 : dt, step);
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
   }
   hud(dt);
-  view.draw(sim, dt, mode === 'play' ? loop.between : 1);
+  view.draw(sim, dt, shell.now === 'play' ? loop.between : 1);
 }
 const loop = new Loop(turn, HZ);
 
@@ -300,17 +273,15 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   set(level);
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
-  $('on').addEventListener('click', go);
-  $('pause').addEventListener('click', pause);
+  $('on').addEventListener('click', () => shell.resume());
+  $('pause').addEventListener('click', () => shell.pause());
   $('redraw').addEventListener('click', () => choose(3));
   $('sound').addEventListener('click', () => { sound.wake(); mute(); });
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { drops.clear(); away(); show('title'); });
-  setTouch(touch);
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { drops.clear(); away(); shell.show('title'); });
+  device();
   addEventListener('resize', () => view.fit());
-  addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'play' || mode === 'pick')) pause(); });
   // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { slide: { words: T, party, get race() { return race; }, get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
-  show('title');
+  Object.assign(globalThis, { slide: { words: T, party, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  shell.show('title');
   loop.start();
 });
