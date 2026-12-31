@@ -11,16 +11,18 @@ const FAR = 10;
 const near = (v: number): Shape<number> => (v ? num(Math.min(v / FAR, v * FAR), Math.max(v / FAR, v * FAR), false) : num(0, 0));
 const whole = (v: number): Shape<number> => num(Math.min(v * FAR, Math.sign(v)), Math.max(v * FAR, Math.sign(v)), true);
 
+/** Seconds, paces and shares, which only happen to be whole in some places. Counts and ticks have other names. */
+const PARTS = /^(reload|cd|cool|secs|rate|speed|pace|knots|range|crowd|hard)$/;
 /**
  * What stands there may be changed, and nothing else can be added: numbers up to ten times as much or as little and whole ones
  * stay whole, true and false, and lists of as many. What is nought, texts and functions are left out. `fit` has the last word on a key: a shape of
  * its own, or null for one that a mod may not touch, such as what is derived from others.
  */
-export function like<T extends object>(from: T, fit: Fit = () => undefined): Shape<Some<T>> { return shapeOf('', from, fit) as Shape<Some<T>>; }
+export function like<T extends object>(from: T, fit: Fit = () => undefined): Shape<Some<T>> { return (shapeOf('', from, fit) ?? group({})) as Shape<Some<T>>; }
 function shapeOf(key: string, v: unknown, fit: Fit): Shape<any> | null {
   const own = fit(key, v);
   if (own !== undefined) return own;
-  if (typeof v === 'number') return !Number.isFinite(v) || !v ? null : Number.isInteger(v) ? whole(v) : near(v);
+  if (typeof v === 'number') return !Number.isFinite(v) || !v ? null : Number.isInteger(v) && !PARTS.test(key) ? whole(v) : near(v);
   if (typeof v === 'boolean') return flag();
   if (Array.isArray(v) && v.length && v.length <= 60 && v.every((x) => x && typeof x === 'object')) {
     // A list of different things, such as levels: each is looked at by itself, and {} leaves it as it is.

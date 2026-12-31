@@ -15,8 +15,27 @@ const asked = process.argv.slice(2), all = readdirSync('games').filter((id) => e
 /** How a round begins in the frame, where it is not a click on #start. */
 const BEGIN = {
   siege: async (f) => f.click('[data-level=shop]'),
+  unpack: (f) => f.click('[data-look=above]'),
+  busyline: async (f) => { await f.click('[data-look=above]'); await f.click('#enter'); },
+  /** Without coins there is only the free table. */
+  blackjack: (f) => f.click('#practice'),
+  poker: (f) => f.click('#practice'),
+  escape: async (f) => { await f.click('#start'); await f.click('#leave'); await f.click('#ready'); },
+  patience: async (f) => { await f.click('#games button'); await f.click('#start'); },
   plug: async (f) => { await f.click('#start'); await f.click('#leave'); },
 };
+/** Where the title has another name. */
+const TITLE = { unpack: '#start', busyline: '#start', patience: '#list' };
+/** Nothing happens in these before the player does something: what that is, again and again. */
+const act = (f) => f.evaluate(() => { const b = [...document.querySelectorAll('#acts button:not([disabled])')].filter((b) => b.getClientRects().length); b[Math.floor(Math.random() * b.length)]?.click(); }).catch(() => 0);
+const ACT = {
+  admin: act, blackjack: act, maximize: act, partners: act, poker: act, slots: act, hearts: async (f) => { for (const i of [0, 1]) await f.evaluate((i) => document.querySelectorAll('#acts button')[i]?.click(), i).catch(() => 0); },
+  pool: (f) => f.evaluate(() => { const at = (type, code) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })); at('keydown', 'Space'); setTimeout(() => at('keyup', 'Space'), 200); }).catch(() => 0),
+  patch: (f) => f.evaluate(() => { const b = document.querySelector('#ask:not([hidden]) button') ?? document.getElementById('b-end'); if (b && !b.disabled) b.click(); }).catch(() => 0),
+  patience: (f) => f.evaluate(() => { const p = window.patience; p?.hint?.(); }).catch(() => 0),
+};
+/** These cannot be paused, and the page around them does not say that they could. */
+const GOES_ON = ['hearts', 'maximize', 'partners'];
 /** On a phone these ask to be turned first. */
 const WIDE = ['closeall'];
 const LANGS = ['zh', 'en', 'fr', 'de', 'pt'];
@@ -28,7 +47,7 @@ async function kindOf(id) {
   return Object.values(new Function(`${outputFiles[0].text};return it`)()).find((v) => v && typeof v.check === 'function' && typeof v.call === 'string');
 }
 for (const id of games) {
-  const url = pathToFileURL(`dist/${id}/index.html`).href, mods = samplesOf(id), kind = await kindOf(id), say = (what, ok, extra) => check(`${id}: ${what}`, ok, extra);
+  const url = pathToFileURL(`dist/${id}/index.html`).href, mods = samplesOf(id), title = TITLE[id] ?? '#title', kind = await kindOf(id), say = (what, ok, extra) => check(`${id}: ${what}`, ok, extra);
   say('has a sample', mods.length > 0);
   for (const m of mods) {
     const mod = modIn(`games/${id}/mods/${m.file}`), faults = kind.check(mod);
@@ -61,13 +80,13 @@ for (const id of games) {
     for (const m of mods) {
       await page.click(`[data-mod="${m.file}"]`);
       const f = await inside(page), name = typeof m.name === 'string' ? m.name : m.name.zh;
-      say(`${m.file} starts and says its name`, (await f.evaluate(() => document.getElementById('title').textContent)).includes(name));
+      say(`${m.file} starts and says its name`, (await f.evaluate((t) => document.querySelector(t).textContent, title)).includes(name));
       await f.waitForTimeout(150);
       await f.evaluate(() => { window.scrollTo(0, 0); });
       await page.screenshot({ path: `dist/out/mods-${id}-${m.file}.png` });
       await begin(f);
-      await page.waitForFunction(() => document.body.classList.contains('playing'));
-      await page.waitForTimeout(2500);
+      if (!GOES_ON.includes(id)) await page.waitForFunction(() => document.body.classList.contains('playing'));
+      for (let i = 0; i < (ACT[id] ? 16 : 5); i++) { await ACT[id]?.(f); await page.waitForTimeout(500); }
       await page.screenshot({ path: `dist/out/mods-${id}-${m.file}-play.png` });
       say(`${m.file} plays without a fault`, await page.evaluate(() => document.getElementById('modoops').hidden), await page.textContent('#modoops'));
       const b = await page.evaluate(() => { const b = document.getElementById('hold') ?? document.querySelector('#pause:not(section)'); if (b) b.click(); return !!b; });
@@ -89,7 +108,10 @@ for (const id of games) {
       const f = await inside(page);
       await begin(f);
       if (id === 'siege') await f.click('#go');
-      const ran = await f.waitForFunction(() => document.title.startsWith('fuzzed'), null, { timeout: 15000 }).then(() => f.title(), () => '');
+      let on = true;
+      const doing = (async () => { while (on && ACT[id]) { await ACT[id](f); await page.waitForTimeout(300); } })();
+      const ran = await f.waitForFunction(() => document.title.startsWith('fuzzed'), null, { timeout: 20000 }).then(() => f.title(), () => '');
+      on = false; await doing;
       await page.waitForTimeout(1500);
       say('rules may ask for anything', !!ran && await page.evaluate(() => document.getElementById('modoops').hidden), `${ran} ${await page.textContent('#modoops')}`);
       await page.reload(); await page.waitForSelector('#modgo'); await page.click('#modgo');
@@ -100,7 +122,7 @@ for (const id of games) {
     await f.click('#modgo'); await gone(page);
     say('an empty mod of one\'s own plays, stays in the list as plain text, and touches no coins', await page.innerText('[data-mod="mine.json"] b') === 'My <b>own</b>' && before === await page.evaluate(() => JSON.stringify([localStorage['byte-coins'], localStorage.scores])));
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('Escape');
-    say('Escape goes back to the title', await page.isVisible('#title') && !(await page.isVisible('#mods')) && await page.evaluate(() => document.activeElement.id === 'modgo'));
+    say('Escape goes back to the title', await page.isVisible(title) && !(await page.isVisible('#mods')) && await page.evaluate(() => document.activeElement.id === 'modgo'));
     await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
     const g = await inside(page);
     say('the keyboard opens the list and the first of it', !!g);
@@ -130,7 +152,7 @@ for (const id of games) {
     await in2.press('south').catch(() => { /* The frame is gone before the button is let go. */ });
     await gone(page);
     await pad.press('east'); await page.waitForTimeout(80);
-    say('and is back at the title', await page.isVisible('#title') && !(await page.isVisible('#mods')) && !page.errors.length, page.errors.join(' | '));
+    say('and is back at the title', await page.isVisible(title) && !(await page.isVisible('#mods')) && !page.errors.length, page.errors.join(' | '));
     await page.context().close();
   }
   for (const [name, o] of [WIDE.includes(id) ? ['iPhone SE landscape', devices['iPhone SE landscape']] : ['iPhone SE', devices['iPhone SE']], ['iPhone 14 landscape', devices['iPhone 14 landscape']]]) {
@@ -145,7 +167,7 @@ for (const id of games) {
     const f = await inside(page);
     await f.tap('#modgo'); await gone(page);
     await page.tap('#modback');
-    say(`${name}: a finger gets in and out`, await page.isVisible('#title') && !page.errors.length, page.errors.join(' | '));
+    say(`${name}: a finger gets in and out`, await page.isVisible(title) && !page.errors.length, page.errors.join(' | '));
     await page.context().close();
   }
   for (const l of LANGS.slice(1)) {

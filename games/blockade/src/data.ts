@@ -132,7 +132,7 @@ export const GUARD = { radius: 62, planes: 5, every: 0.8 };
 /** How far apart two ships always see each other, even through an island. */
 export const CLOSE = 2 * KM;
 /** After its guns have spoken, a ship is seen as far as they reach, for so many seconds. */
-export const BLOOM = 14;
+export let BLOOM = 14;
 /** One that shoots out of smoke is seen from here. */
 export const FLASH = 5 * KM;
 export const TORP_SEEN = 2.6 * KM;
@@ -149,10 +149,10 @@ export const SMOKE = { radius: 30, every: 1.4, secs: 55 };
 export const RADAR = 9 * KM;
 /** Share of all it can take that a repair gives back. */
 export const HEAL: Record<Kind, number> = { dd: 0.1, ca: 0.14, bb: 0.16, cv: 0.12 };
-export const FASTER = 1.15;
+export let FASTER = 1.15;
 
 /** Seconds of a round, when the ring begins to close and how small it gets. */
-export const ROUND = 15 * 60;
+export let ROUND = 15 * 60;
 export const RING = { secs: 180, from: 690, to: 220, burn: 0.008 };
 
 export type Mode = 'duel' | 'few';
@@ -181,3 +181,6 @@ export const LEVELS = [
   { off: 0.022, react: 0.8, dodge: 1, bold: 1.1 },
 ];
 export const TEAM = ['#1f7bff', '#ff2b2b'];
+
+/** For a mod, before anything has begun. */
+export function tune(t: { bloom?: number; time?: number; boost?: number }): void { BLOOM = t.bloom ?? BLOOM; ROUND = t.time ?? ROUND; FASTER = t.boost ?? FASTER; }

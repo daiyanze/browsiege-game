@@ -1,0 +1,35 @@
+{
+  "api": 1,
+  "id": "jackpot",
+  "version": "1.0.0",
+  "name": {
+    "zh": "大起大落",
+    "en": "High stakes",
+    "fr": "Montagnes russes",
+    "de": "Berg und Tal",
+    "pt": "Altos e baixos"
+  },
+  "about": {
+    "zh": "小奖几乎没有，大奖翻几倍；只拉 25 次，强制刷新更贵",
+    "en": "Hardly any small wins, much bigger large ones; only 25 pulls, and forcing costs more",
+    "fr": "Presque pas de petits gains, de très gros lots ; 25 tirages seulement, et forcer coûte plus cher",
+    "de": "Kaum kleine Gewinne, dafür riesige; nur 25 Züge, und Erzwingen kostet mehr",
+    "pt": "Quase sem prêmios pequenos, prêmios enormes; só 25 puxadas, e forçar custa mais"
+  },
+  "house": {
+    "pulls": 25,
+    "force": 8,
+    "forces": 6,
+    "stack": 1800,
+    "free": 8
+  },
+  "pay": {
+    "W": 100,
+    "L": 50,
+    "F": 20,
+    "G": 8,
+    "C": 3,
+    "P": 1,
+    "D": 0
+  }
+}

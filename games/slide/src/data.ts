@@ -12,15 +12,15 @@ export const HARD: Record<Level, { hp: number; hurt: number; crowd: number }> = 
 /** Half the width of the road, and the middle of each lane. */
 export const HALF = 6;
 export const LANES = [-4, 0, 4] as const;
-export const WALK = 3.3;
+export let WALK = 3.3;
 /** How fast the team moves to the side. */
-export const SIDE = 9.5;
+export let SIDE = 9.5;
 /** How far ahead things wake up, and how far shots go. */
 export const AHEAD = 36;
 export const RANGE = 25;
-export const HEALTH = 100;
+export let HEALTH = 100;
 /** Health the rest go on with after somebody has fallen. */
-export const AGAIN = 65;
+export let AGAIN = 65;
 export const TEAM = 8;
 
 export type GunId = 'pistol' | 'spread' | 'dart' | 'loadBeam' | 'rocket' | 'lagGun' | 'webCrawler' | 'scrollSaw' | 'pinMine' | 'wifiRouter' | 'massMail' | 'endless' | 'magnifier' | 'firewall' | 'flooder' | 'copyPaste' | 'capsLock';
@@ -62,11 +62,11 @@ export const GUN_UP = 0.28, GUN_TOP = 8, SHARE = [1, 1, 0.68, 0.55];
 /** Guns one can carry. The oldest makes room for a new one. */
 export const SLOTS = 2;
 /** What the gun of a friend does, as a share of the player's. */
-export const MATE = 0.24;
+export let MATE = 0.24;
 export const PIN = { secs: 7, near: 0.7 };
-export const BURN = 2.5;
-export const COPY = 0.4;
-export const BIG = 2.5;
+export let BURN = 2.5;
+export let COPY = 0.4;
+export let BIG = 2.5;
 
 /** The figures of this game. The first four can be played, all of them can join. */
 export const HEROES = ['croc', 'fox', 'duck', 'penguin', 'rabbit', 'lion', 'panda', 'owl'] as const satisfies readonly HeroId[];
@@ -126,7 +126,7 @@ export const UPS: Record<UpId, { of: UpClass; by: number; top: number }> = {
 };
 export const CLASSES: UpClass[] = ['fire', 'team', 'dodge'];
 /** How much more a critical hit does. */
-export const CRIT = 2.2;
+export let CRIT = 2.2;
 
 /** What lies on the road, and falls from foes now and then. One has to walk over it. */
 export type FindId = 'patch' | 'coffee' | 'copy' | 'ghost' | 'freeze' | 'clear' | 'update';
@@ -140,3 +140,6 @@ export const BOSS = {
   /** Seconds a lane blinks before it is struck, and between two tricks. */
   warn: 1.25, gap: [2.1, 1.5], strike: 30, ball: 13, touch: 40,
 };
+
+/** For a mod, before anything has begun. */
+export function tune(t: { walk?: number; side?: number; health?: number; again?: number; mate?: number; burn?: number; copy?: number; big?: number; crit?: number }): void { WALK = t.walk ?? WALK; SIDE = t.side ?? SIDE; HEALTH = t.health ?? HEALTH; AGAIN = t.again ?? AGAIN; MATE = t.mate ?? MATE; BURN = t.burn ?? BURN; COPY = t.copy ?? COPY; BIG = t.big ?? BIG; CRIT = t.crit ?? CRIT; }

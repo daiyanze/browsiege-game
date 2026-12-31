@@ -186,7 +186,9 @@ function dream(v: View, rng: Rng): Game {
     seed: 0, hands, reds, phase: v.phase, ask: v.me, queue: [], first: v.first, top: v.top && { seat: v.top.seat, cards: v.top.cards }, passes: v.passes, out: [],
     open: v.open, times: v.times, bold: v.bold, called: v.called, played: [...v.played], seen: [v.played.includes(REDS[0]), v.played.includes(REDS[1])], beat: v.beat.map((b) => [...b]), log: [], end: null,
   };
-  return new Game(s);
+  const g = new Game(s);
+  g.trial = true;
+  return g;
 }
 
 /** What a computer player does when it is asked. The same view and seed give the same answer. */
@@ -205,6 +207,7 @@ export function decide(v: View, skill: Skill, seed: number): Act {
     const text = JSON.stringify(start.s);
     few.forEach((m, i) => {
       const g = new Game(JSON.parse(text) as State);
+      g.trial = true;
       g.act(v.me, asAct(m.cards));
       const luck = new Rng(seed + d);
       for (let n = 0; n < 300 && !g.s.end; n++) {

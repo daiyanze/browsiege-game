@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // The slot machine. Everybody of the list can be played, and four of them are on the reels.
 export default async function makeSlots() {
@@ -14,5 +15,5 @@ export default async function makeSlots() {
     b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/slots/src/main.ts'], outfile: `${out}/slots.js`, plugins: [faces] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/slots/src/main.ts'], outfile: `${out}/slots.js`, plugins: [faces, samples('slots')], ...WHOLE });
 }

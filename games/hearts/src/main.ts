@@ -1,4 +1,7 @@
 // The page around the game: the table, my hand, the pace of the computer players, and the count after every round.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:hearts';
 import FACES from 'virtual:faces';
 import { cardFace, pip } from '../../../shared/content/cards';
 import { layCarpet } from '../../../shared/content/carpet';
@@ -16,6 +19,7 @@ import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table } from './online';
 import { TONGUES, WORDS, type Lang } from './words';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -341,7 +345,7 @@ function command(dt: number): void {
 const loop = new Loop((dt) => { command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
-function show(id: 'title' | 'game'): void { bar = false; for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; $('resume').hidden = !saved; }
+function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; $('resume').hidden = !saved; }
 /** Shows a round that has just been dealt, or one that was left. */
 function sit(fresh: boolean): void {
   sound.wake();
@@ -471,6 +475,8 @@ addEventListener('keydown', (e) => {
 talk();
 dress({});
 show('title');
+ruled(mod, Game, RULES);
+mods({ id: 'hearts', samples, mod, party, loop, sound, pauses: false, keys: ['hearts'], set: () => ({ hearts: { lang, level, limit, hero, look } }) });
 loop.start();
 // For the tests and the film.
 Object.assign(window, { hearts: {

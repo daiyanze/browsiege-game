@@ -1,0 +1,15 @@
+{
+  "api": 1,
+  "id": "storm",
+  "version": "1.0.0",
+  "name": { "zh": "快炮海战", "en": "Rapid fire", "fr": "Tir rapide", "de": "Schnellfeuer", "pt": "Fogo rápido" },
+  "about": { "zh": "所有船都更快，装填时间减半，一局 6 分钟", "en": "All ships are faster and load in half the time, six minutes a battle", "fr": "Tous les navires sont plus rapides et rechargent deux fois plus vite, six minutes par bataille", "de": "Alle Schiffe sind schneller und laden doppelt so schnell, sechs Minuten je Schlacht", "pt": "Todos os navios são mais rápidos e recarregam na metade do tempo, seis minutos por batalha" },
+  "time": 360,
+  "ring": { "secs": 60 },
+  "ships": {
+    "dd": { "knots": 46, "guns": { "reload": 1.8 }, "tubes": { "reload": 30 } },
+    "ca": { "knots": 42, "guns": { "reload": 4.5, "turn": 0.5 }, "tubes": { "reload": 35 } },
+    "bb": { "knots": 36, "guns": { "reload": 11, "turn": 0.26 } },
+    "cv": { "knots": 38 }
+  }
+}

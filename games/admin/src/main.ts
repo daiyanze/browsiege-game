@@ -1,4 +1,7 @@
 // The page around the card game: the table for three, the bidding, my hand, the pace of the computer players and the end.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:admin';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';
@@ -16,6 +19,7 @@ import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table } from './online';
 import { TONGUES, WORDS, type Lang } from './words';
 import * as value from './coins';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -419,6 +423,8 @@ addEventListener('keydown', (e) => {
 talk();
 dress({});
 show('title');
+ruled(mod, Game, RULES);
+mods({ id: 'admin', samples, mod, party, loop, sound, keys: ['admin'], set: () => ({ admin: { lang, level, hero, look } }) });
 loop.start();
 // For the tests and the film.
 Object.assign(window, { admin: { scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get paused() { return paused; },

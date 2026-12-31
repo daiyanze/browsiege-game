@@ -27,10 +27,14 @@ export interface PageOptions {
   set?(): Record<string, object | string>;
   sound?: { muted: boolean };
   mute?(): void;
+  /** Which element is the title, if it is not `#title`. */
+  title?: string;
   /** Puts the button into the title. Left out, it goes before the way to the hall. */
   put?(button: HTMLButtonElement): void;
-  /** Where the title says what the game is. With a mod it says what the mod is. */
+  /** Where the title says what the game is. With a mod it says what the mod is; without such a line there is one more under the name. */
   intro?: string;
+  /** False for a game that cannot be paused, so that nobody around the page tries to. */
+  pauses?: boolean;
   /** Answers what the game in the frame asks for with `need`: it can load nothing itself. */
   need?(what: string): Promise<unknown>;
 }
@@ -56,25 +60,37 @@ const LOOK = `#mods,#modbox{position:fixed;inset:0;color:#fff;font:500 16px/1.4 
 #modoops{position:absolute;left:50%;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top));margin:0;padding:8px 14px;max-width:min(560px,94%);border-radius:10px;background:#7a0f3b;font-size:14px;font-weight:600;overflow-wrap:anywhere;pointer-events:none}`;
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, id = '', ...inside: (Node | string)[]): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (id) e.id = id; e.append(...inside); return e; };
 
+/** A button that is already down when a gamepad is first seen here, was for the page that opened the frame: until it is let go nothing gets clicked by it. */
+function letGo(): void {
+  let held = true;
+  const down = () => { const all = [...(navigator.getGamepads?.() ?? [])].filter((p) => p); return all.length ? all.some((p) => p!.buttons.some((b) => b.pressed)) : null; };
+  const look = () => { if (down() === false) held = false; else requestAnimationFrame(look); };
+  look();
+  addEventListener('click', (e) => { if (held && !e.isTrusted && down()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
+
 /** The button for the title. In the frame it leaves the mod, and where there are no mods it is never seen. */
 export function mods(o: PageOptions): ModPage | null {
   const button = make('button', 'modgo');
   button.type = 'button';
   button.className = 'plain';
-  const hall = document.querySelector<HTMLElement>('#title .hall');
-  if (o.put) o.put(button); else if (hall) hall.before(button); else document.getElementById('title')!.append(button);
+  const title = document.querySelector<HTMLElement>(o.title ?? '#title')!, hall = title.querySelector<HTMLElement>('.hall');
+  if (o.put) o.put(button); else if (hall) hall.before(button); else title.append(button);
   const label = () => { const t = words(); button.textContent = door ? t.leave : t.mods; };
   label();
   // Some games change their language while they are open.
   new MutationObserver(label).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   if (door) {
     button.addEventListener('click', () => say({ do: 'leave' }));
-    const lang = document.documentElement.lang, line = document.querySelector<HTMLElement>(o.intro ?? '#title [data-t=intro], #title [data-t=lead], #title .lead');
-    if (o.mod && line) {
+    const lang = document.documentElement.lang, line = title.querySelector<HTMLElement>(o.intro ?? '[data-t=intro], [data-t=lead], .lead');
+    if (o.mod) {
+      const about = line ?? make('p'), head = title.querySelector('h1, h2');
+      if (!line) if (head) head.after(about); else button.before(about);
       // No longer a text of the game, which writes its own again whenever the language changes.
-      delete line.dataset.t;
-      line.textContent = `${textIn(o.mod.name, lang)}${o.mod.about ? `${words().colon}${textIn(o.mod.about, lang)}` : ''}`;
+      delete about.dataset.t;
+      about.textContent = `${textIn(o.mod.name, lang)}${o.mod.about ? `${words().colon}${textIn(o.mod.about, lang)}` : ''}`;
     }
+    letGo();
     if (door.data.muted && o.sound && !o.sound.muted) { if (o.mute) o.mute(); else o.sound.muted = true; }
     return null;
   }
@@ -273,7 +289,7 @@ export class ModPage {
     const e = this.now;
     if (!e || !m || typeof m !== 'object') return;
     if (m.do === 'bad' || m.do === 'leave') this.stop();
-    else if (m.do === 'playing') document.body.classList.toggle('playing', m.on === true);
+    else if (m.do === 'playing') document.body.classList.toggle('playing', m.on === true && this.o.pauses !== false);
     else if (m.do === 'up') {
       this.up = true;
       if (e.own && typeof m.name === 'string') this.store(this.stored().map((s) => (s.name === e.file.name ? { ...s, title: m.name.slice(0, 40) } : s)));

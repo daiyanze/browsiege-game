@@ -1,4 +1,7 @@
 // The page around the patiences: the list, the table, how cards are moved, hints, the warning and what is kept.
+import { mod } from './mod';
+import { mods } from '../../../shared/mods';
+import samples from 'mods:patience';
 import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress } from '../../../shared/engine';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, pip } from '../../../shared/content/cards';
@@ -13,6 +16,7 @@ import { Search } from './solve';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
+import { watching } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const SIGNS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -63,6 +67,9 @@ let time = 0;
 let over = false;
 const now = () => states[states.length - 1];
 const kinds = () => game.kinds(mode);
+/** Those that lie where they have to go in the end. */
+const put = () => { const s = now(); return kinds().reduce((n, k, p) => n + (k === 'home' || k === 'gone' ? s.p[p].length : 0), 0); };
+const seen = watching(mod, { get id() { return game.id; }, get mode() { return mode; }, get steps() { return steps.length; }, get secs() { return Math.floor(time); }, get home() { return put(); } });
 const save = () => {
   if (no && !race) book().play = over ? null : { no, mode, daily, auto0, steps, time: Math.round(time) };
   keep('patience', { lang, auto, warn, muted: sound.muted, last: game.id, games: books });
@@ -129,6 +136,7 @@ function lay(n: number, m: number, d = ''): void {
   build();
   dealt();
   save();
+  seen.start();
 }
 /** Goes to another game, to where it was left. */
 function choose(g: Rules): void {
@@ -240,8 +248,12 @@ function move(m: Move): boolean {
   const moved = at1.map(([c]) => c);
   const u = first;
   for (const f of play(t, one)) { const c = up(end(u.p[f[0]])); game.run(u, f, mode); later.push(c); moved.push(c); }
+  const had = put();
   steps.push(one); states.push(t);
   can.push(undefined);
+  seen.tell(press1 ? 'stock' : 'move');
+  if (put() > had) seen.tell('home', put() - had);
+  if (game.won(t)) seen.tell('won');
   race?.tell(far(game, t, states[0], mode), game.won(t));
   asked = false;
   carry = null;
@@ -812,6 +824,7 @@ const loop = new Loop((dt) => {
   if (hush > 0 && (hush -= dt) <= 0) say();
   think();
 });
+mods({ id: 'patience', samples, mod, party, loop, sound, keys: ['patience'], set: () => ({ patience: { lang, auto, warn } }), title: '#list' });
 loop.start();
 // For the tests.
 Object.assign(window, { patience: { begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });

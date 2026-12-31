@@ -1,4 +1,7 @@
 // The page of "占线": keyboard, mouse, panels, and the clock that drives the rules.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:busyline';
 import sheetUrl from 'virtual:folk';
 import { Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST } from '../../escape/src/heroes';
@@ -17,6 +20,7 @@ import { Look, View } from './view';
 import { LANG, SIGNS, T, forPad, gun as wordsOf, plain, withCars } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { ON } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -1185,6 +1189,8 @@ sheet.onload = () => {
   resize();
   addEventListener('resize', resize);
   setLook('eyes');
+  ruled(mod, Sim, ON);
+  mods({ id: 'busyline', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['busyline'], set: () => ({ busyline: chosen }), title: '#start', intro: '#intro' });
   loop.start();
 };
 setTouch(touch);
