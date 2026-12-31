@@ -10,9 +10,9 @@ export interface Ball {
   /** Spin around the axes along the table, across it and upright. */
   wx: number; wy: number; wz: number;
 }
-export interface Shot { /** Radians, 0 is along the table. */ angle: number; /** 0 to 1. */ force: number; /** Where the ball is struck, -1 to 1: right and up. */ side: number; high: number }
+export interface Shot { /** Radians, 0 is along the table. */ angle: number; /** 0 to 1. */ force: number; /** Where the ball is struck, -1 to 1: right and up. */ side: number; high: number; /** How far the back of the cue is raised, in radians. None is level. */ lift?: number }
 export type Knock =
-  | { e: 'hit'; t: number; a: number; b: number; v: number; x: number }
+  | { e: 'hit'; t: number; a: number; b: number; v: number; x: number; y: number }
   | { e: 'rail'; t: number; a: number; v: number }
   | { e: 'pot'; t: number; a: number; hole: number; v: number };
 
@@ -39,13 +39,17 @@ export class Physics {
   constructor(readonly table: Table, public balls: Ball[]) {}
 
   shoot(b: Ball, s: Shot): void {
-    const v = speedAt(this.table, s.force), c = Math.cos(s.angle), n = Math.sin(s.angle), k = (2.5 * v) / this.table.r;
+    const hard = speedAt(this.table, s.force), c = Math.cos(s.angle), n = Math.sin(s.angle), k = (2.5 * hard) / this.table.r;
+    // A raised cue pushes partly down into the table, which the table takes, so the ball leaves slower with the same spin.
+    const lift = s.lift ?? 0, flat = Math.cos(lift), down = Math.sin(lift), v = hard * flat;
     // No further out than the tip can go.
     const far = Math.max(1, Math.hypot(s.side, s.high)), side = (s.side / far) * TIP, high = (s.high / far) * TIP;
     b.vx = v * c; b.vy = v * n;
     b.wx = -n * k * high; b.wy = c * k * high;
     // Struck on its right it turns against the clock, seen from above, with y to the right of x.
-    b.wz = -side * k;
+    b.wz = -side * k * flat;
+    // Struck from above and beside its middle it also rolls sideways, and the cloth bends its way to that side.
+    b.wx -= side * k * down * c; b.wy -= side * k * down * n;
     this.t = 0;
     this.knocks = [];
     this.crossed.clear();
@@ -152,7 +156,7 @@ export class Physics {
   private clash(a: Ball, b: Ball): void {
     const r = this.table.r, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-9, nx = dx / d, ny = dy / d;
     const v = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-    this.knocks.push({ e: 'hit', t: this.t, a: a.id, b: b.id, v, x: a.x });
+    this.knocks.push({ e: 'hit', t: this.t, a: a.id, b: b.id, v, x: a.x, y: a.y });
     const j = ((1 + BOUNCE) / 2) * v;
     a.vx -= j * nx; a.vy -= j * ny; b.vx += j * nx; b.vy += j * ny;
     this.rub(a, b, nx, ny, j);
@@ -197,7 +201,7 @@ export class Physics {
         const nx = dx / far, ny = dy / far, v = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
         if (deep <= 0) { if (v > 0.001 && deep > -TOUCH) busy = true; continue; }
         busy = true;
-        if (!met.has(i * 32 + k)) { met.add(i * 32 + k); this.knocks.push({ e: 'hit', t: this.t + t, a: a.id, b: b.id, v: Math.max(0, v), x: a.x }); }
+        if (!met.has(i * 32 + k)) { met.add(i * 32 + k); this.knocks.push({ e: 'hit', t: this.t + t, a: a.id, b: b.id, v: Math.max(0, v), x: a.x, y: a.y }); }
         const j = Math.max(0, HARD * deep * Math.sqrt(deep) * (1 + 0.015 * v) * TINY);
         a.vx -= j * nx; a.vy -= j * ny; b.vx += j * nx; b.vy += j * ny;
         this.rub(a, b, nx, ny, j);
