@@ -1,6 +1,6 @@
 // Pictures of the guns that come from the shooter "拆包", drawn like those of the popup tide:
 // rectangles on a small grid, pointing right. The dark outline comes by itself.
-import { rectPic, type Rect } from '../../../shared/content/arms';
+import { rectPic, type Rect } from './arms';
 
 const DARK = '#3b4358', STEEL = '#8a93a6', PALE = '#c9d2e6', WHITE = '#ffffff', PAPER = '#eef2ff', SHADE = '#aab3c5', BLUE = '#3f7be0', DEEP = '#2f5fb0', CYAN = '#3df5ff', RED = '#d43c2c', ROSE = '#ff9a9a', LIME = '#5dff8f', GOLD = '#ffe14d', ORANGE = '#ff9a3d', PEACH = '#ffc48a', WOOD = '#b5793f';
 

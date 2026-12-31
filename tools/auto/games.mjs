@@ -232,11 +232,14 @@ export const GAMES = [
   },
   {
     id: 'slide', name: '滑动验证', coins: 'all',
-    jobs: (long) => ['normal', 'easy', 'hard', 'ways', ...(long ? ['ups'] : [])].map((k) => ({ key: k, script: 'games/slide/tools/balance', n: long ? 96 : 24, lot: 12, args: (n) => [n, k] })),
+    jobs: (long) => ['normal', 'easy', 'hard', 'ways', 'arms', ...(long ? ['ups'] : [])].map((k) => ({ key: k, script: 'games/slide/tools/balance', n: long ? 96 : 24, lot: 12, args: (n) => [n, k] })),
     judge(r, c) {
       const cell = (k) => { for (const q of Object.values(r)) if (q?.cells?.[k]) return q.cells[k]; return null; };
       for (const [k, name, want] of [['normal average', '普通难度，普通玩家通关', [0.2, 0.75]], ['normal good', '普通难度，熟练玩家通关', [0.55, 0.98]], ['easy average', '轻松难度，普通玩家通关', [0.6, 1]], ['hard average', '困难难度，普通玩家通关', [0.02, 0.5]]]) { const q = cell(k); if (q) c.rate(name, q.won, q.n, want); }
       for (const [k, name] of [['still', '站着不动通关'], ['left', '只走左边通关'], ['middle', '只走中间通关'], ['right', '只走右边通关']]) { const q = cell(k); if (q) c.rate(name, q.won, q.n, [0, 0.2]); }
+      // One gun alone from start to end: none may be hopeless, none may win by itself.
+      const guns = Object.entries(r.arms?.arms ?? {}).sort((a, b) => a[1].won / a[1].n - b[1].won / b[1].n);
+      if (guns.length) for (const [name, [k, q], want] of [['最弱的武器单独用时通关', guns[0], [0.1, 0.8]], ['最强的武器单独用时通关', guns.at(-1), [0.2, 0.95]]]) c.rate(`${name}（${k}）`, q.won, q.n, want);
       const q = cell('normal good'); if (q?.won) c.fact('普通难度通关用时', `${mins(q.wonSecs, q.won)} 分钟`);
     },
   },

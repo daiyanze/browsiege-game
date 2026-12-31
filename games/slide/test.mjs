@@ -13,7 +13,7 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 
 if (part('rules')) {
   const res = await build({ stdin: { contents: "export * from './games/slide/src/sim';export * from './games/slide/src/bot';export * from './games/slide/src/data';export * from './games/slide/src/coins'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bot, GOOD, idle, made, FOES, PART, PARTS, HEALTH, BOSS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const { Sim, Bot, GOOD, idle, made, FOES, PART, PARTS, HEALTH, BOSS, ARMS, GUNS, GUN_TOP, UPS, FINDS, OWN, LEVEL, need, HEROES } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   const run = (sim, n, i = {}) => { const all = []; while (n-- > 0) { sim.step({ ...idle(), ...i }); all.push(...sim.events); } return all; };
   /** An empty road. */
   const bare = (hero = 'croc') => { const sim = new Sim(3, hero); sim.s.things = []; return sim; };
@@ -32,8 +32,53 @@ if (part('rules')) {
   {
     const sim = bare(); sim.s.things.push({ is: 'card', y: 12, x: 0, hero: 'fox', hp: 5, max: 5, hit: 0, done: false });
     check('a card that is shot open brings a friend', run(sim, 180).some((e) => e.e === 'joined') && sim.has('fox') && sim.s.team.length === 2);
-    const p = bare(); p.s.things.push({ is: 'wall', y: 12, x: 0, gun: 'rocket', hp: 8, max: 8, hit: 0, done: false }); run(p, 180);
-    check('a wall that is shot open gives its gun', p.s.gun === 'rocket' && p.s.guns === 2);
+    const p = bare(); p.s.things.push({ is: 'wall', y: 12, x: 0, gun: 'rocket', hp: 8, max: 8, hit: 0, done: false }); run(p, 240);
+    check('a wall that is shot open gives its gun', p.s.arms.at(-1).gun === 'rocket' && p.s.arms.length === 2 && p.s.arms[0].gun === 'spread');
+  }
+  {
+    // Every gun hits what comes, and each does it in its own way.
+    const at = (n, more = {}) => ({ id: 900 + n, kind: 'cookie', x: 0, y: 13 + n * 1.5, ox: 0, oy: 13, hp: 900, max: 900, ice: 0, hit: 0, ...more });
+    const armed = (gun, foes = [at(0), at(1, { x: 3 }), at(2, { x: -3 })], lv = 1) => { const sim = bare(); sim.s.arms = [{ gun, lv, cd: 0, n: 0 }]; sim.s.foes = foes; sim.s.safe = 99; return sim; };
+    const hurt = (sim) => sim.s.foes.map((f) => f.max - f.hp), idleGuns = ARMS.filter((g) => { const sim = armed(g); run(sim, 130, { to: 0 }); return !(Math.max(...hurt(sim)) > 2); });
+    check('all 17 guns hit', ARMS.length === 17 && !idleGuns.length, idleGuns.join());
+    const ways = ARMS.map((g) => JSON.stringify({ ...GUNS[g], dmg: 0, rate: 0, speed: 0, range: 0 }) + (GUNS[g].speed > 40)); check('no two of them do the same', new Set(ways).size === 17);
+    const one = (g, n, test) => { const sim = armed(g); let ok = false; for (let i = 0; i < n && !ok; i++) { sim.step({ ...idle(), to: 0 }); ok = test(sim.s, sim); } return ok; };
+    check('the dart comes home', one('dart', 200, (s) => s.shots.some((q) => q.now === 'home')));
+    check('the mail splits', one('massMail', 200, (s) => s.shots.some((q) => q.now === 'part')));
+    check('the pin lies in wait', one('pinMine', 200, (s) => s.shots.some((q) => q.now === 'lies')));
+    check('the wave gets wider', one('wifiRouter', 60, (s) => s.shots.some((q) => q.r > GUNS.wifiRouter.r * 2)));
+    check('lag slows, the firewall burns', one('lagGun', 90, (s) => s.foes.some((f) => f.slow > 0)) && one('firewall', 90, (s) => s.foes.some((f) => f.burn > 0)));
+    check('the beam is there at once, and shown', one('loadBeam', 3, (s) => s.beams.length && s.foes[0].hp < s.foes[0].max));
+    const crawl = armed('webCrawler', [at(0, { x: 4 })]); run(crawl, 130, { to: 0 }); check('the crawler finds its way', hurt(crawl)[0] > 0);
+    const saw = armed('scrollSaw', []); let wide = 0; for (let i = 0; i < 200; i++) { run(saw, 1, { to: 0 }); wide = Math.max(wide, ...saw.s.shots.map((q) => Math.abs(q.x))); } check('the saw stays on the road', wide > 4 && wide <= 6, wide.toFixed(1));
+    const sum = (lv) => { const sim = armed('pistol', [at(0)], lv); run(sim, 120, { to: 0 }); return hurt(sim)[0]; }; check('a gun of a higher level hits harder', sum(5) > sum(1) * 1.8);
+  }
+  {
+    // A third gun makes the oldest go, the same one again rises.
+    const wall = (sim, gun) => { sim.s.things = [{ is: 'wall', y: sim.s.at + 6, x: sim.s.x, gun, hp: 0.1, max: 8, hit: 0, done: false }]; run(sim, 60); return sim.s.arms.map((a) => a.gun).join(); };
+    const sim = bare(), two = wall(sim, 'rocket'), three = wall(sim, 'lagGun'), lv = sim.s.arms.at(-1).lv, same = wall(sim, 'lagGun');
+    check('two guns are carried, the oldest makes room', two === 'spread,rocket' && three === 'rocket,lagGun' && same === three && sim.s.arms.at(-1).lv > lv, `${two} ${three} ${same}`);
+    const dock = bare(); dock.s.ups.dockStation = 1; wall(dock, 'rocket'); check('the docking station holds a third', wall(dock, 'lagGun') === 'spread,rocket,lagGun');
+  }
+  {
+    // Animals: the player's rises by what is shot, a friend by being freed again.
+    const sim = bare(); sim.s.xp = need(1) - 0.5; sim.s.foes = [{ id: 9, kind: 'popup', x: 0, y: 4, ox: 0, oy: 4, hp: 0.1, max: 1, ice: 0, hit: 0 }];
+    check('the hero levels up', run(sim, 60).some((e) => e.e === 'level' && e.hero === 'croc') && sim.s.team[0].lv === 2);
+    const card = () => { sim.s.things = [{ is: 'card', y: sim.s.at + 6, x: sim.s.x, hero: 'fox', hp: 0.1, max: 5, hit: 0, done: false }]; return run(sim, 60); };
+    card(); const again = card(); check('the same friend again levels up', again.some((e) => e.e === 'level' && e.hero === 'fox') && sim.s.team.length === 2 && sim.mate('fox').lv === 2);
+    for (let i = 0; i < 8; i++) card(); check('up to the highest', sim.mate('fox').lv === LEVEL.top); check('everybody has a gun of their own', new Set(HEROES.map((h) => OWN[h])).size === 8);
+    sim.s.things = [{ is: 'card', y: sim.s.at + 6, x: sim.s.x, hero: null, hp: 0.1, max: 5, hit: 0, done: false }]; const got = run(sim, 60); check('a download holds a gun or an item', got.some((e) => e.e === 'armed' || e.e === 'up'));
+  }
+  {
+    // Everything on the road and every item does something.
+    const take = (kind) => { const sim = bare(); sim.s.hp = 50; sim.s.foes = [{ id: 9, kind: 'popup', x: 5, y: 9, ox: 5, oy: 9, hp: 9, max: 9, ice: 0, hit: 0 }]; sim.s.finds = [{ id: 8, kind, x: 0, y: sim.s.at + 0.5 }]; run(sim, 12); return sim.s; };
+    const did = { patch: (s) => s.hp > 70, coffee: (s) => s.coffee > 5, copy: (s) => s.copy > 5, ghost: (s) => s.safe > 3, freeze: (s) => s.foes[0].ice > 2, clear: (s) => !s.foes.length, update: (s) => s.team[0].lv === 2 }, dull = Object.keys(FINDS).filter((k) => !did[k](take(k)));
+    check('all 7 things on the road work', Object.keys(FINDS).length === 7 && !dull.length, dull.join());
+    const used = (u) => { const a = new Sim(4), b = new Sim(4), p = new Bot(GOOD, 4), q = new Bot(GOOD, 4); a.s.ups[u] = UPS[u].top; if (u === 'backupDisk') a.s.hp = b.s.hp = 1; if (u === 'saleCode') { a.s.ups = {}; a.gain('saleCode'); } if (u === 'hotKey') for (const s of [a, b]) s.s.team.push({ ...s.s.team[0], hero: 'fox', x: 1 }); if (u === 'deskLink') for (const s of [a, b]) s.s.team.push({ ...s.s.team[0], hero: 'duck', x: 1 });
+      for (let i = 0; i < 2400; i++) { for (const [s, h] of [[a, p], [b, q]]) { if (s.s.phase === 'pick') s.s.phase = 'run'; if (u !== 'backupDisk') s.s.hp = Math.max(20, s.s.hp); s.step(h.think(s)); } } const strip = (s) => JSON.stringify({ ...s, ups: 0, offer: 0 }); return strip(a.s) !== strip(b.s); };
+    const bar = (ups) => { const sim = bare(); sim.s.ups = ups; sim.s.things = [{ is: 'bar', y: 1, from: -6, to: 6, done: false }]; return [run(sim, 40), sim.s.hp]; };
+    check('the sandbox softens obstacles, incognito dodges', bar({ sandBox: 2 })[1] > bar({})[1] && bar({ dodge: 10 })[0].some((e) => e.e === 'dodge') && bar({ dodge: 10 })[1] === HEALTH);
+    const idleUps = Object.keys(UPS).filter((u) => !['dockStation', 'sandBox', 'dodge'].includes(u) && !used(u)); check('every item changes the round', Object.keys(UPS).length === 26 && !idleUps.length, idleUps.join());
   }
   {
     const shots = (gate) => { const sim = bare(); if (gate) sim.s.things.push({ is: 'gate', id: 99, y: 8, x: 0, t: 0, done: false }); let most = 0; for (let i = 0; i < 60; i++) { run(sim, 1); most = Math.max(most, sim.s.shots.length); } return most; };
@@ -66,7 +111,7 @@ if (part('rules')) {
     run(sim, 1, { pick: 0 }); check('one of them is taken', sim.s.phase === 'run' && sim.s.ups[second[0]] === 1 && sim.s.part === 1);
   }
   {
-    const boss = (off) => { const sim = bare(); sim.s.part = PARTS - 1; sim.s.at = sim.s.was = PART * PARTS - 0.05; run(sim, 3); run(sim, 1, { pick: 0 }); sim.s.ups = {}; run(sim, 120); const b = sim.s.boss, hp = b.hp; for (let i = 0; i < 100; i++) sim.step({ ...idle(), to: b.x + b.slot + (b.slot > 0 ? -off : off) }); return [sim, hp - b.hp]; };
+    const boss = (off) => { const sim = bare(); sim.s.arms[0].gun = 'pistol'; sim.s.part = PARTS - 1; sim.s.at = sim.s.was = PART * PARTS - 0.05; run(sim, 3); run(sim, 1, { pick: 0 }); sim.s.ups = {}; run(sim, 120); const b = sim.s.boss, hp = b.hp; for (let i = 0; i < 100; i++) sim.step({ ...idle(), to: b.x + b.slot + (b.slot > 0 ? -off : off) }); return [sim, hp - b.hp]; };
     const [sim, best] = boss(0), [, other] = boss(2.6);
     check('the knob of the boss is where it hurts', best > other * 1.6 && other > 0, `${best.toFixed(0)} against ${other.toFixed(0)}`);
     sim.s.boss.hp = 0.5; sim.s.hp = HEALTH; run(sim, 120, { to: sim.s.boss.x });
@@ -104,7 +149,7 @@ if (part('keys')) {
   await page.keyboard.press('Escape'); const t = await page.evaluate(() => slide.sim.s.tick); await page.waitForTimeout(150);
   check('Escape stops the clock', await page.evaluate((k) => slide.mode === 'paused' && slide.sim.s.tick === k, t));
   await page.keyboard.press('Enter'); check('Enter goes on', (await phase(page)).startsWith('play'));
-  await page.evaluate(() => { const s = slide.sim.s; s.foes = Array.from({ length: 30 }, (_, i) => ({ id: 900 + i, kind: 'popup', x: s.x, y: s.at + 6 + i * 0.3, ox: s.x, oy: s.at + 6, hp: 0.1, max: 1, ice: 0, hit: 0 })); s.safe = 9; s.rng = 7; });
+  await page.evaluate(() => { const s = slide.sim.s; s.foes = Array.from({ length: 30 }, (_, i) => ({ id: 900 + i, kind: i % 6 ? 'popup' : 'unread', x: s.x, y: s.at + 6 + i * 0.3, ox: s.x, oy: s.at + 6, hp: 0.1, max: 1, ice: 0, hit: 0 })); s.safe = 9; });
   const had = await page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n);
   await page.waitForFunction(() => slide.sim.s.coins > 0, null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(80);
@@ -153,7 +198,7 @@ if (part('pad')) {
 }
 if (part('words')) {
   const html = readFileSync('dist/slide/index.html', 'utf8');
-  const tight = (page) => page.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]),.panel:not([hidden]) :is(button,a,h1,h2),#slider b,#state,#goal')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 1 && !e.matches('#slider b,#goal') || (e.matches('.panel') && e.scrollHeight > e.clientHeight + 1)); }).map((e) => e.id || e.textContent));
+  const tight = (page) => page.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]),.panel:not([hidden]) :is(button,a,h1,h2),#slider b,#state,#gun,.bag,#goal')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 1 && !e.matches('#slider b,#goal,.bag') || (e.matches('.panel') && e.scrollHeight > e.clientHeight + 1)); }).map((e) => e.id || e.textContent));
   await Promise.all(['zh', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
     const file = resolve(`dist/slide/words-${lang}.html`), bad = [];
     writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
@@ -162,7 +207,11 @@ if (part('words')) {
       await look('title'); if (await page.getAttribute('#title a.hall', 'href') !== 'games.html') bad.push('no way back');
       await page.evaluate(() => { document.querySelector('#start').click(); slide.sim.s.things = []; }); await page.waitForTimeout(150); await look('play');
       await page.evaluate(() => document.querySelector('#pause').click()); await look('paused'); await page.evaluate(() => document.querySelector('#on').click());
-      await toPick(page); await look('pick'); await page.evaluate(() => document.querySelector('#ups button').click()); await page.waitForFunction(() => slide.mode === 'play');
+      await toPick(page); await look('pick');
+      // All items, three at a time, then all guns in the pause.
+      for (let i = 0; i < 9; i++) { const n = await page.evaluate((i) => { const all = Object.keys(slide.words.ups), three = [0, 1, 2].map((k) => all[(i * 3 + k) % all.length]); slide.sim.draw = () => three; slide.sim.s.redraws = 1; document.querySelector('#redraw').disabled = false; document.querySelector('#redraw').click(); return three[0]; }, i); await page.waitForFunction((n) => document.querySelector('#ups button').dataset.up === n, n); await page.waitForTimeout(60); await look(`pick ${n}`); }
+      await page.waitForTimeout(400); await page.evaluate(() => document.querySelector('#ups button').click()); await page.waitForFunction(() => slide.mode === 'play');
+      for (let i = 0; i < 17; i += 3) { await page.evaluate((i) => { const all = Object.keys(slide.words.guns); slide.sim.s.arms = [0, 1, 2].map((k) => ({ gun: all[(i + k) % 17], lv: 5, cd: 9, n: 0 })); document.querySelector('#pause').click(); }, i); await look(`guns ${i}`); await page.evaluate(() => document.querySelector('#on').click()); }
       await page.evaluate(() => { const s = slide.sim.s; for (const hero of ['fox', 'duck', 'penguin', 'rabbit', 'lion', 'panda', 'owl']) s.team.push({ ...s.team[0], hero }); s.hp = 90; }); await page.waitForTimeout(150); await look('team');
       await toEnd(page); await look('done');
       if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(await page.evaluate(() => document.body.textContent))) bad.push('Chinese left over');

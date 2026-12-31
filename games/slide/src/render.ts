@@ -1,10 +1,9 @@
 // Draws a round on one flat canvas, seen from above at a slant and without perspective, as 撤离 404 does. It knows the rules only by looking at them.
 // To cost little, the road with its houses is one picture that only moves, and every figure is a picture already in the size and colour it is shown in.
 import { FONT, fillWindow } from '../../../shared/engine';
-import { armPic } from '../../../shared/content/arms';
-import { DOT, HAZE, INK, ROAD, SHEET, barArt, bossArt, canvas, cardArt, filmArt, foeArt, folk, gateArt, roadArt, wallArt, type Figure } from './art';
-import { AHEAD, BAR, BOSS, CARD, FILM, FOES, FOUND, GATE, HALF, HEROES, WALL, type FoeKind, type GunId, type Hero } from './data';
-import type { Ev, Sim } from './sim';
+import { DOT, HAZE, INK, ROAD, SHEET, barArt, bossArt, canvas, cardArt, filmArt, findArt, foeArt, folk, gateArt, gunPic, letterArt, roadArt, shotArt, tier, wallArt, type Figure } from './art';
+import { AHEAD, ARMS, BAR, BOSS, CARD, FILM, FINDS, FOES, GATE, GUNS, HALF, HEROES, OWN, WALL, type FindId, type FoeKind, type GunId, type Hero } from './data';
+import type { Shot, Sim } from './sim';
 import { T, heroName } from './words';
 
 interface Bit { x: number; y: number; up: number; vx: number; vy: number; vu: number; t: number; size: number; color: string }
@@ -18,8 +17,6 @@ const CHUNK = 26;
 const TALL = 0.92;
 /** Spare pixels of the road on both sides, for when the picture shakes. */
 const SPARE = 16;
-const SHOT: Record<GunId, [color: string, wide: number, long: number]> = { pistol: ['#ffe14d', 0.11, 0.75], spread: ['#ffb04d', 0.12, 0.45], dart: ['#ff6b8a', 0.15, 0.85], loadBeam: ['#5df0ff', 0.13, 1.3], rocket: ['#ff7a3d', 0.28, 0.85] };
-const GATED = '#7fe6ff';
 const DEAD: Record<FoeKind, string[]> = { popup: ['#3f7be0', '#eef2ff'], crumb: ['#a8672c', '#f0c98a'], cookie: ['#a8672c', '#f0c98a'], timer: ['#d43c2c', '#ffd9d2'], note: ['#5b6478', '#f7f8fb'], unread: ['#ff3b55', '#ffffff'] };
 const rgb = (c: string): number[] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const mixed = (a: string, b: string, k: number): string => { const q = rgb(b); return rgb(a).map((p, i) => Math.round(p + (q[i] - p) * k)).join(); };
@@ -27,6 +24,8 @@ const mixed = (a: string, b: string, k: number): string => { const q = rgb(b); r
 export class View {
   private g: CanvasRenderingContext2D;
   private pics: Record<string, Figure> = {};
+  /** How many pictures the shots of each gun have. */
+  private frames = {} as Record<GunId, number>;
   /** The same pictures in the size of this window, made when first needed. */
   private sized = new Map<string, HTMLCanvasElement>();
   private ground!: HTMLCanvasElement;
@@ -50,6 +49,8 @@ export class View {
   /** How far the road has come, in whole pixels, so that nothing that stands on it trembles against it. */
   private come = 0;
   private at = 0;
+  /** Where the player is across the road. */
+  private lead = 0;
   /** The last fight is on. */
   private last = false;
   /** No shaking for those who asked their system for less movement. */
@@ -63,12 +64,14 @@ export class View {
     bossArt().forEach((p, i) => { pics[`boss ${i}`] = p; });
     pics.film = filmArt();
     for (const h of [...HEROES, null]) pics[`card ${h}`] = { img: cardArt(sheet, h), w: CARD.w, h: 1.9 };
-    for (const k of FOUND) pics[`wall ${k}`] = { img: wallArt(k), w: WALL.w, h: 2.7 };
+    for (const k of Object.keys(FINDS) as FindId[]) pics[`find ${k}`] = { img: findArt(k), w: 1.35, h: 1.35 };
+    for (const k of ARMS) { const all = shotArt(k); this.frames[k] = all.length; all.forEach((img, i) => { pics[`shot ${k} ${i}`] = { img, w: img.width / DOT, h: img.height / DOT }; }); }
+    { const img = letterArt(); pics.letter = { img, w: img.width / DOT, h: img.height / DOT }; }
     pics.gate = { img: gateArt(), w: GATE.w, h: 2 };
     const bar = barArt();
     pics.bar = { img: bar, w: 4, h: BAR.deep };
     // From behind, a gun points up the road.
-    for (const k of ['pistol', ...FOUND] as GunId[]) { const a = armPic(k).img, [img, g] = canvas(a.height, a.width); g.rotate(-Math.PI / 2); g.drawImage(a, -a.width, 0); pics[`arm ${k}`] = { img, w: a.height / DOT, h: a.width / DOT }; }
+    for (const k of ARMS) { const a = gunPic(k), [img, g] = canvas(a.height, a.width); g.rotate(-Math.PI / 2); g.drawImage(a, -a.width, 0); pics[`arm ${k}`] = { img, w: a.height / DOT, h: a.width / DOT }; }
     const [shade, s] = canvas(64, 32), r = s.createRadialGradient(32, 32, 6, 32, 32, 31);
     r.addColorStop(0, '#0008'); r.addColorStop(1, '#0000');
     s.scale(1, 0.5); s.fillStyle = r; s.fillRect(0, 0, 64, 64);
@@ -138,7 +141,7 @@ export class View {
     const key = `${name}|${size}|${tint}`;
     let c = this.sized.get(key);
     if (c) return c;
-    const p = this.pics[name], w = Math.max(1, Math.round(p.w * size * this.u)), h = Math.max(1, Math.round(p.h * size * (name === 'bar' ? this.v : name === 'shade' ? this.u : this.u * TALL)));
+    const p = (this.pics[name] ??= { img: wallArt(name.slice(5) as GunId), w: WALL.w, h: 2.7 }), w = Math.max(1, Math.round(p.w * size * this.u)), h = Math.max(1, Math.round(p.h * size * (name === 'bar' ? this.v : name === 'shade' ? this.u : this.u * TALL)));
     const [made, g] = canvas(w, h);
     c = made;
     g.imageSmoothingEnabled = w < p.img.width || /^(card|wall|bar|gate)/.test(name);
@@ -168,7 +171,13 @@ export class View {
       else if (e.e === 'hook') this.burst(e.x, e.y, 1, ['#ff8a3d', '#ffffff'], 7);
       else if (e.e === 'ice') this.rings.push({ x: e.x, y: e.y, r: 9, t: 0, color: '#9fe8ff' });
       else if (e.e === 'joined') { this.say(e.x, e.y, 2.6, T.joined(heroName(e.hero)), '#8fd0ff', 1.3); this.burst(e.x, e.y, 1, ['#3f7be0', '#eef2ff'], 22, 1.3); }
-      else if (e.e === 'gun') { this.say(e.x, e.y, 3.2, `${T.guns[e.gun]} · ${T.level(s.guns)}`, '#ffe14d', 1.4); this.burst(e.x, e.y, 1.4, ['#ffd447', '#7a3fc0', '#fff3c4'], 30, 1.6); this.shake = 0.4; }
+      else if (e.e === 'gun') { this.say(e.x, e.y, 3.2, `${T.guns[e.gun][0]} · ${T.level(e.lv)}`, tier(e.lv), 1.4); this.burst(e.x, e.y, 1.4, ['#ffd447', '#7a3fc0', '#fff3c4'], 30, 1.6); this.shake = 0.4; }
+      else if (e.e === 'armed') { this.say(e.x, e.y, 2.6, `${T.guns[e.gun][0]} · ${T.level(e.lv)}`, tier(e.lv), 1.2); this.burst(e.x, e.y, 1, ['#c98a4a', '#e8b674', tier(e.lv)], 18, 1.3); }
+      else if (e.e === 'up') { this.say(e.x, e.y + 1, 2.8, T.ups[e.up][0], '#c4b8ff', 1.2); this.burst(e.x, e.y + 1, 1, ['#c98a4a', '#e8b674', '#c4b8ff'], 14); }
+      else if (e.e === 'find') { this.say(e.x, e.y, 2.2, T.finds[e.kind], '#a8f0e4', 1.15); this.burst(e.x, e.y, 0.8, ['#ffffff', '#a8f0e4'], 12); }
+      else if (e.e === 'level') { this.say(e.x, e.y, 2.5, `${heroName(e.hero)} · ${T.level(e.lv)}`, tier(e.lv), 1.25); this.burst(e.x, e.y, 0.8, [tier(e.lv), '#ffffff'], 20, 1.2); this.rings.push({ x: e.x, y: e.y, r: 2.4, t: 0, color: tier(e.lv) }); }
+      else if (e.e === 'dodge') this.say(me.x, me.y, 2.3, T.dodged, '#8fd0ff');
+      else if (e.e === 'saved') { this.say(me.x, me.y, 2.6, T.saved, '#5dff8f', 1.4); this.rings.push({ x: me.x, y: me.y, r: 5, t: 0, color: '#5dff8f' }); }
       else if (e.e === 'fell') { this.say(e.x, e.y, 2.2, T.fell(heroName(e.hero)), '#ff9a9a', 1.3); this.shake = 0.9; }
       else if (e.e === 'full') this.say(me.x, me.y, 2.3, T.full, '#5dff8f');
       else if (e.e === 'block') this.say(me.x, me.y, 2.3, T.blocked, '#8fd0ff');
@@ -183,6 +192,7 @@ export class View {
     if (!!sim.s.boss !== this.last) this.fit(!!sim.s.boss);
     const { s } = sim, { g, u, v, w, h } = this, all: Standing[] = [], between = (a: number, b: number) => a + (b - a) * mix;
     this.t += dt;
+    this.lead = s.x;
     const at = (this.at = s.was + (s.at - s.was) * (s.phase === 'run' ? mix : 1)), up = (n: number) => Math.round(n * u * TALL);
     this.come = Math.round(at * v);
     this.shake = Math.max(0, this.shake - dt * 2.2);
@@ -206,6 +216,7 @@ export class View {
       if (b.lanes.length && Math.floor(b.t * 9) % 2 === 0) for (const l of b.lanes) lane(l, '#ff2b2b', 0.55);
     }
     if (this.struck.t > 0) { this.struck.t -= dt; for (const l of this.struck.lanes) lane(l, '#ffd9d2', Math.max(0, Math.min(0.8, this.struck.t * 2.4))); }
+    for (const q of s.shots) if (q.now === 'lies') { const k = (this.t * 1.5 + q.x + HALF) % 1; g.globalAlpha = 1 - k; g.strokeStyle = '#a8f0e4'; g.lineWidth = Math.max(1, 0.06 * u); g.beginPath(); g.ellipse(this.px(q.x), this.py(q.y), (0.2 + k * 0.7) * u, (0.2 + k * 0.7) * v, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
     this.rings = this.rings.filter((r) => {
       r.t += dt;
       const k = r.t / 0.35;
@@ -220,15 +231,17 @@ export class View {
       if ((t.is === 'card' || t.is === 'wall') && !t.done) all.push({ y: t.y, draw: () => {
         const wall = t.is === 'wall', c = this.pic(wall ? `wall ${t.gun}` : `card ${t.hero}`, 1, t.hit > 0 ? 'hit' : ''), x = this.px(t.x), left = x - (c.width >> 1), top = y - c.height, deep = Math.round(0.45 * v);
         g.fillStyle = '#0004'; g.fillRect(left + Math.round(0.2 * u), y - deep, c.width, deep + Math.round(0.2 * v));
-        g.fillStyle = wall ? '#fff0a8' : t.hero ? '#7fa9f2' : '#5fd09a'; g.fillRect(left, top - deep, c.width, deep);
+        g.fillStyle = wall ? '#fff0a8' : t.hero ? '#7fa9f2' : '#a98be0'; g.fillRect(left, top - deep, c.width, deep);
         g.drawImage(c, left, top);
         const n = String(Math.max(1, Math.ceil(t.hp)));
         if (wall) { this.text(n, x, top + c.height * 0.325, 0.85 * u, INK); g.fillStyle = '#e8483f'; g.fillRect(Math.round(x - c.width * 0.43), top + Math.round(c.height * 0.45), Math.round(c.width * 0.86 * (t.hp / t.max)), Math.max(2, Math.round(0.13 * u))); }
-        else this.fitted(`${T.follow} ${n}`, n, x + c.width * 0.176, top + c.height * 0.72, 0.62 * u, c.width * 0.53);
+        else this.fitted(`${!t.hero ? '' : sim.has(t.hero) ? T.raise : T.follow} ${n}`.trim(), n, x + c.width * 0.176, top + c.height * 0.72, 0.62 * u, c.width * 0.53);
       } });
       else if (t.is === 'gate' && t.y > at - 0.5) all.push({ y: t.y, draw: () => { this.shade(this.px(t.x), y, GATE.w * 0.8); this.stand(this.pic('gate'), this.px(t.x), y); } });
       else if (t.is === 'film') all.push({ y: t.y, draw: () => { this.shade(this.px(t.x), y, FILM.w * 0.8); this.stand(this.pic('film'), this.px(t.x), y); } });
     }
+    for (const f of s.finds) if (!far(f.y) && f.y > at - 4) all.push({ y: f.y, draw: () => { const x = this.px(f.x), y = this.py(f.y); this.shade(x, y, 1.1); this.stand(this.pic(`find ${f.kind}`), x, y - up(0.25 + Math.sin(this.t * 4 + f.id) * 0.12)); } });
+    for (const q of s.shots) if (q.gun === 'pinMine') all.push({ y: between(q.oy, q.y), draw: () => { const high = q.now === 'lies' ? 0 : Math.max(0, Math.min(1.6, q.left * 0.4)); this.stand(this.pic('shot pinMine 0'), this.px(between(q.ox, q.x)), this.py(between(q.oy, q.y)) - up(high)); } });
     for (const f of s.foes) {
       const y = between(f.oy, f.y);
       if (far(y)) continue;
@@ -236,18 +249,28 @@ export class View {
         const c = this.pic(`${f.kind} ${f.ice > 0 ? 0 : 1 + (Math.floor(this.t * 6 + f.id) % 2)}`, 1, f.hit > 0 ? 'hit' : f.ice > 0 ? 'ice' : ''), x = this.px(between(f.ox, f.x)), gy = this.py(y);
         this.shade(x, gy, c.width / u * 0.75);
         this.stand(c, x, gy - (f.kind === 'note' ? up(0.35 + Math.sin(this.t * 7 + f.id) * 0.12) : 0));
+        if (f.burn && f.burn > 0) this.stand(this.pic(`shot firewall ${Math.floor(this.t * 9 + f.id) % 2}`, 1.2), x, gy - (c.height >> 1));
+        if (f.slow && f.slow > 0) this.stand(this.pic(`shot lagGun ${Math.floor(this.t * 8) % 4}`), x, gy - c.height + Math.round(0.1 * u));
         if (f.kind === 'unread' && f.hp < f.max) { const wide = Math.round(1.8 * u), hy = gy - c.height - Math.round(0.35 * u), t = Math.max(3, Math.round(0.14 * u)); g.fillStyle = INK; g.fillRect(x - (wide >> 1) - 2, hy - 2, wide + 4, t + 4); g.fillStyle = '#ff5a6e'; g.fillRect(x - (wide >> 1), hy, Math.round((wide * f.hp) / f.max), t); }
       } });
     }
     s.team.forEach((m, n) => {
       if (n === 0 && s.phase === 'lost') return;
-      const y = between(m.oy, m.y), size = n ? 0.92 : 1.12;
+      const y = between(m.oy, m.y), size = Math.round((n ? 0.92 : 1.12) * (1 + (m.lv - 1) * 0.045) * 100) / 100;
       all.push({ y, draw: () => {
         const walking = s.phase === 'run' || Math.abs(m.x - m.ox) > 0.01, x = this.px(between(m.ox, m.x)), gy = this.cy + Math.round((at - y) * v), blink = s.safe > 0.05 && Math.floor(this.t * 16) % 2;
+        const ring = (r: number, color: string) => { g.strokeStyle = color; g.lineWidth = Math.max(2, 0.07 * u); g.beginPath(); g.ellipse(x, gy, r * u, r * v, 0, 0, 7); g.stroke(); };
+        // From the second level on there is a ring under the feet in the colour of the level, and the number beside them.
+        if (m.lv > 1) ring(0.72 * size, tier(m.lv));
         this.shade(x, gy, size);
-        this.stand(this.pic(`arm ${n ? 'pistol' : s.gun}`, size), x + Math.round(0.5 * size * u), gy - up(0.42 * size));
+        (n ? [OWN[m.hero]] : s.arms.map((a) => a.gun)).forEach((gun, i) => this.stand(this.pic(`arm ${gun}`, size), x + Math.round((i % 2 ? -0.55 : 0.5) * size * u), gy - up(0.42 * size)));
         this.stand(this.pic(`${m.hero} ${walking ? Math.floor(this.t * 8 + n) % 4 : 0}`, size, blink ? 'hit' : ''), x, gy + up(0.1 * size));
-        if (!n && s.ups.shield && s.shield <= 0) { g.strokeStyle = '#8fd0ff'; g.lineWidth = Math.max(2, 0.07 * u); g.beginPath(); g.ellipse(x, gy, 1.05 * u, 1.05 * v, 0, 0, 7); g.stroke(); }
+        if (m.lv > 1) this.text(String(m.lv), x + 0.62 * size * u, gy + 0.05 * u, 0.5 * u, tier(m.lv), INK);
+        if (n) return;
+        if (s.ups.twoFactor && s.shield <= 0) ring(1.05, '#8fd0ff');
+        if (s.safe > 0.6) ring(1.25, '#c4b8ff');
+        if (s.coffee > 0) ring(1.4, '#ff9a3d');
+        if (s.copy > 0) ring(1.55, '#6f93ff');
       } });
     });
     if (b) {
@@ -266,18 +289,14 @@ export class View {
       for (const q of s.balls) { const y = between(q.oy, q.y); all.push({ y, draw: () => { const x = this.px(between(q.ox, q.x)), gy = this.py(y), r = Math.round(0.36 * u); this.shade(x, gy, 0.7); g.fillStyle = '#8c1f2b'; g.fillRect(x - r, gy - up(0.7) - r, r * 2, r * 2); g.fillStyle = '#ff4d4d'; g.fillRect(x - r + 2, gy - up(0.7) - r + 2, r * 2 - 4, r * 2 - 4); } }); }
     }
     all.sort((p, q) => q.y - p.y);
-    // Shots lie over everything: those of one colour are one stroke.
     for (const a of all) a.draw();
-    for (const gun of Object.keys(SHOT) as GunId[]) for (const gate of [false, true]) {
-      const [color, wide, long] = SHOT[gun];
-      let any = false;
-      for (const q of s.shots) {
-        if (q.gun !== gun || !!q.gate !== gate) continue;
-        if (!any) { any = true; g.beginPath(); }
-        const x = this.cx + between(q.ox, q.x) * u, y = this.py(between(q.oy, q.y)) - up(0.6), l = long * v;
-        g.moveTo(x, y); g.lineTo(x + (q.vx / q.vy) * long * u, y - l);
-      }
-      if (any) { g.strokeStyle = gate ? GATED : color; g.lineWidth = Math.max(2, wide * u); g.stroke(); }
+    this.shots(s.shots, between, up);
+    for (const b of s.beams) {
+      const x = this.px(b.x), y0 = this.cy + Math.round((at - b.y) * v) - up(0.6), y1 = Math.max(-20, this.py(b.to) - up(0.6)), k = (b.mate ? 0.55 : 1) * (1 + b.lv * 0.05) * (0.9 + Math.sin(this.t * 40) * 0.1), cell = Math.max(6, Math.round(0.5 * u));
+      const bar = (wide: number, color: string): number => { const p = Math.max(1, Math.round(wide * k * u)); g.fillStyle = color; g.fillRect(x - (p >> 1), y1, p, y0 - y1); return p; };
+      bar(0.62, '#0d3b2a'); const wide = bar(0.46, '#5dff8f'); bar(0.16, '#eafff0');
+      // The cells of a loading bar run along it.
+      g.fillStyle = '#0d3b2a'; for (let y = y0 - ((this.t * 26 * v) % cell); y > y1; y -= cell) g.fillRect(x - (wide >> 1), Math.round(y), wide, Math.max(1, Math.round(0.07 * u)));
     }
     this.bits = this.bits.filter((q) => {
       q.t -= dt; q.vu -= 16 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.up += q.vu * dt;
@@ -301,6 +320,24 @@ export class View {
       g.globalAlpha = Math.max(0, Math.min(1, (1.5 - l.t) * 3)); this.text(l.text, Math.max(90 * d, Math.min(w - 90 * d, x)), Math.max(120 * d, y), 17 * l.big * d, l.color, INK); g.globalAlpha = 1;
       return l.t < 1.5;
     });
+  }
+  /** Every gun has shots of its own. */
+  private shots(all: Shot[], between: (a: number, b: number) => number, up: (n: number) => number): void {
+    const { g, u, v } = this;
+    for (const q of all) {
+      const { gun } = q, x = this.px(between(q.ox, q.x)), y = this.py(between(q.oy, q.y)) - up(0.6);
+      if (gun === 'pinMine' || y < -2 * u) continue;
+      if (gun === 'wifiRouter') {
+        // Three waves, one inside the other.
+        for (let i = 0; i < 3; i++) { const r = q.r * (1 - i * 0.28); g.globalAlpha = 0.95 - i * 0.25; g.strokeStyle = i ? '#3df5ff' : '#c8fcff'; g.lineWidth = Math.max(2, 0.13 * u); g.beginPath(); g.ellipse(x, y + q.r * 0.5 * v, r * u, r * v, 0, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+        g.globalAlpha = 1;
+        continue;
+      }
+      const frame = gun === 'copyPaste' ? Number(q.x > this.lead) : Math.floor(q.t * (gun === 'dart' ? 12 : 10)) % this.frames[gun];
+      const c = this.pic(gun === 'massMail' && q.now ? 'letter' : `shot ${gun} ${frame}`, Math.round((q.now ? 1 : q.big ? 1.6 : q.r / GUNS[gun].r) * (1 + Math.min(4, q.lv - 1) * 0.05) * 20) / 20);
+      if (gun === 'rocket' && Math.random() < 0.5 && this.bits.length < 200) this.bits.push({ x: q.x, y: q.y - 0.6, up: 0.6, vx: 0, vy: 0, vu: 2, t: 0.3, size: 0.16, color: Math.random() < 0.5 ? '#eef2ff' : '#aab3c5' });
+      g.drawImage(c, x - (c.width >> 1), y - (c.height >> 1));
+    }
   }
   private text(text: string, x: number, y: number, px: number, color: string, edge = ''): void {
     const { g } = this;

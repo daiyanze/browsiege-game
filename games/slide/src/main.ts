@@ -3,9 +3,9 @@ import { Keys, Loop, Menu, Pad, ahead, keep, kept } from '../../../shared/engine
 import { Drops, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
 import team from 'virtual:team';
-import { face } from './art';
+import { face, gunPic, itemPic, tier } from './art';
 import * as value from './coins';
-import { HALF, HEALTH, HZ, LEVELS, PART, PARTS, PLAYED, type Hero, type Level } from './data';
+import { HALF, HZ, LEVELS, OWN, PART, PARTS, PLAYED, UPS, type GunId, type Hero, type Level, type UpId } from './data';
 import { View } from './render';
 import { Sim, idle, type Input } from './sim';
 import { heard, sound } from './sound';
@@ -111,7 +111,7 @@ function go(): void {
   if (back === 'play') (document.activeElement as HTMLElement | null)?.blur(); else $('ups').querySelector('button')?.focus();
   loop.rest();
 }
-function pause(): void { back = mode === 'pick' ? 'pick' : 'play'; show('paused'); $('on').focus(); }
+function pause(): void { back = mode === 'pick' ? 'pick' : 'play'; bag($('bag')); show('paused'); $('on').focus(); }
 function start(): void {
   sound.wake();
   keep('slide', { hero, level });
@@ -121,7 +121,7 @@ function start(): void {
   endIn = 0; choice = -1; helpIn = 7;
   $('help').textContent = '';
   for (const k of Object.keys(shown)) delete shown[k];
-  $('mates').replaceChildren(); mates = '';
+  $('mates').replaceChildren(); mates = arms = '';
   back = 'play';
   go();
 }
@@ -129,14 +129,15 @@ function choose(n: number): void { if (mode === 'pick' && pickIn <= 0 && (n < 3 
 /** The page of upgrades, with what comes next, so that the choice can go by it. */
 function offer(): void {
   const { s } = sim, next = s.part < PARTS ? sim.ahead() : null, first = mode !== 'pick';
-  $('next').textContent = next ? (() => { const friends = next.heroes.map(heroName).join(' · ') || T.friends, gun = T.guns[next.gun]; return next.left ? T.next(friends, gun) : T.next(gun, friends); })() : T.last;
+  $('next').textContent = next ? (() => { const friends = next.heroes.map(heroName).join(' · ') || T.friends, gun = T.guns[next.gun][0]; return next.left ? T.next(friends, gun) : T.next(gun, friends); })() : T.last;
   $('ups').replaceChildren(...s.offer.map((u, n) => {
-    const b = document.createElement('button'), a = document.createElement('b'), d = document.createElement('span'), k = document.createElement('kbd'), have = document.createElement('i');
+    const b = document.createElement('button'), a = document.createElement('b'), d = document.createElement('span'), k = document.createElement('kbd'), have = document.createElement('i'), p = document.createElement('div');
     [a.textContent, d.textContent] = T.ups[u];
     k.textContent = String(n + 1); k.className = 'pc';
-    have.textContent = s.ups[u] ? '●'.repeat(s.ups[u]!) : '';
+    have.textContent = '●'.repeat(s.ups[u] ?? 0) + '○'.repeat(UPS[u].top - (s.ups[u] ?? 0));
     b.dataset.up = u;
-    b.append(k, a, d, have);
+    p.className = 'icon'; p.append(itemPic(u));
+    b.append(k, p, a, d, have);
     b.addEventListener('click', () => choose(n));
     return b;
   }));
@@ -144,15 +145,27 @@ function offer(): void {
   if (first) { pickIn = 0.35; show('pick'); }
   if (pad.active || !touch) $('ups').querySelector('button')!.focus();
 }
+/** What the player has got so far: weapons with their level, then items with how many of each. */
+function bag(el: HTMLElement): void {
+  const { s } = sim, tile = (pic: HTMLCanvasElement, name: string, about: string, n: string, color: string) => {
+    const d = document.createElement('div'), t = document.createElement('p'), b = document.createElement('b'), i = document.createElement('i');
+    b.textContent = name; i.textContent = n; i.style.background = color; t.append(b, about); d.title = `${name}: ${about}`; d.append(pic, i, t);
+    return d;
+  };
+  el.replaceChildren(
+    ...s.arms.map((a) => { const d = tile(gunPic(a.gun), T.guns[a.gun][0], T.guns[a.gun][1], T.level(a.lv), tier(a.lv)); d.className = 'arm'; return d; }),
+    ...(Object.keys(s.ups) as UpId[]).map((u) => tile(itemPic(u), T.ups[u][0], T.ups[u][1], `×${s.ups[u]}`, '#c4b8ff')));
+}
 function finish(): void {
   const s = sim.s, won = s.phase === 'won', secs = Math.round(s.tick / HZ), far = Math.min(100, Math.floor((s.at / (PART * PARTS)) * 100));
   scored({ g: 'slide', r: won ? 'won' : 'lost', ...(won ? { u: 'time' as const, n: [secs] } : {}), m: level, s: secs, h: hero });
   $('done').dataset.end = won ? 'won' : 'lost';
   $('result').textContent = won ? T.won : T.lost;
   pay.prize(value.prize(s));
-  const facts: [string, string][] = [[T.facts.time, T.took(Math.floor(secs / 60), secs % 60)], [T.facts.kills, String(s.kills)], [T.facts.team, s.team.map((m) => heroName(m.hero)).join(' · ')], [T.facts.opened, String(s.opened)]];
+  const facts: [string, string][] = [[T.facts.time, T.took(Math.floor(secs / 60), secs % 60)], [T.facts.kills, String(s.kills)], [T.facts.team, s.team.map((m) => `${heroName(m.hero)} ${m.lv}`).join(' · ')], [T.facts.opened, String(s.opened)]];
   if (!won) facts.push([T.facts.part, s.boss ? T.boss : `${far}%`]);
   $('facts').replaceChildren(...facts.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
+  bag($('got'));
   pay.show($('coins'));
   show('done');
   $('again').focus();
@@ -185,22 +198,24 @@ function say(): void {
 const shown: Record<string, string | number> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
 function width(id: string, share: number): void { const v = Math.round(Math.max(0, Math.min(1, share)) * 1000) / 10; if (shown[id] !== v) { shown[id] = v; $(id).style.width = `${v}%`; } }
-let mates = '';
+let mates = '', arms = '';
 function hud(dt: number): void {
-  const { s } = sim, b = s.boss, now = s.team.map((m) => m.hero).join();
-  width('hp', s.hp / HEALTH);
+  const { s } = sim, b = s.boss, now = s.team.map((m) => m.hero + m.lv).join(), held = s.arms.map((a) => a.gun + a.lv).join();
+  width('hp', s.hp / sim.health);
   $('health').classList.toggle('low', s.hp < 30);
   put('hp-n', String(Math.ceil(s.hp)));
-  put('gun', `${T.guns[s.gun]} · ${T.level(s.guns)}`);
   put('bytes', String(pay.got));
   width('way', b ? b.hp / b.max : s.at / (PART * PARTS));
   put('goal', b ? T.boss : '');
   $('track').classList.toggle('boss', !!b);
-  if (now !== mates) { mates = now; $('mates').replaceChildren(...s.team.map((m) => { const c = face(sheet, m.hero); c.setAttribute('aria-label', heroName(m.hero)); return c; })); }
+  if (now !== mates) { mates = now; $('mates').replaceChildren(...s.team.map((m) => { const d = document.createElement('div'), i = document.createElement('i'); i.textContent = m.lv > 1 ? String(m.lv) : ''; i.style.color = tier(m.lv); d.setAttribute('aria-label', `${heroName(m.hero)} ${T.level(m.lv)}`); d.append(face(sheet, m.hero), i); return d; })); }
+  if (held !== arms) { arms = held; $('gun').replaceChildren(...s.arms.map((a) => { const d = document.createElement('div'), i = document.createElement('i'); i.textContent = String(a.lv); d.style.setProperty('--tier', tier(a.lv)); d.setAttribute('aria-label', `${T.guns[a.gun][0]} ${T.level(a.lv)}`); d.append(gunPic(a.gun), i); return d; })); }
   const at = Math.round(((s.x + HALF - 0.6) / (2 * HALF - 1.2)) * 1000) / 1000;
   if (shown.knob !== at) { shown.knob = at; $('slider').style.setProperty('--at', String(at)); }
   if (helpIn > 0) { helpIn -= dt; if (!$('help').childNodes.length) { line($('help'), touch ? T.thumbs : pad.active ? T.pad : T.keys); pad.caps($('help')); } $('help').hidden = helpIn <= 0; }
 }
+/** The gun a hero starts with, on the first page. */
+function starter(el: HTMLElement, gun: GunId): void { const b = document.createElement('b'); b.textContent = T.starts(T.guns[gun][0]); el.replaceChildren(gunPic(gun), b, ` ${T.guns[gun][1]}`); }
 function command(dt: number): void {
   pad.read();
   if (pad.pressed('menu')) { if (mode === 'play' || mode === 'pick') pause(); else if (mode === 'paused') go(); else start(); }
@@ -255,7 +270,7 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
     b.addEventListener('dblclick', start);
     return b;
   }));
-  const take = (h: Hero) => { hero = h; for (const b of Array.from($('heroes').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.hero === h)); $('about').textContent = T.heroes[h]; };
+  const take = (h: Hero) => { hero = h; for (const b of Array.from($('heroes').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.hero === h)); $('about').textContent = T.heroes[h]; starter($('own'), OWN[h]); };
   take(hero);
   $('levels').replaceChildren(...LEVELS.map((l) => { const b = document.createElement('button'); b.textContent = T.levels[l]; b.dataset.level = l; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); set(l); }); return b; }));
   const set = (l: Level) => { level = l; for (const b of Array.from($('levels').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.level === l)); };
@@ -272,7 +287,7 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'play' || mode === 'pick')) pause(); });
   // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { slide: { get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  Object.assign(globalThis, { slide: { words: T, get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   show('title');
   loop.start();
 });

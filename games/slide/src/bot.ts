@@ -33,14 +33,14 @@ export class Bot {
     let v = -Math.abs(x - s.x) * 0.25;
     if (lane !== null) v -= Math.abs(x - lane) * 60;
     // What it could shoot in a second, all of the team.
-    const dps = sim.power() * 6 + (s.team.length - 1) * 2;
+    const dps = sim.dps + (s.team.length - 1) * 2;
     for (const t of s.things) {
       const d = t.y - s.at, secs = d / WALK;
       if (t.done || d < 0 || d > 25) continue;
       if (t.is === 'bar' && secs < 1.7 && x > t.from - 0.4 && x < t.to + 0.4) v -= 90 / (0.5 + secs);
       if (t.is === 'film' && secs < 1.1) { const then = Math.sin(t.t + secs * 1.1) * (HALF - FILM.w / 2); if (Math.abs(then - x) < FILM.w / 2 + 0.8) v -= 80; }
       if (t.is === 'wall' && Math.abs(x - t.x) < WALL.w / 2 + 0.4) v += t.hp < dps * (secs - 0.3) ? skill.wall * skill.keen * (t.hp < t.max * 0.7 ? 1.6 : 1) : secs < 1.2 ? -90 : -2;
-      if (t.is === 'card' && Math.abs(x - t.x) < CARD.w / 2 - 0.2 && t.hp < dps * secs) v += (t.hero ? 15 : 5) * skill.keen;
+      if (t.is === 'card' && Math.abs(x - t.x) < CARD.w / 2 - 0.2 && t.hp < dps * secs) v += (t.hero ? 15 : 13) * skill.keen;
       if (t.is === 'gate' && Math.abs(x - t.x) < 1.2) v += 3 * skill.keen;
     }
     for (const f of s.foes) {
@@ -50,6 +50,7 @@ export class Bot {
       if (off < k.r + 0.7) v += d < 1.8 ? -k.hurt * 0.8 : (k.hurt * 0.45) / (1 + d * 0.16);
       if (f.kind === 'unread' && d < 6 && off < 2.4) v -= 30;
     }
+    for (const f of s.finds) { const d = f.y - s.at; if (d > 0 && d < 9 && Math.abs(f.x - x) < 0.8) v += (9 * skill.keen) / (1 + d * 0.2); }
     const b = s.boss;
     if (b) {
       v += Math.max(0, 9 - Math.abs(x - b.x - b.slot) * 4);

@@ -1,10 +1,12 @@
 // Pictures: the figures, the foes, and what stands on the road. Colours are those of the evening in 撤离 404.
 import { FONT } from '../../../shared/engine';
-import { armPic } from '../../../shared/content/arms';
+import { armPic, rectPic, type ArmId, type Rect } from '../../../shared/content/arms';
 import { PORTRAITS } from '../../../shared/content/bigfoes';
+import { ICONS } from '../../../shared/content/item-icons';
+import { fromShooter, shooterPic } from '../../../shared/content/shooter-arms';
 import { CAST } from '../../../shared/content/cast';
 import { foePic } from '../../../shared/content/popups';
-import { HEROES, type FoeKind, type GunId, type Hero } from './data';
+import { HEROES, type FindId, type FoeKind, type GunId, type Hero, type UpId } from './data';
 import { T, heroName } from './words';
 
 export const INK = '#0b0f1a';
@@ -58,26 +60,100 @@ function fit(g: Ctx, text: string, x: number, y: number, px: number, wide: numbe
   g.fillText(text, x, y);
 }
 const plate = (g: Ctx, w: number, h: number, body: string, bar: string): void => { g.fillStyle = INK; g.fillRect(0, 0, w, h); g.fillStyle = body; g.fillRect(6, 6, w - 12, h - 12); g.fillStyle = bar; g.fillRect(6, 6, w - 12, 34); g.fillStyle = '#ff5a4d'; g.fillRect(w - 32, 13, 20, 20); };
-/** A card asks to be followed. The number of shots it still takes is written over it every time. */
+export const gunPic = (k: GunId): HTMLCanvasElement => (fromShooter(k) ? shooterPic(k) : armPic(k as ArmId).img);
+export const itemPic = (k: UpId): HTMLCanvasElement => rectPic(16, 16, ICONS[k], 1).img;
+/** Of the levels of guns and animals, as in the popup tide. No yellow, which is for bytes, and no red, which is for what hurts. */
+export const TIERS = ['#c9d2e6', '#3df5ff', '#5dff8f', '#c08bff', '#ff9a3d'];
+export const tier = (lv: number): string => TIERS[Math.max(0, Math.min(TIERS.length - 1, lv - 1))];
+
+const FIND_ART: Record<FindId, [bubble: string, rects: Rect[]]> = {
+  patch: ['#5dff8f', [['#eef2ff', 3, 4, 14, 12], ['#ffffff', 3, 4, 14, 1], ['#8a93a6', 7, 2, 6, 2], ['#1f9d63', 8, 6, 4, 8], ['#1f9d63', 6, 8, 8, 4]]],
+  coffee: ['#ff9a3d', [['#eef2ff', 4, 7, 10, 9], ['#aab3c5', 4, 14, 10, 2], ['#eef2ff', 14, 8, 3, 2], ['#eef2ff', 16, 9, 2, 4], ['#eef2ff', 14, 12, 3, 2], ['#7d4a24', 5, 7, 8, 2], ['#ffffff', 6, 3, 1, 3], ['#ffffff', 9, 2, 1, 4], ['#ffffff', 12, 3, 1, 3]]],
+  copy: ['#6f93ff', [['#8fb0ff', 3, 3, 9, 11], ['#ffffff', 7, 6, 10, 11], ['#8fb0ff', 9, 8, 6, 1], ['#8fb0ff', 9, 10, 6, 1], ['#8fb0ff', 9, 12, 4, 1]]],
+  ghost: ['#c4b8ff', [['#3b4358', 4, 4, 12, 4], ['#3b4358', 2, 8, 16, 2], ['#eef2ff', 4, 11, 5, 4], ['#eef2ff', 11, 11, 5, 4], ['#5b3fd6', 5, 12, 3, 2], ['#5b3fd6', 12, 12, 3, 2], ['#3b4358', 9, 12, 2, 1]]],
+  freeze: ['#9fe8ff', [['#ffffff', 5, 3, 4, 14], ['#ffffff', 11, 3, 4, 14], ['#3f9fd0', 5, 15, 4, 2], ['#3f9fd0', 11, 15, 4, 2]]],
+  clear: ['#c9d2e6', [['#aab3c5', 5, 6, 10, 11], ['#eef2ff', 4, 4, 12, 2], ['#eef2ff', 8, 2, 4, 2], ['#5b6478', 7, 8, 1, 7], ['#5b6478', 10, 8, 1, 7], ['#5b6478', 13, 8, 1, 7]]],
+  update: ['#c08bff', [['#ffffff', 8, 5, 4, 12], ['#ffffff', 6, 5, 8, 2], ['#ffffff', 7, 4, 6, 1], ['#ffffff', 8, 3, 4, 1], ['#ffffff', 9, 2, 2, 1], ['#ffffff', 4, 7, 12, 2]]],
+};
+/** In a bubble, so that nobody takes one for a foe. */
+export function findArt(k: FindId): HTMLCanvasElement {
+  const [bubble, rects] = FIND_ART[k], [c, g] = canvas(30, 30);
+  const disc = (r: number, color: string) => { g.fillStyle = color; for (let y = -r; y < r; y++) { const w = Math.round(Math.sqrt(r * r - (y + 0.5) ** 2)); g.fillRect(15 - w, 15 + y, w * 2, 1); } };
+  disc(15, INK); disc(14, bubble); disc(12, '#1b2440');
+  const p = rectPic(20, 20, rects).img;
+  g.drawImage(p, 5, 5);
+  return c;
+}
+
+/** Pictures of the shots, pointing up the road: one or two for those that move on their way. Beams and rings are drawn where they are. */
+const turned = (img: HTMLCanvasElement, quarter: number): HTMLCanvasElement => { const [c, g] = canvas(img.width, img.height); g.translate(img.width / 2, img.height / 2); g.rotate((quarter * Math.PI) / 2); g.drawImage(img, -img.width / 2, -img.height / 2); return c; };
+const spinner = (n: number): Rect[] => ([[5, 0], [9, 2], [10, 6], [8, 10], [4, 10], [1, 7], [1, 3]] as [number, number][]).map(([x, y], i): Rect => [i === n ? '#ffffff' : (i + 7 - n) % 7 < 4 ? '#c4b8ff' : '#8f7bff', x, y, 3, 3]);
+/** A round blade out of rows, with eight teeth that move on by half a tooth. */
+const disc = (color: string, r: number): Rect[] => Array.from({ length: r * 2 }, (_, i): Rect => { const w = Math.round(Math.sqrt(r * r - (i - r + 0.5) ** 2)); return [color, 12 - w, 12 - r + i, w * 2, 1]; });
+const blade = (n: number): Rect[] => [...Array.from({ length: 8 }, (_, i): Rect => { const a = ((i + n / 2) * Math.PI) / 4; return ['#8a93a6', Math.round(12 + Math.cos(a) * 10 - 1.5), Math.round(12 + Math.sin(a) * 10 - 1.5), 3, 3]; }), ...disc('#c9d2e6', 9), ...disc('#8a93a6', 5), ...disc('#ff9a3d', 3), ['#ffffff', 6, 6, 4, 2], ['#ffffff', 5, 8, 2, 3]];
+const flame = (n: number): Rect[] => [['#ff7a1e', 2, 6, 10, 8], ['#ff7a1e', 3 + n * 4, 2, 3, 5], ['#ff7a1e', 6 - n, 0, 3, 8], ['#ffb46a', 4, 8, 6, 6], ['#fff0d8', 5, 10, 4, 4]];
+const SHOTS: Partial<Record<GunId, [w: number, h: number, frames: Rect[][]]>> = {
+  pistol: [7, 14, [[['#1fa9c4', 1, 2, 5, 11], ['#3df5ff', 1, 1, 5, 8], ['#ffffff', 2, 1, 3, 5]]]],
+  spread: [9, 11, [[['#ffffff', 0, 0, 9, 11], ['#8fb0ff', 2, 3, 5, 1], ['#8fb0ff', 2, 5, 5, 1], ['#8fb0ff', 2, 7, 3, 1]]]],
+  rocket: [11, 20, [[['#3a8a4c', 1, 13, 9, 4], ['#5dbb6a', 3, 5, 5, 12], ['#b2f0a8', 3, 5, 1, 11], ['#eef2ff', 4, 1, 3, 4], ['#ff9a3d', 4, 17, 3, 3]], [['#3a8a4c', 1, 13, 9, 4], ['#5dbb6a', 3, 5, 5, 12], ['#b2f0a8', 3, 5, 1, 11], ['#eef2ff', 4, 1, 3, 4], ['#fff0d8', 3, 17, 5, 2]]]],
+  lagGun: [13, 13, [0, 2, 4, 6].map(spinner)],
+  webCrawler: [15, 17, [0, 1].map((n): Rect[] => [['#3b4358', n, 4, 4, 2], ['#3b4358', 11 - n, 4, 4, 2], ['#3b4358', 1 - n, 9, 4, 2], ['#3b4358', 10 + n, 9, 4, 2], ['#3b4358', n, 13, 4, 2], ['#3b4358', 11 - n, 13, 4, 2], ['#8f7bff', 4, 5, 7, 11], ['#c4b8ff', 4, 5, 2, 10], ['#c9d2e6', 4, 0, 7, 6], ['#3df5ff', 5, 1, 5, 4], ['#0b0f1a', 7, 1, 2, 2]])],
+  scrollSaw: [24, 24, [blade(0), blade(1)]],
+  pinMine: [14, 18, [[['#c9d2e6', 6, 11, 2, 6], ['#2f9e8f', 3, 1, 8, 2], ['#2f9e8f', 4, 3, 6, 5], ['#2f9e8f', 2, 8, 10, 3], ['#a8f0e4', 3, 1, 8, 1], ['#a8f0e4', 4, 3, 1, 5], ['#a8f0e4', 2, 8, 10, 1]]]],
+  massMail: [19, 13, [[['#eef2ff', 0, 0, 19, 13], ['#ffffff', 0, 0, 19, 1], ['#8a93a6', 1, 2, 3, 1], ['#8a93a6', 4, 4, 3, 1], ['#8a93a6', 7, 6, 5, 1], ['#8a93a6', 12, 4, 3, 1], ['#8a93a6', 15, 2, 3, 1], ['#3f7be0', 7, 9, 5, 2]]]],
+  endless: [11, 9, [[['#ff9a3d', 4, 0, 3, 3], ['#ff9a3d', 2, 2, 7, 3], ['#ff9a3d', 0, 4, 4, 4], ['#ff9a3d', 7, 4, 4, 4], ['#ffe0c0', 5, 0, 1, 3]]]],
+  magnifier: [9, 30, [[['#ffffff', 3, 0, 3, 20], ['#8fd0ff', 2, 6, 5, 18], ['#ffffff', 4, 3, 1, 24], ['#c8fcff', 1, 4, 7, 4]]]],
+  firewall: [14, 15, [flame(0), flame(1)]],
+  flooder: [6, 9, [[['#3f9fd0', 1, 2, 4, 6], ['#3f9fd0', 2, 0, 2, 3], ['#c8fcff', 2, 3, 1, 3]]]],
+  copyPaste: [9, 12, [[['#6f93ff', 0, 0, 9, 12], ['#b9d1ff', 0, 0, 9, 1], ['#ffffff', 2, 3, 5, 1], ['#ffffff', 2, 5, 5, 1], ['#ffffff', 2, 7, 3, 1]], [['#ffffff', 0, 0, 9, 12], ['#6f93ff', 2, 3, 5, 1], ['#6f93ff', 2, 5, 5, 1], ['#6f93ff', 2, 7, 3, 1]]]],
+  capsLock: [15, 15, [[['#aab3c5', 0, 0, 15, 15], ['#eef2ff', 1, 0, 13, 12], ['#ffffff', 1, 0, 13, 1], ['#3b4358', 6, 2, 3, 2], ['#3b4358', 5, 4, 2, 6], ['#3b4358', 8, 4, 2, 6], ['#3b4358', 6, 6, 3, 2], ['#5dff8f', 11, 2, 2, 2]]]],
+};
+/** Twice as large with dots as small as before: corners are rounded where two sides of one colour meet. */
+function large(w: number, h: number, rects: Rect[]): HTMLCanvasElement {
+  const [, a] = canvas(w, h), [c, g] = canvas(w * 2 + 2, h * 2 + 2);
+  for (const [color, ...r] of rects) { a.fillStyle = color; a.fillRect(...r); }
+  const d = new Uint32Array(a.getImageData(0, 0, w, h).data.buffer), all = new ImageData(w * 2 + 2, h * 2 + 2), o = new Uint32Array(all.data.buffer), W = w * 2 + 2;
+  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = at(x, y), n = at(x, y - 1), e = at(x + 1, y), s = at(x, y + 1), l = at(x - 1, y), i = (y * 2 + 1) * W + x * 2 + 1;
+    o[i] = l === n && l !== s && n !== e ? n : p; o[i + 1] = n === e && n !== l && e !== s ? e : p;
+    o[i + W] = s === l && s !== e && l !== n ? l : p; o[i + W + 1] = e === s && e !== n && s !== l ? s : p;
+  }
+  // Ink around it, one dot wide.
+  const ink = new Uint32Array(new Uint8ClampedArray([11, 15, 26, 255]).buffer)[0], was = o.slice();
+  was.forEach((v, i) => { if (!v && [was[i - 1], was[i + 1], was[i - W], was[i + W]].some(Boolean)) o[i] = ink; });
+  g.putImageData(all, 0, 0);
+  return c;
+}
+export function shotArt(k: GunId): HTMLCanvasElement[] {
+  // The pointer of the mouse whirls round.
+  if (k === 'dart') return [0, 1, 2, 3].map((n) => { const [c, g] = canvas(21, 21), p = armPic('dart').img; g.drawImage(p, Math.floor((21 - p.width) / 2), Math.floor((21 - p.height) / 2)); return turned(c, n); });
+  const s = SHOTS[k];
+  return s ? s[2].map((r) => large(s[0], s[1], r)) : [];
+}
+/** A letter out of a big mail. */
+export const letterArt = (): HTMLCanvasElement => large(10, 7, [['#eef2ff', 0, 0, 10, 7], ['#8a93a6', 1, 1, 2, 1], ['#8a93a6', 3, 3, 4, 1], ['#8a93a6', 7, 1, 2, 1]]);
+
+/** A card asks to be followed. What it still takes is written over it every time. Without an animal it is a download. */
 export function cardArt(sheet: HTMLImageElement, h: Hero | null): HTMLCanvasElement {
   const [c, g] = canvas(330, 190);
-  plate(g, 330, 190, '#eef2ff', h ? '#3f7be0' : '#1f9d63');
+  plate(g, 330, 190, '#eef2ff', h ? '#3f7be0' : '#7a3fc0');
   if (h) g.drawImage(face(sheet, h), 8, 46, 116, 136);
-  else { g.fillStyle = '#1f9d63'; g.fillRect(48, 72, 28, 84); g.fillRect(20, 100, 84, 28); }
+  else { const p = rectPic(16, 16, [['#c98a4a', 1, 4, 14, 11], ['#e8b674', 1, 4, 14, 2], ['#a06a34', 1, 13, 14, 2], ['#eef2ff', 7, 4, 2, 7]], 1).img; g.drawImage(p, 14, 62, 108, 108); }
   g.textAlign = 'center'; g.fillStyle = '#1c2333';
-  fit(g, h ? heroName(h) : T.heal, 222, 80, 34, 186);
-  g.fillStyle = '#e8483f'; g.fillRect(130, 96, 186, 80);
+  fit(g, h ? heroName(h) : T.crate, 222, 80, 34, 186);
+  g.fillStyle = h ? '#e8483f' : '#5b3fd6'; g.fillRect(130, 96, 186, 80);
   return c;
 }
 export function wallArt(gun: GunId): HTMLCanvasElement {
-  const [c, g] = canvas(360, 270), p = armPic(gun).img, k = Math.min(200 / p.width, 84 / p.height);
+  const [c, g] = canvas(360, 270), p = gunPic(gun), k = Math.min(230 / p.width, 84 / p.height);
   plate(g, 360, 270, '#ffd447', '#7a3fc0');
   g.textAlign = 'center'; g.fillStyle = '#fff';
   fit(g, T.wall, 164, 33, 26, 290);
   g.fillStyle = '#fff3c4'; g.fillRect(20, 134, 320, 122);
   g.drawImage(p, 180 - (p.width * k) / 2, 180 - (p.height * k) / 2, p.width * k, p.height * k);
   g.fillStyle = INK;
-  fit(g, T.guns[gun], 180, 248, 22, 300, 800);
+  fit(g, T.guns[gun][0], 180, 248, 22, 300, 800);
   return c;
 }
 export function gateArt(): HTMLCanvasElement {
