@@ -1,4 +1,5 @@
 // The page around the match: the choices before it, the keys, what is written over the picture, replays and the end.
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, clamp, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { FORMATIONS, HZ } from './data';

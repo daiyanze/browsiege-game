@@ -1,6 +1,7 @@
 // The page of settings that every game can have: how loud, whether it shakes, and other keys, in five languages. What is
 // set in the lobby for all games comes on top. The language is that of the page, so it is not asked for here.
 import { Settings, type Controls, type Host } from '../engine';
+import { saving } from './saving';
 
 type Lang = 'zh' | 'en' | 'fr' | 'de' | 'pt';
 interface Words { title: string; sound: string; muted: string; rumble: string; reset: string; close: string; less: string; more: string; pad: string }
@@ -20,7 +21,7 @@ function lobby(): Host {
   let set = window.lobbyTuned;
   try { set ??= JSON.parse(localStorage.getItem('lobby') ?? '{}') ?? {}; } catch { /* As it comes. */ }
   const { games, buzz, keys } = set ?? {}, own = Object.entries(WALK).filter(([does, code]) => typeof keys?.[does] === 'string' && keys[does] !== code);
-  return { ...(typeof games === 'number' && games >= 0 && games <= 10 ? { volume: games / 10 } : {}), ...(buzz === false ? { rumble: false } : {}), keys: Object.fromEntries(own.map(([does]) => [does, keys![does] as string])) };
+  return { ...(typeof games === 'number' && games >= 0 && games <= 10 ? { volume: games / 10 } : {}), ...(buzz === false ? { rumble: false } : {}), ...saving(), keys: Object.fromEntries(own.map(([does]) => [does, keys![does] as string])) };
 }
 
 /**

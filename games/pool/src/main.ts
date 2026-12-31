@@ -1,5 +1,6 @@
 // The page around the table: settings, whose turn it is, aiming with a mouse, thumbs, keys or a gamepad, and
 // the panels in between. The rules are in rules.ts; this file only calls them.
+import '../../../shared/content/saving';
 import { Loop, Menu, Pad, Rng, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { image } from '../../../shared/content/image';

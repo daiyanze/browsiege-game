@@ -1,4 +1,5 @@
 // The page around the ring: picking teams, the hands of one or two players, the bars, practice and the end.
+import '../../../shared/content/saving';
 import { FONT, Loop, Menu, ahead, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, STATS, TEAM, type HeroId } from './data';

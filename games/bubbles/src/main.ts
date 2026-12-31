@@ -1,4 +1,5 @@
 // The page around the bubbles: the settings, keys, gamepad and thumbs, what is said meanwhile, and the end.
+import '../../../shared/content/saving';
 import { Loop, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import TEAM from 'virtual:team';

@@ -1,4 +1,5 @@
 // The page around the field: choosing an animal, keys, gamepad and thumbs, the shop, what is said meanwhile, and the end.
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, ahead, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';

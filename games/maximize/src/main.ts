@@ -1,4 +1,5 @@
 // The page around the card game: the table, my hand, the buttons for the kinds of five, the pace of the computer players, the end of a hand and of a match.
+import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';

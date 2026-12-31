@@ -1,4 +1,5 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';

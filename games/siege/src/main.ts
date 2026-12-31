@@ -1,4 +1,5 @@
 // The page around the siege: the clock, the pointer, the shop and the words.
+import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
 import { Fit, Loop, Menu, Nudges, Pad, keep, kept, onPress } from '../../../shared/engine';
 import { Drops, Pay } from '../../../shared/content/pay';

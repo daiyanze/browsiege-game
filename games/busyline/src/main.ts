@@ -1,4 +1,5 @@
 // The page of "占线": keyboard, mouse, panels, and the clock that drives the rules.
+import '../../../shared/content/saving';
 import sheetUrl from 'virtual:folk';
 import { Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST } from '../../escape/src/heroes';

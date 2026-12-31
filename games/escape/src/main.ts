@@ -1,5 +1,6 @@
 // The page around a round: clock, keys, fingers, words. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
+import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
 import { coins, earn, spend } from '../../../shared/content/coins';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, keepText, kept, keptText, onPress } from '../../../shared/engine';

@@ -1,4 +1,5 @@
 // The page around a round: the clock, the pointer, the lists of what can be bought, and the words.
+import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
 import { Loop, Menu, Nudges, Pad, Rng, keep, kept, onPress } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';

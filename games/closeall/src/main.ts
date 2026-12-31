@@ -1,4 +1,5 @@
 // The page around the game: picking a hero, the clock, keys and thumbs, the bars and the end.
+import '../../../shared/content/saving';
 import { FONT, Keys, Loop, Menu, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { BACK, BAG, BOOST, ENERGY, HEROES, HZ, STATS, TRIES, type HeroId } from './data';

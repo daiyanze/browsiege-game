@@ -1,6 +1,7 @@
 // The page of the shooter: keyboard, mouse, panels, and the clock that drives the rules.
+import '../../../shared/content/saving';
 import sheetUrl from 'virtual:team';
-import { Fit, Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
+import { Fit, Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
 import { CAST } from '../../../shared/content/cast';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { S, SHELF, T, forPad, forTouch, heroName, plain } from './words';
@@ -108,7 +109,7 @@ function rate(gap: number, work: number): void {
   r.gap.push(gap); r.work.push(work);
   if (r.gap.length > 20000) { r.gap.splice(0, 5000); r.work.splice(0, 5000); }
   recent.push(gap);
-  view.stage.ease(gap, 0.7 / Math.min(devicePixelRatio || 1, 2));
+  view.stage.ease(gap, 0.7 / power.scale());
   if (recent.length < 60) return;
   const mean = recent.reduce((a, b) => a + b) / recent.length;
   $('fps').textContent = S.fps(sim.s.people.length, LOOKS[view.look], Math.round(1000 / mean), Math.round(view.stage.sharp * 100));
