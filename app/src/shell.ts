@@ -22,16 +22,6 @@ const quiet = () => {};
 // iPhones have no navigator.vibrate at all, so the games would never buzz there.
 if (native) Object.defineProperty(navigator, 'vibrate', { value: (ms: number) => { Haptics.vibrate({ duration: ms }).catch(quiet); return true; }, configurable: true });
 
-// decode() waits for the next picture on the screen, for every image one after the other, and Android's browser sometimes
-// refuses it for a good image, after which a game waits for ever. An image that has loaded can be drawn just as well.
-HTMLImageElement.prototype.decode = function () {
-  return new Promise((ok, no) => {
-    if (this.complete) return this.naturalWidth ? ok() : no(new Error('no such picture'));
-    this.addEventListener('load', () => ok(), { once: true });
-    this.addEventListener('error', () => no(new Error('no such picture')), { once: true });
-  });
-};
-
 const page = location.pathname.split('/').pop() || 'index.html';
 if (native) {
   const turn = (way?: OrientationLockType) => void (way ? ScreenOrientation.lock({ orientation: way }) : ScreenOrientation.unlock()).catch(quiet);
