@@ -8,7 +8,7 @@ import { Tower, holds, type Piece } from './tower';
 
 export interface Input { x: number; y: number; jump: boolean }
 export const idle = (): Input => ({ x: 0, y: 0, jump: false });
-export interface Setup { seed: number; racers: number; floors: number; level: number; limit: boolean; hero: HeroId }
+export interface Setup { seed: number; racers: number; floors: number; level: number; limit: boolean; hero: HeroId; /** With friends: what the racers after the first are, who are people too. */ friends?: HeroId[] }
 export interface Racer {
   id: number; hero: HeroId;
   /** The middle of the feet. */
@@ -52,17 +52,18 @@ export class Sim {
     this.tower = new Tower(set.seed, set.floors);
     this.rng = new Rng(set.seed ^ 0x5bd1e995);
     const { rng } = this;
-    const rest = rng.shuffle(CAST.filter((h) => h !== set.hero) as HeroId[]);
+    const people = [set.hero, ...(set.friends ?? [])];
+    const rest = rng.shuffle(CAST.filter((h) => !people.includes(h)) as HeroId[]);
     const spots = rng.shuffle([...Array(set.racers).keys()]);
     const [lo, hi] = LEVELS[set.level];
     this.s = {
       tick: 0, phase: 'count', count: 3 * HZ, left: -1, worn: {}, drops: [], nextDrop: T(DROP.every), made: 0, rng: 0,
       racers: spots.map((spot, id) => ({
-        id, hero: id ? rest[id - 1] : set.hero,
+        id, hero: people[id] ?? rest[id - people.length],
         x: 60 + ((W - 120) * (spot + 0.5)) / set.racers, y: this.tower.y(0), vx: 0, vy: 0, face: spot * 2 < set.racers ? 1 : -1,
         on: 0, rope: -1, jumps: 0, late: 0, early: 0, noRope: 0, drop: -1, stun: 0, safe: T(STOMP.atStart), done: 0, held: false, steps: 0,
         // Spread evenly, so that every race has good ones and bad ones.
-        mind: id ? newMind(lo + ((hi - lo) * (id - 0.5)) / (set.racers - 1), rng) : proxy === undefined ? null : newMind(proxy, rng),
+        mind: people[id] && id ? null : id ? newMind(lo + ((hi - lo) * (id - 0.5)) / (set.racers - 1), rng) : proxy === undefined ? null : newMind(proxy, rng),
       })),
     };
     this.s.rng = rng.state;
@@ -82,6 +83,9 @@ export class Sim {
   }
   /** Ends the race where it stands, for a player who is up and does not want to wait. */
   stop(): void { if (this.s.phase === 'race') { this.s.phase = 'over'; this.events.push({ e: 'over' }); } }
+
+  /** Somebody has gone, and the computer goes on for them. */
+  leave(id: number): void { const [lo, hi] = LEVELS[this.set.level]; this.rng.state = this.s.rng; this.s.racers[id].mind = newMind((lo + hi) / 2, this.rng); this.s.rng = this.rng.state; }
 
   step(inputs: Record<number, Input> = {}): void {
     const { s } = this;
