@@ -549,7 +549,7 @@ if (part('walk')) {
     await page.tap('#wearIt'); check('phone: put on', Object.values((await goods(page)).on).join() === g.own[0]);
     await page.tap('#luckShut'); await page.tap('#gadget');
     check('phone: a tap uses what is at hand', await page.evaluate(() => window.__hall.has.join()) === 'small' && await page.locator('#works > div').count() === 1);
-    await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await page.tap('#play'); await page.tap('#slots > :nth-child(5)'); await page.tap('#list [data-id=stripes]');
+    await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await page.tap('#play'); await page.tap('#slots > :nth-child(5)'); await press(page, '#list [data-id=stripes]');
     const before = await coins(page); await page.tap('#fitDo');
     check('phone: a shirt is tried on, then bought', before === 7000 && await coins(page) === 6400 && (await goods(page)).on.coat === 'stripes');
     await page.tap('#fitDo'); check('phone: and taken off', !(await goods(page)).on.coat);
@@ -562,8 +562,8 @@ if (part('walk')) {
   });
   walks.push(async () => { // Where things are: games around, the rest along the way in the middle, and room for more.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
-    const at = await page.evaluate((ids) => ids.map((i) => [i, ...window.__hall.where(i)]), [...GAMES.map((g) => g.id), 'bank', 'scores', 'bar', 'sofa', 'sofa2', 'mirror', 'exit']), [door] = at.filter(([i]) => i === 'exit').map(([, x]) => x);
-    const wrong = at.filter(([id, x, z]) => (GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 20 && z > 14 : Math.abs(x - door) > 19 || z < 16));
+    const at = await page.evaluate((ids) => ids.map((i) => [i, ...window.__hall.where(i)]), [...GAMES.map((g) => g.id), 'gifts', 'bank', 'scores', 'bar', 'sofa', 'sofa2', 'mirror', 'exit']), [door] = at.filter(([i]) => i === 'exit').map(([, x]) => x);
+    const wrong = at.filter(([id, x, z]) => (id === 'slots' ? z > 20 || x < door : GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 20 && z > 14 : Math.abs(x - door) > 19 || z < 16));
     check('the games are at both sides and at the far end, everything else in the middle', !wrong.length, JSON.stringify(wrong));
     const long = await page.evaluate(() => { const h = window.__hall, t = performance.now(); for (let i = 0; i < 10; i++) { h.stand('exit'); h.go(...h.where('siege')); } return (performance.now() - t) / 10; });
     check('the way through the whole hall is found at once', long < 40, `${long.toFixed(1)} ms`);
@@ -598,7 +598,7 @@ if (part('walk')) {
     await page.evaluate(() => window.__hall.stand('bar')); await page.keyboard.press('m');
     check('map: M opens it where one is', await shows(page, '#plan') && await name() === 'Bar', await name());
     await page.keyboard.press('ArrowLeft'); const left = await name(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-    check('map: the arrows choose', left === 'Scroll to End' && await name() === 'Scoreboard', `${left}, ${await name()}`);
+    check('map: the arrows choose', left === 'Scroll to End' && await name() === 'Gift shop', `${left}, ${await name()}`);
     await page.keyboard.press('m'); check('map: M closes it', await shows(page, '#plan', 'hidden'));
     await page.click('#mini');
     const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('poker'));

@@ -3,7 +3,7 @@
 import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/solid';
 import * as art from './art';
 import { icon } from '../wear/dress';
-import { ATRIUM, CHAIRS, D, EAST, MID, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, WEST, block, lift, type Place } from './plan';
+import { placeOf, ATRIUM, CHAIRS, D, EAST, MID, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, WEST, block, lift, type Place } from './plan';
 
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
@@ -177,9 +177,10 @@ export class Room {
     this.box(gold, MID, N, -0.2, 11.6, 2.3, 0.9, bright); this.box(dark, MID, N + 0.2, 0.27, 11, 1.9, 0.1);
     this.show(this.pics.title, MID, N + 0.36, 0.34, 8.4, 1.59);
     for (let i = 0; i <= 30; i++) for (const y of [N + 0.1, N + 2.2]) this.bulbs.push([MID + (i / 30 - 0.5) * 11.3, y, 0.34]);
-    // The slot machines along the near wall, on the left of the door.
-    for (let i = 0; i < 6; i++) {
-      const mx = 2.4 + i * 2.8, mz = D - 4.2, c = ['#2f7de1', '#c22f45', '#1f8a68', '#7a4bc4', '#d68a2a', '#17808a'][i % 6];
+    // The slot machines, with their backs to the wall.
+    const row = placeOf('slots');
+    for (let i = 0; i < 5; i++) {
+      const mx = row.x + (i - 2) * 2.1, mz = row.z - 1.65, c = ['#2f7de1', '#c22f45', '#1f8a68', '#7a4bc4', '#d68a2a', '#17808a'][i % 6];
       this.box(dark, mx, 0, mz + 0.1, 1.45, 1.05, 1, shade(c, 0.1), c); this.box(gold, mx, 1.05, mz - 0.17, 1.55, 1.42, 0.5, bright); 
       for (let k = 0; k < 3; k++) this.show(this.pics[`reel-${['cookie', 'seven', 'bell'][(i + k * (i % 3)) % 3]}`], mx + (k - 1) * 0.4, 1.2, mz + 0.12, 0.39, 0.88);
       this.neon('#fff0c8', mx, 2.14, mz + 0.12, 1.2, 0.16, 0.04); this.box('#ffe9c7', mx - 0.25, 1.05, mz + 0.35, 0.08, 0.24, 0.08); this.box('#e8483f', mx - 0.25, 1.27, mz + 0.35, 0.17, 0.15, 0.17); this.box('#ffd447', mx + 0.25, 1.05, mz + 0.4, 0.2, 0.07, 0.2);
@@ -202,8 +203,8 @@ export class Room {
     block(x, z, 4.2, 4.2, 0.58); block(x, z, 5, 2.4, 0.58); block(x, z, 2.4, 5, 0.58); block(x, z, 1.9, 1.7);
     const P = 0.19;
     CURSOR.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== ' ') { const white = row[c] === '.'; this.box(white ? '#fffaf0' : '#35203a', x + (c - 5) * P, 1.7 + (CURSOR.length - 1 - r) * P, z, P, P, white ? 0.5 : 0.42); } });
-    // Palms at the corners of the fountain, at the stairs and at the door.
-    for (const s of [-1, 1]) for (const [px, pz, k] of [[6.3, 21, 1.5], [6.3, 33, 1.5], [6.6, 16.6, 1.5], [14, 16.6, 1.3], [4.2, D - 1.3, 1.5], [MID - 1.2, 33.5, 1.2], [MID - 1.2, 45, 1.2]]) this.plant(MID + s * px, pz, k);
+    // Palms at the fountain and along the wall with the door.
+    for (const s of [-1, 1]) for (const [px, pz, k] of [[6.3, 33, 1.5], [4.2, D - 1.3, 1.5], [15, D - 1.3, 1.5], [25, D - 1.3, 1.3], [35, D - 1.3, 1.5], [MID - 1.2, 33.5, 1.2], [MID - 1.2, 45, 1.2]]) this.plant(MID + s * px, pz, k);
     // Two rows of pillars between the promenade and the wings.
     for (const cx of [WEST + 0.4, EAST - 0.4]) for (let cz = 19.6; cz < D; cz += 13.3) {
       this.box('#3a1420', cx, 0, cz, 1.5, 0.3, 1.5, gold); this.box(gold, cx, 0.3, cz, 1.25, 0.2, 1.25, bright); this.tube(stone, cx, 0.5, cz, 0.52, 4.9, 0.46, stone, 0, 14);
@@ -216,7 +217,7 @@ export class Room {
   private sign(p: Place): void {
     const y = lift(p.x, p.z), z = p.z - p.d / 2 + 0.35, spot = this.covers[p.id], name = this.names[p.id];
     if (p.id === 'slots' || p.id === 'gifts') { // Over the whole row.
-      const w = 7.4, h = w * 0.1857, low = 2.95;
+      const w = p.id === 'slots' ? 6 : 7.4, h = w * 0.1857, low = p.id === 'slots' ? 2.62 : 2.95;
       for (const s of [-1, 1]) this.box('#e3b04f', p.x + s * (w / 2 - 0.4), 0, z, 0.24, low, 0.24, '#ffd98a');
       this.box('#e3b04f', p.x, low - 0.12, z, w + 0.3, h + 0.24, 0.3, '#ffd98a'); this.show(name, p.x, low, z + 0.16, w, h);
       for (let i = 0; i <= 18; i++) this.bulbs.push([p.x + (i / 18 - 0.5) * (w + 0.1), low + h + 0.2, z + 0.1]);
@@ -477,7 +478,7 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.box('#7d2436', 0, 0, -0.2, 3.4, 1, 0.8, '#efc48d'); k.box('#e0a94e', 0, 0.88, 0.22, 3.5, 0.12, 0.08, '#ffd98a'); for (let i = 0; i < 9; i++) k.box(i % 2 ? '#fff6e2' : '#e0567f', -1.52 + i * 0.38, 0.12, 0.21, 0.37, 0.7, 0.03);
     k.block(0, -0.2, 3.4, 0.8, 1); k.block(0, -0.95, 1.2, 0.6);
     k.box('#5b3b60', 1.1, 1, -0.25, 0.6, 0.34, 0.45, '#8a5bd0'); k.neon('#bfe6ee', 1.1, 1.14, -0.01, 0.4, 0.14, 0.02); present(k, -1.1, 1, -0.2, 0.5, '#4fa3ff', '#fff6e2');
-    ([[-6.7, 'wizard', 'cap'], [-4.65, 'crown', 'crumb'], [-2.6, 'rocket', 'balloon'], [2.6, 'cloud', 'soap'], [4.65, 'propeller', 'folder'], [6.7, 'party', 'topper']] as [number, string, string][]).forEach(([x, a, b], i) => {
+    ([[-4.7, 'wizard', 'crumb'], [-2.7, 'crown', 'balloon'], [2.7, 'rocket', 'soap'], [4.7, 'propeller', 'folder']] as [number, string, string][]).forEach(([x, a, b], i) => {
       const c = ['#2f7de1', '#8a5bd0', '#e07a2c', '#1f8a68', '#c22f45', '#17808a'][i];
       k.box('#35203a', x, 0, -0.75, 1.8, 2.05, 0.7, '#e0a94e'); k.box(c, x, 0.05, -0.38, 1.7, 0.34, 0.05); k.neon('#fff0d0', x, 0.45, -0.39, 1.56, 1.5, 0.02); k.box('#e0a94e', x, 1.17, -0.3, 1.66, 0.07, 0.2, '#ffd98a');
       ware(a, x, 1.25, -0.28, 0.66); ware(b, x, 0.48, -0.28, 0.64);
@@ -485,7 +486,7 @@ const PROPS: Record<string, (k: Kit) => void> = {
       if (i % 2) { present(k, x - 0.35, 2.05, -0.75, 0.6, '#e8483f', '#ffd23f'); present(k, x + 0.4, 2.05, -0.7, 0.42, '#5fd068', '#fff6e2'); } else present(k, x + 0.1, 2.05, -0.75, 0.55, '#ff8fc7', '#fff6e2');
     });
     // Heaps of them at both ends of the rug.
-    for (const s of [-1, 1]) { present(k, s * 7.1, 0, 0.75, 0.95, s < 0 ? '#e8483f' : '#4fa3ff', '#ffd23f'); present(k, s * 6.2, 0, 1, 0.6, '#5fd068', '#fff6e2'); present(k, s * 7.05, 0.95, 0.72, 0.55, '#b993ff', '#fff6e2'); k.block(s * 7.1, 0.75, 0.95, 0.95, 1.5); k.block(s * 6.2, 1, 0.6, 0.6, 0.6); }
+    for (const s of [-1, 1]) { present(k, s * 6.1, 0, 0.1, 0.95, s < 0 ? '#e8483f' : '#4fa3ff', '#ffd23f'); present(k, s * 5.3, 0, 0.5, 0.6, '#5fd068', '#fff6e2'); present(k, s * 6.05, 0.95, 0.07, 0.55, '#b993ff', '#fff6e2'); k.block(s * 6.1, 0.1, 0.95, 0.95, 1.5); k.block(s * 5.3, 0.5, 0.6, 0.6, 0.6); }
   },
   bar(k) {
     k.box('#6b2f35', 0, 0, -0.8, 12.4, 1.1, 0.85, '#efc48d'); k.neon('#ffc46b', 0, 0.12, -0.36, 12, 0.08, 0.03); k.box('#e0a94e', 0, 0.98, -0.34, 12.5, 0.12, 0.08); k.block(0, -0.8, 12.4, 0.85, 1.1);

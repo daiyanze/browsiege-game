@@ -39,14 +39,12 @@ const BAYS: [id: string | null, at: Place][] = [
 ];
 export const PLACES: Place[] = [
   ...BAYS.filter(([id]) => id).map(([, p]) => p),
-  // Along the promenade, two and two: sofas, the bar and the scoreboard, the exchange for cookies and the mirror.
+  // Along the promenade, side by side: sofas, the bar and the gift shop, the exchange for cookies and the scoreboard with the mirror.
   place('sofa', MID - 12.5, AISLE[0], 7.4, 6.4), place('sofa2', MID + 12.5, AISLE[0], 7.4, 6.4),
-  place('bar', MID - 12.2, AISLE[1], 13.4, 5), place('scores', MID + 12, AISLE[1], 7.4, 5),
-  place('bank', MID - 12, AISLE[2], 8, 6), place('mirror', MID + 12, AISLE[2], 5, 6),
-  // The slot machines along the near wall, on the left of the door.
-  place('slots', 9.4, D - 3.4, 16.8, 4.4),
-  // The gift shop, on the right of it.
-  place('gifts', W - 9.4, D - 3.4, 16.8, 4.4),
+  place('bar', MID - 12.2, AISLE[1], 13.4, 5), place('gifts', MID + 12.2, AISLE[1], 13.4, 5),
+  place('bank', MID - 12, AISLE[2], 8, 6), place('scores', MID + 9.2, AISLE[2], 7.4, 6), place('mirror', MID + 15.9, AISLE[2], 5, 6),
+  // The slot machines against the wall of the terrace, between two of the stairs.
+  place('slots', (MID + 5 + EAST - 3.4) / 2, TERRACE + 2.5, 10, 4.4),
   // The way out, back to the title. It is the last one, where guests do not go.
   { ...place('exit', MID, D - 1.6, 4.6, 2.6), at: [MID, D - 2] },
 ];
