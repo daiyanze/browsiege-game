@@ -1,19 +1,20 @@
+import BAYS_OF from './bays.json';
 import OWN from './layout.json';
 // Where everything in the hall is, and how one walks there. One unit is about half as high as an animal is tall.
 // x goes right, z towards the camera. Nothing in here draws, so that friends in the same room can use it later.
 // The middle is for sitting, drinking and changing money, along a wide promenade from the door to the fountain. The games
 // are in bays around it: a wing on each side, and a terrace across the far end.
 /**
- * The bays, from the far end to the door. `null` is one that waits for its game. For another game put it in place of a
- * `null`; with none left, add a row to both wings, and the house grows by that much.
+ * The bays, from the far end to the door, as bays.json has them, and for the phone app with fewer games bays-app.json.
+ * `null` is one that waits for its game. For another game put it in place of a `null`; with none left, add a row to both
+ * wings, and the house grows by that much.
  */
-export const WINGS: { west: (string | null)[][]; east: (string | null)[][] } = {
-  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', 'history'], ['patch', 'slide']],
-  east: [['fighter', 'brawl'], ['bubbles', 'legion'], ['unpack', 'busyline'], ['hoops', 'football'], ['plug', 'blockade']],
-};
+export const WINGS: { west: (string | null)[][]; east: (string | null)[][] } = BAYS_OF;
 /** Along the terrace from left to right, for what is played at a table. The wheel is in the middle. */
-export const NORTH: (string | null)[] = ['hearts', 'maximize', 'partners', 'poker', 'wheel', 'pool', 'patience', 'blackjack', 'admin'];
-const ROW = 22, PITCH = 11.5;
+export const NORTH: (string | null)[] = BAYS_OF.north;
+/** What stands against the wall of the terrace. */
+const WALL: string | null = BAYS_OF.wall;
+const ROW = 22, PITCH = 11.5, ALONG = NORTH.length > 7 ? 9.2 : 14.4;
 /** How large the house is: all of it, how deep the terrace is, where the middle of the promenade runs and where the wings end. */
 export interface House { w: number; d: number; terrace: number; mid: number; west: number; east: number }
 export const BASE: House = { w: 84, d: ROW + (WINGS.west.length - 1) * PITCH + 13.5, terrace: 13, mid: 42, west: 22.5, east: 61.5 };
@@ -49,7 +50,7 @@ export const upright = (p: Place): Place => (p.turn & 1 ? { ...p, w: p.d, d: p.w
 const place = (id: string, x: number, z: number, w = 7.4, d = 6.4, of = id, turn: Turn = 0): Place => ({ id, of, x, z, w: turn & 1 ? d : w, d: turn & 1 ? w : d, turn, at: spun({ x, z, turn }, 0, d / 2 - 0.5) });
 /** All bays by the rules, also those without a game. */
 const BAYS: [id: string | null, at: Place][] = [
-  ...NORTH.map((id, i): [string | null, Place] => [id, id === 'wheel' ? place(id, MID, 5, 4.4) : place(id ?? '', MID + (i - (NORTH.length - 1) / 2) * 9.2, 5, 6.6, 6)]),
+  ...NORTH.map((id, i): [string | null, Place] => [id, id === 'wheel' ? place(id, MID, 5, 4.4) : place(id ?? '', MID + (i - (NORTH.length - 1) / 2) * ALONG, 5, 6.6, 6)]),
   ...([[WINGS.west, 6, 16.6], [WINGS.east, W - 16.6, W - 6]] as const).flatMap(([rows, ...xs]) => rows.flatMap((row, r) => row.map((id, c): [string | null, Place] => {
     const court = id === 'hoops' || id === 'football';
     return [id, place(id ?? '', xs[c], ROW + r * PITCH, court ? 9.4 : 7.4, court ? 6.8 : 6.4)];
@@ -63,7 +64,7 @@ const RULES: Place[] = [
   place('bar', MID - 12.2, AISLE[1], 13.4, 5), place('gifts', MID + 9.2, AISLE[1], 8, 8), place('mirror', MID + 16.1, AISLE[1] + 1, 4.8, 6),
   place('bank', MID - 12, AISLE[2], 8, 6), place('scores', MID + 12, AISLE[2], 7.4, 6),
   // The slot machines against the wall of the terrace, between two of the stairs.
-  place('slots', (MID + 5 + EAST - 3.4) / 2, TERRACE + 2.5, 10, 4.4),
+  ...(WALL ? [place(WALL, (MID + 5 + EAST - 3.4) / 2, TERRACE + 2.5, 10, 4.4)] : []),
   ...BAYS.filter(([id]) => !id).map(([, p], i) => ({ ...p, id: `free${i}`, of: 'free' })),
 ];
 const SIZES = new Map(RULES.map((p) => [p.of, [p.w, p.d]]));
