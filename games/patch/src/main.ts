@@ -828,6 +828,7 @@ ruled(mod, Game, ON);
   // The pause is only drawn when it is opened.
   const row = el('div', '', el('i')); row.id = 'slot'; $('paused').append(row);
   [corner, aside] = guideButtons(io, '#slot>i');
+  aside?.classList.add('quiet'); corner?.classList.add('quiet');
   drawTitle();
 }
 mods({ id: 'patch', samples, mod, party, loop, sound, keys: [KEY, 'patch-keys'], set: () => ({ [KEY]: { lang, hero: picked } }), put: (b) => { b.className = 'quiet'; modgo = b; drawTitle(); }, intro: '#told' });

@@ -100,6 +100,10 @@ async function article() {
   await sleep(300);
   d = await dbg(page);
   check('help closes with E', d.dialog === null);
+  await page.keyboard.press('KeyO'); await sleep(200); d = await dbg(page);
+  check('O opens it again, as in every game', d.dialog !== null, String(d.dialog));
+  await page.keyboard.press('KeyO'); await sleep(200); d = await dbg(page);
+  check('and closes it', d.dialog === null);
   check('blocks found', d.counts.building >= 5 && d.counts.landmark >= 5 && d.counts.portal >= 20 && d.counts.vault >= 2 && d.counts.ad >= 2, JSON.stringify(d.counts));
   check('missions generated', d.missions.length >= 2);
 
