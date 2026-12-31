@@ -20,3 +20,12 @@
 - 官网卡片的短片：先 `bun build.mjs --unpack`，再 `bun games/unpack/tools/film.mjs <文件夹> [语言]`，每种语言出一个 8 秒的 mp4 和一张 webp。镜头写在 `SHOTS`，种子相同对局就相同；规则或电脑玩家改过之后要重新挑镜头。
 - 战绩页是 `main.ts` 的 `board()`：按住 Tab、手柄的 View 键，或手机上按住顶部的比分时显示，松开就收起，游戏不暂停。两队各按击倒数排，写着谁已倒下；带炸弹的只标自己这边的。手柄静音改在暂停页里。
 - 测试：`bun games/unpack/test.mjs`，加 `rules`、`eyes`、`above`、`touch` 或 `words` 只跑一部分，`touch` 用两个手指玩一遍，`words` 逐页查五种语言有没有漏字和溢出。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/unpack/mods/`：`heads.json`（爆头模式：身体很结实，手枪打头才疼；钱很少，跳得更高），`refund.js`（返现：每局开始全队送护甲；你爆头多得 600，每击倒三个回满血）。
+- 能改的数值：血量、枪、回合时长、钱、护甲和工具、投掷物。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Unpack.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`round`、`live`、`kill`、`hurt`、`bomb`、`won`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --unpack && bun test/mods.mjs unpack`。

@@ -12,3 +12,12 @@
 - 字节币：`coins.ts`，按打掉的兵值多少钱给，赢了另加奖励。`Player.beat` 记着打掉的总数，每次存档时付新增的。脚本里真人一局的时长是估的。打完一局记进记分牌，认输不记。
 - 测试：`bun games/patch/test.mjs`，加 `rules`、`looks`、`touch`、`mouse`、`keys` 或 `pad` 只跑一部分，可以同时跑。后四个各用一种操作真的走、建、打、过天，再攻下城。`window.patch.rate` 让动画走快。
 - 没做：英雄职业、部队单独走、另外两座城、随机地形、官网入口。真手机、Safari、真手柄没测过，译文没请母语者看过。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/patch/mods/`：`boom.json`（繁荣补丁：开局资源多，收入翻倍，每天走得更远，兵长得更快），`mail.js`（每日邮件：每天双方各收到一样资源；补丁日各得 5 个验证码兵）。
+- 能改的数值：英雄多少钱、最多几个、一天走几步、视野、兵种、英雄、技能、建筑和收入。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `PatchDay.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`day`、`patch`、`take`、`fight`、`beaten`、`level`、`town`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --patch && bun test/mods.mjs patch`。

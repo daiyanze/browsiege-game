@@ -12,3 +12,12 @@
 - 官网卡片的录像：`bun games/patience/tools/film.mjs <文件夹> [语言]`，八秒，经典、三峰、蜘蛛各一段。官网用 `<html data-hall>` 写“返回列表”去的地址，这时语言跟着网页走，不显示语言按钮。
 - 存档每种玩法各记一局：局号和走过的每一步，打开时重走一遍；规则变了、对不上的会被丢掉。
 - 测试：`bun games/patience/test.mjs`，加 `rules`、`mouse`、`win`、`words`、`keys`、`pad` 或 `touch` 只跑一部分；`words` 用五种语言在四种屏幕上找放不下的字，后面加语言、`win` 后面加玩法、`touch` 后面加设备名可以只跑一份，几份能同时跑；`win` 照提示把每种玩法的每档难度玩到赢。真手机、Safari 和真手柄没测过。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/patience/mods/`：`cheer.js`（啦啦队：每送走十张牌，还有赢的时候，都有人给你打气），`relaxed.json`（轻松规则：经典接龙一次翻一张、空列什么牌都能放；高尔夫首尾相接；金字塔牌堆多翻几遍）。
+- 能改的数值：每次翻几张牌、空列能放什么、几个空位、高尔夫和三峰首尾接不接、金字塔翻几遍。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Patience.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`move`、`home`、`stock`、`won`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `Seen`。规则只能看和说话，不能动牌：退一步的时候整局会重算一遍。
+- 测试：`bun build.mjs --patience && bun test/mods.mjs patience`。

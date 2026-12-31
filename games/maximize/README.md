@@ -35,3 +35,12 @@
 ## 测试
 
 `bun games/maximize/test.mjs`，加 `rules`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，`words fr` 只查一种语言。要先构建。手机是模拟的，真手机和真手柄没试过，译文没请母语者看过。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/maximize/mods/`：`alarm.js`（最后一张警报：每人第一次只剩一张时，要再捡两张；出五张牌的人扔掉最小的一张），`sprint.json`（短赛重罚：有人扣到 15 分就结束，手里剩 6 张以上就双倍扣）。
+- 能改的数值：几分结束、剩几张起算双倍。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Maximize.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`play`、`pass`、`lead`、`last`、`over`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --maximize && bun test/mods.mjs maximize`。

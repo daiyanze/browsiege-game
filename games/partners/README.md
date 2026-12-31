@@ -15,3 +15,12 @@
 - 调平衡：`bun games/partners/tools/balance.mjs [局数] [水平] [水平]`，每副牌换座位打两次。
 - 官网卡片的录像：`bun games/partners/tools/film.mjs <文件夹> [语言]`，先要 `--partners` 构建。
 - 测试：`bun games/partners/test.mjs`，加 `rules` 或 `page` 只跑一部分。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/partners/mods/`：`alms.js`（拉一把：每有一人出完，手牌最多的人扔掉最小的两张；出炸弹的人捡回一张），`wild.json`（随缘发牌：只洗一次牌，炸弹更多；两对就能连对，每个没出完牌的人算两分）。
+- 能改的数值：手里还有牌的人算几分、顺子和连对最少几张、洗几次牌。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Partners.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`shown`、`raised`、`play`、`fork`、`hook`、`pass`、`lead`、`out`、`over`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --partners && bun test/mods.mjs partners`。

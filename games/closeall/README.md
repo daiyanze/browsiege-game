@@ -21,3 +21,12 @@ bun games/closeall/tools/balance.mjs 6 0.6 1   # 电脑代打：每个角色几�
 - 官网页面从 `games/closeall/page.html` 生成：`<html data-hall="games.html">` 时出现“全部游戏”链接。卡片录像用 `bun games/closeall/tools/film.mjs <文件夹>` 重录，需要 ffmpeg。
 - 画面是夜里的深色网页。`night.ts` 画背景：天空、远处的窗口、发光的卡片和地面倒影，发光和模糊只画一次存成图片（Safari 的画布不能模糊），下一段的图在这一段打的时候每帧备一张。`light.ts` 画弧光、火花、裂纹和集中线。队友的光效调淡，出招提示画在光效上面。连续两秒低于每秒 42 帧就不画远处窗口和倒影。系统设了减少动态效果时不震动、不推近，闪白很淡。
 - 还没做：只有一关、4 个角色。真手机、Safari 和真人难度没测，译文没请母语者校对。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/closeall/mods/`：`shift.json`（加班夜：只有三段路，人更多，咖啡更管用，能重来 5 次），`snacks.js`（边打边吃：每关掉 5 个回一点血和能量，过一段送一杯咖啡）。
+- 能改的数值：角色手感、几次机会、咖啡和卡顿、关卡里的平台和怪。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `CloseAll.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`gone`、`cleared`、`hit`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --closeall && bun test/mods.mjs closeall`。

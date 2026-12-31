@@ -16,3 +16,12 @@
 - 官网卡片的录像：`bun games/football/tools/film.mjs <文件夹> [语言]`，录固定种子里的一个进球和回放。改了规则或数值，那一步可能不再进球，脚本会报错，要重新找种子。
 - 测试：`bun games/football/test.mjs`，加 `rules`、`keys`、`touch` 或 `words` 只跑一部分。`words` 在五种语言、四种屏幕上查有没有放不下的字。
 - 还没有：换人、伤病、天气、花式过人、解说和联赛。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/football/mods/`：`giant.json`（巨门狂轰：球门又宽又高，射门更重，球更弹，裁判几乎不吹犯规），`golden.js`（越晚越值钱：下半场进球算两个；进球后，丢球的一方体力回满）。
+- 能改的数值：球门大小、球的弹性和摩擦、射门和铲球、犯规和红黄牌、每个角色。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Football.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`goal`、`save`、`miss`、`tackle`、`foul`、`offside`、`half`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --football && bun test/mods.mjs football`。
