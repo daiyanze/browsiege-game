@@ -20,14 +20,14 @@ hub.seats ??= []; const people = () => hub.seats.filter(Boolean).map((s) => s.wh
 const mine = hub.seats[me] = { who: { id: me, name: ['Ada', 'Bo'][me], color: ['#ffd257', '#8fd0ff'][me], away: false, sat: me }, ear: null };
 window.lobbyTable = { me, people, say(d, to, fast) { const t = JSON.stringify(d); hub.sent = (hub.sent ?? 0) + t.length; for (const s of hub.seats) if (s && s !== mine && !s.who.gone && (to === undefined || to === s.who.id)) setTimeout(() => s.ear?.heard(me, JSON.parse(t)), 8); }, listen(e) { mine.ear = e; for (const s of hub.seats) if (s && s !== mine) s.ear?.changed(); } };
 window.go = () => { mine.who.gone = true; document.querySelector('iframe').remove(); for (const s of hub.seats) if (s && s !== mine) s.ear?.changed(); };
-const f = document.createElement('iframe'); f.style.cssText = 'border:0;width:100vw;height:100vh;display:block'; f.allow = 'gamepad'; f.src = '/' + id + '/index.html'; document.body.append(f);
+const f = document.createElement('iframe'); f.style.cssText = 'border:0;width:100vw;height:100vh;display:block'; f.allow = 'gamepad'; f.src = '/' + id; document.body.append(f);
 </script>`;
 const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   const path = decodeURIComponent(new URL(req.url).pathname);
   if (path === '/') return new Response('<!DOCTYPE html><body style="margin:0;display:flex;gap:4px;background:#f0f">', { headers: { 'content-type': 'text/html' } });
   if (path === '/seat') return new Response(SEAT, { headers: { 'content-type': 'text/html' } });
   const [, id, ...rest] = path.split('/');
-  if (rest.join('/') === 'index.html') return new Response(pageOf(id).replace(/<html lang="[^"]*"/, `<html lang="${lang}"`), { headers: { 'content-type': 'text/html' } });
+  if (rest.join('/') === 'index.html' && existsSync(`games/${id}`)) return new Response(pageOf(id).replace(/<html lang="[^"]*"/, `<html lang="${lang}"`), { headers: { 'content-type': 'text/html' } });
   const file = `dist/${id}/${rest.join('/')}`;
   return existsSync(file) ? new Response(readFileSync(file), { headers: { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' } }) : new Response('', { status: 404 });
 } });
@@ -42,7 +42,7 @@ for (const id of ids) {
   if (touch) await page.evaluate(() => { document.body.style.flexDirection = 'column'; });
   const sides = [];
   for (const me of [0, 1]) {
-    await page.evaluate(([me, id, w, h]) => { const f = document.createElement('iframe'); f.style.cssText = `border:0;width:${w}px;height:${h}px;flex:none`; f.src = `/seat#${me}/${id}`; f.id = `f${me}`; document.body.append(f); }, [me, id, w, h]);
+    await page.evaluate(([me, id, path, w, h]) => { const f = document.createElement('iframe'); f.style.cssText = `border:0;width:${w}px;height:${h}px;flex:none`; f.src = `/seat#${me}/${path}`; f.id = `f${me}`; document.body.append(f); }, [me, id, kit.page ?? `${id}/index.html`, w, h]);
     const seat = await (await page.waitForSelector(`#f${me}`)).contentFrame(), inner = await (await seat.waitForSelector('iframe')).contentFrame();
     sides.push({ seat, g: inner });
   }

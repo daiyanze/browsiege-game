@@ -5,7 +5,7 @@ import { Live, type LiveGame } from './live';
 import { Table, lineHere, type Line } from './table';
 import { Turns, type TurnGame } from './turns';
 import { Moves, type MoveGame } from './moves';
-import { Race } from './race';
+import { Race, type RaceGame } from './race';
 import { words } from './words';
 
 interface Card { ready: boolean; /** The round one plays at the moment, or 0. */ round: number; pick: unknown; versus: boolean }
@@ -176,8 +176,9 @@ export class Party<P, O> {
     return (this.turns = new Turns(this.table, this.deal!, game, () => { this.say(this.w.ended(this.nameOf(lead))); this.done(); this.host.back(); }));
   }
   playMoves<G, A>(game: MoveGame<G, A, any, any>): Moves<G, A> { return (this.moves = new Moves(this.table, this.deal!, game)); }
-  playRace(told: () => void): Race { return (this.race = new Race(this.table, this.deal!, told)); }
-  /** Who has won a race, for the page that shows it. */
+  playRace(told: () => void): Race { return (this.race = new Race(this.table, this.deal!, this.host.game as RaceGame<P, O>, told)); }
+  /** Who held out the longest, and who was through first, for the page that shows it. */
+  longest(id: number): string { return id === this.table.me ? this.w.youLast : this.w.last1(this.nameOf(id)); }
   first(id: number): string { return id === this.table.me ? this.w.youFirst : this.w.first1(this.nameOf(id)); }
   /** The computer did something for somebody who took too long. `id` is their number in the room. */
   tooLate(id: number): void { this.say(this.w.late(this.nameOf(id))); }

@@ -174,14 +174,20 @@ async function race(id, g, { opts = {}, task = (o) => o }) {
   check(`${id}: stands whatever others send`, !odd, odd);
   const n = 3, { tables, go } = people(n), deal = { round: 1, seed: 11, lead: 0, who: Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, color: '#fff', pick: null })), opts: g.opts(opts) };
   check(`${id}: everybody has the same task`, JSON.stringify(task(g.opts(plain(deal.opts)))) === JSON.stringify(task(deal.opts)));
-  const told = [0, 0, 0], all = tables.map((t, i) => new Race(t, deal, () => { told[i]++; }));
+  const told = [0, 0, 0], all = tables.map((t, i) => new Race(t, deal, g, () => { told[i]++; }));
   all[1].tell(40); await pause(2);
   check(`${id}: all hear how far somebody is`, all[0].order[0].id === 1 && all[2].order[0].far === 40 && told[0] && told[2] && !told[1]);
-  all[2].tell(100, true); await pause(15); all[0].tell(100, true); await pause();
-  check(`${id}: all agree on who was first`, all.every((r) => r.first?.id === 2 && r.order.map((x) => x.id).join() === '2,0,1'), all.map((r) => r.order.map((x) => x.id).join()).join(' '));
-  go(1);
-  check(`${id}: whoever left is marked`, all[0].order[2].gone);
+  if (g.most) {
+    all[0].tell(5, false, { more: 2, out: true }); all[2].tell(5, false, { more: 9 }); await pause(3);
+    check(`${id}: nobody has won while somebody goes on`, all.every((r) => !r.first));
+    all[2].tell(5, false, { more: 9, out: true }); all[1].tell(40, false, { out: true }); await pause(3);
+  } else { all[2].tell(100, true); await pause(15); all[0].tell(100, true); await pause(); }
+  check(`${id}: all agree on who was first`, all.every((r) => r.first?.id === (g.most ? 1 : 2) && r.order.map((x) => x.id).join() === (g.most ? '1,2,0' : '2,0,1')), all.map((r) => r.order.map((x) => x.id).join()).join(' '));
   all.forEach((r) => r.end());
+  const more = tables.map((t) => new Race(t, deal, g, () => {}));
+  go(1);
+  check(`${id}: whoever left is marked`, more[0].order.find((r) => r.id === 1).gone);
+  more.forEach((r) => r.end());
 }
 
 const missing = [];

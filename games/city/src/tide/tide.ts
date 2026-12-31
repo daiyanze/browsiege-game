@@ -16,6 +16,7 @@ import {
   BLOCK_DMG, BOOSTS, ECHO, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LATE_FROM, LEVEL_MULT, MAX_FOES, MAX_FOES_TOUCH, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
   MAX_DASH, PINS, PLAYER, RAISE_ODDS, ROCKET_BLAST, SLOTS, SNIP, SLOT_OFFER, LateFoe, SpecialFoe, BOSSES, SPECIAL_AT, PAYWALL, UPDATE, STAT_RANGE, STEAL_PER_SEC, Stat, TIMER, UPGRADE_PRICE, VIDEO, WHEEL, WeaponId, rerollPrice, tierOdds, waveBonus,
 } from './data';
+import type { Rally } from '../rally';
 import { Rules, hpGrowth, swapped, waveSpec } from './rules';
 import { Pic, foePic, latePic, ownPic, specialPic } from './art';
 import { Specials, isSpecial } from './specials';
@@ -78,6 +79,8 @@ export interface TideHost {
   /** Byte coins, seen to fall at a place of the page, and how many this run has brought. */
   coin(n: number, x: number, y: number): void;
   coinsMade: number;
+  /** Friends who play the same waves on their own pages, or null. */
+  readonly rally: Rally | null;
   pauseTide(): void;
   leaveTide(): void;
 }
@@ -448,7 +451,11 @@ export class Tide implements ModeLayer {
   }
 
   /** Drops this run and asks for a hero and a first weapon again. */
+  /** Word of the others has come, for the page at the end. */
+  rallied(): void { if (this.phase === 'end') this.redraw(); }
+
   restart(): void {
+    this.g.rally?.leave();
     this.reset();
     this.openHeroes();
   }
@@ -485,6 +492,12 @@ export class Tide implements ModeLayer {
   }
 
   private startRun(first: string): void {
+    const { rally } = this.g;
+    // With friends everybody gets the same waves, and begins when all do.
+    if (rally) return rally.ready(this.hero, (seed) => { this.rng = new Rng((this.seed = seed)); this.beginRun(first); });
+    this.beginRun(first);
+  }
+  private beginRun(first: string): void {
     this.mods?.runStart();
     this.arms = [{ id: first, level: 1, cd: 0 }];
     // Two hands more, so one more weapon to begin with.
@@ -566,6 +579,7 @@ export class Tide implements ModeLayer {
   private endWave(): void {
     const g = this.g;
     this.phase = 'sweep';
+    this.g.rally?.tell(this.wave + 1, this.kills);
     this.phaseT = 1.1;
     for (const f of this.foes) g.burst(f.x, f.y - HAND_Z, 6, COLORS.white, 160, 4);
     let lost = 0;
@@ -594,6 +608,7 @@ export class Tide implements ModeLayer {
     const pay = reward - this.paid;
     this.paid = reward;
     let open = true;
+    this.g.rally?.tell(waves, this.kills, true);
     this.clearField();
     const show = (best: number | null) => {
       this.redraw = () => show(best);
@@ -602,7 +617,8 @@ export class Tide implements ModeLayer {
       };
       if (!this.g.solo) this.keys.KeyE = () => this.g.leaveTide();
       Object.assign(this.keys, this.hallKeys());
-      if (won) {
+      // Among friends the last wave is the last.
+      if (won && !this.g.rally) {
         this.keys.KeyC = () => {
           open = false;
           this.openShop();
@@ -613,12 +629,13 @@ export class Tide implements ModeLayer {
         lead: won ? T.tide.wonLead : T.tide.lostLead,
         lost: !won,
         notes: [
+          ...(this.g.rally?.lines((n) => say(T.tide.wave, { n })) ?? []),
           say(T.tide.kills, { n: this.kills }),
           say(this.g.solo ? T.tide.soloIncome : T.tide.income, { bytes: this.earned, n: reward }),
           best === null ? '' : best > 0 ? say(this.g.solo ? T.tide.soloBest : T.tide.best, { n: best }) : this.g.solo ? T.tide.soloFirst : T.tide.first,
           this.rules.modded ? '' : `${COIN_WORDS[lang].got(this.g.coinsMade)} · ${COIN_WORDS[lang].have(coins())}`,
         ].filter(Boolean),
-        acts: [...this.hallActs(), ...(won ? [{ key: 'KeyC', cap: 'C', label: T.tide.endless }] : []), { key: 'KeyR', cap: 'R', label: T.tide.again }, ...(this.g.solo ? [] : [{ key: 'KeyE', cap: 'E', label: T.tide.toCity }])],
+        acts: [...this.hallActs(), ...(won && !this.g.rally ? [{ key: 'KeyC', cap: 'C', label: T.tide.endless }] : []), { key: 'KeyR', cap: 'R', label: T.tide.again }, ...(this.g.solo ? [] : [{ key: 'KeyE', cap: 'E', label: T.tide.toCity }])],
       });
     };
     show(null);
