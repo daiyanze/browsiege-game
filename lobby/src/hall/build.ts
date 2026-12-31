@@ -2,6 +2,7 @@
 // Boxes and round pieces only, welded together, so that the whole room is drawn in a few goes.
 import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/solid';
 import * as art from './art';
+import type { Area } from './art';
 import { icon } from '../wear/dress';
 import { ATRIUM, D, DECOR, MID, PILLARS, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, block as solid, lift, spun, upright, type DecorKind, type Place, type Turn } from './plan';
 
@@ -13,7 +14,8 @@ interface Spin { x: number; y: number; z: number; turn: Turn; k: number }
 const FLAT: Spin = { x: 0, y: 0, z: 0, turn: 0, k: 1 };
 /** Remembers its faces, for the shadow that they throw. Turns all it is given by `spin`. */
 class Solids extends Shapes {
-  readonly faces: number[][][] = [];
+  /** By what they are part of: one path of all of them takes a second to fill. */
+  readonly faces: number[][][][] = [];
   spin = FLAT;
   override face(a: number[], b: number[], c: number[], d: number[], normal: number[], side: string | Spot): void {
     const { spin } = this;
@@ -22,8 +24,21 @@ class Solids extends Shapes {
       [a, b, c, d] = [at(a), at(b), at(c), at(d)];
       const [nx, nz] = spun({ x: 0, z: 0, turn: spin.turn }, normal[0], normal[2]); normal = [nx, normal[1], nz];
     }
-    this.faces.push([a, b, c, d]); super.face(a, b, c, d, normal, side);
+    this.faces.at(-1)!.push([a, b, c, d]); super.face(a, b, c, d, normal, side);
   }
+}
+
+/** From where the light comes. */
+export const SUN: V = [-13, 30, 17];
+type Block = [x: number, z: number, w: number, d: number, top?: number];
+/** Something that stands there by itself: what it is and where, what it is made of, and what of it is in the way or lit. */
+interface Part { key: string; lit: Solids; lamp: Solids; blocks: Block[]; bulbs: V[]; area: Area }
+
+/** Where something and its shadow and rug are on the floor. A rug, with the light on it, goes `rug` to all sides. */
+function reach(o: Solids, { x, z }: Spin, rug: number): Area {
+  const a = rug ? [x - rug, z - rug, x + rug, z + rug] : [Infinity, Infinity, -Infinity, -Infinity], [sx, sy, sz] = SUN;
+  for (const faces of o.faces) for (const f of faces) for (const [u, y, v] of f) for (const up of [0, Math.max(0, y)]) { const [m, n] = [u - (sx / sy) * up, v - (sz / sy) * up]; a[0] = Math.min(a[0], m); a[1] = Math.min(a[1], n); a[2] = Math.max(a[2], m); a[3] = Math.max(a[3], n); }
+  return [a[0], a[1], a[2] - a[0], a[3] - a[1]];
 }
 
 export class Room {
@@ -36,12 +51,13 @@ export class Room {
   private lit!: Solids;
   /** What shines by itself. */
   private lamp!: Solids;
-  /** All of both, by what they are part of. Only the edit version has more than the house. */
-  private parts = new Map<string, [Solids, Solids]>();
+  /** What it is all made of. Only the edit version has more than the house: there what has not changed is used again. */
+  private parts = new Map<string, Part>();
+  private part!: Part;
   /** Where little lights run along the signs. */
   readonly bulbs: [...V, part: string][] = [];
   private now = '';
-  bulb(x: number, y: number, z: number): void { const { spin } = this.lit; if (spin !== FLAT) [x, z] = spun(spin, x - spin.x, z - spin.z); this.bulbs.push([x, y, z, this.now]); }
+  bulb(x: number, y: number, z: number): void { const { spin } = this.lit; if (spin !== FLAT) [x, z] = spun(spin, x - spin.x, z - spin.z); this.bulbs.push([x, y, z, this.now]); this.part.bulbs.push([x, y, z]); }
   /** The part that is shown somewhere else than it was built, and how far from there. */
   moved: { id: string; by: V } | null = null;
 
@@ -64,29 +80,35 @@ export class Room {
     add('tel', art.words('…', 90, 60, 80, '#fff', '#c2303c'));
     this.raise();
   }
-  /** Builds everything where plan.ts says that it is. */
-  raise(): void {
-    for (const both of this.parts.values()) for (const o of both) o.dispose();
+  /** Builds everything where plan.ts says that it is, and says where the floor looks different now. */
+  raise(): Area[] {
+    const old = [...this.parts.values()], fresh: Part[] = [];
     this.parts.clear(); this.bulbs.length = 0; this.moved = null;
-    this.part('house');
-    this.shell();
-    for (const p of [...PLACES, ...VACANT]) {
-      this.part(p.id, { x: p.x, y: lift(p.x, p.z), z: p.z, turn: p.turn, k: 1 });
-      const q = upright(p); this.sign(q); PROPS[p.of]?.(this.at(q));
-    }
-    DECOR.forEach(({ kind, x, z, turn, k }, i) => { const y = lift(x, z); this.part(`decor${i}`, { x, y, z, turn, k }); NICE[kind](this.at({ id: '', of: kind, x, z, w: 1, d: 1, turn: 0, at: [x, z] })); });
-    this.part('house');
-    for (const both of this.parts.values()) for (const o of both) o.weld();
-  }
-  /** What comes next belongs to this. It is a piece of its own if things are to be moved. */
-  private part(id: string, spin = FLAT): void {
-    this.now = id;
-    if (!this.parts.has(id)) this.parts.set(id, !this.loose && this.parts.size ? this.parts.get('house')! : [new Solids(this.stage, this.signs, false), new Solids(this.stage, this.signs, false, { lit: false })]);
-    [this.lit, this.lamp] = this.parts.get(id)!;
-    this.lit.spin = this.lamp.spin = spin;
+    const make = (id: string, like: unknown, spin: Spin, build: () => void, rug = 0): void => {
+      const key = JSON.stringify([like, spin]), i = this.loose ? old.findIndex((p) => p.key === key) : -1, first = this.parts.get('house');
+      if (i >= 0) { // It stands there already.
+        const p = old.splice(i, 1)[0]; this.parts.set(id, p); p.lit.at(0, 0, 0); p.lamp.at(0, 0, 0);
+        for (const b of p.blocks) solid(...b); for (const [x, y, z] of p.bulbs) this.bulbs.push([x, y, z, id]);
+        return;
+      }
+      const p = (this.part = !this.loose && first ? first : { key, lit: new Solids(this.stage, this.signs, false), lamp: new Solids(this.stage, this.signs, false, { lit: false }), blocks: [], bulbs: [], area: [0, 0, 0, 0] });
+      this.parts.set(id, p); this.now = id; this.lit = p.lit; this.lamp = p.lamp;
+      p.lit.spin = p.lamp.spin = spin; p.lit.faces.push([]); p.lamp.faces.push([]);
+      build();
+      if (this.loose) { p.lit.weld(); p.lamp.weld(); p.area = reach(p.lit, spin, rug); fresh.push(p); }
+    };
+    make('house', [W, D, TERRACE, MID, STAIRS], FLAT, () => this.shell());
+    make('fountain', 'fountain', { ...FLAT, x: ATRIUM.x, z: ATRIUM.z }, () => this.fountain(), ATRIUM.r + 0.5);
+    for (const p of [...PLACES, ...VACANT]) if (p.z < TERRACE) make(`wall-${p.id}`, ['wall', p.x, p.of === 'wheel'], FLAT, () => this.panel(p));
+    PILLARS.forEach(({ x, z }, i) => make(`pillar${i}`, ['pillar', x, z], FLAT, () => this.pillar(x, z)));
+    for (const p of [...PLACES, ...VACANT]) make(p.id, p.of, { x: p.x, y: lift(p.x, p.z), z: p.z, turn: p.turn, k: 1 }, () => { const q = upright(p); this.sign(q); PROPS[p.of]?.(this.at(q)); }, Math.max(p.w, p.d) * 0.8);
+    DECOR.forEach(({ kind, x, z, turn, k }, i) => make(`decor${i}`, kind, { x, y: lift(x, z), z, turn, k }, () => NICE[kind](this.at({ id: '', of: kind, x, z, w: 1, d: 1, turn: 0, at: [x, z] }))));
+    if (!this.loose) { this.lit.weld(); this.lamp.weld(); }
+    for (const p of old) { p.lit.dispose(); p.lamp.dispose(); }
+    return [...old, ...fresh].map((p) => p.area);
   }
   /** Shows a part this far from where it was built. */
-  drag(id: string, x: number, y: number, z: number): void { this.moved = { id, by: [x, y, z] }; for (const o of this.parts.get(id) ?? []) o.at(x, y, z); }
+  drag(id: string, x: number, y: number, z: number): void { this.moved = { id, by: [x, y, z] }; const p = this.parts.get(id); p?.lit.at(x, y, z); p?.lamp.at(x, y, z); }
   cover(q: Sign): HTMLCanvasElement { return art.canvas(400, 241, (g) => { g.fillStyle = q.paint; g.fillRect(0, 0, 400, 241); if (q.cover) g.drawImage(q.cover, 0, 0, 400, 241); }); }
   /** In another language. */
   say(signs: Record<string, Sign>): void {
@@ -97,21 +119,25 @@ export class Room {
    * The shadow of everything on the floor, as a picture of `px` to the unit. Nothing here moves and the light stays, so it is
    * painted on the floor once, and the graphics card has none to look up: that was a third of its work.
    */
-  shadow(px: number, [sx, sy, sz]: V): HTMLCanvasElement {
-    const faces = [...new Set([...this.parts.values()].map(([o]) => o))].flatMap((o) => o.faces);
-    return art.canvas(W * px, D * px, (g) => {
+  shadow(px: number, [left, top, wide, deep]: Area = [0, 0, W, D]): HTMLCanvasElement {
+    const [sx, sy, sz] = SUN, near = ({ area: [x, z, w, d] }: Part) => !this.loose || (x < left + wide && x + w > left && z < top + deep && z + d > top);
+    const all = [...new Set([...this.parts.values()].filter(near).map((p) => p.lit))].flatMap((o) => o.faces);
+    return art.canvas(wide * px, deep * px, (g) => {
+      g.translate(-left * px, -top * px);
       for (const [z, d, floor] of [[0, TERRACE, UP], [TERRACE, D - TERRACE, 0]]) {
-        g.save(); g.beginPath(); g.rect(0, z * px, W * px, d * px); g.clip(); g.beginPath();
-        for (const f of faces) {
+        g.save(); g.beginPath(); g.rect(0, z * px, W * px, d * px); g.clip(); g.fillStyle = '#c3c3d2';
+        for (const faces of all) { g.beginPath(); for (const f of faces) {
           if (f.every((p) => p[1] <= floor + 0.02)) continue;
           const at = f.map(([x, y, w]) => { const up = Math.max(0, y - floor); return [(x - (sx / sy) * up) * px, (w - (sz / sy) * up) * px]; });
+          if (this.loose && (at.every(([x]) => x < left * px) || at.every(([x]) => x > (left + wide) * px) || at.every(([, y]) => y < top * px) || at.every(([, y]) => y > (top + deep) * px))) continue;
           // All of them turn the same way, or two that overlap would leave a hole.
           let turn = 0; at.forEach(([x, y], i) => { const [u, v] = at[(i + 1) % 4]; turn += x * v - u * y; });
           if (Math.abs(turn) < 0.5) continue;
           if (turn < 0) at.reverse();
           at.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
         }
-        g.fillStyle = '#c3c3d2'; g.fill(); g.restore();
+        g.fill(); }
+        g.restore();
       }
     });
   }
@@ -150,9 +176,10 @@ export class Room {
   /** Something is in the way there. */
   block(x: number, z: number, w: number, d: number, top?: number): void {
     const { spin } = this.lit;
-    if (spin === FLAT) return solid(x, z, w, d, top);
+    const put = (...b: Block): void => { solid(...b); if (this.loose) this.part.blocks.push(b); };
+    if (spin === FLAT) return put(x, z, w, d, top);
     const [u, v] = spun(spin, (x - spin.x) * spin.k, (z - spin.z) * spin.k);
-    solid(u, v, (spin.turn & 1 ? d : w) * spin.k, (spin.turn & 1 ? w : d) * spin.k, top === undefined ? top : spin.y + (top - spin.y) * spin.k);
+    put(u, v, (spin.turn & 1 ? d : w) * spin.k, (spin.turn & 1 ? w : d) * spin.k, top === undefined ? top : spin.y + (top - spin.y) * spin.k);
   }
   plant(x: number, z: number, k = 1): void {
     const y = lift(x, z);
@@ -192,7 +219,6 @@ export class Room {
       const x = MID + (i + 0.5) * 9.2; if (x < 0 || x > W) continue;
       pillar(x, UP, 0.15, false);
     }
-    for (const p of [...PLACES, ...VACANT]) if (p.z < TERRACE) { this.box(gold, p.x, 2.1, 0.03, 7, 3, 0.06, bright); this.box('#8a2c40', p.x, 2.25, 0.06, 6.7, 2.7, 0.06); if (p.of !== 'wheel') this.neon('#ffe2a4', p.x, 5.4, 0.1, 6.4, 0.12, 0.08); }
     for (let z = TERRACE + 3.2; z < D; z += 11.5 / 2) for (const x of [0.12, W - 0.12]) {
       const s = x < 1 ? 1 : -1;
       pillar(x, 0, z, true); this.neon('#ffe6b4', x + s * 0.3, 3.6, z, 0.25, 0.9, 0.4);
@@ -223,21 +249,29 @@ export class Room {
     this.box(gold, MID, N, -0.2, 11.6, 2.3, 0.9, bright); this.box(dark, MID, N + 0.2, 0.27, 11, 1.9, 0.1);
     this.show(this.pics.title, MID, N + 0.36, 0.34, 8.4, 1.59);
     for (let i = 0; i <= 30; i++) for (const y of [N + 0.1, N + 2.2]) this.bulb(MID + (i / 30 - 0.5) * 11.3, y, 0.34);
-    // The fountain, and on it what everybody here has in their hand.
-    this.part('fountain');
+  }
+
+  /** The panel on the wall behind a place on the terrace. */
+  private panel(p: Place): void {
+    this.box('#e3b04f', p.x, 2.1, 0.03, 7, 3, 0.06, '#ffd98a'); this.box('#8a2c40', p.x, 2.25, 0.06, 6.7, 2.7, 0.06); if (p.of !== 'wheel') this.neon('#ffe2a4', p.x, 5.4, 0.1, 6.4, 0.12, 0.08);
+  }
+
+  /** On it is what everybody here has in their hand. */
+  private fountain(): void {
     const { x, z } = ATRIUM;
     this.tube('#efe2cb', x, 0, z, 2.5, 0.5, 2.5, '#efe2cb', 0, 28); this.tube('#e3b04f', x, 0.42, z, 2.56, 0.12, 2.56, '#ffd98a', 0, 28); this.tube('#3f9fc4', x, 0.5, z, 2.2, 0.09, 2.2, '#6cc6e4', 0, 28);
     this.tube('#efe2cb', x, 0.5, z, 1, 0.7, 0.85, '#ffd98a'); this.tube('#e3b04f', x, 1.2, z, 0.62, 0.5, 0.5, '#ffd98a');
     this.block(x, z, 4.2, 4.2, 0.58); this.block(x, z, 5, 2.4, 0.58); this.block(x, z, 2.4, 5, 0.58); this.block(x, z, 1.9, 1.7);
     const P = 0.19;
     CURSOR.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== ' ') { const white = row[c] === '.'; this.box(white ? '#fffaf0' : '#35203a', x + (c - 5) * P, 1.7 + (CURSOR.length - 1 - r) * P, z, P, P, white ? 0.5 : 0.42); } });
-    for (const [i, { x: cx, z: cz }] of PILLARS.entries()) {
-      this.part(`pillar${i}`);
-      this.box('#3a1420', cx, 0, cz, 1.5, 0.3, 1.5, gold); this.box(gold, cx, 0.3, cz, 1.25, 0.2, 1.25, bright); this.tube(stone, cx, 0.5, cz, 0.52, 4.9, 0.46, stone, 0, 14);
-      this.tube(gold, cx, 1.5, cz, 0.56, 0.12, 0.56, bright, 0, 14); this.tube(gold, cx, 4.5, cz, 0.54, 0.14, 0.54, bright, 0, 14);
-      this.tube(gold, cx, 5.3, cz, 0.5, 0.5, 0.85, bright, 0, 14); this.neon('#fff3cf', cx, 5.8, cz, 1.1, 0.35, 1.1); this.box(gold, cx, 6.15, cz, 1.4, 0.16, 1.4, bright);
-      this.block(cx, cz, 1.4, 1.4);
-    }
+  }
+
+  private pillar(cx: number, cz: number): void {
+    const gold = '#e3b04f', bright = '#ffd98a', stone = '#efe2cb';
+    this.box('#3a1420', cx, 0, cz, 1.5, 0.3, 1.5, gold); this.box(gold, cx, 0.3, cz, 1.25, 0.2, 1.25, bright); this.tube(stone, cx, 0.5, cz, 0.52, 4.9, 0.46, stone, 0, 14);
+    this.tube(gold, cx, 1.5, cz, 0.56, 0.12, 0.56, bright, 0, 14); this.tube(gold, cx, 4.5, cz, 0.54, 0.14, 0.54, bright, 0, 14);
+    this.tube(gold, cx, 5.3, cz, 0.5, 0.5, 0.85, bright, 0, 14); this.neon('#fff3cf', cx, 5.8, cz, 1.1, 0.35, 1.1); this.box(gold, cx, 6.15, cz, 1.4, 0.16, 1.4, bright);
+    this.block(cx, cz, 1.4, 1.4);
   }
   /** The screen at the back of a place, with its name over it. */
   private sign(p: Place): void {

@@ -84,7 +84,6 @@ export class Edit {
   private fingers = new Map<number, [number, number]>();
   private pinch = 0;
   private hall: Hall | null = null;
-  private late = 0;
   private el = document.createElement('div');
   private ink = document.createElement('canvas');
   private bar = document.createElement('div');
@@ -101,7 +100,7 @@ export class Edit {
     this.el.id = 'edit'; this.el.tabIndex = -1; this.el.append(this.ink); this.bar.id = 'editBar'; this.card.id = 'editCard'; this.warn.id = 'editWarn'; this.warn.setAttribute('role', 'status');
     for (const [id, name, does] of [
       ['editWalk', '走走看', () => this.turn()], ['editUndo', '撤销', () => this.step(this.back, this.ahead)], ['editRedo', '重做', () => this.step(this.ahead, this.back)],
-      ['editPlus', '添加', () => this.palette()], ['editPaste', '粘贴', () => this.paste()], ['editAll', '看全景', () => { this.cam.d = 0; }], ['editReset', '恢复原样', () => this.change(() => { this.layout = copy(OWN as Layout); this.at = null; })], ['editCopy', '复制布局', () => this.hand()],
+      ['editPlus', '添加', () => this.palette()], ['editPaste', '粘贴', () => this.paste()], ['editAll', '看全景', () => { this.halt(); this.cam.d = 0; }], ['editReset', '恢复原样', () => this.change(() => { this.layout = copy(OWN as Layout); this.at = null; })], ['editCopy', '复制布局', () => this.hand()],
     ] as [string, string, () => void][]) this.bar.append(this.button(name, does, id));
     this.menu.id = 'editAdd'; this.menu.hidden = true;
     for (const [title, list] of MENU) { const h = document.createElement('h3'), row = document.createElement('div'); h.textContent = title; row.append(...list.map(([name, [kind, of]]) => this.button(name, () => { this.menu.hidden = true; this.add({ kind, of, turn: 0, k: of === 'palm' ? 1.5 : 1 }); }))); this.menu.append(h, row); }
@@ -261,7 +260,10 @@ export class Edit {
   }
 
   /** What overlaps, stands in the way of the stairs, half on the terrace, or cannot be reached. */
+  private same = '';
+  private changes = 0;
   private judge(): void {
+    this.changes++;
     const all = this.things().filter((t) => t.of !== 'rug'), said: string[] = [], bad = (this.bad = new Set<string>());
     all.forEach((a, i) => { for (const b of all.slice(i + 1)) if (meets(a, b)) { bad.add(a.id).add(b.id); said.push(`${a.name}和${b.name}叠在一起`); } });
     for (const a of all) {
@@ -273,7 +275,7 @@ export class Edit {
     this.warn.replaceChildren(...[...said.slice(0, 5), ...(said.length > 5 ? [`还有 ${said.length - 5} 处`] : [])].map((s) => { const p = document.createElement('p'); p.textContent = s; return p; }));
   }
   private show(): void {
-    const t = this.thing(this.at), c = this.card;
+    const t = this.thing(this.at), c = this.card; this.changes++;
     (this.bar.children[1] as HTMLButtonElement).disabled = !this.back.length; (this.bar.children[2] as HTMLButtonElement).disabled = !this.ahead.length;
     const b = document.createElement('b'), p = document.createElement('p'), row = document.createElement('div');
     b.textContent = t ? t.name : '拖动任何东西来摆放';
@@ -356,8 +358,18 @@ export class Edit {
   private follow(): void { const p = this.pull!, t = this.thing(p.id)!; this.hall!.drag(p.id, t.x - p.x, lift(t.x, t.z) - p.y, t.z - p.z); }
   private zoom(k: number, px = innerWidth / 2, py = innerHeight / 2): void {
     const h = this.hall, c = this.cam; if (!h) return;
-    const [ax, az] = h.floor(px, py, 0), d = Math.max(12, Math.min(this.whole() * 1.1, c.d * k)), s = d / c.d;
-    c.x = ax + (c.x - ax) * s; c.z = az + (c.z - az) * s; c.d = d; this.keep();
+    const [ax, az] = h.floor(px, py, 0), d = Math.max(12, Math.min(this.most * 1.1, c.d * k));
+    c.d = d; h.free = { ...c };
+    // What was under it is brought back there.
+    const [bx, bz] = h.floor(px, py, 0); c.x += ax - bx; c.z += az - bz; this.keep(); h.free = { ...c };
+  }
+  /** How far the camera still has to go: a turn of the wheel and a key are single steps, but it glides. */
+  private rush = { zoom: 0, x: 0, z: 0, at: [0, 0] };
+  private halt(): void { Object.assign(this.rush, { zoom: 0, x: 0, z: 0 }); }
+  private glide(dt: number): void {
+    const r = this.rush, k = this.hall?.calm ? 1 : 1 - Math.exp(-dt * 22), part = (v: number) => (Math.abs(v) < 0.002 ? v : v * k), [z, x, y] = [part(r.zoom), part(r.x), part(r.z)];
+    if (z) { this.zoom(Math.exp(z), r.at[0], r.at[1]); r.zoom -= z; }
+    if (x || y) { this.cam.x += x; this.cam.z += y; r.x -= x; r.z -= y; this.keep(); }
   }
   private keep(): void { const c = this.cam; c.x = Math.max(0, Math.min(W, c.x)); c.z = Math.max(0, Math.min(D, c.z)); }
   /** The picture that has all of the house: over which spot of its length, and from how far. */
@@ -369,7 +381,9 @@ export class Edit {
       if ((a[0] < 0.97 && b[0] < 0.97 && a[1] < top && b[1] > low) || d > 700) return { z, d };
     }
   }
-  private whole(): number { return this.view().d; }
+  private whole(): number { return (this.most = this.view().d); }
+  /** That far, as it was last: working it out takes a while. */
+  private most = 700;
   private listen(): void {
     const { el } = this;
     el.addEventListener('pointerdown', (e) => {
@@ -406,14 +420,14 @@ export class Edit {
       }
       const from = mid(was); this.fingers.set(e.pointerId, [e.clientX, e.clientY]); const to = mid([...this.fingers.values()]);
       const [ax, az] = h.floor(from[0], from[1], 0), [bx, bz] = h.floor(to[0], to[1], 0);
-      this.cam.x += ax - bx; this.cam.z += az - bz; this.keep();
-      if (this.fingers.size === 2) { const [a, b] = [...this.fingers.values()], far = Math.hypot(a[0] - b[0], a[1] - b[1]); h.free = { ...this.cam }; this.zoom(this.pinch / Math.max(20, far), to[0], to[1]); this.pinch = Math.max(20, far); }
+      this.halt(); this.cam.x += ax - bx; this.cam.z += az - bz; this.keep(); h.free = { ...this.cam };
+      if (this.fingers.size === 2) { const [a, b] = [...this.fingers.values()], far = Math.hypot(a[0] - b[0], a[1] - b[1]); this.zoom(this.pinch / Math.max(20, far), to[0], to[1]); this.pinch = Math.max(20, far); }
     });
     const up = (e: PointerEvent) => { this.fingers.delete(e.pointerId); el.classList.remove('pull'); const s = this.side; this.side = null; if (s && e.type === 'pointerup') this.resize(s.side, s.to); if (this.pull) this.let(true); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('pointerleave', () => { this.mouse = null; this.rim = this.over = null; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 20 : e.deltaY)) * (e.ctrlKey ? 0.01 : 0.0025)), e.clientX, e.clientY); }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); this.rush.zoom += Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 20 : e.deltaY)) * (e.ctrlKey ? 0.01 : 0.0025); this.rush.at = [e.clientX, e.clientY]; }, { passive: false });
     // Before the lobby gets them.
     addEventListener('keydown', (e) => {
       if (!this.on || document.getElementById('editText')) return;
@@ -426,7 +440,7 @@ export class Edit {
       else if (cmd && key === 'd' && t) does = () => this.twice(t);
       else if (cmd) return;
       else if (key === 'r' && t) does = () => this.spin(t);
-      else if (way) does = () => { const k = e.shiftKey ? 2 : e.altKey ? 0.1 : 0.5; if (t) this.nudge(t, way[0] * k, way[1] * k); else { this.cam.x += way[0] * 3; this.cam.z += way[1] * 3; this.keep(); } };
+      else if (way) does = () => { const k = e.shiftKey ? 2 : e.altKey ? 0.1 : 0.5; if (t) this.nudge(t, way[0] * k, way[1] * k); else { this.rush.x += way[0] * 3; this.rush.z += way[1] * 3; } };
       else if (key === 'tab' && document.activeElement?.tagName !== 'BUTTON') does = () => { const all = this.things(), i = all.findIndex((o) => o.id === this.at), o = all[(i + (e.shiftKey ? all.length - 1 : 1) + +(i < 0 && e.shiftKey)) % all.length]; this.at = o.id; Object.assign(this.cam, { x: o.x, z: o.z, d: Math.min(this.cam.d, 45) }); this.show(); };
       else if ((key === 'delete' || key === 'backspace') && t && this.loose(t)) does = () => this.drop(t);
       else if (key === '=' || key === '+') does = () => this.zoom(0.85); else if (key === '-') does = () => this.zoom(1.18);
@@ -458,12 +472,16 @@ export class Edit {
   // ---- the picture ----
   draw(hall: Hall, dt: number): void {
     if (this.hall !== hall) { this.hall = hall; hall.stage.reach(1, 900); this.judge(); this.show(); }
-    if (this.cam.d <= 0) { const v = this.view(); Object.assign(this.cam, { x: W / 2, z: v.z, d: this.cam.d ? Math.min(130, v.d) : v.d }); }
+    if (this.cam.d <= 0) { const v = this.view(); this.most = v.d; Object.assign(this.cam, { x: W / 2, z: v.z, d: this.cam.d ? Math.min(130, v.d) : v.d }); }
+    this.glide(dt);
     hall.free = { ...this.cam };
     hall.draw(Math.min(0.1, dt));
-    this.late += dt;
     const c = this.ink, k = Math.min(2, devicePixelRatio || 1), [w, h] = [innerWidth, innerHeight];
     if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+    // What is drawn over it is only drawn again when it is another picture.
+    const same = JSON.stringify([this.cam, w, h, k, this.at, this.over, this.rim, this.lines, this.side, this.pull, this.changes, [...this.bad]]);
+    if (same === this.same) return;
+    this.same = same;
     const g = c.getContext('2d')!; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
     const path = (pts: [number, number, number][]) => { const at = pts.map((p) => hall.stage.spot(...p)); if (at.some((p) => !p)) return false; g.beginPath(); at.forEach((p, i) => (i ? g.lineTo(...p!) : g.moveTo(...p!))); return true; };
     const all = this.things();

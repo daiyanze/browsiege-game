@@ -2,7 +2,7 @@
 // to go and what the words are; everything about where things stand is in plan.ts.
 import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
-import { Room, type Sign } from './build';
+import { Room, SUN, type Sign } from './build';
 import { Fx } from './fx';
 import type { Tool } from '../goods';
 import { CELL, dress, extras, type Outfit } from '../wear/dress';
@@ -16,7 +16,6 @@ const USUAL = 8.6;
 const LEAP = 10.4, FALL = 23.5;
 const TILT = 0.8;
 /** Where the light comes from. */
-const SUN: [number, number, number] = [-13, 30, 17];
 /** More of them than this no eye can tell apart here, but every graphics card has to paint them: about one and a half to a point of a laptop. */
 const PIXELS = 3.2e6;
 /** Which way one looks: to the camera, to the right, away, to the left. */
@@ -59,8 +58,9 @@ export class Hall {
   here: Place | null = null;
   readonly stage: Stage;
   private room: Room;
-  private ground: Atlas;
-  private rug: Spot;
+  /** The floor. The edit version has it in pieces, to paint only those again where something has changed. */
+  private tiles: { atlas: Atlas; at: Spot; area: art.Area }[] = [];
+  private stale = new Set<number>();
   private folk: Atlas;
   private faces: Spot[] = [];
   private people: Cards;
@@ -125,16 +125,21 @@ export class Hall {
     survey();
     // Four thousand to a side is what every phone can take.
     this.px = Math.min(small ? 32 : 46, 4070 / Math.max(W, D));
-    this.ground = new Atlas(W * this.px + 16, D * this.px + 24, false, 4);
-    this.rug = this.ground.add(this.paint(words));
-    const lay = new Shapes(stage, this.ground, false);
-    const { l, r, t, b } = this.rug, at = (x: number, z: number) => [l + ((r - l) * x) / W, t + ((b - t) * z) / D];
-    // The hall, and the terrace, which is higher.
-    for (const [x, z, w, d, y] of [[0, TERRACE, W, D - TERRACE, 0], [0, 0, W, TERRACE, UP]]) {
-      const [u0, v0] = at(x, z), [u1, v1] = at(x + w, z + d);
-      lay.face([x, y, z + d], [x + w, y, z + d], [x + w, y, z], [x, y, z], [0, 1, 0], { l: u0, r: u1, t: v0, b: v1 });
+    if (loose) this.px = Math.floor(this.px);
+    const n = loose ? 4 : 1, [tw, td] = loose ? [Math.ceil(W / n), Math.ceil(D / n)] : [W, D];
+    for (let i = 0; i < n * n; i++) {
+      const X = (i % n) * tw, Z = Math.floor(i / n) * td, area: art.Area = [X, Z, Math.min(tw, W - X), Math.min(td, D - Z)];
+      if (area[2] <= 0 || area[3] <= 0) continue;
+      const atlas = new Atlas(area[2] * this.px + 16, area[3] * this.px + 24, false, 4), spot = atlas.add(this.paint(area)), lay = new Shapes(stage, atlas, false);
+      const { l, r, t, b } = spot, at = (x: number, z: number) => [l + ((r - l) * (x - X)) / area[2], t + ((b - t) * (z - Z)) / area[3]];
+      // The hall, and the terrace, which is higher.
+      for (const [z0, z1, y] of [[Math.max(TERRACE, Z), Z + area[3], 0], [Z, Math.min(TERRACE, Z + area[3]), UP]]) {
+        if (z1 <= z0) continue;
+        const x1 = X + area[2], [u0, v0] = at(X, z0), [u1, v1] = at(x1, z1);
+        lay.face([X, y, z1], [x1, y, z1], [x1, y, z0], [X, y, z0], [0, 1, 0], { l: u0, r: u1, t: v0, b: v1 });
+      }
+      lay.weld(); this.tiles.push({ atlas, at: spot, area });
     }
-    lay.weld();
 
     this.sat();
     const guests = 22, room = this.sitters.length + (loose ? 400 : 0), all = Math.round(cast.height / CELL.h);
@@ -163,11 +168,11 @@ export class Hall {
     this.bits = new Blocks(stage, 540 + room * 4);
     this.fx = new Fx(this.bits, this.lights, this.things, this.people, extra, this.m.soap);
   }
-  private get calm(): boolean { return this.how.calm; }
+  get calm(): boolean { return this.how.calm; }
   tune(how: Tune): void {
     const other = how.shadows !== this.how.shadows;
     this.how = how; this.share = 1; this.slow = []; this.tried = 0;
-    if (other) this.ground.swap(this.rug, this.paint(this.words));
+    if (other) this.lay();
     this.size(this.w, this.h);
   }
   /** How sharp it is by itself, as a share of what it could be, and how long the last pictures took. */
@@ -221,9 +226,10 @@ export class Hall {
     if (this.tour) return [];
     return [[-1, this.me, this.row, this.on, this.has] as const, ...[...this.friends].map(([id, f]) => [id, f, f.row, f.on, f.has] as const)].flatMap(([id, b, row, on, has]) => { const at = this.stage.spot(b.x, b.y + TALL * LEAN * (this.height(row, on) - 0.055) * sizeOf(has) + 0.1 + (has.includes('balloon') ? 1 : has.includes('board') ? 0.3 : 0) + this.sits(b), b.z); return at ? [{ id, x: at[0], y: at[1] }] : []; });
   }
-  private paint(w: Words): HTMLCanvasElement {
-    const c = art.floor(this.px, w.signs, w.zones);
-    if (this.how.shadows) { const g = c.getContext('2d')!; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.imageSmoothingQuality = 'high'; g.drawImage(this.room.shadow(Math.min(20, this.px / 2), SUN), 0, 0, c.width, c.height); g.restore(); }
+  private lay(): void { for (const t of this.tiles) t.atlas.swap(t.at, this.paint(t.area)); this.stale.clear(); }
+  private paint(area: art.Area): HTMLCanvasElement {
+    const c = art.floor(this.px, this.words.signs, this.words.zones, area);
+    if (this.how.shadows) { const g = c.getContext('2d')!; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.imageSmoothingQuality = 'high'; g.drawImage(this.room.shadow(Math.min(20, this.px / 2), area), 0, 0, c.width, c.height); g.restore(); }
     return c;
   }
   /** How much of its picture an animal fills, from the feet up, so that a name sits right over its ears. */
@@ -243,7 +249,7 @@ export class Hall {
   /** Another animal, or the same in other clothes. */
   become(row: number, on: Outfit): void { if (row === this.row && JSON.stringify(on) === JSON.stringify(this.on)) return; this.row = row; this.on = { ...on }; this.folk.swap(this.faces[0], this.strip(row, on)); this.bump = 1; }
   score(pic: HTMLCanvasElement): void { this.room.score(pic); }
-  say(w: Words): void { this.words = w; this.room.say(w.signs); this.room.score(w.board); this.ground.swap(this.rug, this.paint(w)); }
+  say(w: Words): void { this.words = w; this.room.say(w.signs); this.room.score(w.board); this.lay(); }
   size(w: number, h: number): void {
     this.w = w; this.h = h;
     const all = w * h * Math.min(devicePixelRatio || 1, 2) ** 2;
@@ -309,6 +315,8 @@ export class Hall {
   }
   /** The spot under a point of the window at this height. */
   floor(px: number, py: number, y: number): [number, number] {
+    // The camera may have gone on since the last picture.
+    if (this.free) Object.assign(this.cam, this.free, { y: 0 });
     const k = Math.tan((this.fov * Math.PI) / 360), u = ((px / this.w) * 2 - 1) * k * (this.w / this.h), v = (1 - (py / this.h) * 2) * k, eye = this.eye();
     const t = (y - eye.y) / Math.min(-0.02, v * Math.cos(TILT) - Math.sin(TILT));
     return [eye.x + u * t, eye.z - (Math.cos(TILT) + v * Math.sin(TILT)) * t];
@@ -317,8 +325,8 @@ export class Hall {
   drag(id: string, x: number, y: number, z: number): void { this.room.drag(id, x, y, z); }
   /** Builds everything again, where plan.ts says now. */
   again(): void {
-    clear(); this.room.raise(); survey(); this.sat();
-    this.ground.swap(this.rug, this.paint(this.words));
+    clear(); const areas = this.room.raise(); survey(); this.sat();
+    for (const [x, z, w, d] of areas) this.tiles.forEach(({ area: [X, Z, tw, td] }, i) => { if (x < X + tw && x + w > X && z < Z + td && z + d > Z) this.stale.add(i); });
     push(this.me); this.here = near(this.me.x, this.me.z);
     for (const g of this.guests) { push(g); g.path = []; g.wait = Math.max(g.wait, 0.5); }
   }
@@ -412,6 +420,8 @@ export class Hall {
 
   /** A picture. The hall lives on by itself, without `calm` people having to see it jump. */
   draw(dt: number): void {
+    // A piece of the floor in every picture, so that none takes long.
+    for (const i of this.stale) { const t = this.tiles[i]; t.atlas.swap(t.at, this.paint(t.area)); this.stale.delete(i); break; }
     const { me, room, cam } = this;
     if (!this.calm) this.t += dt;
     const t = this.t;

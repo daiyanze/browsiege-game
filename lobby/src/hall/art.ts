@@ -7,6 +7,8 @@ import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST, upright
 
 type Ctx = CanvasRenderingContext2D;
 export const FONT = 'Poster, system-ui, sans-serif';
+/** A piece of the floor: from where, and how large. */
+export type Area = [x: number, z: number, w: number, d: number];
 export function canvas(w: number, h: number, draw?: (g: Ctx) => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w); c.height = Math.ceil(h);
@@ -166,9 +168,9 @@ export const arrow = (): HTMLCanvasElement => canvas(96, 96, (g) => {
 // ---- the floor ------------------------------------------------------------------------------------
 export interface Look { paint: string; name?: string }
 /** `px` is how many pixels go to one unit. */
-export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string }): HTMLCanvasElement {
-  return canvas(W * px, D * px, (g) => {
-    g.scale(px, px);
+export function floor(px: number, looks: Record<string, Look>, zones: { adventure: string; versus: string }, [left, top, wide, deep]: Area = [0, 0, W, D]): HTMLCanvasElement {
+  return canvas(wide * px, deep * px, (g) => {
+    g.scale(px, px); g.translate(-left, -top);
     const area = (x: number, z: number, w: number, d: number, fn: () => void) => { g.save(); g.beginPath(); g.rect(x, z, w, d); g.clip(); fn(); g.restore(); };
     /** Slabs of polished marble with a gold joint. */
     const marble = (x: number, z: number, w: number, d: number, size: number, tones: string[], vein: string) => area(x, z, w, d, () => {

@@ -1,5 +1,5 @@
 // bun lobby/edit.test.mjs, after `bun build.mjs --lobby --edit`: the edit version of the hall, by mouse, keyboard and touch.
-// `drag`, `add`, `walls`, `turn` or `touch` runs one part, so that several can run side by side. SHOTS=folder also takes pictures.
+// `quick`, `drag`, `add`, `walls`, `turn` or `touch` runs one part, so that several can run side by side. SHOTS=folder also takes pictures.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -33,7 +33,28 @@ const DESK = { viewport: { width: 1200, height: 720 } };
 const load = (page, o) => page.evaluate((t) => { document.getElementById('editCopy').click(); document.querySelector('#editText textarea').value = t; document.getElementById('editLoad').click(); }, JSON.stringify(o));
 /** Whether one can walk there from the door. */
 const walks = (page, id) => page.evaluate((i) => { const h = window.__hall; h.stand('exit'); h.go(...h.where(i), i); for (let n = 0; n < 2500; n++) if (h.walk(0.02, 0, 0) === i) return true; return false; }, id);
-const parts = { drag: async () => {
+const parts = { quick: async () => {
+  const page = await open({ viewport: { width: 700, height: 460 } });
+  const calm = () => page.waitForFunction(() => !window.__hall.stale.size);
+  await page.evaluate(() => { const h = window.__hall, swap = h.tiles[0].atlas.constructor.prototype.swap; window.laid = 0; for (const t of h.tiles) t.atlas.swap = function (...a) { window.laid++; return swap.apply(this, a); }; });
+  const laid = async (does) => { await page.evaluate(() => { window.laid = 0; }); await does(); await page.waitForTimeout(80); await calm(); return page.evaluate(() => window.laid); };
+  /** How many pixels of the floor are another colour than if all of it is painted anew. */
+  const off = () => page.evaluate(() => {
+    const h = window.__hall, read = () => h.tiles.map((t) => { const c = t.atlas.canvas; return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; }), old = read(); h.lay(); const now = read(); let n = 0;
+    old.forEach((a, i) => { for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - now[i][k]) + Math.abs(a[k + 1] - now[i][k + 1]) > 24) n++; }); return n;
+  });
+  const all = await page.evaluate(() => window.__hall.tiles.length);
+  await page.click('#editPlus');
+  let n = await laid(() => page.locator('#editAdd').getByText('仙人掌').click()); check('only the floor around something new is painted', n > 0 && n <= 4, n); 
+  n = await laid(() => page.keyboard.press('r')); check('and around what is turned', n > 0 && n <= 4, n);
+  n = await laid(() => page.keyboard.press('Delete')); check('and where something was', n > 0 && n <= 4, n);
+  await laid(() => load(page, { move: { gifts: [40, 58], poker: [30, 4.5] } })); check('the floor is as if all of it were painted anew', (await off()) < 40, await off());
+  await laid(() => load(page, { gone: ['sofa2'], move: { tide: [30, 45, 1] }, pillars: [[30, 30]] })); n = await off(); check('also after much has changed', n < 40, n);
+  n = await laid(async () => { await page.mouse.move(350, 250); await page.mouse.wheel(0, -200); await page.waitForTimeout(300); }); check('and nothing for another view', !n && all > 4, n);
+  const at = () => page.evaluate(() => window.__hall.floor(350, 250, 0)), was = await at(); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -80); await page.waitForTimeout(500); const is = await at();
+  check('what is under the mouse stays there while one zooms', near(was[0], is[0], 0.2) && near(was[1], is[1], 0.2), `${was} ${is}`);
+  await page.context().close();
+}, drag: async () => {
   const page = await open(DESK);
   check('the layouts of the first version still work', await page.evaluate(() => { localStorage['hall-layout'] = '{"plants":[[30,60,1.5]]}'; return true; })); await page.reload(); await page.waitForFunction(() => window.__hall?.free, null, { timeout: 40000 }); await page.waitForTimeout(600);
   await page.click('#editPlus'); await page.locator('#editAdd').getByText('仙人掌').click(); { const k = await kept(page); check('and are written the new way', !k.plants && k.decor?.length === 2 && k.decor[0][0] === 'palm', JSON.stringify(k)); } await page.click('#editReset');

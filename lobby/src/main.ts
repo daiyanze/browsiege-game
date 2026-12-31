@@ -712,7 +712,7 @@ const step = (time: number): void => {
   // The button that closed the game is still down.
   if (away) { away = false; return; }
   if (set.waits) return set.read();
-  if (EDIT && edit?.on && now === 'hallway' && !over.length && hall) return edit.draw(hall, dt);
+  if (EDIT && edit?.on && now === 'hallway' && !over.length && hall) { edit.draw(hall, dt); return hall.pace(gap); }
   if (strolls()) return stroll(dt);
   if (over[over.length - 1] === 'plan' && !game) mapped(dt);
   if (hall && !game && (over.length ? now === 'hallway' && over.every((o) => THIN.includes(o)) : ['title', 'modes', 'party'].includes(now))) backdrop(dt);
