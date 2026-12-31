@@ -351,6 +351,32 @@ const setSpin = (e: PointerEvent) => { const r = spin.getBoundingClientRect(), x
 spin.addEventListener('pointerdown', (e) => { if (!mine()) return; if (e.pointerType !== 'mouse' && !spin.classList.contains('big')) { spin.classList.add('big'); return; } spin.setPointerCapture(e.pointerId); setSpin(e); });
 spin.addEventListener('pointermove', (e) => { if (spin.hasPointerCapture(e.pointerId) && mine()) setSpin(e); });
 
+// ---- by a hair ------------------------------------------------------------------------------------------------
+/** One tap: about a millimetre and a half, two metres away. */
+const HAIR = 0.0008;
+/** Which way it is turned just now, for how long, and which button on the screen is held. */
+let fineWay = 0;
+let fineFor = 0;
+let fineHeld = 0;
+/** The first moment turns by one step. Whoever holds on turns, slowly at first. */
+function fineTap(way: number): void { fineWay = way; fineFor = 0; if (way && mine() && drawing !== 'mouse') turn(way * HAIR); }
+function fine(way: number, dt: number): void {
+  if (way !== fineWay) { fineTap(way); return; }
+  if (!way || drawing === 'mouse') return;
+  fineFor += dt;
+  if (fineFor > 0.3) turn(way * dt * Math.min(0.07, 0.012 + (fineFor - 0.3) * 0.04));
+}
+for (const b of $('fine').querySelectorAll('button')) {
+  const way = +b.dataset.way!, off = () => { fineHeld = 0; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', (e) => { if (!mine() || fineHeld) return; wake(); b.setPointerCapture(e.pointerId); b.classList.add('on'); fineHeld = way; fineTap(way); });
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointercancel', off);
+  b.addEventListener('lostpointercapture', off);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  // From a keyboard, or read out by a screen reader.
+  b.addEventListener('click', (e) => { if (!e.detail) { fineTap(way); fineWay = 0; } });
+}
+
 // ---- keys and gamepad ---------------------------------------------------------------------------------------
 const held = new Set<string>();
 addEventListener('keydown', (e) => {
@@ -361,6 +387,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   held.add(e.code);
   if (e.code === 'KeyV') swapView();
+  else if (e.shiftKey && /^Arrow(Left|Right)$/.test(e.code)) fineTap(e.code === 'ArrowLeft' ? -1 : 1);
   else if (e.code === 'KeyM') mute();
   else if (e.code === 'KeyX') aim.side = aim.high = 0;
   else if (e.code === 'KeyF') togglePush();
@@ -386,7 +413,7 @@ function edge(dt: number): void {
 }
 function hands(dt: number): void {
   if (!mine()) {
-    pulling = false;
+    pulling = false; fineWay = 0;
     if (!looks()) return;
     const key = (a: string, b: string) => +held.has(b) - +held.has(a), both = pad.active ? { x: pad.left.x + pad.right.x, y: pad.left.y + pad.right.y } : { x: 0, y: 0 };
     turn((key('ArrowLeft', 'ArrowRight') * 1.2 + both.x * 1.7) * dt);
@@ -394,8 +421,9 @@ function hands(dt: number): void {
     edge(dt);
     return;
   }
-  const slow = held.has('ShiftLeft') || held.has('ShiftRight') ? 0.15 : 1, key = (a: string, b: string) => +held.has(b) - +held.has(a);
-  if (!drawing || drawing === 'key') turn(key('ArrowLeft', 'ArrowRight') * dt * 0.45 * slow);
+  const slow = held.has('ShiftLeft') || held.has('ShiftRight'), key = (a: string, b: string) => +held.has(b) - +held.has(a);
+  if (!slow && (!drawing || drawing === 'key')) turn(key('ArrowLeft', 'ArrowRight') * dt * 0.45);
+  fine(fineHeld || (slow ? key('ArrowLeft', 'ArrowRight') : 0) || (pad.active ? +(pad.pull('right') > 0.4) - +(pad.pull('left') > 0.4) : 0), dt);
   if (view.deep) tilt = clamp(tilt + key('ArrowDown', 'ArrowUp') * dt * 0.8, 0.14, 1.25);
   aim.side = clamp(aim.side + key('KeyA', 'KeyD') * dt * 1.4, -1, 1); aim.high = clamp(aim.high + key('KeyS', 'KeyW') * dt * 1.4, -1, 1);
   if (pad.active) {
@@ -404,7 +432,6 @@ function hands(dt: number): void {
       const [ux, uy] = view.deep ? [Math.cos(aim.angle), Math.sin(aim.angle)] : view.upright ? [1, 0] : [0, -1];
       if (x || y) { const v = dt * 0.5, c = match.cue; if (match.place(c.x + (-y * ux - x * uy) * v, c.y + (-y * uy + x * ux) * v)) aim.angle = toFirst(); }
     } else { turn(curve(x) * dt * 1.7); if (view.deep) tilt = clamp(tilt - curve(y) * dt * 0.9, 0.14, 1.25); }
-    turn((pad.pull('right') - pad.pull('left')) * dt * 0.06);
     aim.side = clamp(aim.side + pad.right.x * dt * 1.5, -1, 1); aim.high = clamp(aim.high - pad.right.y * dt * 1.5, -1, 1);
     if (pad.pressed('r3')) aim.side = aim.high = 0;
     const down = pad.pull('r2') > 0.4;
