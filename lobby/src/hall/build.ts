@@ -62,12 +62,12 @@ export class Room {
   moved: { id: string; by: V } | null = null;
 
   constructor(private stage: Stage, signs: Record<string, Sign>, scores: HTMLCanvasElement, private loose = false) {
-    const s = (this.signs = new Atlas(2048, 4096, false, 8));
+    const s = (this.signs = new Atlas(2048, 4096, false, 8)), all: [HTMLCanvasElement, (at: Spot) => void][] = [], put = (c: HTMLCanvasElement, f: (at: Spot) => void): void => { all.push([c, f]); };
     for (const [id, q] of Object.entries(signs)) {
-      this.names[id] = s.add(art.nameSign(q.name, q.paint, q.ink));
+      put(art.nameSign(q.name, q.paint, q.ink), (at) => { this.names[id] = at; });
     }
-    for (const id of Object.keys(signs)) if (signs[id].cover) this.covers[id] = s.add(this.cover(signs[id]));
-    const add = (n: string, c: HTMLCanvasElement) => { this.pics[n] = s.add(c); };
+    for (const id of Object.keys(signs)) if (signs[id].cover) put(this.cover(signs[id]), (at) => { this.covers[id] = at; });
+    const add = (n: string, c: HTMLCanvasElement) => put(c, (at) => { this.pics[n] = at; });
     for (let i = 0; i < 4; i++) add(`popup${i}`, art.popup(i));
     for (const [n, k, c] of [['ctrl', 'Ctrl', '#4b3a63'], ['c', 'C', '#fffdf5'], ['v', 'V', '#fffdf5'], ['z', 'Z', '#e8483f'], ['del', 'DEL', '#e8483f'], ['up', '↑', '#fffdf5']]) add(n, art.key(k, c));
     for (const [n, k, t] of [['h10', '10', 0], ['d10', '10', 2], ['sa', 'A', 1], ['hk', 'K', 0], ['cq', 'Q', 3], ['dj', 'J', 2], ['h2', '2', 0], ['s2', '2', 1]] as [string, string, number][]) add(n, art.card(k, t));
@@ -78,6 +78,8 @@ export class Room {
     add('scores', scores); add('wheel', art.wheel(256));
     add('coin', art.coin()); add('cookie', art.cookie());
     add('tel', art.words('…', 90, 60, 80, '#fff', '#c2303c'));
+    // The highest first, or there is not room for all.
+    for (const [c, f] of all.sort((a, b) => b[0].height - a[0].height)) f(s.add(c));
     this.raise();
   }
   /** Builds everything where plan.ts says that it is, and says where the floor looks different now. */
@@ -500,6 +502,14 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.box('#6d6478', 1.7, 0.3, -1.2, 0.9, 0.7, 0.7, '#8d8498'); k.box('#1b1420', 1.7, 0.3, -0.84, 0.4, 0.45, 0.03); for (const x of [1.35, 1.6]) k.box('#ffd447', x, 0.3, -0.6, 0.18, 0.16, 0.18); k.block(1.7, -1.2, 0.9, 0.7, 1);
     for (const [x, z, c, pic] of [[-0.4, 0.3, '#2f7de1', 'popup0'], [1, 0.3, '#e8483f', 'popup1']] as [number, number, string, string][]) { k.box(c, x, 0.3, z, 0.7, 0.55, 0.3); k.show(pic, x, 0.34, z + 0.16, 0.62, 0.46); k.block(x, z, 0.7, 0.3, 0.85); }
   },
+  slide(k) {
+    // A piece of the road: a card to follow, a paywall, the crowd in between, and the slider at the near end.
+    k.box('#6d2c33', 0, 0, -0.5, 5.4, 0.2, 3, '#c9704a'); k.block(0, -0.5, 5.4, 3, 0.2);
+    for (const x of [-0.9, 0.9]) for (let i = 0; i < 4; i++) k.box('#e0a878', x, 0.2, -1.7 + i * 0.75, 0.08, 0.01, 0.4);
+    for (const [x, c, d] of [[-1.8, '#3f7be0', '#eef2ff'], [1.8, '#7a3fc0', '#ffd447']] as [number, string, string][]) { k.box(d, x, 0.2, -1.5, 1.4, 1.15, 0.14); k.box(c, x, 1.12, -1.42, 1.4, 0.23, 0.04); k.box(c, x, 0.4, -1.42, 0.8, 0.26, 0.04); k.block(x, -1.5, 1.4, 0.3, 1.35); }
+    for (const [x, z, pic] of [[-0.45, -1.5, 'popup0'], [0.45, -1.4, 'popup1'], [0, -0.95, 'popup0']] as [number, number, string][]) k.show(pic, x, 0.22, z, 0.66, 0.5);
+    k.box('#fff5dc', 0, 0, 1.25, 3.6, 0.42, 0.42); k.box('#3f7be0', -0.7, 0.04, 1.27, 0.7, 0.5, 0.5); k.block(0, 1.25, 3.6, 0.5, 0.5);
+  },
   hoops(k) {
     k.box('#35203a', -4.35, 0, 0.4, 0.22, 2.6, 0.22); k.box('#35203a', -4.1, 2.45, 0.4, 0.5, 0.14, 0.14); k.box('#fffdf5', -3.85, 2.1, 0.4, 0.1, 1.1, 1.7); k.box('#e8483f', -3.78, 2.3, 0.4, 0.04, 0.45, 0.6);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.box('#f0682c', -3.42 + Math.cos(a) * 0.3, 2.3, 0.4 + Math.sin(a) * 0.3, 0.16, 0.08, 0.16); if (i % 2) k.box('#fffdf5', -3.42 + Math.cos(a) * 0.24, 1.9, 0.4 + Math.sin(a) * 0.24, 0.04, 0.4, 0.04); }
@@ -515,10 +525,15 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.box('#35203a', 0, 0, -1.9, 1.9, 0.35, 0.8, '#e0a94e'); k.box('#5a2630', 0, 0.35, -1.95, 0.35, 1.8, 0.25); k.block(0, -1.9, 1.9, 0.8);
   },
   mirror(k) {
-    k.box('#5a2f24', 0, 0, -1.9, 2, 2.9, 0.3, '#e0a94e'); k.neon('#bfe6ee', 0, 0.35, -1.74, 1.4, 2.2, 0.02); k.neon('#e6f7fa', -0.3, 0.6, -1.72, 0.14, 1.6, 0.02);
-    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) k.neon('#fff0c8', s * 0.84, 0.5 + i * 0.4, -1.72, 0.15, 0.15, 0.08);
-    k.block(0, -1.9, 2, 0.5);
-    k.box('#e0a94e', 1.35, 0, -0.9, 0.08, 1.7, 0.08); for (const [x, c] of [[1.15, '#e8483f'], [1.35, '#4f9cff'], [1.55, '#2f9e77']] as [number, string][]) k.box(c, x, 0.7, -0.9, 0.17, 0.8, 0.5); k.block(1.35, -0.9, 0.6, 0.5, 1.7);
+    // A cabin with its curtain drawn back, and a mirror with lights in it.
+    k.box('#5a2f4a', 0, 0, -2.5, 4.1, 2.7, 0.2, '#e0a94e'); for (const s of [-1, 1]) { k.box('#7a3f63', s * 1.95, 0, -1.65, 0.2, 2.7, 1.8, '#e0a94e'); k.block(s * 1.95, -1.65, 0.25, 1.8); }
+    k.box('#e0a94e', 0, 0.35, -2.36, 1.5, 2.1, 0.1, '#ffd98a'); k.neon('#bfe6ee', 0, 0.45, -2.3, 1.26, 1.9, 0.02); k.neon('#e6f7fa', -0.28, 0.65, -2.28, 0.13, 1.4, 0.02);
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) k.neon('#fff0c8', s * 0.9, 0.5 + i * 0.42, -2.36, 0.15, 0.15, 0.08);
+    k.box('#4b2a52', 0, 0, -1.65, 3.7, 0.04, 1.6); k.tube('#c2406f', 1.25, 0, -1.9, 0.36, 0.5, 0.36, '#ff8fc7');
+    k.box('#e0a94e', 0, 2.42, -0.75, 4.1, 0.1, 0.1, '#ffd98a'); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.box(i % 2 ? '#d8546f' : '#b83253', s * (1.72 - i * 0.2), 0.08, -0.75, 0.2, 2.36, i % 2 ? 0.2 : 0.12);
+    k.box('#e0a94e', 0, 2.62, -0.7, 4.3, 0.96, 0.26, '#ffd98a'); k.R.show(k.R.names.mirror, k.p.x, k.y + 2.72, k.p.z - 0.55, 4.05, 0.752); if (k.R.turned) k.R.back(k.R.names.mirror, k.p.x, k.y + 1.2, k.p.z - 2.61, 3.4, 0.631);
+    for (let i = 0; i <= 10; i++) k.R.bulb(k.p.x + (i / 10 - 0.5) * 4.2, k.y + 3.66, k.p.z - 0.7);
+    k.block(0, -2.3, 4.1, 0.6); k.block(1.25, -1.9, 0.7, 0.7, 0.5);
   },
   scores(k) {
     // A board as in a sports hall, with a row of lights on top.
@@ -538,20 +553,25 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.block(0, -0.6, 4, 0.8, 1.05); k.block(0, -1.35, 1.2, 0.7);
   },
   gifts(k) {
-    // A counter in the middle, and on both sides show cases with a light in them and presents on top.
+    // Like an L: show cases along the back, and down the right side a long counter, with the one who sells at the corner.
     const ware = (n: string, x: number, h: number, z: number, t: number) => k.show(`ware-${n}`, x, h, z, t * k.R.wares[n], t);
-    k.box('#7d2436', 0, 0, -0.2, 3.4, 1, 0.8, '#efc48d'); k.box('#e0a94e', 0, 0.88, 0.22, 3.5, 0.12, 0.08, '#ffd98a'); for (let i = 0; i < 9; i++) k.box(i % 2 ? '#fff6e2' : '#e0567f', -1.52 + i * 0.38, 0.12, 0.21, 0.37, 0.7, 0.03);
-    k.block(0, -0.2, 3.4, 0.8, 1); k.block(0, -0.95, 1.2, 0.6);
-    k.box('#5b3b60', 1.1, 1, -0.25, 0.6, 0.34, 0.45, '#8a5bd0'); k.neon('#bfe6ee', 1.1, 1.14, -0.01, 0.4, 0.14, 0.02); present(k, -1.1, 1, -0.2, 0.5, '#4fa3ff', '#fff6e2');
-    ([[-4.7, 'wizard', 'crumb'], [-2.7, 'crown', 'balloon'], [2.7, 'rocket', 'soap'], [4.7, 'propeller', 'folder']] as [number, string, string][]).forEach(([x, a, b], i) => {
-      const c = ['#2f7de1', '#8a5bd0', '#e07a2c', '#1f8a68', '#c22f45', '#17808a'][i];
-      k.box('#35203a', x, 0, -0.75, 1.8, 2.05, 0.7, '#e0a94e'); k.box(c, x, 0.05, -0.38, 1.7, 0.34, 0.05); k.neon('#fff0d0', x, 0.45, -0.39, 1.56, 1.5, 0.02); k.box('#e0a94e', x, 1.17, -0.3, 1.66, 0.07, 0.2, '#ffd98a');
-      ware(a, x, 1.25, -0.28, 0.66); ware(b, x, 0.48, -0.28, 0.64);
-      k.block(x, -0.75, 1.8, 0.7, 2.05);
-      if (i % 2) { present(k, x - 0.35, 2.05, -0.75, 0.6, '#e8483f', '#ffd23f'); present(k, x + 0.4, 2.05, -0.7, 0.42, '#5fd068', '#fff6e2'); } else present(k, x + 0.1, 2.05, -0.75, 0.55, '#ff8fc7', '#fff6e2');
+    ([[-2.95, 'wizard', 'crumb', '#2f7de1'], [-1.05, 'crown', 'balloon', '#8a5bd0'], [0.85, 'rocket', 'soap', '#e07a2c']] as [number, string, string, string][]).forEach(([x, a, b, c], i) => {
+      k.box('#35203a', x, 0, -3, 1.8, 2.05, 0.7, '#e0a94e'); k.box(c, x, 0.05, -2.63, 1.7, 0.34, 0.05); k.neon('#fff0d0', x, 0.45, -2.64, 1.56, 1.5, 0.02); k.box('#e0a94e', x, 1.17, -2.55, 1.66, 0.07, 0.2, '#ffd98a');
+      ware(a, x, 1.25, -2.53, 0.66); ware(b, x, 0.48, -2.53, 0.64); k.block(x, -3, 1.8, 0.7, 2.05);
+      if (i % 2) { present(k, x - 0.35, 2.05, -3, 0.6, '#e8483f', '#ffd23f'); present(k, x + 0.4, 2.05, -2.95, 0.42, '#5fd068', '#fff6e2'); } else present(k, x + 0.1, 2.05, -3, 0.55, '#ff8fc7', '#fff6e2');
     });
-    // Heaps of them at both ends of the rug.
-    for (const s of [-1, 1]) { present(k, s * 6.1, 0, 0.1, 0.95, s < 0 ? '#e8483f' : '#4fa3ff', '#ffd23f'); present(k, s * 5.3, 0, 0.5, 0.6, '#5fd068', '#fff6e2'); present(k, s * 6.05, 0.95, 0.07, 0.55, '#b993ff', '#fff6e2'); k.block(s * 6.1, 0.1, 0.95, 0.95, 1.5); k.block(s * 5.3, 0.5, 0.6, 0.6, 0.6); }
+    // The counter: stripes at the side and at the end, gold round the top, and on it what suits a head.
+    k.box('#7d2436', 3.05, 0, 0.15, 1.1, 1, 4.5, '#efc48d'); k.box('#e0a94e', 2.46, 0.88, 0.15, 0.1, 0.12, 4.6, '#ffd98a'); k.box('#e0a94e', 3.05, 0.88, 2.43, 1.28, 0.12, 0.1, '#ffd98a');
+    for (let i = 0; i < 11; i++) k.box(i % 2 ? '#fff6e2' : '#e0567f', 2.48, 0.12, -1.85 + i * 0.4, 0.03, 0.7, 0.39); for (let i = 0; i < 3; i++) k.box(i % 2 ? '#fff6e2' : '#e0567f', 2.69 + i * 0.36, 0.12, 2.41, 0.35, 0.7, 0.03);
+    k.block(3.05, 0.15, 1.1, 4.5, 1); k.block(3.05, -2.95, 1.2, 0.6);
+    k.box('#5b3b60', 3.1, 1, -1.65, 0.6, 0.34, 0.45, '#8a5bd0'); k.neon('#bfe6ee', 3.1, 1.14, -1.41, 0.4, 0.14, 0.02);
+    ([['propeller', '#1f8a68'], ['topper', '#c22f45'], ['cap', '#17808a']] as [string, string][]).forEach(([n, c], i) => { const z = -0.55 + i * 0.95; k.box(c, 3.05, 1, z, 0.8, 0.14, 0.5, '#fff0d0'); ware(n, 3.05, 1.14, z + 0.1, 0.58); });
+    present(k, 3.05, 1, 2.05, 0.46, '#4fa3ff', '#fff6e2');
+    // A rail with clothes, and a heap of presents at the open end.
+    for (const s of [-1, 1]) { k.box('#e0a94e', -2 + s * 1.25, 0, -0.7, 0.1, 1.55, 0.1, '#ffd98a'); k.box('#e0a94e', -2 + s * 1.25, 0, -0.7, 0.14, 0.08, 0.8, '#ffd98a'); } k.box('#e0a94e', -2, 1.5, -0.7, 2.6, 0.09, 0.09, '#ffd98a');
+    ['#e8483f', '#ffd23f', '#4f9cff', '#fff6e2', '#2f9e77', '#b993ff', '#ff8fc7'].forEach((c, i) => { const x = -2.96 + i * 0.32; k.box(c, x, 0.55, -0.7, 0.2, 0.9, 0.62); k.box('#8a95a6', x, 1.44, -0.7, 0.05, 0.08, 0.05); });
+    k.block(-2, -0.7, 2.7, 0.7, 1.55);
+    present(k, -3.3, 0, 1.1, 0.8, '#e8483f', '#ffd23f'); present(k, -2.55, 0, 1.4, 0.5, '#5fd068', '#fff6e2'); present(k, -3.27, 0.79, 1.08, 0.48, '#b993ff', '#fff6e2'); k.block(-3.3, 1.1, 0.8, 0.8, 1.2); k.block(-2.55, 1.4, 0.5, 0.5, 0.5);
   },
   bar(k) {
     k.box('#6b2f35', 0, 0, -0.8, 12.4, 1.1, 0.85, '#efc48d'); k.neon('#ffc46b', 0, 0.12, -0.36, 12, 0.08, 0.03); k.box('#e0a94e', 0, 0.98, -0.34, 12.5, 0.12, 0.08); k.block(0, -0.8, 12.4, 0.85, 1.1);

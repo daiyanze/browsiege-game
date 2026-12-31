@@ -876,8 +876,8 @@ async function build(anew = false): Promise<void> {
     marked(w);
     hall.leapt = (off) => sing(off ? 'jump' : 'land');
     hall.size(innerWidth, innerHeight);
-    if (was) { Object.assign(hall.me, was.me); hall.cup = was.cup; hall.fast = was.fast; push(hall.me); if (was.at) hall.stand(was.at); } else if (prefs.last && GAMES.some((g) => g.id === prefs.last)) hall.stand(prefs.last);
-    kept = null; boost();
+    if (was) { hall.cup = was.cup; hall.fast = was.fast; if (!enters) { Object.assign(hall.me, was.me); push(hall.me); if (was.at) hall.stand(was.at); } }
+    kept = null; enters = false; boost();
     hall.tour = now !== 'hallway';
     document.body.classList.add('made');
     (window as unknown as { __hall: Hall }).__hall = hall;
@@ -888,9 +888,11 @@ async function build(anew = false): Promise<void> {
   if (now === 'hallway' && hall) { drawn = 0; sign(true); }
 }
 function nowhere(): void { leaveAll(); came = 'title'; toast(t().noHall); list('games'); }
+let enters = false;
 function enter(): void {
   if (broken) return nowhere();
-  if (!hall) void build();
+  // One always comes in through the door.
+  if (hall && !making) hall.arrive(); else { enters = true; void build(); }
   bank.show(); looks();
   go('hallway');
   due();

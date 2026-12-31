@@ -218,6 +218,7 @@ dist/           全部构建结果，一款一个文件夹
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
+| 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
 | 补丁日 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
@@ -261,7 +262,7 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”和“清除历史记录”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”“清除历史记录”和“滑动验证”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
@@ -269,7 +270,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”的手柄在 `games/slide/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 电脑自动对打
 
@@ -311,7 +312,7 @@ bun run auto --list             # 游戏的编号
 - 数字对不对：`balance.mjs` 用 `tools/auto/tell.mjs` 的 `purse()` 把每分钟赚的交给 `bun run auto`，报告里有“赢一局每分钟赚的字节币”，120 到 380 算正常。改了数字再跑一次。
 - 打过的局可以反复打的，要防止刷：“空标签页”同一副牌只给一次。
 - 局内买升级的“字节”（弹窗潮、守住首页、全员上线）是另一样东西，不进钱包，图标也不同。
-- Cookie 也存在钱包里，和字节币 1:1 双向兑换：`cookies()` 看有多少，`toCoins(n)`、`toCookies(n)` 兑换，不够就什么都不变并返回 `false`。大厅的兑换台和游戏结束页的“换成字节币”都用它们。
+- Cookie 也存在钱包里，和字节币 1:1 双向兑换：`cookies()` 看有多少，`toCoins(n)`、`toCookies(n)` 兑换，不够就什么都不变并返回 `false`。大厅的服务台和游戏结束页的“换成字节币”都用它们。
 - Cookie 桌（全选、21 点、老虎机）：
   - 开局 `sitDown(游戏, 数目)`，先用手上的 Cookie，不够的部分自动用字节币换，之前用 `topUp(游戏, 数目)` 告诉玩家要换多少。返回 `{ id, put, left }`；返回 `null` 是两样加起来也不够，请玩家坐练习桌（白送 Cookie，不碰钱包）。
   - 每手或每刷结束 `setLeft(游戏, id, 剩余)`。

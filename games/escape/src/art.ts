@@ -3,7 +3,7 @@
 import { BRIDGE, CELL, COLS, HOLES, OPEN, PROPS, ROWS, GATES, STEP, VOID, buildGrid, type Prop } from './map';
 import { armPic } from '../../../shared/content/arms';
 import { FONT } from '../../../shared/engine';
-import { fromShooter, shooterPic } from './arms';
+import { fromShooter, shooterPic } from '../../../shared/content/shooter-arms';
 import type { GunKind } from './guns';
 import { T } from './words';
 

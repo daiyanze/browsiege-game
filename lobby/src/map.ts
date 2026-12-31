@@ -73,7 +73,7 @@ export class HallMap {
       // The name below, where there is room for it.
       if (!m || kx / px < 8.5) continue;
       const size = 15 * px; g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.of === 'exit' ? Z - size * 0.75 : Z + H + size * 0.55;
+      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.of === 'exit' || p.of === 'mirror' ? Z - size * 0.75 : Z + H + size * 0.55;
       g.fillStyle = '#1d0f22e0'; g.fillRect(X + Y / 2 - wide / 2 - 5 * px, y - size * 0.65, wide + 10 * px, size * 1.3);
       g.fillStyle = '#ffe9c7'; g.fillText(m.name, X + Y / 2, y + size * 0.06, wide);
     }

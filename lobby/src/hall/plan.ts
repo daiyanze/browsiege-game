@@ -8,7 +8,7 @@ import OWN from './layout.json';
  * `null`; with none left, add a row to both wings, and the house grows by that much.
  */
 export const WINGS: { west: (string | null)[][]; east: (string | null)[][] } = {
-  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', 'history'], ['patch', null]],
+  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', 'history'], ['patch', 'slide']],
   east: [['fighter', 'brawl'], ['bubbles', 'legion'], ['unpack', 'busyline'], ['hoops', 'football'], ['plug', 'blockade']],
 };
 /** Along the terrace from left to right, for what is played at a table. The wheel is in the middle. */
@@ -33,7 +33,7 @@ function house(h: House): void {
   W = h.w; D = h.d; TERRACE = h.terrace; MID = h.mid; WEST = h.west; EAST = h.east;
   STAIRS.splice(0, 3, ...[{ x: MID - 5, w: 10 }, { x: WEST, w: 3.4 }, { x: EAST - 3.4, w: 3.4 }].map((s) => ({ ...s, z: TERRACE, d: 2.6 })));
   AISLE.splice(0, 3, ...[0, 1, 2].map((i) => Math.round((TERRACE + 14 + (i * (D - TERRACE - 15)) / 3) * 2) / 2));
-  DOOR.x = MID; DOOR.z = D - 4.6;
+  DOOR.x = MID; DOOR.z = D - 2.2;
 }
 house(BASE);
 
@@ -58,10 +58,10 @@ const BAYS: [id: string | null, at: Place][] = [
 /** Where everything is by the rules. */
 const RULES: Place[] = [
   ...BAYS.filter(([id]) => id).map(([, p]) => p),
-  // Along the promenade, side by side: sofas, the bar and the gift shop, the exchange for cookies and the scoreboard with the mirror.
+  // Along the promenade, side by side: sofas, the bar and the shop with its fitting room, the service desk and the scoreboard.
   place('sofa', MID - 12.5, AISLE[0], 7.4, 6.4), place('sofa2', MID + 12.5, AISLE[0], 7.4, 6.4),
-  place('bar', MID - 12.2, AISLE[1], 13.4, 5), place('gifts', MID + 12.2, AISLE[1], 13.4, 5),
-  place('bank', MID - 12, AISLE[2], 8, 6), place('scores', MID + 9.2, AISLE[2], 7.4, 6), place('mirror', MID + 15.9, AISLE[2], 5, 6),
+  place('bar', MID - 12.2, AISLE[1], 13.4, 5), place('gifts', MID + 9.2, AISLE[1], 8, 8), place('mirror', MID + 16.1, AISLE[1] + 1, 4.8, 6),
+  place('bank', MID - 12, AISLE[2], 8, 6), place('scores', MID + 12, AISLE[2], 7.4, 6),
   // The slot machines against the wall of the terrace, between two of the stairs.
   place('slots', (MID + 5 + EAST - 3.4) / 2, TERRACE + 2.5, 10, 4.4),
   ...BAYS.filter(([id]) => !id).map(([, p], i) => ({ ...p, id: `free${i}`, of: 'free' })),

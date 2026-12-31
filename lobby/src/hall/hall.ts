@@ -28,7 +28,7 @@ export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#f
 /** So many can be here besides oneself. */
 const FRIENDS = 7;
 /** How high the things at the back of a place are that is no game, and the arrow over it. */
-const SIGNS: Record<string, [high: number, arrow: number]> = { slots: [4, 4.7], gifts: [4.5, 5.1], bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [4.4, 3.9] };
+const SIGNS: Record<string, [high: number, arrow: number]> = { slots: [4, 4.7], gifts: [4.5, 5.1], bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [3.6, 4.2] };
 const sizeOf = (has: readonly Tool[]): number => (has.includes('big') ? 1.6 : has.includes('small') ? 0.55 : 1);
 export interface Tune { /** 0 goes by how fast the pictures come, else how sharp they are. */ sharp: number; shadows: boolean; /** Less than 1 is closer. */ zoom: number; calm: boolean }
 interface Guest extends Body { look: number; path: [number, number][]; wait: number; speed: number }
@@ -43,11 +43,11 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['climb', 2.5, 0, -1, 2, 'climb'], ['tide', 0, 0.45, 0, 0], ['pool', 2.4, 0, -0.2, 3], ['run', 0, 0.36, -0.1, 1, 'run'], ['brawl', -1.5, 1.5, -0.6, 1, 'hop'], ['brawl', 1.4, 0.55, -0.2, 3, 'hop'],
   ['admin', 0, 0.55, -1.6, 0], ['admin', -1.55, 0.45, -0.1, 1], ['blackjack', 0, 0.1, -1.6, 0], ['blackjack', -1.5, 0.55, 1.05, 2],
   ['hearts', 0, 0.45, -1.4, 0], ['hearts', 1.55, 0.45, -0.1, 3], ['maximize', 0, 0.45, -1.4, 0], ['maximize', -1.55, 0.45, -0.1, 1],
-  ['slots', -4.2, 0.55, -0.25, 2], ['plug', -0.9, 0, 0.7, 1, 'hop'], ['history', -0.5, 0.12, 0.5, 1], ['patch', 0.3, 0.3, -0.7, 0, 'hop'],
+  ['slots', -4.2, 0.55, -0.25, 2], ['plug', -0.9, 0, 0.7, 1, 'hop'], ['history', -0.5, 0.12, 0.5, 1], ['patch', 0.3, 0.3, -0.7, 0, 'hop'], ['slide', 0, 0.2, 0.45, 2, 'run'],
   // Who changes the cookies.
   ['bank', 0, 0.5, -1.2, 0],
   // Who sells the gifts.
-  ['gifts', 0, 0.5, -0.9, 0],
+  ['gifts', 3.05, 0.5, -2.95, 0],
   // Behind the bar, and at it.
   ['bar', 0.6, 0.4, -1.7, 0], ['bar', -3.5, 0.6, 0.8, 2], ['bar', 3.5, 0.6, 0.8, 2],
 ];
@@ -151,7 +151,7 @@ export class Hall {
     this.people = new Cards(stage, this.folk, guests + room + (FRIENDS + 1) * 4, 'stand');
     this.behind = new Cards(stage, this.folk, 1 + FRIENDS, 'stand', false, true, 0, { hide: false });
     for (let i = 0; i < guests; i++) {
-      const p = PLACES[(i * 5 + 2) % PLACES.length], g: Guest = { x: p.at[0] + art.chance(i, 1) * 2 - 1, z: p.at[1] + 0.8, way: 2, step: 0, moves: false, look: i + 1, path: [], wait: art.chance(i, 2) * 6, speed: 2.4 + art.chance(i, 3) * 1.6 };
+      const p = PLACES[(i * 5 + 2) % (PLACES.length - 1)], g: Guest = { x: p.at[0] + art.chance(i, 1) * 2 - 1, z: p.at[1] + 0.8, way: 2, step: 0, moves: false, look: i + 1, path: [], wait: art.chance(i, 2) * 6, speed: 2.4 + art.chance(i, 3) * 1.6 };
       push(g);
       this.guests.push(g);
     }
@@ -263,7 +263,10 @@ export class Hall {
   /** Everybody, for the map. */
   who(): { x: number; z: number; tint: string; me?: boolean }[] { return [{ x: this.me.x, z: this.me.z, tint: TINTS[this.tint], me: true }, ...[...this.friends.values()].map((f) => ({ x: f.x, z: f.z, tint: TINTS[f.tint] }))]; }
   /** Puts one inside of the door, as whoever has just come in. */
-  arrive(): void { this.stand('exit'); Object.assign(this.me, DOOR); this.here = near(this.me.x, this.me.z); }
+  arrive(): void { this.stand('exit'); Object.assign(this.me, DOOR); this.fresh = true; this.here = null; }
+  /** Whoever has just come in stands at the way out, which is not offered before they have been elsewhere. */
+  private fresh = true;
+  private find(): Place | null { const p = near(this.me.x, this.me.z); if (p?.of !== 'exit') this.fresh = false; return this.fresh ? null : p; }
   /** Puts one in front of a place. */
   stand(id: string): void {
     const [x, z] = placeOf(id).at;
@@ -271,7 +274,7 @@ export class Hall {
     this.rises = this.leaps = 0; this.up = false;
     this.path = []; this.goal = null; this.seat = null;
     this.cam.x = x; this.cam.z = z; this.cam.y = lift(x, z);
-    this.here = near(x, z);
+    this.fresh = false; this.here = near(x, z);
   }
   go(x: number, z: number, goal: string | null = null): void { this.rise(); this.path = route(this.me.x, this.me.z, x, z); this.goal = goal; this.stuck = 0; }
   /** Sits down on the free chair of this place that is nearest to `by`. */
@@ -285,7 +288,7 @@ export class Hall {
     this.rises = 0; this.up = false;
     return true;
   }
-  rise(): void { if (!this.seat) return; [this.me.x, this.me.z] = this.seat.out; this.me.y = lift(...this.seat.out); this.seat = null; this.here = near(this.me.x, this.me.z); }
+  rise(): void { if (!this.seat) return; [this.me.x, this.me.z] = this.seat.out; this.me.y = lift(...this.seat.out); this.seat = null; this.here = this.find(); }
   /** Jumps, as soon as there is something under one's feet. */
   leap(): void { this.rise(); this.leaps = 0.14; }
   /** How high somebody sits. */
@@ -327,7 +330,7 @@ export class Hall {
   again(): void {
     clear(); const areas = this.room.raise(); survey(); this.sat();
     for (const [x, z, w, d] of areas) this.tiles.forEach(({ area: [X, Z, tw, td] }, i) => { if (x < X + tw && x + w > X && z < Z + td && z + d > Z) this.stale.add(i); });
-    push(this.me); this.here = near(this.me.x, this.me.z);
+    push(this.me); this.here = this.find();
     for (const g of this.guests) { push(g); g.path = []; g.wait = Math.max(g.wait, 0.5); }
   }
   /** Where one stands at a place. */
@@ -356,7 +359,7 @@ export class Hall {
     // Whoever goes by themselves jumps over what is in the way, and gives up if that does not help.
     if (this.path.length && gone < SPEED * dt * 0.2) { this.stuck += dt; if (this.stuck > 0.15 && this.stuck - dt <= 0.15) this.leap(); if (this.stuck > 0.9) this.halt(); } else if (!this.up) this.stuck = 0;
     if (came) me.way = 2;
-    this.here = near(me.x, me.z);
+    this.here = this.find();
     return came;
   }
   /** Up and down again, onto whatever is there. */

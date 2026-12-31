@@ -60,7 +60,7 @@ const parts = { quick: async () => {
   await page.click('#editPlus'); await page.locator('#editAdd').getByText('仙人掌').click(); { const k = await kept(page); check('and are written the new way', !k.plants && k.decor?.length === 2 && k.decor[0][0] === 'palm', JSON.stringify(k)); } await page.click('#editReset');
   await shot(page, 'all');
   check('nothing is wrong with the hall as it is', !(await warned(page)), await warned(page));
-  const [x, z] = await where(page, 'gifts'), mid = z - 2;
+  const [x, z] = await where(page, 'gifts'), mid = z - 3.5;
   await drag(page, await spot(page, x, mid), await spot(page, x, mid + 6));
   let l = await kept(page);
   check('mouse: a place is dragged', near(l.move?.gifts?.[1], mid + 6) && near(l.move.gifts[0], x), JSON.stringify(l));
@@ -74,7 +74,7 @@ const parts = { quick: async () => {
   // On top of the sofa.
   const [sx, sz] = await where(page, 'sofa2');
   await drag(page, await spot(page, x, mid), await spot(page, sx, sz - 2.7));
-  check('what overlaps is said', /礼品店.*叠在一起|叠在一起/.test(await warned(page)), await warned(page)); await shot(page, 'bad');
+  check('what overlaps is said', /礼品服装店.*叠在一起|叠在一起/.test(await warned(page)), await warned(page)); await shot(page, 'bad');
   await page.click('#editUndo'); check('and no longer when it is undone', !(await warned(page)));
   // From the terrace down into the hall.
   const [px, pz] = await where(page, 'poker');
@@ -98,7 +98,7 @@ const parts = { quick: async () => {
   // Handing it over and taking it back.
   await drag(page, await spot(page, x, mid), await spot(page, x, mid + 6));
   await page.click('#editCopy'); const text = await page.locator('#editText textarea').inputValue();
-  check('the layout is text that says what has moved', /礼品店（gifts）：.* → /.test(text) && text.includes('"gifts":['), text); await shot(page, 'text');
+  check('the layout is text that says what has moved', /礼品服装店（gifts）：.* → /.test(text) && text.includes('"gifts":['), text); await shot(page, 'text');
   await page.click('#editShut'); await page.click('#editReset'); check('all as it was', !(await kept(page)).move);
   await page.click('#editCopy'); await page.locator('#editText textarea').fill('nothing'); await page.click('#editLoad'); check('what is no layout is refused', (await page.locator('#editText p').innerText()).includes('没有找到'));
   await page.locator('#editText textarea').fill(text); await page.click('#editLoad'); check('and text is a layout again', near((await kept(page)).move?.gifts?.[1], mid + 6));

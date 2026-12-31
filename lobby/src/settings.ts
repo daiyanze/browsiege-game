@@ -67,7 +67,8 @@ export class Settings {
     have.innerHTML = `${COIN_SVG}<span></span>${COOKIE_SVG}<span></span>`; have.children[1].textContent = n(coins()); have.children[3].textContent = n(cookies());
     b.className = `plate${this.sure ? ' sure' : ''}`; b.id = 'wipe';
     b.onclick = () => { if (this.sure) { restart(); this.asks.changed('all'); this.asks.say(t.wiped.replace('{n}', String(FIRST_COINS))); } this.sure = !this.sure; this.show(); $('wipe').focus({ preventScroll: true }); };
-    b.onblur = () => { if (this.sure && b.isConnected) setTimeout(() => { if (this.sure && document.activeElement?.id !== 'wipe') { this.sure = false; if (b.isConnected) this.show(); } }); };
+    // Whoever goes elsewhere has not agreed. Only the words change, so that what one goes to keeps the focus.
+    b.onblur = () => { setTimeout(() => { const now = document.getElementById('wipe'); if (now && document.activeElement !== now) { this.sure = false; now.textContent = WORDS[prefs.lang].wipePoints; now.classList.remove('sure'); } }); };
     const line = this.line('points', have, b); line.id = 'points'; return line;
   }
 

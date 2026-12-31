@@ -166,7 +166,7 @@ if (part('title')) {
     check('keyboard: Escape opens the settings', await shows(page, '#set'));
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.__hall.stand('mirror'));
-    await page.waitForFunction(() => document.querySelector('#sign b').textContent === '试衣镜');
+    await page.waitForFunction(() => document.querySelector('#sign b').textContent === '试衣间');
     await page.keyboard.press('e');
     check('the mirror changes the name and the colour too', await shows(page, '#cast .name input') && await shows(page, '#cast .tints'));
     await page.locator('#cast .tints button').nth(6).click(); await page.locator('#cast input').fill('Neo'); await page.locator('#shut').click();
@@ -207,6 +207,10 @@ if (part('title')) {
     await ready(page);
     await page.waitForTimeout(600);
     check('settings: no names, then', await page.locator('#heads').isHidden());
+    const door = () => page.evaluate(() => { const h = window.__hall, [x, z] = h.where('exit'); return Math.hypot(h.me.x - x, h.me.z - z) < 0.5 && document.getElementById('sign').hidden; });
+    check('one comes in at the door, and is not asked to leave again', await door());
+    await page.evaluate(() => window.__hall.stand('siege')); await press(page, '#cog', '#setTitle', '#enter', '#solo'); await page.waitForTimeout(300);
+    check('and at the door again the next time', await door());
     const z = await page.evaluate(() => window.__hall.me.z);
     await page.keyboard.down('i'); await page.waitForTimeout(600); await page.keyboard.up('i');
     check('the new key walks in the hall', await page.evaluate(() => window.__hall.me.z) < z - 0.8);
@@ -262,7 +266,7 @@ if (part('title')) {
     check('Enter exchanges', (await purse()).c === 300 && await page.locator('#wealth .bytes i').nth(1).innerText() === '300', JSON.stringify(await purse()));
     await page.keyboard.press('Escape'); await page.click('#settings'); await page.click('#wipe');
     check('one press resets nothing yet', (await purse()).c === 300 && await page.locator('#wipe').innerText() === '再按一次，全部重置');
-    await page.keyboard.press('ArrowUp'); await page.waitForTimeout(50); check('and whoever goes elsewhere has not agreed', await page.locator('#wipe').innerText() === '重置点数');
+    await page.keyboard.press('ArrowUp'); await page.waitForFunction(() => document.getElementById('wipe').innerText === '重置点数', null, { timeout: 3000 }).catch(() => {}); check('and whoever goes elsewhere has not agreed', await page.locator('#wipe').innerText() === '重置点数');
     await page.click('#wipe'); await page.keyboard.press('Enter'); check('the second press does', (await purse()).c === 0 && (await purse()).n === 300, JSON.stringify(await purse()));
     await page.keyboard.press('e'); check('keyboard: E goes to the next page of the settings', await pressed('#tabs') === '声音'); await page.keyboard.press('q');
     await page.keyboard.press('Escape'); await page.click('#enter');
@@ -628,7 +632,7 @@ if (part('walk')) {
     await page.evaluate(() => window.__hall.stand('bar')); await page.keyboard.press('m');
     check('map: M opens it where one is', await shows(page, '#plan') && await name() === 'Bar', await name());
     await page.keyboard.press('ArrowLeft'); const left = await name(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-    check('map: the arrows choose', left === 'Scroll to End' && await name() === 'Gift shop', `${left}, ${await name()}`);
+    check('map: the arrows choose', left === 'Scroll to End' && await name() === 'Gifts & Clothes', `${left}, ${await name()}`);
     await page.keyboard.press('m'); check('map: M closes it', await shows(page, '#plan', 'hidden'));
     await page.click('#mini');
     const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('poker'));
@@ -667,7 +671,7 @@ if (part('walk')) {
     await page.tap('#mini'); await shows(page, '#plan');
     const b = await page.locator('#chart').boundingBox(), x = await page.evaluate(() => window.__hall.where('bank')[0]);
     await page.touchscreen.tap(b.x + (b.width * x) / 84, b.y + (b.height * 62.5) / 81.5);
-    check('phone: a tap on the map chooses', await page.locator('#planName').innerText() === '兑换台', await page.locator('#planName').innerText());
+    check('phone: a tap on the map chooses', await page.locator('#planName').innerText() === '服务台', await page.locator('#planName').innerText());
     await page.tap('#planGo'); await at(page, 'bank'); check('phone: and one walks there', true);
     await page.context().close();
   });
@@ -1076,7 +1080,7 @@ if (part('games')) {
   const { page } = await open(PHONE, 'zh-CN'), upright = devices[PHONE].viewport, wide = devices[WIDE].viewport;
   // Everybody is somewhere, and a game that did not know its hero would write down another one when it starts.
   await press(page, '#shelf .back', '#settings', '#tabs > :nth-child(1)', '#beast', '[data-hero=kangaroo]', '#shut', '#done', '#all');
-  const HERO = { plug: '', unpack: '3', busyline: '3', history: '', tide: '', siege: '', legion: '', football: '', patience: '', combo: '' };
+  const HERO = { plug: '', unpack: '3', busyline: '3', history: '', tide: '', siege: '', legion: '', football: '', patience: '', combo: '', slide: 'croc' };
   for (const { id, way } of GAMES.slice(+from, +to)) {
     const $ = (fn, arg) => page.evaluate(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`), until = (fn, arg) => page.waitForFunction(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`);
     await leaf(page, id);
@@ -1098,7 +1102,7 @@ if (part('games')) {
     } else {
       if (id === 'patience') { await until((d) => d.querySelector('#games button')?.getClientRects().length); await $((d) => d.querySelector('#games button').click()); }
       // With too few coins for a seat, a card game offers its practice table instead.
-      const start = 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
+      const start = id === 'slide' ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice'; // Its levels are only chosen.
       await until((d, s) => d.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await $((d, s) => d.querySelector(s).click(), start);
