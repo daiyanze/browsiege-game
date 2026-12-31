@@ -24,8 +24,8 @@ adb shell am start -W -n $ID/.MainActivity
 # From 0.21.0 on the app opens on the title of the lobby. There one goes from English over French to German.
 see '="Settings"' 'the version that is out has settings'; tap '="Settings"'
 see '="Language: next"' 'the version that is out has a choice of languages'; tap '="Language: next"'
-see '="Langue: suivant"' 'the version that is out speaks French'; tap '="Langue: suivant"'
-see '="Sprache: weiter"' 'the version that is out speaks German'
+see '="Français"' 'the version that is out speaks French'; tap '="Language: next"'
+see '="Deutsch"' 'the version that is out speaks German'
 # The browser writes what it keeps after a few seconds.
 sleep 10; adb exec-out screencap -p > "$pics/upgrade-before.png"
 adb shell am force-stop $ID
