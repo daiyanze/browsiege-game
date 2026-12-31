@@ -6,7 +6,7 @@ import type { Table } from './table';
 /** What a game says about itself to be raced. The task has to come out the same on every device from the seed and `opts`. */
 export interface RaceGame<P, O> extends Together<P, O> {
   race: true;
-  /** Nobody gets through: whoever has got the furthest once all are out has won. */
+  /** One can be out of it before one is through. If nobody gets through, whoever has got the furthest once all are out has won. */
   most?: boolean;
   /** The most that `far` can be, 100 if not given. */
   top?: number;
@@ -38,7 +38,7 @@ export class Race {
   /** The first one first, then those who have got the furthest. */
   get order(): Runner[] { return [...this.all].sort((a, b) => (a.done || 1e9) - (b.done || 1e9) || b.far - a.far || b.more - a.more || a.id - b.id); }
   /** Whoever has won, once that is certain. */
-  get first(): Runner | null { const [r] = this.order; return (this.game.most ? this.all.every((x) => x.out || x.gone) : r?.done) ? r : null; }
+  get first(): Runner | null { const [r] = this.order; return r?.done || (this.game.most && this.all.every((x) => x.done || x.out || x.gone)) ? r : null; }
   /** How far one is oneself, and whether one is through. */
   tell(far: number, through = false, { more = 0, out = false } = {}): void {
     const r = this.all.find((x) => x.me)!;

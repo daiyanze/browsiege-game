@@ -69,7 +69,7 @@ const pt: Words = {
   hp: 'Vida', joined: (n) => `${n} entrou`, fell: (n) => `${n} caiu`, level: (n) => `Nível ${n}`, full: 'Vida +20', blocked: 'Bloqueado', dodged: 'Escapou', saved: 'Restaurado', starts: (gun) => `Começa com: ${gun}`, have: 'Armas e itens', weak: 'Ponto fraco',
 };
 export const ALL = { zh, en, fr, de, pt };
-const lang = (document.documentElement.lang.slice(0, 2).toLowerCase() in ALL ? document.documentElement.lang.slice(0, 2).toLowerCase() : 'en') as keyof typeof ALL;
+export const lang = (document.documentElement.lang.slice(0, 2).toLowerCase() in ALL ? document.documentElement.lang.slice(0, 2).toLowerCase() : 'en') as keyof typeof ALL;
 export const T: Words & ItemWords = { ...ALL[lang], ...ITEMS[lang] };
 export const name = lang === 'zh' ? NAME.zh : NAME.other;
 export const heroName = (h: Hero): string => HERO_WORDS[lang][h][0];
