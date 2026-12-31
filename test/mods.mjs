@@ -32,6 +32,7 @@ const ACT = {
   admin: act, blackjack: act, maximize: act, partners: act, poker: act, slots: act, hearts: async (f) => { for (const i of [0, 1]) await f.evaluate((i) => document.querySelectorAll('#acts button')[i]?.click(), i).catch(() => 0); },
   pool: (f) => f.evaluate(() => { const at = (type, code) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })); at('keydown', 'Space'); setTimeout(() => at('keyup', 'Space'), 200); }).catch(() => 0),
   patch: (f) => f.evaluate(() => { const b = document.querySelector('#ask:not([hidden]) button') ?? document.getElementById('b-end'); if (b && !b.disabled) b.click(); }).catch(() => 0),
+  gomoku: (f) => f.evaluate(() => { const g = window.gomoku; if (g?.mine) g.tap(g.match.p.moves()[g.match.count * 7 % 40], true); }).catch(() => 0),
   patience: (f) => f.evaluate(() => { const p = window.patience; p?.hint?.(); }).catch(() => 0),
 };
 /** These cannot be paused, and the page around them does not say that they could. */

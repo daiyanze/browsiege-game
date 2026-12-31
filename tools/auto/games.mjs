@@ -403,6 +403,26 @@ export const GAMES = [
     },
   },
   {
+    id: 'gomoku', name: '连上了', coins: 'free even',
+    jobs: (long) => ['free', 'renju'].flatMap((rule) => [
+      { key: `${rule} even`, script: 'games/gomoku/tools/balance', n: long ? 400 : 100, lot: 25, args: (n) => [rule, n, 1, 1] },
+      { key: `${rule} easy`, script: 'games/gomoku/tools/balance', n: long ? 200 : 60, lot: 20, args: (n) => [rule, n, 1, 0] },
+      { key: `${rule} hard`, script: 'games/gomoku/tools/balance', n: long ? 80 : 24, lot: 4, args: (n) => [rule, n, 2, 1] },
+      { key: `${rule} still`, script: 'games/gomoku/tools/balance', n: 20, lot: 20, args: (n) => [rule, n, 'still', 0] },
+    ]),
+    judge(r, c) {
+      c.sound('走了不能走的棋', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      for (const [rule, name] of [['free', '自由'], ['renju', '黑棋禁手']]) {
+        const e = r[`${rule} even`], a = r[`${rule} easy`], b = r[`${rule} hard`], s = r[`${rule} still`];
+        c.fact(name, `一局 ${(e.moves / e.games).toFixed(0)} 步，和棋 ${PCT(e.draws / e.games)}`);
+        c.rate(`${name}：水平相同时先走的赢`, e.begins.first, e.games, rule === 'free' ? [0.45, 0.75] : [0.4, 0.68], '五子棋本来就是先走的占便宜');
+        c.rate(`${name}：普通打赢轻松`, a.wins.a, a.games, [0.6, 1]);
+        c.rate(`${name}：困难打赢普通`, b.wins.a, b.games, [0.6, 1]);
+        c.rate(`${name}：随便乱下能赢轻松`, s.wins.a, s.games, STILL);
+      }
+    },
+  },
+  {
     id: 'patience', name: '空标签页',
     jobs: (long) => ['klondike', 'spider', 'freecell', 'peaks', 'pyramid', 'golf', 'yukon', 'scorpion', 'canfield', 'forty', 'baker'].map((g) => ({ key: g, script: 'games/patience/tools/balance', n: long ? 200 : 40, lot: 20, args: (n) => [n, g] })),
     judge(r, c) {
