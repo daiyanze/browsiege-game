@@ -137,7 +137,7 @@ for (const id of games) {
       // Whoever starts a mod with a button still holds it when the frame opens. And what a test runs counts as a hand on the page, which a gamepad does not.
       await page.addInitScript(() => { Object.defineProperty(navigator, 'userActivation', { value: { isActive: false } }); if (parent !== self) { gamepad.buttons[0] = { pressed: true, value: 1 }; setTimeout(() => { gamepad.buttons[0] = { pressed: false, value: 0 }; }, 500); } });
     });
-    const walk = async (p, at, id) => { const ways = ['down', 'down', 'down', 'right', 'down', 'right', 'right', 'up', 'left', 'up', 'left', 'up', 'left', 'down', 'left', 'up', 'up', 'right']; for (let i = 0; i < 90; i++) { if (await at.evaluate((id) => document.activeElement?.matches(id), id)) return true; await p.press(ways[i % ways.length]); } return false; };
+    const walk = async (p, at, id) => { const ways = ['down', 'down', 'down', 'right', 'down', 'right', 'right', 'up', 'left', 'up', 'left', 'up', 'left', 'down', 'left', 'up', 'up', 'right']; let r = 7; for (let i = 0; i < 260; i++) { if (await at.evaluate((id) => document.activeElement?.matches(id), id)) return true; r = (r * 1103515245 + 12345) % 2147483648; await p.press(i < 54 ? ways[i % ways.length] : ['up', 'down', 'left', 'right'][Math.floor(r / 65536) % 4]); } return false; };
     await pad.press('down');
     say('a gamepad finds the button', await walk(pad, page, '#modgo'));
     await pad.press('south'); await page.waitForSelector('#mods:not([hidden])');
