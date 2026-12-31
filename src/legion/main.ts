@@ -319,7 +319,7 @@ function hud(): void {
   text('queued', p.queue.length ? `${T.queued} ${p.queue.length}` : '');
   const t = s.teams[0];
   const rows: [string, number, number, boolean, string][] = [
-    [`${T.thread} ${p.threads}`, THREAD.cost, 0, p.threads >= THREAD.most, T.threadSub(p.threads * (RATE + p.boost * BOOST.add))],
+    [`${T.thread} ${p.threads}`, THREAD.bytes(p.threads), 0, p.threads >= THREAD.most, T.threadSub(p.threads * (RATE + p.boost * BOOST.add))],
     [`${T.boost} ${p.boost}`, BOOST.bytes(p.boost), BOOST.band(p.boost), p.boost >= BOOST.most, T.boostSub],
     [`${T.memory} ${p.ram}`, RAM.bytes(p.ram), RAM.band(p.ram), p.ram >= RAM.most, T.ramSub(RAM.add)],
     ...HOSTS.map((h): [string, number, number, boolean, string] => [`${T.host[h]} ${t.up[h]}`, 0, HOST_UP.cost, t.up[h] >= HOST_UP.most, T.each(HOST_UP.income)]),

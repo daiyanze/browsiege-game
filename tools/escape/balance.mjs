@@ -1,16 +1,17 @@
 // Plays the escape many times over with nobody but bots, and says how the rounds end.
 // bun tools/escape/balance.mjs [rounds] [hero of the good one] [tide]
 import { build } from 'esbuild';
+import { from, tell } from '../auto/tell.mjs';
 const res = await build({ entryPoints: ['src/escape/sim.ts'], bundle: true, format: 'esm', write: false });
 const { Sim, HZ } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const N = +process.argv[2] || 40;
 const hero = process.argv[3];
 const tide = +process.argv[4] || undefined;
 const began = performance.now();
-let won = 0, mine = 0, out = 0, secs = 0, ticks = 0, worst = 0;
+let stuck = 0, won = 0, mine = 0, out = 0, secs = 0, ticks = 0, worst = 0;
 const fell = [0, 0, 0, 0], left = [[], [], [], []], how = {};
 for (let seed = 1; seed <= N; seed++) {
-  const sim = new Sim(seed * 7919, [], hero ? { 0: hero } : {}, tide);
+  const sim = new Sim((seed + from) * 7919, [], hero ? { 0: hero } : {}, tide);
   // The first one stands for a good player.
   sim.s.people[0].mind.skill = 1;
   sim.s.people[0].lag = 1;
@@ -23,7 +24,7 @@ for (let seed = 1; seed <= N; seed++) {
       if (e.t === 'open' || e.t === 'board') left[e.stage].push(sim.humans().length);
     }
   }
-  if (sim.s.phase !== 'over') console.log('never ended', seed);
+  if (sim.s.phase !== 'over') stuck++, console.log('never ended', seed);
   ticks += sim.s.tick;
   secs += sim.s.tick / HZ;
   if (sim.s.people[0].escaped) mine++;
@@ -33,3 +34,4 @@ const avg = (a) => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed
 console.log(`${N} rounds: someone escaped in ${Math.round((won / N) * 100)}%, ${(out / Math.max(1, won)).toFixed(1)} of 12 then; the good one in ${Math.round((mine / N) * 100)}%; ${(secs / N).toFixed(0)} s a round`);
 console.log(`humans left after each hold (rounds that got there): ${left.map(avg).join(', ')}; lost at: ${fell.join(', ')}`);
 console.log('turned by', JSON.stringify(how), `| ${((performance.now() - began) / ticks * 1000).toFixed(0)} us a step, worst ${worst.toFixed(1)} ms`);
+tell({ rounds: N, won, mine, out, secs, stuck, fell: { ...fell } });
