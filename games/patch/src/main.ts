@@ -4,7 +4,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:patch';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress, picture } from '../../../shared/engine';
+import { Loop, Menu, Nudges, ahead, keep, kept, onPress, picture } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { FOE, ME, cityPic, drawUnit, extPic, heroUrl, resPic, tight } from './art';
 import { Arena } from './arena';
 import { Mind } from './ai';
@@ -122,7 +124,7 @@ function drawSide(): void {
   view!.mini($<HTMLCanvasElement>('mini'));
 }
 function hint(): void {
-  const t = pad.active ? pad.fill(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.mapTouch : T.mapKeys);
+  const t = pad.active ? io.named(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? say(T.mapTouch) : byKey(T.mapKeys);
   $('hint').textContent = t;
   document.body.classList.toggle('told', days > 5);
 }
@@ -358,7 +360,7 @@ function saysNow(): void {
   let t = '';
   if (casting) t = `${say(KEYN[casting][0])}: ${say(casting === 'cut' && lifted >= 0 ? T.pickCell : KEYS[casting].on === 'cell' ? T.pickCell : KEYS[casting].on === 'foe' ? T.pickFoe : T.pickOwn)}`;
   else if (x) t = say(x.kind === 'hero' && x.side === fightSide() ? T.heroTurn : T.unitTurn, x.kind === 'hero' ? say(HERO[x.hero!]) : unitName(x.kind as UnitId, x.up));
-  const keys = pad.active ? pad.fill(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? (days < 5 ? say(T.fightTouch) : '') : say(T.fightKeys);
+  const keys = pad.active ? io.named(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? (days < 5 ? say(T.fightTouch) : '') : byKey(T.fightKeys);
   fill(s, el('b', '', t), innerWidth > 1000 ? el('span', 'how', keys) : !casting && hands === 'touch' && days < 5 ? el('span', 'how', keys) : null, l ? el('span', 'num', `${say(STAT.mem)} ${l.mem}/${l.full}`) : null);
 }
 function drawFight(): void {
@@ -500,6 +502,8 @@ let hard = 1, sure = false;
 let modgo: HTMLElement | null = null;
 const told = mod ? el('p') : null;
 if (told) told.id = 'told';
+/** The two that lead to the page of controls. The pages here are drawn anew each time, and these stay the same. */
+let corner: HTMLElement | null = null, aside: HTMLElement | null = null;
 function drawTitle(): void {
   const names = say(T.hards).split(','), notes = say(T.hardNote).split(',');
   const langs = el('div', 'seg', ...(page.dataset.hall ? [] : LANGS.map((l) => button(l === lang ? 'on' : '', `l-${l}`, () => { speak(l); words(); save(); drawTitle(); }, { zh: '中文', en: 'EN', fr: 'FR', de: 'DE', pt: 'PT' }[l]))));
@@ -510,13 +514,13 @@ function drawTitle(): void {
   const start = button(left ? 'quiet' : 'go', 'start', () => { if (left && !sure && !party) { sure = true; drawTitle(); return; } begin(); }, say(left && sure ? T.yes : T.start)), more = left ? button('go', 'resume', () => open(new Game(left!)), say(T.resume)) : null;
   first(more ?? start);
   start.id = 'start';
-  fill($('title'), langs, el('h1', '', say(T.title)), told, el('p', '', left && sure ? say(T.sure) : say(T.lead)), $('title').querySelector<HTMLElement>('[data-folds]'), heroes, el('div', 'row', el('div', 'seg', ...names.map((n, i) => button(i === hard ? 'on' : '', `hard-${i}`, () => { hard = i; sound.play('pick'); drawTitle(); }, n))), note), el('div', 'row', more, start, button('quiet', 'how', () => how(), say(T.how)), modgo, page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
+  fill($('title'), corner, langs, el('h1', '', say(T.title)), told, el('p', '', left && sure ? say(T.sure) : say(T.lead)), $('title').querySelector<HTMLElement>('[data-folds]'), heroes, el('div', 'row', el('div', 'seg', ...names.map((n, i) => button(i === hard ? 'on' : '', `hard-${i}`, () => { hard = i; sound.play('pick'); drawTitle(); }, n))), note), el('div', 'row', more, start, button('quiet', 'how', () => how(), say(T.how)), modgo, page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
 }
-function how(): void { fill($('paused'), el('h2', '', say(T.how)), el('div', 'rules', ...RULES.map(([a, b]) => el('div', '', el('h3', '', say(a)), el('p', '', say(b)))), el('div', '', el('h3', '', say(T.title)), el('p', '', pad.active ? pad.fill(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.mapTouch : T.mapKeys)), el('p', '', pad.active ? pad.fill(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : say(hands === 'touch' ? T.fightTouch : T.fightKeys)))), first(button('go', 'close', () => { if (game) pause(); else $('paused').hidden = true; }, say(T.close)))); show('paused'); }
+function how(): void { fill($('paused'), el('h2', '', say(T.how)), el('div', 'rules', ...RULES.map(([a, b]) => el('div', '', el('h3', '', say(a)), el('p', '', say(b)))), el('div', '', el('h3', '', say(T.title)), el('p', '', pad.active ? io.named(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? say(T.mapTouch) : byKey(T.mapKeys)), el('p', '', pad.active ? io.named(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? say(T.fightTouch) : byKey(T.fightKeys)))), first(button('go', 'close', () => { if (game) pause(); else $('paused').hidden = true; }, say(T.close)))); show('paused'); }
 function pause(): void {
   if (!game || game.g.over >= 0) return;
-  fill($('paused'), el('h2', '', say(T.pause)), el('div', 'list', first(button('go', 'goon', goOn, say(T.goOn))), button('quiet', 'how', how, say(T.how)), button('quiet', 'mute', () => { sound.muted = !sound.muted; save(); pause(); }, say(sound.muted ? T.unmute : T.mute)), button('quiet', 'home', home, say(T.home)), page.dataset.hall ? button('quiet', 'hall', () => { save(); location.href = page.dataset.hall!; }, say(T.hall)) : null, button('quiet', 'giveup', () => { if (!sure) { sure = true; pause(); return; } left = null; game!.g.over = (1 - human()) as Side; game!.g.won = game!.g.day; sure = false; $('paused').hidden = true; leaveFight(); news = []; finish(false, true); }, say(sure ? T.yes : T.giveUp).replace(say(T.yes), `${say(T.giveUp)} ?`))));
-  show('paused');
+  fill($('paused'), el('h2', '', say(T.pause)), el('div', 'list', first(button('go', 'goon', goOn, say(T.goOn))), button('quiet', 'how', how, say(T.how)), aside, button('quiet', 'mute', () => { sound.muted = !sound.muted; save(); pause(); }, say(sound.muted ? T.unmute : T.mute)), button('quiet', 'home', home, say(T.home)), page.dataset.hall ? button('quiet', 'hall', () => { save(); location.href = page.dataset.hall!; }, say(T.hall)) : null, button('quiet', 'giveup', () => { if (!sure) { sure = true; pause(); return; } left = null; game!.g.over = (1 - human()) as Side; game!.g.won = game!.g.day; sure = false; $('paused').hidden = true; leaveFight(); news = []; finish(false, true); }, say(sure ? T.yes : T.giveUp).replace(say(T.yes), `${say(T.giveUp)} ?`))));
+  guide.show(); show('paused');
 }
 function goOn(): void { $('paused').hidden = true; sure = false; }
 /** `early`: given up, which is no round for the scoreboard. */
@@ -610,6 +614,9 @@ $('flee').onclick = () => {
 };
 
 // ---- keys --------------------------------------------------------------------------------------------------------------
+/** Shift turns Tab round. A command does not hear of it. */
+let shifted = false;
+addEventListener('keydown', (e) => { shifted = e.shiftKey; }, true);
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 function step(way: [number, number]): void {
   if (arena) { if (spot < 0) spot = B().s.over < 0 ? B().now.at : 45; else spot = arena.beside(spot, way); from = -1; armed = -1; tellSpot(); return; }
@@ -630,7 +637,7 @@ function find(): void {
 }
 addEventListener('keydown', (e) => {
   const way = ARROWS[e.code];
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || guide.front) return;
   if (way) {
     e.preventDefault(); use('keys');
     const root = party?.sheet ?? open$();
@@ -641,21 +648,18 @@ onPress((e) => {
   sound.wake();
   if (['ShiftLeft', 'ShiftRight'].includes(e.code)) return;
   use('keys');
-  if (e.code === 'Escape' || e.code === 'KeyP') { cancel(); return; }
-  if (!game) return;
+  if (!game || guide.front) return;
   const root = open$();
-  if (root) { if (screen === 'town' && root.id === 'sheet' && /^Digit[1-5]$/.test(e.code)) { tab = TABS[+e.code[5] - 1]; held = null; drawTown(); } else if (screen && ((e.code === 'KeyT' && screen === 'town') || (e.code === 'KeyH' && screen === 'hero'))) shut(); return; }
+  if (root) { if (screen === 'town' && root.id === 'sheet' && /^Digit[1-5]$/.test(e.code)) { tab = TABS[+e.code[5] - 1]; held = null; drawTown(); } return; }
   const on = document.activeElement !== document.body && (e.code === 'Enter' || e.code === 'Space') && (document.activeElement as HTMLElement).tagName === 'BUTTON';
   if (on) return;
   if (arena) {
     const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (n) { const c = $('caps').querySelectorAll('button')[+n[1] - 1]; if (c && !c.disabled) c.click(); return; }
-    const keys: Record<string, () => void> = { Enter: () => onCell(spot, true), Space: () => onCell(spot, true), Tab: () => snap(e.shiftKey ? -1 : 1), KeyR: turnSide, KeyW: () => fight({ do: 'wait' }), KeyG: () => fight({ do: 'guard' }), KeyQ: () => $('auto').click(), KeyX: () => { if (!($('flee') as HTMLButtonElement).disabled) $('flee').click(); } };
-    if (keys[e.code]) { e.preventDefault(); keys[e.code](); }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); onCell(spot, true); }
     return;
   }
-  const keys: Record<string, () => void> = { Enter: () => onTile(cursor, true), Space: () => onTile(cursor, true), Tab: () => nextHero(e.shiftKey ? -1 : 1), KeyT: openTown, KeyH: openHero, KeyF: find, KeyE: endDay, Equal: () => view!.zoom(1.2, innerWidth / 2, innerHeight / 2), Minus: () => view!.zoom(1 / 1.2, innerWidth / 2, innerHeight / 2) };
-  if (keys[e.code]) { e.preventDefault(); keys[e.code](); }
+  if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); onTile(cursor, true); }
 });
 function cancel(): void {
   if (party?.back()) return;
@@ -665,38 +669,80 @@ function cancel(): void {
 // ---- a gamepad -------------------------------------------------------------------------------------------------------------
 /** Whether the buttons below a battle are being chosen from. */
 let inPanel = false;
-const pad = new Pad({}, () => false, (lost) => {
-  document.body.classList.toggle('gamepad', pad.active);
-  if (pad.active) sound.wake(); else inPanel = false;
-  if (lost && game && $('paused').hidden) pause();
-  if (game) { if (arena) drawFight(); else hint(); }
+/** What a button does on the map and in a battle, while no page lies over them. */
+const does2 = (map: (() => void) | null, battle: (() => void) | null, page?: (byPad: boolean) => boolean) => (byPad: boolean): void => {
+  if (!byPad) { sound.wake(); use('keys'); }
+  if (!game || party?.sheet || page?.(byPad) || open$() || (byPad && inPanel && battle !== panel)) return;
+  (arena ? battle : map)?.();
+};
+/** On the gamepad one button does one thing on the map and another in a battle. */
+const both = (map: () => void, battle: () => void, page?: (byPad: boolean) => boolean) => (byPad: boolean): void => does2(map, byPad ? battle : null, page)(byPad);
+const panel = (): void => { if (inPanel) leavePanel(); else { inPanel = true; ($('caps').querySelector<HTMLElement>('button:not(:disabled)') ?? $('acts').querySelector<HTMLElement>('button:not(:disabled)'))?.focus(); } };
+/** Through the pages of a town. */
+const leaf = (by: number) => (byPad: boolean): boolean => {
+  if (!byPad || screen !== 'town' || open$()?.id !== 'sheet') return false;
+  tab = TABS[(TABS.indexOf(tab as 'build') + by + TABS.length) % TABS.length]; held = null; drawTown(); document.querySelector<HTMLElement>('#tabs .on')?.focus();
+  return true;
+};
+/** The key that has opened a page closes it. */
+const shuts = (id: 'town' | 'hero') => (byPad: boolean): boolean => { if (byPad || screen !== id || open$()?.id !== 'sheet') return false; shut(); return true; };
+const io = inputs({
+  id: 'patch', lines: () => lines(), on: () => !!game && !open$(),
+  change: (lost) => {
+    document.body.classList.toggle('gamepad', pad.active);
+    if (pad.active) sound.wake(); else inPanel = false;
+    if (lost && game && $('paused').hidden) pause();
+    if (game) { if (arena) drawFight(); else hint(); }
+  },
+  pause: (byPad) => {
+    if (!byPad) { use('keys'); return cancel(); }
+    if (game) { if ($('paused').hidden) pause(); else goOn(); }
+  },
+  runs: {
+    prev: { pad: ['l1'], run: does2(() => nextHero(-1), () => snap(-1), leaf(-1)) },
+    next: { keys: ['Tab'], pad: ['r1'], run: (byPad) => { const by = !byPad && shifted ? -1 : 1; does2(() => nextHero(by), () => snap(by), leaf(1))(byPad); } },
+    town: { keys: ['KeyT'], pad: ['l2'], run: (byPad) => does2(openTown, byPad ? panel : null, shuts('town'))(byPad) },
+    hero: { keys: ['KeyH'], pad: ['west'], run: both(openHero, () => fight({ do: 'guard' }), shuts('hero')) },
+    find: { keys: ['KeyF'], pad: ['r2'], run: both(find, turnSide) },
+    end: { keys: ['KeyE'], pad: ['north'], run: both(endDay, () => fight({ do: 'wait' })) },
+    bigger: { keys: ['Equal'], run: does2(() => view!.zoom(1.2, innerWidth / 2, innerHeight / 2), null) },
+    smaller: { keys: ['Minus'], run: does2(() => view!.zoom(1 / 1.2, innerWidth / 2, innerHeight / 2), null) },
+    side: { keys: ['KeyR'], run: does2(null, turnSide) },
+    wait: { keys: ['KeyW'], run: does2(null, () => fight({ do: 'wait' })) },
+    guard: { keys: ['KeyG'], run: does2(null, () => fight({ do: 'guard' })) },
+    auto: { keys: ['KeyQ'], pad: ['view'], run: does2(null, () => $('auto').click()) },
+    mute: { keys: ['KeyM'], run: () => { sound.muted = !sound.muted; save(); } },
+    flee: { keys: ['KeyX'], pad: ['r3'], run: does2(null, () => { if (!($('flee') as HTMLButtonElement).disabled) $('flee').click(); }) },
+  },
+  round: () => !!game && !open$(),
+  when: () => !party?.sheet,
+  stop: () => { if (!game || moves || open$()) return; pause(); return () => { if (!$('paused').hidden) goOn(); }; },
 });
+const { pad, guide } = io;
+/** A line about the keys, with what the player has chosen. */
+function byKey(words: string): string { return io.hinted(say(words).replace('Tab', '[Tab]')); }
 /** The parts of the title that become buttons where there is no room. */
 let folds: ReturnType<typeof fitted> | null = null;
-const menu = new Menu(pad, () => party?.sheet ?? open$() ?? (inPanel ? $('fight') : null), () => { if (!folds?.close()) cancel(); }), nudges = new Nudges(pad);
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? open$() ?? (inPanel ? $('fight') : null), () => { if (!guide.close() && !folds?.close()) cancel(); }), nudges = new Nudges(pad);
 function leavePanel(): void { inPanel = false; (document.activeElement as HTMLElement | null)?.blur?.(); }
 function command(dt: number): void {
-  pad.read();
+  io.controls.read();
   if (!pad.active) return;
-  if (pad.pressed('menu') && game) { if ($('paused').hidden) pause(); else goOn(); return; }
-  const root = party?.sheet ?? open$();
-  if (root) {
-    if (screen === 'town' && root.id === 'sheet' && (pad.pressed('l1') || pad.pressed('r1'))) { tab = TABS[(TABS.indexOf(tab as 'build') + (pad.pressed('r1') ? 1 : TABS.length - 1)) % TABS.length]; held = null; drawTown(); document.querySelector<HTMLElement>('#tabs .on')?.focus(); return; }
-    menu.read(dt); return;
-  }
+  if (guide.front) return menu.read(dt);
+  if (pad.pressed('menu') && game) return;
+  if (party?.sheet ?? open$()) return menu.read(dt);
   if (!game) return;
   if (arena) {
-    if (pad.pressed('l2')) { if (inPanel) leavePanel(); else { inPanel = true; ($('caps').querySelector<HTMLElement>('button:not(:disabled)') ?? $('acts').querySelector<HTMLElement>('button:not(:disabled)'))?.focus(); } return; }
     if (inPanel) { menu.read(dt); return; }
     const way = nudges.read(dt);
     if (way) step(way);
-    else if (pad.pressed(pad.yes)) onCell(spot, true); else if (pad.pressed(pad.no)) undoAim(); else if (pad.pressed('l1')) snap(-1); else if (pad.pressed('r1')) snap(1); else if (pad.pressed('r2')) turnSide(); else if (pad.pressed('north')) fight({ do: 'wait' }); else if (pad.pressed('west')) fight({ do: 'guard' }); else if (pad.pressed('view')) $('auto').click(); else if (pad.pressed('r3') && !($('flee') as HTMLButtonElement).disabled) $('flee').click();
+    else if (pad.pressed(pad.yes)) onCell(spot, true); else if (pad.pressed(pad.no)) undoAim();
     return;
   }
   if (pad.right.x || pad.right.y) { view!.cam.x += (pad.right.x * 700 * dt) / view!.s; view!.cam.y += (pad.right.y * 700 * dt) / view!.s; view!.hold(); $('tip').hidden = true; }
   const way = nudges.read(dt);
   if (way) step(way);
-  else if (pad.pressed(pad.yes)) onTile(cursor, true); else if (pad.pressed(pad.no)) { armed = -1; cursor = hero()?.at ?? cursor; view!.center(cursor); aim(); } else if (pad.pressed('l1')) nextHero(-1); else if (pad.pressed('r1')) nextHero(1); else if (pad.pressed('l2')) openTown(); else if (pad.pressed('west')) openHero(); else if (pad.pressed('r2')) find(); else if (pad.pressed('north')) endDay();
+  else if (pad.pressed(pad.yes)) onTile(cursor, true); else if (pad.pressed(pad.no)) { armed = -1; cursor = hero()?.at ?? cursor; view!.center(cursor); aim(); }
 }
 
 // ---- the clock ----------------------------------------------------------------------------------------------------------------
@@ -778,7 +824,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 const FORCES = (k: KeyId, pow: number) => FORCE[k]?.(pow) ?? 0;
 words(); size(); home(); size();
 ruled(mod, Game, ON);
-mods({ id: 'patch', samples, mod, party, loop, sound, keys: [KEY], set: () => ({ [KEY]: { lang, hero: picked } }), put: (b) => { b.className = 'quiet'; modgo = b; drawTitle(); }, intro: '#told' });
+{
+  // The pause is only drawn when it is opened.
+  const row = el('div', '', el('i')); row.id = 'slot'; $('paused').append(row);
+  [corner, aside] = guideButtons(io, '#slot>i');
+  drawTitle();
+}
+mods({ id: 'patch', samples, mod, party, loop, sound, keys: [KEY, 'patch-keys'], set: () => ({ [KEY]: { lang, hero: picked } }), put: (b) => { b.className = 'quiet'; modgo = b; drawTitle(); }, intro: '#told' });
 folds = fitted('title', { pick: 'hero' });
 loop.start();
 // For the tests.

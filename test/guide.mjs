@@ -10,6 +10,8 @@ let failures = 0;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const LANGS = { zh: '操作', en: 'Controls', fr: 'Commandes', de: 'Steuerung', 'pt-BR': 'Controles' };
 
+/** Some games go by the language of the browser. */
+const LOCALES = { zh: 'zh-CN', en: 'en-US', fr: 'fr-FR', de: 'de-DE', 'pt-BR': 'pt-BR' };
 /** A gamepad that the test holds. */
 const fakePad = () => {
   const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), timestamp: 0 };
@@ -22,13 +24,13 @@ async function game(id) {
   const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
   const html = readFileSync(`dist/${id}/index.html`, 'utf8');
   const open = async (lang, w, h, touch) => {
-    const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce', deviceScaleFactor: 1 });
+    const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce', deviceScaleFactor: 1, locale: LOCALES[lang] });
     const page = await context.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(fakePad);
     await page.route('**/index.html', (r) => r.fulfill({ contentType: 'text/html', body: html.replace(/<html[^>]*>/, (t) => t.replace(/ lang="[^"]*"/, '').replace('<html', `<html lang="${lang}"`)) }));
     await page.goto(`file://${process.cwd()}/dist/${id}/index.html`);
-    await page.waitForFunction(() => document.querySelector('[data-guide]') && document.querySelector('[data-guide-open]')?.offsetParent, null, { timeout: 40000 });
+    await page.waitForFunction(() => document.querySelector('[data-guide]') && [...document.querySelectorAll('[data-guide-open]')].some((b) => b.offsetParent), null, { timeout: 40000 });
     return { page, errors, context };
   };
   const seen = (page) => page.evaluate(() => { const g = document.querySelector('[data-guide]'); return { open: !g.hidden, title: g.querySelector('h2').textContent, text: g.innerText.replace(/\s+/g, ' '), rows: g.querySelectorAll('[data-guide-row]').length, asks: [...g.querySelectorAll('[data-ask]')].map((b) => [b.dataset.ask, b.textContent]), wide: g.scrollWidth > g.clientWidth + 1 }; });
@@ -49,7 +51,7 @@ async function game(id) {
     const [first, was] = s.asks[0];
     await page.click(`[data-ask="${first}"]`); await page.keyboard.press('F9'); s = await seen(page);
     check('another key is chosen', s.asks.find(([a]) => a === first)[1] === 'F9', JSON.stringify(s.asks));
-    await page.reload(); await page.waitForFunction(() => document.querySelector('[data-guide-open]')?.offsetParent); await page.keyboard.press('KeyO');
+    await page.reload(); await page.waitForFunction(() => [...document.querySelectorAll('[data-guide-open]')].some((b) => b.offsetParent)); await page.keyboard.press('KeyO');
     check('and it stays', (await seen(page)).asks.find(([a]) => a === first)?.[1] === 'F9');
     await page.click('[data-guide-foot] button:first-child');
     check('one button brings the old one back', (await seen(page)).asks.find(([a]) => a === first)[1] === was);
@@ -67,8 +69,8 @@ async function game(id) {
     const { page, context } = await open('zh', w, h, true);
     await shot(page, `title-${name}`);
     // Some ask to turn the phone first.
-    if (await page.evaluate(() => { const r = document.querySelector('[data-guide-open]').getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#turn'); })) { await context.close(); continue; }
-    const button = page.locator('[data-guide-open]').first();
+    if (await page.evaluate(() => { const r = [...document.querySelectorAll('[data-guide-open]')].find((b) => b.offsetParent).getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#turn'); })) { await context.close(); continue; }
+    const button = page.locator('[data-guide-open]').filter({ visible: true }).first();
     check(`${name}: the button has no key in its name`, await button.textContent() === '操作', await button.textContent());
     await button.tap(); const s = await seen(page);
     check(`${name}: a finger opens it, and it fits in width`, s.open && s.rows >= 2 && !s.asks.length && !s.wide, JSON.stringify(s));
@@ -92,7 +94,7 @@ async function game(id) {
     check(`${lang} ${w}x${h}: the button lies on nothing and can be hit`, !on || (!on.hits.length && on.inside && on.mine), JSON.stringify(on));
     if (lang !== 'zh' && w < 700 && on) {
       const paused = await page.evaluate(() => {
-        const b = [...document.querySelectorAll('[data-guide-open]')].pop(), page = b.closest('[hidden]'), first = document.querySelector('[data-guide-open]').parentElement;
+        const all = [...document.querySelectorAll('[data-guide-open]')], b = all.findLast((e) => !e.offsetParent), page = b?.closest('[hidden]'), first = all.find((e) => e.offsetParent).parentElement;
         if (!page) return 'no page';
         first.hidden = true; page.hidden = false;
         const r = b.getBoundingClientRect(), wide = [...page.querySelectorAll('button,a')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && (q.left < 0 || q.right > innerWidth); }).map((e) => e.id || e.className);

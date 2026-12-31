@@ -56,6 +56,8 @@ export function gameGuide(on: Controls<any> | Shell<any, any>, how: { rows: Cons
   });
   guide.attach(on);
   if (!document.getElementById('guide-look')) { const look = document.createElement('style'); look.id = 'guide-look'; look.textContent = LOOK; document.head.append(look); }
+  // Some games change their language while they are open.
+  new MutationObserver(() => guide.show()).observe(document.documentElement, { attributeFilter: ['lang'] });
   // A game with `gameSettings` has asked already.
   if (!window.ownTune) {
     const controls = 'controls' in on ? on.controls : on, ask = (): void => controls.suggest({ ...how.first?.(), ...lobby().keys });

@@ -15,7 +15,8 @@ export const SAY = {
   move: ['走', 'move', 'se déplacer', 'laufen', 'andar'], jump: ['跳', 'jump', 'sauter', 'springen', 'pular'], pause: ['暂停', 'pause', 'pause', 'Pause', 'pausar'], mute: ['静音', 'mute', 'couper le son', 'Ton aus', 'sem som'],
   aim: ['瞄准', 'aim', 'viser', 'zielen', 'mirar'], shoot: ['开火', 'shoot', 'tirer', 'schießen', 'atirar'], choose: ['选', 'choose', 'choisir', 'auswählen', 'escolher'], agree: ['确定', 'confirm', 'valider', 'bestätigen', 'confirmar'], back: ['返回', 'go back', 'retour', 'zurück', 'voltar'],
   mouse: ['鼠标', 'Mouse', 'Souris', 'Maus', 'Mouse'], click: ['左键', 'Left click', 'Clic gauche', 'Linksklick', 'Clique esquerdo'], other: ['右键', 'Right click', 'Clic droit', 'Rechtsklick', 'Clique direito'], wheel: ['滚轮', 'Wheel', 'Molette', 'Mausrad', 'Roda'], arrows: ['方向键', 'Arrow keys', 'Flèches', 'Pfeiltasten', 'Setas'],
-  left: ['左手拇指', 'Left thumb', 'Pouce gauche', 'Linker Daumen', 'Polegar esquerdo'], right: ['右手拇指', 'Right thumb', 'Pouce droit', 'Rechter Daumen', 'Polegar direito'], tap: ['点一下', 'Tap', 'Toucher', 'Tippen', 'Toque'], drag: ['拖动', 'Drag', 'Glisser', 'Ziehen', 'Arraste'], hold: ['按住', 'Hold', 'Maintenir', 'Halten', 'Segure'],
+  left: ['左手拇指', 'Left thumb', 'Pouce gauche', 'Linker Daumen', 'Polegar esquerdo'], right: ['右手拇指', 'Right thumb', 'Pouce droit', 'Rechter Daumen', 'Polegar direito'], enter: ['回车', 'Enter', 'Entrée', 'Eingabe', 'Enter'], space: ['空格', 'Space', 'Espace', 'Leertaste', 'Espaço'], escape: ['Esc', 'Esc', 'Échap', 'Esc', 'Esc'], hint: ['提示', 'hint', 'aide', 'Tipp', 'dica'], cards: ['选牌', 'choose a card', 'choisir une carte', 'Karte wählen', 'escolher uma carta'],
+  tap: ['点一下', 'Tap', 'Toucher', 'Tippen', 'Toque'], drag: ['拖动', 'Drag', 'Glisser', 'Ziehen', 'Arraste'], hold: ['按住', 'Hold', 'Maintenir', 'Halten', 'Segure'],
 } as const satisfies Record<string, Five>;
 
 /**
@@ -49,6 +50,8 @@ export interface Hands<K extends string, B extends string> {
   named(text: string): string;
   /** Puts them into a list such as "W A S D", "Shift" or "Right button X", in which each key is a word of its own. */
   spelled(text: string): string;
+  /** The same for a whole sentence such as "H hint, P passes", in which every single capital letter is a key. */
+  hinted(text: string): string;
   /** Writes them into every element with `data-cap` or `data-key`, instead of `pad.caps()`. */
   caps(root?: ParentNode): void;
 }
@@ -64,7 +67,8 @@ export function told(list: readonly (readonly [name: string, does: string])[], a
   });
 }
 
-const PAUSE: Line = ['pause', SAY.pause], MUTE: Line = ['mute', SAY.mute];
+/** Where no key of its own does it, Escape still does. */
+const pauses = (own: boolean, what: Five | string = SAY.pause): Line => ['pause', what, own ? {} : { keys: SAY.escape }], MUTE: Line = ['mute', SAY.mute];
 function rowsOf(controls: Controls<any>, lines: readonly Line[], device: Device): GuideRow[] {
   return lines.flatMap(([names, what, says]): GuideRow[] => {
     const said = says?.[device], all = names ? names.split(' ') : [];
@@ -76,7 +80,7 @@ function rowsOf(controls: Controls<any>, lines: readonly Line[], device: Device)
 
 /** The page for a game with a `Shell`, which has all the rest. Give that `names: keyNames()` and `save`, and `guide.front` and `guide.close` to its `front` and `back`. */
 export function shellGuide(shell: Shell<any, any>, lines: () => readonly Line[], when?: () => boolean): Pick<Hands<any, any>, 'guide' | 'caps'> {
-  return { guide: gameGuide(shell, { rows: (device) => rowsOf(shell.controls, [...lines(), PAUSE, ...(shell.controls.keys('mute').length ? [MUTE] : [])], device), when }), caps: (root) => shell.controls.caps(root) };
+  return { guide: gameGuide(shell, { rows: (device) => rowsOf(shell.controls, [...lines(), pauses(true), ...(shell.controls.keys('mute').length ? [MUTE] : [])], device), when }), caps: (root) => shell.controls.caps(root) };
 }
 
 /** In `read` this is called instead of `pad.read()`; everything else stays as it was. Before the game listens for keys itself, or a key that the player chooses here does something there as well. */
@@ -94,6 +98,12 @@ export function hands<K extends string = never, B extends string = never>(o: {
   /** P, Escape and the button for the menu. `pad` is true for the last one, which often begins as well. */
   pause: (pad: boolean, e?: KeyboardEvent) => void;
   mute?: () => void;
+  /** Other keys than P for it, none where P does something else. */
+  pauseKeys?: string[];
+  /** What the button for the menu does, in a game that cannot be paused. */
+  menu?: Five | string;
+  /** Whether one is in the middle of a round, where the upper button of the gamepad is the game's own, if that is more than `on`. */
+  round?: () => boolean;
   /** More commands, which are not read in the steps. */
   runs?: Record<string, Omit<Bound, 'run'> & { run: (pad: boolean) => void }>;
   /** Other keys to begin with, by what they do, for a game with a choice of whole sets. `begin` asks again. */
@@ -111,7 +121,7 @@ export function hands<K extends string = never, B extends string = never>(o: {
   for (const [b, a] of Object.entries(usual) as [PadButton, string][]) act(a).pad!.push(b);
   // Whoever has no ways of their own has none.
   for (const w of ['up', 'down', 'left', 'right']) act(w);
-  acts.pause = { keys: ['KeyP'], pad: ['menu'], run: () => { if (guide.front) { if (reading) guide.close(); } else o.pause(reading); } };
+  acts.pause = { keys: o.pauseKeys ?? ['KeyP'], pad: ['menu'], run: () => { if (guide.front) { if (reading) guide.close(); } else o.pause(reading); } };
   if (o.mute) acts.mute = { keys: ['KeyM'], pad: ['view'], run: o.mute };
   for (const [a, b] of Object.entries(o.runs ?? {})) acts[a] = { keys: b.keys, pad: b.pad, run: () => { if (!guide.front) b.run(reading); } };
   const before = structuredClone(Object.fromEntries(Object.entries(acts).map(([a, { keys = [], pad = [] }]) => [a, { keys, pad }])));
@@ -139,6 +149,7 @@ export function hands<K extends string = never, B extends string = never>(o: {
   const buttons = (act: string): PadButton[] => { const was = before[act]?.pad ?? [], now = controls.cap(act, 'pad'); return !was.length || was.some((b) => pad.cap(b) === now) ? was : ALL.filter((b) => pad.cap(b) === now); };
   const named = (text: string): string => text.replace(/\[(.+?)\]/g, (_, k: string) => key(k)).replace(/\{(\w+)\}/g, (all, b: string) => button(b) || all);
   const spelled = (text: string): string => text.split(' ').map(key).join(' ');
+  const hinted = (text: string): string => named(text.replace(/(?<![\p{L}\p{N}’'[])([A-Z]|\d)(?![\p{L}\p{N}’'\]-])/gu, '[$1]'));
   const caps = (root: ParentNode = document): void => {
     const write = (el: HTMLElement, s: string): void => { if (el.textContent !== s) el.textContent = s; };
     for (const el of root.querySelectorAll<HTMLElement>('[data-cap]')) write(el, button(el.dataset.cap!));
@@ -146,13 +157,13 @@ export function hands<K extends string = never, B extends string = never>(o: {
   };
 
   // In a round the upper button of the gamepad belongs to the game, also while a page of the game's own has the gamepad.
-  const guide = gameGuide(controls, { rows: (device) => rowsOf(controls, [...o.lines(), PAUSE, ...(o.mute ? [MUTE] : [])], device), when: () => !(reading && o.on()) && o.when?.() !== false, stop: o.stop, first: o.first });
+  const guide = gameGuide(controls, { rows: (device) => rowsOf(controls, [...o.lines(), ...(o.menu ? [['pause', o.menu, { keys: null, touch: null }] as Line] : [pauses(!!controls.keys('pause').length)]), ...(acts.mute && !o.lines().some(([a]) => a === 'mute') ? [MUTE] : [])], device), when: () => !(reading && (o.round ?? o.on)()) && o.when?.() !== false, stop: o.stop, first: o.first });
   const begin = (): void => { controls.reset(); controls.suggest({ ...o.first?.(), ...lobby().keys }); };
   ready = true;
   refill();
   // The way out of everything, which nobody can give away.
   addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !guide.close()) o.pause(false, e); });
-  return { controls, keys, pad, guide, begin, key, button, buttons, named, spelled, caps };
+  return { controls, keys, pad, guide, begin, key, button, buttons, named, spelled, hinted, caps };
 }
 
 /**
@@ -160,7 +171,7 @@ export function hands<K extends string = never, B extends string = never>(o: {
  * the end of the row in which `resume` is. Where its name would lie on something, such as a long
  * title on a small phone, it is a question mark. `where` is for a title with something else in that corner.
  */
-export function guideButtons({ guide, caps }: Pick<Hands<any, any>, 'guide' | 'caps'>, resume: string, title = '#title', where?: (b: HTMLButtonElement) => void): void {
+export function guideButtons({ guide, caps }: Pick<Hands<any, any>, 'guide' | 'caps'>, resume: string, title = '#title', where?: (b: HTMLButtonElement) => void): [title: HTMLButtonElement, pause: HTMLButtonElement] {
   const make = (): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.dataset.guideOpen = ''; return b; }, first = make();
   Object.assign(first.style, { position: 'absolute', zIndex: '3', top: 'calc(8px + env(safe-area-inset-top,0px))', right: 'calc(8px + env(safe-area-inset-right,0px))', width: 'auto', minHeight: '42px', margin: '0', padding: '4px 12px', fontSize: '15px', lineHeight: '1.2' });
   const page = document.querySelector<HTMLElement>(title)!;
@@ -175,12 +186,21 @@ export function guideButtons({ guide, caps }: Pick<Hands<any, any>, 'guide' | 'c
     for (let n; !lies && (n = walk.nextNode()); ) if (n.textContent!.trim() && !first.contains(n)) { range.selectNodeContents(n); lies = under(range.getClientRects()); }
     if (lies) first.dataset.short = '';
   };
-  const later = (): void => { requestAnimationFrame(settle); };
-  new MutationObserver(later).observe(page, { attributes: true });
+  // At once, and again when the page has found its size.
+  const later = (): void => { settle(); requestAnimationFrame(settle); };
+  new MutationObserver(later).observe(page, { attributes: true, childList: true });
+  new MutationObserver(later).observe(page, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
   new MutationObserver(later).observe(first, { childList: true, characterData: true, subtree: true });
   addEventListener('resize', later);
   void document.fonts?.ready.then(later);
-  document.querySelector(resume)!.parentElement!.append(make());
+  // On the pause page it is one of several in a row. Where that is too much for the page or the row it is a question mark, too.
+  const second = make(), row = document.querySelector<HTMLElement>(resume)!.parentElement!, pause = row.closest<HTMLElement>('.panel,.page,section') ?? row;
+  row.append(second);
+  const shorten = (): void => { if (!second.offsetParent) return; second.removeAttribute('data-short'); if (pause.scrollHeight > pause.clientHeight + 1 || [...second.parentElement!.children].some((e) => e.scrollWidth > e.clientWidth + 1)) second.dataset.short = ''; };
+  const soon = (): void => { shorten(); requestAnimationFrame(shorten); };
+  new MutationObserver(soon).observe(pause, { attributes: true });
+  addEventListener('resize', soon);
   guide.show();
   caps();
+  return [first, second];
 }
