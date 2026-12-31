@@ -1,10 +1,12 @@
 // The page around the court: picking an animal, the keys, the clocks and the end.
 import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
-import { mods, ruled } from '../../../shared/mods';
+import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:hoops';
 import '../../../shared/content/saving';
-import { Keys, Loop, Menu, Pad, Rng, Thumbs, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Rng, Thumbs, keep, kept } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { HEROES, HERO_OF, HZ, ROLES, type HeroId } from './data';
 import { Stage, TEAMS, load, picture } from './render';
@@ -34,35 +36,44 @@ const own = () => sim.s.players[me].team;
 
 // ---- keys ----------------------------------------------------------------------------------------
 type Button = 'shoot' | 'pass' | 'move' | 'guard';
-type Key = 'left' | 'right' | 'up' | 'down' | Button;
+/** The page of controls says `move` for the four ways, so what is `move` in the rules is `drive` there. */
+type Act = Exclude<Button, 'move'> | 'drive';
+type Key = 'left' | 'right' | 'up' | 'down' | Act;
+const act = (b: Button): Act => (b === 'move' ? 'drive' : b);
 /** The keys of the original, and a set for those who steer with the left hand. */
-const SETS: { name: string; caps: string[]; map: Record<string, Key> }[] = [
-  { name: `${T.arrows} + ASDW`, caps: ['D', 'S', 'A', 'W'], map: { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyD: 'shoot', KeyS: 'pass', KeyA: 'move', KeyW: 'guard' } },
-  { name: 'WASD + JKLI', caps: ['J', 'K', 'L', 'I'], map: { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyJ: 'shoot', KeyK: 'pass', KeyL: 'move', KeyI: 'guard' } },
+const SETS: Record<Key, string>[] = [
+  { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', shoot: 'KeyD', pass: 'KeyS', drive: 'KeyA', guard: 'KeyW' },
+  { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', shoot: 'KeyJ', pass: 'KeyK', drive: 'KeyL', guard: 'KeyI' },
 ];
 let set = 0;
-const keys = SETS.map((s, i) => new Keys<Key>(s.map, () => mode === 'play' && set === i, () => { if (touch) setTouch(false); }));
 const old = kept('hoops');
 if (HEROES.includes(old.hero as HeroId)) hero = old.hero as HeroId;
 if (LEVELS[old.level as number]) level = old.level as number;
 if (SETS[old.set as number]) set = old.set as number;
 /** The buttons lie as the keys of the original do. */
 const FACES = { shoot: 'east', pass: 'south', move: 'west', guard: 'north' } as const;
-const pad = new Pad<Button>({ east: 'shoot', south: 'pass', west: 'move', north: 'guard', r2: 'move', l2: 'guard' }, () => mode === 'play', (lost) => {
-  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  nameKeys();
-  if (lost && mode === 'play') pause();
+const io = inputs<Key, Act>({
+  id: 'hoops', lines: () => lines,
+  keys: Object.fromEntries(Object.entries(SETS[0]).map(([a, code]) => [code, a as Key])),
+  first: () => (set ? SETS[set] : {}),
+  pad: { east: 'shoot', south: 'pass', west: 'drive', north: 'guard', r2: 'drive', l2: 'guard' },
+  on: () => mode === 'play',
+  used: () => { if (touch) setTouch(false); },
+  change: (lost) => {
+    if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    nameKeys();
+    if (lost && mode === 'play') pause();
+  },
+  pause: (byPad) => { if (mode === 'play') pause(); else if (mode === 'pause') go(); else if (byPad && !party?.sheet) start(); },
+  mute: () => hush(),
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') go(); }; },
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+const { controls, keys, pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (guide.close() || party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
 /** What the buttons of a gamepad mean outside of the game. */
-function command(dt: number): void {
-  pad.read();
-  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else if (!party?.sheet) start(); }
-  else if (pad.pressed('view')) hush();
-  else menu.read(dt);
-}
+function command(dt: number): void { controls.read(); menu.read(dt); }
 const save = () => keep('hoops', { hero, level, set });
 
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
@@ -74,11 +85,6 @@ function setTouch(on: boolean): void {
   document.body.classList.toggle('touch', on);
 }
 addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyM') hush();
-});
 const pressed = (on: (b: Button) => boolean) => ({ shoot: on('shoot'), pass: on('pass'), move: on('move'), guard: on('guard') });
 function read(): Input {
   if (touch) {
@@ -93,15 +99,14 @@ function read(): Input {
   if (pad.active) {
     const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
     const d = Math.max(1, Math.hypot(x, y));
-    const i = { x: x / d, y: y / d, ...pressed((b) => pad.down(b)) };
+    const i = { x: x / d, y: y / d, ...pressed((b) => pad.down(act(b))) };
     pad.flush();
     return i;
   }
-  const k = keys[set];
-  const [x, y] = [k.axis('left', 'right'), k.axis('up', 'down')];
+  const [x, y] = [keys.axis('left', 'right'), keys.axis('up', 'down')];
   const f = x && y ? Math.SQRT1_2 : 1;
-  const i = { x: x * f, y: y * f, ...pressed((b) => k.down(b)) };
-  k.flush();
+  const i = { x: x * f, y: y * f, ...pressed((b) => keys.down(act(b))) };
+  keys.flush();
   return i;
 }
 
@@ -110,7 +115,7 @@ function show(next: typeof mode): void {
   mode = next;
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play');
-  for (const k of keys) k.clear();
+  keys.clear();
   pad.clear();
   thumbs.clear();
 }
@@ -160,6 +165,7 @@ function choose(h: HeroId): void {
   }));
 }
 function finish(): void {
+  guide.close();
   live = null;
   party?.done();
   const team = own();
@@ -242,11 +248,12 @@ function now(): Now {
 }
 const PARTS: Button[] = ['shoot', 'pass', 'move', 'guard'];
 /** What is printed on the key or the button for one of them. */
-const cap = (i: number): string => (pad.active ? pad.cap(FACES[PARTS[i]]) : SETS[set].caps[i]);
+const cap = (i: number): string => (pad.active ? io.button(FACES[PARTS[i]]) : controls.cap(act(PARTS[i]), 'keys'));
 function nameKeys(): void {
-  for (const b of document.querySelectorAll('.keyset')) b.textContent = T.keys(SETS[set].name);
+  const steer = controls.keys('left').includes('ArrowLeft') && controls.keys('up').includes('ArrowUp') ? T.arrows : (['up', 'left', 'down', 'right'] as const).map((w) => controls.cap(w, 'keys')).join('');
+  for (const b of document.querySelectorAll('.keyset')) b.textContent = T.keys(`${steer} + ${(set ? [0, 1, 2, 3] : [2, 1, 0, 3]).map((i) => controls.cap(act(PARTS[i]), 'keys')).join('')}`);
   PARTS.forEach((b, i) => { for (const k of document.querySelectorAll(`[data-k=${b}]`)) k.textContent = cap(i); });
-  for (const k of document.querySelectorAll('[data-k=steer]')) k.textContent = set ? 'WASD' : T.arrows;
+  for (const k of document.querySelectorAll('[data-k=steer]')) k.textContent = steer;
 }
 function around(): void {
   const s = sim.s;
@@ -353,7 +360,7 @@ void load().then(() => {
   const pickLevel = (n: number) => { level = n; levels.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); };
   levels.forEach((b, i) => b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pickLevel(i); }));
   pickLevel(level);
-  for (const b of document.querySelectorAll('.keyset')) b.addEventListener('click', () => { set = 1 - set; save(); nameKeys(); });
+  for (const b of document.querySelectorAll('.keyset')) b.addEventListener('click', () => { set = 1 - set; save(); io.begin(); nameKeys(); });
   nameKeys();
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
@@ -369,7 +376,8 @@ void load().then(() => {
   Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, get live() { return live; }, party, stage, film() { filmed = true; loop.stop(); }, frame } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'hoops', samples, mod, party, loop, sound, keys: ['hoops'], set: () => ({ hoops: { hero, level, set } }) });
+  mods({ id: 'hoops', samples, mod, party, loop, sound, keys: ['hoops', 'hoops-keys'], set: () => ({ hoops: { hero, level, set } }), put: beside('#start') });
+  guideButtons(io, '#on');
   fitted('title');
   loop.start();
 });

@@ -20,35 +20,55 @@ const NAMES: Record<Lang, Record<string, string>> = {
 };
 const lang = (): Lang => { const l = document.documentElement.lang.slice(0, 2).toLowerCase(); return l in WORDS ? (l as Lang) : 'en'; };
 
-/** What to call the keys in hints, for `names` of the engine's `Controls`. The digits are called so even where they need Shift. */
+/** A French keyboard, until the browser says what is printed on this one. Most do not. */
+const GUESS: Record<string, string> = { KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', KeyQ: 'A', KeyM: ',', Semicolon: 'M' };
+let printed = false;
+
+/**
+ * What to call the keys in hints, for `names` of the engine's `Controls`. The digits are called so even where they need Shift. It looks up the
+ * language each time, because many games set it only when they begin, and some change it later.
+ */
 export function keyNames(): Record<string, string> {
-  const names: Record<string, string> = { ...Object.fromEntries([...'0123456789'].map((n) => [`Digit${n}`, n])), ...NAMES[lang()] };
-  if (lang() !== 'fr') return names;
-  // A French keyboard, until the browser says what is printed on this one. Most do not.
-  const guess: Record<string, string> = { KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', KeyQ: 'A', KeyM: ',', Semicolon: 'M' };
   const board = (navigator as { keyboard?: { getLayoutMap?(): Promise<{ size: number }> } }).keyboard;
-  void board?.getLayoutMap?.().then((m) => { if (m.size) for (const k of Object.keys(guess)) delete names[k]; }, () => {});
-  return Object.assign(names, guess);
+  void board?.getLayoutMap?.().then((m) => { if (m.size) printed = true; }, () => {});
+  return new Proxy<Record<string, string>>({}, { get: (_, code) => (typeof code !== 'string' ? undefined : NAMES[lang()][code] ?? (lang() === 'fr' && !printed ? GUESS[code] : undefined) ?? /^Digit(\d)$/.exec(code)?.[1]) as string });
 }
+
+/** Every game writes `*` and `button` in its own way, and the page looks the same in all of them. `--guide-round` are its corners. */
+const LOOK = `[data-guide]{text-align:center;text-shadow:none;letter-spacing:0;font-weight:500}
+[data-guide] :is(kbd,button){min-width:40px;min-height:34px;width:auto;height:auto;margin:0;padding:2px 9px;border:0;border-radius:var(--guide-round,8px);font:inherit;font-weight:700;letter-spacing:0;text-transform:none;text-shadow:none;transform:none}
+[data-guide] button{background:var(--guide-key,#ffffff26);color:var(--guide-ink,#fff);box-shadow:none}[data-guide] kbd{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px var(--guide-key,#ffffff40)}
+[data-guide] button[data-waiting],[data-guide-foot]>button:last-child{background:var(--guide-on,#ffd23d)}[data-guide-foot] button{min-width:110px;min-height:44px}
+[data-guide] :is(h2,p){margin:0;padding:0;background:none;box-shadow:none;color:inherit;text-shadow:none;text-align:center;font-family:inherit;transform:none}[data-guide] h2{font-size:26px;font-weight:800}[data-guide] p{font-size:15px}[data-guide] span{font-size:inherit}[data-guide] :is(kbd,button){display:inline-grid;place-items:center;line-height:1.35}
+[data-guide] button:not([data-waiting],[data-guide-foot]>:last-child)>span{color:inherit}
+[data-guide-open][data-short]{font-size:0!important;width:42px!important;padding:0!important;top:calc(2px + env(safe-area-inset-top,0px))!important;right:calc(2px + env(safe-area-inset-right,0px))!important}[data-guide-open][data-short]::before{content:"?";font-size:20px}`;
 
 /**
  * Makes the page and puts it to work. `rows` names the actions, see the engine's `Guide`; the rest is as there. Every button of the page with `data-guide-open` opens it and gets its
- * name from here, and `guide.front` belongs in front of what the game's `Menu` shows. Keys to walk with that were set in the lobby are where the game begins.
+ * name from here, and `guide.front` belongs in front of what the game's `Menu` shows. `first` are keys to begin with instead of those the
+ * game was made with. Keys to walk with that were set in the lobby go before both.
  */
-export function gameGuide(on: Controls<any> | Shell<any, any>, how: { rows: ConstructorParameters<typeof Guide>[0]['rows']; when?: () => boolean; stop?: () => (() => void) | void; change?: () => void }): Guide {
+export function gameGuide(on: Controls<any> | Shell<any, any>, how: { rows: ConstructorParameters<typeof Guide>[0]['rows']; when?: () => boolean; stop?: () => (() => void) | void; change?: () => void; first?: () => Record<string, string> }): Guide {
   const guide = new Guide({
     ...how, words: () => WORDS[lang()],
     // The list of mods lies over everything and has its own keys.
     when: () => !document.querySelector('#mods[role=dialog]:not([hidden])') && how.when?.() !== false,
   });
   guide.attach(on);
+  if (!document.getElementById('guide-look')) { const look = document.createElement('style'); look.id = 'guide-look'; look.textContent = LOOK; document.head.append(look); }
   // A game with `gameSettings` has asked already.
   if (!window.ownTune) {
-    const controls = 'controls' in on ? on.controls : on, ask = (): void => controls.suggest(lobby().keys ?? {});
-    window.ownKeys = true;
-    ask();
-    addEventListener('storage', (e) => { if (e.key === 'lobby') ask(); });
+    const controls = 'controls' in on ? on.controls : on, ask = (): void => controls.suggest({ ...how.first?.(), ...lobby().keys });
+    // One in which nobody walks by key leaves these to the lobby, which gives it W A S D.
+    if (controls.keys('left').length) {
+      window.ownKeys = true;
+      ask();
+      addEventListener('storage', (e) => { if (e.key === 'lobby') ask(); });
+    }
   }
   return guide;
 }
+/** The name of this page, for a game that writes the button itself. */
+export const guideTitle = (): string => WORDS[lang()].title;
+export { lang };
 export type { GuideRow };

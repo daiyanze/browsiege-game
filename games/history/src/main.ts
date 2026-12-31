@@ -4,7 +4,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:history';
 import '../../../shared/content/saving';
-import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
+import { Loop, Menu, Thumbs, keep, kept, onPress } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
@@ -73,18 +75,26 @@ const save = () => keep('history', { mode, level, nights, fastest });
 
 // ---- what the player does ---------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 'shoot' | 'eat' | 'build' | 'stop' | 'raise';
-const keys = new Keys<Act>(
-  { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'hit', KeyJ: 'hit', KeyK: 'shoot', KeyE: 'eat', KeyB: 'build', KeyX: 'stop', KeyF: 'raise' },
-  () => screen === 'play', () => { if (touch) setTouch(false); },
-);
 const thumbs = new Thumbs<Act>($('pad'), $('stick'), () => sound.wake(), 46, 0.5);
-const pad = new Pad<Act>({ south: 'hit', west: 'raise', r2: 'shoot', r1: 'shoot', east: 'stop', l1: 'eat', l2: 'eat', north: 'build', left: 'left', right: 'right', up: 'up', down: 'down' }, () => screen === 'play', (lost) => {
-  if (pad.active) { point = null; sound.wake(); if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  if (lost && (screen === 'play' || screen === 'shop')) pause();
+const io = inputs<Act, Act>({
+  id: 'history', lines: () => lines,
+  keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'hit', KeyJ: 'hit', KeyK: 'shoot', KeyE: 'eat', KeyB: 'build', KeyX: 'stop', KeyF: 'raise' },
+  pad: { south: 'hit', west: 'raise', r2: 'shoot', r1: 'shoot', east: 'stop', l1: 'eat', l2: 'eat', north: 'build', left: 'left', right: 'right', up: 'up', down: 'down' },
+  on: () => screen === 'play',
+  used: () => { if (touch) setTouch(false); },
+  change: (lost) => {
+    if (pad.active) { point = null; sound.wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    if (lost && (screen === 'play' || screen === 'shop')) pause();
+  },
+  // Escape first puts away what one is about to build.
+  pause: (byPad, e) => { if (screen === 'play') { if (e && sim.plan) { take(null); fresh = true; } else pause(); } else if (screen === 'paused' || (screen === 'shop' && !byPad)) go(); },
+  mute: () => { sound.muted = !sound.muted; },
+  when: () => !party?.sheet && screen !== 'shop',
+  stop: () => { if (screen !== 'play') return; pause(); return () => { if (screen === 'paused') go(); }; },
 });
-const menu = new Menu(pad, () => party?.sheet ?? (screen === 'play' ? null : $(screen)), () => { if (party?.back()) return; if (screen === 'paused' || screen === 'shop') go(); else if (screen === 'done') show('title'); });
+const { controls, keys, pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (screen === 'play' ? null : $(screen)), () => { if (guide.close() || party?.back()) return; if (screen === 'paused' || screen === 'shop') go(); else if (screen === 'done') show('title'); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; if (on) point = null; document.body.classList.toggle('touch', on); }
 // On the body and not on the window: an iPhone sends no touches into a frame in which only the window listens.
@@ -113,16 +123,15 @@ document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preve
 }
 addEventListener('mouseup', (e) => { if (e.button === 0) mouse = false; if (e.button === 2) secondDown = false; });
 onPress((e) => {
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') { if (e.code === 'Escape' && sim.plan) { take(null); fresh = true; } else pause(); } else if (screen === 'paused' || screen === 'shop') go(); }
-  else if (e.code === 'KeyM') sound.muted = !sound.muted;
-  else if (screen === 'shop' && e.code === 'KeyB') go();
+  if (guide.front) return;
+  if (screen === 'shop' && controls.keys('build').includes(e.code)) go();
   else if (screen === 'play' || screen === 'shop') { const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (n) pick(BUILD_LIST[(+n[1] + 9) % 10]); else if (e.code === 'Minus' || e.code === 'NumpadSubtract') pick(BUILD_LIST[10]); }
   else if (screen === 'title' && !party?.sheet && e.code === 'Enter' && document.activeElement === document.body) start();
 });
 /** The arrow keys go from button to button in every panel, like the cross of a gamepad. */
 addEventListener('keydown', (e) => {
   const way = ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[e.code];
-  if (!way || screen === 'play' || party?.sheet) return;
+  if (!way || screen === 'play' || party?.sheet || guide.front) return;
   e.preventDefault();
   const all = [...$(screen).querySelectorAll<HTMLElement>('button,a[href]')].filter((b) => b.offsetParent && !(b as HTMLButtonElement).disabled);
   const at = all.indexOf(document.activeElement as HTMLElement);
@@ -246,6 +255,7 @@ function settings(): void {
   $('best').textContent = mode === 'rescue' ? (fastest ? T.fastest(clock(fastest)) : '') : nights ? T.best(nights) : '';
 }
 function finish(): void {
+  guide.close();
   live = null;
   party?.done();
   const secs = sim.tick / HZ, through = sim.day - 1, won = sim.phase === 'won';
@@ -293,7 +303,7 @@ function tell(): void {
 const shown: Record<string, string> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
 function width(id: string, k: number): void { const w = `${Math.round(Math.max(0, k) * 100)}%`; if (shown[id] !== w) $(id).style.width = shown[id] = w; }
-const hand = (key: string, button: 'south' | 'l1' | 'north' | 'west', word: string) => (touch ? `“${word}”` : pad.active ? pad.cap(button) : key);
+const hand = (key: string, button: 'south' | 'l1' | 'north' | 'west', word: string) => (touch ? `“${word}”` : pad.active ? io.button(button) : io.key(key));
 function hud(dt: number): void {
   const { me, bag } = sim;
   width('hp', me.hp / 100); width('full', me.full / 100);
@@ -308,7 +318,7 @@ function hud(dt: number): void {
   document.body.classList.toggle('raising', !!w);
   put('b-raise', w && !more ? '✕' : '↑');
   $('b-raise').classList.toggle('dear', more && !sim.can(upgrade(w!.kind as BuildKind, w!.level)));
-  stage.hint = touch ? '↑' : pad.active ? pad.cap('west') : 'F';
+  stage.hint = touch ? '↑' : pad.active ? io.button('west') : io.key('F');
   bar();
   put('l-hit', sim.plan ? T.put : ''); put('l-eat', sim.plan ? '✕' : '');
   put('p-what', sim.plan ? T.things[sim.plan][0] : '');
@@ -318,15 +328,14 @@ function hud(dt: number): void {
   if ((tipIn -= dt) <= 0) {
     const more = tip < T.tips.length && !(tip === 2 && sim.set.mode === 'endless');
     $('tip').hidden = !more || !!sim.plan;
-    if (more) $('tip').textContent = T.tips[tip].replace('{hit}', touch ? `“${T.chop}”` : pad.active ? pad.cap('south') : T.space).replace('{eat}', hand('E', 'l1', T.eat)).replace('{build}', hand('B', 'north', T.build)).replace('{raise}', hand('F', 'west', T.raise));
+    if (more) $('tip').textContent = T.tips[tip].replace('{hit}', touch ? `“${T.chop}”` : pad.active ? io.button('south') : io.key('Space')).replace('{eat}', hand('E', 'l1', T.eat)).replace('{build}', hand('B', 'north', T.build)).replace('{raise}', hand('F', 'west', T.raise));
     tip++;
     tipIn = more ? 7 : tip > T.tips.length ? 1e9 : 0;
   }
 }
 
 function frame(dt: number): void {
-  pad.read();
-  if (pad.active && pad.pressed('menu')) { if (screen === 'play') return pause(); if (screen === 'paused') return go(); }
+  controls.read();
   if (screen === 'shop' && pad.active && pad.pressed('north')) return go();
   menu.read(dt);
   // With friends the round goes on while one looks at a page.
@@ -409,7 +418,8 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
   Object.assign(globalThis, { island: { get sim() { return sim; }, get screen() { return screen; }, get stage() { return stage; }, frame, start, party, get live() { return live; }, hold() { loop.stop(); } } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'history', samples, mod, party, loop, sound, keys: ['history'], set: () => ({ history: { mode, level } }) });
+  mods({ id: 'history', samples, mod, party, loop, sound, keys: ['history', 'history-keys'], set: () => ({ history: { mode, level } }) });
+  guideButtons(io, '#on');
   fitted('title');
   loop.start();
 });

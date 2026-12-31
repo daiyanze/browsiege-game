@@ -3,7 +3,9 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:climb';
 import '../../../shared/content/saving';
-import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Thumbs, keep, kept } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import PICTURES from 'virtual:climbers';
 import { Pay } from '../../../shared/content/pay';
@@ -53,20 +55,26 @@ const save = () => keep('climb', { hero, racers, floors, level, limit, best });
 
 // ---- what the player does --------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'jump';
-const keys = new Keys<Act>(
-  { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'jump' },
-  () => mode === 'play',
-  () => { if (touch) setTouch(false); },
-);
 const thumbs = new Thumbs<Act>($('pad'), $('stick'), () => sound.wake(), 46, 0);
-const pad = new Pad<Act>({ south: 'jump', r1: 'jump', left: 'left', right: 'right', up: 'up', down: 'down' }, () => mode === 'play', (lost) => {
-  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  skipName();
-  if (lost && mode === 'play') pause();
+const io = inputs<Act, Act>({
+  id: 'climb', lines: () => lines,
+  keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'jump' },
+  pad: { south: 'jump', r1: 'jump', left: 'left', right: 'right', up: 'up', down: 'down' },
+  on: () => mode === 'play',
+  used: () => { if (touch) setTouch(false); },
+  change: (lost) => {
+    if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    skipName();
+    if (lost && mode === 'play') pause();
+  },
+  pause: () => { if (mode === 'play') pause(); else if (mode === 'pause') go(); },
+  mute: () => { sound.muted = !sound.muted; },
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') go(); }; },
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' || $(mode).inert ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing'); });
+const { controls, keys, pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' || $(mode).inert ? null : $(mode)), () => { if (guide.close() || party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing'); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
 /** With a gamepad it says which button: none of those one plays with, because whoever comes up is still pressing jump. */
@@ -76,9 +84,7 @@ function fit(): void { stage.phone = touch; stage.fit(); }
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); }
-  else if (e.code === 'KeyM') sound.muted = !sound.muted;
-  else if (e.code === 'Enter' && mode === 'play' && !$('skip').hidden) { e.preventDefault(); sim.stop(); }
+  if (e.code === 'Enter' && mode === 'play' && !$('skip').hidden) { e.preventDefault(); sim.stop(); }
 });
 function read(): Input {
   const i = idle();
@@ -159,6 +165,7 @@ function settings(): void {
 /** Where somebody ended who never got up. */
 const reached = (r: Racer) => Math.min(sim.set.floors - (r.done ? 0 : 1), Math.floor(sim.tower.floorAt(r.y) + 0.02));
 function finish(): void {
+  guide.close();
   live = null;
   party?.done();
   const { floors } = sim.set;
@@ -237,7 +244,7 @@ function hud(dt: number): void {
     // Each comes once, the last two only where there are such things. Then nothing more is in the way.
     const more = tip < T.tips.length - (sim.set.floors < 11 ? 2 : 0) && !me.done;
     $('tip').hidden = !more;
-    if (more) { const up = touch ? T.upTouch : T.upKey(pad.active ? `${pad.cap('lstick')}↑` : 'W'); $('tip').textContent = T.tips[tip++].replace('{up}', up); }
+    if (more) { const up = touch ? T.upTouch : T.upKey(pad.active ? `${pad.cap('lstick')}↑` : io.key('W')); $('tip').textContent = T.tips[tip++].replace('{up}', up); }
     tipIn = 6;
   }
   if ((lookIn -= dt) > 0) return;
@@ -259,8 +266,7 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
-  pad.read();
-  if (pad.active && pad.pressed('menu')) { if (mode === 'play') return pause(); if (mode === 'pause') return go(); }
+  controls.read();
   if (pad.active && mode === 'play' && !$('skip').hidden && pad.pressed('north')) sim.stop();
   menu.read(dt);
   // With friends the race goes on while one looks at the pause page.
@@ -326,9 +332,10 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   // For the tests, which look at the state and cannot wait for a whole race, and for the film.
-  Object.assign(globalThis, { climb: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return mode; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero = who; start(seed); } } });
+  Object.assign(globalThis, { climb: { guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return mode; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero = who; start(seed); } } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'climb', samples, mod, party, loop, sound, keys: ['climb'], set: () => ({ climb: { hero, racers, floors, level, limit } }), put: beside('#start', 'position:sticky;bottom:0') });
+  mods({ id: 'climb', samples, mod, party, loop, sound, keys: ['climb', 'climb-keys'], set: () => ({ climb: { hero, racers, floors, level, limit } }), put: beside('#start', 'position:sticky;bottom:0') });
+  guideButtons(io, '#on');
   loop.start();
 });
