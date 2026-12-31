@@ -3,9 +3,9 @@
 import { FONT, picture } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { foePic, type PopupKind } from '../../../shared/content/popups';
-import { FLIP, PULL, R, WIDE, type TableId } from './data';
+import { BEAST, FLIP, PULL, R, WIDE, type TableId } from './data';
 import { EDGE, table, type P, type Table } from './tables';
-import { Sim, tip, type Ball } from './sim';
+import { Sim, aim, moved, tip, where, type Ball } from './sim';
 
 type Ctx = CanvasRenderingContext2D;
 /** Each table's own colours: the floor, what is printed on it, the walls from the side and from above, and what shines. */
@@ -46,16 +46,23 @@ export function floorOf(t: Table, k: number, team: HTMLImageElement | null = nul
   g.save(); inside(); g.clip();
   g.fillStyle = p.floor; g.fillRect(0, 0, WIDE, t.h);
   print(g, t, p);
+  // Light from above falls on the middle.
+  for (let y = 60; y < t.h; y += 150) { const l = g.createRadialGradient(46.5, y, 5, 46.5, y, 90); l.addColorStop(0, '#ffffff26'); l.addColorStop(1, '#00000038'); g.fillStyle = l; g.fillRect(0, y === 60 ? 0 : y - 75, WIDE, y + 75 > t.h ? 400 : y === 60 ? 135 : 150); }
   g.fillStyle = '#0003'; g.fillRect(EDGE, 34, 8, t.h);
   // Shadows, all to the same side.
   g.globalAlpha = 0.3;
   for (const l of t.lines) if (l.kind !== 'gate') stroke(g, l.at, l.r * 2 + 0.4, '#000', 1.3, 1.5);
   for (const q of t.pins) round(g, q.x + 1.2, q.y + 1.3, q.r + 0.1, '#000');
-  for (const b of t.bumps) round(g, b.x + 1.6, b.y + 1.9, b.r, '#000');
-  for (const r of t.rails) stroke(g, r.at, 5.4, '#000', 2.4, 1);
+  for (const b of t.bumps) if (!b.turn) round(g, b.x + 1.6, b.y + 1.9, b.r, '#000');
+  for (const r of t.rails) stroke(g, r.at, 4.4, '#000', 2.4, 1);
+  for (const b of t.beasts) { g.fillStyle = '#000'; g.fillRect(b.x - b.w / 2 + 1, b.y - b.h, b.w + 2, b.h + 1.6); }
   g.globalAlpha = 1;
+  // Where moons and moving targets go.
+  g.lineWidth = 0.8; g.strokeStyle = p.side; g.lineCap = 'round';
+  for (const b of t.bumps) if (b.turn) { g.beginPath(); g.arc(b.turn.x, b.turn.y, b.turn.r, 0, 7); g.stroke(); }
+  for (const k of t.targets) if (k.move) stroke(g, [[(k.x1 + k.x2) / 2 - k.move.dx, k.y1 + 0.8], [(k.x1 + k.x2) / 2 + k.move.dx, k.y1 + 0.8]], 1.3, p.side);
   g.restore();
-  for (const h of t.holes) { round(g, h.x, h.y, h.r + 1.1, p.top); round(g, h.x, h.y, h.r + 0.2, INK); round(g, h.x, h.y + 0.9, h.r - 0.6, '#1d2434'); if (h.tag === 'port') { g.lineWidth = 0.9; g.strokeStyle = p.glow; g.beginPath(); g.arc(h.x, h.y, h.r + 1.1, 0, 7); g.stroke(); } }
+  for (const h of t.holes) { if (h.beast !== undefined) continue; round(g, h.x, h.y, h.r + 1.1, p.top); round(g, h.x, h.y, h.r + 0.2, INK); round(g, h.x, h.y + 0.9, h.r - 0.6, '#1d2434'); if (h.tag === 'port') { g.lineWidth = 0.9; g.strokeStyle = p.glow; g.beginPath(); g.arc(h.x, h.y, h.r + 1.1, 0, 7); g.stroke(); } }
   for (const r of t.rails) { const [a, b] = r.at, u = Math.atan2(b[1] - a[1], b[0] - a[0]); g.save(); g.translate(a[0], a[1] + 2); g.rotate(u); g.fillStyle = p.glow; for (const x of [-3.4, 0]) { g.beginPath(); g.moveTo(x, -2.4); g.lineTo(x + 2.6, 0); g.lineTo(x, 2.4); g.fill(); } g.restore(); }
   for (const s of t.slings) { g.fillStyle = p.pop; path(g, [s.a, s.b, s.c], 0, -HIGH); g.closePath(); g.fill(); }
   // From the back to the front, so that what is nearer covers what is behind it.
@@ -63,7 +70,7 @@ export function floorOf(t: Table, k: number, team: HTMLImageElement | null = nul
   for (const w of all) solid(g, w.at, w.r * 2, p.side, w.top);
   for (const s of t.slings) stroke(g, [s.a, s.b], 1, p.glow, 0, -HIGH);
   // The spectators in the two lower corners.
-  if (team) HOSTS[t.id].forEach((h, i) => { g.imageSmoothingEnabled = false; const w = 13, x = i ? 76 : 4, y = t.h - 16.5; g.drawImage(team, 0, CAST.indexOf(h) * SHEET.h, SHEET.w, SHEET.h, x, y, w, (w * SHEET.h) / SHEET.w); });
+  if (team) HOSTS[t.id].forEach((h, i) => { g.imageSmoothingEnabled = false; const w = 13, x = i ? 68 : 12, y = t.h - 16.5; g.drawImage(team, 0, CAST.indexOf(h) * SHEET.h, SHEET.w, SHEET.h, x, y, w, (w * SHEET.h) / SHEET.w); });
   return c;
 }
 /** What is printed on the floor: a web page in plain blocks, another one for each table. */
@@ -91,7 +98,11 @@ function railsOf(t: Table, k: number): HTMLCanvasElement | null {
   for (const r of t.rails) {
     const at = lifted(r.at, r.way, r.long);
     for (let i = 0; i < at.length; i += 6) { const q = at[i], f = r.at[i]; stroke(g, [[f[0] + 3, f[1]], [q[0] + 3, q[1]]], 0.7, p.side); }
-    stroke(g, at, 6.4, INK); stroke(g, at, 5.4, p.top); stroke(g, at, 4, p.glow + '66'); g.globalAlpha = 0.45; stroke(g, at, 3.6, p.floor); g.globalAlpha = 1;
+    // Two rails of wire with hoops, so that one still sees what is below.
+    const edge = (side: number): P[] => at.map((q, i) => { const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * side, q[1] + ((b[0] - a[0]) / l) * side]; }), l = edge(-2.3), q = edge(2.3);
+    g.globalAlpha = 0.28; stroke(g, at, 4.6, p.side); g.globalAlpha = 1;
+    for (let i = 0, last = -9; i < at.length; i++) if (r.way[i] - last > 5) { last = r.way[i]; stroke(g, [l[i], q[i]], 0.9, INK); stroke(g, [l[i], q[i]], 0.5, p.top); }
+    for (const w of [l, q]) { stroke(g, w, 1.5, INK); stroke(g, w, 0.9, p.top); stroke(g, w, 0.3, '#fff', -0.15, -0.15); }
   }
   return c;
 }
@@ -99,12 +110,34 @@ function railsOf(t: Table, k: number): HTMLCanvasElement | null {
 const liftAt = (at: number, long: number): number => RAIL * Math.max(0, Math.min(1, at / 14, (long - at) / 14));
 const lifted = (at: P[], way: number[], long: number): P[] => at.map(([x, y], i) => [x, y - liftAt(way[i], long)]);
 
+/** The beast, dot by dot as fine as the characters: a browser window with a jaw. Three looks: shut, hurt, open. */
+const beasts = new Map<string, HTMLCanvasElement>();
+function beastPic(p: Paint, w: number, h: number, look: 0 | 1 | 2): HTMLCanvasElement {
+  const key = [p.floor, w, h, look].join(), had = beasts.get(key); if (had) return had;
+  const W = Math.round((w + 3) * GRAIN), H = Math.round((h + 9) * GRAIN), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!, box = (x: number, y: number, a: number, b: number, color: string): void => { g.fillStyle = color; g.fillRect(Math.round(x), Math.round(y), Math.round(a), Math.round(b)); };
+  const skin = look === 1 ? '#ffffff' : p.pop, dark = p.side, top = 12, jaw = look === 2 ? 12 : 0, deep = H - 14;
+  // Horns, the window and its bar.
+  for (const s of [0, 1]) for (let i = 0; i < 6; i++) { const a = 12 - i * 2, x = s ? W - 8 - a + i : 8 - i; box(x - 1, top - i * 2 - 2, a + 2, 3, INK); box(x, top - i * 2 - 1, a, 2, p.top); }
+  box(2, top, W - 4, H - top - 2, INK); box(3, top + 1, W - 6, H - top - 4, skin); box(3, top + 1, W - 6, 2, '#ffffff'); box(3, H - 6, W - 6, 3, dark);
+  box(4, top + 4, W - 8, 8, dark); for (let i = 0; i < 3; i++) box(7 + i * 6, top + 6, 4, 4, [p.glow, p.top, '#ffffff'][i]); box(W - 13, top + 6, 6, 4, '#e8483f');
+  // Eyes that look down, with brows.
+  for (const s of [0, 1]) { const x = s ? W * 0.72 - 7 : W * 0.28 - 7, y = top + 16; box(x - 1, y - 1, 16, 14, INK); box(x, y, 14, 12, '#ffffff'); box(x + 5, y + (look === 1 ? 2 : 5), 6, 7, INK); box(x + 6, y + (look === 1 ? 3 : 6), 2, 2, '#ffffff'); for (let i = 0; i < 5; i++) box(s ? x + 12 - i * 3 : x + i * 3, y - 4 + i, 4, 3, INK); }
+  // The mouth: a row of teeth, or wide open with the throat behind.
+  const m = deep - 10 - jaw; box(6, m, W - 12, H - m - 5, INK); if (jaw) { box(8, m + 5, W - 16, H - m - 12, '#5a1020'); box(W / 2 - 10, H - 13, 20, 6, '#ff7a8a'); }
+  for (let x = 8, i = 0; x < W - 12; x += 8, i++) { box(x, m + 1, 6, 5, '#ffffff'); box(x + 1, m + 6, 4, 2, '#ffffff'); if (!jaw) { box(x + 4, H - 14, 5, 5, '#ffffff'); box(x + 5, H - 16, 3, 2, '#ffffff'); } }
+  beasts.set(key, c); return c;
+}
+/** Dots to one length in the pictures of the characters. */
+const GRAIN = SHEET.w / 13;
 interface Bit { x: number; y: number; vx: number; vy: number; t: number; color: string }
+const blink = (now: number): boolean => Math.sin(now * 12) > 0;
 interface Say { x: number; y: number; text: string; t: number; big: boolean }
 export class View {
   private g: Ctx; private floor: HTMLCanvasElement | null = null; private rails: HTMLCanvasElement | null = null; private made = '';
   /** Pixels of the page to one length, where the table begins, and how far down the picture is. */
   k = 3; left = 0; top = 0; cam = 0; /** Shows all of a table, however small. */ whole = false;
+  /** When something big happened last. */ private big = -9;
   private bits: Bit[] = []; private says: Say[] = []; private hits = new Map<string, number>(); private shake = 0; private now = 0; private trail: P[] = [];
   private still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   /** What of the window is free for the table. */
@@ -133,8 +166,9 @@ export class View {
     for (const e of sim.events) {
       if (e.e === 'hit') {
         this.hits.set(e.tag + e.id, this.now);
-        if (e.worth >= 400 && e.tag !== 'peg') this.say(e.x, e.y - 4, e.tag === 'multi' ? words.multi : `+${e.worth.toLocaleString('en')}`, e.tag === 'multi');
-        if (e.tag !== 'peg' && e.tag !== 'spin' && e.tag !== 'magnet') this.burst(e.x, e.y, e.tag === 'brick' || e.tag === 'wall' ? p.top : p.glow, e.tag === 'bump' || e.tag === 'core' ? 6 : e.worth >= 1000 ? 12 : 4);
+        if (e.worth >= 1000) this.big = this.now;
+        if (e.worth >= 400 && e.tag !== 'peg') this.say(e.x, e.y - 4, e.tag === 'multi' ? words.multi : e.tag === 'jackpot' ? `★ ${e.worth.toLocaleString('en')}` : `+${e.worth.toLocaleString('en')}`, e.tag === 'multi' || e.tag === 'jackpot');
+        if (e.tag !== 'peg' && e.tag !== 'spin' && e.tag !== 'magnet' && e.tag !== 'disc') this.burst(e.x, e.y, e.tag === 'brick' || e.tag === 'wall' ? p.top : p.glow, e.tag === 'bump' || e.tag === 'core' ? 6 : e.worth >= 1000 ? 12 : 4);
       } else if (e.e === 'task') this.say(46.5, this.cam + 11, words.task, true);
       else if (e.e === 'clear') { this.say(46.5, this.cam + 19, words.clear, true); for (let i = 0; i < 5; i++) this.burst(15 + i * 15, this.cam + 50 + (i % 2) * 20, i % 2 ? p.glow : p.pop, 10); }
       else if (e.e === 'tilt') { this.say(46.5, this.cam + 27, words.tilt, true); this.shake = 0.5; }
@@ -195,7 +229,33 @@ export class View {
   }
   /** Lights, magnets, and the plunger. */
   private lying(sim: Sim, p: Paint): void {
-    const { g } = this, { s, t } = sim;
+    const { g } = this, { s, t } = sim, flash = this.still || Math.sin(this.now * 7) > -0.2;
+    // Little bulbs along the walls. They run round when something big happens.
+    const arch = t.lines[0].at, party = this.now - this.big < 1.6;
+    for (let i = 2; i < arch.length - 2; i += 2) { const [x, y] = arch[i], u = Math.atan2(40 - y, 50 - x), on = party ? (i / 2 + Math.floor(this.now * 14)) % 3 === 0 : (i / 2 + Math.floor(this.now * 1.5)) % 4 === 0; round(g, x + Math.cos(u) * 2.6, y + Math.sin(u) * 2.6, 0.75, on ? p.glow : p.side); }
+    for (const [i, k] of t.discs.entries()) {
+      const w = sim.whirl(i), a = this.still ? 0 : this.now * w * 4;
+      round(g, k.x, k.y, k.r + 0.9, p.side); round(g, k.x, k.y, k.r, p.print); g.fillStyle = p.glow; g.globalAlpha = 0.75;
+      for (let j = 0; j < 6; j += 2) { g.beginPath(); g.moveTo(k.x, k.y); g.arc(k.x, k.y, k.r - 0.6, a + (j * Math.PI) / 3, a + ((j + 1) * Math.PI) / 3); g.fill(); }
+      g.globalAlpha = 1; round(g, k.x, k.y, 2, p.side); round(g, k.x, k.y, 1.2, p.top);
+    }
+    for (const [i, k] of t.arrows.entries()) {
+      const on = i === s.arrow && flash; g.save(); g.translate(k.x, k.y); g.rotate(k.dir);
+      const shape = (r: number, color: string): void => { g.fillStyle = color; g.beginPath(); g.moveTo(4 + r, 0); g.lineTo(-0.6, -3 - r); g.lineTo(-0.6, -1.3 - r * 0.6); g.lineTo(-4 - r * 0.6, -1.3 - r * 0.6); g.lineTo(-4 - r * 0.6, 1.3 + r * 0.6); g.lineTo(-0.6, 1.3 + r * 0.6); g.lineTo(-0.6, 3 + r); g.fill(); };
+      if (on) { g.globalAlpha = 0.3; shape(2, p.glow); g.globalAlpha = 1; } shape(0.8, p.side); shape(0, on ? p.glow : p.print);
+      // Three small lights that run towards it.
+      for (let j = 0; j < 3; j++) { const x = -7.4 - j * 3; round(g, x, 0, 1.2, p.side); round(g, x, 0, 0.85, i === s.arrow && (this.still || Math.floor(this.now * 8) % 3 === 2 - j) ? p.pop : p.print); }
+      g.restore();
+    }
+    // How far the three tasks are: a third of the ring each.
+    if (t.dial) {
+      const [x, y] = t.dial; round(g, x, y, 11.6, p.side);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) { const a = -Math.PI / 2 + ((i * 6 + j + 0.5 + i * 0.001) / 18) * 2 * Math.PI, on = s.done[i] / sim.need(i) >= (j + 1) / 6 - 1e-6; round(g, x + 9.2 * Math.cos(a), y + 9.2 * Math.sin(a), 1.25, on ? [p.glow, p.pop, p.top][i] : p.print); }
+      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + ((i * 6 + 3) / 18) * 2 * Math.PI, ok = s.done[i] >= sim.need(i); round(g, x + 4.1 * Math.cos(a), y + 4.1 * Math.sin(a), 2.6, ok ? [p.glow, p.pop, p.top][i] : p.floor); round(g, x + 4.1 * Math.cos(a), y + 4.1 * Math.sin(a), 1.2, ok ? INK : [p.glow, p.pop, p.top][i]); }
+    }
+    for (const [x, y] of t.posts) { round(g, x, y, 2.1, p.side); if (!s.post) round(g, x, y, 1.3, p.print); }
+    if (t.kicks) for (const i of [0, 1]) { const x = i ? 87 : 6, y = t.h - 7, on = s.kick[i], hit = this.fresh(`kick${i}`, 0.3); g.fillStyle = p.side; g.fillRect(x - 3.2, y - 1 - hit * 9, 6.4, 8 + hit * 9); g.fillStyle = on ? p.glow : p.print; g.fillRect(x - 2.6, y - 1.6 - hit * 9, 5.2, 2.2); for (let j = 0; j < 3; j++) stroke(g, [[x - 1.8, y + 2 + j * 1.6], [x + 1.8, y + 2.7 + j * 1.6]], 0.5, '#cfd6e2'); }
+    for (const [i, k] of t.captives.entries()) { const on = this.fresh(`captive${i}`, 0.4), x = k.x + k.ux * (k.long + R + 0.6), y = k.y + k.uy * (k.long + R + 0.6); stroke(g, [[k.x, k.y], [x, y]], 5.6, p.side); round(g, x, y, 1.9, on ? '#fff' : p.pop); }
     for (const [i, m] of t.magnets.entries()) {
       const on = sim.magnetOn(i), u = ((s.tick / 60 / PULL.every + m.from) % 1) * PULL.every;
       g.globalAlpha = on ? 0.55 : u > PULL.every - 0.7 ? 0.3 : 0; g.strokeStyle = p.glow; g.lineWidth = 1.3;
@@ -214,7 +274,12 @@ export class View {
   }
   private standing(sim: Sim, p: Paint): void {
     const { g } = this, { s, t } = sim;
+    for (const [i, k] of t.captives.entries()) { const c = s.cage[i]; this.ball(k.x + k.ux * c.at, k.y + k.uy * c.at, p); }
     for (const [i, k] of t.targets.entries()) {
+      if (k.move) {
+        const [dx, dy] = moved(k, sim.secs), hit = this.fresh(`mover${i}`), at: P[] = [[k.x1 + dx, k.y1 + dy], [k.x2 + dx, k.y2 + dy]], q = foePic('popup', hit ? 1 : 0), w = 9, h = (w * q.h) / q.w;
+        solid(g, at, 2.6, p.side, hit ? '#fff' : p.glow, 2.4); g.imageSmoothingEnabled = false; g.drawImage(q.img, (at[0][0] + at[1][0]) / 2 - w / 2, at[0][1] - h - 0.6, w, h); g.imageSmoothingEnabled = true; continue;
+      }
       if (s.hp[i] <= 0) { stroke(g, [[k.x1, k.y1], [k.x2, k.y2]], 1.4, p.side); continue; }
       const hit = this.fresh(`target${i}`), at: P[] = [[k.x1, k.y1], [k.x2, k.y2]];
       if (k.brick) { const w = k.x2 - k.x1 + 3.6, x = k.x1 - 1.8, y = k.y1 - 2; g.fillStyle = p.side; g.fillRect(x, y - HIGH, w, 4 + HIGH); g.fillStyle = s.hp[i] > 1 ? p.top : p.glow; g.fillRect(x, y - HIGH, w, 4); g.fillStyle = '#fff6'; g.fillRect(x, y - HIGH, w, 0.8); } else solid(g, at, 2.2, p.side, hit ? '#fff' : k.stand ? p.pop : p.glow, 3);
@@ -227,8 +292,9 @@ export class View {
       const each = 6.2832 / k.gaps; g.lineCap = 'round';
       for (const [z, c] of [[0, p.side], [0.7, p.side], [1.4, p.side], [HIGH, p.glow]] as [number, string][]) for (let j = 0; j < k.gaps; j++) { g.lineWidth = 1.9; g.strokeStyle = c; g.beginPath(); g.arc(k.x, k.y - z, k.r, s.turn[i] + j * each + k.wide, s.turn[i] + (j + 1) * each); g.stroke(); }
     }
-    for (const [i, b] of t.bumps.entries()) {
-      const hit = this.fresh(b.tag + i), r = b.r * (1 + hit * 0.12);
+    for (const [i, k] of t.bumps.entries()) {
+      const [bx, by] = where(k, sim.secs), b = { ...k, x: bx, y: by }, hit = this.fresh(b.tag + i), r = b.r * (1 + hit * 0.12);
+      if (b.turn) { g.globalAlpha = 0.3; round(g, b.x + 1.2, b.y + 1.4, b.r, '#000'); g.globalAlpha = 1; }
       for (let z = 0; z < HIGH; z += 0.5) round(g, b.x, b.y - z, r, p.side);
       round(g, b.x, b.y - HIGH, r, hit ? '#fff' : p.top); round(g, b.x, b.y - HIGH, r * 0.8, hit ? p.glow : p.pop);
       const q = foePic(b.pic as PopupKind, hit ? 1 : 0), w = Math.min(r * 1.75, (r * 1.5 * q.w) / q.h), h = (w * q.h) / q.w; g.imageSmoothingEnabled = false; g.drawImage(q.img, b.x - w / 2, b.y - HIGH - h * 0.56, w, h); g.imageSmoothingEnabled = true;
@@ -241,6 +307,22 @@ export class View {
       g.globalAlpha = 0.3; g.save(); g.translate(1.2, 1.4); shape(0, 0, '#000'); g.restore(); g.globalAlpha = 1;
       for (let z = 0; z < HIGH; z += 0.5) shape(-z, 0, p.side); shape(-HIGH, 0, '#fff'); shape(-HIGH, -0.55, s.tilt ? '#8a8f99' : a < FLIP.rest - 0.1 ? p.glow : p.pop); round(g, f.x, f.y - HIGH, 0.8, '#fff');
     }
+    for (const [i, k] of t.beasts.entries()) {
+      const q = s.beast[i], hit = this.fresh(`beast${i}`, 0.25), pic = beastPic(p, k.w, k.h, q.open ? 2 : hit ? 1 : 0), w = pic.width / GRAIN, h = pic.height / GRAIN, eats = s.balls.some((b) => b.hole >= 0 && t.holes[b.hole].beast === i);
+      const jig = this.still ? 0 : eats ? Math.sin(this.now * 26) * 0.7 : hit * Math.sin(this.now * 60) * 0.8;
+      g.imageSmoothingEnabled = false; g.drawImage(pic, k.x - w / 2 + jig, k.y - h + 1.4 - (eats ? Math.abs(jig) : 0), w, h); g.imageSmoothingEnabled = true;
+      // How many more hits it takes.
+      for (let j = 0; j < BEAST.hits; j++) round(g, k.x + (j - (BEAST.hits - 1) / 2) * 3.4, k.y + 3.4, 1, q.open || j >= q.hp ? p.glow : p.side);
+    }
+    for (const [i, h] of t.holes.entries()) if (h.gun) {
+      const a = aim(h.gun, sim.secs), full = s.balls.some((b) => b.hole === i), kick = this.fresh(`cannon${i}`, 0.25) * 2, x = h.x - Math.cos(a) * kick, y = h.y - Math.sin(a) * kick, end: P = [x + Math.cos(a) * 8, y + Math.sin(a) * 8];
+      if (full && !this.still) { g.setLineDash([1.6, 2.6]); g.globalAlpha = 0.8; stroke(g, [end, [x + Math.cos(a) * 34, y + Math.sin(a) * 34]], 0.8, p.glow, 0, -HIGH); g.globalAlpha = 1; g.setLineDash([]); }
+      for (let z = 0; z < HIGH; z += 0.5) round(g, h.x, h.y - z, 4.4, p.side); round(g, h.x, h.y - HIGH, 4.4, p.top); round(g, h.x, h.y - HIGH, 3.4, p.floor);
+      stroke(g, [[x, y], end], 5.6, INK, 0, -HIGH); stroke(g, [[x, y], end], 4.4, full ? p.glow : p.pop, 0, -HIGH); stroke(g, [end, [end[0] + 0.01, end[1]]], 3.4, INK, 0, -HIGH); round(g, h.x, h.y - HIGH, 1.5, p.top);
+    }
+    if (s.post) for (const [x, y] of t.posts) { const end = s.post < 3 && !blink(this.now); solid(g, [[x, y]], 3.2, p.side, end ? p.top : p.glow, 4); }
+    // Which of two tracks is open.
+    for (const r of t.rails) if (r.fork === s.fork) { const q = r.at[Math.min(r.at.length - 1, r.at.findIndex((_, i) => r.way[i] > r.long * 0.5))]; g.globalAlpha = blink(this.now) ? 1 : 0.5; round(g, q[0], q[1] - RAIL, 1.5, p.glow); g.globalAlpha = 1; }
     for (const l of t.lines) if (l.kind === 'gate') stroke(g, l.at, 0.9, p.glow, 0, -1);
   }
   private ball(x: number, y: number, p: Paint): void {
