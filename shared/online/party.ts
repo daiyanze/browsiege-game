@@ -88,6 +88,8 @@ export class Party<P, O> {
       if (to) { e.preventDefault(); const all = [...this.box.querySelectorAll('button')].filter((b) => !b.disabled); all[(all.indexOf(document.activeElement as HTMLButtonElement) + to + all.length) % all.length]?.focus(); }
     }, true);
   }
+  /** The word for oneself, for a game that has none. */
+  get you(): string { return this.w.is.you; }
   private get w() { return words(this.host.lang?.()); }
   nameOf(id: number): string { return `P${id + 1} ${this.deal?.who.find((w) => w.id === id)?.name ?? this.known.get(id) ?? ''}`.trim(); }
 
