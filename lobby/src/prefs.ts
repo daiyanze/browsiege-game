@@ -21,6 +21,8 @@ export interface Prefs {
   music: number; sound: number; games: number; buzz: boolean;
   keys: Record<Does, string>; pads: Record<PadDoes, Padded>;
   look: 'auto' | 'high' | 'low'; shadows: boolean; zoom: 'near' | 'mid' | 'far'; tags: boolean; map: boolean; fps: boolean; calm: boolean;
+  /** To save power: the most pictures in a second in a game that one plays alone (0 for all), its pixels for each CSS pixel, and whether the hall draws less while another window is in front. */
+  most: 0 | 60; fine: 2 | 1.5; doze: boolean;
 }
 export const known = (l: unknown): Lang | undefined => (Object.keys(LANGS) as Lang[]).find((k) => k === String(l).slice(0, 2).toLowerCase());
 /** At most 12 letters, and nothing that cannot be seen. */
@@ -29,7 +31,7 @@ export const tidyName = (s: unknown): string => Array.from(String(s ?? '').repla
 const was = kept('lobby');
 const level = (v: unknown, or: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10 ? (v as number) : or);
 const one = <T>(all: readonly T[], v: unknown, or: T): T => (all.includes(v as T) ? (v as T) : or);
-const usual = () => ({ music: 5, sound: 7, games: 10, buzz: true, keys: { ...KEYS }, pads: { ...PADS } as Prefs['pads'], look: 'auto' as const, shadows: true, zoom: 'mid' as const, tags: true, map: true, fps: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+const usual = () => ({ music: 5, sound: 7, games: 10, buzz: true, keys: { ...KEYS }, pads: { ...PADS } as Prefs['pads'], look: 'auto' as const, shadows: true, zoom: 'mid' as const, tags: true, map: true, fps: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, most: 0 as const, fine: 2 as const, doze: false });
 const lang = known(was.lang) ?? navigator.languages.map(known).find((l) => l) ?? 'en', base = usual();
 
 export const prefs: Prefs = {
@@ -41,6 +43,7 @@ export const prefs: Prefs = {
   music: level(was.music, base.music), sound: level(was.sound, base.sound), games: level(was.games, base.games), buzz: was.buzz !== false,
   keys: base.keys, pads: base.pads,
   look: one(['auto', 'high', 'low'] as const, was.look, 'auto'), shadows: was.shadows !== false, zoom: one(['near', 'mid', 'far'] as const, was.zoom, 'mid'), tags: was.tags !== false, map: was.map !== false, fps: was.fps === true, calm: typeof was.calm === 'boolean' ? was.calm : base.calm,
+  most: was.most === 60 ? 60 : 0, fine: was.fine === 1.5 ? 1.5 : 2, doze: was.doze === true,
 };
 { // Every key only once, or somebody could not walk any more.
   // Whatever is new since the last visit takes a key that is still free.

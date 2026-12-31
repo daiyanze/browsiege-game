@@ -1,4 +1,5 @@
 // The page: my machine with its lever, the three others, the buttons, and what is kept.
+import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';

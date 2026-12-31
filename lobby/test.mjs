@@ -1,5 +1,5 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `title`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// back. `look`, `title`, `power`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
 // that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
 // somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
@@ -46,6 +46,20 @@ const inGame = (page, id) => page.waitForFunction((i) => { const f = document.qu
 const inList = (page) => page.waitForFunction(() => !document.querySelector('iframe') && !document.getElementById('shelf').hidden && !document.getElementById('shelf').inert);
 /** Leafs to the page that a game is on. */
 const leaf = (page, id) => page.evaluate((i) => { const e = document.getElementById(`go-${i}`), b = window.__book; for (let n = 0; n < 40; n++) b.turn(-1); for (let n = 0; n < 40 && e.hidden; n++) b.turn(1); }, id);
+/** A screen with 120 pictures a second, for the games that open after this, and which of them a game really draws. */
+const quickScreen = (page) => page.addInitScript(() => {
+  if (window.top === window) return;
+  let next = 1, at = 0; const asked = new Map(), draw = CanvasRenderingContext2D.prototype;
+  Object.assign(window, { shown: 0, drew: 0, mark: false });
+  window.requestAnimationFrame = (f) => { asked.set(next, f); return next++; };
+  window.cancelAnimationFrame = (n) => asked.delete(n);
+  for (const k of ['fillRect', 'drawImage', 'fill']) { const was = draw[k]; draw[k] = function (...a) { window.mark = true; return was.apply(this, a); }; }
+  // Timers are too coarse for this many, so two of them follow each other when it is late.
+  const from = performance.now(), go = () => { const now = performance.now(); if (now - from - at * 8.333 > 100) at = Math.floor((now - from) / 8.333); while (from + at * 8.333 <= now) { const all = [...asked.values()]; asked.clear(); window.mark = false; for (const f of all) f(from + at * 8.333); at++; window.shown++; if (window.mark) window.drew++; } setTimeout(go, 1); };
+  go();
+});
+/** Out of 100 pictures of the screen, how many the game draws. */
+const drawn = (frame) => frame.evaluate(async () => { const was = [window.shown, window.drew]; await new Promise((f) => setTimeout(f, 1500)); return Math.round((100 * (window.drew - was[1])) / (window.shown - was[0])); });
 /** What a key does shows with the next picture. */
 const shows = (page, what, state = 'visible') => page.waitForSelector(what, { state, timeout: 4000 }).then(() => true, () => false);
 
@@ -81,7 +95,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await press(page, '#party .back', '#shut');
   told('the title and the way in fit');
   await press(page, '#settings');
-  for (let i = 1; i <= 4; i++) { await press(page, `#tabs > :nth-child(${i})`); await look(`settings ${i}`); }
+  for (let i = 1; i <= 5; i++) { await press(page, `#tabs > :nth-child(${i})`); await look(`settings ${i}`); }
   await press(page, '#tabs > :nth-child(1)', '#beast');
   const faces = await page.evaluate(() => { const seen = new Set(); for (let n = 0; n < 40; n++) { for (const b of document.querySelectorAll('#list button:not([hidden])')) seen.add(b.dataset.hero); const m = document.querySelector('#cast .more'); if (m.disabled) break; m.click(); } return seen.size; });
   await look('animals'); await press(page, '#cast .less'); await look('animals');
@@ -350,6 +364,72 @@ async function wired(page) {
     window.lobbyWires = { addresses: ask('addresses'), listen: ask('listen'), dial: ask('dial'), send: ask('send'), close: ask('close'), on(f) { ears.add(f); return () => ears.delete(f); } };
   });
 }
+if (part('power')) {
+  const jobs = [];
+  const set = (page) => kept(page).then((k) => [k.most, k.fine, k.doze].join());
+  const row = (page, n) => page.locator(`#rows > :nth-child(${n}) button`).last();
+  jobs.push(async () => { // By mouse and keyboard, and what comes of it in a game.
+    const { page } = await open({ ...DESK, deviceScaleFactor: 2 }, 'en-US', quickScreen, { to: 'title' });
+    const slide = () => page.frames().find((f) => /games\/slide/.test(f.url()));
+    const play = async () => {
+      await ready(page); await page.evaluate(() => { location.hash = 'slide'; }); await inGame(page, 'slide');
+      await slide().locator('#start').click(); await page.waitForTimeout(500);
+      const got = { drawn: await drawn(slide()), sharp: await slide().evaluate(() => Math.max(...[...document.querySelectorAll('canvas')].map((c) => c.width)) / innerWidth) };
+      await page.goto('about:blank');
+      return got;
+    };
+    const before = await play();
+    check('power: nothing is held back until somebody asks for it', before.drawn > 90 && before.sharp === 2, JSON.stringify(before));
+    await page.goto(URL); await press(page, '#settings', '#tabs > :nth-child(5)');
+    check('power: the page has its three rows', (await page.locator('#rows .line > span').allInnerTexts()).join('|') === 'Frame rate, solo|Game sharpness|Hall rests in background', (await page.locator('#rows').innerText()));
+    await row(page, 1).click();
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    check('power: mouse and keyboard set them', await set(page) === '60,1.5,true', await set(page));
+    await press(page, '#done'); const after = await play();
+    check('power: alone, a game draws half as often on a quick screen, and less sharp', after.drawn > 40 && after.drawn < 60 && after.sharp === 1.5, JSON.stringify(after));
+    await page.goto(URL); await press(page, '#settings', '#reset');
+    check('power: and all of it can be as it was', await set(page) === '0,2,false', await set(page));
+    await page.context().close();
+  });
+  jobs.push(async () => { // By touch, in every language.
+    for (const [locale, name] of [['zh-CN', '省电'], ['fr-FR', 'Énergie'], ['de-DE', 'Energie'], ['pt-BR', 'Energia']]) {
+      const { page } = await open(PHONE, locale, undefined, { to: 'title' });
+      await page.locator('#settings').tap(); await page.locator('#tabs > :nth-child(5)').tap();
+      for (const n of [1, 2, 3]) await row(page, n).tap();
+      check(`power: by touch, in ${locale}`, await set(page) === '60,1.5,true' && await page.locator('#tabs > :nth-child(5)').innerText() === name, await set(page));
+      await page.context().close();
+    }
+  });
+  jobs.push(async () => { // With a gamepad.
+    const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, 'xbox'), { to: 'title' });
+    await ready(page); await pad.press('down'); await page.evaluate(() => document.getElementById('settings').focus()); await pad.press('south');
+    for (let i = 0; i < 4; i++) await pad.press('r1');
+    check('power: the shoulders of a gamepad turn to it', await page.locator('#rows').getAttribute('data-tab') === 'power');
+    await pad.press('down'); await pad.press('right'); await pad.press('south');
+    for (const _ of [1, 2]) { await pad.press('down'); await pad.press('south'); }
+    check('power: and set it', await set(page) === '60,1.5,true', `${await set(page)} ${await focus(page)}`);
+    await page.context().close();
+  });
+  jobs.push(async () => { // The hall while another window is in front.
+    const { page } = await open({ viewport: { width: 640, height: 400 } }, 'en-US', (p) => p.addInitScript(() => { window.front = true; document.hasFocus = () => window.front; }), { to: 'hall', kept: { hero: 'badger', name: 'Tester', tint: 1, doze: true } });
+    const rate = async () => page.evaluate(async () => { const h = window.__hall, was = h.draw; let n = 0; h.draw = function (...a) { n++; return was.apply(this, a); }; await new Promise((f) => setTimeout(f, 2000)); delete h.draw; return n / 2; });
+    const front = await rate(), z = () => page.evaluate(() => window.__hall.me.z), share = () => page.evaluate(() => window.__hall.share);
+    await page.evaluate(() => { window.front = false; });
+    const at = await share(), behind = await rate();
+    check('power: the hall draws at most ten times a second behind another window', behind <= 11 && behind >= 3, `${front} then ${behind}`);
+    check('power: and does not take that for a slow computer', await share() === at);
+    const from = await z(); await page.keyboard.down('w'); await page.waitForTimeout(700); await page.keyboard.up('w');
+    check('power: it goes on all the same', await z() < from - 0.5);
+    await page.evaluate(() => { navigator.getGamepads = () => [{ connected: true, index: 0, mapping: 'standard', id: '', timestamp: 1, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 10, value: +(i === 10) })), axes: [0, 0, 0, 0] }]; });
+    await page.waitForTimeout(300); const held = await rate();
+    check('power: whoever holds a gamepad is still here', held > Math.min(front * 0.6, 60), `${front} then ${held}`);
+    await page.evaluate(() => { navigator.getGamepads = () => []; window.front = true; });
+    const back = await rate(); check('power: and in front again it is as before', back > front * 0.6, `${front} then ${back}`);
+    await page.context().close();
+  });
+  for (const j of jobs) await j();
+}
+
 if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from && (from === 0 || w === from))) {
   const context = await browser.newContext({ viewport: { width: 800, height: 500 }, locale: 'en-US' }), says = way === 'tabs' ? 'between tabs' : 'by the address';
   const enter = async (hero, tint, name) => {
@@ -423,6 +503,8 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   await d.keyboard.type(next);
   check(`${says}: and who comes now finds it by the code that is shown there`, await until(d, 'P1 Dora #ff9a3d | P3 Cleo #b993ff') || (await names(d)).includes('Cleo'), `${next} ${await names(d)}`);
   // One game, one table: ready on both pages, begun by the first, and the same run for both.
+  // One of them saves power, which must not make the others late.
+  await quickScreen(c); await c.bringToFront(); await press(c, '#cog', '#tabs > :nth-child(5)', '[data-set=most] button:last-child', '#done');
   for (const p of [c, d]) { await p.bringToFront(); await p.evaluate(() => { location.hash = 'slide'; }); await p.waitForFunction(() => document.getElementById('wait').hidden && document.querySelector('#stage iframe')?.contentWindow.slide?.view); }
   const inside = (p) => p.frames().find((f) => /games\/slide/.test(f.url()));
   for (const p of [c, d]) { await p.bringToFront(); await inside(p).locator('#start').click(); }
@@ -430,6 +512,8 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   const run = (p) => inside(p).waitForFunction(() => window.slide.race && window.slide.sim).then(() => inside(p).evaluate(() => [window.slide.sim.s.seed, window.slide.race.order.length].join()));
   const both = await Promise.all([run(c), run(d)]).catch((e) => [e.message]);
   check(`${says}: two who open the same game play it together`, both[0] === both[1] && /,2$/.test(both[0]), both.join(' | '));
+  await c.bringToFront();
+  { const all = await drawn(inside(c)); check(`${says}: with friends every picture is drawn, whatever is set to save power`, all > 90, `${all}%`); }
   await d.evaluate(() => document.getElementById('out').click());
   check(`${says}: who leaves the table is gone from the game`, await inside(c).waitForFunction(() => window.slide.race.order.some((r) => r.gone), null, { timeout: 6000 }).then(() => true, () => false));
   await context.close();

@@ -1,6 +1,7 @@
 // What stands and moves around a table where everybody holds a hand of cards: the table, the others with the cards they still hold, and everybody's hands.
 // How many sit there, which way they look and what they do is up to the game. The page needs #table with #under, #felt, #s1 to #s3 (each with a .body and a .who), #pile, #hand and #over, as in cards.css.
 // Where things are is up to the page's CSS: every place is read from an element. The table and the animals are drawn on a canvas under the cards, the hands on another one over them.
+import { picture } from '../engine';
 import type { HeroId } from './cast';
 import { Figures, REACH, TableArt, cardBack, ease, leanOf, mine, mix, offCloth, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
 
@@ -101,7 +102,7 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
 
   // ---- drawing ----
   private open(c: HTMLCanvasElement): CanvasRenderingContext2D {
-    const d = Math.min(2, devicePixelRatio || 1), w = Math.round(this.root.clientWidth * d), h = Math.round(this.root.clientHeight * d), x = c.getContext('2d')!;
+    const d = picture.scale(), w = Math.round(this.root.clientWidth * d), h = Math.round(this.root.clientHeight * d), x = c.getContext('2d')!;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.imageSmoothingEnabled = false;
     return x;
@@ -111,7 +112,7 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
     // Measured while the page was still hidden: again at the next frame.
     { const f = this.box('#felt'); if (!f.w || !f.h) { this.boxes.clear(); this.stale = true; return; } }
     this.stale = false;
-    const x = this.open(this.under), W = this.root.clientWidth, H = this.root.clientHeight, d = Math.min(2, devicePixelRatio || 1), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
+    const x = this.open(this.under), W = this.root.clientWidth, H = this.root.clientHeight, d = picture.scale(), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
     if (this.floorKey !== key) {
       this.floorKey = key;
       let y: CanvasRenderingContext2D;

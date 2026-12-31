@@ -1,4 +1,5 @@
 // The page around the island: settings, clock, keys, gamepad and thumbs, what to build, and the end.
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';

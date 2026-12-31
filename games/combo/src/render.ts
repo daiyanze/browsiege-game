@@ -1,6 +1,6 @@
 // Draws a round of the combo game. It only reads the state, and keeps for itself what is for the
 // eye alone: sparks, rings, numbers.
-import { Bits, Camera, FONT, words } from '../../../shared/engine';
+import { Bits, Camera, FONT, picture, words } from '../../../shared/engine';
 import { CAST } from '../../../shared/content/cast';
 import { foePic } from '../../../shared/content/popups';
 import { MAX_LEVEL, BOSS, H, KEYS, NEAR, RAISE, SKILLS, UNLOCK, W, comboOf, mainKey, type Combo, type Key } from './data';
@@ -166,7 +166,7 @@ export class Renderer {
   constructor(readonly el: HTMLCanvasElement, private sheet: HTMLImageElement, private shared: HTMLCanvasElement | null = null) { this.g = el.getContext('2d', { alpha: false })!; }
 
   size(w: number, h: number, top: number, bottom: number): void {
-    this.dpr = Math.min(2, devicePixelRatio || 1);
+    this.dpr = picture.scale();
     this.w = w;
     this.h = h;
     this.inset = [top, bottom];

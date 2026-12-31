@@ -1,4 +1,5 @@
 // The page around the poker table: the seats, my cards and buttons, the pace of the others, and what is kept.
+import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
 import { Scene, type Seat } from '../../../shared/content/betting';

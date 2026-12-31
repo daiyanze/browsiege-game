@@ -1,6 +1,7 @@
 // A table of six that bets, for poker and for twenty-one: what stands and moves around the cards, the cloth and the wooden frame, the animals at the table with their hands, and the cookies.
 // Where things are is up to the page: every place is read from an element, so CSS alone decides about phones. The figures are drawn
 // on a canvas under the cards, the hands on another one over them.
+import { picture } from '../engine';
 import type { HeroId } from './cast';
 import { stack, stacks } from './cookies';
 import { Figures, REACH, TableArt, cardBack, ease, leanOf, mine, mix, offCloth, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
@@ -143,7 +144,7 @@ export class Scene {
 
   // ---- drawing ----
   private open(c: HTMLCanvasElement): CanvasRenderingContext2D {
-    const d = Math.min(2, devicePixelRatio || 1), w = Math.round(this.root.clientWidth * d), h = Math.round(this.root.clientHeight * d), x = c.getContext('2d')!;
+    const d = picture.scale(), w = Math.round(this.root.clientWidth * d), h = Math.round(this.root.clientHeight * d), x = c.getContext('2d')!;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.imageSmoothingEnabled = false;
     return x;
@@ -151,7 +152,7 @@ export class Scene {
   private draw(): void {
     if (!this.root.clientWidth || !this.seats.length) return;
     this.stale = false;
-    const x = this.open(this.under), W = this.root.clientWidth, H = this.root.clientHeight, d = Math.min(2, devicePixelRatio || 1), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
+    const x = this.open(this.under), W = this.root.clientWidth, H = this.root.clientHeight, d = picture.scale(), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
     if (this.floorKey !== key) {
       this.floorKey = key;
       let y: CanvasRenderingContext2D;

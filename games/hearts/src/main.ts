@@ -1,4 +1,5 @@
 // The page around the game: the table, my hand, the pace of the computer players, and the count after every round.
+import '../../../shared/content/saving';
 import FACES from 'virtual:faces';
 import { cardFace, pip } from '../../../shared/content/cards';
 import { layCarpet } from '../../../shared/content/carpet';

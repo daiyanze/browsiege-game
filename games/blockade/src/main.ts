@@ -1,5 +1,6 @@
 // The page of the sea battle: the bridge, what one points at, the panels and the clock.
-import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
+import '../../../shared/content/saving';
+import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
@@ -865,7 +866,7 @@ function frame(dt: number): void {
   if (endIn > 0 && (endIn -= dt) <= 0) finish();
 }
 const loop = new Loop(frame, HZ);
-function fit(): void { W = innerWidth; H = innerHeight; R = Math.min(2, devicePixelRatio || 1); over.width = W * R; over.height = H * R; view.stage.resize(W, H); }
+function fit(): void { W = innerWidth; H = innerHeight; R = picture.scale(); over.width = W * R; over.height = H * R; view.stage.resize(W, H); }
 
 // ---- the title ----------------------------------------------------------------------------------------------------
 const press = (el: HTMLElement, on: boolean): void => el.setAttribute('aria-pressed', String(on));

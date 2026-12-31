@@ -248,6 +248,14 @@ dist/           全部构建结果，一款一个文件夹
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `bun link ../syndroo`。
 - 完整的例子：`games/brawl/src/main.ts`、`games/combo/src/main.ts`，鼠标和手指拖放的 `games/siege/src/main.ts`，3D 的 `games/unpack/src/view.ts` 和 `games/escape/src/deep.ts`，把网页变成地图的 `games/city/src/world.ts` 和 `games/city/src/facade.ts`。
 
+### 省电
+
+大厅“设置 → 省电”里有三项，默认都不开：单机最多 60 帧、游戏画面少画一些像素（每边 1.5 倍，不是 2 倍）、切到别的窗口时大厅每秒只画约 10 次。前两项由 `shared/content/saving.ts` 交给引擎的 `picture`，所有游戏一起生效，和朋友一局时不限帧。新游戏要做的：
+
+- `src/main.ts` 第一个引入 `import '../../../shared/content/saving';`，主循环用引擎的 `Loop`。
+- 画布大小用 `fillWindow`、`Stage` 或 `picture.scale()`，不要自己读 `devicePixelRatio`。`bun test/engine.mjs` 会查这两条。
+- 暂停和标题后面没有东西在动时，用 `loop.due(...)` 决定要不要重画。
+
 ### 手机、手柄、键盘
 
 **每款游戏都要能只用手机触屏、只用手柄、只用键盘（可以加鼠标）从开局玩到结束，菜单和商店也算。** 新游戏从第一版就这样做，加新功能时三种操作一起加（Grant 2026-12-29 定）。

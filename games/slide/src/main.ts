@@ -1,4 +1,5 @@
 // The page around the road: picking a hero, steering with keys, mouse, finger or gamepad, the upgrades and the end.
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, ahead, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { Drops, Pay } from '../../../shared/content/pay';

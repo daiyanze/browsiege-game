@@ -21,6 +21,12 @@ const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) ||
 check('everybody goes through shared/engine, and nobody knows three.js', !past.length, past.join(' '));
 const reach = all.filter((f) => /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(text(f)));
 check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
+{ // What the player sets to save power in the lobby has to reach every game, and no canvas may go around it.
+  const without = readdirSync('games').filter((g) => { const f = ['web', 'main'].map((n) => `games/${g}/src/${n}.ts`).find(existsSync); return f && !text(f).includes("import '../../../shared/content/saving';"); });
+  check('every game saves power when it is asked to', !without.length, without.join(' '));
+  const own = all.filter((f) => /^(games|shared)\//.test(f) && text(f).split('\n').some((l) => /devicePixelRatio/.test(l) && !/picture\.scale\(/.test(l)));
+  check('and every canvas is as sharp as it is allowed to be', !own.length, own.join(' '));
+}
 check('shared/engine only passes it on', files('shared/engine').every((f) => text(f).split('\n').every((l) => !l || /^(\/\/|export \* from 'syndroo(\/solid|\/lan)?';)/.test(l))));
 for (const id of readdirSync('games').sort()) if (id !== 'city') { const no = ['page.html', 'build.mjs', 'test.mjs', 'README.md', 'src/main.ts'].filter((f) => !existsSync(`games/${id}/${f}`)); check(`${id} has all its parts`, !no.length, no.join(' ')); }
 console.log(failures ? `${failures} failed` : 'all passed');
