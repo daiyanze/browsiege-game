@@ -222,7 +222,7 @@ dist/           全部构建结果，一款一个文件夹
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
-| 补丁日 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
+| 加载更多 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`

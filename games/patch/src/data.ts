@@ -1,4 +1,4 @@
-// All numbers of Patch Day: troops, heroes, hotkeys, extensions, buildings and prices.
+// All numbers of Load More: troops, heroes, hotkeys, extensions, buildings and prices.
 
 export type Town = 'pop' | 'sys';
 export type UnitId =
