@@ -17,7 +17,7 @@ const change = (file, ...pairs) => {
 export async function makeApp({ level, make, web }) {
   const games = JSON.parse(readFileSync('app/games.json', 'utf8')), out = process.env.APP_OUT || 'app/www';
   const { version, shell, feed } = JSON.parse(readFileSync('app/app.json', 'utf8'));
-  const app = { version: process.env.APP_VERSION || version, shell, feed: process.env.APP_FEED || feed, test: process.env.APP_TEST || '' };
+  const app = { version: process.env.APP_VERSION || version, shell, feed: process.env.APP_FEED ?? feed, test: process.env.APP_TEST || '' };
   await makeLobby({ level, make, web, app: out });
   const define = { APP: JSON.stringify(app), WAYS: JSON.stringify(Object.fromEntries(games.filter((g) => g.way).map((g) => [g.id, g.way]))) };
   await build({ ...common, entryPoints: ['app/src/hall.ts', ...(app.test ? ['app/test/selftest.ts'] : [])], outdir: out, entryNames: '[name]', define });
@@ -38,7 +38,7 @@ export async function makeApp({ level, make, web }) {
 
 export async function makeSite({ level, make }) {
   const games = JSON.parse(readFileSync('app/games.json', 'utf8')), own = games.filter((g) => g.id !== 'tide'), out = 'dist/site';
-  const { version } = JSON.parse(readFileSync('app/app.json', 'utf8'));
+  const version = process.env.APP_VERSION || JSON.parse(readFileSync('app/app.json', 'utf8')).version;
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   for (const { id } of own) {

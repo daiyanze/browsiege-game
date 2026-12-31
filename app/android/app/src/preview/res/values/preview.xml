@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a preview has in place of the app's own, see `APP_PREVIEW` in build.gradle. -->
+<resources>
+    <string name="app_name">Browsiege Preview</string>
+    <string name="title_activity_main">Browsiege Preview</string>
+    <color name="ic_launcher_background">#3DB8C4</color>
+</resources>

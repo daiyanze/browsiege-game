@@ -7,7 +7,8 @@
     "build": "bun build.mjs",
     "auto": "bun tools/auto/run.mjs",
     "typecheck": "bunx tsc --noEmit",
-    "package": "bun tools/package.mjs"
+    "package": "bun tools/package.mjs",
+    "package:preview": "bun tools/package.mjs --preview"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",

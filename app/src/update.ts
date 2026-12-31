@@ -46,7 +46,8 @@ export async function change(): Promise<void> {
 
 /** Looks for a newer version. True when one is here and waits for the next start. */
 export async function look(): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) return false;
+  // A preview has no address to look at: an update would turn it into the released version.
+  if (!Capacitor.isNativePlatform() || !APP.feed) return false;
   const answer = await fetch(APP.feed, { cache: 'no-store' });
   if (!answer.ok) return false;
   const feed: Feed = await answer.json();

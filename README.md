@@ -382,6 +382,15 @@ bun run package web android    # 只打几种：web、extension、pc（windows �
 - 测试：`bun test/desktop.mjs`（先 `bun run package linux`），在 Linux 上打开真的程序，把每款游戏点开一遍。
 - 这里只打包，不发布。发布见下一节。
 
+### 预览版
+
+`develop` 上还没发布的内容，用 `bun run package:preview` 打成预览版，放在 `dist/preview/`。后面同样可以写只打哪几种，例如 `bun run package:preview android`。在别的分支上也能用。
+
+- 版本号自动带上时间和提交，例如 `0.21.0-preview.1231-1512-fae55ac`，不用改任何文件。最后有 `-edited`，说明打包时有没提交的改动。
+- 名字是 Browsiege Preview，图标是青色底，和正式版可以同时装，存档分开。网页版的存档跟着网址走，别和正式版放在同一个网址。
+- 后打的预览版能直接盖着旧的装，存档保留。安卓一律用测试签名，不需要 `ANDROID_SIGNING`。
+- 预览版不收热更新，也不会触发发布。
+
 ## 发布
 
 版本号变了的改动合并到 main，就会自动发布（`.github/workflows/release.yml`，逻辑都在 `tools/release.mjs`）。版本号没变就什么也不发。

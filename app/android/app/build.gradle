@@ -18,6 +18,8 @@ android {
         // A phone only takes a newer number, so it follows the version: 0.19.0 is 19000.
         versionCode System.getenv("APP_BUILD") ? Integer.parseInt(System.getenv("APP_BUILD")) :
             versionName.split("\\.").collect { it as int }.with { it[0] * 1000000 + it[1] * 1000 + it[2] }
+        // A preview is an app of its own, next to the released one and with its own saves: bun run package:preview.
+        if (System.getenv("APP_PREVIEW")) applicationIdSuffix ".preview"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -25,6 +27,7 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    if (System.getenv("APP_PREVIEW")) sourceSets { release { res.srcDir "src/preview/res" } }
     // Samples are all signed with this one public key, so that a newer sample installs over an older one.
     // It proves nothing about who made the app. Releases are signed with a key that is not in here:
     // tools/release.mjs hands it over, see app/README.md.
