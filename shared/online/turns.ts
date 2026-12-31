@@ -34,6 +34,8 @@ export class Turns<G, A, V> {
   /** Only there on the device that gave out the round. */
   private game: G | null = null;
   private seat = new Map<number, number>();
+  /** What the people are called, by their place as one sees it oneself. Known from the first thing that happens. */
+  readonly names = new Map<number, string>();
   private queue: Did<A, V>[] = [];
   private seen = 0;
   private count = 0;
@@ -45,11 +47,12 @@ export class Turns<G, A, V> {
   private stop: () => void;
   ended = false;
   /** `lost` is called when the one who gave out the round is gone, which ends it. */
-  constructor(private table: Table, private deal: Deal<any, any>, private rules: TurnGame<G, A, V, any, any>, private lost: () => void) {
+  constructor(private table: Table, private deal: Deal<any, any>, private rules: TurnGame<G, A, V, any, any>, private lost: () => void, seed = crypto.getRandomValues(new Int32Array(1))[0]) {
     table.hear('turns', (from, m) => { if (m?.r === deal.round) this.heard(from, m); });
     this.stop = table.watch(() => { if (!this.ended && !table.plays(deal.lead) && deal.lead !== table.me) { this.end(); this.lost(); } });
     if (deal.lead !== table.me) return;
-    const { game, seats } = rules.start(deal.seed, deal.who.map((w) => rules.pick(w.pick)), rules.opts(deal.opts));
+    // Not from `deal.seed`: everybody has that, and could find out from it who holds what.
+    const { game, seats } = rules.start(seed, deal.who.map((w) => rules.pick(w.pick)), rules.opts(deal.opts));
     this.game = game;
     deal.who.forEach((w, i) => this.seat.set(w.id, seats[i]));
     this.tell(-1, null);
@@ -74,7 +77,7 @@ export class Turns<G, A, V> {
       let a: A | null = null;
       try { a = m.k === 'do' ? this.rules.check(m.a) : null; } catch { /* It was nothing that makes sense. */ }
       if (a !== null) this.play(seat, a);
-    } else if (from === this.deal.lead && m.k === 'did' && m.n === this.seen + 1) { this.seen++; this.queue.push({ seat: m.s, a: m.a, v: m.v, late: m.late }); }
+    } else if (from === this.deal.lead && m.k === 'did' && m.n === this.seen + 1) { this.seen++; this.name(m.p); this.queue.push({ seat: m.s, a: m.a, v: m.v, late: m.late }); }
   }
   private play(seat: number, a: A, late = false): boolean {
     if (!this.rules.turn(this.game!).includes(seat) || !this.rules.act(this.game!, seat, a)) return false;
@@ -89,10 +92,14 @@ export class Turns<G, A, V> {
     this.since.clear();
     for (const [id, at] of this.seat) {
       const heard = a !== null && at !== seat && this.rules.hush ? this.rules.hush(a) : a;
+      const places = [...this.seat].map(([who, s]): [number, number] => [who, this.rules.as(g, s, at)]);
       const did: Did<A, V> = { seat: seat < 0 ? -1 : this.rules.as(g, seat, at), a: heard, v: structuredClone(this.rules.view(g, at)), late: late || undefined };
-      if (id === this.table.me) this.queue.push(structuredClone(did));
-      else if (this.table.plays(id)) this.table.say('turns', { r: this.deal.round, k: 'did', n: this.count, s: did.seat, a: did.a, v: did.v, late: did.late }, id);
+      if (id === this.table.me) { this.name(places); this.queue.push(structuredClone(did)); }
+      else if (this.table.plays(id)) this.table.say('turns', { r: this.deal.round, k: 'did', n: this.count, s: did.seat, a: did.a, v: did.v, late: did.late, p: places }, id);
     }
+  }
+  private name(places: unknown): void {
+    if (Array.isArray(places)) for (const [id, at] of places) { const w = this.deal.who.find((x) => x.id === id); if (w && id !== this.table.me) this.names.set(at, w.name); }
   }
   private soon(ms = PATIENCE.bot): void { if (this.ended) return; if (this.timer !== null) clearTimeout(this.timer); this.timer = setTimeout(() => this.look(), ms); }
   /** Does what the computer has to do: for empty places, for those who left, and for those who take too long. */

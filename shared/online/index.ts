@@ -6,4 +6,4 @@ export { Live, type LiveGame } from './live';
 export { Turns, PATIENCE, type Did, type TurnGame } from './turns';
 export type { Deal, Together } from './deal';
 export { words as togetherWords } from './words';
-export { both, sit } from './seats';
+export { FOUR, both, company, from, seen, sit } from './seats';

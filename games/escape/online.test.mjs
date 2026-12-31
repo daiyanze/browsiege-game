@@ -1,0 +1,17 @@
+export const picks = [{ hero: 'badger', purse: 500 }, { hero: 'fox', purse: 0 }, { hero: 'badger', purse: 90 }];
+export const steps = 1500;
+export const press = (r) => ({ mx: r() * 2 - 1, my: -r(), aim: r() * 6 - 3, fire: r() < 0.5, use: r() < 0.1, reload: r() < 0.05, jump: r() < 0.1, buy: r() < 0.1 ? 'wall' : null, ready: true });
+export const start = async (g) => { await g.waitForSelector('#start:visible', { timeout: 60000 }); await g.evaluate(() => { document.querySelector('#start').click(); document.querySelector('#leave').click(); }); };
+export const play = async (a, b, check, page) => {
+  for (const g of [a, b]) await g.evaluate(() => document.querySelector('#ready').click());
+  await b.waitForFunction(() => !__escape.sim.s.prep, null, { timeout: 5000 }).catch(() => {});
+  check('escape: the door opens once both are ready', await b.evaluate(() => !__escape.sim.s.prep && __escape.sim.s.fuse > 8));
+  const was = await a.evaluate(() => __escape.sim.s.people[1].y);
+  await b.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true })));
+  await page.waitForTimeout(2500);
+  await b.evaluate(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true })));
+  const is = await a.evaluate(() => __escape.sim.s.people[1].y);
+  check('escape: the friend walks on both', is < was - 100, `${was} ${is}`);
+};
+export const same = () => { const s = __escape.sim.s; return [s.stage, s.phase, s.people.map((p) => p.hero), s.people.map((p) => [Math.round(p.x), Math.round(p.y)]), Math.round(s.tick / 20)]; };
+export const near = (a, b) => a[2].join() === b[2].join() && Math.abs(a[4] - b[4]) < 3 && a[3].filter((p, i) => Math.hypot(p[0] - b[3][i][0], p[1] - b[3][i][1]) < 60).length > 10;

@@ -611,7 +611,7 @@ export class Deep {
     if (!p.human) this.on(x, y, up + 66, (g) => signs(g, 0, 0, p.daze, p.mark, t));
     if (p.claw) this.on(x, y, up + 34, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 3; for (let i = -1; i < 2; i++) { g.beginPath(); g.arc(i * 6, 0, 15, -1.2, 0.8); g.stroke(); } });
     if (p.down || Math.hypot(x - art.cam.x, y - art.cam.y) > (p.human ? 330 : 620) || !sim.sees(sim.s.people[art.me], p)) return;
-    this.name(T.names[p.id], x, y, up + 80, p.human ? '#fff' : '#c8ff4a', 12);
+    this.name(art.called(p.id), x, y, up + 80, p.human ? '#fff' : '#c8ff4a', 12);
     g.globalAlpha = 1;
   }
 

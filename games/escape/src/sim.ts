@@ -129,6 +129,8 @@ export interface State {
   first: boolean; escaped: number;
   /** Seconds left of getting ready and until somebody turns, and the step in which the door opened. */
   prep: number; fuse: number; began: number;
+  /** Where the zombies smelled somebody last, as cells. */
+  smell: number[];
 }
 
 const has = (q: Rect, x: number, y: number) => x >= q.c * CELL && x < (q.c + q.w) * CELL && y >= q.r * CELL && y < (q.r + q.h) * CELL;
@@ -234,7 +236,7 @@ export class Sim {
       // Where which gun lies is different in every round.
       pickups: PICKUPS.map(([kind, c, r]) => ({ kind: kind === 'gun' ? guns.pop()! : kind, x: c * CELL + 20, y: r * CELL + 20, back: 0 })),
       stage: 0, phase: 'run', done: 0, board: 0, crash: ROWS * CELL + 400, crashTo: ROWS * CELL + 400, crashIn: 0,
-      owed: 0, lurked: 0, bridge: 0, first: false, escaped: 0, prep, fuse: FUSE, began: 0,
+      owed: 0, lurked: 0, bridge: 0, first: false, escaped: 0, prep, fuse: FUSE, began: 0, smell: [],
     };
     // Teammates have what they have: some a lot, most not much.
     for (const p of people) if (!p.live) p.bytes = Math.round(rng.next() ** 2 * PURSE);
@@ -246,23 +248,27 @@ export class Sim {
     this.s.pals.push({ id: this.s.next++, kind, owner: p.id, x, y, ox: x, oy: y, t, hp, cd: 0, face: 1 });
   }
 
-  /** The state as text, and back. A guest who joins or falls behind gets this. */
-  save(): string {
-    this.s.rng = this.rng.state;
-    return JSON.stringify(this.s);
+  /** The state with its chance, and going on from one. The map follows from it. */
+  keep(): State { this.s.rng = this.rng.state; return this.s; }
+  take(s: State): void {
+    this.s = s;
+    this.rng.state = s.rng;
+    this.stale = true;
+    const { stage, bridge } = s, key = `${!s.prep} ${stage} ${bridge}`;
+    if (key === this.laid) return;
+    this.laid = key;
+    this.grid.set(buildGrid());
+    if (!s.prep) this.put(START_GATE, OPEN);
+    for (let i = 0; i < stage; i++) this.openGate(i);
+    this.openBridge(bridge);
   }
-  static load(text: string): Sim {
-    const sim = new Sim(0);
-    sim.s = JSON.parse(text);
-    sim.rng.state = sim.s.rng;
-    if (!sim.s.prep) sim.put(START_GATE, OPEN);
-    const past = sim.s.stage;
-    for (let i = 0; i < past; i++) sim.openGate(i);
-    sim.openBridge(sim.s.bridge);
-    sim.aimAtGoal();
-    sim.scent();
-    return sim;
-  }
+  /** What the map was last made for by `take`, and whether the ways on it have to be looked for before the next step. */
+  private laid = '';
+  private stale = false;
+  save(): string { return JSON.stringify(this.keep()); }
+  static load(text: string): Sim { const sim = new Sim(0); sim.take(JSON.parse(text)); return sim; }
+  /** Somebody has gone, and the computer goes on for them. */
+  leave(id: number): void { const p = this.s.people[id]; p.live = false; p.lag = LAG; }
 
   // ---- the map ----------------------------------------------------------------
   cell(x: number, y: number): number {
@@ -393,7 +399,8 @@ export class Sim {
     this.goal.fill(this.grid, [r * COLS + c]);
   }
   private scent(): void {
-    this.scents.fill(this.grid, this.prey().map((p) => (this.cell(p.x, p.y) === VOID ? Math.floor(p.by / CELL) * COLS + Math.floor(p.bx / CELL) : Math.floor(p.y / CELL) * COLS + Math.floor(p.x / CELL))));
+    this.s.smell = this.prey().map((p) => (this.cell(p.x, p.y) === VOID ? Math.floor(p.by / CELL) * COLS + Math.floor(p.bx / CELL) : Math.floor(p.y / CELL) * COLS + Math.floor(p.x / CELL)));
+    this.scents.fill(this.grid, this.s.smell);
   }
   private slide(b: Body, dx: number, dy: number, r: number, wings = false): void {
     const free = (x: number, y: number) => (wings ? this.open(x, y, r, b.off) : this.clear(x, y, r, b.up, b.off));
@@ -448,6 +455,7 @@ export class Sim {
     const s = this.s;
     this.events = [];
     if (s.phase === 'over') return;
+    if (this.stale) { this.stale = false; this.laid = ''; this.aimAtGoal(); this.scents.fill(this.grid, s.smell); }
     s.tick++;
     if (s.tick % 12 === 1) this.scent();
     for (const p of s.people) {
