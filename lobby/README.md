@@ -7,7 +7,7 @@
 - 加游戏：在 `games.json` 加一条，把五种语言的封面（640×386 的 webp，横屏对局截图）放进 `art/`。名字、颜色、介绍先读 `app/games.json`，那里没有的才写在 `games.json`。游戏里有大厅的角色的话，再加进 `src/heroes.ts` 和 `build.mjs` 的 `WHO`。最后在场地里给它一块地：`src/hall/plan.ts` 的 `WINGS`（两侧）或 `NORTH`（上面，适合牌桌）里换掉一个 `null`，`build.ts` 的 `PROPS` 摆东西，要动的写在 `hall.ts` 的 `moving`。
 - 详情页：玩法和各种操作写在 `src/facts.ts`，加游戏时补一条，按键要和游戏里一样。录像是 `film/<代号>-zh.mp4` 和 `-en.mp4`（法、德、葡用英文的），8 秒、720×434、没有声音。官网有录像的，用 ffmpeg 把那段缩成这个大小；没有的在 `tools/film.mjs` 的 `GAMES` 加一条，`bun build.mjs` 后跑 `bun lobby/tools/film.mjs <代号>`。
 - 加角色：重写 `cast.json`（和“弹窗潮”的名单同序），再跑 `python3 lobby/sheet.py` 重做 `art/cast.webp`。
-- 配对服务：构建时写 `MEET_URL=https://…`，部署方法见引擎仓库 `services/meet/README.md`。不写的话，“多人”只能在同一个浏览器的几个标签页之间用，给试玩看的。
+- 联机：页面上有 `window.lobbyWires`（电脑版和 App 给的）才显示“多人”，普通浏览器里只有单人。做法见根目录 README“多人联机”。房间里打开同一款游戏的人坐一桌（`src/tables.ts`），游戏从 `window.lobbyTable` 找到他们。房主走了会换人，房间码也跟着换，屏幕上会提示。
 - 游戏名或标题有新字时（不补的话那几个字会变成别的字体），从 npm 包 `@fontsource/smiley-sans` 的 chinese-simplified 文件重新裁 `fonts/smiley.woff2`，保留旧字。
 
 场地（`src/hall/`）：

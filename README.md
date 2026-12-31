@@ -272,6 +272,36 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
 - 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”的手柄在 `games/slide/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
 
+### 多人联机
+
+**每款游戏都要能和朋友一起玩**，新游戏从第一版就做（Grant 2026-12-31 定）。只限同一个局域网；网页版只有单机，联机只在电脑版和手机版里（同日定）。没有中心服务：一位玩家的设备当主机，别人输入房间码进来，主机走了由引擎自动换一位。
+
+一层管一件事，上面的不知道下面怎么做：
+
+| 哪里 | 管什么 |
+|---|---|
+| `games/<代号>/src/online.ts` | 这款游戏怎么一起玩：几个人、能选什么、怎么开局和走一步。不碰页面 |
+| `shared/online/` | 准备面板（`Party`）和五种走法，不认识任何一款游戏 |
+| `lobby/src/tables.ts`、`company.ts` | 房间里打开同一款游戏的人坐一桌，把话送到 |
+| `shared/online/wires.ts` | 房间码就是主机在局域网里的地址，不用广播也不用服务 |
+| `desktop/wires.js`、`Lan.java`、`Lan.swift` | 网页做不到的普通连线，三个平台各一份，做的事一样 |
+
+走法选最简单又合适的一种：
+
+- `live`：动作类。带头的那台算规则，别人的动作发给它，状态发回来；带头的走了由下一位接着算，走掉的人由电脑代打。
+- `turns`：牌桌。只有带头的那台有整副牌，每人只收到自己看得到的 `view()`，绝不能把整个状态发出去。
+- `moves`：规则完全确定的回合游戏。每台都算整局，只传每一步，对不上就重发整个状态。
+- `race`：各玩各的同一道题，只传进度。先完成的赢；`most` 是都倒下后走得最远的赢。
+
+给游戏接联机：
+
+1. 写 `src/online.ts`。别人发来的东西一律用 `shared/online/check.ts` 查过再用。
+2. 页面里 `Party.here({ game, begin, back, lang })`。返回 `null` 就是单机，一切照旧；有值时“开始”按钮改叫 `party.ready(我选的, 选项)`，大家都准备好后 `begin` 会带着同一个种子被叫到。
+3. 手柄的 `Menu` 要认 `party.sheet`，返回键先叫 `party.back()`。暂停不能停住别人。
+4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
+
+其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查。插件里的开放世界没有联机。
+
 ### 电脑自动对打
 
 **每款游戏都要能让电脑自己打很多局，用来看平衡不平衡、规则合不合理，而且在自己的电脑上一条命令就能跑。** 新游戏从第一版就这样做（Grant 2026-12-30 定）。

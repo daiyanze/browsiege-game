@@ -20,4 +20,4 @@ bun games/fighter/tools/balance.mjs 60 1 1 --moves   # 电脑互打：每对几�
 - `words.ts` 里讲操作的句子只写一遍，`<l>`、`<t>` 这类记号按玩家手上的东西换成键、手柄键或屏幕按钮的名字，`%f %u %d %s` 换成招式名。
 - 出招图：最早六只在 `shared/tools/heroes/fight.mjs`（和“全部关闭”共用），后来三十只在 `shared/tools/heroes/ring.mjs`，那里把 `shapes.mjs` 的侧面图拆成头、身子、尾巴、四肢再摆姿势。`HERO=owl bun shared/tools/heroes/draw.mjs --fight` 重画一只，招式里用到却没画的图会报错。加角色：先画，再在 `data.ts`、`kits-more.ts`、`words-more.ts` 和 `render.ts` 的 `HUE` 各加一条。
 - 调强弱：先跑 `balance.mjs`，再改 `data.ts` 里的血量 `hp` 和出手轻重 `hit`。普通难度互打，每对 24 局，36 只的平均胜率都在 46% 到 54%；困难难度差得多一些，每对 10 局时是 36% 到 65%。
-- 还没做：另外 3 张场地、闯关和首领、联机、音乐。真手机、Safari、真手柄和真人难度没测，译文没请母语者校对。
+- 还没做：另外 3 张场地、闯关和首领、音乐。真手机、Safari、真手柄和真人难度没测，译文没请母语者校对。
