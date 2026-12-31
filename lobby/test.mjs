@@ -186,6 +186,12 @@ if (part('title')) {
     await press(page, '#settings');
     await page.locator('[data-set=lang] button').last().click();
     check('settings: the language changes at once', await page.evaluate(() => document.documentElement.lang) === 'fr' && await page.locator('#done span').innerText() === 'Retour');
+    const own = () => page.evaluate(() => [...document.querySelectorAll('#tabs button, #rows .line > span')].map((e) => e.textContent).join('|'));
+    const french = await own();
+    check('settings: and so do its own words, with the focus where it was', /Langue/.test(french) && !/Language|Player|Reset/.test(french) && await page.evaluate(() => document.activeElement === document.querySelector('[data-set=lang]').lastElementChild), french);
+    await page.keyboard.press('Enter');
+    check('settings: with a key as well', await page.evaluate(() => document.documentElement.lang) === 'de' && /Sprache/.test(await own()), await own());
+    await page.locator('[data-set=lang] button').first().click();
     await page.locator('[data-set=lang] button').first().click();
     await press(page, '#tabs > :nth-child(2)');
     for (let i = 0; i < 6; i++) await page.locator('[data-set=music] button').first().click();
@@ -767,7 +773,7 @@ if (part('walk')) {
   walks.push(async () => { // A thumb.
     const { page } = await open(PHONE, 'zh-CN', undefined, { to: 'hall' });
     check('phone: the hint is about fingers', (await page.locator('#tip').innerText()).startsWith('按住'));
-    const cdp = await page.context().newCDPSession(page), touch = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y]) => ({ x, y })) });
+    const cdp = await page.context().newCDPSession(page), touch = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y, id = 0]) => ({ x, y, id })) });
     const a = await me(page);
     await touch('touchStart', [200, 500]); await touch('touchMove', [200, 470]); await touch('touchMove', [200, 440]); await page.waitForTimeout(700);
     const stick = await page.evaluate(() => document.getElementById('stick').classList.contains('on'));
@@ -776,6 +782,18 @@ if (part('walk')) {
     check('phone: a thumb steers', stick && b.z < a.z - 1, JSON.stringify(b));
     await page.waitForTimeout(200);
     check('phone: and lets go', Math.abs((await me(page)).z - b.z) < 0.6);
+    // A tap where nothing is: from the walk in the middle, at a place, and with a second finger on the way.
+    const top = () => page.evaluate(async () => { let up = 0; const from = window.__hall.me.y, a = { ...window.__hall.me }; for (let i = 0; i < 60; i++) { up = Math.max(up, window.__hall.me.y - from); await new Promise(requestAnimationFrame); } return { up, far: Math.hypot(window.__hall.me.x - a.x, window.__hall.me.z - a.z), game: location.hash }; });
+    const bare = (place) => page.evaluate((i) => { const h = window.__hall, all = []; for (let y = 90; y < innerHeight - 150; y += 12) for (let x = 20; x < innerWidth - 20; x += 12) { const u = h.under(x, y); if (u?.bare && (u.place?.id ?? '') === i && document.elementFromPoint(x, y).id === 'ways') all.push([x, y]); } return all[all.length >> 1]; }, place);
+    const taps = async (p) => { const seen = top(); await page.touchscreen.tap(...p); return seen; };
+    await page.evaluate(() => window.__hall.arrive()); await still(page);
+    let t = await taps(await bare('')); check('phone: a tap on the bare floor jumps, and goes nowhere', t.up > 1 && t.far < 0.3, JSON.stringify(t));
+    await page.evaluate(() => window.__hall.stand('hoops')); await at(page, 'hoops'); await still(page);
+    t = await taps(await bare('hoops')); check('phone: and so it does where one can play, without starting the game', t.up > 1 && t.far < 0.3 && !t.game, JSON.stringify(t));
+    await page.evaluate(() => window.__hall.arrive()); await still(page);
+    await touch('touchStart', [200, 500]); await touch('touchMove', [200, 470]); await touch('touchMove', [200, 440]);
+    const seen = top(); await touch('touchStart', [200, 440], [300, 600, 1]); await touch('touchEnd', [300, 600, 1]); t = await seen; await touch('touchEnd');
+    check('phone: whoever walks jumps with another finger, and walks on', t.up > 1 && t.far > 1, JSON.stringify(t));
     await page.evaluate(() => { const h = window.__hall; h.stand('unpack'); h.me.z += 2.4; });
     const p = await point(page, 'hoops');
     await page.touchscreen.tap(...p);

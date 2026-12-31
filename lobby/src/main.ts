@@ -280,7 +280,7 @@ for (const id of ['self', 'wealth']) $(id).onclick = () => { sing('pick'); money
 const pad = new Pad({}, () => true, () => { document.body.classList.toggle('pads', pad.active); hint(); if (over.includes('set')) set.show(); });
 const nudges = new Nudges(pad);
 const KIN: Record<string, () => void> = {
-  lang: () => { show(); void said().then((w) => hall?.say(w)); },
+  lang: () => { show(); set.show(); void said().then((w) => hall?.say(w)); },
   music: () => volumes(prefs.sound, prefs.music), sound: () => { volumes(prefs.sound, prefs.music); sing('pick'); },
   look: () => hall?.tune(tuned()), zoom: () => hall?.tune(tuned()), calm: () => { document.body.classList.toggle('still', prefs.calm); hall?.tune(tuned()); },
   shadows: () => hall?.tune(tuned()), fps: () => { $('fps').hidden = !prefs.fps; }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
@@ -956,6 +956,8 @@ ways.addEventListener('pointerup', (e) => {
   if (!down || !hall || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12 || e.timeStamp - down.t > 450) return;
   const to = hall.under(e.clientX, e.clientY);
   (document.activeElement as HTMLElement | null)?.blur();
+  // A finger has no key to jump with: it taps where nothing is. A mouse has the space bar beside it, and walks there.
+  if (e.pointerType !== 'mouse' && (!to || (to.bare && (!to.place || to.place === hall.here)))) return hall.leap();
   if (!to) return;
   if (to.place && to.place === hall.here) return play(to.at);
   if (to.place) hall.go(...to.place.at, to.place.id); else hall.go(...to.at);
@@ -1009,7 +1011,7 @@ function stroll(dt: number): void {
   const h = hall!, pull = thumbs.pulled, far = pull ? Math.hypot(pull.dx, pull.dy) : 0;
   let x = keys.axis('left', 'right') + pad.left.x + (pad.pull('right') > 0.5 ? 1 : 0) - (pad.pull('left') > 0.5 ? 1 : 0), z = keys.axis('up', 'down') + pad.left.y + (pad.pull('down') > 0.5 ? 1 : 0) - (pad.pull('up') > 0.5 ? 1 : 0);
   if (pull && far > 9) { x += pull.dx / 40; z += pull.dy / 40; }
-  const jump = keys.hit('jump') || pad.pressed(padFor('jump')), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu');
+  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu');
   keys.flush(); pad.flush();
   if (jump) h.leap();
   if (quick > 0) { quick = Math.max(0, quick - dt); if (!quick) boost(); glass(); }
