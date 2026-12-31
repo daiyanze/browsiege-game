@@ -139,6 +139,7 @@ if (only !== 'rules') {
     await page.keyboard.press('v'); await page.waitForTimeout(900);
     await page.mouse.move(600, 300); s = await get(page); await page.mouse.move(700, 300); n = await get(page);
     check('mouse: in depth it turns', n.deep && Math.abs(n.angle - s.angle) > 0.1);
+    s = await get(page); await page.keyboard.press('Shift+ArrowRight'); n = await get(page); check('keys: Shift and an arrow turn by a hair', n.angle - s.angle > 1e-4 && n.angle - s.angle < 0.003, (n.angle - s.angle).toFixed(4));
     await page.keyboard.down('d'); await page.waitForTimeout(400); await page.keyboard.up('d'); await page.keyboard.down('Space'); await page.waitForTimeout(400); await page.keyboard.up('Space');
     await toStep(page, ['roll']); n = await get(page); check('keys: spin and a shot', n.side > 0.2 && n.shots === 2, n.side.toFixed(2));
     await page.keyboard.press('Escape'); const paused = (await get(page)).mode; await page.click('#on');
@@ -221,6 +222,12 @@ if (only !== 'rules') {
     check('touch: a tap points there', Math.abs(n.angle - Math.atan2(to[1] - n.y, to[0] - n.x)) < 0.01);
     await drag(n.white[0], n.white[1], n.white[0] + 40, n.white[1] + 20); s = await get(page);
     check('touch: the white one goes with the finger', Math.abs(s.white[0] - n.white[0] - 40) < 6);
+    {
+      // The two buttons for a hair: a tap is one small step, holding goes on, and the other one goes back.
+      const box = await page.locator('#fine button:last-child').boundingBox(), hand = async (ms) => { const p = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p }); await page.waitForTimeout(ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(80); };
+      const a = (await get(page)).angle; await hand(40); const b = (await get(page)).angle; await hand(1200); const d = (await get(page)).angle; await page.waitForTimeout(300); const e = (await get(page)).angle; await page.tap('#fine button:first-child'); const f = (await get(page)).angle;
+      check('touch: a tap turns by a hair, holding goes on, letting go stops', b - a > 1e-4 && b - a < 0.0015 && d - b > 0.004 && d - b < 0.08 && e === d && e - f > 1e-4 && e - f < 0.0015, [b - a, d - b, e - f].map((v) => v.toFixed(4)).join(' '));
+    }
     await page.tap('#spin'); await page.waitForTimeout(100); const box = await page.locator('#spin').boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8); n = await get(page);
     check('touch: the white one grows and is hit low', box.width > 150 && n.high < -0.4, n.high.toFixed(2));
     await page.touchscreen.tap(200, 400);
@@ -236,6 +243,9 @@ if (only !== 'rules') {
     await pad.press('down'); await page.evaluate(() => document.querySelector('#start').focus()); await pad.press('south'); await page.waitForFunction(() => pool.mode === 'play' && pool.step === 'aim');
     let s = await get(page); await pad.stick(1, 0, false, 10); await pad.stick(0, 0); let n = await get(page);
     check('pad: the left stick turns the aim', Math.abs(n.angle - s.angle) > 0.05);
+    s = await get(page); await pad.press('right'); n = await get(page); await pad.hold('left', true, 60); await pad.hold('left', false); const back = await get(page);
+    check('pad: the cross turns by a hair, and on while it is held', n.angle - s.angle > 1e-4 && n.angle - s.angle < 0.0015 && n.angle - back.angle > 0.002, `${(n.angle - s.angle).toFixed(4)} ${(n.angle - back.angle).toFixed(4)}`);
+    check('pad: the screen says so', await page.evaluate(() => ['#fine button:first-child kbd', '#fine button:last-child kbd', '#power kbd', '#spin kbd', '#views kbd'].every((q) => { const e = document.querySelector(q); return e.offsetWidth && e.textContent; })));
     await pad.hold('l2'); await pad.stick(0, 1, false, 10); await pad.stick(0, 0); await pad.hold('l2', false); s = await get(page);
     check('pad: with L2 it moves the white one', Math.hypot(s.x - n.x, s.y - n.y) > 0.02);
     await pad.stick(0, -1, true, 10); await pad.stick(0, 0, true); await pad.press('north'); n = await get(page);
@@ -248,7 +258,7 @@ if (only !== 'rules') {
   }
   if (part('sizes')) {
     // Every size in every language: what one needs is on the screen, all of it, and nothing stays in Chinese.
-    const html = readFileSync('dist/pool/index.html', 'utf8'), SIZES = [[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [667, 375], [820, 1106], [1106, 750], [1280, 720], [1440, 900]];
+    const html = readFileSync('dist/pool/index.html', 'utf8'), SIZES = [[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [640, 320], [667, 375], [823, 384], [820, 1106], [1106, 750], [1280, 720], [1440, 900]];
     await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].filter((l) => !process.argv[4] || l === process.argv[4]).map(async (lang) => {
       const file = `dist/pool/test-${lang}.html`, cut = new Set();
       writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
@@ -264,13 +274,15 @@ if (only !== 'rules') {
           await see('title', '#title button,#title a,#title h1'); await apart('title', '#top h1,#top a,#top p');
           for (const kind of ['nine', 'eight', 'snooker']) {
             await page.evaluate((kind) => { pool.set.two = kind === 'eight'; pool.set.kind = kind; pool.begin(4); const s = pool.match.s; if (kind === 'eight') { s.groups = ['solid', 'stripe']; s.isBreak = false; } if (kind === 'snooker') Object.assign(s, { stage: 'colour', called: 21, run: 34, isBreak: false }); s.fouls = [1, 2]; s.canPush = kind !== 'snooker'; pool.ready(); }, kind);
-            await see(kind, '#spin,#power,#views,#push,#hand,.player,#hold,#mid,#now,#how'); await apart(kind, '#mid,.player,#hold'); await apart(kind, '#spin,#power,#views,#push,#hand,#how');
+            await see(kind, '#spin,#power,#views,#fine,#push,#hand,.player,#hold,#mid,#now,#how'); await apart(kind, '#mid,.player,#hold'); await apart(kind, '#spin,#power,#views,#fine,#push,#hand,#how'); await apart(kind, '#hud,#foot > *');
+            // The same with a gamepad in the hands.
+            if (touch) { await page.evaluate(() => document.body.classList.add('gamepad')); await see(`${kind} pad`, '#fine button,#views,#push,#hand'); await apart(`${kind} pad`, '#spin,#power,#views,#fine,#push,#hand'); await page.evaluate(() => document.body.classList.remove('gamepad')); }
             await page.evaluate(() => pool.words()); await see(kind, '#news,#news *');
             for (let i = 0; i < 4; i++) { await page.evaluate((i) => pool.words(i), i); await see(`${kind} asks`, '#ask,#ask button'); }
             await page.evaluate(() => { document.querySelector('#ask').hidden = true; });
           }
           await page.evaluate(() => { globalThis.paints = 2; }); await page.waitForFunction(() => !globalThis.paints);
-          for (const l of await page.evaluate(() => { const v = pool.view, t = pool.match.table, bars = ['#hud', '#power', '#views'].map((q) => document.querySelector(q).getBoundingClientRect()), out = []; for (const h of t.holes) { const [x, y] = v.spot(h.x, h.y); if (bars.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${innerWidth} a pocket is hidden`); } return out; })) cut.add(l);
+          for (const l of await page.evaluate(() => { const v = pool.view, t = pool.match.table, bars = ['#hud', '#power', '#views', '#fine'].map((q) => document.querySelector(q).getBoundingClientRect()), out = []; for (const h of t.holes) { const [x, y] = v.spot(h.x, h.y); if (bars.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${innerWidth} a pocket is hidden`); } return out; })) cut.add(l);
           if (process.argv[3]) await page.screenshot({ path: `dist/out/pool-${lang}-${width}-game.png` });
           await page.click('#hold'); await see('pause', '#pause button,#pause a,#pause p');
           await page.click('#on'); await page.evaluate(() => { pool.match.s.winner = 1; pool.finish(); }); await see('done', '#done button,#done a,#story,#result');
@@ -283,7 +295,7 @@ if (only !== 'rules') {
         await c.close();
       }
       rmSync(file);
-      check(`${lang}: all in its language and on the screen, on ten sizes`, !cut.size, [...cut].join(', '));
+      check(`${lang}: all in its language and on the screen, on twelve sizes`, !cut.size, [...cut].join(', '));
     }));
   }
   check('nothing went wrong', !wrong.length, wrong.join(' | '));
