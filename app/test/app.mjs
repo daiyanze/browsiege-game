@@ -1,7 +1,7 @@
 // bun test/app.mjs android|ios [folder for pictures]: the installed app on a running emulator, from the first start to
 // updates that must and must not go on. The app has to be built by test/build.sh, which makes the updates too.
 import { createServer } from 'node:http';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const GAMES = JSON.parse(readFileSync('games.json', 'utf8'));
@@ -112,6 +112,54 @@ const go = async (g) => { await ev(`setTimeout(() => document.getElementById('${
 const FPS = 'let k = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); k++; } return Math.round(k / 2);';
 const HIDDEN = (id) => `document.getElementById('${id}').hidden`;
 
+/** A gamepad that Android has never heard of, made by the system itself, so that its presses take the way of a real one's. */
+async function gamepad() {
+  const it = spawn('adb', ['shell', 'uinput', '-'], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const say = (o) => it.stdin.write(`${JSON.stringify({ id: 1, ...o })}\n`);
+  const stick = (code) => ({ code, info: { value: 0, minimum: -32768, maximum: 32767, fuzz: 0, flat: 0, resolution: 0 } });
+  const cross = (code) => ({ code, info: { value: 0, minimum: -1, maximum: 1, fuzz: 0, flat: 0, resolution: 0 } });
+  // The numbers are Linux's: keys 304 to 318 are the buttons, axes 0 to 5 the sticks, 16 and 17 the cross.
+  say({ command: 'register', name: 'Handheld Controller', vid: 0x7777, pid: 0x0001, bus: 'usb',
+    configuration: [{ type: 100, data: [1, 3] }, { type: 101, data: [304, 305, 307, 308, 310, 311, 312, 313, 314, 315, 316, 317, 318] }, { type: 103, data: [0, 1, 2, 5, 16, 17] }],
+    abs_info: [...[0, 1, 2, 5].map(stick), ...[16, 17].map(cross)] });
+  await sleep(2500);
+  const set = async (type, code, v, ms) => { say({ command: 'inject', events: [type, code, v, 0, 0, 0] }); await sleep(ms); };
+  const press = async (key) => { await set(1, key, 1, 350); await set(1, key, 0, 450); };
+  const PAD = 'return JSON.stringify(nativePads.get().map((p) => ({ id: p.id, axes: p.axes, buttons: p.buttons.map((b) => b.value) })))';
+  const A = 304, B = 305, START = 315, down = async () => { await set(3, 17, 1, 350); await set(3, 17, 0, 450); };
+  await press(A);
+  console.log('the page has', await ev(PAD));
+  const at = () => ev("return document.activeElement.id");
+  let was = await at();
+  check('an unknown gamepad shows where one is in the list', was === 'tide', was);
+  for (let i = 0; i < 3; i++) await down();
+  was = await at();
+  check('its cross goes down the list', was === 'brawl', was);
+  await press(A); await sleep(1500);
+  await until("location.pathname.endsWith('/brawl.html')");
+  await press(A); await sleep(300); await press(A); await sleep(1200);
+  const mode = "return document.body.classList.contains('playing') ? 'play' : ['title', 'pause', 'done'].find((i) => !document.getElementById(i).hidden)";
+  check('it starts a game', (await ev(mode)) === 'play', await ev(mode));
+  await press(START); await sleep(300);
+  check('its menu button pauses', (await ev(mode)) === 'pause', await ev(mode));
+  await press(B); await sleep(300);
+  check('and another goes on', (await ev(mode)) === 'play', await ev(mode));
+  await set(3, 0, 32767, 600);
+  const seen = JSON.parse(await ev(PAD))[0]; await set(3, 0, 0, 200);
+  check('its left stick arrives', seen.axes[0] > 0.9, JSON.stringify(seen));
+  phone.shot('pad-brawl');
+  await ev("setTimeout(() => location.assign('index.html'), 50)"); await sleep(600); await home();
+  // This one is played in a frame of its own.
+  await go('tide');
+  await until("document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick'");
+  await sleep(1000); await press(A); await sleep(300); await press(A); await sleep(900);
+  check('it reaches Popup Tide too', await ev("return document.querySelector('iframe').contentWindow.__browsiege.layer.ui.hot.some((h) => h.key === 'Digit2') || document.querySelector('iframe').contentWindow.__browsiege.debug().tide.phase === 'fight'"));
+  phone.shot('pad-tide');
+  it.stdin.end(); await sleep(1500);
+  check('a gamepad that is gone is gone', (await ev(PAD)) === '[]');
+  it.kill();
+}
+
 try {
   phone.ready();
   let h = await restart();
@@ -169,6 +217,10 @@ try {
   await sleep(2500);
   check('a real tap opens a game from the list', (await ev('return location.pathname')).includes('siege'), await ev('return location.pathname'));
   if ((await ev('return location.pathname')).includes('siege')) { await phone.back(); await home(); }
+
+  // Not sooner: the first pictures of a game can hold up the emulator for longer than Android lets a key wait.
+  if (os === 'android') await gamepad().catch((e) => { check('the gamepad test got to its end', false, e.stack); phone.shot('pad-stuck'); });
+  h = await restart();
 
   await go('tide');
   const T = "const w = document.querySelector('iframe').contentWindow, g = w.__browsiege, u = g.layer.ui;";
