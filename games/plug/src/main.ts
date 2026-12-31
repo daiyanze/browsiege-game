@@ -1,4 +1,7 @@
 // The page around the field: choosing an animal, keys, gamepad and thumbs, the shop, what is said meanwhile, and the end.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:plug';
 import { Keys, Loop, Menu, Pad, Thumbs, ahead, keep, kept } from '../../../shared/engine';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
@@ -13,6 +16,7 @@ import { Renderer, TINT, portrait, type Aiming } from './render';
 import { Sim, idle, inFold, isMob, type Ev, type Input, type Player, type Unit } from './sim';
 import { sound } from './sound';
 import { T, clock } from './words';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 type Mode = 'title' | 'cast' | 'play' | 'shop' | 'paused' | 'done';
@@ -460,5 +464,7 @@ void image(TEAM).then((img) => {
   begin(true); show('title');
   // For the tests, which look at the state and cannot wait for a whole match.
   Object.assign(globalThis, { plug: { party, get live() { return live; }, get sim() { return sim; }, get mode() { return mode; }, get me() { return me(); }, get aiming() { return aiming; }, art, frame, hud, start, end: finish, stop() { loop.stop(); }, sign, CHANGE, PERKS_AT, PULL } });
+  ruled(mod, Sim, RULES);
+  mods({ id: 'plug', samples, mod, party, loop, sound, keys: ['plug'], set: () => ({ plug: { hero, level, played } }) });
   loop.start();
 });

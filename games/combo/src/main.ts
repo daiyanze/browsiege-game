@@ -1,5 +1,8 @@
 // The page around a round: clock, keys, fingers, panels. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:combo';
 import SHEET_URL from 'virtual:team';
 import { Keys, Loop, Menu, Pad, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
 import type { HeroId } from '../../../shared/content/cast';
@@ -15,6 +18,7 @@ import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage');
@@ -505,6 +509,8 @@ img.onload = () => {
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__combo = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame, stop: () => loop.stop(), begin, banner, words: T };
+  ruled(mod, Sim, RULES);
+  mods({ id: 'combo', samples, mod, party, loop, sound, keys: ['combo-hero', 'combo-length', SAVED, ...RUNS.map((n) => `combo-best-${n}`)], set: () => ({ 'combo-hero': hero, 'combo-length': `${run}` }), put: (b) => $('start').after(b) });
   loop.start();
 };
 img.src = SHEET_URL;

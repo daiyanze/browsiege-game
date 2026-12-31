@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "rich",
+  "version": "1.0.0",
+  "name": { "zh": "预算充足", "en": "Big budget", "fr": "Gros budget", "de": "Großes Budget", "pt": "Orçamento cheio" },
+  "about": { "zh": "开局钱和内存翻倍，弹窗也强一截", "en": "Twice the money and memory to begin with, and stronger popups", "fr": "Deux fois plus d’argent et de mémoire au départ, et des pop-ups plus forts", "de": "Doppelt so viel Geld und Speicher am Anfang, und stärkere Popups", "pt": "O dobro de dinheiro e memória no começo, e pop-ups mais fortes" },
+  "strength": 0.85,
+  "income": 40,
+  "rest": 20,
+  "start": { "bytes": 600, "ram": 22, "band": 80, "threads": 3 },
+  "waves": [{ "foe": "popup", "n": 14 }, { "foe": "swarm", "n": 24 }, { "foe": "note", "n": 14 }, { "foe": "robot", "n": 10 }, { "foe": "wheel", "n": 1 }]
+}

@@ -24,7 +24,7 @@ export interface PageOptions {
   /** Under which names the game keeps something. Only these are kept for a mod too. */
   keys: string[];
   /** What the game with a mod begins with, by those names, such as who one plays. Never results. */
-  set?(): Record<string, object>;
+  set?(): Record<string, object | string>;
   sound?: { muted: boolean };
   mute?(): void;
   /** Puts the button into the title. Left out, it goes before the way to the hall. */
@@ -232,11 +232,14 @@ export class ModPage {
     const all = this.results(), had = Object.hasOwn(all, e.key) ? all[e.key] : {}, set = this.o.set?.() ?? {}, store: Record<string, string> = {};
     for (const k of this.o.keys) {
       const first = set[k];
+      // Some games keep plain text.
+      if (typeof first === 'string') { store[k] = had[k] ?? first; continue; }
       let was: unknown;
       try { was = JSON.parse(had[k] ?? 'null'); } catch { /* Broken: starts over. */ }
       if (Array.isArray(first) || Array.isArray(was)) store[k] = JSON.stringify(was ?? first);
       // In the language of the page, whatever it was the last time.
-      else if (first || was) store[k] = JSON.stringify({ ...first, ...(was as object), ...(first && 'lang' in first ? { lang: (first as { lang: string }).lang } : {}) });
+      else if (!first && (was === null || typeof was !== 'object')) { if (had[k] !== undefined) store[k] = had[k]; }
+      else store[k] = JSON.stringify({ ...first, ...(was as object), ...(first && 'lang' in first ? { lang: (first as { lang: string }).lang } : {}) });
     }
     const data: Given = { store, muted: !!this.o.sound?.muted };
     this.frame = new ModFrame(this.holder, { script: `(${gameScript})()`, html: HTML, mods: [e.file], data, title: e.name, onSay: (m) => this.said(m as Said), onProblem: (p) => this.wrong(p) });

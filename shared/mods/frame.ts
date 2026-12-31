@@ -42,12 +42,17 @@ export function modOf<K extends ModKind<any>>(kind: K, apply: (mod: ModOf<K>, sa
   let was = false;
   new MutationObserver(() => { const on = playing(); if (on !== was) say({ do: 'playing', on: (was = on) }); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   door.onTell = (m) => {
+    const w = m as { do?: string; what?: string; got?: unknown } | null;
+    if (w?.do === 'got') { waiting.get(w.what!)?.(w.got); waiting.delete(w.what!); return; }
     if ((m as { do?: string } | null)?.do !== 'pause' || !playing()) return;
     const b = held();
     if (b) b.click(); else dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p' }));
   };
   return mod;
 }
+const waiting = new Map<string, (got: unknown) => void>();
+/** In the frame: asks the page for something that has to be fetched. See `need` in page.ts. */
+export const need = (what: string): Promise<unknown> => new Promise((done) => { waiting.set(what, done); say({ do: 'need', what }); });
 /** Runs something of the mod, see `Rules`. */
 export const callIn = (mod: object | undefined) => (at: string, fn: () => void): void => { if (mod) door!.run(mod, at, fn); };
 

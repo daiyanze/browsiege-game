@@ -15,6 +15,7 @@ const asked = process.argv.slice(2), all = readdirSync('games').filter((id) => e
 /** How a round begins in the frame, where it is not a click on #start. */
 const BEGIN = {
   siege: async (f) => f.click('[data-level=shop]'),
+  plug: async (f) => { await f.click('#start'); await f.click('#leave'); },
 };
 /** On a phone these ask to be turned first. */
 const WIDE = ['closeall'];

@@ -27,8 +27,9 @@ export function ruled<S extends { events: E[]; step(...a: any[]): unknown }, E, 
       all.set(this, (it = { rules: new Rules(mod.on as object, callIn(mod)), game }));
       it.rules.start(game);
     }
-    const said = step.apply(this, a);
-    it.rules.step(it.game, r.hz, this.events, (e) => r.names(e, this) || null);
+    // Some leave what the step before has told, and some their whole list when nothing goes on any more.
+    const was = this.events, n = was.length, said = step.apply(this, a);
+    it.rules.step(it.game, r.hz, this.events, (e) => r.names(e, this) || null, this.events === was ? n : 0);
     return said;
   } as S['step'];
 }

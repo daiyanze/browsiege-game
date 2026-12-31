@@ -22,12 +22,12 @@ export class Rules {
   start(game: unknown): void { this.steps = 0; this.tell('start', game); }
   /**
    * After every step of the rules, before anybody else looks at `events`: what the mod does is added to them. `names` says which of
-   * the mod's rules an event is for, and what else to give to it.
+   * the mod's rules an event is for, and what else to give to it. Those before `from` have been told.
    */
-  step<E>(game: unknown, hz: number, events: readonly E[], names: (e: E) => [string, ...unknown[]] | null | undefined): void {
+  step<E>(game: unknown, hz: number, events: readonly E[], names: (e: E) => [string, ...unknown[]] | null | undefined, from = 0): void {
     if (!this.on) return;
     // A rule may set off itself. At some point that is enough.
-    for (let i = 0; i < events.length && i < 2000; i++) { const n = names(events[i]); if (n) this.tell(n[0], game, ...n.slice(1)); }
+    for (let i = from; i < events.length && i < from + 2000; i++) { const n = names(events[i]); if (n) this.tell(n[0], game, ...n.slice(1)); }
     if (++this.steps % hz === 0) this.tell('second', game, this.steps / hz);
   }
 }

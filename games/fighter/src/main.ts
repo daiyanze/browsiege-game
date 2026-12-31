@@ -1,16 +1,20 @@
 // The page around the ring: picking teams, the hands of one or two players, the bars, practice and the end.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:fighter';
 import { FONT, Loop, Menu, ahead, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, STATS, TEAM, type HeroId } from './data';
 import { Hands, both, eight } from './hands';
 import type { Button, Input } from './pad';
-import { SIDE, Stage, face, here, load, summon } from './render';
+import { SIDE, Stage, face, here, load, picturesOf, summon } from './render';
 import { Sim, idle, type Dummy } from './sim';
 import { T, line, type Device } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -422,6 +426,8 @@ void load().then(() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   setTouch(touch);
   show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'fighter', samples, mod, party, loop, sound, keys: ['fighter'], set: () => ({ fighter: { team: saved[SOLO], level } }), need: picturesOf });
   loop.start();
   // For the test: look inside, turn the clock by hand, and start a bout that is always the same.
   (window as unknown as { fighter: unknown }).fighter = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { loop.steps(dt, () => { if (mode === 'play') tick(); }); draw(loop.between, dt); } };
