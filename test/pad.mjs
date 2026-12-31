@@ -256,7 +256,7 @@ await game('closeall', 'playstation', async (page, pad, { check, hidden, shot })
   check('the menu button starts', (await mode()) === 'play');
   await pad.frames(4);
   check('the first line names the buttons', /Ⓛ.*□.*✕/.test(await page.textContent('#say')), await page.textContent('#say'));
-  const me = () => page.evaluate(() => { const b = closeall.sim.me; return { x: b.x, h: b.h ?? b.z, act: b.act.do, bag: closeall.sim.s.bag.length, moves: closeall.sim.s.moves }; });
+  const me = () => page.evaluate(() => { const b = closeall.sim.me; return { x: b.x, h: b.h ?? b.z, act: b.act.do, bag: closeall.sim.s.bag.length, moves: b.score.moves }; });
   const a = await me(); await pad.stick(1, 0, false, 20); await pad.stick(0, 0); const b = await me();
   check('the stick walks', b.x > a.x + 20, `${(b.x - a.x).toFixed(0)}`);
   await pad.frames(12);
