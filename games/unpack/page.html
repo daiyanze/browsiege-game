@@ -121,6 +121,15 @@ h1{margin:0;font-size:clamp(52px,11vmin,96px);line-height:1;font-weight:900}
 #cast button[aria-pressed=true]{background:#fff}
 #cast canvas{width:100%;display:block;image-rendering:pixelated}
 #who{font-weight:800}
+#animal{display:grid;gap:10px;justify-items:center}
+/* What the engine's Fit makes: less space, then parts that are opened with a button of their own. */
+#start[data-tight]{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#start[data-tight]>p{margin-bottom:0}#start[data-tight] h1{font-size:34px}
+#start[data-tight] #looks button{padding:10px 24px}#start[data-open]{align-content:safe center;gap:14px}
+@media(max-width:900px){.touch #cast{grid-template-columns:repeat(7,1fr);width:min(420px,94vw)}}
+@media(max-height:500px){#start #maps{grid-template-columns:repeat(5,1fr)}.touch #cast{grid-template-columns:repeat(12,1fr);width:min(620px,94vw)}}
+[data-unfold]{padding:5px 14px;background:#24304f;line-height:1.3}[data-unfold] span{color:#9fabc8;font-size:13px}[data-unfold] b{font-size:15px}
+[data-unfolded]:before{font-size:20px;text-align:center}
+[data-fold-close]{padding:0 26px;background:var(--byte);color:var(--ink);font-weight:900}
 #keys{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:center;margin:0;padding:0;list-style:none;font-size:14px;max-width:980px}
 #keys b{color:var(--byte);margin-right:5px}
 #table td,#table th{padding:2px 12px}#table.many{font-size:13px;line-height:1.2}#table.many td,#table.many th{padding:1px 12px}#table td:nth-child(4),#table th:nth-child(4){text-align:left;padding-left:44px}
@@ -225,20 +234,20 @@ html:not([lang^=zh]) #pad [data-b]{font-size:11px;letter-spacing:-.02em}html:not
   <div data-b="score"></div><div data-b="flip" data-t="view"></div><div data-b="pause" id="pause" data-t="stop"></div>
   <div id="slots"><div data-b="slot1"></div><div data-b="slot2"></div><div data-b="slot3"></div><div data-b="slot4"></div><div data-b="drop" data-t="lay"></div></div>
 </div>
-<div id="start" class="panel">
+<div id="start" class="panel" data-fit>
   <h1 data-t="title"></h1>
   <p data-t="intro"></p>
   <p id="marks"><b class="us" data-t="mates"></b> <b class="them" data-t="foes"></b></p>
   <div id="looks"><button data-first data-look="eyes" data-t="eyes"></button><button data-look="above" data-t="above"></button></div>
-  <div id="maps"></div>
-  <div class="set">
+  <div id="maps" data-fold data-once></div>
+  <div class="set" id="rules" data-fold>
     <div id="set-size"><span data-t="size"></span><button data-v="5"></button><button data-v="10"></button><button data-v="16"></button></div>
     <div id="set-level"><span data-t="level"></span><button data-v="easy" data-t="easy"></button><button data-v="normal" data-t="normal"></button><button data-v="hard" data-t="hard"></button></div>
     <div id="set-side"><span data-t="side"></span><button data-v="raid" data-t="raid"></button><button data-v="guard" data-t="guard"></button></div>
     <div id="set-length"><span data-t="length"></span><button data-v="short"></button><button data-v="long"></button></div>
   </div>
-  <div id="cast"></div><div id="who"></div>
-  <ul id="keys"></ul>
+  <div id="animal" data-fold><div id="cast"></div><div id="who"></div></div>
+  <ul id="keys" data-fold></ul>
   <a class="plain hall" data-t="hall" hidden></a>
 </div>
 <div id="broken" class="panel" hidden><h2 data-t="broken"></h2><p data-t="brokenWhy"></p><a class="plain hall" data-t="hall" hidden></a></div>

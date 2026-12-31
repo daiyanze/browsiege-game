@@ -254,12 +254,12 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   await page.screenshot({ path: `dist/out/siege-${name.replace(' ', '-')}-title.png` });
   const cdp = await page.context().newCDPSession(page);
   const send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
-  await send('touchStart', [190, 500]);
-  for (let i = 1; i <= 10; i++) await send('touchMove', [190, 500 - i * 40]);
-  await send('touchEnd');
-  await page.waitForTimeout(500);
-  check(`${name}: a finger scrolls the list of levels`, await page.evaluate(() => __siege.mode !== 'play' && document.getElementById('title').scrollTop > 200));
-  await page.evaluate(() => { document.getElementById('title').scrollTop = 0; });
+  // Upright and on its side, on this phone and on a smaller one, nobody has to scroll to a level.
+  const whole = () => page.evaluate(() => { const t = document.getElementById('title'), all = [...t.querySelectorAll('button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return t.scrollHeight <= t.clientHeight + 1 && all.length >= 11 && all.every((r) => r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && r.height >= 40) ? '' : `${innerWidth}x${innerHeight}: ${t.scrollHeight} of ${t.clientHeight}`; });
+  const was = page.viewportSize(), cut = [await whole()];
+  for (const [width, height] of [[was.height, was.width], [667, 325], [375, 547], [360, 560]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); cut.push(await whole()); }
+  await page.setViewportSize(was); await page.waitForTimeout(100);
+  check(`${name}: all nine levels are there without scrolling, however it is held`, !cut.some(Boolean), cut.filter(Boolean).join(' | '));
   await page.tap('#swap');
   await send('touchStart', [160, 400]);
   for (let i = 1; i <= 10; i++) await send('touchMove', [160, 400 - i * 30]);
