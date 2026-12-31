@@ -6,7 +6,7 @@ import { Room, SUN, type Sign } from './build';
 import { Fx } from './fx';
 import type { Tool } from '../goods';
 import { CELL, dress, extras, type Outfit } from '../wear/dress';
-import { AISLE, ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, spun, survey, type Chair, type Place } from './plan';
+import { free, AISLE, ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, spun, survey, type Chair, type Place } from './plan';
 
 export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string } }
 /** An animal is this high. The camera looks down by 45 degrees, so what stands is drawn that much taller. */
@@ -298,7 +298,7 @@ export class Hall {
   halt(): void { this.path = []; this.goal = null; this.me.moves = false; }
 
   /** What is under a finger: a place, by its sign or its rug, or a spot on the floor. */
-  under(px: number, py: number): { place: Place | null; at: [number, number] } | null {
+  under(px: number, py: number): { place: Place | null; at: [number, number]; bare?: boolean } | null {
     for (const p of PLACES) {
       if (p.turn) continue;
       const y = lift(p.x, p.z), back = p.z - p.d / 2 + 0.4, a = this.stage.spot(p.x - Math.min(2.2, p.w / 2), y + (SIGNS[p.of]?.[0] ?? 4.4), back), b = this.stage.spot(p.x + Math.min(2.2, p.w / 2), y + (p.of in SIGNS ? 0.2 : 0.9), back);
@@ -312,7 +312,7 @@ export class Hall {
       if (Math.abs(lift(x, z) - y) > 0.7) continue;
       if (x < -1 || z < -1 || x > W + 1 || z > D + 1) return null;
       const p = PLACES.find((q) => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2) ?? null;
-      return { place: p, at: [x, z] };
+      return { place: p, at: [x, z], bare: free(x, z) };
     }
     return null;
   }

@@ -160,6 +160,7 @@ bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：�
 bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
+bun test/in-step.mjs      # 牌桌的声音不早于画面，只重画一部分和全部重画一样，要先构建七款牌
 bun test/engine.mjs       # 谁能引用谁，每款游戏的文件齐不齐。引擎自己的检查在它的仓库里
 bun games/city/test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 bun games/city/tools/make-packs.mjs && bun games/city/test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
@@ -228,6 +229,7 @@ dist/           全部构建结果，一款一个文件夹
 - `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`、大厅的地毯 `carpet.ts`。只能引用引擎
   - 卡牌游戏的背景都是大厅的地毯：在 `main.ts` 画东西之前调用一次 `layCarpet()`，牌桌四周、顶栏、按钮栏和各个页面（`.page`）就会变成半透明，透出地毯，不用自己写背景色。图案和颜色只改 `carpet.ts`。测试用 `test/carpet.mjs` 的 `carpetSeen()`
   - 牌桌在手机竖屏下，别人不画坐着的样子，头像和概要排成一行放在桌子上方，桌布占满宽度，自己这边不变（Grant 2026-12-30 定，新的牌桌也照做）。样式在 `plates.css`：页面在自己的样式后面引入，用 `media` 写明哪种屏幕用，`--seats` 是几个人，五个人的下注桌给 `#table` 加 `five`。`seats.ts`、`betting.ts`、`table.ts` 看到 `--plates` 就只画脸。四人桌和三人桌是宽 800 以内的竖屏，“全选”“再开一个”是 700 以内，其他屏幕照旧。测试用 `test/upright.mjs` 的 `uprightWrong()`，俯视和倾斜都查每张牌在不在桌布上。按钮上方的提示一直留着两行的位置（“谁是队友”的外文是三行），提示变长变短桌子都不动；会写在那里的话列在 `test/upright.mjs` 的 `SAID`，加了新的话要补进去，由 `steadyWrong()` 检查放不放得下
+  - 牌桌的声音用 `table-sound.ts` 的 `TableSound`，不直接用引擎的 `Synth`：它等画面出来才响。慢的手机上，出一张牌的画面要晚约十分之一秒，声音先响就像卡住了。`seats.ts`、`betting.ts` 每帧只重画在动的那几个人，`Hand` 的牌一局只做一次；页面改完内容最后才调用 `scene.show()`，不然浏览器要排两遍版。测试是 `bun test/in-step.mjs [代号]`，要先构建那几款
 - `shared/engine/` 只转交引擎。引擎在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)，用法见它的 README，这里用哪一版写在 `package.json`
 - `games/city/src/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
 - `games/city/src/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉。城市和弹窗潮是同一个程序：主循环、操作、声音、存档、粒子、网页地图和墙都用引擎，规则按上一帧的时长走，不是固定步长

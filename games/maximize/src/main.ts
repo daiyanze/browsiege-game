@@ -92,20 +92,16 @@ const nameOfSeat = (p: number) => (p === ME ? T.you : calledAt(p));
 
 /** The last cards laid in this round. */
 const highest = (all: (Said | null)[]) => { const log = game!.s.log; return all.filter((e) => !!e?.cards).sort((a, b) => log.indexOf(b!) - log.indexOf(a!))[0]; };
-/** The cards to beat, large in the middle, with whose they are. */
-function drawPile(top: Said | null | undefined): void {
+/** The cards to beat, large in the middle, with whose they are. Says whose they are, or -1. */
+function drawPile(top: Said | null | undefined): number {
   const s = game!.s, log = s.log, pile = $('pile');
   pile.className = '';
-  if (!top) { pile.replaceChildren(el('p', '', resting ? T.leads(s.ask === ME ? '' : calledAt(s.ask), s.opens) : '')); return; }
+  if (!top) { pile.replaceChildren(el('p', '', resting ? T.leads(s.ask === ME ? '' : calledAt(s.ask), s.opens) : '')); return -1; }
   const e = el('em'), won = !resting && log[log.length - 1].act === 'lead';
   e.append(el('b', '', nameOfSeat(top.seat)), won ? T.takes(top.seat === ME) : called(top.cards!));
   if (top === latest() && !resting && !won) pile.classList.add('new');
-  // They come out of the hand that holds them.
-  const from = scene.home(top.seat), to = scene.middle();
-  pile.style.setProperty('--x', `${Math.round(from.x - to.x)}px`);
-  pile.style.setProperty('--y', `${Math.round(from.y - to.y)}px`);
-  pile.style.setProperty('--turn', ['0deg', '14deg', '0deg', '-14deg'][top.seat]);
   pile.replaceChildren(fan(top.cards!), e);
+  return top.seat;
 }
 /** Beside each seat: a pass, or the cards that somebody has beaten since. */
 function drawDid(e: Said | null, inPile: boolean): HTMLElement {
@@ -136,8 +132,8 @@ function draw(): void {
   $('match').textContent = long ? T.match(round, HOUSE.goal, innerWidth > 800) : T.single;
   drawHand();
   drawActs();
-  scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length })));
-  drawPile(top);
+  const from = drawPile(top);
+  scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length })), from);
 }
 const hand = new Hand($('hand'), { face: (c) => card(c, true), same: (a, b) => rank(a) === rank(b), changed: () => { sound.play('pick'); hint = -1; drawActs(); } });
 document.body.addEventListener('touchstart', () => sound.wake(), { passive: true });

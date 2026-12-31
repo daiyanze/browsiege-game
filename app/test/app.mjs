@@ -30,6 +30,10 @@ const phone = {
     kill: () => run('adb', 'shell', 'am', 'force-stop', ID),
     away: () => run('adb', 'shell', 'input', 'keyevent', '3'),
     back: async () => { run('adb', 'shell', 'input', 'keyevent', '4'); await sleep(600); },
+    wipe: (from, to, y) => {
+      const [w, h] = String(run('adb', 'shell', 'wm', 'size')).match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
+      run('adb', 'shell', 'input', 'swipe', ...[from * w, y * h, to * w, y * h, 200].map((n) => String(Math.round(n))));
+    },
     tap: async (x, y) => {
       const [w, h] = String(run('adb', 'shell', 'wm', 'size')).match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
       run('adb', 'shell', 'input', 'tap', String(Math.round(x * w)), String(Math.round(y * h)));
@@ -239,6 +243,18 @@ try {
   const poolOpen = await opened('pool').catch(() => false);
   check('a real tap opens the game one stands at', poolOpen);
   if (poolOpen) { await phone.back(); await home(); await until('!!window.__hall', 60000); check('and back one is in the hall', await ev("return !document.getElementById('hallway').hidden")); }
+  if (phone.wipe) {
+    // The gift shop: a wipe slides its pages to the side, and nothing in it goes up or down.
+    const TOPS = "[...document.querySelectorAll('#shopList > *')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().top))", AT = "[...document.querySelectorAll('#shop .dots i')].findIndex((e) => e.className === 'at')";
+    await ev("__hall.stand('gifts')"); await until("__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden"); await ev("document.getElementById('play').click()");
+    await until("!document.getElementById('shop').hidden"); await ev("document.querySelector('#aisles > :nth-child(2)').click()"); await sleep(1500);
+    await ev(`const was = new Set(${TOPS}), odd = window.odd = []; window.spy = setInterval(() => { for (const y of ${TOPS}) if (!was.has(y)) odd.push(y); }, 10)`);
+    phone.wipe(0.8, 0.2, 0.45);
+    const turned = await until(`${AT} === 1`, 8000).catch(() => false); await sleep(1000); phone.shot('shop');
+    const odd = await ev('clearInterval(spy); return odd');
+    check('a wipe turns the page of the gift shop, to the side only', turned && !odd.length, JSON.stringify({ turned, odd: odd.slice(0, 5) }));
+    await phone.back(); await until("document.getElementById('shop').hidden");
+  }
   await phone.back(); check('back from the hall goes to the title', await ev("return !document.getElementById('title').hidden"));
 
   // A room opens at this device's own address, and whoever comes to the door with the code is let in.

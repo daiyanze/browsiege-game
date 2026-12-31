@@ -24,7 +24,7 @@ export class Shop {
   private tiles = new Map<string, HTMLButtonElement>();
   private tabs: HTMLButtonElement[];
   constructor(private asks: Asks) {
-    this.pages = new Pages($('shop'), () => (innerHeight < 480 ? { min: 96, max: 150, tall: 0, foot: 92, gap: 6 } : innerWidth < 760 ? { min: 98, max: 150, tall: 0, foot: innerHeight < 640 ? 108 : 132, gap: 8 } : { min: 150, max: 230, tall: 0, foot: 178, gap: 14 }), (byHand) => { if (byHand) { asks.sing('move'); asks.land(this.pages); } });
+    this.pages = new Pages($('shop'), () => (innerHeight < 480 ? { min: 96, max: 150, tall: 0, foot: 92, gap: 6 } : innerWidth < 760 ? { min: 98, max: 150, tall: 0, foot: innerHeight < 700 ? 108 : 132, gap: 8 } : { min: 150, max: 230, tall: 0, foot: 178, gap: 14 }), (byHand) => { if (byHand) { asks.sing('move'); asks.land(this.pages); } });
     this.tabs = AISLES.map((a) => { const b = document.createElement('button'); b.onclick = () => { asks.sing('move'); this.go(a); }; $('aisles').append(b); return b; });
     for (const { id } of [...TOOLS, ...WEARS]) {
       const b = document.createElement('button');
