@@ -28,7 +28,7 @@ for (const { id } of GAMES) {
     await page.waitForFunction(() => document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
     check('tide opens, on the wide level', await page.evaluate(() => document.querySelector('iframe').contentWindow.location.pathname.endsWith('/wide.html')));
   } else {
-    const ready = await page.waitForFunction(() => document.querySelector('button#start:enabled,#start [data-look],[data-level],#games button')?.getClientRects().length, null, { timeout: 15000 }).catch(() => null);
+    const ready = await page.waitForFunction(() => document.querySelector('button#start:enabled:not([hidden]),#start [data-look],[data-level],#games button,#practice')?.getClientRects().length, null, { timeout: 15000 }).catch(() => null);
     check(`${id} opens`, !!ready);
   }
   await page.evaluate(() => location.assign('index.html'));

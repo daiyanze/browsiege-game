@@ -31,7 +31,6 @@ export function listGames() {
  */
 const without = (ids) => ({ name: 'without', setup(b) {
   const some = `(?:${ids.join('|')})`;
-  b.onResolve({ filter: /^\.\/(bays|layout)\.json$/ }, (a) => ({ path: `${a.resolveDir}/${a.path.slice(2, -5)}-app.json` }));
   b.onLoad({ filter: /lobby\/src\/(facts|heroes|hall\/(hall|build))\.ts$/ }, ({ path }) => {
     const contents = readFileSync(path, 'utf8')
       .replace(new RegExp(`^  ${some}(?:\\(k\\)|: \\{ put\\(hero\\)) \\{\\n[\\s\\S]*?^  \\}(?: \\})?,\\n`, 'gm'), '')
@@ -51,10 +50,9 @@ const without = (ids) => ({ name: 'without', setup(b) {
 export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   const all = listGames(), has = app && JSON.parse(readFileSync('app/games.json', 'utf8')).map((g) => g.id);
   const games = app ? all.filter((g) => has.includes(g.id)) : all, out = app || (edit ? 'dist/lobby-edit' : 'dist/lobby');
-  if (app) {
-    const { west, east, north, wall } = JSON.parse(readFileSync('lobby/src/hall/bays-app.json', 'utf8')), there = [west, east, north, wall].flat(2).filter((id) => id && id !== 'wheel');
-    if (there.sort().join() !== has.sort().join()) throw new Error(`lobby/src/hall/bays-app.json has ${there}\napp/games.json has ${has}`);
-  }
+  // The hall is the same everywhere, so every game there has to have its bay, and no bay a game that is not there.
+  const { west, east, north, wall } = JSON.parse(readFileSync('lobby/src/hall/bays.json', 'utf8')), there = [west, east, north, wall].flat(2).filter((id) => id && id !== 'wheel');
+  if (there.sort().join() !== games.map((g) => g.id).sort().join()) throw new Error(`lobby/src/hall/bays.json has ${there}\nthe ${app ? 'app' : 'lobby'} has ${games.map((g) => g.id)}`);
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   mkdirSync(`${out}/games`, { recursive: true });

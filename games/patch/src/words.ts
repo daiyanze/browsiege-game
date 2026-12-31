@@ -1,4 +1,4 @@
-// All words of Patch Day. Each line has the five languages in this order: zh | en | fr | de | pt.
+// All words of Load More. Each line has the five languages in this order: zh | en | fr | de | pt.
 // {0} {1} are filled in; {south} and the like become what is printed on the gamepad.
 import type { BuildId, ExtId, HeroId, KeyId, Res, SkillId, Stat, Town, Trait, UnitId } from './data';
 
@@ -57,7 +57,7 @@ export const BUILD: Record<BuildId, [name: string, does: string]> = {
   u1: ['一级兵升级|Tier 1 upgrade|Amélioration rang 1|Aufwertung Stufe 1|Melhoria nível 1', ''], u2: ['二级兵升级|Tier 2 upgrade|Amélioration rang 2|Aufwertung Stufe 2|Melhoria nível 2', ''], u3: ['三级兵升级|Tier 3 upgrade|Amélioration rang 3|Aufwertung Stufe 3|Melhoria nível 3', ''], u4: ['四级兵升级|Tier 4 upgrade|Amélioration rang 4|Aufwertung Stufe 4|Melhoria nível 4', ''],
 };
 export const T = {
-  title: '补丁日|Patch Day|Jour de patch|Patchday|Dia do patch',
+  title: '加载更多|Load More|Charger plus|Mehr laden|Carregar mais',
   lead: '带着弹窗怪，一格一格走开这张还没加载的网页，占矿、建城、招兵，攻下对面的城。|Lead an army of popups across a page that has not loaded yet. Take mines, build your town, raise troops and capture the other one.|Menez une armée de pop-ups sur une page pas encore chargée. Prenez des mines, bâtissez, recrutez et prenez l’autre ville.|Führe eine Armee aus Pop-ups über eine Seite, die noch nicht geladen ist. Besetze Minen, baue, wirb an und erobere die andere Stadt.|Lidere um exército de pop-ups por uma página que ainda não carregou. Tome minas, construa, recrute e conquiste a outra cidade.',
   start: '开始|Start|Commencer|Start|Começar', resume: '接着玩|Continue|Continuer|Weiterspielen|Continuar', how: '怎么玩|How to play|Comment jouer|So geht’s|Como jogar', pickHero: '选一个英雄|Pick a hero|Choisissez un héros|Wähle einen Helden|Escolha um herói',
   hard: '难度|Difficulty|Difficulté|Schwierigkeit|Dificuldade', hards: '容易,一般,难|Easy,Normal,Hard|Facile,Normal,Difficile|Leicht,Normal,Schwer|Fácil,Normal,Difícil', hardNote: '电脑收入七成,电脑收入和你一样,电脑收入多八成|Computer earns 70%,Computer earns the same,Computer earns 180%|L’ordinateur gagne 70 %,Même revenu,L’ordinateur gagne 180 %|Computer verdient 70 %,Gleiches Einkommen,Computer verdient 180 %|Computador ganha 70%,Mesma renda,Computador ganha 180%',

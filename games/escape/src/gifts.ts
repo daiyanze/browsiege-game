@@ -249,6 +249,8 @@ export function gift(sim: Sim, p: Person): void {
   const trick = p.hero === 'llama' && !p.gift ? TRICKS[(s.tick + p.id * 5) % TRICKS.length] : p.hero;
   const act = GIFTS[trick];
   if (!act || p.gift || (s.tick + p.id) % 4) return;
+  // Nobody asked for these, so they must not end in a hole: they wait until a jump is over.
+  if (p.off && (p.hero === 'shark' || p.hero === 'frog')) return;
   const foes = list().filter((f) => f.d < Math.max(h.range, 300)).sort((a, b) => a.d - b.d);
   // The nearest in sight comes first: that is whom the gifts are aimed at.
   const n = foes.findIndex((f) => f.d < h.range && sim.sees(p, f.z));
