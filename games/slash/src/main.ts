@@ -1,5 +1,9 @@
 // The page around the game: phones, keys, fingers and gamepads as blades, one or two players, and what is said before and after.
 import '../../../shared/content/saving';
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { beside, mods, ruled } from '../../../shared/mods';
+import samples from 'mods:slash';
 import { Loop, Menu, Pad, ahead, keep, kept } from '../../../shared/engine';
 import { LanError, Remotes, qr, type Remote } from '../../../shared/engine/lan';
 import { Party, type Deal, type Race } from '../../../shared/online';
@@ -7,6 +11,7 @@ import { Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { HEALTH, HZ, LEVELS, TO, type Level, type Way } from './data';
+import { RULES } from './mods';
 import { online } from './online';
 import { CAN, about, link, phone, reason, type Word } from './pair';
 import { LOOKS, View, type Look } from './render';
@@ -21,6 +26,7 @@ let mode: Mode = 'title', look: Look = 'light', level: Level = 'normal', players
 let sims: Sim[] = [];
 let view: View, endIn = 0, dirty = true;
 const pay = new Pay();
+let folds: ReturnType<typeof fitted> | null = null;
 const last = kept('slash');
 if (LEVELS.includes(last.level as Level)) level = last.level as Level;
 if (last.players === 2) players = 2;
@@ -52,7 +58,7 @@ const pad = new Pad({}, () => mode === 'play', (lost) => {
   pad.caps();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'paused') go(); else if (mode !== 'title') show('title'); });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back() || folds?.close()) return; if (mode === 'paused') go(); else if (mode !== 'title') show('title'); });
 const flicked = { left: false, right: false };
 function padCuts(): void {
   const side = free(1);
@@ -338,6 +344,9 @@ else void readCaps().then(() => {
   $('phone-in').hidden = !CAN;
   for (const [id, fn] of [['start', start], ['again', start], ['on', go], ['pause', () => pause()], ['phone-in', () => void openDoor()], ['phone-ok', () => show('title')], ['other', () => { for (const r of [...all()]) remotes!.remove(r); }], ['look', () => { setLook(look === 'dark' ? 'light' : 'dark'); store(); }], ['sound', () => mute()]] as const) $(id).addEventListener('click', () => { sound.wake(); fn(); });
   for (const id of ['back', 'leave']) $(id).addEventListener('click', () => { away(); show('title'); });
+  ruled(mod, Sim, RULES);
+  mods({ id: 'slash', samples, mod, party, loop, sound, keys: ['slash'], set: () => ({ slash: { level, players, look } }), put: beside('#start') });
+  folds = fitted('title', { looks: 'look' });
   setTouch(touch);
   addEventListener('resize', () => { view.fit(); dirty = true; });
   addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });

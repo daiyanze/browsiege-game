@@ -29,12 +29,16 @@ export const RULES: Record<Level, Rules> = {
 export const WAVES = [14, 18, 20, 22, 24];
 /** Beats without anything between two waves, for the arm. */
 export const BREAK = 4;
-export const HEALTH = 100;
+export let HEALTH = 100;
 /** Every so many cuts in a row there is some health, and the score counts once more, up to so many times. */
-export const ROW = 10, HEAL = 6, MOST = 4;
+export let ROW = 10, HEAL = 6, MOST = 4;
 export const POINTS = { good: 50, perfect: 100, letter: 100, gift: 200, shield: 100 };
 /** With this share of its flight left, one that turns has turned, and one that loads shows its arrow. */
-export const SHOWN = 0.45;
+export let SHOWN = 0.45;
+/** How likely each of these is where it may come. `more` times as many of them fit into a wave. */
+export const OFTEN = { letter: 0.55, thick: 0.2, turn: 0.3, load: 0.35, more: 1 };
+/** For mods. */
+export function tune(m: { health?: number; row?: number; heal?: number; most?: number; shown?: number }): void { HEALTH = m.health ?? HEALTH; ROW = m.row ?? ROW; HEAL = m.heal ?? HEAL; MOST = m.most ?? MOST; SHOWN = m.shown ?? SHOWN; }
 /** A banner counts as missed only so much later, because a swing takes a while from the phone to here. */
 export const LATE = 9;
 /** A cut may lean this far to the side of the arrow: the cosine of 60 degrees. */

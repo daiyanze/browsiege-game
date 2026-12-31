@@ -1,6 +1,6 @@
 // The rules: banners fly in on the beat, and each wants a cut the way its arrow points when it arrives. No page in here.
 import { Rng } from '../../../shared/engine';
-import { AGAINST, BREAK, HEAL, HEALTH, HZ, LATE, LEAN, MOST, POINTS, ROW, RULES, SHOWN, TEXTS, TO, WAVES, WAYS, type Level, type Rules, type Way } from './data';
+import { AGAINST, BREAK, HEAL, HEALTH, HZ, LATE, LEAN, MOST, OFTEN, POINTS, ROW, RULES, SHOWN, TEXTS, TO, WAVES, WAYS, type Level, type Rules, type Way } from './data';
 
 /** 'ad' wants one cut, 'thick' two. A 'turn' points the other way at first, a 'load' shows no arrow at first.
  *  A 'letter' is from a friend and wants none. A 'gift' may be cut any way, and so may a 'shield', which makes up for the next mistake. The 'boss' covers the page. */
@@ -63,12 +63,12 @@ export function chart(seed: number, level: Level): Chart {
       // The second cut of a thick one is no rest.
       if (quiet > 0) { quiet--; if (!second) rest(); second = false; continue; }
       // A letter has a beat to itself on both sides, so that no swing on its way back can hit it.
-      if (wave >= 1 && letters < wave && rested && i > 1 && left > 2 && roll < 0.55) { add('letter', 0, [WAYS[rng.int(4)]], wave); letters++; quiet = 1; was = null; continue; }
-      if (wave >= 2 && thick < wave + 1 && left > 2 && roll < 0.2) { const w = next(all); add('thick', beat, [w, AGAINST[w]], wave); thick++; quiet = 1; second = true; continue; }
+      if (wave >= 1 && letters < wave * OFTEN.more && rested && i > 1 && left > 2 && roll < OFTEN.letter) { add('letter', 0, [WAYS[rng.int(4)]], wave); letters++; quiet = 1; was = null; continue; }
+      if (wave >= 2 && thick < (wave + 1) * OFTEN.more && left > 2 && roll < OFTEN.thick) { const w = next(all); add('thick', beat, [w, AGAINST[w]], wave); thick++; quiet = 1; second = true; continue; }
       if (!gift && i > long / 2) { add('gift', 0, [WAYS[rng.int(4)]], wave); gift = true; continue; }
       if (!shield && i > long / 4) { add('shield', 0, [WAYS[rng.int(4)]], wave); shield = true; continue; }
       if (i > 2 && roll > (wave < 2 ? 0.78 : 0.86)) { rest(); continue; }
-      const trick = rng.next(), kind = wave >= 2 && turns < wave && trick < 0.3 ? 'turn' : wave >= 3 && loads < wave && trick > 0.65 ? 'load' : 'ad';
+      const trick = rng.next(), kind = wave >= 2 && turns < wave * OFTEN.more && trick < OFTEN.turn ? 'turn' : wave >= 3 && loads < wave * OFTEN.more && trick >= 1 - OFTEN.load ? 'load' : 'ad';
       if (kind === 'turn') turns++; else if (kind === 'load') loads++;
       add(kind, 0, [next(all)], wave);
     }

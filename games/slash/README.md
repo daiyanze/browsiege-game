@@ -14,11 +14,19 @@
 - 一挥到电脑收到要五十到七十毫秒。规则按挥的那一刻算（`Cut` 的 `ago`），所以横幅过了时间还要再等 `LATE` 步才算漏。
 - 收回手臂不该算错：不会连着两次要同一个方向，下一个多半是反方向；信的前后各空一拍；离得还早时往反方向动不算切反。
 
+## Mod
+
+开始页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 能改的数值在 `src/mods.ts` 的 `KIND`：血量、连切、三种难度的快慢和判定、每波多长、各种横幅出现得多不多、得分。样例 `dizzy.json`（晕头转向）只改数值，`steady.js`（刀刀要准）写了规则。
+- 规则有 `start`、`second`、`cut`、`hurt`、`blocked`、`kept`、`row`、`wave`、`boss`，能加减分数和血量、给或拿走拦截器，能读快到的横幅。
+- 开着 Mod 时不能用手机当刀，因为隔离的框连不到手机。键盘、触屏、手柄都可以。
+
 ## 代码
 
 - `src/data.ts` 是全部数值，`sim.ts` 是规则和出横幅的顺序，`bot.ts` 是代打，`art.ts` 画横幅，`render.ts` 画画面，`pair.ts` 是手机那一页，`main.ts` 是电脑这一页。规则每步 1/60 秒，横幅只由种子决定，状态 `s` 是纯数据，能用 `Sim.from` 接着跑。
 - 调平衡：`bun games/slash/tools/balance.mjs [局数]`。代打的早晚误差是估的，等真人用手机打过再对。
-- 测试：`bun games/slash/test.mjs`，加 `rules`、`keys`、`touch`、`pad`、`phone` 或 `words` 只跑一部分。`phone` 用两个标签页和造出来的传感器，不是真手机。
+- 测试：`bun games/slash/test.mjs`，加 `rules`、`mods`、`keys`、`touch`、`pad`、`phone` 或 `words` 只跑一部分。`phone` 用两个标签页和造出来的传感器，不是真手机。
 - 还没有放进大厅和 App。
 - 画面不要带某一个国家的特色：不用红包和金红配色，广告上只写各国网站都有的 `FREE!`、`-90%` 这类短词，见 `art.ts` 的 `ADS`。
 - 背景有浅色和深色，在开始页和暂停页换，会记住。颜色都在 `render.ts` 的 `LOOKS` 和 `page.html` 的 `body.dark`，加颜色时两处都要给。

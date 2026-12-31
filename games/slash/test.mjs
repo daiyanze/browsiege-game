@@ -1,5 +1,5 @@
 // Cutting banners: the rules on their own, then the page with keys and mouse, on an emulated phone, with a gamepad and with
-// phones as blades. Needs `bun build.mjs --slash` first. `rules`, `keys`, `touch`, `pad`, `phone` or `words` runs one part.
+// phones as blades. Needs `bun build.mjs --slash` first. `rules`, `mods`, `keys`, `touch`, `pad`, `phone` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -83,8 +83,18 @@ if (part('rules')) {
   }
 }
 
+if (part('mods')) {
+  // Numbers are changed for good, so this is a copy of its own.
+  const res = await build({ stdin: { contents: "export * from './games/slash/src/sim';export * from './games/slash/src/mods';export { HEALTH, WAVES } from './games/slash/src/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { chart, apply, KIND, RULES, Sim, ...now } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const tricky = () => { let n = 0; for (let s = 1; s < 40; s++) n += chart(s, 'normal').notes.filter((q) => ['turn', 'load'].includes(q.kind)).length; return n; }, was = tricky(), m = { ...JSON.parse(readFileSync('games/slash/mods/dizzy.json', 'utf8')), health: 40, waves: [4, 4, 30, 30, 30] };
+  check('mods: these numbers may be changed', !KIND.check(m).length && KIND.check({ ...m, health: 0 }).length === 1 && KIND.check({ ...m, waves: [4] }).length === 1);
+  apply(m); check('mods: and the game goes by them', tricky() > was * 2 && now.WAVES[2] === 30 && new Sim(1).s.hp === 40 && chart(1, 'normal').waves.length === 6, `${was} ${tricky()}`);
+  const sim = new Sim(1), game = RULES.game(sim); game.heal(-15); game.points(70); game.guard(); const a = [game.health, game.score, game.shield].join(); game.heal(999); game.points(NaN); check('mods: rules read and change a round, within limits', a === '25,70,true' && game.health === 40 && game.score === 70 && Array.isArray(game.banners), a);
+}
+
 const file = pathToFileURL(resolve('dist/slash/index.html')).href;
-const browser = only === 'rules' ? null : await chromium.launch();
+const browser = only === 'rules' || only === 'mods' ? null : await chromium.launch();
 const open = async (opts, url = file, kind) => {
   const page = await (await browser.newContext(opts)).newPage(), errors = [], pad = kind ? await plug(page, kind) : null;
   page.on('pageerror', (e) => errors.push(e.message));

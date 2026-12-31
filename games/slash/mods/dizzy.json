@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "dizzy",
+  "version": "1.0.0",
+  "name": { "zh": "晕头转向", "en": "Dizzy", "fr": "Le tournis", "de": "Drehwurm", "pt": "Tontura" },
+  "about": { "zh": "会掉头和要加载的横幅多得多，来得慢一点", "en": "Many more banners that turn or load, a little slower", "fr": "Bien plus de bannières qui tournent ou chargent, un peu plus lentes", "de": "Viel mehr Banner, die drehen oder laden, etwas langsamer", "pt": "Muito mais banners que viram ou carregam, um pouco mais lentos" },
+  "often": { "turn": 0.5, "load": 0.4, "more": 10 },
+  "levels": { "easy": { "beat": [70, 58] }, "normal": { "beat": [58, 46] }, "hard": { "beat": [46, 36] } }
+}
