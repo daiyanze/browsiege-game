@@ -5,6 +5,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Haptics } from '@capacitor/haptics';
 import { ScreenOrientation, type OrientationLockType } from '@capacitor/screen-orientation';
+import { lanHere } from './lan';
 import './pads';
 import { LANGS, type Lang } from './lang';
 import { restore, startSaving } from './saves';
@@ -13,7 +14,7 @@ import { VERSION, change, failures, look, started } from './update';
 /** The games that only work, or work far better, one way round. Not every phone turns by itself, so the app turns them. */
 declare const WAYS: Record<string, OrientationLockType>;
 interface Lobby { lobbyApp?: { game(id: string): void; quit(): void }; lobbyStep?: () => boolean; appBack?: () => void }
-declare global { interface Window { lobbyPause?: () => void } }
+declare global { interface Window { lobbyPause?: () => void; lobbyWires?: import('../../shared/online/wires').Wires } }
 const page = window as Window & Lobby, root = document.documentElement;
 const native = Capacitor.isNativePlatform(), quiet = () => {};
 
@@ -69,6 +70,8 @@ void (async () => {
   try { language(); } catch { /* Then in that of the phone. */ }
   await failures().catch(() => {});
   await change().catch(() => {});
+  // Without it the lobby is for one.
+  window.lobbyWires ??= lanHere();
   await script('lobby.js');
   // Not the hall itself, which may take a slow phone longer than an update has time to prove itself.
   if (!page.lobbyStep) throw new Error('the lobby has not started');

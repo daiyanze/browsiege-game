@@ -98,6 +98,10 @@ export class Sim {
     };
   }
 
+  /** All there is to go on from, chance too. */
+  keep(): State { return { ...this.s, rng: this.rng.state }; }
+  take(s: State): void { this.s = s; this.rng.state = s.rng; }
+
   // ---- what players do ------------------------------------------------------------------------------
   /** Who takes up the place (x, y), counted in cells from the corner of the yard. */
   petAt(p: number, x: number, y: number): Pet | undefined { return this.s.players[p].pets.find((q) => x >= q.x && y >= q.y && x < q.x + 1 && y < q.y + 1); }

@@ -11,6 +11,8 @@ import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input } from 
 import { sound } from './sound';
 import { T } from './words';
 import { scored } from '../../../shared/content/scores';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Pick } from './online';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $<HTMLCanvasElement>('stage');
@@ -20,6 +22,13 @@ let art: Renderer;
 let sim: Sim;
 let mode: 'title' | 'pick' | 'play' | 'pause' | 'done' = 'title';
 let touch = coarse;
+/** Which of the twelve the player is: the first, but for a round with friends. */
+let who = 0;
+/** Friends at this table, when a lobby is around the page, and the round with them. */
+const party = Party.here<Pick, null>({ game: online, begin: together, back: () => { over(); mode = 'title'; show('title'); if (sim.s.people.some((p) => p.live)) { sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); } } });
+let live: Live<Sim, Input> | null = null;
+/** With friends the round goes on while one looks at the pause page. */
+const still = () => mode === 'pause' && !(live && !party!.alone);
 /** Seconds until the next pulse under a hold. */
 let pulse = 0;
 let endIn = 0;
@@ -32,7 +41,7 @@ let hero: HeroId = 'badger';
 /** Bytes saved up. What is spent before a round only counts once the door opens, so leaving before that costs nothing. */
 let purse = coins();
 const save = () => {
-  const now = sim.s.people[0].bytes, more = now - purse;
+  const now = sim.s.people[who].bytes, more = now - purse;
   // Only the difference: another tab may have changed the purse meanwhile. It never goes below nothing.
   if (more > 0) earn(more); else if (more < 0) spend(Math.min(-more, coins()));
   purse = now;
@@ -117,8 +126,8 @@ stage.addEventListener('pointerdown', (e) => {
 });
 addEventListener('pointerup', (e) => { if (e.button === 2) mouse.right = false; else mouse.left = false; });
 const letGo = () => { keys.clear(); pad.clear(); mouse.left = mouse.right = false; using = false; thumbs.clear(); };
-addEventListener('blur', () => { letGo(); if (mode === 'play') pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+addEventListener('blur', () => { letGo(); if (mode === 'play' && !live) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
 
 // ---- fingers -------------------------------------------------------------------------
 /** How far the stick goes. */
@@ -135,7 +144,8 @@ $('use').addEventListener('mousedown', () => (using = true));
 addEventListener('mouseup', () => (using = false));
 
 // ---- a gamepad ------------------------------------------------------------------------
-const menu = new Menu(pad, () => (mode === 'play' ? (shopping ? $('shop') : null) : $(mode === 'pick' ? 'cast' : mode === 'pause' ? 'paused' : mode)), () => {
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? (shopping ? $('shop') : null) : $(mode === 'pick' ? 'cast' : mode === 'pause' ? 'paused' : mode)), () => {
+  if (party?.back()) return;
   if (mode === 'play') shop(false); else if (mode === 'pause') resume(); else if (mode === 'pick') leavePick();
 });
 /** Where the right stick last pointed, for the view from above. */
@@ -156,7 +166,7 @@ function help(me: Sim['s']['people'][0], aim: number, within: number): number {
 function command(dt: number): void {
   pad.read();
   if (!pad.active) return;
-  if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : mode === 'pick' ? start() : undefined;
+  if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : mode === 'pick' && !party?.sheet ? start() : undefined;
   if (mode === 'play' && sim.s.prep) {
     if (pad.pressed('north')) return shop(!shopping);
     if (pad.pressed('view')) return ready();
@@ -167,7 +177,7 @@ function command(dt: number): void {
 }
 
 function read(): Input {
-  const me = sim.s.people[0];
+  const me = sim.s.people[who];
   if (shopping) {
     Object.assign(input, idle(), { aim: me.aim, buy: want, ready: done });
     want = null;
@@ -273,26 +283,26 @@ function hear(events: GameEvent[]): void {
   const at = art.cam;
   const near = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - at.x, y - at.y) / 760);
   for (const e of events) {
-    if (e.t === 'shot') sound.play(e.gun, near(e.x, e.y) * (e.id === 0 ? 1 : 0.4));
+    if (e.t === 'shot') sound.play(e.gun, near(e.x, e.y) * (e.id === who ? 1 : 0.4));
     else if (e.t === 'hit' || e.t === 'pop' || e.t === 'floor') sound.play(e.t, near(e.x, e.y));
     else if (e.t === 'gift' || e.t === 'dart') {
       // Those that go off all the time would be nothing but noise.
-      if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'gift-dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === 0 ? 1 : 0.4));
-    } else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === 0 ? 1 : e.t === 'reload' || e.t === 'pick' || e.t === 'buy' ? 0 : e.t === 'jump' || e.t === 'land' ? 0.3 : 0.7));
-    if (mode !== 'play') continue;
+      if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'gift-dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === who ? 1 : 0.4));
+    } else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === who ? 1 : e.t === 'reload' || e.t === 'pick' || e.t === 'buy' ? 0 : e.t === 'jump' || e.t === 'land' ? 0.3 : 0.7));
+    if (mode !== 'play' && !(live && mode === 'pause')) continue;
     const s = sim.s;
-    if (e.t === 'jump' && e.id === 0) jumps = true;
-    else if (e.t === 'byte' && e.id === 0) save();
-    else if (e.t === 'buy' && e.id === 0) shelves();
+    if (e.t === 'jump' && e.id === who) jumps = true;
+    else if (e.t === 'byte' && e.id === who) save();
+    else if (e.t === 'buy' && e.id === who) shelves();
     else if (e.t === 'go') { save(); shop(false); sound.play('open'); banner(T.go, T.goSub(FUSE), '', 4.5); }
     else if (e.t === 'turned') {
       const p = s.people[e.id];
       sound.play('turned', Math.max(0.35, near(p.x, p.y)));
-      const who = T.names[p.id];
-      if (e.how === 'first') { feed(T.fed.first, [who, 'z']); banner(T.first(who), T.firstSub, 'bad'); }
-      else if (e.how === 'crash') feed(T.fed.crash, [who, 'z']);
-      else feed(T.fed.bite, [e.by < 0 ? T.popup : T.names[e.by], 'z'], [who, 'h']);
-      if (p.id === 0) {
+      const name = art.called(p.id);
+      if (e.how === 'first') { feed(T.fed.first, [name, 'z']); banner(T.first(name), T.firstSub, 'bad'); }
+      else if (e.how === 'crash') feed(T.fed.crash, [name, 'z']);
+      else feed(T.fed.bite, [e.by < 0 ? T.popup : art.called(e.by), 'z'], [name, 'h']);
+      if (p.id === who) {
         turnedAt = [s.stage + 1, e.how === 'crash'];
         banner(T.youTurned, pad.active ? pad.fill(T.padTurned) : touch ? T.youTurnedTouch : T.youTurnedKeys, 'bad', 4);
         navigator.vibrate?.(200);
@@ -300,7 +310,7 @@ function hear(events: GameEvent[]): void {
     } else if (e.t === 'hold') { sound.play('hold'); banner(T.holds[e.stage][0], T.holds[e.stage][1]); }
     else if (e.t === 'open') { sound.play('open'); banner(T.opened[e.stage], T.hurry, 'good'); }
     else if (e.t === 'board') { sound.play('open'); banner(T.board, T.boardSub(BOARDING), 'good', 4); }
-    else if (e.t === 'pick' && e.id === 0 && e.what) {
+    else if (e.t === 'pick' && e.id === who && e.what) {
       feed(T.fed.got, [isItem(e.what) ? T.items[e.what as 'wall'] : T.guns[e.what as 'smg'], 'y']);
     } else if (e.t === 'over') { sound.play('click'); endIn = 1.4; }
   }
@@ -309,7 +319,7 @@ function hear(events: GameEvent[]): void {
 let drawnItem = '';
 function hud(): void {
   const s = sim.s;
-  const me = s.people[0];
+  const me = s.people[who];
   const humans = sim.humans().length;
   text('count', T.alive(humans));
   art.strip(sim, $<HTMLCanvasElement>('strip'));
@@ -400,7 +410,7 @@ function look(k: Goods): void {
   shelves();
 }
 function shelves(): void {
-  const me = sim.s.people[0];
+  const me = sim.s.people[who];
   if (!$('shelves').children.length) for (const k of SHELVES) {
     const b = document.createElement('button');
     const c = document.createElement('canvas');
@@ -499,7 +509,22 @@ function start(): void {
   keepText('exit404-hero', hero);
   keepText('exit404-view', view);
   sound.wake();
+  if (party) { over(); return party.ready({ hero, purse: coins() }, null); }
   sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: (purse = coins()) });
+  fresh();
+}
+/** Whatever round there was with friends is over for this player. */
+function over(): void { live = null; party?.done(); art.me = who = 0; art.names.clear(); }
+/** A round with friends begins on every device at once. */
+function together(deal: Deal<Pick, null>): void {
+  live = party!.playLive(online, () => (mode === 'play' ? read() : idle()), (events) => { sim.events = events; happened(); });
+  ({ sim, mine: who } = live);
+  art.me = who;
+  art.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  purse = deal.who.find((w) => w.id === party!.table.me)!.pick.purse;
+  fresh();
+}
+function fresh(): void {
   art.reset(sim);
   enter();
   Object.assign(input, idle());
@@ -544,11 +569,13 @@ function record(won: boolean): string {
   return T.record(n.plays, n.wins);
 }
 function finish(): void {
-  scored({ g: 'escape', r: sim.s.people[0].escaped ? 'won' : 'lost', ...(sim.s.people[0].escaped ? {} : { u: 'level' as const, n: [sim.s.stage + 1] }), s: (sim.s.tick - sim.s.began) / HZ, h: hero });
+  live = null;
+  party?.done();
+  scored({ g: 'escape', r: sim.s.people[who].escaped ? 'won' : 'lost', ...(sim.s.people[who].escaped ? {} : { u: 'level' as const, n: [sim.s.stage + 1] }), s: (sim.s.tick - sim.s.began) / HZ, h: hero });
   mode = 'done';
   document.exitPointerLock?.();
   const s = sim.s;
-  const me = s.people[0];
+  const me = s.people[who];
   const won = me.escaped;
   sound.play(won ? 'win' : 'lose');
   $('done').className = `panel ${won ? 'won' : s.escaped ? 'some' : 'lost'}`;
@@ -565,7 +592,7 @@ function finish(): void {
     const li = document.createElement('li');
     li.className = p.escaped ? 'out' : 'z';
     const name = document.createElement('b');
-    name.textContent = T.names[p.id];
+    name.textContent = art.called(p.id);
     const what = document.createElement('span');
     what.textContent = p.escaped ? T.out(p.kills) : p.human ? T.missed : T.zombie(p.bites);
     li.append(name, what);
@@ -580,28 +607,32 @@ function finish(): void {
 // ---- the clock ----------------------------------------------------------------------------------
 const drift = { x: 600, y: 6200 };
 const loop = new Loop((dt) => { command(dt); tickFrame(dt); }, HZ);
+/** After every step, of this device or of the one that runs the round. */
+function happened(): void { art.take(sim, sim.events); hear(sim.events); }
 function tickFrame(dt: number): void {
-  if (mode !== 'pause') {
+  let between = loop.between;
+  if (!still()) {
     // Once for each picture, however many steps it takes.
     const [dx, dy] = thumbs.turned();
     if (inside() && mode === 'play') deep!.turn(dx * 0.0075, dy * 0.005);
     loop.steps(dt, () => {
-      sim.step(mode === 'play' ? { 0: read() } : {});
+      if (live) live.step();
+      else sim.step(mode === 'play' ? { 0: read() } : {});
       keys.flush();
       pad.flush();
-      art.take(sim, sim.events);
-      hear(sim.events);
+      if (!live) happened();
     });
-    if (mode === 'play' && sim.s.phase === 'over' && (endIn -= dt) <= 0) finish();
+    between = live ? live.see(loop.between) : loop.between;
+    if ((mode === 'play' || live) && sim.s.phase === 'over' && (endIn -= dt) <= 0) finish();
     pulse -= dt;
     // Faster towards the end of a hold.
     if (mode === 'play' && sim.s.phase === 'hold' && pulse <= 0 && !sound.muted) { pulse = 0.62 - 0.26 * sim.s.done; sound.play('beat'); }
     // Behind the title the bots play by themselves, round after round.
-    if ((mode === 'title' || mode === 'pick') && sim.s.phase === 'over') { sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
+    if ((mode === 'title' || mode === 'pick') && sim.s.phase === 'over') { over(); sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
   }
   if (inside() && (mode === 'play' || mode === 'pause')) {
-    deep!.draw(sim, mode === 'pause' ? 0 : dt, loop.between);
+    deep!.draw(sim, still() ? 0 : dt, between);
     if (mode === 'play') hud();
     return;
   }
@@ -615,7 +646,7 @@ function tickFrame(dt: number): void {
   let look: [number, number] = [0, touch ? -20 : 0];
   if (mode === 'play' && pad.active) look = [pad.right.x * 70, pad.right.y * 70];
   else if (mode === 'play' && !touch) look = [(mouse.x - art.w / 2) / art.k * 0.14, (mouse.y - art.h / 2) / art.k * 0.14];
-  art.draw(sim, mode === 'pause' ? 0 : dt, loop.between, focus, look);
+  art.draw(sim, still() ? 0 : dt, between, focus, look);
   if (mode === 'play') hud();
 }
 
@@ -660,6 +691,7 @@ img.onload = () => {
   for (const b of Array.from(document.querySelectorAll<HTMLElement>('#views button'))) b.addEventListener('click', () => setView(b.dataset.view as View));
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__escape = {
+    party, get live() { return live; }, get me() { return who; },
     get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, tick: tickFrame, get view() { return view; }, get shopping() { return shopping; },
   };
   loop.start();

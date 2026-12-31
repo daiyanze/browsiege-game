@@ -16,6 +16,7 @@ import { Tide, TideHost } from './tide/tide';
 import { Rules, makeRules } from './tide/rules';
 import { PLAYER_ART } from './generated/player-art';
 import { PlayerArt, saveHero, watchArt, watchHero } from './pack';
+import type { Rally } from './rally';
 import { HERO_IDS, Wardrobe } from './wardrobe';
 import type { HeroId } from './tide/data';
 import { heroArt } from './tide/heroes';
@@ -69,6 +70,8 @@ export interface OwnPage {
   /** Coins were earned, for a page that cannot keep them itself. */
   earn?(n: number): void;
   modFailed(text: string): void;
+  /** Friends, where a lobby is around the page. `hush` shuts and opens the ears of the game. */
+  rally?(hush: (on: boolean) => void, news: () => void): Rally | null;
 }
 
 export class Game implements Host, View, TideHost, HandHost {
@@ -149,6 +152,7 @@ export class Game implements Host, View, TideHost, HandHost {
     this.toHall = own?.toHall || null;
     this.hud = new Hud(this.touch);
     this.input = new Input(this.touch ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
+    this.rally = own?.rally?.((on) => { if (on) this.input.detach(); else this.input.attach(); }, () => this.layer?.rallied()) ?? null;
     // Before the input is attached, which lets nobody after it hear of the keys.
     this.hand = new Hand(this);
     this.renderer.sprites.wear(art);
@@ -166,7 +170,8 @@ export class Game implements Host, View, TideHost, HandHost {
     return this.npcs.filter((n) => !n.dead && n.kind !== 'visitor' && n.kind !== 'bot');
   }
   choice(): Choice | null {
-    const d = this.dialogState;
+    const d = this.dialogState, sheet = this.rally?.sheet;
+    if (sheet) { const els = [...sheet.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.disabled && b.offsetParent); return { id: 'party', els, first: els.find((b) => b.matches('.go')) ?? els[0], grid: false, shop: false, menu: true }; }
     if (!d) return this.layer?.choice() ?? null;
     const els = this.hud.options();
     return { id: 'dialog ' + d.spec.title, els: d.spec.extra && this.layer ? [...els, ...this.layer.gearSpots()] : els, first: els[0], grid: 'ArrowLeft' in d.keys, shop: false, menu: true };
@@ -207,6 +212,7 @@ export class Game implements Host, View, TideHost, HandHost {
 
   // ---- lifecycle ------------------------------------------------------------
 
+  readonly rally: Rally | null;
   readonly solo: boolean;
   readonly touch: boolean;
   readonly rules: Rules;
@@ -320,7 +326,8 @@ export class Game implements Host, View, TideHost, HandHost {
         if (this.world.scanStep(8)) this.cityReady(true);
       } else {
         if (this.world.scanning && this.world.scanStep(3) && this.cityPending) this.cityReady(false);
-        if (this.dialogState) this.dialogKeys();
+        if (this.rally?.sheet) this.partyKeys();
+        else if (this.dialogState) this.dialogKeys();
         else if (this.layer) this.updateTide(dt);
         else this.update(dt);
       }
@@ -330,6 +337,16 @@ export class Game implements Host, View, TideHost, HandHost {
     }
     this.input.endFrame();
     this.workMs += (performance.now() - t0 - this.workMs) * 0.08;
+  }
+
+  /** The panel of friends is made of ordinary buttons, so only a gamepad needs help there. */
+  private partyKeys(): void {
+    const { input } = this;
+    if (input.hit('Escape')) { this.rally!.back(); return; }
+    if (!this.hand.active) return;
+    const b = document.elementFromPoint(input.mouseX, input.mouseY)?.closest('button');
+    b?.focus();
+    if (input.clicked) b?.click();
   }
 
   /** Called when a scan finishes for a page we have not set up yet. */

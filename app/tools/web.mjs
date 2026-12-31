@@ -3,7 +3,7 @@
 // `--site` makes the same games for browsers and for the program for the computer, with a plain list as the first page.
 import { pageOf } from '../../shared/tools/page.mjs';
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { makeLobby } from '../../lobby/build.mjs';
 
 const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
@@ -29,7 +29,7 @@ export async function makeApp({ level, make, web }) {
     ['</style>', `#stage{background:#000}iframe{left:var(--l);top:var(--t);width:calc(100% - var(--l) - var(--r));height:calc(100% - var(--t) - var(--b))}
 #note{position:absolute;left:calc(var(--side) + var(--l));top:calc(14px + var(--t));max-width:34vw;font-size:13px;color:#e3c9b4}
 @media(max-height:480px){#note{left:auto;right:calc(var(--side) + var(--r))}}
-#modes .two{grid-template-columns:minmax(0,1fr)}
+#modes .two:has(#multi[hidden]){grid-template-columns:minmax(0,1fr)}
 </style>`]);
   for (const { id } of games) change(`${out}/games/${id}.html`, ['<script src="inside.js">', '<script src="frame.js"></script>\n<script src="inside.js">']);
   for (const l of readdirSync(`${out}/games/tide`)) change(`${out}/games/tide/${l}/field.html`, ['<script src="tune.js">', '<script src="frame.js"></script>\n<script src="tune.js">']);
@@ -49,7 +49,7 @@ export async function makeSite({ level, make }) {
   await build({ ...common, entryPoints: ['games/city/src/web.ts'], outfile: `${out}/game.js` });
   for (const d of ['noto.woff2', 'play']) cpSync(`games/city/web/${d}`, `${out}/${d}`, { recursive: true });
   cpSync('app/web/fonts', `${out}/fonts`, { recursive: true });
-  await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts', 'app/src/pads.ts'], outdir: out, define: { APP: JSON.stringify({ version }) } });
+  await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts', 'app/src/pads.ts', 'app/src/desk.ts'], outdir: out, define: { APP: JSON.stringify({ version }) } });
 
   // The name of the page is the key of its results, so it is the same in every language.
   for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
@@ -75,6 +75,20 @@ export async function makeSite({ level, make }) {
   for (const { id } of own) page(`${id}.html`, pageOf(id));
   const face = (id) => `<img alt="" src="data:image/png;base64,${readFileSync(`shared/assets/${id === 'badger' ? 'player' : `heroes/${id}`}/right-1.png`).toString('base64')}">`;
   const card = (g) => `<a id="${g.id}" href="${g.id}.html" style="background:${g.paint};color:${g.ink}"><div><b></b><span></span></div><i>${g.cast.map(face).join('')}</i></a>`;
-  page('index.html', readFileSync('app/web/index.html', 'utf8').replace('{{games}}', () => games.map(card).join('\n')));
+  page('index.html', readFileSync('app/web/index.html', 'utf8').replace('{{hall}}', () => ['badger', 'fox', 'penguin'].map(face).join('')).replace('{{games}}', () => games.map(card).join('\n')));
   return out;
+}
+
+/** Copies dist/lobby/ for the program for the computer and puts the list's own first scripts into its pages. */
+export function addLobby(out) {
+  if (!existsSync('dist/lobby/lobby.js')) throw new Error('first bun build.mjs --lobby');
+  rmSync(out, { recursive: true, force: true });
+  cpSync('dist/lobby', out, { recursive: true });
+  const front = (file, script) => {
+    const text = readFileSync(file, 'utf8'), put = text.replace(/(<meta name="viewport"[^>]*>)/, (_, m) => `${m}\n<script src="${script}"></script>`);
+    if (put === text) throw new Error(`${file}: no viewport to put ${script} behind`);
+    writeFileSync(file, put);
+  };
+  front(`${out}/index.html`, '../desk.js');
+  for (const f of readdirSync(`${out}/games`)) if (f.endsWith('.html')) front(`${out}/games/${f}`, '../../pads.js');
 }

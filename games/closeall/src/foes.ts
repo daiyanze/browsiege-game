@@ -11,7 +11,7 @@ function target(sim: Sim, b: Body): Body | null {
   let best: Body | null = null;
   let least = Infinity;
   for (const o of sim.heroes()) {
-    const d = apart(o, b) - (o.id === b.mind.foe ? 160 : 0) - (o === sim.me ? 60 : 0) + (stands(o) ? 0 : 300);
+    const d = apart(o, b) - (o.id === b.mind.foe ? 160 : 0) - (sim.led(o) ? 60 : 0) + (stands(o) ? 0 : 300);
     if (d < least) { least = d; best = o; }
   }
   b.mind.foe = best?.id ?? 0;

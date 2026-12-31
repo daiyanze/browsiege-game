@@ -1,15 +1,17 @@
 // The page around the road: picking a hero, steering with keys, mouse, finger or gamepad, the upgrades and the end.
 import { Keys, Loop, Menu, Pad, ahead, keep, kept } from '../../../shared/engine';
+import { Party, type Deal, type Race } from '../../../shared/online';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
 import team from 'virtual:team';
 import { face, gunPic, itemPic, tier } from './art';
 import * as value from './coins';
 import { HALF, HZ, LEVELS, OWN, PART, PARTS, PLAYED, UPS, type GunId, type Hero, type Level, type UpId } from './data';
+import { far, online } from './online';
 import { View } from './render';
 import { Sim, idle, type Input } from './sim';
 import { heard, sound } from './sound';
-import { T, cap, heroName, name, readCaps } from './words';
+import { T, cap, heroName, lang, name, readCaps } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 type Mode = 'title' | 'play' | 'pick' | 'paused' | 'done';
@@ -37,7 +39,7 @@ const pad = new Pad({}, playing, (lost) => {
   pad.caps();
   if (lost && (mode === 'play' || mode === 'pick')) pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'paused') go(); else if (mode === 'done') show('title'); });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); });
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); view?.fit(); }
 
 /** How many pixels of the finger are one unit of the road: about as many as on the screen, so the team stays under it. */
@@ -74,6 +76,7 @@ addEventListener('pointermove', (e) => {
 const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (party?.sheet) { if (e.code === 'Escape') party.back(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play' || mode === 'pick') pause(); else if (mode === 'paused') go(); return; }
   if (e.code === 'KeyM') { mute(); return; }
   if (mode === 'play') return;
@@ -112,10 +115,27 @@ function go(): void {
   loop.rest();
 }
 function pause(): void { back = mode === 'pick' ? 'pick' : 'play'; bag($('bag')); show('paused'); $('on').focus(); }
+/** Friends at this table, when a lobby is around the page, and the race on one road with them. */
+const party = Party.here<Hero, { level: Level }>({ game: online, begin: together, back: () => { away(); show('title'); }, lang: () => lang });
+let race: Race | null = null, told = 0;
+function together({ seed, opts }: Deal<Hero, { level: Level }>): void { race = party!.playRace(rivals); told = 0; level = opts.level; begin(seed); rivals(); }
+function away(): void { if (!race) return; race = null; party!.done(); rivals(); }
+/** Where the others are, on top while one plays and in full at the end. */
+function rivals(): void {
+  $('rivals').hidden = $('stand').hidden = !race;
+  if (!race) return;
+  const { order, first } = race;
+  $('rivals').replaceChildren(...order.map((r) => { const e = document.createElement('span'), n = document.createElement('i'); e.classList.toggle('me', r.me); e.classList.toggle('gone', r.gone || r.out); n.style.background = r.color; e.append(n, `${r.name} ${r.far}%`); return e; }));
+  $('stand').textContent = [first ? (first.done ? party!.first(first.id) : party!.longest(first.id)) : '', order.map((r, i) => `${i + 1}. ${r.name} ${r.done ? T.took(Math.floor(r.done / 60), Math.round(r.done) % 60) : `${r.far}%`}`).join(' · ')].filter(Boolean).join('\n');
+}
 function start(): void {
   sound.wake();
   keep('slide', { hero, level });
-  sim = new Sim((Math.random() * 2 ** 31) | 0, hero, level);
+  if (party) { away(); party.ready(hero, { level }); return; }
+  begin((Math.random() * 2 ** 31) | 0);
+}
+function begin(seed: number): void {
+  sim = new Sim(seed, hero, level);
   pay.begin(level);
   drops.clear(); view.reset(); loop.reset();
   endIn = 0; choice = -1; helpIn = 7;
@@ -218,6 +238,7 @@ function hud(dt: number): void {
 function starter(el: HTMLElement, gun: GunId): void { const b = document.createElement('b'); b.textContent = T.starts(T.guns[gun][0]); el.replaceChildren(gunPic(gun), b, ` ${T.guns[gun][1]}`); }
 function command(dt: number): void {
   pad.read();
+  if (party?.sheet) { menu.read(dt); return; }
   if (pad.pressed('menu')) { if (mode === 'play' || mode === 'pick') pause(); else if (mode === 'paused') go(); else start(); }
   else if (pad.pressed('view')) mute();
   else if (pad.pressed('north') && mode === 'pick') choose(3);
@@ -228,12 +249,14 @@ function step(): void {
   view.events(sim);
   for (const e of sim.events) {
     if (e.e === 'shot') sound.play(e.gun); else if (e.e !== 'coin' && heard(e.e)) sound.play(e.e);
+    if (e.e === 'won' || e.e === 'lost') { race?.tell(far(sim.s), e.e === 'won', { more: sim.s.kills, out: e.e === 'lost' }); rivals(); }
     if (e.e === 'won') endIn = 2.4;
     if (e.e === 'lost') endIn = 1.1;
     if (e.e === 'hurt') { const f = $('hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
     if (e.e === 'pick') offer();
     if (e.e === 'picked') { back = 'play'; go(); }
   }
+  if (race && far(sim.s) !== told) { race.tell((told = far(sim.s)), false, { more: sim.s.kills }); rivals(); }
   // Coins fall where the foes were, and fly to the team by themselves.
   const coin = sim.events.filter((e) => e.e === 'coin'), n = pay.made(value.made(sim.s));
   drops.owed += n;
@@ -281,13 +304,13 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   $('pause').addEventListener('click', pause);
   $('redraw').addEventListener('click', () => choose(3));
   $('sound').addEventListener('click', () => { sound.wake(); mute(); });
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { drops.clear(); show('title'); });
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { drops.clear(); away(); show('title'); });
   setTouch(touch);
   addEventListener('resize', () => view.fit());
   addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'play' || mode === 'pick')) pause(); });
   // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { slide: { words: T, get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  Object.assign(globalThis, { slide: { words: T, party, get race() { return race; }, get sim() { return sim; }, get mode() { return mode; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   show('title');
   loop.start();
 });

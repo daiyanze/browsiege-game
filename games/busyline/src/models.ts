@@ -5,14 +5,14 @@
 import type { Blocks } from '../../../shared/engine/solid';
 import { CAR, HAUL } from './data';
 import type { Car, Mount } from './cars';
-import { TEAM_COLOR } from './paint';
+import { colorOf } from './paint';
 
 const DARK = '#2a3145', STEEL = '#6d7892', PALE = '#c9d2e6', WHITE = '#f4f7ff', GLASS = '#7fd6e0', TYRE = '#262d40', HUB = '#aab3c5';
 const spin = new Map<number, number>();
 
 /** `k` draws it lower, for the view from above. `t` is the clock for what turns. */
 export function drawCar(b: Blocks, c: Car, k: number, dt: number, pose: { x: number; y: number; z: number }): void {
-  const team = TEAM_COLOR[c.team], busy = c.seats[0] >= 0 || !c.ground, t = CAR[c.kind];
+  const team = colorOf(c.team), busy = c.seats[0] >= 0 || !c.ground, t = CAR[c.kind];
   const was = spin.get(c.id) ?? 0, now = was + dt * (t.air ? (busy ? 26 : 0) : c.pace * 2.6);
   spin.set(c.id, now);
   const p = (x: number, y: number, ahead: number, w: number, h: number, d: number, color: string, turn = 0): void => b.put(x, y * k, -ahead, w, h * k, d, color, turn);
@@ -123,7 +123,7 @@ export function drawCar(b: Blocks, c: Car, k: number, dt: number, pose: { x: num
 }
 /** The guns turn by themselves, so they are not parts of the body. */
 export function drawMount(b: Blocks, c: Car, seat: number, m: Mount, x: number, y: number, z: number, k: number): void {
-  const g = CAR[c.kind].seats[seat].gun!, id = CAR[c.kind].seats[seat].guns![0], team = TEAM_COLOR[c.team];
+  const g = CAR[c.kind].seats[seat].gun!, id = CAR[c.kind].seats[seat].guns![0], team = colorOf(c.team);
   if (id === 'missile' || id === 'planeGun') return;
   b.frame(x, y, z, m.yaw, m.pitch * (k < 1 ? 0.6 : 1), 0);
   const p = (px: number, py: number, ahead: number, w: number, h: number, d: number, color: string): void => b.put(px, py * k, -ahead, w, h * k, d, color);

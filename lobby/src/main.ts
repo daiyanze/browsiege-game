@@ -1,13 +1,14 @@
 // The lobby: a title, a hall one walks through as an animal, and every game on pages one leafs through. The page stays
 // open all the time and a game opens in a frame on top, so going from one to the next never leaves it. That is what
 // keeps a room of friends together.
-import { CAST, GAMES, MEET as BUILT, MODS } from 'virtual:cast';
+import { CAST, GAMES, MODS } from 'virtual:cast';
 import { Keys, Nudges, Pad, Thumbs, ahead, type PadButton, type PadCap } from '../../shared/engine';
 import { coins, cookies } from '../../shared/content/coins';
 import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
-import { Company, type Self } from './company';
+import { Company, canMeet, type Self } from './company';
+import { Seated } from './tables';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
 import { D, W, placeOf, push, type Chair, type Place } from './hall/plan';
 import { HallMap } from './map';
@@ -28,8 +29,6 @@ import { Settings } from './settings';
 import { band, music, play as sing, rests, volumes } from './sound';
 import { LANGS, WORDS, type Key } from './words';
 
-/** Where friends find each other. A test can name another place. */
-const MEET = String((window as { lobbyMeet?: string }).lobbyMeet ?? BUILT);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const root = document.documentElement, all$ = <T extends HTMLElement = HTMLElement>(s: string, from: ParentNode = document) => Array.from(from.querySelectorAll<T>(s));
 const KINDS = ['all', 'versus', 'adventure', 'table'] as const;
@@ -76,7 +75,7 @@ const before: (HTMLElement | null)[] = [];
 const top = (): HTMLElement => (game ? $('wait') : $(over[over.length - 1] ?? now));
 /** Whether this is the edit version of the hall, in which one moves things about. build.mjs says so. */
 declare const EDIT: boolean;
-/** Whether this is the hall of the phone app: with fewer games, for one player, without mods. app/src/hall.ts runs it. */
+/** Whether this is the hall of the phone app: with fewer games, without mods. app/src/hall.ts runs it. */
 declare const IN_APP: boolean;
 interface Outside { /** A game opens, or none is open any more. */ game(id: string): void; quit(): void }
 const outer = IN_APP ? (window as unknown as { lobbyApp: Outside }).lobbyApp : null;
@@ -156,7 +155,7 @@ function turnTab(by: number): boolean {
 }
 for (const b of all$('.turns')) b.onclick = () => turnTab(Number(b.dataset.by));
 
-if (IN_APP) for (const id of ['mods', 'multi']) $(id).hidden = true;
+if (IN_APP) $('mods').hidden = true;
 
 // ---- the title ------------------------------------------------------------------------------------
 const items = all$('#menu button');
@@ -172,6 +171,8 @@ $('settings').onclick = () => settings();
 $('quit').onclick = () => {
   leaveAll();
   if (outer) return outer.quit();
+  // In the program for the computer there is a page before this one.
+  if (root.dataset.home) return void location.assign(root.dataset.home);
   go('bye');
   // Only a window that a program has opened can be closed by it, such as that of an app.
   window.close();
@@ -182,7 +183,7 @@ $('anew').onclick = () => go('title');
 /** These are in several places, and each shows what was changed in another. */
 const fresh = new Map<Element, () => void>();
 const tintNow = (): number => company?.all.find((m) => m.id === company!.me)?.tint ?? prefs.tint;
-const self = (): Self => ({ name: prefs.name, hero: prefs.hero, tint: prefs.tint, in: GAMES.some((g) => g.id === game?.id) ? game!.id : '', cup: (hall ?? kept)?.cup ?? 0, on: stuff().on, has: [...fx.keys()] });
+const self = (): Self => ({ name: prefs.name, hero: prefs.hero, tint: prefs.tint, in: GAMES.some((g) => g.id === game?.id) ? game!.id : '', sat: 0, cup: (hall ?? kept)?.cup ?? 0, on: stuff().on, has: [...fx.keys()] });
 function changed(): void { save(); company?.be(self()); looks(); }
 function nameField(box: HTMLElement): HTMLElement {
   const n = document.createElement('i'), input = document.createElement('input'), dice = document.createElement('button');
@@ -387,7 +388,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ba
 let company: Company | null = null, busy = false;
 nameField(document.querySelector('#robe .name')!); tintRow(document.querySelector('#robe .tints')!);
 $('solo').onclick = () => { closet.drop(); leaveAll(); enter(); };
-$('multi').onclick = () => { closet.drop(); go('party'); typed = ''; code(); say(MEET ? '' : t().tabsOnly); };
+$('multi').onclick = () => { closet.drop(); go('party'); typed = ''; code(); say(t().sameNet); };
+$('multi').hidden = !canMeet;
 const say = (text: string): void => { $('partySay').textContent = text; };
 let typed = '';
 const code = (): void => all$('#code i').forEach((e, i) => { e.textContent = typed[i] ?? ''; e.classList.toggle('at', i === typed.length); });
@@ -406,7 +408,7 @@ async function meetUp(to: string): Promise<void> {
   if (busy) return;
   busy = true;
   say(to ? t().joining : t().opening);
-  let last = new Map<number, string>();
+  let last = new Map<number, string>(), room = '';
   try {
     const with_ = { mates() {
       if (!company) return;
@@ -414,20 +416,29 @@ async function meetUp(to: string): Promise<void> {
       for (const [id, name] of names) if (!last.has(id)) { sing('come'); toast(put(t().came, { name: `P${id + 1} ${name}` })); }
       for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
       last = names;
+      // Whoever takes over opens the door at another address.
+      if (room && company.code !== room) toast(put(t().newCode, { code: company.code }));
+      room = company.code;
       looks();
+      table?.changed();
     }, at: (id: number, p: { x: number; z: number; y: number; way: number; moves: boolean }) => { spots.set(id, p); hall?.place(id, p.x, p.z, p.way, p.moves, p.y); }, did(id: number, what: string, n: number) {
       if (what === 'confetti' || what === 'rocket') { hall?.burst(id, what); if (strolls()) sing(what === 'rocket' ? 'rocket' : 'pop', 0.6); return; }
       const m = company?.all.find((o) => o.id === id);
       if (m && !game) toast(words('friend', { name: `P${id + 1} ${m.name}`, what: wearOf(what) ? nameOf(what) : called(what, n) }));
       if (what === 'jackpot') hall?.burst(id, 'confetti');
-    }, ended() { company = null; looks(); toast(t().hostLeft); } };
-    company = to ? await Company.join(MEET, to, self(), with_) : await Company.open(MEET, self(), with_);
+    }, table(from: number, id: string, data: unknown) { table?.heard(from, id, data); },
+    ended() { company = null; table?.over(); table = null; looks(); toast(t().hostLeft); } };
+    company = to ? await Company.join(to, self(), with_) : await Company.open(self(), with_);
+    room = company.code;
     last = new Map(company.all.filter((m) => m.id !== company!.me).map((m) => [m.id, m.name]));
     busy = false;
     enter();
   } catch (e) { const why = Company.why(e); say(why === 'solo' || why === 'game' ? t().offline : t()[why]); typed = ''; code(); busy = false; sing('back'); }
 }
-function leaveAll(): void { company?.leave(); company = null; looks(); }
+function leaveAll(): void { company?.leave(); company = null; table?.over(); table = null; looks(); }
+/** The friends who have the same game open, for the game in the frame. */
+let table: Seated | null = null;
+Object.defineProperty(window, 'lobbyTable', { get: () => table });
 addEventListener('pagehide', () => { if (company) leaveAll(); });
 
 /** Where the others said last that they are. The hall forgets it while a game has the machine to itself. */
@@ -621,6 +632,7 @@ function fill(): void {
 let full = (): void => {};
 function run(g: Game): void {
   fill();
+  table = company && GAMES.some((o) => o.id === g.id) ? new Seated(company, g.id) : null;
   const f = frame = document.createElement('iframe');
   f.title = g.name;
   f.allow = 'autoplay; gamepad; fullscreen';
@@ -649,7 +661,7 @@ function run(g: Game): void {
   $('stage').append(f);
 }
 function sorry(): void { clearTimeout(clock); clearInterval(filling); $('load').hidden = true; $('news').textContent = t().failed; $('again').hidden = false; $('again').focus(); }
-function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); frame?.remove(); frame = null; wake(); }
+function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); frame?.remove(); frame = null; table = null; wake(); }
 function close(): void {
   const was = game;
   remove();

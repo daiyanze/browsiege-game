@@ -1,9 +1,10 @@
 # 手机 App（小样）
 
-iOS 和安卓共用的外壳（Capacitor 9）。打开就是游戏大厅（`lobby/`），里面是官网上的 16 款游戏，名单、颜色、文字在 `games.json`。全部打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里。网页包和电脑程序不用大厅，首页是 `web/index.html` 的列表（`src/shell.ts`、`src/home.ts`，`bun build.mjs --site`）。
+iOS 和安卓共用的外壳（Capacitor 9）。打开就是游戏大厅（`lobby/`），里面是官网上的 16 款游戏，名单、颜色、文字在 `games.json`。全部打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里。网页包和电脑程序的首页不是大厅，是 `web/index.html` 的列表（`src/shell.ts`、`src/home.ts`，`bun build.mjs --site`）。
 
 - `bun build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `games.json` 加一条，在 `lobby/src/hall/bays-app.json` 给它一块地，它在大厅里要有的东西见 `lobby/README.md`。`way` 写 `landscape` 或 `portrait` 就锁住方向。App 里没有的游戏，名字、图、代码都不会打进包，`bun app/test/home.mjs files` 会查。
 - `src/hall.ts`：App 唯一的一页，由它启动大厅，一直开着，游戏在框里开。App 的事都在这里：震动、返回键（游戏中先暂停，再按回大厅，再按回标题，再按离开；不能暂停的先提醒一次）、切到后台暂停、按 `games.json` 锁横竖屏、存档、更新。刘海的边距也由它留给框。怎么暂停一款游戏在 `lobby/src/inside.ts`。
+- `src/lan.ts`、安卓的 `Lan.java`、iOS 的 `Lan.swift`：网页做不到的局域网连线，由 `hall.ts` 放到 `window.lobbyWires`，大厅见到它才显示“多人”。要靠新安装包，热更新送不到。做法见根目录 README“多人联机”。
 - `src/frame.ts`：框里每款游戏的第一个脚本，把震动和手柄接到外面那一页。
 - `src/saves.ts`：存档仍写 localStorage，同时抄一份到系统存储，网页存储被系统清掉时启动时补回来。
 - `src/pads.ts` 和安卓的 `Pads.java`：安卓上由 App 自己读手柄，再按网页的标准顺序交给游戏。App 里的浏览器不可靠，不认识的手柄收不到或标成“不确定”，游戏会忽略。任何手柄都行，掌机自带的也行，不用按型号写。

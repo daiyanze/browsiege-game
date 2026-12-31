@@ -1,6 +1,8 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `title`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, so
-// that several can run side by side. `together` also goes through the pairing service itself if MEET names one that is running.
+// back. `look`, `title`, `walk`, `hands`, `together` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
+// somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
+import { addresses, makeWires } from '../desktop/wires.js';
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -21,10 +23,12 @@ const URL = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const PHONE = 'iPhone 13', WIDE = 'iPhone 13 landscape', DESK = { viewport: { width: 1366, height: 768 } };
 /** Opens the lobby and goes into its hall, or with `to` to 'title' or to the 'list' of all games. */
-async function open(device, locale = 'en-US', before = async () => {}, { to = 'list', kept = { hero: 'badger', name: 'Tester', tint: 1 } } = {}) {
+async function open(device, locale = 'en-US', before = async () => {}, { to = 'list', together = true, kept = { hero: 'badger', name: 'Tester', tint: 1 } } = {}) {
   const page = await (await browser.newContext({ ...(devices[device] ?? device), locale })).newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => check(`${page.url()} has no errors`, false, process.env.STACK ? e.stack : e.message));
+  // As in the program for the computer and in the app. In a browser nobody finds anybody, see `title`.
+  if (together) await page.addInitScript(() => { if (window.top === window) window.lobbyMeet = 'tabs'; });
   const more = await before(page);
   if (kept) await page.addInitScript((k) => { try { localStorage.lobby ??= JSON.stringify(k); } catch { /* The frame of a mod. */ } }, kept);
   await page.goto(URL);
@@ -73,7 +77,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await press(page, '#scores', '#board .tiles button'); await look('one game on the scoreboard'); await press(page, '#boardShut');
   await press(page, '#enter'); await look('modes');
   await press(page, '#multi'); await look('party');
-  for (const why of ['tabsOnly', 'unreachable']) if (why === 'unreachable') { await page.keyboard.type('zzzz'); await page.waitForTimeout(1700); await look('no such room'); }
+  for (const why of ['sameNet', 'unreachable']) if (why === 'unreachable') { await page.keyboard.type('zzzz'); await page.waitForTimeout(1700); await look('no such room'); }
   await press(page, '#party .back', '#shut');
   told('the title and the way in fit');
   await press(page, '#settings');
@@ -148,6 +152,7 @@ if (part('title')) {
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
     check('keyboard: the arrows go down the menu', await focus(page) === 'mods', await focus(page));
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    { const { page: web } = await open(DESK, 'en-US', undefined, { to: 'title', together: false }); await ready(web); await press(web, '#enter'); check('in a browser one plays alone', await web.locator('#solo').isVisible() && await web.locator('#multi').isHidden()); await web.context().close(); }
     check('keyboard: first it asks alone or together', await shows(page, '#modes') && await focus(page) === 'solo');
     await page.locator('#modes .name button').click();
     const other = (await kept(page)).name;
@@ -328,13 +333,25 @@ if (part('title')) {
   await Promise.all([0, 1, 2].map(async () => { for (let f; (f = jobs.shift());) await f(); }));
 }
 
-if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [process.env.MEET] : [])]) {
-  const context = await browser.newContext({ viewport: { width: 800, height: 500 }, locale: 'en-US' }), says = way === '' ? 'tabs of one browser' : way === 'tabs' ? 'connected' : 'by the service';
+/** What preload.cjs of the program for the computer gives a page, from the same wires.js. */
+async function wired(page) {
+  const w = makeWires((e) => void page.evaluate((x) => { for (const f of window.wireEars ?? []) f(x); }, e).catch(() => {}), addresses().length ? undefined : () => ['127.0.0.1']);
+  page.on('close', () => w.drop());
+  await page.exposeFunction('wireDo', (what, given) => w[what](...given));
+  await page.addInitScript(() => {
+    if (window.top !== window) return;
+    const ears = window.wireEars = new Set(), ask = (what) => (...given) => window.wireDo(what, given);
+    window.lobbyWires = { addresses: ask('addresses'), listen: ask('listen'), dial: ask('dial'), send: ask('send'), close: ask('close'), on(f) { ears.add(f); return () => ears.delete(f); } };
+  });
+}
+if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from && (from === 0 || w === from))) {
+  const context = await browser.newContext({ viewport: { width: 800, height: 500 }, locale: 'en-US' }), says = way === 'tabs' ? 'between tabs' : 'by the address';
   const enter = async (hero, tint, name) => {
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.on('pageerror', (e) => check('no errors', false, e.message));
-    await page.addInitScript(([k, w]) => { localStorage.lobby = JSON.stringify(k); if (w) window.lobbyMeet = w; }, [{ hero, tint, name, shadows: false, look: 'low' }, way]);
+    await page.addInitScript(([k, w]) => { if (window.top !== window) return; localStorage.lobby = JSON.stringify(k); if (w === 'tabs') window.lobbyMeet = w; }, [{ hero, tint, name, shadows: false, look: 'low' }, way]);
+    if (way === 'wires') await wired(page);
     await page.goto(URL); await ready(page);
     await press(page, '#enter', '#multi');
     return page;
@@ -395,8 +412,67 @@ if (part('together')) for (const way of ['', 'tabs', ...(process.env.MEET ? [pro
   await b.close();
   check(`${says}: who leaves is gone`, await until(a, three.replace(' | P2 Bob #ffd23f', '')), await names(a));
   await press(a, '#cog', '#setTitle');
-  check(`${says}: without the host one goes on alone`, await until(c, 'P1 Cleo #b993ff') && await c.locator('#room').isHidden(), await names(c));
+  check(`${says}: without the host the room stays, and somebody else has the door`, await until(c, 'P3 Cleo #b993ff') && await c.locator('#room').isVisible(), await names(c));
+  const next = await c.locator('#room b').innerText(), d = await enter('owl', 5, 'Dora');
+  await d.keyboard.type(next);
+  check(`${says}: and who comes now finds it by the code that is shown there`, await until(d, 'P1 Dora #ff9a3d | P3 Cleo #b993ff') || (await names(d)).includes('Cleo'), `${next} ${await names(d)}`);
+  // One game, one table: ready on both pages, begun by the first, and the same run for both.
+  for (const p of [c, d]) { await p.bringToFront(); await p.evaluate(() => { location.hash = 'slide'; }); await p.waitForFunction(() => document.getElementById('wait').hidden && document.querySelector('#stage iframe')?.contentWindow.slide?.view); }
+  const inside = (p) => p.frames().find((f) => /games\/slide/.test(f.url()));
+  for (const p of [c, d]) { await p.bringToFront(); await inside(p).locator('#start').click(); }
+  await c.bringToFront(); await inside(c).locator('.go:enabled').last().click();
+  const run = (p) => inside(p).waitForFunction(() => window.slide.race && window.slide.sim).then(() => inside(p).evaluate(() => [window.slide.sim.s.seed, window.slide.race.order.length].join()));
+  const both = await Promise.all([run(c), run(d)]).catch((e) => [e.message]);
+  check(`${says}: two who open the same game play it together`, both[0] === both[1] && /,2$/.test(both[0]), both.join(' | '));
+  await d.evaluate(() => document.getElementById('out').click());
+  check(`${says}: who leaves the table is gone from the game`, await inside(c).waitForFunction(() => window.slide.race.order.some((r) => r.gone), null, { timeout: 6000 }).then(() => true, () => false));
   await context.close();
+}
+
+// The app has a smaller hall and fewer games.
+if (part('together') && from === 'app') {
+  const site = createServer((q, r) => {
+    const p = q.url === '/' ? '/index.html' : q.url.split('?')[0];
+    try { const b = readFileSync(`app/www${p}`); r.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
+  }).listen(0);
+  const enter = async (device, url, kept) => {
+    const page = await (await browser.newContext({ ...device, locale: 'en-US' })).newPage();
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', (e) => check('no errors', false, e.message));
+    await page.addInitScript((k) => { if (window.top === window) localStorage.lobby = JSON.stringify({ ...k, shadows: false, look: 'low' }); }, kept);
+    await wired(page);
+    await page.goto(url); await page.waitForSelector('#title:not([hidden])'); await press(page, '#enter'); await page.waitForSelector('#multi:not([hidden])'); await press(page, '#multi');
+    return page;
+  };
+  const heads = (page) => page.evaluate(() => [...document.querySelectorAll('#heads span')].map((e) => `${e.firstChild.textContent} ${e.lastChild.textContent}`).sort().join(' | '));
+  const a = await enter({ viewport: { width: 800, height: 500 } }, URL, { hero: 'fox', tint: 1, name: 'Ann' });
+  await press(a, '#host'); await a.waitForSelector('#room:not([hidden])');
+  const b = await enter(devices[PHONE], `http://localhost:${site.address().port}/`, { hero: 'croc', tint: 2, name: 'Bob' });
+  await b.keyboard.type(await a.locator('#room b').innerText());
+  await b.waitForSelector('#room:not([hidden])'); await ready(b); await ready(a);
+  check('computer and phone: both are in one room', await a.waitForFunction(() => document.querySelectorAll('#heads span').length === 2).then(() => true, () => false), await heads(a));
+  const deep = (p) => p.evaluate(() => window.__hall.where('exit')[1]);
+  check('and the halls are not the same', (await deep(a)) !== (await deep(b)), `${await deep(a)} ${await deep(b)}`);
+  /** Whether the friend whom `p` sees is at that place in the hall of `p`, or on a seat of it. */
+  const seen = async (p, id, sat) => { await p.bringToFront(); return p.waitForFunction(([i, s]) => { const h = window.__hall, f = [...h.friends.values()][0]; if (!f) return false; const [x, z] = h.where(i); return s ? h.sits(f) > 0 && Math.hypot(f.x - x, f.z - z) < 5 : Math.hypot(f.x - x, f.z - z) < 1; }, [id, sat], { timeout: 8000 }).then(() => true, () => false); };
+  const spots = (p) => p.evaluate(() => JSON.stringify([...window.__hall.friends.values()].map((f) => [f.x, f.z])));
+  for (const [from, to, says] of [[a, b, 'the phone sees who is at the computer'], [b, a, 'the computer sees who is at the phone']]) {
+    for (const id of ['exit', 'bank', 'gifts', 'sofa']) { await from.bringToFront(); await from.evaluate((i) => window.__hall.stand(i), id); await from.waitForTimeout(300); check(`${says} at the ${id}`, await seen(to, id), `${await spots(to)} ${await to.evaluate((i) => window.__hall.where(i).join(), id)}`); }
+    await from.bringToFront(); await from.evaluate(() => { const h = window.__hall; h.stand('bar'); h.sit(); }); await from.waitForTimeout(300);
+    check(`${says} on a stool of the bar`, await seen(to, 'bar', true), await spots(to));
+    await from.evaluate(() => { window.__hall.rise(); window.__hall.stand('exit'); });
+  }
+  // A game that the app does not have.
+  await a.bringToFront(); await a.evaluate(() => { location.hash = 'hearts'; }); await a.waitForTimeout(1500); await b.bringToFront(); await b.waitForTimeout(500);
+  check('who plays what the phone does not have stays in the room there', (await heads(b)) === 'P1 Ann | P2 Bob', await heads(b));
+  await a.bringToFront(); await a.evaluate(() => document.getElementById('out').click()); await a.waitForTimeout(500);
+  for (const p of [a, b]) { await p.bringToFront(); await p.evaluate(() => { location.hash = 'hoops'; }); await inGame(p, 'hoops'); }
+  const inside = (p) => p.frames().find((f) => /games\/hoops/.test(f.url()));
+  for (const p of [a, b]) { await p.bringToFront(); await p.waitForTimeout(800); await inside(p).evaluate(() => document.querySelector('#start').click()); }
+  await a.bringToFront(); await inside(a).locator('.go:enabled').last().click();
+  const plays = (p) => inside(p).waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 10000 }).then(() => true, () => false);
+  check('computer and phone play one game together', (await plays(a)) && (await plays(b)) && await a.evaluate(() => window.lobbyTable.people().length === 2));
+  site.close();
 }
 
 if (part('walk')) {
@@ -749,7 +825,7 @@ if (part('walk')) {
     for (let i = 0; i < 3 && await f.evaluate(() => window.__browsiege.debug().tide.phase === 'pick'); i++) { await f.evaluate(() => window.focus()); await page.keyboard.press('1'); await page.waitForTimeout(300); }
     await f.evaluate(() => { const g = window.__browsiege, t = g.layer; t.finish(false); });
     await page.evaluate(() => { document.querySelector('iframe').contentWindow.postMessage({ lobby: 'back' }, '*'); });
-    await page.evaluate(() => { location.hash = ''; }); await page.waitForFunction(() => !document.querySelector('iframe'));
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForFunction(() => !document.querySelector('iframe') && window.__hall);
     await page.evaluate(() => window.__hall.stand('scores')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Look');
     await page.locator('#play').click(); await page.locator('#boardLog').click();
     all = await rows(page);

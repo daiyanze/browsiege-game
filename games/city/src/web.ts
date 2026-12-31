@@ -9,7 +9,8 @@ import { Game, OwnPage } from './game';
 import { loadProfile, saveTideHere } from './store';
 import { activeArt } from './pack';
 import { pickLang } from '../i18n/lang';
-import { setLang } from '../i18n/game';
+import { lang, setLang } from '../i18n/game';
+import { rallyHere } from './rally';
 import { ModDef } from './mod/api';
 import { checkMod } from './mod/check';
 import { wordsOf } from './mod/bridge';
@@ -27,6 +28,7 @@ function levelPage(): OwnPage {
     toHall: hall ? () => (hall === 'lobby:' ? window.parent.postMessage({ lobby: 'back' }, '*') : window.top!.location.assign(new URL(hall, location.href))) : null,
     save: (run) => saveTideHere(location.pathname.split('/').pop() || 'index', run),
     modFailed: () => {},
+    rally: (hush, news) => rallyHere(() => lang, hush, news),
   };
 }
 

@@ -66,7 +66,7 @@ function plan(sim: Sim, u: Unit, p: Player, w: (typeof MINDS)[number]): Input {
   const mine = near.reduce((a, h) => a + strength(h) * (dist(h, u) < 520 ? 1 : 0.6), 0), ours = strength(u) + friends.reduce((a, h) => a + strength(h) * 0.9, 0);
   const guard = s.units.find((q) => q.kind === 'tower' && q.team === team && dist(q, u) < q.range) ? 0.8 : 0;
   // What the player calls is heard by those on the player's side.
-  const call = team === 0 && s.call.t > 0 && !sim.set.bots ? s.call.what : '', boss = sim.heroes[0];
+  const call = team === s.call.team && s.call.t > 0 && !sim.set.bots ? s.call.what : '', boss = sim.unit(s.call.by) ?? u;
   const low = role === 'front' ? 0.24 : 0.32;
 
   // ---- away ----

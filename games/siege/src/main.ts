@@ -5,11 +5,13 @@ import { Drops, Pay } from '../../../shared/content/pay';
 import { Bot, STYLES } from './bots';
 import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
 import { Board, HEAD, RANK, type Ghost } from './draw';
-import { HZ, Sim, cells, type Block, type Ev, type Pet } from './sim';
+import { HZ, Sim, cells, type Block, type Ev, type Order, type Pet } from './sim';
 import { newSound } from './sound';
 import { T } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Input, type Opts } from './online';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const sound = newSound();
@@ -24,6 +26,20 @@ let bot: Bot | null = null;
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let fast = false;
 let endIn = 0;
+/** Friends at this table, when a lobby is around the page, and the round with them. */
+const party = Party.here<null, Opts>({ game: online, begin: together, back: () => { away(); levels(); } });
+let live: Live<Sim, Input> | null = null;
+/** What one would like to do, one for each step, and what has happened since the last picture. */
+let wishes: Order[] = [];
+let news: Ev[] = [];
+/** With friends an order takes a moment. Else it is done at once. */
+function order(o: Order): boolean {
+  if (!live) return sim.order(o);
+  wishes.push(o);
+  return true;
+}
+/** Where one has just placed somebody who can be turned. */
+let placed: [number, number] | null = null;
 
 /** The kinds taken along, in the order of the bar. */
 let team: Kind[] = KINDS.slice(0, TEAM);
@@ -71,15 +87,16 @@ function why(x: number, y: number, w = 1, h = 1, skip = 0): string {
 }
 function put(kind: Kind, x: number, y: number): boolean {
   if (sim.s.money < ANIMALS[kind].cost) { deny(T.poor); return false; }
-  const p = sim.place(kind, x, y);
-  if (!p) { deny(why(x, y)); return false; }
+  if (typeof sim.fits([[x, y]]) === 'string' || !order({ do: 'place', kind, x, y })) { deny(why(x, y)); return false; }
   sound.play('place');
   // Whoever works along a line shows at once which way it looks, and can be turned.
-  if (ANIMALS[kind].turns) { picked = p.id; shop = null; }
-  if (sim.s.money < ANIMALS[kind].cost) shop = null;
+  if (ANIMALS[kind].turns) { placed = [x, y]; shop = null; here(); }
+  if (sim.s.money < ANIMALS[kind].cost * (live ? 2 : 1)) shop = null;
   used = true;
   return true;
 }
+/** Picks whoever was placed, as soon as they are there. */
+function here(): void { const p = placed && sim.petAt(...placed); if (p) { picked = p.id; placed = null; } }
 let used = false;
 /** Whether the map has been scrolled yet. */
 let looked = false;
@@ -130,7 +147,7 @@ function up(finger: boolean): void {
     if (d.what === 'pet') { picked = picked === d.thing!.id ? 0 : d.thing!.id; sound.play('pick'); } else picked = 0;
   } else if (g) {
     const o = d.thing!;
-    if (sim.move(o, g.x, g.y)) { sound.play('place'); used = true; } else if (g.x !== o.x || g.y !== o.y) deny(why(g.x, g.y, 'w' in o ? o.w : 1, 'h' in o ? o.h : 1, o.id));
+    if (!sim.locked && typeof sim.fits(cells(g.x, g.y, 'w' in o ? o.w : 1, 'h' in o ? o.h : 1), o.id) !== 'string' && order({ do: 'move', id: o.id, x: g.x, y: g.y })) { sound.play('place'); used = true; } else if (g.x !== o.x || g.y !== o.y) deny(why(g.x, g.y, 'w' in o ? o.w : 1, 'h' in o ? o.h : 1, o.id));
   }
 }
 const cardOf = (t: EventTarget | null) => ((t as HTMLElement | null)?.closest?.('[data-kind]') as HTMLElement | null)?.dataset.kind as Kind | undefined;
@@ -168,7 +185,8 @@ const pad = new Pad({}, () => false, (lost) => {
   text('keys', pad.active ? pad.fill(T.padKeys) : T.keys);
   if (lost) pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : (['title', 'paused', 'done', 'team'].map($).find((el) => !el.hidden) ?? null)), () => {
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : (['title', 'paused', 'done', 'team'].map($).find((el) => !el.hidden) ?? null)), () => {
+  if (party?.back()) return;
   if (mode === 'pause') resume(); else if (!$('team').hidden) ready(); else if (mode === 'done') levels();
 });
 const nudges = new Nudges(pad);
@@ -287,18 +305,21 @@ addEventListener('keydown', (e) => {
 // ---- buttons ----------------------------------------------------------------------------------
 function call(): void {
   if (mode !== 'play') return;
-  if (sim.call()) { shop = null; used = true; hear(sim.events); sim.events = []; }
+  if (!sim.mayCall || !order({ do: 'call' })) return;
+  shop = null;
+  used = true;
+  if (!live) { hear(sim.events); sim.events = []; }
 }
-function turn(): void { const p = petNow(); if (p && ANIMALS[p.kind].turns) { sim.turn(p); sound.play('pick'); } }
+function turn(): void { const p = petNow(); if (p && ANIMALS[p.kind].turns) { order({ do: 'turn', id: p.id }); sound.play('pick'); } }
 /** The name of a button before what it does, for whoever plays with a gamepad. */
 const by = (b: 'west' | 'north' | 'l2' | 'r2' | 'view', s: string) => (pad.active ? `${pad.cap(b)} ${s}` : s);
 function raise(): void {
   const p = petNow();
   if (!p || p.lv > 1) return;
-  if (sim.raise(p)) sound.play('raise'); else deny(T.poor);
+  if (sim.s.money >= sim.raiseCost(p) && order({ do: 'raise', id: p.id })) sound.play('raise'); else deny(T.poor);
 }
-function sell(): void { const p = petNow(); if (p) { sim.sell(p); picked = 0; sound.play('pick'); } }
-function speed(): void { fast = !fast; }
+function sell(): void { const p = petNow(); if (p) { order({ do: 'sell', id: p.id }); picked = 0; sound.play('pick'); } }
+function speed(): void { if (!live) fast = !fast; }
 
 // ---- words ---------------------------------------------------------------------------------------
 const text = (id: string, s: string) => { const el = $(id); if (el.textContent !== s) el.textContent = s; };
@@ -307,7 +328,7 @@ let toastFor = 0;
 function toast(s: string, secs = 1.8): void { text('toast', s); $('toast').className = 'on'; toastFor = secs; }
 function hear(events: Ev[]): void {
   for (const e of events) {
-    if (mode !== 'play') return;
+    if (mode !== 'play' && !live) return;
     if (e.t === 'wave') { sound.play('wave'); toast(T.coming(e.n)); }
     else if (e.t === 'clear') { sound.play('clear'); toast(T.clear(e.n, e.pay), 2.4); used = false; }
     else if (e.t === 'won' || e.t === 'lost') { sound.play(e.t); endIn = 1.3; }
@@ -332,10 +353,12 @@ function hud(): void {
   const wave = Math.min(sim.map.waves.length, s.phase === 'build' ? s.wave + 1 : s.wave);
   text('wave', T.wave(wave, sim.map.waves.length));
   text('road', T.road(sim.paths().map((r) => r.length - 1)));
-  text('level', T.level(level + 1, T.levels[sim.map.id][0]));
+  text('level', T.level(LEVELS.indexOf(sim.map) + 1, T.levels[sim.map.id][0]));
+  here();
   const p = petNow();
   if (picked && !p) picked = 0;
   hide('info', !p);
+  hide('fast', !!live);
   if (p) {
     text('who', T.animals[p.kind][0]);
     text('does', T.animals[p.kind][1]);
@@ -399,14 +422,32 @@ let atEdge = 0;
 function start(n = level): void {
   sound.wake();
   level = n;
+  away();
+  if (party) return party.ready(null, { level });
   sim = new Sim(LEVELS[n]);
+  fresh();
+}
+/** The round with friends is over for this device. */
+function away(): void { live = null; party?.done(); wishes = []; }
+/** A round with friends begins on every device at once. */
+function together({ opts }: Deal<null, Opts>): void {
+  news = [];
+  wishes = [];
+  ({ level } = opts);
+  live = party!.playLive(online, () => ({ o: wishes.shift() ?? null }), (events) => news.push(...events));
+  ({ sim } = live);
+  fresh();
+}
+function fresh(): void {
   pay.begin('normal');
+  placed = null;
   drops.clear();
   board.cam = 0;
   bot = null;
   board.clear();
   shop = drag = null;
   picked = endIn = 0;
+  fast = fast && !live;
   loop.reset();
   used = false;
   shownWave = -1;
@@ -416,6 +457,7 @@ function start(n = level): void {
   show(null);
 }
 function levels(): void {
+  away();
   mode = 'title';
   demo();
   best();
@@ -437,6 +479,8 @@ function best(now = 0): void {
   LEVELS.forEach((l, i) => text(`best${i}`, say(all[l.id])));
 }
 function finish(): void {
+  live = null;
+  party?.done();
   scored({ g: 'siege', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'wave', n: [sim.s.wave], m: LEVELS[level].id });
   mode = 'done';
   const { s } = sim;
@@ -456,13 +500,21 @@ function finish(): void {
 
 // ---- the clock -----------------------------------------------------------------------------------------
 function tick(dt: number): void {
-  if (mode === 'play' || mode === 'title') {
-    loop.steps(dt * (mode === 'title' || fast ? 2 : 1), () => {
-      sim.step();
+  // With friends the round goes on while one looks at the pause page.
+  if (mode === 'play' || mode === 'title' || (live && !party!.alone && mode === 'pause')) {
+    const happened = () => {
       board.take(sim, sim.events);
-      if (mode === 'play' && (drops.owed += pay.made(value.made(sim.s)))) drops.fall(home(0));
+      if (mode !== 'title' && (drops.owed += pay.made(value.made(sim.s)))) drops.fall(home(0));
       hear(sim.events);
-    });
+    };
+    if (live) {
+      loop.steps(dt, () => live!.step());
+      live.see(loop.between);
+      sim.events = news.splice(0);
+      happened();
+      // What was dragged may have been moved or sold by somebody else.
+      if (drag?.thing && ![...sim.s.pets, ...sim.s.blocks].some((o) => o.id === drag!.thing!.id)) drag = null;
+    } else loop.steps(dt * (mode === 'title' || fast ? 2 : 1), () => { sim.step(); happened(); });
     if (bot) {
       if (sim.s.phase !== 'wave' || sim.s.tick % 90 === 0) while (!bot.act(sim));
       if (sim.s.phase === 'build') sim.call();
@@ -481,7 +533,7 @@ function tick(dt: number): void {
   atEdge = edge ? atEdge + dt : 0;
   if (atEdge > 0.25) board.scroll(edge * dt * 420);
   const build = sim.s.phase === 'build';
-  board.draw(sim, mode === 'pause' ? 0 : dt, {
+  board.draw(sim, mode === 'pause' && !live ? 0 : dt, {
     ghost: mode === 'play' ? ghost() : null, picked, drag: drag?.moved && drag.thing ? drag.thing.id : 0, build,
     flyers: mode === 'play' && build && (sim.map.waves[sim.s.wave] ?? []).some((w) => w[0] === 'note'),
   });
@@ -623,11 +675,11 @@ img.onload = () => {
   show('title');
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !live) pause(); });
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__siege = {
     get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get cell() { return cell; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
-    byHand() { loop.stop(); }, tick, pick(id: number) { picked = id; },
+    byHand() { loop.stop(); }, party, get live() { return live; }, order, tick, pick(id: number) { picked = id; },
   };
   loop.start();
 };

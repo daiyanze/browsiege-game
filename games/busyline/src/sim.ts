@@ -171,6 +171,10 @@ export class Sim {
     this.items = new Items(this);
   }
 
+  /** All that goes on, as plain data, and going on from there. */
+  keep() { return { s: this.s, rng: this.rng.state, blame: this.blame, ground: this.ground.keep() }; }
+  adopt(o: ReturnType<Sim['keep']>): void { this.s = o.s; this.rng.state = o.rng; this.blame = o.blame; this.ground.take(o.ground); }
+
   eye(p: Person): number { return p.y + (p.duck ? BODY.eyeLow : BODY.eye); }
   /** Which point somebody stands in, or -1. Nobody takes one from the air. */
   flagAt(p: { x: number; y: number; z: number }): number { return this.ground.flags.findIndex((f) => Math.hypot(f.x - p.x, f.z - p.z) <= RULES.reach && Math.abs(p.y - this.ground.ground(f.x, f.z)) < 6); }

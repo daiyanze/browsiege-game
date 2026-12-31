@@ -68,7 +68,8 @@ function decide(sim: Sim, b: Body): void {
       return;
     }
     const n = s.bodies.indexOf(b);
-    go(sim.me.x - 90 - n * 30, Math.max(10, Math.min(DEPTH - 10, sim.me.y + (n % 2 ? -80 : 80))), 50);
+    const o = sim.chief(b);
+    go(o.x - 90 - n * 30, Math.max(10, Math.min(DEPTH - 10, o.y + (n % 2 ? -80 : 80))), 50);
     return;
   }
   // Two bars are for a crowd or the boss, and the rest of it all at once before it has run out.

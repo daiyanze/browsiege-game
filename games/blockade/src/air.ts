@@ -40,6 +40,8 @@ export class Air {
   told = new Map<number, Fly>();
   private bursts: Burst[] = [];
   constructor(private sim: Sim) {}
+  whole() { return { squads: this.squads, guards: this.guards, hangars: [...this.hangars].map(([id, h]) => ({ ...h, id })), bursts: this.bursts }; }
+  take({ hangars, ...s }: ReturnType<Air['whole']>): void { Object.assign(this, s); this.hangars = new Map(hangars.map((h) => [h.id, h])); }
 
   deck(s: Ship): void { this.hangars.set(s.id, { ready: { rocket: SQUAD.hangar, torp: SQUAD.hangar, bomb: SQUAD.hangar }, made: { rocket: 0, torp: 0, bomb: 0 }, back: [] }); }
   /** The squadron that is out, not one on its way home. */

@@ -8,9 +8,11 @@ import {
   type Armour, type Attack, type Kind, type Level, type Squad,
 } from './data';
 import { View, type Look, type Place } from './draw';
-import { Sim, ramOf, roomOf, sellFor, waveOf, worthOf, type Ev, type Order, type Pet } from './sim';
+import { Sim, ramOf, roomOf, sellFor, waveOf, worthOf, type Ev, type No, type Order, type Pet } from './sim';
 import { newSound, type Sound } from './sound';
 import { T } from './words';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Input, type Opts, type Round } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
@@ -25,6 +27,15 @@ const board$ = $<HTMLCanvasElement>('board'), map$ = $<HTMLCanvasElement>('map')
 /** Where the player sits: the second lane of the blue team, or the only one. */
 let ME = 1;
 let view: View;
+/** Everybody else at the table, where there are others. */
+const party = Party.here<Squad | 'drawn', Opts>({ game: online, sides: true, begin: together, back: () => leave() });
+let live: Live<Round, Input> | null = null;
+/** What the player wants, one after the other, and what has happened since the last picture. */
+let wishes: Order[] = [];
+let news: Ev[] = [];
+/** The own team. */
+const us = () => sim.f.team(ME);
+const hurried = () => (live ? live.sim.ready.includes(ME) : hurry);
 let sim: Sim;
 let bots: Bot[] = [];
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
@@ -55,17 +66,26 @@ const atHome = () => 'lane' in place && place.lane === ME;
 function order(o: Order, good: Sound): boolean {
   if (mode !== 'play') return false;
   sound.wake();
-  const no = sim.order(ME, o);
+  const no = live ? asked(o) : sim.order(ME, o);
   if (no) { toast(T.no[no]); sound.play('no'); return false; }
   sound.play(good);
   return true;
+}
+/** Whether the rules would take it, tried on a copy: only one device runs them. */
+function asked(o: Order): No | null {
+  const s = structuredClone(sim.s), was = sim.s;
+  sim.s = s;
+  const no = sim.order(ME, o);
+  sim.s = was;
+  if (!no) wishes.push(o);
+  return no;
 }
 const hire = (n: number) => { if (order({ do: 'hire', n }, 'hire')) pulse($('hires').children[n]); };
 const eco: (() => void)[] = [() => order({ do: 'thread' }, 'buy'), () => order({ do: 'boost' }, 'buy'), () => order({ do: 'ram' }, 'buy'), ...HOSTS.map((part) => () => { order({ do: 'host', part }, 'buy'); })];
 function pulse(el: Element): void { el.animate?.([{ scale: 0.94 }, { scale: 1 }], 120); }
 function raise(): void { const q = petNow(); if (q) order({ do: 'raise', pet: q.id }, 'raise'); }
 function sell(): void { const q = petNow(); if (q && order({ do: 'sell', pet: q.id }, 'sell')) picked = 0; }
-function go(): void { if (sim.s.phase === 'break') { hurry = true; shop = null; sound.play('pick'); } }
+function go(): void { if (sim.s.phase === 'break' && !hurried()) { if (live) wishes.push({ do: 'ready' }); else hurry = true; shop = null; sound.play('pick'); } }
 function choose(k: Kind | null): void { shop = k; picked = 0; if (k) { see({ lane: ME }); sound.play('pick'); } }
 function see(p: Place, byHand = false): void { place = p; if (byHand) { chosen = true; picked = 0; } view.recentre(); }
 /** Where in the own yard that is, in cells, or null outside of it. */
@@ -123,7 +143,7 @@ function up(): void {
 /** Where an animal that is carried would go: onto another one to change places, else like a new one. */
 function landing(free: [number, number], pet: Pet): [number, number] {
   const other = sim.petAt(ME, ...free);
-  if (other && other !== pet) return [other.x, other.y];
+  if (other && other.id !== pet.id) return [other.x, other.y];
   const near = (v: number, most: number) => Math.max(0, Math.min(most - 1, Math.round((v - 0.5) / HALF) * HALF));
   return [near(free[0], YARD.w), near(free[1], YARD.h)];
 }
@@ -168,7 +188,7 @@ const pad = new Pad({}, () => false, (lost) => {
   if (lost) pause();
 });
 const panels = ['title', 'paused', 'done'];
-const menu = new Menu(pad, () => (mode === 'play' ? (drawer ? $('side') : null) : (panels.map($).find((el) => !el.hidden) ?? null)), () => { if (drawer) open(false); else if (mode === 'pause') resume(); else if (mode === 'done') leave(); });
+const menu = new Menu(pad, () => (mode === 'play' ? (drawer ? $('side') : null) : party?.sheet ?? (panels.map($).find((el) => !el.hidden) ?? null)), () => { if (party?.back()) return; if (drawer) open(false); else if (mode === 'pause') resume(); else if (mode === 'done') leave(); });
 const nudges = new Nudges(pad);
 function open(on: boolean): void {
   if (drawer === on) return;
@@ -198,7 +218,7 @@ function act(): void {
 function command(dt: number): void {
   pad.read();
   if (!pad.active) return;
-  if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
+  if (pad.pressed('menu') && !party?.sheet) return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
   if (mode !== 'play') return menu.read(dt);
   if (pad.pressed('r2')) go();
   if (pad.pressed('view')) speed();
@@ -237,7 +257,7 @@ onPress((e) => {
   else if (e.code === 'Space') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); go(); }
   else if (e.code === 'KeyT') speed();
   else if (e.code === 'KeyZ') see({ lane: ME }, true);
-  else if (e.code === 'KeyC') see({ hall: 0 }, true);
+  else if (e.code === 'KeyC') see({ hall: us() }, true);
   else if (e.code === 'Tab') { e.preventDefault(); cycle(e.shiftKey ? -1 : 1); }
 });
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -250,7 +270,7 @@ addEventListener('keydown', (e) => {
   // The first press only shows where the frame is.
   if (walking && atHome()) walk(way); else { byKeys(true); if (!atHome()) see({ lane: ME }, true); }
 });
-function speed(): void { fast = !fast; }
+function speed(): void { if (!party) fast = !fast; }
 
 // ---- words ---------------------------------------------------------------------------------------------
 let toastFor = 0;
@@ -265,7 +285,7 @@ function hear(events: Ev[]): void {
     else if (e.t === 'die') { if (e.z === near) sound.play(e.foe ? 'die' : 'fell'); }
     else if (e.t === 'shot' || e.t === 'pulse') { if (near === sim.f.hall(team) && e.team === team) sound.play(e.t); }
     else if (e.t === 'leak') { if (e.own === ME) { leaked++; sound.play('leak'); navigator.vibrate?.(40); } }
-    else if (e.t === 'host') { if (e.team === 0 && sim.s.tick - said > HZ * 12) { said = sim.s.tick; sound.play('alarm'); if (near !== sim.f.hall(0)) toast(T.alarm); } }
+    else if (e.t === 'host') { if (e.team === us() && sim.s.tick - said > HZ * 12) { said = sim.s.tick; sound.play('alarm'); if (near !== sim.f.hall(us())) toast(T.alarm); } }
     else if (e.t === 'clear') { if (e.own === ME && !leaked) { toast(T.cleared); sound.play('clear'); } }
     else if (e.t === 'wave') {
       const w = waveOf(e.n), extra = sim.s.zones[sim.f.zone(ME)].filter((b) => b.hired).length;
@@ -288,16 +308,16 @@ function hud(): void {
   const { s } = sim, p = mine();
   text('wave', T.wave(s.wave, WAVES));
   const still = s.zones[sim.f.zone(ME)].reduce((n, b) => n + +b.foe, 0), all = s.phase === 'break';
-  text('left', all ? (hurry ? T.going : T.breakLeft(Math.ceil(s.left))) : still ? T.fighting(still, Math.floor(s.since)) : T.helping);
+  text('left', all ? (hurried() ? T.going : T.breakLeft(Math.ceil(s.left))) : still ? T.fighting(still, Math.floor(s.since)) : T.helping);
   $('bar').style.transform = `scaleX(${all ? s.left / (s.wave === 1 ? FIRST_BREAK : BREAK) : 1 - Math.min(1, still / Math.max(1, waveOf(s.wave).n))})`;
   text('bytes', String(Math.floor(p.bytes)));
   text('band', String(Math.floor(p.band)));
   text('income', `+${Math.floor(p.income)}`);
   text('ram', `${ramOf(p)}/${roomOf(p)}`);
   text('fast', fast ? '2×' : '1×');
-  const goes = $<HTMLButtonElement>('go'), off = !all || hurry;
+  const goes = $<HTMLButtonElement>('go'), off = !all || hurried();
   if (goes.disabled !== off) goes.disabled = off;
-  text(goes, all ? (hurry ? T.going : T.go) : T.running);
+  text(goes, all ? (hurried() ? (live && live.sim.people.length > 1 ? `✓ ${live.sim.ready.length}/${live.sim.people.length}` : T.going) : T.go) : T.running);
   if (shownNext !== s.wave) {
     shownNext = s.wave;
     const w = waveOf(s.wave), f = FOES[w.kind], box = make('div'), line = make('p');
@@ -321,7 +341,7 @@ function hud(): void {
     text(u, `${q}`);
   });
   text('queued', p.queue.length ? `${T.queued} ${p.queue.length}` : '');
-  const t = s.teams[0];
+  const t = s.teams[us()];
   const rows: [string, number, number, boolean, string][] = [
     [`${T.thread} ${p.threads}`, THREAD.bytes(p.threads), 0, p.threads >= THREAD.most, T.threadSub(p.threads * (RATE + p.boost * BOOST.add))],
     [`${T.boost} ${p.boost}`, BOOST.bytes(p.boost), BOOST.band(p.boost), p.boost >= BOOST.most, T.boostSub],
@@ -342,9 +362,9 @@ function hud(): void {
   $('gauge').style.transform = `scaleX(${Math.min(1, worth / want)})`;
   $('gauge').style.background = worth >= want ? '#6df0a4' : worth > want * 0.75 ? '#ffd43b' : '#ff7a95';
   // Back home, or over to the host when it needs looking at.
-  const hall = !all && s.zones[sim.f.hall(0)].some((b) => b.foe), here = atHome();
+  const hall = !all && s.zones[sim.f.hall(us())].some((b) => b.foe), here = atHome();
   hide('home', here && !hall);
-  text('home', here ? T.hostOf(true) : T.laneOf(true, ME + 1, true));
+  text('home', here ? T.hostOf(true) : T.laneOf(true, (ME % sim.f.n) + 1, true));
   flag($('home'), 'on', here && hall);
   const q = petNow(), kind = q?.kind ?? over;
   hide('info', !kind || !!drag?.moved || drawer);
@@ -367,7 +387,7 @@ function hud(): void {
     box.style.transform = `translate(${Math.round(Math.max(4, Math.min(mid.width - bw - 4, x)))}px,${Math.round(Math.max(4, Math.min(mid.height - bh - 4, y)))}px)`;
   }
 
-  const tip = all && !hurry && !drag && !kind ? (s.wave === 6 && document.body.classList.contains('up') ? T.tipPhoneMap : T.tips[s.wave - 1] ?? '') : '';
+  const tip = all && !hurried() && !drag && !kind ? (s.wave === 6 && document.body.classList.contains('up') ? T.tipPhoneMap : T.tips[s.wave - 1] ?? '') : '';
   if (tip) text('tip', tip);
   $('tip').className = tip ? 'on' : '';
 }
@@ -382,7 +402,7 @@ function marks(): void {
 function table(id: string): void {
   const t = document.createElement('table'), row = (cells: string[], tag: string, cls = '') => { const r = make('tr', '', cls); for (const c of cells) r.append(make(tag, c)); return r; };
   t.append(row(T.table, 'th'));
-  sim.s.players.forEach((p, i) => t.append(row([`${sim.f.team(i) ? T.them : T.us} ${i === ME ? T.you : T.seat((i % sim.f.n) + 1)}`, p.squad === 'drawn' ? T.drawn[0] : T.squads[p.squad][0], `${worthOf(p)}`, `${p.kills}`, `${p.leaks}`, `${p.sent}`], 'td', `t${sim.f.team(i)}${i === ME ? ' me' : ''}`)));
+  sim.s.players.forEach((p, i) => t.append(row([`${sim.f.team(i) ? T.them : T.us} ${i === ME ? T.you : view.names.get(i) ?? T.seat((i % sim.f.n) + 1)}`, p.squad === 'drawn' ? T.drawn[0] : T.squads[p.squad][0], `${worthOf(p)}`, `${p.kills}`, `${p.leaks}`, `${p.sent}`], 'td', `t${sim.f.team(i)}${i === ME ? ' me' : ''}`)));
   $(id).replaceChildren(t);
 }
 
@@ -406,24 +426,45 @@ function round(seed: number, mineIs: Squad | 'drawn' | null, foes: Level, n: num
   bots = all.map((_, i) => new Bot(i, MINDS[i >= n ? foes : 'normal'], seed)).filter((b) => !mineIs || b.me !== ME);
 }
 function step(): void {
-  for (const b of bots) b.act(sim);
+  if (!live) for (const b of bots) b.act(sim);
   const team = 'hall' in place ? place.hall : sim.f.team(place.lane);
   view.before(sim, team);
+  if (live) return live.step();
   sim.step();
+  happened();
+}
+/** What is seen and heard of it. */
+function happened(): void {
+  const team = 'hall' in place ? place.hall : sim.f.team(place.lane);
   view.take(sim, sim.events, team, mode === 'title' ? -1 : ME);
-  if (mode === 'play') hear(sim.events);
-  if (mode === 'play') {
+  if (mode === 'play' || live) hear(sim.events);
+  if (mode === 'play' || live) {
     drops.owed += pay.made(value.made(sim.s, ME));
     // Seen only in the own lane, elsewhere just the number.
     if (drops.owed) { const e = sim.events.find((v) => v.t === 'die' && v.foe && v.own === ME); if (e?.t === 'die' && 'lane' in place && place.lane === ME) drops.fall(view.toScreen(e.x, e.y)); }
   }
   sim.events.length = 0;
 }
+/** The round as it goes on every device at the table. */
+function together(deal: Deal<Squad | 'drawn', Opts>): void {
+  wishes = []; news = [];
+  live = party!.playLive(online, () => ({ o: wishes.shift() ?? null }), (events) => { news.push(...(events as Ev[])); });
+  ME = live.mine;
+  sim = live.sim.sim;
+  view.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  begin(party!.alone ? EFFORTS[LEVELS.indexOf(deal.opts.level)] : 'normal');
+}
+/** Leaves the others, if there are any. */
+function away(): void { live = null; party?.done(); view.names.clear(); }
 function start(seed = (Math.random() * 1e9) | 0): void {
   sound.wake();
   keep('legion', { ...kept('legion'), squad, level, size });
+  if (party) { away(); return party.ready(squad, { level, size, versus: false }); }
   round(seed, squad, level, size);
-  pay.begin(EFFORTS[LEVELS.indexOf(level)]);
+  begin(EFFORTS[LEVELS.indexOf(level)]);
+}
+function begin(effort: (typeof EFFORTS)[number]): void {
+  pay.begin(effort);
   drops.clear();
   mode = 'play';
   shop = drag = null;
@@ -441,13 +482,15 @@ function demo(): void {
   place = { lane: (Math.random() * MOST) | 0 };
   while (!(sim.s.wave === 7 && sim.s.phase === 'fight' && sim.s.since > 5) && sim.s.phase !== 'over') { for (const b of bots) b.act(sim); sim.step(); sim.events.length = 0; }
 }
-function leave(): void { mode = 'title'; demo(); score(); show('title'); $('start').focus({ preventScroll: true }); }
+function leave(): void { away(); mode = 'title'; demo(); score(); show('title'); $('start').focus({ preventScroll: true }); }
 function pause(): void { if (mode !== 'play') return; open(false); mode = 'pause'; drag = null; table('table1'); show('paused'); $('resume').focus(); }
 function resume(): void { mode = 'play'; nudges.clear(); loop.reset(); show(null); }
 function mute(): void { sound.muted = !sound.muted; loudness(); }
 function loudness(): void { for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
 function score(): void { const k = kept('legion'); text('best', T.best(Number(k.won) || 0, Number(k.of) || 0)); }
 function finish(): void {
+  live = null;
+  party?.done();
   scored({ g: 'legion', r: sim.s.won === sim.f.team(ME) ? 'won' : 'lost', s: sim.s.tick / HZ });
   mode = 'done';
   const won = sim.s.won === sim.f.team(ME), k = kept('legion');
@@ -478,17 +521,24 @@ function look(): Look {
   return l;
 }
 function tick(dt: number): void {
-  const run = mode === 'play' || mode === 'title';
+  // Nobody can hold up the others.
+  const run = mode === 'play' || mode === 'title' || (mode === 'pause' && !!live && !party!.alone);
+  let between = loop.between;
   if (run) {
-    loop.steps(dt * (hurry && sim.s.phase === 'break' ? 14 : fast && mode === 'play' ? 2 : 1), step);
+    loop.steps(dt * (live ? 1 : hurry && sim.s.phase === 'break' ? 14 : fast && mode === 'play' ? 2 : 1), step);
+    between = loop.between;
+    if (live) {
+      between = live.see(between);
+      if (news.length) { sim.events = news; news = []; happened(); }
+    }
     if (mode === 'title' && sim.s.phase === 'break') sim.s.left = 0;
     if (mode === 'title' && (sim.s.phase === 'over' || sim.s.wave > 16)) demo();
     // With the own lane safe, the host is where things happen.
-    if (mode === 'play' && !chosen && atHome() && sim.s.phase === 'fight' && !sim.s.zones[sim.f.zone(ME)].length && sim.s.zones[sim.f.hall(0)].some((b) => b.foe)) see({ hall: 0 });
+    if (mode === 'play' && !chosen && atHome() && sim.s.phase === 'fight' && !sim.s.zones[sim.f.zone(ME)].length && sim.s.zones[sim.f.hall(us())].some((b) => b.foe)) see({ hall: us() });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
     if (toastFor > 0 && (toastFor -= dt) <= 0) $('toast').className = '';
   }
-  view.draw(sim, mode === 'pause' ? 0 : dt, loop.between, look());
+  view.draw(sim, run ? dt : 0, between, look());
   if (mode === 'play') { hud(); view.map(map$, sim, place, ME); }
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); }, HZ);
@@ -556,15 +606,17 @@ img.onload = () => {
   HIRES.forEach((h, n) => { const b = make('button'), s = make('span', ' '); s.append(make('i')); const u = make('u'); u.hidden = true; b.append(mug(h.foe), make('b', T.foes[h.foe]), s, u); b.title = `${'QWERASDF'[n]}　${T.incoming}`; b.addEventListener('click', () => hire(n)); $('hires').append(b); });
   eco.forEach((fn, i) => { const b = make('button'), s = make('span'); s.append(make('i', '', 'y'), ' ', make('i', '', 'c')); b.append(make('b'), s, make('small')); b.title = 'BNGHJK'[i]; b.addEventListener('click', () => { fn(); pulse(b); }); $('eco').append(b); });
   picks(); keys(); loudness(); score(); turn(0);
-  for (const [id, fn] of [['start', () => start()], ['again', () => start()], ['restart', () => start()], ['resume', resume], ['leave', leave], ['leave2', leave], ['pause', pause], ['fast', speed], ['go', go], ['raise', raise], ['sell', sell], ['home', () => see(atHome() ? { hall: 0 } : { lane: ME }, true)]] as [string, () => void][]) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['start', () => start()], ['again', () => start()], ['restart', () => start()], ['resume', resume], ['leave', leave], ['leave2', leave], ['pause', pause], ['fast', speed], ['go', go], ['raise', raise], ['sell', sell], ['home', () => see(atHome() ? { hall: us() } : { lane: ME }, true)]] as [string, () => void][]) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   demo();
   show('title');
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !live) pause(); });
+  $('fast').hidden = !!party;
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__legion = {
+    party, get live() { return live; }, put,
     get sim() { return sim; }, get mode() { return mode; }, get view() { return view; }, get shop() { return shop; }, get picked() { return picked; }, get place() { return place; }, get tab() { return tab; }, get cell() { return cell; }, get drawer() { return drawer; },
     get ME() { return ME; }, start, step, tick, see, YARD, get top() { return (p: number) => sim.f.top(p); }, set size(n: number) { size = n; }, set squad(k: Squad | 'drawn') { squad = k; }, byHand() { loop.stop(); }, helper() { bots.push(new Bot(ME, MINDS.normal, 5)); },
   };

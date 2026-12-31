@@ -30,10 +30,11 @@ export const ATRIUM = { x: MID, z: 27, r: 6 };
 export const AISLE: number[] = [];
 /** Where one comes in. */
 export const DOOR = { x: 0, z: 0 };
+const aisle = (d: number): number[] => [0, 1, 2].map((i) => Math.round((TERRACE + 14 + (i * (d - TERRACE - 15)) / 3) * 2) / 2);
 function house(h: House): void {
   W = h.w; D = h.d; TERRACE = h.terrace; MID = h.mid; WEST = h.west; EAST = h.east;
   STAIRS.splice(0, 3, ...[{ x: MID - 5, w: 10 }, { x: WEST, w: 3.4 }, { x: EAST - 3.4, w: 3.4 }].map((s) => ({ ...s, z: TERRACE, d: 2.6 })));
-  AISLE.splice(0, 3, ...[0, 1, 2].map((i) => Math.round((TERRACE + 14 + (i * (D - TERRACE - 15)) / 3) * 2) / 2));
+  AISLE.splice(0, 3, ...aisle(D));
   DOOR.x = MID; DOOR.z = D - 2.2;
 }
 house(BASE);
@@ -136,6 +137,24 @@ export function arrange(l: Layout): void {
 arrange(OWN as Layout);
 /** The chair somebody sits on who is at this very spot. */
 export const chairAt = (x: number, z: number): Chair | null => CHAIRS.find((c) => Math.abs(c.x - x) < 0.09 && Math.abs(c.z - z) < 0.09) ?? null;
+
+/** How far down the hall things are that every hall has, one that is `d` deep: the terrace, both ends of what stands along the promenade, the door. */
+const marks = (d: number): number[] => [0, ...aisle(d).flatMap((z) => [z - 4, z + 4]), d - 3, d];
+/**
+ * Where somebody is here who is at this spot of another hall, which is `d` deep: that of the phone app has fewer rows. So
+ * whoever is at the bar there is at the bar here, and in between the way is longer or shorter. `chair` is the one they sit on.
+ */
+export function here(x: number, z: number, d: number, chair = -1): { x: number; z: number } {
+  if (d === D) return { x, z };
+  const c = CHAIRS[chair];
+  if (c) return { x: c.x, z: c.z };
+  const from = marks(d), to = marks(D);
+  let i = 1;
+  while (i < from.length - 1 && z > from[i]) i++;
+  const p = { x, z: to[i - 1] + ((z - from[i - 1]) * (to[i] - to[i - 1])) / (from[i] - from[i - 1]) };
+  push(p);
+  return p;
+}
 
 /** How high the floor is. */
 export function lift(x: number, z: number): number {

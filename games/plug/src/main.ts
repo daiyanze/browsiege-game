@@ -3,6 +3,8 @@ import { Keys, Loop, Menu, Pad, Thumbs, ahead, keep, kept } from '../../../share
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Opts } from './online';
 import TEAM from 'virtual:team';
 import { byteIcon, sign, signOf } from './art';
 import { CAST, CHANGE, CORES, HEROES, HZ, PERKS_AT, PLACES, PLUGINS, PLUGIN_IDS, PLUGS, PULL, WISH, need, TOP, ULT, type HeroId, type PluginId, type Team } from './data';
@@ -25,6 +27,15 @@ let endIn = 0;
 /** Whom the player beat or helped to beat, as far as coins fell for it. */
 let beaten = 0;
 let ME = 0;
+/** Everybody else at the table, where there are others. */
+const party = Party.here<HeroId, Opts>({ game: online, sides: true, begin: together, back: pickAgain });
+let live: Live<Sim, Input> | null = null;
+/** What the other people are called, and what has happened since the last picture. */
+let names = new Map<number, string>(), news: Ev[] = [];
+const us = (): Team => me().team as Team;
+const them = (): Team => (1 - me().team) as Team;
+/** Nobody can hold up the others. */
+const runs = () => mode === 'play' || ((mode === 'paused' || mode === 'shop') && !!live && !party!.alone);
 const me = (): Unit => sim.unit(ME)!;
 /** Coins for the purse of all games. The bytes of the shop are something else. */
 const pay = new Pay(), drops = new Drops($('stage'), () => { const u = me(); return u.dead ? null : art.toPage(u.x, u.y - 60); });
@@ -49,8 +60,8 @@ const pad = new Pad<Act>({ r2: 'hit', south: 'hit', west: 's0', north: 's1', r1:
   pad.caps();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), goBack);
-function goBack(): void { if (mode === 'paused' || mode === 'shop') go(); else if (mode === 'cast') toTitle(); else if (mode === 'done') pickAgain(); }
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), goBack);
+function goBack(): void { if (party?.back()) return; if (mode === 'paused' || mode === 'shop') go(); else if (mode === 'cast') toTitle(); else if (mode === 'done') pickAgain(); }
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
 function fit(): void { if (!art) return; art.size(innerWidth, innerHeight); art.low = touch && innerWidth < innerHeight ? 190 : 0; }
@@ -140,21 +151,36 @@ function show(next: Mode): void {
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
 function pause(): void { board('board'); show('paused'); $('resume').focus({ preventScroll: true }); }
-function toTitle(): void { if (!demo) begin(true); show('title'); $('start').focus({ preventScroll: true }); }
-function pickAgain(): void { show('cast'); choose(); ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus({ preventScroll: true }); }
+function toTitle(): void { away(); if (!demo) begin(true); show('title'); $('start').focus({ preventScroll: true }); }
+function pickAgain(): void { away(); show('cast'); choose(); ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus({ preventScroll: true }); }
 function mute(): void { sound.muted = !sound.muted; for (const b of document.querySelectorAll('.mute')) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
 function begin(show: boolean, seed = (Math.random() * 2 ** 31) | 0): void {
   demo = show;
   sim = new Sim(show ? { seed, hero, level: 1, bots: [1, 1] } : { seed, hero, level });
   ME = show ? sim.s.players[2].id : sim.s.players[0].id;
+  fresh(show, EFFORTS[level]);
+}
+/** The match as it goes on every device at the table. */
+function together(deal: Deal<HeroId, Opts>): void {
+  news = [];
+  live = party!.playLive(online, () => (mode === 'play' ? read() : { ...idle(), order: orders.shift() ?? '' }), (events) => { news.push(...(events as Ev[])); });
+  ({ sim, mine: ME } = live);
+  demo = false;
+  names = art.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  fresh(false, party!.alone ? EFFORTS[deal.opts.level] : 'normal');
+  go();
+}
+/** Leaves the others, if there are any. */
+function away(): void { live = null; party?.done(); names.clear(); }
+function fresh(show: boolean, effort: (typeof EFFORTS)[number]): void {
   warm = show ? 1300 : 0;
   loop.reset(); art.reset(sim, ME);
   drops.clear();
-  if (!show) pay.begin(EFFORTS[level]);
+  if (!show) pay.begin(effort);
   endIn = beaten = 0; orders.length = 0; feed.length = 0; $('feed').replaceChildren(); $('banner').className = ''; bigIn = 0; wantShop = goHome = false; seenPerk = -2; tipped = false;
   if (!show) hudStart();
 }
-function start(seed?: number): void { sound.wake(); save(); begin(false, seed); go(); }
+function start(seed?: number): void { sound.wake(); save(); if (party) { away(); return party.ready(hero, { level, versus: false }); } begin(false, seed); go(); }
 const el = (tag: string, text = '', name = ''): HTMLElement => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
 const press = (id: string, n: number) => [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 
@@ -207,6 +233,12 @@ function stock(): void {
 /** Time stands still in the shop, so an order is carried out on its own. */
 function trade(what: string): void {
   const p = me().hero!, before = p.bytes, had = document.activeElement as HTMLElement | null;
+  if (live) {
+    // The others go on meanwhile, so it is asked for like anything else.
+    const [k, id] = what.split(':') as ['buy' | 'sell', PluginId], price = sim.price(p, id), can = k === 'sell' || (price > 0 && p.bytes >= price && sim.room(p, id));
+    if (can) orders.push(what);
+    return sound.play(can ? 'buy' : 'no');
+  }
   sim.deal(ME, what);
   sound.play(p.bytes !== before ? 'buy' : 'no');
   stock();
@@ -221,7 +253,7 @@ let bigIn = 0;
 const feed: { li: HTMLElement; t: number }[] = [];
 function big(text: string, small = '', tone = '', secs = 2.4): void { put('big', text); put('small', small); $('banner').className = `on ${tone}`; bigIn = secs; }
 function faces(): void {
-  for (const t of [0, 1] as Team[]) $(t ? 'theirs' : 'ours').replaceChildren(...sim.s.players.filter((p) => sim.teamOf(p) === t).map((p) => { const li = el('li', '', p.id === ME ? 'me' : ''); li.dataset.id = `${p.id}`; li.style.setProperty('--c', t ? 'var(--orange)' : 'var(--blue)'); li.append(portrait(sheet, p.who, true), el('b'), el('i')); li.title = T.names[p.who]; return li; }));
+  for (const t of [us(), them()]) $(t !== us() ? 'theirs' : 'ours').replaceChildren(...sim.s.players.filter((p) => sim.teamOf(p) === t).map((p) => { const li = el('li', '', p.id === ME ? 'me' : ''); li.dataset.id = `${p.id}`; li.style.setProperty('--c', t !== us() ? 'var(--orange)' : 'var(--blue)'); li.append(portrait(sheet, p.who, true), el('b'), el('i')); li.title = names.get(p.id) ?? T.names[p.who]; return li; }));
 }
 let acts: HTMLElement[][] = [];
 function hudStart(): void {
@@ -240,20 +272,20 @@ function line(): [string, string] {
   if (s.won >= 0) return ['', ''];
   if (u.dead) return [T.back(Math.ceil(p.gone)), 'bad'];
   if (p.pull > 0) return [T.line.pulling, 'good'];
-  if (s.open[0]) return [T.line.ours, 'bad'];
-  if (s.open[1]) return [T.line.open, 'good'];
+  if (s.open[us()]) return [T.line.ours, 'bad'];
+  if (s.open[them()]) return [T.line.open, 'good'];
   if (p.recall > 0) return [T.line.homing, ''];
-  if (s.units.some((q) => q.team === 1 && (q.kind === 'tower' || q.kind === 'core') && !q.dead && q.target === ME)) return [T.line.shot, 'bad'];
+  if (s.units.some((q) => q.team === them() && (q.kind === 'tower' || q.kind === 'core') && !q.dead && q.target === ME)) return [T.line.shot, 'bad'];
   if (u.hp < u.max * 0.3 && !sim.atHome(u)) return [T.line.low, 'bad'];
-  const near = PLUGS[1].findIndex(([x, y], l) => s.plugs[1][l] && Math.hypot(x - u.x, y - u.y) < 700 && !s.units.some((q) => q.kind === 'tower' && q.team === 1 && q.lane === l));
+  const near = PLUGS[them()].findIndex(([x, y], l) => s.plugs[them()][l] && Math.hypot(x - u.x, y - u.y) < 700 && !s.units.some((q) => q.kind === 'tower' && q.team === them() && q.lane === l));
   if (near >= 0) return [T.line.free, 'good'];
-  if (Math.hypot(CORES[1][0] - u.x, CORES[1][1] - u.y) < 620 && !s.plugs[1].includes(false)) return [T.line.shield, ''];
+  if (Math.hypot(CORES[them()][0] - u.x, CORES[them()][1] - u.y) < 620 && !s.plugs[them()].includes(false)) return [T.line.shield, ''];
   if (p.wait.length) return [T.line.bought, ''];
   if (played < 5) {
     if (inFold(u) >= 0) return [T.line.fold, ''];
-    const wall = s.units.find((q) => q.kind === 'tower' && q.team === 1 && Math.hypot(q.x - u.x, q.y - u.y) < 640);
-    if (wall && !s.units.some((q) => isMob(q) && q.team === 0 && Math.hypot(q.x - wall.x, q.y - wall.y) < wall.range)) return [T.line.cover, ''];
-    if (!tipped) { if (s.units.filter((q) => q.kind === 'tower' && q.team === 1).length < 6) tipped = true; return [T.line.first, '']; }
+    const wall = s.units.find((q) => q.kind === 'tower' && q.team === them() && Math.hypot(q.x - u.x, q.y - u.y) < 640);
+    if (wall && !s.units.some((q) => isMob(q) && q.team === us() && Math.hypot(q.x - wall.x, q.y - wall.y) < wall.range)) return [T.line.cover, ''];
+    if (!tipped) { if (s.units.filter((q) => q.kind === 'tower' && q.team === them()).length < 6) tipped = true; return [T.line.first, '']; }
   }
   return ['', ''];
 }
@@ -261,9 +293,9 @@ let seenPerk = -2;
 let pullAt = 0;
 function hud(dt: number): void {
   const { s } = sim, u = me(), p = u.hero!;
-  put('time', clock(sim.secs)); put('a', `${s.kills[0]}`); put('z', `${s.kills[1]}`);
-  for (const t of [0, 1]) s.plugs[t].forEach((on, l) => name($(`p${t}`).children[l] as HTMLElement, on ? '' : 'no'));
-  for (const li of document.querySelectorAll<HTMLElement>('#strip li')) { const q = sim.unit(+li.dataset.id!)!, h = q.hero!; name(li, `${q.id === ME ? 'me' : ''}${q.dead ? ' out' : ''}`); const [, b, i] = [...li.children] as HTMLElement[], n = q.dead ? `${Math.ceil(h.gone)}` : ''; if (b.textContent !== n) b.textContent = n; const w = q.dead ? 0 : q.team === 0 || q.seen[0] ? Math.ceil((q.hp / q.max) * 20) * 5 : 100; i.style.width = `${w}%`; }
+  put('time', clock(sim.secs)); put('a', `${s.kills[us()]}`); put('z', `${s.kills[them()]}`);
+  for (const t of [0, 1]) s.plugs[t ? them() : us()].forEach((on, l) => name($(`p${t}`).children[l] as HTMLElement, on ? '' : 'no'));
+  for (const li of document.querySelectorAll<HTMLElement>('#strip li')) { const q = sim.unit(+li.dataset.id!)!, h = q.hero!; name(li, `${q.id === ME ? 'me' : ''}${q.dead ? ' out' : ''}`); const [, b, i] = [...li.children] as HTMLElement[], n = q.dead ? `${Math.ceil(h.gone)}` : ''; if (b.textContent !== n) b.textContent = n; const w = q.dead ? 0 : q.seen[us()] ? Math.ceil((q.hp / q.max) * 20) * 5 : 100; i.style.width = `${w}%`; }
   const [text, tone] = line(); put('line', text); name($('line'), tone);
   if (bigIn > 0 && (bigIn -= dt) <= 0) $('banner').className = '';
   for (const q of feed) if ((q.t -= dt) <= 0) q.li.remove();
@@ -288,17 +320,17 @@ function hud(dt: number): void {
 }
 /** Coins fall where somebody the player beat, or helped to beat, was. */
 function earned(events: Ev[]): void {
-  drops.owed += pay.made(value.made(sim.s));
+  drops.owed += pay.made(value.made(sim.s, ME));
   const { kills, helps } = me().hero!;
   if (kills + helps === beaten) return;
   beaten = kills + helps;
-  const e = events.find((q) => q.e === 'kill' && sim.unit(q.id)?.team === 1), b = e && 'id' in e ? sim.unit(e.id) : null;
+  const e = events.find((q) => q.e === 'kill' && sim.unit(q.id)?.team === them()), b = e && 'id' in e ? sim.unit(e.id) : null;
   if (b) drops.fall(art.toPage(b.x, b.y - 30));
 }
 function tell(events: Ev[]): void {
   const u = me();
   for (const e of events) {
-    const loud = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - u.x, y - u.y) / 1000), of = (id: number) => { const q = sim.unit(id); return q ? (id === ME ? 1 : q.seen[0] ? loud(q.x, q.y) * 0.5 : 0) : 0; };
+    const loud = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - u.x, y - u.y) / 1000), of = (id: number) => { const q = sim.unit(id); return q ? (id === ME ? 1 : q.seen[us()] ? loud(q.x, q.y) * 0.5 : 0) : 0; };
     switch (e.e) {
       case 'hurt': if (e.id === ME) sound.play('hurt', 0.8); else if (e.by === ME) sound.play('hit', 0.8); break;
       case 'swing': case 'shoot': { const v = of(e.id); if (v > 0.05) sound.play(e.e, e.id === ME ? 0.8 : v * 0.5); break; }
@@ -310,47 +342,48 @@ function tell(events: Ev[]): void {
       case 'home': case 'back': if (e.id === ME) sound.play(e.e); break;
       case 'put': if (e.id === ME) sound.play('buy'); break;
       case 'kill': {
-        const a = sim.unit(e.by), b = sim.unit(e.id)!, li = el('li', '', e.by === ME || e.id === ME ? 'mine' : ''), head = (q: Unit) => { const c = portrait(sheet, q.hero!.who, true); c.style.setProperty('--c', q.team ? 'var(--orange)' : 'var(--blue)'); return c; };
-        if (a?.hero) li.append(head(a)); else li.append(b.team ? T.blue : T.orange);
+        const a = sim.unit(e.by), b = sim.unit(e.id)!, li = el('li', '', e.by === ME || e.id === ME ? 'mine' : ''), head = (q: Unit) => { const c = portrait(sheet, q.hero!.who, true); c.style.setProperty('--c', q.team !== us() ? 'var(--orange)' : 'var(--blue)'); return c; };
+        if (a?.hero) li.append(head(a)); else li.append(b.team !== us() ? T.blue : T.orange);
         li.append('✕', head(b)); $('feed').append(li); feed.push({ li, t: 6 }); if (feed.length > 4) feed.shift()!.li.remove();
         sound.play(e.id === ME ? 'out' : e.by === ME ? 'kill' : 'mate', e.id === ME || e.by === ME ? 1 : 0.5);
-        if (a?.hero && e.streak >= 3) big(T.streak(T.names[a.hero.who], e.streak), '', a.team ? 'bad' : 'good', 1.8);
+        if (a?.hero && e.streak >= 3) big(T.streak(names.get(a.id) ?? T.names[a.hero.who], e.streak), '', a.team !== us() ? 'bad' : 'good', 1.8);
         break;
       }
-      case 'tower': big(T.tower(e.team === 0), T.lanes[e.lane], e.team ? 'good' : 'bad'); sound.play('fall'); break;
-      case 'plug': big(T.pulled(e.team === 0), e.team ? T.small.plugged : T.lanes[e.lane], e.team ? 'good' : 'bad', 3); sound.play(e.team ? 'plug' : 'bad'); break;
-      case 'open': big(e.team ? T.big.opened : T.big.oursOpen, e.team ? T.small.opened : T.small.oursOpen, e.team ? 'good' : 'bad', 3.4); sound.play('fall'); break;
-      case 'shut': big(e.team ? T.big.shut : T.big.oursShut, '', e.team ? 'bad' : 'good'); sound.play('reboot'); break;
+      case 'tower': big(T.tower(e.team === us()), T.lanes[e.lane], e.team !== us() ? 'good' : 'bad'); sound.play('fall'); break;
+      case 'plug': big(T.pulled(e.team === us()), e.team !== us() ? T.small.plugged : T.lanes[e.lane], e.team !== us() ? 'good' : 'bad', 3); sound.play(e.team !== us() ? 'plug' : 'bad'); break;
+      case 'open': big(e.team !== us() ? T.big.opened : T.big.oursOpen, e.team !== us() ? T.small.opened : T.small.oursOpen, e.team !== us() ? 'good' : 'bad', 3.4); sound.play('fall'); break;
+      case 'shut': big(e.team !== us() ? T.big.shut : T.big.oursShut, '', e.team !== us() ? 'bad' : 'good'); sound.play('reboot'); break;
       case 'soon': if (e.what === 'boss') big(T.big.soon); break;
       case 'boss': big(T.big.boss, T.small.boss, '', 3); sound.play('boss'); break;
-      case 'reboot': big(e.team ? T.big.bossWon : T.big.bossLost, e.team ? T.small.bossWon : T.small.bossLost, e.team ? 'good' : 'bad', 3.2); sound.play('reboot'); break;
+      case 'reboot': big(e.team !== us() ? T.big.bossWon : T.big.bossLost, e.team !== us() ? T.small.bossWon : T.small.bossLost, e.team !== us() ? 'good' : 'bad', 3.2); sound.play('reboot'); break;
       case 'turn': big(T.big.turn, '', '', 1.5); sound.play('turn', 0.7); break;
       case 'late': case 'final': big(T.big[e.e], T.small[e.e], 'bad', 3.4); sound.play('bad'); break;
       case 'wave': if (sim.secs < 20) { big(T.big.wave, T.small.wave); sound.play('wave'); } break;
-      case 'said': big(T.said[e.what as 'come'], '', '', 1.5); sound.play('call'); break;
-      case 'over': endIn = 2.8; sound.play(e.won === 0 ? 'won' : 'lost'); break;
+      case 'said': if (sim.unit(e.id)?.team === us()) { big(T.said[e.what as 'come'], '', '', 1.5); sound.play('call'); } break;
+      case 'over': endIn = 2.8; sound.play(e.won === us() ? 'won' : 'lost'); break;
     }
   }
 }
 /** Everybody and what they did. */
 function board(id: string): void {
   const rows: HTMLElement[] = [], { s } = sim;
-  for (const t of [0, 1] as Team[]) {
-    const head = el('li', '', 'head'); head.append(el('i'), el('span', t ? T.orange : T.blue), ...T.table.map((v) => { const i = el('i'); i.title = v; i.append(el('b', v), el('b', v.length > 4 ? `${v.slice(0, 3)}.` : v, 'short')); return i; }), el('i')); rows.push(head);
+  for (const t of [us(), them()]) {
+    const head = el('li', '', 'head'); head.append(el('i'), el('span', t !== us() ? T.orange : T.blue), ...T.table.map((v) => { const i = el('i'); i.title = v; i.append(el('b', v), el('b', v.length > 4 ? `${v.slice(0, 3)}.` : v, 'short')); return i; }), el('i')); rows.push(head);
     for (const p of s.players) if (sim.teamOf(p) === t) {
-      const li = el('li', '', p.id === ME ? 'me' : ''), f = portrait(sheet, p.who, true), d = el('div'); f.className = 'f'; li.style.setProperty('--c', t ? 'var(--orange)' : 'var(--blue)');
+      const li = el('li', '', p.id === ME ? 'me' : ''), f = portrait(sheet, p.who, true), d = el('div'); f.className = 'f'; li.style.setProperty('--c', t !== us() ? 'var(--orange)' : 'var(--blue)');
       d.append(...p.plugs.map((q) => signOf(q.id, 26)));
-      li.append(f, el('span', T.names[p.who]), ...[p.kills, p.deaths, p.helps].map((v) => el('i', `${v}`)), el('i', p.dealt > 999 ? `${(p.dealt / 1000).toFixed(1)}k` : `${Math.round(p.dealt)}`), d); rows.push(li);
+      li.append(f, el('span', names.get(p.id) ?? T.names[p.who]), ...[p.kills, p.deaths, p.helps].map((v) => el('i', `${v}`)), el('i', p.dealt > 999 ? `${(p.dealt / 1000).toFixed(1)}k` : `${Math.round(p.dealt)}`), d); rows.push(li);
     }
   }
   $(id).replaceChildren(...rows);
 }
 function finish(): void {
-  const won = sim.s.won === 0;
+  const own = us(), won = sim.s.won === own, score = [sim.s.kills[own], sim.s.kills[1 - own]] as const;
+  live = null; party?.done();
   $('verdict').textContent = won ? T.won : T.lost;
-  $('story').textContent = T.story(won, clock(sim.secs), sim.s.kills[0], sim.s.kills[1]);
-  pay.made(value.made(sim.s)); pay.prize(value.prize(sim.s)); pay.show($('story'));
-  scored({ g: 'plug', r: won ? 'won' : 'lost', u: 'score', n: [sim.s.kills[0], sim.s.kills[1]], s: sim.secs, h: sim.s.players[ME].who });
+  $('story').textContent = T.story(won, clock(sim.secs), ...score);
+  pay.made(value.made(sim.s, ME)); pay.prize(value.prize(sim.s, own)); pay.show($('story'));
+  scored({ g: 'plug', r: won ? 'won' : 'lost', u: 'score', n: [...score], s: sim.secs, h: me().hero!.who });
   $('done').className = `panel ${won ? 'won' : 'lost'}`;
   board('last'); played++; save(); show('done');
   $('done').scrollTop = 0; $('again').focus({ preventScroll: true });
@@ -358,7 +391,7 @@ function finish(): void {
 
 function frame(dt: number): void {
   pad.read();
-  if (pad.active && pad.pressed('menu')) { if (mode === 'play') return pause(); if (mode === 'paused' || mode === 'shop') return go(); }
+  if (pad.active && pad.pressed('menu') && !party?.sheet) { if (mode === 'play') return pause(); if (mode === 'paused' || mode === 'shop') return go(); }
   menu.read(dt);
   if (mode === 'title' && demo) {
     // The match behind the title begins in the middle of things.
@@ -368,13 +401,17 @@ function frame(dt: number): void {
     const u = me(); art.draw(sim, dt, loop.between, null, u.dead ? { x: 1480, y: 1280 } : u);
     return;
   }
-  if (mode !== 'play') return;
-  loop.steps(dt, () => { if (sim.s.won >= 0) return; sim.step({ [ME]: read() }); art.take(sim, sim.events); tell(sim.events); earned(sim.events); });
+  if (!runs()) return;
+  const happened = (events: Ev[]) => { art.take(sim, events); tell(events); earned(events); };
+  loop.steps(dt, () => { if (live) return live.step(); if (sim.s.won >= 0) return; sim.step({ [ME]: read() }); happened(sim.events); });
+  let between = loop.between;
+  if (live) { between = live.see(between); happened(news.splice(0)); }
+  if (mode === 'shop' && ticks % 6 === 0) stock();
   if (wantShop) { wantShop = false; if (sim.s.won < 0) return shop(); }
   hud(dt);
   const lead: [number, number] = mouse.used && !touch && !pad.active ? [((mouse.x - innerWidth / 2) / art.scale) * 0.16, ((mouse.y - innerHeight / 2) / art.scale) * 0.16] : pad.active ? [pad.right.x * 110, pad.right.y * 90] : [0, 0];
   const end = sim.s.won >= 0 ? CORES[1 - sim.s.won] : null;
-  art.draw(sim, dt, sim.s.won >= 0 ? 1 : Math.min(1, loop.between), aiming, end ? { x: end[0], y: end[1] } : null, lead);
+  art.draw(sim, dt, sim.s.won >= 0 ? 1 : Math.min(1, between), aiming, end ? { x: end[0], y: end[1] } : null, lead);
   if (++ticks % 5 === 0) art.map(sim, $<HTMLCanvasElement>('map'));
   if (endIn > 0 && (endIn -= dt) <= 0) finish();
 }
@@ -418,10 +455,10 @@ void image(TEAM).then((img) => {
   addEventListener('keydown', () => document.body.classList.add('keyed'), true); addEventListener('pointerdown', () => document.body.classList.remove('keyed'), true);
   setTouch(touch); pad.caps();
   addEventListener('resize', fit);
-  addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+  addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   begin(true); show('title');
   // For the tests, which look at the state and cannot wait for a whole match.
-  Object.assign(globalThis, { plug: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me(); }, get aiming() { return aiming; }, art, frame, hud, start, end: finish, stop() { loop.stop(); }, sign, CHANGE, PERKS_AT, PULL } });
+  Object.assign(globalThis, { plug: { party, get live() { return live; }, get sim() { return sim; }, get mode() { return mode; }, get me() { return me(); }, get aiming() { return aiming; }, art, frame, hud, start, end: finish, stop() { loop.stop(); }, sign, CHANGE, PERKS_AT, PULL } });
   loop.start();
 });

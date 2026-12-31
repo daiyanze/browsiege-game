@@ -14,6 +14,7 @@ main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-w
 @media (min-width:1000px) and (min-height:640px){main{align-content:stretch;grid-auto-rows:auto}}
 .up main{pointer-events:auto}
 main a{min-height:118px;text-decoration:none;padding:15px 12px 0 20px;display:flex;justify-content:space-between;gap:10px;transition:filter .1s}
+#hall{background:#4b1f5c;color:#ffe9c7}#hall[hidden]{display:none}
 main a:active{filter:brightness(1.12)}
 :focus-visible{outline:4px solid #ffd84d;outline-offset:-4px}
 main div{flex:1;min-width:0;padding-bottom:14px}
@@ -29,6 +30,7 @@ select option{color:#000}
 </head>
 <body>
 <main>
+<a id="hall" href="lobby/index.html" hidden><div><b></b><span></span></div><i>{{hall}}</i></a>
 {{games}}
 </main>
 <footer><select></select><span id="note"></span></footer>

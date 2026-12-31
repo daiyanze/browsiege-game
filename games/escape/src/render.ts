@@ -31,6 +31,9 @@ export class Renderer {
   h = 0;
   cam = new Camera(COLS * CELL, ROWS * CELL, 600, 6300);
   me = 0;
+  /** What friends are called, by their number. */
+  names = new Map<number, string>();
+  called(id: number): string { return id === this.me ? T.names[0] : this.names.get(id) ?? T.names[id]; }
   private dpr = 1;
   private res = 1;
   team!: CanvasImageSource;
@@ -547,8 +550,8 @@ export class Renderer {
     // A name shows which zombie was whom. In a crowd of teammates they would only cover each other.
     if (p.down || (p.human && !mine && sim.s.people.some((q) => q !== p && !q.escaped && Math.abs(q.x - p.x) < 62 && Math.abs(q.y - p.y) < 46))) return;
     g.font = `700 12.5px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.lineJoin = 'round';
-    g.strokeStyle = '#1a0b24cc'; g.strokeText(T.names[p.id], x, y - p.up - 68);
-    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(T.names[p.id], x, y - p.up - 68);
+    g.strokeStyle = '#1a0b24cc'; g.strokeText(this.called(p.id), x, y - p.up - 68);
+    g.fillStyle = mine ? '#ffd447' : p.human ? '#fff' : '#c8ff4a'; g.fillText(this.called(p.id), x, y - p.up - 68);
   }
   /** Whether fire comes out of the front of it. */
   barks(k: GunKind): boolean {

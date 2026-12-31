@@ -10,5 +10,5 @@ make 0.1.1 && pack 0.1.1 good test/keys
 make 0.1.2 && { echo "throw new Error('0.1.2')" | cat - test/updates/www-0.1.2/hall.js > test/updates/h.js; mv test/updates/h.js test/updates/www-0.1.2/hall.js; } && pack 0.1.2 broken test/keys
 make 0.1.3 && pack 0.1.3 changed test/keys && printf 'x' | dd of=test/updates/changed/0.1.3.bin bs=1 seek=5000 conv=notrunc 2>/dev/null
 make 0.1.4 && pack 0.1.4 stranger test/keys/other
-make 0.1.5 && pack 0.1.5 shell test/keys && sed -i.bak 's/"shell": 1/"shell": 2/' test/updates/shell/latest.json
+make 0.1.5 && pack 0.1.5 shell test/keys && sed -i.bak 's/"shell": [0-9]*/"shell": 99/' test/updates/shell/latest.json
 (cd .. && APP_VERSION=0.1.0 bun build.mjs --app)

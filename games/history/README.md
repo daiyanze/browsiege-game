@@ -16,4 +16,4 @@
 - 调难度：`bun games/history/tools/balance.mjs [局数] [rescue|endless] [builds|walks|still] [难度 0-2]`。会盖营地的电脑玩家普通难度应当大多获救，从不建造的应当几乎都输。不代表真人。它已接进 `bun run auto history`。
 - 字节币：`src/coins.ts`。打倒一只恐龙、装好一个零件、撑过一夜都给，获救另有奖励；自己盖的炮塔打倒的也算。电脑玩家普通难度赢一局约每分钟 200。查法是 `bun test/pay.mjs history`。
 - 测试：`bun games/history/test.mjs`，加 `rules`、`page` 或 `words` 只跑一部分，三部分可以同时跑。`words` 用五种语言在六种屏幕尺寸上查按钮重叠、出界和太小。真手机、Safari、真手柄没测过，外文没请母语者校对。
-- 没做：联机、驯养、官网卡片。
+- 没做：驯养、官网卡片。

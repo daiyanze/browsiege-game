@@ -24,11 +24,11 @@ const at = Object.fromEntries(LOOKS.map((l, i) => [l, i])) as Record<Look, numbe
 
 // ---- what one step looked like ----------------------------------------------------------------------
 interface Man { x: number; y: number; z: number; face: number; move: Move | null; since: number; my: number; off: boolean }
-export interface Shot { men: Man[]; x: number; y: number; z: number; cut: boolean; goal: -1 | 0 | 1 }
-export function shot(sim: Sim, cut: boolean): Shot {
+export interface Shot { men: Man[]; x: number; y: number; z: number; cut: boolean; goal: -1 | 0 | 1; /** How many of these there are in a second. */ rate: number }
+export function shot(sim: Sim, cut: boolean, rate = HZ): Shot {
   const s = sim.s;
   const man = (p: Player): Man => ({ x: p.x, y: p.y, z: p.z, face: p.face, move: p.move, since: p.since, my: p.my, off: p.off });
-  return { men: s.players.map(man), x: s.ball.x, y: s.ball.y, z: s.ball.z, cut, goal: s.phase === 'goal' ? s.scored.at(-1)!.team : -1 };
+  return { men: s.players.map(man), x: s.ball.x, y: s.ball.y, z: s.ball.z, cut, goal: s.phase === 'goal' ? s.scored.at(-1)!.team : -1, rate };
 }
 
 // ---- the animals' pictures -----------------------------------------------------------------------------
@@ -112,6 +112,12 @@ const crowd = Array.from({ length: ROWS }, (_, r) => paint(ROW * SEAT * 14, 34, 
   g.fillRect(0, 12, ROW * SEAT * 14, 22);
   for (let i = 0; i < ROW; i++) if ((i * 7 + r * 13) % 11) g.drawImage(heads[(i * 5 + r * 3 + ((i * i) % 7)) % 7], (i + 0.5) * SEAT * 14 - 11, 3 + ((i * 3 + r) % 3), 22, 22);
 }));
+const tags = new Map<string, HTMLCanvasElement>();
+/** The name of a friend, over whom they steer. */
+function tag(name: string): HTMLCanvasElement {
+  if (!tags.has(name)) tags.set(name, paint(220, 34, (g) => { g.font = '700 26px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = '#0a1020e6'; g.strokeText(name, 110, 18, 210); g.fillStyle = '#ffffff'; g.fillText(name, 110, 18, 210); }));
+  return tags.get(name)!;
+}
 const numbers = new Map<string, HTMLCanvasElement>();
 function number(n: number): HTMLCanvasElement {
   const k = `${n}`;
@@ -119,7 +125,7 @@ function number(n: number): HTMLCanvasElement {
   return numbers.get(k)!;
 }
 
-export interface Hud { me: number; charge: number; aim: { id: number } | null; target: number }
+export interface Hud { me: number; charge: number; aim: { id: number } | null; target: number; /** Whom friends steer. */ mates?: { id: number; name: string }[] }
 
 export class Stage {
   private g: CanvasRenderingContext2D;
@@ -310,8 +316,9 @@ export class Stage {
     const p = view.at(m.x, m.y, m.z);
     if (p.x < -90 * this.dpr || p.x > view.w + 90 * this.dpr) return;
     const me = live && id === hud.me;
-    if (me) {
-      g.strokeStyle = SUN;
+    const mate = live ? hud.mates?.find((x) => x.id === id) : undefined;
+    if (me || mate) {
+      g.strokeStyle = me ? SUN : '#ffffff';
       g.lineWidth = 0.17 * ground.k;
       g.beginPath();
       g.ellipse(ground.x, ground.y, 1.65 * ground.k, 1.65 * ground.k * view.flat(ground), 0, 0, TAU);
@@ -350,8 +357,9 @@ export class Stage {
     const size = PX * p.k;
     figures.draw(g, ANIMALS[id], at[look], edges.get(ANIMALS[id])!, { x: p.x, y: p.y - up * p.k, face, turn, tall, size });
     if (!lying) { const w = 2.05 * p.k; const n = number(SHIRTS[id % 11]); g.drawImage(n, p.x - w / 2 + face * Math.sin(turn) * 0.9 * p.k, p.y - (up + 0.98) * p.k - (w * 44) / 56 / 2, w, (w * 44) / 56); }
-    if (!me) return;
     const head = p.y - 4.25 * p.k;
+    if (mate && !me) { const w = 7.4 * p.k; g.drawImage(tag(mate.name), p.x - w / 2, head - (w * 34) / 220, w, (w * 34) / 220); }
+    if (!me) return;
     g.fillStyle = SUN;
     g.strokeStyle = INK;
     g.lineWidth = 0.1 * p.k;
@@ -414,7 +422,7 @@ export class Stage {
     if (hud.aim && !replay) this.arrow(b.men[hud.aim.id]);
     if (hud.target >= 0 && !replay && !b.men[hud.target].off) { const m = b.men[hud.target]; const p = this.view.at(m.x, m.y); g.strokeStyle = 'rgba(255,225,77,.6)'; g.lineWidth = 0.1 * p.k; g.setLineDash([0.6 * p.k, 0.5 * p.k]); g.beginPath(); g.ellipse(p.x, p.y, 1.6 * p.k, 1.6 * p.k * this.view.flat(p), 0, 0, TAU); g.stroke(); g.setLineDash([]); }
     const things: { y: number; draw: () => void }[] = [];
-    const speed = (p: { x: number; y: number }, q: { x: number; y: number }) => (b.cut ? 0 : Math.hypot(q.x - p.x, q.y - p.y) * HZ);
+    const speed = (p: { x: number; y: number }, q: { x: number; y: number }) => (b.cut ? 0 : Math.hypot(q.x - p.x, q.y - p.y) * b.rate);
     b.men.forEach((m, i) => {
       if (m.off) return;
       const p = a.men[i];
@@ -436,7 +444,7 @@ export class Stage {
 }
 
 /** The whole pitch from above. */
-export function map(c: HTMLCanvasElement, b: Shot, me: number): void {
+export function map(c: HTMLCanvasElement, b: Shot, me: number, mates: number[] = []): void {
   const g = c.getContext('2d')!;
   const k = c.width / (L + 6);
   const X = (x: number) => (x + 3) * k;
@@ -457,7 +465,7 @@ export function map(c: HTMLCanvasElement, b: Shot, me: number): void {
     g.arc(X(m.x), X(m.y), (i === me ? 2.7 : 2) * k, 0, TAU);
     g.fillStyle = kitOf(i);
     g.fill();
-    if (i === me) { g.strokeStyle = SUN; g.lineWidth = 1.1 * k; g.stroke(); }
+    if (i === me || mates.includes(i)) { g.strokeStyle = i === me ? SUN : '#ffffff'; g.lineWidth = 1.1 * k; g.stroke(); }
   });
   g.beginPath();
   g.arc(X(b.x), X(b.y), 1.4 * k, 0, TAU);

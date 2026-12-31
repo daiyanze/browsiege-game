@@ -9,6 +9,8 @@ import { Sim, idle, type Dummy } from './sim';
 import { T, line, type Device } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Opts } from './online';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -34,10 +36,15 @@ let level = 1;
 const pay = new Pay(), drops = new Drops($('stage'), () => { const b = sim.s.bodies[earner()]; return place(b.x, b.y + 200); });
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, -y);
 /** Two people share one purse: the round pays for whoever is ahead. */
-const earner = () => (kind === TWO && value.made(sim.s, 1) > value.made(sim.s, 0) ? 1 : 0);
+const earner = () => (live ? me : kind === TWO && value.made(sim.s, 1) > value.made(sim.s, 0) ? 1 : 0);
 let picks: HeroId[] = [];
 let sim: Sim;
 let dummy: Dummy = 'stand';
+/** Somebody else at this table, when a lobby is around the page, and the bout with them. Then I may be the one on the right. */
+const party = Party.here<HeroId[], Opts>({ game: online, begin: together, back: () => { leave(); } });
+let live: Live<Sim, Input> | null = null;
+let me = 0;
+let names = new Map<number, string>();
 const old = kept('fighter');
 level = [0, 1, 2].find((n) => n === old.level) ?? level;
 const isHero = (h: unknown): h is HeroId => HEROES.includes(h as HeroId);
@@ -55,12 +62,12 @@ const pad = new Pad({}, () => false, (lost) => {
   write();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'paused') go(); else if (mode === 'done') show('title'); else if (picks.length) { cancel(); picks.pop(); shown(); } });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); else if (picks.length) { cancel(); picks.pop(); shown(); } });
 const device = (): Device => (touch ? 'touch' : pad.active ? 'pad' : 'keys');
 /** What the buttons of a gamepad mean outside of the fight. */
 function command(dt: number): void {
   pad.read();
-  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'paused') go(); else if (mode === 'done' || picks.length === need()) void begin(); } else if (pad.pressed('view')) mute(); else menu.read(dt);
+  if (pad.pressed('menu') && !party?.sheet) { if (mode === 'play') pause(); else if (mode === 'paused') go(); else if (mode === 'done' || picks.length === need()) void begin(); } else if (pad.pressed('view')) mute(); else menu.read(dt);
 }
 function setTouch(on: boolean): void {
   touch = on;
@@ -106,9 +113,11 @@ function mute(): void { sound.muted = !sound.muted; for (const b of document.que
 const loop = new Loop((dt) => {
   command(dt);
   // The last blow is seen slowly.
-  const s = sim?.s, slow = s && s.phase === 'ko' && s.t < 34 ? 0.34 : 1;
-  if (mode === 'play') loop.steps(dt * slow, () => { if (mode === 'play') tick(); });
-  draw(loop.between, dt * slow);
+  const s = sim?.s, slow = s && !live && s.phase === 'ko' && s.t < 34 ? 0.34 : 1;
+  // With a friend the bout goes on while one looks at the pause page, and begins once all pictures are there.
+  const on = () => (mode === 'play' || (mode === 'paused' && !!live && !party!.alone));
+  if (on()) loop.steps(dt * slow, () => { if (on()) tick(); });
+  draw(live && on() ? live.see(loop.between) : loop.between, dt * slow);
 }, HZ);
 function show(next: Mode): void {
   mode = next;
@@ -130,28 +139,52 @@ function cancel(): void { turn++; calling = failed = false; }
 async function begin(seed = (Math.random() * 2 ** 31) | 0): Promise<void> {
   if (picks.length < need() || calling) return;
   sound.wake();
+  me = 0;
   saved[kind] = [...picks];
   if (kind === TWO) saved[TWO] = [];
   if (kind === SOLO) keep('fighter', { team: picks, level });
+  if (party && kind === SOLO) return party.ready([...picks], { level });
   const rest = HEROES.filter((h) => !picks.includes(h));
   // Three of all the others, and nobody knows before who.
   if (kind === SOLO) for (let i = rest.length - 1, n = seed >>> 0; i > 0; i--) { n = (Math.imul(n, 1103515245) + 12345) >>> 0; const j = (n >>> 16) % (i + 1); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   const teams: [HeroId[], HeroId[]] = kind === SOLO ? [[...picks], rest.slice(0, TEAM)] : kind === TWO ? [picks.filter((_, i) => i % 2 === 0), picks.filter((_, i) => i % 2 === 1)] : [[picks[0]], [picks[1]]];
   const all = teams.flat();
-  if (!here(all)) {
-    const mine = ++turn;
-    calling = true; failed = false; waits();
-    const came = await summon(all).then(() => true, () => false);
-    if (mine !== turn) return;
-    calling = false; failed = !came;
-    if (failed && mode !== 'title') show('title');
-    waits();
-    if (failed) return;
-  }
+  if (!here(all) && !(await fetched(all))) return;
   sim = Sim.start(seed, teams, level, [true, kind === TWO], kind === PRACTICE ? 'practice' : 'team');
   pay.begin(kind === PRACTICE ? 'practice' : kind === TWO ? 'easy' : EFFORTS[level]);
-  drops.clear();
   sim.s.dummy = dummy;
+  fresh();
+}
+/** Whether all of them have come, and somebody still waits for them. */
+async function fetched(all: HeroId[]): Promise<boolean> {
+  const mine = ++turn;
+  calling = true; failed = false; waits();
+  const came = await summon(all).then(() => true, () => false);
+  if (mine !== turn) return false;
+  calling = false; failed = !came;
+  if (failed && mode !== 'title') show('title');
+  waits();
+  return came;
+}
+/** A bout with a friend begins on both devices at once, as soon as everybody has come who fights in it. */
+function together(deal: Deal<HeroId[], Opts>): void {
+  show('title');
+  const round = party!.playLive(online, () => (mode === 'play' ? read()[0] : idle()), (events) => { sim.events = events; happened(); });
+  const go = () => {
+    if (party!.deal !== deal) return;
+    live = round;
+    ({ sim, mine: me } = round);
+    names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [round.seat.get(w.id)!, w.name]));
+    pay.begin(EFFORTS[deal.opts.level]);
+    fresh();
+  };
+  const all = round.sim.s.teams.flatMap((t) => t.heroes);
+  if (here(all)) go(); else void fetched(all).then((ok) => { if (ok) go(); else if (party!.deal === deal) leave(); });
+}
+/** Away from the table. */
+function leave(): void { live = null; me = 0; names.clear(); party?.done(); cancel(); waits(); show('title'); shown(); }
+function fresh(): void {
+  drops.clear();
   loop.reset();
   was.clear();
   called = 0; tipIn = 0; combo[0] = combo[1] = 0;
@@ -165,15 +198,17 @@ async function begin(seed = (Math.random() * 2 ** 31) | 0): Promise<void> {
   opening();
 }
 function finish(): void {
-  scored({ g: 'fighter', r: kind !== SOLO ? 'done' : sim.s.won === 2 ? 'draw' : sim.s.won ? 'lost' : 'won', u: 'score', n: [sim.s.teams[1].at, sim.s.teams[0].at], s: sim.s.tick / HZ, h: picks[0] });
+  live = null;
+  party?.done();
+  scored({ g: 'fighter', r: kind !== SOLO ? 'done' : sim.s.won === 2 ? 'draw' : sim.s.won !== me ? 'lost' : 'won', u: 'score', n: [sim.s.teams[1 - me].at, sim.s.teams[me].at], s: sim.s.tick / HZ, h: picks[0] });
   const s = sim.s, { won } = s;
-  $('done').dataset.end = won === 2 ? 'draw' : kind === SOLO && won === 1 ? 'lost' : 'won';
-  $('result').textContent = won === 2 ? T.draw : kind === SOLO ? (won ? T.lost : T.won) : T.wins(won ? T.two : T.one);
-  const side = kind === TWO && won === 1 ? 1 : 0, t = s.teams[side], secs = Math.round(s.tick / HZ);
+  $('done').dataset.end = won === 2 ? 'draw' : kind === SOLO && won !== me ? 'lost' : 'won';
+  $('result').textContent = won === 2 ? T.draw : kind === SOLO ? (won !== me ? T.lost : T.won) : T.wins(won ? T.two : T.one);
+  const side = kind === TWO && won === 1 ? 1 : me, t = s.teams[side], secs = Math.round(s.tick / HZ);
   $('left').replaceChildren(...s.teams[won === 1 ? 1 : 0].heroes.map((h, i) => { const el = face(h); el.classList.toggle('out', i < s.teams[won === 1 ? 1 : 0].at); return el; }));
   const values = [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, Math.round(t.dealt), t.best, s.tab];
   $('stats').replaceChildren(...T.stats.map((name, i) => { const el = document.createElement('div'), b = document.createElement('b'); b.textContent = `${values[i]}`; el.append(b, name); return el; }));
-  pay.prize(Math.max(value.prize(s, 0), kind === TWO ? value.prize(s, 1) : 0));
+  pay.prize(Math.max(value.prize(s, me), kind === TWO ? value.prize(s, 1) : 0));
   pay.show($('stats'));
   show('done');
 }
@@ -191,10 +226,20 @@ const name = (side: number): string => T.heroes[sim.s.bodies[side].hero].name;
 function opening(): void { call(T.round(name(0), name(1)), 80, 'round'); sound.play('round'); tipIn = 0; }
 function tick(): void {
   stage.remember(sim);
-  const input = read();
-  sim.step(input);
+  if (live) live.step();
+  else { const input = read(); sim.step(input); if (kind === PRACTICE) record(input[0]); happened(); }
   const s = sim.s;
-  if (kind === PRACTICE) record(input[0]);
+  drops.owed += pay.made(value.made(s, earner()));
+  if (called > 0 && --called === 0) $('call').hidden = true;
+  if (tipIn > 0 && --tipIn === 0) $('say').hidden = true;
+  for (const i of [0, 1]) if (combo[i] > 0 && --combo[i] === 0) $(`combo${i}`).classList.remove('on');
+  if (s.phase === 'fight' && s.clock > 0 && s.clock <= 10 * HZ && s.clock % HZ === 0) sound.play('tick');
+  // From a friend's device a step or two may never come.
+  if (s.phase === 'over' && (live ? s.t >= 70 : s.t === 70)) finish();
+}
+/** After every step, of this device or of the one that runs the bout. */
+function happened(): void {
+  const s = sim.s;
   for (const e of sim.events) switch (e.e) {
     case 'hit': {
       sound.play(e.dmg >= 95 ? 'h4' : e.level > 2 || e.dmg >= 60 ? 'h3' : e.dmg >= 36 ? 'h2' : 'h1');
@@ -211,21 +256,15 @@ function tick(): void {
     case 'finish': sound.play('finish'); note(e.id, T.title); if (tipIn) tipIn = 1; break;
     case 'crack': sound.play('crack'); note(1 - e.side, T.crack); break;
     case 'through': sound.play('through'); call(T.through, 62, 'tab'); break;
-    case 'go': sound.play('go'); if (kind !== PRACTICE) call(T.go, 44, 'go'); if (!s.teams[1].human && kind !== PRACTICE) { const n = s.round - 1; if (n < T.tips.length) { tip(line(T.tips[n], device(), s.bodies[0].hero)); tipIn = 330; } } break;
+    case 'go': sound.play('go'); if (kind !== PRACTICE) call(T.go, 44, 'go'); if (!s.teams[1 - me].human && kind !== PRACTICE) { const n = s.round - 1; if (n < T.tips.length) { tip(line(T.tips[n], device(), s.bodies[me].hero)); tipIn = 330; } } break;
     case 'time': sound.play('ko'); call(T.time, 110, 'ko'); break;
     case 'ko': sound.play('ko'); call(s.bodies.every((b) => b.hp <= 0) ? T.draw : T.ko, 110, 'ko'); { const w = s.bodies[1 - e.id]; if (w.hp >= STATS[w.hero].hp) note(1 - e.id, T.perfect); } break;
     case 'round': tabs(); opening(); break;
-    case 'over': sound.play(kind === SOLO && s.won === 1 ? 'lost' : 'won'); break;
+    case 'over': sound.play(kind === SOLO && s.won !== me ? 'lost' : 'won'); break;
     default:
   }
   stage.events(sim);
-  drops.owed += pay.made(value.made(s, earner()));
   for (const e of sim.events) if (e.e === 'ko' && e.id !== earner()) drops.fall(place(s.bodies[e.id].x, s.bodies[e.id].y + 120));
-  if (called > 0 && --called === 0) $('call').hidden = true;
-  if (tipIn > 0 && --tipIn === 0) $('say').hidden = true;
-  for (const i of [0, 1]) if (combo[i] > 0 && --combo[i] === 0) $(`combo${i}`).classList.remove('on');
-  if (s.phase === 'fight' && s.clock > 0 && s.clock <= 10 * HZ && s.clock % HZ === 0) sound.play('tick');
-  if (s.phase === 'over' && s.t === 70) finish();
 }
 function tip(text: string): void { const el = $('say'); el.replaceChildren(kbd(text)); pad.caps(el); el.hidden = false; }
 
@@ -253,6 +292,8 @@ function tabs(): void {
   for (const i of [0, 1]) {
     const t = sim.s.teams[i];
     $(`tabs${i}`).replaceChildren(...t.heroes.map((h, n) => { const el = document.createElement('div'), b = document.createElement('b'); b.textContent = T.heroes[h].name; el.append(face(h), b); el.className = n < t.at ? 'out' : n === t.at ? 'in' : ''; return el; }));
+    const whose = i === me && live ? party!.you : names.get(i);
+    if (whose) $(`tabs${i}`).append(Object.assign(document.createElement('em'), { textContent: whose }));
   }
 }
 function bars(): void {
@@ -262,7 +303,7 @@ function bars(): void {
     put(`hp${i}`, `${life}%`, (v) => { $(`hp${i}`).style.width = v; $(`lag${i}`).style.width = v; });
     put(`low${i}`, `${life < 25}`, (v) => { $(`hp${i}`).classList.toggle('low', v === 'true'); });
     const { power } = s.teams[i];
-    put(`power${i}`, `${Math.floor(power)}`, (v) => { $(`power${i}`).style.width = `${v}%`; $(`pct${i}`).textContent = `${v}%`; $(`batt${i}`).classList.toggle('full', power >= 100); $(`batt${i}`).classList.toggle('half', power >= 50); if (!i) { $('b-super').classList.toggle('none', power < 50); $('b-super').classList.toggle('full', power >= 100); } });
+    put(`power${i}`, `${Math.floor(power)}`, (v) => { $(`power${i}`).style.width = `${v}%`; $(`pct${i}`).textContent = `${v}%`; $(`batt${i}`).classList.toggle('full', power >= 100); $(`batt${i}`).classList.toggle('half', power >= 50); if (i === me) { $('b-super').classList.toggle('none', power < 50); $('b-super').classList.toggle('full', power >= 100); } });
   });
   put('clock', kind === PRACTICE ? '∞' : `${Math.ceil(s.clock / HZ)}`, (v) => { $('clock').textContent = v; $('clock').classList.toggle('late', +v <= 10); });
   if (kind === PRACTICE) put('dealt', `${dealt.last} ${dealt.sum} ${dealt.best}`, () => { $('dealt').textContent = `${T.damage} ${Math.round(dealt.last)} · ${T.total} ${Math.round(dealt.sum)} · ${T.best} ${Math.round(dealt.best)}`; });
@@ -332,7 +373,7 @@ function kbd(text: string): HTMLElement {
   return el;
 }
 function lines(): void {
-  const d = device(), hero = mode === 'title' || !sim ? looked : sim.s.bodies[0].hero;
+  const d = device(), hero = mode === 'title' || !sim ? looked : sim.s.bodies[me].hero;
   const put = (id: string, all: string[]) => $(id).replaceChildren(...all.map((l) => kbd(line(l, d, hero))));
   put('keys', kind === TWO && !touch ? [...(d === 'pad' ? T.keys.map((l) => line(l, 'keys', hero)) : T.keys), ...T.second, T.padTwo] : d === 'touch' ? [T.keys[0], T.keys[2]] : T.keys);
   put('more', kind === TWO && !touch ? [...T.more.slice(0, 4), ...T.second] : T.more);
@@ -373,15 +414,15 @@ void load().then(() => {
   $('again').onclick = () => { if (picks.length < need()) show('title'); else void begin(); };
   $('random').onclick = () => { cancel(); sound.wake(); sound.play('pick'); picks = [...HEROES].map((h) => [Math.random(), h] as const).sort((a, b) => a[0] - b[0]).slice(0, need()).map(([, h]) => h); looked = picks[0]; fetchPicks(); shown(); };
   $('resume').onclick = () => { sound.wake(); go(); };
-  $('leave').onclick = $('other').onclick = () => { cancel(); waits(); show('title'); shown(); };
+  $('leave').onclick = $('other').onclick = leave;
   $('pause').onclick = pause;
   for (const b of document.querySelectorAll<HTMLElement>('.mute')) b.onclick = mute;
   addEventListener('resize', () => { stage.fit(); });
-  addEventListener('blur', () => { if (mode === 'play') pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+  addEventListener('blur', () => { if (mode === 'play' && !live) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   setTouch(touch);
   show('title');
   loop.start();
   // For the test: look inside, turn the clock by hand, and start a bout that is always the same.
-  (window as unknown as { fighter: unknown }).fighter = { get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { loop.steps(dt, () => { if (mode === 'play') tick(); }); draw(loop.between, dt); } };
+  (window as unknown as { fighter: unknown }).fighter = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, get mode() { return mode; }, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { loop.steps(dt, () => { if (mode === 'play') tick(); }); draw(loop.between, dt); } };
 });

@@ -17,11 +17,11 @@ if (existsSync('lobby')) { const o = outside('lobby', 'shared'); check('the lobb
 { const o = outside('extension', 'games/city', 'shared'); check('the extension only knows the city', !o.length, o.join(' | ')); }
 
 const all = ['games', 'shared', 'extension'].flatMap(files), text = (f) => readFileSync(f, 'utf8');
-const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && /'@syndroo\/engine/.test(text(f))));
+const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && /'syndroo\b/.test(text(f))));
 check('everybody goes through shared/engine, and nobody knows three.js', !past.length, past.join(' '));
 const reach = all.filter((f) => /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(text(f)));
 check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
-check('shared/engine only passes it on', files('shared/engine').every((f) => text(f).split('\n').every((l) => !l || /^(\/\/|export \* from '@syndroo\/engine(\/solid)?';)/.test(l))));
+check('shared/engine only passes it on', files('shared/engine').every((f) => text(f).split('\n').every((l) => !l || /^(\/\/|export \* from 'syndroo(\/solid|\/lan)?';)/.test(l))));
 for (const id of readdirSync('games').sort()) if (id !== 'city') { const no = ['page.html', 'build.mjs', 'test.mjs', 'README.md', 'src/main.ts'].filter((f) => !existsSync(`games/${id}/${f}`)); check(`${id} has all its parts`, !no.length, no.join(' ')); }
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

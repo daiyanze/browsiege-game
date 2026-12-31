@@ -5,14 +5,25 @@ import { LANGS, Lang, chooseLang, pickLang } from './lang';
 
 declare const APP: { version: string };
 
-const WORDS: Record<Lang, string> = { zh: '语言', en: 'Language', fr: 'Langue', de: 'Sprache', pt: 'Idioma' };
+const WORDS: Record<Lang, { lang: string; hall: string; friends: string }> = {
+  zh: { lang: '语言', hall: '游戏大厅', friends: '同一个 Wi-Fi 的朋友，用房间码一起玩' },
+  en: { lang: 'Language', hall: 'Game Hall', friends: 'Play with friends on the same Wi-Fi' },
+  fr: { lang: 'Langue', hall: 'Salle de jeux', friends: 'Jouez entre amis sur le même Wi-Fi' },
+  de: { lang: 'Sprache', hall: 'Spielhalle', friends: 'Mit Freunden im selben WLAN spielen' },
+  pt: { lang: 'Idioma', hall: 'Salão de jogos', friends: 'Jogue com amigos no mesmo Wi-Fi' },
+};
 
 const root = document.documentElement;
 const code = () => root.lang.slice(0, 2) as Lang;
 document.getElementById('note')!.textContent = APP.version;
+/** Only in the program for the computer: a page in a browser cannot find another device. */
+const hall = document.getElementById('hall')!;
+hall.hidden = !('lobbyWires' in window);
 function say(): void {
+  const t = WORDS[code()];
   for (const g of GAMES) { const e = document.getElementById(g.id)!; e.querySelector('b')!.textContent = g.name[code()]; e.querySelector('span')!.textContent = g.line[code()]; }
-  pick.setAttribute('aria-label', WORDS[code()]);
+  hall.querySelector('b')!.textContent = t.hall; hall.querySelector('span')!.textContent = t.friends;
+  pick.setAttribute('aria-label', t.lang);
 }
 const pick = document.querySelector('select')!;
 for (const [k, [, name]] of Object.entries(LANGS)) pick.add(new Option(name, k));
@@ -24,7 +35,7 @@ root.classList.add('up');
 
 // The list is longer than the screen. Whoever comes back from a game finds that game in the middle of it, also
 // when the page is still changing its size.
-for (const g of GAMES) document.getElementById(g.id)!.addEventListener('click', () => sessionStorage.setItem('played', g.id));
+for (const { id } of [{ id: 'hall' }, ...GAMES]) document.getElementById(id)!.addEventListener('click', () => sessionStorage.setItem('played', id));
 const there = (): void => document.getElementById(sessionStorage.getItem('played') ?? '')?.scrollIntoView({ block: 'center' });
 there();
 addEventListener('resize', there);

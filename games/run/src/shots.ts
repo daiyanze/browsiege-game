@@ -22,6 +22,8 @@ export interface Shot {
   pierce: number;
   /** Whom it has hit already. */
   hit: number[];
+  /** Who sent it off, if the game wants to know. */
+  by?: number;
 }
 
 export const newShot = (): Shot => ({ live: false, kind: '', side: 0, dmg: 0, x: 0, y: 0, vx: 0, vy: 0, r: 0, g: 0, t: 0, pierce: 0, hit: [] });

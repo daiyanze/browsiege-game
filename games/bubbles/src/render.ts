@@ -116,6 +116,8 @@ export class Stage {
     const res = Math.min(3, Math.max(1, Math.ceil(this.cam.scale * 2) / 2));
     if (res !== this.res) { this.res = res; this.sprites.clear(); this.laid = ''; }
   }
+  /** What friends are called, by their number. */
+  names = new Map<number, string>();
   reset(sim: Sim, me: number): void {
     this.waves = []; this.bits = []; this.notes = []; this.hops = []; this.gone = [];
     this.remember(sim);
@@ -365,7 +367,7 @@ export class Stage {
     g.globalAlpha = 1;
     if (p.mute) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.globalAlpha = p.mute < 0.8 && Math.floor(this.t * 10) % 2 ? 0.3 : 0.9; oval(g, x, y - 28, 31, 39); g.stroke(); g.fillStyle = '#9cb4ff33'; g.fill(); g.globalAlpha = 1; }
     if (p.load) icon(g, 'file', x, y - 78, 28, TEAMS[1 - p.team]);
-    else if (p.pull) { rr(g, x - 25, y - 78, 50, 11, 5, INK); rr(g, x - 23, y - 76, Math.max(4, (46 * p.pull) / HAUL.pull), 7, 3, '#ffd447'); } else words(g, me ? T.you : T.names[p.hero], x, y - 63, 13, me ? '#ffd447' : '#fff', INK, 'center', 4);
+    else if (p.pull) { rr(g, x - 25, y - 78, 50, 11, 5, INK); rr(g, x - 23, y - 76, Math.max(4, (46 * p.pull) / HAUL.pull), 7, 3, '#ffd447'); } else words(g, me ? T.you : this.names.get(p.id) ?? T.names[p.hero], x, y - 63, 13, me ? '#ffd447' : '#fff', INK, 'center', 4);
     g.restore();
   }
   /** Somebody who is out: their window folds up. */

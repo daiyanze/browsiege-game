@@ -29,6 +29,10 @@ export interface Player extends Body {
   /** The last ground it stood on, to come back to. */
   sx: number; sy: number;
   steps: number;
+  /** Scores of all foes it has beaten so far, not begun anew after a defeat. */
+  own: number;
+  /** With friends: out of lives until the next fight is won, or gone for good. And how long it has kept the others waiting. */
+  lost?: boolean; gone?: boolean; lag?: number;
 }
 export interface Foe extends Body {
   id: number; kind: FoeId; hp: number; face: number; doing: 'walk' | 'aim' | 'slap' | 'count' | 'open'; t: number; cd: number; flash: number; fight: boolean;
@@ -42,11 +46,13 @@ export interface Item { id: number; gift: Gift; x: number; y: number; vy: number
 export interface Freed { x: number; y: number; who: string; t: number }
 
 export type Ev =
-  | { e: 'jump' | 'land' | 'empty' | 'fell' | 'down' | 'back' | 'enter' | 'leave' | 'fork' | 'boss' | 'jam' | 'won' | 'over' | 'go' | 'lost'; x: number; y: number }
+  | { e: 'jump' | 'land' | 'fell' | 'down' | 'back' | 'enter' | 'leave' | 'fork' | 'boss' | 'jam' | 'won' | 'over' | 'go' | 'lost'; x: number; y: number }
+  /** `who`: which of the players. */
+  | { e: 'empty'; x: number; y: number; who: number }
   | { e: 'shot'; gun: GunId | 'car'; x: number; y: number; ax: number; ay: number }
   | { e: 'beam'; x: number; y: number; ax: number; ay: number; length: number }
   | { e: 'spark' | 'block'; x: number; y: number }
-  | { e: 'hurt'; x: number; y: number; car: boolean }
+  | { e: 'hurt'; x: number; y: number; car: boolean; who: number }
   | { e: 'blow'; x: number; y: number; face: number }
   | { e: 'throw'; x: number; y: number }
   | { e: 'blast'; x: number; y: number; r: number; good: boolean }
@@ -63,11 +69,11 @@ export interface State {
   view: { w: number; h: number };
   /** Left end of the view. It never goes back. */
   cam: number;
-  pieces: Piece[]; p: Player; car: Car; foes: Foe[]; shots: Shot[]; things: Thing[]; items: Item[]; freed: Freed[]; boss: Boss;
+  pieces: Piece[]; p: Player; /** The friends who play along, after the first one. */ more: Player[]; car: Car; foes: Foe[]; shots: Shot[]; things: Thing[]; items: Item[]; freed: Freed[]; boss: Boss;
   posted: boolean[];
   /** The fight going on, its wave, and the foes still to come: [foe, side, seconds]. */
   fight: number; wave: number; coming: [FoeId, -1 | 1, number][]; fought: number;
-  score: number; saved: string[]; kills: number; /** Scores of all foes so far, not begun anew after a defeat. */ own: number; falls: number; forked: boolean; drops: number;
+  score: number; saved: string[]; kills: number; falls: number; forked: boolean; drops: number;
 }
 
 const DT = 1 / HZ;
@@ -79,18 +85,21 @@ export class Sim {
   s: State;
   events: Ev[] = [];
   private rng: Rng;
+  /** Who does what is going on, for whose score it is. */
+  private by = 0;
 
-  constructor(seed: number, hero: HeroId = 'badger', level: Level = 'normal', view = { w: 1600, h: 900 }) {
+  constructor(seed: number, hero: HeroId = 'badger', level: Level = 'normal', view = { w: 1600, h: 900 }, friends: HeroId[] = []) {
     this.rng = new Rng(seed);
     const pieces: Piece[] = structuredClone(LEVEL.pieces);
     const G = LEVEL.ground;
+    const one = (h: HeroId, i: number): Player => ({ hero: h, x: 170 - i * 35, y: G, vx: 0, vy: 0, w: BODY.w, h: BODY.h, on: 0, drop: -1, face: 1, ax: 1, ay: 0, low: false, hearts: LEVELS[level].hearts, lives: LIVES - 1, safe: 1, out: 0, gun: 'pistol', ammo: 0, bombs: BOMBS.start, cd: 0, blow: 9, threw: 9, shot: 9, late: 0, early: 0, car: false, was: idle(), sx: 170, sy: G, steps: 0, own: 0 });
     this.s = {
       tick: 0, seed, rng: this.rng.state, nextId: 1, level, phase: 'play', left: 0, view, cam: 0, pieces,
-      p: { hero, x: 170, y: G, vx: 0, vy: 0, w: BODY.w, h: BODY.h, on: 0, drop: -1, face: 1, ax: 1, ay: 0, low: false, hearts: LEVELS[level].hearts, lives: LIVES - 1, safe: 1, out: 0, gun: 'pistol', ammo: 0, bombs: BOMBS.start, cd: 0, blow: 9, threw: 9, shot: 9, late: 0, early: 0, car: false, was: idle(), sx: 170, sy: G, steps: 0 },
+      p: one(hero, 0), more: friends.map((h, i) => one(h, i + 1)),
       car: { x: LEVEL.car.x, y: G, vx: 0, vy: 0, w: CAR.w, h: CAR.h, on: -1, drop: -1, hp: CAR.hp, face: 1, ax: 1, ay: 0, cd: 0, safe: 0, there: true, fuse: 0 },
       foes: [], shots: [], items: [], freed: [], things: [],
       boss: { on: false, hp: BOSS.hp, x: 0, y: G, vy: 0, doing: 'come', t: 0, n: 0, last: '', flash: 0, gift: 9, since: 0 },
-      posted: LEVEL.posts.map(() => false), fight: -1, wave: 0, coming: [], fought: 0, score: 0, saved: [], kills: 0, own: 0, falls: 0, forked: false, drops: 0,
+      posted: LEVEL.posts.map(() => false), fight: -1, wave: 0, coming: [], fought: 0, score: 0, saved: [], kills: 0, falls: 0, forked: false, drops: 0,
     };
     const hp = { cup: 14, box: 30, folder: 24 };
     this.s.things = LEVEL.props.map((q) => ({ id: this.s.nextId++, kind: q.kind, x: q.x, y: q.y === undefined ? this.groundAt(q.x) : G - q.y, hp: hp[q.kind], gift: q.gift, who: q.who ?? '', shake: 0 }));
@@ -103,6 +112,27 @@ export class Sim {
     return sim;
   }
 
+  /** Goes on with a state from elsewhere. */
+  adopt(s: State): void { this.s = s; this.rng.state = s.rng; }
+  /** Everybody who plays, by number. Those who have gone are among them. */
+  get all(): Player[] { return this.s.more.length ? [this.s.p, ...this.s.more] : [this.s.p]; }
+  /** Those who are still in it. */
+  private get up(): Player[] { const all = this.all; return all.length < 2 ? all : all.filter((p) => !p.gone && !p.lost); }
+  /** Whom something at this place goes for: the nearest who stands. */
+  private prey(x: number): Player { const all = this.up.filter((p) => p.out <= 0); return all.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), all[0] ?? this.up[0] ?? this.s.p); }
+  /** Whoever is furthest ahead. */
+  get lead(): Player { return this.up.reduce((a, b) => (b.x > a.x ? b : a), this.up[0] ?? this.s.p); }
+  driver(): Player | undefined { return this.all.find((p) => p.car && !p.gone); }
+  /** Friends make everything last longer. */
+  private tough(more: number): number { return 1 + more * Math.max(0, this.all.filter((p) => !p.gone).length - 1); }
+  /** Somebody has left for good. */
+  quit(seat: number): void {
+    const p = this.all[seat];
+    if (p.car) this.leave(p);
+    p.gone = true;
+    if (!this.up.length && this.s.phase === 'play') { this.s.phase = 'over'; this.say({ e: 'over', x: p.x, y: p.y }); }
+  }
+
   /** Top of the key at `x`, whatever hangs above it. */
   private groundAt(x: number): number {
     const p = this.s.pieces.find((q) => q.h !== undefined && x >= q.x && x < q.x + q.w);
@@ -111,13 +141,15 @@ export class Sim {
   private say(e: Ev): void { this.events.push(e); }
   private rules() { return LEVELS[this.s.level]; }
 
-  step(now: Input): void {
+  /** `now` is what the first one does; with friends `by` has everybody's, by their number. */
+  step(now: Input, by: Record<number, Input> = { 0: now }): void {
     const s = this.s;
     this.events = [];
     if (s.phase === 'over') return;
     s.tick++;
     stepPlatforms(s.pieces, s.tick * DT, DT);
-    this.player(now);
+    this.all.forEach((p, i) => { this.by = i; if (!p.gone) this.player(p, by[i] ?? idle()); });
+    this.by = Math.max(0, this.all.findIndex((p) => p.car));
     this.car();
     this.look();
     this.arrive();
@@ -134,9 +166,8 @@ export class Sim {
   }
 
   // ---- the player ------------------------------------------------------------------------------------------
-  private player(now: Input): void {
+  private player(p: Player, now: Input): void {
     const s = this.s;
-    const p = s.p;
     const was = p.was;
     p.was = now;
     p.safe = Math.max(0, p.safe - DT);
@@ -144,16 +175,17 @@ export class Sim {
     p.blow += DT;
     p.threw += DT;
     p.shot += DT;
+    if (p.lost) return;
     if (p.out > 0) {
       p.vx = toward(p.vx, 0, 900 * DT);
       moveBody(s.pieces, p, DT, HOW);
-      if ((p.out -= DT) <= 0) this.comeBack();
+      if ((p.out -= DT) <= 0) this.comeBack(p);
       return;
     }
     if (s.phase === 'won') { now = { ...idle(), x: 0 }; }
-    if (now.enter && !was.enter) { if (p.car) this.leave(); else if (this.nearCar()) this.board(); }
+    if (now.enter && !was.enter) { if (p.car) this.leave(p); else if (this.nearCar(p)) this.board(p); }
     p.early = now.jump && !was.jump ? MOVE.early : Math.max(0, p.early - 1);
-    if (p.car) { this.drive(now, now.bomb && !was.bomb); return; }
+    if (p.car) { this.drive(p, now, now.bomb && !was.bomb); return; }
 
     const ground = p.on >= 0;
     p.late = ground ? MOVE.late : Math.max(0, p.late - 1);
@@ -187,12 +219,12 @@ export class Sim {
     if (p.y > LEVEL.pit) {
       this.say({ e: 'fell', x: p.x, y: LEVEL.pit });
       p.safe = 0;
-      this.hurt(true);
-      if (!p.out) { this.toGround(); p.safe = 2; }
+      this.hurt(p, true);
+      if (!p.out) { this.toGround(p); p.safe = 2; }
       return;
     }
-    if (now.fire) this.shoot();
-    if (now.bomb && !was.bomb) this.lob(p.x + p.face * 20, p.y - 70, p.face, now.y);
+    if (now.fire) this.shoot(p);
+    if (now.bomb && !was.bomb) this.lob(p, p.x + p.face * 20, p.y - 70, p.face, now.y);
   }
 
   private aim(o: { ax: number; ay: number; face: number }, now: Input, ground: boolean): void {
@@ -210,12 +242,11 @@ export class Sim {
   }
   bossLeft(): number { return this.s.boss.x - BOSS.w / 2; }
 
-  private shoot(): void {
+  private shoot(p: Player): void {
     const s = this.s;
-    const p = s.p;
     if (p.cd > 0) return;
     const blow = HERO[p.hero].blow;
-    if (this.blow(blow.reach, blow.dmg, blow.all)) {
+    if (this.blow(p, blow.reach, blow.dmg, blow.all)) {
       p.cd = blow.cd;
       p.blow = 0;
       this.say({ e: 'blow', x: p.x, y: p.y, face: p.face });
@@ -243,11 +274,11 @@ export class Sim {
       case 'beam': this.beam(at.x, at.y, p.ax, p.ay); break;
       case 'rocket': this.send('rocket', at.x, at.y, p.ax, p.ay, 0, g.speed, g.dmg, 11, 1.8); break;
     }
-    if (p.gun !== 'pistol' && --p.ammo <= 0) { p.gun = 'pistol'; p.ammo = 0; this.say({ e: 'empty', x: p.x, y: p.y }); }
+    if (p.gun !== 'pistol' && --p.ammo <= 0) { p.gun = 'pistol'; p.ammo = 0; this.say({ e: 'empty', x: p.x, y: p.y, who: this.by }); }
   }
   private send(kind: string, x: number, y: number, ax: number, ay: number, turn: number, speed: number, dmg: number, r: number, t: number): void {
     const [c, n] = [Math.cos(turn), Math.sin(turn)];
-    fire(this.s.shots, { kind, side: 0, dmg, x, y, vx: (ax * c - ay * n) * speed, vy: (ax * n + ay * c) * speed, r, t });
+    fire(this.s.shots, { kind, side: 0, by: this.by, dmg, x, y, vx: (ax * c - ay * n) * speed, vy: (ax * n + ay * c) * speed, r, t });
   }
   private beam(x: number, y: number, ax: number, ay: number): void {
     const s = this.s;
@@ -265,9 +296,8 @@ export class Sim {
     }
   }
   /** Strikes whoever stands close by. False if nobody does, and then it is a shot. */
-  private blow(reach: number, dmg: number, all: boolean): boolean {
+  private blow(p: Player, reach: number, dmg: number, all: boolean): boolean {
     const s = this.s;
-    const p = s.p;
     if (p.ay && !p.ax) return false;
     const near = (x: number, y: number, w: number) => (x - p.x) * p.face > -30 && Math.abs(x - p.x) - w / 2 < reach - 28 && Math.abs(y - p.y) < 70;
     const foes = s.foes.filter((f) => f.kind !== 'bell' && near(f.x, f.y, f.w) && f.hp > 0).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
@@ -278,25 +308,23 @@ export class Sim {
     for (const t of things) this.smash(t, 30);
     return true;
   }
-  private lob(x: number, y: number, face: number, dir: number): void {
+  private lob(p: Player, x: number, y: number, face: number, dir: number): void {
     const s = this.s;
-    const p = s.p;
-    if (p.bombs <= 0 || s.shots.filter((q) => q.live && q.kind === 'bomb').length >= BOMBS.flying) return;
+    if (p.bombs <= 0 || s.shots.filter((q) => q.live && q.kind === 'bomb' && q.by === this.by).length >= BOMBS.flying) return;
     p.bombs--;
     p.threw = 0;
     const up = dir < 0;
-    fire(s.shots, { kind: 'bomb', side: 0, dmg: BOMBS.dmg, x, y, vx: face * BOMBS.vx * (up ? 0.7 : 1) + p.vx * 0.35, vy: BOMBS.vy * (up ? 1.45 : 1), r: 13, g: BOMBS.g, t: 4 });
+    fire(s.shots, { kind: 'bomb', side: 0, by: this.by, dmg: BOMBS.dmg, x, y, vx: face * BOMBS.vx * (up ? 0.7 : 1) + p.vx * 0.35, vy: BOMBS.vy * (up ? 1.45 : 1), r: 13, g: BOMBS.g, t: 4 });
     this.say({ e: 'throw', x, y });
   }
 
   /** One heart less, or all of it over. */
-  private hurt(always = false): void {
+  private hurt(p: Player, always = false): void {
     const s = this.s;
-    const p = s.p;
     if ((p.safe > 0 && !always) || p.out > 0 || s.phase !== 'play') return;
     p.hearts--;
     p.safe = SAFE.hurt;
-    this.say({ e: 'hurt', x: p.x, y: p.y - 50, car: false });
+    this.say({ e: 'hurt', x: p.x, y: p.y - 50, car: false, who: this.all.indexOf(p) });
     if (p.hearts > 0) return;
     p.hearts = 0;
     p.out = 1.7;
@@ -309,19 +337,18 @@ export class Sim {
     this.say({ e: 'down', x: p.x, y: p.y });
     if (s.saved.length) { s.saved.pop(); this.say({ e: 'lost', x: p.x, y: p.y }); }
   }
-  private comeBack(): void {
+  private comeBack(p: Player): void {
     const s = this.s;
-    const p = s.p;
+    if (p.lives <= 0 && this.up.length > 1) { p.lost = true; p.out = 0; return; }
     if (p.lives <= 0) { s.phase = 'over'; this.say({ e: 'over', x: p.x, y: p.y }); return; }
     p.lives--;
-    this.fresh();
-    if (p.on < 0) this.toGround();
+    this.fresh(p);
+    if (p.on < 0) this.toGround(p);
     this.say({ e: 'back', x: p.x, y: p.y });
   }
   /** Drops it in over the nearest key that is still in view. */
-  private toGround(): void {
+  private toGround(p: Player): void {
     const s = this.s;
-    const p = s.p;
     let best = Infinity;
     for (const q of s.pieces) {
       if (q.h === undefined || q.x + q.w - 90 < s.cam + 60) continue;
@@ -334,8 +361,7 @@ export class Sim {
     p.vx = p.vy = 0;
     p.on = -1;
   }
-  private fresh(): void {
-    const p = this.s.p;
+  private fresh(p: Player): void {
     Object.assign(p, { hearts: this.rules().hearts, safe: SAFE.back, out: 0, gun: 'pistol', ammo: 0, bombs: Math.max(p.bombs, BOMBS.start), vx: 0, vy: 0, cd: 0 });
   }
   /** After the last life: on from the last of the resting places, with new lives and no score. */
@@ -346,28 +372,28 @@ export class Sim {
     s.phase = 'play';
     s.score = 0;
     p.lives = LIVES - 1;
-    this.fresh();
-    this.toGround();
+    this.fresh(p);
+    this.toGround(p);
     // Room to breathe.
     for (const q of s.shots) if (q.side) q.live = false;
     s.foes = s.foes.filter((f) => f.fight || Math.abs(f.x - p.x) > 420);
   }
 
   // ---- the mouse -----------------------------------------------------------------------------------------------
-  nearCar(): boolean {
-    const { car: c, p } = this.s;
-    return c.there && !p.car && c.fuse <= 0 && Math.abs(c.x - p.x) < 170 && Math.abs(c.y - p.y) < 130;
+  nearCar(p = this.s.p): boolean {
+    const { car: c } = this.s;
+    return c.there && !this.driver() && c.fuse <= 0 && Math.abs(c.x - p.x) < 170 && Math.abs(c.y - p.y) < 130;
   }
-  private board(): void {
-    const { p, car: c } = this.s;
+  private board(p: Player): void {
+    const { car: c } = this.s;
     p.car = true;
     p.low = false;
     p.h = BODY.h;
     c.face = p.face;
     this.say({ e: 'enter', x: c.x, y: c.y });
   }
-  private leave(): void {
-    const { p, car: c } = this.s;
+  private leave(p: Player): void {
+    const { car: c } = this.s;
     p.car = false;
     p.x = c.x;
     p.y = c.y - 60;
@@ -379,9 +405,9 @@ export class Sim {
     c.vx = 0;
     this.say({ e: 'leave', x: c.x, y: c.y });
   }
-  private drive(now: Input, bomb: boolean): void {
+  private drive(p: Player, now: Input, bomb: boolean): void {
     const s = this.s;
-    const { p, car: c } = s;
+    const { car: c } = s;
     if (now.x) { c.face = p.face = now.x; }
     const o = { ax: 1, ay: 0, face: c.face };
     this.aim(o, { ...now, y: now.y > 0 ? 0 : now.y }, false);
@@ -407,11 +433,12 @@ export class Sim {
       this.send('bullet', x, y, c.ax, c.ay, this.rng.range(-0.03, 0.03), CAR.speed, CAR.dmg, 8, 0.95);
       this.say({ e: 'shot', gun: 'car', x, y, ax: c.ax, ay: c.ay });
     }
-    if (bomb) this.lob(c.x + c.face * 40, c.y - 150, c.face, now.y);
+    if (bomb) this.lob(p, c.x + c.face * 40, c.y - 150, c.face, now.y);
   }
   private car(): void {
     const s = this.s;
-    const { p, car: c } = s;
+    const { car: c } = s;
+    const p = this.driver() ?? s.p;
     if (!c.there) return;
     c.cd = Math.max(0, c.cd - DT);
     c.safe = Math.max(0, c.safe - DT);
@@ -437,7 +464,7 @@ export class Sim {
       for (const t of s.things) if (Math.abs(t.x - c.x) < c.w / 2 + 30 && Math.abs(t.y - c.y) < 90) this.smash(t, 99);
     } else if (falls && c.y > LEVEL.pit) c.there = false;
     if (c.fuse > 0 && (c.fuse -= DT) <= 0) {
-      if (p.car) { this.leave(); p.safe = SAFE.hurt; }
+      if (p.car) { this.leave(p); p.safe = SAFE.hurt; }
       c.there = false;
       this.say({ e: 'blast', x: c.x, y: c.y - 60, r: 190, good: true });
       for (const f of s.foes) if (Math.hypot(f.x - c.x, f.y - 50 - c.y + 60) < 210) this.wound(f, 90);
@@ -456,7 +483,7 @@ export class Sim {
     if (c.safe > 0 || c.fuse > 0) return;
     c.hp--;
     c.safe = 0.9;
-    this.say({ e: 'hurt', x: c.x, y: c.y - 60, car: true });
+    this.say({ e: 'hurt', x: c.x, y: c.y - 60, car: true, who: this.all.findIndex((p) => p.car) });
     if (c.hp <= 0) { c.hp = 0; c.fuse = 2; }
   }
 
@@ -469,9 +496,17 @@ export class Sim {
   }
   private look(): void {
     const s = this.s;
-    const x = s.p.x;
+    const x = this.lead.x;
+    const up = this.up;
     // In a fight or before the printer the view stops where it is wanted, even if it has to come up slowly.
-    let want = Math.min(x - s.view.w * 0.36, this.stop() - s.view.w);
+    let want = Math.min(x - s.view.w * (up.length > 1 ? 0.5 : 0.36), this.stop() - s.view.w);
+    // It waits for whoever is behind, but not for long: then they are brought along.
+    if (up.length > 1) for (const p of up) {
+      const waits = p.x - 70 < want && want > s.cam + 1;
+      p.lag = waits && !p.out ? (p.lag ?? 0) + DT : 0;
+      if (waits) want = Math.max(s.cam, Math.min(want, p.x - 70));
+      if (p.lag > 5) { if (p.car) this.leave(p); p.lag = 0; p.sx = x - 60; this.toGround(p); p.safe = SAFE.back; this.say({ e: 'back', x: p.x, y: p.y }); }
+    }
     // The printer is not to be half out of the picture.
     if (s.boss.on) want = LEVEL.boss.stop - s.view.w;
     if (want > s.cam) s.cam = Math.min(want, s.cam + Math.max(7, (want - s.cam) * 0.12));
@@ -505,30 +540,33 @@ export class Sim {
       const waves = LEVEL.fights[s.fight].waves;
       if (s.wave + 1 < waves.length ? left <= 1 : left === 0) {
         if (++s.wave < waves.length) s.coming.push(...structuredClone(waves[s.wave]));
-        else { s.fight = -1; s.fought++; this.say({ e: 'go', x: right, y: 300 }); }
+        else { s.fight = -1; s.fought++; this.say({ e: 'go', x: right, y: 300 });
+          // Whoever had no life left is back for the next stretch.
+          for (const p of this.all) if (p.lost && !p.gone) { p.lost = false; this.fresh(p); p.sx = this.lead.sx; this.toGround(p); this.say({ e: 'back', x: p.x, y: p.y }); }
+        }
       }
     }
-    if (!s.boss.on && s.boss.hp > 0 && s.p.x > LEVEL.boss.stop - s.view.w + 160) {
+    if (!s.boss.on && s.boss.hp > 0 && this.lead.x > LEVEL.boss.stop - s.view.w + 160) {
       Object.assign(s.boss, { on: true, x: LEVEL.boss.stop + BOSS.w * 0.7, y: LEVEL.ground, doing: 'come', t: 0 });
       this.say({ e: 'boss', x: s.boss.x, y: s.boss.y });
     }
   }
 
   // ---- foes --------------------------------------------------------------------------------------------------------
-  /** Where the player can be hit. */
-  target(): { x: number; y: number; w: number; h: number; car: boolean } {
-    const { p, car: c } = this.s;
+  /** Where a player can be hit. */
+  target(p = this.s.p): { x: number; y: number; w: number; h: number; car: boolean } {
+    const { car: c } = this.s;
     if (p.car) return { x: c.x - c.w / 2 + 14, y: c.y - c.h, w: c.w - 28, h: c.h, car: true };
     const h = p.low ? BODY.low : BODY.h;
     return { x: p.x - 23, y: p.y - h + 6, w: 46, h: h - 8, car: false };
   }
-  private strike(): void { if (this.s.p.car) this.hurtCar(); else this.hurt(); }
+  private strike(p: Player): void { if (p.car) this.hurtCar(); else this.hurt(p); }
   /** Only a few aim at once, so that there is always a way out. */
-  private mayAim(): boolean { return this.s.foes.filter((f) => f.doing === 'aim' || f.doing === 'open').length < this.rules().aims; }
+  private mayAim(): boolean { return this.s.foes.filter((f) => f.doing === 'aim' || f.doing === 'open').length < this.rules().aims + this.all.length - 1; }
 
   private foe(f: Foe): void {
     const s = this.s;
-    const p = s.p;
+    const p = this.prey(f.x);
     const w = FOES[f.kind];
     f.flash = Math.max(0, f.flash - DT);
     f.cd -= DT;
@@ -592,7 +630,7 @@ export class Sim {
         break;
       case 'slap':
         if (f.t < SLAP.wait) break;
-        if (Math.abs(p.x - f.x) < SLAP.near + 22 && (p.x - f.x) * f.face > -20 && Math.abs(p.y - f.y) < 80) this.strike();
+        if (Math.abs(p.x - f.x) < SLAP.near + 22 && (p.x - f.x) * f.face > -20 && Math.abs(p.y - f.y) < 80) this.strike(p);
         f.doing = 'walk';
         f.cd = Math.max(f.cd, 0.9);
         f.vx = -f.face * 120;
@@ -610,7 +648,7 @@ export class Sim {
     if (f.on < 0 && go && f.vy < 200) f.vx = go * Math.max(w.speed, 150);
   }
   private spit(f: Foe, turn: number, speed: number): void {
-    const p = this.s.p;
+    const p = this.prey(f.x);
     const x = f.x + f.face * 62;
     // At the height of a head, so that one can duck under it.
     const y = f.y - 66;
@@ -625,14 +663,14 @@ export class Sim {
 
   private wound(f: Foe, dmg: number): void {
     if (f.hp <= 0) return;
-    f.hp -= dmg;
+    f.hp -= dmg / this.tough(0.35);
     f.flash = 0.09;
     if (f.hp > 0) return;
     const s = this.s;
     const score = FOES[f.kind].score;
     s.score += score;
     s.kills++;
-    s.own += score;
+    this.all[this.by].own += score;
     this.say({ e: 'dead', kind: f.kind, x: f.x, y: f.y - f.h / 2, score });
   }
 
@@ -642,7 +680,7 @@ export class Sim {
     if (q.kind === 'rocket') { const v = Math.hypot(q.vx, q.vy); const k = Math.min(GUNS.rocket.top, v + GUNS.rocket.more * DT) / v; q.vx *= k; q.vy *= k; }
     if (q.kind === 'plane' && q.t > 3.4) {
       // Paper planes lean towards the player for a while.
-      const t = this.target();
+      const t = this.target(this.prey(q.x));
       const a = Math.atan2(t.y + t.h / 2 - q.y, t.x + t.w / 2 - q.x);
       const at = Math.atan2(q.vy, q.vx);
       const d = Math.atan2(Math.sin(a - at), Math.cos(a - at));
@@ -656,6 +694,7 @@ export class Sim {
     const nearer = (k: number, then: () => void) => { if (k >= 0 && k <= end) { end = k; what = then; } };
     if (q.kind !== 'wave') nearer(sweepGround(s.pieces, x0, y0, q.x, q.y, q.r * 0.5, q.g > 0), () => { this.say({ e: 'spark', x: q.x, y: q.y }); });
     if (q.side === 0) {
+      this.by = q.by ?? 0;
       for (const f of s.foes) {
         if (f.hp <= 0) continue;
         const k = sweep(x0, y0, q.x, q.y, q.r, f.x - f.w / 2, f.y - f.h, f.w, f.h);
@@ -674,8 +713,7 @@ export class Sim {
       }
       if (q.x < s.cam - 60 || q.x > s.cam + s.view.w + 60) { q.live = false; return; }
     } else {
-      const t = this.target();
-      nearer(sweep(x0, y0, q.x, q.y, q.r * 0.7, t.x, t.y, t.w, t.h), () => { if (!s.p.out) this.strike(); });
+      for (const p of this.up) { const t = this.target(p); nearer(sweep(x0, y0, q.x, q.y, q.r * 0.7, t.x, t.y, t.w, t.h), () => { if (!p.out) this.strike(p); }); }
       if (q.x < s.cam - 200 || q.x > s.cam + s.view.w + 900) q.live = false;
     }
     if (!what) return;
@@ -685,7 +723,7 @@ export class Sim {
     // Who can't be hurt just now is flown through.
     if (q.side === 1 && q.kind === 'wave') return;
     q.live = false;
-    if (q.kind === 'bomb') this.blast(q.x, q.y, BOMBS.blast * HERO[s.p.hero].blast, BOMBS.dmg, true);
+    if (q.kind === 'bomb') this.blast(q.x, q.y, BOMBS.blast * HERO[this.all[q.by ?? 0].hero].blast, BOMBS.dmg, true);
     if (q.kind === 'rocket') this.blast(q.x, q.y, GUNS.rocket.blast, GUNS.rocket.dmg * 0.6, true);
     if (q.kind === 'ink') this.say({ e: 'broken', kind: 'ink', x: q.x, y: q.y });
   }
@@ -695,8 +733,7 @@ export class Sim {
     for (const f of s.foes) if (f.hp > 0 && Math.hypot(Math.max(0, Math.abs(f.x - x) - f.w / 2), Math.max(0, Math.abs(f.y - f.h / 2 - y) - f.h / 2)) < r) this.wound(f, dmg);
     for (const t of s.things) if (Math.hypot(t.x - x, t.y - 40 - y) < r + 20) this.smash(t, dmg);
     if (good) return;
-    const t = this.target();
-    if (Math.hypot(Math.max(t.x - x, 0, x - t.x - t.w), Math.max(t.y - y, 0, y - t.y - t.h)) < r * 0.9) this.strike();
+    for (const p of this.up) { const t = this.target(p); if (Math.hypot(Math.max(t.x - x, 0, x - t.x - t.w), Math.max(t.y - y, 0, y - t.y - t.h)) < r * 0.9) this.strike(p); }
   }
 
   // ---- what stands about, and what is in it ---------------------------------------------------------------------------------
@@ -719,7 +756,7 @@ export class Sim {
   private drop(gift: Gift, x: number, y: number): void { this.s.items.push({ id: this.s.nextId++, gift, x, y, vy: -420, t: 0 }); }
   private gifts(): void {
     const s = this.s;
-    const p = s.p;
+    const up = this.up;
     for (const t of s.things) t.shake = Math.max(0, t.shake - DT);
     for (const i of s.items) {
       i.t += DT;
@@ -727,17 +764,17 @@ export class Sim {
       const at = under(s.pieces, i.x, i.y - 2, 60 + i.vy * DT);
       i.y += i.vy * DT;
       if (at >= 0 && i.vy > 0) { const top = topAt(s.pieces[at], i.x) - 4; if (i.y >= top) { i.y = top; i.vy = 0; } }
-      const near = p.car ? Math.abs(i.x - p.x) < 150 && Math.abs(i.y - s.car.y) < 130 : Math.abs(i.x - p.x) < 58 && Math.abs(i.y - 30 - (p.y - 45)) < 80;
-      if (i.t < 0.25 || p.out > 0 || !near) continue;
-      this.take(i.gift);
+      const near = (p: Player) => p.out <= 0 && (p.car ? Math.abs(i.x - p.x) < 150 && Math.abs(i.y - s.car.y) < 130 : Math.abs(i.x - p.x) < 58 && Math.abs(i.y - 30 - (p.y - 45)) < 80);
+      const p = i.t < 0.25 ? undefined : up.find(near);
+      if (!p) continue;
+      this.take(p, i.gift);
       this.say({ e: 'got', gift: i.gift, x: i.x, y: i.y - 40 });
       i.gift = '';
     }
     s.items = s.items.filter((i) => i.gift && i.y < LEVEL.pit && i.x > s.cam - 100);
   }
-  private take(g: Gift): void {
+  private take(p: Player, g: Gift): void {
     const s = this.s;
-    const p = s.p;
     if (g === 'bombs') p.bombs = Math.min(BOMBS.most, p.bombs + BOMBS.more);
     else if (g === 'heart') { if (p.hearts < this.rules().hearts) p.hearts++; else s.score += 300; if (p.car) s.car.hp = Math.min(CAR.hp, s.car.hp + 1); }
     else if (g && g !== 'folder') {
@@ -764,7 +801,7 @@ export class Sim {
     const s = this.s;
     const b = s.boss;
     if (b.doing === 'come' || b.doing === 'dead') return;
-    b.hp -= dmg * (part === 'mouth' ? (bomb ? BOSS.bomb : BOSS.mouth) : BOSS.shell);
+    b.hp -= (dmg / this.tough(0.7)) * (part === 'mouth' ? (bomb ? BOSS.bomb : BOSS.mouth) : BOSS.shell);
     b.flash = 0.08;
     if (b.hp > 0) return;
     b.hp = 0;
@@ -775,7 +812,7 @@ export class Sim {
     for (const f of s.foes) this.wound(f, 999);
     s.phase = 'won';
     s.left = 4;
-    s.p.safe = 99;
+    for (const p of this.all) p.safe = 99;
     this.say({ e: 'won', x: b.x, y: b.y });
   }
   private boss(): void {
@@ -788,7 +825,7 @@ export class Sim {
     const G = LEVEL.ground;
     const home = LEVEL.boss.stop - BOSS.w / 2 - 20;
     const angry = b.hp < BOSS.hp * 0.5;
-    const p = s.p;
+    const p = this.up[b.n % this.up.length] ?? s.p;
     if (b.doing !== 'dead' && b.doing !== 'come' && (b.gift -= DT) <= 0) {
       // Something useful falls from the desk above now and then.
       b.gift = 15;

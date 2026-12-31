@@ -25,8 +25,8 @@ for (const hero of HEROES) {
     const s = sim.s;
     if (!s.over) stuck++, console.log('stuck', hero, i, s.at, s.wave, sim.foes().map((f) => [f.kind, f.x | 0, f.y | 0, f.act.do, f.hp | 0, f.inside]).slice(0, 4), sim.me.x | 0, sim.me.act.do);
     if (s.over === 'won') { all.won++; all.boss += (s.tick - boss) / HZ; } else all.at[s.at]++;
-    pay.add(s.over === 'won' ? 'won' : 'lost', made(s) + prize(s), s.tick / HZ);
-    all.secs += s.tick / HZ; all.tries += 3 - s.tries; all.best += s.best; all.hurt += s.hurt;
+    pay.add(s.over === 'won' ? 'won' : 'lost', made(sim.me) + prize(s), s.tick / HZ);
+    all.secs += s.tick / HZ; all.tries += 3 - s.tries; all.best += sim.me.score.best; all.hurt += sim.me.score.hurt;
   }
   told[hero] = { n: N, won: all.won, secs: all.secs, tries: all.tries };
   console.log(`${hero.padEnd(9)} won ${Math.round((100 * all.won) / N)}%  ${(all.secs / N).toFixed(0)} s, boss ${(all.boss / (all.won || 1)).toFixed(0)} s  used ${(all.tries / N).toFixed(1)} tries  hurt ${(all.hurt / N).toFixed(0)}  combo ${(all.best / N).toFixed(0)}  lost in ${all.at}  by ${JSON.stringify(all.down)}`);

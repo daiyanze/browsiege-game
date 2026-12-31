@@ -30,7 +30,7 @@ export interface Bubble { id: number; by: number; team: number; x: number; y: nu
 export interface Flame { cell: number; by: number; team: number; t: number }
 export interface Thing { cell: number; kind: Item; t: number }
 export interface Pack { cell: number; /** From whose folder. */ team: number }
-export interface Setup { seed: number; mode: Mode; sides: Sides; map: number; level: number; hero: HeroId; skill: Skill }
+export interface Setup { seed: number; mode: Mode; sides: Sides; map: number; level: number; hero: HeroId; skill: Skill; /** With friends: everybody who is not the computer, and how good the computer is on the first side. */ people?: { id: number; hero: HeroId; skill: Skill }[]; mates?: number }
 export interface State {
   tick: number; rng: number; phase: 'count' | 'play' | 'between' | 'over'; wait: number;
   round: number; wins: number[]; won: number; clock: number; shut: number; map: number; next: number; gift: number;
@@ -61,19 +61,23 @@ export class Sim {
     const n = set.sides === 'two' ? 4 : 8;
     this.teams = solo ? 8 : 2;
     if (state) { this.s = state; return; }
-    const others = this.rng.shuffle(CAST.filter((h) => h !== set.hero));
-    const own = mayTake(set.skill, solo) ? set.skill : '';
+    const friends = new Map((set.people ?? [{ id: 0, hero: set.hero, skill: set.skill }]).map((p) => [p.id, p])), taken = [...friends.values()];
+    const others = this.rng.shuffle(CAST.filter((h) => !taken.some((p) => p.hero === h)));
+    const own = taken.some((p) => p.skill && mayTake(p.skill, solo));
     const pool = SKILLS.filter((k) => k && mayTake(k, solo));
     const people = Array.from({ length: n }, (_, id): Person => ({
-      id, hero: id ? others[id - 1] : set.hero, team: solo ? id : id < n / 2 ? 0 : 1, skill: id && own ? this.rng.pick(pool) : own, x: 0, y: 0, dir: 0, walk: 0, moving: false,
+      id, hero: friends.get(id)?.hero ?? others[id - 1 < 0 ? others.length - 1 : id - 1], team: solo ? id : id < n / 2 ? 0 : 1, skill: friends.has(id) ? (mayTake(friends.get(id)!.skill, solo) ? friends.get(id)!.skill : '') : own ? this.rng.pick(pool) : '', x: 0, y: 0, dir: 0, walk: 0, moving: false,
       more: 1, far: 2, fast: 0, push: false, tool: '', hang: 0, safe: 0, mute: 0, out: false, gone: -1, cool: 0, ghost: 0, trail: [], by: -1, load: false, pull: 0, linked: false,
-      hits: 0, helps: 0, goods: 0, held: { drop: false, use: false }, mind: id || alone >= 0 ? { level: !id ? alone : solo || id >= n / 2 ? set.level : MATE, wait: 0, path: [], goal: '', act: '' } : null,
+      hits: 0, helps: 0, goods: 0, held: { drop: false, use: false }, mind: !friends.has(id) || alone >= 0 ? { level: !id && alone >= 0 ? alone : solo || id >= n / 2 ? set.level : set.mates ?? MATE, wait: 0, path: [], goal: '', act: '' } : null,
     }));
     this.s = { tick: 0, rng: 0, phase: 'count', wait: 3 * HZ, round: 0, wins: new Array(this.teams).fill(0), won: -1, clock: 0, shut: 0, map: 0, next: 0, gift: 0, grid: [], people, bubbles: [], flames: [], things: [], packs: [], pops: [], goods: [0, 0] };
     this.begin();
     this.s.rng = this.rng.state;
   }
   static from(set: Setup, text: string, alone = -1): Sim { return new Sim(set, alone, JSON.parse(text) as State); }
+  load(s: State): void { this.s = s; this.rng.state = s.rng; }
+  /** Somebody has gone, and the computer goes on for them. */
+  leave(id: number): void { this.s.people[id].mind = { level: MATE, wait: 0, path: [], goal: '', act: '' }; }
   get plan() { return PLANS[this.s.map]; }
 
   private begin(): void {

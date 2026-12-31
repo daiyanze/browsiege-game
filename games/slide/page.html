@@ -100,6 +100,7 @@ body:not(.playing) #help{display:none}
 dl{font-size:14px;gap:1px 14px}#state{width:180px;font-size:12px;padding:5px 8px}#mates{height:24px;margin-top:3px}#mates canvas{width:20px;height:23px}
 #slider{height:38px;bottom:calc(8px + var(--b));width:min(360px,50vw);font-size:12px}#slider i{height:38px}.touch #help{bottom:auto;top:calc(42px + var(--t));padding:4px 12px;font-size:12px;max-width:46vw}
 }
+#rivals{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;max-width:92vw;padding:4px 10px;border-radius:9px;background:#0b0f1ab0;color:#fff;font:700 14px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none}#rivals[hidden]{display:none}body:not(.ingame) #rivals{display:none}#rivals i{display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:50%}#rivals .me{color:#ffd447}#rivals .gone{opacity:.55}#stand{white-space:pre-line;font-weight:700}
 </style>
 </head>
 <body>
@@ -113,6 +114,7 @@ dl{font-size:14px;gap:1px 14px}#state{width:180px;font-size:12px;padding:5px 8px
 <div id="slider"><b data-t="drag"></b><i>↔</i></div>
 <button id="pause"></button>
 <p id="help" hidden></p>
+<div id="rivals" hidden></div>
 <main id="title" class="panel" hidden>
   <h1 id="name"></h1>
   <p class="lead" data-t="intro"></p>
@@ -141,6 +143,7 @@ dl{font-size:14px;gap:1px 14px}#state{width:180px;font-size:12px;padding:5px 8px
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2>
+  <p id="stand" hidden></p>
   <dl id="facts"></dl>
   <div id="got" class="bag"></div>
   <div id="coins"></div>

@@ -55,9 +55,9 @@ export interface State {
   tick: number; next: number; units: Unit[]; players: Player[]; shots: Shot[]; zones: Zone[]; walls: { x: number; y: number; a: number; half: number; t: number; team: Team }[];
   /** Plugs that are still in, by side and lane. */
   plugs: boolean[][]; reboot: [number, number]; open: [boolean, boolean]; shut: [number, number]; pull: [number, number];
-  camps: number[]; boss: number; bossSide: number; belt: 1 | -1; kills: [number, number]; won: Team | -1; call: { what: string; t: number }; picks: HeroId[];
+  camps: number[]; boss: number; bossSide: number; belt: 1 | -1; kills: [number, number]; won: Team | -1; call: { what: string; t: number; by: number; team: number }; picks: HeroId[];
 }
-export interface Settings { seed: number; hero: HeroId; level: number; /** Only for measuring: levels of both sides, and nobody human. */ bots?: [number, number]; picks?: HeroId[] }
+export interface Settings { seed: number; hero: HeroId; level: number; /** Only for measuring: levels of both sides, and nobody human. */ bots?: [number, number]; picks?: HeroId[]; /** Which of the ten in `picks` are people. Else the first one is. */ people?: number[] }
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const isHero = (u: Unit): boolean => u.kind === 'hero';
@@ -93,10 +93,10 @@ export class Sim {
     }
     const mine = set.bots ? -1 : sides[0].indexOf(set.hero);
     if (mine > 0) { sides[0].splice(mine, 1); sides[0].unshift(set.hero); }
-    this.s = { tick: 0, next: 1, units: [], players: [], shots: [], zones: [], walls: [], plugs: [[true, true, true], [true, true, true]], reboot: [0, 0], open: [false, false], shut: [0, 0], pull: [0, 0], camps: D.CAMPS.map(() => D.CAMPING.first), boss: D.BOSS.first, bossSide: this.rng.int(2), belt: this.rng.next() < 0.5 ? 1 : -1, kills: [0, 0], won: -1, call: { what: '', t: 0 }, picks: sides.flat() };
+    this.s = { tick: 0, next: 1, units: [], players: [], shots: [], zones: [], walls: [], plugs: [[true, true, true], [true, true, true]], reboot: [0, 0], open: [false, false], shut: [0, 0], pull: [0, 0], camps: D.CAMPS.map(() => D.CAMPING.first), boss: D.BOSS.first, bossSide: this.rng.int(2), belt: this.rng.next() < 0.5 ? 1 : -1, kills: [0, 0], won: -1, call: { what: '', t: 0, by: 0, team: 0 }, picks: sides.flat() };
     for (const team of [0, 1] as Team[]) sides[team].forEach((who, i) => {
       const p: Player = {
-        id: 0, who, human: !set.bots && team === 0 && i === 0, level: 1, xp: 0, bytes: D.PAY.start, earned: 0, cds: [0, 0, 0], perks: [], plugs: [], wait: [], gone: 0, kills: 0, deaths: 0, helps: 0, streak: 0, dealt: 0, healed: 0, towers: 0, by: {},
+        id: 0, who, human: !set.bots && (set.people ?? [0]).includes(team * 5 + i), level: 1, xp: 0, bytes: D.PAY.start, earned: 0, cds: [0, 0, 0], perks: [], plugs: [], wait: [], gone: 0, kills: 0, deaths: 0, helps: 0, streak: 0, dealt: 0, healed: 0, towers: 0, by: {},
         dash: null, recall: 0, pull: 0, still: 0, moved: 0, stacks: 0, stackOn: 0, backup: 0, count: 0, busy: null, hold: 0,
         mind: { next: this.rng.next() * 0.5, lane: -1, input: idle(), plan: '', goal: null, foe: 0, err: 0, since: 0 },
       };
@@ -115,6 +115,14 @@ export class Sim {
       Object.assign(u, { hp: D.CORE.hp, max: D.CORE.hp, atk: D.CORE.atk, gap: D.CORE.gap, range: D.CORE.range, armor: D.CORE.armor });
     }
     this.see();
+  }
+  /** All there is to go on from, chance too. Who plays is in there once, and not with their body as well. */
+  whole() { const { units, ...s } = this.s; return { ...s, units: units.map((u) => (u.hero ? { ...u, hero: null } : u)), rng: this.rng.state }; }
+  take({ rng, ...s }: ReturnType<Sim['whole']>): void {
+    const own = new Map(s.players.map((p) => [p.id, p]));
+    this.s = { ...s, units: s.units.map((u) => { const hero = own.get(u.id); return hero ? { ...u, hero } : u; }) };
+    this.byId = new Map(this.s.units.map((u) => [u.id, u]));
+    this.rng.state = rng;
   }
   get secs(): number { return this.s.tick / HZ; }
   unit(id: number): Unit | undefined { return this.byId.get(id); }
@@ -187,7 +195,7 @@ export class Sim {
       const i = p.plugs.findIndex((q) => q.id === v);
       if (i >= 0) { const spent = D.PRICES.slice(0, p.plugs[i].level).reduce((a, b) => a + b, 0); p.plugs.splice(i, 1); p.bytes += Math.round(spent * 0.6); this.stats(u); u.hp = Math.min(u.hp, u.max); }
     } else if (k === 'perk') { if (this.owed(p) >= 0) { p.perks.push(+v ? 1 : 0); this.events.push({ e: 'perk', id: u.id }); } }
-    else if (k === 'say' && p.human) { this.s.call = { what: v, t: 16 }; this.events.push({ e: 'said', id: u.id, what: v }); }
+    else if (k === 'say' && p.human) { this.s.call = { what: v, t: 16, by: u.id, team: u.team }; this.events.push({ e: 'said', id: u.id, what: v }); }
   }
 
   // ---- harm and help ---------------------------------------------------------------------------

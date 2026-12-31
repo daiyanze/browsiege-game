@@ -7,6 +7,8 @@ import PICTURES from 'virtual:players';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { pick, think, type Plan } from './bots';
 import { KINDS, RACES, type Kind } from './data';
+import { Party, type Deal, type Did, type Turns } from '../../../shared/online';
+import { online, type Act, type Opts, type Sight, type Table } from './online';
 import { HZ, Physics, type Shot } from './physics';
 import { Match, YELLOW, groupOf, type Option } from './rules';
 import { hush, sound, table as real, wake } from './sound';
@@ -57,22 +59,92 @@ let mind: Generator<undefined, Plan> | null = null;
 let from = 0;
 let rng = new Rng(1);
 let told = 0;
-const isBot = (who: number) => !set.two && who === 1;
-const mine = () => mode === 'play' && step === 'aim' && !isBot(match.s.turn);
+/** A friend at the other side, when a lobby is around the page, and the match with them. Then number 1 is no computer here. */
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: leave });
+let turns: Turns<Table, Act, Sight> | null = null;
+/** I have done something that has not come back yet. For a shot, the balls roll in the meantime. */
+let sent = false;
+/** What comes of the shot that is being played, once the balls lie still. */
+let result: Did<Act, Sight> | null = null;
+/** I have seen how the frame ended, and I would like to give this one up. */
+let went = false, giving = false;
+/** Two people share this device. */
+const two = () => set.two && !party;
+const isBot = (who: number) => !two() && who === 1;
+const mine = () => mode === 'play' && !sent && step === 'aim' && !isBot(match.s.turn);
 /** In depth one may look around while the balls roll and while the other one plays. */
 const looks = () => mode === 'play' && view.deep && !mine();
-const title = (who: number) => nameOf(heroes[who]);
+const title = (who: number) => turns?.names.get(who) ?? nameOf(heroes[who]);
+
+/** A match with a friend begins on both devices at once. The table comes with the first thing that is heard. */
+function together(_: Deal<HeroId, Opts>): void { wake(); turns = party!.playTurns(online); sent = giving = false; result = null; heard(); }
+/** Away from the table. */
+function leave(): void { turns = null; sent = false; result = null; party?.done(); show('title'); }
+/** The next thing that happened in a match with a friend. */
+function heard(): void {
+  const d = turns?.take();
+  if (!d) return;
+  if (d.seat === 0 && d.late) party!.tooLate(party!.table.me);
+  if (d.seat === -1) {
+    const first = !match || d.v.s.shots === 0 && d.v.s.frames.join() === '0,0';
+    went = false;
+    match = new Match(d.v.s);
+    if (first) sitDown(d.v.who as [HeroId, HeroId], (Math.random() * 2 ** 31) | 0, 'easy');
+    else { view.scatter(() => rng.next()); view.jump(); ready(); say(T.breaks(who(match.s.turn)), 1.6); }
+  } else if (d.a?.do === 'shoot') {
+    result = d;
+    if (step === 'roll' || step === 'stroke') return;
+    // Somebody else's shot, or one the computer has made for me: it is shown first.
+    const { shot, push, call, at } = d.a;
+    sent = false;
+    drawing = ''; finger = null; pull = 0;
+    plan = { shot, push, call, at }; mind = null;
+    step = 'think'; wait = 0;
+  } else {
+    const was = match.s.turn;
+    adopt(d);
+    sent = false;
+    if (d.a?.do === 'give') { report(was); ready(); return; }
+    const o = (d.a as { o: Option }).o;
+    if (o === 'mine' || o === 'theirs' || o === 'break') { view.scatter(() => rng.next()); view.jump(); }
+    sound.play('turn');
+    ready();
+    if (match.news.some((e) => e.n === 'warned')) say(T.warned, 2.5); else if (d.seat === 1) say(T.says(title(1), T.chosen[o]), 2);
+  }
+}
+/** How things stand, as the device says that keeps the match. */
+function adopt(d: Did<Act, Sight>): void { match = new Match(d.v.s); match.news = d.v.news; }
+/** Lets the other one see where I aim. */
+let shown = 0;
+function showAim(dt: number): void {
+  if ((shown -= dt) > 0 || party!.alone) return;
+  shown = 0.08;
+  party!.table.say('aim', [aim.angle, aim.side, aim.high, pull, match.cue.x, match.cue.y], undefined, true);
+}
+party?.table.hear('aim', (_, m) => {
+  if (!turns || !match || step !== 'think' || plan || match.s.turn !== 1 || !Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite)) return;
+  const [angle, side, high, back, x, y] = m;
+  Object.assign(aim, { angle, side: clamp(side, -1, 1), high: clamp(high, -1, 1) });
+  pull = clamp(back, 0, 1);
+  if (match.s.hand) match.place(x, y);
+});
 
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
+  if (party) { leave(); wake(); save(); return party.ready(set.hero, { kind: set.kind, race: set.race[set.kind], reds: set.reds, level: set.level }); }
   wake();
   save();
-  rng = new Rng(seed ^ 0x5bd1e995);
-  const others = rng.shuffle(CAST.filter((h) => h !== set.hero));
-  heroes = [set.hero, others[0]];
   match = Match.start({ kind: set.kind, race: set.race[set.kind], seed, reds: set.reds });
   // Two people at one table share a purse, so that pays like an easy one.
-  pay.begin(set.two ? 'easy' : EFFORTS[set.level]);
-  view.setUp(set.kind, [others[0], others[1], set.hero, others[2], others[3], others[4], others[5]]);
+  sitDown([set.hero, null], seed, two() ? 'easy' : EFFORTS[set.level]);
+}
+/** The first frame. Anybody can be the other one, and the rest look on. */
+function sitDown([me, foe]: [HeroId, HeroId | null], seed: number, effort: (typeof EFFORTS)[number]): void {
+  rng = new Rng(seed ^ 0x5bd1e995);
+  const others = rng.shuffle(CAST.filter((h) => h !== me && h !== foe));
+  if (foe) others.unshift(foe);
+  heroes = [me, others[0]];
+  pay.begin(effort);
+  view.setUp(match.s.kind, [others[0], others[1], me, others[2], others[3], others[4], others[5]]);
   view.scatter(() => rng.next());
   view.jump();
   portraits();
@@ -91,9 +163,10 @@ function ready(): void {
   else {
     aim.angle = toFirst();
     step = isBot(s.turn) ? 'think' : 'aim';
-    if (step === 'think') { mind = think(match, set.level, rng); wait = 0.7; }
+    if (step === 'think') { if (!turns) mind = think(match, set.level, rng); wait = 0.7; }
   }
   hud();
+  if (giving && turns && match.s.turn === 0 && (step === 'aim' || step === 'choose')) { giving = false; sent = true; turns.act({ do: 'give' }); }
 }
 /** Towards the nearest ball that may be hit, so that nobody has to turn around first. */
 function toFirst(): number {
@@ -119,6 +192,8 @@ function strike(force: number): void {
 }
 function away(): void {
   const s: Shot = { angle: aim.angle, force: from, side: aim.side, high: aim.high };
+  // The device that keeps the match plays the same shot, and says in the end where everything lies.
+  if (turns && !result) { sent = true; turns.act({ do: 'shoot', shot: s, push, call: match.mustCall ? match.s.called : 0, at: match.s.hand ? [match.cue.x, match.cue.y] : null }); }
   match.shoot(s, push);
   real.play('cue', 0.12 + from * 0.88);
   told = 0;
@@ -296,8 +371,8 @@ const pad = new Pad<never>({}, () => mode === 'play', (lost) => {
   pad.caps();
   if (lost && mode === 'play') pause();
 });
-const panel = () => (mode === 'play' ? ($('ask').hidden ? null : $('ask')) : $(mode));
-const menu = new Menu(pad, panel, () => { if (mode === 'pause') resume(); else if (mode === 'title') document.body.classList.remove('choosing'); else if (mode === 'done') show('title'); });
+const panel = () => party?.sheet ?? (mode === 'play' ? ($('ask').hidden ? null : $('ask')) : $(mode));
+const menu = new Menu(pad, panel, () => { if (party?.back()) return; if (mode === 'pause') resume(); else if (mode === 'title') document.body.classList.remove('choosing'); else if (mode === 'done') show('title'); });
 let pulling = false;
 /** At the edge of the window a mouse can go no further, but the aim must. */
 function edge(dt: number): void {
@@ -365,7 +440,8 @@ function settings(): void {
   press($('levels'), set.level);
   press($('guides'), set.guide);
   press($('reds'), set.reds === 15 ? 0 : 1);
-  $('f-level').hidden = set.two;
+  $('foe').parentElement!.hidden = !!party;
+  $('f-level').hidden = set.two && !party;
   $('f-reds').hidden = set.kind !== 'snooker';
   $('race').replaceChildren(...RACES[set.kind].map((n) => { const b = document.createElement('button'); b.textContent = T.races(n); b.onclick = () => { set.race[set.kind] = n; settings(); }; b.setAttribute('aria-pressed', String(n === set.race[set.kind])); return b; }));
   press($('heroes'), CAST.indexOf(set.hero));
@@ -373,7 +449,7 @@ function settings(): void {
   $('who').querySelector('b')!.textContent = nameOf(set.hero);
 }
 /** A ball as a small picture for the bars and the panels. */
-function chip(id: number, snooker = set.kind === 'snooker'): HTMLElement {
+function chip(id: number, snooker = match.s.kind === 'snooker'): HTMLElement {
   const i = document.createElement('i');
   i.className = 'chip';
   if (snooker) i.style.background = id < YELLOW ? RED : SNOOKER[id - YELLOW];
@@ -434,7 +510,7 @@ function say(text: string, secs = 2.4, more = ''): void {
   sayFor = secs;
 }
 /** Null is the one who plays: "you". */
-const who = (n: number) => (!set.two && n === 0 ? null : title(n));
+const who = (n: number) => (!two() && n === 0 ? null : title(n));
 
 /** After a shot: what happened, in words. */
 function report(was: number): void {
@@ -451,20 +527,20 @@ function report(was: number): void {
   }
   const over = news.find((e) => e.n === 'frame');
   if (over?.n === 'frame') {
-    const text = set.two ? T.frameWins(title(over.who)) : over.who === 0 ? T.frameYou : T.frameLost;
+    const text = two() ? T.frameWins(title(over.who)) : over.who === 0 ? T.frameYou : T.frameLost;
     say(text, 3, lines[0] ?? (over.why === 'pot' ? '' : T.why[over.why]));
-    sound.play(set.two || over.who === 0 ? 'won' : 'lost');
+    sound.play(two() || over.who === 0 ? 'won' : 'lost');
     return;
   }
   if (lines.length) say(lines[0], 3, lines.slice(1).join(T.join));
-  else if (s.turn !== was && s.phase === 'aim') say(!set.two && s.turn === 0 ? T.turnYou : T.turn(title(s.turn)), 1.3);
+  else if (s.turn !== was && s.phase === 'aim') say(!two() && s.turn === 0 ? T.turnYou : T.turn(title(s.turn)), 1.3);
   if (bad) sound.play('foul'); else if (s.turn === was && s.phase === 'aim') sound.play('good'); else sound.play('turn');
 }
 function ask(): void {
   const { s, news } = match, box = $('ask'), has = (o: Option) => s.options.includes(o), foul = news.find((e) => e.n === 'foul');
   const why = foul?.n === 'foul' ? T.foeFoul(T.fouls[foul.why]) : has('spot') ? T.asks.black : news.some((e) => e.n === 'pushed') ? T.asks.pushed : s.kind === 'nine' ? T.asks.back : T.asks.soft;
   const h = document.createElement('h3');
-  h.textContent = set.two ? T.asked(title(s.turn), why) : why;
+  h.textContent = two() ? T.asked(title(s.turn), why) : why;
   const all = s.options.map((o) => {
     const b = document.createElement('button'), [t, more] = T.options[o], sub = o === 'play' && s.free ? T.playFree : o === 'play' && s.hand ? T.playHand : more;
     b.dataset.o = o;
@@ -479,6 +555,7 @@ function ask(): void {
   say('', 0);
 }
 function take(o: Option): void {
+  if (turns) { if (sent) return; sent = true; turns.act({ do: 'choose', o }); $('ask').hidden = true; return; }
   const racked = o === 'mine' || o === 'theirs' || o === 'break';
   match.choose(o);
   $('ask').hidden = true;
@@ -488,14 +565,15 @@ function take(o: Option): void {
   ready();
 }
 function finish(): void {
-  scored({ g: 'pool', r: set.two ? 'done' : match.s.winner === 0 ? 'won' : 'lost', u: 'score', n: [match.s.frames[0], match.s.frames[1]], h: heroes[0] });
+  scored({ g: 'pool', r: two() ? 'done' : match.s.winner === 0 ? 'won' : 'lost', u: 'score', n: [match.s.frames[0], match.s.frames[1]], h: heroes[0] });
   const { s } = match, won = s.winner === 0;
-  $('result').textContent = set.two ? T.wins(title(s.winner)) : won ? T.youWin : T.youLose;
+  $('result').textContent = two() ? T.wins(title(s.winner)) : won ? T.youWin : T.youLose;
   $('winner').replaceChildren(face(heroes[s.winner]));
   pay.made(value.made(s));
-  pay.prize(value.prize(s, set.two ? s.winner : 0));
-  $('story').textContent = [T.kinds[s.kind], T.score(s.frames[0], s.frames[1]), s.kind === 'snooker' ? T.best(Math.max(...(set.two ? s.best : [s.best[0]]))) : ''].filter(Boolean).join(' · ');
+  pay.prize(value.prize(s, two() ? s.winner : 0));
+  $('story').textContent = [T.kinds[s.kind], T.score(s.frames[0], s.frames[1]), s.kind === 'snooker' ? T.best(Math.max(...(two() ? s.best : [s.best[0]]))) : ''].filter(Boolean).join(' · ');
   pay.show($('story'));
+  if (turns) { turns = null; party!.done(); }
   show('done');
   $('again').focus();
 }
@@ -512,8 +590,9 @@ function hear(): void {
 const loop = new Loop(frame, HZ, 0.05);
 function frame(dt: number): void {
   pad.read();
-  if (pad.active && pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
+  if (pad.active && pad.pressed('menu') && !party?.sheet) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
   menu.read(dt);
+  if (turns && mode !== 'play' && mode !== 'pause') heard();
   if (mode === 'title' || !match) return;
   if (mode === 'play') tick(dt);
   // The table stays in sight behind a pause.
@@ -525,6 +604,10 @@ function tick(dt: number): void {
   const { s } = match;
   if (sayFor > 0 && (sayFor -= dt) <= 0) say('', 0);
   hands(dt);
+  if (turns) {
+    if (mine()) showAim(dt);
+    if (!result && turns.waits && (step === 'think' || step === 'aim' || step === 'choose' || (step === 'between' && wait <= 0))) { heard(); return; }
+  }
   if (step === 'think') {
     wait -= dt;
     const until = performance.now() + 7;
@@ -554,11 +637,13 @@ function tick(dt: number): void {
     let going = true;
     loop.steps(dt, () => { if (going) going = match.physics.step(); });
     hear();
-    if (!going) { const was = s.turn; match.settle(); pay.made(value.made(match.s)); report(was); ready(); }
-  } else if (step === 'choose' && $('ask').hidden) {
+    // The other device may take a moment longer.
+    if (!going && turns && !result) { if (turns.waits) heard(); if (!result) return; }
+    if (!going) { const was = s.turn; match.settle(); if (result) { adopt(result); result = null; sent = false; } pay.made(value.made(match.s)); report(was); ready(); }
+  } else if (step === 'choose' && $('ask').hidden && !sent && !(turns && s.turn === 1)) {
     if ((wait -= dt) <= 0) { if (isBot(s.turn)) { const o = pick(match, set.level); take(o); if ($('news').hidden) say(T.says(title(1), T.chosen[o]), 2); } else ask(); }
   } else if (step === 'between' && (wait -= dt) <= 0) {
-    if (s.phase === 'match') finish(); else { match.nextFrame(); view.scatter(() => rng.next()); view.jump(); ready(); say(T.breaks(who(s.turn)), 1.6); }
+    if (s.phase === 'match') finish(); else if (turns) { if (!went) { went = true; turns.next(); } } else { match.nextFrame(); view.scatter(() => rng.next()); view.jump(); ready(); say(T.breaks(who(s.turn)), 1.6); }
   }
 }
 function paint(dt: number): void {
@@ -619,8 +704,8 @@ function fill(): void {
   $('start').onclick = () => begin();
   $('again').onclick = () => begin();
   $('on').onclick = resume;
-  $('leave').onclick = $('other').onclick = () => show('title');
-  $('give').onclick = () => { if (step === 'roll' || step === 'stroke' || step === 'between') return resume(); match.concede(set.two ? match.s.turn : 0); resume(); report(match.s.turn); ready(); };
+  $('leave').onclick = $('other').onclick = leave;
+  $('give').onclick = () => { if (turns) { giving = true; resume(); if (mine() || (step === 'choose' && match.s.turn === 0 && !sent)) { giving = false; sent = true; $('ask').hidden = true; turns.act({ do: 'give' }); } return; } if (step === 'roll' || step === 'stroke' || step === 'between') return resume(); match.concede(two() ? match.s.turn : 0); resume(); report(match.s.turn); ready(); };
   $('mute').onclick = mute;
   $('mute').textContent = sound.muted ? T.loud : T.mute;
   $('hold').onclick = pause;
@@ -644,7 +729,7 @@ async function load(): Promise<void> {
   loop.start();
 }
 void load();
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !(turns && !party!.alone)) pause(); });
 /** For the tests: the longest news there can be, or the panel of one of the questions. */
 function words(n = -1): void {
   if (n < 0) { const long = (l: string[]) => l.reduce((a, b) => (b.length > a.length ? b : a)); $('ask').hidden = true; say(T.foul(who(1), long(Object.values(T.fouls))), 99, [T.points(7), T.again3].join(T.join)); return; }
@@ -654,4 +739,4 @@ function words(n = -1): void {
   ask();
 }
 // For the tests.
-Object.assign(globalThis, { pool: { get match() { return match; }, get mode() { return mode; }, get step() { return step; }, get view() { return view; }, aim, set, get pull() { return pull; }, begin, strike, ready, look, finish, words, frame, /** From now on only `frame` moves it. */ film: () => loop.stop() } });
+Object.assign(globalThis, { pool: { get party() { return party; }, get turns() { return turns; }, get mine() { return mine(); }, get match() { return match; }, get mode() { return mode; }, get step() { return step; }, get view() { return view; }, aim, set, get pull() { return pull; }, begin, strike, ready, look, finish, words, frame, /** From now on only `frame` moves it. */ film: () => loop.stop() } });

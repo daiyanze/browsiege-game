@@ -11,12 +11,18 @@ import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
 import { Sound } from './sound';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Input as Sent, type Opts, type Round } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
-const ME = 0;
+/** Everybody else at the table, where there are others. */
+const party = Party.here<number, Opts>({ game: online, sides: true, begin: together, back: () => restart() });
+let live: Live<Round, Sent> | null = null;
+/** Who the player is, what the other people are called, and what has happened since the last picture. */
+let ME = 0, names = new Map<number, string>(), news: Event[] = [];
 /** On the website, <html data-hall> says where the list of games is. The frame rates are for us, so not shown there. */
 const { hall } = document.documentElement.dataset;
 
@@ -84,7 +90,10 @@ let aim: [number, number] | null = null;
 let sheet: HTMLImageElement;
 
 const me = (): Person => sim.s.people[ME];
-const name = (p: Person): string => (p.id === ME ? S.you : heroName(CAST[p.hero]));
+/** The own team, and whether somebody is in it: 0 for ours, 1 for theirs. */
+const us = (): 0 | 1 => me().team;
+const side = (team: 0 | 1): 0 | 1 => (team === us() ? 0 : 1);
+const name = (p: Person): string => (p.id === ME ? S.you : names.get(p.id) ?? heroName(CAST[p.hero]));
 
 // ---- frames per second, kept apart for each view ----------------------------------------------
 /** Milliseconds between pictures, and of our own work for each, in the order they came. */
@@ -127,7 +136,7 @@ function setLook(look: Look): void {
   body.classList.toggle('eyes', look === 'eyes');
   body.classList.toggle('above', look === 'above');
   // From above only so much fits the window, so nobody shoots from beyond it.
-  if (bots) bots.sight = look === 'above' ? 13 : 40;
+  if (bots && !live) bots.sight = look === 'above' ? 13 : 40;
   recent = [];
   $('flip').textContent = look === 'eyes' ? S.toAbove : S.toEyes;
   if (state === 'play') { if (look === 'eyes') lock(); else document.exitPointerLock?.(); }
@@ -149,17 +158,35 @@ function wholeScreen(): void {
 /** Seen from the eyes or from above, the number stands a little below the middle. */
 const pay = new Pay(), drops = new Drops(stage, () => [innerWidth / 2, innerHeight * 0.66]);
 function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
+  if (party) { away(); wants = look; return party.ready(chosen.hero, { level: chosen.level, side: chosen.side, length: chosen.length, map: chosen.map, size: chosen.size, versus: false }); }
   sim = new Sim(seed, chosen.length, chosen.side, { [ME]: chosen.hero }, CAST.length, chosen.size, chosen.map);
   // Teammates play as well as the others, only a little less so when the game is easy.
   bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
+  fresh(look, chosen.level);
+}
+/** How the player wanted to look on. */
+let wants: Look = 'eyes';
+/** The match as it goes on every device at the table. */
+function together(deal: Deal<number, Opts>): void {
+  news = [];
+  live = party!.playLive(online, () => (state !== 'play' ? idle(yaw) : me().hp > 0 ? { ...input(), above: view.look === 'above' } : ((once = {}), idle(yaw))), (events) => { news.push(...(events as Event[])); });
+  ({ sim, bots } = live.sim);
+  ME = live.mine;
+  names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  fresh(wants, party!.alone ? deal.opts.level : 'normal');
+}
+/** Leaves the others, if there are any. */
+function away(): void { live = null; party?.done(); }
+function fresh(look: Look, level: Level): void {
+  view.us = us();
   view.cast(sim);
-  pay.begin(chosen.level);
+  pay.begin(level);
   drops.clear();
   $('feed').textContent = '';
   plan = null;
   spotted.clear();
   // Rates of matches with other numbers of people or on other maps are not mixed.
-  if (sim.s.people.length !== ratesFor || chosen.map !== ratesOn) { ratesFor = sim.s.people.length; ratesOn = chosen.map; for (const r of Object.values(rates)) r.gap.length = r.work.length = 0; }
+  if (sim.s.people.length !== ratesFor || sim.map !== ratesOn) { ratesFor = sim.s.people.length; ratesOn = sim.map; for (const r of Object.values(rates)) r.gap.length = r.work.length = 0; }
   watched = ME;
   yaw = me().yaw;
   pitch = 0;
@@ -204,6 +231,8 @@ function resume(): void {
 }
 /** A team, the best first. */
 const ranked = (team: 0 | 1): Person[] => sim.s.people.filter((p) => p.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id);
+/** Back to the first screen. */
+function restart(): void { away(); ME = 0; names.clear(); state = 'start'; body.classList.remove('on', 'playing'); $('paused').hidden = $('done').hidden = true; $('start').hidden = false; }
 let boardKey = '';
 /** Everybody and what they have done so far, for as long as the key is held. */
 function board(): void {
@@ -211,29 +240,32 @@ function board(): void {
   e.hidden = !open;
   body.classList.toggle('board', open);
   if (!open) return;
-  const carrier = s.bomb.state === 'held' && s.people[s.bomb.by]?.team === 0 ? s.bomb.by : -1;
+  const carrier = s.bomb.state === 'held' && s.people[s.bomb.by]?.team === us() ? s.bomb.by : -1;
   const key = `${s.round}/${s.score}/${s.swapped}/${carrier}/${s.people.map((p) => `${p.kills},${p.deaths},${p.hp > 0}`)}`;
   if (key === boardKey) return;
   boardKey = key;
   e.classList.toggle('many', s.people.length > 10);
   const team = (t: 0 | 1): string => {
     const all = ranked(t);
-    return `<table><caption class="${TEAM[t]}"><span>${t ? S.theirs : S.ours}<small>${sim.side(all[0]) === 'raid' ? S.raid : S.guard} · ${S.left(all.filter((p) => p.hp > 0).length)}</small></span><b>${s.score[t]}</b></caption><tr><th></th><th>${S.kills}</th><th>${S.deaths}</th></tr>${all.map((p) => `<tr class="${p.hp > 0 ? '' : 'out'}${p.id === ME ? ' me' : ''}"><td>${name(p)}${p.hp <= 0 ? `<small>${S.out}</small>` : p.id === carrier ? `<small class="bomb">${S.bomb}</small>` : ''}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')}</table>`;
+    return `<table><caption class="${TEAM[side(t)]}"><span>${side(t) ? S.theirs : S.ours}<small>${sim.side(all[0]) === 'raid' ? S.raid : S.guard} · ${S.left(all.filter((p) => p.hp > 0).length)}</small></span><b>${s.score[t]}</b></caption><tr><th></th><th>${S.kills}</th><th>${S.deaths}</th></tr>${all.map((p) => `<tr class="${p.hp > 0 ? '' : 'out'}${p.id === ME ? ' me' : ''}"><td>${name(p)}${p.hp <= 0 ? `<small>${S.out}</small>` : p.id === carrier ? `<small class="bomb">${S.bomb}</small>` : ''}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')}</table>`;
   };
-  e.innerHTML = `<p>${S.maps[chosen.map][0]} · ${S.round(s.round)}</p>${team(0)}${team(1)}`;
+  e.innerHTML = `<p>${S.maps[sim.map][0]} · ${S.round(s.round)}</p>${team(us())}${team((1 - us()) as 0 | 1)}`;
 }
 function finish(): void {
-  scored({ g: 'unpack', r: sim.s.score[0] > sim.s.score[1] ? 'won' : 'lost', u: 'score', n: [sim.s.score[0], sim.s.score[1]] });
+  const own = us(), other = (1 - own) as 0 | 1;
+  const [a, b] = [sim.s.score[own], sim.s.score[other]], done = $('done');
+  scored({ g: 'unpack', r: a > b ? 'won' : 'lost', u: 'score', n: [a, b] });
+  away();
   state = 'done';
+  $('paused').hidden = true;
   document.exitPointerLock?.();
-  const [a, b] = sim.s.score, done = $('done');
   done.querySelector('h2')!.textContent = a > b ? S.won : S.lost;
   done.querySelector('p')!.textContent = S.score(a, b);
   pay.prize(value.prize(sim.s, ME));
   pay.show(done.querySelector('p')!);
   letGo();
   board();
-  const [ours, theirs] = [ranked(0), ranked(1)];
+  const [ours, theirs] = [ranked(own), ranked(other)];
   const cells = (p: Person): string => `<td>${name(p)}</td><td>${p.kills}</td><td>${p.deaths}</td>`;
   $('table').classList.toggle('many', ours.length > 5);
   $('table').innerHTML = `<tr><th class="us">${S.ours}</th><th>${S.kills}</th><th>${S.deaths}</th><th class="them">${S.theirs}</th><th>${S.kills}</th><th>${S.deaths}</th></tr>${ours.map((p, n) => `<tr>${cells(p)}${cells(theirs[n])}</tr>`).join('')}`;
@@ -244,7 +276,8 @@ function finish(): void {
 // ---- the gamepad -----------------------------------------------------------------------------------
 /** A line that is written for keys, for what the player holds. */
 const held = (line: string, right?: string): string => (pad.active ? pad.fill(forPad(line)) : touch ? forTouch(line, right) : plain(line));
-const menu = new Menu(pad, () => (state !== 'play' ? $(state) : inShop() ? $('shop') : null), () => {
+const menu = new Menu(pad, () => party?.sheet ?? (state !== 'play' ? $(state) : inShop() ? $('shop') : null), () => {
+  if (party?.back()) return;
   if (state === 'paused') resume();
   else if (state === 'done') $('quit').click();
   else if (state === 'play') { if (shelf === null) shopOpen = false; else shelf = null; pad.clear(); }
@@ -258,7 +291,7 @@ function nextGun(step: number): void {
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
   pad.read();
-  if (pad.pressed('menu')) { if (state === 'play') pause(); else if (state === 'paused') resume(); else begin(view.look); return; }
+  if (pad.pressed('menu') && !party?.sheet) { if (state === 'play') pause(); else if (state === 'paused') resume(); else begin(view.look); return; }
   if (state === 'play' && pad.active) {
     if (pad.pressed('up')) { const was = inShop(); if (!was) { shopOpen = true; shelf = null; pad.clear(); if (inShop()) return; } }
     if (!inShop()) {
@@ -430,11 +463,11 @@ onPress((e) => {
   else if (e.code === 'Escape' || e.code === 'KeyP') pause();
   else if (e.code === 'Space' && me().hp > 0) once.jump = true;
 });
-addEventListener('blur', () => { if (!touch) pause(); });
+addEventListener('blur', () => { if (!touch && !live) pause(); });
 // On an element and not on the window: an iPhone sends no touches into a frame that listens on its window only.
 body.addEventListener('touchstart', () => setTouch(true), { capture: true, passive: true });
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setTouch(false); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !live) pause(); });
 let locked = false;
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === stage;
@@ -476,7 +509,7 @@ function order(what: Buy): void {
   if (what in GUNS && !isToss(what)) shelf = null;
 }
 function nextWatched(): void {
-  const mates = sim.s.people.filter((p) => p.team === 0 && p.hp > 0);
+  const mates = sim.s.people.filter((p) => p.team === us() && p.hp > 0);
   if (mates.length) watched = (mates.find((p) => p.id > watched) ?? mates[0]).id;
 }
 
@@ -563,7 +596,7 @@ function hear(e: Event): void {
     case 'set': sound.play('set'); break;
     case 'bought': if (e.id === ME) sound.play('buy'); break;
     case 'live': sound.play('live'); break;
-    case 'end': sound.play(sim.teamOf(e.side) === 0 ? 'win' : 'lose'); break;
+    case 'end': sound.play(sim.teamOf(e.side) === us() ? 'win' : 'lose'); break;
     case 'hit':
       if (e.id === ME) sound.play('hurt'); else if (e.by === ME) sound.play(e.head ? 'head' : 'hit');
       break;
@@ -583,7 +616,7 @@ function notice(e: Event): void {
     } else if (e.by === ME) hitT = 0.12;
   } else if (e.t === 'kill') {
     const li = document.createElement('li'), o = sim.s.people[e.id];
-    const who = (p: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(p); s.className = TEAM[p.team]; return s; };
+    const who = (p: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(p); s.className = TEAM[side(p.team)]; return s; };
     if (e.by >= 0) li.append(who(sim.s.people[e.by]), icon(e.gun));
     else li.append(S.bomb);
     if (e.head) { const h = document.createElement('em'); h.textContent = S.head; li.append(h); }
@@ -608,8 +641,8 @@ function notice(e: Event): void {
   else if (e.t === 'set') say([S.set(e.site), sim.side(me()) === 'raid' ? S.setRaid : S.setGuard(RULES.bomb)], 3);
   else if (e.t === 'end') {
     const why = { blast: S.blast, unplugged: S.unplugged, dead: e.side === 'raid' ? S.guardsDown : S.raidersDown, time: S.time }[e.why];
-    say([sim.teamOf(e.side) === 0 ? S.roundWon : S.roundLost, why], 4);
-  } else if (e.t === 'over') setTimeout(() => { if (sim.s.phase === 'over' && state === 'play') finish(); }, 300);
+    say([sim.teamOf(e.side) === us() ? S.roundWon : S.roundLost, why], 4);
+  } else if (e.t === 'over') setTimeout(() => { if (sim.s.phase === 'over' && (state === 'play' || live)) finish(); }, 300);
 }
 
 let radarT = 0, shopKey = '', beltKey = '', topKey = '';
@@ -623,12 +656,12 @@ function hud(dt: number): void {
   text('clock', set ? S.bombT(Math.ceil(t)) : s.phase === 'end' || s.phase === 'over' ? S.over : `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`);
   $('clock').classList.toggle('hot', set || (s.phase === 'live' && t < 15));
   const alive = (team: 0 | 1): boolean[] => s.people.filter((q) => q.team === team).map((q) => q.hp > 0);
-  const key = `${s.score}${alive(0)}${alive(1)}${s.swapped}`;
+  const key = `${s.score}${alive(0)}${alive(1)}${s.swapped}${us()}`;
   if (key !== topKey) {
     topKey = key;
-    for (const [id, team] of [['ours', 0], ['theirs', 1]] as const) {
+    for (const [id, team] of [['ours', us()], ['theirs', (1 - us()) as 0 | 1]] as const) {
       const e = $(id);
-      e.className = `team ${TEAM[team]}`;
+      e.className = `team ${TEAM[side(team)]}`;
       e.querySelector('b')!.textContent = String(s.score[team]);
       const up = alive(team);
       e.querySelector('.dots')!.innerHTML = up.length > 5 ? S.left(up.filter(Boolean).length) : up.map((a) => `<i class="${a ? 'up' : ''}"></i>`).join('');
@@ -776,13 +809,13 @@ function radar(p: Person): void {
   const { s } = sim;
   // Enemies show while a teammate sees them, and a moment longer.
   for (const o of s.people) {
-    if (o.team === 0) continue;
-    if (o.hp > 0 && s.people.some((q) => q.team === 0 && q.hp > 0 && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z) && !sim.smoked(q.x, q.z, o.x, o.z))) spotted.set(o.id, 1);
+    if (o.team === us()) continue;
+    if (o.hp > 0 && s.people.some((q) => q.team === us() && q.hp > 0 && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z) && !sim.smoked(q.x, q.z, o.x, o.z))) spotted.set(o.id, 1);
     const left = (spotted.get(o.id) ?? 0) - 0.07;
     spotted.set(o.id, o.hp > 0 ? left : 0);
     if (left > 0 && o.hp > 0) dot(o.x, o.z, TEAM_COLOR[1]);
   }
-  for (const q of s.people) if (q.team === 0 && q.hp > 0 && q !== p) dot(q.x, q.z, '#6fb4ff');
+  for (const q of s.people) if (q.team === us() && q.hp > 0 && q !== p) dot(q.x, q.z, '#6fb4ff');
   const b = s.bomb, knows = sim.side(me()) === 'raid' || b.state === 'set';
   if (knows && (b.state === 'down' || b.state === 'set' || b.state === 'held')) { c.fillStyle = '#ffcf4d'; c.fillRect(b.x * k - (b.state === 'held' ? 4 : 8), y0 + b.z * k - (b.state === 'held' ? 14 : 6), b.state === 'held' ? 8 : 16, b.state === 'held' ? 6 : 12); }
   const a = watched === ME ? yaw : p.yaw;
@@ -805,35 +838,44 @@ function aimed(): [number, number] {
   const near = isToss(p.hand) ? null : target();
   return near && near.off < 0.16 ? [near.x, near.z] : [p.x + points.x * points.far, p.z + points.z * points.far];
 }
+/** What is seen and heard of a step. */
+function happened(events: Event[]): void {
+  view.tell(events, sim, watched);
+  for (const e of events) notice(e);
+  drops.owed += pay.made(value.made(sim.s, ME));
+  drops.fall(null);
+}
 const frame = (secs: number): void => {
   command(secs);
-  if (state !== 'play' || !sim) return;
+  // Nobody can hold up the others.
+  const on = state === 'play';
+  if (!sim || (!on && !(live && state === 'paused' && !party!.alone))) return;
   const began = performance.now(), dt = Math.min(0.1, secs);
-  if (touch) look(dt);
-  if (view.look === 'eyes' && !locked && !touch && !pad.active && mouse.inside && watched === ME) {
+  if (touch && on) look(dt);
+  if (on && view.look === 'eyes' && !locked && !touch && !pad.active && mouse.inside && watched === ME) {
     // No lock here: near the edge of the window the view keeps turning.
     const e = (mouse.x / innerWidth) * 2 - 1;
     if (Math.abs(e) > 0.75) yaw += Math.sign(e) * (Math.abs(e) - 0.75) * 10 * dt;
   }
-  const fast = me().hp <= 0 && sim.s.phase === 'live' && (keys.down('fast') || pad.pull('east') > 0.5 || now.has('fast')) ? 4 : 1;
+  const fast = !live && me().hp <= 0 && sim.s.phase === 'live' && (keys.down('fast') || pad.pull('east') > 0.5 || now.has('fast')) ? 4 : 1;
   loop.steps(dt * fast, () => {
-    if (touch) { press(); if (state !== 'play') return; }
-    aim = view.look !== 'above' ? null : touch ? thumbed() : pad.active ? aimed() : view.point(mouse.x, mouse.y);
+    if (touch && on) { press(); if (state !== 'play' && !live) return; }
+    aim = !on || view.look !== 'above' ? null : touch ? thumbed() : pad.active ? aimed() : view.point(mouse.x, mouse.y);
+    if (live) { live.step(); keys.flush(); pad.flush(); return; }
     const all = bots.think(auto ? [] : [ME]);
     if (auto) aim = null;
     else if (me().hp > 0) all[ME] = input();
     else once = {};
     sim.step(all);
-    view.tell(sim.events, sim, watched);
-    for (const e of sim.events) notice(e);
-    drops.owed += pay.made(value.made(sim.s, ME));
-    drops.fall(null);
+    happened(sim.events);
     keys.flush();
     pad.flush();
     if (auto) ({ yaw, pitch } = me());
   });
+  let between = loop.between;
+  if (live) { between = live.see(between); happened(news.splice(0)); }
   const p = sim.s.people[watched], own = watched === ME;
-  view.draw(sim, watched, own ? yaw : p.yaw, own ? pitch : p.pitch, loop.between, dt, own ? aim : null);
+  view.draw(sim, watched, own ? yaw : p.yaw, own ? pitch : p.pitch, between, dt, own ? aim : null);
   hud(dt);
   if (!auto) rate(secs * 1000, performance.now() - began);
 };
@@ -919,7 +961,6 @@ function choices(): void {
   $('pause').addEventListener('click', pause);
   $('mute').addEventListener('click', () => { sound.mute(!sound.muted); switches(); });
   $('shut').addEventListener('click', () => { shopOpen = false; shelf = null; });
-  const restart = (): void => { state = 'start'; body.classList.remove('on', 'playing'); $('paused').hidden = $('done').hidden = true; $('start').hidden = false; };
   $('quit').addEventListener('click', restart);
   $('again').addEventListener('click', () => begin(view.look));
   for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(15, chosen.sens + Number(b.dataset.sens))); save(); $('sens').textContent = String(chosen.sens); });
@@ -938,4 +979,4 @@ speak();
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { unpack: { get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, film(skip: number) { auto = true; loop.stop(); while (skip-- > 0) sim.step(bots.think([])); }, tick: frame, HZ, BODY, TEAM_COLOR } });
+Object.assign(window, { unpack: { party, get live() { return live; }, get ME() { return ME; }, get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, film(skip: number) { auto = true; loop.stop(); while (skip-- > 0) sim.step(bots.think([])); }, tick: frame, HZ, BODY, TEAM_COLOR } });

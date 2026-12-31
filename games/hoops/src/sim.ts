@@ -114,6 +114,8 @@ export class Sim {
   mates(p: Player): Player[] { return this.s.players.filter((q) => q.team === p.team && q !== p); }
   foes(p: Player): Player[] { return this.s.players.filter((q) => q.team !== p.team); }
   chance(): number { return this.rng.next(); }
+  /** Who goes up for the first ball: a centre, or the last one where friends have picked none. */
+  private jumps(p: Player): boolean { return p.role === 'C' || (p.id % 3 === 2 && !this.mates(p).some((q) => q.role === 'C')); }
 
   // ---- beginnings ----------------------------------------------------------------------------------
   private place(p: Player, x: number, y: number): void {
@@ -125,7 +127,7 @@ export class Sim {
     s.wait = 80;
     for (const p of s.players) {
       const side = p.team ? 1 : -1;
-      if (p.role === 'C') this.place(p, side * 0.75, 5.8); else if (p.id % 3 === 0) this.place(p, side * 2.6, 8.2); else this.place(p, side * 3.6, 4.4);
+      if (this.jumps(p)) this.place(p, side * 0.75, 5.8); else if (p.id % 3 === 0) this.place(p, side * 2.6, 8.2); else this.place(p, side * 3.6, 4.4);
       p.face = p.team ? Math.PI : 0;
     }
     s.ball = newBall(0, 5.8, 1.4);
@@ -305,7 +307,7 @@ export class Sim {
     }
     const h = this.holder;
     for (const p of s.players) if (p !== h) p.has = 0; else p.has++;
-    const all = s.players.map((p) => (s.phase === 'tip' && (s.wait > 0 || p.role !== 'C') ? idle() : inputs[p.id] ?? bot(this, p)));
+    const all = s.players.map((p) => (s.phase === 'tip' && (s.wait > 0 || !this.jumps(p)) ? idle() : inputs[p.id] ?? bot(this, p)));
     s.players.forEach((p, i) => this.act(p, all[i]));
     this.push();
     this.flyBall();

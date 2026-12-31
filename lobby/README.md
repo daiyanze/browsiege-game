@@ -3,11 +3,11 @@
 一个一直开着的页面。先是标题画面（进入大厅、全部游戏、Mod、设置、退出）；进大厅前选单人或多人；大厅是室内的游乐场，玩家当一个动物走来走去，走到哪款游戏的地盘就能玩哪款。游戏在里面的框里打开，玩完回到原来站的地方。多人时房间由这个页面拿着，换游戏不用重新进房间。现在能一起逛大厅，游戏本身还不能一起玩。还没有取代官网的选游戏页和 App 首页。
 
 - 构建：在仓库根目录跑 `bun build.mjs --lobby`，生成 `dist/lobby/`，里面是完整的网站文件夹。
-- 测试：`bun lobby/test.mjs`，加 `look`（五种语言、九种屏幕放得下）、`title`（标题、设置、名字、Mod）、`walk`（在场地里走动、跳、看地图）、`hands`（列表和详情页：触屏、键盘、手柄）、`together`（多人）或 `games`（每款进出）只跑一部分。`look 0 3`、`games 0 7` 只跑其中几种，可以同时开几个。`together` 前面写 `MEET=http://127.0.0.1:8799` 会再用真的配对服务跑一遍（引擎仓库 `services/meet` 里 `bun run dev`）。
+- 测试：`bun lobby/test.mjs`，加 `look`（五种语言、九种屏幕放得下）、`title`（标题、设置、名字、Mod）、`walk`（在场地里走动、跳、看地图）、`hands`（列表和详情页：触屏、键盘、手柄）、`together`（多人；`together app` 是电脑和手机 App 一起，先 `bun build.mjs --app`）或 `games`（每款进出）只跑一部分。`look 0 3`、`games 0 7` 只跑其中几种，可以同时开几个。`together` 前面写 `MEET=http://127.0.0.1:8799` 会再用真的配对服务跑一遍（引擎仓库 `services/meet` 里 `bun run dev`）。
 - 加游戏：在 `games.json` 加一条，把五种语言的封面（640×386 的 webp，横屏对局截图）放进 `art/`。名字、颜色、介绍先读 `app/games.json`，那里没有的才写在 `games.json`。游戏里有大厅的角色的话，再加进 `src/heroes.ts` 和 `build.mjs` 的 `WHO`。最后在场地里给它一块地：`src/hall/bays.json` 的 `west`、`east`（两侧）或 `north`（上面，适合牌桌）里换掉一个 `null`，`build.ts` 的 `PROPS` 摆东西，要动的写在 `hall.ts` 的 `moving`。
 - 详情页：玩法和各种操作写在 `src/facts.ts`，加游戏时补一条，按键要和游戏里一样。录像是 `film/<代号>-zh.mp4` 和 `-en.mp4`（法、德、葡用英文的），8 秒、720×434、没有声音。官网有录像的，用 ffmpeg 把那段缩成这个大小；没有的在 `tools/film.mjs` 的 `GAMES` 加一条，`bun build.mjs` 后跑 `bun lobby/tools/film.mjs <代号>`。
 - 加角色：重写 `cast.json`（和“弹窗潮”的名单同序），再跑 `python3 lobby/sheet.py` 重做 `art/cast.webp`。
-- 配对服务：构建时写 `MEET_URL=https://…`，部署方法见引擎仓库 `services/meet/README.md`。不写的话，“多人”只能在同一个浏览器的几个标签页之间用，给试玩看的。
+- 联机：页面上有 `window.lobbyWires`（电脑版和 App 给的）才显示“多人”，普通浏览器里只有单人。做法见根目录 README“多人联机”。房间里打开同一款游戏的人坐一桌（`src/tables.ts`），游戏从 `window.lobbyTable` 找到他们。房主走了会换人，房间码也跟着换，屏幕上会提示。
 - 游戏名或标题有新字时（不补的话那几个字会变成别的字体），从 npm 包 `@fontsource/smiley-sans` 的 chinese-simplified 文件重新裁 `fonts/smiley.woff2`，保留旧字。
 
 场地（`src/hall/`）：
@@ -55,7 +55,7 @@
 - 帧数：大厅的运算每帧不到 1 毫秒，慢的都是填像素。所以影子不用显卡算，`build.ts` 的 `shadow()` 按每个面投影一次，画进地面；自动画质最多画 320 万个像素；连续跟不上 60 帧时 `hall.ts` 的 `pace()` 再降清晰度，降了没用就恢复。设置的“画面”里能打开帧数显示。加东西时注意大面积的重叠和半透明。
 - 游戏开着时大厅什么都不做，让游戏跑满：不再要下一帧，声卡、WebGL、贴图和平面图都还掉（`main.ts` 的 `giveUp()`），页面其余部分不画。关掉游戏时 `build()` 重建，`kept` 记着饮料和站的位置，联机房间不断，每秒报一次还在。大厅里新加的东西如果会一直占着机器（计时器、画布、声音），也要在 `giveUp()` 里停掉。
 - 大厅不引用任何游戏的代码。每款游戏页的第一个脚本是 `src/inside.ts`：设好语言，把“返回列表”改成关掉这个框，并让浏览器的返回键先暂停、再按才离开。它靠根目录 README“手机、手柄、键盘”里的页面约定控制游戏。
-- 手机 App 里也是这个大厅，只有 `app/games.json` 的游戏，没有 Mod 和多人（`makeLobby` 的 `app`，代码里是 `IN_APP`）。它有自己的平面 `src/hall/bays-app.json` 和 `layout-app.json`，编辑版只改网页版的。没公开的游戏连一个字都不能进 App：构建时按行去掉 `facts.ts`、`heroes.ts`、`hall.ts`、`build.ts` 里别的游戏的内容，所以那几个文件里一款游戏要各占自己的行，没去干净会报错。App 的事见 `app/README.md`。
+- 手机 App 里也是这个大厅，只有 `app/games.json` 的游戏，没有 Mod（`makeLobby` 的 `app`，代码里是 `IN_APP`）。它有自己的平面 `src/hall/bays-app.json` 和 `layout-app.json`，编辑版只改网页版的。它的场地短一些，所以联机时别人的位置由 `plan.ts` 的 `here()` 换算：吧台、沙发、柜台对得上，游戏区只是大概。没公开的游戏连一个字都不能进 App：构建时按行去掉 `facts.ts`、`heroes.ts`、`hall.ts`、`build.ts` 里别的游戏的内容，所以那几个文件里一款游戏要各占自己的行，没去干净会报错。App 的事见 `app/README.md`。
 - `src/tune.ts` 跟着 `inside.ts` 先跑：把“游戏里的声音”、震动和走路的键套到每款游戏上，游戏自己不知道。Mod 在沙盒里读不到存档，由 `mod.html` 把这几项递进去。游戏里没有分开音乐和音效，所以只能一起调。
 - `mod.html` 用 `dist/arcade/arcade.js` 打开带 Mod 的弹窗潮，沙盒和官网的一样。
 - 地址里的 `#hoops` 就是打开弹窗篮球，可以直接分享。

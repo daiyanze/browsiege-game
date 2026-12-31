@@ -10,9 +10,12 @@ import { sound } from './sound';
 import { T, clock, exact } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Opts } from './online';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-const ME = 0;
+/** Which racer the player is: the first, but for a round with friends. */
+let mine_ = 0;
 /** About how long the first one takes for a floor, by level. For the settings, from games/climb/tools/balance.mjs. */
 const PACE = [2.4, 2, 1.55, 1.6];
 const stage = new Stage($<HTMLCanvasElement>('stage'));
@@ -24,6 +27,11 @@ let tipIn = 0;
 let lookIn = 0;
 /** Steps for which a thumb on "climb" still counts. */
 let grab = 0;
+/** Friends at this table, when a lobby is around the page, and the race with them. */
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: () => show('title') });
+let live: Live<Sim, Input> | null = null;
+let names = new Map<number, string>();
+const called = (r: Racer) => names.get(r.id) ?? T.names[r.hero];
 
 // ---- what is kept: the settings and the best time for each height ------------------------------------
 const last = kept('climb');
@@ -52,7 +60,7 @@ const pad = new Pad<Act>({ south: 'jump', r1: 'jump', left: 'left', right: 'righ
   pad.caps();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'pause') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing'); });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing'); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
 function fit(): void { stage.phone = touch; stage.fit(); }
@@ -80,7 +88,7 @@ function read(): Input {
   if (touch) {
     // With thumbs a short press on the way to a rope is enough, and once on it the climbing goes by itself until the jump.
     grab = held.has('up') ? Math.round(0.35 * HZ) : Math.max(0, grab - 1);
-    if (grab || sim.s.racers[ME].rope >= 0) i.y = 1;
+    if (grab || sim.s.racers[mine_].rope >= 0) i.y = 1;
   }
   keys.flush();
   pad.flush();
@@ -97,14 +105,27 @@ function show(next: typeof mode): void {
   if (next === 'title') settings();
   keys.clear(); thumbs.clear(); pad.clear();
 }
-function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); if (sim.s.racers[ME].done) $('skip').hidden = false; loop.rest(); }
+function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); if (sim.s.racers[mine_].done && !live) $('skip').hidden = false; loop.rest(); }
 function pause(): void { show('pause'); $('on').focus(); }
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
+  if (party) return party.ready(hero, { racers, floors, level, limit });
   sim = new Sim({ seed, racers, floors, level, limit, hero });
   // The last level mixes everybody.
   pay.begin((['easy', 'normal', 'hard', 'normal'] as const)[level]);
+  fresh();
+}
+/** A race with friends begins on every device at once. */
+function together(deal: Deal<HeroId, Opts>): void {
+  live = party!.playLive(online, () => (mode === 'play' ? read() : idle()), (events) => { sim.events = events; happened(); });
+  ({ sim, mine: mine_ } = live);
+  names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  stage.names = names;
+  pay.begin((['easy', 'normal', 'hard', 'normal'] as const)[sim.set.level]);
+  fresh();
+}
+function fresh(): void {
   stage.reset(sim);
   loop.reset();
   endIn = 0; lookIn = 0; grab = 0; tip = 0; tipIn = 3;
@@ -128,23 +149,26 @@ function settings(): void {
   $('n-limit').textContent = limit ? T.limitOn : T.limitOff;
 }
 /** Where somebody ended who never got up. */
-const reached = (r: Racer) => Math.min(floors - (r.done ? 0 : 1), Math.floor(sim.tower.floorAt(r.y) + 0.02));
+const reached = (r: Racer) => Math.min(sim.set.floors - (r.done ? 0 : 1), Math.floor(sim.tower.floorAt(r.y) + 0.02));
 function finish(): void {
-  scored({ g: 'climb', r: sim.rankOf(ME) === 1 && sim.s.racers[ME].done ? 'won' : 'lost', u: 'place', n: [sim.rankOf(ME), sim.s.racers.length], m: String(floors), s: (sim.s.racers[ME].done || sim.s.tick) / HZ, h: hero });
-  const me = sim.s.racers[ME];
-  const rank = sim.rankOf(ME);
+  live = null;
+  party?.done();
+  const { floors } = sim.set;
+  scored({ g: 'climb', r: sim.rankOf(mine_) === 1 && sim.s.racers[mine_].done ? 'won' : 'lost', u: 'place', n: [sim.rankOf(mine_), sim.s.racers.length], m: String(floors), s: (sim.s.racers[mine_].done || sim.s.tick) / HZ, h: hero });
+  const me = sim.s.racers[mine_];
+  const rank = sim.rankOf(mine_);
   $('result').textContent = !me.done ? T.late : rank === 1 ? T.won : T.placed(rank);
   let story = me.done ? T.took(exact(me.done / HZ)) : T.reached(reached(me));
   if (me.done && !(best[floors] <= me.done / HZ)) { best[floors] = me.done / HZ; save(); story = T.record(exact(me.done / HZ)); }
   $('story').textContent = story;
-  pay.prize(value.prize(sim, floors, ME));
+  pay.prize(value.prize(sim, floors, mine_));
   pay.show($('story'));
   $('list').replaceChildren(...sim.ranking().map((r, n) => {
     const li = document.createElement('li');
-    li.className = r.id === ME ? 'mine' : r.done ? '' : 'out';
+    li.className = r.id === mine_ ? 'mine' : r.done ? '' : 'out';
     const [a, b, c] = [0, 1, 2].map(() => document.createElement('span'));
     a.textContent = `${n + 1}`;
-    b.textContent = r.id === ME ? T.yours(T.names[r.hero]) : T.names[r.hero];
+    b.textContent = r.id === mine_ ? T.yours(T.names[r.hero]) : called(r);
     c.textContent = r.done ? exact(r.done / HZ) : T.unfinished(reached(r));
     li.append(a, portrait(r.hero), b, c);
     return li;
@@ -160,16 +184,16 @@ function finish(): void {
 
 // ---- what happened, for the ears and in words ------------------------------------------------------------
 function tell(): void {
-  const me = sim.s.racers[ME];
+  const me = sim.s.racers[mine_];
   for (const e of sim.events) {
-    const mine = 'id' in e && (e.id === ME || ('by' in e && e.by === ME));
+    const mine = 'id' in e && (e.id === mine_ || ('by' in e && e.by === mine_));
     // Others are heard only from close by, and softly.
     const near = 'y' in e ? Math.max(0, 1 - Math.abs(e.y - me.y) / 700) : 1;
     switch (e.e) {
       case 'count': stage.say(e.n ? `${e.n}` : T.go, e.n ? 0.85 : 0.9); sound.play(e.n ? 'count' : 'go'); break;
       case 'hurry': sound.play('hurry'); break;
       case 'over': endIn = 1.2; break;
-      case 'done': if (mine) { stage.say(T.top, 1.4); sound.play('won'); if (sim.s.phase === 'race' || sim.s.racers.some((r) => !r.done)) $('skip').hidden = false; } else sound.play('done', near * 0.5); break;
+      case 'done': if (mine) { stage.say(T.top, 1.4); sound.play('won'); if (live) break; if (sim.s.phase === 'race' || sim.s.racers.some((r) => !r.done)) $('skip').hidden = false; } else sound.play('done', near * 0.5); break;
       case 'crack': case 'broke': { const d = Math.abs(sim.tower.pieces[e.piece].y - me.y); if (d < 500) sound.play(e.e, 1 - d / 700); break; }
       case 'whole': break;
       case 'warn': case 'shut': if (near) sound.play(e.e, near); break;
@@ -186,22 +210,22 @@ let lit = false;
 const news = (text: string) => put('news', text);
 function hud(dt: number): void {
   const { s } = sim;
-  const me = s.racers[ME];
+  const me = s.racers[mine_];
   const small = innerWidth < 700;
   if (touch) {
     const on = sim.canGrab(me);
     if (on !== lit) { lit = on; $('b-up').classList.toggle('near', on); }
   }
   put('time', clock((me.done || s.tick) / HZ));
-  put('rank', small ? `${sim.rankOf(ME)} / ${s.racers.length}` : T.rank(sim.rankOf(ME), s.racers.length));
+  put('rank', small ? `${sim.rankOf(mine_)} / ${s.racers.length}` : T.rank(sim.rankOf(mine_), s.racers.length));
   if (s.left >= 0) {
     const n = Math.ceil(s.left / HZ);
     const first = s.racers.reduce((a, b) => (b.done && (!a.done || b.done < a.done) ? b : a));
-    news(small ? T.hurryShort(n) : first.id === ME ? T.mine(n) : T.hurry(T.names[first.hero], n));
-  } else if (me.done) news(T.made(sim.rankOf(ME)));
+    news(small ? T.hurryShort(n) : first.id === mine_ ? T.mine(n) : T.hurry(called(first), n));
+  } else if (me.done) news(T.made(sim.rankOf(mine_)));
   if ((tipIn -= dt) <= 0) {
     // Each comes once, the last two only where there are such things. Then nothing more is in the way.
-    const more = tip < T.tips.length - (floors < 11 ? 2 : 0) && !me.done;
+    const more = tip < T.tips.length - (sim.set.floors < 11 ? 2 : 0) && !me.done;
     $('tip').hidden = !more;
     if (more) { const up = touch ? T.upTouch : T.upKey(pad.active ? `${pad.cap('lstick')}↑` : 'W'); $('tip').textContent = T.tips[tip++].replace('{up}', up); }
     tipIn = 6;
@@ -218,7 +242,7 @@ function hud(dt: number): void {
     const li = document.createElement('li');
     if (r === me) li.className = 'mine';
     const [a, b, c] = [0, 1, 2].map(() => document.createElement('span'));
-    a.textContent = `${order.indexOf(r) + 1}`; b.textContent = r === me ? T.you : T.names[r.hero]; c.textContent = r.done ? exact(r.done / HZ) : T.floor(reached(r));
+    a.textContent = `${order.indexOf(r) + 1}`; b.textContent = r === me ? T.you : called(r); c.textContent = r.done ? exact(r.done / HZ) : T.floor(reached(r));
     li.append(a, portrait(r.hero), b, c);
     return li;
   }));
@@ -229,21 +253,27 @@ function frame(dt: number): void {
   if (pad.active && pad.pressed('menu')) { if (mode === 'play') return pause(); if (mode === 'pause') return go(); }
   if (pad.active && mode === 'play' && !$('skip').hidden && pad.pressed(pad.yes)) sim.stop();
   menu.read(dt);
-  if (mode !== 'play') return;
+  // With friends the race goes on while one looks at the pause page.
+  if (mode !== 'play' && !(mode === 'pause' && live && !party!.alone)) return;
   loop.steps(dt, () => {
     const was = sim.s.phase;
     stage.remember(sim);
-    sim.step({ [ME]: read() });
-    if (was === 'over') return;
-    stage.events(sim, ME);
-    tell();
-    pay.made(value.made(sim, floors, ME));
+    if (live) return live.step();
+    sim.step({ [mine_]: read() });
+    if (was !== 'over') happened();
   });
+  const between = live ? live.see(loop.between) : loop.between;
   // Ended from outside of a step, by whoever did not want to wait.
-  if (sim.s.phase === 'over' && !endIn) endIn = 0.01;
+  if (sim.s.phase === 'over' && !endIn) endIn = live ? 1.2 : 0.01;
   if (endIn > 0 && (endIn -= dt) <= 0) return finish();
   hud(dt);
-  stage.draw(sim, ME, sim.s.phase === 'over' ? 1 : loop.between, dt);
+  stage.draw(sim, mine_, sim.s.phase === 'over' ? 1 : between, dt);
+}
+/** After every step, of this device or of the one that runs the race. */
+function happened(): void {
+  stage.events(sim, mine_);
+  tell();
+  pay.made(value.made(sim, sim.set.floors, mine_));
 }
 const loop = new Loop(frame, HZ);
 
@@ -280,13 +310,13 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   $('on').addEventListener('click', go);
   $('hold').addEventListener('click', pause);
   $('skip').addEventListener('click', () => sim.stop());
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => show('title'));
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; party?.done(); show('title'); });
   setTouch(touch);
   addEventListener('resize', fit);
-  addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+  addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   // For the tests, which look at the state and cannot wait for a whole race, and for the film.
-  Object.assign(globalThis, { climb: { get sim() { return sim; }, get mode() { return mode; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero = who; start(seed); } } });
+  Object.assign(globalThis, { climb: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return mode; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero = who; start(seed); } } });
   show('title');
   loop.start();
 });

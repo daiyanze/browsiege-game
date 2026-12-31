@@ -240,6 +240,15 @@ try {
   check('a real tap opens the game one stands at', poolOpen);
   if (poolOpen) { await phone.back(); await home(); await until('!!window.__hall', 60000); check('and back one is in the hall', await ev("return !document.getElementById('hallway').hidden")); }
   await phone.back(); check('back from the hall goes to the title', await ev("return !document.getElementById('title').hidden"));
+
+  // A room opens at this device's own address, and whoever comes to the door with the code is let in.
+  await ev("for (const i of ['enter', 'multi', 'host']) document.getElementById(i).click()");
+  const code = await until("!document.getElementById('room').hidden && document.querySelector('#room b').textContent || (document.getElementById('partySay').textContent.length > 60 && 'none: ' + document.getElementById('partySay').textContent)", 60000);
+  check('the lobby opens a room for others in the network', /^[A-Z2-9]{4}$/.test(code), code);
+  phone.shot('5-lobby');
+  check('and somebody with its code comes in', await ev(`const w = lobbyWires, [a] = await w.addresses(), { id, mine } = await w.dial([a], 47130);
+    return new Promise((yes) => { const stop = w.on((e) => { if (e.id === id) { stop(); w.close(id); yes(mine === a && e.what === 'heard' && JSON.parse(e.line).browsiege === '${code}'); } }); w.send(id, JSON.stringify({ browsiege: '${code}' })); });`));
+  check('nobody answers where there is no room', await ev("return lobbyWires.dial([(await lobbyWires.addresses())[0]], 47137).then(() => false, () => true)"));
   h = await restart();
 
   // Not sooner: the first pictures of a game can hold up the emulator for longer than Android lets a key wait.

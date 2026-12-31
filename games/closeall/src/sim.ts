@@ -24,6 +24,9 @@ export type Do =
 /** `t` counts ticks. What `n`, `x` and `y` mean depends on what is done. `hit` are those it has touched, `ok` stays once there was one, `ex` is a special while overclocked. */
 export interface Act { do: Do; t: number; n: number; x: number; y: number; hit: number[]; ok: boolean; ex: boolean }
 
+/** What one hero has done: hits in a row and ticks until that is over, the most of them, special moves, what it has suffered, and the scores of the foes that went down and that it had a hand in. */
+export interface Score { combo: number; left: number; best: number; moves: number; hurt: number; own: number }
+
 export interface Body extends Spot {
   id: number; team: 0 | 1; kind: HeroId | FoeId; human: boolean;
   vx: number; vy: number; vz: number; face: number;
@@ -47,8 +50,10 @@ export interface Body extends Spot {
   /** A timer that was started: ticks left, or 0. */
   fuse: number;
   lastBy: number;
-  /** The player has hit it. */
-  mine?: boolean;
+  /** Which heroes of people have hit it. */
+  hit?: number[];
+  /** How it went for a hero so far. */
+  score: Score;
   pad: Pad; mind: Mind;
 }
 export type Thing = Spot & { id: number; t: number; vx: number; by: number; hit: number[] } & ({ kind: 'note' } | { kind: 'key'; back: boolean; big: boolean; from: number } | { kind: 'hook'; from: number; big: boolean } | { kind: 'mail' } | { kind: 'item'; item: ItemId; vz: number });
@@ -73,12 +78,9 @@ export interface State {
   /** The stretch everybody is in or goes to next, and whether it is closed. */
   at: number; locked: boolean; wave: number; wait: number;
   tries: number; bag: ItemId[]; laggy: number;
-  combo: number; comboLeft: number;
   /** Ticks for which everybody stands still, so that a great moment can be seen. */
   hush: number;
-  best: number; kills: number; moves: number; hurt: number;
-  /** Scores of the foes that went down and that the player had a hand in. */
-  own: number;
+  kills: number;
 }
 
 export const EDGE = 42;
@@ -95,13 +97,13 @@ export class Sim {
   events: Ev[] = [];
   rng: Rng;
 
-  /** `team` are the heroes from the left; the first is the player's. With `auto` the computer plays that one too, that well, 0 to 1. */
-  constructor(seed: number, team: HeroId[], level = 1, auto = -1) {
+  /** `team` are the heroes from the left; the first ones belong to `people`. With `auto` the computer plays the first one too, that well, 0 to 1. */
+  constructor(seed: number, team: HeroId[], level = 1, auto = -1, private people = 1) {
     this.rng = new Rng(seed);
-    this.s = { tick: 0, rng: 0, nextId: 1, level, over: '', ending: 0, bodies: [], things: [], at: 0, locked: false, wave: -1, wait: 0, tries: TRIES, bag: ['coffee'], laggy: 0, combo: 0, comboLeft: 0, hush: 0, own: 0, best: 0, kills: 0, moves: 0, hurt: 0 };
+    this.s = { tick: 0, rng: 0, nextId: 1, level, over: '', ending: 0, bodies: [], things: [], at: 0, locked: false, wave: -1, wait: 0, tries: TRIES + people - 1, bag: ['coffee'], laggy: 0, hush: 0, kills: 0 };
     team.forEach((kind, i) => {
       const b = this.body(0, kind, 260 - i * 90, [170, 90, 260][i % 3]);
-      b.human = i === 0 && auto < 0;
+      b.human = i < people && auto < 0;
       b.mind.skill = i === 0 ? Math.max(0, auto) : 0.55;
       b.mind.leads = i === 0;
       b.energy = 50;
@@ -117,7 +119,23 @@ export class Sim {
     return sim;
   }
 
+  /** Goes on with a state from elsewhere. */
+  adopt(s: State): void { this.s = s; this.rng.state = s.rng; }
+  /** The first hero, which is the player's when nobody else is there. */
   get me(): Body { return this.s.bodies[0]; }
+  /** Whether somebody plays this one, or the computer in their place. The others are friends who come along. */
+  led(b: Body): boolean { return b.team === 0 && (b.human || b.mind.leads); }
+  /** Heroes that somebody plays. */
+  chiefs(): Body[] { const all = this.s.bodies.filter((b) => this.led(b)); return all.length ? all : [this.me]; }
+  /** Whom this one keeps to: the nearest that somebody plays and that is not down, if there is one. */
+  chief(b: Body): Body { const all = this.chiefs(), up = all.filter((o) => o !== b && o.act.do !== 'out'); return (up.length ? up : all).reduce((p, q) => (Math.abs(q.x - b.x) < Math.abs(p.x - b.x) ? q : p)); }
+  /** Somebody has left: the computer has this hero from now on. */
+  leave(n: number): void {
+    const b = this.s.bodies[n];
+    b.human = b.mind.leads = false;
+    if (this.s.bodies.some((o) => this.led(o)) && this.s.tries <= 0 && !this.s.over && this.chiefs().every((o) => o.act.do === 'out')) this.lose();
+  }
+  private lose(): void { this.s.over = 'lost'; this.s.ending = 120; this.events.push({ e: 'lost' }); }
   get hard(): (typeof LEVELS)[number] { return LEVELS[this.s.level]; }
   heroes(): Body[] { return this.s.bodies.filter((b) => b.team === 0 && b.act.do !== 'out'); }
   /** Foes to be fought, without the things that only stand about. */
@@ -130,26 +148,27 @@ export class Sim {
   }
 
   body(team: 0 | 1, kind: HeroId | FoeId, x: number, y: number, z = 0): Body {
-    const hp = team === 0 ? STATS[kind as HeroId].hp : Math.round(FOE[kind as FoeId].hp * (kind === 'box' ? 1 : this.hard.hp));
-    const b: Body = { id: this.s.nextId++, team, kind, human: false, x, y, z, vx: 0, vy: 0, vz: 0, face: team === 0 ? 1 : -1, hp, max: hp, act: blank(), lag: 0, safe: 0, air: 0, bounced: 0, hops: 0, hurts: 0, hurtAt: 0, energy: 0, boost: 0, keen: 0, guard: 0, running: false, inside: team === 0 || kind === 'box', fuse: 0, lastBy: 0, pad: newPad(), mind: newMind() };
+    const hp = team === 0 ? STATS[kind as HeroId].hp : Math.round(FOE[kind as FoeId].hp * (kind === 'box' ? 1 : this.hard.hp * (1 + 0.25 * (this.people - 1))));
+    const b: Body = { id: this.s.nextId++, team, kind, human: false, x, y, z, vx: 0, vy: 0, vz: 0, face: team === 0 ? 1 : -1, hp, max: hp, act: blank(), lag: 0, safe: 0, air: 0, bounced: 0, hops: 0, hurts: 0, hurtAt: 0, energy: 0, boost: 0, keen: 0, guard: 0, running: false, inside: team === 0 || kind === 'box', fuse: 0, lastBy: 0, score: { combo: 0, left: 0, best: 0, moves: 0, hurt: 0, own: 0 }, pad: newPad(), mind: newMind() };
     this.s.bodies.push(b);
     return b;
   }
   begin(b: Body, what: Do, n = 0, x = 0, y = 0): void { b.act = { do: what, t: 0, n, x, y, hit: [], ok: false, ex: false }; }
 
   // ---- one tick --------------------------------------------------------------------------------
-  step(input: Input = idle()): void {
+  /** `input` is what the first one does; with friends `by` has everybody's, by their number. */
+  step(input: Input = idle(), by: Record<number, Input> = { 0: input }): void {
     const s = this.s;
     this.events = [];
     s.tick++;
     // What is pressed meanwhile still counts afterwards.
-    if (s.hush > 0) { s.hush--; if (this.me.human) this.press(this.me, input, true); return; }
+    if (s.hush > 0) { s.hush--; s.bodies.forEach((b, i) => { if (b.human) this.press(b, by[i] ?? idle(), true); }); return; }
     if (s.over) { if (s.ending > 0) s.ending--; }
     else this.way();
     if (s.laggy > 0) s.laggy--;
-    if (s.comboLeft > 0 && --s.comboLeft === 0) s.combo = 0;
+    for (const { score } of s.bodies) if (score.left > 0 && --score.left === 0) score.combo = 0;
     // Everybody decides on what they see before anybody moves.
-    const all = new Map(s.bodies.filter(isHero).map((b) => [b.id, b.human ? input : friend(this, b)]));
+    const all = new Map(s.bodies.filter(isHero).map((b, i) => [b.id, b.human ? by[i] ?? idle() : friend(this, b)]));
     for (const b of [...s.bodies]) {
       if (b.team === 0) this.hero(b, s.over === 'won' ? idle() : all.get(b.id)!);
       // Lag lets foes have only every other tick, or so.
@@ -183,7 +202,7 @@ export class Sim {
     const s = this.s;
     const st = STRETCHES[s.at];
     if (!s.locked) {
-      if (this.me.x < left(s.at) + WIDE * 0.36) return;
+      if (this.chiefs().every((b) => b.act.do === 'out' || b.x < left(s.at) + WIDE * 0.36)) return;
       s.locked = true;
       s.wave = -1;
       s.wait = 20;
@@ -206,14 +225,15 @@ export class Sim {
     s.at++;
     this.events.push({ e: 'cleared' });
     // Whoever is down gets up for the next stretch.
-    for (const b of s.bodies) if (b.team === 0 && !b.human && b.act.do === 'out') this.back(b, 0.5);
+    for (const b of s.bodies) if (b.team === 0 && (!b.human || s.tries <= 0) && b.act.do === 'out') this.back(b, 0.5);
   }
   arrive(kind: FoeId, n: number, from: 'right' | 'left' | 'both' | 'top'): void {
     const [l, r] = [left(this.s.at), left(this.s.at) + WIDE];
+    const chiefs = this.chiefs();
     for (let i = 0; i < n; i++) {
       const y = this.rng.range(30, DEPTH - 20);
       if (from === 'top') {
-        const near = Math.max(l + 200, Math.min(r - 200, this.me.x + (i % 2 ? -1 : 1) * this.rng.range(230, 480)));
+        const near = Math.max(l + 200, Math.min(r - 200, chiefs[i % chiefs.length].x + (i % 2 ? -1 : 1) * this.rng.range(230, 480)));
         const b = this.body(1, kind, kind === 'boss' ? l + 1080 : near, kind === 'boss' ? 160 : y, 820 + i * 170);
         b.inside = true;
         this.begin(b, 'thrown', 1);
@@ -232,8 +252,8 @@ export class Sim {
     if (o.act.do === 'slip' && o.safe > 0 && by.team === 1 && !o.act.ok && blow.dmg > 0) this.near(o);
     if (o.safe > 0 || o.hp <= 0 || ['lie', 'rise', 'out', 'restart'].includes(o.act.do)) return false;
     let dmg = blow.dmg * more;
-    if (by.team === 0) dmg *= STATS[by.kind as HeroId].dmg * (by.human || by.mind.leads ? 1 : FRIEND.dmg) * (by.boost ? BOOST.dmg : 1);
-    else if (o.team === 0) dmg *= this.hard.dmg * (o.human || o.mind.leads ? 1 : 0.7);
+    if (by.team === 0) dmg *= STATS[by.kind as HeroId].dmg * (this.led(by) ? 1 : FRIEND.dmg) * (by.boost ? BOOST.dmg : 1);
+    else if (o.team === 0) dmg *= this.hard.dmg * (this.led(o) ? 1 : 0.7);
     // A long time in the air makes hits count for less, so that nothing can be kept up there for ever.
     if (o.air > 4) dmg *= Math.max(0.35, 1 - (o.air - 4) * 0.06);
     o.hp = Math.max(0, o.hp - dmg);
@@ -243,12 +263,12 @@ export class Sim {
     const big = blow.lift > 0;
     this.events.push({ e: 'hit', id: o.id, by: by.id, x: o.x - dir * 14, y: o.y, z: o.z + Math.min(sizeOf(o).h * 0.6, 120), dmg, big });
     if (by.team === 0) {
-      if (!by.boost && by.act.do !== 'load') this.fill(by, ENERGY.hit * (by === this.me ? 1 + ENERGY.more * ENERGY.row.filter((n) => s.combo >= n).length : 1));
-      if (by === this.me && o.kind !== 'box') { o.mine = true; s.combo++; s.comboLeft = 120; s.best = Math.max(s.best, s.combo); }
+      if (!by.boost && by.act.do !== 'load') this.fill(by, ENERGY.hit * (this.led(by) ? 1 + ENERGY.more * ENERGY.row.filter((n) => by.score.combo >= n).length : 1));
+      if (this.led(by) && o.kind !== 'box') { const { score } = by; if (!o.hit?.includes(by.id)) o.hit = [...(o.hit ?? []), by.id]; score.combo++; score.left = 120; score.best = Math.max(score.best, score.combo); }
     }
     if (o.team === 0) {
       if (!o.boost) this.fill(o, ENERGY.hurt);
-      if (o === this.me) s.hurt += dmg;
+      o.score.hurt += dmg;
       o.hurts = s.tick - o.hurtAt < 80 ? o.hurts + 1 : 1;
       o.hurtAt = s.tick;
     }
@@ -351,13 +371,13 @@ export class Sim {
   gone(b: Body): void {
     const s = this.s;
     this.begin(b, 'out');
-    if (b.team === 0) { this.events.push({ e: 'out', id: b.id }); if (b === this.me && s.tries <= 0 && !s.over) { s.over = 'lost'; s.ending = 120; this.events.push({ e: 'lost' }); } return; }
+    if (b.team === 0) { this.events.push({ e: 'out', id: b.id }); if (this.led(b) && s.tries <= 0 && !s.over && this.chiefs().every((o) => o.act.do === 'out')) this.lose(); return; }
     const kind = b.kind as FoeId;
     b.act.t = 1;
     this.events.push({ e: 'gone', id: b.id, kind, x: b.x, y: b.y, z: b.z });
     if (kind === 'box') { this.drop(b, STRETCHES.flatMap((st, i) => st.boxes.map((q) => [left(i) + q[0], q[2]] as const)).find((q) => q[0] === b.x)?.[1] || ''); return; }
     s.kills++;
-    if (b.mine) s.own += FOE[kind].score;
+    for (const id of b.hit ?? []) this.find(id)!.score.own += FOE[kind].score;
     if (kind === 'boss') for (const o of this.foes()) if (o !== b) { o.hp = 0; this.fall(o, Math.sign(o.x - b.x) || 1, 300, 500); }
     if (this.rng.next() < DROP) this.drop(b, this.rng.pick([...ITEMS, 'coffee']));
   }
@@ -370,7 +390,7 @@ export class Sim {
     b.air = b.hurts = b.bounced = 0;
     b.safe = 130;
     const [l, r] = this.bounds();
-    if (b !== this.me) { b.x = Math.max(l + EDGE, Math.min(r - EDGE, this.me.x - 80)); b.y = this.me.y; }
+    if (!this.led(b)) { const o = this.chief(b); b.x = Math.max(l + EDGE, Math.min(r - EDGE, o.x - 80)); b.y = o.y; }
     this.begin(b, 'free');
     this.events.push({ e: 'back', id: b.id });
   }
@@ -389,12 +409,12 @@ export class Sim {
     this.press(b, now, b.lag > 0);
     if (b.keen > 0) b.keen--;
     if (b.safe > 0) b.safe--;
-    if (b === this.me && take(b.pad, 'swap') && s.bag.length > 1) s.bag.push(s.bag.shift()!);
+    if (this.led(b) && take(b.pad, 'swap') && s.bag.length > 1) s.bag.push(s.bag.shift()!);
     if (b.act.do === 'out') {
       b.boost = 0;
       b.act.t++;
       if (s.over) return;
-      if (b === this.me) { if (b.act.t >= 60 && s.tries > 0) { s.tries--; this.back(b, 1); b.energy = 100; this.shock(b, b.x, b.y, 330, { ...BURST.blow, dmg: 14 }, 'slam'); } }
+      if (this.led(b)) { if (b.act.t >= 60 && s.tries > 0) { s.tries--; this.back(b, 1); b.energy = 100; this.shock(b, b.x, b.y, 330, { ...BURST.blow, dmg: 14 }, 'slam'); } }
       else if (b.act.t >= FRIEND.back) this.back(b, 0.5);
       return;
     }
@@ -598,7 +618,7 @@ export class Sim {
     if (this.slash(b, now)) return;
     // Held down on its own, the blow gathers strength.
     if (b.pad.held.hit > 16 && !now.x && !now.y && !b.boost && b.energy < ENERGY.full) { this.begin(b, 'charge'); return; }
-    if (b === this.me && take(b.pad, 'item')) { this.use(b); return; }
+    if (this.led(b) && take(b.pad, 'item')) { this.use(b); return; }
     if (b.pad.early.jump && !now.x && slant(b.pad, 'jump', now.y)) {
       const y = slant(b.pad, 'jump', now.y);
       take(b.pad, 'jump');
@@ -810,7 +830,7 @@ export class Sim {
     const cost = b.boost ? 0 : ENERGY.cost[what] * price;
     if (b.energy < cost) {
       // The blow itself still comes.
-      if (take(b.pad, 'trick') && b === this.me) this.events.push({ e: 'empty', id: b.id });
+      if (take(b.pad, 'trick') && this.led(b)) this.events.push({ e: 'empty', id: b.id });
       return false;
     }
     take(b.pad, 'hit');
@@ -823,7 +843,7 @@ export class Sim {
     b.z = 0;
     this.begin(b, what);
     b.act.ex = ex;
-    if (price < 1) { if (b === this.me) this.s.moves++; this.events.push({ e: 'move', id: b.id, trick: what, ex }); } else this.events.push({ e: 'trick', id: b.id, trick: what, ex });
+    if (price < 1) { b.score.moves++; this.events.push({ e: 'move', id: b.id, trick: what, ex }); } else this.events.push({ e: 'trick', id: b.id, trick: what, ex });
     return true;
   }
   /** A blow in its three parts: getting ready, hitting, and getting back. Once it has landed, whatever comes next may
@@ -915,8 +935,8 @@ export class Sim {
     const by = this.find(t.by);
     if (t.kind === 'item') {
       if (t.z > 0 || t.vz > 0) { t.vz -= GRAVITY * 0.6 * DT; t.z = Math.max(0, t.z + t.vz * DT); if (t.z === 0) t.vz = 0; return; }
-      const b = this.me;
-      if (b.act.do === 'out' || b.z > 30 || Math.abs(b.x - t.x) > 56 || Math.abs(b.y - t.y) > 36) { t.hit = []; return; }
+      const b = this.chiefs().find((o) => o.act.do !== 'out' && o.z <= 30 && Math.abs(o.x - t.x) <= 56 && Math.abs(o.y - t.y) <= 36);
+      if (!b) { t.hit = []; return; }
       if (s.bag.length >= BAG) { if (!t.hit.length) { t.hit = [b.id]; this.events.push({ e: 'packed', item: t.item, id: b.id }); } return; }
       s.bag.push(t.item);
       t.t = 0;
