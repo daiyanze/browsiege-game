@@ -13,7 +13,8 @@ const WORDS: Record<Lang, Record<Part | 'done', string>> = {
 /** They come first in the page, so whatever a game writes about the same thing wins. */
 const LOOK = `[data-unfold],[data-fold-close]{min-height:44px;padding:4px 14px;border-radius:11px;background:#ffffff24;color:inherit;font-weight:700;line-height:1.25}
 [data-unfold] span{font-size:12px;opacity:.8}[data-unfold]:has(b:empty) span{font-size:15px;opacity:1}[data-unfold] b{font-size:15px;font-weight:800}
-[data-unfolded]:before{display:block;width:100%;margin-bottom:4px;font-size:20px;text-align:center}`;
+[data-unfolded]:before{display:block;width:100%;margin-bottom:4px;font-size:20px;text-align:center}
+@media(pointer:coarse){#title[data-fit] .plain{min-width:44px}#title[data-fit] #heroes[data-fold]{grid-template-columns:repeat(auto-fill,minmax(43px,1fr))}#title[data-fit] #heroes[data-fold] button{min-height:44px;align-items:center}}`;
 
 /**
  * Makes a title fit into every window, with the engine's `Fit`: first the page's own `[data-tight]` styles, then
@@ -30,11 +31,14 @@ export function fitted(id: string, parts: Record<string, Part> = {}): Fit {
   }
   const speak = (): void => {
     const w = WORDS[html.lang.slice(0, 2) as Lang] ?? WORDS.en;
-    for (const [part, name] of Object.entries(parts)) document.getElementById(part)!.dataset.fold = w[name];
-    panel.dataset.close = w.done;
+    for (const [part, name] of Object.entries(parts)) { const e = document.getElementById(part); if (e && e.dataset.fold !== w[name]) e.dataset.fold = w[name]; }
+    if (panel.dataset.close !== w.done) panel.dataset.close = w.done;
   };
   speak();
-  new MutationObserver(speak).observe(html, { attributeFilter: ['lang'] });
+  const again = new MutationObserver(speak);
+  again.observe(html, { attributeFilter: ['lang'] });
+  // Some draw their title anew.
+  again.observe(panel, { childList: true });
   const fit = new Fit(panel);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && fit.open && fit.close()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   return fit;

@@ -24,7 +24,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em
 .solid{background:radial-gradient(circle,var(--paper) 0 47%,var(--c) 51%)}
 .stripe{background:radial-gradient(circle,var(--paper) 0 47%,#0000 51%),linear-gradient(var(--paper) 22%,var(--c) 22% 78%,var(--paper) 78%)}
 /* ---- before the game ---- */
-#title{gap:22px}
+#title{gap:22px;text-align:left}
 #title>*{width:min(880px,100%)}
 #top{position:relative}
 h1{font-size:clamp(40px,6vw,68px)}
@@ -108,7 +108,7 @@ h2{font-size:clamp(38px,8vmin,68px);text-align:center}
 #title{gap:14px;align-content:start}#top p{font-size:15px;margin-top:4px}h1{font-size:36px}
 #kinds{gap:9px}#kinds button{grid-template-columns:1fr auto;gap:0 10px;padding:10px 14px;align-items:center}#kinds{grid-template-columns:1fr}#kinds button>i{grid-column:2;grid-row:1/3;margin:0}#kinds .chip{font-size:14px}#kinds b{font-size:19px}#kinds span{font-size:13px}#kinds button[aria-pressed=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 6px var(--ink)}
 #set{gap:11px 14px}.field>b{font-size:14px;margin-bottom:4px}.picks{gap:5px}.picks button{font-size:15px}.wide{grid-column:1/3}#who{gap:6px;padding:0 9px}#who b{font-size:15px}#who span{font-size:13px}#who img{width:42px}
-#go{position:sticky;bottom:0;display:block;box-shadow:0 0 0 12px var(--paper)}#go .keys{display:none}.big{width:100%}
+#go{display:block}#go .keys{display:none}.big{width:100%}
 #pause .row,#done .row{width:min(330px,100%)}.row>*{flex:1 0 100%}
 .player{gap:6px;padding:0 9px 0 4px}#p1{padding:0 4px 0 9px}.player img{width:46px}.player b{font-size:14px}
 .own{gap:1px}.own .chip{font-size:10px}.own{font-size:12px}.points{font-size:24px}
@@ -141,10 +141,36 @@ html:not([lang^=zh]) .picks button{flex:1 1 auto;padding:0 5px;line-height:1.15}
 @media(orientation:landscape) and (max-height:519px){html:not([lang^=zh]) #who span{display:none}html:not([lang^=zh]) .picks button{font-size:13px;letter-spacing:-.02em;padding:0 3px}#pause .row{flex-wrap:wrap}#top .link{position:static;order:3;margin-left:auto;min-height:0;flex:none;white-space:nowrap}#top p{flex:0 1 auto}}
 @media(max-width:700px){.link{min-height:40px}}
 @media(max-width:350px){#top h1{font-size:27px}#top p{margin-top:12px!important}html:not([lang^=zh]) .picks button{font-size:12px;padding:0 1px}}
+/* Turning the aim by a hair, for thumbs and gamepads. A mouse has Shift: it would aim anew on its way back from a button. */
+#fine{display:flex;align-items:center;flex:none;padding:3px;border-radius:12px;background:var(--ink);color:#fff}body:not(.touch,.gamepad) #fine{display:none}
+#fine button{position:relative;width:52px;height:44px;border-radius:9px;display:grid;place-items:center;touch-action:none}#fine button.on{background:var(--sun);color:var(--ink)}
+#fine svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}#fine button:last-child svg{scale:-1 1}#fine span{font-size:14px;font-weight:700;white-space:nowrap}
+body:not(.mine) #fine{opacity:.35}
+/* How far the back of the cue is raised: under the power, and large once it is touched. */
+#lift{position:fixed;right:calc(5px + var(--sr));top:calc(50% + 20px + min(23vh,170px));width:48px;height:54px;border-radius:12px;background:var(--ink);color:#fff;padding:4px 4px 0;text-align:center;touch-action:none;cursor:pointer}
+#lift svg{display:block;width:100%;fill:none;stroke-linecap:round;pointer-events:none}#lift b{display:block;font-size:13px;line-height:14px;font-variant-numeric:tabular-nums}
+#lift .arc{stroke:#5865b8;stroke-width:5}#lift .bed{stroke:#5b86ff;stroke-width:5}#lift .wood{stroke:#ffdc8a;stroke-width:8}#lift .chalk{stroke:#4fb3ff;stroke-width:8}#lift circle{fill:var(--paper)}
+#lift.big{top:auto;bottom:calc(16px + var(--sb));right:calc(66px + var(--sr));width:210px;height:226px;padding:12px 12px 0;z-index:3;border-radius:18px;box-shadow:0 0 0 3px #fff;cursor:grab}#lift.big b{font-size:24px;line-height:26px}#lift.big :is(.arc,.bed){stroke-width:2.5}#lift.big :is(.wood,.chalk){stroke-width:5}
+body:not(.mine) #lift{opacity:.35}
+#lift kbd{position:absolute;left:-10px}#lift kbd:nth-of-type(1){top:-4px}#lift kbd:nth-of-type(2){bottom:-4px}
+@media(orientation:portrait) and (max-width:860px){.touch #lift{right:calc(1px + var(--sr));width:42px;height:50px;padding:4px 3px 0}.touch #lift.big{right:calc(48px + var(--sr));width:210px;height:226px;padding:12px 12px 0}}
+@media(orientation:landscape) and (max-height:519px){#power{bottom:calc(76px + var(--sb))!important}#lift{top:auto;bottom:calc(10px + var(--sb));right:calc(10px + var(--sr));width:54px}#lift.big{right:calc(74px + var(--sr))}}
+@media(orientation:portrait) and (max-height:600px){#power{height:36vh}.touch #lift:not(.big){top:calc(50% + 18px + 18vh)}}
+/* What is on the gamepad, beside what it moves. */
+#game kbd{min-width:20px;padding:0 4px;background:#fff;color:var(--ink);font-size:12px;line-height:18px;pointer-events:none;box-shadow:0 0 0 2px var(--ink)}
+#fine kbd,#power kbd,#spin kbd,#views kbd{position:absolute;z-index:2}#fine kbd{right:0;top:-6px}#views{position:relative}#views kbd{right:-4px;top:-8px}#power kbd{left:50%;bottom:-6px;translate:-50%}#spin kbd{right:-4px;top:-4px}
+@media(orientation:portrait) and (max-width:519px){#fine span{display:none}#fine button{width:42px}#foot:has(#push:not([hidden])):has(#fine) #views [aria-pressed=true]{display:none}#foot{right:calc(6px + var(--sr))}}
+@media(orientation:landscape) and (max-height:519px){#fine{flex-direction:column}#fine span{display:none}#fine button{width:58px;height:42px}}
+@media(orientation:landscape) and (max-height:379px){#foot:has(#push:not([hidden])) #views [aria-pressed=true]{display:none}}
+@media(orientation:landscape) and (max-height:329px){#foot #views [aria-pressed=true]{display:none}#push{position:fixed;left:calc(80px + var(--sl));bottom:calc(6px + var(--sb));padding:0 12px}}
 /* Phones on their side: all there is to choose is on one screen. */
 @media(orientation:landscape) and (max-height:500px){
 #top~#heroes,#heroes{grid-template-columns:repeat(12,minmax(0,1fr))}
 }
+/* Where the title does not fit, see shared/content/fit.ts. */
+@media(pointer:coarse){.picks button,#who{min-height:42px}.picks button{min-width:42px}}#title[data-tight]{gap:9px;padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb));align-content:safe center}#title[data-tight] #top p{display:none}
+@media(orientation:portrait) and (max-width:700px){#title[data-tight] #kinds{gap:7px}#title[data-tight] #kinds button{padding:9px 14px}#title[data-tight] #set{gap:9px 14px}}
+[data-unfold],[data-fold-close]{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}[data-unfold]{width:auto}#title>[data-fold-close]{width:auto;min-width:120px}
 </style>
 </head>
 <body>
@@ -156,10 +182,12 @@ html:not([lang^=zh]) .picks button{flex:1 1 auto;padding:0 5px;line-height:1.15}
     <div class="player" id="p1"><img alt=""><b></b><div id="b1"></div></div>
   </div>
   <button id="hold" data-l="pause"></button>
-  <div id="power" data-l="power"><div><i id="fill"></i></div></div>
-  <div id="spin" data-l="spin"><i id="tip"></i></div>
+  <div id="power" data-l="power"><div><i id="fill"></i></div><kbd class="gp" data-cap="r2"></kbd></div>
+  <div id="spin" data-l="spin"><i id="tip"></i><kbd class="gp" data-cap="rstick"></kbd></div>
+  <div id="lift" data-l="lift"><svg viewBox="0 0 100 88" aria-hidden="true"><path class="arc" d="M12 66A68 68 0 0 1 46 7"/><path class="bed" d="M2 80H98"/><g id="stem"><path class="wood" d="M4 66H64"/><path class="chalk" d="M58 66H64"/></g><circle cx="80" cy="66" r="12"/></svg><b id="steep">0°</b><kbd class="gp" data-cap="up"></kbd><kbd class="gp" data-cap="down"></kbd></div>
   <div id="foot">
-    <div id="views" role="group"><button data-t="top"></button><button data-t="deep"></button></div>
+    <div id="views" role="group"><button data-t="top"></button><button data-t="deep"></button><kbd class="gp" data-cap="north"></kbd></div>
+    <div id="fine" role="group" data-l="fine"><button data-way="-1" data-l="fineLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7.5 7.5 0 1 1 2.6 6.4"/><path d="M1.4 7.4 5 11.4l4-3.6"/></svg><kbd class="gp" data-cap="left"></kbd></button><span data-t="fine"></span><button data-way="1" data-l="fineRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7.5 7.5 0 1 1 2.6 6.4"/><path d="M1.4 7.4 5 11.4l4-3.6"/></svg><kbd class="gp" data-cap="right"></kbd></button></div>
     <button id="push" hidden></button>
     <span id="hand" hidden><i class="gp"><kbd data-cap="l2"></kbd> <kbd data-cap="lstick"></kbd> </i><i data-t="white"></i></span>
     <div id="how"><p class="keys pc" data-keys></p><p class="keys gp" data-pads></p></div>

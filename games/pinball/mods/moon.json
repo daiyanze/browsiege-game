@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "id": "moon",
+  "version": "1.0.0",
+  "name": { "zh": "月球弹珠", "en": "Moon table", "fr": "Table lunaire", "de": "Mondtisch", "pt": "Mesa lunar" },
+  "about": { "zh": "重力只有一半，缓冲器弹得更猛，多给两颗球", "en": "Half the gravity, stronger bumpers and two more balls", "fr": "Moitié moins de gravité, des bumpers plus forts et deux billes de plus", "de": "Halbe Schwerkraft, stärkere Bumper und zwei Kugeln mehr", "pt": "Metade da gravidade, bumpers mais fortes e duas bolas a mais" },
+  "hard": { "easy": { "pull": 58, "balls": 6 }, "normal": { "pull": 66, "balls": 5 }, "hard": { "pull": 76, "balls": 5 } },
+  "kick": { "bump": 240, "sling": 200 },
+  "spring": { "wall": 0.6 }
+}
