@@ -14,14 +14,14 @@ let fails = 0;
 const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 
 if (part('files')) {
-  const has = GAMES.map((g) => g.id), others = json('lobby/games.json').filter((g) => !has.includes(g.id)), files = readdirSync('app/www', { recursive: true }).map(String);
+  const has = GAMES.map((g) => g.id), others = [...json('lobby/games.json').filter((g) => !has.includes(g.id)), { id: 'city', name: {}, line: {} }], files = readdirSync('app/www', { recursive: true }).map(String);
   const named = files.filter((f) => others.some((g) => new RegExp(`(^|/)${g.id}([-.]|$)`).test(f)));
   check('no file of a game that the app does not have', !named.length, named.join());
   // Scripts have what is not Latin as \uXXXX.
   const text = ['index.html', 'lobby.js', 'hall.js', 'games/inside.js'].map((f) => readFileSync(`app/www/${f}`, 'utf8').replace(/\\u([0-9a-f]{4})/gi, (_, x) => String.fromCharCode(parseInt(x, 16)))).join('\n');
   // This one is a crown too.
   const told = others.flatMap((g) => [...new Set([...Object.values(g.name), ...Object.values(g.line)])]).filter((w) => text.replace('管理员王冠', '').includes(w));
-  const how = readFileSync('lobby/src/facts.ts', 'utf8'), lines = others.map((g) => new RegExp(`^  ${g.id}: '([^|]+)`, 'm').exec(how)?.[1]);
+  const how = readFileSync('lobby/src/facts.ts', 'utf8'), lines = others.filter((g) => g.id !== 'city').map((g) => new RegExp(`^  ${g.id}: '([^|]+)`, 'm').exec(how)?.[1]);
   check('and no word about one', !told.length && lines.every((l) => l && !text.includes(l)), told.join());
   check('there is one about each that it has', GAMES.every((g) => text.includes(new RegExp(`^  ${g.id}: '([^|]+)`, 'm').exec(how)[1])));
   check('and its picture and its film', has.every((id) => ['zh', 'en', 'fr', 'de', 'pt'].every((l) => files.includes(`art/${id}-${l}.webp`)) && files.includes(`film/${id}-en.mp4`)));
@@ -140,19 +140,22 @@ if (part('games')) {
     else {
       // The patiences ask first which one.
       if (id === 'patience') { await game.waitForSelector('#games button'); await game.click('#games button'); }
-      const start = 'button#start:enabled,#start [data-look],[data-level]';
+      // With too few coins for a seat, a card game offers its practice table instead. The levels of `slide` are only chosen.
+      const start = id === 'slide' ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
       await game.waitForFunction((s) => document.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await game.evaluate((s) => document.querySelector(s).click(), start);
       await page.waitForTimeout(id === 'busyline' ? 1500 : 600);
-      await game.evaluate((b) => b && document.getElementById(b).click(), { siege: 'go', escape: 'leave', busyline: 'enter' }[id]);
+      await game.evaluate((b) => b && document.getElementById(b).click(), { siege: 'go', escape: 'leave', busyline: 'enter', plug: 'leave' }[id]);
       await page.waitForTimeout(800);
       const stopped = () => game.evaluate(() => [document.getElementById('paused'), document.querySelector('section#pause')].some((e) => e && !e.hidden && e.getClientRects().length));
-      check(`${id} runs`, await game.evaluate((i) => (i === 'partners' ? !document.getElementById('game').hidden : ['playing', 'on'].some((c) => document.body.classList.contains(c))), id) && !(await stopped()));
+      check(`${id} runs`, await game.evaluate((i) => (['partners', 'hearts', 'maximize'].includes(i) ? !document.getElementById('game').hidden : ['playing', 'on'].some((c) => document.body.classList.contains(c))), id) && !(await stopped()));
       const touch = () => game.evaluate(() => document.body.classList.contains('touch')), fingers = await touch();
-      await page.evaluate(() => appBack());
+      // These two keep every card that is played, so there is nothing to stop.
+      const keeps = ['hearts', 'maximize'].includes(id);
+      if (!keeps) await page.evaluate(() => appBack());
       await page.waitForTimeout(400);
-      check(`${id}: a step back stops it first`, id === 'partners' ? await game.locator('[role=status][style*=fixed]').count() === 1 : await stopped());
+      if (!keeps) check(`${id}: a step back stops it first`, id === 'partners' ? await game.locator('[role=status][style*=fixed]').count() === 1 : await stopped());
       check(`${id}: and leaves the touch controls on`, (await touch()) === fingers);
     }
     await page.evaluate(() => appBack());

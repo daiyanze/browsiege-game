@@ -5,7 +5,7 @@ import OWN from './layout.json';
 // The middle is for sitting, drinking and changing money, along a wide promenade from the door to the fountain. The games
 // are in bays around it: a wing on each side, and a terrace across the far end.
 /**
- * The bays, from the far end to the door, as bays.json has them, and for the phone app with fewer games bays-app.json.
+ * The bays, from the far end to the door, as bays.json has them.
  * `null` is one that waits for its game. For another game put it in place of a `null`; with none left, add a row to both
  * wings, and the house grows by that much.
  */
@@ -141,7 +141,7 @@ export const chairAt = (x: number, z: number): Chair | null => CHAIRS.find((c) =
 /** How far down the hall things are that every hall has, one that is `d` deep: the terrace, both ends of what stands along the promenade, the door. */
 const marks = (d: number): number[] => [0, ...aisle(d).flatMap((z) => [z - 4, z + 4]), d - 3, d];
 /**
- * Where somebody is here who is at this spot of another hall, which is `d` deep: that of the phone app has fewer rows. So
+ * Where somebody is here who is at this spot of another hall, which is `d` deep: the phone apps up to 0.22 have fewer rows. So
  * whoever is at the bar there is at the bar here, and in between the way is longer or shorter. `chair` is the one they sit on.
  */
 export function here(x: number, z: number, d: number, chair = -1): { x: number; z: number } {
