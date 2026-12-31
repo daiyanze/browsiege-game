@@ -7,7 +7,7 @@
  * `null`; with none left, add a row to both wings, and the house grows by that much.
  */
 export const WINGS: { west: (string | null)[][]; east: (string | null)[][] } = {
-  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', 'history'], ['patch', null]],
+  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', 'history'], ['patch', 'slide']],
   east: [['fighter', 'brawl'], ['bubbles', 'legion'], ['unpack', 'busyline'], ['hoops', 'football'], ['plug', 'blockade']],
 };
 /** Along the terrace from left to right, for what is played at a table. The wheel is in the middle. */

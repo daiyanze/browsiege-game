@@ -44,7 +44,7 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['climb', 2.5, 0, -1, 2, 'climb'], ['tide', 0, 0.45, 0, 0], ['pool', 2.4, 0, -0.2, 3], ['run', 0, 0.36, -0.1, 1, 'run'], ['brawl', -1.5, 1.5, -0.6, 1, 'hop'], ['brawl', 1.4, 0.55, -0.2, 3, 'hop'],
   ['admin', 0, 0.55, -1.6, 0], ['admin', -1.55, 0.45, -0.1, 1], ['blackjack', 0, 0.1, -1.6, 0], ['blackjack', -1.5, 0.55, 1.05, 2],
   ['hearts', 0, 0.45, -1.4, 0], ['hearts', 1.55, 0.45, -0.1, 3], ['maximize', 0, 0.45, -1.4, 0], ['maximize', -1.55, 0.45, -0.1, 1],
-  ['slots', -4.2, 0.55, 0.6, 2], ['plug', -0.9, 0, 0.7, 1, 'hop'], ['history', -0.5, 0.12, 0.5, 1], ['patch', 0.3, 0.3, -0.7, 0, 'hop'],
+  ['slots', -4.2, 0.55, 0.6, 2], ['plug', -0.9, 0, 0.7, 1, 'hop'], ['history', -0.5, 0.12, 0.5, 1], ['patch', 0.3, 0.3, -0.7, 0, 'hop'], ['slide', 0, 0.2, 0.45, 2, 'run'],
   // Who changes the cookies.
   ['bank', 0, 0.5, -1.2, 0],
   // Who sells the gifts.

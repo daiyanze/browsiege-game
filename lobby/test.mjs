@@ -1046,7 +1046,7 @@ if (part('games')) {
   const { page } = await open(PHONE, 'zh-CN'), upright = devices[PHONE].viewport, wide = devices[WIDE].viewport;
   // Everybody is somewhere, and a game that did not know its hero would write down another one when it starts.
   await press(page, '#shelf .back', '#settings', '#tabs > :nth-child(1)', '#beast', '[data-hero=kangaroo]', '#shut', '#done', '#all');
-  const HERO = { plug: '', unpack: '3', busyline: '3', history: '', tide: '', siege: '', legion: '', football: '', patience: '', combo: '' };
+  const HERO = { plug: '', unpack: '3', busyline: '3', history: '', tide: '', siege: '', legion: '', football: '', patience: '', combo: '', slide: 'croc' };
   for (const { id, way } of GAMES.slice(+from, +to)) {
     const $ = (fn, arg) => page.evaluate(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`), until = (fn, arg) => page.waitForFunction(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`);
     await leaf(page, id);
@@ -1067,7 +1067,7 @@ if (part('games')) {
     } else {
       if (id === 'patience') { await until((d) => d.querySelector('#games button')?.getClientRects().length); await $((d) => d.querySelector('#games button').click()); }
       // With too few coins for a seat, a card game offers its practice table instead.
-      const start = 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
+      const start = id === 'slide' ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice'; // Its levels are only chosen.
       await until((d, s) => d.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await $((d, s) => d.querySelector(s).click(), start);
