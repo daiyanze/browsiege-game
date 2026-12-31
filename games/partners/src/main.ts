@@ -20,7 +20,7 @@ import { online, type Opts, type Sight, type Table } from './online';
 import { TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
-import { RULES } from './mods';
+import { ON } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -447,8 +447,8 @@ addEventListener('keydown', (e) => {
 talk();
 dress({});
 show('title');
-ruled(mod, Game, RULES);
-mods({ id: 'partners', samples, mod, party, loop, sound, pauses: false, keys: ['partners'], set: () => ({ partners: { lang, level, hero, look } }) });
+ruled(mod, Game, ON);
+mods({ id: 'partners', samples, mod, party, loop, sound, pauses: false, keys: ['partners'], set: () => ({ partners: { lang, level, rule, hero, look } }) });
 loop.start();
 // For the tests and the film.
 Object.assign(window, { partners: { scene, look, dress, deal, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, set(g: Game, names: HeroId[]) { game = g; who = names; resting = true; scene.still(); wait = 0.1; hand.picked.clear(); show('game'); draw(); if (g.s.ask === ME) step(); }, Game,
