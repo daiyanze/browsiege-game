@@ -3,12 +3,26 @@
 // hall and only in Chinese; none of it is in the lobby that people play.
 import OWN from './hall/layout.json';
 import type { Hall } from './hall/hall';
-import { ATRIUM, D, MID, PILLARS, PLACES, PLANTS, STAIRS, TERRACE, VACANT, W, arrange, cut, lift, type Layout, type Rect } from './hall/plan';
+import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, EAST, MID, PILLARS, PLACES, STAIRS, TERRACE, VACANT, W, WEST, arrange, cut, lift, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
 
-/** Something that can be moved. `x` and `z` are its middle, `h` is how high it can be taken hold of. */
-interface Thing extends Rect { id: string; name: string; h: number }
+type Kind = 'place' | 'decor' | 'pillar' | 'fountain';
+/** Something that can be moved. `x` and `z` are its middle, `h` is how high it can be taken hold of, `n` its number among its like. */
+interface Thing extends Rect { id: string; name: string; h: number; kind: Kind; of: string; turn: Turn; k: number; n: number }
+/** What can be put somewhere, or has been copied. */
+interface Piece { kind: Kind; of: string; turn: Turn; k: number }
+const DECOR_NAMES: Record<DecorKind, string> = { palm: '棕榈盆栽', ball: '圆球树', cactus: '仙人掌', fern: '蕨叶盆栽', flowers: '花箱', hedge: '长绿篱', tree: '橘子树', bench: '长椅', lamp: '落地灯', ropes: '围栏绳', stand: '小圆桌', tank: '鱼缸', statue: '曲奇雕像', divider: '隔断', rug: '地毯' };
+const MENU: [title: string, list: [name: string, piece: [Kind, string]][]][] = [
+  ['区块', [['游戏待开区', ['place', 'free']], ['沙发卡座（绿）', ['place', 'sofa']], ['沙发卡座（紫）', ['place', 'sofa2']]]],
+  ['绿植', (['palm', 'ball', 'cactus', 'fern', 'flowers', 'hedge', 'tree'] as DecorKind[]).map((k) => [DECOR_NAMES[k], ['decor', k]])],
+  ['装饰', [...(['bench', 'lamp', 'ropes', 'stand', 'tank', 'statue', 'divider', 'rug'] as DecorKind[]).map((k): [string, [Kind, string]] => [DECOR_NAMES[k], ['decor', k]]), ['柱子', ['pillar', 'pillar']]]],
+];
+const LOOKS = ['朝前', '朝右', '朝后', '朝左'];
+/** The sides of the house: which way one drags them. */
+type Side = 'west' | 'east' | 'north' | 'south';
+const SIDES: Side[] = ['west', 'east', 'north', 'south'];
 /** What of it is in the way of others, a little less than it looks. */
 const LEAN = 0.4;
+const meets = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - LEAN && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - LEAN;
 const CSS = `
 #edit{position:fixed;inset:0;z-index:2;touch-action:none;cursor:grab;outline:0!important}#edit.over{cursor:move}#edit.pull{cursor:grabbing}
 #edit canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -21,22 +35,30 @@ body:not(.editing) #editBar{justify-content:center}body:not(.editing) #editBar>:
 #editCard,#editWarn{position:fixed;z-index:3;bottom:calc(12px + var(--b));background:var(--dark);padding:12px 14px;max-width:min(400px,calc(100vw - 24px))}
 #editCard{left:calc(12px + var(--l))}#editCard b{font:700 20px/1.2 system-ui,"PingFang SC","Noto Sans SC",sans-serif}#editCard p{margin:4px 0 0;color:#e3c9b4;font-size:14px}#editCard div{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 #editWarn{right:calc(12px + var(--r));background:#5a1a2a;font-size:14px;max-width:min(320px,calc(100vw - 24px))}#editWarn p{margin:0}#editWarn p+p{margin-top:4px}
+#editAdd{position:fixed;z-index:4;left:calc(12px + var(--l));top:calc(64px + var(--t));width:min(430px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--dark);padding:12px 14px 14px}
+#editAdd h3{margin:10px 0 6px;font-size:14px;color:#e3c9b4}#editAdd h3:first-child{margin-top:0}#editAdd div{display:flex;flex-wrap:wrap;gap:6px}#editAdd .plate{padding:0 12px;font-size:15px}#editAdd .plate:hover{background:#93424a}body:not(.editing) #editAdd{display:none}
+#edit.ew{cursor:ew-resize}#edit.ns{cursor:ns-resize}
 #editText{position:fixed;inset:0;z-index:5;background:#1d0f22c0;display:grid;place-items:center;padding:16px}
 #editText>div{background:var(--plum);padding:18px;width:min(640px,100%);display:flex;flex-direction:column;gap:12px}
 #editText textarea{width:100%;height:min(320px,46vh);font:14px/1.5 ui-monospace,Menlo,monospace;background:#fff6e2;color:var(--dark);border:0;padding:10px;resize:none;user-select:text;-webkit-user-select:text}
 #editText p{margin:0}#editText .row{display:flex;flex-wrap:wrap;gap:8px}#editText .plate{background:var(--wine)}
-@media(max-width:700px){#editWarn{bottom:auto;top:calc(120px + var(--t))}}`;
+@media(max-width:700px){#editWarn{bottom:auto;top:calc(170px + var(--t))}#editAdd{top:calc(12px + var(--t));z-index:4}#editBar .plate{padding:0 11px;font-size:15px}}`;
 
 const round = (n: number): number => Math.round(n * 100) / 100;
-const potted = (): number[][] => PLANTS.map((p) => [round(p.x), round(p.z), p.k]);
 const copy = <T>(o: T): T => JSON.parse(JSON.stringify(o));
 /** Reads a layout out of whatever text it is in. Null if there is none, or something in it is no number. */
 export function read(text: string): Layout | null {
   try {
-    const l = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as Layout, all = [...Object.values(l.move ?? {}), ...(l.plants ?? []), ...(l.pillars ?? [])];
-    return all.every((a) => Array.isArray(a) && a.length > 1 && a.every((n) => Number.isFinite(n))) ? { move: l.move, plants: l.plants, pillars: l.pillars } : null;
+    const l = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as Layout, h = l.house;
+    const nums = (a: unknown, least: number): boolean => Array.isArray(a) && a.length >= least && a.every((n) => Number.isFinite(n)), named = (a: unknown, least: number): boolean => Array.isArray(a) && typeof a[0] === 'string' && nums(a.slice(1), least);
+    const good = [...Object.values(l.move ?? {}), ...(l.plants ?? []), ...(l.pillars ?? [])].every((a) => nums(a, 2)) && (l.more ?? []).every((a) => named(a, 3)) && (l.decor ?? []).every((a) => named(a, 4)) && (l.gone ?? []).every((a) => typeof a === 'string');
+    if (!good || (h && !(Object.keys(BASE) as (keyof House)[]).every((k) => Number.isFinite(h[k]) && h[k] > 0 && h[k] <= MOST))) return null;
+    return Object.fromEntries((['house', 'move', 'gone', 'more', 'plants', 'decor', 'pillars'] as const).filter((k) => l[k]).map((k) => [k, l[k]]));
   } catch { return null; }
 }
+
+/** The house is never longer than this. */
+const MOST = 160;
 
 export class Edit {
   on = true;
@@ -50,6 +72,15 @@ export class Edit {
   private pull: { id: string; dx: number; dz: number; x: number; z: number; y: number; moved: boolean } | null = null;
   private lines: { x?: number; z?: number }[] = [];
   private bad = new Set<string>();
+  /** The side of the house being dragged, or under the mouse, and where it would go. */
+  private side: { side: Side; to: number; off: number } | null = null;
+  private rim: Side | null = null;
+  private clip: Piece | null = null;
+  /** Where the mouse is, for what is pasted. */
+  private mouse: [number, number] | null = null;
+  /** The size of the house as it is built. */
+  private built = '';
+  private menu = document.createElement('div');
   private fingers = new Map<number, [number, number]>();
   private pinch = 0;
   private hall: Hall | null = null;
@@ -60,19 +91,21 @@ export class Edit {
   private card = document.createElement('div');
   private warn = document.createElement('div');
 
-  /** `named` is what a place is called. `walks` is told when one leaves off to walk about. */
-  constructor(private named: (id: string) => string, private walks: () => void) {
+  /** `named` is what a place is called. `walks` is told when one leaves off to walk about, and `rebuild` makes the hall anew when the house has another size. */
+  constructor(private named: (id: string) => string, private walks: () => void, private rebuild: () => Promise<void>) {
     let kept: Layout | null = null;
     try { kept = read(localStorage['hall-layout'] ?? ''); } catch { /* Nothing is kept there. */ }
     this.layout = kept ?? copy(OWN as Layout);
-    arrange(this.layout);
+    arrange(this.layout); this.built = JSON.stringify(this.layout.house ?? null);
     const css = document.createElement('style'); css.textContent = CSS; document.head.append(css);
     this.el.id = 'edit'; this.el.tabIndex = -1; this.el.append(this.ink); this.bar.id = 'editBar'; this.card.id = 'editCard'; this.warn.id = 'editWarn'; this.warn.setAttribute('role', 'status');
     for (const [id, name, does] of [
       ['editWalk', '走走看', () => this.turn()], ['editUndo', '撤销', () => this.step(this.back, this.ahead)], ['editRedo', '重做', () => this.step(this.ahead, this.back)],
-      ['editPlant', '加盆栽', () => this.plant()], ['editAll', '看全景', () => { this.cam.d = 0; }], ['editReset', '恢复原样', () => this.change(() => { this.layout = copy(OWN as Layout); this.at = null; })], ['editCopy', '复制布局', () => this.hand()],
+      ['editPlus', '添加', () => this.palette()], ['editPaste', '粘贴', () => this.paste()], ['editAll', '看全景', () => { this.cam.d = 0; }], ['editReset', '恢复原样', () => this.change(() => { this.layout = copy(OWN as Layout); this.at = null; })], ['editCopy', '复制布局', () => this.hand()],
     ] as [string, string, () => void][]) this.bar.append(this.button(name, does, id));
-    document.body.append(this.el, this.bar, this.card, this.warn);
+    this.menu.id = 'editAdd'; this.menu.hidden = true;
+    for (const [title, list] of MENU) { const h = document.createElement('h3'), row = document.createElement('div'); h.textContent = title; row.append(...list.map(([name, [kind, of]]) => this.button(name, () => { this.menu.hidden = true; this.add({ kind, of, turn: 0, k: of === 'palm' ? 1.5 : 1 }); }))); this.menu.append(h, row); }
+    document.body.append(this.el, this.bar, this.card, this.warn, this.menu);
     document.body.classList.add('editing');
     this.listen();
   }
@@ -80,23 +113,29 @@ export class Edit {
 
   // ---- what there is ----
   private things(): Thing[] {
-    const place = (p: Rect, id: string, name: string, h: number): Thing => ({ id, name, x: p.x, z: p.z, w: p.w, d: p.d, h });
     return [
-      ...PLACES.filter((p) => p.id !== 'exit').map((p) => place(p, p.id, this.named(p.id), p.id.startsWith('sofa') ? 1.4 : p.id === 'bank' ? 1.9 : 4.4)),
-      ...VACANT.map((p, i) => place(p, `free${i}`, '空位', 3.9)),
-      ...PLANTS.map(({ x, z, k }, i) => ({ id: `plant${i}`, name: '盆栽', x, z, w: 0.9 * k, d: 0.9 * k, h: 1.9 * k })),
-      ...PILLARS.map(({ x, z }, i) => ({ id: `pillar${i}`, name: '柱子', x, z, w: 1.1, d: 1.1, h: 6.2 })),
-      { id: 'fountain', name: '喷泉', x: ATRIUM.x, z: ATRIUM.z, w: 5.1, d: 5.1, h: 4.6 },
+      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: p.of === 'free' ? '待开区' : this.named(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.9 : 4.4 })),
+      ...DECOR.map((p, n): Thing => ({ ...p, kind: 'decor', of: p.kind, id: `decor${n}`, name: DECOR_NAMES[p.kind], n, h: DECOR_SIZES[p.kind][2] * p.k })),
+      ...PILLARS.map(({ x, z }, n): Thing => ({ kind: 'pillar', of: 'pillar', id: `pillar${n}`, name: '柱子', x, z, w: 1.1, d: 1.1, h: 6.2, turn: 0, k: 1, n })),
+      { kind: 'fountain', of: 'fountain', id: 'fountain', name: '喷泉', x: ATRIUM.x, z: ATRIUM.z, w: 5.1, d: 5.1, h: 4.6, turn: 0, k: 1, n: 0 },
     ];
   }
   private thing(id: string | null): Thing | null { return this.things().find((t) => t.id === id) ?? null; }
+  /** Those that a place of its kind takes with it can all be told apart by number, so all of them are written down. */
+  private decor(): NonNullable<Layout['decor']> { delete this.layout.plants; return (this.layout.decor = DECOR.map((p) => [p.kind, round(p.x), round(p.z), p.turn, p.k])); }
+  private pillars(): number[][] { return (this.layout.pillars = PILLARS.map((p) => [round(p.x), round(p.z)])); }
   /** Puts it there, in the layout and in plan.ts. The hall is not built again. */
-  private put(id: string, x: number, z: number): void {
-    const l = this.layout, t = this.thing(id)!, [px, pz] = [round(Math.max(t.w / 2, Math.min(W - t.w / 2, x))), round(Math.max(t.d / 2, Math.min(D - t.d / 2, z)))], n = +id.replace(/\D/g, '');
-    if (id.startsWith('plant')) { l.plants = potted(); l.plants[n] = [px, pz, PLANTS[n].k]; }
-    else if (id.startsWith('pillar')) { l.pillars = PILLARS.map((p) => [round(p.x), round(p.z)]); l.pillars[n] = [px, pz]; }
-    else (l.move ??= {})[id] = [px, pz];
+  private put(id: string, x: number, z: number, turn?: Turn): void {
+    const l = this.layout, t = this.thing(id)!, q = turn ?? t.turn, [w, d] = (q - t.turn) & 1 ? [t.d, t.w] : [t.w, t.d];
+    this.set(t, round(Math.max(w / 2, Math.min(W - w / 2, x))), round(Math.max(d / 2, Math.min(D - d / 2, z))), q);
     arrange(l);
+  }
+  private set(t: Thing, x: number, z: number, turn: Turn): void {
+    const l = this.layout;
+    if (t.kind === 'decor') this.decor()[t.n] = [t.of, x, z, turn, t.k];
+    else if (t.kind === 'pillar') this.pillars()[t.n] = [x, z];
+    else if (t.id.includes('~')) l.more![+t.id.split('~')[1]] = [t.of, x, z, turn];
+    else (l.move ??= {})[t.id] = turn ? [x, z, turn] : [x, z];
   }
 
   // ---- changes ----
@@ -116,24 +155,100 @@ export class Edit {
     this.nudged = '';
     arrange(this.layout);
     try { localStorage['hall-layout'] = JSON.stringify(this.layout); } catch { /* It is gone with the page then. */ }
-    this.hall?.again();
+    // A house of another size needs another floor, so the whole hall is made anew.
+    const house = JSON.stringify(this.layout.house ?? null);
+    if (house !== this.built) { this.built = house; void this.rebuild(); } else this.hall?.again();
     this.judge(); this.show();
   }
   private step(from: string[], to: string[]): void {
     const l = from.pop(); if (l === undefined) return;
     to.push(JSON.stringify(this.layout)); this.layout = JSON.parse(l); this.fresh();
   }
-  private plant(near?: Thing): void {
+  private palette(): void { this.menu.hidden = !this.menu.hidden; }
+  /** Puts one more there, or as near to it as there is room, and takes hold of it. */
+  private add(p: Piece, at: [number, number] = [this.cam.x, this.cam.z], exact = false): void {
+    const size = p.kind === 'decor' ? DECOR_SIZES[p.of as DecorKind] : p.kind === 'pillar' ? [1.1, 1.1] : this.size(p.of), [w, d] = (p.turn & 1 ? [size[1], size[0]] : size).map((n) => n * p.k), all = this.things().filter((t) => t.of !== 'rug');
+    const fits = (x: number, z: number) => x > w / 2 && x < W - w / 2 && z > d / 2 && z < D - d / 2 && (z + d / 2 < TERRACE || z - d / 2 > TERRACE + 3) && !all.some((t) => meets(t, { x, z, w: w + 0.6, d: d + 0.6 }));
+    let [x, z] = at.map((n) => Math.round(n * 2) / 2);
+    if (!exact || !fits(x, z)) search: for (let far = 0; far < 60; far += 1) for (let i = 0; i < Math.max(1, far * 6); i++) { const a = (i / Math.max(1, far * 6)) * Math.PI * 2, u = Math.round((at[0] + Math.cos(a) * far) * 2) / 2, v = Math.round((at[1] + Math.sin(a) * far) * 2) / 2; if (fits(u, v)) { x = u; z = v; break search; } }
     this.change(() => {
-      const at = near ? [near.x + 2, near.z] : [this.cam.x, this.cam.z];
-      this.layout.plants = [...potted(), [round(Math.max(1, Math.min(W - 1, at[0]))), round(Math.max(1, Math.min(D - 1, at[1]))), near ? PLANTS[+near.id.slice(5)].k : 1.5]];
-      this.at = `plant${PLANTS.length}`;
+      if (p.kind === 'decor') { const l = this.decor(); this.at = `decor${l.length}`; l.push([p.of, x, z, p.turn, p.k]); }
+      else if (p.kind === 'pillar') { const l = this.pillars(); this.at = `pillar${l.length}`; l.push([x, z]); }
+      else { const l = (this.layout.more ??= []); this.at = `${p.of}~${l.length}`; l.push([p.of, x, z, p.turn]); }
+    });
+    // It may have found room outside of the picture.
+    const s = this.hall?.spot(x, z); if (s && (s[0] < 40 || s[0] > innerWidth - 40 || s[1] < 90 || s[1] > innerHeight - 120)) { this.cam.x = x; this.cam.z = z; }
+  }
+  /** How large a place of that kind is. */
+  private size(of: string): [number, number] { const p = [...PLACES, ...VACANT].find((o) => o.of === of); return p ? (p.turn & 1 ? [p.d, p.w] : [p.w, p.d]) : [7.4, 6.4]; }
+  private copy(t: Thing): void { if (t.kind === 'fountain') return; this.clip = { kind: t.kind, of: t.of, turn: t.turn, k: t.k }; this.show(); }
+  private paste(at?: [number, number]): void { if (this.clip) this.add(this.clip, at, !!at); }
+  private twice(t: Thing): void { this.copy(t); this.add(this.clip!, [t.x + t.w + 0.8, t.z], true); }
+  private spin(t: Thing): void { if (t.kind === 'place' || t.kind === 'decor') this.change(() => this.put(t.id, t.x, t.z, ((t.turn + 1) % 4) as Turn)); }
+  private grow(t: Thing, by: number): void { this.change(() => { this.decor()[t.n][4] = round(Math.max(0.5, Math.min(2.5, t.k + by))); }); }
+  /** A game or a service that there is only one of stays. */
+  private loose(t: Thing): boolean { return t.kind === 'decor' || t.kind === 'pillar' || t.id.includes('~') || t.of === 'free' || t.of.startsWith('sofa'); }
+  private drop(t: Thing): void {
+    this.change(() => {
+      this.at = null;
+      if (t.kind === 'decor') this.decor().splice(t.n, 1); else if (t.kind === 'pillar') this.pillars().splice(t.n, 1);
+      else if (t.id.includes('~')) this.layout.more!.splice(+t.id.split('~')[1], 1); else (this.layout.gone ??= []).push(t.id);
     });
   }
-  private grow(id: string, by: number): void { this.change(() => { const n = +id.slice(5); this.layout.plants = PLANTS.map((p, i) => [round(p.x), round(p.z), i === n ? round(Math.max(0.6, Math.min(2.4, p.k + by))) : p.k]); }); }
-  private drop(id: string): void {
-    const n = +id.replace(/\D/g, '');
-    this.change(() => { this.at = null; if (id.startsWith('plant')) this.layout.plants = PLANTS.filter((_, i) => i !== n).map((p) => [round(p.x), round(p.z), p.k]); else this.layout.pillars = PILLARS.filter((_, i) => i !== n).map((p) => [round(p.x), round(p.z)]); });
+
+  // ---- the size of the house ----
+  /** How far a side can go: the wings and the terrace stay wide enough to stand in. */
+  private reach(side: Side, to: number): number {
+    const [a, b] = { west: [Math.max(W - MOST, -60), WEST - 8], east: [EAST + 8, MOST], north: [Math.max(D - MOST, -60), TERRACE - 8], south: [TERRACE + 26, MOST] }[side];
+    return Math.round(Math.max(a, Math.min(b, to)) * 2) / 2;
+  }
+  private resize(side: Side, to: number): void {
+    if (Math.abs(to - { west: 0, north: 0, east: W, south: D }[side]) < 0.25) return;
+    this.change(() => {
+      const h: House = { w: W, d: D, terrace: TERRACE, mid: MID, west: WEST, east: EAST }, all = this.things(), [dx, dz] = [side === 'west' ? -to : 0, side === 'north' ? -to : 0], old = [W, D];
+      if (side === 'east') h.w = to; if (side === 'south') h.d = to;
+      h.w += dx; h.mid += dx; h.west += dx; h.east += dx; h.d += dz; h.terrace += dz;
+      // Plants and pillars along a wall go with it, everything else stays where it is, but inside.
+      const by = to - { west: 0, north: 0, east: W, south: D }[side];
+      this.decor(); this.pillars();
+      for (const t of all) {
+        const small = t.kind === 'decor' || t.kind === 'pillar', edge = { west: t.x - t.w / 2, north: t.z - t.d / 2, east: old[0] - t.x - t.w / 2, south: old[1] - t.z - t.d / 2 }[side], goes = small && edge < 1.6;
+        const x = t.x + dx + (goes && dx + (side === 'east' ? 1 : 0) ? by : 0), z = t.z + dz + (goes && dz + (side === 'south' ? 1 : 0) ? by : 0);
+        this.set2(t, round(Math.max(t.w / 2, Math.min(h.w - t.w / 2, x))), round(Math.max(t.d / 2, Math.min(h.d - t.d / 2, z))));
+      }
+      this.layout.house = h;
+    });
+    this.keep();
+  }
+  /** As `set`, while plan.ts still has the old house. */
+  private set2(t: Thing, x: number, z: number): void {
+    if (t.kind === 'decor') this.layout.decor![t.n] = [t.of, x, z, t.turn, t.k]; else if (t.kind === 'pillar') this.layout.pillars![t.n] = [x, z]; else this.set(t, x, z, t.turn);
+  }
+  /** What is under a point: the foot of a wall, or something, or else the rest of a wall. */
+  private under(px: number, py: number): [Side | null, Thing | null] {
+    const rim = this.brim(px, py); if (rim) return [rim, null];
+    const t = this.hit(px, py); if (t) return [null, t];
+    for (const side of SIDES) {
+      const e = this.ends(side), c = [...e.map(([x, z]) => this.hall!.stage.spot(x, 0, z)), ...e.reverse().map(([x, z]) => this.hall!.stage.spot(x, side === 'south' ? 0.5 : 6.4, z))];
+      if (c.some((p) => !p)) continue;
+      const turns = c.map((a, i) => { const b = c[(i + 1) % 4]!; return (b[0] - a![0]) * (py - a![1]) - (b[1] - a![1]) * (px - a![0]); });
+      if (turns.every((n) => n > 0) || turns.every((n) => n < 0)) return [side, null];
+    }
+    return [null, null];
+  }
+  /** The side of the house whose foot is under a point. */
+  private brim(px: number, py: number): Side | null {
+    const h = this.hall!; let best: Side | null = null, least = 12;
+    for (const side of SIDES) {
+      const [a, b] = this.ends(side).map(([x, z]) => h.stage.spot(x, side === 'north' ? 1.2 : 0, z)); if (!a || !b) continue;
+      const [ux, uy] = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((px - a[0]) * ux + (py - a[1]) * uy) / (ux * ux + uy * uy))), far = Math.hypot(px - a[0] - ux * t, py - a[1] - uy * t);
+      if (far < least) { least = far; best = side; }
+    }
+    return best;
+  }
+  private ends(side: Side, at?: number): [number, number][] {
+    const e = 0.45; // The middle of the wall, which stands outside of the floor.
+    return side === 'west' ? [[at ?? -e, 0], [at ?? -e, D]] : side === 'east' ? [[at ?? W + e, 0], [at ?? W + e, D]] : side === 'north' ? [[0, at ?? -e], [W, at ?? -e]] : [[0, at ?? D + e], [W, at ?? D + e]];
   }
   /** Walks about in it, or goes on moving things. */
   private turn(): void {
@@ -147,14 +262,13 @@ export class Edit {
 
   /** What overlaps, stands in the way of the stairs, half on the terrace, or cannot be reached. */
   private judge(): void {
-    const all = this.things(), said: string[] = [], bad = (this.bad = new Set<string>());
-    const meets = (a: Rect, b: Rect) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - LEAN && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - LEAN;
+    const all = this.things().filter((t) => t.of !== 'rug'), said: string[] = [], bad = (this.bad = new Set<string>());
     all.forEach((a, i) => { for (const b of all.slice(i + 1)) if (meets(a, b)) { bad.add(a.id).add(b.id); said.push(`${a.name}和${b.name}叠在一起`); } });
     for (const a of all) {
       if (STAIRS.some((s) => meets(a, { x: s.x + s.w / 2, z: s.z + s.d / 2, w: s.w, d: s.d + 1 }))) { bad.add(a.id); said.push(`${a.name}挡住台阶`); }
       else if (a.z - a.d / 2 < TERRACE - LEAN && a.z + a.d / 2 > TERRACE + LEAN) { bad.add(a.id); said.push(`${a.name}一半在高台上，一半悬空`); }
     }
-    for (const p of cut()) { bad.add(p.id); said.push(`${p.id === 'exit' ? '大门' : this.named(p.id)}走不到`); }
+    for (const p of cut()) { bad.add(p.id); said.push(`${p.of === 'exit' ? '大门' : this.named(p.of)}走不到`); }
     this.warn.hidden = !said.length;
     this.warn.replaceChildren(...[...said.slice(0, 5), ...(said.length > 5 ? [`还有 ${said.length - 5} 处`] : [])].map((s) => { const p = document.createElement('p'); p.textContent = s; return p; }));
   }
@@ -163,23 +277,38 @@ export class Edit {
     (this.bar.children[1] as HTMLButtonElement).disabled = !this.back.length; (this.bar.children[2] as HTMLButtonElement).disabled = !this.ahead.length;
     const b = document.createElement('b'), p = document.createElement('p'), row = document.createElement('div');
     b.textContent = t ? t.name : '拖动任何东西来摆放';
-    p.textContent = t ? `横 ${round(t.x)}，纵 ${round(t.z)}。方向键微调，按住 Alt 拖动不对齐。` : '拖空地移动画面，滚轮或双指缩放。改动会自动保存。';
+    p.textContent = t ? `横 ${round(t.x)}，纵 ${round(t.z)}${t.kind === 'place' || t.kind === 'decor' ? `，${LOOKS[t.turn]}` : ''}。方向键微调，按住 Alt 拖动不对齐。` : `拖外墙改场地大小（现在 ${W} × ${D}），拖空地移动画面，滚轮或双指缩放。改动会自动保存。`;
     c.replaceChildren(b, p);
-    if (!t || !/^(plant|pillar)/.test(t.id)) return;
-    if (t.id.startsWith('plant')) row.append(this.button('大一点', () => this.grow(t.id, 0.2)), this.button('小一点', () => this.grow(t.id, -0.2)), this.button('再来一盆', () => this.plant(t)));
-    row.append(this.button('删掉', () => this.drop(t.id), 'editDrop')); c.append(row);
+    (document.getElementById('editPaste') as HTMLButtonElement | null)?.toggleAttribute('disabled', !this.clip);
+    if (!t || t.kind === 'fountain') return;
+    if (t.kind !== 'pillar') row.append(this.button('转方向', () => this.spin(t), 'editTurn'));
+    row.append(this.button('复制', () => this.copy(t), 'editTake1'), this.button('再来一个', () => this.twice(t), 'editTwice'));
+    if (t.kind === 'decor') row.append(this.button('大一点', () => this.grow(t, 0.2)), this.button('小一点', () => this.grow(t, -0.2)));
+    if (this.loose(t)) row.append(this.button('删掉', () => this.drop(t), 'editDrop'));
+    c.append(row);
   }
 
   // ---- handing it over ----
   /** What has changed, in words, and then the layout itself. */
   text(): string {
-    const l = copy(this.layout), now = new Map(this.things().map((t) => [t.id, t])), [plants, pillars] = [PLANTS.length, PILLARS.length];
+    const l = copy(this.layout), now = this.things(), size = [W, D, MID, TERRACE], out: string[] = [];
     arrange(OWN as Layout);
-    const old = new Map(this.things().map((t) => [t.id, t])), count = [plants - PLANTS.length, pillars - PILLARS.length];
+    const old = this.things(), [ow, od, om, ot] = [W, D, MID, TERRACE], shift = [size[2] - om, size[3] - ot];
     arrange(this.layout);
-    const out: string[] = [];
-    for (const [id, t] of now) { const o = old.get(id); if (o && Math.hypot(o.x - t.x, o.z - t.z) > 0.01 && !(id.startsWith('plant') && count[0]) && !(id.startsWith('pillar') && count[1])) out.push(`${t.name}（${id}）：${round(o.x)}, ${round(o.z)} → ${round(t.x)}, ${round(t.z)}`); }
-    count.forEach((n, i) => { if (n) out.push(`${['盆栽', '柱子'][i]}${n > 0 ? '多' : '少'}了 ${Math.abs(n)} 个`); });
+    if (size[0] !== ow || size[1] !== od) out.push(`场地：${ow} × ${od} → ${size[0]} × ${size[1]}`);
+    if (shift[0] || shift[1]) out.push(`（左边或上边动过，下面的旧位置已按新场地换算）`);
+    for (const t of now) {
+      if (t.kind !== 'place' && t.kind !== 'fountain') continue;
+      const o = old.find((p) => p.id === t.id), look = t.turn ? `，${LOOKS[t.turn]}` : '';
+      if (!o || t.id.includes('~')) { if (!o) out.push(`新增 ${t.name}（${t.id}）：${round(t.x)}, ${round(t.z)}${look}`); continue; }
+      const [x, z] = [o.x + shift[0], o.z + shift[1]];
+      if (Math.hypot(x - t.x, z - t.z) > 0.01 || o.turn !== t.turn) out.push(`${t.name}（${t.id}）：${round(x)}, ${round(z)} → ${round(t.x)}, ${round(t.z)}${look}`);
+    }
+    for (const o of old) if (o.kind === 'place' && !now.some((t) => t.id === o.id)) out.push(`删掉 ${o.name}（${o.id}）`);
+    for (const of of [...Object.keys(DECOR_NAMES), 'pillar']) {
+      const [a, b] = [old, now].map((l) => l.filter((t) => t.kind !== 'place' && t.of === of)), name = (a[0] ?? b[0])?.name;
+      if (a.length !== b.length) out.push(`${name}：${a.length} → ${b.length} 个`); else if (a.some((o, i) => Math.hypot(o.x + shift[0] - b[i].x, o.z + shift[1] - b[i].z) > 0.01 || o.turn !== b[i].turn || o.k !== b[i].k)) out.push(`${name}挪过或改过`);
+    }
     for (const p of this.warn.hidden ? [] : this.warn.children) out.push(`待修：${p.textContent}`);
     return `游戏大厅布局\n${out.join('\n') || '没有改动'}\n${JSON.stringify(l)}`;
   }
@@ -201,10 +330,10 @@ export class Edit {
     const h = this.hall; if (!h) return null;
     let best: Thing | null = null, least = -Infinity;
     for (const t of this.things()) {
-      const small = /^(plant|pillar)/.test(t.id), back = small ? t.z : t.z - t.d / 2 + 0.4, y = lift(t.x, t.z), wide = small ? t.w / 2 : Math.min(t.id === 'fountain' ? 2.5 : 2.3, t.w / 2);
+      const small = t.kind === 'decor' || t.kind === 'pillar', flat = t.of === 'rug', back = small || t.turn ? t.z : t.z - t.d / 2 + 0.4, y = lift(t.x, t.z), wide = small ? t.w / 2 : Math.min(t.id === 'fountain' ? 2.5 : 2.3, t.w / 2);
       const a = h.stage.spot(t.x - wide, y + t.h, back), b = h.stage.spot(t.x + wide, y, back), [gx, gz] = h.floor(px, py, y);
-      const stands = !!a && !!b && px > a[0] - 3 && px < b[0] + 3 && py > a[1] && py < b[1] + 3, lies = Math.abs(gx - t.x) < t.w / 2 && Math.abs(gz - t.z) < t.d / 2;
-      const rank = stands ? (small ? 2000 : 1000) + t.z : lies ? t.z : -Infinity;
+      const stands = !flat && !!a && !!b && px > a[0] - 3 && px < b[0] + 3 && py > a[1] && py < b[1] + 3, lies = Math.abs(gx - t.x) < t.w / 2 && Math.abs(gz - t.z) < t.d / 2;
+      const rank = stands ? (small ? 2000 : 1000) + t.z : lies ? (flat ? 0 : t.z) : -Infinity;
       if (rank > least) { least = rank; best = t; }
     }
     return best;
@@ -231,16 +360,26 @@ export class Edit {
     c.x = ax + (c.x - ax) * s; c.z = az + (c.z - az) * s; c.d = d; this.keep();
   }
   private keep(): void { const c = this.cam; c.x = Math.max(0, Math.min(W, c.x)); c.z = Math.max(0, Math.min(D, c.z)); }
-  /** How far away the camera has to be to have all of it. */
-  private whole(): number { const k = Math.tan(Math.PI / 12); return Math.max((W / 2 + 5) / (k * (innerWidth / innerHeight)), (D * 0.49) / k); }
+  /** The picture that has all of the house: over which spot of its length, and from how far. */
+  private view(): { z: number; d: number } {
+    const k = Math.tan(Math.PI / 12), [s, c] = [Math.sin(0.8), Math.cos(0.8)], wide = k * (innerWidth / innerHeight), top = 1 - 130 / innerHeight, low = -1 + 150 / innerHeight;
+    for (let d = 30; ; d += 2) for (let z = D * 0.3; z < D; z += 1) {
+      const at = (x: number, y: number, v: number) => { const [dy, dz] = [y - 0.6 - s * d, v - z - c * d], far = -dy * s - dz * c; return [x / (far * wide), (dy * c - dz * s) / (far * k)]; };
+      const [a, b] = [at(W / 2 + 1, 6.5, 0), at(W / 2 + 1, 0, D + 2)];
+      if ((a[0] < 0.97 && b[0] < 0.97 && a[1] < top && b[1] > low) || d > 700) return { z, d };
+    }
+  }
+  private whole(): number { return this.view().d; }
   private listen(): void {
     const { el } = this;
     el.addEventListener('pointerdown', (e) => {
       if (!this.hall) return;
       el.setPointerCapture(e.pointerId); el.focus({ preventScroll: true });
       this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (this.fingers.size === 2) { this.let(false); const [a, b] = [...this.fingers.values()]; this.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }
-      const t = e.button ? null : this.hit(e.clientX, e.clientY);
+      if (this.fingers.size === 2) { this.let(false); this.side = null; const [a, b] = [...this.fingers.values()]; this.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }
+      this.menu.hidden = true;
+      const [rim, t] = e.button ? [null, null] : this.under(e.clientX, e.clientY);
+      if (rim) { const to = { west: 0, north: 0, east: W, south: D }[rim], [x, z] = this.hall.floor(e.clientX, e.clientY, 0); this.at = null; this.side = { side: rim, to, off: to - (rim === 'west' || rim === 'east' ? x : z) }; return this.show(); }
       this.at = t?.id ?? null; this.show();
       if (!t) return el.classList.add('pull');
       const y = lift(t.x, t.z), [gx, gz] = this.hall.floor(e.clientX, e.clientY, y);
@@ -249,7 +388,14 @@ export class Edit {
     });
     el.addEventListener('pointermove', (e) => {
       const h = this.hall, f = this.fingers.get(e.pointerId); if (!h) return;
-      if (!f) { if (e.pointerType === 'mouse') { this.over = this.hit(e.clientX, e.clientY)?.id ?? null; el.classList.toggle('over', !!this.over); } return; }
+      if (e.pointerType === 'mouse') this.mouse = [e.clientX, e.clientY];
+      if (!f) {
+        if (e.pointerType !== 'mouse') return;
+        const [rim, t] = this.under(e.clientX, e.clientY); this.rim = rim; this.over = t?.id ?? null;
+        el.classList.toggle('over', !!this.over); el.classList.toggle('ew', this.rim === 'west' || this.rim === 'east'); el.classList.toggle('ns', this.rim === 'north' || this.rim === 'south');
+        return;
+      }
+      if (this.side) { const { side } = this.side, [x, z] = h.floor(e.clientX, e.clientY, 0); this.side.to = this.reach(side, this.side.off + (side === 'west' || side === 'east' ? x : z)); return; }
       const was = [...this.fingers.values()], mid = (l: [number, number][]) => [l.reduce((n, p) => n + p[0], 0) / l.length, l.reduce((n, p) => n + p[1], 0) / l.length];
       const p = this.pull;
       if (p) {
@@ -263,8 +409,9 @@ export class Edit {
       this.cam.x += ax - bx; this.cam.z += az - bz; this.keep();
       if (this.fingers.size === 2) { const [a, b] = [...this.fingers.values()], far = Math.hypot(a[0] - b[0], a[1] - b[1]); h.free = { ...this.cam }; this.zoom(this.pinch / Math.max(20, far), to[0], to[1]); this.pinch = Math.max(20, far); }
     });
-    const up = (e: PointerEvent) => { this.fingers.delete(e.pointerId); el.classList.remove('pull'); if (this.pull) this.let(true); };
+    const up = (e: PointerEvent) => { this.fingers.delete(e.pointerId); el.classList.remove('pull'); const s = this.side; this.side = null; if (s && e.type === 'pointerup') this.resize(s.side, s.to); if (this.pull) this.let(true); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', () => { this.mouse = null; this.rim = this.over = null; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 20 : e.deltaY)) * (e.ctrlKey ? 0.01 : 0.0025)), e.clientX, e.clientY); }, { passive: false });
     // Before the lobby gets them.
@@ -274,12 +421,16 @@ export class Edit {
       let does: (() => void) | null = null;
       if (cmd && key === 'z') does = () => (e.shiftKey ? this.step(this.ahead, this.back) : this.step(this.back, this.ahead));
       else if (cmd && key === 'y') does = () => this.step(this.ahead, this.back);
+      else if (cmd && key === 'c' && t) does = () => this.copy(t);
+      else if (cmd && key === 'v' && this.clip) does = () => this.paste(this.mouse && this.hall ? this.hall.floor(...this.mouse, 0) : undefined);
+      else if (cmd && key === 'd' && t) does = () => this.twice(t);
       else if (cmd) return;
+      else if (key === 'r' && t) does = () => this.spin(t);
       else if (way) does = () => { const k = e.shiftKey ? 2 : e.altKey ? 0.1 : 0.5; if (t) this.nudge(t, way[0] * k, way[1] * k); else { this.cam.x += way[0] * 3; this.cam.z += way[1] * 3; this.keep(); } };
       else if (key === 'tab' && document.activeElement?.tagName !== 'BUTTON') does = () => { const all = this.things(), i = all.findIndex((o) => o.id === this.at), o = all[(i + (e.shiftKey ? all.length - 1 : 1) + +(i < 0 && e.shiftKey)) % all.length]; this.at = o.id; Object.assign(this.cam, { x: o.x, z: o.z, d: Math.min(this.cam.d, 45) }); this.show(); };
-      else if ((key === 'delete' || key === 'backspace') && t && /^(plant|pillar)/.test(t.id)) does = () => this.drop(t.id);
+      else if ((key === 'delete' || key === 'backspace') && t && this.loose(t)) does = () => this.drop(t);
       else if (key === '=' || key === '+') does = () => this.zoom(0.85); else if (key === '-') does = () => this.zoom(1.18);
-      else if (key === 'escape') does = () => { this.at = null; this.show(); };
+      else if (key === 'escape') does = () => { this.menu.hidden = true; this.at = null; this.show(); };
       else if (document.activeElement?.tagName === 'BUTTON' && (key === 'enter' || key === ' ' || key === 'tab')) return void e.stopImmediatePropagation();
       e.stopImmediatePropagation();
       if (does) { e.preventDefault(); does(); }
@@ -306,8 +457,8 @@ export class Edit {
 
   // ---- the picture ----
   draw(hall: Hall, dt: number): void {
-    if (this.hall !== hall) { this.hall = hall; hall.stage.reach(1, 600); this.judge(); this.show(); }
-    if (this.cam.d <= 0) Object.assign(this.cam, { x: MID, z: D * 0.54, d: this.cam.d ? Math.min(120, this.whole()) : this.whole() });
+    if (this.hall !== hall) { this.hall = hall; hall.stage.reach(1, 900); this.judge(); this.show(); }
+    if (this.cam.d <= 0) { const v = this.view(); Object.assign(this.cam, { x: W / 2, z: v.z, d: this.cam.d ? Math.min(130, v.d) : v.d }); }
     hall.free = { ...this.cam };
     hall.draw(Math.min(0.1, dt));
     this.late += dt;
@@ -321,6 +472,13 @@ export class Edit {
       if (!path(l.x !== undefined ? [[l.x, y, 0], [l.x, y, D]] : [[0, y, l.z!], [W, y, l.z!]])) continue;
       g.setLineDash([8, 6]); g.lineWidth = 2; g.strokeStyle = '#7ff0ff'; g.stroke(); g.setLineDash([]);
     }
+    const rim = this.side?.side ?? this.rim;
+    if (rim && path(this.ends(rim).map(([x, z]) => [x, rim === 'north' ? 1.3 : 0.1, z]))) { g.lineWidth = 9; g.strokeStyle = '#1d0f22'; g.stroke(); g.lineWidth = 5; g.strokeStyle = '#7ff0ff'; g.stroke(); }
+    if (this.side) {
+      const { side, to } = this.side, long = side === 'west' || side === 'east' ? [side === 'west' ? W - to : to, D] : [W, side === 'north' ? D - to : to];
+      if (path(this.ends(side, to).map(([x, z]) => [x, 0.1, z]))) { g.setLineDash([12, 8]); g.lineWidth = 5; g.strokeStyle = '#ffd23f'; g.stroke(); g.setLineDash([]); }
+      const text = `${round(long[0])} × ${round(long[1])}`; g.font = '700 24px system-ui, sans-serif'; const wide = g.measureText(text).width + 28; g.fillStyle = '#1d0f22'; g.fillRect(w / 2 - wide / 2, h / 2 - 22, wide, 44); g.fillStyle = '#ffd23f'; g.fillText(text, w / 2 - wide / 2 + 14, h / 2 + 9);
+    }
     for (const t of all) {
       const on = t.id === this.at, bad = this.bad.has(t.id) && !this.pull;
       if (!on && !bad && t.id !== this.over) continue;
@@ -330,7 +488,7 @@ export class Edit {
       g.fillStyle = bad ? '#ff3b4a55' : on ? '#ffd23f44' : '#ffffff22'; g.fill();
       g.lineWidth = on ? 6 : 4; g.strokeStyle = '#1d0f22'; g.stroke(); g.lineWidth = on ? 3 : 2; g.strokeStyle = bad ? '#ff5a66' : on ? '#ffd23f' : '#fff'; g.stroke();
       if (t.id !== this.over && !on) continue;
-      const top = hall.stage.spot(t.x, y + t.h, t.z - (/^(plant|pillar|fountain)/.test(t.id) ? 0 : t.d / 2)); if (!top) continue;
+      const top = hall.stage.spot(t.x, y + t.h, t.z - (t.kind !== 'place' || t.turn ? 0 : t.d / 2)); if (!top) continue;
       g.font = '700 18px system-ui, "PingFang SC", "Noto Sans SC", sans-serif'; const wide = g.measureText(t.name).width + 18, [lx, ly] = [Math.max(4, Math.min(w - wide - 4, top[0] - wide / 2)), Math.max(70, top[1] - 34)];
       g.fillStyle = '#1d0f22'; g.fillRect(lx, ly, wide, 30); g.fillStyle = on ? '#ffd23f' : '#ffe9c7'; g.fillText(t.name, lx + 9, ly + 22);
     }

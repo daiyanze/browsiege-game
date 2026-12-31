@@ -1,5 +1,5 @@
 // bun lobby/edit.test.mjs, after `bun build.mjs --lobby --edit`: the edit version of the hall, by mouse, keyboard and touch.
-// SHOTS=folder also takes pictures.
+// `drag`, `add`, `walls`, `turn` or `touch` runs one part, so that several can run side by side. SHOTS=folder also takes pictures.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -28,8 +28,15 @@ async function drag(page, from, to, steps = 6) { await page.mouse.move(...from);
 const near = (a, b, most = 0.6) => Math.abs(a - b) <= most;
 const warned = (page) => page.evaluate(() => { const w = document.getElementById('editWarn'); return w.hidden ? '' : w.innerText; });
 
-await Promise.all([async () => {
-  const page = await open({ viewport: { width: 1440, height: 860 } });
+const DESK = { viewport: { width: 1200, height: 720 } };
+/** Loads a layout. */
+const load = (page, o) => page.evaluate((t) => { document.getElementById('editCopy').click(); document.querySelector('#editText textarea').value = t; document.getElementById('editLoad').click(); }, JSON.stringify(o));
+/** Whether one can walk there from the door. */
+const walks = (page, id) => page.evaluate((i) => { const h = window.__hall; h.stand('exit'); h.go(...h.where(i), i); for (let n = 0; n < 2500; n++) if (h.walk(0.02, 0, 0) === i) return true; return false; }, id);
+const parts = { drag: async () => {
+  const page = await open(DESK);
+  check('the layouts of the first version still work', await page.evaluate(() => { localStorage['hall-layout'] = '{"plants":[[30,60,1.5]]}'; return true; })); await page.reload(); await page.waitForFunction(() => window.__hall?.free, null, { timeout: 40000 }); await page.waitForTimeout(600);
+  await page.click('#editPlus'); await page.locator('#editAdd').getByText('仙人掌').click(); { const k = await kept(page); check('and are written the new way', !k.plants && k.decor?.length === 2 && k.decor[0][0] === 'palm', JSON.stringify(k)); } await page.click('#editReset');
   await shot(page, 'all');
   check('nothing is wrong with the hall as it is', !(await warned(page)), await warned(page));
   const [x, z] = await where(page, 'gifts'), mid = z - 2;
@@ -53,18 +60,18 @@ await Promise.all([async () => {
   await drag(page, await spot(page, px, pz - 2), await spot(page, 30, 46)); l = await kept(page);
   check('from the terrace down into the hall', l.move?.poker && l.move.poker[1] > 40, JSON.stringify(l.move)); await page.click('#editUndo');
   // Plants.
-  await page.click('#editPlant'); l = await kept(page); const n = l.plants.length;
-  check('a plant is added', n === 15 && await page.locator('#editCard b').innerText() === '盆栽', `${n}`);
-  const [ax, az] = l.plants[n - 1];
+  await page.click('#editPlus'); await page.locator('#editAdd').getByText('棕榈盆栽').click(); l = await kept(page); const n = l.decor.length;
+  check('a plant is added', n === 15 && await page.locator('#editCard b').innerText() === '棕榈盆栽', `${n}`);
+  const [, ax, az] = l.decor[n - 1];
   await drag(page, await spot(page, ax, az, 1), await spot(page, ax + 5, az + 4, 1)); l = await kept(page);
-  check('and dragged', near(l.plants[n - 1][0], ax + 5) && near(l.plants[n - 1][1], az + 4), JSON.stringify(l.plants[n - 1]));
-  await page.getByText('大一点').click(); check('and grows', (await kept(page)).plants[n - 1][2] === 1.7);
-  await page.keyboard.press('Delete'); check('and goes', (await kept(page)).plants.length === 14);
+  check('and dragged', near(l.decor[n - 1][1], ax + 5) && near(l.decor[n - 1][2], az + 4), JSON.stringify(l.decor[n - 1]));
+  await page.getByText('大一点').click(); check('and grows', (await kept(page)).decor[n - 1][4] === 1.7);
+  await page.keyboard.press('Delete'); check('and goes', (await kept(page)).decor.length === 14);
   // Panning, zooming.
   const cam = () => page.evaluate(() => window.__hall.free), c0 = await cam();
-  await page.mouse.move(700, 450); await page.mouse.wheel(0, -400); await page.waitForTimeout(200); const c1 = await cam(); check('the wheel zooms', c1.d < c0.d * 0.95);
+  await page.mouse.move(600, 380); await page.mouse.wheel(0, -400); await page.waitForTimeout(200); const c1 = await cam(); check('the wheel zooms', c1.d < c0.d * 0.95);
   for (let i = 0; i < 7; i++) await page.mouse.wheel(0, -400); await page.waitForTimeout(200); await shot(page, 'near');
-  const free = await spot(page, 42, 48); if (free[0] > 0 && free[0] < 1440 && free[1] > 80 && free[1] < 700) { const c = await cam(); await drag(page, free, [free[0] + 150, free[1]]); const d = await cam(); check('empty floor drags the picture', d.x < c.x - 1 && !(await page.evaluate(() => document.querySelector('#editCard div'))), JSON.stringify([c, d])); } else check('the free floor is in the picture', false, String(free));
+  const free = await spot(page, 42, 48); if (free[0] > 0 && free[0] < 1200 && free[1] > 80 && free[1] < 580) { const c = await cam(); await drag(page, free, [free[0] + 150, free[1]]); const d = await cam(); check('empty floor drags the picture', d.x < c.x - 1 && !(await page.evaluate(() => document.querySelector('#editCard div'))), JSON.stringify([c, d])); } else check('the free floor is in the picture', false, String(free));
   await page.click('#editAll');
   await page.waitForTimeout(200);
   // Handing it over and taking it back.
@@ -79,7 +86,54 @@ await Promise.all([async () => {
   check('one walks about in it', await page.evaluate(() => { const h = window.__hall; if (h.free) return false; h.go(...h.where('gifts'), 'gifts'); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === 'gifts') return true; return false; }) && await page.locator('#hud').isVisible() && !(await page.locator('#editUndo').isVisible()));
   await page.click('#editWalk'); await page.waitForTimeout(200); check('and goes on', await page.evaluate(() => !!window.__hall.free) && await page.locator('#editUndo').isVisible());
   await page.reload(); await page.waitForFunction(() => window.__hall?.free, null, { timeout: 40000 }); check('it is still there after loading the page again', near((await where(page, 'gifts'))[1], z + 6));
-}, async () => {
+}, add: async () => { // More of everything, turned and copied.
+  const page = await open(DESK);
+  const add = async (name) => { await page.click('#editPlus'); await page.locator('#editAdd').getByText(name, { exact: true }).click(); await page.waitForTimeout(120); };
+  const names = await page.locator('#editAdd button').allTextContents(); for (const name of names) await add(name);
+  let l = await kept(page);
+  check('everything in the menu can be added, where there is room', names.length === 19 && l.more.length === 3 && l.decor.length === 14 + 15 && !(await warned(page)), `${names.length} ${JSON.stringify(l.more)} ${l.decor.length} ${await warned(page)}`);
+  await shot(page, 'added');
+  // Every place turned all the way round: it goes with what one can bump into, and one can still get there.
+  const [x, z] = await where(page, 'bar');
+  await page.mouse.click(...await spot(page, x, z - 2)); check('the bar is taken hold of', await page.locator('#editCard b').innerText() === '吧台');
+  await page.keyboard.press('r'); check('R turns it', (await kept(page)).move.bar[2] === 1); await page.waitForTimeout(100);
+  const at = await where(page, 'bar'); check('and one stands at its new front', near(at[0], x + 2, 0.1) && near(at[1], z - 2, 0.1), String(at));
+  await page.click('#editTurn'); await page.click('#editTurn'); await page.click('#editTurn'); check('four turns are none', !(await kept(page)).move.bar[2]);
+  const all = await page.evaluate(() => { const l = JSON.parse(localStorage['hall-layout']); return l.more.length; }); check('nothing else has changed', all === 3);
+  await page.click('#editCopy'); const base = JSON.parse((await page.locator('#editText textarea').inputValue()).split('\n').pop());
+  await page.click('#editShut');
+  // Copy and paste, with keys and with buttons.
+  const [gx, gz] = await where(page, 'hoops'); await page.mouse.click(...await spot(page, gx, gz - 1)); await page.keyboard.press('Control+c');
+  await page.mouse.move(...await spot(page, 42, 66)); await page.keyboard.press('Control+v'); await page.waitForTimeout(150); l = await kept(page);
+  check('a game is copied to where the mouse is', l.more.length === 4 && l.more[3][0] === 'hoops', JSON.stringify(l.more)); check('and one can walk there', await walks(page, 'hoops~3'));
+  await page.evaluate(() => { window.__hall.stand('exit'); });
+  await page.click('#editTwice'); await page.click('#editTake1'); await page.click('#editPaste'); check('and with the buttons', (await kept(page)).more.length === 6);
+  await page.keyboard.press('Delete'); check('a copy can go', (await kept(page)).more.length === 5);
+  const [wx, wz] = await where(page, 'poker'); await page.mouse.click(...await spot(page, wx, wz - 2)); check('the only one cannot', await page.locator('#editDrop').count() === 0);
+  await load(page, {}); await page.waitForTimeout(200); await load(page, base); check('a layout with everything in it is taken back', (await kept(page)).more.length === 3 && (await kept(page)).decor.length === 29);
+}, walls: async () => { // A larger house.
+  const page = await open(DESK);
+  const made = () => page.evaluate(() => { const h = window.__hall; window.__old = h; }), anew = () => page.waitForFunction(() => window.__hall && window.__hall !== window.__old && window.__hall.free, null, { timeout: 30000 }).then(() => page.waitForTimeout(500));
+  const wall = async (from, to) => { await made(); await drag(page, await page.evaluate(([a, b]) => window.__hall.stage.spot(a, 0, b), from), await page.evaluate(([a, b]) => window.__hall.stage.spot(a, 0, b), to)); await anew(); await page.click('#editAll'); await page.waitForTimeout(200); };
+  await wall([84.45, 36], [94.45, 36]); let h = (await kept(page)).house; check('the right wall is dragged', near(h?.w, 94, 1) && h.mid === 42, JSON.stringify(h)); await shot(page, 'wide');
+  const poker = await where(page, 'poker');
+  await wall([-0.45, 36], [-8.45, 36]); h = (await kept(page)).house; check('the left wall is dragged, and everything stays where it was', near(h.w, 102, 1.5) && near(h.mid, 50, 0.6) && near((await where(page, 'poker'))[0], poker[0] + h.mid - 42, 0.1), JSON.stringify(h));
+  await wall([70, 81.95], [70, 90]); h = (await kept(page)).house; check('the wall with the door is dragged', near(h.d, 89.5, 1.5), JSON.stringify(h)); check('nothing is wrong afterwards', !(await warned(page)), await warned(page));
+  await wall([70, -0.45], [70, -6]); h = (await kept(page)).house; check('the far wall is dragged', h.terrace > 16 && h.terrace < 21, JSON.stringify(h)); await shot(page, 'large');
+  const lost = []; for (const id of ['siege', 'poker', 'gifts', 'blockade', 'wheel']) if (!(await walks(page, id))) lost.push(id); check('one can walk everywhere in the larger house', !lost.length, lost.join());
+  await page.click('#editWalk'); await page.waitForTimeout(500); await shot(page, 'walk2'); await page.click('#editWalk');
+  await made(); await page.click('#editReset'); await anew(); check('and it is as it was', !(await kept(page)).house && near((await where(page, 'poker'))[0], poker[0], 0.1));
+}, turn: async () => { // All that has a front looks another way.
+  const page = await open(DESK);
+  for (const turn of [1, 2, 3]) {
+    const ids = ['siege', 'escape', 'tide', 'combo', 'closeall', 'run', 'climb', 'history', 'patch', 'fighter', 'brawl', 'bubbles', 'legion', 'unpack', 'busyline', 'hoops', 'football', 'plug', 'blockade', 'hearts', 'maximize', 'partners', 'poker', 'wheel', 'pool', 'patience', 'blackjack', 'admin', 'sofa', 'sofa2', 'bank', 'scores', 'mirror', 'free0'];
+    const move = await page.evaluate((all) => { const h = window.__hall; return Object.fromEntries(all.filter((i) => i !== 'free0').map((i) => [i, h.where(i)])); }, ids), out = {};
+    for (const [i, [a, b]] of Object.entries(move)) out[i] = [a, b - 2.7, turn];
+    out.free0 = [16.6, 68, turn]; await load(page, { move: out }); await page.waitForTimeout(300); await shot(page, `turn${turn}`);
+    const bad = await page.evaluate((all) => all.filter((i) => { const h = window.__hall, [a, b] = h.where(i); h.stand(i); h.walk(0.02, 0, 0); return Math.hypot(h.me.x - a, h.me.z - b) > 0.9; }), ids.slice(0, -1)); check(`turned by ${turn}: one stands in front of everything`, !bad.length, bad.join());
+    await load(page, {}); await page.waitForTimeout(200);
+  }
+}, touch: async () => {
   const page = await open(devices['iPhone 13']), touch = await page.context().newCDPSession(page);
   const send = (type, ...at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
   await shot(page, 'phone');
@@ -90,7 +144,9 @@ await Promise.all([async () => {
   await send('touchStart', [150, 400], [240, 400]); for (let i = 1; i <= 6; i++) await send('touchMove', [150 - i * 12, 400], [240 + i * 12, 400]); await send('touchEnd'); await page.waitForTimeout(300);
   check('touch: two fingers zoom', await page.evaluate(() => window.__hall.free.d) < d * 0.6);
   const wide = await page.evaluate(() => [...document.querySelectorAll('#editBar button, #editCard button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth || r.height < 40); }).map((e) => e.textContent)); check('touch: all buttons are there', !wide.length, wide.join());
-}].map((f) => f().catch((e) => check('it goes through', false, e.stack))));
+} };
+const only = process.argv.slice(2);
+for (const [name, f] of Object.entries(parts)) if (!only.length || only.includes(name)) await f().catch((e) => check(`${name} goes through`, false, e.stack));
 await browser.close(); server.close();
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(+!!fails);

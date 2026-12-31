@@ -9,7 +9,7 @@ import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
 import { Company, type Self } from './company';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
-import { D, W, push, type Chair, type Place } from './hall/plan';
+import { D, W, placeOf, push, type Chair, type Place } from './hall/plan';
 import { HallMap } from './map';
 import { Edit } from './edit';
 import { DRINKS, Drinks, picture } from './drinks';
@@ -77,7 +77,7 @@ const top = (): HTMLElement => (game ? $('wait') : $(over[over.length - 1] ?? no
 /** Whether this is the edit version of the hall, in which one moves things about. build.mjs says so. */
 declare const EDIT: boolean;
 if (EDIT) prefs.lang = 'zh';
-const edit = EDIT ? new Edit((id) => GAMES.find((g) => g.id === id)?.name.zh ?? told(id)[0], () => { void said().then(marked); hall?.arrive(); hall?.halt(); sign(true); }) : null;
+const edit = EDIT ? new Edit((id) => GAMES.find((g) => g.id === id)?.name.zh ?? told(id)[0], () => { void said().then(marked); hall?.arrive(); hall?.halt(); sign(true); }, async () => { while (making) await new Promise((r) => setTimeout(r, 50)); await build(true); }) : null;
 const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.length && !edit?.on;
 function layers(): void {
   for (const s of all$('.screen')) { s.hidden = s.id !== now; s.inert = !!game || over.length > 0; }
@@ -513,7 +513,7 @@ function list(what: 'games' | 'mods', at = ''): void {
   $('cats').classList.toggle('none', what === 'mods');
   $('file').hidden = $('guide').hidden = what !== 'mods';
   hint();
-  sort('all', tiles.find((x) => x.id === (at || (what === 'games' ? hall?.here?.id ?? prefs.last : ''))) ?? null);
+  sort('all', tiles.find((x) => x.id === (at || (what === 'games' ? hall?.here?.of ?? prefs.last : ''))) ?? null);
   under.e.focus({ preventScroll: true });
 }
 $('catLess').onclick = () => byKind(-1); $('catMore').onclick = () => byKind(1);
@@ -822,8 +822,8 @@ function sign(anew = false): void {
   signs.hidden = !p;
   $('tip').hidden = !!p;
   if (!p) return;
-  const w = t(), g = GAMES.find((o) => o.id === p.id);
-  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.id), p.id === 'wheel' ? w.spin : p.id === 'mirror' ? w.dress : p.id === 'bank' ? w.trade : p.id === 'scores' ? w.look_at : p.id === 'exit' ? w.toMenu : p.id === 'bar' ? w.order : p.id === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
+  const w = t(), g = GAMES.find((o) => o.id === p.of);
+  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.trade : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
@@ -833,15 +833,15 @@ function play(by?: [number, number]): void {
   const p = thing;
   if (!p || !strolls()) return;
   sing('pick');
-  if (p.id === 'mirror') return dress();
-  if (p.id === 'bar') { if (!hall!.seat && !hall!.sit(by)) return toast(t().noSeat); lay('drinks'); return drinks.open(); }
-  if (p.id.startsWith('sofa')) { if (hall!.seat) hall!.rise(); else if (!hall!.sit(by)) toast(t().noSeat); return sign(true); }
-  if (p.id === 'scores') return tally();
-  if (p.id === 'bank') return money();
-  if (p.id === 'exit') { sing('back'); leaveAll(); hall!.arrive(); return go('title'); }
-  if (p.id === 'wheel') { lay('luck'); return luck.open(); }
-  if (p.id === 'gifts') { lay('shop'); return shop.open(); }
-  location.hash = p.id;
+  if (p.of === 'mirror') return dress();
+  if (p.of === 'bar') { if (!hall!.seat && !hall!.sit(by)) return toast(t().noSeat); lay('drinks'); return drinks.open(); }
+  if (p.of.startsWith('sofa')) { if (hall!.seat) hall!.rise(); else if (!hall!.sit(by)) toast(t().noSeat); return sign(true); }
+  if (p.of === 'scores') return tally();
+  if (p.of === 'bank') return money();
+  if (p.of === 'exit') { sing('back'); leaveAll(); hall!.arrive(); return go('title'); }
+  if (p.of === 'wheel') { lay('luck'); return luck.open(); }
+  if (p.of === 'gifts') { lay('shop'); return shop.open(); }
+  location.hash = p.of;
 }
 $('play').onclick = () => { play(); if (strolls()) $('play').blur(); };
 let down: { x: number; y: number; t: number } | null = null;
@@ -873,7 +873,7 @@ function mapped(dt: number): void {
 }
 /** Says what is chosen. */
 function chosen(): void {
-  const w = t(), g = GAMES.find((o) => o.id === map2.at), id = map2.at;
+  const w = t(), id = placeOf(map2.at).of, g = GAMES.find((o) => o.id === id);
   const [name, line] = g ? [g.name[prefs.lang], g.line[prefs.lang]] : told(id);
   $('planName').textContent = name; $('planLine').textContent = line;
   $('planGo').textContent = w.goThere; late = 1;
