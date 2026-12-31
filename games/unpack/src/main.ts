@@ -1,6 +1,7 @@
 // The page of the shooter: keyboard, mouse, panels, and the clock that drives the rules.
+import '../../../shared/content/saving';
 import sheetUrl from 'virtual:team';
-import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress } from '../../../shared/engine';
+import { Fit, Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
 import { CAST } from '../../../shared/content/cast';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { S, SHELF, T, forPad, forTouch, heroName, plain } from './words';
@@ -108,7 +109,7 @@ function rate(gap: number, work: number): void {
   r.gap.push(gap); r.work.push(work);
   if (r.gap.length > 20000) { r.gap.splice(0, 5000); r.work.splice(0, 5000); }
   recent.push(gap);
-  view.stage.ease(gap, 0.7 / Math.min(devicePixelRatio || 1, 2));
+  view.stage.ease(gap, 0.7 / power.scale());
   if (recent.length < 60) return;
   const mean = recent.reduce((a, b) => a + b) / recent.length;
   $('fps').textContent = S.fps(sim.s.people.length, LOOKS[view.look], Math.round(1000 / mean), Math.round(view.stage.sharp * 100));
@@ -277,7 +278,7 @@ function finish(): void {
 /** A line that is written for keys, for what the player holds. */
 const held = (line: string, right?: string): string => (pad.active ? pad.fill(forPad(line)) : touch ? forTouch(line, right) : plain(line));
 const menu = new Menu(pad, () => party?.sheet ?? (state !== 'play' ? $(state) : inShop() ? $('shop') : null), () => {
-  if (party?.back()) return;
+  if (party?.back() || fit?.close()) return;
   if (state === 'paused') resume();
   else if (state === 'done') $('quit').click();
   else if (state === 'play') { if (shelf === null) shopOpen = false; else shelf = null; pad.clear(); }
@@ -899,12 +900,17 @@ function speak(): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = S[el.dataset.t as 'title'];
   for (const b of $('set-size').querySelectorAll('button')) b.textContent = S.versus(Number(b.dataset.v));
   for (const b of $('set-length').querySelectorAll('button')) b.textContent = S.rounds(LENGTHS[b.dataset.v as Length].win);
+  for (const [id, name] of Object.entries(S.parts)) $(id).dataset.fold = name;
+  $('start').dataset.close = S.chosen;
   stage.setAttribute('aria-label', S.stage);
   hints();
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
   $('fps').hidden = !!hall;
   switches();
 }
+
+/** Makes the first panel fit into the window, whatever its size. */
+let fit: Fit | null = null;
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(): void {
@@ -915,7 +921,7 @@ function choices(): void {
     show();
   }
   const maps = $('maps');
-  const showMap = (): void => [...maps.children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MAPS)[i] === chosen.map)));
+  const showMap = (): void => { [...maps.children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MAPS)[i] === chosen.map))); maps.dataset.now = S.maps[chosen.map][0]; };
   for (const id of Object.keys(MAPS) as MapId[]) {
     loadMap(id);
     const b = document.createElement('button'), name = document.createElement('b'), about = document.createElement('small'), { theme } = MAPS[id];
@@ -971,6 +977,7 @@ sheet.onload = () => {
   try { view = new View(stage); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
   view.dress(sheet);
   choices();
+  fit = new Fit($('start'));
   resize();
   addEventListener('resize', resize);
   loop.start();

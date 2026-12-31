@@ -11,5 +11,12 @@ export default async function makeSiege() {
     b.onResolve({ filter: /^virtual:animals$/ }, () => ({ path: 'animals', namespace: 'animals' }));
     b.onLoad({ filter: /.*/, namespace: 'animals' }, () => ({ contents: readFileSync('games/siege/assets/animals.png'), loader: 'dataurl' }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/siege/src/main.ts'], outfile: `${out}/siege.js`, plugins: [animals] });
+  // The sample mods, as text: they are only run in the frame that every mod gets.
+  const mods = { name: 'mods', setup(b) {
+    b.onResolve({ filter: /^mod:/ }, ({ path }) => ({ path: path.slice(4), namespace: 'mod' }));
+    b.onLoad({ filter: /.*/, namespace: 'mod' }, ({ path }) => ({ contents: readFileSync(`games/siege/mods/${path}`), loader: 'text' }));
+  } };
+  // In a function with a name, so that the page can hand its own code to that frame, see src/modpage.ts.
+  const whole = { banner: { js: '(function siegeScript(){' }, footer: { js: '})();' } };
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/siege/src/main.ts'], outfile: `${out}/siege.js`, plugins: [animals, mods], ...whole });
 }

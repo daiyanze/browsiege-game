@@ -82,7 +82,7 @@ body:not(.wide) #road,body:not(.wide) #level{display:none}
 #levels canvas{grid-row:1/5;align-self:center;width:100%;border-radius:8px}
 #levels b{font-size:17px;font-weight:900}
 #levels span{text-wrap:balance;font-size:14px;line-height:1.3}
-#levels i{font-style:normal;font-size:14px;font-weight:900;color:#a3134a}
+#levels em{font-style:normal}#levels i{font-style:normal;font-size:14px;font-weight:900;color:#a3134a}
 @media(max-width:960px){#levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){#levels{grid-template-columns:1fr;gap:9px}#title p{font-size:15px}}
 @media(max-width:350px){#top{gap:7px;font-size:15px;padding:0 2px}.sq{width:40px}:not(:lang(zh))>body #top{gap:5px;font-size:14px}:not(:lang(zh))>body #levels button{grid-template-columns:104px 1fr;column-gap:10px}}
@@ -131,6 +131,17 @@ h2{font-size:clamp(48px,13vmin,92px)}
 .big:active{translate:0 4px;box-shadow:0 2px 0 #a3134a}
 .plain{min-height:44px;padding:0 16px;border-radius:12px;background:#fff2;font-weight:700}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
+#mods h2{font-size:clamp(34px,8vmin,60px)}
+#modlist{display:grid;gap:10px;width:min(620px,100%)}
+#modlist div{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px}
+#modlist button{border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 5px 0 #0004;touch-action:pan-y}
+#modlist button:hover{background:var(--sun)}
+#modlist [data-mod]{display:grid;align-content:center;min-height:60px;padding:8px 14px;text-align:left;overflow-wrap:anywhere}
+#modlist b{font-size:17px;font-weight:900}#modlist span{font-size:14px;line-height:1.3}
+#modlist .more{font-size:22px;font-weight:900}
+#modbad{margin:0;padding:10px 14px;width:min(620px,100%);list-style:none;border-radius:12px;background:#7a0f3b;text-align:left;font-size:14px;font-weight:600;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#modbox{position:fixed;inset:0;z-index:20;background:var(--blue);padding:var(--t) var(--r) var(--b) var(--l)}#modframe{height:100%}
+#modoops{position:absolute;left:50%;translate:-50% 0;top:calc(50px + var(--t));margin:0;padding:8px 14px;max-width:min(560px,94%);border-radius:10px;background:#7a0f3b;font-size:14px;font-weight:600;overflow-wrap:anywhere;pointer-events:none}
 #done.won{background:#2f49e0e8}#done.lost{background:#7a0f3be8}
 #keys{font-size:14px;color:#c9d2ff}
 @media(pointer:coarse){#keys{display:none}}
@@ -141,6 +152,23 @@ h2{font-size:clamp(48px,13vmin,92px)}
 #swap{min-height:44px;padding:0 12px 0 4px}#six canvas{width:28px;height:33px}#swap i{font-size:12px}
 #levels{order:1;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#levels button{grid-template-columns:clamp(72px,12vw,104px) 1fr;column-gap:8px;padding:5px;border-radius:10px;box-shadow:0 3px 0 #0004}#levels b{font-size:15px;line-height:1.2}#levels :is(span,i){font-size:12px;line-height:1.2}
 #team h2,:not(:lang(zh))>body #team h2{font-size:22px}#team{gap:4px;padding:calc(6px + var(--t)) 12px calc(6px + var(--b))}#chosen button{height:42px;flex-basis:44px}#chosen canvas{width:34px;height:40px}#all{grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}#all button{padding:2px 0}#all canvas{width:34px;height:40px}#all b{display:none}#all i{font-size:12px}#foot p,:not(:lang(zh))>body #foot p{font-size:14px;min-height:0;line-height:1.25}#foot .big{min-height:44px}
+}
+/* Where the title does not fit, the engine's Fit asks for less: nine small cards in three rows, which hold their map, name and number of waves. */
+#title[data-tight]{gap:8px;padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(10px + var(--b)) calc(12px + var(--l))}
+#title[data-tight] h1{font-size:clamp(34px,8vmin,60px)}#title[data-tight]>p{font-size:14px;line-height:1.3}
+#title[data-tight] #swap{min-height:48px;padding-block:1px}
+#title[data-tight] #levels{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:900px){
+#title[data-tight] #levels button{grid-template-columns:1fr;gap:1px;padding:5px;text-align:center;justify-items:center;border-radius:11px;line-height:1.2}
+#title[data-tight] #levels canvas{grid-row:auto;max-width:112px}#title[data-tight] #levels b{font-size:13px;line-height:1.2}#title[data-tight] #levels span{font-size:12px}#title[data-tight] #levels em,#title[data-tight] #levels i:empty{display:none}
+#title[data-tight] #levels i{font-size:12px}
+:not(:lang(zh))>body #title[data-tight] #levels b{width:100%;font-size:12px;letter-spacing:-.02em;overflow-wrap:anywhere;hyphens:auto}
+}
+@media(max-height:600px){#title[data-tight]>p{display:none}#title[data-tight] #levels canvas{max-width:92px}}
+@media(max-height:500px){
+#title[data-tight]{grid-template-columns:auto auto;justify-content:center;column-gap:24px}#title[data-tight]>:is(p,#levels,.row){grid-column:1/-1}
+#title[data-tight] #levels button{grid-template-columns:72px 1fr;column-gap:8px;padding:4px 6px;text-align:left;justify-items:start}#title[data-tight] #levels canvas{grid-row:1/5}
+#title[data-tight] #levels{gap:6px}#title[data-tight]>.row .plain{min-height:40px}
 }
 </style>
 </head>
@@ -161,10 +189,12 @@ h2{font-size:clamp(48px,13vmin,92px)}
     <div id="shop"></div>
   </div>
 </div>
-<section class="panel" id="title"><h1 data-t="title"></h1><p data-t="intro"></p><button id="swap"><span id="six"></span><b data-t="swap"></b><i id="of"></i></button><div id="levels"></div><div class="row"><button class="plain mute" data-t="soundOff"></button><a class="plain hall" data-t="hall" hidden></a></div><p id="keys" data-t="keys"></p></section>
+<section class="panel" id="title" data-fit><h1 data-t="title"></h1><p data-t="intro"></p><button id="swap"><span id="six"></span><b data-t="swap"></b><i id="of"></i></button><div id="levels"></div><div class="row"><button class="plain" id="modgo" data-t="mods" hidden></button><button class="plain mute" data-t="soundOff"></button><a class="plain hall" data-t="hall" hidden></a></div><p id="keys" data-t="keys"></p></section>
 <section class="panel" id="paused" hidden><h2 data-t="paused"></h2><button class="big" id="resume" data-t="resume"></button><div class="row"><button class="plain" id="restart" data-t="restart"></button><button class="plain" id="list" data-t="list"></button><button class="plain mute" data-t="soundOff"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
 <section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><p id="best"></p><button class="big" id="next" data-t="next"></button><button class="big" id="again" data-t="retry"></button><div class="row"><button class="plain" id="swap2" data-t="swap"></button><button class="plain" id="list2" data-t="list"></button></div></section>
 <section class="panel" id="team" hidden><h2 data-t="pick"></h2><p id="count"></p><div id="chosen"></div><div id="all"></div><div id="foot"><p><b id="told"></b><span id="facts"></span></p><button class="big" id="ready"></button></div></section>
+<section class="panel" id="mods" hidden><h2 data-t="mods"></h2><p data-t="modIntro"></p><ul id="modbad" role="alert" hidden></ul><div id="modlist"></div><div class="row"><button class="big" id="modopen" data-t="modOpen"></button><button class="plain" id="modback" data-t="modBack"></button></div><input type="file" id="modfile" accept=".js,.json,text/javascript,application/json" hidden></section>
+<div id="modbox" hidden><div id="modframe"></div><p id="modoops" role="alert" hidden></p></div>
 <script src="siege.js"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 // What stands and moves around a table where everybody holds a hand of cards: the table, the others with the cards they still hold, and everybody's hands.
 // How many sit there, which way they look and what they do is up to the game. The page needs #table with #under, #felt, #s1 to #s3 (each with a .body and a .who), #pile, #hand and #over, as in cards.css.
 // Where things are is up to the page's CSS: every place is read from an element. The table and the animals are drawn on a canvas under the cards, the hands on another one over them.
+import { picture } from '../engine';
 import type { HeroId } from './cast';
 import { Figures, REACH, TableArt, around, cardBack, ease, leanOf, mine, mix, offCloth, opened, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
 
@@ -123,7 +124,7 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
     this.stale = false;
     const movers = [...new Set([...this.moved, ...this.going.keys()])];
     this.moved = [...this.going.keys()];
-    const W = this.root.clientWidth, H = this.root.clientHeight, d = Math.min(2, devicePixelRatio || 1), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
+    const W = this.root.clientWidth, H = this.root.clientHeight, d = picture.scale(), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
     const same = this.floorKey === key;
     if (!same) {
       this.floorKey = key;

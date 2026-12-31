@@ -1,6 +1,7 @@
 // A table of six that bets, for poker and for twenty-one: what stands and moves around the cards, the cloth and the wooden frame, the animals at the table with their hands, and the cookies.
 // Where things are is up to the page: every place is read from an element, so CSS alone decides about phones. The figures are drawn
 // on a canvas under the cards, the hands on another one over them.
+import { picture } from '../engine';
 import type { HeroId } from './cast';
 import { stack, stacks } from './cookies';
 import { Figures, REACH, TableArt, around, cardBack, ease, leanOf, mine, mix, offCloth, opened, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
@@ -155,7 +156,7 @@ export class Scene {
     this.moved = [...this.going.keys()];
     this.wide = now;
     this.stale = false;
-    const W = this.root.clientWidth, H = this.root.clientHeight, d = Math.min(2, devicePixelRatio || 1), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
+    const W = this.root.clientWidth, H = this.root.clientHeight, d = picture.scale(), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
     if (this.floorKey !== key) {
       this.floorKey = key;
       let y: CanvasRenderingContext2D;
