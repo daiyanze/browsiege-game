@@ -59,7 +59,7 @@ let game: Game | null = null;
 let who: Table['who'] = [];
 let skill = 1;
 /** Friends at this table, when a lobby is around the page, and the game with them. They play for nothing, and only whoever gave it out knows the cards to come. */
-const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: away, lang: () => lang });
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: away, free: true, lang: () => lang });
 let turns: Turns<Round, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;

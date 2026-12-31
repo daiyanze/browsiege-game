@@ -89,8 +89,8 @@ async function turns(id, g, { picks = [null], opts = {}, secrets = () => [], han
   const n = Math.min(2, g.seats[1]), { tables } = people(n), deal = { round: 1, seed: 11, lead: 0, who: Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, color: '#fff', pick: g.pick(picks[i % picks.length]) })), opts: g.opts(opts) };
   const { game, seats } = g.start(3, deal.who.map((w) => w.pick), deal.opts);
   check(`${id}: everybody has a place of their own`, new Set(seats).size === n && seats.length === n);
-  const one = g.turn(game)[0], other = seats.find((s) => !g.turn(game).includes(s)), before = JSON.stringify(game);
-  if (other !== undefined && one !== undefined) check(`${id}: nobody moves when it is somebody else's turn`, !g.act(game, other, g.bot(game, one)) && JSON.stringify(game) === before);
+  const one = g.turn(game)[0], other = seats.find((s) => !g.turn(game).includes(s)), would = one === undefined ? null : g.bot(game, one), before = JSON.stringify(game);
+  if (other !== undefined && one !== undefined) check(`${id}: nobody moves when it is somebody else's turn`, !g.act(game, other, would) && JSON.stringify(game) === before);
   let odd = '';
   try { for (const r of RUBBISH) { const c = g.check(r); if (c !== null) g.act(game, one ?? 0, c); g.pick(r); g.opts(r); } } catch (e) { odd = String(e); }
   check(`${id}: stands whatever others send`, !odd, odd);

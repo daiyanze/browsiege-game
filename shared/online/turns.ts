@@ -20,6 +20,8 @@ export interface TurnGame<G, A, V, P, O> extends Together<P, O> {
   /** Goes on after a round of a longer game, when everybody has seen how it ended. False where it cannot. */
   next?(g: G): boolean;
   over(g: G): boolean;
+  /** Milliseconds that somebody has, where that is not as in `PATIENCE`. */
+  patience?: number;
   /** What happens by itself after something was done, one thing at a time: the next cards, or what the house does. False when there is no more. */
   flow?(g: G): boolean;
   check(raw: any): A | null;
@@ -50,10 +52,12 @@ export class Turns<G, A, V> {
   private scoredAt = 0;
   private stop: () => void;
   ended = false;
+  /** Everything has been told. From now on nobody is missed. */
+  private over = false;
   /** `lost` is called when the one who gave out the round is gone, which ends it. */
   constructor(private table: Table, private deal: Deal<any, any>, private rules: TurnGame<G, A, V, any, any>, private lost: () => void, seed = crypto.getRandomValues(new Int32Array(1))[0]) {
     table.hear('turns', (from, m) => { if (m?.r === deal.round) this.heard(from, m); });
-    this.stop = table.watch(() => { if (!this.ended && !table.plays(deal.lead) && deal.lead !== table.me) { this.end(); this.lost(); } });
+    this.stop = table.watch(() => { if (!this.ended && !this.over && !table.plays(deal.lead) && deal.lead !== table.me) { this.end(); this.lost(); } });
     if (deal.lead !== table.me) return;
     // Not from `deal.seed`: everybody has that, and could find out from it who holds what.
     const { game, seats } = rules.start(seed, deal.who.map((w) => rules.pick(w.pick)), rules.opts(deal.opts));
@@ -82,7 +86,7 @@ export class Turns<G, A, V> {
       let a: A | null = null;
       try { a = m.k === 'do' ? this.rules.check(m.a) : null; } catch { /* It was nothing that makes sense. */ }
       if (a !== null) this.play(seat, a);
-    } else if (from === this.deal.lead && m.k === 'did' && m.n === this.seen + 1) { this.seen++; this.name(m.p); this.queue.push({ seat: m.s, a: m.a, v: m.v, late: m.late }); }
+    } else if (from === this.deal.lead && m.k === 'did' && m.n === this.seen + 1) { this.seen++; this.over = m.o === true; this.name(m.p); this.queue.push({ seat: m.s, a: m.a, v: m.v, late: m.late }); }
   }
   private play(seat: number, a: A, late = false): boolean {
     if (!this.rules.turn(this.game!).includes(seat) || !this.rules.act(this.game!, seat, a)) return false;
@@ -102,7 +106,7 @@ export class Turns<G, A, V> {
       const places = [...this.seat].map(([who, s]): [number, number] => [who, this.rules.as(g, s, at)]);
       const did: Did<A, V> = { seat: seat < 0 ? seat : quiet && at !== seat ? -2 : this.rules.as(g, seat, at), a: quiet && at !== seat ? null : heard, v: structuredClone(this.rules.view(g, at)), late: (late && !(quiet && at !== seat)) || undefined };
       if (id === this.table.me) { this.name(places); this.queue.push(structuredClone(did)); }
-      else if (this.table.plays(id)) this.table.say('turns', { r: this.deal.round, k: 'did', n: this.count, s: did.seat, a: did.a, v: did.v, late: did.late, p: places }, id);
+      else if (this.table.plays(id)) this.table.say('turns', { r: this.deal.round, k: 'did', n: this.count, s: did.seat, a: did.a, v: did.v, late: did.late, p: places, o: this.rules.over(g) }, id);
     }
   }
   private name(places: unknown): void {
@@ -127,7 +131,7 @@ export class Turns<G, A, V> {
       if (!there) { if (this.play(seat, this.rules.bot(g, seat))) return; continue; }
       const since = this.since.get(seat) ?? now;
       this.since.set(seat, since);
-      if (now - since > (there.away ? PATIENCE.away : PATIENCE.here) && this.play(seat, this.rules.bot(g, seat), true)) return;
+      if (now - since > (there.away ? PATIENCE.away : this.rules.patience ?? PATIENCE.here) && this.play(seat, this.rules.bot(g, seat), true)) return;
     }
     this.soon(500);
   }

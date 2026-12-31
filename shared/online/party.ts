@@ -34,8 +34,8 @@ export interface Host<P, O> {
   back(): void;
   /** People may also play against each other here. Whoever leads chooses, and the round has it as `versus` in its `opts`. */
   sides?: boolean;
-  /** One more line for the panel, such as what is played for. */
-  note?: string;
+  /** It is played for cookies, which are for nothing here. The panel says so. */
+  free?: boolean;
   lang?: () => string;
 }
 
@@ -221,7 +221,7 @@ export class Party<P, O> {
     }
     const in_ = el('div');
     in_.append(el('h2', '', w.title), list, el('p', '', text));
-    if (this.host.note) in_.append(el('p', '', this.host.note));
+    if (this.host.free) in_.append(el('p', '', w.free));
     in_.append(nav);
     this.box.setAttribute('aria-label', w.title);
     this.box.replaceChildren(in_);
