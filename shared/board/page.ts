@@ -31,6 +31,8 @@ export interface BoardPage<P extends Position> {
   mod?: Parameters<typeof mods>[0]['mod'] & { on?: object; id: string };
   /** What is seen on the title, as codes of pieces. */
   front: number[];
+  /** More than one set of pieces: their names, which one is usual, and what to do when one is chosen. Everything is drawn anew after that. */
+  skins?: { label: Record<Lang, string>; names: Record<Lang, string[]>; usual: Record<Lang, number>; pick(i: number): void };
   /** Other sounds than the usual ones, by their name. */
   sounds?: Partial<Record<Heard, Note | Hiss | (Note | Hiss)[]>>;
 }
@@ -45,7 +47,7 @@ const TIME = { think: 0.55, end: 1.3, hold: 0.3, step: 0.09, said: 2.2 };
 const icon = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const SVG = { hint: icon('<path d="M9 18h6M10 21h4M8 14.500a6 6 0 1 1 8 0c-.7.6-1 1.300-1 2.500H9c0-1.200-.3-1.900-1-2.500z"/>'), undo: icon('<path d="M8 5 4 9l4 4M4.500 9H14a5 5 0 0 1 0 10h-4"/>'), put: icon('<path d="m5 12.500 4.500 4.500L19 7.500"/>'), pause: icon('<path d="M8 5v14M16 5v14"/>') };
 const HTML = `<section id="game" hidden><div id="foe" class="plate"></div><canvas id="board"></canvas><div id="own" class="plate"></div><p id="say" role="status"></p><div id="acts"><button id="b-put" hidden>${SVG.put}<span></span><kbd class="gp" data-act="ok"></kbd></button><button id="b-hint">${SVG.hint}<span></span><kbd class="gp" data-act="hint"></kbd></button><button id="b-undo">${SVG.undo}<span></span><kbd class="gp" data-act="undo"></kbd></button><button id="pause">${SVG.pause}<span></span><kbd class="gp" data-act="pause"></kbd></button></div></section>
-<main id="title" class="page"><div id="front" aria-hidden="true"></div><h1 data-w="title"></h1><p class="lead" data-w="lead"></p><div id="heroes"></div><div id="match"><div class="pick" id="levels" role="group"></div><div class="pick" id="firsts" role="group"></div><div class="pick" id="variants" role="group" hidden></div></div><div class="row"><button id="start" class="big" data-first data-t="start"></button><button id="resume" class="big two" data-t="resume" hidden></button></div><div class="row"><button id="read" class="plain" data-t="rules"></button><button id="set" class="plain"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
+<main id="title" class="page"><div id="front" aria-hidden="true"></div><h1 data-w="title"></h1><p class="lead" data-w="lead"></p><div id="heroes"></div><div id="match"><div class="pick" id="levels" role="group"></div><div class="pick" id="firsts" role="group"></div><div class="pick" id="variants" role="group" hidden></div><div class="pick" id="skins" role="group" hidden></div></div><div class="row"><button id="start" class="big" data-first data-t="start"></button><button id="resume" class="big two" data-t="resume" hidden></button></div><div class="row"><button id="read" class="plain" data-t="rules"></button><button id="set" class="plain"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
 <section id="paused" class="page" hidden><h2 data-t="paused"></h2><p class="lead keys"></p><div class="row"><button id="on" class="big" data-first data-t="on"></button></div><div class="row"><button id="p-draw" class="plain" data-t="draw"></button><button id="p-give" class="plain" data-t="give"></button><button id="p-rules" class="plain" data-t="rules"></button><button id="p-set" class="plain"></button><button id="p-home" class="plain" data-t="home"></button></div></section>
 <section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><p class="lead keys"></p><div class="row"><button id="close" class="big" data-first data-t="close"></button></div></section>
 <section id="done" class="page" hidden><div id="sum"><h2 id="result"></h2><p id="why" class="lead"></p></div><div class="row"><button id="again" class="big" data-first data-t="again"></button><button id="see" class="plain" data-t="see"></button><button id="home" class="plain" data-t="home"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
@@ -69,13 +71,15 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   let first = [0, 1, 2].includes(last.first as number) ? (last.first as number) : 0;
   let variant = game.variants?.includes(last.variant as string) ? (last.variant as string) : game.variants?.[0] ?? '';
   let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
+  let skin = o.skins?.names[lang][last.skin as number] ? (last.skin as number) : o.skins?.usual[lang] ?? 0;
+  o.skins?.pick(skin);
   /** Who moved first the last time, for taking turns. */
   let before: Side = last.before === 0 ? 0 : 1;
   interface Saved { s: MatchState; me: Side; level: number; who: [HeroId, HeroId]; secs: number }
   let saved = (last.saved ?? null) as Saved | null;
   // What was kept by an older version, or by somebody else, may be no match at all.
   if (saved) try { if (Match.from(game, saved.s).end || saved.who.some((h) => !CAST.includes(h))) saved = null; } catch { saved = null; }
-  const save = () => keep(game.id, { lang, level, first, variant, hero, before, saved });
+  const save = () => keep(game.id, { lang, level, first, variant, skin, hero, before, saved });
 
   // ---- the match ----
   let match: Match<P> | null = null, me: Side = 0, who: [HeroId, HeroId] = ['badger', 'fox'], secs = 0;
@@ -428,7 +432,9 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   $('firsts').hidden = !!party;
   if (game.variants && W.variants) { $('variants').hidden = false; choice('variants', W.variant ?? '', game.variants.map((v) => W.variants![v]), game.variants.indexOf(variant), (i) => { variant = game.variants![i]; }); }
   $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'), i = new Image(), n = HERO_WORDS[lang][h][0]; i.src = FACES[h][0]; i.alt = ''; i.draggable = false; b.append(i); b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
-  $('front').replaceChildren(...o.front.map((c) => view.icon(c, 84)));
+  const front = () => $('front').replaceChildren(...o.front.map((c) => view.icon(c, 84)));
+  front();
+  if (o.skins) { const { label, names, pick } = o.skins; $('skins').hidden = false; choice('skins', label[lang], names[lang], skin, (i) => { skin = i; pick(i); view.fit(); front(); }); }
   $('list').replaceChildren(...W.rules.map((r) => { const a = el('article'); a.append(el('h3', '', r.head), el('p', '', r.text)); return a; }));
   const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
   $('lang').hidden = !!page.dataset.hall || !!door;
@@ -453,7 +459,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   shell.show('title');
   device();
   ruled(o.mod, Match, boardRules(game));
-  mods({ id: game.id, samples: o.samples, mod: o.mod, party, loop, sound, keys: [game.id], put: beside('#start'), set: () => ({ [game.id]: { lang, level, first, variant, hero } }) });
+  mods({ id: game.id, samples: o.samples, mod: o.mod, party, loop, sound, keys: [game.id], put: beside('#start'), set: () => ({ [game.id]: { lang, level, first, variant, skin, hero } }) });
   loop.start();
   // For the tests and the film.
   Object.assign(window, { [game.id]: {

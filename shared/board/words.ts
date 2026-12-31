@@ -37,7 +37,7 @@ const en: Words = {
   you: 'You', guest: 'Opponent', turn: 'Your turn', turnOf: (n) => `${n} to move`, thinks: (n) => `${n} is thinking`, waits: (n) => `Waiting for ${n}`, asks: 'Waiting for an answer',
   check: 'Check!', cannot: 'You can’t move there', which: 'Turn into which piece?', tap: 'Tap again to place it',
   askBack: (n) => `${n} would like to take a move back`, askDraw: (n) => `${n} offers a draw`, yes: 'Agree', no: 'Decline', refused: 'They said no', took: 'One move taken back',
-  won: 'You win!', lost: (n) => `${n} wins`, even: 'Draw', sideWon: (s) => `${s} wins`, gave: 'Your opponent resigned', gaveMe: 'You resigned', gaveSide: 'One side resigned', agreed: 'Draw by agreement', moves: (n) => `${n} moves in all`,
+  won: 'You win!', lost: (n) => `${n} wins`, even: 'Draw', sideWon: (s) => `${s} wins`, gave: 'Your opponent resigned', gaveMe: 'You resigned', gaveSide: 'One side resigned', agreed: 'Draw by agreement', moves: (n) => `${n} move${n === 1 ? '' : 's'} in all`,
   keys: '{up}{left}{down}{right} move, {ok} choose and place, {hint} hint, {undo} undo, {pause} pause', touch: 'Tap a piece, then where it should go, or drag it there.', touchPut: 'Tap to see the spot, tap again to place it.',
 };
 const fr: Words = {
@@ -47,7 +47,7 @@ const fr: Words = {
   you: 'Vous', guest: 'Adversaire', turn: 'À vous', turnOf: (n) => `Au tour de : ${n}`, thinks: (n) => `${n} réfléchit`, waits: (n) => `En attente de ${n}`, asks: 'En attente d’une réponse',
   check: 'Échec !', cannot: 'Coup impossible ici', which: 'En quelle pièce ?', tap: 'Touchez encore pour poser',
   askBack: (n) => `${n} voudrait reprendre un coup`, askDraw: (n) => `${n} propose la nulle`, yes: 'Accepter', no: 'Refuser', refused: 'Refusé', took: 'Un coup repris',
-  won: 'Gagné !', lost: (n) => `${n} gagne`, even: 'Partie nulle', sideWon: (s) => `Victoire : ${s}`, gave: 'Votre adversaire abandonne', gaveMe: 'Vous avez abandonné', gaveSide: 'Abandon', agreed: 'Nulle par accord', moves: (n) => `${n} coups en tout`,
+  won: 'Gagné !', lost: (n) => `${n} gagne`, even: 'Partie nulle', sideWon: (s) => `Victoire : ${s}`, gave: 'Votre adversaire abandonne', gaveMe: 'Vous avez abandonné', gaveSide: 'Abandon', agreed: 'Nulle par accord', moves: (n) => `${n} coup${n < 2 ? '' : 's'} en tout`,
   keys: '{up}{left}{down}{right} déplacer, {ok} choisir et jouer, {hint} aide, {undo} annuler, {pause} pause', touch: 'Touchez une pièce, puis sa destination, ou faites-la glisser.', touchPut: 'Touchez pour voir la place, touchez encore pour poser.',
 };
 const de: Words = {
@@ -57,7 +57,7 @@ const de: Words = {
   you: 'Du', guest: 'Gegner', turn: 'Du bist dran', turnOf: (n) => `Am Zug: ${n}`, thinks: (n) => `${n} überlegt`, waits: (n) => `Warten auf ${n}`, asks: 'Warten auf Antwort',
   check: 'Schach!', cannot: 'Dorthin geht es nicht', which: 'In welche Figur?', tap: 'Zum Setzen noch einmal tippen',
   askBack: (n) => `${n} möchte einen Zug zurücknehmen`, askDraw: (n) => `${n} bietet Remis an`, yes: 'Annehmen', no: 'Ablehnen', refused: 'Abgelehnt', took: 'Ein Zug zurückgenommen',
-  won: 'Gewonnen!', lost: (n) => `${n} gewinnt`, even: 'Remis', sideWon: (s) => `${s} gewinnt`, gave: 'Dein Gegner gibt auf', gaveMe: 'Du hast aufgegeben', gaveSide: 'Eine Seite gibt auf', agreed: 'Remis durch Einigung', moves: (n) => `${n} Züge insgesamt`,
+  won: 'Gewonnen!', lost: (n) => `${n} gewinnt`, even: 'Remis', sideWon: (s) => `${s} gewinnt`, gave: 'Dein Gegner gibt auf', gaveMe: 'Du hast aufgegeben', gaveSide: 'Eine Seite gibt auf', agreed: 'Remis durch Einigung', moves: (n) => `${n} ${n === 1 ? 'Zug' : 'Züge'} insgesamt`,
   keys: '{up}{left}{down}{right} bewegen, {ok} wählen und ziehen, {hint} Tipp, {undo} zurück, {pause} Pause', touch: 'Tippe eine Figur an und dann das Ziel, oder zieh sie dorthin.', touchPut: 'Tippen zeigt die Stelle, noch einmal tippen setzt.',
 };
 const pt: Words = {
@@ -67,7 +67,7 @@ const pt: Words = {
   you: 'Você', guest: 'Adversário', turn: 'Sua vez', turnOf: (n) => `Vez de: ${n}`, thinks: (n) => `${n} está pensando`, waits: (n) => `Esperando ${n}`, asks: 'Esperando a resposta',
   check: 'Xeque!', cannot: 'Não dá para ir aí', which: 'Virar qual peça?', tap: 'Toque de novo para colocar',
   askBack: (n) => `${n} quer voltar uma jogada`, askDraw: (n) => `${n} propõe empate`, yes: 'Aceitar', no: 'Recusar', refused: 'Recusado', took: 'Uma jogada desfeita',
-  won: 'Você venceu!', lost: (n) => `${n} venceu`, even: 'Empate', sideWon: (s) => `Vitória: ${s}`, gave: 'O adversário desistiu', gaveMe: 'Você desistiu', gaveSide: 'Um lado desistiu', agreed: 'Empate por acordo', moves: (n) => `${n} jogadas ao todo`,
+  won: 'Você venceu!', lost: (n) => `${n} venceu`, even: 'Empate', sideWon: (s) => `Vitória: ${s}`, gave: 'O adversário desistiu', gaveMe: 'Você desistiu', gaveSide: 'Um lado desistiu', agreed: 'Empate por acordo', moves: (n) => `${n} jogada${n < 2 ? '' : 's'} ao todo`,
   keys: '{up}{left}{down}{right} mover, {ok} escolher e jogar, {hint} dica, {undo} desfazer, {pause} pausar', touch: 'Toque numa peça e depois no destino, ou arraste até lá.', touchPut: 'Toque para ver o lugar, toque de novo para colocar.',
 };
 export const WORDS: Record<Lang, Words> = { zh, en, fr, de, pt };

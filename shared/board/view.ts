@@ -10,6 +10,8 @@ export interface Look {
   board(g: CanvasRenderingContext2D, u: number, flip: boolean): void;
   /** One piece with its middle at 0, 0. Not higher or wider than 1.3 cells. */
   piece(g: CanvasRenderingContext2D, code: number, u: number): void;
+  /** Shows what won, such as a line through five in a row: the middles of `Position.row()`, and `t` goes from 0 to 1. Without it each gets a ring. */
+  row?(g: CanvasRenderingContext2D, spots: [number, number][], u: number, t: number): void;
   /** Colours of the marks. */
   last: string; may: string; pick: string; cursor: string; danger: string;
   /** How much of a cell a piece covers, 0.9 unless said. */
@@ -20,6 +22,8 @@ export interface Marks { last: number[]; may: number[]; pick: number; /** Shown 
 interface Slide { from: number; to: number; code: number }
 /** Seconds that a piece is on its way. */
 const WAY = 0.24;
+/** And that it takes to show what won. */
+const ROW = 0.6;
 
 export class BoardView {
   /** How wide a cell is and where the first one begins, in CSS pixels of the canvas. */
@@ -32,6 +36,8 @@ export class BoardView {
   private slides: Slide[] = [];
   private gone: { cell: number; code: number }[] = [];
   private t = 1;
+  /** How far what won is shown. */
+  private won = 0;
   private back: HTMLCanvasElement | null = null;
   private pieces = new Map<number, HTMLCanvasElement>();
   private d = 1;
@@ -83,7 +89,12 @@ export class BoardView {
     this.draw();
   }
   get moving(): boolean { return this.t < 1; }
-  tick(dt: number): void { if (this.t >= 1) return; this.t = Math.min(1, this.t + dt / WAY); this.draw(); }
+  tick(dt: number): void {
+    if (this.t < 1) this.t = Math.min(1, this.t + dt / WAY);
+    else if (!this.marks.row.length) { this.won = 0; return; }
+    else if (this.won < 1) this.won = this.quiet.matches ? 1 : Math.min(1, this.won + dt / ROW); else return;
+    this.draw();
+  }
 
   private sprite(code: number): HTMLCanvasElement {
     let c = this.pieces.get(code);
@@ -135,7 +146,8 @@ export class BoardView {
       put(code, x, y - (marks.pick === c ? u * 0.07 : 0), marks.pick === c ? 1.08 : 1);
     }
     for (const c of marks.barred) { const [x, y] = this.spot(c), r = u * 0.17; g.strokeStyle = look.danger; g.lineWidth = Math.max(2, u * 0.07); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
-    if (!moving) for (const c of marks.row) { const [x, y] = this.spot(c); g.strokeStyle = look.pick; g.lineWidth = Math.max(3, u * 0.1); g.beginPath(); g.arc(x, y, u * size * 0.54, 0, 7); g.stroke(); }
+    if (!moving && marks.row.length && look.row) { g.save(); look.row(g, marks.row.map((c) => this.spot(c)), u, this.won); g.restore(); }
+    else if (!moving) for (const c of marks.row) { const [x, y] = this.spot(c); g.strokeStyle = look.pick; g.lineWidth = Math.max(3, u * 0.1); g.beginPath(); g.arc(x, y, u * size * 0.54, 0, 7); g.stroke(); }
     if (marks.pick >= 0) { const [x, y] = this.spot(marks.pick); g.strokeStyle = look.pick; g.lineWidth = Math.max(2.5, u * 0.07); g.beginPath(); g.arc(x, y - u * 0.07, u * size * 0.55, 0, 7); g.stroke(); }
     if (marks.ghost) { const [x, y] = this.spot(marks.ghost.cell); put(marks.ghost.code, x, y, 1, 0.55); }
     for (const c of marks.may) {

@@ -61,7 +61,7 @@ h2{font-size:clamp(30px,7vmin,52px);line-height:1.1;font-weight:900}
 /* A phone on its side. */
 @media(orientation:landscape) and (max-height:500px){
 #game{padding:calc(5px + var(--t)) calc(8px + var(--r)) calc(5px + var(--b)) calc(8px + var(--l));gap:5px 8px;grid-template-columns:minmax(118px,1fr) minmax(0,calc(100vh*var(--wide,1))) minmax(92px,1fr)}
-.plate{min-height:0;padding:5px 8px;gap:7px;border-radius:10px}.plate img{width:32px;height:37px}.plate b{font-size:14px}.side{font-size:12px}.got canvas{width:15px!important;height:15px!important}
+.plate{min-height:50px;padding:6px 8px;gap:7px;border-radius:10px}.plate div{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}.plate img{width:32px;height:37px}.plate b{font-size:14px}.side{font-size:12px}.got canvas{width:15px!important;height:15px!important}
 #say{font-size:15px}#acts{gap:6px;width:min(100%,130px)}#acts button{min-height:44px;font-size:14px;padding:0 9px;gap:7px}#acts svg{width:19px;height:19px}
 .page{gap:10px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#front{display:none}h1{font-size:32px}h2{font-size:26px}.lead{font-size:15px}.keys{font-size:13px}.big{min-height:46px;font-size:18px}#heroes img{width:28px;height:33px}#sum{gap:4px}#list{gap:8px 24px;font-size:14px}
 }

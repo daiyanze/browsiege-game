@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "cannons",
+  "version": "1.0.0",
+  "name": { "zh": "大炮日", "en": "Cannon day", "fr": "Jour des canons", "de": "Kanonentag", "pt": "Dia dos canhões" },
+  "about": { "zh": "两匹马换成两门炮，一共四门；兵卒可以后退", "en": "Both horses are cannons too, four in all, and soldiers may step back", "fr": "Les deux chevaux deviennent des canons, quatre en tout, et les soldats peuvent reculer", "de": "Auch beide Pferde sind Kanonen, vier insgesamt, und Soldaten dürfen zurück", "pt": "Os dois cavalos também viram canhões, quatro ao todo, e os soldados podem recuar" },
+  "house": {
+    "setup": ["rcbakabcr", ".........", ".c.....c.", "p.p.p.p.p", ".........", ".........", "P.P.P.P.P", ".C.....C.", ".........", "RCBAKABCR"],
+    "retreat": true
+  }
+}
