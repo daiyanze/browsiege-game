@@ -1,9 +1,10 @@
 # 手机 App（小样）
 
-iOS 和安卓共用的外壳（Capacitor 9）。打开就是游戏大厅（`lobby/`），里面是官网上的 16 款游戏，名单、颜色、文字在 `games.json`。全部打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里。网页包和电脑程序的首页不是大厅，是 `web/index.html` 的列表（`src/shell.ts`、`src/home.ts`，`bun build.mjs --site`）。
+iOS 和安卓共用的外壳（Capacitor 9）。打开就是游戏大厅（`lobby/`），里面是全部 29 款游戏（不含要靠浏览器插件的开放世界），名单、颜色、文字在 `games.json`。全部打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里。网页包和电脑程序的首页不是大厅，是 `web/index.html` 的列表（`src/shell.ts`、`src/home.ts`，`bun build.mjs --site`）。
 
-- `bun build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：在 `games.json` 加一条，在 `lobby/src/hall/bays-app.json` 给它一块地，它在大厅里要有的东西见 `lobby/README.md`。`way` 写 `landscape` 或 `portrait` 就锁住方向。App 里没有的游戏，名字、图、代码都不会打进包，`bun app/test/home.mjs files` 会查。
+- `bun build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：名字、颜色、介绍写在 `games.json`（网页包和电脑程序的首页列表也用它，`cast` 是那里的三张图），顺序、分类和在大厅里要有的东西见 `lobby/README.md`。`way` 写 `landscape` 或 `portrait` 就锁住方向。`lobby/games.json` 里有、这里没有的游戏，场地对不上，打包会报错。开放世界的图和代码不会打进包，`bun app/test/home.mjs files` 会查。
 - `src/hall.ts`：App 唯一的一页，由它启动大厅，一直开着，游戏在框里开。App 的事都在这里：震动、返回键（游戏中先暂停，再按回大厅，再按回标题，再按离开；不能暂停的先提醒一次）、切到后台暂停、按 `games.json` 锁横竖屏、存档、更新。刘海的边距也由它留给框。怎么暂停一款游戏在 `lobby/src/inside.ts`。
+- 屏幕边缘（`MainActivity.java` 和 `tools/web.mjs`）：系统栏藏起来，从边缘滑出来后几秒自己收回，不然会一直占着上下两条；网页里的字不跟系统的字体大小变，不然排好的一屏放不下；框已经避开刘海，新的 WebView 却还会把刘海告诉框里的页面，所以打包时把游戏里的 `safe-area-inset` 都换成 0，免得避开两次。
 - `src/lan.ts`、安卓的 `Lan.java`、iOS 的 `Lan.swift`：网页做不到的局域网连线，由 `hall.ts` 放到 `window.lobbyWires`，大厅见到它才显示“多人”。要靠新安装包，热更新送不到。做法见根目录 README“多人联机”。
 - `src/frame.ts`：框里每款游戏的第一个脚本，把震动和手柄接到外面那一页。
 - `src/saves.ts`：存档仍写 localStorage，同时抄一份到系统存储，网页存储被系统清掉时启动时补回来。
@@ -26,7 +27,7 @@ iOS 和安卓共用的外壳（Capacitor 9）。打开就是游戏大厅（`lobb
 
 ## 构建和测试
 
-`bun app/test/home.mjs`（先 `bun build.mjs --app`）在手机尺寸的浏览器里查：包里没有别的游戏，五种语言的标题放得下，触屏、手柄、键盘都能进大厅开游戏，画不了 3D 时有列表，旧版的语言和成绩还在，每款能开、按返回先暂停再离开。可以分开同时跑：`files`、`title`、`hands`、`games 0 8`、`games 8 16`。改了 `app/` 或加了游戏先跑它，再上模拟器。
+`bun app/test/home.mjs`（先 `bun build.mjs --app`）在手机尺寸的浏览器里查：包里没有别的游戏，五种语言的标题放得下，触屏、手柄、键盘都能进大厅开游戏，画不了 3D 时有列表，旧版的语言和成绩还在，每款能开、按返回先暂停再离开。可以分开同时跑：`files`、`title`、`hands`、`games 0 10`、`games 10 20`、`games 20 29`。改了 `app/` 或加了游戏先跑它，再上模拟器。
 
 模拟器用 `-gpu lavapipe` 画图，不用默认的 `swiftshader_indirect`：后者在台球开局时 8 次有 5 次自己崩溃（SIGSEGV），同一个包换 lavapipe 和 swangle_indirect 各 8 次都正常。它慢一半，所以测试的帧数更低。测试失败时 `test/android.sh` 会打印内存和崩溃记录。
 

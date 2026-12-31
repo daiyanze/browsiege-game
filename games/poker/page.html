@@ -167,6 +167,10 @@ html:lang(de) #four button,html:lang(fr) #four button,html:lang(pt) #four button
 @media(orientation:landscape) and (max-height:340px){#title .lead{display:none}#four button{min-height:44px}#b-go{height:95px}#acts{gap:5px;padding-top:4px;padding-bottom:calc(5px + var(--b))}#size,#four{gap:4px 6px}}
 @media(max-width:700px) and (max-height:600px){#middle:has(#say.win) #pot{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Phones on their side: all there is to choose is on one screen. */
+@media(orientation:landscape) and (max-height:500px){
+#look{gap:7px;padding-top:calc(8px + var(--t))}#look h2{font-size:22px}#look #sample{height:clamp(40px,16vh,80px);width:min(300px,100%)}#look #kinds{gap:6px 14px}#look #kinds .plain{min-height:44px;padding:0 10px}#look>.row{padding:5px 0 calc(8px + var(--b))}
+}
 </style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:700px)"></style>
 <style>

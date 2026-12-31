@@ -1,4 +1,4 @@
-// The page around Patch Day: the map, the battle, the town, and the three ways to play: fingers, keys and a gamepad.
+// The page around Load More: the map, the battle, the town, and the three ways to play: fingers, keys and a gamepad.
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress, picture } from '../../../shared/engine';
 import { FOE, ME, cityPic, drawUnit, extPic, heroUrl, resPic, tight } from './art';

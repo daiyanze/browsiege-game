@@ -23,7 +23,12 @@ export async function makeApp({ level, make, web }) {
   await build({ ...common, entryPoints: ['app/src/hall.ts', ...(app.test ? ['app/test/selftest.ts'] : [])], outdir: out, entryNames: '[name]', define });
   await build({ ...common, entryPoints: ['app/src/frame.ts'], outdir: `${out}/games` });
   if (app.test) writeFileSync(`${out}/games/frame.js`, `addEventListener('error', (e) => top.dispatchEvent(new ErrorEvent('error', { message: location.pathname + ' ' + e.message })));\n${readFileSync(`${out}/games/frame.js`, 'utf8')}`);
-  // The frame keeps clear of the notch, as a game in it cannot know of one.
+  // The frame keeps clear of the notch and of the system's bars. Newer web views tell a page in a frame of them all the
+  // same, and then it would keep clear of them a second time, so the games in the app are told that there are none.
+  for (const f of readdirSync(`${out}/games`, { recursive: true }).map(String).filter((f) => /\.(html|js)$/.test(f))) {
+    const text = readFileSync(`${out}/games/${f}`, 'utf8'), clear = text.replace(/env\(safe-area-inset-\w+(,\s*\w+)?\)/g, '0px');
+    if (clear !== text) writeFileSync(`${out}/games/${f}`, clear);
+  }
   change(`${out}/index.html`, ['<script src="lobby.js"></script>', `${app.test ? '<script src="selftest.js"></script>\n' : ''}<script src="hall.js"></script>`],
     ['content="width=device-width,initial-scale=1,viewport-fit=cover"', 'content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"'],
     ['</style>', `#stage{background:#000}iframe{left:var(--l);top:var(--t);width:calc(100% - var(--l) - var(--r));height:calc(100% - var(--t) - var(--b))}
@@ -45,10 +50,12 @@ export async function makeSite({ level, make }) {
     if (!make[id]) throw new Error(`app/games.json: nobody makes ${id}`);
     await make[id]();
     cpSync(`dist/${id}/${id}.js`, `${out}/${id}.js`);
+    if (existsSync(`dist/${id}/heroes`)) cpSync(`dist/${id}/heroes`, `${out}/heroes`, { recursive: true });
   }
   await build({ ...common, entryPoints: ['games/city/src/web.ts'], outfile: `${out}/game.js` });
   for (const d of ['noto.woff2', 'play']) cpSync(`games/city/web/${d}`, `${out}/${d}`, { recursive: true });
   cpSync('app/web/fonts', `${out}/fonts`, { recursive: true });
+  cpSync('lobby/fonts/smiley.woff2', `${out}/fonts/smiley.woff2`);
   await build({ ...common, entryPoints: ['app/src/shell.ts', 'app/src/home.ts', 'app/src/pads.ts', 'app/src/desk.ts'], outdir: out, define: { APP: JSON.stringify({ version }) } });
 
   // The name of the page is the key of its results, so it is the same in every language.

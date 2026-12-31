@@ -1,4 +1,4 @@
-// What Patch Day sounds like.
+// What Load More sounds like.
 import { Synth, type Hiss, type Note } from '../../../shared/engine';
 
 const NOTES = {

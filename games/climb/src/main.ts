@@ -59,11 +59,14 @@ const pad = new Pad<Act>({ south: 'jump', r1: 'jump', left: 'left', right: 'righ
   if (pad.active) { sound.wake(); if (touch) setTouch(false); }
   document.body.classList.toggle('gamepad', pad.active);
   pad.caps();
+  skipName();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing'); });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' || $(mode).inert ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); else document.body.classList.remove('choosing'); });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
+/** With a gamepad it says which button: none of those one plays with, because whoever comes up is still pressing jump. */
+function skipName(): void { $('skip').textContent = pad.active ? `${pad.cap('north')} ${T.skip}` : T.skip; }
 function fit(): void { stage.phone = touch; stage.fit(); }
 // On the body and not on the window: an iPhone sends no touches into a frame in which only the window listens.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
@@ -180,7 +183,9 @@ function finish(): void {
   // The list may be longer than a phone: the player's own line in the middle of it.
   const [box, own] = [$('list'), $('list').querySelector<HTMLElement>('.mine')!];
   box.scrollTop = own.offsetTop - box.offsetTop - box.clientHeight / 2 + own.offsetHeight / 2;
-  $('again').focus({ preventScroll: true });
+  // Whoever was still jumping as it ended must not begin the next race with that.
+  $('done').inert = true;
+  setTimeout(() => { $('done').inert = false; if (mode === 'done') $('again').focus({ preventScroll: true }); }, 700);
 }
 
 // ---- what happened, for the ears and in words ------------------------------------------------------------
@@ -252,7 +257,7 @@ function hud(dt: number): void {
 function frame(dt: number): void {
   pad.read();
   if (pad.active && pad.pressed('menu')) { if (mode === 'play') return pause(); if (mode === 'pause') return go(); }
-  if (pad.active && mode === 'play' && !$('skip').hidden && pad.pressed(pad.yes)) sim.stop();
+  if (pad.active && mode === 'play' && !$('skip').hidden && pad.pressed('north')) sim.stop();
   menu.read(dt);
   // With friends the race goes on while one looks at the pause page.
   if (mode !== 'play' && !(mode === 'pause' && live && !party!.alone)) return;

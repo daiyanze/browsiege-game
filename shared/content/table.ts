@@ -49,6 +49,26 @@ function outline(a: number, b: number, r: number, inset: number): P[] {
 }
 const trace = (x: CanvasRenderingContext2D, pts: P[]) => { pts.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); };
 export const sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return [c, c.getContext('2d')!]; };
+/** A canvas that lies over all of `root`, wiped and ready to be drawn on. With `only`, nothing outside of these boxes is wiped or drawn: a phone has no time to paint the whole table again for every step of one arm. */
+export function opened(c: HTMLCanvasElement, root: HTMLElement, only?: Box[]): CanvasRenderingContext2D {
+  const d = picture.scale(), w = Math.round(root.clientWidth * d), h = Math.round(root.clientHeight * d), x = c.getContext('2d')!;
+  // Takes away what the last one was held to.
+  x.restore();
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.save();
+  if (only) {
+    x.beginPath();
+    // Whole dots, or the edges would show.
+    for (const b of only) { const l = Math.floor(b.x * d), t = Math.floor(b.y * d); x.rect(l, t, Math.ceil((b.x + b.w) * d) - l, Math.ceil((b.y + b.h) * d) - t); }
+    x.clip();
+  }
+  x.clearRect(0, 0, w, h);
+  x.setTransform(d, 0, 0, d, 0, 0); x.imageSmoothingEnabled = false;
+  return x;
+}
+/** The smallest box around these points, and so much more on every side. */
+export function around(more: number, ...ps: P[]): Box { const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y), x = Math.min(...xs) - more, y = Math.min(...ys) - more; return { x, y, w: Math.max(...xs) + more - x, h: Math.max(...ys) + more - y }; }
 const lines = new Map<string, HTMLCanvasElement>();
 /** Woven threads and a little dust, the same for every colour. */
 function weave(): HTMLCanvasElement {

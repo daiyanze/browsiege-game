@@ -1,4 +1,4 @@
-// Pictures of Patch Day. The land, the houses and what lies about are drawn here, one dot being a third of a page pixel's square;
+// Pictures of Load More. The land, the houses and what lies about are drawn here, one dot being a third of a page pixel's square;
 // the troops are the popups that all our games share, and the heroes come as files.
 import HEROES_PNG from 'virtual:patch-heroes';
 import { PORTRAITS, type SpecialFoe } from '../../../shared/content/bigfoes';

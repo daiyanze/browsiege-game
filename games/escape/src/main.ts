@@ -34,7 +34,7 @@ const still = () => mode === 'pause' && !(live && !party!.alone);
 let pulse = 0;
 let endIn = 0;
 /** Where the player turned, and whether the crash did it. */
-let turnedAt: [number, boolean] | null = null;
+let turnedAt: [number, 'crash' | 'pit' | ''] | null = null;
 let muted = false;
 /** Whom the player has chosen, also the next time. */
 let hero: HeroId = 'badger';
@@ -137,6 +137,8 @@ const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!t
 let using = false;
 /** Whether they have been told how to jump, or have found out. */
 let jumps = false;
+/** Whether this player has been warned of holes. */
+let warned = false;
 /** Seconds of walking against a step. */
 let against = 0;
 $('use').addEventListener('touchstart', (e) => { e.preventDefault(); sound.wake(); using = true; }, { passive: false });
@@ -301,10 +303,10 @@ function hear(events: GameEvent[]): void {
       sound.play('turned', Math.max(0.35, near(p.x, p.y)));
       const name = art.called(p.id);
       if (e.how === 'first') { feed(T.fed.first, [name, 'z']); banner(T.first(name), T.firstSub, 'bad'); }
-      else if (e.how === 'crash') feed(T.fed.crash, [name, 'z']);
+      else if (e.how === 'crash' || e.how === 'pit') feed(T.fed[e.how], [name, 'z']);
       else feed(T.fed.bite, [e.by < 0 ? T.popup : art.called(e.by), 'z'], [name, 'h']);
       if (p.id === who) {
-        turnedAt = [s.stage + 1, e.how === 'crash'];
+        turnedAt = [s.stage + 1, e.how === 'crash' || e.how === 'pit' ? e.how : ''];
         banner(T.youTurned, pad.active ? pad.fill(T.padTurned) : touch ? T.youTurnedTouch : T.youTurnedKeys, 'bad', 4);
         navigator.vibrate?.(200);
       }
@@ -345,7 +347,10 @@ function hud(): void {
   if (share >= 0) { $('fill').style.width = `${share * 100}%`; text('pct', s.phase === 'board' ? '' : `${Math.floor(share * 100)}%`); }
   $('gun').hidden = $('mine').hidden = !me.human;
   text('mine', `${T.heroes[me.hero][0]}  ${T.heroes[me.hero][1]}`);
-  if (!jumps && !touch && !wait && sim.ahead(me, input.mx, input.my)) { jumps = true; banner(pad.active ? pad.fill(T.padJump) : T.jumpTip, T.jumpSub, 'good', 3); }
+  const leg = me.human && !wait && !(jumps && warned) ? sim.ahead(me, input.mx, input.my) : '';
+  const press = pad.active ? pad.fill(T.padJump) : T.jumpTip;
+  if (leg === 'gap' && !warned) { warned = jumps = true; if (touch && !pad.active) banner(T.gapSub, '', 'bad', 3); else banner(press, T.gapSub, 'bad', 3); }
+  else if (leg === 'up' && !jumps && !touch) { jumps = true; banner(press, T.jumpSub, 'good', 3); }
   if (me.human) text('gun', me.reload ? `${T.guns[me.gun]} ${T.reloading}` : GUNS[me.gun].mag ? `${T.guns[me.gun]} ${me.ammo} / ${GUNS[me.gun].mag}` : T.guns[me.gun]);
   const item = me.human ? me.item || '' : 'leap';
   if (item !== drawnItem) {

@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
-import { uprightWrong } from '../../test/upright.mjs';
+import { steadyWrong, uprightWrong } from '../../test/upright.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -221,6 +221,7 @@ if (pages.length) {
               return [...new Set(out)];
             })).map((x) => `${name} ${what}: ${x}`));
             if (['pass', 'got', 'play', 'full'].includes(what)) bad.push(...(await uprightWrong(page, 'hearts')).map((x) => `${name} ${what}: ${x}`));
+            if (name === 'tiny' && what === 'play') bad.push(...await steadyWrong(page, 'hearts', lang));
             if (process.env.SHOTS || name === 'tiny') await page.screenshot({ path: `dist/out/hearts-${lang}-${name}-${what}.png` });
           };
           await page.reload(); await look('title');

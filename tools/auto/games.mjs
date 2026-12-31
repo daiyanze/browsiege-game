@@ -497,7 +497,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'patch', name: '补丁日', coins: 'level 1',
+    id: 'patch', name: '加载更多', coins: 'level 1',
     jobs: (long) => [
       ...[0, 1, 2].map((l) => ({ key: `level ${l}`, script: 'games/patch/tools/balance', n: long ? 160 : 48, lot: 8, args: (n) => [n, l] })),
       { key: 'turns', script: 'games/patch/tools/balance', n: long ? 320 : 64, lot: 16, args: (n) => [n, 1, 'turns'] },

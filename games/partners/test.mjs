@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
-import { uprightWrong } from '../../test/upright.mjs';
+import { steadyWrong, uprightWrong } from '../../test/upright.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -268,7 +268,7 @@ if (part('page')) {
     await page.screenshot({ path: `dist/out/partners-${lang}-rules.png` });
     await page.click('#close');
     await page.click('#start');
-    await page.evaluate(() => { partners.set(partners.game, ['badger', 'flamingo', 'capybara', 'chameleon']); }); const tight = await uprightWrong(page, 'partners'); await page.screenshot({ path: `dist/out/partners-${lang}-upright.png` });
+    await page.evaluate(() => { partners.set(partners.game, ['badger', 'flamingo', 'capybara', 'chameleon']); }); const tight = [...await uprightWrong(page, 'partners'), ...await steadyWrong(page, 'partners', lang)]; await page.screenshot({ path: `dist/out/partners-${lang}-upright.png` });
     await page.evaluate(() => { const g = partners.Game.of([[0], [21, 22, 23, 5, 9], [16, 18], [41, 45, 46]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [0] }); while (!g.s.end) { const c = g.s.top ? null : g.s.hands[g.s.ask][0]; g.act(g.s.ask, c === null || g.s.phase !== 'play' ? { do: 'no' } : { do: 'play', cards: [c] }); } partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); });
     await page.waitForSelector('#done:not([hidden])');
     over ||= await wide();
