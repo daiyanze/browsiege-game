@@ -1,3 +1,4 @@
+import OWN from './layout.json';
 // Where everything in the hall is, and how one walks there. One unit is about half as high as an animal is tall.
 // x goes right, z towards the camera. Nothing in here draws, so that friends in the same room can use it later.
 // The middle is for sitting, drinking and changing money, along a wide promenade from the door to the fountain. The games
@@ -7,29 +8,46 @@
  * `null`; with none left, add a row to both wings, and the house grows by that much.
  */
 export const WINGS: { west: (string | null)[][]; east: (string | null)[][] } = {
-  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', 'history'], ['patch', null]],
+  west: [['siege', 'escape'], ['tide', 'combo'], ['closeall', 'run'], ['climb', 'history'], ['patch', 'slide']],
   east: [['fighter', 'brawl'], ['bubbles', 'legion'], ['unpack', 'busyline'], ['hoops', 'football'], ['plug', 'blockade']],
 };
 /** Along the terrace from left to right, for what is played at a table. The wheel is in the middle. */
 export const NORTH: (string | null)[] = ['hearts', 'maximize', 'partners', 'poker', 'wheel', 'pool', 'patience', 'blackjack', 'admin'];
 const ROW = 22, PITCH = 11.5;
-export const W = 84, D = ROW + (WINGS.west.length - 1) * PITCH + 13.5;
-/** The middle of the house, and where the wings end. */
-export const MID = W / 2, WEST = 22.5, EAST = W - WEST;
+/** How large the house is: all of it, how deep the terrace is, where the middle of the promenade runs and where the wings end. */
+export interface House { w: number; d: number; terrace: number; mid: number; west: number; east: number }
+export const BASE: House = { w: 84, d: ROW + (WINGS.west.length - 1) * PITCH + 13.5, terrace: 13, mid: 42, west: 22.5, east: 61.5 };
+// These change only when the house does, in `arrange`.
+export let W = BASE.w, D = BASE.d, TERRACE = BASE.terrace;
+/** The middle of the promenade, and where the wings end. */
+export let MID = BASE.mid, WEST = BASE.west, EAST = BASE.east;
 /** The terrace is this much higher. */
 export const UP = 1.2;
-export const TERRACE = 13;
-export const STAIRS = [{ x: MID - 5, w: 10 }, { x: WEST, w: 3.4 }, { x: EAST - 3.4, w: 3.4 }].map((s) => ({ ...s, z: TERRACE, d: 2.6 }));
+export const STAIRS: { x: number; w: number; z: number; d: number }[] = [];
 export const ATRIUM = { x: MID, z: 27, r: 6 };
-
 /** How far down the promenade the three pairs of places stand. They keep an even distance, however long the house is. */
-export const AISLE = [0, 1, 2].map((i) => Math.round((27 + (i * (D - 28)) / 3) * 2) / 2);
+export const AISLE: number[] = [];
+/** Where one comes in. */
+export const DOOR = { x: 0, z: 0 };
+function house(h: House): void {
+  W = h.w; D = h.d; TERRACE = h.terrace; MID = h.mid; WEST = h.west; EAST = h.east;
+  STAIRS.splice(0, 3, ...[{ x: MID - 5, w: 10 }, { x: WEST, w: 3.4 }, { x: EAST - 3.4, w: 3.4 }].map((s) => ({ ...s, z: TERRACE, d: 2.6 })));
+  AISLE.splice(0, 3, ...[0, 1, 2].map((i) => Math.round((TERRACE + 14 + (i * (D - TERRACE - 15)) / 3) * 2) / 2));
+  DOOR.x = MID; DOOR.z = D - 2.2;
+}
+house(BASE);
 
 export interface Rect { x: number; z: number; w: number; d: number }
-/** A place to go to. `x` and `z` are the middle of its rug. One stands at its near side. */
-export interface Place extends Rect { id: string; /** Where one stands when one is sent there. */ at: [x: number, z: number] }
-const place = (id: string, x: number, z: number, w = 7.4, d = 6.4): Place => ({ id, x, z, w, d, at: [x, z + d / 2 - 0.5] });
-/** All bays, also those without a game. */
+/** Quarter turns: 0 looks to the camera, 1 to the right, 2 away from it, 3 to the left. */
+export type Turn = 0 | 1 | 2 | 3;
+/** A place to go to. `x` and `z` are the middle of its rug. One stands at the side it looks to. */
+export interface Place extends Rect { id: string; /** What it is: a game, or `bar`, `sofa` and so on. A copy has another `id`. */ of: string; turn: Turn; /** Where one stands when one is sent there. */ at: [x: number, z: number] }
+/** Something `dx` to its right and `dz` in front of something, once that has turned. */
+export const spun = (p: { x: number; z: number; turn: Turn }, dx: number, dz: number): [x: number, z: number] => (p.turn === 1 ? [p.x + dz, p.z - dx] : p.turn === 2 ? [p.x - dx, p.z - dz] : p.turn === 3 ? [p.x - dz, p.z + dx] : [p.x + dx, p.z + dz]);
+/** The same place before it has turned. */
+export const upright = (p: Place): Place => (p.turn & 1 ? { ...p, w: p.d, d: p.w, turn: 0 } : { ...p, turn: 0 });
+const place = (id: string, x: number, z: number, w = 7.4, d = 6.4, of = id, turn: Turn = 0): Place => ({ id, of, x, z, w: turn & 1 ? d : w, d: turn & 1 ? w : d, turn, at: spun({ x, z, turn }, 0, d / 2 - 0.5) });
+/** All bays by the rules, also those without a game. */
 const BAYS: [id: string | null, at: Place][] = [
   ...NORTH.map((id, i): [string | null, Place] => [id, id === 'wheel' ? place(id, MID, 5, 4.4) : place(id ?? '', MID + (i - (NORTH.length - 1) / 2) * 9.2, 5, 6.6, 6)]),
   ...([[WINGS.west, 6, 16.6], [WINGS.east, W - 16.6, W - 6]] as const).flatMap(([rows, ...xs]) => rows.flatMap((row, r) => row.map((id, c): [string | null, Place] => {
@@ -37,37 +55,84 @@ const BAYS: [id: string | null, at: Place][] = [
     return [id, place(id ?? '', xs[c], ROW + r * PITCH, court ? 9.4 : 7.4, court ? 6.8 : 6.4)];
   }))),
 ];
-export const PLACES: Place[] = [
+/** Where everything is by the rules. */
+const RULES: Place[] = [
   ...BAYS.filter(([id]) => id).map(([, p]) => p),
-  // Along the promenade, two and two: sofas, the bar and the scoreboard, the exchange for cookies and the mirror.
+  // Along the promenade, side by side: sofas, the bar and the shop with its fitting room, the service desk and the scoreboard.
   place('sofa', MID - 12.5, AISLE[0], 7.4, 6.4), place('sofa2', MID + 12.5, AISLE[0], 7.4, 6.4),
-  place('bar', MID - 12.2, AISLE[1], 13.4, 5), place('scores', MID + 12, AISLE[1], 7.4, 5),
-  place('bank', MID - 12, AISLE[2], 8, 6), place('mirror', MID + 12, AISLE[2], 5, 6),
-  // The slot machines along the near wall, on the left of the door.
-  place('slots', 9.4, D - 3.4, 16.8, 4.4),
-  // The gift shop, on the right of it.
-  place('gifts', W - 9.4, D - 3.4, 16.8, 4.4),
-  // The way out, back to the title. It is the last one, where guests do not go.
-  { ...place('exit', MID, D - 1.6, 4.6, 2.6), at: [MID, D - 2] },
+  place('bar', MID - 12.2, AISLE[1], 13.4, 5), place('gifts', MID + 9.2, AISLE[1], 8, 8), place('mirror', MID + 16.1, AISLE[1] + 1, 4.8, 6),
+  place('bank', MID - 12, AISLE[2], 8, 6), place('scores', MID + 12, AISLE[2], 7.4, 6),
+  // The slot machines against the wall of the terrace, between two of the stairs.
+  place('slots', (MID + 5 + EAST - 3.4) / 2, TERRACE + 2.5, 10, 4.4),
+  ...BAYS.filter(([id]) => !id).map(([, p], i) => ({ ...p, id: `free${i}`, of: 'free' })),
 ];
+const SIZES = new Map(RULES.map((p) => [p.of, [p.w, p.d]]));
+SIZES.set('free', [7.4, 6.4]);
+/** Everything one can go to. The way out, back to the title, is the last one, where guests do not go. */
+export const PLACES: Place[] = [];
 /** Where another game can move in. */
-export const VACANT: Place[] = BAYS.filter(([id]) => !id).map(([, p]) => p);
-/** Where one comes in. */
-export const DOOR = { x: MID, z: D - 4.6 };
+export const VACANT: Place[] = [];
 export const placeOf = (id: string): Place => PLACES.find((p) => p.id === id)!;
 
 /** Where one can sit: how high, which way one looks, and where one stands up to. */
-export interface Chair { place: string; x: number; z: number; h: number; way: 0 | 1 | 2 | 3; out: [x: number, z: number]; /** One of the house sits here. */ taken?: boolean }
+export interface Chair { place: string; x: number; z: number; h: number; way: Turn; out: [x: number, z: number]; /** One of the house sits here. */ taken?: boolean }
 export const CHAIRS: Chair[] = [];
-{
-  const { x, z } = placeOf('bar');
-  for (let i = 0; i < 7; i++) CHAIRS.push({ place: 'bar', x: x - 5.25 + i * 1.75, z: z + 0.8, h: 0.6, way: 2, out: [x - 5.25 + i * 1.75, z + 1.85], taken: i === 1 || i === 5 });
-  for (const id of ['sofa', 'sofa2']) {
-    const { x, z } = placeOf(id);
-    for (const s of [0, -1, 1]) CHAIRS.push({ place: id, x: x + s * 1.35, z: z - 2.2, h: 0.45, way: 0, out: [x + s * 1.35, z - 1.28] });
-    for (const s of [-1, 1]) for (const a of [-0.8, 0.6]) CHAIRS.push({ place: id, x: x + s * 2.6, z: z + a, h: 0.45, way: s < 0 ? 1 : 3, out: [x + s * 1.55, z + a] });
+function seats(): void {
+  CHAIRS.length = 0;
+  for (const p of PLACES) {
+    const add = (x: number, z: number, h: number, way: number, ox: number, oz: number, taken = false): void => { const [cx, cz] = spun(p, x, z); CHAIRS.push({ place: p.id, x: cx, z: cz, h, way: ((way + p.turn) % 4) as Turn, out: spun(p, ox, oz), taken }); };
+    if (p.of === 'bar') for (let i = 0; i < 7; i++) add(-5.25 + i * 1.75, 0.8, 0.6, 2, -5.25 + i * 1.75, 1.85, i === 1 || i === 5);
+    if (!p.of.startsWith('sofa')) continue;
+    for (const s of [0, -1, 1]) add(s * 1.35, -2.2, 0.45, 0, s * 1.35, -1.28);
+    for (const s of [-1, 1]) for (const a of [-0.8, 0.6]) add(s * 2.6, a, 0.45, s < 0 ? 1 : 3, s * 1.55, a);
   }
 }
+/** What only looks nice, and how much room it takes at its usual size: palms and other plants, lamps, benches. build.ts draws them. */
+export const DECOR_SIZES = {
+  palm: [0.6, 0.6, 1.3], ball: [0.9, 0.9, 1.9], cactus: [0.8, 0.8, 1.6], fern: [1.2, 1.2, 1.1], flowers: [2.4, 0.8, 1], hedge: [3, 0.7, 1.1], tree: [1.8, 1.8, 3.6],
+  bench: [2.4, 0.9, 1.1], lamp: [0.7, 0.7, 3], ropes: [3.4, 0.4, 1.1], stand: [1.2, 1.2, 1.1], tank: [2.6, 0.9, 1.9], statue: [1.6, 1.6, 3.2], divider: [3, 0.4, 2.1], rug: [5, 3.4, 0.1],
+} satisfies Record<string, [w: number, d: number, h: number]>;
+export type DecorKind = keyof typeof DECOR_SIZES;
+export interface Decor extends Rect { kind: DecorKind; turn: Turn; /** How large, 1 is as in the table. */ k: number }
+export const DECOR: Decor[] = [];
+/** Two rows of pillars between the promenade and the wings. */
+export const PILLARS: { x: number; z: number }[] = [];
+
+/**
+ * What is otherwise than the rules above say. The edit version of the hall (README, "摆放") writes this, and layout.json is
+ * what the hall goes by. `move` is where something stands and how it is turned, by the name of the place, `free0` and so on for
+ * the bays without a game, or `fountain`; `gone` are those that are not there. `more` are further places, by what they are. `plants`, `decor`
+ * and `pillars` are all of them; `plants` are palms only, as the first version wrote them.
+ */
+export interface Layout {
+  house?: House; move?: Record<string, number[]>; gone?: string[]; more?: [of: string, x: number, z: number, turn: number][];
+  plants?: number[][]; decor?: [kind: string, x: number, z: number, turn: number, k: number][]; pillars?: number[][];
+}
+const quarter = (n = 0): Turn => (((Math.round(n) % 4) + 4) % 4) as Turn;
+export function arrange(l: Layout): void {
+  house(l.house ?? BASE);
+  const all: Place[] = [];
+  for (const p of RULES) {
+    if (l.gone?.includes(p.id)) continue;
+    const [x, z, turn] = l.move?.[p.id] ?? [p.x, p.z];
+    all.push(place(p.id, x, z, p.w, p.d, p.of, quarter(turn)));
+  }
+  (l.more ?? []).forEach(([of, x, z, turn], i) => { const size = SIZES.get(of); if (size) all.push(place(`${of}~${i}`, x, z, size[0], size[1], of, quarter(turn))); });
+  PLACES.splice(0, PLACES.length, ...all.filter((p) => p.of !== 'free'), { ...place('exit', MID, D - 1.6, 4.6, 2.6), at: [MID, D - 2] });
+  VACANT.splice(0, VACANT.length, ...all.filter((p) => p.of === 'free'));
+  [ATRIUM.x, ATRIUM.z] = l.move?.fountain ?? [MID, TERRACE + 14];
+  const palms = l.plants ?? (l.decor ? [] : [-1, 1].flatMap((s) => [[6.3, TERRACE + 20, 1.5], [4.2, D - 1.3, 1.5], [15, D - 1.3, 1.5], [25, D - 1.3, 1.3], [35, D - 1.3, 1.5], [40.8, 33.5, 1.2], [40.8, 45, 1.2]].map(([x, z, k]) => [MID + s * x, z, k])));
+  DECOR.length = 0;
+  for (const [kind, x, z, turn, k] of [...palms.map(([x, z, k]) => ['palm', x, z, 0, k ?? 1.5] as const), ...(l.decor ?? [])]) {
+    const size = Object.hasOwn(DECOR_SIZES, kind) ? DECOR_SIZES[kind as DecorKind] : null, q = quarter(turn);
+    if (size) DECOR.push({ kind: kind as DecorKind, x, z, turn: q, k, w: size[q & 1] * k, d: size[1 - (q & 1)] * k });
+  }
+  const rows: number[][] = [];
+  for (const x of [WEST + 0.4, EAST - 0.4]) for (let z = TERRACE + 6.6; z < D; z += 13.3) rows.push([x, z]);
+  PILLARS.splice(0, PILLARS.length, ...(l.pillars ?? rows).map(([x, z]) => ({ x, z })));
+  seats();
+}
+arrange(OWN as Layout);
 /** The chair somebody sits on who is at this very spot. */
 export const chairAt = (x: number, z: number): Chair | null => CHAIRS.find((c) => Math.abs(c.x - x) < 0.09 && Math.abs(c.z - z) < 0.09) ?? null;
 
@@ -84,7 +149,10 @@ interface Solid extends Rect { /** How high it is. Whoever is up there stands on
 const solids: Solid[] = [];
 /** By its middle. Without a `top` nobody gets over it. */
 export function block(x: number, z: number, w: number, d: number, top = Infinity): void { solids.push({ x: x - w / 2, z: z - d / 2, w, d, top }); }
-{ // The walls and the rail along the terrace.
+export let RAILS: Solid[] = [];
+/** The walls and the rail along the terrace. */
+function walls(): void {
+  solids.length = 0;
   block(W / 2, -1, W + 4, 2); block(W / 2, D + 1, W + 4, 2); block(-1, D / 2, 2, D + 4); block(W + 1, D / 2, 2, D + 4);
   let from = 0;
   for (const s of [...STAIRS].sort((a, b) => a.x - b.x)) {
@@ -93,10 +161,9 @@ export function block(x: number, z: number, w: number, d: number, top = Infinity
     for (const e of [s.x, from]) block(e, s.z + s.d / 2, 0.24, s.d, UP + 0.2);
   }
   block((from + W) / 2, TERRACE, W - from, 0.3, UP + 0.8);
+  RAILS = solids.slice(4);
 }
-export const RAILS = solids.slice(4);
-/** The house itself. What is after these stands in it. */
-const HOUSE = solids.length;
+walls();
 
 /** What one stands on at this spot: the floor, or the highest thing that is not above one's feet. */
 export function ground(x: number, z: number, y: number): number {
@@ -118,7 +185,8 @@ export function push(p: { x: number; z: number; y?: number }, r = BODY): void {
 }
 
 // ---- the way there --------------------------------------------------------------------------------
-const K = 2, COLS = W * K, ROWS = D * K;
+const K = 2;
+let COLS = 0, ROWS = 0;
 let grid: Uint8Array | null = null;
 const cell = (x: number, z: number): number => Math.max(0, Math.min(ROWS - 1, Math.floor(z * K))) * COLS + Math.max(0, Math.min(COLS - 1, Math.floor(x * K)));
 const mid = (i: number): [number, number] => [((i % COLS) + 0.5) / K, (Math.floor(i / COLS) + 0.5) / K];
@@ -131,10 +199,10 @@ const touches = (x: number, z: number, r: number, over = -1): boolean => {
   }
   return false;
 };
-/** Once everything stands. */
 /** The hall is built anew. */
-export function clear(): void { solids.length = HOUSE; }
-export function survey(): void { grid = new Uint8Array(COLS * ROWS).map((_, i) => { const [x, z] = mid(i); return touches(x, z, BODY * 0.8, lift(x, z) + 2.2) ? 2 : +touches(x, z, BODY); }); }
+export const clear = walls;
+/** Once everything stands. */
+export function survey(): void { COLS = Math.ceil(W * K); ROWS = Math.ceil(D * K); grid = new Uint8Array(COLS * ROWS).map((_, i) => { const [x, z] = mid(i); return touches(x, z, BODY * 0.8, lift(x, z) + 2.2) ? 2 : +touches(x, z, BODY); }); }
 export const free = (x: number, z: number): boolean => !grid![cell(x, z)];
 const straight = (a: [number, number], b: [number, number]): boolean => {
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 4);
@@ -184,6 +252,13 @@ export function route(x: number, z: number, tx: number, tz: number): [number, nu
     i = n + 1;
   }
   return out;
+}
+/** The places that nobody gets to on foot from the door. */
+export function cut(): Place[] {
+  const seen = new Uint8Array(COLS * ROWS), open = [cell(DOOR.x, DOOR.z)];
+  seen[open[0]] = 1;
+  for (let i; (i = open.pop()) !== undefined;) for (const n of [i % COLS ? i - 1 : i, i % COLS < COLS - 1 ? i + 1 : i, i - COLS, i + COLS]) if (n >= 0 && n < seen.length && !seen[n] && !grid![n]) { seen[n] = 1; open.push(n); }
+  return PLACES.filter((p) => { for (let z = -1; z <= 1; z += 0.5) for (let x = -1; x <= 1; x += 0.5) if (seen[cell(p.at[0] + x, p.at[1] + z)]) return false; return true; });
 }
 /** The place somebody stands in, if any. */
 export function near(x: number, z: number): Place | null {

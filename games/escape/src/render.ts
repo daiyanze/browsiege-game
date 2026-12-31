@@ -3,7 +3,7 @@
 import { drawCoin } from '../../../shared/content/coin-words';
 import { Camera, FONT, angDiff, fillWindow } from '../../../shared/engine';
 import { CHUNK, LOOKS, PROP_CELLS, SHEET, WALL_H, bridgeColor, canvas, chance, groundArt, gunArt, lookAt, outline, popupArt, type GunPic, propArt, sicken } from './art';
-import { fromShooter, shooterPic } from './arms';
+import { fromShooter, shooterPic } from '../../../shared/content/shooter-arms';
 import { FLASH, aura, dam, flash, mail, missile, puddle, signs } from './gift-art';
 import { KINDS, NADE, ORBIT, orbit, type Bolt, type GunKind } from './guns';
 import { CAST, HEROES, RAM, WINGS, type HeroId } from './heroes';

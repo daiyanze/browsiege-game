@@ -64,14 +64,14 @@ export class Luck {
   show(): void {
     const s = stuff(), w = this.won, spin = $('spin');
     $('luckName').textContent = WORDS[prefs.lang].wheel; $('tickets').textContent = say('tickets', { n: s.tickets });
-    spin.textContent = this.going ? say('spinning') : w ? say('again') : say('spin');
+    spin.lastElementChild!.textContent = this.going ? say('spinning') : w ? say('again') : say('spin');
     spin.classList.toggle('off', !!this.going || !s.tickets);
     $('luckSay').textContent = s.tickets || w || this.going ? say('next', { r: ROUNDS, n: ROUNDS - s.part }) : say('none', { n: ROUNDS - s.part });
     $('odds').hidden = !!w; $('prize').hidden = !w;
     $('oddsName').textContent = say('odds');
     $('oddsList').replaceChildren(...FIELDS.map((f) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); li.style.setProperty('--c', f.paint); a.textContent = called(f.kind, f.n); b.textContent = `${f.share}%`; li.append(a, b); return li; }));
     $('oddsMore').textContent = say('tiers', { a: ODDS[0], b: ODDS[1], c: ODDS[2] });
-    $('wearIt').hidden = !w?.id || !wearOf(w.id) || s.on[wearOf(w.id)!.slot] === w.id; $('wearIt').textContent = say('putOn');
+    $('wearIt').hidden = !w?.id || !wearOf(w.id) || s.on[wearOf(w.id)!.slot] === w.id; $('wearIt').lastElementChild!.textContent = say('putOn');
     if (!w) return;
     const thing = w.id && wearOf(w.id), pic = thing ? this.asks.wearing(thing.id) : w.kind === 'coins' || (w.kind !== 'cookies' && w.instead) ? coin() : w.kind === 'cookies' ? cookie() : w.kind === 'drink' ? cup(Number(w.id!.slice(5))) : icon(w.id!);
     pic.classList.toggle('pix', pic.width < 90);

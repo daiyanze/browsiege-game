@@ -2,16 +2,43 @@
 // Boxes and round pieces only, welded together, so that the whole room is drawn in a few goes.
 import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/solid';
 import * as art from './art';
+import type { Area } from './art';
 import { icon } from '../wear/dress';
-import { ATRIUM, CHAIRS, D, EAST, MID, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, WEST, block, lift, type Place } from './plan';
+import { ATRIUM, D, DECOR, MID, PILLARS, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, block as solid, lift, spun, upright, type DecorKind, type Place, type Turn } from './plan';
 
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
 type V = [number, number, number];
-/** Remembers its faces, for the shadow that they throw. */
+/** How what is being built is turned and how large it is, around a spot on the floor. */
+interface Spin { x: number; y: number; z: number; turn: Turn; k: number }
+const FLAT: Spin = { x: 0, y: 0, z: 0, turn: 0, k: 1 };
+/** Remembers its faces, for the shadow that they throw. Turns all it is given by `spin`. */
 class Solids extends Shapes {
-  readonly faces: number[][][] = [];
-  override face(a: number[], b: number[], c: number[], d: number[], normal: number[], side: string | Spot): void { this.faces.push([a, b, c, d]); super.face(a, b, c, d, normal, side); }
+  /** By what they are part of: one path of all of them takes a second to fill. */
+  readonly faces: number[][][][] = [];
+  spin = FLAT;
+  override face(a: number[], b: number[], c: number[], d: number[], normal: number[], side: string | Spot): void {
+    const { spin } = this;
+    if (spin.turn || spin.k !== 1) {
+      const at = ([x, y, z]: number[]): number[] => { const [u, v] = spun(spin, (x - spin.x) * spin.k, (z - spin.z) * spin.k); return [u, spin.y + (y - spin.y) * spin.k, v]; };
+      [a, b, c, d] = [at(a), at(b), at(c), at(d)];
+      const [nx, nz] = spun({ x: 0, z: 0, turn: spin.turn }, normal[0], normal[2]); normal = [nx, normal[1], nz];
+    }
+    this.faces.at(-1)!.push([a, b, c, d]); super.face(a, b, c, d, normal, side);
+  }
+}
+
+/** From where the light comes. */
+export const SUN: V = [-13, 30, 17];
+type Block = [x: number, z: number, w: number, d: number, top?: number];
+/** Something that stands there by itself: what it is and where, what it is made of, and what of it is in the way or lit. */
+interface Part { key: string; lit: Solids; lamp: Solids; blocks: Block[]; bulbs: V[]; area: Area }
+
+/** Where something and its shadow and rug are on the floor. A rug, with the light on it, goes `rug` to all sides. */
+function reach(o: Solids, { x, z }: Spin, rug: number): Area {
+  const a = rug ? [x - rug, z - rug, x + rug, z + rug] : [Infinity, Infinity, -Infinity, -Infinity], [sx, sy, sz] = SUN;
+  for (const faces of o.faces) for (const f of faces) for (const [u, y, v] of f) for (const up of [0, Math.max(0, y)]) { const [m, n] = [u - (sx / sy) * up, v - (sz / sy) * up]; a[0] = Math.min(a[0], m); a[1] = Math.min(a[1], n); a[2] = Math.max(a[2], m); a[3] = Math.max(a[3], n); }
+  return [a[0], a[1], a[2] - a[0], a[3] - a[1]];
 }
 
 export class Room {
@@ -21,19 +48,26 @@ export class Room {
   readonly wares: Record<string, number> = {};
   readonly names: Record<string, Spot> = {};
   readonly covers: Record<string, Spot> = {};
-  private lit: Solids;
+  private lit!: Solids;
   /** What shines by itself. */
-  private lamp: Shapes;
+  private lamp!: Solids;
+  /** What it is all made of. Only the edit version has more than the house: there what has not changed is used again. */
+  private parts = new Map<string, Part>();
+  private part!: Part;
   /** Where little lights run along the signs. */
-  readonly bulbs: V[] = [];
+  readonly bulbs: [...V, part: string][] = [];
+  private now = '';
+  bulb(x: number, y: number, z: number): void { const { spin } = this.lit; if (spin !== FLAT) [x, z] = spun(spin, x - spin.x, z - spin.z); this.bulbs.push([x, y, z, this.now]); this.part.bulbs.push([x, y, z]); }
+  /** The part that is shown somewhere else than it was built, and how far from there. */
+  moved: { id: string; by: V } | null = null;
 
-  constructor(stage: Stage, signs: Record<string, Sign>, scores: HTMLCanvasElement) {
-    const s = (this.signs = new Atlas(2048, 4096, false, 8));
+  constructor(private stage: Stage, signs: Record<string, Sign>, scores: HTMLCanvasElement, private loose = false) {
+    const s = (this.signs = new Atlas(2048, 4096, false, 8)), all: [HTMLCanvasElement, (at: Spot) => void][] = [], put = (c: HTMLCanvasElement, f: (at: Spot) => void): void => { all.push([c, f]); };
     for (const [id, q] of Object.entries(signs)) {
-      this.names[id] = s.add(art.nameSign(q.name, q.paint, q.ink));
+      put(art.nameSign(q.name, q.paint, q.ink), (at) => { this.names[id] = at; });
     }
-    for (const id of Object.keys(signs)) if (signs[id].cover) this.covers[id] = s.add(this.cover(signs[id]));
-    const add = (n: string, c: HTMLCanvasElement) => { this.pics[n] = s.add(c); };
+    for (const id of Object.keys(signs)) if (signs[id].cover) put(this.cover(signs[id]), (at) => { this.covers[id] = at; });
+    const add = (n: string, c: HTMLCanvasElement) => put(c, (at) => { this.pics[n] = at; });
     for (let i = 0; i < 4; i++) add(`popup${i}`, art.popup(i));
     for (const [n, k, c] of [['ctrl', 'Ctrl', '#4b3a63'], ['c', 'C', '#fffdf5'], ['v', 'V', '#fffdf5'], ['z', 'Z', '#e8483f'], ['del', 'DEL', '#e8483f'], ['up', '↑', '#fffdf5']]) add(n, art.key(k, c));
     for (const [n, k, t] of [['h10', '10', 0], ['d10', '10', 2], ['sa', 'A', 1], ['hk', 'K', 0], ['cq', 'Q', 3], ['dj', 'J', 2], ['h2', '2', 0], ['s2', '2', 1]] as [string, string, number][]) add(n, art.card(k, t));
@@ -41,16 +75,42 @@ export class Room {
     for (const n of WARES) { const c = icon(n); add(`ware-${n}`, art.canvas(c.width * 6, c.height * 6, (g) => { g.fillStyle = '#fff0d0'; g.fillRect(0, 0, c.width * 6, c.height * 6); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, c.width * 6, c.height * 6); })); this.wares[n] = c.width / c.height; }
     add('back', art.cardBack('#c2304a')); add('cross', art.cross());
     add('404', art.words('404', 180, 80, 70, '#fff', '#2f9e77')); add('title', art.words('BROWSIEGE', 900, 170, 170, '#ffe9c7', '#552330'));
-    add('scores', scores);
+    add('scores', scores); add('wheel', art.wheel(256));
     add('coin', art.coin()); add('cookie', art.cookie());
     add('tel', art.words('…', 90, 60, 80, '#fff', '#c2303c'));
-    this.lit = new Solids(stage, s, false);
-    this.lamp = new Shapes(stage, s, false, { lit: false });
-    this.shell();
-    for (const p of PLACES) { this.sign(p); PROPS[p.id]?.(this.at(p)); }
-    this.lit.weld();
-    this.lamp.weld();
+    // The highest first, or there is not room for all.
+    for (const [c, f] of all.sort((a, b) => b[0].height - a[0].height)) f(s.add(c));
+    this.raise();
   }
+  /** Builds everything where plan.ts says that it is, and says where the floor looks different now. */
+  raise(): Area[] {
+    const old = [...this.parts.values()], fresh: Part[] = [];
+    this.parts.clear(); this.bulbs.length = 0; this.moved = null;
+    const make = (id: string, like: unknown, spin: Spin, build: () => void, rug = 0): void => {
+      const key = JSON.stringify([like, spin]), i = this.loose ? old.findIndex((p) => p.key === key) : -1, first = this.parts.get('house');
+      if (i >= 0) { // It stands there already.
+        const p = old.splice(i, 1)[0]; this.parts.set(id, p); p.lit.at(0, 0, 0); p.lamp.at(0, 0, 0);
+        for (const b of p.blocks) solid(...b); for (const [x, y, z] of p.bulbs) this.bulbs.push([x, y, z, id]);
+        return;
+      }
+      const p = (this.part = !this.loose && first ? first : { key, lit: new Solids(this.stage, this.signs, false), lamp: new Solids(this.stage, this.signs, false, { lit: false }), blocks: [], bulbs: [], area: [0, 0, 0, 0] });
+      this.parts.set(id, p); this.now = id; this.lit = p.lit; this.lamp = p.lamp;
+      p.lit.spin = p.lamp.spin = spin; p.lit.faces.push([]); p.lamp.faces.push([]);
+      build();
+      if (this.loose) { p.lit.weld(); p.lamp.weld(); p.area = reach(p.lit, spin, rug); fresh.push(p); }
+    };
+    make('house', [W, D, TERRACE, MID, STAIRS], FLAT, () => this.shell());
+    make('fountain', 'fountain', { ...FLAT, x: ATRIUM.x, z: ATRIUM.z }, () => this.fountain(), ATRIUM.r + 0.5);
+    for (const p of [...PLACES, ...VACANT]) if (p.z < TERRACE) make(`wall-${p.id}`, ['wall', p.x, p.of === 'wheel'], FLAT, () => this.panel(p));
+    PILLARS.forEach(({ x, z }, i) => make(`pillar${i}`, ['pillar', x, z], FLAT, () => this.pillar(x, z)));
+    for (const p of [...PLACES, ...VACANT]) make(p.id, p.of, { x: p.x, y: lift(p.x, p.z), z: p.z, turn: p.turn, k: 1 }, () => { const q = upright(p); this.sign(q); PROPS[p.of]?.(this.at(q)); }, Math.max(p.w, p.d) * 0.8);
+    DECOR.forEach(({ kind, x, z, turn, k }, i) => make(`decor${i}`, kind, { x, y: lift(x, z), z, turn, k }, () => NICE[kind](this.at({ id: '', of: kind, x, z, w: 1, d: 1, turn: 0, at: [x, z] }))));
+    if (!this.loose) { this.lit.weld(); this.lamp.weld(); }
+    for (const p of old) { p.lit.dispose(); p.lamp.dispose(); }
+    return [...old, ...fresh].map((p) => p.area);
+  }
+  /** Shows a part this far from where it was built. */
+  drag(id: string, x: number, y: number, z: number): void { this.moved = { id, by: [x, y, z] }; const p = this.parts.get(id); p?.lit.at(x, y, z); p?.lamp.at(x, y, z); }
   cover(q: Sign): HTMLCanvasElement { return art.canvas(400, 241, (g) => { g.fillStyle = q.paint; g.fillRect(0, 0, 400, 241); if (q.cover) g.drawImage(q.cover, 0, 0, 400, 241); }); }
   /** In another language. */
   say(signs: Record<string, Sign>): void {
@@ -61,21 +121,25 @@ export class Room {
    * The shadow of everything on the floor, as a picture of `px` to the unit. Nothing here moves and the light stays, so it is
    * painted on the floor once, and the graphics card has none to look up: that was a third of its work.
    */
-  shadow(px: number, [sx, sy, sz]: V): HTMLCanvasElement {
-    const { faces } = this.lit;
-    return art.canvas(W * px, D * px, (g) => {
+  shadow(px: number, [left, top, wide, deep]: Area = [0, 0, W, D]): HTMLCanvasElement {
+    const [sx, sy, sz] = SUN, near = ({ area: [x, z, w, d] }: Part) => !this.loose || (x < left + wide && x + w > left && z < top + deep && z + d > top);
+    const all = [...new Set([...this.parts.values()].filter(near).map((p) => p.lit))].flatMap((o) => o.faces);
+    return art.canvas(wide * px, deep * px, (g) => {
+      g.translate(-left * px, -top * px);
       for (const [z, d, floor] of [[0, TERRACE, UP], [TERRACE, D - TERRACE, 0]]) {
-        g.save(); g.beginPath(); g.rect(0, z * px, W * px, d * px); g.clip(); g.beginPath();
-        for (const f of faces) {
+        g.save(); g.beginPath(); g.rect(0, z * px, W * px, d * px); g.clip(); g.fillStyle = '#c3c3d2';
+        for (const faces of all) { g.beginPath(); for (const f of faces) {
           if (f.every((p) => p[1] <= floor + 0.02)) continue;
           const at = f.map(([x, y, w]) => { const up = Math.max(0, y - floor); return [(x - (sx / sy) * up) * px, (w - (sz / sy) * up) * px]; });
+          if (this.loose && (at.every(([x]) => x < left * px) || at.every(([x]) => x > (left + wide) * px) || at.every(([, y]) => y < top * px) || at.every(([, y]) => y > (top + deep) * px))) continue;
           // All of them turn the same way, or two that overlap would leave a hole.
           let turn = 0; at.forEach(([x, y], i) => { const [u, v] = at[(i + 1) % 4]; turn += x * v - u * y; });
           if (Math.abs(turn) < 0.5) continue;
           if (turn < 0) at.reverse();
           at.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
         }
-        g.fillStyle = '#c3c3d2'; g.fill(); g.restore();
+        g.fill(); }
+        g.restore();
       }
     });
   }
@@ -93,6 +157,8 @@ export class Room {
   show(s: Spot, x: number, y: number, z: number, w: number, h: number, shines = true): void {
     (shines ? this.lamp : this.lit).face([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], [0, 0, 1], s);
   }
+  /** The same, seen from behind. */
+  back(s: Spot, x: number, y: number, z: number, w: number, h: number): void { this.lamp.face([x + w / 2, y, z], [x - w / 2, y, z], [x - w / 2, y + h, z], [x + w / 2, y + h, z], [0, 0, -1], s); }
   /** One that lies, turned a little. */
   lay(s: Spot, x: number, y: number, z: number, w: number, d: number, a = 0): void {
     const [c, n] = [Math.cos(a), Math.sin(a)], q = (u: number, v: number): V => [x + u * c + v * n, y, z - u * n + v * c];
@@ -108,18 +174,27 @@ export class Room {
       this.lit.face([x, y + h, z], f, e, [x, y + h, z], [0, 1, 0], top);
     }
   }
+  get turned(): boolean { return this.lit.spin.turn > 0; }
+  /** Something is in the way there. */
+  block(x: number, z: number, w: number, d: number, top?: number): void {
+    const { spin } = this.lit;
+    const put = (...b: Block): void => { solid(...b); if (this.loose) this.part.blocks.push(b); };
+    if (spin === FLAT) return put(x, z, w, d, top);
+    const [u, v] = spun(spin, (x - spin.x) * spin.k, (z - spin.z) * spin.k);
+    put(u, v, (spin.turn & 1 ? d : w) * spin.k, (spin.turn & 1 ? w : d) * spin.k, top === undefined ? top : spin.y + (top - spin.y) * spin.k);
+  }
   plant(x: number, z: number, k = 1): void {
     const y = lift(x, z);
     this.tube('#93424a', x, y, z, 0.32 * k, 0.55 * k, 0.42 * k, '#4b2a22');
     for (let i = 0; i < 9; i++) { const a = i * 2.4, r = (0.12 + (i % 3) * 0.16) * k; this.box(['#3f8a5a', '#56a46a', '#2f6f4d'][i % 3], x + Math.cos(a) * r, y + (0.6 + (8 - i) * 0.12) * k, z + Math.sin(a) * r, 0.36 * k, 0.3 * k, 0.36 * k); }
-    block(x, z, 0.7 * k, 0.7 * k);
+    this.block(x, z, 0.7 * k, 0.7 * k);
   }
   /** With a rope to the next one. */
   posts(list: [number, number][]): void {
     list.forEach(([x, z], i) => {
       const y = lift(x, z);
       this.tube('#e0a94e', x, y, z, 0.2, 0.08); this.tube('#e0a94e', x, y + 0.08, z, 0.06, 0.95, 0.06, '#ffe09a', 0, 8);
-      block(x, z, 0.3, 0.3, y + 1.03);
+      this.block(x, z, 0.3, 0.3, y + 1.03);
       const n = list[i + 1];
       if (!n) return;
       for (let k = 0; k < 6; k++) { const t = (k + 0.5) / 6, sag = 0.9 - Math.sin(t * Math.PI) * 0.28; this.box('#b52f3a', x + (n[0] - x) * t, y + sag, z + (n[1] - z) * t, Math.abs(n[0] - x) / 6 + 0.08, 0.1, Math.abs(n[1] - z) / 6 + 0.08); }
@@ -134,7 +209,7 @@ export class Room {
     lit.box(-1, 0, 0, 1, H, D + 1, null, wall, null, null, gold);
     lit.box(W, 0, 0, 1, H, D + 1, null, null, null, wall, gold);
     // The near wall is cut low, so that one sees in.
-    for (const x of [-1, MID + 2.4]) lit.box(x, -0.6, D, MID - 1.4, 1.1, 0.7, dark, dark, null, dark, gold);
+    for (const x of [-1, MID + 2.4]) lit.box(x, -0.6, D, x < 0 ? MID - 1.4 : W - MID - 1.4, 1.1, 0.7, dark, dark, null, dark, gold);
     this.box('#a3223a', MID, -0.6, D + 0.7, 4.8, 0.58, 1.6);
     lit.box(-1, -1.6, -1, W + 2, 1.6, D + 1.7, dark, dark, null, dark, null);
     // Between pillars of stone with gold at both ends: a panel in a gold frame, lit from above.
@@ -142,12 +217,11 @@ export class Room {
       const [w, d] = side ? [0.45, 1] : [1, 0.45];
       this.box(stone, x, y, z, w, H - y, d); this.box(gold, x, y, z, w + 0.2, 0.35, d + 0.2, bright); this.box(gold, x, H - 0.8, z, w + 0.2, 0.5, d + 0.2, bright);
     };
-    for (let i = -5; i < 5; i++) {
+    for (let i = -Math.ceil(MID / 9.2) - 1; i <= (W - MID) / 9.2; i++) {
       const x = MID + (i + 0.5) * 9.2; if (x < 0 || x > W) continue;
       pillar(x, UP, 0.15, false);
     }
-    for (const p of [...PLACES, ...VACANT]) if (p.z < TERRACE) { this.box(gold, p.x, 2.1, 0.03, 7, 3, 0.06, bright); this.box('#8a2c40', p.x, 2.25, 0.06, 6.7, 2.7, 0.06); if (p.id !== 'wheel') this.neon('#ffe2a4', p.x, 5.4, 0.1, 6.4, 0.12, 0.08); }
-    for (let z = 16.2; z < D; z += 11.5 / 2) for (const x of [0.12, W - 0.12]) {
+    for (let z = TERRACE + 3.2; z < D; z += 11.5 / 2) for (const x of [0.12, W - 0.12]) {
       const s = x < 1 ? 1 : -1;
       pillar(x, 0, z, true); this.neon('#ffe6b4', x + s * 0.3, 3.6, z, 0.25, 0.9, 0.4);
       if (z + 3 < D) { this.box(gold, x, 1.3, z + 2.87, 0.06, 3.6, 4, bright); this.box('#8a2c40', x + s * 0.04, 1.45, z + 2.87, 0.06, 3.3, 3.7); this.neon('#ffe2a4', x + s * 0.06, 5.2, z + 2.87, 0.08, 0.12, 3.6); }
@@ -176,50 +250,39 @@ export class Room {
     const N = 4.95;
     this.box(gold, MID, N, -0.2, 11.6, 2.3, 0.9, bright); this.box(dark, MID, N + 0.2, 0.27, 11, 1.9, 0.1);
     this.show(this.pics.title, MID, N + 0.36, 0.34, 8.4, 1.59);
-    for (let i = 0; i <= 30; i++) for (const y of [N + 0.1, N + 2.2]) this.bulbs.push([MID + (i / 30 - 0.5) * 11.3, y, 0.34]);
-    // The slot machines along the near wall, on the left of the door.
-    for (let i = 0; i < 6; i++) {
-      const mx = 2.4 + i * 2.8, mz = D - 4.2, c = ['#2f7de1', '#c22f45', '#1f8a68', '#7a4bc4', '#d68a2a', '#17808a'][i % 6];
-      this.box(dark, mx, 0, mz + 0.1, 1.45, 1.05, 1, shade(c, 0.1), c); this.box(gold, mx, 1.05, mz - 0.17, 1.55, 1.42, 0.5, bright); 
-      for (let k = 0; k < 3; k++) this.show(this.pics[`reel-${['cookie', 'seven', 'bell'][(i + k * (i % 3)) % 3]}`], mx + (k - 1) * 0.4, 1.2, mz + 0.12, 0.39, 0.88);
-      this.neon('#fff0c8', mx, 2.14, mz + 0.12, 1.2, 0.16, 0.04); this.box('#ffe9c7', mx - 0.25, 1.05, mz + 0.35, 0.08, 0.24, 0.08); this.box('#e8483f', mx - 0.25, 1.27, mz + 0.35, 0.17, 0.15, 0.17); this.box('#ffd447', mx + 0.25, 1.05, mz + 0.4, 0.2, 0.07, 0.2);
-      this.tube('#5b3b60', mx, 0, mz + 1.4, 0.12, 0.5); this.tube(c, mx, 0.5, mz + 1.4, 0.36, 0.14); block(mx, mz + 1.4, 0.5, 0.5, 0.64); block(mx, mz, 1.45, 1.2, 2.47);
-    }
-    // Bays that wait for a game: a curtain, and a rope before it.
-    for (const p of VACANT) {
-      const y = lift(p.x, p.z), z = p.z - p.d / 2 + 0.3, w = 4.6;
-      for (let i = 0; i < 12; i++) this.box(i % 2 ? '#8f1f36' : '#b3304a', p.x + ((i + 0.5) / 12 - 0.5) * w, y + 0.05, z + (i % 2 ? 0 : 0.08), w / 12 + 0.02, 3.5, 0.22);
-      for (const s of [-1, 1]) { this.box(stone, p.x + s * (w / 2 + 0.25), y, z, 0.42, 3.9, 0.42); this.box(gold, p.x + s * (w / 2 + 0.25), y, z, 0.56, 0.3, 0.56, bright); }
-      this.box(gold, p.x, y + 3.5, z, w + 1.1, 0.45, 0.56, bright);
-      block(p.x, z, w + 1, 0.5);
-      this.posts([[p.x - 2.2, p.z + 0.4], [p.x, p.z + 0.4], [p.x + 2.2, p.z + 0.4]]);
-    }
+    for (let i = 0; i <= 30; i++) for (const y of [N + 0.1, N + 2.2]) this.bulb(MID + (i / 30 - 0.5) * 11.3, y, 0.34);
+  }
 
-    // The fountain, and on it what everybody here has in their hand.
+  /** The panel on the wall behind a place on the terrace. */
+  private panel(p: Place): void {
+    this.box('#e3b04f', p.x, 2.1, 0.03, 7, 3, 0.06, '#ffd98a'); this.box('#8a2c40', p.x, 2.25, 0.06, 6.7, 2.7, 0.06); if (p.of !== 'wheel') this.neon('#ffe2a4', p.x, 5.4, 0.1, 6.4, 0.12, 0.08);
+  }
+
+  /** On it is what everybody here has in their hand. */
+  private fountain(): void {
     const { x, z } = ATRIUM;
     this.tube('#efe2cb', x, 0, z, 2.5, 0.5, 2.5, '#efe2cb', 0, 28); this.tube('#e3b04f', x, 0.42, z, 2.56, 0.12, 2.56, '#ffd98a', 0, 28); this.tube('#3f9fc4', x, 0.5, z, 2.2, 0.09, 2.2, '#6cc6e4', 0, 28);
     this.tube('#efe2cb', x, 0.5, z, 1, 0.7, 0.85, '#ffd98a'); this.tube('#e3b04f', x, 1.2, z, 0.62, 0.5, 0.5, '#ffd98a');
-    block(x, z, 4.2, 4.2, 0.58); block(x, z, 5, 2.4, 0.58); block(x, z, 2.4, 5, 0.58); block(x, z, 1.9, 1.7);
+    this.block(x, z, 4.2, 4.2, 0.58); this.block(x, z, 5, 2.4, 0.58); this.block(x, z, 2.4, 5, 0.58); this.block(x, z, 1.9, 1.7);
     const P = 0.19;
     CURSOR.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== ' ') { const white = row[c] === '.'; this.box(white ? '#fffaf0' : '#35203a', x + (c - 5) * P, 1.7 + (CURSOR.length - 1 - r) * P, z, P, P, white ? 0.5 : 0.42); } });
-    // Palms at the corners of the fountain, at the stairs and at the door.
-    for (const s of [-1, 1]) for (const [px, pz, k] of [[6.3, 21, 1.5], [6.3, 33, 1.5], [6.6, 16.6, 1.5], [14, 16.6, 1.3], [4.2, D - 1.3, 1.5], [MID - 1.2, 33.5, 1.2], [MID - 1.2, 45, 1.2]]) this.plant(MID + s * px, pz, k);
-    // Two rows of pillars between the promenade and the wings.
-    for (const cx of [WEST + 0.4, EAST - 0.4]) for (let cz = 19.6; cz < D; cz += 13.3) {
-      this.box('#3a1420', cx, 0, cz, 1.5, 0.3, 1.5, gold); this.box(gold, cx, 0.3, cz, 1.25, 0.2, 1.25, bright); this.tube(stone, cx, 0.5, cz, 0.52, 4.9, 0.46, stone, 0, 14);
-      this.tube(gold, cx, 1.5, cz, 0.56, 0.12, 0.56, bright, 0, 14); this.tube(gold, cx, 4.5, cz, 0.54, 0.14, 0.54, bright, 0, 14);
-      this.tube(gold, cx, 5.3, cz, 0.5, 0.5, 0.85, bright, 0, 14); this.neon('#fff3cf', cx, 5.8, cz, 1.1, 0.35, 1.1); this.box(gold, cx, 6.15, cz, 1.4, 0.16, 1.4, bright);
-      block(cx, cz, 1.4, 1.4);
-    }
+  }
+
+  private pillar(cx: number, cz: number): void {
+    const gold = '#e3b04f', bright = '#ffd98a', stone = '#efe2cb';
+    this.box('#3a1420', cx, 0, cz, 1.5, 0.3, 1.5, gold); this.box(gold, cx, 0.3, cz, 1.25, 0.2, 1.25, bright); this.tube(stone, cx, 0.5, cz, 0.52, 4.9, 0.46, stone, 0, 14);
+    this.tube(gold, cx, 1.5, cz, 0.56, 0.12, 0.56, bright, 0, 14); this.tube(gold, cx, 4.5, cz, 0.54, 0.14, 0.54, bright, 0, 14);
+    this.tube(gold, cx, 5.3, cz, 0.5, 0.5, 0.85, bright, 0, 14); this.neon('#fff3cf', cx, 5.8, cz, 1.1, 0.35, 1.1); this.box(gold, cx, 6.15, cz, 1.4, 0.16, 1.4, bright);
+    this.block(cx, cz, 1.4, 1.4);
   }
   /** The screen at the back of a place, with its name over it. */
   private sign(p: Place): void {
-    const y = lift(p.x, p.z), z = p.z - p.d / 2 + 0.35, spot = this.covers[p.id], name = this.names[p.id];
-    if (p.id === 'slots' || p.id === 'gifts') { // Over the whole row.
-      const w = 7.4, h = w * 0.1857, low = 2.95;
+    const y = lift(p.x, p.z), z = p.z - p.d / 2 + 0.35, spot = this.covers[p.of], name = this.names[p.of];
+    if (p.of === 'slots' || p.of === 'gifts') { // Over the whole row.
+      const w = p.of === 'slots' ? 6 : 7.4, h = w * 0.1857, low = p.of === 'slots' ? 2.62 : 2.95;
       for (const s of [-1, 1]) this.box('#e3b04f', p.x + s * (w / 2 - 0.4), 0, z, 0.24, low, 0.24, '#ffd98a');
       this.box('#e3b04f', p.x, low - 0.12, z, w + 0.3, h + 0.24, 0.3, '#ffd98a'); this.show(name, p.x, low, z + 0.16, w, h);
-      for (let i = 0; i <= 18; i++) this.bulbs.push([p.x + (i / 18 - 0.5) * (w + 0.1), low + h + 0.2, z + 0.1]);
+      for (let i = 0; i <= 18; i++) this.bulb(p.x + (i / 18 - 0.5) * (w + 0.1), low + h + 0.2, z + 0.1);
       return;
     }
     if (!spot) return;
@@ -228,9 +291,11 @@ export class Room {
     this.box('#e3b04f', p.x, low - 0.12, z - 0.12, w + 0.3, h + 1.05, 0.3, '#ffd98a');
     this.show(spot, p.x, low, z + 0.05, w, h);
     this.show(name, p.x, low + h + 0.08, z + 0.09, w + 0.16, (w + 0.16) * 0.1857);
+    // Turned, one also sees the back of it.
+    if (this.turned) { this.box('#5a2630', p.x, low, z - 0.29, w, h + 0.8, 0.06); this.back(name, p.x, low + h / 2, z - 0.33, w * 0.9, w * 0.167); }
     const n = Math.round(w * 2.6);
-    for (let i = 0; i <= n; i++) this.bulbs.push([p.x + (i / n - 0.5) * (w + 0.1), low + h + 0.98, z]);
-    block(p.x, z - 0.1, w + 0.3, 0.4);
+    for (let i = 0; i <= n; i++) this.bulb(p.x + (i / n - 0.5) * (w + 0.1), low + h + 0.98, z);
+    this.block(p.x, z - 0.1, w + 0.3, 0.4);
   }
   /** The pieces again, counted from the middle of a place. */
   private at(p: Place): Kit {
@@ -242,7 +307,7 @@ export class Room {
       neon: (c, x, h, z, w, t, d) => R.neon(c, p.x + x, y + h, p.z + z, w, t, d),
       show: (s, x, h, z, w, t, shines) => R.show(R.pics[s], p.x + x, y + h, p.z + z, w, t, shines),
       lay: (s, x, h, z, w, d, a) => R.lay(R.pics[s], p.x + x, y + h, p.z + z, w, d, a),
-      block: (x, z, w, d, h) => block(p.x + x, p.z + z, w, d, h === undefined ? h : y + h),
+      block: (x, z, w, d, h) => R.block(p.x + x, p.z + z, w, d, h === undefined ? h : y + h),
     };
   }
 }
@@ -437,6 +502,14 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.box('#6d6478', 1.7, 0.3, -1.2, 0.9, 0.7, 0.7, '#8d8498'); k.box('#1b1420', 1.7, 0.3, -0.84, 0.4, 0.45, 0.03); for (const x of [1.35, 1.6]) k.box('#ffd447', x, 0.3, -0.6, 0.18, 0.16, 0.18); k.block(1.7, -1.2, 0.9, 0.7, 1);
     for (const [x, z, c, pic] of [[-0.4, 0.3, '#2f7de1', 'popup0'], [1, 0.3, '#e8483f', 'popup1']] as [number, number, string, string][]) { k.box(c, x, 0.3, z, 0.7, 0.55, 0.3); k.show(pic, x, 0.34, z + 0.16, 0.62, 0.46); k.block(x, z, 0.7, 0.3, 0.85); }
   },
+  slide(k) {
+    // A piece of the road: a card to follow, a paywall, the crowd in between, and the slider at the near end.
+    k.box('#6d2c33', 0, 0, -0.5, 5.4, 0.2, 3, '#c9704a'); k.block(0, -0.5, 5.4, 3, 0.2);
+    for (const x of [-0.9, 0.9]) for (let i = 0; i < 4; i++) k.box('#e0a878', x, 0.2, -1.7 + i * 0.75, 0.08, 0.01, 0.4);
+    for (const [x, c, d] of [[-1.8, '#3f7be0', '#eef2ff'], [1.8, '#7a3fc0', '#ffd447']] as [number, string, string][]) { k.box(d, x, 0.2, -1.5, 1.4, 1.15, 0.14); k.box(c, x, 1.12, -1.42, 1.4, 0.23, 0.04); k.box(c, x, 0.4, -1.42, 0.8, 0.26, 0.04); k.block(x, -1.5, 1.4, 0.3, 1.35); }
+    for (const [x, z, pic] of [[-0.45, -1.5, 'popup0'], [0.45, -1.4, 'popup1'], [0, -0.95, 'popup0']] as [number, number, string][]) k.show(pic, x, 0.22, z, 0.66, 0.5);
+    k.box('#fff5dc', 0, 0, 1.25, 3.6, 0.42, 0.42); k.box('#3f7be0', -0.7, 0.04, 1.27, 0.7, 0.5, 0.5); k.block(0, 1.25, 3.6, 0.5, 0.5);
+  },
   hoops(k) {
     k.box('#35203a', -4.35, 0, 0.4, 0.22, 2.6, 0.22); k.box('#35203a', -4.1, 2.45, 0.4, 0.5, 0.14, 0.14); k.box('#fffdf5', -3.85, 2.1, 0.4, 0.1, 1.1, 1.7); k.box('#e8483f', -3.78, 2.3, 0.4, 0.04, 0.45, 0.6);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.box('#f0682c', -3.42 + Math.cos(a) * 0.3, 2.3, 0.4 + Math.sin(a) * 0.3, 0.16, 0.08, 0.16); if (i % 2) k.box('#fffdf5', -3.42 + Math.cos(a) * 0.24, 1.9, 0.4 + Math.sin(a) * 0.24, 0.04, 0.4, 0.04); }
@@ -447,19 +520,27 @@ const PROPS: Record<string, (k: Kit) => void> = {
     bench(k, 3, -2.3, '#e8483f');
   },
   wheel(k) {
+    // It only turns where one sees it from the front; hall.ts draws it then.
+    if (k.R.turned) { k.show('wheel', 0, 0.7, -1.72, 2.9, 2.9); k.box('#ffd447', 0, 3.5, -1.65, 0.2, 0.42, 0.2); }
     k.box('#35203a', 0, 0, -1.9, 1.9, 0.35, 0.8, '#e0a94e'); k.box('#5a2630', 0, 0.35, -1.95, 0.35, 1.8, 0.25); k.block(0, -1.9, 1.9, 0.8);
   },
   mirror(k) {
-    k.box('#5a2f24', 0, 0, -1.9, 2, 2.9, 0.3, '#e0a94e'); k.neon('#bfe6ee', 0, 0.35, -1.74, 1.4, 2.2, 0.02); k.neon('#e6f7fa', -0.3, 0.6, -1.72, 0.14, 1.6, 0.02);
-    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) k.neon('#fff0c8', s * 0.84, 0.5 + i * 0.4, -1.72, 0.15, 0.15, 0.08);
-    k.block(0, -1.9, 2, 0.5);
-    k.box('#e0a94e', 1.35, 0, -0.9, 0.08, 1.7, 0.08); for (const [x, c] of [[1.15, '#e8483f'], [1.35, '#4f9cff'], [1.55, '#2f9e77']] as [number, string][]) k.box(c, x, 0.7, -0.9, 0.17, 0.8, 0.5); k.block(1.35, -0.9, 0.6, 0.5, 1.7);
+    // A cabin with its curtain drawn back, and a mirror with lights in it.
+    k.box('#5a2f4a', 0, 0, -2.5, 4.1, 2.7, 0.2, '#e0a94e'); for (const s of [-1, 1]) { k.box('#7a3f63', s * 1.95, 0, -1.65, 0.2, 2.7, 1.8, '#e0a94e'); k.block(s * 1.95, -1.65, 0.25, 1.8); }
+    k.box('#e0a94e', 0, 0.35, -2.36, 1.5, 2.1, 0.1, '#ffd98a'); k.neon('#bfe6ee', 0, 0.45, -2.3, 1.26, 1.9, 0.02); k.neon('#e6f7fa', -0.28, 0.65, -2.28, 0.13, 1.4, 0.02);
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) k.neon('#fff0c8', s * 0.9, 0.5 + i * 0.42, -2.36, 0.15, 0.15, 0.08);
+    k.box('#4b2a52', 0, 0, -1.65, 3.7, 0.04, 1.6); k.tube('#c2406f', 1.25, 0, -1.9, 0.36, 0.5, 0.36, '#ff8fc7');
+    k.box('#e0a94e', 0, 2.42, -0.75, 4.1, 0.1, 0.1, '#ffd98a'); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.box(i % 2 ? '#d8546f' : '#b83253', s * (1.72 - i * 0.2), 0.08, -0.75, 0.2, 2.36, i % 2 ? 0.2 : 0.12);
+    k.box('#e0a94e', 0, 2.62, -0.7, 4.3, 0.96, 0.26, '#ffd98a'); k.R.show(k.R.names.mirror, k.p.x, k.y + 2.72, k.p.z - 0.55, 4.05, 0.752); if (k.R.turned) k.R.back(k.R.names.mirror, k.p.x, k.y + 1.2, k.p.z - 2.61, 3.4, 0.631);
+    for (let i = 0; i <= 10; i++) k.R.bulb(k.p.x + (i / 10 - 0.5) * 4.2, k.y + 3.66, k.p.z - 0.7);
+    k.block(0, -2.3, 4.1, 0.6); k.block(1.25, -1.9, 0.7, 0.7, 0.5);
   },
   scores(k) {
     // A board as in a sports hall, with a row of lights on top.
     for (const s of [-1, 1]) { k.box('#35203a', s * 2.5, 0, -1.7, 0.32, 1, 0.32); k.box('#e0a94e', s * 2.5, 0, -1.7, 0.7, 0.12, 0.8); }
     k.box('#93424a', 0, 0.7, -1.72, 6.2, 4, 0.34, '#ffc46b'); k.show('scores', 0, 0.86, -1.54, 5.88, 3.66);
-    for (let i = 0; i <= 14; i++) k.R.bulbs.push([k.p.x + (i / 14 - 0.5) * 6, k.y + 4.78, k.p.z - 1.7]);
+    if (k.R.turned) k.R.back(k.R.names.scores, k.p.x, k.y + 2.2, k.p.z - 1.91, 4.6, 0.854);
+    for (let i = 0; i <= 14; i++) k.R.bulb(k.p.x + (i / 14 - 0.5) * 6, k.y + 4.78, k.p.z - 1.7);
     k.block(0, -1.72, 6.2, 0.6);
   },
   bank(k) {
@@ -472,20 +553,25 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.block(0, -0.6, 4, 0.8, 1.05); k.block(0, -1.35, 1.2, 0.7);
   },
   gifts(k) {
-    // A counter in the middle, and on both sides show cases with a light in them and presents on top.
+    // Like an L: show cases along the back, and down the right side a long counter, with the one who sells at the corner.
     const ware = (n: string, x: number, h: number, z: number, t: number) => k.show(`ware-${n}`, x, h, z, t * k.R.wares[n], t);
-    k.box('#7d2436', 0, 0, -0.2, 3.4, 1, 0.8, '#efc48d'); k.box('#e0a94e', 0, 0.88, 0.22, 3.5, 0.12, 0.08, '#ffd98a'); for (let i = 0; i < 9; i++) k.box(i % 2 ? '#fff6e2' : '#e0567f', -1.52 + i * 0.38, 0.12, 0.21, 0.37, 0.7, 0.03);
-    k.block(0, -0.2, 3.4, 0.8, 1); k.block(0, -0.95, 1.2, 0.6);
-    k.box('#5b3b60', 1.1, 1, -0.25, 0.6, 0.34, 0.45, '#8a5bd0'); k.neon('#bfe6ee', 1.1, 1.14, -0.01, 0.4, 0.14, 0.02); present(k, -1.1, 1, -0.2, 0.5, '#4fa3ff', '#fff6e2');
-    ([[-6.7, 'wizard', 'cap'], [-4.65, 'crown', 'crumb'], [-2.6, 'rocket', 'balloon'], [2.6, 'cloud', 'soap'], [4.65, 'propeller', 'folder'], [6.7, 'party', 'topper']] as [number, string, string][]).forEach(([x, a, b], i) => {
-      const c = ['#2f7de1', '#8a5bd0', '#e07a2c', '#1f8a68', '#c22f45', '#17808a'][i];
-      k.box('#35203a', x, 0, -0.75, 1.8, 2.05, 0.7, '#e0a94e'); k.box(c, x, 0.05, -0.38, 1.7, 0.34, 0.05); k.neon('#fff0d0', x, 0.45, -0.39, 1.56, 1.5, 0.02); k.box('#e0a94e', x, 1.17, -0.3, 1.66, 0.07, 0.2, '#ffd98a');
-      ware(a, x, 1.25, -0.28, 0.66); ware(b, x, 0.48, -0.28, 0.64);
-      k.block(x, -0.75, 1.8, 0.7, 2.05);
-      if (i % 2) { present(k, x - 0.35, 2.05, -0.75, 0.6, '#e8483f', '#ffd23f'); present(k, x + 0.4, 2.05, -0.7, 0.42, '#5fd068', '#fff6e2'); } else present(k, x + 0.1, 2.05, -0.75, 0.55, '#ff8fc7', '#fff6e2');
+    ([[-2.95, 'wizard', 'crumb', '#2f7de1'], [-1.05, 'crown', 'balloon', '#8a5bd0'], [0.85, 'rocket', 'soap', '#e07a2c']] as [number, string, string, string][]).forEach(([x, a, b, c], i) => {
+      k.box('#35203a', x, 0, -3, 1.8, 2.05, 0.7, '#e0a94e'); k.box(c, x, 0.05, -2.63, 1.7, 0.34, 0.05); k.neon('#fff0d0', x, 0.45, -2.64, 1.56, 1.5, 0.02); k.box('#e0a94e', x, 1.17, -2.55, 1.66, 0.07, 0.2, '#ffd98a');
+      ware(a, x, 1.25, -2.53, 0.66); ware(b, x, 0.48, -2.53, 0.64); k.block(x, -3, 1.8, 0.7, 2.05);
+      if (i % 2) { present(k, x - 0.35, 2.05, -3, 0.6, '#e8483f', '#ffd23f'); present(k, x + 0.4, 2.05, -2.95, 0.42, '#5fd068', '#fff6e2'); } else present(k, x + 0.1, 2.05, -3, 0.55, '#ff8fc7', '#fff6e2');
     });
-    // Heaps of them at both ends of the rug.
-    for (const s of [-1, 1]) { present(k, s * 7.1, 0, 0.75, 0.95, s < 0 ? '#e8483f' : '#4fa3ff', '#ffd23f'); present(k, s * 6.2, 0, 1, 0.6, '#5fd068', '#fff6e2'); present(k, s * 7.05, 0.95, 0.72, 0.55, '#b993ff', '#fff6e2'); k.block(s * 7.1, 0.75, 0.95, 0.95, 1.5); k.block(s * 6.2, 1, 0.6, 0.6, 0.6); }
+    // The counter: stripes at the side and at the end, gold round the top, and on it what suits a head.
+    k.box('#7d2436', 3.05, 0, 0.15, 1.1, 1, 4.5, '#efc48d'); k.box('#e0a94e', 2.46, 0.88, 0.15, 0.1, 0.12, 4.6, '#ffd98a'); k.box('#e0a94e', 3.05, 0.88, 2.43, 1.28, 0.12, 0.1, '#ffd98a');
+    for (let i = 0; i < 11; i++) k.box(i % 2 ? '#fff6e2' : '#e0567f', 2.48, 0.12, -1.85 + i * 0.4, 0.03, 0.7, 0.39); for (let i = 0; i < 3; i++) k.box(i % 2 ? '#fff6e2' : '#e0567f', 2.69 + i * 0.36, 0.12, 2.41, 0.35, 0.7, 0.03);
+    k.block(3.05, 0.15, 1.1, 4.5, 1); k.block(3.05, -2.95, 1.2, 0.6);
+    k.box('#5b3b60', 3.1, 1, -1.65, 0.6, 0.34, 0.45, '#8a5bd0'); k.neon('#bfe6ee', 3.1, 1.14, -1.41, 0.4, 0.14, 0.02);
+    ([['propeller', '#1f8a68'], ['topper', '#c22f45'], ['cap', '#17808a']] as [string, string][]).forEach(([n, c], i) => { const z = -0.55 + i * 0.95; k.box(c, 3.05, 1, z, 0.8, 0.14, 0.5, '#fff0d0'); ware(n, 3.05, 1.14, z + 0.1, 0.58); });
+    present(k, 3.05, 1, 2.05, 0.46, '#4fa3ff', '#fff6e2');
+    // A rail with clothes, and a heap of presents at the open end.
+    for (const s of [-1, 1]) { k.box('#e0a94e', -2 + s * 1.25, 0, -0.7, 0.1, 1.55, 0.1, '#ffd98a'); k.box('#e0a94e', -2 + s * 1.25, 0, -0.7, 0.14, 0.08, 0.8, '#ffd98a'); } k.box('#e0a94e', -2, 1.5, -0.7, 2.6, 0.09, 0.09, '#ffd98a');
+    ['#e8483f', '#ffd23f', '#4f9cff', '#fff6e2', '#2f9e77', '#b993ff', '#ff8fc7'].forEach((c, i) => { const x = -2.96 + i * 0.32; k.box(c, x, 0.55, -0.7, 0.2, 0.9, 0.62); k.box('#8a95a6', x, 1.44, -0.7, 0.05, 0.08, 0.05); });
+    k.block(-2, -0.7, 2.7, 0.7, 1.55);
+    present(k, -3.3, 0, 1.1, 0.8, '#e8483f', '#ffd23f'); present(k, -2.55, 0, 1.4, 0.5, '#5fd068', '#fff6e2'); present(k, -3.27, 0.79, 1.08, 0.48, '#b993ff', '#fff6e2'); k.block(-3.3, 1.1, 0.8, 0.8, 1.2); k.block(-2.55, 1.4, 0.5, 0.5, 0.5);
   },
   bar(k) {
     k.box('#6b2f35', 0, 0, -0.8, 12.4, 1.1, 0.85, '#efc48d'); k.neon('#ffc46b', 0, 0.12, -0.36, 12, 0.08, 0.03); k.box('#e0a94e', 0, 0.98, -0.34, 12.5, 0.12, 0.08); k.block(0, -0.8, 12.4, 0.85, 1.1);
@@ -498,7 +584,27 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.box('#d8e2f0', -3.4, 1.1, -0.9, 1, 0.75, 0.55, '#fffdf5'); k.box('#35203a', -3.4, 1.18, -0.61, 0.7, 0.3, 0.05); k.tube('#fffdf5', -3.4, 1.1, -0.5, 0.1, 0.16);
     for (const [x, c] of [[-1.6, '#ffd447'], [0.6, '#e8483f'], [2.1, '#7fd0ea'], [4.6, '#ffd447']] as [number, string][]) { k.tube('#fffdf5', x, 1.1, -0.6, 0.12, 0.3, 0.15, c); k.box('#e8483f', x + 0.05, 1.38, -0.6, 0.04, 0.2, 0.04); }
     k.tube('#8a4b34', 3.3, 1.1, -0.8, 0.34, 0.14, 0.42); for (const [x, z] of [[3.15, -0.8], [3.42, -0.7], [3.35, -0.95]]) k.tube('#ffd447', x, 1.2, z, 0.12, 0.16, 0.08);
-    for (const c of CHAIRS) if (c.place === 'bar') { k.tube('#5b3b60', c.x - k.p.x, 0, c.z - k.p.z, 0.12, 0.6); k.tube('#e0a94e', c.x - k.p.x, 0, c.z - k.p.z, 0.3, 0.06); k.tube('#b52f3a', c.x - k.p.x, 0.6, c.z - k.p.z, 0.4, 0.14, 0.4, '#d9505a'); k.block(c.x - k.p.x, c.z - k.p.z, 0.55, 0.55, 0.74); }
+    for (let i = 0; i < 7; i++) { const c = -5.25 + i * 1.75; k.tube('#5b3b60', c, 0, 0.8, 0.12, 0.6); k.tube('#e0a94e', c, 0, 0.8, 0.3, 0.06); k.tube('#b52f3a', c, 0.6, 0.8, 0.4, 0.14, 0.4, '#d9505a'); k.block(c, 0.8, 0.55, 0.55, 0.74); }
+  },
+  slots(k) {
+    // With their backs to the wall.
+    const dark = '#3a1420', gold = '#e3b04f', bright = '#ffd98a';
+    for (let i = 0; i < 5; i++) {
+      const x = (i - 2) * 2.1, z = -1.65, c = ['#2f7de1', '#c22f45', '#1f8a68', '#7a4bc4', '#d68a2a'][i];
+      k.box(dark, x, 0, z + 0.1, 1.45, 1.05, 1, shade(c, 0.1), c); k.box(gold, x, 1.05, z - 0.17, 1.55, 1.42, 0.5, bright);
+      for (let n = 0; n < 3; n++) k.show(`reel-${['cookie', 'seven', 'bell'][(i + n * (i % 3)) % 3]}`, x + (n - 1) * 0.4, 1.2, z + 0.12, 0.39, 0.88);
+      k.neon('#fff0c8', x, 2.14, z + 0.12, 1.2, 0.16, 0.04); k.box('#ffe9c7', x - 0.25, 1.05, z + 0.35, 0.08, 0.24, 0.08); k.box('#e8483f', x - 0.25, 1.27, z + 0.35, 0.17, 0.15, 0.17); k.box('#ffd447', x + 0.25, 1.05, z + 0.4, 0.2, 0.07, 0.2);
+      k.tube('#5b3b60', x, 0, z + 1.4, 0.12, 0.5); k.tube(c, x, 0.5, z + 1.4, 0.36, 0.14); k.block(x, z + 1.4, 0.5, 0.5, 0.64); k.block(x, z, 1.45, 1.2, 2.47);
+    }
+  },
+  free(k) {
+    // It waits for a game: a curtain, and a rope before it.
+    const z = -k.p.d / 2 + 0.3, w = 4.6, gold = '#e3b04f', bright = '#ffd98a', stone = '#efe2cb';
+    for (let i = 0; i < 12; i++) k.box(i % 2 ? '#8f1f36' : '#b3304a', ((i + 0.5) / 12 - 0.5) * w, 0.05, z + (i % 2 ? 0 : 0.08), w / 12 + 0.02, 3.5, 0.22);
+    for (const s of [-1, 1]) { k.box(stone, s * (w / 2 + 0.25), 0, z, 0.42, 3.9, 0.42); k.box(gold, s * (w / 2 + 0.25), 0, z, 0.56, 0.3, 0.56, bright); }
+    k.box(gold, 0, 3.5, z, w + 1.1, 0.45, 0.56, bright);
+    k.block(0, z, w + 1, 0.5);
+    k.R.posts([[k.p.x - 2.2, k.p.z + 0.4], [k.p.x, k.p.z + 0.4], [k.p.x + 2.2, k.p.z + 0.4]]);
   },
   sofa(k) { sofas(k, '#2f7f8f'); },
   sofa2(k) { sofas(k, '#8a4fa8'); },
@@ -525,5 +631,59 @@ function sofas(k: Kit, c: string): void {
   k.tube('#e0a94e', s2(k), 0, -2.75, 0.2, 0.08); k.tube('#e0a94e', s2(k), 0.08, -2.75, 0.05, 2, 0.05); k.neon('#fff0c8', s2(k), 2, -2.75, 0.55, 0.45, 0.55);
 }
 /** The lamp stands on the outer side. */
-const s2 = (k: Kit): number => (k.p.id === 'sofa' ? -3.45 : 3.45);
+const s2 = (k: Kit): number => (k.p.of === 'sofa' ? -3.45 : 3.45);
 function bench(k: Kit, x: number, z: number, c: string): void { k.box('#5b3b60', x, 0, z, 1.6, 0.35, 0.4); k.box(c, x, 0.35, z, 1.8, 0.12, 0.5); k.block(x, z, 1.8, 0.5, 0.47); }
+
+const pot = (k: Kit, r: number, h: number, c = '#93424a'): void => k.tube(c, 0, 0, 0, r * 0.78, h, r, '#4b2a22');
+const GREEN = ['#3f8a5a', '#56a46a', '#2f6f4d'];
+/** What only looks nice. Each stands in the middle of its room; plan.ts says how much that is. */
+const NICE: Record<DecorKind, (k: Kit) => void> = {
+  palm(k) { k.R.plant(k.p.x, k.p.z); },
+  ball(k) {
+    pot(k, 0.42, 0.5, '#5b3b60'); k.box('#6b3f2a', 0, 0.5, 0, 0.12, 0.4, 0.12);
+    for (const [y, w, c] of [[0.8, 0.62, 2], [0.96, 0.86, 0], [1.3, 0.86, 1], [1.6, 0.6, 0]]) k.box(GREEN[c], 0, y, 0, w, 0.34, w); k.block(0, 0, 0.8, 0.8);
+  },
+  cactus(k) {
+    pot(k, 0.36, 0.4, '#d9803f'); k.box('#3f8a5a', 0, 0.4, 0, 0.32, 1.15, 0.32, '#56a46a');
+    for (const [s, y] of [[-1, 0.8], [1, 0.95]]) { k.box('#3f8a5a', s * 0.27, y, 0, 0.3, 0.16, 0.2); k.box('#3f8a5a', s * 0.36, y, 0, 0.18, 0.42, 0.2, '#56a46a'); }
+    k.box('#ff8fc7', 0, 1.55, 0, 0.18, 0.12, 0.18, '#ffd0e6'); k.block(0, 0, 0.75, 0.75, 1.6);
+  },
+  fern(k) {
+    pot(k, 0.4, 0.35, '#225a66');
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, c = GREEN[i % 3]; for (const [r, y, w] of [[0.18, 0.4, 0.2], [0.33, 0.58, 0.17], [0.48, 0.5, 0.14]]) k.box(c, Math.cos(a) * r, y + (i % 2) * 0.14, Math.sin(a) * r, w, 0.12, w); }
+    k.box(GREEN[1], 0, 0.5, 0, 0.3, 0.45, 0.3); k.block(0, 0, 0.9, 0.9, 0.9);
+  },
+  flowers(k) {
+    k.box('#8a4b34', 0, 0, 0, 2.3, 0.45, 0.7, '#4b2a22'); k.box('#e0a94e', 0, 0.36, 0, 2.36, 0.08, 0.76, '#4b2a22');
+    for (let i = 0; i < 14; i++) { const x = -1 + (i % 7) * 0.33, z = i < 7 ? -0.16 : 0.16, h = 0.24 + ((i * 5) % 3) * 0.09; k.box(GREEN[i % 3], x, 0.42, z, 0.24, h, 0.24); k.box(['#ff6257', '#ffd23f', '#ff8fc7', '#fff6e2'][(i * 3) % 4], x, 0.42 + h, z, 0.19, 0.13, 0.19); }
+    k.block(0, 0, 2.3, 0.7, 0.85);
+  },
+  hedge(k) { k.box('#5a2f24', 0, 0, 0, 3, 0.25, 0.66); for (let i = 0; i < 9; i++) k.box(GREEN[(i * 2) % 3], -1.3 + i * 0.325, 0.25, (i % 2) * 0.05, 0.34, 0.74 + (i % 3) * 0.04, 0.6); k.block(0, 0, 3, 0.66, 1); },
+  tree(k) {
+    k.box('#d8c39c', 0, 0, 0, 1.3, 0.5, 1.3, '#4b2a22'); k.box('#e0a94e', 0, 0.4, 0, 1.38, 0.1, 1.38, '#4b2a22'); k.box('#6b3f2a', 0, 0.5, 0, 0.24, 1.4, 0.24);
+    for (const [x, y, z, w, c] of [[0, 1.6, 0, 1.6, 2], [-0.25, 2.1, 0.15, 1.3, 0], [0.3, 2.3, -0.1, 1.2, 1], [0, 2.85, 0, 0.9, 1], [0.5, 1.8, 0.45, 0.6, 0]]) k.box(GREEN[c], x, y, z, w, 0.66, w);
+    for (const [x, y, z] of [[-0.6, 1.8, 0.81], [0.2, 1.75, 0.81], [0.1, 2.35, 0.81], [0.7, 2.5, 0.5]]) k.box('#ff9a3c', x, y, z, 0.18, 0.18, 0.12, '#ffc46b');
+    k.block(0, 0, 1.3, 1.3);
+  },
+  bench(k) {
+    for (const s of [-1, 1]) k.box('#5a2f24', s * 0.95, 0, 0, 0.16, 0.42, 0.7); k.box('#b52f3a', 0, 0.42, 0.05, 2.3, 0.14, 0.72, '#d9505a'); k.box('#5a2f24', 0, 0.56, -0.34, 2.3, 0.52, 0.12, '#e0a94e'); k.box('#b52f3a', 0, 0.62, -0.26, 2.1, 0.36, 0.08);
+    k.block(0, 0, 2.3, 0.8, 0.56); k.block(0, -0.34, 2.3, 0.14, 1.08);
+  },
+  lamp(k) { k.tube('#e0a94e', 0, 0, 0, 0.32, 0.1); k.tube('#e0a94e', 0, 0.1, 0, 0.06, 2.1, 0.06); k.neon('#fff0c8', 0, 2.2, 0, 0.62, 0.55, 0.62); k.box('#e0a94e', 0, 2.75, 0, 0.7, 0.08, 0.7, '#ffd98a'); k.block(0, 0, 0.5, 0.5); },
+  ropes(k) { const { x, z } = k.p; k.R.posts([[x - 1.5, z], [x, z], [x + 1.5, z]]); },
+  stand(k) { k.tube('#5b3b60', 0, 0, 0, 0.36, 0.08); k.tube('#5b3b60', 0, 0.08, 0, 0.09, 0.8, 0.09); k.tube('#8a4b34', 0, 0.86, 0, 0.58, 0.1, 0.6, '#c98a5a'); k.tube('#fffdf5', -0.2, 0.96, 0.1, 0.12, 0.24, 0.14, '#ffd447'); k.tube('#e8483f', 0.22, 0.96, -0.08, 0.12, 0.3, 0.14, '#ffb0a8'); k.block(0, 0, 1.1, 1.1, 0.96); },
+  tank(k) {
+    k.box('#5a2f24', 0, 0, 0, 2.5, 0.7, 0.8, '#e0a94e'); k.neon('#5fc4e8', 0, 0.7, 0, 2.4, 0.95, 0.7); k.box('#e0a94e', 0, 1.65, 0, 2.5, 0.14, 0.8, '#ffd98a');
+    k.neon('#e8d9a8', 0, 0.71, 0.36, 2.36, 0.14, 0.02); for (const [x, y, c] of [[-0.8, 1.2, '#ff8a3c'], [-0.1, 0.98, '#ffd23f'], [0.65, 1.3, '#ff6257'], [0.9, 1, '#ffffff']] as [number, number, string][]) { k.neon(c, x, y, 0.37, 0.28, 0.16, 0.02); k.neon(c, x + 0.19, y - 0.03, 0.37, 0.09, 0.22, 0.02); }
+    for (const x of [-1, 0.3]) k.neon('#3f8a5a', x, 0.85, 0.36, 0.1, 0.5, 0.02);
+    k.block(0, 0, 2.5, 0.8, 1.79);
+  },
+  statue(k) { // A cookie with a bite out of it, in gold.
+    k.box('#efe2cb', 0, 0, 0, 1.5, 0.3, 1.5); k.box('#efe2cb', 0, 0.3, 0, 1.1, 0.7, 1.1); k.box('#e3b04f', 0, 0.94, 0, 1.24, 0.12, 1.24, '#ffd98a');
+    COOKIE.forEach((row, r) => [...row].forEach((c, i) => { if (c !== ' ') k.box(c === 'o' ? '#8a5228' : '#e8b85a', (i - 4) * 0.22, 1.06 + (8 - r) * 0.22, 0, 0.22, 0.22, c === 'o' ? 0.44 : 0.36, '#ffdf90'); }));
+    k.block(0, 0, 1.5, 1.5);
+  },
+  divider(k) { for (const x of [-1, 0, 1]) { k.box('#5a2f24', x, 0, (x % 2) * 0.05, 0.98, 2.05, 0.12, '#e0a94e'); k.box('#225a66', x, 0.2, (x % 2) * 0.05 + 0.02, 0.78, 1.65, 0.12); k.box('#e0a94e', x, 0.95, (x % 2) * 0.05 + 0.04, 0.3, 0.3, 0.12); } k.block(0, 0, 3, 0.3, 2.05); },
+  rug(k) { for (const [c, w, d, h] of [['#3b1a26', 5, 3.4, 0.012], ['#e3b45c', 4.8, 3.2, 0.018], ['#7d2436', 4.5, 2.9, 0.024], ['#e3b45c', 3.5, 1.9, 0.03], ['#8f2f44', 3.38, 1.78, 0.036]] as [string, number, number, number][]) k.box(c, 0, 0, 0, w, h, d, c); },
+};
+const COOKIE = ['  xxxx   ', ' xxxoxx  ', 'xoxxxx   ', 'xxxxxxxx ', 'xxxoxxxxx', 'xxxxxxoxx', 'xoxxxxxxx', ' xxxxoxx ', '  xxxxx  '];

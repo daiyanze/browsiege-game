@@ -11,7 +11,7 @@ const WHO = {
   admin: ALL, blackjack: ALL, hearts: ALL, maximize: ALL, slots: ALL, blockade: ALL,
   brawl: ['games/brawl/src/data.ts', 'HEROES'], closeall: ['games/closeall/src/data.ts', 'HEROES'], combo: ['games/combo/src/data.ts', 'HEROES'],
   fighter: ['games/fighter/src/data.ts', 'HEROES'], hoops: ['games/hoops/src/data.ts', 'HEROES'], run: ['games/run/src/data.ts', 'HEROES'],
-  plug: ['games/plug/src/data.ts', 'CAST'], patch: ['games/patch/src/data.ts', 'HEROES'],
+  plug: ['games/plug/src/data.ts', 'CAST'], patch: ['games/patch/src/data.ts', 'HEROES'], slide: ['games/slide/src/data.ts', 'PLAYED'],
 };
 const TONGUES = ['zh', 'en', 'fr', 'de', 'pt'];
 
@@ -26,8 +26,8 @@ export function listGames() {
 }
 
 /** `make` has a function for every game but the tide, by its id in games.json. */
-export async function makeLobby({ level, make, web }) {
-  const games = listGames(), out = 'dist/lobby';
+export async function makeLobby({ level, make, web, edit = false }) {
+  const games = listGames(), out = edit ? 'dist/lobby-edit' : 'dist/lobby';
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
   mkdirSync(`${out}/games`, { recursive: true });
@@ -56,7 +56,9 @@ export async function makeLobby({ level, make, web }) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
     b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MEET = ${JSON.stringify(meet)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
   } };
-  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people] });
+  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people], define: { EDIT: String(edit) } });
+  // To move things about in the hall it takes no games.
+  if (edit) { for (const d of ['games', 'film', ...readdirSync(`${out}/art`).filter((f) => /-(en|fr|de|pt)\./.test(f)).map((f) => `art/${f}`)]) rmSync(`${out}/${d}`, { recursive: true, force: true }); return out; }
   await build({ ...common, entryPoints: ['lobby/src/inside.ts'], outfile: `${out}/games/inside.js` });
   await build({ ...common, entryPoints: ['lobby/src/tune.ts'], outfile: `${out}/games/tune.js` });
 

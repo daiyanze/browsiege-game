@@ -75,6 +75,8 @@ export function spend(n: number): boolean {
   if (n) { p.n -= n; save(p); }
   return true;
 }
+/** Everything as for somebody who has never played. How much the tables have paid today still counts. */
+export function restart(): void { const { day, net, next } = open(); save({ n: FIRST_COINS, c: 0, day, net, next, seats: {} }); }
 /** Tells whenever the number of coins or cookies may have changed, here or in another tab or frame. Returns what ends it. */
 export function watchCoins(f: (coins: number, cookies: number) => void): () => void {
   const other = (e: StorageEvent) => { if (e.key === KEY || e.key === null) { const p = open(); f(p.n, p.c); } };

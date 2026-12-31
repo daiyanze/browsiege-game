@@ -42,17 +42,17 @@ export class Shop {
     $('shopTake').onclick = () => { hold(this.at.tool); asks.sing('pick'); asks.say(say('taken', { what: nameOf(this.at.tool) })); this.show(); $('shopBuy').focus({ preventScroll: true }); };
   }
   open(): void { this.go(this.aisle); }
-  go(a: Aisle): void {
+  go(a: Aisle, from = Math.sign(AISLES.indexOf(a) - AISLES.indexOf(this.aisle))): void {
     this.aisle = a;
     const mine = (a === 'tool' ? TOOLS : WEARS).map((g) => this.tiles.get(g.id)!);
-    for (const b of this.tiles.values()) b.hidden = true;
     // One's own animal is in these, and it may be another one by now.
     if (a === 'wear') for (const w of WEARS) this.tiles.get(w.id)!.firstElementChild!.replaceChildren(this.asks.alone({ [w.slot]: w.id }, w.slot));
-    this.pages.set(mine); this.show();
+    this.pages.set(mine, from); this.show();
+    for (const e of this.tiles.values()) if (!mine.includes(e)) e.hidden = true;
     const b = this.tiles.get(this.at[a])!;
     this.pages.show(b); b.focus({ preventScroll: true });
   }
-  by(n: number): void { this.asks.sing('move'); this.go(AISLES[(AISLES.indexOf(this.aisle) + n + AISLES.length) % AISLES.length]); }
+  by(n: number): void { this.asks.sing('move'); this.go(AISLES[(AISLES.indexOf(this.aisle) + n + AISLES.length) % AISLES.length], n); }
   private choose(id: string): void { if (id !== this.at[this.aisle]) { this.at[this.aisle] = id; this.show(); } }
   private act(): void {
     const id = this.at[this.aisle], w = wearOf(id), s = stuff();
@@ -65,7 +65,7 @@ export class Shop {
   }
   show(): void {
     const s = stuff(), id = this.at[this.aisle], t = toolOf(id), w = wearOf(id), stop = prefs.lang === 'zh' ? '，' : ', ', own = !!w && s.own.includes(id);
-    $('shopName').textContent = say('shop');
+    $('shop').setAttribute('aria-label', say('shop'));
     this.tabs.forEach((b, i) => { b.textContent = say(AISLES[i] === 'tool' ? 'gadgets' : 'outfits'); b.setAttribute('aria-pressed', String(AISLES[i] === this.aisle)); });
     $('shopPurse').innerHTML = COIN_SVG; $('shopPurse').append(coins().toLocaleString(prefs.lang)); $('shopPurse').setAttribute('aria-label', say('coins', { n: coins() }));
     for (const [i, b] of this.tiles) {
@@ -79,9 +79,9 @@ export class Shop {
     }
     $('shopThing').textContent = nameOf(id);
     $('shopLine').textContent = t ? [doesOf(id), ...(t.secs ? [say('secs', { s: t.secs })] : []), ...(s.bag[id] && s.held === id ? [say('atHand')] : [])].join(stop) : [say(`tier${w!.tier}`), say(w!.slot), ...(own ? [say('mine')] : [])].join(stop);
-    $('shopTake').hidden = !t || !s.bag[id] || s.held === id; $('shopTake').textContent = say('take');
-    const b = $('shopBuy');
+    $('shopTake').hidden = !t || !s.bag[id] || s.held === id; $('shopTake').lastElementChild!.textContent = say('take');
+    const b = $('shopBuy').lastElementChild as HTMLElement;
     if (own) b.textContent = s.on[w!.slot] === id ? say('takeOff') : say('putOn');
-    else { b.innerHTML = `<span></span>${COIN_SVG}${w ? TIERS[w.tier] : t!.price}`; b.firstElementChild!.textContent = say('buy'); }
+    else { b.innerHTML = `<b></b>${COIN_SVG}${w ? TIERS[w.tier] : t!.price}`; b.firstElementChild!.textContent = say('buy'); }
   }
 }
