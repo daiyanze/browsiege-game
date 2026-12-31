@@ -5,7 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const GAMES = JSON.parse(readFileSync('games.json', 'utf8'));
-const [os, pics = 'test/out'] = process.argv.slice(2);
+const [os, pics = 'dist/out'] = process.argv.slice(2);
 const ID = 'io.github.daiyanze.browsiege', PORT = 8123;
 mkdirSync(pics, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
