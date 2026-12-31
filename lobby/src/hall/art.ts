@@ -99,6 +99,16 @@ export const key = (s: string, color: string): HTMLCanvasElement => canvas(128, 
   g.fillStyle = color; g.beginPath(); g.roundRect(9, 6, 110, 108, 14); g.fill();
   write(g, s, 64, 62, s.length > 2 ? 46 : 72, color === '#fffdf5' ? '#2b2238' : '#fff', 100);
 });
+/** The field of a pinball table, seen from above. */
+export const pinfield = (ground: string, ray: string, hot: string): HTMLCanvasElement => canvas(144, 208, (g) => {
+  g.fillStyle = ground; g.fillRect(0, 0, 144, 208);
+  g.fillStyle = ray; for (let i = 0; i < 12; i += 2) { const a = (i * Math.PI) / 6; g.beginPath(); g.moveTo(72, 150); g.lineTo(72 + Math.cos(a) * 260, 150 + Math.sin(a) * 260); g.lineTo(72 + Math.cos(a + 0.4) * 260, 150 + Math.sin(a + 0.4) * 260); g.fill(); }
+  g.strokeStyle = '#fff5dc'; g.lineWidth = 5; g.lineCap = 'round';
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(72 + s * 58, 140); g.lineTo(72 + s * 58, 166); g.lineTo(72 + s * 36, 182); g.stroke(); g.fillStyle = hot; g.beginPath(); g.moveTo(72 + s * 46, 134); g.lineTo(72 + s * 46, 158); g.lineTo(72 + s * 32, 166); g.fill(); }
+  // A ramp round the top, and lights.
+  g.lineWidth = 3; for (const r of [50, 60]) { g.beginPath(); g.moveTo(72 - r, 112); g.lineTo(72 - r, 66); g.arc(72, 66, r, Math.PI, 0); g.lineTo(72 + r, 84); g.stroke(); }
+  for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#ffd447' : hot; const a = (i / 10) * Math.PI * 2; g.beginPath(); g.arc(72 + Math.cos(a) * 17, 134 + Math.sin(a) * 17, 3.4, 0, 7); g.fill(); }
+});
 export const cross = (): HTMLCanvasElement => canvas(96, 96, (g) => {
   g.fillStyle = '#e8483f'; g.fillRect(0, 0, 96, 96);
   g.strokeStyle = '#fff'; g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 26); g.lineTo(70, 70); g.moveTo(70, 26); g.lineTo(26, 70); g.stroke();

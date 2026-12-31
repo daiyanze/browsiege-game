@@ -27,5 +27,6 @@
   {"id": "history", "kind": "adventure"},
   {"id": "blockade", "kind": "versus"},
   {"id": "patch", "kind": "adventure"},
-  {"id": "slide", "kind": "adventure"}
+  {"id": "slide", "kind": "adventure"},
+  {"id": "pinball", "kind": "adventure", "paint": "#1f6470", "ink": "#fff", "name": {"zh": "跳出率", "en": "Bounce Rate", "fr": "Bounce Rate", "de": "Bounce Rate", "pt": "Bounce Rate"}, "line": {"zh": "十张弹珠台，机关张张不同", "en": "Ten pinball tables, no two built alike", "fr": "Dix flippers, tous différents", "de": "Zehn Flippertische, keiner wie der andere", "pt": "Dez mesas de pinball, nenhuma igual"}}
 ]

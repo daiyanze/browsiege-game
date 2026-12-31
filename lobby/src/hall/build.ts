@@ -73,6 +73,7 @@ export class Room {
     for (const n of ['cookie', 'seven', 'bell']) add(`reel-${n}`, art.reel(n));
     for (const n of WARES) { const c = icon(n); add(`ware-${n}`, art.canvas(c.width * 6, c.height * 6, (g) => { g.fillStyle = '#fff0d0'; g.fillRect(0, 0, c.width * 6, c.height * 6); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, c.width * 6, c.height * 6); })); this.wares[n] = c.width / c.height; }
     add('back', art.cardBack('#c2304a')); add('cross', art.cross());
+    add('field0', art.pinfield('#1f6470', '#2b7d88', '#e8483f')); add('field1', art.pinfield('#6b3f8f', '#7f52a6', '#ffb21f'));
     add('404', art.words('404', 180, 80, 70, '#fff', '#2f9e77')); add('title', art.words('BROWSIEGE', 900, 170, 170, '#ffe9c7', '#552330'));
     add('scores', scores); add('wheel', art.wheel(256));
     add('coin', art.coin()); add('cookie', art.cookie());
@@ -162,6 +163,11 @@ export class Room {
   lay(s: Spot, x: number, y: number, z: number, w: number, d: number, a = 0): void {
     const [c, n] = [Math.cos(a), Math.sin(a)], q = (u: number, v: number): V => [x + u * c + v * n, y, z - u * n + v * c];
     this.lit.face(q(-w / 2, d / 2), q(w / 2, d / 2), q(w / 2, -d / 2), q(-w / 2, -d / 2), [0, 1, 0], s);
+  }
+  /** One that lies and rises towards the back: `y` is how high its middle is, `up` how much higher its far end is than the near one. */
+  slope(s: Spot, x: number, y: number, z: number, w: number, d: number, up: number): void {
+    const n = Math.hypot(up, d), [a, b] = [y - up / 2, y + up / 2];
+    this.lit.face([x - w / 2, a, z + d / 2], [x + w / 2, a, z + d / 2], [x + w / 2, b, z - d / 2], [x - w / 2, b, z - d / 2], [0, d / n, up / n], s);
   }
   /** Round, and narrower or wider at the top with `r2`. `long` stretches it from left to right. */
   tube(c: string, x: number, y: number, z: number, r: number, h: number, r2 = r, top = shade(c, 0.14), long = 0, n = 18): void {
@@ -494,6 +500,25 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.box('#b8a48a', -1.8, 0.3, -1, 1, 0.7, 0.8); for (const s of [-1, 1]) { k.box('#cdbb9f', -1.8 + s * 0.5, 0.3, -0.8, 0.36, 1.1, 0.36); k.box('#7a4fc0', -1.8 + s * 0.5, 1.4, -0.8, 0.44, 0.2, 0.44); } k.box('#35203a', -1.8, 0.3, -0.58, 0.3, 0.45, 0.03); k.box('#5b3b60', -1.8, 1, -1, 0.06, 1, 0.06); k.box('#ffd447', -1.58, 1.72, -1, 0.4, 0.26, 0.04); k.block(-1.8, -0.95, 1.4, 0.9, 1.6);
     k.box('#6d6478', 1.7, 0.3, -1.2, 0.9, 0.7, 0.7, '#8d8498'); k.box('#1b1420', 1.7, 0.3, -0.84, 0.4, 0.45, 0.03); for (const x of [1.35, 1.6]) k.box('#ffd447', x, 0.3, -0.6, 0.18, 0.16, 0.18); k.block(1.7, -1.2, 0.9, 0.7, 1);
     for (const [x, z, c, pic] of [[-0.4, 0.3, '#2f7de1', 'popup0'], [1, 0.3, '#e8483f', 'popup1']] as [number, number, string, string][]) { k.box(c, x, 0.3, z, 0.7, 0.55, 0.3); k.show(pic, x, 0.34, z + 0.16, 0.62, 0.46); k.block(x, z, 0.7, 0.3, 0.85); }
+  },
+  pinball(k) {
+    // A large one to look into, and a small one on each side to stand at. Its ball and flippers move, see hall.ts.
+    const table = (x: number, z: number, w: number, d: number, h: number, c: string, pic: string, back: number): void => {
+      const up = d * 0.14;
+      for (const a of [-1, 1]) for (const b of [-1, 1]) k.box('#c9963f', x + a * (w / 2 - 0.12), 0, z + b * (d / 2 - 0.14), 0.16, h, 0.16, '#ffd98a');
+      k.box(c, x, h - 0.3, z, w, 0.4, d);
+      k.R.slope(k.R.pics[pic], k.p.x + x, k.y + h + 0.13 + up / 2, k.p.z + z, w - 0.2, d - 0.16, up);
+      // The sides rise with it.
+      for (const a of [-1, 1]) for (let i = 0; i < 6; i++) k.box('#e3b04f', x + a * (w / 2 - 0.05), h + 0.1, z + d / 2 - (d * (i + 0.5)) / 6, 0.12, 0.16 + (up * (i + 0.8)) / 6, d / 6, '#ffd98a');
+      k.box('#e3b04f', x, h - 0.2, z + d / 2, w + 0.04, 0.38, 0.12, '#ffd98a');
+      k.box(c, x, h - 0.1, z - d / 2 - 0.12, w + 0.1, back + 0.1, 0.24); k.neon('#ffd447', x, h + back - 0.38, z - d / 2 + 0.02, w - 0.3, 0.24, 0.04);
+      k.block(x, z - 0.06, w, d + 0.3, h + 0.2);
+    };
+    table(0, 0, 2.7, 3.3, 0.55, '#8a2434', 'field0', 1);
+    for (const x of [-2.75, 2.75]) table(x, -0.2, 1.25, 1.9, 0.75, '#3a2458', 'field1', 0.85);
+    // Three bumpers and the wire of the ramp over them.
+    for (const [x, z, c] of [[-0.45, -0.75, '#e8483f'], [0.45, -0.75, '#ffb21f'], [0, -0.2, '#4f9cff']] as [number, number, string][]) { const h = 0.93 - z * 0.14; k.tube('#fff5dc', x, h, z, 0.2, 0.16); k.tube(c, x, h + 0.16, z, 0.27, 0.1, 0.22, '#fff5dc'); }
+    k.box('#ffe09a', -0.98, 1.3, -0.5, 0.06, 0.06, 1.7); k.box('#ffe09a', 0.98, 1.3, -0.75, 0.06, 0.06, 1.2); k.box('#ffe09a', 0, 1.3, -1.35, 2, 0.06, 0.06);
   },
   slide(k) {
     // A piece of the road: a card to follow, a paywall, the crowd in between, and the slider at the near end.

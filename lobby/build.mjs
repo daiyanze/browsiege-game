@@ -50,8 +50,9 @@ const without = (ids) => ({ name: 'without', setup(b) {
 export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   const all = listGames(), has = app && JSON.parse(readFileSync('app/games.json', 'utf8')).map((g) => g.id);
   const games = app ? all.filter((g) => has.includes(g.id)) : all, out = app || (edit ? 'dist/lobby-edit' : 'dist/lobby');
-  // The hall is the same everywhere, so every game there has to have its bay, and no bay a game that is not there.
-  const { west, east, north, wall } = JSON.parse(readFileSync('lobby/src/hall/bays.json', 'utf8')), there = [west, east, north, wall].flat(2).filter((id) => id && id !== 'wheel');
+  // The hall is the same everywhere, so every game there has to have its bay, and no bay a game that is not there. In the
+  // app the bay of a game that it does not have is an empty one.
+  const bays = JSON.parse(readFileSync('lobby/src/hall/bays.json', 'utf8'), (_, v) => (app && typeof v === 'string' && all.some((g) => g.id === v) && !has.includes(v) ? null : v)), { west, east, north, wall } = bays, there = [west, east, north, wall].flat(2).filter((id) => id && id !== 'wheel');
   if (there.sort().join() !== games.map((g) => g.id).sort().join()) throw new Error(`lobby/src/hall/bays.json has ${there}\nthe ${app ? 'app' : 'lobby'} has ${games.map((g) => g.id)}`);
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });
@@ -82,7 +83,8 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
     b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
   } };
-  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people, ...(app ? [without([...all.map((g) => g.id).filter((id) => !has.includes(id)), 'city'])] : [])], define: { EDIT: String(edit), IN_APP: String(!!app) } });
+  const yard = { name: 'bays', setup(b) { b.onLoad({ filter: /hall\/bays\.json$/ }, () => ({ contents: JSON.stringify(bays), loader: 'json' })); } };
+  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people, yard, ...(app ? [without([...all.map((g) => g.id).filter((id) => !has.includes(id)), 'city'])] : [])], define: { EDIT: String(edit), IN_APP: String(!!app) } });
   // To move things about in the hall it takes no games.
   if (edit) { for (const d of ['games', 'film', ...readdirSync(`${out}/art`).filter((f) => /-(en|fr|de|pt)\./.test(f)).map((f) => `art/${f}`)]) rmSync(`${out}/${d}`, { recursive: true, force: true }); return out; }
   await build({ ...common, entryPoints: ['lobby/src/inside.ts'], outfile: `${out}/games/inside.js` });
