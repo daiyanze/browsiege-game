@@ -47,6 +47,9 @@ export const JAW = { bounce: 0.5, loss: 0.04, least: 0.32, grip: 0.3, high: 0.2 
 /** The furthest from its middle that a ball can be struck, as a share of its radius. */
 export const TIP = 0.5;
 
+/** The steepest that the back of the cue can be raised, in radians. */
+export const STEEP = 60 * deg;
+
 /** What a colour in snooker is worth is its place in here and two more. */
 export const COLOURS = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'] as const;
 

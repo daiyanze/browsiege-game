@@ -48,6 +48,12 @@ if (part('rules')) {
     check('low comes back, high goes on', draw < 0.4 && stun > draw + 0.1 && m.cue.x > -0.3, `${draw.toFixed(2)} ${stun.toFixed(2)} ${m.cue.x.toFixed(2)} m`);
   }
   {
+    // Along the table, struck beside its middle: how far it has gone sideways after 60 cm, and how long the shot lasts.
+    const bend = (lift, side, high = 0) => { const m = lay('nine', { 0: [-0.9, 0], 9: [1, 0.5] }), b = m.cue; m.physics.shoot(b, { angle: 0, force: 0.55, side, high, lift }); const v = b.vx; m.physics.run(() => b.x > -0.3 || b.vx < 0); return [b.y, v]; };
+    const [level, right, left, middle, more] = [bend(0, 0.8), bend(0.6, 0.8), bend(0.6, -0.8), bend(0.6, 0), bend(1.04, 0.8)];
+    check('a raised cue bends the way to the side that is struck, and takes speed', Math.abs(level[0]) < 1e-6 && Math.abs(middle[0]) < 1e-6 && right[0] > 0.02 && Math.abs(right[0] + left[0]) < 1e-6 && more[0] > right[0] * 1.5 && right[1] < level[1] * 0.9, [level, right, left, more].map((a) => a[0].toFixed(3)).join(' '));
+  }
+  {
     // A ball that rolls square into a cushion comes back with about half its speed, and with less out of a pocket's jaw.
     const back = (v) => { const m = lay('nine', { 0: [0.3, 0], 9: [-1, 0] }), b = m.cue, r = m.table.r; b.vy = v; b.wx = -v / r; m.physics.run(() => m.physics.knocks.length > 0); const was = v; m.physics.run(() => Math.abs(b.vy + r * b.wx) < 1e-3); return Math.abs(b.vy) / was; };
     const all = [1, 2, 3].map(back);
@@ -112,7 +118,7 @@ if (only !== 'rules') {
     return [c, page];
   };
   const start = (page) => page.waitForSelector('#start:not([disabled])', { timeout: 60000 });
-  const get = (page) => page.evaluate(() => ({ mode: pool.mode, step: pool.step, pull: pool.pull, shots: pool.match.s.shots, turn: pool.match.s.turn, deep: pool.view.deep, angle: pool.aim.angle, side: pool.aim.side, high: pool.aim.high, x: pool.match.cue.x, y: pool.match.cue.y, white: pool.view.spot(pool.match.cue.x, pool.match.cue.y) }));
+  const get = (page) => page.evaluate(() => ({ mode: pool.mode, step: pool.step, pull: pool.pull, shots: pool.match.s.shots, turn: pool.match.s.turn, deep: pool.view.deep, angle: pool.aim.angle, side: pool.aim.side, high: pool.aim.high, lift: pool.aim.lift, x: pool.match.cue.x, y: pool.match.cue.y, white: pool.view.spot(pool.match.cue.x, pool.match.cue.y) }));
   const toStep = (page, s) => page.waitForFunction((s) => s.includes(pool.step), s, { timeout: 60000 });
   if (part('mouse')) {
     // A mouse: choose a game, move the white one, aim, pull back, let go, and in depth.
@@ -139,6 +145,11 @@ if (only !== 'rules') {
     await page.keyboard.press('v'); await page.waitForTimeout(900);
     await page.mouse.move(600, 300); s = await get(page); await page.mouse.move(700, 300); n = await get(page);
     check('mouse: in depth it turns', n.deep && Math.abs(n.angle - s.angle) > 0.1);
+    s = await get(page); await page.keyboard.press('Shift+ArrowRight'); n = await get(page); check('keys: Shift and an arrow turn by a hair', n.angle - s.angle > 1e-4 && n.angle - s.angle < 0.003, (n.angle - s.angle).toFixed(4));
+    await page.keyboard.press('e'); const one = (await get(page)).lift; await page.keyboard.down('e'); await page.waitForTimeout(700); await page.keyboard.up('e'); n = await get(page); await page.keyboard.press('q'); s = await get(page);
+    check('keys: E raises the cue, Q lowers it', one > 0.01 && one < 0.03 && n.lift > one + 0.05 && s.lift < n.lift, `${one.toFixed(3)} ${n.lift.toFixed(3)} ${s.lift.toFixed(3)}`);
+    await page.click('#lift'); { const b = await page.locator('#lift svg').boundingBox(); await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.7); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.3, { steps: 3 }); await page.mouse.up(); }
+    n = await get(page); check('mouse: the small cue is raised by its back', n.lift > 0.7 && n.lift < 1.05 && n.shots === 1, n.lift.toFixed(2)); await page.keyboard.press('x');
     await page.keyboard.down('d'); await page.waitForTimeout(400); await page.keyboard.up('d'); await page.keyboard.down('Space'); await page.waitForTimeout(400); await page.keyboard.up('Space');
     await toStep(page, ['roll']); n = await get(page); check('keys: spin and a shot', n.side > 0.2 && n.shots === 2, n.side.toFixed(2));
     await page.keyboard.press('Escape'); const paused = (await get(page)).mode; await page.click('#on');
@@ -221,6 +232,19 @@ if (only !== 'rules') {
     check('touch: a tap points there', Math.abs(n.angle - Math.atan2(to[1] - n.y, to[0] - n.x)) < 0.01);
     await drag(n.white[0], n.white[1], n.white[0] + 40, n.white[1] + 20); s = await get(page);
     check('touch: the white one goes with the finger', Math.abs(s.white[0] - n.white[0] - 40) < 6);
+    {
+      // The two buttons for a hair: a tap is one small step, holding goes on, and the other one goes back.
+      const box = await page.locator('#fine button:last-child').boundingBox(), hand = async (ms) => { const p = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p }); await page.waitForTimeout(ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(80); };
+      const a = (await get(page)).angle; await hand(40); const b = (await get(page)).angle; await hand(1200); const d = (await get(page)).angle; await page.waitForTimeout(300); const e = (await get(page)).angle; await page.tap('#fine button:first-child'); const f = (await get(page)).angle;
+      check('touch: a tap turns by a hair, holding goes on, letting go stops', b - a > 1e-4 && b - a < 0.0015 && d - b > 0.004 && d - b < 0.08 && e === d && e - f > 1e-4 && e - f < 0.0015, [b - a, d - b, e - f].map((v) => v.toFixed(4)).join(' '));
+    }
+    {
+      await page.tap('#lift'); await page.waitForTimeout(100); const b = await page.locator('#lift svg').boundingBox(), was = await get(page); await drag(b.x + b.width * 0.35, b.y + b.height * 0.7, b.x + b.width * 0.55, b.y + b.height * 0.3); const now = await get(page);
+      check('touch: the small cue grows and is raised', b.width > 150 && was.lift === 0 && now.lift > 0.7 && now.lift < 1.05 && now.angle === was.angle, now.lift.toFixed(2));
+      // What the line promises is what happens: a curve round a ball.
+      const bent = await page.evaluate(() => { const { pool } = globalThis, w = pool.match.cue; pool.aim.side = 0.9; pool.look(); const g = pool.guide, a = pool.aim.angle, far = g.white.map(([x, y]) => (y - w.y) * Math.cos(a) - (x - w.x) * Math.sin(a)); pool.aim.side = pool.aim.lift = 0; return [g.white.length, Math.max(...far.map(Math.abs))]; });
+      check('the line is a curve then', bent[0] > 5 && bent[1] > 0.005, bent.map((v) => v.toFixed(3)).join(' '));
+    }
     await page.tap('#spin'); await page.waitForTimeout(100); const box = await page.locator('#spin').boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.8); n = await get(page);
     check('touch: the white one grows and is hit low', box.width > 150 && n.high < -0.4, n.high.toFixed(2));
     await page.touchscreen.tap(200, 400);
@@ -236,6 +260,11 @@ if (only !== 'rules') {
     await pad.press('down'); await page.evaluate(() => document.querySelector('#start').focus()); await pad.press('south'); await page.waitForFunction(() => pool.mode === 'play' && pool.step === 'aim');
     let s = await get(page); await pad.stick(1, 0, false, 10); await pad.stick(0, 0); let n = await get(page);
     check('pad: the left stick turns the aim', Math.abs(n.angle - s.angle) > 0.05);
+    s = await get(page); await pad.press('right'); n = await get(page); await pad.hold('left', true, 60); await pad.hold('left', false); const back = await get(page);
+    check('pad: the cross turns by a hair, and on while it is held', n.angle - s.angle > 1e-4 && n.angle - s.angle < 0.0015 && n.angle - back.angle > 0.002, `${(n.angle - s.angle).toFixed(4)} ${(n.angle - back.angle).toFixed(4)}`);
+    await pad.press('up'); const one = (await get(page)).lift; await pad.hold('up', true, 50); await pad.hold('up', false); const high = (await get(page)).lift; await pad.press('down'); const low = (await get(page)).lift; await pad.hold('down', true, 90); await pad.hold('down', false);
+    check('pad: up and down of the cross raise the cue and lower it', one > 0.01 && one < 0.03 && high > one + 0.05 && low < high, `${one.toFixed(3)} ${high.toFixed(3)} ${low.toFixed(3)}`);
+    check('pad: the screen says so', await page.evaluate(() => ['#fine button:first-child kbd', '#fine button:last-child kbd', '#lift kbd', '#power kbd', '#spin kbd', '#views kbd'].every((q) => { const e = document.querySelector(q); return e.offsetWidth && e.textContent; })));
     await pad.hold('l2'); await pad.stick(0, 1, false, 10); await pad.stick(0, 0); await pad.hold('l2', false); s = await get(page);
     check('pad: with L2 it moves the white one', Math.hypot(s.x - n.x, s.y - n.y) > 0.02);
     await pad.stick(0, -1, true, 10); await pad.stick(0, 0, true); await pad.press('north'); n = await get(page);
@@ -248,7 +277,7 @@ if (only !== 'rules') {
   }
   if (part('sizes')) {
     // Every size in every language: what one needs is on the screen, all of it, and nothing stays in Chinese.
-    const html = readFileSync('dist/pool/index.html', 'utf8'), SIZES = [[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [667, 375], [820, 1106], [1106, 750], [1280, 720], [1440, 900]];
+    const html = readFileSync('dist/pool/index.html', 'utf8'), SIZES = [[320, 568], [375, 553], [390, 664], [430, 820], [568, 290], [640, 320], [667, 375], [823, 384], [820, 1106], [1106, 750], [1280, 720], [1440, 900]];
     await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].filter((l) => !process.argv[4] || l === process.argv[4]).map(async (lang) => {
       const file = `dist/pool/test-${lang}.html`, cut = new Set();
       writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
@@ -264,13 +293,15 @@ if (only !== 'rules') {
           await see('title', '#title button,#title a,#title h1'); await apart('title', '#top h1,#top a,#top p');
           for (const kind of ['nine', 'eight', 'snooker']) {
             await page.evaluate((kind) => { pool.set.two = kind === 'eight'; pool.set.kind = kind; pool.begin(4); const s = pool.match.s; if (kind === 'eight') { s.groups = ['solid', 'stripe']; s.isBreak = false; } if (kind === 'snooker') Object.assign(s, { stage: 'colour', called: 21, run: 34, isBreak: false }); s.fouls = [1, 2]; s.canPush = kind !== 'snooker'; pool.ready(); }, kind);
-            await see(kind, '#spin,#power,#views,#push,#hand,.player,#hold,#mid,#now,#how'); await apart(kind, '#mid,.player,#hold'); await apart(kind, '#spin,#power,#views,#push,#hand,#how');
+            await see(kind, '#spin,#power,#lift,#views,#fine,#push,#hand,.player,#hold,#mid,#now,#how'); await apart(kind, '#mid,.player,#hold'); await apart(kind, '#spin,#power,#lift,#views,#fine,#push,#hand,#how'); await apart(kind, '#hud,#lift,#foot > *');
+            // The same with a gamepad in the hands.
+            if (touch) { await page.evaluate(() => document.body.classList.add('gamepad')); await see(`${kind} pad`, '#lift,#fine button,#views,#push,#hand'); await apart(`${kind} pad`, '#spin,#power,#lift,#views,#fine,#push,#hand'); await page.evaluate(() => document.body.classList.remove('gamepad')); }
             await page.evaluate(() => pool.words()); await see(kind, '#news,#news *');
             for (let i = 0; i < 4; i++) { await page.evaluate((i) => pool.words(i), i); await see(`${kind} asks`, '#ask,#ask button'); }
             await page.evaluate(() => { document.querySelector('#ask').hidden = true; });
           }
           await page.evaluate(() => { globalThis.paints = 2; }); await page.waitForFunction(() => !globalThis.paints);
-          for (const l of await page.evaluate(() => { const v = pool.view, t = pool.match.table, bars = ['#hud', '#power', '#views'].map((q) => document.querySelector(q).getBoundingClientRect()), out = []; for (const h of t.holes) { const [x, y] = v.spot(h.x, h.y); if (bars.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${innerWidth} a pocket is hidden`); } return out; })) cut.add(l);
+          for (const l of await page.evaluate(() => { const v = pool.view, t = pool.match.table, bars = ['#hud', '#power', '#views', '#fine'].map((q) => document.querySelector(q).getBoundingClientRect()), out = []; for (const h of t.holes) { const [x, y] = v.spot(h.x, h.y); if (bars.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${innerWidth} a pocket is hidden`); } return out; })) cut.add(l);
           if (process.argv[3]) await page.screenshot({ path: `dist/out/pool-${lang}-${width}-game.png` });
           await page.click('#hold'); await see('pause', '#pause button,#pause a,#pause p');
           await page.click('#on'); await page.evaluate(() => { pool.match.s.winner = 1; pool.finish(); }); await see('done', '#done button,#done a,#story,#result');
@@ -283,7 +314,7 @@ if (only !== 'rules') {
         await c.close();
       }
       rmSync(file);
-      check(`${lang}: all in its language and on the screen, on ten sizes`, !cut.size, [...cut].join(', '));
+      check(`${lang}: all in its language and on the screen, on twelve sizes`, !cut.size, [...cut].join(', '));
     }));
   }
   check('nothing went wrong', !wrong.length, wrong.join(' | '));

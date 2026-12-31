@@ -11,7 +11,7 @@ import { image } from '../../../shared/content/image';
 import PICTURES from 'virtual:players';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { pick, think, type Plan } from './bots';
-import { KINDS, RACES, type Kind } from './data';
+import { KINDS, RACES, STEEP, type Kind } from './data';
 import { Party, type Deal, type Did, type Turns } from '../../../shared/online';
 import { online, type Act, type Opts, type Sight, type Table } from './online';
 import { HZ, Physics, type Shot } from './physics';
@@ -45,7 +45,7 @@ const save = () => keep('pool', set);
 hush(set.muted);
 
 // ---- one shot ------------------------------------------------------------------------------------------
-const aim = { angle: 0, side: 0, high: 0 };
+const aim = { angle: 0, side: 0, high: 0, lift: 0 };
 /** How far the cue is drawn back, 0 to 1, and whether somebody is doing that right now. */
 let pull = 0;
 let drawing: '' | 'mouse' | 'bar' | 'key' = '';
@@ -125,12 +125,12 @@ let shown = 0;
 function showAim(dt: number): void {
   if ((shown -= dt) > 0 || party!.alone) return;
   shown = 0.08;
-  party!.table.say('aim', [aim.angle, aim.side, aim.high, pull, match.cue.x, match.cue.y], undefined, true);
+  party!.table.say('aim', [aim.angle, aim.side, aim.high, pull, match.cue.x, match.cue.y, aim.lift], undefined, true);
 }
 party?.table.hear('aim', (_, m) => {
-  if (!turns || !match || step !== 'think' || plan || match.s.turn !== 1 || !Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite)) return;
-  const [angle, side, high, back, x, y] = m;
-  Object.assign(aim, { angle, side: clamp(side, -1, 1), high: clamp(high, -1, 1) });
+  if (!turns || !match || step !== 'think' || plan || match.s.turn !== 1 || !Array.isArray(m) || m.length !== 7 || !m.every(Number.isFinite)) return;
+  const [angle, side, high, back, x, y, lift] = m;
+  Object.assign(aim, { angle, side: clamp(side, -1, 1), high: clamp(high, -1, 1), lift: clamp(lift, 0, STEEP) });
   pull = clamp(back, 0, 1);
   if (match.s.hand) match.place(x, y);
 });
@@ -162,7 +162,7 @@ function sitDown([me, foe]: [HeroId, HeroId | null], seed: number, effort: (type
 function ready(): void {
   const { s } = match;
   pull = 0; drawing = ''; push = false; moved = false; gaze = 0; plan = null; mind = null; guideKey = '';
-  aim.side = aim.high = 0;
+  aim.side = aim.high = aim.lift = 0;
   $('ask').hidden = true;
   if (s.phase === 'choose') { step = 'choose'; wait = isBot(s.turn) ? 1.3 : 0.7; }
   else if (s.phase === 'frame' || s.phase === 'match') { step = 'between'; wait = 1.6; }
@@ -194,10 +194,11 @@ function strike(force: number): void {
   step = 'stroke';
   wait = 0.08;
   drawing = '';
+  $('lift').classList.remove('big');
   hud();
 }
 function away(): void {
-  const s: Shot = { angle: aim.angle, force: from, side: aim.side, high: aim.high };
+  const s: Shot = { angle: aim.angle, force: from, side: aim.side, high: aim.high, lift: aim.lift };
   // The device that keeps the match plays the same shot, and says in the end where everything lies.
   if (turns && !result) { sent = true; turns.act({ do: 'shoot', shot: s, push, call: match.mustCall ? match.s.called : 0, at: match.s.hand ? [match.cue.x, match.cue.y] : null }); }
   match.shoot(s, push);
@@ -209,24 +210,28 @@ function away(): void {
 
 // ---- where it will go ------------------------------------------------------------------------------------
 function look(): void {
-  const { s, cue, table: t } = match, force = pull > 0.03 ? pull : 0.55, key = [aim.angle, aim.side, aim.high, force, cue.x, cue.y, set.guide, s.free, s.shots].join();
+  const { s, cue, table: t } = match, force = pull > 0.03 ? pull : 0.55, key = [aim.angle, aim.side, aim.high, aim.lift, force, cue.x, cue.y, set.guide, s.free, s.shots].join();
   if (key === guideKey) return;
   guideKey = key;
   const p = new Physics(t, s.balls.map((b) => ({ ...b }))), white = p.balls[0];
   p.shoot(white, { ...aim, force: Math.max(0.12, force) });
-  p.run(() => p.knocks.length > 0, 8);
+  // With a raised cue it goes in a curve.
+  const way: [number, number][] = [[cue.x, cue.y]];
+  p.run(() => { const e = way[way.length - 1]; if (aim.lift && Math.hypot(white.x - e[0], white.y - e[1]) > 0.02) way.push([white.x, white.y]); return p.knocks.length > 0; }, 8);
   const k = p.knocks[0], g: Guide = { white: [[cue.x, cue.y]], ghost: null, object: [], strong: true };
   guide = g;
   let first = 0;
   if (k?.e === 'hit') {
     first = k.a || k.b;
     const o = p.balls.find((b) => b.id === first)!, a = Math.atan2(o.y - cue.y, o.x - cue.x), d = Math.hypot(o.x - cue.x, o.y - cue.y);
-    // The white one at the moment they touch. It rolls straight on until then.
+    // The white one at the moment they touch. With a level cue it rolls straight on until then.
     const off = d * Math.sin(aim.angle - a), far = d * Math.cos(aim.angle - a) - Math.sqrt(Math.max(0, 4 * t.r * t.r - off * off));
-    const ghost: [number, number] = [cue.x + Math.cos(aim.angle) * far, cue.y + Math.sin(aim.angle) * far];
+    const ghost: [number, number] = aim.lift && k.e === 'hit' ? [k.x, k.y] : [cue.x + Math.cos(aim.angle) * far, cue.y + Math.sin(aim.angle) * far];
+    if (aim.lift) { if (way.length > 1) way.pop(); way.push(ghost); }
+    let bent = 1;
     if (set.guide) {
       g.ghost = ghost;
-      g.white.push(ghost);
+      if (aim.lift) { g.white = way; bent = way.length - 1; } else g.white.push(ghost);
       const v = Math.hypot(o.vx, o.vy), b0 = s.balls.find((b) => b.id === first)!;
       if (v > 0.01) {
         const start: [number, number] = [b0.x, b0.y], ux = o.vx / v, uy = o.vy / v, w = Math.hypot(white.vx, white.vy);
@@ -247,14 +252,15 @@ function look(): void {
             return (wEnd && oEnd) || p.t > until;
           }, 12);
           g.object = trim(line, 1.3);
-          const head = g.white.splice(1);
+          const head = g.white.splice(bent);
           g.white.push(head[0], ...trim(head, 0.6).slice(1));
         }
       }
-    } else g.white.push([cue.x + Math.cos(aim.angle) * Math.min(far, 0.3), cue.y + Math.sin(aim.angle) * Math.min(far, 0.3)]);
+    } else if (aim.lift) g.white = trim(way, 0.3);
+    else g.white.push([cue.x + Math.cos(aim.angle) * Math.min(far, 0.3), cue.y + Math.sin(aim.angle) * Math.min(far, 0.3)]);
   } else {
     const far = set.guide ? 9 : 0.3, end: [number, number] = k ? [white.x, white.y] : [cue.x + Math.cos(aim.angle) * far, cue.y + Math.sin(aim.angle) * far], d = Math.hypot(end[0] - cue.x, end[1] - cue.y), q = Math.min(1, far / d);
-    g.white.push([cue.x + (end[0] - cue.x) * q, cue.y + (end[1] - cue.y) * q]);
+    if (aim.lift) g.white = trim([...way, [white.x, white.y]], far); else g.white.push([cue.x + (end[0] - cue.x) * q, cue.y + (end[1] - cue.y) * q]);
     if (set.guide && k) { const v = Math.hypot(white.vx, white.vy) || 1; g.ghost = end; g.white.push([end[0] + (white.vx / v) * 0.2, end[1] + (white.vy / v) * 0.2]); }
   }
   // Whatever is aimed at is meant.
@@ -283,7 +289,7 @@ const turn = (by: number) => { if (mine()) aim.angle += by; else gaze += by; };
 cloth.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') setTouch(false);
   wake();
-  $('spin').classList.remove('big');
+  $('spin').classList.remove('big'); $('lift').classList.remove('big');
   if (looks() && !finger) { finger = { id: e.pointerId, what: 'look', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp, far: 99 }; cloth.setPointerCapture(e.pointerId); return; }
   if (!mine() || finger || drawing || (e.pointerType === 'mouse' && e.button)) return;
   const c = match.s.hand ? view.spot(match.cue.x, match.cue.y) : null, near = !!c && Math.hypot(c[0] - e.clientX, c[1] - e.clientY) < (e.pointerType === 'mouse' ? 26 : 46);
@@ -349,8 +355,50 @@ bar.addEventListener('pointercancel', letGo);
 /** Where the white one is hit. A finger gets a large one first. */
 const spin = $('spin');
 const setSpin = (e: PointerEvent) => { const r = spin.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 2 - 1, y = 1 - ((e.clientY - r.top) / r.height) * 2, d = Math.max(1, Math.hypot(x, y) / 0.82); aim.side = x / 0.82 / d; aim.high = y / 0.82 / d; if (Math.hypot(aim.side, aim.high) < 0.1) aim.side = aim.high = 0; };
-spin.addEventListener('pointerdown', (e) => { if (!mine()) return; if (e.pointerType !== 'mouse' && !spin.classList.contains('big')) { spin.classList.add('big'); return; } spin.setPointerCapture(e.pointerId); setSpin(e); });
+spin.addEventListener('pointerdown', (e) => { if (!mine()) return; if (e.pointerType !== 'mouse' && !spin.classList.contains('big')) { spin.classList.add('big'); $('lift').classList.remove('big'); return; } spin.setPointerCapture(e.pointerId); setSpin(e); });
 spin.addEventListener('pointermove', (e) => { if (spin.hasPointerCapture(e.pointerId) && mine()) setSpin(e); });
+
+/** How far the back of the cue is raised. It is small, so it is opened first; then the cue in it follows. */
+const lever = $('lift');
+const setLift = (e: PointerEvent) => { const r = lever.querySelector('svg')!.getBoundingClientRect(), a = Math.atan2(r.top + r.height * 0.75 - e.clientY, r.left + r.width * 0.8 - e.clientX); aim.lift = clamp(a < -Math.PI / 2 ? STEEP : a, 0, STEEP); if (aim.lift < 0.03) aim.lift = 0; };
+lever.addEventListener('pointerdown', (e) => { if (!mine()) return; wake(); if (!lever.classList.contains('big')) { lever.classList.add('big'); spin.classList.remove('big'); return; } lever.setPointerCapture(e.pointerId); setLift(e); });
+lever.addEventListener('pointermove', (e) => { if (lever.hasPointerCapture(e.pointerId) && mine()) setLift(e); });
+/** With keys or the cross: one degree for a tap, and on while it is held. */
+let liftWay = 0;
+let liftFor = 0;
+function raise(way: number, dt: number): void {
+  if (!mine()) return;
+  const tap = way !== liftWay;
+  liftFor = tap ? 0 : liftFor + dt;
+  liftWay = way;
+  if (way && (tap || liftFor > 0.25)) aim.lift = clamp(aim.lift + way * (tap ? Math.PI / 180 : dt * 0.7), 0, STEEP);
+}
+
+// ---- by a hair ------------------------------------------------------------------------------------------------
+/** One tap: about a millimetre and a half, two metres away. */
+const HAIR = 0.0008;
+/** Which way it is turned just now, for how long, and which button on the screen is held. */
+let fineWay = 0;
+let fineFor = 0;
+let fineHeld = 0;
+/** The first moment turns by one step. Whoever holds on turns, slowly at first. */
+function fineTap(way: number): void { fineWay = way; fineFor = 0; if (way && mine() && drawing !== 'mouse') turn(way * HAIR); }
+function fine(way: number, dt: number): void {
+  if (way !== fineWay) { fineTap(way); return; }
+  if (!way || drawing === 'mouse') return;
+  fineFor += dt;
+  if (fineFor > 0.3) turn(way * dt * Math.min(0.07, 0.012 + (fineFor - 0.3) * 0.04));
+}
+for (const b of $('fine').querySelectorAll('button')) {
+  const way = +b.dataset.way!, off = () => { fineHeld = 0; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', (e) => { if (!mine() || fineHeld) return; wake(); b.setPointerCapture(e.pointerId); b.classList.add('on'); fineHeld = way; fineTap(way); });
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointercancel', off);
+  b.addEventListener('lostpointercapture', off);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  // From a keyboard, or read out by a screen reader.
+  b.addEventListener('click', (e) => { if (!e.detail) { fineTap(way); fineWay = 0; } });
+}
 
 // ---- keys and gamepad ---------------------------------------------------------------------------------------
 const held = new Set<string>();
@@ -362,8 +410,10 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   held.add(e.code);
   if (e.code === 'KeyV') swapView();
+  else if (e.shiftKey && /^Arrow(Left|Right)$/.test(e.code)) fineTap(e.code === 'ArrowLeft' ? -1 : 1);
   else if (e.code === 'KeyM') mute();
-  else if (e.code === 'KeyX') aim.side = aim.high = 0;
+  else if (e.code === 'KeyX') aim.side = aim.high = aim.lift = 0;
+  else if (e.code === 'KeyQ' || e.code === 'KeyE') raise(e.code === 'KeyE' ? 1 : -1, 0);
   else if (e.code === 'KeyF') togglePush();
   else if (e.code === 'Space' && mine() && !drawing && (document.activeElement === document.body || document.activeElement?.closest('#game'))) charge();
 });
@@ -389,7 +439,7 @@ function edge(dt: number): void {
 }
 function hands(dt: number): void {
   if (!mine()) {
-    pulling = false;
+    pulling = false; fineWay = liftWay = 0;
     if (!looks()) return;
     const key = (a: string, b: string) => +held.has(b) - +held.has(a), both = pad.active ? { x: pad.left.x + pad.right.x, y: pad.left.y + pad.right.y } : { x: 0, y: 0 };
     turn((key('ArrowLeft', 'ArrowRight') * 1.2 + both.x * 1.7) * dt);
@@ -397,8 +447,10 @@ function hands(dt: number): void {
     edge(dt);
     return;
   }
-  const slow = held.has('ShiftLeft') || held.has('ShiftRight') ? 0.15 : 1, key = (a: string, b: string) => +held.has(b) - +held.has(a);
-  if (!drawing || drawing === 'key') turn(key('ArrowLeft', 'ArrowRight') * dt * 0.45 * slow);
+  const slow = held.has('ShiftLeft') || held.has('ShiftRight'), key = (a: string, b: string) => +held.has(b) - +held.has(a);
+  if (!slow && (!drawing || drawing === 'key')) turn(key('ArrowLeft', 'ArrowRight') * dt * 0.45);
+  fine(fineHeld || (slow ? key('ArrowLeft', 'ArrowRight') : 0) || (pad.active ? +(pad.pull('right') > 0.4) - +(pad.pull('left') > 0.4) : 0), dt);
+  raise(key('KeyQ', 'KeyE') || (pad.active ? +(pad.pull('up') > 0.4) - +(pad.pull('down') > 0.4) : 0), dt);
   if (view.deep) tilt = clamp(tilt + key('ArrowDown', 'ArrowUp') * dt * 0.8, 0.14, 1.25);
   aim.side = clamp(aim.side + key('KeyA', 'KeyD') * dt * 1.4, -1, 1); aim.high = clamp(aim.high + key('KeyS', 'KeyW') * dt * 1.4, -1, 1);
   if (pad.active) {
@@ -407,7 +459,6 @@ function hands(dt: number): void {
       const [ux, uy] = view.deep ? [Math.cos(aim.angle), Math.sin(aim.angle)] : view.upright ? [1, 0] : [0, -1];
       if (x || y) { const v = dt * 0.5, c = match.cue; if (match.place(c.x + (-y * ux - x * uy) * v, c.y + (-y * uy + x * ux) * v)) aim.angle = toFirst(); }
     } else { turn(curve(x) * dt * 1.7); if (view.deep) tilt = clamp(tilt - curve(y) * dt * 0.9, 0.14, 1.25); }
-    turn((pad.pull('right') - pad.pull('left')) * dt * 0.06);
     aim.side = clamp(aim.side + pad.right.x * dt * 1.5, -1, 1); aim.high = clamp(aim.high - pad.right.y * dt * 1.5, -1, 1);
     if (pad.pressed('r3')) aim.side = aim.high = 0;
     const down = pad.pull('r2') > 0.4;
@@ -627,7 +678,7 @@ function tick(dt: number): void {
       from = aim.angle;
       const d = plan.shot.angle - from;
       plan.shot.angle = from + d - Math.round(d / (Math.PI * 2)) * Math.PI * 2;
-      aim.side = plan.shot.side; aim.high = plan.shot.high;
+      aim.side = plan.shot.side; aim.high = plan.shot.high; aim.lift = plan.shot.lift ?? 0;
       step = 'show'; wait = 1.25;
       hud();
     }
@@ -663,13 +714,15 @@ function paint(dt: number): void {
   if (human && s.hand) rings.push({ x: cue.x, y: cue.y, hot: true });
   view.draw({
     balls: s.balls, radius: match.table.r, guide: human ? guide : null, rings, tilt,
-    cue: aiming && cue.on ? { x: cue.x, y: cue.y, angle: aim.angle, back: pull * 0.32 + (step === 'stroke' ? 0 : 0.015), side: aim.side, high: aim.high } : null,
+    cue: aiming && cue.on ? { x: cue.x, y: cue.y, angle: aim.angle, back: pull * 0.32 + (step === 'stroke' ? 0 : 0.015), side: aim.side, high: aim.high, lift: aim.lift } : null,
     // While they roll the camera stays, unless one looks around.
     behind: { ...(step === 'roll' || step === 'choose' || step === 'between' ? stay : (stay = { x: cue.x, y: cue.y, angle: aim.angle })), turned: gaze, back },
   }, dt);
-  const key = `${Math.round(pull * 100)},${aim.side.toFixed(2)},${aim.high.toFixed(2)}`;
+  const key = `${Math.round(pull * 100)},${aim.side.toFixed(2)},${aim.high.toFixed(2)},${aim.lift.toFixed(3)}`;
   if (key === hudKey) return;
   hudKey = key;
+  $('stem').setAttribute('transform', `rotate(${(aim.lift * 180) / Math.PI} 80 66)`);
+  $('steep').textContent = `${Math.round((aim.lift * 180) / Math.PI)}°`;
   $('fill').style.transform = `scaleY(${pull})`;
   $('tip').style.translate = `${aim.side * 41 * (spin.clientWidth / 100)}px ${-aim.high * 41 * (spin.clientWidth / 100)}px`;
 }
@@ -750,4 +803,4 @@ function words(n = -1): void {
   ask();
 }
 // For the tests.
-Object.assign(globalThis, { pool: { get party() { return party; }, get turns() { return turns; }, get mine() { return mine(); }, get match() { return match; }, get mode() { return mode; }, get step() { return step; }, get view() { return view; }, aim, set, get pull() { return pull; }, begin, strike, ready, look, finish, words, frame, /** From now on only `frame` moves it. */ film: () => loop.stop() } });
+Object.assign(globalThis, { pool: { get party() { return party; }, get turns() { return turns; }, get mine() { return mine(); }, get match() { return match; }, get mode() { return mode; }, get step() { return step; }, get view() { return view; }, aim, set, get pull() { return pull; }, get guide() { return guide; }, begin, strike, ready, look, finish, words, frame, /** From now on only `frame` moves it. */ film: () => loop.stop() } });
