@@ -8,10 +8,10 @@ import { sound } from './sound';
 import { STATS, T, type Now } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as wage from './coins';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { LEVELS, online, type Opts } from './online';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-/** How good the two teams are: friends, then foes. */
-const LEVELS: [number, number][] = [[0.7, 0.1], [0.65, 0.5], [0.6, 0.8]];
 const stage = new Stage($<HTMLCanvasElement>('stage'));
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let hero: HeroId = 'badger';
@@ -21,6 +21,10 @@ let sim: Sim;
 let me = 0;
 let endIn = 0;
 let last: Input = idle();
+/** Friends at this table, when a lobby is around the page, and the round with them. */
+const party = Party.here<HeroId, Opts>({ game: online, sides: true, begin: together, back: () => show('title') });
+let live: Live<Sim, Input> | null = null;
+const own = () => sim.s.players[me].team;
 
 // ---- keys ----------------------------------------------------------------------------------------
 type Button = 'shoot' | 'pass' | 'move' | 'guard';
@@ -45,11 +49,11 @@ const pad = new Pad<Button>({ east: 'shoot', south: 'pass', west: 'move', north:
   nameKeys();
   if (lost && mode === 'play') pause();
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
 /** What the buttons of a gamepad mean outside of the game. */
 function command(dt: number): void {
   pad.read();
-  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else start(); }
+  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else if (!party?.sheet) start(); }
   else if (pad.pressed('view')) hush();
   else menu.read(dt);
 }
@@ -106,14 +110,26 @@ function show(next: typeof mode): void {
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
 function pause(): void { show('pause'); $('on').focus(); }
+/** A round with friends begins on every device at once. */
+function together(deal: Deal<HeroId, Opts>): void {
+  live = party!.playLive(online, () => (last = mode === 'play' ? read() : idle()), (events) => { sim.events = events; tell(); });
+  ({ sim, mine: me } = live);
+  pay.begin(EFFORTS[online.opts(deal.opts).level]);
+  stage.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  fresh();
+}
 function start(): void {
   sound.wake();
   save();
+  if (party) return party.ready(hero, { level, versus: false });
   const seed = (Math.random() * 2 ** 31) | 0;
   const teams = lineup(hero, new Rng(seed));
   me = teams[0].indexOf(hero);
   sim = new Sim(seed, teams, [me], LEVELS[level]);
   pay.begin(EFFORTS[level]);
+  fresh();
+}
+function fresh(): void {
   stage.reset();
   loop.reset();
   endIn = 0;
@@ -138,15 +154,18 @@ function choose(h: HeroId): void {
   }));
 }
 function finish(): void {
-  scored({ g: 'hoops', r: sim.s.winner === 0 ? 'won' : 'lost', u: 'score', n: [sim.s.score[0], sim.s.score[1]], s: sim.s.tick / HZ, h: hero });
+  live = null;
+  party?.done();
+  const team = own();
+  scored({ g: 'hoops', r: sim.s.winner === team ? 'won' : 'lost', u: 'score', n: [sim.s.score[team], sim.s.score[1 - team]], s: sim.s.tick / HZ, h: hero });
   const s = sim.s;
-  const won = s.winner === 0;
+  const won = s.winner === team;
   $('done').dataset.end = won ? 'won' : 'lost';
   $('result').textContent = won ? T.win : T.lose;
   $('final').textContent = `${s.score[0]} : ${s.score[1]}`;
   const value = (p: (typeof s.players)[number]) => p.pts + p.reb * 0.8 + p.ast * 1.2 + p.stl * 1.5 + p.blk * 1.5 - (p.tried - p.made) * 0.4;
   const best = s.players.filter((p) => p.team === s.winner).sort((a, b) => value(b) - value(a))[0];
-  const name = (p: (typeof s.players)[number]) => (p.id === me ? T.you(T.heroes[p.hero][0]) : T.heroes[p.hero][0]);
+  const name = (p: (typeof s.players)[number]) => (p.id === me ? T.you(T.heroes[p.hero][0]) : stage.names.get(p.id) ?? T.heroes[p.hero][0]);
   $('best').textContent = T.best(name(best));
   pay.prize(wage.prize(s, me));
   pay.show($('best'));
@@ -175,7 +194,7 @@ function tell(): void {
       }
       case 'score': {
         sound.play('net');
-        sound.play(e.kind === 'dunk' ? 'dunk' : p!.team === 0 ? 'point' : 'against', e.kind === 'dunk' ? 1 : 0.8);
+        sound.play(e.kind === 'dunk' ? 'dunk' : p!.team === own() ? 'point' : 'against', e.kind === 'dunk' ? 1 : 0.8);
         stage.scored(p!.team, e.kind === 'dunk');
         stage.say(e.kind === 'dunk' ? T.dunk : e.pts === 3 ? T.three : `+${e.pts}`, 1.1, p!.team ? '#ffc2c7' : '#cfe3ff');
         if (e.helper >= 0) stage.word(s.players[e.helper], T.assist, '#ffffff');
@@ -195,7 +214,7 @@ function tell(): void {
       case 'call': if (mine) { sound.play('call'); stage.word(p!, T.call); } break;
       case 'uncleared': if (mine) { sound.play('no'); stage.word(p!, T.uncleared, '#ffe08a'); } break;
       case 'stuck': if (mine) { sound.play('no'); stage.word(p!, T.stuck, '#ffe08a'); } break;
-      case 'cleared': if (p!.team === 0) stage.word(p!, T.cleared, '#8df0a5'); break;
+      case 'cleared': if (p!.team === own()) stage.word(p!, T.cleared, '#8df0a5'); break;
       case 'late': sound.play('horn'); stage.say(T.late); break;
       case 'out': sound.play('no'); stage.say(T.out); break;
       case 'whistle': sound.play('horn'); break;
@@ -213,7 +232,7 @@ function now(): Now {
   const s = sim.s;
   if (s.ball.held === me) return s.clear ? 'ball' : 'out';
   if (s.ball.held < 0 && s.fly.kind !== 'pass') return 'air';
-  return s.side === 0 ? 'mate' : 'foe';
+  return s.side === own() ? 'mate' : 'foe';
 }
 const PARTS: Button[] = ['shoot', 'pass', 'move', 'guard'];
 /** What is printed on the key or the button for one of them. */
@@ -233,7 +252,7 @@ function around(): void {
   put('shot', s.phase === 'tip' ? '20' : `${c}`);
   $('shot').classList.toggle('hot', c <= 5 && s.phase === 'live');
   const n = now();
-  const box = n !== 'air' || HERO_OF[hero].role === 'PF' || HERO_OF[hero].role === 'C';
+  const box = n !== 'air' || ['PF', 'C'].includes(s.players[me].role);
   PARTS.forEach((b, i) => {
     const does = i === 3 && !box ? '' : T.does[n][i];
     put(`k-${b}`, does || '—');
@@ -251,8 +270,17 @@ function around(): void {
 let filmed = false;
 function frame(dt: number): void {
   command(dt);
-  if (mode !== 'play' && mode !== 'done') return;
-  if (mode === 'play') {
+  if (mode !== 'play' && mode !== 'done' && !live) return;
+  let between = 1;
+  // With friends the game goes on while one looks at the pause page.
+  if (live && (mode === 'play' || (mode === 'pause' && !party!.alone))) {
+    loop.steps(dt, () => { stage.remember(sim); live?.step(); });
+    between = live.see(loop.between);
+    pay.made(wage.made(sim.s, me));
+    if (endIn > 0 && (endIn -= dt) <= 0) finish();
+    around();
+    if (mode === 'pause') stage.draw(sim, me, between, dt, last);
+  } else if (mode === 'play') {
     loop.steps(dt, () => {
       stage.remember(sim);
       last = read();
@@ -261,9 +289,10 @@ function frame(dt: number): void {
       if (!filmed) pay.made(wage.made(sim.s, me));
     });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
+    between = loop.between;
     around();
   }
-  stage.draw(sim, me, sim.s.phase === 'over' ? 1 : loop.between, dt, last);
+  if (mode !== 'pause') stage.draw(sim, me, sim.s.phase === 'over' ? 1 : between, dt, last);
 }
 const loop = new Loop(frame, HZ);
 
@@ -326,12 +355,12 @@ void load().then(() => {
   $('hold').addEventListener('click', pause);
   for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => { sound.wake(); hush(); });
   setTouch(touch);
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => show('title'));
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; party?.done(); show('title'); });
   addEventListener('resize', () => stage.fit());
-  addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+  addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   // For the tests, which look at the state and cannot wait for a whole game, and for the film.
-  Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, stage, film() { filmed = true; loop.stop(); }, frame } });
+  Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return mode; }, get me() { return me; }, get live() { return live; }, party, stage, film() { filmed = true; loop.stop(); }, frame } });
   show('title');
   loop.start();
 });

@@ -68,6 +68,8 @@ export class Stage {
   private banner = { word: '', t: 0, color: '#ffffff' };
   private walls: { x: number; h: number; c: string }[] = [];
   phone = false;
+  /** What friends are called, by their player. */
+  names = new Map<number, string>();
   /** Less moving about for those who asked their system for it. */
   private still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -296,13 +298,14 @@ export class Stage {
       const f = Math.max(10 * (this.c.width / innerWidth), ground.k * 0.26);
       g.font = `900 ${f}px ${FONT}`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      const w = g.measureText(p.role).width + f * 0.7;
+      const label = this.names.get(p.id) ?? p.role;
+      const w = g.measureText(label).width + f * 0.7;
       g.fillStyle = TEAMS[p.team];
       // On the ring at the feet, where it hides nobody's face.
       const y = ground.y + ground.k * 0.32;
       g.beginPath(); g.roundRect(spot.x - w / 2, y, w, f * 1.25, f * 0.3); g.fill();
       g.fillStyle = '#ffffff';
-      g.fillText(p.role, spot.x, y + f * 0.66);
+      g.fillText(label, spot.x, y + f * 0.66);
     }
   }
 
