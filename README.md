@@ -188,7 +188,7 @@ dist/           全部构建结果，一款一个文件夹
 ```
 
 - 谁能引用谁：游戏只引用自己和 `shared/`，`shared/` 不引用任何游戏，`lobby/` 只引用 `shared/`，`extension/` 只引用 `games/city/` 和 `shared/`。`bun test/engine.mjs` 会检查每一款。“占线”借用“撤离 404”和“拆包”的五个文件是以前留下的，名单在那个测试里，只减不增。
-- 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，要进 App 就在 `app/games.json` 加一条，再在下面的表里加一行。
+- 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，要进 App 就在 `app/games.json` 和 `lobby/src/hall/bays-app.json` 各加一条，再在下面的表里加一行。
 - 命令都在仓库根目录跑，代码里的路径也从根目录算起。
 
 | 游戏 | 文件夹 | 是什么 |
@@ -348,7 +348,7 @@ bun run package web android    # 只打几种：web、extension、pc（windows �
 - 要在 Mac 或 Linux 上跑。依赖它自己装。安卓要先有 Android SDK 和 Java 21，装好 Android Studio 并打开一次就都有了，缺了会先说缺什么。
 - 安卓默认用测试签名，装不到正式版上面（要先卸载，进度会丢）。要正式签名就设环境变量 `ANDROID_SIGNING`，格式见 `app/README.md`，可以写在 `.env` 里，它不进仓库。
 - 电脑程序没有付费的开发者签名。Windows 第一次打开会拦，点“更多信息”再点“仍要运行”。Mac 第一次打开会拦，到“系统设置 → 隐私与安全性”点“仍要打开”；在 Linux 上打的 Mac 包完全没签名，要先在 Mac 终端运行 `xattr -cr Browsiege.app && codesign --force --deep -s - Browsiege.app`。
-- 电脑程序在 `desktop/`，用 Electron，里面就是网页版那些文件，不联网也能玩，F11 全屏。页面由 `bun build.mjs --site` 生成到 `dist/site/`，和手机 App 同一套首页和外壳，只是“弹窗潮”在电脑上用宽屏关卡。
+- 电脑程序在 `desktop/`，用 Electron，里面就是网页版那些文件，不联网也能玩，F11 全屏。页面由 `bun build.mjs --site` 生成到 `dist/site/`，游戏和手机 App 相同，但首页是列表（手机 App 是大厅），“弹窗潮”用宽屏关卡。
 - 测试：`bun test/desktop.mjs`（先 `bun run package linux`），在 Linux 上打开真的程序，把每款游戏点开一遍。
 - 这里只打包，不发布。发布见下一节。
 

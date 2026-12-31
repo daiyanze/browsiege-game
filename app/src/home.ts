@@ -1,28 +1,18 @@
-// The first page: all the games of games.json.
+// The first page of the package for browsers and of the program for the computer: all the games of games.json.
 import { Menu, Pad } from '../../shared/engine';
 import GAMES from '../games.json';
 import { LANGS, Lang, chooseLang, pickLang } from './lang';
-import { restore, startSaving } from './saves';
-import { VERSION, change, look, started } from './update';
 
-const WORDS: Record<Lang, { lang: string; ready: string }> = {
-  zh: { lang: '语言', ready: '新版本已下好，下次打开时换上' },
-  en: { lang: 'Language', ready: 'New version downloaded, ready at the next start' },
-  fr: { lang: 'Langue', ready: 'Nouvelle version prête au prochain démarrage' },
-  de: { lang: 'Sprache', ready: 'Neue Version geladen, bereit beim nächsten Start' },
-  pt: { lang: 'Idioma', ready: 'Nova versão pronta na próxima abertura' },
-};
+declare const APP: { version: string };
+
+const WORDS: Record<Lang, string> = { zh: '语言', en: 'Language', fr: 'Langue', de: 'Sprache', pt: 'Idioma' };
 
 const root = document.documentElement;
-root.dataset.version = VERSION;
 const code = () => root.lang.slice(0, 2) as Lang;
-const note = document.getElementById('note')!;
-let waiting = false;
+document.getElementById('note')!.textContent = APP.version;
 function say(): void {
-  const t = WORDS[code()];
   for (const g of GAMES) { const e = document.getElementById(g.id)!; e.querySelector('b')!.textContent = g.name[code()]; e.querySelector('span')!.textContent = g.line[code()]; }
-  pick.setAttribute('aria-label', t.lang);
-  note.textContent = waiting ? t.ready : VERSION;
+  pick.setAttribute('aria-label', WORDS[code()]);
 }
 const pick = document.querySelector('select')!;
 for (const [k, [, name]] of Object.entries(LANGS)) pick.add(new Option(name, k));
@@ -30,22 +20,10 @@ const use = () => { pick.value = code(); say(); };
 pick.onchange = () => { chooseLang(pick.value as Lang); root.lang = LANGS[pick.value as Lang][0]; say(); };
 use();
 
-void (async () => {
-  await restore().catch(() => {});
-  root.lang = pickLang();
-  use();
-  await started();
-  await change().catch(() => {});
-  root.classList.add('up');
-  void startSaving();
-  // No network, or nothing there: the version at hand is fine.
-  waiting = await look().catch((e) => { console.info('no update:', e); return false; });
-  say();
-  root.dataset.looked = String(waiting);
-})();
+root.classList.add('up');
 
 // The list is longer than the screen. Whoever comes back from a game finds that game in the middle of it, also
-// when the phone is still turning back.
+// when the page is still changing its size.
 for (const g of GAMES) document.getElementById(g.id)!.addEventListener('click', () => sessionStorage.setItem('played', g.id));
 const there = (): void => document.getElementById(sessionStorage.getItem('played') ?? '')?.scrollIntoView({ block: 'center' });
 there();
