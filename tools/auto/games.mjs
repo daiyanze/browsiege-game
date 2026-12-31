@@ -403,6 +403,25 @@ export const GAMES = [
     },
   },
   {
+    id: 'chess', name: '未响应', coins: 'even',
+    jobs: (long) => [
+      { key: 'even', script: 'games/chess/tools/balance', n: long ? 240 : 40, lot: 5, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/chess/tools/balance', n: long ? 100 : 20, lot: 5, args: (n) => [n, 1, 0] },
+      // The hard one thinks for about a second a move.
+      { key: 'hard', script: 'games/chess/tools/balance', n: long ? 40 : 8, lot: 1, args: (n) => [n, 2, 1] },
+      { key: 'still', script: 'games/chess/tools/balance', n: 60, lot: 20, args: (n) => [n, -1, 0] },
+    ],
+    judge({ even: e, easy, hard, still }, c) {
+      c.fact('一局', `每边平均 ${(e.moves / e.games).toFixed(0)} 步；将死 ${e.mate}，逼和 ${e.stuck}，三次重复 ${e.repeat}，五十回合 ${e.fifty}，子力不足 ${e.bare}`);
+      c.between('一局每边几步', e.moves / e.games, [30, 100], (v) => v.toFixed(0));
+      c.rate('白方赢（和棋不算）', e.white, e.white + e.black, [0.35, 0.68]);
+      c.rate('普通对普通：和棋', e.draws, e.games, [0, 0.35]);
+      c.rate('普通打赢轻松', easy.first, easy.games, [0.85, 1]);
+      c.rate('困难打赢普通', hard.first, hard.games, [0.75, 1]);
+      c.rate('随便走打赢轻松', still.first, still.games, [0, 0.03]);
+    },
+  },
+  {
     id: 'patience', name: '空标签页',
     jobs: (long) => ['klondike', 'spider', 'freecell', 'peaks', 'pyramid', 'golf', 'yukon', 'scorpion', 'canfield', 'forty', 'baker'].map((g) => ({ key: g, script: 'games/patience/tools/balance', n: long ? 200 : 40, lot: 20, args: (n) => [n, g] })),
     judge(r, c) {

@@ -218,6 +218,7 @@ dist/           全部构建结果，一款一个文件夹
 | 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
 | 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
+| 未响应 | [`games/chess/`](games/chess/README.md) | 国际象棋，还没进大厅 |
 | 下拉刷新 | [`games/slots/`](games/slots/README.md) | 四人比 Cookie 的老虎机，只上官网 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
