@@ -41,7 +41,7 @@ export function apart(a, b, near = 0.002, at = '') {
 const strange = (v, at = '') => { if (typeof v === 'number') return Number.isFinite(v) ? '' : at; if (v && typeof v === 'object') for (const k of Object.keys(v)) { const d = strange(v[k], `${at}.${k}`); if (d) return d; } return ''; };
 const RUBBISH = [null, undefined, 0, 'x', [], {}, { x: NaN, y: 1 }, { x: 1e9, y: -1e9 }, { x: '1', y: {} }, { do: 'x' }, { do: null }, { seat: 1 }, { card: -1, cards: [99] }, { __proto__: null }, [[[]]], true];
 
-async function live(id, g, { press = () => null, picks = [null], opts = {}, steps = 900 }) {
+async function live(id, g, { press = () => null, picks = [null], opts = {}, steps = 900, pair = (a, b, inputs) => { g.step(a, plain(inputs)); g.step(b, plain(inputs)); } }) {
   const n = Math.min(3, g.seats[1]), begin = (seed = 5) => g.start(seed, Array.from({ length: n }, (_, i) => g.pick(picks[i % picks.length])), g.opts(opts)), hands = (seats) => Object.fromEntries(seats.map((s, i) => [s, g.check(press(chance, i))]));
   const a = begin(), b = begin();
   check(`${id}: begins the same everywhere`, JSON.stringify(g.save(a.sim)) === JSON.stringify(g.save(b.sim)) && JSON.stringify(a.seats) === JSON.stringify(b.seats));
@@ -56,7 +56,7 @@ async function live(id, g, { press = () => null, picks = [null], opts = {}, step
   g.load(b.sim, structuredClone(kept));
   const base = apart(plain(g.save(b.sim)), kept, 0);
   check(`${id}: loads what it saved`, !base, base);
-  for (let i = 0; i < 400 && !wrong; i++) { if (i % 9 === 0) inputs = hands(a.seats); g.step(a.sim, plain(inputs)); g.step(b.sim, plain(inputs)); const d = apart(plain(g.save(a.sim)), plain(g.save(b.sim)), 1e-9); if (d) wrong = `after ${i + 1} steps${d}`; }
+  for (let i = 0; i < 400 && !wrong; i++) { if (i % 9 === 0) inputs = hands(a.seats); pair(a.sim, b.sim, plain(inputs), plain); const d = apart(plain(g.save(a.sim)), plain(g.save(b.sim)), 1e-9); if (d) wrong = `after ${i + 1} steps${d}`; }
   check(`${id}: goes on from there exactly as before`, !wrong, wrong);
 
   // Whatever others send.

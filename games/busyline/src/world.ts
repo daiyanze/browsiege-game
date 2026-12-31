@@ -82,6 +82,51 @@ export class World {
 
   constructor(readonly seed: number) {
     for (let n = 0; ; n++) if (this.make(new Rng(seed + n * 7919)) || n > 30) break;
+    this.first = this.pieces.length;
+  }
+
+  // ---- what has changed since the beginning, for the others at the table ------------------------
+  /** Pieces that lay there from the beginning. */
+  private first = 0;
+  /** Cells that were hit and what is left of them, ceilings that are gone, and pieces that were hit. The rest comes from the seed. */
+  private hits: Record<string, number> = {};
+  private holes: number[] = [];
+  private bits: Record<string, number> = {};
+  keep() {
+    return { hits: this.hits, holes: this.holes, bits: this.bits, floors: this.houses.map((h) => h.floors), more: this.pieces.slice(this.first).map(({ id, kind, x, z, w, d, h }) => ({ id, kind, x, z, w, d, h })) };
+  }
+  /** Brings this ground to where that one is. Only what differs is touched, and noted for the picture. */
+  take(o: ReturnType<World['keep']>): void {
+    for (const k in o.hits) {
+      const hp = o.hits[k];
+      if (this.hits[k] === hp) continue;
+      const n = +k, l = Math.floor(n / (W * H)), c = n % (W * H);
+      this.hp[l][c] = hp;
+      if (hp > 0 || this.kind[l][c] === NONE) continue;
+      if (this.kind[l][c] !== STAIRS) this.houses[this.house[c]].left[l]--;
+      this.kind[l][c] = NONE;
+      this.dirty.add(this.house[c]);
+      if (!l) this.pave(c);
+    }
+    for (const n of o.holes.slice(this.holes.length)) { const c = n % (W * H); this.slab[Math.floor(n / (W * H))][c] = 0; this.dirty.add(this.house[c]); }
+    o.floors.forEach((from, id) => {
+      const h = this.houses[id];
+      if (h.floors <= from) return;
+      for (let z = h.z; z < h.z + h.d; z++) for (let x = h.x; x < h.x + h.w; x++) { const c = z * W + x; for (let l = from; l < LAYERS; l++) { this.kind[l][c] = NONE; this.slab[l][c] = 0; } if (!from) this.pave(c); }
+      for (let l = from; l < LAYERS; l++) h.left[l] = h.had[l] = 0;
+      h.floors = from;
+      this.dirty.add(id);
+      this.dirtyPieces = true;
+    });
+    const worn = (id: number): void => { const hp = o.bits[id]; if (hp === undefined) return; this.pieceHp[id] = hp; if (hp <= 0 && !this.pieces[id].gone) this.lift(id); };
+    for (const k in o.bits) if (+k < this.pieces.length && this.bits[k] !== o.bits[k]) worn(+k);
+    for (const p of o.more.slice(this.pieces.length - this.first)) {
+      this.lay(p.kind, p.x, p.z, p.w, p.d, p.h);
+      for (let z = p.z; z < p.z + p.d; z++) for (let x = p.x; x < p.x + p.w; x++) this.pave(z * W + x);
+      this.dirtyPieces = true;
+      worn(p.id);
+    }
+    this.hits = o.hits; this.holes = o.holes; this.bits = o.bits;
   }
 
   // ---- how high it is ---------------------------------------------------------------------------
@@ -218,7 +263,7 @@ export class World {
       for (let l = 0; l < LAYERS; l++) {
         const d = Math.hypot(flat, Math.max(0, Math.abs(y - (b + (l + 0.5) * FLOOR)) - FLOOR / 2)), top = Math.hypot(flat, y - (b + (l + 1) * FLOOR));
         if (d <= r) this.hurtWall(c, l, power * (1 - d / (r + 0.7)));
-        if (this.slab[l][c] && top < r * 0.62 && power > 150) { this.slab[l][c] = 0; this.mark(c, l + 0.9, 'wall', 0.6); }
+        if (this.slab[l][c] && top < r * 0.62 && power > 150) { this.slab[l][c] = 0; this.holes.push(l * W * H + c); this.mark(c, l + 0.9, 'wall', 0.6); }
       }
     }
     this.settle();
@@ -231,7 +276,9 @@ export class World {
   private mark(c: number, l: number, what: Broken['what'], size: number): void { this.broken.push({ x: (c % W) + 0.5, y: this.base[c] + (l + 0.3) * FLOOR, z: Math.floor(c / W) + 0.5, what, size }); if (this.house[c] >= 0) this.dirty.add(this.house[c]); }
   private hurtWall(c: number, l: number, power: number): void {
     const k = this.kind[l][c];
-    if (k === NONE || (this.hp[l][c] -= power) > 0) return;
+    if (k === NONE) return;
+    this.hits[l * W * H + c] = this.hp[l][c] = Math.max(0, this.hp[l][c] - power);
+    if (this.hp[l][c] > 0) return;
     this.kind[l][c] = NONE;
     const h = this.houses[this.house[c]];
     if (k !== STAIRS) h.left[l]--;
@@ -240,17 +287,24 @@ export class World {
   }
   private hurtPiece(id: number, power: number): void {
     const p = this.pieces[id];
-    if (p.gone || (this.pieceHp[id] -= power) > 0) return;
+    if (p.gone) return;
+    this.bits[id] = this.pieceHp[id] = Math.max(0, this.pieceHp[id] - power);
+    if (this.pieceHp[id] > 0) return;
+    this.lift(id);
+    this.broken.push({ x: p.x + p.w / 2, y: this.base[p.z * W + p.x] + p.h / 2, z: p.z + p.d / 2, what: p.kind, size: Math.min(3, p.w * p.d) });
+  }
+  /** What lay there is gone. */
+  private lift(id: number): void {
+    const p = this.pieces[id];
     p.gone = true;
     this.dirtyPieces = true;
-    this.broken.push({ x: p.x + p.w / 2, y: this.base[p.z * W + p.x] + p.h / 2, z: p.z + p.d / 2, what: p.kind, size: Math.min(3, p.w * p.d) });
     for (let z = p.z; z < p.z + p.d; z++) for (let x = p.x; x < p.x + p.w; x++) { const c = z * W + x; if (this.piece[c] === id) { this.piece[c] = -1; this.high[c] = 0; this.pave(c); } }
   }
   /** What lies on a cell, if it is something that somebody built. */
   builtAt(c: number): Piece | null { const p = this.pieces[this.piece[c]]; return p?.kind === 'cover' ? p : null; }
   /** How much of a piece is left, as a share. */
   left(id: number): number { return this.pieces[id].gone ? 0 : this.pieceHp[id] / THINGS[this.pieces[id].kind].hp; }
-  mendPiece(id: number, hp: number): void { this.pieceHp[id] = Math.min(THINGS[this.pieces[id].kind].hp, this.pieceHp[id] + hp); }
+  mendPiece(id: number, hp: number): void { this.bits[id] = this.pieceHp[id] = Math.min(THINGS[this.pieces[id].kind].hp, this.pieceHp[id] + hp); }
   tear(id: number): void { this.hurtPiece(id, Infinity); }
   /** Whether an engineer can build there: open and level, away from flags, houses and both starts, and not in a pond. */
   roomFor(r: Rect): boolean {

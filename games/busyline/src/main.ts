@@ -9,7 +9,9 @@ import { Bots } from './bots';
 import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, HAUL, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
 import { H, HOME, NAMES, W, inside } from './world';
 import { picOfArm } from './pics';
-import { TEAM_COLOR, canvas, colorOf, figure, plan } from './paint';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Opts, type Does } from './online';
+import { TEAM_COLOR, canvas, colorOf, figure, plan, setOwn, hue } from './paint';
 import { Event, Input, Pack, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
 import { LANG, SIGNS, T, forPad, gun as wordsOf, plain, withCars } from './words';
@@ -18,7 +20,14 @@ import * as value from './coins';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
-const ME = 0;
+let ME = 0;
+/** Everybody else at the table, where there are others: what they are called, and what has happened since the last picture. */
+const party = Party.here<number, Opts>({ game: online, sides: true, begin: together, back: () => restart() });
+let live: Live<import('./online').Round, Does> | null = null, news: Event[] = [];
+let names = new Map<number, string>();
+const us = (): Team => sim.s.people[ME].team, them = (): Team => (1 - us()) as Team;
+/** Nobody can hold up the others. */
+const goesOn = (): boolean => state === 'play' || (state === 'paused' && !!live && !party!.alone);
 
 // ---- what the player chose -----------------------------------------------------------------
 const old = kept('busyline'), oneOf = <T>(v: unknown, all: readonly T[], or: T): T => (all.includes(v as T) ? (v as T) : or);
@@ -65,7 +74,7 @@ let runs = false, using = false;
 const me = (): Person => sim.s.people[ME];
 /** How much slower the view turns through a scope or the glass. */
 const lens = (p: Person): number => (p.glass ? ITEM.glass.zoom / 50 : p.zoom ? GUNS[p.hand].zoom! / 67 : 1);
-const name = (p: Person): string => (p.id === ME ? T.you : HERO_WORDS[LANG][CAST[p.hero]][0]);
+const name = (p: Person): string => (p.id === ME ? T.you : names.get(p.id) ?? HERO_WORDS[LANG][CAST[p.hero]][0]);
 const icon = (g: Parameters<typeof picOfArm>[0]): HTMLCanvasElement => { const img = picOfArm(g); return canvas(img.width, img.height, (c) => c.drawImage(img, 0, 0)); };
 const text = (id: string, v: string): void => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
 
@@ -114,25 +123,43 @@ function setLook(look: Look): void {
 }
 /** Without the lock, in frames that forbid it, the mouse still turns the view and the edges keep turning it. */
 function lock(): void {
-  if (touch || pad.active || document.pointerLockElement === stage || !stage.requestPointerLock) return;
+  if (state !== 'play' || touch || pad.active || document.pointerLockElement === stage || !stage.requestPointerLock) return;
   try { (stage.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here */ }
 }
 
 /** Seen from the eyes or from above, the number stands a little below the middle. */
 const pay = new Pay(), drops = new Drops(stage, () => [innerWidth / 2, innerHeight * 0.66]);
 function begin(look: Look, seed = (Math.random() * 1e9) | 0): void {
+  if (party) { away(); first = look; sound.wake(); return party.ready(chosen.hero, { level: chosen.level, length: chosen.length, size: chosen.size, vehicles: chosen.vehicles, versus: false }); }
   sim = new Sim(seed, chosen.size, chosen.length, chosen.hero, CAST.length, chosen.vehicles);
   // Teammates play as well as the others, only a little less so when the game is easy.
   bots = new Bots(sim, seed + 1, (p) => SKILLS[p.team === 0 ? 'normal' : chosen.level]);
+  battle(look, chosen.level);
+}
+/** How one looked when one was ready. */
+let first: Look = 'eyes';
+/** The battle as it goes on every device at the table. */
+function together(deal: Deal<number, Opts>): void {
+  news = [];
+  live = party!.playLive(online, () => ({ ...(state === 'play' ? input() : idle(yaw)), above: view.look === 'above', quit: quits() }), (events) => { news.push(...(events as Event[])); });
+  ({ sim: { sim, bots }, mine: ME } = live);
+  names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
+  battle(first, party!.alone ? deal.opts.level : 'normal');
+}
+/** Leaves the others, if there are any. */
+function away(): void { live = null; party?.done(); }
+const quits = (): boolean => { const on = leave && me().hp > 0; if (on) { leave = false; why = ''; } return on; };
+function battle(look: Look, level: Level): void {
+  setOwn(us());
   view.cast(sim);
-  pay.begin(chosen.level);
+  pay.begin(level);
   drops.clear();
   plans.clear();
   setPlaces();
   $('feed').textContent = '';
   spotted.clear();
   if (sim.s.people.length !== ratesFor) { ratesFor = sim.s.people.length; for (const r of Object.values(rates)) r.gap.length = r.rules.length = r.work.length = 0; }
-  yaw = Math.PI / 2;
+  yaw = us() ? -Math.PI / 2 : Math.PI / 2;
   pitch = 0;
   keys.clear();
   night = false;
@@ -178,14 +205,16 @@ function resume(): void {
   stage.focus();
 }
 function finish(): void {
-  scored({ g: 'busyline', r: sim.s.over === 0 ? 'won' : 'lost', u: 'score', n: sim.s.traffic.map(Math.ceil), s: sim.s.tick * DT });
+  live = null; party?.done();
+  const left = [sim.s.traffic[us()], sim.s.traffic[them()]].map(Math.ceil);
+  scored({ g: 'busyline', r: sim.s.over === us() ? 'won' : 'lost', u: 'score', n: left, s: sim.s.tick * DT });
   state = 'done';
   letGo();
   body.classList.remove('fighting', 'choosing');
   document.exitPointerLock?.();
   $('deploy').hidden = true;
-  const [a, b] = sim.s.traffic.map(Math.ceil), done = $('done'), mins = sim.s.tick * DT / 60;
-  done.querySelector('h2')!.textContent = sim.s.over === 0 ? T.won : T.lost;
+  const [a, b] = left, done = $('done'), mins = sim.s.tick * DT / 60;
+  done.querySelector('h2')!.textContent = sim.s.over === us() ? T.won : T.lost;
   done.querySelector('p')!.textContent = T.story(a, b, Math.floor(mins), Math.floor((mins % 1) * 60));
   pay.prize(value.prize(sim.s, ME));
   pay.show(done.querySelector('p')!);
@@ -195,8 +224,8 @@ function finish(): void {
 }
 /** The best of both teams, and always the player. */
 function table(most: number): string {
-  const [ours, theirs] = [0, 1].map((t) => sim.s.people.filter((p) => p.team === t).sort((x, y) => y.score - x.score || y.kills - x.kills)), own = ours.indexOf(me());
-  const left = ours.slice(0, most), rank = (p: Person): number => (p.team ? theirs : ours).indexOf(p) + 1;
+  const [ours, theirs] = [us(), them()].map((t) => sim.s.people.filter((p) => p.team === t).sort((x, y) => y.score - x.score || y.kills - x.kills)), own = ours.indexOf(me());
+  const left = ours.slice(0, most), rank = (p: Person): number => (hue(p.team) ? theirs : ours).indexOf(p) + 1;
   if (own >= most) left[most - 1] = me();
   const cells = (p: Person): string => `<td${p.id === ME ? ' class="me"' : ''}>${rank(p)}. ${name(p)}</td><td>${p.score}</td><td>${p.kills}</td><td>${p.assists}</td><td>${p.deaths}</td><td>${p.taken}</td>`;
   const count = `<th>${T.score}</th><th>${T.kills}</th><th>${T.assists}</th><th>${T.deaths}</th><th>${T.taken}</th>`;
@@ -215,12 +244,12 @@ const places = [-1, ...NAMES.keys()].map((at, n) => {
 /** The points are elsewhere in every match. */
 function setPlaces(): void {
   for (const { at, b } of places) {
-    const [x, z] = at < 0 ? [HOME[0].x + HOME[0].w / 2, HOME[0].z + HOME[0].d / 2] : [sim.ground.flags[at].x, sim.ground.flags[at].z];
+    const [x, z] = at < 0 ? [HOME[us()].x + HOME[us()].w / 2, HOME[us()].z + HOME[us()].d / 2] : [sim.ground.flags[at].x, sim.ground.flags[at].z];
     b.style.left = `${(x / W) * 100}%`;
     b.style.top = `${(z / H) * 100}%`;
   }
 }
-function pickSpot(at: number): void { if (sim.open(0, at)) spot = at; else sound.play('no'); }
+function pickSpot(at: number): void { if (sim.open(us(), at)) spot = at; else sound.play('no'); }
 
 const tiles: { b: HTMLElement; on: () => boolean }[] = [];
 function tile(row: string, pic: HTMLElement, [title, about]: readonly string[], on: () => boolean, take: () => void): void {
@@ -269,7 +298,7 @@ function showList(): void {
 }
 function enter(): void {
   if (!deploying || me().back > 0 || state !== 'play') return;
-  if (!sim.open(0, spot)) spot = -1;
+  if (!sim.open(us(), spot)) spot = -1;
   backTo = spot;
   sound.wake();
   if (view.look === 'eyes') lock();
@@ -278,11 +307,11 @@ function enter(): void {
 // ---- the gamepad ----------------------------------------------------------------------------------
 /** A line that is written for keys, for what the player holds. */
 const told = (line: string): string => { const said = withCars(line, chosen.vehicles); return pad.active ? pad.fill(forPad(said)) : plain(said); };
-const menu = new Menu(pad, () => (state !== 'play' ? $(state) : deploying ? $('deploy') : null), () => { if (state === 'paused') resume(); else if (state === 'done') $('again').click(); });
+const menu = new Menu(pad, () => party?.sheet ?? (state !== 'play' ? $(state) : deploying ? $('deploy') : null), () => { if (party?.back()) return; if (state === 'paused') resume(); else if (state === 'done') $('again').click(); });
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
   pad.read();
-  if (pad.pressed('menu')) { if (state === 'play') pause(); else if (state === 'paused') resume(); else if (state === 'done') $('again').click(); else begin(view.look); return; }
+  if (pad.pressed('menu') && !party?.sheet) { if (state === 'play') pause(); else if (state === 'paused') resume(); else if (state === 'done') $('again').click(); else begin(view.look); return; }
   if (pad.pressed('view')) $('mute').click();
   if (state === 'play' && pad.active) {
     if (pad.pressed('right') && !deploying) setLook(view.look === 'eyes' ? 'above' : 'eyes');
@@ -354,10 +383,10 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyE') useKey(false); });
 // In a frame on a phone the focus comes and goes without a reason.
-addEventListener('blur', () => { if (!touch) pause(); });
+addEventListener('blur', () => { if (!touch && (!live || party!.alone)) pause(); });
 // On an element and not on the window: an iPhone sends no touches into a frame that listens on its window only.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && (!live || party!.alone)) pause(); });
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === stage;
   // Escape takes the lock away without telling us about the key.
@@ -617,7 +646,7 @@ function hear(e: Event): void {
   const by = 'id' in e && !(e.t === 'marked' && e.car) ? sim.s.people[e.id] : null, own = by?.id === ME;
   switch (e.t) {
     case 'shot': { const g = GUNS[e.gun], hush = g.mag > 0 && by!.car < 0 && sim.quiet(by!); at(hush ? 'hush' : g.noise, e.x, e.z, own ? 1 : 0.75, hush || !g.mag ? 9 : 34, g.tone); break; }
-    case 'step': at('step', by!.x, by!.z, own ? 0.35 : by!.team ? 1 : 0.4, 10); break;
+    case 'step': at('step', by!.x, by!.z, own ? 0.35 : hue(by!.team) ? 1 : 0.4, 10); break;
     case 'jump': case 'reload': case 'take': at(e.t, by!.x, by!.z, own ? 1 : 0.6, 8); break;
     case 'lift': at('unplug', by!.x, by!.z, 1, 8); break;
     case 'load': at('load', by!.x, by!.z, 1, 14); break;
@@ -627,7 +656,7 @@ function hear(e: Event): void {
     case 'boom': at(e.r > 4 ? 'blast' : 'boom', e.x, e.z, 1, 30 + e.r * 7); break;
     case 'break': at(e.what === 'house' ? 'crumble' : 'crack', e.x, e.z, e.what === 'house' ? 1 : 0.6, e.what === 'house' ? 60 : 22); break;
     case 'burst': { at('blast', e.x, e.z, 1, 70); const { kind } = sim.s.cars[e.car]; if (kind === 'station' || kind === 'base') sound.play('relayOff', 0.8); break; }
-    case 'deployed': sound.play(sim.s.cars[e.car].team ? 'set' : 'relay', 0.8); break;
+    case 'deployed': sound.play(hue(sim.s.cars[e.car].team) ? 'set' : 'relay', 0.8); break;
     case 'loaded': case 'unloaded': at('crate', by!.x, by!.z, own ? 1 : 0.6, 12); break;
     case 'enter': case 'leave': at('door', by!.x, by!.z, own ? 1 : 0.5, 9); break;
     case 'boost': at('boost', by!.x, by!.z, own ? 0.8 : 0.4, 8); break;
@@ -646,8 +675,8 @@ function hear(e: Event): void {
     case 'hit': if (own) sound.play('hurt'); else if (e.by === ME) sound.play(e.head ? 'head' : 'hit'); break;
     case 'kill': at('fall', by!.x, by!.z, 0.8, 14); if (e.by === ME) sound.play('kill'); break;
     case 'back': if (own) sound.play('live'); break;
-    case 'taken': sound.play(e.team ? 'set' : 'buy', 0.8); break;
-    case 'over': sound.play(e.team ? 'lose' : 'win'); break;
+    case 'taken': sound.play(hue(e.team) ? 'set' : 'buy', 0.8); break;
+    case 'over': sound.play(hue(e.team) ? 'lose' : 'win'); break;
   }
 }
 
@@ -661,17 +690,17 @@ function notice(e: Event): void {
       if (e.by >= 0) { const o = sim.s.people[e.by], p = me(); fromT = 1; fromAt = Math.atan2(o.x - p.x, -(o.z - p.z)); }
     } else if (e.by === ME) hitT = 0.12;
   } else if (e.t === 'dent') { if (e.by === ME) hitT = 0.12; if (me().car === e.car && e.by >= 0) { hurtT = 0.25; const o = sim.s.people[e.by], p = me(); fromT = 1; fromAt = Math.atan2(o.x - p.x, -(o.z - p.z)); }
-  } else if (e.t === 'shot') { const p = sim.s.people[e.id]; if (p.team && GUNS[e.gun].mag && (p.car >= 0 || (!sim.quiet(p) && p.kit.job !== 'sniper'))) spotted.set(p.id, 1.2); }
-  else if (e.t === 'deployed') { const { team } = sim.s.cars[e.car]; say(T.up1[team], team ? '' : T.up1[2], 3); }
+  } else if (e.t === 'shot') { const p = sim.s.people[e.id]; if (hue(p.team) && GUNS[e.gun].mag && (p.car >= 0 || (!sim.quiet(p) && p.kit.job !== 'sniper'))) spotted.set(p.id, 1.2); }
+  else if (e.t === 'deployed') { const team = hue(sim.s.cars[e.car].team); say(T.up1[team], team ? '' : T.up1[2], 3); }
   else if (e.t === 'loaded' || e.t === 'unloaded') { if (e.id === ME) say(e.t === 'loaded' ? T.loaded : T.unloaded(Math.round(e.n)), '', 1.6); }
-  else if (e.t === 'burst' && (sim.s.cars[e.car].kind === 'base' || sim.s.cars[e.car].kind === 'station')) { const { team, kind } = sim.s.cars[e.car]; say(T.down1[kind as 'base' | 'station'][team], team || kind === 'base' ? T.noStation : T.blind, 3.5); }
-  else if (e.t === 'burst') { if (e.by === ME && sim.s.cars[e.car].team) say(T.broke(T.cars[sim.s.cars[e.car].kind]), '', 1.6); }
+  else if (e.t === 'burst' && (sim.s.cars[e.car].kind === 'base' || sim.s.cars[e.car].kind === 'station')) { const { kind } = sim.s.cars[e.car], team = hue(sim.s.cars[e.car].team); say(T.down1[kind as 'base' | 'station'][team], team || kind === 'base' ? T.noStation : T.blind, 3.5); }
+  else if (e.t === 'burst') { if (e.by === ME && hue(sim.s.cars[e.car].team)) say(T.broke(T.cars[sim.s.cars[e.car].kind]), '', 1.6); }
   else if (e.t === 'enter' && e.id === ME) { yaw = sim.s.cars[e.car].yaw; pitch = -0.08; say(T.cars[sim.s.cars[e.car].kind], touch ? '' : pad.active ? pad.fill(T.carPad[CAR[sim.s.cars[e.car].kind].air ?? 'wheels']) : T.carHow[CAR[sim.s.cars[e.car].kind].air ?? 'wheels'], 4); }
   else if (e.t === 'leave' && e.id === ME) { ducks = zooms = false; if (me().chute) notice({ t: 'chute', id: ME }); }
   else if (e.t === 'kill') fell(e);
   else if (e.t === 'scratch') { if (e.by === ME) bounced(e); }
   else if (e.t === 'score') { if (e.id === ME) gain(e); }
-  else if (e.t === 'taken') say(e.team ? T.theyTook(NAMES[e.at]) : T.weTook(NAMES[e.at]), '', 2);
+  else if (e.t === 'taken') say(hue(e.team) ? T.theyTook(NAMES[e.at]) : T.weTook(NAMES[e.at]), '', 2);
   else if (e.t === 'chute' && e.id === ME) say(T.chute, T.chuteOff(touch ? T.jump : pad.active ? pad.cap('south') : T.space.replace(/[ ()（）]/g, '')), 2);
   else if (e.t === 'marked') { if (e.car ? me().car === e.id : e.id === ME) say(T.found, '', 1.8); }
   else if (e.t === 'cannot' && e.id === ME) { if (me().kit.job === 'engineer' && me().item > 0) say('', T.noRoom, 0.8); }
@@ -679,7 +708,7 @@ function notice(e: Event): void {
     if (e.id === ME) { if (deploying || deadT > 0) comeIn(); say(T.upBy(name(sim.s.people[e.by])), '', 2); }
     else if (e.by === ME) say(T.helped(name(sim.s.people[e.id])), '', 1.6);
   } else if (e.t === 'pick') { if (e.id === ME) { const { kit } = me(); ducks = zooms = false; beltKey = ''; say(T.picked(T.jobs[kit.job][0], wordsOf(kit.main)[0]), '', 1.8); }
-  } else if (e.t === 'lost' && e.team === 0) say(T.gone(NAMES[e.at]), '', 2);
+  } else if (e.t === 'lost' && e.team === us()) say(T.gone(NAMES[e.at]), '', 2);
   else if (e.t === 'back' && e.id === ME) {
     comeIn();
     yaw = me().yaw;
@@ -738,8 +767,8 @@ function fell(e: Event & { t: 'kill' }): void {
     deadT = 1.4;
     why = !by ? (e.gun === 'fall' ? T.fell : e.gun === 'rubble' ? T.buried : T.tooLong) : by === o ? T.own : T.by(name(by), wordsOf(e.gun as Arm)[0], Math.round(Math.hypot(by.x - o.x, by.z - o.z)));
   }
-  if (e.id !== ME && e.by !== ME && Math.hypot(o.x - p.x, o.z - p.z) > 26 && o.squad + o.team > 0) return;
-  const li = document.createElement('li'), who = (q: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(q); s.className = TEAM[q.team]; return s; };
+  if (e.id !== ME && e.by !== ME && Math.hypot(o.x - p.x, o.z - p.z) > 26 && (o.squad !== p.squad || o.team !== p.team)) return;
+  const li = document.createElement('li'), who = (q: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(q); s.className = TEAM[hue(q.team)]; return s; };
   if (by && by !== o) li.append(who(by));
   if (e.gun !== 'alien') li.append(icon(e.gun));
   if (e.head) { const h = document.createElement('em'); h.textContent = T.head; li.append(h); }
@@ -754,14 +783,14 @@ const tabs = NAMES.map((n) => { const s = document.createElement('span'), i = do
 function hud(dt: number): void {
   const { s } = sim, p = me(), up = p.hp > 0, eyes = view.look === 'eyes';
   for (const [id, t] of [['ours', 0], ['theirs', 1]] as const) {
-    const e = $(id), b = e.querySelector('b')!, v = String(Math.ceil(s.traffic[t]));
-    if (b.textContent !== v) { b.textContent = v; e.querySelector<HTMLElement>('i span')!.style.width = `${(s.traffic[t] / sim.full) * 100}%`; }
+    const e = $(id), b = e.querySelector('b')!, left = s.traffic[t ? them() : us()], v = String(Math.ceil(left));
+    if (b.textContent !== v) { b.textContent = v; e.querySelector<HTMLElement>('i span')!.style.width = `${(left / sim.full) * 100}%`; }
   }
   s.posts.forEach((q, n) => {
-    const { s: el, i } = tabs[n], t = String(q.team ?? '-');
+    const { s: el, i } = tabs[n], t = q.team === null ? '-' : String(hue(q.team));
     if (el.dataset.t !== t) el.dataset.t = t;
     i.style.width = Math.abs(q.own) < 0.99 ? `${Math.abs(q.own) * 100}%` : '0';
-    el.classList.toggle('hot', q.team === 0 && q.here[1] > 0);
+    el.classList.toggle('hot', q.team === us() && q.here[them()] > 0);
   });
   got.t -= dt;
   $('gains').hidden = got.t <= 0 || !up;
@@ -787,7 +816,7 @@ function hud(dt: number): void {
 
   body.classList.toggle('fighting', up);
   if (!up) {
-    if (!deploying && (deadT -= dt) <= 0) openDeploy(why);
+    if (!deploying && state === 'play' && (deadT -= dt) <= 0) openDeploy(why);
     if (deploying) deployHud(dt);
     return;
   }
@@ -812,7 +841,7 @@ function hud(dt: number): void {
   if (full > 0) (bar.firstElementChild as HTMLElement).style.width = `${Math.min(100, full * 100)}%`;
   const near = sim.cars.near(p), who = p.tow >= 0 ? null : sim.items.towable(p), pack = p.tow >= 0 ? null : grabs(p), hold = p.tow < 0 && p.work <= 0 && works(p) ? (sim.pinNear(p) ? T.pin : chore ? T.chores[chore.what][0] : who ? T.drag(name(who)) : T.mend) : '', key = touch ? '' : '[E]  ';
   const fallen = p.kit.job === 'medic' && p.car < 0 && p.item > 0 && p.cool <= 0 ? sim.items.fallen(p) : null;
-  const tip = inside(HOME[1], p.x, p.z) && p.y < 9 ? T.leave : p.tow >= 0 ? T.towing : fallen ? p.build > 0 ? T.helping(name(fallen)) : touch ? T.hold(T.items.shock[2]) : T.canHelp(name(fallen)) : pack ? key + T.packOf(T.jobs[pack.kit.job][0], wordsOf(pack.kit.main)[0]) + (hold ? `   ${touch ? T.hold(who ? T.tow : T.fix) : hold}` : '') : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : chore ? T.chores[chore.what][1] : who ? T.tow : T.fix) : hauls(p);
+  const tip = inside(HOME[them()], p.x, p.z) && p.y < 9 ? T.leave : p.tow >= 0 ? T.towing : fallen ? p.build > 0 ? T.helping(name(fallen)) : touch ? T.hold(T.items.shock[2]) : T.canHelp(name(fallen)) : pack ? key + T.packOf(T.jobs[pack.kit.job][0], wordsOf(pack.kit.main)[0]) + (hold ? `   ${touch ? T.hold(who ? T.tow : T.fix) : hold}` : '') : hold && !touch ? hold + (near ? `   ${key}${T.getIn(T.cars[near.kind])}` : '') : near ? key + T.getIn(T.cars[near.kind]) : hold ? T.hold(sim.pinNear(p) ? T.use : chore ? T.chores[chore.what][1] : who ? T.tow : T.fix) : hauls(p);
   $('tip').hidden = !tip;
   text('tip', told(tip));
 
@@ -820,24 +849,24 @@ function hud(dt: number): void {
   const n = sim.flagAt(p), take = $('take');
   take.hidden = n < 0;
   if (n >= 0) {
-    const q = s.posts[n], [a, b] = q.here, more = a - b;
-    const word = more > 0 ? (q.own >= 1 ? T.holding : q.own < 0 ? T.lowering : T.taking) : more < 0 ? (q.own <= -1 ? T.theyHold : T.theyTake) : q.own >= 1 && !b ? T.holding : T.even;
+    const q = s.posts[n], a = q.here[us()], b = q.here[them()], own = us() ? -q.own : q.own, more = a - b;
+    const word = more > 0 ? (own >= 1 ? T.holding : own < 0 ? T.lowering : T.taking) : more < 0 ? (own <= -1 ? T.theyHold : T.theyTake) : own >= 1 && !b ? T.holding : T.even;
     const label = T.post(NAMES[n], word, a, b), line = take.firstElementChild as HTMLElement, fill = take.querySelector<HTMLElement>('i span')!;
     if (line.textContent !== label) line.textContent = label;
-    const w = Math.abs(q.own) * 50;
-    Object.assign(fill.style, { width: `${w}%`, left: `${q.own < 0 ? 50 - w : 50}%`, background: TEAM_COLOR[q.own < 0 ? 1 : 0] });
+    const w = Math.abs(own) * 50;
+    Object.assign(fill.style, { width: `${w}%`, left: `${own < 0 ? 50 - w : 50}%`, background: TEAM_COLOR[own < 0 ? 1 : 0] });
   }
   if ((radarT -= dt) <= 0) { radarT = 0.066; spy(); radar($<HTMLCanvasElement>('radar')); }
 }
 /** What to do next with the base or a truck, and what the station next to one has left. */
 function hauls(p: Person): string {
-  const c = p.car >= 0 ? sim.s.cars[p.car] : null, to = sim.cars.station(0);
+  const c = p.car >= 0 ? sim.s.cars[p.car] : null, to = sim.cars.station(us());
   if (!c) return to && sim.cars.gap(to, p.x, p.z) < HAUL.r ? T.store(Math.round(to.load), HAUL.most) : '';
   if (c.kind === 'truck' && c.seats[0] < 0) return T.truckWho;
   if (p.seat || Math.hypot(c.vx, c.vz) > 5) return '';
   if (c.kind === 'base') return sim.cars.site(c) < 0 ? T.baseHow : T.baseWho;
   if (c.kind !== 'truck') return '';
-  if (c.load < 1) return inside(HOME[0], c.x, c.z) ? T.truckWho : T.truckFill;
+  if (c.load < 1) return inside(HOME[us()], c.x, c.z) ? T.truckWho : T.truckFill;
   return !to ? T.truckNone : sim.cars.gap(to, c.x, c.z) < HAUL.r ? (p.kit.job === 'support' ? T.store(Math.round(to.load), HAUL.most) : T.truckWho) : T.truckGo(Math.round(c.load));
 }
 /** Shows on the buttons what they do right now. */
@@ -941,7 +970,7 @@ function belt(p: Person): void {
 }
 function deployHud(dt: number): void {
   showList();
-  if (!sim.open(0, spot)) spot = -1;
+  if (!sim.open(us(), spot)) spot = -1;
   const d = me().down, near = d > 0 ? sim.items.medic(me()) : null;
   const saver = d > 0 ? sim.items.helper(me()) : null;
   $('rescue').hidden = d <= 0;
@@ -950,7 +979,7 @@ function deployHud(dt: number): void {
   go.disabled = left > 0;
   text('enter', left > 0 ? T.wait(left) : T.from(spot < 0 ? null : NAMES[spot]) + (touch ? '' : pad.active ? ` (${pad.cap('north')})` : T.space));
   for (const { at, b } of places) {
-    const t = at < 0 ? '0' : String(sim.s.posts[at].team ?? '-'), open = String(+sim.open(0, at));
+    const q = at < 0 ? us() : sim.s.posts[at].team, t = q === null ? '-' : String(hue(q)), open = String(+sim.open(us(), at));
     if (b.dataset.t !== t) b.dataset.t = t;
     if (b.dataset.open !== open) b.dataset.open = open;
     b.classList.toggle('on', at === spot);
@@ -968,12 +997,12 @@ const plans = new Map<number, HTMLCanvasElement>();
 /** Goes through a part of the enemies each time, because looking for all of them costs too much. */
 function spy(): void {
   // Only a station brings together what everybody sees.
-  if (!sim.cars.station(0)) { spotted.clear(); return; }
+  if (!sim.cars.station(us())) { spotted.clear(); return; }
   for (const [id, t] of spotted) if (t <= 0 || sim.s.people[id].hp <= 0) spotted.delete(id); else spotted.set(id, t - 0.066);
   const { people } = sim.s, size = sim.size;
   for (let n = 0; n < 6; n++) {
-    const o = people[size + (turn++ % size)];
-    if (o.hp > 0 && people.some((q) => q.team === 0 && q.hp > 0 && Math.hypot(o.x - q.x, o.z - q.z) < SIGHT.eyes && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && sim.ground.clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z) && !sim.smoked(q.x, q.z, o.x, o.z, q.y, o.y))) spotted.set(o.id, 0.8);
+    const o = people[them() * size + (turn++ % size)];
+    if (o.hp > 0 && people.some((q) => q.team !== o.team && q.hp > 0 && Math.hypot(o.x - q.x, o.z - q.z) < SIGHT.eyes && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && sim.ground.clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z) && !sim.smoked(q.x, q.z, o.x, o.z, q.y, o.y))) spotted.set(o.id, 0.8);
   }
 }
 function radar(el: HTMLCanvasElement): void {
@@ -995,12 +1024,12 @@ function radar(el: HTMLCanvasElement): void {
   });
   // Cars are arrows, ours always and theirs while somebody knows of them.
   for (const q of s.cars) {
-    if (q.hp <= 0 || (q.team && q.marked <= 0 && !q.seats.some((id) => id >= 0 && spotted.has(id)))) continue;
+    if (q.hp <= 0 || (hue(q.team) && q.marked <= 0 && !q.seats.some((id) => id >= 0 && spotted.has(id)))) continue;
     // What everything hangs on is larger, with a sign of its own.
     if (q.kind === 'station' || q.kind === 'base') {
       const u = r * (q.kind === 'station' ? 2.6 : 2);
-      if (q.kind === 'station' && !q.team) { c.strokeStyle = '#ffe14d'; c.lineWidth = r * 0.3; c.beginPath(); c.arc(q.x * k, q.z * k, (HAUL.r + 1.6) * k, 0, 7); c.stroke(); }
-      dot(q.x, q.z, '#fff', u * 1.2); dot(q.x, q.z, TEAM_COLOR[q.team], u);
+      if (q.kind === 'station' && !hue(q.team)) { c.strokeStyle = '#ffe14d'; c.lineWidth = r * 0.3; c.beginPath(); c.arc(q.x * k, q.z * k, (HAUL.r + 1.6) * k, 0, 7); c.stroke(); }
+      dot(q.x, q.z, '#fff', u * 1.2); dot(q.x, q.z, colorOf(q.team), u);
       c.fillStyle = '#fff';
       if (q.kind === 'station') for (const n of [-1, 0, 1]) c.fillRect(q.x * k + n * u * 0.45 - u * 0.12, q.z * k - (n ? 0.2 : 0.62) * u, u * 0.24, (n ? 0.75 : 1.17) * u); else { c.fillRect(q.x * k - u * 0.6, q.z * k - u * 0.3, u * 1.2, u * 0.6); }
       continue;
@@ -1008,7 +1037,7 @@ function radar(el: HTMLCanvasElement): void {
     c.save();
     c.translate(q.x * k, q.z * k);
     c.rotate(q.yaw);
-    c.fillStyle = q.kind === 'truck' && !q.team ? '#ffe14d' : TEAM_COLOR[q.team];
+    c.fillStyle = q.kind === 'truck' && !hue(q.team) ? '#ffe14d' : colorOf(q.team);
     c.strokeStyle = q.seats[0] >= 0 ? '#fff' : '#0b0f1a';
     c.lineWidth = r * 0.45;
     const u = r * (CAR[q.kind].long > 3 ? 1.9 : 1.4), v = CAR[q.kind].air ? u * 1.05 : u * 0.7;
@@ -1017,11 +1046,11 @@ function radar(el: HTMLCanvasElement): void {
   }
   for (const id of spotted.keys()) { const o = s.people[id]; if (o.car < 0 && o.marked <= 0) dot(o.x, o.z, TEAM_COLOR[1]); }
   // Whom a sniper found has a white rim.
-  for (const o of s.people) if (o.team && o.hp > 0 && o.car < 0 && o.marked > 0) { dot(o.x, o.z, '#fff', r * 1.55); dot(o.x, o.z, TEAM_COLOR[1], r * 1.1); }
+  for (const o of s.people) if (hue(o.team) && o.hp > 0 && o.car < 0 && o.marked > 0) { dot(o.x, o.z, '#fff', r * 1.55); dot(o.x, o.z, TEAM_COLOR[1], r * 1.1); }
   // Team-mates who can still be helped up, for those who can do it.
-  if (me().kit.job === 'medic') for (const q of s.people) if (!q.team && q.hp <= 0 && q.down > 0 && q.id !== ME) { c.fillStyle = '#fff'; c.fillRect((q.x - 0.4) * k, (q.z - 1.3) * k, 0.8 * k, 2.6 * k); c.fillRect((q.x - 1.3) * k, (q.z - 0.4) * k, 2.6 * k, 0.8 * k); }
-  for (const b of s.boxes) if (!b.team) { c.fillStyle = '#ffe14d'; c.fillRect((b.x - 0.8) * k, (b.z - 0.6) * k, 1.6 * k, 1.2 * k); }
-  for (const q of s.people) if (q.team === 0 && q.hp > 0 && q.car < 0 && q.id !== ME) dot(q.x, q.z, q.squad === 0 ? '#ffe14d' : '#6fb4ff');
+  if (me().kit.job === 'medic') for (const q of s.people) if (!hue(q.team) && q.hp <= 0 && q.down > 0 && q.id !== ME) { c.fillStyle = '#fff'; c.fillRect((q.x - 0.4) * k, (q.z - 1.3) * k, 0.8 * k, 2.6 * k); c.fillRect((q.x - 1.3) * k, (q.z - 0.4) * k, 2.6 * k, 0.8 * k); }
+  for (const b of s.boxes) if (!hue(b.team)) { c.fillStyle = '#ffe14d'; c.fillRect((b.x - 0.8) * k, (b.z - 0.6) * k, 1.6 * k, 1.2 * k); }
+  for (const q of s.people) if (q.team === us() && q.hp > 0 && q.car < 0 && q.id !== ME) dot(q.x, q.z, q.squad === me().squad ? '#ffe14d' : '#6fb4ff');
   const p = me();
   if (p.hp <= 0) return;
   c.save();
@@ -1040,20 +1069,21 @@ const loop = new Loop((dt) => {
   const now = performance.now(), gap = now - before;
   before = now;
   command(dt);
-  if (state !== 'play' || !sim) return;
-  if (view.look === 'eyes' && !locked && !touch && !pad.active && !deploying && mouse.inside) {
+  if (!goesOn() || !sim) return;
+  if (state === 'play' && view.look === 'eyes' && !locked && !touch && !pad.active && !deploying && mouse.inside) {
     // No lock here: near the edge of the window the view keeps turning.
     const e = (mouse.x / innerWidth) * 2 - 1;
     if (Math.abs(e) > 0.75) yaw += Math.sign(e) * (Math.abs(e) - 0.75) * 10 * dt;
   }
-  if (touch && !deploying) turnView(dt);
+  if (touch && !deploying && state === 'play') turnView(dt);
   loop.steps(dt, () => {
-    if (state !== 'play') return;
+    if (!goesOn()) return;
     if (!touch) aim = view.look === 'above' && !deploying ? pad.active ? aimed(me()) : view.point(mouse.x, mouse.y, me().car >= 0 ? sim.ground.ground(me().x, me().z) : me().y) : null;
+    if (live) { live.step(); pad.flush(); return; }
     const all = bots.think(pilot ? [] : [ME]);
     if (!pilot) all[ME] = input();
     pad.flush();
-    if (leave && me().hp > 0) { leave = false; why = ''; sim.quit(ME); }
+    if (quits()) sim.quit(ME);
     sim.step(all);
     view.tell(sim.events, sim, ME);
     for (const e of sim.events) notice(e);
@@ -1068,9 +1098,19 @@ const loop = new Loop((dt) => {
       aim = view.look === 'above' ? [p.x + Math.sin(yaw) * 5, p.z - Math.cos(yaw) * 5] : null;
     }
   });
+  let part = loop.between;
+  if (live) {
+    // On the devices that do not lead, what one sees is where things are just now.
+    if (live.see(part) === 1 && !live.leads) part = 1;
+    const all = news.splice(0);
+    view.tell(all, sim, ME);
+    for (const e of all) notice(e);
+    drops.owed += pay.made(value.made(sim.s, ME));
+    drops.fall(null);
+  }
   const rules = performance.now() - now;
   if (sim.s.over !== null) { finish(); return; }
-  view.draw(sim, ME, yaw, pitch, loop.between, dt, aim);
+  view.draw(sim, ME, yaw, pitch, part, dt, aim);
   hud(dt);
   rate(gap, rules, performance.now() - now);
 });
@@ -1098,6 +1138,8 @@ function words(): void {
   $('fps').hidden = !measures;
   stage.setAttribute('aria-label', T.title);
 }
+
+function restart(): void { away(); state = 'start'; body.classList.remove('on', 'choosing', 'fighting'); for (const p of ['paused', 'done', 'deploy']) $(p).hidden = true; $('start').hidden = false; }
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(sheet: HTMLImageElement): void {
@@ -1130,7 +1172,6 @@ function choices(sheet: HTMLImageElement): void {
   $('auto').addEventListener('click', () => { chosen.auto = !chosen.auto; save(); switches(); });
   $('mute').addEventListener('click', () => { sound.mute(!sound.muted); switches(); });
   switches();
-  const restart = (): void => { state = 'start'; body.classList.remove('on', 'choosing', 'fighting'); for (const p of ['paused', 'done', 'deploy']) $(p).hidden = true; $('start').hidden = false; };
   $('quit').addEventListener('click', restart);
   $('again').addEventListener('click', restart);
   for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(20, chosen.sens + Number(b.dataset.sens))); text('sens', String(chosen.sens)); save(); });
@@ -1150,4 +1191,4 @@ setTouch(touch);
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { busyline: { get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, get spots() { return [...spotted.keys()]; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });
+Object.assign(window, { busyline: { party, get live() { return live; }, get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, get spots() { return [...spotted.keys()]; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });

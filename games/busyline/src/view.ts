@@ -5,7 +5,7 @@ import { Atlas, Blocks, Cards, Reliefs, Sheet, Spot, Stage } from '../../../shar
 import { Arm, BODY, BURSTS, CAR, CarKind, GUNS, HAMMER, ITEM, MARK, PACK, SMOKE, TALL, TOOL, isToss } from './data';
 import type { Car } from './cars';
 import { drawCar, drawMount } from './models';
-import { FRAME, FREE, TEAM_COLOR, canvas, cloth, figure, furOf, glow, help, letter, mark, reachRing, ring } from './paint';
+import { FRAME, FREE, TEAM_COLOR, canvas, colorOf, hue, cloth, figure, furOf, glow, help, letter, mark, reachRing, ring } from './paint';
 import { picOfArm } from './pics';
 import { Scenery } from './scenery';
 import { FLOOR, H, House, NAMES, W, MESH } from './world';
@@ -115,8 +115,8 @@ export class View {
     this.scenery.load(sim.ground);
     let fresh = false;
     for (const p of sim.s.people) {
-      const k = `${p.hero}/${p.team}`;
-      if (!this.strips.has(k)) { this.strips.set(k, this.folk.add(figure(this.sheet, p.hero, TEAM_COLOR[p.team]))); fresh = true; }
+      const k = `${p.hero}/${hue(p.team)}`;
+      if (!this.strips.has(k)) { this.strips.set(k, this.folk.add(figure(this.sheet, p.hero, colorOf(p.team)))); fresh = true; }
     }
     if (fresh) { this.folk.changed(); this.stage.ready(this.folk); }
     this.bodies = sim.s.people.map((p) => ({ hit: 0, hurt: 0, fall: 1, walk: 0, x: p.x, y: p.y, z: p.z }));
@@ -192,7 +192,7 @@ export class View {
         if (near(b.x, b.z) && (e.id !== me || !eyes || e.t === 'built' || e.t === 'box')) this.burst(b.x + (e.t === 'up' || e.t === 'boost' ? 0 : Math.sin(people[e.id].yaw)), b.y + 0.5, b.z - (e.t === 'up' || e.t === 'boost' ? 0 : Math.cos(people[e.id].yaw)), 14, e.t === 'up' ? '#ffffff' : '#ffe14d', 3, 0.07);
       } else if ((e.t === 'take' || e.t === 'leave') && e.id === me) this.raise = 1;
       else if (e.t === 'back') { const b = this.bodies[e.id], p = people[e.id]; Object.assign(b, { fall: 0, walk: 0, hurt: 0, x: p.x, y: p.y, z: p.z }); if (e.id === me) this.lead = { x: 0, z: 0 }; }
-      else if (e.t === 'taken') { const f = sim.ground.flags[e.at]; if (near(f.x, f.z)) this.burst(f.x, sim.ground.ground(f.x, f.z) + 4, f.z, 60, TEAM_COLOR[e.team], 5, 0.12); }
+      else if (e.t === 'taken') { const f = sim.ground.flags[e.at]; if (near(f.x, f.z)) this.burst(f.x, sim.ground.ground(f.x, f.z) + 4, f.z, 60, colorOf(e.team), 5, 0.12); }
     }
   }
   private burst(x: number, y: number, z: number, n: number, color: string, speed: number, size: number): void {
@@ -258,7 +258,7 @@ export class View {
     b.begin(); rings.begin();
     for (const c of sim.s.cars) {
       const at = this.rides[c.id], far = Math.hypot(at.x - mine.x, at.z - mine.z);
-      if (c.hp <= 0 || far > (eyes ? 170 : 46) || (!eyes && !this.sawCar.has(c.id) && c.team !== 0)) continue;
+      if (c.hp <= 0 || far > (eyes ? 170 : 46) || (!eyes && !this.sawCar.has(c.id) && hue(c.team) !== 0)) continue;
       const t = CAR[c.kind];
       drawCar(b, c, k, dt, { x: at.x, y: at.y * k, z: at.z });
       c.mounts.forEach((m, n) => { if (m && far < 90) { const [x, y, z] = sim.cars.at({ ...c, ...at }, t.seats[n].gun!.at); drawMount(b, c, n, m, x, y * k, z, k); } });
@@ -317,7 +317,7 @@ export class View {
       // From the front is 0, from the back 4.
       const col = Math.round(4 - (Math.abs(Math.atan2(right, ahead)) / Math.PI) * 4);
       const step = b.hit > 0.06 ? 3 : speed > 0.4 && !car ? [1, 0, 2, 0][Math.floor(b.walk) % 4] : 0;
-      const strip = this.strips.get(`${p.hero}/${p.team}`)!, one = (strip.r - strip.l) / (FRAME.views * FRAME.frames), l = strip.l + one * (col * FRAME.frames + step);
+      const strip = this.strips.get(`${p.hero}/${hue(p.team)}`)!, one = (strip.r - strip.l) / (FRAME.views * FRAME.frames), l = strip.l + one * (col * FRAME.frames + step);
       // The fallen tip over and sink away. Team-mates right in front would fill the picture, so one looks through them.
       const down = Math.min(1, b.fall * 4), squat = p.duck ? 0.72 : 1;
       people.put({
@@ -328,7 +328,7 @@ export class View {
       if (!up) return;
       if (p.chute) this.silk(b, p);
       if (p.rush > 0 && speed > 1 && Math.random() < dt * 22) this.burst(b.x, b.y + 0.15, b.z, 1, '#ffe14d', 0.8, 0.09);
-      if (!car) rings.put({ x: b.x, y: 0.05 + (p.ground ? b.y : sim.ground.floor(b.x, b.z, 0.3, b.y)) * k + this.steep(sim, b.x, b.z, p.y), z: b.z, w: 1.05, h: 1.05, spot: this.spot[i === me ? 'mine' : `ring${p.team}`] });
+      if (!car) rings.put({ x: b.x, y: 0.05 + (p.ground ? b.y : sim.ground.floor(b.x, b.z, 0.3, b.y)) * k + this.steep(sim, b.x, b.z, p.y), z: b.z, w: 1.05, h: 1.05, spot: this.spot[i === me ? 'mine' : `ring${hue(p.team)}`] });
       this.tag(sim, who, p, i, b.x, b.y, b.z);
       // From far away nobody can tell what they hold.
       if (far > 55 || (car && !sim.cars.bare(p)) || (car && (p.seat === 0 || !!sim.cars.mount(p)))) return;
@@ -339,7 +339,7 @@ export class View {
     this.kits(sim, mine);
     people.end(); rings.end();
   }
-  private silk(b: Body, p: Person): void { for (const [a, w, h] of [[2.9, 1.1, 0.16], [2.72, 1.8, 0.18], [2.5, 2.3, 0.2]]) this.solid.put(b.x, (b.y + a) * this.k, b.z, w, h, w, h < 0.17 ? TEAM_COLOR[p.team] : '#f4f7ff'); }
+  private silk(b: Body, p: Person): void { for (const [a, w, h] of [[2.9, 1.1, 0.16], [2.72, 1.8, 0.18], [2.5, 2.3, 0.2]]) this.solid.put(b.x, (b.y + a) * this.k, b.z, w, h, w, h < 0.17 ? colorOf(p.team) : '#f4f7ff'); }
   /** The mark over a team-mate who is down. Medics see it from further away. */
   private fallen(who: Person, b: Body): void {
     const mine = this.bodies[who.id], far = Math.hypot(b.x - mine.x, b.z - mine.z), eyes = this.look === 'eyes', medic = who.kit.job === 'medic';
@@ -356,7 +356,7 @@ export class View {
       put(0, 0.2, 0, 0.78, 0.4, 0.5, '#5f7a68'); put(0, 0.43, 0, 0.82, 0.07, 0.54, '#6f8f78'); put(0, 0.49, 0, 0.3, 0.06, 0.08, '#2a3145');
       // The zip of an archive runs down its lid and front.
       put(0, 0.475, 0, 0.09, 0.03, 0.55, '#ffe14d'); put(0, 0.24, 0.26, 0.09, 0.36, 0.03, '#ffe14d'); put(0, 0.24, -0.26, 0.09, 0.36, 0.03, '#ffe14d');
-      for (const s of [-1, 1]) { put(s * 0.4, 0.22, 0, 0.03, 0.2, 0.36, TEAM_COLOR[q.team]); put(0, 0.12, s * 0.265, 0.68, 0.08, 0.03, '#2a3145'); put(-0.34 + part * 0.34, 0.12, s * 0.275, 0.68 * part, 0.06, 0.03, '#5dff8f'); }
+      for (const s of [-1, 1]) { put(s * 0.4, 0.22, 0, 0.03, 0.2, 0.36, colorOf(q.team)); put(0, 0.12, s * 0.265, 0.68, 0.08, 0.03, '#2a3145'); put(-0.34 + part * 0.34, 0.12, s * 0.275, 0.68 * part, 0.06, 0.03, '#5dff8f'); }
     }
     for (const q of sim.s.packs) {
       // Shortly before it is gone it comes and goes.
@@ -385,7 +385,7 @@ export class View {
     const night = this.night || !sim.smoked(mine.x, mine.z, x, z, mine.y, y), ok = !eyes || known || (friend ? far < 60 : far < (car ? MARK.car : MARK.far) && night && sim.ground.clear(mine.x, sim.eye(who) + (who.car >= 0 ? 1.4 : 0), mine.z, x, y + 1.05 * squat, z));
     if (!ok) return;
     const size = (eyes ? 0.2 * Math.max(1, far / 8) : 0.36) * (known ? 1.5 : friend ? 1 : 0.75);
-    this.marks.put({ x, y: y * this.k + 1.52 * (eyes ? 1 : STRETCH) * squat + size / 2 - 0.1, z, w: size, h: size, spot: this.spot[friend && p.team === 0 && p.squad === who.squad ? 'squad' : `mark${p.team}`], fade: friend ? (eyes ? Math.max(0.45, 1 - far / 60) : 1) : known ? 1 : 0.55 });
+    this.marks.put({ x, y: y * this.k + 1.52 * (eyes ? 1 : STRETCH) * squat + size / 2 - 0.1, z, w: size, h: size, spot: this.spot[friend && p.squad === who.squad ? 'squad' : `mark${hue(p.team)}`], fade: friend ? (eyes ? Math.max(0.45, 1 - far / 60) : 1) : known ? 1 : 0.55 });
   }
 
   /** The points: their rings on the ground, their flags, and letters that can be seen from anywhere. */
@@ -393,13 +393,13 @@ export class View {
     const { reach, flags, marks, solid } = this, eyes = this.look === 'eyes';
     reach.begin(); flags.begin();
     sim.s.posts.forEach((q, i) => {
-      const { x, z } = sim.ground.flags[i], tall = eyes ? 5.2 : 3.4, b = sim.ground.ground(x, z) * this.k, y = b + 1 + (tall - 2.3) * Math.abs(q.own), k = String(q.team);
+      const { x, z } = sim.ground.flags[i], tall = eyes ? 5.2 : 3.4, b = sim.ground.ground(x, z) * this.k, y = b + 1 + (tall - 2.3) * Math.abs(q.own), k = String(q.team === null ? null : hue(q.team));
       reach.put({ x, y: b + 0.03, z, w: 10, h: 10, spot: this.spot[`reach${k}`] });
       solid.put(x, b + tall / 2, z, 0.13, tall, 0.13, '#39435c');
       solid.put(x, b + 0.12, z, 0.9, 0.24, 0.9, '#9aa3b8');
       // The cloth hangs beside its pole, on the right as the player sees it.
       const a = eyes ? Math.atan2(x - mine.x, -(z - mine.z)) : 0, out = 1.06;
-      flags.put({ x: x + Math.cos(a) * out, y, z: z + Math.sin(a) * out, w: 2, h: 1.18, spot: this.spot[`cloth${i}${q.own > 0.02 ? 0 : q.own < -0.02 ? 1 : 'null'}`], turn: -a });
+      flags.put({ x: x + Math.cos(a) * out, y, z: z + Math.sin(a) * out, w: 2, h: 1.18, spot: this.spot[`cloth${i}${q.own > 0.02 ? hue(0) : q.own < -0.02 ? hue(1) : 'null'}`], turn: -a });
       const far = Math.hypot(x - mine.x, z - mine.z);
       if (eyes && far > 9) { const size = 0.034 * far; marks.put({ x, y: b + 6 + far * 0.03, z, w: size, h: size, spot: this.spot[`letter${i}${k}`], fade: 0.85 }); }
     });

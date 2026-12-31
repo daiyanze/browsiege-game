@@ -67,7 +67,7 @@ const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (x: number, z: number, x2: number, z2: number): number => Math.atan2(x2 - x, -(z2 - z));
 
 export class Bots {
-  private minds: Mind[];
+  private minds: Mind[] = [];
   private squads: Squad[] = [];
   private main = [-1, -1];
   private turns = 0;
@@ -81,6 +81,8 @@ export class Bots {
   private drivers: Drivers;
   /** How far anybody sees. Less when the player looks from above and has only so much on screen. */
   sight = SIGHT.eyes;
+  /** People who look from above. Nobody sees them from farther away than they see. */
+  low = new Set<number>();
 
   constructor(private sim: Sim, seed: number, private skill: (p: Person) => Skill = () => SKILLS.normal, private rng = new Rng(seed)) {
     const { ground: g, s } = sim;
@@ -106,11 +108,7 @@ export class Bots {
       this.nodes.push([x, z], [W - x, H - z]);
     }
     this.perches = g.flags.map((f) => [...this.windows(f), ...this.around(f)]);
-    this.minds = s.people.map((p) => ({ spot: this.rng.int(10), via: false, node: -1, foe: -1, seen: 0, hint: null, hintT: 0, hintY: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0, look: 0, lookT: 0, stuck: 0, px: 0, pz: 0, hx: 0, hy: 0, hz: 0, held: 0, slips: 0, slip: 0, toss: null, calm: this.rng.range(3, 10), kit: this.arm(p), car: -1, prey: null, wait: 0, run: 0, perch: null, stay: 0, hunt: null, idle: 0, swept: null, tow: -1, aid: -1, wall: 0, wallT: 0, spy: -1, spyT: 0, next: this.rng.range(4, 20), duty: -1 }));
-    for (const p of s.people) {
-      if (p.id % sim.size % SQUAD === 0) this.squads.push({ team: p.team, ids: [], at: -1, t: 0 });
-      this.squads.at(-1)!.ids.push(p.id);
-    }
+    this.begin();
     // All ways that are ever asked for, so that nobody waits for one.
     for (const all of this.spots) for (const at of all) g.walk.way(...at);
     for (const at of this.nodes) g.walk.way(...at);
@@ -118,6 +116,23 @@ export class Bots {
     for (const f of g.flags) g.drive.way(f.x, f.z);
     g.walk.work();
     g.drive.work();
+    this.squads.forEach((q, n) => this.order(q, n));
+  }
+  private begin(): void {
+    const { sim } = this, { s } = sim;
+    this.minds = s.people.map((p) => ({ spot: this.rng.int(10), via: false, node: -1, foe: -1, seen: 0, hint: null, hintT: 0, hintY: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0, look: 0, lookT: 0, stuck: 0, px: 0, pz: 0, hx: 0, hy: 0, hz: 0, held: 0, slips: 0, slip: 0, toss: null, calm: this.rng.range(3, 10), kit: this.arm(p), car: -1, prey: null, wait: 0, run: 0, perch: null, stay: 0, hunt: null, idle: 0, swept: null, tow: -1, aid: -1, wall: 0, wallT: 0, spy: -1, spyT: 0, next: this.rng.range(4, 20), duty: -1 }));
+    for (const p of s.people) {
+      if (p.id % sim.size % SQUAD === 0) this.squads.push({ team: p.team, ids: [], at: -1, t: 0 });
+      this.squads.at(-1)!.ids.push(p.id);
+    }
+  }
+  /** Begins to think afresh, on a ground where others have led so far. */
+  anew(): void {
+    this.squads = [];
+    this.loud = [new Map(), new Map()];
+    this.turns = 0;
+    this.begin();
+    for (const p of this.sim.s.people) this.minds[p.id].kit = p.kit;
     this.squads.forEach((q, n) => this.order(q, n));
   }
 
@@ -421,7 +436,7 @@ export class Bots {
       const dx = o.x - p.x, dz = o.z - p.z;
       if (dx > this.sight || dx < -this.sight || dz > this.sight || dz < -this.sight) continue;
       const d = Math.hypot(dx, dz);
-      if (d <= this.sight) near.push([d * (o.id === m.foe ? 0.7 : 1), o]);
+      if (d <= (this.low.has(o.id) ? SIGHT.above : this.sight)) near.push([d * (o.id === m.foe ? 0.7 : 1), o]);
     }
     // Cars of the others, for those who can do something about them.
     if ((s.tick + p.id) % 16 === 0) {
