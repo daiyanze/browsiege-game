@@ -1,0 +1,26 @@
+{
+  "api": 1,
+  "id": "arena",
+  "version": "1.0.0",
+  "name": { "zh": "空旷评论区", "en": "Open comments", "fr": "Commentaires dégagés", "de": "Freie Kommentare", "pt": "Comentários abertos" },
+  "about": { "zh": "“评论区”换成几乎没有遮挡的地图，开局就能发两条", "en": "The comments get a map with hardly any cover, and everybody starts with two bubbles", "fr": "Les commentaires changent de carte, presque sans abri, et chacun commence avec deux bulles", "de": "Die Kommentare bekommen eine Karte fast ohne Deckung, und alle beginnen mit zwei Blasen", "pt": "Os comentários ganham um mapa quase sem abrigo, e todos começam com duas bolhas" },
+  "time": 90,
+  "fuse": 2,
+  "base": { "more": 2, "far": 3 },
+  "odds": { "far": 40, "push": 25 },
+  "maps": {
+    "comments": [
+      "A...b...",
+      ".#...#..",
+      "....b..b",
+      "A.#...~~",
+      "...b..~~",
+      "L.b..1.b",
+      "...b..~~",
+      "A.#...~~",
+      "....b..b",
+      ".#...#..",
+      "A...b..."
+    ]
+  }
+}

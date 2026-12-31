@@ -15,3 +15,12 @@
 - 官网卡片的录像：`bun games/pool/tools/film.mjs <文件夹>`，八秒，每种语言一份。官网用 `<html data-hall>` 写“返回列表”去的地址。
 - 测试：`bun games/pool/test.mjs`，加 `rules`、`mouse`、`camera`、`games`、`touch`、`pad` 或 `sizes` 只跑一部分，几部分可以同时跑。`sizes` 用五种语言在十种屏幕尺寸上检查，改界面或文字后要跑。真手机、Safari 和真手柄没测过。
 - 手机和平板：竖屏、横屏都能玩。触屏时点一下“爬”就抓住并自己往上爬，按“跳”松手；旁边有东西可爬时“爬”变蓝。触摸监听必须装在 `document.body` 上，只装在 `window` 上时 iPhone 不会把触摸送进 iframe。改界面或文字后跑 `page`，它用五种语言在八种屏幕尺寸上检查按钮有没有出屏或被挡住。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/pool/mods/`：`ice.json`（冰面球桌：球滚得更远，库边更弹，袋口也大一些），`second.js`（再来一杆：没进球也没犯规时可以再打一杆，两边都一样）。
+- 能改的数值：桌布和库边的摩擦和弹性、袋口多大、力气上限、电脑水平。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Pool.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`shot`、`pot`、`foul`、`frame`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --pool && bun test/mods.mjs pool`。

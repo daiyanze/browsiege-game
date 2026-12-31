@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "turbo",
+  "version": "1.0.0",
+  "name": {
+    "zh": "加速赛",
+    "en": "Turbo table",
+    "fr": "Table turbo",
+    "de": "Turbo-Tisch",
+    "pt": "Mesa turbo"
+  },
+  "about": {
+    "zh": "每三手涨一次盲注，起始筹码少，很快见分晓",
+    "en": "Blinds go up every three hands and stacks are short: it is over soon",
+    "fr": "Les blindes montent toutes les trois mains et les tapis sont courts : c’est vite réglé",
+    "de": "Die Blinds steigen alle drei Hände, die Stapel sind klein: schnell entschieden",
+    "pt": "Os blinds sobem a cada três mãos e as pilhas são curtas: acaba rápido"
+  },
+  "house": {
+    "stack": 1000,
+    "every": 3,
+    "blinds": [20, 40, 80, 120, 200, 300, 500, 800]
+  }
+}

@@ -141,7 +141,10 @@ export const NIGHT = { price: 1000, white: 0.5 };
 
 export type Gear = 'armor' | 'helmet' | 'tool' | 'night';
 export type Buy = GunId | Gear;
-export const PRICES: Record<Buy, number> = { ...(Object.fromEntries(Object.entries(GUNS).map(([k, g]) => [k, g.price])) as Record<GunId, number>), armor: ARMOR.price, helmet: HELMET.price, tool: TOOL.price, night: NIGHT.price };
+const prices = (): Record<Buy, number> => ({ ...(Object.fromEntries(Object.entries(GUNS).map(([k, g]) => [k, g.price])) as Record<GunId, number>), armor: ARMOR.price, helmet: HELMET.price, tool: TOOL.price, night: NIGHT.price });
+export const PRICES = prices();
+/** Once more, after a mod has changed what things cost. */
+export const priced = (): void => void Object.assign(PRICES, prices());
 /** What stands on each shelf, by number key. */
 export const SHELVES: [Shelf, Buy[]][] = (['pistols', 'shotguns', 'smgs', 'rifles', 'snipers', 'machine', 'gear'] as Shelf[]).map((s) => [s, [...(s === 'gear' ? (['armor', 'helmet'] as Buy[]) : []), ...(Object.keys(ALL) as GunId[]).filter((g) => GUNS[g].shelf === s), ...(s === 'gear' ? (['tool', 'night'] as Buy[]) : [])]]);
 export const forSide = (what: Buy, side: Side): boolean => (what === 'tool' ? side === 'guard' : !(what in GUNS) || !GUNS[what as GunId].only || GUNS[what as GunId].only === side);

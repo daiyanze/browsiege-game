@@ -29,3 +29,12 @@
 - 文字全在 `games/busyline/src/words.ts`，五种语言，按 `<html lang>` 选；名字只写在 `NAME`。`<html data-hall="games.html">` 时出现“返回列表”，帧率不再显示，网址加 `#fps` 才有。
 - 官网卡片录像：`bun games/busyline/tools/film.mjs <文件夹> [语言]`，自动找玩家打得最热闹的四秒，两种视角各一段。
 - 帧率显示在左上角，暂停和结束时有两种视角各自的平均值。没有显卡的机器上只看“计算”一项。 开局的准备（`stage.warm()`）不算进去。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/busyline/mods/`：`motor.json`（车管够：车更多、更快，坏了也很快有新的），`relay.js`（抢线奖励：占下一个点，对方少 25 流量，自己人回血、车也修好一些）。
+- 能改的数值：枪、流量、救人、兵种和装备、载具。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Busyline.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`kill`、`hurt`、`helped`、`taken`、`lost`、`points`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --busyline && bun test/mods.mjs busyline`。

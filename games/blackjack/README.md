@@ -11,3 +11,12 @@
 - 上桌、收回 Cookie 见“字节币”一节。钱不够就坐练习桌。每次下注后就记下剩余，所以押着注退出再开新局，那一注算输。
 - 调平衡：`bun games/blackjack/tools/balance.mjs [局数] [水平] [打法列表]`，打法可以写成 `reader:2` 单独定水平。
 - 测试：`bun games/blackjack/test.mjs`，加 `rules`、`bots`、`page`、`coins`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 后面加语言只跑一种。真手机、Safari 和真手柄没测过。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/blackjack/mods/`：`fast.json`（快打快走：每两手就走一个人，底注涨得猛；天生二十一点赔三倍），`nerve.js`（胆大有奖：加倍后赢钱再得 60；爆掉的人多付 20）。
+- 能改的数值：起始筹码、每几手走一个人、每一轮的底注、几副牌、庄家补到几点、天生二十一点赔几倍。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Blackjack.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`bet`、`natural`、`hit`、`stand`、`double`、`split`、`bust`、`bank`、`end`、`left`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。规则只在一手结束后才能给钱或扣钱，不会把人扣到出局。
+- 测试：`bun build.mjs --blackjack && bun test/mods.mjs blackjack`。

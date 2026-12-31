@@ -4,11 +4,11 @@ import type { ItemKind } from './map';
 import type { Person, Sim } from './sim';
 
 /** Seconds to get ready before the first door opens, when there is a player. Bots alone need no more than a moment. */
-export const PREP = 20;
+export let PREP = 20;
 export const PREP_BOTS = 2;
 /** Bytes that fall from popups by kind, and from someone who had turned. */
 export const DROPS = [8, 8, 25];
-export const DROP_TURNED = 40;
+export let DROP_TURNED = 40;
 /** Seconds they lie there, how far away they start to fly to a player, and how fast. */
 export const BYTE = { secs: 16, magnet: 105, speed: 520, most: 90 };
 
@@ -34,3 +34,6 @@ export function buy(sim: Sim, p: Person, k: Goods): boolean {
   sim.events.push({ t: 'buy', id: p.id, x: p.x, y: p.y, what: k });
   return true;
 }
+
+/** For a mod, before anything has begun. */
+export function tune(t: { prep?: number; dropTurned?: number }): void { PREP = t.prep ?? PREP; DROP_TURNED = t.dropTurned ?? DROP_TURNED; }

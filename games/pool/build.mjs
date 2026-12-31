@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. Everybody from the cast is a player, or stands around the table.
 export default async function makePool() {
@@ -18,5 +19,5 @@ export default async function makePool() {
     b.onResolve({ filter: /^virtual:clips$/ }, () => ({ path: 'clips', namespace: 'clips' }));
     b.onLoad({ filter: /.*/, namespace: 'clips' }, () => ({ contents: `export default ${JSON.stringify(clips)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['games/pool/src/main.ts'], outfile: `${out}/pool.js`, plugins: [players] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['games/pool/src/main.ts'], outfile: `${out}/pool.js`, plugins: [players, samples('pool')], ...WHOLE });
 }

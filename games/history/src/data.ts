@@ -5,15 +5,17 @@ export const HZ = 60;
 export const W = 2600;
 export const H = 2000;
 export const CELL = 40;
-export const DAY = 70;
+export let DAY = 70;
 /** The first day is longer, for whoever does not know the island yet. */
-export const FIRST = 110;
-export const NIGHT = 45;
+export let FIRST = 110;
+export let NIGHT = 45;
 /** How long the mast has to stand once it calls, and when the big one hears it. */
-export const CALL = 90;
+export let CALL = 90;
 export const CALL_BOSS = 18;
 /** Every how many nights the big one comes when there is no end. */
-export const BOSS_EVERY = 4;
+export let BOSS_EVERY = 4;
+/** What is in the bag at first. */
+export const BAG = { wood: 14, stone: 6, food: 2 };
 
 export type Mode = 'rescue' | 'endless';
 export type BuildKind = 'wall' | 'door' | 'spikes' | 'fire' | 'turret' | 'garden' | 'mill' | 'quarry' | 'catapult' | 'fan' | 'mender';
@@ -85,7 +87,11 @@ export const HERDS: [Dino, number][] = [['scroll', 11], ['plate', 7], ['horn', 6
 export const RAIDERS: [Dino, from: number, share: number][] = [['quick', 1, 5], ['crumb', 1, 4], ['flip', 2, 2], ['spit', 3, 2]];
 /** `chase`: how many come after the player at once by day, besides those that guard a part. */
 export const LEVELS = [{ bite: 0.65, many: 0.7, chase: 1 }, { bite: 1, many: 1, chase: 2 }, { bite: 1.5, many: 1.5, chase: 3 }];
-export const MAST_HP = 420;
+export let MAST_HP = 420;
+/** For a mod, before anything has begun. */
+export function tune(t: { day?: number; first?: number; night?: number; call?: number; boss?: number; mast?: number }): void {
+  DAY = t.day ?? DAY; FIRST = t.first ?? FIRST; NIGHT = t.night ?? NIGHT; CALL = t.call ?? CALL; BOSS_EVERY = t.boss ?? BOSS_EVERY; MAST_HP = t.mast ?? MAST_HP;
+}
 
 /** How many come in a night. */
 export const pack = (night: number, level: number): number => Math.round((3 + night * 3.6) * LEVELS[level].many);

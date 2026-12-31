@@ -1,4 +1,7 @@
 // The page of the sea battle: the bridge, what one points at, the panels and the clock.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:blockade';
 import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -16,6 +19,7 @@ import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
 import { NARROW, SLANT, View, type Flight } from './view';
 import { SIGNS, T, heroName, stars as score, type Said } from './words';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -936,5 +940,7 @@ if (touch) view.stage.sharp = 0.8;
 void loadAnimals().catch(() => {}).then(() => {
   // Somebody may have been quicker than the pictures.
   if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); show('title'); }
+  ruled(mod, Sim, RULES);
+  mods({ id: 'blockade', samples, mod, party, loop, sound: { get muted() { return sound.muted; }, set muted(v) { sound.mute(v); voice(); } }, keys: ['blockade'], set: () => ({ blockade: set }) });
   loop.start(); Object.assign(globalThis, { ready: true });
 });

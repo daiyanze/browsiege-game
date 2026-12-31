@@ -1,5 +1,8 @@
 // The page around the table: settings, whose turn it is, aiming with a mouse, thumbs, keys or a gamepad, and
 // the panels in between. The rules are in rules.ts; this file only calls them.
+import { mod } from './mod';
+import { beside, mods, ruled } from '../../../shared/mods';
+import samples from 'mods:pool';
 import '../../../shared/content/saving';
 import { Loop, Menu, Pad, Rng, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -17,6 +20,7 @@ import { PAINT, RED, SNOOKER, View, type Guide } from './view';
 import { T, nameOf } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -727,6 +731,8 @@ async function load(): Promise<void> {
   addEventListener('resize', fit);
   fit();
   $<HTMLButtonElement>('start').disabled = false;
+  ruled(mod, Match, RULES);
+  mods({ id: 'pool', samples, mod, party, loop, sound, mute, keys: ['pool'], set: () => ({ pool: set }), put: beside('#start') });
   loop.start();
 }
 void load();

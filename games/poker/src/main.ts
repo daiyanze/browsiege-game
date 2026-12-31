@@ -1,4 +1,7 @@
 // The page around the poker table: the seats, my cards and buttons, the pace of the others, and what is kept.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:poker';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import FACES from 'virtual:faces';
@@ -17,6 +20,7 @@ import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Player, type Sight, type Table as Round } from './online';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -595,6 +599,8 @@ addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { keyA = false; save(); } });
 talk();
 show('title');
+ruled(mod, Game, RULES);
+mods({ id: 'poker', samples, mod, party, loop, sound, keys: ['poker'], set: () => ({ poker: { lang, level, hero, helper, look } }) });
 loop.start();
 // For the tests and the film.
 Object.assign(window, { poker: { begin, get party() { return party; }, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get paused() { return paused; }, get to() { return to; }, get held() { return held; }, Game, HOUSE, sit(g: Game, names: Table['who'], l = 1) { sit(g, names, l); dealt(); }, redraw: (streets = false) => { after(streets); }, scene, look, dress, hurry() { wait = 0; }, film: () => loop.stop(), frame: tick } });

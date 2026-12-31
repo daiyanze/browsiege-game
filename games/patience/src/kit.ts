@@ -62,6 +62,20 @@ export interface Rules {
   why?(s: State, p: number, i: number, mode: number): [string, ...number[]] | null;
 }
 
+/** What the games leave open, and a mod may change: by mode where there are several. */
+export const HOUSE = {
+  /** Cards that the stock of the classic one and of the one with thirteen aside turns up at once. */
+  turn: [1, 3], canfield: 3,
+  /** Whether any card may go into an empty column of the classic one, and not only a king. */
+  anyEmpty: false,
+  /** Spare places. */
+  spare: [4, 3, 2],
+  /** Whether king and ace are neighbors, with seven columns and with three peaks. */
+  golfRound: false, peaksRound: true,
+  /** How often the stock of the pyramid is gone through. */
+  pyramid: [3, 1],
+};
+
 export const shuffled = (no: number, deck: Card[]) => new Rng(no).shuffle(deck);
 export const cards = (n: number) => [...Array(n).keys()];
 export const range = cards;

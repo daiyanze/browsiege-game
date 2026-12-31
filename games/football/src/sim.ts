@@ -1,7 +1,7 @@
 // The rules of the match. It is all plain data and it draws no luck but its own, so that the same seed and
 // the same keys give the same match. Nothing here knows how it looks.
 import { Rng, clamp, foresee, newBall, stepBall, toss, type Ball } from '../../../shared/engine';
-import { BALL, BOX, D, FORMATIONS, GH, GW, HZ, L, MINDS, RING, SHIRTS, SIX, SKILLS, SOLIDS, SPOT, TEAMS, type AnimalId, type Role, type Skill } from './data';
+import { BALL, BOX, D, FORMATIONS, GH, GW, HZ, L, MINDS, PLAY, RING, SHIRTS, SIX, SKILLS, SOLIDS, SPOT, TEAMS, type AnimalId, type Role, type Skill } from './data';
 import { act, guard, placeFor, steer } from './brain';
 
 export interface Input { x: number; y: number; sprint: boolean; pass: boolean; through: boolean; lob: boolean; shoot: boolean; swap: boolean; /** How the team is to play from now on: a number of `MINDS`, or -1 for as before. */ mind: number }
@@ -116,7 +116,7 @@ export class Sim {
   /** Whether the ball is this side's, or on its way from one of them to another. Then the keys are kicks. */
   ours(team: 0 | 1 = 0): boolean { const s = this.s; const o = this.owner(); return o ? o.team === team : s.set ? s.set.team === team : s.last >= 0 && s.players[s.last].team === team; }
   level(p: Player): number { return this.setup.level[p.team]; }
-  top(p: Player): number { return (11.6 + this.skill(p).pace * 2.6) * (0.86 + 0.14 * p.breath) * (this.led(p.team) ? 1 : 0.94 + 0.1 * this.level(p)); }
+  top(p: Player): number { return (PLAY.pace + this.skill(p).pace * PLAY.quick) * (0.86 + 0.14 * p.breath) * (this.led(p.team) ? 1 : 0.94 + 0.1 * this.level(p)); }
   /** The line behind which an attacker of `team` is offside, counted up the pitch. */
   line(team: 0 | 1): number {
     const backs = this.side((1 - team) as 0 | 1).map((p) => this.up(team, p.x)).sort((a, b) => b - a);
@@ -405,7 +405,7 @@ export class Sim {
     const gx = this.goalX(p.team);
     const d = Math.hypot(gx - b.x, y - b.y);
     const head = b.z > 1.9;
-    const v = head ? 25 : 30 + 15 * power + this.skill(p).shot * 5;
+    const v = head ? 25 : PLAY.shot + PLAY.power * power + this.skill(p).shot * 5;
     const near = this.foe(p).d;
     const e = d * 0.165 * (1.35 - this.skill(p).shot) * (near < 2.4 ? 1.45 : 1) * (0.75 + power * 0.6) * (head ? 1.3 : 1) * calm;
     this.kick(p, toss(b, { x: gx, y: y + this.err() * e, z: Math.max(0.3, z + this.err() * e * 0.62) }, d / v, BALL, spin), 'shot', -1, spin);
@@ -495,14 +495,14 @@ export class Sim {
     p.tackle = 26;
     // Reaching round somebody's back is harder, and is how fouls happen.
     const behind = Math.cos(Math.atan2(o.y - p.y, o.x - p.x) - o.face) > 0.45;
-    const win = 0.4 + (this.skill(p).duel - this.skill(o).duel) * 0.5 - (behind ? 0.2 : 0) + (Math.hypot(o.vx, o.vy) > 10 ? 0.08 : 0) - (o.had < 14 ? 0.12 : 0);
+    const win = PLAY.tackle + (this.skill(p).duel - this.skill(o).duel) * 0.5 - (behind ? 0.2 : 0) + (Math.hypot(o.vx, o.vy) > 10 ? 0.08 : 0) - (o.had < 14 ? 0.12 : 0);
     if (this.rnd() < win * keen) {
       this.events.push({ e: 'tackle', id: p.id });
       o.wait = 34;
       o.had = 0;
       if (this.rnd() < 0.62) { s.last = p.id; s.aimed = ''; s.offside = []; this.take(p); }
       else this.poke(p, o);
-    } else if (this.rnd() < (behind ? 0.09 : 0.02)) this.foul(p, o, 0.12);
+    } else if (this.rnd() < (behind ? 0.09 : 0.02) * PLAY.fouls) this.foul(p, o, 0.12);
   }
   /** The ball springs loose. */
   private poke(p: Player, o: Player): void {
@@ -560,7 +560,7 @@ export class Sim {
     let card: '' | 'yellow' | 'red' = '';
     // Bringing down somebody who only has the keeper left to beat costs more.
     const alone = this.side(p.team).filter((q) => q !== p && this.up(p.team, q.x) < this.up(p.team, on.x)).length <= 1 && this.up(on.team, on.x) > L * 0.6;
-    if (this.rnd() < hard * (alone ? 1.6 : 0.8)) card = p.role !== 'gk' && (p.yellow || (alone && this.rnd() < 0.35)) ? 'red' : 'yellow';
+    if (this.rnd() < hard * (alone ? 1.6 : 0.8) * PLAY.cards) card = p.role !== 'gk' && (p.yellow || (alone && this.rnd() < 0.35)) ? 'red' : 'yellow';
     if (card === 'yellow') p.yellow = true;
     this.events.push({ e: 'foul', id: p.id, on: on.id, card }, { e: 'whistle', n: 1 });
     if (card === 'red') { p.off = true; p.x = -20; p.y = -20; }

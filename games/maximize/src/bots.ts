@@ -103,6 +103,7 @@ function dream(v: View, rng: Rng): Game {
   for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   let at = 0;
   const g = Game.of(v.count.map((n, p) => (p === v.me ? v.hand : rest.slice(at, (at += n)))), v.me);
+  g.trial = true;
   Object.assign(g.s, { top: v.top, opens: v.opens, played: [...v.played] });
   return g;
 }
@@ -119,6 +120,7 @@ export function decide(v: View, skill: Skill, seed: number): Act {
     const base = JSON.stringify(dream(v, rng).s);
     few.forEach((m, k) => {
       const g = new Game(JSON.parse(base));
+      g.trial = true;
       g.act(v.me, say(m.cards));
       while (!g.s.end) g.act(g.s.ask, say(ranked(view(g, g.s.ask), 0, null)[0].cards));
       const e = g.s.end.points;

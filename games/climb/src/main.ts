@@ -1,4 +1,7 @@
 // The page around the climb: the settings, the clock, keys, gamepad and thumbs, and the end.
+import { mod } from './mod';
+import { beside, mods, ruled } from '../../../shared/mods';
+import samples from 'mods:climb';
 import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -13,6 +16,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** Which racer the player is: the first, but for a round with friends. */
@@ -324,5 +328,7 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   // For the tests, which look at the state and cannot wait for a whole race, and for the film.
   Object.assign(globalThis, { climb: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return mode; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero = who; start(seed); } } });
   show('title');
+  ruled(mod, Sim, RULES);
+  mods({ id: 'climb', samples, mod, party, loop, sound, keys: ['climb'], set: () => ({ climb: { hero, racers, floors, level, limit } }), put: beside('#start', 'position:sticky;bottom:0') });
   loop.start();
 });

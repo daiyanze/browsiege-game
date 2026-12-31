@@ -63,12 +63,12 @@ export const LOAD = { dmg: 60, more: 110, reach: 1000, still: 44, at: { badger: 
 /** A step to the side. In the nick of time it slows everybody else, and the next blow goes through a whole row. */
 export const SLIP = { time: 17, safe: 13, speed: 620, slow: 80, keen: 75 };
 export const SLASH = { wait: 3, live: 9, rest: 10, speed: 2900, blow: { dmg: 20, push: 40, lift: 640, stun: 0, stop: 4, box: box(-90, 120, 70) } as Blow };
-export const TRIES = 3;
+export let TRIES = 3;
 export const FRIEND = { back: 480, dmg: 0.55 };
 
 export const BAG = 3;
-export const COFFEE = 55;
-export const LAG = 420;
+export let COFFEE = 55;
+export let LAG = 420;
 export const CUT = { dmg: 34, push: 200, lift: 420 };
 
 export interface Foe { hp: number; walk: number; w: number; h: number; score: number }
@@ -110,9 +110,14 @@ export const STRETCHES: Stretch[] = [
 ];
 export const START = 500;
 export const left = (i: number): number => START + i * (WIDE + GAP);
-export const LENGTH = left(STRETCHES.length - 1) + WIDE;
+export let LENGTH = left(STRETCHES.length - 1) + WIDE;
 /** How often a foe leaves something behind. */
-export const DROP = 0.09;
+export let DROP = 0.09;
+/** For a mod, before anything has begun. */
+export function tune(t: { tries?: number; coffee?: number; lag?: number; drop?: number; stretches?: Stretch[] }): void {
+  TRIES = t.tries ?? TRIES; COFFEE = t.coffee ?? COFFEE; LAG = t.lag ?? LAG; DROP = t.drop ?? DROP;
+  if (t.stretches) { STRETCHES.splice(0, STRETCHES.length, ...t.stretches); LENGTH = left(STRETCHES.length - 1) + WIDE; }
+}
 
 /** How hard it is: damage and health of foes, how many go for one hero at once, how long they show what is coming. */
 export const LEVELS = [

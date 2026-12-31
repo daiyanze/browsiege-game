@@ -6,8 +6,8 @@ export const HZ = 60;
 export const L = 96;
 export const D = 62;
 /** Half the width of the goal, and its height. */
-export const GW = 5;
-export const GH = 4.2;
+export let GW = 5;
+export let GH = 4.2;
 export const BOX = { deep: 15, half: 18 };
 export const SIX = { deep: 5.5, half: 9 };
 export const SPOT = 10.5;
@@ -29,6 +29,10 @@ const goal = (x: number, out: number): Solid[] => {
   ];
 };
 export const SOLIDS: Solid[] = [...goal(0, -1), ...goal(L, 1)];
+/** For a mod, before anything has begun: a goal of another size. */
+export function tune(t: { goal?: { half?: number; high?: number } }): void { GW = t.goal?.half ?? GW; GH = t.goal?.high ?? GH; SOLIDS.splice(0, SOLIDS.length, ...goal(0, -1), ...goal(L, 1)); }
+/** How fast everybody runs and what a quick one has more, how hard a shot is at least and what holding the button adds, how often a tackle works, and how strict the referee is. */
+export const PLAY = { pace: 11.6, quick: 2.6, shot: 30, power: 15, tackle: 0.4, fouls: 1, cards: 1 };
 
 export type Role = 'gk' | 'df' | 'mf' | 'fw';
 /** Where a player belongs: `u` from the own goal (0) to the other (1), `v` from the left (-1) to the right (1) looking forward. */

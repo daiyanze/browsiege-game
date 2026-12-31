@@ -14,3 +14,12 @@
 - 单只强弱：`bun games/legion/tools/kinds.mjs [身价]`，100 是刚好值它的价。整局：`bun games/legion/tools/balance.mjs [局数] [蓝队难度] [橙队难度] [蓝队全用哪套阵容，可写 drawn] [rich|rush|wall]`，前面加 `SIZE=1` 到 `4` 换人数，全由电脑打，不代表真人。
 - 官网卡片的录像：`bun games/legion/tools/film.mjs <文件夹> [语言]`，改了规则或数值要重录。画面里没有文字，五种语言可以共用。西文比中文长，改文字后在 360×640 和 1280×720 看一眼按钮放不放得下。
 - 测试：`bun games/legion/test.mjs`，加 `rules`、`mouse`、`words`、`touch` 或 `pad` 只跑一部分。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/legion/mods/`：`hunters.js`（连杀奖金：连续打掉 10 个不漏，奖 25 字节，每 3 波多来 3 个验证码），`rich.json`（预算充足：开局钱和内存翻倍，弹窗也强一截）。
+- 能改的数值：兵的强度、收入、准备时间、每个角色、怪和雇佣兵、每一波。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Legion.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`wave`、`break`、`dead`、`leak`、`clear`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --legion && bun test/mods.mjs legion`。

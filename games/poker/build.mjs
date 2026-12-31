@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 import { pageOf } from '../../shared/tools/page.mjs';
 
 // Card games with the heroes around a table that bets. Everybody of the list can be played, so all of them are in it.
@@ -15,5 +16,5 @@ export default async function makePoker() {
     b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: [`games/poker/src/main.ts`], outfile: `${out}/poker.js`, plugins: [faces] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: [`games/poker/src/main.ts`], outfile: `${out}/poker.js`, plugins: [faces, samples('poker')], ...WHOLE });
 }

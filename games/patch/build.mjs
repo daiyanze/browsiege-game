@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own: a map in days, a town and battles on six-sided cells. Its troops are the popups.
 export default async function makePatch() {
@@ -12,5 +13,5 @@ export default async function makePatch() {
     b.onResolve({ filter: /^virtual:patch-heroes$/ }, () => ({ path: 'heroes', namespace: 'heroes' }));
     b.onLoad({ filter: /.*/, namespace: 'heroes' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/patch/src/main.ts'], outfile: `${out}/patch.js`, plugins: [heroes] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/patch/src/main.ts'], outfile: `${out}/patch.js`, plugins: [heroes, samples('patch')], ...WHOLE });
 }

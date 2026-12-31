@@ -1,0 +1,33 @@
+{
+  "api": 1,
+  "id": "giant",
+  "version": "1.0.0",
+  "name": {
+    "zh": "巨门狂轰",
+    "en": "Barn doors",
+    "fr": "Cages géantes",
+    "de": "Scheunentore",
+    "pt": "Golaços"
+  },
+  "about": {
+    "zh": "球门又宽又高，射门更重，球更弹，裁判几乎不吹犯规",
+    "en": "Huge goals, harder shots, a livelier ball and a lenient referee",
+    "fr": "Des buts immenses, des tirs plus durs, un ballon vif et un arbitre indulgent",
+    "de": "Riesige Tore, härtere Schüsse, ein lebhafter Ball und ein milder Schiedsrichter",
+    "pt": "Gols enormes, chutes mais fortes, bola mais viva e juiz tranquilo"
+  },
+  "goal": {
+    "half": 9,
+    "high": 6
+  },
+  "ball": {
+    "bounce": 0.8,
+    "gravity": 12
+  },
+  "play": {
+    "pace": 13.5,
+    "shot": 36,
+    "fouls": 0.2,
+    "cards": 0.3
+  }
+}

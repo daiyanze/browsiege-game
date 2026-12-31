@@ -35,3 +35,12 @@
 ## 测试
 
 `bun games/admin/test.mjs`，加 `rules`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，要先构建。手机是模拟的，真手机和真手柄没试过，译文没请母语者看过。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/admin/mods/`：`fallout.js`（炸弹有代价：谁出炸弹，谁从出过的牌里捡回两张；一次出八张以上，对手各捡一张），`short.json`（短链也算：三张就能连成顺子，两对就能连对，牌出得更快）。
+- 能改的数值：顺子、连对和飞机最少几张，最高叫几分。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Admin.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`bid`、`admin`、`play`、`pass`、`lead`、`over`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --admin && bun test/mods.mjs admin`。

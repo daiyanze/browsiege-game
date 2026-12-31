@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. It takes its fighters, seen from the side, from the heroes' folders.
 export default async function makeBrawl() {
@@ -14,5 +15,5 @@ export default async function makeBrawl() {
     b.onResolve({ filter: /^virtual:fighters$/ }, () => ({ path: 'fighters', namespace: 'fighters' }));
     b.onLoad({ filter: /.*/, namespace: 'fighters' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/brawl/src/main.ts'], outfile: `${out}/brawl.js`, plugins: [fighters] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/brawl/src/main.ts'], outfile: `${out}/brawl.js`, plugins: [fighters, samples('brawl')], ...WHOLE });
 }

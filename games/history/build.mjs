@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. Of the cast it only needs the badger; everything else is drawn in code.
 export default async function makeHistory() {
@@ -12,5 +13,5 @@ export default async function makeHistory() {
     b.onResolve({ filter: /^virtual:badger$/ }, () => ({ path: 'badger', namespace: 'badger' }));
     b.onLoad({ filter: /.*/, namespace: 'badger' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/history/src/main.ts'], outfile: `${out}/history.js`, plugins: [badger] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/history/src/main.ts'], outfile: `${out}/history.js`, plugins: [badger, samples('history')], ...WHOLE });
 }

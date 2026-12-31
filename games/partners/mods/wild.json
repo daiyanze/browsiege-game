@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "wild",
+  "version": "1.0.0",
+  "name": {
+    "zh": "随缘发牌",
+    "en": "Wild deals",
+    "fr": "Donnes folles",
+    "de": "Wilde Karten",
+    "pt": "Cartas soltas"
+  },
+  "about": {
+    "zh": "只洗一次牌，炸弹更多；两对就能连对，每个没出完牌的人算两分",
+    "en": "One shuffle, so more bombs; double runs from two pairs, and everybody left counts double",
+    "fr": "Un seul mélange, donc plus de bombes ; doubles suites dès deux paires, et chaque joueur restant compte double",
+    "de": "Nur einmal gemischt, also mehr Bomben; Doppelstraßen ab zwei Paaren, und wer übrig bleibt, zählt doppelt",
+    "pt": "Um só embaralhar, mais bombas; duplas a partir de dois pares, e quem sobra vale o dobro"
+  },
+  "house": {
+    "shuffles": 1,
+    "runs": 2,
+    "each": 2
+  }
+}

@@ -1,7 +1,7 @@
 // The rules of the island, in fixed steps and without a page, so that tests can play them.
 import { Rng } from '../../../shared/engine';
 import type { Dino } from './art';
-import { ARM, BACK, BOSS_EVERY, BUILDS, CALL, CALL_BOSS, CATAPULT, CELL, DAY, DINOS, FAN, FIRE, FIRST, FULL, GEAR, H, HERDS, HZ, LEASH, LEVELS, MAKES, MAST_HP, ME, MEAL, MENDER, NIGHT, PEACE, POWER, RAIDERS, SPIKES, TOP, TOUGH, TURRET, W, WARN, pack, upgrade, type BuildKind, type Cost, type GearKind, type Mode } from './data';
+import { BAG, ARM, BACK, BOSS_EVERY, BUILDS, CALL, CALL_BOSS, CATAPULT, CELL, DAY, DINOS, FAN, FIRE, FIRST, FULL, GEAR, H, HERDS, HZ, LEASH, LEVELS, MAKES, MAST_HP, ME, MEAL, MENDER, NIGHT, PEACE, POWER, RAIDERS, SPIKES, TOP, TOUGH, TURRET, W, WARN, pack, upgrade, type BuildKind, type Cost, type GearKind, type Mode } from './data';
 import { CAMP, SAND, shore, spot } from './land';
 
 export interface Input { x: number; y: number; hit: boolean; shoot: boolean; eat: boolean; place: boolean; up: boolean;
@@ -79,7 +79,7 @@ export class Sim {
   set aim(v) { this.me.aim = v; }
   get row() { return this.me.row; }
   set row(v) { this.me.row = v; }
-  bag = { wood: 14, stone: 6, food: 2 };
+  bag = { ...BAG };
   gear: Record<GearKind, boolean> = { tool: false, bow: false, coat: false };
   nodes: Node[] = [];
   builds: Build[] = [];
@@ -335,6 +335,8 @@ export class Sim {
     let at = this.span(0, all.reduce((n, r) => n + r[2], 0));
     return (all.find((r) => (at -= r[2]) < 0) ?? all[0])[0];
   }
+  /** More of them at once, from where those of the night come. For the rules of a mod. */
+  send(kind: Dino, n: number): void { while (n-- > 0) this.raid(kind); }
   private raid(kind: Dino): Beast {
     const up = this.up;
     if (up.length > 1) this.who = this.crew.indexOf(up[this.rng.int(up.length)]);

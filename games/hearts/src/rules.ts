@@ -21,7 +21,9 @@ export const HOUSE = {
   /** How many cards change hands before a round. */
   pass: 3,
 };
-export const ALL = 13 + HOUSE.queen;
+export let ALL = 13 + HOUSE.queen;
+/** For a mod, before anything has begun. */
+export function tune(house: Partial<typeof HOUSE> = {}): void { Object.assign(HOUSE, house); ALL = 13 + HOUSE.queen; }
 export const likes = (c: Card) => (suit(c) === HEARTS ? 1 : c === QUEEN ? HOUSE.queen : 0);
 export const sum = (cards: readonly Card[]) => cards.reduce((n, c) => n + likes(c), 0);
 export const next = (p: number) => (p + 3) % 4;

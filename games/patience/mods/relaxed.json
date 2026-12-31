@@ -1,0 +1,27 @@
+{
+  "api": 1,
+  "id": "relaxed",
+  "version": "1.0.0",
+  "name": {
+    "zh": "轻松规则",
+    "en": "Easy rules",
+    "fr": "Règles douces",
+    "de": "Lockere Regeln",
+    "pt": "Regras leves"
+  },
+  "about": {
+    "zh": "经典接龙一次翻一张、空列什么牌都能放；高尔夫首尾相接；金字塔牌堆多翻几遍",
+    "en": "Klondike turns one card and any card fills a gap; golf goes round the corner; the pyramid’s stock lasts longer",
+    "fr": "Klondike retourne une carte et toute carte comble un vide ; le golf boucle ; la pyramide a plus de tours",
+    "de": "Klondike deckt eine Karte auf und jede füllt Lücken; Golf geht um die Ecke; die Pyramide hat mehr Durchgänge",
+    "pt": "Klondike vira uma carta e qualquer uma ocupa o vazio; golf dá a volta; a pirâmide tem mais voltas"
+  },
+  "house": {
+    "turn": [1, 2],
+    "canfield": 1,
+    "anyEmpty": true,
+    "spare": [4, 4, 3],
+    "golfRound": true,
+    "pyramid": [6, 3]
+  }
+}

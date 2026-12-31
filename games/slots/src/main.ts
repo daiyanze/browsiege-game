@@ -1,4 +1,7 @@
 // The page: my machine with its lever, the three others, the buttons, and what is kept.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:slots';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -13,6 +16,7 @@ import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table as Round } from './online';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -481,6 +485,8 @@ void paint().then((a) => {
   show('title');
   // Earned or spent in another tab.
   watchCoins(() => { if (!$('title').hidden) show('title'); });
+  ruled(mod, Game, RULES);
+  mods({ id: 'slots', samples, mod, party, loop, sound, keys: ['slots'], set: () => ({ slots: { lang, level, hero, scene: SCENES[scene], hints, practice } }) });
   loop.start();
   // For the tests and the film.
   Object.assign(window, { slots: { begin, get party() { return party; }, get turns() { return turns; }, get mine() { return live() && ready(); }, get game() { return game; }, get machines() { return machines; }, get paused() { return paused; }, get pins() { return pins; }, Game, HOUSE, chance, pull, sit, hurry() { for (const m of machines) m.finish(); draw(); }, film: () => loop.stop(), frame: tick } });

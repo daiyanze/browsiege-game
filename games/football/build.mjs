@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. Most pictures come from the heroes' folders, those of kicking and sliding from its own.
 export default async function makeFootball() {
@@ -15,5 +16,5 @@ export default async function makeFootball() {
     b.onResolve({ filter: /^virtual:players$/ }, () => ({ path: 'players', namespace: 'players' }));
     b.onLoad({ filter: /.*/, namespace: 'players' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/football/src/main.ts'], outfile: `${out}/football.js`, plugins: [players] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/football/src/main.ts'], outfile: `${out}/football.js`, plugins: [players, samples('football')], ...WHOLE });
 }

@@ -1,10 +1,10 @@
 // A pyramid of 28: two free cards that make thirteen go away together, a king by itself. The stock is gone through three times, or once.
 // Piles: 28 places of one card, stock 28, waste 29, what is gone 30.
-import { cards, down, last, range, rank, shuffled, text, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
+import { HOUSE, cards, down, last, range, rank, shuffled, text, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
 
 const STOCK = 28, WASTE = 29, GONE = 30;
 const KINDS: Kind[] = [...Array(28).fill('peak'), 'stock', 'waste', 'gone'];
-const TURNS = [3, 1];
+const TURNS = HOUSE.pyramid;
 const PLACE = range(7).flatMap((r) => range(r + 1).map((i) => ({ x: 3 - r / 2 + i, y: r * 0.5 })));
 const OVER = PLACE.map((_, k) => { const r = PLACE[k].y * 2; return r === 6 ? [] : [k + r + 1, k + r + 2]; });
 const sum = (a: Card, b: Card) => rank(a) + rank(b) + 2;

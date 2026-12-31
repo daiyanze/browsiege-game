@@ -1,4 +1,7 @@
 // The page around a round: the clock, the pointer, the lists of what can be bought, and the words.
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:legion';
 import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
 import { Loop, Menu, Nudges, Pad, Rng, keep, kept, onPress } from '../../../shared/engine';
@@ -16,6 +19,7 @@ import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Input, type Opts, type Round } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const text = (el: string | HTMLElement, s: string) => { const e = typeof el === 'string' ? $(el) : el; if (e.textContent !== s) e.textContent = s; };
@@ -621,6 +625,8 @@ img.onload = () => {
     get sim() { return sim; }, get mode() { return mode; }, get view() { return view; }, get shop() { return shop; }, get picked() { return picked; }, get place() { return place; }, get tab() { return tab; }, get cell() { return cell; }, get drawer() { return drawer; },
     get ME() { return ME; }, start, step, tick, see, YARD, get top() { return (p: number) => sim.f.top(p); }, set size(n: number) { size = n; }, set squad(k: Squad | 'drawn') { squad = k; }, byHand() { loop.stop(); }, helper() { bots.push(new Bot(ME, MINDS.normal, 5)); },
   };
+  ruled(mod, Sim, RULES);
+  mods({ id: 'legion', samples, mod, party, loop, sound, keys: ['legion'], set: () => ({ legion: { squad, level, size } }) });
   loop.start();
 };
 img.src = SHEET;

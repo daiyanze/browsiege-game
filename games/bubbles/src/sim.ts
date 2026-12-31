@@ -271,7 +271,7 @@ export class Sim {
     if (p.mind) p.mind.path = [];
     this.events.push({ e: 'link', id: p.id, x: p.x, y: p.y });
   }
-  private take(p: Person, cell: number): void {
+  take(p: Person, cell: number): void {
     const { s } = this;
     const n = s.things.findIndex((t) => t.cell === cell);
     if (n < 0) return;
