@@ -2,7 +2,7 @@
 // to the list, which close the game instead of leaving the page. The games know nothing of it: `data-hall` says that
 // there is a list. app/src/shell.ts does the same in the phone app and finds out in the same way whether a game runs.
 import './tune';
-declare global { interface Window { lobbyBack?: () => boolean } }
+declare global { interface Window { lobbyBack?: () => boolean; lobbyPause?: () => void } }
 
 const page = location.pathname.split('/').pop()!.replace('.html', '');
 const root = document.documentElement;
@@ -55,6 +55,8 @@ function sure(): boolean {
   setTimeout(() => e.remove(), 3000);
   return false;
 }
+/** The phone app is put aside. A game that cannot be paused goes on. */
+window.lobbyPause = () => void pause();
 /** The browser's step back, asked by the lobby: a running game pauses first. True when the game can be closed. */
 window.lobbyBack = () => {
   const was = pause();

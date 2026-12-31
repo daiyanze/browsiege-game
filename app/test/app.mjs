@@ -106,9 +106,19 @@ async function until(js, ms = 20000) {
   // A question may reach a page that is just being left. It only looks, so it can be asked again.
   for (;;) { const v = await ev(`return (${js})`, 4000).catch((e) => { if (Date.now() > end || !/no answer|no page/.test(e.message)) throw e; }); if (v) return v; if (Date.now() > end) throw new Error(`never: ${js}`); await sleep(200); }
 }
-const home = () => until("location.pathname.endsWith('/index.html') || location.pathname === '/' ? document.documentElement.dataset.looked && {...document.documentElement.dataset, lang: document.documentElement.lang, note: document.getElementById('note').textContent} : null", 40000);
+/** Until the lobby is there, with no game open. */
+const home = () => until("document.documentElement.dataset.looked && !document.documentElement.dataset.game ? {...document.documentElement.dataset, lang: document.documentElement.lang, note: document.getElementById('note').textContent} : null", 40000);
 async function restart() { phone.kill(); page = null; await sleep(700); phone.start(); return home(); }
-const go = async (g) => { await ev(`setTimeout(() => document.getElementById('${g}').click(), 50)`); await sleep(600); await until(`location.pathname.endsWith('/${g}.html')`); };
+const FRAME = "document.querySelector('#stage iframe').contentWindow";
+/** Runs this in the game that is open. */
+const ins = (js, ms) => ev(`return ${FRAME}.eval(${JSON.stringify(`(async()=>{${js}})()`)})`, ms);
+const insUntil = (js, ms) => until(`${FRAME}.eval(${JSON.stringify(js)})`, ms);
+const opened = (g) => until(`document.documentElement.dataset.game === '${g}' && document.querySelector('#stage iframe')?.contentWindow.lobbyBack && document.getElementById('wait').hidden`, 40000);
+const go = async (g) => { await ev(`location.hash = '${g}'`); await opened(g); };
+/** Goes from the title to the hall. */
+const hall = async () => { await ev("document.getElementById('enter').click(); document.getElementById('solo').click()"); return until('!!window.__hall', 60000).catch(() => false); };
+/** The tide has its field in a frame of its own. */
+const TIDE = `${FRAME}.document.querySelector('iframe')?.contentWindow`;
 const FPS = 'let k = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); k++; } return Math.round(k / 2);';
 const HIDDEN = (id) => `document.getElementById('${id}').hidden`;
 
@@ -127,33 +137,33 @@ async function gamepad() {
   const press = async (key) => { await set(1, key, 1, 350); await set(1, key, 0, 450); };
   const PAD = 'return JSON.stringify(nativePads.get().map((p) => ({ id: p.id, axes: p.axes, buttons: p.buttons.map((b) => b.value) })))';
   const A = 304, B = 305, START = 315, down = async () => { await set(3, 17, 1, 350); await set(3, 17, 0, 450); };
-  await press(A);
-  console.log('the page has', await ev(PAD));
-  const at = () => ev("return document.activeElement.id");
-  let was = await at();
-  check('an unknown gamepad shows where one is in the list', was === 'tide', was);
-  for (let i = 0; i < 3; i++) await down();
-  was = await at();
-  check('its cross goes down the list', was === 'brawl', was);
-  await press(A); await sleep(1500);
-  await until("location.pathname.endsWith('/brawl.html')");
+  const at = () => ev("return [...document.querySelectorAll('.screen')].find((e) => !e.hidden).id");
+  await press(A); console.log('the page has', await ev(PAD));
+  if ((await at()) === 'title') await press(A);
+  check('an unknown gamepad goes in from the title', (await at()) === 'modes', await at());
+  await press(A); await until('!!window.__hall', 60000); await sleep(1500);
+  check('and into the hall', (await at()) === 'hallway', await at());
+  const z = await ev('return __hall.me.z'); await set(3, 1, -32768, 2500); await set(3, 1, 0, 400);
+  check('its stick walks there', (await ev('return __hall.me.z')) < z - 0.5, `${z} to ${await ev('return __hall.me.z')}, ${await ev(FPS)} frames a second`);
+  await ev("__hall.stand('brawl')"); await until("__hall.here?.id === 'brawl'"); await sleep(600);
+  phone.shot('pad-hall');
+  await press(A); await opened('brawl'); await sleep(1500);
   await press(A); await sleep(300); await press(A); await sleep(1200);
   const mode = "return document.body.classList.contains('playing') ? 'play' : ['title', 'pause', 'done'].find((i) => !document.getElementById(i).hidden)";
-  check('it starts a game', (await ev(mode)) === 'play', await ev(mode));
+  check('it starts a game', (await ins(mode)) === 'play', await ins(mode));
   await press(START); await sleep(300);
-  check('its menu button pauses', (await ev(mode)) === 'pause', await ev(mode));
+  check('its menu button pauses', (await ins(mode)) === 'pause', await ins(mode));
   await press(B); await sleep(300);
-  check('and another goes on', (await ev(mode)) === 'play', await ev(mode));
+  check('and another goes on', (await ins(mode)) === 'play', await ins(mode));
   await set(3, 0, 32767, 600);
   const seen = JSON.parse(await ev(PAD))[0]; await set(3, 0, 0, 200);
   check('its left stick arrives', seen.axes[0] > 0.9, JSON.stringify(seen));
   phone.shot('pad-brawl');
-  await ev("setTimeout(() => location.assign('index.html'), 50)"); await sleep(600); await home();
-  // This one is played in a frame of its own.
+  await phone.back(); await sleep(600); await phone.back(); await home();
   await go('tide');
-  await until("document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick'");
+  await until(`${TIDE}?.__browsiege?.debug().tide?.phase === 'pick'`);
   await sleep(1000); await press(A); await sleep(300); await press(A); await sleep(900);
-  check('it reaches Popup Tide too', await ev("return document.querySelector('iframe').contentWindow.__browsiege.layer.ui.hot.some((h) => h.key === 'Digit2') || document.querySelector('iframe').contentWindow.__browsiege.debug().tide.phase === 'fight'"));
+  check('it reaches Popup Tide too', await ev(`const g = ${TIDE}.__browsiege; return g.layer.ui.hot.some((h) => h.key === 'Digit2') || g.debug().tide.phase === 'fight'`));
   phone.shot('pad-tide');
   it.stdin.end(); await sleep(1500);
   check('a gamepad that is gone is gone', (await ev(PAD)) === '[]');
@@ -164,29 +174,29 @@ try {
   phone.ready();
   let h = await restart();
   check('starts with the version it came with, and without a network answer', h.version === '0.1.0' && h.looked === 'false', JSON.stringify(h));
-  await sleep(1500); phone.shot('1-home');
+  await sleep(1500); phone.shot('1-title');
 
   await go('escape');
-  await ev("document.getElementById('start').click()"); await sleep(400);
-  await ev("document.getElementById('leave').click()"); await sleep(2500);
-  check('Exit 404 runs', await ev(`return document.body.classList.contains('playing') && ${HIDDEN('paused')}`), `${await ev(FPS)} frames a second`);
+  await ins("document.getElementById('start').click()"); await sleep(400);
+  await ins("document.getElementById('leave').click()"); await sleep(2500);
+  check('Exit 404 runs', await ins(`return document.body.classList.contains('playing') && ${HIDDEN('paused')}`), `${await ev(FPS)} frames a second`);
   phone.shot('2-escape');
   phone.away(); await sleep(1500); phone.start(); await sleep(1500);
-  check('leaving the app pauses it', await ev(`return !${HIDDEN('paused')}`));
-  await ev("document.getElementById('resume').click()"); await sleep(300);
+  check('leaving the app pauses it', await ins(`return !${HIDDEN('paused')}`));
+  await ins("document.getElementById('resume').click()"); await sleep(300);
   await phone.back(); await sleep(700);
-  check('back pauses it', await ev(`return !${HIDDEN('paused')}`));
+  check('back pauses it', await ins(`return !${HIDDEN('paused')}`));
   await phone.back();
-  check('back again goes to the list', !!(await home()));
+  check('back again leaves it', !!(await home()));
 
   await go('siege');
   await sleep(500);
-  await ev("document.querySelector('[data-level]').click()"); await sleep(800);
-  await ev("document.getElementById('go').click()"); await sleep(2000);
-  check('Hold the Homepage runs', await ev(`return document.body.classList.contains('playing') && ${HIDDEN('paused')} && ${HIDDEN('done')}`), `${await ev(FPS)} frames a second`);
+  await ins("document.querySelector('[data-level]').click()"); await sleep(800);
+  await ins("document.getElementById('go').click()"); await sleep(2000);
+  check('Hold the Homepage runs', await ins(`return document.body.classList.contains('playing') && ${HIDDEN('paused')} && ${HIDDEN('done')}`), `${await ev(FPS)} frames a second`);
   phone.shot('3-siege');
   await phone.back(); await sleep(700);
-  check('back pauses it', await ev(`return !${HIDDEN('paused')}`));
+  check('back pauses it', await ins(`return !${HIDDEN('paused')}`));
   await phone.back(); await home();
 
   // The other games: each starts, runs, lies the way it needs, pauses on a step back, and leaves on the next.
@@ -194,39 +204,52 @@ try {
   for (const g of GAMES.filter((x) => !['tide', 'escape', 'siege'].includes(x.id))) {
     await go(g.id); await sleep(900);
     // The patiences ask first which one.
-    if (g.id === 'patience') { await until("document.querySelector('#games button')"); await ev("document.querySelector('#games button').click()"); }
-    await until("document.querySelector('button#start:enabled, #start [data-look]')?.getClientRects().length");
-    await ev("document.querySelector('button#start:enabled, #start [data-look]').click()"); await sleep(g.id === 'busyline' || g.id === 'unpack' ? 2500 : 1200);
-    if (g.id === 'busyline') await ev("document.getElementById('enter').click()");
+    if (g.id === 'patience') { await insUntil("document.querySelector('#games button')"); await ins("document.querySelector('#games button').click()"); }
+    await insUntil("document.querySelector('button#start:enabled, #start [data-look]')?.getClientRects().length");
+    await ins("document.querySelector('button#start:enabled, #start [data-look]').click()"); await sleep(g.id === 'busyline' || g.id === 'unpack' ? 2500 : 1200);
+    if (g.id === 'busyline') await ins("document.getElementById('enter').click()");
     await sleep(1500);
-    const at = await ev(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(g.id === 'partners' ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
+    const at = await ins(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(g.id === 'partners' ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
     phone.shot(`g-${g.id}`);
     check(`${g.name.en} runs`, at.on && !at.stopped && at.wide === (g.way === 'landscape'), `${await ev(FPS, 60000)} frames a second, ${at.wide ? 'wide' : 'upright'}`);
     await phone.back(); await sleep(700);
     // At cards there is nothing to pause. The first step back warns.
-    check('back stops it first', await ev(g.id === 'partners' ? "return !!document.querySelector('[role=status][style*=fixed]')" : `return ${OPEN}`, 60000));
+    check('back stops it first', await ins(g.id === 'partners' ? "return !!document.querySelector('[role=status][style*=fixed]')" : `return ${OPEN}`, 60000));
     await phone.back(); await home();
   }
   await sleep(1500);
-  check('the list is upright again', await ev('return innerWidth < innerHeight'));
-  await ev("document.querySelector('main').scrollTop = 0"); await sleep(300);
+  check('the lobby is upright again', await ev('return innerWidth < innerHeight'));
 
-  // The same finger on a plain page, to tell a deaf game from a finger that misses.
-  await sleep(800);
-  await phone.tap(...(await ev("const b = document.querySelector('a[href*=\"siege\"]').getBoundingClientRect(); return [(b.x + b.width / 2) / innerWidth, (b.y + b.height / 2) / innerHeight]")));
-  await sleep(2500);
-  check('a real tap opens a game from the list', (await ev('return location.pathname')).includes('siege'), await ev('return location.pathname'));
-  if ((await ev('return location.pathname')).includes('siege')) { await phone.back(); await home(); }
+  // A finger, all the way: from the title to the list, to a game and into it.
+  const poke = async (q) => { await sleep(900); await phone.tap(...(await ev(`const b = document.querySelector('${q}').getBoundingClientRect(); return [(b.x + b.width / 2) / innerWidth, (b.y + b.height / 2) / innerHeight]`))); await sleep(1500); };
+  h = await restart();
+  await poke('#all'); phone.shot('list');
+  await poke('#go-escape'); phone.shot('about');
+  await poke('#factGo');
+  const tapped = await opened('escape').catch(() => false);
+  check('real taps open a game from the list', tapped);
+  if (tapped) { await phone.back(); await home(); }
+
+  h = await restart();
+  const there = await hall(); await sleep(4000); phone.shot('hall');
+  check('the hall is there', there && await ev('return !!window.__hall'), `${await ev(FPS)} frames a second`);
+  await ev("__hall.stand('pool')"); await sleep(2500); phone.shot('hall-pool');
+  await poke('#play');
+  const poolOpen = await opened('pool').catch(() => false);
+  check('a real tap opens the game one stands at', poolOpen);
+  if (poolOpen) { await phone.back(); await home(); await until('!!window.__hall', 60000); check('and back one is in the hall', await ev("return !document.getElementById('hallway').hidden")); }
+  await phone.back(); check('back from the hall goes to the title', await ev("return !document.getElementById('title').hidden"));
+  h = await restart();
 
   // Not sooner: the first pictures of a game can hold up the emulator for longer than Android lets a key wait.
   if (os === 'android') await gamepad().catch((e) => { check('the gamepad test got to its end', false, e.stack); phone.shot('pad-stuck'); });
   h = await restart();
 
   await go('tide');
-  const T = "const w = document.querySelector('iframe').contentWindow, g = w.__browsiege, u = g.layer.ui;";
-  await until("document.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick'");
+  const T = `const w = ${TIDE}, g = w.__browsiege, u = g.layer.ui;`;
+  await until(`${TIDE}?.__browsiege?.debug().tide?.phase === 'pick'`);
   // Real taps, by the system: whether they reach the game is what matters here.
-  const tap = async (key) => phone.tap(...(await ev(`${T} const b = u.hot.find((h) => h.key === '${key}').el.getBoundingClientRect(), f = document.querySelector('iframe').getBoundingClientRect(), k = f.width / w.innerWidth;
+  const tap = async (key) => phone.tap(...(await ev(`${T} const b = u.hot.find((h) => h.key === '${key}').el.getBoundingClientRect(), o = document.querySelector('#stage iframe').getBoundingClientRect(), i = w.frameElement.getBoundingClientRect(), f = { x: o.x + i.x, y: o.y + i.y }, k = i.width / w.innerWidth;
     return [(f.x + (b.x + b.width / 2) * k) / innerWidth, (f.y + (b.y + b.height / 2) * k) / innerHeight];`)));
   await sleep(1200);
   phone.shot('4-tide-pick');
@@ -254,7 +277,7 @@ try {
   check('back pauses it', !!(await ev(`${T} return g.debug().dialog`)));
   await phone.back(); await home();
 
-  await ev(`localStorage.setItem('siege_levels', '{"news":117}'); const s = document.querySelector('select'); s.value = 'de'; s.onchange();`);
+  await ev(`localStorage.setItem('siege_levels', '{"news":117}'); localStorage.setItem('lobby', JSON.stringify({ ...JSON.parse(localStorage.lobby), lang: 'de' }));`);
   await sleep(2600);
   await ev('localStorage.clear()');
   h = await restart();

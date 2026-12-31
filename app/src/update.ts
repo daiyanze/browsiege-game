@@ -22,8 +22,8 @@ const isFeed = (f: Feed): boolean => !!f && /^\d+\.\d+\.\d+$/.test(f.version) &&
  * seconds later, too late when the app is closed right away. So these go to the system's storage. */
 let bad: string[] = [];
 
-/** The page is up. Without this call within ten seconds the last working version comes back. */
-export async function started(): Promise<void> {
+/** Before anything else: which versions did not start. */
+export async function failures(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try { bad = JSON.parse((await Preferences.get({ key: BAD })).value || '[]'); } catch { bad = []; }
   const failed = await Updater.getFailedUpdate().catch(() => null);
@@ -31,8 +31,9 @@ export async function started(): Promise<void> {
     bad = [...new Set([...bad, failed.bundle.version])].slice(-20);
     await Preferences.set({ key: BAD, value: JSON.stringify(bad) }).catch(() => {});
   }
-  await Updater.notifyAppReady();
 }
+/** The page is up. Without this call within ten seconds the last working version comes back. */
+export async function started(): Promise<void> { if (Capacitor.isNativePlatform()) await Updater.notifyAppReady(); }
 
 /** Right after a start: changes to a version that is already here. Then the page is loaded again and this never returns. */
 export async function change(): Promise<void> {
