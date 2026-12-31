@@ -5,7 +5,7 @@ import { company, from, seen, type TurnGame } from '../../../shared/online';
 import { num, one, whole } from '../../../shared/online/check';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { pick, think, type Plan } from './bots';
-import { KINDS, RACES, type Kind } from './data';
+import { KINDS, RACES, STEEP, type Kind } from './data';
 import type { Shot } from './physics';
 import { Match, type News, type Option, type State } from './rules';
 
@@ -62,9 +62,9 @@ export const online: TurnGame<Table, Act, Sight, HeroId, Opts> = {
   check(r) {
     if (r?.do === 'give') return { do: 'give' };
     if (r?.do === 'choose') { const o = one(r.o, OPTIONS); return o && { do: 'choose', o }; }
-    const { angle, force, side, high } = r?.do === 'shoot' && r.shot ? r.shot : {} as Record<string, unknown>, all = [num(angle, -1e4, 1e4), num(force, 0, 1), num(side, -1, 1), num(high, -1, 1)] as number[];
+    const { angle, force, side, high, lift } = r?.do === 'shoot' && r.shot ? r.shot : {} as Record<string, unknown>, all = [num(angle, -1e4, 1e4), num(force, 0, 1), num(side, -1, 1), num(high, -1, 1)] as number[];
     if (all.includes(null as never)) return null;
     const x = num(r.at?.[0], -3, 3), y = num(r.at?.[1], -3, 3);
-    return { do: 'shoot', shot: { angle: all[0], force: all[1], side: all[2], high: all[3] }, push: r.push === true, call: whole(r.call, 1, 21) ?? 0, at: x === null || y === null ? null : [x, y] };
+    return { do: 'shoot', shot: { angle: all[0], force: all[1], side: all[2], high: all[3], lift: num(lift, 0, STEEP) ?? 0 }, push: r.push === true, call: whole(r.call, 1, 21) ?? 0, at: x === null || y === null ? null : [x, y] };
   },
 };
