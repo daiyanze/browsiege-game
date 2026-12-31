@@ -95,6 +95,8 @@ export class Pages {
     if (!w || !h || !this.items.length) return;
     const first = this.items[this.page * this.size], how = this.how(), f = fit(w, h, this.items.length, how), s = this.box.style;
     this.size = f.cols * f.rows; this.cols = f.cols;
+    // The last page may have fewer rows. They begin as high up as on the others.
+    s.setProperty('--rows', this.pages > 1 ? `repeat(${f.rows},${f.h}px)` : 'none');
     s.setProperty('--n', String(f.cols)); s.setProperty('--w', `${f.w}px`); s.setProperty('--h', `${f.h}px`); s.setProperty('--gap', `${how.gap}px`); s.setProperty('--foot', `${how.foot}px`);
     s.setProperty('--f', `${Math.max(15, Math.min(27, f.w / 9.2))}px`);
     this.page = Math.max(0, Math.floor(this.items.indexOf(first) / this.size));
