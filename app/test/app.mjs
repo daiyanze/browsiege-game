@@ -223,11 +223,11 @@ try {
   // A finger, all the way: from the title to the list, to a game and into it.
   const poke = async (q) => { await until(`document.querySelector('${q}').getClientRects().length > 0`); await sleep(1200); await phone.tap(...(await ev(`const b = document.querySelector('${q}').getBoundingClientRect(); return [(b.x + b.width / 2) / innerWidth, (b.y + b.height / 2) / innerHeight]`))); };
   h = await restart();
-  // The hall is built behind the title in one go. On this slow machine that takes seconds, and Android drops a tap that waits so long.
-  await until('!!window.__hall', 60000).catch(() => {}); await sleep(1500);
+  // The list opens on the page of the game that was played last, so that one is there to be tapped.
+  const played = GAMES.at(-1).id;
   let tapped = true, last = '';
-  for (const q of ['#all', '#go-escape', '#factGo']) if (tapped) { last = q; tapped = await poke(q).then(() => true, () => false); phone.shot(`tap-${q.slice(1)}`); }
-  tapped &&= await opened('escape').catch(() => false);
+  for (const q of ['#all', `#go-${played}`, '#factGo']) if (tapped) { last = q; tapped = await poke(q).then(() => true, () => false); phone.shot(`tap-${q.slice(1)}`); }
+  tapped &&= await opened(played).catch(() => false);
   check('real taps open a game from the list', tapped, tapped ? '' : `stuck after ${last}`);
   if (tapped) { await phone.back(); await home(); }
 
