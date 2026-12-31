@@ -18,9 +18,11 @@ ipcMain.handle('wires', (e, what, ...given) => {
   return wires[what](...given);
 });
 function open() {
-  window = new BrowserWindow({ width: 1360, height: 860, minWidth: 480, minHeight: 480, show: false, backgroundColor: '#1d1a24', title: 'Browsiege', autoHideMenuBar: true, webPreferences: { spellcheck: false, preload: fileURLToPath(new URL('preload.cjs', import.meta.url)) } });
+  window = new BrowserWindow({ width: 1360, height: 860, minWidth: 480, minHeight: 480, show: false, backgroundColor: '#1d1a24', title: app.name, autoHideMenuBar: true, webPreferences: { spellcheck: false, preload: fileURLToPath(new URL('preload.cjs', import.meta.url)) } });
   window.once('ready-to-show', () => window.show());
   window.on('closed', () => { window = null; wires?.drop(); });
+  // A preview says so on top of every page.
+  if (app.name !== 'Browsiege') window.on('page-title-updated', (e, title) => { e.preventDefault(); window.setTitle(`${title} (Preview)`); });
   const page = window.webContents;
   // A page that is left takes its room with it.
   wires?.drop();
