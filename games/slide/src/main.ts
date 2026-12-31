@@ -60,6 +60,7 @@ function device(): void {
   document.body.classList.toggle('gamepad', shell.device === 'pad');
   if (shell.device === 'pad') sound.wake();
   if (shell.device !== 'keys') mouse = null;
+  hints();
   view?.fit();
 }
 
@@ -181,6 +182,8 @@ function mute(): void { settings.muted = !settings.muted; }
 const ACTS: Record<string, string> = { '[A]': 'left', '[D]': 'right', '[R]': 'redraw' };
 /** `[A]` is a key and `{menu}` a button of a gamepad. */
 function line(el: Element, text: string): void {
+  // Another key for a side takes its arrow away, so the hint must not name the arrows any more.
+  if (!controls.keys('left').includes('ArrowLeft', 1) || !controls.keys('right').includes('ArrowRight', 1)) text = text.replace(/(,| 或| or) \[←\] \[→\]/, '');
   el.replaceChildren(...text.split(/(\[.+?\]|\{.+?\})/).map((bit) => {
     if (!/^[[{]/.test(bit)) return bit;
     const k = document.createElement('kbd');
@@ -188,12 +191,18 @@ function line(el: Element, text: string): void {
     return k;
   }));
 }
+/** The lines about the keys, as the keys are now. */
+function hints(): void {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-line]'))) line(el, T[el.dataset.line as 'keys']);
+  controls.caps();
+  // hud() writes this one again.
+  $('help').textContent = '';
+}
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
-  for (const el of Array.from(document.querySelectorAll('[data-line]'))) line(el, T[(el as HTMLElement).dataset.line as 'keys']);
+  hints();
   $('name').textContent = document.title = name;
   $('pause').setAttribute('aria-label', T.paused);
-  controls.caps();
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }

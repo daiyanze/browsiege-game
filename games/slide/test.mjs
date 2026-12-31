@@ -208,9 +208,12 @@ if (part('settings')) {
   await row(page, 'left').click(); await page.keyboard.press('KeyJ');
   await page.screenshot({ path: 'dist/out/slide-settings.png' });
   await page.keyboard.press('Escape'); check('Escape closes only them', (await phase(page)).startsWith('paused') && await page.isHidden('#settings'));
-  check('the hint has the new key', (await page.locator('#paused .pc').innerText()).includes('J')); await page.keyboard.press('Escape');
+  const hint = () => page.evaluate(() => document.querySelector('#paused .pc').textContent);
+  check('the hint has the new key, and not the arrows that are gone', (await hint()).startsWith('J D 移动'), await hint()); await page.keyboard.press('Escape');
+  await page.waitForTimeout(100); check('so has the one while playing', (await page.locator('#help').textContent()).startsWith('J D 移动'), await page.locator('#help').textContent());
   const a = await x(page); await page.keyboard.down('KeyJ'); await page.waitForTimeout(300); await page.keyboard.up('KeyJ'); check('and it steers', (await x(page)) < a - 0.6);
   await page.reload(); await page.waitForSelector('#title:not([hidden])'); check('all is kept', (await level(page)) === 0.25 && (await row(page, 'left').textContent()) === 'J');
+  check('and so is the hint', (await hint()).startsWith('J D 移动'), await hint());
   check('no errors', !errors.length, errors.join(' | '));
 
   const { outputFiles: [tune] } = await build({ entryPoints: ['lobby/src/tune.ts'], bundle: true, format: 'iife', write: false }), file = resolve('dist/slide/in-lobby.html');
@@ -241,6 +244,12 @@ if (part('words')) {
       for (let i = 0; i < 17; i += 3) { await page.evaluate((i) => { const all = Object.keys(slide.words.guns); slide.sim.s.arms = [0, 1, 2].map((k) => ({ gun: all[(i + k) % 17], lv: 5, cd: 9, n: 0 })); document.querySelector('#pause').click(); }, i); await look(`guns ${i}`); await page.evaluate(() => document.querySelector('#on').click()); }
       await page.evaluate(() => { const s = slide.sim.s; for (const hero of ['fox', 'duck', 'penguin', 'rabbit', 'lion', 'panda', 'owl']) s.team.push({ ...s.team[0], hero }); s.hp = 90; }); await page.waitForTimeout(150); await look('team');
       await toEnd(page); await look('done');
+      if (kind === 'pc') {
+        const said = () => page.evaluate(() => document.querySelector('#title .pc').textContent), before = await said(), both = `${lang === 'fr' ? 'Q' : 'A'} D${{ zh: ' 或', en: ' or' }[lang] ?? ','} ← →`;
+        await page.evaluate(() => { slide.controls.ask('left', 'keys'); }); await page.keyboard.press('KeyJ'); const after = await said();
+        await page.evaluate(() => slide.settings.reset());
+        if (!before.startsWith(both) || after !== before.replace(both, 'J D') || await said() !== before) bad.push(`hint: ${before} / ${after} / ${await said()}`);
+      }
       if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(await page.evaluate(() => document.body.textContent))) bad.push('Chinese left over');
       bad.push(...errors); await page.close();
     }
