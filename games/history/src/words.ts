@@ -12,7 +12,7 @@ export interface Words {
   resume: string; anew: string; settings: string; again: string;
   won: string; bitten: string; starved: string; fell: string; story(day: number, kills: number, time: string): string; best(n: number): string; record: string; fastest(t: string): string;
   boss: string;
-  say: { night: string; day: string; part(n: number): string; fix(n: number): string; call: string; boss: string; hungry: string; noFood: string; full: string; noWood: string; poor: string; noRoom: string; howl: string };
+  say: { night: string; day: string; part(n: number): string; fix(n: number): string; call: string; boss: string; hungry: string; noFood: string; full: string; noWood: string; poor: string; noRoom: string; howl: string; /** With friends, for whoever has fallen. */ down(secs: number): string; friendDown(name: string): string };
   /** {hit}, {eat} and {build} are what the player has in hand for these just now. */
   tips: string[];
 }
@@ -28,7 +28,7 @@ const zh: Words = {
   resume: '继续', anew: '重新开始', settings: '改设置', again: '再来一局',
   won: '救援到了！', bitten: '你被删除了', starved: '你饿倒了', fell: '信号塔倒了', story: (d, k, t) => `第 ${d} 天，打倒 ${k} 只恐龙，用时 ${t}`, best: (n) => `最好成绩：撑过 ${n} 夜`, record: '新纪录！', fastest: (t) => `最快获救：${t}`,
   boss: '超大缓存',
-  say: { night: '天黑了，它们来了', day: '天亮了', part: (n) => `拿到零件，${n} / 3`, fix: (n) => `信号塔修好 ${n} / 3`, call: '信号发出去了，守住信号塔！', boss: '超大缓存来了！', hungry: '饿了，快吃东西', noFood: '没有食物了', full: '已经饱了', noWood: '没有木头了', poor: '材料不够', noRoom: '这里放不下', howl: '它发现你了' },
+  say: { night: '天黑了，它们来了', day: '天亮了', part: (n) => `拿到零件，${n} / 3`, fix: (n) => `信号塔修好 ${n} / 3`, call: '信号发出去了，守住信号塔！', boss: '超大缓存来了！', hungry: '饿了，快吃东西', noFood: '没有食物了', full: '已经饱了', noWood: '没有木头了', poor: '材料不够', noRoom: '这里放不下', howl: '它发现你了', down: (s) => `倒下了，${s} 秒后回到营地`, friendDown: (n) => `${n} 倒下了` },
   tips: ['走近树、石头和果丛，按 {hit} 采集', '只有吃肉的恐龙会追你，头上出现 ! 就快离开', '跟着绿色箭头找零件', '天黑前按 {build} 盖篝火和弩塔', '围墙留一扇门：你能进出，恐龙不能。墙也能直接换成门', '饿了按 {eat} 吃东西', '走近坏掉的建筑按 {hit}，用一根木头修', '走近建筑按 {raise} 升级，最高 3 级'],
 };
 const en: Words = {
@@ -41,7 +41,7 @@ const en: Words = {
   resume: 'Go on', anew: 'Start over', settings: 'Settings', again: 'Play again',
   won: 'Help is here!', bitten: 'You were deleted', starved: 'You starved', fell: 'The mast fell', story: (d, k, t) => `Day ${d}, ${k} dinosaurs beaten, ${t}`, best: (n) => `Best: ${n} nights`, record: 'New record!', fastest: (t) => `Fastest rescue: ${t}`,
   boss: 'Big Cache',
-  say: { night: 'It is dark. Here they come', day: 'Morning', part: (n) => `Part found, ${n} / 3`, fix: (n) => `Mast mended ${n} / 3`, call: 'The signal is out. Hold the mast!', boss: 'Big Cache is coming!', hungry: 'You are starving, eat', noFood: 'No food left', full: 'You are full', noWood: 'No wood left', poor: 'Not enough material', noRoom: 'No room here', howl: 'It has seen you' },
+  say: { night: 'It is dark. Here they come', day: 'Morning', part: (n) => `Part found, ${n} / 3`, fix: (n) => `Mast mended ${n} / 3`, call: 'The signal is out. Hold the mast!', boss: 'Big Cache is coming!', hungry: 'You are starving, eat', noFood: 'No food left', full: 'You are full', noWood: 'No wood left', poor: 'Not enough material', noRoom: 'No room here', howl: 'It has seen you', down: (s) => `You are down. Back at the camp in ${s} s`, friendDown: (n) => `${n} is down` },
   tips: ['Go up to trees, rocks and bushes and press {hit}', 'Only meat eaters chase you. When one shows a !, get away', 'The green arrow leads to a part', 'Before dark, press {build} for a fire and a crossbow', 'Put a door in your wall: it lets you through and no dinosaur', 'Press {eat} when you are hungry', 'Press {hit} at a damaged building to mend it with one wood', 'Press {raise} at a building to upgrade it, up to level 3'],
 };
 const fr: Words = {
@@ -54,7 +54,7 @@ const fr: Words = {
   resume: 'Continuer', anew: 'Recommencer', settings: 'Réglages', again: 'Rejouer',
   won: 'Les secours sont là !', bitten: 'Vous avez été supprimé', starved: 'Mort de faim', fell: 'L’antenne est tombée', story: (d, k, t) => `Jour ${d}, ${k} dinosaures battus, ${t}`, best: (n) => `Record : ${n} nuits`, record: 'Nouveau record !', fastest: (t) => `Sauvetage le plus rapide : ${t}`,
   boss: 'Gros Cache',
-  say: { night: 'Il fait nuit, les voilà', day: 'Le jour se lève', part: (n) => `Pièce trouvée, ${n} / 3`, fix: (n) => `Antenne réparée ${n} / 3`, call: 'Signal envoyé. Tenez l’antenne !', boss: 'Gros Cache arrive !', hungry: 'Vous mourez de faim, mangez', noFood: 'Plus rien à manger', full: 'Vous n’avez pas faim', noWood: 'Plus de bois', poor: 'Pas assez de matériaux', noRoom: 'Pas de place ici', howl: 'Il vous a vu' },
+  say: { night: 'Il fait nuit, les voilà', day: 'Le jour se lève', part: (n) => `Pièce trouvée, ${n} / 3`, fix: (n) => `Antenne réparée ${n} / 3`, call: 'Signal envoyé. Tenez l’antenne !', boss: 'Gros Cache arrive !', hungry: 'Vous mourez de faim, mangez', noFood: 'Plus rien à manger', full: 'Vous n’avez pas faim', noWood: 'Plus de bois', poor: 'Pas assez de matériaux', noRoom: 'Pas de place ici', howl: 'Il vous a vu', down: (s) => `À terre. Retour au camp dans ${s} s`, friendDown: (n) => `${n} est à terre` },
   tips: ['Près d’un arbre, d’un rocher ou d’un buisson, {hit} pour récolter', 'Seuls les carnivores vous poursuivent. Un ! apparaît ? Fuyez', 'La flèche verte mène à une pièce', 'Avant la nuit, {build} pour un feu et une arbalète', 'Mettez une porte dans le mur : vous passez, pas les dinosaures', '{eat} quand vous avez faim', 'Près d’un bâtiment abîmé, {hit} le répare avec un bois', 'Près d’un bâtiment, {raise} l’améliore, jusqu’au niveau 3'],
 };
 const de: Words = {
@@ -67,7 +67,7 @@ const de: Words = {
   resume: 'Weiter', anew: 'Neu starten', settings: 'Einstellungen', again: 'Noch einmal',
   won: 'Die Hilfe ist da!', bitten: 'Du wurdest gelöscht', starved: 'Du bist verhungert', fell: 'Der Mast ist gefallen', story: (d, k, t) => `Tag ${d}, ${k} Dinos besiegt, ${t}`, best: (n) => `Rekord: ${n} Nächte`, record: 'Neuer Rekord!', fastest: (t) => `Schnellste Rettung: ${t}`,
   boss: 'Riesen-Cache',
-  say: { night: 'Es ist dunkel. Sie kommen', day: 'Es wird hell', part: (n) => `Teil gefunden, ${n} / 3`, fix: (n) => `Mast repariert ${n} / 3`, call: 'Das Signal ist raus. Halte den Mast!', boss: 'Riesen-Cache kommt!', hungry: 'Du verhungerst, iss etwas', noFood: 'Kein Essen mehr', full: 'Du bist satt', noWood: 'Kein Holz mehr', poor: 'Zu wenig Material', noRoom: 'Hier ist kein Platz', howl: 'Er hat dich gesehen' },
+  say: { night: 'Es ist dunkel. Sie kommen', day: 'Es wird hell', part: (n) => `Teil gefunden, ${n} / 3`, fix: (n) => `Mast repariert ${n} / 3`, call: 'Das Signal ist raus. Halte den Mast!', boss: 'Riesen-Cache kommt!', hungry: 'Du verhungerst, iss etwas', noFood: 'Kein Essen mehr', full: 'Du bist satt', noWood: 'Kein Holz mehr', poor: 'Zu wenig Material', noRoom: 'Hier ist kein Platz', howl: 'Er hat dich gesehen', down: (s) => `Am Boden. In ${s} s wieder im Lager`, friendDown: (n) => `${n} ist am Boden` },
   tips: ['Geh zu Bäumen, Steinen und Büschen und drück {hit}', 'Nur Fleischfresser jagen dich. Zeigt einer ein !, lauf weg', 'Der grüne Pfeil führt zu einem Teil', 'Vor der Nacht mit {build} Feuer und Armbrust bauen', 'Setz eine Tür in die Wand: Du kommst durch, kein Dino', 'Bei Hunger {eat} drücken', 'Am beschädigten Bau {hit} drücken, das flickt ihn für ein Holz', 'An einem Bau {raise} drücken, um ihn auszubauen, bis Stufe 3'],
 };
 const pt: Words = {
@@ -80,7 +80,7 @@ const pt: Words = {
   resume: 'Continuar', anew: 'Recomeçar', settings: 'Ajustes', again: 'Jogar de novo',
   won: 'O resgate chegou!', bitten: 'Você foi excluído', starved: 'Você morreu de fome', fell: 'A antena caiu', story: (d, k, t) => `Dia ${d}, ${k} dinossauros vencidos, ${t}`, best: (n) => `Recorde: ${n} noites`, record: 'Novo recorde!', fastest: (t) => `Resgate mais rápido: ${t}`,
   boss: 'Cache Gigante',
-  say: { night: 'Escureceu. Lá vêm eles', day: 'Amanheceu', part: (n) => `Peça encontrada, ${n} / 3`, fix: (n) => `Antena consertada ${n} / 3`, call: 'Sinal enviado. Defenda a antena!', boss: 'O Cache Gigante vem aí!', hungry: 'Você está faminto, coma', noFood: 'Acabou a comida', full: 'Você está satisfeito', noWood: 'Acabou a madeira', poor: 'Falta material', noRoom: 'Não cabe aqui', howl: 'Ele viu você' },
+  say: { night: 'Escureceu. Lá vêm eles', day: 'Amanheceu', part: (n) => `Peça encontrada, ${n} / 3`, fix: (n) => `Antena consertada ${n} / 3`, call: 'Sinal enviado. Defenda a antena!', boss: 'O Cache Gigante vem aí!', hungry: 'Você está faminto, coma', noFood: 'Acabou a comida', full: 'Você está satisfeito', noWood: 'Acabou a madeira', poor: 'Falta material', noRoom: 'Não cabe aqui', howl: 'Ele viu você', down: (s) => `Você caiu. De volta ao acampamento em ${s} s`, friendDown: (n) => `${n} caiu` },
   tips: ['Perto de árvores, pedras e arbustos, use {hit} para coletar', 'Só os carnívoros perseguem você. Se aparecer um !, fuja', 'A seta verde leva a uma peça', 'Antes de escurecer, {build} para fazer fogueira e besta', 'Ponha uma porta no muro: você passa, os dinossauros não', 'Com fome, use {eat}', 'Perto de uma construção danificada, {hit} conserta com uma madeira', 'Perto de uma construção, {raise} melhora, até o nível 3'],
 };
 const ALL: Record<string, Words> = { zh, en, fr, de, pt };
