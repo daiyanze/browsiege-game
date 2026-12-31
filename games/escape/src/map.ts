@@ -1,11 +1,10 @@
-// The map of the escape: one long infected web page, walked from its footer up to the new-tab
-// button. Everything is laid out in cells, row 0 at the top. No drawing and no rules in here.
+// What a map of the escape is made of, and the first one: one long infected web page, walked from its footer up to the
+// new-tab button. The others are in maps.ts. Everything is laid out in cells, row 0 at the top. No drawing and no rules in here.
 
 import type { GunKind } from './guns';
 
 export const CELL = 40;
 export const COLS = 30;
-export const ROWS = 168;
 
 /** What stands in a cell. Bullets and sight pass over VOID, nobody walks on it. */
 export const OPEN = 0;
@@ -14,22 +13,31 @@ export const VOID = 2;
 export const GATE = 3;
 /** Something low enough to jump on. How high it is says TOPS. */
 export const LOW = 4;
+/** Put up across a door while a room is held. People get over it as over a LOW thing, zombies have to claw it down. */
+export const BAR = 5;
 /** One step up, in the same measure as the map. A jump gets over one of them, never over two. */
 export const STEP = 26;
 
 export interface Rect { c: number; r: number; w: number; h: number }
-export type PropKind = 'image' | 'video' | 'button' | 'search' | 'comment' | 'ad' | 'chart' | 'cart' | 'text' | 'cookie' | 'box' | 'stair';
+export type PropKind = 'image' | 'video' | 'button' | 'search' | 'comment' | 'ad' | 'chart' | 'cart' | 'text' | 'cookie' | 'box' | 'stair' | 'seat';
 export interface Prop extends Rect { kind: PropKind; label: string; up: number }
 
-const at = (c: number, r: number, w: number, h: number): Rect => ({ c, r, w, h });
+export const at = (c: number, r: number, w: number, h: number): Rect => ({ c, r, w, h });
 /** These can be jumped on, so everything that looks alike behaves alike. */
-const LOWS: PropKind[] = ['button', 'search', 'cart', 'text', 'cookie', 'box', 'stair'];
+const LOWS: PropKind[] = ['button', 'search', 'cart', 'text', 'cookie', 'box', 'stair', 'seat'];
 /** `up` is how many steps high it is; 0 for what nobody can climb. */
-const prop = (kind: PropKind, c: number, r: number, w: number, h: number, label = '', up = LOWS.includes(kind) ? 1 : 0): Prop => ({ kind, c, r, w, h, label, up });
+export const prop = (kind: PropKind, c: number, r: number, w: number, h: number, label = '', up = LOWS.includes(kind) ? 1 : 0): Prop => ({ kind, c, r, w, h, label, up });
 
-export type StageKind = 'download' | 'captcha' | 'bridge' | 'lift';
+/** `ride` is a cabin that goes up once everybody is in it, `rooms` are several places of which one is held.
+ * `plates` are switches apart from each other, all of which have to be stood on until they are full, and `perch` only counts whoever is
+ * up on something. */
+export type StageKind = 'download' | 'captcha' | 'bridge' | 'lift' | 'ride' | 'rooms' | 'plates' | 'perch';
+/** What the words for a stage go by, in map-words.ts. */
+export type Say = 'download' | 'captcha' | 'bridge' | 'lift' | 'call' | 'ride' | 'hall' | 'shaft' | 'redirect' | 'platform' | 'train' | 'filea' | 'fileb' | 'pipes' | 'rooms' | 'stairs' | 'roof' | 'lamp' | 'charge' | 'zip' | 'bin' | 'switches' | 'fuses' | 'perch' | 'stop' | 'tram' | 'metro' | 'signal' | 'heli';
+export interface Ring { x: number; y: number; r: number }
 export interface Stage {
   kind: StageKind;
+  say: Say;
   /** Walking in here starts the hold. */
   zone: Rect;
   /** Where teammates take up position. */
@@ -45,9 +53,67 @@ export interface Stage {
   cap: number;
   /** Row that the blue crash climbs to once this hold is over. */
   crash: number;
+  /** Where to stand in a captcha, and what fills up during a bridge. */
+  ring?: Ring;
+  bridge?: Rect;
+  /** The end of a chapter: whoever has turned is human again, and all get ready once more behind this stage's gate. */
+  rest?: boolean;
+  /** What the cabin of a ride is. Without it, a lift. */
+  look?: 'metro' | 'tram';
+  /** The rooms to choose from or the plates to stand on, each with a place to stand in, and the doors that get barred. */
+  rooms?: Rect[];
+  bars?: Rect[];
+}
+/** Seconds after the first one is in a room until the doors get barred, and how much clawing a bar takes. */
+export const BARRED = { after: 7, hp: 40 };
+
+/** A tram or a train that keeps coming across the whole width of the map, on rows of its own: every so many seconds, one way or the other. */
+export interface Tram { r: number; h: number; every: number; at: number; dir: 1 | -1; look: 'metro' | 'tram' }
+/** How fast it goes, how long it is, and how many seconds before it comes the lights go on. */
+export const TRAM = { speed: 640, long: 460, warn: 1.3 };
+
+export type MapId = 'page' | 'tabs' | 'power' | 'lift' | 'jump' | 'offline' | 'metro' | 'cloud';
+export const MAP_IDS: MapId[] = ['page', 'tabs', 'power', 'lift', 'jump', 'offline', 'metro', 'cloud'];
+/** How a map is written down. */
+export interface Plan {
+  id: MapId;
+  /** Which of several ways the end goes, where that is different in every round. */
+  way?: number;
+  /** A multiple of twelve. */
+  rows: number;
+  start: Rect; startGate: Rect;
+  rooms: Rect[];
+  /** Wide gaps, which nobody gets over, and holes, which take a jump. */
+  gaps: Rect[]; holes: Rect[];
+  /** Firm ground in the middle of a gap. */
+  isles?: Rect[];
+  props: Prop[];
+  stages: Stage[];
+  pickups: [('gun' | 'freeze' | 'wall' | 'nade'), number, number][];
+  lurkers: [number, number][][];
+  /** The button to get away on. Without one whoever is left at the end of the last hold gets away. */
+  pad: Ring | null;
+  /** What the last stage calls it. */
+  exit: 'tab' | 'zip' | 'bin' | 'train' | 'full' | 'heli';
+  /** How thick the popups come here, as a share of the usual. */
+  tide?: number;
+  /** And how many times that above the easy level, where turned teammates are up less often. */
+  more?: number;
+  /** How many of the team turn at first; more where nobody has to walk far. */
+  firsts?: number;
+  /** How often each chapter may be begun again once nobody is left. */
+  tries?: number;
+  trams?: Tram[];
+  /** Seconds until the crash comes after them once a door is open. */
+  chase?: number;
+  /** From these rows on down the page looks darker: the last three looks. */
+  looks: [number, number, number];
+  /** Big words on the floor: which of the words, where and how large; and arrows with quarter turns. */
+  floor: [number, number, number, number][];
+  arrows: [number, number, number][];
 }
 
-export const START = at(9, 156, 12, 7);
+const START = at(9, 156, 12, 7);
 
 /** Areas cut out of solid wall. */
 const ROOMS: Rect[] = [
@@ -60,12 +126,12 @@ const ROOMS: Rect[] = [
   // 4. The top of the page: a bend, then the new-tab button.
   at(18, 29, 7, 13), at(5, 26, 20, 5), at(5, 18, 7, 10), at(4, 4, 22, 15), at(1, 10, 3, 3), at(26, 10, 3, 3),
 ];
-export const GAP = at(4, 48, 22, 12);
-export const BRIDGE = at(13, 48, 4, 12);
+const GAP = at(4, 48, 22, 12);
+const BRIDGE = at(13, 48, 4, 12);
 /** Torn out of the floor. There is no way round them, only over them; two cells is as far as a jump goes. */
-export const HOLES: Rect[] = [at(11, 148, 8, 1), at(20, 94, 4, 2), at(10, 75, 10, 1), at(13, 53, 4, 1)];
+const HOLES: Rect[] = [at(11, 148, 8, 1), at(20, 94, 4, 2), at(10, 75, 10, 1), at(13, 53, 4, 1)];
 
-export const PROPS: Prop[] = [
+const PROPS: Prop[] = [
   prop('text', 9, 153, 3, 1, '© 2026'), prop('text', 18, 153, 3, 1, '相关链接'),
   prop('button', 8, 160, 2, 1, '回到顶部'), prop('cart', 19, 163, 2, 2),
   prop('image', 6, 135, 4, 3), prop('ad', 12, 136, 6, 2, '恭喜中奖'), prop('image', 20, 135, 4, 3),
@@ -91,53 +157,74 @@ export const PROPS: Prop[] = [
 ];
 
 export const PAD = { x: 15 * CELL, y: 8.5 * CELL, r: 130 };
-export const CAPTCHA = { x: 15 * CELL, y: 85 * CELL, r: 165 };
+const CAPTCHA = { x: 15 * CELL, y: 85 * CELL, r: 165 };
 
 /** Shut while everybody gets ready. */
-export const START_GATE = at(11, 150, 8, 2);
+const START_GATE = at(11, 150, 8, 2);
 
 export const STAGES: Stage[] = [
-  { kind: 'download', zone: at(6, 120, 18, 9), post: at(9, 121, 12, 5), time: 24, gate: at(12, 118, 6, 2), vents: [[5, 139, 0], [25, 139, 0], [15, 143, 0.3]], rate: 1.8, cap: 20, crash: 104 },
-  { kind: 'captcha', zone: at(9, 81, 12, 9), post: at(11, 82, 8, 6), time: 24, gate: at(12, 78, 6, 2), vents: [[4, 98, 0], [26, 98, 0], [1, 86, 0.3], [28, 86, 0.5]], rate: 2, cap: 22, crash: 74 },
-  { kind: 'bridge', zone: at(4, 60, 22, 7), post: at(8, 61, 14, 5), time: 26, gate: null, vents: [[11, 73, 0], [18, 73, 0], [1, 65, 0.35], [28, 65, 0.35]], rate: 2.2, cap: 24, crash: 43 },
-  { kind: 'lift', zone: at(4, 4, 22, 13), post: at(12, 6, 6, 6), time: 24, gate: null, vents: [[20, 29, 0], [7, 27, 0], [1, 11, 0.25], [28, 11, 0.45]], rate: 1.3, cap: 15, crash: 21 },
+  { kind: 'download', say: 'download', zone: at(6, 120, 18, 9), post: at(9, 121, 12, 5), time: 24, gate: at(12, 118, 6, 2), vents: [[5, 139, 0], [25, 139, 0], [15, 143, 0.3]], rate: 1.8, cap: 20, crash: 104 },
+  { kind: 'captcha', say: 'captcha', ring: CAPTCHA, zone: at(9, 81, 12, 9), post: at(11, 82, 8, 6), time: 24, gate: at(12, 78, 6, 2), vents: [[4, 98, 0], [26, 98, 0], [1, 86, 0.3], [28, 86, 0.5]], rate: 2, cap: 22, crash: 74 },
+  { kind: 'bridge', say: 'bridge', bridge: BRIDGE, zone: at(4, 60, 22, 7), post: at(8, 61, 14, 5), time: 26, gate: null, vents: [[11, 73, 0], [18, 73, 0], [1, 65, 0.35], [28, 65, 0.35]], rate: 2.2, cap: 24, crash: 43 },
+  { kind: 'lift', say: 'lift', zone: at(4, 4, 22, 13), post: at(12, 6, 6, 6), time: 24, gate: null, vents: [[20, 29, 0], [7, 27, 0], [1, 11, 0.25], [28, 11, 0.45]], rate: 1.3, cap: 15, crash: 21 },
 ];
 
 export type ItemKind = GunKind | 'freeze' | 'wall' | 'nade';
 /** Which kind of gun lies where is up to the round. None at the start, that is what the shop is for. */
-export const PICKUPS: ['gun' | 'freeze' | 'wall' | 'nade', number, number][] = [
+const PICKUPS: ['gun' | 'freeze' | 'wall' | 'nade', number, number][] = [
   ['gun', 4, 145], ['gun', 25, 136], ['freeze', 11, 134], ['wall', 22, 122], ['freeze', 8, 122],
   ['gun', 7, 107], ['gun', 22, 107], ['gun', 15, 122], ['gun', 6, 87], ['gun', 23, 87], ['wall', 11, 97], ['freeze', 26, 100], ['wall', 8, 85], ['freeze', 22, 86],
   ['gun', 18, 74], ['freeze', 5, 61], ['wall', 24, 61], ['gun', 10, 42], ['gun', 24, 40], ['freeze', 12, 30], ['wall', 6, 20], ['freeze', 24, 6],
 ];
 
-/** Every gate by the number of its stage, and the one at the start as the last. */
-export const GATES: (Rect | null)[] = [...STAGES.map((s) => s.gate), START_GATE];
-
 /** A few zombies already stand about in the stretch before each hold. */
-export const LURKERS: [number, number][][] = [
+const LURKERS: [number, number][][] = [
   [[9, 139], [21, 139]],
   [[8, 107], [22, 102], [12, 102], [15, 97]],
   [[12, 74]],
   [[21, 31], [9, 28], [8, 21]],
 ];
 
-export function buildGrid(): Uint8Array {
-  const g = new Uint8Array(COLS * ROWS).fill(WALL);
-  const put = (q: Rect, v: number) => {
-    for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) g[r * COLS + c] = v;
-  };
-  for (const q of ROOMS) put(q, OPEN);
-  put(GAP, VOID);
-  for (const q of HOLES) put(q, VOID);
-  for (const q of GATES) if (q) put(q, GATE);
-  for (const p of PROPS) put(p, p.up ? LOW : WALL);
-  return g;
-}
+export const PAGE: Plan = {
+  id: 'page', rows: 168, start: START, startGate: START_GATE, rooms: ROOMS, gaps: [GAP], holes: HOLES, props: PROPS, stages: STAGES, pickups: PICKUPS, lurkers: LURKERS, pad: PAD, exit: 'tab', looks: [48, 79, 119],
+  floor: [[0, 15, 149, 120], [1, 15, 125, 130], [2, 15, 112, 120], [3, 15, 69.5, 130], [4, 9.5, 43.5, 90]],
+  arrows: [[15, 146.5, 0], [7, 132, 0], [22.5, 132, 0], [15, 116, 0], [8, 95, 0], [22, 95, 0], [15, 76, 0], [15, 60.8, 0], [21.5, 38, 0], [16, 28, -1], [8.5, 22, 0]],
+};
 
-/** How high each low thing is. */
-export const TOPS = (() => {
-  const m = new Uint8Array(COLS * ROWS);
-  for (const p of PROPS) for (let r = p.r; r < p.r + p.h; r++) for (let c = p.c; c < p.c + p.w; c++) m[r * COLS + c] = p.up * STEP;
-  return m;
-})();
+/** A map with what follows from its plan. The same for every round on it, so nothing in here may change. */
+export class GameMap {
+  readonly rows: number;
+  /** Every gate by the number of its stage, and the one at the start as the last. */
+  readonly gates: (Rect | null)[];
+  /** How high each low thing is. */
+  readonly tops: Uint8Array;
+  /** 1 where a cell is solid because of a block, and where it is no wall although it is solid. */
+  readonly blocks: Uint8Array;
+  readonly inner: Uint8Array;
+  private readonly base: Uint8Array;
+  constructor(readonly plan: Plan) {
+    const n = COLS * (this.rows = plan.rows);
+    this.gates = [...plan.stages.map((s) => s.gate), plan.startGate];
+    this.tops = new Uint8Array(n);
+    this.blocks = new Uint8Array(n);
+    this.inner = new Uint8Array(n);
+    const g = (this.base = new Uint8Array(n).fill(WALL));
+    for (const q of plan.rooms) fill(g, q, OPEN);
+    for (const q of plan.gaps) fill(g, q, VOID);
+    for (const q of plan.isles ?? []) fill(g, q, OPEN);
+    for (const q of plan.holes) fill(g, q, VOID);
+    for (const q of this.gates) if (q) { fill(g, q, GATE); fill(this.inner, q, 1); }
+    for (const p of plan.props) { fill(g, p, p.up ? LOW : WALL); fill(this.tops, p, p.up * STEP); fill(this.blocks, p, 1); fill(this.inner, p, 1); }
+  }
+  /** Which of the four looks a row has. */
+  look(r: number): number { const [a, b, c] = this.plan.looks; return r >= c ? 0 : r >= b ? 1 : r >= a ? 2 : 3; }
+  /** As it is before anybody has opened anything. */
+  grid(): Uint8Array { return this.base.slice(); }
+  get last(): number { return this.plan.stages.length - 1; }
+  /** Where the way begins and ends, from top to bottom, to say how far somebody is. */
+  get top(): number { const { pad, stages } = this.plan; return pad ? pad.y : (stages[this.last].post.r + 2) * CELL; }
+  get foot(): number { return (this.plan.start.r + 4) * CELL; }
+}
+export function fill(g: Uint8Array, q: Rect, v: number): void {
+  for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) g[r * COLS + c] = v;
+}
