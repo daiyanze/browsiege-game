@@ -249,8 +249,18 @@ dist/           全部构建结果，一款一个文件夹
 所有游戏都建在自研引擎上，它在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)。`bun install` 会按 `package.json` 里写的版本把它装好，需要能访问那个仓库。
 
 - 游戏只从 `shared/engine`、`shared/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `shared/content/`。
+- 标题、暂停、结束画面的切换，切走和手柄断开时自动暂停，键盘、触屏和手柄的操作，都用引擎的 `Shell`，别再各写一遍。“群发”和“滑动验证”是样例，其余游戏还是自己写的。
+- 让玩家加 Mod 用 `shared/engine/mods`，每款游戏只说明开放什么。“守住首页”是样例，见它的 README。开放世界和弹窗潮还是自己原来的那套。
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `bun link ../syndroo`。
 - 完整的例子：`games/brawl/src/main.ts`、`games/combo/src/main.ts`，鼠标和手指拖放的 `games/siege/src/main.ts`，3D 的 `games/unpack/src/view.ts` 和 `games/escape/src/deep.ts`，把网页变成地图的 `games/city/src/world.ts` 和 `games/city/src/facade.ts`。
+
+### 省电
+
+大厅“设置 → 省电”里有三项，默认都不开：单机最多 60 帧、游戏画面少画一些像素（每边 1.5 倍，不是 2 倍）、切到别的窗口时大厅每秒只画约 10 次。前两项由 `shared/content/saving.ts` 交给引擎的 `picture`，所有游戏一起生效，和朋友一局时不限帧。新游戏要做的：
+
+- `src/main.ts` 第一个引入 `import '../../../shared/content/saving';`，主循环用引擎的 `Loop`。
+- 画布大小用 `fillWindow`、`Stage` 或 `picture.scale()`，不要自己读 `devicePixelRatio`。`bun test/engine.mjs` 会查这两条。
+- 暂停和标题后面没有东西在动时，用 `loop.due(...)` 决定要不要重画。
 
 ### 手机、手柄、键盘
 
@@ -264,6 +274,8 @@ dist/           全部构建结果，一款一个文件夹
 - 每款的测试都要有触屏、手柄和键盘三部分。真手机和真手柄这里测不了，合并时写明。
 - 新游戏照这个页面约定做，手机 App 靠它们控制游戏：开局后 `body` 带 `playing`，`#pause` 点一下就暂停，暂停页和结束页是 `#paused`、`#done`，返回列表的地址在 `<html data-hall>`。
 - 例外只有开放世界：它是电脑版 Chrome 的插件，没有手机版。
+
+- 设置页（音量、静音、震动、改键，五种语言）用 `shared/content/settings.ts`，不要每款各写。在大厅里打开时，大厅设好的音量会乘上去，走路的键会带进来，玩家在这款游戏里改过的键优先。现在只有“滑动验证”用了，是样例。
 
 ### 手柄
 

@@ -1,7 +1,7 @@
 // The table in depth, seen from straight above or from behind the cue. Both are the same camera, so one
 // turns into the other. Ten units are a metre; x runs along the table and z across it.
 import { Rng } from '../../../shared/engine';
-import { Atlas, Balls, Blocks, Cards, Shapes, Sheet, Stage, type Eye, type Side, type Spot } from '../../../shared/engine/solid';
+import { Atlas, Balls, Blocks, Cards, Shapes, Sheet, Stage, type Eye, type Spot } from '../../../shared/engine/solid';
 import { D, RUBBER, TABLES, BLACK, type Kind } from './data';
 import type { Ball } from './physics';
 import { YELLOW } from './rules';
@@ -126,22 +126,12 @@ export class View {
     this.stage.air('#202c78');
   }
 
-  private face(s: Shapes, p: number[][], n: number[], c: Side): void {
-    // Faces only show on the side from which their corners go against the clock.
-    const [a, b, d] = p, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-    const k = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
-    const q = k < 0 ? [...p].reverse() : p;
-    s.face(q[0], q[1], q[2], q[3] ?? q[2], n, c);
-  }
   /** It lies with its tip in the origin and the rest towards the viewer, so that `aim` points it. */
   private makeCue(): Shapes {
-    const s = new Shapes(this.stage, null, false), n = 12;
-    const parts: [from: number, to: number, r: number, R: number, colour: string][] = [[0, 0.13, 0.058, 0.06, '#4fb3ff'], [0.13, 0.4, 0.06, 0.063, PAPER], [0.4, 8.2, 0.063, 0.115, '#ffdc8a'], [8.2, 8.5, 0.118, 0.12, '#ff3d7f'], [8.5, 14.3, 0.12, 0.15, '#1f319f'], [14.3, 14.5, 0.15, 0.14, INK]];
-    for (const [z, Z, r, R, c] of parts) for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, m = (a + b) / 2;
-      this.face(s, [[r * Math.cos(a), r * Math.sin(a), z], [r * Math.cos(b), r * Math.sin(b), z], [R * Math.cos(b), R * Math.sin(b), Z], [R * Math.cos(a), R * Math.sin(a), Z]], [Math.cos(m), Math.sin(m), 0], c);
-    }
-    for (const [z, r, n0, c] of [[0, 0.058, -1, '#4fb3ff'], [14.5, 0.14, 1, INK]] as [number, number, number, string][]) for (let i = 1; i < n - 1; i++) { const p = (k: number) => [r * Math.cos((k / n) * Math.PI * 2), r * Math.sin((k / n) * Math.PI * 2), z]; this.face(s, [p(0), p(i), p(i + 1)], [0, 0, n0], c); }
+    const s = new Shapes(this.stage, null, false);
+    const parts: [from: number, to: number, r: number, tip: number, colour: string][] = [[0, 0.13, 0.058, 0.06, '#4fb3ff'], [0.13, 0.4, 0.06, 0.063, PAPER], [0.4, 8.2, 0.063, 0.115, '#ffdc8a'], [8.2, 8.5, 0.118, 0.12, '#ff3d7f'], [8.5, 14.3, 0.12, 0.15, '#1f319f'], [14.3, 14.5, 0.15, 0.14, INK]];
+    // Only its two ends are closed.
+    parts.forEach(([z, Z, r, tip, c], i) => s.tube([0, 0, z], [0, 0, Z], r, c, { tip, sides: 12, ...(i && { start: null }), ...(i < parts.length - 1 && { end: null }) }));
     s.weld();
     s.visible = false;
     return s;
@@ -199,16 +189,16 @@ export class View {
         const parts = Math.max(1, Math.round(d / PIECE));
         for (let k = 0; k < parts; k++) {
           const at = (q: number): [number, number] => [a[0] + ((b[0] - a[0]) * q) / parts, a[1] + ((b[1] - a[1]) * q) / parts], u = at(k), v = at(k + 1), w = Math.min(1, d / parts / PIECE);
-          this.face(s, [[u[0], 0, u[1]], [v[0], 0, v[1]], [v[0], NOSE, v[1]], [u[0], NOSE, u[1]]], [nx, 0, nz], part(sd, NOSE / PIECE, w));
-          if (d > 5) { const o = out - 0.005; this.face(s, [[u[0], NOSE, u[1]], [v[0], NOSE, v[1]], [v[0] - nx * o, NOSE, v[1] - nz * o], [u[0] - nx * o, NOSE, u[1] - nz * o]], [0, 1, 0], part(sk, out / PIECE, w)); }
+          s.slope([[u[0], 0, u[1]], [v[0], 0, v[1]], [v[0], NOSE, v[1]], [u[0], NOSE, u[1]]], part(sd, NOSE / PIECE, w), [nx, 0, nz]);
+          if (d > 5) { const o = out - 0.005; s.slope([[u[0], NOSE, u[1]], [v[0], NOSE, v[1]], [v[0] - nx * o, NOSE, v[1] - nz * o], [u[0] - nx * o, NOSE, u[1] - nz * o]], part(sk, out / PIECE, w), [0, 1, 0]); }
         }
       }
       // What is left at both ends, around the jaws.
       { const m = p.findIndex((_, i) => i + 1 < n && Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) > 5), a = p[m], b = p[m + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d; if (nx * (mx - a[0]) + nz * (mz - a[1]) < 0) { nx = -nx; nz = -nz; }
-        for (const [end, from, to] of [[a, 0, m], [b, m + 1, n - 1]] as [number[], number, number][]) { const back = [end[0] + nx * out, end[1] + nz * out], fan = [back, ...p.slice(from, to + 1)]; for (let i = 1; i + 1 < fan.length; i++) this.face(s, [fan[0], fan[i], fan[i + 1]].map((q) => [q[0], NOSE, q[1]]), [0, 1, 0], part(sk, 0.4, 0.4)); } }
+        for (const [end, from, to] of [[a, 0, m], [b, m + 1, n - 1]] as [number[], number, number][]) { const back = [end[0] + nx * out, end[1] + nz * out], fan = [back, ...p.slice(from, to + 1)]; for (let i = 1; i + 1 < fan.length; i++) s.slope([fan[0], fan[i], fan[i + 1]].map((q) => [q[0], NOSE, q[1]]), part(sk, 0.4, 0.4), [0, 1, 0]); } }
     }
     this.wood(s, t, W + out - 0.01, H + out - 0.01, X, Z);
-    const dot = (x: number, z: number) => this.face(s, [[x - 0.1, WOOD + 0.02, z], [x, WOOD + 0.02, z + 0.1], [x + 0.1, WOOD + 0.02, z], [x, WOOD + 0.02, z - 0.1]], [0, 1, 0], SUN);
+    const dot = (x: number, z: number) => s.slope([[x - 0.1, WOOD + 0.02, z], [x, WOOD + 0.02, z + 0.1], [x + 0.1, WOOD + 0.02, z], [x, WOOD + 0.02, z - 0.1]], SUN, [0, 1, 0]);
     for (let i = 1; i < 8; i++) if (i !== 4) for (const q of [-1, 1]) dot(-W + (2 * W * i) / 8, q * (H + 1.02));
     for (let i = 1; i < 4; i++) for (const q of [-1, 1]) dot(q * (W + 1.02), -H + (2 * H * i) / 4);
     s.box(-X + 0.5, -2.6, -Z + 0.5, 2 * X - 1, 2.55, 2 * Z - 1, '#1b2a8a', '#17247a', '#17247a', '#17247a', null);
@@ -255,15 +245,15 @@ export class View {
     const n = inner.length;
     for (let i = 0; i < n; i++) {
       const k = (i + 1) % n, [a, b, c, d] = [inner[i], inner[k], outer[k], outer[i]];
-      this.face(s, [[a[0], WOOD, a[1]], [b[0], WOOD, b[1]], [c[0], WOOD, c[1]]], [0, 1, 0], INK);
-      this.face(s, [[a[0], WOOD, a[1]], [c[0], WOOD, c[1]], [d[0], WOOD, d[1]]], [0, 1, 0], INK);
-      const wall = (p: number[], q: number[], low: number, sign: number, colour: string) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 1e-6) return; const u = [(-(q[1] - p[1]) / l) * sign, 0, ((q[0] - p[0]) / l) * sign]; this.face(s, [[p[0], low, p[1]], [q[0], low, q[1]], [q[0], WOOD, q[1]], [p[0], WOOD, p[1]]], u, colour); };
+      s.slope([[a[0], WOOD, a[1]], [b[0], WOOD, b[1]], [c[0], WOOD, c[1]]], INK, [0, 1, 0]);
+      s.slope([[a[0], WOOD, a[1]], [c[0], WOOD, c[1]], [d[0], WOOD, d[1]]], INK, [0, 1, 0]);
+      const wall = (p: number[], q: number[], low: number, sign: number, colour: string) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 1e-6) return; const u = [(-(q[1] - p[1]) / l) * sign, 0, ((q[0] - p[0]) / l) * sign]; s.slope([[p[0], low, p[1]], [q[0], low, q[1]], [q[0], WOOD, q[1]], [p[0], WOOD, p[1]]], colour, u); };
       wall(a, b, -0.4, 1, '#0b1034'); wall(d, c, -1, -1, INK);
     }
     // A steel rim around every pocket.
     for (const o of t.holes) {
       const x = o.x * U, z = o.y * U, r = o.r * U, mid = Math.atan2(o.x ? Math.sign(o.y) : o.y, Math.sign(o.x)), span = o.x ? 1.9 : 1.45;
-      for (let i = 0; i < 24; i++) { const p = (k: number, q: number) => { const w = mid - span + (2 * span * k) / 24; return [x + q * Math.cos(w), WOOD + 0.015, z + q * Math.sin(w)]; }; this.face(s, [p(i, r), p(i + 1, r), p(i + 1, r + 0.12), p(i, r + 0.12)], [0, 1, 0], STEEL); }
+      for (let i = 0; i < 24; i++) { const p = (k: number, q: number) => { const w = mid - span + (2 * span * k) / 24; return [x + q * Math.cos(w), WOOD + 0.015, z + q * Math.sin(w)]; }; s.slope([p(i, r), p(i + 1, r), p(i + 1, r + 0.12), p(i, r + 0.12)], STEEL, [0, 1, 0]); }
     }
   }
   private invite(who: string[], w: number, h: number): void {

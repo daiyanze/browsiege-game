@@ -300,7 +300,7 @@ if (!only || only === 'touch') {
   phone.on('pageerror', (e) => errors.push(e.message));
   await phone.addInitScript(() => { Element.prototype.requestFullscreen = undefined; }); // a full screen cannot be given another size
   await phone.goto('file://' + resolve('dist/unpack/index.html'));
-  await phone.waitForSelector('#cast button');
+  await phone.waitForSelector('#cast button', { state: 'attached' });
   const ask = (f, a) => phone.evaluate(f, a), wait = (f) => phone.waitForFunction(f, null, { timeout: 15000 }).then(() => true, () => false), rest = (ms) => phone.waitForTimeout(ms);
   const my = () => ask(() => { const p = unpack.sim.s.people[0]; return { ...p, mag: p.ammo[p.hand]?.mag, yaw: unpack.yaw, look: unpack.look }; });
   const shot = async (n) => { if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/unpack-${n}.png` }); };
@@ -310,6 +310,19 @@ if (!only || only === 'touch') {
   const spot = async (b) => { const r = await phone.locator(`[data-b=${b}]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const tap = async (b) => { await put(9, ...await spot(b)); await rest(60); await lift(9); await rest(150); };
   await shot('start');
+  // Upright and on its side: nobody has to scroll to a button, and what became a button opens, is large enough and says what was chosen.
+  const was = phone.viewportSize(), cut = [], room = async (what) => cut.push(...await ask((what) => { const s = document.querySelector('#start'), b = [...s.querySelectorAll('button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return s.scrollHeight > s.clientHeight + 1 || b.some((r) => r.bottom > innerHeight || r.right > innerWidth || r.width < 42 || r.height < 42) ? [`${innerWidth}x${innerHeight} ${what}`] : []; }, what));
+  for (const [width, height] of [[390, 664], [375, 547], [844, 340], [667, 325]]) {
+    await phone.setViewportSize({ width, height }); await rest(120); await room('start');
+    for (const id of await phone.$$eval('[data-unfold]:not([data-away])', (all) => all.map((b) => b.dataset.unfold))) { await phone.tap(`[data-unfold=${id}]`); await rest(60); await room(id); await phone.tap('[data-fold-close]'); await rest(60); }
+  }
+  check('touch: the start and all of its parts fit, however the phone is held', !cut.length, cut.join(' | '));
+  // Upright the maps are behind a button; on its side they are not.
+  await phone.setViewportSize({ width: 375, height: 547 }); await rest(120);
+  await phone.tap('[data-unfold=maps]'); await phone.tap('[data-map=bistro]'); await rest(80);
+  check('touch: choosing a map leads back, and its button has the name', await ask(() => !document.querySelector('#start').hasAttribute('data-open') && document.querySelector('[data-unfold=maps] b').textContent === document.querySelector('[data-map=bistro] b').textContent));
+  await phone.setViewportSize(was); await rest(120);
+  if (await phone.isVisible('[data-unfold=maps]')) await phone.tap('[data-unfold=maps]');
   await phone.tap('[data-map=shop]'); await phone.tap('[data-look=eyes]');
   await wait(() => unpack.state === 'play' && unpack.sim.tick > 5);
   await ask(() => { unpack.sim.s.people[0].money = 9000; unpack.sim.s.t = 60; });
@@ -392,7 +405,7 @@ if (!only || only === 'words') {
     const page = await browser.newPage({ viewport: { width: 1088, height: 656 } });
     page.on('pageerror', (e) => bad.push(e.message));
     await page.goto(url);
-    await page.waitForSelector('#cast button');
+    await page.waitForSelector('#cast button', { state: 'attached' });
     // Words that stick out of their box, words left out, and Chinese where it does not belong.
     const look = async (where) => bad.push(...await page.evaluate(([where, lang]) => {
       const seen = [...document.querySelectorAll('body *')].filter((e) => e.offsetParent !== null || e.closest('.panel:not([hidden])')), out = [];
@@ -438,7 +451,7 @@ if (!only || only === 'words') {
     const phone = await browser.newContext({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
     const small = await phone.newPage();
     await small.goto(url);
-    await small.waitForSelector('#cast button');
+    await small.waitForSelector('#cast button', { state: 'attached' });
     await small.waitForTimeout(100);
     // Nothing on a phone speaks of keys or a mouse, and no word leaves its round button.
     bad.push(...await small.evaluate((lang) => {

@@ -1,5 +1,6 @@
 // The page around a round: clock, keys, fingers, words. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
+import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
 import { coins, earn, spend } from '../../../shared/content/coins';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, keepText, kept, keptText, onPress } from '../../../shared/engine';
@@ -636,6 +637,7 @@ function tickFrame(dt: number): void {
     if ((mode === 'title' || mode === 'pick') && sim.s.phase === 'over') { over(); sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
   }
+  if (!loop.due(!still())) return;
   if (inside() && (mode === 'play' || mode === 'pause')) {
     deep!.draw(sim, still() ? 0 : dt, between);
     if (mode === 'play') hud();

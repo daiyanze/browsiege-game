@@ -1,4 +1,5 @@
 // The page around the climb: the settings, the clock, keys, gamepad and thumbs, and the end.
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import PICTURES from 'virtual:climbers';

@@ -1,4 +1,5 @@
 // The page around the game: phones, keys, fingers and gamepads as blades, one or two players, and what is said before and after.
+import '../../../shared/content/saving';
 import { Loop, Menu, Pad, ahead, keep, kept } from '../../../shared/engine';
 import { LanError, Remotes, qr, type Remote } from '../../../shared/engine/lan';
 import { Party, type Deal, type Race } from '../../../shared/online';

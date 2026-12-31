@@ -1,4 +1,5 @@
 // The page around the court: picking an animal, the keys, the clocks and the end.
+import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Rng, Thumbs, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { HEROES, HERO_OF, HZ, ROLES, type HeroId } from './data';

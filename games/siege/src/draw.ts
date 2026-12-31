@@ -1,7 +1,7 @@
 // Draws the board: the page as ground, its pieces as walls, the animals, the foes and what they do.
 // A map lies on its side on an upright screen. `flip` swaps the two axes of everything that comes in,
 // so all the drawing below knows only what is seen.
-import { Bits, Camera, FONT } from '../../../shared/engine';
+import { Bits, Camera, FONT, picture } from '../../../shared/engine';
 import { foePic } from '../../../shared/content/popups';
 import { ANIMALS, FOES, KINDS, type BlockKind, type Cell, type FoeKind, type Kind, type Level } from './data';
 import { DIRS, type Bug, type Dam, type Ev, type Pet, type Sim } from './sim';
@@ -66,7 +66,7 @@ export class Board {
     this.g = el.getContext('2d')!;
   }
   size(w: number, h: number, map: Level, flip: boolean): void {
-    this.dpr = Math.min(2, devicePixelRatio || 1);
+    this.dpr = picture.scale();
     this.flip = flip;
     [this.cols, this.rows] = flip ? [map.rows, map.cols] : [map.cols, map.rows];
     // All of it if the cells stay big enough for a finger, else as wide as the screen, to be scrolled.

@@ -283,7 +283,7 @@ const KIN: Record<string, () => void> = {
   lang: () => { show(); set.show(); void said().then((w) => hall?.say(w)); },
   music: () => volumes(prefs.sound, prefs.music), sound: () => { volumes(prefs.sound, prefs.music); sing('pick'); },
   look: () => hall?.tune(tuned()), zoom: () => hall?.tune(tuned()), calm: () => { document.body.classList.toggle('still', prefs.calm); hall?.tune(tuned()); },
-  shadows: () => hall?.tune(tuned()), fps: () => { $('fps').hidden = !prefs.fps; }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
+  shadows: () => hall?.tune(tuned()), fps: () => { $('fps').hidden = !prefs.fps; }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, most: () => {}, fine: () => {}, doze: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
 };
 const set = new Settings(pad, {
   changed(what) { if (what === 'all') { for (const k of ['calm', 'music', 'keys', 'pads', 'look', 'tags', 'map', 'fps']) KIN[k](); looks(); bank.show(); } else KIN[what]?.(); hint(); },
@@ -795,6 +795,12 @@ document.addEventListener('click', (e) => { const b = (e.target as Element).clos
 let then = performance.now(), away = false, asleep = false, pulse = 0;
 /** After a game, or when it could not be loaded. */
 function wake(): void { clearInterval(pulse); rests(false); if (asleep) { asleep = false; then = performance.now(); requestAnimationFrame(step); } }
+/** A gamepad also works in a window that is not in front. Whoever has just used it is still here. */
+let touched = -Infinity;
+function felt(time: number): boolean {
+  try { if (Array.from(navigator.getGamepads?.() ?? []).some((p) => p?.connected && (p.buttons.some((b) => b.pressed) || p.axes.some((a) => Math.abs(a) > 0.3)))) touched = time; } catch { /* Then there is none. */ }
+  return time - touched < 10000;
+}
 const step = (time: number): void => {
   // A game has every picture to itself. Now and then the others in the room are told that one is still there.
   if (game && wait.hidden) {
@@ -804,10 +810,14 @@ const step = (time: number): void => {
     return;
   }
   requestAnimationFrame(step);
+  const dozes = prefs.doze && !document.hasFocus() && !felt(time);
+  if (dozes && time - then < 95) return;
   gap = time - then;
   const dt = Math.min(0.1, gap / 1000);
   counted(time);
   then = time;
+  // These are few because they are meant to be.
+  if (dozes) gap = Infinity;
   if (company && hall) company.walk({ x: hall.me.x, z: hall.me.z, y: hall.me.y, way: hall.me.way, moves: hall.me.moves && strolls() });
   pad.read();
   // The button that closed the game is still down.
