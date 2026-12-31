@@ -1,126 +1,160 @@
-// Draws a round with the engine's 3D layer, from behind and above the team. It knows the rules only by looking at them.
+// Draws a round on one flat canvas, seen from above at a slant and without perspective, as 撤离 404 does. It knows the rules only by looking at them.
+// To cost little, the road with its houses is one picture that only moves, and every figure is a picture already in the size and colour it is shown in.
 import { FONT, fillWindow } from '../../../shared/engine';
-import { Atlas, Blocks, Cards, Reliefs, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
-import { armPic, type ArmId } from '../../../shared/content/arms';
+import { armPic } from '../../../shared/content/arms';
 import { DOT, HAZE, INK, ROAD, SHEET, barArt, bossArt, canvas, cardArt, filmArt, foeArt, folk, gateArt, roadArt, wallArt, type Figure } from './art';
-import { AHEAD, BAR, BOSS, CARD, FILM, FOES, FOUND, GATE, HALF, HEROES, WALL, type FoeKind, type GunId } from './data';
+import { AHEAD, BAR, BOSS, CARD, FILM, FOES, FOUND, GATE, HALF, HEROES, WALL, type FoeKind, type GunId, type Hero } from './data';
 import type { Ev, Sim } from './sim';
 import { T, heroName } from './words';
 
-interface Shown { spot: Spot; w: number; h: number }
 interface Bit { x: number; y: number; up: number; vx: number; vy: number; vu: number; t: number; size: number; color: string }
 interface Line { x: number; y: number; up: number; text: string; color: string; t: number; big: number }
-const CHUNK = 26, HOUSES = 40;
-const SHOT: Record<GunId, [color: string, w: number, long: number]> = { pistol: ['#ffe14d', 0.09, 0.55], spread: ['#ffb04d', 0.1, 0.32], dart: ['#ff6b8a', 0.13, 0.6], loadBeam: ['#5df0ff', 0.12, 0.95], rocket: ['#ff7a3d', 0.26, 0.6] };
+/** Something that stands on the road. What is farther up the road is drawn first. */
+interface Standing { y: number; draw(): void }
+type Tint = '' | 'hit' | 'ice';
+/** After so many units the road looks the same again. */
+const CHUNK = 26;
+/** How high a unit upwards looks, as a share of one across. */
+const TALL = 0.92;
+/** Spare pixels of the road on both sides, for when the picture shakes. */
+const SPARE = 16;
+const SHOT: Record<GunId, [color: string, wide: number, long: number]> = { pistol: ['#ffe14d', 0.11, 0.75], spread: ['#ffb04d', 0.12, 0.45], dart: ['#ff6b8a', 0.15, 0.85], loadBeam: ['#5df0ff', 0.13, 1.3], rocket: ['#ff7a3d', 0.28, 0.85] };
+const GATED = '#7fe6ff';
 const DEAD: Record<FoeKind, string[]> = { popup: ['#3f7be0', '#eef2ff'], crumb: ['#a8672c', '#f0c98a'], cookie: ['#a8672c', '#f0c98a'], timer: ['#d43c2c', '#ffd9d2'], note: ['#5b6478', '#f7f8fb'], unread: ['#ff3b55', '#ffffff'] };
-const mixed = (a: string, b: string, k: number): string => '#' + [1, 3, 5].map((i) => { const p = parseInt(a.slice(i, i + 2), 16), q = parseInt(b.slice(i, i + 2), 16); return Math.round(p + (q - p) * k).toString(16).padStart(2, '0'); }).join('');
+const rgb = (c: string): number[] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mixed = (a: string, b: string, k: number): string => { const q = rgb(b); return rgb(a).map((p, i) => Math.round(p + (q[i] - p) * k)).join(); };
 
 export class View {
-  readonly stage: Stage;
-  private over: CanvasRenderingContext2D;
-  private road: Shapes;
-  private houses: Shapes;
-  private pics = {} as Record<FoeKind, Shown[]>;
-  private bossPics: Shown[];
-  private film: Shown;
-  private folk: Spot;
-  private signs = new Map<string, Spot>();
-  private people: Cards;
-  private boards: Cards;
-  private glass: Cards;
-  private flat: Cards;
-  private shades: Cards;
-  private arms: Reliefs;
-  private cubes: Blocks;
-  private light: Blocks;
+  private g: CanvasRenderingContext2D;
+  private pics: Record<string, Figure> = {};
+  /** The same pictures in the size of this window, made when first needed. */
+  private sized = new Map<string, HTMLCanvasElement>();
+  private ground!: HTMLCanvasElement;
+  private sky: { of: string; fill: CanvasGradient } | null = null;
   private bits: Bit[] = [];
   private lines: Line[] = [];
   private rings: { x: number; y: number; r: number; t: number; color: string }[] = [];
   private struck = { lanes: [] as number[], t: 0 };
   private shake = 0;
-  private camX = 0;
-  private w = 1;
-  private h = 1;
   private t = 0;
   private haze = 0;
   private dpr = 1;
+  private w = 1;
+  private h = 1;
+  /** Canvas pixels for a unit across, and for a unit along the road. */
+  private u = 1;
+  private v = 1;
+  /** The middle of the road and the feet of the first of the team on the canvas. */
+  private cx = 0;
+  private cy = 0;
+  /** How far the road has come, in whole pixels, so that nothing that stands on it trembles against it. */
+  private come = 0;
+  private at = 0;
+  /** The last fight is on. */
+  private last = false;
   /** No shaking for those who asked their system for less movement. */
   private still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-  constructor(el: HTMLCanvasElement, private top: HTMLCanvasElement, sheet: HTMLImageElement) {
-    const stage = (this.stage = new Stage(el, undefined, 0));
-    this.over = top.getContext('2d')!;
-    stage.light({ sky: '#ffffff', ground: '#b9a4c4', soft: 2.3, sun: '#fff1d6', hard: 1.5, from: [-5, 12, 8], over: [0, 0], reach: 1 });
-    const ground = new Atlas(784, 1560, false, 4), g = ground.add(roadArt());
-    this.road = new Shapes(stage, ground, false, { lit: false });
-    for (let z = 14; z > -70; z -= CHUNK) this.road.face([-HALF, 0, z], [HALF, 0, z], [HALF, 0, z - CHUNK], [-HALF, 0, z - CHUNK], [0, 1, 0], g);
-    this.road.weld();
-    this.houses = new Shapes(stage, null, false);
-    this.build();
-
-    const figures = new Atlas(1024, 2048, true, 2);
-    const put = (f: Figure): Shown => ({ spot: figures.add(f.img), w: f.w, h: f.h });
-    this.folk = figures.add(folk(sheet));
-    for (const k of Object.keys(FOES) as FoeKind[]) this.pics[k] = foeArt(k).map(put);
-    this.bossPics = bossArt().map(put);
-    this.film = put(filmArt());
-    this.people = new Cards(stage, figures, 460, 'stand');
-    const signs = new Atlas(1536, 2048, false, 8);
-    for (const h of [...HEROES, null]) this.signs.set(`card ${h}`, signs.add(cardArt(sheet, h)));
-    for (const k of FOUND) this.signs.set(`wall ${k}`, signs.add(wallArt(k)));
-    this.signs.set('bar', signs.add(barArt()));
-    const paint = (name: string, w: number, h: number, fn: (g: CanvasRenderingContext2D) => void) => { const [c, q] = canvas(w, h); fn(q); this.signs.set(name, signs.add(c)); };
-    paint('shade', 64, 64, (q) => { const r = q.createRadialGradient(32, 32, 4, 32, 32, 31); r.addColorStop(0, '#0009'); r.addColorStop(1, '#0000'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); });
-    paint('ring', 128, 128, (q) => { q.strokeStyle = '#fff'; q.lineWidth = 10; q.beginPath(); q.arc(64, 64, 56, 0, 7); q.stroke(); });
-    paint('red', 64, 64, (q) => { q.fillStyle = '#ff2b2b'; q.fillRect(0, 0, 64, 64); q.fillStyle = '#ffffff'; q.fillRect(0, 0, 3, 64); q.fillRect(61, 0, 3, 64); });
-    paint('line', 64, 64, (q) => { q.fillStyle = '#5dff8f'; q.fillRect(0, 0, 64, 64); });
-    const see = new Atlas(340, 240, false, 8);
-    this.signs.set('gate', see.add(gateArt()));
-    this.boards = new Cards(stage, signs, 60, 'stand');
-    this.glass = new Cards(stage, see, 10, 'stand', false, false, 0, { hide: false });
-    this.flat = new Cards(stage, signs, 80, 'lie');
-    this.shades = new Cards(stage, signs, 460, 'lie');
-    this.arms = new Reliefs(stage, (k) => armPic(k as ArmId).img, 20);
-    this.arms.fire(null);
-    this.cubes = new Blocks(stage, 1100, false);
-    this.light = new Blocks(stage, 40, false, 1, { fading: true });
+  constructor(private el: HTMLCanvasElement, sheet: HTMLImageElement) {
+    this.g = el.getContext('2d', { alpha: false })!;
+    const team = folk(sheet), { pics } = this;
+    HEROES.forEach((h, n) => { for (let i = 0; i < 4; i++) { const [img, g] = canvas(SHEET.w, SHEET.h); g.drawImage(team, -(8 + i) * SHEET.w, -n * SHEET.h); pics[`${h} ${i}`] = { img, w: SHEET.w / DOT, h: SHEET.h / DOT }; } });
+    for (const k of Object.keys(FOES) as FoeKind[]) foeArt(k).forEach((p, i) => { pics[`${k} ${i}`] = p; });
+    bossArt().forEach((p, i) => { pics[`boss ${i}`] = p; });
+    pics.film = filmArt();
+    for (const h of [...HEROES, null]) pics[`card ${h}`] = { img: cardArt(sheet, h), w: CARD.w, h: 1.9 };
+    for (const k of FOUND) pics[`wall ${k}`] = { img: wallArt(k), w: WALL.w, h: 2.7 };
+    pics.gate = { img: gateArt(), w: GATE.w, h: 2 };
+    const bar = barArt();
+    pics.bar = { img: bar, w: 4, h: BAR.deep };
+    // From behind, a gun points up the road.
+    for (const k of ['pistol', ...FOUND] as GunId[]) { const a = armPic(k).img, [img, g] = canvas(a.height, a.width); g.rotate(-Math.PI / 2); g.drawImage(a, -a.width, 0); pics[`arm ${k}`] = { img, w: a.height / DOT, h: a.width / DOT }; }
+    const [shade, s] = canvas(64, 32), r = s.createRadialGradient(32, 32, 6, 32, 32, 31);
+    r.addColorStop(0, '#0008'); r.addColorStop(1, '#0000');
+    s.scale(1, 0.5); s.fillStyle = r; s.fillRect(0, 0, 64, 64);
+    pics.shade = { img: shade, w: 1, h: 0.5 };
   }
-  /** The page to both sides: blocks with lit windows, the same again every HOUSES units. */
-  private build(): void {
-    const s = this.houses;
+
+  // ---- where things are ---------------------------------------------------------------
+  /** For a new size of the window, or when the slider at the bottom comes or goes. */
+  fit(last = this.last): void {
+    this.last = last;
+    const { el } = this, touch = document.body.classList.contains('touch'), W = innerWidth, H = innerHeight, tall = W < H * 0.8, slant = tall ? 0.62 : 0.5;
+    this.dpr = fillWindow(el);
+    this.w = el.width; this.h = el.height;
+    // Below the team is room for those who walk behind, and for the slider. Above, the boss fits in with its head.
+    // A phone on its side is so low that it comes closer until the boss is there.
+    const below = touch ? (tall ? 90 : 50) : 66, above = tall ? 84 : 30, low = !tall && H < 480, need = low && !this.last ? 22 * slant : 2.4 * slant + BOSS.off * slant + 4.4;
+    this.u = Math.max(8, Math.min(W / (HALF * 2 + 0.9), (H - below - above) / need)) * this.dpr;
+    // A whole number of pixels for each unit along the road and an even picture of it.
+    this.v = Math.round(CHUNK * this.u * slant) / CHUNK;
+    this.cx = Math.round(this.w / 2);
+    this.cy = Math.round(this.h - below * this.dpr - 2.4 * this.v);
+    this.sized.clear();
+    this.sky = null;
+    this.pave();
+  }
+  reset(): void { this.bits = []; this.lines = []; this.rings = []; this.struck.t = 0; this.shake = 0; this.haze = 0; this.at = 0; this.come = 0; }
+  private px(x: number): number { return this.cx + Math.round(x * this.u); }
+  /** Of a place on the road that does not move with the team. */
+  private py(y: number): number { return this.cy + this.come - Math.round(y * this.v); }
+  /** Where a place on the road is in the window, `ahead` of the team. */
+  spot(x: number, ahead: number, up = 0): [number, number] { return [(this.cx + x * this.u) / this.dpr, (this.cy - ahead * this.v - up * this.u * TALL) / this.dpr]; }
+  /** Which place across the road lies under a point of the window. */
+  across(px: number): number { return (px * this.dpr - this.cx) / this.u; }
+
+  /** The road and the page to both sides of it, as one picture that fits onto itself. */
+  private pave(): void {
+    const { u, v, cx } = this, H = Math.round(CHUNK * v), W = this.w + SPARE * 2, mid = cx + SPARE, [c, g] = canvas(W, H);
+    this.ground = c;
+    g.fillStyle = ROAD.face; g.fillRect(0, 0, W, H);
     let seed = 11;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const rows: [number, number, number, number, string, boolean[]][] = [];
-    for (const side of [-1, 1]) for (let z = 0; z < HOUSES; z += 5) rows.push([side, z, 0.6 + rnd() * 3.2, 3.2 + rnd() * 1.4, rnd() < 0.5 ? ROAD.top : ROAD.face, [0, 1, 2, 3].map(() => rnd() < 0.55)]);
-    for (let n = 0; n < 3; n++) for (const [side, off, h, d, c, lit] of rows) {
-      const z = 20 - n * HOUSES - off, x = side < 0 ? -HALF - 7.6 : HALF + 1.2;
-      s.box(x, -2, z - d, 6.4, h + 2, d, c, c, null, c, ROAD.rim);
-      lit.forEach((on, i) => { if (on) s.box(x + 0.5 + i * 1.4, h - 0.9, z, 0.7, 0.4, 0.02, ROAD.lit, null, null, null, null); });
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), edge = Math.round(HALF * u), curb = Math.round(0.45 * u);
+    // Houses: a roof, and below it the wall that faces us with lit windows. The last ones show again at the top.
+    const houses: { x: number; y: number; w: number; d: number; h: number; roof: string; lit: boolean[]; box: number }[] = [];
+    for (const side of [-1, 1]) for (let col = 0, x = edge + curb; x < W / 2 + u; col++) {
+      const w = Math.round((3.6 + (col ? 1.6 : 0)) * u);
+      for (let i = 0; i < 4; i++) houses.push({ x: side < 0 ? mid - x - w : mid + x, y: Math.round(((i + 1) * H) / 4 - (col % 2) * (H / 8)), w: w - Math.round(0.3 * u), d: Math.round((H / 4) * (0.6 + rnd() * 0.24)), h: Math.round((0.8 + rnd() * 1.3) * u), roof: rnd() < 0.5 ? ROAD.top : '#7c3640', lit: Array.from({ length: 6 }, () => rnd() < 0.4), box: rnd() });
+      x += w;
     }
-    for (const x of [-HALF - 0.5, HALF]) for (let n = 0; n < 3; n++) { s.box(x, 0, 20 - (n + 1) * HOUSES, 0.5, 0.9, HOUSES, ROAD.top, ROAD.top, null, ROAD.top, ROAD.rim); }
-    s.face([-60, -2, 20], [60, -2, 20], [60, -2, -110], [-60, -2, -110], [0, 1, 0], ROAD.face);
-    s.weld();
+    houses.sort((a, b) => a.y - b.y);
+    for (const off of [-H, 0, H]) for (const q of houses) {
+      const y = q.y + off, top = y - q.h - q.d, line = Math.max(1, Math.round(0.09 * u));
+      g.fillStyle = '#35121d'; g.fillRect(q.x, y - q.h, q.w, q.h);
+      g.fillStyle = q.roof; g.fillRect(q.x, top, q.w, q.d);
+      g.fillStyle = ROAD.rim; g.fillRect(q.x, y - q.h - line, q.w, line); g.fillRect(q.x, top, q.w, line); g.fillRect(q.x, top, line, q.d); g.fillRect(q.x + q.w - line, top, line, q.d);
+      const n = Math.max(2, Math.floor(q.w / (1.15 * u)));
+      for (let i = 0; i < n; i++) { g.fillStyle = q.lit[i % 6] ? ROAD.lit : '#4b1c26'; g.fillRect(Math.round(q.x + ((i + 0.5) * q.w) / n - 0.27 * u), Math.round(y - q.h + 0.25 * u), Math.round(0.54 * u), Math.round(0.36 * u)); }
+      const bx = Math.round(q.x + q.w * (0.15 + q.box * 0.45)), by = Math.round(top + q.d * 0.3), bw = Math.round(0.9 * u), bh = Math.round(0.4 * u);
+      g.fillStyle = '#35121d'; g.fillRect(bx, by + bh, bw, Math.round(0.3 * u)); g.fillStyle = ROAD.rim; g.fillRect(bx, by, bw, bh);
+    }
+    g.imageSmoothingEnabled = true;
+    g.drawImage(roadArt(), mid - edge, 0, edge * 2, H);
+    g.fillStyle = '#0003'; g.fillRect(mid - edge, 0, Math.round(0.35 * u), H);
+    for (const x of [mid - edge - curb, mid + edge]) { g.fillStyle = ROAD.rim; g.fillRect(x, 0, curb, H); g.fillStyle = ROAD.top; g.fillRect(x + Math.round(curb * 0.65), 0, Math.ceil(curb * 0.35), H); }
   }
-
-  fit(): void {
-    this.w = innerWidth; this.h = innerHeight;
-    this.stage.resize(this.w, this.h);
-    this.dpr = fillWindow(this.top);
+  /** A picture in the size of this window. Growing keeps its dots sharp, shrinking keeps words readable. */
+  private pic(name: string, size = 1, tint: Tint = ''): HTMLCanvasElement {
+    const key = `${name}|${size}|${tint}`;
+    let c = this.sized.get(key);
+    if (c) return c;
+    const p = this.pics[name], w = Math.max(1, Math.round(p.w * size * this.u)), h = Math.max(1, Math.round(p.h * size * (name === 'bar' ? this.v : name === 'shade' ? this.u : this.u * TALL)));
+    const [made, g] = canvas(w, h);
+    c = made;
+    g.imageSmoothingEnabled = w < p.img.width || /^(card|wall|bar|gate)/.test(name);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(p.img, 0, 0, w, h);
+    if (tint) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.55; g.fillStyle = tint === 'hit' ? '#fff' : '#8fe0ff'; g.fillRect(0, 0, w, h); }
+    this.sized.set(key, c);
+    return c;
   }
-  reset(): void { this.bits = []; this.lines = []; this.rings = []; this.struck.t = 0; this.shake = 0; this.camX = 0; this.haze = 0; }
-  private look(): void {
-    const tall = this.w < this.h * 0.8, k = this.still ? 0 : this.shake, jx = Math.sin(this.t * 71) * k * 0.22, jy = Math.cos(this.t * 57) * k * 0.16;
-    const low = !tall && this.h < 480;
-    this.stage.look(tall ? { x: this.camX * 0.3 + jx, y: 9.8 + jy, z: 10.6, yaw: 0, pitch: -0.5, fov: Math.min(84, 66 + Math.max(0, this.h / this.w - 2.1) * 14) } : { x: this.camX * 0.45 + jx, y: 6.9 + jy, z: low ? 8 : 7.9, yaw: 0, pitch: low ? -0.56 : -0.43, fov: 56 });
-  }
-  /** Where a place on the road is in the window. */
-  spot(x: number, ahead: number, up = 0): [number, number] | null { return this.stage.spot(x, up, -ahead); }
-  /** Which place across the road lies under a point of the window, at the feet of the team. */
-  across(px: number): number { const a = this.spot(-1, 0), b = this.spot(1, 0); return a && b ? -1 + (2 * (px - a[0])) / (b[0] - a[0]) : 0; }
+  /** Puts a picture with its feet at a point of the canvas. */
+  private stand(c: HTMLCanvasElement, x: number, y: number): void { this.g.drawImage(c, x - (c.width >> 1), y - c.height); }
+  private shade(x: number, y: number, wide: number): void { const c = this.pic('shade', Math.round(wide * 13) / 10); this.g.drawImage(c, x - (c.width >> 1), y - (c.height >> 1)); }
 
   // ---- what happened ------------------------------------------------------------------
   private burst(x: number, y: number, up: number, colors: string[], n: number, force = 1): void {
-    for (; n > 0 && this.bits.length < 420; n--) this.bits.push({ x, y, up, vx: (Math.random() - 0.5) * 6 * force, vy: (Math.random() - 0.3) * 5 * force, vu: 2 + Math.random() * 5 * force, t: 0.45 + Math.random() * 0.4, size: 0.09 + Math.random() * 0.13, color: colors[n % colors.length] });
+    for (; n > 0 && this.bits.length < 260; n--) this.bits.push({ x, y, up, vx: (Math.random() - 0.5) * 6 * force, vy: (Math.random() - 0.3) * 5 * force, vu: 2 + Math.random() * 5 * force, t: 0.45 + Math.random() * 0.4, size: 0.11 + Math.random() * 0.14, color: colors[n % colors.length] });
   }
   private say(x: number, y: number, up: number, text: string, color: string, big = 1): void { this.lines.push({ x, y, up, text, color, t: 0, big }); if (this.lines.length > 14) this.lines.shift(); }
   events(sim: Sim): void {
@@ -146,121 +180,139 @@ export class View {
 
   // ---- a picture --------------------------------------------------------------------------
   draw(sim: Sim, dt: number, mix: number): void {
-    const { s } = sim, { people, boards, glass, flat, shades, arms, cubes, light, signs } = this;
+    if (!!sim.s.boss !== this.last) this.fit(!!sim.s.boss);
+    const { s } = sim, { g, u, v, w, h } = this, all: Standing[] = [], between = (a: number, b: number) => a + (b - a) * mix;
     this.t += dt;
-    const at = s.was + (s.at - s.was) * (s.phase === 'run' ? mix : 1), me = s.team[0];
-    this.camX += (me.ox + (me.x - me.ox) * mix - this.camX) * Math.min(1, dt * 7);
+    const at = (this.at = s.was + (s.at - s.was) * (s.phase === 'run' ? mix : 1)), up = (n: number) => Math.round(n * u * TALL);
+    this.come = Math.round(at * v);
     this.shake = Math.max(0, this.shake - dt * 2.2);
-    this.look();
-    const goal = s.boss ? HAZE.length - 1 : s.part;
-    this.haze += Math.max(-dt * 0.5, Math.min(dt * 0.5, goal - this.haze));
-    const n = Math.floor(this.haze), sky = mixed(HAZE[n], HAZE[Math.min(HAZE.length - 1, n + 1)], this.haze - n);
-    this.stage.air(sky, [sky, 25, 60]);
-    this.road.at(0, 0, at % CHUNK);
-    this.houses.at(0, 0, at % HOUSES);
-    for (const c of [people, boards, glass, flat, shades, arms, cubes, light]) c.begin();
-    const z = (y: number) => at - y;
-    const shade = (x: number, y: number, w: number) => shades.put({ x, y: 0.03, z: z(y), w: w * 1.25, h: w * 0.7, spot: signs.get('shade')! });
-    const g = this.over;
-    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    g.clearRect(0, 0, this.w, this.h);
+    const k = this.still ? 0 : this.shake * 5 * this.dpr, jx = Math.round(Math.sin(this.t * 71) * k), jy = Math.round(Math.cos(this.t * 57) * k * 0.7);
+    g.setTransform(1, 0, 0, 1, jx, jy);
+    g.imageSmoothingEnabled = false;
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const H = this.ground.height;
+    for (let y = ((this.cy + this.come) % H) - H * (1 + Math.ceil(this.cy / H)); y < h + SPARE; y += H) if (y + H > -SPARE) g.drawImage(this.ground, -SPARE, y);
 
-    // What stands on the road, the farthest first, for the numbers on top.
-    for (let i = s.things.length - 1; i >= 0; i--) {
-      const t = s.things[i], far = t.y - at;
-      if (far > AHEAD + 22 || far < -7 || t.is === 'crowd') continue;
-      if ((t.is === 'card' || t.is === 'wall') && !t.done) {
-        const wall = t.is === 'wall', w = wall ? WALL.w : CARD.w, h = wall ? 2.7 : 1.9;
-        boards.put({ x: t.x, y: 0, z: z(t.y), w, h, spot: signs.get(wall ? `wall ${t.gun}` : `card ${t.hero}`)!, flash: t.hit > 0 ? 0.35 : 0 });
-        cubes.put(t.x, h / 2, z(t.y) - 0.2, w, h, 0.3, wall ? '#8a6d12' : t.hero ? '#2a5bb0' : '#157347');
-        shade(t.x, t.y, w);
-        this.number(String(Math.max(1, Math.ceil(t.hp))), wall ? t.x : t.x + 0.58, t.y - at, wall ? 1.83 : 0.53, wall ? 0.92 : 0.66, wall ? INK : '#fff', wall ? '' : `${T.follow} `);
-        if (wall) { light.put(t.x - (w * 0.86 * (1 - t.hp / t.max)) / 2, 1.42, z(t.y) + 0.04, w * 0.86 * (t.hp / t.max), 0.14, 0.04, '#e8483f'); }
-      } else if (t.is === 'gate' && far > -0.5) {
-        glass.put({ x: t.x, y: 0, z: z(t.y), w: GATE.w, h: 2, spot: signs.get('gate')! });
-        for (const d of [-1, 1]) cubes.put(t.x + (d * GATE.w) / 2, 1.05, z(t.y), 0.16, 2.1, 0.16, '#e9fbff');
-      } else if (t.is === 'bar') flat.put({ x: (t.from + t.to) / 2, y: 0.05, z: z(t.y), w: t.to - t.from, h: BAR.deep, spot: signs.get('bar')! });
-      else if (t.is === 'film') { people.put({ x: t.x, y: 0, z: z(t.y), w: this.film.w, h: this.film.h, spot: this.film.spot }); shade(t.x, t.y, FILM.w); flat.put({ x: 0, y: 0.04, z: z(t.y), w: HALF * 2, h: 0.14, spot: signs.get('red')! }); }
+    // ---- flat on the ground
+    const b = s.boss && s.phase !== 'won' ? s.boss : null, far = (y: number) => this.py(y) < -4 * u;
+    const lane = (l: number, color: string, alpha: number) => { g.globalAlpha = alpha; g.fillStyle = color; g.fillRect(this.px(-6 + l * 4), this.cy - Math.round(BOSS.off * v), Math.round(4 * u), h); g.globalAlpha = 1; };
+    for (const t of s.things) {
+      if (t.is === 'bar' && !far(t.y)) g.drawImage(this.pic('bar'), this.px(t.from), this.py(t.y) - Math.round((BAR.deep / 2) * v));
+      if (t.is === 'film' && !far(t.y)) { g.fillStyle = '#ff2b2b'; g.fillRect(this.px(-HALF), this.py(t.y), Math.round(HALF * 2 * u), Math.max(2, Math.round(0.08 * u))); }
+    }
+    if (b && b.doing !== 'come') {
+      const x = this.px(between(b.ox, b.x) + b.slot - BOSS.slot * 0.25);
+      g.globalAlpha = 0.28; g.fillStyle = '#5dff8f'; g.fillRect(x, this.cy - Math.round(BOSS.off * v), Math.round(BOSS.slot * 0.5 * u), Math.round((BOSS.off - 1) * v)); g.globalAlpha = 1;
+      if (b.lanes.length && Math.floor(b.t * 9) % 2 === 0) for (const l of b.lanes) lane(l, '#ff2b2b', 0.55);
+    }
+    if (this.struck.t > 0) { this.struck.t -= dt; for (const l of this.struck.lanes) lane(l, '#ffd9d2', Math.max(0, Math.min(0.8, this.struck.t * 2.4))); }
+    this.rings = this.rings.filter((r) => {
+      r.t += dt;
+      const k = r.t / 0.35;
+      if (k < 1) { g.globalAlpha = 1 - k; g.strokeStyle = r.color; g.lineWidth = 0.16 * u; g.beginPath(); g.ellipse(this.px(r.x), this.py(r.y), r.r * k * u, r.r * k * v, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
+      return k < 1;
+    });
+
+    // ---- what stands
+    for (const t of s.things) {
+      if (t.y > at + AHEAD + 8 || far(t.y)) continue;
+      const y = this.py(t.y);
+      if ((t.is === 'card' || t.is === 'wall') && !t.done) all.push({ y: t.y, draw: () => {
+        const wall = t.is === 'wall', c = this.pic(wall ? `wall ${t.gun}` : `card ${t.hero}`, 1, t.hit > 0 ? 'hit' : ''), x = this.px(t.x), left = x - (c.width >> 1), top = y - c.height, deep = Math.round(0.45 * v);
+        g.fillStyle = '#0004'; g.fillRect(left + Math.round(0.2 * u), y - deep, c.width, deep + Math.round(0.2 * v));
+        g.fillStyle = wall ? '#fff0a8' : t.hero ? '#7fa9f2' : '#5fd09a'; g.fillRect(left, top - deep, c.width, deep);
+        g.drawImage(c, left, top);
+        const n = String(Math.max(1, Math.ceil(t.hp)));
+        if (wall) { this.text(n, x, top + c.height * 0.325, 0.85 * u, INK); g.fillStyle = '#e8483f'; g.fillRect(Math.round(x - c.width * 0.43), top + Math.round(c.height * 0.45), Math.round(c.width * 0.86 * (t.hp / t.max)), Math.max(2, Math.round(0.13 * u))); }
+        else this.fitted(`${T.follow} ${n}`, n, x + c.width * 0.176, top + c.height * 0.72, 0.62 * u, c.width * 0.53);
+      } });
+      else if (t.is === 'gate' && t.y > at - 0.5) all.push({ y: t.y, draw: () => { this.shade(this.px(t.x), y, GATE.w * 0.8); this.stand(this.pic('gate'), this.px(t.x), y); } });
+      else if (t.is === 'film') all.push({ y: t.y, draw: () => { this.shade(this.px(t.x), y, FILM.w * 0.8); this.stand(this.pic('film'), this.px(t.x), y); } });
     }
     for (const f of s.foes) {
-      const pics = this.pics[f.kind], p = pics[f.ice > 0 ? 0 : 1 + (Math.floor(this.t * 6 + f.id) % 2)], x = f.ox + (f.x - f.ox) * mix, y = f.oy + (f.y - f.oy) * mix;
-      if (y - at > 60) continue;
-      people.put({ x, y: f.kind === 'note' ? 0.35 + Math.sin(this.t * 7 + f.id) * 0.12 : 0, z: z(y), w: p.w, h: p.h, spot: p.spot, flash: f.hit > 0 ? 0.55 : 0 });
-      shade(x, y, p.w * 0.9);
-      if (f.ice > 0) light.put(x, p.h / 2, z(y), p.w * 1.1, p.h * 1.1, 0.5, '#9fe8ff', 0, 0.45);
-      if (f.kind === 'unread' && f.hp < f.max) this.health(x, y - at, p.h + 0.25, f.hp / f.max);
+      const y = between(f.oy, f.y);
+      if (far(y)) continue;
+      all.push({ y, draw: () => {
+        const c = this.pic(`${f.kind} ${f.ice > 0 ? 0 : 1 + (Math.floor(this.t * 6 + f.id) % 2)}`, 1, f.hit > 0 ? 'hit' : f.ice > 0 ? 'ice' : ''), x = this.px(between(f.ox, f.x)), gy = this.py(y);
+        this.shade(x, gy, c.width / u * 0.75);
+        this.stand(c, x, gy - (f.kind === 'note' ? up(0.35 + Math.sin(this.t * 7 + f.id) * 0.12) : 0));
+        if (f.kind === 'unread' && f.hp < f.max) { const wide = Math.round(1.8 * u), hy = gy - c.height - Math.round(0.35 * u), t = Math.max(3, Math.round(0.14 * u)); g.fillStyle = INK; g.fillRect(x - (wide >> 1) - 2, hy - 2, wide + 4, t + 4); g.fillStyle = '#ff5a6e'; g.fillRect(x - (wide >> 1), hy, Math.round((wide * f.hp) / f.max), t); }
+      } });
     }
     s.team.forEach((m, n) => {
-      const x = m.ox + (m.x - m.ox) * mix, y = m.oy + (m.y - m.oy) * mix, walking = s.phase === 'run' || Math.abs(m.x - m.ox) > 0.01;
       if (n === 0 && s.phase === 'lost') return;
-      const size = n ? 0.92 : 1.12, w = (SHEET.w / DOT) * size, h = (SHEET.h / DOT) * size, col = 8 + (walking ? Math.floor(this.t * 8 + n) % 4 : 0), row = HEROES.indexOf(m.hero);
-      const [u, v] = [(this.folk.r - this.folk.l) / 12, (this.folk.b - this.folk.t) / HEROES.length];
-      people.put({ x, y: -0.1 * size, z: z(y), w, h, spot: { l: this.folk.l + col * u, r: this.folk.l + (col + 1) * u, t: this.folk.t + row * v, b: this.folk.t + (row + 1) * v }, flash: s.safe > 0.05 && Math.floor(this.t * 16) % 2 ? 0.6 : 0 });
-      shade(x, y, w);
-      arms.put(n ? 'pistol' : s.gun, x + 0.44 * size, 0.62 * size, z(y) - 0.3, 0.04 * size, 0.28);
+      const y = between(m.oy, m.y), size = n ? 0.92 : 1.12;
+      all.push({ y, draw: () => {
+        const walking = s.phase === 'run' || Math.abs(m.x - m.ox) > 0.01, x = this.px(between(m.ox, m.x)), gy = this.cy + Math.round((at - y) * v), blink = s.safe > 0.05 && Math.floor(this.t * 16) % 2;
+        this.shade(x, gy, size);
+        this.stand(this.pic(`arm ${n ? 'pistol' : s.gun}`, size), x + Math.round(0.5 * size * u), gy - up(0.42 * size));
+        this.stand(this.pic(`${m.hero} ${walking ? Math.floor(this.t * 8 + n) % 4 : 0}`, size, blink ? 'hit' : ''), x, gy + up(0.1 * size));
+        if (!n && s.ups.shield && s.shield <= 0) { g.strokeStyle = '#8fd0ff'; g.lineWidth = Math.max(2, 0.07 * u); g.beginPath(); g.ellipse(x, gy, 1.05 * u, 1.05 * v, 0, 0, 7); g.stroke(); }
+      } });
     });
-    if (s.ups.shield && s.shield <= 0) flat.put({ x: s.x, y: 0.07, z: z(s.at), w: 2.4, h: 1.7, spot: signs.get('ring')! });
-    for (const q of s.shots) { const [c, w, l] = SHOT[q.gun]; cubes.put(q.ox + (q.x - q.ox) * mix, 0.62, z(q.oy + (q.y - q.oy) * mix), w, w, l, q.gate ? '#7fe6ff' : c, q.vx ? -q.vx / q.vy : 0); }
-
-    const b = s.boss;
-    if (b && s.phase !== 'won') {
-      const come = b.doing === 'come' ? Math.max(0, 1 - b.t / 1.5) : 0, x = b.ox + (b.x - b.ox) * mix, y = s.at + BOSS.off + come * 22, p = this.bossPics[b.doing === 'come' ? 1 + (Math.floor(this.t * 5) % 2) : 0];
-      people.put({ x, y: 0, z: z(y), w: p.w, h: p.h, spot: p.spot, flash: b.hit > 0 ? 0.25 : 0 });
-      shade(x, y, p.w);
-      if (b.doing !== 'come') {
-        const k = x + b.slot;
-        flat.put({ x: k, y: 0.045, z: -BOSS.off / 2, w: BOSS.slot * 0.5, h: BOSS.off - 2, spot: signs.get('line')!, fade: 0.3 });
-        cubes.put(k, 0.75, z(y) + 0.35, BOSS.slot, 1.5, 0.4, '#0b0f1a'); cubes.put(k, 0.75, z(y) + 0.42, BOSS.slot - 0.2, 1.3, 0.4, '#5dff8f');
-        for (const d of [-0.3, 0, 0.3]) cubes.put(k + d, 0.75, z(y) + 0.64, 0.1, 0.7, 0.04, '#0b5b34');
-        if (b.hp > b.max * 0.86) this.number(T.weak, k, BOSS.off - 0.6, 1.95, 0.5, '#5dff8f', '', INK);
-      }
-      if (b.lanes.length && Math.floor(b.t * 9) % 2 === 0) for (const l of b.lanes) flat.put({ x: -4 + l * 4, y: 0.05, z: -5, w: 3.9, h: 19, spot: signs.get('red')!, fade: 0.5 });
-      for (const q of s.balls) { const bx = q.ox + (q.x - q.ox) * mix, by = q.oy + (q.y - q.oy) * mix; cubes.put(bx, 0.7, z(by), 0.62, 0.62, 0.62, '#8c1f2b', this.t * 5); cubes.put(bx, 0.7, z(by), 0.5, 0.7, 0.5, '#ff4d4d', this.t * 5); shade(bx, by, 0.7); }
+    if (b) {
+      const come = b.doing === 'come' ? Math.max(0, 1 - b.t / 1.5) : 0, y = s.at + BOSS.off + come * 14, bx = between(b.ox, b.x);
+      all.push({ y, draw: () => {
+        const x = this.px(bx), gy = this.py(y), c = this.pic(`boss ${b.doing === 'come' ? 1 + (Math.floor(this.t * 5) % 2) : 0}`, 1, b.hit > 0 && Math.floor(this.t * 12) % 2 ? 'hit' : '');
+        this.shade(x, gy, 6);
+        this.stand(c, x, gy);
+        if (b.doing === 'come') return;
+        const k = this.px(bx + b.slot), wide = Math.round(BOSS.slot * u), high = up(1.5), rim = Math.max(2, Math.round(0.1 * u));
+        g.fillStyle = INK; g.fillRect(k - (wide >> 1), gy - high, wide, high);
+        g.fillStyle = '#5dff8f'; g.fillRect(k - (wide >> 1) + rim, gy - high + rim, wide - rim * 2, high - rim * 2);
+        g.fillStyle = '#0b5b34'; for (const d of [-0.3, 0, 0.3]) g.fillRect(k + Math.round((d - 0.05) * u), gy - Math.round(high * 0.72), Math.max(2, Math.round(0.1 * u)), Math.round(high * 0.44));
+        if (b.hp > b.max * 0.86) this.text(T.weak, k, gy - high - 0.35 * u, 0.5 * u, '#5dff8f', INK);
+      } });
+      for (const q of s.balls) { const y = between(q.oy, q.y); all.push({ y, draw: () => { const x = this.px(between(q.ox, q.x)), gy = this.py(y), r = Math.round(0.36 * u); this.shade(x, gy, 0.7); g.fillStyle = '#8c1f2b'; g.fillRect(x - r, gy - up(0.7) - r, r * 2, r * 2); g.fillStyle = '#ff4d4d'; g.fillRect(x - r + 2, gy - up(0.7) - r + 2, r * 2 - 4, r * 2 - 4); } }); }
     }
-    if (this.struck.t > 0) { this.struck.t -= dt; for (const l of this.struck.lanes) light.put(-4 + l * 4, 3, -5, 3.8, 6, 19, '#ff4d4d', 0, Math.min(0.6, this.struck.t * 2)); }
-
-    this.rings = this.rings.filter((r) => { r.t += dt; const k = r.t / 0.35; if (k < 1) flat.put({ x: r.x, y: 0.08, z: z(r.y), w: r.r * 2 * k, h: r.r * 2 * k, spot: signs.get('ring')!, fade: 1 - k }); return k < 1; });
+    all.sort((p, q) => q.y - p.y);
+    // Shots lie over everything: those of one colour are one stroke.
+    for (const a of all) a.draw();
+    for (const gun of Object.keys(SHOT) as GunId[]) for (const gate of [false, true]) {
+      const [color, wide, long] = SHOT[gun];
+      let any = false;
+      for (const q of s.shots) {
+        if (q.gun !== gun || !!q.gate !== gate) continue;
+        if (!any) { any = true; g.beginPath(); }
+        const x = this.cx + between(q.ox, q.x) * u, y = this.py(between(q.oy, q.y)) - up(0.6), l = long * v;
+        g.moveTo(x, y); g.lineTo(x + (q.vx / q.vy) * long * u, y - l);
+      }
+      if (any) { g.strokeStyle = gate ? GATED : color; g.lineWidth = Math.max(2, wide * u); g.stroke(); }
+    }
     this.bits = this.bits.filter((q) => {
       q.t -= dt; q.vu -= 16 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.up += q.vu * dt;
       if (q.up < 0.05) { q.up = 0.05; q.vu *= -0.4; q.vx *= 0.6; q.vy *= 0.6; }
-      const e = q.size * Math.min(1, q.t * 4);
-      cubes.put(q.x, q.up, z(q.y), e, e, e, q.color, q.t * 9);
+      const e = Math.max(1, Math.round(q.size * Math.min(1, q.t * 4) * u));
+      g.fillStyle = q.color; g.fillRect(this.px(q.x) - (e >> 1), this.py(q.y) - up(q.up) - (e >> 1), e, e);
       return q.t > 0;
     });
-    for (const c of [people, boards, glass, flat, shades, arms, cubes, light]) c.end();
-    this.stage.render();
+
+    // The far end lies in the light of the hour, from noon to night.
+    const goal = s.boss ? HAZE.length - 1 : s.part;
+    this.haze += Math.max(-dt * 0.5, Math.min(dt * 0.5, goal - this.haze));
+    const n = Math.floor(this.haze), of = mixed(HAZE[n], HAZE[Math.min(HAZE.length - 1, n + 1)], Math.round((this.haze - n) * 20) / 20), deep = Math.round(h * 0.13);
+    if (this.sky?.of !== of) { const fill = g.createLinearGradient(0, 0, 0, deep); fill.addColorStop(0, `rgb(${of})`); fill.addColorStop(0.3, `rgba(${of},.7)`); fill.addColorStop(1, `rgba(${of},0)`); this.sky = { of, fill }; }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = this.sky.fill; g.fillRect(0, 0, w, deep);
 
     this.lines = this.lines.filter((l) => {
       l.t += dt;
-      const p = this.spot(l.x, Math.max(-1, l.y - at), l.up + l.t * 0.6);
-      if (p) { g.globalAlpha = Math.max(0, Math.min(1, (1.5 - l.t) * 3)); this.text(l.text, Math.max(90, Math.min(this.w - 90, p[0])), Math.max(120, p[1]), 17 * l.big, l.color, INK); g.globalAlpha = 1; }
+      const x = this.px(l.x), y = this.py(Math.max(at - 1, l.y)) - up(l.up + l.t * 0.6), d = this.dpr;
+      g.globalAlpha = Math.max(0, Math.min(1, (1.5 - l.t) * 3)); this.text(l.text, Math.max(90 * d, Math.min(w - 90 * d, x)), Math.max(120 * d, y), 17 * l.big * d, l.color, INK); g.globalAlpha = 1;
       return l.t < 1.5;
     });
   }
   private text(text: string, x: number, y: number, px: number, color: string, edge = ''): void {
-    const g = this.over;
-    g.font = `900 ${px.toFixed(1)}px ${FONT}`;
+    const { g } = this;
+    g.font = `900 ${Math.round(px)}px ${FONT}`;
     if (edge) { g.lineWidth = Math.max(3, px * 0.24); g.strokeStyle = edge; g.strokeText(text, x, y); }
     g.fillStyle = color; g.fillText(text, x, y);
   }
-  /** A number that lies on something that stands on the road: `size` is its height in units. */
-  private number(text: string, x: number, far: number, up: number, size: number, color: string, before = '', edge = ''): void {
-    const a = this.spot(x, far, up), b = this.spot(x + 1, far, up);
-    if (!a || !b || far < -3) return;
-    const k = b[0] - a[0];
-    if (k < 11) return;
-    this.over.globalAlpha = Math.min(1, (k - 11) / 8);
-    // The word before the number only where it can be read.
-    let px = size * k, all = before && k > 24 ? before + text : text;
-    if (before && k > 24) { this.over.font = `900 ${px}px ${FONT}`; const w = this.over.measureText(all).width, room = 1.72 * k; if (w > room) px *= Math.max(0.5, room / w); if (w > room * 2) { all = text; px = size * k; } }
-    this.text(all, a[0], a[1], px, color, edge);
-    this.over.globalAlpha = 1;
-  }
-  private health(x: number, far: number, up: number, share: number): void {
-    const a = this.spot(x - 0.9, far, up), b = this.spot(x + 0.9, far, up), g = this.over;
-    if (!a || !b) return;
-    const w = b[0] - a[0], h = Math.max(3, w * 0.09);
-    g.fillStyle = INK; g.fillRect(a[0] - 1.5, a[1] - 1.5, w + 3, h + 3); g.fillStyle = '#ff5a6e'; g.fillRect(a[0], a[1], w * share, h);
+  /** With the word before the number where there is room to read both. */
+  private fitted(long: string, short: string, x: number, y: number, px: number, room: number): void {
+    const { g } = this;
+    g.font = `900 ${Math.round(px)}px ${FONT}`;
+    const k = room / g.measureText(long).width;
+    if (k < 0.62 || px * Math.min(1, k) < 11 * this.dpr) this.text(short, x, y, px, '#fff'); else this.text(long, x, y, px * Math.min(1, k), '#fff');
   }
 }

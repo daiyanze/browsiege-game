@@ -14,7 +14,7 @@ export interface Words {
   ups: Record<UpId, [name: string, about: string]>; choose: string; redraw: string; next: (left: string, right: string) => string; friends: string; last: string; pickKeys: string;
   paused: string; resume: string; again: string; swap: string; soundOn: string; soundOff: string;
   won: string; lost: string; boss: string; facts: { time: string; kills: string; team: string; opened: string; part: string }; took: (m: number, s: number) => string;
-  hp: string; joined: (n: string) => string; fell: (n: string) => string; level: (n: number) => string; full: string; blocked: string; weak: string; noSolid: string;
+  hp: string; joined: (n: string) => string; fell: (n: string) => string; level: (n: number) => string; full: string; blocked: string; weak: string;
 }
 
 const zh: Words = {
@@ -31,7 +31,7 @@ const zh: Words = {
   choose: '选一个升级', redraw: '换一批', next: (l, r) => `下一段：左边${l}，右边${r}`, friends: '队友', last: '下一段：首领', pickKeys: '[1] [2] [3] 直接选，[R] 换一批',
   paused: '已暂停', resume: '继续', again: '再来一局', swap: '换角色', soundOn: '打开声音', soundOff: '关掉声音',
   won: '验证通过', lost: '验证失败', boss: '滑块验证码', facts: { time: '用时', kills: '清掉的怪', team: '到最后的队伍', opened: '打开的卡片和墙', part: '走到' }, took: (m, s) => `${m} 分 ${s} 秒`,
-  hp: '生命', joined: (n) => `${n}加入`, fell: (n) => `${n}倒下了`, level: (n) => `${n} 级`, full: '生命 +25', blocked: '挡住了', weak: '弱点', noSolid: '这个浏览器打不开 3D 画面。换一个浏览器，或打开硬件加速再试。',
+  hp: '生命', joined: (n) => `${n}加入`, fell: (n) => `${n}倒下了`, level: (n) => `${n} 级`, full: '生命 +25', blocked: '挡住了', weak: '弱点',
 };
 const en: Words = {
   intro: 'You slide, the guns fire by themselves. Rescue friends, break the paywall for a weapon, or clear the crowd first? Every stretch is a choice.', start: 'Start', hall: 'All games', levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
@@ -47,7 +47,7 @@ const en: Words = {
   choose: 'Pick an upgrade', redraw: 'Show others', next: (l, r) => `Up next: ${l} on the left, ${r} on the right`, friends: 'friends', last: 'Up next: the boss', pickKeys: '[1] [2] [3] to pick, [R] for others',
   paused: 'Paused', resume: 'Resume', again: 'Play again', swap: 'Change hero', soundOn: 'Sound on', soundOff: 'Sound off',
   won: 'Verified', lost: 'Verification failed', boss: 'Slider CAPTCHA', facts: { time: 'Time', kills: 'Foes cleared', team: 'Team at the end', opened: 'Cards and walls opened', part: 'Reached' }, took: (m, s) => `${m} min ${s} s`,
-  hp: 'Health', joined: (n) => `${n} joined`, fell: (n) => `${n} is down`, level: (n) => `Level ${n}`, full: 'Health +25', blocked: 'Blocked', weak: 'Weak spot', noSolid: 'This browser cannot show 3D graphics. Try another one, or turn on hardware acceleration.',
+  hp: 'Health', joined: (n) => `${n} joined`, fell: (n) => `${n} is down`, level: (n) => `Level ${n}`, full: 'Health +25', blocked: 'Blocked', weak: 'Weak spot',
 };
 const fr: Words = {
   intro: 'Vous glissez, les armes tirent toutes seules. Sauver des amis, percer le mur payant pour une arme ou vider la foule ? Chaque tronçon est un choix.', start: 'Jouer', hall: 'Tous les jeux', levels: { easy: 'Facile', normal: 'Normal', hard: 'Difficile' },
@@ -63,7 +63,7 @@ const fr: Words = {
   choose: 'Choisissez une amélioration', redraw: 'En voir d’autres', next: (l, r) => `Ensuite : ${l} à gauche, ${r} à droite`, friends: 'des amis', last: 'Ensuite : le boss', pickKeys: '[1] [2] [3] pour choisir, [R] pour changer',
   paused: 'Pause', resume: 'Reprendre', again: 'Rejouer', swap: 'Changer de héros', soundOn: 'Activer le son', soundOff: 'Couper le son',
   won: 'Vérifié', lost: 'Échec de la vérification', boss: 'CAPTCHA à curseur', facts: { time: 'Durée', kills: 'Ennemis éliminés', team: 'Équipe à la fin', opened: 'Cartes et murs ouverts', part: 'Atteint' }, took: (m, s) => `${m} min ${s} s`,
-  hp: 'Vie', joined: (n) => `${n} : à bord`, fell: (n) => `${n} est à terre`, level: (n) => `Niveau ${n}`, full: 'Vie +25', blocked: 'Bloqué', weak: 'Point faible', noSolid: 'Ce navigateur n’affiche pas la 3D. Essayez-en un autre ou activez l’accélération matérielle.',
+  hp: 'Vie', joined: (n) => `${n} : à bord`, fell: (n) => `${n} est à terre`, level: (n) => `Niveau ${n}`, full: 'Vie +25', blocked: 'Bloqué', weak: 'Point faible',
 };
 const de: Words = {
   intro: 'Du schiebst, die Waffen feuern von selbst. Freunde retten, die Paywall für eine Waffe knacken oder erst die Menge räumen? Jedes Stück ist eine Wahl.', start: 'Los', hall: 'Alle Spiele', levels: { easy: 'Leicht', normal: 'Normal', hard: 'Schwer' },
@@ -79,7 +79,7 @@ const de: Words = {
   choose: 'Wähle ein Upgrade', redraw: 'Andere zeigen', next: (l, r) => `Als Nächstes: links ${l}, rechts ${r}`, friends: 'Freunde', last: 'Als Nächstes: der Boss', pickKeys: '[1] [2] [3] wählen, [R] für andere',
   paused: 'Pause', resume: 'Weiter', again: 'Noch einmal', swap: 'Figur wechseln', soundOn: 'Ton an', soundOff: 'Ton aus',
   won: 'Bestätigt', lost: 'Prüfung fehlgeschlagen', boss: 'Schiebe-CAPTCHA', facts: { time: 'Zeit', kills: 'Gegner geräumt', team: 'Team am Ende', opened: 'Karten und Wände geöffnet', part: 'Gekommen bis' }, took: (m, s) => `${m} min ${s} s`,
-  hp: 'Leben', joined: (n) => `${n} ist dabei`, fell: (n) => `${n} liegt am Boden`, level: (n) => `Stufe ${n}`, full: 'Leben +25', blocked: 'Abgewehrt', weak: 'Schwachstelle', noSolid: 'Dieser Browser zeigt kein 3D. Nimm einen anderen oder schalte die Hardwarebeschleunigung ein.',
+  hp: 'Leben', joined: (n) => `${n} ist dabei`, fell: (n) => `${n} liegt am Boden`, level: (n) => `Stufe ${n}`, full: 'Leben +25', blocked: 'Abgewehrt', weak: 'Schwachstelle',
 };
 const pt: Words = {
   intro: 'Você desliza, as armas atiram sozinhas. Salvar amigos, furar o paywall por uma arma ou limpar a multidão? Cada trecho é uma escolha.', start: 'Jogar', hall: 'Todos os jogos', levels: { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' },
@@ -95,7 +95,7 @@ const pt: Words = {
   choose: 'Escolha uma melhoria', redraw: 'Ver outras', next: (l, r) => `A seguir: ${l} à esquerda, ${r} à direita`, friends: 'amigos', last: 'A seguir: o chefe', pickKeys: '[1] [2] [3] para escolher, [R] para trocar',
   paused: 'Pausado', resume: 'Continuar', again: 'Jogar de novo', swap: 'Trocar herói', soundOn: 'Ligar som', soundOff: 'Desligar som',
   won: 'Verificado', lost: 'Falha na verificação', boss: 'CAPTCHA deslizante', facts: { time: 'Tempo', kills: 'Inimigos eliminados', team: 'Equipe no fim', opened: 'Cartões e muros abertos', part: 'Chegou a' }, took: (m, s) => `${m} min ${s} s`,
-  hp: 'Vida', joined: (n) => `${n} entrou`, fell: (n) => `${n} caiu`, level: (n) => `Nível ${n}`, full: 'Vida +25', blocked: 'Bloqueado', weak: 'Ponto fraco', noSolid: 'Este navegador não mostra 3D. Tente outro ou ligue a aceleração de hardware.',
+  hp: 'Vida', joined: (n) => `${n} entrou`, fell: (n) => `${n} caiu`, level: (n) => `Nível ${n}`, full: 'Vida +25', blocked: 'Bloqueado', weak: 'Ponto fraco',
 };
 export const ALL = { zh, en, fr, de, pt };
 const lang = (document.documentElement.lang.slice(0, 2).toLowerCase() in ALL ? document.documentElement.lang.slice(0, 2).toLowerCase() : 'en') as keyof typeof ALL;

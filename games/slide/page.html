@@ -13,8 +13,7 @@ body{color:var(--cream);font:16px/1.4 "PingFang SC","Hiragino Sans GB","Microsof
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer}
 :is(button,a):focus-visible,.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
 canvas{display:block}
-#stage,#over{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#over{pointer-events:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 h1,h2,p,dl{margin:0}
 h1,h2{font-weight:900;line-height:1.05}
 p{text-wrap:balance}
@@ -81,8 +80,9 @@ body:not(.playing) #help{display:none}
 @media(max-width:700px){
 #heroes{grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:430px}#heroes canvas{width:58px;height:68px}#heroes b{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
 #ups{grid-template-columns:minmax(0,340px);width:100%;justify-content:center;gap:12px}#ups button{min-height:92px;padding:12px 14px;gap:3px}
-#state{width:150px;padding:6px 8px;font-size:12px}#mates{height:44px;flex-wrap:wrap;gap:0 1px}#mates canvas{width:19px;height:22px;margin-right:12px}
-#track{top:calc(66px + var(--t));left:calc(172px + var(--l));right:12px;width:auto;translate:none}
+#state{left:calc(8px + var(--l));top:calc(8px + var(--t));right:calc(148px + var(--r));width:auto;height:44px;padding:5px 8px;font-size:11px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px;align-items:center}#health{grid-column:1/-1;height:14px}#hp-n{line-height:14px;font-size:12px}#mates{height:20px;margin:0}#mates canvas{width:16px;height:19px}#gun{text-align:right}
+#purse{top:calc(8px + var(--t));right:calc(58px + var(--r));height:44px;padding:0 10px;font-size:16px;gap:4px}#purse svg{width:18px;height:18px}#pause{top:calc(8px + var(--t));right:calc(8px + var(--r));width:44px;height:44px}
+#track{top:calc(58px + var(--t));left:calc(8px + var(--l));right:calc(8px + var(--r));width:auto;height:14px;translate:none}#goal{line-height:14px;font-size:11px}.touch #help{bottom:auto;top:calc(80px + var(--t))}
 #levels button,.plain{padding:0 14px}dl{font-size:16px;gap:5px 14px}
 }
 @media(orientation:portrait) and (max-height:680px){.panel{gap:10px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}h1{font-size:36px}h2{font-size:30px}.lead,.keys,#about{font-size:14px;line-height:1.3}#next{font-size:15px}.big{min-height:50px;font-size:20px}#heroes canvas{width:44px;height:51px}#heroes b{font-size:12px}#ups{gap:9px}#ups button{min-height:84px;padding:8px 12px;font-size:14px;border-top-width:8px}#ups b{font-size:19px}}
@@ -98,7 +98,6 @@ dl{font-size:14px;gap:1px 14px}#state{width:180px;font-size:12px;padding:5px 8px
 </head>
 <body>
 <canvas id="stage"></canvas>
-<canvas id="over"></canvas>
 <div id="hurt"></div>
 <div id="hud">
   <div id="state"><div id="health"><div id="hp"></div><span id="hp-n"></span></div><div id="mates"></div><div id="gun"></div></div>

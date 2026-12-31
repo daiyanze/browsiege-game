@@ -38,10 +38,10 @@ const pad = new Pad({}, playing, (lost) => {
   if (lost && (mode === 'play' || mode === 'pick')) pause();
 });
 const menu = new Menu(pad, () => (mode === 'play' ? null : $(mode)), () => { if (mode === 'paused') go(); else if (mode === 'done') show('title'); });
-function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); }
+function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); view?.fit(); }
 
 /** How many pixels of the finger are one unit of the road: about as many as on the screen, so the team stays under it. */
-const reach = (): number => { const a = view.spot(-1, 0), b = view.spot(1, 0); return a && b ? Math.max(12, (b[0] - a[0]) / 2 / 1.15) : 40; };
+const reach = (): number => Math.max(12, (view.spot(1, 0)[0] - view.spot(0, 0)[0]) / 1.15);
 const area = document.body;
 // On the body and not on the window: Safari on a phone sends no touches into a framed page that only listens on its window.
 area.addEventListener('touchstart', (e) => {
@@ -222,7 +222,7 @@ function step(): void {
   // Coins fall where the foes were, and fly to the team by themselves.
   const coin = sim.events.filter((e) => e.e === 'coin'), n = pay.made(value.made(sim.s));
   drops.owed += n;
-  for (const e of coin) if (e.e === 'coin') { const at = view.spot(e.x, e.y - sim.s.at, 0.5); drops.fall(at && [at[0], at[1]]); }
+  for (const e of coin) if (e.e === 'coin') drops.fall(view.spot(e.x, e.y - sim.s.at, 0.5));
   if (n) sound.play('coin');
 }
 function turn(dt: number): void {
@@ -244,8 +244,8 @@ const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const 
 void Promise.all([load(team), readCaps()]).then(([img]) => {
   sheet = img;
   say();
-  try { view = new View($<HTMLCanvasElement>('stage'), $<HTMLCanvasElement>('over'), sheet); } catch { $('about').textContent = T.noSolid; $('start').hidden = true; show('title'); return; }
-  drops = new Drops($('over'), () => { const at = sim && view.spot(sim.s.x, 0, 1); return at ? [at[0], at[1]] : null; });
+  view = new View($<HTMLCanvasElement>('stage'), sheet);
+  drops = new Drops($('stage'), () => (sim ? view.spot(sim.s.x, 0, 1) : null));
   $('heroes').replaceChildren(...PLAYED.map((h) => {
     const b = document.createElement('button'), n = document.createElement('b');
     b.dataset.hero = h;
@@ -268,8 +268,6 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   $('sound').addEventListener('click', () => { sound.wake(); mute(); });
   for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { drops.clear(); show('title'); });
   setTouch(touch);
-  view.fit();
-  view.stage.warm?.();
   addEventListener('resize', () => view.fit());
   addEventListener('blur', () => { if (mode === 'play' && !touch) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'play' || mode === 'pick')) pause(); });
