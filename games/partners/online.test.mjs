@@ -1,7 +1,7 @@
 import { secrets as cards, table } from '../../test/cards.mjs';
 export const picks = ['badger', 'fox'];
 export const { play, ends } = table('partners');
-export const opts = { level: 0 };
+export const opts = { level: 0, rule: 'even' };
 export const hands = 12;
 /** Beside the cards: who holds the red tens, who is being asked, and who kept quiet about what. */
 export const secrets = (t, me, v) => [

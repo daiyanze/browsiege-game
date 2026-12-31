@@ -4,10 +4,10 @@ import { FOUR, company, from, seen, type TurnGame } from '../../../shared/online
 import { one, whole } from '../../../shared/online/check';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { SKILLS, decide } from './bots';
-import { Game, isPublic, view, type Act, type Phase, type Said, type State } from './rules';
+import { Game, RULES, isPublic, view, type Act, type Phase, type Rule, type Said, type State } from './rules';
 
-export interface Opts { level: number }
-export interface Table { g: Game; who: HeroId[]; level: number; chance: Rng }
+export interface Opts { level: number; rule: Rule }
+export interface Table { g: Game; who: HeroId[]; level: number; rule: Rule; chance: Rng }
 /** As one of them may know it, with themselves as seat 0. A card or a holder that is not known is -1. */
 export interface Sight { s: State; who: HeroId[] }
 /** What the others are told while somebody is asked something that is nobody else's business. */
@@ -16,10 +16,10 @@ const COVER: Partial<Record<Phase, Phase>> = { fork: 'play', hook: 'play', yield
 export const online: TurnGame<Table, Act, Sight, HeroId, Opts> = {
   seats: [1, 4],
   pick: (raw) => one(raw, CAST) ?? 'badger',
-  opts: (raw) => ({ level: whole(raw?.level, 0, SKILLS.length - 1) ?? 1 }),
-  start(seed, picks, { level }) {
+  opts: (raw) => ({ level: whole(raw?.level, 0, SKILLS.length - 1) ?? 1, rule: one(raw?.rule, RULES) ?? 'classic' }),
+  start(seed, picks, { level, rule }) {
     const seats = FOUR.slice(0, picks.length), chance = new Rng(seed);
-    return { game: { g: Game.deal(chance.int(2 ** 31)), who: company(picks, seats, 4, CAST, chance), level, chance }, seats };
+    return { game: { g: Game.deal(chance.int(2 ** 31), -1, rule), who: company(picks, seats, 4, CAST, chance), level, rule, chance }, seats };
   },
   turn: ({ g: { s } }) => (s.end ? [] : [s.ask]),
   act: ({ g }, seat, a) => g.act(seat, a),
@@ -35,7 +35,7 @@ export const online: TurnGame<Table, Act, Sight, HeroId, Opts> = {
         ...s, seed: 0, reds: [at(reds[0]), at(reds[1])], phase: secret ? COVER[s.phase] ?? s.phase : s.phase, ask: secret ? -1 : at(s.ask), queue: [], first: at(s.first),
         hands: from(me, s.hands).map((h, i) => (i && !s.end ? h.map(() => -1) : h)),
         top: s.top && turned(s.top), called: s.called && turned(s.called), out: s.out.map(at), beat: from(me, s.beat).map((b) => from(me, b)),
-        log: s.log.filter((e: Said) => isPublic(e) || e.seat === me).map(turned), end: s.end && { ...s.end, won: s.end.won.map(at), points: from(me, s.end.points) },
+        log: s.log.filter((e: Said) => isPublic(e) || e.seat === me).map(turned), end: s.end && { ...s.end, won: s.end.won.map(at), caught: s.end.caught.map(at), points: from(me, s.end.points) },
       },
     };
   },
@@ -43,7 +43,7 @@ export const online: TurnGame<Table, Act, Sight, HeroId, Opts> = {
   next(t) {
     const { end, first, out } = t.g.s;
     if (!end) return false;
-    t.g = Game.deal(t.chance.int(2 ** 31), end.gave ? first : out[0]);
+    t.g = Game.deal(t.chance.int(2 ** 31), end.gave ? first : out[0], t.rule);
     return true;
   },
   // One hand after the other, as long as they like.
