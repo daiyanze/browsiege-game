@@ -76,6 +76,7 @@ const before: (HTMLElement | null)[] = [];
 const top = (): HTMLElement => (game ? $('wait') : $(over[over.length - 1] ?? now));
 /** Whether this is the edit version of the hall, in which one moves things about. build.mjs says so. */
 declare const EDIT: boolean;
+if (EDIT) prefs.lang = 'zh';
 const edit = EDIT ? new Edit((id) => GAMES.find((g) => g.id === id)?.name.zh ?? told(id)[0], () => { void said().then(marked); hall?.arrive(); hall?.halt(); sign(true); }) : null;
 const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.length && !edit?.on;
 function layers(): void {

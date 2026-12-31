@@ -57,7 +57,7 @@ export async function makeLobby({ level, make, web, edit = false }) {
   } };
   await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people], define: { EDIT: String(edit) } });
   // To move things about in the hall it takes no games.
-  if (edit) { for (const d of ['games', 'film']) rmSync(`${out}/${d}`, { recursive: true, force: true }); return out; }
+  if (edit) { for (const d of ['games', 'film', ...readdirSync(`${out}/art`).filter((f) => /-(en|fr|de|pt)\./.test(f)).map((f) => `art/${f}`)]) rmSync(`${out}/${d}`, { recursive: true, force: true }); return out; }
   await build({ ...common, entryPoints: ['lobby/src/inside.ts'], outfile: `${out}/games/inside.js` });
   await build({ ...common, entryPoints: ['lobby/src/tune.ts'], outfile: `${out}/games/tune.js` });
 
