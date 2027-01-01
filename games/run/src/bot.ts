@@ -3,6 +3,7 @@ import { Rng } from '../../../shared/engine';
 import { topAt } from './platforms';
 import { LEVEL } from './level';
 import { idle, type Input, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Skill {
   /** Share of the shots it gets out of the way of. */
@@ -36,18 +37,18 @@ export class Bot {
 
     // Whom to shoot at.
     const eye = p.y - 46;
-    const near = s.foes.filter((f) => f.x > s.cam - 10 && f.x < s.cam + s.view.w - 10).sort((a, b) => Math.hypot(a.x - p.x, (a.y - p.y) * 1.5) - Math.hypot(b.x - p.x, (b.y - p.y) * 1.5));
+    const near = s.foes.filter((f) => f.x > s.cam - 10 && f.x < s.cam + s.view.w - 10).sort((a, b) => hyp(a.x - p.x, (a.y - p.y) * 1.5) - hyp(b.x - p.x, (b.y - p.y) * 1.5));
     if (s.tick % this.skill.look === 0) {
       this.now = idle();
       let best = 0.16;
       const aims: [number, number, number, number][] = near.map((f) => [f.x - p.x, f.y - f.h / 2 - eye, 0, 0]);
       for (const t of s.things) if (t.x > s.cam && t.x < s.cam + s.view.w && Math.abs(t.x - p.x) < 480) aims.push([t.x - p.x, t.y - 42 - eye, 0, 0]);
-      for (const q of s.shots) if (q.live && q.side && q.kind === 'plane' && Math.hypot(q.x - p.x, q.y - p.y) < 420) aims.unshift([q.x - p.x, q.y - eye, 0, 0]);
+      for (const q of s.shots) if (q.live && q.side && q.kind === 'plane' && hyp(q.x - p.x, q.y - p.y) < 420) aims.unshift([q.x - p.x, q.y - eye, 0, 0]);
       if (s.boss.on && s.boss.doing !== 'dead') { const m = sim.mouth(); aims.push([m.x + 60 - p.x, 0, 0, 0]); }
       for (const [dx, dy] of aims) {
         const a = Math.atan2(dy, Math.abs(dx));
         const n = Math.round(a / (Math.PI / 4));
-        const off = Math.abs(a - (n * Math.PI) / 4) * Math.min(1, Math.hypot(dx, dy) / 500);
+        const off = Math.abs(a - (n * Math.PI) / 4) * Math.min(1, hyp(dx, dy) / 500);
         if (off > best || (n > 0 && ground)) continue;
         this.now.fire = true;
         this.now.y = n < 0 ? -1 : n > 0 ? 1 : 0;

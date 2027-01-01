@@ -1,5 +1,6 @@
 // The ten tables: what stands where. y goes down, the flippers are at the bottom. No table is like another inside.
 import { R, TABLES, type TableId, type Tag } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 export type P = [x: number, y: number];
 /** Stands on the deck, the raised second floor over a part of the table. Only balls up there meet it. */
@@ -102,7 +103,7 @@ class Draft {
   rail(at: P[], tag: Rail['tag'] = 'ramp', fork?: 0 | 1): this {
     // Rounded, so that the ball does not turn on the spot.
     for (let k = 0; k < 3; k++) at = [at[0], ...at.slice(1).flatMap((q, i): P[] => { const p = at[i]; return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; }), at[at.length - 1]];
-    const way = [0]; for (let i = 1; i < at.length; i++) way.push(way[i - 1] + Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]));
+    const way = [0]; for (let i = 1; i < at.length; i++) way.push(way[i - 1] + hyp(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]));
     this.t.rails.push({ at, tag, way, long: way[way.length - 1], ...(fork !== undefined && { fork }), ...(tag === 'deck' && { deck: true }) });
     return this;
   }
@@ -180,7 +181,7 @@ const MAKE: Record<TableId, () => Table> = {
   spam() {
     const d = new Draft('spam', 240, [{ tag: 'peg', n: 100 }, { tag: 'lanes', n: 1 }, { tag: 'mover', n: 14 }]).bottom();
     const free: [number, number, number][] = [[22, 61, 10], [71, 61, 10], [MID, 52, 11], [MID, 82, 11.5], [20, 27, 11], [73, 27, 11]];
-    for (let r = 0; r < 7; r++) for (let i = 0; i < 8; i++) { const x = 8 + i * 11 + (r % 2 ? 5.5 : 0), y = 34 + r * 9; if (x < 87 && !free.some(([a, b, q]) => Math.hypot(x - a, y - b) < q)) d.pin(x, y); }
+    for (let r = 0; r < 7; r++) for (let i = 0; i < 8; i++) { const x = 8 + i * 11 + (r % 2 ? 5.5 : 0), y = 34 + r * 9; if (x < 87 && !free.some(([a, b, q]) => hyp(x - a, y - b) < q)) d.pin(x, y); }
     d.bump(22, 61, 4.6, 'note').bump(71, 61, 4.6, 'note').bump(MID, 20, 4.6, 'note').moon(MID, 20, 10, 1.7, 0, 2.4).moon(MID, 20, 10, 1.7, Math.PI, 2.4).disc(MID, 53, 8).arm(MID, 82, 8);
     for (const x of [19.8, 37.6, 55.4, 73.2]) d.wall([[x, 99], [x, 108]]);
     d.lamps('SPAM!', [[11, 104], [28.7, 104], [46.5, 104], [64.3, 104], [82, 104]]).door([20.4, 110], [37, 110], 4, 0.45).door([56, 110], [72.6, 110], 4, 0.45, 0.5);

@@ -4,6 +4,7 @@
 import { Rng } from '../../../shared/engine';
 import { HOME, MapId, START, Site, cast, clear, coverAt, groundAt, inside, isWall, loadMap, pushOut, siteAt } from './map';
 import { ARMOR, BLAST, BODY, BURST, Buy, DT, FIRST, FLY, GUNS, GunId, HAMMER, HELMET, LAG, LENGTHS, Length, MONEY, NIGHT, PIN, PRICES, QUIET, RULES, SMOKE, Side, TOSSES, TossId, WHITE, forSide, isToss } from './data';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export type { Side };
 export interface Input {
@@ -141,7 +142,7 @@ export class Sim {
   quiet(p: Person): boolean { const g = GUNS[p.hand]; return !!g.quiet || (g.alt === 'quiet' && !!p.ammo[p.hand]?.alt); }
   /** Whether a cloud lies between two places. Its rim is thin, and next to each other people still see. */
   smoked(x: number, z: number, x2: number, z2: number): boolean {
-    const dx = x2 - x, dz = z2 - z, d = Math.hypot(dx, dz);
+    const dx = x2 - x, dz = z2 - z, d = hyp(dx, dz);
     if (d < 1.3) return false;
     for (const c of this.s.clouds) {
       const r = this.wide(c) * 0.92, mid = ((c.x - x) * dx + (c.z - z) * dz) / d, off = Math.abs((c.x - x) * dz - (c.z - z) * dx) / d;
@@ -303,7 +304,7 @@ export class Sim {
     p.duck = !!i.duck;
     p.zoom = !!i.zoom && !!GUNS[p.hand].zoom && p.reload <= 0;
     p.slow = Math.max(0, p.slow - DT);
-    const len = Math.hypot(i.mx, i.mz);
+    const len = hyp(i.mx, i.mz);
     const still = s.phase === 'buy' || p.work > 0;
     let v = still || !len ? 0 : BODY.speed * GUNS[p.hand].pace * Math.min(1, len) * (p.duck ? BODY.duck : i.walk ? BODY.walk : 1) * (p.slow > 0 ? LAG.pace : 1) * (p.zoom ? 0.5 : 1);
     const gain = Math.min(1, DT * (p.ground ? (v ? 11 : 15) : 2.5));
@@ -315,7 +316,7 @@ export class Sim {
     // People do not walk through each other, except out of the start, where they stand close.
     for (const o of s.people) {
       if (o === p || o.hp <= 0 || Math.abs(o.y - p.y) > 1) continue;
-      const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), gap = BODY.r * 2;
+      const dx = p.x - o.x, dz = p.z - o.z, d = hyp(dx, dz), gap = BODY.r * 2;
       if (d < gap && d > 1e-4) { const k = ((gap - d) / d) * (o.team === p.team ? 0.12 : 0.5); p.x += dx * k; p.z += dz * k; }
     }
     pushOut(p, BODY.r, p.y);
@@ -326,7 +327,7 @@ export class Sim {
       p.ground = false;
     }
     if (p.y <= floor) { p.y = floor; p.vy = 0; p.ground = true; }
-    v = Math.hypot(p.vx, p.vz);
+    v = hyp(p.vx, p.vz);
     // Walking slowly or ducked makes no sound.
     if (p.ground && v > BODY.speed * 0.62) { p.step += v * DT; if (p.step > 1.15) { p.step = 0; this.events.push({ t: 'step', id: p.id }); } }
     p.heat = Math.max(0, p.heat - DT * (0.02 + p.heat * 3.2));
@@ -376,7 +377,7 @@ export class Sim {
   private work(p: Person, i: Input, live: boolean): void {
     const b = this.s.bomb, side = this.side(p);
     const plant = b.state === 'held' && b.by === p.id && siteAt(p.x, p.z);
-    const unplug = b.state === 'set' && side === 'guard' && Math.hypot(b.x - p.x, b.z - p.z) < 1;
+    const unplug = b.state === 'set' && side === 'guard' && hyp(b.x - p.x, b.z - p.z) < 1;
     if (live && i.use && p.ground && (plant || unplug)) {
       if (!p.work) this.events.push({ t: plant ? 'plant' : 'unplug', id: p.id });
       p.work += DT;
@@ -390,17 +391,17 @@ export class Sim {
       return;
     }
     p.work = 0;
-    if (b.state === 'down' && side === 'raid' && Math.hypot(b.x - p.x, b.z - p.z) < 0.7) { b.state = 'held'; b.by = p.id; }
+    if (b.state === 'down' && side === 'raid' && hyp(b.x - p.x, b.z - p.z) < 0.7) { b.state = 'held'; b.by = p.id; }
     const near = this.dropNear(p);
     if (near && (!p.main || (i.use && !p.used))) this.pick(p, near);
   }
   unplugTime(p: Person): number { return p.tool ? RULES.unplugTool : RULES.unplug; }
-  dropNear(p: Person): Drop | undefined { return this.s.drops.find((d) => Math.hypot(d.x - p.x, d.z - p.z) < 0.8); }
+  dropNear(p: Person): Drop | undefined { return this.s.drops.find((d) => hyp(d.x - p.x, d.z - p.z) < 0.8); }
 
   /** Error of the next shot in radians. */
   error(p: Person): number {
     const g = GUNS[p.hand];
-    const run = Math.min(1, Math.hypot(p.vx, p.vz) / BODY.speed);
+    const run = Math.min(1, hyp(p.vx, p.vz) / BODY.speed);
     return (g.spread * (p.duck ? 0.75 : 1) * (p.zoom && !g.blind ? 0.7 : 1) * (this.quiet(p) && !g.quiet ? QUIET.spread : 1) + (g.blind && !p.zoom ? g.blind : 0) + g.run * run * run + (p.ground ? 0 : 0.08) + p.heat);
   }
 
@@ -438,7 +439,7 @@ export class Sim {
   /** Enemies that a ray meets, near ones first. Shots pass through one's own team. */
   private met(p: Person, y: number, dx: number, dy: number, dz: number, far: number): { p: Person; d: number; head: boolean }[] {
     const out: { p: Person; d: number; head: boolean }[] = [];
-    const flat = Math.hypot(dx, dz);
+    const flat = hyp(dx, dz);
     if (flat < 1e-4) return out;
     for (const o of this.s.people) {
       if (o.hp <= 0 || o.team === p.team) continue;
@@ -459,7 +460,7 @@ export class Sim {
     this.events.push({ t: 'shot', id: p.id, gun: 'hammer', x: p.x, y, z: p.z, ends: [] });
     for (const o of this.s.people) {
       if (o.hp <= 0 || o.team === p.team || Math.abs(o.y - p.y) > 1.2) continue;
-      const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1e-4;
+      const dx = o.x - p.x, dz = o.z - p.z, d = hyp(dx, dz) || 1e-4;
       if (d > HAMMER.reach || (dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / d < Math.cos(HAMMER.arc)) continue;
       if (!clear(p.x, y, p.z, o.x, o.y + 0.7, o.z)) continue;
       // From behind it takes one blow.
@@ -513,14 +514,14 @@ export class Sim {
       }
       if (knock) this.events.push({ t: 'bounce', x: q.x, y: q.y, z: q.z });
       // Smoke waits until it lies still.
-      if (q.t > 0 || (q.what === 'mosaic' && q.t > -1.5 && Math.hypot(q.vx, q.vy, q.vz) > 0.8)) continue;
+      if (q.t > 0 || (q.what === 'mosaic' && q.t > -1.5 && hyp3(q.vx, q.vy, q.vz) > 0.8)) continue;
       s.flying.splice(s.flying.indexOf(q), 1);
       if (q.what === 'mosaic') { s.clouds.push({ id: q.id, x: q.x, z: q.z, t: SMOKE.secs }); this.events.push({ t: 'smoke', x: q.x, y: q.y, z: q.z }); }
       else if (q.what === 'whitePage') this.white(q);
       else {
         this.events.push({ t: 'boom', x: q.x, y: q.y, z: q.z, big: false });
         for (const o of s.people) {
-          const d = Math.hypot(o.x - q.x, o.z - q.z);
+          const d = hyp(o.x - q.x, o.z - q.z);
           // The thrower too, but nobody else of the team.
           if (o.hp <= 0 || (o.team === s.people[q.by].team && o.id !== q.by) || d > BLAST.r || !clear(q.x, q.y + 0.3, q.z, o.x, o.y + 0.7, o.z)) continue;
           this.hurt(o, GUNS.errorNade.dmg * (1 - (d / BLAST.r) ** 1.4), q.by, 'errorNade', false);
@@ -532,7 +533,7 @@ export class Sim {
     const s = this.s;
     this.events.push({ t: 'white', x: q.x, y: q.y, z: q.z });
     for (const o of s.people) {
-      const dx = q.x - o.x, dz = q.z - o.z, d = Math.hypot(dx, dz), y = this.eye(o);
+      const dx = q.x - o.x, dz = q.z - o.z, d = hyp(dx, dz), y = this.eye(o);
       if (o.hp <= 0 || (o.team === s.people[q.by].team && o.id !== q.by) || d > WHITE.r || !clear(o.x, y, o.z, q.x, q.y + 0.25, q.z)) continue;
       const looks = d < 0.6 || (dx * Math.sin(o.yaw) - dz * Math.cos(o.yaw)) / d > 0.45;
       const secs = (looks ? WHITE.secs : WHITE.away) * (1 - 0.65 * (d / WHITE.r)) * (o.night ? NIGHT.white : 1);
@@ -545,11 +546,11 @@ export class Sim {
     for (const q of [...s.pins]) {
       q.arm -= DT;
       const by = s.people[q.by];
-      if (q.arm > 0 || !s.people.some((o) => o.hp > 0 && o.team !== by.team && Math.hypot(o.x - q.x, o.z - q.z) < PIN.near && Math.abs(o.y - q.y) < 0.6)) continue;
+      if (q.arm > 0 || !s.people.some((o) => o.hp > 0 && o.team !== by.team && hyp(o.x - q.x, o.z - q.z) < PIN.near && Math.abs(o.y - q.y) < 0.6)) continue;
       s.pins.splice(s.pins.indexOf(q), 1);
       this.events.push({ t: 'boom', x: q.x, y: q.y, z: q.z, big: false });
       for (const o of s.people) {
-        const d = Math.hypot(o.x - q.x, o.z - q.z);
+        const d = hyp(o.x - q.x, o.z - q.z);
         if (o.hp <= 0 || o.team === by.team || d > PIN.blast || !clear(q.x, q.y + 0.4, q.z, o.x, o.y + 0.6, o.z)) continue;
         this.hurt(o, GUNS.pinMine.dmg * (1 - 0.7 * (d / PIN.blast)), q.by, 'pinMine', false);
       }
@@ -565,7 +566,7 @@ export class Sim {
     b.state = 'gone';
     this.events.push({ t: 'boom', x: b.x, y: 0, z: b.z, big: true });
     for (const o of s.people) {
-      const d = Math.hypot(o.x - b.x, o.z - b.z);
+      const d = hyp(o.x - b.x, o.z - b.z);
       if (o.hp > 0 && d < RULES.blast) this.hurt(o, RULES.blastDmg * (1 - d / RULES.blast), -1, 'bomb', false);
     }
   }

@@ -34,8 +34,11 @@ const seen = (id: string): boolean => { const e = document.getElementById(id); r
 const playing = (): boolean => (document.body.classList.contains('playing') || document.body.classList.contains('on')) && !seen('paused') && !seen('done') && !document.querySelector('section#pause:not([hidden])');
 export const held = (): HTMLElement | null => document.getElementById('hold') ?? document.querySelector<HTMLElement>('#pause:not(section)');
 
+/** What `modOf` was given: with it a mod can be handed to the others at a table. */
+export let kindHere: ModKind<any> | null = null;
 /** The mod that is on, once it is found good and has changed the game. Undefined without one. */
 export function modOf<K extends ModKind<any>>(kind: K, apply: (mod: ModOf<K>, say: (t: import('../engine/mods').Texts) => string) => void): ModOf<K> | undefined {
+  kindHere = kind;
   if (!door) return undefined;
   const mod = door.load(kind)[0] as ModOf<K> | undefined, lang = document.documentElement.lang;
   // The page has been told by now what is wrong with it.

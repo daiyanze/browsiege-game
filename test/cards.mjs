@@ -19,7 +19,8 @@ export function table(name, across = ['s2', 's2']) {
       const look = (g) => g.evaluate((n) => ({ hands: window[n].game.s.hands, seed: window[n].game.s.seed }), name), [x, y] = [await look(a), await look(b)];
       check(`${name}: each sees only their own cards`, [x, y].every(({ hands: h, seed }) => h[0].every((c) => c >= 0) && h.slice(1).flat().every((c) => c < 0) && !seed) && !x.hands[0].some((c) => y.hands[0].includes(c)));
       let mine = 0;
-      for (let i = 0; i < 110; i++) { if (await turn(a) !== false) mine++; if (await turn(b) !== false) mine++; await page.waitForTimeout(120); }
+      // Longer where the cards fall so that one is seldom asked.
+      for (let i = 0; i < (mine > 2 ? 110 : 330); i++) { if (await turn(a) !== false) mine++; if (await turn(b) !== false) mine++; await page.waitForTimeout(120); }
       check(`${name}: both play, and the game goes on`, mine > 2, `${mine} turns`);
       const names = [await a.evaluate((s) => document.querySelector(`#${s} b`).textContent, across[0]), await b.evaluate((s) => document.querySelector(`#${s} b`).textContent, across[1])];
       check(`${name}: they see each other's names where they sit`, names.join() === 'Bo,Ada', names.join());

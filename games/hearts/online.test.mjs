@@ -7,7 +7,7 @@ export const secrets = ({ g: { s } }, me, v, did) => {
   const mine = new Set([...(v.s.given[0] ?? []), ...v.s.hands[0]]);
   return [...told.filter((c) => theirs.has(c) && !mine.has(c)), ...(v.s.seed ? ['seed'] : [])];
 };
-const card = (g) => g.evaluate(() => { const h = window.hearts; if (!h.mine) return false; const want = h.game.s.phase === 'pass' ? 3 : 1; const b = [...document.querySelectorAll('#hand .card')].filter((x) => x.getAttribute('aria-disabled') !== 'true' && x.getAttribute('aria-pressed') !== 'true'); for (let i = h.picked.length; i < want; i++) b.shift()?.click(); document.querySelector('#acts .go')?.click(); return true; });
+const card = (g) => g.evaluate(() => { const h = window.hearts; if (!h.mine) return false; const b = [...document.querySelectorAll('#hand .card')].filter((x) => x.getAttribute('aria-disabled') !== 'true' && x.getAttribute('aria-pressed') !== 'true'); const go = () => document.querySelector('#acts .go'); for (let i = 0; i < 9 && !h.picked.length || i < 9 && go()?.disabled; i++) b.shift()?.click(); go()?.click(); return true; });
 export const play = async (a, b, check, page) => {
   await b.waitForFunction(() => window.hearts.game);
   const hands = await Promise.all([a, b].map((g) => g.evaluate(() => window.hearts.game.s.hands)));

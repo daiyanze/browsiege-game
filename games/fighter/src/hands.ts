@@ -2,6 +2,7 @@
 // was used last, which is right for menus and for one player; with two players each has to keep their own.
 import type { Keys, PadButton } from '../../../shared/engine';
 import { idle, type Input } from './pad';
+import { hyp } from '../../../shared/content/hyp';
 
 type One = 'left' | 'right' | 'up' | 'down' | 'light' | 'heavy' | 'trick' | 'roll' | 'super';
 /** What the keys do. Those of the second player have a 2 behind. */
@@ -18,7 +19,7 @@ const PLACES: PadButton[] = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2',
 
 /** In eight directions, which is what fighting needs: a thumb is never quite straight. */
 export function eight(dx: number, dy: number, dead: number): { x: number; y: number } {
-  if (Math.hypot(dx, dy) < dead) return { x: 0, y: 0 };
+  if (hyp(dx, dy) < dead) return { x: 0, y: 0 };
   const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
   return { x: Math.sign(Math.round(Math.cos(a) * 2)), y: Math.sign(Math.round(Math.sin(a) * 2)) };
 }

@@ -6,6 +6,7 @@ import { ARM, BUILDS, BUILD_LIST, CATAPULT, CELL, DINOS, FAN, FIRE, H, MENDER, T
 import { RAFT, SAND, shore } from './land';
 import type { Beast, Hand, Said, Sim } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 const STEP = 4;
 const INK = '#1d1230';
@@ -65,7 +66,7 @@ export class Stage {
     const { g, cam, pics } = this, s = cam.scale;
     this.time += dt;
     const mix = (a: number, b: number) => a + (b - a) * between;
-    const at = sim.crew.map((h, i) => { const o = this.crew[i] ?? h; return Math.hypot(o.x - h.x, o.y - h.y) > 60 ? { x: h.x, y: h.y } : { x: mix(o.x, h.x), y: mix(o.y, h.y) }; });
+    const at = sim.crew.map((h, i) => { const o = this.crew[i] ?? h; return hyp(o.x - h.x, o.y - h.y) > 60 ? { x: h.x, y: h.y } : { x: mix(o.x, h.x), y: mix(o.y, h.y) }; });
     const { x: mx, y: my } = at[sim.who];
     cam.glide(mx, my - 14, dt, 9);
     const vw = this.c.width / s, vh = this.c.height / s;
@@ -97,7 +98,7 @@ export class Stage {
     const fixed = sim.parts.filter((p) => p.at === 'mast').length;
     for (const w of sim.builds) if (seen(w.x, w.y, 120)) list.push([w.kind === 'spikes' ? w.y - 6 : w.y + 14, () => {
       const foot = w.y + 16;
-      if (w.kind === 'mast') put(pics.mast[fixed], w.x, foot + 8, 0.36); else { const all = pics.houses[w.kind][w.level - 1]; put(all[w.kind === 'door' ? +at.some((o, i) => !sim.crew[i].gone && Math.hypot(w.x - o.x, w.y - o.y) < 46) : Math.floor(this.time * 8 + w.id) % all.length], w.x, foot); }
+      if (w.kind === 'mast') put(pics.mast[fixed], w.x, foot + 8, 0.36); else { const all = pics.houses[w.kind][w.level - 1]; put(all[w.kind === 'door' ? +at.some((o, i) => !sim.crew[i].gone && hyp(w.x - o.x, w.y - o.y) < 46) : Math.floor(this.time * 8 + w.id) % all.length], w.x, foot); }
       if (w.hp < w.max) this.bar(w.x, foot + 5, 32, w.hp / w.max, '#8ff0c0');
       if (w.kind === 'mast' && sim.call >= 0) for (let k = 0; k < 3; k++) { const q = (this.time * 0.8 + k / 3) % 1; g.strokeStyle = `rgba(92,240,138,${1 - q})`; g.lineWidth = 3; g.beginPath(); g.arc(w.x, foot - 124, 8 + q * 46, -2.6, -0.5); g.stroke(); }
     }]);
@@ -220,11 +221,11 @@ export class Stage {
       g.setTransform(d, 0, 0, d, at.x, at.y); g.rotate(a);
       g.fillStyle = color; g.strokeStyle = INK; g.lineWidth = 5; g.lineJoin = 'round';
       g.beginPath(); g.moveTo(17, 0); g.lineTo(-9, -13); g.lineTo(-3, 0); g.lineTo(-9, 13); g.closePath(); g.stroke(); g.fill();
-      g.rotate(-a); words(g, `${Math.round(Math.hypot(x - mx, y - my) / 40)}`, -Math.cos(a) * 26, -Math.sin(a) * 24, 13, color, INK);
+      g.rotate(-a); words(g, `${Math.round(hyp(x - mx, y - my) / 40)}`, -Math.cos(a) * 26, -Math.sin(a) * 24, 13, color, INK);
     };
     const mast = sim.builds.find((b) => b.kind === 'mast');
     if (mast && (sim.call >= 0 || sim.parts.some((p) => p.at === 'hand' && (p.by ?? sim.who) === sim.who))) point(mast.x, mast.y, '#ffd35c');
-    else { const p = sim.parts.filter((q) => q.at === 'land').sort((a, b) => Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my))[0]; if (p) point(p.x, p.y, '#5cf08a'); }
+    else { const p = sim.parts.filter((q) => q.at === 'land').sort((a, b) => hyp(a.x - mx, a.y - my) - hyp(b.x - mx, b.y - my))[0]; if (p) point(p.x, p.y, '#5cf08a'); }
     for (const b of sim.beasts) if (b.kind === 'cache') point(b.x, b.y, '#ff7a8c');
   }
 }

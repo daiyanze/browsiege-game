@@ -4,7 +4,7 @@
 import { Menu, Pad, keep, kept, picture } from '../engine';
 import { ModFileError, ModFrame, SharedMods, SharedModsError, modFile, readModFile, textIn, type ModFile, type ModKind, type Problem, type Texts } from '../engine/mods';
 import { friendWords, roomOf, type Friends, type ModsAtTable } from './friends';
-import { HTML, door, held, say, type Given, type Said } from './frame';
+import { HTML, door, held, kindHere, say, type Given, type Said } from './frame';
 import { words } from './words';
 
 /** The whole script, which build.mjs puts into a function of this name. */
@@ -19,10 +19,10 @@ export interface PageOptions {
   samples: Sample[];
   /** What `modOf` found: in the frame there is no list, and the button leaves the mod. */
   mod?: { name: Texts; about?: Texts };
-  /** With others at a table there are only mods if the game says so with `kind`. */
+  /** With others at a table everybody can play with the same mod. The numbers of a mod have to be all that it changes. */
   party?: Friends | null;
-  /** What `modOf` is given: with it everybody at a table can play with the same mod. The numbers of a mod have to be all that it changes. */
-  kind?: ModKind<any>;
+  /** False for a game that has no mods with others at a table. */
+  together?: boolean;
   loop: { start(): void; stop(): void };
   /** Under which names the game keeps something. Only these are kept for a mod too. */
   keys: string[];
@@ -110,7 +110,7 @@ export function mods(o: PageOptions): ModPage | null {
     if (door.data.muted && o.sound && !o.sound.muted) { if (o.mute) o.mute(); else o.sound.muted = true; }
     return null;
   }
-  button.hidden = (!!o.party && !o.kind) || typeof gameScript === 'undefined';
+  button.hidden = (!!o.party && (o.together === false || !kindHere)) || typeof gameScript === 'undefined';
   if (button.hidden) return null;
   const page = new ModPage(o, button);
   button.addEventListener('click', () => page.open());
@@ -161,7 +161,7 @@ export class ModPage {
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'wheel', 'contextmenu', 'click', 'dblclick', 'keydown', 'keyup']) for (const e of [this.list, this.box]) e.addEventListener(type, (ev) => ev.stopPropagation());
     addEventListener('keydown', (e) => this.key(e), true);
     // Whoever holds the game with the button of this page means the one in the frame: the lobby does, for the back key of a phone.
-    if (o.party && o.kind) this.join(o.party, o.kind);
+    if (o.party && kindHere) this.join(o.party, kindHere);
     addEventListener('click', (e) => { const b = held(); if (this.frame && b && e.target instanceof Node && b.contains(e.target)) { e.stopImmediatePropagation(); this.frame.tell({ do: 'pause' }); } }, true);
   }
   // ---- with others at a table ----
@@ -360,6 +360,7 @@ export class ModPage {
   }
   private stop(): void {
     this.frame?.stop();
+    if (this.frame && this.shared) this.o.party!.table.hush('');
     this.frame = null;
     this.now = null;
     clearTimeout(this.hush);
@@ -401,6 +402,8 @@ export class ModPage {
       this.up = true;
       if (e.own && typeof m.name === 'string') this.store(this.stored().map((s) => (s.name === e.file.name ? { ...s, title: m.name.slice(0, 40) } : s)));
     } else if (m.do === 'seat') { if (this.shared) this.o.party!.table.say('modded', m.d, typeof m.to === 'number' ? m.to : undefined, m.fast === true); }
+    // In a team of their own, apart from those of a round without the mod.
+    else if (m.do === 'hush') { if (this.shared) this.o.party!.table.hush(typeof m.team === 'string' && m.team ? `mod:${m.team.slice(0, 20)}` : ''); }
     else if (m.do === 'keep' && !this.shared && typeof m.text === 'string' && this.o.keys.includes(m.key)) {
       const all = this.results(), mine = { ...(Object.hasOwn(all, e.key) ? all[e.key] : {}), [m.key]: m.text };
       if (JSON.stringify(mine).length < MOST_KEPT) keep(`${this.at}_kept`, { ...all, [e.key]: mine });

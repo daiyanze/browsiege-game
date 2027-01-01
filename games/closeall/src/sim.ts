@@ -9,6 +9,7 @@ import { BAG, BOOST, BOSS, BURST, COFFEE, CUT, DEPTH, DROP, ENERGY, FOE, FORWARD
 import { foe } from './foes';
 import { EX, KITS, OWN, type Move } from './kits';
 import { motion, reaches } from './moves';
+import { hyp } from '../../../shared/content/hyp';
 
 /** x to the right, y towards the camera. */
 export interface Input { x: number; y: number; hit: boolean; jump: boolean; trick: boolean; item: boolean; swap: boolean; over: boolean }
@@ -606,7 +607,7 @@ export class Sim {
     // Without anybody around there is no reason to walk slowly.
     const alone = !this.s.locked && !this.foes().length;
     b.running = !!now.x && (b.pad.run === Math.sign(now.x) || (alone && Math.abs(now.x) > 0.9));
-    const len = Math.hypot(now.x, now.y) || 1;
+    const len = hyp(now.x, now.y) || 1;
     const k = Math.min(1, len) / len;
     b.vx = now.x * k * walk * (b.running ? RUN : 1);
     b.vy = now.y * k * walk * SIDEWAYS;
@@ -783,7 +784,7 @@ export class Sim {
         let least = m.seek;
         for (const q of this.foes()) { const d = apart(q, b) + ((q.x - b.x) * b.face < -30 ? 160 : 0); if (q.inside && d < least) { least = d; o = q; } }
         const [dx, dy] = o ? [o.x - b.x, o.y - b.y] : [b.face * 400, 0];
-        const d = Math.hypot(dx, dy);
+        const d = hyp(dx, dy);
         const go = Math.min(d, m.speed * DT);
         if (d > 1) { b.x += (dx / d) * go; b.y += (dy / d) * go; }
         if (a.t < 5 || (o ? d > 16 && a.t < m.most : a.t < 14)) return;

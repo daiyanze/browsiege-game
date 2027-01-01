@@ -1,6 +1,7 @@
 // The pages one can fight on, and how to get about on them. A map is only data: walls that stop
 // people, foes and bullets, and places on the floor that slow, carry along or burn.
 import { H, HZ, W } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Carries whoever stands on it this way, in pixels a second. */
@@ -98,7 +99,7 @@ export function pushOut(walls: Rect[], p: Point, r: number): void {
     const nx = Math.max(w.x, Math.min(w.x + w.w, p.x));
     const ny = Math.max(w.y, Math.min(w.y + w.h, p.y));
     const [dx, dy] = [p.x - nx, p.y - ny];
-    const d = Math.hypot(dx, dy);
+    const d = hyp(dx, dy);
     if (d >= r) continue;
     if (d > 0) { p.x = nx + (dx / d) * r; p.y = ny + (dy / d) * r; continue; }
     // In the middle of it: out by the nearest side.
@@ -185,7 +186,7 @@ export class Ways {
         at = p;
       }
     }
-    const d = Math.hypot(at.x - a.x, at.y - a.y);
+    const d = hyp(at.x - a.x, at.y - a.y);
     return d < 1 ? [0, 0] : [(at.x - a.x) / d, (at.y - a.y) / d];
   }
 }

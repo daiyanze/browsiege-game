@@ -4,6 +4,7 @@ import type { Rng } from '../../../shared/engine';
 import { BOSS, H, HP, HZ, KEYS, MAX_LEVEL, NEAR, SHOT, SKILLS, SLOTS, W, comboOf, type Combo, type Key } from './data';
 import { levelOf, trapAt, within } from './maps';
 import { gapAt, idle, inBar, inGap, inLane, oddTile, type Input, type Person, type Sim, type Skill } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 const PLANS: Record<Key, Combo[]> = {
   H: ['HHF', 'HHH', 'HHE', 'HFE', 'HHW', 'HEE', 'HHR', 'HEW'],
@@ -15,7 +16,7 @@ const PLANS: Record<Key, Combo[]> = {
 export interface Mind { skill: number; plan: Combo[]; wait: number; dx: number; dy: number; warned: number; off: number; side: number; hold: number }
 export const newMind = (rng: Rng, key: Key): Mind => ({ skill: rng.range(0.25, 0.8), plan: PLANS[key], wait: rng.int(12), dx: 0, dy: 0, warned: 0, off: rng.range(-1, 1), side: rng.next() < 0.5 ? -1 : 1, hold: rng.range(0.6, 2) });
 
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => hyp(a.x - b.x, a.y - b.y);
 
 /** Whether this key gets them any closer to a skill they want. */
 function wants(p: Person, key: Key): number {
@@ -95,7 +96,7 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
   const m = p.mind;
   const s = sim.s;
   const go = (x: number, y: number, stop = 8): [number, number] => {
-    const d = Math.hypot(x - p.x, y - p.y);
+    const d = hyp(x - p.x, y - p.y);
     return d < stop ? [0, 0] : sim.ways.to(p, { x, y });
   };
   const boss = sim.bossFoe();
@@ -154,12 +155,12 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
   let vx = 0;
   let vy = 0;
   const push = (x: number, y: number, r: number, w: number) => {
-    const d = Math.hypot(p.x - x, p.y - y) || 1;
+    const d = hyp(p.x - x, p.y - y) || 1;
     if (d < r) { vx += ((p.x - x) / d) * w * (1 - d / r); vy += ((p.y - y) / d) * w * (1 - d / r); }
   };
   for (const f of s.foes) push(f.x, f.y, f.r + (f.kind === 'boss' ? 130 : 115), f.kind === 'boss' ? 4 : 3);
   for (const o of s.shots) if (dist(o, p) < 90 * (0.5 + m.skill)) {
-    const v = Math.hypot(o.vx, o.vy) || 1;
+    const v = hyp(o.vx, o.vy) || 1;
     const side = Math.sign((p.x - o.x) * o.vy - (p.y - o.y) * o.vx) || 1;
     vx += (side * o.vy) / v; vy -= (side * o.vx) / v;
   }
@@ -185,6 +186,6 @@ function move(sim: Sim, p: Person, awake: boolean): [number, number] {
     const d = dist(foe, p) - foe.r;
     if (d > SHOT.range * 0.75 || !sim.sees(p, foe)) { const [x, y] = go(foe.x, foe.y); vx += x; vy += y; }
   } else if (dist(p, { x: W / 2, y: H / 2 }) > 170) { const [x, y] = go(W / 2, H / 2); vx += x * 0.6; vy += y * 0.6; }
-  return Math.hypot(vx, vy) < 0.25 ? [0, 0] : norm(vx, vy);
+  return hyp(vx, vy) < 0.25 ? [0, 0] : norm(vx, vy);
 }
-function norm(x: number, y: number): [number, number] { const d = Math.hypot(x, y); return d > 1 ? [x / d, y / d] : [x, y]; }
+function norm(x: number, y: number): [number, number] { const d = hyp(x, y); return d > 1 ? [x / d, y / d] : [x, y]; }

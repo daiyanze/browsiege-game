@@ -22,6 +22,7 @@ import { lines } from './guide';
 import { Thinker } from './thinker';
 import { BoardView, type Hand, type Look } from './view';
 import { LANGS, TONGUES, WORDS, type BoardWords, type Lang } from './words';
+import { hyp } from '../content/hyp';
 
 export interface BoardPage<P extends Position> {
   game: BoardGame<P>;
@@ -303,7 +304,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     const [x, y] = spot(e);
     if (!drag) { if (e.pointerType === 'mouse' && mine()) { const c = view.cell(x, y), free = puts && c >= 0 && at(c).length ? c : -1; board.style.cursor = c >= 0 && (puts ? free >= 0 : own(c) || (picked >= 0 && at(picked).some((m) => game.to(m) === c))) ? 'pointer' : ''; if (puts && free !== ghost) { ghost = free; keyed = false; draw(); } } return; }
     if (e.pointerId !== drag.id || picked < 0) return;
-    if (!view.held && Math.hypot(x - drag.x, y - drag.y) < view.u * 0.3) return;
+    if (!view.held && hyp(x - drag.x, y - drag.y) < view.u * 0.3) return;
     view.held = { cell: picked, x, y }; view.draw();
   });
   board.addEventListener('pointerup', (e) => {
@@ -341,7 +342,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   function begin(): number {
     const mid = Math.floor(game.rows / 2) * game.cols + Math.floor(game.cols / 2);
     if (puts) return mid;
-    const far = (c: number) => Math.hypot((c % game.cols) - (game.cols >> 1), Math.floor(c / game.cols) - game.rows / 2);
+    const far = (c: number) => hyp((c % game.cols) - (game.cols >> 1), Math.floor(c / game.cols) - game.rows / 2);
     return [...new Set(match!.p.moves().map(game.from))].sort((a, b) => far(a) - far(b))[0] ?? mid;
   }
 
@@ -482,9 +483,9 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   $('see').onclick = () => { const on = $('done').classList.toggle('peek'); $('see').textContent = on ? T.unsee : T.see; };
   settings.page(controls, { left: T.left, right: T.right, up: T.up, down: T.down, ok: T.ok, hint: T.hint, undo: T.undo }, true);
   if (o.hand) {
-    const line = el('div', 'line'), b = el('button', 'switch'), span = el('span'), set = handed;
+    const line = el('div', 'set-line'), b = el('button', 'set-switch'), span = el('span'), set = handed;
     b.id = 'hands'; b.setAttribute('aria-label', T.hands); span.append(b); line.append(el('b', '', T.hands), span);
-    $('settings').querySelector('.rows [data-if=rumble]')!.after(line);
+    $('settings').querySelector('.set-rows [data-if=rumble]')!.after(line);
     handed = (on) => { set(on); b.setAttribute('aria-pressed', String(on)); save(); };
     b.onclick = () => { handed(!hands); sound.play('pick'); };
     $('settings').querySelector('[data-do=reset]')!.addEventListener('click', () => handed(false));

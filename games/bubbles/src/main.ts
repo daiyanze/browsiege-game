@@ -13,6 +13,7 @@ import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { CAST, COOL, FIRST, HAUL, HZ, LEVELS, PLANS, ROUND, SIDES, SKILLS, WINS, isTool, mayTake, type HeroId, type Item, type Mode, type Sides, type Skill, type Trick } from './data';
 import { C, Stage, TEAMS, icon } from './render';
 import { Sim, idle, type Input } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -20,6 +21,7 @@ import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** Which one the player is: the first, but for a round with friends. */
@@ -234,7 +236,7 @@ function tell(): void {
   const me = sim.s.people[mine_];
   for (const e of sim.events) {
     const mine = 'id' in e && e.id === mine_, by = 'by' in e && e.by === mine_;
-    const near = 'x' in e ? Math.max(0.15, 1 - Math.hypot(e.x - me.x, e.y - me.y) / 9) : 0.6;
+    const near = 'x' in e ? Math.max(0.15, 1 - hyp(e.x - me.x, e.y - me.y) / 9) : 0.6;
     switch (e.e) {
       case 'count':
         if (e.n === 3 && sim.s.round > 1) { rush = false; $('skip').hidden = true; }
@@ -319,6 +321,7 @@ function hud(dt: number): void {
 
 function frame(dt: number): void {
   shell.read(dt);
+  music.scene(shell.now === 'title' || shell.now === 'done' || sim.s.phase === 'over' ? null : sim.s.phase === 'play' && sim.s.shut ? 'hurry' : 'hop', shell.now === 'paused' && !shell.going);
   if (shell.device === 'pad' && controls.pad.pressed(controls.pad.yes)) skip();
   if (shell.now === 'title' || shell.now === 'done') return;
   const on = shell.going;
@@ -390,7 +393,7 @@ void image(TEAM).then((img) => {
   device();
   addEventListener('resize', fit);
   // For the tests, which look at the state and cannot wait for a whole match, and for the film.
-  Object.assign(globalThis, { bubbles: { guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
+  Object.assign(globalThis, { bubbles: { music, guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles', 'bubbles-keys'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
