@@ -26,7 +26,7 @@ export interface Words {
   swap: string; swapSub(all: number, six: number): string; pick: string; team(n: number, of: number, air: boolean): string; full: string; ready: string; fight: string; flies: string; cost(n: number): string;
   won: string; lost: string; wonStory(lives: number, killed: number, fell: number): string; lostStory(wave: number, killed: number, fell: number): string;
   best(s: string): string; bestWon(lives: number): string; bestLost(wave: number): string;
-  next: string; retry: string; list: string; hall: string; paused: string; resume: string; restart: string; soundOn: string; soundOff: string;
+  next: string; retry: string; list: string; hall: string; paused: string; resume: string; restart: string;
   /** For screen readers. */
   lives: string; bytes: string; speed: string; map: string;
 }
@@ -119,7 +119,7 @@ const zh: Words = {
   won: '首页守住了', lost: '首页沦陷',
   wonStory: (lives, killed, fell) => `首页还剩 ${lives} 点生命。打掉 ${killed} 个，推下坑 ${fell} 个。`, lostStory: (wave, killed, fell) => `倒在第 ${wave} 波。打掉 ${killed} 个，推下坑 ${fell} 个。`,
   best: (s) => `最好成绩：${s}`, bestWon: (lives) => `守住，剩 ${lives} 点生命`, bestLost: (wave) => `打到第 ${wave} 波`,
-  next: '下一关', retry: '再来一局', list: '换一关', hall: '全部游戏', paused: '暂停', resume: '继续', restart: '重新开始', soundOn: '打开声音', soundOff: '关掉声音',
+  next: '下一关', retry: '再来一局', list: '换一关', hall: '全部游戏', paused: '暂停', resume: '继续', restart: '重新开始',
   lives: '首页的生命', bytes: '字节', speed: '速度', map: '地图',
 };
 
@@ -211,7 +211,7 @@ const en: Words = {
   won: 'Homepage held', lost: 'Homepage lost',
   wonStory: (lives, killed, fell) => `Lives left: ${lives}. Popups beaten: ${killed}. Shoved into pits: ${fell}.`, lostStory: (wave, killed, fell) => `It was over in wave ${wave}. Popups beaten: ${killed}. Shoved into pits: ${fell}.`,
   best: (s) => `Best so far: ${s}`, bestWon: (lives) => `won, lives left: ${lives}`, bestLost: (wave) => `reached wave ${wave}`,
-  next: 'Next level', retry: 'Play again', list: 'Levels', hall: 'All games', paused: 'Paused', resume: 'Resume', restart: 'Restart', soundOn: 'Sound on', soundOff: 'Sound off',
+  next: 'Next level', retry: 'Play again', list: 'Levels', hall: 'All games', paused: 'Paused', resume: 'Resume', restart: 'Restart',
   lives: 'Lives of the homepage', bytes: 'Bytes', speed: 'Speed', map: 'Map',
 };
 
@@ -303,7 +303,7 @@ const fr: Words = {
   won: 'Accueil sauvé', lost: 'Accueil perdu',
   wonStory: (lives, killed, fell) => `Vies restantes : ${lives}. Pop-\u2060ups vaincus : ${killed}. Tombés dans un trou : ${fell}.`, lostStory: (wave, killed, fell) => `Fin à la vague ${wave}. Pop-\u2060ups vaincus : ${killed}. Tombés dans un trou : ${fell}.`,
   best: (s) => `Meilleur résultat : ${s}`, bestWon: (lives) => `gagné, vies restantes : ${lives}`, bestLost: (wave) => `vague ${wave} atteinte`,
-  next: 'Niveau suivant', retry: 'Rejouer', list: 'Niveaux', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', restart: 'Recommencer', soundOn: 'Activer le son', soundOff: 'Couper le son',
+  next: 'Niveau suivant', retry: 'Rejouer', list: 'Niveaux', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', restart: 'Recommencer',
   lives: 'Vies de l’accueil', bytes: 'Octets', speed: 'Vitesse', map: 'Carte',
 };
 
@@ -395,7 +395,7 @@ const de: Words = {
   won: 'Startseite gerettet', lost: 'Startseite verloren',
   wonStory: (lives, killed, fell) => `Leben übrig: ${lives}. Besiegte Pop-\u2060ups: ${killed}. In Gruben gestoßen: ${fell}.`, lostStory: (wave, killed, fell) => `Schluss in Welle ${wave}. Besiegte Pop-\u2060ups: ${killed}. In Gruben gestoßen: ${fell}.`,
   best: (s) => `Bestes Ergebnis: ${s}`, bestWon: (lives) => `gewonnen, Leben übrig: ${lives}`, bestLost: (wave) => `bis Welle ${wave}`,
-  next: 'Nächstes Level', retry: 'Noch einmal', list: 'Levels', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', restart: 'Neu starten', soundOn: 'Ton an', soundOff: 'Ton aus',
+  next: 'Nächstes Level', retry: 'Noch einmal', list: 'Levels', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', restart: 'Neu starten',
   lives: 'Leben der Startseite', bytes: 'Bytes', speed: 'Tempo', map: 'Karte',
 };
 
@@ -487,7 +487,7 @@ const pt: Words = {
   won: 'Página salva', lost: 'Página perdida',
   wonStory: (lives, killed, fell) => `Vidas restantes: ${lives}. Pop-\u2060ups derrotados: ${killed}. Empurrados para buracos: ${fell}.`, lostStory: (wave, killed, fell) => `Acabou na onda ${wave}. Pop-\u2060ups derrotados: ${killed}. Empurrados para buracos: ${fell}.`,
   best: (s) => `Melhor resultado: ${s}`, bestWon: (lives) => `venceu, vidas restantes: ${lives}`, bestLost: (wave) => `chegou à onda ${wave}`,
-  next: 'Próxima fase', retry: 'Jogar de novo', list: 'Fases', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', restart: 'Recomeçar', soundOn: 'Ligar som', soundOff: 'Desligar som',
+  next: 'Próxima fase', retry: 'Jogar de novo', list: 'Fases', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', restart: 'Recomeçar',
   lives: 'Vidas da página inicial', bytes: 'Bytes', speed: 'Velocidade', map: 'Mapa',
 };
 

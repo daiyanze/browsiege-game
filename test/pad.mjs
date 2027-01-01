@@ -64,7 +64,7 @@ await game('siege', 'switch', async (page, pad, { check, shot, hidden }) => {
   const block = s.blocks[0];
   if (block) { await pad.press('south'); await go(block.x, block.y); await pad.press('east'); for (const way of ['right', 'right', 'down']) await pad.press(way); await shot('block'); await pad.press('south'); }
   await pad.press('r2'); check('the lower right shoulder starts the wave', (await now()).phase !== 'build');
-  await pad.press('menu'); check('the menu button pauses', (await now()).mode === 'pause' && !(await hidden('#paused')));
+  await pad.press('menu'); check('the menu button pauses', (await now()).mode === 'paused' && !(await hidden('#paused')));
   await pad.press('south'); check('the lower one goes on', (await now()).mode === 'play');
 });
 await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) => {
