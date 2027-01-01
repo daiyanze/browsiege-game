@@ -26,6 +26,7 @@ import { LANG, SIGNS, T, gun as wordsOf, named, withCars } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { ON } from './mods';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -371,7 +372,7 @@ function next(step: number): void {
 }
 /** From above: whoever does not aim looks where they walk. */
 function point(): void {
-  const { x, y } = pad.right, d = Math.hypot(x, y), l = pad.left, w = Math.hypot(l.x, l.y);
+  const { x, y } = pad.right, d = hyp(x, y), l = pad.left, w = hyp(l.x, l.y);
   if (d > 0.25) points = { x: x / d, z: y / d, far: 2 + d * 11 };
   else if (w > 0.25 && !pad.down('fire') && !pad.down('zoom')) points = { x: l.x / w, z: l.y / w, far: 7 };
 }
@@ -383,14 +384,14 @@ function aimed(p: Person): [number, number] {
   if (isToss(p.hand) && !riding) return at;
   for (const o of [...sim.s.people.filter((q) => q.team !== p.team && q.hp > 0 && q.car < 0 && view.visible(q.id)), ...sim.s.cars.filter((c) => c.team !== p.team && c.hp > 0 && c.seats.some((id) => id >= 0))]) {
     const dx = o.x - p.x, dz = o.z - p.z, off = Math.abs(Math.atan2(dx * points.z - dz * points.x, dx * points.x + dz * points.z));
-    if (off < best && Math.hypot(dx, dz) < (riding ? 30 : 17)) { best = off; at = [o.x, o.z]; }
+    if (off < best && hyp(dx, dz) < (riding ? 30 : 17)) { best = off; at = [o.x, o.z]; }
   }
   return at;
 }
 /** At the wheel the view comes round behind the car, as long as nobody aims. What flies turns to where one looks. */
 function follow(dt: number): void {
   const p = me(), c = p.car >= 0 && p.seat === 0 ? sim.s.cars[p.car] : null;
-  if (!c || CAR[c.kind].air || pad.right.x || pad.right.y || pad.down('fire') || pad.down('zoom') || Math.hypot(c.vx, c.vz) < 1 || pad.left.y > 0) return;
+  if (!c || CAR[c.kind].air || pad.right.x || pad.right.y || pad.down('fire') || pad.down('zoom') || hyp(c.vx, c.vz) < 1 || pad.left.y > 0) return;
   yaw += Math.atan2(Math.sin(c.yaw - yaw), Math.cos(c.yaw - yaw)) * Math.min(1, dt * 1.8);
 }
 
@@ -452,28 +453,28 @@ function aimCar(p: Person, i: Input): void {
   if (view.look === 'eyes') {
     const { x, y, z } = view.camera, dx = Math.sin(yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(yaw) * Math.cos(pitch);
     // Not at anything between the camera and the car.
-    const skip = Math.hypot(x - c.x, z - c.z) + t.long / 2, ox = x + dx * skip, oy = y + dy * skip, oz = z + dz * skip;
+    const skip = hyp(x - c.x, z - c.z) + t.long / 2, ox = x + dx * skip, oy = y + dy * skip, oz = z + dz * skip;
     let far = ox > 0 && oz > 0 && ox < W && oz < H ? g.cast(ox, oy, oz, dx, dy, dz, 120) : 120;
     far = sim.cars.met(p.team, ox, oy, oz, dx, dy, dz, far)?.d ?? far;
     for (const o of sim.s.people) {
       if (o.team === p.team || o.hp <= 0 || o.car >= 0) continue;
       const along = (o.x - ox) * dx + (o.y + 0.6 - oy) * dy + (o.z - oz) * dz;
-      if (along > 0 && along < far && Math.hypot(ox + dx * along - o.x, oy + dy * along - o.y - 0.6, oz + dz * along - o.z) < 0.8) far = along;
+      if (along > 0 && along < far && hyp3(ox + dx * along - o.x, oy + dy * along - o.y - 0.6, oz + dz * along - o.z) < 0.8) far = along;
     }
     const [tx, ty, tz] = [ox + dx * far - from[0], oy + dy * far - from[1], oz + dz * far - from[2]];
     i.yaw = Math.atan2(tx, -tz);
-    i.pitch = Math.atan2(ty, Math.hypot(tx, tz)) - (m ? 0 : p.kick * 0.5);
+    i.pitch = Math.atan2(ty, hyp(tx, tz)) - (m ? 0 : p.kick * 0.5);
     // A pilot steers with it: just where one looks.
     if (p.seat === 0 && t.air === 'plane') { i.yaw = yaw; i.pitch = pitch + 0.12; }
   } else if (aim) {
     // From above: at whoever is near the mouse, otherwise at the ground there.
     let ty = g.ground(aim[0], aim[1]) + 0.5, [tx, tz] = aim, near = 2.2;
     for (const o of [...sim.s.people.filter((q) => q.team !== p.team && q.hp > 0 && q.car < 0 && view.visible(q.id)).map((q) => ({ x: q.x, y: q.y + 0.6, z: q.z })), ...sim.s.cars.filter((q) => q.team !== p.team && q.hp > 0).map((q) => ({ x: q.x, y: q.y + 0.8, z: q.z }))]) {
-      const d = Math.hypot(o.x - aim[0], o.z - aim[1]);
+      const d = hyp(o.x - aim[0], o.z - aim[1]);
       if (d < near) { near = d; tx = o.x; ty = o.y; tz = o.z; }
     }
     i.yaw = yaw = Math.atan2(tx - from[0], -(tz - from[2]));
-    i.pitch = Math.atan2(ty - from[1], Math.hypot(tx - from[0], tz - from[2]));
+    i.pitch = Math.atan2(ty - from[1], hyp(tx - from[0], tz - from[2]));
     // Height is out of reach for a mouse on a map, so a plane keeps one of its own and dives while it shoots.
     if (p.seat === 0 && t.air === 'plane') { const high = c.y - Math.max(0, g.ground(c.x, c.z)); i.pitch = c.ground ? (c.pace > 13 ? 0.3 : 0) : i.fire && high > 7 ? Math.max(-0.5, i.pitch) : high < 15 ? 0.35 : Math.max(-0.2, Math.min(0.2, (19 - high) * 0.05)); }
   }
@@ -499,7 +500,7 @@ function readThumbs(p: Person, i: Input): void {
   i.fire = now.has('fire');
   held = now;
 
-  const s = thumbs.pulled, far = s ? Math.min(1, Math.hypot(s.dx, s.dy) / REACH) : 0;
+  const s = thumbs.pulled, far = s ? Math.min(1, hyp(s.dx, s.dy) / REACH) : 0;
   if (s && far > 0.18) {
     const right = s.dx / REACH, ahead = -s.dy / REACH, [a, b] = eyes ? [Math.sin(yaw), Math.cos(yaw)] : [0, 1];
     i.mx = a * ahead + b * right;
@@ -515,7 +516,7 @@ function readThumbs(p: Person, i: Input): void {
     if (chosen.auto && !toss && !i.run && onTarget(p)) i.fire = i.fire || !!g.auto || sim.s.tick % 8 < 4;
   } else {
     // The right thumb points and shoots. What is thrown leaves when it lets go, as far as it was pulled.
-    const r = thumbs.aimed, pull = r ? Math.min(1, Math.hypot(r.dx, r.dy) / REACH) : 0;
+    const r = thumbs.aimed, pull = r ? Math.min(1, hyp(r.dx, r.dy) / REACH) : 0;
     let away = 7;
     if (r && pull > 0.25) {
       yaw = Math.atan2(r.dx, -r.dy);
@@ -533,7 +534,7 @@ function* inSight(p: Person): Generator<{ far: number; side: number; up: number;
   const y = sim.eye(p);
   for (const o of sim.s.people) {
     if (o.team === p.team || o.hp <= 0 || !sim.cars.bare(o)) continue;
-    const dx = o.x - p.x, dz = o.z - p.z, far = Math.hypot(dx, dz) || 1e-3, turn = Math.atan2(dx, -dz) - yaw, side = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const dx = o.x - p.x, dz = o.z - p.z, far = hyp(dx, dz) || 1e-3, turn = Math.atan2(dx, -dz) - yaw, side = Math.atan2(Math.sin(turn), Math.cos(turn));
     if (far > 45 || Math.abs(side) > 0.3) continue;
     const mid = o.y + (o.duck ? 0.45 : 0.65), low = sim.ground.clear(p.x, y, p.z, o.x, mid, o.z), at = low ? mid : o.y + (o.duck ? 0.75 : 1.05);
     if ((!low && !sim.ground.clear(p.x, y, p.z, o.x, at, o.z)) || sim.smoked(p.x, p.z, o.x, o.z, y, o.y)) continue;
@@ -552,13 +553,13 @@ function onTarget(p: Person): boolean {
 function onCar(p: Person, i: Input): boolean {
   const m = sim.cars.mount(p), c = sim.s.cars[p.car], [x, y, z] = m ? sim.cars.muzzle(c, p.seat) : [p.x, sim.eye(p), p.z], a = m ? m.yaw : i.yaw, b = m ? m.pitch : i.pitch, dx = Math.sin(a) * Math.cos(b), dy = Math.sin(b), dz = -Math.cos(a) * Math.cos(b), far = Math.min(55, sim.ground.cast(x, y, z, dx, dy, dz, 55));
   if (sim.cars.met(p.team, x, y, z, dx, dy, dz, far)) return true;
-  return sim.s.people.some((o) => { if (o.team === p.team || o.hp <= 0 || !sim.cars.bare(o)) return false; const k = (o.x - x) * dx + (o.y + 0.6 - y) * dy + (o.z - z) * dz; return k > 0 && k < far && Math.hypot(x + dx * k - o.x, (y + dy * k - o.y - 0.6) * 0.6, z + dz * k - o.z) < 0.5; });
+  return sim.s.people.some((o) => { if (o.team === p.team || o.hp <= 0 || !sim.cars.bare(o)) return false; const k = (o.x - x) * dx + (o.y + 0.6 - y) * dy + (o.z - z) * dz; return k > 0 && k < far && hyp3(x + dx * k - o.x, (y + dy * k - o.y - 0.6) * 0.6, z + dz * k - o.z) < 0.5; });
 }
 /** From above: the direction of an enemy close to where the thumb points, or that one itself. */
 function toFoe(p: Person, to: number): number {
   let best = 0.22, dir = to;
   for (const o of sim.s.people) {
-    if (o.team === p.team || o.hp <= 0 || !view.visible(o.id) || Math.hypot(o.x - p.x, o.z - p.z) > 17) continue;
+    if (o.team === p.team || o.hp <= 0 || !view.visible(o.id) || hyp(o.x - p.x, o.z - p.z) > 17) continue;
     const at = Math.atan2(o.x - p.x, -(o.z - p.z)), off = Math.abs(Math.atan2(Math.sin(at - to), Math.cos(at - to)));
     if (off < best) { best = off; dir = at; }
   }
@@ -566,7 +567,7 @@ function toFoe(p: Person, to: number): number {
 }
 /** Turns the view with the right thumb or stick, once for each picture. Close to an enemy it turns slower and is drawn along a little. */
 function turnView(dt: number): void {
-  const p = me(), stick = pad.active, { x, y } = pad.right, d = Math.hypot(x, y);
+  const p = me(), stick = pad.active, { x, y } = pad.right, d = hyp(x, y);
   // Of a finger it is the way it went, of a stick how fast to turn: small pushes turn slowly.
   const [dx, dy] = stick ? [x * d ** 0.7 * dt * 700, y * d ** 0.7 * dt * 420] : thumbs.turned();
   if (view.look !== 'eyes' || p.hp <= 0) return;
@@ -596,7 +597,7 @@ function input(): Input {
   const stick = pad.active, ahead = stick ? -pad.left.y : down('up') - down('down'), right = stick ? pad.left.x : down('right') - down('left');
   i.fire = !!down('fire');
   i.zoom = !!down('zoom');
-  if (i.fire || i.zoom || Math.hypot(ahead, right) < 0.6 || (view.look === 'eyes' && ahead < 0.3)) runs = false;
+  if (i.fire || i.zoom || hyp(ahead, right) < 0.6 || (view.look === 'eyes' && ahead < 0.3)) runs = false;
   i.run = stick ? runs : !!down('run');
   if (view.look === 'eyes') {
     i.mx = Math.sin(yaw) * ahead + Math.cos(yaw) * right;
@@ -607,7 +608,7 @@ function input(): Input {
     i.mz = -ahead;
     if (aim) {
       yaw = Math.atan2(aim[0] - p.x, -(aim[1] - p.z));
-      i.pitch = isToss(p.hand) ? throwAt(Math.hypot(aim[0] - p.x, aim[1] - p.z), !i.zoom, sim.eye(p)) : tiltTo(p, aim) - p.kick * 0.6;
+      i.pitch = isToss(p.hand) ? throwAt(hyp(aim[0] - p.x, aim[1] - p.z), !i.zoom, sim.eye(p)) : tiltTo(p, aim) - p.kick * 0.6;
     }
     // From above one runs where the keys say and not where the mouse points, unless that is about the same.
     if (i.run && (right || ahead) && !i.fire) yaw = Math.atan2(right, ahead);
@@ -632,17 +633,17 @@ function input(): Input {
  * whoever stands in that direction, otherwise level across the ground. */
 function tiltTo(p: Person, at: [number, number]): number {
   const y = sim.eye(p), dir = [Math.sin(yaw), -Math.cos(yaw)];
-  let best = 0.35, tilt = Math.atan2(sim.ground.ground(at[0], at[1]) + 0.75 - y, Math.max(2.5, Math.hypot(at[0] - p.x, at[1] - p.z)));
+  let best = 0.35, tilt = Math.atan2(sim.ground.ground(at[0], at[1]) + 0.75 - y, Math.max(2.5, hyp(at[0] - p.x, at[1] - p.z)));
   for (const o of sim.s.people) {
     if (o.team === p.team || o.hp <= 0 || !view.visible(o.id)) continue;
-    const dx = o.x - p.x, dz = o.z - p.z, far = Math.hypot(dx, dz), off = Math.abs(dx * dir[1] - dz * dir[0]) / Math.max(1, far * 0.35);
+    const dx = o.x - p.x, dz = o.z - p.z, far = hyp(dx, dz), off = Math.abs(dx * dir[1] - dz * dir[0]) / Math.max(1, far * 0.35);
     if (far > 34 || dx * dir[0] + dz * dir[1] < 0 || off > best) continue;
     best = off;
     tilt = Math.atan2(o.y + (o.duck ? 0.5 : sim.ground.clear(p.x, y, p.z, o.x, o.y + 0.6, o.z) ? 0.7 : 1.05) - y, far);
   }
   // Cars of the others are larger and may be up in the air.
   if (best === 0.35) for (const c of sim.s.cars) {
-    const dx = c.x - p.x, dz = c.z - p.z, far = Math.hypot(dx, dz);
+    const dx = c.x - p.x, dz = c.z - p.z, far = hyp(dx, dz);
     if (c.team === p.team || c.hp <= 0 || far > 34 || dx * dir[0] + dz * dir[1] < 0 || Math.abs(dx * dir[1] - dz * dir[0]) > 1.8) continue;
     tilt = Math.atan2(c.y + 0.8 - y, far);
   }
@@ -656,7 +657,7 @@ function say(big: string, small: string, secs: number): void { text('big', big);
 function hear(e: Event): void {
   const ear = me();
   const at = (what: string, x: number, z: number, loud: number, far: number, tune = 1): void => {
-    const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz);
+    const dx = x - ear.x, dz = z - ear.z, d = hyp(dx, dz);
     if (d > far) return;
     // From above, left and right are those of the map.
     const turn = view.look === 'eyes' ? yaw : 0, side = d < 0.5 ? 0 : (dx * Math.cos(turn) + dz * Math.sin(turn)) / d;
@@ -784,9 +785,9 @@ function fell(e: Event & { t: 'kill' }): void {
   const o = sim.s.people[e.id], by = e.by >= 0 ? sim.s.people[e.by] : null, p = me();
   if (e.id === ME) {
     deadT = 1.4;
-    why = !by ? (e.gun === 'fall' ? T.fell : e.gun === 'rubble' ? T.buried : T.tooLong) : by === o ? T.own : T.by(name(by), wordsOf(e.gun as Arm)[0], Math.round(Math.hypot(by.x - o.x, by.z - o.z)));
+    why = !by ? (e.gun === 'fall' ? T.fell : e.gun === 'rubble' ? T.buried : T.tooLong) : by === o ? T.own : T.by(name(by), wordsOf(e.gun as Arm)[0], Math.round(hyp(by.x - o.x, by.z - o.z)));
   }
-  if (e.id !== ME && e.by !== ME && Math.hypot(o.x - p.x, o.z - p.z) > 26 && (o.squad !== p.squad || o.team !== p.team)) return;
+  if (e.id !== ME && e.by !== ME && hyp(o.x - p.x, o.z - p.z) > 26 && (o.squad !== p.squad || o.team !== p.team)) return;
   const li = document.createElement('li'), who = (q: Person): HTMLElement => { const s = document.createElement('span'); s.textContent = name(q); s.className = TEAM[hue(q.team)]; return s; };
   if (by && by !== o) li.append(who(by));
   if (e.gun !== 'alien') li.append(icon(e.gun));
@@ -829,7 +830,7 @@ function hud(dt: number): void {
   view.night = night && up;
   $('night').hidden = !view.night;
   // In the middle of a cloud one sees little more than grey.
-  const mist = view.night || !eyes || !up ? 0 : Math.max(0, ...s.clouds.map((c) => (sim.wide(c) - Math.hypot(c.x - p.x, c.z - p.z) - Math.max(0, p.y - c.y - 1) * 2) * 1.6));
+  const mist = view.night || !eyes || !up ? 0 : Math.max(0, ...s.clouds.map((c) => (sim.wide(c) - hyp(c.x - p.x, c.z - p.z) - Math.max(0, p.y - c.y - 1) * 2) * 1.6));
   $('mist').style.opacity = String(Math.min(0.93, mist));
   $('scope').hidden = !(eyes && (p.glass || (p.zoom && GUNS[p.hand].blind)) && up && !sim.cars.mount(p));
 
@@ -882,7 +883,7 @@ function hauls(p: Person): string {
   const c = p.car >= 0 ? sim.s.cars[p.car] : null, to = sim.cars.station(us());
   if (!c) return to && sim.cars.gap(to, p.x, p.z) < HAUL.r ? T.store(Math.round(to.load), HAUL.most) : '';
   if (c.kind === 'truck' && c.seats[0] < 0) return T.truckWho;
-  if (p.seat || Math.hypot(c.vx, c.vz) > 5) return '';
+  if (p.seat || hyp(c.vx, c.vz) > 5) return '';
   if (c.kind === 'base') return sim.cars.site(c) < 0 ? T.baseHow : T.baseWho;
   if (c.kind !== 'truck') return '';
   if (c.load < 1) return inside(HOME[us()], c.x, c.z) ? T.truckWho : T.truckFill;
@@ -931,9 +932,9 @@ let motorT = 0;
 function motors(p: Person, dt: number): void {
   if ((motorT -= dt) > 0) return;
   motorT = 0.13;
-  const near = sim.s.cars.filter((c) => c.hp > 0 && c.seats[0] >= 0).map((c) => ({ c, d: c.id === p.car ? 0 : Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) })).filter((o) => o.d < 40).sort((a, b) => a.d - b.d).slice(0, 3);
+  const near = sim.s.cars.filter((c) => c.hp > 0 && c.seats[0] >= 0).map((c) => ({ c, d: c.id === p.car ? 0 : hyp3(c.x - p.x, c.y - p.y, c.z - p.z) })).filter((o) => o.d < 40).sort((a, b) => a.d - b.d).slice(0, 3);
   for (const { c, d } of near) {
-    const fast = Math.hypot(c.vx, c.vz) / CAR[c.kind].top, at = Math.atan2(c.x - p.x, -(c.z - p.z)) - yaw;
+    const fast = hyp(c.vx, c.vz) / CAR[c.kind].top, at = Math.atan2(c.x - p.x, -(c.z - p.z)) - yaw;
     sound.play(c.kind, (d ? 0.7 : 0.4) * (1 - d / 40) ** 1.8, d > 2 ? Math.sin(at) * 0.8 : 0, false, 0.8 + fast * 0.8);
   }
 }
@@ -957,7 +958,7 @@ function carHud(p: Person): void {
   }
   ($('car-hp') as HTMLElement).style.width = `${full * 100}%`;
   ($('car-hp') as HTMLElement).style.background = full < 0.3 ? '#ff9a3d' : '#5dff8f';
-  text('car-speed', t.air ? T.flight(Math.round(Math.hypot(c.vx, c.vy, c.vz) * 6), Math.max(0, Math.round(c.y - sim.ground.ground(c.x, c.z)))) : T.speed(Math.round(Math.abs(c.pace) * 6)));
+  text('car-speed', t.air ? T.flight(Math.round(hyp3(c.vx, c.vy, c.vz) * 6), Math.max(0, Math.round(c.y - sim.ground.ground(c.x, c.z)))) : T.speed(Math.round(Math.abs(c.pace) * 6)));
 }
 function belt(p: Person): void {
   const m = sim.cars.mount(p);
@@ -1022,7 +1023,7 @@ function spy(): void {
   const { people } = sim.s, size = sim.size;
   for (let n = 0; n < 6; n++) {
     const o = people[them() * size + (turn++ % size)];
-    if (o.hp > 0 && people.some((q) => q.team !== o.team && q.hp > 0 && Math.hypot(o.x - q.x, o.z - q.z) < SIGHT.eyes && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && sim.ground.clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z) && !sim.smoked(q.x, q.z, o.x, o.z, q.y, o.y))) spotted.set(o.id, 0.8);
+    if (o.hp > 0 && people.some((q) => q.team !== o.team && q.hp > 0 && hyp(o.x - q.x, o.z - q.z) < SIGHT.eyes && Math.cos(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw) > 0.5 && sim.ground.clear(q.x, sim.eye(q), q.z, o.x, o.y + 1, o.z) && !sim.smoked(q.x, q.z, o.x, o.z, q.y, o.y))) spotted.set(o.id, 0.8);
   }
 }
 function radar(el: HTMLCanvasElement): void {

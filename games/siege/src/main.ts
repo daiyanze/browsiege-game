@@ -12,6 +12,7 @@ import { Bot, STYLES } from './bots';
 import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
 import { Board, HEAD, RANK, type Ghost } from './draw';
 import { HZ, Sim, cells, type Block, type Ev, type Order, type Pet } from './sim';
+import { newMusic } from './music';
 import { newSound } from './sound';
 import { T } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -19,9 +20,10 @@ import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Input, type Opts } from './online';
 import { ModRules } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-const sound = newSound();
+const sound = newSound(), music = newMusic(sound);
 const board$ = $<HTMLCanvasElement>('board');
 let board: Board;
 let level = 0;
@@ -132,7 +134,7 @@ function shift(x: number, y: number): void {
   if (drag.what === 'tap' && drag.moved) { board.scroll(drag.y - y); looked = true; }
   drag.x = x;
   drag.y = y;
-  if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) > 9) {
+  if (!drag.moved && hyp(x - drag.sx, y - drag.sy) > 9) {
     drag.moved = true;
     if (drag.thing && sim.locked) { deny(T.locked); drag = null; }
   }
@@ -554,6 +556,7 @@ function tick(dt: number): void {
     flyers: mode === 'play' && build && (sim.map.waves[sim.s.wave] ?? []).some((w) => w[0] === 'note'),
   });
   if (mode === 'play') hud();
+  music.scene(mode === 'title' || mode === 'done' || endIn > 0 ? null : build ? 'build' : 'wave', mode === 'pause');
   framed();
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); }, HZ);
@@ -700,7 +703,7 @@ img.onload = () => {
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__siege = {
     get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get cell() { return cell; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
-    byHand() { loop.stop(); }, party, shelf, mod, get live() { return live; }, order, tick, pick(id: number) { picked = id; },
+    byHand() { loop.stop(); }, music, party, shelf, mod, get live() { return live; }, order, tick, pick(id: number) { picked = id; },
   };
   loop.start();
 };

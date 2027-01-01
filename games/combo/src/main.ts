@@ -24,6 +24,7 @@ import { online, type Opts } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage');
@@ -113,12 +114,12 @@ function read(): Input {
   const pull = thumbs.pulled;
   if (pull) {
     const { dx, dy } = pull;
-    const d = Math.hypot(dx, dy);
+    const d = hyp(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); i.mx = (dx / d) * v; i.my = (dy / d) * v; }
   }
   if (pad.active && !i.mx && !i.my) {
     const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
-    const d = Math.max(1, Math.hypot(x, y));
+    const d = Math.max(1, hyp(x, y));
     i.mx = x / d; i.my = y / d;
   }
   i.cast = cast;

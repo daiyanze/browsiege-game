@@ -3,6 +3,7 @@
 import { Rng, clamp, foresee, newBall, stepBall, toss, type Ball } from '../../../shared/engine';
 import { BALL, BOX, D, FORMATIONS, GH, GW, HZ, L, MINDS, PLAY, RING, SHIRTS, SIX, SKILLS, SOLIDS, SPOT, TEAMS, type AnimalId, type Role, type Skill } from './data';
 import { act, guard, placeFor, steer } from './brain';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export interface Input { x: number; y: number; sprint: boolean; pass: boolean; through: boolean; lob: boolean; shoot: boolean; swap: boolean; /** How the team is to play from now on: a number of `MINDS`, or -1 for as before. */ mind: number }
 export const idle = (): Input => ({ x: 0, y: 0, sprint: false, pass: false, through: false, lob: false, shoot: false, swap: false, mind: -1 });
@@ -48,7 +49,7 @@ export interface State {
   offside: number[]; hands: boolean; set: SetPiece | null; scored: { id: number; own: boolean; team: 0 | 1 }[]; people: Hand[]; tally: [Tally, Tally]; first: 0 | 1;
 }
 export const REACH = 1.55;
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => hyp(a.x - b.x, a.y - b.y);
 const tally = (): Tally => ({ shots: 0, target: 0, passes: 0, done: 0, fouls: 0, corners: 0, offsides: 0, ball: 0, saves: 0 });
 
 export interface Setup {
@@ -221,7 +222,7 @@ export class Sim {
     const fast = i.sprint;
     if (o === me && me.role === 'gk' && s.hands) { me.go = 0; if (i.x || i.y) me.face = Math.atan2(i.y, i.x); return; }
     if (i.x || i.y) {
-      const n = Math.hypot(i.x, i.y);
+      const n = hyp(i.x, i.y);
       me.tx = me.x + (i.x / n) * 9;
       me.ty = me.y + (i.y / n) * 9;
       me.go = (fast ? 1 : 0.72) * Math.min(1, n);
@@ -295,7 +296,7 @@ export class Sim {
     } else {
       const dx = p.tx - p.x;
       const dy = p.ty - p.y;
-      const d = Math.hypot(dx, dy);
+      const d = hyp(dx, dy);
       const has = this.s.ball.held === p.id;
       let v = this.top(p) * p.go * (has ? 0.9 : 1);
       if (d < 2.5) v *= d / 2.5;
@@ -303,11 +304,11 @@ export class Sim {
       const most = (has ? 36 : 44) * dt;
       const ax = wx - p.vx;
       const ay = wy - p.vy;
-      const a = Math.hypot(ax, ay);
+      const a = hyp(ax, ay);
       const f = a > most ? most / a : 1;
       p.vx += ax * f;
       p.vy += ay * f;
-      const real = Math.hypot(p.vx, p.vy);
+      const real = hyp(p.vx, p.vy);
       if (real > 1.2) p.face = turn(p.face, Math.atan2(p.vy, p.vx), 0.24);
       else if (!has && this.s.phase !== 'goal') p.face = turn(p.face, Math.atan2(this.s.ball.y - p.y, this.s.ball.x - p.x), 0.12);
       p.breath = clamp(p.breath + (real > 10 ? -0.00016 : real > 5 ? 0.00001 : 0.00009), 0.15, 1);
@@ -326,7 +327,7 @@ export class Sim {
         if (b.off || b.move === 'slide') continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
-        const d = Math.hypot(dx, dy);
+        const d = hyp(dx, dy);
         if (d >= 1.5 || d < 1e-4) continue;
         const f = ((1.5 - d) / d) * 0.25;
         a.x -= dx * f; a.y -= dy * f; b.x += dx * f; b.y += dy * f;
@@ -341,7 +342,7 @@ export class Sim {
     const b = s.ball;
     if (s.hands) { b.x = o.x + Math.cos(o.face) * 0.6; b.y = o.y + Math.sin(o.face) * 0.6; b.z = 1.7 + o.z; b.vx = b.vy = b.vz = 0; return; }
     if (s.set) return;
-    const v = Math.hypot(o.vx, o.vy);
+    const v = hyp(o.vx, o.vy);
     // It is pushed ahead with every stride, further when running fast.
     const ahead = 1.05 + (v > 10 ? 0.75 : 0.25) * (0.5 + 0.5 * Math.sin(s.t * 0.32)) * Math.min(1, v / 6);
     const x = o.x + Math.cos(o.face) * ahead;
@@ -382,12 +383,12 @@ export class Sim {
     this.path = [];
     this.pathAt = -99;
     this.foresee();
-    this.events.push({ e: 'kick', id: p.id, force: Math.hypot(v.vx, v.vy, v.vz) });
+    this.events.push({ e: 'kick', id: p.id, force: hyp3(v.vx, v.vy, v.vz) });
   }
   /** A ball along the ground to a place. */
   roll(p: Player, x: number, y: number, to: number, hard = 0): void {
     const b = this.s.ball;
-    const d = Math.hypot(x - b.x, y - b.y);
+    const d = hyp(x - b.x, y - b.y);
     const v = clamp(Math.sqrt(100 + 2 * BALL.roll * d * 1.25) + hard + d * 0.18, 17, 40);
     const a = Math.atan2(y - b.y, x - b.x) + this.err() * 0.1 * (1.15 - this.skill(p).pass) * (this.foe(p).d < 2.5 ? 1.5 : 1);
     this.kick(p, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 0 }, 'pass', to);
@@ -395,7 +396,7 @@ export class Sim {
   /** A ball through the air to a place, to arrive at height `z`. */
   loft(p: Player, x: number, y: number, to: number, z = 1.2, secs = 0, spin = 0): void {
     const b = this.s.ball;
-    const d = Math.hypot(x - b.x, y - b.y);
+    const d = hyp(x - b.x, y - b.y);
     const e = d * 0.075 * (1.2 - this.skill(p).pass);
     this.kick(p, toss(b, { x: x + this.err() * e, y: y + this.err() * e, z }, secs || 0.62 + d / 44, BALL, spin), 'pass', to, spin);
   }
@@ -403,7 +404,7 @@ export class Sim {
   shoot(p: Player, y: number, z: number, power: number, spin = 0, calm = 1): void {
     const b = this.s.ball;
     const gx = this.goalX(p.team);
-    const d = Math.hypot(gx - b.x, y - b.y);
+    const d = hyp(gx - b.x, y - b.y);
     const head = b.z > 1.9;
     const v = head ? 25 : PLAY.shot + PLAY.power * power + this.skill(p).shot * 5;
     const near = this.foe(p).d;
@@ -495,7 +496,7 @@ export class Sim {
     p.tackle = 26;
     // Reaching round somebody's back is harder, and is how fouls happen.
     const behind = Math.cos(Math.atan2(o.y - p.y, o.x - p.x) - o.face) > 0.45;
-    const win = PLAY.tackle + (this.skill(p).duel - this.skill(o).duel) * 0.5 - (behind ? 0.2 : 0) + (Math.hypot(o.vx, o.vy) > 10 ? 0.08 : 0) - (o.had < 14 ? 0.12 : 0);
+    const win = PLAY.tackle + (this.skill(p).duel - this.skill(o).duel) * 0.5 - (behind ? 0.2 : 0) + (hyp(o.vx, o.vy) > 10 ? 0.08 : 0) - (o.had < 14 ? 0.12 : 0);
     if (this.rnd() < win * keen) {
       this.events.push({ e: 'tackle', id: p.id });
       o.wait = 34;
@@ -524,7 +525,7 @@ export class Sim {
     p.since = 0;
     p.face = a;
     p.tried = -1;
-    const v = Math.max(15, Math.hypot(p.vx, p.vy) + 4);
+    const v = Math.max(15, hyp(p.vx, p.vy) + 4);
     p.vx = Math.cos(a) * v;
     p.vy = Math.sin(a) * v;
     p.breath = Math.max(0.15, p.breath - 0.01);
@@ -597,7 +598,7 @@ export class Sim {
     if (!first) return;
     const p = first;
     const by = s.players[s.last];
-    const v = Math.hypot(b.vx - p.vx, b.vy - p.vy, b.vz);
+    const v = hyp3(b.vx - p.vx, b.vy - p.vy, b.vz);
     const mate = by && by.team === p.team;
     if (s.offside.includes(p.id) && mate) { this.offside(p); return; }
     if (b.z > 1.9) { p.vz = 7; p.z = 0.01; }
@@ -637,7 +638,7 @@ export class Sim {
     const dx = Math.abs(b.x - p.x);
     if (dx > 1.5 || Math.abs(b.y - bodyY) > reach + (dive ? 0.35 : 0) || b.z > 3.5 + p.z * 0.7) return false;
     if (by?.team === p.team && s.aimed === 'pass' && by !== p) return false;
-    const v = Math.hypot(b.vx, b.vy, b.vz);
+    const v = hyp3(b.vx, b.vy, b.vz);
     p.tried = s.kicks;
     const stretch = Math.abs(b.y - bodyY) / (reach + 0.35);
     if (this.rnd() < clamp((v - 26) / 60 + stretch * 0.2 - this.level(p) * 0.12, 0.02, 0.5) && v > 22) return false;
@@ -730,7 +731,7 @@ export class Sim {
     s.aimed = '';
     s.to = -1;
     const out = this.side(team).filter((p) => p.role !== 'gk');
-    const nearest = [...out].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    const nearest = [...out].sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y));
     const best = (f: (p: Player) => number) => [...out].sort((a, b) => f(b) - f(a))[0];
     const taker = kind === 'goalkick' ? this.keeper(team) : kind === 'penalty' ? best((p) => this.skill(p).shot) : kind === 'corner' ? best((p) => this.skill(p).pass - (p.role === 'fw' ? 0.2 : 0)) : kind === 'kickoff' ? best((p) => this.slots(team)[p.slot].u - Math.abs(this.slots(team)[p.slot].v) * 0.3) : kind === 'free' && this.up(team, x) > L - 34 ? best((p) => this.skill(p).shot + this.skill(p).pass) : nearest[0];
     s.set = { kind, team, x, y, taker: taker.id, since: now ? 44 : 0, ready: false };
@@ -782,7 +783,7 @@ export class Sim {
     const room = q.kind === 'throw' ? 4 : RING;
     for (const p of s.players) {
       if (p.off || p.team === q.team || p.role === 'gk') continue;
-      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      const d = hyp(p.x - q.x, p.y - q.y);
       if (d < room) { const a = d > 0.1 ? Math.atan2(p.y - q.y, p.x - q.x) : goal; p.x = clamp(q.x + Math.cos(a) * room, 0, L); p.y = clamp(q.y + Math.sin(a) * room, 0, D); p.vx = p.vy = 0; }
     }
   }

@@ -2,8 +2,9 @@
 import * as D from './data';
 import { HZ, MINDS, WISH, type Point, type Team } from './data';
 import { idle, isHero, isMob, isStone, isWild, path, type Input, type Player, type Sim, type Unit } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => hyp(a.x - b.x, a.y - b.y);
 const at = (p: Point) => ({ x: p[0], y: p[1] });
 /** Where each kind goes to begin with. */
 const FIRST: Record<D.Role, number> = { front: 0, fight: 0, mage: 1, shoot: 2, help: 2 };
@@ -12,7 +13,7 @@ const strength = (u: Unit) => (0.35 + 0.65 * (u.hp / u.max)) * (1 + u.hero!.leve
 /** How far along a lane somebody is, 0 at the own end, and how far away from it. */
 function along(lane: number, team: number, u: { x: number; y: number }): [share: number, off: number] {
   const l = D.LANES[lane]; let best = 0, least = Infinity;
-  l.forEach(([x, y], i) => { const d = Math.hypot(x - u.x, y - u.y); if (d < least) { least = d; best = i; } });
+  l.forEach(([x, y], i) => { const d = hyp(x - u.x, y - u.y); if (d < least) { least = d; best = i; } });
   const share = best / (l.length - 1);
   return [team ? 1 - share : share, least];
 }
@@ -29,13 +30,13 @@ export function think(sim: Sim, u: Unit, dt: number): Input {
   // Between two thoughts it goes on walking to where it wanted.
   const i = m.input;
   if (m.goal && !u.dead) {
-    const far = Math.hypot(m.goal[0] - u.x, m.goal[1] - u.y);
+    const far = hyp(m.goal[0] - u.x, m.goal[1] - u.y);
     if (far < 14) i.mx = i.my = 0;
-    else { const [x, y] = path(u, ...m.goal), d = Math.hypot(x - u.x, y - u.y) || 1; i.mx = (x - u.x) / d; i.my = (y - u.y) / d; }
+    else { const [x, y] = path(u, ...m.goal), d = hyp(x - u.x, y - u.y) || 1; i.mx = (x - u.x) / d; i.my = (y - u.y) / d; }
     // Around what is about to hit.
     if (level && !p.pull) for (const z of s.zones) {
-      if (z.team === u.team || z.k === 'mail' || Math.hypot(z.x - u.x, z.y - u.y) > z.r + 20 || z.k === 'swarm' || z.k === 'load' || z.k === 'spa' || z.k === 'beam' || (z.id * 7 + u.id) % 10 > w.wise * 8) continue;
-      const d = Math.hypot(u.x - z.x, u.y - z.y) || 1; i.mx = (u.x - z.x) / d; i.my = (u.y - z.y) / d; break;
+      if (z.team === u.team || z.k === 'mail' || hyp(z.x - u.x, z.y - u.y) > z.r + 20 || z.k === 'swarm' || z.k === 'load' || z.k === 'spa' || z.k === 'beam' || (z.id * 7 + u.id) % 10 > w.wise * 8) continue;
+      const d = hyp(u.x - z.x, u.y - z.y) || 1; i.mx = (u.x - z.x) / d; i.my = (u.y - z.y) / d; break;
     }
   } else i.mx = i.my = 0;
   return i;
@@ -62,7 +63,7 @@ function plan(sim: Sim, u: Unit, p: Player, w: (typeof MINDS)[number]): Input {
   const stones = s.units.filter((q) => isStone(q) && q.team === foe && s.reboot[foe] <= 0 && !(q.kind === 'core' && s.open[foe]));
   const cover = (q: Unit) => s.units.filter((o) => isMob(o) && o.team === team && dist(o, q) < q.range - 20).length;
   /** The building that would shoot at a place. */
-  const danger = (x: number, y: number, more = 40) => stones.find((q) => Math.hypot(q.x - x, q.y - y) < q.range + more);
+  const danger = (x: number, y: number, more = 40) => stones.find((q) => hyp(q.x - x, q.y - y) < q.range + more);
   const mine = near.reduce((a, h) => a + strength(h) * (dist(h, u) < 520 ? 1 : 0.6), 0), ours = strength(u) + friends.reduce((a, h) => a + strength(h) * 0.9, 0);
   const guard = s.units.find((q) => q.kind === 'tower' && q.team === team && dist(q, u) < q.range) ? 0.8 : 0;
   // What the player calls is heard by those on the player's side.
@@ -80,7 +81,7 @@ function plan(sim: Sim, u: Unit, p: Player, w: (typeof MINDS)[number]): Input {
     const chased = near.filter((h) => dist(h, u) < 460);
     if (!near.length && !tower && m.plan === 'home') { if (!sim.atHome(u)) { m.goal = null; i.home = true; return i; } m.goal = hp < 0.95 ? home : null; return i; }
     if (chased.length) {
-      const h = chased[0], [x, y] = path(u, ...home), d = Math.hypot(x - u.x, y - u.y) || 1;
+      const h = chased[0], [x, y] = path(u, ...home), d = hyp(x - u.x, y - u.y) || 1;
       skills(sim, u, w, i, chased, mates, [(x - u.x) / d, (y - u.y) / d], true);
       if (dist(h, u) < u.range && u.range > 200 && rng.next() < 0.35) aimAt(i, u, h);
     }
@@ -169,7 +170,7 @@ function plan(sim: Sim, u: Unit, p: Player, w: (typeof MINDS)[number]): Input {
 }
 function aimAt(i: Input, u: Unit, o: Unit): void { i.hit = true; if (i.cast < 0) { const d = dist(o, u) || 1; i.ax = (o.x - u.x) / d; i.ay = (o.y - u.y) / d; } }
 function point(i: Input, u: Unit, slot: number, o: { x: number; y: number }, range: number, aim: D.Aim): void {
-  const x = o.x - u.x, y = o.y - u.y, d = Math.hypot(x, y) || 1, q = aim === 'spot' ? Math.min(1, d / range) : 1;
+  const x = o.x - u.x, y = o.y - u.y, d = hyp(x, y) || 1, q = aim === 'spot' ? Math.min(1, d / range) : 1;
   i.cast = slot; i.ax = (x / d) * q; i.ay = (y / d) * q;
 }
 

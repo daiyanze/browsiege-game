@@ -6,6 +6,7 @@ import { BURSTS, CAR, CarKind, DT, GUNS, HAUL, HZ, RULES, Skill, dents } from '.
 import type { Car } from './cars';
 import { Input, Person, Sim, idle } from './sim';
 import { FLOOR, HOME, inside } from './world';
+import { hyp } from '../../../shared/content/hyp';
 
 const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (x: number, z: number, x2: number, z2: number): number => Math.atan2(x2 - x, -(z2 - z));
@@ -23,12 +24,12 @@ export class Drivers {
     let best: Car | null = null, most = 1.5;
     if (far < 30) return null;
     for (const c of this.sim.s.cars) {
-      if (c.hp <= 0 || c.team !== p.team || Math.hypot(c.x - p.x, c.z - p.z) > 34 || !inside(HOME[p.team], p.x, p.z)) continue;
+      if (c.hp <= 0 || c.team !== p.team || hyp(c.x - p.x, c.z - p.z) > 34 || !inside(HOME[p.team], p.x, p.z)) continue;
       const free = c.seats.filter((q) => q < 0).length - taken(c.id), driver = c.seats[0] >= 0;
-      if (free <= 0 || (driver && Math.hypot(c.vx, c.vz) > 2)) continue;
+      if (free <= 0 || (driver && hyp(c.vx, c.vz) > 2)) continue;
       const guns = c.seats.findIndex((q, n) => q < 0 && n > 0 && !!c.mounts[n]);
       // The second in a plane has little to do, and nobody needs four on a flight.
-      const like = LIKES[c.kind] - Math.hypot(c.x - p.x, c.z - p.z) * 0.06 + this.rng.next() * 1.4 - (driver || taken(c.id) ? (guns > 0 && c.kind !== 'plane' ? 0.8 : 1.8) : 0);
+      const like = LIKES[c.kind] - hyp(c.x - p.x, c.z - p.z) * 0.06 + this.rng.next() * 1.4 - (driver || taken(c.id) ? (guns > 0 && c.kind !== 'plane' ? 0.8 : 1.8) : 0);
       if (like > most) { most = like; best = c; }
     }
     return best;
@@ -36,12 +37,12 @@ export class Drivers {
 
   /** What somebody does who sits in one. */
   ride(p: Person, m: Mind, q: Squad, k: Skill): Input {
-    const { sim } = this, { s } = sim, c = s.cars[p.car], t = CAR[c.kind], i = idle(m.yaw), f = sim.ground.flags[q.at], d = Math.hypot(f.x - p.x, f.z - p.z);
+    const { sim } = this, { s } = sim, c = s.cars[p.car], t = CAR[c.kind], i = idle(m.yaw), f = sim.ground.flags[q.at], d = hyp(f.x - p.x, f.z - p.z);
     const mount = c.mounts[p.seat];
     i.pitch = 0;
     if (c.kind === 'base' || c.kind === 'truck') { this.haul(p, m, c, i); return i; }
     if (mount) this.aim(p, m, c, i, k); else if (m.foe >= 0 && s.people[m.foe].hp > 0) {
-      const o = s.people[m.foe], far = Math.hypot(o.x - p.x, o.z - p.z);
+      const o = s.people[m.foe], far = hyp(o.x - p.x, o.z - p.z);
       m.seen += DT;
       i.yaw = m.yaw = turn(m.yaw + Math.max(-k.turn * DT, Math.min(k.turn * DT, turn(toward(p.x, p.z, o.x, o.z) + m.ex - m.yaw) * 0.25)));
       i.pitch = Math.atan2(o.y + 0.6 - sim.eye(p), far) + m.ey;
@@ -51,7 +52,7 @@ export class Drivers {
       // Nobody at the wheel for a while: takes it. Close to the point those without a gun get out.
       if (c.seats[0] < 0 && (m.wait += DT) > 1) { m.wait = 0; i.slot = 1; return i; }
       if (c.seats[0] >= 0) m.wait = 0;
-      if (t.air === 'heli' ? d < 6 && !mount : (!mount || c.kind === 'jeep') && d < RULES.reach + 1.5 && Math.hypot(c.vx, c.vz) < 6 && c.kind !== 'plane') i.enter = true;
+      if (t.air === 'heli' ? d < 6 && !mount : (!mount || c.kind === 'jeep') && d < RULES.reach + 1.5 && hyp(c.vx, c.vz) < 6 && c.kind !== 'plane') i.enter = true;
       return i;
     }
     if (t.air === 'heli') this.hover(m, c, i, f); else if (t.air === 'plane') this.fly(m, c, i, f); else this.drive(p, m, c, i, q, f, d);
@@ -62,7 +63,7 @@ export class Drivers {
     const { s } = this.sim, heavy = c.kind === 'tank' || c.kind === 'apc';
     // Waits a moment at home for those who are coming.
     if (m.wait > 0) { m.wait -= DT; i.mx = i.mz = 0; return; }
-    if (!heavy && d < RULES.reach + 1) { if (Math.hypot(c.vx, c.vz) < 5) i.enter = true; return; }
+    if (!heavy && d < RULES.reach + 1) { if (hyp(c.vx, c.vz) < 5) i.enter = true; return; }
     if (heavy && d < RULES.reach - 1) return;
     // A tank that has something in front of its barrel stays where it is.
     if (heavy && m.prey && s.tick % 240 < 150) return;
@@ -71,7 +72,7 @@ export class Drivers {
   /** Along the way to a place, and back and forth when something is in it. */
   private head(p: Person, m: Mind, c: Car, i: Input, f: { x: number; z: number }, d: number): void {
     const { ground, s } = this.sim, t = CAR[c.kind], heavy = t.top < 9;
-    if ((s.tick + p.id) % 30 === 0) { m.stuck = Math.hypot(c.x - m.px, c.z - m.pz) < 0.5 ? m.stuck + 1 : 0; m.px = c.x; m.pz = c.z; }
+    if ((s.tick + p.id) % 30 === 0) { m.stuck = hyp(c.x - m.px, c.z - m.pz) < 0.5 ? m.stuck + 1 : 0; m.px = c.x; m.pz = c.z; }
     if (m.stuck > 2) { const back = m.stuck % 5 < 3; i.drive = { go: back ? -1 : 1, turn: (m.stuck + p.id) % 2 ? 1 : -1 }; if (m.stuck > 16) i.enter = true; return; }
     const way = ground.drive.way(f.x, f.z), at = ground.drive.next(way, c.x, c.z, 11) ?? (d < 14 ? [f.x, f.z] : null);
     if (!at) { m.stuck = 3; return; }
@@ -81,7 +82,7 @@ export class Drivers {
 
   /** The base to the nearest point of their own, where it becomes a station, and a truck between home and there. */
   private haul(p: Person, m: Mind, c: Car, i: Input): void {
-    const { sim } = this, { s, ground: { flags } } = sim, still = Math.hypot(c.vx, c.vz) < 0.6;
+    const { sim } = this, { s, ground: { flags } } = sim, still = hyp(c.vx, c.vz) < 0.6;
     i.yaw = m.yaw = turn(m.yaw + turn(c.yaw - m.yaw) * 0.05);
     i.mx = i.mz = 0;
     if (m.duty !== c.id) { if (still) i.enter = true; return; }
@@ -93,7 +94,7 @@ export class Drivers {
     let to: { x: number; z: number } | null = null, near = 0;
     if (c.kind === 'base') {
       let least = Infinity;
-      flags.forEach((f, n) => { const d = Math.hypot(f.x - c.x, f.z - c.z) + s.posts[n].here[1 - c.team] * 12; if (s.posts[n].team === c.team && d < least) { least = d; to = f; } });
+      flags.forEach((f, n) => { const d = hyp(f.x - c.x, f.z - c.z) + s.posts[n].here[1 - c.team] * 12; if (s.posts[n].team === c.team && d < least) { least = d; to = f; } });
       near = m.stuck > 4 ? HAUL.reach - 0.5 : HAUL.reach - 3.5;
     } else {
       const at = sim.cars.station(c.team), full = c.load >= (inside(HOME[c.team], c.x, c.z) ? HAUL.load : 1);
@@ -102,7 +103,7 @@ export class Drivers {
       if (full && at.load + 20 > HAUL.most) return;
     }
     if (!to) return;
-    const d = Math.hypot(to.x - c.x, to.z - c.z);
+    const d = hyp(to.x - c.x, to.z - c.z);
     if (d < near) { if (still) i.use = s.tick % HZ > 0 || c.work > 0; m.stuck = 0; i.drive = { go: 0, turn: 0 }; return; }
     this.head(p, m, c, i, to, d);
   }
@@ -111,13 +112,13 @@ export class Drivers {
     const { s, ground } = this.sim;
     if (m.wait > 0) { m.wait -= DT; i.up = 0; return; }
     // Around the point in a wide circle, high enough for every house, a little lower while it shoots.
-    const a = Math.atan2(c.z - f.z, c.x - f.x) + 0.35, r = m.prey ? 17 : 12, tx = f.x + Math.cos(a) * r, tz = f.z + Math.sin(a) * r, d = Math.hypot(tx - c.x, tz - c.z), low = Math.max(ground.ground(c.x, c.z), 0) + FLOOR * 5 + 5;
+    const a = Math.atan2(c.z - f.z, c.x - f.x) + 0.35, r = m.prey ? 17 : 12, tx = f.x + Math.cos(a) * r, tz = f.z + Math.sin(a) * r, d = hyp(tx - c.x, tz - c.z), low = Math.max(ground.ground(c.x, c.z), 0) + FLOOR * 5 + 5;
     i.up = Math.max(-1, Math.min(1, (low - c.y) * 0.5 - c.vy * 0.15));
     if (c.y < low - 6) { i.mx = i.mz = 0; i.yaw = m.yaw = c.yaw; return; }
     const pace = Math.min(1, d / 9) * (m.prey ? 0.35 : 0.8);
     i.mx = ((tx - c.x) / (d || 1)) * pace;
     i.mz = ((tz - c.z) / (d || 1)) * pace;
-    if (!m.prey) i.yaw = m.yaw = turn(m.yaw + turn(toward(c.x, c.z, Math.hypot(f.x - c.x, f.z - c.z) > 20 ? tx : f.x, Math.hypot(f.x - c.x, f.z - c.z) > 20 ? tz : f.z) - m.yaw) * 0.05);
+    if (!m.prey) i.yaw = m.yaw = turn(m.yaw + turn(toward(c.x, c.z, hyp(f.x - c.x, f.z - c.z) > 20 ? tx : f.x, hyp(f.x - c.x, f.z - c.z) > 20 ? tz : f.z) - m.yaw) * 0.05);
   }
 
   /** Up from the runway, then again and again down towards something and up again. */
@@ -126,7 +127,7 @@ export class Drivers {
     i.fire = false;
     if (c.ground) { i.yaw = c.team ? Math.PI : 0; i.pitch = c.pace > 13 ? 0.35 : 0; m.run = 0; return; }
     const { s, ground } = this.sim, prey = m.prey, goal = prey ? { x: prey.x + prey.vx, y: prey.y + 0.6, z: prey.z + prey.vz } : { x: f.x, y: ground.ground(f.x, f.z), z: f.z };
-    const d = Math.hypot(goal.x - c.x, goal.z - c.z), off = turn(toward(c.x, c.z, goal.x, goal.z) - c.yaw), low = Math.max(0, ground.ground(c.x, c.z)) + FLOOR * 5 + 3;
+    const d = hyp(goal.x - c.x, goal.z - c.z), off = turn(toward(c.x, c.z, goal.x, goal.z) - c.yaw), low = Math.max(0, ground.ground(c.x, c.z)) + FLOOR * 5 + 3;
     // `run` above 0 is a dive, below it is on its way out.
     if (m.run >= 0 && (d < 16 || c.y < low || (m.run > 0 && Math.abs(off) > 0.8))) m.run = -this.rng.range(2.5, 4);
     if (m.run < 0) { m.run = Math.min(0, m.run + DT); i.yaw = c.yaw + (c.id % 2 ? 0.25 : -0.25); i.pitch = c.y > 27 ? 0 : 0.4; return; }
@@ -138,7 +139,7 @@ export class Drivers {
     i.fire = m.run > 0 && Math.abs(off) < 0.07 && Math.abs(tilt - c.pitch) < 0.09 && d < 52 && !!prey;
     const h = c.y - goal.y, v = c.vy, fall = (v + Math.sqrt(v * v + 24 * Math.max(0, h))) / 12;
     const foes = s.posts[ground.flags.indexOf(f as never)]?.here[1 - c.team] ?? 0;
-    i.zoom = m.run > 0 && Math.abs(off) < 0.2 && Math.abs(Math.hypot(c.vx, c.vz) * fall - d) < 2.5 && (!!prey || foes > 0) && s.tick % 2 === 0;
+    i.zoom = m.run > 0 && Math.abs(off) < 0.2 && Math.abs(hyp(c.vx, c.vz) * fall - d) < 2.5 && (!!prey || foes > 0) && s.tick % 2 === 0;
   }
 
   /** Turns the gun of a car to an enemy: people for bullets, cars for what bursts. */
@@ -147,9 +148,9 @@ export class Drivers {
     const prey = m.prey && (b || dents(id, m.prey.kind) > 0.1) ? m.prey : null, o = b || id === 'autoGun' ? prey ?? foe : foe ?? prey;
     if (!o) { m.seen = 0; i.yaw = m.yaw = turn(m.yaw + turn((m.hint && m.hintT > 0 ? toward(c.x, c.z, m.hint[0], m.hint[1]) : c.yaw) - m.yaw) * 0.04); return; }
     m.seen += DT;
-    const [x, y, z] = sim.cars.muzzle(c, p.seat), d = Math.hypot(o.x - x, o.z - z) || 1, t = b ? d / (b.v || 20) : 0;
+    const [x, y, z] = sim.cars.muzzle(c, p.seat), d = hyp(o.x - x, o.z - z) || 1, t = b ? d / (b.v || 20) : 0;
     // What flies past is hard to hit.
-    const wide = k.err * 0.8 * (1 + Math.max(0, d - 10) * 0.05) * (1 + Math.hypot(o.vx, o.vz) * ('kind' in o ? 0.16 : 0.05)), calm = 1 - DT * 2.6;
+    const wide = k.err * 0.8 * (1 + Math.max(0, d - 10) * 0.05) * (1 + hyp(o.vx, o.vz) * ('kind' in o ? 0.16 : 0.05)), calm = 1 - DT * 2.6;
     m.ex = m.ex * calm + this.rng.range(-1, 1) * wide * 0.13;
     m.ey = m.ey * calm + this.rng.range(-1, 1) * wide * 0.08;
     const want = toward(x, z, o.x + o.vx * t, o.z + o.vz * t) + m.ex, up = 'kind' in o ? 0.6 : b ? 0.3 : 0.65;

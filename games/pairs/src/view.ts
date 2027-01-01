@@ -3,6 +3,7 @@ import { ease, picture } from '../../../shared/engine';
 import type { Keep, Move } from './data';
 import { FACES, drawIcon } from './icons';
 import type { Ev, Sim, Spot, Tile } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 interface Shown { t: Tile; x: number; y: number; fx: number; fy: number; tx: number; ty: number; k: number; wait: number; /** Seconds of shaking, of coming up, of turning over that are left. */ shake: number; pop: number }
 interface Gone { a: Tile; b: Tile; way: Spot[]; t: number; row: number }
@@ -86,7 +87,7 @@ export class View {
   near(sim: Sim, to = this.cursor ?? 0): void {
     const { w, at } = sim.s;
     let best = -1, low = Infinity;
-    at.forEach((t, p) => { if (!t) return; const far = Math.hypot((p % w) - (to % w), Math.floor(p / w) - Math.floor(to / w)); if (far < low) { low = far; best = p; } });
+    at.forEach((t, p) => { if (!t) return; const far = hyp((p % w) - (to % w), Math.floor(p / w) - Math.floor(to / w)); if (far < low) { low = far; best = p; } });
     this.cursor = best < 0 ? null : best;
   }
   shake(...ids: number[]): void { for (const id of ids) { const o = this.all.get(id); if (o) o.shake = 0.3; } }

@@ -90,6 +90,11 @@ try {
   await sleep(200);
   let d = await dbg(f);
   check('a computer gets the wide level', d.tide.area.w === 1360 && d.tide.area.h === 820 && !(await f.evaluate(() => window.__browsiege.touch)), JSON.stringify(d.tide.area));
+  // Another key for walking up, which the page around the game keeps.
+  for (const k of ['KeyO', 'KeyE', 'KeyI', 'KeyO']) { await page.keyboard.press(k); await sleep(80); }
+  check('the page keeps another key', await page.evaluate(() => JSON.parse(localStorage.pt_keys || '{}').keys?.up === 'KeyI'), await page.evaluate(() => localStorage.pt_keys));
+  for (const k of ['KeyO', 'ArrowUp', 'KeyE', 'KeyO']) { await page.keyboard.press(k); await sleep(80); }
+  check('and forgets it', await page.evaluate(() => !JSON.parse(localStorage.pt_keys || '{}').keys));
   await page.keyboard.press('KeyE');
   await sleep(80);
   check('the choice shows the keys', /W A S D/.test(await f.evaluate(() => window.__browsiege.layer.ui.screenEl.textContent)));
@@ -129,6 +134,19 @@ try {
   await sleep(100);
   check('leaving goes back to the list', (await page.locator('#menu').isVisible()) && page.frames().length === 1);
   check('the list shows the best run', /最好守住 3 波/.test(await page.locator('#list button').first().textContent()));
+
+  // ---- inside of the lobby, which may have other keys to walk with --------------------
+  const hall = await context.newPage();
+  await hall.route('**/level-sale-wide.html', async (r) => { const got = await r.fetch(); await r.fulfill({ response: got, body: (await got.text()).replace('<head>', '<head><script>document.documentElement.dataset.hall="lobby:";lobbyTuned={keys:{up:"KeyI"}}</script>') }); });
+  const begin = async () => { await hall.goto(`${base}/level-sale-wide.html`); await hall.waitForFunction(() => window.__browsiege?.mode === 'play'); };
+  const own = () => hall.evaluate(() => { const { up, down } = window.__browsiege.binds.keys; return `${up} ${down}`; });
+  await begin();
+  const at0 = await own();
+  for (const k of ['KeyO', 'ArrowRight', 'KeyE', 'KeyK', 'KeyO']) { await hall.keyboard.press(k); await sleep(80); }
+  await begin();
+  check('the keys of the lobby come along, and those chosen here stay', at0 === 'KeyI KeyS' && (await own()) === 'KeyI KeyK', `${at0}, ${await own()}`);
+  await hall.evaluate(() => localStorage.removeItem('pt_keys'));
+  await hall.close();
 
   // ---- the samples ------------------------------------------------------------------
   await page.locator('#list button', { hasText: '双倍弹窗' }).click();

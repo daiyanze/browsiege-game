@@ -19,6 +19,7 @@ import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { WIDE, online, type Opts } from './online';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
@@ -91,7 +92,7 @@ function ways(dx: number, dy: number): { x: number; y: number } {
 function readPad(): Input {
   const i: Input = { ...idle(), fire: pad.down('fire'), jump: pad.down('jump'), bomb: pad.down('bomb'), enter: pad.down('enter'), hold: pad.down('hold') };
   const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
-  if (Math.hypot(x, y) > 0.3) Object.assign(i, ways(x, y));
+  if (hyp(x, y) > 0.3) Object.assign(i, ways(x, y));
   pad.flush();
   return i;
 }
@@ -99,7 +100,7 @@ function readThumbs(): Input {
   const now = thumbs.take();
   const i: Input = { ...idle(), fire: now.has('fire'), jump: now.has('jump'), bomb: now.has('bomb'), enter: now.has('enter') };
   const s = thumbs.pulled;
-  const far = s ? Math.hypot(s.dx, s.dy) : 0;
+  const far = s ? hyp(s.dx, s.dy) : 0;
   if (!s || far < 11) return i;
   Object.assign(i, ways(s.dx, s.dy));
   // A light push only aims.

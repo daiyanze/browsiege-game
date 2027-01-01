@@ -1,6 +1,7 @@
 // The ground that is played on: what blocks a step and what blocks a shot. One map is loaded at a
 // time, for everybody. No drawing and no rules in here. The maps themselves are in maps.ts.
 import { Cover, GameMap, MAPS, MapId, Point, Rect, Site } from './maps';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export { MAPS };
 export type { MapId, Point, Rect, Site };
@@ -36,7 +37,7 @@ export function loadMap(id: MapId): void {
 function spots(r: Rect): Point[] {
   const all: Point[] = [], across = 6;
   for (let j = 0; j < 3; j++) for (let i = 0; i < across; i++) all.push([r.x + 1 + (i * (r.w - 2)) / (across - 1), r.z + 0.8 + (j * (r.d - 1.6)) / 2]);
-  const far = ([x, z]: Point): number => Math.hypot(x - r.x - r.w / 2, (z - r.z - r.d / 2) * 1.5);
+  const far = ([x, z]: Point): number => hyp(x - r.x - r.w / 2, (z - r.z - r.d / 2) * 1.5);
   return all.sort((a, b) => far(a) - far(b));
 }
 
@@ -58,7 +59,7 @@ export function groundAt(x: number, z: number, r: number, feet: number): number 
 }
 
 const touches = (cx: number, cz: number, x: number, z: number, r: number): boolean =>
-  Math.hypot(x - Math.max(cx, Math.min(cx + 1, x)), z - Math.max(cz, Math.min(cz + 1, z))) < r;
+  hyp(x - Math.max(cx, Math.min(cx + 1, x)), z - Math.max(cz, Math.min(cz + 1, z))) < r;
 
 /** Pushes a round body out of whatever is higher than its feet. */
 export function pushOut(p: { x: number; z: number }, r: number, feet: number): void {
@@ -68,7 +69,7 @@ export function pushOut(p: { x: number; z: number }, r: number, feet: number): v
         if (coverAt(cx, cz) <= feet + 0.05) continue;
         const nx = Math.max(cx, Math.min(cx + 1, p.x));
         const nz = Math.max(cz, Math.min(cz + 1, p.z));
-        const dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
+        const dx = p.x - nx, dz = p.z - nz, d = hyp(dx, dz);
         if (d >= r || d === 0) continue;
         p.x = nx + (dx / d) * r;
         p.z = nz + (dz / d) * r;
@@ -105,7 +106,7 @@ export function cast(x: number, y: number, z: number, dx: number, dy: number, dz
 
 /** Whether nothing stands between two points. */
 export function clear(x: number, y: number, z: number, x2: number, y2: number, z2: number): boolean {
-  const dx = x2 - x, dy = y2 - y, dz = z2 - z, d = Math.hypot(dx, dy, dz);
+  const dx = x2 - x, dy = y2 - y, dz = z2 - z, d = hyp3(dx, dy, dz);
   return d < 1e-6 || cast(x, y, z, dx / d, dy / d, dz / d, d) >= d - 1e-6;
 }
 
@@ -135,10 +136,10 @@ export function wayTo(x: number, z: number): Float32Array {
 
 /** Whether a body can walk there in a straight line. */
 export function straight(x: number, z: number, x2: number, z2: number): boolean {
-  const d = Math.hypot(x2 - x, z2 - z), r = 0.33;
+  const d = hyp(x2 - x, z2 - z), r = 0.33;
   if (d < 1e-3) return true;
   const ux = (x2 - x) / d, uz = (z2 - z) / d;
-  for (const s of [-r, 0, r]) if (cast(x - uz * s, 0.1, z + ux * s, ux, 0, uz, d) < d - 1e-3) return false;
+  for (let n = -1, s = -r; n < 2; s = ++n * r) if (cast(x - uz * s, 0.1, z + ux * s, ux, 0, uz, d) < d - 1e-3) return false;
   return true;
 }
 
