@@ -4,30 +4,31 @@
 import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
-import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, TIMING, easeOf, type HeroId } from './data';
+import { ARC, BALL_R, HZ, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, TIMING, easeOf, type HeroId } from './data';
 import { BALL_PX, PX, aim, animate, cut, paint, tall, type Head, type Motion } from './body';
-import { FOOT, H, MID, Solid, W } from './solid';
+import { backspin, FOOT, H, LEVEL, MID, Solid, W, spun, type Turn, type V3 } from './solid';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export const TEAMS = ['#1f7bff', '#ff2d3f'];
 export type Look = 'front' | 'side';
 const INK = '#17151f';
 const TAU = Math.PI * 2;
+/** How many seconds the mark takes to settle over somebody who has just got the ball. */
+const POP = 0.3;
 
 let heads: Map<HeroId, Head>;
 const solid = new Solid();
 const sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
-const balls: HTMLCanvasElement[] = [];
+/** The ball on its own, drawn anew as it turns. */
+let loose: [HTMLCanvasElement, CanvasRenderingContext2D];
+/** How fast a ball turns on its way, in radians a second. */
+const SPIN = { shot: 15, soft: 10, pass: 12, held: 7 } as const;
 export async function load(): Promise<void> {
   const i = await image(SHEET), [c, g] = sheet(i.width, i.height);
   g.drawImage(i, 0, 0);
   heads = cut(g.getImageData(0, 0, c.width, c.height));
-  for (let n = 0; n < 8; n++) {
-    solid.begin(0); solid.globe([0, 20, 0], BALL_PX, (n * Math.PI) / 16); solid.end(null);
-    const [b, q] = sheet(18, 18);
-    q.putImageData(new ImageData(solid.px, W, H), 9 - MID, 9 - FOOT + 20);
-    balls.push(b);
-  }
+  loose = sheet(18, 18);
 }
 /** The head alone, for the list. */
 export function picture(h: HeroId): HTMLCanvasElement {
@@ -38,12 +39,12 @@ export function picture(h: HeroId): HTMLCanvasElement {
 /** The whole animal with a ball, turned by `turn`, for the title. `t` are ticks. */
 export function portrait(g: CanvasRenderingContext2D, sim: Sim, turn: number, t: number): void {
   const p = sim.s.players[0], o = aim(p, sim.s, t, 0);
-  paint(solid, p.hero, heads.get(p.hero)!, 0, HEROES.indexOf(p.hero) + 1, o, turn, t * 0.08);
+  paint(solid, p.hero, heads.get(p.hero)!, 0, HEROES.indexOf(p.hero) + 1, o, turn, spun(LEVEL, [1, 0, 0.5], t * 0.08));
   g.putImageData(new ImageData(solid.px, W, H), -8, -30);
 }
 
 type P3 = [number, number, number];
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; of: number; size: number; color: string; word?: string }
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; of: number; size: number; color: string; word?: string; /** Whom the word goes along with. */ who?: number }
 interface Was { x: number; y: number; z: number }
 /** What is remembered of a player from one picture to the next. */
 interface Figure { c: HTMLCanvasElement; g: CanvasRenderingContext2D; m?: Motion; t: number; drawn: number; /** How it looked a moment ago, for a move past somebody, and the way of the ball. */ past: Ghost[]; ball: [number, number] | null; trail: { x: number; y: number; t: number }[] }
@@ -58,6 +59,10 @@ export class Stage {
   private slow = false;
   private was: Was[] = [];
   private ballWas: Was = { x: 0, y: 0, z: 0 };
+  /** How the ball lies, what it turned around last, and when. */
+  lies: Turn = spun(LEVEL, [0.3, 1, 0.5], 0.6);
+  private axis: V3 = [1, 0, 0];
+  private rolled = 0;
   private net = 0;
   private shake = 0;
   /** Paws that have hit a shot, the way such a ball flies, and where a ball has hit a board and how long ago. */
@@ -117,20 +122,27 @@ export class Stage {
   set(full: boolean, look: Look): void { this.full = full; this.look = full ? 'side' : look; this.cx = 0; this.fit(); }
   /** Where a place of the rules is as one sees it: to the right, and towards us. */
   private spot(x: number, y: number): [number, number] { return this.look === 'side' ? [y - (this.full ? COURTS.full.deep : COURTS.half.deep) / 2, 7.5 - x] : [x, y]; }
-  private at(x: number, y: number, z = 0) { const [a, b] = this.spot(x, y); return this.view.at(a, b, z); }
+  private at(x: number, y: number, z = 0) { return this.look === 'side' ? this.view.at(y - (this.full ? COURTS.full.deep : COURTS.half.deep) / 2, 7.5 - x, z) : this.view.at(x, y, z); }
   /** Turns what a thumb or a key wants on the screen into the directions of the rules. */
   steer(i: Input): Input { return this.look === 'side' ? { ...i, x: -i.y, y: i.x } : i; }
   /** How far the picture is moved to the side at most. */
   private get reach(): number { return this.full ? (this.tall ? 9.4 : 6.6) : this.tall ? 3.1 : this.look === 'side' ? 0.4 : 0.5; }
-  reset(): void { this.bits = []; this.hits = []; this.path = []; this.was = []; this.banner.t = 0; this.shake = this.net = this.close = 0; this.land = null; this.figures = []; this.cx = 0; }
+  /** Who has the ball, and how long they have had it. */
+  private got = { id: -1, t: 9 };
+  reset(): void { this.got.id = -1; this.bits = []; this.hits = []; this.path = []; this.was = []; this.banner.t = 0; this.shake = this.net = this.close = 0; this.land = null; this.figures = []; this.cx = 0; }
   /** A short jolt of the picture, for one's own great moments. */
   jolt(): void { if (!this.still) this.shake = Math.max(this.shake, 0.45); }
   say(word: string, secs = 1.1, color = '#ffffff'): void { this.banner = { word, t: secs, color }; }
   /** Call before every step, so that what is drawn can lie between two of them. */
   remember(sim: Sim): void { this.was = sim.s.players.map((p) => ({ x: p.x, y: p.y, z: p.z })); this.ballWas = { x: sim.s.ball.x, y: sim.s.ball.y, z: sim.s.ball.z }; }
-  word(p: Player, word: string, color = '#ffffff'): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 2.75, vx: 0, vy: 0, vz: 0.7, t: 0, of: 1.2, size: 0.34, color, word }); }
+  word(p: Player, word: string, color = '#ffffff', along = false): void { this.write({ x: p.x, y: p.y, z: p.z + 2.75, vx: 0, vy: 0, vz: 0.7, t: 0, of: 1.2, size: 0.34, color, word, who: along ? p.id : undefined }); }
+  /** A word over somebody; above those that are still there, so that both can be read. */
+  private write(bit: Bit): void {
+    for (let again = 0; again < 3; again++) for (const q of this.bits) if (q.word && q.t < 0.9 && hyp(q.x - bit.x, q.y - bit.y) < 1.3 && Math.abs(q.z - bit.z) < 0.6) { bit.z = q.z + 0.62; bit.vz = q.vz; }
+    this.bits.push(bit);
+  }
   /** The name of a skill, longer to be seen than other words and higher up. */
-  skill(p: Player, word: string): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 3.6, vx: 0, vy: 0, vz: 0.35, t: 0, of: 1.5, size: 0.3, color: '#ffd23f', word }); }
+  skill(p: Player, word: string): void { this.write({ x: p.x, y: p.y, z: p.z + 3.6, vx: 0, vy: 0, vz: 0.35, t: 0, of: 1.5, size: 0.3, color: '#ffd23f', word }); }
   dust(x: number, y: number, z: number, n: number, color: string, speed = 2, big = 1): void {
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.bits.push({ x, y, z, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: speed * big * (0.5 + (i % 3) * 0.5), t: 0, of: 0.5 + (i % 4) * 0.1, size: (0.1 + (i % 3) * 0.04) * big, color }); }
   }
@@ -149,17 +161,42 @@ export class Stage {
     this.dust(rim.x, rim.y, 2.7, dunk ? 22 : 14, TEAMS[team], dunk ? 3.4 : 2.4);
   }
 
+  /** A small ball over the head of whoever has the ball, in front of everybody, beside the arrow of the player. */
+  private mark(p: Player, at: Was, me: boolean, dt: number): void {
+    if (this.got.id !== p.id) { this.got.id = p.id; this.got.t = 0; } else this.got.t += dt;
+    const g = this.g, s = this.at(at.x, at.y, at.z), px = this.c.width / innerWidth, high = p.act.do === 'shot' || p.act.do === 'rush' ? 20 : 0;
+    const r = Math.max(6.5 * px, s.k * 0.16) * (1 + 0.7 * Math.max(0, 1 - this.got.t / POP)), x = s.x + (me ? Math.max(7 * px, s.k * 0.18) * 2.3 : 0), y = s.y - (tall(p.hero) + 4 + high) * s.k * PX - r;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = r * 0.3; g.strokeStyle = TEAMS[p.team]; g.stroke();
+    g.beginPath(); g.arc(x, y, r * 0.62, 0, TAU); g.fillStyle = '#f08a2c'; g.fill();
+    g.beginPath(); g.moveTo(x - r * 0.62, y); g.lineTo(x + r * 0.62, y); g.moveTo(x, y - r * 0.62); g.lineTo(x, y + r * 0.62); g.lineWidth = r * 0.14; g.strokeStyle = INK; g.stroke();
+  }
+
   // ---- lines and shapes on the court ------------------------------------------------------------------
   private draws(a: { x: number; y: number }[], fill: string | null, edge: string | null, width: number): void {
     const g = this.g;
     g.beginPath();
-    a.forEach((q, i) => { if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+    for (let i = 0; i < a.length; i++) { const q = a[i]; if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
+    this.inks(fill, edge, width);
+  }
+  /** Fills and edges the way that has been laid. */
+  private inks(fill: string | null, edge: string | null, width: number): void {
+    const g = this.g;
     if (fill) { g.closePath(); g.fillStyle = fill; g.fill(); }
     if (edge) { g.strokeStyle = edge; g.lineWidth = width; g.lineJoin = g.lineCap = 'round'; g.stroke(); }
   }
-  private line(a: P3[], fill: string | null, edge: string | null = null, width = 0): void { this.draws(a.map((p) => this.at(...p)), fill, edge, width); }
+  private line(a: P3[], fill: string | null, edge: string | null = null, width = 0): void {
+    const g = this.g, side = this.look === 'side', mid = (this.full ? COURTS.full.deep : COURTS.half.deep) / 2;
+    g.beginPath();
+    for (let i = 0; i < a.length; i++) { const p = a[i], q = side ? this.view.at(p[1] - mid, 7.5 - p[0], p[2]) : this.view.at(p[0], p[1], p[2]); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
+    this.inks(fill, edge, width);
+  }
   /** The same, but placed as it is seen. */
-  private seen(a: P3[], fill: string | null, edge: string | null = null, width = 0): void { this.draws(a.map((p) => this.view.at(...p)), fill, edge, width); }
+  private seen(a: P3[], fill: string | null, edge: string | null = null, width = 0): void {
+    const g = this.g;
+    g.beginPath();
+    for (let i = 0; i < a.length; i++) { const p = a[i], q = this.view.at(p[0], p[1], p[2]); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
+    this.inks(fill, edge, width);
+  }
   private floor(x0: number, y0: number, x1: number, y1: number, fill: string): void { this.line([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], fill); }
   private court(): void {
     const g = this.g, { w } = this.view, h = this.c.height, side = this.look === 'side', { half, deep } = this.full ? COURTS.full : COURTS.half;
@@ -257,9 +294,23 @@ export class Stage {
     if (fill) { g.fillStyle = fill; g.fill(); }
     if (edge) { g.strokeStyle = edge; g.lineWidth = Math.max(1.5, s.k * 0.07); if (dash) g.setLineDash([s.k * 0.22, s.k * 0.16]); g.stroke(); g.setLineDash([]); }
   }
+  /** Turns the ball on. A shot and a pass turn backwards, against the way they fly, as they roll off the fingers; on the ground it rolls. */
+  private roll(sim: Sim, now: number): void {
+    const s = sim.s, f = s.fly, b = s.ball, secs = Math.max(0, Math.min(6, now - this.rolled)) / HZ, h = sim.holder;
+    this.rolled = now;
+    if (h) { if (h.act.do === 'free' || h.act.do === 'drive') this.lies = spun(this.lies, [1, 0, 0.5], SPIN.held * secs); return; }
+    const [x0, y0] = this.spot(b.x, b.y), [x1, y1] = this.spot(b.x + b.vx, b.y + b.vy), way: V3 = [x1 - x0, 0, y1 - y0], far = hyp(way[0], way[2]);
+    const back: V3 = far > 0.05 ? backspin(way) : this.axis;
+    if (f.kind !== 'loose' && !f.touched && !f.swat) { this.axis = back; this.lies = spun(this.lies, back, (f.kind === 'pass' ? SPIN.pass : f.how === 'jump' || f.how === 'side' || f.how === 'fade' || f.how === 'step' ? SPIN.shot : SPIN.soft) * secs); }
+    else if (b.z < BALL_R * 2) { this.axis = back; this.lies = spun(this.lies, back, -(far / BALL_R) * secs); }
+    // Off the rim or a paw it goes on as it did, a little slower.
+    else this.lies = spun(this.lies, this.axis, SPIN.soft * (f.swat ? -1.6 : 0.7) * secs);
+  }
   /** The ball on its own, of the same pixels as the players. */
-  private round(x: number, y: number, k: number, turn: number): void {
-    const u = k * PX, b = balls[Math.floor(turn) & 7];
+  private round(x: number, y: number, k: number): void {
+    const u = k * PX, [b, q] = loose;
+    solid.begin(0); solid.globe([0, 20, 0], BALL_PX, this.lies); solid.end(null);
+    q.clearRect(0, 0, 18, 18); q.putImageData(new ImageData(solid.px, W, H), 9 - MID, 9 - FOOT + 20);
     this.g.imageSmoothingEnabled = u < 1;
     this.g.drawImage(b, Math.round(x - 9 * u), Math.round(y - 9 * u), 18 * u, 18 * u);
   }
@@ -275,7 +326,7 @@ export class Stage {
     if (each === 1 || this.n - f.drawn === 2 || !f.m || (this.n + p.id) % 2 === 0) {
       const { m, o } = animate(f.m, p, sim.s, sim.s.tick, Math.min(0.1, f.t)), face = this.look === 'side' ? p.face - Math.PI / 2 : p.face;
       f.m = m;
-      f.ball = paint(solid, p.hero, heads.get(p.hero)!, p.team, HEROES.indexOf(p.hero) + 1, m.pose, Math.PI / 2 - face + o.turn, o.has ? sim.s.tick * 0.14 : null);
+      f.ball = paint(solid, p.hero, heads.get(p.hero)!, p.team, HEROES.indexOf(p.hero) + 1, m.pose, Math.PI / 2 - face + o.turn, o.has ? this.lies : null);
       f.g.putImageData(new ImageData(solid.px, W, H), 0, 0);
       f.drawn = this.n;
       f.t = 0;
@@ -290,7 +341,7 @@ export class Stage {
     // How much breath is left, on the ring at one's own feet, while it is not all there.
     if (me && p.wind < SPRINT.most - 1) { const k = p.wind / SPRINT.most, r = ground.k * 0.68; g.lineCap = 'round'; for (const [to, color] of [[1, 'rgba(20,15,30,.45)'], [k, p.spent ? '#ff5a5a' : k > 0.4 ? '#7dff9a' : '#ffd23f']] as const) { g.beginPath(); g.ellipse(ground.x, ground.y, r, r * this.view.flat(ground), 0, Math.PI * 0.94, Math.PI * (0.94 - 0.88 * to), true); g.strokeStyle = color; g.lineWidth = ground.k * 0.1; g.stroke(); } }
     if (target) this.disc(at.x, at.y, 0.8, null, '#ffffff', true);
-    if ((p.fast > 0 || p.run) && Math.hypot(p.vx, p.vy) > 3) {
+    if ((p.fast > 0 || p.run) && hyp(p.vx, p.vy) > 3) {
       // Lines behind somebody who has just got faster.
       const a = Math.atan2(p.vy, p.vx);
       for (const n of [-0.3, 0, 0.3]) this.line([[at.x - Math.cos(a) * 0.5 - Math.sin(a) * n, at.y - Math.sin(a) * 0.5 + Math.cos(a) * n, 0.5 + n], [at.x - Math.cos(a) * 1.3 - Math.sin(a) * n, at.y - Math.sin(a) * 1.3 + Math.cos(a) * n, 0.5 + n]], null, '#ffffffaa', ground.k * 0.05);
@@ -351,7 +402,7 @@ export class Stage {
       g.drawImage(h.c, Math.round(q.x - MID * w), Math.round(q.y - FOOT * w), W * w, H * w);
     }
     g.globalAlpha = 1;
-    for (let i = 1; i < f.trail.length; i++) { const [q, r] = [f.trail[i - 1], f.trail[i]], k = 1 - q.t / 0.26; if (Math.hypot(q.x - r.x, q.y - r.y) > 40 * u) continue; this.draws([q, r], null, `rgba(255,178,60,${(k * 0.75).toFixed(2)})`, BALL_PX * 1.5 * u * k); }
+    for (let i = 1; i < f.trail.length; i++) { const [q, r] = [f.trail[i - 1], f.trail[i]], k = 1 - q.t / 0.26; if (hyp(q.x - r.x, q.y - r.y) > 40 * u) continue; this.draws([q, r], null, `rgba(255,178,60,${(k * 0.75).toFixed(2)})`, BALL_PX * 1.5 * u * k); }
   }
 
   draw(sim: Sim, me: number, between: number, dt: number, i: Input): void {
@@ -361,9 +412,10 @@ export class Stage {
     this.pace += (Math.min(0.1, dt) - this.pace) * 0.02;
     if (this.pace > 1 / 45) this.slow = true;
     const mix = (a: number, b: number) => (Math.abs(a - b) > 1.2 ? b : a + (b - a) * between);
-    const spots = s.players.map((p, n): Was => { const o = this.was[n] ?? p; return Math.hypot(o.x - p.x, o.y - p.y) > 1 ? p : { x: mix(o.x, p.x), y: mix(o.y, p.y), z: mix(o.z, p.z) }; });
+    const spots = s.players.map((p, n): Was => { const o = this.was[n] ?? p; return hyp(o.x - p.x, o.y - p.y) > 1 ? p : { x: mix(o.x, p.x), y: mix(o.y, p.y), z: mix(o.z, p.z) }; });
     const o = this.ballWas;
     const b = { x: mix(o.x, s.ball.x), y: mix(o.y, s.ball.y), z: mix(o.z, s.ball.z) };
+    this.roll(sim, s.tick + between);
     // The picture leans a little towards the ball, and closer when somebody goes up to the rim.
     const h = sim.holder;
     const rush = !this.still && ((h && h.act.do === 'rush' && isDunk(h.act.kind)) || (s.phase === 'dead' && s.fly.good && s.wait > 45)) ? 1 : 0;
@@ -397,12 +449,13 @@ export class Stage {
     const list: { y: number; draw: () => void }[] = s.players.map((p, n) => ({ y: this.spot(spots[n].x, spots[n].y)[1], draw: () => this.player(sim, p, spots[n], n === me, n === target, dt) }));
     for (const end of this.full ? [0, 1] : [0]) list.push({ y: this.look === 'side' ? 7.5 : BOARD.y, draw: () => this.hoop(end) });
     if (!h) {
-      const sh = this.at(b.x, b.y), dark = Math.max(0.16, 0.42 - b.z * 0.06), end = b.y > 12 ? 1 : 0, rim = this.turned(end, [RIM.x, RIM.y, RIM.z]), near = Math.hypot(b.x - rim[0], b.y - rim[1]);
+      const sh = this.at(b.x, b.y), dark = Math.max(0.16, 0.42 - b.z * 0.06), end = b.y > 12 ? 1 : 0, rim = this.turned(end, [RIM.x, RIM.y, RIM.z]), near = hyp(b.x - rim[0], b.y - rim[1]);
       g.beginPath(); g.ellipse(sh.x, sh.y, sh.k * (0.17 + b.z * 0.02), sh.k * (0.17 + b.z * 0.02) * this.view.flat(sh), 0, 0, TAU); g.fillStyle = `rgba(20,15,30,${dark})`; g.fill();
       const deep = this.spot(b.x, b.y)[1], y = this.look === 'side' ? (near < 1.2 && b.z > 2.2 ? Math.max(deep, 7.52) : deep) : b.z > 2.2 && b.y > BOARD.y ? Math.max(b.y, BOARD.y + 0.1) : b.y;
-      list.push({ y, draw: () => { const q = this.at(b.x, b.y, b.z); this.round(q.x, q.y, q.k * (BALL_R / 0.155), s.tick * 0.3); if (b.z < RIM.z + 0.12 && b.z > 2.2 && near < 0.4) this.rim(end, false); } });
+      list.push({ y, draw: () => { const q = this.at(b.x, b.y, b.z); this.round(q.x, q.y, q.k * (BALL_R / 0.155)); if (b.z < RIM.z + 0.12 && b.z > 2.2 && near < 0.4) this.rim(end, false); } });
     }
     list.sort(GroundView.order).forEach((q) => q.draw());
+    if (h) this.mark(h, spots[h.id], h.id === me, dt); else this.got.id = -1;
 
     for (let n = 1; n < this.path.length; n++) { const [q, r] = [this.path[n - 1], this.path[n]], u = 1 - q.t / 0.3, a = this.at(q.x, q.y, q.z), c = this.at(r.x, r.y, r.z); g.globalAlpha = u * 0.7; this.draws([a, c], null, TEAMS[s.players[s.fly.by]?.team ?? 0], a.k * 0.26 * u); }
     g.globalAlpha = 1;
@@ -422,6 +475,7 @@ export class Stage {
     this.bits = this.bits.filter((q) => (q.t += dt) < q.of);
     for (const q of this.bits) {
       q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      if (q.who !== undefined) { q.x = spots[q.who].x; q.y = spots[q.who].y; }
       if (!q.word) { q.vz -= 9 * dt; if (q.z < 0) q.z = 0; }
       const at = this.at(q.x, q.y, q.z);
       g.globalAlpha = Math.min(1, (1 - q.t / q.of) * 2.2);

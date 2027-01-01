@@ -4,8 +4,9 @@
 import { CAST } from '../../../shared/content/cast';
 import { BEAT, HERO_OF, HZ, LURE, MOVE, QUICK, SHOT, TALL, TIP, type HeroId, type Role } from './data';
 import { LEGS } from './legs';
-import { shade, type Card, type Rgb, type Solid, type V3 } from './solid';
+import { shade, type Card, type Rgb, type Solid, type Turn, type V3 } from './solid';
 import { SWAP, type Player, type State } from './sim';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 /** Metres for each pixel of a player. */
 export const PX = 0.0208;
@@ -38,7 +39,7 @@ export const armsOf = (h: HeroId): number => { const [leg, back] = build(h); ret
 export const tall = (h: HeroId): number => TALL[h] / 100 / PX;
 /** Who carries the head higher than the others, by how much. */
 const NECK: Partial<Record<HeroId, number>> = { giraffe: 10 };
-const NO_LEGS: Partial<Record<HeroId, true>> = { snake: true, snail: true, octopus: true, crab: true };
+const NO_LEGS: Partial<Record<HeroId, true>> = { octopus: true, crab: true };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixed = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
@@ -49,7 +50,7 @@ const way = (t: number, ...at: [number, V3][]): V3 => { for (let i = 1; i < at.l
 /** How somebody steps at the speed it has: how far ahead a foot comes down, which part of a round it stays there, and how
  * far the round goes on for each metre. A foot on the ground stays where it is while the body goes over it. */
 export function stride(p: Player): { far: number; down: number; rate: number } {
-  const v = Math.min(7.5, Math.hypot(p.vx, p.vy)) * (HZ / BEAT), side = Math.abs(Math.sin(Math.atan2(p.vy, p.vx) - p.face));
+  const v = Math.min(7.5, hyp(p.vx, p.vy)) * (HZ / BEAT), side = Math.abs(Math.sin(Math.atan2(p.vy, p.vx) - p.face));
   const far = Math.min(24, 6.5 + v * 4.1) * (1 - side * 0.35), down = Math.max(0.38, 0.62 - v * 0.055);
   return { far, down, rate: (Math.PI * 2 * down) / (2 * far * PX) };
 }
@@ -57,7 +58,7 @@ export function stride(p: Player): { far: number; down: number; rate: number } {
 /** What a player's body does right now. */
 export function aim(p: Player, s: State, tick: number, gait: number): Aim {
   const o = stand(), a = p.act, has = s.ball.held === p.id, side = p.hand;
-  const speed = Math.hypot(p.vx, p.vy), beat = tick * 0.07 + p.id * 1.7, air = p.z > 0.06;
+  const speed = hyp(p.vx, p.vy), beat = tick * 0.07 + p.id * 1.7, air = p.z > 0.06;
   const set = (more: Partial<Aim>) => Object.assign(o, more);
   o.has = has;
   o.hip = 0.985 + Math.sin(beat) * 0.012; o.hx = Math.sin(beat * 0.31) * 1.8;
@@ -202,6 +203,13 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         if (side > 0) { o.h1 = v; o.h0 = low2; } else { o.h0 = v; o.h1 = low2; }
         break;
       }
+      if (a.style === 2) {
+        // The ball of a shot, plucked out of the air: both paws clap round it up high, then tear it down to the chest, elbows out, knees up.
+        const u = a.t - a.x2, clap = ease(u / 3), pull = ease((u - 4) / 8), v = (s: number): V3 => mixed([s * mix(15, 6, clap), 36, 12], [s * 8, 2, 12], pull);
+        set({ bend: mix(-0.2, 0.34, pull), twist: side * 0.32 * Math.sin(pull * Math.PI), roll: 0, tip: 6, sharp: 46, f0: [-12, 6 + 9 * pull, -4], f1: [12, 4 + 11 * pull, 2] });
+        o.h0 = v(-1); o.h1 = v(1); o.ball = mixed([0, 41, 13], [0, 4, 15], pull);
+        break;
+      }
       if (a.kind === 'tip') {
         // Back in with one paw: caught over the head, the body drawn like a bow, and then straight up through the ball, one knee high.
         const from = a.go - TIP.go, k = ease((a.t - from) / (TIP.go - 3)), hit = ease((a.t - a.go + 3) / 4) * (1 - ease((a.t - a.go - 10) / 8)), cock = k * (1 - ease((a.t - a.go + 3) / 4));
@@ -322,7 +330,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
 /** Everything a little further than somebody real would go: the players are small, and a move has to be seen from the far end of the court. */
 function big(o: Aim, p: Player): void {
   if (p.act.do === 'fall' || p.act.do === 'dive') return;
-  const hip = Math.max(0.62, 1 - (1 - o.hip) * 1.12), down = build(p.hero)[0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && Math.hypot(p.vx, p.vy) > 0.5;
+  const hip = Math.max(0.62, 1 - (1 - o.hip) * 1.12), down = build(p.hero)[0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && hyp(p.vx, p.vy) > 0.5;
   o.hip = hip; o.pitch *= 1.05; o.roll *= 1.1; o.twist *= 1.15; o.hx *= 1.1; o.hz *= 1.1;
   o.bend = Math.min(0.56, 0.08 + (o.bend - 0.08) * 1.08);
   if (!runs) for (const f of [o.f0, o.f1]) { f[0] *= 1.05; f[1] *= 1.05; f[2] *= 1.08; }
@@ -348,7 +356,7 @@ const still = (): Pose => ({ hip: 0, hx: 0, hz: 0, pitch: 0, roll: 0, bend: 0, t
  * get going, and swings a little past where it stops. It leans into a start, a stop and a bend, and the knees give at a landing.
  */
 export function animate(m: Motion | undefined, p: Player, s: State, tick: number, dt: number): { m: Motion; o: Aim } {
-  const gait = (m?.gait ?? p.id) + Math.hypot(p.vx, p.vy) * (HZ / BEAT) * dt * stride(p).rate, o = aim(p, s, tick, gait);
+  const gait = (m?.gait ?? p.id) + hyp(p.vx, p.vy) * (HZ / BEAT) * dt * stride(p).rate, o = aim(p, s, tick, gait);
   // Whatever goes wrong in one picture is gone in the next: a pose that is no number would stay so, and nothing be drawn.
   if (m && !Number.isFinite(m.pose.hip + m.pose.bend + m.pose.twist + m.speed.hip)) m = undefined;
   m ??= { pose: copy(o), speed: still(), gait, vx: p.vx, vy: p.vy, z: p.z, hit: 0 };
@@ -376,16 +384,16 @@ export function animate(m: Motion | undefined, p: Player, s: State, tick: number
 
 /** The joint between two bones of these lengths, bent towards `pole`. What is too far away gets longer bones. */
 function joint(a: V3, c: V3, l1: number, l2: number, pole: V3): V3 {
-  const d: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], far = Math.hypot(...d) || 1e-3, all = l1 + l2;
+  const d: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], far = hyp3(d[0], d[1], d[2]) || 1e-3, all = l1 + l2;
   if (far >= all * 0.995) return mixed(a, c, l1 / all);
   const along = (far * far + l1 * l1 - l2 * l2) / (2 * far), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
-  const dot = (pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2]) / (far * far), q: V3 = [pole[0] - d[0] * dot, pole[1] - d[1] * dot, pole[2] - d[2] * dot], n = Math.hypot(...q) || 1;
+  const dot = (pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2]) / (far * far), q: V3 = [pole[0] - d[0] * dot, pole[1] - d[1] * dot, pole[2] - d[2] * dot], n = hyp3(q[0], q[1], q[2]) || 1;
   return [a[0] + (d[0] * along) / far + (q[0] * out) / n, a[1] + (d[1] * along) / far + (q[1] * out) / n, a[2] + (d[2] * along) / far + (q[2] * out) / n];
 }
 
 export interface Head { views: Card[]; fur: Rgb }
 /** Those on the sheet who are not in every game, in the order of MORE in shared/tools/heads.py. */
-const MORE = ['cat', 'tiger', 'rhino', 'giraffe', 'dog', 'monkey'] as const;
+const MORE = ['cat', 'tiger', 'rhino', 'giraffe', 'dog', 'monkey', 'wolf', 'hippo'] as const;
 /** Cuts the heads out of their sheet: five views for each animal, trimmed. */
 export function cut(sheet: ImageData): Map<HeroId, Head> {
   const [cw, ch] = [64, 48], out = new Map<HeroId, Head>(), last = (sheet.height - 1) * sheet.width * 4;
@@ -405,7 +413,7 @@ export function cut(sheet: ImageData): Map<HeroId, Head> {
 
 const DIGITS = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71122', '75757', '75717'];
 /** Draws one player. `turn` is the way it looks: 0 at us, a quarter to the right. */
-export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: number | null, rim = true): [number, number] | null {
+export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: Turn | null, rim = true): [number, number] | null {
   const [leg, back, wide] = build(hero), shirt = TEAM[team], shorts = SHORTS[team], hip = leg * o.hip;
   const [cp, sp, cr, sr] = [Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.roll), Math.sin(o.roll)];
   /** From the hips, turned with the body. */
@@ -416,7 +424,7 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   const chest = (v: V3): V3 => { const k = 1 + (back - 22) * 0.02; return from(v[0] * k, back * cb + (v[1] > 0 ? v[1] * 1.26 : v[1]), back * sb + v[2]); };
   // Arms as long as the rest of the body is tall. Overhead they stretch a little, so that a ball clears the head; a ball near the floor stays there, and so does the paw on it.
   const arm = armsOf(hero), high = (arm + 1) / 2;
-  const near = (v: V3, held: boolean): V3 => [v[0] * arm, v[1] > 0 ? v[1] * high : held ? v[1] : v[1] * arm, v[2] * arm], holds = (v: V3) => ball !== null && Math.hypot(v[0] - o.ball[0], v[1] - o.ball[1], v[2] - o.ball[2]) < 13;
+  const near = (v: V3, held: boolean): V3 => [v[0] * arm, v[1] > 0 ? v[1] * high : held ? v[1] : v[1] * arm, v[2] * arm], holds = (v: V3) => ball !== null && hyp3(v[0] - o.ball[0], v[1] - o.ball[1], v[2] - o.ball[2]) < 13;
   s.begin(turn);
 
   for (const side of [-1, 1]) {
@@ -447,7 +455,7 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   for (const side of [-1, 1]) {
     const a = up(side * (wide + 6.4), back - 2, 0), to = side < 0 ? o.h0 : o.h1, c = chest(near(to, holds(to)));
     // Those who reach far get longer arms, but not endless ones.
-    const far = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), most = 47 * high;
+    const far = hyp3(c[0] - a[0], c[1] - a[1], c[2] - a[2]), most = 47 * high;
     const e = far > most ? mixed(a, c, most / far) : c, b = joint(a, e, 19.5 * arm, 19.5 * arm, [side * 0.8, -0.7, -0.7 - sb]);
     s.rod(a, b, 3.9 + wide * 0.1, skin, 3.5 + wide * 0.08);
     s.rod(b, e, 3.4 + wide * 0.08, skin, 3, false);

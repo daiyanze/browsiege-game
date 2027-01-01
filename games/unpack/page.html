@@ -9,7 +9,7 @@
 [data-guide]{--guide-back:#101728;--guide-on:var(--byte)}
 /* The page of controls says it all, and here it would be a second button with the same name. */
 .touch #start #keys{display:none}
-:root{--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6464;--byte:#ffe14d}
+:root{--set-back:#101728;--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6464;--byte:#ffe14d}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#101728;-webkit-user-select:none;user-select:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",system-ui,sans-serif}
@@ -103,7 +103,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .panel{position:fixed;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:24px;background:#101728e0}
 #start{background:#101728d9;gap:14px;padding:16px}#start>p{max-width:62em;margin-bottom:-6px}#start h1{font-size:clamp(40px,8vmin,72px)}
 h1{margin:0;font-size:clamp(52px,11vmin,96px);line-height:1;font-weight:900}
-.panel h2{margin:0;text-align:center;font-size:clamp(34px,7vmin,58px);line-height:1.1;font-weight:900}
+.panel h2,.settings h2{margin:0;text-align:center;font-size:clamp(34px,7vmin,58px);line-height:1.1;font-weight:900}
 .panel p{margin:0;max-width:40em;text-align:center;font-size:16px}
 #looks{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
 #looks button,.go{padding:16px 30px;background:var(--byte);color:var(--ink);font-size:21px;font-weight:900}
@@ -215,6 +215,7 @@ html:not([lang^=zh]) .touch #start #looks button{padding:8px 11px;font-size:15px
 .touch #goods.shelves button{grid-template-columns:1fr}.touch #goods.shelves canvas{max-width:60px}
 }
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage" tabindex="0"></canvas>
@@ -241,7 +242,7 @@ html:not([lang^=zh]) .touch #start #looks button{padding:8px 11px;font-size:15px
   <div data-b="score"></div><div data-b="flip" data-t="view"></div><div data-b="pause" id="pause" data-t="stop"></div>
   <div id="slots"><div data-b="slot1"></div><div data-b="slot2"></div><div data-b="slot3"></div><div data-b="slot4"></div><div data-b="drop" data-t="lay"></div></div>
 </div>
-<div id="start" class="panel" data-fit>
+<div id="start" class="panel">
   <h1 data-t="title"></h1>
   <p data-t="intro"></p>
   <p id="marks"><b class="us" data-t="mates"></b> <b class="them" data-t="foes"></b></p>
@@ -258,9 +259,9 @@ html:not([lang^=zh]) .touch #start #looks button{padding:8px 11px;font-size:15px
   <a class="plain hall" data-t="hall" hidden></a>
 </div>
 <div id="broken" class="panel" hidden><h2 data-t="broken"></h2><p data-t="brokenWhy"></p><a class="plain hall" data-t="hall" hidden></a></div>
-<div id="paused" class="panel" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-t="resume"></button><button class="plain" id="flip"></button><button class="plain" id="quit" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div>
-  <div class="set"><div><span data-t="sens"></span><button data-sens="-1" data-t="slower"></button><b id="sens"></b><button data-sens="1" data-t="faster"></button></div><div class="ph"><span data-t="autoFire"></span><button id="auto"></button></div><div><span data-t="sound"></span><button id="mute"></button></div></div><div class="rates"></div></div>
-<div id="done" class="panel" hidden><h2></h2><p></p><table id="table"></table><div class="rates"></div><div class="row"><button class="go" id="again" data-t="again"></button><a class="plain hall" data-t="hall" hidden></a></div></div>
+<div id="paused" class="panel" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-first data-t="resume"></button><button class="plain" id="flip"></button><button class="plain" id="quit" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  <div class="set"><div><span data-t="sens"></span><button data-sens="-1" data-t="slower"></button><b id="sens"></b><button data-sens="1" data-t="faster"></button></div><div class="ph"><span data-t="autoFire"></span><button id="auto"></button></div></div><div class="rates"></div></div>
+<div id="done" class="panel" hidden><h2></h2><p></p><table id="table"></table><div class="rates"></div><div class="row"><button class="go" id="again" data-first data-t="again"></button><a class="plain hall" data-t="hall" hidden></a></div></div>
 <script src="unpack.js"></script>
 </body>
 </html>

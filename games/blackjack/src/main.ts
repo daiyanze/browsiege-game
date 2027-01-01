@@ -6,6 +6,7 @@ import samples from 'mods:blackjack';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, Rng, keep, kept, type PadCap } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import FACES from 'virtual:faces';
 import { Scene, type Seat } from '../../../shared/content/betting';
@@ -44,7 +45,7 @@ let level = SKILLS[last.level as number] ? (last.level as number) : 1;
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 let helper = last.helper !== false;
 const look = lookOf(last.look);
-sound.muted = last.muted === true;
+const tuned = gameSettings('blackjack', [sound], () => { sound.wake(); sound.play('tick'); }, { muted: last.muted === true });
 layCarpet();
 let T = WORDS[lang];
 /** `seat` is the number of the seat that was paid for, 0 at the practice table. */
@@ -60,7 +61,7 @@ function left(t: unknown): Table | null {
   } catch { return null; }
 }
 let table = left(last.table);
-const save = () => keep('blackjack', { lang, level, hero, helper, look, muted: sound.muted, table });
+const save = () => keep('blackjack', { lang, level, hero, helper, look, table });
 
 // ---- the table now ---------------------------------------------------------------------------------
 let game: Game | null = null;
@@ -382,21 +383,21 @@ const io = inputs({
     double: { keys: ['KeyD'], pad: ['west'], run: (byPad) => { if (byPad ? mine() && !betting() && atTable() : atTable()) double(); } },
     split: { keys: ['KeyP'], pad: ['north'], run: (byPad) => { if (byPad ? mine() && !betting() && atTable() : atTable()) split(); } },
     view: { keys: ['KeyV'], pad: ['view'], run: () => { if (atTable()) turn(); } },
-    mute: { keys: ['KeyM'], run: () => $('m-sound').click() },
+    mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
   },
-  when: () => !party?.sheet,
+  settings: tuned, party,
   stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
 const { controls, keys, pad, guide } = io;
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!guide.close() && !party?.back() && !folds.close() && !close() && paused) pause(false); });
+const menu = new Menu(pad, () => io.front ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!io.close() && !folds.close() && !close() && paused) pause(false); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   controls.read();
-  holding(!guide.front && (keys.down('all') || (pad.active && pad.pull('north') > 0.5)), dt);
+  holding(!io.front && (keys.down('all') || (pad.active && pad.pull('north') > 0.5)), dt);
   controls.flush(); keys.flush();
   if (!pad.active) return;
   if (pad.pressed('menu')) return;
-  if (!atTable() || guide.front) return menu.read(dt);
+  if (!atTable() || io.front) return menu.read(dt);
   menu.read(dt);
   const way = nudges.read(dt);
   if (!mine()) { if (pad.pressed(pad.yes)) go(); return; }
@@ -515,7 +516,6 @@ function talk(): void {
   $('range').setAttribute('aria-label', T.amount);
   hints();
   buttons();
-  set('m-sound', T.sound, !sound.muted);
   set('m-help', T.helper, helper);
   $('levels').setAttribute('aria-label', T.level);
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = el('button', 'plain', t); b.onclick = () => { level = i; save(); for (const x of $('levels').children) x.setAttribute('aria-pressed', String(x === b)); }; b.setAttribute('aria-pressed', String(i === level)); return b; }));
@@ -584,12 +584,11 @@ $('l-close').onclick = () => { $('look').hidden = true; from?.focus({ preventScr
 $('view').onclick = turn;
 $('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').focus({ preventScroll: true }); };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
-$('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
 $('m-help').onclick = () => { helper = !helper; save(); set('m-help', T.helper, helper); draw(); };
 addEventListener('resize', () => { if (game && !$('game').hidden) draw(); });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (!atTable() || guide.front) return;
+  if (!atTable() || io.front) return;
   sound.wake();
   // A button that was reached with Tab is pressed by the browser.
   const own = (document.activeElement as HTMLElement | null)?.closest('button');
@@ -600,7 +599,7 @@ addEventListener('keydown', (e) => {
 // The arrows repeat while they are held.
 addEventListener('keydown', (e) => {
   const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 4, ArrowDown: -4 }[e.code];
-  if (!n || guide.front || !betting() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!n || io.front || !betting() || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   nudge(n);
 }, { capture: true });
@@ -608,7 +607,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 talk();
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'blackjack', samples, mod, party, loop, sound, keys: ['blackjack', 'blackjack-keys'], set: () => ({ blackjack: { lang, level, hero, helper, look } }) });
+mods({ id: 'blackjack', samples, mod, party, loop, sound: tuned, keys: ['blackjack', 'blackjack-keys', 'blackjack-settings'], set: () => ({ blackjack: { lang, level, hero, helper, look } }) });
 guideButtons(io, '#m-back');
 loop.start();
 // For the tests and the film.

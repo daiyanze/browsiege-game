@@ -6,6 +6,7 @@ import samples from 'mods:patience';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, ahead, keep, kept, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, pip } from '../../../shared/content/cards';
@@ -17,10 +18,12 @@ import { copy, last as end, rank, suit, tidy, up, type Card, type Kind, type Mov
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { count, far, good, online, sure, type Opts } from './online';
 import { Search } from './solve';
+import { music } from './music';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
 import { watching } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const SIGNS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -43,7 +46,7 @@ const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, u
 const row = (v: unknown, n: number) => Array.from({ length: n }, (_, i) => (Array.isArray(v) ? num(v[i]) : 0));
 let auto = last.auto !== false;
 let warn = last.warn !== false;
-sound.muted = last.muted === true;
+const tuned = gameSettings('patience', [sound], () => { sound.wake(); sound.play('lay'); }, { muted: last.muted === true });
 layCarpet();
 const books: Record<string, Record1> = Object.fromEntries(GAMES.map((g) => {
   const b = obj(obj(last.games)[g.id]);
@@ -76,7 +79,7 @@ const put = () => { const s = now(); return kinds().reduce((n, k, p) => n + (k =
 const seen = watching(mod, { get id() { return game.id; }, get mode() { return mode; }, get steps() { return steps.length; }, get secs() { return Math.floor(time); }, get home() { return put(); } });
 const save = () => {
   if (no && !race) book().play = over ? null : { no, mode, daily, auto0, steps, time: Math.round(time) };
-  keep('patience', { lang, auto, warn, muted: sound.muted, last: game.id, games: books });
+  keep('patience', { lang, auto, warn, last: game.id, games: books });
 };
 
 /** Does one step on the table and what follows by itself. Gives the moves that followed. */
@@ -297,7 +300,7 @@ function refuse(p: number, i: number): void {
   e.classList.remove('no'); void e.offsetWidth; e.classList.add('no');
 }
 function cut(to: number): void {
-  if (to >= states.length - 1) return;
+  if (to < 0 || to >= states.length - 1) return;
   const a = where(now());
   steps.length = to; states.length = to + 1; can.length = to + 1;
   if (can[to] !== false) told = false;
@@ -530,7 +533,7 @@ table.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag, dx = e.clientX - d.x, dy = e.clientY - d.y;
   if (!d.on) {
-    if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? 5 : 10) || !d.cards.length) return;
+    if (hyp(dx, dy) < (e.pointerType === 'mouse' ? 5 : 10) || !d.cards.length) return;
     d.on = true;
     drop();
     mark(null);
@@ -543,7 +546,7 @@ table.addEventListener('pointerup', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag;
   drag = null;
-  if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24) tap(d.p, d.i); return; }
+  if (!d.on) { if (hyp(e.clientX - d.x, e.clientY - d.y) < 24) tap(d.p, d.i); return; }
   if (busy()) return place();
   const x = d.from[0] + e.clientX - d.x, y = d.from[1] + e.clientY - d.y;
   // Of the places it may go to, the one it covers most.
@@ -592,7 +595,7 @@ function here(): HTMLElement | null {
   if (!to) {
     // The nearest to where it was.
     const [x, y] = cur ? at[cur[0]] : [0, 0];
-    to = cur ? all.map((a) => ({ a, d: Math.hypot(at[a[1]][0] - x, at[a[1]][1] - y) })).sort((a, b) => a.d - b.d)[0].a : all.find(([, p]) => kinds()[p] === 'col' || kinds()[p] === 'peak') ?? all[0];
+    to = cur ? all.map((a) => ({ a, d: hyp(at[a[1]][0] - x, at[a[1]][1] - y) })).sort((a, b) => a.d - b.d)[0].a : all.find(([, p]) => kinds()[p] === 'col' || kinds()[p] === 'peak') ?? all[0];
     if (!cur && kinds()[to[1]] === 'col') to = all.filter(([, p]) => p === to![1]).pop()!;
   }
   cur = [to[1], to[2]];
@@ -635,7 +638,7 @@ function lift(): void {
 /** The first button of what is being said. */
 const answer = () => $('say').querySelector<HTMLButtonElement>('button');
 onPress((e) => {
-  if (page !== 'game' || guide.front) return;
+  if (page !== 'game' || io.front) return;
   const f = document.activeElement as HTMLElement | null;
   if ((e.code === 'Enter' || e.code === 'Space') && f?.matches('button:focus-visible')) return;
   const all: Record<string, () => void> = { Enter: press, NumpadEnter: press, Space: lift };
@@ -644,7 +647,7 @@ onPress((e) => {
 // Held arrows repeat, as in any list.
 addEventListener('keydown', (e) => {
   const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.code];
-  if (!way || page !== 'game' || guide.front || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!way || page !== 'game' || io.front || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   steer(...way);
 });
@@ -660,20 +663,19 @@ const io = inputs({
   },
   // Escape first puts down what is carried, and goes back everywhere else.
   pause: (byPad, e) => {
-    if (byPad && party?.sheet) return;
     if (page === 'game') { if (e?.code === 'Escape' && carry) drop(); else open('paused'); } else if (page === 'paused' || e?.code === 'Escape') leave();
   },
   runs: {
     undo: { keys: ['KeyZ', 'Backspace'], run: () => { if (page === 'game') { sound.wake(); undo(); } } },
     hint: { keys: ['KeyH'], pad: ['north'], run: (byPad) => { if (page !== 'game') return; sound.wake(); const b = byPad ? answer() : null; if (b) b.click(); else hint(); } },
     lift: { pad: ['west'], run: () => { if (page === 'game') lift(); } },
-    mute: { keys: ['KeyM'], run: () => $('m-sound').click() },
+    mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
   },
-  when: () => !party?.sheet,
+  settings: tuned, party,
   stop: () => { if (page !== 'game') return; open('paused'); return () => { if (page === 'paused') leave(); }; },
 });
-const { pad, guide } = io;
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (page === 'game' ? null : $(page)), () => { if (!guide.close()) leave(); });
+const { pad } = io;
+const menu = new Menu(pad, () => io.front ?? (page === 'game' ? null : $(page)), () => { if (!io.close()) leave(); });
 const nudges = new Nudges(pad);
 function caps(): void {
   $('keys').textContent = pad.active ? io.named(T.padKeys) : io.hinted(T.keys);
@@ -683,7 +685,7 @@ function caps(): void {
 function command(dt: number): void {
   io.controls.read();
   if (!pad.active) return;
-  if (page !== 'game' || guide.front) return menu.read(dt);
+  if (page !== 'game' || io.front) return menu.read(dt);
   if (pad.pressed('menu')) return;
   if (pad.pressed(pad.yes)) press();
   if (pad.pressed(pad.no)) undo();
@@ -771,7 +773,7 @@ function title(): void {
 }
 const limit = () => { $<HTMLInputElement>('num').placeholder = T.numberHint(count(game, book().mode)); };
 function settings(): void {
-  for (const [id, on] of [['m-sound', !sound.muted], ['m-auto', auto], ['m-warn', warn]] as const) { $(id).setAttribute('aria-pressed', String(on)); $(id).querySelector('i')!.textContent = on ? T.on : T.off; }
+  for (const [id, on] of [['m-auto', auto], ['m-warn', warn]] as const) { $(id).setAttribute('aria-pressed', String(on)); $(id).querySelector('i')!.textContent = on ? T.on : T.off; }
   $('m-auto').hidden = !game.safe;
 }
 const fresh = (m = book().mode) => begin(sure(game, 1 + Math.floor(Math.random() * count(game, m)), m), m);
@@ -798,7 +800,6 @@ $('d-again').onclick = () => begin(no, mode, daily);
 $('read').onclick = $('m-rules').onclick = () => open('rules');
 $('close').onclick = $('m-back').onclick = leave;
 $('m-quit').onclick = $('d-quit').onclick = () => { away(); save(); show('title'); };
-$('m-sound').onclick = () => { sound.muted = !sound.muted; settings(); save(); };
 $('m-auto').onclick = () => { auto = !auto; settings(); save(); };
 $('m-warn').onclick = () => { warn = !warn; settings(); save(); };
 for (const [id, go] of [['b-undo', undo], ['b-hint', hint], ['b-again', again], ['pause', () => open('paused')]] as [string, () => void][]) $(id).onclick = (e) => { if (e.detail) $(id).blur(); go(); };
@@ -829,6 +830,8 @@ show('list');
 let shown = 0;
 const loop = new Loop((dt) => {
   command(dt);
+  // The rules are read beside the round, not instead of it.
+  music.scene(page === 'game' || page === 'paused' ? (ending > 0 ? null : 'slow') : null, page === 'paused');
   // In a race nobody's clock stands still.
   if (race && !over) { time = race.time; if (page === 'paused' && Math.floor(time) !== shown) { shown = Math.floor(time); $('time').textContent = clock(); } }
   if (page !== 'game' && !(race && over && ending > 0)) return;
@@ -840,9 +843,9 @@ const loop = new Loop((dt) => {
   if (hush > 0 && (hush -= dt) <= 0) say();
   think();
 });
-mods({ id: 'patience', samples, mod, party, loop, sound, keys: ['patience', 'patience-keys'], set: () => ({ patience: { lang, auto, warn } }), title: '#list' });
+mods({ id: 'patience', samples, mod, party, loop, sound: tuned, keys: ['patience', 'patience-keys', 'patience-settings'], set: () => ({ patience: { lang, auto, warn } }), title: '#list' });
 guideButtons(io, '#m-back', '#list');
 loop.start();
 // For the tests.
-Object.assign(window, { patience: { begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
+Object.assign(window, { patience: { music, begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
 fitted('list');

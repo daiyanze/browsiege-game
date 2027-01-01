@@ -1,5 +1,6 @@
 // What the balls run into: cushions with their jaws, and six holes.
 import { RUBBER, TABLES, type Kind, type TableData } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Wall { ax: number; ay: number; bx: number; by: number; /** Points at the cloth. */ nx: number; ny: number; long: number; /** In a pocket. */ jaw: boolean }
 /** A round edge, or a sharp one of radius 0. */
@@ -25,7 +26,7 @@ function build(d: TableData): Table {
   const t: Table = { ...d, walls: [], knobs: [], holes: [], lines: [] };
   const W = d.w / 2, H = d.h / 2, corner = jaw(d.corner, false), side = jaw(d.side, true);
   const wall = (a: [number, number], b: [number, number], inside: [number, number], jaw = true) => {
-    const dx = b[0] - a[0], dy = b[1] - a[1], long = Math.hypot(dx, dy);
+    const dx = b[0] - a[0], dy = b[1] - a[1], long = hyp(dx, dy);
     let nx = -dy / long, ny = dx / long;
     // The front is where the rubber is not.
     if (nx * (inside[0] - a[0]) + ny * (inside[1] - a[1]) > 0) { nx = -nx; ny = -ny; }

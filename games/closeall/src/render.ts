@@ -12,6 +12,7 @@ import { BACK, BOOST, BOSS, BURST, FOE, FORWARD, HZ, LENGTH, LOAD, POSES, SLASH,
 import { INK, drawFoe, type FoePose } from './foe-art';
 import { isHero, sizeOf, type Body, type Ev, type Sim, type Thing } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 const PX = 2.4;
 const TAU = Math.PI * 2;
@@ -284,7 +285,7 @@ export class Stage {
     if (b.lag > 0 && (a.do === 'hurt' || a.do === 'thrown')) x += b.lag % 2 ? 3 : -3;
     switch (a.do) {
       case 'free':
-        if (Math.hypot(b.vx, b.vy) > 40) { n = (['1', '0', '2', '0'] as const)[Math.floor(tick / (b.running ? 3.5 : 5.5)) % 4]; if (b.running) { p.turn = 0.14; p.wide = 1.05; } } else p.tall = 1 + Math.sin((tick + b.id * 20) * 0.09) * 0.018;
+        if (hyp(b.vx, b.vy) > 40) { n = (['1', '0', '2', '0'] as const)[Math.floor(tick / (b.running ? 3.5 : 5.5)) % 4]; if (b.running) { p.turn = 0.14; p.wide = 1.05; } } else p.tall = 1 + Math.sin((tick + b.id * 20) * 0.09) * 0.018;
         break;
       case 'air': if (!a.n) { n = '2'; p.tall = 1.08; p.wide = 0.94; p.turn = b.vz > 0 ? -0.08 : 0.08; } break;
       case 'burst': n = 'second'; p.wide = a.t < BURST.live + 6 ? Math.cos(a.t * 0.9) || 0.1 : 1; break;
@@ -546,7 +547,7 @@ export class Stage {
     const wind = a.do === 'wind' ? Math.min(1, a.t / (kind === 'boss' ? b.mind.think : a.n || 1)) : a.do === 'restart' ? 1 : 0;
     const air = a.do === 'thrown' && !a.n;
     const pose: FoePose = {
-      step: a.do === 'strike' && kind === 'cookie' ? a.t * 0.16 : tick * (kind === 'boss' ? 0.14 : 0.24) + b.id, walking: a.do === 'free' && Math.hypot(b.vx, b.vy) > 20, wind, act: a.do === 'strike' || (kind === 'boss' && a.do === 'thrown'), hurt: a.do === 'hurt' || air || a.do === 'dazed', dead: b.hp <= 0,
+      step: a.do === 'strike' && kind === 'cookie' ? a.t * 0.16 : tick * (kind === 'boss' ? 0.14 : 0.24) + b.id, walking: a.do === 'free' && hyp(b.vx, b.vy) > 20, wind, act: a.do === 'strike' || (kind === 'boss' && a.do === 'thrown'), hurt: a.do === 'hurt' || air || a.do === 'dazed', dead: b.hp <= 0,
       turn: air ? -(b.act.t * 0.13) : a.do === 'lie' ? -1.5 : a.do === 'hurt' ? (a.n === 99 ? -1.4 : -0.22) : a.do === 'dazed' ? Math.sin(tick * 0.16) * 0.09 : a.do === 'strike' && kind === 'boss' && a.n === 0 ? 0 : 0,
       tint: b.id, label: kind === 'boss' ? T.bossTitle : `00:0${Math.ceil(b.fuse / HZ) || 9}`, done: 1 - b.hp / b.max, flash: (b.lag > 2 && tick % 2 === 0) || (b.fuse > 0 && tick % (b.fuse < 60 ? 8 : 22) < 4),
     };

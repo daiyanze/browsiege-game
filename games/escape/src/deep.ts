@@ -13,6 +13,7 @@ import { itemIcon, type Renderer, byteIcon, gateDone, toss, traceColor } from '.
 import { isItem } from './shop';
 import { GUNS, POPUPS, type Body, type Person, type Sim } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 /** One cell is one unit. */
 const U = 1 / CELL;
@@ -357,12 +358,12 @@ export class Deep {
       const [ax, ay, ah] = [z.x - x, z.y - y, z.up + 28 - h];
       const t = ax * dx + ay * dy + ah * dh;
       if (t < past || t > best) continue;
-      if (Math.hypot(ax - dx * t, ay - dy * t) < 20 && Math.abs(ah - dh * t) < 36) best = t;
+      if (hyp(ax - dx * t, ay - dy * t) < 20 && Math.abs(ah - dh * t) < 36) best = t;
     }
     for (let t = past; t < best; t += 12) if (this.solidUp(sim, x + dx * t, y + dy * t) > h + dh * t) best = t;
     const [tx, ty] = [x + dx * best - me.x, y + dy * best - me.y];
     // At one's own feet there is no direction.
-    return Math.hypot(tx, ty) < 70 ? this.yaw : Math.atan2(ty, tx);
+    return hyp(tx, ty) < 70 ? this.yaw : Math.atan2(ty, tx);
   }
 
   // ---- a frame ------------------------------------------------------------------------
@@ -411,7 +412,7 @@ export class Deep {
     const p = this.cam;
     const [dx, dy] = [x - p.x * CELL, y - p.z * CELL];
     const ahead = dx * Math.cos(this.yaw) + dy * Math.sin(this.yaw);
-    if (this.eyes || this.back < 60) return Math.hypot(dx, dy) < 52;
+    if (this.eyes || this.back < 60) return hyp(dx, dy) < 52;
     return ahead < this.back * Math.cos(this.pitch) - 14;
   }
   private turned(x: number, y: number): number { return -this.look(x, y) - Math.PI / 2; }
@@ -498,7 +499,7 @@ export class Deep {
     for (const p of s.people) if (!p.escaped) this.person(sim, p, at(p), p === me, mix);
     for (const z of s.popups) {
       const [x, y] = at(z);
-      if (Math.hypot(x - mx, y - my) > 1350) continue;
+      if (hyp(x - mx, y - my) > 1350) continue;
       const k = z.kind === 2 ? 1.75 : 1.35;
       const f = z.off ? 1 : z.climb ? Math.floor(z.climb * 12) % 2 : z.claw ? 2 : Math.floor(z.walk * (z.kind === 1 ? 9 : 6)) % 2;
       // They look to the right of their picture; on this side of the camera that is the way they walk.
@@ -531,19 +532,19 @@ export class Deep {
     }
     for (const b of s.bytes) {
       const [x, y] = at(b);
-      if (Math.hypot(x - mx, y - my) > 900 || (b.t < 3 && Math.floor(b.t * 8) % 2)) continue;
+      if (hyp(x - mx, y - my) > 900 || (b.t < 3 && Math.floor(b.t * 8) % 2)) continue;
       const z = b.n > 10 ? 20 : 14;
       const up = sim.level(x, y);
       this.shade(x, y, up, z * 0.5);
       this.icon('byte', x, y, up + z * 0.6 + 3 + Math.abs(Math.sin(t * 4 + b.id)) * 5, z * U);
     }
     for (const k of s.pickups) {
-      if (k.back > s.tick || Math.hypot(k.x - mx, k.y - my) > 1200) continue;
+      if (k.back > s.tick || hyp(k.x - mx, k.y - my) > 1200) continue;
       const lift = 24 + Math.sin(t * 3 + k.x) * 3;
       this.shade(k.x, k.y, 0, 16);
       if (isItem(k.kind)) this.icon(k.kind, k.x, k.y, lift, 0.85);
       else this.arm(k.kind, k.x, k.y, lift, t * 1.4, 1.6);
-      if (Math.hypot(k.x - mx, k.y - my) < 230 && sim.sees(me, k)) this.name(isItem(k.kind) ? T.items[k.kind] : T.guns[k.kind], k.x, k.y, 56, '#ffd447', 14);
+      if (hyp(k.x - mx, k.y - my) < 230 && sim.sees(me, k)) this.name(isItem(k.kind) ? T.items[k.kind] : T.guns[k.kind], k.x, k.y, 56, '#ffd447', 14);
     }
     for (const w of s.walls) {
       if (w.dam) { this.dam(w); continue; }
@@ -560,7 +561,7 @@ export class Deep {
       const life = q.t / (beam ? 0.22 : 0.07);
       const h = q.up + 26;
       // One's own shots come out of the gun in one's hands.
-      const own = this.eyes && Math.hypot(q.x - me.x, from - me.y) < 40;
+      const own = this.eyes && hyp(q.x - me.x, from - me.y) < 40;
       for (const [x, y] of q.to) {
         const a = beam ? 0 : 0.6 * (1 - life);
         this.line(q.x + (x - q.x) * a + (own ? -Math.sin(this.yaw) * 7 : 0), from + (y - from) * a + (own ? Math.cos(this.yaw) * 7 : 0), own ? h + 10 : h, x, y, 26, beam ? '#5dff8f' : traceColor(q.gun), beam ? 12 * life : 1.6, Math.min(1, life));
@@ -622,7 +623,7 @@ export class Deep {
 
   private person(sim: Sim, p: Person, [x, y]: [number, number], mine: boolean, mix: number): void {
     const { art, over: g } = this;
-    if (Math.hypot(x - art.cam.x, y - art.cam.y) > 1350) return;
+    if (hyp(x - art.cam.x, y - art.cam.y) > 1350) return;
     const t = art.t;
     const row = CAST.indexOf(p.hero);
     const sick = !p.human && (!p.turn || Math.floor(p.turn * 12) % 2 === 0);
@@ -631,7 +632,7 @@ export class Deep {
       return;
     }
     const k = 1.22 * (p.hero === 'pig' && p.human ? 1 + Math.min(0.2, p.kills * 0.005) : 1);
-    const moving = Math.hypot(p.mx, p.my) > 0.1 && !p.down && !p.turn;
+    const moving = hyp(p.mx, p.my) > 0.1 && !p.down && !p.turn;
     const a = p.human ? p.aim : moving ? Math.atan2(p.my, p.mx) : p.aim;
     const posing = art.pose.has(p.id) && p.human;
     const step = posing ? 3 : moving ? [1, 0, 2, 0][Math.floor(p.walk * 9) % 4] : 0;
@@ -664,7 +665,7 @@ export class Deep {
     if (mine) return;
     if (!p.human) this.on(x, y, up + 66, (g) => signs(g, 0, 0, p.daze, p.mark, t));
     if (p.claw) this.on(x, y, up + 34, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 3; for (let i = -1; i < 2; i++) { g.beginPath(); g.arc(i * 6, 0, 15, -1.2, 0.8); g.stroke(); } });
-    if (p.down || Math.hypot(x - art.cam.x, y - art.cam.y) > (p.human ? 330 : 620) || !sim.sees(sim.s.people[art.me], p)) return;
+    if (p.down || hyp(x - art.cam.x, y - art.cam.y) > (p.human ? 330 : 620) || !sim.sees(sim.s.people[art.me], p)) return;
     this.name(art.called(p.id), x, y, up + 80, p.human ? '#fff' : '#c8ff4a', 12);
     g.globalAlpha = 1;
   }
@@ -713,7 +714,7 @@ export class Deep {
     else if (!me.human) v = sim.along(sim.scents, me.x, me.y);
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
     else v = this.art.spotToBe(sim, me);
-    if (!v || !Math.hypot(v[0], v[1])) return;
+    if (!v || !hyp(v[0], v[1])) return;
     this.art.turnTo(Math.atan2(v[1], v[0]));
     const a = this.art.way;
     const d = (this.eyes ? 92 : 62) + Math.sin(this.art.t * 6) * 4;
@@ -724,7 +725,7 @@ export class Deep {
   private hand(me: Person, dt: number): void {
     const { arms, art } = this;
     arms.hold(me.gun, null, 0, { size: 0.0122 * Math.min(1, 30 / art.guns[me.gun].img.width), rim: true });
-    this.bob += Math.hypot(me.mx, me.my) * dt * 9;
+    this.bob += hyp(me.mx, me.my) * dt * 9;
     const kick = art.flash.has(me.id) && me.gun !== 'shield' ? 1 : 0;
     const swing = (art.swings.get(me.id) || 0) / 0.22;
     // The hammer goes in the left hand, where one can read it.
@@ -744,7 +745,7 @@ export class Deep {
     const [x, y] = [this.w / 2, this.h / 2];
     if (!me.human) { g.fillStyle = '#7fb83222'; g.fillRect(0, 0, this.w, this.h); }
     if (me.human && !me.escaped) for (const z of sim.zombies()) {
-      const d = Math.hypot(z.x - me.x, z.y - me.y);
+      const d = hyp(z.x - me.x, z.y - me.y);
       if (d > 190 || z.ice) continue;
       const off = Math.atan2(z.y - me.y, z.x - me.x) - this.yaw;
       if (Math.cos(off) > 0.62) continue;

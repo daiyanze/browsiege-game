@@ -3,6 +3,8 @@
 import { Input, Nudges, Pad, PadButton, ahead } from '../../../shared/engine';
 import { setPad } from '../i18n/game';
 import { clamp } from './types';
+import type { Binds, PadAct } from './keys';
+import { hyp } from '../../../shared/content/hyp';
 
 /** What can be chosen on the screen right now. */
 export interface Choice {
@@ -20,6 +22,9 @@ export interface Choice {
 
 export interface HandHost {
   input: Input;
+  binds: Binds;
+  /** The next button that is pressed is meant for this, not for what it usually does. */
+  grab: ((b: PadButton) => void) | null;
   player: { x: number; y: number; car: unknown; dead: boolean };
   choice(): Choice | null;
   /** In the tide, weapons fire by themselves. */
@@ -31,12 +36,12 @@ export interface HandHost {
 
 /** Buttons for the keys of the shop. */
 const SHOP: Record<string, PadButton> = { KeyR: 'north', KeyL: 'west', KeyT: 'view', KeyE: 'r2' };
-/** Buttons for the keys of the city. */
-const CITY: [PadButton, string][] = [['south', 'KeyE'], ['north', 'KeyF'], ['r1', 'KeyQ'], ['up', 'KeyT'], ['view', 'KeyH'], ['menu', 'Escape']];
 const ARROW = (x: number, y: number) => (x ? (x > 0 ? 'ArrowRight' : 'ArrowLeft') : y > 0 ? 'ArrowDown' : 'ArrowUp');
 
 export class Hand {
-  private pad: Pad<'KeyE' | 'Space'>;
+  private pad: Pad<PadAct>;
+  /** What the buttons do in the city. The gamepad reads it each time. */
+  private map: Partial<Record<PadButton, PadAct>> = {};
   private nudges: Nudges;
   /** Keys that are down because of a button here. */
   private held = new Set<string>();
@@ -48,19 +53,26 @@ export class Hand {
 
   /** Make it before the input is attached, or it never hears of the keys. */
   constructor(private g: HandHost) {
-    this.pad = new Pad({ south: 'KeyE', east: 'Space' }, () => !g.choice() && !g.tiding, (lost) => this.changed(lost));
+    this.pad = new Pad(this.map, () => !g.choice() && !g.tiding, (lost) => this.changed(lost));
     this.nudges = new Nudges(this.pad);
   }
   get active(): boolean { return this.pad.active; }
 
   private changed(lost: boolean): void {
-    const { pad } = this;
     this.letGo();
     this.cross = null;
+    this.rename();
+    this.g.handChanged(lost);
+  }
+  /** The player has chosen other buttons, or has another gamepad. */
+  rename(): void {
+    const { pad } = this, { binds } = this.g;
+    for (const b in this.map) delete this.map[b as PadButton];
+    for (const act in binds.pad) this.map[binds.pad[act as PadAct]] = act as PadAct;
     const names: Record<string, string> = { move: pad.cap('lstick') };
     for (const b of ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'view', 'menu', 'up', 'rstick', 'yes', 'no'] as const) names[b] = pad.cap(b);
+    for (const act in binds.pad) names[act] = pad.cap(binds.pad[act as PadAct]);
     setPad(pad.active ? names : null);
-    this.g.handChanged(lost);
   }
   private letGo(): void {
     const { input } = this.g;
@@ -85,11 +97,9 @@ export class Hand {
     return this.active ? { gas: this.pad.pull('r2') - this.pad.pull('l2'), turn: this.pad.left.x } : null;
   }
 
-  /** What is written on a key cap. `chosen` says that the press goes to whatever is marked. */
-  cap(key: string): string {
-    if (!this.active) return key;
-    const b = CITY.find(([, k]) => k === 'Key' + key)?.[0];
-    return b ? this.pad.cap(b) : key;
+  /** What a button is called. */
+  cap(b: PadButton): string {
+    return this.pad.cap(b);
   }
   /** The same on a screen: the name, and whether it always works or only on what is marked. */
   screenCap(code: string, shop: boolean, grid: boolean): { cap: string; always: boolean } | null {
@@ -105,7 +115,8 @@ export class Hand {
     pad.read();
     if (!pad.active) return;
     const choice = g.choice();
-    if (choice) this.choose(choice, dt);
+    if (g.grab) { const [b] = pad.take(); if (b) g.grab(b); }
+    else if (choice) this.choose(choice, dt);
     else {
       this.screen = '';
       if (g.tiding) { if (pad.pressed('menu')) input.pressed.add('Escape'); }
@@ -116,10 +127,17 @@ export class Hand {
 
   private city(): void {
     const { pad, g } = this, { input } = g;
-    for (const [b, key] of CITY) if (pad.pressed(b)) input.pressed.add(key);
-    if (pad.pressed('l1')) input.wheel = -1;
-    for (const k of ['KeyE', 'Space'] as const) {
-      if (pad.down(k)) { this.held.add(k); input.keys.add(k); }
+    if (pad.pressed('view')) input.pressed.add('KeyH');
+    if (pad.pressed('menu')) input.pressed.add('Escape');
+    for (const b in this.map) {
+      const act = this.map[b as PadButton]!;
+      if (!pad.pressed(b as PadButton)) continue;
+      if (act === 'back') input.wheel = -1;
+      else input.pressed.add(g.binds.keys[act]);
+    }
+    for (const act of ['use', 'brake'] as const) {
+      const k = g.binds.keys[act];
+      if (pad.down(act)) { this.held.add(k); input.keys.add(k); }
       else if (this.held.delete(k)) input.keys.delete(k);
     }
     input.mouseDown = !g.player.car && pad.pull('r2') > 0.35;
@@ -131,7 +149,7 @@ export class Hand {
     const { pad, g } = this, p = g.player;
     if (p.car || p.dead) { this.cross = null; return; }
     const { x, y } = pad.right;
-    const r = Math.hypot(x, y), l = Math.hypot(pad.left.x, pad.left.y);
+    const r = hyp(x, y), l = hyp(pad.left.x, pad.left.y);
     if (r > 0.25) this.way = Math.atan2(y, x);
     else if (l > 0.2) this.way = Math.atan2(pad.left.y, pad.left.x);
     const far = 150 + 230 * Math.max(0, r - 0.25);
@@ -139,7 +157,7 @@ export class Hand {
     // A stick is less exact than a mouse, so it finds those who are nearly in line.
     let least = 0.24;
     for (const n of g.threats()) {
-      if (Math.hypot(n.x - p.x, n.y - p.y) > 440) continue;
+      if (hyp(n.x - p.x, n.y - p.y) > 440) continue;
       const a = Math.atan2(n.y - p.y, n.x - p.x) - this.way, d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
       if (d < least) { least = d; to = { x: n.x, y: n.y - 16 }; }
     }
@@ -169,7 +187,7 @@ export class Hand {
     const middle = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     // Screens are made anew all the time, so it is the place that stays.
     const { at } = this;
-    const far = (el: HTMLElement) => { const m = middle(el); return Math.hypot(m.x - at!.x, m.y - at!.y); };
+    const far = (el: HTMLElement) => { const m = middle(el); return hyp(m.x - at!.x, m.y - at!.y); };
     let now = at ? c.els.reduce<HTMLElement | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined) : c.first;
     if (now && way) now = ahead(c.els, now, way) ?? now;
     if (!now) return;

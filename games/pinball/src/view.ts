@@ -7,6 +7,7 @@ import { foePic, type PopupKind } from '../../../shared/content/popups';
 import { BEAST, FLIP, PULL, R, WIDE, type TableId } from './data';
 import { EDGE, table, type P, type Table } from './tables';
 import { Sim, aim, moved, tip, where, type Ball } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 type Ctx = CanvasRenderingContext2D;
 /** Each table's own colours: the floor, what is printed on it, the walls from the side and from above, and what shines. */
@@ -33,7 +34,7 @@ const INK = '#0b0f1a';
 const HIGH = 2.1, UP = 1.1, RAIL = 7;
 const SHEET = { w: 58, h: 68 };
 const round = (g: Ctx, x: number, y: number, r: number, fill: string): void => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-function path(g: Ctx, at: readonly P[], dx = 0, dy = 0): void { g.beginPath(); at.forEach(([x, y], i) => (i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy))); if (at.length === 1) g.lineTo(at[0][0] + dx + 0.01, at[0][1] + dy); }
+function path(g: Ctx, at: readonly P[], dx = 0, dy = 0): void { g.beginPath(); for (let i = 0; i < at.length; i++) { const q = at[i]; if (i) g.lineTo(q[0] + dx, q[1] + dy); else g.moveTo(q[0] + dx, q[1] + dy); } if (at.length === 1) g.lineTo(at[0][0] + dx + 0.01, at[0][1] + dy); }
 function stroke(g: Ctx, at: readonly P[], wide: number, color: string, dx = 0, dy = 0): void { g.lineCap = g.lineJoin = 'round'; g.lineWidth = wide; g.strokeStyle = color; path(g, at, dx, dy); g.stroke(); }
 /** Something that stands up: its shadow is drawn before, on the floor. */
 function solid(g: Ctx, at: readonly P[], wide: number, side: string, top: string, high = HIGH): void { for (let z = 0; z < high; z += 0.35) stroke(g, at, wide, side, 0, -z); stroke(g, at, wide, top, 0, -high); }
@@ -148,7 +149,7 @@ function railsOf(t: Table, k: number): HTMLCanvasElement | null {
     const at = lifted(r.at, r.way, r.long);
     for (let i = 0; i < at.length; i += 6) { const q = at[i], f = r.at[i]; stroke(g, [[f[0] + 3, f[1]], [q[0] + 3, q[1]]], 0.7, p.side); }
     // Two rails of wire with hoops, so that one still sees what is below.
-    const edge = (side: number): P[] => at.map((q, i) => { const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * side, q[1] + ((b[0] - a[0]) / l) * side]; }), l = edge(-2.3), q = edge(2.3);
+    const edge = (side: number): P[] => at.map((q, i) => { const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * side, q[1] + ((b[0] - a[0]) / l) * side]; }), l = edge(-2.3), q = edge(2.3);
     g.globalAlpha = 0.28; stroke(g, at, 4.6, p.side); g.globalAlpha = 1;
     for (let i = 0, last = -9; i < at.length; i++) if (r.way[i] - last > 5) { last = r.way[i]; stroke(g, [l[i], q[i]], 0.9, INK); stroke(g, [l[i], q[i]], 0.5, p.top); }
     for (const w of [l, q]) { stroke(g, w, 1.5, INK); stroke(g, w, 0.9, p.top); stroke(g, w, 0.3, '#fff', -0.15, -0.15); }
@@ -301,13 +302,13 @@ export class View {
       for (let q = -8 + (((move % 5) + 5) % 5); q < long + 5; q += 5) { g.globalAlpha = 0.85; g.fillStyle = p.print; g.beginPath(); const e = 2 * way; g.moveTo(q, 0.6); g.lineTo(q + e, wide / 2); g.lineTo(q, wide - 0.6); g.lineTo(q + 1.8, wide - 0.6); g.lineTo(q + 1.8 + e, wide / 2); g.lineTo(q + 1.8, 0.6); g.fill(); }
       g.globalAlpha = 1; g.fillStyle = p.glow; g.fillRect(0, 0, long, 0.5); g.fillRect(0, wide - 0.5, long, 0.5); g.restore();
     }
-    for (const [i, k] of t.discs.entries()) {
+    for (let i = 0, k = t.discs[0]; i < t.discs.length; k = t.discs[++i]) {
       const w = sim.whirl(i), a = this.still ? 0 : this.now * w * 4;
       round(g, k.x, k.y, k.r + 0.9, p.side); round(g, k.x, k.y, k.r, p.print); g.fillStyle = p.glow; g.globalAlpha = 0.75;
       for (let j = 0; j < 6; j += 2) { g.beginPath(); g.moveTo(k.x, k.y); g.arc(k.x, k.y, k.r - 0.6, a + (j * Math.PI) / 3, a + ((j + 1) * Math.PI) / 3); g.fill(); }
       g.globalAlpha = 1; round(g, k.x, k.y, 2, p.side); round(g, k.x, k.y, 1.2, p.top);
     }
-    for (const [i, k] of t.arrows.entries()) {
+    for (let i = 0, k = t.arrows[0]; i < t.arrows.length; k = t.arrows[++i]) {
       const on = i === s.arrow && flash; g.save(); g.translate(k.x, k.y); g.rotate(k.dir);
       const shape = (r: number, color: string): void => { g.fillStyle = color; g.beginPath(); g.moveTo(4 + r, 0); g.lineTo(-0.6, -3 - r); g.lineTo(-0.6, -1.3 - r * 0.6); g.lineTo(-4 - r * 0.6, -1.3 - r * 0.6); g.lineTo(-4 - r * 0.6, 1.3 + r * 0.6); g.lineTo(-0.6, 1.3 + r * 0.6); g.lineTo(-0.6, 3 + r); g.fill(); };
       if (on) { g.globalAlpha = 0.3; shape(2, p.glow); g.globalAlpha = 1; } shape(0.8, p.side); shape(0, on ? p.glow : p.print);
@@ -323,15 +324,15 @@ export class View {
     }
     for (const [x, y] of t.posts) { round(g, x, y, 2.1, p.side); if (!s.post) round(g, x, y, 1.3, p.print); }
     if (t.kicks) for (const i of [0, 1]) { const x = i ? 87 : 6, y = t.h - 7, on = s.kick[i], hit = this.fresh(`kick${i}`, 0.3); g.fillStyle = p.side; g.fillRect(x - 3.2, y - 1 - hit * 9, 6.4, 8 + hit * 9); g.fillStyle = on ? p.glow : p.print; g.fillRect(x - 2.6, y - 1.6 - hit * 9, 5.2, 2.2); for (let j = 0; j < 3; j++) stroke(g, [[x - 1.8, y + 2 + j * 1.6], [x + 1.8, y + 2.7 + j * 1.6]], 0.5, '#cfd6e2'); }
-    for (const [i, k] of t.captives.entries()) { const on = this.fresh(`captive${i}`, 0.4), x = k.x + k.ux * (k.long + R + 0.6), y = k.y + k.uy * (k.long + R + 0.6); stroke(g, [[k.x, k.y], [x, y]], 5.6, p.side); round(g, x, y, 1.9, on ? '#fff' : p.pop); }
-    for (const [i, m] of t.magnets.entries()) {
+    for (let i = 0, k = t.captives[0]; i < t.captives.length; k = t.captives[++i]) { const on = this.fresh(`captive${i}`, 0.4), x = k.x + k.ux * (k.long + R + 0.6), y = k.y + k.uy * (k.long + R + 0.6); stroke(g, [[k.x, k.y], [x, y]], 5.6, p.side); round(g, x, y, 1.9, on ? '#fff' : p.pop); }
+    for (let i = 0, m = t.magnets[0]; i < t.magnets.length; m = t.magnets[++i]) {
       const on = sim.magnetOn(i), u = ((s.tick / 60 / PULL.every + m.from) % 1) * PULL.every;
       g.globalAlpha = on ? 0.55 : u > PULL.every - 0.7 ? 0.3 : 0; g.strokeStyle = p.glow; g.lineWidth = 1.3;
       for (let j = 0; j < 3; j++) { const r = on ? m.r * (1 - ((this.now * 1.4 + j / 3) % 1)) : m.r; g.beginPath(); g.arc(m.x, m.y, Math.max(1, r), 0, 7); g.stroke(); }
       g.globalAlpha = 1;
     }
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const [i, l] of t.lamps.entries()) {
+    for (let i = 0, l = t.lamps[0]; i < t.lamps.length; l = t.lamps[++i]) {
       const on = s.lit[i]; round(g, l.x, l.y, 3.3, p.side); round(g, l.x, l.y, 2.7, on ? p.glow : p.print);
       g.font = `900 3.8px ${FONT}`; g.fillStyle = on ? INK : p.top; g.fillText(l.text, l.x, l.y + 0.2);
     }
@@ -343,8 +344,8 @@ export class View {
   private standing(sim: Sim, p: Paint, deck: boolean): void {
     const { g } = this, { s, t } = sim;
     if (!deck) this.moving(sim, p);
-    if (!deck) for (const [i, k] of t.captives.entries()) { const c = s.cage[i]; this.ball(k.x + k.ux * c.at, k.y + k.uy * c.at, p); }
-    for (const [i, k] of t.targets.entries()) {
+    if (!deck) for (let i = 0, k = t.captives[0]; i < t.captives.length; k = t.captives[++i]) { const c = s.cage[i]; this.ball(k.x + k.ux * c.at, k.y + k.uy * c.at, p); }
+    for (let i = 0, k = t.targets[0]; i < t.targets.length; k = t.targets[++i]) {
       if (!!k.deck !== deck) continue;
       if (k.move) {
         const [dx, dy] = moved(k, sim.secs), hit = this.fresh(`mover${i}`), at: P[] = [[k.x1 + dx, k.y1 + dy], [k.x2 + dx, k.y2 + dy]], q = foePic('popup', hit ? 1 : 0), w = 9, h = (w * q.h) / q.w;
@@ -354,15 +355,15 @@ export class View {
       const hit = this.fresh(`target${i}`), at: P[] = [[k.x1, k.y1], [k.x2, k.y2]];
       if (k.brick) { const w = k.x2 - k.x1 + 3.6, x = k.x1 - 1.8, y = k.y1 - 2; g.fillStyle = p.side; g.fillRect(x, y - HIGH, w, 4 + HIGH); g.fillStyle = s.hp[i] > 1 ? p.top : p.glow; g.fillRect(x, y - HIGH, w, 4); g.fillStyle = '#fff6'; g.fillRect(x, y - HIGH, w, 0.8); } else solid(g, at, 2.2, p.side, hit ? '#fff' : k.stand ? p.pop : p.glow, 3);
     }
-    if (!deck) for (const [i, k] of t.spins.entries()) {
+    if (!deck) for (let i = 0, k = t.spins[0]; i < t.spins.length; k = t.spins[++i]) {
       const a = s.spin[i] * 5, h = k.x1 === k.x2;
       if (h) { stroke(g, [[k.x1, k.y1], [k.x2, k.y2]], 0.6, p.top); stroke(g, [[k.x1 - Math.sin(a) * 2, k.y1 + 3], [k.x1 - Math.sin(a) * 2, k.y2 - 3]], 1.2, p.glow); } else { const q = Math.abs(Math.cos(a)) * 5 + 0.7; stroke(g, [[k.x1, k.y1 - 2], [k.x2, k.y2 - 2]], 0.6, p.top); g.fillStyle = Math.cos(a) > 0 ? p.glow : p.pop; g.fillRect(k.x1 + 1.4, k.y1 - 2 - q / 2, k.x2 - k.x1 - 2.8, q); }
     }
-    if (!deck) for (const [i, k] of t.rings.entries()) {
+    if (!deck) for (let i = 0, k = t.rings[0]; i < t.rings.length; k = t.rings[++i]) {
       const each = 6.2832 / k.gaps; g.lineCap = 'round';
       for (const [z, c] of [[0, p.side], [0.7, p.side], [1.4, p.side], [HIGH, p.glow]] as [number, string][]) for (let j = 0; j < k.gaps; j++) { g.lineWidth = 1.9; g.strokeStyle = c; g.beginPath(); g.arc(k.x, k.y - z, k.r, s.turn[i] + j * each + k.wide, s.turn[i] + (j + 1) * each); g.stroke(); }
     }
-    for (const [i, k] of t.bumps.entries()) {
+    for (let i = 0, k = t.bumps[0]; i < t.bumps.length; k = t.bumps[++i]) {
       if (!!k.deck !== deck) continue;
       const [bx, by] = where(k, sim.secs), b = { ...k, x: bx, y: by }, hit = this.fresh(b.tag + i), r = b.r * (1 + hit * 0.12);
       if (b.turn) { g.globalAlpha = 0.3; round(g, b.x + 1.2, b.y + 1.4, b.r, '#000'); g.globalAlpha = 1; }
@@ -370,8 +371,8 @@ export class View {
       round(g, b.x, b.y - HIGH, r, hit ? '#fff' : p.top); round(g, b.x, b.y - HIGH, r * 0.8, hit ? p.glow : p.pop);
       const q = foePic(b.pic as PopupKind, hit ? 1 : 0), w = Math.min(r * 1.75, (r * 1.5 * q.w) / q.h), h = (w * q.h) / q.w; g.imageSmoothingEnabled = false; g.drawImage(q.img, b.x - w / 2, b.y - HIGH - h * 0.56, w, h); g.imageSmoothingEnabled = true;
     }
-    if (!deck) for (const [i, k] of t.slings.entries()) { const hit = this.fresh(`sling${i}`); if (hit) { const mx = (k.a[0] + k.b[0]) / 2 + (k.a[0] < 46 ? 1.6 : -1.6) * hit, my = (k.a[1] + k.b[1]) / 2 - 1.2 * hit; stroke(g, [k.a, [mx, my], k.b], 1.4, '#fff', 0, -HIGH); } }
-    for (const [i, f] of t.flips.entries()) {
+    if (!deck) for (let i = 0, k = t.slings[0]; i < t.slings.length; k = t.slings[++i]) { const hit = this.fresh(`sling${i}`); if (hit) { const mx = (k.a[0] + k.b[0]) / 2 + (k.a[0] < 46 ? 1.6 : -1.6) * hit, my = (k.a[1] + k.b[1]) / 2 - 1.2 * hit; stroke(g, [k.a, [mx, my], k.b], 1.4, '#fff', 0, -HIGH); } }
+    for (let i = 0, f = t.flips[0]; i < t.flips.length; f = t.flips[++i]) {
       if (!!f.deck !== deck) continue;
       const a = s.angle[i], [x, y] = tip(f, a), shape = (dy: number, grow: number, color: string): void => {
         const u = Math.atan2(y - f.y, x - f.x), r1 = 2.1 + grow, r2 = 1.5 + grow; g.fillStyle = color; g.beginPath(); g.arc(f.x, f.y + dy, r1, u + 1.6, u - 1.6); g.arc(x, y + dy, r2, u - 1.6, u + 1.6); g.closePath(); g.fill();
@@ -380,14 +381,14 @@ export class View {
       for (let z = 0; z < HIGH; z += 0.5) shape(-z, 0, p.side); shape(-HIGH, 0, '#fff'); shape(-HIGH, -0.55, s.tilt ? '#8a8f99' : a < FLIP.rest - 0.1 ? p.glow : p.pop); round(g, f.x, f.y - HIGH, 0.8, '#fff');
     }
     if (deck) return;
-    for (const [i, k] of t.beasts.entries()) {
+    for (let i = 0, k = t.beasts[0]; i < t.beasts.length; k = t.beasts[++i]) {
       const q = s.beast[i], hit = this.fresh(`beast${i}`, 0.25), pic = beastPic(p, k.w, k.h, q.open ? 2 : hit ? 1 : 0), w = pic.width / GRAIN, h = pic.height / GRAIN, eats = s.balls.some((b) => b.hole >= 0 && t.holes[b.hole].beast === i);
       const jig = this.still ? 0 : eats ? Math.sin(this.now * 26) * 0.7 : hit * Math.sin(this.now * 60) * 0.8;
       g.imageSmoothingEnabled = false; g.drawImage(pic, k.x - w / 2 + jig, k.y - h + 1.4 - (eats ? Math.abs(jig) : 0), w, h); g.imageSmoothingEnabled = true;
       // How many more hits it takes.
       for (let j = 0; j < BEAST.hits; j++) round(g, k.x + (j - (BEAST.hits - 1) / 2) * 3.4, k.y + 3.4, 1, q.open || j >= q.hp ? p.glow : p.side);
     }
-    for (const [i, h] of t.holes.entries()) if (h.gun) {
+    for (let i = 0, h = t.holes[0]; i < t.holes.length; h = t.holes[++i]) if (h.gun) {
       const a = aim(h.gun, sim.secs), full = s.balls.some((b) => b.hole === i), kick = this.fresh(`cannon${i}`, 0.25) * 2, x = h.x - Math.cos(a) * kick, y = h.y - Math.sin(a) * kick, end: P = [x + Math.cos(a) * 8, y + Math.sin(a) * 8];
       if (full && !this.still) { g.setLineDash([1.6, 2.6]); g.globalAlpha = 0.8; stroke(g, [end, [x + Math.cos(a) * 34, y + Math.sin(a) * 34]], 0.8, p.glow, 0, -HIGH); g.globalAlpha = 1; g.setLineDash([]); }
       for (let z = 0; z < HIGH; z += 0.5) round(g, h.x, h.y - z, 4.4, p.side); round(g, h.x, h.y - HIGH, 4.4, p.top); round(g, h.x, h.y - HIGH, 3.4, p.floor);
@@ -401,13 +402,13 @@ export class View {
   /** Doors and paddles. */
   private moving(sim: Sim, p: Paint): void {
     const { g } = this, { t } = sim;
-    for (const [i, k] of t.doors.entries()) {
+    for (let i = 0, k = t.doors[0]; i < t.doors.length; k = t.doors[++i]) {
       const u = (sim.secs / k.secs + k.from) % 1, on = sim.shut(i), soon = !on && u > 1 - 0.7 / k.secs, a: P = [k.x1, k.y1], b: P = [k.x2, k.y2];
       stroke(g, [a, b], 1.5, p.side); if (on) solid(g, [a, b], 1.8, p.side, p.pop, HIGH);
       if (on) { g.setLineDash([1.6, 2]); stroke(g, [a, b], 0.7, '#fff', 0, -HIGH); g.setLineDash([]); }
       for (const [x, y] of [a, b]) { round(g, x, y - 0.8, 1.7, p.side); round(g, x, y - 1.2, 1.2, on || soon ? '#ff5148' : '#6fe08a'); }
     }
-    for (const [i, k] of t.arms.entries()) {
+    for (let i = 0, k = t.arms[0]; i < t.arms.length; k = t.arms[++i]) {
       const a = sim.turned(i), hit = this.fresh(`arm${i}`);
       for (let n = 0; n < k.n; n++) {
         const u = a + (n * Math.PI) / k.n, dx = Math.cos(u) * k.len, dy = Math.sin(u) * k.len, at: P[] = [[k.x - dx, k.y - dy], [k.x + dx, k.y + dy]];

@@ -6,6 +6,7 @@ import samples from 'mods:patch';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, ahead, keep, kept, onPress, picture } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { FOE, ME, cityPic, drawUnit, extPic, heroUrl, resPic, tight } from './art';
 import { Arena } from './arena';
@@ -24,6 +25,7 @@ import { sound } from './sound';
 import { BUILD, EXTN, EXTRA, HERO, KEYN, LANGS, RESN, RULES, SKILLN, STAT, T, TOWN, TRAIT, UNIT, lang, say, speak, type Lang } from './words';
 import { TILES, W, apart, tile, xOf, yOf } from './world';
 import { ON } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const page = document.documentElement, KEY = 'patchday';
@@ -32,14 +34,14 @@ const board = $<HTMLCanvasElement>('board'), ctx = board.getContext('2d')!;
 // ---- what is kept -----------------------------------------------------------------------------------
 const last = kept(KEY), known = (l: unknown): Lang | null => { const s = String(l ?? '').slice(0, 2).toLowerCase() as Lang; return LANGS.includes(s) ? s : null; };
 speak(page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en');
-sound.muted = last.muted === true;
+const tuned = gameSettings('patch', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
 let picked: HeroId = Object.keys(HEROES).includes(String(last.hero)) ? (last.hero as HeroId) : 'badger';
 let days = typeof last.days === 'number' ? last.days : 0;
 let left: GameState | null = whole(last.run) ? last.run : null;
 function whole(s: unknown): s is GameState { const g = s as GameState | null; return !!g && g.v === 1 && Array.isArray(g.heroes) && g.world?.ground?.length === TILES && g.players?.length === 2 && g.over < 0; }
 const pay = new Pay();
 /** Keeps the game, and pays for what was done in it since the last time. */
-const save = () => { if (game) pay.made(value.made(game.g)); keep(KEY, { muted: sound.muted, lang, days, hero: picked, run: game && !moves && game.g.over < 0 ? game.g : left }); };
+const save = () => { if (game) pay.made(value.made(game.g)); keep(KEY, { lang, days, hero: picked, run: game && !moves && game.g.over < 0 ? game.g : left }); };
 
 /** A friend at this table, when a lobby is around the page, and the game with them. */
 const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: () => home() });
@@ -519,7 +521,9 @@ function drawTitle(): void {
 function how(): void { fill($('paused'), el('h2', '', say(T.how)), el('div', 'rules', ...RULES.map(([a, b]) => el('div', '', el('h3', '', say(a)), el('p', '', say(b)))), el('div', '', el('h3', '', say(T.title)), el('p', '', pad.active ? io.named(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? say(T.mapTouch) : byKey(T.mapKeys)), el('p', '', pad.active ? io.named(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? say(T.fightTouch) : byKey(T.fightKeys)))), first(button('go', 'close', () => { if (game) pause(); else $('paused').hidden = true; }, say(T.close)))); show('paused'); }
 function pause(): void {
   if (!game || game.g.over >= 0) return;
-  fill($('paused'), el('h2', '', say(T.pause)), el('div', 'list', first(button('go', 'goon', goOn, say(T.goOn))), button('quiet', 'how', how, say(T.how)), aside, button('quiet', 'mute', () => { sound.muted = !sound.muted; save(); pause(); }, say(sound.muted ? T.unmute : T.mute)), button('quiet', 'home', home, say(T.home)), page.dataset.hall ? button('quiet', 'hall', () => { save(); location.href = page.dataset.hall!; }, say(T.hall)) : null, button('quiet', 'giveup', () => { if (!sure) { sure = true; pause(); return; } left = null; game!.g.over = (1 - human()) as Side; game!.g.won = game!.g.day; sure = false; $('paused').hidden = true; leaveFight(); news = []; finish(false, true); }, say(sure ? T.yes : T.giveUp).replace(say(T.yes), `${say(T.giveUp)} ?`))));
+  const tune = button('quiet', 'settings', () => tuned.open(), SETTING_WORDS[lang].title);
+  tune.dataset.settingsOpen = '';
+  fill($('paused'), el('h2', '', say(T.pause)), el('div', 'list', first(button('go', 'goon', goOn, say(T.goOn))), button('quiet', 'how', how, say(T.how)), aside, tune, button('quiet', 'home', home, say(T.home)), page.dataset.hall ? button('quiet', 'hall', () => { save(); location.href = page.dataset.hall!; }, say(T.hall)) : null, button('quiet', 'giveup', () => { if (!sure) { sure = true; pause(); return; } left = null; game!.g.over = (1 - human()) as Side; game!.g.won = game!.g.day; sure = false; $('paused').hidden = true; leaveFight(); news = []; finish(false, true); }, say(sure ? T.yes : T.giveUp).replace(say(T.yes), `${say(T.giveUp)} ?`))));
   guide.show(); show('paused');
 }
 function goOn(): void { $('paused').hidden = true; sure = false; }
@@ -575,10 +579,10 @@ function drag(id: number, p: { x: number; y: number }): void {
   const a = fingers.get(id);
   if (!a || !view) return;
   const dx = p.x - a.x, dy = p.y - a.y, was = moved;
-  moved += Math.hypot(dx, dy);
+  moved += hyp(dx, dy);
   fingers.set(id, p);
   if (arena || open$()) return;
-  if (fingers.size > 1) { const [q, r] = [...fingers.values()], d = Math.hypot(q.x - r.x, q.y - r.y); if (pinch) view.zoom(d / pinch, (q.x + r.x) / 2, (q.y + r.y) / 2); pinch = d; moved = 99; } else if (was > 9) { view.cam.x -= dx / view.s; view.cam.y -= dy / view.s; view.hold(); $('tip').hidden = true; }
+  if (fingers.size > 1) { const [q, r] = [...fingers.values()], d = hyp(q.x - r.x, q.y - r.y); if (pinch) view.zoom(d / pinch, (q.x + r.x) / 2, (q.y + r.y) / 2); pinch = d; moved = 99; } else if (was > 9) { view.cam.x -= dx / view.s; view.cam.y -= dy / view.s; view.hold(); $('tip').hidden = true; }
 }
 function lift(id: number, p: { x: number; y: number }, finger: boolean): void {
   if (!fingers.delete(id) || moved > (finger ? 14 : 9)) return;
@@ -596,7 +600,7 @@ addEventListener('pointermove', (e) => {
   use('keys');
   if (fingers.has(-1)) { drag(-1, xy(e)); return; }
   if (e.target !== board || !game || open$()) return;
-  if (arena) { if (!mineNow()) return; const c = arena.pick(e.clientX, e.clientY); if (c < 0) { spot = -1; $('tip').hidden = true; return; } const t = B().at(c); if (t && t.side !== B().now.side && !casting && !B().canShoot(B().now)) { const l = B().spots(B().now, t), far = (q: number) => { const p = arena!.pos(q); return Math.hypot(p.x - e.clientX, p.y - e.clientY); }; from = l.sort((a, b) => far(a) - far(b))[0] ?? -1; } if (c !== spot || from >= 0) { spot = c; tellSpot(); } return; }
+  if (arena) { if (!mineNow()) return; const c = arena.pick(e.clientX, e.clientY); if (c < 0) { spot = -1; $('tip').hidden = true; return; } const t = B().at(c); if (t && t.side !== B().now.side && !casting && !B().canShoot(B().now)) { const l = B().spots(B().now, t), far = (q: number) => { const p = arena!.pos(q); return hyp(p.x - e.clientX, p.y - e.clientY); }; from = l.sort((a, b) => far(a) - far(b))[0] ?? -1; } if (c !== spot || from >= 0) { spot = c; tellSpot(); } return; }
   const t = view!.tileAt(e.clientX, e.clientY);
   if (myTurn() && t !== cursor && t >= 0) { cursor = t; armed = -1; aim(true); }
 });
@@ -637,7 +641,7 @@ function find(): void {
 }
 addEventListener('keydown', (e) => {
   const way = ARROWS[e.code];
-  if (e.ctrlKey || e.metaKey || e.altKey || guide.front) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || io.front) return;
   if (way) {
     e.preventDefault(); use('keys');
     const root = party?.sheet ?? open$();
@@ -648,7 +652,7 @@ onPress((e) => {
   sound.wake();
   if (['ShiftLeft', 'ShiftRight'].includes(e.code)) return;
   use('keys');
-  if (!game || guide.front) return;
+  if (!game || io.front) return;
   const root = open$();
   if (root) { if (screen === 'town' && root.id === 'sheet' && /^Digit[1-5]$/.test(e.code)) { tab = TABS[+e.code[5] - 1]; held = null; drawTown(); } return; }
   const on = document.activeElement !== document.body && (e.code === 'Enter' || e.code === 'Space') && (document.activeElement as HTMLElement).tagName === 'BUTTON';
@@ -672,7 +676,7 @@ let inPanel = false;
 /** What a button does on the map and in a battle, while no page lies over them. */
 const does2 = (map: (() => void) | null, battle: (() => void) | null, page?: (byPad: boolean) => boolean) => (byPad: boolean): void => {
   if (!byPad) { sound.wake(); use('keys'); }
-  if (!game || party?.sheet || page?.(byPad) || open$() || (byPad && inPanel && battle !== panel)) return;
+  if (!game || io.front || page?.(byPad) || open$() || (byPad && inPanel && battle !== panel)) return;
   (arena ? battle : map)?.();
 };
 /** On the gamepad one button does one thing on the map and another in a battle. */
@@ -711,11 +715,11 @@ const io = inputs({
     wait: { keys: ['KeyW'], run: does2(null, () => fight({ do: 'wait' })) },
     guard: { keys: ['KeyG'], run: does2(null, () => fight({ do: 'guard' })) },
     auto: { keys: ['KeyQ'], pad: ['view'], run: does2(null, () => $('auto').click()) },
-    mute: { keys: ['KeyM'], run: () => { sound.muted = !sound.muted; save(); } },
+    mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
     flee: { keys: ['KeyX'], pad: ['r3'], run: does2(null, () => { if (!($('flee') as HTMLButtonElement).disabled) $('flee').click(); }) },
   },
   round: () => !!game && !open$(),
-  when: () => !party?.sheet,
+  settings: tuned, party,
   stop: () => { if (!game || moves || open$()) return; pause(); return () => { if (!$('paused').hidden) goOn(); }; },
 });
 const { pad, guide } = io;
@@ -723,12 +727,12 @@ const { pad, guide } = io;
 function byKey(words: string): string { return io.hinted(say(words).replace('Tab', '[Tab]')); }
 /** The parts of the title that become buttons where there is no room. */
 let folds: ReturnType<typeof fitted> | null = null;
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? open$() ?? (inPanel ? $('fight') : null), () => { if (!guide.close() && !folds?.close()) cancel(); }), nudges = new Nudges(pad);
+const menu = new Menu(pad, () => io.front ?? open$() ?? (inPanel ? $('fight') : null), () => { if (!io.close() && !folds?.close()) cancel(); }), nudges = new Nudges(pad);
 function leavePanel(): void { inPanel = false; (document.activeElement as HTMLElement | null)?.blur?.(); }
 function command(dt: number): void {
   io.controls.read();
   if (!pad.active) return;
-  if (guide.front) return menu.read(dt);
+  if (io.front) return menu.read(dt);
   if (pad.pressed('menu') && game) return;
   if (party?.sheet ?? open$()) return menu.read(dt);
   if (!game) return;
@@ -827,11 +831,11 @@ ruled(mod, Game, ON);
 {
   // The pause is only drawn when it is opened.
   const row = el('div', '', el('i')); row.id = 'slot'; $('paused').append(row);
-  [corner, aside] = guideButtons(io, '#slot>i');
+  [corner, aside] = guideButtons({ guide, caps: io.caps }, '#slot>i');
   aside?.classList.add('quiet'); corner?.classList.add('quiet');
   drawTitle();
 }
-mods({ id: 'patch', samples, mod, party, loop, sound, keys: [KEY, 'patch-keys'], set: () => ({ [KEY]: { lang, hero: picked } }), put: (b) => { b.className = 'quiet'; modgo = b; drawTitle(); }, intro: '#told' });
+mods({ id: 'patch', samples, mod, party, loop, sound: tuned, keys: [KEY, 'patch-keys', 'patch-settings'], set: () => ({ [KEY]: { lang, hero: picked } }), put: (b) => { b.className = 'quiet'; modgo = b; drawTitle(); }, intro: '#told' });
 folds = fitted('title', { pick: 'hero' });
 loop.start();
 // For the tests.

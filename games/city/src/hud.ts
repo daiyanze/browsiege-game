@@ -1,6 +1,7 @@
 // Heads-up display. It lives in a closed shadow root so page styles cannot leak in and
 // the page cannot see it. All page-derived text is set with textContent, never as HTML.
 import { WARDROBE_CSS } from './wardrobe';
+import { KEYS_CSS } from './keys';
 import { COLORS, MTarget, Npc, clamp } from './types';
 import { World } from './world';
 import { T, say } from '../i18n/game';
@@ -136,8 +137,10 @@ export class Hud {
   private bannerTimer = 0;
   private mapW = 132;
   private mapH = 132;
-  /** What to write on key caps instead of these keys. Set while a gamepad is in use. */
-  caps: { city(key: string): string; screen(code: string, shop: boolean, grid: boolean): { cap: string; always: boolean } | null } | null = null;
+  /** The key that opens the messages. */
+  news = (): string => 'T';
+  /** What to write on the key caps of dialogs. Set while a gamepad is in use. */
+  caps: { screen(code: string, shop: boolean, grid: boolean): { cap: string; always: boolean } | null } | null = null;
 
   constructor(touch = false) {
     this.host = document.createElement('div');
@@ -145,7 +148,7 @@ export class Hud {
     this.host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none;';
     const sr = this.host.attachShadow({ mode: 'closed' });
     const st = document.createElement('style');
-    st.textContent = CSS + WARDROBE_CSS;
+    st.textContent = CSS + WARDROBE_CSS + KEYS_CSS;
     sr.appendChild(st);
     const root = (this.root = el('div', 'root', sr));
     root.classList.toggle('touch', touch);
@@ -177,7 +180,7 @@ export class Hud {
     this.dmText = el('div', 't', this.dm);
     const dmKey = el('div', 'k', this.dm);
     this.label(dmKey.appendChild(document.createTextNode('')), () => T.dmOpen[0]);
-    this.label(el('kbd', '', dmKey), () => this.caps?.city('T') ?? 'T');
+    this.label(el('kbd', '', dmKey), () => this.news());
     this.label(dmKey.appendChild(document.createTextNode('')), () => T.dmOpen[1]);
 
     this.toasts = el('div', 'toasts', root);
@@ -252,7 +255,7 @@ export class Hud {
       this.promptEl.textContent = '';
       if (!parts) return;
       parts.forEach((p, i) => {
-        if (i % 2) el('kbd', '', this.promptEl).textContent = this.caps?.city(p) ?? p;
+        if (i % 2) el('kbd', '', this.promptEl).textContent = p;
         else if (p) this.promptEl.append(p);
       });
     });

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 [data-guide]{--guide-back:var(--deep);--guide-on:var(--heat)}
-:root{--ink:#13262b;--deep:#0e2d33;--bg:#17424a;--heat:#ff9a3d;--ice:#6fdcff;--fresh:#6be38f;--paper:#eef5f7;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+:root{--set-back:#0e2d33;--ink:#13262b;--deep:#0e2d33;--bg:#17424a;--heat:#ff9a3d;--ice:#6fdcff;--fresh:#6be38f;--paper:#eef5f7;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -143,6 +143,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 #title[data-open]{grid-template-columns:minmax(0,1fr)}#title[data-open]>*{grid-column:1}
 [data-fold-close]{position:sticky;bottom:0;min-width:110px;background:var(--heat);color:var(--ink)}
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -153,7 +154,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
   <div id="stick"><b></b></div>
 </div>
 <section class="panel" id="title"><h1 id="name"></h1><p data-t="intro"></p><div id="cast"></div><p id="role"></p><div id="runs" class="runs"></div><div class="row"><button class="go" id="start" data-t="start"></button></div><div class="row"><button class="plain" id="goon" hidden></button><a class="plain hall" data-t="hall" hidden></a></div><div id="how"><p id="about" data-t="runHelp"></p><p id="help"></p><details><summary data-t="recipes"></summary><ul class="recipes"></ul></details></div></section>
-<section class="panel" id="paused" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-t="resume"></button></div><div class="row"><button class="plain" id="restart" data-t="restart"></button><button class="plain" id="leave" data-t="change"></button><button class="plain mute" data-t="soundOff"></button><a class="plain hall" data-t="hall" hidden></a></div><ul class="recipes"></ul></section>
+<section class="panel" id="paused" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-first data-t="resume"></button></div><div class="row"><button class="plain" id="restart" data-t="restart"></button><button class="plain" id="leave" data-t="change"></button><a class="plain hall" data-t="hall" hidden></a></div><ul class="recipes"></ul></section>
 <section class="panel" id="done" hidden><h2 id="verdict"></h2><p id="story"></p><table id="score"></table><button class="go" id="retry" hidden></button><button class="go" id="again" data-t="again"></button><div class="row"><button class="plain" id="change" data-t="change"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
 <script src="combo.js"></script>
 </body>

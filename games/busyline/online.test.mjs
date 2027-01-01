@@ -8,10 +8,10 @@ export const pair = (a, b, inputs, plain) => { const all = a.think(inputs); a.si
 export const start = async (g) => { await g.waitForFunction(() => window.busyline?.view, null, { timeout: 60000 }); await g.evaluate(() => { document.querySelector('#set-size [data-v="8"]').click(); document.querySelector('#looks [data-look=above]').click(); }); };
 /** With friends the page of controls stops nobody: the round goes on for both, and whoever reads stands still. */
 export async function play(a, b, check, page) {
-  await (await b.frameElement()).focus();
+  if (!await b.evaluate(() => document.hasFocus())) await (await b.frameElement()).focus();
   for (const k of ['ArrowRight', 'KeyD']) await page.keyboard.down(k); await page.waitForTimeout(3000); for (const k of ['ArrowRight', 'KeyD']) await page.keyboard.up(k);
   const at = () => Promise.all([a, b].map((g) => g.evaluate(() => busyline.sim.s.tick)));
-  await page.keyboard.press('KeyO'); const open = await b.evaluate(() => !!busyline.guide.front), was = await at(); await page.waitForTimeout(1500); const now = await at();
+  await page.keyboard.press('KeyO'); const open = await b.waitForFunction(() => !!busyline.guide.front, null, { timeout: 3000 }).then(() => true, () => false), was = await at(); await page.waitForTimeout(1500); const now = await at();
   check('busyline: the page of controls stops the round for nobody', open && now.every((t, i) => t > was[i] + 10), `${open} ${was} ${now}`);
   await page.keyboard.press('KeyO'); check('busyline: and one plays on after it', await b.evaluate(() => !busyline.guide.front && busyline.state === 'play'), await b.evaluate(() => busyline.state)); await page.waitForTimeout(500);
 }

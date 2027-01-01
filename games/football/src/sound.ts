@@ -11,6 +11,8 @@ export const sound = new Synth(NOTES);
 
 /** The murmur of the stands: noise, and nothing but its loudness and brightness changes. */
 class Crowd {
+  /** How loud the player wants it. */
+  level = 1;
   private c: AudioContext | null = null;
   private gain!: GainNode;
   private tone!: BiquadFilterNode;
@@ -46,7 +48,7 @@ class Crowd {
     if (this.off) { clearTimeout(this.off); this.off = 0; void this.c.resume(); }
     if (this.c.state !== 'running') return;
     const t = this.c.currentTime;
-    this.gain.gain.setTargetAtTime(sound.muted ? 0 : 0.05 + heat * 0.09 + this.roar * 0.3, t, 0.18);
+    this.gain.gain.setTargetAtTime(sound.muted ? 0 : (0.05 + heat * 0.09 + this.roar * 0.3) * this.level, t, 0.18);
     this.tone.frequency.setTargetAtTime(480 + heat * 260 + this.roar * 420, t, 0.2);
   }
   hush(): void {
