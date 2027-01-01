@@ -752,7 +752,7 @@ function command(dt: number): void {
 
 // ---- the clock ----------------------------------------------------------------------------------------------------------------
 let think = 0, rate = 1, wasBusy = false, wide = 0, high = 0;
-function size(): void { const k = picture.sharp < 2 ? picture.scale() : Math.min(2.5, devicePixelRatio || 1); wide = innerWidth; high = innerHeight; board.width = Math.round(wide * k); board.height = Math.round(high * k); ctx.setTransform(k, 0, 0, k, 0, 0); for (const v of [view, backdrop]) if (v) { v.w = wide; v.h = high; } cityKey = ''; if (game) refresh(); }
+function size(): void { const k = picture.sharp < 2 ? picture.scale() : Math.min(2.5, devicePixelRatio || 1) * picture.eased; wide = innerWidth; high = innerHeight; board.width = Math.round(wide * k); board.height = Math.round(high * k); ctx.setTransform(k, 0, 0, k, 0, 0); for (const v of [view, backdrop]) if (v) { v.w = wide; v.h = high; } cityKey = ''; if (game) refresh(); }
 addEventListener('resize', size);
 /** Does on this page what a friend has done on theirs. */
 function follow(): void {

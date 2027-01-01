@@ -1,6 +1,7 @@
 // What the player has set in the lobby to save power, for a game that is open inside of it: how many pictures there are
 // in a second and how sharp they are. The engine does the rest, and never holds back a round with friends.
-import { picture } from '../engine';
+// A device that is too slow for a game draws it less sharp by itself, and sharp again when it can.
+import { autoSharp, picture } from '../engine';
 import './renamed';
 
 interface Set { most?: unknown; fine?: unknown }
@@ -12,3 +13,5 @@ export function saving(): { fps: number; sharp: number } {
   return { fps: set?.most === 60 ? 60 : 0, sharp: set?.fine === 1.5 ? 1.5 : 2 };
 }
 Object.assign(picture, saving());
+// The tests of the rules have no page.
+if (typeof window !== 'undefined') autoSharp();
