@@ -204,7 +204,7 @@ if (part('sizes')) {
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height }); await page.waitForTimeout(150);
       const w = await page.evaluate(() => {
-        const out = [], b = document.getElementById('board').getBoundingClientRect(), v = gomoku.view;
+        const out = [], b = document.getElementById('space').getBoundingClientRect(), v = gomoku.view;
         for (const e of document.querySelectorAll('#game button, #game .plate, #say')) { if (!e.checkVisibility()) continue; const r = e.getBoundingClientRect(); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${e.id} is off`); if (e.tagName === 'BUTTON' && (r.width < 42 || r.height < 42)) out.push(`${e.id} is small`); if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.id} is cut off`); if (r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1) out.push(`${e.id} is on the board`); }
         if (v.u < 17.9) out.push(`cells of ${v.u.toFixed(1)}`);
         return out.join(', ');

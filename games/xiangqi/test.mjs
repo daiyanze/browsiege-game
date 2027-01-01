@@ -110,6 +110,9 @@ if (pages.length) {
       await press(7, 9); check('a second press puts it back', await page.evaluate(() => xiangqi.picked) === -1);
       await press(7, 7); await press(4, 7);
       check('and then it goes there', (await log(page)).split(',')[0] === CANNON);
+      check('the board fills the window', await page.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(); return !r.left && !r.top && r.width === innerWidth && r.height === innerHeight; }));
+      const reached = (side) => page.waitForFunction((side) => xiangqi.view.grip?.side === side, side, { timeout: 9000 }).then(() => true, () => false);
+      check('the hand of each animal moves its pieces', await reached(0) && await reached(1));
       await page.waitForFunction(() => xiangqi.match.count === 2, null, { timeout: 9000 }); await mine(page);
       check('the computer answers and its move is written down', /[车马炮象士卒将前后][1-9]?.*[进退平]/.test(await page.textContent('#say')), await page.textContent('#say'));
       await page.click('#b-undo'); check('a move is taken back with its answer', (await log(page)) === '');
@@ -222,7 +225,7 @@ if (pages.length) {
               for (const e of seen('#acts button, .plate, #say')) if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`cut: ${say(e)}`);
               for (const e of seen('#acts button')) if (box(e).height < 42) out.push(`low: ${say(e)}`);
               for (const p of seen('.plate')) for (const e of p.querySelectorAll('b, .side, .got')) { const r = box(e), q = box(p); if (r.width && (r.top < q.top || r.bottom > q.bottom || r.right > q.right)) out.push(`sticks out: ${say(e)}`); }
-              const parts = seen('#board, .plate, #say, #acts button');
+              const parts = seen('#space, .plate, #say, #acts button');
               for (const [i, a] of parts.entries()) for (const b of parts.slice(i + 1)) { const p = box(a), q = box(b); if (p.left < q.right - 2 && p.right > q.left + 2 && p.top < q.bottom - 2 && p.bottom > q.top + 2) out.push(`${say(a)} over ${say(b)}`); }
               return [...new Set(out)];
             })).map((x) => `${name} ${what}: ${x}`));

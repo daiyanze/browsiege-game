@@ -4,7 +4,7 @@ import { CAST, type HeroId } from '../../../shared/content/cast';
 import { SIZE } from './data';
 import { HEADS, HELD } from './heads';
 
-const PANEL = '#e9dfc7', SHADE = '#e0d4b7', RIM = '#cdbf9f', LINE = '#8b7d62', INK = '#6a5d45';
+const PANEL = '#e9dfc7', SHADE = '#e0d4b7', LINE = '#8b7d62', INK = '#6a5d45';
 /** By side: the plug, its bright and its dark edge, and its light. */
 const PLUGS = [['#2b3036', '#5a636d', '#0e1114', '#ffb52e'], ['#fbfaf5', '#ffffff', '#a9a596', '#2f8fe0']] as const;
 const disc = (g: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -43,22 +43,24 @@ export function lines(at: (cell: number) => number, n: number): { side: 0 | 1; f
   return out;
 }
 export const look: Look = {
-  edge: 0.38, size: 0.92,
+  edge: 0.28, size: 0.92, reach: 1.3, stretch: 1.1,
   sides(w, f) { who = w; faces = f.map((all, s) => all.map((i) => bare(w[s], i))); },
   last: '#d9482b', may: '#2a7d6a', pick: '#e0452b', cursor: '#0f766e', danger: '#c62f3b',
-  board(g, u, flip) {
-    const n = SIZE, e = u * 0.36, w = n * u, mid = (i: number) => (i + 0.5) * u;
-    g.fillStyle = RIM; g.beginPath(); g.roundRect(-e, -e, w + e * 2, w + e * 2, u * 0.45); g.fill();
-    g.fillStyle = PANEL; g.beginPath(); g.roundRect(-e + u * 0.09, -e + u * 0.09, w + e * 2 - u * 0.18, w + e * 2 - u * 0.18, u * 0.37); g.fill();
-    // Groups of ports, as on a real panel.
+  board(g, u, flip, f) {
+    const n = SIZE, { ux, uy, left, top, right, bottom } = f!, x = (i: number) => (i + 0.5) * ux, y = (i: number) => (i + 0.5) * uy, gap = u * 0.06;
+    g.fillStyle = PANEL; g.fillRect(left, top, right - left, bottom - top);
+    // Groups of five by five, as the ports of a real panel: they help to count, and go on to the edges of the window.
     g.fillStyle = SHADE;
-    if (n % 5 === 0) for (let y = 0; y < n / 5; y++) for (let x = y % 2; x < n / 5; x += 2) { g.beginPath(); g.roundRect((x * 5 + 0.06) * u, (y * 5 + 0.06) * u, u * 4.88, u * 4.88, u * 0.3); g.fill(); }
-    g.strokeStyle = LINE; g.lineWidth = Math.max(1, u * 0.035); g.beginPath();
-    for (let i = 0; i < n; i++) { g.moveTo(mid(0), mid(i)); g.lineTo(mid(n - 1), mid(i)); g.moveTo(mid(i), mid(0)); g.lineTo(mid(i), mid(n - 1)); }
+    for (let j = Math.floor(top / uy / 5); j * 5 * uy < bottom; j++) for (let i = Math.floor(left / ux / 5); i * 5 * ux < right; i++) {
+      if ((i + j) % 2) continue;
+      g.beginPath(); g.roundRect(i * 5 * ux + gap, j * 5 * uy + gap, 5 * ux - gap * 2, 5 * uy - gap * 2, u * 0.3); g.fill();
+    }
+    g.strokeStyle = LINE; g.lineWidth = Math.max(1, u * 0.035); g.lineCap = 'square'; g.beginPath();
+    for (let i = 0; i < n; i++) { g.moveTo(x(0), y(i)); g.lineTo(x(n - 1), y(i)); g.moveTo(x(i), y(0)); g.lineTo(x(i), y(n - 1)); }
     g.stroke();
     // Letters along the bottom and numbers at the left, as seen from this side.
     g.fillStyle = INK; g.font = `700 ${Math.max(7, u * 0.27)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let i = 0; i < n; i++) { const at = flip ? n - 1 - i : i; g.fillText(letter(at), mid(i), w + u * 0.13); g.fillText(String(n - at), -u * 0.1, mid(i)); }
+    for (let i = 0; i < n; i++) { const at = flip ? n - 1 - i : i; g.fillText(letter(at), x(i), n * uy + u * 0.11); g.fillText(String(n - at), -u * 0.09, y(i)); }
   },
   piece(g, code, u) {
     const side = code < 0 ? 1 : 0, [body, high, low] = PLUGS[side], r = u * 0.46;
