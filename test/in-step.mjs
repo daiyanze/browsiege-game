@@ -6,7 +6,7 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const only = process.argv.slice(2), TABLES = ['partners', 'admin', 'maximize', 'hearts', 'poker', 'blackjack', 'patience'];
+const only = process.argv.slice(2), TABLES = ['partners', 'admin', 'maximize', 'hearts', 'mahjong', 'poker', 'blackjack', 'patience'];
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 await Promise.all(TABLES.filter((g) => !only.length || only.includes(g)).map(async (g) => {
   if (!existsSync(`dist/${g}/index.html`)) return check(`${g} is built`, false);
