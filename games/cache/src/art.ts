@@ -1,6 +1,7 @@
 // The stones and what lies on the board: blocks with sharp edges, as they stand around in Exit 404, in strong colours and cut into many
-// flat faces. Each has a dark outline, a front below its top and a hard shadow. No picture files. One cell is 30 wide, and everything is
-// drawn in the size it is wanted in.
+// faces, lit from the upper left. Light goes through them: they are bright again on the far side and throw their colour on the floor. Each
+// has a dark outline, a front below its top and a hard shadow. No picture files. One cell is 30 wide, and everything is drawn in the size
+// it is wanted in, so nothing but the animals is made of dots.
 import { ALL, COL, COLOURS, FILE, LOCK, POP, ROW, kind, special } from './data';
 
 type P = [number, number][];
@@ -10,12 +11,12 @@ const SUN = '#ffd447';
 const ring = (n: number, far: (i: number) => number): P => Array.from({ length: n }, (_, i) => { const t = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [Math.cos(t) * far(i), Math.sin(t) * far(i)]; });
 /** Six shades from dark to light, and an outline of which every edge can be seen from the middle. */
 export const STONES: { c: string[]; p: P; mid?: [number, number] }[] = [
-  { c: ['#5e0026', '#a80030', '#f0103e', '#ff3d55', '#ff8088', '#ffd0cc'], p: [[0, -6.5], [3.6, -11], [8.6, -11], [12.2, -7], [12.2, -1.6], [0, 10.6], [-12.2, -1.6], [-12.2, -7], [-8.6, -11], [-3.6, -11]], mid: [0, -1.5] },
-  { c: ['#8a2f00', '#d96a00', '#ffa200', '#ffc90a', '#ffe84a', '#fffbc4'], p: ring(10, (i) => (i % 2 ? 6.6 : 12.8)) },
-  { c: ['#003f33', '#00804a', '#00b455', '#14dc6e', '#72f7a4', '#d6ffe2'], p: [[-7.4, -10], [0, -10], [7.4, -10], [9.8, -7.6], [9.8, 0], [9.8, 6.8], [7.4, 9.2], [0, 9.2], [-7.4, 9.2], [-9.8, 6.8], [-9.8, 0], [-9.8, -7.6]], mid: [0, -0.4] },
-  { c: ['#08206e', '#0b3fc4', '#1168f5', '#2b93ff', '#74c8ff', '#d2f1ff'], p: [[-9, -10.4], [9, -10.4], [12, -7.4], [12, 3], [9, 6], [-0.5, 6], [-7, 11], [-6.6, 6], [-9, 6], [-12, 3], [-12, -7.4]], mid: [0, -2.2] },
-  { c: ['#360a80', '#6415c8', '#8f2bff', '#b25cff', '#d79cff', '#f6e2ff'], p: [[-7, -10.4], [7, -10.4], [12.4, -3.2], [0, 11], [-12.4, -3.2]], mid: [0, -3] },
-  { c: ['#0b5a7c', '#1fa3c4', '#7fdcf0', '#d8f6ff', '#ffffff', '#ffffff'], p: [[-8.5, -12], [11, 2.6], [3.4, 4], [6.8, 10.2], [2.2, 12], [-1.2, 5.8], [-8.5, 10.6]], mid: [-3, 0.5] },
+  { c: ['#5e0026', '#a80030', '#f0103e', '#ff2f4a', '#ff6878', '#ffd0cc'], p: [[0, -6.5], [3.6, -11], [8.6, -11], [12.2, -7], [12.2, -1.6], [0, 10.6], [-12.2, -1.6], [-12.2, -7], [-8.6, -11], [-3.6, -11]], mid: [0, -1.5] },
+  { c: ['#8a2f00', '#d96a00', '#ffa200', '#ffc800', '#ffe330', '#fffbc4'], p: ring(10, (i) => (i % 2 ? 6.6 : 12.8)) },
+  { c: ['#003f33', '#00804a', '#00b455', '#0fdc66', '#55f594', '#d6ffe2'], p: [[-7.4, -10], [0, -10], [7.4, -10], [9.8, -7.6], [9.8, 0], [9.8, 6.8], [7.4, 9.2], [0, 9.2], [-7.4, 9.2], [-9.8, 6.8], [-9.8, 0], [-9.8, -7.6]], mid: [0, -0.4] },
+  { c: ['#08206e', '#0b3fc4', '#1168f5', '#2590ff', '#5cbcff', '#d2f1ff'], p: [[-9, -10.4], [9, -10.4], [12, -7.4], [12, 3], [9, 6], [-0.5, 6], [-7, 11], [-6.6, 6], [-9, 6], [-12, 3], [-12, -7.4]], mid: [0, -2.2] },
+  { c: ['#360a80', '#6415c8', '#8f2bff', '#ab4dff', '#cc84ff', '#f6e2ff'], p: [[-7, -10.4], [7, -10.4], [12.4, -3.2], [0, 11], [-12.4, -3.2]], mid: [0, -3] },
+  { c: ['#14466e', '#2c8fbe', '#74cdec', '#bdeeff', '#ecfbff', '#ffffff'], p: [[-8.5, -12], [11, 2.6], [3.4, 4], [6.8, 10.2], [2.2, 12], [-1.2, 5.8], [-8.5, 10.6]], mid: [-3, 0.5] },
 ];
 export function sheet(w: number, h: number): [HTMLCanvasElement, Ctx] { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return [c, c.getContext('2d')!]; }
 const shape = (p: P) => (g: Ctx): void => { p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
@@ -25,49 +26,81 @@ function poly(g: Ctx, p: P, c: string): void { g.fillStyle = g.strokeStyle = c; 
 function stand(g: Ctx, way: (g: Ctx) => void, front: string, tall: number, line = 2): void {
   const draw = (x: number, y: number, c: string, w: number): void => { g.save(); g.translate(x, y); g.fillStyle = g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'miter'; g.miterLimit = 3; g.beginPath(); way(g); g.fill(); if (w) g.stroke(); g.restore(); };
   draw(1.8, tall + 1, '#1a0b2466', 1);
-  for (let y = tall; y >= 0; y -= 0.5) draw(0, y, INK, line);
-  for (let y = tall; y > 0; y -= 0.5) draw(0, y, front, 0);
+  for (let y = tall; y >= 0; y -= 0.2) draw(0, y, INK, line);
+  for (let y = tall; y > 0; y -= 0.2) draw(0, y, front, 0);
 }
 /** A block with a plain top, its upper edges in the light and its lower ones in the dark. */
 function block(g: Ctx, way: (g: Ctx) => void, [front, top, rim]: readonly string[], tall = 3): void {
   stand(g, way, front, tall);
   g.save(); g.beginPath(); way(g); g.clip(); g.fillStyle = rim; g.fill(); g.translate(1, 1.2); g.fillStyle = front; g.beginPath(); way(g); g.fill(); g.translate(-0.3, -0.5); g.fillStyle = top; g.beginPath(); way(g); g.fill(); g.restore();
 }
-/** What is set into the middle of a stone, dot by dot: `#` is light, `o` is dark. */
-const SIGNS = [
-  ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'],
-  ['...#...', '..###..', '.#####.', '#######', '.#####.', '..###..', '...#...'],
-  ['##.##.##', '#......#', '..####..', '..#oo#..', '..####..', '#......#', '##.##.##'],
-  ['##.##.##', '##.##.##', 'oo.oo.oo'],
-  [], [],
-];
+/** A shade between those of a stone: 0 is the darkest, 5 the lightest. */
+function shade(c: readonly string[], f: number): string {
+  const v = Math.max(0, Math.min(c.length - 1.001, f)), i = Math.floor(v), t = v - i, hex = (q: string): number[] => [1, 3, 5].map((n) => parseInt(q.slice(n, n + 2), 16)), a = hex(c[i]), b = hex(c[i + 1]);
+  return `rgb(${a.map((n, j) => Math.round(n + (b[j] - n) * t)).join()})`;
+}
+/** A face that gets darker, or lighter, from one of its sides to the other. */
+function face(g: Ctx, p: P, [x0, y0]: [number, number], [x1, y1]: [number, number], a: string, b: string): void {
+  const f = g.createLinearGradient(x0, y0, x1, y1);
+  f.addColorStop(0, a); f.addColorStop(1, b);
+  g.fillStyle = g.strokeStyle = f; g.lineWidth = 0.2; g.lineJoin = 'miter'; g.beginPath(); shape(p)(g); g.fill(); g.stroke();
+}
+/** A star of light with four long points. */
+export function glint(g: Ctx, x: number, y: number, r: number): void {
+  g.fillStyle = '#fff'; g.beginPath();
+  for (let i = 0; i < 8; i++) { const t = (i * Math.PI) / 4, f = i % 2 ? r * 0.16 : i % 4 ? r * 0.8 : r; g.lineTo(x + Math.sin(t) * f, y - Math.cos(t) * f); }
+  g.fill();
+}
+const mid = (a: [number, number], b: [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 function stone(g: Ctx, k: number, z = 1, tall = 3.4): void {
-  const { c, p, mid: [mx, my] = [0, 0] } = STONES[k], n = p.length, at = (q: [number, number], f: number): [number, number] => [mx + (q[0] - mx) * f, my + (q[1] - my) * f];
+  const { c, p, mid: [mx, my] = [0, 0] } = STONES[k], n = p.length, deep = tall / z, at = (q: [number, number], f: number): [number, number] => [mx + (q[0] - mx) * f, my + (q[1] - my) * f], rect = (x: number, y: number, w: number, h: number): P => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   g.save(); g.scale(z, z);
+  // Its colour on the floor.
+  const glow = g.createRadialGradient(1.5, 7.5, 2, 1.5, 7.5, 9.3);
+  glow.addColorStop(0, c[3]); glow.addColorStop(1, `${c[3]}00`); g.globalAlpha = 0.6; g.fillStyle = glow; g.fillRect(-14, -7, 30, 24); g.globalAlpha = 1;
   // A chip stands on golden legs. (It was a shield with a tick once, which is the sign of a program that blocks advertisements.)
-  if (k === 2) for (const x of [-12.9, 9.4]) for (const y of [-7, -1.9, 3.2]) { stand(g, shape([[x, y], [x + 3.5, y], [x + 3.5, y + 2.6], [x, y + 2.6]]), '#a85a00', 1.6, 1.4); poly(g, [[x, y], [x + 3.5, y], [x + 3.5, y + 2.6], [x, y + 2.6]], '#ffb800'); poly(g, [[x, y], [x + 3.5, y], [x + 3.5, y + 0.8], [x, y + 0.8]], '#fff08a'); }
-  stand(g, shape(p), c[0], tall / z);
+  if (k === 2) for (const x of [-12.9, 9.4]) for (const y of [-7, -1.9, 3.2]) { stand(g, shape(rect(x, y, 3.5, 2.6)), '#8f4600', 1.6, 1.4); face(g, rect(x, y, 3.5, 2.6), [x, y], [x, y + 2.6], '#fff3a0', '#f08a00'); }
+  stand(g, shape(p), c[0], deep, 1.7);
   // The front has a face for each edge that looks down.
-  p.forEach(([a, b], i) => { const [u, v] = p[(i + 1) % n], nx = v - b, ny = a - u; if (ny < 0) return; poly(g, [[a, b], [u, v], [u, v + tall / z], [a, b + tall / z]], nx < 0 ? c[1] : c[0]); });
-  const long = k > 3, outer = p.map((q) => at(q, 0.74)) as P, inner = p.map((q, i) => { const o = p[(i + 1) % n]; return at([(q[0] + o[0]) / 2, (q[1] + o[1]) / 2], long ? 0.4 : k === 1 ? 0.62 : 0.5); }) as P;
-  p.forEach(([a, b], i) => {
-    const j = (i + 1) % n, [u, v] = p[j], nx = v - b, ny = a - u, lit = (-nx * 0.5 - ny * 0.86) / Math.hypot(nx, ny), tone = lit > 0.6 ? 5 : lit > 0.1 ? 4 : lit > -0.4 ? 2 : 1;
-    // A slope along the rim, then faces that point inwards and outwards in turn.
-    poly(g, [[a, b], [u, v], outer[j], outer[i]], c[tone]);
-    poly(g, [outer[i], outer[j], inner[i]], c[Math.max(1, Math.min(4, tone - 1))]);
-    poly(g, [outer[j], inner[j], inner[i]], c[(i + (lit > 0 ? 1 : 0)) % 2 ? 3 : 2]);
+  p.forEach((a, i) => { const b = p[(i + 1) % n], nx = b[1] - a[1], ny = a[0] - b[0]; if (ny < 0) return; face(g, [a, b, [b[0], b[1] + deep], [a[0], a[1] + deep]], [0, Math.min(a[1], b[1])], [0, Math.max(a[1], b[1]) + deep], shade(c, nx < 0 ? 1.7 : 1), shade(c, nx < 0 ? 0.6 : 0)); });
+  const OUT = k === 1 ? 0.8 : 0.77, IN = k === 1 ? 0.52 : 0.5, outer = p.map((q) => at(q, OUT)) as P, table = p.map((q) => at(q, IN)) as P;
+  p.forEach((a, i) => {
+    const j = (i + 1) % n, b = p[j], nx = b[1] - a[1], ny = a[0] - b[0], lit = (-nx * 0.55 - ny * 0.835) / Math.hypot(nx, ny), rim = 2.2 + lit * 2.2, m = mid(outer[i], outer[j]), e = mid(a, b);
+    // The slope along the rim. Inside of it the light is the other way round, as it is in a stone that one can see into.
+    face(g, [a, b, outer[j], outer[i]], e, m, shade(c, rim + 0.5), shade(c, rim - 0.5));
+    const f = 2.25 + lit * 0.85, far = mid(table[i], table[j]);
+    face(g, [m, table[j], table[i]], m, far, shade(c, f - 1.2), shade(c, f + 0.3));
+    face(g, [outer[i], m, table[i]], outer[i], table[i], shade(c, f + 1.2), shade(c, f - 0.1));
+    face(g, [m, outer[j], table[j]], outer[j], table[j], shade(c, f - 0.2), shade(c, f - 1.3));
   });
-  poly(g, inner, c[2]);
-  inner.forEach((q, i) => { if (i % 2 === 0) poly(g, [q, inner[(i + 1) % n], [mx, my]], c[3]); });
-  // Hard lines where the faces meet.
-  g.strokeStyle = c[5]; g.globalAlpha = 0.55; g.lineWidth = 0.45; g.beginPath(); shape(outer)(g); g.stroke(); g.globalAlpha = 1;
-  // The sign goes by whole pixels of the canvas, or there would be seams in it.
-  const sign = SIGNS[k], t = g.getTransform(), d = Math.max(1, Math.round((k === 3 ? 1.45 : k === 2 ? 1.1 : 1.3) * t.a)), wide = sign[0]?.length ?? 0, X = Math.round(t.e + mx * t.a - (wide * d) / 2), Y = Math.round(t.f + (my + 0.3) * t.a - (sign.length * d) / 2);
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-  for (const deep of [Math.max(1, Math.round(d * 0.6)), 0]) sign.forEach((row, y) => [...row].forEach((q, x) => { if (q === '.') return; g.fillStyle = deep ? c[0] : q === 'o' ? c[4] : y * 2 < sign.length ? '#ffffff' : c[5]; g.fillRect(X + x * d + deep, Y + y * d + deep, d, d); }));
+  // The top, which mirrors a window.
+  const ys = table.map((q) => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  face(g, table, [mx - 4, y0], [mx + 3, y1], shade(c, 3.4), shade(c, 1.8));
+  g.save(); g.beginPath(); shape(table)(g); g.clip(); g.fillStyle = '#fff';
+  for (const [x, w, o] of [[-5.4, 3.4, 0.3], [-0.8, 1.2, 0.22]]) { g.globalAlpha = o; g.beginPath(); for (const [a, b] of [[x, 9], [x + 9, -9], [x + 9 + w, -9], [x + w, 9]]) g.lineTo(mx + a, my + b); g.fill(); }
   g.restore();
-  // One glint, a cross of light.
-  const [gx, gy] = at(p[k === 1 ? 8 : k === 0 ? 8 : k === 2 ? 11 : 0], 0.72); g.fillStyle = '#fff'; g.fillRect(gx - 0.5, gy - 1.7, 1, 3.4); g.fillRect(gx - 1.7, gy - 0.5, 3.4, 1);
+  // On the side away from the light it comes out again.
+  g.save(); g.beginPath(); shape(p)(g); g.clip();
+  const out = g.createRadialGradient(mx + 4.5, my + 7.5, 0.5, mx + 4.5, my + 7.5, 9);
+  out.addColorStop(0, c[3]); out.addColorStop(1, `${c[3]}00`); g.globalAlpha = 0.6; g.fillStyle = out; g.fillRect(-15, -15, 30, 30); g.restore();
+  // Edges catch the light where they look at it.
+  g.lineCap = 'round';
+  for (const [q, w, o] of [[p, 0.8, 0.95], [outer, 0.35, 0.6], [table, 0.45, 0.8]] as const) q.forEach((a, i) => { const b = q[(i + 1) % n], nx = b[1] - a[1], ny = a[0] - b[0], lit = (-nx * 0.55 - ny * 0.835) / Math.hypot(nx, ny); if (q === p && lit < 0.1) return; g.globalAlpha = o * (lit > 0 ? 0.35 + lit * 0.65 : 0.3); g.strokeStyle = lit > -0.2 ? c[5] : c[0]; g.lineWidth = w; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); });
+  g.globalAlpha = 1;
+  // What is set into the top: three points of a message, the core of a chip.
+  const inlay = (q: P): void => { g.save(); g.translate(0.35, 0.6); poly(g, q, c[0]); g.restore(); const y = q[0][1]; face(g, q, [0, y], [0, q[2][1]], '#ffffff', c[4]); };
+  if (k === 3) for (const x of [-5.9, -1.5, 2.9]) inlay(rect(x, my - 1.5, 3, 3));
+  if (k === 2) { for (const [x, y] of [[-3.9, -4.3], [1.9, -4.3], [-3.9, 1.5], [1.9, 1.5]]) poly(g, rect(x, y, 2, 2), c[1]); inlay(rect(-2.3, my - 2.3, 4.6, 4.6)); poly(g, rect(-1, my - 1, 2, 2), c[1]); }
+  const [gx, gy] = at(p[k === 1 ? 8 : k === 0 ? 8 : k === 2 ? 11 : 0], k === 5 ? 0.62 : 0.82); glint(g, gx, gy, 2.7);
+  g.restore();
+}
+/** A band of light that runs over a stone in a cell of `c` at x, y: `t` from 0 to 1. */
+export function gleam(g: Ctx, v: number, x: number, y: number, c: number, t: number): void {
+  const k = kind(v);
+  if (k < 0 || k >= COLOURS || special(v) === POP) return;
+  g.save(); g.translate(x + c / 2, y + (c * 13) / CELL); g.scale(c / CELL, c / CELL); g.beginPath(); shape(STONES[k].p)(g); g.clip();
+  const q = -26 + t * 44; g.fillStyle = '#fff';
+  for (const [a, w, o] of [[0, 5, 0.5], [6.5, 1.6, 0.4]]) { g.globalAlpha = o; g.beginPath(); g.moveTo(q + a, 14); g.lineTo(q + a + 12, -14); g.lineTo(q + a + 12 + w, -14); g.lineTo(q + a + w, 14); g.fill(); }
   g.restore();
 }
 /** One cell with what is in it. */
@@ -82,7 +115,7 @@ function tile(v: number, size: number): HTMLCanvasElement {
   } else if (k === ALL) {
     // All six of them on one plate, under the yellow frame of what is selected.
     block(g, plate(24, 22, 2.5), ['#3a0f5c', '#4b1b78', '#b06cff']);
-    for (let i = 0; i < COLOURS; i++) { const x = -8.5 + (i % 3) * 5.9, y = -6.9 + ((i / 3) | 0) * 7.3, c = STONES[i].c; poly(g, [[x, y], [x + 5.2, y], [x, y + 6.4]], c[4]); poly(g, [[x + 5.2, y], [x + 5.2, y + 6.4], [x, y + 6.4]], c[1]); r(x + 1.2, y + 1.3, 2.8, 3.8, c[3]); }
+    for (let i = 0; i < COLOURS; i++) { const x = -8.5 + (i % 3) * 5.9, y = -6.9 + ((i / 3) | 0) * 7.3, c = STONES[i].c; poly(g, [[x, y], [x + 5.2, y], [x + 3.9, y + 1.4], [x + 1.3, y + 1.4]], c[5]); poly(g, [[x, y], [x + 1.3, y + 1.4], [x + 1.3, y + 5], [x, y + 6.4]], c[4]); poly(g, [[x + 5.2, y], [x + 5.2, y + 6.4], [x + 3.9, y + 5], [x + 3.9, y + 1.4]], c[1]); poly(g, [[x, y + 6.4], [x + 1.3, y + 5], [x + 3.9, y + 5], [x + 5.2, y + 6.4]], c[0]); face(g, [[x + 1.3, y + 1.4], [x + 3.9, y + 1.4], [x + 3.9, y + 5], [x + 1.3, y + 5]], [x, y], [x + 4, y + 6], c[4], c[2]); }
     g.strokeStyle = SUN; g.lineWidth = 2; g.setLineDash([4, 2.4]); g.strokeRect(-10.8, -9.8, 21.6, 19.6); g.setLineDash([]);
   } else if (s === POP) {
     block(g, plate(26, 23, 0), ['#5b6fb0', '#131c46', '#8fb4ff'], 2.6);
@@ -94,10 +127,10 @@ function tile(v: number, size: number): HTMLCanvasElement {
     if (s === ROW || s === COL) {
       // A scroll bar across it, with an arrow at each end.
       g.save(); if (s === COL) g.rotate(Math.PI / 2);
-      g.fillStyle = '#1a0b2455'; g.fillRect(-11, -1.6, 22, 5.6);
-      g.fillStyle = '#fff6e2'; g.fillRect(-10, -2.5, 20, 5);
-      for (const d of [-1, 1]) { g.fillStyle = INK; g.beginPath(); g.moveTo(d * 14.6, 0); g.lineTo(d * 8, -6.4); g.lineTo(d * 8, 6.4); g.fill(); g.fillStyle = SUN; g.beginPath(); g.moveTo(d * 12.9, 0); g.lineTo(d * 9, -4); g.lineTo(d * 9, 4); g.fill(); }
-      r(-4, -1.1, 8, 2.2, '#e8483f');
+      const bar = (x: number, y: number, w: number, h: number): P => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+      poly(g, bar(-11, -2.2, 22, 6.2), '#1a0b2477'); poly(g, bar(-10, -3.1, 20, 6.2), INK); face(g, bar(-9.5, -2.3, 19, 4.6), [0, -2.3], [0, 2.3], '#ffffff', '#b9a8d8');
+      for (const d of [-1, 1]) { const t: P = [[d * 14.8, 0], [d * 7.6, -6.8], [d * 7.6, 6.8]], u: P = [[d * 12.9, 0], [d * 8.7, -4.2], [d * 8.7, 4.2]]; poly(g, t, INK); face(g, u, [0, -4.2], [0, 4.2], '#fff6a8', '#ff9a00'); poly(g, [[d * 12.9, 0], [d * 8.7, 0], [d * 8.7, 4.2]], '#f07c00'); }
+      poly(g, bar(-4.4, -1.5, 8.8, 3), '#8a0028'); face(g, bar(-4, -1.2, 8, 2.4), [0, -1.2], [0, 1.2], '#ff8a96', '#e0002f');
       g.restore();
     }
   }
@@ -166,9 +199,10 @@ export function room(g: Ctx, w: number, h: number, dot: number, zone: number): v
     for (let y = 0; y * 22 * u < h; y++) for (let x = -1, at = -Math.floor(chance(1, y) * 20) * u; at < w; x++) {
       const wide = (20 + Math.floor(chance(x, y, 1) * 4) * 10) * u, top = y * 22 * u, in0 = at + 4 * u, kind = Math.floor(chance(x, y, 2) * 9);
       r(at + u, top + u, wide - u, 21 * u, q.top);
+      const sheen = g.createLinearGradient(0, top, 0, top + 22 * u); sheen.addColorStop(0, `${q.rim}66`); sheen.addColorStop(0.6, `${q.rim}00`); g.fillStyle = sheen; g.fillRect(at + u, top + u, wide - u, 21 * u); g.globalAlpha = 0.5; r(at + u, top + 20 * u, wide - u, 2 * u, q.face); g.globalAlpha = 1;
       g.globalAlpha = 0.5; r(at + u, top + u, wide - u, u, q.rim); r(at + u, top + u, u, 21 * u, q.rim); g.globalAlpha = 1;
       const a = (x: number, y: number, w: number, h: number, c: string, o = 0.6): void => { g.globalAlpha = o; r(in0 + x * u, top + (4 + y) * u, w * u, h * u, c); g.globalAlpha = 1; }, room = wide / u - 8;
-      if (kind === 0) for (let i = 0; i * 5 < room - 3; i++) { a(i * 5, 3, 3, 8, q.face, 1); a(i * 5, 3, 3, 4, q.lit, chance(x, y, 3 + i) < 0.4 ? 0.75 : 0.12); }
+      if (kind === 0) for (let i = 0; i * 5 < room - 3; i++) { a(i * 5, 3, 3, 8, q.face, 1); const on = chance(x, y, 3 + i) < 0.4; a(i * 5, 3, 3, 4, q.lit, on ? 0.95 : 0.12); if (on) { const X = in0 + (i * 5 + 1.5) * u, Y = top + 9 * u, glow = g.createRadialGradient(X, Y, u, X, Y, 15 * u); glow.addColorStop(0, `${q.lit}55`); glow.addColorStop(1, `${q.lit}00`); g.fillStyle = glow; g.fillRect(X - 15 * u, Y - 15 * u, 30 * u, 30 * u); } }
       else if (kind === 1) { a(0, 1, room, 2, q.rim); a(0, 5, room * 0.6, 2, q.rim); a(0, 9, room * 0.8, 2, q.rim, 0.4); }
       else if (kind === 2) { a(0, 0, room, 13, q.face, 1); a(0, 0, room, 3, q.rim); a(room - 3, 1, 2, 1, q.lit, 0.8); a(2, 5, room * 0.4, 1, q.rim, 0.5); a(2, 8, room * 0.6, 1, q.rim, 0.5); }
       else if (kind === 3) for (let i = 0; i * 4 < room; i++) for (let j = 0; j < 3; j++) { if ((i + j) % 2) a(i * 4, j * 4, 4, 4, q.face, 0.8); }
@@ -181,17 +215,24 @@ export function room(g: Ctx, w: number, h: number, dot: number, zone: number): v
   v.addColorStop(0, '#12041f30'); v.addColorStop(1, '#12041fb8');
   g.fillStyle = v; g.fillRect(0, 0, w, h);
 }
+const shadeOf = (c: string): string => shade(['#000000', c, '#ffffff'], 0.82);
 /** The floor of a board, `cols` by `rows` cells of `c` pixels each: plates with a cut edge, and a stud where four of them meet. */
 export function floor(cols: number, rows: number, c: number, zone: number): HTMLCanvasElement {
   const t = look(zone), [el, g] = sheet(cols * c, rows * c), u = c / 30, r = (x: number, y: number, w: number, h: number, q: string): void => { g.fillStyle = q; g.fillRect(x, y, w, h); };
-  r(0, 0, el.width, el.height, t.edge);
+  r(0, 0, el.width, el.height, t.face);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const X = x * c, Y = y * c;
-    r(X + 0.7 * u, Y + 0.7 * u, 28.6 * u, 28.6 * u, t.mark); r(X + 1.9 * u, Y + 1.9 * u, 27.4 * u, 27.4 * u, t.ground);
-    if ((x + y) % 2) { g.globalAlpha = 0.32; r(X + 1.9 * u, Y + 1.9 * u, 27.4 * u, 27.4 * u, t.edge); g.globalAlpha = 1; }
-    // Corners are cut into the plate.
-    for (const [a, b] of [[4, 4], [20, 4], [4, 20], [20, 20]]) { r(X + a * u, Y + (b > 9 ? 25 : 4) * u, 6 * u, u, t.mark); r(X + (a > 9 ? 25 : 4) * u, Y + b * u, u, 6 * u, t.mark); }
+    // A plate with cut corners: its edges in and out of the light, a hollow in the middle, and what years have done to it.
+    const X = x * c, Y = y * c, odd = (x + y) % 2;
+    g.save(); g.translate(X + c / 2, Y + c / 2); g.scale(u, u);
+    const big: P = [[-12, -14.5], [12, -14.5], [14.5, -12], [14.5, 12], [12, 14.5], [-12, 14.5], [-14.5, 12], [-14.5, -12]], of = (f: number): P => big.map(([a, b]) => [a * f, b * f]);
+    face(g, big, [-10, -14], [10, 14], t.rim, t.edge); face(g, of(0.93), [0, -14], [0, 14], odd ? t.edge : t.ground, odd ? t.ground : t.mark);
+    g.globalAlpha = 0.5; face(g, of(0.74), [-6, -10], [6, 10], t.face, t.rim); g.globalAlpha = 1; face(g, of(0.7), [0, -10], [0, 10], odd ? t.edge : shadeOf(t.ground), t.ground);
+    g.globalAlpha = 0.3; for (let i = 0; i < 9; i++) { const a = chance(x, y, 20 + i) * 26 - 13, b = chance(x, y, 40 + i) * 26 - 13, w = 0.5 + chance(x, y, 60 + i) * 2.6; g.fillStyle = i % 2 ? t.rim : t.face; g.fillRect(a, b, w, 0.45); }
+    g.globalAlpha = 1; g.restore();
   }
-  for (let y = 1; y < rows; y++) for (let x = 1; x < cols; x++) { r(x * c - 1.7 * u, y * c - 1.7 * u, 3.4 * u, 3.4 * u, t.edge); r(x * c - 1 * u, y * c - 1 * u, 2 * u, 2 * u, t.rim); }
+  for (let y = 1; y < rows; y++) for (let x = 1; x < cols; x++) { const d = (a: number, q: string, o = 0): void => { g.fillStyle = q; g.beginPath(); for (const [m, n] of [[0, -a], [a, 0], [0, a], [-a, 0]]) g.lineTo(x * c + (m + o) * u, y * c + (n + o) * u); g.fill(); }; d(2.6, t.face); d(1.7, t.lit); d(1.1, '#00000055', 0.45); d(0.9, '#ffffffaa', -0.35); }
+  // The wall above and at the left keeps the light away.
+  const top = g.createLinearGradient(0, 0, 0, c * 0.55), side = g.createLinearGradient(0, 0, c * 0.3, 0);
+  for (const f of [top, side]) { f.addColorStop(0, '#12041f99'); f.addColorStop(1, '#12041f00'); g.fillStyle = f; g.fillRect(0, 0, el.width, el.height); }
   return el;
 }

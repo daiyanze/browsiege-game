@@ -3,7 +3,7 @@
 import { FONT, picture } from '../../../shared/engine';
 import { PORTRAITS } from '../../../shared/content/bigfoes';
 import { CAST, type HeroId } from '../../../shared/content/cast';
-import { INK, STONES, floor, look as colours, pic, room, sheet } from './art';
+import { INK, STONES, floor, gleam, glint, look as colours, pic, room, sheet } from './art';
 import { ALL, COL, H, LOCK, N, POP, ROW, W, WALL, LEVELS, kind, locked } from './data';
 import type { Ev, Person, Sim } from './sim';
 
@@ -11,7 +11,8 @@ type Ctx = CanvasRenderingContext2D;
 export interface Box { x: number; y: number; w: number; h: number }
 /** What the player points at. */
 export interface Look { at: number; held: number; marks: readonly number[]; hint: readonly number[]; aims: boolean }
-interface Bit { x: number; y: number; vx: number; vy: number; t: number; c: string; s: number }
+/** A splinter of a stone. */
+interface Bit { x: number; y: number; vx: number; vy: number; t: number; c: string; s: number; a: number; va: number; light: boolean }
 interface Ray { p: number; i: number; k: number; t: number }
 interface Word { x: number; y: number; t: number; text: string; big: boolean; c: string }
 const FIGURE = { w: 58, h: 68 };
@@ -61,6 +62,8 @@ export class View {
   private edge(c: number): number { return c > 60 ? 6 : c > 30 ? 4 : 3; }
   private front(c: number): number { return c > 60 ? 24 : c > 48 ? 12 : 0; }
   private floors = new Map<string, HTMLCanvasElement>();
+  /** Which stones have just come down on each board, and when. */
+  private fell = new Map<number, { on: boolean[]; at: number }>();
   /** Which cell of somebody's board is there, or -1. */
   cell(id: number, x: number, y: number): number {
     const b = this.boards.get(id);
@@ -80,7 +83,7 @@ export class View {
         const own = e.p === me, b = this.boards.get(e.p);
         if (!b) continue;
         if (own) { const mid = e.at[Math.floor(e.at.length / 2)]; if (mid && e.points) this.say(me, `+${e.points}`, false, '#fff', mid[0]); if (e.chain > 1) { this.say(me, told.chain(e.chain), true); this.hop = 0.4; } }
-        if (!this.calm) for (const [i, k] of e.at) for (let n = own ? 5 : 2; n--;) { const [x, y, c] = this.spot(e.p, i), t = Math.random() * 7, v = (1 + Math.random() * 3) * c; this.bits.push({ x, y, vx: Math.cos(t) * v, vy: Math.sin(t) * v - c * 2, t: 0.35 + Math.random() * 0.3, c: (STONES[k] ?? STONES[1]).c[2 + (n % 3)], s: c * 0.1 }); }
+        if (!this.calm) for (const [i, k] of e.at) for (let n = own ? 7 : 2; n--;) { const [x, y, c] = this.spot(e.p, i), t = Math.random() * 7, v = (1 + Math.random() * 3) * c; this.bits.push({ x: x + Math.cos(t) * c * 0.25, y: y + Math.sin(t) * c * 0.25, vx: Math.cos(t) * v, vy: Math.sin(t) * v - c * 2.4, t: 0.4 + Math.random() * 0.35, c: (STONES[k] ?? STONES[1]).c[1 + (n % 4)], s: c * (0.08 + Math.random() * 0.12), a: t, va: (Math.random() - 0.5) * 22, light: n % 3 === 0 }); }
         if (this.bits.length > 420) this.bits.splice(0, this.bits.length - 420);
       } else if (e.e === 'ray') this.rays.push({ p: e.p, i: e.i, k: e.k, t: 0.32 });
       else if (e.e === 'skill' && e.p === me) this.hop = 0.5;
@@ -132,9 +135,14 @@ export class View {
     g.fillStyle = '#1a0b2466'; g.fillRect(x - e + 5, y - e - front + 8, W * c + 2 * e, H * c + 2 * e + front);
     g.fillStyle = INK; g.fillRect(x - e - 2, y - e - front - 2, W * c + 2 * e + 4, H * c + 2 * e + front + 4);
     g.fillStyle = on; g.fillRect(x - e, y - e - front, W * c + 2 * e, H * c + 2 * e + front);
+    // A frame of metal: light from the upper left, a groove along the middle, and a bolt in each corner.
+    const L = x - e, T = y - e - front, A = W * c + 2 * e, B = H * c + 2 * e + front, q = Math.max(1, e * 0.3);
+    g.fillStyle = '#ffffff66'; g.fillRect(L, T, A, q); g.fillRect(L, T, q, B); g.fillStyle = '#12041f88'; g.fillRect(L, T + B - q, A, q); g.fillRect(L + A - q, T, q, B);
+    g.fillStyle = '#12041f'; g.fillRect(x - 1, y - front - 1, W * c + 2, H * c + front + 2);
+    if (c > 30) for (const [a, d] of [[L + e / 2, T + e / 2], [L + A - e / 2, T + e / 2], [L + e / 2, T + B - e / 2], [L + A - e / 2, T + B - e / 2]]) { const z = e * 1.15; g.fillStyle = INK; g.fillRect(a - z - 1, d - z - 1, 2 * z + 2, 2 * z + 2); g.fillStyle = t.lit; g.fillRect(a - z, d - z, 2 * z, 2 * z); g.fillStyle = '#fff9'; g.fillRect(a - z, d - z, 2 * z, z * 0.4); g.fillRect(a - z, d - z, z * 0.4, 2 * z); g.fillStyle = '#0005'; g.fillRect(a - z * 0.45, d - z * 0.45, z * 0.9, z * 0.9); }
     if (front) {
       g.fillStyle = t.face; g.fillRect(x, y - front, W * c, front);
-      for (let i = 0; i < W * 2; i++) { const q = (i * 7 + this.zone * 3) % 5; if (q < 3) { g.fillStyle = t.lit; g.globalAlpha = q === 1 ? 0.45 : 1; g.fillRect(x + (i + 0.5) * (c / 2) - front * 0.18, y - front * 0.74, front * 0.36, front * 0.5); } }
+      for (let i = 0; i < W * 2; i++) { const q = (i * 7 + this.zone * 3) % 5; if (q < 3) { g.fillStyle = t.lit; g.globalAlpha = q === 1 ? 0.45 : 1; const a = x + (i + 0.5) * (c / 2), d = y - front * 0.5; g.fillRect(a - front * 0.18, d - front * 0.25, front * 0.36, front * 0.5); if (q !== 1) { const glow = g.createRadialGradient(a, d, 1, a, d, front * 1.1); glow.addColorStop(0, `${t.lit}88`); glow.addColorStop(1, `${t.lit}00`); g.fillStyle = glow; g.fillRect(a - front, y - front, front * 2, front); } } }
       g.globalAlpha = 1;
     }
     g.imageSmoothingEnabled = true;
@@ -148,6 +156,8 @@ export class View {
     const far = p.phase === 'fall' ? p.from.reduce((m, v) => Math.max(m, v), 0) : 0, pull = far ? (2 * far) / Math.max(1, p.total - 5) ** 2 : 0;
     g.save();
     g.beginPath(); g.rect(x, y, W * c, H * c); g.clip();
+    if (far) this.fell.set(p.id, { on: p.from.map((v) => v > 0), at: this.time });
+    const landed = this.calm || far || !look ? undefined : this.fell.get(p.id), since = landed ? (this.time - landed.at) / 0.2 : 1, squash = since < 1 ? Math.sin(since * Math.PI) * 0.13 * (1 - since * 0.4) : 0;
     const gone = p.phase === 'burst' ? new Set(p.gone) : null;
     for (let i = 0; i < N; i++) {
       const v = p.cells[i];
@@ -168,10 +178,13 @@ export class View {
       else if (p.phase === 'mix' && !locked(v)) z = Math.abs(part * 2 - 1);
       if (look && look.held === i) z = 1.1 + Math.sin(this.time * 9) * 0.05;
       const off = duel && (v & LOCK) > 0;
-      if (z === 1) put(v, x + a * c, y + d * c, off);
+      if (squash && z === 1 && landed!.on[i] && !(v & LOCK)) g.drawImage(pic(v, s, off), x + (a - squash / 2) * c, y + (d + squash) * c, c * (1 + squash), c * (1 - squash));
+      else if (z === 1) put(v, x + a * c, y + d * c, off);
       else if (z > 0.03) g.drawImage(pic(v, s, off), x + (a + 0.5 - z / 2) * c, y + (d + 0.5 - z / 2) * c, c * z, c * z);
-      if (gone?.has(i) && part < 0.45) { g.fillStyle = `rgba(255,255,255,${0.55 - part})`; g.beginPath(); g.arc(x + (a + 0.5) * c, y + (d + 0.5) * c, c * 0.42, 0, 7); g.fill(); }
+      if (gone?.has(i) && part < 0.5) { g.globalAlpha = 1 - part * 1.6; glint(g, x + (a + 0.5) * c, y + (d + 0.45) * c, c * (0.35 + part * 1.3)); g.globalAlpha = 1; }
     }
+    // Every few seconds light runs across the stones, from the upper left to the lower right.
+    if (look && !this.calm && p.phase === 'idle') { const front = (this.time % 5.5) * 13 - 2; for (let i = 0; i < N; i++) { const t = (front - (i % W) - Math.floor(i / W)) / 5; if (t > 0 && t < 1 && p.cells[i] >= 0 && !(p.cells[i] & LOCK)) gleam(g, p.cells[i], x + (i % W) * c, y + Math.floor(i / W) * c, c, t); } }
     for (const r of this.rays) if (r.p === p.id) this.ray(r, x, y, c);
     // Nothing goes here for a moment.
     if (p.ice > 0) { g.fillStyle = '#9fd4ff66'; g.fillRect(x, y, W * c, H * c); g.fillStyle = '#fff'; for (const q of [-1, 1]) g.fillRect(x + (3.5 + q * 0.55 - 0.3) * c, y + 3 * c, c * 0.6, c * 2); }
@@ -201,7 +214,13 @@ export class View {
     const { g } = this;
     for (const r of this.rays) r.t -= dt;
     this.rays = this.rays.filter((r) => r.t > 0);
-    for (const b of this.bits) { b.t -= dt; b.vy += dt * 900; b.x += b.vx * dt; b.y += b.vy * dt; g.fillStyle = b.c; g.fillRect(b.x - b.s / 2, b.y - b.s / 2, b.s, b.s); }
+    for (const b of this.bits) { b.t -= dt; b.vy += dt * 900; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt;
+      // A three-cornered splinter that turns, with one side in the light.
+      const at = (q: number, f: number): [number, number] => [b.x + Math.cos(b.a + q) * b.s * f, b.y + Math.sin(b.a + q) * b.s * f], o = at(0, 1.25), u = at(2.3, 0.9), v = at(4.1, 0.75);
+      g.globalAlpha = Math.min(1, b.t * 5); g.fillStyle = b.c; g.beginPath(); g.moveTo(...o); g.lineTo(...u); g.lineTo(...v); g.fill();
+      if (b.light) { g.fillStyle = '#ffffffcc'; g.beginPath(); g.moveTo(...o); g.lineTo(...u); g.lineTo(b.x, b.y); g.fill(); }
+    }
+    g.globalAlpha = 1;
     this.bits = this.bits.filter((b) => b.t > 0);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     for (const w of this.words) {
