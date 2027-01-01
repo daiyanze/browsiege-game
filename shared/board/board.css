@@ -1,0 +1,82 @@
+/* The page of a board game, see page.ts. A game's page takes it in with an empty style element whose data-from is
+   "shared/board/board.css" and sets its own colours after it: --back behind all, --deep for buttons, --ink on light things, --hot for what
+   begins, --sun for what is chosen, --text. */
+:root{--back:#22343c;--deep:#0f1d24;--ink:#14201f;--hot:#d9482b;--on-hot:#fff;--sun:#ffd257;--text:#fdf6e6;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--back);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation;color:var(--text);font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer;background:none}
+:is(button,a):focus-visible,.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+kbd{display:inline-block;min-width:1.8em;padding:0 .45em;border-radius:.4em;background:var(--text);color:var(--ink);font:inherit;font-size:.82em;font-weight:800;text-align:center}
+body:not(.gamepad) .gp{display:none!important}
+.big{min-height:54px;padding:0 40px;border-radius:12px;background:var(--hot);color:var(--on-hot);font-size:21px;font-weight:900}
+.big.two{background:var(--deep);color:var(--text)}
+.plain{min-height:44px;padding:0 16px;border-radius:10px;background:var(--deep);font-weight:700}
+a.plain{display:inline-grid;place-items:center;text-decoration:none;color:inherit}
+button:disabled{opacity:.4;cursor:default}
+/* ---- the board with who plays ---- */
+#game{position:fixed;inset:0;display:grid;gap:8px 18px;padding:calc(14px + var(--t)) calc(18px + var(--r)) calc(14px + var(--b)) calc(18px + var(--l));grid-template:"foe board acts" auto "say board acts" minmax(0,1fr) "own board acts" auto/minmax(190px,250px) minmax(0,1fr) minmax(130px,250px)}
+#board{grid-area:board;width:100%;height:100%;touch-action:none;display:block}
+.plate{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:var(--deep);box-shadow:inset 0 0 0 3px #0000;min-height:84px}
+.plate.now{box-shadow:inset 0 0 0 3px var(--sun)}
+.plate img{width:52px;height:60px;flex:none;image-rendering:pixelated}
+.plate div{display:grid;gap:1px}.plate b{font-size:18px;line-height:1.2;overflow-wrap:anywhere}.side{font-size:14px;opacity:.85}.side:empty{display:none}
+.got{display:flex;flex-wrap:wrap}.got canvas{margin-right:-5px}
+#foe{grid-area:foe}#own{grid-area:own}
+#say{grid-area:say;align-self:center;font-size:20px;font-weight:700;line-height:1.35;text-wrap:balance}#say.hot{color:var(--sun)}
+#acts{grid-area:acts;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:10px;justify-self:end;width:min(100%,170px)}
+#acts button{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 14px;border-radius:12px;background:var(--deep);font-weight:800;font-size:17px;text-align:left}
+#acts svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#acts kbd{margin-left:auto}
+#acts #pause{order:-1;margin-bottom:auto}#b-put{background:var(--hot)!important;color:var(--on-hot)}
+/* ---- pages over it ---- */
+.page{position:fixed;inset:0;z-index:2;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;background:var(--back)}
+#paused,#done,#ask{background:color-mix(in srgb,var(--back) 88%,#0000)}
+h1{font-size:clamp(44px,9.500vmin,84px);line-height:1.05;font-weight:900}
+h2{font-size:clamp(30px,7vmin,52px);line-height:1.1;font-weight:900}
+.lead{font-size:18px;font-weight:600;text-wrap:balance;max-width:38em}.keys{font-size:16px;line-height:1.9}
+#front{display:flex;justify-content:center;gap:6px;max-width:100%}#front canvas{flex:0 1 auto;min-width:0;max-width:calc((100% - 36px)/7);height:auto!important;object-fit:contain}
+#heroes{display:grid;grid-template-columns:repeat(18,1fr);gap:5px;width:min(980px,100%)}
+#heroes button{display:grid;place-items:center;border-radius:9px;background:var(--deep);padding:3px 0}
+#heroes img{width:38px;height:44px;image-rendering:pixelated}
+#match{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px}.pick{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+#heroes [aria-pressed=true],.pick [aria-pressed=true]{background:var(--sun);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px 30px;width:min(1000px,100%);text-align:left}#list h3{font-size:18px;color:var(--sun)}
+#sum{display:grid;justify-items:center;gap:12px}
+.piece{display:grid;justify-items:center;gap:4px;padding:10px 14px}
+#done.peek{background:none;align-content:end;pointer-events:none}#done.peek>#sum{display:none}#done.peek>.row{pointer-events:auto}#done.peek>.row>:not(#see){display:none}
+/* Upright: one above the other. */
+@media(orientation:portrait){
+#game{grid-template:"foe" auto "board" minmax(0,1fr) "own" auto "say" auto "acts" auto/minmax(0,1fr);gap:6px;padding:calc(8px + var(--t)) calc(8px + var(--r)) calc(8px + var(--b)) calc(8px + var(--l))}
+.plate{min-height:58px;padding:5px 10px;border-radius:11px}.plate img{width:39px;height:45px}.plate div{display:flex;flex-wrap:wrap;align-items:center;gap:0 9px}.plate b{font-size:16px}
+#say{justify-self:center;text-align:center;font-size:16px;height:24px;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#acts{flex-direction:row;width:100%;gap:7px}#acts button{flex:1 1 0;justify-content:center;gap:7px;min-height:48px;padding:0 6px;font-size:15px}#acts #pause{order:3;margin:0}#acts kbd{margin:0}
+#heroes{grid-template-columns:repeat(9,1fr)}#title{gap:14px}
+}
+@media(orientation:portrait) and (max-width:480px){#acts button span{font-size:14px}#acts svg{width:20px;height:20px}h1{font-size:42px}.lead{font-size:16px}.keys{font-size:14px}}
+@media(orientation:portrait) and (max-width:380px){#acts svg{display:none}}
+@media(orientation:landscape) and (max-width:1000px){#game{grid-template-columns:minmax(130px,1fr) minmax(0,max(56vw,100vh - 40px)) minmax(96px,1fr);gap:8px 10px}}
+/* A phone on its side. */
+@media(orientation:landscape) and (max-height:500px){
+#game{padding:calc(5px + var(--t)) calc(8px + var(--r)) calc(5px + var(--b)) calc(8px + var(--l));gap:5px 8px;grid-template-columns:minmax(118px,1fr) minmax(0,calc(100vh*var(--wide,1))) minmax(92px,1fr)}
+.plate{min-height:50px;padding:6px 8px;gap:7px;border-radius:10px}.plate div{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}.plate img{width:32px;height:37px}.plate b{font-size:14px}.side{font-size:12px}.got canvas{width:15px!important;height:15px!important}
+#say{font-size:15px}#acts{gap:6px;width:min(100%,130px)}#acts button{min-height:44px;font-size:14px;padding:0 9px;gap:7px}#acts svg{width:19px;height:19px}
+.page{gap:10px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#front{display:none}h1{font-size:32px}h2{font-size:26px}.lead{font-size:15px}.keys{font-size:13px}.big{min-height:46px;font-size:18px}#heroes img{width:28px;height:33px}#sum{gap:4px}#list{gap:8px 24px;font-size:14px}
+}
+@media(max-height:760px){#front{display:none}}
+#title[data-tight]{gap:10px}#title[data-tight] #front{display:none}#title[data-tight] h1{font-size:32px}#title[data-tight] .lead{font-size:15px}
+[data-fold-close]{min-width:120px;background:var(--sun);color:var(--ink)}
+.settings{--set-back:var(--back);--set-ink:var(--text);--set-key:var(--deep);--set-on:var(--sun)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---- a board that fills the window, for games that ask for it: everything else lies on it ---- */
+.full #board{position:fixed;inset:0;width:100%;height:100%}#space{grid-area:board;pointer-events:none}
+.full #game>:not(#board){position:relative;z-index:1}
+.full #game{padding-block:calc(12px + var(--t)) calc(12px + var(--b));grid-template-columns:clamp(150px,17.5vw,225px) minmax(0,1fr) clamp(130px,17.5vw,225px);gap:8px 6px}
+.full #say{justify-self:start;padding:7px 13px;border-radius:12px;background:var(--deep);font-size:18px}.full #say:empty{visibility:hidden}
+.full .plate,.full #acts button{box-shadow:0 3px 0 #0003}.full .plate.now{box-shadow:inset 0 0 0 3px var(--sun),0 3px 0 #0003}
+.full #acts{pointer-events:none}.full #acts button{pointer-events:auto}.full #acts button:disabled{opacity:1}.full #acts button:disabled>*{opacity:.4}
+@media(orientation:portrait){.full #game{gap:6px;padding:calc(6px + var(--t)) calc(6px + var(--r)) calc(6px + var(--b)) calc(6px + var(--l));grid-template-columns:minmax(0,1fr)}.full #space{margin:0 -6px}.full .plate{min-height:52px}.full #say{justify-self:center;height:28px;line-height:28px;padding:0 14px;font-size:16px}}
+@media(orientation:landscape) and (max-height:500px){.full #game{padding-block:calc(4px + var(--t)) calc(4px + var(--b));grid-template-columns:clamp(112px,20vw,170px) minmax(0,1fr) clamp(104px,18vw,150px)}.full #say{font-size:14px;padding:5px 10px}}
+@media(max-width:600px){#settings output{width:54px}#settings .line{gap:8px}}
