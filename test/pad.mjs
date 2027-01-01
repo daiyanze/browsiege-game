@@ -217,9 +217,9 @@ await game('brawl', 'xbox', async (page, pad, { check, hidden, shot }) => {
   check('the left one hits', d.act !== b.act, `${b.act} ${d.act}`);
   await pad.frames(40);
   await shot('play');
-  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause'); await shot('pause');
+  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'paused'); await shot('pause');
   await pad.press('east'); check('and the right one goes on', (await mode()) === 'play');
-  await pad.unplug(); check('unplugging pauses', (await mode()) === 'pause');
+  await pad.unplug(); check('unplugging pauses', (await mode()) === 'paused');
 });
 await game('combo', 'playstation', async (page, pad, { check, shot }) => {
   const mode = () => page.evaluate(() => __combo.mode);
@@ -261,10 +261,10 @@ await game('run', 'xbox', async (page, pad, { check, hidden, shot }) => {
   await pad.press('east'); await pad.frames(6); check('the right one throws a bomb', (await me()).bombs === c.bombs - 1);
   await pad.stick(1, 0); await pad.hold('l2', true, 4); const e = await me(); await pad.frames(12); check('the lower left shoulder stands still to aim', Math.abs((await me()).x - e.x) < 12); await pad.hold('l2', false); await pad.stick(0, 0);
   await shot('play');
-  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause'); await shot('pause');
+  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'paused'); await shot('pause');
   await pad.press('east'); check('and the right one goes on', (await mode()) === 'play');
   await page.keyboard.press('KeyA'); check('a key brings its own tip back', !/Ⓛ/.test(await page.textContent('#help')) && !(await hidden('#help')));
-  await pad.press('south'); await pad.unplug(); check('unplugging pauses', (await mode()) === 'pause');
+  await pad.press('south'); await pad.unplug(); check('unplugging pauses', (await mode()) === 'paused');
 });
 await game('closeall', 'playstation', async (page, pad, { check, hidden, shot }) => {
   const mode = () => page.evaluate(() => closeall.mode);
@@ -301,9 +301,9 @@ await game('closeall', 'playstation', async (page, pad, { check, hidden, shot })
   await pad.frames(40);
   await pad.press('r1'); await pad.frames(3); check('the shoulder swaps the items', (await page.evaluate(() => closeall.sim.s.bag[0])) === 'lag');
   await shot('play');
-  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause'); await shot('pause');
+  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'paused'); await shot('pause');
   await pad.press('south'); check('and the lower one goes on', (await mode()) === 'play');
-  await pad.unplug(); check('unplugging pauses', (await mode()) === 'pause');
+  await pad.unplug(); check('unplugging pauses', (await mode()) === 'paused');
 });
 await game('hoops', 'switch', async (page, pad, { check, hidden, shot }) => {
   const mode = () => page.evaluate(() => hoops.mode);
@@ -337,7 +337,7 @@ await game('hoops', 'switch', async (page, pad, { check, hidden, shot }) => {
   check('the right button twice under a miss taps it back in', await page.evaluate(() => globalThis.tipped));
   await pad.frames(60); await page.evaluate(() => { const g = hoops.sim, s = g.s, m = s.players[hoops.me]; g.slams = () => true; s.phase = 'live'; s.side = 0; s.clear = true; s.still = 0; s.clock = 900; s.players.forEach((q, i) => { if (q !== m) Object.assign(q, { x: i % 2 ? 7 : -7, y: 10, z: 0, act: { ...q.act, do: 'free' } }); }); Object.assign(m, { x: 0, y: 3.2, z: 0, vx: 0, vy: 0, skills: ['full'], dribble: 1, act: { ...m.act, do: 'free', t: 0, done: false } }); s.ball.held = m.id; globalThis.turned = ''; clearInterval(globalThis.watch); globalThis.watch = setInterval(() => { const k = m.act.do === 'rush' ? m.act.kind : ''; if (k && !globalThis.turned.endsWith(k)) globalThis.turned += ' ' + k; }, 5); }); await pad.stick(0, -0.95); await pad.hold('east', true, 7); await pad.hold('east', false, 14); await pad.hold('east', true, 4); await pad.hold('east', false, 6); await pad.stick(0, 0);
   check('the right button again in a dunk makes it a layup with the other paw', await page.evaluate(() => globalThis.turned) === ' dunk switch', await page.evaluate(() => globalThis.turned)); await pad.frames(60);
-  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause'); await shot('pause');
+  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'paused'); await shot('pause');
   check('the table names the buttons', !(await hidden('#how kbd')) && (await page.textContent('#how kbd')) === 'A');
   await pad.press('south'); check('and the lower one goes on', (await mode()) === 'play');
   await page.mouse.move(100, 100); await page.mouse.move(200, 160); await page.keyboard.press('KeyM');

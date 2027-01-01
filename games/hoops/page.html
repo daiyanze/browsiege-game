@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 [data-guide]{--guide-back:var(--deep);--guide-on:var(--ball)}
-:root{--ink:#17151f;--deep:#2c2150;--violet:#4a3690;--lane:#7a5bc0;--ball:#ff8a1f;--wood:#f3e7cf;--blue:#1f7bff;--red:#ff2d3f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+:root{--set-back:#2c2150;--ink:#17151f;--deep:#2c2150;--violet:#4a3690;--lane:#7a5bc0;--ball:#ff8a1f;--wood:#f3e7cf;--blue:#1f7bff;--red:#ff2d3f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--violet);overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -171,6 +171,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 :not(:lang(zh))>body #pad #b-shoot{font-size:19px}
 @media(max-width:620px),(max-height:500px){:not(:lang(zh))>body :is(#tabs button,.set button,#cups button,#groups button){font-size:12px;letter-spacing:-.03em;padding:2px 4px}:not(:lang(zh))>body #heroes p{font-size:10px}:not(:lang(zh))>body #skills button{font-size:11px}:not(:lang(zh))>body #skills b{font-size:13px}:not(:lang(zh))>body #tip{font-size:12px}:not(:lang(zh))>body h1{font-size:22px}:not(:lang(zh))>body #sum{font-size:12px}:not(:lang(zh))>body #stats{font-size:10px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -214,7 +215,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
   <div class="how" id="how"></div>
   <p class="pc keys"><span><kbd data-k="steer"></kbd> <span data-t="steer"></span></span><span><kbd data-key="M">M</kbd> <span data-t="mute"></span></span><span><kbd data-key="Esc">Esc</kbd> <span data-t="resume"></span></span></p>
   <p class="gp keys"><span><kbd data-cap="lstick"></kbd> <span data-t="steer"></span></span><span><kbd data-cap="view"></kbd> <span data-t="mute"></span></span><span><kbd data-cap="menu"></kbd> <span data-t="resume"></span></span></p>
-  <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><button class="plain mute"></button><a class="plain hall" data-t="hall" hidden></a><button class="keyset pc"></button></div>
+  <div class="row"><button id="on" class="big" data-first data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><a class="plain hall" data-t="hall" hidden></a><button class="keyset pc"></button></div>
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2>
