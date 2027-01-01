@@ -220,10 +220,12 @@ dist/           全部构建结果，一款一个文件夹
 | 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
 | 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
+| 未响应 | [`games/chess/`](games/chess/README.md) | 国际象棋，还没进大厅 |
 | 下拉刷新 | [`games/slots/`](games/slots/README.md) | 四人比 Cookie 的老虎机，只上官网 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
+| 连上了 | [`games/gomoku/`](games/gomoku/README.md) | 五子棋，自由和黑棋禁手 |
 | 跳出率 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
 | 清理缓存 | [`games/cache/`](games/cache/README.md) | 换位三消：闯关、对战、限时、慢慢玩，最多 4 人 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
