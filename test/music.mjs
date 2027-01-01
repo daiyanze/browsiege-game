@@ -18,14 +18,21 @@ for (const id of ids) {
   const page = await browser.newPage(); await page.goto('about:blank'); await page.addScriptTag({ content: made.outputFiles[0].text });
   for (const name of await page.evaluate(() => Object.keys(music.tracks))) {
     const r = await page.evaluate(async ([name, whole]) => {
+      const bytes = (a) => { const b = new Uint8Array(a.buffer), some = []; for (let i = 0; i < b.length; i += 30000) some.push(btoa(String.fromCharCode(...b.subarray(i, i + 30000)))); return some; };
       const t = music.tracks[name], secs = t.steps * t.secs, c = new OfflineAudioContext(1, Math.ceil((secs + 1) * 44100), 44100), g = c.createGain(); g.connect(c.destination);
-      for (let n = 0; n < t.steps; n++) t.beat(n, n * t.secs, g);
+      // A few seconds at a time, as in a game: thousands of notes at once take minutes.
+      let n = 0; const more = (till) => { for (; n < t.steps && n * t.secs < till; n++) t.beat(n, n * t.secs, g); };
+      more(3); for (let at = 2; at < secs; at += 2) c.suspend(at).then(() => { more(at + 3); c.resume(); });
       const d = (await c.startRendering()).getChannelData(0); let peak = 0, sum = 0, still = 0, gap = 0;
       for (const v of d.subarray(0, secs * 44100)) { const a = Math.abs(v); peak = Math.max(peak, a); sum += v * v; still = a < 0.002 ? still + 1 : 0; gap = Math.max(gap, still); }
-      return { secs, peak, loud: Math.sqrt(sum / (secs * 44100)), gap: gap / 44100, wav: whole ? Array.from(d, (v) => Math.round(Math.max(-1, Math.min(1, v * 0.9)) * 32767)) : null };
+      return { secs, peak, loud: Math.sqrt(sum / (secs * 44100)), gap: gap / 44100, wav: whole ? bytes(Int16Array.from(d, (v) => Math.max(-1, Math.min(1, v * 0.9)) * 32767)) : null };
     }, [name, !!out]);
-    check(`${id} ${name}: long enough, even, never too loud`, r.secs > 25 && r.peak < 1.2 && r.loud > 0.04 && r.loud < 0.2 && r.gap < 1, `${r.secs.toFixed(0)} s, peak ${r.peak.toFixed(2)}, loud ${r.loud.toFixed(3)}, gap ${r.gap.toFixed(2)}`);
-    if (r.wav) { const b = Buffer.alloc(44 + r.wav.length * 2); b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(r.wav.length * 2, 40); r.wav.forEach((v, i) => b.writeInt16LE(v, 44 + i * 2)); mkdirSync(out, { recursive: true }); writeFileSync(`${out}/${id}-${name}.wav`, b); }
+    check(`${id} ${name}: long enough, even, never too loud`, r.secs > 25 && r.peak < 0.8 && r.loud > 0.04 && r.loud < 0.2 && r.gap < 1, `${r.secs.toFixed(0)} s, peak ${r.peak.toFixed(2)}, loud ${r.loud.toFixed(3)}, gap ${r.gap.toFixed(2)}`);
+    if (r.wav) {
+      const data = Buffer.concat(r.wav.map((t) => Buffer.from(t, 'base64'))), b = Buffer.alloc(44);
+      b.write('RIFF', 0); b.writeUInt32LE(36 + data.length, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(data.length, 40);
+      mkdirSync(out, { recursive: true }); writeFileSync(`${out}/${id}-${name}.wav`, Buffer.concat([b, data]));
+    }
   }
   await page.close();
 }

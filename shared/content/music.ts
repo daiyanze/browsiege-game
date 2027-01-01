@@ -38,8 +38,10 @@ function air(c: BaseAudioContext): AudioBuffer {
   if (!b) { b = c.createBuffer(1, c.sampleRate / 2, c.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; airs.set(c, b); }
   return b;
 }
+/** Shut until its note begins: a note can begin a sample before its loudness does, and that one sample would click. */
+const shut = (c: BaseAudioContext): GainNode => { const g = c.createGain(); g.gain.value = 0; return g; };
 function tone(c: BaseAudioContext, to: AudioNode, wave: OscillatorType, hz: number, at: number, secs: number, loud: number, soft = 0.006, hold = 0): void {
-  const o = c.createOscillator(), g = c.createGain(), end = at + Math.max(secs, soft + 0.03);
+  const o = c.createOscillator(), g = shut(c), end = at + Math.max(secs, soft + 0.03);
   o.type = wave; o.frequency.value = hz;
   g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + soft);
   if (hold) g.gain.setValueAtTime(loud, Math.max(at + soft, at + secs * hold));
@@ -47,33 +49,20 @@ function tone(c: BaseAudioContext, to: AudioNode, wave: OscillatorType, hz: numb
   o.connect(g).connect(to); o.start(at); o.stop(end + 0.01);
 }
 function rush(c: BaseAudioContext, to: AudioNode, kind: BiquadFilterType, hz: number, at: number, secs: number, loud: number): void {
-  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = shut(c);
   s.buffer = air(c); f.type = kind; f.frequency.value = hz;
   g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0005, at + secs);
   s.connect(f).connect(g).connect(to); s.start(at, Math.random() * 0.2); s.stop(at + secs + 0.01);
 }
-function dull(c: BaseAudioContext, to: AudioNode, from: number, till: number, at: number, secs: number): AudioNode {
-  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(till, at + secs); f.connect(to); return f;
-}
 const VOICES = {
-  /** A round bass that is plucked, and one that growls. */
+  /** A round bass that is plucked. */
   bass: (c, to, at, hz, secs, loud) => { tone(c, to, 'triangle', hz, at, secs * 1.05, loud, 0.008, 0.5); tone(c, to, 'sine', hz * 2, at, secs * 0.5, loud * 0.25); },
-  growl: (c, to, at, hz, secs, loud) => { const f = dull(c, to, 900, 180, at, secs); tone(c, f, 'sawtooth', hz, at, secs, loud, 0.005, 0.4); tone(c, to, 'sine', hz, at, secs, loud * 0.7, 0.005, 0.4); },
-  /** Short and bright, for runs of notes. */
-  pluck: (c, to, at, hz, secs, loud) => tone(c, dull(c, to, 3200, 500, at, 0.18), 'sawtooth', hz, at, Math.min(0.24, secs * 2), loud),
-  /** The tune: a clear one, one of wood, one that is blown, one of brass, and a bell. */
-  lead: (c, to, at, hz, secs, loud) => { const f = dull(c, to, 2800, 1100, at, secs); tone(c, f, 'square', hz, at, secs, loud * 0.6, 0.012, 0.6); tone(c, f, 'sawtooth', hz * 1.005, at, secs, loud * 0.5, 0.012, 0.6); },
-  wood: (c, to, at, hz, _, loud) => { tone(c, to, 'sine', hz, at, 0.34, loud, 0.003); tone(c, to, 'sine', hz * 4, at, 0.07, loud * 0.3, 0.002); },
-  flute: (c, to, at, hz, secs, loud) => { tone(c, to, 'sine', hz, at, secs, loud, 0.05, 0.7); tone(c, to, 'triangle', hz * 2, at, secs, loud * 0.12, 0.07, 0.6); },
-  brass: (c, to, at, hz, secs, loud) => { const f = dull(c, to, 1900, 800, at, secs); tone(c, f, 'sawtooth', hz, at, secs, loud * 0.6, 0.03, 0.65); tone(c, f, 'sawtooth', hz * 0.996, at, secs, loud * 0.6, 0.03, 0.65); },
+  /** The tune. */
   bell: (c, to, at, hz, secs, loud) => { tone(c, to, 'sine', hz, at, secs + 0.5, loud, 0.006); tone(c, to, 'sine', hz * 2, at, secs * 0.6 + 0.1, loud * 0.28, 0.004); },
-  /** Chords: soft and long, or short. */
-  pad: (c, to, at, hz, secs, loud) => { const f = dull(c, to, 1100, 700, at, secs); tone(c, f, 'sawtooth', hz * 1.003, at, secs * 1.1, loud * 0.5, 0.18, 0.75); tone(c, f, 'sawtooth', hz * 0.997, at, secs * 1.1, loud * 0.5, 0.18, 0.75); },
+  /** Chords, soft. */
   keys: (c, to, at, hz, secs, loud) => { tone(c, to, 'triangle', hz, at, secs * 1.15, loud, 0.012, 0.2); tone(c, to, 'sine', hz * 2, at, secs * 0.4, loud * 0.2, 0.008); },
   /** Drums. */
-  kick: (c, to, at, _, _secs, loud) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(44, at + 0.11); g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.24); o.connect(g).connect(to); o.start(at); o.stop(at + 0.25); },
-  snare: (c, to, at, _, _secs, loud) => { rush(c, to, 'highpass', 1400, at, 0.15, loud); tone(c, to, 'triangle', 185, at, 0.09, loud * 0.7, 0.002); },
-  tap: (c, to, at, _, _secs, loud) => { rush(c, to, 'bandpass', 2600, at, 0.06, loud); },
+  kick: (c, to, at, _, _secs, loud) => { const o = c.createOscillator(), g = shut(c); o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(44, at + 0.11); g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.24); o.connect(g).connect(to); o.start(at); o.stop(at + 0.25); },
   hat: (c, to, at, _, _secs, loud) => rush(c, to, 'highpass', 7500, at, 0.045, loud),
   brush: (c, to, at, _, _secs, loud) => rush(c, to, 'highpass', 4500, at, 0.16, loud),
 } satisfies Record<string, Voice>;
@@ -105,6 +94,23 @@ export function song({ bpm, parts, swing = 0, up = 0 }: Song): Tune & { steps: n
       }
     },
   };
+}
+
+/** A chord is a bar: two notes of the bass, and what the keys play. */
+export type Chord = readonly [low: string, other: string, keys: string];
+/**
+ * The way all games sound: something slow with soft keys, a bell now and then and a brush (Grant 2027-01-01: of four ways to sound the one to
+ * keep). `verse` and `bridge` are eight chords each, by name, with the tune of the bell above them. First the verse comes without the bell,
+ * then with it, then the bridge and the verse again. `steady` is for when more goes on: the drums keep the beat, nothing gets harsh.
+ */
+export function slow<C extends string>({ bpm, chords, verse, bridge, steady = false, up }: { bpm: number; chords: Record<C, Chord>; verse: [chords: NoInfer<C>[], tune: string]; bridge: [chords: NoInfer<C>[], tune: string]; steady?: boolean; up?: number }): Song {
+  const all = [...verse[0], ...verse[0], ...bridge[0], ...verse[0]].map((c) => chords[c]), rest = '.:8 | '.repeat(verse[0].length);
+  return { bpm, up, swing: 0.28, parts: [
+    { voice: 'bass', loud: 0.22, notes: all.map(([low, other]) => (steady ? `${low}:2 ${low}:2 ${other}:2 ${low}:2` : `${low}:3 ${low} ${other}:4`)).join(' | ') },
+    { voice: 'keys', loud: 0.05, echo: 0.2, notes: all.map(([, , keys], i) => (i % 2 ? `. ${keys}:3 . ${keys}:3` : `${keys}:5 ${keys}:3`)).join(' | ') },
+    { voice: 'bell', loud: 0.085, echo: 0.4, notes: `${rest}${verse[1]} | ${bridge[1]} | ${verse[1]}` },
+    { voice: 'kick', loud: 0.18, notes: steady ? 'x:2 . x x:2 . x' : 'x:4 . x x:2' }, { voice: 'brush', loud: steady ? 0.06 : 0.05, notes: '.:2 x:2 .:2 x x' }, { voice: 'hat', loud: 0.018, notes: 'x x x x x x x x' },
+  ] };
 }
 
 /** How long a bit of music is heard after somebody set how loud it is, in milliseconds. */
