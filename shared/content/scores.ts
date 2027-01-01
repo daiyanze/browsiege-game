@@ -13,6 +13,7 @@ export interface Round {
   /** What was played, where the numbers of one kind say nothing about another: a map, a length, a set of rules. */ m?: string;
   /** How many seconds it took. */ s?: number;
   /** Who one was, by the name in shared/content/cast.ts. */ h?: string;
+  /** Played with something from the lobby that helps (kit.ts). Its best results are kept apart. */ k?: true;
 }
 /** All rounds of a game, also those that are no longer in the list. `row`: won one after another, `top`: the most of that. */
 export interface Total { n: number; w: number; l: number; d: number; row: number; top: number; /** By `bestKey`. */ best: Record<string, number> }
@@ -22,7 +23,7 @@ export const KEEP = 200;
 const KEY = 'scores';
 const ENDS: End[] = ['won', 'lost', 'draw', 'done'], UNITS: Unit[] = ['score', 'place', 'wave', 'level', 'day', 'points', 'time', 'moves'];
 const LESS = new Set<Unit>(['place', 'time', 'moves']);
-export const bestKey = (r: Pick<Round, 'u' | 'm'>): string => `${r.u}${r.m ? `:${r.m}` : ''}`;
+export const bestKey = (r: Pick<Round, 'u' | 'm' | 'k'>): string => `${r.u}${r.m ? `:${r.m}` : ''}${r.k ? '+' : ''}`;
 
 interface Book { rounds: Round[]; totals: Record<string, Total> }
 let memo: string | null = null;
@@ -37,6 +38,7 @@ function tidy(v: Partial<Round> | null): Round | null {
   if (word(v.m)) r.m = v.m;
   if (num(v.s) && v.s >= 0) r.s = Math.round(v.s);
   if (word(v.h)) r.h = v.h;
+  if (v.k === true) r.k = true;
   return r;
 }
 /** Always read afresh: a game in a frame or in another tab may have added one. The newest round is the last. */

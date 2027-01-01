@@ -70,7 +70,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   const { page } = await open({ ...(devices[device] ?? device), reducedMotion: 'reduce' }, locale, undefined, { to: 'title', kept: { hero: 'badger', name: 'WWWWWWWWWWWW', tint: 1 } }), name = `${locale} ${device.viewport ? 'computer' : device}`;
   /** Words that are cut off, things that need scrolling, and buttons that are small, covered or outside of the screen. */
   const wrong = () => page.evaluate(() => {
-    const out = [], root = ['facts', 'talk', 'ask', 'help', 'luck', 'shop', 'plan', 'board', 'drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
+    const out = [], root = ['facts', 'talk', 'ask', 'help', 'luck', 'shop', 'pack', 'plan', 'board', 'drinks', 'bank', 'cast', 'set', 'title', 'modes', 'party', 'hallway', 'shelf', 'bye'].map((i) => document.getElementById(i)).find((e) => !e.hidden), on = (e) => e.getClientRects().length > 0;
     const say = (e) => e.id || e.getAttribute('aria-label') || e.textContent;
     for (const e of root.querySelectorAll('b,h1,h2,span,button,p,div')) {
       if (!on(e) || e.closest('#heads, svg')) continue;
@@ -147,10 +147,12 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await page.evaluate(() => { const l = document.getElementById('mateList'); for (let i = 0; i < 7; i++) { const b = document.createElement('button'); b.innerHTML = l.firstChild.innerHTML; l.append(b); } }); await look('a full room'); await press(page, '#talkLeave');
   // The wheel, the bag and the clothes, with everything in it and then with nothing.
   for (const full of [true, false]) {
-    await page.evaluate((all) => { localStorage['byte-coins'] = JSON.stringify({ n: all ? 1234567 : 0, c: 0 }); localStorage['hall-goods'] = JSON.stringify({ own: all ? ['crown', 'moustache', 'cape', 'space', 'medal', 'sweeper'] : [], on: all ? { hat: 'crown', face: 'moustache', back: 'cape', coat: 'space', neck: 'medal', pal: 'sweeper' } : {}, bag: all ? Object.fromEntries(['confetti', 'rocket', 'soap', 'trail', 'balloon', 'board', 'big', 'small', 'drink1', 'drink2', 'drink3'].map((i) => [i, 88])) : {}, tickets: all ? 88 : 0, day: 'x', seen: 0, part: 0 }); }, full);
+    await page.evaluate((all) => { localStorage['byte-coins'] = JSON.stringify({ n: all ? 1234567 : 0, c: 0 }); localStorage['byte-kit'] = all ? JSON.stringify({ bag: Object.fromEntries(['burger', 'fries', 'granola', 'popcorn', 'fortune', 'plaster', 'battery', 'magnet', 'dice'].map((i) => [i, 9])), take: { food: 'popcorn', item: 'battery' } }) : '{}'; localStorage['hall-goods'] = JSON.stringify({ own: all ? ['crown', 'moustache', 'cape', 'space', 'medal', 'sweeper', 'cactus', 'pinwheel', 'clock', 'marble', 'clover'] : [], on: all ? { hat: 'crown', face: 'moustache', back: 'cape', coat: 'space', neck: 'medal', pal: 'sweeper' } : {}, bag: all ? Object.fromEntries(['confetti', 'rocket', 'soap', 'trail', 'balloon', 'board', 'big', 'small', 'drink1', 'drink2', 'drink3'].map((i) => [i, 88])) : {}, tickets: all ? 88 : 0, day: 'x', seen: 0, part: 0 }); }, full);
     await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await press(page, '#play');
-    for (const k of [1, 2]) { await press(page, `#aisles > :nth-child(${k})`); for (let n = 0; n < 12; n++) { for (let i = 0; await page.evaluate((i) => { const e = document.querySelectorAll('#shopList > :not([hidden])')[i]; e?.focus(); return !!e; }, i); i++) await look(`shop ${full}`); if (!(await page.evaluate(() => { const b = document.querySelector('#shop .more'); if (b.disabled || b.hidden) return false; b.click(); return true; }))) break; } }
-    await press(page, '#shopShut'); await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await look('the wheel in the hall');
+    for (const k of [1, 2, 3, 4, 5]) { await press(page, `#aisles > :nth-child(${k})`); for (let n = 0; n < 12; n++) { for (let i = 0; await page.evaluate((i) => { const e = document.querySelectorAll('#shopList > :not([hidden])')[i]; e?.focus(); return !!e; }, i); i++) await look(`shop ${full}`); if (!(await page.evaluate(() => { const b = document.querySelector('#shop .more'); if (b.disabled || b.hidden) return false; b.click(); return true; }))) break; } }
+    await press(page, '#shopShut'); await page.evaluate(() => window.__hall.stand('slide')); await page.waitForFunction(() => window.__hall.here?.id === 'slide' && !document.getElementById('kit').hidden); await look(`the card ${full}`);
+    await press(page, '#kit'); for (let i = 0; await page.evaluate((i) => { const e = document.querySelectorAll('#packRows button')[i]; e?.focus(); return !!e; }, i); i++) await look(`pack ${full}`);
+    await press(page, '#packShut'); await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await look('the wheel in the hall');
     await press(page, '#play'); await look(`wheel ${full}`);
     // One of each: something to wear with the most words, a tool, a drink, the big one.
     for (const [a, b] of full ? [[0.65, 0.9], [0.3, 0.99], [0.8, 0.9], [0.99, 0.5], [0.1, 0], [0.9, 0]] : [[0, 0]]) { await page.evaluate(([a, b]) => { const was = Math.random; let first = true; Math.random = () => (first ? (first = false, a) : b); document.getElementById('spin').click(); Math.random = was; }, [a, b]); await look('the wheel turns'); if (full) { await page.waitForSelector('#prize:not([hidden])', { timeout: 20000 }); await look(`won ${a}`); } }
@@ -894,12 +896,12 @@ if (part('walk')) {
     await page.evaluate(() => { const g = JSON.parse(localStorage['hall-goods']); g.bag = { trail: 1, big: 1, balloon: 1 }; localStorage['hall-goods'] = JSON.stringify(g); window.__hall.stand('gifts'); }); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden);
     for (const what of ['trail', 'big', 'balloon']) {
       await page.keyboard.press('e'); check(`keyboard: the gift shop opens for ${what}`, await shows(page, '#shop') && await focus(page) !== 'shopBuy', await focus(page));
-      await page.evaluate((w) => { const b = (c) => document.querySelector(`#shop ${c}`), e = b(`[data-id=${w}]`); for (let n = 0; n < 9; n++) b('.less').click(); for (let n = 0; n < 9 && e.hidden; n++) b('.more').click(); e.focus(); if (!document.getElementById('shopTake').hidden) document.getElementById('shopTake').click(); }, what);
+      await page.evaluate((w) => { const b = (c) => document.querySelector(`#shop ${c}`), e = b(`[data-id=${w}]`); b('#aisles > :nth-child(4)').click(); for (let n = 0; n < 9; n++) b('.less').click(); for (let n = 0; n < 9 && e.hidden; n++) b('.more').click(); e.focus(); if (!document.getElementById('shopTake').hidden) document.getElementById('shopTake').click(); }, what);
       check(`shop: ${what} is taken along, for nothing`, await page.locator('#shopTake').isHidden() && await coins(page) === 5100, JSON.stringify(await goods(page)));
       await page.keyboard.press('Escape'); await shows(page, '#shop', 'hidden'); await page.keyboard.press('b'); await page.waitForFunction((w) => window.__hall.has.includes(w), what);
     }
     check('three things at once, and the seconds of each', await page.evaluate(() => [...window.__hall.has].sort().join()) === 'balloon,big,trail' && await page.locator('#works > div').count() === 3, await page.evaluate(() => window.__hall.has.join()));
-    await page.keyboard.press('e'); await shows(page, '#shop'); await page.evaluate(() => { const e = document.querySelector('#shopList [data-id=board]'); for (let n = 0; n < 9 && e.hidden; n++) document.querySelector('#shop .more').click(); e.focus(); });
+    await page.keyboard.press('e'); await shows(page, '#shop'); await page.evaluate(() => { document.querySelector('#aisles > :nth-child(4)').click(); const e = document.querySelector('#shopList [data-id=board]'); for (let n = 0; n < 9 && e.hidden; n++) document.querySelector('#shop .more').click(); e.focus(); });
     await page.keyboard.press('Enter'); const at = await focus(page), had = await coins(page); await page.keyboard.press('Enter');
     check('shop: the first press only looks, the second buys', at === 'shopBuy' && had === 5100 && (await goods(page)).bag.board === 1 && (await goods(page)).held === 'board' && await coins(page) === 5040, `${at} ${await coins(page)}`);
     const aisle = () => page.locator('#aisles [aria-pressed=true]').innerText(), first = await aisle(); await page.keyboard.press('e'); check('keyboard: E turns to the clothes', await aisle() !== first);
@@ -937,10 +939,10 @@ if (part('walk')) {
     check(`${kind}: and turns`, (await goods(page)).bag.confetti === 2, JSON.stringify(await goods(page)));
     await pad.press(no); await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await pad.press(yes);
     check(`${kind}: the gift shop opens`, await shows(page, '#shop'));
-    const aisle = () => page.locator('#aisles [aria-pressed=true]').innerText(), first = await aisle(); await pad.press('r1'); const second = await aisle(), x = await leafs(page, () => pad.press('r2')); await pad.press('l1');
+    const aisle = () => page.locator('#aisles [aria-pressed=true]').innerText(), first = await aisle(); await pad.press('r1'); const second = await aisle(); await pad.press('l1', 'l1'); const x = await leafs(page, () => pad.press('r2')); await pad.press('r1');
     check(`${kind}: and the triggers turn the pages, to the side only`, x.ok, x.why);
     check(`${kind}: the shoulders turn to the clothes and back`, first !== second && await aisle() === first, second);
-    await page.evaluate(() => { const e = document.querySelector('#shopList [data-id=soap]'); for (let n = 0; n < 9 && e.hidden; n++) document.querySelector('#shop .more').click(); e.focus(); }); const paid = await coins(page); await pad.press(yes, yes, no);
+    await page.evaluate(() => { document.querySelector('#aisles > :nth-child(4)').click(); const e = document.querySelector('#shopList [data-id=soap]'); for (let n = 0; n < 9 && e.hidden; n++) document.querySelector('#shop .more').click(); e.focus(); }); const paid = await coins(page); await pad.press(yes, yes, no);
     check(`${kind}: and one buys`, (await goods(page)).bag.soap === 2 && await coins(page) < paid && await page.locator('#shop').isHidden(), JSON.stringify(await goods(page)));
     await page.evaluate((n) => { localStorage['byte-coins'] = JSON.stringify({ n }); }, paid);
     await pad.press('r2'); check(`${kind}: one button uses what is at hand`, await page.evaluate(() => window.__hall.has.join()) === 'soap', await page.evaluate(() => window.__hall.has.join()));
@@ -970,12 +972,12 @@ if (part('walk')) {
     const cdp = await page.context().newCDPSession(page), wipe = async (from, to) => { for (const [type, x] of [['touchStart', from], ['touchMove', (from + to) / 2], ['touchMove', to]]) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: 330 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     // On a busy machine the finger takes its time: until the page is another one, and the slide is over.
     const seen = (turns = false) => page.evaluate(async (turns) => { const all = new Set(), at = () => [...document.querySelectorAll('#shop .dots i')].findIndex((e) => e.className === 'at'), was = at(); let end = performance.now() + (turns ? 5000 : 450), gone = !turns; for (; performance.now() < end;) { if (!gone && at() !== was) { gone = true; end = performance.now() + 450; } for (const e of document.querySelectorAll('#shopList > *')) if (e.getClientRects().length) all.add(Math.round(e.getBoundingClientRect().top)); await new Promise(requestAnimationFrame); } return { tops: [...all].sort((a, b) => a - b).join(), at: at(), of: document.querySelectorAll('#shop .dots i').length }; }, turns);
-    await page.tap('#aisles > :nth-child(2)'); const first = await seen(), all = [];
+    await page.tap('#aisles > :nth-child(5)'); const first = await seen(), all = [];
     for (let n = 1; n < first.of; n++) { const s = seen(true); await page.waitForTimeout(60); await wipe(300, 80); all.push(await s); }
     check('phone: a wipe turns the pages of the shop, and nothing moves up or down', first.of > 2 && all.at(-1).at === first.of - 1 && all.every((s) => s.tops === first.tops), JSON.stringify([first, ...all]));
     const last = seen(true); await page.waitForTimeout(60); await wipe(80, 300); check('phone: and back', (await last).at === first.of - 2);
     check('phone: the dots are below, as at the mirror', await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect(); return y('#shopList').bottom <= y('#shop .dots').top && y('#shop .dots').bottom <= y('#shop .told').top; }));
-    await page.tap('#aisles > :nth-child(1)'); await page.waitForTimeout(350);
+    await page.tap('#aisles > :nth-child(4)'); await page.waitForTimeout(350);
     await page.tap('#shopList [data-id=confetti]'); const now = await coins(page); await page.tap('#shopBuy');
     check('phone: in the shop a tap looks and the button buys', now === 6400 && await coins(page) < now && (await goods(page)).bag.confetti === 1, JSON.stringify(await goods(page)));
     await page.tap('#shopShut');
@@ -1351,8 +1353,34 @@ if (part('walk')) {
     await inGame(page, 'pool');
     await page.context().close();
   });
+  // What one takes along into a game: with keys, with a pad and with a finger.
+  const KIT = { bag: { burger: 1, dice: 2 }, take: {} };
+  for (const how of ['keys', 'xbox', 'switch', 'touch']) walks.push(async () => {
+    const before = async (p) => { await p.addInitScript((k) => { if (window.top === window) { localStorage['byte-kit'] ??= JSON.stringify(k); localStorage['byte-coins'] ??= '{"n":5000}'; } }, KIT); return how === 'xbox' || how === 'switch' ? plug(p, how) : undefined; };
+    const { page, more: pad } = await open(how === 'touch' ? PHONE : DESK, 'en-US', before, { to: 'hall' }), [yes, no] = how === 'switch' ? ['east', 'south'] : ['south', 'east'];
+    const kit = () => page.evaluate(() => JSON.parse(localStorage['byte-kit'])), hit = (key, button, q) => (how === 'keys' ? page.keyboard.press(key) : how === 'touch' ? page.tap(q) : pad.press(button));
+    await page.evaluate(() => window.__hall.stand('poker')); await page.waitForFunction(() => window.__hall.here?.id === 'poker' && !document.getElementById('sign').hidden);
+    check(`${how}: at a card table there is nothing to take along`, await page.locator('#kit').isHidden());
+    await page.evaluate(() => window.__hall.stand('slide')); await page.waitForFunction(() => window.__hall.here?.id === 'slide' && !document.getElementById('kit').hidden);
+    await hit('g', 'l3', '#kit'); check(`${how}: one asks what to take along`, await shows(page, '#pack') && await page.locator('#packRows [data-sort=food] button').count() === 2);
+    await hit('ArrowRight', 'right', '#packRows [data-id=burger]'); if (how !== 'touch') await hit('Enter', yes);
+    check(`${how}: a burger comes along`, (await kit()).take.food === 'burger' && await page.locator('#packRows [data-id=burger]').getAttribute('aria-pressed') === 'true', JSON.stringify(await kit()));
+    if (how !== 'touch') await hit('ArrowDown', 'down'); else await page.tap('#packRows [data-id=dice]');
+    if (how !== 'touch') { check(`${how}: and down are the items`, await page.evaluate(() => !!document.activeElement.closest('[data-sort=item]'))); await page.evaluate(() => document.querySelector('#packRows [data-id=dice]').focus()); await hit('Enter', yes); }
+    check(`${how}: dice too`, (await kit()).take.item === 'dice' && await page.locator('#packLine').innerText() !== '');
+    await press(page, '#packShop'); check(`${how}: from there to the shop`, await shows(page, '#shop') && await page.locator('#aisles [aria-pressed=true]').innerText() === 'Food');
+    const had = await page.evaluate(() => JSON.parse(localStorage['byte-coins']).n); await page.evaluate(() => document.querySelector('#shopList [data-id=popcorn]').focus());
+    if (how === 'touch') { await page.tap('#shopList [data-id=popcorn]'); await page.tap('#shopBuy'); } else { await hit('Enter', yes); await hit('Enter', yes); }
+    check(`${how}: what one buys comes along`, (await kit()).take.food === 'popcorn' && (await kit()).bag.popcorn === 1 && await page.evaluate(() => JSON.parse(localStorage['byte-coins']).n) === had - 80, JSON.stringify(await kit()));
+    await hit('Escape', no, '#shopShut'); check(`${how}: back where one was`, await shows(page, '#shop', 'hidden') && await shows(page, '#pack') && await page.locator('#packRows [data-id=popcorn]').getAttribute('aria-pressed') === 'true');
+    await hit('Escape', no, '#packShut'); check(`${how}: and out`, await shows(page, '#pack', 'hidden') && await page.locator('#kitPics canvas').count() === 2);
+    await page.evaluate(() => document.getElementById('play').click()); const inside = await inGame(page, 'slide');
+    const f = page.frames().find((x) => /games\/slide/.test(x.url())); await f.waitForFunction(() => window.slide?.mode === 'title'); await f.evaluate(() => slide.start());
+    check(`${how}: and in the game it counts, and is eaten`, await f.evaluate(() => slide.sim.s.boosts.drop > 0.09 && slide.sim.s.boosts.reroll === 1) && !(await kit()).bag.popcorn && (await kit()).bag.dice === 2, JSON.stringify(await kit()));
+    await page.context().close();
+  });
   // Three at a time: every one of them draws the whole hall without a graphics card.
-  walks.splice(0, 99, ...walks.slice(+from, +to));
+  console.log(`      ${walks.length} walks`); walks.splice(0, 99, ...walks.slice(+from, +to));
   await Promise.all([0, 1, 2].map(async () => { for (let f; (f = walks.shift());) await f(); }));
 }
 

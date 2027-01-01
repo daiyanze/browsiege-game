@@ -7,7 +7,9 @@ import '../../../shared/content/saving';
 import { Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { Drops, Pay } from '../../../shared/content/pay';
+import { Along } from '../../../shared/content/kit';
 import { scored } from '../../../shared/content/scores';
+import { boosts } from './boosts';
 import { keyNames } from '../../../shared/content/guide';
 import { guideButtons, shellGuide } from '../../../shared/content/inputs';
 import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
@@ -129,8 +131,11 @@ function start(): void {
   if (party) { away(); party.ready(hero, { level }); return; }
   begin((Math.random() * 2 ** 31) | 0);
 }
+let along: Along;
 function begin(seed: number): void {
-  sim = new Sim(seed, hero, level);
+  // With friends it is a race, and with a mod other rules count.
+  along = new Along(boosts, { off: !!race || !!mod });
+  sim = new Sim(seed, hero, level, along.boosts);
   pay.begin(level);
   drops.clear(); view.reset(); loop.reset();
   endIn = 0; choice = -1; helpIn = 7;
@@ -139,7 +144,9 @@ function begin(seed: number): void {
   $('mates').replaceChildren(); mates = arms = '';
   shell.show('play');
 }
-function choose(n: number): void { if (shell.now === 'pick' && pickIn <= 0 && (n < 3 || sim.s.redraws > 0)) choice = n; }
+/** So many times one can still have others to choose from. */
+const more = (): number => sim.s.redraws + (sim.s.boosts?.reroll ?? 0);
+function choose(n: number): void { if (shell.now === 'pick' && pickIn <= 0 && (n < 3 || more() > 0)) choice = n; }
 /** The page of upgrades, with what comes next, so that the choice can go by it. */
 function offer(): void {
   const { s } = sim, next = s.part < PARTS ? sim.ahead() : null, first = shell.now !== 'pick';
@@ -155,7 +162,7 @@ function offer(): void {
     b.addEventListener('click', () => choose(n));
     return b;
   }));
-  ($('redraw') as HTMLButtonElement).disabled = s.redraws <= 0;
+  ($('redraw') as HTMLButtonElement).disabled = more() <= 0;
   if (first) { pickIn = 0.35; shell.show('pick'); }
   if (shell.device !== 'touch') $('ups').querySelector('button')!.focus();
 }
@@ -172,7 +179,7 @@ function bag(el: HTMLElement): void {
 }
 function finish(): void {
   const s = sim.s, won = s.phase === 'won', secs = Math.round(s.tick / HZ), far = Math.min(100, Math.floor((s.at / (PART * PARTS)) * 100));
-  scored({ g: 'slide', r: won ? 'won' : 'lost', ...(won ? { u: 'time' as const, n: [secs] } : {}), m: level, s: secs, h: hero });
+  scored({ g: 'slide', r: won ? 'won' : 'lost', ...(won ? { u: 'time' as const, n: [secs] } : {}), m: level, s: secs, h: hero, ...(along.any ? { k: true as const } : {}) });
   $('done').dataset.end = won ? 'won' : 'lost';
   $('result').textContent = won ? T.won : T.lost;
   pay.prize(value.prize(s));
@@ -248,6 +255,7 @@ function step(): void {
     if (e.e === 'won') endIn = 2.4;
     if (e.e === 'lost') endIn = 1.1;
     if (e.e === 'hurt') { const f = $('hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+    if (e.e === 'used') { along.used(e.what); if (e.what !== 'reroll') sound.play('saved'); }
     if (e.e === 'pick') offer();
     if (e.e === 'picked') shell.show('play');
   }

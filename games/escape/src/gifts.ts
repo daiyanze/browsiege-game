@@ -1,5 +1,6 @@
 // What each hero can do besides shooting. All of it goes off by itself, is over with the bite, and
 // lives in the state of the round like everything else: no closures, no clocks.
+import { times, use } from '../../../shared/boosts';
 import { HEROES, HZ, RAM, TAIL, type HeroId } from './heroes';
 import type { Body, Person, Sim } from './sim';
 
@@ -13,6 +14,11 @@ const angle = (a: { x: number; y: number }, b: { x: number; y: number }) => Math
 /** The part of a turn between two directions, without its sign. */
 const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+/** Until the next gift. With a spare battery from the lobby, the first long wait is only half as long. */
+function wait(sim: Sim, p: Person, secs: number): void {
+  p.gift = secs * (2 - times(p.boosts, 'cooldown'));
+  if (secs > 1 && use(p.boosts, 'again')) { p.gift /= 2; sim.events.push({ t: 'used', what: 'again', id: p.id, x: p.x, y: p.y }); }
+}
 /** Everybody in a circle, or in the part of it that lies ahead. */
 function sweep(sim: Sim, p: Person, foes: Foe[], r: number, half: number, a: number, dmg: number, push: number, then?: (z: Body) => void): void {
   for (const { z, d } of foes) {
@@ -227,7 +233,7 @@ export function gift(sim: Sim, p: Person): void {
     const last = s.slime[s.slime.length - 1];
     if (moving && (s.tick + p.id) % 9 === 0 && (!last || Math.hypot(last.x - p.x, last.y - p.y) > 8)) s.slime.push({ x: p.x, y: p.y, t: 5.5 });
   } else if (p.hero === 'panda' && !p.gift) {
-    p.gift = h.cd;
+    wait(sim, p, h.cd);
     p.mode = 1 - p.mode;
     sweep(sim, p, list(), 80, 4, 0, 6, 200);
     sim.events.push({ t: 'gift', id: p.id, hero: p.hero, x: p.x, y: p.y, a: 0 });
@@ -258,7 +264,7 @@ export function gift(sim: Sim, p: Person): void {
   if (n) foes.unshift(...foes.splice(n, 1));
   const a = angle(p, foes[0].z);
   if (act(sim, p, foes) === false) return;
-  if (!p.gift) p.gift = h.cd * p.lag;
+  if (!p.gift) wait(sim, p, h.cd * p.lag);
   sim.events.push({ t: 'gift', id: p.id, hero: trick, x: p.x, y: p.y, a });
 }
 
@@ -280,7 +286,7 @@ export function dodges(sim: Sim, p: Person): boolean {
     for (const z of foes) if (Math.hypot(z.x - p.x, z.y - p.y) < 130) { z.daze = 1.6; z.claw = 0; }
     dart(sim, p, 'reload', [[p.x, p.y]], from);
   } else return false;
-  p.gift = HEROES[p.hero].cd * p.lag;
+  wait(sim, p, HEROES[p.hero].cd * p.lag);
   p.kx = p.ky = 0;
   sim.events.push({ t: 'gift', id: p.id, hero: p.hero, x: p.x, y: p.y, a: 0 });
   return true;

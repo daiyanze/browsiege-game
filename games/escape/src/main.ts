@@ -16,7 +16,10 @@ import { PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
 import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input, type Level } from './sim';
 import { sound } from './sound';
 import { T } from './words';
+import { Along, counts, packed, taken } from '../../../shared/content/kit';
+import { brought, wentOff } from '../../../shared/content/kit-words';
 import { scored } from '../../../shared/content/scores';
+import { boosts } from './boosts';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
 import { MAP_IDS, type MapId } from './map';
@@ -329,7 +332,8 @@ function hear(events: GameEvent[]): void {
     else if (e.t === 'gift' || e.t === 'dart') {
       // Those that go off all the time would be nothing but noise.
       if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'gift-dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === who ? 1 : 0.4));
-    } else if (e.t === 'bar') sound.play(e.broken ? 'broken' : 'bar', near(e.x, e.y));
+    } else if (e.t === 'used') { if (e.id === who) { along.used(e.what); sound.play('buy'); feed(wentOff(e.what, document.documentElement.lang), ['', '']); } }
+    else if (e.t === 'bar') sound.play(e.broken ? 'broken' : 'bar', near(e.x, e.y));
     else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.t === 'plate' || e.id === who ? 1 : e.t === 'reload' || e.t === 'pick' || e.t === 'buy' ? 0 : e.t === 'jump' || e.t === 'land' ? 0.3 : 0.7));
     if (mode !== 'play' && !(live && mode === 'pause')) continue;
     const s = sim.s;
@@ -602,6 +606,8 @@ function enter(): void {
   thumbs.side = inside() ? 0.5 : 1;
 }
 let back: 'title' | 'done' = 'title';
+/** What one has brought along from the lobby into this round. */
+let along: Along;
 function leavePick(): void {
   mode = back;
   show(back);
@@ -612,8 +618,9 @@ function start(): void {
   keepText('exit404-map', map);
   keepText('exit404-level', String(level));
   sound.wake();
-  if (party) { over(); return party.ready({ hero, purse: coins() }, { map, level }); }
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: (purse = coins()) }, undefined, map, undefined, level);
+  if (party) { over(); return party.ready({ hero, purse: coins(), kit: taken().map((g) => g.id) }, { map, level, kit: counts() }); }
+  along = new Along(boosts, { off: !!mod });
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: (purse = coins()) }, undefined, map, undefined, level, { 0: along.boosts });
   fresh();
 }
 /** Whatever round there was with friends is over for this player. */
@@ -625,7 +632,11 @@ function together(deal: Deal<Pick, Opts>): void {
   art.me = who;
   art.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
   purse = deal.who.find((w) => w.id === party!.table.me)!.pick.purse;
+  const kitOf = (id: number) => packed(deal.who.find((w) => w.id === id)?.pick.kit), off = deal.opts.kit !== true;
+  along = new Along(boosts, { off, all: kitOf(party!.table.me) });
   fresh();
+  const some = off ? [] : deal.who.filter((w) => kitOf(w.id).some((g) => boosts.fits(g).length));
+  if (some.length) feed(brought(some.map((w) => w.name), document.documentElement.lang), ['', '']);
 }
 function fresh(): void {
   art.reset(sim);
@@ -675,7 +686,7 @@ function finish(): void {
   guide.close();
   live = null;
   party?.done();
-  scored({ g: 'escape', r: sim.s.people[who].escaped ? 'won' : 'lost', ...(sim.s.people[who].escaped ? {} : { u: 'level' as const, n: [sim.s.stage + 1] }), s: (sim.s.tick - sim.s.began) / HZ, h: hero });
+  scored({ g: 'escape', r: sim.s.people[who].escaped ? 'won' : 'lost', ...(sim.s.people[who].escaped ? {} : { u: 'level' as const, n: [sim.s.stage + 1] }), s: (sim.s.tick - sim.s.began) / HZ, h: hero, ...(along.any ? { k: true as const } : {}) });
   mode = 'done';
   document.exitPointerLock?.();
   const s = sim.s;

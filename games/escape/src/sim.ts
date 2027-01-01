@@ -2,6 +2,7 @@
 // second on. Everybody, bots included, acts only through an Input, and the whole state is plain
 // data. That is what playing over a network will need: one machine runs this and the others send
 // their Input and draw the state and events they get back.
+import { times, type Boosts } from '../../../shared/boosts';
 import { Rng } from '../../../shared/engine';
 import { think } from './bots';
 import { dodges, gift, pals } from './gifts';
@@ -98,6 +99,8 @@ export interface Person extends Body {
   run: number; still: number; air: number; dx: number; dy: number; mode: number; trail: [number, number][];
   /** Played by a person. Without an Input for this step they stand still. */
   live: boolean;
+  /** What they have brought along from the lobby, if anything. */
+  boosts?: Boosts;
   human: boolean; escaped: boolean;
   aim: number; mx: number; my: number;
   gun: GunKind; ammo: number; reload: number; cool: number;
@@ -125,6 +128,8 @@ export type GameEvent =
   | { t: 'turned'; id: number; by: number; how: 'claw' | 'crash' | 'pit' | 'first' }
   | { t: 'reload' | 'leap' | 'claw' | 'pick' | 'freeze' | 'wall' | 'nade' | 'buy' | 'byte'; id: number; x: number; y: number; what?: ItemKind }
   | { t: 'gift'; id: number; hero: HeroId; x: number; y: number; a: number; end?: boolean }
+  /** Something from the lobby went off. */
+  | { t: 'used'; what: 'again'; id: number; x: number; y: number }
   | { t: 'dart'; look: string; x: number; y: number; to: [number, number][]; id: number }
   | { t: 'jump' | 'land' | 'fell'; id: number; x: number; y: number }
   | { t: 'boom'; x: number; y: number; r: number; id: number }
@@ -249,7 +254,7 @@ export class Sim {
   props!: Uint8Array;
 
   /** `heroes` says who has chosen whom. The others get what is left, no two alike. `purse` is what players have saved up. */
-  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private tide = TIDE, purse: Record<number, number> = {}, prep = live.length ? PREP : PREP_BOTS, map: MapId = 'page', way = map === 'jump' ? Math.abs(Math.imul(seed, 2654435761) >> 9) % WAY_COUNT : 0, level: Level = 0) {
+  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private tide = TIDE, purse: Record<number, number> = {}, prep = live.length ? PREP : PREP_BOTS, map: MapId = 'page', way = map === 'jump' ? Math.abs(Math.imul(seed, 2654435761) >> 9) % WAY_COUNT : 0, level: Level = 0, boosts: Record<number, Boosts> = {}) {
     this.rng = new Rng(seed);
     this.lay(map, way);
     const rng = this.rng;
@@ -261,7 +266,7 @@ export class Sim {
       return {
         id, hero: heroes[id] || rest.splice(rng.int(rest.length), 1)[0], live: live.includes(id), human: true, escaped: false,
         x, y, ox: x, oy: y, kx: 0, ky: 0, hp: 1, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(x, y),
-        lag: live.includes(id) ? 1 : LAG, gift: 0, busy: 0, hid: 0, run: 0, still: 0, air: WINGS, dx: 0, dy: 0, mode: 0, trail: [],
+        lag: live.includes(id) ? 1 : LAG, gift: 0, busy: 0, hid: 0, run: 0, still: 0, air: WINGS, dx: 0, dy: 0, mode: 0, trail: [], ...(boosts[id] && Object.keys(boosts[id]).length ? { boosts: { ...boosts[id] } } : {}),
         aim: -Math.PI / 2, mx: 0, my: 0, gun: 'rifle', ammo: 30, reload: 0, cool: 0, item: null, used: false, bytes: purse[id] ?? 0, got: 0, paid: [0, 0], ready: false,
         turn: 0, down: 0, leap: 0, leapCd: 0, kills: 0, bites: 0,
         mind: { skill: rng.range(0.35, 1), sx: 0, sy: 0, post: -1, dx: 0, dy: 0, aim: -Math.PI / 2, fire: false, use: false, wait: rng.int(20), perch: false, hop: false, leg: '', room: -1 },
@@ -619,7 +624,7 @@ export class Sim {
         this.slide(p, p.dx * v * DT, p.dy * v * DT, 13);
         return;
       }
-      let v = HUMAN_SPEED * g.pace * pace * h.speed;
+      let v = HUMAN_SPEED * g.pace * pace * h.speed * times(p.boosts, 'speed');
       if (p.hero === 'goat' && p.run > RAM.after) v *= RAM.speed;
       if (p.off && pace) v = Math.max(v, FORWARD);
       if (p.hero === 'crab') v *= 1 + 0.14 * Math.abs(p.mx);
@@ -662,7 +667,7 @@ export class Sim {
 
   /** What a hero makes of the damage of a gun. */
   power(p: Person): number {
-    return HEROES[p.hero].dmg * (p.hero === 'panda' && p.mode ? 1.3 : p.hero === 'pig' ? 1 + Math.min(SAVINGS.most, p.kills * SAVINGS.each) : 1);
+    return HEROES[p.hero].dmg * times(p.boosts, 'damage') * (p.hero === 'panda' && p.mode ? 1.3 : p.hero === 'pig' ? 1 + Math.min(SAVINGS.most, p.kills * SAVINGS.each) : 1);
   }
   private shoot(p: Person, g: Gun): void {
     p.cool = 1 / g.rate / (p.hero === 'panda' && !p.mode ? 1.3 : 1);

@@ -34,7 +34,7 @@
 - 页面的 `<html data-hall="games.html">` 写了列表页地址，游戏里就有“返回列表”。官网用的是 `dist/arcade/game.js`，复制到官网仓库的 `site/play/tide.js`。
 - 代码里 `solo` 表示在我们自己的网页上，`touch` 表示用拇指玩。插件里两个都是关的。
 - 触屏的怪物数量和首领血量在 `games/city/src/tide/data.ts` 的 `MIN_ROOM_TOUCH`、`BOSS_TOUCH_HP`。
-- 测试：`bun games/city/test/touch.mjs`（手机）和 `bun games/city/test/mods.mjs`（电脑和 Mod），先跑上面的构建。
+- 测试：`bun games/city/test/touch.mjs`（手机）、`bun games/city/test/kit.mjs`（大厅带来的东西）和 `bun games/city/test/mods.mjs`（电脑和 Mod），先跑上面的构建。
 
 ## Mod
 
@@ -431,6 +431,17 @@ bun run auto --list             # 游戏的编号
   - 三款合计每天最多净赢 10,000，在离桌时算，兑换时不再限制。
 - 字节币不卖、不能换钱、不能换实物、不能看广告领取。它能换成 Cookie 下注，一旦和真钱挂钩就成了真赌博。
 - 钱包在 `localStorage`，只能用在自己的网页上。插件跑在别人的网页里，弹窗潮的网页版在沙盒里，要由外面代存：先用 `purseIn(存着的文字, 怎么写回去)` 换掉存放的地方，之后用法一样。插件存在 `chrome.storage` 的 `byte-coins`，和官网的钱包是两个；沙盒把赚到的发给外面的页面（`arcade/messages.ts` 的 `coins`），带 Mod 时外面不收。
+
+### 大厅带来的东西
+
+大厅卖的食品、物品和挂件（`shared/content/kit.ts`）能让一局轻微容易一点。算法在 `shared/boosts/`，是引擎 `syndroo/boosts` 发版前的替身，发版后只改 `index.ts`。
+
+- 规则：能力最多加 10%，运气最多加 15%（按原来的机会算），创可贴、备用电池、骰子一局一次。单样东西让电脑自动对打的胜率变化超过 5 个百分点，就把数值调小。
+- 不算的地方：朋友互相比的局、开了 Mod、练习、牌和棋、任何押 Cookie 的。这时也不会用掉。没有一样能多得字节币。
+- 接一款游戏：写 `games/<代号>/src/boosts.ts`（它认哪几项），`Sim` 收一份 `Boosts`，用 `times`、`chance`、`use` 算；不带东西时随机数的次序和结果要和以前一模一样，要有测试。页面开局时 `new Along(boosts, { off })`，东西起作用时 `along.used(...)`，`scored({ …, k: true })` 给记分牌做标记，最好成绩分开记。最后把 `boosts` 写进 `lobby/games.json`。
+- 联机一起过关：每人带的写进 `pick.kit`，开局的设备用 `packed()` 核对，`opts.kit` 是开局的人说算不算，例子是 `games/escape/src/online.ts`。
+- 看平衡：`KIT=granola,battery bun games/slide/tools/balance.mjs`，`KIT=most` 是每项都到上限。不带的先跑一次再比。
+- 2027-01-01 的结果：“滑动验证”普通难度、普通水平，不带 70.3%（960 局），能量棒 74.0%，最好的一套三样约 78%。“撤离 404”240 局看不出变化。“弹窗潮”慢手，不带约 10%（224 局），能量棒约 11%，汉堡、创可贴加仙人掌约 11%（各 112 局）；小闹钟在那里会到 17%，所以不接。
 
 ### 搬一款旧游戏
 

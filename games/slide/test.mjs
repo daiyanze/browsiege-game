@@ -117,10 +117,19 @@ if (part('rules')) {
     sim.s.boss.hp = 0.5; sim.s.hp = HEALTH; run(sim, 120, { to: sim.s.boss.x });
     check('it can be beaten', sim.s.phase === 'won' && BOSS.hp > 0);
   }
+  { // What is brought along from the lobby.
+    const play = (kit) => { const s = new Sim(6, 'fox', 'normal', kit), b = new Bot(GOOD, 6); while (s.s.phase !== 'won' && s.s.phase !== 'lost' && s.s.tick < 90 * 60) s.step(b.think(s)); return JSON.stringify([s.s.tick, s.s.hp, s.s.kills, s.s.coins]); };
+    check('kit: with nothing everything is as before', play() === play({}));
+    const a = bare(), b = new Sim(3, 'croc', 'normal', { health: 0.1, heal: 1 }); b.s.things = [];
+    check('kit: more health', Math.abs(b.health / a.health - 1.1) < 0.001 && b.s.hp === b.health, `${a.health} ${b.health}`);
+    b.s.hp = b.health * 0.3; b.s.things = [{ is: 'bar', y: b.s.at + 0.6, from: -6, to: 6, done: false }];
+    const all = run(b, 60).filter((e) => e.e === 'used');
+    check('kit: a plaster heals once', all.length === 1 && all[0].what === 'heal' && !b.s.boosts.heal, JSON.stringify(all));
+  }
 }
 
 const URL0 = pathToFileURL(resolve('dist/slide/index.html')).href;
-const browser = only === 'rules' || (only && !['keys', 'touch', 'pad', 'settings', 'words'].includes(only)) ? null : await chromium.launch();
+const browser = only === 'rules' || (only && !['keys', 'touch', 'pad', 'settings', 'words', 'kit'].includes(only)) ? null : await chromium.launch();
 const open = async (opts, url = URL0, kind) => {
   const page = await (await browser.newContext(opts)).newPage(), errors = [], pad = kind ? await plug(page, kind) : null;
   page.on('pageerror', (e) => errors.push(e.message));
@@ -135,6 +144,31 @@ const clear = (page) => page.evaluate(() => { slide.sim.s.things = []; slide.sim
 const toPick = async (page) => { await page.evaluate(() => { const s = slide.sim.s; s.at = s.was = 81.95; }); await page.waitForSelector('#pick:not([hidden])'); await page.waitForTimeout(500); };
 const toEnd = async (page) => { await page.evaluate(() => { const s = slide.sim.s; s.hp = 0.1; s.safe = 0; s.ups = {}; s.team.length = 1; s.things = [{ is: 'bar', y: s.at + 0.6, from: -6, to: 6, done: false }]; }); await page.waitForSelector('#done:not([hidden])'); };
 const phase = (page) => page.evaluate(() => `${slide.mode} ${slide.sim.s.phase} ${Object.keys(slide.sim.s.ups).length}`);
+
+/** As somebody who has been to the shop in the lobby. */
+const BAG = { bag: { burger: 2, dice: 1 }, take: { food: 'burger', item: 'dice', charm: 'cactus' } };
+if (part('kit')) await Promise.all([['keys', { viewport: { width: 960, height: 600 } }], ['touch', devices['iPhone 13']], ['pad', { viewport: { width: 960, height: 600 } }, 'xbox']].map(async ([how, opts, kind]) => {
+  const { page, pad } = await open(opts, URL0, kind), kit = () => page.evaluate(() => JSON.parse(localStorage['byte-kit'])), last = () => page.evaluate(() => JSON.parse(localStorage.scores).rounds.at(-1));
+  const go = async () => { if (how === 'touch') await page.tap('#start'); else if (how === 'pad') await pad.press('menu'); else await page.click('#start'); await page.waitForFunction(() => slide.mode === 'play'); await clear(page); };
+  const other = () => (how === 'touch' ? page.tap('#redraw') : how === 'pad' ? pad.press('north') : page.keyboard.press('KeyR'));
+  await page.evaluate((b) => { localStorage['byte-kit'] = JSON.stringify(b); }, BAG);
+  await go();
+  check(`${how}: a burger is eaten at the start, the dice wait`, JSON.stringify((await kit()).bag) === '{"burger":1,"dice":1}' && await page.evaluate(() => slide.sim.s.boosts.health > 0.07), JSON.stringify(await kit()));
+  await toPick(page); await other(); await page.waitForTimeout(150);
+  check(`${how}: with dice there is another go at the choice`, !(await page.isDisabled('#redraw')) && (await kit()).bag.dice === 1);
+  await other(); await page.waitForTimeout(150);
+  check(`${how}: and then they are gone`, await page.isDisabled('#redraw') && !(await kit()).bag.dice, JSON.stringify(await kit()));
+  await page.evaluate(() => { document.querySelector('#ups button').click(); }); await page.waitForFunction(() => slide.mode === 'play'); await toEnd(page);
+  check(`${how}: the round is marked`, (await last()).k === true);
+  await page.evaluate(() => { localStorage['byte-kit'] = '{"bag":{"plaster":1},"take":{"item":"plaster"}}'; slide.start(); }); await clear(page);
+  await page.evaluate(() => { const s = slide.sim.s; s.hp = slide.sim.health * 0.3; s.safe = 0; s.things = [{ is: 'bar', y: s.at + 0.6, from: -6, to: 6, done: false }]; });
+  await page.waitForFunction(() => !JSON.parse(localStorage['byte-kit']).bag.plaster, null, { timeout: 4000 }).catch(() => {});
+  if (how === 'keys') await page.screenshot({ path: '/tmp/k-slide.png' });
+  check(`${how}: a plaster is used up when it helps`, !(await kit()).bag.plaster);
+  await page.evaluate(() => { slide.sim.s.phase = 'run'; }); await clear(page); await page.evaluate(() => { localStorage['byte-kit'] = '{}'; slide.start(); }); await clear(page); await toEnd(page);
+  check(`${how}: without anything there is no mark`, !(await last()).k);
+  await page.close();
+}));
 
 if (part('keys')) {
   const { page, errors } = await open({ viewport: { width: 960, height: 600 } });
