@@ -85,7 +85,7 @@ export class Company {
   leave(): void { this.line.leave(); }
   /** What people write and say in this room, see talk.ts. They go their own way through the room, so other versions of the lobby do not mind. */
   chat(quick: Record<string, string>): Chat { return new Chat(this.line, { quick }); }
-  voice(): Voice { return new Voice(this.line); }
+  voice(channel: string): Voice { return new Voice(this.line, channel); }
 
   /** Other people's pages say this, so nothing is taken as it comes. */
   private hear(from: number, d: any): void {

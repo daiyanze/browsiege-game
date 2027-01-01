@@ -41,6 +41,8 @@ export class Talk {
   private end = -1;
   private first = 0;
   private asking = false;
+  /** The team that one talks with in the game that is open, or '' for everybody in the room. */
+  private team = '';
 
   constructor(private asks: Asks) {
     for (const k of TABS) { const b = document.createElement('button'); b.dataset.tab = k; b.onclick = () => { asks.sing('move'); this.go(k); }; $('talkTabs').append(b); }
@@ -61,7 +63,7 @@ export class Talk {
   join(company: Company | null): void {
     this.chat?.close(); this.voice?.close();
     this.chat = this.voice = null; this.company = company;
-    this.deaf.clear(); this.last.clear(); this.unread = 0; this.end = -1; $('feed').replaceChildren();
+    this.team = ''; this.deaf.clear(); this.last.clear(); this.unread = 0; this.end = -1; $('feed').replaceChildren();
     this.set();
   }
   /** As the settings say. */
@@ -73,7 +75,7 @@ export class Talk {
       for (const id of this.deaf) this.chat.mute(id);
     }
     if (!this.company || !prefs.voice) { this.voice?.close(); this.voice = null; }
-    else if (!this.voice) { this.voice = this.company.voice(); let was = ''; this.voice.on('change', () => { for (const s of this.voice?.speakers ?? []) if (this.deaf.has(s.id) && !s.muted) this.voice!.adjust(s.id, { muted: true }); const now = JSON.stringify([this.live, this.voice?.talking, this.voice?.speakers.map((s) => [s.id, s.mic, s.talking, s.linked])]); if (now !== was) { was = now; this.asks.shown(); if (this.asks.open() && this.tab === 'room') this.people(); } }); }
+    else if (!this.voice) { this.voice = this.company.voice(this.team || 'all'); let was = ''; this.voice.on('change', () => { for (const s of this.voice?.speakers ?? []) if (this.deaf.has(s.id) && !s.muted) this.voice!.adjust(s.id, { muted: true }); const now = JSON.stringify([this.live, this.voice?.talking, this.voice?.speakers.map((s) => [s.id, s.mic, s.talking, s.linked])]); if (now !== was) { was = now; this.asks.shown(); if (this.asks.open() && this.tab === 'room') this.people(); } }); }
     if (this.voice) this.voice.volume = prefs.friends / 5;
     this.asks.shown();
   }
@@ -83,6 +85,14 @@ export class Talk {
     for (const id of [...this.deaf]) if (!here.has(id)) this.deaf.delete(id);
     for (const id of [...this.last.keys()]) if (!here.has(id)) this.last.delete(id);
     if (this.asks.open() && this.tab === 'room') this.people();
+  }
+  /** From now on one hears only this team of a game and is only heard there, or with '' everybody again. */
+  hush(team: string): void {
+    if (team === this.team) return;
+    this.team = team;
+    if (this.voice) this.voice.channel = team || 'all';
+    if (this.live) this.asks.say(WORDS[prefs.lang][team ? 'micTeam' : 'micOpen']);
+    this.asks.shown();
   }
   /** Whether the others can hear this device. */
   get live(): boolean { return !!this.voice?.live; }
@@ -96,7 +106,7 @@ export class Talk {
     if (!on) { if (this.live) { this.voice!.shut(); this.asks.sing('back'); this.asks.say(t.micShut); } return this.show(); }
     if (!prefs.voice) { prefs.voice = true; save(); this.set(); }
     this.asking = true;
-    try { await this.voice!.open(); if (this.live) { this.asks.sing('here'); this.asks.say(t.micOpen); } }
+    try { await this.voice!.open(); if (this.live) { this.asks.sing('here'); this.asks.say(this.team ? t.micTeam : t.micOpen); } }
     catch (e) { this.asks.sing('back'); this.asks.say(t[`mic_${e instanceof MicError ? e.why : 'busy'}`]); }
     this.asking = false;
     this.asks.shown(); this.show();

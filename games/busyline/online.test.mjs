@@ -8,3 +8,15 @@ export const pair = (a, b, inputs, plain) => { const all = a.think(inputs); a.si
 export const start = async (g) => { await g.waitForFunction(() => window.busyline?.view, null, { timeout: 60000 }); await g.evaluate(() => { document.querySelector('#set-size [data-v="8"]').click(); document.querySelector('#looks [data-look=above]').click(); }); };
 export const same = () => { const s = busyline.sim.s; return [s.people.map((p) => p.hero), s.people.map((p) => [Math.round(p.x * 10), Math.round(p.z * 10)]), Math.round(s.tick / 30)]; };
 export const near = (a, b) => a[0].join() === b[0].join() && Math.abs(a[2] - b[2]) < 3 && a[1].every((p, i) => Math.hypot(p[0] - b[1][i][0], p[1] - b[1][i][1]) < 120);
+/** People in a team, for the rules. */
+export const sides = 8;
+/** They pick their teams before the round: the second one comes over to the first, so nobody but the computer is on the other side. */
+export const ready = async (a, b, check, shot) => {
+  const at = (g, want) => g.waitForFunction((want) => [...document.querySelectorAll('.teams ul')].map((u) => u.children.length).join() === want, want, { timeout: 3000 }).then(() => true, () => false), press = (g, key) => g.evaluate((key) => document.querySelector(`.party [data-key=${key}]`).click(), key);
+  await press(a, 'side');
+  check('busyline: two teams, one in each', await at(a, '1,1') && await at(b, '1,1'));
+  await shot('teams');
+  await press(b, 't0');
+  check('busyline: the second one comes over', await at(a, '2,0') && await at(b, '2,0'));
+};
+export const lastly = async (b, check) => { check('busyline: it was on that side in the battle', await b.evaluate(() => busyline.sim.s.people[busyline.live.mine].team === 0 && busyline.live.mine === 1)); };

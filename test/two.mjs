@@ -1,5 +1,6 @@
 // Two people play the real page of a game together, side by side in one window: `bun test/two.mjs hoops`, after building it.
 // More games one after the other, `all` for every one that has a src/online.ts. Pictures go to dist/out/two/.
+// `ready(a, b, check, shot)` is for what can be done on the panel.
 //   both sit at one table, get ready, begin at the same moment, see the same game, and the one who stays plays on.
 // A game can say in its online.test.mjs what is different: `start` (what to press to be ready), `keys` (what is held down),
 // `size` of a window, `same(window)` (what has to be equal), `lastly(a, b, check)` (more to try), `ends` (the round ends when the lead goes).
@@ -55,6 +56,7 @@ for (const id of ids) {
     await b.waitForFunction(() => window.__party.sheet && document.querySelectorAll('.party li.ready').length === 2, null, { timeout: 10000 });
     await a.waitForFunction(() => document.querySelectorAll('.party li.ready').length === 2 && !document.querySelector('.party .go').disabled, null, { timeout: 10000 });
     check(`${id}: both see each other ready, and only the first can begin`, await b.evaluate(() => document.querySelector('.party .go').disabled));
+    if (kit.ready) await kit.ready(a, b, check, shot);
     const fits = await b.evaluate(() => { const r = document.querySelector('.party>div').getBoundingClientRect(), small = [...document.querySelectorAll('.party button')].filter((x) => x.getBoundingClientRect().height < 42 || x.scrollWidth > x.clientWidth + 1).length; return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && !small; });
     check(`${id}: the panel fits`, fits);
     await shot('ready');

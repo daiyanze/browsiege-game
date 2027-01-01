@@ -18,8 +18,8 @@ export class Round {
   people: number[];
   /** Another device has led so far, so the computer's players have to look around first. */
   private new = false;
-  constructor(seed: number, picks: number[], { level, length, size, vehicles, versus }: Opts) {
-    this.people = sit(picks.length, size, versus);
+  constructor(seed: number, picks: number[], { level, length, size, vehicles, versus }: Opts, teams?: number[]) {
+    this.people = sit(picks.length, size, versus, teams);
     // With people on both sides neither has the better computer.
     const even = both(this.people, size), sim = (this.sim = new Sim(seed, size, length, picks[0], CAST.length, vehicles));
     // Whoever had that animal on the same team takes the other one.
@@ -51,7 +51,7 @@ export const online: LiveGame<Round, Does, number, Opts> = {
   seats: [1, 8],
   pick: (raw) => whole(raw, 0, CAST.length - 1) ?? 0,
   opts: (raw) => ({ level: one(raw?.level, Object.keys(SKILLS) as Level[]) ?? 'normal', length: one(raw?.length, Object.keys(TRAFFIC) as Length[]) ?? 'short', size: one(raw?.size, SIZES) ?? 16, vehicles: raw?.vehicles !== false, versus: raw?.versus === true }),
-  start(seed, picks, opts) { const round = new Round(seed, picks, opts); return { sim: round, seats: [...round.people] }; },
+  start(seed, picks, opts, teams) { const round = new Round(seed, picks, opts, teams); return { sim: round, seats: [...round.people] }; },
   step: (r, inputs) => r.step(inputs),
   events: (r) => r.sim.events,
   gone(r, seat) { r.people = r.people.filter((p) => p !== seat); r.bots.low.delete(seat); },

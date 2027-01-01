@@ -3,6 +3,8 @@
 import { picture } from '../engine';
 import type { Deal, Together } from './deal';
 import { Live, type LiveGame } from './live';
+import type { Teams } from '../engine/lan';
+import { sidesAt } from './sides';
 import { SERVER, Table, lineHere, type Line } from './table';
 import { Turns, type TurnGame } from './turns';
 import { Moves, type MoveGame } from './moves';
@@ -25,7 +27,18 @@ const LOOK = `.party{position:fixed;inset:0;z-index:900;display:grid;place-items
 .party button.go{flex:1 0 100%;order:-1;background:#ffd257;color:#221a2e}.party button:disabled{opacity:.45;cursor:default}
 .party button:focus-visible,.party button:focus{outline:none;border-color:#fff}
 .party-say{position:fixed;z-index:901;left:50%;top:max(54px,calc(env(safe-area-inset-top) + 50px));transform:translateX(-50%);width:max-content;max-width:86vw;padding:7px 14px;border-radius:10px;background:rgba(24,18,34,.9);color:#fff;font:600 15px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none}
-@media(max-height:430px){.party>div{gap:6px;padding:10px 14px}.party h2{font-size:18px}.party p{font-size:14px}}`;
+.party .split{width:min(760px,100%)}
+.party .teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0;overflow:auto}
+.party section{display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px;border:3px solid #51436a;border-radius:14px}.party section.mine{border-color:#ffd257}
+.party section>button{flex:none;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 10px;min-height:44px}.party section.mine>button{opacity:1;background:none}
+.party small{font-size:14px;font-weight:500}
+.party section ul{grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr));overflow:visible}
+.party .split button,.party section li{font-size:15px}.party section li{min-width:0;min-height:44px;padding:0 8px}.party section li.self{outline:2px solid #ffd257;outline-offset:-2px}
+.party li:has(button){padding:0}.party li button{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:0 6px;background:none;font-weight:500;text-align:left}.party li button:disabled{opacity:1}.party li button:disabled u{visibility:hidden}
+.party li u{flex:none;text-decoration:none;color:#ffd257}
+@media(max-width:480px){.party .teams{grid-template-columns:1fr}}
+@media(max-height:700px) and (max-width:480px),(max-height:430px){.party .split{gap:7px;padding:10px 12px}.party .split h2{display:none}.party .split p{font-size:14px;line-height:1.25}}
+@media(max-height:430px){.party .split{gap:5px;padding:7px 12px}.party .split nav{gap:6px}.party .split nav button{flex:1 1 96px;padding:2px 6px;font-size:14px}.party .split .go{order:0}.party>div{gap:6px;padding:10px 14px}.party h2{font-size:18px}.party p{font-size:14px}}`;
 const el = (tag: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 export interface Host<P, O> {
@@ -35,8 +48,11 @@ export interface Host<P, O> {
   begin(deal: Deal<P, O>): void;
   /** Back to the first screen, to pick something else, or because the round broke off. */
   back(): void;
-  /** People may also play against each other here. Whoever leads chooses, and the round has it as `versus` in its `opts`. */
-  sides?: boolean;
+  /**
+   * People may also play against each other here. Whoever leads chooses, and the round has it as `versus` in its `opts`.
+   * With how many fit into a team everybody picks their own, and the game gets them in `start`.
+   */
+  sides?: boolean | ((opts: O) => number);
   /** It is played for cookies, which are for nothing here. The panel says so. */
   free?: boolean;
   lang?: () => string;
@@ -66,6 +82,8 @@ export class Party<P, O> {
   private turns: Turns<any, any, any> | null = null;
   private moves: Moves<any, any> | null = null;
   private race: Race | null = null;
+  /** Who is on which side, where people pick that themselves. */
+  private teams: Teams | null = null;
 
   /** Null when this page is played alone. */
   static here<P, O>(host: Host<P, O>): Party<P, O> | null { const line = lineHere(); return line ? new Party(line, host) : null; }
@@ -85,6 +103,7 @@ export class Party<P, O> {
     this.table.hear('party', (from, m) => this.heard(from, m));
     this.table.watch(() => this.changed());
     for (const p of this.table.people) this.known.set(p.id, p.name);
+    if (typeof host.sides === 'function') { this.teams = sidesAt(this.table, host.game.seats[1]); this.teams.on('change', () => { this.fit(); this.draw(); }); }
     this.tell();
     setInterval(() => this.look(), 500);
     // Whatever is typed is for the panel while it is open, not for the page below.
@@ -109,6 +128,7 @@ export class Party<P, O> {
     this.tell();
     this.box.hidden = false;
     this.sheet = this.box;
+    this.fit();
     this.draw();
     this.box.querySelector<HTMLElement>('.go:not(:disabled),button:not(:disabled)')?.focus({ preventScroll: true });
   }
@@ -121,6 +141,14 @@ export class Party<P, O> {
     this.host.back();
     return true;
   }
+  /** Teams are as big as whoever leads has set. */
+  private fit(): void {
+    const { sides } = this.host, { teams } = this;
+    if (!teams || typeof sides !== 'function' || !this.opts || !this.table.leads) return;
+    const size = sides(this.opts);
+    if (teams.size[0] !== size) teams.set({ size });
+  }
+  private get versus(): boolean { return this.teams ? !this.teams.together : this.card.versus; }
   private shut(): void { this.sheet = null; this.box.hidden = true; }
   private tell(to?: number): void { this.table.say('party', { k: 'card', ...this.card, last: this.last }, to); }
   private heard(from: number, m: any): void {
@@ -146,9 +174,10 @@ export class Party<P, O> {
   private solo(d: any): boolean { return Array.isArray(d?.who) && d.who.length < 2; }
   /** Gives out a round, or asks the server to. Only the one who leads. */
   private start(): void {
-    const who = this.able.map((p) => ({ id: p.id, name: p.name, color: p.color, pick: this.host.game.pick(p.id === this.table.me ? this.card.pick : this.cards.get(p.id)!.pick) }));
+    const team = (id: number) => (this.teams && this.versus ? { team: this.teams.of(id) === 1 ? 1 : 0 } : {});
+    const who = this.able.map((p) => ({ id: p.id, name: p.name, color: p.color, pick: this.host.game.pick(p.id === this.table.me ? this.card.pick : this.cards.get(p.id)!.pick), ...team(p.id) }));
     if (!this.table.leads || !this.card.ready || who.length < this.host.game.seats[0]) return;
-    const deal: Deal<P, O> = { round: this.last + 1, seed: Math.floor(Math.random() * 2 ** 31), lead: this.table.me, who, opts: this.host.sides ? { ...this.opts!, versus: this.card.versus } : this.opts! };
+    const deal: Deal<P, O> = { round: this.last + 1, seed: Math.floor(Math.random() * 2 ** 31), lead: this.table.me, who, opts: this.host.sides ? { ...this.opts!, versus: this.versus } : this.opts! };
     if (this.table.served && !this.solo(deal)) return this.table.say('party', { k: 'go', deal }, SERVER);
     this.table.say('party', { k: 'deal', deal });
     this.take(deal);
@@ -159,7 +188,10 @@ export class Party<P, O> {
     this.last = d.round;
     if (!d.who.some((w: any) => w?.id === this.table.me)) return this.draw();
     const { game } = this.host;
-    this.deal = { round: d.round, seed: d.seed, lead: Number(d.lead), who: d.who.slice(0, game.seats[1]).map((w: any) => ({ id: Number(w.id), name: String(w.name ?? '').slice(0, 16), color: /^#[0-9a-f]{3,8}$/i.test(w.color) ? w.color : '#ffd257', pick: game.pick(w.pick) })), opts: game.opts(d.opts) };
+    this.deal = { round: d.round, seed: d.seed, lead: Number(d.lead), who: d.who.slice(0, game.seats[1]).map((w: any) => ({ id: Number(w.id), name: String(w.name ?? '').slice(0, 16), color: /^#[0-9a-f]{3,8}$/i.test(w.color) ? w.color : '#ffd257', pick: game.pick(w.pick), ...(w.team === 0 || w.team === 1 ? { team: w.team } : {}) })), opts: game.opts(d.opts) };
+    // What one side says is not for the other one.
+    const own = this.deal.who.find((w) => w.id === this.table.me)?.team;
+    this.table.hush(own === undefined || this.alone ? '' : `${d.round}:${own}`);
     this.card = { ...this.card, ready: false, round: d.round };
     this.table.out.clear();
     this.lead = this.deal.lead;
@@ -171,6 +203,7 @@ export class Party<P, O> {
   done(): void {
     this.live?.end(); this.turns?.end(); this.moves?.end(); this.race?.end();
     this.live = this.turns = this.moves = this.race = null;
+    if (this.deal && this.teams) this.table.hush('');
     this.deal = null;
     if (!this.card.round) return;
     this.card = { ...this.card, round: 0, ready: false };
@@ -210,40 +243,64 @@ export class Party<P, O> {
     for (const [id] of this.known) if (!now.has(id)) { this.cards.delete(id); if (this.deal?.who.some((w) => w.id === id) && !this.turns?.ended) this.say(this.race ? this.w.out(this.nameOf(id)) : this.w.left(this.nameOf(id))); }
     for (const [id] of now) if (!this.known.has(id)) this.tell(id);
     this.known = now;
+    this.fit();
     if (this.live && this.live.lead !== this.lead) { this.lead = this.live.lead; if (!this.live.over) this.say(this.lead === this.table.me ? this.w.youLead : this.w.leads(this.nameOf(this.lead))); }
     this.draw();
   }
   private draw(): void {
     if (!this.sheet) return;
     const w = this.w, { people, me, lead, leads } = this.table, [least, most] = this.host.game.seats, name = (id: number) => this.nameOf(id);
-    const list = el('ul'), all = people.filter((p) => !p.away), able = this.able.length, busy = people.some((p) => p.id !== me && this.cards.get(p.id)?.round), nav = el('nav');
-    list.append(...people.map((p) => {
-      const c = p.id === me ? this.card : this.cards.get(p.id), e = el('li', c?.ready ? 'ready' : ''), n = el('b', '', `P${p.id + 1}`);
+    const all = people.filter((p) => !p.away), able = this.able.length, busy = people.some((p) => p.id !== me && this.cards.get(p.id)?.round), nav = el('nav'), { teams } = this;
+    const split = !!teams && !teams.together && people.length > 1;
+    const button = (key: string, text: string, press: () => void, off = false): HTMLButtonElement => { const b = el('button', key, text) as HTMLButtonElement; b.type = 'button'; b.dataset.key = key; b.onclick = press; b.disabled = off; return b; };
+    const row = (p: (typeof people)[number]): HTMLElement => {
+      const c = p.id === me ? this.card : this.cards.get(p.id), e = el('li', c?.ready ? 'ready' : ''), n = el('b', '', `P${p.id + 1}`), how = p.away ? 'away' : c?.round ? 'playing' : c?.ready ? 'ready' : 'choosing';
       n.style.setProperty('--c', p.color);
-      e.append(n, el('span', '', p.id === me ? `${p.name} (${w.is.you})` : p.name), el('i', '', p.away ? w.is.away : c?.round ? w.is.playing : c?.ready ? w.is.ready : w.is.choosing));
+      const is = el('i', '', split ? { away: '☾', playing: '▶', ready: '✓', choosing: '…' }[how] : w.is[how]), who = el('span', '', p.id === me ? `${p.name} (${w.is.you})` : p.name);
+      if (!split) { e.append(n, who, is); return e; }
+      is.title = w.is[how]; is.setAttribute('role', 'img'); is.setAttribute('aria-label', w.is[how]);
+      e.classList.toggle('self', p.id === me);
+      const other = 1 - teams!.of(p.id);
+      if (!leads || p.id === me || other > 1) { e.append(n, who, is); return e; }
+      const b = button(`m${p.id}`, '', () => { teams!.move(p.id, other); }, teams!.full(other));
+      b.title = w.move(p.name, other + 1); b.setAttribute('aria-label', `${b.title} (${w.is[how]})`);
+      b.append(n, who, is, el('u', '', '⇄'));
+      e.append(b);
       return e;
-    }));
-    const text = busy ? w.playing : people.length > most ? w.full(most) : able < least ? w.need(least) : people.length < 2 ? w.alone : leads ? w.first : w.rules(name(lead));
-    const had = this.box.contains(document.activeElement) && (document.activeElement as HTMLElement).className;
-    const back = el('button', 'back', w.change) as HTMLButtonElement, go = el('button', 'go', !leads ? w.waitFor(name(lead)) : able < Math.min(all.length, most) ? w.without(able, Math.min(all.length, most)) : w.go) as HTMLButtonElement;
-    back.type = go.type = 'button';
-    back.onclick = () => this.back();
-    go.onclick = () => this.start();
-    go.disabled = !leads || able < least || busy;
+    };
+    let list: HTMLElement;
+    if (split) {
+      list = el('div', 'teams');
+      list.append(...teams!.all.map((ids, team) => {
+        const e = el('section', team === teams!.mine ? 'mine' : ''), ul = el('ul'), full = teams!.full(team), own = team === teams!.mine;
+        const join = button(`t${team}`, '', () => { teams!.join(team); }, full || own);
+        join.append(el('span', '', w.team(team + 1)), el('small', '', `${ids.length}/${teams!.size[team]} ${own ? w.yours : full ? w.fullTeam : w.join}`));
+        ul.append(...people.filter((p) => ids.includes(p.id)).map(row));
+        e.append(join, ul);
+        return e;
+      }));
+    } else { list = el('ul'); list.append(...people.map(row)); }
+    const text = busy ? w.playing : people.length > most ? w.full(most) : able < least ? w.need(least) : people.length < 2 ? w.alone : leads ? (split ? w.moves : w.first) : `${split ? `${w.picks} ` : ''}${w.rules(name(lead))}`;
+    const had = this.box.contains(document.activeElement) && ((document.activeElement as HTMLElement).dataset.key ?? '');
+    const back = button('back', w.change, () => this.back()), go = button('go', !leads ? w.waitFor(name(lead)) : able < Math.min(all.length, most) ? w.without(able, Math.min(all.length, most)) : w.go, () => this.start(), !leads || able < least || busy);
     nav.append(back, go);
+    if (split && leads) nav.prepend(button('even', w.even, () => { teams!.even(); }), button('mix', w.shuffle, () => { teams!.shuffle(); }));
     if (this.host.sides) {
-      const versus = (leads ? this.card : this.cards.get(lead))?.versus ?? false, side = el('button', 'side', `${versus ? w.against : w.with_}${leads ? ' ⇄' : ''}`) as HTMLButtonElement;
-      side.type = 'button';
-      side.disabled = !leads || people.length < 2;
-      side.onclick = () => { this.card = { ...this.card, versus: !this.card.versus }; this.tell(); this.draw(); };
-      nav.prepend(side);
+      const versus = teams ? !teams.together : (leads ? this.card : this.cards.get(lead))?.versus ?? false;
+      nav.prepend(button('side', `${versus ? w.against : w.with_}${leads ? ' ⇄' : ''}`, () => {
+        if (teams) { teams.set({ together: versus }); return; }
+        this.card = { ...this.card, versus: !this.card.versus }; this.tell(); this.draw();
+      }, !leads || people.length < 2));
     }
-    const in_ = el('div');
+    const in_ = el('div', split ? 'split' : '');
     in_.append(el('h2', '', w.title), list, el('p', '', text));
     if (this.host.free) in_.append(el('p', '', w.free));
     in_.append(nav);
     this.box.setAttribute('aria-label', w.title);
     this.box.replaceChildren(in_);
-    if (had !== false) (had === 'side' && leads ? nav.firstElementChild as HTMLElement : go.disabled ? back : go).focus({ preventScroll: true });
+    if (had === false) return;
+    // Whoever has gone over is on the button of the other team, which is the one to press next.
+    const now = [had, had === 't0' ? 't1' : had === 't1' ? 't0' : '', 'go', 'back'].map((k) => k && this.box.querySelector<HTMLButtonElement>(`[data-key="${k}"]:not(:disabled)`)).find(Boolean);
+    if (now) now.focus({ preventScroll: true });
   }
 }
