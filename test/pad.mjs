@@ -119,9 +119,9 @@ await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) =
     check(`${view}: the first hole says what falling in does`, said.endsWith('掉进缺口会直接变成丧尸') && !/[{}]|空格/.test(said), said);
   };
   await play('above');
-  await pad.press('menu'); check('the menu button pauses', (await now()).mode === 'pause'); await shot('pause');
+  await pad.press('menu'); check('the menu button pauses', (await now()).mode === 'paused'); await shot('pause');
   await pad.press('east'); check('and back goes on', (await now()).mode === 'play');
-  await pad.unplug(); check('unplugging pauses', (await now()).mode === 'pause');
+  await pad.unplug(); check('unplugging pauses', (await now()).mode === 'paused');
   await page.reload(); await page.waitForFunction(() => window.__escape); await pad.press('up');
   await play('behind');
 });
