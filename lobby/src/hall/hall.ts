@@ -132,6 +132,8 @@ export class Hall {
   constructor(private el: HTMLCanvasElement, private cast: HTMLImageElement, private row: number, private ids: string[], private words: Words, small: boolean, private how: Tune, loose = false) {
     const stage = (this.stage = new Stage(el, undefined, 0));
     stage.air('#1d0f22');
+    // Nothing is ever nearer than this. The closer the nearest may be, the worse a phone tells apart what lies on top of each other.
+    stage.reach(2, 400);
     stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: SUN, over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
     clear();
     this.room = new Room(stage, words.signs, words.board, loose);
@@ -161,7 +163,8 @@ export class Hall {
     // Two columns, so that it stays far below what any phone can take.
     this.folk = new Atlas((CELL.w * 9 + 4) * 2 + 8, (CELL.h + 4) * Math.ceil((guests + SEATS.length + 2 + FRIENDS) / 2) + 8, true, 2);
     const rest = Array.from({ length: all }, (_, i) => i).filter((i) => i !== row).sort((a, b) => art.chance(a, 5) - art.chance(b, 5));
-    for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[i - 1] : row)));
+    // There are more of them than animals, so some come twice.
+    for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[(i - 1) % rest.length] : row)));
     const extra = this.folk.add(extras());
     this.people = new Cards(stage, this.folk, guests + room + (FRIENDS + 1) * 4, 'stand');
     this.behind = new Cards(stage, this.folk, 1 + FRIENDS, 'stand', false, true, 0, { hide: false });

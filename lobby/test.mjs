@@ -811,6 +811,9 @@ if (part('walk')) {
     // Every place can be reached on foot from the door, and nobody ends up inside of something.
     const far = await page.evaluate((ids) => ids.filter((id) => { const h = window.__hall; h.stand('exit'); h.go(...h.where(id), id); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === id) return h.here?.id !== id; return true; }), [...GAMES.map((g) => g.id), 'wheel', 'mirror', 'gifts', 'bank', 'scores', 'bar', 'sofa', 'sofa2']);
     check('every place can be reached on foot', !far.length, far.join());
+    // Everybody who works or plays there is to be seen: behind the desk, the bar and the counter of the shop too.
+    const gone = await page.evaluate(() => { const h = window.__hall, c = h.folk.canvas, g = c.getContext('2d'); return h.sitters.filter(([i]) => { const s = h.faces[h.guests.length + 1 + i], x = Math.round(s.l * c.width), t = Math.round(s.t * c.height), d = g.getImageData(x, t, Math.round(((s.r - s.l) * c.width) / 9), Math.round((s.b - s.t) * c.height)).data; return !d.some((v, k) => k % 4 === 3 && v > 0); }).map(([, p]) => p.id); });
+    check('nobody is missing at the desks and the tables', !gone.length, gone.join());
     const out = await page.evaluate(() => { const h = window.__hall; h.stand('exit'); let a = 1; for (let i = 0; i < 60000; i++) { if (i % 40 === 0) a = Math.sin(i * 12.9898) * 43758.5453 % 7; h.walk(0.02, Math.cos(a), Math.sin(a)); const { x, z } = h.me; if (!(Math.hypot((x - 62.5) / 61.5, Math.min(0, z - 44.5) / 43) < 1 && z < 77.2)) return `${x} ${z}`; } return ''; });
     check('nobody walks through the walls', !out, out);
     await page.context().close();
