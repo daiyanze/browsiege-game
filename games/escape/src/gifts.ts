@@ -2,11 +2,12 @@
 // lives in the state of the round like everything else: no closures, no clocks.
 import { HEROES, HZ, RAM, TAIL, type HeroId } from './heroes';
 import type { Body, Person, Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 const DT = 1 / HZ;
 interface Foe { z: Body; d: number }
 const away = (from: { x: number; y: number }, z: Body): [number, number] => {
-  const d = Math.hypot(z.x - from.x, z.y - from.y) || 1;
+  const d = hyp(z.x - from.x, z.y - from.y) || 1;
   return [(z.x - from.x) / d, (z.y - from.y) / d];
 };
 const angle = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -45,12 +46,12 @@ const GIFTS: Partial<Record<HeroId, (sim: Sim, p: Person, foes: Foe[]) => boolea
     let most = 0;
     for (const { z, d } of foes) {
       if (d > HEROES.raccoon.range || !sim.sees(p, z)) continue;
-      const n = foes.filter((f) => Math.hypot(f.z.x - z.x, f.z.y - z.y) < 78).length;
+      const n = foes.filter((f) => hyp(f.z.x - z.x, f.z.y - z.y) < 78).length;
       if (n > most) { most = n; best = z; }
     }
     const at = { x: best.x, y: best.y };
     dart(sim, p, 'trash', [[at.x, at.y]]);
-    for (const { z } of foes) if (Math.hypot(z.x - at.x, z.y - at.y) < 78) {
+    for (const { z } of foes) if (hyp(z.x - at.x, z.y - at.y) < 78) {
       const [x, y] = z === best ? away(p, z) : away(at, z);
       sim.hurt(z, 38, x * 300, y * 300, p);
     }
@@ -63,7 +64,7 @@ const GIFTS: Partial<Record<HeroId, (sim: Sim, p: Person, foes: Foe[]) => boolea
     for (let n = 0; n < 5; n++) {
       let next = -1;
       let d = n ? 170 : HEROES.penguin.range + 1;
-      left.forEach((z, i) => { const e = Math.hypot(z.x - at.x, z.y - at.y); if (z.hp > 0 && e < d) { d = e; next = i; } });
+      left.forEach((z, i) => { const e = hyp(z.x - at.x, z.y - at.y); if (z.hp > 0 && e < d) { d = e; next = i; } });
       if (next < 0) break;
       const [z] = left.splice(next, 1);
       const [x, y] = away(at, z);
@@ -165,10 +166,10 @@ export function gift(sim: Sim, p: Person): void {
   const s = sim.s;
   p.gift = Math.max(0, p.gift - DT);
   p.hid = Math.max(0, p.hid - DT);
-  const moving = Math.hypot(p.mx, p.my) > 0.3 && !p.ice;
+  const moving = hyp(p.mx, p.my) > 0.3 && !p.ice;
   p.run = moving ? p.run + DT : 0;
   p.still = moving ? 0 : p.still + DT;
-  const list = () => sim.zombies().map((z) => ({ z, d: Math.hypot(z.x - p.x, z.y - p.y) }));
+  const list = () => sim.zombies().map((z) => ({ z, d: hyp(z.x - p.x, z.y - p.y) }));
 
   if (p.busy) {
     p.busy = Math.max(0, p.busy - DT);
@@ -225,7 +226,7 @@ export function gift(sim: Sim, p: Person): void {
     }
   } else if (p.hero === 'armadillo') {
     const last = s.slime[s.slime.length - 1];
-    if (moving && (s.tick + p.id) % 9 === 0 && (!last || Math.hypot(last.x - p.x, last.y - p.y) > 8)) s.slime.push({ x: p.x, y: p.y, t: 5.5 });
+    if (moving && (s.tick + p.id) % 9 === 0 && (!last || hyp(last.x - p.x, last.y - p.y) > 8)) s.slime.push({ x: p.x, y: p.y, t: 5.5 });
   } else if (p.hero === 'panda' && !p.gift) {
     p.gift = h.cd;
     p.mode = 1 - p.mode;
@@ -236,7 +237,7 @@ export function gift(sim: Sim, p: Person): void {
     if (p.trail.length > 12) p.trail.shift();
   } else if (p.hero === 'lemur') {
     const [last] = p.trail;
-    if (!last || Math.hypot(last[0] - p.x, last[1] - p.y) > TAIL.gap) p.trail.unshift([p.x, p.y]);
+    if (!last || hyp(last[0] - p.x, last[1] - p.y) > TAIL.gap) p.trail.unshift([p.x, p.y]);
     p.trail.length = Math.min(p.trail.length, 1 + TAIL.links + Math.min(TAIL.most - TAIL.links, Math.floor(p.kills / TAIL.every)));
     for (const { z, d } of list()) if (d < 260) for (const [x, y] of p.trail.slice(1)) {
       if (Math.abs(z.x - x) > 24 || Math.abs(z.y - y) > 24 || z.daze) continue;
@@ -269,7 +270,7 @@ export function dodges(sim: Sim, p: Person): boolean {
   if (p.hero === 'opossum') p.busy = p.hid = 1.3;
   else if (p.hero === 'rabbit') {
     const foes = sim.zombies();
-    const gap = ([x, y]: [number, number]) => foes.reduce((m, z) => Math.min(m, Math.hypot(z.x - x, z.y - y)), 1e4);
+    const gap = ([x, y]: [number, number]) => foes.reduce((m, z) => Math.min(m, hyp(z.x - x, z.y - y)), 1e4);
     const from = { x: p.x, y: p.y };
     const to = [...p.trail].filter(([x, y]) => sim.free(x, y, 13)).sort((a, b) => gap(b) - gap(a))[0];
     if (to) [p.x, p.y] = to;
@@ -277,7 +278,7 @@ export function dodges(sim: Sim, p: Person): boolean {
     p.oy = p.y;
     p.trail = [];
     p.hid = 1.4;
-    for (const z of foes) if (Math.hypot(z.x - p.x, z.y - p.y) < 130) { z.daze = 1.6; z.claw = 0; }
+    for (const z of foes) if (hyp(z.x - p.x, z.y - p.y) < 130) { z.daze = 1.6; z.claw = 0; }
     dart(sim, p, 'reload', [[p.x, p.y]], from);
   } else return false;
   p.gift = HEROES[p.hero].cd * p.lag;
@@ -298,7 +299,7 @@ export function pals(sim: Sim): void {
     if (!p.human || p.escaped) { q.t = 0; continue; }
     if (q.kind === 'duck' && q.t <= 0) {
       for (const z of sim.zombies()) {
-        const d = Math.hypot(z.x - q.x, z.y - q.y);
+        const d = hyp(z.x - q.x, z.y - q.y);
         if (d > 95) continue;
         const [x, y] = away(q, z);
         sim.hurt(z, 48, x * 400, y * 400, p);
@@ -310,12 +311,12 @@ export function pals(sim: Sim): void {
     let foe: Body | null = null;
     let best = q.kind === 'squirrel' ? 190 : 150;
     for (const z of sim.zombies()) {
-      const d = Math.hypot(z.x - q.x, z.y - q.y);
-      if (d < best && Math.hypot(z.x - p.x, z.y - p.y) < 210) { best = d; foe = z; }
+      const d = hyp(z.x - q.x, z.y - q.y);
+      if (d < best && hyp(z.x - p.x, z.y - p.y) < 210) { best = d; foe = z; }
     }
     const side = q.id % 2 ? 1 : -1;
     const to = foe || { x: p.x + side * 26, y: p.y + (q.kind === 'squirrel' ? -16 : 22) };
-    const d = Math.hypot(to.x - q.x, to.y - q.y);
+    const d = hyp(to.x - q.x, to.y - q.y);
     const v = q.kind === 'squirrel' ? 260 : 170;
     if (d > (foe ? 22 : 6)) {
       const [x, y] = [((to.x - q.x) / d) * Math.min(v * DT, d), ((to.y - q.y) / d) * Math.min(v * DT, d)];

@@ -1,10 +1,12 @@
 // Draws the field as seen from above and a little from the side. It only reads the state, and keeps for itself what is for the eye alone.
+import { around } from '../../../shared/content/paint';
 import { Camera, fillWindow, words } from '../../../shared/engine';
 import { CAST as ALL } from '../../../shared/content/cast';
 import { BELT, BOSS, CAMPS, CELL, CORES, FOLD, FOLDS, H, LANES, PLUGS, PULL, RECALL, SIGHT, TOWERS, W, WALLS, type HeroId, type Team } from './data';
 import { BLOCK_H, INK, PAPER, SCREEN, SHEET, SIDE, TILE, blockArt, bossArt, canvas, chance, coreArt, floorArt, mobArt, paint, ruinArt, sign, towerArt, wildArt, type Ctx } from './art';
 import { inFold, isHero, isMob, isStone, isWild, type Ev, type Sim, type Unit, type Zone } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 const TAU = Math.PI * 2;
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string }
@@ -74,7 +76,7 @@ export class Renderer {
       this.blocks = WALLS.map((_, n) => blockArt(n, res, T.labels));
       this.towers = [towerArt(0, res), towerArt(1, res)]; this.cores = [coreArt(0, res), coreArt(1, res)];
     }
-    const [c, g] = canvas(w / 4, h / 4), v = g.createRadialGradient(w / 8, h / 8, Math.min(w, h) / 12, w / 8, h / 8, Math.hypot(w, h) / 7.4);
+    const [c, g] = canvas(w / 4, h / 4), v = g.createRadialGradient(w / 8, h / 8, Math.min(w, h) / 12, w / 8, h / 8, hyp(w, h) / 7.4);
     v.addColorStop(0, '#1a0b2400'); v.addColorStop(1, '#1a0b2499');
     g.fillStyle = v; g.fillRect(0, 0, w / 4, h / 4);
     this.shade = c;
@@ -104,7 +106,7 @@ export class Renderer {
   private ring(x: number, y: number, r: number, color: string, t = 0.35, fill = false): void { this.rings.push({ x, y, r, t, of: t, color, fill }); }
   private say(x: number, y: number, text: string, color: string, size = 18): void { this.floats.push({ x: x + (Math.random() - 0.5) * 24, y, text, t: 0.9, color, size }); if (this.floats.length > 40) this.floats.shift(); }
   take(sim: Sim, events: Ev[]): void {
-    const near = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - this.cam.x, y - this.cam.y) / 900);
+    const near = (x: number, y: number) => Math.max(0, 1 - hyp(x - this.cam.x, y - this.cam.y) / 900);
     for (const e of events) {
       if (e.e === 'hurt') {
         const u = sim.unit(e.id);
@@ -150,7 +152,7 @@ export class Renderer {
     this.age(dt);
     const at = (u: { x: number; y: number; px: number; py: number }): [number, number] => (Math.abs(u.x - u.px) + Math.abs(u.y - u.py) > 200 ? [u.x, u.y] : [u.px + (u.x - u.px) * mix, u.py + (u.y - u.py) * mix]);
     const [mx, my] = watch ? [watch.x, watch.y] : at(me), hw = this.w / 2 / this.k, hh = this.h / 2 / this.k;
-    if (Math.hypot(mx - this.cam.x, my - this.cam.y) > 1300 && !watch) { this.cam.x = mx; this.cam.y = my; }
+    if (hyp(mx - this.cam.x, my - this.cam.y) > 1300 && !watch) { this.cam.x = mx; this.cam.y = my; }
     this.cam.glide(mx + lead[0], my + lead[1] + this.low / 2 / this.k, dt, watch ? 1.6 : 10);
     // A little of the frame shows at the edges, so that nobody plays under the signs.
     this.cam.x = hw * 2 > W + 240 ? W / 2 : Math.max(hw - 120, Math.min(W + 120 - hw, this.cam.x)); this.cam.y = Math.max(hh - 110, Math.min(H + 110 + this.low / this.k - hh, this.cam.y));
@@ -159,8 +161,8 @@ export class Renderer {
     const [sx, sy] = this.cam.jitter(), x0 = this.cam.x - hw, y0 = this.cam.y - hh, x1 = this.cam.x + hw, y1 = this.cam.y + hh;
     const seen = (x: number, y: number, more = 90) => x > x0 - more && x < x1 + more && y > y0 - more && y < y1 + more;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#241529'; g.fillRect(0, 0, this.el.width, this.el.height);
     g.setTransform(f, 0, 0, f, Math.round((hw - this.cam.x) * f + sx), Math.round((hh - this.cam.y) * f + sy));
+    g.fillStyle = '#241529'; around(g, 0, 0, W, H);
     g.imageSmoothingEnabled = true;
     for (let cy = Math.max(0, Math.floor(y0 / TILE)); cy * TILE < Math.min(H, y1); cy++) for (let cx = Math.max(0, Math.floor(x0 / TILE)); cx * TILE < Math.min(W, x1); cx++) {
       const key = `${cx},${cy}`;
@@ -259,7 +261,7 @@ export class Renderer {
     BOSS.at.forEach(([x, y], i) => { if (!seen(x, y, 140) || i !== s.bossSide) return; g.strokeStyle = '#5fe0d0'; g.globalAlpha = s.boss > 0 ? 0.35 : 0.8; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y, 130, 86, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; if (s.boss > 0) words(g, `${Math.floor(s.boss / 60)}:${String(Math.floor(s.boss % 60)).padStart(2, '0')}`, x, y, 30, '#d6fff8cc'); });
     // How far a firewall reaches, once it matters.
     for (const u of s.units) if (isStone(u) && !u.dead && u.team === 1 - this.us && !me.dead && !(u.kind === 'core' && s.open[1 - this.us])) {
-      const d = Math.hypot(u.x - me.x, u.y - me.y);
+      const d = hyp(u.x - me.x, u.y - me.y);
       if (d > u.range + 170) continue;
       const hot = u.target === me.id, off = s.reboot[1 - this.us] > 0;
       g.strokeStyle = off ? '#fff5' : hot ? '#ff5a5f' : '#ffcf9a'; g.globalAlpha = off ? 0.3 : hot ? 0.9 : Math.min(0.6, (u.range + 170 - d) / 170); g.lineWidth = hot ? 6 : 4; g.setLineDash([22, 14]); g.beginPath(); g.arc(u.x, u.y, u.range, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
@@ -468,7 +470,7 @@ export class Renderer {
     g.drawImage(c, a / 16, b / 16, w / 16, h / 16, a, b, w, h);
   }
   private aim(sim: Sim, me: Unit, [x, y]: [number, number], q: Aiming): void {
-    const { g } = this, k = sim.skill(me.hero!, q.slot), a = Math.atan2(q.ay, q.ax), far = Math.min(1, Math.hypot(q.ax, q.ay)) * k.range;
+    const { g } = this, k = sim.skill(me.hero!, q.slot), a = Math.atan2(q.ay, q.ax), far = Math.min(1, hyp(q.ax, q.ay)) * k.range;
     g.strokeStyle = '#ffffff77'; g.lineWidth = 3; g.setLineDash([14, 10]); g.beginPath(); g.arc(x, y, k.aim === 'way' ? Math.min(k.range + (k.r > 60 ? k.r : 0), 900) : k.range, 0, TAU); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#ffd44744'; g.strokeStyle = '#ffd447'; g.lineWidth = 4;
     if (k.aim === 'way') {

@@ -1,4 +1,5 @@
 // Every number of the game. Lengths are world units, about a CSS pixel on a desktop; times are seconds.
+import { hyp } from '../../../shared/content/hyp';
 export const HZ = 30;
 export const W = 2960;
 export const H = 2560;
@@ -44,7 +45,7 @@ export const SPAWNS: Point[] = [[200, 2380], [W - 200, 180]];
 export const HOME = 330;
 /** A place beside a cable, a share of its length from the first side. */
 const beside = (lane: number, share: number, out: number): Point => {
-  const l = LANES[lane], i = Math.round((l.length - 1) * share), a = l[i - 1], b = l[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const l = LANES[lane], i = Math.round((l.length - 1) * share), a = l[i - 1], b = l[i + 1], d = hyp(b[0] - a[0], b[1] - a[1]);
   return [l[i][0] + ((b[1] - a[1]) / d) * out, l[i][1] - ((b[0] - a[0]) / d) * out];
 };
 /** Firewalls of the first side by lane, the outer one first. */

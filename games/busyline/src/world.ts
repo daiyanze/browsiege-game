@@ -7,6 +7,7 @@
 // thick as a cell, a ceiling that is the next floor, and stairs. Everything stands on `base`, the
 // height of the ground there. People, shots and cars ask only `floor`, `push`, `cast` and `solid`.
 import { Grid, Rng } from '../../../shared/engine';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export type Point = [x: number, z: number];
 export interface Rect { x: number; z: number; w: number; d: number }
@@ -147,23 +148,25 @@ export class World {
   private gather(c: number, lo: number, hi: number, x: number, z: number, through: boolean | 'thin' = false): number {
     const b = this.base[c], s = this.spans;
     let n = 0;
+    // This is asked for most of all, so it writes straight into its lists: a helper for it left more rubbish than the rest of the rules together.
     if (this.high[c] > 0 && (!through || (through === 'thin' && this.pieces[this.piece[c]]?.kind === 'cover'))) { s[0] = b - 9; s[1] = b + this.high[c]; this.sort[0] = 3; this.layer[0] = 0; n = 1; }
     const h = this.house[c];
     if (h < 0) return n;
-    const add = (from: number, to: number, what: number, l: number): void => { s[n * 2] = from; s[n * 2 + 1] = to; this.sort[n] = what; this.layer[n++] = l; };
     for (let l = Math.max(0, Math.floor((lo - b) / FLOOR) - 1), end = Math.min(LAYERS - 1, Math.floor((hi - b) / FLOOR)); l <= end; l++) {
       const k = this.kind[l][c], y = b + l * FLOOR;
-      if (k === WALL) add(y, y + FLOOR, 1, l);
-      else if (k === WINDOW) { add(y, y + SILL, 1, l); if (l < this.houses[h].floors) add(y + FLOOR - THIN, y + FLOOR, 1, l); }
-      else if (k === DOOR) add(y + FLOOR - 0.4, y + FLOOR, 1, l);
-      else if (k === STAIRS) { const t = y + this.ramp(this.houses[h], x, z); add(t - 0.3, t, 2, l); }
-      if (this.slab[l][c]) add(y + FLOOR - THIN, y + FLOOR, 2, l);
+      if (k === WALL) { s[n * 2] = y; s[n * 2 + 1] = y + FLOOR; this.sort[n] = 1; this.layer[n++] = l; }
+      else if (k === WINDOW) {
+        s[n * 2] = y; s[n * 2 + 1] = y + SILL; this.sort[n] = 1; this.layer[n++] = l;
+        if (l < this.houses[h].floors) { s[n * 2] = y + FLOOR - THIN; s[n * 2 + 1] = y + FLOOR; this.sort[n] = 1; this.layer[n++] = l; }
+      } else if (k === DOOR) { s[n * 2] = y + FLOOR - 0.4; s[n * 2 + 1] = y + FLOOR; this.sort[n] = 1; this.layer[n++] = l; }
+      else if (k === STAIRS) { const t = y + this.ramp(this.houses[h], x, z); s[n * 2] = t - 0.3; s[n * 2 + 1] = t; this.sort[n] = 2; this.layer[n++] = l; }
+      if (this.slab[l][c]) { s[n * 2] = y + FLOOR - THIN; s[n * 2 + 1] = y + FLOOR; this.sort[n] = 2; this.layer[n++] = l; }
     }
     return n;
   }
   /** How far up the stairs of a floor a place is. */
   private ramp(h: House, x: number, z: number): number {
-    const [cx, cz] = h.stairs[0], [ux, uz] = h.up, along = (x - (cx + 0.5)) * ux + (z - (cz + 0.5)) * uz + 0.5;
+    const at = h.stairs[0], up = h.up, along = (x - (at[0] + 0.5)) * up[0] + (z - (at[1] + 0.5)) * up[1] + 0.5;
     return (Math.max(0, Math.min(3, along)) / 3) * FLOOR;
   }
 
@@ -174,7 +177,7 @@ export class World {
       const c = this.cell(cx, cz);
       if (c < 0 || (this.high[c] <= 0 && this.house[c] < 0)) continue;
       const nx = Math.max(cx, Math.min(cx + 1, x)), nz = Math.max(cz, Math.min(cz + 1, z));
-      if (Math.hypot(x - nx, z - nz) >= r) continue;
+      if (hyp(x - nx, z - nz) >= r) continue;
       const mid = nx === x && nz === z;
       for (let n = this.gather(c, feet - 3, feet + STEP, x, z) - 1; n >= 0; n--) {
         const t = this.spans[n * 2 + 1];
@@ -197,14 +200,17 @@ export class World {
   push(p: { x: number; z: number }, r: number, feet: number, tall: number, hit?: (cx: number, cz: number) => void): boolean {
     let any = false;
     for (let n = 0; n < 2; n++) for (let cz = Math.floor(p.z - r); cz <= Math.floor(p.z + r); cz++) for (let cx = Math.floor(p.x - r); cx <= Math.floor(p.x + r); cx++) {
-      const nx = Math.max(cx, Math.min(cx + 1, p.x)), nz = Math.max(cz, Math.min(cz + 1, p.z)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
+      // Open ground is by far the most of it.
+      const c = this.cell(cx, cz);
+      if (c >= 0 && this.high[c] <= 0 && this.house[c] < 0) continue;
+      const nx = Math.max(cx, Math.min(cx + 1, p.x)), nz = Math.max(cz, Math.min(cz + 1, p.z)), dx = p.x - nx, dz = p.z - nz, d = hyp(dx, dz);
       if (d >= r || !this.solid(cx, cz, feet + STEP, feet + tall, nx, nz)) continue;
       any = true;
       hit?.(cx, cz);
       if (d > 0) { p.x = nx + (dx / d) * r; p.z = nz + (dz / d) * r; continue; }
       // In the middle of it, such as after something fell there: out by the nearest side.
-      const sides = [p.x - cx, cx + 1 - p.x, p.z - cz, cz + 1 - p.z], k = sides.indexOf(Math.min(...sides));
-      if (this.solid(cx + [-1, 1, 0, 0][k], cz + [0, 0, -1, 1][k], feet + STEP, feet + tall)) continue;
+      const west = p.x - cx, east = cx + 1 - p.x, north = p.z - cz, least = Math.min(west, east, north, cz + 1 - p.z), k = west === least ? 0 : east === least ? 1 : north === least ? 2 : 3;
+      if (this.solid(cx + (k === 0 ? -1 : k === 1 ? 1 : 0), cz + (k === 2 ? -1 : k === 3 ? 1 : 0), feet + STEP, feet + tall)) continue;
       if (k < 2) p.x = k ? cx + 1 + r : cx - r; else p.z = k === 3 ? cz + 1 + r : cz - r;
     }
     return any;
@@ -246,7 +252,7 @@ export class World {
     return max;
   }
   clear(x: number, y: number, z: number, x2: number, y2: number, z2: number, through = false): boolean {
-    const dx = x2 - x, dy = y2 - y, dz = z2 - z, d = Math.hypot(dx, dy, dz);
+    const dx = x2 - x, dy = y2 - y, dz = z2 - z, d = hyp3(dx, dy, dz);
     return d < 1e-6 || this.cast(x, y, z, dx / d, dy / d, dz / d, d, through) >= d - 1e-6;
   }
 
@@ -255,13 +261,13 @@ export class World {
   /** Something goes off. What is close loses most. */
   blast(x: number, y: number, z: number, r: number, power: number): void {
     for (let cz = Math.floor(z - r); cz <= Math.floor(z + r); cz++) for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
-      const c = this.cell(cx, cz), flat = Math.hypot(cx + 0.5 - x, cz + 0.5 - z);
+      const c = this.cell(cx, cz), flat = hyp(cx + 0.5 - x, cz + 0.5 - z);
       if (c < 0 || flat > r + 0.3 || (this.house[c] < 0 && this.piece[c] < 0)) continue;
       const b = this.base[c];
-      if (this.piece[c] >= 0) { const d = Math.hypot(flat, Math.max(0, y - b - this.high[c])); if (d <= r) this.hurtPiece(this.piece[c], power * (1 - d / (r + 0.7))); }
+      if (this.piece[c] >= 0) { const d = hyp(flat, Math.max(0, y - b - this.high[c])); if (d <= r) this.hurtPiece(this.piece[c], power * (1 - d / (r + 0.7))); }
       if (this.house[c] < 0) continue;
       for (let l = 0; l < LAYERS; l++) {
-        const d = Math.hypot(flat, Math.max(0, Math.abs(y - (b + (l + 0.5) * FLOOR)) - FLOOR / 2)), top = Math.hypot(flat, y - (b + (l + 1) * FLOOR));
+        const d = hyp(flat, Math.max(0, Math.abs(y - (b + (l + 0.5) * FLOOR)) - FLOOR / 2)), top = hyp(flat, y - (b + (l + 1) * FLOOR));
         if (d <= r) this.hurtWall(c, l, power * (1 - d / (r + 0.7)));
         if (this.slab[l][c] && top < r * 0.62 && power > 150) { this.slab[l][c] = 0; this.holes.push(l * W * H + c); this.mark(c, l + 0.9, 'wall', 0.6); }
       }
@@ -315,7 +321,7 @@ export class World {
       if (own) for (const [a, b] of [[0, 0], [1, 1]]) { const y = this.ground(x + a, z + b); low = Math.min(low, y); high = Math.max(high, y); }
     }
     const mx = r.x + r.w / 2, mz = r.z + r.d / 2;
-    return high - low < 0.9 && low > WATER && r.x > 1 && r.z > 1 && r.x + r.w < W - 1 && r.z + r.d < H - 1 && !HOME.some((h) => r.x < h.x + h.w && h.x < r.x + r.w && r.z < h.z + h.d && h.z < r.z + r.d) && !this.flags.some((f) => Math.hypot(Math.max(0, Math.abs(f.x - mx) - r.w / 2), Math.max(0, Math.abs(f.z - mz) - r.d / 2)) < 1.2);
+    return high - low < 0.9 && low > WATER && r.x > 1 && r.z > 1 && r.x + r.w < W - 1 && r.z + r.d < H - 1 && !HOME.some((h) => r.x < h.x + h.w && h.x < r.x + r.w && r.z < h.z + h.d && h.z < r.z + r.d) && !this.flags.some((f) => hyp(Math.max(0, Math.abs(f.x - mx) - r.w / 2), Math.max(0, Math.abs(f.z - mz) - r.d / 2)) < 1.2);
   }
   /** Puts up what an engineer built, and says which piece it is. */
   build(r: Rect): number {
@@ -387,7 +393,7 @@ export class World {
       if (r.x < 23 || r.z < 4 || r.z + r.d > H - 4 || r.x + r.w > W - 23) return false;
       if (!apart(r, turned(r), gap) || lots.some((o) => !apart(r, o, gap) || !apart(turned(r), o, gap))) return false;
       const mx = r.x + r.w / 2, mz = r.z + r.d / 2;
-      if (this.flags.some((f) => Math.hypot(Math.max(0, Math.abs(f.x - mx) - r.w / 2), Math.max(0, Math.abs(f.z - mz) - r.d / 2)) < flag)) return false;
+      if (this.flags.some((f) => hyp(Math.max(0, Math.abs(f.x - mx) - r.w / 2), Math.max(0, Math.abs(f.z - mz) - r.d / 2)) < flag)) return false;
       return this.roads.every((p) => p.every(([x, z], i) => !i || !crosses(r, p[i - 1], [x, z], road)));
     };
     const even = (v: number): number => Math.round(v / 2) * 2;
@@ -410,7 +416,7 @@ export class World {
       const r = { x, z, w, d }, o = turned(r);
       if (x < 21 || z < 2 || x + w > W - 21 || z + d > H - 2 || !apart(r, o, 1) || (road && this.roads.some((p) => p.some((q, i) => i > 0 && crosses(r, p[i - 1], q, road))))) return false;
       for (let j = z - 1; j <= z + d; j++) for (let i = x - 1; i <= x + w; i++) if (house[j * W + i] >= 0 || piece[j * W + i] >= 0) return false;
-      if (this.wet(x, z) || this.flags.some((f) => Math.hypot(f.x - x - w / 2, f.z - z - d / 2) < 1.8)) return false;
+      if (this.wet(x, z) || this.flags.some((f) => hyp(f.x - x - w / 2, f.z - z - d / 2) < 1.8)) return false;
       this.lay(kind, x, z, w, d); this.lay(kind, o.x, o.z, w, d);
       return true;
     };
@@ -446,8 +452,8 @@ export class World {
       corners[j * VX + i] = Math.max(-2, (h * 1.45 + 0.6) * rim);
     }
     // Roads and points are never under water.
-    const dry = (px: number, pz: number, r: number, least: number): void => { for (let j = 0; j < VZ; j++) for (let i = 0; i < VX; i++) { const d = Math.hypot(i * MESH - px, j * MESH - pz); if (d < r) corners[j * VX + i] = Math.max(corners[j * VX + i], least); } };
-    for (const p of this.roads) p.forEach(([x, z], i) => { if (!i) return; const [a, b] = p[i - 1], n = Math.ceil(Math.hypot(x - a, z - b) / 2); for (let k = 0; k <= n; k++) dry(a + ((x - a) * k) / n, b + ((z - b) * k) / n, 4, -0.5); });
+    const dry = (px: number, pz: number, r: number, least: number): void => { for (let j = 0; j < VZ; j++) for (let i = 0; i < VX; i++) { const d = hyp(i * MESH - px, j * MESH - pz); if (d < r) corners[j * VX + i] = Math.max(corners[j * VX + i], least); } };
+    for (const p of this.roads) p.forEach(([x, z], i) => { if (!i) return; const [a, b] = p[i - 1], n = Math.ceil(hyp(x - a, z - b) / 2); for (let k = 0; k <= n; k++) dry(a + ((x - a) * k) / n, b + ((z - b) * k) / n, 4, -0.5); });
   }
   /** Levels the ground under houses and points and makes the slopes between them gentle. */
   private level(lots: Rect[]): void {
@@ -459,7 +465,7 @@ export class World {
     });
     // Neighbours are about as high, or there would be cliffs between them. The changes are gathered first, so that both halves stay the same.
     for (let n = 0; n < 80; n++) {
-      const by = flat.map((a) => { let v = 0, k = 0; for (const b of flat) { const gap = Math.hypot(Math.max(0, a.r.x - b.r.x - b.r.w, b.r.x - a.r.x - a.r.w), Math.max(0, a.r.z - b.r.z - b.r.d, b.r.z - a.r.z - a.r.d)), most = Math.max(0, gap - 2) * 0.3, d = b.h - a.h; if (Math.abs(d) > most) { v += (d - Math.sign(d) * most) / 2; k++; } } return k ? v / k : 0; });
+      const by = flat.map((a) => { let v = 0, k = 0; for (const b of flat) { const gap = hyp(Math.max(0, a.r.x - b.r.x - b.r.w, b.r.x - a.r.x - a.r.w), Math.max(0, a.r.z - b.r.z - b.r.d, b.r.z - a.r.z - a.r.d)), most = Math.max(0, gap - 2) * 0.3, d = b.h - a.h; if (Math.abs(d) > most) { v += (d - Math.sign(d) * most) / 2; k++; } } return k ? v / k : 0; });
       flat.forEach((a, i) => { a.h += by[i]; });
     }
     for (const a of flat) for (const c of a.all) { corners[c] = a.h; fixed[c] = 1; }
@@ -520,7 +526,7 @@ export class World {
 
 /** Whether a piece of road comes closer to a rectangle than `gap`. */
 function crosses(r: Rect, [x, z]: Point, [x2, z2]: Point, gap: number): boolean {
-  const n = Math.ceil(Math.hypot(x2 - x, z2 - z));
+  const n = Math.ceil(hyp(x2 - x, z2 - z));
   for (let i = 0; i <= n; i++) {
     const px = x + ((x2 - x) * i) / n, pz = z + ((z2 - z) * i) / n;
     if (px > r.x - gap && px < r.x + r.w + gap && pz > r.z - gap && pz < r.z + r.d + gap) return true;

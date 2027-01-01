@@ -5,6 +5,7 @@ import { COOKIES, CROW, DAM, HIDE, LOADER, SHRIEK, SMASH, SNIP, SURF, SWARM, VAC
 import { INK, Rect, thrown } from './arms';
 import type { Add, HeroAct } from './heroes';
 import type { Foe, Tide } from './tide';
+import { hyp } from '../../../../shared/content/hyp';
 
 const COOKIE: Rect[] = [['#d49049', 2, 0, 5, 9], ['#d49049', 0, 2, 9, 5], ['#d49049', 1, 1, 7, 7], ['#5a2f16', 2, 2, 2, 2], ['#5a2f16', 5, 4, 2, 2], ['#5a2f16', 3, 6, 1, 1]];
 // A squirrel that glides, with its head to the left and its tail behind.
@@ -402,7 +403,7 @@ export class MoreActs {
       const dx = p.x - this.from.x;
       const dy = p.y - this.from.y;
       this.from = { x: p.x, y: p.y };
-      if (this.cd > 0 || !p.moving || Math.hypot(dx, dy) < 0.2) return;
+      if (this.cd > 0 || !p.moving || hyp(dx, dy) < 0.2) return;
       // Only where the player is going anyway, and only for someone to bite.
       const a = Math.atan2(dy, dx);
       const ahead = (f: Foe) => !f.dead && f.state !== 'guard' && f.kind !== 'timer' && m.gap(f, p.x, p.y) < SURF.sight && Math.abs(angDiff(Math.atan2(f.y - p.y, f.x - p.x), a)) < 0.6;

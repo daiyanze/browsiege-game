@@ -8,6 +8,8 @@ export const YARNS = {
   west: ['#2c2450', '#4b3f78', '#d9a955'],
   east: ['#6e1a2c', '#93374a', '#e2b05a'],
   terrace: ['#17463f', '#2f6a5e', '#dcb05e'],
+  puzzle: ['#173b63', '#2f5f8f', '#dcb05e'],
+  sport: ['#70400f', '#93602a', '#f0c46a'],
 } as const satisfies Record<string, Yarn>;
 /** The pattern repeats after this many units, both ways. */
 export const REPEAT = 3;
