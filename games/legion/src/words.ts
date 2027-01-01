@@ -55,7 +55,7 @@ const zh = {
     g.power && `攻击光环 +${pc(g.power)}`, g.haste && `急速光环 +${pc(g.haste)}`, g.guard && `护甲光环 减伤 ${pc(g.guard)}`, g.thirst && `吸血光环 ${pc(g.thirst)}`, g.rage && `残血攻速 +${pc(g.rage)}`, g.thorns && `反弹 ${pc(g.thorns)}`, g.dodge && `闪避 ${pc(g.dodge)}`, g.burst && '倒下会爆炸',
   ].filter((s): s is string => !!s),
   animals: {
-    pig: '小猪', beaver: '河狸', goat: '山羊', crab: '螃蟹', badger: '蜜獾', elephant: '大象', hamster: '仓鼠', frog: '青蛙', owl: '猫头鹰', bat: '蝙蝠', octopus: '章鱼', shark: '鲨鱼', duck: '小黄鸭', rabbit: '兔子', bee: '蜜蜂', penguin: '企鹅', kangaroo: '袋鼠', lion: '狮子',
+    pig: '小猪', beaver: '河狸', goat: '山羊', crab: '螃蟹', badger: '蜜獾', elephant: '大象', hamster: '仓鼠', frog: '青蛙', owl: '猫头鹰', bat: '蝙蝠', octopus: '章鱼', shark: '鲨鱼', duck: '小黄鸭', rabbit: '兔子', squirrel: '松鼠', penguin: '企鹅', kangaroo: '袋鼠', lion: '狮子',
   } as Record<Kind, string>,
   foes: {
     popup: '小弹窗', toast: '气泡提示', note: '通知', timer: '倒计时', cookie: 'Cookie', tab: '新标签页', video: '自动播放', captcha: '验证码', update: '更新提醒', wheel: '抽奖转盘',
@@ -107,7 +107,7 @@ const en: Words = {
     [g.splash, (v) => `splash ${v}`], [g.slow, (v) => `slows ${v}`], [g.stun, (v) => `${v} stun`], [g.crit, (v) => `${v} triple hit`], [g.chain, (_, n) => `chains to ${n}`], [g.poison, (v) => `poison ${v}`], [g.leech, (v) => `life steal ${v}`], [g.heal, () => 'healing aura'],
     [g.power, (v) => `damage aura +${v}`], [g.haste, (v) => `speed aura +${v}`], [g.guard, (v) => `armour aura −${v} damage`], [g.thirst, (v) => `life steal aura ${v}`], [g.rage, (v) => `up to +${v} speed when hurt`], [g.thorns, (v) => `reflects ${v}`], [g.dodge, (v) => `dodges ${v}`], [g.burst, () => 'explodes when it falls'],
   ]),
-  animals: { pig: 'Pig', beaver: 'Beaver', goat: 'Goat', crab: 'Crab', badger: 'Honey badger', elephant: 'Elephant', hamster: 'Hamster', frog: 'Frog', owl: 'Owl', bat: 'Bat', octopus: 'Octopus', shark: 'Shark', duck: 'Duck', rabbit: 'Rabbit', bee: 'Bee', penguin: 'Penguin', kangaroo: 'Kangaroo', lion: 'Lion' },
+  animals: { pig: 'Pig', beaver: 'Beaver', goat: 'Goat', crab: 'Crab', badger: 'Honey badger', elephant: 'Elephant', hamster: 'Hamster', frog: 'Frog', owl: 'Owl', bat: 'Bat', octopus: 'Octopus', shark: 'Shark', duck: 'Duck', rabbit: 'Rabbit', squirrel: 'Squirrel', penguin: 'Penguin', kangaroo: 'Kangaroo', lion: 'Lion' },
   foes: {
     popup: 'Popup', toast: 'Toast', note: 'Alert', timer: 'Timer', cookie: 'Cookie', tab: 'New tab', video: 'Autoplay', captcha: 'Captcha', update: 'Update', wheel: 'Prize wheel',
     sub: 'Subscribe', chat: 'Chat bubble', spam: 'Spam', pay: 'Paywall', login: 'Login', survey: 'Survey', share: 'Share button', crumbs: 'Crumbs', player: 'Floating player', full: 'Full-page ad',
@@ -157,7 +157,7 @@ const fr: Words = {
     [g.splash, (v) => `éclaboussure ${v}`], [g.slow, (v) => `ralentit de ${v}`], [g.stun, (v) => `étourdit ${v}`], [g.crit, (v) => `coup triple ${v}`], [g.chain, (_, n) => `rebondit sur ${n}`], [g.poison, (v) => `poison ${v}`], [g.leech, (v) => `vol de vie ${v}`], [g.heal, () => 'aura de soin'],
     [g.power, (v) => `aura de dégâts +${v}`], [g.haste, (v) => `aura de vitesse +${v}`], [g.guard, (v) => `aura d’armure −${v} de dégâts`], [g.thirst, (v) => `aura de vol de vie ${v}`], [g.rage, (v) => `blessé, jusqu’à +${v} de vitesse`], [g.thorns, (v) => `renvoie ${v}`], [g.dodge, (v) => `esquive ${v}`], [g.burst, () => 'explose en tombant'],
   ], '\u00a0%'),
-  animals: { pig: 'Cochon', beaver: 'Castor', goat: 'Chèvre', crab: 'Crabe', badger: 'Ratel', elephant: 'Éléphant', hamster: 'Hamster', frog: 'Grenouille', owl: 'Hibou', bat: 'Roussette', octopus: 'Pieuvre', shark: 'Requin', duck: 'Canard', rabbit: 'Lapin', bee: 'Abeille', penguin: 'Manchot', kangaroo: 'Kangourou', lion: 'Lion' },
+  animals: { pig: 'Cochon', beaver: 'Castor', goat: 'Chèvre', crab: 'Crabe', badger: 'Ratel', elephant: 'Éléphant', hamster: 'Hamster', frog: 'Grenouille', owl: 'Hibou', bat: 'Roussette', octopus: 'Pieuvre', shark: 'Requin', duck: 'Canard', rabbit: 'Lapin', squirrel: 'Écureuil', penguin: 'Manchot', kangaroo: 'Kangourou', lion: 'Lion' },
   foes: {
     popup: 'Pop-up', toast: 'Bulle', note: 'Alerte', timer: 'Rebours', cookie: 'Cookie', tab: 'Onglet', video: 'Vidéo', captcha: 'Captcha', update: 'Mise à jour', wheel: 'Roue des prix',
     sub: 'Abonnement', chat: 'Chat d’aide', spam: 'Spam', pay: 'Péage', login: 'Compte', survey: 'Sondage', share: 'Partager', crumbs: 'Miettes', player: 'Lecteur flottant', full: 'Pub plein écran',
@@ -207,7 +207,7 @@ const de: Words = {
     [g.splash, (v) => `Flächenschaden ${v}`], [g.slow, (v) => `bremst um ${v}`], [g.stun, (v) => `${v} Betäubung`], [g.crit, (v) => `${v} dreifacher Treffer`], [g.chain, (_, n) => `springt auf ${n} über`], [g.poison, (v) => `Gift ${v}`], [g.leech, (v) => `Lebensraub ${v}`], [g.heal, () => 'Heil-Aura'],
     [g.power, (v) => `Schadens-Aura +${v}`], [g.haste, (v) => `Tempo-Aura +${v}`], [g.guard, (v) => `Schutz-Aura −${v} Schaden`], [g.thirst, (v) => `Lebensraub-Aura ${v}`], [g.rage, (v) => `verletzt bis +${v} Tempo`], [g.thorns, (v) => `wirft ${v} zurück`], [g.dodge, (v) => `weicht ${v} aus`], [g.burst, () => 'explodiert beim Fallen'],
   ], '\u00a0%'),
-  animals: { pig: 'Schwein', beaver: 'Biber', goat: 'Ziege', crab: 'Krabbe', badger: 'Honigdachs', elephant: 'Elefant', hamster: 'Hamster', frog: 'Frosch', owl: 'Eule', bat: 'Fledermaus', octopus: 'Krake', shark: 'Hai', duck: 'Ente', rabbit: 'Hase', bee: 'Biene', penguin: 'Pinguin', kangaroo: 'Känguru', lion: 'Löwe' },
+  animals: { pig: 'Schwein', beaver: 'Biber', goat: 'Ziege', crab: 'Krabbe', badger: 'Honigdachs', elephant: 'Elefant', hamster: 'Hamster', frog: 'Frosch', owl: 'Eule', bat: 'Fledermaus', octopus: 'Krake', shark: 'Hai', duck: 'Ente', rabbit: 'Hase', squirrel: 'Eichhörnchen', penguin: 'Pinguin', kangaroo: 'Känguru', lion: 'Löwe' },
   foes: {
     popup: 'Pop-up', toast: 'Hinweis', note: 'Meldung', timer: 'Timer', cookie: 'Cookie', tab: 'Neuer Tab', video: 'Autoplay', captcha: 'Captcha', update: 'Update', wheel: 'Glücksrad',
     sub: 'Abo-Fenster', chat: 'Chatblase', spam: 'Spam', pay: 'Bezahlwall', login: 'Login', survey: 'Umfrage', share: 'Teilen', crumbs: 'Krümel', player: 'Schwebe-Player', full: 'Vollbildwerbung',
@@ -257,7 +257,7 @@ const pt: Words = {
     [g.splash, (v) => `dano em área ${v}`], [g.slow, (v) => `freia ${v}`], [g.stun, (v) => `${v} de atordoar`], [g.crit, (v) => `${v} de golpe triplo`], [g.chain, (_, n) => `salta para ${n}`], [g.poison, (v) => `veneno ${v}`], [g.leech, (v) => `roubo de vida ${v}`], [g.heal, () => 'aura de cura'],
     [g.power, (v) => `aura de dano +${v}`], [g.haste, (v) => `aura de velocidade +${v}`], [g.guard, (v) => `aura de armadura −${v} de dano`], [g.thirst, (v) => `aura de roubo de vida ${v}`], [g.rage, (v) => `ferido, até +${v} de velocidade`], [g.thorns, (v) => `devolve ${v}`], [g.dodge, (v) => `esquiva ${v}`], [g.burst, () => 'explode ao cair'],
   ]),
-  animals: { pig: 'Porco', beaver: 'Castor', goat: 'Cabra', crab: 'Caranguejo', badger: 'Ratel', elephant: 'Elefante', hamster: 'Hamster', frog: 'Sapo', owl: 'Coruja', bat: 'Morcego', octopus: 'Polvo', shark: 'Tubarão', duck: 'Pato', rabbit: 'Coelho', bee: 'Abelha', penguin: 'Pinguim', kangaroo: 'Canguru', lion: 'Leão' },
+  animals: { pig: 'Porco', beaver: 'Castor', goat: 'Cabra', crab: 'Caranguejo', badger: 'Ratel', elephant: 'Elefante', hamster: 'Hamster', frog: 'Sapo', owl: 'Coruja', bat: 'Morcego', octopus: 'Polvo', shark: 'Tubarão', duck: 'Pato', rabbit: 'Coelho', squirrel: 'Esquilo', penguin: 'Pinguim', kangaroo: 'Canguru', lion: 'Leão' },
   foes: {
     popup: 'Pop-up', toast: 'Aviso', note: 'Alerta', timer: 'Timer', cookie: 'Cookie', tab: 'Nova aba', video: 'Vídeo', captcha: 'Captcha', update: 'Atualização', wheel: 'Roleta',
     sub: 'Assinatura', chat: 'Balão de chat', spam: 'Spam', pay: 'Paywall', login: 'Login', survey: 'Pesquisa', share: 'Compartilhar', crumbs: 'Migalhas', player: 'Player flutuante', full: 'Anúncio em tela cheia',

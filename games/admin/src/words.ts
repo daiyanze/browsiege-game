@@ -10,7 +10,7 @@ const EXAMPLES = { kinds: ['9s', '6h 6c', 'Qh Qs Qc 4d', '10h 10d 10c 7s 7h'], r
 
 const zh = {
   ...TABLE_WORDS.zh,
-  title: '管理员', lead: '一个人抢到管理员权限，另外两个人联手把他拉下来。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
+  title: '斗地主', lead: '一个人抢到管理员权限，另外两个人联手把他拉下来。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   card: (r: string, s: number) => `${['红桃', '方片', '黑桃', '梅花'][s]} ${r}`, jokers: ['灰色王', '彩色王'],
   start: '发牌', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则', quit: '回到首页', close: '知道了',
   pad: '{lstick} 选牌，{yes} 拿起或放下，{west} 提示，{north} 出牌，{no} 不要，{menu} 暂停',
@@ -40,7 +40,7 @@ const zh = {
 export type Words = typeof zh;
 const en: Words = {
   ...TABLE_WORDS.en,
-  title: 'Run as Admin', lead: 'One player takes the admin rights. The other two team up to bring them down.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
+  title: 'Fight the Landlord', lead: 'One player takes the admin rights. The other two team up to bring them down.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   card: (r, s) => `${r} of ${['hearts', 'diamonds', 'spades', 'clubs'][s]}`, jokers: ['Grey joker', 'Colour joker'],
   start: 'Deal', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', rules: 'Rules', quit: 'Front page', close: 'Got it',
   pad: '{lstick} chooses a card, {yes} picks it up or puts it back, {west} hint, {north} play, {no} pass, {menu} pause',
@@ -69,7 +69,7 @@ const en: Words = {
 };
 const fr: Words = {
   ...TABLE_WORDS.fr,
-  title: 'Run as Admin', lead: 'Un joueur prend les droits d’admin. Les deux autres s’allient pour le faire tomber.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
+  title: 'Dou Dizhu', lead: 'Un joueur prend les droits d’admin. Les deux autres s’allient pour le faire tomber.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   card: (r, s) => `${r} de ${['cœur', 'carreau', 'pique', 'trèfle'][s]}`, jokers: ['Joker gris', 'Joker en couleur'],
   start: 'Distribuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rules: 'Règles', quit: 'Accueil', close: 'Compris',
   pad: '{lstick} choisit une carte, {yes} la prend ou la repose, {west} aide, {north} jouer, {no} passer, {menu} pause',
@@ -98,7 +98,7 @@ const fr: Words = {
 };
 const de: Words = {
   ...TABLE_WORDS.de,
-  title: 'Run as Admin', lead: 'Einer holt sich die Admin-Rechte. Die beiden anderen tun sich zusammen und stürzen ihn.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
+  title: 'Dou Dizhu', lead: 'Einer holt sich die Admin-Rechte. Die beiden anderen tun sich zusammen und stürzen ihn.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   card: (r, s) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][s]} ${r}`, jokers: ['Grauer Joker', 'Bunter Joker'],
   start: 'Geben', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
   pad: '{lstick} wählt eine Karte, {yes} nimmt sie auf oder legt sie zurück, {west} Tipp, {north} legen, {no} passen, {menu} Pause',
@@ -127,7 +127,7 @@ const de: Words = {
 };
 const pt: Words = {
   ...TABLE_WORDS.pt,
-  title: 'Run as Admin', lead: 'Um jogador pega os direitos de admin. Os outros dois se unem para derrubá-lo.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
+  title: 'Dou Dizhu', lead: 'Um jogador pega os direitos de admin. Os outros dois se unem para derrubá-lo.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   card: (r, s) => `${r} de ${['copas', 'ouros', 'espadas', 'paus'][s]}`, jokers: ['Curinga cinza', 'Curinga colorido'],
   start: 'Dar as cartas', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rules: 'Regras', quit: 'Início', close: 'Entendi',
   pad: '{lstick} escolhe uma carta, {yes} pega ou devolve, {west} dica, {north} jogar, {no} passar, {menu} pausa',

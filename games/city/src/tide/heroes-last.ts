@@ -52,9 +52,9 @@ export class LastActs {
   /** Owl: whom it has found, and for how long. */
   private mark: Foe | null = null;
   private markT = 0;
-  /** Spider. */
+  /** Otter. */
   webs: Web[] = [];
-  /** Snake: its body, the bytes it has eaten in this wave, and the way it came. */
+  /** Lemur: its tail, the bytes it has eaten in this wave, and the way it came. */
   tail: { x: number; y: number }[] = [];
   private eaten = 0;
   private way: { x: number; y: number }[] = [];
@@ -146,9 +146,9 @@ export class LastActs {
         return this.search(dt);
       case 'peacock':
         return this.fan();
-      case 'spider':
+      case 'otter':
         return this.weave(dt);
-      case 'snake':
+      case 'lemur':
         return this.slither();
       case 'duck':
         return this.lure(dt);
@@ -345,7 +345,7 @@ export class LastActs {
     m.g.audio.play('shot');
   }
 
-  // ---- spider ------------------------------------------------------------------------------------
+  // ---- otter ------------------------------------------------------------------------------------
 
   private weave(dt: number): void {
     const m = this.m;
@@ -387,7 +387,7 @@ export class LastActs {
     return ends;
   }
 
-  // ---- snake -----------------------------------------------------------------------------------------
+  // ---- lemur -----------------------------------------------------------------------------------------
 
   private slither(): void {
     const m = this.m;
@@ -549,27 +549,35 @@ export class LastActs {
     for (const w of this.webs) {
       c.globalAlpha = Math.min(1, w.t * 6, (WEB.secs - w.t) * 2);
       const r = this.range(WEB.r);
-      const spokes = Array.from({ length: 8 }, (_, i) => [Math.cos(i * 0.785 + 0.3) * r, Math.sin(i * 0.785 + 0.3) * r * 0.8]);
+      // A fishing net: a rope round the edge, meshes inside of it, and floats on the rope.
       const trace = () => {
         c.beginPath();
         for (const [x, y] of w.ends) {
           c.moveTo(w.x, w.y);
           c.lineTo(x, y);
         }
-        for (const [x, y] of spokes) {
-          c.moveTo(w.x, w.y);
-          c.lineTo(w.x + x, w.y + y);
+        for (let k = -3; k <= 3; k++) {
+          const at = (k / 4) * r, half = Math.sqrt(r * r - at * at);
+          for (const s of [-1, 1]) {
+            c.moveTo(w.x + (at - half) * 0.707, w.y + s * (at + half) * 0.566);
+            c.lineTo(w.x + (at + half) * 0.707, w.y + s * (at - half) * 0.566);
+          }
         }
-        for (const k of [0.35, 0.68, 1]) {
-          spokes.forEach(([x, y], i) => (i ? c.lineTo(w.x + x * k, w.y + y * k) : c.moveTo(w.x + x * k, w.y + y * k)));
-          c.lineTo(w.x + spokes[0][0] * k, w.y + spokes[0][1] * k);
-        }
+        c.moveTo(w.x + r, w.y);
+        c.ellipse(w.x, w.y, r, r * 0.8, 0, 0, 6.283);
       };
-      for (const [width, color] of [[4.5, '#51447a'], [2, '#ffffff']] as const) {
+      for (const [width, color] of [[4.5, '#20586b'], [2, '#d9f6f2']] as const) {
         c.strokeStyle = color;
         c.lineWidth = width;
         trace();
         c.stroke();
+      }
+      for (let i = 0; i < 8; i++) {
+        const x = Math.round(w.x + Math.cos(i * 0.785 + 0.3) * r), y = Math.round(w.y + Math.sin(i * 0.785 + 0.3) * r * 0.8);
+        c.fillStyle = INK;
+        c.fillRect(x - 6, y - 5, 12, 10);
+        c.fillStyle = '#ff9a3d';
+        c.fillRect(x - 4, y - 3, 8, 6);
       }
       c.globalAlpha = 1;
     }

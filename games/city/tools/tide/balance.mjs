@@ -7,11 +7,11 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from '../../../../tools/auto/browser.mjs';
 import { chance } from '../../../../tools/auto/chance.mjs';
-import { from, purse, tell } from '../../../../tools/auto/tell.mjs';
+import { from, kitOf, purse, tell } from '../../../../tools/auto/tell.mjs';
 
 const [n = 12, where = 'desk', player = 'keen', only] = process.argv.slice(2);
-const res = await build({ stdin: { contents: "export { HEROES } from './games/city/src/tide/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { HEROES } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+const res = await build({ stdin: { contents: "export { HEROES } from './games/city/src/tide/data';export { boosts } from './games/city/src/tide/boosts';export { GOODS } from './shared/content/kit'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { HEROES, boosts, GOODS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const all = Array.isArray(HEROES) ? HEROES.map((h) => h.id ?? h) : Object.keys(HEROES);
 const phone = where === 'phone', LAST = 30;
 const code = readFileSync('games/city/tools/tide/player.js', 'utf8');
@@ -29,7 +29,7 @@ for (let i = from; i < from + +n; i++) {
   await page.evaluate(() => { const g = window.__browsiege; if (g.dialogState) g.close(); g.loop.stop(); g.audio.muted = true; if (!g.layer) g.startTide(); });
   // Steps of five, so that a short lot meets animals from all over the list.
   const hero = only || all[(i * 5) % all.length];
-  const r = await page.evaluate(`${code};playTide(${JSON.stringify({ player, weapon: (i % 3) + 1, hero, most: 600 })})`);
+  const r = await page.evaluate(`${code};playTide(${JSON.stringify({ player, weapon: (i % 3) + 1, hero, most: 600, kit: kitOf(boosts, GOODS) })})`);
   const coins = await page.evaluate(() => window.__browsiege.coinsMade);
   await page.close();
   pay.add(r.won ? 'won' : 'lost', coins, r.secs);

@@ -118,7 +118,7 @@ if (part('rules')) {
     gorilla: () => { const left = trick('gorilla', -150, 0.6); const right = trick('gorilla', 150, 0.6); return left.b.pct > 0 && right.b.pct > 0 && left.b.x < 750; },
     frog: () => { const d = trick('frog', 300, 1.6); return d.events.filter((e) => e.e === 'hit').length >= 2 && d.a.act.do === 'free'; },
     pig: () => { const d = trick('pig', 250, 1.6); return d.b.pct > 0 && d.a.coins > 0 && !d.sim.s.things.length; },
-    snail: () => { const d = trick('snail', 330, 1.4); return d.sim.s.things.some((t) => t.kind === 'puddle') && d.b.slow > 0 && d.b.pct > 0; },
+    armadillo: () => { const d = trick('armadillo', 330, 1.4); return d.sim.s.things.some((t) => t.kind === 'puddle') && d.b.slow > 0 && d.b.pct > 0; },
     lion: () => { const d = trick('lion', 300, 0.45); return d.b.pin > 0 && d.b.pct > 0; },
   };
   for (const hero of HEROES) check(`${hero}'s own trick`, hits[hero]());

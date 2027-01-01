@@ -10,12 +10,12 @@ import { INK, thrown } from './arms';
 import { artOf } from './hero-looks';
 import type { Add, HeroAct } from './heroes';
 import type { Foe, Tide } from './tide';
-import { ANTLER, BALL, DISC, HORSE, LETTER, MAIL, RAIN, RIDER, SILK, SPIT, WIND, bubble, cloud, crop, humps, iceOn, keycap, lampOn, line, mound, patchOn, pigeon, pointer, splash, wheel, zed } from './heroes-new-art';
+import { ANTLER, BALL, DISC, HORSE, LETTER, MAIL, RAIN, RIDER, SHARD, SPIT, WIND, bubble, cloud, crop, humps, iceOn, keycap, lampOn, line, mound, patchOn, pigeon, pointer, splash, wheel, zed } from './heroes-new-art';
 
 /** Whom the platypus can be for a wave: everyone whose trick needs no body of its own. */
 const BORROWED: HeroId[] = [
-  'croc', 'fox', 'kangaroo', 'goat', 'puffer', 'penguin', 'snail', 'beaver', 'capybara', 'hamster', 'sloth', 'rooster', 'elephant', 'shark', 'gorilla', 'turtle', 'frog', 'peacock', 'spider', 'duck', 'llama', 'lion',
-  'cat', 'dog', 'sheep', 'horse', 'wolf', 'tiger', 'monkey', 'mouse', 'giraffe', 'zebra', 'hippo', 'polar', 'pangolin', 'mole', 'anteater', 'moose', 'walrus', 'woodpecker', 'pigeon', 'seal', 'whale', 'angler', 'scorpion', 'mantis',
+  'croc', 'fox', 'kangaroo', 'goat', 'puffer', 'penguin', 'armadillo', 'beaver', 'capybara', 'hamster', 'sloth', 'rooster', 'elephant', 'shark', 'gorilla', 'turtle', 'frog', 'peacock', 'otter', 'duck', 'llama', 'lion',
+  'cat', 'dog', 'sheep', 'horse', 'wolf', 'tiger', 'monkey', 'mouse', 'giraffe', 'zebra', 'hippo', 'polar', 'pangolin', 'mole', 'anteater', 'moose', 'walrus', 'woodpecker', 'pigeon', 'seal', 'whale', 'angler', 'skunk', 'redpanda',
 ];
 
 type Paint = (c: CanvasRenderingContext2D, k: number) => void;
@@ -38,7 +38,7 @@ export class NewActs {
   private high: { t: number; secs: number; draw: Paint }[] = [];
   /** Pieces of ice about to hit. */
   private booms: { x: number; y: number }[] = [];
-  /** Cat, mantis, whale: what comes down soon. */
+  /** Cat, red panda, whale: what comes down soon. */
   private keys: (Spot & { ch: number })[] = [];
   private crops: Spot[] = [];
   private jets: Spot[] = [];
@@ -63,7 +63,7 @@ export class NewActs {
   /** Camel. */
   private hump = 0;
   private dryT = 9;
-  /** Polar bear and scorpion: who is frozen until when, and who is poisoned. */
+  /** Polar bear and skunk: who is frozen until when, and who is poisoned. */
   private frozen = new Map<number, number>();
   private sick = new Map<number, Sick>();
   /** Koala: 0 to 1. */
@@ -73,7 +73,7 @@ export class NewActs {
   private digT = 0;
   /** Anteater. */
   private bugs = 0;
-  /** Butterfly: 0 caterpillar, 1 pupa, 2 with wings. */
+  /** Dragon: 0 egg, 1 hatchling, 2 with wings. */
   private form = 0;
   /** Pelican: bullets in the bag, and since when. */
   private bag = 0;
@@ -149,10 +149,10 @@ export class NewActs {
         c.globalAlpha = 1;
       });
     }
-    if (m.hero === 'butterfly') {
+    if (m.hero === 'dragon') {
       const before = this.form;
-      this.form = m.wave < FORMS.pupa ? 0 : m.wave < FORMS.wings ? 1 : 2;
-      m.g.dress(artOf((['grub', 'pupa', 'butterfly'] as const)[this.form]));
+      this.form = m.wave < FORMS.hatchling ? 0 : m.wave < FORMS.wings ? 1 : 2;
+      m.g.dress(artOf((['egg', 'hatchling', 'dragon'] as const)[this.form]));
       if (this.form !== before && m.wave) {
         m.g.puff(p.x, p.y - HAND_Z, 'ring', 120, '#28c3a2', 0.5);
         m.g.burst(p.x, p.y - HAND_Z, 24, '#7450d6', 240, 5);
@@ -174,13 +174,13 @@ export class NewActs {
   }
 
   get winged(): boolean {
-    return this.m.hero === 'butterfly' && this.form === 2 && this.m.phase !== 'pick';
+    return this.m.hero === 'dragon' && this.form === 2 && this.m.phase !== 'pick';
   }
 
   /** On top of the player's speed. */
   get rush(): number {
     if (this.digT > 0) return DIG.speed;
-    return this.m.hero === 'butterfly' && this.form === 1 ? -FORMS.slow * 0.6 : 0;
+    return this.m.hero === 'dragon' && this.form === 1 ? -FORMS.slow * 0.6 : 0;
   }
 
   get haste(): number {
@@ -210,7 +210,7 @@ export class NewActs {
   soak(dmg: number): number {
     const m = this.m;
     this.dryT = 0;
-    if (m.hero === 'butterfly' && this.form === 1) return Math.max(1, Math.round(dmg * (1 - FORMS.soft)));
+    if (m.hero === 'dragon' && this.form === 1) return Math.max(1, Math.round(dmg * (1 - FORMS.soft)));
     if (m.role !== 'camel') return dmg;
     const wet = Math.min(this.hump, dmg);
     this.hump -= wet;
@@ -389,7 +389,7 @@ export class NewActs {
       case 'moose': return this.branch(dt);
       case 'walrus': return this.crack();
       case 'unicorn': return this.invest();
-      case 'butterfly': return this.grow();
+      case 'dragon': return this.grow();
       case 'pelican': return this.sort(dt);
       case 'parrot': return this.squawk();
       case 'woodpecker': return this.peck();
@@ -399,8 +399,8 @@ export class NewActs {
       case 'jellyfish': return this.chain();
       case 'whale': return this.upload(dt);
       case 'angler': return this.lure(dt);
-      case 'scorpion': return this.sting(dt);
-      case 'mantis': return this.cut(dt);
+      case 'skunk': return this.sting(dt);
+      case 'redpanda': return this.cut(dt);
       case 'axolotl': return this.regrow(dt);
     }
   }
@@ -1064,13 +1064,13 @@ export class NewActs {
     this.spit(FUNDING.cd, FUNDING.range, FUNDING.speed, FUNDING.dmg, thrown(RAIN, 26, 10), true);
   }
 
-  // ---- butterfly ------------------------------------------------------------------------------------------------
+  // ---- dragon ------------------------------------------------------------------------------------------------
 
   private grow(): void {
     const m = this.m;
     const p = m.g.player;
     if (this.form === 0) {
-      this.spit(FORMS.grubCd, FORMS.range, FORMS.speed, FORMS.silk, thrown(SILK, 12, 8), false, true);
+      this.spit(FORMS.eggCd, FORMS.range, FORMS.speed, FORMS.shard, thrown(SHARD, 12, 8), false, true);
       return;
     }
     if (this.form === 1) {
@@ -1343,7 +1343,7 @@ export class NewActs {
     m.hit(f, this.melee(LAMP.bite), 70);
   }
 
-  // ---- scorpion ------------------------------------------------------------------------------------------------
+  // ---- skunk ------------------------------------------------------------------------------------------------
 
   private sting(dt: number): void {
     const m = this.m;
@@ -1356,7 +1356,7 @@ export class NewActs {
       this.show(0.2, (c, k) => {
         const l = Math.sin(k * Math.PI);
         const [x, y] = [p.x + (at.x - p.x) * l, p.y - 60 + (at.y - HAND_Z - p.y + 60) * l];
-        line(c, [[p.x, p.y - 66], [(p.x + x) / 2, Math.min(p.y - 66, y) - 24], [x, y]], 9, '#d4452f');
+        line(c, [[p.x, p.y - 66], [(p.x + x) / 2, Math.min(p.y - 66, y) - 24], [x, y]], 12, '#3d3558');
         c.fillStyle = INK;
         c.fillRect(x - 8, y - 8, 16, 16);
         c.fillStyle = '#8dff5a';
@@ -1390,7 +1390,7 @@ export class NewActs {
     this.sick.set(f.id, { t: VENOM.secs, next: 0.5, pass: VENOM.pass });
   }
 
-  // ---- mantis ------------------------------------------------------------------------------------------------
+  // ---- red panda ------------------------------------------------------------------------------------------------
 
   private cut(dt: number): void {
     const m = this.m;

@@ -1,10 +1,10 @@
-# 最大化（四人扑克）
+# 大老二
 
-外文名 Maximize。四个人各拿 13 张，2 最大，用同样张数的更大的牌压过别人，最先出完就赢。你对三个电脑，三档难度，五种语言。只记分，不下注。游戏里不写“大老二”和 Big Two。官网用 `<html data-hall>` 写“返回列表”去的地址。规则和出处见方案文档：https://claude.ai/artifact/LddmVydxSZFyRyQsZmAkZd 。
+四个人各拿 13 张，2 最大，用同样张数的更大的牌压过别人，最先出完就赢。你对三个电脑，三档难度，五种语言。只记分，不下注。游戏里不写“大老二”和 Big Two。官网用 `<html data-hall>` 写“返回列表”去的地址。规则和出处见方案文档：https://claude.ai/artifact/LddmVydxSZFyRyQsZmAkZd 。
 
 - `bun build.mjs --maximize` 只生成 `dist/maximize/`（`index.html` 和 `maximize.js`），直接打开就能玩。
 - `src/rules.ts` 是规则，`bots.ts` 是电脑，`words.ts` 是五种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏，`sound.ts` 是声音。
-- 牌桌、座位、手牌操作和页面样式都是共用的（`shared/content/` 的 `table.ts`、`hands.ts`、`seats.ts`、`hand.ts`、`cards.css`），改它们“谁是队友”也会变，两款的测试都要跑。这一款自己的样式在 `page.html` 的第二个 `<style>`。
+- 牌桌、座位、手牌操作和页面样式都是共用的（`shared/content/` 的 `table.ts`、`hands.ts`、`seats.ts`、`hand.ts`、`cards.css`），改它们“红十”也会变，两款的测试都要跑。这一款自己的样式在 `page.html` 的第二个 `<style>`。
 
 ## 规则
 

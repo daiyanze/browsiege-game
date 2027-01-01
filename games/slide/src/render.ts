@@ -4,6 +4,7 @@ import { FONT, fillWindow } from '../../../shared/engine';
 import { DOT, HAZE, INK, ROAD, SHEET, barArt, bossArt, canvas, cardArt, filmArt, findArt, foeArt, folk, gateArt, gunPic, letterArt, roadArt, shotArt, tier, wallArt, type Figure } from './art';
 import { AHEAD, ARMS, BAR, BOSS, CARD, FILM, FINDS, FOES, GATE, GUNS, HALF, HEROES, OWN, WALL, type FindId, type FoeKind, type GunId, type Hero } from './data';
 import type { Shot, Sim } from './sim';
+import { wentOff } from '../../../shared/content/kit-words';
 import { T, heroName } from './words';
 
 interface Bit { x: number; y: number; up: number; vx: number; vy: number; vu: number; t: number; size: number; color: string }
@@ -178,6 +179,7 @@ export class View {
       else if (e.e === 'level') { this.say(e.x, e.y, 2.5, `${heroName(e.hero)} · ${T.level(e.lv)}`, tier(e.lv), 1.25); this.burst(e.x, e.y, 0.8, [tier(e.lv), '#ffffff'], 20, 1.2); this.rings.push({ x: e.x, y: e.y, r: 2.4, t: 0, color: tier(e.lv) }); }
       else if (e.e === 'dodge') this.say(me.x, me.y, 2.3, T.dodged, '#8fd0ff');
       else if (e.e === 'saved') { this.say(me.x, me.y, 2.6, T.saved, '#5dff8f', 1.4); this.rings.push({ x: me.x, y: me.y, r: 5, t: 0, color: '#5dff8f' }); }
+      else if (e.e === 'used' && e.what !== 'reroll') { this.say(me.x, me.y, 2.6, wentOff(e.what, document.documentElement.lang), '#5dff8f', 1.4); this.rings.push({ x: me.x, y: me.y, r: 3, t: 0, color: '#5dff8f' }); }
       else if (e.e === 'fell') { this.say(e.x, e.y, 2.2, T.fell(heroName(e.hero)), '#ff9a9a', 1.3); this.shake = 0.9; }
       else if (e.e === 'full') this.say(me.x, me.y, 2.3, T.full, '#5dff8f');
       else if (e.e === 'block') this.say(me.x, me.y, 2.3, T.blocked, '#8fd0ff');
