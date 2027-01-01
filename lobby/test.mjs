@@ -1384,7 +1384,7 @@ if (part('games')) {
     } else {
       if (id === 'patience') { await until((d) => d.querySelector('#games button')?.getClientRects().length); await $((d) => d.querySelector('#games button').click()); }
       // With too few coins for a seat, a card game offers its practice table instead.
-      const start = ['slide', 'pinball', 'pairs'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice'; // Its levels are only chosen.
+      const start = ['slide', 'pinball', 'pairs', 'cache'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice'; // Its levels are only chosen.
       await until((d, s) => d.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await $((d, s) => d.querySelector(s).click(), start);
