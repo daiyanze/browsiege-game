@@ -24,6 +24,7 @@ import { FANS, type Fan } from './gb';
 import { LOTS, type Lot } from './sc';
 import { MENU, lines } from './guide';
 import { Game, HOUSE, RULES_OF, kindsOf, sight, type Act, type Meld, type News, type Rule, type State, type Win } from './rules';
+import { music } from './music';
 import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table } from './online';
@@ -411,7 +412,7 @@ function command(dt: number): void {
   else if (pad.pressed(pad.yes)) { if (c >= 0) press(c); else if (here?.closest('#acts')) here.click(); }
   else if (pad.pressed(pad.no)) { if (picked.size) { picked.clear(); changed(); } else now.find((x) => x.id === 'back' || x.id === 'pass')?.act(); }
 }
-const loop = new Loop((dt) => { command(dt); tick(dt); });
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; $('resume').hidden = !saved; }

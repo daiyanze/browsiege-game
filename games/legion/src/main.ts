@@ -17,6 +17,7 @@ import {
 } from './data';
 import { View, type Look, type Place } from './draw';
 import { Sim, ramOf, roomOf, sellFor, waveOf, worthOf, type Ev, type No, type Order, type Pet } from './sim';
+import { newMusic } from './music';
 import { newSound, type Sound } from './sound';
 import { T } from './words';
 import { Party, type Deal, type Live } from '../../../shared/online';
@@ -33,6 +34,7 @@ const flag = (el: HTMLElement, name: string, on: boolean) => { if (el.classList.
 const make = (tag: string, words = '', cls = ''): HTMLElement => { const e = document.createElement(tag); if (words) e.textContent = words; if (cls) e.className = cls; return e; };
 
 const sound = newSound();
+const music = newMusic(sound);
 const board$ = $<HTMLCanvasElement>('board'), map$ = $<HTMLCanvasElement>('map');
 /** Where the player sits: the second lane of the blue team, or the only one. */
 let ME = 1;
@@ -562,7 +564,7 @@ function tick(dt: number): void {
   if (loop.due(run)) view.draw(sim, run ? dt : 0, between, look());
   if (shell.now === 'play') { hud(); view.map(map$, sim, place, ME); }
 }
-const loop = new Loop((dt) => { command(dt); tick(dt); }, HZ);
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); }, HZ);
 
 // ---- the page --------------------------------------------------------------------------------------------------
 /** Upright phone, phone on its side, or a big screen. */

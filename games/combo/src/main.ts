@@ -6,7 +6,7 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:combo';
 import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
-import { Fit, Loop, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
+import { Fit, Loop, Notice, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -17,6 +17,7 @@ import { Demos } from './demo';
 import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
 import { mapOf } from './maps';
+import { newMusic } from './music';
 import { newSound } from './sound';
 import { T } from './words';
 import { Party, type Deal, type Live } from '../../../shared/online';
@@ -29,6 +30,7 @@ import { hyp } from '../../../shared/content/hyp';
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage');
 const sound = newSound();
+const music = newMusic(sound);
 let art: Renderer;
 let demos: Demos;
 let sim: Sim;
@@ -136,17 +138,12 @@ const text = (el: HTMLElement, s: string) => { if (el.textContent !== s) el.text
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', words = '') => { const el = document.createElement(tag); el.className = cls; el.textContent = words; return el; };
 /** What the other people are called. */
 let names = new Map<number, string>();
-let bannerFor = 0;
-let bannerRank = 0;
+const notice = new Notice<{ big: string; small: string; tone: string }>((n) => {
+  if (n) { text($('big'), n.big); text($('small'), n.small); }
+  $('banner').className = n ? `on ${n.tone}` : '';
+});
 /** A less important line does not wipe out a more important one. */
-function banner(big: string, small = '', tone = '', secs = 2.6, rank = 1): void {
-  if (bannerFor > 0 && rank < bannerRank) return;
-  bannerRank = rank;
-  text($('big'), big);
-  text($('small'), small);
-  $('banner').className = `on ${tone}`;
-  bannerFor = secs;
-}
+function banner(big: string, small = '', tone = '', secs = 2.6, rank = 1): void { notice.say({ big, small, tone }, secs, rank); }
 const nameOf = (id: number) => names.get(id) ?? T.heroes[sim.s.people[id].hero]!;
 
 function hear(events: GameEvent[]): void {
@@ -167,7 +164,7 @@ function hear(events: GameEvent[]): void {
     switch (e.t) {
       case 'wave': banner(T.foesCome, T.stage(e.n + 1, sim.s.run), 'bad'); break;
       case 'fell': banner(T.bossFell(T.bosses[lastBoss].name), T.restSub, 'good', 2.6, 6); break;
-      case 'stage': { const [name, hint] = T.levels[mapOf(e.n) % 100]; if (!live) keepText(SAVED, sim.save()); pages.push(() => banner(`${T.levelN(e.n + 1)}${T.colon}${name}`, hint, 'good', 3.4, 2)); break; }
+      case 'stage': { const [name, hint] = T.levels[mapOf(e.n) % 100]; if (!live) keepText(SAVED, sim.save()); notice.after({ big: `${T.levelN(e.n + 1)}${T.colon}${name}`, small: hint, tone: 'good' }, 3.4, 2); break; }
       case 'rest': banner(T.rest, T.restSub, 'good', 1.8); break;
       case 'boss': { lastBoss = e.kind; const { name, sub } = T.bosses[lastBoss]; banner(name, sub, 'bad', 3.2, 3); break; }
       case 'move': banner(...T.moves[e.what], 'bad', 2, 4); break;
@@ -191,8 +188,6 @@ function hear(events: GameEvent[]): void {
 }
 let lastCast = 0;
 let lastBoss = 0;
-/** What to say once the line before it has gone. */
-let pages: (() => void)[] = [];
 
 const drawn: Record<string, string> = {};
 /** Runs fn only when what it shows has changed. */
@@ -348,12 +343,12 @@ function begin(): void {
   letGo();
   buildTeam();
   told = sim.s.people[me].skills.length > 0;
-  endIn = bannerFor = 0;
+  endIn = 0;
   loop.reset();
   shell.show('play');
   fit();
   art.look(sim.s.people[me]);
-  pages = [];
+  notice.clear();
   const [name, hint] = T.levels[sim.s.level % 100];
   banner(`${T.levelN(sim.s.stage + 1)}${T.colon}${name}`, sim.s.stage ? hint : `${T.prepBig}${T.comma}${T.prepSub}`, '', 5);
 }
@@ -426,11 +421,11 @@ function tickFrame(dt: number): void {
     const over = sim.s.phase === 'won' || sim.s.phase === 'lost';
     if ((shell.now === 'play' || live) && over && (endIn -= dt) <= 0) finish();
     if (shell.now === 'title' && over) { sim = title(); art.reset(); }
-    if (bannerFor > 0 && (bannerFor -= dt) <= 0) { $('banner').className = ''; pages.shift()?.(); }
+    notice.step(dt);
   }
   if (loop.due(!still)) art.draw(sim, still ? 0 : dt, between, shell.now === 'title' ? { x: 550, y: 380 } : null);
 }
-const loop = new Loop((dt) => { io.look(dt); demos.tick(dt); tickFrame(dt); }, HZ);
+const loop = new Loop((dt) => { music.page('game'); io.look(dt); demos.tick(dt); tickFrame(dt); }, HZ);
 function fit(): void {
   const on = document.body.classList.contains('playing');
   // Panels above and below do not cover the page.

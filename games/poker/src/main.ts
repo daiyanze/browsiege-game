@@ -19,6 +19,7 @@ import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { SKILLS, STYLES, better, blind, decide, type StyleId } from './bots';
 import { RANKS, draws, made, rank, suit, type Card } from './hand';
 import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './rules';
+import { music } from './music';
 import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Player, type Sight, type Table as Round } from './online';
@@ -393,7 +394,7 @@ function command(dt: number): void {
 }
 /** So many small steps up or down. They grow with the amount. */
 function nudge(n: number): void { if ($<HTMLInputElement>('range').disabled) return; const unit = game!.s.big / 2; size(to + n * unit * Math.max(1, Math.round(to / unit / 20))); }
-const loop = new Loop((dt) => { command(dt); tick(dt); });
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 
 // ---- pages -----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void {

@@ -19,6 +19,7 @@ import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { scored } from '../../../shared/content/scores';
 import { SKILLS, decide, hints } from './bots';
 import { FIVES, Game, HOUSE, RANKS, SUITS, fits, moves, pressed, rank, read, suit, view, winners, type Act, type Card, type Said, type State } from './rules';
+import { music } from './music';
 import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table } from './online';
@@ -312,7 +313,7 @@ function command(dt: number): void {
   if (hand.steer(nudges.read(dt), pad.pressed(pad.yes))) return;
   if (pad.pressed(pad.no)) pass();
 }
-const loop = new Loop((dt) => { command(dt); tick(dt); });
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; }

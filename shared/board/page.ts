@@ -6,6 +6,7 @@ import { keyNames } from '../content/guide';
 import { guideButtons, shellGuide } from '../content/inputs';
 import { EFFORTS, Pay } from '../content/pay';
 import { scored } from '../content/scores';
+import { gameMusic, type Song } from '../content/music';
 import { SETTING_WORDS, gameSettings } from '../content/settings';
 import { HERO_WORDS } from '../content/words';
 import { Choice, Loop, Rng, Shell, Synth, keep, kept, type Hiss, type Note } from '../engine';
@@ -41,6 +42,8 @@ export interface BoardPage<P extends Position> {
   full?: boolean;
   /** The hand of an animal: pieces are carried by whoever moves them, if the player has switched that on. It hides a part of the board, so it is off at first. */
   hand?: (h: HeroId) => Hand;
+  /** What is heard during a match, see shared/content/music.ts. */
+  song: Song;
   /** Other sounds than the usual ones, by their name. */
   sounds?: Partial<Record<Heard, Note | Hiss | (Note | Hiss)[]>>;
 }
@@ -101,6 +104,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   let word = '', wordFor = 0, rest = 0, endIn = 0, plan: Act | null = null, helped = -1;
   let choices: { text: string; code?: number; act(): void }[] = [];
 
+  const music = gameMusic({ game: o.song }, sound, 0.4);
   const settings = gameSettings(game.id, [sound], () => { sound.wake(); sound.play('lay'); });
   const party = Party.here<HeroId, Opts>({ game: o.online, begin: joined, back: () => { leave(); shell.show('title'); }, lang: () => lang });
   const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'), rules: $('rules') }, {
@@ -348,6 +352,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
 
   // ---- the clock ----
   function tick(dt: number): void {
+    music.page('game');
     shell.read(dt);
     if (shell.playing) steer(dt);
     controls.flush();

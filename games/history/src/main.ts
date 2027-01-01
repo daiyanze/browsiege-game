@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:history';
 import '../../../shared/content/saving';
-import { Loop, Thumbs, keep, kept, onPress } from '../../../shared/engine';
+import { Loop, Notice, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -19,6 +19,7 @@ import { online, type Opts } from './online';
 import { ARM, BUILDS, BUILD_LIST, GEAR, GEAR_LIST, HZ, TOP, upgrade, type BuildKind, type GearKind, type Mode } from './data';
 import { Stage } from './render';
 import { Sim, idle, type Input, type Said } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { RULES } from './mods';
@@ -44,7 +45,7 @@ function take(what: BuildKind | GearKind | null): boolean {
 }
 let tip = 0;
 let tipIn = 0;
-let newsIn = 0;
+const notice = new Notice((text) => { $('news').textContent = text; });
 /** The button that chose a building must be let go before it puts it down. */
 let fresh = false;
 let mouse = false;
@@ -230,9 +231,9 @@ function together({ who, opts }: Deal<null, Opts>): void {
 function land(): void {
   stage.reset(sim); loop.reset();
   pay.begin(EFFORTS[sim.set.level]); drops.clear();
-  endIn = 0; tip = 0; tipIn = 1.5; newsIn = 0;
+  endIn = 0; tip = 0; tipIn = 1.5;
   point = null;
-  $('news').textContent = ''; $('tip').hidden = true;
+  notice.clear(); $('tip').hidden = true;
   shell.show('play');
 }
 const press = (box: HTMLElement, n: number) => [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
@@ -261,7 +262,7 @@ function finish(): void {
 }
 
 // ---- what happened, for the ears and in words ------------------------------------------------------------
-function news(text: string, secs = 2.4): void { $('news').textContent = text; newsIn = secs; }
+function news(text: string, secs = 2.4): void { notice.say(text, secs); }
 function tell(): void {
   for (const e of sim.events) {
     // What only concerns the one it happened to.
@@ -311,7 +312,7 @@ function hud(dt: number): void {
   put('l-hit', sim.plan ? T.put : ''); put('l-eat', sim.plan ? '✕' : '');
   put('p-what', sim.plan ? T.things[sim.plan][0] : '');
   if (me.down > 0) news(T.say.down(Math.ceil(me.down)), 0.3);
-  if ((newsIn -= dt) <= 0) $('news').textContent = '';
+  notice.step(dt);
   if (sim.plan) $('tip').hidden = true;
   if ((tipIn -= dt) <= 0) {
     const more = tip < T.tips.length && !(tip === 2 && sim.set.mode === 'endless');
@@ -323,6 +324,7 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
+  music.page('game');
   const shopping = shell.now === 'shop';
   io.look(dt);
   if (shopping && shell.now === 'shop' && pad.active && pad.pressed('north')) return shell.show('play');
