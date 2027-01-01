@@ -3,7 +3,7 @@ import { ModKind, num, type ModOf } from '../../../shared/engine/mods';
 import { change, like } from '../../../shared/mods/like';
 import { amount, hooks } from '../../../shared/mods/rules';
 import type { Ruling } from '../../../shared/mods/ruled';
-import { CAN, DRIVE, HERO_OF, HZ, STEAL, tune } from './data';
+import { CAN, DIVE, HERO_OF, HZ, MOVE, STEAL, tune } from './data';
 import type { Ev, Sim } from './sim';
 
 export const KIND = new ModKind({
@@ -15,13 +15,13 @@ export const KIND = new ModKind({
     pace: num(2, 12), gravity: num(4, 20), layup: num(1, 6),
     /** What each animal is good at, from 0 to 10, and what each position may do. */
     animals: like(HERO_OF, (k, v) => (typeof v === 'number' ? num(0, 10, true) : undefined)), positions: like(CAN),
-    drive: like(DRIVE), steal: like(STEAL),
+    moves: like(MOVE), steal: like(STEAL), dive: like(DIVE),
     on: hooks('start', 'second', 'shot', 'score', 'steal', 'block', 'rebound'),
   },
 });
 export function apply(m: ModOf<typeof KIND>): void {
   tune(m);
-  for (const [table, part] of [[HERO_OF, m.animals], [CAN, m.positions], [DRIVE, m.drive], [STEAL, m.steal]] as const) change(table, part);
+  for (const [table, part] of [[HERO_OF, m.animals], [CAN, m.positions], [MOVE, m.moves], [STEAL, m.steal], [DIVE, m.dive]] as const) change(table, part);
 }
 
 type Side = 'mine' | 'theirs';

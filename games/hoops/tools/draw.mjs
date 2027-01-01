@@ -1,42 +1,37 @@
-// The basketball players: the heroes with empty hands, nine frames each, under games/hoops/assets.
-//   bun games/hoops/tools/draw.mjs [folder for a contact sheet]
-// The arms, the paws and the ball are not in the frames. The game draws those, so that one body does for every move.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
-import { E, G, K, MIR, P, R, RED, S, W as WHITE, bob, eye, eyes, feet, foot, fuzz, size, sway, teeth } from '../../../shared/tools/heroes/lib.mjs';
-import { colorsOf, pixelate, svgOf } from '../../../shared/tools/heroes/pixels.mjs';
-import { HEROES } from '../../../shared/tools/heroes/shapes.mjs';
-
-// The honey badger's own frames are drawn with the hammer in its paws, so here it is without.
-const badger = (() => {
-  const c = '#34323f', d = '#1f1d27', w = '#fffaf2', g = '#d9d4e6', a = '#ffb01f';
-  const tail = (p, x) => G(`rotate(${sway(p, 7)},${x},500)`, fuzz(x, 470, 42, 60, 10, 16, w));
-  const cape = 'M84,250 Q78,92 250,84 Q422,92 416,250 L396,224 L376,262 L352,206 L322,232 L290,192 L250,224 L210,192 L178,232 L148,206 L124,262 L104,224Z';
-  return {
-    front: (p) => size(0.86, tail(p, 128) + feet(d, p) + bob(p, fuzz(250, 460, 90, 84, 14, 10, c) + P('M168,404 Q250,380 332,404 L316,440 L290,418 L250,446 L210,418 L184,440Z', w) + MIR(E(116, 190, 36, 38, d) + E(118, 194, 17, 18, '#ff8f8a')) + fuzz(250, 230, 160, 132, 26, 26, w) + P('M96,262 Q110,190 250,196 Q390,190 404,262 Q412,374 250,382 Q88,374 96,262Z', c) + eyes(178, 322, 268, 45, { skin: c, iris: a }) + E(250, 312, 26, 19, d) + R(200, 336, 100, 34, 14, RED) + teeth(206, 294, 336, 26, 4))),
-    side: (p) => size(0.86, tail(p, 118) + foot(214, d, p.step === 2) + foot(292, d, p.step === 1) + bob(p, fuzz(238, 460, 90, 84, 14, 10, c) + P('M148,420 Q160,380 250,384 L236,430 L206,410 L190,446Z', w) + fuzz(236, 230, 150, 130, 24, 26, w) + P('M206,262 Q220,190 330,204 Q400,220 424,290 Q444,350 340,374 Q210,380 206,262Z', c) + E(196, 206, 34, 36, d) + E(200, 210, 16, 17, '#ff8f8a') + eye(324, 262, 44, 1, { skin: c, iris: a, dx: 8, slant: -0.4 }) + E(424, 288, 24, 19, d) + P('M308,336 L416,326 Q412,366 360,370 Q316,366 308,336Z', RED) + teeth(320, 406, 332, 24, 3))),
-    back: (p) => size(0.86, feet(d, p, null) + bob(p, fuzz(250, 460, 90, 84, 14, 10, c) + P('M172,392 H328 L304,520 L282,500 L250,540 L218,500 L196,520Z', w) + MIR(E(112, 190, 36, 38, d)) + fuzz(250, 236, 162, 140, 26, 26, w) + S('M196,190 v44 M250,170 v60 M304,190 v44', g, 13)) + tail(p, 250)),
-  };
-})();
-
-const PLAYERS = ['rabbit', 'fox', 'frog', 'penguin', 'badger', 'kangaroo', 'croc', 'pig', 'elephant', 'gorilla'];
-const VIEWS = { down: 'front', right: 'side', up: 'back' };
-const all = { ...HEROES, badger };
-const jobs = PLAYERS.flatMap((id) => Object.entries(VIEWS).flatMap(([dir, view]) => [0, 1, 2].map((step) => {
-  const svg = svgOf(all[id][view]({ step, bare: true }));
-  return { id, name: `${dir}-${step}`, svg, colors: colorsOf(svg), marks: [] };
-})));
-const browser = await chromium.launch();
-const page = await browser.newPage();
-const urls = await pixelate(page, jobs);
-jobs.forEach((j, i) => {
-  mkdirSync(`games/hoops/assets/${j.id}`, { recursive: true });
-  writeFileSync(`games/hoops/assets/${j.id}/${j.name}.png`, Buffer.from(urls[i].split(',')[1], 'base64'));
-});
-if (process.argv[2]) {
-  await page.setViewportSize({ width: 9 * 120, height: PLAYERS.length * 142 });
-  await page.setContent(`<body style="margin:0;background:#dfe3ea;font-size:0">${urls.map((u) => `<img src="${u}" width="116" height="136" style="image-rendering:pixelated;margin:2px">`).join('')}`);
-  await page.screenshot({ path: `${process.argv[2]}/hoops.png` });
-}
+// A picture of all animals of the basketball game, or of all that one of them can do: bun games/hoops/tools/draw.mjs <file.png> [animal]
+import { chromium } from 'playwright-core';
+import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
+const [to = '/tmp/hoops.png', who = ''] = process.argv.slice(2);
+const code = await build({ stdin: { contents: `
+import { Solid, W, H } from './games/hoops/src/solid'; import { cut, paint, aim } from './games/hoops/src/body'; import { HEROES, TRICKS } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
+globalThis.sheet = async (src, who) => {
+  const i = new Image(); i.src = src; await i.decode();
+  const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+  const heads = cut(g.getImageData(0, 0, c.width, c.height)), s = new Solid(), Q = Math.PI / 4;
+  const sim = new Sim(1, lineup('badger', new Rng(1))), base = sim.s.players[0];
+  const small = document.createElement('canvas'); small.width = W; small.height = H; const q = small.getContext('2d');
+  const shots = [];
+  const put = (h, turn, act, more = {}, held = false, team = 0) => { const p = { ...base, id: 0, hero: h, role: ({ rabbit: 'PG' })[h] ?? base.role, ...more, act: { ...base.act, ...act } }; Object.assign(sim.s, { phase: 'live', side: 0 }); sim.s.ball.held = held ? 0 : -1; const o = aim(p, sim.s, 20, more.gait ?? 0.9); paint(s, h, heads.get(h), team, HEROES.indexOf(h) + 1, o, turn + o.turn, o.has ? 0.4 : null); q.putImageData(new ImageData(s.px.slice(), W, H), 0, 0); shots.push(createImageBitmap(small)); };
+  if (!who) for (const h of HEROES) { const n = HEROES.indexOf(h); put(h, Q * 0.6, { do: 'free' }, {}, false, n % 2); put(h, Q * 2, { do: 'free' }, { vx: 5, face: 0, dribble: 1, gait: 1.2 }, true, n % 2); put(h, Q * 3.4, { do: 'shot', t: 20, go: 23, long: 46 }, { z: 0.5 }, true, n % 2); }
+  else {
+    const all = [['stand', {}], ['run', {}, { vx: 5, face: 0 }], ['stance', {}, { pose: 'stance' }], ['hands', {}, { pose: 'hands' }], ['screen', {}, { pose: 'screen' }], ['box', {}, { pose: 'box' }], ['dribble', {}, { dribble: 1 }, 1], ['post', {}, { pose: 'post', dribble: 1 }, 1],
+      ...['cross', 'behind', 'spin', 'back', 'hesi', 'dash'].flatMap((how) => [6, 12, 18].map((t) => [how, { do: 'drive', how, t, long: 24 }, { dribble: 1 }, 1])), ...TRICKS.flatMap((how) => [4, 10, 16, 22, 28, 36].map((t) => [how, { do: 'drive', how, t, long: 42 }, { dribble: 1 }, 1])),
+      ['aim', { do: 'aim' }, {}, 1], ['fake', { do: 'fake', t: 10, long: 20 }, {}, 1], ...['jump', 'side', 'fade', 'hook', 'float'].flatMap((kind) => [10, 22].map((t) => [kind, { do: 'shot', kind, t, go: 23, long: 46 }, { z: 0.5 }, 1])), ['layup', { do: 'rush', kind: 'layup', t: 27, pre: 8, go: 31 }, { z: 0.6 }, 1], ['switch', { do: 'rush', kind: 'switch', t: 30, x2: 13, pre: 8, go: 32 }, { z: 0.6 }, 1],
+      ...[0, 1, 2, 3, 4].flatMap((style) => [6, 26, 38, 54].map((t) => ['dunk', { do: 'rush', kind: 'dunk', style, t, pre: 13, go: 46, long: 70 }, { z: t < 13 ? 0 : 1 }, t < 46])),
+      ['leap', { do: 'leap', t: 10 }, { z: 0.6 }], ...[12, 20, 24, 30].map((t) => ['block', { do: 'leap', style: 1, t, x2: 21 }, { z: 1 }]), ['throw', { do: 'throw', t: 2 }], ['steal', { do: 'steal', t: 7 }], ['fall', { do: 'fall', t: 20, long: 52 }], ['dive', { do: 'dive', t: 14, long: 44 }], ['dive', { do: 'dive', t: 14, long: 44 }, {}, 1], ['slow', {}, { slow: 20 }]];
+    for (const [, act, more, held] of all) for (const v of [0.7, 2]) put(who, Q * v, { do: 'free', ...act }, more, !!held);
+  }
+  const pics = await Promise.all(shots), across = who ? 14 : 18, out = document.body.appendChild(document.createElement('canvas')), k = 2; out.width = across * 92 * k; out.height = Math.ceil(pics.length / across) * 142 * k; out.style.cssText = 'display:block'; document.body.style.margin = 0;
+  const o = out.getContext('2d'); o.imageSmoothingEnabled = false; o.fillStyle = '#d8c9a8'; o.fillRect(0, 0, out.width, out.height);
+  pics.forEach((p, n) => o.drawImage(p, 18 * (who ? 0.6 : 1), 0, 92, 142, (n % across) * 92 * k, Math.floor(n / across) * 142 * k, 92 * k, 142 * k));
+  return [out.width, out.height];
+};`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'iife', write: false });
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }), page = await browser.newPage();
+page.on('pageerror', (e) => console.log(e.message));
+await page.setContent('<body></body>');
+await page.addScriptTag({ content: code.outputFiles[0].text });
+const [w, h] = await page.evaluate(([src, who]) => sheet(src, who), [`data:image/png;base64,${readFileSync('shared/assets/heads.png').toString('base64')}`, who]);
+await page.setViewportSize({ width: w, height: h });
+await page.screenshot({ path: to });
 await browser.close();
-console.log(jobs.length, 'frames');

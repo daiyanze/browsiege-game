@@ -213,7 +213,7 @@ dist/           全部构建结果，一款一个文件夹
 | 结束任务 | [`games/fighter/`](games/fighter/README.md) | 三人组队对打 |
 | 进网 | [`games/football/`](games/football/README.md) | 11 对 11 足球 |
 | 清除历史记录 | [`games/history/`](games/history/README.md) | 恐龙岛生存 |
-| 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 半场 3 对 3 |
+| 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 2 对 2 到 4 对 4，半场、全场和杯赛 |
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
 | 取消点赞 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
 | 分屏 | [`games/xiangqi/`](games/xiangqi/README.md) | 中国象棋，对电脑、两人同屏或联机 |

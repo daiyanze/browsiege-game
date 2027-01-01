@@ -160,7 +160,8 @@ export const GAMES = [
     id: 'hoops', name: '弹窗篮球', coins: 'level 1',
     jobs: (long) => [
       ...[[0.7, 0.1], [0.65, 0.5], [0.6, 0.8]].map(([a, b], i) => ({ key: `level ${i}`, script: 'games/hoops/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, a, b] })),
-      { key: 'even', script: 'games/hoops/tools/balance', n: long ? 400 : 120, lot: 30, args: (n) => [n, 0.6, 0.6] },
+      { key: 'even', script: 'games/hoops/tools/balance', n: long ? 1440 : 360, lot: 60, args: (n) => [n, 0.6, 0.6] },
+      ...[['half', 2], ['half', 4], ['full', 2], ['full', 3], ['full', 4]].map(([ground, size]) => ({ key: `${ground} ${size}`, script: 'games/hoops/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, 0.6, 0.6, '-', ground, size] })),
       { key: 'still', script: 'games/hoops/tools/balance', n: 30, lot: 30, args: (n) => [n, 0.65, 0.5, 'idle'] },
     ],
     judge(r, c, { hero }) {
@@ -170,6 +171,7 @@ export const GAMES = [
       c.levels(DIFF.map((_, i) => [r[`level ${i}`].wins, r[`level ${i}`].games]), [EASY, [0.4, 0.8], HARD]);
       c.rate('站着不动也能赢', r.still.wins, r.still.games, STILL);
       c.rate('水平相同时蓝队赢', e.wins, e.games, [0.4, 0.6]);
+      for (const [ground, name] of [['half', '半场'], ['full', '全场']]) for (const n of [2, 3, 4]) { const x = r[`${ground} ${n}`]; if (x) c.fact(`${name} ${n} 对 ${n}`, `${mins(x.secs, x.games)} 分钟，平均 ${(x.blue / x.games).toFixed(0)} 比 ${(x.red / x.games).toFixed(0)}`); }
       c.bars('每个角色所在队的胜率（水平相同）', shares(e.heroes, hero), [0.35, 0.65]);
     },
   },
