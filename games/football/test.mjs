@@ -140,7 +140,7 @@ if (part('keys')) {
   check('3 sends the team forward', (await S(page, `(f) => f.sim.s.mind[0]`)) === 2 && (await page.waitForFunction(() => document.getElementById('tactic').textContent === '进攻', null, { timeout: 1000 }).then(() => true, () => false)));
   await page.keyboard.press('Escape');
   const t = await S(page, `(f) => f.sim.s.t`); await page.waitForTimeout(200);
-  check('Esc stops the match', (await S(page, `(f) => f.mode`)) === 'pause' && (await S(page, `(f) => f.sim.s.t`)) === t);
+  check('Esc stops the match', (await S(page, `(f) => f.mode`)) === 'paused' && (await S(page, `(f) => f.sim.s.t`)) === t);
   await page.keyboard.press('Escape');
   // A goal is shown again, and any key goes on.
   await S(page, `(f) => { const s = f.sim.s; f.step(200); s.phase = 'play'; s.set = null; s.players[11].off = true; s.last = s.touched = 9; Object.assign(s.ball, { held: -1, x: 95, y: 31, z: 1, vx: 25, vy: 0, vz: 0 }); }`);
@@ -208,7 +208,7 @@ if (part('touch')) for (const [name, size] of [['iPhone 14', { width: 844, heigh
   const clash = boxes.some((a, i) => boxes.some((b, j) => j > i && a.x < b.x + b.width - 6 && b.x < a.x + a.width - 6 && a.y < b.y + b.height - 6 && b.y < a.y + a.height - 6 && !(i < 5 && j < 5 && Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2) > (a.width + b.width) / 2 - 2)));
   check(`${label}nothing lies on top of anything, all of it on the screen`, !clash && boxes.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.width <= size.width && r.y + r.height <= size.height));
   await page.tap('#hold');
-  check(`${label}the pause button pauses, no errors`, (await S(page, `(f) => f.mode`)) === 'pause' && !errors.length, errors.join('; '));
+  check(`${label}the pause button pauses, no errors`, (await S(page, `(f) => f.mode`)) === 'paused' && !errors.length, errors.join('; '));
   await page.screenshot({ path: `dist/out/football-pause-${size.width}.png` });
   await context.close();
 }

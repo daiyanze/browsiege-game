@@ -1,6 +1,7 @@
 // What a game with keys, a gamepad and thumbs needs for its page of controls, without being written anew: it gives the
 // `Keys` and `Pad` it had, but what they listen to is one `Controls`, in which players choose other buttons. The game
 // says what each action is called, and its hints ask `named` what the buttons are called now.
+import { unfolded } from './fit';
 import { Controls, Keys, Shell, type Bound, type Device, type Guide, type GuideRow, type Pad, type PadButton, type Screen } from '../engine';
 import { gameGuide, keyNames, lang } from './guide';
 import { SETTING_WORDS, lobby, type gameSettings } from './settings';
@@ -42,6 +43,8 @@ export interface Around<S extends string> {
   change?: (now: S | Screen, was: S | Screen) => void;
   /** Going back on the title or a screen of the game's own, when nothing lies in front. */
   back?: () => void;
+  /** What Escape does in the middle of a round instead of the pause, such as putting away what is in hand. False when there was nothing. */
+  escape?: () => boolean;
   /** The button for the menu where it does not pause, on a gamepad: it often begins as well. */
   begin?: () => void;
 }
@@ -169,9 +172,11 @@ function plain<K extends string, B extends string>(o: {
   const kept = { save: `${o.id}-keys`, names: keyNames() }, change = (lost: boolean): void => { if (!ready) return; refill(); caps(); o.change?.(lost); };
   if (around) {
     const { pause, ...rest } = acts;
+    // Before the `Shell` hears of it.
+    if (around.escape) addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && shell!.playing && around.escape!()) e.stopImmediatePropagation(); }, true);
     shell = new Shell<string, any>(around.screens, { ...rest, pause: { keys: pause!.keys, pad: pause!.pad } }, {
       ...kept, during: around.during, alone: around.alone, front: () => (ready ? front() : null), change: around.change,
-      back: () => { if (!close()) around.back?.(); }, hints: () => change(false),
+      back: () => { if (!close() && !unfolded()) around.back?.(); }, hints: () => change(false),
     });
     // Until the game has its pictures and words and shows it.
     around.screens.title.hidden = true;
