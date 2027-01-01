@@ -14,7 +14,7 @@ import { Seats } from '../../../shared/content/seats';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { scored } from '../../../shared/content/scores';
-import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { Choice as OneOf, Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { Board } from './board';
 import { SKILLS, hint } from './bots';
 import * as value from './coins';
@@ -45,11 +45,7 @@ const last = kept('mahjong'), page = document.documentElement, LANGS = Object.ke
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 // On the website every language has a page of its own, and <html data-hall> says where the list of games is.
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
-let level = SKILLS[last.level as number] ? (last.level as number) : 1;
-let rule: Rule = RULES_OF.includes(last.rule as Rule) ? (last.rule as Rule) : 'gb';
-let length = HOUSE.lengths.includes(last.length as number) ? (last.length as number) : HOUSE.lengths[0];
 let swaps = last.swaps !== false;
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 const look = lookOf(last.look);
 const tuned = gameSettings('mahjong', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
 layCarpet();
@@ -67,7 +63,7 @@ let rows = false;
 /** The tile that was thrown last, and tiles that have just come into my hand. */
 let thrown: Tile = -1, fresh: Tile[] = [];
 let shouts: { p: number; text: string; loud: boolean; t: number }[] = [];
-const save = () => keep('mahjong', { lang, level, rule, length, swaps, hero, look, saved });
+const save = () => keep('mahjong', { lang, level: level.value, rule: rule.value, length: length.value, swaps, hero: hero.value, look, saved });
 const pay = new Pay();
 /** Friends at this table, when a lobby is around the page, and the game with them. Only the one who gave it out knows all tiles. */
 const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: leave, lang: () => lang });
@@ -75,7 +71,7 @@ let turns: Turns<Table, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;
 /** Remembers where the game stands, and pays for the hands so far. */
-function mark(): void { if (game) pay.made(value.made(game)); if (turns) return; saved = game && game.s.phase !== 'over' ? { s: game.s, who, level } : null; save(); }
+function mark(): void { if (game) pay.made(value.made(game)); if (turns) return; saved = game && game.s.phase !== 'over' ? { s: game.s, who, level: level.value } : null; save(); }
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -343,7 +339,7 @@ function step(): void {
   for (let i = 0; i < 8; i++) {
     const p = game!.turns().find((q) => q !== ME), before = game!.s.told;
     if (p === undefined) return;
-    const g = game!, a = online.bot({ g, who, level }, p);
+    const g = game!, a = online.bot({ g, who, level: level.value }, p);
     if (!g.act(p, a)) throw new Error(`${p} cannot ${JSON.stringify(a)}`);
     if (g.s.told !== before || g.s.phase === 'turn' || g.s.phase === 'void') return happened();
   }
@@ -447,20 +443,20 @@ function together(deal: Deal<HeroId, Opts>): void {
 /** Away from the table. */
 function leave(): void { turns = null; sent = false; party?.done(); game = null; show('title'); }
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
-  if (party) { leave(); sound.wake(); return party.ready(hero, { level, rule, length, swaps }); }
-  const others = CAST.filter((h) => h !== hero);
-  who = [hero];
+  if (party) { leave(); sound.wake(); return party.ready(hero.value, { level: level.value, rule: rule.value, length: length.value, swaps }); }
+  const others = CAST.filter((h) => h !== hero.value);
+  who = [hero.value];
   while (who.length < 4) who.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
-  game = Game.start(seed, rule, length, swaps);
-  pay.begin(EFFORTS[level]);
+  game = Game.start(seed, rule.value, length.value, swaps);
+  pay.begin(EFFORTS[level.value]);
   mark();
   sit(true);
 }
 function resume(): void {
   if (!saved) return;
-  ({ who, level } = saved);
+  who = saved.who; level.value = saved.level;
   game = new Game(saved.s);
-  pay.begin(EFFORTS[level], value.made(game));
+  pay.begin(EFFORTS[level.value], value.made(game));
   sit(false);
 }
 
@@ -506,15 +502,22 @@ function finish(): void {
 }
 
 function button(text: string, run: () => void, cls = ''): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.onclick = run; return b; }
-function choice(id: string, label: string, all: [string, () => void, boolean][]): void { $(id).setAttribute('aria-label', label); $(id).replaceChildren(...all.map(([t, run, on], i) => { const b = button(t, () => { run(); save(); options(); ($(id).children[i] as HTMLElement).focus(); }, 'plain'); b.setAttribute('aria-pressed', String(on)); return b; })); }
+/** Not one of several, but on or off. */
+const turn = button('', () => { swaps = !swaps; save(); options(); }, 'plain');
+$('swaps').append(turn);
 function options(): void {
-  choice('kind', T.rule, RULES_OF.map((r) => [T.kinds[r], () => { rule = r; }, r === rule]));
-  choice('levels', T.level, T.levels.map((t, i) => [t, () => { level = i; }, i === level]));
-  choice('lengths', T.length, HOUSE.lengths.map((n) => [T.hands(n), () => { length = n; }, n === length]));
-  choice('swaps', T.swaps, [[T.swaps, () => { swaps = !swaps; }, swaps]]);
-  $('swaps').hidden = rule !== 'sc';
+  for (const [id, label] of [['kind', T.rule], ['levels', T.level], ['lengths', T.length], ['swaps', T.swaps]]) $(id).setAttribute('aria-label', label);
+  rule.show(); level.show(); length.show();
+  turn.textContent = T.swaps; turn.setAttribute('aria-pressed', String(swaps));
+  $('swaps').hidden = rule.value !== 'sc';
 }
 const SHOW = '3m 5z 7p 1s 6z 5m';
+// ---- what there is to choose
+const rule = new OneOf<Rule>($('kind'), { of: RULES_OF, was: last.rule, draw(v, b) { b.className = 'plain'; return T.kinds[v]; }, change() { save(); options(); } });
+const level = new OneOf($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
+const length = new OneOf($('lengths'), { of: HOUSE.lengths, was: last.length, draw(v, b) { b.className = 'plain'; return T.hands(v); }, change: () => save() });
+const hero = new OneOf<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => pic(h), name: (h) => T.name(h), change: () => save() });
+
 function talk(): void {
   T = WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
@@ -527,7 +530,7 @@ function talk(): void {
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('how').textContent = io.named(T.pad);
   options();
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  hero.show();
   $('list').replaceChildren(...T.tableRules.map((r) => {
     const a = el('article');
     a.append(el('h3', '', r.head), el('p', '', r.text));
@@ -569,7 +572,7 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'mahjong', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['mahjong', 'mahjong-keys', 'mahjong-settings'], set: () => ({ mahjong: { lang, level, rule, length, swaps, hero, look } }) });
+mods({ id: 'mahjong', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['mahjong', 'mahjong-keys', 'mahjong-settings'], set: () => ({ mahjong: { lang, level: level.value, rule: rule.value, length: length.value, swaps, hero: hero.value, look } }) });
 settingButtons(tuned);
 guideButtons({ guide, caps: io.caps }, '#close');
 loop.start();
@@ -577,7 +580,7 @@ loop.start();
 Object.assign(window, { mahjong: { guide,
   scene, board, look, dress, begin, Game, kindsOf, parse, tilesOf, party, get turns() { return turns; }, get game() { return game; }, get mine() { return mine(); }, get picked() { return [...picked]; }, get now() { return now; }, act, suggest,
   set(g: Game, names: HeroId[]) { game = g; who = names; sit(false); wait = 0; }, film: () => loop.stop(), frame: (dt: number) => { command(dt); tick(dt); },
-  options(o: { rule?: Rule; length?: number; swaps?: boolean; level?: number }) { rule = o.rule ?? rule; length = o.length ?? length; swaps = o.swaps ?? swaps; level = o.level ?? level; options(); },
+  options(o: { rule?: Rule; length?: number; swaps?: boolean; level?: number }) { swaps = o.swaps ?? swaps; if (o.rule) rule.value = o.rule; if (o.length) length.value = o.length; if (o.level !== undefined) level.value = o.level; options(); },
 } });
 /** The animals, then what is played, become buttons where the title has no room for them. */
 const folds = fitted('title', { match: 'match', heroes: 'hero' });

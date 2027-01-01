@@ -223,10 +223,10 @@ if (part('page')) {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
     await page.goto(url);
     // The rules: chosen with the mouse and the keyboard, kept, told on the page of rules, and played by.
-    const now = () => page.evaluate(() => [document.querySelector('#ruleset [aria-pressed=true]').dataset.v, document.activeElement.dataset.v ?? '', document.getElementById('about').textContent].join('|'));
+    const now = () => page.evaluate(() => [document.querySelector('#ruleset [aria-pressed=true]').dataset.value, document.activeElement.dataset.value ?? '', document.getElementById('about').textContent].join('|'));
     const first = await now();
-    await page.click('#ruleset [data-v=bounty]'); const second = await now();
-    await page.focus('#ruleset [data-v=even]'); await page.keyboard.press('Enter'); const third = await now();
+    await page.click('#ruleset [data-value=bounty]'); const second = await now();
+    await page.focus('#ruleset [data-value=even]'); await page.keyboard.press('Enter'); const third = await now();
     check('mouse and keys: the rules', first.startsWith('classic|') && second.startsWith('bounty|bounty|') && third.startsWith('even|even|') && new Set([first, second, third].map((x) => x.split('|')[2])).size === 3, [first, second, third].join(' / '));
     await page.reload(); check('and they are kept', (await now()).startsWith('even|'));
     await page.click('#read'); check('the page of rules tells those that are chosen', /less than 5/i.test(await page.textContent('#list'))); await page.click('#close');
@@ -270,8 +270,8 @@ if (part('page')) {
     const tap = async (at) => { await touch('touchStart', at); await touch('touchEnd'); };
     const spot = async (sel) => { const b = await f.locator(sel).boundingBox(); return [b.x + Math.min(b.width / 2, 9), b.y + Math.min(b.height / 2, 11)]; };
     const up = () => f.evaluate(() => [...document.querySelectorAll('#hand .up')].map((e) => +e.dataset.c));
-    await tap(await spot('#ruleset [data-v=bounty]'));
-    check(`${name}: a finger chooses the rules`, await f.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.v === 'bounty'));
+    await tap(await spot('#ruleset [data-value=bounty]'));
+    check(`${name}: a finger chooses the rules`, await f.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.value === 'bounty'));
     await tap(await spot('#start'));
     await f.evaluate(() => { const g = partners.Game.of([[28, 24, 20, 16, 12, 5, 49, 8, 0], [29, 25, 21], [30, 26, 22], [31, 27, 23]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); partners.set(g, ['badger', 'fox', 'owl', 'pig']); });
     await f.waitForFunction(() => partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt'));
@@ -297,7 +297,7 @@ if (part('page')) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(pathToFileURL(file).href);
-    await page.click('#ruleset [data-v=even]'); await page.screenshot({ path: `dist/out/partners-${lang}-title.png` });
+    await page.click('#ruleset [data-value=even]'); await page.screenshot({ path: `dist/out/partners-${lang}-title.png` });
     const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), document.getElementById('lang').hidden, document.body.innerText.includes('undefined')]);
     await page.click('#read');
     const wide = () => page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth));

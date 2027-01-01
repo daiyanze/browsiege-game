@@ -13,7 +13,7 @@ import { Seats } from '../../../shared/content/seats';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { scored } from '../../../shared/content/scores';
-import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { Choice, Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { guideButtons, hands as inputs, settingButtons } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { MENU, lines } from './guide';
@@ -38,9 +38,6 @@ const last = kept('hearts'), page = document.documentElement, LANGS = Object.key
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 // On the website every language has a page of its own, and <html data-hall> says where the list of games is.
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
-let level = SKILLS[last.level as number] ? (last.level as number) : 1;
-let limit = HOUSE.limits.includes(last.limit as number) ? (last.limit as number) : HOUSE.limits[0];
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 const look = lookOf(last.look);
 const tuned = gameSettings('hearts', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
 layCarpet();
@@ -54,7 +51,7 @@ let wait = 0;
 let picked = new Set<Card>();
 /** What the hint or a wrong card has to say, until something changes. */
 let word = '';
-const save = () => keep('hearts', { lang, level, limit, hero, look, saved });
+const save = () => keep('hearts', { lang, level: level.value, limit: limit.value, hero: hero.value, look, saved });
 const pay = new Pay();
 /** Friends at this table, when a lobby is around the page, and the game with them. Only the one who gave it out knows all cards. */
 const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: leave, lang: () => lang });
@@ -62,7 +59,7 @@ let turns: Turns<Table, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;
 /** Remembers where the game stands, and pays for the rounds so far. */
-function mark(): void { if (game) pay.made(value.made(game)); if (turns) return; saved = game && game.s.phase !== 'over' ? { s: game.s, who, level } : null; save(); }
+function mark(): void { if (game) pay.made(value.made(game)); if (turns) return; saved = game && game.s.phase !== 'over' ? { s: game.s, who, level: level.value } : null; save(); }
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -282,7 +279,7 @@ function step(): void {
   const p = s.phase === 'pass' ? [1, 2, 3].find((q) => !s.given[q]) ?? ME : s.ask;
   if (p === ME) { ready(); return; }
   if (turns) return;
-  game!.act(p, decide(view(game!, p), SKILLS[level], seed(p)));
+  game!.act(p, decide(view(game!, p), SKILLS[level.value], seed(p)));
   if (s.phase === 'pass' || s.given[p] && !s.tricks.length && !s.trick.length) passed(); else laid(p);
 }
 /** It is my turn. */
@@ -384,20 +381,20 @@ function together(deal: Deal<HeroId, Opts>): void {
 /** Away from the table. */
 function leave(): void { turns = null; sent = false; party?.done(); game = null; show('title'); }
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
-  if (party) { leave(); sound.wake(); return party.ready(hero, { level, limit }); }
-  const others = CAST.filter((h) => h !== hero);
-  who = [hero];
+  if (party) { leave(); sound.wake(); return party.ready(hero.value, { level: level.value, limit: limit.value }); }
+  const others = CAST.filter((h) => h !== hero.value);
+  who = [hero.value];
   while (who.length < 4) who.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
-  game = Game.start(seed, limit);
-  pay.begin(EFFORTS[level]);
+  game = Game.start(seed, limit.value);
+  pay.begin(EFFORTS[level.value]);
   mark();
   sit(true);
 }
 function resume(): void {
   if (!saved) return;
-  ({ who, level } = saved);
+  who = saved.who; level.value = saved.level;
   game = new Game(saved.s);
-  pay.begin(EFFORTS[level], value.made(game));
+  pay.begin(EFFORTS[level.value], value.made(game));
   sit(false);
 }
 function finish(): void {
@@ -428,11 +425,11 @@ function finish(): void {
   $('done').scrollTop = 0;
 }
 const parse = (t: string) => t.split(' ').map((x) => 'hdsc'.indexOf(x.slice(-1)) * 13 + SIGNS.indexOf(x.slice(0, -1) as (typeof SIGNS)[number]));
-function choice(id: string, label: string, all: [string, () => void, boolean][]): void { $(id).setAttribute('aria-label', label); $(id).replaceChildren(...all.map(([t, act, on]) => { const b = button(t, act, 'plain'); b.setAttribute('aria-pressed', String(on)); return b; })); }
-function options(): void {
-  choice('levels', T.level, T.levels.map((t, i) => [t, () => { level = i; save(); options(); $('levels').querySelectorAll('button')[i].focus(); }, i === level]));
-  choice('limits', T.ends, HOUSE.limits.map((n, i) => [T.until(n), () => { limit = n; save(); options(); $('limits').querySelectorAll('button')[i].focus(); }, n === limit]));
-}
+// ---- what there is to choose
+const level = new Choice($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
+const limit = new Choice($('limits'), { of: HOUSE.limits, was: last.limit, draw(v, b) { b.className = 'plain'; return T.until(v); }, change: () => save() });
+const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => pic(h), name: (h) => T.name(h), change: () => save() });
+
 function talk(): void {
   T = WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
@@ -443,8 +440,9 @@ function talk(): void {
   $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('how').textContent = io.named(T.pad);
-  options();
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  $('levels').setAttribute('aria-label', T.level); $('limits').setAttribute('aria-label', T.ends);
+  level.show(); limit.show();
+  hero.show();
   $('list').replaceChildren(...T.tableRules.map((r) => {
     const a = el('article');
     a.append(el('h3', '', r.head), el('p', '', r.text));
@@ -487,7 +485,7 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'hearts', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['hearts', 'hearts-keys', 'hearts-settings'], set: () => ({ hearts: { lang, level, limit, hero, look } }) });
+mods({ id: 'hearts', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['hearts', 'hearts-keys', 'hearts-settings'], set: () => ({ hearts: { lang, level: level.value, limit: limit.value, hero: hero.value, look } }) });
 settingButtons(tuned);
 guideButtons({ guide, caps: io.caps }, '#close');
 loop.start();
