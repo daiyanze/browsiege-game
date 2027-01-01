@@ -4,7 +4,7 @@ import { callIn, mods, sayLine } from '../../../shared/mods';
 import samples from 'mods:siege';
 import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
-import { Loop, Nudges, keep, kept, onPress } from '../../../shared/engine';
+import { Loop, Notice, Nudges, keep, kept, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -345,10 +345,10 @@ function speed(): void { if (!live) fast = !fast; }
 // ---- words ---------------------------------------------------------------------------------------
 const text = (id: string, s: string) => { const el = $(id); if (el.textContent !== s) el.textContent = s; };
 const hide = (id: string, on: boolean) => { const el = $(id); if (el.hidden !== on) el.hidden = on; };
-let toastFor = 0;
+const notice = new Notice((s) => { if (s) text('toast', s); $('toast').className = s ? 'on' : ''; });
 /** The mod's own rules. */
 const rules = mod && new ModRules(mod, callIn(mod), sayLine, document.documentElement.lang);
-function toast(s: string, secs = 1.8): void { text('toast', s); $('toast').className = 'on'; toastFor = secs; }
+function toast(s: string, secs = 1.8): void { notice.say(s, secs); }
 function hear(events: Ev[]): void {
   for (const e of events) {
     if (shell.now !== 'play' && !live) return;
@@ -527,7 +527,7 @@ function tick(dt: number): void {
       if (sim.s.phase === 'won' || sim.s.phase === 'lost') demo();
     }
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
-    if (toastFor > 0 && (toastFor -= dt) <= 0) $('toast').className = '';
+    notice.step(dt);
   }
   // Whatever is held at the upper or lower edge takes the map along. Passing by, on the way from the shop, does not.
   let edge = 0;

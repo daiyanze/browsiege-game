@@ -7,7 +7,7 @@
 // painting the roof over them, the part of them that overlaps the roof is left out.
 import { Block, Bullet, Car, COLORS, Decal, MTarget, Npc, Pickup, clamp, rectDist } from './types';
 import { Dir, Sprites, dirOf } from './sprites';
-import { Walls, fillWindow } from '../../../shared/engine';
+import { Walls, atEdge, fillWindow } from '../../../shared/engine';
 import type { Flecks } from './bits';
 import { FACADE } from './facade';
 import { World } from './world';
@@ -747,14 +747,10 @@ export class Renderer {
 
   private edgeArrow(vx: number, vy: number, distance: number, color: string): void {
     const m = 46;
-    if (vx > m && vx < this.w - m && vy > m && vy < this.h - m) return;
+    const at = atEdge(vx, vy, { x: m, y: m, w: this.w - m * 2, h: this.h - m * 2 });
+    if (!at) return;
     const c = this.ctx;
-    const cx = this.w / 2;
-    const cy = this.h / 2;
-    const a = Math.atan2(vy - cy, vx - cx);
-    const k = Math.min((cx - m) / Math.abs(Math.cos(a) || 1e-6), (cy - m) / Math.abs(Math.sin(a) || 1e-6));
-    const x = cx + Math.cos(a) * k;
-    const y = cy + Math.sin(a) * k;
+    const { x, y, turn: a } = at;
     c.save();
     c.translate(x, y);
     c.rotate(a);
