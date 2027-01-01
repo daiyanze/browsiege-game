@@ -551,7 +551,7 @@ export class Sim {
     let stop: Build | null = null;
     if (shore(x, y) < 0.985) { o.x = x; o.y = y; } else if (shore(x, o.y) < 0.985) o.x = x; else if (shore(o.x, y) < 0.985) o.y = y;
     if (!flies) for (const n of this.nodes) {
-      if (n.left <= 0 || n.kind === 'bush' || Math.abs(n.x - o.x) > 60) continue;
+      if (n.left <= 0 || n.kind === 'bush' || Math.abs(n.x - o.x) > 60 || Math.abs(n.y - o.y) > 60) continue;
       const d = near(n, o), least = n.r + Math.min(r, 16);
       // A little to the side as well, so that nobody stands before a tree for ever.
       if (d < least && d > 0) { const k = (least - d) / d, ox = o.x - n.x, oy = o.y - n.y; o.x += ox * k - oy * 0.06; o.y += oy * k + ox * 0.06; }
@@ -566,7 +566,7 @@ export class Sim {
         stop = w;
         if (d > 0) { o.x += (ox / d) * (q - d); o.y += (oy / d) * (q - d); } else if (beast) o.y = w.y + half + q;
       }
-      if (beast) for (const b of this.beasts) if (b !== o && b.hp > 0 && Math.abs(b.x - o.x) < 60) { const d = near(b, o), least = (DINOS[b.kind].r + r) * 0.75; if (d < least && d > 0) { o.x += ((o.x - b.x) / d) * (least - d) * 0.3; o.y += ((o.y - b.y) / d) * (least - d) * 0.3; } }
+      if (beast) for (const b of this.beasts) if (b !== o && b.hp > 0 && Math.abs(b.x - o.x) < 60 && Math.abs(b.y - o.y) < 60) { const d = near(b, o), least = (DINOS[b.kind].r + r) * 0.75; if (d < least && d > 0) { o.x += ((o.x - b.x) / d) * (least - d) * 0.3; o.y += ((o.y - b.y) / d) * (least - d) * 0.3; } }
     }
     o.x = Math.max(20, Math.min(W - 20, o.x)); o.y = Math.max(20, Math.min(H - 20, o.y));
     return stop;

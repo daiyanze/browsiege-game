@@ -139,7 +139,7 @@ export function straight(x: number, z: number, x2: number, z2: number): boolean 
   const d = hyp(x2 - x, z2 - z), r = 0.33;
   if (d < 1e-3) return true;
   const ux = (x2 - x) / d, uz = (z2 - z) / d;
-  for (const s of [-r, 0, r]) if (cast(x - uz * s, 0.1, z + ux * s, ux, 0, uz, d) < d - 1e-3) return false;
+  for (let n = -1, s = -r; n < 2; s = ++n * r) if (cast(x - uz * s, 0.1, z + ux * s, ux, 0, uz, d) < d - 1e-3) return false;
   return true;
 }
 

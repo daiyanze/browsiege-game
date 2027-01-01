@@ -369,13 +369,12 @@ export class Sim {
   /** Like free, for feet at this height: low things below them do not count, and in the air neither
    * do holes. Around a hole it is the middle that counts, so one can walk right up to it. */
   clear(x: number, y: number, r: number, up: number, off: boolean, tame = true): boolean {
-    for (const [u, v] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
-      const k = this.cell(x + u, y + v);
-      if (k === WALL || k === GATE || (k === BAR && !tame) || ((k === LOW || k === BAR) && this.level(x + u, y + v) > up + 6)) return false;
+    // All four corners. This is asked thousands of times a second, so without a list of them.
+    for (let n = 0; n < 4; n++) {
+      const px = n & 1 ? x + r : x - r, py = n & 2 ? y + r : y - r, k = this.cell(px, py);
+      if (k === WALL || k === GATE || (k === BAR && !tame) || ((k === LOW || k === BAR) && this.level(px, py) > up + 6)) return false;
     }
-    if (off) return true;
-    for (const [u, v] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) if (this.cell(x + u, y + v) === VOID) return false;
-    return true;
+    return off || (this.cell(x - 4, y - 4) !== VOID && this.cell(x + 4, y - 4) !== VOID && this.cell(x - 4, y + 4) !== VOID && this.cell(x + 4, y + 4) !== VOID);
   }
   /** What the feet stand on: the highest thing below any part of them. */
   private ground(b: Body): number {
@@ -867,7 +866,7 @@ export class Sim {
     const d = hyp(to.x - z.x, to.y - z.y);
     if (d < 24) return true;
     for (let q = 12; q < d; q += 12) {
-      const [x, y] = [z.x + ((to.x - z.x) * q) / d, z.y + ((to.y - z.y) * q) / d];
+      const x = z.x + ((to.x - z.x) * q) / d, y = z.y + ((to.y - z.y) * q) / d;
       if (!stands(this.cell(x, y)) || this.level(x, y) > z.up + 6 + up) return false;
     }
     return true;
