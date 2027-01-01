@@ -214,6 +214,7 @@ dist/           全部构建结果，一款一个文件夹
 | 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 半场 3 对 3 |
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
 | 取消点赞 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
+| 碎片整理 | [`games/mahjong/`](games/mahjong/README.md) | 麻将，国标和四川两种打法 |
 | 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
 | 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
 | 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
@@ -224,6 +225,7 @@ dist/           全部构建结果，一款一个文件夹
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
 | 跳出率 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
+| 关闭重复标签页 | [`games/pairs/`](games/pairs/README.md) | 连连看，60 关，还没放进大厅 |
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
