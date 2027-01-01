@@ -2,7 +2,7 @@
 // does gives the pose it should have, the picture runs after it, so that every move flows into the next, and the
 // limbs find their own way between hip and foot and between shoulder and paw. Lengths are pixels of the picture.
 import { CAST } from '../../../shared/content/cast';
-import { BEAT, HERO_OF, HZ, LURE, MOVE, QUICK, SHOT, TALL, type HeroId, type Role } from './data';
+import { BEAT, HERO_OF, HZ, LURE, MOVE, QUICK, SHOT, TALL, TIP, type HeroId, type Role } from './data';
 import { LEGS } from './legs';
 import { shade, type Card, type Rgb, type Solid, type V3 } from './solid';
 import { SWAP, type Player, type State } from './sim';
@@ -198,6 +198,15 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         if (a.x2 > 0) { const k = ease(hit / 5) * (1 - ease((hit - 12) / 10)); set({ twist: -side * 0.5 * k, bend: 0.1 + 0.4 * k, roll: -side * 0.18 * k, sharp: 52 }); }
         const low2: V3 = [-side * 17, hit > 0 ? -14 : 12, hit > 0 ? -6 : 9];
         if (side > 0) { o.h1 = v; o.h0 = low2; } else { o.h0 = v; o.h1 = low2; }
+        break;
+      }
+      if (a.kind === 'tip') {
+        // Back in with one paw: caught over the head, the body drawn like a bow, and then straight up through the ball, one knee high.
+        const from = a.go - TIP.go, k = ease((a.t - from) / (TIP.go - 3)), hit = ease((a.t - a.go + 3) / 4) * (1 - ease((a.t - a.go - 10) / 8)), cock = k * (1 - ease((a.t - a.go + 3) / 4));
+        const v = mixed(mixed([side * 8, 24, 11], [side * 11, 27, -7], cock), [side * 3, 39, 15], hit), off: V3 = mixed([-side * 9, 25, 9], [-side * 23, 0, 7], k), knee: V3 = [side * 7, 8 + 16 * k, 13 * k], long: V3 = [-side * 7, 3, -6 - 12 * k];
+        set({ bend: 0.04 - 0.3 * cock + 0.24 * hit, twist: side * (-0.4 * cock + 0.4 * hit), roll: -side * 0.1 * k, tip: 6, sharp: 46 });
+        o.ball = [v[0], v[1] + 7, v[2] + 1];
+        if (side > 0) { o.h1 = v; o.h0 = off; o.f1 = knee; o.f0 = long; } else { o.h0 = v; o.h1 = off; o.f0 = knee; o.f1 = long; }
         break;
       }
       // So many times as quick as it was drawn for.

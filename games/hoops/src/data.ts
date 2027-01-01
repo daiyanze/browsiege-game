@@ -168,6 +168,10 @@ export const FINISH: Record<Role, { layup: number; dunk: number }> = { PG: { lay
 export const HANDLE: Record<Role, { rate: number; most: number }> = { PG: { rate: 1, most: 3 }, SG: { rate: 0.94, most: 2 }, SF: { rate: 0.88, most: 2 }, PF: { rate: 0.78, most: 1 }, C: { rate: 0.7, most: 1 } };
 /** Letting go of the button lets go of the ball: how many ticks around the best moment are as good, what the best moment is worth, what each tick besides costs, and how late it still goes. */
 export const TIMING = { exact: 2, gain: 0.04, loss: 0.032, most: 0.45, late: 12 } as const;
+/** The same for one kind of shot: after a change of paws in the air there is more room to let go. */
+export const easeOf = (kind: string): { exact: number; loss: number } => (kind === 'switch' ? { exact: 4, loss: 0.018 } : TIMING);
+/** Ticks from the catch in the air until somebody taps the ball back in, and how fast they rise once more. */
+export const TIP = { go: 10, up: 3 } as const;
 /** Ticks for which a push to the side counts as part of a row of them. */
 export const FLICK = 24;
 /** For how many ticks a tap on the shoot button waits for the ball to come, and when such a shot lets go by itself, after the best moment. */

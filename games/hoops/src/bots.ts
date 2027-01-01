@@ -93,7 +93,7 @@ function withBall(sim: Sim, p: Player): Input {
     const up: Input = { ...idle(), shoot: !p.act.best || p.act.t < p.act.best + m.slip };
     if (p.act.t === 1) m.slip = Math.round((sim.chance() + sim.chance() - 1) * (11 - skill * 8));
     if (p.act.t !== (p.act.pre ? p.act.pre + 5 : 9) || nearest(sim.foes(p), p) > 1.2) return up;
-    if (p.act.kind === 'layup' && sim.chance() < 0.25 + skill * 0.35) return { ...up, move: !p.was.move };
+    if ((p.act.kind === 'layup' && sim.chance() < 0.25 + skill * 0.35) || (p.act.kind === 'dunk' && sim.foes(p).some((f) => f.act.do === 'leap' && apart(f, p) < 1.3) && sim.chance() < 0.1 + skill * 0.3)) return { ...up, move: !p.was.move };
     const alone = sim.mates(p).find((q) => room(sim, q) > 2.6 && !cut(sim, p, q));
     return alone && sim.chance() < skill * 0.4 ? passTo(p, alone) : up;
   }
