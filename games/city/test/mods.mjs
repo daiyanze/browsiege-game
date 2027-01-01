@@ -90,6 +90,11 @@ try {
   await sleep(200);
   let d = await dbg(f);
   check('a computer gets the wide level', d.tide.area.w === 1360 && d.tide.area.h === 820 && !(await f.evaluate(() => window.__browsiege.touch)), JSON.stringify(d.tide.area));
+  // Another key for walking up, which the page around the game keeps.
+  for (const k of ['KeyO', 'KeyE', 'KeyI', 'KeyO']) { await page.keyboard.press(k); await sleep(80); }
+  check('the page keeps another key', await page.evaluate(() => JSON.parse(localStorage.pt_keys || '{}').keys?.up === 'KeyI'), await page.evaluate(() => localStorage.pt_keys));
+  for (const k of ['KeyO', 'ArrowUp', 'KeyE', 'KeyO']) { await page.keyboard.press(k); await sleep(80); }
+  check('and forgets it', await page.evaluate(() => !JSON.parse(localStorage.pt_keys || '{}').keys));
   await page.keyboard.press('KeyE');
   await sleep(80);
   check('the choice shows the keys', /W A S D/.test(await f.evaluate(() => window.__browsiege.layer.ui.screenEl.textContent)));

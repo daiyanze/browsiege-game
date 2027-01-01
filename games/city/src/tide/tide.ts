@@ -32,6 +32,7 @@ import { coins } from '../../../../shared/content/coins';
 import { COIN_WORDS } from '../../../../shared/content/coin-words';
 import { TIDE_COINS, waveCoins } from '../coins';
 import type { Choice, Hand } from '../hand';
+import type { Binds } from '../keys';
 import { Act, Card, Item, TideUi } from './ui';
 import { scored } from '../../../../shared/content/scores';
 
@@ -53,6 +54,9 @@ export interface TideHost {
   bits: Flecks;
   pickups: Pickup[];
   input: Input;
+  readonly binds: Binds;
+  /** Opens the page on which keys are changed. */
+  controls(): void;
   readonly hand: Hand;
   audio: Sfx;
   banner(big: string, sub: string, bad?: boolean): void;
@@ -675,6 +679,7 @@ export class Tide implements ModeLayer {
     const moves: [string[], number][] = [[['ArrowLeft', 'KeyA'], -1], [['ArrowRight', 'KeyD'], 1], [['ArrowUp', 'KeyW'], -wide], [['ArrowDown', 'KeyS'], wide]];
     for (const [codes, by] of moves) for (const code of codes) this.keys[code] = go(at + by);
     ids.forEach((id, i) => (this.keys['hero:' + id] = go(i)));
+    this.keys.KeyO = () => this.g.controls();
     this.keys.KeyE = this.keys.Enter = this.keys.Space = () => {
       this.g.audio.play('ok');
       this.openPick();
@@ -692,7 +697,7 @@ export class Tide implements ModeLayer {
       lead: pad ? say(T.pad.heroLead) : this.g.touch ? T.tide.heroTap : say(T.tide.heroLead),
       heroes: ids.slice(page * size, (page + 1) * size).map((id) => ({ id, pic: portrait(heroArt(id) || this.g.art), name: T.tide.heroes[id].name })),
       hero: { ...text, id: this.hero, cost: say(text.cost, { n: Math.round(HEROES[this.hero].damage * 100) + '%' }) },
-      acts: [...(this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity, quiet: true }]), ...(pages > 1 ? [{ key: 'KeyQ', cap: 'Q', label: say(T.tide.heroPage, { n: page + 1, all: pages }), quiet: true }] : []), { key: 'KeyE', cap: 'E', label: T.tide.heroNext }],
+      acts: [...(this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity, quiet: true }]), ...(pages > 1 ? [{ key: 'KeyQ', cap: 'Q', label: say(T.tide.heroPage, { n: page + 1, all: pages }), quiet: true }] : []), ...(pad || this.g.touch ? [] : [{ key: 'KeyO', cap: 'O', label: T.keys.title, quiet: true }]), { key: 'KeyE', cap: 'E', label: T.tide.heroNext }],
     });
   }
 
@@ -1047,8 +1052,9 @@ export class Tide implements ModeLayer {
       if (over.startsWith('item:')) return this.drawSheet(over.slice(5));
       if (this.keys[over]) return this.keys[over]();
     }
+    if (inp.hit('KeyO')) return this.g.controls();
     for (const code of inp.pressed) {
-      const fn = this.keys[code];
+      const fn = this.keys[code] ?? this.keys[this.g.binds.arrow(code)];
       if (fn) return fn();
     }
   }
@@ -1060,9 +1066,9 @@ export class Tide implements ModeLayer {
     g.time += dt;
     if (this.phase === 'pick' || this.phase === 'shop' || this.phase === 'end') this.screenInput();
     else {
-      // The pause says what the keys do, and O leads there in every game.
-      if (g.input.hit('Escape') || g.input.hit('KeyO') || (g.input.clicked && this.ui.onPause(g.input.mouseX, g.input.mouseY))) return g.pauseTide();
-      if (g.input.hit('KeyM')) g.audio.muted = !g.audio.muted;
+      if (g.input.hit('KeyO')) return g.controls();
+      if (g.input.hit('Escape') || (g.input.clicked && this.ui.onPause(g.input.mouseX, g.input.mouseY))) return g.pauseTide();
+      if (g.binds.hit('mute')) g.audio.muted = !g.audio.muted;
       if (this.phase !== 'fall') this.movePlayer(dt);
       if (this.phase === 'fight') this.fight(dt);
       else if ((this.phaseT -= dt) <= 0) {
@@ -1128,11 +1134,11 @@ export class Tide implements ModeLayer {
   }
 
   private movePlayer(dt: number): void {
-    const inp = this.g.input;
+    const { binds } = this.g;
     const p = this.g.player;
-    const push = this.g.hand.walk() ?? inp.push();
-    const side = push ? push.x : (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
-    const my = push ? push.y : (inp.down('KeyS', 'ArrowDown') ? 1 : 0) - (inp.down('KeyW', 'ArrowUp') ? 1 : 0);
+    const push = this.g.hand.walk() ?? this.g.input.push();
+    const side = push ? push.x : +binds.down('right') - +binds.down('left');
+    const my = push ? push.y : +binds.down('down') - +binds.down('up');
     const mx = this.phase === 'fight' && this.special.fresh.mixed ? -side : side;
     p.moving = mx !== 0 || my !== 0;
     if (p.moving) {

@@ -158,6 +158,13 @@ if (!only || only === 'city') {
   await pad.press('north'); say('the upper button gets into a car', (await now()).car && /^[AY]$/.test(hint), hint);
   await pad.hold('r2', true, 15); a = await now(); await pad.hold('r2', false); say('the trigger is the gas', Math.abs(a.speed ?? 0) > 20, `${a.speed}`);
   await pad.press('north'); say('and out again', !(await now()).car);
+  // Other buttons: the left one swaps weapons.
+  await pad.press('view'); await pad.press('down'); await pad.press('south'); await pad.press('down'); await pad.press('right'); await pad.press('south'); await shot('keys');
+  const wait = await words('.dialog .wait kbd'); await pad.press('west'); const binds = await page.evaluate(() => __browsiege.binds.pad.swap);
+  say('another button for another weapon', wait === '…' && binds === 'west', `${wait} ${binds}`);
+  await pad.press('south'); await pad.press('menu'); say('the menu button keeps it', (await page.evaluate(() => __browsiege.binds.pad.swap)) === 'west' && !(await page.evaluate(() => !!__browsiege.grab)));
+  await pad.press('east'); say('the help names it', (await words('.dialog p')).includes('LB X'), await words('.dialog p')); await pad.press('east');
+  a = await now(); await pad.press('west'); b = await now(); await pad.press('r1'); say('it works, and the old one rests', b.weapon !== a.weapon && (await now()).weapon === b.weapon, `${a.weapon} ${b.weapon}`);
   await pad.press('menu'); await pad.press('down', 'down'); await shot('menu');
   say('the menu marks one line', /英雄|角色/.test(await words('.dialog .over')), await words('.dialog .over'));
   await pad.press('south'); const who = await page.evaluate(() => __browsiege.hero);
