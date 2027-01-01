@@ -15,6 +15,7 @@ import { CAST, HEROES, type HeroId } from './heroes';
 import { Renderer, byteIcon, itemIcon } from './render';
 import { PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
 import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input, type Level } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T } from './words';
 import { Along, counts, packed, taken } from '../../../shared/content/kit';
@@ -693,7 +694,7 @@ function finish(): void {
 
 // ---- the clock ----------------------------------------------------------------------------------
 const drift = { x: 600, y: 6200 };
-const loop = new Loop((dt) => { command(dt); tickFrame(dt); }, HZ);
+const loop = new Loop((dt) => { music.page('game'); command(dt); tickFrame(dt); }, HZ);
 /** After every step, of this device or of the one that runs the round. */
 function happened(): void { art.take(sim, sim.events); hear(sim.events); }
 function tickFrame(dt: number): void {

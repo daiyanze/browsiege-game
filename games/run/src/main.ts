@@ -12,6 +12,7 @@ import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, type HeroId, type Level } from './data';
 import { Stage, figures, load } from './render';
 import { Sim, idle, type Ev, type Input } from './sim';
+import { music } from './music';
 import { heard, sound } from './sound';
 import { T, TIPS_AT, forPad, name } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -248,6 +249,7 @@ function tips(): void {
 }
 
 function turn(dt: number): void {
+  music.page('game');
   io.look(dt);
   if (upright()) return;
   let between = loop.between;

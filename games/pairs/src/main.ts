@@ -17,6 +17,7 @@ import { HARDS, HZ, LEVELS, PAGE, ROW, keeps, type Hard } from './data';
 import { FACES, drawIcon } from './icons';
 import { far, online, type Opts } from './online';
 import { Sim, type Input } from './sim';
+import { music } from './music';
 import { heard, sound } from './sound';
 import { View, type Seen } from './view';
 import { T, lang, name, type Look } from './words';
@@ -284,6 +285,7 @@ function step(): void {
   pay.made(value.made(sim.s));
 }
 function turn(dt: number): void {
+  music.page('game');
   const idle = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
   if (idle && controls.pad.pressed('menu')) (shell.now === 'done' && !$('next').hidden ? next : start)();
