@@ -28,6 +28,10 @@ if (!['page', 'desk', 'phone'].includes(only)) {
     const floors = worlds.map((g) => g.houses.map((h) => h.floors)), high = worlds.map((g) => { let a = 9, b = -9; for (let z = 1; z < H; z += 3) for (let x = 1; x < W; x += 3) { const y = g.ground(x, z); a = Math.min(a, y); b = Math.max(b, y); } return b - a; });
     check('houses have one to five floors, and the land goes up and down', floors.every((f) => Math.max(...f) === FLOORS && Math.min(...f) >= 1 && new Set(f).size >= 4 && f.length > 25) && FLOORS === 5 && high.every((h) => h > 3.5), `${floors.map((f) => f.length).join()} houses, ${high.map((h) => h.toFixed(1)).join()} high`);
     check('no two maps are alike', new Set(worlds.map((g) => JSON.stringify(g.houses.map((h) => [h.x, h.z, h.floors])))).size === worlds.length);
+    // As many cars as a mod may ask for.
+    const own = { ...GARAGE[8] }; for (const k in own) GARAGE[8][k] = 4;
+    const { cars } = new Sim(1, 8, 'short', 0, 1, true).s; Object.assign(GARAGE[8], own);
+    check('every car has its own place at home', cars.length > 50 && cars.every((c, i) => cars.every((o, n) => n === i || Math.hypot(c.x - o.x, c.z - o.z) > 3)), cars.filter((c) => !(Math.abs(c.z) < 200)).length);
     const lost = [];
     worlds.forEach((g, n) => g.flags.forEach((f, i) => { for (const [name, grid] of [['on foot', g.walk], ['by car', g.drive]]) { const w = grid.way(f.x, f.z); grid.work(); if (HOME.some((h) => w.far[Math.floor(h.z + 25) * W + Math.floor(h.x + 9)] === 65535)) lost.push(`${n}: ${i} ${name}`); } }));
     check('every point can be reached from both starts, on foot and by car', !lost.length, lost.join(' '));

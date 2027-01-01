@@ -110,10 +110,12 @@ export function putAt(g: CanvasRenderingContext2D, id: string, x: number, y: num
   put(g, id);
   g.restore();
 }
+/** Above these both are empty, and that much of the screen need not be gone over. */
+const EMPTY = { far: 100, near: 400 };
 /** A strip of the background, 1600 wide and repeated. */
 export function strip(g: CanvasRenderingContext2D, id: 'far' | 'near', from: number, w: number, y: number): void {
-  const m = get(id);
-  for (let x = -(((from % 1600) + 1600) % 1600); x < w; x += 1600) g.drawImage(m.c, x, y, 1601, 900);
+  const m = get(id), { width, height } = m.c, top = Math.floor((EMPTY[id] * height) / 900), from0 = y + (top * 900) / height;
+  for (let x = -(((from % 1600) + 1600) % 1600); x < w; x += 1600) g.drawImage(m.c, 0, top, width, height - top, x, from0, 1601, 900 - (top * 900) / height);
 }
 
 /** A key of the keyboard, drawn once for each letter. */

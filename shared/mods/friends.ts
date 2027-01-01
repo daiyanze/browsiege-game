@@ -30,13 +30,13 @@ export function roomOf(table: Table): ModRoom {
 export interface SeatGiven { me: number; people: Person[] }
 /** From the page to the frame. */
 export type SeatTold = { do: 'seat' } & ({ k: 'heard'; from: number; d: unknown } | { k: 'people'; people: Person[] });
-/** From the frame to the page. It only reaches the frames of the others. */
-export interface SeatSaid { do: 'seat'; d: unknown; to?: number; fast?: boolean }
+/** From the frame to the page. The first only reaches the frames of the others, the second says whose voices are heard, see `Line`. */
+export type SeatSaid = { do: 'seat'; d: unknown; to?: number; fast?: boolean } | { do: 'hush'; team: string }
 
 /** In the frame: the line that `lineHere` finds, and what the page's words for it go to. */
 export function seatIn(given: SeatGiven, say: (m: SeatSaid) => void): (m: SeatTold) => void {
   let { people } = given, ear: Parameters<Line['listen']>[0] = null;
-  window.lobbyTable = { me: given.me, people: () => people, say: (d, to, fast) => say({ do: 'seat', d, to, fast }), listen(e) { ear = e; } };
+  window.lobbyTable = { me: given.me, people: () => people, say: (d, to, fast) => say({ do: 'seat', d, to, fast }), listen(e) { ear = e; }, hush: (team) => say({ do: 'hush', team }) };
   return (m) => { if (m.k === 'people') { ({ people } = m); ear?.changed(); } else ear?.heard(m.from, m.d); };
 }
 
