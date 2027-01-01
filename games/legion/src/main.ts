@@ -23,6 +23,7 @@ import { online, type Input, type Opts, type Round } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const text = (el: string | HTMLElement, s: string) => { const e = typeof el === 'string' ? $(el) : el; if (e.textContent !== s) e.textContent = s; };
@@ -109,7 +110,7 @@ function snap([x, y]: [number, number]): [number, number] {
   if (!sim.inWay(ME, ...at).length) return at;
   let best = at, d = 0.8;
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
-    const [a, b] = [at[0] + i * HALF, at[1] + j * HALF], e = Math.hypot(a + 0.5 - x, b + 0.5 - y);
+    const [a, b] = [at[0] + i * HALF, at[1] + j * HALF], e = hyp(a + 0.5 - x, b + 0.5 - y);
     if (e < d && sim.inYard(a, b) && !sim.inWay(ME, a, b).length) { d = e; best = [a, b]; }
   }
   return best;
@@ -132,7 +133,7 @@ function shift(x: number, y: number): void {
   if (!drag) return;
   if (drag.what === 'ground' && drag.moved) view.pan(drag.x - x, drag.y - y);
   drag.x = x; drag.y = y;
-  if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) > 9) drag.moved = true;
+  if (!drag.moved && hyp(x - drag.sx, y - drag.sy) > 9) drag.moved = true;
 }
 function up(): void {
   const d = drag;

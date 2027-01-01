@@ -3,6 +3,7 @@
 import { CELL, STEP } from './map';
 import { PRICES, SHELVES, isItem, type Goods } from './shop';
 import { CLIMB_TURNED, GUNS, HZ, has, idle, type Body, type Field, type Input, type Person, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 const TAU = Math.PI * 2;
 const turnTo = (a: number, b: number, by: number) => {
@@ -44,7 +45,7 @@ export function think(sim: Sim, p: Person): Input {
     m.wait = 12;
     m.use = false;
     if (!p.leapCd) for (const h of sim.prey()) {
-      const d = Math.hypot(h.x - p.x, h.y - p.y);
+      const d = hyp(h.x - p.x, h.y - p.y);
       if (d > 70 && d < 150 && sim.plain(p, h, sim.hard.dare > 0.3 ? STEP : 0) && sim.rng.next() < sim.hard.dare) m.use = true;
     }
   }
@@ -83,7 +84,7 @@ function decide(sim: Sim, p: Person): void {
   const near: { z: Body; d: number; fear: number }[] = [];
   const fear = 75 + 65 * m.skill;
   for (const z of [...sim.zombies(), ...s.people.filter((q) => q.turn)]) {
-    const d = Math.hypot(z.x - p.x, z.y - p.y);
+    const d = hyp(z.x - p.x, z.y - p.y);
     // One that still has to climb up is less of a worry.
     if (d < 460) near.push({ z, d, fear: p.up > z.up + STEP / 2 ? fear * 0.5 : fear });
   }
@@ -125,7 +126,7 @@ function decide(sim: Sim, p: Person): void {
     }
   }
   if (!stay) m.perch = false;
-  const away = Math.hypot(m.sx - p.x, m.sy - p.y);
+  const away = hyp(m.sx - p.x, m.sy - p.y);
   const danger = near.some((n) => n.d < n.fear);
   if (stay && away < 24 && !danger) {
     m.dx = m.dy = 0;
@@ -150,14 +151,14 @@ function decide(sim: Sim, p: Person): void {
     const dy = n < 0 ? 0 : Math.sin((n / 16) * TAU);
     if (n >= 0 && (!free(p.x + dx * 16, p.y + dy * 16) || !free(p.x + dx * 34, p.y + dy * 34))) continue;
     let v = 0;
-    if (line) v = (away - Math.hypot(m.sx - p.x - dx * 40, m.sy - p.y - dy * 40)) / 40;
+    if (line) v = (away - hyp(m.sx - p.x - dx * 40, m.sy - p.y - dy * 40)) / 40;
     else {
       const [gx, gy] = sim.along(goal, p.x, p.y);
       v = dx * gx + dy * gy + Math.max(-1, Math.min(1, (now - goal.at(p.x + dx * 44, p.y + dy * 44)) / 14)) * 0.3;
     }
     for (const { z, d, fear } of near) {
       if (d > fear) continue;
-      const e = Math.hypot(z.x - p.x - dx * 40, z.y - p.y - dy * 40);
+      const e = hyp(z.x - p.x - dx * 40, z.y - p.y - dy * 40);
       v += ((e - d) / 40) * (1 - d / fear) * (z.ice || z.daze ? 0.6 : 3.2);
     }
     if (n >= 0) v += (dx * m.dx + dy * m.dy) * 0.15;

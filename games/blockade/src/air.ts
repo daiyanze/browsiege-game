@@ -2,6 +2,7 @@
 // squadron only does what it is told, by the player or by a captain of the computer.
 import { AID, ALOFT, DROP, EDGE, GRAVITY, GUARD, HULL, HZ, PLANES, SKILL, SQUAD, THROTTLE, WING, type Plane } from './data';
 import type { Ship, Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Fly {
   /** Which sort takes off, if none is out. */
@@ -82,7 +83,7 @@ export class Air {
     if (o.home) { q.home = true; q.run = 0; }
     if (q.home) {
       // By itself, straight back to the deck.
-      const far = Math.hypot(s.x - q.x, s.z - q.z), rel = Math.atan2(s.x - q.x, -(s.z - q.z)) - q.yaw;
+      const far = hyp(s.x - q.x, s.z - q.z), rel = Math.atan2(s.x - q.x, -(s.z - q.z)) - q.yaw;
       Object.assign(o, { turn: clamp(Math.atan2(Math.sin(rel), Math.cos(rel)) * 2, -1, 1), push: far > 90 ? 1 : -1, strike: false });
       if (far < 22) { this.hangars.get(q.by)!.ready[q.what] += q.planes; q.planes = 0; return; }
     }
@@ -116,7 +117,7 @@ export class Air {
         sim.torps.push({ ...base, id: sim.number(), x: at.x - c * side * 5, z: at.z + s * side * 5, yaw: q.yaw + side * w.wide * (q.loose - 0.25), speed: DROP.speed, left: DROP.range, seen: false, damage: w.damage * (sim.few && !q.team ? AID.damage : 1), flood: w.fire, live: DROP.live });
         continue;
       }
-      const off = sim.bell() * w.wide * q.loose + side * 0.6, long = sim.bell() * w.deep * q.loose, tx = at.x + s * long - c * off, tz = at.z + c * long + s * off, x = q.x - c * side * 4, z = q.z + s * side * 4, d = Math.hypot(tx - x, tz - z), v = q.what === 'rocket' ? 95 : 27, t = d / v;
+      const off = sim.bell() * w.wide * q.loose + side * 0.6, long = sim.bell() * w.deep * q.loose, tx = at.x + s * long - c * off, tz = at.z + c * long + s * off, x = q.x - c * side * 4, z = q.z + s * side * 4, d = hyp(tx - x, tz - z), v = q.what === 'rocket' ? 95 : 27, t = d / v;
       sim.shells.push({ ...base, id: sim.number(), x, y: q.y, z, vx: (tx - x) / t, vy: (0.4 - q.y + 0.5 * GRAVITY * t * t) / t, vz: (tz - z) / t, ammo: 'he', small: false, from: [x, z], t: 0, air: q.what });
     }
     sim.ships[q.by].did[q.what === 'torp' ? 'torps' : 'shots'] += n * w.each;
@@ -139,13 +140,13 @@ export class Air {
     if (sim.tick % 6 === 0) for (const q of this.squads) {
       // Who has been seen is lost a little farther out, or planes along the rim would come and go.
       const far = ALOFT.seen * (q.seen ? 1.12 : 1);
-      q.seen = sim.ships.some((s) => s.alive && s.team !== q.team && Math.hypot(s.x - q.x, s.z - q.z) < far) || this.squads.some((p) => p.team !== q.team && Math.hypot(p.x - q.x, p.z - q.z) < far * 0.5);
+      q.seen = sim.ships.some((s) => s.alive && s.team !== q.team && hyp(s.x - q.x, s.z - q.z) < far) || this.squads.some((p) => p.team !== q.team && hyp(p.x - q.x, p.z - q.z) < far * 0.5);
     }
     if (this.squads.length) for (const s of sim.ships) {
       if (!s.alive) continue;
       const f = HULL[s.kind].flak;
       let near = f.range, foe: Squad | null = null;
-      for (const q of this.squads) if (q.team !== s.team && q.planes > 0) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < near) { near = d; foe = q; } }
+      for (const q of this.squads) if (q.team !== s.team && q.planes > 0) { const d = hyp(q.x - s.x, q.z - s.z); if (d < near) { near = d; foe = q; } }
       if (!foe) continue;
       this.harm(foe, f.hit * dt, s.id);
       // The bursts go off where they will be if they fly on like this. Who turns is not there.
@@ -157,14 +158,14 @@ export class Air {
     for (const b of this.bursts) {
       if (--b.left > 0) continue;
       sim.events.push({ e: 'flak', x: b.x, y: b.y, z: b.z });
-      for (const q of this.squads) if (q.team !== sim.ships[b.by].team && Math.hypot(q.x - b.x, q.z - b.z) < 7) this.harm(q, b.damage, b.by);
+      for (const q of this.squads) if (q.team !== sim.ships[b.by].team && hyp(q.x - b.x, q.z - b.z) < 7) this.harm(q, b.damage, b.by);
     }
     this.bursts = this.bursts.filter((b) => b.left > 0);
     for (const g of this.guards) {
       g.left--;
       const s = sim.ships[g.by];
       if (g.along && s.alive) { g.x = s.x; g.z = s.z; }
-      const q = this.squads.find((p) => p.team !== g.team && p.planes > 0 && Math.hypot(p.x - g.x, p.z - g.z) < GUARD.radius + (p.id === g.after ? 50 : 0));
+      const q = this.squads.find((p) => p.team !== g.team && p.planes > 0 && hyp(p.x - g.x, p.z - g.z) < GUARD.radius + (p.id === g.after ? 50 : 0));
       g.after = q?.id ?? -1;
       if (!q) { g.next = GUARD.every * HZ * 1.6; continue; }
       if (g.next-- > 0) continue;

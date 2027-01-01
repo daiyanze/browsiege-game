@@ -20,6 +20,7 @@ import * as wage from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { LEVELS, online, type Opts, type Pick, sizeFor } from './online';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
@@ -117,14 +118,14 @@ function raw(): Input {
     const now = thumbs.take();
     const i: Input = { ...idle(), ...pressed((b) => now.has(b)) };
     const s = thumbs.pulled;
-    const d = s ? Math.hypot(s.dx, s.dy) : 0;
+    const d = s ? hyp(s.dx, s.dy) : 0;
     // Any way at all, and soon at full speed: nobody wants to walk slowly here.
     if (s && d > 9) { const k = Math.min(1, d / 26) / d; i.x = s.dx * k; i.y = s.dy * k; }
     return i;
   }
   if (pad.active) {
     const [x, y] = [pad.left.x + pad.pull('right') - pad.pull('left'), pad.left.y + pad.pull('down') - pad.pull('up')];
-    const d = Math.max(1, Math.hypot(x, y));
+    const d = Math.max(1, hyp(x, y));
     const i = { x: x / d, y: y / d, ...pressed((b) => pad.down(act(b))) };
     pad.flush();
     return i;

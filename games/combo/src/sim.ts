@@ -9,6 +9,7 @@ import {
   bossAt, comboOf, fierce, swarm, tough, waveOf, type Combo, type FoeKind, type Key,
 } from './data';
 import { TRAP, Ways, clear, levelOf, mapOf, pushOut, trapAt, within, type Rect } from './maps';
+import { hyp } from '../../../shared/content/hyp';
 
 const DT = 1 / HZ;
 const TAU = Math.PI * 2;
@@ -81,7 +82,7 @@ export type GameEvent =
   | { t: 'wave'; n: number } | { t: 'rest' } | { t: 'boss'; kind: number } | { t: 'spin' } | { t: 'slam' } | { t: 'bars' } | { t: 'bang' } | { t: 'dots' } | { t: 'stuck' } | { t: 'fell' } | { t: 'broke' } | { t: 'late' } | { t: 'call' }
   | { t: 'over'; won: boolean };
 
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => hyp(a.x - b.x, a.y - b.y);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Where the gap points now. It slows down before it stops, so that one can see where it will. */
 export const gapAt = (s: Spin): number => s.from + s.turn * (1 - (1 - Math.min(1, s.t / s.of)) ** 2);
@@ -262,7 +263,7 @@ export class Sim {
     }
     if (p.lock > 0) return;
     let { mx, my } = i;
-    const d = Math.hypot(mx, my);
+    const d = hyp(mx, my);
     if (d > 1) { mx /= d; my /= d; }
     if (d > 0.05) {
       const v = SPEED * this.ground(p) * DT;
@@ -376,7 +377,7 @@ export class Sim {
   }
   private shove(f: Foe, x: number, y: number, by: number): void {
     if (f.kind === 'boss') return;
-    const d = Math.hypot(f.x - x, f.y - y) || 1;
+    const d = hyp(f.x - x, f.y - y) || 1;
     f.x = clamp(f.x + ((f.x - x) / d) * by, 0, W);
     f.y = clamp(f.y + ((f.y - y) / d) * by, 0, H);
   }
@@ -714,7 +715,7 @@ export class Sim {
       if ((b.t -= DT) <= 0 || b.x < -20 || b.y < -20 || b.x > W + 20 || b.y > H + 20) return false;
       // Walls are cover. A bullet flies a little above the floor.
       if (s.walls.some((w) => within(w, { x: b.x, y: b.y + 14 }))) return false;
-      const p = this.up().find((o) => Math.hypot(o.x - b.x, o.y - 16 - b.y) < 19);
+      const p = this.up().find((o) => hyp(o.x - b.x, o.y - 16 - b.y) < 19);
       if (p) this.hit(p, b.dmg);
       return !p;
     });
@@ -980,7 +981,7 @@ export class Sim {
     const hp = BOSSES[kind].hp * this.hard;
     s.foes.push({ id: s.next++, kind: 'boss', x: W / 2, y: H / 2 - 60, ox: W / 2, oy: H / 2 - 60, hp, max: hp, r: BOSS.r, freeze: 0, chill: 0, weak: 0, act: 0, walk: 0, face: 1 });
     s.boss = { kind, rush: null, tiles: null, marks: [], rain: 0, rainIn: 0, pull: 0, spiral: 0, turn: 0, next: 3, n: 0, age: 0, spin: null, shield: 0, stuck: 0, stun: 0, was: false, called: 0, lastLock: -1 };
-    for (const p of s.people) { const d = Math.hypot(p.x - W / 2, p.y - (H / 2 - 60)); if (d < 140) p.y = H / 2 + 120; }
+    for (const p of s.people) { const d = hyp(p.x - W / 2, p.y - (H / 2 - 60)); if (d < 140) p.y = H / 2 + 120; }
     this.events.push({ t: 'boss', kind });
   }
 }

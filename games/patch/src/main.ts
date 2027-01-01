@@ -24,6 +24,7 @@ import { sound } from './sound';
 import { BUILD, EXTN, EXTRA, HERO, KEYN, LANGS, RESN, RULES, SKILLN, STAT, T, TOWN, TRAIT, UNIT, lang, say, speak, type Lang } from './words';
 import { TILES, W, apart, tile, xOf, yOf } from './world';
 import { ON } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const page = document.documentElement, KEY = 'patchday';
@@ -575,10 +576,10 @@ function drag(id: number, p: { x: number; y: number }): void {
   const a = fingers.get(id);
   if (!a || !view) return;
   const dx = p.x - a.x, dy = p.y - a.y, was = moved;
-  moved += Math.hypot(dx, dy);
+  moved += hyp(dx, dy);
   fingers.set(id, p);
   if (arena || open$()) return;
-  if (fingers.size > 1) { const [q, r] = [...fingers.values()], d = Math.hypot(q.x - r.x, q.y - r.y); if (pinch) view.zoom(d / pinch, (q.x + r.x) / 2, (q.y + r.y) / 2); pinch = d; moved = 99; } else if (was > 9) { view.cam.x -= dx / view.s; view.cam.y -= dy / view.s; view.hold(); $('tip').hidden = true; }
+  if (fingers.size > 1) { const [q, r] = [...fingers.values()], d = hyp(q.x - r.x, q.y - r.y); if (pinch) view.zoom(d / pinch, (q.x + r.x) / 2, (q.y + r.y) / 2); pinch = d; moved = 99; } else if (was > 9) { view.cam.x -= dx / view.s; view.cam.y -= dy / view.s; view.hold(); $('tip').hidden = true; }
 }
 function lift(id: number, p: { x: number; y: number }, finger: boolean): void {
   if (!fingers.delete(id) || moved > (finger ? 14 : 9)) return;
@@ -596,7 +597,7 @@ addEventListener('pointermove', (e) => {
   use('keys');
   if (fingers.has(-1)) { drag(-1, xy(e)); return; }
   if (e.target !== board || !game || open$()) return;
-  if (arena) { if (!mineNow()) return; const c = arena.pick(e.clientX, e.clientY); if (c < 0) { spot = -1; $('tip').hidden = true; return; } const t = B().at(c); if (t && t.side !== B().now.side && !casting && !B().canShoot(B().now)) { const l = B().spots(B().now, t), far = (q: number) => { const p = arena!.pos(q); return Math.hypot(p.x - e.clientX, p.y - e.clientY); }; from = l.sort((a, b) => far(a) - far(b))[0] ?? -1; } if (c !== spot || from >= 0) { spot = c; tellSpot(); } return; }
+  if (arena) { if (!mineNow()) return; const c = arena.pick(e.clientX, e.clientY); if (c < 0) { spot = -1; $('tip').hidden = true; return; } const t = B().at(c); if (t && t.side !== B().now.side && !casting && !B().canShoot(B().now)) { const l = B().spots(B().now, t), far = (q: number) => { const p = arena!.pos(q); return hyp(p.x - e.clientX, p.y - e.clientY); }; from = l.sort((a, b) => far(a) - far(b))[0] ?? -1; } if (c !== spot || from >= 0) { spot = c; tellSpot(); } return; }
   const t = view!.tileAt(e.clientX, e.clientY);
   if (myTurn() && t !== cursor && t >= 0) { cursor = t; armed = -1; aim(true); }
 });

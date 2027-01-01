@@ -19,6 +19,7 @@ import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Input, type Opts } from './online';
 import { ModRules } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const sound = newSound();
@@ -132,7 +133,7 @@ function shift(x: number, y: number): void {
   if (drag.what === 'tap' && drag.moved) { board.scroll(drag.y - y); looked = true; }
   drag.x = x;
   drag.y = y;
-  if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) > 9) {
+  if (!drag.moved && hyp(x - drag.sx, y - drag.sy) > 9) {
     drag.moved = true;
     if (drag.thing && sim.locked) { deny(T.locked); drag = null; }
   }
