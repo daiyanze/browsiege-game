@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "tiny",
+  "version": "1.0.0",
+  "name": { "zh": "四个就行", "en": "Four will do", "fr": "Quatre suffisent", "de": "Vier genügen", "pt": "Quatro bastam" },
+  "about": { "zh": "棋盘缩到 9 乘 9，连成 4 个就赢", "en": "A board of 9 by 9, and 4 in a row win", "fr": "Un plateau de 9 sur 9, et 4 alignés gagnent", "de": "Ein Brett mit 9 mal 9 Feldern, und 4 in einer Reihe gewinnen", "pt": "Um tabuleiro de 9 por 9, e 4 em linha vencem" },
+  "size": 9,
+  "need": 4
+}
