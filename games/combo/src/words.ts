@@ -37,7 +37,7 @@ const zh = {
   ] as Two[],
   role: { H: '擅长过热：打得疼', F: '擅长卡死：拖住敌人', R: '擅长刷新：救队友', E: '擅长电流：一次打一串', W: '擅长防火墙：扛伤害' } as Record<Key, string>,
   roleMore: '含这个键的技能强两成',
-  heroes: { badger: '蜜獾', penguin: '企鹅', capybara: '水豚', fox: '狐狸', owl: '猫头鹰', panda: '熊猫', bee: '蜜蜂', rooster: '公鸡', turtle: '乌龟', elephant: '大象' } as Partial<Record<HeroId, string>>,
+  heroes: { badger: '蜜獾', penguin: '企鹅', capybara: '水豚', fox: '狐狸', owl: '猫头鹰', panda: '熊猫', squirrel: '松鼠', rooster: '公鸡', turtle: '乌龟', elephant: '大象' } as Partial<Record<HeroId, string>>,
   you: '你',
   skills: {
     HHH: ['系统过热', '大范围爆炸，地面继续烧'],
@@ -161,7 +161,7 @@ const en: Words = {
   ],
   role: { H: 'Best with Overheat: hits hard', F: 'Best with Freeze: holds foes back', R: 'Best with Refresh: saves teammates', E: 'Best with Current: hits many in a row', W: 'Best with Firewall: takes the blows' },
   roleMore: 'Skills with this key are 20% stronger',
-  heroes: { badger: 'Honey badger', penguin: 'Penguin', capybara: 'Capybara', fox: 'Fox', owl: 'Owl', panda: 'Panda', bee: 'Bee', rooster: 'Rooster', turtle: 'Turtle', elephant: 'Elephant' },
+  heroes: { badger: 'Honey badger', penguin: 'Penguin', capybara: 'Capybara', fox: 'Fox', owl: 'Owl', panda: 'Panda', squirrel: 'Squirrel', rooster: 'Rooster', turtle: 'Turtle', elephant: 'Elephant' },
   you: 'You',
   skills: {
     HHH: ['Meltdown', 'A big blast, and the ground keeps burning'],
@@ -303,7 +303,7 @@ const fr: Words = {
   ],
   role: { H: 'À l’aise avec Surchauffe : frappe fort', F: 'À l’aise avec Gel : retient les ennemis', R: 'À l’aise avec Actualiser : sauve les autres', E: 'À l’aise avec Courant : touche en chaîne', W: 'À l’aise avec Pare-feu : encaisse les coups' },
   roleMore: 'Ses compétences avec cette touche sont 20 % plus fortes',
-  heroes: { badger: 'Ratel', penguin: 'Manchot', capybara: 'Capybara', fox: 'Renard', owl: 'Hibou', panda: 'Panda', bee: 'Abeille', rooster: 'Coq', turtle: 'Tortue', elephant: 'Éléphant' },
+  heroes: { badger: 'Ratel', penguin: 'Manchot', capybara: 'Capybara', fox: 'Renard', owl: 'Hibou', panda: 'Panda', squirrel: 'Écureuil', rooster: 'Coq', turtle: 'Tortue', elephant: 'Éléphant' },
   you: 'Vous',
   skills: {
     HHH: ['Surchauffe', 'Une grande explosion, et le sol continue de brûler'],
@@ -445,7 +445,7 @@ const de: Words = {
   ],
   role: { H: 'Stark mit Hitze: haut fest zu', F: 'Stark mit Frost: hält Gegner auf', R: 'Stark mit Neuladen: rettet andere', E: 'Stark mit Strom: trifft viele nacheinander', W: 'Stark mit Firewall: hält viel aus' },
   roleMore: 'Fähigkeiten mit dieser Taste sind 20 % stärker',
-  heroes: { badger: 'Honigdachs', penguin: 'Pinguin', capybara: 'Capybara', fox: 'Fuchs', owl: 'Eule', panda: 'Panda', bee: 'Biene', rooster: 'Hahn', turtle: 'Schildkröte', elephant: 'Elefant' },
+  heroes: { badger: 'Honigdachs', penguin: 'Pinguin', capybara: 'Capybara', fox: 'Fuchs', owl: 'Eule', panda: 'Panda', squirrel: 'Eichhörnchen', rooster: 'Hahn', turtle: 'Schildkröte', elephant: 'Elefant' },
   you: 'Du',
   skills: {
     HHH: ['Hitzschlag', 'Eine große Explosion, und der Boden brennt weiter'],
@@ -587,7 +587,7 @@ const pt: Words = {
   ],
   role: { H: 'Forte com Calor: bate pesado', F: 'Forte com Travar: segura os inimigos', R: 'Forte com Atualizar: salva os outros', E: 'Forte com Corrente: acerta vários em sequência', W: 'Forte com Firewall: aguenta os golpes' },
   roleMore: 'Habilidades com essa tecla ficam 20% mais fortes',
-  heroes: { badger: 'Ratel', penguin: 'Pinguim', capybara: 'Capivara', fox: 'Raposa', owl: 'Coruja', panda: 'Panda', bee: 'Abelha', rooster: 'Galo', turtle: 'Tartaruga', elephant: 'Elefante' },
+  heroes: { badger: 'Ratel', penguin: 'Pinguim', capybara: 'Capivara', fox: 'Raposa', owl: 'Coruja', panda: 'Panda', squirrel: 'Esquilo', rooster: 'Galo', turtle: 'Tartaruga', elephant: 'Elefante' },
   you: 'Você',
   skills: {
     HHH: ['Derreter', 'Uma grande explosão, e o chão continua queimando'],

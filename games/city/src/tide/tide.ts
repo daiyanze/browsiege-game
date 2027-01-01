@@ -34,7 +34,11 @@ import { TIDE_COINS, waveCoins } from '../coins';
 import type { Choice, Hand } from '../hand';
 import type { Binds } from '../keys';
 import { Act, Card, Item, TideUi } from './ui';
+import { Along, PLASTER } from '../../../../shared/content/kit';
+import { wentOff } from '../../../../shared/content/kit-words';
 import { scored } from '../../../../shared/content/scores';
+import { times, use, type Boosts } from '../../../../shared/boosts';
+import { ADDS, boosts } from './boosts';
 import { hyp } from '../../../../shared/content/hyp';
 
 export interface TideHost {
@@ -356,6 +360,9 @@ export class Tide implements ModeLayer {
   private arcs: { a: number; t: number; r: number }[] = [];
   private nextId = 1;
   private rerolled = 0;
+  /** Brought along from the lobby, and what of it is left. */
+  private along: Along | null = null;
+  kit: Boosts = {};
   /** Bytes a foe drops for each one in its data, and the fraction not dropped yet. */
   private worth = 1;
   private owed = 0;
@@ -503,6 +510,10 @@ export class Tide implements ModeLayer {
     this.beginRun(first);
   }
   private beginRun(first: string): void {
+    // Not on somebody else's page, where the lobby's shelves are out of reach, nor in a race or with a mod.
+    this.along = new Along(boosts, { off: !this.g.solo || !!this.g.rally || this.rules.modded });
+    this.kit = { ...this.along.boosts };
+    if (this.kit.health) this.hp = this.maxHp = Math.round(this.maxHp * times(this.kit, 'health'));
     this.mods?.runStart();
     this.arms = [{ id: first, level: 1, cd: 0 }];
     // Two hands more, so one more weapon to begin with.
@@ -607,7 +618,7 @@ export class Tide implements ModeLayer {
     this.phase = 'end';
     const waves = won ? this.rules.waves.length : this.wave;
     // On somebody else's page there is no scoreboard. Whoever goes on after the last wave gets the later one written down.
-    if (this.g.solo) this.noted = scored({ g: 'tide', r: won ? 'won' : 'lost', u: 'wave', n: [won ? waves : waves + 1], h: this.hero }, this.noted);
+    if (this.g.solo) this.noted = scored({ g: 'tide', r: won ? 'won' : 'lost', u: 'wave', n: [won ? waves : waves + 1], h: this.hero, ...(this.along?.any ? { k: true as const } : {}) }, this.noted);
     if (won) this.g.coin(TIDE_COINS.won, this.g.player.x, this.g.player.y - 40);
     const reward = Math.min(MAX_REWARD, Math.floor(this.earned / 10));
     const pay = reward - this.paid;
@@ -754,6 +765,7 @@ export class Tide implements ModeLayer {
   stat(stat: Stat): number {
     let n = 0;
     for (const [id, each] of GIVERS[stat]) n += each * this.count(id as BoostId);
+    n += this.kit[ADDS[stat]] ?? 0;
     if (stat === 'haste') n += this.act.last.haste + this.act.fresh.haste;
     if (stat === 'range') n += this.act.fresh.reach;
     const [low, high, modded] = STAT_RANGE[stat] || [-99, 99, 99];
@@ -848,6 +860,7 @@ export class Tide implements ModeLayer {
     for (const id of this.boostIds) if (id !== 'dockStation' && this.boosts[id] < this.rules.boosts[id].max) tiers[this.rules.boosts[id].tier].push(id);
     const odds = tierOdds(this.wave + 1);
     if (this.count('forYou')) for (const k of [1, 2]) odds[k] *= ITEM.forYou;
+    for (const k of [1, 2]) odds[k] *= times(this.kit, 'rare');
     const out: string[] = [];
     while (out.length < n) {
       const open = odds.map((w, k) => (tiers[k].length ? w : 0));
@@ -888,12 +901,13 @@ export class Tide implements ModeLayer {
       const text = one && id === 'shield' ? T.tide.upgradeShield : one && id === 'webCrawler' ? T.tide.upgradeCrawler : T.tide.upgrade;
       return { key, tag: say(T.tide.levelTag, { n: own.level + 1 }), tone: 'up', level: own.level + 1, pic: this.armPic(id), name: s.name, about: say(text, { from: d(own.level), to: d(own.level + 1) }), price, off };
     });
-    const reroll = rerollPrice(this.wave + 1) + this.rerolled * 2;
+    // Dice make one of them free.
+    const free = this.kit.reroll >= 1, reroll = free ? 0 : rerollPrice(this.wave + 1) + this.rerolled * 2;
     this.keys = {
       KeyR: () => {
         if (this.bytes < reroll) return this.g.audio.play('fail');
         this.bytes -= reroll;
-        this.rerolled++;
+        if (free) { use(this.kit, 'reroll'); this.along!.used('reroll'); } else this.rerolled++;
         this.stock();
         this.g.audio.play('door');
         this.drawShop();
@@ -1635,7 +1649,18 @@ export class Tide implements ModeLayer {
     g.audio.play('punch');
     if (this.count('muteKey')) this.mute();
     this.act.hurt();
-    if (this.hp > 0) return;
+    if (this.hp > 0) {
+      if (this.hp < this.maxHp * PLASTER.below && use(this.kit, 'heal')) {
+        const more = Math.round(this.maxHp * PLASTER.back);
+        this.hp += more;
+        this.along!.used('heal');
+        this.number(p.x, p.y - 72, '+' + more, COLORS.green);
+        g.toast(wentOff('heal', lang), 'gold');
+        g.puff(p.x, p.y - HAND_Z, 'ring', 60, COLORS.green, 0.4);
+        g.audio.play('ok');
+      }
+      return;
+    }
     if (this.count('backupDisk') && !this.revived) {
       this.revived = true;
       this.hp = Math.ceil(this.maxHp * ITEM.backupDisk);

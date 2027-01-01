@@ -59,7 +59,7 @@ export const SKILLS = {
   // Red.
   panda: k(0.38, 0.5, 0.3, 0.62, 0.66), pig: k(0.55, 0.48, 0.42, 0.6, 0.45), lion: k(0.5, 0.45, 0.45, 0.75, 0.68), llama: k(0.45, 0.58, 0.38, 0.65, 0.72), goat: k(0.58, 0.48, 0.4, 0.62, 0.5),
   fox: k(0.6, 0.7, 0.55, 0.48, 0.4), octopus: k(0.45, 0.78, 0.5, 0.5, 0.4), rooster: k(0.6, 0.72, 0.48, 0.45, 0.45),
-  bee: k(0.75, 0.52, 0.52, 0.3, 0.35), hamster: k(0.68, 0.5, 0.7, 0.38, 0.5), rabbit: k(0.8, 0.5, 0.5, 0.3, 0.4),
+  squirrel: k(0.75, 0.52, 0.52, 0.3, 0.35), hamster: k(0.68, 0.5, 0.7, 0.38, 0.5), rabbit: k(0.8, 0.5, 0.5, 0.3, 0.4),
 } satisfies Record<string, Skill>;
 export type AnimalId = keyof typeof SKILLS;
 const IDS = Object.keys(SKILLS) as AnimalId[];

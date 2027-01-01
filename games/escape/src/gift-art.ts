@@ -8,6 +8,14 @@ const TAU = Math.PI * 2;
 const INK = '#2b1a30';
 const box = (g: Ctx, c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 
+/** A fishing net: `n` meshes to each side of its middle, a rope round it, and floats on the rope. */
+function net(g: Ctx, x: number, y: number, a: number, b: number, n: number, float: number): void {
+  g.strokeStyle = '#d9f6f2'; g.lineWidth = 2; g.beginPath();
+  for (let i = -n + 1; i < n; i++) { const q = i / n, h = Math.sqrt(1 - q * q); g.moveTo(x + q * a, y - h * b); g.lineTo(x + q * a, y + h * b); g.moveTo(x - h * a, y + q * b); g.lineTo(x + h * a, y + q * b); }
+  g.moveTo(x + a, y); g.ellipse(x, y, a, b, 0, 0, TAU); g.stroke();
+  for (let i = 0; i < 6; i++) { const c = (i / 6) * TAU; box(g, '#ff9a3d', x + Math.cos(c) * a - float / 2, y + Math.sin(c) * b - float / 2, float, float); }
+}
+
 /** Things that are thrown, drawn around 0, 0 and pointing to the right. */
 export function missile(g: Ctx, look: string): void {
   if (look === 'close') { box(g, INK, -10, -10, 20, 20); box(g, '#ff4d55', -8, -8, 16, 16); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(-4, -4); g.lineTo(4, 4); g.moveTo(4, -4); g.lineTo(-4, 4); g.stroke(); }
@@ -16,7 +24,7 @@ export function missile(g: Ctx, look: string): void {
   else if (look === 'trash') { g.fillStyle = INK; g.beginPath(); g.arc(0, 0, 12, 0, TAU); g.fill(); g.fillStyle = '#3f8fd6'; g.beginPath(); g.arc(0, 1, 9.5, 0, TAU); g.fill(); box(g, INK, -3, -15, 6, 6); }
   else if (look === 'feather') { box(g, '#0e6b63', -13, -2, 22, 4); g.fillStyle = '#18b39a'; g.beginPath(); g.ellipse(6, 0, 9, 5.5, 0, 0, TAU); g.fill(); g.fillStyle = '#2b3fb0'; g.beginPath(); g.arc(8, 0, 3, 0, TAU); g.fill(); }
   else if (look === 'pin') { box(g, INK, -12, -2, 24, 4); box(g, INK, -14, -8, 12, 16); box(g, '#ff4d55', -12, -6, 8, 12); }
-  else if (look === 'web') { g.strokeStyle = '#fff'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-9 * Math.cos(i * 0.8), -9 * Math.sin(i * 0.8)); g.lineTo(9 * Math.cos(i * 0.8), 9 * Math.sin(i * 0.8)); g.stroke(); } }
+  else if (look === 'net') { net(g, 0, 0, 12, 12, 2, 2.5); }
   else if (look === 'lens') { g.strokeStyle = '#7a4a24'; g.lineWidth = 5; g.beginPath(); g.moveTo(-14, 0); g.lineTo(-6, 0); g.stroke(); g.strokeStyle = '#ffd447'; g.lineWidth = 3.5; g.beginPath(); g.arc(3, 0, 9, 0, TAU); g.stroke(); }
   else { box(g, '#eaffff', -10, -1.5, 20, 3); }
 }
@@ -84,12 +92,10 @@ export function aura(g: Ctx, hero: HeroId, a: number, time: number): void {
   }
 }
 
-export function puddle(g: Ctx, q: { x: number; y: number; t: number; web?: boolean }): void {
-  g.globalAlpha = Math.min(1, q.t) * (q.web ? 0.95 : 0.7);
-  if (q.web) {
-    g.strokeStyle = '#fff'; g.lineWidth = 2.4;
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x + Math.cos(a) * 68, q.y + Math.sin(a) * 58); g.stroke(); }
-    for (const r of [22, 42, 62]) { g.beginPath(); for (let i = 0; i <= 8; i++) { const a = (i / 8) * TAU; g.lineTo(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r * 0.85); } g.stroke(); }
+export function puddle(g: Ctx, q: { x: number; y: number; t: number; net?: boolean }): void {
+  g.globalAlpha = Math.min(1, q.t) * (q.net ? 0.95 : 0.7);
+  if (q.net) {
+    net(g, q.x, q.y, 66, 56, 3, 6);
   } else {
     g.fillStyle = '#74d9e8'; g.beginPath(); g.ellipse(q.x, q.y, 23, 15, 0, 0, TAU); g.fill();
     g.fillStyle = '#d8fbff'; g.fillRect(q.x - 9, q.y - 6, 7, 3);

@@ -477,7 +477,7 @@ img.onload = () => {
     const k = make('canvas');
     k.width = k.height = 64;
     cap(k.getContext('2d')!, key, 32, 30, 50);
-    b.append(c, make('b', '', T.heroes[id]!), k);
+    b.append(c, make('b', T.heroes[id]!.length > 11 ? 'long' : '', T.heroes[id]!), k);
     b.setAttribute('aria-label', T.heroes[id]!);
     b.addEventListener('click', () => choose(id));
     $('cast').append(b);

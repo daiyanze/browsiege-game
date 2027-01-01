@@ -87,7 +87,7 @@ export let RECALL = 4;
 export let HEAL = 0.14;
 
 // ---- the animals ----------------------------------------------------------------------------
-export type HeroId = 'elephant' | 'turtle' | 'badger' | 'croc' | 'penguin' | 'flamingo' | 'octopus' | 'fox' | 'bee' | 'capybara';
+export type HeroId = 'elephant' | 'turtle' | 'badger' | 'croc' | 'penguin' | 'flamingo' | 'octopus' | 'fox' | 'squirrel' | 'capybara';
 export type Role = 'front' | 'fight' | 'shoot' | 'mage' | 'help';
 export interface Body { hp: number; hpUp: number; atk: number; atkUp: number; armor: number; armorUp: number; gap: number; range: number; speed: number }
 export const BODIES: Record<Role, Body> = {
@@ -115,7 +115,7 @@ export const HEROES: Record<HeroId, Hero> = {
   flamingo: { role: 'shoot', hurt: 1.12, tough: 1.08, skills: [s(12, 'self', 'stand', [0.8, 0.03], 520, 0, 3.6), s(10, 'way', 'go', [50, 14], 270, 0, 3), s(50, 'way', 'hurt', [230, 48], 1500, 52, 0.7)], perks: [['long', 'cd'], ['cd', 'dmg'], ['dmg', 'cd']] },
   octopus: { role: 'mage', hurt: .84, tough: .97, skills: [s(8, 'spot', 'hurt', [36, 9], 500, 140, 3), s(9, 'self', 'hurt', [20, 5.5], 480, 480, 1.6, 8), s(60, 'spot', 'hurt', [60, 15], 540, 225, 2.2)], perks: [['wide', 'cd'], ['more', 'far'], ['long', 'wide']] },
   fox: { role: 'mage', hurt: 1.16, tough: 1.14, skills: [s(6, 'spot', 'hurt', [95, 24], 500, 105, 0.5, 3), s(14, 'way', 'go', [0.35, 0], 200, 0, 1.4), s(55, 'spot', 'hurt', [60, 15], 640, 250, 2.2, 16)], perks: [['dmg', 'cd'], ['cd', 'long'], ['more', 'wide']] },
-  bee: { role: 'help', hurt: .95, tough: 1, skills: [s(9, 'mate', 'guard', [75, 16], 540, 0, 3), s(9, 'spot', 'hurt', [26, 6], 480, 135, 3), s(55, 'mate', 'guard', [24, 5.5], 600, 230, 5)], perks: [['dmg', 'cd'], ['wide', 'long'], ['long', 'dmg']] },
+  squirrel: { role: 'help', hurt: .95, tough: 1, skills: [s(9, 'mate', 'guard', [75, 16], 540, 0, 3), s(9, 'spot', 'hurt', [26, 6], 480, 135, 3), s(55, 'mate', 'guard', [24, 5.5], 600, 230, 5)], perks: [['dmg', 'cd'], ['wide', 'long'], ['long', 'dmg']] },
   capybara: { role: 'help', hurt: 1.25, tough: 1.12, skills: [s(9, 'self', 'heal', [85, 20], 270, 270, 0.9), s(11, 'self', 'hurt', [60, 13], 195, 195, 0.4), s(65, 'spot', 'heal', [48, 11], 360, 230, 6)], perks: [['dmg', 'wide'], ['cd', 'dmg'], ['long', 'wide']] },
 };
 export const CAST = Object.keys(HEROES) as HeroId[];
