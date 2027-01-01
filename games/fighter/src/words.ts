@@ -172,9 +172,9 @@ export const ALL = { zh, en, fr, de, pt };
 export const T: Words = ALL[document.documentElement.lang.slice(0, 2).toLowerCase() as 'zh'] || en;
 
 export type Device = 'keys' | 'pad' | 'touch';
-/** The names a line uses, for whatever the player holds. Keys are where they are, so French has other letters for them. */
+/** The names a line uses, for whatever the player holds. Keys are named by where they are on an American keyboard, and the page writes what is printed there. */
 const NAMES: Record<Device, Record<string, string>> = {
-  keys: { move: T === fr ? '[Q] [D]' : '[A] [D]', up: T === fr ? '[Z]' : '[W]', jump: T === fr ? '[Z]' : '[W]', down: '[S]', l: '[J]', h: '[K]', t: '[L]', r: '[I]', s: `[${T.space}]` },
+  keys: { move: '[A] [D]', up: '[W]', jump: '[W]', down: '[S]', l: '[J]', h: '[K]', t: '[L]', r: '[I]', s: `[${T.space}]` },
   pad: { move: '{lstick}', up: '{up}', jump: '{south}', down: '{down}', l: '{west}', h: '{north}', t: '{east}', r: '{r1}', s: '{r2}' },
   touch: { move: `[${T.stick.move}]`, up: `[${T.stick.up}]`, jump: `[${T.stick.up}]`, down: `[${T.stick.down}]`, l: `[${T.light}]`, h: `[${T.heavy}]`, t: `[${T.trick}]`, r: `[${T.roll}]`, s: `[${T.super}]` },
 };

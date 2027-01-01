@@ -5,7 +5,7 @@ import type { GunId, HeroId } from './data';
 export const NAME = { zh: '滚到底', other: 'Scroll to End' };
 
 type Friend = 'panda' | 'frog' | 'rabbit' | 'owl';
-/** In all of these, [A] is the key where a US keyboard has its A. `caps` puts in what is printed on it. */
+/** In all of these, [A] is the key where a US keyboard has its A. What is printed on it, or what the player has chosen instead, is put in later. */
 export interface Words {
   intro: string; heroes: Record<HeroId, [name: string, about: string]>; guns: Record<GunId, string>; friends: Record<Friend, string>;
   easy: string; normal: string; start: string; colon: string; comma: string;
@@ -154,17 +154,6 @@ const lang = document.documentElement.lang.slice(0, 2).toLowerCase();
 export const T: Words = ALL[lang as 'zh'] || en;
 export const name = lang === 'zh' ? NAME.zh : NAME.other;
 
-// The keys go by where they are, not by what is printed on them. A French keyboard has other letters there.
-const printed = new Map<string, string>(lang === 'fr' ? [['A', 'Q'], ['W', 'Z'], ['M', ',']] : []);
-/** Asks the browser what is really printed on the keys. Only Chromium knows. */
-export async function readCaps(): Promise<void> {
-  const board = (navigator as { keyboard?: { getLayoutMap?(): Promise<ReadonlyMap<string, string>> } }).keyboard;
-  try { const map = await board?.getLayoutMap?.(); if (map?.size) for (const k of 'ADWSJKEM') { const c = map.get(`Key${k}`); if (c && /^[a-z,;.]$/i.test(c)) printed.set(k, c.toUpperCase()); } } catch { /* A frame may not ask. */ }
-}
-/** What is printed on a key. */
-export const cap = (k: string): string => printed.get(k) ?? k;
-/** A line with the keys put in. */
-export const caps = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => cap(k));
 const BUTTONS: Record<string, string> = { W: 'up', S: 'down', J: 'r2', K: 'east', E: 'north', M: 'view', 空格: 'south', Space: 'south', Espace: 'south', Leertaste: 'south', Espaço: 'south', Shift: 'l2', Maj: 'l2', Umschalt: 'l2' };
 /** The same line for a gamepad, with its buttons as `Pad.fill` wants them. */
 export const forPad = (s: string): string => s.replace('[A] [D]', '{lstick}').replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k]}}`);

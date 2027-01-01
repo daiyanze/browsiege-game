@@ -251,13 +251,13 @@ if (part('title')) {
     await page.evaluate(() => { location.hash = 'escape'; });
     await inGame(page, 'escape');
     const inside = await page.evaluate(async () => {
-      const w = document.querySelector('iframe').contentWindow, got = [];
-      w.addEventListener('keydown', (e) => got.push(e.code), true);
-      for (const code of ['KeyI', 'KeyW', 'KeyD']) w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { code, key: code.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
+      // The game's own page of controls says which keys walk there, and is opened and closed with O.
+      const w = document.querySelector('iframe').contentWindow, o = () => w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'KeyO', key: 'o', bubbles: true, cancelable: true }));
+      o(); const got = ['up', 'left', 'down', 'right'].map((a) => w.document.querySelector(`[data-guide] [data-ask="${a}"]`)?.textContent); o();
       const c = new w.OfflineAudioContext(1, 4410, 44100), s = c.createConstantSource(); s.connect(c.destination); s.start();
       return { got: got.join(), loud: (await c.startRendering()).getChannelData(0)[2000] };
     });
-    check('in a game that key walks too', inside.got === 'KeyW,KeyI,KeyD', inside.got);
+    check('in a game that key walks too', inside.got === 'I,A,S,D', inside.got);
     check('and a game is as loud as it was set', Math.abs(inside.loud - 0.25) < 0.01, inside.loud);
     await page.evaluate(() => history.back());
     await page.waitForFunction(() => !document.querySelector('iframe'));

@@ -4,7 +4,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:poker';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import FACES from 'virtual:faces';
 import { Scene, type Seat } from '../../../shared/content/betting';
 import { layCarpet } from '../../../shared/content/carpet';
@@ -89,7 +91,6 @@ let armed = '';
 let sure = 0;
 /** For how long the key or button for everything has been held. -1: it has to be let go first. */
 let held = 0;
-let keyA = false;
 let odds = { key: '', value: 0 };
 
 // ---- drawing --------------------------------------------------------------------------------------
@@ -188,7 +189,7 @@ function face(id: string, word: string, amount = 0, cap?: PadCap | 'yes' | 'no')
   const b = $(id);
   b.replaceChildren(el('span', '', word));
   if (amount) b.append(coins(amount));
-  if (cap && pad.active) b.append(el('kbd', '', pad.cap(cap)));
+  if (cap && pad.active) b.append(el('kbd', '', io.button(cap)));
   b.classList.toggle('sure', isArmed(id));
 }
 function drawActs(): void {
@@ -351,29 +352,45 @@ function holding(on: boolean, dt: number): void {
 }
 
 // ---- a gamepad -------------------------------------------------------------------------------------
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  hints();
-  if (game) { drawActs(); if (lost && !$('game').hidden && $('done').hidden) pause(true); }
+/** Whether one is at the table with nothing over it. */
+const atTable = (): boolean => !!(game && !paused && !$('game').hidden && $('done').hidden);
+const io = inputs({
+  id: 'poker', lines: () => lines(T), keys: { KeyA: 'all' }, pad: { north: 'all' }, on: atTable,
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    io.caps();
+    hints();
+    if (game) { drawActs(); if (lost && !$('game').hidden && $('done').hidden) pause(true); }
+  },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (!close() && (!byPad || atTable() || paused)) pause(!paused); },
+  runs: {
+    fold: { keys: ['KeyF'], run: () => { if (atTable() && mine()) fold(); } },
+    call: { keys: ['KeyC'], run: () => { if (atTable() && mine()) meet(); } },
+    raise: { keys: ['KeyR'], pad: ['west'], run: () => { if (atTable() && mine()) raise(); } },
+    half: { keys: ['Digit1'], pad: ['l1'], run: () => { if (atTable() && mine()) part(0.5); } },
+    whole: { keys: ['Digit2'], pad: ['r1'], run: () => { if (atTable() && mine()) part(1); } },
+    view: { keys: ['KeyV'], pad: ['view'], run: () => { if (atTable()) turn(); } },
+    mute: { keys: ['KeyM'], run: () => $('m-sound').click() },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!party?.back() && !folds.close() && !close() && paused) pause(false); });
+const { controls, keys, pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!guide.close() && !party?.back() && !folds.close() && !close() && paused) pause(false); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
-  pad.read();
-  holding(keyA || (pad.active && pad.pull('north') > 0.5), dt);
+  controls.read();
+  holding(!guide.front && (keys.down('all') || pad.down('all')), dt);
+  controls.flush(); keys.flush();
   if (!pad.active) return;
-  const table = !$('game').hidden && $('done').hidden && !paused;
-  if (pad.pressed('menu') && !party?.sheet) { if (!close() && (table || paused)) pause(!paused); return; }
-  if (!table) return menu.read(dt);
-  if (pad.pressed('view')) turn();
+  if (pad.pressed('menu')) return;
+  if (!atTable() || guide.front) return menu.read(dt);
   menu.read(dt);
   const way = nudges.read(dt);
   if (!mine()) { if (pad.pressed(pad.yes)) go(); return; }
   if (way) nudge(way[0] || -way[1] * 4);
-  if (pad.pressed('l1')) part(0.5); else if (pad.pressed('r1')) part(1);
-  if (pad.pressed(pad.no)) fold(); else if (pad.pressed(pad.yes)) meet(); else if (pad.pressed('west')) raise();
+  if (pad.pressed(pad.no)) fold(); else if (pad.pressed(pad.yes)) meet();
 }
 /** So many small steps up or down. They grow with the amount. */
 function nudge(n: number): void { if ($<HTMLInputElement>('range').disabled) return; const unit = game!.s.big / 2; size(to + n * unit * Math.max(1, Math.round(to / unit / 20))); }
@@ -490,7 +507,7 @@ function finish(): void {
   $($('again').hidden ? 'free' : 'again').focus({ preventScroll: true });
 }
 const parse = (t: string) => t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1) as (typeof RANKS)[number]) * 4 + 'hdsc'.indexOf(x.slice(-1)));
-function hints(): void { $('keys').textContent = pad.active ? pad.fill(T.pad) : T.keys; }
+function hints(): void { $('keys').textContent = pad.active ? io.named(T.pad) : io.hinted(T.keys); }
 function set(id: string, word: string, on: boolean): void { $(id).replaceChildren(el('span', '', word), el('i', '', on ? T.on : T.off)); $(id).setAttribute('aria-pressed', String(on)); }
 function talk(): void {
   T = WORDS[lang];
@@ -577,33 +594,31 @@ $('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
 $('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
 $('m-help').onclick = () => { helper = !helper; save(); set('m-help', T.helper, helper); draw(); };
-addEventListener('keyup', (e) => { if (e.code === 'KeyA') keyA = false; });
-addEventListener('blur', () => { keyA = false; });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.code === 'Escape') { if (!close()) pause(!paused); return; }
-  if (!game || paused || $('game').hidden || !$('done').hidden) return;
+  if (!atTable() || guide.front) return;
   sound.wake();
   // A button that was reached with Tab is pressed by the browser.
   const own = (document.activeElement as HTMLElement | null)?.closest('button');
   if (own && (e.code === 'Enter' || e.code === 'Space')) return;
-  const on: Record<string, () => void> = { KeyF: fold, KeyC: meet, Space: () => (mine() ? meet() : go()), KeyR: raise, Enter: () => (mine() ? raise() : go()), Digit1: () => part(0.5), Digit2: () => part(1), KeyA: () => { keyA = true; }, KeyV: turn };
-  if (on[e.code]) { e.preventDefault(); if (mine() || ['Space', 'Enter', 'KeyV'].includes(e.code)) on[e.code](); }
+  const on: Record<string, () => void> = { Space: () => (mine() ? meet() : go()), Enter: () => (mine() ? raise() : go()) };
+  if (on[e.code]) { e.preventDefault(); on[e.code](); }
 });
 // The arrows repeat while they are held.
 addEventListener('keydown', (e) => {
   const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 4, ArrowDown: -4 }[e.code];
-  if (!n || !mine() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!n || guide.front || !mine() || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   nudge(n);
 }, { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { keyA = false; save(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 talk();
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'poker', samples, mod, party, loop, sound, keys: ['poker'], set: () => ({ poker: { lang, level, hero, helper, look } }) });
+mods({ id: 'poker', samples, mod, party, loop, sound, keys: ['poker', 'poker-keys'], set: () => ({ poker: { lang, level, hero, helper, look } }) });
+guideButtons(io, '#m-back');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { poker: { begin, get party() { return party; }, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get paused() { return paused; }, get to() { return to; }, get held() { return held; }, Game, HOUSE, sit(g: Game, names: Table['who'], l = 1) { sit(g, names, l); dealt(); }, redraw: (streets = false) => { after(streets); }, scene, look, dress, hurry() { wait = 0; }, film: () => loop.stop(), frame: tick } });
+Object.assign(window, { poker: { guide, begin, get party() { return party; }, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get paused() { return paused; }, get to() { return to; }, get held() { return held; }, Game, HOUSE, sit(g: Game, names: Table['who'], l = 1) { sit(g, names, l); dealt(); }, redraw: (streets = false) => { after(streets); }, scene, look, dress, hurry() { wait = 0; }, film: () => loop.stop(), frame: tick } });
 /** The animals become a button where the title has no room for them. */
 const folds = fitted('title', { heroes: 'hero' });
