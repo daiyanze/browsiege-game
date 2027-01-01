@@ -30,6 +30,7 @@ export const SAID = {
   partners: (T, n) => [T.waiting(n), T.nothing, T.wrong, T.small, T.yourTurn, T.yourLead, ...Object.values(T.asks).map((a) => (typeof a === 'function' ? a('10') : a))],
   maximize: (T, n) => [T.waiting(n), T.nothing, T.wrong, T.small, T.yourTurn, T.yourLead, T.opens, T.pressed, T.count(5), ...Object.values(T.kinds)],
   admin: (T, n) => [T.waiting(n), T.nothing, T.wrong, T.small, T.yourTurn, T.askBid, T.mate(n)],
+  mahjong: (T, n) => { const long = [0, 13, 22, 27, 31, 32, 33].map((k) => T.tile(k)).sort((a, b) => b.length - a.length)[0]; return [T.waiting(n), `${T.pickSwap(3)}. ${T.swapWay(n)}`, T.waitSwap, `${T.got}. ${T.pickVoid}`, T.waitVoid, T.yourTurn, ...T.suits.map(T.clear), T.take(n, long), T.rob(n, T.tile(13)), T.out, T.cannot, T.hintDrop(long), ...Object.values(T.hintDo)]; },
   hearts: (T, n) => [T.waiting(n), T.waitPass, T.ready, T.more(3), T.closed, T.yourLead, T.cannot, T.takes(n, false, 26), T.takes(n, false, 0), ...Object.values(T.why), ...T.suits.flatMap((s) => [T.follow(s), T.any(s), T.noLikes(s)].flatMap((a) => [`${a}, ${T.taking(n, false)}`, `${a}, ${T.taking(n, true)}`]))],
 };
 const wordsOf = async (id) => import('data:text/javascript;base64,' + Buffer.from((await build({ stdin: { contents: `export { WORDS } from './games/${id}/src/words'; export { CAST } from './shared/content/cast';`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
