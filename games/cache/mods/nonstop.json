@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "id": "nonstop",
+  "version": "1.0.0",
+  "name": { "zh": "绝活不停", "en": "Skills all day", "fr": "Atouts à gogo", "de": "Dauerfähig", "pt": "Habilidade sem parar" },
+  "about": { "zh": "绝活只要清 12 颗就充满，对战打三分钟，弹窗怪厚一倍", "en": "12 stones fill any skill, versus takes three minutes, popups are twice as tough", "fr": "12 pierres suffisent pour l’atout, le duel dure trois minutes, les pop-ups sont deux fois plus solides", "de": "12 Steine füllen jede Fähigkeit, ein Duell dauert drei Minuten, Pop-ups halten doppelt so viel aus", "pt": "12 pedras enchem a habilidade, o duelo dura três minutos, os pop-ups aguentam o dobro" },
+  "need": { "trade": 12, "smash": 12, "eat": 12, "lift": 12, "paint": 12, "lines": 12, "rest": 12, "hop": 12 },
+  "time": { "duel": 180 },
+  "levels": { "foe": 2 }
+}
