@@ -4,7 +4,7 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 /** What opens a round, how to tell what is going on, and the title and pause pages, where they are not called so. */
-const GAMES = readdirSync('games').filter((id) => existsSync(`games/${id}/page.html`) && readFileSync(`games/${id}/src/main.ts`, 'utf8').match(/gameGuide|guideButtons/));
+const GAMES = readdirSync('games').filter((id) => existsSync(`games/${id}/page.html`) && readFileSync(`games/${id}/src/main.ts`, 'utf8').match(/gameGuide|guideButtons|boardPage/));
 const asked = process.argv.slice(2), ids = asked.length ? asked : GAMES;
 let failures = 0;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
