@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pairs';
 import '../../../shared/content/saving';
-import { Loop, Shell, keep, kept } from '../../../shared/engine';
+import { Loop, Notice, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { fitted } from '../../../shared/content/fit';
 import { keyNames } from '../../../shared/content/guide';
@@ -139,7 +139,7 @@ function begin(seed: number): void {
   for (const k of Object.keys(shown)) delete shown[k];
   $('level').textContent = T.level(level);
   shell.show('play');
-  say('');
+  notice.clear();
   if (race) rivals();
   view.reset(sim);
   rule();
@@ -192,8 +192,8 @@ function hints(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-line]'))) line(el, T[el.dataset.line as 'keys']);
   controls.caps();
 }
-let saying = 0;
-function say(text: string, secs = 2.2): void { saying = text ? secs : 0; $('say').textContent = text; }
+const notice = new Notice((text) => { $('say').textContent = text; });
+function say(text: string, secs = 2.2): void { notice.say(text, secs); }
 const ARROWS: Record<Seen, string> = {
   none: '', down: 'M12 3v17M5 13l7 7 7-7', up: 'M12 21V4M5 11l7-7 7 7', left: 'M21 12H4M11 5l-7 7 7 7', right: 'M3 12h17M13 5l7 7-7 7',
   apartX: 'M10 12H2M6 8l-4 4 4 4M14 12h8M18 8l4 4-4 4', apartY: 'M12 10V2M8 6l4-4 4 4M12 14v8M8 18l4 4 4-4', inX: 'M1.500 12h8M6 8l4 4-4 4M22.500 12h-8M18 8l-4 4 4 4', inY: 'M12 1.500v8M8 6l4 4 4-4M12 22.500v-8M8 18l4-4 4 4',
@@ -267,7 +267,7 @@ function hud(dt: number): void {
   $('clock').classList.toggle('late', s.rest < 10 * HZ);
   put('score', String(s.score)); put('hints', String(s.hints)); put('shuffles', String(s.shuffles));
   ($('hint') as HTMLButtonElement).disabled = !s.hints; ($('shuffle') as HTMLButtonElement).disabled = !s.shuffles;
-  if (saying > 0 && (saying -= dt) <= 0) say('');
+  notice.step(dt);
 }
 function step(): void {
   sim.step(driver ? driver(sim) : todo);
