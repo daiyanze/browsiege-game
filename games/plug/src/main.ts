@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:plug';
 import '../../../shared/content/saving';
-import { Loop, Thumbs, keep, kept } from '../../../shared/engine';
+import { Loop, Notice, Thumbs, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -18,6 +18,7 @@ import { CAST, CHANGE, CORES, HEROES, HZ, PERKS_AT, PLACES, PLUGINS, PLUGIN_IDS,
 import * as value from './coins';
 import { Renderer, TINT, portrait, type Aiming } from './render';
 import { Sim, idle, inFold, isMob, type Ev, type Input, type Player, type Unit } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { RULES } from './mods';
@@ -183,7 +184,7 @@ function fresh(show: boolean, effort: (typeof EFFORTS)[number]): void {
   loop.reset(); art.reset(sim, ME);
   drops.clear();
   if (!show) pay.begin(effort);
-  endIn = beaten = 0; orders.length = 0; feed.length = 0; $('feed').replaceChildren(); $('banner').className = ''; bigIn = 0; wantShop = goHome = false; seenPerk = -2; tipped = false;
+  endIn = beaten = 0; orders.length = 0; feed.length = 0; $('feed').replaceChildren(); notice.clear(); wantShop = goHome = false; seenPerk = -2; tipped = false;
   if (!show) hudStart();
 }
 function start(seed?: number): void { sound.wake(); save(); if (party) { away(); return party.ready(hero, { level, versus: false }); } begin(false, seed); shell.show('play'); }
@@ -255,9 +256,12 @@ function trade(what: string): void {
 const shown: Record<string, string> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
 function name(e: HTMLElement, now: string): void { if (e.className !== now) e.className = now; }
-let bigIn = 0;
 const feed: { li: HTMLElement; t: number }[] = [];
-function big(text: string, small = '', tone = '', secs = 2.4): void { put('big', text); put('small', small); $('banner').className = `on ${tone}`; bigIn = secs; }
+const notice = new Notice<{ text: string; small: string; tone: string }>((n) => {
+  if (n) { put('big', n.text); put('small', n.small); }
+  $('banner').className = n ? `on ${n.tone}` : '';
+});
+function big(text: string, small = '', tone = '', secs = 2.4): void { notice.say({ text, small, tone }, secs); }
 function faces(): void {
   for (const t of [us(), them()]) $(t !== us() ? 'theirs' : 'ours').replaceChildren(...sim.s.players.filter((p) => sim.teamOf(p) === t).map((p) => { const li = el('li', '', p.id === ME ? 'me' : ''); li.dataset.id = `${p.id}`; li.style.setProperty('--c', t !== us() ? 'var(--orange)' : 'var(--blue)'); li.append(portrait(sheet, p.who, true), el('b'), el('i')); li.title = names.get(p.id) ?? T.names[p.who]; return li; }));
 }
@@ -303,7 +307,7 @@ function hud(dt: number): void {
   for (const t of [0, 1]) s.plugs[t ? them() : us()].forEach((on, l) => name($(`p${t}`).children[l] as HTMLElement, on ? '' : 'no'));
   for (const li of document.querySelectorAll<HTMLElement>('#strip li')) { const q = sim.unit(+li.dataset.id!)!, h = q.hero!; name(li, `${q.id === ME ? 'me' : ''}${q.dead ? ' out' : ''}`); const [, b, i] = [...li.children] as HTMLElement[], n = q.dead ? `${Math.ceil(h.gone)}` : ''; if (b.textContent !== n) b.textContent = n; const w = q.dead ? 0 : q.seen[us()] ? Math.ceil((q.hp / q.max) * 20) * 5 : 100; i.style.width = `${w}%`; }
   const [text, tone] = line(); put('line', text); name($('line'), tone);
-  if (bigIn > 0 && (bigIn -= dt) <= 0) $('banner').className = '';
+  notice.step(dt);
   for (const q of feed) if ((q.t -= dt) <= 0) q.li.remove();
   while (feed.length && feed[0].t <= 0) feed.shift();
   $('hp').style.transform = `scaleX(${Math.max(0, u.hp / u.max)})`; put('hp-n', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`); name($('life'), u.hp < u.max * 0.3 ? 'low' : '');
@@ -397,6 +401,7 @@ function finish(): void {
 }
 
 function frame(dt: number): void {
+  music.page('game');
   io.look(dt);
   if (shell.now === 'title' && demo) {
     // The match behind the title begins in the middle of things.

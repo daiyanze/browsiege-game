@@ -1,10 +1,24 @@
-// Slow while one builds, and the same tune with a steady beat while they come. It is our own.
-import { gameMusic, slow } from '../../../shared/content/music';
+// On tiptoe, plucked; the same with bows and drums while they come. Both are our own.
+import { band, gameMusic } from '../../../shared/content/music';
 
-const tune = (bpm: number, steady = false) => slow({
-  bpm, steady,
-  chords: { Gm: ['G2', 'D3', 'F3+Bb3+D4+A4'], Eb: ['Eb2', 'Bb2', 'G3+Bb3+D4'], Cm: ['C3', 'G2', 'Eb3+G3+Bb3+D4'], F: ['F2', 'C3', 'Eb3+A3+D4'], Bb: ['Bb2', 'F2', 'D3+A3+C4'] },
-  verse: [['Gm', 'Eb', 'Cm', 'F', 'Gm', 'Eb', 'F', 'Bb'], 'D5:4 Bb4:4 | .:2 G4:2 Bb4:2 D5:2 | Eb5:3 D5 C5:4 | .:2 A4:2 C5:2 D5:2 | F5:4 D5:4 | Bb4:3 G4 D5:4 | C5:2 A4:2 F4:4 | Bb4:8'],
-  bridge: [['Eb', 'Bb', 'Cm', 'Gm', 'Eb', 'Bb', 'Cm', 'F'], 'G5:2 F5:2 D5:4 | F5:3 D5 C5:4 | Eb5:2 D5:2 G4:4 | Bb4:8 | G5:4 D5:4 | C5:2 D5:2 F5:4 | Eb5:2 C5:2 G4:4 | A4:4 C5:4'],
+const sneak = (bpm: number, more = false) => band({
+  loud: more ? 1.09 : 1.6, bpm, swing: 0.15, form: 'aABA', verses: {
+    A: 'Gm G4 .  Bb4 . D5:2 .:2 | Gm C#5 D5 .:2 Bb4:2 .:2 | Cm C5 . Eb5 . G5:2 .:2 | DM F#5 A5 .:2 D5:2 .:2 | Gm G5 . F5 . D5:2 .:2 | EbM Bb4 Eb5 .:2 G5:2 .:2 | Am7b5 C5:2 Eb5:2 A4:2 .:2 | DM D5:2 F#4:2 .:4',
+    B: 'EbM G5:3 F5 Eb5:4 | BbM D5:3 F5 Bb4:4 | Cm Eb5 D5 C5:2 G4:4 | Gm Bb4:4 D5:4 | EbM Bb4 Eb5 G5:2 Eb5:4 | BbM F5 D5 Bb4:2 F5:4 | Am7b5 Eb5:3 C5 A4:4 | DM F#4:2 A4:2 D5:4',
+  },
+  lead: { voice: 'reed', loud: 0.0708, echo: 0.2, oct: -1 },
+  band: [
+    { voice: 'pizz', loud: 0.3, play: 'R . .  . V . . .' },
+    { voice: 'pizz', loud: 0.11, play: ['. . 1+2 . . . 2+3 .', '. . 1+2 . . 3 2+3 .'] },
+    ...(more ? [
+      { voice: 'bows', loud: 0.03, play: 'K:8' },
+      { voice: 'tom', loud: 0.3, play: ['x:3 x:3 x:2', 'x:3 x x:2 x x'] },
+      { voice: 'snare', loud: 0.035, by: 1, play: '.:4 x:3 x .:4 x:2 x x' },
+    ] as const : [{ voice: 'rim', loud: 0.04, play: '.:2 x:2 .:2 x:2' }] as const),
+  ],
 });
-export const newMusic = (sound: { muted: boolean }) => gameMusic({ build: tune(72), wave: tune(88, true) }, sound, 0.4);
+
+export const newMusic = (sound: { muted: boolean }) => gameMusic({
+  build: sneak(92),
+  wave: sneak(108, true),
+}, sound, 0.4);

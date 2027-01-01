@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:football';
 import '../../../shared/content/saving';
-import { Loop, Thumbs, clamp, keep, kept } from '../../../shared/engine';
+import { Loop, Notice, Thumbs, clamp, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -13,6 +13,7 @@ import { FORMATIONS, HZ } from './data';
 import { Stage, dress, map, portrait, shot, type Hud, type Shot } from './render';
 import PICTURES from 'virtual:players';
 import { Sim, idle, type Event, type Input } from './sim';
+import { music } from './music';
 import { crowd, sound } from './sound';
 import { T, forPad } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -237,20 +238,17 @@ function hear(e: Event): void {
   else if (e.e === 'over') say(T.over, 2.6);
   else if (e.e === 'set') {
     if (e.kind === 'kickoff') say(T.set.kickoff, 1.8, sim.s.dir[us] > 0 ? T.right : T.left);
-    else if (noteLeft <= 0 || !['foul', 'offside'].some((k) => sim.events.some((v) => v.e === k))) say(T.set[e.kind], 1.2, T.team[e.team], e.team ? 'red' : 'blue');
+    else if (!notice.now || !['foul', 'offside'].some((k) => sim.events.some((v) => v.e === k))) say(T.set[e.kind], 1.2, T.team[e.team], e.team ? 'red' : 'blue');
   }
 }
 const name = (id: number) => T.names[sim.s.players[id].animal];
 
 // ---- what is written over it -----------------------------------------------------------------------------
-let noteLeft = 0;
-function say(big: string, secs: number, small = '', kind = ''): void {
-  $('big').textContent = big;
-  $('small').textContent = small;
-  $('note').dataset.kind = kind;
-  $('note').hidden = false;
-  noteLeft = secs;
-}
+const notice = new Notice<{ big: string; small: string; kind: string }>((n) => {
+  if (n) { $('big').textContent = n.big; $('small').textContent = n.small; $('note').dataset.kind = n.kind; }
+  $('note').hidden = !n;
+});
+function say(big: string, secs: number, small = '', kind = ''): void { notice.say({ big, small, kind }, secs); }
 const written = new Map<string, string>();
 function put(id: string, text: string): void { if (written.get(id) !== text) { written.set(id, text); $(id).textContent = text; } }
 let first = 0;
@@ -269,7 +267,7 @@ function board(dt: number): void {
   put('tip', replay ? '' : mine || (first > 0 ? held(T.first) : ''));
   $('help').hidden = !written.get('tip');
   if (touch) { const n = sim.ours(us) ? 0 : 1; for (const b of Object.keys(T.buttons) as Button[]) put(`b-${b}`, T.buttons[b][n]); $('pad').classList.toggle('without', !!n); }
-  if ((noteLeft -= dt) <= 0 && !$('note').hidden) $('note').hidden = true;
+  notice.step(dt);
   const x = sim.up(0, s.ball.x) / 96;
   heat += (clamp(Math.abs(x - 0.5) * 2.4 - 0.4, 0, 1) - heat) * Math.min(1, dt * 2);
 }
@@ -277,6 +275,7 @@ function board(dt: number): void {
 const small = $<HTMLCanvasElement>('map');
 let mapIn = 0;
 const loop = new Loop((dt) => {
+  music.page('game');
   command(dt);
   if (shell.now === 'load') return;
   const human = shell.now !== 'title';
@@ -306,7 +305,7 @@ const loop = new Loop((dt) => {
       stage.cut();
       $('replay').hidden = false;
       document.body.classList.add('again');
-      $('note').hidden = true;
+      notice.clear();
     }
     if (sim.s.phase === 'over' && (endIn += dt) > 2) finish();
   } else if (shell.now === 'title' && sim.s.phase === 'over') begin(false);
@@ -327,7 +326,7 @@ function film(n: number, dt: number, again: Shot[] | null, at = 0): void {
   const s = sim.s;
   $('replay').hidden = !again;
   document.body.classList.toggle('again', !!again);
-  if (again) { $('note').hidden = true; stage.draw(again[Math.floor(at)], again[Math.floor(at) + 1], at % 1, dt, NO_HUD, true); return; }
+  if (again) { notice.clear(); stage.draw(again[Math.floor(at)], again[Math.floor(at) + 1], at % 1, dt, NO_HUD, true); return; }
   for (let i = 0; i < n; i++) { s.people = []; step(true); }
   const o = sim.owner() ?? s.players[Math.max(0, s.last)];
   if (o.team === 0) filmed = o.id;
@@ -339,7 +338,7 @@ function film(n: number, dt: number, again: Shot[] | null, at = 0): void {
 let filmed = 9;
 function title(): void { if (shell.now === 'title') greet(); else shell.show('title'); }
 /** Behind the title the computer plays both sides. */
-function greet(): void { begin(false); $('note').hidden = $('replay').hidden = true; document.body.classList.remove('again'); }
+function greet(): void { begin(false); notice.clear(); $('replay').hidden = true; document.body.classList.remove('again'); }
 function start(): void {
   wake();
   keep('football', { formation, level, half });

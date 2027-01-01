@@ -17,6 +17,7 @@ import { HZ, LEVELS, TABLES, type Level, type TableId } from './data';
 import { RULES } from './mods';
 import { online, type Opts } from './online';
 import { Sim, idle, type Input } from './sim';
+import { music } from './music';
 import { heard, sound } from './sound';
 import { table } from './tables';
 import { PAINT, View } from './view';
@@ -220,6 +221,7 @@ function step(): void {
   if (race && (tellIn -= 1 / HZ) <= 0 && sim.s.score !== told) { tellIn = 0.4; race.tell((told = sim.s.score), false, { more: sim.s.tasks }); rivals(); }
 }
 function turn(dt: number): void {
+  music.page('game');
   const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
   if (waits && controls.pad.pressed('menu')) start();

@@ -13,6 +13,7 @@ import { Pay } from '../../../shared/content/pay';
 import { HEIGHTS, HZ, LEVELS, RACERS } from './data';
 import { Stage, figures } from './render';
 import { Sim, idle, type Input, type Racer } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock, exact } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -263,6 +264,7 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
+  music.page('game');
   // Whoever was still jumping as it ended clicks nothing with that.
   if ($('done').inert) controls.read(); else io.look(dt);
   if (pad.active && shell.now === 'play' && !$('skip').hidden && pad.pressed('north')) sim.stop();

@@ -18,6 +18,7 @@ import { Machine } from './machine';
 import { Game, HOUSE, PAY, SIZE, STRIPS, chance, returns, type Move, type Result, type State, type Sym } from './rules';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table as Round } from './online';
+import { music } from './music';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { RULES } from './mods';
@@ -295,7 +296,7 @@ function command(dt: number): void {
   if (pad.pressed(pad.yes) || (up && y > 0.8)) { if (y > 0.8) up = false; pull(); return; }
   if (way?.[0]) { column = (column + way[0] + 3) % 3; drawTabs(); }
 }
-const loop = new Loop((dt) => { command(dt); tick(dt); });
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 
 // ---- pages -----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void {

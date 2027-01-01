@@ -5,7 +5,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pool';
 import '../../../shared/content/saving';
-import { Loop, Menu, Rng, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Notice, Rng, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -19,6 +19,7 @@ import { Party, type Deal, type Did, type Turns } from '../../../shared/online';
 import { online, type Act, type Opts, type Sight, type Table } from './online';
 import { HZ, Physics, type Shot } from './physics';
 import { Match, YELLOW, groupOf, type Option } from './rules';
+import { music } from './music';
 import { sound, table as real, wake } from './sound';
 import { PAINT, RED, SNOOKER, View, type Guide } from './view';
 import { T, nameOf } from './words';
@@ -156,7 +157,7 @@ function sitDown([me, foe]: [HeroId, HeroId | null], seed: number, effort: (type
   view.jump();
   portraits();
   shell.show('play');
-  say('', 0);
+  notice.clear();
   ready();
 }
 /** The balls are still: whoever comes now may play. */
@@ -562,14 +563,13 @@ function hud(): void {
   press($('views'), +view.deep);
   hudKey = '';
 }
-let sayFor = 0;
-function say(text: string, secs = 2.4, more = ''): void {
+const notice = new Notice<{ text: string; more: string }>((now) => {
   const n = $('news');
   n.replaceChildren();
-  if (text) { const b = document.createElement('b'); b.textContent = text; n.append(b); if (more) { const i = document.createElement('span'); i.textContent = more; n.append(i); } }
-  n.hidden = !text;
-  sayFor = secs;
-}
+  if (now) { const b = document.createElement('b'); b.textContent = now.text; n.append(b); if (now.more) { const i = document.createElement('span'); i.textContent = now.more; n.append(i); } }
+  n.hidden = !now;
+});
+function say(text: string, secs = 2.4, more = ''): void { notice.say({ text, more }, secs); }
 /** Null is the one who plays: "you". */
 const who = (n: number) => (!two() && n === 0 ? null : title(n));
 
@@ -613,7 +613,7 @@ function ask(): void {
   all[0].dataset.first = '';
   box.replaceChildren(h, ...all);
   box.hidden = false;
-  say('', 0);
+  notice.clear();
 }
 function take(o: Option): void {
   if (turns) { if (sent) return; sent = true; turns.act({ do: 'choose', o }); $('ask').hidden = true; return; }
@@ -649,6 +649,7 @@ function hear(): void {
 }
 const loop = new Loop(frame, HZ, 0.05);
 function frame(dt: number): void {
+  music.page('game');
   io.look(dt);
   asks.read(dt);
   if (turns && shell.now !== 'play' && shell.now !== 'paused') heard();
@@ -661,7 +662,7 @@ function frame(dt: number): void {
 }
 function tick(dt: number): void {
   const { s } = match;
-  if (sayFor > 0 && (sayFor -= dt) <= 0) say('', 0);
+  notice.step(dt);
   hands(dt);
   if (turns) {
     if (mine()) showAim(dt);

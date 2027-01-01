@@ -1,17 +1,32 @@
-// What is heard on the road, and a darker one when the last one comes. Both are our own.
-import { gameMusic, slow, type Chord } from '../../../shared/content/music';
+// A country road, whistled; for the last one the same road at night. Both are our own.
+import { band, gameMusic } from '../../../shared/content/music';
 import { sound } from './sound';
 
-const chords = { Dm: ['D2', 'A2', 'F3+A3+C4+E4'], G: ['G2', 'D3', 'F3+B3+E4'], Em: ['E2', 'B2', 'G3+B3+D4'], Am: ['A2', 'E2', 'G3+C4+E4'], C: ['C3', 'G2', 'E3+B3+D4'], F: ['F2', 'C3', 'A3+C4+E4'], E: ['E2', 'B2', 'G#3+B3+D4'] } satisfies Record<string, Chord>;
 export const music = gameMusic({
-  road: slow({
-    bpm: 84, chords,
-    verse: [['Dm', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'C'], 'E5:3 C5 A4:4 | .:2 B4:2 D5:2 E5:2 | G5:3 E5 D5:4 | .:2 C5:2 E5:2 C5:2 | F5:4 E5:4 | D5:3 B4 G4:4 | .:2 E4:2 G4:2 B4:2 | D5:8'],
-    bridge: [['F', 'Em', 'Dm', 'C', 'F', 'Em', 'Dm', 'G'], 'C5:2 E5:4 A5:2 | G5:3 D5 B4:4 | A4:2 C5:2 F5:4 | E5:8 | A5:2 E5:4 C5:2 | B4:2 D5:2 G5:4 | F5:2 E5:2 C5:4 | B4:4 D5:2 G4:2'],
+  road: band({
+    loud: 0.69, bpm: 116, form: 'aABA', verses: {
+      A: 'GM D5:2 G5:2 B5:3 A5 | CM G5:4 E5:4 | GM D5:2 G5:2 B5:2 D6:2 | DM A5:8 | Em B5:3 A5 G5:4 | CM E5:2 G5:2 C6:4 | GM B5:2 A5 G5 D5:4 | DM F#5:4 D5:4',
+      B: 'CM C6:4 B5 A5 G5:2 | GM B5:4 D5:4 | Am A5:3 G5 E5:4 | DM F#5:2 A5:2 D6:4 | CM C6:2 B5 A5 G5:4 | GM B5:2 G5:2 D5:4 | Am C5:2 E5:2 A5:4 | DM A5:3 G5 F#5:4',
+    },
+    lead: { voice: 'whistle', loud: 0.085, echo: 0.2 },
+    band: [
+      { voice: 'guitar', loud: 0.12, play: '1 3 2 3 1 3 2 3' },
+      { voice: 'bass', loud: 0.24, play: 'R:4 V:4' },
+      { voice: 'brush', loud: 0.04, play: 'x x x x x x x x', by: 2 },
+      { voice: 'kick', loud: 0.2, play: 'x:4 x:4' },
+    ],
   }),
-  boss: slow({
-    bpm: 92, chords, steady: true,
-    verse: [['Am', 'F', 'Dm', 'E', 'Am', 'F', 'Dm', 'E'], 'A4:3 C5 E5:4 | .:2 C5:2 A4:4 | D5:3 F5 E5:4 | .:2 D5:2 B4:2 G#4:2 | A4:3 C5 G5:4 | E5:4 C5:4 | F5:2 E5:2 D5:2 C5:2 | B4:4 G#4:4'],
-    bridge: [['Dm', 'Am', 'Dm', 'Am', 'F', 'Em', 'Dm', 'E'], 'F5:3 D5 A4:4 | E5:3 C5 A4:4 | F5:2 E5:2 D5:2 A4:2 | C5:8 | A5:4 E5:4 | G5:3 D5 B4:4 | F5:2 D5:2 C5:4 | B4:2 D5:2 E5:4'],
+  boss: band({
+    loud: 0.90, bpm: 124, form: 'ABA', verses: {
+      A: 'Em E5:3 F#5 G5:4 | Em B5:4 G5:4 | CM G5:3 E5 C5:4 | DM D5:2 F#5:2 A5:4 | Em G5:3 F#5 E5:4 | Am C5:2 E5:2 A5:4 | B7 F#5:3 D#5 B4:4 | Em E5:8',
+      B: 'Am A5:3 G5 E5:4 | Em B5:4 E5:4 | Am C6:2 B5:2 A5:4 | B7 B5:4 F#5:4 | CM E5:2 G5:2 C6:4 | GM B5:3 A5 G5:4 | Am E5:2 C5:2 A4:4 | B7 D#5:4 F#5:4',
+    },
+    lead: { voice: 'fiddle', loud: 0.122, echo: 0.2, oct: -1 },
+    band: [
+      { voice: 'guitar', loud: 0.1, play: '1 2 3 1 2 3 1 2' },
+      { voice: 'bass', loud: 0.24, play: 'R:3 R:3 R:2' },
+      { voice: 'tom', loud: 0.3, play: 'x:3 x:3 x:2' },
+      { voice: 'hand', loud: 0.07, play: '. x . . x . x x' },
+    ],
   }),
 }, sound, 0.4);

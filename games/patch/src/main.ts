@@ -21,6 +21,7 @@ import * as value from './coins';
 import { Party, type Deal, type Moves } from '../../../shared/online';
 import { duel, move, online, type Move, type Opts } from './online';
 import { Game, count, empty, fits, newGame, powerOf, type Fight, type GameState, type Hero, type News, type Order, type Spot } from './rules';
+import { music } from './music';
 import { sound } from './sound';
 import { BUILD, EXTN, EXTRA, HERO, KEYN, LANGS, RESN, RULES, SKILLN, STAT, T, TOWN, TRAIT, UNIT, lang, say, speak, type Lang } from './words';
 import { TILES, W, apart, tile, xOf, yOf } from './world';
@@ -818,6 +819,7 @@ function draw(): void {
 const g0 = () => game!.g;
 let slow = 0;
 const loop = new Loop((dt) => {
+  music.page('game');
   command(dt);
   if (game) { rules(dt * rate); if (!arena && view && (slow -= dt) < 0) { slow = 0.4; if (!$('side').hidden && $('mini').offsetParent) view.mini($<HTMLCanvasElement>('mini')); } }
   // Behind the pause page the map stands still, unless the computer or a friend still has the turn.

@@ -1,6 +1,6 @@
 // Draws the island. The ground is made once, small, and drawn large, so that its pixels match those of the figures.
 import { around } from '../../../shared/content/paint';
-import { Bits, Camera, Dark, fillWindow, words } from '../../../shared/engine';
+import { Bits, Camera, Dark, atEdge, fillWindow, words } from '../../../shared/engine';
 import * as A from './art';
 import { ARM, BUILDS, BUILD_LIST, CATAPULT, CELL, DINOS, FAN, FIRE, H, MENDER, TOP, TURRET, W, upgrade, type BuildKind } from './data';
 import { RAFT, SAND, shore } from './land';
@@ -213,13 +213,12 @@ export class Stage {
   }
   /** Where to go, when it is out of sight. */
   private arrows(sim: Sim, mx: number, my: number): void {
-    const { g, d } = this, { width, height } = this.c, s = this.cam.scale;
+    const { g, d } = this, { width, height } = this.c, s = this.cam.scale, top = 130 * d;
     const point = (x: number, y: number, color: string) => {
-      const X = x * s + this.cam.ox, Y = y * s + this.cam.oy;
-      const side = 40 * d, top = 130 * d, low = height - (innerHeight > innerWidth ? 230 : 60) * d;
-      if (X > side && X < width - side && Y > top && Y < low) return;
-      const a = Math.atan2(y - my, x - mx), cx = Math.max(side, Math.min(width - side, X)), cy = Math.max(top, Math.min(low, Y));
-      g.setTransform(d, 0, 0, d, cx, cy); g.rotate(a);
+      const at = atEdge(x * s + this.cam.ox, y * s + this.cam.oy, { x: 40 * d, y: top, w: width - 80 * d, h: height - top - (innerHeight > innerWidth ? 230 : 60) * d }, { x: mx * s + this.cam.ox, y: my * s + this.cam.oy });
+      if (!at) return;
+      const a = at.turn;
+      g.setTransform(d, 0, 0, d, at.x, at.y); g.rotate(a);
       g.fillStyle = color; g.strokeStyle = INK; g.lineWidth = 5; g.lineJoin = 'round';
       g.beginPath(); g.moveTo(17, 0); g.lineTo(-9, -13); g.lineTo(-3, 0); g.lineTo(-9, 13); g.closePath(); g.stroke(); g.fill();
       g.rotate(-a); words(g, `${Math.round(hyp(x - mx, y - my) / 40)}`, -Math.cos(a) * 26, -Math.sin(a) * 24, 13, color, INK);

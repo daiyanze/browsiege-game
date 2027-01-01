@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blockade';
 import '../../../shared/content/saving';
-import { Loop, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
+import { Loop, Notice, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -18,6 +18,7 @@ import { glide, type Squad } from './air';
 import { DROP, DUELS, EDGE, FEWS, FULL, GUARD, HULL, HZ, KINDS, KM, KNOT, PLANES, SKILL, SMOKE, SQUAD, STOP, TEAM, WING, type Ammo, type Kind, type Mode, type Plane } from './data';
 import { Sim, half, idle, wrap, type Order, type Event, type Setup, type Ship } from './sim';
 import { PAINTS, coat, loadAnimals, portrait, wears, type Dress, type Paint } from './dress';
+import { music } from './music';
 import { across, sound, type Sound } from './sound';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
@@ -549,8 +550,8 @@ function hints(): void {
 }
 const SHIP = (kind: Kind, c: string): string => `<svg width="${{ dd: 15, ca: 20, bb: 25, cv: 25 }[kind]}" height="13" viewBox="0 0 26 13" preserveAspectRatio="none"><path d="${kind === 'cv' ? 'M0 5H26V7L23 12H4L0 7Z M15 5V1H20V5Z' : 'M1 7H25L22 12H4Z M8 7V3H12V0H14V3H18V7Z'}" fill="${c}"/></svg>`;
 function fleet(): void { for (const [id, t] of [['r-us', 0], ['r-them', 1]] as const) $(id).innerHTML = sim.ships.filter((s) => +foe(s) === t).map((s) => `<span data-s="${s.id}">${SHIP(s.kind, t ? '#ff5a5a' : '#5aa0ff')}</span>`).join(''); }
-let newsIn = 0;
-function tell(text: string, secs = 3): void { put('news', text); newsIn = secs; }
+const notice = new Notice((text) => put('news', text ?? ''));
+function tell(text: string, secs = 3): void { notice.say(text, secs); }
 function line(box: string, html: string, cls: string, secs: number, most: number): HTMLElement { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $(box).append(d); while ($(box).children.length > most) $(box).firstChild!.remove(); setTimeout(() => d.remove(), secs * 1000); return d; }
 /** Hits of the last seconds, counted together. */
 const dealt: { how: string; n: number; damage: number; el: HTMLElement; until: number }[] = [];
@@ -657,7 +658,7 @@ const cd = (i: number, left: number, all: number, on: boolean, run: boolean, off
 const secs = (t: number): string => (t > 0 ? `${Math.ceil(t / HZ)}` : '');
 function hud(dt: number): void {
   const s = me(), h = HULL[s.kind];
-  if ((newsIn -= dt) <= 0) put('news', '');
+  notice.step(dt);
   put('n-us', `${sim.alive(us()).length}`); put('n-them', `${sim.alive(1 - us() as 0 | 1).length}`); put('clock', clock(sim.left));
   for (const q of sim.ships) if (!q.alive) { const el = document.querySelector<HTMLElement>(`[data-s="${q.id}"]`); if (el && !el.style.opacity) el.style.opacity = '.25'; }
   $('seen').hidden = !s.seen || !s.alive; put('seen', T.seen);
@@ -841,6 +842,7 @@ function plot(el: HTMLCanvasElement, big: boolean): void {
 // ---- the clock --------------------------------------------------------------------------------------------------
 let plotIn = 0, spin = 0.7, shownShip = -1;
 function frame(dt: number): void {
+  music.page('game');
   hands(dt);
   if (shell.now === 'paused' && !runs()) return;
   if (shell.now === 'title' || shell.now === 'dress' || shell.now === 'done') {

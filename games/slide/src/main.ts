@@ -4,7 +4,7 @@ import { lines } from './guide';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:slide';
 import '../../../shared/content/saving';
-import { Loop, Shell, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { Along } from '../../../shared/content/kit';
@@ -31,8 +31,6 @@ let sim: Sim, view: View, sheet: HTMLImageElement, drops: Drops;
 let endIn = 0, pickIn = 0, choice = -1, helpIn = 0;
 const pay = new Pay();
 const last = kept('slide');
-if ((PLAYED as readonly string[]).includes(last.hero as string)) hero = last.hero as Hero;
-if (LEVELS.includes(last.level as Level)) level = last.level as Level;
 
 // ---- steering ------------------------------------------------------------------------
 /** Where the finger wants the team to be. */
@@ -291,20 +289,11 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   say();
   view = new View($<HTMLCanvasElement>('stage'), sheet);
   drops = new Drops($('stage'), () => (sim ? view.spot(sim.s.x, 0, 1) : null));
-  $('heroes').replaceChildren(...PLAYED.map((h) => {
-    const b = document.createElement('button'), n = document.createElement('b');
-    b.dataset.hero = h;
-    n.textContent = heroName(h);
-    b.append(face(sheet, h), n);
-    b.addEventListener('click', () => { sound.wake(); sound.play('pick'); take(h); });
-    b.addEventListener('dblclick', start);
-    return b;
-  }));
-  const take = (h: Hero) => { hero = h; for (const b of Array.from($('heroes').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.hero === h)); $('about').textContent = T.heroes[h]; starter($('own'), OWN[h]); };
-  take(hero);
-  $('levels').replaceChildren(...LEVELS.map((l) => { const b = document.createElement('button'); b.textContent = T.levels[l]; b.dataset.level = l; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); set(l); }); return b; }));
-  const set = (l: Level) => { level = l; for (const b of Array.from($('levels').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.level === l)); };
-  set(level);
+  const press = () => { sound.wake(); sound.play('pick'); };
+  const take = (h: Hero) => { hero = h; $('about').textContent = T.heroes[h]; starter($('own'), OWN[h]); };
+  const named = (h: Hero) => { const n = document.createElement('b'); n.textContent = heroName(h); return n; };
+  take(new Choice<Hero>($('heroes'), { of: PLAYED, usual: hero, was: last.hero, draw: (h) => [face(sheet, h), named(h)], change: take, press, twice: start }).value);
+  level = new Choice<Level>($('levels'), { of: LEVELS, usual: level, was: last.level, draw: (l) => T.levels[l], change: (l) => { level = l; }, press }).value;
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
   $('on').addEventListener('click', () => shell.resume());
