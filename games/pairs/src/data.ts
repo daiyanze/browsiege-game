@@ -3,7 +3,7 @@ export const HZ = 60;
 export type Hard = 'easy' | 'normal' | 'hard';
 export const HARDS: Hard[] = ['easy', 'normal', 'hard'];
 /** How many pictures there are, see icons.ts. */
-export const ICONS = 40;
+export const ICONS = 80;
 
 /** Where the rest goes after a pair is gone. `apart` and `inward` go along the long side or the short one, and the last three change their mind each time. */
 export type Move = 'none' | 'down' | 'up' | 'left' | 'right' | 'apartX' | 'apartY' | 'inX' | 'inY' | Keep;
