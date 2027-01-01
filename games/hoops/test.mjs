@@ -562,6 +562,19 @@ async function page(options, work) {
 }
 /** Gives the player the ball in an empty corner of the game. */
 const ready = (p) => p.evaluate(() => { const s = hoops.sim.s; Object.assign(s, { phase: 'live', wait: 0, side: 0, clear: true, clock: 1200 }); s.players.forEach((q, i) => Object.assign(q, { x: i < s.size ? -7 : 7, y: 10, act: { ...q.act, do: 'free' } })); Object.assign(s.players[hoops.me], { x: 0, y: 7, dribble: 0 }); s.ball.held = hoops.me; });
+/** A foe and then a friend get the ball from the air, in the middle of a crowd: what the page says and draws about it. */
+const gets = (p) => p.evaluate(async () => {
+  const g = hoops.sim, s = g.s, me = s.players[hoops.me], foe = s.players.find((q) => q.team !== me.team), mate = s.players.find((q) => q !== me && q.team === me.team), out = [], rest = () => new Promise((r) => setTimeout(r, 90));
+  const take = async (q, by) => {
+    Object.assign(s, { phase: 'live', wait: 0, clear: true, clock: 900, left: 9000 }); s.ball.held = -1; Object.assign(s.ball, { x: 0, y: 9, z: 5, vx: 0, vy: 0, vz: 0 }); Object.assign(s.fly, { kind: 'shot', touched: true, pts: 0, good: false, by: by.id });
+    await new Promise((r) => { const was = g.step; g.step = function (...a) { was.apply(g, a); g.step = was; g.take(q); r(); }; }); await rest();
+    const v = hoops.stage; out.push({ who: v.got.id === q.id && v.got.t < 0.6 && v.got.strong, says: v.bits.filter((b) => b.size === 0.46).map((b) => b.word).pop(), turn: v.turn.t < 0.6 ? v.turn.word : '', team: v.turn.team === q.team, top: document.querySelector('#top').dataset.ball });
+  };
+  s.side = me.team; await new Promise((r) => setTimeout(r, 120)); hoops.stage.turn.t = 9;
+  await take(foe, me); await take(mate, foe); hoops.stage.turn.t = 9; await take(mate, me);
+  return out;
+});
+const told = (r, ours, theirs, def, off) => r.every((v) => v.who) && r[0].turn === theirs && r[0].says === def && r[0].team && r[1].turn === ours && r[1].says === def && r[1].team && r[2].turn === '' && r[2].says === off && r[0].top !== r[1].top && r[1].top === r[2].top;
 const mine = (p) => p.evaluate(() => { const q = hoops.sim.s.players[hoops.me]; return { x: q.x, y: q.y, tried: q.tried, act: q.act.do, held: hoops.sim.s.ball.held === hoops.me }; });
 
 async function keys() {
@@ -588,6 +601,7 @@ async function keys() {
     check('four on a side on a whole court, for two minutes, with the chosen skills', await p.evaluate(([on, off]) => { const s = hoops.sim.s, m = s.players[hoops.me]; return s.ground === 'full' && s.players.length === 8 && s.left === 6000 && m.skills.includes(on) && !m.skills.includes(off) && hoops.stage.look === 'side'; }, [on, off]));
     await ready(p);
     { const a = await p.evaluate(() => hoops.sim.s.players[hoops.me].y); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.up('ArrowRight'); check('from the side, right is right on the screen', await p.evaluate(() => hoops.sim.s.players[hoops.me].y) > a + 0.4); }
+    { const r = await gets(p); check('a rebound shows who has it, and a ribbon says whose ball it is now', told(r, '我方进攻', '对方进攻', '防守篮板！', '进攻篮板！'), JSON.stringify(r)); }
     await p.keyboard.press('Escape'); await p.click('#leave');
     // A cup: win a game, the next one comes, and it is still there after a reload.
     await p.click('[data-tab=cup]'); await p.click('#cups button:nth-child(1)'); await p.click('#start');
@@ -603,6 +617,7 @@ async function keys() {
     // Practice with the keys: what has been done is ticked off, and another part can be had from the pause.
     await p.click('[data-tab=drill]'); await p.click('#drills button:nth-child(1)'); await p.click('#start');
     await p.waitForFunction(() => document.querySelectorAll('#goals div').length >= 6 && !document.querySelector('#clock').textContent.includes(':'), null, { timeout: 5000 }).catch(() => {});
+    check('practice says nothing of whose ball it is', await p.evaluate(() => hoops.stage.turn.t > 1));
     check('practice has a list of what to do, and no clock', await p.locator('#goals div').count() >= 6 && !(await p.textContent('#clock')).includes(':') && await p.locator('#n-red').isHidden());
     await p.waitForTimeout(900); await p.keyboard.down('d'); await p.waitForTimeout(900); await p.keyboard.up('d');
     check('a shot is ticked off', await p.locator('#goals .did[data-goal=jump]').count() === 1, await p.textContent('#goals'));
@@ -727,6 +742,7 @@ async function touch() {
     check('the pass button passes', !(await mine(p)).held);
     await p.waitForTimeout(900);
     check('the buttons say what they do now', (await p.textContent('#b-pass')) !== '传' || (await mine(p)).held, await p.textContent('#b-pass'));
+    { const r = await gets(p); check('on a phone too: who has the rebound, and whose ball it is', told(r, '我方进攻', '对方进攻', '防守篮板！', '进攻篮板！'), JSON.stringify(r)); }
     await p.tap('#hold'); await p.tap('#leave');
     await p.tap('[data-tab=drill]'); await p.tap('#drills button:nth-child(1)'); await p.tap('#start');
     await p.waitForTimeout(900); await send('touchStart', { ...shoot, id: 4 }); await p.waitForTimeout(900); await send('touchEnd');
