@@ -5,7 +5,7 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:legion';
 import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
-import { Loop, Menu, Nudges, Rng, keep, kept, onPress } from '../../../shared/engine';
+import { Loop, Menu, Notice, Nudges, Rng, keep, kept, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -307,8 +307,8 @@ addEventListener('keydown', (e) => {
 function speed(): void { if (!party) fast = !fast; }
 
 // ---- words ---------------------------------------------------------------------------------------------
-let toastFor = 0;
-function toast(s: string, secs = 1.7): void { text('toast', s); $('toast').className = 'on'; toastFor = secs; }
+const notice = new Notice((s) => { if (s) text('toast', s); $('toast').className = s ? 'on' : ''; });
+function toast(s: string, secs = 1.7): void { notice.say(s, secs); }
 let leaked = 0, said = 0;
 function hear(events: Ev[]): void {
   const team = 'hall' in place ? place.hall : sim.f.team(place.lane);
@@ -559,7 +559,7 @@ function tick(dt: number): void {
     // With the own lane safe, the host is where things happen.
     if (shell.now === 'play' && !chosen && atHome() && sim.s.phase === 'fight' && !sim.s.zones[sim.f.zone(ME)].length && sim.s.zones[sim.f.hall(us())].some((b) => b.foe)) see({ hall: us() });
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
-    if (toastFor > 0 && (toastFor -= dt) <= 0) $('toast').className = '';
+    notice.step(dt);
   }
   if (loop.due(run)) view.draw(sim, run ? dt : 0, between, look());
   if (shell.now === 'play') { hud(); view.map(map$, sim, place, ME); }
