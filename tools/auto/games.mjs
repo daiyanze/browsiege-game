@@ -240,6 +240,19 @@ export const GAMES = [
     },
   },
   {
+    id: 'pairs', name: '关闭重复标签页', coins: 'average',
+    jobs: (long) => ['average', 'good', 'slow', 'easy', 'hard', 'still'].map((k) => ({ key: k, script: 'games/pairs/tools/balance', n: k === 'still' ? 4 : long ? 200 : 40, lot: 20, args: (n) => [n, k] })),
+    judge(r, c) {
+      const all = (k, from = 1, to = 24) => { const sum = { n: 0, won: 0, secs: 0, stars: 0, free: 0 }; for (let l = from; l <= to; l++) { const q = r[k].cells[`${k} ${l}`]; for (const f in sum) sum[f] += q[f]; } return sum; };
+      c.sound('没有能连的、或打不完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      const a = all('average'), rate = (k) => { const q = all(k); return q.won / q.n; };
+      c.fact('普通玩家一局', `${Math.round(a.secs / a.n)} 秒，过关时平均 ${(a.stars / Math.max(1, a.won)).toFixed(1)} 颗星，免费重排 ${(a.free / a.n).toFixed(1)} 次`);
+      for (const [k, name, from, to, want] of [['average', '普通难度，普通玩家过前 8 关', 1, 8, [0.9, 1]], ['average', '普通难度，普通玩家过后 8 关', 17, 24, [0.6, 0.98]], ['good', '普通难度，熟练玩家过后 8 关', 17, 24, [0.9, 1]], ['slow', '普通难度，慢的玩家过前 4 关', 1, 4, [0.8, 1]], ['easy', '轻松难度，普通玩家全部关卡', 1, 24, [0.95, 1]], ['hard', '困难难度，普通玩家全部关卡', 1, 24, [0.3, 0.8]]]) { const q = all(k, from, to); c.rate(name, q.won, q.n, want); }
+      c.order('普通比困难容易', rate('average'), rate('hard'), PCT);
+      const s = all('still'); c.rate('什么都不做', s.won, s.n, [0, 0]);
+    },
+  },
+  {
     id: 'slide', name: '滑动验证', coins: 'all',
     jobs: (long) => ['normal', 'easy', 'hard', 'ways', 'arms', ...(long ? ['ups'] : [])].map((k) => ({ key: k, script: 'games/slide/tools/balance', n: long ? 96 : 24, lot: 12, args: (n) => [n, k] })),
     judge(r, c) {
@@ -253,7 +266,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'pinball', name: '跳出率', coins: 'average good',
+    id: 'pinball', name: '跳出率', coins: 'average',
     jobs: (long) => ['average', 'good', 'easy', 'hard', 'still'].map((k) => ({ key: k, script: 'games/pinball/tools/balance', n: long ? 96 : 16, lot: 8, args: (n) => [n, k] })),
     judge(r, c) {
       const NAMES = { home: '首页', servers: '机房', spam: '垃圾邮件', firewall: '防火墙', router: '路由器', split: '分屏', loading: '正在加载', scroll: '无限下滑', feed: '推荐算法', chat: '群聊' };
