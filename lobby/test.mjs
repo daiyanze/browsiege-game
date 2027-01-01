@@ -526,12 +526,12 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   check(`${says}: a jump is seen by the others`, await flies);
   await b.evaluate(() => { location.hash = 'pool'; });
   await a.bringToFront();
-  check(`${says}: one sees what the others play`, await until(a, three.replace('Bob', 'Bob (playing Empty Trash)')), await names(a));
+  check(`${says}: one sees what the others play`, await until(a, three.replace('Bob', 'Bob (playing Billiards)')), await names(a));
   // Longer than anybody is waited for.
   await b.waitForFunction(() => document.getElementById('wait').hidden && !window.__hall);
   const seat = await a.evaluate(() => { window.__hall.stand('bar'); return [window.__hall.me.x, window.__hall.me.z]; });
   await b.waitForTimeout(6000);
-  check(`${says}: a game does not lose the room`, await until(a, three.replace('Bob', 'Bob (playing Empty Trash)')) && await b.locator('#room').count() === 1, await names(a));
+  check(`${says}: a game does not lose the room`, await until(a, three.replace('Bob', 'Bob (playing Billiards)')) && await b.locator('#room').count() === 1, await names(a));
   await b.bringToFront(); await b.evaluate(() => document.getElementById('out').click());
   check(`${says}: and after it the others are where they are now`, await b.waitForFunction(([x, z]) => { const f = [...(window.__hall?.friends.values() ?? [])].find((o) => o.tint === 1); return f && window.__hall.friends.size === 2 && Math.hypot(f.x - x, f.z - z) < 0.3; }, seat, { timeout: 8000 }).then(() => true, () => false) && await until(a, three), await names(a));
   await b.close();
@@ -763,7 +763,7 @@ if (part('together') && from === 'app') {
   }
   // One plays, the other does not.
   await a.bringToFront(); await a.evaluate(() => { location.hash = 'hearts'; }); await a.waitForTimeout(1500); await b.bringToFront(); await b.waitForTimeout(500);
-  check('who plays something stays in the room for the other', (await heads(b)) === 'P1 Ann (playing Unlike) | P2 Bob', await heads(b));
+  check('who plays something stays in the room for the other', (await heads(b)) === 'P1 Ann (playing Hearts) | P2 Bob', await heads(b));
   await a.bringToFront(); await a.evaluate(() => document.getElementById('out').click()); await a.waitForTimeout(500);
   for (const p of [a, b]) { await p.bringToFront(); await p.evaluate(() => { location.hash = 'hoops'; }); await inGame(p, 'hoops'); }
   const inside = (p) => p.frames().find((f) => /games\/hoops/.test(f.url()));
@@ -1040,12 +1040,12 @@ if (part('walk')) {
     await page.evaluate(() => window.__hall.stand('bar')); await page.keyboard.press('m');
     check('map: M opens it where one is', await shows(page, '#plan') && await name() === 'Bar', await name());
     await page.keyboard.press('ArrowLeft'); const left = await name(); await page.keyboard.press('ArrowRight');
-    check('map: the arrows choose', left === 'Split Screen' && await name() === 'Bar', `${left}, ${await name()}`);
+    check('map: the arrows choose', left === 'Chinese Chess' && await name() === 'Bar', `${left}, ${await name()}`);
     await page.keyboard.press('m'); check('map: M closes it', await shows(page, '#plan', 'hidden'));
     await page.click('#mini');
     const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('poker'));
     await page.mouse.click(b.x + (b.width * x) / 125, b.y + (b.height * (z - 2)) / 77.5);
-    check('map: a click chooses', await name() === 'Select All', `${await name()} ${z}`);
+    check('map: a click chooses', await name() === 'Texas Hold’em', `${await name()} ${z}`);
     await page.keyboard.press('Enter'); await at(page, 'poker');
     check('map: and one walks there', await page.locator('#plan').isHidden());
     await page.keyboard.press('Escape'); await press(page, '#tabs > :nth-child(4)'); await page.locator('[data-set=map] button').last().click(); await press(page, '#done');
@@ -1147,7 +1147,7 @@ if (part('walk')) {
     await page.focus('#scores'); await page.keyboard.press('Enter');
     check('scoreboard: in the menu', await shows(page, '#board') && await focus(page) === 'boardAll' && /3 rounds, 2 won/.test(await page.locator('#boardSum').innerText()));
     let all = await rows(page);
-    check('scoreboard: each game, the last one first', all.length === 2 && /^Blank Tabs Best: Moves: 88 1 won/.test(all[0]) && /1 won 1 lost/.test(all[1]), all.join(' | '));
+    check('scoreboard: each game, the last one first', all.length === 2 && /^Solitaire Best: Moves: 88 1 won/.test(all[0]) && /1 won 1 lost/.test(all[1]), all.join(' | '));
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     all = await rows(page);
     check('scoreboard: a game shows its own rounds', all.length === 2 && /Lost 0 : 2/.test(all[0]) && /Won 2 : 1/.test(all[1]), all.join(' | '));

@@ -1,10 +1,10 @@
-# 管理员（三人扑克）
+# 斗地主
 
-外文名 Run as Admin。玩法是斗地主：叫分最高的人当“管理员”，拿走三张底牌，一个人对两个“访客”，哪边先有人出完哪边赢。你对两个电脑，三档难度，五种语言。只记分，不下注，没有金币。游戏里不写“斗地主”“地主”“农民”。官网用 `<html data-hall>` 写“返回列表”去的地址。
+按斗地主的规则：叫分最高的人当“管理员”，拿走三张底牌，一个人对两个“访客”，哪边先有人出完哪边赢。你对两个电脑，三档难度，五种语言。只记分，不下注，没有金币。游戏里不写“斗地主”“地主”“农民”。官网用 `<html data-hall>` 写“返回列表”去的地址。
 
 - `bun build.mjs --admin` 只生成 `dist/admin/`（`index.html` 和 `admin.js`），直接打开就能玩。
 - `src/rules.ts` 是规则，`bots.ts` 是电脑，`words.ts` 是五种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏，`sound.ts` 是声音。
-- 牌桌、座位、手牌操作和页面样式都是共用的（`shared/content/` 的 `table.ts`、`hands.ts`、`seats.ts`、`hand.ts`、`cards.css`），改它们“谁是队友”“最大化”也会变，三款的测试都要跑。大小王是 `cards.ts` 的 `jokerFace`。这一款自己的样式在 `page.html` 的第二个 `<style>`：三人桌没有对面，那里放底牌，`#s2` 坐左边。
+- 牌桌、座位、手牌操作和页面样式都是共用的（`shared/content/` 的 `table.ts`、`hands.ts`、`seats.ts`、`hand.ts`、`cards.css`），改它们“红十”“大老二”也会变，三款的测试都要跑。大小王是 `cards.ts` 的 `jokerFace`。这一款自己的样式在 `page.html` 的第二个 `<style>`：三人桌没有对面，那里放底牌，`#s2` 坐左边。
 
 ## 规则
 

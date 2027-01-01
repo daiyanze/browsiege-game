@@ -2,7 +2,7 @@
 import type { Level, TableId, Tag } from './data';
 
 /** The working title. It stands only here. */
-export const NAME = { zh: '跳出率', other: 'Bounce Rate' };
+export const NAME = { zh: '弹珠台', en: 'Pinball', fr: 'Flipper', de: 'Flipper', pt: 'Pinball' };
 
 export interface Words {
   intro: string; start: string; hall: string; levels: Record<Level, string>;
@@ -126,7 +126,7 @@ export const ALL = { zh, en, fr, de, pt };
 const asked = typeof document === 'undefined' ? 'en' : document.documentElement.lang.slice(0, 2).toLowerCase();
 export const lang = (asked in ALL ? asked : 'en') as keyof typeof ALL;
 export const T: Words = ALL[lang];
-export const name = lang === 'zh' ? NAME.zh : NAME.other;
+export const name = NAME[lang];
 /** The same task where the number stands beside it. */
 export const short = (tag: Tag, n: number): string => T.tasks[tag]!(n).replace(/\s*:?\s*\d+(\s*(次|圈|块|times)$)?/, '');
 /** Numbers as they are written there. */

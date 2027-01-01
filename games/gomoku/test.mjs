@@ -1,4 +1,4 @@
-// Connected: the rules and the computer on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
+// Gomoku: the rules and the computer on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
 // Needs `bun build.mjs --gomoku` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `sizes` runs one part, and they can run at the same time.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';

@@ -1,4 +1,4 @@
-// Maximize with friends: up to four at the table. Everybody sees it from their own chair and knows only their own cards.
+// Big Two with friends: up to four at the table. Everybody sees it from their own chair and knows only their own cards.
 import { Rng } from '../../../shared/engine';
 import { FOUR, company, from, seen, type TurnGame } from '../../../shared/online';
 import { one, whole } from '../../../shared/online/check';
