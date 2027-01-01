@@ -103,6 +103,8 @@ if (pages.length) {
       await page.click('#heroes button:nth-child(23)'); await page.waitForTimeout(200); const bee = await drawn();
       check('the king is the animal that was chosen, and then no other piece is', bee[10] !== badger[10] && bee[8] !== badger[8] && bee[0] === badger[0]);
       await page.click('#skins button:nth-child(2)'); const old = await drawn(); check('the old shapes can be chosen', old.every((x, i) => x !== bee[i]) && new Set(old).size === 12); await page.click('#skins button:nth-child(1)');
+      check('no hand unless it is turned on', await page.evaluate(() => !chess.hands && !chess.view.hand));
+      await page.click('#set'); await page.click('#hands'); await page.screenshot({ path: 'dist/out/chess-settings.png' }); check('the settings turn it on', await page.evaluate(() => chess.hands)); await page.keyboard.press('Escape');
       await page.click('#start'); await still(page);
       check('the board fills the window', await page.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(); return !r.left && !r.top && r.width === innerWidth && r.height === innerHeight && chess.view.u * 8 > innerHeight * 0.93; }));
       await page.mouse.click(...await spot(page, 52));
