@@ -118,7 +118,7 @@ export class Stage {
   set(full: boolean, look: Look): void { this.full = full; this.look = full ? 'side' : look; this.cx = 0; this.fit(); }
   /** Where a place of the rules is as one sees it: to the right, and towards us. */
   private spot(x: number, y: number): [number, number] { return this.look === 'side' ? [y - (this.full ? COURTS.full.deep : COURTS.half.deep) / 2, 7.5 - x] : [x, y]; }
-  private at(x: number, y: number, z = 0) { const [a, b] = this.spot(x, y); return this.view.at(a, b, z); }
+  private at(x: number, y: number, z = 0) { return this.look === 'side' ? this.view.at(y - (this.full ? COURTS.full.deep : COURTS.half.deep) / 2, 7.5 - x, z) : this.view.at(x, y, z); }
   /** Turns what a thumb or a key wants on the screen into the directions of the rules. */
   steer(i: Input): Input { return this.look === 'side' ? { ...i, x: -i.y, y: i.x } : i; }
   /** How far the picture is moved to the side at most. */
@@ -154,13 +154,28 @@ export class Stage {
   private draws(a: { x: number; y: number }[], fill: string | null, edge: string | null, width: number): void {
     const g = this.g;
     g.beginPath();
-    a.forEach((q, i) => { if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+    for (let i = 0; i < a.length; i++) { const q = a[i]; if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
+    this.inks(fill, edge, width);
+  }
+  /** Fills and edges the way that has been laid. */
+  private inks(fill: string | null, edge: string | null, width: number): void {
+    const g = this.g;
     if (fill) { g.closePath(); g.fillStyle = fill; g.fill(); }
     if (edge) { g.strokeStyle = edge; g.lineWidth = width; g.lineJoin = g.lineCap = 'round'; g.stroke(); }
   }
-  private line(a: P3[], fill: string | null, edge: string | null = null, width = 0): void { this.draws(a.map((p) => this.at(...p)), fill, edge, width); }
+  private line(a: P3[], fill: string | null, edge: string | null = null, width = 0): void {
+    const g = this.g, side = this.look === 'side', mid = (this.full ? COURTS.full.deep : COURTS.half.deep) / 2;
+    g.beginPath();
+    for (let i = 0; i < a.length; i++) { const p = a[i], q = side ? this.view.at(p[1] - mid, 7.5 - p[0], p[2]) : this.view.at(p[0], p[1], p[2]); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
+    this.inks(fill, edge, width);
+  }
   /** The same, but placed as it is seen. */
-  private seen(a: P3[], fill: string | null, edge: string | null = null, width = 0): void { this.draws(a.map((p) => this.view.at(...p)), fill, edge, width); }
+  private seen(a: P3[], fill: string | null, edge: string | null = null, width = 0): void {
+    const g = this.g;
+    g.beginPath();
+    for (let i = 0; i < a.length; i++) { const p = a[i], q = this.view.at(p[0], p[1], p[2]); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
+    this.inks(fill, edge, width);
+  }
   private floor(x0: number, y0: number, x1: number, y1: number, fill: string): void { this.line([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], fill); }
   private court(): void {
     const g = this.g, { w } = this.view, h = this.c.height, side = this.look === 'side', { half, deep } = this.full ? COURTS.full : COURTS.half;
