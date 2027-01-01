@@ -1,5 +1,6 @@
 // Three people at a table play a game with the same mod: `bun test/friends-mods.mjs siege`, after building it. The first one picks, the
 // others are asked, one says no and comes later, the round is the same for all, the lead goes, and the mod ends for everybody.
+// With `--served` the room is on a server. It knows nothing of mods, so in the frames a player leads as anywhere else.
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
@@ -9,7 +10,7 @@ import { SEAT } from './seat.mjs';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); return ok; };
-const args = process.argv.slice(2), id = args.find((a) => !a.startsWith('--')) ?? 'siege', touch = args.includes('--touch'), lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'zh-CN';
+const args = process.argv.slice(2), id = args.find((a) => !a.startsWith('--')) ?? 'siege', touch = args.includes('--touch'), served = args.includes('--served'), lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'zh-CN';
 const kit = await import(resolve(`games/${id}/online.test.mjs`)), html = { headers: { 'content-type': 'text/html' } };
 const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   const path = new URL(req.url).pathname, file = `dist${path}`;
@@ -28,13 +29,14 @@ try {
   await page.goto(server.url.href);
   const sides = [];
   const sit = async (me) => {
-    await page.evaluate(([me, id, w, h]) => { const f = document.createElement('iframe'); f.style.cssText = `border:0;width:${w}px;height:${h}px;flex:none`; f.src = `/seat#${me}/${id}/index.html`; f.id = `f${me}`; document.body.append(f); }, [me, id, w, h]);
+    await page.evaluate(([me, id, w, h, served]) => { const f = document.createElement('iframe'); f.style.cssText = `border:0;width:${w}px;height:${h}px;flex:none`; f.src = `/seat${served ? '?served' : ''}#${me}/${id}/index.html`; f.id = `f${me}`; document.body.append(f); }, [me, id, w, h, served]);
     const seat = await (await page.waitForSelector(`#f${me}`)).contentFrame(), g = await (await seat.waitForSelector('iframe')).contentFrame();
     await g.waitForFunction(() => window.__party && document.getElementById('modgo'), null, { timeout: 20000 });
     return (sides[me] = { seat, g });
   };
   for (const me of [0, 1, 2]) await sit(me);
   const [a, b, c] = sides.map((s) => s.g);
+  if (served) check('the room is on a server', await a.evaluate(() => window.__party.table.served));
   /** The game in the frame. */
   const inner = async (g) => { const f = await (await g.waitForSelector('#modframe iframe', { timeout: 8000 })).contentFrame(); await f.waitForFunction(() => window.__party, null, { timeout: 15000 }); return f; };
   const framed = (g) => g.evaluate(() => !!document.querySelector('#modframe iframe'));

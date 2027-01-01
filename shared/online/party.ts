@@ -3,7 +3,7 @@
 import { picture } from '../engine';
 import type { Deal, Together } from './deal';
 import { Live, type LiveGame } from './live';
-import { Table, lineHere, type Line } from './table';
+import { SERVER, Table, lineHere, type Line } from './table';
 import { Turns, type TurnGame } from './turns';
 import { Moves, type MoveGame } from './moves';
 import { Race, type RaceGame } from './race';
@@ -137,15 +137,19 @@ export class Party<P, O> {
       this.last = Math.max(this.last, last);
       if (first) this.tell(from);
       this.draw();
-    } else if (m?.k === 'deal' && from === this.table.lead) this.take(m.deal);
+    } else if (m?.k === 'deal' && (this.table.served && !this.solo(m.deal) ? from === SERVER : from === this.table.lead)) this.take(m.deal);
+    else if (m?.k === 'broke' && from === SERVER && this.deal?.round === m.round) { this.say(this.w.gone); this.done(); this.host.back(); }
   }
   /** Whoever plays: ready, and not more than there are places. */
   private get able() { return this.table.people.filter((p) => (p.id === this.table.me ? this.card.ready : this.cards.get(p.id)?.ready)).slice(0, this.host.game.seats[1]); }
-  /** Gives out a round. Only the one who leads. */
+  /** Somebody who plays by themselves may stand still, so not even a server goes on without them. */
+  private solo(d: any): boolean { return Array.isArray(d?.who) && d.who.length < 2; }
+  /** Gives out a round, or asks the server to. Only the one who leads. */
   private start(): void {
     const who = this.able.map((p) => ({ id: p.id, name: p.name, color: p.color, pick: this.host.game.pick(p.id === this.table.me ? this.card.pick : this.cards.get(p.id)!.pick) }));
     if (!this.table.leads || !this.card.ready || who.length < this.host.game.seats[0]) return;
     const deal: Deal<P, O> = { round: this.last + 1, seed: Math.floor(Math.random() * 2 ** 31), lead: this.table.me, who, opts: this.host.sides ? { ...this.opts!, versus: this.card.versus } : this.opts! };
+    if (this.table.served && !this.solo(deal)) return this.table.say('party', { k: 'go', deal }, SERVER);
     this.table.say('party', { k: 'deal', deal });
     this.take(deal);
   }
@@ -177,7 +181,7 @@ export class Party<P, O> {
   playLive<Sim, I>(game: LiveGame<Sim, I, any, any>, read: () => I, told: (events: any[]) => void): Live<Sim, I> { return (this.live = new Live(this.table, this.deal!, game, read, told)); }
   playTurns<G, A, V>(game: TurnGame<G, A, V, any, any>): Turns<G, A, V> {
     const lead = this.deal!.lead;
-    return (this.turns = new Turns(this.table, this.deal!, game, () => { this.say(this.w.ended(this.nameOf(lead))); this.done(); this.host.back(); }));
+    return (this.turns = new Turns(this.table, this.deal!, game, () => { this.say(lead === SERVER ? this.w.gone : this.w.ended(this.nameOf(lead))); this.done(); this.host.back(); }));
   }
   playMoves<G, A>(game: MoveGame<G, A, any, any>): Moves<G, A> { return (this.moves = new Moves(this.table, this.deal!, game)); }
   playRace(told: () => void): Race { return (this.race = new Race(this.table, this.deal!, this.host.game as RaceGame<P, O>, told)); }
@@ -192,7 +196,7 @@ export class Party<P, O> {
   private held = false;
   private look(): void {
     const waits = !!this.live?.waiting;
-    if (waits) this.say(this.w.hold(this.nameOf(this.live!.lead)), 0); else if (this.held) this.line.hidden = true;
+    if (waits) this.say(this.live!.lead === SERVER ? this.w.holdServer : this.w.hold(this.nameOf(this.live!.lead)), 0); else if (this.held) this.line.hidden = true;
     this.held = waits;
   }
   private changed(): void {

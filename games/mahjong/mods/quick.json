@@ -1,0 +1,16 @@
+{
+  "api": 1,
+  "id": "quick",
+  "version": "1.0.0",
+  "name": { "zh": "轻松和牌", "en": "Easy going", "fr": "Main facile", "de": "Leicht gemacht", "pt": "Mão fácil" },
+  "about": {
+    "zh": "国标 1 番就能和；四川最多算 64 分，一局只打 1、2 或 4 盘",
+    "en": "One point is enough by the official rules; up to 64 in Sichuan; games of 1, 2 or 4 hands",
+    "fr": "Un seul point suffit avec les règles officielles ; jusqu’à 64 au Sichuan ; parties de 1, 2 ou 4 mains",
+    "de": "Nach den offiziellen Regeln genügt ein Punkt; in Sichuan bis zu 64; Spiele über 1, 2 oder 4 Runden",
+    "pt": "Um ponto basta nas regras oficiais; até 64 em Sichuan; partidas de 1, 2 ou 4 mãos"
+  },
+  "lengths": [1, 2, 4],
+  "gb": { "least": 1 },
+  "sc": { "most": 64 }
+}

@@ -1,6 +1,6 @@
 # 手机 App（小样）
 
-iOS 和安卓共用的外壳（Capacitor 9）。打开就是游戏大厅（`lobby/`），里面是全部 29 款游戏（不含要靠浏览器插件的开放世界），名单、颜色、文字在 `games.json`。全部打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里。网页包和电脑程序的首页不是大厅，是 `web/index.html` 的列表（`src/shell.ts`、`src/home.ts`，`bun build.mjs --site`）。
+iOS 和安卓共用的外壳（Capacitor 9）。打开就是游戏大厅（`lobby/`），里面是 34 款游戏（不含要靠浏览器插件的开放世界，和还没放进来的弹珠台“跳出率”），名单、颜色、文字在 `games.json`。全部打包在 App 里，没网也能玩。游戏代码和官网完全相同，不知道自己在 App 里。网页包和电脑程序的首页不是大厅，是 `web/index.html` 的列表（`src/shell.ts`、`src/home.ts`，`bun build.mjs --site`）。
 
 - `bun build.mjs --app`（在仓库根目录跑）生成 `app/www/`。加游戏：名字、颜色、介绍写在 `games.json`（网页包和电脑程序的首页列表也用它，`cast` 是那里的三张图），顺序、分类和在大厅里要有的东西见 `lobby/README.md`。`way` 写 `landscape` 或 `portrait` 就锁住方向。`lobby/games.json` 里有、这里没有的游戏，场地对不上，打包会报错。开放世界的图和代码不会打进包，`bun app/test/home.mjs files` 会查。
 - `src/hall.ts`：App 唯一的一页，由它启动大厅，一直开着，游戏在框里开。App 的事都在这里：震动、返回键（游戏中先暂停，再按回大厅，再按回标题，再按离开；不能暂停的先提醒一次）、切到后台暂停、按 `games.json` 锁横竖屏、存档、更新。刘海的边距也由它留给框。怎么暂停一款游戏在 `lobby/src/inside.ts`。

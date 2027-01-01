@@ -7,8 +7,10 @@ import { coins, cookies } from '../../shared/content/coins';
 import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
-import { Company, canMeet, type Self } from './company';
+import { Ask } from './ask';
+import { Company, canMeet, type House, type Self } from './company';
 import { Seated } from './tables';
+import { Talk, idlePads, within } from './talk';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
 import { D, W, placeOf, push, type Chair, type Place } from './hall/plan';
 import { HallMap } from './map';
@@ -63,7 +65,7 @@ function toast(text: string): void { $('toast').textContent = text; $('toast').h
 // ---- where one is ---------------------------------------------------------------------------------
 type Screen = 'title' | 'modes' | 'party' | 'hallway' | 'shelf' | 'bye';
 let now: Screen = 'title';
-const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'facts'] as const;
+const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'help', 'ask', 'talk', 'facts'] as const;
 type Over = (typeof OVERS)[number];
 /** What lies on top of it, the last one highest. */
 let over: Over[] = [];
@@ -72,7 +74,9 @@ let game: Game | null = null;
 let came: 'title' | 'hallway' = 'title';
 /** Where the focus goes when what is on top closes. */
 const before: (HTMLElement | null)[] = [];
-const top = (): HTMLElement => (game ? $('wait') : $(over[over.length - 1] ?? now));
+/** The page of the chat also opens over a game. */
+const talking = (): boolean => over[over.length - 1] === 'talk';
+const top = (): HTMLElement => (game && !talking() ? $('wait') : $(over[over.length - 1] ?? now));
 /** Whether this is the edit version of the hall, in which one moves things about. build.mjs says so. */
 declare const EDIT: boolean;
 /** Whether this is the hall of the phone app: with fewer games, without mods. app/src/hall.ts runs it. */
@@ -84,11 +88,12 @@ const edit = EDIT ? new Edit((id) => GAMES.find((g) => g.id === id)?.name.zh ?? 
 const strolls = (): boolean => now === 'hallway' && !!hall && !game && !over.length && !edit?.on;
 function layers(): void {
   for (const s of all$('.screen')) { s.hidden = s.id !== now; s.inert = !!game || over.length > 0; }
-  for (const o of OVERS) { $(o).hidden = !over.includes(o); $(o).inert = !!game || over[over.length - 1] !== o; }
+  for (const o of OVERS) { $(o).hidden = !over.includes(o); $(o).inert = (!!game && o !== 'talk') || over[over.length - 1] !== o; }
   if (!over.includes('facts')) reel('');
   document.body.classList.toggle('pops', over.some((o) => THIN.includes(o)));
   $('view').hidden = now === 'shelf' || now === 'bye' || now === 'modes';
   document.body.classList.toggle('in', !!game);
+  beside();
   if (hall) hall.tour = now !== 'hallway';
   music(!game && now !== 'bye');
   keys.clear(); thumbs.clear(); pad.clear(); nudges.clear();
@@ -114,17 +119,18 @@ function lift(): void {
   glass();
   layers();
   const to = before.pop();
+  if (game) return goOn();
   if (over.length || now !== 'hallway') to?.focus({ preventScroll: true }); else sign(true);
 }
 /** One step back, for Escape and for the button of the gamepad that says no. */
 function back(): void {
   sing('back');
-  if (game) return close();
+  if (game && !talking()) return close();
   if (over[over.length - 1] === 'board' && board.back()) return;
   if (over.length) return lift();
   if (now === 'hallway') return settings();
   if (now === 'title') return $('quit').focus({ preventScroll: true });
-  if (now === 'party') { if (!busy) { arrive(); $('multi').focus(); } return; }
+  if (now === 'party') { if (busy) return; if (metFrom === 'hallway') return go('hallway'); if (metFrom === 'title') { go('title'); return $('together').focus({ preventScroll: true }); } arrive(); $('multi').focus(); return; }
   if (now === 'shelf' && came === 'hallway') return go('hallway');
   const from = now;
   if (from === 'modes') closet.drop();
@@ -150,12 +156,13 @@ function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
 /** Another category, where there are any. */
 function turnTab(by: number): boolean {
   const on = top().id;
-  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else return false;
+  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else return false;
   return true;
 }
 for (const b of all$('.turns')) b.onclick = () => turnTab(Number(b.dataset.by));
 
 if (IN_APP) $('mods').hidden = true;
+$('together').hidden = !canMeet;
 
 // ---- the title ------------------------------------------------------------------------------------
 const items = all$('#menu button');
@@ -164,6 +171,7 @@ function stand(b: HTMLElement): void { for (const i of items) i.classList.toggle
 for (const b of items) { b.onfocus = () => stand(b); b.onpointerenter = (e) => { if (e.pointerType === 'mouse' && now === 'title' && document.activeElement !== b) b.focus({ preventScroll: true }); }; }
 new ResizeObserver(() => stand(items.find((b) => b.classList.contains('under')) ?? items[0])).observe($('menu'));
 $('enter').onclick = () => arrive();
+$('together').onclick = () => meet('title');
 $('all').onclick = () => { came = 'title'; list('games'); };
 $('mods').onclick = () => { came = 'title'; list('mods'); };
 $('scores').onclick = () => tally();
@@ -282,12 +290,13 @@ const nudges = new Nudges(pad);
 const KIN: Record<string, () => void> = {
   lang: () => { show(); set.show(); void said().then((w) => hall?.say(w)); },
   music: () => volumes(prefs.sound, prefs.music), sound: () => { volumes(prefs.sound, prefs.music); sing('pick'); },
+  chat: () => talk.set(), voice: () => { talk.set(); talk.show(); }, friends: () => talk.set(),
   look: () => hall?.tune(tuned()), zoom: () => hall?.tune(tuned()), calm: () => { document.body.classList.toggle('still', prefs.calm); hall?.tune(tuned()); },
   shadows: () => hall?.tune(tuned()), fps: () => { $('fps').hidden = !prefs.fps; }, tags: () => tags(), map: () => hint(), keys: () => bind(), pads: () => hint(), games: () => {}, most: () => {}, fine: () => {}, doze: () => {}, buzz: () => { if (prefs.buzz) navigator.vibrate?.(60); },
 };
 const set = new Settings(pad, {
-  changed(what) { if (what === 'all') { for (const k of ['calm', 'music', 'keys', 'pads', 'look', 'tags', 'map', 'fps']) KIN[k](); looks(); bank.show(); } else KIN[what]?.(); hint(); },
-  name: () => nameField(document.createElement('span')), tints: () => tintRow(document.createElement('span')), beast, say: toast,
+  changed(what) { if (what === 'all') { for (const k of ['calm', 'music', 'keys', 'pads', 'look', 'tags', 'map', 'fps', 'chat', 'voice']) KIN[k](); looks(); bank.show(); } else KIN[what]?.(); hint(); },
+  name: () => nameField(document.createElement('span')), tints: () => tintRow(document.createElement('span')), beast, say: toast, meets: canMeet,
 });
 function settings(): void {
   // What the rows were made of last time is not needed any more.
@@ -388,7 +397,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ba
 let company: Company | null = null, busy = false;
 nameField(document.querySelector('#robe .name')!); tintRow(document.querySelector('#robe .tints')!);
 $('solo').onclick = () => { closet.drop(); leaveAll(); enter(); };
-$('multi').onclick = () => { closet.drop(); go('party'); typed = ''; code(); say(t().sameNet); };
+$('multi').onclick = () => { closet.drop(); meet('modes'); };
+/** Where one was before one looked for friends. One can also do that when one is in the hall already. */
+let metFrom: 'title' | 'modes' | 'hallway' = 'modes';
+function meet(from: typeof metFrom): void { if (!canMeet) return toast(t().netOnly); metFrom = from; go('party'); typed = ''; code(); say(t().sameNet); }
 $('multi').hidden = !canMeet;
 const say = (text: string): void => { $('partySay').textContent = text; };
 let typed = '';
@@ -402,7 +414,33 @@ function type(c: string): void {
   code();
   if (typed.length === 4) void meetUp(typed);
 }
-$('host').onclick = () => void meetUp('');
+$('host').onclick = () => void meetUp(house?.code ?? '');
+/** The server on this computer. It is there without a window too, so it is asked for when the page opens. */
+const server = window.lobbyServer ?? null;
+let house: House | null = null;
+function housed(): void {
+  $('hostName').textContent = house ? put(t().servedAt, { code: house.code }) : t().host;
+  $('hostLine').textContent = house ? put(t().servedLine, { n: house.people }) : t().hostLine;
+  $('host').textContent = house ? t().goIn : t().hostDo;
+  $('serve').textContent = house ? t().serveStop : t().serve;
+  $('serveLine').textContent = t().serveLine;
+  $('serve').hidden = !server; $('serveLine').hidden = !server || !!house;
+}
+server?.on((now) => { house = now; housed(); });
+void server?.now().then((now) => { house = now; housed(); });
+$('serve').onclick = async () => {
+  if (busy || !server) return;
+  busy = true; sing('tick');
+  try {
+    if (house) { await server.stop(); say(t().serveOff); }
+    else {
+      say(t().serving);
+      const s = await server.start({ room: `Browsiege {code} (${put(t().people, { n: '{n}' })})`, open: t().openHall, stop: t().serveStop, quit: t().quit });
+      if ('no' in s) { say(s.no === 'blocked' ? t().blocked : t().offline); sing('back'); } else { house = s; housed(); say(put(t().serveOn, { code: s.code })); }
+    }
+  } catch { say(t().offline); }
+  busy = false;
+};
 /** Opens a room, or goes into the one with this code. */
 async function meetUp(to: string): Promise<void> {
   if (busy) return;
@@ -417,9 +455,9 @@ async function meetUp(to: string): Promise<void> {
       for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
       last = names;
       // Whoever takes over opens the door at another address.
-      if (room && company.code !== room) toast(put(t().newCode, { code: company.code }));
+      if (room && company.code !== room) toast(put(company.served ? t().movedCode : t().newCode, { code: company.code }));
       room = company.code;
-      looks();
+      looks(); talk.mates();
       table?.changed();
     }, at: (id: number, p: { x: number; z: number; y: number; way: number; moves: boolean }) => { spots.set(id, p); hall?.place(id, p.x, p.z, p.way, p.moves, p.y); }, did(id: number, what: string, n: number) {
       if (what === 'confetti' || what === 'rocket') { hall?.burst(id, what); if (strolls()) sing(what === 'rocket' ? 'rocket' : 'pop', 0.6); return; }
@@ -427,15 +465,18 @@ async function meetUp(to: string): Promise<void> {
       if (m && !game) toast(words('friend', { name: `P${id + 1} ${m.name}`, what: wearOf(what) ? nameOf(what) : called(what, n) }));
       if (what === 'jackpot') hall?.burst(id, 'confetti');
     }, table(from: number, id: string, data: unknown) { table?.heard(from, id, data); },
-    ended() { company = null; table?.over(); table = null; looks(); toast(t().hostLeft); } };
+    ended() { company = null; table?.over(); table = null; talk.join(null); if (talking()) lift(); looks(); toast(t().hostLeft); } };
     company = to ? await Company.join(to, self(), with_) : await Company.open(self(), with_);
     room = company.code;
     last = new Map(company.all.filter((m) => m.id !== company!.me).map((m) => [m.id, m.name]));
     busy = false;
-    enter();
+    talk.join(company);
+    // Whoever is in the hall already stays where they are.
+    if (metFrom === 'hallway') { looks(); go('hallway'); } else enter();
+    if (!to) toast(put(t().opened, { code: company.code }));
   } catch (e) { const why = Company.why(e); say(why === 'solo' || why === 'game' ? t().offline : t()[why]); typed = ''; code(); busy = false; sing('back'); }
 }
-function leaveAll(): void { company?.leave(); company = null; table?.over(); table = null; looks(); }
+function leaveAll(): void { talk.join(null); company?.leave(); company = null; table?.over(); table = null; looks(); }
 /** The friends who have the same game open, for the game in the frame. */
 let table: Seated | null = null;
 Object.defineProperty(window, 'lobbyTable', { get: () => table });
@@ -456,14 +497,67 @@ function tags(): void {
     e.style.setProperty('--c', TINTS[m.tint]);
     e.firstChild!.textContent = `P${m.id + 1}`;
     e.lastChild!.textContent = m.name + (g && id >= 0 ? ` (${put(t().playing, { game: g.name[prefs.lang] })})` : '');
-    e.classList.toggle('away', m.away);
+    e.classList.toggle('away', m.away); e.classList.toggle('talks', talk.talks(m.id));
+    const words = company ? talk.over(m.id) : '', b = e.querySelector('em');
+    if (!words) b?.remove(); else { const at = b ?? document.createElement('em'); at.textContent = words; if (!b) e.firstChild!.after(at); }
     if (id >= 0) hall?.friend(id, CAST[m.hero].row, m.tint, m.away, m.cup, m.on, m.has);
   }
   for (const [id, e] of heads) if (!here.has(id)) { e.remove(); heads.delete(id); spots.delete(id); hall?.unfriend(id); }
   $('heads').hidden = !prefs.tags;
-  $('room').hidden = !company;
+  $('room').hidden = $('micBtn').hidden = !company; $('chatBtn').hidden = !company || !prefs.chat; $('meet').hidden = !!company || !canMeet;
+  $('micBtn').setAttribute('aria-pressed', String(talk.live));
+  for (const e of all$('.count')) { e.hidden = !talk.unread; e.textContent = String(Math.min(99, talk.unread)); }
+  beside();
   if (company) { $('room').querySelector('b')!.textContent = company.code; $('room').querySelector('span')!.textContent = put(t().people, { n: mates.length }); $('room').setAttribute('aria-label', `${t().room} ${company.code}`); }
 }
+
+// ---- what the people in a room write and say -------------------------------------------------------
+const talk: Talk = new Talk({
+  say: toast, sing: (n) => { if (!game) sing(n); }, portrait: (e, id) => portrait(e, id), shown: () => { tags(); if (!over.includes('talk')) return; const live = talk.live; if ($('talkMic').getAttribute('aria-pressed') !== String(live)) talk.show(); },
+  rows: () => set.talk({ on: talk.live, set: (on) => void talk.mic(on) }), open: () => talking(),
+  leave() { lift(); leaveAll(); hint(); toast(t().leftRoom); },
+});
+const ask = new Ask({ sing, about(id) { choosing(games.find((g) => g.id === id)!); sing('pick'); about(); }, art: (id) => art(id) });
+$('askShut').onclick = $('helpShut').onclick = $('talkShut').onclick = () => back();
+$('helpAsk').onclick = () => { lift(); lay('ask'); ask.open(); };
+$('helpBank').onclick = () => { lift(); money(); };
+$('helpMeet').onclick = () => { if (!canMeet) return toast(t().netOnly); lift(); if (company) chat('room'); else meet('hallway'); };
+$('meet').onclick = () => meet('hallway'); $('room').onclick = () => chat('room'); $('chatBtn').onclick = () => chat('chat');
+$('micBtn').onclick = () => { void talk.mic(); $('micBtn').blur(); };
+/** In the middle of a game too. A finger does not want its keyboard at once. */
+function chat(tab: Talk['tab'] = prefs.chat ? 'chat' : 'voice'): void {
+  if (!company || over.includes('talk')) return;
+  lay('talk'); talk.go(tab);
+  if (game) { quiets = within(frame?.contentWindow).map(idlePads); rouse(); }
+  if (tab === 'chat' && prefs.chat) { if (pad.active) $('phrases').querySelector('button')!.focus({ preventScroll: true }); else if (!touch.matches) $('line').focus({ preventScroll: true }); }
+}
+let quiets: (() => void)[] = [];
+/** Back into the game that one has written over. */
+function goOn(): void { for (const f of quiets) f(); quiets = []; frame?.focus(); frame?.contentWindow?.focus(); }
+/** The button at the edge of a game, which one can push out of the way. It is red while the microphone is open. */
+const aside = $('aside');
+function beside(): void { aside.hidden = !company || !game || over.includes('talk'); aside.classList.toggle('live', talk.live); }
+{ let from: { x: number; y: number; moved: boolean } | null = null;
+  aside.onpointerdown = (e) => { from = { x: e.clientX, y: e.clientY, moved: false }; aside.setPointerCapture(e.pointerId); };
+  aside.onpointermove = (e) => {
+    if (!from || (!from.moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 10)) return;
+    from.moved = true;
+    const right = e.clientX > innerWidth / 2, y = `${Math.round((Math.max(24, Math.min(innerHeight - 24, e.clientY)) / innerHeight) * 100 - 2200 / innerHeight)}%`;
+    for (const o of [aside, $('feed')]) { o.classList.toggle('right', right); if (game) o.style.top = y; }
+  };
+  aside.onclick = () => { const moved = from?.moved; from = null; if (!moved) chat(); };
+}
+/** A game has the keys and the gamepad to itself, but for one key that no game uses and both sticks pressed at once. */
+const heardBy = new WeakSet<Window>();
+function listens(): void {
+  if (!company || !game || !wait.hidden || over.includes('talk')) return;
+  for (const w of within(frame?.contentWindow)) if (!heardBy.has(w)) { heardBy.add(w); w.addEventListener('keydown', (e) => { if (e.code !== 'Backquote' || e.repeat || !company) return; e.preventDefault(); e.stopImmediatePropagation(); chat(); }, true); }
+  try { if (Array.from(navigator.getGamepads?.() ?? []).some((p) => p?.buttons[10]?.pressed && p.buttons[11]?.pressed)) chat(); } catch { /* Then there is none. */ }
+}
+/** The keyboard of a phone covers the lower part of the page without telling it. */
+visualViewport?.addEventListener('resize', () => { const kb = Math.max(0, innerHeight - visualViewport!.height - visualViewport!.offsetTop); root.style.setProperty('--kb', `${kb > 80 ? kb : 0}px`); document.body.classList.toggle('typing', kb > 80); });
+// A phone in a pocket does not listen.
+if (IN_APP) document.addEventListener('visibilitychange', () => { if (document.hidden && talk.live) void talk.mic(false); });
 
 // ---- all games, and the mods ----------------------------------------------------------------------
 interface Tile { id: string; kind: string; e: HTMLElement; name(): string; line(): string; cover(): string; act(): string; run(): void }
@@ -518,7 +612,7 @@ for (const x of tiles) {
 }
 $('start').onclick = () => { sing('pick'); under.run(); };
 $('about').onclick = () => { sing('pick'); about(); };
-$('factGo').onclick = () => { sing('pick'); const x = under; lift(); x.run(); };
+$('factGo').onclick = () => { sing('pick'); const x = under; while (over.length) lift(); x.run(); };
 
 /** Everything about the game one is at: a film of it, how it goes and with what one plays it. */
 function about(): void { lay('facts'); facts(); $('factGo').focus({ preventScroll: true }); }
@@ -664,6 +758,7 @@ function sorry(): void { clearTimeout(clock); clearInterval(filling); $('load').
 function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); frame?.remove(); frame = null; table = null; wake(); }
 function close(): void {
   const was = game;
+  if (over.includes('talk')) { over = []; before.length = 0; quiets = []; }
   remove();
   if (was && !still()) unveil(was.paint);
   game = null;
@@ -716,7 +811,8 @@ function show(): void {
   if (!IN_APP) (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
   choosing(under); if (over.includes('facts')) facts();
-  looks(); bank.show(); drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
+  housed(); looks(); bank.show(); talk.show(); if (over.includes('ask')) ask.show();
+  $('helpName').textContent = COIN_WORDS[prefs.lang].desk; drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
   hint();
   sign(true);
 }
@@ -765,7 +861,7 @@ function move(way: [number, number]): void {
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const at = document.activeElement as HTMLElement, writes = at instanceof HTMLInputElement;
-  if (game && wait.hidden) return;
+  if (game && wait.hidden && !talking()) return;
   if (e.key === 'Escape') { if (writes) at.blur(); return back(); }
   if (at === $('amount')) { const way = WAYS[e.key]; if (way) { e.preventDefault(); if (way[0]) bank.slide(way[0]); else move(way); } return; }
   if (writes) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move(WAYS[e.key]); } return; }
@@ -774,7 +870,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (now === 'party' && !over.length && !game) { const c = e.key.toUpperCase(); if (e.key === 'Backspace') return type('⌫'); if (c.length === 1 && 'BCDFGHJKMNPQRSTVWXZ23456789'.includes(c)) return type(c); }
-  if (!game) {
+  if (!game || talking()) {
     if ((e.code === 'KeyQ' || e.code === 'KeyE') && turnTab(e.code === 'KeyE' ? 1 : -1)) return;
     if (deed(([code]) => code === e.code)) return;
     if (over[over.length - 1] === 'cast' && e.code === prefs.keys.who) return back();
@@ -790,11 +886,13 @@ addEventListener('keydown', (e) => {
 });
 function byKind(by: number): void { sing('move'); sort(KINDS[(KINDS.indexOf(kind) + by + KINDS.length) % KINDS.length], null, by); under.e.focus({ preventScroll: true }); }
 // The buttons all make the same sound. The tiles and the keys have their own.
-document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#games, #list, #slots, #shopList, #aisles, #pads, #code, .name, .tints, #kinds, .turns, .no, .leaf, #facts .does, #shelf .does') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'mini', 'self', 'planShut', 'planGo', 'spin', 'luckShut', 'wearIt', 'shopShut', 'shopBuy', 'shopTake', 'gadget', 'fitDo'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
+document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#phrases, #talkTabs, #askRows, #askGames, #mateList, #games, #list, #slots, #shopList, #aisles, #pads, #code, .name, .tints, #kinds, .turns, .no, .leaf, #facts .does, #shelf .does') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'mini', 'self', 'planShut', 'planGo', 'spin', 'luckShut', 'wearIt', 'shopShut', 'shopBuy', 'shopTake', 'gadget', 'fitDo', 'askMore', 'send', 'talkOld', 'talkNew', 'askShut', 'helpShut', 'talkShut', 'micBtn', 'talkMic'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
 
 let then = performance.now(), away = false, asleep = false, pulse = 0;
 /** After a game, or when it could not be loaded. */
-function wake(): void { clearInterval(pulse); rests(false); if (asleep) { asleep = false; then = performance.now(); requestAnimationFrame(step); } }
+function wake(): void { clearInterval(pulse); clearInterval(ear); rests(false); rouse(); }
+let ear = 0;
+function rouse(): void { if (asleep) { asleep = false; then = performance.now(); requestAnimationFrame(step); } }
 /** A gamepad also works in a window that is not in front. Whoever has just used it is still here. */
 let touched = -Infinity;
 function felt(time: number): boolean {
@@ -803,9 +901,10 @@ function felt(time: number): boolean {
 }
 const step = (time: number): void => {
   // A game has every picture to itself. Now and then the others in the room are told that one is still there.
-  if (game && wait.hidden) {
+  if (game && wait.hidden && !talking()) {
     away = asleep = true;
-    clearInterval(pulse);
+    clearInterval(pulse); clearInterval(ear);
+    if (company) ear = window.setInterval(listens, 120);
     if (company) pulse = window.setInterval(() => { if (company && kept) company.walk({ x: kept.me.x, z: kept.me.z, y: kept.me.y, way: kept.me.way, moves: false }); }, 1000);
     return;
   }
@@ -831,7 +930,7 @@ const step = (time: number): void => {
   if (pad.pressed(pad.no)) return back();
   if (pad.pressed(pad.yes)) { const at = document.activeElement as HTMLElement; if (top().contains(at)) return at === $('amount') ? move([0, 1]) : at instanceof HTMLInputElement ? at.select() : at.click(); return move([0, 1]); }
   if (over[over.length - 1] === 'plan' && pad.pressed(padFor('map'))) return back();
-  if (!game) {
+  if (!game || talking()) {
     const by = +pad.pressed('r1') - +pad.pressed('l1');
     if (by && turnTab(by)) return;
     if (deed(([, , b]) => pad.pressed(b))) return;
@@ -842,7 +941,7 @@ const step = (time: number): void => {
   if (way && document.activeElement === $('amount') && way[0]) bank.slide(way[0]); else if (way) move(way);
 };
 /** Through these one sees the hall, so it goes on. */
-const THIN: Over[] = ['bank', 'drinks', 'shop'];
+const THIN: Over[] = ['bank', 'drinks', 'shop', 'help', 'talk'];
 /** The hall behind the title. With less motion it hardly needs a picture. */
 let rest = 0;
 function backdrop(dt: number): void { rest += dt; if (prefs.calm && rest < 0.6) return; hall!.draw(Math.min(0.1, rest)); rest = 0; hall!.pace(gap); }
@@ -939,7 +1038,7 @@ function sign(anew = false): void {
   $('tip').hidden = !!p;
   if (!p) return;
   const w = t(), g = GAMES.find((o) => o.id === p.of);
-  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.trade : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
+  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.helpAct : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
@@ -953,7 +1052,7 @@ function play(by?: [number, number]): void {
   if (p.of === 'bar') { if (!hall!.seat && !hall!.sit(by)) return toast(t().noSeat); lay('drinks'); return drinks.open(); }
   if (p.of.startsWith('sofa')) { if (hall!.seat) hall!.rise(); else if (!hall!.sit(by)) toast(t().noSeat); return sign(true); }
   if (p.of === 'scores') return tally();
-  if (p.of === 'bank') return money();
+  if (p.of === 'bank') { $('helpMeet').lastElementChild!.textContent = !canMeet ? t().netOnly : company ? put(t().togetherIn, { code: company.code, n: company.all.length }) : t().togetherLine; lay('help'); return $('helpAsk').focus({ preventScroll: true }); }
   if (p.of === 'exit') { sing('back'); leaveAll(); hall!.arrive(); return go('title'); }
   if (p.of === 'wheel') { lay('luck'); return luck.open(); }
   if (p.of === 'gifts') { lay('shop'); return shop.open(); }
@@ -996,7 +1095,7 @@ function chosen(): void {
   $('planName').textContent = name; $('planLine').textContent = line;
   $('planGo').lastElementChild!.textContent = w.goThere; late = 1;
 }
-function told(id: string): [string, string] { const w = t(); return id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.bankLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
+function told(id: string): [string, string] { const w = t(); return id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.helpLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
 function large(): void {
   if (!hall) return;
   sing('pick');
@@ -1021,7 +1120,7 @@ function stroll(dt: number): void {
   const h = hall!, pull = thumbs.pulled, far = pull ? Math.hypot(pull.dx, pull.dy) : 0;
   let x = keys.axis('left', 'right') + pad.left.x + (pad.pull('right') > 0.5 ? 1 : 0) - (pad.pull('left') > 0.5 ? 1 : 0), z = keys.axis('up', 'down') + pad.left.y + (pad.pull('down') > 0.5 ? 1 : 0) - (pad.pull('up') > 0.5 ? 1 : 0);
   if (pull && far > 9) { x += pull.dx / 40; z += pull.dy / 40; }
-  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu');
+  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
   keys.flush(); pad.flush();
   if (jump) h.leap();
   if (quick > 0) { quick = Math.max(0, quick - dt); if (!quick) boost(); glass(); }
@@ -1032,6 +1131,8 @@ function stroll(dt: number): void {
   for (let left = Math.min(dt, 0.1); left > 0; left -= 0.02) h.walk(Math.min(0.02, left), x, z);
   sign();
   if (menu) return settings();
+  if (says && canMeet) return company ? chat() : meet('hallway');
+  if (mic && company) void talk.mic();
   if (who) return dress();
   if (plan) return large();
   if (all) { came = 'hallway'; return list('games'); }

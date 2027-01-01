@@ -1,4 +1,5 @@
 // The page around a round: the clock, the pointer, the lists of what can be bought, and the words.
+import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:legion';
@@ -627,6 +628,7 @@ img.onload = () => {
   };
   ruled(mod, Sim, RULES);
   mods({ id: 'legion', samples, mod, party, loop, sound, keys: ['legion'], set: () => ({ legion: { squad, level, size } }) });
+  fitted('title');
   loop.start();
 };
 img.src = SHEET;

@@ -73,6 +73,11 @@ export class Room {
     for (const n of ['cookie', 'seven', 'bell']) add(`reel-${n}`, art.reel(n));
     for (const n of WARES) { const c = icon(n); add(`ware-${n}`, art.canvas(c.width * 6, c.height * 6, (g) => { g.fillStyle = '#fff0d0'; g.fillRect(0, 0, c.width * 6, c.height * 6); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, c.width * 6, c.height * 6); })); this.wares[n] = c.width / c.height; }
     add('back', art.cardBack('#c2304a')); add('cross', art.cross());
+    add('field0', art.pinfield('#1f6470', '#2b7d88', '#e8483f')); add('field1', art.pinfield('#6b3f8f', '#7f52a6', '#ffb21f'));
+    add('river', art.river()); add('squares', art.squares('#f3f1ff', '#7a70c8')); add('lines', art.lines('#e6dcc0', '#8f8768', 11));
+    for (const [n, t, c] of [['m0', '帥', '#c4301c'], ['m1', '將', '#1c2b33'], ['m2', '炮', '#c4301c'], ['m3', '馬', '#1c2b33'], ['m4', '車', '#c4301c'], ['m5', '卒', '#1c2b33']]) add(n, art.mark(t, c, '#fff0cf'));
+    for (const [n, t, c] of [['j0', '中', '#d1283a'], ['j1', '發', '#0c7358'], ['j2', '東', '#1f3fb5']]) add(n, art.mark(t, c, '#fffdf6'));
+    for (let i = 0; i < 5; i++) add(`tab${i}`, art.tab(i));
     add('404', art.words('404', 180, 80, 70, '#fff', '#2f9e77')); add('title', art.words('BROWSIEGE', 900, 170, 170, '#ffe9c7', '#552330'));
     add('scores', scores); add('wheel', art.wheel(256));
     add('coin', art.coin()); add('cookie', art.cookie());
@@ -110,7 +115,8 @@ export class Room {
   }
   /** Shows a part this far from where it was built. */
   drag(id: string, x: number, y: number, z: number): void { this.moved = { id, by: [x, y, z] }; const p = this.parts.get(id); p?.lit.at(x, y, z); p?.lamp.at(x, y, z); }
-  cover(q: Sign): HTMLCanvasElement { return art.canvas(400, 241, (g) => { g.fillStyle = q.paint; g.fillRect(0, 0, 400, 241); if (q.cover) g.drawImage(q.cover, 0, 0, 400, 241); }); }
+  /** As wide as five of them go side by side on `signs`, or there is not room for all. */
+  cover(q: Sign): HTMLCanvasElement { return art.canvas(384, 231, (g) => { g.fillStyle = q.paint; g.fillRect(0, 0, 384, 231); if (q.cover) g.drawImage(q.cover, 0, 0, 384, 231); }); }
   /** In another language. */
   say(signs: Record<string, Sign>): void {
     for (const [id, q] of Object.entries(signs)) { this.signs.swap(this.names[id], art.nameSign(q.name, q.paint, q.ink)); if (this.covers[id]) this.signs.swap(this.covers[id], this.cover(q)); }
@@ -162,6 +168,11 @@ export class Room {
   lay(s: Spot, x: number, y: number, z: number, w: number, d: number, a = 0): void {
     const [c, n] = [Math.cos(a), Math.sin(a)], q = (u: number, v: number): V => [x + u * c + v * n, y, z - u * n + v * c];
     this.lit.face(q(-w / 2, d / 2), q(w / 2, d / 2), q(w / 2, -d / 2), q(-w / 2, -d / 2), [0, 1, 0], s);
+  }
+  /** One that lies and rises towards the back: `y` is how high its middle is, `up` how much higher its far end is than the near one. */
+  slope(s: Spot, x: number, y: number, z: number, w: number, d: number, up: number): void {
+    const n = Math.hypot(up, d), [a, b] = [y - up / 2, y + up / 2];
+    this.lit.face([x - w / 2, a, z + d / 2], [x + w / 2, a, z + d / 2], [x + w / 2, b, z - d / 2], [x - w / 2, b, z - d / 2], [0, d / n, up / n], s);
   }
   /** Round, and narrower or wider at the top with `r2`. `long` stretches it from left to right. */
   tube(c: string, x: number, y: number, z: number, r: number, h: number, r2 = r, top = shade(c, 0.14), long = 0, n = 18): void {
@@ -495,6 +506,58 @@ const PROPS: Record<string, (k: Kit) => void> = {
     k.box('#6d6478', 1.7, 0.3, -1.2, 0.9, 0.7, 0.7, '#8d8498'); k.box('#1b1420', 1.7, 0.3, -0.84, 0.4, 0.45, 0.03); for (const x of [1.35, 1.6]) k.box('#ffd447', x, 0.3, -0.6, 0.18, 0.16, 0.18); k.block(1.7, -1.2, 0.9, 0.7, 1);
     for (const [x, z, c, pic] of [[-0.4, 0.3, '#2f7de1', 'popup0'], [1, 0.3, '#e8483f', 'popup1']] as [number, number, string, string][]) { k.box(c, x, 0.3, z, 0.7, 0.55, 0.3); k.show(pic, x, 0.34, z + 0.16, 0.62, 0.46); k.block(x, z, 0.7, 0.3, 0.85); }
   },
+  pinball(k) {
+    // A large one to look into, and a small one on each side to stand at. Its ball and flippers move, see hall.ts.
+    const table = (x: number, z: number, w: number, d: number, h: number, c: string, pic: string, back: number): void => {
+      const up = d * 0.14;
+      for (const a of [-1, 1]) for (const b of [-1, 1]) k.box('#c9963f', x + a * (w / 2 - 0.12), 0, z + b * (d / 2 - 0.14), 0.16, h, 0.16, '#ffd98a');
+      k.box(c, x, h - 0.3, z, w, 0.4, d);
+      k.R.slope(k.R.pics[pic], k.p.x + x, k.y + h + 0.13 + up / 2, k.p.z + z, w - 0.2, d - 0.16, up);
+      // The sides rise with it.
+      for (const a of [-1, 1]) for (let i = 0; i < 6; i++) k.box('#e3b04f', x + a * (w / 2 - 0.05), h + 0.1, z + d / 2 - (d * (i + 0.5)) / 6, 0.12, 0.16 + (up * (i + 0.8)) / 6, d / 6, '#ffd98a');
+      k.box('#e3b04f', x, h - 0.2, z + d / 2, w + 0.04, 0.38, 0.12, '#ffd98a');
+      k.box(c, x, h - 0.1, z - d / 2 - 0.12, w + 0.1, back + 0.1, 0.24); k.neon('#ffd447', x, h + back - 0.38, z - d / 2 + 0.02, w - 0.3, 0.24, 0.04);
+      k.block(x, z - 0.06, w, d + 0.3, h + 0.2);
+    };
+    table(0, 0, 2.7, 3.3, 0.55, '#8a2434', 'field0', 1);
+    for (const x of [-2.75, 2.75]) table(x, -0.2, 1.25, 1.9, 0.75, '#3a2458', 'field1', 0.85);
+    // Three bumpers and the wire of the ramp over them.
+    for (const [x, z, c] of [[-0.45, -0.75, '#e8483f'], [0.45, -0.75, '#ffb21f'], [0, -0.2, '#4f9cff']] as [number, number, string][]) { const h = 0.93 - z * 0.14; k.tube('#fff5dc', x, h, z, 0.2, 0.16); k.tube(c, x, h + 0.16, z, 0.27, 0.1, 0.22, '#fff5dc'); }
+    k.box('#ffe09a', -0.98, 1.3, -0.5, 0.06, 0.06, 1.7); k.box('#ffe09a', 0.98, 1.3, -0.75, 0.06, 0.06, 1.2); k.box('#ffe09a', 0, 1.3, -1.35, 2, 0.06, 0.06);
+  },
+  pairs(k) {
+    // Open tabs on a screen. Two of them match, and the line between them comes and goes, see hall.ts.
+    k.box('#23266b', 0, 0, -0.9, 5.2, 0.35, 0.9, '#5c63cf'); k.box('#3d43a8', 0, 0.35, -1, 5, 2.05, 0.3, '#5c63cf'); k.box('#dfe2fb', 0, 2.1, -0.83, 4.7, 0.18, 0.04); k.block(0, -0.95, 5.2, 1, 2.4);
+    [[0, 1, 2, 3, 4, 2, 1], [3, 4, -1, -1, -1, 0, 3], [1, 2, 0, 4, 3, 1, 0]].forEach((row, r) => row.forEach((n, c) => { if (n >= 0) { const x = (c - 3) * 0.64, h = 1.53 - r * 0.56; k.box('#b7aedb', x, h, -0.8, 0.54, 0.5, 0.12, '#fffaf0'); k.show(`tab${n}`, x, h + 0.01, -0.735, 0.5, 0.48); } }));
+    // Two that have been closed.
+    for (const [x, z, n, a] of [[-1.7, 0.7, 3, 0.4], [1.5, 0.9, 0, -0.5]]) { k.box('#b7aedb', x, 0, z, 0.66, 0.1, 0.66); k.lay(`tab${n}`, x, 0.11, z, 0.6, 0.6, a); k.block(x, z, 0.66, 0.66, 0.1); }
+  },
+  xiangqi(k) {
+    low(k, 'river', '#8a4b34', 3, 2.7);
+    for (const [x, z, n] of [[0, 0.95, 0], [0, -1.15, 1], [-0.87, 0.43, 2], [0.58, -0.62, 3], [1.16, 0.95, 4], [-0.58, -0.42, 5], [1.16, -0.42, 5]]) { k.tube('#e0b878', x, 0.66, z - 0.1, 0.25, 0.13, 0.25, '#fff0cf'); k.lay(`m${n}`, x, 0.8, z - 0.1, 0.32, 0.32); }
+    for (const s of [-1, 1]) stool(k, s * 2.35, -0.1, s < 0 ? '#c4301c' : '#1c2b33');
+  },
+  chess(k) {
+    low(k, 'squares', '#3a2f7a', 2.7, 2.7);
+    const at = (n: number): number => (n - 3.5) * 0.3375, man = (c: number, r: number, white: boolean, h: number): void => { const a = white ? '#fffdf5' : '#2c2766', b = white ? '#d8d2f0' : '#4a4396', x = at(c), z = at(r) - 0.1; k.tube(b, x, 0.66, z, 0.15, 0.08, 0.13); k.tube(a, x, 0.74, z, 0.1, h, 0.06); k.tube(a, x, 0.74 + h, z, 0.09, 0.14, 0.11); if (h > 0.4) k.box('#ffc93c', x, 0.88 + h, z, 0.16, 0.1, 0.16, '#ffe48a'); };
+    for (const [c, r, w, h] of [[4, 7, 1, 0.5], [3, 7, 1, 0.42], [0, 7, 1, 0.28], [4, 4, 1, 0.16], [3, 5, 1, 0.16], [6, 6, 1, 0.16], [4, 0, 0, 0.5], [7, 0, 0, 0.28], [2, 2, 0, 0.3], [3, 3, 0, 0.16], [5, 1, 0, 0.16]]) man(c, r, !!w, h);
+    for (const s of [-1, 1]) stool(k, s * 2.2, -0.1, s < 0 ? '#fffdf5' : '#2c2766');
+  },
+  gomoku(k) {
+    // Plugs in a row, and the fifth is on its way, see hall.ts.
+    low(k, 'lines', '#1a3f3c', 2.7, 2.7);
+    const at = (n: number): number => (n - 5) * 0.2325;
+    for (const [c, r, w] of [[2, 7, 0], [3, 6, 0], [4, 5, 0], [5, 4, 0], [3, 7, 1], [4, 6, 1], [5, 5, 1], [3, 4, 1]]) { const x = at(c), z = at(r) - 0.1; k.tube(w ? '#fbf4e2' : '#17211f', x, 0.66, z, 0.1, 0.2, 0.09, w ? '#ffffff' : '#3a4a46'); k.box('#ffc64d', x, 0.86, z, 0.05, 0.05, 0.05); }
+    for (const s of [-1, 1]) stool(k, s * 2.2, -0.1, s < 0 ? '#17211f' : '#fbf4e2');
+  },
+  mahjong(k) {
+    k.box('#5a2f24', 0, 0, -0.1, 0.9, 0.7, 0.9); k.box('#5a2f24', 0, 0.7, -0.1, 2.7, 0.2, 2.5, '#8a4b34'); k.box('#0c5a47', 0, 0.9, -0.1, 2.45, 0.02, 2.25, '#12806a'); k.block(0, -0.1, 2.7, 2.5, 0.92);
+    // The wall, two high, with a gap where they have begun, and some that lie open.
+    for (let i = 0; i < 9; i++) for (const h of [0.92, 1.02]) { const u = (i - 4) * 0.17; if (i < 7 || h < 1) k.box('#fff8e6', u, h, -0.85, 0.155, 0.095, 0.22, '#1ba37d'); k.box('#fff8e6', -0.92, h, u - 0.05, 0.22, 0.095, 0.155, '#1ba37d'); if (i > 2) k.box('#fff8e6', 0.92, h, u - 0.05, 0.22, 0.095, 0.155, '#1ba37d'); }
+    [0, 1, 2, 0, 1].forEach((n, i) => { const x = (i - 2) * 0.33; k.box('#0f8463', x, 0.92, 0.62, 0.3, 0.38, 0.12, '#1ba37d'); k.box('#fff8e6', x, 0.92, 0.7, 0.3, 0.38, 0.06); k.show(`j${n}`, x, 0.95, 0.735, 0.26, 0.3); });
+    [2, 0, 1].forEach((n, i) => k.lay(`j${n}`, -0.35 + i * 0.35, 0.93, -0.05 + (i % 2) * 0.08, 0.26, 0.26, 0.3 - i * 0.3));
+    for (const [x, z, s] of [[0, -1.7, 'n'], [-1.85, -0.1, 'w'], [1.85, -0.1, 'e']] as [number, number, 'n'][]) chair(k, x, z, s, '#d1283a');
+  },
   slide(k) {
     // A piece of the road: a card to follow, a paywall, the crowd in between, and the slider at the near end.
     k.box('#6d2c33', 0, 0, -0.5, 5.4, 0.2, 3, '#c9704a'); k.block(0, -0.5, 5.4, 3, 0.2);
@@ -609,6 +672,11 @@ const PROPS: Record<string, (k: Kit) => void> = {
 function table(k: Kit, r: number, long: number, felt: string): void {
   k.tube('#3f1f1a', 0, 0, -0.1, 0.4, 0.7, 0.3, '#3f1f1a', long * 0.6); k.tube('#8a4b34', 0, 0.68, -0.1, r + 0.14, 0.2, r + 0.14, '#a8623f', long); k.tube(felt, 0, 0.88, -0.1, r, 0.03, r, shade(felt, 0.1), long);
 }
+/** A low table with a board on it, and something to sit on beside it. */
+function low(k: Kit, pic: string, c: string, d: number, w: number): void {
+  k.box(c, 0, 0, -0.1, w * 0.5, 0.45, d * 0.5); k.box(c, 0, 0.45, -0.1, w + 0.24, 0.2, d + 0.24, shade(c, 0.2)); k.lay(pic, 0, 0.66, -0.1, w, d); k.block(0, -0.1, w + 0.24, d + 0.24, 0.66);
+}
+const stool = (k: Kit, x: number, z: number, c: string): void => { k.tube('#5a2f24', x, 0, z, 0.3, 0.38); k.tube(c, x, 0.38, z, 0.42, 0.14); k.block(x, z, 0.8, 0.8, 0.52); };
 /** Three sofas around a low table, open towards whoever comes. */
 function sofas(k: Kit, c: string): void {
   const dark = shade(c, -0.25), soft = shade(c, 0.12);
