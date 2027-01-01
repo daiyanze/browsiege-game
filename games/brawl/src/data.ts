@@ -31,7 +31,7 @@ export const SPOTS: [number, number][] = [
   [1490, 850], [1590, 850], [1390, 850], [1450, 655], [1290, 655], [1270, 390],
 ];
 
-export const HEROES = ['badger', 'kangaroo', 'bat', 'shark', 'rabbit', 'elephant', 'croc', 'gorilla', 'frog', 'pig', 'snail', 'lion'] as const;
+export const HEROES = ['badger', 'kangaroo', 'bat', 'shark', 'rabbit', 'elephant', 'croc', 'gorilla', 'frog', 'pig', 'armadillo', 'lion'] as const;
 export type HeroId = (typeof HEROES)[number];
 export type Size = 'light' | 'middle' | 'heavy';
 /** What being light or heavy does to the blows everybody shares. */
@@ -54,7 +54,7 @@ export const STATS: Record<HeroId, Hero> = {
   gorilla: { size: 'heavy', weight: 1.22, run: 380, jump: 0.98, rescue: 'hook', cd: 5 },
   frog: { size: 'light', weight: 0.87, run: 430, jump: 1.12, rescue: 'dash', cd: 6 },
   pig: { size: 'middle', weight: 1, run: 400, jump: 0.98, rescue: 'fly', cd: 4 },
-  snail: { size: 'heavy', weight: 1.2, run: 340, jump: 0.96, rescue: 'hook', cd: 5 },
+  armadillo: { size: 'heavy', weight: 1.2, run: 340, jump: 0.96, rescue: 'hook', cd: 5 },
   lion: { size: 'middle', weight: 1.05, run: 435, jump: 1, rescue: 'hook', cd: 6 },
 };
 
@@ -90,7 +90,7 @@ export const TRICKS = {
   shark: { ticks: 27, speed: 980, blow: { dmg: 10, push: 420, grow: 520, angle: 42 } as Blow },
   pig: { wait: 9, rest: 11, speed: 900, turn: 0.55, life: 1.3, purse: 9, blow: { dmg: 4, push: 240, grow: 340, angle: 36 } as Blow },
   rabbit: { back: 2.2, burst: 150, share: 1, blow: { dmg: 15, push: 460, grow: 680, angle: 60 } as Blow },
-  snail: { wait: 8, rest: 10, speed: 620, up: -420, secs: 4.5, half: 105, slow: 0.45, dmg: 1.5, again: 0.5 },
+  armadillo: { wait: 8, rest: 10, speed: 620, up: -420, secs: 4.5, half: 105, slow: 0.45, dmg: 1.5, again: 0.5 },
   elephant: { suck: 42, reach: 350, pull: 620, rest: 18, box: [0, -10, 190, 120] as const, blow: { dmg: 11, push: 480, grow: 640, angle: 32 } as Blow },
   lion: { wait: 7, rest: 12, speed: 1150, life: 0.62, blow: { dmg: 5, push: 0, grow: 0, angle: 0, pin: 1 } as Blow, more: 1.25 },
 };

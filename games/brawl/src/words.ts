@@ -55,7 +55,7 @@ const zh: Words = {
     gorilla: ['大猩猩', '回车', '砸地震飞两边的人。在空中用会先砸下来。'],
     frog: ['青蛙', '跳转', '踩着对手的头连跳三次，跳的时候打不到你。'],
     pig: ['小猪', '银行卡', '甩出会飞回来的银行卡，来回都能打人。打中人攒金币，越多越疼。'],
-    snail: ['蜗牛', '黏液', '吐出一滩黏液，踩上去的人走不快也跳不高，还会受伤。'],
+    armadillo: ['犰狳', '胶水', '挤出一滩胶水，踩上去的人走不快也跳不高，还会受伤。'],
     lion: ['狮子', '置顶', '扔出图钉把人钉住一秒，被钉住的人更容易打飞。'],
   },
 };
@@ -90,7 +90,7 @@ const en: Words = {
     gorilla: ['Gorilla', 'Enter', 'Pounds the ground and blasts both sides. In the air it slams down first.'],
     frog: ['Frog', 'Redirect', 'Bounces off three heads in a row. Nobody can hit it meanwhile.'],
     pig: ['Piggy', 'Bank card', 'Throws a card that comes back and hits both ways. Every hit earns coins, and coins make it hurt more.'],
-    snail: ['Snail', 'Slime', 'Spits a puddle that hurts, slows and keeps jumps low.'],
+    armadillo: ['Armadillo', 'Glue', 'Squirts a puddle that hurts, slows and keeps jumps low.'],
     lion: ['Lion', 'Pin', 'Throws a pushpin that holds a rival for a second and makes them easier to send flying.'],
   },
 };
@@ -123,7 +123,7 @@ const fr: Words = {
     gorilla: ['Gorille', 'Entrée', 'Frappe le sol et projette les deux côtés. En l’air, il s’écrase d’abord.'],
     frog: ['Grenouille', 'Redirection', 'Rebondit sur trois têtes de suite. Intouchable pendant ce temps.'],
     pig: ['Cochon', 'Carte', 'Lance une carte bancaire qui revient et frappe deux fois. Chaque coup rapporte des pièces, et plus il en a, plus ça fait mal.'],
-    snail: ['Escargot', 'Bave', 'Crache une flaque qui blesse, ralentit et empêche de sauter haut.'],
+    armadillo: ['Tatou', 'Colle', 'Verse une flaque qui blesse, ralentit et empêche de sauter haut.'],
     lion: ['Lion', 'Épingler', 'Lance une punaise qui cloue un rival une seconde. Il s’envole alors plus facilement.'],
   },
 };
@@ -156,7 +156,7 @@ const de: Words = {
     gorilla: ['Gorilla', 'Enter', 'Haut auf den Boden und schleudert beide Seiten weg. In der Luft kracht er erst runter.'],
     frog: ['Frosch', 'Umleitung', 'Hüpft über drei Köpfe hintereinander. Solange trifft ihn niemand.'],
     pig: ['Schweinchen', 'Bankkarte', 'Wirft eine Karte, die zurückkommt und zweimal trifft. Jeder Treffer bringt Münzen, und die machen sie stärker.'],
-    snail: ['Schnecke', 'Schleim', 'Spuckt eine Pfütze, die wehtut, bremst und Sprünge niedrig hält.'],
+    armadillo: ['Gürteltier', 'Kleber', 'Spritzt eine Pfütze, die wehtut, bremst und Sprünge niedrig hält.'],
     lion: ['Löwe', 'Anpinnen', 'Wirft eine Pinnnadel, die Gegner eine Sekunde festhält. Dann fliegen sie leichter.'],
   },
 };
@@ -189,7 +189,7 @@ const pt: Words = {
     gorilla: ['Gorila', 'Enter', 'Soca o chão e joga longe os dois lados. No ar, primeiro despenca.'],
     frog: ['Sapo', 'Redirecionar', 'Quica em três cabeças seguidas. Enquanto isso, ninguém o acerta.'],
     pig: ['Porquinho', 'Cartão', 'Lança um cartão que volta e acerta na ida e na volta. Cada acerto rende moedas, e quanto mais moedas, mais dói.'],
-    snail: ['Caracol', 'Gosma', 'Cospe uma poça que machuca, deixa lento e atrapalha os pulos.'],
+    armadillo: ['Tatu', 'Cola', 'Espirra uma poça que machuca, deixa lento e atrapalha os pulos.'],
     lion: ['Leão', 'Fixar', 'Atira uma tachinha que prende o rival por um segundo. Preso, ele voa mais fácil.'],
   },
 };

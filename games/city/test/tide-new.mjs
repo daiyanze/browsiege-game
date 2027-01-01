@@ -54,7 +54,7 @@ try {
   const blows = await run(() => {
     const out = {};
     // Those whose act is not an attack of their own have checks below.
-    for (const h of ['cat', 'dog', 'sheep', 'horse', 'wolf', 'tiger', 'monkey', 'mouse', 'rhino', 'giraffe', 'zebra', 'hippo', 'polar', 'koala', 'pangolin', 'mole', 'anteater', 'moose', 'walrus', 'woodpecker', 'ostrich', 'pigeon', 'seal', 'jellyfish', 'whale', 'angler', 'scorpion', 'mantis', 'axolotl']) {
+    for (const h of ['cat', 'dog', 'sheep', 'horse', 'wolf', 'tiger', 'monkey', 'mouse', 'rhino', 'giraffe', 'zebra', 'hippo', 'polar', 'koala', 'pangolin', 'mole', 'anteater', 'moose', 'walrus', 'woodpecker', 'ostrich', 'pigeon', 'seal', 'jellyfish', 'whale', 'angler', 'skunk', 'redpanda', 'axolotl']) {
       out[h] = [1, 9].map((n) => {
         const p = stage(h, n);
         t.graceT = 1e6;
@@ -99,7 +99,7 @@ try {
     t.startRun('pistol');
     r.loan = rich > t.bytes;
     const looks = [1, 4, 8].map((n) => {
-      stage('butterfly', n);
+      stage('dragon', n);
       step(0.2);
       return [t.flies, g.renderer.sprites.playerArt];
     });

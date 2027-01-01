@@ -144,7 +144,7 @@ if (part('page')) {
     await page.focus('#paints button:nth-child(24)'); await page.keyboard.press('Enter');
     await page.screenshot({ path: 'dist/out/blockade-dress.png' });
     await page.keyboard.press('Escape');
-    check('a flag and a coat can be picked, and are kept', (await page.textContent('#worn')) === '旗帜 鲨鱼 · 涂漆 蜜蜂' && await page.evaluate(() => { const k = JSON.stringify({ ...localStorage }); return blockade.mode === 'title' && k.includes('shark') && k.includes('bee'); }));
+    check('a flag and a coat can be picked, and are kept', (await page.textContent('#worn')) === '旗帜 鲨鱼 · 涂漆 松鼠' && await page.evaluate(() => { const k = JSON.stringify({ ...localStorage }); return blockade.mode === 'title' && k.includes('shark') && k.includes('squirrel'); }));
   }
   await page.click('#kinds button:nth-child(1)'); await page.click('[data-mode=few]'); await page.click('#sizes button:nth-child(1)');
   await page.click('#start');

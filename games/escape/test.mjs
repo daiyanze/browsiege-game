@@ -85,7 +85,7 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
   check('the chosen hero plays, among eleven others', same);
   check('gifts keep the numbers whole', whole);
   // These have gifts that are always on and say nothing, or that answer a bite.
-  const quiet = ['badger', 'snail', 'snake', 'pig', 'bee', 'opossum', 'rabbit', 'goat'];
+  const quiet = ['badger', 'armadillo', 'lemur', 'pig', 'squirrel', 'opossum', 'rabbit', 'goat'];
   const idle = CAST.filter((h) => !used.has(h) && !quiet.includes(h));
   check('gifts go off by themselves', !idle.length, idle.join(' '));
 }

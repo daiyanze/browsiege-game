@@ -106,7 +106,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/blackjack/index.html').href;
   const FOES = [['octopus', 'reader'], ['pig', 'miser'], ['fox', ''], ['turtle', 'steady'], ['shark', 'gambler']];
-  const LONG = [['chameleon', 'reader'], ['capybara', 'miser'], ['kangaroo', ''], ['snail', 'steady'], ['elephant', 'gambler']];
+  const LONG = [['chameleon', 'reader'], ['capybara', 'miser'], ['kangaroo', ''], ['armadillo', 'steady'], ['elephant', 'gambler']];
   /** Sets the table, plays `acts`, and shows it. Only what the page does itself moves on from there. */
   const stage = (page, stacks, hand, top, acts = [], first = 0, foes = FOES, still = false) => page.evaluate(([stacks, hand, top, acts, first, foes, still]) => {
     const g = blackjack.Game.start(1), all = [0, 1, 2, 4, 5], l = all.filter((p) => stacks[p]);

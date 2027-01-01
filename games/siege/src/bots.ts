@@ -14,14 +14,14 @@ export interface Style {
   first: number;
 }
 export const STYLES: Record<string, Style> = {
-  both: { drags: true, maze: 1, wants: ['badger', 'kangaroo', 'flamingo', 'fox', 'snail', 'badger', 'puffer', 'flamingo'], first: 5 },
-  maze: { drags: true, maze: 1.5, wants: ['badger', 'flamingo', 'badger', 'snail', 'puffer', 'flamingo'], first: 5 },
-  pits: { drags: true, maze: 0.5, wants: ['kangaroo', 'badger', 'fox', 'flamingo', 'kangaroo', 'snail', 'fox', 'puffer'], first: 6 },
+  both: { drags: true, maze: 1, wants: ['badger', 'kangaroo', 'flamingo', 'fox', 'armadillo', 'badger', 'puffer', 'flamingo'], first: 5 },
+  maze: { drags: true, maze: 1.5, wants: ['badger', 'flamingo', 'badger', 'armadillo', 'puffer', 'flamingo'], first: 5 },
+  pits: { drags: true, maze: 0.5, wants: ['kangaroo', 'badger', 'fox', 'flamingo', 'kangaroo', 'armadillo', 'fox', 'puffer'], first: 6 },
   /** Leaves the blocks alone and never thinks of the road. */
-  road: { drags: false, maze: 0, wants: ['badger', 'flamingo', 'puffer', 'badger', 'snail', 'kangaroo'], first: 5 },
+  road: { drags: false, maze: 0, wants: ['badger', 'flamingo', 'puffer', 'badger', 'armadillo', 'kangaroo'], first: 5 },
 };
 /** A sound team in which this kind has the first place. */
-export const withKind = (kind: Kind): Style => ({ drags: true, maze: 1.5, wants: [kind, 'flamingo', 'badger', kind, 'snail', 'flamingo', kind, 'puffer'], first: 5 });
+export const withKind = (kind: Kind): Style => ({ drags: true, maze: 1.5, wants: [kind, 'flamingo', 'badger', kind, 'armadillo', 'flamingo', kind, 'puffer'], first: 5 });
 export const only = (kind: Kind): Style => ({ drags: true, maze: 1, wants: [kind], first: 5 });
 
 export class Bot {
