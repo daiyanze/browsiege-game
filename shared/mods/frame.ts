@@ -3,12 +3,13 @@
 // everything that makes something of the game's numbers.
 import { enter, textIn, type ModKind, type ModOf } from '../engine/mods';
 
+import { seatIn, type SeatGiven, type SeatSaid, type SeatTold } from './friends';
 import { lineOf } from './rules';
 
 /** What the page gives to the game in the frame. */
-export interface Given { store: Record<string, string>; muted: boolean; picture?: { fps?: number; sharp?: number } }
+export interface Given { store: Record<string, string>; muted: boolean; picture?: { fps?: number; sharp?: number }; /** With others at a table. */ seat?: SeatGiven }
 /** What the game in the frame says. A mod could say it too, so nothing of it is taken on trust. */
-export type Said = { do: 'up'; name: string } | { do: 'bad' } | { do: 'leave' } | { do: 'playing'; on: boolean } | { do: 'keep'; key: string; text: string } | { do: 'need'; what: string };
+export type Said = { do: 'up'; name: string } | { do: 'bad' } | { do: 'leave' } | { do: 'playing'; on: boolean } | { do: 'keep'; key: string; text: string } | { do: 'need'; what: string } | SeatSaid;
 
 export const door = typeof document === 'undefined' ? null : enter<Given>();
 export const say = (m: Said): void => door?.say(m);
@@ -25,6 +26,8 @@ if (door) {
     removeItem: (k: string) => void store.delete(String(k)), clear: () => store.clear(), key: (i: number) => [...store.keys()][i] ?? null, get length() { return store.size; },
   } });
 }
+
+const seated = door?.data.seat && seatIn(door.data.seat, say);
 
 const seen = (id: string): boolean => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; };
 /** As lobby/src/inside.ts finds it out. */
@@ -43,6 +46,7 @@ export function modOf<K extends ModKind<any>>(kind: K, apply: (mod: ModOf<K>, sa
   new MutationObserver(() => { const on = playing(); if (on !== was) say({ do: 'playing', on: (was = on) }); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   door.onTell = (m) => {
     const w = m as { do?: string; what?: string; got?: unknown } | null;
+    if (w?.do === 'seat') return seated?.(m as SeatTold);
     if (w?.do === 'got') { waiting.get(w.what!)?.(w.got); waiting.delete(w.what!); return; }
     if ((m as { do?: string } | null)?.do !== 'pause' || !playing()) return;
     const b = held();
