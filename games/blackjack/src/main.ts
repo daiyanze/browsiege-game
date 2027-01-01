@@ -19,6 +19,7 @@ import { scored } from '../../../shared/content/scores';
 import { SKILLS, STYLES, decide, risk, round, safest, table as wise, type StyleId } from './bots';
 import { buyIn, cashOut, clear, coins as bytes, cookies, funds, holds, missing, remain, toCoins, watchCoins } from './purse';
 import { Game, HOUSE, PLAYERS, RANKS, count, rank, suit, view, worth, type Act, type Card, type Hand, type State } from './rules';
+import { music } from './music';
 import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Player, type Sight, type Table as Round } from './online';
@@ -406,7 +407,7 @@ function command(dt: number): void {
 }
 /** So many small steps up or down. They grow with the amount. */
 function nudge(n: number): void { if (betting() && !$<HTMLInputElement>('range').disabled) size(to + n * HOUSE.step * Math.max(1, Math.round(to / HOUSE.step / 20))); }
-const loop = new Loop((dt) => { command(dt); tick(dt); });
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 
 // ---- pages -----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void {

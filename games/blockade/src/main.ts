@@ -18,6 +18,7 @@ import { glide, type Squad } from './air';
 import { DROP, DUELS, EDGE, FEWS, FULL, GUARD, HULL, HZ, KINDS, KM, KNOT, PLANES, SKILL, SMOKE, SQUAD, STOP, TEAM, WING, type Ammo, type Kind, type Mode, type Plane } from './data';
 import { Sim, half, idle, wrap, type Order, type Event, type Setup, type Ship } from './sim';
 import { PAINTS, coat, loadAnimals, portrait, wears, type Dress, type Paint } from './dress';
+import { music } from './music';
 import { across, sound, type Sound } from './sound';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
@@ -841,6 +842,7 @@ function plot(el: HTMLCanvasElement, big: boolean): void {
 // ---- the clock --------------------------------------------------------------------------------------------------
 let plotIn = 0, spin = 0.7, shownShip = -1;
 function frame(dt: number): void {
+  music.page('game');
   hands(dt);
   if (shell.now === 'paused' && !runs()) return;
   if (shell.now === 'title' || shell.now === 'dress' || shell.now === 'done') {

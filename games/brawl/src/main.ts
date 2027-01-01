@@ -13,6 +13,7 @@ import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';
 import { Stage, figures } from './render';
 import PICTURES from 'virtual:fighters';
 import { Sim, idle, type Input } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { LANG, T } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -242,6 +243,7 @@ function happened(): void {
   for (const e of sim.events) if (e.e === 'ko' && e.by === me) drops.fall(place(e.x, e.y));
 }
 function frame(dt: number): void {
+  music.page('game');
   io.look(dt);
   // With friends the round goes on while one looks at the pause page.
   const on = shell.now === 'play' || (shell.now === 'paused' && !!live && !party!.alone);

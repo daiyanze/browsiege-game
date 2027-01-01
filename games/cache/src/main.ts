@@ -21,6 +21,7 @@ import { lines } from './guide';
 import { RULES } from './mods';
 import { idle, online, type Opts, type Pick } from './online';
 import { Sim, beside, swaps, type Input } from './sim';
+import { music } from './music';
 import { sound, type Name } from './sound';
 import { View, type Box } from './view';
 import { T, clock, count, lang, name } from './words';
@@ -353,6 +354,7 @@ function step(): void {
   happened();
 }
 function turn(dt: number): void {
+  music.page('game');
   const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet && !fit.open;
   shell.read(dt);
   if (waits && controls.pad.pressed('menu')) start();

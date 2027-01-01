@@ -12,6 +12,7 @@ import { Loop, Menu, Notice, Shell, Thumbs, keep, kept } from '../../../shared/e
 import { CAST } from '../../escape/src/heroes';
 import { HERO_WORDS } from '../../../shared/content/words';
 import { Drops, Pay } from '../../../shared/content/pay';
+import { newMusic } from './music';
 import { Sound } from './sound';
 import { Bots } from './bots';
 import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, HAUL, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
@@ -51,6 +52,7 @@ const save = (): void => keep('busyline', chosen);
 const kit = (): Kit => ({ job: chosen.job, main: chosen.main, pistol: chosen.pistol, toss: chosen.toss, gear: chosen.gear });
 
 const sound = new Sound();
+const music = newMusic(sound);
 let view: View, sim: Sim, bots: Bots;
 /** The panel to choose weapons and a place on, while one is down. */
 let deploying = false;
@@ -1088,6 +1090,7 @@ let before = 0;
 /** For films: the computer plays for the player too, and the camera follows. */
 let pilot = false;
 const loop = new Loop((dt) => {
+  music.scene(shell.now === 'play' || shell.now === 'paused' ? 'game' : null, shell.now === 'paused');
   const now = performance.now(), gap = now - before;
   before = now;
   command(dt);

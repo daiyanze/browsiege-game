@@ -19,6 +19,7 @@ import { online, type Opts } from './online';
 import { ARM, BUILDS, BUILD_LIST, GEAR, GEAR_LIST, HZ, TOP, upgrade, type BuildKind, type GearKind, type Mode } from './data';
 import { Stage } from './render';
 import { Sim, idle, type Input, type Said } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { RULES } from './mods';
@@ -323,6 +324,7 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
+  music.page('game');
   const shopping = shell.now === 'shop';
   io.look(dt);
   if (shopping && shell.now === 'shop' && pad.active && pad.pressed('north')) return shell.show('play');

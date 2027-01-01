@@ -18,6 +18,7 @@ import { CAST, CHANGE, CORES, HEROES, HZ, PERKS_AT, PLACES, PLUGINS, PLUGIN_IDS,
 import * as value from './coins';
 import { Renderer, TINT, portrait, type Aiming } from './render';
 import { Sim, idle, inFold, isMob, type Ev, type Input, type Player, type Unit } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { RULES } from './mods';
@@ -400,6 +401,7 @@ function finish(): void {
 }
 
 function frame(dt: number): void {
+  music.page('game');
   io.look(dt);
   if (shell.now === 'title' && demo) {
     // The match behind the title begins in the middle of things.

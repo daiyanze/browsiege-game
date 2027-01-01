@@ -9,6 +9,7 @@ import { NAME, World, blockLabel } from './world';
 import { HAND_Z, Renderer, View } from './render';
 import { DialogSpec, Hud } from './hud';
 import { makeSfx } from './audio';
+import { newMusic } from './music';
 import { MOST, makeFlecks } from './bits';
 import { Host, Missions, Narrative } from './missions';
 import { TideBest, saveProfile, saveTide, send } from './store';
@@ -101,6 +102,7 @@ export class Game implements Host, View, TideHost, HandHost {
   readonly binds: Binds;
   readonly hand: Hand;
   audio = makeSfx();
+  private music = newMusic(this.audio);
   private missions = new Missions(this);
   private mode: 'loading' | 'play' | 'dead' = 'loading';
   private dialogState: Dialog | null = null;
@@ -318,6 +320,7 @@ export class Game implements Host, View, TideHost, HandHost {
     this.drops?.remove();
     this.shutPurse?.();
     this.audio.close();
+    this.music.close();
     this.onExit();
   }
 
@@ -336,7 +339,8 @@ export class Game implements Host, View, TideHost, HandHost {
     this.bitTime = 0;
     this.hand.read(dt);
     // A browser lets sound begin only after a key or a click. Touches do it themselves.
-    if (!this.audio.muted && (this.input.pressed.size || this.input.clicked)) this.audio.wake();
+    if (!this.audio.muted && (this.input.pressed.size || this.input.clicked)) { this.audio.wake(); this.music.wake(); }
+    this.music.scene(this.mode === 'loading' ? null : this.layer ? 'tide' : 'streets', !!this.dialogState || (this.solo && document.hidden));
     try {
       if (this.mode === 'loading') {
         if (this.world.scanStep(8)) this.cityReady(true);
