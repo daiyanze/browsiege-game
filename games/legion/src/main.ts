@@ -34,7 +34,7 @@ const board$ = $<HTMLCanvasElement>('board'), map$ = $<HTMLCanvasElement>('map')
 let ME = 1;
 let view: View;
 /** Everybody else at the table, where there are others. */
-const party = Party.here<Squad | 'drawn', Opts>({ game: online, sides: true, begin: together, back: () => leave() });
+const party = Party.here<Squad | 'drawn', Opts>({ game: online, sides: () => MOST, begin: together, back: () => leave() });
 let live: Live<Round, Input> | null = null;
 /** What the player wants, one after the other, and what has happened since the last picture. */
 let wishes: Order[] = [];

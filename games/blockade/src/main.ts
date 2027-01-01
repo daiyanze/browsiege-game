@@ -26,7 +26,7 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getEl
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 let ME = 0;
 /** Everybody else at the table, where there are others: what they are called, what they wear, and what has happened since the last picture. */
-const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => home() });
+const party = Party.here<Pick, Opts>({ game: online, sides: (o) => (o.mode === 'duel' ? o.size : FEWS[FEWS.length - 1].us), begin: together, back: () => home() });
 let live: Live<Sim, Order> | null = null, told: Event[] = [];
 let names = new Map<number, string>(), coats = new Map<number, Dress>();
 const us = (): 0 | 1 => sim.ships[ME].team;

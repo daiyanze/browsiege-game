@@ -1,5 +1,5 @@
 // Port Blocked with friends: up to eight ships with people on board, in one fleet or in both. The computer sails the rest.
-import { both, sit, type LiveGame } from '../../../shared/online';
+import { both, room, sit, type LiveGame } from '../../../shared/online';
 import { num, one, whole } from '../../../shared/online/check';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { CHARTS, type ChartId } from './chart';
@@ -12,7 +12,7 @@ const PAINTS: readonly Paint[] = ['plain', ...CAST];
 export interface Pick { kind: Kind; hero: HeroId; paint: Paint }
 export interface Opts { mode: Mode; /** Ships in a duel, or which of FEWS. */ size: number; chart: ChartId; level: number; versus: boolean }
 /** The smallest battle of the few in which so many have a ship. Whoever is left over sails with the many. */
-const room = (size: number, n: number): number => { const at = FEWS.findIndex((f, i) => i >= size && f.us >= n); return at < 0 ? FEWS.length - 1 : at; };
+const atLeast = (size: number, n: number): number => { const at = FEWS.findIndex((f, i) => i >= size && f.us >= n); return at < 0 ? FEWS.length - 1 : at; };
 
 export const online: LiveGame<Sim, Order, Pick, Opts> = {
   seats: [1, 8],
@@ -21,8 +21,8 @@ export const online: LiveGame<Sim, Order, Pick, Opts> = {
     const mode = one<Mode>(raw?.mode, ['duel', 'few']) ?? 'duel';
     return { mode, size: mode === 'duel' ? one<number>(raw?.size, DUELS) ?? 9 : whole(raw?.size, 0, FEWS.length - 1) ?? 1, chart: one(raw?.chart, CHARTS) ?? 'strip', level: whole(raw?.level, 0, 2) ?? 1, versus: raw?.versus === true };
   },
-  start(seed, picks, { mode, size, chart, level, versus }) {
-    const n = picks.length, few = mode === 'few', battle = few ? room(size, versus ? Math.ceil(n / 2) : n) : size, each = few ? FEWS[battle].us : battle, places = sit(n, each, versus);
+  start(seed, picks, { mode, size, chart, level, versus }, teams) {
+    const n = picks.length, few = mode === 'few', battle = few ? atLeast(size, room(n, versus, teams)) : size, each = few ? FEWS[battle].us : battle, places = sit(n, each, versus, teams);
     const people = picks.map((p, i) => ({ team: (places[i] < each ? 0 : 1) as 0 | 1, kind: p.kind, hero: p.hero }));
     // With people on both sides neither has the better computer.
     const sim = new Sim({ seed, mode, size: battle, chart, kind: picks[0].kind, hero: picks[0].hero, level: both(places, each) ? 1 : level, people });

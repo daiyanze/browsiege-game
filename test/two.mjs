@@ -56,13 +56,27 @@ for (const id of ids) {
     await b.waitForFunction(() => window.__party.sheet && document.querySelectorAll('.party li.ready').length === 2, null, { timeout: 10000 });
     await a.waitForFunction(() => document.querySelectorAll('.party li.ready').length === 2 && !document.querySelector('.party .go').disabled, null, { timeout: 10000 });
     check(`${id}: both see each other ready, and only the first can begin`, await b.evaluate(() => document.querySelector('.party .go').disabled));
+    const teams = !kit.ready && await a.evaluate(() => !!window.__party.teams);
     if (kit.ready) await kit.ready(a, b, check, shot);
+    else if (teams) {
+      // Against each other, and each on the side where the other one was put at first.
+      const at = (want) => Promise.all([a, b].map((g) => g.waitForFunction((want) => [...document.querySelectorAll('.teams ul')].map((u) => [...u.querySelectorAll('li b')].map((n) => n.textContent)).join('|') === want, want, { timeout: 3000 }))).then(() => true, () => false), press = (g, key) => g.evaluate((key) => document.querySelector(`.party [data-key=${key}]`).click(), key);
+      await press(a, 'side');
+      const apart = await at('P1|P2');
+      await press(b, 't0'); const one = await at('P1,P2|');
+      await press(a, 't1');
+      check(`${id}: both pick their team`, apart && one && await at('P2|P1'));
+      // Styles of the page below must not reach the panel.
+      check(`${id}: the own team looks as in every game`, await a.evaluate(() => { const at = (q) => getComputedStyle(document.querySelector(q)); return at('.teams section.yours').backgroundColor === 'rgba(0, 0, 0, 0)' && at('.teams section:not(.yours)').backgroundColor === 'rgba(0, 0, 0, 0)' && at('.teams li').backgroundColor === 'rgb(58, 47, 76)' && at('.teams').display === 'grid'; }));
+      await shot('teams');
+    }
     const fits = await b.evaluate(() => { const r = document.querySelector('.party>div').getBoundingClientRect(), small = [...document.querySelectorAll('.party button')].filter((x) => x.getBoundingClientRect().height < 42 || x.scrollWidth > x.clientWidth + 1).length; return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && !small; });
     check(`${id}: the panel fits`, fits);
     await shot('ready');
     await a.evaluate(() => document.querySelector('.party .go').click());
     for (const g of [a, b]) await g.waitForFunction(() => window.__party.deal, null, { timeout: 5000 });
     check(`${id}: the round begins on both`, true);
+    if (teams) check(`${id}: each is on the side that they have picked`, (await Promise.all([a, b].map((g) => g.evaluate(() => window.__party.deal.who.map((w) => w.team).join())))).every((t) => t === '1,0'));
     const keys = kit.keys ?? ['ArrowRight', 'KeyD'];
     await b.evaluate(() => { window.focus(); document.activeElement?.blur?.(); });
     if (kit.play) await kit.play(a, b, check, page); else { await (await sides[1].seat.$('iframe')).focus(); for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(3500); await shot('play'); for (const k of keys) await page.keyboard.up(k); await page.waitForTimeout(500); }

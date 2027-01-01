@@ -47,7 +47,20 @@ const press = (x, key) => x.locator(`[data-key="${key}"]`).click({ timeout: 3000
   check('all are on one side in the beginning', await a.evaluate(() => !document.querySelector('.teams')) && await b.locator('[data-key=side]').isDisabled());
   await front(0); await press(a, 'side');
   check('whoever leads makes two teams of it, and all see the same', await all(f, '0246|1357'), await b.evaluate(sides));
-  check('who is in a full table cannot go over', await b.locator('[data-key=t0]').isDisabled());
+  const marks = (x) => x.evaluate(() => [...document.querySelectorAll('.teams li')].filter((l) => l.textContent.includes('✋')).map((l) => +l.querySelector('b').textContent.slice(1) - 1).join());
+  await front(1); await press(b, 't0');
+  check('a full team: one waits, and all see it', await a.waitForFunction(() => document.querySelector('.teams').textContent.includes('✋')).then(() => true) && await b.evaluate(sides) === '0246|1357' && await marks(a) === '1' && await marks(f[2]) === '1', await marks(a));
+  await p.screenshot({ path: 'dist/out/teams/8-waits.png' });
+  await front(2); await p.screenshot({ path: 'dist/out/teams/8-asked.png' });
+  await front(2); await press(f[2], 't1');
+  check('one from over there wants to as well, and they change places', await all(f, '0146|2357') && await marks(a) === '', await a.evaluate(sides));
+  await press(f[2], 't0'); await f[2].waitForFunction(() => document.querySelector('.teams').textContent.includes('✋')); await press(f[2], 't0');
+  check('pressed again, one waits no more', await a.waitForFunction(() => !document.querySelector('.teams').textContent.includes('✋')).then(() => true) && await all(f, '0146|2357'));
+  await front(0); await press(a, 'm1');
+  check('whoever leads picks one of a full team', await a.locator('[data-key=m1]').getAttribute('aria-pressed') === 'true');
+  await p.screenshot({ path: 'dist/out/teams/8-pick.png' });
+  await press(a, 'm2');
+  check('and one over there, who change places', await all(f, '0246|1357') && await a.evaluate(() => !document.querySelector('[aria-pressed=true]')), await a.evaluate(sides));
   await p.screenshot({ path: 'dist/out/teams/8-first.png' });
   await front(1); await p.screenshot({ path: 'dist/out/teams/8-guest.png' });
   check('nobody else can move people or shuffle', await b.evaluate(() => !document.querySelector('[data-key=mix],[data-key^=m]')));
@@ -102,6 +115,14 @@ const press = (x, key) => x.locator(`[data-key="${key}"]`).click({ timeout: 3000
   check('gamepad: the others go over by themselves', join && await all(f, '01|2'), `${await key(b)} ${await b.evaluate(sides)}`);
   await p.close();
 }
+{
+  const { p, f, front } = await table(3, [900, 620], 'zh', 0);
+  await front(0);
+  check('with everybody for themselves there are no teams to pick', await f[0].evaluate(() => !document.querySelector('[data-key=side],.teams') && document.querySelectorAll('.party li.ready').length === 3));
+  await press(f[0], 'go'); await f[1].waitForFunction(() => window.dealt);
+  check('and nobody is in one', await f[1].evaluate(() => window.dealt.who.every((w) => w.team === undefined) && !window.dealt.opts.versus));
+  await p.close();
+}
 // Everything has to be there without scrolling, for whoever leads and for the others, in every language.
 const fits = () => {
   const r = document.querySelector('.party>div').getBoundingClientRect(), odd = [];
@@ -121,8 +142,17 @@ const look = async ([w, h, lang]) => {
   await front(0); for (const i of [1, 3, 5, 7]) await press(f[0], `m${i}`);
   await all(f, '01234567|');
   await both('all');
-  check(`${w}x${h} ${lang}: it all fits`, !odd.length, odd.join(' | '));
   await p.close();
+  // Full teams say more.
+  const four = await table(8, [w, h], lang, 4), full = async (what) => { for (const i of [0, 1]) { await four.front(i); const o = await four.f[i].evaluate(fits); if (o) odd.push(`${what} ${i ? 'guest' : 'first'}: ${o}`); await four.p.screenshot({ path: `dist/out/teams/${w}x${h}-${what}-${i ? 'guest' : 'first'}.png` }); } };
+  await four.front(0); await press(four.f[0], 'side'); await all(four.f, '0246|1357');
+  await full('full');
+  await four.front(5); await press(four.f[5], 't0'); await four.front(1); await press(four.f[1], 't0'); await four.f[0].waitForFunction(() => document.querySelector('.teams').textContent.split('✋').length === 3);
+  await full('waiting');
+  await four.front(0); await press(four.f[0], 'm2');
+  await full('pick');
+  await four.p.close();
+  check(`${w}x${h} ${lang}: it all fits`, !odd.length, odd.join(' | '));
 };
 await Promise.all(shapes.slice(0, 3).map(look));
 await Promise.all(shapes.slice(3).map(look));

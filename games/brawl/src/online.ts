@@ -12,8 +12,8 @@ export const online: LiveGame<Sim, Input, HeroId, Opts> = {
   seats: [1, 8],
   pick: (raw) => (HEROES.includes(raw) ? raw : 'badger'),
   opts: (raw) => ({ level: LEVELS[raw?.level as 0] ? raw.level : 1, versus: raw?.versus === true }),
-  start(seed, picks, { level, versus }) {
-    const seats = sit(picks.length, 6, versus), [foes, friends] = LEVELS[level as 0];
+  start(seed, picks, { level, versus }, teams) {
+    const seats = sit(picks.length, 6, versus, teams), [foes, friends] = LEVELS[level as 0];
     return { sim: new Sim(seed, seats, Object.fromEntries(seats.map((s, i) => [s, picks[i]])), foes, both(seats, 6) ? foes : friends), seats };
   },
   step: (sim, inputs) => sim.step(inputs),

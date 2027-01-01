@@ -25,7 +25,7 @@ import { ON } from './mods';
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
 /** Everybody else at the table, where there are others. */
-const party = Party.here<number, Opts>({ game: online, sides: true, begin: together, back: () => restart() });
+const party = Party.here<number, Opts>({ game: online, sides: () => 8, begin: together, back: () => restart() });
 let live: Live<Round, Sent> | null = null;
 /** Who the player is, what the other people are called, and what has happened since the last picture. */
 let ME = 0, names = new Map<number, string>(), news: Event[] = [];

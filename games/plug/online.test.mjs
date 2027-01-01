@@ -5,3 +5,5 @@ export const steps = 2400;
 export const start = async (g) => { await g.waitForFunction(() => window.plug && document.querySelector('#again')); await g.evaluate(() => { document.querySelector('#start').click(); document.querySelector('#leave').click(); }); };
 export const same = () => { const s = plug.sim.s; return [s.players.map((p) => p.who), plug.sim.heroes.map((u) => [Math.round(u.x), Math.round(u.y)]), Math.round(s.tick / 15)]; };
 export const near = (a, b) => a[0].join() === b[0].join() && Math.abs(a[2] - b[2]) < 3 && a[1].every((p, i) => Math.hypot(p[0] - b[1][i][0], p[1] - b[1][i][1]) < 160);
+/** People in a team, for the rules. */
+export const sides = 5;

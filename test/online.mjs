@@ -51,7 +51,7 @@ async function live(id, g, { sides = 0, press = () => null, picks = [null], opts
   const a = begin(), b = begin();
   check(`${id}: begins the same everywhere`, JSON.stringify(g.save(a.sim)) === JSON.stringify(g.save(b.sim)) && JSON.stringify(a.seats) === JSON.stringify(b.seats));
   check(`${id}: everybody has a player of their own`, new Set(a.seats).size === n && a.seats.length === n, a.seats.join());
-  if (sides) { const { seats } = g.start(5, [0, 0, 0].map((_, i) => g.pick(picks[i % picks.length])), g.opts(opts), [1, 1, 0]); check(`${id}: people are on the side that they have picked`, seats.map((s) => +(s >= sides)).join() === '1,1,0' && new Set(seats).size === 3, seats.join()); }
+  if (sides) { const { seats, sim } = g.start(5, [0, 0, 0].map((_, i) => g.pick(picks[i % picks.length])), g.opts(opts), [1, 1, 0]); check(`${id}: people are on the side that they have picked`, (typeof sides === 'function' ? sides(seats, sim) : seats.map((s) => +(s >= sides))).join() === '1,1,0' && new Set(seats).size === 3, seats.join()); }
   const bad = hands(a.seats);
   check(`${id}: takes what its own keys give`, Object.values(bad).every((x) => x !== null), JSON.stringify(bad).slice(0, 200));
 

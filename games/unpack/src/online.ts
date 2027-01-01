@@ -1,5 +1,5 @@
 // Unpack with friends: up to eight, on one side or on both. The computer has everybody else.
-import { both, sit, type LiveGame } from '../../../shared/online';
+import { both, room, sit, type LiveGame } from '../../../shared/online';
 import { num, one, whole } from '../../../shared/online/check';
 import { CAST } from '../../../shared/content/cast';
 import { Bots } from './bots';
@@ -16,9 +16,9 @@ export class Round {
   sim: Sim;
   bots: Bots;
   people: number[];
-  constructor(seed: number, picks: number[], { level, side, length, map, size, versus }: Opts) {
-    const n = SIZES.find((s) => s >= size && s >= (versus ? picks.length / 2 : picks.length)) ?? SIZES[SIZES.length - 1];
-    this.people = sit(picks.length, n, versus);
+  constructor(seed: number, picks: number[], { level, side, length, map, size, versus }: Opts, teams?: number[]) {
+    const n = SIZES.find((s) => s >= size && s >= room(picks.length, versus, teams)) ?? SIZES[SIZES.length - 1];
+    this.people = sit(picks.length, n, versus, teams);
     // With people on both sides neither has the better computer.
     this.even = both(this.people, n);
     this.level = level;
@@ -45,7 +45,7 @@ export const online: LiveGame<Round, Input, number, Opts> = {
     level: one(raw?.level, Object.keys(SKILLS) as Level[]) ?? 'normal', side: one(raw?.side, ['raid', 'guard'] as const) ?? 'raid', length: one(raw?.length, Object.keys(LENGTHS) as Length[]) ?? 'short',
     map: one(raw?.map, Object.keys(MAPS) as MapId[]) ?? 'beach', size: one(raw?.size, SIZES) ?? SIZES[0], versus: raw?.versus === true,
   }),
-  start(seed, picks, opts) { const round = new Round(seed, picks, opts); return { sim: round, seats: [...round.people] }; },
+  start(seed, picks, opts, teams) { const round = new Round(seed, picks, opts, teams); return { sim: round, seats: [...round.people] }; },
   step: (r, inputs) => r.step(inputs),
   events: (r) => r.sim.events,
   gone(r, seat) { r.people = r.people.filter((p) => p !== seat); r.bots.low.delete(seat); },

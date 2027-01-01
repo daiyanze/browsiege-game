@@ -31,7 +31,7 @@ const pay = new Pay();
 let acted = false;
 let half = 3;
 /** Friends at this table, when a lobby is around the page, and the match with them. */
-const party = Party.here<string, Opts>({ game: online, sides: true, begin: together, back: title });
+const party = Party.here<string, Opts>({ game: online, sides: () => 4, begin: together, back: title });
 let live: Live<Sim, Input> | null = null;
 /** Which of the people one is, and on which side. */
 let mine = 0;
