@@ -1,5 +1,5 @@
 // How long a slant is, without leaving anything behind. `Math.hypot` keeps every number it is given and the one it
-// gives back in memory of their own, and in games that ask it thousands of times a step that was a third of all the rubbish.
+// gives back in memory of their own, and in blockade, which asks it thousands of times a step, that was a third of all the rubbish.
 // These give what Chrome's gives to the very last digit, so matches go on exactly as before, and the same in every browser.
 
 /** `Math.hypot(x, y)`. */
