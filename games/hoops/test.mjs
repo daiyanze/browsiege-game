@@ -147,7 +147,7 @@ async function rules() {
     sim.s.players[me].skills = sim.s.players[me].on = [];
     // Across, then back across behind the back: one follows from the other, and then a pause has to come.
     const ways = [{ x: 1 }, { x: -1 }, { x: 1 }];
-    for (const w of ways) { said.push(...go(sim, me, 18, (i) => ({ ...w, move: i === 0 })).filter((e) => e.e === 'drive').map((e) => e.how)); }
+    for (const w of ways) { said.push(...go(sim, me, 24, (i) => ({ ...w, move: i === 0 })).filter((e) => e.e === 'drive').map((e) => e.how)); }
     check('the moves follow one another', said.join() === 'cross,behind', said.join());
     const b = alone('penguin');
     const how = go(b.sim, b.me, 60, (i) => ({ y: i < 14 ? 1 : 0, move: i === 0, shoot: i > 16 && i < 40 }));
@@ -186,6 +186,33 @@ async function rules() {
     let up = 0, let2 = 0, high = 0;
     for (let i = 0; i < 120 && !let2; i++) { sim.step({ ...still(), [me]: { ...idle(), shoot: true } }); if (!up && p.z > 0.05) up = i; high = Math.max(high, p.z); if (sim.events.some((e) => e.e === 'shot')) let2 = i; }
     check('a dunk takes two steps and hangs in the air', up >= GATHER.dunk - 2 && (let2 - up) / HZ >= 0.5 && high > 1.3, `${(up / HZ).toFixed(2)} s, ${((let2 - up) / HZ).toFixed(2)} s, ${high.toFixed(2)} m`);
+  }
+  // Flat out: faster, for three seconds, and then the breath has to come back.
+  {
+    const far = (run, more = {}, n = 50) => { const { sim, me, p } = alone('fox'); sim.s.ball.held = -1; sim.s.phase = 'tip'; Object.assign(sim.s, { phase: 'live' }); Object.assign(sim.s.ball, { x: -7, y: 1, z: 6 }); p.x = -6; p.y = 9; go(sim, me, n, () => ({ x: 1, run, ...more })); return { way: p.x + 6, p, sim, me }; };
+    const fast = far(true), slow = far(false), stance = far(true, { guard: true });
+    check('running flat out is a fifth to a third faster', fast.way > slow.way * 1.17 && fast.way < slow.way * 1.34 && fast.p.wind < 105 && slow.p.wind === 150, `${slow.way.toFixed(2)} to ${fast.way.toFixed(2)} m`);
+    check('not while guarding', stance.p.wind === 150 && !stance.p.run);
+    const { sim, me, p } = far(true, { x: 0.8 }, 1);
+    let gone = 0, back = 0;
+    for (let t = 1; t < 600 && !back; t++) { go(sim, me, 1, () => ({ x: Math.cos(t / 20), y: Math.sin(t / 20), run: true })); if (!gone && p.spent) gone = t; if (gone && t > gone && p.run) back = t; }
+    check('the breath lasts about three seconds and then has to come back', gone / HZ > 1.8 && gone / HZ < 3.2 && (back - gone) / HZ > 1, `${(gone / HZ).toFixed(1)} s, ${((back - gone) / HZ).toFixed(1)} s`);
+  }
+  // A change of sides first goes the wrong way, and then past: who falls for it slides off to where it seemed to go.
+  {
+    let most = 0, beaten = 0, slid = 0;
+    const n = 60;
+    for (let i = 0; i < n; i++) {
+      const { sim, me, p } = alone('fox', i + 1), q = sim.s.players[3];
+      p.skills = [];
+      Object.assign(q, { x: 0, y: 4.7 });
+      let wrong = 0, sad = false, x = 0;
+      for (let t = 0; t < 34; t++) { sim.step({ ...still(), [me]: { ...idle(), x: 1, y: -0.35, move: t === 0 } }); wrong = Math.min(wrong, p.x); if (!sad && sim.events.some((e) => (e.e === 'fooled' || e.e === 'fall') && e.by === me)) { sad = true; x = q.x; } }
+      if (wrong < -0.15 && p.x > 1) most++;
+      if (sad) { beaten++; slid += q.x < x - 0.1; }
+    }
+    check('a crossover sways to one side and bursts past on the other', most === n, `${most} of ${n}`);
+    check('about half of the time the other one is beaten, and slides the wrong way', beaten > n * 0.3 && beaten < n * 0.8 && slid === beaten, `${beaten} of ${n}, ${slid}`);
   }
   // Tricks come now and then, and can put somebody on the floor.
   {
@@ -367,6 +394,13 @@ async function keys() {
     await ready(p);
     await p.keyboard.down('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.up('ArrowRight');
     check('the arrows move', (await mine(p)).x > 0.4);
+    for (const key of ['Space', 'ShiftLeft']) {
+      await ready(p);
+      await p.keyboard.down(key); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(350);
+      const r = await p.evaluate(() => { const m = hoops.sim.s.players[hoops.me]; return [m.run, m.wind]; });
+      await p.keyboard.up('ArrowRight'); await p.keyboard.up(key);
+      check(`${key} runs flat out`, r[0] && r[1] < 150 && (await p.textContent('#keys')).includes('空格'), r.join());
+    }
     await ready(p);
     await p.keyboard.down('d'); await p.waitForTimeout(900); await p.keyboard.up('d');
     check('D shoots', (await mine(p)).tried === 1);
@@ -409,6 +443,13 @@ async function touch() {
     await send('touchStart', { x: stick.x + 50, y: stick.y, id: 1 }, { ...shoot, id: 2 });
     await p.waitForTimeout(900);
     check('the other thumb shoots at the same time', (await mine(p)).tried === 1);
+    await send('touchEnd');
+    await ready(p);
+    const run = await mid('#b-run');
+    await send('touchStart', { ...stick, id: 1 }); await send('touchMove', { x: stick.x + 50, y: stick.y, id: 1 });
+    await send('touchStart', { x: stick.x + 50, y: stick.y, id: 1 }, { ...run, id: 2 });
+    await p.waitForTimeout(300);
+    check('the run button makes it faster', await p.evaluate(() => hoops.sim.s.players[hoops.me].run) && (await p.textContent('#b-run')) === '加速');
     await send('touchEnd');
     await ready(p);
     await p.waitForTimeout(60);

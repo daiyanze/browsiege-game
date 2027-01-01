@@ -56,6 +56,15 @@ const greed = (sim: Sim, p: Player): number => { const all = [p, ...sim.mates(p)
 const worth = (sim: Sim, p: Player, i: Input): number => sim.odds(p, sim.shotFor(p, i)) * (beyond(sim.local(p.team, p)) ? 3 : 2);
 
 export function bot(sim: Sim, p: Player): Input {
+  const i = thinks(sim, p);
+  // Flat out to the rim, up the court, after a loose ball and back to whoever has got away, with some breath left to begin with.
+  if (Math.hypot(i.x, i.y) > 0.85 && !i.guard && !p.spent && (p.run || p.wind > 70)) {
+    const s = sim.s, h = sim.holder, rim = sim.rim(1 - p.team);
+    i.run = h === p ? p.mind.drive > 0 || sim.far(p, p.team) > 11 : h && h.team !== p.team ? (sim.man(p) === h ? apart(p, h) > 2.2 || h.act.do === 'drive' || h.run : apart(p, rim) > 9) : h ? sim.far(p, p.team) > 11 : s.fly.kind !== 'pass' && apart(p, s.ball) < 4;
+  }
+  return i;
+}
+function thinks(sim: Sim, p: Player): Input {
   const s = sim.s, m = p.mind;
   if (m.think > 0) m.think--;
   if (m.drive > 0) m.drive--;

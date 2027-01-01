@@ -304,7 +304,7 @@ await game('hoops', 'switch', async (page, pad, { check, hidden, shot }) => {
   await pad.press('up'); await shot('title');
   await pad.press('menu');
   check('the menu button starts', (await mode()) === 'play');
-  check('the bar below names the buttons', (await page.evaluate(() => [...document.querySelectorAll('#keys kbd')].map((k) => k.textContent).join())) === 'A,B,Y,X', await page.evaluate(() => [...document.querySelectorAll('#keys kbd')].map((k) => k.textContent).join()));
+  check('the bar below names the buttons', (await page.evaluate(() => [...document.querySelectorAll('#keys kbd')].map((k) => k.textContent).join())) === 'A,B,Y,X,ZR', await page.evaluate(() => [...document.querySelectorAll('#keys kbd')].map((k) => k.textContent).join()));
   await page.waitForFunction(() => hoops.sim.s.phase === 'live', null, { timeout: 20000 });
   // The ball goes to the player, who is alone with it.
   await page.evaluate(() => { const s = hoops.sim.s; s.side = 0; s.ball.held = hoops.me; s.clear = true; });
@@ -313,6 +313,7 @@ await game('hoops', 'switch', async (page, pad, { check, hidden, shot }) => {
   check('the stick runs', Math.hypot(b.x - a.x, b.y - a.y) > 0.3, `${Math.hypot(b.x - a.x, b.y - a.y).toFixed(2)}`);
   await page.evaluate(() => { const s = hoops.sim.s; s.side = 0; s.ball.held = hoops.me; s.clear = true; });
   await pad.frames(3); await shot('play');
+  await pad.stick(0.9, 0); await pad.hold('r2', true, 8); check('the lower right shoulder runs flat out', await page.evaluate(() => hoops.sim.s.players[hoops.me].run)); await pad.hold('r2', false); await pad.stick(0, 0);
   await pad.press('south'); await pad.frames(12); check('the lower button passes', !(await me()).held);
   await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause'); await shot('pause');
   check('the table names the buttons', !(await hidden('#how kbd')) && (await page.textContent('#how kbd')) === 'A');

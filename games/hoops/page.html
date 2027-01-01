@@ -90,7 +90,7 @@ kbd{display:inline-block;min-width:1.8em;padding:0 7px;border-radius:6px;backgro
 #pause,#done{display:grid;align-content:safe center;justify-items:center;gap:18px;background:#2c2150eb}
 h2{font-size:clamp(34px,8vmin,64px)}
 .how{display:grid;max-width:900px;grid-template-columns:auto repeat(3,auto);gap:8px 22px;font-size:15px;align-items:center}
-.how b{color:#ffc48a}
+.how b{color:#ffc48a}.how .all{grid-column:2/-1}
 #final{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
 #table{max-width:100%;overflow:auto}
 table{border-collapse:collapse;background:var(--deep);border-radius:10px;font-size:16px;font-variant-numeric:tabular-nums}
@@ -112,6 +112,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 #pad #b-pass{right:calc(118px + var(--r));bottom:calc(14px + var(--b))}
 #pad #b-move{right:calc(100px + var(--r));bottom:calc(94px + var(--b))}
 #pad #b-guard{right:calc(20px + var(--r));bottom:calc(120px + var(--b))}
+#pad #b-run{right:calc(198px + var(--r));bottom:calc(38px + var(--b));background:#1f7a4de6}
 #pad [data-b].long{font-size:17px}#pad #b-shoot.long{font-size:22px}
 .touch #top{height:36px;top:calc(6px + var(--t))}.touch #top b{min-width:50px;font-size:21px}.touch #top span{min-width:62px;font-size:18px}.touch #top #shot{min-width:32px;font-size:17px}
 .touch #hold{top:calc(2px + var(--t))}
@@ -169,13 +170,13 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="pad"><div id="stick"><i></i></div><div data-b="guard" id="b-guard"></div><div data-b="move" id="b-move"></div><div data-b="pass" id="b-pass"></div><div data-b="shoot" id="b-shoot"></div></div>
+<div id="pad"><div id="stick"><i></i></div><div data-b="run" id="b-run"></div><div data-b="guard" id="b-guard"></div><div data-b="move" id="b-move"></div><div data-b="pass" id="b-pass"></div><div data-b="shoot" id="b-shoot"></div></div>
 <div id="top"><b id="n-blue"></b><span id="clock"></span><span id="shot"></span><b id="n-red"></b></div>
 <button id="hold"></button>
 <div id="goals" class="goals"></div>
 <p id="tip"></p>
 <p class="turn ph" data-t="wide"></p>
-<div id="keys"><div><kbd data-k="shoot"></kbd><span id="k-shoot"></span></div><div><kbd data-k="pass"></kbd><span id="k-pass"></span></div><div><kbd data-k="move"></kbd><span id="k-move"></span></div><div><kbd data-k="guard"></kbd><span id="k-guard"></span></div></div>
+<div id="keys"><div><kbd data-k="shoot"></kbd><span id="k-shoot"></span></div><div><kbd data-k="pass"></kbd><span id="k-pass"></span></div><div><kbd data-k="move"></kbd><span id="k-move"></span></div><div><kbd data-k="guard"></kbd><span id="k-guard"></span></div><div><kbd data-k="run"></kbd><span id="k-run"></span></div></div>
 <main id="title" class="panel" hidden>
   <header><h1 data-t="title"></h1><p data-t="intro"></p><a class="plain hall" data-t="hall" hidden></a></header>
   <div id="card">

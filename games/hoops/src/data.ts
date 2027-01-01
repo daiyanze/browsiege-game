@@ -89,6 +89,8 @@ export const CAN: Record<Role, { through: boolean; fade: boolean; hook: boolean;
 
 export let RUN = 3.75;
 export const runOf = (s: Stats): number => RUN + s.run * 0.15;
+/** Running flat out: how much faster that is, without and with the ball, for how many ticks somebody has the breath for it, how fast it comes back, and how much it takes to begin again after it was all gone. */
+export const SPRINT = { free: 1.3, ball: 1.24, most: 150, back: 0.5, again: 50 } as const;
 /** Upward speed of a jump, m/s. */
 export const leapOf = (s: Stats): number => 6 + s.jump * 0.14;
 export let GRAVITY = 9.8;
@@ -112,14 +114,16 @@ export const TRICKS = ['tunnel', 'loop', 'hop', 'buffer', 'hover', 'split', 'rol
 export type Trick = (typeof TRICKS)[number];
 export type Move = (typeof MOVES)[number] | Trick;
 export const isTrick = (m: Move): m is Trick => (TRICKS as readonly string[]).includes(m);
+/** Ticks for which a change of sides first goes the wrong way, so that the other one follows. */
+export const LURE = 9;
 /** The moves past somebody: how long, how fast compared with running, after how many ticks the next thing can follow, and how well it fools. */
 export const MOVE: Record<Move, { t: number; k: number; next: number; fool: number }> = {
-  dash: { t: 24, k: 1.6, next: 12, fool: 0.2 },
-  cross: { t: 24, k: 1.2, next: 14, fool: 0.4 },
-  behind: { t: 27, k: 1.15, next: 16, fool: 0.44 },
-  spin: { t: 32, k: 1.2, next: 20, fool: 0.36 },
+  dash: { t: 24, k: 1.75, next: 12, fool: 0.26 },
+  cross: { t: 33, k: 1.5, next: 21, fool: 0.5 },
+  behind: { t: 35, k: 1.45, next: 22, fool: 0.54 },
+  spin: { t: 33, k: 1.35, next: 21, fool: 0.44 },
   back: { t: 24, k: 1.35, next: 15, fool: 0.3 },
-  hesi: { t: 27, k: 0.35, next: 15, fool: 0.38 },
+  hesi: { t: 31, k: 1.3, next: 17, fool: 0.46 },
   tunnel: { t: 38, k: 1.2, next: 30, fool: 0.62 },
   loop: { t: 44, k: 0.8, next: 36, fool: 0.6 },
   hop: { t: 42, k: 1.15, next: 34, fool: 0.62 },

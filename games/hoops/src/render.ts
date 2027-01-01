@@ -4,7 +4,7 @@
 import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
-import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, type HeroId } from './data';
+import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, type HeroId } from './data';
 import { BALL_PX, PX, aim, animate, cut, paint, tall, type Head, type Motion } from './body';
 import { FOOT, H, MID, Solid, W } from './solid';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
@@ -46,7 +46,8 @@ type P3 = [number, number, number];
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; of: number; size: number; color: string; word?: string }
 interface Was { x: number; y: number; z: number }
 /** What is remembered of a player from one picture to the next. */
-interface Figure { c: HTMLCanvasElement; g: CanvasRenderingContext2D; m?: Motion; t: number; drawn: number }
+interface Figure { c: HTMLCanvasElement; g: CanvasRenderingContext2D; m?: Motion; t: number; drawn: number; /** How it looked a moment ago, for a move past somebody, and the way of the ball. */ past: Ghost[]; ball: [number, number] | null; trail: { x: number; y: number; t: number }[] }
+interface Ghost { c: HTMLCanvasElement; g: CanvasRenderingContext2D; x: number; y: number; z: number; t: number }
 
 export class Stage {
   readonly view = new GroundView();
@@ -116,14 +117,16 @@ export class Stage {
   /** How far the picture is moved to the side at most. */
   private get reach(): number { return this.full ? (this.tall ? 9.4 : 6.6) : this.tall ? 3.1 : this.look === 'side' ? 0.4 : 0.5; }
   reset(): void { this.bits = []; this.was = []; this.banner.t = 0; this.shake = this.net = this.close = 0; this.land = null; this.figures = []; this.cx = 0; }
+  /** A short jolt of the picture, for one's own great moments. */
+  jolt(): void { if (!this.still) this.shake = Math.max(this.shake, 0.45); }
   say(word: string, secs = 1.1, color = '#ffffff'): void { this.banner = { word, t: secs, color }; }
   /** Call before every step, so that what is drawn can lie between two of them. */
   remember(sim: Sim): void { this.was = sim.s.players.map((p) => ({ x: p.x, y: p.y, z: p.z })); this.ballWas = { x: sim.s.ball.x, y: sim.s.ball.y, z: sim.s.ball.z }; }
   word(p: Player, word: string, color = '#ffffff'): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 2.75, vx: 0, vy: 0, vz: 0.7, t: 0, of: 1.2, size: 0.34, color, word }); }
   /** The name of a skill, longer to be seen than other words and higher up. */
   skill(p: Player, word: string): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 3.6, vx: 0, vy: 0, vz: 0.35, t: 0, of: 1.5, size: 0.3, color: '#ffd23f', word }); }
-  dust(x: number, y: number, z: number, n: number, color: string, speed = 2): void {
-    for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.bits.push({ x, y, z, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: speed * (0.5 + (i % 3) * 0.5), t: 0, of: 0.5 + (i % 4) * 0.1, size: 0.1 + (i % 3) * 0.04, color }); }
+  dust(x: number, y: number, z: number, n: number, color: string, speed = 2, big = 1): void {
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.bits.push({ x, y, z, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: speed * big * (0.5 + (i % 3) * 0.5), t: 0, of: 0.5 + (i % 4) * 0.1, size: (0.1 + (i % 3) * 0.04) * big, color }); }
   }
   scored(sim: Sim, team: number, dunk: boolean): void {
     const rim = sim.rim(team);
@@ -238,7 +241,7 @@ export class Stage {
   // ---- an animal -----------------------------------------------------------------------------------------
   /** Puts together how a player looks now. */
   private figure(sim: Sim, p: Player, dt: number): Figure {
-    const f = (this.figures[p.id] ??= (() => { const [c, g] = sheet(W, H); return { c, g, t: 0, drawn: -9 }; })());
+    const f = (this.figures[p.id] ??= (() => { const [c, g] = sheet(W, H); return { c, g, past: [], ball: null, trail: [], t: 0, drawn: -9 }; })());
     f.t += dt;
     // A fast screen and a slow phone get a new one in every other picture.
     const each = this.slow || this.pace < 1 / 90 ? 2 : 1;
@@ -246,7 +249,7 @@ export class Stage {
     if (each === 1 || this.n - f.drawn === 2 || !f.m || (this.n + p.id) % 2 === 0) {
       const { m, o } = animate(f.m, p, sim.s, sim.s.tick, Math.min(0.1, f.t)), face = this.look === 'side' ? p.face - Math.PI / 2 : p.face;
       f.m = m;
-      paint(solid, p.hero, heads.get(p.hero)!, p.team, HEROES.indexOf(p.hero) + 1, m.pose, Math.PI / 2 - face + o.turn, o.has ? sim.s.tick * 0.14 : null);
+      f.ball = paint(solid, p.hero, heads.get(p.hero)!, p.team, HEROES.indexOf(p.hero) + 1, m.pose, Math.PI / 2 - face + o.turn, o.has ? sim.s.tick * 0.14 : null);
       f.g.putImageData(new ImageData(solid.px, W, H), 0, 0);
       f.drawn = this.n;
       f.t = 0;
@@ -258,13 +261,16 @@ export class Stage {
     const flat = p.act.do === 'dive' || p.act.do === 'fall' ? 0.75 : 0;
     this.disc(at.x, at.y, Math.max(0.3, 0.5 - at.z * 0.09), 'rgba(20,15,30,.28)', null);
     this.disc(at.x, at.y, Math.max(flat, p.pose === 'screen' || p.pose === 'box' ? 0.66 : 0.54), `${TEAMS[p.team]}44`, me ? '#ffffff' : TEAMS[p.team]);
+    // How much breath is left, on the ring at one's own feet, while it is not all there.
+    if (me && p.wind < SPRINT.most - 1) { const k = p.wind / SPRINT.most, r = ground.k * 0.68; g.lineCap = 'round'; for (const [to, color] of [[1, 'rgba(20,15,30,.45)'], [k, p.spent ? '#ff5a5a' : k > 0.4 ? '#7dff9a' : '#ffd23f']] as const) { g.beginPath(); g.ellipse(ground.x, ground.y, r, r * this.view.flat(ground), 0, Math.PI * 0.94, Math.PI * (0.94 - 0.88 * to), true); g.strokeStyle = color; g.lineWidth = ground.k * 0.1; g.stroke(); } }
     if (target) this.disc(at.x, at.y, 0.8, null, '#ffffff', true);
-    if (p.fast > 0 && Math.hypot(p.vx, p.vy) > 3) {
+    if ((p.fast > 0 || p.run) && Math.hypot(p.vx, p.vy) > 3) {
       // Lines behind somebody who has just got faster.
       const a = Math.atan2(p.vy, p.vx);
       for (const n of [-0.3, 0, 0.3]) this.line([[at.x - Math.cos(a) * 0.5 - Math.sin(a) * n, at.y - Math.sin(a) * 0.5 + Math.cos(a) * n, 0.5 + n], [at.x - Math.cos(a) * 1.3 - Math.sin(a) * n, at.y - Math.sin(a) * 1.3 + Math.cos(a) * n, 0.5 + n]], null, '#ffffffaa', ground.k * 0.05);
     }
     g.imageSmoothingEnabled = u < 1;
+    this.echo(sim, p, f, at, spot, u, dt);
     g.drawImage(f.c, Math.round(spot.x - MID * u), Math.round(spot.y - FOOT * u), W * u, H * u);
 
     // Who it is: a big arrow for the player, the position for the others.
@@ -284,6 +290,32 @@ export class Stage {
       g.fillStyle = '#ffffff';
       g.fillText(label, spot.x, y + size * 0.63);
     }
+  }
+
+  /** What a quick move leaves behind: a few pictures of the player in the colour of the team, and a streak where the ball was. */
+  private echo(sim: Sim, p: Player, f: Figure, at: Was, spot: { x: number; y: number }, u: number, dt: number): void {
+    const g = this.g, mine = sim.s.ball.held === p.id, a = p.act, shows = mine && !this.slow && (a.do === 'drive' || (a.do === 'rush' && isDunk(a.kind) && a.t > a.pre));
+    for (const h of f.past) h.t += dt;
+    for (const h of f.trail) h.t += dt;
+    f.trail = f.trail.filter((h) => h.t < 0.26);
+    if (shows && f.ball) f.trail.push({ x: spot.x + (f.ball[0] - 0) * u, y: spot.y - f.ball[1] * u, t: 0 });
+    const last = f.past.reduce((m, h) => Math.min(m, h.t), 9);
+    if (shows && last > 0.055) {
+      let h = f.past.length < 5 ? undefined : f.past.reduce((x, y) => (x.t > y.t ? x : y));
+      if (!h) { const [c, k] = sheet(W, H); h = { c, g: k, x: 0, y: 0, z: 0, t: 0 }; f.past.push(h); }
+      h.g.globalCompositeOperation = 'copy'; h.g.drawImage(f.c, 0, 0);
+      h.g.globalCompositeOperation = 'source-atop'; h.g.fillStyle = `${TEAMS[p.team]}a0`; h.g.fillRect(0, 0, W, H);
+      Object.assign(h, { x: at.x, y: at.y, z: at.z, t: 0 });
+    }
+    for (const h of [...f.past].sort((x, y) => y.t - x.t)) {
+      const k = 1 - h.t / 0.3;
+      if (k <= 0 || h.t < 0.02) continue;
+      const q = this.at(h.x, h.y, h.z), w = q.k * PX;
+      g.globalAlpha = k * 0.7;
+      g.drawImage(h.c, Math.round(q.x - MID * w), Math.round(q.y - FOOT * w), W * w, H * w);
+    }
+    g.globalAlpha = 1;
+    for (let i = 1; i < f.trail.length; i++) { const [q, r] = [f.trail[i - 1], f.trail[i]], k = 1 - q.t / 0.26; if (Math.hypot(q.x - r.x, q.y - r.y) > 40 * u) continue; this.draws([q, r], null, `rgba(255,178,60,${(k * 0.75).toFixed(2)})`, BALL_PX * 1.5 * u * k); }
   }
 
   draw(sim: Sim, me: number, between: number, dt: number, i: Input): void {

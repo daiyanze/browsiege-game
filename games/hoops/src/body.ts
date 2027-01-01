@@ -2,7 +2,7 @@
 // does gives the pose it should have, the picture runs after it, so that every move flows into the next, and the
 // limbs find their own way between hip and foot and between shoulder and paw. Lengths are pixels of the picture.
 import { CAST } from '../../../shared/content/cast';
-import { BEAT, HERO_OF, HZ, SHOT, type HeroId, type Role } from './data';
+import { BEAT, HERO_OF, HZ, LURE, SHOT, type HeroId, type Role } from './data';
 import { LEGS } from './legs';
 import { shade, type Card, type Rgb, type Solid, type V3 } from './solid';
 import type { Player, State } from './sim';
@@ -207,11 +207,31 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
       o.twist = -side * 0.42 * Math.cos(k * Math.PI);
       // The hero of the moment leans, sways and steps wide, so that each move can be told from the others.
       switch (a.how) {
-        case 'cross': { low(0.64, 16); const s2 = Math.sin(t * Math.PI); set({ bend: 0.46, roll: mix(-from, from, ease(t * 1.3)) * -0.34, hx: mix(from, tox, k) * 6 }); hold(mix(from * 25, tox * 25, ease((t - 0.15) / 0.6)), floor() + hop(1) * 22, 15 + s2 * 4); break; }
-        case 'behind': { low(0.72, 14); set({ bend: 0.16, roll: Math.sin(t * Math.PI) * from * 0.3, hx: Math.sin(t * Math.PI) * from * 5 }); const w = ease((t - 0.12) / 0.7); hold(mix(from * 23, tox * 23, w), floor() + hop(1) * 26, mix(6, -19, Math.sin(w * Math.PI))); break; }
+        // Wide to one side with the ball far out, until the other one leans that way, and then low across to the other.
+        case 'cross': {
+          const u = LURE / a.long, w = ease(t / u) * (1 - ease((t - u) / 0.14)), b = ease((t - u) / 0.2) * (1 - ease((t - 0.8) / 0.2) * 0.6);
+          low(0.72 - b * 0.08, 15);
+          set({ bend: 0.22 + b * 0.24, roll: from * 0.3 * w + tox * 0.3 * b, hx: from * 9 * w + tox * 7 * b, twist: from * (0.5 * w - 0.55 * b), sharp: 44 });
+          const over = ease((t - u * 0.9) / 0.2);
+          hold(mix(from * (20 + 13 * w), tox * 26, over), floor() + (t < u ? 20 + 8 * w : 4 + Math.abs(Math.cos(over * Math.PI)) * 20), 9 + Math.sin(over * Math.PI) * 9, [0, -6, 9]);
+          break;
+        }
+        case 'behind': {
+          const u = LURE / a.long, w = ease(t / u) * (1 - ease((t - u) / 0.14)), b = ease((t - u) / 0.2) * (1 - ease((t - 0.8) / 0.2) * 0.6), over = ease((t - u * 0.8) / 0.34);
+          low(0.76, 15);
+          set({ bend: 0.12 + b * 0.2, roll: from * 0.28 * w + tox * 0.28 * b, hx: from * 9 * w + tox * 7 * b, twist: from * (-0.5 * w + 0.5 * b), sharp: 44 });
+          hold(mix(from * (21 + 11 * w), tox * 25, over), floor() + 10 + Math.abs(Math.cos(over * Math.PI)) * 18, mix(8, -19, Math.sin(over * Math.PI)), [0, -6, 9]);
+          break;
+        }
         case 'spin': { low(0.74, 12); set({ turn: k * turn * from, bend: 0.24, roll: Math.sin(t * Math.PI) * from * 0.2 }); hold(from * 17, floor() + hop(2) * 22, 12, [0, -4, 5]); break; }
         case 'back': { const s2 = Math.sin(t * Math.PI); set({ pitch: -0.3 * s2, bend: 0.05, hip: 0.82 + s2 * 0.1 }); o.f0 = [-9, 6 * s2, 20 * (1 - t)]; o.f1 = [9, 9 * s2, -12 * s2]; if (t < 0.5) hold(from * 17, floor() + hop(1.5) * 26, 11); else around(0, -7, 12); break; }
-        case 'hesi': { const s2 = Math.sin(t * Math.PI); set({ hip: 0.7 + 0.3 * s2, bend: 0.2 - 0.2 * s2, roll: -from * 0.12 * s2 }); o.f0 = [-9, 0, from * 15]; o.f1 = [9, 0, -from * 15]; hold(mix(from * 17, tox * 17, ease((t - 0.25) / 0.5)), floor() + hop(1) * 26, 2, [0, 2, 9]); break; }
+        // Tall, as if it were all over, and then away.
+        case 'hesi': {
+          const up = ease(t / 0.25) * (1 - ease((t - 0.5) / 0.1)), b = ease((t - 0.5) / 0.14);
+          low(mix(0.74, 1, up), 8); set({ bend: 0.16 - 0.3 * up + 0.5 * b, roll: -from * 0.1 * up, twist: from * (0.35 * up - 0.3 * b), sharp: 44 });
+          hold(from * (17 + 6 * up), floor() + (b > 0 ? 6 + hop(4) * 20 : 24 + 10 * up), mix(6, 20, b), [0, 6 * up - 12 * b, 10]);
+          break;
+        }
         // Through the legs of whoever stands there, and round them.
         case 'tunnel': { low(0.66, 14); set({ bend: 0.5 * (1 - k), roll: Math.sin(t * Math.PI) * from * 0.3 }); const out = Math.sin(Math.min(1, t * 1.15) * Math.PI); o.ball = [from * 6 * (1 - out), floor() + Math.abs(Math.sin(t * Math.PI * 3)) * 6, 14 + out * 40]; o.h0 = t < 0.25 ? [-6, -24, 22] : [-22, -6 + out * 8, 6]; o.h1 = t < 0.25 ? [6, -24, 22] : [22, -6 + out * 8, 6]; break; }
         // Once round the head, once round the waist.
@@ -344,7 +364,7 @@ export function cut(sheet: ImageData): Map<HeroId, Head> {
 
 const DIGITS = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71122', '75757', '75717'];
 /** Draws one player. `turn` is the way it looks: 0 at us, a quarter to the right. */
-export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: number | null, rim = true): void {
+export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: number | null, rim = true): [number, number] | null {
   const [leg, back, wide] = BUILD[HERO_OF[hero].role], shirt = TEAM[team], shorts = SHORTS[team], hip = leg * o.hip;
   const [cp, sp, cr, sr] = [Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.roll), Math.sin(o.roll)];
   /** From the hips, turned with the body. */
@@ -378,7 +398,8 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
     }
   }
   const skin = NO_ARMS_LIKE_FUR[hero] ?? head.fur, paw = shade(skin, 0.82);
-  if (ball !== null) { const b = chest(o.ball); b[1] = Math.max(BALL_PX, b[1]); s.globe(b, BALL_PX, ball); }
+  let seen: [number, number] | null = null;
+  if (ball !== null) { const b = chest(o.ball); b[1] = Math.max(BALL_PX, b[1]); s.globe(b, BALL_PX, ball); const [x, y] = s.see(b); seen = [x, y]; }
   for (const side of [-1, 1]) {
     const a = up(side * (wide + 6.4), back - 2, 0), c = chest(side < 0 ? o.h0 : o.h1);
     // Those who reach far get longer arms, but not endless ones.
@@ -396,6 +417,7 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   const n0 = up(0, back + 2 + neck, 0), n1 = up(0, back + 12 + neck, 0), p0 = s.see(n0), p1 = s.see(n1);
   s.card(n0, head.views[view], eighth > 4, Math.atan2(p1[0] - p0[0], p1[1] - p0[1]) * (Math.abs(o.pitch) > 0.9 ? 0.6 : 0.9), 8);
   s.end(rim ? shirt : null);
+  return seen;
 }
 /** Some have arms of another colour than most of their head. */
 const NO_ARMS_LIKE_FUR: Partial<Record<HeroId, Rgb>> = { badger: [64, 60, 70], panda: [50, 48, 60], penguin: [44, 54, 98], bee: [255, 206, 40], raccoon: [125, 136, 163], shark: [96, 130, 160], owl: [150, 101, 77], peacock: [36, 150, 150] };
