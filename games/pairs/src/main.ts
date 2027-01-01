@@ -6,10 +6,13 @@ import '../../../shared/content/saving';
 import { Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { fitted } from '../../../shared/content/fit';
+import { keyNames } from '../../../shared/content/guide';
+import { guideButtons, shellGuide } from '../../../shared/content/inputs';
 import { Pay } from '../../../shared/content/pay';
 import { bestKey, scored, scores } from '../../../shared/content/scores';
 import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
 import * as value from './coins';
+import { lines } from './guide';
 import { HARDS, HZ, LEVELS, PAGE, ROW, keeps, type Hard } from './data';
 import { FACES, drawIcon } from './icons';
 import { far, online, type Opts } from './online';
@@ -47,9 +50,9 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   shuffle: { keys: ['KeyR'], pad: ['north'], run: () => ask('shuffle') },
   mute: { keys: ['KeyM'], pad: ['view'], run: () => { settings.muted = !settings.muted; } },
 }, {
-  save: 'pairs-keys',
-  front: () => settings.front ?? party?.sheet ?? null,
-  back: () => { if (settings.front) settings.close(); else party?.back(); },
+  save: 'pairs-keys', names: keyNames(),
+  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
+  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else party?.back(); },
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now === 'play');
@@ -62,6 +65,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
+const help = shellGuide(shell, () => lines, () => !settings.front && !party?.sheet), { guide } = help;
 function device(): void {
   if (shell.device === 'pad') sound.wake();
   if (shell.device === 'touch') view.cursor = null;
@@ -280,7 +284,7 @@ function step(): void {
   pay.made(value.made(sim.s));
 }
 function turn(dt: number): void {
-  const idle = (shell.now === 'title' || shell.now === 'done') && !settings.front && !party?.sheet;
+  const idle = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
   if (idle && controls.pad.pressed('menu')) (shell.now === 'done' && !$('next').hidden ? next : start)();
   if (!sim || shell.now !== 'play') return;
@@ -324,9 +328,10 @@ for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { awa
 device();
 addEventListener('resize', again);
 // For the tests, which look at the state and cannot wait for a whole round.
-Object.assign(globalThis, { pairs: { LEVELS, words: T, party, settings, controls, sound, view, stars, begin, levels, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, play(n: number, h: Hard = 'normal', seed = 5) { level = n; hard = h; begin(seed); }, byHand(d: typeof driver) { driver = d; } } });
+Object.assign(globalThis, { pairs: { LEVELS, guide, words: T, party, settings, controls, sound, view, stars, begin, levels, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, play(n: number, h: Hard = 'normal', seed = 5) { level = n; hard = h; begin(seed); }, byHand(d: typeof driver) { driver = d; } } });
+guideButtons(help, '#on');
 fitted('title', { map: 'map', how: 'keys' });
 shell.show('title');
 ruled(mod, Sim, RULES);
-mods({ id: 'pairs', samples, mod, party, put: beside('#start'), loop, sound, keys: ['pairs'], set: () => ({ pairs: { level, hard, stars, look } }) });
+mods({ id: 'pairs', samples, mod, party, put: beside('#start'), loop, sound, keys: ['pairs', 'pairs-keys'], set: () => ({ pairs: { level, hard, stars, look } }) });
 loop.start();

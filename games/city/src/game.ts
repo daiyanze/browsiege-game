@@ -537,6 +537,7 @@ export class Game implements Host, View, TideHost, HandHost {
       },
       {
         KeyE: () => this.close(),
+        KeyO: () => this.close(),
         Escape: () => this.close(),
         KeyM: () => {
           this.audio.muted = !this.audio.muted;
@@ -616,7 +617,7 @@ export class Game implements Host, View, TideHost, HandHost {
         dim: [pad ? say(T.pad.helpDim) : T.helpDim],
         opts: [{ key: 'E', label: T.begin }],
       },
-      { KeyE: () => this.close(), Escape: () => this.close(), Enter: () => this.close() },
+      { KeyE: () => this.close(), KeyO: () => this.close(), Escape: () => this.close(), Enter: () => this.close() },
       () => this.help(),
     );
   }
@@ -853,7 +854,8 @@ export class Game implements Host, View, TideHost, HandHost {
     const tm = this.timers;
 
     if (inp.hit('Escape')) return this.menu();
-    if (inp.hit('KeyH')) return this.help();
+    // O leads to the controls in every game.
+    if (inp.hit('KeyH') || inp.hit('KeyO')) return this.help();
     if (inp.hit('KeyT') && this.missions.offered()) return this.briefing();
     if (inp.hit('KeyP')) {
       this.showPerf = !this.showPerf;

@@ -6,7 +6,9 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:combo';
 import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
-import { Fit, Keys, Loop, Menu, Pad, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
+import { Fit, Loop, Menu, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import type { HeroId } from '../../../shared/content/cast';
 import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { BOSS, COMBOS, HEROES, HP, HZ, MAX_LEVEL, SKILLS, RUNS, SLOTS, bossAt, mainKey, type Combo, type Key } from './data';
@@ -56,7 +58,6 @@ const MAP = {
   // Does nothing, but must not scroll the page.
   Space: 'none',
 } as const;
-const keys = new Keys<(typeof MAP)[keyof typeof MAP]>(MAP, () => mode === 'play');
 /** Every place on the stage is good for the stick, and the buttons are not on it. */
 const pay = new Pay(), drops = new Drops(stage, () => { const p = sim.s.people[me]; return onScreen(stage, art.eye, p.x, p.y - 40); });
 /** Whether the player has moved since the round began: the others win without that. */
@@ -67,27 +68,31 @@ const thumbs = new Thumbs<never>(stage, $('stick'), () => { sound.wake(); if (!t
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 /** The four buttons under the right thumb are the four places for skills. */
 const FACES = ['south', 'east', 'west', 'north'] as const;
-const pad = new Pad<'1' | '2' | '3' | '4' | 'drop'>({ south: '1', east: '2', west: '3', north: '4', l1: 'drop', l2: 'drop' }, () => mode === 'play', (lost) => {
-  if (pad.active) { touch = false; sound.wake(); }
-  device();
-  if (lost && mode === 'play') pause();
+const io = inputs<(typeof MAP)[keyof typeof MAP], '1' | '2' | '3' | '4' | 'drop'>({
+  id: 'combo', lines: () => lines,
+  keys: MAP,
+  pad: { south: '1', east: '2', west: '3', north: '4', l1: 'drop', l2: 'drop' },
+  on: () => mode === 'play',
+  change: (lost) => {
+    if (pad.active) { touch = false; sound.wake(); }
+    device();
+    if (lost && mode === 'play') pause();
+  },
+  pause: (byPad) => { if (party?.sheet) return; if (mode === 'play') pause(); else if (mode === 'pause') resume(); else if (byPad) start(); },
+  mute: () => mute(),
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') resume(); }; },
 });
+const { controls, keys, pad, guide } = io;
 /** The parts of the title that are folded where there is no room. */
 let folds: Fit | null = null;
-const menu = new Menu(pad, () => (mode === 'play' ? null : party?.sheet ?? $(mode === 'pause' ? 'paused' : mode)), () => { if (party?.back() || folds?.close()) return; if (mode === 'pause') resume(); else if (mode === 'done') home(); });
+const menu = new Menu(pad, () => guide.front ?? (mode === 'play' ? null : party?.sheet ?? $(mode === 'pause' ? 'paused' : mode)), () => { if (guide.close() || party?.back() || folds?.close()) return; if (mode === 'pause') resume(); else if (mode === 'done') home(); });
 /** What the buttons mean outside of the fight. */
-function command(dt: number): void {
-  pad.read();
-  if (pad.pressed('menu') && !party?.sheet) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); else start(); }
-  else if (pad.pressed('view')) mute();
-  else menu.read(dt);
-}
+function command(dt: number): void { controls.read(); menu.read(dt); }
 /** What the keys mean outside of the fight. */
 onPress((e) => {
   if (touch) { touch = false; device(); }
-  if (e.code === 'KeyM') mute();
-  if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && resume();
-  if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode !== 'play' && start();
+  if (e.code === 'Enter' && !guide.front && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode !== 'play' && start();
 });
 const letGo = () => { keys.clear(); pad.clear(); thumbs.clear(); cast = -1; drop = false; };
 addEventListener('blur', () => { letGo(); if (mode === 'play' && !live) pause(); });
@@ -172,7 +177,7 @@ function hear(events: GameEvent[]): void {
       case 'fall': mine ? banner(T.youFell, T.youFellSub, 'bad', 4, 7) : banner(T.fell(nameOf(e.id)), T.fellSub, 'bad', 2.4, 2); if (mine) navigator.vibrate?.(200); break;
       case 'made': if (mine) {
         const [name, does] = T.skills[e.combo];
-        banner(T.got(name, e.level), e.lost ? T.lost(T.skills[e.lost][0]) : told ? does : pad.active ? pad.fill(T.firstPad) : T.first(touch), 'good', 3, 2);
+        banner(T.got(name, e.level), e.lost ? T.lost(T.skills[e.lost][0]) : told ? does : io.named(pad.active ? T.firstPad : T.first(touch)), 'good', 3, 2);
         told = true;
       } break;
       case 'key': if (mine && sim.s.people[me].keys.length === 2 && !told) banner(T.third, '', '', 4, 1); break;
@@ -359,6 +364,7 @@ function pause(): void { mode = 'pause'; show('paused'); $('resume').focus(); }
 function resume(): void { letGo(); mode = 'play'; show(null); (document.activeElement as HTMLElement | null)?.blur(); }
 function mute(): void { sound.muted = !sound.muted; for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
 function finish(): void {
+  guide.close();
   scored({ g: 'combo', r: sim.s.phase === 'won' ? 'won' : 'lost', ...(sim.s.phase === 'won' ? { u: 'time', n: [Math.round(sim.s.tick / HZ)] } : { u: 'level', n: [sim.s.stage + 1] }), m: String(sim.s.run), s: sim.s.tick / HZ, h: hero });
   live = null;
   party?.done();
@@ -445,9 +451,9 @@ function fit(): void {
 function device(): void {
   document.body.classList.toggle('touch', touch);
   document.body.classList.toggle('gamepad', pad.active);
-  text($('help'), touch ? T.touchHelp : pad.active ? pad.fill(T.padHelp) : T.keysHelp);
-  text($('drop'), pad.active ? `${pad.cap('l1')} ${T.drop}` : T.drop);
-  Array.from($('skills').children).forEach((b, n) => text(b.querySelector('i')!, pad.active ? pad.cap(FACES[n]) : String(n + 1)));
+  text($('help'), touch ? T.touchHelp : io.named(pad.active ? T.padHelp : T.keysHelp));
+  text($('drop'), pad.active ? `${io.button('l1')} ${T.drop}` : T.drop);
+  Array.from($('skills').children).forEach((b, n) => text(b.querySelector('i')!, pad.active ? io.button(FACES[n]) : io.key(`${n + 1}`)));
   if (art) fit();
 }
 
@@ -514,7 +520,8 @@ img.onload = () => {
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__combo = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return mode; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame, stop: () => loop.stop(), begin, banner, words: T };
   ruled(mod, Sim, RULES);
-  mods({ id: 'combo', samples, mod, party, loop, sound, keys: ['combo-hero', 'combo-length', SAVED, ...RUNS.map((n) => `combo-best-${n}`)], set: () => ({ 'combo-hero': hero, 'combo-length': `${run}` }), put: (b) => $('start').after(b) });
+  mods({ id: 'combo', samples, mod, party, loop, sound, keys: ['combo-keys', 'combo-hero', 'combo-length', SAVED, ...RUNS.map((n) => `combo-best-${n}`)], set: () => ({ 'combo-hero': hero, 'combo-length': `${run}` }), put: (b) => $('start').after(b) });
+  guideButtons(io, '#resume');
   folds = fitted('title', { how: 'rules' });
   // The long list of skills never fits beside the rest: it opens as a page of its own, and is shut again with that page.
   const how = $('how'), list = how.querySelector('details')!;

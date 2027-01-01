@@ -5,7 +5,9 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pool';
 import '../../../shared/content/saving';
-import { Loop, Menu, Pad, Rng, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Rng, keep, kept } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { image } from '../../../shared/content/image';
 import PICTURES from 'virtual:players';
@@ -401,36 +403,39 @@ for (const b of $('fine').querySelectorAll('button')) {
 }
 
 // ---- keys and gamepad ---------------------------------------------------------------------------------------
-const held = new Set<string>();
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape' && !e.repeat) { if (mode === 'play') { if (drawing) { drawing = ''; pull = 0; finger = null; } else pause(); } else if (mode === 'pause') resume(); return; }
-  if (mode !== 'play') return;
-  if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
-  if (e.repeat) return;
-  held.add(e.code);
-  if (e.code === 'KeyV') swapView();
-  else if (e.shiftKey && /^Arrow(Left|Right)$/.test(e.code)) fineTap(e.code === 'ArrowLeft' ? -1 : 1);
-  else if (e.code === 'KeyM') mute();
-  else if (e.code === 'KeyX') aim.side = aim.high = aim.lift = 0;
-  else if (e.code === 'KeyQ' || e.code === 'KeyE') raise(e.code === 'KeyE' ? 1 : -1, 0);
-  else if (e.code === 'KeyF') togglePush();
-  else if (e.code === 'Space' && mine() && !drawing && (document.activeElement === document.body || document.activeElement?.closest('#game'))) charge();
+const io = inputs({
+  id: 'pool', lines: () => lines(T),
+  // Not `left` and the like: those the lobby may put on other keys, and here they only aim.
+  keys: { ArrowLeft: 'turnL', ArrowRight: 'turnR', ArrowUp: 'tiltU', ArrowDown: 'tiltD', KeyQ: 'lower', KeyE: 'lift', KeyA: 'spinL', KeyD: 'spinR', KeyW: 'spinU', KeyS: 'spinD', ShiftLeft: 'slow', ShiftRight: 'slow', Space: 'shoot' },
+  pad: { left: 'fineL', right: 'fineR', up: 'lift', down: 'lower', r2: 'shoot', l2: 'place' },
+  on: () => mode === 'play',
+  change: (lost) => {
+    if (pad.active) { wake(); setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    io.caps();
+    if (lost && mode === 'play') pause();
+  },
+  pause: (byPad, e) => {
+    if (byPad && party?.sheet) return;
+    if (mode === 'play') { if (e?.code === 'Escape' && drawing) { drawing = ''; pull = 0; finger = null; } else pause(); } else if (mode === 'pause') resume();
+  },
+  runs: {
+    view: { keys: ['KeyV'], pad: ['north'], run: (byPad) => { if (mode === 'play' && (!byPad || mine())) swapView(); } },
+    push: { keys: ['KeyF'], pad: ['west'], run: (byPad) => { if (mode === 'play' && (!byPad || mine())) togglePush(); } },
+    middle: { keys: ['KeyX'], pad: ['r3'], run: (byPad) => { if (mode === 'play' && (!byPad || mine())) { aim.side = aim.high = 0; if (!byPad) aim.lift = 0; } } },
+    mute: { keys: ['KeyM'], run: () => { if (mode === 'play') mute(); } },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play' || (turns && !party!.alone)) return; pause(); return () => { if (mode === 'pause') resume(); }; },
 });
-addEventListener('keyup', (e) => { held.delete(e.code); if (e.code === 'Space' && drawing === 'key' && !pad.active) release(); });
-addEventListener('blur', () => { held.clear(); if (drawing === 'key') { drawing = ''; pull = 0; } });
+const { controls, keys, pad, guide: help } = io;
+addEventListener('blur', () => { if (drawing === 'key') { drawing = ''; pull = 0; } });
 function charge(): void { drawing = 'key'; pull = 0; chargeUp = 1; wake(); }
 function release(): void { drawing = ''; if (pull > 0.03 && mine()) strike(pull); else pull = 0; }
-const pad = new Pad<never>({}, () => mode === 'play', (lost) => {
-  if (pad.active) { wake(); setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  if (lost && mode === 'play') pause();
-});
-const panel = () => party?.sheet ?? (mode === 'play' ? ($('ask').hidden ? null : $('ask')) : $(mode));
+const panel = () => help.front ?? party?.sheet ?? (mode === 'play' ? ($('ask').hidden ? null : $('ask')) : $(mode));
 /** The parts of the title that become buttons where there is no room. */
 let folds: ReturnType<typeof fitted> | null = null;
-const menu = new Menu(pad, panel, () => { if (party?.back() || folds?.close()) return; if (mode === 'pause') resume(); else if (mode === 'title') document.body.classList.remove('choosing'); else if (mode === 'done') show('title'); });
+const menu = new Menu(pad, panel, () => { if (help.close() || party?.back() || folds?.close()) return; if (mode === 'pause') resume(); else if (mode === 'title') document.body.classList.remove('choosing'); else if (mode === 'done') show('title'); });
 let pulling = false;
 /** At the edge of the window a mouse can go no further, but the aim must. */
 function edge(dt: number): void {
@@ -438,37 +443,43 @@ function edge(dt: number): void {
   if (mouse.x < 24) turn(-dt * 0.9); else if (mouse.x > innerWidth - 24) turn(dt * 0.9);
 }
 function hands(dt: number): void {
+  if (help.front) keys.clear();
+  aiming(dt);
+  controls.flush(); keys.flush();
+}
+/** Which of two is held: -1, 0 or 1. */
+const way = (a: Parameters<typeof keys.down>[0], b: Parameters<typeof keys.down>[0]): number => +keys.down(b) - +keys.down(a);
+function aiming(dt: number): void {
+  if (help.front) return;
   if (!mine()) {
     pulling = false; fineWay = liftWay = 0;
     if (!looks()) return;
-    const key = (a: string, b: string) => +held.has(b) - +held.has(a), both = pad.active ? { x: pad.left.x + pad.right.x, y: pad.left.y + pad.right.y } : { x: 0, y: 0 };
-    turn((key('ArrowLeft', 'ArrowRight') * 1.2 + both.x * 1.7) * dt);
-    tilt = clamp(tilt + (key('ArrowDown', 'ArrowUp') * 0.8 - both.y * 0.9) * dt, 0.14, 1.25);
+    const both = pad.active ? { x: pad.left.x + pad.right.x, y: pad.left.y + pad.right.y } : { x: 0, y: 0 };
+    turn((way('turnL', 'turnR') * 1.2 + both.x * 1.7) * dt);
+    tilt = clamp(tilt + (way('tiltD', 'tiltU') * 0.8 - both.y * 0.9) * dt, 0.14, 1.25);
     edge(dt);
     return;
   }
-  const slow = held.has('ShiftLeft') || held.has('ShiftRight'), key = (a: string, b: string) => +held.has(b) - +held.has(a);
-  if (!slow && (!drawing || drawing === 'key')) turn(key('ArrowLeft', 'ArrowRight') * dt * 0.45);
-  fine(fineHeld || (slow ? key('ArrowLeft', 'ArrowRight') : 0) || (pad.active ? +(pad.pull('right') > 0.4) - +(pad.pull('left') > 0.4) : 0), dt);
-  raise(key('KeyQ', 'KeyE') || (pad.active ? +(pad.pull('up') > 0.4) - +(pad.pull('down') > 0.4) : 0), dt);
-  if (view.deep) tilt = clamp(tilt + key('ArrowDown', 'ArrowUp') * dt * 0.8, 0.14, 1.25);
-  aim.side = clamp(aim.side + key('KeyA', 'KeyD') * dt * 1.4, -1, 1); aim.high = clamp(aim.high + key('KeyS', 'KeyW') * dt * 1.4, -1, 1);
+  const slow = keys.down('slow');
+  if (!slow && (!drawing || drawing === 'key')) turn(way('turnL', 'turnR') * dt * 0.45);
+  fine(fineHeld || (slow ? way('turnL', 'turnR') : 0) || +pad.down('fineR') - +pad.down('fineL'), dt);
+  raise(way('lower', 'lift') || +pad.down('lift') - +pad.down('lower'), dt);
+  if (view.deep) tilt = clamp(tilt + way('tiltD', 'tiltU') * dt * 0.8, 0.14, 1.25);
+  aim.side = clamp(aim.side + way('spinL', 'spinR') * dt * 1.4, -1, 1); aim.high = clamp(aim.high + way('spinD', 'spinU') * dt * 1.4, -1, 1);
   if (pad.active) {
     const { x, y } = pad.left, curve = (v: number) => v * Math.abs(v) ** 1.6;
-    if (pad.pull('l2') > 0.4 && match.s.hand) {
+    if (pad.down('place') && match.s.hand) {
       const [ux, uy] = view.deep ? [Math.cos(aim.angle), Math.sin(aim.angle)] : view.upright ? [1, 0] : [0, -1];
       if (x || y) { const v = dt * 0.5, c = match.cue; if (match.place(c.x + (-y * ux - x * uy) * v, c.y + (-y * uy + x * ux) * v)) aim.angle = toFirst(); }
     } else { turn(curve(x) * dt * 1.7); if (view.deep) tilt = clamp(tilt - curve(y) * dt * 0.9, 0.14, 1.25); }
     aim.side = clamp(aim.side + pad.right.x * dt * 1.5, -1, 1); aim.high = clamp(aim.high - pad.right.y * dt * 1.5, -1, 1);
-    if (pad.pressed('r3')) aim.side = aim.high = 0;
-    const down = pad.pull('r2') > 0.4;
-    if (down && !pulling && !drawing) charge();
-    if (!down && pulling && drawing === 'key') release();
     if (pad.pressed(pad.no) && drawing === 'key') { drawing = ''; pull = 0; }
-    pulling = down;
-    if (pad.pressed('north')) swapView();
-    if (pad.pressed('west')) togglePush();
   }
+  // A button of the page that has the focus is pressed by the same key.
+  const on = document.activeElement, down = pad.down('shoot') || (keys.down('shoot') && (pulling || !on || on === document.body || !!on.closest('#game')));
+  if (down && !pulling && !drawing) charge();
+  if (!down && pulling && drawing === 'key') release();
+  pulling = down;
   const far = Math.hypot(aim.side, aim.high);
   if (far > 1) { aim.side /= far; aim.high /= far; }
   if (drawing === 'key') { pull += chargeUp * dt * 0.75; if (pull >= 1) { pull = 1; chargeUp = -1; } else if (pull <= 0) { pull = 0; chargeUp = 1; } }
@@ -481,7 +492,7 @@ function show(next: Mode): void {
   for (const id of ['title', 'pause', 'done'] as const) $(id).hidden = id !== next;
   document.body.classList.toggle('playing', next === 'play' || next === 'pause');
   document.body.classList.remove('choosing');
-  held.clear(); finger = null; drawing = ''; pull = 0; pad.clear();
+  finger = null; drawing = ''; pull = 0; keys.clear(); pad.clear();
   if (next === 'title') settings();
   if (next === 'play') { (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); fit(); }
 }
@@ -648,8 +659,7 @@ function hear(): void {
 }
 const loop = new Loop(frame, HZ, 0.05);
 function frame(dt: number): void {
-  pad.read();
-  if (pad.active && pad.pressed('menu') && !party?.sheet) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
+  controls.read();
   menu.read(dt);
   if (turns && mode !== 'play' && mode !== 'pause') heard();
   if (mode === 'title' || !match) return;
@@ -741,9 +751,10 @@ function fit(): void {
 function fill(): void {
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) { const v = T[e.dataset.t as keyof typeof T]; if (typeof v === 'string') e.textContent = v; }
   for (const e of document.querySelectorAll<HTMLElement>('[data-l]')) { const v = T[e.dataset.l as keyof typeof T]; if (typeof v === 'string') e.setAttribute('aria-label', v); }
-  const hint = (caps: string[], word: string, pads: boolean) => { const e = document.createElement('span'); e.append(...caps.flatMap((c) => { const k = document.createElement('kbd'); if (pads) k.dataset.cap = c; else k.textContent = c; return [k, ' ']; }), word); return e; };
+  const hint = (caps: string[], word: string, pads: boolean) => { const e = document.createElement('span'); e.append(...caps.flatMap((c) => { const k = document.createElement('kbd'); if (pads) k.dataset.cap = c; else k.dataset.key = c; return [k, ' ']; }), word); return e; };
   for (const e of document.querySelectorAll('[data-keys]')) e.replaceChildren(...T.keys.map(([c, w]) => hint(c, w, false)));
   for (const e of document.querySelectorAll('[data-pads]')) e.replaceChildren(...T.pads.map(([c, w]) => hint([c], w, true)));
+  io.caps();
   const hall = document.documentElement.dataset.hall;
   if (hall) for (const a of document.querySelectorAll<HTMLAnchorElement>('.hall')) { a.href = hall; a.hidden = false; }
   const list = (id: string, words: string[], go: (n: number) => void) => $(id).replaceChildren(...words.map((t, n) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { go(n); settings(); }; return b; }));
@@ -788,7 +799,8 @@ async function load(): Promise<void> {
   fit();
   $<HTMLButtonElement>('start').disabled = false;
   ruled(mod, Match, RULES);
-  mods({ id: 'pool', samples, mod, party, loop, sound, mute, keys: ['pool'], set: () => ({ pool: set }), put: beside('#start') });
+  mods({ id: 'pool', samples, mod, party, loop, sound, mute, keys: ['pool', 'pool-keys'], set: () => ({ pool: set }), put: beside('#start') });
+  guideButtons(io, '#on');
   folds = fitted('title', { set: 'match' });
   loop.start();
 }

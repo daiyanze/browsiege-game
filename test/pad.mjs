@@ -218,7 +218,8 @@ await game('combo', 'playstation', async (page, pad, { check, shot }) => {
   const mode = () => page.evaluate(() => __combo.mode);
   await pad.press('up');
   check('the help names its buttons', /✕ ○ □ △/.test(await page.textContent('#help')));
-  await pad.press('up', 'up'); await shot('title');
+  // Above the animals is the button of the controls page.
+  await pad.press('up', 'down'); await shot('title');
   check('the cross reaches the animals', await page.evaluate(() => !!document.activeElement.closest('#cast, #runs')), await pad.focus());
   await pad.press('menu');
   check('a round begins', (await mode()) === 'play');
@@ -402,7 +403,12 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
   await page.waitForFunction(() => document.querySelector('#cast button'));
   await page.evaluate(() => { document.querySelector('#set-size [data-v="8"]').click(); });
   await pad.press('up');
-  check('the list names the buttons', /Ⓛ.*Ⓡ.*LS.*RT.*LT.*X.*Y.*LB RB.*A.*B/.test(await page.textContent('#keys')), await page.textContent('#keys'));
+  check('the button for the controls names its own', await page.textContent('#start [data-guide-open]') === '操作 (Y)', await page.textContent('#start [data-guide-open]'));
+  await pad.press('north'); const guide = () => page.evaluate(() => { const g = busyline.guide.front; return g && { text: g.textContent, reload: g.querySelector('[data-ask=reload]').textContent, focus: document.activeElement.textContent }; });
+  let g = await guide(); check('the upper button shows what every button does', g && /Ⓛ.*Ⓡ.*LS.*RT.*LT.*X.*Y.*LB.*RB.*A.*B/.test(g.text) && g.focus === '好了', JSON.stringify(g)); await shot('guide');
+  await page.focus('[data-ask=reload]'); await pad.press('south'); await pad.press('east'); g = await guide(); check('another button is chosen there', g?.reload === 'B', JSON.stringify(g));
+  await page.focus('[data-ask=reload]'); await pad.press('south'); await pad.press('west'); g = await guide(); check('and the old one again', g?.reload === 'X', JSON.stringify(g));
+  await pad.press('east'); check('one button leads back', !(await guide()) && !(await hidden('#start')));
   await shot('title');
   await pad.press('south');
   check('the first button starts with the eyes', (await now()).state === 'play' && (await now()).look === 'eyes' && !(await hidden('#deploy')));

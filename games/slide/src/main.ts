@@ -1,5 +1,6 @@
 // The page around the road: picking a hero, steering with keys, mouse, finger or gamepad, the upgrades and the end.
 import { mod } from './mod';
+import { lines } from './guide';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:slide';
 import '../../../shared/content/saving';
@@ -7,6 +8,8 @@ import { Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
+import { keyNames } from '../../../shared/content/guide';
+import { guideButtons, shellGuide } from '../../../shared/content/inputs';
 import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
 import team from 'virtual:team';
 import { face, gunPic, itemPic, tier } from './art';
@@ -47,10 +50,9 @@ const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'
 }, {
   during: ['pick'],
   save: 'slide-keys',
-  // What is printed there, where only this game knows it.
-  names: { get KeyA() { return cap('A'); }, get KeyD() { return cap('D'); } },
-  front: () => settings.front ?? party?.sheet ?? null,
-  back: () => { if (settings.front) settings.close(); else party?.back(); },
+  names: keyNames(),
+  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
+  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else party?.back(); },
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now !== 'title');
@@ -60,6 +62,7 @@ const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'
   hints: device,
 });
 const { controls } = shell;
+const help = shellGuide(shell, () => lines, () => !settings.front && !party?.sheet), { guide } = help;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -256,7 +259,7 @@ function step(): void {
   if (n) sound.play('coin');
 }
 function turn(dt: number): void {
-  const waits = (shell.now === 'title' || shell.now === 'done') && !settings.front && !party?.sheet;
+  const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
   if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || shell.now === 'paused' || !sim) return;
@@ -303,9 +306,10 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   device();
   addEventListener('resize', () => view.fit());
   // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { slide: { words: T, party, settings, controls, sound, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  Object.assign(globalThis, { slide: { words: T, guide, party, settings, controls, sound, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'slide', samples, mod, party, loop, sound, keys: ['slide'], set: () => ({ slide: { hero, level } }) });
+  guideButtons(help, '#on');
   loop.start();
 });

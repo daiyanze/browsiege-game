@@ -321,7 +321,7 @@ if (only !== 'rules') {
   await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const get = (f, a) => page.evaluate(f, a), until = (f) => page.waitForFunction(f, null, { timeout: 20000 });
   // Vehicles are there unless one says otherwise, and that is remembered.
-  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.v, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(['intro', 'keys', 'hands', 'about'].map((id) => document.getElementById(id).textContent).join()) }));
+  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.v, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(['intro', 'about'].map((id) => document.getElementById(id).textContent).join() + (busyline.guide.open(), busyline.guide.front.textContent)), closed: busyline.guide.close() }));
   const had = await shown();
   await page.click('#set-vehicles [data-v=off]'); const none = await shown();
   await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
@@ -336,6 +336,12 @@ if (only !== 'rules') {
   check('while choosing one can read the ranking', listed && await page.isHidden('#where')); await page.click('#deploy-list'); await page.waitForTimeout(200); check('and go back to the map', await page.isVisible('#where') && await page.isHidden('#ranks'));
   await page.keyboard.down('Tab'); await page.waitForTimeout(250); const tabbed = await page.isVisible('#ranks'); await page.keyboard.up('Tab'); await page.waitForTimeout(250); check('Tab shows it as long as it is down', tabbed && await page.isHidden('#ranks'));
   check('the panel to choose from is there', await page.isVisible('#deploy') && await page.locator('.kit button').count() === 40 && await page.locator('#kit-job button').count() === 5, await page.locator('.kit button').count());
+  // The page of controls, before the fight: every key is on it, and the round waits.
+  const sheet = () => get(() => { const g = document.querySelector('[data-guide]'); return { open: !g.hidden, text: g.textContent, state: busyline.state, tick: busyline.sim.s.tick, rows: Object.fromEntries([...g.querySelectorAll('[data-ask]')].map((b) => [b.dataset.ask, b.textContent])) }; });
+  await page.keyboard.press('KeyO'); const g0 = await sheet(); await page.waitForTimeout(300); const g1 = await sheet();
+  check('O shows what every key does, and the round waits', g0.open && g0.state === 'paused' && g0.tick === g1.tick && ['W', 'A', 'S', 'D', 'Shift', '左键', '右键', 'E', '空格', 'C', '1', '5', 'F', 'R', 'N', 'V', 'Tab', 'K', 'M', 'P'].every((k) => Object.values(g0.rows).includes(k)) && /Esc.*暂停/.test(g0.text), JSON.stringify([g0.state, g0.rows]));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/guide.png` });
+  await page.keyboard.press('KeyO'); const g2 = await sheet(); check('O closes it again, and one is where one was', !g2.open && g2.state === 'play' && await page.isVisible('#deploy'), JSON.stringify(g2.state));
   await page.keyboard.press('Space');
   await until(() => window.busyline.sim.s.people[0].hp > 0);
   check('one comes in with what was chosen', await get(() => { const { kit } = window.busyline.sim.s.people[0]; return kit.main === 'refresher' && kit.toss === 'pinMine'; }) && !await page.isVisible('#deploy'));
@@ -440,6 +446,25 @@ if (only !== 'rules') {
   }) === true);
   await page.keyboard.press('Escape');
   check('Escape stops the game', await page.isVisible('#paused') && await get(() => window.busyline.state) === 'paused');
+  // Another key for reloading, from the pause page: at work at once, in the hints, and still there after a reload.
+  check('the pause page has a button for the controls, with its key', await page.textContent('#paused [data-guide-open]') === '操作 (O)', await page.textContent('#paused [data-guide-open]'));
+  await page.click('#paused [data-guide-open]');
+  await page.click('[data-ask=reload]'); await page.keyboard.press('Escape'); check('Escape keeps the key', (await sheet()).open && (await sheet()).rows.reload === 'R');
+  await page.click('[data-ask=reload]'); await page.keyboard.press('KeyG'); await page.click('[data-ask=use]'); await page.keyboard.press('KeyT'); await page.click('[data-ask=item]'); await page.keyboard.press('KeyE');
+  const g3 = await sheet(); check('a click and a key change it', g3.rows.reload === 'G' && g3.rows.use === 'T' && g3.rows.item === 'E' && g3.state === 'paused', JSON.stringify(g3.rows));
+  await page.keyboard.press('Escape'); check('Escape goes back to the pause page and no further', !(await sheet()).open && await page.isVisible('#paused'));
+  await page.click('#resume');
+  await get(() => { const { sim } = busyline, p = sim.s.people[0]; if (p.hp <= 0) return; window.stepped = sim.step; window.seen = {}; sim.step = function (all) { for (const k of ['use', 'item', 'reload']) if (all[0]?.[k]) window.seen[k] = true; this.s.people[0].hp &&= 100; return window.stepped.call(this, { 0: all[0] }); }; });
+  if (await get(() => busyline.sim.s.people[0].hp > 0)) {
+    await page.waitForTimeout(400); const belt = await get(() => [busyline.sim.s.people[0].car, document.querySelector('#belt .own b')?.textContent]); check('the belt names the new key', belt[0] >= 0 || belt[1] === 'E', belt.join());
+    for (const k of ['KeyG', 'KeyT']) { await page.keyboard.down(k); await page.waitForTimeout(250); await page.keyboard.up(k); }
+    await page.keyboard.down('KeyR'); await page.keyboard.down('KeyF'); await page.waitForTimeout(250); await page.keyboard.up('KeyR'); await page.keyboard.up('KeyF');
+    const did = await get(() => window.seen); check('the new keys work and the old ones do nothing', did.reload && did.use && !did.item, JSON.stringify(did));
+  }
+  await get(() => { busyline.sim.step = window.stepped; });
+  check('and they are kept', await get(() => JSON.parse(localStorage.getItem('busyline-keys'))?.reload?.keys[0]) === 'KeyG');
+  await page.keyboard.press('KeyO'); await page.click('[data-guide-foot] button:first-child'); check('one button brings all of them back', (await sheet()).rows.reload === 'R' && (await sheet()).rows.item === 'F'); await page.keyboard.press('KeyO');
+  await page.keyboard.press('Escape');
   await page.click('#resume');
   await get(() => { const p = window.busyline.sim.s.people[0]; if (p.hp > 0) window.busyline.sim.quit(0); });
   await until(() => !document.getElementById('deploy').hidden);
@@ -464,6 +489,11 @@ if (only !== 'rules') {
   const put = async (id, x, y) => { const was = down.has(id); down.set(id, [x, y]); await send(was ? 'touchMove' : 'touchStart'); }, lift = async (id) => { down.delete(id); await send('touchEnd'); };
   const spot = async (b) => { const r = await phone.locator(`[data-b=${b}]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const tap = async (b) => { await put(9, ...await spot(b)); await lift(9); await phone.waitForTimeout(150); };
+  // The page of controls for fingers: a button leads there, it speaks of thumbs and round buttons and of no key.
+  const told = () => ask(() => { const g = document.querySelector('[data-guide]'); return { open: !g.hidden, text: g.innerText, asks: g.querySelectorAll('[data-ask]').length, wide: g.scrollWidth <= g.clientWidth }; });
+  await phone.tap('#start [data-guide-open]'); const said = await told(); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-guide.png` });
+  check('a phone explains thumbs and buttons, and no key', said.open && said.wide && !said.asks && /左手/.test(said.text) && /蹲/.test(said.text) && /暂停/.test(said.text) && !/Shift|空格|WASD|Tab|Esc/.test(said.text), said.text);
+  await phone.tap('[data-guide-foot] button:last-child'); check('and a button leads back', !(await told()).open && await phone.isVisible('#start'));
   await phone.tap('[data-look=eyes]'); await phone.waitForTimeout(100);
   check('a phone starts with half the people and says nothing of keys', await ask(() => window.busyline.sim.s.people.length) === 32 && !/右键|空格/.test(await phone.innerText('#deploy')));
   await wait(() => !document.getElementById('enter').disabled); await phone.tap('#enter');
@@ -537,9 +567,20 @@ if (only !== 'rules') {
   for (const [w, h] of [[844, 390], [390, 844], [667, 375]]) { await phone.setViewportSize({ width: w, height: h }); await phone.waitForTimeout(150); const bad = await ask(places); check(`and in it everything has its place at ${w} by ${h}`, !bad.length, bad.join(' ')); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-heli-${w}.png` }); }
   await phone.setViewportSize({ width: 844, height: 390 }); await phone.waitForTimeout(150);
   await tap('pause'); check('there is a button to stop', await phone.isVisible('#paused'));
+  await phone.tap('#paused [data-guide-open]'); const mid = (await told()).open; await phone.tap('[data-guide-foot] button:last-child'); check('and there too one can read about the buttons', mid && !(await told()).open && await phone.isVisible('#paused'));
   await phone.tap('#quit-life'); check('and one to choose other weapons', await wait(() => !document.getElementById('deploy').hidden));
   // The other languages, as on the website.
   const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('../../dist/busyline/index.html', import.meta.url), 'utf8');
+  { // Inside of the lobby, with other keys to walk chosen there.
+    const hall = await browser.newPage({ viewport: { width: 480, height: 300 } });
+    hall.on('pageerror', (e) => errors.push(e.message));
+    await hall.addInitScript(() => { window.lobbyTuned = { keys: { up: 'KeyI' } }; });
+    await hall.route('**/hall.html', (r) => r.fulfill({ contentType: 'text/html', body: html.replace('lang="zh-CN"', 'lang="zh-CN" data-hall="lobby:"') }));
+    await hall.goto(new URL('../../dist/busyline/hall.html', import.meta.url).href);
+    await hall.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
+    await hall.keyboard.press('KeyO'); const up = await hall.textContent('[data-ask=up]'); check('the keys to walk with come from the lobby', up === 'I', up);
+    await hall.close();
+  }
   for (const lang of ['en', 'fr', 'de', 'pt-BR']) {
     const other = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     other.on('pageerror', (e) => errors.push(e.message));
@@ -547,10 +588,12 @@ if (only !== 'rules') {
     await other.goto(new URL('../../dist/busyline/other.html', import.meta.url).href);
     await other.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
     const left = await other.evaluate(() => {
+      busyline.guide.open(); window.guided = busyline.guide.front.textContent; busyline.guide.close();
       window.busyline.begin('eyes', 5); window.busyline.sim.s.traffic[1] = 0.001;
       return [...document.querySelectorAll('body *')].filter((e) => !['SCRIPT', 'STYLE'].includes(e.tagName)).flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && /\p{Script=Han}|undefined/u.test(n.data)).map((n) => n.data)).concat([...document.querySelectorAll('[data-t]')].filter((e) => !e.textContent).map((e) => `${e.dataset.t} is empty`));
     });
     check(`nothing is left untranslated in ${lang}`, !left.length, left.slice(0, 8).join(' | '));
+    const guided = await other.evaluate(() => window.guided); check('nor on the page of controls', { en: /Pick a key.*walk/, fr: /Choisissez.*marcher/, de: /Wähle.*gehen/, 'pt-BR': /Escolha.*andar/ }[lang].test(guided) && !/\p{Script=Han}|undefined|[{}~=]/u.test(guided), guided);
     const hall = await other.evaluate(() => [...document.querySelectorAll('a.hall')].map((a) => a.getAttribute('href') + a.hidden));
     check('and there is a way back to the list', hall.length === 3 && hall.every((h) => h === 'games.htmlfalse') && !await other.isVisible('#fps'), hall.join());
     await other.close();

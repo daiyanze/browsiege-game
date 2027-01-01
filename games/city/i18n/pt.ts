@@ -79,7 +79,7 @@ export const game: GameText = {
     'T para ler as missões. Imagens, títulos e botões podem ser demolidos, e as palavras saem voando.',
     'Demolir e machucar visitantes aumenta seu nível de ban, e os mods vêm atrás de você.',
   ],
-  helpDim: 'O estrago é só um efeito visual. Nada é clicado nem enviado de verdade. Aperte Esc para pausar ou para sair e restaurar a página.',
+  helpDim: 'O estrago é só um efeito visual. Nada é clicado nem enviado de verdade. Aperte Esc para pausar ou para sair e restaurar a página. Aperte O para ver isto de novo.',
   begin: 'Começar',
   paused: 'Pausa',
   menuStats: 'Acessos {money} · Capítulo {chapter} · {pages} {pages|página visitada|páginas visitadas} · {wrecked} {wrecked|coisa demolida|coisas demolidas}',

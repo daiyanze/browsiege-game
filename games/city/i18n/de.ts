@@ -79,7 +79,7 @@ export const game: GameText = {
     'T öffnet Nachrichten mit Aufträgen. Bilder, Titel und Knöpfe kannst du abreißen, Wörter fliegen durch die Luft.',
     'Abreißen und Besucher verletzen erhöht deine Bannstufe. Dann jagen dich die Mods.',
   ],
-  helpDim: 'Der Schaden ist nur ein Effekt. Nichts wird wirklich angeklickt oder abgeschickt. Mit Esc machst du Pause oder beendest das Spiel und stellst die Seite wieder her.',
+  helpDim: 'Der Schaden ist nur ein Effekt. Nichts wird wirklich angeklickt oder abgeschickt. Mit Esc machst du Pause oder beendest das Spiel und stellst die Seite wieder her. O zeigt das hier noch einmal.',
   begin: 'Los geht’s',
   paused: 'Pause',
   menuStats: 'Traffic {money} · Kapitel {chapter} · {pages} {pages|Seite|Seiten} besucht · {wrecked} {wrecked|Teil|Teile} zerlegt',

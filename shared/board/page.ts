@@ -2,6 +2,8 @@
 // the same screen or one in the same network is on the other side. Makes all of its elements itself, so page.html has none.
 import { CAST, type HeroId } from '../content/cast';
 import { fitted } from '../content/fit';
+import { keyNames } from '../content/guide';
+import { guideButtons, shellGuide } from '../content/inputs';
 import { EFFORTS, Pay } from '../content/pay';
 import { scored } from '../content/scores';
 import { SETTING_WORDS, gameSettings } from '../content/settings';
@@ -16,6 +18,7 @@ import { made, prize, type Worth } from './coins';
 import { Match, replay, type Act, type BoardGame, type MatchState, type Position, type Side } from './game';
 import { boardRules } from './mods';
 import type { BoardOnline, Opts } from './online';
+import { lines } from './guide';
 import { Thinker } from './thinker';
 import { BoardView, type Hand, type Look } from './view';
 import { LANGS, TONGUES, WORDS, type BoardWords, type Lang } from './words';
@@ -104,9 +107,9 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     hint: { keys: ['KeyH'], pad: ['west'] }, undo: { keys: ['KeyU', 'Backspace'], pad: ['l1'] },
     mute: { keys: ['KeyM'], pad: ['view'], run: () => { settings.muted = !settings.muted; } },
   }, {
-    save: `${game.id}-keys`,
-    front: () => settings.front ?? party?.sheet ?? (choices.length ? $('ask') : null),
-    back() { if (settings.front) settings.close(); else if (party?.back()) return; else if (choices.length) choices[choices.length - 1].act(); else if (shell.now === 'rules') shell.show(from); else folds.close(); },
+    save: `${game.id}-keys`, names: keyNames(),
+    front: () => guide.front ?? settings.front ?? party?.sheet ?? (choices.length ? $('ask') : null),
+    back() { if (guide.close()) return; if (settings.front) settings.close(); else if (party?.back()) return; else if (choices.length) choices[choices.length - 1].act(); else if (shell.now === 'rules') shell.show(from); else folds.close(); },
     alone: () => !moves || party!.alone,
     change(now) {
       document.body.classList.toggle('playing', now === 'play');
@@ -118,6 +121,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     },
     hints: device,
   });
+  const help = shellGuide(shell, () => lines(T, puts), () => !settings.front && !party?.sheet && !choices.length), { guide } = help;
   const { controls } = shell, view = new BoardView($<HTMLCanvasElement>('board'), game, o.look);
   if (o.full) { document.body.classList.add('full'); const s = el('div'); s.id = 'space'; $('board').after(s); view.space = s; }
   /** Whether hands carry the pieces. Can be changed in the settings, also in the middle of a match. */
@@ -486,11 +490,12 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     $('settings').querySelector('[data-do=reset]')!.addEventListener('click', () => handed(false));
     b.setAttribute('aria-pressed', String(hands));
   }
+  guideButtons(help, '#p-home');
   const folds = fitted('title', { heroes: 'hero', match: 'match' });
   shell.show('title');
   device();
   ruled(o.mod, Match, boardRules(game));
-  mods({ id: game.id, samples: o.samples, mod: o.mod, party, loop, sound, keys: [game.id], put: beside('#start'), set: () => ({ [game.id]: { lang, level, first, variant, skin, hands, hero } }) });
+  mods({ id: game.id, samples: o.samples, mod: o.mod, party, loop, sound, keys: [game.id, `${game.id}-keys`], put: beside('#start'), set: () => ({ [game.id]: { lang, level, first, variant, skin, hands, hero } }) });
   loop.start();
   // For the tests and the film.
   Object.assign(window, { [game.id]: {

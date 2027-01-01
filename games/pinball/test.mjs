@@ -179,7 +179,7 @@ if (part('pad')) {
   await float(page); await pad.press('west'); await page.waitForTimeout(60); check('west pushes', (await s(page, 's.heat')) > 0.5);
   await pad.press('menu'); check('the menu button pauses', await page.evaluate(() => pinball.mode === 'paused')); await pad.press('south'); await page.waitForTimeout(60); check('the yes button goes on', await page.evaluate(() => pinball.mode === 'play'));
   await toEnd(page); await pad.press('south'); await page.waitForTimeout(100); check('and it starts again', await page.evaluate(() => pinball.mode === 'play'));
-  await page.evaluate(() => document.querySelector('#leave').click()); await page.waitForTimeout(80); await pad.press('up', 'up', 'up', 'right', 'south'); check('a table is chosen with the cross', await page.evaluate(() => document.activeElement.dataset.table && document.activeElement.getAttribute('aria-pressed') === 'true'), await pad.focus());
+  await page.evaluate(() => document.querySelector('#leave').click()); await page.waitForTimeout(80); await pad.press('up', 'right', 'south'); check('a table is chosen with the cross', await page.evaluate(() => document.activeElement.dataset.table && document.activeElement.getAttribute('aria-pressed') === 'true'), await pad.focus());
   await pad.press('menu'); await pad.unplug(); check('pulled out, it waits', await page.evaluate(() => pinball.mode === 'paused'));
   check('no errors', !errors.length, errors.join(' | ')); await page.close();
 }

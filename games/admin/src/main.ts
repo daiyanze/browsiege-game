@@ -4,7 +4,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:admin';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, jokerFace } from '../../../shared/content/cards';
@@ -169,7 +171,7 @@ function drawHand(): void {
 }
 function button(text: string, go: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = go; return b; }
 /** With a gamepad every button says which of its buttons does the same. */
-function capped(b: HTMLButtonElement, cap: PadCap | 'yes' | 'no'): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', pad.cap(cap))); return b; }
+function capped(b: HTMLButtonElement, cap: PadCap | 'yes' | 'no'): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', io.button(cap))); return b; }
 function drawActs(): void {
   const g = game!, s = g.s, acts = $('acts'), at = [...acts.children].indexOf(document.activeElement!);
   acts.replaceChildren();
@@ -264,27 +266,38 @@ const tick = (dt: number): void => {
 };
 
 // ---- a gamepad --------------------------------------------------------------------------------------
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  $('how').textContent = pad.fill(T.pad);
-  if (game) { draw(); if (lost) pause(true); }
+const plays = (byPad: boolean): boolean => playing();
+const io = inputs({
+  id: 'admin', lines: () => lines(T), on: () => plays(false),
+  round: () => !$('game').hidden && ['rules', 'look', 'paused', 'done', 'title'].every((p) => $(p).hidden),
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    io.caps();
+    $('how').textContent = io.named(T.pad); $('keys').textContent = io.hinted(T.keys);
+    if (game) { draw(); if (lost) pause(true); }
+  },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (shut()) return; if (!byPad) pause(!paused); else if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else pause(!paused); }, pauseKeys: [],
+  mute: () => $('m-mute').click(),
+  runs: {
+    hint: { keys: ['KeyH'], pad: ['west'], run: (byPad) => { if (plays(byPad)) suggest(); } },
+    pass: { keys: ['KeyP'], run: () => { if (playing()) pass(); else if (bidding()) bid(0); } },
+    play: { pad: ['north'], run: (byPad) => { if (plays(byPad)) play(); } },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bidding() ? $('acts') : null), () => { if (party?.back() || folds.close() || shut()) return; if (paused) pause(false); else if (bidding()) bid(0); });
+const { pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bidding() ? $('acts') : null), () => { if (guide.close() || party?.back() || folds.close() || shut()) return; if (paused) pause(false); else if (bidding()) bid(0); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
-  pad.read();
+  io.controls.read();
   if (!pad.active) return;
-  if (pad.pressed('view')) $('m-mute').click();
-  if (pad.pressed('menu') && !party?.sheet) {
-    if (shut()) return;
-    if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else pause(!paused);
-    return;
-  }
+  if (pad.pressed('menu')) return;
+  if (guide.front) return menu.read(dt);
   if (playing()) {
     if (hand.steer(nudges.read(dt), pad.pressed(pad.yes))) return;
-    if (pad.pressed(pad.no)) pass(); else if (pad.pressed('west')) suggest(); else if (pad.pressed('north')) play();
+    if (pad.pressed(pad.no)) pass();
   } else menu.read(dt);
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); });
@@ -376,7 +389,8 @@ function talk(): void {
   $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('pause').setAttribute('aria-label', T.paused);
-  $('how').textContent = pad.fill(T.pad);
+  $('how').textContent = io.named(T.pad);
+  $('keys').textContent = io.hinted(T.keys);
   $('m-mute').textContent = sound.muted ? T.unmute : T.mute;
   $('levels').setAttribute('aria-label', T.level);
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; save(); for (const [k, x] of [...$('levels').children].entries()) x.setAttribute('aria-pressed', String(k === i)); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
@@ -411,25 +425,25 @@ $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.lengt
 $('m-mute').onclick = () => { sound.muted = !sound.muted; save(); $('m-mute').textContent = sound.muted ? T.unmute : T.mute; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.code === 'Escape') { if (!shut()) pause(!paused); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || guide.front) return;
   if (bidding()) {
     const acts = [...$('acts').children] as HTMLElement[], at = acts.indexOf(document.activeElement as HTMLElement), way = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0, n = /^(?:Digit|Numpad)([0-3])$/.exec(e.code);
-    if (way) { e.preventDefault(); acts[at < 0 ? (way > 0 ? 0 : acts.length - 1) : (at + way + acts.length) % acts.length].focus(); } else if (n && (+n[1] === 0 || game!.bids().includes(+n[1]))) bid(+n[1]); else if (e.code === 'KeyP') bid(0);
+    if (way) { e.preventDefault(); acts[at < 0 ? (way > 0 ? 0 : acts.length - 1) : (at + way + acts.length) % acts.length].focus(); } else if (n && (+n[1] === 0 || game!.bids().includes(+n[1]))) bid(+n[1]);;
     return;
   }
   if (!playing()) return;
-  const moves: Record<string, () => void> = { KeyH: suggest, KeyP: pass, Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
+  const moves: Record<string, () => void> = { Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
   if (hand.key(e.code)) e.preventDefault(); else if (moves[e.code]) { e.preventDefault(); moves[e.code](); }
 });
 talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'admin', samples, mod, party, loop, sound, keys: ['admin'], set: () => ({ admin: { lang, level, hero, look } }) });
+mods({ id: 'admin', samples, mod, party, loop, sound, keys: ['admin', 'admin-keys'], set: () => ({ admin: { lang, level, hero, look } }) });
+guideButtons(io, '#m-rules');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { admin: { scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get paused() { return paused; },
+Object.assign(window, { admin: { guide, scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get paused() { return paused; },
   set(g: Game, names: HeroId[]) { game = g; who = names; resting = !g.s.end; scene.still(); wait = 0.1; hand.picked.clear(); show('game'); draw(); },
   film: () => loop.stop(), frame: tick, choose(cards: Card[]) { hand.picked = new Set(cards); drawHand(); drawActs(); }, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });
 /** The animals become a button where the title has no room for them. */
