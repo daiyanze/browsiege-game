@@ -1,4 +1,4 @@
-// Split Screen: the rules and the computer player on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
+// Chinese Chess: the rules and the computer player on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
 // Needs `bun build.mjs --xiangqi` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

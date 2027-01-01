@@ -145,7 +145,7 @@ if (part('games')) {
       // The patiences ask first which one.
       if (id === 'patience') { await game.waitForSelector('#games button'); await game.click('#games button'); }
       // With too few coins for a seat, a card game offers its practice table instead. The levels of these two are only chosen.
-      const start = ['slide', 'pairs'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
+      const start = ['slide', 'pinball', 'pairs', 'cache'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
       await game.waitForFunction((s) => document.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await game.evaluate((s) => document.querySelector(s).click(), start);

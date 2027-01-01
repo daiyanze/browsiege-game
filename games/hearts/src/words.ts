@@ -9,7 +9,7 @@ export interface Rule { head: string; text: string; cards?: string }
 
 const zh = {
   ...TABLE_WORDS.zh,
-  title: '取消点赞', lead: '每张红心都是一个赞，谁都不想要。赞最少的人赢。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
+  title: '红心大战', lead: '每张红心都是一个赞，谁都不想要。赞最少的人赢。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   suits: ['红桃', '方片', '黑桃', '梅花'], card: (r: string, s: number) => `${['红桃', '方片', '黑桃', '梅花'][s]} ${r}`,
   start: '发牌', resume: '接着打', levels: ['轻松', '普通', '难'], level: '电脑水平', ends: '多少赞结束', until: (n: number) => `到 ${n} 赞结束`, rules: '规则', quit: '回到首页', close: '知道了',
   pad: '{lstick} 选牌，{yes} 拿起或放下，{west} 提示，{north} 出牌或传牌，{menu} 规则、声音和首页',
@@ -33,7 +33,7 @@ const zh = {
 export type Words = typeof zh;
 const en: Words = {
   ...TABLE_WORDS.en,
-  title: 'Unlike', lead: 'Every heart is a like, and nobody wants one. The fewest likes win.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
+  title: 'Hearts', lead: 'Every heart is a like, and nobody wants one. The fewest likes win.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   suits: ['hearts', 'diamonds', 'spades', 'clubs'], card: (r, s) => `${r} of ${['hearts', 'diamonds', 'spades', 'clubs'][s]}`,
   start: 'Deal', resume: 'Continue', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', ends: 'Likes that end the game', until: (n) => `Ends at ${n} likes`, rules: 'Rules', quit: 'Front page', close: 'Got it',
   pad: '{lstick} chooses a card, {yes} picks it up or puts it back, {west} hint, {north} play or pass on, {menu} rules, sound and front page',
@@ -56,7 +56,7 @@ const en: Words = {
 };
 const fr: Words = {
   ...TABLE_WORDS.fr,
-  title: 'Unlike', lead: 'Chaque cœur est un j’aime, et personne n’en veut. Le moins de j’aime gagne.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
+  title: 'Dame de pique', lead: 'Chaque cœur est un j’aime, et personne n’en veut. Le moins de j’aime gagne.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   suits: ['cœur', 'carreau', 'pique', 'trèfle'], card: (r, s) => `${r} de ${['cœur', 'carreau', 'pique', 'trèfle'][s]}`,
   start: 'Distribuer', resume: 'Continuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', ends: 'J’aime pour finir la partie', until: (n) => `Fin à ${n} j’aime`, rules: 'Règles', quit: 'Accueil', close: 'Compris',
   pad: '{lstick} pour choisir une carte, {yes} pour la prendre ou la reposer, {west} aide, {north} jouer ou donner, {menu} règles, son et accueil',
@@ -79,7 +79,7 @@ const fr: Words = {
 };
 const de: Words = {
   ...TABLE_WORDS.de,
-  title: 'Unlike', lead: 'Jedes Herz ist ein Like, und keiner will eins. Die wenigsten Likes gewinnen.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
+  title: 'Hearts', lead: 'Jedes Herz ist ein Like, und keiner will eins. Die wenigsten Likes gewinnen.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   suits: ['Herz', 'Karo', 'Pik', 'Kreuz'], card: (r, s) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][s]} ${r}`,
   start: 'Geben', resume: 'Weiterspielen', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', ends: 'Likes bis zum Ende', until: (n) => `Ende bei ${n} Likes`, rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
   pad: '{lstick} wählt eine Karte, {yes} nimmt sie auf oder legt sie zurück, {west} Tipp, {north} legen oder weitergeben, {menu} Regeln, Ton und Startseite',
@@ -102,7 +102,7 @@ const de: Words = {
 };
 const pt: Words = {
   ...TABLE_WORDS.pt,
-  title: 'Unlike', lead: 'Cada carta de copas é uma curtida, e ninguém quer. Menos curtidas vence.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
+  title: 'Copas', lead: 'Cada carta de copas é uma curtida, e ninguém quer. Menos curtidas vence.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   suits: ['copas', 'ouros', 'espadas', 'paus'], card: (r, s) => `${r} de ${['copas', 'ouros', 'espadas', 'paus'][s]}`,
   start: 'Dar as cartas', resume: 'Continuar', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', ends: 'Curtidas para acabar', until: (n) => `Até ${n} curtidas`, rules: 'Regras', quit: 'Início', close: 'Entendi',
   pad: '{lstick} escolhe uma carta, {yes} pega ou devolve, {west} dica, {north} jogar ou passar, {menu} regras, som e início',
