@@ -276,6 +276,27 @@ export const GAMES = [
     },
   },
   {
+    id: 'cache', name: '清理缓存', coins: 'average',
+    jobs: (long) => [
+      ...['weak', 'average'].map((k) => ({ key: k, script: 'games/cache/tools/balance', n: long ? 96 : 16, lot: 8, args: (n) => [n, 'levels', k] })),
+      { key: 'duel', script: 'games/cache/tools/balance', n: long ? 160 : 40, lot: 20, args: (n) => [n, 'duel'] },
+      { key: 'skills', script: 'games/cache/tools/balance', n: long ? 32 : 8, lot: 2, args: (n) => [n, 'skills'] },
+    ],
+    judge(r, c) {
+      const SKILL = { trade: '偷换', smash: '砸开', eat: '塞满腮帮', lift: '吸尘器', paint: '变色', lines: '多开', rest: '慢一点', hop: '跳一圈' };
+      const sum = (o, yes = () => true) => Object.entries(o).filter(([k]) => yes(+k)).reduce((a, [, q]) => [a[0] + q.won, a[1] + q.n], [0, 0]), d = r.duel.cells;
+      c.sound('15 分钟还没打完的局', Object.values(r).reduce((n, q) => n + q.stuck, 0));
+      c.rate('前五关，生疏的玩家过关', ...sum(r.weak.cells, (k) => k < 6), [0.65, 1]);
+      c.rate('前十关，普通玩家过关', ...sum(r.average.cells, (k) => k < 11), [0.7, 1]);
+      c.rate('后十关，普通玩家过关', ...sum(r.average.cells, (k) => k > 10), [0.5, 0.92]);
+      for (const [k, n, want] of [['0', '轻松', [0.75, 1]], ['1', '普通', [0.35, 0.65]], ['2', '困难', [0, 0.25]]]) c.rate(`对战，普通玩家赢${n}电脑`, d[k].won, d[k].n, want);
+      c.easier('轻松电脑比困难电脑好打', [d[0].won, d[0].n], [d[2].won, d[2].n]);
+      c.bars('每一关过关的比例（普通玩家）', shares(r.average.cells, (k) => `第 ${k} 关`), [0.35, 1]);
+      c.bars('每种绝活在对战里赢的比例', shares(r.skills.skills, (k) => SKILL[k]), [0.38, 0.62]);
+      c.bars('每种绝活过关的比例（普通玩家）', shares(r.average.skills, (k) => SKILL[k]), [0.5, 1]);
+    },
+  },
+  {
     id: 'pinball', name: '跳出率', coins: 'average',
     jobs: (long) => ['average', 'good', 'easy', 'hard', 'still'].map((k) => ({ key: k, script: 'games/pinball/tools/balance', n: long ? 96 : 16, lot: 8, args: (n) => [n, k] })),
     judge(r, c) {
