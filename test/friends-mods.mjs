@@ -28,7 +28,7 @@ const browser = await chromium.launch({ ...(existsSync('/opt/pw-browsers/chromiu
 for (const id of ids) {
 const kit = await import(resolve(`games/${id}/online.test.mjs`)), start = kit.start ?? (async (f) => { await f.waitForSelector('#start:visible', { timeout: 60000 }); await f.evaluate(() => document.querySelector('#start').click()); });
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); return ok; };
-const [w, h] = wide ? [844, 390] : touch ? [390, 760] : [760, 560], page = await browser.newPage({ viewport: wide ? { width: w, height: h * 3 + 8 } : { width: w * 3 + 8, height: h }, hasTouch: touch, isMobile: touch }), errors = [];
+const [w, h] = wide ? [844, 390] : touch ? [390, 760] : [760, 560], page = await browser.newPage({ viewport: wide ? { width: w, height: h * 3 + 8 } : { width: w * 3 + 8, height: h }, hasTouch: touch, isMobile: touch, locale: lang }), errors = [];
 page.on('pageerror', (e) => errors.push(e.stack?.split('\n').slice(0, 3).join(' ') ?? String(e)));
 const shot = (n) => page.screenshot({ path: `dist/out/two/${id}-mods${wide ? '-wide' : touch ? '-touch' : ''}${lang === 'zh-CN' ? '' : `-${lang}`}-${n}.png` });
 // Three pages in 3D without a graphics card: coarse pixels, or a frame does not answer in time and is closed.
