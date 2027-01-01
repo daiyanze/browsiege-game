@@ -35,7 +35,7 @@ export interface BoardPage<P extends Position> {
   skins?: { label: Record<Lang, string>; names: Record<Lang, string[]>; usual: Record<Lang, number>; pick(i: number): void };
   /** The board fills the whole window and everything else lies on it. `look.board` then gets a `Field`. */
   full?: boolean;
-  /** The hand of an animal: with it pieces are carried by whoever moves them. */
+  /** The hand of an animal: pieces are carried by whoever moves them, if the player has switched that on. It hides a part of the board, so it is off at first. */
   hand?: (h: HeroId) => Hand;
   /** Other sounds than the usual ones, by their name. */
   sounds?: Partial<Record<Heard, Note | Hiss | (Note | Hiss)[]>>;
@@ -77,13 +77,14 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
   let skin = o.skins?.names[lang][last.skin as number] ? (last.skin as number) : o.skins?.usual[lang] ?? 0;
   o.skins?.pick(skin);
+  let hands = last.hands === true;
   /** Who moved first the last time, for taking turns. */
   let before: Side = last.before === 0 ? 0 : 1;
   interface Saved { s: MatchState; me: Side; level: number; who: [HeroId, HeroId]; secs: number }
   let saved = (last.saved ?? null) as Saved | null;
   // What was kept by an older version, or by somebody else, may be no match at all.
   if (saved) try { if (Match.from(game, saved.s).end || saved.who.some((h) => !CAST.includes(h))) saved = null; } catch { saved = null; }
-  const save = () => keep(game.id, { lang, level, first, variant, skin, hero, before, saved });
+  const save = () => keep(game.id, { lang, level, first, variant, skin, hands, hero, before, saved });
 
   // ---- the match ----
   let match: Match<P> | null = null, me: Side = 0, who: [HeroId, HeroId] = ['badger', 'fox'], secs = 0;
@@ -119,7 +120,9 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   });
   const { controls } = shell, view = new BoardView($<HTMLCanvasElement>('board'), game, o.look);
   if (o.full) { document.body.classList.add('full'); const s = el('div'); s.id = 'space'; $('board').after(s); view.space = s; }
-  if (o.hand) view.hand = (s) => o.hand!(who[s]);
+  /** Whether hands carry the pieces. Can be changed in the settings, also in the middle of a match. */
+  let handed = (on: boolean): void => { hands = on; view.hand = o.hand && on ? (s) => o.hand!(who[s]) : null; };
+  handed(hands);
   function device(): void {
     document.body.classList.toggle('touch', shell.device === 'touch');
     document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -474,15 +477,24 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   $('p-home').onclick = $('home').onclick = () => { leave(); shell.show('title'); };
   $('see').onclick = () => { const on = $('done').classList.toggle('peek'); $('see').textContent = on ? T.unsee : T.see; };
   settings.page(controls, { left: T.left, right: T.right, up: T.up, down: T.down, ok: T.ok, hint: T.hint, undo: T.undo }, true);
+  if (o.hand) {
+    const line = el('div', 'line'), b = el('button', 'switch'), span = el('span'), set = handed;
+    b.id = 'hands'; b.setAttribute('aria-label', T.hands); span.append(b); line.append(el('b', '', T.hands), span);
+    $('settings').querySelector('.rows [data-if=rumble]')!.after(line);
+    handed = (on) => { set(on); b.setAttribute('aria-pressed', String(on)); save(); };
+    b.onclick = () => { handed(!hands); sound.play('pick'); };
+    $('settings').querySelector('[data-do=reset]')!.addEventListener('click', () => handed(false));
+    b.setAttribute('aria-pressed', String(hands));
+  }
   const folds = fitted('title', { heroes: 'hero', match: 'match' });
   shell.show('title');
   device();
   ruled(o.mod, Match, boardRules(game));
-  mods({ id: game.id, samples: o.samples, mod: o.mod, party, loop, sound, keys: [game.id], put: beside('#start'), set: () => ({ [game.id]: { lang, level, first, variant, skin, hero } }) });
+  mods({ id: game.id, samples: o.samples, mod: o.mod, party, loop, sound, keys: [game.id], put: beside('#start'), set: () => ({ [game.id]: { lang, level, first, variant, skin, hands, hero } }) });
   loop.start();
   // For the tests and the film.
   Object.assign(window, { [game.id]: {
-    view, party, shell, controls, settings, start, Match, rules: game, tap, act, look: o.look, thinker, get match() { return match; }, get moves() { return moves; }, get me() { return me; }, get mine() { return mine(); }, get mode() { return shell.now; }, get picked() { return picked; }, get ghost() { return ghost; }, get cursor() { return cursor; }, get skill() { return skill; },
+    view, party, shell, controls, settings, start, Match, rules: game, tap, act, look: o.look, thinker, get match() { return match; }, get moves() { return moves; }, get me() { return me; }, get mine() { return mine(); }, get mode() { return shell.now; }, get picked() { return picked; }, get ghost() { return ghost; }, get cursor() { return cursor; }, get skill() { return skill; }, get hands() { return hands; }, set hands(on: boolean) { handed(on); },
     /** Puts this match on the board. */
     set(s: Partial<MatchState>, side: Side = me) { match = Match.from(game, { variant, log: [], asked: null, given: null, no: -1, ...s }); me = side; who = side ? [who[1], hero] : [hero, who[1]]; sit(); },
     film: () => loop.stop(), frame: tick,
