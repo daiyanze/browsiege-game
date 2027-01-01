@@ -46,6 +46,7 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['slots', -4.2, 0.55, -0.25, 2], ['plug', -0.9, 0, 0.7, 1, 'hop'], ['history', -0.5, 0.12, 0.5, 1], ['patch', 0.3, 0.3, -0.7, 0, 'hop'], ['slide', 0, 0.2, 0.45, 2, 'run'],
   ['pinball', -2.75, 0, 1.55, 2],
   ['pairs', 0.1, 0, 0.8, 2],
+  ['cache', 0, 0, 0.55, 2],
   ['xiangqi', -2.35, 0.52, -0.1, 1], ['xiangqi', 2.35, 0.52, -0.1, 3],
   ['chess', -2.2, 0.52, -0.1, 1], ['chess', 2.2, 0.52, -0.1, 3],
   ['gomoku', -2.2, 0.52, -0.1, 1], ['gomoku', 2.2, 0.52, -0.1, 3],
@@ -163,6 +164,7 @@ export class Hall {
     }
 
     const a = (this.marks = new Atlas(1024, 1024, false, 8)), add = (n: string, c: HTMLCanvasElement) => { this.m[n] = a.add(c); };
+    for (let i = 0; i < 5; i++) add(`gem${i}`, art.gem(i));
     add('wheel', art.wheel()); add('soap', art.soap());
     add('shade', art.glow('#1b0d22b0')); TINTS.forEach((c, i) => add(`ring${i}`, art.ring(c))); add('arrow', art.arrow()); add('bubble', art.bubble()); add('hoop', art.ball('hoop')); add('foot', art.ball('foot'));
     add('warm', art.glow('#ffd9a066')); add('letter', art.letter()); for (let i = 1; i <= 3; i++) add(`cup${i}`, art.cup(i)); for (let i = 0; i < 4; i++) add(`popup${i}`, art.popup(i));
@@ -573,6 +575,12 @@ export class Hall {
       for (const e of [-1, 1]) bits.put(x + e * 0.36, at(1.2) + 0.08, z + 1.2, 0.46, 0.1, 0.12, '#e8483f', e * ((e === (c < 0.5 ? s : -s) && near < 0.1) ? 0.45 : -0.4));
     }
     else if (id === 'pairs') { const n = Math.floor(((t * 0.5) % 1.5) * 6); for (let i = 0; i < Math.min(5, n); i++) bits.put(x + (i - 2) * 0.5, y + 1.22, z - 0.7, 0.42, 0.09, 0.05, '#ffd447'); }
+    else if (id === 'cache') {
+      // It drops into the gap, stays a while, bursts into splinters, and the next one comes.
+      const c = (t * 0.45) % 1, n = Math.floor(t * 0.45) % 5, gx = x + 1.065, gy = y + 0.61, k = c < 0.25 ? 1 - (c / 0.25) ** 2 : 0;
+      if (c < 0.7) things.put({ x: gx, y: gy + k * 1.9, z: z - 0.78, w: 0.69, h: 0.69, spot: m[`gem${n}`] });
+      else for (let i = 0; i < 7; i++) { const u = (c - 0.7) / 0.3, a = i * 0.9; bits.put(gx + Math.cos(a) * u * 0.9, gy + 0.3 + Math.sin(a) * u * 0.7 - u * u * 0.5, z - 0.7 + u * 0.3, 0.15 * (1 - u), 0.15 * (1 - u), 0.1, ['#ff5a70', '#ffc800', '#1fd878', '#4aa6ff', '#b55cff'][n], a + u * 6); }
+    }
     else if (id === 'gomoku') { const c = (t * 0.35) % 1, h = c < 0.3 ? 1.1 - c * 3.6 : 0.02; if (c < 0.9) bits.put(x + 0.2325, y + 0.67 + h, z - 0.565, 0.18, 0.2, 0.18, '#17211f'); }
     else if (id === 'closeall') { const n = Math.floor(t * 1.6) % 3; things.put({ x: x - 1.9 + n * 1.9, y: y + [1, 1.3, 1][n] + ((t * 1.6) % 1) * 0.7, z: z - 0.7, w: 0.8 * (1 - ((t * 1.6) % 1) * 0.7), h: 0.7 * (1 - ((t * 1.6) % 1) * 0.7), spot: m[`popup${n}`] }); }
   }
