@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:poker';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { Choice, Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -42,8 +42,6 @@ const LANGS = Object.keys(WORDS) as Lang[];
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 // On the website every language has a page of its own, and <html data-hall> says where the list of games is.
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
-let level = SKILLS[last.level as number] ? (last.level as number) : 1;
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 let helper = last.helper !== false;
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
@@ -65,7 +63,7 @@ function left(t: unknown): Table | null {
   } catch { return null; }
 }
 let table = left(last.table);
-const save = () => keep('poker', { lang, level, hero, helper, look, table });
+const save = () => keep('poker', { lang, level: level.value, hero: hero.value, helper, look, table });
 
 // ---- the table now ---------------------------------------------------------------------------------
 let game: Game | null = null;
@@ -450,12 +448,12 @@ function together(_: Deal<HeroId, Opts>): void { seat = undefined; odds.key = ''
 function away(): void { save(); turns = null; sent = false; party?.done(); game = null; show('title'); }
 /** At a cookie table the player brings the cookies, at the practice table they are for nothing. */
 function begin(seed = (Math.random() * 2 ** 31) | 0, practice = false): void {
-  if (party) { away(); sound.wake(); return party.ready(hero, { level }); }
+  if (party) { away(); sound.wake(); return party.ready(hero.value, { level: level.value }); }
   seat = practice ? undefined : sitDown('poker', HOUSE.stack)?.id;
   if (!practice && seat === undefined) { stakes(); return; }
   // Anybody can come, each with one of the ways to play, and nobody twice.
-  const others = shuffled(CAST.filter((h) => h !== hero)), ways = shuffled(Object.keys(STYLES) as StyleId[]);
-  sit(Game.start(seed), [{ hero, style: '' }, ...ways.map((style, i) => ({ hero: others[i], style }))], level);
+  const others = shuffled(CAST.filter((h) => h !== hero.value)), ways = shuffled(Object.keys(STYLES) as StyleId[]);
+  sit(Game.start(seed), [{ hero: hero.value, style: '' }, ...ways.map((style, i) => ({ hero: others[i], style }))], level.value);
   dealt();
 }
 function resume(): void {
@@ -510,6 +508,10 @@ function finish(): void {
 const parse = (t: string) => t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1) as (typeof RANKS)[number]) * 4 + 'hdsc'.indexOf(x.slice(-1)));
 function hints(): void { $('keys').textContent = pad.active ? io.named(T.pad) : io.hinted(T.keys); }
 function set(id: string, word: string, on: boolean): void { $(id).replaceChildren(el('span', '', word), el('i', '', on ? T.on : T.off)); $(id).setAttribute('aria-pressed', String(on)); }
+// ---- what there is to choose
+const level = new Choice($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
+const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => pic(h), name: (h) => T.name(h), change: () => save() });
+
 function talk(): void {
   T = WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
@@ -525,8 +527,8 @@ function talk(): void {
   stakes();
   set('m-help', T.helper, helper);
   $('levels').setAttribute('aria-label', T.level);
-  $('levels').replaceChildren(...T.levels.map((t, i) => { const b = el('button', 'plain', t); b.onclick = () => { level = i; save(); for (const x of $('levels').children) x.setAttribute('aria-pressed', String(x === b)); }; b.setAttribute('aria-pressed', String(i === level)); return b; }));
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  level.show();
+  hero.show();
   $('list').replaceChildren(...T.book.map((x) => { const a = el('article'); a.append(el('h3', '', x.head), el('p', '', x.text)); return a; }));
   const order = $('list').lastElementChild!, grid = el('div', 'ranks');
   SAMPLES.forEach((t, i) => { const row = el('div'), f = el('div', 'fan'); f.append(...parse(t).map((c) => card(c))); row.append(f, el('b', '', T.ranks[i])); grid.append(row); });
@@ -614,7 +616,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 talk();
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'poker', samples, mod, party, loop, sound: tuned, keys: ['poker', 'poker-keys', 'poker-settings'], set: () => ({ poker: { lang, level, hero, helper, look } }) });
+mods({ id: 'poker', samples, mod, party, loop, sound: tuned, keys: ['poker', 'poker-keys', 'poker-settings'], set: () => ({ poker: { lang, level: level.value, hero: hero.value, helper, look } }) });
 guideButtons(io, '#m-back');
 loop.start();
 // For the tests and the film.

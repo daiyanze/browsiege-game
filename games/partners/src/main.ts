@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:partners';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { Choice, Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { guideButtons, hands as inputs, settingButtons } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { MENU, lines } from './guide';
@@ -37,9 +37,6 @@ const LANGS = Object.keys(WORDS) as Lang[];
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 // On the website every language has a page of its own, and <html data-hall> says where the list of games is.
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
-let level = SKILLS[last.level as number] ? (last.level as number) : 1;
-let rule: Rule = RULES.includes(last.rule as Rule) ? (last.rule as Rule) : 'classic';
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
 const tuned = gameSettings('partners', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
@@ -59,7 +56,7 @@ const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: le
 let turns: Turns<Table, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;
-const save = () => keep('partners', { lang, level, rule, hero, look });
+const save = () => keep('partners', { lang, level: level.value, rule: rule.value, hero: hero.value, look });
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -260,7 +257,7 @@ function step(): void {
   // Those who keep quiet do so at once, so that a pause never tells that somebody could have.
   for (let n = 0; n < 12 && !g.s.end && g.s.ask !== ME; n++) {
     const p = g.s.ask;
-    g.act(p, decide(view(g, p), SKILLS[level], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0));
+    g.act(p, decide(view(g, p), SKILLS[level.value], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0));
     const log = g.s.log;
     if (!isPublic(log[log.length - 1].act === 'lead' ? log[log.length - 2] : log[log.length - 1])) continue;
     after();
@@ -330,7 +327,7 @@ function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.
 function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
-  game = Game.deal(seed, lead, rule);
+  game = Game.deal(seed, lead, rule.value);
   dealt();
 }
 /** Shows the hand that has just been dealt. */
@@ -355,16 +352,16 @@ function together(_: Deal<HeroId, Opts>): void {
 /** Away from the table. */
 function leave(): void { turns = null; sent = false; party?.done(); game = null; show('title'); }
 function begin(): void {
-  if (party) { leave(); sound.wake(); save(); return party.ready(hero, { level, rule }); }
+  if (party) { leave(); sound.wake(); save(); return party.ready(hero.value, { level: level.value, rule: rule.value }); }
   total = [0, 0, 0, 0];
   lead = -1;
-  const others = CAST.filter((h) => h !== hero);
-  who = [hero];
+  const others = CAST.filter((h) => h !== hero.value);
+  who = [hero.value];
   while (who.length < 4) who.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
   deal();
 }
 function finish(): void {
-  scored({ g: 'partners', r: !game!.s.end!.won.length ? 'draw' : game!.s.end!.won.includes(ME) ? 'won' : 'lost', u: 'points', n: [game!.s.end!.points[ME]], h: hero });
+  scored({ g: 'partners', r: !game!.s.end!.won.length ? 'draw' : game!.s.end!.won.includes(ME) ? 'won' : 'lost', u: 'points', n: [game!.s.end!.points[ME]], h: hero.value });
   const g = game!;
   const end = g.s.end!;
   const won = end.won.includes(ME);
@@ -373,7 +370,7 @@ function finish(): void {
   lead = end.gave ? g.s.first : g.s.out[0];
   $('result').textContent = !end.won.length ? T.drawn : won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
   $('why').textContent = end.gave ? T.gave : !end.won.length || (g.s.rule === 'even' && !end.spring) ? `${T.places(g.places())}${end.won.length && end.times > 1 ? T.also(end.times) : ''}` : `${end.spring ? T.spring : ''}${T.why(end.caught.length, end.times)}`;
-  pay.begin(EFFORTS[party?.deal?.opts.level ?? level]);
+  pay.begin(EFFORTS[party?.deal?.opts.level ?? level.value]);
   // Giving up at once is not a hand played.
   pay.made(end.gave ? 1 : value.made);
   pay.prize(value.prize(g, ME));
@@ -399,6 +396,11 @@ function finish(): void {
   $('done').scrollTop = 0;
 }
 const parse = (t: string) => t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1) as (typeof RANKS)[number]) * 4 + 'hdsc'.indexOf(x.slice(-1)));
+// ---- what there is to choose
+const level = new Choice($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
+const rule = new Choice<Rule>($('ruleset'), { of: RULES, was: last.rule, draw(v, b) { b.className = 'plain'; return T.ruleNames[v]; }, change() { save(); talk(); } });
+const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => pic(h), name: (h) => T.name(h), change: () => save() });
+
 function talk(): void {
   T = WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
@@ -410,18 +412,18 @@ function talk(): void {
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('how').textContent = io.named(T.pad);
   $('levels').setAttribute('aria-label', T.level);
-  $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; talk(); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  level.show();
+  hero.show();
   $('ruleset').setAttribute('aria-label', T.ruleset);
-  $('ruleset').replaceChildren(...RULES.map((r) => { const b = button(T.ruleNames[r], () => { rule = r; save(); talk(); $('ruleset').querySelector<HTMLElement>('[aria-pressed=true]')!.focus({ preventScroll: true }); }, 'plain'); b.dataset.v = r; b.setAttribute('aria-pressed', String(r === rule)); return b; }));
-  $('about').textContent = T.ruleAbout[rule];
+  rule.show();
+  $('about').textContent = T.ruleAbout[rule.value];
   fillRules();
   looks.fill(T);
   $('show').replaceChildren(card(REDS[0]), card(REDS[1]));
 }
 /** The page of rules, for the table one sits at or else the one that is chosen. */
 function fillRules(): void {
-  const now = game?.s.rule ?? rule;
+  const now = game?.s.rule ?? rule.value;
   $('list').replaceChildren(...[...T.tableRules.slice(0, 2), ...T.ruleRules[now], ...T.tableRules.slice(2)].map((r) => {
     const a = el('article');
     a.append(el('h3', '', r.head), el('p', '', r.text));
@@ -458,7 +460,7 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, ON);
-mods({ id: 'partners', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['partners', 'partners-keys', 'partners-settings'], set: () => ({ partners: { lang, level, rule, hero, look } }) });
+mods({ id: 'partners', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['partners', 'partners-keys', 'partners-settings'], set: () => ({ partners: { lang, level: level.value, rule: rule.value, hero: hero.value, look } }) });
 settingButtons(tuned);
 guideButtons({ guide, caps: io.caps }, '#close');
 loop.start();

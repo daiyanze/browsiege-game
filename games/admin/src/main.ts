@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:admin';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { Choice, Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -38,8 +38,6 @@ const LANGS = Object.keys(WORDS) as Lang[];
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 // On the website every language has a page of its own, and <html data-hall> says where the list of games is.
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
-let level = SKILLS[last.level as number] ? (last.level as number) : 1;
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
 const tuned = gameSettings('admin', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
@@ -61,7 +59,7 @@ const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: le
 let turns: Turns<Table, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;
-const save = () => keep('admin', { lang, level, hero, look });
+const save = () => keep('admin', { lang, level: level.value, hero: hero.value, look });
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -247,7 +245,7 @@ function step(): void {
   if (heard()) return;
   if (turns && game!.s.ask !== ME && !game!.s.end) return;
   const g = game!, p = g.s.ask;
-  if (p !== ME) { g.act(p, decide(view(g, p), SKILLS[level], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0)); after(); return; }
+  if (p !== ME) { g.act(p, decide(view(g, p), SKILLS[level.value], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0)); after(); return; }
   sound.play('turn');
   draw();
 }
@@ -342,11 +340,11 @@ function together(_: Deal<HeroId, Opts>): void {
 /** Away from the table. */
 function leave(): void { turns = null; sent = false; party?.done(); game = null; show('title'); }
 function begin(): void {
-  if (party) { leave(); sound.wake(); save(); return party.ready(hero, { level }); }
+  if (party) { leave(); sound.wake(); save(); return party.ready(hero.value, { level: level.value }); }
   total = [0, 0, 0];
   first = -1;
-  const others = CAST.filter((h) => h !== hero);
-  who = [hero];
+  const others = CAST.filter((h) => h !== hero.value);
+  who = [hero.value];
   while (who.length < 3) who.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
   deal();
 }
@@ -356,10 +354,10 @@ function finish(): void {
   first = (s.first + 1) % 3;
   $('result').textContent = won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
   $('why').textContent = `${T.why(nameOfSeat(end.winner), end.winner === ME)}${lang === 'zh' ? '。' : '. '}${T.worth(s.bid, s.times)}${end.spring ? `${lang === 'zh' ? '，' : '. '}${T.spring}` : ''}`;
-  pay.begin(EFFORTS[party?.deal?.opts.level ?? level]);
+  pay.begin(EFFORTS[party?.deal?.opts.level ?? level.value]);
   pay.made(value.made(g, ME));
   pay.prize(value.prize(g, ME));
-  scored({ g: 'admin', r: won ? 'won' : 'lost', u: 'points', n: [end.points[ME]], h: hero });
+  scored({ g: 'admin', r: won ? 'won' : 'lost', u: 'points', n: [end.points[ME]], h: hero.value });
   pay.show($('why'), lang);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`.replace('-', '−'));
   $('ends').replaceChildren(...[...SEATS].sort((a, b) => +(b === s.admin) - +(a === s.admin) || a - b).map((p) => {
@@ -378,6 +376,10 @@ function finish(): void {
   $('done').scrollTop = 0;
 }
 const parse = (t: string): Card[] => t.split(' ').map((x) => (x === 'GJ' ? 52 : x === 'CJ' ? 53 : RANKS.indexOf(x.slice(0, -1) as (typeof RANKS)[number]) * 4 + 'hdsc'.indexOf(x.slice(-1))));
+// ---- what there is to choose
+const level = new Choice($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
+const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => pic(h), name: (h) => T.name(h), change: () => save() });
+
 function talk(): void {
   T = WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
@@ -392,8 +394,8 @@ function talk(): void {
   $('how').textContent = io.named(T.pad);
   $('keys').textContent = io.hinted(T.keys);
   $('levels').setAttribute('aria-label', T.level);
-  $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; save(); for (const [k, x] of [...$('levels').children].entries()) x.setAttribute('aria-pressed', String(k === i)); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  level.show();
+  hero.show();
   $('list').replaceChildren(...T.tableRules.map((r) => {
     const a = el('article');
     a.append(el('h3', '', r.head), el('p', '', r.text));
@@ -437,7 +439,7 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'admin', samples, mod, party, loop, sound: tuned, keys: ['admin', 'admin-keys', 'admin-settings'], set: () => ({ admin: { lang, level, hero, look } }) });
+mods({ id: 'admin', samples, mod, party, loop, sound: tuned, keys: ['admin', 'admin-keys', 'admin-settings'], set: () => ({ admin: { lang, level: level.value, hero: hero.value, look } }) });
 guideButtons(io, '#m-rules');
 loop.start();
 // For the tests and the film.

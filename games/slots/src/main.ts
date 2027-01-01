@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:slots';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { Choice, Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -38,8 +38,6 @@ const LANGS = Object.keys(WORDS) as Lang[];
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 // On the website every language has a page of its own, and <html data-hall> says where the list of games is.
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
-let level = SKILLS[last.level as number] ? (last.level as number) : 1;
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 /** What is behind everything, by its name in the stylesheet, in the order of the words. */
 const SCENES = ['slate', 'pine', 'sand', 'night', 'orange'];
 let scene = Math.max(0, SCENES.indexOf(last.scene as string));
@@ -62,7 +60,7 @@ function left(m: unknown): Match | null {
   } catch { return null; }
 }
 let match = left(last.match);
-const save = () => keep('slots', { lang, level, hero, scene: SCENES[scene], hints, practice, match });
+const save = () => keep('slots', { lang, level: level.value, hero: hero.value, scene: SCENES[scene], hints, practice, match });
 
 // ---- the match now --------------------------------------------------------------------------------
 let game: Game | null = null;
@@ -223,7 +221,7 @@ const theirs = (p: number) => ({
 function heard(): boolean {
   const d = turns?.take();
   if (!d) return false;
-  if (d.seat === -1) { sit(new Game(d.v.s), d.v.who, level); return true; }
+  if (d.seat === -1) { sit(new Game(d.v.s), d.v.who, level.value); return true; }
   if (d.late && d.seat === ME) { sent = true; party!.tooLate(party!.table.me); }
   // Others that have pulled and wait.
   if (!d.v.last) { d.v.set.forEach((on, p) => { if (p && on && !machines[p].busy) tag(p, '✓'); }); return true; }
@@ -347,13 +345,13 @@ function together(_: Deal<HeroId, Opts>): void { game = null; sent = false; turn
 function away(): void { save(); turns = null; sent = false; party?.done(); game = null; show('title'); }
 /** A new match. A match left behind ends here, and what was left of it goes back to the player. */
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
-  if (party) { away(); sound.wake(); return party.ready(hero, { level }); }
+  if (party) { away(); sound.wake(); return party.ready(hero.value, { level: level.value }); }
   leave('slots');
   const at = practice ? null : sitDown('slots', HOUSE.stack);
-  const others = CAST.filter((h) => h !== hero);
+  const others = CAST.filter((h) => h !== hero.value);
   for (let i = 0; i < 3; i++) { const j = i + Math.floor(Math.random() * (others.length - i)); [others[i], others[j]] = [others[j], others[i]]; }
   match = null;
-  sit(Game.start(seed), [hero, ...others.slice(0, 3)], level, at?.id);
+  sit(Game.start(seed), [hero.value, ...others.slice(0, 3)], level.value, at?.id);
   save();
 }
 /** The end of a match. What is left goes to the player, who may change it into byte coins. */
@@ -391,6 +389,10 @@ function drawScene(): void {
   $('m-scene').lastElementChild!.prepend(el('b', 'tint'));
 }
 function press(box: HTMLElement, b: Element): void { for (const x of box.children) x.setAttribute('aria-pressed', String(x === b)); }
+// ---- what there is to choose
+const level = new Choice($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
+const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => (art ? pic(h) : ''), name: (h) => T.name(h), change: () => save() });
+
 function talk(): void {
   T = WORDS[lang]; C = COIN_WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
@@ -407,8 +409,8 @@ function talk(): void {
   tell();
   set('m-hints', T.hints, hints);
   drawScene();
-  $('levels').replaceChildren(...T.levels.map((t, i) => { const b = el('button', 'plain', t); b.onclick = () => { level = i; save(); press($('levels'), b); }; b.setAttribute('aria-pressed', String(i === level)); return b; }));
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); press($('heroes'), b); }; return b; }));
+  level.show();
+  hero.show();
   drawTable();
   $('prices').replaceChildren(...ORDER.map((s) => { const e = el('span'); e.append(img(art.symbols[s]), el('b', '', T.x(PAY[s]))); e.title = T.syms[s]; return e; }));
 }
@@ -499,7 +501,7 @@ void paint().then((a) => {
   // Earned or spent in another tab.
   watchCoins(() => { if (!$('title').hidden) show('title'); });
   ruled(mod, Game, RULES);
-  mods({ id: 'slots', samples, mod, party, loop, sound: tuned, keys: ['slots', 'slots-keys', 'slots-settings'], set: () => ({ slots: { lang, level, hero, scene: SCENES[scene], hints, practice } }) });
+  mods({ id: 'slots', samples, mod, party, loop, sound: tuned, keys: ['slots', 'slots-keys', 'slots-settings'], set: () => ({ slots: { lang, level: level.value, hero: hero.value, scene: SCENES[scene], hints, practice } }) });
   guideButtons(io, '#m-back');
   loop.start();
   // For the tests and the film.

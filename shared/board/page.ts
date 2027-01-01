@@ -8,7 +8,7 @@ import { EFFORTS, Pay } from '../content/pay';
 import { scored } from '../content/scores';
 import { SETTING_WORDS, gameSettings } from '../content/settings';
 import { HERO_WORDS } from '../content/words';
-import { Loop, Rng, Shell, Synth, keep, kept, type Hiss, type Note } from '../engine';
+import { Choice, Loop, Rng, Shell, Synth, keep, kept, type Hiss, type Note } from '../engine';
 import { beside, mods, ruled, type Sample } from '../mods';
 import { door } from '../mods/frame';
 import { Party, type Deal, type Moves } from '../online';
@@ -444,7 +444,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
 
   function choice(id: string, label: string, all: string[], now: number, set: (i: number) => void): void {
     $(id).setAttribute('aria-label', label);
-    $(id).replaceChildren(...all.map((t, i) => { const b = el('button', 'plain', t); b.setAttribute('aria-pressed', String(i === now)); b.onclick = () => { set(i); save(); for (const [j, x] of [...$(id).children].entries()) x.setAttribute('aria-pressed', String(i === j)); sound.wake(); sound.play('pick'); }; return b; }));
+    new Choice($(id), { of: all.map((_, i) => i), was: now, draw(i, b) { b.className = 'plain'; return all[i]; }, change(i) { set(i); save(); }, press() { sound.wake(); sound.play('pick'); } });
   }
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'start'];
   for (const e of document.querySelectorAll<HTMLElement>('[data-w]')) e.textContent = W[e.dataset.w as 'title'];
@@ -456,7 +456,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   choice('firsts', T.first, T.firsts, first, (i) => { first = i; });
   $('firsts').hidden = !!party;
   if (game.variants && W.variants) { $('variants').hidden = false; choice('variants', W.variant ?? '', game.variants.map((v) => W.variants![v]), game.variants.indexOf(variant), (i) => { variant = game.variants![i]; }); }
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'), i = new Image(), n = HERO_WORDS[lang][h][0]; i.src = FACES[h][0]; i.alt = ''; i.draggable = false; b.append(i); b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); meet(pair()); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  new Choice<HeroId>($('heroes'), { of: CAST, was: hero, draw(h) { const i = new Image(); i.src = FACES[h][0]; i.alt = ''; i.draggable = false; return i; }, name: (h) => HERO_WORDS[lang][h][0], change(h) { hero = h; save(); meet(pair()); } });
   /** For the title: nobody knows yet who the other one will be. */
   const pair = (): [HeroId, HeroId] => [hero, hero === 'fox' ? 'badger' : 'fox'];
   const front = () => $('front').replaceChildren(...o.front.map((c) => view.icon(c, 84)));
