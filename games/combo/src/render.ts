@@ -1,6 +1,6 @@
 // Draws a round of the combo game. It only reads the state, and keeps for itself what is for the
 // eye alone: sparks, rings, numbers.
-import { Bits, Camera, FONT, picture, words } from '../../../shared/engine';
+import { Bits, Camera, FONT, atEdge, picture, words } from '../../../shared/engine';
 import { CAST } from '../../../shared/content/cast';
 import { foePic } from '../../../shared/content/popups';
 import { MAX_LEVEL, BOSS, H, KEYS, NEAR, RAISE, SKILLS, UNLOCK, W, comboOf, mainKey, type Combo, type Key } from './data';
@@ -361,13 +361,12 @@ export class Renderer {
     const boss = sim.bossFoe();
     const lost = sim.s.people.filter((p) => p.id !== 0 && (p.down || p.lock > 0)).map((p) => ({ x: p.x, y: p.y, c: COLOR.R }));
     for (const p of [...lost, ...(boss ? [{ x: boss.x, y: boss.y, c: mixColor }] : [])]) {
-      const [dx, dy] = [p.x - this.cam.x, p.y - 20 - this.cam.y];
-      const m = Math.max(Math.abs(dx) / (vw / 2 - 30), Math.abs(dy) / (vh / 2 - 30));
-      if (m < 1) continue;
-      const [x, y] = [this.cam.x + dx / m, this.cam.y + dy / m];
+      const at = atEdge(p.x, p.y - 20, { x: this.cam.x - vw / 2 + 30, y: this.cam.y - vh / 2 + 30, w: vw - 60, h: vh - 60 });
+      if (!at) continue;
+      const { x, y } = at;
       g.fillStyle = INK; g.beginPath(); g.arc(x, y, 20, 0, TAU); g.fill();
       g.fillStyle = p.c[0]; g.beginPath(); g.arc(x, y, 17, 0, TAU); g.fill();
-      g.save(); g.translate(x, y); g.rotate(Math.atan2(dy, dx)); g.fillStyle = p.c[2]; g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.fill(); g.restore();
+      g.save(); g.translate(x, y); g.rotate(at.turn); g.fillStyle = p.c[2]; g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.fill(); g.restore();
     }
   }
   private bloom(): void {
