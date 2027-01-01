@@ -5,6 +5,12 @@ import { letter } from './look';
 
 const note = (_: unknown, m: number) => `${letter(m % SIZE)}${SIZE - Math.floor(m / SIZE)}`;
 const N = NEED;
+/** Whether the plugs show the animal that is played. */
+export const SKINS = {
+  label: { zh: '棋子', en: 'Pieces', fr: 'Pièces', de: 'Steine', pt: 'Peças' },
+  names: { zh: ['显示头像', '不显示头像'], en: ['Faces', 'No faces'], fr: ['Avec visages', 'Sans visages'], de: ['Mit Gesichtern', 'Ohne Gesichter'], pt: ['Com rostos', 'Sem rostos'] },
+  usual: { zh: 0, en: 0, fr: 0, de: 0, pt: 0 },
+};
 export const words: Record<Lang, BoardWords> = {
   zh: {
     title: '连上了', lead: `五子棋：轮流插上插头，先把 ${N} 个连成一线就赢`, sides: ['黑', '白'], note,

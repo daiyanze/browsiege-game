@@ -18,14 +18,17 @@ const bare = (h: HeroId, i: HTMLImageElement): HTMLCanvasElement => {
   for (const [l, t, r, b] of HELD[h] ?? []) g.clearRect(l, t, r - l, b - t);
   return c;
 };
-/** The head of a side with its face at 0, 0. It looks out over the upper edge of the plug, and the plug hides what is below. */
+/** Whether the plugs show who plays. */
+let shown = true;
+export const show = (i: number): void => { shown = i === 0; };
+/** The head of a side, small enough that the plug is still seen all around it. */
 function head(g: CanvasRenderingContext2D, side: 0 | 1, u: number): void {
-  const i = faces[side][0], [x, y, wide] = HEADS[who[side]], k = (u * 0.8) / wide, r = u * 0.375;
+  const i = faces[side][0], [x, y, wide] = HEADS[who[side]], k = (u * 0.54) / wide;
   if (!i) return;
   g.save();
-  g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.lineTo(-r, -u * 0.64); g.lineTo(r, -u * 0.64); g.closePath(); g.clip();
+  g.beginPath(); g.arc(0, 0, u * 0.4, 0, 7); g.clip();
   g.imageSmoothingEnabled = k * g.getTransform().a < 1; g.imageSmoothingQuality = 'high';
-  g.drawImage(i, -x * k, -y * k, i.width * k, i.height * k);
+  g.drawImage(i, -x * k, u * 0.05 - y * k, i.width * k, i.height * k);
   g.restore();
 }
 /** All lines of three plugs or more of one side, from end to end. */
@@ -43,7 +46,7 @@ export function lines(at: (cell: number) => number, n: number): { side: 0 | 1; f
   return out;
 }
 export const look: Look = {
-  edge: 0.28, size: 0.92, reach: 1.3, stretch: 1.1,
+  edge: 0.28, size: 0.92, reach: 1.06, stretch: 1.1,
   sides(w, f) { who = w; faces = f.map((all, s) => all.map((i) => bare(w[s], i))); },
   last: '#d9482b', may: '#2a7d6a', pick: '#e0452b', cursor: '#0f766e', danger: '#c62f3b',
   board(g, u, flip, f) {
@@ -68,8 +71,11 @@ export const look: Look = {
     const ring = g.createLinearGradient(0, -r, 0, r);
     ring.addColorStop(0, high); ring.addColorStop(1, low);
     disc(g, 0, 0, r, ring);
-    disc(g, 0, 0, r * 0.93, body);
-    head(g, side, u);
+    if (shown) { disc(g, 0, 0, r * 0.93, body); return head(g, side, u); }
+    // Without a head it is a smooth stone, lit from the upper left.
+    const light = g.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.05, 0, 0, r);
+    light.addColorStop(0, side ? '#ffffff' : '#7b858f'); light.addColorStop(0.45, body); light.addColorStop(1, side ? '#dcd8ca' : '#171b1f');
+    disc(g, 0, 0, r * 0.96, light);
   },
   under(g, at, spot, u) {
     // Three in a line are connected already, and four shine.

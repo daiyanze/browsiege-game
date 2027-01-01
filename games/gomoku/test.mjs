@@ -114,6 +114,13 @@ const NEARLY = { log: [112, 0, 113, 2, 114, 4, 115, 6] };
 
 if (part('page')) {
   const { page } = await open();
+  const front = () => page.evaluate(() => document.querySelector('#front canvas').toDataURL());
+  await page.waitForTimeout(200);
+  const faced = await front();
+  await page.click('#skins button:nth-child(2)'); const plain = await front();
+  await page.reload(); await page.waitForFunction(() => window.gomoku?.mode === 'title'); await page.waitForTimeout(200);
+  check('the faces can be left away, and it stays so', plain !== faced && await front() === plain);
+  await page.click('#skins button:nth-child(1)'); check('and they come back', await front() === faced);
   await page.click('#start'); await mine(page, 0);
   await page.mouse.click(...await spot(page, 112)); await mine(page, 2);
   check('a click puts a plug there, and the computer answers', await page.evaluate(() => gomoku.match.p.at(112) === 1 && gomoku.match.count === 2));
