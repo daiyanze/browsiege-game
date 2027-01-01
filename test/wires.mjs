@@ -2,7 +2,7 @@
 // `bun test/wires.mjs`. What the page does with it is in lobby/test.mjs.
 import { connect } from 'node:net';
 import { addresses, makeWires } from '../desktop/wires.js';
-import { LETTERS, codeOf, meetWires, placeOf } from '../shared/online/wires.ts';
+import { LETTERS, codeOf, meetWires, placeOf, serveWires } from '../shared/online/wires.ts';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
@@ -48,6 +48,27 @@ check('and nobody finds it any more', await why(meetWires(b).join(door.code, { h
 const again = await meetWires(a).open({ heard() {}, lost: () => lost++ }, door.code);
 check('the same device gets the same code again', again.code === door.code);
 check('without a network there is no room', await why(meetWires({ ...a, addresses: async () => [] }).open({ heard() {}, lost() {} })) === 'offline');
+// A server has the same kind of door, but nobody of its own behind it.
+const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await pause(30); return !!f(); };
+let homes = ['127.0.0.1'], tell = null, told = 0, ended = 0;
+const words = [], s = { ...device() }, sw = makeWires((e) => { for (const f of [...tell]) f(e); }, () => homes);
+tell = new Set();
+const house = { ...sw, on(f) { tell.add(f); return () => tell.delete(f); } };
+const room = { code: '', enter(line) { return { heard(d) { words.push(d); line.send({ back: d, behind: line.behind() }); }, lost() { ended++; } }; } };
+const served = await serveWires(house, room, () => told++);
+const back = [], in1 = await meetWires(s).join(room.code, { heard: (d) => back.push(d), lost: () => away++ });
+in1.tell({ n: 1 });
+check('a server says that it is one, and answers', in1.server === true && await until(() => back.length) && JSON.stringify(back) === '[{"back":{"n":1},"behind":false}]' && way.server === false, JSON.stringify(back));
+const first = room.code;
+homes = ['127.0.0.2'];
+check('with another address it has another code', await until(() => room.code !== first) && told === 2 && placeOf(room.code, homes).hosts[0] === '127.0.0.2', `${first} ${room.code} ${told}`);
+in1.tell({ n: 2 });
+check('who was in stays in', await until(() => back.length === 2) && ended === 0);
+in1.close();
+check('and is missed when gone', await until(() => ended === 1));
+served.close();
+check('a server that is shut is not found', await why(meetWires(b).join(room.code, { heard() {}, lost() {} })) === 'unknown');
+sw.drop(); s.drop();
 for (const d of [a, b, c]) d.drop();
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

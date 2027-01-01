@@ -79,6 +79,8 @@ export function makeWires(tell, own = addresses) {
       // What was said last still goes out.
       s?.end();
     },
+    /** Only for a server, see lobby/src/server.ts. */
+    behind: (id) => (lines.get(id)?.writableLength ?? 0) > LONG,
     /** Everything at once, when the page is gone. */
     drop() { wires.close(0); for (const s of lines.values()) s.destroy(); lines.clear(); },
   };
