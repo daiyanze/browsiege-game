@@ -70,7 +70,8 @@ const io = inputs<Action, 'swap' | Button, 'load' | 'turn'>({
   around: {
     screens: { load: $('load'), title: $('title'), paused: $('pause'), turn: $('turn'), done: $('done') },
     alone: () => !live,
-    change(now) {
+    change(now, was) {
+      if (now === 'title' && was !== 'title') greet();
       if (now === 'play' && askTurn()) return shell.show('turn');
       document.body.classList.toggle('playing', now === 'play');
       thumbs.clear();
@@ -335,7 +336,9 @@ function film(n: number, dt: number, again: Shot[] | null, at = 0): void {
   map(small, now, filmed);
 }
 let filmed = 9;
-function title(): void { begin(false); $('note').hidden = $('replay').hidden = true; document.body.classList.remove('again'); shell.show('title'); }
+function title(): void { if (shell.now === 'title') greet(); else shell.show('title'); }
+/** Behind the title the computer plays both sides. */
+function greet(): void { begin(false); $('note').hidden = $('replay').hidden = true; document.body.classList.remove('again'); }
 function start(): void {
   wake();
   keep('football', { formation, level, half });

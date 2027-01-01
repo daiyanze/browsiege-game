@@ -80,9 +80,10 @@ const io = inputs<(typeof MAP)[keyof typeof MAP], '1' | '2' | '3' | '4' | 'drop'
   around: {
     screens: { title: $('title'), paused: $('paused'), done: $('done') },
     alone: () => !live,
-    change(now) {
+    change(now, was) {
       document.body.classList.toggle('playing', now === 'play' || now === 'paused');
       letGo();
+      if (now === 'title' && was !== 'title') greet();
     },
     begin: () => start(),
   },
@@ -306,14 +307,15 @@ function goOn(): void {
   hero = sim.s.people[0].hero;
   begin();
 }
-function home(): void {
+function home(): void { if (shell.now === 'title') greet(); shell.show('title'); }
+/** What the title shows, however one got there. */
+function greet(): void {
   over();
   // Behind the title the bots play by themselves.
   if (party && sim.s.people.some((p) => p.live)) { sim = title(); art.reset(); }
   const s = party ? null : left();
   $('goon').hidden = !s;
   if (s) text($('goon'), T.goOn(s.s.stage + 1, s.s.run));
-  shell.show('title');
   fit();
 }
 function start(): void {
