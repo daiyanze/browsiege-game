@@ -130,6 +130,7 @@ export class View {
     if (!ground) { if (this.floors.size > 12) this.floors.clear(); this.floors.set(key, (ground = floor(W, H, s, this.zone))); }
     // The board is a room in the wall: its rim, the front of the wall behind it with windows, and its floor.
     g.fillStyle = '#1a0b2466'; g.fillRect(x - e + 5, y - e - front + 8, W * c + 2 * e, H * c + 2 * e + front);
+    g.fillStyle = INK; g.fillRect(x - e - 2, y - e - front - 2, W * c + 2 * e + 4, H * c + 2 * e + front + 4);
     g.fillStyle = on; g.fillRect(x - e, y - e - front, W * c + 2 * e, H * c + 2 * e + front);
     if (front) {
       g.fillStyle = t.face; g.fillRect(x, y - front, W * c, front);

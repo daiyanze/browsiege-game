@@ -3,7 +3,7 @@ import { CAST, type HeroId } from '../../../shared/content/cast';
 import type { SpecialFoe } from '../../../shared/content/bigfoes';
 
 export const W = 7, H = 8, N = W * H, HZ = 60;
-/** Six colours: like, favourite, shield, message, gem, pointer. */
+/** Six colours: like, favourite, chip, message, gem, pointer. */
 export const COLOURS = 6;
 /** A cell is a number: the colour in the lowest three bits, then what is special about it, then whether it is locked. */
 export const ALL = 6, FILE = 7, ROW = 8, COL = 16, POP = 24, LOCK = 32, EMPTY = -1, WALL = -2;
@@ -55,7 +55,7 @@ export const BOTS = [{ secs: 2.9, best: 0.25 }, { secs: 1.6, best: 0.6 }, { secs
 export interface Foe { kind: SpecialFoe; hp: number; act: 'lock' | 'dust'; n: number; every: number }
 export interface Level {
   steps: number;
-  /** How many of each colour: like, favourite, shield, message, gem, pointer. */
+  /** How many of each colour: like, favourite, chip, message, gem, pointer. */
   want?: number[];
   /** `.` a stone, `#` a wall, `d` dust, `D` thick dust, `L` a locked stone, `F` a download. */
   map?: string[];

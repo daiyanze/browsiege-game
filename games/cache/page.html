@@ -5,7 +5,7 @@
 <title>Clear the Cache</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
-:root{--ink:#2b1a30;--paper:#fff6e2;--sun:#ffd447;--dim:#7a5b6a;--red:#e8483f;--wall:#35203a;--key:#5a3a5c;--side:#c9a985;--set-back:#2b1a30;--set-key:#5a3a5c;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+:root{--ink:#1f0a33;--paper:#fff6dc;--sun:#ffc90a;--dim:#7a4470;--red:#f0103e;--wall:#34124f;--key:#5c2a86;--side:#e0952e;--set-back:#25093c;--set-key:#5c2a86;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--wall);overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -18,18 +18,18 @@ canvas{display:block}
 h1,h2,p,ul,dl{margin:0;padding:0}
 h1,h2{font-weight:900;line-height:1.05}
 p{text-wrap:balance}
-.panel{position:fixed;inset:0;z-index:5;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:calc(18px + var(--t)) calc(18px + var(--r)) calc(18px + var(--b)) calc(18px + var(--l));overflow:auto;text-align:center;touch-action:pan-y;background:#2b1a30f4}
-#title{background:linear-gradient(#2b1a30b0,#2b1a30ee 60%,#2b1a30)}
+.panel{position:fixed;inset:0;z-index:5;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:calc(18px + var(--t)) calc(18px + var(--r)) calc(18px + var(--b)) calc(18px + var(--l));overflow:auto;text-align:center;touch-action:pan-y;background:#25093cf4}
+#title{background:linear-gradient(#25093cb0,#25093cee 60%,#25093c)}
 h1{font-size:clamp(38px,10vmin,84px);color:var(--paper);letter-spacing:-.02em;text-shadow:0 .055em 0 var(--red);padding-bottom:.05em}
 h2{font-size:clamp(30px,7vmin,54px);color:var(--paper)}
 .lead{font-size:17px;font-weight:600;max-width:36em}
 .pick{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.pick button,.plain{min-height:46px;padding:0 18px;border-radius:12px;background:var(--key);font-weight:800}
+.pick button,.plain{min-height:46px;padding:0 18px;border-radius:3px;background:var(--key);font-weight:800}
 .pick [aria-pressed=true]{background:var(--sun);color:var(--ink)}
 #modes button{min-width:112px;min-height:54px;font-size:19px}
 #about{font-size:17px;font-weight:700;min-height:1.4em;max-width:38em}
 #levels{display:grid;grid-template-columns:repeat(10,minmax(44px,58px));gap:7px;justify-content:center;width:100%}
-#levels button{display:grid;align-content:center;height:52px;border-radius:11px;background:var(--key);font-weight:900;font-size:19px;line-height:1.1}
+#levels button{display:grid;align-content:center;height:52px;border-radius:3px;background:var(--key);font-weight:900;font-size:19px;line-height:1.1}
 #levels small{font-size:11px;letter-spacing:1px;height:13px;color:var(--sun)}
 #levels button:disabled{opacity:.38;cursor:default}
 #levels .boss{box-shadow:inset 0 0 0 3px var(--red)}
@@ -37,16 +37,16 @@ h2{font-size:clamp(30px,7vmin,54px);color:var(--paper)}
 #versus{display:flex;flex-wrap:wrap;gap:10px 26px;justify-content:center}
 #heroes{display:grid;grid-template-columns:repeat(12,minmax(44px,58px));gap:6px;justify-content:center;width:100%}
 #heroes::before,#levels::before{grid-column:1/-1}
-#heroes button{display:grid;place-items:center;height:56px;border-radius:11px;background:var(--key)}
+#heroes button{display:grid;place-items:center;height:56px;border-radius:3px;background:var(--key)}
 #heroes canvas{height:52px;width:auto;image-rendering:pixelated}
 #heroes [aria-pressed=true]{background:var(--sun)}
 #knack{display:flex;align-items:center;gap:12px;text-align:left;font-weight:700;font-size:15px;line-height:1.3;max-width:560px}
 #knack canvas{height:62px;width:auto;image-rendering:pixelated;flex:none}
 #knack b{font-size:18px;color:var(--sun)}#knack small{font-size:13px;opacity:.85}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
-.big{min-height:56px;padding:0 44px;border-radius:14px;background:var(--red);color:#fff;font-size:22px;font-weight:900;box-shadow:0 6px 0 #8f2430}
-.big:active{translate:0 4px;box-shadow:0 2px 0 #8f2430}
-kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center;box-shadow:0 2px 0 #0006}
+.big{min-height:56px;padding:0 44px;border-radius:3px;background:var(--red);color:#fff;font-size:22px;font-weight:900;box-shadow:0 6px 0 #8a0028}
+.big:active{translate:0 4px;box-shadow:0 2px 0 #8a0028}
+kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:2px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center;box-shadow:0 2px 0 #0006}
 .keys{font-weight:600;font-size:15px;max-width:60em}
 .touch .pc,body:not(.touch) .ph{display:none!important}
 .hall{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
@@ -58,7 +58,7 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 dl{display:grid;grid-template-columns:auto auto;gap:5px 20px;font-size:18px;text-align:left}
 dt{opacity:.8}dd{margin:0;font-weight:800}
 #table{display:grid;gap:6px;list-style:none;width:min(420px,100%)}
-#table li{display:flex;align-items:center;gap:12px;padding:4px 14px;border-radius:12px;background:var(--key);font-weight:800;font-size:18px;text-align:left}
+#table li{display:flex;align-items:center;gap:12px;padding:4px 14px;border-radius:3px;background:var(--key);font-weight:800;font-size:18px;text-align:left}
 #table canvas{height:46px;width:auto;image-rendering:pixelated}#table span{flex:1}#table .me{background:var(--sun);color:var(--ink)}
 #coins{min-height:26px}
 /* During a game: three columns, or one below the other where the window is upright. */
@@ -67,7 +67,7 @@ dt{opacity:.8}dd{margin:0;font-weight:800}
 #left,#right{display:flex;flex-direction:column;gap:14px;padding:10px 0}
 #mid,#hero,#foe{min-height:0}
 #hero,#foe{flex:1 1 0;max-height:300px}
-.card{border:0 solid;border-radius:8px;box-shadow:0 6px 0 var(--side),5px 11px 0 #1a0b2455;background:var(--paper);color:var(--ink);font-weight:800}
+.card{border:2px solid var(--ink);border-radius:0;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #ffc90a,0 5px 0 var(--side),0 7px 0 var(--ink),5px 12px 0 #1a0b2466;background:var(--paper);color:var(--ink);font-weight:800}
 #what{font-size:24px;font-weight:900;line-height:1.15}#what small{display:block;font-size:14px;font-weight:700;opacity:.8}body:not(.ingame) #stage{visibility:hidden}
 #goals{padding:10px 14px}#goals>small{display:block;color:var(--dim);font-size:14px}
 #aims{display:flex;flex-wrap:wrap;gap:4px 16px}
@@ -77,27 +77,27 @@ dt{opacity:.8}dd{margin:0;font-weight:800}
 #num{font-size:58px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}#num.low{color:#d2332c}#unit{font-size:20px}
 #score{margin-left:auto;font-size:19px;color:var(--dim);font-variant-numeric:tabular-nums}
 #count.only #score{margin:0;font-size:34px;color:var(--ink)}
-#skill{pointer-events:auto;position:relative;display:flex;align-items:center;gap:10px;min-height:72px;padding:8px 14px;text-align:left;overflow:hidden;background:#a98f93;--side:#6d5560;line-height:1.2}
-#skill i{position:absolute;left:0;top:0;bottom:0;width:calc(min(1,var(--full,0))*100%);background:#e9c684}
-#skill.ready{background:var(--sun);--side:#a8741a}#skill.ready i{background:var(--sun)}#skill.aims{background:#fff;--side:var(--red)}#skill.aims i{display:none}
+#skill{pointer-events:auto;position:relative;display:flex;align-items:center;gap:10px;min-height:72px;padding:8px 14px;text-align:left;overflow:hidden;background:#a98bc0;--side:#5c3a78;line-height:1.2}
+#skill i{position:absolute;left:0;top:0;bottom:0;width:calc(min(1,var(--full,0))*100%);background:#ffd95a}
+#skill.ready{background:var(--sun);--side:#d96a00}#skill.ready i{background:var(--sun)}#skill.aims{background:#fff;--side:var(--red)}#skill.aims i{display:none}
 #skill>*:not(i){position:relative}#skill div{flex:1}#skill b{display:block;font-size:22px}#skill small{display:block;font-size:13px;color:#4a3040}
 #skill kbd,#tip kbd{background:var(--ink);color:#fff}
 #btns{display:flex;gap:10px;justify-content:flex-end;pointer-events:auto}
 #btns button{min-width:48px;height:48px;padding:0 14px;color:var(--ink);font-size:17px}
 #pause{display:grid;place-items:center;width:48px;padding:0!important}#pause svg{width:24px;height:24px}
 #foebox{display:contents}
-#hp{height:18px;border:2px solid #1a0b24;border-radius:8px;background:#4c3a50;overflow:hidden;flex:none}#hp i{display:block;height:100%;width:calc(var(--hp,1)*100%);background:var(--red);transition:width .2s}
+#hp{height:18px;border:2px solid #1a0b24;border-radius:3px;background:#4c3a50;overflow:hidden;flex:none}#hp i{display:block;height:100%;width:calc(var(--hp,1)*100%);background:var(--red);transition:width .2s}
 #foetext{padding:8px 14px;line-height:1.3}#foetext b{display:block;font-size:19px}#foetext small{font-size:14px;color:var(--dim)}
 #others{flex:1 1 0;min-height:0;display:grid;gap:10px;grid-template-columns:1fr}
 #others.two{grid-template-columns:1fr 1fr}
 .rival{display:flex;flex-direction:column;min-height:0;gap:3px}
 .rival header{display:flex;justify-content:space-between;gap:6px;font-weight:800;font-size:15px;line-height:1.25;text-shadow:0 1px 2px #000a}.rival header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rival.top b{color:var(--sun)}
 .rival .slot{flex:1;min-height:0;max-height:340px}
-#tip{position:fixed;z-index:3;left:50%;translate:-50%;top:calc(8px + var(--t));padding:7px 16px;border-radius:12px;background:#1a0b24e0;font-weight:800;text-align:center;width:max-content;max-width:90vw;pointer-events:none}
+#tip{position:fixed;z-index:3;left:50%;translate:-50%;top:calc(8px + var(--t));padding:7px 16px;border-radius:3px;background:#1a0b24e0;font-weight:800;text-align:center;width:max-content;max-width:90vw;pointer-events:none}
 body:not(.playing) #tip,body:not(.playing) #btns{visibility:hidden}
 @media(max-width:1000px) and (min-height:501px) and (orientation:landscape){.ingame #hud{gap:14px;grid-template-columns:minmax(0,1fr) min(calc((100vh - 24px)*.875),calc(100vw - 440px)) minmax(0,1fr)}}
 @media(max-height:820px) and (min-height:501px){#title{gap:11px}#heroes button{height:48px}#heroes canvas{height:44px}#levels button{height:46px}.lead{font-size:15px}}
-@media(orientation:portrait),(max-height:500px){.card{box-shadow:0 4px 0 var(--side),3px 7px 0 #1a0b2455}}
+@media(orientation:portrait),(max-height:500px){.card{box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #ffc90a,0 3px 0 var(--side),0 5px 0 var(--ink)}}
 @media(orientation:portrait){
 .panel{gap:12px;padding:calc(12px + var(--t)) calc(12px + var(--r)) calc(12px + var(--b)) calc(12px + var(--l))}
 .pick button,.plain{padding:0 14px}#modes{display:grid;grid-template-columns:1fr 1fr;width:min(100%,420px)}#modes button{min-width:0;min-height:48px;font-size:18px}
@@ -145,7 +145,7 @@ body:not(.playing) #tip,body:not(.playing) #btns{visibility:hidden}
   </div>
   <div id="mid"></div>
   <div id="right">
-    <div id="btns"><button id="tipper" class="card" tabindex="-1" data-t="hint"></button><button id="pause" class="card" tabindex="-1"><svg viewBox="0 0 24 24" fill="#2b1a30"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button></div>
+    <div id="btns"><button id="tipper" class="card" tabindex="-1" data-t="hint"></button><button id="pause" class="card" tabindex="-1"><svg viewBox="0 0 24 24" fill="#25093c"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button></div>
     <div id="count" class="card"><span id="num"></span><span id="unit"></span><span id="score"></span></div>
     <div id="foebox"><div id="foe"></div><div id="hp"><i></i></div><div id="foetext" class="card"><b id="f-name"></b><small id="f-act"></small></div></div>
     <div id="others"></div>
