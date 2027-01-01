@@ -18,7 +18,7 @@ import { SKILL, STATS, T, nameOf, type Goal, type Now } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as wage from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
-import { LEVELS, online, type Opts, type Pick } from './online';
+import { LEVELS, online, type Opts, type Pick, sizeFor } from './online';
 import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -41,7 +41,7 @@ let me = 0;
 let endIn = 0;
 let last: Input = idle();
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => show('title') });
+const party = Party.here<Pick, Opts>({ game: online, sides: ({ size }, people) => sizeFor(size, people), begin: together, back: () => show('title') });
 let live: Live<Sim, Input> | null = null;
 const own = () => sim.s.players[me].team;
 

@@ -29,7 +29,7 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getEl
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
 let ME = 0;
 /** Everybody else at the table, where there are others: what they are called, and what has happened since the last picture. */
-const party = Party.here<number, Opts>({ game: online, sides: true, begin: together, back: () => restart() });
+const party = Party.here<number, Opts>({ game: online, sides: (o) => o.size, begin: together, back: () => restart() });
 let live: Live<import('./online').Round, Does> | null = null, news: Event[] = [];
 let names = new Map<number, string>();
 const us = (): Team => sim.s.people[ME].team, them = (): Team => (1 - us()) as Team;

@@ -10,7 +10,7 @@ import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
 import { Party, type Deal, type Live } from '../../../shared/online';
-import { online, type Opts } from './online';
+import { SIDE, online, type Opts } from './online';
 import TEAM from 'virtual:team';
 import { byteIcon, sign, signOf } from './art';
 import { CAST, CHANGE, CORES, HEROES, HZ, PERKS_AT, PLACES, PLUGINS, PLUGIN_IDS, PLUGS, PULL, WISH, need, TOP, ULT, type HeroId, type PluginId, type Team } from './data';
@@ -35,7 +35,7 @@ let endIn = 0;
 let beaten = 0;
 let ME = 0;
 /** Everybody else at the table, where there are others. */
-const party = Party.here<HeroId, Opts>({ game: online, sides: true, begin: together, back: pickAgain });
+const party = Party.here<HeroId, Opts>({ game: online, sides: () => SIDE, begin: together, back: pickAgain });
 let live: Live<Sim, Input> | null = null;
 /** What the other people are called, and what has happened since the last picture. */
 let names = new Map<number, string>(), news: Ev[] = [];

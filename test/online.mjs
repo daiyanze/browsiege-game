@@ -46,11 +46,12 @@ export function apart(a, b, near = 0.002, at = '') {
 const strange = (v, at = '') => { if (typeof v === 'number') return Number.isFinite(v) ? '' : at; if (v && typeof v === 'object') for (const k of Object.keys(v)) { const d = strange(v[k], `${at}.${k}`); if (d) return d; } return ''; };
 const RUBBISH = [null, undefined, 0, 'x', [], {}, { x: NaN, y: 1 }, { x: 1e9, y: -1e9 }, { x: '1', y: {} }, { do: 'x' }, { do: null }, { seat: 1 }, { card: -1, cards: [99] }, { __proto__: null }, [[[]]], true];
 
-async function live(id, g, { press = () => null, picks = [null], opts = {}, steps = 900, pair = (a, b, inputs) => { g.step(a, plain(inputs)); g.step(b, plain(inputs)); } }) {
+async function live(id, g, { sides = 0, press = () => null, picks = [null], opts = {}, steps = 900, pair = (a, b, inputs) => { g.step(a, plain(inputs)); g.step(b, plain(inputs)); } }) {
   const n = Math.min(3, g.seats[1]), begin = (seed = 5) => g.start(seed, Array.from({ length: n }, (_, i) => g.pick(picks[i % picks.length])), g.opts(opts)), hands = (seats) => Object.fromEntries(seats.map((s, i) => [s, g.check(press(chance, i))]));
   const a = begin(), b = begin();
   check(`${id}: begins the same everywhere`, JSON.stringify(g.save(a.sim)) === JSON.stringify(g.save(b.sim)) && JSON.stringify(a.seats) === JSON.stringify(b.seats));
   check(`${id}: everybody has a player of their own`, new Set(a.seats).size === n && a.seats.length === n, a.seats.join());
+  if (sides) { const { seats, sim } = g.start(5, [0, 0, 0].map((_, i) => g.pick(picks[i % picks.length])), g.opts(opts), [1, 1, 0]); check(`${id}: people are on the side that they have picked`, (typeof sides === 'function' ? sides(seats, sim) : seats.map((s) => +(s >= sides))).join() === '1,1,0' && new Set(seats).size === 3, seats.join()); }
   const bad = hands(a.seats);
   check(`${id}: takes what its own keys give`, Object.values(bad).every((x) => x !== null), JSON.stringify(bad).slice(0, 200));
 
@@ -213,7 +214,7 @@ async function served(id, g, { press = () => null, picks = [null], opts = {} }) 
   const card = (i, ready, round) => tables[i].say('party', { k: 'card', ready, round, pick: null, versus: false, last: round });
   seats.forEach((s, i) => { said(i, { t: 'me', name: s.name, in: id, sat: i + 1 }); card(i, true, 0); });
   await pause(20);
-  const ask = { round: 1, seed: 0, lead: 0, who: seats.map((s, i) => ({ id: i, name: s.name, color: '#fff', pick: g.pick(picks[i % picks.length]) })), opts: g.opts(opts) };
+  const ask = { round: 1, seed: 0, lead: 0, who: seats.map((s, i) => ({ id: i, name: s.name, team: i ? 1 : 0, color: '#fff', pick: g.pick(picks[i % picks.length]) })), opts: g.opts(opts) };
   tables[n - 1].say('party', { k: 'go', deal: ask }, SERVER);
   await pause(20);
   const early = deals.length;
@@ -222,7 +223,7 @@ async function served(id, g, { press = () => null, picks = [null], opts = {} }) 
   for (let i = 0; i < 200 && deals.filter(Boolean).length < n; i++) await pause(10);
   await pause(20);
   const mine = 'step' in g || 'turn' in g;
-  if (!check(`${id}: a server begins once, when the first one says so`, !early && deals.length === n && new Set(deals.map((d) => `${d.round} ${d.seed} ${d.lead}`)).size === 1 && deals[0].round === 1 && deals[0].lead === (mine ? SERVER : 0) && keeper.rounds === (mine ? 1 : 0), JSON.stringify(deals[0] ?? null).slice(0, 200))) return keeper.end();
+  if (!check(`${id}: a server begins once, when the first one says so`, !early && deals.length === n && new Set(deals.map((d) => `${d.round} ${d.seed} ${d.lead}`)).size === 1 && deals[0].round === 1 && deals[0].who.every((w) => w.team === (w.id ? 1 : 0)) && deals[0].lead === (mine ? SERVER : 0) && keeper.rounds === (mine ? 1 : 0), JSON.stringify(deals[0] ?? null).slice(0, 200))) return keeper.end();
   seats.forEach((_, i) => card(i, false, 1));
   const play = [...keeper.keeps.values()][0].rounds[0]?.play, leave = (i) => { there = there.filter((s) => s.id !== i); for (const f of on.seats) f(); for (const s of there) ears.get(s.id).changed(); };
   if ('step' in g) {

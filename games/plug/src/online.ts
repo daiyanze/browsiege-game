@@ -6,7 +6,7 @@ import { CAST, HEROES, HZ, PLUGIN_IDS, type HeroId, type Role } from './data';
 import { Sim, idle, type Input } from './sim';
 
 export interface Opts { level: number; versus: boolean }
-const SIDE = 5;
+export const SIDE = 5;
 const ROLES = [...new Set(CAST.map((h) => HEROES[h].role))] as Role[];
 const ORDER = new Set(['', ...PLUGIN_IDS.flatMap((id) => [`buy:${id}`, `sell:${id}`]), 'perk:0', 'perk:1', 'say:come', 'say:back', 'say:boss']);
 
@@ -30,8 +30,8 @@ export const online: LiveGame<Sim, Input, HeroId, Opts> = {
   seats: [1, 8],
   pick: (raw) => one(raw, CAST) ?? 'badger',
   opts: (raw) => ({ level: whole(raw?.level, 0, 2) ?? 1, versus: raw?.versus === true }),
-  start(seed, picks, { level, versus }) {
-    const people = sit(picks.length, SIDE, versus);
+  start(seed, picks, { level, versus }, teams) {
+    const people = sit(picks.length, SIDE, versus, teams);
     // With people on both sides neither has the better computer.
     const sim = new Sim({ seed, hero: picks[0], level: both(people, SIDE) ? 1 : level, picks: sides(seed, picks, people), people });
     return { sim, seats: people.map((i) => sim.s.players[i].id) };
