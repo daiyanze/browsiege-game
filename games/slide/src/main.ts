@@ -20,6 +20,7 @@ import { HALF, HZ, LEVELS, OWN, PART, PARTS, PLAYED, UPS, type GunId, type Hero,
 import { far, online } from './online';
 import { View } from './render';
 import { Sim, idle, type Input } from './sim';
+import { music } from './music';
 import { heard, sound } from './sound';
 import { T, cap, heroName, lang, name, readCaps } from './words';
 import { RULES } from './mods';
@@ -269,6 +270,7 @@ function step(): void {
 function turn(dt: number): void {
   const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
+  music.scene(shell.now === 'title' || shell.now === 'done' || !sim || endIn > 0 ? null : sim.s.boss ? 'boss' : 'road', shell.now === 'paused');
   if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || shell.now === 'paused' || !sim) return;
   if (shell.now === 'pick' && pickIn > 0) pickIn -= dt;
@@ -314,7 +316,7 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   device();
   addEventListener('resize', () => view.fit());
   // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { slide: { words: T, guide, party, settings, controls, sound, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  Object.assign(globalThis, { slide: { words: T, guide, party, settings, controls, sound, music, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'slide', samples, mod, party, loop, sound, keys: ['slide'], set: () => ({ slide: { hero, level } }) });

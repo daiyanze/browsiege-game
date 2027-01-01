@@ -97,7 +97,6 @@ h1{font-size:clamp(42px,10vmin,86px);line-height:1.05;font-weight:900;text-shado
 h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 .lead{font-size:18px;font-weight:600;text-wrap:balance}
 #show{--c:92px;display:flex}#show .card{rotate:-7deg}#show .card+.card{margin-left:-22px;rotate:8deg}
-#b-mute.off .on,#b-mute:not(.off) .off{display:none}
 #heroes{display:grid;grid-template-columns:repeat(12,1fr);gap:7px;width:min(880px,100%)}
 #heroes button{display:grid;justify-items:center;justify-content:center;border-radius:11px;background:var(--paper);padding:3px 0}
 #heroes img{width:44px;height:51px;image-rendering:pixelated}

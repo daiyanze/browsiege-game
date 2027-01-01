@@ -237,8 +237,8 @@ if (part('settings')) {
   const level = (page) => page.evaluate(() => +slide.sound.level.toFixed(2)), row = (page, act) => page.locator(`#settings [data-ask=${act}]:not([data-on])`);
   const { page, errors } = await open({ viewport: { width: 960, height: 600 } });
   await page.click('#start'); await clear(page); await page.keyboard.press('Escape'); await page.click('#sound');
-  for (let i = 0; i < 5; i++) await page.click('#settings [data-by="-1"]');
-  check('settings: half as loud', (await level(page)) === 0.25 && (await page.locator('#settings output').innerText()) === '50%', String(await level(page)));
+  for (let i = 0; i < 5; i++) await page.click('#settings [data-set=sound][data-by="-1"]');
+  check('settings: half as loud', (await level(page)) === 0.25 && (await page.locator('#settings output[data-set=sound]').innerText()) === '50%', String(await level(page)));
   await row(page, 'left').click(); await page.keyboard.press('KeyJ');
   await page.screenshot({ path: 'dist/out/slide-settings.png' });
   await page.keyboard.press('Escape'); check('Escape closes only them', (await phase(page)).startsWith('paused') && await page.isHidden('#settings'));

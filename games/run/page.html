@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 [data-guide]{--guide-back:var(--deep);--guide-on:#ffd23d}
-:root{--ink:#141b4d;--deep:#1d5a63;--hot:#d92f5c;--paper:#fff6ea;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--safe:env(safe-area-inset-right,0px)}
+:root{--set-back:#123f47;--ink:#141b4d;--deep:#1d5a63;--hot:#d92f5c;--paper:#fff6ea;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--safe:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#2c7a80;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -80,6 +80,7 @@ body:not(.playing) #help{display:none}
 #title[data-tight]{gap:10px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#title[data-tight] h1{font-size:36px;padding-inline:70px}#title[data-tight] .lead{font-size:14px}
 @media(orientation:portrait){#title[data-tight]{gap:8px}#title[data-tight] #heroes img{width:44px;height:52px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -102,7 +103,7 @@ body:not(.playing) #help{display:none}
   <p class="keys pc" id="more"></p>
   <p class="keys gp" id="more-buttons"></p>
   <p class="keys ph" id="thumbs"></p>
-  <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><button id="sound" class="plain"></button></div>
+  <div class="row"><button id="on" class="big" data-first data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button></div>
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2>

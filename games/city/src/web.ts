@@ -7,8 +7,10 @@
 //   * arcade.ts puts it into a sandboxed frame, with a FrameConfig and maybe with a mod.
 import '../../../shared/content/saving';
 import { Game, OwnPage } from './game';
-import { loadProfile, saveTideHere } from './store';
+import { keysHere, loadProfile, saveKeysHere, saveTideHere } from './store';
 import { activeArt } from './pack';
+import { readKeys } from './keys';
+import { lobby } from '../../../shared/content/settings';
 import { pickLang } from '../i18n/lang';
 import { lang, setLang } from '../i18n/game';
 import { rallyHere } from './rally';
@@ -99,6 +101,12 @@ async function start(): Promise<void> {
   }
   const [profile, art] = await Promise.all([loadProfile(), activeArt(), setLang(f?.lang || pickLang(document.documentElement.lang.slice(0, 2)))]);
   const game: Game = new Game(profile, art, () => (g.__browsiege = null), f ? framed(f, mod) : levelPage());
+  if (f) game.binds.start(readKeys(f.keys), (keys) => tell({ browsiege: 'keys', keys }));
+  else {
+    // The lobby need not put other keys in the place of W A S D here.
+    window.ownKeys = true;
+    game.binds.start(keysHere(), saveKeysHere, lobby().keys);
+  }
   // Mods get the game through their own small door only.
   if (!f || f.debug) g.__browsiege = game;
   game.begin();

@@ -640,7 +640,7 @@ async function keys() {
     await p.keyboard.press('Escape');
     const t = await p.evaluate(() => hoops.sim.s.tick);
     await p.waitForTimeout(150);
-    check('Escape stops the game', await p.evaluate(() => hoops.mode === 'pause') && t === await p.evaluate(() => hoops.sim.s.tick));
+    check('Escape stops the game', await p.evaluate(() => hoops.mode === 'paused') && t === await p.evaluate(() => hoops.sim.s.tick));
     await p.click('#pause .keyset');
     await p.click('#on');
     await ready(p);
@@ -719,7 +719,7 @@ async function touch() {
     await p.waitForTimeout(900); await send('touchStart', { ...shoot, id: 4 }); await p.waitForTimeout(900); await send('touchEnd');
     check('practice by touch: three things to do next, named like the buttons', await p.locator('#goals div').count() === 3 && !await p.locator('#goals [data-goal=jump]').count() && (await p.textContent('#goals')).includes('投'), await p.textContent('#goals'));
     await p.tap('#hold');
-    check('the pause button stops the game', await p.evaluate(() => hoops.mode === 'pause'));
+    check('the pause button stops the game', await p.evaluate(() => hoops.mode === 'paused'));
   });
 }
 

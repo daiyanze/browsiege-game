@@ -4,8 +4,9 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:football';
 import '../../../shared/content/saving';
-import { Loop, Menu, Thumbs, clamp, keep, kept } from '../../../shared/engine';
+import { Loop, Thumbs, clamp, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { FORMATIONS, HZ } from './data';
@@ -26,7 +27,6 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const LEVELS = [[0.6, 0.35], [0.55, 0.7], [0.5, 1]] as const;
 const HALVES = [2, 3, 5];
 const stage = new Stage($<HTMLCanvasElement>('stage'));
-let mode: 'load' | 'title' | 'play' | 'pause' | 'turn' | 'done' = 'load';
 let formation = '4-3-3';
 let level = 1;
 const pay = new Pay();
@@ -56,33 +56,40 @@ const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => { wake(); if (repl
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 /** The cross sets how blue plays: held back, as usual, forward. */
 const MINDS = ['left', 'up', 'right'] as const;
-const io = inputs<Action, 'swap' | Button>({
+const io = inputs<Action, 'swap' | Button, 'load' | 'turn'>({
   id: 'football', lines: () => lines.map(([acts, what, says]) => [acts, what, acts in T.buttons && says?.touch !== null ? { ...says, touch: [...new Set(T.buttons[acts as Button])].join(' / ') } : says]),
   keys: { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyS: 'pass', KeyW: 'through', KeyA: 'lob', KeyD: 'shoot', KeyQ: 'swap' },
   pad: { south: 'pass', north: 'through', west: 'lob', east: 'shoot', l1: 'swap', l2: 'swap', r1: 'sprint', r2: 'sprint' },
-  on: () => mode === 'play',
   used: () => { if (touch) setTouch(false); if (replay) skip = true; },
-  change: (lost) => {
+  change: () => {
     if (pad.active) { wake(); if (touch) setTouch(false); }
     document.body.classList.toggle('gamepad', pad.active);
     minds();
-    if (lost && mode === 'play') pause();
   },
-  pause: (byPad) => { if (mode === 'play') pause(); else if (mode === 'pause' || (byPad && mode === 'turn')) go(); else if (byPad && mode !== 'load' && !party?.sheet) start(); },
-  mute: () => { sound.muted = !sound.muted; },
-  when: () => !party?.sheet && mode !== 'load',
-  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') go(); }; },
+  when: (): boolean => shell.now !== 'load',
+  settings: gameSettings('football', [sound, crowd], () => { sound.wake(); sound.play('pick'); }), party,
+  around: {
+    screens: { load: $('load'), title: $('title'), paused: $('pause'), turn: $('turn'), done: $('done') },
+    alone: () => !live,
+    change(now, was) {
+      if (now === 'title' && was !== 'title') greet();
+      if (now === 'play' && askTurn()) return shell.show('turn');
+      document.body.classList.toggle('playing', now === 'play');
+      thumbs.clear();
+      if (now === 'play') loop.rest(); else crowd.hush();
+    },
+    back: () => { if (shell.now === 'turn') shell.show('play'); },
+    begin: () => { if (shell.now === 'turn') shell.show('play'); else if (shell.now !== 'load') start(); },
+  },
 });
-const { controls, keys, pad, guide } = io;
+const { keys, pad, guide, shell } = io;
 function minds(): void { $('minds-how').textContent = pad.active ? T.mind.map((w, i) => `${pad.cap(MINDS[i])} ${w}`).join('　') : T.tactic; }
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' || mode === 'load' ? null : $(mode)), () => { if (guide.close() || party?.back()) return; if (mode === 'pause' || mode === 'turn') go(); else if (mode === 'done') title(); });
-/** What the buttons of a gamepad mean outside of the match. */
+/** What the buttons of a gamepad mean in the match, beside the ones that play. */
 function command(dt: number): void {
-  controls.read();
-  if (mode === 'load') return;
-  if (replay && mode === 'play' && (['south', 'east', 'west', 'north'] as const).some((b) => pad.pressed(b))) { skip = true; pad.clear(); }
-  if (mode === 'play') MINDS.forEach((b, i) => { if (pad.pressed(b)) setMind(i); });
-  else menu.read(dt);
+  io.look(dt);
+  if (shell.now !== 'play' || io.front) return;
+  if (replay && (['south', 'east', 'west', 'north'] as const).some((b) => pad.pressed(b))) { skip = true; pad.clear(); }
+  MINDS.forEach((b, i) => { if (pad.pressed(b)) setMind(i); });
 }
 /** A line that is written for keys, for what the player holds. */
 const held = ([keyed, thumbed]: [string, string]): string => (touch ? thumbed : io.named(pad.active ? forPad(keyed) : keyed));
@@ -97,8 +104,8 @@ let upright = false;
 const askTurn = () => touch && !upright && innerWidth < innerHeight && innerWidth < 620;
 addEventListener('resize', () => {
   setTouch(touch);
-  if (mode === 'turn' && innerWidth > innerHeight) go();
-  else if (mode === 'play' && askTurn()) show('turn');
+  if (shell.now === 'turn' && innerWidth > innerHeight) shell.show('play');
+  else if (shell.now === 'play' && askTurn()) shell.show('turn');
 });
 // Inside a frame an iPhone only passes touches on when something in the body listens for them.
 document.body.addEventListener('touchstart', () => {}, { passive: true });
@@ -106,9 +113,8 @@ addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture:
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-  if (n >= 0 && mode === 'play') setMind(n);
+  if (n >= 0 && shell.now === 'play') setMind(n);
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
 let tactic = -1;
 function read(): Input { const i = { ...hands(), mind: tactic }; tactic = -1; return i; }
 function hands(): Omit<Input, 'mind'> {
@@ -169,7 +175,7 @@ function fresh(): void {
 /** A match with friends begins on every device at once. */
 function together(deal: Deal<string, Opts>): void {
   news = [];
-  live = party!.playLive(online, () => { const i = mode === 'play' ? read() : idle(); if (i.pass || i.through || i.lob || i.shoot) acted = true; return i; }, (events) => news.push(...events));
+  live = party!.playLive(online, () => { const i = shell.now === 'play' ? read() : idle(); if (i.pass || i.through || i.lob || i.shoot) acted = true; return i; }, (events) => news.push(...events));
   ({ sim, mine } = live);
   us = hand()!.team;
   names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
@@ -272,24 +278,24 @@ const small = $<HTMLCanvasElement>('map');
 let mapIn = 0;
 const loop = new Loop((dt) => {
   command(dt);
-  if (mode === 'load') return;
-  const human = mode !== 'title';
+  if (shell.now === 'load') return;
+  const human = shell.now !== 'title';
   if (replay) {
     // At half speed, and the match waits.
-    if (mode === 'play') replay.at += dt * HZ * 0.5;
+    if (shell.now === 'play') replay.at += dt * HZ * 0.5;
     const i = Math.floor(replay.at);
     if (skip || i + 1 >= replay.shots.length) { replay = null; $('replay').hidden = true; document.body.classList.remove('again'); stage.cut(); before = now; loop.reset(); keys.flush(); pad.flush(); thumbs.take(); }
-    else { if (loop.due(mode === 'play')) stage.draw(replay.shots[i], replay.shots[i + 1], replay.at - i, mode === 'play' ? dt : 0, NO_HUD, true); if (mode === 'play') board(dt); return; }
+    else { if (loop.due(shell.now === 'play')) stage.draw(replay.shots[i], replay.shots[i + 1], replay.at - i, shell.now === 'play' ? dt : 0, NO_HUD, true); if (shell.now === 'play') board(dt); return; }
   }
   // With friends the match goes on while one looks at the pause page.
-  const on = mode === 'play' || (!!live && !party!.alone && mode !== 'done');
+  const on = shell.now === 'play' || (!!live && !party!.alone && shell.now !== 'done');
   let between = loop.between;
   if (live) {
     if (on) loop.steps(dt, () => { live!.step(); if (live!.leads) { sim.events = news.splice(0); happened(true); } });
     between = live.see(loop.between);
     // Elsewhere the match is seen as it is at this very moment, not step by step.
     if (on && !live.leads) { sim.events = news.splice(0); happened(true, 1 / Math.max(dt, 0.004)); }
-  } else if (on || mode === 'title') loop.steps(dt, () => { if (!replay) step(human); });
+  } else if (on || shell.now === 'title') loop.steps(dt, () => { if (!replay) step(human); });
   if (human && on) {
     board(dt);
     if (sim.s.phase === 'goal' && sim.s.hold > 150 && scoredAt >= 0 && !live) {
@@ -303,28 +309,19 @@ const loop = new Loop((dt) => {
       $('note').hidden = true;
     }
     if (sim.s.phase === 'over' && (endIn += dt) > 2) finish();
-  } else if (mode === 'title' && sim.s.phase === 'over') begin(false);
-  if (!loop.due(on || mode === 'title')) return;
+  } else if (shell.now === 'title' && sim.s.phase === 'over') begin(false);
+  if (!loop.due(on || shell.now === 'title')) return;
   const s = sim.s;
   const own = hand();
   const set = s.set?.ready && s.set.team === us && human ? { id: s.set.taker } : null;
   const target = human && s.to >= 0 && s.players[s.to].team === us && s.ball.held < 0 && s.aimed === 'pass' && s.to !== own?.me ? s.to : -1;
-  stage.draw(before, now, between, on || mode === 'title' ? dt : 0, human ? { me: own?.me ?? -1, charge: own?.charging ? clamp((own.charge - 4) / 42, 0, 1) : 0, aim: set, target, mates: mates() } : NO_HUD);
+  stage.draw(before, now, between, on || shell.now === 'title' ? dt : 0, human ? { me: own?.me ?? -1, charge: own?.charging ? clamp((own.charge - 4) / 42, 0, 1) : 0, aim: set, target, mates: mates() } : NO_HUD);
   if (human && (mapIn -= dt) <= 0) { mapIn = 0.05; map(small, now, own?.me ?? -1, mates().map((x) => x.id)); }
-  if (mode === 'play') { crowd.set(heat, dt, cheer); cheer = 0; }
+  if (shell.now === 'play') { crowd.set(heat, dt, cheer); cheer = 0; }
 });
 const NO_HUD: Hud = { me: -1, charge: 0, aim: null, target: -1 };
 
 // ---- screens -----------------------------------------------------------------------------------------------
-function show(next: typeof mode): void {
-  mode = next;
-  for (const id of ['load', 'title', 'pause', 'turn', 'done'] as const) $(id).hidden = id !== next;
-  document.body.classList.toggle('playing', next === 'play');
-  keys.clear();
-  pad.clear();
-  thumbs.clear();
-  if (next !== 'play') crowd.hush();
-}
 /** For the film on the website: the computer plays `n` steps for both, and one picture is drawn. With `again` it is one of a replay. */
 function film(n: number, dt: number, again: Shot[] | null, at = 0): void {
   const s = sim.s;
@@ -340,9 +337,9 @@ function film(n: number, dt: number, again: Shot[] | null, at = 0): void {
   map(small, now, filmed);
 }
 let filmed = 9;
-function go(): void { if (askTurn()) { show('turn'); return; } show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
-function pause(): void { show('pause'); $('on').focus(); }
-function title(): void { begin(false); $('note').hidden = $('replay').hidden = true; document.body.classList.remove('again'); show('title'); }
+function title(): void { if (shell.now === 'title') greet(); else shell.show('title'); }
+/** Behind the title the computer plays both sides. */
+function greet(): void { begin(false); $('note').hidden = $('replay').hidden = true; document.body.classList.remove('again'); }
 function start(): void {
   wake();
   keep('football', { formation, level, half });
@@ -353,7 +350,7 @@ function start(): void {
 function kickoff(): void {
   first = 12;
   written.clear();
-  go();
+  shell.show('play');
   // The kick-off was set up before anybody listened.
   say(T.set.kickoff, 2, us ? `${T.team[1]} · ${T.left}` : T.right, us ? 'red' : '');
 }
@@ -384,8 +381,7 @@ function finish(): void {
   const t = document.createElement('table');
   T.stats.forEach((w, i) => { const r = t.insertRow(); for (const v of [a[i], w, b[i]]) r.insertCell().textContent = v; });
   $('table').replaceChildren(t);
-  show('done');
-  $('again').focus();
+  shell.show('done');
 }
 
 /** Puts the words of this language into the page. */
@@ -419,21 +415,22 @@ choice('halves', HALVES.map((h) => T.minutes(h)), HALVES.indexOf(half), (n) => {
 choice('minds', T.mind, 1, (n) => setMind(n));
 $('start').addEventListener('click', start);
 $('again').addEventListener('click', start);
-$('on').addEventListener('click', go);
-$('upright').addEventListener('click', () => { wake(); upright = true; go(); });
-$('hold').addEventListener('click', pause);
+$('on').addEventListener('click', () => shell.resume());
+$('upright').addEventListener('click', () => { wake(); upright = true; shell.show('play'); });
+$('hold').addEventListener('click', () => shell.pause());
 $('leave').addEventListener('click', title);
 $('other').addEventListener('click', title);
+shell.show('load');
 setTouch(touch);
 void dress(PICTURES, stage.phone ? 2 : 3).then(() => {
   for (let i = 0; i < 11; i++) $('squad').append(portrait(i));
   title();
   $('start').focus({ preventScroll: true });
   ruled(mod, Sim, RULES);
-  mods({ id: 'football', samples, mod, party, loop, sound, keys: ['football', 'football-keys'], set: () => ({ football: { formation, level, half } }), put: beside('#start', 'max-width:420px') });
+  mods({ id: 'football', samples, mod, party, loop, sound: io.settings, keys: ['football', 'football-keys', 'football-settings'], set: () => ({ football: { formation, level, half } }), put: beside('#start', 'max-width:420px') });
   guideButtons(io, '#on');
   fitted('title');
   loop.start();
   // For the tests.
-  Object.assign(window, { football: { guide, get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return mine; }, party, get replay() { return replay; }, get reel() { return reel; }, cut: () => stage.cut(), step: (n: number) => { for (let i = 0; i < n; i++) step(true); }, loop, film }  });
+  Object.assign(window, { football: { guide, get sim() { return sim; }, get mode() { return shell.now; }, get live() { return live; }, get mine() { return mine; }, party, get replay() { return replay; }, get reel() { return reel; }, cut: () => stage.cut(), step: (n: number) => { for (let i = 0; i < n; i++) step(true); }, loop, film }  });
 });
