@@ -4,7 +4,9 @@ import { mod } from './mod';
 import { mods } from '../../../shared/mods';
 import samples from 'mods:patience';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress } from '../../../shared/engine';
+import { Loop, Menu, Nudges, ahead, keep, kept, onPress } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, pip } from '../../../shared/content/cards';
 import FACES from 'virtual:faces';
@@ -499,7 +501,7 @@ function say(text = '', acts: [string, () => void, boolean?][] = [], secs = 3.5)
   hush = secs;
   if (!text) { $('say').replaceChildren(); return; }
   const d = document.createElement('div');
-  d.append(text, ...acts.map(([t, go, main]) => { const b = document.createElement('button'); b.textContent = pad.active && main ? `${pad.cap('north')}　${t}` : t; b.className = main ? 'go' : ''; b.onclick = () => { b.blur(); go(); }; return b; }));
+  d.append(text, ...acts.map(([t, go, main]) => { const b = document.createElement('button'); b.textContent = pad.active && main ? `${io.button('north')}　${t}` : t; b.className = main ? 'go' : ''; b.onclick = () => { b.blur(); go(); }; return b; }));
   $('say').replaceChildren(d);
 }
 
@@ -633,46 +635,58 @@ function lift(): void {
 /** The first button of what is being said. */
 const answer = () => $('say').querySelector<HTMLButtonElement>('button');
 onPress((e) => {
-  if (page !== 'game') { if (e.code === 'Escape') leave(); return; }
+  if (page !== 'game' || guide.front) return;
   const f = document.activeElement as HTMLElement | null;
   if ((e.code === 'Enter' || e.code === 'Space') && f?.matches('button:focus-visible')) return;
-  const all: Record<string, () => void> = {
-    Enter: press, NumpadEnter: press, Space: lift, KeyZ: undo, Backspace: undo, KeyH: hint,
-    Escape: () => (carry ? drop() : open('paused')),
-  };
+  const all: Record<string, () => void> = { Enter: press, NumpadEnter: press, Space: lift };
   if (all[e.code]) { e.preventDefault(); sound.wake(); all[e.code](); }
 });
 // Held arrows repeat, as in any list.
 addEventListener('keydown', (e) => {
   const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.code];
-  if (!way || page !== 'game' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!way || page !== 'game' || guide.front || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   steer(...way);
 });
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  if (pad.active) keyed = true;
-  caps();
-  marks();
-  if (lost && page === 'game') open('paused');
+const io = inputs({
+  id: 'patience', lines: () => lines(T), on: () => page === 'game',
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    if (pad.active) keyed = true;
+    caps();
+    marks();
+    if (lost && page === 'game') open('paused');
+  },
+  // Escape first puts down what is carried, and goes back everywhere else.
+  pause: (byPad, e) => {
+    if (byPad && party?.sheet) return;
+    if (page === 'game') { if (e?.code === 'Escape' && carry) drop(); else open('paused'); } else if (page === 'paused' || e?.code === 'Escape') leave();
+  },
+  runs: {
+    undo: { keys: ['KeyZ', 'Backspace'], run: () => { if (page === 'game') { sound.wake(); undo(); } } },
+    hint: { keys: ['KeyH'], pad: ['north'], run: (byPad) => { if (page !== 'game') return; sound.wake(); const b = byPad ? answer() : null; if (b) b.click(); else hint(); } },
+    lift: { pad: ['west'], run: () => { if (page === 'game') lift(); } },
+    mute: { keys: ['KeyM'], run: () => $('m-sound').click() },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (page !== 'game') return; open('paused'); return () => { if (page === 'paused') leave(); }; },
 });
-const menu = new Menu(pad, () => party?.sheet ?? (page === 'game' ? null : $(page)), () => leave());
+const { pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (page === 'game' ? null : $(page)), () => { if (!guide.close()) leave(); });
 const nudges = new Nudges(pad);
 function caps(): void {
-  $('keys').textContent = pad.active ? pad.fill(T.padKeys) : T.keys;
-  $('b-undo').querySelector('kbd')!.textContent = pad.active ? pad.cap('no') : 'Z';
-  $('b-hint').querySelector('kbd')!.textContent = pad.active ? pad.cap('north') : 'H';
+  $('keys').textContent = pad.active ? io.named(T.padKeys) : io.hinted(T.keys);
+  $('b-undo').querySelector('kbd')!.textContent = pad.active ? pad.cap('no') : io.key('Z');
+  $('b-hint').querySelector('kbd')!.textContent = pad.active ? io.button('north') : io.key('H');
 }
 function command(dt: number): void {
-  pad.read();
+  io.controls.read();
   if (!pad.active) return;
-  if (pad.pressed('menu') && (page === 'game' || page === 'paused')) return page === 'game' ? open('paused') : leave();
-  if (page !== 'game') return menu.read(dt);
+  if (page !== 'game' || guide.front) return menu.read(dt);
+  if (pad.pressed('menu')) return;
   if (pad.pressed(pad.yes)) press();
-  if (pad.pressed('west')) lift();
   if (pad.pressed(pad.no)) undo();
-  if (pad.pressed('north')) { const b = answer(); if (b) b.click(); else hint(); }
   const way = nudges.read(dt);
   if (way) steer(...way);
 }
@@ -826,7 +840,8 @@ const loop = new Loop((dt) => {
   if (hush > 0 && (hush -= dt) <= 0) say();
   think();
 });
-mods({ id: 'patience', samples, mod, party, loop, sound, keys: ['patience'], set: () => ({ patience: { lang, auto, warn } }), title: '#list' });
+mods({ id: 'patience', samples, mod, party, loop, sound, keys: ['patience', 'patience-keys'], set: () => ({ patience: { lang, auto, warn } }), title: '#list' });
+guideButtons(io, '#m-back', '#list');
 loop.start();
 // For the tests.
 Object.assign(window, { patience: { begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });

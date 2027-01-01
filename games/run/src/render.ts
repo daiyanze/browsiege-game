@@ -5,7 +5,7 @@ import { INK, POPUPS, key, loadArt, put, putAt, ruler, sizeArt, strip } from './
 import { BOSS, CAR, HOLD, HZ, LEVELS, TIMER, type GunId, type HeroId } from './data';
 import { LEVEL, type Piece } from './level';
 import type { Ev, Foe, Sim, Thing, Player } from './sim';
-import { T, caps } from './words';
+import { T } from './words';
 
 /** In the order the build puts them in. */
 const POSES = ['stand', 'run-0', 'run-1', 'run-2', 'run-3', 'crouch', 'air', 'throw', 'down', 'hit'];
@@ -45,7 +45,7 @@ export class Stage {
   names = new Map<number, string>();
   wide = 0;
   /** Puts the names of keys or buttons into a line. */
-  keyed = (line: string): string => caps(line);
+  keyed = (line: string): string => line;
   /** Canvas pixels for one of the world's, and for one of CSS. */
   private k = 1;
   private d = 1;

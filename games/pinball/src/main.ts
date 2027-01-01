@@ -4,6 +4,8 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pinball';
 import '../../../shared/content/saving';
 import { Loop, Shell, keep, kept } from '../../../shared/engine';
+import { guideButtons, shellGuide } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { image } from '../../../shared/content/image';
 import { Pay } from '../../../shared/content/pay';
@@ -43,12 +45,12 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   plunge: { keys: ['Space', 'ArrowDown', 'KeyS'], pad: ['south', 'down'] },
   push: { keys: ['ArrowUp', 'KeyW'], pad: ['west', 'up'] },
   pushL: { keys: ['KeyQ'] }, pushR: { keys: ['KeyE'] },
-  eye: { keys: ['KeyV'], pad: ['north'], run: () => whole() },
+  eye: { keys: ['KeyV'], pad: ['north'], run: () => { if (shell.playing || controls.device !== 'pad') whole(); } },
   mute: { keys: ['KeyM'], pad: ['view'], run: () => { settings.muted = !settings.muted; } },
 }, {
   save: 'pinball-keys',
-  front: () => settings.front ?? party?.sheet ?? null,
-  back: () => { if (settings.front) settings.close(); else party?.back(); },
+  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
+  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else party?.back(); },
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now !== 'title');
@@ -58,6 +60,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
+const help = shellGuide(shell, () => lines(T), () => !settings.front && !party?.sheet), { guide } = help;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -217,7 +220,7 @@ function step(): void {
   if (race && (tellIn -= 1 / HZ) <= 0 && sim.s.score !== told) { tellIn = 0.4; race.tell((told = sim.s.score), false, { more: sim.s.tasks }); rivals(); }
 }
 function turn(dt: number): void {
-  const waits = (shell.now === 'title' || shell.now === 'done') && !settings.front && !party?.sheet;
+  const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
   if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || !sim) return;
@@ -260,6 +263,7 @@ void image(team).then((sheet) => {
   shell.show('title');
   cards();
   ruled(mod, Sim, RULES);
-  mods({ id: 'pinball', samples, mod, party, loop, sound, keys: ['pinball'], set: () => ({ pinball: { table: id, level } }) });
+  mods({ id: 'pinball', samples, mod, party, loop, sound, keys: ['pinball', 'pinball-keys'], set: () => ({ pinball: { table: id, level } }) });
+  guideButtons(help, '#on');
   loop.start();
 });

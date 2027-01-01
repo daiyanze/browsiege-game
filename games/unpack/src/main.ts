@@ -5,10 +5,12 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:unpack';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:team';
-import { Fit, Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
+import { Fit, Loop, Menu, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { CAST } from '../../../shared/content/cast';
 import { Drops, Pay } from '../../../shared/content/pay';
-import { S, SHELF, T, forPad, forTouch, heroName, plain } from './words';
+import { S, SHELF, T, forPad, forTouch, heroName } from './words';
 import { Bots } from './bots';
 import { BODY, Buy, GUNS, GunId, HZ, LENGTHS, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
 import { COVER, H, HOME, MAPS, MapId, SITES, W, cast, clear, isWall, loadMap, siteAt } from './map';
@@ -53,10 +55,6 @@ let shopOpen = false;
 /** The shelf that is open in the shop. */
 let shelf: number | null = null;
 let night = false;
-const keys = new Keys({
-  KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyE: 'use', KeyR: 'reload', KeyC: 'duck', ShiftLeft: 'walk', ShiftRight: 'walk', KeyF: 'fast', Space: 'other', Tab: 'score',
-}, () => state === 'play');
 let once: Partial<Input> = {};
 
 /** What the buttons under the right thumb do. */
@@ -85,11 +83,34 @@ function letGo(): void {
   mouse.down = mouse.right = ducks = zooms = shoots = false;
   throwing = null;
 }
-const pad = new Pad<'fire' | 'zoom' | 'use' | 'reload' | 'duck' | 'score'>({ view: 'score', r2: 'fire', l2: 'zoom', north: 'use', west: 'reload', east: 'duck' }, () => state === 'play' && !inShop(), (lost) => {
-  if (pad.active) { sound.wake(); mouse.down = mouse.right = false; setTouch(false); }
-  hints();
-  if (lost) pause();
+/** The gamepad has just opened the shop: what did it must not choose something in there too. */
+let opened = false;
+const alive = (byPad: boolean): boolean => state === 'play' && !(byPad && inShop());
+const io = inputs({
+  id: 'unpack', lines: () => lines,
+  keys: { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyE: 'use', KeyR: 'reload', KeyC: 'duck', ShiftLeft: 'walk', ShiftRight: 'walk', KeyF: 'fast', Tab: 'score' },
+  pad: { view: 'score', r2: 'fire', l2: 'zoom', north: 'use', west: 'reload', east: 'duck' },
+  on: () => state === 'play', padOn: () => !inShop(),
+  change: (lost) => {
+    if (pad.active) { sound.wake(); mouse.down = mouse.right = false; setTouch(false); }
+    hints();
+    if (lost) pause();
+  },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (state === 'play') pause(); else if (state === 'paused') resume(); else if (byPad) begin(view.look); },
+  runs: {
+    jump: { keys: ['Space'], pad: ['south'], run: (byPad) => { if (!alive(byPad)) return; if (me().hp > 0) once.jump = true; else if (byPad) nextWatched(); } },
+    buy: { keys: ['KeyB'], pad: ['up'], run: (byPad) => { if (!alive(byPad)) return; shopOpen = byPad || !shopOpen; shelf = null; if (byPad) { pad.clear(); opened = inShop(); } } },
+    drop: { keys: ['KeyG'], pad: ['down'], run: (byPad) => { if (alive(byPad)) once.drop = true; } },
+    night: { keys: ['KeyN'], pad: ['left'], run: (byPad) => { if (alive(byPad) && me().night) night = !night; } },
+    look: { keys: ['KeyV'], pad: ['right'], run: (byPad) => { if (alive(byPad)) setLook(view.look === 'eyes' ? 'above' : 'eyes'); } },
+    before: { pad: ['l1'], run: (byPad) => { if (alive(byPad)) nextGun(-1); } },
+    after: { pad: ['r1'], run: (byPad) => { if (alive(byPad)) nextGun(1); } },
+  },
+  mute: () => { sound.mute(!sound.muted); switches(); },
+  when: () => !party?.sheet,
+  stop: () => { if (state !== 'play') return; pause(); return () => { if (state === 'paused') resume(); }; },
 });
+const { controls, keys, pad, guide } = io;
 /** Where the right stick points when seen from above, and how far. It stays there when the stick is let go. */
 let points = { x: 0, z: -1, far: 6 };
 let aim: [number, number] | null = null;
@@ -238,7 +259,7 @@ function resume(): void {
 /** A team, the best first. */
 const ranked = (team: 0 | 1): Person[] => sim.s.people.filter((p) => p.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id);
 /** Back to the first screen. */
-function restart(): void { away(); ME = 0; names.clear(); state = 'start'; body.classList.remove('on', 'playing'); $('paused').hidden = $('done').hidden = true; $('start').hidden = false; }
+function restart(): void { guide.close(); away(); ME = 0; names.clear(); state = 'start'; body.classList.remove('on', 'playing'); $('paused').hidden = $('done').hidden = true; $('start').hidden = false; }
 let boardKey = '';
 /** Everybody and what they have done so far, for as long as the key is held. */
 function board(): void {
@@ -258,6 +279,7 @@ function board(): void {
   e.innerHTML = `<p>${S.maps[sim.map][0]} · ${S.round(s.round)}</p>${team(us())}${team((1 - us()) as 0 | 1)}`;
 }
 function finish(): void {
+  guide.close();
   const own = us(), other = (1 - own) as 0 | 1;
   const [a, b] = [sim.s.score[own], sim.s.score[other]], done = $('done');
   scored({ g: 'unpack', r: a > b ? 'won' : 'lost', u: 'score', n: [a, b] });
@@ -281,9 +303,9 @@ function finish(): void {
 
 // ---- the gamepad -----------------------------------------------------------------------------------
 /** A line that is written for keys, for what the player holds. */
-const held = (line: string, right?: string): string => (pad.active ? pad.fill(forPad(line)) : touch ? forTouch(line, right) : plain(line));
-const menu = new Menu(pad, () => party?.sheet ?? (state !== 'play' ? $(state) : inShop() ? $('shop') : null), () => {
-  if (party?.back() || fit?.close()) return;
+const held = (line: string, right?: string): string => (touch && !pad.active ? forTouch(line, right) : io.named(pad.active ? forPad(line) : line));
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (state !== 'play' ? $(state) : inShop() ? $('shop') : null), () => {
+  if (guide.close() || party?.back() || fit?.close()) return;
   if (state === 'paused') resume();
   else if (state === 'done') $('quit').click();
   else if (state === 'play') { if (shelf === null) shopOpen = false; else shelf = null; pad.clear(); }
@@ -296,21 +318,10 @@ function nextGun(step: number): void {
 }
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
-  pad.read();
-  if (pad.pressed('menu') && !party?.sheet) { if (state === 'play') pause(); else if (state === 'paused') resume(); else begin(view.look); return; }
-  if (state === 'play' && pad.active) {
-    if (pad.pressed('up')) { const was = inShop(); if (!was) { shopOpen = true; shelf = null; pad.clear(); if (inShop()) return; } }
-    if (!inShop()) {
-      if (me().hp <= 0) { if (pad.pressed('south') || pad.pressed('r2')) nextWatched(); }
-      else if (pad.pressed('south')) once.jump = true;
-      if (pad.pressed('r1')) nextGun(1);
-      if (pad.pressed('l1')) nextGun(-1);
-      if (pad.pressed('down')) once.drop = true;
-      if (pad.pressed('left') && me().night) night = !night;
-      if (pad.pressed('right')) setLook(view.look === 'eyes' ? 'above' : 'eyes');
-      turn(dt);
-    }
-  }
+  opened = false;
+  controls.read();
+  if (state === 'play' && pad.active && !inShop()) { if (me().hp <= 0 && pad.pressed('r2')) nextWatched(); turn(dt); }
+  if (opened) return;
   menu.read(dt);
 }
 /** The enemy closest to where the player aims, and how far off in radians, if one can be seen. */
@@ -456,18 +467,12 @@ function choose(n: number): void {
 
 onPress((e) => {
   setTouch(false);
-  if (state !== 'play') { if (e.code === 'Escape' && state === 'paused') resume(); return; }
+  if (state !== 'play' || guide.front) return;
   const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
   if (n) {
     if (inShop()) choose(+n);
     else if (+n >= 1 && +n <= 4) once.slot = +n as 1 | 2 | 3 | 4;
-  } else if (e.code === 'KeyB') { shopOpen = !shopOpen; shelf = null; }
-  else if (e.code === 'KeyG') once.drop = true;
-  else if (e.code === 'KeyN' && me().night) night = !night;
-  else if (e.code === 'KeyV') setLook(view.look === 'eyes' ? 'above' : 'eyes');
-  else if (e.code === 'KeyM' || e.key.toLowerCase() === 'm') sound.mute(!sound.muted);
-  else if (e.code === 'Escape' || e.code === 'KeyP') pause();
-  else if (e.code === 'Space' && me().hp > 0) once.jump = true;
+  }
 });
 addEventListener('blur', () => { if (!touch && !live) pause(); });
 // On an element and not on the window: an iPhone sends no touches into a frame that listens on its window only.
@@ -523,7 +528,7 @@ function nextWatched(): void {
 function input(): Input {
   const p = me(), i = idle(yaw);
   const shopping = inShop(), walks = (pad.active || touch) && !shopping, stick = touch ? pushed() : pad.left;
-  const ahead = walks ? -stick.y : +keys.down('ahead') - +keys.down('back'), right = walks ? stick.x : +keys.down('right') - +keys.down('left');
+  const ahead = walks ? -stick.y : +keys.down('up') - +keys.down('down'), right = walks ? stick.x : +keys.down('right') - +keys.down('left');
   if (view.look === 'eyes') {
     i.mx = Math.sin(yaw) * ahead + Math.cos(yaw) * right;
     i.mz = -Math.cos(yaw) * ahead + Math.sin(yaw) * right;
@@ -759,7 +764,7 @@ function stock(own: Person): void {
   goods.textContent = '';
   goods.className = shelf === null ? 'shelves' : '';
   const on = shelf === null ? '' : SHELF[SHELVES[shelf][0]];
-  text2('where', pad.active ? pad.fill(shelf === null ? S.padShop : S.padShelf(on)) : touch ? (shelf === null ? S.touchShop : S.touchShelf(on)) : shelf === null ? S.shop : S.shelf(on));
+  text2('where', pad.active ? io.named(shelf === null ? S.padShop : S.padShelf(on)) : touch ? (shelf === null ? S.touchShop : S.touchShelf(on)) : shelf === null ? S.shop : S.shelf(on));
   const card = (n: number, title: string, note: string, price: string, pics: Buy[], act: () => void, right?: string): HTMLButtonElement => {
     const el = document.createElement('button'), label = document.createElement('span'), small = document.createElement('small'), about = document.createElement('i'), row = document.createElement('div');
     for (const what of pics) { const g = GEAR[what]; if (g) { const q = document.createElement('b'); q.textContent = g; row.append(q); } else row.append(icon(what)); }
@@ -892,7 +897,7 @@ const loop = new Loop(frame, HZ, 0.3);
 function hints(): void {
   body.classList.toggle('gamepad', pad.active);
   body.classList.toggle('touch', touch);
-  const list = touch ? S.thumbs : pad.active ? S.pad.map(([b, does]) => [pad.fill(b), does]) : S.keys;
+  const list = touch ? S.thumbs : pad.active ? S.pad.map(([b, does]) => [io.named(b), does]) : S.keys.map(([k, does]) => [k.startsWith('WASD') ? controls.cap('move', 'keys').replace(/ /g, '') : io.key(k), does]);
   $('keys').replaceChildren(...list.map(([key, does]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, does); return li; }));
   // With a mod it says what the mod is.
   const intro = document.querySelector('#start [data-t=intro]');
@@ -982,7 +987,8 @@ sheet.onload = () => {
   try { view = new View(stage); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
   view.dress(sheet);
   choices();
-  mods({ id: 'unpack', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['unpack'], set: () => ({ unpack: chosen }), title: '#start', put: (b) => { b.style.cssText = 'background:#2b3760;color:#fff;font-weight:700;padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
+  mods({ id: 'unpack', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['unpack', 'unpack-keys'], set: () => ({ unpack: chosen }), title: '#start', put: (b) => { b.style.cssText = 'background:#2b3760;color:#fff;font-weight:700;padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
+  guideButtons(io, '#resume', '#start');
   fit = fitted('start', { maps: 'map', rules: 'match', animal: 'hero', keys: 'keys' });
   resize();
   addEventListener('resize', resize);
@@ -993,4 +999,4 @@ speak();
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { unpack: { party, get live() { return live; }, get ME() { return ME; }, get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, film(skip: number) { auto = true; loop.stop(); while (skip-- > 0) sim.step(bots.think([])); }, tick: frame, HZ, BODY, TEAM_COLOR } });
+Object.assign(window, { unpack: { guide, party, get live() { return live; }, get ME() { return ME; }, get sim() { return sim; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, begin, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, watch(id: number) { watched = id; }, film(skip: number) { auto = true; loop.stop(); while (skip-- > 0) sim.step(bots.think([])); }, tick: frame, HZ, BODY, TEAM_COLOR } });
