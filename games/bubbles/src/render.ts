@@ -1,5 +1,6 @@
 // Draws a round from above at a slant, in the colours and with the figures of 撤离 404. It only reads the state, and
 // keeps what is for the eye alone: messages flying, sparks, boxes coming down.
+import { around } from '../../../shared/content/paint';
 import { Camera, fillWindow, words } from '../../../shared/engine';
 import { AD, BOX, CARD, CAST, COLS, FLAME, FOLD, HANG, HAUL, HOME1, HOME2, LEFT, LINK1, LINK2, PHOTO, POP, RIGHT, ROWS, SHUT, TORN, WALL, type HeroId, type Item, type Skill } from './data';
 import { WAYS, cellOf, type Bubble, type GameEvent, type Person, type Sim } from './sim';
@@ -243,8 +244,8 @@ export class Stage {
     const room = height - (this.top + this.bottom) * dpr;
     const ox = Math.round(width / 2 - cam.x * scale + sx), oy = Math.round(this.top * dpr + (room - (H + 26) * scale) / 2 + 22 * scale + sy);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = k.top; g.fillRect(0, 0, width, height);
     g.setTransform(scale, 0, 0, scale, ox, oy);
+    g.fillStyle = k.top; around(g, 0, 0, W, H);
     this.eye = g.getTransform();
     // The page around the field.
     g.fillStyle = k.rim; g.globalAlpha = 0.7;
