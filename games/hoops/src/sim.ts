@@ -99,7 +99,7 @@ export interface State {
 }
 export type Ev =
   | { e: 'shot'; id: number; pct: number; kind: ShotKind; pts: number; /** Ticks too early, below 0, or too late; null when nobody has to time it. */ off: number | null; bank: boolean } | { e: 'score'; id: number; pts: number; kind: ShotKind; helper: number; style: number; bank: boolean }
-  | { e: 'rim' | 'board' | 'bounce'; speed: number } | { e: 'block'; id: number; /** Whose shot, and whether it flies far. */ from: number; hard: boolean } | { e: 'steal' | 'rebound' | 'catch' | 'pass' | 'call' | 'ready' | 'leap' | 'fake' | 'bump' | 'uncleared' | 'stuck' | 'cleared' | 'grab' | 'dive' | 'slam' | 'tip'; id: number }
+  | { e: 'rim' | 'board' | 'bounce'; speed: number } | { e: 'block'; id: number; /** Whose shot, and whether it flies far. */ from: number; hard: boolean; /** Taken out of the air and kept. */ kept?: boolean } | { e: 'steal' | 'rebound' | 'catch' | 'pass' | 'call' | 'ready' | 'leap' | 'fake' | 'bump' | 'uncleared' | 'stuck' | 'cleared' | 'grab' | 'dive' | 'slam' | 'tip'; id: number }
   | { e: 'fooled' | 'fall'; id: number; /** Who got past them, or -1. */ by: number } | { e: 'drive'; id: number; how: Move } | { e: 'skill'; id: number; skill: SkillId }
   | { e: 'late' | 'out'; team: number } | { e: 'whistle' | 'extra' | 'over' | 'start' };
 
@@ -126,6 +126,8 @@ export const toRim = (p: P2): number => hyp(p.x - RIM.x, p.y - RIM.y);
 /** Whether a `local` place is worth three points. */
 export const beyond = (p: P2): boolean => Math.abs(p.x) > ARC.side || (toRim(p) > ARC.r && p.y > RIM.y);
 /** Whether a skill works right now: it comes by chance. */
+/** Which skills keep the ball of a block, for shots from further out, at the rim, and dunks. */
+const KEEPS: Record<'far' | 'near' | 'dunk', readonly SkillId[]> = { far: ['snip', 'takeover', 'vault'], near: ['sandbox', 'takeover', 'vault'], dunk: ['sandbox', 'vault'] };
 export const has = (p: Player, s: SkillId): boolean => p.on.includes(s);
 export const owns = (p: Player, s: SkillId): boolean => p.skills.includes(s);
 export const statsOf = (p: Player): Stats => {
@@ -260,9 +262,9 @@ export class Sim {
     if (tell) this.events.push({ e: 'catch', id: p.id });
   }
   /** Somebody gets hold of a ball that nobody had. */
-  private take(p: Player): void {
+  private take(p: Player, quiet = false): void {
     const s = this.s, f = s.fly, lost = s.side !== p.team, missed = f.touched && (f.kind === 'shot' || f.pts > 0);
-    if (missed) { p.reb++; p.fresh = 110; this.events.push({ e: 'rebound', id: p.id }); } else this.events.push({ e: 'grab', id: p.id });
+    if (missed) { p.reb++; p.fresh = 110; this.events.push({ e: 'rebound', id: p.id }); } else if (!quiet) this.events.push({ e: 'grab', id: p.id });
     if (lost) {
       if (s.side >= 0) for (const q of s.players) if (q.team === p.team && has(q, 'fast')) { q.fast = 300; if (q === p) this.tell(q, 'fast'); }
       s.side = p.team; s.clear = s.ground === 'full'; s.clock = CLOCK[s.ground];
@@ -829,6 +831,7 @@ export class Sim {
   private swipe(p: Player): void {
     const s = this.s, h = this.holder, long = has(p, 'popup');
     if (!h || h.team === p.team || apart(p, h) > STEAL.reach + (long ? 0.35 : 0) || h.z > 0.2 || h.act.do === 'shot' || h.act.do === 'rush' || (h.act.do === 'drive' && h.act.how === 'spin' && has(h, 'spin'))) return;
+    if (h.fresh > 0 && owns(h, 'vault')) return;
     let k = 0.16 + (statsOf(p).steal - statsOf(h).dribble) * 0.022;
     if (h.act.do === 'drive') k += h.act.how === 'behind' || h.act.how === 'under' || h.act.how === 'spin' || isTrick(h.act.how) ? -0.06 : 0.12;
     if (h.pose === 'post' || h.dribble === 2) k -= 0.08;
@@ -923,6 +926,28 @@ export class Sim {
     this.stop((1 - p.team) as 0 | 1, s.drill ? 55 : s.ground === 'full' ? 62 : 80);
   }
 
+  /** The skill with which somebody keeps the ball of a shot they block: one is for shots from further out, one for all but dunks, one for those at the rim, one for everything. */
+  private keeps(q: Player, kind: ShotKind): SkillId | null {
+    const near = isDunk(kind) || kind === 'layup' || kind === 'switch' || kind === 'tip';
+    const list: readonly SkillId[] = near ? (isDunk(kind) ? KEEPS.dunk : KEEPS.near) : KEEPS.far;
+    return list.find((k) => has(q, k)) ?? null;
+  }
+  /** Takes the ball of a shot out of the air with both paws and comes down with it. */
+  private keep(q: Player, up: Player, held: boolean, skill: SkillId): void {
+    const s = this.s, d = apart(q, up) || 1;
+    if (held) up.tried++;
+    this.drop(up, 0, 0, 0, reachOf(up.hero));
+    s.still = 3;
+    this.events.push({ e: 'block', id: q.id, from: up.id, hard: false, kept: true });
+    this.tell(q, skill);
+    up.vx += ((up.x - q.x) / d) * 1.3; up.vy += ((up.y - q.y) / d) * 1.3;
+    if (up.act.do === 'shot' || up.act.do === 'rush') up.act = { ...free(), do: 'land', long: 24, style: 1 };
+    this.take(q, true);
+    // Style 2 is the move of both paws round the ball, from the moment of the catch on.
+    q.act.style = 2; q.act.x2 = q.act.t;
+    if (skill === 'takeover') q.fast = 150;
+    if (skill === 'vault') q.fresh = 100;
+  }
   /** Blocks, cut-off passes, rebounds and balls on the ground. */
   private hands(): void {
     const s = this.s, b = s.ball, f = s.fly;
@@ -941,10 +966,13 @@ export class Sim {
         const dd = apart(q, up) || 1, late = dUp > 0.8 && ((q.x - up.x) * (rim.x - up.x) + (q.y - up.y) * (rim.y - up.y)) / (dd * dUp) < -0.2;
         const k = 0.41 + st.block * 0.042 - (late && !has(q, 'chase') ? 0.25 : 0)
           - { jump: 0, side: 0.22, step: 0.14, layup: 0.12, switch: 0.36, fade: has(up, 'page') ? 0.56 : 0.4, hook: 0.36, float: has(up, 'float') ? 0.6 : 0.42, dunk: 0.24, alley: 0.34, putback: 0.3, tip: 0.3 }[kind]
+          + (has(q, 'snip') && !isDunk(kind) && kind !== 'layup' && kind !== 'switch' && kind !== 'tip' ? 0.2 : 0)
           - (isDunk(kind) ? (statsOf(up).power - st.power) * 0.03 + (has(up, 'brute') ? 0.25 : 0) : 0);
         if (this.rng.next() > k) continue;
         q.blk++;
-        // Swatted far away, more rarely only tipped up, and never simply caught.
+        const keeps = this.keeps(q, kind);
+        if (keeps) { this.keep(q, up, !!h, keeps); return; }
+        // Swatted far away, more rarely only tipped up, and never simply caught without one of the four skills for it.
         const a = Math.atan2(up.y - rim.y, up.x - rim.x) + this.rng.range(-1, 1), hard = this.rng.next() < 0.68, v = hard ? this.rng.range(5.5, 8.5) : this.rng.range(1, 2.4);
         if (h) up.tried++;
         this.drop(up, Math.cos(a) * v, Math.sin(a) * v, hard ? this.rng.range(0.4, 2.2) : this.rng.range(3.2, 4.6), reachOf(up.hero));

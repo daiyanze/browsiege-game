@@ -390,7 +390,8 @@ function tell(): void {
       case 'rim': sound.play('rim', Math.min(1, e.speed / 5)); break;
       case 'board': sound.play('board', Math.min(1, e.speed / 5)); stage.knocks(s.ball.x, s.ball.y, s.ball.z); break;
       case 'bounce': sound.play('bounce', Math.min(1, e.speed / 6)); break;
-      case 'block': sound.play('block'); if (e.hard) sound.play('dunk', 0.55); stage.word(p!, T.blocked, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.swats(s.ball.x, s.ball.y, s.ball.z, TEAMS[p!.team], e.hard); break;
+      case 'block': if (e.kept) { sound.play('catch'); sound.play('block', 0.7); stage.word(p!, T.kept, p!.team ? '#ffc2c7' : '#cfe3ff', true); stage.swats(s.ball.x, s.ball.y, s.ball.z, TEAMS[p!.team], false); break; }
+        sound.play('block'); if (e.hard) sound.play('dunk', 0.55); stage.word(p!, T.blocked, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.swats(s.ball.x, s.ball.y, s.ball.z, TEAMS[p!.team], e.hard); break;
       case 'steal': sound.play('steal'); stage.word(p!, T.stolen, p!.team ? '#ffc2c7' : '#cfe3ff'); break;
       // A small word over whoever won the ball; the mark over the head stays as long as they have it.
       case 'rebound': sound.play('catch', loud); stage.word(p!, p!.team === had ? T.boardOff : T.boardDef, p!.team ? '#ffc2c7' : '#cfe3ff', true); break;

@@ -203,6 +203,13 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         if (side > 0) { o.h1 = v; o.h0 = low2; } else { o.h0 = v; o.h1 = low2; }
         break;
       }
+      if (a.style === 2) {
+        // The ball of a shot, plucked out of the air: both paws clap round it up high, then tear it down to the chest, elbows out, knees up.
+        const u = a.t - a.x2, clap = ease(u / 3), pull = ease((u - 4) / 8), v = (s: number): V3 => mixed([s * mix(15, 6, clap), 36, 12], [s * 8, 2, 12], pull);
+        set({ bend: mix(-0.2, 0.34, pull), twist: side * 0.32 * Math.sin(pull * Math.PI), roll: 0, tip: 6, sharp: 46, f0: [-12, 6 + 9 * pull, -4], f1: [12, 4 + 11 * pull, 2] });
+        o.h0 = v(-1); o.h1 = v(1); o.ball = mixed([0, 41, 13], [0, 4, 15], pull);
+        break;
+      }
       if (a.kind === 'tip') {
         // Back in with one paw: caught over the head, the body drawn like a bow, and then straight up through the ball, one knee high.
         const from = a.go - TIP.go, k = ease((a.t - from) / (TIP.go - 3)), hit = ease((a.t - a.go + 3) / 4) * (1 - ease((a.t - a.go - 10) / 8)), cock = k * (1 - ease((a.t - a.go + 3) / 4));

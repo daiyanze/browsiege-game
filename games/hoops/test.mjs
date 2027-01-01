@@ -93,7 +93,7 @@ async function rules() {
     if (!a.includes(h)) check(`line-up of ${h}`, false, `${a} ${b}`);
   }
   check('40 animals, eight for every position', HEROES.length === 40 && ROLES.every((r) => HEROES.filter((h) => HERO_OF[h].role === r).length === 8));
-  check('50 skills, ten for every position, and none that always comes', COUNT === 50 && ROLES.every((r) => new Set(SKILLS[r]).size === 10) && Object.values(ODDS).every((v) => v > 0 && v <= 0.65));
+  check('54 skills, ten for every position and two more for the big ones, and none that always comes', COUNT === 54 && ROLES.every((r) => new Set(SKILLS[r]).size === (r === 'PF' || r === 'C' ? 12 : 10)) && Object.values(ODDS).every((v) => v > 0 && v <= 0.65));
   for (const n of SIZES) check(`${n} against ${n}: the same positions on both sides, nobody twice`, HEROES.every((h) => { const [a, b] = lineup(h, new Rng(3), n); return a.includes(h) && new Set([...a, ...b]).size === n * 2 && a.every((x, i) => HERO_OF[x].role === HERO_OF[b[i]].role && slotOf(HERO_OF[x].role, n) === i); }));
   check('five skills at most, from any position, and nothing made up', allowed('fox', [...SKILLS.PG]).length === MOST && allowed('fox', ['shock', 'link', 'hook']).join() === 'shock,link,hook' && !allowed('fox', ['toString', 'link', 7]).includes('toString'));
   {
@@ -116,7 +116,7 @@ async function rules() {
       if (!told) dull.push(k);
     }
     Object.assign(ODDS, odds);
-    check('each of the 50 skills does something', !dull.length, dull.join());
+    check('each of the 54 skills does something', !dull.length, dull.join());
   }
 
   // The same start gives the same game, also when it was saved half way.
@@ -507,7 +507,7 @@ async function rules() {
   // The computer does not open an attack by throwing from far out.
   {
     let soon = 0, later = 0;
-    for (let g = 0; g < 8; g++) { const sim = new Sim(g * 31 + 2, lineup(HEROES[g * 5], new Rng(g)), [], [0.6, 0.6], { minutes: 2 }); for (let t = 0; t < 9000 && sim.s.phase !== 'over'; t++) { sim.step(); for (const e of sim.events) if (e.e === 'shot' && e.pts === 3) { if (CLOCK.half - sim.s.clock < 2 * HZ) soon++; else later++; } } }
+    for (let g = 0; g < 24; g++) { const sim = new Sim(g * 31 + 2, lineup(HEROES[(g * 5 + (g >> 3)) % 40], new Rng(g)), [], [0.6, 0.6], { minutes: 2 }); for (let t = 0; t < 9000 && sim.s.phase !== 'over'; t++) { sim.step(); for (const e of sim.events) if (e.e === 'shot' && e.pts === 3) { if (CLOCK.half - sim.s.clock < 2 * HZ) soon++; else later++; } } }
     check('the computer looks for something better before it throws from far out', later > 8 && soon < later * 0.45, `${soon} in the first two seconds, ${later} later`);
   }
   {
@@ -517,13 +517,39 @@ async function rules() {
       Object.assign(a.sim.s.players[3], { x: 0, y: 5.1, face: Math.PI / 2 });
       for (let t = 0; t < 20; t++) { a.sim.step({ ...still(), 3: { ...idle(), pass: t === 0 } }); stolen += a.sim.events.some((e) => e.e === 'steal'); }
       const b = alone('badger', i + 1);
-      Object.assign(b.sim.s.players[5], { x: 0, y: 5.2 });
+      Object.assign(b.sim.s.players[5], { x: 0, y: 5.2, skills: [], on: [] });
       for (let t = 0; t < 40; t++) { b.sim.step({ ...still(), [b.me]: { ...idle(), shoot: true }, 5: { ...idle(), shoot: t === 18 } }); const hit = b.sim.events.some((e) => e.e === 'block'); blocked += hit; if (hit) { const e = b.sim.events.find((x) => x.e === 'block'), z = { ...b.sim.s.ball }, held = b.sim.s.still; b.sim.step(still()); stop += e.from === b.me && held === (e.hard ? SWAT : 2) && b.sim.s.ball.x === z.x && b.sim.s.ball.z === z.z && b.sim.s.players[b.me].act.style === 1; caught += b.sim.s.ball.held >= 0; const at = { ...b.sim.s.ball }; for (let k = 0; k < 18; k++) b.sim.step(still()); caught += b.sim.s.ball.held === 5; far += Math.hypot(b.sim.s.ball.x - at.x, b.sim.s.ball.y - at.y) > 1.4; break; } }
     }
     check('steals work, but not always', stolen > 2 && stolen < 45, `${stolen} of 60`);
     check('blocks work, but not always', blocked > 12 && blocked < 58, `${blocked} of 60`);
     check('a hit stops everything for a moment, and throws back whoever had the ball', stop === blocked, `${stop} of ${blocked}`);
     check('a blocked ball is never simply caught, and mostly flies far away', !caught && far > blocked * 0.4 && far < blocked, `${far} of ${blocked}`);
+  }
+  // Four skills keep the ball of a block: two from shots further out, one at the rim, one from everything.
+  {
+    const odds = { ...ODDS }; for (const k of Object.keys(ODDS)) ODDS[k] = 1;
+    const run = (kit, y = 6, run2 = false) => {
+      let hit = 0, kept = 0, sound = 0, fast = 0, safe = 0;
+      for (let i = 0; i < 60; i++) {
+        const { sim, me, p } = alone('badger', i + 1), q = sim.s.players[5], all = {}; Object.assign(p, { x: 0, y }); q.skills = q.on = kit; Object.assign(q, { x: 0, y: y - 0.8 });
+        for (let t = 0; t < 70; t++) {
+          sim.step({ ...still(), [me]: { ...idle(), y: run2 ? -1 : 0, shoot: true }, 5: { ...idle(), shoot: run2 ? sim.s.players[me].act.do === 'rush' && p.act.t > p.act.pre - 2 : t === 18 } });
+          const e = sim.events.find((x) => x.e === 'block'); if (!e) continue;
+          hit++; if (!e.kept) break;
+          kept++; sound += sim.s.ball.held === 5 && sim.s.side === q.team && sim.s.score.join() === '0,0' && q.blk === 1 && !sim.events.some((x) => x.e === 'grab' || x.e === 'rebound') && sim.events.some((x) => x.e === 'skill' && x.id === 5);
+          fast += q.fast > 100;
+          for (let k = 0; k < 40; k++) sim.step(still());
+          Object.assign(p, { x: q.x + 0.6, y: q.y }); sim.step({ ...still(), [me]: { ...idle(), pass: true } }); for (let k = 0; k < 12; k++) sim.step(still()); safe += sim.s.ball.held === 5;
+          break;
+        }
+      }
+      return { hit, kept, sound, fast, safe };
+    };
+    const none = run([]), snip = run(['snip']), take = run(['takeover']), box = run(['sandbox']), vault = run(['vault']), rim = [['snip'], ['sandbox'], ['vault']].map((k) => run(k, 3.6, true));
+    Object.assign(ODDS, odds);
+    check('with the right skill a block from further out is caught and kept, and the others leave it alone', !none.kept && !box.kept && [snip, take, vault].every((r) => r.hit > 12 && r.kept === r.hit && r.sound === r.kept), JSON.stringify({ none, snip, take, box, vault }));
+    check('at the rim it is the other skill', !rim[0].kept && rim[1].kept > 3 && rim[1].kept === rim[1].hit && rim[1].sound === rim[1].kept && rim[2].kept === rim[2].hit, JSON.stringify(rim));
+    check('one runs faster after it, and with another nobody steals the ball', take.fast === take.kept && !snip.fast && vault.safe === vault.kept, JSON.stringify({ take, vault }));
   }
   // The clocks.
   {
@@ -574,6 +600,13 @@ const gets = (p) => p.evaluate(async () => {
   await take(foe, me); await take(mate, foe); await take(mate, me);
   return out;
 });
+/** A foe's layup is caught by the player with a skill. */
+const keeps = (p) => p.evaluate(async () => {
+  const g = hoops.sim, s = g.s, me = s.players[hoops.me], foe = s.players.find((q) => q.team !== me.team), v = hoops.stage;
+  Object.assign(s, { phase: 'live', wait: 0, clear: true, clock: 900, left: 9000, side: foe.team }); g.give(foe, false); v.bits = [];
+  await new Promise((r) => { const was = g.step; g.step = function (...a) { was.apply(g, a); g.step = was; Object.assign(me.act, { do: 'leap', t: 10, style: 1, done: true }); me.z = 1; g.keep(me, foe, true, 'sandbox'); r(); }; }); await new Promise((r) => setTimeout(r, 90));
+  return { held: s.ball.held === me.id && s.side === me.team, says: v.bits.filter((b) => b.word).map((b) => b.word).join('|') };
+});
 const told = (r, def, off) => r.every((v, n) => v.who && v.team && v.says.includes(n < 2 ? def : off)) && r[0].top !== r[1].top && r[1].top === r[2].top;
 const mine = (p) => p.evaluate(() => { const q = hoops.sim.s.players[hoops.me]; return { x: q.x, y: q.y, tried: q.tried, act: q.act.do, held: hoops.sim.s.ball.held === hoops.me }; });
 
@@ -589,6 +622,7 @@ async function keys() {
     const stat = (k) => p.locator(`[data-stat=${k}] b`).textContent().then(Number);
     await p.click('#skills [aria-pressed=true]');
     const before = await stat('block');
+    await p.click('#groups button:nth-child(4)'); check('the new skills for catching blocks can be chosen', await p.locator('#skills button').count() === 12 && (await p.textContent('[data-skill=snip]')).includes('截图'));
     await p.click('#groups button:nth-child(5)'); await p.click('[data-skill=blocker]');
     check('a skill of another position can be taken, and its number grows', await stat('block') === before + 5 && await p.locator('#stats b').count() === 11, `${before} ${await stat('block')}`);
     await p.click('[data-skill=blocker]'); await p.click('#groups button:nth-child(1)'); await p.click('#skills [aria-pressed=false]');
@@ -601,6 +635,7 @@ async function keys() {
     check('four on a side on a whole court, for two minutes, with the chosen skills', await p.evaluate(([on, off]) => { const s = hoops.sim.s, m = s.players[hoops.me]; return s.ground === 'full' && s.players.length === 8 && s.left === 6000 && m.skills.includes(on) && !m.skills.includes(off) && hoops.stage.look === 'side'; }, [on, off]));
     await ready(p);
     { const a = await p.evaluate(() => hoops.sim.s.players[hoops.me].y); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.up('ArrowRight'); check('from the side, right is right on the screen', await p.evaluate(() => hoops.sim.s.players[hoops.me].y) > a + 0.4); }
+    { const r = await keeps(p); check('a caught block says so, with the skill', r.held && r.says.includes('抓帽！') && r.says.includes('沙盒') && !r.says.includes('抢到球'), JSON.stringify(r)); }
     { const r = await gets(p); check('a small ball marks who has the rebound, and the scoreboard whose ball it is', told(r, '防守篮板', '进攻篮板'), JSON.stringify(r)); }
     await p.keyboard.press('Escape'); await p.click('#leave');
     // A cup: win a game, the next one comes, and it is still there after a reload.
@@ -741,6 +776,7 @@ async function touch() {
     check('the pass button passes', !(await mine(p)).held);
     await p.waitForTimeout(900);
     check('the buttons say what they do now', (await p.textContent('#b-pass')) !== '传' || (await mine(p)).held, await p.textContent('#b-pass'));
+    { const r = await keeps(p); check('on a phone too: a caught block says so', r.held && r.says.includes('抓帽！') && r.says.includes('沙盒') && !r.says.includes('抢到球'), JSON.stringify(r)); }
     { const r = await gets(p); check('on a phone too: who has the rebound, and whose ball it is', told(r, '防守篮板', '进攻篮板'), JSON.stringify(r)); }
     await p.tap('#hold'); await p.tap('#leave');
     await p.tap('[data-tab=drill]'); await p.tap('#drills button:nth-child(1)'); await p.tap('#start');
