@@ -13,6 +13,23 @@ export const shade = (c: Rgb, by: number): Rgb => [Math.min(255, c[0] * by), Mat
 /** A small picture that is laid into the space, like a head. */
 export interface Card { w: number; h: number; px: Uint8ClampedArray }
 
+/** How a ball lies: its own right, up and front, each as seen in the picture (right, up, near). */
+export type Turn = readonly number[];
+export const LEVEL: Turn = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** What a ball turns around that flies `way` and rolled off the fingers: its top comes back to whoever threw it. */
+export const backspin = (way: V3): V3 => [-way[2], 0, way[0]];
+/** Turned further around an axis in the picture, against the clock for whoever it points at. */
+export function spun(t: Turn, axis: V3, by: number): Turn {
+  const n = hyp(hyp(axis[0], axis[1]), axis[2]);
+  if (!n || !by) return t;
+  const [x, y, z] = axis.map((v) => v / n), c = Math.cos(by), s = Math.sin(by), out: number[] = [];
+  for (let i = 0; i < 9; i += 3) {
+    const [a, b, d] = [t[i], t[i + 1], t[i + 2]], k = (x * a + y * b + z * d) * (1 - c);
+    out.push(a * c + (y * d - z * b) * s + x * k, b * c + (z * a - x * d) * s + y * k, d * c + (x * b - y * a) * s + z * k);
+  }
+  return out;
+}
+
 export class Solid {
   private z = new Float32Array(W * H).fill(-1e9);
   private part = new Uint16Array(W * H);
@@ -79,16 +96,17 @@ export class Solid {
     const p = this.see(at);
     this.spots(p, p, 0, 1, 1, colour, hyp(flat[0] * this.c, flat[2] * this.s), flat[1], hyp(flat[0] * this.s, flat[2] * this.c));
   }
-  /** The ball, with its lines, turned by `spin`. */
-  globe(at: V3, r: number, spin: number): void {
+  /** The ball, with its lines, turned every way a ball can be. */
+  globe(at: V3, r: number, t: Turn): void {
     this.n++;
-    const p = this.see(at), cx = MID + p[0], cy = FOOT - p[1], c = Math.cos(spin), s = Math.sin(spin);
+    const p = this.see(at), cx = MID + p[0], cy = FOOT - p[1];
     this.spots(p, p, 0, r, r, [240, 138, 44], 1, 1, 1);
     for (let j = Math.max(0, Math.floor(cy - r)); j < Math.min(H, cy + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(W, cx + r); i++) {
       const at2 = j * W + i, x = (i + 0.5 - cx) / r, y = (cy - j - 0.5) / r, q = 1 - x * x - y * y;
       if (q <= 0 || this.part[at2] !== this.n) continue;
-      const u = x * c + y * s, v = y * c - x * s;
-      if (Math.abs(u) < 0.13 || Math.abs(v) < 0.13 || Math.abs(Math.abs(u) - 0.72) < 0.1) { const o = at2 * 4; this.px[o] = 96; this.px[o + 1] = 44; this.px[o + 2] = 22; }
+      // Where on the ball this is: its own axes, seen from here.
+      const z = Math.sqrt(q), u = x * t[0] + y * t[1] + z * t[2], v = x * t[3] + y * t[4] + z * t[5], w = x * t[6] + y * t[7] + z * t[8];
+      if (Math.abs(u) < 0.13 || Math.abs(v) < 0.13 || Math.abs(Math.abs(u) - 0.45 - 0.33 * w * w) < 0.1) { const o = at2 * 4; this.px[o] = 96; this.px[o + 1] = 44; this.px[o + 2] = 22; }
     }
   }
   /** A picture that stands at `at` with the middle of its lower edge, turned by `turn` around it. */

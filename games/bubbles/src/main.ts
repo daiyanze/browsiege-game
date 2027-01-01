@@ -6,6 +6,7 @@ import '../../../shared/content/saving';
 import { Loop, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { keyNames } from '../../../shared/content/guide';
 import { guideButtons, shellGuide } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { image } from '../../../shared/content/image';
 import TEAM from 'virtual:team';
@@ -56,17 +57,19 @@ const pay = new Pay(), drops = new Drops($('stage'), () => { const p = sim.s.peo
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x * C, y * C);
 const save = () => keep('bubbles', { hero, game, sides, map, level, skill, played });
 
+const tuned = gameSettings('bubbles', [sound], () => { sound.wake(); sound.play('pick'); });
+
 // ---- what the player does ------------------------------------------------------------------------------
 const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done') }, {
   drop: { keys: ['Space', 'KeyJ'], pad: ['south', 'r1', 'r2'] },
   use: { keys: ['KeyE', 'KeyK', 'ShiftRight'], pad: ['east', 'west'] },
-  mute: { keys: ['KeyM'], run: () => { sound.muted = !sound.muted; } },
+  mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
   skip: { keys: ['Enter'], run: skip },
 }, {
   thumbs: new Thumbs($('pad'), $('stick'), () => sound.wake(), 42, 0.5),
   save: 'bubbles-keys', names: keyNames(),
-  front: () => guide.front ?? party?.sheet ?? null,
-  back: () => { if (!guide.close() && !party?.back()) document.body.classList.remove('choosing', 'arming'); },
+  front: () => guide.front ?? tuned.front ?? party?.sheet ?? null,
+  back: () => { if (guide.close()) return; if (tuned.front) tuned.close(); else if (!party?.back()) document.body.classList.remove('choosing', 'arming'); },
   // With friends the round goes on while one looks at the pause page.
   alone: () => !live || party!.alone,
   change(now) {
@@ -78,7 +81,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
-const help = shellGuide(shell, () => lines, () => !party?.sheet), { guide } = help;
+const help = shellGuide(shell, () => lines, () => !tuned.front && !party?.sheet), { guide } = help;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -396,7 +399,8 @@ void image(TEAM).then((img) => {
   Object.assign(globalThis, { bubbles: { music, guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles', 'bubbles-keys'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
-  guideButtons(help, '#on');
+  mods({ id: 'bubbles', samples, mod, party, loop, sound: tuned, keys: ['bubbles', 'bubbles-keys', 'bubbles-settings'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
+  tuned.page(controls, {});
+  guideButtons({ ...help, settings: tuned }, '#on');
   loop.start();
 });

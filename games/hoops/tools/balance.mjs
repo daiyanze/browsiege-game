@@ -10,6 +10,8 @@ const pay = purse();
 let stuck = 0;
 const sum = { games: 0, blue: 0, red: 0, wins: 0, overtime: 0, ticks: 0, late: 0, out: 0 };
 const early = [0, 0, 0, 0];
+/** The last shot before time runs out, by how the one who throws stands: behind by more than a three, by less, level, ahead. */
+const ends = [0, 1, 2, 3].map(() => ({ n: 0, threes: 0, buzzer: 0, made: 0, left: 0 }));
 const kinds = {}, by = {}, seen = {}, skills = {};
 const bearers = only && only !== 'none' ? HEROES.filter((h) => SKILLS[HERO_OF[h].role].includes(only)) : HEROES;
 for (let g = 0; g < +n; g++) {
@@ -18,7 +20,7 @@ for (let g = 0; g < +n; g++) {
   if (!hero && !idle && !only && at % 2) teams.reverse();
   const kits = only ? teams.flat().map((h, i) => (i < size && only !== 'none' && SKILLS[HERO_OF[h].role].includes(only) ? [only] : [])) : [];
   const sim = new Sim(at * 977 + 5, teams, idle ? [0] : [], [+a, +b], { ground, minutes: +minutes, kits });
-  let last = null;
+  let last = null, final = null;
   for (let t = 0; t < 50 * 60 * 20 && sim.s.phase !== 'over'; t++) {
     sim.step(idle ? { 0: still() } : {});
     for (const e of sim.events) {
@@ -26,7 +28,9 @@ for (let g = 0; g < +n; g++) {
       if (e.e === 'drive') seen[`> ${e.how}`] = (seen[`> ${e.how}`] || 0) + 1;
       if (e.e === 'skill') skills[e.skill] = (skills[e.skill] || 0) + 1;
       if (e.e === 'shot') { last = e.kind === 'jump' ? (e.pts === 3 ? 'three' : 'middle') : e.kind; const k = (kinds[last] ??= { tried: 0, made: 0, odds: 0 }); k.tried++; k.odds += e.pct; if (e.pts === 3) early[Math.min(3, Math.floor((CLOCK[ground] - sim.s.clock) / 150))]++; }
-      if (e.e === 'score') kinds[last].made++;
+      if (e.e === 'shot' && !sim.s.extra && sim.s.left < 1200) { const t = sim.s.players[e.id].team, d = sim.s.score[t] - sim.s.score[1 - t]; final = { how: d < -3 ? 0 : d < 0 ? 1 : d ? 3 : 2, three: e.pts === 3, left: sim.s.left / 50, made: false }; }
+      if (e.e === 'score') { kinds[last].made++; if (final) final.made = true; }
+      if (['whistle', 'over', 'extra'].includes(e.e) && final) { const q = ends[final.how]; q.n++; q.threes += final.three; q.buzzer += final.left < 2; q.left += final.left; q.made += final.made; final = null; }
     }
   }
   const s = sim.s;
@@ -39,6 +43,8 @@ const per = (v) => (v / sum.games).toFixed(1);
 console.log(`${sum.games} games  blue ${per(sum.blue)} : ${per(sum.red)} red  blue wins ${sum.wins}  overtime ${sum.overtime}  minutes ${(sum.ticks / 3000 / sum.games).toFixed(1)}`);
 if (!process.env.SHORT) {
   console.log(`threes by how long the attack has lasted: under 3 s ${per(early[0])}, 3 to 6 s ${per(early[1])}, 6 to 9 s ${per(early[2])}, later ${per(early[3])}`);
+  console.log('the last shot of the game');
+  console.table(Object.fromEntries(ends.map((q, i) => [['behind by 4 or more', 'behind by 1 to 3', 'level', 'ahead'][i], { games: q.n, threes: +(q.threes / q.n).toFixed(2), 'under 2 s left': +(q.buzzer / q.n).toFixed(2), 'seconds left': +(q.left / q.n).toFixed(1), made: +(q.made / q.n).toFixed(2) }])));
   console.log(Object.entries(seen).map(([k, v]) => `${k} ${per(v)}`).join('  '));
   console.log(Object.entries(skills).map(([k, v]) => `${k} ${per(v)}`).join('  '));
   console.table(Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, { perGame: +per(v.tried), made: +(v.made / v.tried).toFixed(2), expected: +(v.odds / v.tried).toFixed(2) }])));

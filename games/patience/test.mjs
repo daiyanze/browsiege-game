@@ -349,6 +349,7 @@ if (part('words')) {
 if (part('keys')) {
   const { page, now, set, done } = await open({ viewport: { width: 1280, height: 800 } });
   await set('freecell', small); const k = (...n) => n.reduce((p, x) => p.then(() => page.keyboard.press(x)), Promise.resolve());
+  await k('KeyZ'); check('keys: Z before the first move changes nothing', await page.evaluate(() => !!patience.s && patience.steps.length === 0));
   await k('ArrowRight'); check('keys: the first press shows where one is', String((await now()).cur) === '0,1');
   await k('Enter'); check('keys: enter sends it', (await now()).s.p[1].length === 2);
   await k('KeyZ'); check('keys: Z takes it back', (await now()).s.p[1].length === 1);
