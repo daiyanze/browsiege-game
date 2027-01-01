@@ -223,11 +223,11 @@ try {
     const then = { busyline: 'enter', plug: 'leave' }[g.id];
     if (then) await ins(`document.getElementById('${then}').click()`);
     await sleep(1500);
-    const at = await ins(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(['partners', 'hearts', 'maximize'].includes(g.id) ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
+    const at = await ins(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(['partners', 'hearts', 'maximize', 'mahjong'].includes(g.id) ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
     phone.shot(`g-${g.id}`);
     check(`${g.name.en} runs`, at.on && !at.stopped && at.wide === (g.way === 'landscape'), `${await ev(FPS, 60000)} frames a second, ${at.wide ? 'wide' : 'upright'}`);
-    // These two keep every card that is played, so one step back leaves them.
-    if (['hearts', 'maximize'].includes(g.id)) { await phone.back(); await home(); continue; }
+    // These keep every card that is played, so one step back leaves them.
+    if (['hearts', 'maximize', 'mahjong'].includes(g.id)) { await phone.back(); await home(); continue; }
     await phone.back(); await sleep(700);
     // With partners there is nothing to pause. The first step back warns.
     check('back stops it first', await ins(g.id === 'partners' ? "return !!document.querySelector('[role=status][style*=fixed]')" : `return ${OPEN}`, 60000));

@@ -5,7 +5,7 @@
 - 构建：在仓库根目录跑 `bun build.mjs --lobby`，生成 `dist/lobby/`，里面是完整的网站文件夹。
 - 测试：`bun lobby/test.mjs`，加 `look`（五种语言、九种屏幕放得下）、`title`（标题、设置、名字、Mod）、`walk`（在场地里走动、跳、看地图）、`hands`（列表和详情页：触屏、键盘、手柄）、`together`（多人；`together app` 是电脑和手机 App 一起，先 `bun build.mjs --app`）或 `games`（每款进出）只跑一部分。`look 0 3`、`games 0 7` 只跑其中几种，可以同时开几个。`together` 前面写 `MEET=http://127.0.0.1:8799` 会再用真的配对服务跑一遍（引擎仓库 `services/meet` 里 `bun run dev`）。
 - 加游戏：在 `games.json` 加一条，把五种语言的封面（640×386 的 webp，横屏对局截图）放进 `art/`。名字、颜色、介绍写在 `app/games.json`；`games.json` 里也写了的话，大厅用这里的。游戏里有大厅的角色的话，再加进 `src/heroes.ts` 和 `build.mjs` 的 `WHO`。最后在场地里给它一块地：`src/hall/bays.json` 的 `west`、`east`（两侧）或 `north`（上面，适合牌桌）里换掉一个 `null`，`build.ts` 的 `PROPS` 摆东西，要动的写在 `hall.ts` 的 `moving`。
-- 详情页：玩法和各种操作写在 `src/facts.ts`，加游戏时补一条，按键要和游戏里一样。录像是 `film/<代号>-zh.mp4` 和 `-en.mp4`（法、德、葡用英文的），8 秒、720×434、没有声音。官网有录像的，用 ffmpeg 把那段缩成这个大小；没有的在 `tools/film.mjs` 的 `GAMES` 加一条，`bun build.mjs` 后跑 `bun lobby/tools/film.mjs <代号>`。
+- 详情页：玩法和各种操作写在 `src/facts.ts`，加游戏时补一条，按键要和游戏里一样。录像是 `film/<代号>-zh.mp4` 和 `-en.mp4`（法、德、葡用英文的），8 秒、720×434、没有声音。官网有录像的，用 ffmpeg 把那段缩成这个大小；没有的在 `tools/film.mjs` 的 `GAMES` 加一条，`bun build.mjs` 后跑 `bun lobby/tools/film.mjs <代号>`；前面加 `COVER=1`、后面写 `zh,en,fr,de,pt` 就是做封面，截的是录像开头那一刻。
 - 加角色：重写 `cast.json`（和“弹窗潮”的名单同序），再跑 `python3 lobby/sheet.py` 重做 `art/cast.webp`。
 - 联机：页面上有 `window.lobbyWires`（电脑版和 App 给的）才显示“多人”，普通浏览器里只有单人。做法见根目录 README“多人联机”。房间里打开同一款游戏的人坐一桌（`src/tables.ts`），游戏从 `window.lobbyTable` 找到他们。房主走了会换人，房间码也跟着换，屏幕上会提示。
 - 游戏名或标题有新字时（不补的话那几个字会变成别的字体），从 npm 包 `@fontsource/smiley-sans` 的 chinese-simplified 文件重新裁 `fonts/smiley.woff2`，保留旧字。
@@ -21,8 +21,9 @@
 - 从标题进大厅一律站在大门口（Grant 2026-12-31 定），离开门口以后走回来才提示“出口”；从游戏里出来才站在那款游戏前面。
 - 场地大小和位置都可能变，所以 `W`、`D`、`MID` 这些要在用的时候读，不要在文件开头算好存下来。一块地盘是什么看 `of`，不看 `id`：副本的 `id` 不一样。摆东西一律用 `Kit` 或 `Room` 的方法，它们会跟着方向转；直接调 `plan.ts` 的 `block()` 不会。
 - 加一种装饰：`plan.ts` 的 `DECOR_SIZES` 写占多大，`build.ts` 的 `NICE` 画它，`edit.ts` 的 `DECOR_NAMES` 和 `MENU` 写名字。
-- 扩建：空着的位子是 `null`，挂着帘子和围栏，换成游戏编号就行。位子用完时，给 `bays.json` 的 `west` 和 `east` 各加一行，房子会自己变长，大道上的功能区（`AISLE`）和吊灯自己重新均匀排开。现在两侧各六排，最靠大门那排还空着三格，上面已放满。老虎机“下拉刷新”不占格子，靠在上面那层的墙边、右边两段台阶之间（Grant 2026-12-31 定）。
+- 扩建：空着的位子是 `null`，挂着帘子和围栏，换成游戏编号就行。位子用完时，给 `bays.json` 的 `west` 和 `east` 各加一行，房子会自己变长，大道上的功能区（`AISLE`）和吊灯自己重新均匀排开。现在两侧各七排，左边最靠大门那排还空着两格，右边和上面已放满。三款棋和麻将在右边最靠大门的两排，因为上面没有空位。老虎机“下拉刷新”不占格子，靠在上面那层的墙边、右边两段台阶之间（Grant 2026-12-31 定）。
 - 装修参考澳门的赌场大厅：浅色大理石、金边、石柱、水晶吊灯、团花地毯。地毯的图案和配色在 `shared/content/carpet.ts`，卡牌游戏的背景也用它，要改就改那里。吊灯挡住玩家时会自己收起来。
+- 招牌、封面和小图都拼在一张大图上（`build.ts` 的 `signs`，2048×4096），放不下时大厅整个打不开，只剩列表。封面和招牌都是 384 宽，一排正好五个；现在还能再放五款，再多就要把它们缩小或分成两张。
 - 招牌高度别超过现在的，不然会挡住后面一排站人的地方。
 - 开不了 WebGL 时只显示列表。
 
