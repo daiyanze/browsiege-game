@@ -2,7 +2,7 @@
 // does gives the pose it should have, the picture runs after it, so that every move flows into the next, and the
 // limbs find their own way between hip and foot and between shoulder and paw. Lengths are pixels of the picture.
 import { CAST } from '../../../shared/content/cast';
-import { BEAT, HERO_OF, HZ, LURE, MOVE, SHOT, type HeroId, type Role } from './data';
+import { BEAT, HERO_OF, HZ, LURE, MOVE, QUICK, SHOT, TALL, type HeroId, type Role } from './data';
 import { LEGS } from './legs';
 import { shade, type Card, type Rgb, type Solid, type V3 } from './solid';
 import { SWAP, type Player, type State } from './sim';
@@ -30,9 +30,10 @@ export interface Pose {
 interface Aim extends Pose { /** Turned further than it looks. */ turn: number; has: boolean; sharp: number }
 const stand = (): Aim => ({ hip: 1, hx: 0, hz: 0, pitch: 0, roll: 0, bend: 0.08, twist: 0, stiff: 0, f0: [-7, 0, 0], f1: [7, 0, 1], h0: [-15, -25, 4], h1: [15, -25, 4], ball: [12, -22, 12], tip: 0, turn: 0, has: false, sharp: 20 });
 
-/** Legs, back and breadth. Those under the hoop are the big ones. */
-const BUILD: Record<Role, [leg: number, back: number, wide: number]> = { PG: [30, 20, 3.4], SG: [32, 21, 3.8], SF: [33.5, 22, 4.6], PF: [35, 23, 5.6], C: [36, 24, 6.6] };
-export const tall = (h: HeroId): number => { const [a, b] = BUILD[HERO_OF[h].role]; return a + b + 33 + (NECK[h] ?? 0); };
+/** Legs, back and breadth: the first two by how tall somebody is, the last by position, since those under the hoop are the big ones. */
+const WIDE: Record<Role, number> = { PG: 3.4, SG: 3.8, SF: 4.6, PF: 5.6, C: 6.6 };
+const build = (h: HeroId): [leg: number, back: number, wide: number] => { const all = TALL[h] / 100 / PX - 33 - (NECK[h] ?? 0); return [all * 0.6, all * 0.4, WIDE[HERO_OF[h].role]]; };
+export const tall = (h: HeroId): number => TALL[h] / 100 / PX;
 /** Who carries the head higher than the others, by how much. */
 const NECK: Partial<Record<HeroId, number>> = { giraffe: 10 };
 const NO_LEGS: Partial<Record<HeroId, true>> = { snake: true, snail: true, octopus: true, crab: true };
@@ -82,7 +83,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
 
   // The ball bounces beside the paw that has it.
   const bounce = (x: number, z: number, high: number, rate = 0.2) => {
-    const up = Math.abs(Math.sin(tick * rate)), [leg, back] = BUILD[p.role], floor = -(leg * o.hip + back), y = floor + BALL_PX + up * high;
+    const up = Math.abs(Math.sin(tick * rate)), [leg, back] = build(p.hero), floor = -(leg * o.hip + back), y = floor + BALL_PX + up * high;
     o.ball = [x, y, z];
     const paw: V3 = [x * 0.96, Math.max(y + BALL_PX + 1, floor + 27), z - 1];
     if (x < 0) o.h0 = paw; else o.h1 = paw;
@@ -133,6 +134,8 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
       o.h0 = gone ? way(after, [0, [-9, 24, 9]], [0.5, [-21, 10, 11]], [1, [-15, -10, 8]]) : [h[0] - 7, h[1], h[2] + 1];
       o.twist = 0.22 * (1 - after); o.bend = t < SHOT.up ? 0.24 : gone ? 0.08 + after * 0.12 : -0.04;
       if (air) { const kick = ease((t - a.go + 6) / 8); o.f0 = [-7, mix(12, 2, kick), mix(-15, -9, kick)]; o.f1 = [7, mix(9, 5, kick), mix(-12, 11, kick)]; }
+      // To the side: the body leans that way, the leg behind stays out.
+      if (a.kind === 'side') { const w = ease((t - SHOT.up + 3) / 7) * (1 - after), out = a.tx; set({ roll: out * 0.24 * w, hx: out * 4 * w, twist: 0.22 * (1 - after) - out * 0.12 * w }); if (air) { const trail: V3 = [-out * 17, 5, -5], tuck: V3 = [out * 5, 13, -7]; o.f0 = out > 0 ? trail : tuck; o.f1 = out > 0 ? tuck : trail; } }
       if (a.kind === 'fade') { const kick = ease((t - SHOT.up) / 11) * (1 - after); set({ pitch: air ? -0.38 : -0.1, stiff: air ? 1 : 0, f0: [-6, 2, 1], f1: [6, 4 + 17 * kick, 5 + 22 * kick], hz: -3 }); }
       break;
     }
@@ -189,17 +192,27 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
     case 'leap': {
       if (a.style && !has) {
         // Up with the paw drawn back, and then right through the ball.
-        const hit = a.x2 > 0 ? a.t - a.x2 : a.t - 21, v = way(hit, [-9, [side * 18, 25, -9]], [-2, [side * 17, 32, -15]], [3, [side * 3, 37, 17]], [9, [-side * 12, 6, 26]], [15, [-side * 18, -14, 15]]);
+        const hit = a.x2 > 0 ? a.t - a.x2 : a.t - 17, v = way(hit, [-9, [side * 18, 25, -9]], [-3, [side * 17, 32, -15]], [0, [side * 5, 38, 15]], [5, [-side * 9, 14, 28]], [10, [-side * 19, -12, 17]], [18, [-side * 17, -16, 6]]);
         set({ f0: [-10, hit > 0 ? 6 : 15, hit > 0 ? 12 : -18], f1: [10, hit > 0 ? 3 : 7, hit > 0 ? -6 : -8], tip: 6, bend: hit > 0 ? 0.36 : -0.24, roll: side * (hit > 0 ? 0.16 : -0.1), sharp: 40 });
+        // A hit goes through the whole body, from the shoulder down.
+        if (a.x2 > 0) { const k = ease(hit / 5) * (1 - ease((hit - 12) / 10)); set({ twist: -side * 0.5 * k, bend: 0.1 + 0.4 * k, roll: -side * 0.18 * k, sharp: 52 }); }
         const low2: V3 = [-side * 17, hit > 0 ? -14 : 12, hit > 0 ? -6 : 9];
         if (side > 0) { o.h1 = v; o.h0 = low2; } else { o.h0 = v; o.h1 = low2; }
         break;
       }
-       const down = a.t > 34; set({ f0: [-6, 6, -6], f1: [6, 2, 1], tip: 6, bend: 0.02, sharp: 28 }); o.h0 = a.t < 4 ? [-18, -18, -18] : down ? [-22, 4, 9] : [-7, 30, 6]; o.h1 = a.t < 4 ? [18, -18, -18] : down ? [22, 6, 9] : [6, 35, 8]; if (a.t > 4) { const tuck = Math.sin(Math.min(1, a.t / 40) * Math.PI); o.f0 = [-12, 3 + tuck * 14, -5 - tuck * 10]; o.f1 = [12, 2 + tuck * 10, -3 - tuck * 6]; } if (has) { both(mix(24, 4, ease((a.t - 24) / 14)), 11); o.h0[0] -= 2; o.h1[0] += 2; o.bend = 0.16; } break; }
-    case 'land': { const k = 1 - ease(a.t / Math.max(8, a.long)); set({ hip: 0.9 - 0.14 * k, bend: 0.14 + 0.18 * k, f0: [-10, 0, 1], f1: [10, 0, -2] }); o.h0 = [-19, -17 + 7 * k, 7]; o.h1 = [19, -17 + 7 * k, 7]; if (has) both(-4, 12); break; }
+      // So many times as quick as it was drawn for.
+      const at = a.t * QUICK.leap, down = at > 34; set({ f0: [-6, 6, -6], f1: [6, 2, 1], tip: 6, bend: 0.02, sharp: 28 }); o.h0 = a.t < 4 ? [-18, -18, -18] : down ? [-22, 4, 9] : [-7, 30, 6]; o.h1 = a.t < 4 ? [18, -18, -18] : down ? [22, 6, 9] : [6, 35, 8]; if (a.t > 4) { const tuck = Math.sin(Math.min(1, at / 40) * Math.PI); o.f0 = [-12, 3 + tuck * 14, -5 - tuck * 10]; o.f1 = [12, 2 + tuck * 10, -3 - tuck * 6]; } if (has) { both(mix(24, 4, ease((at - 24) / 14)), 11); o.h0[0] -= 2; o.h1[0] += 2; o.bend = 0.16; } break; }
+    case 'land': {
+      if (a.style) {
+        // Its shot has been hit away: the arms fly up and back, and it comes down leaning back.
+        const k = ease(a.t / 4) * (1 - ease((a.t - 13) / 11));
+        set({ hip: 0.94, pitch: -0.34 * k, bend: -0.12 * k + 0.1, twist: side * 0.3 * k, f0: [-9, air ? 7 : 0, air ? 11 : 2], f1: [9, air ? 2 : 0, air ? 4 : -3], h0: mixed([-17, -14, 6], [-22, 24, -9], k), h1: mixed([17, -14, 6], [22, 27, -7], k), sharp: 40 });
+        break;
+      }
+      const k = 1 - ease(a.t / Math.max(8, a.long)); set({ hip: 0.9 - 0.14 * k, bend: 0.14 + 0.18 * k, f0: [-10, 0, 1], f1: [10, 0, -2] }); o.h0 = [-19, -17 + 7 * k, 7]; o.h1 = [19, -17 + 7 * k, 7]; if (has) both(-4, 12); break; }
     case 'steal': { const k = Math.sin(Math.min(1, a.t / 15) * Math.PI); low(0.76, 11); set({ bend: 0.28 + 0.3 * k, twist: side * 0.55 * k, hz: 5 * k, sharp: 36 }); if (speed < 2) { const front: V3 = [side * 9, 0, 3 + 13 * k], rear: V3 = [-side * 11, 0, -5]; if (side > 0) { o.f1 = front; o.f0 = rear; } else { o.f0 = front; o.f1 = rear; } } const v: V3 = [side * 6 * (1 - k) + side * 3, -15, 11 + 22 * k]; if (side > 0) { o.h1 = v; o.h0 = [-17, -14, 3]; } else { o.h0 = v; o.h1 = [17, -14, 3]; } break; }
     case 'drive': {
-      const t = a.t / a.long, k = ease(t), from = side, tox = -side, [leg, back] = BUILD[p.role], turn = Math.PI * 2;
+      const t = a.t / a.long, k = ease(t), from = side, tox = -side, [leg, back] = build(p.hero), turn = Math.PI * 2;
       // Where the floor is for the ball, from between the shoulders.
       const floor = () => BALL_PX - (leg * o.hip + back), hop = (times: number) => Math.abs(Math.cos(t * Math.PI * times));
       /** The ball where it should be, with the paw that is on its side on top of it, and the other one out for balance. */
@@ -298,7 +311,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
 /** Everything a little further than somebody real would go: the players are small, and a move has to be seen from the far end of the court. */
 function big(o: Aim, p: Player): void {
   if (p.act.do === 'fall' || p.act.do === 'dive') return;
-  const hip = Math.max(0.62, 1 - (1 - o.hip) * 1.12), down = BUILD[p.role][0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && Math.hypot(p.vx, p.vy) > 0.5;
+  const hip = Math.max(0.62, 1 - (1 - o.hip) * 1.12), down = build(p.hero)[0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && Math.hypot(p.vx, p.vy) > 0.5;
   o.hip = hip; o.pitch *= 1.05; o.roll *= 1.1; o.twist *= 1.15; o.hx *= 1.1; o.hz *= 1.1;
   o.bend = Math.min(0.56, 0.08 + (o.bend - 0.08) * 1.08);
   if (!runs) for (const f of [o.f0, o.f1]) { f[0] *= 1.05; f[1] *= 1.05; f[2] *= 1.08; }
@@ -382,7 +395,7 @@ export function cut(sheet: ImageData): Map<HeroId, Head> {
 const DIGITS = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71122', '75757', '75717'];
 /** Draws one player. `turn` is the way it looks: 0 at us, a quarter to the right. */
 export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: number | null, rim = true): [number, number] | null {
-  const [leg, back, wide] = BUILD[HERO_OF[hero].role], shirt = TEAM[team], shorts = SHORTS[team], hip = leg * o.hip;
+  const [leg, back, wide] = build(hero), shirt = TEAM[team], shorts = SHORTS[team], hip = leg * o.hip;
   const [cp, sp, cr, sr] = [Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.roll), Math.sin(o.roll)];
   /** From the hips, turned with the body. */
   const from = (x: number, y: number, z: number): V3 => { const y1 = y * cp - z * sp, z1 = z * cp + y * sp; return [o.hx + x * cr + y1 * sr, hip + y1 * cr - x * sr, o.hz + z1]; };

@@ -9,7 +9,7 @@ import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { lines } from './guide';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { CUPS, enter, foeOf, report, resumed, squad, toGo, type Run } from './cups';
-import { GROUNDS, HEROES, HERO_OF, HZ, isTrick, LENGTHS, ROLES, SIZES, TIMING, type Ground, type HeroId, type Size } from './data';
+import { GROUNDS, HEROES, HERO_OF, HZ, isTrick, LENGTHS, ROLES, SIZES, TALL, TIMING, type Ground, type HeroId, type Size } from './data';
 import { Stage, TEAMS, load, picture, portrait, type Look } from './render';
 import { DRILLS, Sim, beyond, canDo, idle, isDunk, lineup, type Input, type Drill } from './sim';
 import { BONUS, MOST, ODDS, SKILLS, allowed, canOf, raised, type SkillId } from './skills';
@@ -178,7 +178,7 @@ function startDrill(): void {
   fresh();
 }
 /** What there is to do in each part of practice, and what has been done since the page was opened. */
-const TO_DO: Record<Drill, Goal[]> = { shoot: ['jump', 'fake', 'fade', 'layup', 'switch', 'float', 'hook', 'dunk'], attack: ['run', 'dash', 'cross', 'behind', 'under', 'spin', 'hesi', 'step', 'score'], defend: ['stance', 'hands', 'steal', 'block', 'box', 'rebound'] };
+const TO_DO: Record<Drill, Goal[]> = { shoot: ['jump', 'fake', 'side', 'fade', 'bank', 'layup', 'switch', 'float', 'hook', 'dunk'], attack: ['run', 'dash', 'cross', 'behind', 'under', 'spin', 'hesi', 'step', 'score'], defend: ['stance', 'hands', 'steal', 'block', 'box', 'rebound'] };
 const did = new Set<Goal>();
 const goals = (): Goal[] => { const can = canOf(HERO_OF[hero].role, skillsOf(hero)); return TO_DO[drill].filter((g) => (g !== 'float' || can.float) && (g !== 'hook' || can.hook) && (g !== 'dunk' || can.dunk)); };
 const goalName = (g: Goal): string => (g in T.feats ? T.feats[g as 'fake'] : g in T.moves ? T.moves[g as 'dash'] : T.kinds[g as 'jump']);
@@ -232,6 +232,7 @@ function choose(h: HeroId): void {
   const { role, stats } = HERO_OF[h], best = [...STATS].sort((a, b) => stats[b] - stats[a]);
   $('name').textContent = nameOf(h);
   $('role').textContent = `${T.roles[role][0]} ${role}`;
+  $('tall').textContent = T.height(TALL[h]);
   $('about').textContent = T.best2(T.stats[best[0]], T.stats[best[1]]);
   $('job').textContent = T.roles[role][1];
   group = ROLES.indexOf(role);
@@ -353,27 +354,27 @@ function tell(): void {
     const p = 'id' in e ? s.players[e.id] : null;
     const mine = p?.id === me;
     if (mine && s.drill) {
-      if (e.e === 'shot') done(e.kind as Goal); else if (e.e === 'drive') done(e.how as Goal); else if (e.e === 'fake' || e.e === 'score' || e.e === 'steal' || e.e === 'block' || e.e === 'rebound') done(e.e);
+      if (e.e === 'shot') { done(e.kind as Goal); if (e.bank) done('bank'); } else if (e.e === 'drive') done(e.how as Goal); else if (e.e === 'fake' || e.e === 'score' || e.e === 'steal' || e.e === 'block' || e.e === 'rebound') done(e.e);
     }
     const loud = mine ? 1 : 0.5;
     switch (e.e) {
       case 'shot': {
         sound.play('shot', loud);
-        if (mine && p) stage.word(p, `${T.kinds[e.kind]} ${Math.round(e.pct * 100)}%${e.off === null ? '' : ` ${Math.abs(e.off) <= TIMING.exact ? T.timing.exact : e.off < 0 ? T.timing.early : T.timing.late}`}`, e.pct >= 0.45 ? '#8df0a5' : e.pct >= 0.28 ? '#ffe08a' : '#ff9c9c');
+        if (mine && p) stage.word(p, `${e.bank ? `${T.feats.bank} · ` : ''}${T.kinds[e.kind]} ${Math.round(e.pct * 100)}%${e.off === null ? '' : ` ${Math.abs(e.off) <= TIMING.exact ? T.timing.exact : e.off < 0 ? T.timing.early : T.timing.late}`}`, e.pct >= 0.45 ? '#8df0a5' : e.pct >= 0.28 ? '#ffe08a' : '#ff9c9c');
         break;
       }
       case 'score': {
         sound.play('net');
         sound.play(isDunk(e.kind) ? 'dunk' : p!.team === own() ? 'point' : 'against', isDunk(e.kind) ? 1 : 0.8);
         stage.scored(sim, p!.team, isDunk(e.kind));
-        stage.say(e.kind === 'alley' || e.kind === 'putback' ? `${T.kinds[e.kind]}!` : isDunk(e.kind) ? T.dunk : e.pts === 3 ? T.three : `+${e.pts}`, 1.1, p!.team ? '#ffc2c7' : '#cfe3ff');
+        stage.say(e.kind === 'alley' || e.kind === 'putback' ? `${T.kinds[e.kind]}!` : isDunk(e.kind) ? T.dunk : e.pts === 3 ? T.three : e.bank ? `${T.feats.bank} +${e.pts}` : `+${e.pts}`, 1.1, p!.team ? '#ffc2c7' : '#cfe3ff');
         if (e.helper >= 0) stage.word(s.players[e.helper], T.assist, '#ffffff');
         break;
       }
       case 'rim': sound.play('rim', Math.min(1, e.speed / 5)); break;
-      case 'board': sound.play('board', Math.min(1, e.speed / 5)); break;
+      case 'board': sound.play('board', Math.min(1, e.speed / 5)); stage.knocks(s.ball.x, s.ball.y, s.ball.z); break;
       case 'bounce': sound.play('bounce', Math.min(1, e.speed / 6)); break;
-      case 'block': sound.play('block'); stage.word(p!, T.blocked, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.dust(s.ball.x, s.ball.y, s.ball.z, 10, TEAMS[p!.team], 2.2); break;
+      case 'block': sound.play('block'); if (e.hard) sound.play('dunk', 0.55); stage.word(p!, T.blocked, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.swats(s.ball.x, s.ball.y, s.ball.z, TEAMS[p!.team], e.hard); break;
       case 'steal': sound.play('steal'); stage.word(p!, T.stolen, p!.team ? '#ffc2c7' : '#cfe3ff'); break;
       case 'rebound': case 'grab': case 'catch': sound.play('catch', loud); break;
       case 'pass': sound.play('pass', loud); break;

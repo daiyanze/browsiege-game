@@ -323,6 +323,8 @@ await game('hoops', 'switch', async (page, pad, { check, hidden, shot }) => {
   await mate(false); await pad.frames(3); await pad.press('east'); await pad.frames(2); await mate(true);
   check('the right button before the ball comes shoots on the catch', await page.waitForFunction(() => hoops.sim.s.players[hoops.me].act.do === 'shot', null, { timeout: 3000 }).then(() => true, () => false));
   await pad.frames(60); await page.evaluate(() => { const s = hoops.sim.s; s.phase = 'live'; s.side = 0; s.ball.held = hoops.me; s.clear = true; Object.assign(s.players[hoops.me], { x: 0, y: 8 }); s.players[hoops.me].act.do = 'free'; });
+  await pad.stick(0.95, 0); await pad.hold('east', true, 14); check('the stick to the side and the right button is a shot to that side', await page.evaluate(() => hoops.sim.s.players[hoops.me].act.kind) === 'side'); await pad.hold('east', false); await pad.stick(0, 0);
+  await pad.frames(60); await page.evaluate(() => { const s = hoops.sim.s; s.phase = 'live'; s.side = 0; s.ball.held = hoops.me; s.clear = true; Object.assign(s.players[hoops.me], { x: 0, y: 8 }); s.players[hoops.me].act.do = 'free'; });
   await pad.press('south'); await pad.frames(12); check('the lower button passes', !(await me()).held);
   await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause'); await shot('pause');
   check('the table names the buttons', !(await hidden('#how kbd')) && (await page.textContent('#how kbd')) === 'A');

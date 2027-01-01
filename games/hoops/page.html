@@ -158,7 +158,8 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 #p-skill{gap:4px}#p-skill>p{font-size:12px;line-height:1.2}#skills{gap:5px}#skills button{min-height:58px;padding:3px 8px;line-height:1.2}
 #p-match,#p-cup{gap:7px}.set{grid-template-columns:62px minmax(0,1fr);gap:6px;font-size:13px}.set button{min-height:42px}#cups button{min-height:42px;padding:2px 4px}#cup-info{font-size:12px}.tree{font-size:10.5px}.tree p{padding:0 5px;line-height:1.45}.tree>div{gap:4px}.tree h4{line-height:1.2}#anew{min-height:42px;padding:2px 8px;font-size:12px}
 .big{min-height:46px;font-size:19px}#title footer{gap:2px}}
-@media(orientation:landscape) and (max-height:340px){#p-skill>p,#kit{display:none}#skills{gap:4px}#skills button{min-height:42px;padding:2px 7px;line-height:1.1}#stats i{display:none}#stats div{grid-template-columns:1fr auto!important}.touch #todo{grid-template-columns:1fr 1fr;font-size:12px;gap:3px 10px}.touch #p-drill:not([hidden]){gap:4px}#body{height:72px}#drill-about{font-size:12px}.tree p{line-height:1.35;padding:0 6px}.tree>div{gap:3px}#anew{padding:0 8px;font-size:12px}#p-cup{gap:3px}#cup-info{line-height:1.2}#tree{margin-top:-2px}#pick{gap:3px}#heroes{gap:2px}#title{padding-top:calc(3px + var(--t));padding-bottom:calc(3px + var(--b));row-gap:2px}#p-match{gap:3px}.tree p{line-height:1.2}.tree h4{line-height:1.1}}
+@media(max-width:400px) and (max-height:700px){.touch #todo{font-size:12px;gap:2px 8px;line-height:1.2}.touch #drill-about{font-size:12.5px}}
+@media(orientation:landscape) and (max-height:340px){#p-skill>p,#kit{display:none}#skills{gap:4px}#skills button{min-height:42px;padding:2px 7px;line-height:1.1}#stats i{display:none}#stats div{grid-template-columns:1fr auto!important}.touch #todo{grid-template-columns:1fr 1fr;font-size:11.5px;gap:2px 10px;line-height:1.2}.touch #p-drill:not([hidden]){gap:4px}#body{height:72px}#drill-about{display:none}.tree p{line-height:1.35;padding:0 6px}.tree>div{gap:3px}#anew{padding:0 8px;font-size:12px}#p-cup{gap:3px}#cup-info{line-height:1.2}#tree{margin-top:-2px}#pick{gap:3px}#heroes{gap:2px}#title{padding-top:calc(3px + var(--t));padding-bottom:calc(3px + var(--b));row-gap:2px}#p-match{gap:3px}.tree p{line-height:1.2}.tree h4{line-height:1.1}}
 @media(max-width:389px) and (orientation:portrait){#title{padding-left:8px;padding-right:8px}#heroes div{column-gap:1px}#heroes button{border-radius:6px}}
 @media(max-height:600px) and (orientation:portrait) and (max-width:620px){#body{height:72px}#about,#kit{display:none}#stats{grid-column:2;grid-template-columns:repeat(3,1fr);line-height:1.15}#title footer{display:grid;grid-template-columns:minmax(0,1fr) 46%;align-items:center}#start{min-width:0;padding:0 8px}#title{gap:4px}#pick{gap:4px}#heroes{gap:1px}#skills button{min-height:52px}.tree p{line-height:1.25}#p-match,#p-cup{gap:5px}#sum{font-size:12px;line-height:1.2}}
 @media(max-width:620px),(max-height:500px){#groups{gap:4px}#groups button{min-height:42px;font-size:14px;padding:2px}}
@@ -185,7 +186,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
   <header><h1 data-t="title"></h1><p data-t="intro"></p><a class="plain hall" data-t="hall" hidden></a></header>
   <div id="card">
     <canvas id="body" width="112" height="108"></canvas>
-    <h3><b id="name"></b><span id="role"></span></h3>
+    <h3><b id="name"></b><span id="role"></span><span id="tall"></span></h3>
     <p id="about"></p>
     <p id="job"></p>
     <div id="kit"></div>

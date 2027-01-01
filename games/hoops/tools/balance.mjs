@@ -3,12 +3,13 @@
 import { build } from 'esbuild';
 import { from, purse, tell } from '../../../tools/auto/tell.mjs';
 const out = await build({ stdin: { contents: "export * from './games/hoops/src/coins';export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export { Rng } from './shared/engine';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Sim, lineup, Rng, HEROES, HERO_OF, SKILLS, idle: still, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
+const { Sim, lineup, Rng, HEROES, HERO_OF, CLOCK, SKILLS, idle: still, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
 const [n = 20, a = 0.6, b = 0.6, who = '-', ground = 'half', size = 3, minutes = 4, only = ''] = process.argv.slice(2);
 const idle = who === 'idle', hero = idle || who === '-' ? '' : who;
 const pay = purse();
 let stuck = 0;
 const sum = { games: 0, blue: 0, red: 0, wins: 0, overtime: 0, ticks: 0, late: 0, out: 0 };
+const early = [0, 0, 0, 0];
 const kinds = {}, by = {}, seen = {}, skills = {};
 const bearers = only && only !== 'none' ? HEROES.filter((h) => SKILLS[HERO_OF[h].role].includes(only)) : HEROES;
 for (let g = 0; g < +n; g++) {
@@ -24,7 +25,7 @@ for (let g = 0; g < +n; g++) {
       seen[e.e] = (seen[e.e] || 0) + 1;
       if (e.e === 'drive') seen[`> ${e.how}`] = (seen[`> ${e.how}`] || 0) + 1;
       if (e.e === 'skill') skills[e.skill] = (skills[e.skill] || 0) + 1;
-      if (e.e === 'shot') { last = e.kind === 'jump' ? (e.pts === 3 ? 'three' : 'middle') : e.kind; const k = (kinds[last] ??= { tried: 0, made: 0, odds: 0 }); k.tried++; k.odds += e.pct; }
+      if (e.e === 'shot') { last = e.kind === 'jump' ? (e.pts === 3 ? 'three' : 'middle') : e.kind; const k = (kinds[last] ??= { tried: 0, made: 0, odds: 0 }); k.tried++; k.odds += e.pct; if (e.pts === 3) early[Math.min(3, Math.floor((CLOCK[ground] - sim.s.clock) / 150))]++; }
       if (e.e === 'score') kinds[last].made++;
     }
   }
@@ -37,6 +38,7 @@ for (let g = 0; g < +n; g++) {
 const per = (v) => (v / sum.games).toFixed(1);
 console.log(`${sum.games} games  blue ${per(sum.blue)} : ${per(sum.red)} red  blue wins ${sum.wins}  overtime ${sum.overtime}  minutes ${(sum.ticks / 3000 / sum.games).toFixed(1)}`);
 if (!process.env.SHORT) {
+  console.log(`threes by how long the attack has lasted: under 3 s ${per(early[0])}, 3 to 6 s ${per(early[1])}, 6 to 9 s ${per(early[2])}, later ${per(early[3])}`);
   console.log(Object.entries(seen).map(([k, v]) => `${k} ${per(v)}`).join('  '));
   console.log(Object.entries(skills).map(([k, v]) => `${k} ${per(v)}`).join('  '));
   console.table(Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, { perGame: +per(v.tried), made: +(v.made / v.tried).toFixed(2), expected: +(v.odds / v.tried).toFixed(2) }])));

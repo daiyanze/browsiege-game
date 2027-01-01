@@ -2,7 +2,7 @@
 // `skill` of their team, 0 to 1, sets how soon they notice things and how often they choose well.
 // They think of every basket as if it stood at y = 0; `out` turns what they want back into the real court.
 import { foresee, type Ball } from '../../../shared/engine';
-import { ARC, BEAT, CAN, FALL, HZ, REACH, RIM, leapOf, type Role } from './data';
+import { ARC, BEAT, CAN, HZ, QUICK, CLOCK, RIM, reachOf, riseOf, type Role } from './data';
 import { RULES, SOLIDS, apart, beyond, canDo, has, idle, statsOf, toRim, type Input, type Player, type Sim } from './sim';
 
 interface P2 { x: number; y: number }
@@ -165,10 +165,16 @@ function withBall(sim: Sim, p: Player): Input {
     m.think = Math.round(38 - skill * 30 + sim.chance() * 8);
     const late = Math.max(0, 1 - s.clock / (7 * HZ)), here = worth(sim, p, idle()), away: Input = { ...idle(), x: -inward.x, y: -inward.y }, near = room(sim, p);
     // Good players wait for a good shot; everybody takes what there is when time runs out.
-    const bar = 1.27 - (1 - skill) * 0.3 - late * 0.95 - (p.has > 150 ? 0.06 : 0) + greed(sim, p);
+    // Early in an attack nobody throws from far out, unless the ball has found somebody who is alone; the attack is there to find something better.
+    const gone = (CLOCK[s.ground] - s.clock) / HZ - (s.ground === 'full' ? 2.5 : 0), alone = near > 1.6 && p.has < 60 && p.dribble === 0 && gone > 1.5, far = beyond(at) ? (alone ? -0.3 : -0.12 + 1.5 * Math.max(0, 1 - gone / 3.4)) : 0;
+    const bar = 1.27 + far - (1 - skill) * 0.3 - late * 0.95 - (p.has > 150 ? 0.06 : 0) + greed(sim, p);
     // Leaning back over somebody close, if that is what this one is good at.
     const back = near < 1.6 && d > 2 && (CAN[p.role].fade || CAN[p.role].hook) ? worth(sim, p, away) : 0;
-    if (back > bar - (CAN[p.role].fade ? 0.16 : 0.02) && back > here) { m.hold = 14; return { ...away, shoot: true }; }
+    if (back > bar - (beyond(at) ? 0 : CAN[p.role].fade ? 0.16 : 0.02) && back > here) { m.hold = 14; return { ...away, shoot: true }; }
+    // Or up to the side that is away from them.
+    const turn = near < 1.9 && d > 2 ? sim.foes(p).reduce((a, b) => (apart(p, a) < apart(p, b) ? a : b)) : null, s2 = turn && inward.x * (turn.y - p.y) - inward.y * (turn.x - p.x) > 0 ? -1 : 1, aside: Input = { ...idle(), x: -inward.y * s2, y: inward.x * s2 };
+    const sideways = turn ? worth(sim, p, aside) : 0;
+    if (sideways > here && sideways > bar - (beyond(at) ? 0 : CAN[p.role].fade ? 0.24 : 0.14)) { m.hold = 14; return { ...aside, shoot: true }; }
     if (here > bar || (s.clock < 55 && d < 8.5)) {
       // A fake first, now and then, if somebody is close.
       m.hold = near < 1.7 && s.clock > 120 && p.dribble !== 1 && sim.chance() < 0.12 + skill * 0.14 ? 4 : 14;
@@ -183,7 +189,7 @@ function withBall(sim: Sim, p: Player): Input {
     let best: Player | null = null, most = here + 0.06 - late * 0.1;
     for (const q of sim.mates(p)) {
       if (cut(sim, p, q) || sim.flies(q) || sim.far(q, q.team) > 10) continue;
-      const v = worth(sim, q, idle()) + (s.humans.includes(q.id) ? 0.12 : 0) + (q.pose === 'post' ? 0.06 : 0) - greed(sim, q) * 2 + (sim.chance() - 0.5) * (0.5 - skill * 0.35);
+      const v = worth(sim, q, idle()) + (s.humans.includes(q.id) ? 0.12 : 0) + (q.pose === 'post' ? 0.06 : 0) + (statsOf(q).three > 5 && room(sim, q) > 1.6 && beyond(sim.local(q.team, q)) ? 0.34 : 0) - greed(sim, q) * 2 + (sim.chance() - 0.5) * (0.5 - skill * 0.35);
       if (v > most) { most = v; best = q; }
     }
     if (best && (p.has > 26 || most > 1.1) && sim.chance() < 0.55 + skill * 0.2) return passTo(p, best);
@@ -260,7 +266,7 @@ function defend(sim: Sim, p: Player, h: Player | null): Input {
     if (m.how === 0) {
       const near = apart(p, h!) < 1.5;
       // Up so that the paw is highest when the ball is about to leave, the better the closer to it.
-      m.react = Math.round(h!.act.do === 'rush' ? Math.max(3, h!.act.go - 19 - h!.act.t + (sim.chance() - 0.5) * (46 - skill * 36)) : 11 + (1 - skill) * 22 * sim.chance() + sim.chance() * 8);
+      m.react = Math.round(h!.act.do === 'rush' ? Math.max(3, h!.act.go - 15 - h!.act.t + (sim.chance() - 0.5) * (46 - skill * 36)) : 15 + (1 - skill) * 22 * sim.chance() + sim.chance() * 8);
       m.how = near && sim.chance() < 0.24 + skill * 0.22 + statsOf(p).block * 0.04 ? 2 : 1;
     }
     if (m.react > 0) { m.react--; if (m.how === 2 && h!.act.do === 'rush' && p.act.do === 'free') return to(p, (h!.x + h!.act.tx) / 2, (h!.y + h!.act.ty) / 2, 0.15); }
@@ -303,11 +309,11 @@ function forBall(sim: Sim, p: Player): Input {
     m.y = Math.max(0.4, Math.min(c.deep - 0.4, y + (sim.chance() - 0.5) * wrong));
     m.lob = secs;
   }
-  const big = canDo(p).box, mates = sim.mates(p), first = mates.every((q) => apart(q, m) >= apart(p, m) - 0.01), rise = leapOf(st) / FALL;
+  const big = canDo(p).box, mates = sim.mates(p), first = mates.every((q) => apart(q, m) >= apart(p, m) - 0.01), rise = riseOf(st);
   // Up, if the ball will be within reach at the top of the jump.
   if (s.fly.touched && flat < 1.3 && b.vz < 1 && b.z > 1.9) {
     const z = b.z + b.vz * rise * 0.7 - 4.9 * (rise * 0.7) ** 2;
-    if (z < REACH + rise * 3.2 && sim.chance() < 0.1 + skill * 0.16 + st.board * 0.012) return { ...to(p, b.x, b.y, 0.1), shoot: !p.was.shoot };
+    if (z < reachOf(p.hero) + rise * QUICK.leap * 3.2 && sim.chance() < 0.1 + skill * 0.16 + st.board * 0.012) return { ...to(p, b.x, b.y, 0.1), shoot: !p.was.shoot };
   }
   if (first || (big && toRim(near) < 4.5) || flat < 1.6) {
     const i = to(p, m.x, m.y, 0.15);

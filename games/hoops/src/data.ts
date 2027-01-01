@@ -75,6 +75,14 @@ export const HERO_OF = {
   giraffe: g('C', of(4, 4, 7, 4, 6, 8, 7, 3, 4, 9, 10)),
 };
 export type HeroId = keyof typeof HERO_OF;
+/** How tall each of them stands, in centimetres. */
+export const TALL: Record<HeroId, number> = {
+  rabbit: 168, fox: 178, hamster: 160, dog: 180, raccoon: 172, duck: 166, snake: 184, monkey: 175,
+  frog: 176, penguin: 180, owl: 182, peacock: 190, chameleon: 179, llama: 198, flamingo: 196, cat: 184,
+  badger: 188, kangaroo: 203, lion: 201, bat: 190, rooster: 186, shark: 202, opossum: 187, tiger: 200,
+  croc: 206, pig: 198, goat: 203, crab: 194, beaver: 195, sloth: 204, snail: 196, rhino: 210,
+  elephant: 216, gorilla: 212, panda: 208, capybara: 204, turtle: 202, octopus: 209, puffer: 205, giraffe: 224,
+};
 /** Those with the ball in their hands first, those under the hoop last. */
 export const HEROES = Object.keys(HERO_OF) as HeroId[];
 
@@ -96,12 +104,22 @@ export const leapOf = (s: Stats): number => 6 + s.jump * 0.14;
 export let GRAVITY = 9.8;
 /** What pulls the players down. More than the ball, so that they go up high and still come down in time. */
 export let FALL = 14;
+/** How many times quicker than that a jump for the ball and a jump shot are over, as high as ever. */
+export const QUICK = { leap: 1.35, shot: 1.13 } as const;
+/** Seconds to the top of a jump for the ball. */
+export const riseOf = (s: Stats): number => leapOf(s) / (FALL * QUICK.leap);
 /** How high the paws reach from the ground, standing with arms up. */
 export const REACH = 2.3;
+/** The same for one of them: the tall ones get a little further up. */
+export const reachOf = (h: HeroId): number => REACH + (TALL[h] - 195) * 0.006;
 export const BODY = 0.33;
 
 /** Ticks of a jump shot: how long the button must be down for one, and from then on: leaving the ground, letting go, the end. */
 export const SHOT = { least: 8, up: 7, go: 23, end: 46 } as const;
+/** Shots off the board: between which angles, in degrees from straight in front, and from how far; layups from further round. So high they hit it, so many seconds later they are in, and that much more surely. */
+export const BANK = { shot: [30, 62], near: 1.5, far: 5.2, layup: [18, 82], z: 3.52, secs: 0.3, gain: 0.03 } as const;
+/** Ticks in which everything stands still when a paw hits the ball of a shot. */
+export const SWAT = 5;
 export const FAKE = 25;
 /** Ticks of a dunk or a layup before the feet leave the ground, and how high they go. */
 export const GATHER = { dunk: 13, layup: 8 } as const;

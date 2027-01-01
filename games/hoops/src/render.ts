@@ -60,6 +60,12 @@ export class Stage {
   private ballWas: Was = { x: 0, y: 0, z: 0 };
   private net = 0;
   private shake = 0;
+  /** Paws that have hit a shot, the way such a ball flies, and where a ball has hit a board and how long ago. */
+  private hits: { x: number; y: number; z: number; t: number; color: string; hard: boolean }[] = [];
+  private path: (Was & { t: number })[] = [];
+  private knock = { x: 0, z: 0, end: 0, t: 9 };
+  /** Whether a shot from where one stands would go off the board. */
+  private square = false;
   private close = 0;
   private cx = 0;
   private f = 0.7;
@@ -116,7 +122,7 @@ export class Stage {
   steer(i: Input): Input { return this.look === 'side' ? { ...i, x: -i.y, y: i.x } : i; }
   /** How far the picture is moved to the side at most. */
   private get reach(): number { return this.full ? (this.tall ? 9.4 : 6.6) : this.tall ? 3.1 : this.look === 'side' ? 0.4 : 0.5; }
-  reset(): void { this.bits = []; this.was = []; this.banner.t = 0; this.shake = this.net = this.close = 0; this.land = null; this.figures = []; this.cx = 0; }
+  reset(): void { this.bits = []; this.hits = []; this.path = []; this.was = []; this.banner.t = 0; this.shake = this.net = this.close = 0; this.land = null; this.figures = []; this.cx = 0; }
   /** A short jolt of the picture, for one's own great moments. */
   jolt(): void { if (!this.still) this.shake = Math.max(this.shake, 0.45); }
   say(word: string, secs = 1.1, color = '#ffffff'): void { this.banner = { word, t: secs, color }; }
@@ -128,6 +134,13 @@ export class Stage {
   dust(x: number, y: number, z: number, n: number, color: string, speed = 2, big = 1): void {
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.bits.push({ x, y, z, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: speed * big * (0.5 + (i % 3) * 0.5), t: 0, of: 0.5 + (i % 4) * 0.1, size: (0.1 + (i % 3) * 0.04) * big, color }); }
   }
+  /** A paw hits the ball of a shot: a flash, rays, bits that fly, and a jolt. */
+  swats(x: number, y: number, z: number, color: string, hard: boolean): void {
+    this.hits.push({ x, y, z, t: 0, color, hard });
+    this.dust(x, y, z, hard ? 14 : 7, color, hard ? 4 : 2.2, 0.55);
+    if (hard) this.jolt();
+  }
+  knocks(x: number, y: number, z: number): void { const end = y > 12 ? 1 : 0; this.knock = { x: end ? -x : x, z, end, t: 0 }; this.dust(x, y, z, 5, '#ffffff', 1, 0.6); }
   scored(sim: Sim, team: number, dunk: boolean): void {
     const rim = sim.rim(team);
     this.net = 1;
@@ -205,8 +218,21 @@ export class Stage {
       g.fillStyle = '#ffffff';
       for (let i = 0; i < 3; i++) { const q = this.at(...T([0.5 + i * 0.17, BOARD.y, BOARD.high - 0.14])); g.beginPath(); g.arc(q.x, q.y, k * 0.055, 0, TAU); g.fill(); }
     }
+    // The ball against the board: a ring that grows where it hit. And the square lights up for whoever can use it.
+    const hit = this.knock, y = BOARD.y + 0.02;
+    if (this.square && end === this.aims) {
+      if (this.look === 'side') L([[-0.3, y, 3.05], [0.3, y, 3.05], [0.3, y, 3.5], [-0.3, y, 3.5], [-0.3, y, 3.05]], '#ffd23f', INK, k * 0.05);
+      else L([[-0.3, y, 3.05], [0.3, y, 3.05], [0.3, y, 3.5], [-0.3, y, 3.5], [-0.3, y, 3.05]], 'rgba(255,210,63,.5)', '#f08a2c', k * 0.07);
+    }
+    if (hit.t < 0.35 && hit.end === end) {
+      const u = hit.t / 0.35, r = 0.16 + u * 0.38;
+      g.globalAlpha = 1 - u;
+      L(Array.from({ length: 17 }, (_, i): P3 => [hit.x + Math.cos((i / 16) * TAU) * r, y, hit.z + Math.sin((i / 16) * TAU) * r]), null, '#f08a2c', k * 0.09 * (1 - u * 0.6));
+      g.globalAlpha = 1;
+    }
     this.rim(end, true);
   }
+  private aims = 0;
   /** The rim and its net. The half towards us is drawn again over a ball that is falling through. */
   private rim(end: number, all: boolean): void {
     const T = (p: P3) => this.turned(end, p), k = this.at(...T([0, RIM.y, RIM.z])).k, net = this.rimAt === end ? this.net : 0;
@@ -354,6 +380,13 @@ export class Stage {
     this.court();
 
     const mine = s.players[me];
+    this.knock.t += dt;
+    this.square = !!mine && h === mine && s.clear && s.phase === 'live' && sim.banks(mine, 'jump');
+    this.aims = mine && sim.rim(mine.team).y > 12 ? 1 : 0;
+    // A ball that has been hit away leaves a streak.
+    for (const q of this.path) q.t += dt;
+    this.path = this.path.filter((q) => q.t < 0.3);
+    if (!h && s.fly.swat && s.fly.t < 34) this.path.push({ ...b, t: 0 });
     const target = h && h.id === me && s.phase === 'live' ? sim.aimPass(mine, i).id : -1;
     // Where a ball in the air will come down.
     if (!h && s.fly.kind !== 'pass' && s.fly.touched && s.phase === 'live' && b.z > 1.2) {
@@ -370,6 +403,20 @@ export class Stage {
       list.push({ y, draw: () => { const q = this.at(b.x, b.y, b.z); this.round(q.x, q.y, q.k * (BALL_R / 0.155), s.tick * 0.3); if (b.z < RIM.z + 0.12 && b.z > 2.2 && near < 0.4) this.rim(end, false); } });
     }
     list.sort(GroundView.order).forEach((q) => q.draw());
+
+    for (let n = 1; n < this.path.length; n++) { const [q, r] = [this.path[n - 1], this.path[n]], u = 1 - q.t / 0.3, a = this.at(q.x, q.y, q.z), c = this.at(r.x, r.y, r.z); g.globalAlpha = u * 0.7; this.draws([a, c], null, TEAMS[s.players[s.fly.by]?.team ?? 0], a.k * 0.26 * u); }
+    g.globalAlpha = 1;
+    this.hits = this.hits.filter((q) => (q.t += dt) < 0.42);
+    for (const q of this.hits) {
+      const at = this.at(q.x, q.y, q.z), u = q.t / 0.42, big = at.k * (q.hard ? 1 : 0.6), out = 1 - (1 - u) ** 3;
+      // White at first, then rays and a ring that run outwards and get thin.
+      if (u < 0.3) { g.globalAlpha = 1 - u / 0.3; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(at.x, at.y, big * (0.3 + u), 0, TAU); g.fill(); }
+      g.globalAlpha = 1 - u;
+      g.lineCap = 'round';
+      for (let n = 0; n < 10; n++) { const a = (n / 10) * TAU + 0.2, far = n % 2 ? 1 : 0.72, [r0, r1] = [big * (0.28 + out * 0.75 * far), big * (0.45 + out * 1.05 * far)]; for (const [c, w] of [[INK, 0.13], [n % 2 ? '#ffffff' : q.color, 0.075]] as const) { g.strokeStyle = c; g.lineWidth = big * w * (1 - u * 0.7); g.beginPath(); g.moveTo(at.x + Math.cos(a) * r0, at.y + Math.sin(a) * r0); g.lineTo(at.x + Math.cos(a) * r1, at.y + Math.sin(a) * r1); g.stroke(); } }
+      g.strokeStyle = '#ffffff'; g.lineWidth = big * 0.1 * (1 - u); g.beginPath(); g.arc(at.x, at.y, big * (0.3 + out * 0.6), 0, TAU); g.stroke();
+      g.globalAlpha = 1;
+    }
 
     // Dust, words and the big word in the middle.
     this.bits = this.bits.filter((q) => (q.t += dt) < q.of);
