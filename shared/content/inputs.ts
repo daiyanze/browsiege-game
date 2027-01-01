@@ -1,6 +1,7 @@
 // What a game with keys, a gamepad and thumbs needs for its page of controls, without being written anew: it gives the
 // `Keys` and `Pad` it had, but what they listen to is one `Controls`, in which players choose other buttons. The game
 // says what each action is called, and its hints ask `named` what the buttons are called now.
+import { unfolded } from './fit';
 import { Controls, Keys, Shell, type Bound, type Device, type Guide, type GuideRow, type Pad, type PadButton, type Screen } from '../engine';
 import { gameGuide, keyNames, lang } from './guide';
 import { SETTING_WORDS, lobby, type gameSettings } from './settings';
@@ -175,7 +176,7 @@ function plain<K extends string, B extends string>(o: {
     if (around.escape) addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && shell!.playing && around.escape!()) e.stopImmediatePropagation(); }, true);
     shell = new Shell<string, any>(around.screens, { ...rest, pause: { keys: pause!.keys, pad: pause!.pad } }, {
       ...kept, during: around.during, alone: around.alone, front: () => (ready ? front() : null), change: around.change,
-      back: () => { if (!close()) around.back?.(); }, hints: () => change(false),
+      back: () => { if (!close() && !unfolded()) around.back?.(); }, hints: () => change(false),
     });
     // Until the game has its pictures and words and shows it.
     around.screens.title.hidden = true;

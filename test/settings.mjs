@@ -12,6 +12,9 @@ const { outputFiles: [tune] } = await build({ entryPoints: ['lobby/src/tune.ts']
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const LANGS = { zh: '设置', en: 'Settings', fr: 'Réglages', de: 'Einstellungen', 'pt-BR': 'Configurações' };
 const LOCALES = { zh: 'zh-CN', en: 'en-US', fr: 'fr-FR', de: 'de-DE', 'pt-BR': 'pt-BR' };
+/** Where M does something else. */
+const MUTE = { blockade: 'KeyN' };
+const HALL = 'http://hall.test/index.html';
 const fakePad = () => {
   const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), timestamp: 0 };
   window.padIn = false;
@@ -29,8 +32,10 @@ async function game(id) {
     if (lobby) await page.addInitScript((l) => { if (!localStorage.getItem('lobby')) localStorage.setItem('lobby', JSON.stringify(l)); }, lobby);
     let body = html.replace(/<html[^>]*>/, (t) => t.replace(/ lang="[^"]*"/, '').replace('<html', `<html lang="${lang}"${lobby ? ' data-hall="lobby:"' : ''}`));
     if (lobby) body = body.replace('<meta charset="utf-8">', () => `<meta charset="utf-8"><script>${tune.text}</script>`);
+    // Two pages from files do not always hear of each other's storage.
+    await page.route('http://hall.test/**', (r) => { const f = `dist/${id}${new URL(r.request().url()).pathname}`; return existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: '' }); });
     await page.route('**/index.html', (r) => r.fulfill({ contentType: 'text/html', body }));
-    await page.goto(`file://${process.cwd()}/dist/${id}/index.html`);
+    await page.goto(lobby ? HALL : `file://${process.cwd()}/dist/${id}/index.html`);
     await ready(page);
     return { page, errors, context };
   };
@@ -39,7 +44,10 @@ async function game(id) {
   /** From the title into a round, over whatever pages lie between, and to the pause page. */
   const pause = async (page) => {
     for (let i = 0; i < 40 && await mode(page) !== 'paused'; i++) {
-      await page.evaluate((start) => { if (document.body.dataset.screen === 'play') { document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); return; } [...document.querySelectorAll(start)].find((b) => b.checkVisibility() && !b.disabled)?.click(); }, '#start,#cast #leave,[data-first]');
+      await page.evaluate((ways) => {
+        if (document.body.dataset.screen === 'play') { const stop = matchMedia('(pointer: coarse)').matches && [...document.querySelectorAll('button#pause,button#hold')].find((e) => e.checkVisibility()); if (stop) return stop.click(); document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); return; }
+        for (const way of ways) { const b = [...document.querySelectorAll(way)].find((e) => e.checkVisibility() && !e.disabled); if (b) return b.click(); }
+      }, ['#start', '#cast #leave', '[data-first]']);
       await page.waitForTimeout(150);
     }
     return await mode(page) === 'paused';
@@ -64,9 +72,9 @@ async function game(id) {
     check('muted', s.muted && s.level === 0, JSON.stringify(s));
     await page.keyboard.press('Escape');
     check('Escape closes only them', !(await seen(page)).open && await mode(page) === 'paused', await mode(page));
-    await page.keyboard.press('KeyM'); s = await seen(page);
-    check('M lets one hear it again, as loud as before', !s.muted && s.level === half, JSON.stringify(s));
-    await page.keyboard.press('KeyM');
+    await page.keyboard.press(MUTE[id] ?? 'KeyM'); s = await seen(page);
+    check('the key for it lets one hear it again, as loud as before', !s.muted && s.level === half, JSON.stringify(s));
+    await page.keyboard.press(MUTE[id] ?? 'KeyM');
     await page.reload(); await ready(page); s = await seen(page);
     check('all is kept', s.muted && s.sound === 0.5, JSON.stringify(s));
     await pause(page); await page.click(button); await page.click('#settings .row button:first-child'); s = await seen(page);
@@ -125,9 +133,10 @@ async function game(id) {
     const { page, errors, context } = await open('zh', 960, 600, false, { games: 5, buzz: true });
     const s = await seen(page), twice = await page.evaluate(() => { const c = new AudioContext(), knobs = [], make = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { knobs.push(1); return make.call(this); }; c.createGain().connect(c.destination); AudioContext.prototype.createGain = make; return knobs.length > 1; });
     check('in the lobby its volume comes on top, once', s.sound === 1 && s.level > 0 && s.level < full && !twice, JSON.stringify({ ...s, full, twice }));
-    const other = await context.newPage(); await other.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<p>' })); await other.goto(`file://${process.cwd()}/dist/${id}/index.html`);
+    const other = await context.newPage(); await other.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<p>' })); await other.goto(HALL);
+    await page.bringToFront();
     await other.evaluate(() => localStorage.setItem('lobby', JSON.stringify({ games: 0 })));
-    check('what is changed out there counts at once', await page.waitForFunction(() => window.tuned.sounds[0].level === 0, null, { timeout: 3000 }).then(() => true, () => false));
+    check('what is changed out there counts at once', await page.waitForFunction(() => window.tuned.sounds[0].level === 0, null, { timeout: 5000, polling: 100 }).then(() => true, () => false));
     check('no errors in the lobby', !errors.length, errors.join(' | '));
     await context.close();
   };
