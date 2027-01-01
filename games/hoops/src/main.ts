@@ -13,6 +13,7 @@ import { GROUNDS, HEROES, HERO_OF, HZ, isTrick, LENGTHS, ROLES, SIZES, TALL, eas
 import { Stage, TEAMS, load, picture, portrait, type Look } from './render';
 import { DRILLS, Sim, beyond, canDo, idle, isDunk, lineup, type Input, type Drill } from './sim';
 import { BONUS, MOST, ODDS, SKILLS, allowed, canOf, raised, type SkillId } from './skills';
+import { music } from './music';
 import { sound } from './sound';
 import { SKILL, STATS, T, nameOf, type Goal, type Now } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -466,6 +467,7 @@ let filmed = false;
 const body = $<HTMLCanvasElement>('body').getContext('2d')!;
 let clock = 0;
 function frame(dt: number): void {
+  music.page('game');
   command(dt);
   if (mode === 'title' && model) { clock += dt * 60; portrait(body, model, 0.5 + Math.sin(clock * 0.012) * 0.7, clock); }
   if (mode !== 'play' && mode !== 'done' && !live) return;

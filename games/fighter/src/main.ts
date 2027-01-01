@@ -18,6 +18,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
+import { newMusic } from './music';
 import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -32,6 +33,7 @@ const NOTES = {
   round: ['triangle', 392, 392, 0.16, 0.12], go: ['triangle', 520, 1050, 0.3, 0.13], ko: [['sine', 150, 26, 0.7, 0.4], ['sawtooth', 500, 60, 0.6, 0.08]], tick: ['square', 880, 860, 0.05, 0.04], won: [['triangle', 523, 523, 0.14, 0.13], ['triangle', 659, 659, 0.14, 0.13, 0.14], ['triangle', 784, 1046, 0.5, 0.14, 0.28]], lost: ['sawtooth', 280, 60, 0.9, 0.1], pick: ['square', 640, 880, 0.06, 0.05],
 } satisfies Record<string, Note | Hiss | (Note | Hiss)[]>;
 const sound = new Synth<keyof typeof NOTES>(NOTES);
+const music = newMusic(sound);
 const stage = new Stage($<HTMLCanvasElement>('stage'));
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake(), 46, 0.5);
 
@@ -129,6 +131,7 @@ function mute(): void { sound.muted = !sound.muted; for (const b of document.que
 
 // ---- screens -----------------------------------------------------------------------------------------------------------
 const loop = new Loop((dt) => {
+  music.page('game');
   command(dt);
   // The last blow is seen slowly.
   const s = sim?.s, slow = s && !live && s.phase === 'ko' && s.t < 34 ? 0.34 : 1;

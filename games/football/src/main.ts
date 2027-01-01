@@ -12,6 +12,7 @@ import { FORMATIONS, HZ } from './data';
 import { Stage, dress, map, portrait, shot, type Hud, type Shot } from './render';
 import PICTURES from 'virtual:players';
 import { Sim, idle, type Event, type Input } from './sim';
+import { music } from './music';
 import { crowd, sound } from './sound';
 import { T, forPad } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -271,6 +272,7 @@ function board(dt: number): void {
 const small = $<HTMLCanvasElement>('map');
 let mapIn = 0;
 const loop = new Loop((dt) => {
+  music.page('game');
   command(dt);
   if (mode === 'load') return;
   const human = mode !== 'title';

@@ -12,6 +12,7 @@ import { Pay } from '../../../shared/content/pay';
 import { HEIGHTS, HZ, LEVELS, RACERS } from './data';
 import { Stage, figures } from './render';
 import { Sim, idle, type Input, type Racer } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock, exact } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -266,6 +267,7 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
+  music.page('game');
   controls.read();
   if (pad.active && mode === 'play' && !$('skip').hidden && pad.pressed('north')) sim.stop();
   menu.read(dt);

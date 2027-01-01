@@ -17,6 +17,7 @@ import { COVER, H, HOME, MAPS, MapId, SITES, W, cast, clear, isWall, loadMap, si
 import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
+import { newMusic } from './music';
 import { Sound } from './sound';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Input as Sent, type Opts, type Round } from './online';
@@ -47,6 +48,7 @@ const chosen = {
 const save = (): void => keep('unpack', chosen);
 
 const sound = new Sound();
+const music = newMusic(sound);
 let view: View;
 let sim: Sim, bots: Bots;
 let state: 'start' | 'play' | 'paused' | 'done' = 'start';
@@ -858,6 +860,7 @@ function happened(events: Event[]): void {
   drops.fall(null);
 }
 const frame = (secs: number): void => {
+  music.scene(state === 'play' || state === 'paused' ? 'game' : null, state === 'paused');
   command(secs);
   // Nobody can hold up the others.
   const on = state === 'play';

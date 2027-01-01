@@ -15,6 +15,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
+import { newMusic } from './music';
 import { RULES } from './mods';
 import { hyp } from '../../../shared/content/hyp';
 
@@ -32,6 +33,7 @@ const NOTES = {
   boss: ['sawtooth', 70, 190, 0.7, 0.13], won: ['triangle', 520, 1320, 0.8, 0.14], lost: ['sawtooth', 280, 60, 0.9, 0.12],
 } satisfies Record<string, Note | Hiss | (Note | Hiss)[]>;
 const sound = new Synth<keyof typeof NOTES>(NOTES);
+const music = newMusic(sound);
 const stage = new Stage($<HTMLCanvasElement>('stage'));
 const pay = new Pay(), drops = new Drops($('stage'), () => { const b = mine(); return place(b.x, b.y, b.z + 120); });
 const place = (x: number, y: number, z: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, BACK + y - z);
@@ -109,6 +111,7 @@ function mute(): void {
 
 // ---- screens ---------------------------------------------------------------------------------------
 const loop = new Loop((dt) => {
+  music.page('game');
   command(dt);
   let between = loop.between;
   // With friends the round goes on while one looks at the pause page.

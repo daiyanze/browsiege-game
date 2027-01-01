@@ -113,35 +113,70 @@ export function slow<C extends string>({ bpm, chords, verse, bridge, steady = fa
   ] };
 }
 
+/** What is heard of a chord above its bass, in half tones. */
+const KINDS: Record<string, readonly number[]> = { maj7: [4, 7, 11], maj9: [4, 7, 11, 14], 6: [4, 7, 9, 14], m7: [0, 3, 7, 10], m6: [0, 3, 7, 9], 9: [4, 7, 10, 14], '7b9': [4, 7, 10, 13], sus: [0, 5, 7, 10], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9] };
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], note = (n: number): string => `${NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
+/** `Dm7`, `G9`, `Bbmaj7`: the keys stay between F3 and E4, so that one chord goes smoothly into the next. */
+export function chord(name: string): Chord {
+  const m = /^([A-G])([#b]?)(.+)$/.exec(name), kind = m && KINDS[m[3]];
+  if (!m || !kind) throw new Error(`No chord: ${name}`);
+  const root = (TONES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? 11 : 0)) % 12, low = 38 + ((root + 10) % 12), fifth = kind.includes(6) ? 6 : 7;
+  return [note(low), note(low + fifth - 12 >= 38 ? low + fifth - 12 : low + fifth), [...new Set(kind.map((k) => 53 + ((root + k + 7) % 12)))].sort((a, b) => a - b).map(note).join('+')];
+}
+/** The same as `slow`, written in one line for eight bars: `Dm7 E5:3 C5 A4:4 | G9 …`, each bar with its chord and what the bell plays above it. */
+export function ballad(bpm: number, verse: string, bridge: string, more: { steady?: boolean; up?: number } = {}): Song {
+  const chords: Record<string, Chord> = {};
+  const half = (text: string): [string[], string] => {
+    const bars = text.split('|').map((b) => b.trim().split(/\s+/));
+    for (const [c] of bars) chords[c] ??= chord(c);
+    return [bars.map(([c]) => c), bars.map(([, ...tune]) => tune.join(' ')).join(' | ')];
+  };
+  return slow({ bpm, chords, verse: half(verse), bridge: half(bridge), ...more });
+}
+
 /** How long a bit of music is heard after somebody set how loud it is, in milliseconds. */
 const TASTE = 2500;
 export class GameMusic<N extends string = string> extends Music<N> {
   private first: N;
   private until = 0;
+  private ears = new AbortController();
+  private pages: { off: Element[]; rest: Element[]; game: Element | null } | null = null;
   constructor(songs: Record<N, Song>, private sound: { muted: boolean }, volume = 0.5) {
     super(Object.fromEntries(Object.entries<Song>(songs).map(([k, s]) => [k, song(s)])) as unknown as Record<N, Tune>, volume);
     this.first = Object.keys(songs)[0] as N;
     // A browser lets sound begin from a press alone, and Safari only when the finger leaves.
-    for (const e of ['pointerup', 'touchend', 'keydown', 'click']) document.addEventListener(e, () => { if (this.now) this.wake(); }, { capture: true, passive: true });
+    for (const e of ['pointerup', 'touchend', 'keydown', 'click']) document.addEventListener(e, () => { if (this.now && !this.muted) this.wake(); }, { capture: true, passive: true, signal: this.ears.signal });
   }
   /** Says in every picture what is to be heard, or null for nothing, and whether the round is paused. */
   scene(name: N | null, paused = false): void {
     const taste = performance.now() < this.until;
     if (taste) { name ??= this.now ?? this.first; paused = false; }
     this.muted = this.sound.muted;
-    if (name === null) { if (this.now !== null) this.stop(0.8); } else if (name !== this.now) { this.play(name, this.now === null ? 0.3 : 1); this.wake(); }
+    if (name === null) { if (this.now !== null) this.stop(0.8); } else if (name !== this.now) { this.play(name, this.now === null ? 0.3 : 1); if (!this.muted) this.wake(); }
     this.hold(paused && name !== null);
   }
+  /** The same for a game whose pages have the usual ids: nothing on the title and at the end, a rest on the page of the pause and while one looks something up. */
+  page(name: N): void {
+    const of = (...ids: string[]) => ids.map((id) => document.getElementById(id)).filter((e) => !!e), seen = (e: Element) => !e.closest('[hidden]');
+    const p = (this.pages ??= { off: of('title', 'load', 'cast', 'maps', 'outfit', 'done'), rest: of(document.getElementById('paused') ? 'paused' : 'pause', 'rules', 'look'), game: document.getElementById('game') });
+    if (p.off.some(seen)) return this.scene(null);
+    const rest = p.rest.some(seen);
+    this.scene(rest ? this.now : p.game && !seen(p.game) ? null : name, rest);
+  }
+  /** For a game that goes and leaves its page as it was. */
+  override close(): void { this.ears.abort(); super.close(); }
   /** Lets a bit of it be heard although the round is paused or has not begun. */
   taste(): void { this.until = performance.now() + TASTE; this.wake(); }
 }
 
 /** The music of this page, for the page of settings. */
 let here: GameMusic | null = null;
+declare global { interface Window { gameMusic?: GameMusic } }
 export const musicHere = (): GameMusic | null => here;
 /** Make it once, before `gameSettings`. The first song is the one that is heard when its loudness is set. */
 export function gameMusic<N extends string>(songs: Record<N, Song>, sound: { muted: boolean }, volume?: number): GameMusic<N> {
   const m = new GameMusic<N>(songs, sound, volume);
-  here = m as unknown as GameMusic;
+  // On the window for the tests.
+  here = window.gameMusic = m as unknown as GameMusic;
   return m;
 }

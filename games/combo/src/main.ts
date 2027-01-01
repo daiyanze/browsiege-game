@@ -16,6 +16,7 @@ import { Demos } from './demo';
 import { Renderer, cap, colorsOf, skillIcon } from './render';
 import { Sim, idle, type GameEvent, type Input } from './sim';
 import { mapOf } from './maps';
+import { newMusic } from './music';
 import { newSound } from './sound';
 import { T } from './words';
 import { Party, type Deal, type Live } from '../../../shared/online';
@@ -28,6 +29,7 @@ import { hyp } from '../../../shared/content/hyp';
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage');
 const sound = newSound();
+const music = newMusic(sound);
 let art: Renderer;
 let demos: Demos;
 let sim: Sim;
@@ -439,7 +441,7 @@ function tickFrame(dt: number): void {
   }
   if (loop.due(!still)) art.draw(sim, still ? 0 : dt, between, mode === 'title' ? { x: 550, y: 380 } : null);
 }
-const loop = new Loop((dt) => { command(dt); demos.tick(dt); tickFrame(dt); }, HZ);
+const loop = new Loop((dt) => { music.page('game'); command(dt); demos.tick(dt); tickFrame(dt); }, HZ);
 function fit(): void {
   const on = document.body.classList.contains('playing');
   // Panels above and below do not cover the page.

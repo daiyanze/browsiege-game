@@ -19,6 +19,7 @@ import { MENU, lines } from './guide';
 import { SKILLS, decide, hint } from './bots';
 import * as value from './coins';
 import { ALL, Game, HEARTS, HOUSE, QUEEN, SIGNS, best, likes, rank, suit, sum, took, view, type Card, type Act, type Play, type State } from './rules';
+import { music } from './music';
 import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table } from './online';
@@ -356,7 +357,7 @@ function command(dt: number): void {
   if (way?.[0]) { stood = (at + way[0] + cards.length) % cards.length; cards[stood].focus(); } else if (way && way[1] < 0) pick(c); else if (way && picked.has(c)) toggle(c);
   if (pad.pressed(pad.yes)) toggle(c); else if (pad.pressed(pad.no)) { if (picked.size) { picked.clear(); changed(); } }
 }
-const loop = new Loop((dt) => { command(dt); tick(dt); });
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; $('resume').hidden = !saved; }

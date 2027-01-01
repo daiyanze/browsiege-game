@@ -18,6 +18,7 @@ import { Party, type Deal, type Did, type Turns } from '../../../shared/online';
 import { online, type Act, type Opts, type Sight, type Table } from './online';
 import { HZ, Physics, type Shot } from './physics';
 import { Match, YELLOW, groupOf, type Option } from './rules';
+import { music } from './music';
 import { hush, sound, table as real, wake } from './sound';
 import { PAINT, RED, SNOOKER, View, type Guide } from './view';
 import { T, nameOf } from './words';
@@ -660,6 +661,7 @@ function hear(): void {
 }
 const loop = new Loop(frame, HZ, 0.05);
 function frame(dt: number): void {
+  music.page('game');
   controls.read();
   menu.read(dt);
   if (turns && mode !== 'play' && mode !== 'pause') heard();
