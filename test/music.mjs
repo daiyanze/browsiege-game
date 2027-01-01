@@ -2,7 +2,7 @@
 // game itself, which has to be built first: when it plays, rests and is silent. `bun test/music.mjs [id]` runs one game, `bun test/music.mjs out <folder>` also writes the songs as .wav.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -49,7 +49,7 @@ const GAMES = {
 /** They have no page of the pause. */
 const NO_PAUSE = ['hearts', 'mahjong', 'maximize', 'partners'];
 if (!out) await Promise.all([0, 1, 2].map(async (lane) => { for (const id of ids.filter((_, i) => i % 3 === lane)) {
-  // The city plays inside of other pages, games/city/test has it.
+  // The city plays inside of other pages, see below.
   if (id === 'city') continue;
   const how = GAMES[id] ?? {}, context = await browser.newContext({ viewport: { width: 1100, height: 700 } }), page = await context.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -76,6 +76,20 @@ if (!out) await Promise.all([0, 1, 2].map(async (lane) => { for (const id of ids
   }
   check(`${id}: no errors`, !errors.length, errors.join(' | ')); await context.close();
 } }));
+// The city comes into a page that is open already, and leaves it as it was. Needs `bun build.mjs --test` and the fixtures of games/city.
+if (!out && (!only || only === 'city')) {
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1360, height: 820 } }), errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const now = () => page.evaluate(() => `${gameMusic.now} ${gameMusic.c?.state} ${gameMusic.muted}`), until = async (is) => { for (let i = 0; i < 40; i++) { if (is(await now())) return true; await page.waitForTimeout(100); } return false; };
+  await page.goto(new URL('../games/city/test/fixtures/article.html', import.meta.url).href);
+  await page.addScriptTag({ content: readFileSync('dist/extension-test/game.js', 'utf8') });
+  await page.waitForFunction(() => window.__browsiege?.debug()?.mode === 'play');
+  // Past the words it begins with.
+  for (const key of ['KeyE', 'KeyT', 'KeyE']) { await page.keyboard.press(key); await page.waitForTimeout(300); }
+  check('city: plays in the streets', await until((w) => w === 'streets running false'), await now());
+  await page.keyboard.press('Escape'); check('city: rests in the menu', await until((w) => w === 'streets suspended false'), await now());
+  await page.keyboard.press('KeyB'); check('city: the tide has its own', await until((w) => w.startsWith('tide')), await now());
+  check('city: no errors', !errors.length, errors.join(' | ')); await page.close();
+}
 await browser.close();
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);
