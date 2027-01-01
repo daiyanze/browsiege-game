@@ -1,7 +1,8 @@
-// The fifty skills: ten for each position, and everybody takes up to three of their own position onto the court.
+// The fifty skills in five groups of ten. Everybody takes up to three of them onto the court, whatever their position.
 // Only what they are called and who can have them stands here. What they do stands where the rules ask for them, in sim.ts.
-import { HEROES, HERO_OF, ROLES, type HeroId, type Role, type Stats } from './data';
+import { CAN, HEROES, HERO_OF, ROLES, type HeroId, type Role, type Stats } from './data';
 
+/** By the position each suits best, and for which they were made. */
 export const SKILLS = {
   PG: ['tab', 'chain', 'link', 'forward', 'popup', 'scroll', 'float', 'broken', 'tunnel', 'loop'],
   SG: ['quick', 'back', 'tilt', 'trend', 'corner', 'remote', 'hide', 'undo', 'hop', 'buffer'],
@@ -11,6 +12,30 @@ export const SKILLS = {
 } as const satisfies Record<Role, readonly string[]>;
 export type SkillId = (typeof SKILLS)[Role][number];
 export const MOST = 3;
+/** What each of them adds to what its owner is good at, out of 100, all of the time. Those that do less by themselves add more. */
+export const BONUS: Record<SkillId, Partial<Stats>> = {
+  tab: { run: 6 }, chain: { dribble: 8 }, link: { pass: 8 }, forward: { pass: 12 }, popup: { steal: 6 }, scroll: { steal: 10, run: 4 }, float: { close: 8 }, broken: { dribble: 10 }, tunnel: { dribble: 6 }, loop: { dribble: 8, pass: 4 },
+  quick: { three: 5 }, back: { middle: 8 }, tilt: { middle: 7 }, trend: { three: 8 }, corner: { three: 10 }, remote: { three: 7 }, hide: { run: 5, three: 5 }, undo: { pass: 15, middle: 5 }, hop: { dribble: 6, jump: 4 }, buffer: { dribble: 9 },
+  drag: { close: 9 }, full: { jump: 12 }, page: { middle: 9 }, patch: { close: 6, board: 6 }, adapt: { run: 3, pass: 3, dribble: 3, middle: 3, close: 3 }, chase: { block: 12 }, fast: { run: 7 }, spin: { dribble: 7, power: 5 }, hover: { dribble: 7 }, split: { jump: 8, dribble: 4 },
+  refresh: { board: 7, jump: 5 }, pin: { board: 9 }, hook: { close: 7 }, pop: { middle: 12 }, wall: { power: 6, steal: 4 }, push: { pass: 10, board: 5 }, brute: { power: 8, close: 4 }, again: { jump: 10 }, roller: { dribble: 12 }, whirl: { dribble: 8, close: 4 },
+  blocker: { block: 5 }, root: { power: 10 }, magnet: { board: 5 }, wide: { power: 12 }, upload: { pass: 14 }, top: { close: 7 }, shock: { power: 8, jump: 6 }, guard: { block: 8 }, bounce: { dribble: 8, power: 6 }, rewind: { dribble: 10, middle: 4 },
+};
+/** What somebody is good at together with what the skills add. Asked for all the time, so each is worked out once. */
+const sums = new Map<string, Stats>();
+export function raised(h: HeroId, skills: readonly SkillId[]): Stats {
+  const key = `${h} ${skills.join()}`, old = sums.get(key);
+  if (old) return old;
+  const s = { ...HERO_OF[h].stats };
+  for (const k of skills) for (const [a, n] of Object.entries(BONUS[k])) s[a as keyof Stats] += n / 10;
+  if (sums.size > 400) sums.clear();
+  sums.set(key, s);
+  return s;
+}
+/** What a position can do, and what a skill from another one teaches it. */
+export function canOf(role: Role, skills: readonly SkillId[]): (typeof CAN)[Role] {
+  const can = CAN[role], own = (...k: SkillId[]) => k.some((x) => skills.includes(x));
+  return { ...can, through: can.through || own('link'), float: can.float || own('float'), hook: can.hook || own('hook', 'top'), box: can.box || own('pin'), dunk: can.dunk || own('full', 'brute', 'refresh', 'shock') };
+}
 /** What each of them leans on, to find out whom it suits. */
 const LEAN: Record<SkillId, keyof Stats> = {
   tab: 'run', chain: 'dribble', link: 'pass', forward: 'pass', popup: 'steal', scroll: 'steal', float: 'close', broken: 'dribble',
@@ -36,8 +61,8 @@ export function usual(h: HeroId): SkillId[] {
   const list = [...all(h)], worth = (s: SkillId) => stats[LEAN[s]] + ((list.indexOf(s) * 3 + n * 7) % 10) * 0.45;
   return list.sort((a, b) => worth(b) - worth(a)).slice(0, MOST);
 }
-/** Only what this animal may take, each once and not too many. */
+/** Only what there is, each once and not too many. */
 export function allowed(h: HeroId, picks: unknown): SkillId[] {
-  return Array.isArray(picks) ? [...new Set(picks)].filter((s): s is SkillId => all(h).includes(s as SkillId)).slice(0, MOST) : usual(h);
+  return Array.isArray(picks) ? [...new Set(picks)].filter((s): s is SkillId => Object.hasOwn(ODDS, s as string)).slice(0, MOST) : usual(h);
 }
 export const COUNT = ROLES.reduce((n, r) => n + SKILLS[r].length, 0);

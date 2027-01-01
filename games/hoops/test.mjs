@@ -9,7 +9,7 @@ const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok
 
 async function rules() {
   const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export * from './games/hoops/src/cups'; export { Rng } from './shared/engine'; export { PX, animate } from './games/hoops/src/body';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { PX, animate, Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, DRILLS, GATHER, HZ, ODDS, TRICKS, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
+  const { PX, animate, Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, DRILLS, GATHER, HZ, ODDS, BONUS, FINISH, HANDLE, MOVE, SLAMS, TIMING, raised, statsOf, TRICKS, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
   const still = () => Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, idle()]));
   /** Blue has the ball behind the arc, the others stand far away and do nothing. */
   const alone = (hero, seed = 7) => {
@@ -46,7 +46,12 @@ async function rules() {
   check('40 animals, eight for every position', HEROES.length === 40 && ROLES.every((r) => HEROES.filter((h) => HERO_OF[h].role === r).length === 8));
   check('50 skills, ten for every position, and none that always comes', COUNT === 50 && ROLES.every((r) => new Set(SKILLS[r]).size === 10) && Object.values(ODDS).every((v) => v > 0 && v <= 0.65));
   for (const n of SIZES) check(`${n} against ${n}: the same positions on both sides, nobody twice`, HEROES.every((h) => { const [a, b] = lineup(h, new Rng(3), n); return a.includes(h) && new Set([...a, ...b]).size === n * 2 && a.every((x, i) => HERO_OF[x].role === HERO_OF[b[i]].role && slotOf(HERO_OF[x].role, n) === i); }));
-  check('nobody takes more than three skills, or those of another position', allowed('fox', [...SKILLS.PG]).length === MOST && !allowed('fox', ['shock', 'link']).includes('shock'));
+  check('three skills at most, from any position, and nothing made up', allowed('fox', [...SKILLS.PG]).length === MOST && allowed('fox', ['shock', 'link', 'hook']).join() === 'shock,link,hook' && !allowed('fox', ['toString', 'link', 7]).includes('toString'));
+  {
+    const base = HERO_OF.penguin.stats, up = raised('penguin', ['corner', 'trend', 'root']);
+    check('skills lift what somebody is good at, each by its own amount, and beyond 100', Math.round(base.three * 10) === 100 && Math.round(up.three * 10) === 118 && Math.round((up.power - base.power) * 10) === 10 && base.three === 10 && new Set(Object.values(BONUS).map((b) => Object.values(b).reduce((x, y) => x + y))).size > 5, `${up.three * 10}`);
+    check('every skill adds something that is shown', Object.keys(ODDS).every((k) => BONUS[k] && Object.entries(BONUS[k]).every(([s, n]) => s in base && n > 0 && n <= 15)));
+  }
   // A game in which one team has a skill is not the game without it.
   {
     // What they do, not how often they come.
@@ -148,7 +153,7 @@ async function rules() {
     // Across, then back across behind the back: one follows from the other, and then a pause has to come.
     const ways = [{ x: 1 }, { x: -1 }, { x: 1 }];
     for (const w of ways) { said.push(...go(sim, me, 24, (i) => ({ ...w, move: i === 0 })).filter((e) => e.e === 'drive').map((e) => e.how)); }
-    check('the moves follow one another', said.join() === 'cross,behind', said.join());
+    check('the moves follow one another', said.join() === 'cross,behind,spin', said.join());
     const b = alone('penguin');
     const how = go(b.sim, b.me, 60, (i) => ({ y: i < 14 ? 1 : 0, move: i === 0, shoot: i > 16 && i < 40 }));
     check('a step back and a shot out of it', how.some((e) => e.e === 'drive' && e.how === 'back') && how.find((e) => e.e === 'shot')?.kind === 'step');
@@ -186,6 +191,53 @@ async function rules() {
     let up = 0, let2 = 0, high = 0;
     for (let i = 0; i < 120 && !let2; i++) { sim.step({ ...still(), [me]: { ...idle(), shoot: true } }); if (!up && p.z > 0.05) up = i; high = Math.max(high, p.z); if (sim.events.some((e) => e.e === 'shot')) let2 = i; }
     check('a dunk takes two steps and hangs in the air', up >= GATHER.dunk - 2 && (let2 - up) / HZ >= 0.5 && high > 1.3, `${(up / HZ).toFixed(2)} s, ${((let2 - up) / HZ).toFixed(2)} s, ${high.toFixed(2)} m`);
+  }
+  // The ball leaves when the button is let go: too early or too late costs, and nobody can hold it for ever.
+  {
+    const shot = (at, close = false) => { const { sim, me, p } = alone('fox'); p.skills = p.on = []; if (close) Object.assign(p, { x: 0, y: 4.2 }); const ev = go(sim, me, 90, () => ({ y: close ? -1 : 0, shoot: !(p.act.best && p.act.t >= p.act.best + at) })); return ev.find((e) => e.e === 'shot'); };
+    for (const close of [false, true]) {
+      const [early, exact, late, never] = [-9, 0, 8, 999].map((at) => shot(at, close)), name = close ? 'a layup' : 'a jump shot';
+      check(`${name} is best at the top, worse too early or too late`, Math.abs(exact.off) <= TIMING.exact && early.off < -4 && late.off > 4 && exact.pct > early.pct * 1.15 && exact.pct > late.pct * 1.15, `${[early, exact, late].map((e) => `${e.off} ${e.pct.toFixed(2)}`).join(', ')}`);
+      check(`${name} leaves by itself in the end`, never.off === TIMING.late && never.pct < late.pct, `${never.off}`);
+    }
+  }
+  // Changing hands in the air: pushed to the side with the button still held; it takes its time and nothing jumps.
+  {
+    const { sim, me, p } = alone('fox');
+    p.skills = p.on = [];
+    Object.assign(p, { x: 0, y: 4.2 });
+    let far = 0, x = p.x, y = p.y, z = 0, from = 0, out = 0, shot;
+    for (let t = 0; t < 110 && !shot; t++) {
+      const up = p.act.do === 'rush' && p.act.t > p.act.pre + 4;
+      sim.step({ ...still(), [me]: { ...idle(), x: up ? 1 : 0, y: up ? 0 : -1, shoot: !(p.act.best && p.act.t >= p.act.best) } });
+      shot = sim.events.find((e) => e.e === 'shot');
+      if (p.act.kind === 'switch' && !from) from = t;
+      if (shot) out = t;
+      far = Math.max(far, Math.hypot(p.x - x, p.y - y, p.z - z)); x = p.x; y = p.y; z = p.z;
+    }
+    check('a push to the side changes hands, in more than a third of a second and without a jump', shot?.kind === 'switch' && (out - from) / HZ > 0.36 && far < 0.2, `${shot?.kind} ${((out - from) / HZ).toFixed(2)} s, ${far.toFixed(2)} m`);
+  }
+  // Left and right, and rows of them, are different moves; held down, one follows the other.
+  {
+    const seen = (sides, hero = 'fox') => { const { sim, me, p } = alone(hero); p.skills = p.on = []; const way = sides.flatMap((s, i) => (i < sides.length - 1 ? [s, s, s, s, 0] : [s, s, s])), ev = go(sim, me, way.length + 4, (i) => ({ x: way[i] ?? sides.at(-1) ?? 0, y: sides.length ? 0 : -1, move: i === way.length })); return ev.find((e) => e.e === 'drive')?.how; };
+    const row = [seen([]), seen([1]), seen([1, -1]), seen([-1, 1]), seen([1, -1, 1]), seen([1, 1])];
+    check('each row of sides is a move of its own', row.join() === 'dash,cross,behind,behind,under,spin', row.join());
+    const { sim, me, p } = alone('fox');
+    p.skills = p.on = [];
+    const all = go(sim, me, 90, (i) => ({ x: i % 30 < 15 ? 1 : -1, move: true })).filter((e) => e.e === 'drive').map((e) => e.how);
+    check('held down, every push to another side is the next move', all.length >= 3 && new Set(all).size > 1, all.join());
+  }
+  // What a position cannot do, no skill and no talent makes up for.
+  {
+    const time = (hero) => { const { sim, me, p } = alone(hero); p.skills = p.on = []; go(sim, me, 1, () => ({ x: 1, move: true })); return p.act.long; };
+    const [pg, sf, c] = [time('fox'), time('badger'), time('gorilla')];
+    check('moves are slower the bigger the position', pg < sf && sf < c && HANDLE.PG.most > HANDLE.C.most, `${pg}, ${sf}, ${c}`);
+    const much = (hero) => { let n = 0; for (let i = 0; i < 300; i++) { const { sim, p } = alone(hero, i + 1); p.skills = p.on = ['full', 'brute', 'shock']; p.run = true; Object.assign(p, { x: 0, y: 3.4 }); n += sim.slams(p); } return n / 300; };
+    const [low, mid, high] = [much('fox'), much('badger'), much('gorilla')];
+    check('how often somebody dunks ends where their position does', low <= SLAMS.PG[2] + 0.05 && mid <= SLAMS.SF[2] + 0.06 && high <= SLAMS.C[2] + 0.05 && low < mid && mid < high, [low, mid, high].map((v) => v.toFixed(2)).join());
+    const { sim, p } = alone('snake');
+    p.skills = ['drag', 'whirl', 'float']; p.on = []; Object.assign(p, { x: 0, y: 2.4 });
+    check('and so does how surely it goes in', sim.odds(p, 'layup') <= FINISH.PG.layup + 1e-9);
   }
   // Flat out: faster, for three seconds, and then the breath has to come back.
   {
@@ -271,11 +323,11 @@ async function rules() {
   // Somebody in the way makes it harder.
   {
     const { sim, me } = alone('badger');
-    const open = go(sim, me, 40, () => ({ shoot: true })).find((e) => e.e === 'shot').pct;
+    const open = go(sim, me, 60, () => ({ shoot: true })).find((e) => e.e === 'shot').pct;
     const b = alone('badger');
     Object.assign(b.sim.s.players[4], { x: 0, y: 5 });
     const ev = [];
-    for (let i = 0; i < 40; i++) { b.sim.step({ ...still(), [b.me]: { ...idle(), shoot: true }, 4: { ...idle(), move: true } }); ev.push(...b.sim.events); }
+    for (let i = 0; i < 60; i++) { b.sim.step({ ...still(), [b.me]: { ...idle(), shoot: true }, 4: { ...idle(), move: true } }); ev.push(...b.sim.events); }
     const tight = ev.find((e) => e.e === 'shot').pct;
     check('hands in the face lower the chance', tight < open - 0.08, `${open.toFixed(2)} open, ${tight.toFixed(2)} guarded`);
   }
@@ -355,6 +407,13 @@ async function keys() {
     check('three skills are taken along', await p.locator('#skills [aria-pressed=true]').count() === 3 && await p.locator('#skills button').count() === 10);
     await p.click('#skills [aria-pressed=false]');
     check('a fourth is not possible', await p.locator('#skills [aria-pressed=true]').count() === 3);
+    // From another group as well, and the numbers beside the picture go along.
+    const stat = (k) => p.locator(`[data-stat=${k}] b`).textContent().then(Number);
+    await p.click('#skills [aria-pressed=true]');
+    const before = await stat('block');
+    await p.click('#groups button:nth-child(5)'); await p.click('[data-skill=blocker]');
+    check('a skill of another position can be taken, and its number grows', await stat('block') === before + 5 && await p.locator('#stats b').count() === 11, `${before} ${await stat('block')}`);
+    await p.click('[data-skill=blocker]'); await p.click('#groups button:nth-child(1)'); await p.click('#skills [aria-pressed=false]');
     const [off, on] = await p.evaluate(() => ['true', 'false'].map((v) => document.querySelector(`#skills [aria-pressed=${v}]`).dataset.skill));
     await p.click(`[data-skill=${off}]`); await p.click(`[data-skill=${on}]`);
     // Another court, another number, from the side.
@@ -394,6 +453,10 @@ async function keys() {
     await ready(p);
     await p.keyboard.down('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.up('ArrowRight');
     check('the arrows move', (await mine(p)).x > 0.4);
+    await p.waitForTimeout(700); await ready(p);
+    for (const k of ['ArrowLeft', 'ArrowRight']) { await p.keyboard.down(k); await p.waitForTimeout(70); if (k === 'ArrowLeft') await p.keyboard.up(k); }
+    await p.keyboard.down('a'); await p.waitForTimeout(60); await p.keyboard.up('a'); await p.keyboard.up('ArrowRight');
+    { const w = await p.evaluate(() => { const m = hoops.sim.s.players[hoops.me]; return [m.act.how, m.act.do, m.flicks.join()]; }); check('left, right and A is another move than A alone', w[0] === 'behind', w.join(' ')); }
     for (const key of ['Space', 'ShiftLeft']) {
       await ready(p);
       await p.keyboard.down(key); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(350);
@@ -445,6 +508,13 @@ async function touch() {
     check('the other thumb shoots at the same time', (await mine(p)).tried === 1);
     await send('touchEnd');
     await ready(p);
+    const move = await mid('#b-move');
+    await send('touchStart', { ...stick, id: 1 });
+    for (const x of [-50, 50]) { await send('touchMove', { x: stick.x + x, y: stick.y, id: 1 }); await p.waitForTimeout(70); }
+    await send('touchStart', { x: stick.x + 50, y: stick.y, id: 1 }, { ...move, id: 2 }); await p.waitForTimeout(60);
+    check('left and right on the stick, then the move button: a move of its own', await p.evaluate(() => hoops.sim.s.players[hoops.me].act.how) === 'behind');
+    await send('touchEnd');
+    await ready(p);
     const run = await mid('#b-run');
     await send('touchStart', { ...stick, id: 1 }); await send('touchMove', { x: stick.x + 50, y: stick.y, id: 1 });
     await send('touchStart', { x: stick.x + 50, y: stick.y, id: 1 }, { ...run, id: 2 });
@@ -488,7 +558,7 @@ async function languages() {
           if (!zh && /[\u3000-\u9fff\uff00-\uffef]/.test(document.body.innerText)) out.push('Chinese');
           const seen = (e) => e.getBoundingClientRect().width > 0;
           for (const e of document.querySelectorAll('.page:not([hidden]), #title')) if (seen(e) && e.scrollHeight > e.clientHeight + 1) out.push(`too long by ${e.scrollHeight - e.clientHeight}: ${e.id}`);
-          for (const e of document.querySelectorAll('.page button, #tabs button, #kit span')) if (seen(e) && e.scrollWidth > e.clientWidth + 1) out.push(`too wide: ${e.textContent}`);
+          for (const e of document.querySelectorAll('.page button, #tabs button, #kit span, #stats b, #groups button')) if (seen(e) && e.scrollWidth > e.clientWidth + 1) out.push(`too wide: ${e.textContent}`);
           for (const e of document.querySelectorAll('.panel :is(h1,h2,p,button,a,td,th,kbd,b), #pad [data-b], #tip')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.left < -1 || r.right > innerWidth + 1)) out.push(`cut: ${e.textContent}`); }
           const round = [...document.querySelectorAll('#stick, #pad [data-b]')].filter(seen).map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; });
           for (const [i, a] of round.entries()) for (const b of round.slice(i + 1)) if (Math.hypot(a[1] - b[1], a[2] - b[2]) < a[3] + b[3]) out.push(`over one another: ${a[0]} ${b[0]}`);

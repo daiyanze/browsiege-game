@@ -7,14 +7,15 @@ import type { Drill, ShotKind } from './sim';
 /** What the four buttons do in every situation: shoot, pass, move, guard. Empty when they do nothing. */
 export type Now = 'ball' | 'out' | 'mate' | 'foe' | 'air';
 type Four = [string, string, string, string];
-type Shown = 'run' | 'three' | 'middle' | 'close' | 'pass' | 'steal' | 'board' | 'block';
-export const STATS: (Shown & keyof Stats)[] = ['run', 'three', 'middle', 'close', 'pass', 'steal', 'board', 'block'];
+export const STATS: (keyof Stats)[] = ['run', 'jump', 'power', 'three', 'middle', 'close', 'pass', 'dribble', 'steal', 'block', 'board'];
 
 export interface Words {
   title: string; intro: string;
   /** Name, and what it is there for. */
   roles: Record<Role, [string, string]>;
-  stats: Record<Shown, string>;
+  stats: Record<keyof Stats, string>;
+  /** The five groups of skills, and how well the button was let go of. */
+  groups: [string, string, string, string, string]; timing: { early: string; exact: string; late: string };
   kinds: Record<ShotKind, string>;
   moves: Record<(typeof MOVES)[number], string>;
   /** The parts of the title, what can be chosen for a game, and the skills. */
@@ -49,7 +50,7 @@ export interface Words {
 }
 
 /** What there is to do in practice. */
-export const GOALS = ['jump', 'fake', 'fade', 'layup', 'switch', 'float', 'hook', 'dunk', 'run', 'dash', 'cross', 'behind', 'spin', 'hesi', 'step', 'score', 'stance', 'hands', 'steal', 'block', 'rebound'] as const;
+export const GOALS = ['jump', 'fake', 'fade', 'layup', 'switch', 'float', 'hook', 'dunk', 'run', 'dash', 'cross', 'behind', 'under', 'spin', 'hesi', 'step', 'score', 'stance', 'hands', 'steal', 'block', 'rebound'] as const;
 export type Goal = (typeof GOALS)[number];
 
 /** The name outside of Chinese. It stands here only. */
@@ -61,9 +62,10 @@ const zh: Words = {
     PG: ['控卫', '组织进攻。传出的球，队友跑着就能接。'], SG: ['分卫', '外线得分。背对篮筐方向投篮是后仰。'], SF: ['小前锋', '中距离得分。会后仰，也会扣篮。'],
     PF: ['大前锋', '篮下得分。会勾手、扣篮和卡位。'], C: ['中锋', '守篮下，抢篮板，替队友挡人。'],
   },
-  stats: { run: '速度', three: '三分', middle: '中投', close: '近投', pass: '传球', steal: '抢断', board: '篮板', block: '盖帽' },
+  stats: { run: '速度', three: '三分', middle: '中投', close: '近投', pass: '传球', steal: '抢断', board: '篮板', block: '盖帽', jump: '弹跳', power: '力量', dribble: '运球' },
+  groups: ['控球', '投篮', '冲框', '内线', '护框'], timing: { early: '早了', exact: '正好', late: '晚了' },
   kinds: { jump: '跳投', fade: '后仰', step: '后撤步', hook: '勾手', float: '抛投', layup: '上篮', switch: '换手', dunk: '扣篮', tip: '补篮', putback: '补扣', alley: '空接' },
-  moves: { dash: '突破', cross: '变向', behind: '背后', spin: '转身', back: '后撤', hesi: '停顿' },
+  moves: { dash: '突破', cross: '变向', behind: '背后', under: '胯下', spin: '转身', back: '后撤', hesi: '停顿' },
   tabs: { hero: '角色', skill: '技能', match: '单场', cup: '杯赛', drill: '练习' },
   set: { ground: '球场', size: '人数', minutes: '时长', level: '难度', look: '视角' },
   grounds: { half: '半场', full: '全场' }, looks: { front: '面向篮筐', side: '横向球场' },
@@ -79,11 +81,11 @@ const zh: Words = {
   does: { ball: ['投篮', '传球', '过人', '背身顶'], out: ['', '传球', '过人', '背身顶'], mate: ['', '要球', '', '挡人'], foe: ['盖帽', '抢断', '举手', '贴防'], air: ['抢板', '扑球', '', '卡位'] },
   short: { ball: ['投', '传', '过人', '顶'], out: ['投', '传', '过人', '顶'], mate: ['投', '要球', '过人', '挡'], foe: ['盖', '断', '举手', '防'], air: ['抢板', '扑球', '过人', '卡位'] },
   when: ['自己拿球', '队友拿球', '防守'],
-  how: [['按住投篮，轻点假动作，空中再按换手', '', '盖帽，球弹出来时抢板'], ['传球，加方向选队友', '要球', '抢断，球落地时飞身扑球'], ['朝前突破，朝旁变向，朝后撤步，可以连着按', '', '举手干扰投篮'], ['背身顶人', '给队友挡人', '贴身防守，抢板时卡位']],
+  how: [['按住起跳，到最高点松开；轻点假动作；上篮升空后左右推，换手', '', '盖帽，球弹出来时抢板'], ['传球，加方向选队友', '要球', '抢断，球落地时飞身扑球'], ['朝前突破，朝旁变向，朝后撤步；左右推出组合再按，动作不同；按住连着推，一个接一个', '', '举手干扰投篮'], ['背身顶人', '给队友挡人', '贴身防守，抢板时卡位']],
   run: { does: '加速', short: '加速', how: '加速跑，按住时消耗体力，体力条在脚下', space: '空格' }, past: '晃开！', fell: '晃倒！',
   drills: { shoot: '随便投', attack: '过人得分', defend: '防守' }, feats: { run: '加速', fake: '假动作', score: '得分', stance: '贴防', hands: '举手', steal: '抢断', block: '盖帽', rebound: '篮板' }, drill: { made: '投中', all: '全部做到！', other: '换一项', about: '没有计时，也不算战绩，投完马上重来。' },
-  ways: { run: '按住 {r} 跑起来', jump: '按住 {s}，蹲下后松开', fake: '轻点 {s}', fade: '推向篮筐反方向，按住 {s}', layup: '跑向篮筐，快到时按 {s}', switch: '上篮起跳后再按 {s}', float: '跑向篮筐，离 4 米时按 {s}', hook: '按住 {g} 背身，再按 {s}', dunk: '跑到篮下按 {s}', dash: '推向篮筐，按 {m}', cross: '推向侧面，按 {m}', behind: '变向以后再按 {m}', spin: '按住 {g} 背身，再按 {m}', hesi: '不推方向，按 {m}', step: '推向身后按 {m}，接着按 {s}', score: '甩开对手投进一球', stance: '按住 {g} 贴住对手', hands: '按住 {m} 举手', steal: '靠近拿球的人，按 {p}', block: '对手起跳后按 {s}', rebound: '球弹出来时按 {s} 抢板' },
-  tips: { out: '先把球带出三分线', stopped: '已经收球，投或者传', open: (k) => `按住 ${k} 再松开就出手，轻点是假动作`, near: '朝篮筐跑着投，就是上篮或扣篮', mate: '跑到空位，再要球', foe: '站在他和篮筐之间，等他起跳再盖', tip: '跳球', air: '到橙色圈里起跳抢板' },
+  ways: { run: '按住 {r} 跑起来', jump: '按住 {s}，跳到最高时松开', fake: '轻点 {s}', fade: '推向篮筐反方向，按住 {s}', layup: '跑向篮筐，快到时按住 {s}，到最高点松开', switch: '上篮升空后，按住 {s} 往旁边推', float: '跑向篮筐，离 4 米时按住 {s}', hook: '按住 {g} 背身，再按住 {s}', dunk: '跑到篮下按住 {s}', dash: '推向篮筐，按 {m}', cross: '推向一侧，按 {m}', behind: '左右各推一下，再按 {m}', under: '左、右、左连着推，再按 {m}', spin: '同一侧推两下，再按 {m}', hesi: '不推方向，按 {m}', step: '推向身后按 {m}，接着按 {s}', score: '甩开对手投进一球', stance: '按住 {g} 贴住对手', hands: '按住 {m} 举手', steal: '靠近拿球的人，按 {p}', block: '对手起跳后按 {s}', rebound: '球弹出来时按 {s} 抢板' },
+  tips: { out: '先把球带出三分线', stopped: '已经收球，投或者传', open: (k) => `按住 ${k}，到最高点松开最准；轻点是假动作`, near: '朝篮筐跑，按住投起跳，到最高点松开', mate: '跑到空位，再要球', foe: '站在他和篮筐之间，等他起跳再盖', tip: '跳球', air: '到橙色圈里起跳抢板' },
 };
 
 const en: Words = {
@@ -92,9 +94,10 @@ const en: Words = {
     PG: ['Point guard', 'Runs the attack. Teammates catch these passes at full speed.'], SG: ['Shooting guard', 'Scores from outside. Steer away from the hoop for a fadeaway.'], SF: ['Small forward', 'Scores from mid-range, with fadeaways and dunks.'],
     PF: ['Power forward', 'Scores inside with hooks and dunks, and boxes out.'], C: ['Center', 'Guards the hoop, rebounds and sets screens.'],
   },
-  stats: { run: 'Speed', three: 'Threes', middle: 'Mid', close: 'Inside', pass: 'Pass', steal: 'Steal', board: 'Rebound', block: 'Block' },
+  stats: { run: 'Speed', three: 'Threes', middle: 'Mid', close: 'Inside', pass: 'Pass', steal: 'Steal', board: 'Rebound', block: 'Block', jump: 'Jump', power: 'Power', dribble: 'Handle' },
+  groups: ['Handling', 'Shooting', 'Drives', 'Inside', 'Defence'], timing: { early: 'early', exact: 'perfect', late: 'late' },
   kinds: { jump: 'Jumper', fade: 'Fadeaway', step: 'Step back', hook: 'Hook', float: 'Floater', layup: 'Layup', switch: 'Switch', dunk: 'Dunk', tip: 'Tip-in', putback: 'Putback', alley: 'Alley-oop' },
-  moves: { dash: 'Drive', cross: 'Crossover', behind: 'Behind the back', spin: 'Spin', back: 'Step back', hesi: 'Hesitation' },
+  moves: { dash: 'Drive', cross: 'Crossover', behind: 'Behind the back', under: 'Between the legs', spin: 'Spin', back: 'Step back', hesi: 'Hesitation' },
   tabs: { hero: 'Animal', skill: 'Skills', match: 'Match', cup: 'Cup', drill: 'Practice' },
   set: { ground: 'Court', size: 'Players', minutes: 'Length', level: 'Level', look: 'View' },
   grounds: { half: 'Half', full: 'Full' }, looks: { front: 'At the hoop', side: 'Sideline' },
@@ -110,11 +113,11 @@ const en: Words = {
   does: { ball: ['Shoot', 'Pass', 'Move', 'Post up'], out: ['', 'Pass', 'Move', 'Post up'], mate: ['', 'Call for it', '', 'Screen'], foe: ['Block', 'Steal', 'Hands up', 'Stay close'], air: ['Rebound', 'Dive', '', 'Box out'] },
   short: { ball: ['Shoot', 'Pass', 'Move', 'Post'], out: ['Shoot', 'Pass', 'Move', 'Post'], mate: ['Shoot', 'Call', 'Move', 'Screen'], foe: ['Block', 'Steal', 'Hands', 'Guard'], air: ['Jump', 'Dive', 'Move', 'Box out'] },
   when: ['You have the ball', 'A teammate has it', 'Defence'],
-  how: [['Hold to shoot, tap to fake, again in the air to switch hands', '', 'Block, or jump for a rebound'], ['Pass; steer to pick who', 'Call for the ball', 'Steal, or dive for a ball on the floor'], ['Steer ahead to drive, sideways to cross over, back to step back; chain them', '', 'Hands up against a shot'], ['Back your guard down', 'Screen for a teammate', 'Stay close, or box out']],
+  how: [['Hold to jump, let go at the top; tap to fake; push sideways in a layup to switch hands', '', 'Block, or jump for a rebound'], ['Pass; steer to pick who', 'Call for the ball', 'Steal, or dive for a ball on the floor'], ['Ahead: drive, sideways: crossover, back: step back; push left and right first for other moves, or hold and keep pushing', '', 'Hands up against a shot'], ['Back your guard down', 'Screen for a teammate', 'Stay close, or box out']],
   run: { does: 'Sprint', short: 'Run', how: 'Hold to sprint; it takes stamina, shown at your feet', space: 'Space' }, past: 'Beaten!', fell: 'Ankle breaker!',
   drills: { shoot: 'Shooting', attack: 'Getting past', defend: 'Defence' }, feats: { run: 'Sprint', fake: 'Fake', score: 'Score', stance: 'Close defence', hands: 'Hands up', steal: 'Steal', block: 'Block', rebound: 'Rebound' }, drill: { made: 'Made', all: 'All done!', other: 'Another drill', about: 'No clock and no record. It starts over right after every shot.' },
-  ways: { run: 'Hold {r} while you run', jump: 'Hold {s}, let go after the dip', fake: 'Tap {s}', fade: 'Steer away from the hoop, hold {s}', layup: 'Run at the hoop, {s} when close', switch: '{s} again in the air of a layup', float: 'Run at the hoop, {s} from 4 metres', hook: 'Hold {g}, then {s}', dunk: '{s} right under the hoop', dash: 'Steer at the hoop, {m}', cross: 'Steer sideways, {m}', behind: '{m} again after a crossover', spin: 'Hold {g}, then {m}', hesi: '{m} without steering', step: 'Steer back, {m}, then {s}', score: 'Get past them and score', stance: 'Hold {g} close to them', hands: 'Hold {m}', steal: '{p} close to the ball', block: '{s} once they are up', rebound: '{s} when the ball comes off' },
-  tips: { out: 'Take the ball behind the arc first', stopped: 'No more dribbling: shoot or pass', open: (k) => `Hold ${k} to shoot, tap it to fake`, near: 'Run at the hoop and shoot for a layup or a dunk', mate: 'Get open, then call for the ball', foe: 'Stay between them and the hoop, and block once they jump', tip: 'Jump ball', air: 'Jump inside the orange ring for the rebound' },
+  ways: { run: 'Hold {r} while you run', jump: 'Hold {s}, let go at the top', fake: 'Tap {s}', fade: 'Steer away from the hoop, hold {s}', layup: 'Run at the hoop, hold {s}, let go at the top', switch: 'Hold {s} in a layup and push sideways', float: 'Run at the hoop, hold {s} from 4 metres', hook: 'Hold {g}, then hold {s}', dunk: 'Hold {s} right under the hoop', dash: 'Steer at the hoop, {m}', cross: 'Push sideways, {m}', behind: 'Push left, right, then {m}', under: 'Push left, right, left, then {m}', spin: 'Push twice to one side, then {m}', hesi: '{m} without steering', step: 'Steer back, {m}, then {s}', score: 'Get past them and score', stance: 'Hold {g} close to them', hands: 'Hold {m}', steal: '{p} close to the ball', block: '{s} once they are up', rebound: '{s} when the ball comes off' },
+  tips: { out: 'Take the ball behind the arc first', stopped: 'No more dribbling: shoot or pass', open: (k) => `Hold ${k} and let go at the top, tap it to fake`, near: 'Run at the hoop, hold shoot, let go at the top', mate: 'Get open, then call for the ball', foe: 'Stay between them and the hoop, and block once they jump', tip: 'Jump ball', air: 'Jump inside the orange ring for the rebound' },
 };
 
 const fr: Words = {
@@ -123,9 +126,10 @@ const fr: Words = {
     PG: ['Meneur', 'Dirige l’attaque. Ses passes s’attrapent en pleine course.'], SG: ['Arrière', 'Marque de loin. Tirez en vous éloignant du panier pour un tir en recul.'], SF: ['Ailier', 'Marque à mi-distance, avec tirs en recul et dunks.'],
     PF: ['Ailier fort', 'Marque à l’intérieur, bras roulé ou dunk, et fait barrage au rebond.'], C: ['Pivot', 'Garde le panier, prend les rebonds et pose des écrans.'],
   },
-  stats: { run: 'Vitesse', three: '3 points', middle: 'Mi-dist.', close: 'Près', pass: 'Passe', steal: 'Intercep.', board: 'Rebond', block: 'Contre' },
+  stats: { run: 'Vitesse', three: '3 points', middle: 'Mi-dist.', close: 'Près', pass: 'Passe', steal: 'Intercep.', board: 'Rebond', block: 'Contre', jump: 'Détente', power: 'Force', dribble: 'Dribble' },
+  groups: ['Ballon', 'Tir', 'Percée', 'Intérieur', 'Défense'], timing: { early: 'trop tôt', exact: 'parfait', late: 'trop tard' },
   kinds: { jump: 'Tir', fade: 'Tir en recul', step: 'Pas arrière', hook: 'Bras roulé', float: 'Tir lobé', layup: 'Double-pas', switch: 'Changement', dunk: 'Dunk', tip: 'Claquette', putback: 'Claquette-dunk', alley: 'Alley-oop' },
-  moves: { dash: 'Percée', cross: 'Croisé', behind: 'Dans le dos', spin: 'Pivot', back: 'Pas arrière', hesi: 'Hésitation' },
+  moves: { dash: 'Percée', cross: 'Croisé', behind: 'Dans le dos', under: 'Entre les jambes', spin: 'Pivot', back: 'Pas arrière', hesi: 'Hésitation' },
   tabs: { hero: 'Animal', skill: 'Atouts', match: 'Match', cup: 'Coupe', drill: 'Exercice' },
   set: { ground: 'Terrain', size: 'Joueurs', minutes: 'Durée', level: 'Niveau', look: 'Vue' },
   grounds: { half: 'Demi', full: 'Entier' }, looks: { front: 'Face panier', side: 'De côté' },
@@ -141,11 +145,11 @@ const fr: Words = {
   does: { ball: ['Tirer', 'Passer', 'Dribbler', 'Dos au panier'], out: ['', 'Passer', 'Dribbler', 'Dos au panier'], mate: ['', 'Demander', '', 'Écran'], foe: ['Contrer', 'Intercepter', 'Mains en l’air', 'Coller'], air: ['Rebond', 'Plonger', '', 'Barrage'] },
   short: { ball: ['Tir', 'Passe', 'Dribble', 'Dos'], out: ['Tir', 'Passe', 'Dribble', 'Dos'], mate: ['Tir', 'Appel', 'Dribble', 'Écran'], foe: ['Contre', 'Voler', 'Mains', 'Coller'], air: ['Sauter', 'Plonger', 'Dribble', 'Barrer'] },
   when: ['Vous avez le ballon', 'Un équipier l’a', 'Défense'],
-  how: [['Maintenir : tir, toucher : feinte, encore en l’air : changer de main', '', 'Contre, ou saut au rebond'], ['Passe, dirigez pour choisir', 'Demander le ballon', 'Interception, ou plongeon sur un ballon au sol'], ['Vers l’avant : percer, de côté : croiser, en arrière : reculer ; à enchaîner', '', 'Mains en l’air contre un tir'], ['Reculer sur le défenseur', 'Écran pour un équipier', 'Coller, ou barrage au rebond']],
+  how: [['Maintenir pour sauter, lâcher au sommet ; toucher : feinte ; en double-pas, pousser de côté : changer de main', '', 'Contre, ou saut au rebond'], ['Passe, dirigez pour choisir', 'Demander le ballon', 'Interception, ou plongeon sur un ballon au sol'], ['Devant : percer, côté : croiser, arrière : reculer ; gauche et droite d’abord pour d’autres gestes, ou maintenir et pousser', '', 'Mains en l’air contre un tir'], ['Reculer sur le défenseur', 'Écran pour un équipier', 'Coller, ou barrage au rebond']],
   run: { does: 'Sprint', short: 'Vite', how: 'Tenir pour sprinter ; l’endurance se voit à vos pieds', space: 'Espace' }, past: 'Passé !', fell: 'Par terre !',
   drills: { shoot: 'Tir', attack: 'Passer', defend: 'Défense' }, feats: { run: 'Sprint', fake: 'Feinte', score: 'Panier', stance: 'Défense serrée', hands: 'Mains hautes', steal: 'Interception', block: 'Contre', rebound: 'Rebond' }, drill: { made: 'Réussis', all: 'Tout est fait !', other: 'Autre exercice', about: 'Ni chrono ni score. On recommence après chaque tir.' },
-  ways: { run: 'Tenez {r} en courant', jump: 'Tenez {s}, lâchez une fois fléchi', fake: 'Touchez {s}', fade: 'Dos au panier, tenez {s}', layup: 'Foncez au panier, puis {s}', switch: '{s} encore en plein double-pas', float: 'Foncez au panier, {s} à 4 mètres', hook: 'Tenez {g}, puis {s}', dunk: '{s} juste sous le panier', dash: 'Vers le panier, {m}', cross: 'Sur le côté, {m}', behind: '{m} encore après un croisé', spin: 'Tenez {g}, puis {m}', hesi: '{m} sans direction', step: 'En arrière, {m}, puis {s}', score: 'Passez et marquez', stance: 'Tenez {g} tout près', hands: 'Tenez {m}', steal: '{p} près du ballon', block: '{s} dès qu’il saute', rebound: '{s} quand le ballon rebondit' },
-  tips: { out: 'Sortez d’abord derrière la ligne à 3 points', stopped: 'Dribble fini : tirez ou passez', open: (k) => `Maintenez ${k} pour tirer, touchez pour feinter`, near: 'Courez vers le panier et tirez : double-pas ou dunk', mate: 'Démarquez-vous, puis demandez le ballon', foe: 'Restez entre lui et le panier, contrez quand il saute', tip: 'Entre-deux', air: 'Sautez dans le cercle orange pour le rebond' },
+  ways: { run: 'Tenez {r} en courant', jump: 'Tenez {s}, lâchez au sommet', fake: 'Touchez {s}', fade: 'Dos au panier, tenez {s}', layup: 'Foncez au panier, tenez {s}, lâchez au sommet', switch: 'En double-pas, tenez {s} et poussez de côté', float: 'Foncez au panier, tenez {s} à 4 mètres', hook: 'Tenez {g}, puis tenez {s}', dunk: 'Tenez {s} juste sous le panier', dash: 'Vers le panier, {m}', cross: 'Sur un côté, {m}', behind: 'Gauche, droite, puis {m}', under: 'Gauche, droite, gauche, puis {m}', spin: 'Deux fois du même côté, puis {m}', hesi: '{m} sans direction', step: 'En arrière, {m}, puis {s}', score: 'Passez et marquez', stance: 'Tenez {g} tout près', hands: 'Tenez {m}', steal: '{p} près du ballon', block: '{s} dès qu’il saute', rebound: '{s} quand le ballon rebondit' },
+  tips: { out: 'Sortez d’abord derrière la ligne à 3 points', stopped: 'Dribble fini : tirez ou passez', open: (k) => `Maintenez ${k}, lâchez au sommet ; touchez pour feinter`, near: 'Courez vers le panier, tenez le tir, lâchez au sommet', mate: 'Démarquez-vous, puis demandez le ballon', foe: 'Restez entre lui et le panier, contrez quand il saute', tip: 'Entre-deux', air: 'Sautez dans le cercle orange pour le rebond' },
 };
 
 const de: Words = {
@@ -154,9 +158,10 @@ const de: Words = {
     PG: ['Aufbau', 'Lenkt den Angriff. Diese Pässe fängt man im vollen Lauf.'], SG: ['Werfer', 'Punktet von außen. Lenk vom Korb weg für einen Wurf im Rückfallen.'], SF: ['Flügel', 'Punktet aus der Halbdistanz, im Rückfallen und mit Dunks.'],
     PF: ['Großer Flügel', 'Punktet innen mit Hakenwurf und Dunk und boxt aus.'], C: ['Center', 'Bewacht den Korb, holt Rebounds und stellt Blöcke.'],
   },
-  stats: { run: 'Tempo', three: 'Dreier', middle: 'Mitte', close: 'Nah', pass: 'Pass', steal: 'Klauen', board: 'Rebound', block: 'Block' },
+  stats: { run: 'Tempo', three: 'Dreier', middle: 'Mitte', close: 'Nah', pass: 'Pass', steal: 'Klauen', board: 'Rebound', block: 'Block', jump: 'Sprung', power: 'Kraft', dribble: 'Dribbling' },
+  groups: ['Ball', 'Wurf', 'Zug', 'Innen', 'Abwehr'], timing: { early: 'zu früh', exact: 'perfekt', late: 'zu spät' },
   kinds: { jump: 'Wurf', fade: 'Rückfaller', step: 'Schritt zurück', hook: 'Hakenwurf', float: 'Heber', layup: 'Korbleger', switch: 'Handwechsel', dunk: 'Dunk', tip: 'Tip-in', putback: 'Putback', alley: 'Alley-oop' },
-  moves: { dash: 'Antritt', cross: 'Crossover', behind: 'Hinterm Rücken', spin: 'Drehung', back: 'Schritt zurück', hesi: 'Zögern' },
+  moves: { dash: 'Antritt', cross: 'Crossover', behind: 'Hinterm Rücken', under: 'Durch die Beine', spin: 'Drehung', back: 'Schritt zurück', hesi: 'Zögern' },
   tabs: { hero: 'Tier', skill: 'Talente', match: 'Spiel', cup: 'Pokal', drill: 'Training' },
   set: { ground: 'Feld', size: 'Spieler', minutes: 'Dauer', level: 'Stufe', look: 'Blick' },
   grounds: { half: 'Halb', full: 'Ganz' }, looks: { front: 'Zum Korb', side: 'Seitlich' },
@@ -172,11 +177,11 @@ const de: Words = {
   does: { ball: ['Werfen', 'Passen', 'Trick', 'Rücken zum Korb'], out: ['', 'Passen', 'Trick', 'Rücken zum Korb'], mate: ['', 'Ball fordern', '', 'Block stellen'], foe: ['Blocken', 'Klauen', 'Hände hoch', 'Eng decken'], air: ['Rebound', 'Hechten', '', 'Ausboxen'] },
   short: { ball: ['Wurf', 'Pass', 'Trick', 'Rücken'], out: ['Wurf', 'Pass', 'Trick', 'Rücken'], mate: ['Wurf', 'Rufen', 'Trick', 'Stellen'], foe: ['Block', 'Klauen', 'Hände', 'Decken'], air: ['Sprung', 'Hechten', 'Trick', 'Boxen'] },
   when: ['Du hast den Ball', 'Ein Mitspieler hat ihn', 'Abwehr'],
-  how: [['Halten: Wurf, tippen: Finte, in der Luft noch mal: Hand wechseln', '', 'Blocken oder Rebound'], ['Pass, lenk zum Mitspieler', 'Ball fordern', 'Klauen, oder nach einem Ball am Boden hechten'], ['Nach vorn: Antritt, seitlich: Crossover, zurück: Schritt zurück; auch am Stück', '', 'Hände hoch gegen den Wurf'], ['Mit dem Rücken schieben', 'Block für Mitspieler', 'Eng decken oder ausboxen']],
+  how: [['Halten: Sprung, ganz oben loslassen; tippen: Finte; im Korbleger zur Seite: Hand wechseln', '', 'Blocken oder Rebound'], ['Pass, lenk zum Mitspieler', 'Ball fordern', 'Klauen, oder nach einem Ball am Boden hechten'], ['Nach vorn: Antritt, seitlich: Crossover, zurück: Schritt zurück; erst links und rechts für andere Tricks, oder halten und weiter lenken', '', 'Hände hoch gegen den Wurf'], ['Mit dem Rücken schieben', 'Block für Mitspieler', 'Eng decken oder ausboxen']],
   run: { does: 'Sprint', short: 'Tempo', how: 'Halten: Sprint; die Ausdauer siehst du an den Füßen', space: 'Leer' }, past: 'Vorbei!', fell: 'Umgelegt!',
   drills: { shoot: 'Werfen', attack: 'Vorbei', defend: 'Abwehr' }, feats: { run: 'Sprint', fake: 'Täuschung', score: 'Treffer', stance: 'Enge Deckung', hands: 'Hände hoch', steal: 'Steal', block: 'Block', rebound: 'Rebound' }, drill: { made: 'Getroffen', all: 'Alles geschafft!', other: 'Andere Übung', about: 'Keine Uhr, keine Wertung. Nach jedem Wurf geht es neu los.' },
-  ways: { run: '{r} beim Laufen halten', jump: '{s} halten, in der Hocke loslassen', fake: '{s} antippen', fade: 'Vom Korb weg lenken, {s} halten', layup: 'Zum Korb laufen, dann {s}', switch: 'Im Korbleger noch einmal {s}', float: 'Zum Korb laufen, {s} aus 4 Metern', hook: '{g} halten, dann {s}', dunk: '{s} direkt unter dem Korb', dash: 'Zum Korb lenken, {m}', cross: 'Zur Seite lenken, {m}', behind: 'Nach dem Crossover noch einmal {m}', spin: '{g} halten, dann {m}', hesi: '{m} ohne zu lenken', step: 'Nach hinten, {m}, dann {s}', score: 'Vorbeikommen und treffen', stance: '{g} halten, ganz nah', hands: '{m} halten', steal: '{p} nah am Ball', block: '{s}, sobald er springt', rebound: '{s}, wenn der Ball abprallt' },
-  tips: { out: 'Bring den Ball erst hinter die Dreierlinie', stopped: 'Dribbling vorbei: wirf oder pass', open: (k) => `${k} halten zum Werfen, antippen zum Täuschen`, near: 'Lauf zum Korb und wirf: Korbleger oder Dunk', mate: 'Lauf dich frei, dann fordere den Ball', foe: 'Bleib zwischen Gegner und Korb, blocke erst beim Absprung', tip: 'Sprungball', air: 'Spring im orangen Ring zum Rebound' },
+  ways: { run: '{r} beim Laufen halten', jump: '{s} halten, ganz oben loslassen', fake: '{s} antippen', fade: 'Vom Korb weg lenken, {s} halten', layup: 'Zum Korb laufen, {s} halten, oben loslassen', switch: 'Im Korbleger {s} halten und zur Seite lenken', float: 'Zum Korb laufen, {s} aus 4 Metern halten', hook: '{g} halten, dann {s} halten', dunk: '{s} direkt unter dem Korb halten', dash: 'Zum Korb lenken, {m}', cross: 'Zur Seite lenken, {m}', behind: 'Links, rechts, dann {m}', under: 'Links, rechts, links, dann {m}', spin: 'Zweimal zur selben Seite, dann {m}', hesi: '{m} ohne zu lenken', step: 'Nach hinten, {m}, dann {s}', score: 'Vorbeikommen und treffen', stance: '{g} halten, ganz nah', hands: '{m} halten', steal: '{p} nah am Ball', block: '{s}, sobald er springt', rebound: '{s}, wenn der Ball abprallt' },
+  tips: { out: 'Bring den Ball erst hinter die Dreierlinie', stopped: 'Dribbling vorbei: wirf oder pass', open: (k) => `${k} halten, ganz oben loslassen; antippen zum Täuschen`, near: 'Lauf zum Korb, halte den Wurf, lass oben los', mate: 'Lauf dich frei, dann fordere den Ball', foe: 'Bleib zwischen Gegner und Korb, blocke erst beim Absprung', tip: 'Sprungball', air: 'Spring im orangen Ring zum Rebound' },
 };
 
 const pt: Words = {
@@ -185,9 +190,10 @@ const pt: Words = {
     PG: ['Armador', 'Comanda o ataque. Os colegas recebem seus passes em plena corrida.'], SG: ['Ala-armador', 'Pontua de fora. Arremesse se afastando da cesta para cair para trás.'], SF: ['Ala', 'Pontua da média distância, caindo para trás ou enterrando.'],
     PF: ['Ala-pivô', 'Pontua por dentro com gancho e enterrada, e protege o rebote.'], C: ['Pivô', 'Protege a cesta, pega rebotes e faz corta-luz.'],
   },
-  stats: { run: 'Rapidez', three: 'De três', middle: 'Média', close: 'Perto', pass: 'Passe', steal: 'Roubo', board: 'Rebote', block: 'Toco' },
+  stats: { run: 'Rapidez', three: 'De três', middle: 'Média', close: 'Perto', pass: 'Passe', steal: 'Roubo', board: 'Rebote', block: 'Toco', jump: 'Salto', power: 'Força', dribble: 'Drible' },
+  groups: ['Bola', 'Tiro', 'Ataque', 'Garrafão', 'Defesa'], timing: { early: 'cedo', exact: 'perfeito', late: 'tarde' },
   kinds: { jump: 'Arremesso', fade: 'Para trás', step: 'Passo atrás', hook: 'Gancho', float: 'Bandeja alta', layup: 'Bandeja', switch: 'Troca de mão', dunk: 'Enterrada', tip: 'Tapinha', putback: 'Rebote e cravada', alley: 'Ponte aérea' },
-  moves: { dash: 'Arrancada', cross: 'Corte', behind: 'Pelas costas', spin: 'Giro', back: 'Passo atrás', hesi: 'Hesitação' },
+  moves: { dash: 'Arrancada', cross: 'Corte', behind: 'Pelas costas', under: 'Entre as pernas', spin: 'Giro', back: 'Passo atrás', hesi: 'Hesitação' },
   tabs: { hero: 'Bicho', skill: 'Talentos', match: 'Partida', cup: 'Copa', drill: 'Treino' },
   set: { ground: 'Quadra', size: 'Jogadores', minutes: 'Duração', level: 'Nível', look: 'Visão' },
   grounds: { half: 'Meia', full: 'Inteira' }, looks: { front: 'De frente', side: 'De lado' },
@@ -203,11 +209,11 @@ const pt: Words = {
   does: { ball: ['Arremessar', 'Passar', 'Driblar', 'De costas'], out: ['', 'Passar', 'Driblar', 'De costas'], mate: ['', 'Pedir a bola', '', 'Corta-luz'], foe: ['Dar toco', 'Roubar', 'Mãos ao alto', 'Colar'], air: ['Rebote', 'Mergulhar', '', 'Proteger'] },
   short: { ball: ['Chute', 'Passe', 'Drible', 'Costas'], out: ['Chute', 'Passe', 'Drible', 'Costas'], mate: ['Chute', 'Pedir', 'Drible', 'Luz'], foe: ['Toco', 'Roubar', 'Mãos', 'Colar'], air: ['Saltar', 'Mergulho', 'Drible', 'Travar'] },
   when: ['Você tem a bola', 'Um colega tem', 'Defesa'],
-  how: [['Segure: arremesso, toque: finta, de novo no ar: troca de mão', '', 'Toco, ou salto no rebote'], ['Passe, direcione para escolher', 'Pedir a bola', 'Roubar, ou mergulhar na bola no chão'], ['Para a frente: arrancada, de lado: corte, para trás: passo atrás; em sequência', '', 'Mãos ao alto contra o arremesso'], ['Empurrar de costas', 'Corta-luz para um colega', 'Colar, ou proteger o rebote']],
+  how: [['Segure para saltar, solte no alto; toque: finta; na bandeja, empurre de lado: troca de mão', '', 'Toco, ou salto no rebote'], ['Passe, direcione para escolher', 'Pedir a bola', 'Roubar, ou mergulhar na bola no chão'], ['Frente: arrancada, lado: corte, trás: passo atrás; antes, esquerda e direita para outros dribles, ou segure e continue', '', 'Mãos ao alto contra o arremesso'], ['Empurrar de costas', 'Corta-luz para um colega', 'Colar, ou proteger o rebote']],
   run: { does: 'Correr', short: 'Correr', how: 'Segure para correr; o fôlego aparece nos pés', space: 'Espaço' }, past: 'Passou!', fell: 'No chão!',
   drills: { shoot: 'Arremesso', attack: 'Passar', defend: 'Defesa' }, feats: { run: 'Correr', fake: 'Finta', score: 'Cesta', stance: 'Marcação colada', hands: 'Mãos ao alto', steal: 'Roubo', block: 'Toco', rebound: 'Rebote' }, drill: { made: 'Acertos', all: 'Tudo feito!', other: 'Outro treino', about: 'Sem relógio e sem placar. Recomeça logo após cada arremesso.' },
-  ways: { run: 'Segure {r} ao correr', jump: 'Segure {s} e solte agachado', fake: 'Toque em {s}', fade: 'Para longe da cesta, segure {s}', layup: 'Corra à cesta e aperte {s}', switch: '{s} de novo no ar da bandeja', float: 'Corra à cesta, {s} a 4 metros', hook: 'Segure {g}, depois {s}', dunk: '{s} bem embaixo da cesta', dash: 'Para a cesta, {m}', cross: 'Para o lado, {m}', behind: '{m} de novo após o corte', spin: 'Segure {g}, depois {m}', hesi: '{m} sem direção', step: 'Para trás, {m}, depois {s}', score: 'Passe e marque', stance: 'Segure {g} bem perto', hands: 'Segure {m}', steal: '{p} perto da bola', block: '{s} quando ele saltar', rebound: '{s} quando a bola espirrar' },
-  tips: { out: 'Antes, leve a bola para fora da linha de três', stopped: 'Acabou o drible: arremesse ou passe', open: (k) => `Segure ${k} para arremessar, toque para fintar`, near: 'Corra para a cesta e arremesse: bandeja ou enterrada', mate: 'Fique livre e peça a bola', foe: 'Fique entre ele e a cesta e dê o toco quando ele saltar', tip: 'Bola ao alto', air: 'Salte no círculo laranja para pegar o rebote' },
+  ways: { run: 'Segure {r} ao correr', jump: 'Segure {s} e solte no alto', fake: 'Toque em {s}', fade: 'Para longe da cesta, segure {s}', layup: 'Corra à cesta, segure {s}, solte no alto', switch: 'Na bandeja, segure {s} e empurre de lado', float: 'Corra à cesta, segure {s} a 4 metros', hook: 'Segure {g}, depois segure {s}', dunk: 'Segure {s} bem embaixo da cesta', dash: 'Para a cesta, {m}', cross: 'Para um lado, {m}', behind: 'Esquerda, direita, depois {m}', under: 'Esquerda, direita, esquerda, depois {m}', spin: 'Duas vezes para o mesmo lado, depois {m}', hesi: '{m} sem direção', step: 'Para trás, {m}, depois {s}', score: 'Passe e marque', stance: 'Segure {g} bem perto', hands: 'Segure {m}', steal: '{p} perto da bola', block: '{s} quando ele saltar', rebound: '{s} quando a bola espirrar' },
+  tips: { out: 'Antes, leve a bola para fora da linha de três', stopped: 'Acabou o drible: arremesse ou passe', open: (k) => `Segure ${k} e solte no alto; toque para fintar`, near: 'Corra para a cesta, segure o arremesso, solte no alto', mate: 'Fique livre e peça a bola', foe: 'Fique entre ele e a cesta e dê o toco quando ele saltar', tip: 'Bola ao alto', air: 'Salte no círculo laranja para pegar o rebote' },
 };
 
 export const ALL = { zh, en, fr, de, pt };
@@ -219,6 +225,8 @@ const MORE = {
   tiger: { zh: '老虎', en: 'Tiger', fr: 'Tigre', de: 'Tiger', pt: 'Tigre' },
   rhino: { zh: '犀牛', en: 'Rhino', fr: 'Rhino', de: 'Nashorn', pt: 'Rinoceronte' },
   giraffe: { zh: '长颈鹿', en: 'Giraffe', fr: 'Girafe', de: 'Giraffe', pt: 'Girafa' },
+  dog: { zh: '小狗', en: 'Dog', fr: 'Chien', de: 'Hund', pt: 'Cachorro' },
+  monkey: { zh: '猴子', en: 'Monkey', fr: 'Singe', de: 'Affe', pt: 'Macaco' },
 };
 export const nameOf = (h: HeroId): string => (h in MORE ? MORE[h as keyof typeof MORE][lang] : HERO_WORDS[lang][h as Exclude<HeroId, keyof typeof MORE>][0]);
 export const SKILL = SKILL_WORDS[lang];

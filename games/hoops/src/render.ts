@@ -4,7 +4,7 @@
 import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
-import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, type HeroId } from './data';
+import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, TIMING, type HeroId } from './data';
 import { BALL_PX, PX, aim, animate, cut, paint, tall, type Head, type Motion } from './body';
 import { FOOT, H, MID, Solid, W } from './solid';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
@@ -272,6 +272,16 @@ export class Stage {
     g.imageSmoothingEnabled = u < 1;
     this.echo(sim, p, f, at, spot, u, dt);
     g.drawImage(f.c, Math.round(spot.x - MID * u), Math.round(spot.y - FOOT * u), W * u, H * u);
+
+    // When to let go: the mark goes up beside the player, and the green part is the best moment.
+    const act = p.act;
+    if (me && act.best && sim.s.ball.held === p.id && act.t >= 0 && act.t <= act.go) {
+      const all = act.best + TIMING.late, w = ground.k * 0.13, h = ground.k * 1.25, x = spot.x + ground.k * 0.62, y = spot.y - ground.k * 0.35, up = (t: number) => y - (h * Math.max(0, Math.min(all, t))) / all, two = TIMING.exact + 0.5;
+      g.fillStyle = 'rgba(20,15,30,.8)'; g.beginPath(); g.roundRect(x - w * 0.3, y - h - w * 0.3, w * 1.6, h + w * 0.6, w * 0.6); g.fill();
+      g.fillStyle = '#ffd23f'; g.fillRect(x, up(act.best + two * 2.6), w, up(act.best - two * 2.6) - up(act.best + two * 2.6));
+      g.fillStyle = '#5dff8a'; g.fillRect(x, up(act.best + two), w, up(act.best - two) - up(act.best + two));
+      g.fillStyle = '#ffffff'; g.fillRect(x - w * 0.55, up(act.t) - w * 0.22, w * 2.1, w * 0.44);
+    }
 
     // Who it is: a big arrow for the player, the position for the others.
     const px = this.c.width / innerWidth;

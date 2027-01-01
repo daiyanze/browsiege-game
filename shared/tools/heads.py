@@ -41,7 +41,9 @@ AWAY = {2: (None, (44, 0, 60, 27), None), 4: ((35, 0, 60, 28), None, None), 6: (
 MORE = {
     'cat': ((14, 20, 45, 49), (15, 20, 46, 49), (14, 20, 45, 49)), 'tiger': ((12, 23, 47, 49), (14, 22, 48, 50), (12, 23, 47, 49)),
     'rhino': ((12, 15, 46, 50), (20, 17, 53, 50), (12, 13, 46, 44)), 'giraffe': ((10, 3, 48, 34), (17, 3, 50, 34), (10, 3, 48, 32)),
+    'dog': ((9, 26, 49, 49), (15, 26, 49, 49), (9, 26, 49, 49)), 'monkey': ((10, 21, 49, 49), (15, 21, 41, 49), (10, 21, 48, 49)),
 }
+AWAY[41] = (None, (41, 0, 58, 68), None)
 
 
 def biggest(mask):
@@ -74,12 +76,25 @@ def rim(img, ink=INK):
 
 
 # Where a half is hidden by what they hold up: the middle, and the half that is seen (-1 is the left one).
-TWIN = {(1, 0): (29, -1), (4, 0): (27, -1), (23, 0): (28.5, -1), (23, 2): (25, 1), (18, 0): (28.5, -1), (16, 0): (30.5, -1), (16, 2): (31, -1), (13, 0): (29.5, 1)}
+TWIN = {(1, 0): (29, -1), (4, 0): (27, -1), (23, 0): (28.5, -1), (23, 2): (25, 1), (18, 0): (28.5, -1), (16, 0): (30.5, -1), (16, 2): (31, -1), (13, 0): (29.5, 1), (41, 0): (29, -1), (41, 2): (29, 1)}
+
+
+def empty(f, view):
+    """The dog without what it carries: a chin where the disc was."""
+    r, g, b = (f[..., i].astype(int) for i in range(3))
+    disc = (f[..., 3] > 0) & (b > 150) & (b > r + 60)
+    y, x = np.mgrid[0:SH, 0:SW]
+    chin = ((x > 21) & (x < 37)) if view == 0 else ((x > 33) & (x < 45))
+    f[disc & chin & (y < 48)] = (255, 243, 224, 255)
+    f[(disc & ~(chin & (y < 48))) | ((y > 43) & (x > (44 if view == 1 else 37)))] = 0
+    return f
 
 
 def head(sheet, k, view, like):
     x0, y0, x1, y1 = HEADS[k][view]
     f = sheet[k * SH:(k + 1) * SH, view * 4 * SW:(view * 4 + 1) * SW].copy()
+    if k == 40 and view < 2:
+        f = empty(f, view)
     away = AWAY.get(k, (None,) * 3)[view]
     if away:
         f[away[1]:away[3], away[0]:away[2]] = 0

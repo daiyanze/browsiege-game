@@ -2,10 +2,10 @@
 // does gives the pose it should have, the picture runs after it, so that every move flows into the next, and the
 // limbs find their own way between hip and foot and between shoulder and paw. Lengths are pixels of the picture.
 import { CAST } from '../../../shared/content/cast';
-import { BEAT, HERO_OF, HZ, LURE, SHOT, type HeroId, type Role } from './data';
+import { BEAT, HERO_OF, HZ, LURE, MOVE, SHOT, type HeroId, type Role } from './data';
 import { LEGS } from './legs';
 import { shade, type Card, type Rgb, type Solid, type V3 } from './solid';
-import type { Player, State } from './sim';
+import { SWAP, type Player, type State } from './sim';
 
 /** Metres for each pixel of a player. */
 export const PX = 0.0208;
@@ -35,7 +35,7 @@ const BUILD: Record<Role, [leg: number, back: number, wide: number]> = { PG: [30
 export const tall = (h: HeroId): number => { const [a, b] = BUILD[HERO_OF[h].role]; return a + b + 33 + (NECK[h] ?? 0); };
 /** Who carries the head higher than the others, by how much. */
 const NECK: Partial<Record<HeroId, number>> = { giraffe: 10 };
-const NO_LEGS: Partial<Record<HeroId, true>> = { snake: true, snail: true, octopus: true, spider: true, crab: true };
+const NO_LEGS: Partial<Record<HeroId, true>> = { snake: true, snail: true, octopus: true, crab: true };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixed = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
@@ -47,7 +47,7 @@ const way = (t: number, ...at: [number, V3][]): V3 => { for (let i = 1; i < at.l
  * far the round goes on for each metre. A foot on the ground stays where it is while the body goes over it. */
 export function stride(p: Player): { far: number; down: number; rate: number } {
   const v = Math.min(7.5, Math.hypot(p.vx, p.vy)) * (HZ / BEAT), side = Math.abs(Math.sin(Math.atan2(p.vy, p.vx) - p.face));
-  const far = Math.min(28, 7 + v * 4.8) * (1 - side * 0.35), down = Math.max(0.38, 0.62 - v * 0.055);
+  const far = Math.min(24, 6.5 + v * 4.1) * (1 - side * 0.35), down = Math.max(0.38, 0.62 - v * 0.055);
   return { far, down, rate: (Math.PI * 2 * down) / (2 * far * PX) };
 }
 
@@ -65,7 +65,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
     const to = Math.atan2(p.vy, p.vx) - p.face, mz = Math.cos(to), mx = Math.sin(to), { far, down } = stride(p), v = speed * (HZ / BEAT);
     const round = (k: number) => { const u = gait / (Math.PI * 2) + (k < 0 ? 0 : 0.5); return u - Math.floor(u); };
     const foot = (k: number): V3 => {
-      const u = round(k), w = (u - down) / (1 - down), z = u < down ? far * (1 - (2 * u) / down) : far * (2 * ease(w) - 1), up = u < down ? 0 : Math.sin(Math.PI * w ** 0.7) * Math.min(25, 3 + v * 5.2);
+      const u = round(k), w = (u - down) / (1 - down), z = u < down ? far * (1 - (2 * u) / down) : far * (2 * ease(w) - 1), up = u < down ? 0 : Math.sin(Math.PI * w ** 0.7) * Math.min(19, 3 + v * 4);
       return [k * 6 + mx * z, up, mz * z];
     };
     o.f0 = foot(-1); o.f1 = foot(1);
@@ -147,7 +147,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         both(-14 + s2 * 4, 11, side * mix(12, 5, s2));
         break;
       }
-      const t = (a.t - a.pre) / (a.go - a.pre), slam = a.t >= a.go - 3;
+      const t = (a.t - a.pre) / ((a.best || a.go) - a.pre), slam = a.t >= a.go - 3;
       set({ tip: 5, bend: 0.08, sharp: 30 });
       // The knee under the paw with the ball goes up, the other leg stays long.
       const knee: V3 = [side * 6, 22, 14], long: V3 = [-side * 6, 4, -17];
@@ -169,11 +169,15 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         if (a.kind === 'alley' && !has) { o.h0 = [-7, 27, 9]; o.h1 = [7, 27, 9]; }
       } else {
         // A layup goes up with one paw; changed in the air it comes down and goes up with the other.
-        const up = a.kind === 'switch' ? way(a.t, [a.x2 - 1, [side * 7, 26, 10]], [a.x2 + 7, [0, -2, 15]], [a.go, [-side * 9, 28, 10]]) : way(t, [0, [side * 7, -8, 11]], [0.8, [side * 6, 29, 10]], [1, [side * 5, 32, 11]]);
-        const on = a.kind === 'switch' && a.t > a.x2 + 7 ? -side : side;
+        const rise = (u: number): V3 => way(u, [0, [side * 7, -8, 11]], [0.8, [side * 6, 29, 10]], [1, [side * 5, 32, 11]]), turned = a.kind === 'switch', mid = a.x2 + 8;
+        const up = !turned ? rise(t) : way(a.t, [a.x2, rise((a.x2 - a.pre) / (a.best - a.pre))], [mid, [0, 1, 17]], [a.x2 + SWAP + 1, [-side * 7, 25, 11]], [a.best, [-side * 7, 32, 11]]);
+        // Both paws are on the ball while it goes across; the one that is free comes to meet it and the other one stays behind.
+        const on = turned && a.t > mid ? -side : side, near = turned ? 1 - ease((Math.abs(a.t - mid) - 1) / 8) : 0, off: V3 = mixed([-on * 19, 1, 8], [up[0] - on * 9, up[1] + 3, up[2]], near);
         o.ball = [up[0], up[1] + 8, up[2] + 1];
-        if (on > 0) { o.h1 = up; o.h0 = [-22, 0, 7]; } else { o.h0 = up; o.h1 = [22, 0, 7]; }
-        if (a.kind === 'switch') o.roll = -side * 0.14;
+        if (on > 0) { o.h1 = up; o.h0 = off; } else { o.h0 = up; o.h1 = off; }
+        if (turned) { const w = ease((a.t - a.x2) / SWAP); set({ roll: -side * 0.12 * w, twist: side * mix(0.1, -0.2, w), bend: 0.08 + 0.14 * near }); o.f0 = mixed(o.f0, [-6, 12, side > 0 ? 6 : -10], w); o.f1 = mixed(o.f1, [6, 12, side > 0 ? -10 : 6], w); }
+        // The paw follows the ball for a moment.
+        if (a.t > a.go) o[on > 0 ? 'h1' : 'h0'] = [on * 5, 33, 15];
       }
       break;
     }
@@ -209,7 +213,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
       switch (a.how) {
         // Wide to one side with the ball far out, until the other one leans that way, and then low across to the other.
         case 'cross': {
-          const u = LURE / a.long, w = ease(t / u) * (1 - ease((t - u) / 0.14)), b = ease((t - u) / 0.2) * (1 - ease((t - 0.8) / 0.2) * 0.6);
+          const u = LURE / MOVE[a.how].t, w = ease(t / u) * (1 - ease((t - u) / 0.14)), b = ease((t - u) / 0.2) * (1 - ease((t - 0.8) / 0.2) * 0.6);
           low(0.72 - b * 0.08, 15);
           set({ bend: 0.22 + b * 0.24, roll: from * 0.3 * w + tox * 0.3 * b, hx: from * 9 * w + tox * 7 * b, twist: from * (0.5 * w - 0.55 * b), sharp: 44 });
           const over = ease((t - u * 0.9) / 0.2);
@@ -217,10 +221,19 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
           break;
         }
         case 'behind': {
-          const u = LURE / a.long, w = ease(t / u) * (1 - ease((t - u) / 0.14)), b = ease((t - u) / 0.2) * (1 - ease((t - 0.8) / 0.2) * 0.6), over = ease((t - u * 0.8) / 0.34);
+          const u = LURE / MOVE[a.how].t, w = ease(t / u) * (1 - ease((t - u) / 0.14)), b = ease((t - u) / 0.2) * (1 - ease((t - 0.8) / 0.2) * 0.6), over = ease((t - u * 0.8) / 0.34);
           low(0.76, 15);
           set({ bend: 0.12 + b * 0.2, roll: from * 0.28 * w + tox * 0.28 * b, hx: from * 9 * w + tox * 7 * b, twist: from * (-0.5 * w + 0.5 * b), sharp: 44 });
           hold(mix(from * (21 + 11 * w), tox * 25, over), floor() + 10 + Math.abs(Math.cos(over * Math.PI)) * 18, mix(8, -19, Math.sin(over * Math.PI)), [0, -6, 9]);
+          break;
+        }
+        // Across between one's own legs, one foot far ahead of the other.
+        case 'under': {
+          const u = LURE / MOVE[a.how].t, w = ease(t / u) * (1 - ease((t - u) / 0.14)), b = ease((t - u) / 0.22) * (1 - ease((t - 0.8) / 0.2) * 0.6), over = ease((t - u * 0.8) / 0.3), mid = Math.sin(over * Math.PI);
+          low(0.74, 9);
+          set({ bend: 0.26 + b * 0.16, roll: from * 0.2 * w + tox * 0.24 * b, hx: from * 6 * w + tox * 6 * b, twist: from * (0.4 * w - 0.45 * b), sharp: 44 });
+          if (mid > 0.05) { o.f0 = mixed(o.f0, [-8, 0, from * 15], mid); o.f1 = mixed(o.f1, [8, 0, -from * 15], mid); }
+          hold(mix(from * (20 + 8 * w), tox * 24, over), floor() + 3 + Math.abs(Math.cos(over * Math.PI)) * 20, mix(10, 0, mid), [0, -4, 10]);
           break;
         }
         case 'spin': { low(0.74, 12); set({ turn: k * turn * from, bend: 0.24, roll: Math.sin(t * Math.PI) * from * 0.2 }); hold(from * 17, floor() + hop(2) * 22, 12, [0, -4, 5]); break; }
@@ -280,15 +293,15 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
   return o;
 }
 
-/** Everything a good deal further than somebody real would go: the players are small, and a move has to be seen from the far end of the court. */
+/** Everything a little further than somebody real would go: the players are small, and a move has to be seen from the far end of the court. */
 function big(o: Aim, p: Player): void {
   if (p.act.do === 'fall' || p.act.do === 'dive') return;
-  const hip = Math.max(0.56, 1 - (1 - o.hip) * 1.4), down = BUILD[p.role][0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && Math.hypot(p.vx, p.vy) > 0.5;
-  o.hip = hip; o.pitch *= 1.35; o.roll *= 1.7; o.twist *= 1.7; o.hx *= 1.5; o.hz *= 1.5;
-  o.bend = Math.min(0.78, 0.08 + (o.bend - 0.08) * 1.45);
-  if (!runs) for (const f of [o.f0, o.f1]) { f[0] *= 1.25; f[1] *= 1.3; f[2] *= 1.4; }
-  for (const h of [o.h0, o.h1]) { h[0] *= 1.22; h[2] *= 1.25; }
-  o.ball[0] *= 1.22; o.ball[2] = Math.min(50, o.ball[2] * 1.25);
+  const hip = Math.max(0.62, 1 - (1 - o.hip) * 1.12), down = BUILD[p.role][0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && Math.hypot(p.vx, p.vy) > 0.5;
+  o.hip = hip; o.pitch *= 1.05; o.roll *= 1.1; o.twist *= 1.15; o.hx *= 1.1; o.hz *= 1.1;
+  o.bend = Math.min(0.56, 0.08 + (o.bend - 0.08) * 1.08);
+  if (!runs) for (const f of [o.f0, o.f1]) { f[0] *= 1.05; f[1] *= 1.05; f[2] *= 1.08; }
+  for (const h of [o.h0, o.h1]) { h[0] *= 1.06; h[2] *= 1.06; }
+  o.ball[0] *= 1.06; o.ball[2] = Math.min(50, o.ball[2] * 1.06);
   // Lower hips bring the floor closer: a ball that bounces goes along with it, and so does the paw on top.
   const low = Math.max(0, Math.min(1, (-o.ball[1] - 12) / 15)) * down;
   if (o.has && low) { o.ball[1] += low; if (Math.abs(o.h0[0] - o.ball[0]) < 9) o.h0[1] += low; if (Math.abs(o.h1[0] - o.ball[0]) < 9) o.h1[1] += low; }
@@ -321,7 +334,7 @@ export function animate(m: Motion | undefined, p: Player, s: State, tick: number
   if (calm && p.z <= 0.06) {
     const ax = p.vx - m.vx, ay = p.vy - m.vy, c = Math.cos(p.face), d = Math.sin(p.face), limit = (v: number) => Math.max(-0.4, Math.min(0.4, v * 0.11));
     o.pitch += limit(ax * c + ay * d); o.roll += limit(ay * c - ax * d);
-    o.hip -= m.hit * 0.36; o.bend += m.hit * 0.36;
+    o.hip -= m.hit * 0.26; o.bend += m.hit * 0.24;
   }
   const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, w = o.sharp * 1.5, pull = w * w * h, drag = 1 / (1 + 1.3 * w * h);
   for (let i = 0; i < n; i++) {
@@ -344,7 +357,7 @@ function joint(a: V3, c: V3, l1: number, l2: number, pole: V3): V3 {
 
 export interface Head { views: Card[]; fur: Rgb }
 /** Those on the sheet who are not in every game, in the order of MORE in shared/tools/heads.py. */
-const MORE = ['cat', 'tiger', 'rhino', 'giraffe'] as const;
+const MORE = ['cat', 'tiger', 'rhino', 'giraffe', 'dog', 'monkey'] as const;
 /** Cuts the heads out of their sheet: five views for each animal, trimmed. */
 export function cut(sheet: ImageData): Map<HeroId, Head> {
   const [cw, ch] = [64, 48], out = new Map<HeroId, Head>(), last = (sheet.height - 1) * sheet.width * 4;
@@ -357,7 +370,7 @@ export function cut(sheet: ImageData): Map<HeroId, Head> {
       for (let y = 0; y < tall2; y++) { const from = at(cw / 2 - w / 2, y + top); px.set(sheet.data.subarray(from, from + w * 4), y * w * 4); }
       return { w, h: tall2, px };
     });
-    out.set(h, { views, fur: [sheet.data[last + k * 4], sheet.data[last + k * 4 + 1], sheet.data[last + k * 4 + 2]] });
+    out.set(h as HeroId, { views, fur: [sheet.data[last + k * 4], sheet.data[last + k * 4 + 1], sheet.data[last + k * 4 + 2]] });
   });
   return out;
 }
@@ -420,4 +433,4 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   return seen;
 }
 /** Some have arms of another colour than most of their head. */
-const NO_ARMS_LIKE_FUR: Partial<Record<HeroId, Rgb>> = { badger: [64, 60, 70], panda: [50, 48, 60], penguin: [44, 54, 98], bee: [255, 206, 40], raccoon: [125, 136, 163], shark: [96, 130, 160], owl: [150, 101, 77], peacock: [36, 150, 150] };
+const NO_ARMS_LIKE_FUR: Partial<Record<HeroId, Rgb>> = { badger: [64, 60, 70], panda: [50, 48, 60], penguin: [44, 54, 98], raccoon: [125, 136, 163], shark: [96, 130, 160], owl: [150, 101, 77], peacock: [36, 150, 150] };

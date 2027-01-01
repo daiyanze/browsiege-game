@@ -159,13 +159,6 @@ export const LEGS: Record<HeroId, Draw> = {
     for (let i = 0; i < 5; i++) s.rod(at(l.b, c, i * 0.12, l.side * 2, 0, -3), at(l.b, c, 0.5, l.side * 3, 0, -8 + i * 1.4), 1.3, [62, 88, 112], 0.9, i === 0);
     fan(s, l, l.c, [86, 118, 146], [62, 88, 112], 9);
   },
-  bee(s, l) {
-    const c = heel(l, 3), dark: Rgb = [48, 42, 44], e = off(l.c, 0, 2, 0);
-    bands(s, l.a, l.b, 4.8, [[255, 210, 31], dark], 3.8, 4);
-    line(s, [l.b, c, e], [2.4, 2, 1.6], [dark, dark]);
-    s.blob(off(c, l.side * 1.4, 2.4, -0.5), [255, 170, 40], [3.8, 4.6, 3.8]);
-    for (const dx of [-2, 2]) s.rod(e, off(e, dx, -0.8 - l.tip, 4), 1.4, dark, 0.9);
-  },
   gorilla(s, l) {
     const fur: Rgb = [79, 85, 124], b = off(l.b, l.side, 0, 0), c = off(l.c, 0, 5, 0), toes: Rgb = [74, 72, 92];
     line(s, [l.a, b, c], [7, 6.2, 4.6], [fur, fur]);
@@ -196,13 +189,6 @@ export const LEGS: Record<HeroId, Draw> = {
     claw(s, l, l.c, [240, 186, 66], { long: 6, r: 2, wide: 4.4, nail: DARK });
   },
   peacock: bird([36, 150, 150], [156, 146, 132], { thin: 1.8, low: 0.66, long: 8, nail: DARK }),
-  spider(s, l) {
-    const shell: Rgb = [81, 68, 122], ring: Rgb = [255, 96, 168];
-    [[6, 0], [2, 4], [-2, 5.5], [-6, 1]].forEach(([z, out], n) => {
-      const a = off(l.a, -l.side * 1.6, -1, z * 0.5), b = off(l.b, l.side * out, 3 - (n % 2) * 2, z), c = at(l.b, l.c, 0.55, l.side * out, 0, z * 1.3);
-      s.rod(a, b, 2.4, shell, 2.1); bands(s, b, c, 2, [shell, ring, shell], 1.8, 3); s.rod(c, off(l.c, l.side * (out - 2), 1, z * 1.4), 1.7, shade(shell, 0.8), 0.8, false);
-    });
-  },
   snake(s, l) {
     // No legs at all: the body goes down and lies in a coil, and stretches when it jumps.
     if (l.side < 0) return;
@@ -230,6 +216,8 @@ export const LEGS: Record<HeroId, Draw> = {
     s.rod(off(c, 0, 1, -2), off(c, 0, -3, -5), 2.4, [190, 92, 40], 1);
     paw(s, l, l.c, [252, 208, 132], { r: 4.6, long: 4, claws: [110, 70, 50] });
   },
+  dog: tiptoe([200, 138, 74], [200, 138, 74], [138, 86, 40], [5.6, 4.2, 2.9, 3], 5, { r: 3.6, toes: [255, 243, 224] }),
+  monkey: plain([154, 90, 50], [132, 74, 38], [255, 214, 168], [5, 3.9, 3.2], { n: 4, long: 6, r: 3.8 }),
   cat: tiptoe([250, 158, 66], [250, 158, 66], [255, 240, 220], [5.4, 4, 2.7, 2.8], 5, { r: 3.4, toes: [255, 250, 240] }),
   tiger(s, l) {
     const fur: Rgb = [255, 150, 40], dark: Rgb = [52, 40, 48], c = heel(l, 4);

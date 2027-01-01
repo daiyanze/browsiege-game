@@ -7,10 +7,10 @@ import '../../../shared/content/saving';
 import { Keys, Loop, Menu, Pad, Rng, Thumbs, keep, kept } from '../../../shared/engine';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { CUPS, enter, foeOf, report, resumed, squad, toGo, type Run } from './cups';
-import { CAN, GROUNDS, HEROES, HERO_OF, HZ, isTrick, LENGTHS, ROLES, SIZES, type Ground, type HeroId, type Size } from './data';
+import { GROUNDS, HEROES, HERO_OF, HZ, isTrick, LENGTHS, ROLES, SIZES, TIMING, type Ground, type HeroId, type Size } from './data';
 import { Stage, TEAMS, load, picture, portrait, type Look } from './render';
-import { DRILLS, Sim, beyond, idle, isDunk, lineup, type Input, type Drill } from './sim';
-import { MOST, ODDS, SKILLS, allowed, type SkillId } from './skills';
+import { DRILLS, Sim, beyond, canDo, idle, isDunk, lineup, type Input, type Drill } from './sim';
+import { BONUS, MOST, ODDS, SKILLS, allowed, canOf, raised, type SkillId } from './skills';
 import { sound } from './sound';
 import { SKILL, STATS, T, nameOf, type Goal, type Now } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -173,9 +173,9 @@ function startDrill(): void {
   fresh();
 }
 /** What there is to do in each part of practice, and what has been done since the page was opened. */
-const TO_DO: Record<Drill, Goal[]> = { shoot: ['jump', 'fake', 'fade', 'layup', 'switch', 'float', 'hook', 'dunk'], attack: ['run', 'dash', 'cross', 'behind', 'spin', 'hesi', 'step', 'score'], defend: ['stance', 'hands', 'steal', 'block', 'rebound'] };
+const TO_DO: Record<Drill, Goal[]> = { shoot: ['jump', 'fake', 'fade', 'layup', 'switch', 'float', 'hook', 'dunk'], attack: ['run', 'dash', 'cross', 'behind', 'under', 'spin', 'hesi', 'step', 'score'], defend: ['stance', 'hands', 'steal', 'block', 'rebound'] };
 const did = new Set<Goal>();
-const goals = (): Goal[] => { const can = CAN[HERO_OF[hero].role]; return TO_DO[drill].filter((g) => (g !== 'float' || can.float) && (g !== 'hook' || can.hook) && (g !== 'dunk' || can.dunk)); };
+const goals = (): Goal[] => { const can = canOf(HERO_OF[hero].role, skillsOf(hero)); return TO_DO[drill].filter((g) => (g !== 'float' || can.float) && (g !== 'hook' || can.hook) && (g !== 'dunk' || can.dunk)); };
 const goalName = (g: Goal): string => (g in T.feats ? T.feats[g as 'fake'] : g in T.moves ? T.moves[g as 'dash'] : T.kinds[g as 'jump']);
 function goalList(id: string, playing2: boolean): void {
   const names = (b: number) => (touch ? b === 4 ? T.run.short : T.short[drill === 'defend' ? 'foe' : 'ball'][b] : cap(b));
@@ -229,27 +229,35 @@ function choose(h: HeroId): void {
   $('role').textContent = `${T.roles[role][0]} ${role}`;
   $('about').textContent = T.best2(T.stats[best[0]], T.stats[best[1]]);
   $('job').textContent = T.roles[role][1];
-  $('stats').replaceChildren(...STATS.map((k) => {
-    const d = el('div'), bar = el('i');
-    bar.style.setProperty('--v', `${stats[k] * 10}%`);
-    d.append(el('span', T.stats[k]), bar);
-    return d;
-  }));
+  group = ROLES.indexOf(role);
   equip();
 }
-/** The skills of the position, how often each comes, and which of them are taken along. */
+/** Which of the five groups of skills is looked at. */
+let group = 0;
+/** What the animal is good at with the skills it has now, out of 100 and beyond; then the skills, how often each comes, and which of them are taken along. */
 function equip(): void {
   const mine = skillsOf(hero);
   $('n-skills').textContent = T.skills(mine.length);
+  const base = HERO_OF[hero].stats, now2 = raised(hero, mine);
+  $('stats').replaceChildren(...STATS.map((k) => {
+    const d = el('div'), bar = el('i'), more = Math.round((now2[k] - base[k]) * 10), n = el('b', `${Math.round(now2[k] * 10)}`, more ? 'up' : '');
+    d.dataset.stat = k;
+    // The bar has room for what is beyond 100.
+    bar.style.setProperty('--v', `${(base[k] / 13) * 100}%`);
+    bar.style.setProperty('--w', `${Math.min(100, (now2[k] / 13) * 100)}%`);
+    d.append(el('span', T.stats[k]), n, bar);
+    return d;
+  }));
+  $('groups').replaceChildren(...T.groups.map((name, i) => { const b = el('button', name), n = mine.filter((s) => (SKILLS[ROLES[i]] as readonly SkillId[]).includes(s)).length; if (n) b.append(el('small', `${n}`)); b.setAttribute('aria-pressed', String(i === group)); b.addEventListener('click', () => { sound.play('pick'); group = i; equip(); ($('groups').children[i] as HTMLElement).focus(); }); return b; }));
   $('kit').replaceChildren(...mine.map((s) => el('span', SKILL[s][0])));
-  $('skills').replaceChildren(...SKILLS[HERO_OF[hero].role].map((s) => {
+  $('skills').replaceChildren(...SKILLS[ROLES[group]].map((s: SkillId) => {
     const b = el('button'), on = mine.includes(s);
     b.dataset.skill = s;
     b.setAttribute('aria-pressed', String(on));
     b.toggleAttribute('data-full', !on && mine.length >= MOST);
     const name = el('b', SKILL[s][0]);
     name.append(el('small', `${Math.round(ODDS[s] * 100)}%`));
-    b.append(name, el('span', SKILL[s][1]));
+    b.append(name, el('span', SKILL[s][1]), el('em', Object.entries(BONUS[s]).map(([k, n]) => `${T.stats[k as (typeof STATS)[number]]} +${n}`).join('  ')));
     b.addEventListener('click', () => {
       const now = skillsOf(hero);
       if (!now.includes(s) && now.length >= MOST) { sound.play('no'); return; }
@@ -345,7 +353,7 @@ function tell(): void {
     switch (e.e) {
       case 'shot': {
         sound.play('shot', loud);
-        if (mine && p) stage.word(p, `${T.kinds[e.kind]} ${Math.round(e.pct * 100)}%`, e.pct >= 0.45 ? '#8df0a5' : e.pct >= 0.28 ? '#ffe08a' : '#ff9c9c');
+        if (mine && p) stage.word(p, `${T.kinds[e.kind]} ${Math.round(e.pct * 100)}%${e.off === null ? '' : ` ${Math.abs(e.off) <= TIMING.exact ? T.timing.exact : e.off < 0 ? T.timing.early : T.timing.late}`}`, e.pct >= 0.45 ? '#8df0a5' : e.pct >= 0.28 ? '#ffe08a' : '#ff9c9c');
         break;
       }
       case 'score': {
@@ -425,7 +433,7 @@ function around(): void {
   put('shot', `${c}`);
   $('shot').classList.toggle('hot', c <= 5 && s.phase === 'live');
   const n = now();
-  const box = n !== 'air' || ['PF', 'C'].includes(s.players[me].role);
+  const box = n !== 'air' || canDo(s.players[me]).box;
   const short = (i: number) => (i === 4 ? T.run.short : T.short[n][i]);
   PARTS.forEach((b, i) => {
     const does = i === 4 ? T.run.does : i === 3 && !box ? '' : T.does[n][i];

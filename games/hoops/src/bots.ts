@@ -2,8 +2,8 @@
 // `skill` of their team, 0 to 1, sets how soon they notice things and how often they choose well.
 // They think of every basket as if it stood at y = 0; `out` turns what they want back into the real court.
 import { foresee, type Ball } from '../../../shared/engine';
-import { ARC, BEAT, CAN, FALL, HZ, MOVE, REACH, RIM, leapOf, type Role } from './data';
-import { RULES, SOLIDS, apart, beyond, has, owns, idle, statsOf, toRim, type Input, type Player, type Sim } from './sim';
+import { ARC, BEAT, CAN, FALL, HZ, REACH, RIM, leapOf, type Role } from './data';
+import { RULES, SOLIDS, apart, beyond, canDo, has, idle, statsOf, toRim, type Input, type Player, type Sim } from './sim';
 
 interface P2 { x: number; y: number }
 export interface Mind {
@@ -13,10 +13,12 @@ export interface Mind {
   /** When it will react to somebody else's shot, and how: 0 not yet, 1 hands up, 2 jump. */
   react: number; how: 0 | 1 | 2;
   drive: number; lob: number; screen: number; error: number;
+  /** Sides to push to before a move, and by how many ticks it will miss the best moment to let go of a shot. */
+  plan: (1 | -1)[]; slip: number;
   /** Ticks it still backs somebody down, or below 0 until it may do so again. */
   post: number;
 }
-export const freshMind = (): Mind => ({ x: 0, y: 0, think: 0, hold: 0, react: 0, how: 0, drive: 0, lob: -1, screen: 0, error: 0, post: 0 });
+export const freshMind = (): Mind => ({ x: 0, y: 0, think: 0, hold: 0, react: 0, how: 0, drive: 0, lob: -1, screen: 0, error: 0, plan: [], slip: 0, post: 0 });
 
 const SPOTS: Record<Role, [number, number][]> = {
   PG: [[0, 9], [3.6, 8.1], [-3.6, 8.1]],
@@ -82,14 +84,18 @@ function thinks(sim: Sim, p: Player): Input {
 function withBall(sim: Sim, p: Player): Input {
   const s = sim.s, m = p.mind, skill = s.skill[p.team], at = sim.local(p.team, p), rim = sim.rim(p.team), d = toRim(at);
   if (p.act.do === 'rush') m.hold = 0;
+  // Let go about when it should be, the better they are the closer to it.
+  if (p.act.do === 'aim') m.slip = Math.round((sim.chance() + sim.chance() - 1) * (11 - skill * 8));
   // A shot, once begun, is held down.
   if (p.act.do === 'aim' || m.hold > 0) { if (m.hold > 0) m.hold--; return { ...idle(), shoot: p.act.do !== 'aim' || m.hold > 0, guard: p.pose === 'post' }; }
   if (p.act.do === 'rush') {
     // In the air: round the one who has gone up, or out to somebody who is alone.
-    if (p.act.t !== (p.act.pre ? p.act.pre + 5 : 9) || nearest(sim.foes(p), p) > 1.2) return idle();
-    if (p.act.kind === 'layup' && sim.chance() < 0.25 + skill * 0.35) return { ...idle(), shoot: !p.was.shoot };
+    const up: Input = { ...idle(), shoot: !p.act.best || p.act.t < p.act.best + m.slip };
+    if (p.act.t === 1) m.slip = Math.round((sim.chance() + sim.chance() - 1) * (11 - skill * 8));
+    if (p.act.t !== (p.act.pre ? p.act.pre + 5 : 9) || nearest(sim.foes(p), p) > 1.2) return up;
+    if (p.act.kind === 'layup' && sim.chance() < 0.25 + skill * 0.35) return { ...up, move: !p.was.move };
     const alone = sim.mates(p).find((q) => room(sim, q) > 2.6 && !cut(sim, p, q));
-    return alone && sim.chance() < skill * 0.4 ? passTo(p, alone) : idle();
+    return alone && sim.chance() < skill * 0.4 ? passTo(p, alone) : up;
   }
   if (p.act.do === 'dive') { const q = sim.mates(p).find((o) => !cut(sim, p, o)); return q && p.act.t % 9 === 0 ? passTo(p, q) : idle(); }
   // Somebody is up already: down with it to a friend instead, for those who can.
@@ -97,7 +103,8 @@ function withBall(sim: Sim, p: Player): Input {
     const q = sim.mates(p).find((o) => room(sim, o) > 1.6 && !cut(sim, p, o));
     if (q) return passTo(p, q);
   }
-  if (p.act.do !== 'free' && p.act.do !== 'drive') return idle();
+  if (p.act.do === 'shot') return { ...idle(), shoot: p.act.t < p.act.best + m.slip };
+  if (p.act.do !== 'free' && p.act.do !== 'drive') { m.plan = []; return idle(); }
   const inward: Input = { ...idle(), x: (rim.x - p.x) / (d || 1), y: (rim.y - p.y) / (d || 1) };
   // In practice the ball belongs to the player.
   if (s.drill) { const q = sim.mates(p).find((o) => s.humans.includes(o.id)); if (q) return m.think > 0 ? idle() : passTo(p, q); }
@@ -122,21 +129,27 @@ function withBall(sim: Sim, p: Player): Input {
     return p.dribble === 2 ? idle() : out(sim, p.team, p, p.id % 2 ? 1.6 : -1.6, 8.6, 0.5);
   }
   // Somebody on the way to the rim finishes there.
-  if (m.drive > 0 && p.dribble !== 2 && s.clock > 0 && d < Math.max(2.7, CAN[p.role].dunk && sim.slams(p) ? sim.dunks(p) : 0, (CAN[p.role].float || owns(p, 'float')) && m.drive < 50 && room(sim, p) < 1.3 ? 4.1 : 0)) {
+  if (m.drive > 0 && p.dribble !== 2 && s.clock > 0 && d < Math.max(2.7, canDo(p).dunk && sim.slams(p) ? sim.dunks(p) : 0, canDo(p).float && m.drive < 50 && room(sim, p) < 1.3 ? 4.1 : 0)) {
     m.drive = 0;
     if (worth(sim, p, inward) > 0.72 - skill * 0.05) { m.hold = 12; return { ...inward, shoot: true }; }
   }
+  // To one side, to the other, and then off: what the stick did before says which move it is.
+  if (m.plan.length && p.act.do === 'free' && p.dribble !== 2) {
+    const a = Math.atan2(inward.y, inward.x) + m.plan[0] * 1.3, now = { ...idle(), x: Math.cos(a), y: Math.sin(a) };
+    if (p.side === m.plan[0]) { m.plan.shift(); if (!m.plan.length) return { ...now, move: true }; if (m.plan[0] === p.side) return { ...idle(), x: inward.x * 0.3, y: inward.y * 0.3 }; }
+    return m.plan[0] === p.side ? { ...idle(), x: inward.x * 0.3, y: inward.y * 0.3 } : now;
+  }
   // One move after another, or up right after it.
   if (p.act.do === 'drive') {
-    if (p.act.t === MOVE[p.act.how].next + 1 && p.wait <= 0 && room(sim, p) < 1.9 && sim.chance() < 0.3 + statsOf(p).dribble * 0.03 + skill * 0.2) {
+    if (p.act.t === p.act.next + 1 && p.wait <= 0 && room(sim, p) < 1.9 && sim.chance() < 0.3 + statsOf(p).dribble * 0.03 + skill * 0.2) {
       const a = Math.atan2(inward.y, inward.x) + (sim.chance() < 0.5 ? 1 : -1) * 0.95;
       return { ...idle(), x: Math.cos(a), y: Math.sin(a), move: true };
     }
-    if (p.act.t === MOVE[p.act.how].next + 3 && m.drive > 0 && room(sim, p) > 1.7 && worth(sim, p, inward) > 1.02 - skill * 0.05) { m.hold = 14; return { ...(p.act.how === 'back' ? idle() : inward), shoot: true }; }
+    if (p.act.t === p.act.next + 3 && m.drive > 0 && room(sim, p) > 1.7 && worth(sim, p, inward) > 1.02 - skill * 0.05) { m.hold = 14; return { ...(p.act.how === 'back' ? idle() : inward), shoot: true }; }
     return m.drive > 0 ? inward : idle();
   }
   // The big ones turn their back to the one who guards them close to the rim, push, and then decide: down with it, a hook, or round them.
-  const big = CAN[p.role].hook && p.dribble !== 2 && d < 4.8;
+  const big = canDo(p).hook && CAN[p.role].box && p.dribble !== 2 && d < 4.8;
   if (big && m.post === 0 && m.drive <= 0 && d > 1.6 && nearest(sim.foes(p), p) < 1.7) m.post = 45 + Math.floor(sim.chance() * 50);
   if (m.post > 0) {
     m.post--;
@@ -182,6 +195,8 @@ function withBall(sim: Sim, p: Player): Input {
       if (near < 1.7 && r > 0.88) return { ...idle(), move: true };
       // Round somebody with the back turned to them.
       if (near < 1.4 && d < 6 && r > 0.45 && (has(p, 'spin') || CAN[p.role].box)) return { ...idle(), x: Math.cos(a + side * 0.7), y: Math.sin(a + side * 0.7), guard: true, move: true };
+      // A row of sides, for those who can: behind the back, round, or between the legs.
+      if (near < 1.9 && r > 0.2 && sim.chance() < statsOf(p).dribble * 0.07) { const t = sim.chance(), o = -side as 1 | -1, q = side as 1 | -1; m.plan = t < 0.45 ? [o, q] : t < 0.7 ? [q, o, q] : [q, q]; return inward; }
       const b = a + side * (near < 1.8 ? (r < 0.6 ? 0.95 : 0.6) : 0.15);
       return { ...idle(), x: Math.cos(b), y: Math.sin(b), move: true };
     }
@@ -288,7 +303,7 @@ function forBall(sim: Sim, p: Player): Input {
     m.y = Math.max(0.4, Math.min(c.deep - 0.4, y + (sim.chance() - 0.5) * wrong));
     m.lob = secs;
   }
-  const big = CAN[p.role].box, mates = sim.mates(p), first = mates.every((q) => apart(q, m) >= apart(p, m) - 0.01), rise = leapOf(st) / FALL;
+  const big = canDo(p).box, mates = sim.mates(p), first = mates.every((q) => apart(q, m) >= apart(p, m) - 0.01), rise = leapOf(st) / FALL;
   // Up, if the ball will be within reach at the top of the jump.
   if (s.fly.touched && flat < 1.3 && b.vz < 1 && b.z > 1.9) {
     const z = b.z + b.vz * rise * 0.7 - 4.9 * (rise * 0.7) ** 2;
