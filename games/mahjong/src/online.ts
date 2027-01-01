@@ -1,4 +1,4 @@
-// Defrag with friends: up to four at the table. Everybody sees it from their own chair and knows only their own tiles.
+// Mahjong with friends: up to four at the table. Everybody sees it from their own chair and knows only their own tiles.
 import { Rng } from '../../../shared/engine';
 import { FOUR, company, from, type TurnGame } from '../../../shared/online';
 import { one, whole } from '../../../shared/online/check';

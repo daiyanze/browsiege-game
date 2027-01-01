@@ -7,7 +7,7 @@ import type { StyleId } from './bots';
 export interface Rule { head: string; text: string }
 
 const zh = {
-  title: '再开一个', lead: '五个人一起对庄家打 21 点，每 5 手末位离桌，留到最后的赢。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
+  title: '21 点', lead: '五个人一起对庄家打 21 点，每 5 手末位离桌，留到最后的赢。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   card: (sign: string, s: number) => `${['红桃', '方片', '黑桃', '梅花'][s]} ${sign}`,
   start: '开始', resume: '继续上一局', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则', quit: '回到首页', close: '知道了',
   menu: '菜单', paused: '菜单', back: '回到牌桌', helper: '出牌和下注提示', on: '开', off: '关',
@@ -36,7 +36,7 @@ const zh = {
 };
 export type Words = typeof zh;
 const en: Words = {
-  title: 'One More Tab', lead: 'Five players against the bank at twenty-one. Every 5 hands the last in line leaves. Be the one who stays.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
+  title: 'Blackjack', lead: 'Five players against the bank at twenty-one. Every 5 hands the last in line leaves. Be the one who stays.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   card: (sign, s) => `${sign} of ${['hearts', 'diamonds', 'spades', 'clubs'][s]}`,
   start: 'Start', resume: 'Continue', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer level', rules: 'Rules', quit: 'Home', close: 'Got it',
   menu: 'Menu', paused: 'Menu', back: 'Back to the table', helper: 'Hints', on: 'On', off: 'Off',
@@ -64,7 +64,7 @@ const en: Words = {
   ],
 };
 const fr: Words = {
-  title: 'One More Tab', lead: 'Cinq joueurs contre la banque au vingt-et-un. Toutes les 5 mains, le dernier s’en va. Restez jusqu’au bout.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
+  title: 'Blackjack', lead: 'Cinq joueurs contre la banque au vingt-et-un. Toutes les 5 mains, le dernier s’en va. Restez jusqu’au bout.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   card: (sign, s) => `${sign} de ${['cœur', 'carreau', 'pique', 'trèfle'][s]}`,
   start: 'Jouer', resume: 'Reprendre', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rules: 'Règles', quit: 'Accueil', close: 'Compris',
   menu: 'Menu', paused: 'Menu', back: 'Retour à la table', helper: 'Conseils', on: 'Oui', off: 'Non',
@@ -92,7 +92,7 @@ const fr: Words = {
   ],
 };
 const de: Words = {
-  title: 'One More Tab', lead: 'Fünf gegen die Bank bei Siebzehn und Vier. Alle 5 Hände geht der Letzte. Bleib bis zum Schluss.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
+  title: 'Blackjack', lead: 'Fünf gegen die Bank bei Siebzehn und Vier. Alle 5 Hände geht der Letzte. Bleib bis zum Schluss.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   card: (sign, s) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][s]} ${sign}`,
   start: 'Los', resume: 'Weiterspielen', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
   menu: 'Menü', paused: 'Menü', back: 'Zurück an den Tisch', helper: 'Tipps', on: 'An', off: 'Aus',
@@ -120,7 +120,7 @@ const de: Words = {
   ],
 };
 const pt: Words = {
-  title: 'One More Tab', lead: 'Cinco jogadores contra a banca no vinte e um. A cada 5 mãos, o último sai. Fique até o fim.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
+  title: 'Blackjack', lead: 'Cinco jogadores contra a banca no vinte e um. A cada 5 mãos, o último sai. Fique até o fim.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   card: (sign, s) => `${sign} de ${['copas', 'ouros', 'espadas', 'paus'][s]}`,
   start: 'Jogar', resume: 'Continuar', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rules: 'Regras', quit: 'Início', close: 'Entendi',
   menu: 'Menu', paused: 'Menu', back: 'Voltar à mesa', helper: 'Dicas', on: 'Sim', off: 'Não',

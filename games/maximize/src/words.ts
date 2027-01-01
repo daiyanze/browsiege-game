@@ -9,7 +9,7 @@ export interface Rule { head: string; text: string; cards?: string[] }
 
 const zh = {
   ...TABLE_WORDS.zh,
-  title: '最大化', lead: '2 最大。用更大的牌压过别人，最先出完就赢。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
+  title: '大老二', lead: '2 最大。用更大的牌压过别人，最先出完就赢。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   card: (r: string, s: number) => `${['红桃', '方片', '黑桃', '梅花'][s]} ${r}`,
   start: '发牌', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则', quit: '回到首页', close: '知道了',
   lengths: (n: number) => [`打到 ${n} 分`, '只打一局'], length: '打多久', resume: '接着打', single: '一局定输赢', match: (round: number, goal: number, wide: boolean) => wide ? `第 ${round} 局，有人满 ${goal} 分就结束，分少的赢` : `第 ${round} 局，满 ${goal} 分结束`,
@@ -35,7 +35,7 @@ const zh = {
 export type Words = typeof zh;
 const en: Words = {
   ...TABLE_WORDS.en,
-  title: 'Maximize', lead: 'Twos are highest. Beat the cards on the table and be the first to run out.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
+  title: 'Big Two', lead: 'Twos are highest. Beat the cards on the table and be the first to run out.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   card: (r, s) => `${r} of ${['hearts', 'diamonds', 'spades', 'clubs'][s]}`,
   start: 'Deal', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', rules: 'Rules', quit: 'Front page', close: 'Got it',
   lengths: (n) => [`Play to ${n}`, 'One hand'], length: 'Length of the game', resume: 'Continue', single: 'One hand decides', match: (round, goal, wide) => wide ? `Hand ${round}. The game ends at ${goal} points, and the fewest win` : `Hand ${round}, ends at ${goal}`,
@@ -60,7 +60,7 @@ const en: Words = {
 };
 const fr: Words = {
   ...TABLE_WORDS.fr,
-  title: 'Maximize', lead: 'Le deux est le plus fort. Battez les cartes de la table et videz votre main en premier.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
+  title: 'Big Two', lead: 'Le deux est le plus fort. Battez les cartes de la table et videz votre main en premier.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   card: (r, s) => `${r} de ${['cœur', 'carreau', 'pique', 'trèfle'][s]}`,
   start: 'Distribuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rules: 'Règles', quit: 'Accueil', close: 'Compris',
   lengths: (n) => [`Jusqu’à ${n} points`, 'Une manche'], length: 'Durée de la partie', resume: 'Reprendre', single: 'Une seule manche', match: (round, goal, wide) => wide ? `Manche ${round}. Fin à ${goal} points, le plus petit total gagne` : `Manche ${round}, fin à ${goal}`,
@@ -85,7 +85,7 @@ const fr: Words = {
 };
 const de: Words = {
   ...TABLE_WORDS.de,
-  title: 'Maximize', lead: 'Die Zwei ist am höchsten. Überbiete die Karten auf dem Tisch und werde als Erster fertig.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
+  title: 'Big Two', lead: 'Die Zwei ist am höchsten. Überbiete die Karten auf dem Tisch und werde als Erster fertig.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   card: (r, s) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][s]} ${r}`,
   start: 'Geben', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
   lengths: (n) => [`Bis ${n} Punkte`, 'Eine Runde'], length: 'Länge des Spiels', resume: 'Weiterspielen', single: 'Eine Runde entscheidet', match: (round, goal, wide) => wide ? `Runde ${round}. Bei ${goal} Punkten ist Schluss, die wenigsten gewinnen` : `Runde ${round}, Ende bei ${goal}`,
@@ -110,7 +110,7 @@ const de: Words = {
 };
 const pt: Words = {
   ...TABLE_WORDS.pt,
-  title: 'Maximize', lead: 'O dois é a maior carta. Vença as cartas da mesa e seja o primeiro a ficar sem nenhuma.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
+  title: 'Big Two', lead: 'O dois é a maior carta. Vença as cartas da mesa e seja o primeiro a ficar sem nenhuma.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   card: (r, s) => `${r} de ${['copas', 'ouros', 'espadas', 'paus'][s]}`,
   start: 'Dar as cartas', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rules: 'Regras', quit: 'Início', close: 'Entendi',
   lengths: (n) => [`Até ${n} pontos`, 'Uma mão'], length: 'Duração do jogo', resume: 'Continuar', single: 'Uma mão decide', match: (round, goal, wide) => wide ? `Mão ${round}. Acaba com ${goal} pontos, e quem tem menos vence` : `Mão ${round}, acaba com ${goal}`,

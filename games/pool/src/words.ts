@@ -9,7 +9,7 @@ type Why = Extract<News, { n: 'frame' }>['why'];
 type Who = string | null;
 
 const zh = {
-  title: '清空回收站', intro: '球袋就是回收站，把桌面清空。', hall: '返回列表', none: '这个浏览器不支持 3D 画面，打不开这个游戏。',
+  title: '台球', intro: '球袋就是回收站，把桌面清空。', hall: '返回列表', none: '这个浏览器不支持 3D 画面，打不开这个游戏。',
   rules: '玩法', kinds: { nine: '美式 9 球', eight: '中式八球', snooker: '斯诺克' } as Record<Kind, string>,
   about: { nine: '每杆先碰号码最小的，打进 9 号就赢', eight: '清完自己那组，再打进 8 号', snooker: '红球、彩球轮流打，分高的赢' } as Record<Kind, string>,
   foe: '对手', bot: '电脑', two: '两人同屏', level: '电脑难度', levels: ['轻松', '普通', '困难'], race: '先赢几局', races: (n: number) => (n === 1 ? '1 局' : `${n} 局`), reds: '红球', reds15: '15 颗', reds6: '6 颗，快局',
@@ -41,10 +41,9 @@ const zh = {
 };
 type Words = typeof zh;
 /** The name outside of Chinese. It stands here only. */
-const NAME = 'Empty Trash';
 
 const en: Words = {
-  title: NAME, intro: 'The pockets are the trash. Clear the table.', hall: 'All games', none: 'This browser cannot show 3D pictures, so the game does not run here.',
+  title: 'Billiards', intro: 'The pockets are the trash. Clear the table.', hall: 'All games', none: 'This browser cannot show 3D pictures, so the game does not run here.',
   rules: 'Game', kinds: { nine: '9-ball', eight: 'Chinese 8-ball', snooker: 'Snooker' },
   about: { nine: 'Hit the lowest number first. Pot the 9 to win', eight: 'Clear your own group, then pot the 8', snooker: 'Reds and colours in turn. More points win' },
   foe: 'Opponent', bot: 'Computer', two: '2 players', level: 'Computer level', levels: ['Easy', 'Normal', 'Hard'], race: 'Frames to win', races: (n) => `${n}`, reds: 'Red balls', reds15: '15', reds6: '6, quick',
@@ -75,7 +74,7 @@ const en: Words = {
 };
 
 const fr: Words = {
-  title: NAME, intro: 'Les poches sont la corbeille. Videz la table.', hall: 'Tous les jeux', none: 'Ce navigateur n’affiche pas la 3D, le jeu ne peut pas démarrer.',
+  title: 'Billard', intro: 'Les poches sont la corbeille. Videz la table.', hall: 'Tous les jeux', none: 'Ce navigateur n’affiche pas la 3D, le jeu ne peut pas démarrer.',
   rules: 'Jeu', kinds: { nine: 'Jeu de la 9', eight: 'Jeu de la 8 chinois', snooker: 'Snooker' },
   about: { nine: 'Touchez d’abord le plus petit numéro. La 9 fait gagner', eight: 'Videz votre groupe, puis rentrez la 8', snooker: 'Rouges et couleurs en alternance, aux points' },
   foe: 'Adversaire', bot: 'Ordinateur', two: 'À deux', level: 'Niveau de l’ordinateur', levels: ['Facile', 'Normal', 'Difficile'], race: 'Manches à gagner', races: (n) => `${n}`, reds: 'Billes rouges', reds15: '15', reds6: '6, rapide',
@@ -106,7 +105,7 @@ const fr: Words = {
 };
 
 const de: Words = {
-  title: NAME, intro: 'Die Taschen sind der Papierkorb. Räum den Tisch leer.', hall: 'Alle Spiele', none: 'Dieser Browser zeigt keine 3D-Bilder, das Spiel läuft hier nicht.',
+  title: 'Billard', intro: 'Die Taschen sind der Papierkorb. Räum den Tisch leer.', hall: 'Alle Spiele', none: 'Dieser Browser zeigt keine 3D-Bilder, das Spiel läuft hier nicht.',
   rules: 'Spiel', kinds: { nine: '9-Ball', eight: 'China-8-Ball', snooker: 'Snooker' },
   about: { nine: 'Triff zuerst die kleinste Zahl. Die 9 gewinnt', eight: 'Erst die eigene Gruppe, dann die 8', snooker: 'Rot und Farbe im Wechsel, nach Punkten' },
   foe: 'Gegner', bot: 'Computer', two: 'Zu zweit', level: 'Computer-Stufe', levels: ['Leicht', 'Normal', 'Schwer'], race: 'Spiele zum Sieg', races: (n) => `${n}`, reds: 'Rote Kugeln', reds15: '15', reds6: '6, kurz',
@@ -137,7 +136,7 @@ const de: Words = {
 };
 
 const pt: Words = {
-  title: NAME, intro: 'As caçapas são a lixeira. Limpe a mesa.', hall: 'Todos os jogos', none: 'Este navegador não mostra imagens 3D, então o jogo não abre aqui.',
+  title: 'Sinuca', intro: 'As caçapas são a lixeira. Limpe a mesa.', hall: 'Todos os jogos', none: 'Este navegador não mostra imagens 3D, então o jogo não abre aqui.',
   rules: 'Jogo', kinds: { nine: 'Bola 9', eight: 'Bola 8 chinesa', snooker: 'Snooker' },
   about: { nine: 'Acerte primeiro o menor número. A 9 dá a vitória', eight: 'Limpe o seu grupo e depois mate a 8', snooker: 'Vermelhas e coloridas, vence quem fizer mais pontos' },
   foe: 'Adversário', bot: 'Computador', two: 'A dois', level: 'Nível do computador', levels: ['Fácil', 'Normal', 'Difícil'], race: 'Partidas para vencer', races: (n) => `${n}`, reds: 'Bolas vermelhas', reds15: '15', reds6: '6, rápido',
