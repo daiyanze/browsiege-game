@@ -35,6 +35,7 @@ const ACT = {
   mahjong: (f) => f.evaluate(() => { const m = window.mahjong; if (!m?.mine) return; m.suggest(); (document.querySelector('#acts .meant') ?? document.querySelector('#acts .go:not(:disabled)'))?.click(); }).catch(() => 0),
   pool: (f) => f.evaluate(() => { const at = (type, code) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })); at('keydown', 'Space'); setTimeout(() => at('keyup', 'Space'), 200); }).catch(() => 0),
   patch: (f) => f.evaluate(() => { const b = document.querySelector('#ask:not([hidden]) button') ?? document.getElementById('b-end'); if (b && !b.disabled) b.click(); }).catch(() => 0),
+  gomoku: (f) => f.evaluate(() => { const g = window.gomoku; if (g?.mine) g.tap(g.match.p.moves()[g.match.count * 7 % 40], true); }).catch(() => 0),
   pairs: (f) => f.evaluate(() => { const p = window.pairs?.sim?.pair(); if (p) pairs.byHand(() => { pairs.byHand(null); return { pair: [p[0].id, p[1].id] }; }); }).catch(() => 0),
   patience: (f) => f.evaluate(() => { const p = window.patience; p?.hint?.(); }).catch(() => 0),
   chess: (f) => f.evaluate(() => { const g = window.chess; if (g?.mine && !g.view.moving) { const all = g.match.p.moves(); g.act({ do: 'move', m: all[Math.floor(Math.random() * all.length)] }); } }).catch(() => 0),
