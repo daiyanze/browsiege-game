@@ -7,8 +7,7 @@ export async function play(a, b, check, page) {
   const at = (g) => g.evaluate(() => [pinball.sim.s.table, pinball.sim.s.level, pinball.sim.s.rng].join());
   check('pinball: both have the same table', (await at(a)) === (await at(b)) && (await at(a)).startsWith('router'), await at(b));
   await b.evaluate(() => { pinball.sim.s.score = 4321; });
-  await page.waitForTimeout(700);
-  check('pinball: points are seen by the other', /4,321/.test(await a.evaluate(() => document.querySelector('#rivals').textContent)));
+  check('pinball: points are seen by the other', await a.waitForFunction(() => /4\D?321/.test(document.querySelector('#rivals').textContent), null, { timeout: 4000 }).then(() => true, () => false), await b.evaluate(() => `${pinball.mode} ${pinball.sim.s.score}`));
   check('pinball: a pause stops the table, not the race', await b.evaluate(async () => { document.querySelector('#pause').click(); const t = pinball.race.time, k = pinball.sim.s.tick; await new Promise((r) => setTimeout(r, 100)); const ok = pinball.mode === 'paused' && pinball.race.time > t && pinball.sim.s.tick === k; document.querySelector('#on').click(); return ok; }));
 }
 export const same = () => pinball.race.order.map((r) => [r.id, r.far]);

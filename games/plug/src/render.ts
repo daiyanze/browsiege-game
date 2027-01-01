@@ -1,4 +1,5 @@
 // Draws the field as seen from above and a little from the side. It only reads the state, and keeps for itself what is for the eye alone.
+import { around } from '../../../shared/content/paint';
 import { Camera, fillWindow, words } from '../../../shared/engine';
 import { CAST as ALL } from '../../../shared/content/cast';
 import { BELT, BOSS, CAMPS, CELL, CORES, FOLD, FOLDS, H, LANES, PLUGS, PULL, RECALL, SIGHT, TOWERS, W, WALLS, type HeroId, type Team } from './data';
@@ -159,8 +160,8 @@ export class Renderer {
     const [sx, sy] = this.cam.jitter(), x0 = this.cam.x - hw, y0 = this.cam.y - hh, x1 = this.cam.x + hw, y1 = this.cam.y + hh;
     const seen = (x: number, y: number, more = 90) => x > x0 - more && x < x1 + more && y > y0 - more && y < y1 + more;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#241529'; g.fillRect(0, 0, this.el.width, this.el.height);
     g.setTransform(f, 0, 0, f, Math.round((hw - this.cam.x) * f + sx), Math.round((hh - this.cam.y) * f + sy));
+    g.fillStyle = '#241529'; around(g, 0, 0, W, H);
     g.imageSmoothingEnabled = true;
     for (let cy = Math.max(0, Math.floor(y0 / TILE)); cy * TILE < Math.min(H, y1); cy++) for (let cx = Math.max(0, Math.floor(x0 / TILE)); cx * TILE < Math.min(W, x1); cx++) {
       const key = `${cx},${cy}`;

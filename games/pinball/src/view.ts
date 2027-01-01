@@ -1,5 +1,6 @@
 // Draws a table on a flat canvas, seen a little from the front: whatever stands up is drawn a bit higher than where it stands.
 // What does not move is drawn once and kept; each frame puts it down and draws the rest on top.
+import { but, used } from '../../../shared/content/paint';
 import { FONT, picture } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { foePic, type PopupKind } from '../../../shared/content/popups';
@@ -37,6 +38,9 @@ function stroke(g: Ctx, at: readonly P[], wide: number, color: string, dx = 0, d
 /** Something that stands up: its shadow is drawn before, on the floor. */
 function solid(g: Ctx, at: readonly P[], wide: number, side: string, top: string, high = HIGH): void { for (let z = 0; z < high; z += 0.35) stroke(g, at, wide, side, 0, -z); stroke(g, at, wide, top, 0, -high); }
 function sheetOf(w: number, h: number, k: number): [HTMLCanvasElement, Ctx] { const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext('2d')!; g.scale(k, k); return [c, g]; }
+
+type Box = [x: number, y: number, w: number, h: number];
+function part(g: Ctx, c: HTMLCanvasElement, [x, y, w, h]: Box, ox: number, oy: number): void { if (w && h) g.drawImage(c, x, y, w, h, ox + x, oy + y, w, h); }
 
 /** The floor with everything that only lies or stands there. `k` is how many pixels one length has. */
 export function floorOf(t: Table, k: number, team: HTMLImageElement | null = null): HTMLCanvasElement {
@@ -180,6 +184,8 @@ const blink = (now: number): boolean => Math.sin(now * 12) > 0;
 interface Say { x: number; y: number; text: string; t: number; big: boolean }
 export class View {
   private g: Ctx; private floor: HTMLCanvasElement | null = null; private rails: HTMLCanvasElement | null = null; private decks: HTMLCanvasElement | null = null; private made = '';
+  /** Where these two have something. The rest of them is empty. */
+  private railsAt: Box = [0, 0, 0, 0]; private decksAt: Box = [0, 0, 0, 0];
   /** Pixels of the page to one length, where the table begins, and how far down the picture is. */
   k = 3; left = 0; top = 0; cam = 0; /** Shows all of a table, however small. */ whole = false;
   /** When something big happened last. */ private big = -9;
@@ -201,7 +207,7 @@ export class View {
     this.left = r.left + (w - r.left - r.right - WIDE * this.k) / 2;
     this.top = r.top + Math.max(0, (high - t.h * this.k) / 2);
     const key = [t.id, this.k * d].join();
-    if (key !== this.made) { this.made = key; this.floor = floorOf(t, this.k * d, this.team); this.rails = railsOf(t, this.k * d); this.decks = decksOf(t, this.k * d); }
+    if (key !== this.made) { this.made = key; this.floor = floorOf(t, this.k * d, this.team); this.rails = railsOf(t, this.k * d); this.decks = decksOf(t, this.k * d); if (this.rails) this.railsAt = used(this.rails); if (this.decks) this.decksAt = used(this.decks); }
   }
   /** Where a place of the table is in the window. */
   spot(x: number, y: number): P { return [this.left + x * this.k, this.top + (y - this.cam) * this.k]; }
@@ -237,10 +243,12 @@ export class View {
     } else this.cam = 0;
     this.shake = Math.max(0, this.shake - dt);
     const sx = this.still ? 0 : Math.sin(this.now * 70) * this.shake * 5, sy = this.still ? 0 : -this.shake * 6;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = p.side; g.fillRect(0, 0, this.c.width, this.c.height);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = p.side;
+    const ox = Math.round((this.left + sx) * d), oy = Math.round((this.top - this.cam * k + sy) * d), y0 = Math.max(oy, this.room.top * d), y1 = Math.min(oy + t.h * k * d, (innerHeight - this.room.bottom) * d);
+    // The floor covers the rest.
+    but(g, 0, 0, this.c.width, this.c.height, ox, y0, WIDE * k * d, y1 - y0);
     g.save();
     g.beginPath(); g.rect((this.left - k) * d, this.room.top * d, (WIDE + 2) * k * d, (innerHeight - this.room.top - this.room.bottom) * d); g.clip();
-    const ox = Math.round((this.left + sx) * d), oy = Math.round((this.top - this.cam * k + sy) * d);
     if (this.floor) g.drawImage(this.floor, ox, oy);
     g.setTransform(k * d, 0, 0, k * d, ox, oy);
     this.lying(sim, p);
@@ -249,13 +257,13 @@ export class View {
     this.standing(sim, p, false);
     for (const b of shown) if (b.rail < 0 && !b.deck) this.ball(...at(b), p);
     if (this.decks) {
-      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.decks, ox, oy); g.restore();
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); part(g, this.decks, this.decksAt, ox, oy); g.restore();
       // A ball below the deck shines through.
       g.globalAlpha = 0.4; for (const b of shown) if (b.rail < 0 && !b.deck) { const [x, y] = at(b); if (t.decks.some((q) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 - 3)) round(g, x, y - UP, R, p.top); } g.globalAlpha = 1;
       this.standing(sim, p, true);
       for (const b of shown) if (b.rail < 0 && b.deck) this.ball(...at(b), p);
     }
-    if (this.rails) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.rails, ox, oy); g.restore(); }
+    if (this.rails) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); part(g, this.rails, this.railsAt, ox, oy); g.restore(); }
     for (const b of shown) if (b.rail >= 0) { const [x, y] = at(b); this.ball(x, y - liftAt(b.at, t.rails[b.rail].long), p); }
     for (const b of this.bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 60 * dt; g.globalAlpha = Math.max(0, 1 - b.t / 0.45); g.fillStyle = b.color; g.fillRect(b.x - 0.6, b.y - 0.6, 1.2, 1.2); }
     this.bits = this.bits.filter((b) => b.t < 0.45);
