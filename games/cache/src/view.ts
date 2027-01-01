@@ -3,7 +3,7 @@
 import { FONT, picture } from '../../../shared/engine';
 import { PORTRAITS } from '../../../shared/content/bigfoes';
 import { CAST, type HeroId } from '../../../shared/content/cast';
-import { INK, STONES, pic, room, sheet } from './art';
+import { INK, STONES, floor, look as colours, pic, room, sheet } from './art';
 import { ALL, COL, H, LOCK, N, POP, ROW, W, WALL, LEVELS, kind, locked } from './data';
 import type { Ev, Person, Sim } from './sim';
 
@@ -22,6 +22,7 @@ export class View {
   private k = 1;
   private back: HTMLCanvasElement;
   private was = '';
+  private zone = 0;
   /** Where each board is, by person, in pixels of the page: its upper left corner and one cell. */
   boards = new Map<number, { x: number; y: number; c: number }>();
   private hero: Box | null = null;
@@ -43,7 +44,7 @@ export class View {
   /** The places that are free, and behind everything the room of a zone. */
   fit(slots: { board: [number, Box][]; hero: Box | null; foe: Box | null }, zone: number): void {
     const k = picture.scale(2), w = innerWidth, h = innerHeight, now = `${w} ${h} ${k} ${zone}`;
-    this.k = k;
+    this.k = k; this.zone = zone;
     if (now !== this.was) {
       this.was = now;
       for (const c of [this.el, this.back]) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
@@ -52,11 +53,14 @@ export class View {
     this.hero = slots.hero; this.foe = slots.foe;
     this.boards.clear();
     for (const [id, b] of slots.board) {
-      const edge = this.edge(Math.min(b.w / W, b.h / H)), c = Math.floor(Math.min((b.w - 2 * edge) / W, (b.h - 2 * edge) / H) * k) / k;
-      if (c > 2) this.boards.set(id, { x: Math.round((b.x + (b.w - W * c) / 2) * k) / k, y: Math.round((b.y + (b.h - H * c) / 2) * k) / k, c });
+      const about = Math.min(b.w / W, b.h / H), edge = this.edge(about), front = this.front(about), c = Math.floor(Math.min((b.w - 2 * edge) / W, (b.h - 2 * edge - front) / H) * k) / k;
+      if (c > 2) this.boards.set(id, { x: Math.round((b.x + (b.w - W * c) / 2) * k) / k, y: Math.round((b.y + (b.h - H * c + front) / 2) * k) / k, c });
     }
   }
-  private edge(c: number): number { return c > 30 ? 7 : 4; }
+  /** How wide the rim of the wall is around a board, and how much of its front is to be seen above. */
+  private edge(c: number): number { return c > 60 ? 6 : c > 30 ? 4 : 3; }
+  private front(c: number): number { return c > 60 ? 24 : c > 48 ? 12 : 0; }
+  private floors = new Map<string, HTMLCanvasElement>();
   /** Which cell of somebody's board is there, or -1. */
   cell(id: number, x: number, y: number): number {
     const b = this.boards.get(id);
@@ -65,7 +69,7 @@ export class View {
     return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i;
   }
   spot(id: number, i: number): [number, number, number] { const b = this.boards.get(id) ?? { x: 0, y: 0, c: 0 }; return [b.x + ((i % W) + 0.5) * b.c, b.y + (Math.floor(i / W) + 0.5) * b.c, b.c]; }
-  say(id: number, text: string, big = false, c = '#ffd22e', i = 3 * W + 3): void {
+  say(id: number, text: string, big = false, c = '#ffd447', i = 3 * W + 3): void {
     const [x, y] = this.spot(id, i);
     this.words.push({ x, y: y - this.words.filter((w) => w.big === big && w.t > 0.6).length * (big ? 46 : 20), t: big ? 1.25 : 0.9, text, big, c });
   }
@@ -121,14 +125,22 @@ export class View {
 
   private board(sim: Sim, p: Person, look: Look | null, between: number): void {
     const { g, k } = this, b = this.boards.get(p.id)!, { x, y, c } = b, e = this.edge(c), s = Math.round(c * k), duel = sim.s.mode === 'duel', put = (what: number | 'dust' | 'thick' | 'wall', a: number, d: number, off = false): void => { g.drawImage(pic(what, s, off), Math.round(a * k) / k, Math.round(d * k) / k, c, c); };
-    const box = (q: string, more: number, r: number): void => { g.fillStyle = q; g.beginPath(); g.roundRect(x - more, y - more, W * c + 2 * more, H * c + 2 * more, r); g.fill(); };
-    box(INK, e, e + 4); box(duel && look ? '#ffd22e' : '#8fa0bd', e - 2, e + 2); box('#1d2639', 0, 2);
-    g.imageSmoothingEnabled = false;
-    g.fillStyle = '#263149';
-    for (let i = 0; i < N; i++) if (((i % W) + Math.floor(i / W)) % 2) g.fillRect(x + (i % W) * c, y + Math.floor(i / W) * c, c, c);
+    const t = colours(this.zone), front = this.front(c), on = duel && look ? '#ffd447' : t.rim, key = `${s} ${this.zone}`;
+    let ground = this.floors.get(key);
+    if (!ground) { if (this.floors.size > 12) this.floors.clear(); this.floors.set(key, (ground = floor(W, H, s, this.zone))); }
+    // The board is a room in the wall: its rim, the front of the wall behind it with windows, and its floor.
+    g.fillStyle = '#1a0b2466'; g.fillRect(x - e + 5, y - e - front + 8, W * c + 2 * e, H * c + 2 * e + front);
+    g.fillStyle = on; g.fillRect(x - e, y - e - front, W * c + 2 * e, H * c + 2 * e + front);
+    if (front) {
+      g.fillStyle = t.face; g.fillRect(x, y - front, W * c, front);
+      for (let i = 0; i < W * 2; i++) { const q = (i * 7 + this.zone * 3) % 5; if (q < 3) { g.fillStyle = t.lit; g.globalAlpha = q === 1 ? 0.45 : 1; g.fillRect(x + (i + 0.5) * (c / 2) - front * 0.18, y - front * 0.74, front * 0.36, front * 0.5); } }
+      g.globalAlpha = 1;
+    }
+    g.imageSmoothingEnabled = true;
+    g.drawImage(ground, x, y, W * c, H * c);
     for (let i = 0; i < N; i++) if (p.dust[i] > 0) put(p.dust[i] > 1 ? 'thick' : 'dust', x + (i % W) * c, y + Math.floor(i / W) * c);
     if (look) {
-      if (look.hint.length) { g.fillStyle = `rgba(255,210,46,${0.3 + 0.2 * Math.sin(this.time * 6)})`; for (const i of look.hint) g.fillRect(x + (i % W) * c, y + Math.floor(i / W) * c, c, c); }
+      if (look.hint.length) { g.fillStyle = `rgba(255,212,71,${0.3 + 0.2 * Math.sin(this.time * 6)})`; for (const i of look.hint) g.fillRect(x + (i % W) * c, y + Math.floor(i / W) * c, c, c); }
       if (look.marks.length) { g.fillStyle = '#ffffff55'; for (const i of look.marks) g.fillRect(x + (i % W) * c, y + Math.floor(i / W) * c, c, c); }
     }
     const left = Math.max(0, p.wait - Math.min(1, between)), part = 1 - left / Math.max(1, p.total), run = p.total - left;
@@ -164,13 +176,13 @@ export class View {
     if (p.ice > 0) { g.fillStyle = '#9fd4ff66'; g.fillRect(x, y, W * c, H * c); g.fillStyle = '#fff'; for (const q of [-1, 1]) g.fillRect(x + (3.5 + q * 0.55 - 0.3) * c, y + 3 * c, c * 0.6, c * 2); }
     g.restore();
     // Rows on their way in: a mark at the side for each.
-    for (let n = 0; n < p.owe; n++) { const on = Math.sin(this.time * 12) > -0.2; g.fillStyle = INK; g.fillRect(x - e, y + (H - 1 - n) * c + 2, e, c - 4); g.fillStyle = on ? '#f03c63' : '#8e1438'; g.fillRect(x - e + 1, y + (H - 1 - n) * c + 3, e - 2, c - 6); }
-    if (look && look.at >= 0) this.frame(x + (look.at % W) * c, y + Math.floor(look.at / W) * c, c, look.aims ? '#ffd22e' : '#fff');
+    for (let n = 0; n < p.owe; n++) { const on = Math.sin(this.time * 12) > -0.2; g.fillStyle = INK; g.fillRect(x - e, y + (H - 1 - n) * c + 2, e, c - 4); g.fillStyle = on ? '#e8483f' : '#8f2430'; g.fillRect(x - e + 1, y + (H - 1 - n) * c + 3, e - 2, c - 6); }
+    if (look && look.at >= 0) this.frame(x + (look.at % W) * c, y + Math.floor(look.at / W) * c, c, look.aims ? '#ffd447' : '#fff');
   }
   private ray(r: Ray, x: number, y: number, c: number): void {
     const { g } = this, t = r.t / 0.32, a = x + ((r.i % W) + 0.5) * c, d = y + (Math.floor(r.i / W) + 0.5) * c, w = c * 0.7 * t;
     g.globalAlpha = t;
-    for (const [q, z] of [['#ffb80f', w], ['#fff', w * 0.5]] as const) {
+    for (const [q, z] of [['#ffc46b', w], ['#fff', w * 0.5]] as const) {
       g.fillStyle = q; g.strokeStyle = q;
       if (r.k === ROW) g.fillRect(x, d - z / 2, W * c, z);
       else if (r.k === COL) g.fillRect(a - z / 2, y, z, H * c);
