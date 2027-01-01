@@ -12,6 +12,7 @@ import type { Flecks } from './bits';
 import { FACADE } from './facade';
 import { World } from './world';
 import { T } from '../i18n/game';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface PlayerView {
   x: number;
@@ -279,7 +280,7 @@ export class Renderer {
 
     for (const b of v.bullets) {
       if (!inView(b.x, b.y)) continue;
-      const sp = Math.hypot(b.vx, b.vy) || 1;
+      const sp = hyp(b.vx, b.vy) || 1;
       const len = b.rocket ? 10 : 12;
       const by = b.y - HAND_Z;
       c.fillStyle = 'rgba(0,0,0,.18)';
@@ -297,10 +298,10 @@ export class Renderer {
     // Edge arrow to the current objective when it is off screen.
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const tg = v.checkpoints ? v.checkpoints.pts[v.checkpoints.i] : v.target;
-    if (tg) this.edgeArrow(tg.x - sx, tg.y - sy, Math.hypot(tg.x - p.x, tg.y - p.y), COLORS.yellow);
+    if (tg) this.edgeArrow(tg.x - sx, tg.y - sy, hyp(tg.x - p.x, tg.y - p.y), COLORS.yellow);
     else if (v.nextPortal) {
       const b = v.nextPortal;
-      this.edgeArrow(b.x + b.w / 2 - sx, b.y + b.h / 2 - sy, Math.hypot(b.x + b.w / 2 - p.x, b.y + b.h / 2 - p.y), COLORS.cyan);
+      this.edgeArrow(b.x + b.w / 2 - sx, b.y + b.h / 2 - sy, hyp(b.x + b.w / 2 - p.x, b.y + b.h / 2 - p.y), COLORS.cyan);
     }
     if (v.cross) {
       const { x, y } = v.cross;

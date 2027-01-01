@@ -6,6 +6,7 @@ import {
   PER_INCOME, PITCH, QUEUE, RAM, RATE, SELL, SHARE, SQUAD, START, TABLE, THREAD, WAVE, WAVES, YARD, aim, bounty,
   type Attack, type Armour, type Gifts, type HostPart, type Kind, type Lv, type Squad, type Stat,
 } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 /** An animal in its place. What fights is a `Body` made from it. */
 export interface Pet { id: number; kind: Kind; lv: Lv; x: number; y: number; paid: number; fresh: boolean; kills: number; }
@@ -254,17 +255,17 @@ export class Sim {
       const hit = H.dmg * SHARE[s.n] * (1 + t.up.dmg * H.dmgUp) * (1 + H.grow * (s.wave - 1));
       if (t.wait <= 0) {
         let best: Body | undefined, d = H.range;
-        for (const b of hall) if (b.foe) { const e = Math.hypot(b.x - HOST.x, b.y - this.f.mid); if (e < d) { d = e; best = b; } }
+        for (const b of hall) if (b.foe) { const e = hyp(b.x - HOST.x, b.y - this.f.mid); if (e < d) { d = e; best = b; } }
         if (best) {
           t.wait = H.cd;
           this.events.push({ t: 'shot', team: i, x: best.x, y: best.y });
-          for (const b of hall) if (b.foe) { const e = Math.hypot(b.x - best.x, b.y - best.y); if (e < 1.4) this.hurt(this.f.hall(i), b, b === best ? hit : hit * 0.5, null); }
+          for (const b of hall) if (b.foe) { const e = hyp(b.x - best.x, b.y - best.y); if (e < 1.4) this.hurt(this.f.hall(i), b, b === best ? hit : hit * 0.5, null); }
         }
       }
-      if (t.pulse >= H.wave.every && hall.some((b) => b.foe && Math.hypot(b.x - HOST.x, b.y - this.f.mid) < H.wave.r)) {
+      if (t.pulse >= H.wave.every && hall.some((b) => b.foe && hyp(b.x - HOST.x, b.y - this.f.mid) < H.wave.r)) {
         t.pulse = 0;
         this.events.push({ t: 'pulse', team: i });
-        for (const b of [...hall]) if (b.foe && Math.hypot(b.x - HOST.x, b.y - this.f.mid) < H.wave.r) { b.stun = Math.max(b.stun, H.wave.stun); this.hurt(this.f.hall(i), b, hit * H.wave.dmg, null); }
+        for (const b of [...hall]) if (b.foe && hyp(b.x - HOST.x, b.y - this.f.mid) < H.wave.r) { b.stun = Math.max(b.stun, H.wave.stun); this.hurt(this.f.hall(i), b, hit * H.wave.dmg, null); }
       }
     });
     const down = s.teams.map((t) => t.hp <= 0);
@@ -300,7 +301,7 @@ export class Sim {
         let d = b.foe ? (hall ? 2.6 : 5) : b.woken || hall ? 99 : Math.max(6.5, b.range + 2);
         const old = t;
         t = undefined;
-        for (const o of list) if (o.foe !== b.foe && o.hp > 0) { const e = Math.hypot(o.x - b.x, o.y - b.y) - o.size - (o === old ? 0.6 : 0); if (e < d) { d = e; t = o; } }
+        for (const o of list) if (o.foe !== b.foe && o.hp > 0) { const e = hyp(o.x - b.x, o.y - b.y) - o.size - (o === old ? 0.6 : 0); if (e < d) { d = e; t = o; } }
         b.aim = t?.id ?? 0;
         if (t) b.woken = true;
       }
@@ -308,7 +309,7 @@ export class Sim {
       let reach = b.range + b.size;
       const atHost = !t && b.foe && hall;
       if (t) { gx = t.x; gy = t.y; reach += t.size; } else if (atHost) { gx = HOST.x; gy = this.f.mid; reach += HOST.r; } else if (b.foe) { gx = LANE_L + 1; gy = b.y; reach = 0; } else continue;
-      const [dx, dy] = [gx - b.x, gy - b.y], d = Math.hypot(dx, dy) || 1e-6;
+      const [dx, dy] = [gx - b.x, gy - b.y], d = hyp(dx, dy) || 1e-6;
       if (Math.abs(dx) > 0.05) b.dir = Math.sign(dx);
       if (d <= reach) {
         if (b.wait > 0) continue;
@@ -336,7 +337,7 @@ export class Sim {
       const [a, b] = [list[i], list[j]];
       const dx = b.x - a.x, dy = b.y - a.y, r = (a.size + b.size) * 0.92;
       if (dx > r || dx < -r || dy > r || dy < -r) continue;
-      const d = Math.hypot(dx, dy) || 0.01;
+      const d = hyp(dx, dy) || 0.01;
       if (d >= r) continue;
       const push = ((r - d) / d) * 0.3, m = b.size / (a.size + b.size);
       const px = (dx || 0.01) * push, py = (dy || (a.id % 2 ? 0.01 : -0.01)) * push;
@@ -345,7 +346,7 @@ export class Sim {
     for (const b of list) {
       b.y = Math.max(y0 + b.size, Math.min(y1 - b.size, b.y));
       if (!(b.foe && !hall)) b.x = Math.max(x0 + b.size, Math.min(x1 - b.size, b.x));
-      if (hall && b.hp > 0) { const dx = b.x - HOST.x, dy = b.y - this.f.mid, d = Math.hypot(dx, dy) || 1, r = HOST.r + b.size; if (d < r) { b.x = HOST.x + (dx / d) * r; b.y = this.f.mid + (dy / d) * r; } }
+      if (hall && b.hp > 0) { const dx = b.x - HOST.x, dy = b.y - this.f.mid, d = hyp(dx, dy) || 1, r = HOST.r + b.size; if (d < r) { b.x = HOST.x + (dx / d) * r; b.y = this.f.mid + (dy / d) * r; } }
     }
     if (list.some((b) => b.hp <= 0)) s.zones[z] = list.filter((b) => b.hp > 0);
     // A lane that is done sends whoever still stands to help at the host.
@@ -363,7 +364,7 @@ export class Sim {
     for (const b of list) {
       b.power = b.haste = b.guard = b.mend = b.thirst = 0;
       for (const g of give) {
-        if (g.foe !== b.foe || Math.hypot(g.x - b.x, g.y - b.y) > AURA) continue;
+        if (g.foe !== b.foe || hyp(g.x - b.x, g.y - b.y) > AURA) continue;
         b.power = Math.max(b.power, g.gifts.power ?? 0);
         b.haste = Math.max(b.haste, g.gifts.haste ?? 0);
         b.guard = Math.max(b.guard, g.gifts.guard ?? 0);
@@ -381,14 +382,14 @@ export class Sim {
     if (g.stun && this.rng.next() < g.stun && !BOSSES.includes(t.kind)) t.stun = Math.max(t.stun, 1);
     if (g.poison) { t.sick = 3; t.sickBy = Math.max(t.sickBy, (dmg * TABLE[a.attack][t.armour] * g.poison) / Math.max(a.cd, 1)); }
     this.hurt(z, t, dmg, a);
-    if (g.splash) for (const o of list) if (o !== t && o.foe === t.foe && o.hp > 0 && Math.hypot(o.x - t.x, o.y - t.y) < 1.5 + o.size) this.hurt(z, o, dmg * g.splash, a);
+    if (g.splash) for (const o of list) if (o !== t && o.foe === t.foe && o.hp > 0 && hyp(o.x - t.x, o.y - t.y) < 1.5 + o.size) this.hurt(z, o, dmg * g.splash, a);
     if (g.chain) {
       const had = new Set([t.id]);
       let from = t, k = dmg;
       for (let i = 0; i < g.chain; i++) {
         k *= 0.7;
         let next: Body | undefined, d = 3;
-        for (const o of list) if (o.foe === t.foe && o.hp > 0 && !had.has(o.id)) { const e = Math.hypot(o.x - from.x, o.y - from.y); if (e < d) { d = e; next = o; } }
+        for (const o of list) if (o.foe === t.foe && o.hp > 0 && !had.has(o.id)) { const e = hyp(o.x - from.x, o.y - from.y); if (e < d) { d = e; next = o; } }
         if (!next) break;
         this.events.push({ t: 'hit', z, from: a.id, x: from.x, y: from.y, tx: next.x, ty: next.y, attack: a.attack, far: true, splash: false, crit: false, own: a.own });
         had.add(next.id);
@@ -424,6 +425,6 @@ export class Sim {
       if (pet) pet.kills++;
     }
     this.events.push({ t: 'die', z, x: b.x, y: b.y, foe: b.foe, kind: b.kind, pay, own: b.own });
-    if (b.gifts.burst) for (const o of [...s.zones[z]]) if (o.foe !== b.foe && o.hp > 0 && Math.hypot(o.x - b.x, o.y - b.y) < 2) this.hurt(z, o, b.max * b.gifts.burst, null);
+    if (b.gifts.burst) for (const o of [...s.zones[z]]) if (o.foe !== b.foe && o.hp > 0 && hyp(o.x - b.x, o.y - b.y) < 2) this.hurt(z, o, b.max * b.gifts.burst, null);
   }
 }

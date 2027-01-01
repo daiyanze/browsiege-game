@@ -3,6 +3,7 @@
 import { keep, kept } from '../../../shared/engine';
 import { purseIn } from '../../../shared/content/coins';
 import { Profile } from './types';
+import { KeySet, readKeys } from './keys';
 
 // The "pt_" prefix dates from the game's first working title. It stays so that saves survive the rename.
 const KEY = 'pt_profile';
@@ -41,6 +42,23 @@ export function saveProfile(p: Profile): void {
     /* the extension was reloaded under us */
   }
 }
+
+// ---- other keys ------------------------------------------------------------------
+
+const KEYS_KEY = 'pt_keys';
+
+export async function loadKeys(): Promise<KeySet | null> {
+  if (!ext()) return null;
+  try { return readKeys((await chrome.storage.local.get(KEYS_KEY))[KEYS_KEY]); } catch { return null; }
+}
+/** Null forgets them. */
+export function saveKeys(now: KeySet | null): void {
+  if (!ext()) return;
+  try { (now ? chrome.storage.local.set({ [KEYS_KEY]: now }) : chrome.storage.local.remove(KEYS_KEY)).catch(() => {}); } catch { /* the extension was reloaded under us */ }
+}
+/** The same on our own pages. A mod has a choice of its own, so that it cannot spoil that of the game. */
+export const keysHere = (mod = ''): KeySet | null => readKeys(kept(KEYS_KEY + mod));
+export const saveKeysHere = (now: KeySet | null, mod = ''): void => keep(KEYS_KEY + mod, now ?? {});
 
 // ---- byte coins ------------------------------------------------------------------
 

@@ -5,6 +5,7 @@ import { picture } from '../engine';
 import type { HeroId } from './cast';
 import { stack, stacks } from './cookies';
 import { Figures, REACH, TableArt, around, cardBack, ease, leanOf, mine, mix, offCloth, opened, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
+import { hyp } from './hyp';
 
 /** Seconds between two cards of the board, as in the page. */
 export const DEAL = 0.16;
@@ -256,7 +257,7 @@ export class Scene {
     if (ring && !plate) { const q = right; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(q.x, q.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
     const arm = (h: (typeof pose)[number]) => {
       if (plate) return;
-      if (g && !me) this.longest = Math.max(this.longest, Math.hypot(h.x - h.root.x, h.y - h.root.y) / o);
+      if (g && !me) this.longest = Math.max(this.longest, hyp(h.x - h.root.x, h.y - h.root.y) / o);
       this.figures.arm(x, s.hero, h, u, h === pose[0], me, !s.cards && !s.won);
     };
     // Cards that lie open are in front of the arms: nothing covers what they are.

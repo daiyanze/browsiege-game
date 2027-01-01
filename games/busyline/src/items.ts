@@ -5,6 +5,7 @@
 import { BODY, CAR, CARRY, COST, DT, GUNS, HAUL, ITEM, ITEMS, JOB, PACK, RULES, TOW, spareOf } from './data';
 import type { Box, Cover, Input, Pack, Person, Sim } from './sim';
 import { HOME, Rect, W, inside } from './world';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export class Items {
   constructor(private sim: Sim) {}
@@ -53,7 +54,7 @@ export class Items {
     let best: Person | null = null, least = r;
     for (const o of this.sim.s.people) {
       if (o.team !== p.team || o.hp > 0 || o.down <= 0 || Math.abs(o.y - p.y) > 1.6) continue;
-      const d = Math.hypot(o.x - p.x, o.z - p.z);
+      const d = hyp(o.x - p.x, o.z - p.z);
       if (d <= least) { least = d; best = o; }
     }
     return best;
@@ -63,7 +64,7 @@ export class Items {
     let best: Person | null = null, least = Infinity;
     for (const o of this.sim.s.people) {
       if (o.team !== p.team || o.hp <= 0 || o.kit.job !== 'medic' || (able && !o.item)) continue;
-      const d = Math.hypot(o.x - p.x, o.z - p.z);
+      const d = hyp(o.x - p.x, o.z - p.z);
       if (d < least) { least = d; best = o; }
     }
     return best && { p: best, d: least };
@@ -97,13 +98,13 @@ export class Items {
       this.sim.events.push({ t: 'tow', id: p.id, who: o.id });
     }
     const o = s.people[p.tow];
-    let dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
+    let dx = o.x - p.x, dz = o.z - p.z, d = hyp(dx, dz);
     if (i.use && p.car < 0 && p.ground && o.hp <= 0 && o.down > 0 && o.towed === p.id && d > TOW.gap) {
       o.x = p.x + (dx / d) * TOW.gap;
       o.z = p.z + (dz / d) * TOW.gap;
       g.push(o, BODY.r * 0.8, o.y, 0.5);
       o.y = g.floor(o.x, o.z, BODY.r * 0.8, Math.max(o.y, Math.min(p.y, o.y + 0.3)));
-      dx = o.x - p.x; dz = o.z - p.z; d = Math.hypot(dx, dz);
+      dx = o.x - p.x; dz = o.z - p.z; d = hyp(dx, dz);
     }
     if (!i.use || p.car >= 0 || !p.ground || o.hp > 0 || o.down <= 0 || o.towed !== p.id || d > TOW.lose || Math.abs(o.y - p.y) > 1.3) this.free(p);
   }
@@ -121,7 +122,7 @@ export class Items {
   /** The nearest pack that somebody can reach. Anybody's will do. */
   packNear(p: Person): Pack | null {
     let best: Pack | null = null, least: number = PACK.r;
-    if (p.car < 0) for (const q of this.sim.s.packs) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < least && Math.abs(q.y - p.y) < 1.2) { least = d; best = q; } }
+    if (p.car < 0) for (const q of this.sim.s.packs) { const d = hyp(q.x - p.x, q.z - p.z); if (d < least && Math.abs(q.y - p.y) < 1.2) { least = d; best = q; } }
     return best;
   }
   /** Takes a pack in place of all that one had. With its things one is what they were, until one comes back. */
@@ -174,7 +175,7 @@ export class Items {
   /** The damaged cover next to an engineer. */
   torn(p: Person): Cover | null {
     const g = this.sim.ground;
-    return this.sim.s.covers.find((c) => { const q = g.pieces[c.piece]; return this.sim.s.people[c.by].team === p.team && g.left(c.piece) < 1 && Math.hypot(Math.max(0, Math.abs(q.x + q.w / 2 - p.x) - q.w / 2), Math.max(0, Math.abs(q.z + q.d / 2 - p.z) - q.d / 2)) < JOB.engineer.r && Math.abs(p.y - g.base[q.z * W + q.x]) < 1.6; }) ?? null;
+    return this.sim.s.covers.find((c) => { const q = g.pieces[c.piece]; return this.sim.s.people[c.by].team === p.team && g.left(c.piece) < 1 && hyp(Math.max(0, Math.abs(q.x + q.w / 2 - p.x) - q.w / 2), Math.max(0, Math.abs(q.z + q.d / 2 - p.z) - q.d / 2)) < JOB.engineer.r && Math.abs(p.y - g.base[q.z * W + q.x]) < 1.6; }) ?? null;
   }
 
   // ---- getting new things ------------------------------------------------------------------------------
@@ -191,7 +192,7 @@ export class Items {
     return null;
   }
   /** The box that somebody can take something from. */
-  boxNear(p: Person): Box | null { return this.sim.s.boxes.find((b) => b.team === p.team && Math.hypot(b.x - p.x, b.z - p.z) < ITEM.box.r && Math.abs(b.y - p.y) < 2.5) ?? null; }
+  boxNear(p: Person): Box | null { return this.sim.s.boxes.find((b) => b.team === p.team && hyp(b.x - p.x, b.z - p.z) < ITEM.box.r && Math.abs(b.y - p.y) < 2.5) ?? null; }
   /** Hands out one thing after the other to whoever is where there are any. */
   supply(p: Person): void {
     const { s } = this.sim;
@@ -242,7 +243,7 @@ export class Items {
     const at = (id: number, x: number, h: number, z: number, wide: number): void => {
       const ox = x - p.x, oy = h - y, oz = z - p.z, along = ox * dx + oy * dy + oz * dz;
       if (along < 1 || along > far) return;
-      const off = Math.hypot(ox - dx * along, oy - dy * along, oz - dz * along) - wide - along * 0.012;
+      const off = hyp3(ox - dx * along, oy - dy * along, oz - dz * along) - wide - along * 0.012;
       if (off < 0 && off < least && !sim.smoked(p.x, p.z, x, z, y, h) && g.clear(p.x, y, p.z, x, h + 0.3, z)) { least = off; best = id; }
     };
     for (const o of s.people) if (o.team !== p.team && o.hp > 0 && sim.cars.bare(o)) at(o.id, o.x, o.y + 0.65, o.z, 0.5);

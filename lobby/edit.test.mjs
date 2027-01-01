@@ -141,7 +141,7 @@ const parts = { quick: async () => {
   const page = await open(DESK);
   const made = () => page.evaluate(() => { const h = window.__hall; window.__old = h; }), anew = () => page.waitForFunction(() => window.__hall && window.__hall !== window.__old && window.__hall.free, null, { timeout: 30000 }).then(() => page.waitForTimeout(500));
   // Seen from the middle of a wall, as high as its foot is.
-  const wall = async (from, to, up = 5.2) => { await made(); const at = (p) => page.evaluate(([[a, b], c]) => window.__hall.stage.spot(a, c, b), [p, up]); await drag(page, await at(from), await at(to)); await anew(); await page.click('#editAll'); await page.waitForTimeout(200); };
+  const wall = async (from, to, up = 1.3) => { await made(); const at = (p) => page.evaluate(([[a, b], c]) => window.__hall.stage.spot(a, c, b), [p, up]); await drag(page, await at(from), await at(to)); await anew(); await page.click('#editAll'); await page.waitForTimeout(200); };
   const poker = await where(page, 'poker'), tide = await where(page, 'tide');
   await wall([124, 44.5], [128, 44.5]); let h = (await kept(page)).house; check('the right wall is dragged, and the hall stays the same on both sides', near(h?.w, 133, 1.5), JSON.stringify(h)); await shot(page, 'wide');
   const by = (h.w - 125) / 2; check('what is on the floor stays where it was, and the galleries go with the wall', near((await where(page, 'poker'))[0], poker[0] + by, 0.1) && near((await where(page, 'tide'))[0], tide[0], 0.1), `${by} ${await where(page, 'poker')} ${await where(page, 'tide')}`);
