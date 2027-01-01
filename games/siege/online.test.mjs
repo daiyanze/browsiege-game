@@ -20,3 +20,5 @@ export async function play(a, b, check, page) {
 }
 export const same = () => { const { s } = __siege.sim; return [s.phase, s.wave, s.money, s.pets.length, s.bugs.length, Math.round(s.tick / 15)]; };
 export const near = (a, b) => a[0] === b[0] && a[1] === b[1] && a[3] === b[3] && Math.abs(a[4] - b[4]) < 3 && Math.abs(a[5] - b[5]) < 4;
+/** For test/friends-mods.mjs: the first sample, rush.json, has quicker popups. */
+export const modded = () => __siege.mod?.id === 'rush' && __siege.sim.s.lives <= 10;

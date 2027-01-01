@@ -18,7 +18,7 @@ import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Input, type Opts } from './online';
-import { ModRules } from './mods';
+import { ModRules, SIEGE } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const sound = newSound();
@@ -690,7 +690,7 @@ img.onload = () => {
   for (const [id, fn] of [['again', () => start()], ['restart', () => start()], ['next', () => start(level + 1)], ['list', levels], ['list2', levels], ['swap', () => pick(false)], ['swap2', () => pick(true)], ['ready', ready], ['resume', resume], ['pause', pause], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   demo();
-  const shelf = mods({ id: 'siege', samples, mod, party, loop, sound, mute, keys: ['siege_team', 'siege_levels', 'siege-keys'], set: () => ({ siege_team: team }), put: (b) => document.querySelector('#title .mute')!.before(b) });
+  const shelf = mods({ id: 'siege', samples, mod, party, kind: SIEGE, loop, sound, mute, keys: ['siege_team', 'siege_levels', 'siege-keys'], set: () => ({ siege_team: team }), put: (b) => document.querySelector('#title .mute')!.before(b) });
   guideButtons(io, '#restart');
   show('title');
   new Fit($('title'));

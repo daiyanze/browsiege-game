@@ -8,21 +8,13 @@ import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { pageOf } from '../shared/tools/page.mjs';
+import { SEAT } from './seat.mjs';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); return ok; };
 const args = process.argv.slice(2), touch = args.includes('--touch'), pad = args.includes('--pad'), lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'zh-CN';
 const ids = args.includes('all') ? readdirSync('games').sort().filter((id) => existsSync(`games/${id}/src/online.ts`)) : args.filter((a) => !a.startsWith('--'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json' };
-/** The seat around each game: it is the lobby to it. What one says reaches the other a little later, as in a network. */
-const SEAT = `<!DOCTYPE html><body style="margin:0;background:#000"><script>
-const me = +location.hash[1], id = location.hash.slice(3), hub = parent;
-hub.seats ??= []; const people = () => hub.seats.filter(Boolean).map((s) => s.who).filter((p) => !p.gone);
-const mine = hub.seats[me] = { who: { id: me, name: ['Ada', 'Bo'][me], color: ['#ffd257', '#8fd0ff'][me], away: false, sat: me }, ear: null };
-window.lobbyTable = { me, people, say(d, to, fast) { const t = JSON.stringify(d); hub.sent = (hub.sent ?? 0) + t.length; for (const s of hub.seats) if (s && s !== mine && !s.who.gone && (to === undefined || to === s.who.id)) setTimeout(() => s.ear?.heard(me, JSON.parse(t)), 8); }, listen(e) { mine.ear = e; for (const s of hub.seats) if (s && s !== mine) s.ear?.changed(); } };
-window.go = () => { mine.who.gone = true; document.querySelector('iframe').remove(); for (const s of hub.seats) if (s && s !== mine) s.ear?.changed(); };
-const f = document.createElement('iframe'); f.style.cssText = 'border:0;width:100vw;height:100vh;display:block'; f.allow = 'gamepad'; f.src = '/' + id; document.body.append(f);
-</script>`;
 const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   const path = decodeURIComponent(new URL(req.url).pathname);
   if (path === '/') return new Response('<!DOCTYPE html><body style="margin:0;display:flex;gap:4px;background:#f0f">', { headers: { 'content-type': 'text/html' } });

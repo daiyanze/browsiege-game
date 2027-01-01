@@ -29,12 +29,14 @@ declare global { interface Window { lobbyTable?: Line | null } }
 /** The line of the lobby around this page, which may be more than one frame away. */
 export function lineHere(): Line | null {
   if (typeof window === 'undefined') return null;
+  // With a mod the page is in a frame that sees nothing around it, and shared/mods/friends.ts puts the line here.
+  if (window.lobbyTable) return window.lobbyTable;
   try { for (let w: Window = window; w.parent !== w; w = w.parent) if (w.parent.lobbyTable) return w.parent.lobbyTable; } catch { /* Somebody else's page is around this one. */ }
   return null;
 }
 
 /** What is said at a table goes to one of its parts: getting ready, keeping in step, or taking turns. */
-export type Part = 'party' | 'live' | 'turns' | 'moves' | 'race' | 'aim' | 'teams';
+export type Part = 'party' | 'live' | 'turns' | 'moves' | 'race' | 'aim' | 'teams' | /** Which mod, and what the games with it say. */ 'mods' | 'modded';
 type Heard = (from: number, data: any) => void;
 
 export class Table {
