@@ -474,7 +474,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'xiangqi', name: '无响应', coins: 'even',
+    id: 'xiangqi', name: '分屏', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/xiangqi/tools/balance', n: long ? 400 : 100, lot: 10, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/xiangqi/tools/balance', n: long ? 200 : 40, lot: 20, args: (n) => [n, 1, 0] },
