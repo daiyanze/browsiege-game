@@ -153,7 +153,7 @@ if (only !== 'rules') {
     await page.keyboard.down('d'); await page.waitForTimeout(400); await page.keyboard.up('d'); await page.keyboard.down('Space'); await page.waitForTimeout(400); await page.keyboard.up('Space');
     await toStep(page, ['roll']); n = await get(page); check('keys: spin and a shot', n.side > 0.2 && n.shots === 2, n.side.toFixed(2));
     await page.keyboard.press('Escape'); const paused = (await get(page)).mode; await page.click('#on');
-    check('pause and on again', paused === 'pause' && (await get(page)).mode === 'play');
+    check('pause and on again', paused === 'paused' && (await get(page)).mode === 'play');
     await page.keyboard.press('Escape'); 
     // A second page, as what a page from a file has kept is sometimes not there yet when it is loaded again at once.
     const next = await c.newPage(); await next.goto(url); await start(next);
@@ -272,7 +272,7 @@ if (only !== 'rules') {
     await pad.hold('r2', true, 12); await pad.press('east'); await pad.hold('r2', false); s = await get(page);
     await pad.hold('r2', true, 20); await pad.hold('r2', false); await toStep(page, ['roll']);
     check('pad: R2 shoots, and the button for no calls it off', s.shots === 0 && (await get(page)).shots === 1);
-    await pad.press('menu'); const m = (await get(page)).mode; await pad.press('south'); await pad.unplug(); check('pad: pause, on, and a lost pad pauses', m === 'pause' && (await get(page)).mode === 'pause');
+    await pad.press('menu'); const m = (await get(page)).mode; await pad.press('south'); await pad.unplug(); check('pad: pause, on, and a lost pad pauses', m === 'paused' && (await get(page)).mode === 'paused');
     await c.close();
   }
   if (part('sizes')) {

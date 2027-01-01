@@ -166,7 +166,7 @@ if (part('keys')) {
   await page.keyboard.press('Escape');
   const t = await page.evaluate(() => run.sim.s.tick);
   await page.waitForTimeout(150);
-  check('Escape stops the clock', await page.evaluate((k) => run.mode === 'pause' && run.sim.s.tick === k, t));
+  check('Escape stops the clock', await page.evaluate((k) => run.mode === 'paused' && run.sim.s.tick === k, t));
   await page.click('#on');
   await page.evaluate(() => { const s = run.sim.s; s.p.lives = 0; s.p.hearts = 0; s.p.out = 0.05; });
   await page.waitForSelector('#done:not([hidden])');
