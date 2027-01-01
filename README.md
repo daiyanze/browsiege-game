@@ -300,7 +300,7 @@ dist/           全部构建结果，一款一个文件夹
 - 新游戏照这个页面约定做，手机 App 靠它们控制游戏：开局后 `body` 带 `playing`，`#pause` 点一下就暂停，暂停页和结束页是 `#paused`、`#done`，返回列表的地址在 `<html data-hall>`。
 - 例外只有开放世界：它是电脑版 Chrome 的插件，没有手机版。
 
-- 设置页（音量、静音、震动、改键，五种语言）用 `shared/content/settings.ts`，不要每款各写。在大厅里打开时，大厅设好的音量会乘上去，走路的键会带进来，玩家在这款游戏里改过的键优先。“滑动验证”是样例。用 `hands` 的写 `settings: gameSettings(...)`，暂停页会自己多出“设置”按钮，别处要放就写一个带 `data-settings-open` 的按钮；换键留在“操作”页，语言跟着网页走，所以这两样不在设置页里。`page.html` 要引入 `shared/content/settings.css`，`build.mjs` 要用 `pageOf` 写出页面，不然样式不会进去。检查：`bun test/settings.mjs [代号]`，先构建那款，`SHOTS=<文件夹>` 留截图。
+- 设置页（音量、静音、震动、改键，五种语言）用 `shared/content/settings.ts`，不要每款各写。在大厅里打开时，大厅设好的音量会乘上去，走路的键会带进来，玩家在这款游戏里改过的键优先。“滑动验证”是样例。用 `hands` 的写 `settings: gameSettings(...)`，暂停页会自己多出“设置”按钮，别处要放就写一个带 `data-settings-open` 的按钮；换键留在“操作”页，语言跟着网页走，所以这两样不在设置页里。没有 `around` 的牌类也这样写，只是 `Menu` 第一个看 `io.front`、返回先叫 `io.close()`；顶上有一条按钮的牌桌，把 `data-settings-open` 写在那条里，再叫 `settingButtons`。设置页里的类名都以 `set-` 开头，免得各款自己的样式漏进来。`page.html` 要引入 `shared/content/settings.css`，`build.mjs` 要用 `pageOf` 写出页面，不然样式不会进去。检查：`bun test/settings.mjs [代号]`，先构建那款，`SHOTS=<文件夹>` 留截图。
 - “操作”页（每个键做什么，点一下就能换）每款都要有，打开的方式也一样：键盘随时按 O，手柄在开始页和暂停页按 Y（△），触屏点按钮，所以 O 不要拿去做别的。按钮在开始页右上角和暂停页那一排的最后，放不下时自己变成“?”。联机时打开它不能让整局停下。
   - 开放世界和弹窗潮用自己的一页（`games/city/src/keys.ts`），因为它们开在别人的网页上，不能往那里加元素或存东西。插件里存在 `chrome.storage`，自己的网页上存在 `pt_keys`。玩法代码只问动作（`binds.down('use')`），不写键名；提示里写 `{use}`、`{move}`。手柄上，弹窗潮只用摇杆，没有可换的。
   - 自己读键盘和手柄的游戏用 `shared/content/inputs.ts` 的 `hands`：写出每个键是什么动作、菜单键做什么、`runs` 里按一下就做的事，它给回 `keys`、`pad` 和 `guide`，每一帧叫 `controls.read()` 代替 `pad.read()`。写上 `around`（标题、暂停、结束是哪几块，什么时候只有自己一个人玩）后，它连引擎的 `Shell` 一起建好，给回 `shell`，每一帧改叫 `look(dt)`；自动暂停、Esc、菜单键和焦点都不用自己写，现在在哪一页看 `shell.now`。用引擎 `Shell` 的用同一个文件里的 `shellGuide`。

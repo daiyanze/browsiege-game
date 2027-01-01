@@ -231,9 +231,9 @@ function plain<K extends string, B extends string>(o: {
   return { shell, look: see, settings, get front() { return front(); }, close, controls, keys, pad, guide, begin, key, button, buttons, named, spelled, hinted, caps };
 }
 
-/** Names every button of the page with `data-settings-open`, in the language of the page, and lets it open the settings. */
+/** Names every button of the page with `data-settings-open`, in the language of the page, and lets it open the settings. In one with a picture the name goes into its `span`. */
 export function settingButtons(settings: GameSettings): void {
-  const all = document.querySelectorAll<HTMLElement>('[data-settings-open]'), say = (): void => all.forEach((e) => { e.textContent = SETTING_WORDS[lang()].title; });
+  const all = document.querySelectorAll<HTMLElement>('[data-settings-open]'), say = (): void => all.forEach((e) => { (e.querySelector('span') ?? e).textContent = SETTING_WORDS[lang()].title; });
   say(); new MutationObserver(say).observe(document.documentElement, { attributeFilter: ['lang'] });
   for (const e of all) e.addEventListener('click', () => settings.open());
 }
