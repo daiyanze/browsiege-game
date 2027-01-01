@@ -15,8 +15,8 @@ const missed = (p) => p.evaluate(() => { const s = hoops.sim.s, m = s.players[ho
 const tipped = (p) => p.waitForFunction(() => globalThis.tipped, null, { timeout: 2500 }).then(() => true, () => false);
 
 async function rules() {
-  const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export * from './games/hoops/src/cups'; export { Rng } from './shared/engine'; export { PX, animate, tall } from './games/hoops/src/body';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { PX, animate, Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, DRILLS, GATHER, HZ, ODDS, BONUS, FINISH, HANDLE, MOVE, SLAMS, TIMING, raised, statsOf, TRICKS, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, BANK, BOARD, SWAT, TALL, reachOf, tall, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
+  const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export * from './games/hoops/src/cups'; export { Rng } from './shared/engine'; export { PX, animate, tall, armsOf } from './games/hoops/src/body';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { PX, animate, Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, DRILLS, GATHER, HZ, ODDS, BONUS, FINISH, HANDLE, MOVE, SLAMS, TIMING, raised, statsOf, TRICKS, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, BANK, BOARD, SWAT, TALL, reachOf, tall, armsOf, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
   const still = () => Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, idle()]));
   /** Blue has the ball behind the arc, the others stand far away and do nothing. */
   const alone = (hero, seed = 7) => {
@@ -482,6 +482,7 @@ async function rules() {
   {
     const all = HEROES.map((h) => TALL[h]);
     check('everybody has a height, from small guards to tall centers, and looks it', all.every((v) => v >= 155 && v <= 230) && Math.max(...all) - Math.min(...all) > 55 && Math.abs(tall('giraffe') / tall('hamster') - TALL.giraffe / TALL.hamster) < 0.01 && reachOf('giraffe') - reachOf('hamster') > 0.3);
+    { const by = HEROES.filter((h) => h !== 'giraffe').sort((a, b) => TALL[a] - TALL[b]).map(armsOf); check('the smaller, the shorter the arms', by.every((v, i) => !i || v >= by[i - 1]) && by[0] < 0.75 && by.at(-1) > 1.05, `${by[0].toFixed(2)} to ${by.at(-1).toFixed(2)}`); }
     const { sim, p } = alone('owl'), q = sim.s.players[4]; Object.assign(q, { x: 0, y: 5.2 }); const by = (h) => { q.hero = h; return sim.odds(p, 'jump'); };
     check('somebody tall is harder to shoot over', by('giraffe') < by('hamster') - 0.01, `${by('giraffe').toFixed(3)} ${by('hamster').toFixed(3)}`);
   }
