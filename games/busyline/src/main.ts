@@ -8,7 +8,7 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:busyline';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:folk';
-import { Loop, Menu, Shell, Thumbs, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Notice, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST } from '../../escape/src/heroes';
 import { HERO_WORDS } from '../../../shared/content/words';
 import { Drops, Pay } from '../../../shared/content/pay';
@@ -651,8 +651,9 @@ function tiltTo(p: Person, at: [number, number]): number {
 }
 
 // ---- what is on the screen besides the scene ---------------------------------------------------
-let sayT = 0, hurtT = 0, hitT = 0, fromT = 0, fromAt = 0, deadT = 0, why = '', planT = 0, radarT = 0, beltKey = '';
-function say(big: string, small: string, secs: number): void { text('big', big); text('small', small); sayT = secs; }
+let hurtT = 0, hitT = 0, fromT = 0, fromAt = 0, deadT = 0, why = '', planT = 0, radarT = 0, beltKey = '';
+const banner = new Notice<{ big: string; small: string }>((n) => { if (n) { text('big', n.big); text('small', n.small); } });
+function say(big: string, small: string, secs: number): void { banner.say({ big, small }, secs); }
 
 function hear(e: Event): void {
   const ear = me();
@@ -815,8 +816,8 @@ function hud(dt: number): void {
   got.t -= dt;
   $('gains').hidden = got.t <= 0 || !up;
   $('gains').style.opacity = String(Math.min(1, got.t * 2.5));
-  hitT -= dt; sayT -= dt; hurtT -= dt; fromT -= dt * 0.8;
-  $('mid').style.opacity = String(Math.max(0, Math.min(1, sayT * 2)));
+  hitT -= dt; banner.step(dt); hurtT -= dt; fromT -= dt * 0.8;
+  $('mid').style.opacity = String(Math.min(1, banner.left * 2));
   $('hurt').style.opacity = String(Math.max(0, hurtT * 1.4) + (up && p.hp < 25 ? 0.25 : 0));
   $('alive').hidden = !up;
   const tab = controls.down('score') || (touch && held.has('score'));

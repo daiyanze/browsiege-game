@@ -5,7 +5,7 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:unpack';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:team';
-import { Loop, Menu, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
+import { Loop, Menu, Notice, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -563,8 +563,9 @@ function input(): Input {
 }
 
 // ---- what is on the screen besides the scene ---------------------------------------------------
-let sayT = 0, hurtT = 0, hitT = 0, fromT = 0, fromAt = 0, beepT = 0;
-function say([big, small]: [string, string], secs: number): void { $('big').textContent = big; $('small').textContent = small; sayT = secs; }
+let hurtT = 0, hitT = 0, fromT = 0, fromAt = 0, beepT = 0;
+const banner = new Notice<[string, string]>((n) => { if (n) { $('big').textContent = n[0]; $('small').textContent = n[1]; } });
+function say(words: [string, string], secs: number): void { banner.say(words, secs); }
 const icon = (gun: string): HTMLCanvasElement => { const p = picture(gun); return canvas(p.width, p.height, (g) => g.drawImage(p, 0, 0)); };
 
 function hear(e: Event): void {
@@ -699,8 +700,8 @@ function hud(dt: number): void {
   // In the middle of a cloud one sees little more than grey.
   const mist = view.night || !eyes ? 0 : Math.max(0, ...s.clouds.map((c) => (sim.wide(c) - hyp(c.x - p.x, c.z - p.z)) * 1.6));
   $('mist').style.opacity = String(Math.min(0.93, mist));
-  hitT -= dt; sayT -= dt; hurtT -= dt; fromT -= dt * 0.8;
-  $('mid').style.opacity = String(Math.max(0, Math.min(1, sayT * 2)));
+  hitT -= dt; banner.step(dt); hurtT -= dt; fromT -= dt * 0.8;
+  $('mid').style.opacity = String(Math.min(1, banner.left * 2));
   $('hurt').style.opacity = String(Math.max(0, hurtT * 1.4) + (own.hp > 0 && own.hp < 25 ? 0.25 : 0));
   $('from').style.opacity = String(Math.max(0, fromT));
   $('from').style.transform = `rotate(${fromAt - (eyes ? yaw : 0)}rad)`;

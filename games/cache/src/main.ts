@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { beside as next, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:cache';
 import '../../../shared/content/saving';
-import { Loop, Shell, keep, kept } from '../../../shared/engine';
+import { Loop, Notice, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { fitted } from '../../../shared/content/fit';
 import { keyNames } from '../../../shared/content/guide';
@@ -42,7 +42,7 @@ let level = whole(last.level, 0, LEVELS.length - 1, 0);
 if (!open(level)) level = 0;
 const save = (): void => keep('cache', { mode, hero, many, effort, stars, lost, tops, level });
 
-let sim: Sim, view: View, mine = 0, endIn = 0, tipIn = 0, still = 0, quiet = false;
+let sim: Sim, view: View, mine = 0, endIn = 0, still = 0, quiet = false;
 let live: Live<Sim, Input> | null = null, names = new Map<number, string>();
 const pay = new Pay();
 const party = Party.here<Pick, Opts>({ game: online, begin: together, back: () => { away(); shell.show('title'); }, lang: () => lang });
@@ -187,10 +187,10 @@ function begin(): void {
   const { s } = sim;
   pay.begin(s.mode === 'duel' ? EFFORTS[party ? 1 : effort] : s.mode === 'calm' ? 'easy' : 'normal');
   sent = idle(); hint = []; release();
-  at = 3 * W + 3; endIn = tipIn = still = 0; quiet = false;
+  at = 3 * W + 3; endIn = still = 0; quiet = false;
   for (const k of Object.keys(shown)) delete shown[k];
   document.body.classList.toggle('duel', s.mode === 'duel');
-  $('tip').hidden = true;
+  notice.clear();
   $('what').textContent = s.mode === 'level' ? T.level(s.level + 1) : T.modes[s.mode][0];
   if (s.mode === 'level') { const z = document.createElement('small'); z.textContent = T.zones[Math.floor(s.level / 10)]; $('what').append(z); }
   const l = LEVELS[s.level], lv = s.mode === 'level';
@@ -274,7 +274,8 @@ function hints(): void { for (const el of Array.from(document.querySelectorAll<H
 const shown: Record<string, string> = {};
 /** Only what is new goes into the page. */
 function put(key: string, text: string, write: () => void): void { if (shown[key] !== text) { shown[key] = text; write(); } }
-function tip(text: string, secs = 1.6): void { $('tip').textContent = text; $('tip').hidden = false; tipIn = secs; }
+const notice = new Notice((text) => { if (text) $('tip').textContent = text; $('tip').hidden = !text; });
+function tip(text: string, secs = 1.6): void { notice.say(text, secs); }
 function hud(): void {
   const { s } = sim, p = me(), timed = s.mode === 'duel' || s.mode === 'rush', left = Math.ceil(s.clock / HZ);
   put('num', timed ? clock(left) : `${s.steps}`, () => { $('num').textContent = shown.num; $('num').classList.toggle('low', timed ? left <= 10 : s.steps <= 3); });
@@ -356,7 +357,7 @@ function turn(dt: number): void {
   if (shell.going) {
     loop.steps(dt, step);
     if (sim.s.phase === 'play' && shell.playing) { still += dt; if (still > 9 && !hint.length && me().phase === 'idle' && swaps(me().cells).length) hint = best(sim, me()) ?? []; }
-    if (tipIn > 0 && (tipIn -= dt) <= 0) $('tip').hidden = true;
+    notice.step(dt);
   }
   const between = live ? live.see(loop.between) : loop.between;
   if (shell.going) { hud(); if (endIn > 0 && (endIn -= dt) <= 0) { finish(); return; } }

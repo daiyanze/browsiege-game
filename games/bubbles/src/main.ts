@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:bubbles';
 import '../../../shared/content/saving';
-import { Loop, Shell, Thumbs, keep, kept } from '../../../shared/engine';
+import { Loop, Notice, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { keyNames } from '../../../shared/content/guide';
 import { guideButtons, shellGuide } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
@@ -35,7 +35,6 @@ let endIn = 0;
 let rush = false;
 let tip = 0;
 let tipIn = 0;
-let bigIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
 const party = Party.here<Pick, Opts>({ game: online, sides: (o, n) => (o.sides === 'solo' && o.mode === 'clear' ? 0 : o.sides === 'two' && n < 5 ? 2 : 4), begin: together, back: () => shell.show('title') });
 let live: Live<Sim, Input> | null = null;
@@ -138,7 +137,7 @@ function fresh(): void {
   document.body.classList.toggle('haul', sim.set.mode === 'haul');
   faces();
   loop.reset();
-  endIn = 0; rush = false; tip = 0; tipIn = 0; bigIn = 0; helped = 0;
+  endIn = 0; rush = false; tip = 0; tipIn = 0; notice.clear(); helped = 0;
   shell.show('play');
   stage.reset(sim, mine_);
 }
@@ -234,7 +233,8 @@ function finish(): void {
 // ---- what happened, for the ears and in words --------------------------------------------------------------
 const shown: Record<string, string> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
-function big(text: string, secs: number, tone = ''): void { put('big', text); $('big').className = `on ${tone}`; bigIn = secs; }
+const notice = new Notice<{ text: string; tone: string }>((n) => { if (n) put('big', n.text); $('big').className = n ? `on ${n.tone}` : ''; });
+function big(text: string, secs: number, tone = ''): void { notice.say({ text, tone }, secs); }
 function tell(): void {
   const me = sim.s.people[mine_];
   for (const e of sim.events) {
@@ -316,7 +316,7 @@ function hud(dt: number): void {
   }
   for (const id of ['tool', 'b-use']) { $(id).classList.toggle('waits', waits || (!!me.hang && sim.again(me))); $(id).classList.toggle('cooling', cool > 0); put(`c-${id}`, cool ? `${cool}` : ''); }
   $('b-drop').classList.toggle('off', me.load || s.bubbles.filter((b) => b.by === mine_).length >= me.more || !!me.hang || me.out);
-  if (bigIn > 0 && (bigIn -= dt) <= 0) $('big').className = '';
+  notice.step(dt);
   const [text, tone] = line(dt);
   put('line', text);
   if ($('line').className !== tone) $('line').className = tone;
