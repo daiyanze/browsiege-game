@@ -6,6 +6,7 @@
 <meta name="claude:search" content="守住首页是一款网页塔防小游戏。用动物和网页上的图片、卡片摆出迷宫，让弹窗绕远路，再用袋鼠和狐狸把它们送进 404 坑，一共九关。像素动物，电脑用鼠标，手机竖屏用手指。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:#1b2a8a;--guide-on:#ffd43b}
 :root{--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -159,6 +160,9 @@ h2{font-size:clamp(48px,13vmin,92px)}
 #title[data-tight] #levels button{grid-template-columns:72px 1fr;column-gap:8px;padding:4px 6px;text-align:left;justify-items:start}#title[data-tight] #levels canvas{grid-row:1/5}
 #title[data-tight] #levels{gap:6px}#title[data-tight]>.row .plain{min-height:42px}
 }
+/* Under the button of the controls page in the corner. */
+@media(max-width:480px) and (min-height:600px){html:not(:lang(zh)) #title h1{margin-top:38px}}
+@media(max-width:480px) and (max-height:599px){html:not(:lang(zh)) #title h1{font-size:26px!important;max-width:calc(100% - 76px)}}
 </style>
 </head>
 <body>

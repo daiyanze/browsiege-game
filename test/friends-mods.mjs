@@ -48,10 +48,13 @@ try {
   check('nor taken from a file', !(await framed(a)) && !(await b.isVisible('#mods')));
   await shot('list');
   const mod = await a.evaluate(() => document.querySelector('#mods [data-mod]').dataset.mod);
+  // One of them is looking up the buttons at the moment. The question comes over that page.
+  await b.evaluate(() => document.querySelector('[data-guide-open]')?.click());
   await a.click('#mods [data-mod]');
   for (const g of [b, c]) await g.waitForSelector('#mods:not([hidden]) #modopen', { timeout: 4000 });
   await page.waitForTimeout(300);
   check('the others are asked, by name', await b.evaluate(() => document.querySelector('#mods h2').textContent.includes('Ada')) && !(await framed(b)));
+  check('nothing lies over the question', await b.evaluate(() => { const o = document.querySelector('#modopen'), r = o.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === o; }));
   check('the question fits', await b.evaluate(() => { const r = document.querySelector('#mods>div').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && [...document.querySelectorAll('#mods nav button')].every((x) => x.offsetHeight >= 42 && x.scrollWidth <= x.clientWidth + 1); }));
   await shot('asked');
   // One with the arrow keys. All three are in one window here, so the first one has the focus by now.

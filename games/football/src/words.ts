@@ -169,4 +169,3 @@ export const T: Words = ALL[document.documentElement.lang.slice(0, 2).toLowerCas
 const BUTTONS: Record<string, string> = { S: 'south', W: 'north', A: 'west', D: 'east', Q: 'l1' };
 /** The same line for a gamepad, with its buttons as `Pad.fill` wants them. Whatever else is a key are the arrows. */
 export const forPad = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k] ?? 'lstick'}}`);
-export const plain = (s: string): string => s.replace(/[[\]]/g, '');

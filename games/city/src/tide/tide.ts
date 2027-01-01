@@ -1060,7 +1060,8 @@ export class Tide implements ModeLayer {
     g.time += dt;
     if (this.phase === 'pick' || this.phase === 'shop' || this.phase === 'end') this.screenInput();
     else {
-      if (g.input.hit('Escape') || (g.input.clicked && this.ui.onPause(g.input.mouseX, g.input.mouseY))) return g.pauseTide();
+      // The pause says what the keys do, and O leads there in every game.
+      if (g.input.hit('Escape') || g.input.hit('KeyO') || (g.input.clicked && this.ui.onPause(g.input.mouseX, g.input.mouseY))) return g.pauseTide();
       if (g.input.hit('KeyM')) g.audio.muted = !g.audio.muted;
       if (this.phase !== 'fall') this.movePlayer(dt);
       if (this.phase === 'fight') this.fight(dt);

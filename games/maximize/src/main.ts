@@ -4,7 +4,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:maximize';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { MENU, lines } from './guide';
 import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace } from '../../../shared/content/cards';
@@ -152,7 +154,7 @@ function drawHand(): void {
 }
 function button(text: string, go: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = go; return b; }
 /** With a gamepad every button says which of its buttons does the same. */
-function capped(b: HTMLButtonElement, cap: PadCap | 'yes' | 'no'): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', pad.cap(cap))); return b; }
+function capped(b: HTMLButtonElement, cap: PadCap | 'yes' | 'no'): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', io.button(cap))); return b; }
 /** Why these cards cannot be laid, or what they are. */
 function verdict(cards: Card[]): string {
   const v = view(game!, ME), c = read(cards);
@@ -276,29 +278,42 @@ const tick = (dt: number): void => {
 // ---- a gamepad --------------------------------------------------------------------------------------
 /** Whether the buttons in the bar are being chosen from, and where in the hand one was last. */
 let bar = false;
-const pad = new Pad({}, () => false, () => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  bar &&= pad.active;
-  pad.caps();
-  $('how').textContent = pad.fill(T.pad);
-  if (game) draw();
+/** The gamepad chooses from the bar first, where that is open. */
+const plays = (byPad: boolean): boolean => mine() && !(byPad && bar);
+const io = inputs({
+  id: 'maximize', lines: () => lines(T), on: () => plays(false),
+  round: () => !$('game').hidden && ['rules', 'look', 'done', 'title'].every((p) => $(p).hidden),
+  change: () => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    bar &&= pad.active;
+    io.caps();
+    $('how').textContent = io.named(T.pad);
+    if (game) draw();
+  },
+  pause: (byPad) => { if ((byPad && party?.sheet) || shut() || !byPad) return; if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); } }, pauseKeys: [], menu: MENU,
+  mute: () => $('b-mute').click(),
+  runs: {
+    hint: { keys: ['KeyH'], pad: ['west'], run: (byPad) => { if (plays(byPad)) suggest(); } },
+    pass: { keys: ['KeyP'], run: () => { if (plays(false)) pass(); } },
+    play: { pad: ['north'], run: (byPad) => { if (plays(byPad)) play(); } },
+    before: { pad: ['l1'], run: (byPad) => { if (plays(byPad)) nextKind(-1); } },
+    after: { pad: ['r1'], run: (byPad) => { if (plays(byPad)) nextKind(1); } },
+  },
+  when: () => !party?.sheet,
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (party?.back() || folds.close() || shut()) return; if (bar) bar = false; });
+const { pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (guide.close() || party?.back() || folds.close() || shut()) return; if (bar) bar = false; });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
-  pad.read();
+  io.controls.read();
   if (!pad.active) return;
-  if (pad.pressed('view')) $('b-mute').click();
-  if (pad.pressed('menu') && !party?.sheet) {
-    if (shut()) return;
-    if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); }
-    return;
-  }
+  if (pad.pressed('menu')) return;
+  if (guide.front) return menu.read(dt);
   if (bar || !mine()) return menu.read(dt);
   menu.read(dt);
   if (hand.steer(nudges.read(dt), pad.pressed(pad.yes))) return;
-  if (pad.pressed('l1')) nextKind(-1); else if (pad.pressed('r1')) nextKind(1); else if (pad.pressed(pad.no)) pass(); else if (pad.pressed('west')) suggest(); else if (pad.pressed('north')) play();
+  if (pad.pressed(pad.no)) pass();
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); });
 
@@ -392,7 +407,7 @@ function talk(): void {
   $('lang').textContent = TONGUES[next];
   $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
-  $('how').textContent = pad.fill(T.pad);
+  $('how').textContent = io.named(T.pad);
   $('b-mute').lastElementChild!.textContent = sound.muted ? T.unmute : T.mute;
   $('b-mute').classList.toggle('off', sound.muted);
   $('levels').setAttribute('aria-label', T.level);
@@ -430,10 +445,9 @@ $('close').onclick = () => { $('rules').hidden = true; };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
 $('b-mute').onclick = () => { sound.muted = !sound.muted; save(); talk(); if (game) draw(); };
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.code === 'Escape') { shut(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || guide.front) return;
   if (!mine()) return;
-  const go: Record<string, () => void> = { KeyH: suggest, KeyP: pass, Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
+  const go: Record<string, () => void> = { Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
   const five = /^(Digit|Numpad)([1-5])$/.exec(e.code);
   if (five) choose(FIVES[+five[2] - 1]); else if (go[e.code]) go[e.code](); else if (!hand.key(e.code)) return;
   e.preventDefault();
@@ -442,10 +456,11 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'maximize', samples, mod, party, loop, sound, pauses: false, put: (b) => { b.style.minHeight = '42px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize'], set: () => ({ maximize: { lang, level, hero, look, long } }) });
+mods({ id: 'maximize', samples, mod, party, loop, sound, pauses: false, put: (b) => { b.style.minHeight = '42px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize', 'maximize-keys'], set: () => ({ maximize: { lang, level, hero, look, long } }) });
+guideButtons(io, '#close');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { maximize: { scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get total() { return total; }, get round() { return round; }, get over() { return over; },
+Object.assign(window, { maximize: { guide, scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get total() { return total; }, get round() { return round; }, get over() { return over; },
   set(g: Game, names: HeroId[], sum = [0, 0, 0, 0], n = 1) { game = g; who = names; total = sum; round = n; table(false); }, film: () => loop.stop(), frame: tick, take, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });
 /** The animals become a button where the title has no room for them. */
 const folds = fitted('title', { heroes: 'hero' });

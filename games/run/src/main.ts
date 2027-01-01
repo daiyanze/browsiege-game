@@ -4,13 +4,15 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:run';
 import '../../../shared/content/saving';
-import { Keys, Loop, Menu, Pad, Thumbs, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Thumbs, keep, kept } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { Drops, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, type HeroId, type Level } from './data';
 import { Stage, figures, load } from './render';
 import { Sim, idle, type Ev, type Input } from './sim';
 import { heard, sound } from './sound';
-import { T, TIPS_AT, cap, caps, forPad, name, readCaps } from './words';
+import { T, TIPS_AT, forPad, name } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
@@ -40,29 +42,30 @@ if (LEVELS.includes(last.level as Level)) level = last.level as Level;
 // ---- keys and thumbs -------------------------------------------------------------------------------
 type Way = 'left' | 'right' | 'up' | 'down';
 type Button = 'fire' | 'jump' | 'bomb' | 'enter';
-const keys = new Keys<Way | Button | 'hold'>(
-  { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'fire', KeyK: 'bomb', KeyE: 'enter', ShiftLeft: 'hold', ShiftRight: 'hold' },
-  () => mode === 'play',
-  () => { if (touch) setTouch(false); },
-);
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake());
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-const pad = new Pad<Button | 'hold'>({ r2: 'fire', west: 'fire', south: 'jump', east: 'bomb', north: 'enter', l2: 'hold', l1: 'hold' }, () => mode === 'play', (lost) => {
-  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  if (tip) put('help', helpful(tip - 1));
-  if (lost && mode === 'play') pause();
+const io = inputs<Way | Button | 'hold', Button | 'hold'>({
+  id: 'run', lines: () => lines,
+  keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'fire', KeyK: 'bomb', KeyE: 'enter', ShiftLeft: 'hold', ShiftRight: 'hold' },
+  pad: { r2: 'fire', west: 'fire', south: 'jump', east: 'bomb', north: 'enter', l2: 'hold', l1: 'hold' },
+  on: () => mode === 'play',
+  used: () => { if (touch) setTouch(false); },
+  change: (lost) => {
+    if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    if (tip) put('help', helpful(tip - 1));
+    if (lost && mode === 'play') pause();
+  },
+  pause: (byPad) => { if (mode === 'play') pause(); else if (mode === 'pause') go(); else if (!byPad) return; else if (mode === 'done' && !party && sim.s.phase !== 'won') again(); else if (!party?.sheet) start(); },
+  mute: () => mute(),
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') go(); }; },
 });
-stage.keyed = (line) => (pad.active ? pad.fill(forPad(line)) : caps(line));
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
+const { controls, keys, pad, guide } = io;
+stage.keyed = (line) => io.named(pad.active ? forPad(line) : line);
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (guide.close() || party?.back()) return; if (mode === 'pause') go(); else if (mode === 'done') show('title'); });
 /** What the buttons of a gamepad mean outside of the fight. */
-function command(dt: number): void {
-  pad.read();
-  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause') go(); else if (mode === 'done' && !party && sim.s.phase !== 'won') again(); else if (!party?.sheet) start(); }
-  else if (pad.pressed('view')) mute();
-  else menu.read(dt);
-}
+function command(dt: number): void { controls.read(); menu.read(dt); }
 function setTouch(on: boolean): void {
   touch = on;
   stage.phone = on;
@@ -77,11 +80,6 @@ function fit(): void {
 const upright = () => touch && innerHeight > innerWidth;
 // On the body and not on the window: Safari on a phone sends no touches into a framed page that only listens on its window.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyM') mute();
-});
 /** Which ways a stick means. */
 function ways(dx: number, dy: number): { x: number; y: number } {
   const a = Math.atan2(Math.abs(dy), Math.abs(dx)) * (180 / Math.PI);
@@ -179,6 +177,7 @@ function choose(h: HeroId): void {
   $('about').textContent = T.heroes[h].join(T.colon);
 }
 function finish(): void {
+  guide.close();
   live = null;
   party?.done();
   scored({ g: 'run', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'points', n: [sim.s.score], m: sim.s.level, s: sim.s.tick / HZ, h: hero });
@@ -196,6 +195,7 @@ function finish(): void {
   const anew = won || !!party;
   $('again').hidden = anew;
   $('new').className = anew ? 'big' : 'plain';
+  guide.close();
   show('done');
   $(anew ? 'new' : 'again').focus();
 }
@@ -206,7 +206,7 @@ function mute(off = !sound.muted): void { sound.muted = off; $('sound').textCont
 function keyLine(el: HTMLElement, list: [string, string][]): void {
   el.replaceChildren(...list.map(([k, what]) => {
     const one = document.createElement('span');
-    for (const bit of k.split(/(\[.+?\]|\{.+?\})/)) if (/^[[{]/.test(bit)) { const b = document.createElement('kbd'); if (bit[0] === '{') b.dataset.cap = bit.slice(1, -1); else b.textContent = cap(bit.slice(1, -1)); one.append(b); } else one.append(bit);
+    for (const bit of k.split(/(\[.+?\]|\{.+?\})/)) if (/^[[{]/.test(bit)) { const b = document.createElement('kbd'); if (bit[0] === '{') b.dataset.cap = bit.slice(1, -1); else b.dataset.key = bit.slice(1, -1); one.append(b); } else one.append(bit);
     one.append(` ${what}`);
     return one;
   }));
@@ -221,7 +221,7 @@ function say(): void {
   const buttons = (list: [string, string][]) => list.map(([k, what]): [string, string] => [forPad(k), what]);
   keyLine($('buttons'), buttons(T.keys));
   keyLine($('more-buttons'), buttons([...T.keys, ...T.more]));
-  pad.caps();
+  io.caps();
   $('thumbs').replaceChildren(...T.moreThumbs.map((w) => { const one = document.createElement('span'); one.textContent = w; return one; }));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
@@ -248,7 +248,7 @@ function around(): void {
   if (car) put('b-enter', car);
   $('b-enter').classList.toggle('off', !car);
 }
-const helpful = (n: number): string => { const [keyed, thumbed] = T.tips[n]; return touch ? thumbed : pad.active ? pad.fill(forPad(keyed)) : caps(keyed); };
+const helpful = (n: number): string => { const [keyed, thumbed] = T.tips[n]; return touch ? thumbed : io.named(pad.active ? forPad(keyed) : keyed); };
 let out = false;
 function tips(): void {
   const { x, lost } = mine();
@@ -287,7 +287,7 @@ function happened(): void {
 const loop = new Loop(turn, HZ);
 
 // ---- the start ------------------------------------------------------------------------------------------------
-void Promise.all([load(), readCaps()]).then(() => {
+void load().then(() => {
   say();
   $('heroes').replaceChildren(...HEROES.map((h) => {
     const b = document.createElement('button');
@@ -318,11 +318,12 @@ void Promise.all([load(), readCaps()]).then(() => {
   addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
   // For the tests, which look at the state and cannot wait for a whole round, and for games/run/tools/film.mjs.
-  Object.assign(globalThis, { run: { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return ME; }, party, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  Object.assign(globalThis, { run: { guide, get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return ME; }, party, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'run', samples, mod, party, loop, sound, mute: () => mute(true), keys: ['run'], set: () => ({ run: { hero, level } }), // The line of buttons is full on a small phone: in the corner it takes no room.
-    put: (b) => { b.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))'; $('title').append(b); } });
+  mods({ id: 'run', samples, mod, party, loop, sound, mute: () => mute(true), keys: ['run', 'run-keys'], set: () => ({ run: { hero, level } }), // The line of buttons is full on a small phone: in the corner it takes no room.
+    put: (b) => { b.style.cssText = 'position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left))'; $('title').append(b); } });
+  guideButtons(io, '#on');
   fitted('title');
   loop.start();
 });

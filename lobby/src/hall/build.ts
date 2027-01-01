@@ -77,7 +77,7 @@ export class Room {
     add('river', art.river()); add('squares', art.squares('#f3f1ff', '#7a70c8')); add('lines', art.lines('#e6dcc0', '#8f8768', 11));
     for (const [n, t, c] of [['m0', '帥', '#c4301c'], ['m1', '將', '#1c2b33'], ['m2', '炮', '#c4301c'], ['m3', '馬', '#1c2b33'], ['m4', '車', '#c4301c'], ['m5', '卒', '#1c2b33']]) add(n, art.mark(t, c, '#fff0cf'));
     for (const [n, t, c] of [['j0', '中', '#d1283a'], ['j1', '發', '#0c7358'], ['j2', '東', '#1f3fb5']]) add(n, art.mark(t, c, '#fffdf6'));
-    for (let i = 0; i < 5; i++) add(`tab${i}`, art.tab(i));
+    for (let i = 0; i < 5; i++) { add(`tab${i}`, art.tab(i)); add(`gem${i}`, art.gem(i)); }
     add('404', art.words('404', 180, 80, 70, '#fff', '#2f9e77')); add('title', art.words('BROWSIEGE', 900, 170, 170, '#ffe9c7', '#552330'));
     add('scores', scores); add('wheel', art.wheel(256));
     add('coin', art.coin()); add('cookie', art.cookie());
@@ -531,6 +531,14 @@ const PROPS: Record<string, (k: Kit) => void> = {
     [[0, 1, 2, 3, 4, 2, 1], [3, 4, -1, -1, -1, 0, 3], [1, 2, 0, 4, 3, 1, 0]].forEach((row, r) => row.forEach((n, c) => { if (n >= 0) { const x = (c - 3) * 0.64, h = 1.53 - r * 0.56; k.box('#b7aedb', x, h, -0.8, 0.54, 0.5, 0.12, '#fffaf0'); k.show(`tab${n}`, x, h + 0.01, -0.735, 0.5, 0.48); } }));
     // Two that have been closed.
     for (const [x, z, n, a] of [[-1.7, 0.7, 3, 0.4], [1.5, 0.9, 0, -0.5]]) { k.box('#b7aedb', x, 0, z, 0.66, 0.1, 0.66); k.lay(`tab${n}`, x, 0.11, z, 0.6, 0.6, a); k.block(x, z, 0.66, 0.66, 0.1); }
+  },
+  cache(k) {
+    // A board of stones in a frame with golden corners. One of them has come loose and hops, see hall.ts; some lie on a heap in front.
+    k.box('#34124f', 0, 0, -1, 4.9, 0.4, 0.9, '#6a2f95'); k.box('#6a2f95', 0, 0.4, -1.1, 4.7, 2.5, 0.4, '#a563d8'); k.box('#220a35', 0, 0.55, -0.9, 4.36, 2.2, 0.06); k.block(0, -1.05, 4.9, 1.1, 2.9);
+    for (const x of [-2.27, 2.27]) for (const h of [0.44, 2.58]) k.box('#ffb02e', x, h, -0.98, 0.28, 0.28, 0.36, '#ffe48a');
+    [[3, 1, 0, 4, 2, 1], [0, 2, 4, 1, 3, 0], [4, 3, 1, 1, -1, 2]].forEach((row, r) => row.forEach((n, c) => { if (n >= 0) k.show(`gem${n}`, (c - 2.5) * 0.71, 2.03 - r * 0.71, -0.85, 0.69, 0.69); }));
+    const stone = (x: number, z: number, r: number, c: string, top: string, lid: string, sides: number): void => { k.tube(c, x, 0, z, r * 0.55, r * 0.75, r, top, 0, sides); k.tube(top, x, r * 0.75, z, r, r * 0.4, r * 0.6, lid, 0, sides); };
+    for (const [x, z, r, c, t, lid, n] of [[-1.75, 0.55, 0.42, '#c4002f', '#ff5a70', '#ffb3b8', 6], [-1.05, 0.95, 0.3, '#f08a00', '#ffe040', '#fff6a8', 5], [-1.2, 0.2, 0.3, '#1352e8', '#5cbcff', '#b4e2ff', 8], [1.75, 0.5, 0.42, '#009a4e', '#4df090', '#b0ffd0', 8], [1.15, 0.95, 0.32, '#7a22e6', '#cc84ff', '#ecc8ff', 6]] as [number, number, number, string, string, string, number][]) { stone(x, z, r, c, t, lid, n); k.block(x, z, r * 2, r * 2, r * 1.15); }
   },
   xiangqi(k) {
     low(k, 'river', '#8a4b34', 3, 2.7);

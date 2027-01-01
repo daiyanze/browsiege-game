@@ -6,6 +6,7 @@
 <meta name="claude:search" content="全部关闭是一款横版过关清兵小游戏。选一个像素动物，带两个电脑队友，在网页上一路打倒弹窗、饼干提示、倒计时和自动播放的视频，最后关掉首领“强制重启”。电脑用键盘，手机横屏用触屏。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:var(--night);--guide-on:var(--sun)}
 :root{--ink:#141b4d;--teal:#10113a;--deep:#2a2d6e;--hot:#ff4d5e;--sun:#ffd43b;--paper:#fffaf0;--night:#0d0f35;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -129,6 +130,11 @@ html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-
 #pause h2,#done h2{font-size:28px}#pause{gap:6px}#pause h2{font-size:22px!important}#pause .keys.ph{font-size:11.5px;line-height:1.28;gap:3px 14px}#pause .big,#done .big{padding:0 20px;font-size:16px;min-height:44px}#pause .plain,#done .plain{padding:0 10px;font-size:13px}#pause .row,#done .row{gap:7px}
 #stats{gap:10px;font-size:13px}#stats b{font-size:19px}
 }
+#pause .row{flex-wrap:wrap}
+/* Where it is low, the page of controls has the list, and the buttons need the room. */
+@media(max-height:500px){#pause .keys{display:none!important}}
+/* The words about the animal are in the right corner. */
+@media(orientation:landscape) and (max-height:500px){#title>[data-guide-open]{right:auto!important;left:calc(8px + var(--l))}}
 </style>
 </head>
 <body>

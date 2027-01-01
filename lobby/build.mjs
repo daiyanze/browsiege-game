@@ -8,7 +8,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 const ALL = ['shared/content/cast.ts', 'CAST'];
 const WHO = {
   bubbles: ALL, climb: ALL, partners: ALL, poker: ALL, pool: ALL, unpack: ALL, busyline: ALL, escape: ALL,
-  admin: ALL, blackjack: ALL, hearts: ALL, maximize: ALL, slots: ALL, blockade: ALL, xiangqi: ALL, chess: ALL, gomoku: ALL, mahjong: ALL,
+  admin: ALL, blackjack: ALL, hearts: ALL, maximize: ALL, slots: ALL, blockade: ALL, xiangqi: ALL, chess: ALL, gomoku: ALL, mahjong: ALL, cache: ALL,
   brawl: ['games/brawl/src/data.ts', 'HEROES'], closeall: ['games/closeall/src/data.ts', 'HEROES'], combo: ['games/combo/src/data.ts', 'HEROES'],
   fighter: ['games/fighter/src/data.ts', 'HEROES'], hoops: ['games/hoops/src/data.ts', 'HEROES'], run: ['games/run/src/data.ts', 'HEROES'],
   plug: ['games/plug/src/data.ts', 'CAST'], patch: ['games/patch/src/data.ts', 'HEROES'], slide: ['games/slide/src/data.ts', 'PLAYED'],
