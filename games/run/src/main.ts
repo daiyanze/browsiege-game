@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:run';
 import '../../../shared/content/saving';
-import { Loop, Thumbs, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Thumbs, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -27,8 +27,6 @@ const stage = new Stage($<HTMLCanvasElement>('stage'));
 const pay = new Pay(), drops = new Drops($('stage'), () => { const p = mine(); return place(p.x, p.y - 110); });
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, y);
 const LEVELS: Level[] = ['easy', 'normal'];
-let hero: HeroId = 'badger';
-let level: Level = 'normal';
 let sim: Sim;
 let endIn = 0;
 let tip = 0;
@@ -38,8 +36,11 @@ let live: Live<Sim, Input> | null = null;
 let ME = 0;
 const mine = () => sim.all[ME];
 const last = kept('run');
-if (HEROES.includes(last.hero as HeroId)) hero = last.hero as HeroId;
-if (LEVELS.includes(last.level as Level)) level = last.level as Level;
+/** Who the player is, whose buttons are made when their pictures are there, and how hard it is. */
+let hero: Choice<HeroId>;
+const click = () => { sound.wake(); sound.play('pick'); };
+const level = new Choice<Level>($('levels'), { of: LEVELS, usual: 'normal', was: last.level, press: click, change: () => save() });
+const save = () => keep('run', { hero: hero.value, level: level.value });
 
 // ---- keys and thumbs -------------------------------------------------------------------------------
 type Way = 'left' | 'right' | 'up' | 'down';
@@ -122,12 +123,12 @@ function read(): Input {
 // ---- screens -------------------------------------------------------------------------------------------
 function start(): void {
   sound.wake();
-  keep('run', { hero, level });
+  save();
   away();
-  if (party) return party.ready(hero, { level });
+  if (party) return party.ready(hero.value, { level: level.value });
   stage.fit();
-  sim = new Sim((Math.random() * 2 ** 31) | 0, hero, level, stage.view);
-  pay.begin(level);
+  sim = new Sim((Math.random() * 2 ** 31) | 0, hero.value, level.value, stage.view);
+  pay.begin(level.value);
   fresh();
 }
 /** The run with friends is over for this device. */
@@ -165,16 +166,13 @@ function again(): void {
   endIn = 0;
   shell.show('play');
 }
-function choose(h: HeroId): void {
-  hero = h;
-  for (const b of $('heroes').children) (b as HTMLElement).setAttribute('aria-pressed', String((b as HTMLElement).dataset.hero === h));
-  $('about').textContent = T.heroes[h].join(T.colon);
-}
+/** Writes what the hero that was chosen is like. */
+function about(): void { $('about').textContent = T.heroes[hero.value].join(T.colon); }
 function finish(): void {
   guide.close();
   live = null;
   party?.done();
-  scored({ g: 'run', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'points', n: [sim.s.score], m: sim.s.level, s: sim.s.tick / HZ, h: hero });
+  scored({ g: 'run', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'points', n: [sim.s.score], m: sim.s.level, s: sim.s.tick / HZ, h: hero.value });
   const s = sim.s;
   const won = s.phase === 'won';
   const secs = Math.round(s.tick / HZ);
@@ -281,23 +279,16 @@ const loop = new Loop(turn, HZ);
 // ---- the start ------------------------------------------------------------------------------------------------
 void load().then(() => {
   say();
-  $('heroes').replaceChildren(...HEROES.map((h) => {
-    const b = document.createElement('button');
-    b.dataset.hero = h;
-    const i = figures.picture(h).cloneNode() as HTMLImageElement;
-    i.alt = '';
-    const n = document.createElement('b');
-    n.textContent = T.heroes[h][0];
-    b.append(i, n);
-    b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); });
-    b.addEventListener('dblclick', start);
-    return b;
-  }));
-  choose(hero);
-  const levels = [...$('levels').children] as HTMLElement[];
-  const pick = (n: number) => { level = LEVELS[n]; levels.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); };
-  levels.forEach((b, i) => b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pick(i); }));
-  pick(LEVELS.indexOf(level));
+  hero = new Choice<HeroId>($('heroes'), {
+    of: HEROES, usual: 'badger', was: last.hero, press: click, twice: start, change() { about(); save(); },
+    draw(h) {
+      const i = figures.picture(h).cloneNode() as HTMLImageElement, n = document.createElement('b');
+      i.alt = '';
+      n.textContent = T.heroes[h][0];
+      return [i, n];
+    },
+  });
+  about();
   $('start').addEventListener('click', start);
   $('new').addEventListener('click', start);
   $('again').addEventListener('click', again);
@@ -310,7 +301,7 @@ void load().then(() => {
   Object.assign(globalThis, { run: { guide, get sim() { return sim; }, get mode() { return shell.now; }, get live() { return live; }, get mine() { return ME; }, party, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'run', samples, mod, party, loop, sound: io.settings, keys: ['run', 'run-keys', 'run-settings'], set: () => ({ run: { hero, level } }), // The line of buttons is full on a small phone: in the corner it takes no room.
+  mods({ id: 'run', samples, mod, party, loop, sound: io.settings, keys: ['run', 'run-keys', 'run-settings'], set: () => ({ run: { hero: hero.value, level: level.value } }), // The line of buttons is full on a small phone: in the corner it takes no room.
     put: (b) => { b.style.cssText = 'position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left))'; $('title').append(b); } });
   guideButtons(io, '#on');
   fitted('title');

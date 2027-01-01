@@ -200,7 +200,7 @@ await game('brawl', 'xbox', async (page, pad, { check, hidden, shot }) => {
   check('the first press shows its own hints', (await hidden('#title .pc')) && !(await hidden('#title .gp')));
   await pad.press('up', 'up', 'right');
   await pad.press('south');
-  const hero = await page.evaluate(() => document.querySelector('#heroes [aria-pressed=true]').dataset.hero);
+  const hero = await page.evaluate(() => document.querySelector('#heroes [aria-pressed=true]').dataset.value);
   await shot('title');
   await pad.press('down', 'down', 'down');
   await pad.press('menu');

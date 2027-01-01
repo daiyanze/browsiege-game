@@ -622,7 +622,7 @@ const mine = (p) => p.evaluate(() => { const q = hoops.sim.s.players[hoops.me]; 
 async function keys() {
   await page({ viewport: { width: 1000, height: 640 } }, async (p) => {
     check('40 animals to pick from', await p.locator('#heroes button').count() === 40);
-    await p.click('[data-hero=fox]');
+    await p.click('#heroes [data-value=fox]');
     await p.click('[data-tab=skill]');
     check('five skills are taken along', await p.locator('#skills [aria-pressed=true]').count() === 5 && await p.locator('#skills button').count() === 12);
     await p.click('#skills [aria-pressed=false]');
@@ -669,7 +669,7 @@ async function keys() {
     await p.keyboard.press('Escape'); await p.click('#leave');
     await p.evaluate(() => { localStorage.removeItem('hoops'); });
     await p.reload(); await p.waitForSelector('#heroes button');
-    await p.click('[data-hero=fox]');
+    await p.click('#heroes [data-value=fox]');
     await p.click('[data-tab=match]'); await p.click('#grounds button:nth-child(1)'); await p.click('#sizes button:nth-child(2)');
     await p.click('#start');
     check('the picked animal is on the court', await p.evaluate(() => hoops.sim.s.players[hoops.me].hero === 'fox' && hoops.sim.s.players[hoops.me].team === 0));

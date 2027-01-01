@@ -6,7 +6,7 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:combo';
 import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
-import { Fit, Loop, Notice, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
+import { Choice, Fit, Loop, Notice, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -35,8 +35,6 @@ let art: Renderer;
 let demos: Demos;
 let sim: Sim;
 let touch = matchMedia('(pointer:coarse)').matches;
-let hero: HeroId = 'badger';
-let run = 10;
 /** The round as it was when the level began, to come back to. */
 const SAVED = 'combo-run-1';
 /** Everybody else at the table, where there are others. */
@@ -51,7 +49,8 @@ const MINUTES: Record<number, number> = { 10: 10, 20: 20, 30: 32 };
 let cast = -1;
 let drop = false;
 let told = false;
-{ const h = keptText('combo-hero') as HeroId; if (HEROES.some((x) => x.id === h)) hero = h; const n = Number(keptText('combo-length')); if (RUNS.includes(n)) run = n; }
+/** Who the player is and how many levels there are. Their buttons are made when the pictures are there. */
+let hero: Choice<HeroId>, run: Choice<number>;
 
 // ---- keys and fingers -----------------------------------------------------------------
 /** Codes of keys, and what each stands for in the fight. */
@@ -274,15 +273,9 @@ function hud(): void {
 }
 
 // ---- rounds ------------------------------------------------------------------------------------
-function choose(h: HeroId): void {
-  hero = h;
-  HEROES.forEach((x, n) => $('cast').children[n].setAttribute('aria-pressed', String(x.id === h)));
-  text($('role'), `${T.role[HEROES.find((x) => x.id === h)!.key]}${T.stop}${T.roleMore}`);
-}
-function pick(n: number): void {
-  run = n;
-  keepText('combo-length', String(n));
-  Array.from($('runs').children).forEach((b, i) => b.setAttribute('aria-pressed', String(RUNS[i] === n)));
+/** Writes what the hero that was chosen does. */
+function about(): void {
+  text($('role'), `${T.role[HEROES.find((x) => x.id === hero.value)!.key]}${T.stop}${T.roleMore}`);
 }
 /** The round that was left off, if there is one. */
 function left(): Sim | null {
@@ -299,8 +292,8 @@ function goOn(): void {
   // Not the very same fight again, and nobody starts it half dead.
   sim.rng.state = (Math.random() * 2 ** 31) | 0;
   for (const p of sim.s.people) p.hp = Math.max(p.hp, 80);
-  run = sim.s.run;
-  hero = sim.s.people[0].hero;
+  run.value = sim.s.run;
+  hero.value = sim.s.people[0].hero;
   begin();
 }
 function home(): void { if (shell.now === 'title') greet(); shell.show('title'); }
@@ -316,9 +309,9 @@ function greet(): void {
 }
 function start(): void {
   sound.wake();
-  keepText('combo-hero', hero);
-  if (party) { over(); return party.ready(hero, { run }); }
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, run);
+  keepText('combo-hero', hero.value);
+  if (party) { over(); return party.ready(hero.value, { run: run.value }); }
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero.value }, undefined, run.value);
   keepText(SAVED, '');
   begin();
 }
@@ -354,7 +347,7 @@ function begin(): void {
 }
 function finish(): void {
   guide.close();
-  scored({ g: 'combo', r: sim.s.phase === 'won' ? 'won' : 'lost', ...(sim.s.phase === 'won' ? { u: 'time', n: [Math.round(sim.s.tick / HZ)] } : { u: 'level', n: [sim.s.stage + 1] }), m: String(sim.s.run), s: sim.s.tick / HZ, h: hero });
+  scored({ g: 'combo', r: sim.s.phase === 'won' ? 'won' : 'lost', ...(sim.s.phase === 'won' ? { u: 'time', n: [Math.round(sim.s.tick / HZ)] } : { u: 'level', n: [sim.s.stage + 1] }), m: String(sim.s.run), s: sim.s.tick / HZ, h: hero.value });
   live = null;
   party?.done();
   const s = sim.s;
@@ -461,20 +454,18 @@ img.onload = () => {
   sim = title();
   // The title opens in the middle of things.
   for (let i = 0; i < HZ * 40; i++) sim.step({});
-  for (const { id, key } of HEROES) {
-    const b = make('button');
-    const c = make('canvas');
-    c.width = 160; c.height = 170;
-    const g = c.getContext('2d')!;
-    art.face(g, id, 78, 160, 2.4);
-    const k = make('canvas');
-    k.width = k.height = 64;
-    cap(k.getContext('2d')!, key, 32, 30, 50);
-    b.append(c, make('b', T.heroes[id]!.length > 11 ? 'long' : '', T.heroes[id]!), k);
-    b.setAttribute('aria-label', T.heroes[id]!);
-    b.addEventListener('click', () => choose(id));
-    $('cast').append(b);
-  }
+  run = new Choice<number>($('runs'), { of: RUNS, usual: 10, was: Number(keptText('combo-length')), draw: (n) => [make('b', '', T.runs(n)), T.about(MINUTES[n])], change: (n) => keepText('combo-length', String(n)) });
+  hero = new Choice<HeroId>($('cast'), {
+    of: HEROES.map((h) => h.id), usual: 'badger', was: keptText('combo-hero'), name: (h) => T.heroes[h]!, change(h) { about(); keepText('combo-hero', h); },
+    draw(id) {
+      const c = make('canvas'), k = make('canvas');
+      c.width = 160; c.height = 170;
+      art.face(c.getContext('2d')!, id, 78, 160, 2.4);
+      k.width = k.height = 64;
+      cap(k.getContext('2d')!, HEROES.find((h) => h.id === id)!.key, 32, 30, 50);
+      return [c, make('b', T.heroes[id]!.length > 11 ? 'long' : '', T.heroes[id]!), k];
+    },
+  });
   for (const list of Array.from(document.querySelectorAll('.recipes'))) for (const c of COMBOS) {
     const li = make('li');
     const row = make('canvas');
@@ -488,16 +479,9 @@ img.onload = () => {
     list.append(li);
     demos.add(film, c);
   }
-  for (const n of RUNS) {
-    const b = make('button');
-    b.append(make('b', '', T.runs(n)), T.about(MINUTES[n]));
-    b.addEventListener('click', () => pick(n));
-    $('runs').append(b);
-  }
   buildHud();
-  pick(run);
   home();
-  choose(hero);
+  about();
   device();
   fit();
   addEventListener('resize', fit);
@@ -506,7 +490,7 @@ img.onload = () => {
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__combo = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return shell.now; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame, stop: () => loop.stop(), begin, banner, words: T };
   ruled(mod, Sim, RULES);
-  mods({ id: 'combo', samples, mod, party, loop, sound: io.settings, keys: ['combo-keys', 'combo-settings', 'combo-hero', 'combo-length', SAVED, ...RUNS.map((n) => `combo-best-${n}`)], set: () => ({ 'combo-hero': hero, 'combo-length': `${run}` }), put: (b) => $('start').after(b) });
+  mods({ id: 'combo', samples, mod, party, loop, sound: io.settings, keys: ['combo-keys', 'combo-settings', 'combo-hero', 'combo-length', SAVED, ...RUNS.map((n) => `combo-best-${n}`)], set: () => ({ 'combo-hero': hero.value, 'combo-length': `${run.value}` }), put: (b) => $('start').after(b) });
   guideButtons(io, '#resume');
   folds = fitted('title', { how: 'rules' });
   // The long list of skills never fits beside the rest: it opens as a page of its own, and is shut again with that page.

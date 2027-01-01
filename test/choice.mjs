@@ -11,6 +11,8 @@ const src = (id) => (existsSync(`games/${id}/src/main.ts`) ? readFileSync(`games
 const BOARD = ['gomoku', 'chess', 'xiangqi'];
 /** These keep what is chosen when a game begins, and not before. */
 const LATER = ['slide', 'cache'];
+/** Two players or practice is asked anew each time. */
+const ANEW = { fighter: ['kinds', 'dummies'] };
 const ids = process.argv.length > 2 ? process.argv.slice(2) : readdirSync('games').filter((id) => BOARD.includes(id) || /\bChoice\b.*shared\/engine'/.test(src(id)));
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
@@ -39,7 +41,7 @@ for (const id of ids) {
   }
   if (!LATER.includes(id)) {
     await open();
-    const again = (await groups()).filter((g) => g.id in taken && g.on.join() !== taken[g.id]);
+    const again = (await groups()).filter((g) => g.id in taken && !ANEW[id]?.includes(g.id) && g.on.join() !== taken[g.id]);
     check(`${id}: all of it is chosen the next time`, !again.length, JSON.stringify([taken, again]));
   }
   // Every value of the save is one that is not there.

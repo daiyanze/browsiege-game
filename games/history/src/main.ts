@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:history';
 import '../../../shared/content/saving';
-import { Loop, Notice, Thumbs, keep, kept, onPress } from '../../../shared/engine';
+import { Choice, Loop, Notice, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -67,12 +67,13 @@ let tapped: { x: number; y: number } | null = null;
 
 // ---- what is kept ---------------------------------------------------------------------------------
 const last = kept('history');
-let mode: Mode = last.mode === 'endless' ? 'endless' : 'rescue';
-let level = [0, 1, 2].includes(last.level as number) ? (last.level as number) : 1;
+const picked = { press() { sound.wake(); sound.play('pick'); }, change() { settings(); save(); } };
+const mode = new Choice<Mode>($('modes'), { of: ['rescue', 'endless'], was: last.mode, ...picked });
+const level = new Choice($('levels'), { of: [0, 1, 2], usual: 1, was: last.level, ...picked });
 const number = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0);
 let nights = number(last.nights);
 let fastest = number(last.fastest);
-const save = () => keep('history', { mode, level, nights, fastest });
+const save = () => keep('history', { mode: mode.value, level: level.value, nights, fastest });
 
 // ---- what the player does ---------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 'shoot' | 'eat' | 'build' | 'stop' | 'raise';
@@ -211,8 +212,8 @@ function shop(): void {
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
   away();
-  if (party) return party.ready(null, { mode, level });
-  sim = new Sim({ seed, mode, level });
+  if (party) return party.ready(null, { mode: mode.value, level: level.value });
+  sim = new Sim({ seed, mode: mode.value, level: level.value });
   land();
 }
 /** The round with friends is over for this device. */
@@ -236,12 +237,9 @@ function land(): void {
   notice.clear(); $('tip').hidden = true;
   shell.show('play');
 }
-const press = (box: HTMLElement, n: number) => [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 function settings(): void {
-  press($('modes'), mode === 'rescue' ? 0 : 1);
-  press($('levels'), level);
-  $('about').textContent = mode === 'rescue' ? T.rescueAbout : T.endlessAbout;
-  $('best').textContent = mode === 'rescue' ? (fastest ? T.fastest(clock(fastest)) : '') : nights ? T.best(nights) : '';
+  $('about').textContent = mode.value === 'rescue' ? T.rescueAbout : T.endlessAbout;
+  $('best').textContent = mode.value === 'rescue' ? (fastest ? T.fastest(clock(fastest)) : '') : nights ? T.best(nights) : '';
 }
 function finish(): void {
   guide.close();
@@ -393,9 +391,6 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
     b.addEventListener('click', () => { sound.wake(); pick(k); });
     return b;
   }));
-  const click = (el: Element, fn: () => void) => el.addEventListener('click', () => { sound.wake(); sound.play('pick'); fn(); });
-  [...$('modes').children].forEach((b, n) => click(b, () => { mode = n ? 'endless' : 'rescue'; settings(); }));
-  [...$('levels').children].forEach((b, n) => click(b, () => { level = n; settings(); }));
   for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
   $('on').addEventListener('click', () => shell.resume());
   $('shut').addEventListener('click', () => shell.show('play'));
@@ -407,7 +402,7 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
   Object.assign(globalThis, { island: { get sim() { return sim; }, get screen() { return shell.now; }, get stage() { return stage; }, frame, start, party, get live() { return live; }, hold() { loop.stop(); } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'history', samples, mod, party, loop, sound: io.settings, keys: ['history', 'history-keys', 'history-settings'], set: () => ({ history: { mode, level } }) });
+  mods({ id: 'history', samples, mod, party, loop, sound: io.settings, keys: ['history', 'history-keys', 'history-settings'], set: () => ({ history: { mode: mode.value, level: level.value } }) });
   guideButtons(io, '#on');
   fitted('title');
   loop.start();
