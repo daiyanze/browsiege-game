@@ -1,6 +1,6 @@
 {
-  "west": [["siege", "escape"], ["tide", "combo"], ["closeall", "run"], ["climb", "history"], ["patch", "slide"], ["pairs", "pinball"], [null, "cache"]],
-  "east": [["fighter", "brawl"], ["bubbles", "legion"], ["unpack", "busyline"], ["hoops", "football"], ["plug", "blockade"], ["xiangqi", "chess"], ["gomoku", "mahjong"]],
-  "north": ["hearts", "maximize", "partners", "poker", "wheel", "pool", "patience", "blackjack", "admin"],
+  "floor": [["partners", "pool", "admin", "hearts", "xiangqi", "gomoku", "cache"], ["poker", "patience", "blackjack", "maximize", "chess", "mahjong", null]],
+  "first": [["bubbles", "brawl", "climb", "fighter", "hoops"], ["unpack", "legion", "busyline", "plug", "football"]],
+  "second": [["escape", "tide", "combo", "closeall", "run", "siege"], ["blockade", "history", "patch", "slide", "pinball", "pairs"]],
   "wall": "slots"
 }

@@ -52,7 +52,7 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   const games = app ? all.filter((g) => has.includes(g.id)) : all, out = app || (edit ? 'dist/lobby-edit' : 'dist/lobby');
   // The hall is the same everywhere, so every game there has to have its bay, and no bay a game that is not there. In the
   // app the bay of a game that it does not have is an empty one.
-  const bays = JSON.parse(readFileSync('lobby/src/hall/bays.json', 'utf8'), (_, v) => (app && typeof v === 'string' && all.some((g) => g.id === v) && !has.includes(v) ? null : v)), { west, east, north, wall } = bays, there = [west, east, north, wall].flat(2).filter((id) => id && id !== 'wheel');
+  const bays = JSON.parse(readFileSync('lobby/src/hall/bays.json', 'utf8'), (_, v) => (app && typeof v === 'string' && all.some((g) => g.id === v) && !has.includes(v) ? null : v)), there = Object.values(bays).flat(2).filter(Boolean);
   if (there.sort().join() !== games.map((g) => g.id).sort().join()) throw new Error(`lobby/src/hall/bays.json has ${there}\nthe ${app ? 'app' : 'lobby'} has ${games.map((g) => g.id)}`);
   const common = { bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning' };
   rmSync(out, { recursive: true, force: true });

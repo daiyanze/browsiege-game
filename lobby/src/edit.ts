@@ -2,8 +2,8 @@
 // walks about to try it, and hands over the layout as text, which goes into hall/layout.json. It is a tool for making the
 // hall and only in Chinese; none of it is in the lobby that people play.
 import OWN from './hall/layout.json';
-import type { Hall } from './hall/hall';
-import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, EAST, MID, PILLARS, PLACES, STAIRS, TERRACE, VACANT, W, WEST, arrange, cut, lift, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
+import { TILT, type Hall } from './hall/hall';
+import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RINGS, STAIRS, VACANT, W, arrange, cut, indoors, level, lift, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
 
 type Kind = 'place' | 'decor' | 'pillar' | 'fountain';
 /** Something that can be moved. `x` and `z` are its middle, `h` is how high it can be taken hold of, `n` its number among its like. */
@@ -22,6 +22,10 @@ type Side = 'west' | 'east' | 'north' | 'south';
 const SIDES: Side[] = ['west', 'east', 'north', 'south'];
 /** What of it is in the way of others, a little less than it looks. */
 const LEAN = 0.4;
+/** Whether all of something stands on one floor, and inside. */
+const even = (t: Rect, less = 0): boolean => { const all = [-1, 1].flatMap((i) => [-1, 1].map((j): [number, number] => [t.x + i * (t.w / 2 - less), t.z + j * (t.d / 2 - less)])); return all.every(([x, z]) => indoors(x, z) && level(x, z) === level(t.x, t.z)); };
+/** How high the foot of a side of the house is. */
+const foot = (side: Side): number => (side === 'south' ? 0 : LEVELS[2]);
 const meets = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - LEAN && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - LEAN;
 const CSS = `
 #edit{position:fixed;inset:0;z-index:2;touch-action:none;cursor:grab;outline:0!important}#edit.over{cursor:move}#edit.pull{cursor:grabbing}
@@ -113,10 +117,10 @@ export class Edit {
   // ---- what there is ----
   private things(): Thing[] {
     return [
-      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: p.of === 'free' ? '待开区' : this.named(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.9 : 4.4 })),
+      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: p.of === 'free' ? '待开区' : this.named(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.6 : p.of === 'wheel' ? 11 : p.of === 'scores' || p.of === 'gifts' ? 4.6 : p.of === 'bar' || p.of === 'mirror' ? 3.5 : 2.2 })),
       ...DECOR.map((p, n): Thing => ({ ...p, kind: 'decor', of: p.kind, id: `decor${n}`, name: DECOR_NAMES[p.kind], n, h: DECOR_SIZES[p.kind][2] * p.k })),
       ...PILLARS.map(({ x, z }, n): Thing => ({ kind: 'pillar', of: 'pillar', id: `pillar${n}`, name: '柱子', x, z, w: 1.1, d: 1.1, h: 6.2, turn: 0, k: 1, n })),
-      { kind: 'fountain', of: 'fountain', id: 'fountain', name: '喷泉', x: ATRIUM.x, z: ATRIUM.z, w: 5.1, d: 5.1, h: 4.6, turn: 0, k: 1, n: 0 },
+      { kind: 'fountain', of: 'fountain', id: 'fountain', name: '喷泉', x: ATRIUM.x, z: ATRIUM.z, w: 7.4, d: 7.4, h: 3, turn: 0, k: 1, n: 0 },
     ];
   }
   private thing(id: string | null): Thing | null { return this.things().find((t) => t.id === id) ?? null; }
@@ -167,7 +171,7 @@ export class Edit {
   /** Puts one more there, or as near to it as there is room, and takes hold of it. */
   private add(p: Piece, at: [number, number] = [this.cam.x, this.cam.z], exact = false): void {
     const size = p.kind === 'decor' ? DECOR_SIZES[p.of as DecorKind] : p.kind === 'pillar' ? [1.1, 1.1] : this.size(p.of), [w, d] = (p.turn & 1 ? [size[1], size[0]] : size).map((n) => n * p.k), all = this.things().filter((t) => t.of !== 'rug');
-    const fits = (x: number, z: number) => x > w / 2 && x < W - w / 2 && z > d / 2 && z < D - d / 2 && (z + d / 2 < TERRACE || z - d / 2 > TERRACE + 3) && !all.some((t) => meets(t, { x, z, w: w + 0.6, d: d + 0.6 }));
+    const fits = (x: number, z: number) => x > w / 2 && x < W - w / 2 && z > d / 2 && z < D - d / 2 && even({ x, z, w: w + 0.6, d: d + 0.6 }) && !STAIRS.some((s) => meets({ x, z, w, d }, { x: s.x + s.w / 2, z: s.z + s.d / 2, w: s.w, d: s.d + 3 })) && !all.some((t) => meets(t, { x, z, w: w + 0.6, d: d + 0.6 }));
     let [x, z] = at.map((n) => Math.round(n * 2) / 2);
     if (!exact || !fits(x, z)) search: for (let far = 0; far < 60; far += 1) for (let i = 0; i < Math.max(1, far * 6); i++) { const a = (i / Math.max(1, far * 6)) * Math.PI * 2, u = Math.round((at[0] + Math.cos(a) * far) * 2) / 2, v = Math.round((at[1] + Math.sin(a) * far) * 2) / 2; if (fits(u, v)) { x = u; z = v; break search; } }
     this.change(() => {
@@ -196,24 +200,24 @@ export class Edit {
   }
 
   // ---- the size of the house ----
-  /** How far a side can go: the wings and the terrace stay wide enough to stand in. */
+  /** How far a side can go. It is never smaller than usual, or there is no room for all that the galleries carry. */
   private reach(side: Side, to: number): number {
-    const [a, b] = { west: [Math.max(W - MOST, -60), WEST - 8], east: [EAST + 8, MOST], north: [Math.max(D - MOST, -60), TERRACE - 8], south: [TERRACE + 26, MOST] }[side];
+    const wide = (W - BASE.w) / 2, far = MIDZ - (BASE.d - BASE.near), near = D - MIDZ - BASE.near;
+    const [a, b] = { west: [(W - MOST) / 2, wide], east: [W - wide, W + (MOST - W) / 2], north: [D - MOST, far], south: [D - near, MOST] }[side];
     return Math.round(Math.max(a, Math.min(b, to)) * 2) / 2;
   }
+  /** The hall is the same on both sides of its middle, so both grow when one of them is dragged, and the galleries go with the wall. */
   private resize(side: Side, to: number): void {
-    if (Math.abs(to - { west: 0, north: 0, east: W, south: D }[side]) < 0.25) return;
+    const by = { west: -to, north: -to, east: to - W, south: to - D }[side];
+    if (Math.abs(by) < 0.25) return;
     this.change(() => {
-      const h: House = { w: W, d: D, terrace: TERRACE, mid: MID, west: WEST, east: EAST }, all = this.things(), [dx, dz] = [side === 'west' ? -to : 0, side === 'north' ? -to : 0], old = [W, D];
-      if (side === 'east') h.w = to; if (side === 'south') h.d = to;
-      h.w += dx; h.mid += dx; h.west += dx; h.east += dx; h.d += dz; h.terrace += dz;
-      // Plants and pillars along a wall go with it, everything else stays where it is, but inside.
-      const by = to - { west: 0, north: 0, east: W, south: D }[side];
+      const across = side === 'west' || side === 'east', h: House = { w: W + (across ? by * 2 : 0), d: D + (across ? 0 : by), near: D - MIDZ + (side === 'south' ? by : 0) }, all = this.things();
       this.decor(); this.pillars();
       for (const t of all) {
-        const small = t.kind === 'decor' || t.kind === 'pillar', edge = { west: t.x - t.w / 2, north: t.z - t.d / 2, east: old[0] - t.x - t.w / 2, south: old[1] - t.z - t.d / 2 }[side], goes = small && edge < 1.6;
-        const x = t.x + dx + (goes && dx + (side === 'east' ? 1 : 0) ? by : 0), z = t.z + dz + (goes && dz + (side === 'south' ? 1 : 0) ? by : 0);
-        this.set2(t, round(Math.max(t.w / 2, Math.min(h.w - t.w / 2, x))), round(Math.max(t.d / 2, Math.min(h.d - t.d / 2, z))));
+        const up = level(t.x, t.z) > 0, u = t.x - MID, v = t.z - MIDZ; const aside = t.kind !== 'place' && Math.abs(u) > RINGS[0].x; // By the stairs at the sides, which go with the galleries.
+        // Plants near the wall with the door go with it, everything else on the floor stays where it is.
+        const x = t.x + (across ? by + ((up && Math.abs(u) > 6) || aside ? Math.sign(u) * by : 0) : 0), z = t.z + (side === 'north' && !(up && v < -6) ? by : 0) + (side === 'south' && t.kind !== 'place' && D - t.z < 4 ? by : 0);
+        this.set2(t, round(x), round(z));
       }
       this.layout.house = h;
     });
@@ -228,7 +232,7 @@ export class Edit {
     const rim = this.brim(px, py); if (rim) return [rim, null];
     const t = this.hit(px, py); if (t) return [null, t];
     for (const side of SIDES) {
-      const e = this.ends(side), c = [...e.map(([x, z]) => this.hall!.stage.spot(x, 0, z)), ...e.reverse().map(([x, z]) => this.hall!.stage.spot(x, side === 'south' ? 0.5 : 6.4, z))];
+      const e = this.ends(side), c = [...e.map(([x, z]) => this.hall!.stage.spot(x, foot(side), z)), ...e.reverse().map(([x, z]) => this.hall!.stage.spot(x, side === 'south' ? 0.5 : foot(side) + 7.4, z))];
       if (c.some((p) => !p)) continue;
       const turns = c.map((a, i) => { const b = c[(i + 1) % 4]!; return (b[0] - a![0]) * (py - a![1]) - (b[1] - a![1]) * (px - a![0]); });
       if (turns.every((n) => n > 0) || turns.every((n) => n < 0)) return [side, null];
@@ -239,15 +243,16 @@ export class Edit {
   private brim(px: number, py: number): Side | null {
     const h = this.hall!; let best: Side | null = null, least = 12;
     for (const side of SIDES) {
-      const [a, b] = this.ends(side).map(([x, z]) => h.stage.spot(x, side === 'north' ? 1.2 : 0, z)); if (!a || !b) continue;
+      const [a, b] = this.ends(side).map(([x, z]) => h.stage.spot(x, foot(side), z)); if (!a || !b) continue;
       const [ux, uy] = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((px - a[0]) * ux + (py - a[1]) * uy) / (ux * ux + uy * uy))), far = Math.hypot(px - a[0] - ux * t, py - a[1] - uy * t);
       if (far < least) { least = far; best = side; }
     }
     return best;
   }
   private ends(side: Side, at?: number): [number, number][] {
-    const e = 0.45; // The middle of the wall, which stands outside of the floor.
-    return side === 'west' ? [[at ?? -e, 0], [at ?? -e, D]] : side === 'east' ? [[at ?? W + e, 0], [at ?? W + e, D]] : side === 'north' ? [[0, at ?? -e], [W, at ?? -e]] : [[0, at ?? D + e], [W, at ?? D + e]];
+    // Where it goes straight, or nearly so.
+    const R = RINGS[2], [w, d] = [at ?? (side === 'west' ? MID - R.x : MID + R.x), at ?? (side === 'north' ? MIDZ - R.z : D - 0.6)];
+    return side === 'west' || side === 'east' ? [[w, MIDZ - 12], [w, MIDZ + END]] : [[MID - 18, d], [MID + 18, d]];
   }
   /** Walks about in it, or goes on moving things. */
   private turn(): void {
@@ -268,7 +273,7 @@ export class Edit {
     all.forEach((a, i) => { for (const b of all.slice(i + 1)) if (meets(a, b)) { bad.add(a.id).add(b.id); said.push(`${a.name}和${b.name}叠在一起`); } });
     for (const a of all) {
       if (STAIRS.some((s) => meets(a, { x: s.x + s.w / 2, z: s.z + s.d / 2, w: s.w, d: s.d + 1 }))) { bad.add(a.id); said.push(`${a.name}挡住台阶`); }
-      else if (a.z - a.d / 2 < TERRACE - LEAN && a.z + a.d / 2 > TERRACE + LEAN) { bad.add(a.id); said.push(`${a.name}一半在高台上，一半悬空`); }
+      else if (!even(a, LEAN)) { bad.add(a.id); said.push(indoors(a.x, a.z) ? `${a.name}一半悬空，没站在同一层` : `${a.name}在墙外`); }
     }
     for (const p of cut()) { bad.add(p.id); said.push(`${p.of === 'exit' ? '大门' : this.named(p.of)}走不到`); }
     this.warn.hidden = !said.length;
@@ -293,9 +298,9 @@ export class Edit {
   // ---- handing it over ----
   /** What has changed, in words, and then the layout itself. */
   text(): string {
-    const l = copy(this.layout), now = this.things(), size = [W, D, MID, TERRACE], out: string[] = [];
+    const l = copy(this.layout), now = this.things(), size = [W, D, MID, MIDZ], out: string[] = [];
     arrange(OWN as Layout);
-    const old = this.things(), [ow, od, om, ot] = [W, D, MID, TERRACE], shift = [size[2] - om, size[3] - ot];
+    const old = this.things(), [ow, od, om, ot] = [W, D, MID, MIDZ], shift = [size[2] - om, size[3] - ot];
     arrange(this.layout);
     if (size[0] !== ow || size[1] !== od) out.push(`场地：${ow} × ${od} → ${size[0]} × ${size[1]}`);
     if (shift[0] || shift[1]) out.push(`（左边或上边动过，下面的旧位置已按新场地换算）`);
@@ -344,7 +349,7 @@ export class Edit {
   private haul(px: number, py: number, loose: boolean): void {
     const p = this.pull!, h = this.hall!, all = this.things();
     let x = 0, z = 0;
-    for (const y of [lift(p.x, p.z), 1.2, 0]) { const [a, b] = h.floor(px, py, y); x = a + p.dx; z = b + p.dz; if (Math.abs(lift(x, z) - y) < 0.7) break; }
+    for (const y of [lift(p.x, p.z), LEVELS[2], LEVELS[1], 0]) { const [a, b] = h.floor(px, py, y); x = a + p.dx; z = b + p.dz; if (Math.abs(lift(x, z) - y) < 0.7) break; }
     this.lines = [];
     if (!loose) {
       const others = all.filter((t) => t.id !== p.id), snap = (v: number, to: number[]) => { const n = to.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a), Infinity); return Math.abs(n - v) < 0.4 ? n : null; };
@@ -374,11 +379,12 @@ export class Edit {
   private keep(): void { const c = this.cam; c.x = Math.max(0, Math.min(W, c.x)); c.z = Math.max(0, Math.min(D, c.z)); }
   /** The picture that has all of the house: over which spot of its length, and from how far. */
   private view(): { z: number; d: number } {
-    const k = Math.tan(Math.PI / 12), [s, c] = [Math.sin(0.8), Math.cos(0.8)], wide = k * (innerWidth / innerHeight), top = 1 - 130 / innerHeight, low = -1 + 150 / innerHeight;
+    const k = Math.tan(Math.PI / 12), [s, c] = [Math.sin(TILT), Math.cos(TILT)], wide = k * (innerWidth / innerHeight), top = 1 - 130 / innerHeight, low = -1 + 150 / innerHeight;
     for (let d = 30; ; d += 2) for (let z = D * 0.3; z < D; z += 1) {
       const at = (x: number, y: number, v: number) => { const [dy, dz] = [y - 0.6 - s * d, v - z - c * d], far = -dy * s - dz * c; return [x / (far * wide), (dy * c - dz * s) / (far * k)]; };
-      const [a, b] = [at(W / 2 + 1, 6.5, 0), at(W / 2 + 1, 0, D + 2)];
-      if ((a[0] < 0.97 && b[0] < 0.97 && a[1] < top && b[1] > low) || d > 700) return { z, d };
+      // The wheel at the far end, the walls at both sides and the door.
+      const all = [at(8, LEVELS[2] + 11, MIDZ - RINGS[2].z + 7), at(RINGS[2].x, LEVELS[2] + 7.4, MIDZ), at(RINGS[2].x - 2, 0, MIDZ + END + 4), at(6, 0, D + 2)];
+      if (all.every(([x, y]) => x < 0.97 && y < top && y > low) || d > 700) return { z, d };
     }
   }
   private whole(): number { return (this.most = this.view().d); }
@@ -393,7 +399,7 @@ export class Edit {
       if (this.fingers.size === 2) { this.let(false); this.side = null; const [a, b] = [...this.fingers.values()]; this.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }
       this.menu.hidden = true;
       const [rim, t] = e.button ? [null, null] : this.under(e.clientX, e.clientY);
-      if (rim) { const to = { west: 0, north: 0, east: W, south: D }[rim], [x, z] = this.hall.floor(e.clientX, e.clientY, 0); this.at = null; this.side = { side: rim, to, off: to - (rim === 'west' || rim === 'east' ? x : z) }; return this.show(); }
+      if (rim) { const to = { west: 0, north: 0, east: W, south: D }[rim], [x, z] = this.hall.floor(e.clientX, e.clientY, foot(rim)); this.at = null; this.side = { side: rim, to, off: to - (rim === 'west' || rim === 'east' ? x : z) }; return this.show(); }
       this.at = t?.id ?? null; this.show();
       if (!t) return el.classList.add('pull');
       const y = lift(t.x, t.z), [gx, gz] = this.hall.floor(e.clientX, e.clientY, y);
@@ -409,7 +415,7 @@ export class Edit {
         el.classList.toggle('over', !!this.over); el.classList.toggle('ew', this.rim === 'west' || this.rim === 'east'); el.classList.toggle('ns', this.rim === 'north' || this.rim === 'south');
         return;
       }
-      if (this.side) { const { side } = this.side, [x, z] = h.floor(e.clientX, e.clientY, 0); this.side.to = this.reach(side, this.side.off + (side === 'west' || side === 'east' ? x : z)); return; }
+      if (this.side) { const { side } = this.side, [x, z] = h.floor(e.clientX, e.clientY, foot(side)); this.side.to = this.reach(side, this.side.off + (side === 'west' || side === 'east' ? x : z)); return; }
       const was = [...this.fingers.values()], mid = (l: [number, number][]) => [l.reduce((n, p) => n + p[0], 0) / l.length, l.reduce((n, p) => n + p[1], 0) / l.length];
       const p = this.pull;
       if (p) {
@@ -472,7 +478,7 @@ export class Edit {
   // ---- the picture ----
   draw(hall: Hall, dt: number): void {
     if (this.hall !== hall) { this.hall = hall; hall.stage.reach(1, 900); this.judge(); this.show(); }
-    if (this.cam.d <= 0) { const v = this.view(); this.most = v.d; const most = D * 1.4, near = !!this.cam.d && v.d > most; Object.assign(this.cam, { x: W / 2, z: near ? D * 0.6 : v.z, d: near ? most : v.d }); } // Closer than all of it, it looks at the middle.
+    if (this.cam.d <= 0) { const v = this.view(); this.most = v.d; const most = innerWidth < innerHeight ? D * 1.4 : W * 1.5, near = !!this.cam.d && v.d > most; Object.assign(this.cam, { x: W / 2, z: near ? D * 0.6 : v.z, d: near ? most : v.d }); } // Closer than all of it, it looks at the middle.
     this.glide(dt);
     hall.free = { ...this.cam };
     hall.draw(Math.min(0.1, dt));
@@ -491,10 +497,10 @@ export class Edit {
       g.setLineDash([8, 6]); g.lineWidth = 2; g.strokeStyle = '#7ff0ff'; g.stroke(); g.setLineDash([]);
     }
     const rim = this.side?.side ?? this.rim;
-    if (rim && path(this.ends(rim).map(([x, z]) => [x, rim === 'north' ? 1.3 : 0.1, z]))) { g.lineWidth = 9; g.strokeStyle = '#1d0f22'; g.stroke(); g.lineWidth = 5; g.strokeStyle = '#7ff0ff'; g.stroke(); }
+    if (rim && path(this.ends(rim).map(([x, z]) => [x, foot(rim) + 0.1, z]))) { g.lineWidth = 9; g.strokeStyle = '#1d0f22'; g.stroke(); g.lineWidth = 5; g.strokeStyle = '#7ff0ff'; g.stroke(); }
     if (this.side) {
-      const { side, to } = this.side, long = side === 'west' || side === 'east' ? [side === 'west' ? W - to : to, D] : [W, side === 'north' ? D - to : to];
-      if (path(this.ends(side, to).map(([x, z]) => [x, 0.1, z]))) { g.setLineDash([12, 8]); g.lineWidth = 5; g.strokeStyle = '#ffd23f'; g.stroke(); g.setLineDash([]); }
+      const { side, to } = this.side, long = side === 'west' || side === 'east' ? [W + 2 * (side === 'west' ? -to : to - W), D] : [W, side === 'north' ? D - to : to];
+      if (path(this.ends(side, { west: MID - RINGS[2].x + to, east: MID + RINGS[2].x + to - W, north: MIDZ - RINGS[2].z + to, south: to - 0.6 }[side]).map(([x, z]) => [x, foot(side) + 0.1, z]))) { g.setLineDash([12, 8]); g.lineWidth = 5; g.strokeStyle = '#ffd23f'; g.stroke(); g.setLineDash([]); }
       const text = `${round(long[0])} × ${round(long[1])}`; g.font = '700 24px system-ui, sans-serif'; const wide = g.measureText(text).width + 28; g.fillStyle = '#1d0f22'; g.fillRect(w / 2 - wide / 2, h / 2 - 22, wide, 44); g.fillStyle = '#ffd23f'; g.fillText(text, w / 2 - wide / 2 + 14, h / 2 + 9);
     }
     for (const t of all) {
