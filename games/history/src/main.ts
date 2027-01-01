@@ -21,6 +21,7 @@ import { Sim, idle, type Input, type Said } from './sim';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 type Screen = 'title' | 'play' | 'shop' | 'paused' | 'done';
@@ -112,12 +113,12 @@ document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preve
   let down: { id: number; x: number; y: number; t: number } | null = null;
   document.body.addEventListener('touchstart', (e) => {
     const t = e.changedTouches[0], on = e.target as Element;
-    const beside = (on.id === 'stage' || on.id === 'pad') && [...document.querySelectorAll<HTMLElement>('#pad>div')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || Math.hypot(t.clientX - r.left - r.width / 2, t.clientY - r.top - r.height / 2) > r.width * 0.63; });
+    const beside = (on.id === 'stage' || on.id === 'pad') && [...document.querySelectorAll<HTMLElement>('#pad>div')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || hyp(t.clientX - r.left - r.width / 2, t.clientY - r.top - r.height / 2) > r.width * 0.63; });
     down = beside ? { id: t.identifier, x: t.clientX, y: t.clientY, t: e.timeStamp } : null;
   }, { passive: true, capture: true });
   document.body.addEventListener('touchend', (e) => {
     const t = [...e.changedTouches].find((q) => q.identifier === down?.id);
-    if (t && down && e.timeStamp - down.t < 300 && Math.hypot(t.clientX - down.x, t.clientY - down.y) < 14) tapped = { x: t.clientX, y: t.clientY };
+    if (t && down && e.timeStamp - down.t < 300 && hyp(t.clientX - down.x, t.clientY - down.y) < 14) tapped = { x: t.clientX, y: t.clientY };
     if (t) down = null;
   }, { passive: true });
 }
@@ -145,9 +146,9 @@ function read(): Input {
   i.x = keys.axis('left', 'right') || +pad.down('right') - +pad.down('left') || pad.left.x;
   i.y = keys.axis('up', 'down') || +pad.down('down') - +pad.down('up') || pad.left.y;
   const p = thumbs.pulled;
-  if (p) { const d = Math.hypot(p.dx, p.dy); if (d > 7) { const k = Math.min(1, d / 30) / d; i.x = p.dx * k; i.y = p.dy * k; } }
+  if (p) { const d = hyp(p.dx, p.dy); if (d > 7) { const k = Math.min(1, d / 30) / d; i.x = p.dx * k; i.y = p.dy * k; } }
   // What is pointed at: a finger that tapped, the right stick, or the mouse.
-  const { right } = pad, far = Math.hypot(right.x, right.y);
+  const { right } = pad, far = hyp(right.x, right.y);
   if (tapped && sim.plan) { i.at = stage.world(tapped.x, tapped.y); i.place = true; } else if (pad.active) { if (far > 0.25) i.at = { x: sim.me.x + right.x * ARM, y: sim.me.y + right.y * ARM }; } else if (point && !touch) i.at = stage.world(point.x, point.y);
   tapped = null;
   const act = down('hit') || mouse || clicked;
@@ -280,7 +281,7 @@ function tell(): void {
     if (e.by !== sim.who && ['none', 'full', 'top', 'poor', 'starve', 'hurt', 'eat', 'miss'].includes(e.e)) continue;
     switch (e.e) {
     case 'down': sound.play('hurt'); if (e.by !== sim.who) news(T.say.friendDown(stage.names.get(e.by) ?? '')); break;
-    case 'built': sound.play('built', Math.max(0.15, 1 - Math.hypot(e.x - sim.me.x, e.y - sim.me.y) / 600)); if (e.what! in GEAR) news(T.things[e.what as GearKind][0]); break;
+    case 'built': sound.play('built', Math.max(0.15, 1 - hyp(e.x - sim.me.x, e.y - sim.me.y) / 600)); if (e.what! in GEAR) news(T.things[e.what as GearKind][0]); break;
     case 'swing': break;
     case 'none': sound.play('no'); news(e.n ? T.say.noWood : T.say.noFood); break;
     case 'full': news(T.say.full); break;
@@ -294,9 +295,9 @@ function tell(): void {
     case 'fix': drops.fall(stage.onPage(sim.me.x, sim.me.y - 60)); sound.play('fix'); news(T.say.fix(e.n!), 3); break;
     case 'call': sound.play('call'); news(T.say.call, 4.5); break;
     case 'boss': sound.play('boss'); news(T.say.boss, 4); break;
-    case 'dead': drops.fall(stage.onPage(e.x, e.y - 20)); sound.play('dead', Math.max(0.15, 1 - Math.hypot(e.x - sim.me.x, e.y - sim.me.y) / 600)); break;
+    case 'dead': drops.fall(stage.onPage(e.x, e.y - 20)); sound.play('dead', Math.max(0.15, 1 - hyp(e.x - sim.me.x, e.y - sim.me.y) / 600)); break;
     case 'won': case 'lost': sound.play(e.e); endIn = 1.3; break;
-    default: sound.play(e.e, 'x' in e ? Math.max(0.15, 1 - Math.hypot(e.x - sim.me.x, e.y - sim.me.y) / 600) : 1);
+    default: sound.play(e.e, 'x' in e ? Math.max(0.15, 1 - hyp(e.x - sim.me.x, e.y - sim.me.y) / 600) : 1);
     }
   }
 }

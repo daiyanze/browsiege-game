@@ -5,6 +5,7 @@ import { Rng, newBall, stepBall, toss, type Ball, type BallRules, type Solid } f
 import { bot, freshMind, type Mind } from './bots';
 import { ARC, BALL_R, BANK, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, FAKE, FALL, FINISH, FIXED, FLICK, GATHER, GRAVITY, HANDLE, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, LURE, MATCH, MOVE, OVERTIME, QUICK, REACH, TALL, READY, RIM, SHOT, SLAMS, SPRINT, STEAL, SWAT, TIMING, TIP, dunkFrom, easeOf, leapOf, reachOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
 import { MOST, ODDS, canOf, raised, usual, type SkillId } from './skills';
+import { hyp } from '../../../shared/content/hyp';
 
 /** x to the right and y towards the camera of the first view, each from -1 to 1; the four buttons are held or not. */
 export interface Input { x: number; y: number; shoot: boolean; pass: boolean; move: boolean; guard: boolean; /** Flat out, as long as the breath lasts. */ run: boolean }
@@ -121,7 +122,7 @@ const basket = (n: string, y: number, back: number): Solid[] => [
 ];
 export const SOLIDS: Record<Ground, Solid[]> = { half: basket('', RIM.y, BOARD.y), full: [...basket('', RIM.y, BOARD.y), ...basket('2', COURTS.full.deep - RIM.y, COURTS.full.deep - BOARD.y)] };
 /** From the rim at RIM, for a place that is `local`. */
-export const toRim = (p: P2): number => Math.hypot(p.x - RIM.x, p.y - RIM.y);
+export const toRim = (p: P2): number => hyp(p.x - RIM.x, p.y - RIM.y);
 /** Whether a `local` place is worth three points. */
 export const beyond = (p: P2): boolean => Math.abs(p.x) > ARC.side || (toRim(p) > ARC.r && p.y > RIM.y);
 /** Whether a skill works right now: it comes by chance. */
@@ -135,7 +136,7 @@ export const statsOf = (p: Player): Stats => {
 };
 /** What somebody can do, by position and by skills. */
 export const canDo = (p: Player): (typeof CAN)[Role] => canOf(p.role, p.skills);
-export const apart = (a: P2, b: P2): number => Math.hypot(a.x - b.x, a.y - b.y);
+export const apart = (a: P2, b: P2): number => hyp(a.x - b.x, a.y - b.y);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const free = (): Act => ({ do: 'free', t: 0, pre: 0, long: 0, go: 0, best: 0, up: 0, next: 0, rate: 1, kind: 'jump', how: 'dash', style: 0, x: 0, y: 0, tx: 0, ty: 0, ty2: 0, x2: 0, done: false, set: false });
 const flight = (kind: Flight['kind'], by: number): Flight => ({ kind, by, to: -1, t: 0, of: 0, pts: 0, good: false, touched: kind === 'loose', x: 0, y: 0, z: 0, tried: [], helper: -1, how: 'jump', bank: null, swat: false, safe: 0 });
@@ -352,7 +353,7 @@ export class Sim {
   }
   /** What the shoot button would do for somebody with the ball. */
   shotFor(p: Player, i: Input): ShotKind {
-    const rim = this.rim(p.team), d = this.far(p, p.team), can = canDo(p), push = Math.hypot(i.x, i.y);
+    const rim = this.rim(p.team), d = this.far(p, p.team), can = canDo(p), push = hyp(i.x, i.y);
     const inward = push > 0.3 ? (i.x * (rim.x - p.x) + i.y * (rim.y - p.y)) / (push * (d || 1)) : 0;
     // The big ones right under the rim put it down, unless they lean away from it for a hook.
     if (can.dunk && d < (p.pose === 'post' ? 2 : 1.5) && inward > -0.35) return this.slams(p) ? 'dunk' : 'layup';
@@ -386,7 +387,7 @@ export class Sim {
     };
     const one = p.on.find((k) => told[k]);
     if (one) this.tell(p, one);
-    const d = Math.hypot(from.x - rim.x, from.y - rim.y), back = Math.atan2(rim.y - from.y, rim.x - from.x);
+    const d = hyp(from.x - rim.x, from.y - rim.y), back = Math.atan2(rim.y - from.y, rim.x - from.x);
     // A miss is aimed at the iron, and what comes of it is up to the ball, as long as it does not fall in after all.
     for (let round = 0; round < 8; round++) {
       if (isDunk(kind)) {
@@ -408,7 +409,7 @@ export class Sim {
       if (good || !this.falls(s.ball)) return;
     }
   }
-  private through(b: Ball, over: number, team: number): boolean { const r = this.rim(team); return over > r.z && b.z <= r.z && Math.hypot(b.x - r.x, b.y - r.y) < RIM.r - 0.04 && b.vz < 0; }
+  private through(b: Ball, over: number, team: number): boolean { const r = this.rim(team); return over > r.z && b.z <= r.z && hyp(b.x - r.x, b.y - r.y) < RIM.r - 0.04 && b.vz < 0; }
   /** Whether a ball on its way will go through a rim. */
   private falls(b: Ball): boolean {
     const c = { ...b }, solids = SOLIDS[this.s.ground];
@@ -423,7 +424,7 @@ export class Sim {
 
   // ---- passing -------------------------------------------------------------------------------------
   aimPass(p: Player, i: Input): Player {
-    const push = Math.hypot(i.x, i.y);
+    const push = hyp(i.x, i.y);
     let best = this.mates(p)[0], most = -Infinity;
     for (const q of this.mates(p)) {
       const d = apart(p, q) || 1;
@@ -507,7 +508,7 @@ export class Sim {
     if (!attack || (s.ball.held < 0 && s.fly.kind !== 'pass')) p.ready = 0;
     else if (hit.shoot && (!mine || a.do === 'throw' || a.do === 'land')) { if (!mine && !p.ready) this.events.push({ e: 'ready', id: p.id }); p.ready = READY.wait; }
     else if (p.ready > 0 && !i.shoot) p.ready--;
-    const push = Math.min(1, Math.hypot(i.x, i.y)), dir = push > 0.15 ? Math.atan2(i.y, i.x) : null, at = (t: P2) => (apart(p, t) < 0.75 ? p.face : Math.atan2(t.y - p.y, t.x - p.x));
+    const push = Math.min(1, hyp(i.x, i.y)), dir = push > 0.15 ? Math.atan2(i.y, i.x) : null, at = (t: P2) => (apart(p, t) < 0.75 ? p.face : Math.atan2(t.y - p.y, t.x - p.x));
     for (const k of ['slow', 'wait', 'call', 'numb', 'row', 'fast', 'gift', 'step', 'fresh'] as const) if (p[k] > 0) p[k]--;
     p.wind = Math.min(SPRINT.most, p.wind + SPRINT.back);
     if (p.wind >= SPRINT.again) p.spent = false;
@@ -654,7 +655,7 @@ export class Sim {
     const mine = s.ball.held === p.id;
     if (mine && hit.pass && a.t > 5 && a.t < a.go - 1) { a.done = true; this.send(p, this.aimPass(p, i)); }
     // To the other paw: another way is pushed than the one it took off with, or the button for moves is pressed. Asked for while the feet are still down, it comes in the air.
-    const push = Math.hypot(i.x, i.y), to = Math.atan2(i.y, i.x), ahead = Math.atan2(rim.y - a.y, rim.x - a.x), bend = (x: number) => Math.abs(Math.atan2(Math.sin(to - x), Math.cos(to - x)));
+    const push = hyp(i.x, i.y), to = Math.atan2(i.y, i.x), ahead = Math.atan2(rim.y - a.y, rim.x - a.x), bend = (x: number) => Math.abs(Math.atan2(Math.sin(to - x), Math.cos(to - x)));
     // Out of a dunk the shoot button pressed once more does it too.
     if (mine && (hit.move || (a.kind === 'dunk' && hit.shoot && a.t > 1) || (push > 0.4 && bend(a.ty2) > (a.t < a.pre ? 0.7 : 0.5) && Math.abs(Math.sin(to - ahead)) > (a.t < a.pre ? 0.6 : 0.4)))) a.next = 1;
     if (mine && a.next && (a.kind === 'layup' || a.kind === 'dunk') && a.t > a.pre + 1 && a.t < (a.kind === 'dunk' ? a.go - 4 : a.best)) {
@@ -734,13 +735,13 @@ export class Sim {
         style = this.rng.pick(can);
       }
       const pre = dunk ? GATHER.dunk : GATHER.layup;
-      p.act = { ...free(), do: 'rush', kind, x: p.x, y: p.y, ...this.spotAt(p, dunk ? 0.42 : 0.62), pre, go, best: dunk ? 0 : go, long: go + (dunk ? 24 : 6), style, ty2: Math.hypot(i.x, i.y) > 0.3 ? Math.atan2(i.y, i.x) : Math.atan2(this.rim(p.team).y - p.y, this.rim(p.team).x - p.x) };
+      p.act = { ...free(), do: 'rush', kind, x: p.x, y: p.y, ...this.spotAt(p, dunk ? 0.42 : 0.62), pre, go, best: dunk ? 0 : go, long: go + (dunk ? 24 : 6), style, ty2: hyp(i.x, i.y) > 0.3 ? Math.atan2(i.y, i.x) : Math.atan2(this.rim(p.team).y - p.y, this.rim(p.team).x - p.x) };
       this.events.push({ e: 'leap', id: p.id });
     } else { p.act = { ...free(), do: 'aim', kind: kind === 'side' ? 'jump' : kind }; this.leans(p, i); }
   }
   /** Pushed to a side of the way to the rim, before the feet leave the ground or as they do, a jump shot goes up to that side. */
   private leans(p: Player, i: Input): void {
-    const push = Math.hypot(i.x, i.y), off = Math.sin(Math.atan2(i.y, i.x) - this.ahead(p));
+    const push = hyp(i.x, i.y), off = Math.sin(Math.atan2(i.y, i.x) - this.ahead(p));
     if ((p.act.kind !== 'jump' && p.act.kind !== 'side') || push <= 0.5 || Math.abs(off) < 0.75 || this.far(p, p.team) <= 1.8) return;
     p.act.kind = 'side';
     p.act.tx = Math.sign(off);
@@ -879,7 +880,7 @@ export class Sim {
     f.t++;
     if (s.phase === 'tip' && s.wait > 0) return;
     if (f.kind === 'pass') {
-      const q = s.players[f.to], k = Math.min(1, f.t / f.of), lob = f.how === 'alley', to = lob ? 2.35 : 1.25, far = Math.hypot(q.x - f.x, q.y - f.y);
+      const q = s.players[f.to], k = Math.min(1, f.t / f.of), lob = f.how === 'alley', to = lob ? 2.35 : 1.25, far = hyp(q.x - f.x, q.y - f.y);
       b.x = f.x + (q.x - f.x) * k;
       b.y = f.y + (q.y - f.y) * k;
       b.z = f.z + (q.z + to - f.z) * k + Math.sin(k * Math.PI) * (far * 0.045 + (lob ? 0.9 : 0));
@@ -932,7 +933,7 @@ export class Sim {
       const at = h ? this.hand(h) : b, rim = this.rim(up.team), kind = (up.act.do === 'shot' || up.act.do === 'rush' ? up.act.kind : f.how) as ShotKind, dUp = this.far(up, up.team);
       for (const q of this.foes(up)) {
         const st = statsOf(q), wide = (has(q, 'blocker') ? 0.28 : 0) + (has(q, 'chase') ? 0.2 : 0);
-        if (q.act.do !== 'leap' || q.act.done || q.act.t < 3 || q.act.t > 22 + st.block * 0.75 || Math.hypot(at.x - q.x, at.y - q.y) > 0.85 + st.block * 0.045 + wide || at.z > q.z + reachOf(q.hero) + 0.5) continue;
+        if (q.act.do !== 'leap' || q.act.done || q.act.t < 3 || q.act.t > 22 + st.block * 0.75 || hyp(at.x - q.x, at.y - q.y) > 0.85 + st.block * 0.045 + wide || at.z > q.z + reachOf(q.hero) + 0.5) continue;
         if (kind === 'hook' && has(up, 'top') && dUp < 3.2) continue;
         q.act.done = true;
         q.act.x2 = q.act.t;
@@ -970,7 +971,7 @@ export class Sim {
       for (const q of s.players) {
         if (q.team === s.players[f.by].team || f.tried.includes(q.id) || f.t < 4 || q.act.do === 'fall') continue;
         const st = statsOf(q);
-        if (Math.hypot(b.x - q.x, b.y - q.y) > 0.46 + st.steal * 0.025 || b.z > q.z + 2.2) continue;
+        if (hyp(b.x - q.x, b.y - q.y) > 0.46 + st.steal * 0.025 || b.z > q.z + 2.2) continue;
         f.tried.push(q.id);
         if (this.rng.next() > 0.3 - f.safe + (st.steal - statsOf(s.players[f.by]).pass) * 0.035 + (q.pose === 'hands' ? 0.15 : 0)) continue;
         q.stl++;
@@ -990,7 +991,7 @@ export class Sim {
       if (q.numb > 0 || q.act.do === 'fall' || q.act.do === 'steal' || q.act.do === 'rush') continue;
       const st = statsOf(q), jump = q.act.do === 'leap' && q.act.t >= 3 && !q.act.done, low = q.act.do === 'dive';
       if (low && (q.act.t > DIVE.go + 12 || b.z > 1)) continue;
-      const d = low ? Math.hypot(b.x - q.x - Math.cos(q.act.tx) * 0.5, b.y - q.y - Math.sin(q.act.tx) * 0.5) : Math.hypot(b.x - q.x, b.y - q.y), more = has(q, 'magnet') ? 0.24 : 0;
+      const d = low ? hyp(b.x - q.x - Math.cos(q.act.tx) * 0.5, b.y - q.y - Math.sin(q.act.tx) * 0.5) : hyp(b.x - q.x, b.y - q.y), more = has(q, 'magnet') ? 0.24 : 0;
       if (d > (low ? DIVE.reach : 0.58 + more * 0.6 + (jump ? 0.2 + st.board * 0.045 + more * 0.4 : 0)) || b.z > q.z + (jump ? reachOf(q.hero) + 0.15 + (has(q, 'pin') ? 0.14 : 0) : 1.7) || b.z < q.z - 0.2) continue;
       const v = st.board * 0.1 + this.rng.next() * 0.8 - d + (jump || low ? 0.5 : 0) + more;
       if (v > most) { most = v; best = q; }

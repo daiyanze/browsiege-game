@@ -17,6 +17,7 @@ import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const NOTES = {
@@ -86,7 +87,7 @@ function setTouch(on: boolean): void {
 addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 /** In eight directions, which is what fighting moves need: a thumb is never quite straight. */
 function eight(pull: { dx: number; dy: number } | null): { x: number; y: number } {
-  if (!pull || Math.hypot(pull.dx, pull.dy) < 13) return { x: 0, y: 0 };
+  if (!pull || hyp(pull.dx, pull.dy) < 13) return { x: 0, y: 0 };
   const a = Math.round(Math.atan2(pull.dy, pull.dx) / (Math.PI / 4)) * (Math.PI / 4);
   return { x: Math.sign(Math.round(Math.cos(a) * 2)), y: Math.sign(Math.round(Math.sin(a) * 2)) };
 }

@@ -4,6 +4,7 @@ import { both, sit, type LiveGame } from '../../../shared/online';
 import { num, one, whole } from '../../../shared/online/check';
 import { CAST, HEROES, HZ, PLUGIN_IDS, type HeroId, type Role } from './data';
 import { Sim, idle, type Input } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Opts { level: number; versus: boolean }
 export const SIDE = 5;
@@ -46,7 +47,7 @@ export const online: LiveGame<Sim, Input, HeroId, Opts> = {
   check(r) {
     const mx = num(r?.mx, -1, 1), my = num(r?.my, -1, 1), ax = num(r?.ax, -1, 1), ay = num(r?.ay, -1, 1), cast = whole(r?.cast, -1, 2);
     if (mx === null || my === null || ax === null || ay === null || cast === null) return null;
-    const d = Math.max(1, Math.hypot(mx, my));
+    const d = Math.max(1, hyp(mx, my));
     return { mx: mx / d, my: my / d, ax, ay, hit: r.hit === true, cast, home: r.home === true, order: ORDER.has(r.order) ? r.order : '' };
   },
   hold: (i) => ({ ...i, cast: -1, home: false, order: '' }),

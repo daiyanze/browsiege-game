@@ -3,6 +3,7 @@ import { Rng } from '../../../shared/engine';
 import type { Dino } from './art';
 import { BAG, ARM, BACK, BOSS_EVERY, BUILDS, CALL, CALL_BOSS, CATAPULT, CELL, DAY, DINOS, FAN, FIRE, FIRST, FULL, GEAR, H, HERDS, HZ, LEASH, LEVELS, MAKES, MAST_HP, ME, MEAL, MENDER, NIGHT, PEACE, POWER, RAIDERS, SPIKES, TOP, TOUGH, TURRET, W, WARN, pack, upgrade, type BuildKind, type Cost, type GearKind, type Mode } from './data';
 import { CAMP, SAND, shore, spot } from './land';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Input { x: number; y: number; hit: boolean; shoot: boolean; eat: boolean; place: boolean; up: boolean;
   /** Takes the building down that an upgrade would go to. */
@@ -59,7 +60,7 @@ export const MORE = 0.3;
 /** What of the rules is needed to go on from here. */
 const KEPT = ['crew', 'bag', 'gear', 'nodes', 'builds', 'beasts', 'shots', 'parts', 'tick', 'day', 'dark', 'left', 'call', 'phase', 'kills', 'ids', 'due', 'bossIn', 'restock'] as const;
 
-const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const near = (a: { x: number; y: number }, b: { x: number; y: number }) => hyp(a.x - b.x, a.y - b.y);
 const LEFT: Record<NodeKind, number> = { tree: 5, rock: 6, bush: 2 };
 const GIVES: Record<NodeKind, ['wood' | 'stone' | 'food', number]> = { tree: ['wood', 2], rock: ['stone', 2], bush: ['food', 2] };
 const AGAIN: Record<NodeKind, number> = { tree: 110, rock: 120, bush: 60 };
@@ -202,7 +203,7 @@ export class Sim {
   /** A door may take the place of a wall. Nothing solid goes where the player stands. */
   fits(p: { x: number; y: number }, kind = this.plan): boolean {
     const half = CELL / 2 + ME.r - 1;
-    if (kind && !OPEN(kind) && this.up.some((m) => Math.hypot(Math.max(0, Math.abs(m.x - p.x) - CELL / 2), Math.max(0, Math.abs(m.y - p.y) - CELL / 2)) < half - CELL / 2)) return false;
+    if (kind && !OPEN(kind) && this.up.some((m) => hyp(Math.max(0, Math.abs(m.x - p.x) - CELL / 2), Math.max(0, Math.abs(m.y - p.y) - CELL / 2)) < half - CELL / 2)) return false;
     return shore(p.x, p.y) < 0.95 && !this.builds.some((b) => Math.abs(b.x - p.x) < CELL - 1 && Math.abs(b.y - p.y) < CELL - 1 && !(kind === 'door' && b.kind === 'wall' && near(b, p) < 1)) && !this.nodes.some((n) => n.left > 0 && near(n, p) < n.r + 16) && !this.beasts.some((b) => near(b, p) < DINOS[b.kind].r + 14);
   }
   private place(p = this.ahead()): void {
@@ -361,7 +362,7 @@ export class Sim {
   private player(i: Input, dt: number): void {
     const m = this.me;
     m.wait -= dt; m.swing -= dt; m.hurt -= dt; m.eatWait -= dt;
-    const d = Math.hypot(i.x, i.y);
+    const d = hyp(i.x, i.y);
     m.moving = d > 0.1;
     if (m.moving) {
       const k = Math.min(1, d) / d;
@@ -550,7 +551,7 @@ export class Sim {
     let stop: Build | null = null;
     if (shore(x, y) < 0.985) { o.x = x; o.y = y; } else if (shore(x, o.y) < 0.985) o.x = x; else if (shore(o.x, y) < 0.985) o.y = y;
     if (!flies) for (const n of this.nodes) {
-      if (n.left <= 0 || n.kind === 'bush' || Math.abs(n.x - o.x) > 60) continue;
+      if (n.left <= 0 || n.kind === 'bush' || Math.abs(n.x - o.x) > 60 || Math.abs(n.y - o.y) > 60) continue;
       const d = near(n, o), least = n.r + Math.min(r, 16);
       // A little to the side as well, so that nobody stands before a tree for ever.
       if (d < least && d > 0) { const k = (least - d) / d, ox = o.x - n.x, oy = o.y - n.y; o.x += ox * k - oy * 0.06; o.y += oy * k + ox * 0.06; }
@@ -560,12 +561,12 @@ export class Sim {
         if (w.kind === 'spikes' || (!beast && OPEN(w.kind))) continue;
         const half = CELL / 2 + (w.kind === 'mast' ? 8 : 0), q = Math.min(r, 20);
         const px = Math.max(w.x - half, Math.min(w.x + half, o.x)), py = Math.max(w.y - half, Math.min(w.y + half, o.y));
-        const ox = o.x - px, oy = o.y - py, d = Math.hypot(ox, oy);
+        const ox = o.x - px, oy = o.y - py, d = hyp(ox, oy);
         if (d >= q) continue;
         stop = w;
         if (d > 0) { o.x += (ox / d) * (q - d); o.y += (oy / d) * (q - d); } else if (beast) o.y = w.y + half + q;
       }
-      if (beast) for (const b of this.beasts) if (b !== o && b.hp > 0 && Math.abs(b.x - o.x) < 60) { const d = near(b, o), least = (DINOS[b.kind].r + r) * 0.75; if (d < least && d > 0) { o.x += ((o.x - b.x) / d) * (least - d) * 0.3; o.y += ((o.y - b.y) / d) * (least - d) * 0.3; } }
+      if (beast) for (const b of this.beasts) if (b !== o && b.hp > 0 && Math.abs(b.x - o.x) < 60 && Math.abs(b.y - o.y) < 60) { const d = near(b, o), least = (DINOS[b.kind].r + r) * 0.75; if (d < least && d > 0) { o.x += ((o.x - b.x) / d) * (least - d) * 0.3; o.y += ((o.y - b.y) / d) * (least - d) * 0.3; } }
     }
     o.x = Math.max(20, Math.min(W - 20, o.x)); o.y = Math.max(20, Math.min(H - 20, o.y));
     return stop;

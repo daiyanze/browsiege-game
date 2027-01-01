@@ -3,6 +3,7 @@
 // has a dark outline, a front below its top and a hard shadow. No picture files. One cell is 30 wide, and everything is drawn in the size
 // it is wanted in, so nothing but the animals is made of dots.
 import { ALL, COL, COLOURS, FILE, LOCK, POP, ROW, kind, special } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 type P = [number, number][];
 type Ctx = CanvasRenderingContext2D;
@@ -65,7 +66,7 @@ function stone(g: Ctx, k: number, z = 1, tall = 3.4): void {
   p.forEach((a, i) => { const b = p[(i + 1) % n], nx = b[1] - a[1], ny = a[0] - b[0]; if (ny < 0) return; face(g, [a, b, [b[0], b[1] + deep], [a[0], a[1] + deep]], [0, Math.min(a[1], b[1])], [0, Math.max(a[1], b[1]) + deep], shade(c, nx < 0 ? 1.7 : 1), shade(c, nx < 0 ? 0.6 : 0)); });
   const OUT = k === 1 ? 0.8 : 0.77, IN = k === 1 ? 0.52 : 0.5, outer = p.map((q) => at(q, OUT)) as P, table = p.map((q) => at(q, IN)) as P;
   p.forEach((a, i) => {
-    const j = (i + 1) % n, b = p[j], nx = b[1] - a[1], ny = a[0] - b[0], lit = (-nx * 0.55 - ny * 0.835) / Math.hypot(nx, ny), rim = 2.2 + lit * 2.2, m = mid(outer[i], outer[j]), e = mid(a, b);
+    const j = (i + 1) % n, b = p[j], nx = b[1] - a[1], ny = a[0] - b[0], lit = (-nx * 0.55 - ny * 0.835) / hyp(nx, ny), rim = 2.2 + lit * 2.2, m = mid(outer[i], outer[j]), e = mid(a, b);
     // The slope along the rim. Inside of it the light is the other way round, as it is in a stone that one can see into.
     face(g, [a, b, outer[j], outer[i]], e, m, shade(c, rim + 0.5), shade(c, rim - 0.5));
     const f = 2.25 + lit * 0.85, far = mid(table[i], table[j]);
@@ -85,7 +86,7 @@ function stone(g: Ctx, k: number, z = 1, tall = 3.4): void {
   out.addColorStop(0, c[3]); out.addColorStop(1, `${c[3]}00`); g.globalAlpha = 0.6; g.fillStyle = out; g.fillRect(-15, -15, 30, 30); g.restore();
   // Edges catch the light where they look at it.
   g.lineCap = 'round';
-  for (const [q, w, o] of [[p, 0.8, 0.95], [outer, 0.35, 0.6], [table, 0.45, 0.8]] as const) q.forEach((a, i) => { const b = q[(i + 1) % n], nx = b[1] - a[1], ny = a[0] - b[0], lit = (-nx * 0.55 - ny * 0.835) / Math.hypot(nx, ny); if (q === p && lit < 0.1) return; g.globalAlpha = o * (lit > 0 ? 0.35 + lit * 0.65 : 0.3); g.strokeStyle = lit > -0.2 ? c[5] : c[0]; g.lineWidth = w; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); });
+  for (const [q, w, o] of [[p, 0.8, 0.95], [outer, 0.35, 0.6], [table, 0.45, 0.8]] as const) q.forEach((a, i) => { const b = q[(i + 1) % n], nx = b[1] - a[1], ny = a[0] - b[0], lit = (-nx * 0.55 - ny * 0.835) / hyp(nx, ny); if (q === p && lit < 0.1) return; g.globalAlpha = o * (lit > 0 ? 0.35 + lit * 0.65 : 0.3); g.strokeStyle = lit > -0.2 ? c[5] : c[0]; g.lineWidth = w; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); });
   g.globalAlpha = 1;
   // What is set into the top: three points of a message, the core of a chip.
   const inlay = (q: P): void => { g.save(); g.translate(0.35, 0.6); poly(g, q, c[0]); g.restore(); const y = q[0][1]; face(g, q, [0, y], [0, q[2][1]], '#ffffff', c[4]); };
@@ -211,7 +212,7 @@ export function room(g: Ctx, w: number, h: number, dot: number, zone: number): v
     }
     g.restore();
   }
-  const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.hypot(w, h) * 0.54);
+  const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, hyp(w, h) * 0.54);
   v.addColorStop(0, '#12041f30'); v.addColorStop(1, '#12041fb8');
   g.fillStyle = v; g.fillRect(0, 0, w, h);
 }

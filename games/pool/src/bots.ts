@@ -4,6 +4,7 @@ import { Rng } from '../../../shared/engine';
 import { LEVELS, type Level } from './data';
 import { Physics, type Ball, type Shot } from './physics';
 import { Match, worth, type Option } from './rules';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Plan { shot: Shot; /** Which colour is meant. */ call: number; push: boolean; /** Where the white one goes first, if it is in hand. */ at: [number, number] | null }
 /** One ball for one pocket. */
@@ -27,8 +28,8 @@ function open(m: Match, ax: number, ay: number, bx: number, by: number, but: num
 const erf = (x: number) => { const t = 1 / (1 + 0.3275911 * x); return 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); };
 
 function chance(m: Match, id: number, hole: number, x: number, y: number, off: number): Chance | null {
-  const { table: t } = m, o = m.get(id)!, [px, py] = mouth(m, hole), far = Math.hypot(px - o.x, py - o.y) || 1e-6, ux = (px - o.x) / far, uy = (py - o.y) / far;
-  const gx = o.x - ux * 2 * t.r, gy = o.y - uy * 2 * t.r, d = Math.hypot(gx - x, gy - y) || 1e-6, cut = Math.acos(Math.max(-1, Math.min(1, ((gx - x) * ux + (gy - y) * uy) / d)));
+  const { table: t } = m, o = m.get(id)!, [px, py] = mouth(m, hole), far = hyp(px - o.x, py - o.y) || 1e-6, ux = (px - o.x) / far, uy = (py - o.y) / far;
+  const gx = o.x - ux * 2 * t.r, gy = o.y - uy * 2 * t.r, d = hyp(gx - x, gy - y) || 1e-6, cut = Math.acos(Math.max(-1, Math.min(1, ((gx - x) * ux + (gy - y) * uy) / d)));
   if (cut > 1.32 || Math.abs(gx) > t.w / 2 - t.r || Math.abs(gy) > t.h / 2 - t.r) return null;
   // A side pocket is hardly open from the side.
   const isSide = !t.holes[hole].x, slant = isSide ? Math.abs(uy) : Math.max(Math.abs(ux), Math.abs(uy)) > 0.985 ? 0.8 : 1;
@@ -153,7 +154,7 @@ export function* think(m: Match, level: number, rng: Rng): Generator<undefined, 
     const on = m.legal(), ideas: { shot: Shot; call: number }[] = [];
     const seen = on.filter((id) => m.sees(cue.x, cue.y, id)).sort((a, b) => dist(m, a) - dist(m, b)).slice(0, s.isBreak ? 15 : 4);
     for (const id of seen) {
-      const o = m.get(id)!, a = Math.atan2(o.y - cue.y, o.x - cue.x), edge = Math.asin(Math.min(1, (2 * t.r) / Math.max(2 * t.r, Math.hypot(o.x - cue.x, o.y - cue.y))));
+      const o = m.get(id)!, a = Math.atan2(o.y - cue.y, o.x - cue.x), edge = Math.asin(Math.min(1, (2 * t.r) / Math.max(2 * t.r, hyp(o.x - cue.x, o.y - cue.y))));
       for (const thin of s.isBreak ? [-0.8, 0.8, -0.6, 0.6] : [0, 0.5, -0.5, 0.8, -0.8]) for (const force of s.isBreak ? [0.55, 0.64] : [0.27, 0.43, 0.6]) ideas.push({ shot: { angle: a + edge * thin, force, side: 0, high: 0 }, call: id });
     }
     if (!seen.length) {
@@ -185,7 +186,7 @@ export function* think(m: Match, level: number, rng: Rng): Generator<undefined, 
   }
   return shaky(best);
 }
-const dist = (m: Match, id: number) => { const o = m.get(id)!; return Math.hypot(o.x - m.cue.x, o.y - m.cue.y); };
+const dist = (m: Match, id: number) => { const o = m.get(id)!; return hyp(o.x - m.cue.x, o.y - m.cue.y); };
 
 /** Which of the offers the computer takes. */
 export function pick(m: Match, level: number): Option {
