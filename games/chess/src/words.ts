@@ -82,3 +82,9 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
 };
+/** The two sets of pieces. */
+export const SETS = {
+  label: { zh: '棋子', en: 'Pieces', fr: 'Pièces', de: 'Figuren', pt: 'Peças' },
+  names: { zh: ['动物', '经典'], en: ['Animals', 'Classic'], fr: ['Animaux', 'Classiques'], de: ['Tiere', 'Klassisch'], pt: ['Animais', 'Clássicas'] },
+  usual: { zh: 0, en: 0, fr: 0, de: 0, pt: 0 },
+};

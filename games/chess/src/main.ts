@@ -5,8 +5,8 @@ import samples from 'mods:chess';
 import { boardPage } from '../../../shared/board/page';
 import { worth } from './coins';
 import { game } from './game';
-import { look, ready } from './look';
+import { look, ready, wear } from './look';
 import { online } from './online';
-import { WORDS } from './words';
+import { SETS, WORDS } from './words';
 
-void ready.then(() => boardPage({ game, online, words: WORDS, look, samples, mod, worth, front: [4, 2, 3, 5, 6, -6, -5, -3, -2, -4] }));
+void ready.then(() => boardPage({ game, online, words: WORDS, look, samples, mod, worth, skins: { ...SETS, pick: wear }, front: [4, 2, 3, 5, 6, -6, -5, -3, -2, -4] }));
