@@ -139,7 +139,7 @@ const parts = { quick: async () => {
   await wall([84.45, 36], [94.45, 36]); let h = (await kept(page)).house; check('the right wall is dragged', near(h?.w, 94, 1) && h.mid === 42, JSON.stringify(h)); await shot(page, 'wide');
   const poker = await where(page, 'poker');
   await wall([-0.45, 36], [-8.45, 36]); h = (await kept(page)).house; check('the left wall is dragged, and everything stays where it was', near(h.w, 102, 1.5) && near(h.mid, 50, 0.6) && near((await where(page, 'poker'))[0], poker[0] + h.mid - 42, 0.1), JSON.stringify(h));
-  await wall([70, 81.95], [70, 90]); h = (await kept(page)).house; check('the wall with the door is dragged', near(h.d, 89.5, 1.5), JSON.stringify(h)); check('nothing is wrong afterwards', !(await warned(page)), await warned(page));
+  const deep = (await where(page, 'exit'))[1] + 2; await wall([70, deep + 0.45], [70, deep + 8.5]); h = (await kept(page)).house; check('the wall with the door is dragged', near(h.d, deep + 8, 1.5), JSON.stringify(h)); check('nothing is wrong afterwards', !(await warned(page)), await warned(page));
   await wall([70, -0.45], [70, -6]); h = (await kept(page)).house; check('the far wall is dragged', h.terrace > 16 && h.terrace < 21, JSON.stringify(h)); await shot(page, 'large');
   const lost = []; for (const id of ['siege', 'poker', 'gifts', 'blockade', 'wheel']) if (!(await walks(page, id))) lost.push(id); check('one can walk everywhere in the larger house', !lost.length, lost.join());
   await page.click('#editWalk'); await page.waitForTimeout(500); await shot(page, 'walk2'); await page.click('#editWalk');
@@ -147,7 +147,7 @@ const parts = { quick: async () => {
 }, turn: async () => { // All that has a front looks another way.
   const page = await open(DESK);
   for (const turn of [1, 2, 3]) {
-    const ids = ['siege', 'escape', 'tide', 'combo', 'closeall', 'run', 'climb', 'history', 'patch', 'fighter', 'brawl', 'bubbles', 'legion', 'unpack', 'busyline', 'hoops', 'football', 'plug', 'blockade', 'hearts', 'maximize', 'partners', 'poker', 'wheel', 'pool', 'patience', 'blackjack', 'admin', 'sofa', 'sofa2', 'bank', 'scores', 'mirror', 'free0'];
+    const ids = ['siege', 'escape', 'tide', 'combo', 'closeall', 'run', 'climb', 'history', 'patch', 'fighter', 'brawl', 'bubbles', 'legion', 'unpack', 'busyline', 'hoops', 'football', 'plug', 'blockade', 'pinball', 'pairs', 'xiangqi', 'chess', 'gomoku', 'mahjong', 'hearts', 'maximize', 'partners', 'poker', 'wheel', 'pool', 'patience', 'blackjack', 'admin', 'sofa', 'sofa2', 'bank', 'scores', 'mirror', 'free0'];
     const move = await page.evaluate((all) => { const h = window.__hall; return Object.fromEntries(all.filter((i) => i !== 'free0').map((i) => [i, h.where(i)])); }, ids), out = {};
     for (const [i, [a, b]] of Object.entries(move)) out[i] = [a, b - 2.7, turn];
     out.free0 = [16.6, 68, turn]; await load(page, { move: out }); await page.waitForTimeout(300); await shot(page, `turn${turn}`);

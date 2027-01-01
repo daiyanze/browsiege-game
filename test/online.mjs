@@ -126,7 +126,8 @@ async function turns(id, g, { picks = [null], opts = {}, secrets = () => [], han
   all.forEach((t) => t.end());
 }
 
-async function moves(id, g, { picks = [null], opts = {}, stir = () => {}, most = 40000 }) {
+/** `early`: how many moves are made before one comes apart. A game that is over sooner than after 300 gives fewer. */
+async function moves(id, g, { picks = [null], opts = {}, stir = () => {}, most = 40000, early = 300 }) {
   const n = 2, { tables, go } = people(n), deal = { round: 1, seed: 11, lead: 0, who: Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, color: '#fff', pick: g.pick(picks[i % picks.length]) })), opts: g.opts(opts) };
   const all = tables.map((t) => new Moves(t, deal, g)), [a, b] = all, state = (m) => JSON.stringify(g.save(m.game));
   check(`${id}: begins the same everywhere`, state(a) === state(b) && a.mine !== b.mine);
@@ -150,7 +151,7 @@ async function moves(id, g, { picks = [null], opts = {}, stir = () => {}, most =
     idle = any ? 0 : idle + 1;
     if (count % 50 === 0) big = Math.max(big, state(a).length);
   };
-  for (let i = 0; i < 300; i++) await round();
+  for (let i = 0; i < early; i++) await round();
   while (all.some((m) => m.take())) await pause();
   check(`${id}: both have the same game after ${count} moves`, state(a) === state(b));
   check(`${id}: nobody moves when it is somebody else's turn`, [a, b].filter((m) => m.free).length <= 1);
@@ -168,7 +169,7 @@ async function moves(id, g, { picks = [null], opts = {}, stir = () => {}, most =
   await pause(); leave(0); await pause();
   let done = 0;
   for (let i = 0; i < 200; i++) { while (last.take()); if (last.free && last.act(g.bot(last.game, g.mover(last.game)))) done++; await pause(); }
-  check(`${id}: whoever is left goes on alone`, done > 150, `${done}`);
+  check(`${id}: whoever is left goes on alone`, done > 150 || (done > 0 && g.over(last.game)), `${done}`);
 }
 
 async function race(id, g, { opts = {}, task = (o) => o }) {

@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "hill",
+  "version": "1.0.0",
+  "name": { "zh": "抢首页", "en": "Front page", "fr": "Première page", "de": "Startseite", "pt": "Primeira página" },
+  "about": {
+    "zh": "国王走到正中间四格就赢，将死也算赢。三次将军也能赢",
+    "en": "Get your king to one of the four middle squares and you win. Mate wins too, and so do three checks",
+    "fr": "Amenez votre roi sur l’une des quatre cases du centre et vous gagnez. Le mat gagne aussi, et trois échecs également",
+    "de": "Wer seinen König auf eines der vier Felder in der Mitte bringt, gewinnt. Matt gewinnt auch, ebenso dreimal Schach",
+    "pt": "Leve seu rei a uma das quatro casas do centro e você vence. O mate também vence, e três xeques também"
+  },
+  "house": { "hill": true, "checks": 3 }
+}
