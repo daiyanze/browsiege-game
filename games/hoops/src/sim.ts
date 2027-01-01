@@ -3,12 +3,12 @@
 // the same way. What belongs to a basket is worked out as if it stood at y = 0 (`local`), for on a whole court each team has its own.
 import { Rng, newBall, stepBall, toss, type Ball, type BallRules, type Solid } from '../../../shared/engine';
 import { bot, freshMind, type Mind } from './bots';
-import { ARC, BALL_R, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, FAKE, FALL, FINISH, FIXED, FLICK, GATHER, GRAVITY, HANDLE, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, LURE, MATCH, MOVE, OVERTIME, REACH, RIM, SHOT, SLAMS, SPRINT, STEAL, TIMING, dunkFrom, leapOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
+import { ARC, BALL_R, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, FAKE, FALL, FINISH, FIXED, FLICK, GATHER, GRAVITY, HANDLE, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, LURE, MATCH, MOVE, OVERTIME, REACH, READY, RIM, SHOT, SLAMS, SPRINT, STEAL, TIMING, dunkFrom, leapOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
 import { MOST, ODDS, canOf, raised, usual, type SkillId } from './skills';
 
 /** x to the right and y towards the camera of the first view, each from -1 to 1; the four buttons are held or not. */
-export interface Input { x: number; y: number; shoot: boolean; pass: boolean; move: boolean; guard: boolean; /** Flat out, as long as the breath lasts. */ run: boolean }
-export const idle = (): Input => ({ x: 0, y: 0, shoot: false, pass: false, move: false, guard: false, run: false });
+export interface Input { x: number; y: number; shoot: boolean; pass: boolean; move: boolean; guard: boolean; /** Flat out, as long as the breath lasts. */ run: boolean; /** Out of the way: back against somebody, paws wide. */ box: boolean }
+export const idle = (): Input => ({ x: 0, y: 0, shoot: false, pass: false, move: false, guard: false, run: false, box: false });
 interface P2 { x: number; y: number }
 
 export const KINDS = ['jump', 'fade', 'step', 'hook', 'float', 'layup', 'switch', 'dunk', 'tip', 'putback', 'alley'] as const;
@@ -34,6 +34,8 @@ export interface Act {
   x2: number;
   /** Its one try is over: the ball has left, or the block or the grab has been decided. */
   done: boolean;
+  /** Asked for before the ball came. Until the button is held in the air, it lets go by itself. */
+  set: boolean;
 }
 export interface Player {
   id: number; team: 0 | 1; hero: HeroId; role: Role; skills: SkillId[];
@@ -58,6 +60,8 @@ export interface Player {
   numb: number;
   /** The sides the stick was pushed to lately, seen towards the rim, for how many ticks they still count, where it is now, and a move that waits for the one before. */
   flicks: (1 | -1)[]; flick: number; side: -1 | 0 | 1; queue: number;
+  /** Ticks for which it still wants to shoot as soon as the ball comes. */
+  ready: number;
   /** Moves one after the other, and for how many ticks it is still the same row of them. */
   chain: number; row: number;
   /** Ticks for which it is faster, shoots better, has just stepped back, has just taken a rebound. */
@@ -92,7 +96,7 @@ export interface State {
 }
 export type Ev =
   | { e: 'shot'; id: number; pct: number; kind: ShotKind; pts: number; /** Ticks too early, below 0, or too late; null when nobody has to time it. */ off: number | null } | { e: 'score'; id: number; pts: number; kind: ShotKind; helper: number; style: number }
-  | { e: 'rim' | 'board' | 'bounce'; speed: number } | { e: 'block' | 'steal' | 'rebound' | 'catch' | 'pass' | 'call' | 'leap' | 'fake' | 'bump' | 'uncleared' | 'stuck' | 'cleared' | 'grab' | 'dive' | 'slam'; id: number }
+  | { e: 'rim' | 'board' | 'bounce'; speed: number } | { e: 'block' | 'steal' | 'rebound' | 'catch' | 'pass' | 'call' | 'ready' | 'leap' | 'fake' | 'bump' | 'uncleared' | 'stuck' | 'cleared' | 'grab' | 'dive' | 'slam'; id: number }
   | { e: 'fooled' | 'fall'; id: number; /** Who got past them, or -1. */ by: number } | { e: 'drive'; id: number; how: Move } | { e: 'skill'; id: number; skill: SkillId }
   | { e: 'late' | 'out'; team: number } | { e: 'whistle' | 'extra' | 'over' | 'start' };
 
@@ -129,7 +133,7 @@ export const statsOf = (p: Player): Stats => {
 export const canDo = (p: Player): (typeof CAN)[Role] => canOf(p.role, p.skills);
 export const apart = (a: P2, b: P2): number => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const free = (): Act => ({ do: 'free', t: 0, pre: 0, long: 0, go: 0, best: 0, up: 0, next: 0, rate: 1, kind: 'jump', how: 'dash', style: 0, x: 0, y: 0, tx: 0, ty: 0, ty2: 0, x2: 0, done: false });
+const free = (): Act => ({ do: 'free', t: 0, pre: 0, long: 0, go: 0, best: 0, up: 0, next: 0, rate: 1, kind: 'jump', how: 'dash', style: 0, x: 0, y: 0, tx: 0, ty: 0, ty2: 0, x2: 0, done: false, set: false });
 const flight = (kind: Flight['kind'], by: number): Flight => ({ kind, by, to: -1, t: 0, of: 0, pts: 0, good: false, touched: kind === 'loose', x: 0, y: 0, z: 0, tried: [], helper: -1, how: 'jump', safe: 0 });
 export const isDunk = (k: Act['kind']): boolean => k === 'dunk' || k === 'alley' || k === 'putback';
 
@@ -163,7 +167,7 @@ export class Sim {
     const size = teams[0].length as Size;
     const players = teams.flatMap((t, team) => t.map((hero, i): Player => ({
       id: team * size + i, team: team as 0 | 1, hero, role: HERO_OF[hero].role, skills: kits[team * size + i] ?? usual(hero), on: [], x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, face: 0, act: free(), was: { shoot: false, pass: false, move: false },
-      pose: '', dribble: 0, hand: 1, has: 0, slow: 0, wait: 0, call: 0, numb: 0, flicks: [], flick: 0, side: 0, queue: 0, chain: 0, row: 0, fast: 0, gift: 0, step: 0, fresh: 0, wind: SPRINT.most, spent: false, run: false, hot: 0, mind: freshMind(), pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, made: 0, tried: 0,
+      pose: '', dribble: 0, hand: 1, has: 0, slow: 0, wait: 0, call: 0, numb: 0, flicks: [], flick: 0, side: 0, queue: 0, ready: 0, chain: 0, row: 0, fast: 0, gift: 0, step: 0, fresh: 0, wind: SPRINT.most, spent: false, run: false, hot: 0, mind: freshMind(), pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, made: 0, tried: 0,
     })));
     this.s = { ground, size, tick: 0, phase: 'tip', wait: 80, left: minutes && !FIXED ? Math.round(minutes * 60 * HZ) : MATCH, clock: CLOCK[ground], extra: false, score: [0, 0], side: -1, clear: true, next: 0, spot: null, players, ball: newBall(0, 5.8, 1.2), fly: flight('loose', -1), seed, gave: { by: -1, to: -1, at: -999 }, skill, humans, drill: drill ?? '', hero: -1, winner: -1 };
     if (drill) this.setUp(drill === 'defend' ? 1 : 0); else this.tip();
@@ -196,7 +200,7 @@ export class Sim {
   // ---- beginnings ----------------------------------------------------------------------------------
   private place(p: Player, x: number, y: number): void {
     const r = this.rim(p.team);
-    Object.assign(p, { x, y, z: 0, vx: 0, vy: 0, vz: 0, act: free(), pose: '', slow: 0, wait: 0, call: 0, numb: 0, flicks: [], flick: 0, side: 0, queue: 0, dribble: 0, has: 0, chain: 0, row: 0, step: 0, face: Math.atan2(r.y - y, r.x - x), mind: freshMind() });
+    Object.assign(p, { x, y, z: 0, vx: 0, vy: 0, vz: 0, act: free(), pose: '', slow: 0, wait: 0, call: 0, numb: 0, flicks: [], flick: 0, side: 0, queue: 0, ready: 0, dribble: 0, has: 0, chain: 0, row: 0, step: 0, face: Math.atan2(r.y - y, r.x - x), mind: freshMind() });
   }
   private tip(): void {
     const s = this.s, full = s.ground === 'full', mid = full ? COURTS.full.deep / 2 : 5.8;
@@ -465,6 +469,10 @@ export class Sim {
     const s = this.s, st = statsOf(p), a = p.act, rim = this.rim(p.team), mine = s.ball.held === p.id, attack = s.side === p.team;
     const hit = { shoot: i.shoot && !p.was.shoot, pass: i.pass && !p.was.pass, move: i.move && !p.was.move };
     p.was = { shoot: i.shoot, pass: i.pass, move: i.move };
+    // With the ball on its way or with a teammate, a press on shoot waits for it; held down, it waits as long as it takes.
+    if (!attack || (s.ball.held < 0 && s.fly.kind !== 'pass')) p.ready = 0;
+    else if (hit.shoot && (!mine || a.do === 'throw' || a.do === 'land')) { if (!mine && !p.ready) this.events.push({ e: 'ready', id: p.id }); p.ready = READY.wait; }
+    else if (p.ready > 0 && !i.shoot) p.ready--;
     const push = Math.min(1, Math.hypot(i.x, i.y)), dir = push > 0.15 ? Math.atan2(i.y, i.x) : null, at = (t: P2) => (apart(p, t) < 0.75 ? p.face : Math.atan2(t.y - p.y, t.x - p.x));
     for (const k of ['slow', 'wait', 'call', 'numb', 'row', 'fast', 'gift', 'step', 'fresh'] as const) if (p[k] > 0) p[k]--;
     p.wind = Math.min(SPRINT.most, p.wind + SPRINT.back);
@@ -481,11 +489,16 @@ export class Sim {
 
     if (a.do === 'free' || (a.do === 'land' && !(a.t < a.long))) {
       if (a.do === 'land') p.act = free();
-      let speed = runOf(st) * (p.fast > 0 ? 1.15 : 1);
+      let speed = runOf(st) * (p.fast > 0 ? 1.15 : 1), lean = 0;
       const upInAir = s.ball.held < 0 && s.fly.kind !== 'pass' && s.phase !== 'tip';
-      if (i.guard) {
+      if (!mine && s.side >= 0 && (i.box || (i.guard && upInAir))) {
+        // Back against whoever is near, between them and the hoop. Without steering it finds that place by itself.
+        p.pose = 'box';
+        speed *= canDo(p).box ? 0.62 : 0.56;
+        const hoop = this.rim(s.side as 0 | 1), q = this.foes(p).reduce((x, y) => (apart(p, x) < apart(p, y) ? x : y)), far = apart(q, hoop) || 1, to = { x: q.x + ((hoop.x - q.x) / far) * 0.68, y: q.y + ((hoop.y - q.y) / far) * 0.68 };
+        if (dir === null && apart(p, q) < 1.9 && far > 1 && apart(p, to) > 0.12) { lean = Math.min(1, apart(p, to) * 3); go = Math.atan2(to.y - p.y, to.x - p.x); }
+      } else if (i.guard) {
         if (mine) { p.pose = 'post'; speed *= has(p, 'root') ? 0.58 : 0.42; if (p.dribble !== 2) p.dribble = 1; }
-        else if (upInAir) { if (canDo(p).box) { p.pose = 'box'; speed *= 0.62; } else { p.pose = 'stance'; speed *= 0.6; } }
         else if (attack) { p.pose = 'screen'; speed = 0; }
         else { p.pose = 'stance'; speed *= 0.76; }
       } else if (i.move && !mine && !attack && s.side >= 0) { p.pose = 'hands'; speed *= 0.55; }
@@ -495,17 +508,18 @@ export class Sim {
       } else if (attack && has(p, 'hide')) speed *= 1.1;
       if (push > 0.5 && speed > 0 && !p.pose && this.sprints(p, i)) speed *= mine ? SPRINT.ball : SPRINT.free;
       if (p.slow > 0) speed *= 0.35;
-      want = speed * push;
+      want = speed * (lean || push);
       // Those who stand face what matters: the rim, the ball, or the one they guard.
-      if (dir === null || p.pose === 'stance' || p.pose === 'hands' || p.pose === 'box') turn = at(mine ? rim : s.ball.held >= 0 && !attack ? s.players[s.ball.held] : s.ball);
+      if (dir === null || p.pose === 'stance' || p.pose === 'hands' || p.pose === 'box') turn = at(mine ? rim : p.pose === 'box' && !upInAir ? this.rim(s.side as 0 | 1) : s.ball.held >= 0 && !attack ? s.players[s.ball.held] : s.ball);
       if (p.pose === 'post') turn = apart(p, rim) < 0.75 ? p.face : Math.atan2(p.y - rim.y, p.x - rim.x);
       // The ball is in the paw that is further from whoever is close.
       if (mine && p.dribble === 1 && s.tick % 20 === 0) { const q = this.foes(p).reduce((x, y) => (apart(p, x) < apart(p, y) ? x : y)), side = Math.sin(at(q) - p.face); if (apart(p, q) < 1.6 && Math.abs(side) > 0.35) p.hand = side > 0 ? -1 : 1; }
 
       if (mine && s.phase === 'live') {
-        if (hit.shoot) {
+        if (hit.shoot || (p.ready > 0 && !hit.pass && !hit.move)) {
+          p.ready = 0;
           if (!s.clear) this.events.push({ e: 'uncleared', id: p.id });
-          else this.aim(p, i);
+          else { this.aim(p, i); p.act.set = !hit.shoot; }
         } else if (hit.pass) {
           if (i.move) this.fakes(p, 'pass'); else this.passes(p, i);
         } else if (hit.move) {
@@ -522,13 +536,13 @@ export class Sim {
     } else if (a.do === 'aim') {
       turn = at(rim);
       if (hit.pass && mine) this.passes(p, i);
-      else if (!i.shoot && a.t < SHOT.least) this.fakes(p, a.kind);
+      else if (!i.shoot && !a.set && a.t < SHOT.least) this.fakes(p, a.kind);
       else if (a.t >= SHOT.least) { const fast = has(p, 'quick') && (a.kind === 'jump' || a.kind === 'step'), go2 = fast ? 16 : a.kind === 'float' ? 18 : SHOT.go; p.act = { ...a, do: 'shot', t: fast ? 2 : 0, go: go2, best: go2, long: go2 + SHOT.end - SHOT.go }; }
     } else if (a.do === 'fake') { turn = p.face; if (a.t >= 12 && mine && (hit.pass || hit.shoot)) { if (hit.pass) this.passes(p, i); else this.aim(p, i); } else if (a.t >= a.long) p.act = free(); }
     else if (a.do === 'shot') {
       turn = at(rim);
       // It leaves when the button is let go, but not before the paws are up, and not for ever.
-      if (mine && a.t <= a.go) { a.go = i.shoot ? Math.max(a.best, Math.min(a.best + TIMING.late, a.t + 1)) : Math.min(a.go, Math.max(a.t + 1, SHOT.up + 5)); a.long = a.go + SHOT.end - SHOT.go; }
+      if (mine && a.t <= a.go) { a.go = this.holds(a, i, hit.shoot, SHOT.up) ? Math.max(a.best, Math.min(a.best + TIMING.late, a.t + 1)) : Math.min(a.go, Math.max(a.t + 1, SHOT.up + 5)); a.long = a.go + SHOT.end - SHOT.go; }
       if (a.t === SHOT.up) {
         p.vz = leapOf(st) * (a.kind === 'hook' ? 0.58 : a.kind === 'float' ? 0.62 : 0.72);
         if (a.kind === 'fade') { p.vx = -Math.cos(turn) * 1.9; p.vy = -Math.sin(turn) * 1.9; }
@@ -593,7 +607,7 @@ export class Sim {
     p.y = clamp(p.y, 0.25, c.deep - (this.s.ground === 'full' ? 0.25 : 0));
   }
   /** On the way to the rim: a layup that can be changed, a dunk that hangs on, and for both a pass while there is time. */
-  private rush(p: Player, i: Input, hit: { pass: boolean; move: boolean }): void {
+  private rush(p: Player, i: Input, hit: { shoot: boolean; pass: boolean; move: boolean }): void {
     const s = this.s, a = p.act, rim = this.rim(p.team), dunk = isDunk(a.kind);
     if (a.t < 0) { p.x += p.vx * DT; p.y += p.vy * DT; a.x = p.x; a.y = p.y; Object.assign(a, this.spotAt(p, 0.42)); return; }
     const mine = s.ball.held === p.id;
@@ -610,7 +624,7 @@ export class Sim {
       const push = Math.hypot(i.x, i.y), to = Math.atan2(i.y, i.x), ahead = Math.atan2(rim.y - a.y, rim.x - a.x), bend = (x: number) => Math.abs(Math.atan2(Math.sin(to - x), Math.cos(to - x)));
       const other = hit.move || (push > 0.5 && bend(a.ty2) > 0.7 && Math.abs(Math.sin(to - ahead)) > 0.6);
       if (mine && other && a.kind === 'layup' && a.t > a.pre && a.t < a.pre + 15) { a.kind = 'switch'; a.x2 = a.t; a.best = Math.max(a.best, a.t + SWAP + 8); a.go = a.best; }
-      if (mine && a.t <= a.go) a.go = i.shoot || a.t <= a.pre ? Math.max(a.best, Math.min(a.best + TIMING.late, a.t + 1)) : Math.min(a.go, Math.max(a.t + 1, a.pre + 9, a.kind === 'switch' ? a.x2 + SWAP : 0));
+      if (mine && a.t <= a.go) a.go = this.holds(a, i, hit.shoot, a.pre) || a.t <= a.pre ? Math.max(a.best, Math.min(a.best + TIMING.late, a.t + 1)) : Math.min(a.go, Math.max(a.t + 1, a.pre + 9, a.kind === 'switch' ? a.x2 + SWAP : 0));
       a.long = a.go + 12;
       // What is left of the way is spread over what is left of the time, so that nothing jumps when that changes.
       const left = Math.max(1, a.best - a.t + 1);
@@ -648,6 +662,11 @@ export class Sim {
     }
   }
   private fakes(p: Player, kind: Act['kind']): void { p.act = { ...free(), do: 'fake', kind, long: FAKE }; if (p.dribble === 1) p.dribble = 2; this.events.push({ e: 'fake', id: p.id }); }
+  /** Whether the shot is still held. One that was asked for early lets go by itself, unless the button is down in the air. */
+  private holds(a: Act, i: Input, hit: boolean, air: number): boolean {
+    if (a.set && (hit || (i.shoot && a.t > air))) a.set = false;
+    return a.set ? a.t < a.best + READY.go : i.shoot;
+  }
   private aim(p: Player, i: Input): void {
     const kind = this.shotFor(p, i), st = statsOf(p), d = this.far(p, p.team);
     if (kind === 'layup' || kind === 'dunk') {
@@ -769,7 +788,7 @@ export class Sim {
   private push(): void {
     const ps = this.s.players, c = this.court;
     const solid = (p: Player) => p.pose === 'screen' || p.pose === 'box' || p.pose === 'stance' || p.pose === 'post';
-    const mass = (p: Player) => (6 + statsOf(p).power) * (solid(p) ? 3.5 : 1) * (has(p, 'root') ? 2.4 : 1) * (p.pose === 'box' && has(p, 'pin') ? 1.8 : 1);
+    const mass = (p: Player) => (6 + statsOf(p).power) * (solid(p) ? (p.pose === 'box' && !canDo(p).box ? 2.6 : 3.5) : 1) * (has(p, 'root') ? 2.4 : 1) * (p.pose === 'box' && has(p, 'pin') ? 1.8 : 1);
     const girth = (p: Player) => (solid(p) ? 0.12 : 0) + (p.pose === 'screen' && has(p, 'wide') ? 0.24 : 0);
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
       const [p, q] = [ps[i], ps[j]];

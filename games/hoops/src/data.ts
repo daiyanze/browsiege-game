@@ -152,6 +152,8 @@ export const HANDLE: Record<Role, { rate: number; most: number }> = { PG: { rate
 export const TIMING = { exact: 2, gain: 0.04, loss: 0.032, most: 0.45, late: 12 } as const;
 /** Ticks for which a push to the side counts as part of a row of them. */
 export const FLICK = 24;
+/** For how many ticks a tap on the shoot button waits for the ball to come, and when such a shot lets go by itself, after the best moment. */
+export const READY = { wait: 75, go: 3 };
 export const dunkFrom = (s: Stats): number => 0.8 + s.jump * 0.11 + s.close * 0.06;
 
 /** For a mod, before anything has begun. */

@@ -304,7 +304,7 @@ await game('hoops', 'switch', async (page, pad, { check, hidden, shot }) => {
   await pad.press('up'); await shot('title');
   await pad.press('menu');
   check('the menu button starts', (await mode()) === 'play');
-  check('the bar below names the buttons', (await page.evaluate(() => [...document.querySelectorAll('#keys kbd')].map((k) => k.textContent).join())) === 'A,B,Y,X,ZR', await page.evaluate(() => [...document.querySelectorAll('#keys kbd')].map((k) => k.textContent).join()));
+  check('the bar below names the buttons', (await page.evaluate(() => [...document.querySelectorAll('#keys kbd')].map((k) => k.textContent).join())) === 'A,B,Y,X,ZR,ZL', await page.evaluate(() => [...document.querySelectorAll('#keys kbd')].map((k) => k.textContent).join()));
   await page.waitForFunction(() => hoops.sim.s.phase === 'live', null, { timeout: 20000 });
   // The ball goes to the player, who is alone with it.
   await page.evaluate(() => { const s = hoops.sim.s; s.side = 0; s.ball.held = hoops.me; s.clear = true; });
@@ -316,6 +316,12 @@ await game('hoops', 'switch', async (page, pad, { check, hidden, shot }) => {
   await pad.stick(0.9, 0); await pad.hold('r2', true, 8); check('the lower right shoulder runs flat out', await page.evaluate(() => hoops.sim.s.players[hoops.me].run)); await pad.hold('r2', false); await pad.stick(0, 0);
   await pad.frames(50); await page.evaluate(() => { const s = hoops.sim.s; s.side = 0; s.ball.held = hoops.me; s.clear = true; s.players.forEach((q, i) => i !== hoops.me && Object.assign(q, { x: i < s.size ? -7 : 7, y: 10 })); Object.assign(s.players[hoops.me], { x: 0, y: 8 }); });
   await pad.stick(-0.95, 0, false, 4); await pad.stick(0.95, 0, false, 4); await pad.hold('west', true, 3); { const w = await page.evaluate(() => { const m = hoops.sim.s.players[hoops.me]; return [m.act.how, m.act.do, m.flicks.join(), m.x, m.y]; }); check('left, right and the left button is a move of its own', w[0] === 'behind', w.join(' ')); } await pad.hold('west', false); await pad.stick(0, 0); await pad.frames(50);
+  const mate = (send) => page.evaluate((send) => { const g = hoops.sim, s = g.s, q = s.players[hoops.me ? 0 : 1]; s.phase = 'live'; s.side = 0; s.clear = true; s.ball.held = q.id; s.players.forEach((o, i) => Object.assign(o, { x: i < s.size ? -7 : 7, y: 10, z: 0 })); Object.assign(q, { x: 4, y: 8 }); Object.assign(s.players[hoops.me], { x: 0, y: 8, act: { ...s.players[hoops.me].act, do: 'free' } }); if (send) g.send(q, s.players[hoops.me]); }, send);
+  await page.evaluate(() => { const s = hoops.sim.s; s.side = 1; s.ball.held = s.size; });
+  await pad.hold('l2', true, 4); check('the lower left shoulder boxes out', await page.evaluate(() => hoops.sim.s.players[hoops.me].pose) === 'box'); await pad.hold('l2', false);
+  await mate(false); await pad.frames(3); await pad.press('east'); await pad.frames(2); await mate(true);
+  check('the right button before the ball comes shoots on the catch', await page.waitForFunction(() => hoops.sim.s.players[hoops.me].act.do === 'shot', null, { timeout: 3000 }).then(() => true, () => false));
+  await pad.frames(60); await page.evaluate(() => { const s = hoops.sim.s; s.phase = 'live'; s.side = 0; s.ball.held = hoops.me; s.clear = true; Object.assign(s.players[hoops.me], { x: 0, y: 8 }); s.players[hoops.me].act.do = 'free'; });
   await pad.press('south'); await pad.frames(12); check('the lower button passes', !(await me()).held);
   await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause'); await shot('pause');
   check('the table names the buttons', !(await hidden('#how kbd')) && (await page.textContent('#how kbd')) === 'A');

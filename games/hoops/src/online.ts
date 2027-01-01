@@ -57,7 +57,7 @@ export const online: LiveGame<Sim, Input, Pick, Opts> = {
   over: (sim) => sim.s.phase === 'over',
   check(r) {
     const s = stick(r);
-    return s && { ...idle(), ...s, shoot: r.shoot === true, pass: r.pass === true, move: r.move === true, guard: r.guard === true, run: r.run === true };
+    return s && { ...idle(), ...s, shoot: r.shoot === true, pass: r.pass === true, move: r.move === true, guard: r.guard === true, run: r.run === true, box: r.box === true };
   },
   glide: ['x', 'y', 'z'],
   turn: ['face'],

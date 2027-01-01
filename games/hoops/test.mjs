@@ -23,6 +23,43 @@ async function rules() {
   };
   const go = (sim, me, n, how) => { const seen = []; for (let i = 0; i < n; i++) { sim.step({ ...still(), [me]: { ...idle(), ...how(i) } }); seen.push(...sim.events); } return seen; };
 
+  // A shot asked for before the ball is there goes off as soon as it is caught.
+  {
+    const caught = (hold, x = {}, clear = true, y = 6) => {
+      const { sim, me } = alone('badger'), m = sim.s.players[me], q = sim.s.players[me ? 0 : 1];
+      Object.assign(q, { x: 4, y: 6 }); m.y = y; sim.s.ball.held = q.id; sim.s.clear = clear;
+      const ev = []; let got = -1, off = -1;
+      for (let i = 0; i < 160 && off < 0; i++) {
+        if (i === 12) sim.send(q, m);
+        sim.step({ ...still(), [me]: { ...idle(), ...(i > 12 ? x : {}), shoot: hold(i, m) } }); ev.push(...sim.events.filter((e) => e.id === me || e.by === me || e.e === 'shot'));
+        if (got < 0 && sim.s.ball.held === me) got = i;
+        if (sim.events.some((e) => e.e === 'shot')) off = i;
+      }
+      return { ev: ev.map((e) => e.e), shot: ev.find((e) => e.e === 'shot'), wait: off - got, got };
+    };
+    const tap = caught((i) => i < 4), air = caught((i) => i > 14 && i < 18), over = caught((i) => i > 16 && i < 34), held = caught((i, m) => i > 2 && !(m.act.best && m.act.t >= m.act.best)), late = caught((i) => i > 2);
+    check('a tap before the pass shoots on the catch', tap.shot?.kind === 'jump' && tap.ev.includes('ready') && !tap.ev.includes('fake') && tap.wait < 60, `${tap.ev} ${tap.wait}`);
+    check('so does a tap while the ball flies, and one that ends with the catch', [air, over].every((t) => t.shot && !t.ev.includes('fake')), `${air.ev} | ${over.ev}`);
+    check('held down, letting go still counts, and is better', Math.abs(held.shot.off) <= TIMING.exact && held.shot.pct > tap.shot.pct && late.shot.off === TIMING.late, `${held.shot.off} ${held.shot.pct.toFixed(2)}, tap ${tap.shot.off} ${tap.shot.pct.toFixed(2)}, never ${late.shot.off}`);
+    const run = caught((i) => i > 14 && i < 18, { y: -1 }, true, 4.4);
+    check('on the way to the hoop it becomes a layup, a floater or a dunk', ['layup', 'float', 'dunk'].includes(run.shot?.kind), run.shot?.kind);
+    const not = caught((i) => i < 4, {}, false);
+    check('before the ball was taken out it does not shoot', !not.shot && not.ev.includes('uncleared'), `${not.ev}`);
+  }
+  // Boxing out: a button of its own, for every position.
+  {
+    const under = (hero, box) => {
+      const { sim, me } = alone(hero), m = sim.s.players[me], q = sim.s.players[4];
+      sim.s.side = 1; sim.s.ball.held = 5; sim.s.clock = CLOCK.half; Object.assign(sim.s.players[5], { x: 6, y: 9 });
+      Object.assign(m, { x: 0.5, y: 3.6 }); Object.assign(q, { x: 0, y: 4.6 });
+      let i = 0, pose = '';
+      for (; i < 200 && q.y > 2.5; i++) { sim.step({ ...still(), [me]: { ...idle(), box }, 4: { ...idle(), y: -1 } }); pose = m.pose; }
+      return { steps: i, pose };
+    };
+    const [no, yes, small] = [under('gorilla', false), under('gorilla', true), under('fox', true)];
+    check('who boxes out keeps the other one away from the hoop', yes.pose === 'box' && yes.steps > no.steps * 1.8, `${no.steps} steps to the hoop without, ${yes.steps} with`);
+    check('everybody can, the big ones hold better', small.pose === 'box' && small.steps > no.steps * 1.5 && small.steps < yes.steps, `${small.steps}`);
+  }
   // How they move: a foot that stands does not slide, a landing goes into the knees, and nothing jumps from one picture to the next.
   {
     const { sim, p } = alone('tiger');
@@ -46,7 +83,7 @@ async function rules() {
   check('40 animals, eight for every position', HEROES.length === 40 && ROLES.every((r) => HEROES.filter((h) => HERO_OF[h].role === r).length === 8));
   check('50 skills, ten for every position, and none that always comes', COUNT === 50 && ROLES.every((r) => new Set(SKILLS[r]).size === 10) && Object.values(ODDS).every((v) => v > 0 && v <= 0.65));
   for (const n of SIZES) check(`${n} against ${n}: the same positions on both sides, nobody twice`, HEROES.every((h) => { const [a, b] = lineup(h, new Rng(3), n); return a.includes(h) && new Set([...a, ...b]).size === n * 2 && a.every((x, i) => HERO_OF[x].role === HERO_OF[b[i]].role && slotOf(HERO_OF[x].role, n) === i); }));
-  check('three skills at most, from any position, and nothing made up', allowed('fox', [...SKILLS.PG]).length === MOST && allowed('fox', ['shock', 'link', 'hook']).join() === 'shock,link,hook' && !allowed('fox', ['toString', 'link', 7]).includes('toString'));
+  check('five skills at most, from any position, and nothing made up', allowed('fox', [...SKILLS.PG]).length === MOST && allowed('fox', ['shock', 'link', 'hook']).join() === 'shock,link,hook' && !allowed('fox', ['toString', 'link', 7]).includes('toString'));
   {
     const base = HERO_OF.penguin.stats, up = raised('penguin', ['corner', 'trend', 'root']);
     check('skills lift what somebody is good at, each by its own amount, and beyond 100', Math.round(base.three * 10) === 100 && Math.round(up.three * 10) === 118 && Math.round((up.power - base.power) * 10) === 10 && base.three === 10 && new Set(Object.values(BONUS).map((b) => Object.values(b).reduce((x, y) => x + y))).size > 5, `${up.three * 10}`);
@@ -404,9 +441,9 @@ async function keys() {
     check('40 animals to pick from', await p.locator('#heroes button').count() === 40);
     await p.click('[data-hero=fox]');
     await p.click('[data-tab=skill]');
-    check('three skills are taken along', await p.locator('#skills [aria-pressed=true]').count() === 3 && await p.locator('#skills button').count() === 10);
+    check('five skills are taken along', await p.locator('#skills [aria-pressed=true]').count() === 5 && await p.locator('#skills button').count() === 10);
     await p.click('#skills [aria-pressed=false]');
-    check('a fourth is not possible', await p.locator('#skills [aria-pressed=true]').count() === 3);
+    check('a sixth is not possible', await p.locator('#skills [aria-pressed=true]').count() === 5);
     // From another group as well, and the numbers beside the picture go along.
     const stat = (k) => p.locator(`[data-stat=${k}] b`).textContent().then(Number);
     await p.click('#skills [aria-pressed=true]');
@@ -453,10 +490,18 @@ async function keys() {
     await ready(p);
     await p.keyboard.down('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.up('ArrowRight');
     check('the arrows move', (await mine(p)).x > 0.4);
+    await ready(p); await p.evaluate(() => { const s = hoops.sim.s, q = s.players[hoops.me ? 0 : 1]; s.ball.held = q.id; });
+    await p.keyboard.press('d', { delay: 50 });
+    await p.evaluate(() => { const g = hoops.sim, s = g.s, q = s.players[hoops.me ? 0 : 1]; s.ball.held = q.id; g.send(q, s.players[hoops.me]); });
+    check('D before the ball comes shoots on the catch', await p.waitForFunction(() => hoops.sim.s.players[hoops.me].act.do === 'shot', null, { timeout: 3000 }).then(() => true, () => false));
     await p.waitForTimeout(700); await ready(p);
     for (const k of ['ArrowLeft', 'ArrowRight']) { await p.keyboard.down(k); await p.waitForTimeout(70); if (k === 'ArrowLeft') await p.keyboard.up(k); }
     await p.keyboard.down('a'); await p.waitForTimeout(60); await p.keyboard.up('a'); await p.keyboard.up('ArrowRight');
     { const w = await p.evaluate(() => { const m = hoops.sim.s.players[hoops.me]; return [m.act.how, m.act.do, m.flicks.join()]; }); check('left, right and A is another move than A alone', w[0] === 'behind', w.join(' ')); }
+    await ready(p); await p.evaluate(() => { const s = hoops.sim.s; s.side = 1; s.ball.held = s.size; });
+    await p.keyboard.down('e'); await p.waitForTimeout(80);
+    check('E boxes out, and the bar below says so', await p.evaluate(() => hoops.sim.s.players[hoops.me].pose) === 'box' && (await p.textContent('#keys')).includes('卡位'));
+    await p.keyboard.up('e');
     for (const key of ['Space', 'ShiftLeft']) {
       await ready(p);
       await p.keyboard.down(key); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(350);
@@ -466,7 +511,7 @@ async function keys() {
     }
     await ready(p);
     await p.keyboard.down('d'); await p.waitForTimeout(900); await p.keyboard.up('d');
-    check('D shoots', (await mine(p)).tried === 1);
+    check('D shoots', (await mine(p)).tried === 2);
     await ready(p);
     await p.keyboard.press('s'); await p.waitForTimeout(100);
     check('S passes', !(await mine(p)).held);
@@ -478,7 +523,7 @@ async function keys() {
     await p.click('#on');
     await ready(p);
     await p.keyboard.down('j'); await p.waitForTimeout(900); await p.keyboard.up('j');
-    check('the other set of keys works', (await mine(p)).tried === 2 && await p.locator('#keys kbd').first().textContent() === 'J');
+    check('the other set of keys works', (await mine(p)).tried === 3 && await p.locator('#keys kbd').first().textContent() === 'J');
     await p.evaluate(() => { const s = hoops.sim.s; Object.assign(s, { phase: 'live', left: 3, score: [9, 3] }); s.ball.held = hoops.me; s.players[hoops.me].act.do = 'free'; });
     await p.waitForSelector('#done:not([hidden])', { timeout: 8000 });
     { const r = await p.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'hoops' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
@@ -492,7 +537,7 @@ async function touch() {
   await page({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, async (p, c) => {
     check('the whole title fits on a phone', await p.evaluate(() => document.querySelector('#title').scrollHeight <= innerHeight + 1 && document.querySelector('#start').getBoundingClientRect().bottom <= innerHeight));
     await p.tap('[data-tab=skill]'); await p.tap('#skills [aria-pressed=true]');
-    check('skills can be tapped', await p.locator('#skills [aria-pressed=true]').count() === 2);
+    check('skills can be tapped', await p.locator('#skills [aria-pressed=true]').count() === 4);
     await p.tap('#start');
     const cdp = await c.newCDPSession(p);
     const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -508,11 +553,23 @@ async function touch() {
     check('the other thumb shoots at the same time', (await mine(p)).tried === 1);
     await send('touchEnd');
     await ready(p);
+    const early = await mid('#b-shoot');
+    await p.evaluate(() => { const s = hoops.sim.s; s.ball.held = hoops.me ? 0 : 1; }); await p.waitForTimeout(60);
+    await send('touchStart', { ...early, id: 3 }); await p.waitForTimeout(60); await send('touchEnd');
+    await p.evaluate(() => { const g = hoops.sim, s = g.s, q = s.players[hoops.me ? 0 : 1]; s.ball.held = q.id; g.send(q, s.players[hoops.me]); });
+    check('the shoot button before the ball comes shoots on the catch', await p.waitForFunction(() => hoops.sim.s.players[hoops.me].act.do === 'shot', null, { timeout: 3000 }).then(() => true, () => false));
+    await p.waitForTimeout(700); await ready(p);
     const move = await mid('#b-move');
     await send('touchStart', { ...stick, id: 1 });
     for (const x of [-50, 50]) { await send('touchMove', { x: stick.x + x, y: stick.y, id: 1 }); await p.waitForTimeout(70); }
     await send('touchStart', { x: stick.x + 50, y: stick.y, id: 1 }, { ...move, id: 2 }); await p.waitForTimeout(60);
     check('left and right on the stick, then the move button: a move of its own', await p.evaluate(() => hoops.sim.s.players[hoops.me].act.how) === 'behind');
+    await send('touchEnd');
+    await ready(p);
+    const box = await mid('#b-box');
+    await p.evaluate(() => { const s = hoops.sim.s; s.side = 1; s.ball.held = s.size; });
+    await send('touchStart', { ...box, id: 4 }); await p.waitForTimeout(80);
+    check('the box out button boxes out', await p.evaluate(() => hoops.sim.s.players[hoops.me].pose) === 'box' && (await p.textContent('#b-box')) === '卡位');
     await send('touchEnd');
     await ready(p);
     const run = await mid('#b-run');

@@ -44,12 +44,12 @@ let live: Live<Sim, Input> | null = null;
 const own = () => sim.s.players[me].team;
 
 // ---- keys ----------------------------------------------------------------------------------------
-type Button = 'shoot' | 'pass' | 'move' | 'guard' | 'run';
+type Button = 'shoot' | 'pass' | 'move' | 'guard' | 'run' | 'box';
 type Key = 'left' | 'right' | 'up' | 'down' | Button;
 /** The keys of the original, and a set for those who steer with the left hand. */
 const SETS: { name: string; caps: string[]; map: Record<string, Key> }[] = [
-  { name: `${T.arrows} + ASDW`, caps: ['D', 'S', 'A', 'W', T.run.space], map: { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyD: 'shoot', KeyS: 'pass', KeyA: 'move', KeyW: 'guard', Space: 'run', ShiftLeft: 'run', ShiftRight: 'run' } },
-  { name: 'WASD + JKLI', caps: ['J', 'K', 'L', 'I', T.run.space], map: { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyJ: 'shoot', KeyK: 'pass', KeyL: 'move', KeyI: 'guard', Space: 'run', ShiftLeft: 'run', ShiftRight: 'run' } },
+  { name: `${T.arrows} + ASDW`, caps: ['D', 'S', 'A', 'W', T.run.space, 'E'], map: { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyD: 'shoot', KeyS: 'pass', KeyA: 'move', KeyW: 'guard', KeyE: 'box', Space: 'run', ShiftLeft: 'run', ShiftRight: 'run' } },
+  { name: 'WASD + JKLI', caps: ['J', 'K', 'L', 'I', T.run.space, 'U'], map: { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyJ: 'shoot', KeyK: 'pass', KeyL: 'move', KeyI: 'guard', KeyU: 'box', Space: 'run', ShiftLeft: 'run', ShiftRight: 'run' } },
 ];
 let set = 0;
 const keys = SETS.map((s, i) => new Keys<Key>(s.map, () => mode === 'play' && set === i, () => { if (touch) setTouch(false); }));
@@ -67,8 +67,8 @@ if (CUPS[old.cup as number]) cup = old.cup as number;
 if (Array.isArray(old.runs)) runs = CUPS.map((_, i) => { const r = resumed((old.runs as unknown[])[i]); return r?.cup === i ? r : null; });
 cupped = old.cupped === true && !party;
 /** The buttons lie as the keys of the original do. */
-const FACES = { shoot: 'east', pass: 'south', move: 'west', guard: 'north', run: 'r2' } as const;
-const pad = new Pad<Button>({ east: 'shoot', south: 'pass', west: 'move', north: 'guard', r2: 'run', r1: 'run', l1: 'move', l2: 'guard' }, () => mode === 'play', (lost) => {
+const FACES = { shoot: 'east', pass: 'south', move: 'west', guard: 'north', run: 'r2', box: 'l2' } as const;
+const pad = new Pad<Button>({ east: 'shoot', south: 'pass', west: 'move', north: 'guard', r2: 'run', r1: 'run', l1: 'move', l2: 'box' }, () => mode === 'play', (lost) => {
   if (pad.active) { sound.wake(); if (touch) setTouch(false); }
   document.body.classList.toggle('gamepad', pad.active);
   pad.caps();
@@ -103,7 +103,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
   if (e.code === 'KeyM') hush();
 });
-const pressed = (on: (b: Button) => boolean) => ({ shoot: on('shoot'), pass: on('pass'), move: on('move'), guard: on('guard'), run: on('run') });
+const pressed = (on: (b: Button) => boolean) => ({ shoot: on('shoot'), pass: on('pass'), move: on('move'), guard: on('guard'), run: on('run'), box: on('box') });
 /** What somebody does, in the directions of the rules, however the court is turned. */
 const read = (): Input => stage.steer(raw());
 function raw(): Input {
@@ -173,15 +173,15 @@ function startDrill(): void {
   fresh();
 }
 /** What there is to do in each part of practice, and what has been done since the page was opened. */
-const TO_DO: Record<Drill, Goal[]> = { shoot: ['jump', 'fake', 'fade', 'layup', 'switch', 'float', 'hook', 'dunk'], attack: ['run', 'dash', 'cross', 'behind', 'under', 'spin', 'hesi', 'step', 'score'], defend: ['stance', 'hands', 'steal', 'block', 'rebound'] };
+const TO_DO: Record<Drill, Goal[]> = { shoot: ['jump', 'fake', 'fade', 'layup', 'switch', 'float', 'hook', 'dunk'], attack: ['run', 'dash', 'cross', 'behind', 'under', 'spin', 'hesi', 'step', 'score'], defend: ['stance', 'hands', 'steal', 'block', 'box', 'rebound'] };
 const did = new Set<Goal>();
 const goals = (): Goal[] => { const can = canOf(HERO_OF[hero].role, skillsOf(hero)); return TO_DO[drill].filter((g) => (g !== 'float' || can.float) && (g !== 'hook' || can.hook) && (g !== 'dunk' || can.dunk)); };
 const goalName = (g: Goal): string => (g in T.feats ? T.feats[g as 'fake'] : g in T.moves ? T.moves[g as 'dash'] : T.kinds[g as 'jump']);
 function goalList(id: string, playing2: boolean): void {
-  const names = (b: number) => (touch ? b === 4 ? T.run.short : T.short[drill === 'defend' ? 'foe' : 'ball'][b] : cap(b));
+  const names = (b: number) => (touch ? b > 3 ? T[b === 4 ? 'run' : 'box'].short : T.short[drill === 'defend' ? 'foe' : 'ball'][b] : cap(b));
   // A phone has no room for all of it: the next three.
   const all = goals(), list = playing2 && touch ? all.filter((g) => !did.has(g)).slice(0, 3) : all;
-  $(id).replaceChildren(...list.map((g) => { const d = el('div', '', did.has(g) ? 'did' : ''); d.dataset.goal = g; d.append(el('b', `${did.has(g) ? '✓ ' : ''}${goalName(g)}`), el('span', T.ways[g].replace(/\{(\w)\}/g, (_, k: string) => names('spmgr'.indexOf(k))))); return d; }));
+  $(id).replaceChildren(...list.map((g) => { const d = el('div', '', did.has(g) ? 'did' : ''); d.dataset.goal = g; d.append(el('b', `${did.has(g) ? '✓ ' : ''}${goalName(g)}`), el('span', T.ways[g].replace(/\{(\w)\}/g, (_, k: string) => names('spmgrb'.indexOf(k))))); return d; }));
 }
 function done(g: Goal): void {
   if (!sim.s.drill || did.has(g) || !goals().includes(g)) return;
@@ -378,6 +378,7 @@ function tell(): void {
       case 'fall': if (e.by >= 0) beaten(e.by, T.fell); sound.play('bump', 0.8); stage.dust(p!.x, p!.y, 0.05, 8, '#b8a273', 1.6, 0.5); break;
       case 'skill': skillShown(e.id, e.skill); break;
       case 'fooled': beaten(e.by, T.past); break;
+      case 'ready': if (mine) { sound.play('call'); stage.word(p!, T.ready); } break;
       case 'call': if (mine) { sound.play('call'); stage.word(p!, T.call); } break;
       case 'uncleared': if (mine) { sound.play('no'); stage.word(p!, T.uncleared, '#ffe08a'); } break;
       case 'stuck': if (mine) { sound.play('no'); stage.word(p!, T.stuck, '#ffe08a'); } break;
@@ -413,7 +414,7 @@ function now(): Now {
   if (s.ball.held < 0 && s.fly.kind !== 'pass') return 'air';
   return s.side === own() ? 'mate' : 'foe';
 }
-const PARTS: Button[] = ['shoot', 'pass', 'move', 'guard', 'run'];
+const PARTS: Button[] = ['shoot', 'pass', 'move', 'guard', 'run', 'box'];
 /** What is printed on the key or the button for one of them. */
 const cap = (i: number): string => (pad.active ? pad.cap(FACES[PARTS[i]]) : SETS[set].caps[i]);
 function nameKeys(): void {
@@ -424,7 +425,7 @@ function nameKeys(): void {
 }
 function around(): void {
   const s = sim.s;
-  if (s.drill) { const p = s.players[me]; if (p.pose === 'stance' || p.pose === 'hands') done(p.pose); if (p.run) done('run'); }
+  if (s.drill) { const p = s.players[me]; if (p.pose === 'stance' || p.pose === 'hands' || p.pose === 'box') done(p.pose); if (p.run) done('run'); }
   const left = Math.ceil(s.left / HZ);
   put('n-blue', `${s.score[0]}`);
   put('n-red', `${s.score[1]}`);
@@ -433,10 +434,10 @@ function around(): void {
   put('shot', `${c}`);
   $('shot').classList.toggle('hot', c <= 5 && s.phase === 'live');
   const n = now();
-  const box = n !== 'air' || canDo(s.players[me]).box;
-  const short = (i: number) => (i === 4 ? T.run.short : T.short[n][i]);
+  const held = n === 'ball' || n === 'out';
+  const short = (i: number) => (i === 4 ? T.run.short : i === 5 ? T.box.short : T.short[n][i]);
   PARTS.forEach((b, i) => {
-    const does = i === 4 ? T.run.does : i === 3 && !box ? '' : T.does[n][i];
+    const does = i === 4 ? T.run.does : i === 5 ? (held || s.phase === 'tip' ? '' : T.box.does) : T.does[n][i];
     put(`k-${b}`, does || '—');
     put(`b-${b}`, short(i));
     const off = does ? '' : '1';
@@ -496,8 +497,8 @@ function speak(): void {
     const key = cell('kbd', '', 'kb');
     key.dataset.k = b;
     const at = document.createElement('span');
-    at.append(key, cell('b', i === 4 ? T.run.short : T.short.ball[i], 'ph'));
-    return i === 4 ? [at, cell('span', T.run.how, 'all')] : [at, ...T.how[i].map((w) => cell('span', w))];
+    at.append(key, cell('b', i === 4 ? T.run.short : i === 5 ? T.box.short : T.short.ball[i], 'ph'));
+    return i > 3 ? [at, cell('span', T[i === 4 ? 'run' : 'box'].how, 'all')] : [at, ...T.how[i].map((w) => cell('span', w))];
   }));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;

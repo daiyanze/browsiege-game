@@ -1,4 +1,4 @@
-// The fifty skills in five groups of ten. Everybody takes up to three of them onto the court, whatever their position.
+// The fifty skills in five groups of ten. Everybody takes up to five of them onto the court, whatever their position.
 // Only what they are called and who can have them stands here. What they do stands where the rules ask for them, in sim.ts.
 import { CAN, HEROES, HERO_OF, ROLES, type HeroId, type Role, type Stats } from './data';
 
@@ -11,7 +11,7 @@ export const SKILLS = {
   C: ['blocker', 'root', 'magnet', 'wide', 'upload', 'top', 'shock', 'guard', 'bounce', 'rewind'],
 } as const satisfies Record<Role, readonly string[]>;
 export type SkillId = (typeof SKILLS)[Role][number];
-export const MOST = 3;
+export const MOST = 5;
 /** What each of them adds to what its owner is good at, out of 100, all of the time. Those that do less by themselves add more. */
 export const BONUS: Record<SkillId, Partial<Stats>> = {
   tab: { run: 6 }, chain: { dribble: 8 }, link: { pass: 8 }, forward: { pass: 12 }, popup: { steal: 6 }, scroll: { steal: 10, run: 4 }, float: { close: 8 }, broken: { dribble: 10 }, tunnel: { dribble: 6 }, loop: { dribble: 8, pass: 4 },
@@ -55,7 +55,7 @@ export const ODDS: Record<SkillId, number> = {
   tunnel: 0.35, loop: 0.35, hop: 0.35, buffer: 0.35, hover: 0.35, split: 0.35, roller: 0.35, whirl: 0.35, bounce: 0.35, rewind: 0.35,
 };
 const all = (h: HeroId): readonly SkillId[] => SKILLS[HERO_OF[h].role];
-/** The three that suit an animal best, not the same for two who are much alike. */
+/** Those that suit an animal best, not the same for two who are much alike. */
 export function usual(h: HeroId): SkillId[] {
   const { role, stats } = HERO_OF[h], n = HEROES.filter((o) => HERO_OF[o].role === role).indexOf(h);
   const list = [...all(h)], worth = (s: SkillId) => stats[LEAN[s]] + ((list.indexOf(s) * 3 + n * 7) % 10) * 0.45;
