@@ -8,4 +8,4 @@ export { Moves, type MoveGame, type Moved } from './moves';
 export { Race, type RaceGame, type Runner } from './race';
 export type { Deal, Together } from './deal';
 export { words as togetherWords } from './words';
-export { FOUR, both, company, from, seen, sit } from './seats';
+export { FOUR, both, company, from, room, seen, sit } from './seats';

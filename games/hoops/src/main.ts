@@ -30,7 +30,7 @@ let me = 0;
 let endIn = 0;
 let last: Input = idle();
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<HeroId, Opts>({ game: online, sides: true, begin: together, back: () => show('title') });
+const party = Party.here<HeroId, Opts>({ game: online, sides: () => 3, begin: together, back: () => show('title') });
 let live: Live<Sim, Input> | null = null;
 const own = () => sim.s.players[me].team;
 

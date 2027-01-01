@@ -14,10 +14,10 @@ const group = (h: HeroId): number => { const r = HERO_OF[h].role; return r === '
  * Who stands where. Everybody keeps the animal they picked, even when there are two of a kind; the
  * computer fills up with positions that a team has not got yet. Centres go last: the tip needs one.
  */
-export function places(picks: HeroId[], versus: boolean, rng: Rng): { teams: [HeroId[], HeroId[]]; seats: number[] } {
+export function places(picks: HeroId[], versus: boolean, rng: Rng, sides?: readonly number[]): { teams: [HeroId[], HeroId[]]; seats: number[] } {
   const slots: ({ hero: HeroId; who: number } | null)[][] = [[null, null, null], [null, null, null]];
   picks.forEach((hero, who) => {
-    const want = versus || picks.length > 3 ? who % 2 : 0, g = group(hero);
+    const want = sides ? sides[who] : versus || picks.length > 3 ? who % 2 : 0, g = group(hero);
     const team = slots[want].some((x) => !x) ? want : 1 - want;
     const at = slots[team][g] ? slots[team].findIndex((x) => !x) : g;
     slots[team][at] = { hero, who };
@@ -38,8 +38,8 @@ export const online: LiveGame<Sim, Input, HeroId, Opts> = {
   seats: [1, 6],
   pick: (raw) => (HEROES.includes(raw) ? raw : 'badger'),
   opts: (raw) => ({ level: LEVELS[raw?.level] ? raw.level : 1, versus: raw?.versus === true }),
-  start(seed, picks, { level, versus }) {
-    const { teams, seats } = places(picks, versus, new Rng(seed)), [a, b] = LEVELS[level];
+  start(seed, picks, { level, versus }, picked) {
+    const { teams, seats } = places(picks, versus, new Rng(seed), picked), [a, b] = LEVELS[level];
     // With people on both sides, neither gets the better computer.
     const both = seats.some((s) => s > 2) && seats.some((s) => s < 3);
     return { sim: new Sim(seed, teams, [...seats].sort(), both ? [a, a] : [a, b]), seats };

@@ -726,7 +726,7 @@ function fill(): void {
 let full = (): void => {};
 function run(g: Game): void {
   fill();
-  table = company && GAMES.some((o) => o.id === g.id) ? new Seated(company, g.id) : null;
+  table = company && GAMES.some((o) => o.id === g.id) ? new Seated(company, g.id, (team) => talk.hush(team)) : null;
   const f = frame = document.createElement('iframe');
   f.title = g.name;
   f.allow = 'autoplay; gamepad; fullscreen';
@@ -755,7 +755,7 @@ function run(g: Game): void {
   $('stage').append(f);
 }
 function sorry(): void { clearTimeout(clock); clearInterval(filling); $('load').hidden = true; $('news').textContent = t().failed; $('again').hidden = false; $('again').focus(); }
-function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); frame?.remove(); frame = null; table = null; wake(); }
+function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); frame?.remove(); frame = null; table = null; talk.hush(''); wake(); }
 function close(): void {
   const was = game;
   if (over.includes('talk')) { over = []; before.length = 0; quiets = []; }

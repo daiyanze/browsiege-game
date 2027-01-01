@@ -79,7 +79,7 @@ class Keep {
     const people = [...this.line.people()].sort((a, b) => a.sat - b.sat || a.id - b.id), { game } = this;
     if (people[0]?.id !== from || !Array.isArray(d?.who)) return;
     const who = people.filter((p) => this.cards.get(p.id)?.ready && d.who.some((w: any) => w?.id === p.id)).slice(0, game.seats[1])
-      .map((p) => { const w = d.who.find((x: any) => x.id === p.id); return { id: p.id, name: p.name, color: String(w.color ?? '').slice(0, 9), pick: game.pick(w.pick) }; });
+      .map((p) => { const w = d.who.find((x: any) => x.id === p.id); return { id: p.id, name: p.name, color: String(w.color ?? '').slice(0, 9), pick: game.pick(w.pick), ...(w.team === 0 || w.team === 1 ? { team: w.team } : {}) }; });
     if (who.length < Math.max(2, game.seats[0]) || !who.some((w) => w.id === from)) return;
     // Where every device has the whole game, or runs for itself, there is nothing for a server to work out.
     const mine = 'step' in game || 'turn' in game;

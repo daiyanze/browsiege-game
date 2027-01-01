@@ -2,6 +2,7 @@
 
 把对手打飞出窗口的平台格斗，名字暂定。每队 6 个角色、共用 20 条命，4 分钟；你操作一个，其余 11 个是电脑。目前 12 个角色、一张地图、五种语言，电脑用键盘、手机用触屏。中文以外都叫 Knocked Offline。
 
+- 和朋友分两队对打时，每个人在准备面板上自己选队，见根目录 README“多人联机”。
 - `bun build.mjs --brawl` 只生成 `dist/brawl/`（`index.html` 和 `brawl.js`），直接打开就能玩。
 - `games/brawl/src/data.ts` 是全部数值：平台、体型、普通攻击、绝活、回场。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
 - 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，随机只来自种子，状态 `s` 是纯数据，存成文本再用 `Sim.from` 读回后结果完全一样。

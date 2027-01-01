@@ -1,6 +1,6 @@
 // Everyone Online with friends: up to eight, on one side or on both. The computer has the lanes that are left.
 import { Rng } from '../../../shared/engine';
-import { both, sit, type LiveGame } from '../../../shared/online';
+import { both, room, sit, type LiveGame } from '../../../shared/online';
 import { num, one, whole } from '../../../shared/online/check';
 import { Bot, MINDS } from './bots';
 import { HANDICAP, HIRES, HOSTS, HZ, KINDS, LEVELS, MOST, SQUADS, YARD, drawn, type Level, type Squad } from './data';
@@ -19,9 +19,9 @@ export class Round {
   events: Sim['events'] = [];
   /** The people, and those of them who are done for this break. */
   people: number[]; ready: number[] = [];
-  constructor(readonly seed: number, picks: Pick[], { level, size, versus }: Opts) {
-    const rng = new Rng(seed), n = Math.min(MOST, versus ? Math.max(size, Math.ceil(picks.length / 2)) : Math.max(size, picks.length));
-    this.people = sit(picks.length, n, versus);
+  constructor(readonly seed: number, picks: Pick[], { level, size, versus }: Opts, teams?: number[]) {
+    const rng = new Rng(seed), n = Math.min(MOST, Math.max(size, room(picks.length, versus, teams)));
+    this.people = sit(picks.length, n, versus, teams);
     // Every team has as many different squads as it can have.
     const all: Pick[] = [];
     for (const team of [0, 1]) {
@@ -67,7 +67,7 @@ export const online: LiveGame<Round, Input, Pick, Opts> = {
   seats: [1, MOST * 2],
   pick: (raw) => one(raw, [...SQUADS, 'drawn'] as const) ?? 'site',
   opts: (raw) => ({ level: one(raw?.level, LEVELS) ?? 'easy', size: whole(raw?.size, 1, MOST) ?? MOST, versus: raw?.versus === true }),
-  start(seed, picks, opts) { const round = new Round(seed, picks, opts); return { sim: round, seats: [...round.people] }; },
+  start(seed, picks, opts, teams) { const round = new Round(seed, picks, opts, teams); return { sim: round, seats: [...round.people] }; },
   step: (r, inputs) => r.step(inputs),
   events: (r) => r.events,
   gone(r, seat) { r.people = r.people.filter((p) => p !== seat); r.ready = r.ready.filter((p) => p !== seat); r.bots.push(new Bot(seat, MINDS.normal, r.seed)); },
